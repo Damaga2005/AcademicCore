@@ -1,0 +1,454 @@
+# SPDX-License-Identifier: MIT
+"""CI-2 (§4.7): fuentes periódicas en un tramo sin final (o con muchos periodos).
+
+**Sin diodos** la red es lineal y basta **un periodo**. Desde el instante `t_p`
+en que todas las fuentes a trozos se repiten con el periodo común `T` (el mcm
+de los periodos de los `pulse`; las demás ya constantes), y separando el
+régimen senoidal `x_p(t)` (fasores, como en `transitorio_general`):
+
+    y(t_p + kT + τ) = y_zs(τ) + Ψ(τ)·y_k,         y_{k+1} = Φ·y_k + g
+
+con `y_zs` la respuesta de un periodo desde estado nulo, `Ψ(τ)` la de estado
+unidad sin fuentes (una resolución por almacenador), `Φ = Ψ(T)` y `g = y_zs(T)`.
+El estado al empezar el periodo `k` sale de la matriz aumentada
+`z_k = M^k·z_0`, `M = [[Φ, g], [0, 1]]`, por potencias binarias a 50 cifras:
+sirve para cualquier `k` sin invertir nada (también si `I − Φ` es singular).
+Así el número de trozos no crece con la duración.
+
+**Con diodos** no es lineal: se resuelve periodo a periodo (`con_diodos_orden_n`)
+hasta que el estado al empezar el periodo y la secuencia de estados de los
+diodos se repiten (a 10⁻²⁵ relativo); desde ahí se repite el último periodo.
+Es un **cierre numérico declarado**: si no se repite en `PERIODOS_MAX`
+periodos, se rehúsa.
+
+**Segundos caminos.** Sin diodos, los dos primeros periodos se resuelven
+también trozo a trozo (`transitorio_ondas.cadena`, con su contraste numérico
+por trozo) y el mapa de un periodo tiene que dar lo mismo, en valores y en el
+estado final.
+
+**Fuera.** Una `exp` junto a un pulso periódico en un tramo sin final (no se
+repite nunca); un mcm de periodos de más de `RAZON_MAX` veces el menor; con
+diodos, el SFFM en un tramo sin final.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
+from math import gcd
+
+from academic_core.domain.circuits.circuits.contrato import (
+    EntradaInvalida, con_precision,
+)
+from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.transitorio_general import (
+    _D, _fasores, almacenadores, copia_fuentes, resuelve_tramo, senos_de,
+)
+
+#: con al menos tantos periodos completos se usa el mapa de un periodo
+PERIODOS_MIN = 4
+#: el mcm de los periodos no puede pasar de tantas veces el menor
+RAZON_MAX = 10000
+#: periodos como mucho hasta que el transitorio con diodos se repite
+PERIODOS_MAX = 5000
+#: el estado se repite si cambia menos que esto (relativo) en un periodo
+TOL_REPITE = Decimal("1e-25")
+
+
+def _tipo(c) -> str | None:
+    w = (c.parameters or {}).get("wave")
+    return None if w is None else str(w.get("type", "")).lower()
+
+
+def _mcm(periodos: list) -> Fraction:
+    """mcm de racionales: mcm de numeradores / mcd de denominadores."""
+    num, den = 0, 0
+    for p in periodos:
+        p = Fraction(p)
+        num = p.numerator if num == 0 else num * p.numerator // gcd(num, p.numerator)
+        den = p.denominator if den == 0 else gcd(den, p.denominator)
+    return Fraction(num, den)
+
+
+def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = False):
+    """`(t_p, T, t_rep)` si el tramo `[a, b)` se resuelve por periodos, o None.
+
+    `t_rep` es el final de los periodos completos (None si el tramo no acaba).
+    Con `con_senos` (diodos) también las senoides marcan el periodo.
+    """
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        ONDAS_A_TROZOS, _spec, ultimo_quiebre,
+    )
+    periodos, inicio, raras = [], [a], []
+    for c in circuito.components:
+        tipo = _tipo(c)
+        if tipo in ONDAS_A_TROZOS:
+            spec = _spec(c)
+            if tipo == "pulse" and spec["period"] > 0:
+                periodos.append(Fraction(spec["period"]))
+                inicio.append(spec["td"])
+            else:
+                u = ultimo_quiebre(spec)
+                if u is None:
+                    raras.append(f"{c.ref} ({tipo})")
+                else:
+                    inicio.append(u)
+        elif tipo == "sine" and con_senos:
+            periodos.append(1 / Fraction(_spec(c)["freq"]))
+        elif tipo == "sffm" and con_senos and b is None:
+            raise EntradaInvalida(
+                f"{c.ref}: SFFM con diodos en un tramo sin final: da t_fin")
+    if not periodos or (not con_senos and not any(
+            _tipo(c) == "pulse" for c in circuito.components)):
+        return None
+    if raras:
+        if b is None:
+            raise EntradaInvalida(
+                f"{', '.join(raras)} no se repite(n) nunca junto al periodo: en un tramo "
+                f"sin final no hay régimen periódico; da t_fin")
+        return None
+    periodo = _mcm(periodos)
+    if periodo / min(periodos) > RAZON_MAX:
+        if b is None:
+            raise EntradaInvalida(
+                f"el periodo común ({periodo} s) es más de {RAZON_MAX} veces el menor: "
+                f"da t_fin")
+        return None
+    with con_precision():
+        T = _D(periodo)
+        t_p = max(inicio)
+        if b is None:
+            return t_p, T, None
+        k = int(((b - t_p) / T).to_integral_value(rounding="ROUND_FLOOR")) if b > t_p else 0
+        if k < PERIODOS_MIN:
+            return None
+        return t_p, T, t_p + k * T
+
+
+# --------------------------------------------------------------------------- #
+# Sin diodos: el mapa de un periodo
+# --------------------------------------------------------------------------- #
+
+def _regimen(circuito, orden: list) -> list:
+    """`[(ω, P_re, P_im), ...]` del régimen senoidal de cada estado."""
+    senos = senos_de(circuito)
+    cant = [("estado", r) for r in orden]
+    out = [dict() for _ in orden]
+    for seno in senos:
+        for j, (pr, pi) in enumerate(_fasores(circuito, seno, cant)):
+            w = seno.omega
+            a = out[j].get(w, (Decimal(0), Decimal(0)))
+            out[j][w] = (a[0] + pr, a[1] + pi)
+    return [tuple((w, pr, pi) for w, (pr, pi) in sorted(d.items())) for d in out]
+
+
+def _xp(regimen, t) -> Decimal:
+    from academic_core.domain.circuits.math.trig import decimal_cos, decimal_sin, make_context
+    with con_precision():
+        ctx = make_context()
+        return sum((pr * decimal_cos(w * t, ctx) - pi * decimal_sin(w * t, ctx)
+                    for w, pr, pi in regimen), Decimal(0))
+
+
+def _mat_vec(M, v):
+    return [sum((M[i][j] * v[j] for j in range(len(v))), Decimal(0)) for i in range(len(M))]
+
+
+def _mat_mat(A, B):
+    n = len(A)
+    return [[sum((A[i][k] * B[k][j] for k in range(n)), Decimal(0)) for j in range(n)]
+            for i in range(n)]
+
+
+@dataclass
+class Periodico:
+    """El mapa de un periodo y cómo evaluar el estado en cualquier t ≥ t_p."""
+
+    t_p: Decimal
+    periodo: Decimal
+    orden: list
+    zs: list            # [(t_a, t_b, [Respuesta por estado])] del primer periodo
+    unidad: list        # [ [Respuesta por estado] para cada estado unidad j ]
+    M: list             # (n+1)×(n+1)
+    z0: list            # [y_0..., 1]
+    regimen: list       # régimen senoidal de cada estado
+    _cuadrados: list = field(default_factory=list)
+    _cache: dict = field(default_factory=dict)
+
+    def z(self, k: int) -> list:
+        """`M^k·z_0` por potencias binarias (con los cuadrados guardados)."""
+        if k in self._cache:
+            return self._cache[k]
+        with con_precision():
+            if not self._cuadrados:
+                self._cuadrados.append(self.M)
+            v, b, i = list(self.z0), k, 0
+            while b:
+                while len(self._cuadrados) <= i:
+                    q = self._cuadrados[-1]
+                    self._cuadrados.append(_mat_mat(q, q))
+                if b & 1:
+                    v = _mat_vec(self._cuadrados[i], v)
+                b >>= 1
+                i += 1
+        if len(self._cache) > 64:
+            self._cache.clear()
+        self._cache[k] = v
+        return v
+
+    def estados(self, t) -> list:
+        """El estado de todos los almacenadores en `t` (absoluto, ≥ t_p)."""
+        with con_precision():
+            t = _D(t)
+            dt = t - self.t_p
+            k = int((dt / self.periodo).to_integral_value(rounding="ROUND_FLOOR"))
+            tau = dt - k * self.periodo
+            if tau < 0:
+                k, tau = k - 1, tau + self.periodo
+            if tau >= self.periodo:
+                k, tau = k + 1, tau - self.periodo
+            zk = self.z(k)
+            tt = self.t_p + tau
+            pieza = self.zs[-1]
+            for p in self.zs:
+                if p[0] <= tt < p[1]:
+                    pieza = p
+                    break
+            out = []
+            for i, _r in enumerate(self.orden):
+                y = pieza[2][i].evalua(tt)
+                for j in range(len(self.orden)):
+                    y += self.unidad[j][i].evalua(tt) * zk[j]
+                out.append(y + _xp(self.regimen[i], t))
+            return out
+
+
+@dataclass
+class _TerminoPeriodico:
+    per: Periodico
+    indice: int
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            return self.per.estados(self.per.t_p + _D(dt))[self.indice]
+
+
+def lineal(tr, t_p: Decimal, periodo: Decimal, t_rep, x: dict, todos: dict, ref: str,
+           sol, traza: Traza, verifica: bool, i: int) -> dict:
+    """Añade a `sol` el tramo `[t_p, t_rep)` por el mapa de un periodo; devuelve x(t_rep)."""
+    from academic_core.domain.circuits.circuits.transitorio import (
+        SolucionTransitorio, TramoResuelto,
+    )
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        cadena, parte_tramo,
+    )
+    alm = almacenadores(tr.circuito)
+    orden = sorted(alm)
+    if ref not in alm:
+        raise EntradaInvalida(f"{ref} no está en el tramo {i}")
+    for r, v in x.items():
+        if r not in alm and todos[r][0] == "L" and v != 0:
+            raise EntradaInvalida(f"{r} sale del circuito en el tramo {i} con i = {v} A")
+    n = len(orden)
+    with con_precision():
+        fin1 = t_p + periodo
+    piezas = parte_tramo(tr, t_p, fin1, Traza(), i)
+    regimen = _regimen(piezas[0].circuito, orden)
+    traza.anade("CLASSIFY", "TRANSITORIO",
+                f"tramo {i}: periódico desde t = {t_p} s con T = {periodo} s"
+                + ("" if t_rep is None else f" hasta {t_rep} s"),
+                despues=f"{len(piezas)} trozo(s) por periodo, {n} almacenador(es)",
+                motivo="red lineal: el mapa de un periodo (N + 1 resoluciones) da el "
+                       "estado al empezar cualquier periodo, z_k = M^k·z_0")
+    # respuesta de un periodo desde estado nulo (sin senoides: van en el régimen)
+    cero = {r: Fraction(0) for r in orden}
+    zs, estado = [], dict(cero)
+    for k, p in enumerate(piezas):
+        a = _D(p.t_ini)
+        b = _D(p.t_fin)
+        est, _ = resuelve_tramo(copia_fuentes(p.circuito, "dc"), a, estado, [], traza,
+                                f"tramo {i}, periodo, trozo {k} desde estado nulo")
+        zs.append((a, b, est))
+        estado = {r: Fraction(e.evalua(b)) for r, e in zip(orden, est)}
+    g = [_D(estado[r]) for r in orden]
+    # estado unidad, sin fuentes: una resolución por almacenador para todo el periodo
+    libre = copia_fuentes(copia_fuentes(piezas[0].circuito, "dc"), "ac", None)
+    unidad = []
+    for j, rj in enumerate(orden):
+        e = {r: Fraction(1 if r == rj else 0) for r in orden}
+        est, _ = resuelve_tramo(libre, t_p, e, [], traza,
+                                f"tramo {i}, periodo, {rj} = 1 sin fuentes")
+        unidad.append(est)
+    with con_precision():
+        phi = [[unidad[j][r].evalua(fin1) for j in range(n)] for r in range(n)]
+        M = [phi[r] + [g[r]] for r in range(n)] + [[Decimal(0)] * n + [Decimal(1)]]
+        y0 = [_D(x[r]) - _xp(regimen[k], t_p) for k, r in enumerate(orden)]
+    per = Periodico(t_p, periodo, orden, zs, unidad, M, y0 + [Decimal(1)], regimen)
+    _traza_permanente(per, n, traza, i)
+    k_ref = orden.index(ref)
+    sol.tramos.append(TramoResuelto(
+        t_p, t_rep, None, None, per.estados(t_p)[k_ref], None,
+        f"x(t) periódico desde {t_p}: y_k = Φ^k·y_0 + Σ Φ^i·g, T = {periodo} s",
+        terminos=(_TerminoPeriodico(per, k_ref),), exacto=False,
+        iniciales={r: x[r] for r in orden}))
+    if verifica:
+        _contrasta_dos_periodos(tr, per, x, todos, ref, traza, i, cadena, parte_tramo,
+                                SolucionTransitorio)
+    if t_rep is None:
+        return x
+    final = per.estados(t_rep)
+    out = dict(x)
+    out.update({r: Fraction(v) for r, v in zip(orden, final)})
+    return out
+
+
+def _traza_permanente(per: Periodico, n: int, traza: Traza, i: int) -> None:
+    """El permanente periódico `y* = (I − Φ)^{-1}·g`, si existe (solo informa)."""
+    from fractions import Fraction as Fr
+    A = [[Fr(int(r == c)) - Fr(per.M[r][c]) for c in range(n)] + [Fr(per.M[r][n])]
+         for r in range(n)]
+    for c in range(n):
+        piv = next((r for r in range(c, n) if A[r][c] != 0), None)
+        if piv is None:
+            traza.anade("ASSUME", "TRANSITORIO", f"tramo {i}: I − Φ singular",
+                        motivo="no hay un único permanente periódico (un modo no decae); "
+                               "M^k sigue valiendo")
+            return
+        A[c], A[piv] = A[piv], A[c]
+        for r in range(n):
+            if r != c and A[r][c] != 0:
+                f = A[r][c] / A[c][c]
+                A[r] = [a - f * b for a, b in zip(A[r], A[c])]
+    ystar = [A[r][n] / A[r][r] for r in range(n)]
+    traza.anade("SOLVE", "TRANSITORIO", f"tramo {i}: permanente periódico",
+                despues=", ".join(f"{r}* = {float(v):.9g}" for r, v in zip(per.orden, ystar)),
+                motivo="y* = (I − Φ)^{-1}·g al empezar cada periodo (sin el régimen "
+                       "senoidal)")
+
+
+def _contrasta_dos_periodos(tr, per, x, todos, ref, traza, i, cadena, parte_tramo,
+                            SolucionTransitorio) -> None:
+    """Dos periodos trozo a trozo contra el mapa de un periodo (valores y estado)."""
+    with con_precision():
+        fin2 = per.t_p + 2 * per.periodo
+    trozos = parte_tramo(tr, per.t_p, fin2, Traza(), i)
+    tipo = todos[ref][0]
+    aux = SolucionTransitorio(ref, tipo, "V" if tipo == "C" else "A", [], None, True,
+                              almacenadores=len(todos))
+    x2 = cadena(trozos, x, todos, ref, aux, Traza(), True)
+    k_ref = per.orden.index(ref)
+    peor, escala = Decimal(0), Decimal(1)
+    with con_precision():
+        puntos = []
+        for p in trozos:
+            a, b = _D(p.t_ini), _D(p.t_fin)
+            puntos += [a + (b - a) / 3, a + 2 * (b - a) / 3]
+        for t in puntos:
+            v1, v2 = aux.evalua(t), per.estados(t)[k_ref]
+            escala = max(escala, abs(v1))
+            peor = max(peor, abs(v1 - v2))
+        final = per.estados(fin2)
+        for r, v in zip(per.orden, final):
+            escala = max(escala, abs(_D(x2[r])))
+            peor = max(peor, abs(_D(x2[r]) - v))
+        rel = peor / escala
+    if rel > Decimal("1e-20"):
+        raise InvarianteRota(
+            f"tramo {i}: el mapa de un periodo se aparta de la cadena de trozos ({rel}): "
+            f"no se muestra")
+    traza.anade("VERIFY", "TRANSITORIO", f"tramo {i}: mapa de un periodo contra dos "
+                f"periodos trozo a trozo",
+                despues=f"peor desvío relativo {rel} en {len(puntos)} puntos y el estado "
+                        f"final", motivo="la cadena no usa ni la superposición ni M^k; cada "
+                                         "trozo, además, contra solve_transient")
+
+
+# --------------------------------------------------------------------------- #
+# Con diodos: periodo a periodo hasta que se repite
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class _Repite:
+    sol: object          # SolucionTransitorio del último periodo resuelto
+    inicio: Decimal      # dónde empieza ese periodo
+    periodo: Decimal
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            dt = _D(dt)
+            k = (dt / self.periodo).to_integral_value(rounding="ROUND_FLOOR")
+            tau = dt - k * self.periodo
+            tau = min(max(tau, Decimal(0)), self.periodo)
+            return self.sol.evalua(self.inicio + tau)
+
+
+def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
+    """Transitorio con diodos; un último tramo sin final con fuentes periódicas
+    se resuelve periodo a periodo hasta que se repite."""
+    from academic_core.domain.circuits.circuits.transitorio import (
+        EstadoInicial, SolucionTransitorio, TramoResuelto,
+    )
+    from academic_core.domain.circuits.circuits.transitorio_general import (
+        con_diodos_orden_n,
+    )
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        _parte, parte_tramo,
+    )
+    ultimo = tramos[-1]
+    plan = None
+    if ultimo.t_fin is None:
+        plan = plan_periodico(ultimo.circuito, _D(ultimo.t_ini), None, con_senos=True)
+    if plan is None:
+        return con_diodos_orden_n(_parte(tramos, traza), ref, modelos, estado, traza)
+    t_p, periodo, _ = plan
+    previos = _parte(tramos[:-1], traza)
+    if t_p > _D(ultimo.t_ini):
+        previos += parte_tramo(ultimo, _D(ultimo.t_ini), t_p, traza, len(tramos) - 1)
+    todos_tr: list = []
+    if previos:
+        s0 = con_diodos_orden_n(previos, ref, modelos, estado, traza)
+        todos_tr += s0.tramos
+        x = s0.estado_final
+        n_alm = s0.almacenadores
+    else:
+        x = None
+    traza.anade("CLASSIFY", "DIODO_T", f"periódico desde t = {t_p} s con T = {periodo} s",
+                motivo="con diodos no hay mapa lineal: periodo a periodo hasta que el "
+                       "estado y la secuencia de estados de los diodos se repiten")
+    anterior = None
+    for k in range(PERIODOS_MAX):
+        with con_precision():
+            a = t_p + k * periodo
+            b = a + periodo
+        trozos = parte_tramo(ultimo, a, b, Traza(), len(tramos) - 1)
+        est = estado if x is None else EstadoInicial("valores", valores=dict(x))
+        sk = con_diodos_orden_n(trozos, ref, modelos, est, traza if k < 2 else Traza())
+        n_alm = sk.almacenadores
+        todos_tr += sk.tramos
+        firma = [dict(t.estados) for t in sk.tramos]
+        x_nuevo = sk.estado_final
+        if x is not None and anterior == firma:
+            with con_precision():
+                escala = max([Decimal(1)] + [abs(_D(v)) for v in x_nuevo.values()])
+                cambio = max(abs(_D(x_nuevo[r]) - _D(x[r])) for r in x_nuevo) / escala
+            if cambio <= TOL_REPITE:
+                traza.anade("ASSUME", "DIODO_T",
+                            f"se repite tras {k + 1} periodos (t = {b} s)",
+                            despues=f"cambio relativo del estado en un periodo {cambio}",
+                            motivo=f"desde aquí se repite el último periodo (cierre "
+                                   f"numérico: estado igual a {TOL_REPITE} y la misma "
+                                   f"secuencia de estados de los diodos)")
+                todos_tr.append(TramoResuelto(
+                    b, None, None, None, sk.evalua(b), None,
+                    f"x(t) = x(t − T) desde t = {b} s (periódico)",
+                    terminos=(_Repite(sk, a, periodo),), exacto=False,
+                    iniciales=dict(x_nuevo)))
+                tipo = sk.tipo
+                return SolucionTransitorio(ref.upper(), tipo, sk.unidad_x, todos_tr, None,
+                                           True, almacenadores=n_alm)
+        anterior, x = firma, x_nuevo
+    raise EntradaInvalida(
+        f"el transitorio con diodos no se repite en {PERIODOS_MAX} periodos (T = "
+        f"{periodo} s): da t_fin")

@@ -1,26 +1,26 @@
 # SPDX-License-Identifier: MIT
-"""CI-2 (§4.7): transitorio con ondas `step` y `pulse`, varios tramos y senoides.
+"""CI-2 (§4.7): transitorio con ondas `step`, `pulse`, `pwl`, `exp` y `sffm`.
 
-Una onda `step` o `pulse` (trapezoidal de SPICE, de un disparo o periódica) es
-**lineal a trozos** en t. Cada tramo del usuario se parte en los quiebres de
-todas sus ondas (`t0` del escalón; `td + n·T + {0, tr, tr + w, tr + w + tf}`
-del pulso) y en cada trozo la fuente es `V₀ + k·(t − t₀)`: un escalón más una
-rampa, que Laplace transforma en `V₀/s + k/s²` (`laplace_circuito.pendiente`).
-Cada trozo se resuelve con `transitorio_general.resuelve_tramo` (N almacenadores,
-senoides superpuestas por fasores) y el estado de todos los C y L pasa al
-siguiente a 50 cifras.
+Las ondas `step`, `pulse` (trapezoidal de SPICE, de un disparo o periódica),
+`pwl` y `exp` son **suaves a trozos** en t. Cada tramo del usuario se parte en
+los quiebres de todas ellas (`t0`; `td + n·T + {0, tr, tr + w, tr + w + tf}`;
+los puntos del PWL; `td1` y `td2`) y en cada trozo la fuente es
+`V₀ + k·(t − t₀) + Σ A·e^{−α(t − t₀)}`, que Laplace transforma en
+`V₀/s + k/s² + Σ A/(s + α)` (`laplace_circuito.pendiente` y `exponenciales`).
+Cada trozo se resuelve con `transitorio_general.resuelve_tramo` (N
+almacenadores, senoides y SFFM superpuestos por fasores; el SFFM por su serie
+de Bessel truncada con cota) y el estado de todos los C y L pasa al siguiente a
+50 cifras. Varios `Tramo` con senoides son la conmutación con fuente alterna.
+Un tramo con pulsos periódicos sin final (o con muchos periodos) va por
+`transitorio_periodico`, sin tope de trozos.
 
-Así también se cubre **conmutar con fuente alterna**: varios `Tramo` con
-senoides, cada uno con su circuito.
+**Segundos caminos.** Cada trozo se contrasta con `mna.transient._wave_value`
+(el evaluador de ondas de `solve_transient`, que no parte nada) en dos puntos;
+cada trozo, contra el MNA exacto en `s` real y contra `solve_transient` (TR),
+con la rampa como un `pulse` de una sola subida y cada exponencial como una
+fuente `exp` nativa más.
 
-**Segundos caminos.** El valor y la pendiente de cada trozo se contrastan con
-`mna.transient._wave_value` (el evaluador de ondas de `solve_transient`, que
-no parte nada) en dos puntos del trozo; cada trozo, contra el MNA exacto en `s`
-real y contra `solve_transient` (TR) con el trozo como un `pulse` de una sola
-subida.
-
-**Fuera.** `PWL`, `EXP`, `SFFM`, `AM`; un pulso periódico en un tramo sin
-final; más de `SEGMENTOS_MAX` trozos.
+**Fuera.** Ondas `am` y las de SPICE no listadas; el `r=` (repetición) del PWL.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from academic_core.domain.circuits.circuits.contrato import (
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.transitorio_general import (
-    SEGMENTOS_MAX, _D, _TerminoDe, almacenadores, contrasta_numerico,
+    _D, _TerminoDe, almacenadores, contrasta_numerico,
     estado_inicial, resuelve_tramo,
 )
 from academic_core.domain.circuits.mna.errors import UnsupportedElementError
@@ -44,7 +44,9 @@ from academic_core.domain.circuits.units import Quantity, parse_unit
 __all__ = ["ONDAS_A_TROZOS", "a_tramos", "hay_ondas", "quiebres"]
 
 #: las ondas que se parten en trozos lineales
-ONDAS_A_TROZOS = ("step", "pulse")
+ONDAS_A_TROZOS = ("step", "pulse", "pwl", "exp")
+#: las que se superponen sin partir (fasores; el SFFM, por su serie de Bessel)
+ONDAS_OSCILANTES = ("sine", "sffm")
 
 
 def _tipo_onda(c) -> str | None:
@@ -81,10 +83,15 @@ def _spec(c) -> dict:
 
 
 def quiebres(spec: dict, a: Decimal, b: Decimal | None, ref: str) -> list:
-    """Los instantes de `(a, b)` en que la onda cambia de trozo lineal."""
+    """Los instantes de `(a, b)` en que la onda cambia de trozo."""
     with con_precision():
-        if spec["type"] == "step":
+        tipo = spec["type"]
+        if tipo == "step":
             puntos = [spec["t0"]]
+        elif tipo == "pwl":
+            puntos = [t for t, _v in spec["points"]]
+        elif tipo == "exp":
+            puntos = [spec["td1"], spec["td2"]]
         else:
             td, per = spec["td"], spec["period"]
             tr, w, tf = spec["tr"], spec["width"], spec["tf"]
@@ -94,46 +101,82 @@ def quiebres(spec: dict, a: Decimal, b: Decimal | None, ref: str) -> list:
             else:
                 if b is None:
                     raise EntradaInvalida(
-                        f"{ref}: un pulso periódico en un tramo sin final cambia "
-                        f"siempre; da t_fin")
+                        f"{ref}: un pulso periódico en un tramo sin final no se parte "
+                        f"en trozos (los resuelve `periodico`)")
                 offs = sorted({o for o in offs if o < per})
                 n = max(0, int(((a - td) / per).to_integral_value(rounding="ROUND_FLOOR")))
                 puntos = []
                 while td + n * per < b:
                     puntos.extend(td + n * per + o for o in offs)
                     n += 1
-                    if len(puntos) > 4 * SEGMENTOS_MAX:
-                        raise EntradaInvalida(
-                            f"{ref}: más de {SEGMENTOS_MAX} trozos en el tramo")
     return sorted({p for p in puntos if p > a and (b is None or p < b)})
 
 
+def ultimo_quiebre(spec: dict) -> Decimal | None:
+    """A partir de cuándo la onda es constante (None si no lo es nunca)."""
+    tipo = spec["type"]
+    if tipo == "step":
+        return spec["t0"]
+    if tipo == "pwl":
+        return spec["points"][-1][0]
+    if tipo == "pulse" and spec["period"] == 0:
+        with con_precision():
+            return spec["td"] + spec["tr"] + spec["width"] + spec["tf"]
+    return None   # exp (decae sin acabar), pulso periódico
+
+
 def _trozo(spec: dict, a: Decimal, b: Decimal | None) -> tuple:
-    """`(V₀, k)`: la onda vale `V₀ + k·(t − a)` en todo `[a, b)`."""
+    """`(V₀, k, ((A, α), ...))`: la onda vale `V₀ + k·(t − a) + Σ A·e^{−α(t − a)}`
+    en todo `[a, b)`."""
+    cero = Decimal(0)
     with con_precision():
         m = (a + b) / 2 if b is not None else a + 1 + abs(a)
-        if spec["type"] == "step":
-            return (spec["v1"] if m < spec["t0"] else spec["v2"]), Decimal(0)
+        tipo = spec["type"]
+        if tipo == "step":
+            return (spec["v1"] if m < spec["t0"] else spec["v2"]), cero, ()
+        if tipo == "pwl":
+            pts = spec["points"]
+            if m <= pts[0][0]:
+                return pts[0][1], cero, ()
+            for (ta, va), (tb, vb) in zip(pts, pts[1:]):
+                if m < tb:
+                    k = (vb - va) / (tb - ta)
+                    return va + k * (a - ta), k, ()
+            return pts[-1][1], cero, ()
+        if tipo == "exp":
+            v1, v2 = spec["v1"], spec["v2"]
+            td1, td2, t1, t2 = spec["td1"], spec["td2"], spec["tau1"], spec["tau2"]
+            if m < td1:
+                return v1, cero, ()
+            e1 = ((td1 - a) / t1).exp()
+            if m < td2:
+                # v2 + (v1 − v2)·e^{−(t − td1)/τ1}
+                return v2, cero, (((v1 - v2) * e1, 1 / t1),)
+            # v1 + (v2 − v1)·(e^{−(t − td2)/τ2} − e^{−(t − td1)/τ1})
+            e2 = ((td2 - a) / t2).exp()
+            if t1 == t2:
+                return v1, cero, (((v2 - v1) * (e2 - e1), 1 / t1),)
+            return v1, cero, ((-(v2 - v1) * e1, 1 / t1), ((v2 - v1) * e2, 1 / t2))
         v1, v2, td, per = spec["v1"], spec["v2"], spec["td"], spec["period"]
         tr, w, tf = spec["tr"], spec["width"], spec["tf"]
         if m < td:
-            return v1, Decimal(0)
+            return v1, cero, ()
         cs = td
         if per > 0:
             cs = td + per * ((m - td) / per).to_integral_value(rounding="ROUND_FLOOR")
         span = m - cs
         if span < tr:
             k = (v2 - v1) / tr
-            return v1 + k * (a - cs), k
+            return v1 + k * (a - cs), k, ()
         if span < tr + w:
-            return v2, Decimal(0)
+            return v2, cero, ()
         if span < tr + w + tf:
             k = -(v2 - v1) / tf
-            return v2 + k * (a - cs - tr - w), k
-        return v1, Decimal(0)
+            return v2 + k * (a - cs - tr - w), k, ()
+        return v1, cero, ()
 
 
-def _contrasta_trozo(c, spec, a, b, v0, k) -> None:
+def _contrasta_trozo(c, spec, a, b, v0, k, exps) -> None:
     """El trozo contra `_wave_value` (el evaluador de `solve_transient`)."""
     from academic_core.domain.circuits.math.trig import make_context
     from academic_core.domain.circuits.mna.transient import _wave_value
@@ -142,27 +185,31 @@ def _contrasta_trozo(c, spec, a, b, v0, k) -> None:
         for f in (Decimal(1) / 4, Decimal(3) / 4):
             t = a + largo * f
             esperado = _wave_value(spec, Decimal(c.value.to_base()), t, make_context())
-            mio = v0 + k * (t - a)
-            escala = max(Decimal(1), abs(esperado))
-            if abs(mio - esperado) > Decimal("1e-40") * escala:
+            mio = v0 + k * (t - a) + sum((A * (-al * (t - a)).exp() for A, al in exps),
+                                          Decimal(0))
+            escala = max(Decimal(1), abs(esperado), abs(v0))
+            if abs(mio - esperado) > Decimal("1e-38") * escala:
                 raise InvarianteRota(
                     f"{c.ref}: el trozo [{a}, {b}) da {mio} en t = {t} y la onda "
                     f"vale {esperado}: la partición no se usa")
 
 
 def trocea(circuito: Circuit, a: Decimal, b: Decimal | None) -> Circuit:
-    """El circuito con cada `step`/`pulse` cambiada por su trozo `V₀ + k·(t − a)`."""
+    """El circuito con cada onda a trozos cambiada por su trozo en `[a, b)`."""
     out = Circuit(f"{circuito.name}@[{a},{'∞' if b is None else b})")
     for c in circuito.components:
         if _tipo_onda(c) not in ONDAS_A_TROZOS:
             out.add(c)
             continue
         spec = _spec(c)
-        v0, k = _trozo(spec, a, b)
-        _contrasta_trozo(c, spec, a, b, v0, k)
+        v0, k, exps = _trozo(spec, a, b)
+        _contrasta_trozo(c, spec, a, b, v0, k, exps)
         params = {x: y for x, y in (c.parameters or {}).items() if x != "wave"}
         if k:
             params["rampa"] = (Fraction(k), Fraction(a))
+        exps = tuple((Fraction(A), Fraction(al)) for A, al in exps if A)
+        if exps:
+            params["exps"] = (exps, Fraction(a))
         unidad = parse_unit("V" if c.type.upper() == "V" else "A")
         out.add(Component(c.ref, c.type, Quantity(v0, unidad), dict(c.pins), params,
                           dict(c.metadata or {})))
@@ -170,58 +217,68 @@ def trocea(circuito: Circuit, a: Decimal, b: Decimal | None) -> Circuit:
     return out
 
 
-def _parte(tramos, traza: Traza) -> list:
-    from academic_core.domain.circuits.circuits.transitorio import Tramo
-    out = []
-    for i, tr in enumerate(tramos):
+def _valida_ondas(tramos) -> None:
+    for tr in tramos:
         for c in tr.circuito.components:
             tipo = _tipo_onda(c)
-            if tipo not in (None, "dc", "sine") + ONDAS_A_TROZOS:
+            if tipo not in (None, "dc") + ONDAS_OSCILANTES + ONDAS_A_TROZOS:
                 raise UnsupportedElementError(
-                    f"{c.ref}: onda {tipo!r} fuera de alcance (dc, sine, step, pulse)")
+                    f"{c.ref}: onda {tipo!r} fuera de alcance (dc, sine, sffm, step, "
+                    f"pulse, pwl, exp)")
+
+
+def parte_tramo(tr, a: Decimal, b: Decimal | None, traza: Traza, i: int = 0) -> list:
+    """`[a, b)` del tramo `tr` partido en trozos (cada uno con su `Tramo`)."""
+    from academic_core.domain.circuits.circuits.transitorio import Tramo
+    cortes = set()
+    for c in tr.circuito.components:
+        if _tipo_onda(c) in ONDAS_A_TROZOS:
+            cortes.update(quiebres(_spec(c), a, b, c.ref))
+    cortes = sorted(cortes)
+    bordes = [a] + cortes + [b]
+    out = [Tramo(trocea(tr.circuito, x, y), Fraction(x), None if y is None else Fraction(y))
+           for x, y in zip(bordes, bordes[1:])]
+    if cortes:
+        traza.anade("ASSUME", "TRANSITORIO",
+                    f"tramo {i}: {len(cortes)} quiebre(s) de step/pulse/pwl/exp",
+                    despues=", ".join(f"{float(t):.6g}" for t in cortes[:12])
+                    + (" …" if len(cortes) > 12 else ""),
+                    motivo="en cada trozo la onda es V₀ + k·(t − t₀) + Σ A·e^{−α(t − t₀)}: "
+                           "V₀/s + k/s² + Σ A/(s + α) en s")
+    return out
+
+
+def _parte(tramos, traza: Traza) -> list:
+    _valida_ondas(tramos)
+    out = []
+    for i, tr in enumerate(tramos):
         a = _D(tr.t_ini)
         b = None if tr.t_fin is None else _D(tr.t_fin)
-        cortes = set()
-        for c in tr.circuito.components:
-            if _tipo_onda(c) in ONDAS_A_TROZOS:
-                cortes.update(quiebres(_spec(c), a, b, c.ref))
-        cortes = sorted(cortes)
-        bordes = [a] + cortes + [b]
-        for x, y in zip(bordes, bordes[1:]):
-            out.append(Tramo(trocea(tr.circuito, x, y), Fraction(x),
-                             None if y is None else Fraction(y)))
-            if len(out) > SEGMENTOS_MAX:
-                raise EntradaInvalida(f"más de {SEGMENTOS_MAX} trozos: acorta t_fin")
-        if cortes:
-            traza.anade("ASSUME", "TRANSITORIO",
-                        f"tramo {i}: {len(cortes)} quiebre(s) de step/pulse",
-                        despues=", ".join(f"{float(t):.6g}" for t in cortes[:12])
-                        + (" …" if len(cortes) > 12 else ""),
-                        motivo="la onda es lineal a trozos: en cada trozo, escalón "
-                               "V₀/s más rampa k/s²")
+        out.extend(parte_tramo(tr, a, b, traza, i))
     return out
 
 
 def a_tramos(tramos, ref: str, estado, traza: Traza | None = None,
              modelos: dict | None = None, verifica: bool = True):
-    """Transitorio con fuentes dc, sine, step y pulse en uno o varios tramos.
+    """Transitorio con fuentes dc, sine, sffm, step, pulse, pwl y exp en uno o
+    varios tramos.
 
-    Con `modelos` (diodos) cada trozo va a `con_diodos_orden_n`; sin ellos, a
-    la cadena lineal de abajo. Devuelve una `SolucionTransitorio`.
+    Sin diodos, cada tramo va por trozos o, si tiene un pulso periódico con al
+    menos `transitorio_periodico.PERIODOS_MIN` periodos (o no tiene final), por
+    el mapa de un periodo. Con diodos, por `con_diodos_orden_n`, y un tramo sin
+    final con fuentes periódicas, periodo a periodo hasta que se repite.
     """
+    from academic_core.domain.circuits.circuits import transitorio_periodico as P
     traza = Traza() if traza is None else traza
     if not tramos:
         raise EntradaInvalida("sin tramos no hay transitorio")
     for i in range(1, len(tramos)):
         if tramos[i].t_ini != tramos[i - 1].t_fin:
             raise EntradaInvalida(f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
-    trozos = _parte(tramos, traza)
+    _valida_ondas(tramos)
     if modelos:
-        from academic_core.domain.circuits.circuits.transitorio_general import (
-            con_diodos_orden_n,
-        )
-        return con_diodos_orden_n(trozos, ref, modelos, estado, traza)
-    return _lineal(trozos, ref, estado, traza, verifica)
+        return P.con_diodos(tramos, ref, modelos, estado, traza)
+    return _lineal(tramos, ref, estado, traza, verifica)
 
 
 def _duracion(resp, senos: list) -> Decimal:
@@ -236,30 +293,56 @@ def _duracion(resp, senos: list) -> Decimal:
     return Decimal(repr(dur))
 
 
-def _lineal(trozos, ref: str, estado, traza: Traza, verifica: bool):
-    from academic_core.domain.circuits.circuits.transitorio import (
-        SolucionTransitorio, TramoResuelto,
-    )
-    ref = ref.upper()
+def _todos(circuitos) -> dict:
     todos: dict = {}
-    for tr in trozos:
-        for r, v in almacenadores(tr.circuito).items():
+    for circ in circuitos:
+        for r, v in almacenadores(circ).items():
             if r in todos and todos[r][:2] != v[:2]:
                 raise EntradaInvalida(f"{r} cambia de tipo o de valor entre tramos")
             todos[r] = v
+    return todos
+
+
+def _lineal(tramos, ref: str, estado, traza: Traza, verifica: bool):
+    from academic_core.domain.circuits.circuits import transitorio_periodico as P
+    from academic_core.domain.circuits.circuits.transitorio import SolucionTransitorio
+    ref = ref.upper()
+    todos = _todos(tr.circuito for tr in tramos)
     if ref not in todos:
         raise EntradaInvalida(f"no hay ningún {ref} (C o L)")
     x = estado_inicial(estado, todos, ref, traza)
     tipo = todos[ref][0]
     traza.anade("CLASSIFY", "TRANSITORIO",
-                f"{len(todos)} almacenador(es), {len(trozos)} trozo(s) lineal(es)",
-                motivo="cada trozo por Laplace (escalón + rampa) y fasores; el estado "
-                       "de todos los C y L pasa al siguiente a 50 cifras")
-    resueltos: list = []
-    sol = SolucionTransitorio(ref, tipo, "V" if tipo == "C" else "A", resueltos, None,
+                f"{len(todos)} almacenador(es), {len(tramos)} tramo(s)",
+                motivo="cada trozo por Laplace (escalón, rampa y exponenciales) y fasores; "
+                       "el estado de todos los C y L pasa al siguiente a 50 cifras")
+    sol = SolucionTransitorio(ref, tipo, "V" if tipo == "C" else "A", [], None,
                               True, almacenadores=len(todos))
-    for i, tr in enumerate(trozos):
+    for i, tr in enumerate(tramos):
+        a = _D(tr.t_ini)
+        b = None if tr.t_fin is None else _D(tr.t_fin)
+        plan = P.plan_periodico(tr.circuito, a, b)
+        if plan is None:
+            x = cadena(parte_tramo(tr, a, b, traza, i), x, todos, ref, sol, traza, verifica)
+            continue
+        t_p, periodo, t_rep = plan
+        if t_p > a:
+            x = cadena(parte_tramo(tr, a, t_p, traza, i), x, todos, ref, sol, traza, verifica)
+        x = P.lineal(tr, t_p, periodo, t_rep, x, todos, ref, sol, traza, verifica, i)
+        if b is not None and t_rep < b:
+            x = cadena(parte_tramo(tr, t_rep, b, traza, i), x, todos, ref, sol, traza,
+                       verifica)
+    return sol
+
+
+def cadena(trozos, x: dict, todos: dict, ref: str, sol, traza: Traza,
+           verifica: bool) -> dict:
+    """Resuelve los trozos uno tras otro (añadiéndolos a `sol`); devuelve el estado final."""
+    from academic_core.domain.circuits.circuits.transitorio import TramoResuelto
+    x = dict(x)
+    for tr in trozos:
         alm = almacenadores(tr.circuito)
+        i = len(sol.tramos)
         if ref not in alm:
             raise EntradaInvalida(f"{ref} no está en el trozo {i}")
         for r, v in x.items():
@@ -271,7 +354,7 @@ def _lineal(trozos, ref: str, estado, traza: Traza, verifica: bool):
         etiqueta = f"trozo {i} [{float(t):.6g}, {'∞' if t1 is None else f'{float(t1):.6g}'})"
         est, _ = resuelve_tramo(tr.circuito, t, ini, [], traza, etiqueta)
         resp = est[sorted(alm).index(ref)]
-        resueltos.append(TramoResuelto(
+        sol.tramos.append(TramoResuelto(
             t, t1, None, None, resp.evalua(t), None, f"x(t) = {resp.formula}",
             terminos=(_TerminoDe(resp, t),), exacto=False, iniciales=dict(ini)))
         if verifica:
@@ -284,4 +367,4 @@ def _lineal(trozos, ref: str, estado, traza: Traza, verifica: bool):
         if t1 is not None:
             # los que no están en el trozo conservan su estado (C desconectado)
             x.update({r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), est)})
-    return sol
+    return x

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-07 - Circuitos CI-2: ondas pwl, exp y sffm; pulso periódico sin final; sin tope de trozos
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
+
+- **Ondas**: `solve_transient` admite `pwl`, `exp` y `sffm`. El transitorio exacto parte `pwl` y `exp` en trozos y resuelve el SFFM como una serie de Bessel cuya cola acotada es ≤ 10⁻³⁰.
+- **Pulso periódico sin final**: sin diodos, por el mapa de un periodo (`transitorio_periodico.py`), contrastado con dos periodos trozo a trozo. Con diodos, periodo a periodo hasta que el estado se repite.
+- **Sin tope de 4000 trozos o cambios de estado**: queda una guarda contra el castañeteo (50 cambios seguidos sin avanzar).
+- **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py` (`mpmath.odefun`, `mpmath.besselj`, permanentes periódicos a mano, RK4). Tres ajustadas al cambio de interfaz.
+- **No verificado**: la guarda de castañeteo, el cierre periódico con diodos y pulsos, la UI y la CI.
+
 ## 2026-11-07 - Circuitos CI-2: ondas step/pulse, conmutación con alterna y Zener en el transitorio
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L5, L6 y L10). Sin CI ni suite completa.

@@ -29,7 +29,10 @@ toma como `V₀/s + k/s²`. Con diodos, el Zener añade el estado de ruptura
 (BRK): OFF tiene dos holguras (Vγ − v_AK ≥ 0 hacia ON, v_AK + Vz ≥ 0 hacia
 BRK) y BRK una (i(K→A) ≥ 0 hacia OFF).
 
-**Fuera.** Ondas sin trocear que no sean `dc` o `sine`; elementos no lineales
+El SFFM entra como la suma de sus componentes de Bessel (`componentes_sffm`), cada
+una una senoide más.
+
+**Fuera.** Ondas sin trocear que no sean `dc`, `sine` o `sffm`; elementos no lineales
 (los diodos llegan ya sustituidos por su estado); resonancia (`jω` es un polo de la red: el
 régimen senoidal no existe y la respuesta crece como `t·sin`); los topes de L7.
 """
@@ -84,8 +87,91 @@ class Seno:
             return 2 * decimal_pi(make_context()) * self.freq
 
 
+#: cota de la cola de la serie de Bessel del SFFM, relativa a `va`
+COLA_SFFM = Decimal("1e-30")
+
+
+def _spec_de(c) -> dict:
+    """La onda normalizada a unidades base, con la validación de `solve_transient`."""
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    from academic_core.domain.circuits.mna.transient import _validate_wave
+    try:
+        return _validate_wave(c)
+    except InvalidCircuitError as exc:
+        raise EntradaInvalida(str(exc)) from exc
+
+
+def bessel_j(n: int, m: Decimal) -> Decimal:
+    """`J_n(m)` por su serie de potencias, con cifras de guarda por la cancelación.
+
+    `Σ_k (−1)^k (m/2)^{2k+n} / (k!·(k+n)!)`; los términos crecen hasta ~e^{m/2}
+    antes de decaer, así que se trabaja con `50 + m` cifras.
+    """
+    from decimal import localcontext
+    signo = 1
+    if n < 0:   # J_{−n} = (−1)^n·J_n
+        n = -n
+        signo = -1 if n % 2 else 1
+    with localcontext() as ctx:
+        ctx.prec = 60 + int(abs(m)) + n // 4
+        x = Decimal(m) / 2
+        term = Decimal(1)
+        for k in range(1, n + 1):
+            term = term * x / k
+        total, k = term, 0
+        x2 = x * x
+        limite = Decimal(10) ** (-(ctx.prec - 5))
+        while True:
+            k += 1
+            term = -term * x2 / (k * (k + n))
+            total += term
+            if abs(term) <= limite * max(Decimal(1), abs(total)) and k > x:
+                break
+    with con_precision():
+        return +(signo * total)
+
+
+def componentes_sffm(spec: dict) -> tuple:
+    """`va·sin(ωc·t + φc + m·sin(ωs·t + φs)) = va·Σ J_n(m)·sin((ωc + nωs)t + φc + nφs)`.
+
+    Devuelve `(dc, [(A, f, φ)], N, cota)`: el término de frecuencia 0 (si
+    `fc/fs` es entero), los demás con `f > 0`, el orden de truncado `N`
+    (`|n| ≤ N`) y la cota de la cola, `2·(m/2)^{N+1}/(N+1)!/(1 − (m/2)/(N+2))`,
+    relativa a `va`, que es `≤ COLA_SFFM`.
+    """
+    from academic_core.domain.circuits.math.trig import decimal_sin, make_context
+    m, fc, fs = spec["mdi"], spec["fc"], spec["fs"]
+    with con_precision():
+        x = m / 2
+        n, potencia = 0, Decimal(1)   # (m/2)^{n+1}/(n+1)! con n = N
+        while True:
+            potencia = potencia * x / (n + 1)
+            if n + 2 > x:
+                cota = 2 * potencia / (1 - x / (n + 2))
+                if cota <= COLA_SFFM:
+                    break
+            n += 1
+        dc = Decimal(0)
+        comps = []
+        for k in range(-n, n + 1):
+            j = bessel_j(k, m)
+            if j == 0:
+                continue
+            f = fc + k * fs
+            fase = spec["phc"] + k * spec["phs"]
+            amp = spec["va"] * j
+            if f == 0:
+                dc += amp * decimal_sin(fase, make_context())
+            elif f < 0:        # sin(−|ω|t + φ) = −sin(|ω|t − φ)
+                comps.append((-amp, -f, -fase))
+            else:
+                comps.append((amp, f, fase))
+    return dc, comps, n, cota
+
+
 def senos_de(circuito: Circuit) -> list:
-    """Las fuentes senoidales; rehúsa otras ondas y lo no lineal."""
+    """Las fuentes senoidales (y las componentes de cada SFFM); rehúsa el resto."""
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
     out = []
     for c in circuito.components:
         t = c.type.upper()
@@ -100,10 +186,19 @@ def senos_de(circuito: Circuit) -> list:
         tipo = str(w.get("type", "")).lower()
         if tipo == "dc":
             continue
+        if tipo == "sffm":
+            _dc, comps, _n, _cota = componentes_sffm(_spec_de(c))
+            with con_precision():
+                dos_pi = 2 * decimal_pi(make_context())
+                for amp, f, fase in comps:
+                    # va·sin(ωt + φ) = va·sin(ω(t − td)) con td = −φ/ω
+                    out.append(Seno(c.ref.upper(), amp, f, -fase / (dos_pi * f)))
+            continue
         if tipo != "sine":
             raise UnsupportedElementError(
-                f"{c.ref}: onda {tipo!r} sin trocear: el tramo lineal admite dc, sine "
-                f"y rampas (los step/pulse los parte antes transitorio_ondas)")
+                f"{c.ref}: onda {tipo!r} sin trocear: el tramo lineal admite dc, sine, "
+                f"sffm, rampas y exponenciales (step/pulse/pwl/exp los parte antes "
+                f"transitorio_ondas)")
         if Decimal(w["freq"]) <= 0:
             raise EntradaInvalida(f"{c.ref}: frecuencia no positiva")
         out.append(Seno(c.ref.upper(), Decimal(w["va"].to_base()), Decimal(w["freq"]),
@@ -111,44 +206,67 @@ def senos_de(circuito: Circuit) -> list:
     return out
 
 
+def _extra_instante(params: dict, t: Decimal) -> Decimal:
+    """Rampa y exponenciales de un trozo en `t`: `k·(t − t₀) + Σ A·e^{−a(t − t₀)}`."""
+    with con_precision():
+        v = Decimal(0)
+        rampa = params.get("rampa")
+        if rampa is not None:
+            v += _D(rampa[0]) * (t - _D(rampa[1]))
+        exps = params.get("exps")
+        if exps is not None:
+            t_ref = _D(exps[1])
+            for A, a in exps[0]:
+                v += _D(A) * (-_D(a) * (t - t_ref)).exp()
+        return v
+
+
 def copia_fuentes(circuito: Circuit, modo: str, activa: str | None = None,
                   t: Decimal | None = None) -> Circuit:
     """Copia con las fuentes V/I cambiadas.
 
-    `modo`: ``"dc"`` (senoide → offset `vo`), ``"ac"`` (todo a 0 salvo la senoide
-    `activa`, que vale `va`) o ``"instante"`` (cada senoide a su valor en `t`).
+    `modo`: ``"dc"`` (senoide → offset `vo`; SFFM → `vo` más su componente de
+    frecuencia 0), ``"ac"`` (todo a 0 salvo la fuente `activa`, que vale **1**:
+    `_fasores` escala por la amplitud de cada componente) o ``"instante"`` (cada
+    fuente a su valor en `t`).
     """
-    from academic_core.domain.circuits.math.trig import decimal_sin, make_context
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.transient import _wave_value
     out = Circuit(f"{circuito.name}-{modo}")
     for c in circuito.components:
         w = _wave(c)
-        es_sin = w is not None and str(w.get("type", "")).lower() == "sine"
+        tipo = str(w.get("type", "")).lower() if w is not None else None
+        oscila = tipo in ("sine", "sffm")
         if c.type.upper() not in ("V", "I"):
             out.add(c)
             continue
         params = {k: v for k, v in (c.parameters or {}).items() if k != "wave"}
         unidad = parse_unit("V" if c.type.upper() == "V" else "A")
         if modo == "dc":
-            valor = w["vo"] if es_sin else c.value
-        elif modo == "ac":
-            valor = w["va"] if es_sin and c.ref.upper() == activa else Quantity(Decimal(0), unidad)
-            params.pop("rampa", None)
-        else:
-            rampa = params.pop("rampa", None)
-            if rampa is not None:
-                # trozo lineal de un step/pulse: V₀ + k·(t − t₀)
+            if tipo == "sine":
+                valor = w["vo"]
+            elif tipo == "sffm":
+                dc, _c, _n, _k = componentes_sffm(_spec_de(c))
                 with con_precision():
-                    v = Decimal(c.value.to_base()) + _D(rampa[0]) * (t - _D(rampa[1]))
-                valor = Quantity(v, unidad)
-            elif es_sin:
-                with con_precision():
-                    s = Seno(c.ref, Decimal(w["va"].to_base()), Decimal(w["freq"]),
-                             Decimal(w.get("td", 0) or 0))
-                    v = Decimal(w["vo"].to_base()) + s.va * decimal_sin(
-                        s.omega * (t - s.td), make_context())
-                valor = Quantity(v, unidad)
+                    valor = Quantity(Decimal(w["vo"].to_base()) + dc, unidad)
             else:
                 valor = c.value
+        elif modo == "ac":
+            valor = Quantity(Decimal(1) if oscila and c.ref.upper() == activa else Decimal(0),
+                             unidad)
+            params.pop("rampa", None)
+            params.pop("exps", None)
+        else:
+            extra = _extra_instante(params, t)
+            params.pop("rampa", None)
+            params.pop("exps", None)
+            with con_precision():
+                if oscila:
+                    v = _wave_value(_spec_de(c), Decimal(c.value.to_base()), t,
+                                    make_context())
+                else:
+                    v = Decimal(c.value.to_base()) + extra
+            valor = Quantity(v, unidad)
         out.add(Component(c.ref, c.type, valor, dict(c.pins), params,
                           dict(c.metadata or {})))
     out.nets.update(circuito.nets)
@@ -256,7 +374,9 @@ def _fasores(circuito: Circuit, seno: Seno, cantidades: list) -> list:
                 if i is None:
                     raise InvarianteRota(f"el AC no da la corriente de {q[1]}")
                 re, im = Decimal(i.re), Decimal(i.im)
-            # va·sin(ω(t − td)) = Re[va·(−j)·e^{−jω·td}·e^{jωt}]
+            # va·sin(ω(t − td)) = Re[va·(−j)·e^{−jω·td}·e^{jωt}]; la fuente se
+            # resolvió con amplitud 1 (lineal): ×va
+            re, im = re * seno.va, im * seno.va
             r1, i1 = im, -re                 # ×(−j)
             out.append((r1 * cg + i1 * sg, i1 * cg - r1 * sg))   # ×e^{−jω·td}
         return out
@@ -396,6 +516,7 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         return True
     alm = almacenadores(circuito)
     gemelo = Circuit(f"{circuito.name}-num")
+    usados = {c.ref.upper() for c in circuito.components} | set(circuito.nets)
     for c in circuito.components:
         r = c.ref.upper()
         params = dict(c.parameters or {})
@@ -405,6 +526,18 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         w = params.get("wave")
         if w is not None and str(w.get("type", "")).lower() == "sine":
             params["wave"] = {**w, "td": Decimal(w.get("td", 0) or 0) - t0}
+        if w is not None and str(w.get("type", "")).lower() == "sffm":
+            from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+            with con_precision():
+                dos_pi = 2 * decimal_pi(make_context())
+                params["wave"] = {**w,
+                                  "phc": Decimal(w.get("phc", 0)) + dos_pi * Decimal(w["fc"]) * t0,
+                                  "phs": Decimal(w.get("phs", 0)) + dos_pi * Decimal(w["fs"]) * t0}
+        exps = params.pop("exps", None)
+        if exps is not None:
+            pins, extra = _exps_gemelo(c, exps, t0, dur, gemelo, usados)
+        else:
+            pins, extra = dict(c.pins), []
         rampa = params.pop("rampa", None)
         if rampa is not None:
             # el trozo lineal, como un pulse de una sola subida que dura el tramo
@@ -417,8 +550,10 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
             params["wave"] = {"type": "pulse", "v1": Quantity(v0, unidad),
                               "v2": Quantity(v1, unidad), "td": Decimal(0), "tr": dur,
                               "tf": Decimal(0), "width": dur, "period": Decimal(0)}
-        gemelo.add(Component(c.ref, c.type, c.value, dict(c.pins), params,
+        gemelo.add(Component(c.ref, c.type, c.value, pins, params,
                              dict(c.metadata or {})))
+        for e in extra:
+            gemelo.add(e)
     gemelo.nets.update(circuito.nets)
     h = dur / 600
     cfg = TransientConfig(method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
@@ -451,6 +586,46 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
                 despues=f"peor desvío relativo al pico {peor}, {len(pares)} muestras",
                 motivo="misma red, mismas fuentes, todas las ic; TR")
     return True
+
+
+def _exps_gemelo(c, exps, t0, dur, gemelo, usados) -> tuple:
+    """Cada `A·e^{−a(t − t₀)}` de un trozo, como una fuente `exp` nativa más.
+
+    Una V se parte en serie (nudos intermedios nuevos); una I, en paralelo. La
+    fuente `exp` de `solve_transient` con `v1 = A`, `v2 = 0`, `td1 = 0`, `τ1 = 1/a`
+    y `td2` fuera del tramo vale `A·e^{−t/τ1}`: la evalúa él, no este trozo.
+    """
+    def libre(base):
+        k = 9500
+        while f"{base}{k}" in usados:
+            k += 1
+        usados.add(f"{base}{k}")
+        return f"{base}{k}"
+
+    letra = c.type.upper()
+    unidad = parse_unit("V" if letra == "V" else "A")
+    t_ref = _D(exps[1])
+    extra = []
+    pins = dict(c.pins)
+    cabeza = c.pins["-"]
+    for A, a in exps[0]:
+        with con_precision():
+            amp = _D(A) * (-_D(a) * (t0 - t_ref)).exp()
+            onda = {"type": "exp", "v1": Quantity(amp, unidad), "v2": Quantity(Decimal(0), unidad),
+                    "td1": Decimal(0), "tau1": 1 / _D(a), "td2": 2 * dur + 1,
+                    "tau2": Decimal(1)}
+        if letra == "V":
+            medio = libre("n_exp")
+            gemelo.nets.add(medio)
+            extra.append(Component(libre("V"), "V", Quantity(Decimal(0), unidad),
+                                   {"+": medio, "-": cabeza}, {"wave": onda}))
+            cabeza = medio
+        else:
+            extra.append(Component(libre("I"), "I", Quantity(Decimal(0), unidad),
+                                   dict(c.pins), {"wave": onda}))
+    if letra == "V":
+        pins = {"+": c.pins["+"], "-": cabeza}
+    return pins, extra
 
 
 @dataclass
@@ -544,8 +719,9 @@ def senoidal_orden_n(circuito: Circuit, ref: str, estado, traza: Traza,
 
 #: muestras como mucho por segmento al buscar el próximo cambio de estado
 MUESTRAS_MAX = 20000
-#: segmentos como mucho por tramo (cada uno, un cambio de estado de algún diodo)
-SEGMENTOS_MAX = 4000
+#: segmentos seguidos de duración ~0 que delatan un castañeteo (Zeno): sin tope
+#: de segmentos en total (2026-11-07), pero sí contra el que no avanza
+ZENO_SEGUIDOS = 50
 
 
 def _fijado(circuito: Circuit, x: dict, t: Decimal) -> Circuit:
@@ -617,7 +793,7 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                     f"{r} sale del circuito en el tramo {ti} con i = {v} A")
         t = _D(tramo.t_ini)
         fin = None if tramo.t_fin is None else _D(tramo.t_fin)
-        hay_senos = any(_wave(c) and str(_wave(c).get("type", "")).lower() == "sine"
+        hay_senos = any(_wave(c) and str(_wave(c).get("type", "")).lower() in ("sine", "sffm")
                         for c in tramo.circuito.components)
         if fin is None and hay_senos:
             raise EntradaInvalida(
@@ -625,11 +801,8 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                 f"cambios de estado se repiten cada periodo)")
         estados = dict(solve_piecewise(
             _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos, traza).estados)
-        vistos = en_frontera = 0
+        cortos = en_frontera = 0
         while True:
-            vistos += 1
-            if vistos > SEGMENTOS_MAX:
-                raise InvarianteRota(f"tramo {ti}: más de {SEGMENTOS_MAX} cambios de estado")
             seg = _segmento(tramo.circuito, modelos, estados, t, fin,
                             {r: x[r] for r in alm}, ref, traza,
                             f"tramo {ti} t={float(t):.6g} {estados}", _equivalente)
@@ -666,6 +839,14 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                 break
             # los que no están en el tramo conservan su estado (C desconectado)
             x.update({r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])})
+            with con_precision():
+                corto = t1 - t <= Decimal("1e-30") * max(Decimal(1), abs(t1))
+            cortos = cortos + 1 if corto else 0
+            if cortos > ZENO_SEGUIDOS:
+                raise InvarianteRota(
+                    f"tramo {ti}: {cortos} cambios de estado seguidos sin avanzar en t "
+                    f"(cerca de t = {float(t1):.6g}): castañeteo de Zeno; el modelo a "
+                    f"tramos no tiene solución que avance")
             for d, nuevo in seg["flip"]:
                 estados[d] = nuevo
             traza.anade("ASSUME", "DIODO_T",
@@ -674,6 +855,9 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                         despues=str(estados),
                         motivo="cruce del umbral localizado por bisección (numérico)")
             t = t1
+    # para quien encadena periodos (transitorio_periodico): dónde acaba
+    sol.estado_final = dict(x)
+    sol.diodos_final = dict(estados)
     return sol
 
 

@@ -268,7 +268,20 @@ _WAVE_REQUIRED = {
     "step": frozenset({"v1", "v2", "t0"}),
     "pulse": frozenset({"v1", "v2", "td", "tr", "tf", "width", "period"}),
     "sine": frozenset({"vo", "va", "freq", "td"}),
+    # 2026-11-07: las tres ondas que faltaban de SPICE
+    "pwl": frozenset({"points"}),
+    "exp": frozenset({"v1", "v2", "td1", "tau1", "td2", "tau2"}),
+    "sffm": frozenset({"vo", "va", "fc", "mdi", "fs"}),
 }
+
+#: claves que pueden faltar (con su valor por defecto)
+_WAVE_OPTIONAL = {
+    # fases de la portadora y de la moduladora, en radianes (cualquier signo)
+    "sffm": {"phc": Decimal(0), "phs": Decimal(0)},
+}
+
+#: claves que no son tiempos ≥ 0 (se validan aparte)
+_WAVE_FREE = frozenset({"points", "phc", "phs", "mdi"})
 
 
 def _validate_wave(comp: Component) -> dict | None:
@@ -294,14 +307,27 @@ def _validate_wave(comp: Component) -> dict | None:
             f"{sorted(_WAVE_REQUIRED)}, got {wtype!r}")
     wtype = wtype.lower()
     want = _WAVE_REQUIRED[wtype] | {"type"}
-    if set(raw) != want:
+    opcional = _WAVE_OPTIONAL.get(wtype, {})
+    if not (want <= set(raw) <= want | set(opcional)):
         raise InvalidCircuitError(
             f"{comp.ref}: wave {wtype!r} needs exactly keys "
-            f"{sorted(want)}, got {sorted(raw)}")
+            f"{sorted(want)}" + (f" (optional {sorted(opcional)})" if opcional else "")
+            + f", got {sorted(raw)}")
     dim = VOLTAGE if comp.type.upper() == "V" else CURRENT
-    spec: dict = {"type": wtype}
+    spec: dict = {"type": wtype, **opcional}
     for key, val in raw.items():
         if key == "type":
+            continue
+        if key == "points":
+            spec[key] = _validate_points(comp.ref, val, dim)
+            continue
+        if key in ("phc", "phs", "mdi"):
+            if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
+                raise InvalidCircuitError(
+                    f"{comp.ref}: wave {key!r} must be a finite Decimal")
+            if key == "mdi" and val < 0:
+                raise InvalidCircuitError(f"{comp.ref}: sffm mdi must be >= 0")
+            spec[key] = val
             continue
         if key in ("v1", "v2", "vo", "va"):
             if not isinstance(val, Quantity):
@@ -326,7 +352,37 @@ def _validate_wave(comp: Component) -> dict | None:
     if wtype == "sine" and spec["freq"] <= 0:
         raise InvalidCircuitError(
             f"{comp.ref}: sine wave freq must be > 0")
+    if wtype == "exp":
+        if spec["tau1"] <= 0 or spec["tau2"] <= 0:
+            raise InvalidCircuitError(f"{comp.ref}: exp tau1/tau2 must be > 0")
+        if spec["td2"] < spec["td1"]:
+            raise InvalidCircuitError(f"{comp.ref}: exp needs td2 >= td1")
+    if wtype == "sffm" and (spec["fc"] <= 0 or spec["fs"] <= 0):
+        raise InvalidCircuitError(f"{comp.ref}: sffm fc and fs must be > 0")
     return spec
+
+
+def _validate_points(ref: str, raw, dim) -> tuple:
+    """PWL: ``((t0, v0), (t1, v1), ...)`` con t ≥ 0 estrictamente creciente."""
+    if not isinstance(raw, (list, tuple)) or not raw:
+        raise InvalidCircuitError(f"{ref}: pwl points must be a non-empty list")
+    out, previo = [], None
+    for par in raw:
+        if not isinstance(par, (list, tuple)) or len(par) != 2:
+            raise InvalidCircuitError(f"{ref}: pwl point must be (t, value)")
+        t, v = par
+        if isinstance(t, bool) or not isinstance(t, Decimal) or not t.is_finite() or t < 0:
+            raise InvalidCircuitError(f"{ref}: pwl time must be a finite Decimal >= 0")
+        if previo is not None and t <= previo:
+            raise InvalidCircuitError(f"{ref}: pwl times must strictly increase")
+        if not isinstance(v, Quantity) or v.dimension != dim:
+            raise InvalidCircuitError(f"{ref}: pwl value must be a Quantity of the source")
+        base = v.to_base()
+        if not base.is_finite():
+            raise InvalidCircuitError(f"{ref}: pwl value is non-finite")
+        out.append((t, base))
+        previo = t
+    return tuple(out)
 
 
 def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
@@ -338,6 +394,32 @@ def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
         return dc
     if wtype == "step":
         return spec["v1"] if t < spec["t0"] else spec["v2"]
+    if wtype == "pwl":
+        pts = spec["points"]
+        if t <= pts[0][0]:
+            return pts[0][1]
+        for (ta, va), (tb, vb) in zip(pts, pts[1:]):
+            if t < tb:
+                frac = ctx.divide(ctx.subtract(t, ta), ctx.subtract(tb, ta))
+                return ctx.add(va, ctx.multiply(ctx.subtract(vb, va), frac))
+        return pts[-1][1]
+    if wtype == "exp":
+        v1, v2 = spec["v1"], spec["v2"]
+        if t < spec["td1"]:
+            return v1
+        e1 = ctx.exp(ctx.divide(ctx.subtract(spec["td1"], t), spec["tau1"]))
+        out = ctx.add(v1, ctx.multiply(ctx.subtract(v2, v1), ctx.subtract(1, e1)))
+        if t >= spec["td2"]:
+            e2 = ctx.exp(ctx.divide(ctx.subtract(spec["td2"], t), spec["tau2"]))
+            out = ctx.add(out, ctx.multiply(ctx.subtract(v1, v2), ctx.subtract(1, e2)))
+        return out
+    if wtype == "sffm":
+        dos_pi = ctx.multiply(Decimal(2), decimal_pi(ctx))
+        mod = decimal_sin(ctx.add(ctx.multiply(ctx.multiply(dos_pi, spec["fs"]), t),
+                                  spec["phs"]), ctx)
+        arg = ctx.add(ctx.add(ctx.multiply(ctx.multiply(dos_pi, spec["fc"]), t),
+                              spec["phc"]), ctx.multiply(spec["mdi"], mod))
+        return ctx.add(spec["vo"], ctx.multiply(spec["va"], decimal_sin(arg, ctx)))
     if wtype == "sine":
         arg = ctx.multiply(
             ctx.multiply(Decimal(2), decimal_pi(ctx)),

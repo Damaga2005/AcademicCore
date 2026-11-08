@@ -296,16 +296,32 @@ def pendiente(c) -> Fraction:
     return Fraction(r[0])
 
 
+def exponenciales(c) -> tuple:
+    """Los sumandos `A·e^{−a·(t − t₀)}` de una fuente: `((A, a), ...)`.
+
+    Los pone `transitorio_ondas` al partir una onda `exp` (parámetro ``exps`` =
+    ``(((A, a), ...), t₀)``); vacío si no los hay.
+    """
+    e = (c.parameters or {}).get("exps")
+    if e is None:
+        return ()
+    return tuple((Fraction(A), Fraction(a)) for A, a in e[0])
+
+
 def _fuente_en_s(c, valor: Fraction, escalon: bool) -> Racional:
-    """`V₀/s + k/s²` (escalón más rampa desde t = 0) o `V₀` sin escalón."""
-    k = pendiente(c)
+    """`V₀/s + k/s² + Σ A/(s + a)` (escalón, rampa y exponenciales desde t = 0),
+    o `V₀` sin escalón."""
+    k, exps = pendiente(c), exponenciales(c)
     if not escalon:
-        if k:
-            raise EntradaInvalida(f"{c.ref}: una rampa solo existe como escalón en s")
+        if k or exps:
+            raise EntradaInvalida(
+                f"{c.ref}: una rampa o una exponencial solo existen como escalón en s")
         return Racional.const(valor)
     out = Racional.en_s(valor)
     if k:
         out = out + Racional.en_s(k, 2)
+    for A, a in exps:
+        out = out + Racional(*_normaliza((A,), (_UNO, a)))
     return out
 
 
@@ -951,10 +967,13 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
         else:  # V, I: la fuente DC es un escalón (V₀/s, I₀/s)
             valor = a_fraccion(c.value, c.ref)
             v_s = valor / s if escalon else valor
-            if pendiente(c):
+            if pendiente(c) or exponenciales(c):
                 if not escalon:
-                    raise EntradaInvalida(f"{c.ref}: una rampa solo existe como escalón en s")
+                    raise EntradaInvalida(
+                        f"{c.ref}: una rampa o una exponencial solo existen como "
+                        f"escalón en s")
                 v_s += pendiente(c) / (s * s)
+                v_s += sum((A / (s + a) for A, a in exponenciales(c)), _CERO)
             unidad = parse_unit("V" if t == "V" else "A")
             chk.add(Component(c.ref, t, Quantity(_dec(v_s), unidad),
                               dict(c.pins)))

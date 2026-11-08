@@ -32,6 +32,7 @@ from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits import laplace_circuito as LC
 from academic_core.domain.circuits.circuits import transitorio as T
 from academic_core.domain.circuits.circuits import transitorio_ondas as O
+from academic_core.domain.circuits.circuits import transitorio_periodico as P
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
@@ -122,7 +123,8 @@ def test_tren_de_pulsos_cuadrados_sigue_la_recurrencia_a_mano():
     s = T.solve_transitorio(
         [T.Tramo(rc(pulse(0, 10, 0, 0, 0, "0.001", "0.002"), r="500 ohm"), F(0), F(1, 100))],
         "C1", T.EstadoInicial("valor", F(0)), Traza())
-    assert len(s.tramos) == 10
+    # 5 periodos ≥ PERIODOS_MIN: un solo tramo, por el mapa de un periodo
+    assert len(s.tramos) == 1 and isinstance(s.tramos[0].terminos[0], P._TerminoPeriodico)
     tau, v, t0 = mp.mpf("0.0005"), mp.mpf(0), mp.mpf(0)
     for n in range(10):
         objetivo = 10 if n % 2 == 0 else 0
@@ -192,26 +194,31 @@ def test_quiebres_y_trozos_y_el_contraste_con_el_evaluador_de_ondas(monkeypatch)
     assert O.quiebres(spec, D(0), D(7), "V1") == [
         D("0.5"), D("0.75"), D("1.75"), D("2"), D("3.5"), D("3.75"), D("4.75"), D("5"),
         D("6.5"), D("6.75")]
-    assert O._trozo(spec, D("3.5"), D("3.75")) == (D(1), D(8))
-    assert O._trozo(spec, D("4.75"), D("5")) == (D(3), D(-8))
+    assert O._trozo(spec, D("3.5"), D("3.75")) == (D(1), D(8), ())
+    assert O._trozo(spec, D("4.75"), D("5")) == (D(3), D(-8), ())
     # la partición se contrasta con `_wave_value`: una pendiente mala no pasa
-    monkeypatch.setattr(O, "_trozo", lambda sp, a, b: (D(1), D(7)))
+    monkeypatch.setattr(O, "_trozo", lambda sp, a, b: (D(1), D(7), ()))
     with pytest.raises(InvarianteRota, match="partición"):
         O.trocea(rc(pulse(1, 3, "0.5", "0.25", "0.25", 1, 3)), D("3.5"), D("3.75"))
 
 
 def test_lo_que_sigue_fuera_se_rechaza():
-    with pytest.raises(EntradaInvalida, match="periódico"):
-        T.solve_transitorio([T.Tramo(rc(pulse(0, 1, 0, 0, 0, "0.001", "0.002")), F(0), None)],
-                            "C1", T.EstadoInicial("valor", F(0)), Traza())
-    pwl = rc({"wave": {"type": "pwl", "puntos": ()}})
+    # una exp junto a un pulso periódico sin final no se repite nunca
+    k = rc(pulse(0, 1, 0, 0, 0, "0.001", "0.002"))
+    k.add(Component("I1", "I", q("0 A"), {"+": "b", "-": "0"},
+                    {"wave": {"type": "exp", "v1": q("0 A"), "v2": q("1 mA"), "td1": D(0),
+                              "tau1": D("0.001"), "td2": D(1), "tau2": D("0.001")}}))
+    with pytest.raises(EntradaInvalida, match="no se repite"):
+        T.solve_transitorio([T.Tramo(k, F(0), None)], "C1", T.EstadoInicial("valor", F(0)),
+                            Traza())
+    am = rc({"wave": {"type": "am", "va": q("1 V")}})
     with pytest.raises((UnsupportedElementError, EntradaInvalida)):
-        T.solve_transitorio([T.Tramo(pwl, F(0), F(1))], "C1",
+        T.solve_transitorio([T.Tramo(am, F(0), F(1))], "C1",
                             T.EstadoInicial("valor", F(0)), Traza())
-    with pytest.raises(EntradaInvalida, match="trozos"):
-        T.solve_transitorio(
-            [T.Tramo(rc(pulse(0, 1, 0, 0, 0, "0.000001", "0.000002")), F(0), F(1))],
-            "C1", T.EstadoInicial("valor", F(0)), Traza())
+    malo = rc({"wave": {"type": "pwl", "points": ((D(1), q("0 V")), (D(1), q("1 V")))}})
+    with pytest.raises(EntradaInvalida, match="increase"):
+        T.solve_transitorio([T.Tramo(malo, F(0), F(2))], "C1",
+                            T.EstadoInicial("valor", F(0)), Traza())
 
 
 # --------------------------------------------------------------------------- #
@@ -369,3 +376,297 @@ def test_zener_en_paralelo_con_c_se_clava_en_vz():
     assert cerca(s.evalua(D("0.00003")), 15 * (1 - mp.e ** mp.mpf("-0.3")))
     for t in ("0.0001", "0.01", "1"):
         assert cerca(s.evalua(D(t)), 5, "1e-30")
+
+
+# --------------------------------------------------------------------------- #
+# pwl, exp y sffm (2026-11-07, segunda ronda)
+# --------------------------------------------------------------------------- #
+
+def _rc_edo(vs, puntos, tau="0.001"):
+    """RC con la fuente `vs(t)` a mano, por `odefun` desde 0 en cada trozo de la prueba."""
+    tau = mp.mpf(tau)
+    return lambda t, y: [(vs(t) - y[0]) / tau]
+
+
+def test_pwl_en_rc_contra_la_edo():
+    w = {"wave": {"type": "pwl", "points": ((D(0), q("0 V")), (D("0.001"), q("5 V")),
+                                             (D("0.003"), q("5 V")), (D("0.004"), q("-2 V")))}}
+    s = T.solve_transitorio([T.Tramo(rc(w), F(0), None)], "C1", T.EstadoInicial("valor", F(0)),
+                            Traza())
+    assert len(s.tramos) == 4
+
+    def vs(t):
+        if t < mp.mpf("0.001"):
+            return 5000 * t
+        if t < mp.mpf("0.003"):
+            return mp.mpf(5)
+        if t < mp.mpf("0.004"):
+            return 5 - 7000 * (t - mp.mpf("0.003"))
+        return mp.mpf(-2)
+
+    f = _rc_edo(vs, None)
+    bordes = [mp.mpf(x) for x in ("0", "0.001", "0.003", "0.004", "0.009")]
+    y = [mp.mpf(0)]
+    for a, b in zip(bordes, bordes[1:]):
+        pts = [a + (b - a) * x for x in (mp.mpf("0.4"), mp.mpf(1))]
+        res = edo(f, a, y, pts)
+        for t, r in zip(pts, res):
+            assert cerca(s.evalua(D(str(t))), r[0], "1e-15"), float(t)
+        y = res[-1]
+
+
+def test_exp_en_rlc_contra_la_edo():
+    k = Circuit("rlc")
+    k.add(comp("V1", "V", "0 V", {"+": "a", "-": "0"},
+               {"wave": {"type": "exp", "v1": q("1 V"), "v2": q("6 V"), "td1": D("0.0002"),
+                         "tau1": D("0.0001"), "td2": D("0.0008"), "tau2": D("0.0003")}}))
+    k.add(comp("R1", "R", "10 ohm", {"1": "a", "2": "b"}))
+    k.add(comp("L1", "L", "1 mH", {"1": "b", "2": "c"}))
+    k.add(comp("C1", "C", "10 uF", {"1": "c", "2": "0"}))
+    est = T.EstadoInicial("valores", valores={"C1": F(1), "L1": F(0)})
+    s = T.solve_transitorio([T.Tramo(k, F(0), F(3, 1000))], "C1", est, Traza())
+    assert len(s.tramos) == 3
+    R, L, C = mp.mpf(10), mp.mpf("0.001"), mp.mpf("0.00001")
+    td1, t1, td2, t2 = (mp.mpf(x) for x in ("0.0002", "0.0001", "0.0008", "0.0003"))
+
+    def vs(t):  # SPICE EXP escrita a mano
+        if t < td1:
+            return mp.mpf(1)
+        v = 1 + 5 * (1 - mp.e ** (-(t - td1) / t1))
+        if t >= td2:
+            v += -5 * (1 - mp.e ** (-(t - td2) / t2))
+        return v
+
+    def f(t, y):
+        return [y[1] / C, (vs(t) - R * y[1] - y[0]) / L]
+
+    bordes = [mp.mpf(0), td1, td2, mp.mpf("0.003")]
+    y = [mp.mpf(1), mp.mpf(0)]
+    for a, b in zip(bordes, bordes[1:]):
+        pts = [a + (b - a) * x for x in (mp.mpf("0.5"), mp.mpf(1))]
+        res = edo(f, a, y, pts)
+        for t, r in zip(pts, res):
+            assert cerca(s.evalua(D(str(t))), r[0], "1e-15"), float(t)
+        y = res[-1]
+
+
+def test_la_exponencial_en_s_es_a_entre_s_mas_alfa():
+    k = Circuit("e")
+    k.add(Component("V1", "V", q("0 V"), {"+": "a", "-": "0"},
+                    {"exps": (((F(3), F(2)),), F(0))}))
+    k.add(comp("R1", "R", "1 ohm", {"1": "a", "2": "b"}))
+    k.add(comp("C1", "C", "1 F", {"1": "b", "2": "0"}))
+    _n, _f, m, z, idx, _r = LC._mna_en_s(k, {}, True)
+    vb = LC._resuelve_nudo(m, z, idx["b"])
+    for s in (F(1), F(7, 2)):
+        assert vb.evalua(s) == F(3) / (s + 2) / (1 + s)
+
+
+def test_bessel_y_la_serie_del_sffm():
+    from academic_core.domain.circuits.circuits import transitorio_general as G
+    mp.mp.dps = 40
+    for n, m in ((0, "3"), (7, "3"), (-5, "2.5"), (-4, "2.5"), (15, "20"), (45, "20")):
+        assert abs(mp.mpf(str(G.bessel_j(n, D(m)))) - mp.besselj(n, mp.mpf(m))) < mp.mpf("1e-38")
+    spec = {"type": "sffm", "vo": D(0), "va": D(2), "fc": D(1000), "mdi": D(3), "fs": D(250),
+            "phc": D("0.3"), "phs": D("-1.1")}
+    dc, comps, N, cota = G.componentes_sffm(spec)
+    assert cota <= G.COLA_SFFM and all(f > 0 for _a, f, _p in comps)
+    assert dc != 0   # fc/fs = 4: la componente n = −4 tiene frecuencia 0
+    w = 2 * mp.pi
+    for t in (mp.mpf("0.00013"), mp.mpf("0.0021"), mp.mpf("0.0137")):
+        directo = 2 * mp.sin(w * 1000 * t + mp.mpf("0.3") + 3 * mp.sin(w * 250 * t - mp.mpf("1.1")))
+        serie = mp.mpf(str(dc)) + sum(mp.mpf(str(a)) * mp.sin(w * mp.mpf(str(f)) * t + mp.mpf(str(p)))
+                                      for a, f, p in comps)
+        assert abs(directo - serie) < mp.mpf("1e-29")
+
+
+def test_sffm_en_rc_contra_la_edo():
+    w = {"wave": {"type": "sffm", "vo": q("1 V"), "va": q("2 V"), "fc": D(1000), "mdi": D(3),
+                  "fs": D(100), "phc": D("0.2")}}
+    s = solve_transitorio_senoidal(rc(w), "C1", T.EstadoInicial("valor", F(1, 2)))
+    tw = 2 * mp.pi
+
+    def vs(t):
+        return 1 + 2 * mp.sin(tw * 1000 * t + mp.mpf("0.2") + 3 * mp.sin(tw * 100 * t))
+
+    pts = [mp.mpf(x) for x in ("0.0003", "0.0017", "0.004", "0.0091")]
+    for t, r in zip(pts, edo(_rc_edo(vs, None), 0, [mp.mpf("0.5")], pts)):
+        assert cerca(s.evalua(D(str(t))), r[0], "1e-14"), float(t)
+
+
+def test_el_evaluador_de_solve_transient_y_su_validacion():
+    mp.mp.dps = 60   # t grande: la reducción de fase se come cifras
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    from academic_core.domain.circuits.mna.transient import _validate_wave, _wave_value
+
+    def spec(w):
+        return _validate_wave(comp("V1", "V", "0 V", {"+": "a", "-": "0"}, {"wave": w}))
+
+    ctx = make_context()
+    p = spec({"type": "pwl", "points": ((D(1), q("2 V")), (D(3), q("-2 V")))})
+    assert [_wave_value(p, D(0), D(t), ctx) for t in ("0", "1", "2", "3", "9")] == [
+        D(2), D(2), D(0), D(-2), D(-2)]
+    e = spec({"type": "exp", "v1": q("1 V"), "v2": q("3 V"), "td1": D(1), "tau1": D(2),
+              "td2": D(4), "tau2": D(1)})
+    for t in ("0.5", "2", "6"):
+        tt = mp.mpf(t)
+        ref = (1 if tt < 1 else 1 + 2 * (1 - mp.e ** (-(tt - 1) / 2))
+               - (2 * (1 - mp.e ** (-(tt - 4))) if tt >= 4 else 0))
+        assert cerca(_wave_value(e, D(0), D(t), ctx), ref, "1e-40")
+    malos = [
+        {"type": "pwl", "points": ()},
+        {"type": "pwl", "points": ((D(2), q("1 V")), (D(1), q("0 V")))},
+        {"type": "pwl", "points": ((D(0), q("1 A")),)},
+        {"type": "exp", "v1": q("1 V"), "v2": q("3 V"), "td1": D(1), "tau1": D(0),
+         "td2": D(4), "tau2": D(1)},
+        {"type": "exp", "v1": q("1 V"), "v2": q("3 V"), "td1": D(5), "tau1": D(1),
+         "td2": D(4), "tau2": D(1)},
+        {"type": "sffm", "vo": q("0 V"), "va": q("1 V"), "fc": D(0), "mdi": D(1), "fs": D(1)},
+        {"type": "sffm", "vo": q("0 V"), "va": q("1 V"), "fc": D(1), "mdi": D(-1), "fs": D(1)},
+        {"type": "sffm", "vo": q("0 V"), "va": q("1 V"), "fc": D(1), "mdi": D(1), "fs": D(1),
+         "otra": D(0)},
+    ]
+    for w in malos:
+        with pytest.raises(InvalidCircuitError):
+            spec(w)
+
+
+# --------------------------------------------------------------------------- #
+# Fuentes periódicas en un tramo sin final, sin tope de trozos
+# --------------------------------------------------------------------------- #
+
+def _cuadrada(td="0"):
+    return pulse(0, 10, td, 0, 0, "0.001", "0.002")
+
+
+def _permanente_cuadrada(t):
+    """RC con 0/10 V al 50 %, T = 2 ms: el permanente periódico a mano."""
+    tau = mp.mpf("0.0005")   # aquí, no como valor por defecto: con la precisión vigente
+    r = mp.e ** (-mp.mpf("0.001") / tau)
+    v_bajo = 10 * (1 - r) * r / (1 - r * r)          # al empezar la parte alta
+    fase = t - mp.floor(t / mp.mpf("0.002")) * mp.mpf("0.002")
+    if fase < mp.mpf("0.001"):
+        return 10 + (v_bajo - 10) * mp.e ** (-fase / tau)
+    v_alto = 10 + (v_bajo - 10) * r
+    return v_alto * mp.e ** (-(fase - mp.mpf("0.001")) / tau)
+
+
+def test_tren_de_pulsos_sin_final_da_el_permanente_periodico():
+    mp.mp.dps = 60   # t grande: la reducción de fase se come cifras
+    s = T.solve_transitorio([T.Tramo(rc(_cuadrada(), r="500 ohm"), F(0), None)], "C1",
+                            T.EstadoInicial("valor", F(0)), Traza())
+    assert len(s.tramos) == 1 and s.tramos[0].t_fin is None
+    for t in ("123456.0004", "123456.0013", "99999999.0019"):
+        assert cerca(s.evalua(D(t)), _permanente_cuadrada(mp.mpf(t)), "1e-20"), t
+
+
+def test_pulsos_con_senoide_superpuesta_sin_final():
+    mp.mp.dps = 60   # t grande: la reducción de fase se come cifras
+    k = rc(_cuadrada(), r="500 ohm")
+    k.add(Component("I1", "I", q("0 A"), {"+": "b", "-": "0"}, seno(2, 1000, unidad="mA")))
+    s = T.solve_transitorio([T.Tramo(k, F(0), None)], "C1", T.EstadoInicial("valor", F(0)),
+                            Traza())
+    tau, w = mp.mpf("0.0005"), 2 * mp.pi * 1000
+    # la senoide de 2 mA en R ∥ C: R·I/(1 + jωτ), en permanente
+    z = mp.mpf(500) / (1 + 1j * w * tau)
+    for t in ("5000.00031", "5000.00177"):
+        tt = mp.mpf(t)
+        seno_p = mp.im(z * mp.mpf("0.002") * mp.e ** (1j * w * tt))
+        assert cerca(s.evalua(D(t)), _permanente_cuadrada(tt) + seno_p, "1e-20"), t
+
+    def vs(t):
+        fase = t - mp.floor(t / mp.mpf("0.002")) * mp.mpf("0.002")
+        return mp.mpf(10) if fase < mp.mpf("0.001") else mp.mpf(0)
+
+    def f(t, y):
+        return [(vs(t) - y[0]) / tau + mp.mpf(500) * mp.mpf("0.002") * mp.sin(w * t) / tau]
+
+    y = [mp.mpf(0)]
+    for n in range(4):
+        a, b = mp.mpf(n) * mp.mpf("0.001"), mp.mpf(n + 1) * mp.mpf("0.001")
+        pts = [a + mp.mpf("0.0004"), b]
+        res = edo(f, a, y, pts)
+        for t, r in zip(pts, res):
+            assert cerca(s.evalua(D(str(t))), r[0], "1e-15"), float(t)
+        y = res[-1]
+
+
+def test_un_millon_de_periodos_en_un_tramo_finito_y_continuidad_despues():
+    mp.mp.dps = 60   # t grande: la reducción de fase se come cifras
+    w = pulse(0, 10, 0, 0, 0, "0.0000005", "0.000001")
+    k = rc(w, r="1 ohm")   # τ = 1 µs
+    s = T.solve_transitorio([T.Tramo(k, F(0), F(1)), T.Tramo(rc({}, r="1 ohm"), F(1), None)],
+                            "C1", T.EstadoInicial("valor", F(0)), Traza())
+    tau = mp.mpf("0.000001")
+    r = mp.e ** (-mp.mpf("0.0000005") / tau)
+    v_bajo = 10 * (1 - r) * r / (1 - r * r)
+    # t = 1 s es un final de periodo: el valor es el de empezar la parte alta
+    assert cerca(s.evalua(D(1)), v_bajo, "1e-20")
+    # después, sin fuente (V1 = 0): descarga desde v_bajo
+    assert cerca(s.evalua(D("1.000002")), v_bajo * mp.e ** -2, "1e-20")
+
+
+def test_el_periodo_empieza_cuando_acaba_el_escalon():
+    k = rc(_cuadrada(td="0.0005"), r="500 ohm")
+    k.add(Component("I1", "I", q("0 A"), {"+": "b", "-": "0"},
+                    {"wave": {"type": "step", "v1": q("0 A"), "v2": q("4 mA"),
+                              "t0": D("0.0031")}}))
+    tz = Traza()
+    s = T.solve_transitorio([T.Tramo(k, F(0), None)], "C1", T.EstadoInicial("valor", F(1)), tz)
+    assert any("periódico desde t = 0.0031" in p.regla for p in tz.pasos)
+    tau = mp.mpf("0.0005")
+
+    def vs(t):
+        if t < mp.mpf("0.0005"):
+            return mp.mpf(0)
+        fase = t - mp.mpf("0.0005") - mp.floor((t - mp.mpf("0.0005")) / mp.mpf("0.002")) * mp.mpf("0.002")
+        return mp.mpf(10) if fase < mp.mpf("0.001") else mp.mpf(0)
+
+    def f(t, y):
+        i = mp.mpf("0.004") if t >= mp.mpf("0.0031") else 0
+        return [(vs(t) - y[0]) / tau + 500 * i / tau]
+
+    bordes = [mp.mpf(x) for x in ("0", "0.0005", "0.0015", "0.0025", "0.0031", "0.0035",
+                                   "0.0045", "0.0055", "0.0065")]
+    y = [mp.mpf(1)]
+    for a, b in zip(bordes, bordes[1:]):
+        pts = [a + (b - a) / 2, b]
+        res = edo(f, a, y, pts)
+        for t, r in zip(pts, res):
+            assert cerca(s.evalua(D(str(t))), r[0], "1e-15"), float(t)
+        y = res[-1]
+
+
+def test_rectificador_con_senoide_sin_final_se_repite_como_el_rk4():
+    c = Circuit("rect")
+    c.add(comp("V1", "V", "0 V", {"+": "s", "-": "0"}, seno(10, 50)))
+    c.add(Component("D1", "D", None, {"A": "s", "K": "a"}))
+    c.add(comp("R1", "R", "100 ohm", {"1": "a", "2": "o"}))
+    c.add(comp("C1", "C", "10 uF", {"1": "o", "2": "0"}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "o", "2": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                           {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                           T.EstadoInicial("valor", F(0)), tz)
+    assert s.tramos[-1].t_fin is None and any("se repite" in p.regla for p in tz.pasos)
+
+    def deriv(t, v):
+        vs = 10 * math.sin(2 * math.pi * 50 * t)
+        i = max(0.0, (vs - 0.7 - v) / 100)
+        return (i - v / 1000) / 1e-5
+
+    v, h, t = 0.0, 2e-7, 0.0
+    ref = {}
+    for j in range(1, 1_500_001):     # 0,3 s
+        k1 = deriv(t, v)
+        k2 = deriv(t + h / 2, v + h / 2 * k1)
+        k3 = deriv(t + h / 2, v + h / 2 * k2)
+        k4 = deriv(t + h, v + h * k3)
+        v += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        t = j * h
+        if j % 25000 == 0 and t > 0.2:
+            ref[round(t - 0.28, 7)] = v
+    for dt, vr in ref.items():
+        # la misma fase en un periodo lejano (100 s es múltiplo de 20 ms)
+        assert abs(float(s.evalua(D(repr(round(100.28 + dt, 7))))) - vr) < 1e-6, dt
