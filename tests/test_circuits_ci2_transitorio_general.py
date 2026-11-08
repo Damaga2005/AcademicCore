@@ -162,16 +162,33 @@ def test_rectificador_media_onda_con_filtro_contra_findroot():
     assert cerca(s.evalua(F(15, 1000)), v_off * mp.exp(-(t - t_off) / (r * c)))
 
 
-def test_diodo_con_senoide_y_tramo_infinito_pide_t_fin():
+def test_diodo_con_senoide_y_tramo_infinito_se_cierra_por_periodos():
+    """Antes se rehusaba pidiendo t_fin; ahora cierra el periodo (se repite).
+
+    Oráculo independiente: t_off por findroot de i_D = C·dv/dt + v/R = 0
+    tras el pico y descarga cerrada v(t_off)·e^{-(t-t_off)/RC}.
+    """
     circ = Circuit("rect")
     circ.add(comp("V1", "V", "0 V", {"+": "a", "-": "0"}, seno(10, 50)))
     circ.add(Component("D1", "D", None, {"A": "a", "K": "b"}))
     circ.add(comp("C1", "C", "100 uF", {"1": "b", "2": "0"}))
     circ.add(comp("R1", "R", "1 kohm", {"1": "b", "2": "0"}))
-    with pytest.raises(EntradaInvalida, match="t_fin"):
-        T.solve_con_diodos([T.Tramo(circ, F(0), None)], "C1",
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(circ, F(0), None)], "C1",
                            {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
-                           T.EstadoInicial("valor", F(0)), Traza())
+                           T.EstadoInicial("valor", F(0)), tz)
+    assert s.tramos[-1].t_fin is None
+    assert any("se repite" in p.regla for p in tz.pasos)
+    with mp.workdps(30):
+        w = 2 * mp.pi * 50
+        th = mp.findroot(lambda x: mp.mpf("1e-3") * w * mp.cos(x)
+                         + (10 * mp.sin(x) - mp.mpf("0.7")) / 1000,
+                         mp.pi / 2 + mp.mpf("0.0003"))
+        t_off, v0 = th / w, 10 * mp.sin(th) - mp.mpf("0.7")
+        for t in ("0.0123", "1000.0123", "123456.0123"):
+            ref = v0 * mp.exp(-(mp.mpf(t) - mp.mpf("0.02") * mp.floor(mp.mpf(t) / mp.mpf("0.02"))
+                                - t_off) / mp.mpf("0.1"))
+            assert abs(mp.mpf(str(s.evalua(Decimal(t)))) - ref) < mp.mpf("1e-20"), t
 
 
 # --------------------------------------------------------------------------- #
