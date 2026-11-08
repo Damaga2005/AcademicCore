@@ -836,13 +836,25 @@ def test_cierre_periodico_demasiado_lento_se_rehusa(monkeypatch):
 
 
 def test_los_ordenes_q_se_buscan_una_sola_vez(monkeypatch):
-    """x ← (x + 1/60) mod 1 se repite cada 60 periodos, pero 60 > n/4 = 25 la vez que
-    se buscan los órdenes (n = 100): no se busca otra vez (así la guarda acaba) y se
-    rehúsa. Precio declarado: un subarmónico de orden > 25 no se detecta."""
-    llamadas = _periodos_falsos(monkeypatch, lambda x: (x + D(1) / 60) % 1)
+    """x ← (x + 1/30) mod 1 se repite cada 30 periodos, pero 30 > n/4 = 25 cuando se
+    buscan los órdenes (n = 100): no hay otro candidato y se rehúsa ahí mismo.
+    Precio declarado: un subarmónico de orden mayor que n/4 en la primera búsqueda
+    no se detecta."""
+    llamadas = _periodos_falsos(monkeypatch, lambda x: (x + D(1) / 30) % 1)
     with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
         _resuelve_rect(_rect_pulsos(), Traza())
-    assert llamadas["n"] <= 3 * P.VENTANA + 2
+    assert llamadas["n"] == 2 * P.VENTANA
+
+
+def test_subarmonico_ya_repetido_con_ruido_de_redondeo_se_cierra(monkeypatch):
+    """x ← (x + 1/3 + 10⁻⁴⁰) mod 1: cada 3 periodos vuelve con una deriva constante
+    de 3·10⁻⁴⁰ (como un redondeo), que no baja de una ventana a otra.
+    Antes `_converge` lo descartaba (no baja) y se rehusaba; desde la sexta ronda un
+    cambio ≤ 10⁻²⁵ cuenta como convergido y se cierra con q = 3."""
+    _periodos_falsos(monkeypatch, lambda x: (x + D(1) / 3 + D('1e-40')) % 1)
+    tz = Traza()
+    _resuelve_rect(_rect_pulsos(), tz)
+    assert any("cada 3 periodos" in p.regla for p in tz.pasos)
 
 
 def _castaneteo(monkeypatch, cortos):

@@ -520,6 +520,10 @@ def _converge(xs_fin: list, firmas: list, k: int, q: int) -> bool:
                        for j in range(k - 2 * VENTANA + 1, k - VENTANA + 1)) if c is not None]
     if not ult:
         return False
+    if max(ult) <= TOL_REPITE:
+        # (sexta ronda) ya repetido: el ruido de redondeo (~10⁻⁴⁹) no baja de una
+        # ventana a otra y antes se descartaba un orden que ya había cerrado
+        return True
     return not pre or max(ult) <= CONTRAE * max(pre)
 
 

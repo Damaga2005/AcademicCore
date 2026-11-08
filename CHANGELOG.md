@@ -5,7 +5,8 @@
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10, sexta ronda). Sin CI.
 
 - **Defecto corregido (no acababa)**: con fuentes constantes y un ciclo límite (oscilador con resistencia negativa) el bucle no terminaba. Ahora se cierra por secciones de Poincaré, o se rehúsa si no converge.
-- **Defecto corregido (guarda)**: la guarda de convergencia la pasaba por azar una rotación irracional. Ahora exige reducir el cambio a la mitad cada 50 periodos y no revive órdenes descartados.
+- **Defecto corregido (guarda)**: la guarda de convergencia la pasaba por azar una rotación irracional y el bucle podía no acabar. Ahora exige bajar a 0,9 cada 50 periodos, busca los órdenes q una sola vez y no revive descartados, así que acaba. Precio: lo más lento que eso, o de orden mayor que n/4, se rehúsa.
+- **Defecto corregido (lo ya repetido)**: un subarmónico ya cerrado con deriva de redondeo se descartaba. Ahora un cambio ≤ 10⁻²⁵ cuenta como convergido.
 - **Defecto corregido (rechazo falso)**: el contraste numérico de 600 pasos rechazaba una oscilación que crece. Ahora el paso sale del error de fase, con un presupuesto de 20000 pasos.
 - **Hallazgo**: una red pasiva de R, L, C y diodos forzada por una senoide tiene un régimen único del periodo de la fuente. Subarmónicos, caos y castañeteo piden fuentes dependientes.
 - **Pruebas en circuitos reales**: Lemke que acaba en un rayo (contra la mano en `Fraction`), ciclo límite (contra RK4), subarmónico de orden 3 y régimen sin periodo (`perf`, contra RK4), castañeteo en la frontera (contra la mano). Coste medido para 8–80 diodos.
