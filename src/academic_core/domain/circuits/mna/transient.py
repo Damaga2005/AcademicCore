@@ -272,6 +272,9 @@ _WAVE_REQUIRED = {
     "pwl": frozenset({"points"}),
     "exp": frozenset({"v1", "v2", "td1", "tau1", "td2", "tau2"}),
     "sffm": frozenset({"vo", "va", "fc", "mdi", "fs"}),
+    # 2026-11-08: AM de SPICE, va·(oc + sin(2π·fm·(t − td)))·sin(2π·fc·(t − td));
+    # td desplaza en el tiempo, como en `sine` de este motor (no apaga antes de td)
+    "am": frozenset({"va", "oc", "fm", "fc", "td"}),
 }
 
 #: claves que pueden faltar (con su valor por defecto)
@@ -281,7 +284,7 @@ _WAVE_OPTIONAL = {
 }
 
 #: claves que no son tiempos ≥ 0 (se validan aparte)
-_WAVE_FREE = frozenset({"points", "phc", "phs", "mdi"})
+_WAVE_FREE = frozenset({"points", "phc", "phs", "mdi", "oc"})
 
 
 def _validate_wave(comp: Component) -> dict | None:
@@ -321,7 +324,7 @@ def _validate_wave(comp: Component) -> dict | None:
         if key == "points":
             spec[key] = _validate_points(comp.ref, val, dim)
             continue
-        if key in ("phc", "phs", "mdi"):
+        if key in ("phc", "phs", "mdi", "oc"):
             if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
                 raise InvalidCircuitError(
                     f"{comp.ref}: wave {key!r} must be a finite Decimal")
@@ -359,6 +362,8 @@ def _validate_wave(comp: Component) -> dict | None:
             raise InvalidCircuitError(f"{comp.ref}: exp needs td2 >= td1")
     if wtype == "sffm" and (spec["fc"] <= 0 or spec["fs"] <= 0):
         raise InvalidCircuitError(f"{comp.ref}: sffm fc and fs must be > 0")
+    if wtype == "am" and (spec["fc"] <= 0 or spec["fm"] <= 0):
+        raise InvalidCircuitError(f"{comp.ref}: am fc and fm must be > 0")
     return spec
 
 
@@ -420,6 +425,12 @@ def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
         arg = ctx.add(ctx.add(ctx.multiply(ctx.multiply(dos_pi, spec["fc"]), t),
                               spec["phc"]), ctx.multiply(spec["mdi"], mod))
         return ctx.add(spec["vo"], ctx.multiply(spec["va"], decimal_sin(arg, ctx)))
+    if wtype == "am":
+        dos_pi = ctx.multiply(Decimal(2), decimal_pi(ctx))
+        tau = ctx.subtract(t, spec["td"])
+        mod = decimal_sin(ctx.multiply(ctx.multiply(dos_pi, spec["fm"]), tau), ctx)
+        car = decimal_sin(ctx.multiply(ctx.multiply(dos_pi, spec["fc"]), tau), ctx)
+        return ctx.multiply(ctx.multiply(spec["va"], ctx.add(spec["oc"], mod)), car)
     if wtype == "sine":
         arg = ctx.multiply(
             ctx.multiply(Decimal(2), decimal_pi(ctx)),

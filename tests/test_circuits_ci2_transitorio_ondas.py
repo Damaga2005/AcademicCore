@@ -16,7 +16,11 @@ Oráculos, independientes del motor:
 * un **RK4** en coma flotante con la característica del Zener escrita a mano
   (sin estados: la corriente es una función de la tensión).
 
-No cubre: `PWL`/`EXP`/`SFFM`, cambios de estado que entran y salen entre dos
+Desde el 2026-11-08 también: la onda `am`, el cierre periódico con diodos y
+pulsos, la guarda de Zeno (con un `_segmento` falso) y el origen de las rampas
+en un segmento que empieza a mitad de un trozo.
+
+No cubre: un castañeteo real, cambios de estado que entran y salen entre dos
 muestras del barrido (se declaran), la UI.
 """
 
@@ -211,9 +215,10 @@ def test_lo_que_sigue_fuera_se_rechaza():
     with pytest.raises(EntradaInvalida, match="no se repite"):
         T.solve_transitorio([T.Tramo(k, F(0), None)], "C1", T.EstadoInicial("valor", F(0)),
                             Traza())
-    am = rc({"wave": {"type": "am", "va": q("1 V")}})
+    # un tipo que no existe (am ya no es el ejemplo: se admite desde 2026-11-08)
+    raro = rc({"wave": {"type": "noise", "va": q("1 V")}})
     with pytest.raises((UnsupportedElementError, EntradaInvalida)):
-        T.solve_transitorio([T.Tramo(am, F(0), F(1))], "C1",
+        T.solve_transitorio([T.Tramo(raro, F(0), F(1))], "C1",
                             T.EstadoInicial("valor", F(0)), Traza())
     malo = rc({"wave": {"type": "pwl", "points": ((D(1), q("0 V")), (D(1), q("1 V")))}})
     with pytest.raises(EntradaInvalida, match="increase"):
@@ -670,3 +675,279 @@ def test_rectificador_con_senoide_sin_final_se_repite_como_el_rk4():
     for dt, vr in ref.items():
         # la misma fase en un periodo lejano (100 s es múltiplo de 20 ms)
         assert abs(float(s.evalua(D(repr(round(100.28 + dt, 7))))) - vr) < 1e-6, dt
+
+
+# --------------------------------------------------------------------------- #
+# Cierre periódico con diodos y pulsos; guarda de Zeno
+# --------------------------------------------------------------------------- #
+
+def _rect_pulsos(tr="0", tf="0"):
+    """Tren 0/10 V (T = 2 ms, ancho 1 ms) → D1 → R1 = 100 Ω → C1 = 10 µF ∥ R2 = 100 Ω."""
+    c = Circuit("rp")
+    c.add(comp("V1", "V", "0 V", {"+": "s", "-": "0"},
+               pulse(0, 10, 0, tr, tf, "0.001", "0.002")))
+    c.add(Component("D1", "D", None, {"A": "s", "K": "a"}))
+    c.add(comp("R1", "R", "100 ohm", {"1": "a", "2": "o"}))
+    c.add(comp("C1", "C", "10 uF", {"1": "o", "2": "0"}))
+    c.add(comp("R2", "R", "100 ohm", {"1": "o", "2": "0"}))
+    return c
+
+
+def _resuelve_rect(c, tz):
+    return T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                              {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                              T.EstadoInicial("valor", F(0)), tz)
+
+
+def test_diodo_con_tren_de_pulsos_sin_final_contra_el_permanente_a_mano():
+    """Flancos rectos: ON en el pulso (τ₁ = (R1∥R2)·C, hacia 9,3/2), OFF fuera
+    (τ₂ = R2·C). El permanente periódico se despeja a mano:
+    a = V∞(1 − e₁)/(1 − e₁e₂) al acabar el pulso y b = a·e₂ al acabar el periodo."""
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos(), tz)
+    assert s.tramos[-1].t_fin is None
+    assert any("se repite" in p.regla for p in tz.pasos)
+    mp.mp.dps = 40
+    vi = mp.mpf("9.3") / 2
+    t1, t2, w, per = mp.mpf("0.0005"), mp.mpf("0.001"), mp.mpf("0.001"), mp.mpf("0.002")
+    e1, e2 = mp.exp(-w / t1), mp.exp(-(per - w) / t2)
+    a = vi * (1 - e1) / (1 - e1 * e2)
+    b = a * e2
+    for t in ("1000.0005", "1000.001", "1000.0015", "1000.002", "98765.0013"):
+        tt = mp.fmod(mp.mpf(t), per)
+        ref = (vi + (b - vi) * mp.exp(-tt / t1) if tt <= w
+               else a * mp.exp(-(tt - w) / t2))
+        assert abs(mp.mpf(str(s.evalua(D(t)))) - ref) < mp.mpf("1e-20"), t
+
+
+def test_diodo_con_pulsos_con_flancos_cierra_y_coincide_con_rk4():
+    """tr = tf = 0,2 ms: el diodo entra a mitad de la subida (cambio localizado
+    por bisección dentro de un trozo); contra un RK4 con i_D = max(0, ·)."""
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos("0.0002", "0.0002"), tz)
+    assert any("se repite" in p.regla for p in tz.pasos)
+
+    def vs(t):
+        u = t % 0.002
+        if u < 0.0002:
+            return 10 * u / 0.0002
+        if u < 0.0012:
+            return 10.0
+        if u < 0.0014:
+            return 10 * (0.0014 - u) / 0.0002
+        return 0.0
+
+    def deriv(t, v):
+        i = max(0.0, (vs(t) - 0.7 - v) / 100)
+        return (i - v / 100) / 1e-5
+
+    v, h, t = 0.0, 1e-7, 0.0
+    ref = {}
+    for j in range(1, 600_001):           # 0,06 s = 30 periodos
+        k1 = deriv(t, v)
+        k2 = deriv(t + h / 2, v + h / 2 * k1)
+        k3 = deriv(t + h / 2, v + h / 2 * k2)
+        k4 = deriv(t + h, v + h * k3)
+        v += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        t = j * h
+        if j % 1000 == 0 and j > 580_000:
+            ref[round(t - 0.058, 7)] = v
+    for dt, vr in ref.items():
+        # la misma fase lejos (1000 s es múltiplo de 2 ms)
+        assert abs(float(s.evalua(D(repr(round(1000 + dt, 7))))) - vr) < 1e-6, dt
+
+
+def test_diodo_que_no_se_repite_a_tiempo_se_rehusa(monkeypatch):
+    """El permanente pide 21 periodos; con el tope en 3 debe rehusar, no inventar."""
+    monkeypatch.setattr(P, "PERIODOS_MAX", 3)
+    with pytest.raises(EntradaInvalida, match="no se repite en 3 periodos"):
+        _resuelve_rect(_rect_pulsos(), Traza())
+
+
+def _castaneteo(monkeypatch, cortos):
+    """`_segmento` que, `cortos` veces, cambia D1 tras 10⁻⁴⁰ s (no avanza)."""
+    from academic_core.domain.circuits.circuits import transitorio_general as G
+    real = G._segmento
+    llamadas = {"n": 0}
+
+    def falso(circ, modelos, estados, t, fin, x, ref, traza, tag, eq):
+        seg = dict(real(circ, modelos, estados, t, fin, x, ref, traza, tag, eq))
+        if llamadas["n"] < cortos:
+            llamadas["n"] += 1
+            seg["t_fin"] = t + D("1e-40")
+            seg["flip"] = [("D1", "OFF" if estados["D1"] in ("ON", "BRK") else "ON")]
+        return seg
+
+    monkeypatch.setattr(G, "_segmento", falso)
+    monkeypatch.setattr(G, "contrasta_numerico", lambda *a, **k: True)
+    c = Circuit("clamp")
+    c.add(comp("V1", "V", "5 V", {"+": "a", "-": "0"}))
+    c.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "b"}))
+    c.add(comp("C1", "C", "1 uF", {"1": "b", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "b", "K": "0"}))
+    # un segundo almacenador: el camino de N almacenadores (el que tiene la guarda)
+    c.add(comp("R2", "R", "1 kohm", {"1": "b", "2": "d"}))
+    c.add(comp("C2", "C", "1 uF", {"1": "d", "2": "0"}))
+    return T.solve_con_diodos([T.Tramo(c, F(0), F(1, 100))], "C1",
+                              {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                              T.EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}),
+                              Traza())
+
+
+def test_guarda_de_zeno_para_51_cambios_seguidos_sin_avanzar(monkeypatch):
+    with pytest.raises(InvarianteRota, match="Zeno"):
+        _castaneteo(monkeypatch, O_ZENO + 1)
+
+
+def test_guarda_de_zeno_deja_pasar_50_y_luego_avanza(monkeypatch):
+    s = _castaneteo(monkeypatch, O_ZENO)
+    # tras los 50 cambios falsos sigue la solución real: el C se clava en 0,7 V
+    assert abs(float(s.evalua(D("0.01"))) - 0.7) < 1e-12
+
+
+from academic_core.domain.circuits.circuits.transitorio_general import (  # noqa: E402
+    ZENO_SEGUIDOS as O_ZENO,
+)
+
+
+def test_rebasa_fuentes_conserva_la_onda_y_no_toca_lo_que_ya_empieza_ahi():
+    """Defecto del 2026-11-08: un segmento que empieza a mitad de un trozo con
+    rampa la arrancaba de cero. La fuente reescrita en t₀ = 1,5 debe valer lo
+    mismo que la original en todo t ≥ t₀ (comparación en el tiempo, a 10⁻²⁵)."""
+    from academic_core.domain.circuits.circuits import transitorio_general as G
+    k = Circuit("r")
+    k.add(comp("V1", "V", "1 V", {"+": "a", "-": "0"},
+               {"rampa": (F(2), F(1)), "exps": (((F(3), F(5)),), F(1))}))
+    k.add(comp("R1", "R", "1 kohm", {"1": "a", "2": "0"}))
+    assert G.rebasa_fuentes(k, D(1)) is k
+    r = G.rebasa_fuentes(k, D("1.5"))
+    v1 = next(c for c in r.components if c.ref == "V1")
+    assert v1.parameters["rampa"] == (F(2), F(3, 2))
+    for t in ("1.5", "1.7", "2", "4"):
+        orig = 1 + G._extra_instante(k.components[0].parameters, D(t))
+        nuevo = D(v1.value.to_base()) + G._extra_instante(v1.parameters, D(t))
+        assert abs(orig - nuevo) < D("1e-25"), t
+
+
+def test_diodo_que_entra_a_mitad_de_una_exp_contra_rk4():
+    """exp 0 → 10 V (τ = 1 ms) → D1 → R1 = 100 Ω → C1 = 10 µF ∥ R2 = 100 Ω: el
+    diodo entra cuando la fuente pasa de 0,7 V, a mitad del trozo; el segmento
+    que empieza ahí lleva A·e^{−a(t − t_r)} con su origen (y una sola vez)."""
+    c = Circuit("re")
+    c.add(comp("V1", "V", "0 V", {"+": "s", "-": "0"},
+               {"wave": {"type": "exp", "v1": q("0 V"), "v2": q("10 V"), "td1": D(0),
+                         "tau1": D("0.001"), "td2": D(1), "tau2": D("0.001")}}))
+    c.add(Component("D1", "D", None, {"A": "s", "K": "a"}))
+    c.add(comp("R1", "R", "100 ohm", {"1": "a", "2": "o"}))
+    c.add(comp("C1", "C", "10 uF", {"1": "o", "2": "0"}))
+    c.add(comp("R2", "R", "100 ohm", {"1": "o", "2": "0"}))
+    s = T.solve_con_diodos([T.Tramo(c, F(0), F(1, 100))], "C1",
+                           {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                           T.EstadoInicial("valor", F(0)), Traza())
+
+    def deriv(t, v):
+        i = max(0.0, (10 * (1 - math.exp(-t / 0.001)) - 0.7 - v) / 100)
+        return (i - v / 100) / 1e-5
+
+    v, h, t = 0.0, 1e-7, 0.0
+    for j in range(1, 100_001):
+        k1 = deriv(t, v)
+        k2 = deriv(t + h / 2, v + h / 2 * k1)
+        k3 = deriv(t + h / 2, v + h / 2 * k2)
+        k4 = deriv(t + h, v + h * k3)
+        v += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        t = j * h
+        if j % 5000 == 0:
+            assert abs(float(s.evalua(D(repr(round(t, 7))))) - v) < 1e-6, t
+
+
+# --------------------------------------------------------------------------- #
+# AM (2026-11-08)
+# --------------------------------------------------------------------------- #
+
+def am(va, oc, fm, fc, td="0", unidad="V"):
+    return {"wave": {"type": "am", "va": q(f"{va} {unidad}"), "oc": D(oc), "fm": D(fm),
+                     "fc": D(fc), "td": D(td)}}
+
+
+def _am_mano(va, oc, fm, fc, td):
+    tw = 2 * mp.pi
+    return lambda t: va * (oc + mp.sin(tw * fm * (t - td))) * mp.sin(tw * fc * (t - td))
+
+
+def test_am_evaluador_componentes_y_validacion():
+    """`_wave_value` y las tres senoides de `componentes_am` contra el producto
+    escrito a mano (a 10⁻³⁰); `fc = fm` da la continua `va/2`; mal formadas fuera."""
+    mp.mp.dps = 60
+    from academic_core.domain.circuits.circuits import transitorio_general as G
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    from academic_core.domain.circuits.mna.transient import _validate_wave, _wave_value
+
+    def spec(w):
+        return _validate_wave(comp("V1", "V", "0 V", {"+": "a", "-": "0"}, {"wave": w}))
+
+    ctx = make_context()
+    for args in ((3, "0.5", 100, 1000, "0.0003"), (2, "1.2", 700, 300, "0"),
+                 (1, "-0.4", 250, 250, "0.001"), (5, "0", 30, 90, "0")):
+        va, oc, fm, fc, td = args
+        sp = spec(am(*args)["wave"])
+        mano = _am_mano(mp.mpf(va), mp.mpf(oc), mp.mpf(fm), mp.mpf(fc), mp.mpf(td))
+        dc, comps = G.componentes_am(sp)
+        if fc == fm:
+            assert dc == D(va) / 2
+        for t in ("0", "0.00041", "0.0123", "1.7"):
+            tt = mp.mpf(t)
+            assert abs(mp.mpf(str(_wave_value(sp, D(0), D(t), ctx))) - mano(tt)) < mp.mpf("1e-25")
+            serie = mp.mpf(str(dc)) + sum(mp.mpf(str(A)) * mp.sin(2 * mp.pi * mp.mpf(str(f)) * tt
+                                                                    + mp.mpf(str(fi)))
+                                          for A, f, fi in comps)
+            assert abs(serie - mano(tt)) < mp.mpf("1e-30"), (args, t)
+    base = {"type": "am", "va": q("1 V"), "oc": D(1), "fm": D(10), "fc": D(100), "td": D(0)}
+    for malo in ({**base, "fm": D(0)}, {**base, "fc": D(-1)}, {**base, "oc": 1},
+                 {**base, "td": D(-1)}, {k: v for k, v in base.items() if k != "oc"},
+                 {**base, "va": q("1 A")}):
+        with pytest.raises(InvalidCircuitError):
+            spec(malo)
+
+
+@pytest.mark.parametrize("args", [(2, "0.5", 100, 1000, "0.0003"), (1, "0.8", 300, 300, "0")])
+def test_am_en_rc_contra_la_edo(args):
+    va, oc, fm, fc, td = args
+    s = solve_transitorio_senoidal(rc(am(*args)), "C1", T.EstadoInicial("valor", F(1, 2)))
+    vs = _am_mano(mp.mpf(va), mp.mpf(oc), mp.mpf(fm), mp.mpf(fc), mp.mpf(td))
+    pts = [mp.mpf(x) for x in ("0.0003", "0.0017", "0.004", "0.0091")]
+    for t, r in zip(pts, edo(_rc_edo(vs, None), 0, [mp.mpf("0.5")], pts)):
+        assert cerca(s.evalua(D(str(t))), r[0], "1e-14"), float(t)
+
+
+def test_am_con_diodo_contra_rk4():
+    """AM 10·(0,5 + sin 2π·50t)·sin 2π·500t → D1 → R1 = 100 Ω → C1 = 10 µF ∥ R2 = 1 kΩ."""
+    c = Circuit("ram")
+    c.add(comp("V1", "V", "0 V", {"+": "s", "-": "0"}, am(10, "0.5", 50, 500)))
+    c.add(Component("D1", "D", None, {"A": "s", "K": "a"}))
+    c.add(comp("R1", "R", "100 ohm", {"1": "a", "2": "o"}))
+    c.add(comp("C1", "C", "10 uF", {"1": "o", "2": "0"}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "o", "2": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), F(3, 100))], "C1",
+                           {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))},
+                           T.EstadoInicial("valor", F(0)), tz)
+    # el gemelo numérico de los segmentos que empiezan tarde ya corre (td reducido)
+    assert not any("sin contraste numérico" in p.regla for p in tz.pasos)
+
+    def deriv(t, v):
+        vs = 10 * (0.5 + math.sin(2 * math.pi * 50 * t)) * math.sin(2 * math.pi * 500 * t)
+        i = max(0.0, (vs - 0.7 - v) / 100)
+        return (i - v / 1000) / 1e-5
+
+    v, h, t = 0.0, 1e-7, 0.0
+    for j in range(1, 300_001):
+        k1 = deriv(t, v)
+        k2 = deriv(t + h / 2, v + h / 2 * k1)
+        k3 = deriv(t + h / 2, v + h / 2 * k2)
+        k4 = deriv(t + h, v + h * k3)
+        v += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        t = j * h
+        if j % 10000 == 0:
+            assert abs(float(s.evalua(D(repr(round(t, 7))))) - v) < 1e-6, t

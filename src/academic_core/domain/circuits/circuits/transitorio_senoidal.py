@@ -243,10 +243,10 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
     from academic_core.domain.circuits.circuits.transitorio_ondas import (
         ONDAS_A_TROZOS, a_tramos, hay_ondas,
     )
-    if hay_ondas([Tramo(circuito, Fraction(0), None)], ONDAS_A_TROZOS + ("sffm",)):
+    if hay_ondas([Tramo(circuito, Fraction(0), None)], ONDAS_A_TROZOS + ("sffm", "am")):
         # 2026-11-07: step/pulse/pwl/exp (con o sin senoides) se resuelven a trozos;
         # el SFFM, por su serie de Bessel
-        traza.anade("CLASSIFY", "TRES_CONSTANTES", "hay ondas step, pulse, pwl, exp o sffm",
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "hay ondas step, pulse, pwl, exp, sffm o am",
                     motivo="pasa al transitorio a trozos (Laplace + fasores)")
         return a_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza,
                         verifica=verifica)

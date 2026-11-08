@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-08 - Circuitos CI-2: onda am, cierre periódico con pulsos y dos defectos
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
+
+- **Defecto corregido**: con diodos, un segmento que empezaba a mitad de una rampa o de una exponencial (el diodo que entra en la subida de un pulso) arrancaba la rampa de cero. El contraste numérico lo rechazaba, así que no salía nada falso, pero el caso no se resolvía. Lo corrige `rebasa_fuentes`.
+- **Hueco cerrado**: con senoides, el contraste numérico se saltaba en todo segmento que empezaba después de `td`. Ahora `td − t₀` se reduce módulo el periodo.
+- **Onda `am`** en `solve_transient` y en el camino exacto, como tres senoides. A diferencia de SPICE, no se apaga antes de `td`.
+- **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py`. Cubren el cierre periódico con pulsos contra el permanente a mano y contra RK4, la guarda de Zeno (con un segmento falso) y el tope de periodos. La `am` se contrasta con el producto a mano, con `odefun` y con RK4. Mutaciones atrapadas.
+- **No verificado**: un castañeteo real, `am` con diodos sin final, la UI y la CI.
+
 ## 2026-11-07 - Circuitos CI-2: ondas pwl, exp y sffm; pulso periódico sin final; sin tope de trozos
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
@@ -8,7 +18,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite co
 - **Pulso periódico sin final**: sin diodos, por el mapa de un periodo (`transitorio_periodico.py`), contrastado con dos periodos trozo a trozo. Con diodos, periodo a periodo hasta que el estado se repite.
 - **Sin tope de 4000 trozos o cambios de estado**: queda una guarda contra el castañeteo (50 cambios seguidos sin avanzar).
 - **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py` (`mpmath.odefun`, `mpmath.besselj`, permanentes periódicos a mano, RK4). Tres ajustadas al cambio de interfaz.
-- **Regresión**: `tests/test_circuits*.py` y 12 ficheros que usan `solve_transient` (5263 pruebas). La primera pasada se cortó por tiempo en la prueba 4984: 4981 pasan, 2 saltadas, 1 falla (una prueba que exigía el rechazo ya levantado; se cambió por un contraste con oráculo independiente). Los 10 ficheros restantes: 311 pasan y 1 saltada. No se repitió la pasada completa.
+- **Regresión**: `tests/test_circuits*.py` y 11 ficheros que usan `solve_transient` (5263 pruebas). La primera pasada se cortó por tiempo en la prueba 4984: 4981 pasan, 2 saltadas, 1 falla (una prueba que exigía el rechazo ya levantado; se cambió por un contraste con oráculo independiente). Los 10 ficheros restantes: 311 pasan y 1 saltada. No se repitió la pasada completa.
 - **No verificado**: la guarda de castañeteo, el cierre periódico con diodos y pulsos, la UI y la CI.
 
 ## 2026-11-07 - Circuitos CI-2: ondas step/pulse, conmutación con alterna y Zener en el transitorio

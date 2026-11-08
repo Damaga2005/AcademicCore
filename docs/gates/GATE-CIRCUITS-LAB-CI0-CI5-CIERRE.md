@@ -370,7 +370,7 @@ grande.
 | L2 | RPS fasorial (`fasores.py` sobre `solve_ac`) | N nudos y N ramas de los tipos `R L C V I E G H F O T` (dependientes, op-amp ideal y transformador ideal), **sin tope**; **una sola ω** por resolución | no lineales (son de CI-9); varias frecuencias a la vez (se superponen a mano, una resolución por ω) | sin tope ≠ verificado |
 | L3 | Acoplos magnéticos con el parser (`spice.py`) | N pares `K`, si cada bobina aparece **como mucho en una** `K` | una bobina en dos o más `K` (va al informe de líneas ignoradas; rechazo intencionado) | — |
 | L4 | Acoplos múltiples (`acoplos.py`) | N bobinas con matriz de inductancias N×N, **sin tope** de N; acepta \|k\| = 1; una sola ω | matriz de inductancias no semidefinida positiva; dependientes; DC y transitorio con acoplos (no existen) | sin tope ≠ verificado |
-| L5 | Transitorio por tramos (`transitorio.py` + `transitorio_orden_n.py`) | N tramos, N resistencias y N fuentes **DC** por tramo. **Un almacenador** tras reducir N C o N L en serie/paralelo (`reduccion_almacenadores.py`): tres constantes, como antes. **Desde el 2026-11-07, N almacenadores**: lo que no se reduce a uno (un C y un L, C separados por R, puentes) y el grupo que cambia entre tramos van a `transitorio_orden_n`, que resuelve cada tramo con el circuito transformado (L7) y el vector de estado de **todos** los C y L (`EstadoInicial('valores')` o `'permanente'`); la redistribución de carga al conmutar sale de las condiciones en 0⁻ | en orden N: diodos y K (lo que L7 no cubre); más incógnitas o almacenadores que L7; una sola condición inicial con varios almacenadores (no se supone reposo); permanente previo que no fija cada estado (C en serie flotantes); una L con corriente que sale del circuito; en todos: Rth no pasiva. Desde el 2026-11-07, las fuentes `sine`, `sffm`, `step`, `pulse`, `pwl` y `exp` van a `transitorio_ondas` (ver L6) | en orden N, x(t) es exacta si las raíces lo son (L8); si no, numérica de Aberth (L9, `exacto = False`, techo práctico grado 20); el estado pasa entre tramos redondeado a 50 cifras; el contraste con `solve_transient` falta donde las `ic` forman lazos de C (se dice en la traza) |
+| L5 | Transitorio por tramos (`transitorio.py` + `transitorio_orden_n.py`) | N tramos, N resistencias y N fuentes **DC** por tramo. **Un almacenador** tras reducir N C o N L en serie/paralelo (`reduccion_almacenadores.py`): tres constantes, como antes. **Desde el 2026-11-07, N almacenadores**: lo que no se reduce a uno (un C y un L, C separados por R, puentes) y el grupo que cambia entre tramos van a `transitorio_orden_n`, que resuelve cada tramo con el circuito transformado (L7) y el vector de estado de **todos** los C y L (`EstadoInicial('valores')` o `'permanente'`); la redistribución de carga al conmutar sale de las condiciones en 0⁻ | en orden N: diodos y K (lo que L7 no cubre); más incógnitas o almacenadores que L7; una sola condición inicial con varios almacenadores (no se supone reposo); permanente previo que no fija cada estado (C en serie flotantes); una L con corriente que sale del circuito; en todos: Rth no pasiva. Desde el 2026-11-07, las fuentes `sine`, `sffm`, `step`, `pulse`, `pwl` y `exp` (y `am` desde el 2026-11-08) van a `transitorio_ondas` (ver L6) | en orden N, x(t) es exacta si las raíces lo son (L8); si no, numérica de Aberth (L9, `exacto = False`, techo práctico grado 20); el estado pasa entre tramos redondeado a 50 cifras; el contraste con `solve_transient` falta donde las `ic` forman lazos de C (se dice en la traza) |
 | L6 | Transitorio con fuente sinusoidal (`transitorio_senoidal.py` + `transitorio_general.py`) | 1 almacenador tras la reducción de L5 y una sola ω: tres constantes, como antes. **Desde el 2026-11-07, N almacenadores y N frecuencias**: `transitorio_general` resuelve por superposición, con el régimen senoidal por fasores (`solve_ac`, una resolución por fuente) y lo demás por Laplace (L7) con el estado de todos los C y L menos el del régimen en t₀. **Desde el 2026-11-07 también N tramos y ondas `step`/`pulse`** (`transitorio_ondas.py`): cada tramo se parte en los quiebres de sus ondas y en cada trozo la fuente es `V₀ + k·(t − t₀)` (escalón más rampa: `V₀/s + k/s²` en L7); el estado de todos los C y L pasa de trozo en trozo a 50 cifras; así se conmuta con fuente alterna (`solve_transitorio` con varios `Tramo`). **Segunda ronda del 2026-11-07**: `pwl` y `exp` también a trozos (la `exp` como `Σ A/(s + α)` en L7); el SFFM por su serie de Bessel truncada con la cola ≤ 10⁻³⁰·`va` (una senoide más por componente); el pulso periódico en un tramo **sin final** (o con ≥ 4 periodos) por el **mapa de un periodo** (`transitorio_periodico.py`: N + 1 resoluciones de un periodo y `z_k = M^k·z_0` por potencias binarias), sin tope de trozos; las tres ondas nuevas también en `solve_transient` | ondas `am`; `r=` del PWL; una `exp` junto a un pulso periódico en un tramo sin final; un mcm de periodos de más de 10⁴ veces el menor; resonancia (jω polo de la red: el régimen senoidal no existe); con varios almacenadores, una sola condición inicial; lo que L7 no cubre | `td` se trata como desfase puro, no como retardo de arranque; con senoides o trozos la respuesta no es exacta (π, 50 cifras; el estado entre trozos redondeado a 50 cifras); contraste con `solve_transient` por trozo cuando arranca; cada trozo se contrasta con el evaluador de ondas de `solve_transient` |
 | L7 | Circuito transformado de Laplace (`laplace_circuito.py`) | R, L, C, V, I y, desde el 2026-11-07, las dependientes E, G, H, F, el op-amp ideal O y el transformador ideal T (estampado de `mna/problem.py`; la corriente de control de una L o un C va en `s` con su condición inicial); **incógnitas = (nudos − 1) + fuentes V ≤ 24** (`TOPE_INCOGNITAS`, antes 8; desde el 2026-11-07). Hasta 8 (`TOPE_GAUSS`), Gauss-Jordan sobre funciones racionales, sin cambios; por encima, solo la incógnita pedida por **Bareiss sin fracciones** sobre polinomios, con un mcd al final; con más de 8 incógnitas, además, **≤ 24 almacenadores** (`TOPE_ALMACENADORES`) | diodos y K; H o F controladas por la corriente de un T (como en DC); razón de T igual a 0; control de corriente circular (F ↔ F); ganancia con la dimensión equivocada; más de 24 incógnitas; más de 24 C + L con más de 8 incógnitas | medido una vez, en esta máquina: escalera de 24 incógnitas en 0,12 s; red densa de 13 incógnitas y 25 almacenadores en 2,8 s (Gauss-Jordan tardaba 49,7 s con 9 incógnitas y 11 almacenadores) |
 | L8 | Fracciones parciales exactas (`laplace.py`) | denominador de grado N si las raíces son racionales, más **como mucho 1** cuadrática irreducible. Raíces racionales: divisores si los coeficientes enteros son ≤ 10¹²; por encima, **aislamiento exacto por Sturm** (cadena primitiva entera) y bisección hasta `< 1/(2a²)`, con comprobación exacta (desde el 2026-11-07; antes, la división por tentativa hasta √n no acababa con 40 cifras) | grado > 2 sin raíces racionales; más de una cuadrática irreducible; impropia más allá de δ; ω irracional (100π) | lo rehusado pasa a L9 si se pide `numerico=True`; medido: grado 22 en 5,2 s |
@@ -725,7 +725,7 @@ periódico sin final y sin tope de trozos (L6, L10).**
 - No cubierto: la guarda de Zeno (ninguna prueba la dispara); el cierre
   periódico con diodos y pulsos (solo se probó con senoide); la UI.
 - Regresión (`PYTHONPATH=src python -m pytest -o addopts="" -q -p no:cacheprovider
-  -m "not external and not perf"` sobre `tests/test_circuits*.py` y los 12
+  -m "not external and not perf"` sobre `tests/test_circuits*.py` y los 11
   ficheros que usan `solve_transient`: 5263 pruebas recogidas). La primera
   pasada se paró por tiempo tras 4984: 4981 pasan, 2 saltadas y 1 falla
   (`test_diodo_con_senoide_y_tramo_infinito_pide_t_fin`, que exigía el
@@ -734,6 +734,43 @@ periódico sin final y sin tope de trozos (L6, L10).**
   123456,0123 s; con τ mutado falla). Los 10 ficheros restantes, completos: 311
   pasan y 1 saltada; el fichero corregido, 9 pasan. No se repitió la pasada
   completa tras el cambio; sin CI.
+
+**Cambio del motor (2026-11-08, tercera ronda): onda `am`, cierre periódico
+con pulsos, guarda de Zeno probada y dos defectos corregidos (L6, L10).**
+
+- **Defecto corregido (grave, cerrado por el contraste):** un segmento con
+  diodos que empieza a mitad de un trozo con rampa o exponencial (el diodo que
+  entra en la subida de un pulso o de una `exp`) arrancaba la rampa de cero. El
+  contraste numérico lo rechazaba (no salía nada falso), pero el caso no se
+  resolvía. `rebasa_fuentes` (`transitorio_general.py`) corre el origen a `t₀`:
+  `V₀ → V₀ + k·(t₀ − t_r)`, `A → A·e^{−a(t₀ − t_r)}`. Su primera versión sumaba
+  la exponencial dos veces; lo atrapó la prueba unitaria antes de subir.
+- **Hueco previo cerrado:** con senoides, el gemelo numérico de todo segmento
+  que empieza después de `td` llevaba `td − t₀ < 0`, que `solve_transient`
+  rechaza: el contraste se saltaba («sin contraste numérico», declarado pero sin
+  evidencia). Ahora `td − t₀` se reduce módulo el periodo (exacto en
+  `Fraction`; en `am`, el mínimo común múltiplo de los dos periodos; si ese
+  periodo pasa de 10⁶ veces el segmento, se declara sin contraste).
+- **Onda `am`** (`va, oc, fm, fc, td`): `va·(oc + sin 2πfm·τ)·sin 2πfc·τ`, con
+  `τ = t − td` y, como la `sine` de este motor, sin apagar antes de `td` (en
+  SPICE vale 0 antes de `td`: diferencia declarada). En el camino exacto, tres
+  senoides (portadora y dos bandas; `fc = fm` da la continua `va/2`).
+- Evidencia local (`tests/test_circuits_ci2_transitorio_ondas.py`, 36 pruebas):
+  tren de pulsos con diodo sin final contra el permanente periódico despejado a
+  mano (a 10⁻²⁰, t = 1000 s y 98765 s); con flancos de 0,2 ms (cambio a mitad de
+  trozo) contra un RK4 a 1000 s (< 10⁻⁶ V); `exp` con diodo que entra a mitad
+  contra un RK4; `rebasa_fuentes` contra la fuente original en el tiempo; el tope
+  de 5000 periodos (bajado a 3) rehúsa; la guarda de Zeno con un `_segmento`
+  falso: 51 cambios seguidos sin avanzar paran con el motivo y 50 dejan seguir
+  hasta la solución real (0,7 V); `am` contra el producto a mano (a 10⁻²⁵ y la
+  serie a 10⁻³⁰, cuatro casos incluidos `fc = fm` y `oc` negativo), 6 mal
+  formadas rechazadas, RC contra `mpmath.odefun` (a 10⁻¹⁴) y con diodo contra un
+  RK4, sin ningún segmento sin contraste. Mutaciones: sin `rebasa_fuentes` y con
+  la exponencial doble fallan 1 y 2 pruebas; el signo de la banda superior, 4;
+  `td` del gemelo corrido T/4, el contraste rompe.
+- No cubierto: un castañeteo real (la guarda solo se probó con un segmento
+  falso; no se conoce un circuito de este modelo que lo produzca); `am` con
+  diodos en un tramo sin final (solo finito); la UI.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores

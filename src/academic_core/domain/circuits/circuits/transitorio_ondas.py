@@ -46,7 +46,7 @@ __all__ = ["ONDAS_A_TROZOS", "a_tramos", "hay_ondas", "quiebres"]
 #: las ondas que se parten en trozos lineales
 ONDAS_A_TROZOS = ("step", "pulse", "pwl", "exp")
 #: las que se superponen sin partir (fasores; el SFFM, por su serie de Bessel)
-ONDAS_OSCILANTES = ("sine", "sffm")
+ONDAS_OSCILANTES = ("sine", "sffm", "am")
 
 
 def _tipo_onda(c) -> str | None:
@@ -223,7 +223,7 @@ def _valida_ondas(tramos) -> None:
             tipo = _tipo_onda(c)
             if tipo not in (None, "dc") + ONDAS_OSCILANTES + ONDAS_A_TROZOS:
                 raise UnsupportedElementError(
-                    f"{c.ref}: onda {tipo!r} fuera de alcance (dc, sine, sffm, step, "
+                    f"{c.ref}: onda {tipo!r} fuera de alcance (dc, sine, sffm, am, step, "
                     f"pulse, pwl, exp)")
 
 

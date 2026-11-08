@@ -97,6 +97,9 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
                     inicio.append(u)
         elif tipo == "sine" and con_senos:
             periodos.append(1 / Fraction(_spec(c)["freq"]))
+        elif tipo == "am" and con_senos:
+            periodos.append(1 / Fraction(_spec(c)["fc"]))
+            periodos.append(1 / Fraction(_spec(c)["fm"]))
         elif tipo == "sffm" and con_senos and b is None:
             raise EntradaInvalida(
                 f"{c.ref}: SFFM con diodos en un tramo sin final: da t_fin")
