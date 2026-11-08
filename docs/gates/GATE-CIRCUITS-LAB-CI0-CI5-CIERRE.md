@@ -778,6 +778,53 @@ con pulsos, guarda de Zeno probada y dos defectos corregidos (L6, L10).**
   de la ronda anterior + 11 nuevas). Esta sí es la pasada completa de ese
   conjunto; no es la suite del repositorio ni la CI.
 
+**Cambio del motor (2026-11-08, cuarta ronda): sin topes de tamaño (L7, L9, L10,
+L11, L12).**
+
+- **L9, Laplace numérico, sin tope de grado** (antes 24): complejos de precisión
+  variable propios (`laplace_numerico._C`; `DecimalComplex`, compartido, va a 50
+  cifras fijas y no se toca), π y cos/sen a esa precisión; se empieza a 60 cifras
+  y se dobla si Aberth no converge o la recombinación (10⁻³⁰, falla cerrado) no
+  pasa, hasta la cota de separación de Mahler para un polinomio libre de
+  cuadrados (`2c + 60` cifras). Hallazgo: el grado 22 de la escalera RLC, que
+  «no convergía», converge a 60 cifras; el límite era `DecimalComplex`.
+- **L7 sin tope de incógnitas ni almacenadores** (antes 24 y 24): Bareiss ya valía.
+- **L12 sin tope** (antes 12): por encima de `TOPE_DP` = 12, Bareiss sin
+  fracciones sobre polinomios de Laurent en `s` y los símbolos (cada fila por el
+  monomio que deja sus exponentes ≥ 0; división exacta por término líder en
+  orden lexicográfico, que rompe si sobra resto); Cramer solo de la incógnita
+  pedida. **L11 sin tope de símbolos** (antes 12).
+- **L10/transitorio:** el muestreo de cada segmento es adaptativo (1/16 de la
+  escala más rápida que sigue viva; un polo que ha decaído e^{−80} deja de
+  marcar el paso) en vez de recortarse a 20000 muestras; el cierre periódico con
+  diodos sigue mientras el mayor cambio por periodo de cada ventana de 50 baje
+  (antes, 5000 periodos); la razón mcm/menor periodo no tiene tope (antes 10⁴).
+- **Se quedan, y por qué:** las guardas que no son de tamaño (Zeno, convergencia
+  del cierre periódico, iteraciones de Aberth por precisión, cota de Mahler):
+  sin ellas el motor podría no acabar; `_PASOS_MAX` del contraste senoidal
+  (presupuesto de verificación, ver arriba); los topes de entrada y seguridad
+  (`MAX_BYTES`, profundidad de subcircuitos, longitud de expresiones) y los de
+  otras fases (CI-6: barridos, Monte Carlo; `MAX_TRANSIENT_STEPS` de
+  `solve_transient`; la UI), fuera de este alcance.
+- Evidencia local: escalera RLC de grado 22 (60 cifras) y 30 (sube a 120; 103 s)
+  contra `mpmath.invertlaplace` (a 10⁻¹²); `1/(sⁿ + 1)` con n = 25 y 40 contra la
+  suma de residuos con las raíces de −1 a mano (a 10⁻³⁰); cadena de 41 incógnitas
+  contra el divisor a mano (exacto); red densa de 13 incógnitas y 25
+  almacenadores contra el MNA exacto en `s` real; malla completa de 13 y 16
+  incógnitas contra eliminación gaussiana en `Fraction` (exacto) y K₁₄ contra
+  2R/m; escalera RC simbólica de 15 incógnitas contra `laplace_circuito`;
+  Bareiss contra la DP y la expansión ingenua en 472 matrices de Laurent; 30
+  símbolos en serie; red rígida (τ = 1 s y 1 ns) con t* contra la forma cerrada
+  a 10⁻³⁰; cierre periódico lento (ρ = 0,99, > 5000 periodos) y uno que no
+  converge, ambos con un `con_diodos_orden_n` falso; el plan con razón 10⁵.
+  Mutaciones: sin la subida de precisión el grado 30 se rehúsa; sin el cambio
+  de signo al permutar filas en Bareiss fallan 2 pruebas.
+- No cubierto: el coste para N grande (solo los casos citados: sin tope ≠
+  rápido); una razón de periodos de 10⁵ resuelta entera (~10⁵ trozos por
+  periodo); un circuito real que no converja al régimen periódico (solo con el
+  falso); la cota de Mahler alcanzada (es muy pesimista: miles de cifras para
+  grado 22, solo se usa como techo).
+
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
 eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
@@ -786,8 +833,11 @@ múltiples van por L4, con N bobinas; y el MNA simbólico llega a 12. **Desde el
 2026-11-08 ya no queda ninguna cota fija de tamaño** en L7 (24 incógnitas y 24
 almacenadores), L9 (grado 24), L11 y L12 (12 símbolos o incógnitas), ni en el
 transitorio (razón de periodos 10⁴, 5000 periodos con diodos, 20000 muestras por
-segmento, 2400 pasos del contraste senoidal). Quedan **guardas que no son de
-tamaño**: la de Zeno (50 cambios sin avanzar), la de convergencia del cierre
+segmento). Los 2400 pasos del contraste del senoidal de un almacenador
+(`_PASOS_MAX`) se quedan: son un presupuesto de verificación (cuánto de la fórmula
+exacta se contrasta, unos 3 periodos), no un tope de lo que se resuelve; con paso
+adaptativo el fichero de pruebas pasaba de 1,5 a más de 13 min. Quedan **guardas
+que no son de tamaño**: la de Zeno (50 cambios sin avanzar), la de convergencia del cierre
 periódico (el cambio deja de bajar), las iteraciones de Aberth por precisión y la
 cota de cifras de Mahler (lo que no pase con ellas se rehúsa, no se aproxima).
 Sin tope ≠ rápido ni verificado para N grande: solo están medidos los casos de

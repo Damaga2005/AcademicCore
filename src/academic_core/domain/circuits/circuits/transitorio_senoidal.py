@@ -66,6 +66,11 @@ from academic_core.domain.circuits.units import Quantity
 
 __all__ = ["SolucionSenoidal", "solve_transitorio_senoidal"]
 
+#: pasos máximos del gemelo numérico: **presupuesto de verificación**, no tope
+#: del motor (la fórmula exacta vale en todo t; esto decide cuánto de ella se
+#: contrasta con `solve_transient`, unos 3 periodos). El 2026-11-08 se probó a
+#: quitarlo con paso adaptativo y el fichero de pruebas pasó de 1,5 a > 13 min
+_PASOS_MAX = 2400
 #: desvío máximo admitido frente al numérico, relativo al pico
 _TOL_NUMERICA = Decimal("1e-3")
 
@@ -360,12 +365,11 @@ def _verifica_numerico(circuito: Circuit, sol: SolucionSenoidal) -> None:
         periodo = Decimal(1) / sol.freq
         tau = abs(_frac(sol.tau))
         h = min(periodo / 800, tau / 20)
-        # sin tope de pasos (2026-11-08; antes 2400 recortaban la ventana): paso
-        # adaptativo, fino en el transitorio rápido y de T/800 en el régimen
-        dur = max(2 * periodo, min(5 * tau, 20 * periodo))
+        dur = min(max(2 * periodo, min(5 * tau, 20 * periodo)),
+                  _PASOS_MAX * h)
     cfg = TransientConfig(
-        method="TR", tstop=dur, h_init=h, h_min=h / 1000, h_max=periodo / 800,
-        reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=True)
+        method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
+        reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=False)
     num = solve_transient(gemelo, cfg)
     if num.status != TransientStatus.COMPLETED:
         raise InvarianteRota(
