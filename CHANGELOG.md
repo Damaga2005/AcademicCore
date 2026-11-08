@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-08 - Circuitos CI-2: L2 y L4 sin los rechazos de antes
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L2, L4). Sin CI.
+
+- **L2**: `solve_fasorial` y `solve_fasorial_multi` aceptan D, Q, M y J por pequeña señal alrededor del punto de trabajo (numérico, con la red incremental montada aparte como segundo camino). Una fuente sin frecuencia asignada la toma de su onda (`sine`, `sffm`, `am`, `dc`). En 0 Hz, el DC va por `resuelve_dc_completo`.
+- **L4**: `acoplos` decide la semidefinición por LDLᵀ exacta (sin el tope de 10 bobinas) y, por un equivalente exacto por modos, admite dependientes, op-amp ideal y T, varias frecuencias, DC y transitorio. Corregido: el camino directo montaba los coeficientes a 28 cifras y rechazaba en falso redes con M = 1/3.
+- **Pruebas**: MNA propio en mpmath con las M directas, diferencial de 25 redes, LDLᵀ contra menores en 60 matrices, exponencial de matriz, Lambert W, Ebers-Moll propio, evaluador de ondas de `solve_transient`. Mutaciones: 11 mutaciones, todas atrapadas (PSD sin el pivote nulo, PSD que tolera un pivote negativo, m = Λ·i en vez de Λᵀ·i, razón de los T alterada, control_ref sin traducir, Λ⁻ᵀ por filas, coeficientes otra vez a 28 cifras, G del jacobiano al revés, seno tomado por coseno, las demás fuentes conservan su `ac`, SFFM sin su continua).
+- Regresión: pendiente (se lanza tras este commit).
+- **No verificado**: no lineales con acoplos, gran señal con no lineales en fasores, la UI, el coste para N grande y la CI.
+
 ## 2026-11-08 - Circuitos CI-2: L1–L3 sin los rechazos de antes
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L1, L2, L3). Sin CI.
