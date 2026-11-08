@@ -797,9 +797,29 @@ def test_cierre_periodico_lento_pasa_de_los_5000_periodos_de_antes(monkeypatch):
     assert abs(float(s.tramos[-1].iniciales["C1"]) - 1) < 1e-20
 
 
-def test_cierre_periodico_que_no_converge_se_rehusa(monkeypatch):
-    """x ← 1 − x: oscila entre 0 y 1 (subarmónico); el cambio no baja nunca."""
+def test_subarmonico_de_orden_2_se_cierra_cada_dos_periodos(monkeypatch):
+    """x ← 1 − x: alterna entre x₀ y 1 − x₀ (subarmónico de orden 2). Antes se
+    rehusaba («no converge»); desde el 2026-11-08 se cierra con un bloque de 2 periodos
+    y la solución alterna después (forma cerrada: x₀ = 0, luego 1, 0, 1, …)."""
     llamadas = _periodos_falsos(monkeypatch, lambda x: 1 - x)
+    tz = Traza()
+    s = _resuelve_rect(_rect_pulsos(), tz)
+    assert any("subarmónico" in p.regla for p in tz.pasos)
+    assert llamadas["n"] <= 2 * P.VENTANA + 2
+    fin = s.tramos[-1]
+    assert fin.t_fin is None
+    T_ = D("0.002")
+    # los trozos falsos dicen [0, 1] s: se evalúa el bloque que se repite directamente
+    vals = [float(fin.terminos[0].evalua(T_ * j + D("0.0005"))) for j in range(6)]
+    assert vals[0::2] == [vals[0]] * 3 and vals[1::2] == [vals[1]] * 3
+    assert {vals[0], vals[1]} == {0.0, 1.0}
+
+
+def test_cierre_periodico_que_no_se_repite_de_ningun_orden_se_rehusa(monkeypatch):
+    """x ← (x + √2 − 1) mod 1: una rotación irracional no se repite nunca, de ningún
+    orden q (el cambio en q periodos es la distancia de q·α al entero, constante)."""
+    alfa = D(2).sqrt() - 1
+    llamadas = _periodos_falsos(monkeypatch, lambda x: (x + alfa) % 1)
     with pytest.raises(EntradaInvalida, match="no converge a un régimen periódico"):
         _resuelve_rect(_rect_pulsos(), Traza())
     assert llamadas["n"] <= 2 * P.VENTANA + 2
@@ -835,20 +855,52 @@ def _castaneteo(monkeypatch, cortos):
                               Traza())
 
 
-def test_guarda_de_zeno_para_51_cambios_seguidos_sin_avanzar(monkeypatch):
+def test_guarda_de_zeno_salta_cuando_un_estado_se_repite_sin_avanzar(monkeypatch):
+    """D1 ON → OFF → ON sin que avance t: el estado se repite (2026-11-08: antes, 51)."""
     with pytest.raises(InvarianteRota, match="Zeno"):
-        _castaneteo(monkeypatch, O_ZENO + 1)
+        _castaneteo(monkeypatch, 2)
 
 
-def test_guarda_de_zeno_deja_pasar_50_y_luego_avanza(monkeypatch):
-    s = _castaneteo(monkeypatch, O_ZENO)
-    # tras los 50 cambios falsos sigue la solución real: el C se clava en 0,7 V
+def test_guarda_de_zeno_deja_pasar_un_cambio_y_luego_avanza(monkeypatch):
+    s = _castaneteo(monkeypatch, 1)
+    # tras el cambio falso sigue la solución real: el C se clava en 0,7 V
     assert abs(float(s.evalua(D("0.01"))) - 0.7) < 1e-12
 
 
-from academic_core.domain.circuits.circuits.transitorio_general import (  # noqa: E402
-    ZENO_SEGUIDOS as O_ZENO,
-)
+def test_cascada_de_63_cambios_sin_avanzar_y_sin_repetir_pasa(monkeypatch):
+    """Seis diodos recorren los 64 estados en código Gray sin que avance t: más de los
+    50 de la guarda antigua, sin repetir ninguno. No es castañeteo: pasa, y luego la
+    solución real clava cada C en 0,7 V (forma cerrada: el diodo en directo)."""
+    from academic_core.domain.circuits.circuits import transitorio_general as G
+    real = G._segmento
+    llamadas = {"n": 0}
+    gray = [i ^ (i >> 1) for i in range(64)]
+
+    def falso(circ, modelos, estados, t, fin, x, ref, traza, tag, eq):
+        seg = dict(real(circ, modelos, estados, t, fin, x, ref, traza, tag, eq))
+        n = llamadas["n"]
+        if n < 63:
+            llamadas["n"] += 1
+            bit = (gray[n] ^ gray[n + 1]).bit_length()
+            d = f"D{bit}"
+            seg["t_fin"] = t + D("1e-40")
+            seg["flip"] = [(d, "OFF" if estados[d] == "ON" else "ON")]
+        return seg
+
+    monkeypatch.setattr(G, "_segmento", falso)
+    monkeypatch.setattr(G, "contrasta_numerico", lambda *a, **k: True)
+    c = Circuit("seis")
+    c.add(comp("V1", "V", "5 V", {"+": "a", "-": "0"}))
+    for j in range(1, 7):
+        c.add(comp(f"R{j}", "R", "1 kohm", {"1": "a", "2": f"b{j}"}))
+        c.add(comp(f"C{j}", "C", "1 uF", {"1": f"b{j}", "2": "0"}))
+        c.add(Component(f"D{j}", "D", None, {"A": f"b{j}", "K": "0"}))
+    s = T.solve_con_diodos([T.Tramo(c, F(0), F(1, 100))], "C1",
+                           {f"D{j}": ModeloDiodo(f"D{j}", "VGAMMA", F(7, 10)) for j in range(1, 7)},
+                           T.EstadoInicial("valores", valores={f"C{j}": F(0) for j in range(1, 7)}),
+                           Traza())
+    assert llamadas["n"] == 63
+    assert abs(float(s.evalua(D("0.01"))) - 0.7) < 1e-12
 
 
 def test_rebasa_fuentes_conserva_la_onda_y_no_toca_lo_que_ya_empieza_ahi():

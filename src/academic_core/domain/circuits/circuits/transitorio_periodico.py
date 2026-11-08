@@ -19,7 +19,8 @@ Así el número de trozos no crece con la duración.
 hasta que el estado al empezar el periodo y la secuencia de estados de los
 diodos se repiten (a 10⁻²⁵ relativo); desde ahí se repite el último periodo.
 Es un **cierre numérico declarado**: si el cambio por periodo deja de bajar
-(`VENTANA`), se rehúsa; sin tope de periodos desde el 2026-11-08 (antes 5000).
+(`VENTANA`) se buscan subarmónicos (el estado se repite cada q periodos, q ≤ n/4);
+si ninguno baja, se rehúsa; sin tope de periodos desde el 2026-11-08 (antes 5000).
 
 **Segundos caminos.** Sin diodos, los dos primeros periodos se resuelven
 también trozo a trozo (`transitorio_ondas.cadena`, con su contraste numérico
@@ -27,8 +28,10 @@ por trozo) y el mapa de un periodo tiene que dar lo mismo, en valores y en el
 estado final.
 
 **Fuera.** Una `exp` junto a un pulso periódico en un tramo sin final (no se
-repite nunca); con diodos, el SFFM en un tramo sin final y el régimen que no
-converge (ver `VENTANA`).
+repite nunca); con diodos, el régimen que no se repite de ningún orden q ≤ n/4
+tras n periodos (ver `VENTANA`). Desde el 2026-11-08 la SFFM sin final con diodos
+se resuelve (periodo mcm(1/fc, 1/fs)) y un subarmónico de orden q se cierra con
+un bloque de q periodos.
 """
 
 from __future__ import annotations
@@ -104,9 +107,11 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
         elif tipo == "am" and con_senos:
             periodos.append(1 / Fraction(_spec(c)["fc"]))
             periodos.append(1 / Fraction(_spec(c)["fm"]))
-        elif tipo == "sffm" and con_senos and b is None:
-            raise EntradaInvalida(
-                f"{c.ref}: SFFM con diodos en un tramo sin final: da t_fin")
+        elif tipo == "sffm" and con_senos:
+            # 2026-11-08: sin(ωc·t + φc + m·sin(ωs·t + φs)) se repite con el mcm de
+            # 1/fc y 1/fs (racionales: fc, fs son decimales exactos); antes se rehusaba
+            periodos.append(1 / Fraction(_spec(c)["fc"]))
+            periodos.append(1 / Fraction(_spec(c)["fs"]))
     if not periodos or (not con_senos and not any(
             _tipo(c) == "pulse" for c in circuito.components)):
         return None
@@ -418,8 +423,15 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
     traza.anade("CLASSIFY", "DIODO_T", f"periódico desde t = {t_p} s con T = {periodo} s",
                 motivo="con diodos no hay mapa lineal: periodo a periodo hasta que el "
                        "estado y la secuencia de estados de los diodos se repiten")
-    anterior = None
-    cambios: list = []
+    # historia por periodo: estado al empezar, secuencia de estados de los diodos,
+    # solución e inicio. El régimen se cierra con un bloque de q periodos (q = 1 el
+    # periódico normal; q > 1 un subarmónico, 2026-11-08) cuando el estado y las
+    # secuencias del bloque se repiten.
+    xs_fin: list = []       # estado al acabar cada periodo
+    firmas: list = []
+    sols: list = []
+    inicios: list = []
+    seguidos = {1}          # órdenes q cuyo cambio se vigila en cada periodo
     k = -1
     while True:
         k += 1
@@ -431,36 +443,85 @@ def con_diodos(tramos, ref: str, modelos: dict, estado, traza: Traza):
         sk = con_diodos_orden_n(trozos, ref, modelos, est, traza if k < 2 else Traza())
         n_alm = sk.almacenadores
         todos_tr += sk.tramos
-        firma = [dict(t.estados) for t in sk.tramos]
-        x_nuevo = sk.estado_final
-        if x is not None and anterior == firma:
-            with con_precision():
-                escala = max([Decimal(1)] + [abs(_D(v)) for v in x_nuevo.values()])
-                cambio = max(abs(_D(x_nuevo[r]) - _D(x[r])) for r in x_nuevo) / escala
-            if cambio <= TOL_REPITE:
+        firmas.append([dict(t.estados) for t in sk.tramos])
+        sols.append(sk)
+        inicios.append(a)
+        x = sk.estado_final
+        xs_fin.append(x)
+        for q in sorted(seguidos):
+            cambio = _cambio(xs_fin, firmas, k, q)
+            if cambio is not None and cambio <= TOL_REPITE:
+                j0 = k - q + 1
                 traza.anade("ASSUME", "DIODO_T",
-                            f"se repite tras {k + 1} periodos (t = {b} s)",
-                            despues=f"cambio relativo del estado en un periodo {cambio}",
-                            motivo=f"desde aquí se repite el último periodo (cierre "
-                                   f"numérico: estado igual a {TOL_REPITE} y la misma "
-                                   f"secuencia de estados de los diodos)")
+                            f"se repite tras {k + 1} periodos (t = {b} s)"
+                            + (f", cada {q} periodos (subarmónico)" if q > 1 else ""),
+                            despues=f"cambio relativo del estado en {q} periodo(s) {cambio}",
+                            motivo=f"desde aquí se repite el último bloque de {q} periodo(s) "
+                                   f"(cierre numérico: estado igual a {TOL_REPITE} y la "
+                                   f"misma secuencia de estados de los diodos)")
                 todos_tr.append(TramoResuelto(
                     b, None, None, None, sk.evalua(b), None,
-                    f"x(t) = x(t − T) desde t = {b} s (periódico)",
-                    terminos=(_Repite(sk, a, periodo),), exacto=False,
-                    iniciales=dict(x_nuevo)))
+                    f"x(t) = x(t − {q}T) desde t = {b} s (periódico"
+                    + (f", subarmónico de orden {q})" if q > 1 else ")"),
+                    terminos=(_Bloque(tuple(sols[j0:]), inicios[j0], periodo),),
+                    exacto=False, iniciales=dict(x)))
                 tipo = sk.tipo
                 return SolucionTransitorio(ref.upper(), tipo, sk.unidad_x, todos_tr, None,
                                            True, almacenadores=n_alm)
-            cambios.append(cambio)
-        elif x is not None:
-            cambios.append(None)        # otra secuencia de estados: aún no se compara
-        anterior, x = firma, x_nuevo
-        if len(cambios) >= 2 * VENTANA and len(cambios) % VENTANA == 0:
-            ult = [c for c in cambios[-VENTANA:] if c is not None]
-            pre = [c for c in cambios[-2 * VENTANA:-VENTANA] if c is not None]
-            if not ult or (pre and max(ult) > CONTRAE * max(pre)):
+        n = k + 1
+        if n >= 2 * VENTANA and n % VENTANA == 0:
+            vivos = {q for q in seguidos if _converge(xs_fin, firmas, k, q)}
+            if not vivos:
+                # el de orden q vigilado no baja: se buscan subarmónicos de orden ≤ n/4
+                vivos = {q for q in range(2, n // 4 + 1)
+                         if q not in seguidos and _converge(xs_fin, firmas, k, q)}
+            if not vivos:
                 raise EntradaInvalida(
                     f"el transitorio con diodos no converge a un régimen periódico (T = "
-                    f"{periodo} s): en {VENTANA} periodos el cambio del estado no bajó "
-                    f"(tras {k + 1} periodos); da t_fin")
+                    f"{periodo} s): en {VENTANA} periodos el cambio del estado no bajó, "
+                    f"ni cada q periodos con q ≤ {n // 4} (tras {n} periodos); da t_fin")
+            seguidos = vivos
+
+
+def _cambio(xs_fin: list, firmas: list, k: int, q: int):
+    """Cambio relativo del estado en q periodos al acabar el periodo k, si las
+    secuencias de estados de los dos últimos bloques de q coinciden (None si no)."""
+    if k + 1 < 2 * q or xs_fin[k - q] is None:
+        return None
+    if firmas[k - q + 1:k + 1] != firmas[k - 2 * q + 1:k - q + 1]:
+        return None
+    x1, x0 = xs_fin[k], xs_fin[k - q]
+    with con_precision():
+        escala = max([Decimal(1)] + [abs(_D(v)) for v in x1.values()])
+        return max(abs(_D(x1[r]) - _D(x0[r])) for r in x1) / escala
+
+
+def _converge(xs_fin: list, firmas: list, k: int, q: int) -> bool:
+    """¿Baja el cambio en q periodos? El mayor de los últimos `VENTANA` contra el de
+    los `VENTANA` anteriores (sin cambios comparables, no)."""
+    ult = [c for c in (_cambio(xs_fin, firmas, j, q) for j in range(k - VENTANA + 1, k + 1))
+           if c is not None]
+    pre = [c for c in (_cambio(xs_fin, firmas, j, q)
+                       for j in range(k - 2 * VENTANA + 1, k - VENTANA + 1)) if c is not None]
+    if not ult:
+        return False
+    return not pre or max(ult) <= CONTRAE * max(pre)
+
+
+@dataclass
+class _Bloque:
+    """Un bloque de q periodos que se repite: `sols[j]` es el periodo j del bloque."""
+
+    sols: tuple
+    inicio: Decimal      # dónde empieza el bloque
+    periodo: Decimal     # T (el bloque dura q·T)
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            q = len(self.sols)
+            largo = q * self.periodo
+            dt = _D(dt)
+            n = (dt / largo).to_integral_value(rounding="ROUND_FLOOR")
+            tau = min(max(dt - n * largo, Decimal(0)), largo)
+            j = min(int((tau / self.periodo).to_integral_value(rounding="ROUND_FLOOR")), q - 1)
+            return self.sols[j].evalua(self.inicio + tau)

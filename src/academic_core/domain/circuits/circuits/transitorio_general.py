@@ -821,9 +821,10 @@ def senoidal_orden_n(circuito: Circuit, ref: str, estado, traza: Traza,
 #: (2026-11-08: sustituye al tope de 20000 muestras por segmento, que recortaba
 #: la resolución en redes con escalas muy distintas)
 DECAIDO = 80
-#: segmentos seguidos de duración ~0 que delatan un castañeteo (Zeno): sin tope
-#: de segmentos en total (2026-11-07), pero sí contra el que no avanza
-ZENO_SEGUIDOS = 50
+#: (2026-11-08) el castañeteo (Zeno) ya no se cuenta con un número fijo de
+#: segmentos (antes 50): mientras el tiempo no avanza (segmentos de duración
+#: ≤ 10⁻³⁰ relativa) los estados son finitos, así que o la cascada acaba o un
+#: estado se repite; la repetición es el castañeteo y se rehúsa.
 
 
 def _fijado(circuito: Circuit, x: dict, t: Decimal) -> Circuit:
@@ -904,24 +905,27 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                 f"cambios de estado se repiten cada periodo)")
         estados = dict(solve_piecewise(
             _fijado(tramo.circuito, {r: x[r] for r in alm}, t), modelos, traza).estados)
-        cortos = en_frontera = 0
+        sin_avanzar: set = set()      # estados vistos mientras t no avanza
+        en_t: set = set()             # estados vistos por la frontera en este t
         while True:
             seg = _segmento(tramo.circuito, modelos, estados, t, fin,
                             {r: x[r] for r in alm}, ref, traza,
                             f"tramo {ti} t={float(t):.6g} {estados}", _equivalente)
             if seg["flip"] and seg["t_fin"] == t:
                 # frontera al empezar: la dirección manda
-                en_frontera += 1
-                if en_frontera > 2 * len(modelos) + 1:
-                    raise InvarianteRota(f"tramo {ti}: los estados oscilan en t = {t}")
+                en_t.add(tuple(sorted(estados.items())))
                 for d, nuevo in seg["flip"]:
                     estados[d] = nuevo
+                if tuple(sorted(estados.items())) in en_t:
+                    # (2026-11-08: antes, más de 2N + 1 cambios en la frontera)
+                    raise InvarianteRota(f"tramo {ti}: los estados oscilan en t = {t} "
+                                         f"(un estado se repite en la frontera)")
                 traza.anade("ASSUME", "DIODO_T", f"frontera en t = {t}: "
                             f"{', '.join(f'{d}→{e}' for d, e in seg['flip'])} cambia(n) ya",
                             despues=str(estados),
                             motivo="en el umbral manda la dirección de la holgura")
                 continue
-            en_frontera = 0
+            en_t = set()
             resp = seg["estados"][sorted(alm).index(ref)]
             t1 = seg["t_fin"]
             resueltos.append(TramoResuelto(
@@ -944,14 +948,16 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
             x.update({r: Fraction(e.evalua(t1)) for r, e in zip(sorted(alm), seg["estados"])})
             with con_precision():
                 corto = t1 - t <= Decimal("1e-30") * max(Decimal(1), abs(t1))
-            cortos = cortos + 1 if corto else 0
-            if cortos > ZENO_SEGUIDOS:
-                raise InvarianteRota(
-                    f"tramo {ti}: {cortos} cambios de estado seguidos sin avanzar en t "
-                    f"(cerca de t = {float(t1):.6g}): castañeteo de Zeno; el modelo a "
-                    f"tramos no tiene solución que avance")
+            if not corto:
+                sin_avanzar = set()
+            sin_avanzar.add(tuple(sorted(estados.items())))
             for d, nuevo in seg["flip"]:
                 estados[d] = nuevo
+            if corto and tuple(sorted(estados.items())) in sin_avanzar:
+                raise InvarianteRota(
+                    f"tramo {ti}: un estado de los diodos se repite sin que avance t "
+                    f"(cerca de t = {float(t1):.6g}, tras {len(sin_avanzar)} estados): "
+                    f"castañeteo de Zeno; el modelo a tramos no tiene solución que avance")
             traza.anade("ASSUME", "DIODO_T",
                         f"{', '.join(f'{d}→{e}' for d, e in seg['flip'])} cambia(n) de "
                         f"estado en t* = {t1} s",
@@ -1016,10 +1022,10 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
         return {"flip": malos, "t_fin": t if malos else None, "estados": est,
                 "equiv": equiv, "horizonte": Decimal(1)}
     if fin is None:
-        if not decaen or not sigmas:
-            raise EntradaInvalida(
-                f"{etiqueta}: tramo infinito con polos que no decaen: da t_fin")
-        horizonte = Decimal(repr(40 / min(sigmas)))
+        # 2026-11-08: con polos que no decaen ya no se rehúsa: la cola se certifica
+        # (`cruces.Holgura.cola`) y el horizonte se dobla hasta decidir
+        escalas = [x for x in sigmas if x > 0] or [x for x in rapidos if x > 0] or [1.0]
+        horizonte = Decimal(repr(40 / min(escalas)))
         fin_busca = t + horizonte
     else:
         fin_busca = fin
@@ -1048,36 +1054,60 @@ def _segmento(circuito, modelos, estados, t, fin, x, ref, traza, etiqueta, _equi
         traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: muestreo adaptativo",
                     motivo=f"un polo que ha decaído e^-{DECAIDO} deja de marcar el paso "
                            f"(su resto es < 10^-34 de su amplitud inicial)")
+    from academic_core.domain.circuits.circuits.cruces import Holgura
+    hs = []
+    for k, (_d, km, signo, desplaza, _n) in enumerate(diodos):
+        hs.append(Holgura(mon[km], signo, desplaza, tol[k]))
     previo = t
-    while previo < fin_busca:
-        with con_precision():
-            tj = min(previo + paso(float(previo - t)), fin_busca)
-        cruzan = [k for k in range(len(diodos)) if holgura(k, tj) < -tol[k]]
-        if not cruzan:
-            previo = tj
-            continue
-        mejores = []
-        for k in cruzan:
-            a, b = previo, tj
+    h_prev = [h(t) for h in hs]
+    vueltas = 0
+    while True:
+        if fin is None:
+            # la cola se intenta certificar desde donde ya está certificado: sin
+            # pérdidas y con una sola frecuencia se decide sin muestrear nada
+            veredictos = [h.cola(previo) for h in hs]
+            if all(v == "seguro" for v in veredictos):
+                traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: sin cambio desde t = {t}",
+                            despues=f"cola certificada desde t = {previo}",
+                            motivo="cota de los modos que quedan: ninguna holgura vuelve "
+                                   "a cruzar su umbral (no es un supuesto de 40 constantes "
+                                   "de tiempo)")
+                ventana = fin_busca - t
+                if not decaen and ritmo:
+                    # sin pérdidas, el contraste numérico (600 pasos de TR) solo vale
+                    # unas pocas oscilaciones: con paso ωh = 1/64 el desfase de TR
+                    # acumulado es 600·(ωh)³/12 ≈ 2·10⁻⁴ (el contraste admite 10⁻³)
+                    with con_precision():
+                        ventana = min(ventana, Decimal(repr(600 / (64 * ritmo))))
+                return {"flip": [], "t_fin": None, "estados": est, "equiv": equiv,
+                        "horizonte": ventana}
+            if vueltas and "indecidible" in veredictos:
+                raise InvarianteRota(
+                    f"{etiqueta}: tramo sin final con oscilaciones sin pérdidas de varias "
+                    f"frecuencias: no se decide si algún diodo cambia de estado; da t_fin")
+            if vueltas:
+                with con_precision():
+                    fin_busca = t + 2 * (fin_busca - t)
+        vueltas += 1
+        while previo < fin_busca:
             with con_precision():
-                for _ in range(400):
-                    if b - a <= Decimal("1e-45") * max(Decimal(1), abs(b)):
-                        break
-                    m = (a + b) / 2
-                    if holgura(k, m) < -tol[k]:
-                        b = m
-                    else:
-                        a = m
-            mejores.append((b, (diodos[k][0], diodos[k][4])))
-        t1 = min(b for b, _d in mejores)
-        with con_precision():
-            flip = _sin_repetir([d for b, d in sorted(mejores, key=lambda z: z[0])
-                                 if b - t1 <= Decimal("1e-40") * max(Decimal(1), abs(t1))])
-        return {"flip": flip, "t_fin": t1, "estados": est, "equiv": equiv,
-                "horizonte": horizonte}
-    if fin is None:
-        traza.anade("ASSUME", "DIODO_T", f"{etiqueta}: sin cambio hasta t = {fin_busca}",
-                    motivo="40 veces la constante de tiempo más lenta: la parte "
-                           "transitoria es < e^-40 de su valor; se toma como definitivo")
-    return {"flip": [], "t_fin": fin, "estados": est, "equiv": equiv,
-            "horizonte": horizonte}
+                tj = min(previo + paso(float(previo - t)), fin_busca)
+            h_tj = [h(tj) for h in hs]
+            # 2026-11-08: el intervalo entero se certifica (cota de |h'| y |h''|):
+            # un cambio que entra y sale entre dos muestras ya no se pierde
+            mejores = []
+            for k, h in enumerate(hs):
+                b = h.primer_cruce(previo, tj, h_prev[k], h_tj[k])
+                if b is not None:
+                    mejores.append((b, (diodos[k][0], diodos[k][4])))
+            if mejores:
+                t1 = min(b for b, _d in mejores)
+                with con_precision():
+                    flip = _sin_repetir([d for b, d in sorted(mejores, key=lambda z: z[0])
+                                         if b - t1 <= Decimal("1e-40") * max(Decimal(1), abs(t1))])
+                return {"flip": flip, "t_fin": t1, "estados": est, "equiv": equiv,
+                        "horizonte": None if horizonte is None else fin_busca - t}
+            previo, h_prev = tj, h_tj
+        if fin is not None:
+            return {"flip": [], "t_fin": fin, "estados": est, "equiv": equiv,
+                    "horizonte": horizonte}

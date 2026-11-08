@@ -650,7 +650,8 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
     t* = tk + τ·ln[(u0−uinf)/(U*−uinf)], re-partido y continuación.
 
     Si x* nunca se alcanza, el estado es definitivo («el diodo no cambia
-    nunca de estado»). Tope anti-oscilación: 2·n+3 particiones por tramo.
+    nunca de estado»). Con más de 2·n+3 particiones en un tramo pasa al camino
+    general (antes se rehusaba).
     """
     from academic_core.domain.circuits.circuits.contrato import (
         con_precision,
@@ -793,7 +794,10 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
                     "los estados del diodo oscilan sin avanzar el tiempo")
             vistos.add(clave)
             if len(vistos) > 2 * len(modelos) + 3:
-                raise InvarianteRota("demasiadas particiones: oscilación")
+                # 2026-11-08: ya no se rehúsa por número de particiones; el camino
+                # general no tiene tope de cambios (solo la guarda de Zeno)
+                return general(f"más de {2 * len(modelos) + 3} cambios de estado en el "
+                               f"tramo {ti}")
             # t* por diodo con las sondas ya calculadas
             mejor = None  # (t_estrella, ref_diodo)
             with con_precision():
