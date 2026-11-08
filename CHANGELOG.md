@@ -10,6 +10,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L9, L10, L11 y L12). Sin 
 - **Transitorio con diodos**: el muestreo es adaptativo (antes, 20000 muestras por segmento). El cierre periódico se basa en un criterio de convergencia (antes, 5000 periodos). La razón entre periodos no tiene tope (antes 10⁴).
 - **Se quedan**: las guardas que no son de tamaño (Zeno, convergencia, iteraciones de Aberth), el presupuesto del contraste senoidal (con paso adaptativo las pruebas pasaban de 1,5 a más de 13 min) y los topes de entrada y seguridad y los de otras fases.
 - **Pruebas**: los rechazos por tope pasan a contrastes con oráculos independientes (`mpmath.invertlaplace`, raíces de −1, eliminación gaussiana en `Fraction`, MNA en `s` real, formas cerradas). Mutaciones atrapadas.
+- **Regresión**: los 228 `tests/test_circuits*.py` y los 11 ficheros que usan `solve_transient`. 5278 pasan, 3 saltadas y 1 falla: `CIRCUITS_MATRIX.md` sin regenerar. Regenerada, su prueba pasa (10 pasan). La pasada completa no se repitió.
 - **No verificado**: el coste para N grande, una razón de periodos de 10⁵ resuelta entera, un circuito real que no converge, la UI y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: onda am, cierre periódico con pulsos y dos defectos

@@ -824,10 +824,19 @@ L11, L12).**
   periodo); un circuito real que no converja al régimen periódico (solo con el
   falso); la cota de Mahler alcanzada (es muy pesimista: miles de cifras para
   grado 22, solo se usa como techo).
+- Regresión (2026-11-08, Linux sin pantalla, código de `167f5ba`,
+  `QT_QPA_PLATFORM=offscreen`, `PYTHONPATH=src python -m pytest -o addopts="" -q
+  -p no:cacheprovider -m "not external and not perf"`, en 4 trozos): los 228
+  `tests/test_circuits*.py` y los 11 ficheros que usan `solve_transient`:
+  **5278 pasan, 3 saltadas, 1 falla**. El fallo es
+  `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia`
+  (cambió el texto de CI-AC-24); con `CIRCUITS_MATRIX.md` regenerada, ese fichero:
+  10 pasan. La regresión completa no se repitió; ni la suite completa ni la CI de
+  GitHub se han ejecutado.
 
 **Límites que ya no lo son por tamaño.** Los «2 almacenadores», «2 `K` sobre
 una bobina» y «8 incógnitas en el MNA simbólico» de las versiones anteriores
-eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hoy:
+eran cotas fijas que se citaban por el ejemplo con el que aparecieron. Hasta el 2026-11-08:
 el orden ≥ 2 va por L7–L9 (y, desde el 2026-11-07, el transitorio por tramos de L5 también), con N incógnitas ≤ 24 (antes 8) y grado ≤ 24 (en la práctica ≤ 20 por la vía numérica en redes mal condicionadas); los acoplos
 múltiples van por L4, con N bobinas; y el MNA simbólico llega a 12. **Desde el
 2026-11-08 ya no queda ninguna cota fija de tamaño** en L7 (24 incógnitas y 24
