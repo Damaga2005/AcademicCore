@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-08 - Circuitos CI-2: los rechazos de diodos que quedaban
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10 y L13, séptima ronda). Sin CI.
+
+- **Frontera**: cuando cambiar a ciegas da vueltas, lleva a un estado sin solución, repite un estado sin avanzar t o cambia varios diodos a la vez, se prueban todos los estados. Vale el que cumple cada holgura ≥ 0 o, en 0, tiene la primera derivada no nula positiva. Si no vale ninguno se rehúsa, diciendo que se probaron todos. Si valen varios con respuestas distintas, `continuacion_unica = False`.
+- **Rechazos falsos corregidos**: dos diodos iguales en paralelo («sistema singular») y dos C con F cruzadas («los estados oscilan»).
+- **Tramo sin final sin cierre**: el periódico o el ciclo que no convergen, la cola de varias frecuencias sin pérdidas y las senoides junto a una exponencial ya no se rehúsan. El resto se calcula bajo demanda (coste ∝ t) y se sigue buscando el cierre.
+- **Unicidad**: sin matriz P se enumeran los estados del LCP con poda por LP exacto (`enumerada`, `alternativas` exacto); antes `no_comprobada`. Una diferencial destapó que el LP exacto sobre DC a 28 cifras perdía estados de frontera: se usa una holgura relativa de 10⁻²².
+- **Barrido vo(vi)**: las rupturas son −α/β de holguras afines, recorriendo todo el intervalo. Antes eran por bisección entre puntos con estados distintos, y en una ventana real daban 1 ruptura (y equivocada) donde hay 3.
+- **Pruebas**: formas cerradas, `Fraction` a mano, mpmath a 10⁻²⁵, diferencial de 300 circuitos y rejilla de 401 puntos. 10 mutaciones, todas atrapadas.
+- **Regresión** (sin `external` ni `perf`, local, los 583 ficheros de `tests/`): 16862 pasan, 148 saltadas, 1 xfail y 1 falla (`CIRCUITS_MATRIX.md` sin regenerar; regenerada, su fichero pasa). `perf`: PERF7
+- **Corrección**: las regresiones de las rondas anteriores (5342 y 5356 pasan) cubrían solo los 240 ficheros de pruebas de circuitos y afines.
+- **No verificado**: un castañeteo de acumulación real, el caos autónomo, el coste de bajo demanda para t grande y de la enumeración en el peor caso, la UI y la CI.
+
 ## 2026-11-08 - Circuitos CI-2: los huecos de diodos en circuitos reales
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10, sexta ronda). Sin CI.
@@ -10,7 +24,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10, sexta ronda). Sin CI.
 - **Defecto corregido (rechazo falso)**: el contraste numérico de 600 pasos rechazaba una oscilación que crece. Ahora el paso sale del error de fase, con un presupuesto de 20000 pasos.
 - **Hallazgo**: una red pasiva de R, L, C y diodos forzada por una senoide tiene un régimen único del periodo de la fuente. Subarmónicos, caos y castañeteo piden fuentes dependientes.
 - **Pruebas en circuitos reales**: Lemke que acaba en un rayo (contra la mano en `Fraction`), ciclo límite (contra RK4), subarmónico de orden 3 y régimen sin periodo (`perf`, contra RK4), castañeteo en la frontera (contra la mano). Coste medido para 8–80 diodos.
-- **Regresión** (sin `external` ni `perf`, local): 5356 pasan, 3 saltadas, 0 fallan. `perf`: el subarmónico pasa (2385 s); la de 307 Hz no se pasó como prueba.
+- **Regresión** (sin `external` ni `perf`, local): 5356 pasan, 3 saltadas, 0 fallan (corrección posterior: solo los 240 ficheros de pruebas de circuitos y afines, no los 583). `perf`: el subarmónico pasa (2385 s); la de 307 Hz no se pasó como prueba.
 - **No verificado**: un castañeteo de acumulación, el caos autónomo, la convergencia lenta que ahora se rehúsa, el coste por encima de lo medido, la UI y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: diodos sin límites
@@ -24,7 +38,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10). Sin CI.
 - **Zeno**: salta cuando un estado se repite sin que avance t (antes, 50 cambios). Con un almacenador, muchas particiones pasan al camino general.
 - **Cierre periódico**: subarmónicos de orden q y SFFM sin final (periodo mcm(1/fc, 1/fs)).
 - **Pruebas**: `tests/test_circuits_ci2_diodos_sin_limites.py`, contra formas cerradas, RK4, el cálculo a mano del LCP y diferencias finitas. La de SFFM está marcada `perf` (~8 min). Mutaciones atrapadas.
-- **Regresión** (sin `external` ni `perf`): 5342 pasan, 3 saltadas y 1 falla: `CIRCUITS_MATRIX.md` sin regenerar. Regenerada, su prueba pasa (10 pasan). La pasada completa no se repitió.
+- **Regresión** (sin `external` ni `perf`): 5342 pasan, 3 saltadas y 1 falla: `CIRCUITS_MATRIX.md` sin regenerar. Regenerada, su prueba pasa (10 pasan). La pasada completa no se repitió. (Corrección posterior: solo los 240 ficheros de pruebas de circuitos y afines, no los 583.)
 - **No verificado**: un fallo real de Lemke, un subarmónico o castañeteo real, el coste para N grande, la UI y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: sin topes de tamaño en el motor

@@ -878,3 +878,45 @@ def test_tres_estados_valen_y_la_solucion_se_declara_no_unica():
     assert any("3 de 4 estados que valen" in p.regla and "NO ÚNICA" in p.despues
                for p in tz.pasos)
     assert abs(s.evalua(Decimal("0.0015")) - Decimal("0.7")) < Decimal("1e-30")
+
+
+@pytest.mark.perf
+def test_senoide_mas_exponencial_sin_final_sigue_bajo_demanda_contra_rk4():
+    """Lenta (~9 min). 10·sen(2π·50·t) más una `exp` (0 → 3 V con τ = 5 ms y vuelta a
+    0 desde 30 ms con τ = 4 ms) por D1 (Vγ = 0,7, Rs = 10 Ω) a R1 ∥ C1. La `exp` no se
+    repite: antes se pedía t_fin; ahora desde 30 ms va bajo demanda (trozos de 2
+    periodos). Contra un RK4 propio (h = 2·10⁻⁷) a 10⁻⁸ V."""
+    c = Circuit("se")
+    c.add(Component("V1", "V", _q("0 V"), {"+": "s", "-": "m"},
+                    {"wave": {"type": "sine", "vo": _q("0 V"), "va": _q("10 V"),
+                              "freq": Decimal(50), "td": Decimal(0)}}))
+    c.add(Component("V2", "V", _q("0 V"), {"+": "m", "-": "0"},
+                    {"wave": {"type": "exp", "v1": _q("0 V"), "v2": _q("3 V"), "td1": Decimal(0),
+                              "tau1": Decimal("0.005"), "td2": Decimal("0.03"),
+                              "tau2": Decimal("0.004")}}))
+    c.add(Component("D1", "D", None, {"A": "s", "K": "o"}))
+    c.add(Component("R1", "R", _q("1 kohm"), {"1": "o", "2": "0"}))
+    c.add(Component("C1", "C", _q("10 uF"), {"1": "o", "2": "0"}))
+    tz = Traza()
+    s = T.solve_con_diodos([T.Tramo(c, F(0), None)], "C1",
+                           {"D1": ModeloDiodo("D1", "VGAMMA_RS", F(7, 10), F(10))},
+                           T.EstadoInicial("valor", F(0)), tz)
+    assert any("bajo demanda" in p.regla for p in tz.pasos)
+
+    def f(t, v):
+        vs = 10 * math.sin(2 * math.pi * 50 * t) + 3 * (1 - math.exp(-t / 0.005))
+        if t >= 0.03:
+            vs -= 3 * (1 - math.exp(-(t - 0.03) / 0.004))
+        return (max(0.0, (vs - 0.7 - v) / 10) - v / 1000) / 10e-6
+    h, v, t, rk = 2e-7, 0.0, 0.0, {}
+    for k in range(1, 365501):
+        a = f(t, v)
+        b = f(t + h / 2, v + h / 2 * a)
+        c_ = f(t + h / 2, v + h / 2 * b)
+        d = f(t + h, v + h * c_)
+        v += h / 6 * (a + 2 * b + 2 * c_ + d)
+        t = k * h
+        rk[k] = v
+    for tt in ("0.013", "0.047", "0.0731"):
+        ref = rk[int(round(float(tt) / h))]
+        assert abs(float(s.evalua(Decimal(tt))) - ref) < 1e-8, tt
