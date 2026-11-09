@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: tercera tanda de límites (L4, L5, L7, L9, L14, L15)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3. Sin CI.
+
+- L7: una H/F controlada por un devanado de un T (`T1:1`/`T1:2`) en DC, AC, Newton, pequeña señal, sensibilidad y transitorio (antes solo Laplace). Contra la misma red con un amperímetro explícito; 9/9 mutaciones.
+- L9: Laplace numérico con polos múltiples no racionales (Yun + Aberth por factor; `t^m·e^{pt}`) e impropias (impulsos δ^(k) exactos); `cruces` lleva la potencia. Contra formas cerradas y mpmath; 12/12 mutaciones.
+- L5: transitorio por tramos con Q/M/J por `solve_transient` (estado de cada C y L entre tramos, error estimado con el paso a la mitad, falla cerrado). Contra formas cerradas (NMOS, NPN, L); 11/11 mutaciones.
+- L14: `sintesis_tolerancias`: sensibilidad exacta a tolerancias (H de Möbius en cada R, C, L) y peor caso (primer orden o 2^n esquinas). 8/8 mutaciones. Defecto corregido: `normaliza` ignoraba el prefijo de la unidad.
+- L15: criterios térmico (tabla del que llama) y de cortocircuito (adiabática, k del que llama), pérdidas y sección mínima. Defecto corregido: `seccion_por_caida` redondeaba a 28 cifras.
+- L4: MOSFET con acoplos probado en DC y alterna contra las mallas a mano.
+- Quitado del repositorio un `.whl` de py-spy subido por error en una ronda anterior.
+- **No verificado**: JFET (en tramos y con acoplos), el transitorio del MOSFET con acoplos, la resonancia (sin cambios), op-amps reales en la síntesis, las tablas normativas, la UI y la CI.
+
 ## 2026-11-09 - Circuitos CI-2: transistores con acoplos, claves de fuente, series E, línea (L4, L14, L15)
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L6, L14, L15). Sin CI.

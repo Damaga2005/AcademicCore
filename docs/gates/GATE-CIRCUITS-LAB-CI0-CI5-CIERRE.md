@@ -1083,6 +1083,14 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Cambios del motor (2026-11-09, tercera tanda): devanado de T como control en todos los motores (L7), polos múltiples no racionales e impropias en el Laplace numérico (L9), transistores en el transitorio por tramos (L5), tolerancias en la síntesis (L14), criterios térmico y de cortocircuito (L15), MOSFET con acoplos (L4).**
+
+- Cada cambio está en su fila de §3.3 con su evidencia (oráculo, mutaciones). Totales de mutaciones de la tanda: 9/9 (L7), 12/12 (L9; 3 sobrevivían en la primera pasada, se añadieron las pruebas que faltaban), 11/11 (L5), 8/8 (L14), 6/6 (L15). Las mutaciones prueban que esas pruebas notan esos cambios, no que el código sea correcto en todo su dominio.
+- Defectos encontrados de paso y corregidos, con prueba: `sintesis.normaliza` ponía el valor en base con la unidad original (solo con un `Materializado` en unidades con prefijo; los de `materializa` van en base); `linea.seccion_por_caida` devolvía la sección redondeada a 28 cifras (`+x` fuera de `con_precision`).
+- L5 es **numérico**: el error que se da es una estimación (paso a la mitad), no una cota; medido una vez: 1,6·10⁻⁷ estimado frente a 2,3·10⁻⁷ real. Coste medido: un tramo de 0,2 s con una L, ~13 s (dos integraciones).
+- Sin cambios: la resonancia a menos de 10⁻⁴⁵ (L6) y la gran señal con diodos en fasores (L2).
+- Regresión: PENDIENTE (se rellena al acabar).
+
 **Cambios del motor (2026-11-09, segunda tanda): no lineales a una ω y transistores con acoplos, claves desconocidas, series E, modelo de línea; la violación de segmento de la UI, investigada.**
 
 - **L4 a una ω** (`acoplos.solve_rps_acoplada`): con D, Q, M o J, pequeña señal sobre el equivalente por modos (antes rehusaba el D). Contrastado: diodo y acoplo contra la malla a mano (10⁻¹⁴); BJT (Ebers-Moll) con acoplo en DC y alterna a tres ω contra un **Ebers-Moll y un MNA propios** en mpmath con la M estampada directamente (10⁻¹⁵; medido 10⁻²⁴).
