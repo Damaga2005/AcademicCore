@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: sexta tanda de límites (L14 tolerancias de A0/GBW en Monte Carlo, L4 λ ≠ 0 con acoplos)
+
+- L14: `monte_carlo_tolerancias` admite tolerancias de `A0`, `GBW` y `POLO2` (mismo valor en todos los O por muestra); contra la CDF exacta del seguidor; 6/6 mutaciones. La sensibilidad exacta a A0/GBW no está.
+- L4: transitorio de MOSFET y JFET con acoplos y λ ≠ 0 contra Radau de scipy (EDO de las mallas); mutaciones: MUTACIONES.
+- Regresión: REGRESION. CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: quinta tanda de límites (L7 Laplace con acoplos, L14 op-amp con dos polos, Rin/Rout y Monte Carlo normal)
 
 - L7: `acoplos.resolver_laplace_acoplado` (K en el circuito transformado por el equivalente por modos; contra un nodal sympy con M directas y Talbot; 6/7 mutaciones, la superviviente equivalente).
