@@ -38,6 +38,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.mna.dependent import (
+    transformer_leg,
     DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
@@ -428,6 +429,10 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
         if ref_upper in active:
             raise CircularControlError(
                 f"circular current control involving {ref_upper}")
+        leg = transformer_leg(ref_upper, by_ref)
+        if leg is not None:
+            resolved[ref_upper] = ({}, {leg: 1}, Fraction(0))
+            return resolved[ref_upper]
         target = by_ref[ref_upper]
         t = target.type.upper()
         if t in VOLTAGE_BRANCH_TYPES and t != "O":

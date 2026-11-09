@@ -49,7 +49,7 @@ from decimal import Decimal, InvalidOperation, Overflow
 from enum import Enum
 
 from academic_core.domain.circuits.circuit import Circuit
-from academic_core.domain.circuits.mna.dependent import DEPENDENT_TYPES
+from academic_core.domain.circuits.mna.dependent import DEPENDENT_TYPES, transformer_leg
 from academic_core.domain.circuits.mna.diode import (
     DiodeParams,
     DiodeVariantParams,
@@ -1326,6 +1326,10 @@ def _converged_result(problem: MNAProblem, system: _NewtonSystem,
         if ref_upper in active:
             raise CircularControlError(
                 f"circular current control involving {ref_upper}")
+        leg = transformer_leg(ref_upper, by_ref)
+        if leg is not None:
+            ctrl_memo[ref_upper] = x[problem.vsource_index[leg]]
+            return ctrl_memo[ref_upper]
         c = by_ref[ref_upper]
         t = c.type.upper()
         if t in ("V", "E", "H"):

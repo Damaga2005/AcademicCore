@@ -55,6 +55,7 @@ from academic_core.domain.circuits.math.trig import (
     make_context,
 )
 from academic_core.domain.circuits.mna.dependent import (
+    transformer_leg,
     DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
@@ -454,12 +455,16 @@ def build_ac_problem(
         if ref_upper in active:
             raise CircularControlError(
                 f"circular current control involving {ref_upper}")
-        target = by_ref[ref_upper]
-        t = target.type.upper()
         z0 = RationalComplex(Fraction(0), Fraction(0)) if exact \
             else DecimalComplex(Decimal(0), Decimal(0))
         o1 = RationalComplex(Fraction(1), Fraction(0)) if exact \
             else DecimalComplex(Decimal(1), Decimal(0))
+        leg = transformer_leg(ref_upper, by_ref)
+        if leg is not None:
+            resolved[ref_upper] = ({}, {leg: o1}, z0)
+            return resolved[ref_upper]
+        target = by_ref[ref_upper]
+        t = target.type.upper()
         if t in VOLTAGE_BRANCH_TYPES and t != "O":
             form = ({}, {target.ref: o1}, z0)
         elif t == "O":

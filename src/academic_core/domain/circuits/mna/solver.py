@@ -27,6 +27,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.mna.dependent import (
+    transformer_leg,
     DEPENDENT_TYPES,
     describe_dependents,
 )
@@ -317,6 +318,10 @@ def solve_linear_dc(circuit: Circuit, observer=None) -> AnalysisResult:
         if ref_upper in active:
             raise CircularControlError(
                 f"circular current control involving {ref_upper}")
+        leg = transformer_leg(ref_upper, by_ref)
+        if leg is not None:
+            control_memo[ref_upper] = solution[problem.vsource_index[leg]]
+            return control_memo[ref_upper]
         c = by_ref[ref_upper]
         t = c.type.upper()
         if t in ("V", "E", "H"):

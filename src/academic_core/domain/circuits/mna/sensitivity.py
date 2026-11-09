@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, Overflow
 from enum import Enum
 
+from academic_core.domain.circuits.mna.dependent import transformer_leg
 from academic_core.domain.circuits.ac.errors import ACFrequencyError
 from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
 from academic_core.domain.circuits.ac.problem import build_ac_problem
@@ -159,10 +160,13 @@ class _LinDeriv:
     # -- current-control forms (net coefs, aux coefs, const) ---------------
     def _form(self, ref_u: str, p: ParamAddress):
         """``(form, dform)``; ``dform`` is d(form)/dp at fixed unknowns."""
+        one = DecimalComplex(Decimal(1), Decimal(0))
+        leg = transformer_leg(ref_u, self.by_ref)
+        if leg is not None:   # winding current: aux unknown, independent of p
+            return ({}, {leg: one}, _dz()), ({}, {}, _dz())
         c = self.by_ref[ref_u]
         t = c.type.upper()
         is_p = c.ref.upper() == p.ref.upper()
-        one = DecimalComplex(Decimal(1), Decimal(0))
         if t in ("V", "E", "H"):
             return ({}, {c.ref: one}, _dz()), ({}, {}, _dz())
         if t == "O":

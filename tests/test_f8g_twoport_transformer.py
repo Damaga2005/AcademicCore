@@ -221,12 +221,17 @@ def test_validation_hf_control_by_T_rejected_ac():
     assert solve_ac(c, "1 kHz").status == ACStatus.INVALID
 
 
-def test_validation_hf_control_by_leg_ref_rejected():
-    # Leg refs are branch records, not components — also invalid.
+def test_validation_hf_control_by_leg_ref_solved():
+    # L7 (2026-11-09): a leg ref ("T1:1" primary 1->2) names the winding
+    # current, an aux unknown of the T stamp — now solved, not rejected.
+    # By hand: R1/n^2 = 250 ohm, V(a) = 2 V, I(T1:1) = 8 mA, V(c) = 0.8 V.
     c = ckt("tHL", V_("V1", "10 V", "s", "0"), R_("R0", "1 kOhm", "s", "a"),
             T_("T1", "2", "a", "0", "b", "0"), R_("R1", "1 kOhm", "b", "0"),
             H_("H1", "100 ohm", "c", "0", "T1:1"), R_("R2", "1 kOhm", "c", "0"))
-    assert solve_linear_dc(c).status == SolveStatus.INVALID
+    r = solve_linear_dc(c)
+    assert r.status == SolveStatus.SOLVED
+    vc = next(n.voltage.to_base() for n in r.node_voltages if n.node == "c")
+    assert Fraction(vc) == Fraction(4, 5)
 
 
 def test_validation_gains_zero_negative_fractional():
