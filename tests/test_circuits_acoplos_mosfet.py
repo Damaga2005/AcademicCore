@@ -26,7 +26,9 @@ Desde el 2026-11-09 también:
   L2·i2' + R·i2 = −M·i1' con i2(0) = 0, integrada con `mpmath.odefun` (Taylor, otro
   integrador), y v_o = −R·i2.
 
-No cubre: el transitorio del JFET con acoplos (mismo camino, sin probar); λ ≠ 0.
+* el transitorio del JFET con acoplos, igual (i1 = Idss·(1 + v_GS/Vp)² exacta).
+
+No cubre: λ ≠ 0 (la corriente ya no es exacta: depende de v_d).
 """
 
 from __future__ import annotations
@@ -150,3 +152,34 @@ def test_mosfet_con_acoplo_en_transitorio_contra_odefun():
             assert abs(mp.mpf(str(vo[k])) - ref) < mp.mpf("1e-5") * pico_v, (t, vo[k], ref)
     # el NMOS no sale de saturación: v_d ≥ V_ov = 2,5 V en todo el recorrido
     assert min(s.tension("d")) > D("2.5")
+
+
+def test_jfet_con_acoplo_en_transitorio_contra_odefun():
+    """JFET N con v_G = −1 + 0,25·sin(ωt): saturación (v_d ≫ v_GS + Vp) e
+    i1 = Idss·(1 + v_GS/Vp)² exacta con λ = 0; secundario por `mpmath.odefun`."""
+    from academic_core.domain.circuits.mna.transient import TransientConfig
+    onda = {"type": "sine", "vo": q("-1 V"), "va": q("0.25 V"), "freq": D(1000), "td": D(0)}
+    cfg = TransientConfig(method="TR", tstop=D("0.0001"), h_init=D("1e-8"), h_min=D("1e-14"),
+                          h_max=D("2e-6"), reltol=D("1e-6"), abstol=D("1e-10"))
+    s = A.solve_transient_acoplado(red_jfet({"wave": onda}), MUT, cfg)
+    ts = [mp.mpf(str(t)) for t in s.tiempos]
+    vo, i1s = s.tension("o"), s.corriente("L1")
+    with mp.workdps(20):
+        om = 2 * mp.pi * 1000
+        l2, m, r = mp.mpf("1e-2"), mp.mpf("2e-3"), mp.mpf(1000)
+
+        def vgs(t):
+            return -1 + mp.mpf("0.25") * mp.sin(om * t)
+
+        def i_d(t):
+            return mp.mpf("0.004") * (1 + vgs(t) / 2) ** 2
+
+        def i_d_p(t):
+            return mp.mpf("0.004") * (1 + vgs(t) / 2) * mp.mpf("0.25") * om * mp.cos(om * t)
+        i2 = mp.odefun(lambda t, y: (-r * y - m * i_d_p(t)) / l2, 0, mp.mpf(0))
+        pico_v = m * mp.mpf("0.004") * mp.mpf("0.625") * mp.mpf("0.25") * om
+        for k in range(10, len(ts), max(1, len(ts) // 30)):
+            t = ts[k]
+            assert abs(mp.mpf(str(i1s[k])) - i_d(t)) < mp.mpf("1e-12"), (t, i1s[k], i_d(t))
+            assert abs(mp.mpf(str(vo[k])) + r * i2(t)) < mp.mpf("1e-5") * pico_v, (t, vo[k])
+    assert min(s.tension("d")) > D("1.25")
