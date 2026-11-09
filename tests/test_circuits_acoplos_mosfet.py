@@ -124,8 +124,9 @@ def test_jfet_con_acoplo_en_alterna_a_mano(w):
 def test_mosfet_con_acoplo_en_transitorio_contra_odefun():
     from academic_core.domain.circuits.mna.transient import TransientConfig
     onda = {"type": "sine", "vo": q("3 V"), "va": q("0.5 V"), "freq": D(1000), "td": D(0)}
-    cfg = TransientConfig(method="TR", tstop=D("0.0005"), h_init=D("1e-8"), h_min=D("1e-14"),
-                          h_max=D("1e-6"), reltol=D("1e-8"), abstol=D("1e-13"))
+    # 0,2 ms (un quinto de periodo, la subida de v_G entera): ~45 s en esta máquina
+    cfg = TransientConfig(method="TR", tstop=D("0.0002"), h_init=D("1e-8"), h_min=D("1e-14"),
+                          h_max=D("2e-6"), reltol=D("1e-6"), abstol=D("1e-10"))
     s = A.solve_transient_acoplado(red({"wave": onda}), MUT, cfg)
     ts = [mp.mpf(str(t)) for t in s.tiempos]
     vo, i1s = s.tension("o"), s.corriente("L1")
@@ -142,8 +143,10 @@ def test_mosfet_con_acoplo_en_transitorio_contra_odefun():
         pico_v = r * m * mp.mpf("0.001") * om * mp.mpf("2.5") / r      # ~ M·max|i1'|
         for k in range(10, len(ts), max(1, len(ts) // 40)):
             t = ts[k]
-            assert abs(mp.mpf(str(i1s[k])) - i_d(t)) < mp.mpf("1e-10"), (t, i1s[k], i_d(t))
+            # i1 = i_D(v_G(t)) sale del Newton de cada paso: medido ~10⁻¹⁸ A
+            assert abs(mp.mpf(str(i1s[k])) - i_d(t)) < mp.mpf("1e-12"), (t, i1s[k], i_d(t))
             ref = -r * i2(t)
+            # TR con reltol 10⁻⁶: medido 9,5·10⁻⁹ V (3·10⁻⁷ del pico)
             assert abs(mp.mpf(str(vo[k])) - ref) < mp.mpf("1e-5") * pico_v, (t, vo[k], ref)
     # el NMOS no sale de saturación: v_d ≥ V_ov = 2,5 V en todo el recorrido
     assert min(s.tension("d")) > D("2.5")
