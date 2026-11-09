@@ -1086,7 +1086,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 **Cambios del motor (2026-11-09, sexta tanda): tolerancias de A0/GBW en Monte Carlo (L14) y λ ≠ 0 en el transitorio con acoplos (L4).**
 
 * `monte_carlo_tolerancias(..., {"A0": t, "GBW": t, "POLO2": t}, opamp=...)`: contra la CDF exacta del seguidor por `mp.quad`; 6/6 mutaciones. La sensibilidad exacta a A0/GBW sigue fuera (ver L14).
-* λ ≠ 0 en el transitorio del MOSFET y del JFET con acoplos contra Radau (`tests/test_circuits_acoplos_mosfet.py`, 2 pruebas, 141 s); mutaciones: MUTACIONES.
+* λ ≠ 0 en el transitorio del MOSFET y del JFET con acoplos contra Radau (`tests/test_circuits_acoplos_mosfet.py`, 2 pruebas, 141 s); mutaciones 3/3 (quitar el factor (1 + λ·v_DS) de la saturación del MOSFET o del JFET, y λ·1,01·v_DS: la prueba falla en los tres).
 * Regresión: REGRESION.
 
 **Cambios del motor (2026-11-09, quinta tanda): Laplace con bobinas acopladas (L7), segundo polo, Rin y Rout del op-amp y Monte Carlo normal truncado (L14).**
