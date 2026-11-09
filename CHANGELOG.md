@@ -7,7 +7,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L8). Sin CI.
 - **L8**: las fracciones parciales exactas admiten cualquier número de cuadráticas, repetidas o con raíces reales irracionales (cosh/sinh), por `factoriza_completa` y Taylor exacto en Q(√d). Sigue fuera un factor irreducible de grado ≥ 3 (va a L9).
 - **L7**: el Laplace del circuito admite razón 0 en un T, H/F controlada por `T1:1`/`T1:2` y ciclos de F con Π(−β) ≠ 1 (corriente 0). Se rehúsa lo ambiguo (`T1` a secas) y lo indeterminado (Π(−β) = 1). DC y AC no cambian.
 - **Pruebas**: Talbot, formas cerradas, exponencial de matriz, recombinación exacta; 12 mutaciones, todas atrapadas.
-- Regresión: pendiente (segunda pasada en curso).
+- Regresión local completa (`python -m pytest -q -p no:cacheprovider -m "not external and not perf" tests/test_*.py`, 589 ficheros en 4 trozos, con el orden de raíces ascendente de un primer intento): 17017 pasan, 148 saltadas, 1 xfail, 6 fallos. Tres eran el orden de las raíces en el texto (`test_circuits_ci2_laplace_circuito.py`), corregido volviendo al orden de antes. Dos esperaban los rechazos de L7 y se cambiaron (`test_circuits_ci2_laplace_dependientes.py`). Uno era la matriz trazable, regenerada. Un trozo terminó con código 139 (violación de segmento) **al cerrar el intérprete, después del resumen y con todas sus pruebas ejecutadas**: no se investigó la causa. Segunda pasada con el código final de los 19 ficheros de Laplace, transitorio, respuesta general y la matriz: 357 pasan, 0 fallos. CI no lanzado.
 - **No verificado**: factores irreducibles de grado ≥ 3 en forma exacta, H/F controlada por un T en DC y AC, la UI y la CI.
 
 ## 2026-11-08 - Circuitos CI-2: L2 y L4 sin los rechazos de antes
