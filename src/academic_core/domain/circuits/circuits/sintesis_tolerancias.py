@@ -146,10 +146,19 @@ def _ajusta_mobius(xs, ys):
 
 
 def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuencias,
-                             exhaustivo: bool = False) -> Tolerancias:
+                             exhaustivo: bool = False, opamp=None) -> Tolerancias:
     """``tolerancias``: tipo (``"R"``, ``"C"``, ``"L"``) o ref → t (Fraction, p. ej.
     ``Fraction(1, 100)`` para ±1 %); la ref manda sobre el tipo. ``frecuencias``:
-    ω en rad/s (convertibles a Fraction, > 0)."""
+    ω en rad/s (convertibles a Fraction, > 0). ``opamp``: ``(A0, GBW)`` (GBW en
+    rad/s o None) para analizar con cada O cambiado por el macromodelo de un polo
+    de `sintesis_opamp` (sus R y C internas no llevan tolerancia)."""
+    notas_op, internos = [], set()
+    if opamp is not None:
+        from academic_core.domain.circuits.circuits.sintesis_opamp import con_opamp_real
+        a0, gbw = opamp
+        circuito, ex, internos = con_opamp_real(circuito, a0, gbw)
+        notas_op.append(f"op-amps reales (A0 = {a0}, GBW = {gbw} rad/s), macromodelo de un polo"
+                        + ("" if ex else "; la C del polo a 50 cifras"))
     ws = tuple(Fraction(w) for w in frecuencias)
     if not ws or any(w <= 0 for w in ws):
         raise EntradaInvalida("hace falta al menos una ω > 0")
@@ -158,7 +167,7 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
         raise EntradaInvalida("cada tolerancia en [0, 1)")
     comps, pasivos = {}, set()
     for comp in circuito.components:
-        if comp.type.upper() in ("R", "C", "L"):
+        if comp.type.upper() in ("R", "C", "L") and comp.ref.upper() not in internos:
             pasivos.add(comp.ref.upper())
             t = tol.get(comp.ref.upper(), tol.get(comp.type.upper(), Fraction(0)))
             if t:
@@ -169,7 +178,7 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
     nominal = _h_en(circuito, salida, {}, ws)
     if any(h.is_zero_exact() for h in nominal):
         raise EntradaInvalida("H(jω) = 0 en la rejilla: la sensibilidad relativa no existe")
-    sens, notas = {}, []
+    sens, notas = {}, list(notas_op)
     for ref, (x, t) in comps.items():
         pts = (x * (1 - t), x * (1 + t), x * (1 + t / 2))
         hs = [_h_en(circuito, salida, {ref: p}, ws) for p in pts]
