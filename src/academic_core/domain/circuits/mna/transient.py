@@ -282,8 +282,11 @@ _WAVE_OPTIONAL = {
     # fases de la portadora y de la moduladora, en radianes (cualquier signo)
     "sffm": {"phc": Decimal(0), "phs": Decimal(0)},
     # 2026-11-09: el `r=` de SPICE (instante de repetición, uno de los puntos y
-    # anterior al último): desde el último punto se repite el tramo [r, t_último]
-    "pwl": {"r": None},
+    # anterior al último): desde el último punto se repite el tramo [r, t_último];
+    # y el `td=` de ngspice (retardo de toda la onda; antes del primer punto
+    # retardado vale el primer valor). `td` se aplica aquí, desplazando los
+    # puntos y `r`, y no sale en la spec: quien la lea no lo aplica dos veces
+    "pwl": {"r": None, "td": Decimal(0)},
 }
 
 #: claves que no son tiempos ≥ 0 (se validan aparte)
@@ -372,6 +375,20 @@ def _validate_wave(comp: Component) -> dict | None:
         if spec["r"] not in tiempos or spec["r"] >= tiempos[-1]:
             raise InvalidCircuitError(
                 f"{comp.ref}: pwl r must be one of the point times, before the last")
+    if wtype == "pwl":
+        td = spec.pop("td")
+        if td:
+            import decimal
+            # suma exacta (Inexact salta: un retardo que no cabe no se redondea)
+            try:
+                with decimal.localcontext(decimal.Context(prec=1000,
+                                                          traps=[decimal.Inexact])):
+                    spec["points"] = tuple((t + td, v) for t, v in spec["points"])
+                    if spec["r"] is not None:
+                        spec["r"] = spec["r"] + td
+            except decimal.Inexact as exc:
+                raise InvalidCircuitError(
+                    f"{comp.ref}: pwl td + t is not exact in Decimal") from exc
     return spec
 
 

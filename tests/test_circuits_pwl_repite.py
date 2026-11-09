@@ -10,7 +10,7 @@ Oráculos independientes: la **EDO** del RC integrada por `mpmath.odefun`
 trozo a trozo con la fuente **escrita a mano** (no con `pwl_tiempo_base`), y
 el evaluador de ondas en instantes elegidos a mano.
 
-No cubre: el `td=` del PWL de ngspice (no existe en este modelo de ondas), el
+No cubre: el `td=` del PWL (va en `test_circuits_pwl_retardo.py`), el
 lector SPICE (guarda las formas como texto y no las simula), la UI.
 """
 

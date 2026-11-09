@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: el `td=` del PWL (L6)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6). Sin CI.
+
+- El PWL admite `"td"` (retardo de toda la onda, como ngspice), también con `r`. Se aplica al validar, con suma exacta.
+- Pruebas: valores a mano, metamórfica (retardar = desplazar los puntos), rechazos y RC contra la EDO; 5 mutaciones, todas atrapadas.
+- **No verificado**: el lector SPICE, la UI y la CI.
+
 ## 2026-11-09 - Circuitos CI-2: diodos con bobinas acopladas (L4/L5)
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L5). Sin CI.
