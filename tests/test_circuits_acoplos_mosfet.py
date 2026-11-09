@@ -28,7 +28,11 @@ Desde el 2026-11-09 también:
 
 * el transitorio del JFET con acoplos, igual (i1 = Idss·(1 + v_GS/Vp)² exacta).
 
-No cubre: λ ≠ 0 (la corriente ya no es exacta: depende de v_d).
+* desde la sexta tanda, **λ ≠ 0** en el transitorio del MOSFET y del JFET con
+  acoplos: la corriente ya no es exacta (depende de v_d) y el oráculo es la EDO de
+  las mallas integrada con Radau de scipy (otro integrador, float, rtol 10⁻¹¹).
+
+No cubre: λ ≠ 0 fuera de saturación (tríodo) en el transitorio con acoplos.
 """
 
 from __future__ import annotations
@@ -183,3 +187,64 @@ def test_jfet_con_acoplo_en_transitorio_contra_odefun():
             assert abs(mp.mpf(str(i1s[k])) - i_d(t)) < mp.mpf("1e-12"), (t, i1s[k], i_d(t))
             assert abs(mp.mpf(str(vo[k])) + r * i2(t)) < mp.mpf("1e-5") * pico_v, (t, vo[k])
     assert min(s.tension("d")) > D("1.25")
+
+
+# --- sexta tanda (2026-11-09): λ ≠ 0 en el transitorio con acoplos ------------
+# Con λ > 0 en saturación i1 = k(t)·(1 + λ·v_DS), así que v_DS = (i1/k(t) − 1)/λ y
+# las dos mallas (vdd es fija) dan una EDO en (i1, i2):
+#   L1·i1' + M·i2' = V_DD − v_DS(i1, t),   M·i1' + L2·i2' = −R·i2,
+# resuelta por `scipy.integrate.solve_ivp` (Radau, implícito de orden 5, rtol 10⁻¹¹:
+# la EDO es rígida, τ ≈ 5·10⁻⁸ s), otro integrador que el TR del motor. Estado
+# inicial: el punto de trabajo (L1 en corto, v_DS = 12 V, i2 = 0).
+
+def _con_lambda(c, lam):
+    for comp in c.components:
+        if comp.type.upper() in ("M", "J"):
+            comp.parameters["Lambda"] = Quantity(D(lam), Unit("1/V", "V", "", LAM_DIM, D(1)))
+    return c
+
+
+@pytest.mark.parametrize("dispositivo", ["M", "J"])
+def test_transitorio_con_acoplo_y_lambda_contra_radau(dispositivo):
+    np = pytest.importorskip("numpy")
+    integ = pytest.importorskip("scipy.integrate")
+    from academic_core.domain.circuits.mna.transient import TransientConfig
+    lam = 0.02
+    if dispositivo == "M":
+        onda = {"type": "sine", "vo": q("3 V"), "va": q("0.5 V"), "freq": D(1000), "td": D(0)}
+        c = _con_lambda(red({"wave": onda}), "0.02")
+
+        def k(t):                                   # Kp/2·v_ov², v_ov = 2 + 0,5·sin ωt
+            return 1e-3 * (2 + 0.5 * np.sin(2 * np.pi * 1000 * t)) ** 2
+    else:
+        onda = {"type": "sine", "vo": q("-1 V"), "va": q("0.25 V"), "freq": D(1000), "td": D(0)}
+        c = _con_lambda(red_jfet({"wave": onda}), "0.02")
+
+        def k(t):                                   # Idss·(1 + v_GS/Vp)²
+            return 4e-3 * (1 + (-1 + 0.25 * np.sin(2 * np.pi * 1000 * t)) / 2) ** 2
+    cfg = TransientConfig(method="TR", tstop=D("0.0001"), h_init=D("1e-8"), h_min=D("1e-14"),
+                          h_max=D("2e-6"), reltol=D("1e-6"), abstol=D("1e-10"))
+    s = A.solve_transient_acoplado(c, MUT, cfg)
+    l1, l2, m, r, vdd = 1e-3, 1e-2, 2e-3, 1e3, 12.0
+    det = l1 * l2 - m * m
+
+    def f(t, y):
+        i1, i2 = y
+        e = vdd - (i1 / k(t) - 1) / lam
+        return [(l2 * e + m * r * i2) / det, (-l1 * r * i2 - m * e) / det]
+    ts = np.array([float(t) for t in s.tiempos])
+    ref = integ.solve_ivp(f, (0.0, ts[-1]), [k(0.0) * (1 + 12 * lam), 0.0], method="Radau",
+                          rtol=1e-11, atol=1e-15, t_eval=ts)
+    assert ref.success
+    i1 = np.array([float(x) for x in s.corriente("L1")])
+    vo = np.array([float(x) for x in s.tension("o")])
+    vd = np.array([float(x) for x in s.tension("d")])
+    pico = np.max(np.abs(vo))
+    # medido (MOSFET): i1 4,8·10⁻¹¹ A, v_o 3·10⁻⁷ del pico, v_d 6·10⁻⁷ V
+    assert np.max(np.abs(i1 - ref.y[0])) < 1e-9
+    assert np.max(np.abs(vo + r * ref.y[1])) < 3e-6 * pico
+    assert np.max(np.abs(vd - (ref.y[0] / k(ts) - 1) / lam)) < 1e-5
+    # λ cuenta: i1 se aparta de k(t) (el valor con λ = 0) en ≈ 12·λ·k
+    assert np.min(np.abs(i1 - k(ts)) / k(ts)) > 0.2
+    # sigue en saturación
+    assert vd.min() > 2.5
