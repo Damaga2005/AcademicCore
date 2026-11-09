@@ -29,7 +29,6 @@ from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.acoplos import solve_rps_acoplada
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.fasores import solve_fasorial
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import parse_quantity as q
 
 
@@ -145,7 +144,10 @@ def test_omega_no_positiva_y_elemento_fuera_de_alcance():
     with pytest.raises(EntradaInvalida):
         solve_rps_acoplada(c, 0, mut)
     c.add(Component("D1", "D", None, {"A": "a", "K": "0"}))
-    with pytest.raises(UnsupportedElementError):
+    # 2026-11-09: el D ya no está fuera de alcance (pequeña señal sobre el equivalente
+    # por modos, ver test_circuits_acoplos_transistores.py); sin sus parámetros de
+    # Shockley se rehúsa por eso
+    with pytest.raises(EntradaInvalida, match="Is"):
         solve_rps_acoplada(c, 1, mut)
 
 

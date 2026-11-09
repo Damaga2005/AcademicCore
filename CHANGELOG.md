@@ -9,6 +9,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L6, L14, L15). Sin CI.
 - `sintesis.normaliza`/`valor_e`: series E6, E12, E24 con la H(s) recalculada exacta y el desvío.
 - `circuits/linea.py`: R = L/(γS), momentos, sección por caída (IEC 60228) y la línea como red en escalera. Sin tablas del REBT.
 - Resonancia: no se quitó (análisis en el gate). Violación de segmento de `test_mathlab_ui.py`: investigada, no reproducida a voluntad; hipótesis y remedio propuesto en el gate, sin aplicar.
+- Regresión local completa: 17127 pasan, 148 saltadas, 1 xfail, 1 fallo (una prueba que esperaba el rechazo antiguo del D a una ω, cambiada; su fichero pasa). `test_mathlab_ui.py` aparte: 25 pasan.
 - **No verificado**: MOSFET/JFET con acoplos, E48/E96/E192, criterios térmico y de cortocircuito, la UI y la CI.
 
 ## 2026-11-09 - Regresión de los cambios del día (L4/L5, `td=`, L14, L2/L4)
