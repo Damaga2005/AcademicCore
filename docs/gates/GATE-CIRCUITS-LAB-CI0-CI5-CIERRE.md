@@ -1089,7 +1089,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - **Pruebas** (`tests/test_circuits_pwl_repite.py`, 6): evaluador en instantes elegidos a mano; `r` mal puesto se rehúsa; RC con triángulo y diente de sierra (que salta en cada vuelta), con y sin final, contra la EDO (`mpmath.odefun`) trozo a trozo con la fuente escrita a mano, a 10⁻¹⁵. El tramo sin final va por el mapa de un periodo (lo dice la traza).
 - **Mutaciones**: 6, todas atrapadas (fin de vuelta que vale r, periodo t_n, repeticiones sin partir, trozo sin mover su origen, periodo del plan mal, r sin validar).
 - **Resonancia**: no se quitó (ver la fila L6). Se probó sacar el fasor de H(s) exacta en jω con precisión creciente: el fasor salía bien (igual que `solve_ac` a 10⁻⁴⁰ en un RLC), pero en el tanque a 10⁻⁶⁰ de la resonancia el tramo se cancela a 50 cifras y el contraste numérico lo rechaza. Se retiró el cambio.
-- **Regresión**: Regresión: pendiente (pasada de los ficheros de transitorio en curso).
+- **Regresión**: Regresión: solo los ficheros de transitorio (`tests/test_circuits_ci2_transitorio*.py`, `test_f8l_transient.py`, `test_f7b3_transient.py`, `test_circuits_ci2_tramos.py`, el nuevo y la matriz): 178 pasan, 5 saltadas, 1 fallo (la matriz trazable, regenerada; después pasa, 10/10). La regresión completa **no** se lanzó tras este cambio (la última, de L7/L8, es anterior). CI no lanzado.
 
 **Cambio del motor (2026-11-08, L7 y L8): cuadráticas exactas sin tope y controles que antes se rehusaban en Laplace.**
 
