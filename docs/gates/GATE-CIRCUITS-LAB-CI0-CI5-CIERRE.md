@@ -1089,7 +1089,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - Defectos encontrados de paso y corregidos, con prueba: `sintesis.normaliza` ponía el valor en base con la unidad original (solo con un `Materializado` en unidades con prefijo; los de `materializa` van en base); `linea.seccion_por_caida` devolvía la sección redondeada a 28 cifras (`+x` fuera de `con_precision`).
 - L5 es **numérico**: el error que se da es una estimación (paso a la mitad), no una cota; medido una vez: 1,6·10⁻⁷ estimado frente a 2,3·10⁻⁷ real. Coste medido: un tramo de 0,2 s con una L, ~13 s (dos integraciones).
 - Sin cambios: la resonancia a menos de 10⁻⁴⁵ (L6) y la gran señal con diodos en fasores (L2).
-- Regresión: PENDIENTE (se rellena al acabar).
+- Regresión local completa (`pytest -m "not external and not perf"`, 599 de los 600 ficheros en 4 bloques; el bloque 00 se paró a 70 min, atascado en `test_circuits_ci9_filtros.py`, y se repitió en 4 sub-bloques con junit): **17171 pasan, 148 saltadas, 1 xfail, 0 fallos, 0 errores**. `test_mathlab_ui.py` aparte: 25 pasan. Los bloques 01–03 arrancaron antes de los cambios de L14, L15 y la prueba del MOSFET; los ficheros afectados (`test_circuits_sintesis_*`, `test_circuits_linea.py`, `test_circuits_acoplos_mosfet.py`, la matriz) se corrieron después: 63, 14, 4 y 10 pasan. CI no lanzado.
 
 **Cambios del motor (2026-11-09, segunda tanda): no lineales a una ω y transistores con acoplos, claves desconocidas, series E, modelo de línea; la violación de segmento de la UI, investigada.**
 

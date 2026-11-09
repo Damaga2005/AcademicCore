@@ -11,6 +11,7 @@ Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3. Sin CI.
 - L15: criterios térmico (tabla del que llama) y de cortocircuito (adiabática, k del que llama), pérdidas y sección mínima. Defecto corregido: `seccion_por_caida` redondeaba a 28 cifras.
 - L4: MOSFET con acoplos probado en DC y alterna contra las mallas a mano.
 - Quitado del repositorio un `.whl` de py-spy subido por error en una ronda anterior.
+- Regresión local completa (`pytest -m "not external and not perf"`, 599 de los 600 ficheros en 4 bloques; el bloque 00 se paró a 70 min, atascado en `test_circuits_ci9_filtros.py`, y se repitió en 4 sub-bloques con junit): **17171 pasan, 148 saltadas, 1 xfail, 0 fallos, 0 errores**. `test_mathlab_ui.py` aparte: 25 pasan. Los bloques 01–03 arrancaron antes de los cambios de L14, L15 y la prueba del MOSFET; los ficheros afectados (`test_circuits_sintesis_*`, `test_circuits_linea.py`, `test_circuits_acoplos_mosfet.py`, la matriz) se corrieron después: 63, 14, 4 y 10 pasan. CI no lanzado.
 - **No verificado**: JFET (en tramos y con acoplos), el transitorio del MOSFET con acoplos, la resonancia (sin cambios), op-amps reales en la síntesis, las tablas normativas, la UI y la CI.
 
 ## 2026-11-09 - Circuitos CI-2: transistores con acoplos, claves de fuente, series E, línea (L4, L14, L15)
