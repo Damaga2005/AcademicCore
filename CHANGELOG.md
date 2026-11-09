@@ -1,9 +1,10 @@
 # Changelog
 
-## 2026-11-09 - Circuitos CI-2: octava tanda de límites (L14 op-amps distintos y tolerancias por op-amp)
+## 2026-11-09 - Circuitos CI-2: octava tanda de límites (L14 op-amps distintos, tolerancias por op-amp y offset de DC)
 
 - L14: `por_opamp` (valores distintos por O) y tolerancias `O1:A0`/`O1:GBW`/`O1:POLO2` en la sensibilidad exacta (Möbius), el peor caso y Monte Carlo (independiente por O). Contra dos seguidores distintos a mano, la regla de la cadena y Monte Carlo muestra a muestra; 9/10 mutaciones (la superviviente, equivalente).
-- Regresión local de los 5 ficheros de síntesis: 118 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+- L14: `offset_opamp`: error de DC por Vos, Ib e Ios con coeficientes y peor caso exactos (lineal); contra el no inversor, A0 finita por Cramer y dos etapas a mano; 10/10 mutaciones. Saturación y slew rate siguen fuera.
+- Regresión local de los ficheros de síntesis, seguridad, arquitectura y matriz: 163 pasan, 0 fallos (no la suite entera). CI no ejecutada.
 
 ## 2026-11-09 - Circuitos CI-2: séptima tanda de límites (L14 sensibilidad exacta a A0/GBW/ω₂, L4 λ en tríodo con acoplos)
 

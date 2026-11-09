@@ -27,8 +27,12 @@ Desde la quinta tanda (2026-11-09): segundo polo (`polo2`), resistencia de
 entrada diferencial (`rin`) y de salida (`rout`). Desde la séptima: valores
 distintos en cada O (`por_opamp`).
 
-Fuera: saturación, slew rate y offset (no lineales o de gran señal, no caben en
-H(jω)); impedancia de modo común; el ruido.
+Desde la octava: **offset en DC** (`offset_opamp`): tensión de offset de entrada
+Vos y corrientes de polarización Ib/Ios, lineales en DC, con la contribución exacta
+de cada una a la salida y el peor caso exacto (Σ|coeficiente|·valor).
+
+Fuera: saturación y slew rate (no lineales o de gran señal, no caben en H(jω));
+la deriva térmica del offset; impedancia de modo común; el ruido.
 """
 
 from __future__ import annotations
@@ -39,7 +43,8 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-__all__ = ["EfectoOpamp", "aplica_opamp", "con_opamp_real", "efecto_opamp"]
+__all__ = ["EfectoOpamp", "OffsetOpamp", "aplica_opamp", "con_opamp_real", "efecto_opamp",
+           "offset_opamp"]
 
 
 def _dec(x: Fraction) -> tuple[Decimal, bool]:
@@ -239,3 +244,127 @@ def _atan2(y: Fraction, x: Fraction) -> Decimal:
         yd = Decimal(y.numerator) / Decimal(y.denominator)
         xd = Decimal(x.numerator) / Decimal(x.denominator)
         return +decimal_atan2(yd, xd)
+
+
+@dataclass
+class OffsetOpamp:
+    salida: str
+    coeficientes: dict              # (O, "vos" | "ib" | "ios") → ∂V_salida/∂x, exacto (V/V, V/A)
+    valores: dict                   # (O, clave) → |x| máximo dado
+    peor: Fraction                  # máx |V_salida| con |x| ≤ valor, signos libres: Σ|c|·x
+    comprobaciones: list = field(default_factory=list)
+
+    def salida_con(self, signos: dict) -> Fraction:
+        """V de salida con cada x = signo·valor (signos: (O, clave) → ±1; falta = +1)."""
+        return sum((c * self.valores[k] * signos.get(k, 1) for k, c in self.coeficientes.items()),
+                   Fraction(0))
+
+
+def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
+                 por_opamp=None) -> OffsetOpamp:
+    """Error de DC en ``salida`` por el offset de los op-amps (octava tanda).
+
+    Cada O lleva una fuente Vos en serie con su entrada + (v+ efectiva = v+ + Vos)
+    y una corriente que **entra** en cada entrada, Ib+ = Ib + Ios/2 e
+    Ib− = Ib − Ios/2 (Ios = Ib+ − Ib−). Las fuentes de señal se anulan (V en
+    cortocircuito, I abierta) y se resuelve en s = 0 con el MNA en s exacto (la C del
+    polo del macromodelo no estampa en s = 0: su redondeo no entra). Por
+    linealidad, V = Σ c·x con c exacto, y el peor caso con |x| ≤ valor y signos
+    libres es Σ|c|·valor, **exacto** (sin muestrear esquinas).
+
+    ``vos`` (V), ``ib`` e ``ios`` (A): valores máximos, comunes a todos los O;
+    ``por_opamp``: ref → dict con algunas de esas claves. ``opamp``: el macromodelo
+    de `aplica_opamp` (A0 finita; sin él, O ideal). Sin camino de DC (un
+    integrador ideal) el offset no tiene valor finito: se rehúsa."""
+    import dataclasses as dc
+    import re
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    claves = ("vos", "ib", "ios")
+    comun = {k: _fr(v, k) for k, v in zip(claves, (vos, ib, ios))}
+    os_ = [c for c in circuito.components if c.type.upper() == "O"]
+    if not os_:
+        raise EntradaInvalida("el circuito no tiene op-amps (O)")
+    refs_o = {c.ref.upper() for c in os_}
+    por = {}
+    for r, d in (por_opamp or {}).items():
+        if str(r).upper() not in refs_o:
+            raise EntradaInvalida(f"por_opamp: {r} no es un O del circuito")
+        if not isinstance(d, dict) or set(d) - set(claves):
+            raise EntradaInvalida(f"por_opamp[{r}]: un dict con claves de {', '.join(claves)}")
+        por[str(r).upper()] = {k: _fr(v, k) for k, v in d.items()}
+    valores = {}
+    for r in sorted(refs_o):
+        for k in claves:
+            v = por.get(r, {}).get(k, comun[k])
+            if v < 0:
+                raise EntradaInvalida(f"{k} de {r}: el valor máximo, ≥ 0 (el signo es libre)")
+            if not _dec(v)[1]:
+                raise EntradaInvalida(f"{k} de {r} = {v} no es decimal finito")
+            valores[(r, k)] = v
+    nets = {n for c in circuito.components for n in c.pins.values()}
+    siguiente = {}
+    for c in circuito.components:
+        m = re.match(r"^([A-Z])(\d+)$", c.ref.upper())
+        if m:
+            siguiente[m.group(1)] = max(siguiente.get(m.group(1), 0), int(m.group(2)))
+
+    def ref_nueva(t):
+        siguiente[t] = siguiente.get(t, 0) + 1
+        return f"{t}{siguiente[t]}"
+    voltio, amperio = parse_unit("V"), parse_unit("A")
+    cero_v = Quantity(Decimal(0), voltio)
+    base, fuentes = Circuit(circuito.name), {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "I":
+            continue                                      # señal anulada: abierta
+        if t == "V":
+            base.add(Component(c.ref, "V", cero_v, dict(c.pins)))     # señal anulada: corto
+            continue
+        if t != "O":
+            base.add(c)
+            continue
+        r = c.ref.upper()
+        nudo = f"{r}_os"
+        if nudo in nets:
+            raise EntradaInvalida(f"el nudo interno {nudo} ya existe en el circuito")
+        base.add(dc.replace(c, pins={**c.pins, "+": nudo}))
+        fv, fp, fm = ref_nueva("V"), ref_nueva("I"), ref_nueva("I")
+        fuentes[(r, "vos")] = fv
+        fuentes[(r, "i+")], fuentes[(r, "i-")] = fp, fm
+        base.add(Component(fv, "V", cero_v, {"+": nudo, "-": c.pins["+"]}))
+        # una I de «+» a «−» inyecta en «+»: de la entrada a masa = corriente que entra en el O
+        base.add(Component(fp, "I", Quantity(Decimal(0), amperio), {"+": "0", "-": c.pins["+"]}))
+        base.add(Component(fm, "I", Quantity(Decimal(0), amperio), {"+": "0", "-": c.pins["-"]}))
+    base.nets.update(circuito.nets)
+
+    def respuesta(ref_fuente) -> Fraction:
+        circ = Circuit(base.name)
+        for c in base.components:
+            if c.ref == ref_fuente:
+                c = dc.replace(c, value=Quantity(Decimal(1), c.value.unit))
+            circ.add(c)
+        circ.nets.update(base.nets)
+        if opamp is not None:
+            circ, _ex, _int = aplica_opamp(circ, opamp)
+        h = LC.tension_en_s(circ, salida, escalon=False)
+        num, den = h.num, h.den           # canónica: sin factores comunes (tampoco s)
+        if Fraction(den[-1]) == 0:
+            raise EntradaInvalida(f"{salida}: sin camino de DC desde {ref_fuente} (p. ej. un "
+                                  "integrador ideal): el offset no tiene valor finito (satura)")
+        return Fraction(num[-1]) / Fraction(den[-1])
+    coef = {}
+    for r in sorted(refs_o):
+        gp, gm = respuesta(fuentes[(r, "i+")]), respuesta(fuentes[(r, "i-")])
+        coef[(r, "vos")] = respuesta(fuentes[(r, "vos")])
+        coef[(r, "ib")] = gp + gm
+        coef[(r, "ios")] = (gp - gm) / 2
+    peor = sum((abs(c) * valores[k] for k, c in coef.items()), Fraction(0))
+    notas = [f"offset en DC (s = 0) de {len(refs_o)} O, {3 * len(refs_o)} resoluciones exactas "
+             "(superposición: una fuente de offset a 1 y las demás a 0, señal anulada); peor "
+             "caso exacto Σ|c|·valor (lineal, signos libres)",
+             "op-amp " + ("ideal" if opamp is None else "con el macromodelo (A0 finita; la C "
+                          "de los polos no estampa en s = 0)")]
+    return OffsetOpamp(salida, coef, valores, peor, notas)
