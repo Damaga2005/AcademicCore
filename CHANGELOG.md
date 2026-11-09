@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: la síntesis se materializa (L14); Q en Bode
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L14). Sin CI.
+
+- `sintesis.materializa`: el circuito con valores (op-amps ideales) de polos y ceros reales de cualquier orden, pares con Q, integradores y K. `sketch_rc` ya no deja orden ≥ 2 ni Q como «biquad activo, CI-9».
+- Defecto corregido: `bode.magnitud_real`/`errores` ignoraban Q (un par se evaluaba como dos polos reales).
+- Pruebas: H(s) del circuito por el MNA en s exacto contra la de la forma en 40 formas sembradas; Q a mano y con mpmath; 8 mutaciones, todas atrapadas.
+- **No verificado**: series E (CI-8), op-amps reales, la UI y la CI.
+
 ## 2026-11-09 - Circuitos CI-2: el `td=` del PWL (L6)
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6). Sin CI.

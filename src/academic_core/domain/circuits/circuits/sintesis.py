@@ -126,8 +126,18 @@ def sketch_rc(h: HsCompatible, traza: Traza | None = None) -> list[str]:
     """
     etapas = []
     for e in h.forma.esquinas:
-        if e.q is not None or e.orden > 1:
-            etapas.append(f"orden {e.orden} en {e.w}: biquad activo (CI-9)")
+        if e.q is not None:
+            # 2026-11-09 (L14): antes «biquad activo (CI-9)» sin más; `materializa`
+            # da el circuito con valores
+            etapas.append(f"{'ceros' if e.cero else 'polos'} complejos en {e.w} "
+                          f"(Q = {e.q}, orden {e.orden}): "
+                          f"{'no inversor con R+L y C' if e.cero else 'Sallen-Key'} "
+                          f"x{e.orden // 2} (valores: `materializa`)")
+            continue
+        if e.orden > 1:
+            etapas.append(f"{'cero' if e.cero else 'polo'} de orden {e.orden} en {e.w}: "
+                          f"{e.orden} etapas de primer orden en cascada "
+                          f"({'CR serie' if e.cero else 'RC a masa'} + buffer cada una)")
             continue
         etapas.append(
             f"{'cero' if e.cero else 'polo'} en {e.w}: "
@@ -141,4 +151,168 @@ def sketch_rc(h: HsCompatible, traza: Traza | None = None) -> list[str]:
     return etapas
 
 
-__all__ = ["Lectura", "HsCompatible", "sintesis_inversa", "sketch_rc"]
+@dataclass
+class Materializado:
+    """El circuito de una `FormaBode`: etapas en cascada con op-amps ideales (O).
+
+    `entrada` lleva una V de 1 V (`V1`) a masa y `salida` es el nudo de la última
+    etapa: `V(salida)/V(entrada) = H(s)`. `exacto` es False si algún valor no es
+    decimal finito y va redondeado a 50 cifras."""
+
+    circuito: object
+    entrada: str
+    salida: str
+    etapas: list = field(default_factory=list)
+    exacto: bool = True
+
+
+def materializa(h, r0: Fraction = Fraction(10000),
+                traza: Traza | None = None) -> Materializado:
+    """(2026-11-09, L14) De H(s) en forma Bode a un circuito con valores.
+
+    Antes `sketch_rc` dejaba una esquina de orden ≥ 2 o con Q como «biquad activo
+    (CI-9)» y sin valores. Cada factor es una etapa con salida de op-amp ideal, así
+    que no hay efecto de carga entre etapas (la hipótesis de `sketch_rc` se cumple
+    por construcción). Con R0 = `r0`:
+
+    * polo real ω (orden n: n etapas): R0 en serie, C = 1/(ω·R0) a masa, seguidor;
+    * cero real ω: no inversor, R0 de la salida a «−» y C = 1/(ω·R0) de «−» a masa:
+      1 + s·R0·C;
+    * par de polos (ω, Q): Sallen-Key de ganancia 1, R1 = R2 = R0,
+      C1 = 2Q/(ω·R0) (a la salida) y C2 = 1/(2Q·ω·R0) (a masa):
+      1/(1 + s/(Q·ω) + s²/ω²);
+    * par de ceros (ω, Q): no inversor con R0/Q + L = R0/ω de la salida a «−» y
+      C = 1/(ω·R0) de «−» a masa: 1 + s·R·C + s²·L·C;
+    * integrador o derivador puro: inversor con R0 y C = 1/R0 (−1/s o −s); su
+      signo pasa a K;
+    * K: 1 (nada), > 1 no inversor (R0·(K − 1) arriba, R0 abajo), 0 < K < 1
+      divisor R0·(1 − K), R0·K y seguidor, < 0 inversor (R0 y R0·|K|).
+
+    Los valores son los ideales; redondearlos a una serie E es CI-8.
+    """
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    forma = h.forma if isinstance(h, HsCompatible) else h
+    r0 = Fraction(r0)
+    if r0 <= 0:
+        raise EntradaInvalida("R0 > 0")
+    c = Circuit("sintesis")
+    out = Materializado(c, "in", "in")
+    unidades = {"R": parse_unit("ohm"), "C": parse_unit("F"), "L": parse_unit("H")}
+    cuenta = {"R": 0, "C": 0, "L": 0, "O": 0, "n": 0}
+
+    def val(x: Fraction) -> Decimal:
+        with con_precision():
+            d = Decimal(x.numerator) / Decimal(x.denominator)
+        if Fraction(d) != x:
+            out.exacto = False
+        return d
+
+    def pon(tipo: str, x: Fraction, a: str, b: str):
+        cuenta[tipo] += 1
+        c.add(Component(f"{tipo}{cuenta[tipo]}", tipo, Quantity(val(x), unidades[tipo]),
+                        {"1": a, "2": b}))
+
+    def op(mas: str, menos: str, sal: str):
+        cuenta["O"] += 1
+        c.add(Component(f"O{cuenta['O']}", "O", None, {"+": mas, "-": menos, "o": sal}))
+
+    def nudo() -> str:
+        cuenta["n"] += 1
+        return f"n{cuenta['n']}"
+
+    c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")), {"+": "in", "-": "0"}))
+    x = "in"
+    signo = 1
+    integ = forma.integradores
+    for _ in range(abs(integ)):
+        m, y = nudo(), nudo()
+        if integ < 0:      # −1/(s·R0·C), R0·C = 1
+            pon("R", r0, x, m)
+            pon("C", 1 / r0, m, y)
+        else:              # −s·R0·C
+            pon("C", 1 / r0, x, m)
+            pon("R", r0, m, y)
+        op("0", m, y)
+        signo = -signo
+        out.etapas.append(f"{'integrador' if integ < 0 else 'derivador'} inversor "
+                          f"(R0 = {r0} Ω, C = {1 / r0} F)")
+        x = y
+    for e in forma.esquinas:
+        if e.q is not None:
+            pares = e.orden // 2
+            if 2 * pares != e.orden:
+                raise EntradaInvalida("un par con Q tiene orden par")
+            for _ in range(pares):
+                if e.cero:
+                    m, y, z = nudo(), nudo(), nudo()
+                    pon("R", r0 / e.q, y, z)
+                    pon("L", r0 / e.w, z, m)
+                    pon("C", 1 / (e.w * r0), m, "0")
+                    op(x, m, y)
+                    out.etapas.append(f"par de ceros ω = {e.w}, Q = {e.q}: no inversor "
+                                      f"(R = {r0 / e.q} Ω, L = {r0 / e.w} H, "
+                                      f"C = {1 / (e.w * r0)} F)")
+                else:
+                    m, p, y = nudo(), nudo(), nudo()
+                    pon("R", r0, x, m)
+                    pon("R", r0, m, p)
+                    pon("C", 2 * e.q / (e.w * r0), m, y)
+                    pon("C", 1 / (2 * e.q * e.w * r0), p, "0")
+                    op(p, y, y)
+                    out.etapas.append(f"par de polos ω = {e.w}, Q = {e.q}: Sallen-Key "
+                                      f"de ganancia 1 (R = {r0} Ω, C1 = "
+                                      f"{2 * e.q / (e.w * r0)} F, C2 = "
+                                      f"{1 / (2 * e.q * e.w * r0)} F)")
+                x = y
+            continue
+        for _ in range(e.orden):
+            if e.cero:
+                m, y = nudo(), nudo()
+                pon("R", r0, y, m)
+                pon("C", 1 / (e.w * r0), m, "0")
+                op(x, m, y)
+                out.etapas.append(f"cero en {e.w}: no inversor 1 + s·R·C "
+                                  f"(R = {r0} Ω, C = {1 / (e.w * r0)} F)")
+            else:
+                m, y = nudo(), nudo()
+                pon("R", r0, x, m)
+                pon("C", 1 / (e.w * r0), m, "0")
+                op(m, y, y)
+                out.etapas.append(f"polo en {e.w}: RC a masa + seguidor "
+                                  f"(R = {r0} Ω, C = {1 / (e.w * r0)} F)")
+            x = y
+    k = forma.k * signo
+    if k != 1:
+        if k > 1:
+            m, y = nudo(), nudo()
+            pon("R", r0 * (k - 1), y, m)
+            pon("R", r0, m, "0")
+            op(x, m, y)
+            out.etapas.append(f"K = {k}: no inversor ({r0 * (k - 1)} Ω / {r0} Ω)")
+        elif k > 0:
+            m, y = nudo(), nudo()
+            pon("R", r0 * (1 - k), x, m)
+            pon("R", r0 * k, m, "0")
+            op(m, y, y)
+            out.etapas.append(f"K = {k}: divisor ({r0 * (1 - k)} Ω, {r0 * k} Ω) + seguidor")
+        else:
+            m, y = nudo(), nudo()
+            pon("R", r0, x, m)
+            pon("R", r0 * -k, m, y)
+            op("0", m, y)
+            out.etapas.append(f"K = {k}: inversor ({r0} Ω, {r0 * -k} Ω)")
+        x = y
+    out.salida = x
+    if traza is not None:
+        traza.anade("SOLVE", "SINTESIS", "circuito materializado",
+                    despues="; ".join(out.etapas) or "H = 1: un cable",
+                    motivo="una etapa con salida de op-amp ideal por factor: sin carga "
+                           "entre etapas" + ("" if out.exacto else
+                                             "; valores redondeados a 50 cifras"))
+    return out
+
+
+__all__ = ["Lectura", "HsCompatible", "Materializado", "sintesis_inversa", "sketch_rc",
+           "materializa"]

@@ -117,7 +117,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AC-35": (("c.respuesta_general:calc_fourier_filtro",), "series de Fourier de formas periódicas clásicas a través de H(s); frontera con SIGNALS_LAB"),
     "CI-AC-36": (("c.bode:magnitud_asintotica", "c.bode:magnitud_real", "ac.bode:analyze_bode"), ""),
     "CI-AC-37": (("c.sintesis:sintesis_inversa",), ""),
-    "CI-AC-38": (("c.sintesis:sketch_rc",), "solo estructuras RC"),
+    "CI-AC-38": (("c.sintesis:sketch_rc", "c.sintesis:materializa"), "etapas con op-amps ideales (polos/ceros reales de orden n, pares con Q, K); valores ideales, sin series E (CI-8)"),
     "CI-AC-39": (("c.analisis_filtros:calc_notch", "c.analisis_filtros:calc_twin_t", "c.analisis_filtros:reconoce_notch"), ""),
     "CI-AC-40": (("c.filtros:disena_filtro", "c.calc_analogico:calc_sallen_key"), ""),
     "CI-AC-41": (("c.analisis_filtros:calc_sallen_key_relacion", "c.analisis_filtros:calc_sallen_key"), ""),
