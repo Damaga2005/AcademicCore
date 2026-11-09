@@ -248,3 +248,112 @@ def test_dos_opamps_con_saturacion_en_cascada_a_mano():
     # O1, el mismo transitorio pedido por su salida: satura a 12 en t*
     m1, s1 = SO.transitorio_con_limites(dos_seguidores("15"), "O1", F(1, 10 ** 4), a0, g, vsat=12)
     assert s1.evalua(F(5, 10 ** 5)) == 12
+
+
+# --- duodécima tanda: saturación con segundo polo y con Rin -------------------
+
+def test_sin_limites_activos_con_polo2_y_rin_es_con_opamp_real():
+    from academic_core.domain.circuits.circuits import sintesis_tolerancias as ST
+    a0, g, p2, rin = F(1000), F(10 ** 6), F(4 * 10 ** 6), F(50000)
+    m = SO.con_limites(no_inversor("1"), a0, g, vsat=12, polo2=p2, rin=rin)
+    abierto = Circuit("abierto")
+    for comp in m.circuito.components:
+        if comp.type != "D":
+            abierto.add(comp)
+    ref, _, _ = SO.con_opamp_real(no_inversor("1"), a0, g, polo2=p2, rin=rin)
+    ws = (F(1000), F(10 ** 5), F(3 * 10 ** 6), F(10 ** 7))
+    assert ST._h_en(abierto, "out", {}, ws) == ST._h_en(ref, "out", {}, ws)
+
+
+def _gauss(m, v):
+    n = len(v)
+    a = [list(f) + [x] for f, x in zip(m, v)]
+    for i in range(n):
+        p = next(r for r in range(i, n) if a[r][i] != 0)
+        a[i], a[p] = a[p], a[i]
+        for r in range(n):
+            if r != i and a[r][i] != 0:
+                f = a[r][i] / a[i][i]
+                a[r] = [x - f * y for x, y in zip(a[r], a[i])]
+    return [a[i][n] / a[i][i] for i in range(n)]
+
+
+def no_inversor_con_rs(vin):
+    c = Circuit("rs")
+    c.add(Component("V1", "V", q(f"{vin} V"), {"+": "src", "-": "0"}))
+    c.add(Component("R3", "R", q("10 kohm"), {"1": "src", "2": "in"}))
+    c.add(Component("O1", "O", None, {"+": "in", "-": "m", "o": "out"}))
+    c.add(Component("R1", "R", q("9 kohm"), {"1": "out", "2": "m"}))
+    c.add(Component("R2", "R", q("1 kohm"), {"1": "m", "2": "0"}))
+    return c
+
+
+@pytest.mark.parametrize("vin", ["0.5", "-0.9", "2", "-3"])
+def test_dc_con_rin_y_resistencia_de_fuente_a_mano(vin):
+    """Incógnitas (v+, v−, V): KCL en + y en − con Rin entre ellas, V = A0·(v+ − v−)
+    sin saturar; saturada, V = ±Vsat y v± del divisor con V fija."""
+    a0, rs, rin, rf, rg = F(1000), F(10000), F(20000), F(9000), F(1000)
+    vi = F(vin)
+    m, s = SO.dc_con_limites(no_inversor_con_rs(vin), a0, vsat=12, rin=rin)
+    v = F(s.solucion.tensiones["out"])
+    vp, vm, vo = _gauss([[1 / rs + 1 / rin, -1 / rin, 0],
+                         [-1 / rin, 1 / rin + 1 / rf + 1 / rg, -1 / rf],
+                         [-a0, a0, 1]], [vi / rs, 0, 0])
+    if abs(vo) < 12:
+        assert abs(v - vo) <= F(1, 10 ** 25) * abs(vo), (vin, v, vo)
+        assert abs(F(s.solucion.tensiones["in"]) - vp) <= F(1, 10 ** 25)
+    else:
+        sat = 12 if vo > 0 else -12
+        assert v == sat
+        # con V fija: v+ y v− del divisor (dos incógnitas)
+        vp, vm = _gauss([[1 / rs + 1 / rin, -1 / rin], [-1 / rin, 1 / rin + 1 / rf + 1 / rg]],
+                        [vi / rs, F(sat) / rf])
+        assert abs(F(s.solucion.tensiones["in"]) - vp) <= F(1, 10 ** 25)
+    # discrimina: sin Rin la v+ es la de la fuente (no hay corriente en Rs)
+    m0, s0 = SO.dc_con_limites(no_inversor_con_rs(vin), a0, vsat=12)
+    assert F(s0.solucion.tensiones["in"]) == vi
+
+
+@pytest.mark.slow
+def test_transitorio_con_polo2_y_saturacion_por_expm():
+    """Fase 1 (sin sujetar): 2C·c' = A0·(v_in − β·p) − c, p' = ω₂·(c − p), lineal:
+    x(t) = x_f + e^{At}(x0 − x_f); t* por findroot de c(t) = 12. Fase 2: c = 12 y
+    p = 12 + (p* − 12)·e^{−ω₂(t − t*)}. Se pide la salida (la C de ω₂)."""
+    a0, g, w2, vin = F(1000), F(10 ** 6), F(4 * 10 ** 6), F(2)
+    m, s = SO.transitorio_con_limites(no_inversor("2"), "O1", F(1, 10 ** 4), a0, g, vsat=12,
+                                      polo2=w2)
+    with mp.workdps(45):
+        cp = _mp(a0) / (2 * _mp(g))
+        A = mp.matrix([[-1 / (2 * cp), -_mp(a0) / 10 / (2 * cp)], [_mp(w2), -_mp(w2)]])
+        bv = mp.matrix([_mp(a0) * _mp(vin) / (2 * cp), 0])
+        xf = -(mp.inverse(A) * bv)
+
+        def x(t):
+            return xf + mp.expm(A * t) * (mp.matrix([0, 0]) - xf)
+        # primer cruce de c con 12: se acota muestreando y se afina
+        t, dt = mp.mpf(0), mp.mpf("1e-7")
+        while x(t + dt)[0] < 12:
+            t += dt
+        ts = mp.findroot(lambda u: x(u)[0] - 12, (t, t + dt), solver="bisect")
+        ps = x(ts)[1]
+
+        def p(t):
+            return x(t)[1] if t < ts else 12 + (ps - 12) * mp.e ** (-_mp(w2) * (t - ts))
+        cortes = [_mp(tr.t_ini) for tr in s.tramos[1:]]
+        assert len(cortes) == 1 and abs(cortes[0] - ts) < mp.mpf("1e-25") * ts, (cortes, ts)
+        for t in (ts / 5, ts * mp.mpf("0.999"), ts * mp.mpf("1.001"), 3 * ts, mp.mpf("0.00009")):
+            got = _mp(s.evalua(F(mp.nstr(t, 45))))
+            assert abs(got - p(t)) < mp.mpf("1e-25"), (t, got, p(t))
+        assert all(abs(_mp(s.evalua(F(k, 10 ** 6)))) <= 12 for k in range(1, 90, 7))
+
+
+def test_entradas_de_polo2_y_rin():
+    c = no_inversor("1")
+    with pytest.raises(EntradaInvalida, match="segundo polo exige GBW"):
+        SO.con_limites(c, F(1000), vsat=12, polo2=F(10 ** 6))
+    with pytest.raises(EntradaInvalida, match="polo2 > 0"):
+        SO.con_limites(c, F(1000), F(10 ** 6), vsat=12, polo2=F(0))
+    with pytest.raises(EntradaInvalida, match="rin > 0"):
+        SO.con_limites(c, F(1000), vsat=12, rin=F(-1))
+    with pytest.raises(EntradaInvalida, match="no es decimal finito"):
+        SO.con_limites(c, F(1000), F(10 ** 6), vsat=12, polo2=F(3 * 10 ** 6))   # 1/ω₂

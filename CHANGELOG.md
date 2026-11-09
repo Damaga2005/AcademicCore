@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: duodécima tanda de límites (L7 diodos en Laplace, L14 saturación con segundo polo y Rin)
+
+- L7: `resolver_laplace_con_diodos`: V(s) con diodos cuando ningún diodo cambia de estado en t ≥ 0 (decidido por el transitorio con diodos con la cola certificada); si cambia, se rehúsa con el instante. Contra V(s) a mano; 6/6 mutaciones.
+- L14: `con_limites(..., polo2=, rin=)`; contra `con_opamp_real`, Gauss a mano y `mp.expm`; 5/5 mutaciones.
+- Regresión local de los 27 ficheros afectados: pendiente al hacer este commit. CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: undécima tanda de límites (L14 Rout con saturación, varios op-amps con límites)
 
 - `con_limites(..., rout=)`; dos op-amps con saturación en cascada en el tiempo, contra la forma cerrada a mano. 4/4 mutaciones.
