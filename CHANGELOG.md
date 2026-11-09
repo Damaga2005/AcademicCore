@@ -5,7 +5,7 @@
 - L14: `sintesis_opamp` (macromodelo de un polo A0/GBW, H exacta; contra seguidor y Sallen-Key a mano, 12/12 mutaciones) y `monte_carlo_tolerancias` (estadístico con banda DKW/Hoeffding, no una cota; contra la CDF exacta del RC, 10/10 mutaciones). Pruebas de síntesis: 226 + nuevas, pasan.
 - `TransientConfig.t_origin`: las ondas de un tramo numérico que empieza en t₀ van en tiempo absoluto (antes se rehusaban). Pruebas contra RK4 propio y formas cerradas (V e I); 7/8 mutaciones detectadas (sobrevive la sonda de TR, efecto en la derivada del primer paso).
 - JFET probado en el transitorio por tramos y con acoplos (DC, alterna); transitorio del MOSFET con acoplos contra `mpmath.odefun`.
-- Pruebas: `tests/test_circuits_transitorio_transistores.py`, `tests/test_circuits_acoplos_mosfet.py`. Regresión local de los 78 ficheros que usan el transitorio o los acoplos: 2666 pruebas, 0 fallos, 0 errores, 1 saltada (no la suite entera). CI no ejecutada.
+- Pruebas: `tests/test_circuits_transitorio_transistores.py`, `tests/test_circuits_acoplos_mosfet.py`. Regresión local de los 78 ficheros que usan el transitorio o los acoplos: 2666 pruebas, 0 fallos, 0 errores, 1 saltada. Regresión local completa (604 ficheros): 17229 pasan, 148 saltadas, 1 xfail, 1 fallo (la matriz trazable, regenerada; pasa 10/10); un bloque salió con 134 al cerrar el intérprete tras el resumen. CI no ejecutada.
 
 ## 2026-11-09 - Circuitos CI-2: tercera tanda de límites (L4, L5, L7, L9, L14, L15)
 
