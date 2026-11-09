@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: diodos con bobinas acopladas (L4/L5)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L5). Sin CI.
+
+- `solve_transitorio_acoplado(..., modelos=)`: diodos a tramos con bobinas acopladas en el transitorio (por `solve_con_diodos` sobre el equivalente por modos). Antes no había camino. Los pasos de cada modo quedan en la traza.
+- Defecto corregido: `tramos._mapea` fallaba (`KeyError`) con un diodo junto a un transformador ideal (un T no tiene una sola corriente).
+- DC con diodo de Shockley y acoplos ya funcionaba; se añade la prueba.
+- Pruebas contra una EDO de dos estados resuelta aparte (exponencial de matriz, `findroot`) y metamórficas; ver el gate para mutaciones y regresión.
+- **No verificado**: transistores con acoplos, Zener con acoplos, el lector SPICE con D y K, la UI y la CI.
+
 ## 2026-11-09 - Circuitos CI-2: el `r=` del PWL (L6)
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6). Sin CI.

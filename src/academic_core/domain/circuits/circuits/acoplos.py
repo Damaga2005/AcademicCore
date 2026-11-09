@@ -590,10 +590,13 @@ class SolucionAcoplada:
                         for r, c in self.coeficientes.items() if c != 0), Decimal(0))
 
 
-def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=None):
+def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=None,
+                               modelos: dict | None = None):
     """Transitorio con bobinas acopladas: cada tramo por su equivalente por modos
     en `transitorio.solve_transitorio` (orden N por Laplace, exacto si las raíces lo
-    son). El estado inicial «valores» da la corriente de cada bobina acoplada y se
+    son). Con `modelos` (diodos a tramos, 2026-11-09; antes «no lineales con
+    acoplos» no tenía camino), por `transitorio.solve_con_diodos` sobre el mismo
+    equivalente: el equivalente es lineal y los diodos quedan como estaban. El estado inicial «valores» da la corriente de cada bobina acoplada y se
     pasa a los modos (m = Λᵀ·i); «permanente» usa el equivalente del circuito previo.
     `ref`: un C o una L sin acoplar, o una bobina acoplada (entonces una resolución
     por modo e `i = Λ^{-T}·m`, que exige que no haya modos nulos: con |k| = 1 la
@@ -625,9 +628,15 @@ def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=Non
     traza.anade("ASSUME", "TRANS", f"acoplos entre {', '.join(e0.bobinas)}",
                 despues=f"{len(e0.modos)} modo(s), Λ y D racionales",
                 motivo="L = Λ·D·Λᵀ exacta: una bobina por modo y transformadores ideales")
+    if modelos:
+        modelos = dict(modelos)
+        def resuelve(tr, rf, es, tz):
+            return T.solve_con_diodos(tr, rf, modelos, es, tz)
+    else:
+        resuelve = T.solve_transitorio
     r = ref.upper()
     if r not in e0.bobinas:
-        return T.solve_transitorio(nuevos, ref, est, traza)
+        return resuelve(nuevos, ref, est, traza)
     n = len(e0.bobinas)
     if len(e0.modos) != n:
         raise EntradaInvalida(
@@ -642,5 +651,7 @@ def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=Non
         x[i] = Fraction(int(i == k)) - sum(lam[i][j] * x[j] for j in range(i))
     # i = Λ^{-T}·m  ⇒  i_k = Σ_j (Λ^{-T})_kj·m_j = Σ_j (Λ^{-1})_jk·m_j
     coef = {e0.modos[j]: x[j] for j in range(n)}
-    sols = {m: T.solve_transitorio(nuevos, m, est, Traza()) for m, c in coef.items() if c != 0}
+    # (2026-11-09) cada modo deja sus pasos en la traza (antes se perdían: con
+    # diodos, los cambios de estado no se veían)
+    sols = {m: resuelve(nuevos, m, est, traza) for m, c in coef.items() if c != 0}
     return SolucionAcoplada(r, coef, sols)

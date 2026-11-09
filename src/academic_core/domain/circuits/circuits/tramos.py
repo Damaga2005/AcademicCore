@@ -907,7 +907,9 @@ def _mapea(circuito: Circuit, modelos: dict[str, ModeloDiodo],
                 corrientes[r] = -inf.solucion.corrientes[sustitutas[r]]
             else:
                 corrientes[r] = inf.solucion.corrientes[sustitutas[r]]
-        else:
+        elif r in inf.solucion.corrientes:
+            # (2026-11-09) un T (dos corrientes) o un O no tienen una sola
+            # corriente en la solución DC: no se inventa
             corrientes[r] = inf.solucion.corrientes[r]
     return SolucionDC(tensiones=tensiones, corrientes=corrientes,
                       metodo="TRAMOS")
