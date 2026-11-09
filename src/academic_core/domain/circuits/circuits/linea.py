@@ -22,7 +22,19 @@ Antes el capítulo 15 solo podía modelar la línea como una red resistiva a man
 **Fuera**: las tablas del REBT (ITC-BT-06, 07, 19: intensidades admisibles, factores
 de corrección, caídas máximas) y los valores de γ por material y temperatura no se
 incluyen: son datos normativos que no se escriben de memoria; γ y e_max los da
-quien llama. Tampoco el criterio térmico ni el de cortocircuito.
+quien llama.
+
+Desde el 2026-11-09 también los **criterios térmico y de cortocircuito**, con los
+datos normativos puestos por quien llama (como γ):
+
+* ``intensidad``: I_b = P/(U·cos φ) monofásica, P/(√3·U·cos φ) trifásica (U de línea);
+* ``seccion_por_intensidad``: la menor S de una tabla ``{S: I_z}`` (la de la norma,
+  ya con sus factores de corrección aplicados) con I_z ≥ I_b;
+* ``seccion_por_cortocircuito``: la fórmula adiabática S ≥ I_cc·√t/k (balance de
+  energía sin disipación); k (A·√s/mm², según conductor y aislamiento) y el rango
+  de t en que vale los fija la norma: aquí no se comprueban;
+* ``perdidas``: P = 2·R·I² (monofásica, ida y vuelta) o 3·R·I² (trifásica);
+* ``seccion_minima``: la mayor de las que pidan los criterios dados y cuál manda.
 """
 
 from __future__ import annotations
@@ -155,13 +167,14 @@ def seccion_por_caida(sistema, tension_v, cargas, gamma, e_max_pct, x_ohm_km=0) 
             raise EntradaInvalida(
                 f"la reactancia sola da {k * mom_x / ud:.4g} V ≥ {lim:.4g} V: "
                 "ninguna sección cumple la caída")
-        s_calc = k * mom_r / (Decimal(g.numerator) / Decimal(g.denominator) * ud * resto)
+        s_calc = +(k * mom_r / (Decimal(g.numerator) / Decimal(g.denominator) * ud * resto))
+    # (2026-11-09) el `+s_calc` de abajo iba fuera de la precisión y la dejaba en 28 cifras
     for sn in SECCIONES_IEC:
         if Decimal(sn.numerator) / Decimal(sn.denominator) >= s_calc:
             cd = caida_momentos(sistema, u, cs, sn, g, xr)
             if cd.caida_v <= lim:
-                return Seccion(+s_calc, sn, cd)
-    return Seccion(+s_calc, None, None)
+                return Seccion(s_calc, sn, cd)
+    return Seccion(s_calc, None, None)
 
 
 @dataclass
@@ -248,5 +261,81 @@ def caida_circuito(sistema, tension_v, cargas, seccion_mm2, gamma, x_ohm_km=0,
     return CaidaCircuito(+dv, +pct, tens, c)
 
 
-__all__ = ["SECCIONES_IEC", "Carga", "Caida", "Seccion", "CaidaCircuito", "resistencia",
-           "caida_momentos", "seccion_por_caida", "caida_circuito"]
+def intensidad(sistema, tension_v, potencia_w, cos_phi) -> Decimal:
+    """I_b de una carga P (W) con cos φ a U (V de línea)."""
+    sistema = _sistema(sistema)
+    u, pw, c = _f(tension_v, "U"), _f(potencia_w, "P"), _f(cos_phi, "cos φ")
+    if c > 1:
+        raise EntradaInvalida("cos φ ≤ 1")
+    with con_precision():
+        i = Decimal(pw.numerator) / Decimal(pw.denominator) / (
+            Decimal(u.numerator) / Decimal(u.denominator) * Decimal(c.numerator) / Decimal(c.denominator))
+        if sistema == "trifasica":
+            i = i / Decimal(3).sqrt()
+        return +i
+
+
+def _primera_normalizada(s_calc: Decimal):
+    for sn in SECCIONES_IEC:
+        if Decimal(sn.numerator) / Decimal(sn.denominator) >= s_calc:
+            return sn
+    return None
+
+
+def seccion_por_cortocircuito(icc_a, t_s, k) -> Seccion:
+    """S ≥ I_cc·√t/k (adiabática) y la primera normalizada que lo cumple."""
+    i, t, kk = _f(icc_a, "I_cc"), _f(t_s, "t"), _f(k, "k")
+    with con_precision():
+        s_calc = (Decimal(i.numerator) / Decimal(i.denominator)
+                  * (Decimal(t.numerator) / Decimal(t.denominator)).sqrt()
+                  / (Decimal(kk.numerator) / Decimal(kk.denominator)))
+        return Seccion(+s_calc, _primera_normalizada(s_calc), None)
+
+
+def seccion_por_intensidad(ib_a, tabla: dict) -> Seccion:
+    """La menor S de ``tabla`` (S en mm² → I_z en A) con I_z ≥ I_b. Sin tabla no hay
+    criterio: la tabla es normativa y la pone quien llama."""
+    if not tabla:
+        raise EntradaInvalida("sin tabla {S: I_z} no hay criterio térmico (la da quien llama)")
+    ib = _f(ib_a, "I_b", cero=True)                  # un Decimal entra exacto
+    filas = sorted((_f(sec, "S"), _f(iz, "I_z")) for sec, iz in tabla.items())
+    with con_precision():
+        for sec, iz in filas:
+            if iz >= ib:
+                return Seccion(Decimal(sec.numerator) / Decimal(sec.denominator), sec, None)
+        return Seccion(Decimal(ib.numerator) / Decimal(ib.denominator), None, None)
+
+
+def perdidas(sistema, ib_a, resistencia_ohm) -> Decimal:
+    """Potencia perdida en la línea: 2·R·I² (monofásica) o 3·R·I² (trifásica), R de un conductor."""
+    sistema = _sistema(sistema)
+    r = _f(resistencia_ohm, "R", cero=True)
+    with con_precision():
+        i = _f(ib_a, "I", positivo=False)
+        return +((2 if sistema == "monofasica" else 3) * Decimal(r.numerator) / Decimal(r.denominator)
+                 * Decimal(i.numerator) / Decimal(i.denominator) * Decimal(i.numerator) / Decimal(i.denominator))
+
+
+@dataclass
+class SeccionMinima:
+    normalizada_mm2: Fraction | None
+    manda: str                                   # el criterio que la fija
+    por_criterio: dict = field(default_factory=dict)   # nombre → Seccion
+
+
+def seccion_minima(**criterios) -> SeccionMinima:
+    """``seccion_minima(caida=…, intensidad=…, cortocircuito=…)`` con `Seccion` de cada
+    función: la mayor normalizada. Si alguno no tiene normalizada (pide más de 630 mm²
+    o la tabla no llega), no hay sección que valga: se rehúsa diciendo cuál."""
+    if not criterios:
+        raise EntradaInvalida("sin criterios no hay sección")
+    sin = [n for n, sc in criterios.items() if sc.normalizada_mm2 is None]
+    if sin:
+        raise EntradaInvalida(f"ninguna sección normalizada cumple: {', '.join(sorted(sin))}")
+    manda = max(criterios, key=lambda n: (criterios[n].normalizada_mm2, n))
+    return SeccionMinima(criterios[manda].normalizada_mm2, manda, dict(criterios))
+
+
+__all__ = ["SECCIONES_IEC", "Carga", "Caida", "Seccion", "CaidaCircuito", "SeccionMinima",
+           "resistencia", "caida_momentos", "seccion_por_caida", "caida_circuito", "intensidad",
+           "seccion_por_cortocircuito", "seccion_por_intensidad", "perdidas", "seccion_minima"]

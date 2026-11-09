@@ -136,3 +136,55 @@ def test_rechazos():
         L.seccion_por_caida("trifasica", 400, [(100000, F(1, 2), 2000)], 56, F(1, 10), F(4, 10))
     with pytest.raises(EntradaInvalida, match="sin cargas"):
         L.caida_momentos("monofasica", 230, [], 1, 56)
+
+
+# --- 2026-11-09: criterios térmico y de cortocircuito (datos normativos del que llama) ---
+
+def test_intensidad_a_mano():
+    # monofásica: 4600 W, 230 V, cos φ 1 → 20 A; trifásica: 400 V, cos φ 0,8, 30 kW → 30000/(√3·320)
+    assert L.intensidad("monofasica", 230, 4600, 1) == 20
+    with mp.workdps(50):
+        ref = mp.mpf(30000) / (mp.sqrt(3) * 400 * mp.mpf("0.8"))
+        assert abs(mp.mpf(str(L.intensidad("trifasica", 400, 30000, "0.8"))) - ref) < mp.mpf("1e-45")
+    with pytest.raises(EntradaInvalida, match="cos"):
+        L.intensidad("monofasica", 230, 100, "1.2")
+
+
+def test_cortocircuito_adiabatico_a_mano_y_escala_con_raiz_de_t():
+    # 10 kA, 0,1 s, k = 115 (dado por quien llama): S = 10000·√0,1/115 = 27,49… → 35 mm²
+    s = L.seccion_por_cortocircuito(10000, "0.1", 115)
+    with mp.workdps(50):
+        assert abs(mp.mpf(str(s.calculada_mm2)) - 10000 * mp.sqrt(mp.mpf("0.1")) / 115) < mp.mpf("1e-45")
+    assert s.normalizada_mm2 == 35
+    # metamórfica: t × 4 → S × 2 exacto
+    s4 = L.seccion_por_cortocircuito(10000, "0.4", 115)
+    with mp.workdps(60):
+        assert abs(mp.mpf(str(s4.calculada_mm2)) - 2 * mp.mpf(str(s.calculada_mm2))) < mp.mpf("1e-45")
+    # más de 630 mm²: sin normalizada
+    assert L.seccion_por_cortocircuito(10 ** 6, 1, 100).normalizada_mm2 is None
+
+
+def test_termico_con_tabla_del_que_llama():
+    tabla = {"1.5": 15, "2.5": 21, 4: 27, 6: 36}      # ilustrativa, no del REBT
+    assert L.seccion_por_intensidad(20, tabla).normalizada_mm2 == F(5, 2)
+    assert L.seccion_por_intensidad(21, tabla).normalizada_mm2 == F(5, 2)   # I_z = I_b vale
+    assert L.seccion_por_intensidad(Decimal("21.0001"), tabla).normalizada_mm2 == 4
+    assert L.seccion_por_intensidad(40, tabla).normalizada_mm2 is None
+    with pytest.raises(EntradaInvalida, match="tabla"):
+        L.seccion_por_intensidad(10, {})
+
+
+def test_perdidas_y_la_que_manda():
+    r = L.resistencia(100, 10, 56)                     # 100/(56·10) Ω
+    # 2·R·I² = 800·5/28 = 1000/7 (no decimal: 50 cifras)
+    assert abs(F(L.perdidas("monofasica", 20, r)) - 2 * 400 * r) < F(1, 10 ** 46)
+    assert abs(F(L.perdidas("trifasica", 20, r)) - 3 * 400 * r) < F(1, 10 ** 46)
+    caida = L.seccion_por_caida("monofasica", 230, [(4600, 1, 30)], 56, 3)
+    termico = L.seccion_por_intensidad(20, {"2.5": 21, 4: 27, 6: 36, 10: 50})
+    cc = L.seccion_por_cortocircuito(3000, "0.1", 115)
+    m = L.seccion_minima(caida=caida, intensidad=termico, cortocircuito=cc)
+    esperada = max(caida.normalizada_mm2, termico.normalizada_mm2, cc.normalizada_mm2)
+    assert m.normalizada_mm2 == esperada
+    assert m.por_criterio[m.manda].normalizada_mm2 == esperada
+    with pytest.raises(EntradaInvalida, match="intensidad"):
+        L.seccion_minima(caida=caida, intensidad=L.seccion_por_intensidad(99, {4: 27}))
