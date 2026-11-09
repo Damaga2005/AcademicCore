@@ -379,6 +379,8 @@ def normaliza(m: Materializado, serie: str = "E24", forma=None,
             if nuevo != ideal:
                 with con_precision():
                     d = Decimal(nuevo.numerator) / Decimal(nuevo.denominator)
+                    # el valor de una Quantity va en su unidad (kΩ, nF…), no en base
+                    d = d / comp.value.unit.factor
                 comp = dataclasses.replace(comp, value=Quantity(d, comp.value.unit))
                 out.cambios.append((comp.ref, ideal, nuevo, abs(nuevo - ideal) / ideal))
         c.add(comp)

@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: MIT
+"""L14 (2026-11-09): sensibilidad de H(jω) a las tolerancias de R, C y L, exacta.
+
+`normaliza` lleva los valores a una serie E; aquí se mide cuánto puede moverse
+H(jω) si cada componente cae en `x·(1 ± t)` (su tolerancia de fabricación).
+
+* **Sensibilidad exacta.** A ω fija, H es una función de Möbius de cada R, C o L
+  (cada uno estampa con rango 1 en el MNA: el determinante es afín en su
+  admitancia), `H(x) = (a + b·x)/(c + d·x)`. Tres evaluaciones exactas de H (MNA
+  en s de `laplace_circuito.tension_en_s`, con ω racional) la fijan y dan
+  `S = ∂ln H/∂ln x = x·(b·c − a·d)/((a + b·x)(c + d·x))` **sin aproximar**; una
+  cuarta evaluación comprueba que de verdad es de Möbius (si no, se rehúsa).
+* **Peor caso.** Por frecuencia, la esquina de primer orden (cada x a `1 + t` si
+  `Re S > 0`, a `1 − t` si no, para subir |H|; al revés para bajarla) se evalúa
+  **exacta**; con `exhaustivo=True` se evalúan las 2^n esquinas y se da el
+  máximo y el mínimo de verdad (coste 2^n MNA; sin tope: lo decide quien llama).
+  La esquina de primer orden no es siempre la peor (H no es lineal en x): el
+  resultado dice cuál de los dos se calculó.
+
+Fuera: op-amps reales (GBW, saturación) y tolerancias de las ganancias; la
+distribución estadística (no hay Monte Carlo: se da el peor caso, no una
+probabilidad).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from decimal import Decimal
+from fractions import Fraction
+from itertools import product
+
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+from academic_core.domain.circuits.math.rational import RationalComplex
+
+__all__ = ["Tolerancias", "sensibilidad_tolerancias", "rejilla_de_forma"]
+
+
+@dataclass
+class Tolerancias:
+    frecuencias: tuple                         # ω (Fraction, rad/s)
+    nominal: tuple                             # H(jω) exacta (RationalComplex)
+    sensibilidades: dict                       # ref → (S(ω) RationalComplex, ...)
+    sube_db: tuple                             # máx 20·log10(|H_esq|/|H|) por ω
+    baja_db: tuple                             # mín (≤ 0) por ω
+    exhaustivo: bool = False
+    esquinas: int = 0                          # MNA evaluados para el peor caso
+    comprobaciones: list = field(default_factory=list)
+
+    @property
+    def desvio_db(self) -> Decimal:
+        """Máximo |ΔdB| en la rejilla."""
+        return max(max(self.sube_db), max(-b for b in self.baja_db))
+
+
+def rejilla_de_forma(forma, por_decada: int = 40) -> tuple:
+    """La rejilla de `sintesis._desvio` (ω_min/100 a 100·ω_max) en racionales exactos."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    ws = [e.w for e in forma.esquinas] or [Fraction(1)]
+    lo, hi = min(ws) / 100, max(ws) * 100
+    out = []
+    with con_precision():
+        lo_d = Decimal(lo.numerator) / Decimal(lo.denominator)
+        dec = (Decimal(hi.numerator) / Decimal(hi.denominator) / lo_d).log10()
+        n = int(dec * por_decada) + 1
+        for i in range(n + 1):
+            out.append(Fraction(+(lo_d * Decimal(10) ** (dec * i / n))))
+    return tuple(out)
+
+
+def _ev(poli, z: RationalComplex) -> RationalComplex:
+    acc = RationalComplex.zero()
+    for c in poli:
+        acc = acc * z + RationalComplex(Fraction(c), Fraction(0))
+    return acc
+
+
+def _con_valores(circuito, valores: dict):
+    from academic_core.domain.circuits.circuit import Circuit
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.units import Quantity
+    c = Circuit(circuito.name)
+    for comp in circuito.components:
+        if comp.ref in valores:
+            x = valores[comp.ref]
+            with con_precision():
+                d = Decimal(x.numerator) / Decimal(x.denominator)
+                en_unidad = d / comp.value.unit.factor      # el valor va en la unidad, no en base
+            if Fraction(d) != x or Fraction(en_unidad) * Fraction(comp.value.unit.factor) != x:
+                raise EntradaInvalida(f"{comp.ref} = {x} no es decimal finito: no entra exacto")
+            comp = dataclasses.replace(comp, value=Quantity(en_unidad, comp.value.unit))
+        c.add(comp)
+    c.nets.update(circuito.nets)
+    return c
+
+
+def _h_en(circuito, salida, valores, ws) -> tuple:
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    h = LC.tension_en_s(_con_valores(circuito, valores), salida, escalon=False)
+    return tuple(_ev(h.num, RationalComplex(Fraction(0), w)) / _ev(h.den, RationalComplex(Fraction(0), w))
+                 for w in ws)
+
+
+def _db(r: RationalComplex) -> Decimal:
+    """20·log10|r| = 10·log10|r|² (|r|² exacto; el logaritmo a 50 cifras)."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    m2 = r.squared_modulus()
+    if m2 == 0:
+        raise InvarianteRota("|H| = 0 en una esquina: el dB no existe")
+    with con_precision():
+        return +(10 * (Decimal(m2.numerator) / Decimal(m2.denominator)).log10())
+
+
+def _resuelve3(m, v):
+    """Gauss exacto 3×3 sobre RationalComplex; None si es singular."""
+    m = [list(f) + [b] for f, b in zip(m, v)]
+    n = 3
+    for col in range(n):
+        piv = next((r for r in range(col, n) if not m[r][col].is_zero_exact()), None)
+        if piv is None:
+            return None
+        m[col], m[piv] = m[piv], m[col]
+        for r in range(n):
+            if r != col and not m[r][col].is_zero_exact():
+                f = m[r][col] / m[col][col]
+                m[r] = [a - f * b for a, b in zip(m[r], m[col])]
+    return [m[i][n] / m[i][i] for i in range(n)]
+
+
+def _ajusta_mobius(xs, ys):
+    """(a, b, c, d) con y = (a + b·x)/(c + d·x) por tres puntos (c = 1; si no cabe, d = 1)."""
+    uno = RationalComplex.one()
+    X = [RationalComplex(Fraction(x), Fraction(0)) for x in xs]
+    # c = 1: a + b·x − d·x·y = y
+    sol = _resuelve3([[uno, X[k], -(X[k] * ys[k])] for k in range(3)], ys)
+    if sol is not None:
+        a, b, d = sol
+        return a, b, uno, d
+    # d = 1: a + b·x − c·y = x·y
+    sol = _resuelve3([[uno, X[k], -ys[k]] for k in range(3)], [X[k] * ys[k] for k in range(3)])
+    if sol is None:
+        raise InvarianteRota("tres evaluaciones no fijan una función de Möbius")
+    a, b, c = sol
+    return a, b, c, uno
+
+
+def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuencias,
+                             exhaustivo: bool = False) -> Tolerancias:
+    """``tolerancias``: tipo (``"R"``, ``"C"``, ``"L"``) o ref → t (Fraction, p. ej.
+    ``Fraction(1, 100)`` para ±1 %); la ref manda sobre el tipo. ``frecuencias``:
+    ω en rad/s (convertibles a Fraction, > 0)."""
+    ws = tuple(Fraction(w) for w in frecuencias)
+    if not ws or any(w <= 0 for w in ws):
+        raise EntradaInvalida("hace falta al menos una ω > 0")
+    tol = {str(k).upper(): Fraction(v) for k, v in tolerancias.items()}
+    if any(not (0 <= t < 1) for t in tol.values()):
+        raise EntradaInvalida("cada tolerancia en [0, 1)")
+    comps, pasivos = {}, set()
+    for comp in circuito.components:
+        if comp.type.upper() in ("R", "C", "L"):
+            pasivos.add(comp.ref.upper())
+            t = tol.get(comp.ref.upper(), tol.get(comp.type.upper(), Fraction(0)))
+            if t:
+                comps[comp.ref] = (Fraction(Decimal(comp.value.to_base())), t)
+    sin_uso = sorted(set(tol) - pasivos - {"R", "C", "L"})
+    if sin_uso:
+        raise EntradaInvalida(f"tolerancia de {', '.join(sin_uso)}, que no es una R, C o L del circuito")
+    nominal = _h_en(circuito, salida, {}, ws)
+    if any(h.is_zero_exact() for h in nominal):
+        raise EntradaInvalida("H(jω) = 0 en la rejilla: la sensibilidad relativa no existe")
+    sens, notas = {}, []
+    for ref, (x, t) in comps.items():
+        pts = (x * (1 - t), x * (1 + t), x * (1 + t / 2))
+        hs = [_h_en(circuito, salida, {ref: p}, ws) for p in pts]
+        control = _h_en(circuito, salida, {ref: x * (1 - t / 2)}, ws)
+        lista = []
+        for i, w in enumerate(ws):
+            a, b, c, d = _ajusta_mobius(pts, [h[i] for h in hs])
+            X = RationalComplex(x, Fraction(0))
+            pred = (a + b * X) / (c + d * X)
+            if pred != nominal[i]:
+                raise InvarianteRota(f"{ref}: H no es de Möbius en {ref} a ω = {w} (no cuadra el nominal)")
+            X2 = RationalComplex(x * (1 - t / 2), Fraction(0))
+            if (a + b * X2) / (c + d * X2) != control[i]:
+                raise InvarianteRota(f"{ref}: H no es de Möbius en {ref} a ω = {w} (no cuadra el control)")
+            lista.append(X * (b * c - a * d) / ((a + b * X) * (c + d * X)))
+        sens[ref] = tuple(lista)
+    notas.append(f"sensibilidades exactas (Möbius por 3 evaluaciones y 2 de control) de {len(comps)} "
+                 f"componentes en {len(ws)} frecuencias")
+    refs = list(comps)
+    sube, baja, cache = [], [], {}
+
+    def esquina(signos):
+        if signos not in cache:
+            vals = {r: comps[r][0] * (1 + s * comps[r][1]) for r, s in zip(refs, signos)}
+            cache[signos] = _h_en(circuito, salida, vals, ws)
+        return cache[signos]
+
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    with con_precision():                      # la resta de dB, también a 50 cifras
+        for i in range(len(ws)):
+            h0 = _db(nominal[i])
+            if not refs:
+                sube.append(Decimal(0)); baja.append(Decimal(0))
+                continue
+            if exhaustivo:
+                dbs = [_db(esquina(sg)[i]) - h0 for sg in product((-1, 1), repeat=len(refs))]
+                sube.append(max(dbs)); baja.append(min(dbs))
+            else:
+                arriba = tuple(1 if sens[r][i].re > 0 else -1 for r in refs)
+                abajo = tuple(-s for s in arriba)
+                sube.append(_db(esquina(arriba)[i]) - h0)
+                baja.append(_db(esquina(abajo)[i]) - h0)
+    notas.append(("las 2^n esquinas, exactas" if exhaustivo else
+                  "esquina de primer orden por frecuencia (signo de Re S), evaluada exacta; no es "
+                  "siempre la peor de las 2^n") + f": {len(cache)} MNA")
+    return Tolerancias(ws, nominal, sens, tuple(sube), tuple(baja), exhaustivo, len(cache), notas)
