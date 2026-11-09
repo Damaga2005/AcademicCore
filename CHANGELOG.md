@@ -4,7 +4,7 @@
 
 - L7: `acoplos.resolver_laplace_acoplado` (K en el circuito transformado por el equivalente por modos; contra un nodal sympy con M directas y Talbot; 6/7 mutaciones, la superviviente equivalente).
 - L14: `con_opamp_real(..., polo2=, rin=, rout=)`, `aplica_opamp`; `monte_carlo_tolerancias(..., distribucion="normal")` (normal truncada a ±3σ, estadístico). 10/10 y 6/6 mutaciones.
-- Pruebas: `tests/test_circuits_laplace_acoplado.py` (nuevo), `tests/test_circuits_sintesis_opamp.py`, `tests/test_circuits_sintesis_tolerancias.py`. Regresión: PENDIENTE. CI no ejecutada.
+- Pruebas: `tests/test_circuits_laplace_acoplado.py` (nuevo), `tests/test_circuits_sintesis_opamp.py`, `tests/test_circuits_sintesis_tolerancias.py`. Regresión local de los 31 ficheros afectados: 756 pruebas, 0 fallos, 0 errores (no la suite entera). CI no ejecutada.
 
 ## 2026-11-09 - Circuitos CI-2: cuarta tanda de límites (L5 ondas en tramos, JFET, MOSFET con acoplos, L14 op-amps reales y Monte Carlo)
 

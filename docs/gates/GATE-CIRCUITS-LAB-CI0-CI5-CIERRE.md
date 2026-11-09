@@ -1089,7 +1089,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 * `sintesis_opamp.con_opamp_real(..., polo2=, rin=, rout=)` y `aplica_opamp` (dict en `opamp=`); igualdad exacta contra el seguidor con carga y el Sallen-Key a mano; 10/10 mutaciones.
 * `monte_carlo_tolerancias(..., distribucion="normal")`; contra la CDF exacta por `mp.quad`; 6/6 mutaciones.
 * Sin cambiar: L6 (resonancia a menos de 10⁻⁴⁵), L2 (gran señal con diodos en fasores), diodos en Laplace, λ ≠ 0 con acoplos, saturación/slew/offset del op-amp, tablas normativas (L15), E48/E96/E192.
-* Regresión: PENDIENTE.
+* Regresión local (no CI), sobre `3864fdc`: los 31 ficheros de `tests/` que usan `acoplos`, `laplace_circuito`, `resolver_laplace`, `tension_en_s` o `sintesis`, `python -m pytest -p no:cacheprovider -m "not external and not perf"` en 4 bloques con junit: **756 pruebas, 0 fallos, 0 errores, 0 saltadas**; la matriz trazable regenerada no cambia. La suite entera no se ha repetido tras esta tanda.
 
 **Cambios del motor (2026-11-09, cuarta tanda): ondas en tiempo absoluto en los tramos numéricos (L5), JFET en tramos y con acoplos, transitorio del MOSFET con acoplos (L4), op-amps reales y Monte Carlo en la síntesis (L14).**
 
