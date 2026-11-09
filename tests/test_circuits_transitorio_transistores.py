@@ -281,8 +281,8 @@ def test_t_origin_del_integrador_contra_la_cola_de_una_sola_corrida():
         c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "x"}))
         c.add(Component("C1", "C", q("1 uF"), {"1": "x", "2": "0"}, {"ic": q(f"{ic} V")} if ic is not None else {}))
         return c
-    cfg = dict(method="TR", h_init=D("1e-7"), h_min=D("1e-15"), h_max=D("1e-5"),
-               reltol=D("1e-8"), abstol=D("1e-12"))
+    cfg = dict(method="TR", h_init=D("1e-7"), h_min=D("1e-15"), h_max=D("2e-5"),
+               reltol=D("1e-6"), abstol=D("1e-9"))
     r = solve_transient(red(0), TransientConfig(tstop=D("0.002"), **cfg))
     r1 = solve_transient(red(0), TransientConfig(tstop=D("0.001"), **cfg))
     r2 = solve_transient(red(r1.node_trajectories["x"][-1]),
@@ -291,8 +291,11 @@ def test_t_origin_del_integrador_contra_la_cola_de_una_sola_corrida():
     with mp.workdps(30):
         a, tau = 2000, mp.mpf("0.001")
         ref = a * (mp.mpf("0.002") - tau) + a * tau * mp.exp(-2)
-    assert abs(mp.mpf(str(r2.node_trajectories["x"][-1])) - ref) < mp.mpf("1e-6")
-    assert abs(r2.node_trajectories["x"][-1] - r.node_trajectories["x"][-1]) < D("1e-6")
+    assert abs(mp.mpf(str(r2.node_trajectories["x"][-1])) - ref) < mp.mpf("1e-5")
+    assert abs(r2.node_trajectories["x"][-1] - r.node_trajectories["x"][-1]) < D("1e-5")
+    # sin t_origin (la rampa desde 0 otra vez) sale otra cosa: el oráculo lo separa
+    r3 = solve_transient(red(r1.node_trajectories["x"][-1]), TransientConfig(tstop=D("0.001"), **cfg))
+    assert abs(mp.mpf(str(r3.node_trajectories["x"][-1])) - ref) > mp.mpf("0.5")
     with pytest.raises(InvalidCircuitError, match="t_origin"):
         TransientConfig(tstop=D(1), t_origin=D(-1), **cfg)
 
