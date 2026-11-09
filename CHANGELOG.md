@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: pequeña señal con diodos y acoplos (L2/L4)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L2, L4). Sin CI.
+
+- Defecto corregido: con no lineales, `solve_fasorial_multi` daba 0 en silencio a una fuente con frecuencia y sin `ac`/`ac_mag`; ahora se rehúsa.
+- `solve_rps_acoplada_multi` con diodos, contrastada con la malla a mano (aditiva y sustractiva); 2 mutaciones, atrapadas.
+- **No verificado**: una sola ω (`solve_rps_acoplada`) con no lineales, claves desconocidas en las fuentes, la UI y la CI.
+
 ## 2026-11-09 - Circuitos CI-2: la síntesis se materializa (L14); Q en Bode
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L14). Sin CI.

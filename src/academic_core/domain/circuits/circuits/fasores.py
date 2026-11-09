@@ -380,6 +380,16 @@ def _multi_pequena_senal(circuito: Circuit, frecuencias: dict, amplitud: str,
         f = parse_quantity(mapa[c.ref.upper()])
         if f.dimension != hz or f.to_base() < 0:
             raise EntradaInvalida(f"{c.ref}: {mapa[c.ref.upper()]!r} no es una frecuencia ≥ 0")
+        pars = c.parameters or {}
+        if (f.to_base() > 0 and c.value is not None and c.value.to_base() != 0
+                and not ("ac_mag" in pars or "ac" in pars or "phase" in pars)):
+            # 2026-11-09: antes daba 0 en silencio (la pequeña señal sale de `ac`/
+            # `ac_mag`), mientras que sin no lineales la misma llamada usa el valor
+            # como amplitud (una fuente de 0 V/A, p. ej. un amperímetro, vale 0 en
+            # los dos casos: no es ambigua)
+            raise EntradaInvalida(
+                f"{c.ref}: con no lineales el valor es la polarización; la amplitud de "
+                f"pequeña señal a {mapa[c.ref.upper()]} va en `ac` o `ac_mag`")
         grupos.setdefault(f.to_base(), []).append(c.ref.upper())
     dc = solve_nonlinear_dc(_build_dc_equivalent_circuit(circuito))
     if dc.status != NonlinearStatus.CONVERGED:
