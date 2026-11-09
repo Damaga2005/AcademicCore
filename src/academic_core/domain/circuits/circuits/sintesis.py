@@ -314,13 +314,34 @@ def materializa(h, r0: Fraction = Fraction(10000),
     return out
 
 
-#: IEC 60063, mantisas en [10, 100). E6 ⊂ E12 ⊂ E24. E48/E96/E192 no están: sus
-#: tablas tienen excepciones al redondeo a 3 cifras y no se escriben de memoria
+def _serie_tres_cifras(n: int, excepciones: dict) -> tuple:
+    """Mantisas de E48/E96/E192 en [10, 100): 10^(i/n) redondeado a 3 cifras, con
+    comparaciones enteras exactas (sin coma flotante ni precisión finita): r es el
+    mayor entero con (2r − 1)^n ≤ 200^n·10^i, es decir r − 1/2 ≤ 100·10^(i/n) (no
+    hay empates: 10^(i/n) es irracional para 0 < i < n). ``excepciones``: i → r de
+    la tabla oficial donde no coincide con el redondeo."""
+    out = []
+    for i in range(n):
+        r = 100 if i == 0 else 99
+        while (2 * (r + 1) - 1) ** n <= 200 ** n * 10 ** i:
+            r += 1
+        out.append(Fraction(excepciones.get(i, r), 10))
+    return tuple(out)
+
+
+#: IEC 60063, mantisas en [10, 100). E6 ⊂ E12 ⊂ E24 (tabla: no salen de la
+#: fórmula). Desde el 2026-11-09 (novena tanda), E48 ⊂ E96 ⊂ E192 por la fórmula
+#: de 3 cifras con la única excepción documentada, i = 185 de E192 (9,20 y no 9,19);
+#: contrastadas contra las listas de una fuente secundaria (no la norma misma; ver
+#: `tests/test_circuits_sintesis_series_e.py`).
 SERIES_E = {
     "E6": (10, 15, 22, 33, 47, 68),
     "E12": (10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82),
     "E24": (10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43,
             47, 51, 56, 62, 68, 75, 82, 91),
+    "E48": _serie_tres_cifras(48, {}),
+    "E96": _serie_tres_cifras(96, {}),
+    "E192": _serie_tres_cifras(192, {185: 920}),
 }
 
 
@@ -342,7 +363,7 @@ def valor_e(x: Fraction, serie: str = "E24") -> Fraction:
     """El valor de la serie más cercano **en cociente** (la serie es geométrica):
     minimiza max(c/x, x/c); en empate, el menor."""
     if serie.upper() not in SERIES_E:
-        raise EntradaInvalida(f"serie {serie!r}: E6, E12 o E24")
+        raise EntradaInvalida(f"serie {serie!r}: E6, E12, E24, E48, E96 o E192")
     x = Fraction(x)
     if x <= 0:
         raise EntradaInvalida("la serie E es para valores positivos")

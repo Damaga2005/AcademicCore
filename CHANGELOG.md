@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: novena tanda de límites (L14 series E48, E96 y E192)
+
+- `sintesis.valor_e`/`normaliza` admiten E48, E96 y E192 (fórmula de 3 cifras exacta en enteros, excepción E192[185] = 9,20); `filtros.valores_serie` admite E192. Contra las listas de una fuente secundaria (Wikipedia, no la norma IEC 60063), mpmath y la otra implementación; 7/7 mutaciones.
+- Regresión local de los 34 ficheros afectados: pendiente al hacer este commit. CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: octava tanda de límites (L14 op-amps distintos, tolerancias por op-amp y offset de DC)
 
 - L14: `por_opamp` (valores distintos por O) y tolerancias `O1:A0`/`O1:GBW`/`O1:POLO2` en la sensibilidad exacta (Möbius), el peor caso y Monte Carlo (independiente por O). Contra dos seguidores distintos a mano, la regla de la cadena y Monte Carlo muestra a muestra; 9/10 mutaciones (la superviviente, equivalente).
