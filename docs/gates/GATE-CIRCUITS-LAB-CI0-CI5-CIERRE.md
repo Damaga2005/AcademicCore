@@ -1083,6 +1083,15 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Regresión de los cuatro cambios del 2026-11-09 (L4/L5 diodos con acoplos, `td=` del PWL, L14, L2/L4 pequeña señal).**
+
+- Orden: `python -m pytest -q -p no:cacheprovider -m "not external and not perf" -rfE <ficheros>`, local, los 594 ficheros `tests/test_*.py` menos `test_mathlab_ui.py` (593; ese, aparte, ver abajo), repartidos en 4 trozos (`split -n r/4`) a la vez, sobre `c583ed0`: **17083 pasan, 148 saltadas, 1 xfail, 1 fallo**.
+- El fallo, `test_circuits_twin_t_notch_mpmath.py::test_calc_notch_sobre_una_h_activa_reconoce_el_cero_y_el_q`, era una **fuga de precisión de una prueba mía** de la ronda L6 anterior: `test_circuits_pwl_repite.py` ponía `mp.mp.dps = 25` dentro de la prueba sin restaurarlo, y `twin_t` corría después con 25 cifras. Reproducido con los dos ficheros juntos (1 fallo) y resuelto con `mp.workdps` (0 fallos), en `97d7ada`. Repetición del trozo afectado con el arreglo: ver la línea siguiente.
+- Antes, en una primera pasada sobre `1bee21a` (abandonada a medias porque el código siguió avanzando): 42 fallos en `test_circuits_acoplos_sin_limites.py` dentro de su trozo, que no salían con el fichero solo. Causa: fijaba `mp.mp.dps = 60` solo al importarse y otro fichero recogido después la bajaba (reproducido con `test_mathlab_oraculo_calculadoras.py`, que fija 30). Arreglado con un fixture por prueba (`c583ed0`). Siguen **14 ficheros** de `tests/` que fijan `mp.dps` solo al importarse, sin fixture: el mismo riesgo según el orden; no se tocaron (varios son de otros Labs).
+- `test_mathlab_ui.py` (MathLab, UI): **violación de segmento intermitente**, en 2 de 5 ejecuciones (las dos con la máquina cargada), siempre en una recursión profunda de `mvexpr._comp` dentro de un hilo de Qt. Pasó en las otras 3, entre ellas 2 de 2 sobre `c583ed0` y 1 en `2776032`, anterior a esta ronda. Lo cambiado no toca MathLab ni la UI, pero eso no prueba que el defecto sea previo: no se investigó la causa.
+- `test_e01_explainable_expansion.py::test_e01_u03_logic_analyzer_transition_panel` agotó una vez su `waitUntil` de 20 s con la máquina cargada; solo, pasa.
+- CI no lanzado.
+
 **Cambio del motor (2026-11-09, L2/L4): pequeña señal con diodos y acoplos; amplitud ambigua rehusada.**
 
 - **Defecto corregido** (`fasores._multi_pequena_senal`): con no lineales, una fuente con frecuencia asignada y sin `ac`/`ac_mag`/`phase` daba **0 en silencio** a esa frecuencia (la pequeña señal sale de esas claves), mientras que sin no lineales la misma llamada toma el valor como amplitud. Ahora se rehúsa y se dice dónde va la amplitud; una fuente de valor 0 (p. ej. los amperímetros del equivalente por modos) vale 0 en los dos caminos y pasa.
