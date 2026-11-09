@@ -296,3 +296,97 @@ def test_monte_carlo_tolerancias_de_opamp_entradas():
     with pytest.raises(EntradaInvalida, match=r"\[0, 1\)"):
         ST.monte_carlo_tolerancias(seguidor(), "out", {"A0": F(1)}, WS, n=3, semilla=1,
                                    opamp=(F(100), F(10 ** 5)))
+
+
+# --- sexta tanda: sensibilidad exacta a A0, GBW y ω₂ --------------------------
+# Oráculos a mano. Seguidor: 1/H = 1 + 1/A0 + jω/GBW, así que S_A0 = H/A0 y
+# S_GBW = H·jω/GBW. Dos seguidores en cascada: H = k², k = A/(1 + A), y
+# ∂ln k/∂ln A = 1/(1 + A); con A = A0/((1 + sA0/G)(1 + s/ω₂)):
+# ∂ln A/∂ln A0 = 1/(1 + sA0/G), ∂ln A/∂ln G = (sA0/G)/(1 + sA0/G),
+# ∂ln A/∂ln ω₂ = (s/ω₂)/(1 + s/ω₂). H es de grado 2 en el parámetro: ejercita el
+# ajuste racional de grado n.
+
+def dos_seguidores():
+    c = Circuit("dos")
+    c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
+    c.add(Component("O1", "O", None, {"+": "in", "-": "m", "o": "m"}))
+    c.add(Component("O2", "O", None, {"+": "m", "-": "out", "o": "out"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "out", "2": "0"}))
+    return c
+
+
+def test_sensibilidad_a0_gbw_del_seguidor_a_mano():
+    a0, g = F(200), F(10 ** 5)
+    ws = (F(100), F(1000), F(20000))
+    r = ST.sensibilidad_tolerancias(seguidor(), "out", {"A0": F(1, 10), "GBW": F(1, 10)}, ws,
+                                    opamp=(a0, g))
+    for i, w in enumerate(ws):
+        jw = RC(F(0), w / g)
+        h = UNO / (UNO + _r(1 / a0) + jw)
+        assert r.nominal[i] == h
+        assert r.sensibilidades["A0"][i] == _r(1 / a0) * h           # igualdad exacta
+        assert r.sensibilidades["GBW"][i] == jw * h
+    assert any("grado ≤ 1" in n for n in r.comprobaciones)
+
+
+@pytest.mark.parametrize("clave", ["A0", "GBW", "POLO2"])
+def test_sensibilidad_de_dos_seguidores_grado_2_a_mano(clave):
+    a0, g, p2 = F(300), F(10 ** 5), F(4 * 10 ** 5)
+    ws = (F(1000), F(30000))
+    op = {"a0": a0, "gbw": g, "polo2": p2}
+    r = ST.sensibilidad_tolerancias(dos_seguidores(), "out", {clave: F(1, 20)}, ws, opamp=op)
+    assert set(r.sensibilidades) == {clave}
+    for i, w in enumerate(ws):
+        s = RC(F(0), w)
+        u = s * _r(a0 / g)
+        a = _r(a0) / ((UNO + u) * (UNO + s / _r(p2)))
+        dlk = UNO / (UNO + a)
+        dla = {"A0": UNO / (UNO + u), "GBW": u / (UNO + u),
+               "POLO2": (s / _r(p2)) / (UNO + s / _r(p2))}[clave]
+        assert r.sensibilidades[clave][i] == _r(2) * dlk * dla, (clave, w)   # exacta
+    assert any("grado ≤ 2" in n for n in r.comprobaciones)
+
+
+def test_peor_caso_con_a0_y_gbw_contra_las_esquinas_a_mano():
+    a0, g, t = F(200), F(10 ** 5), F(1, 10)
+    ws = (F(1000), F(20000))
+    r = ST.sensibilidad_tolerancias(seguidor(), "out", {"A0": t, "GBW": t}, ws,
+                                    opamp=(a0, g), exhaustivo=True)
+    assert any("50 cifras" in n for n in r.comprobaciones)          # GBW·(1 ± t)
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    for i, w in enumerate(ws):
+        dbs = []
+        for sa in (-1, 1):
+            for sg in (-1, 1):
+                h = UNO / (UNO + _r(1 / (a0 * (1 + sa * t))) + RC(F(0), w / (g * (1 + sg * t))))
+                with con_precision():                      # la resta, a 50 cifras
+                    dbs.append(+(ST._db(h) - ST._db(r.nominal[i])))
+        with con_precision():
+            assert abs(r.sube_db[i] - max(dbs)) < Decimal("1e-40")
+            assert abs(r.baja_db[i] - min(dbs)) < Decimal("1e-40")
+
+
+def test_sensibilidad_opamp_entradas():
+    with pytest.raises(EntradaInvalida, match="sin `opamp=`"):
+        ST.sensibilidad_tolerancias(seguidor(), "out", {"GBW": F(1, 10)}, WS)
+    with pytest.raises(EntradaInvalida, match="POLO2 sin polo2"):
+        ST.sensibilidad_tolerancias(seguidor(), "out", {"POLO2": F(1, 10)}, WS,
+                                    opamp=(F(100), F(10 ** 5)))
+    with pytest.raises(EntradaInvalida, match="no hay ajuste exacto"):
+        ST.sensibilidad_tolerancias(seguidor(), "out", {"GBW": F(1, 10)}, WS,
+                                    opamp=(F(100), F(3)))           # A0/GBW = 100/3
+
+
+def test_esquina_de_primer_orden_con_a0_y_gbw():
+    """Seguidor: Re S_A0 > 0 y Re S_GBW > 0, así que la esquina que sube |H| es
+    (A0·(1 + t), GBW·(1 + t)) y la que la baja, (1 − t, 1 − t)."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    a0, g, t = F(200), F(10 ** 5), F(1, 10)
+    ws = (F(1000), F(20000))
+    r = ST.sensibilidad_tolerancias(seguidor(), "out", {"A0": t, "GBW": t}, ws, opamp=(a0, g))
+    for i, w in enumerate(ws):
+        assert r.sensibilidades["A0"][i].re > 0 and r.sensibilidades["GBW"][i].re > 0
+        for s, dato in ((1, r.sube_db[i]), (-1, r.baja_db[i])):
+            h = UNO / (UNO + _r(1 / (a0 * (1 + s * t))) + RC(F(0), w / (g * (1 + s * t))))
+            with con_precision():
+                assert abs(dato - (ST._db(h) - ST._db(r.nominal[i]))) < Decimal("1e-40")

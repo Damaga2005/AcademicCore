@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: séptima tanda de límites (L14 sensibilidad exacta a A0/GBW/ω₂, L4 λ en tríodo con acoplos)
+
+- L14: `sensibilidad_tolerancias` admite `A0`, `GBW` y `POLO2` con `opamp=`: H racional de grado ≤ n en el parámetro, ajuste exacto con puntos de control (falla cerrado); contra uno y dos seguidores a mano; 8/8 mutaciones. Sigue sin tolerancias por op-amp.
+- L4: λ en tríodo con acoplos (MOSFET y JFET con RD) contra Radau; 3/3 mutaciones.
+- Regresión local completa sobre `cc64776` (605 ficheros, Qt offscreen): 17260 pasan, 148 saltadas, 1 xfail, 0 fallos. Lo añadido después, pasado aparte (síntesis y matriz: 107; acoplos MOSFET: 11). CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: sexta tanda de límites (L14 tolerancias de A0/GBW en Monte Carlo, L4 λ ≠ 0 con acoplos)
 
 - L14: `monte_carlo_tolerancias` admite tolerancias de `A0`, `GBW` y `POLO2` (mismo valor en todos los O por muestra); contra la CDF exacta del seguidor; 6/6 mutaciones. La sensibilidad exacta a A0/GBW no está.

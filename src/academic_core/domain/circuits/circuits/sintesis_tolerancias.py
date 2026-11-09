@@ -29,8 +29,9 @@ H(jω) si cada componente cae en `x·(1 ± t)` (su tolerancia de fabricación).
 
 Op-amps reales: `opamp=(A0, GBW)` o un dict con `a0`, `gbw`, `polo2`, `rin`, `rout`
 (macromodelo de `sintesis_opamp`).
-Fuera: tolerancias de las ganancias; saturación del op-amp; distribuciones que no
-sean la uniforme (normal truncada, etc.).
+Desde la quinta y sexta tanda: normal truncada en Monte Carlo y tolerancias de
+A0, GBW y ω₂ del op-amp (mismo valor en todos los O), exactas en la sensibilidad.
+Fuera: tolerancias por op-amp; saturación del op-amp; otras distribuciones.
 """
 
 from __future__ import annotations
@@ -140,6 +141,55 @@ def _resuelve3(m, v):
     return [m[i][n] / m[i][i] for i in range(n)]
 
 
+def _resuelve_n(m, v):
+    """Gauss exacto n×n sobre RationalComplex; None si es singular."""
+    n = len(v)
+    m = [list(f) + [b] for f, b in zip(m, v)]
+    for col in range(n):
+        piv = next((r for r in range(col, n) if not m[r][col].is_zero_exact()), None)
+        if piv is None:
+            return None
+        m[col], m[piv] = m[piv], m[col]
+        for r in range(n):
+            if r != col and not m[r][col].is_zero_exact():
+                f = m[r][col] / m[col][col]
+                m[r] = [a - f * b for a, b in zip(m[r], m[col])]
+    return [m[i][n] / m[i][i] for i in range(n)]
+
+
+def _ajuste_racional(xs, ys, grado_max: int):
+    """(p, q) con y = P(x)/Q(x), Q(0) = 1, del menor grado m ≤ grado_max que pasa
+    por **todos** los puntos (se ajusta con 2m + 1 y se comprueban los demás). Con
+    len(xs) ≥ 2·grado_max + 3 y una H racional de grado ≤ grado_max en x, el que pasa
+    es H: la diferencia tendría numerador de grado ≤ m + grado_max < len(xs)."""
+    uno = RationalComplex.one()
+    X = [RationalComplex(Fraction(x), Fraction(0)) for x in xs]
+
+    def pol(c, x):
+        r = RationalComplex(Fraction(0), Fraction(0))
+        for a in reversed(c):
+            r = r * x + a
+        return r
+    for m in range(grado_max + 1):
+        k = 2 * m + 1
+        filas, rhs = [], []
+        for x, y in zip(X[:k], ys[:k]):
+            pot = [uno]
+            for _ in range(m):
+                pot.append(pot[-1] * x)
+            filas.append(pot + [-(y * pot[j]) for j in range(1, m + 1)])
+            rhs.append(y)
+        sol = _resuelve_n(filas, rhs)
+        if sol is None:
+            continue
+        p, q = sol[:m + 1], [uno] + sol[m + 1:]
+        if all(not pol(q, x).is_zero_exact() and pol(p, x) == y * pol(q, x)
+               for x, y in zip(X, ys)):
+            return p, q
+    raise InvarianteRota(f"H no es racional de grado ≤ {grado_max} en el parámetro "
+                         f"({len(xs)} evaluaciones exactas)")
+
+
 def _ajusta_mobius(xs, ys):
     """(a, b, c, d) con y = (a + b·x)/(c + d·x) por tres puntos (c = 1; si no cabe, d = 1)."""
     uno = RationalComplex.one()
@@ -163,11 +213,39 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
     ``Fraction(1, 100)`` para ±1 %); la ref manda sobre el tipo. ``frecuencias``:
     ω en rad/s (convertibles a Fraction, > 0). ``opamp``: ``(A0, GBW)`` (GBW en
     rad/s o None) para analizar con cada O cambiado por el macromodelo de un polo
-    de `sintesis_opamp` (sus R y C internas no llevan tolerancia)."""
+    de `sintesis_opamp` (sus R y C internas no llevan tolerancia).
+
+    Desde la sexta tanda, con ``opamp``, ``tolerancias`` admite ``"A0"``, ``"GBW"`` y
+    ``"POLO2"`` (el mismo valor en todos los O: un lote). Con n op-amps, H es racional
+    de grado ≤ n en z = A0, 1/GBW o 1/ω₂ (cada O es una E de ganancia A(s), de
+    Möbius en z, que estampa con rango 1); se ajusta **exacta** en 2n + 3 valores
+    decimales de z (z₀·(1 + δ), δ en {0, ±t, ±t/2, …}: la C del polo sigue siendo
+    decimal) y S = ∂ln H/∂ln p sale de la derivada en z₀ (S_GBW = −S_z). La esquina
+    del peor caso de GBW y ω₂ (p·(1 ± t)) da una C no decimal: va a 50 cifras y se
+    dice."""
     notas_op, internos = [], set()
+    original = circuito
+    claves_op = {"A0": "a0", "GBW": "gbw", "POLO2": "polo2"}
+    tol_op = {claves_op[str(k).upper()]: Fraction(v) for k, v in tolerancias.items()
+              if str(k).upper() in claves_op and Fraction(v) != 0}
+    tolerancias = {k: v for k, v in tolerancias.items() if str(k).upper() not in claves_op}
+    op_nom = None
+    if tol_op:
+        if opamp is None:
+            raise EntradaInvalida("tolerancias de A0/GBW/POLO2 sin `opamp=`: no hay op-amp real")
+        op_nom = (dict(opamp) if isinstance(opamp, dict) else dict(zip(("a0", "gbw"), opamp)))
+        for k, v in tol_op.items():
+            if op_nom.get(k) is None:
+                raise EntradaInvalida(f"tolerancia de {k.upper()} sin {k} en `opamp`")
+            if not (0 <= v < 1):
+                raise EntradaInvalida("cada tolerancia en [0, 1)")
+        op_nom = {k: (Fraction(v) if v is not None else None) for k, v in op_nom.items()}
     if opamp is not None:
         from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
         circuito, ex, internos = aplica_opamp(circuito, opamp)
+        if tol_op and not ex:
+            raise EntradaInvalida("con la C nominal del polo redondeada (A0/GBW o 1/ω₂ no "
+                                  "decimales) no hay ajuste exacto en A0/GBW/POLO2")
         datos = (opamp if isinstance(opamp, dict)
                  else dict(zip(("a0", "gbw"), opamp)))
         notas_op.append("op-amps reales (" + ", ".join(f"{k} = {v}" for k, v in datos.items())
@@ -211,13 +289,55 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
         sens[ref] = tuple(lista)
     notas.append(f"sensibilidades exactas (Möbius por 3 evaluaciones y 2 de control) de {len(comps)} "
                  f"componentes en {len(ws)} frecuencias")
-    refs = list(comps)
+    if tol_op:
+        from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
+        n_op = sum(1 for c in original.components if c.type.upper() == "O")
+        for k, t in sorted(tol_op.items()):
+            deltas = [Fraction(0)]
+            j = 0
+            while len(deltas) < 2 * n_op + 3:
+                d = t / 2 ** j
+                deltas += [-d, d]
+                j += 1
+            hs = []
+            for d in deltas:
+                op = dict(op_nom)
+                # z = A0 (a0) o 1/p (gbw, polo2): z₀·(1 + δ)
+                op[k] = op_nom[k] * (1 + d) if k == "a0" else op_nom[k] / (1 + d)
+                circ, ex, _ = aplica_opamp(original, op)
+                if not ex:     # no debería: la C es decimal en esos puntos
+                    raise InvarianteRota(f"{k}: punto δ = {d} con la C redondeada")
+                hs.append(_h_en(circ, salida, {}, ws))
+            lista = []
+            for i in range(len(ws)):
+                p_, q_ = _ajuste_racional(deltas, [h[i] for h in hs], n_op)
+                if p_[0] != nominal[i]:
+                    raise InvarianteRota(f"{k}: el ajuste no da el nominal a ω = {ws[i]}")
+                sz = ((p_[1] / p_[0]) if len(p_) > 1 else RationalComplex(Fraction(0), Fraction(0))) \
+                    - (q_[1] if len(q_) > 1 else RationalComplex(Fraction(0), Fraction(0)))
+                lista.append(sz if k == "a0" else -sz)
+            sens[k.upper()] = tuple(lista)
+        notas.append(f"op-amps: S de {', '.join(k.upper() for k in sorted(tol_op))} exacta "
+                     f"(racional de grado ≤ {n_op} ajustada en {2 * n_op + 3} puntos decimales)")
+    refs = list(comps) + [k.upper() for k in sorted(tol_op)]
     sube, baja, cache = [], [], {}
+    redondeo = []
 
     def esquina(signos):
         if signos not in cache:
-            vals = {r: comps[r][0] * (1 + s * comps[r][1]) for r, s in zip(refs, signos)}
-            cache[signos] = _h_en(circuito, salida, vals, ws)
+            vals, op = {}, (dict(op_nom) if op_nom else None)
+            for r, s in zip(refs, signos):
+                if r in comps:
+                    vals[r] = comps[r][0] * (1 + s * comps[r][1])
+                else:
+                    op[r.lower()] = op_nom[r.lower()] * (1 + s * tol_op[r.lower()])
+            circ = circuito
+            if op is not None and op != op_nom:
+                from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
+                circ, ex, _ = aplica_opamp(original, op)
+                if not ex:
+                    redondeo.append(signos)
+            cache[signos] = _h_en(circ, salida, vals, ws)
         return cache[signos]
 
     from academic_core.domain.circuits.circuits.contrato import con_precision
@@ -235,9 +355,13 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
                 abajo = tuple(-s for s in arriba)
                 sube.append(_db(esquina(arriba)[i]) - h0)
                 baja.append(_db(esquina(abajo)[i]) - h0)
-    notas.append(("las 2^n esquinas, exactas" if exhaustivo else
-                  "esquina de primer orden por frecuencia (signo de Re S), evaluada exacta; no es "
+    notas.append(("las 2^n esquinas" + ("" if redondeo else ", exactas") if exhaustivo else
+                  "esquina de primer orden por frecuencia (signo de Re S), evaluada"
+                  + ("" if redondeo else " exacta") + "; no es "
                   "siempre la peor de las 2^n") + f": {len(cache)} MNA")
+    if redondeo:
+        notas.append(f"{len(redondeo)} esquina(s) con GBW o ω₂ en p·(1 ± t): la C del polo no es "
+                     "decimal y va a 50 cifras (no exacta)")
     return Tolerancias(ws, nominal, sens, tuple(sube), tuple(baja), exhaustivo, len(cache), notas)
 
 
