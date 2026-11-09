@@ -368,6 +368,13 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
     traza = Traza() if traza is None else traza
     originales, estado_original = list(tramos), estado
+    from academic_core.domain.circuits.circuits.transitorio_numerico import (
+        hay_transistores, solve_transitorio_numerico,
+    )
+    if hay_transistores(tramos):
+        # 2026-11-09 (L5): Q/M/J no tienen modelo lineal a tramos; antes se
+        # paraba en la Rth del almacenador. Ahora, numérico y rotulado
+        return solve_transitorio_numerico(originales, ref, estado_original, traza)
     from academic_core.domain.circuits.circuits.transitorio_ondas import (
         a_tramos, hay_ondas,
     )
