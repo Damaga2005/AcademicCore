@@ -4,7 +4,7 @@
 
 - L14: `monte_carlo_tolerancias` admite tolerancias de `A0`, `GBW` y `POLO2` (mismo valor en todos los O por muestra); contra la CDF exacta del seguidor; 6/6 mutaciones. La sensibilidad exacta a A0/GBW no está.
 - L4: transitorio de MOSFET y JFET con acoplos y λ ≠ 0 contra Radau de scipy (EDO de las mallas); mutaciones 3/3 (quitar el factor (1 + λ·v_DS) de la saturación del MOSFET o del JFET, y λ·1,01·v_DS: la prueba falla en los tres).
-- Regresión: REGRESION. CI no ejecutada.
+- Regresión local de los 36 ficheros afectados: 1085 pasan, 6 saltadas, 0 fallos (un fichero de UI necesitó `QT_QPA_PLATFORM=offscreen`: sin pantalla aborta al crear la QApplication). No la suite entera. CI no ejecutada.
 
 ## 2026-11-09 - Circuitos CI-2: quinta tanda de límites (L7 Laplace con acoplos, L14 op-amp con dos polos, Rin/Rout y Monte Carlo normal)
 

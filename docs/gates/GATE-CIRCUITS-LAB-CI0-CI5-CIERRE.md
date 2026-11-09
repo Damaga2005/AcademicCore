@@ -1087,7 +1087,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 
 * `monte_carlo_tolerancias(..., {"A0": t, "GBW": t, "POLO2": t}, opamp=...)`: contra la CDF exacta del seguidor por `mp.quad`; 6/6 mutaciones. La sensibilidad exacta a A0/GBW sigue fuera (ver L14).
 * λ ≠ 0 en el transitorio del MOSFET y del JFET con acoplos contra Radau (`tests/test_circuits_acoplos_mosfet.py`, 2 pruebas, 141 s); mutaciones 3/3 (quitar el factor (1 + λ·v_DS) de la saturación del MOSFET o del JFET, y λ·1,01·v_DS: la prueba falla en los tres).
-* Regresión: REGRESION.
+* Regresión local (no CI), sobre `027db43`: los 36 ficheros de `tests/` que usan `sintesis`, `acoplos`, `mosfet` o `jfet`, `python -m pytest -p no:cacheprovider -m "not external and not perf"` en 4 bloques: **1085 pasan, 6 saltadas, 0 fallos**. Un bloque abortó (código 134) al crear la `QApplication` de pytest-qt sin pantalla; sus 9 ficheros se repitieron uno a uno: 8 pasan tal cual y `test_circuits_ci4_lib_asistente.py` aborta igual sin pantalla y pasa (42) con `QT_QPA_PLATFORM=offscreen` (`test_circuits_ci5_traduccion_real.py` no tiene pruebas seleccionadas con esos marcadores). La suite entera no se ha repetido tras esta tanda.
 
 **Cambios del motor (2026-11-09, quinta tanda): Laplace con bobinas acopladas (L7), segundo polo, Rin y Rout del op-amp y Monte Carlo normal truncado (L14).**
 
