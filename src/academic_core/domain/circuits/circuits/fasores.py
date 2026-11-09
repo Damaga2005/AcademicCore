@@ -368,6 +368,9 @@ def _multi_pequena_senal(circuito: Circuit, frecuencias: dict, amplitud: str,
     hz = parse_quantity("1 Hz").dimension
     mapa = {k.upper(): v for k, v in frecuencias.items()}
     fuentes = [c for c in circuito.components if c.type.upper() in ("V", "I")]
+    from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
+    for c in fuentes:
+        comprueba_claves_fuente(c)   # antes de leer `ac`/`ac_mag`: una errata, por su nombre
     grupos: dict = {}
     for c in fuentes:
         if c.ref.upper() not in mapa:

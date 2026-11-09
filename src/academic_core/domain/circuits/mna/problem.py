@@ -101,10 +101,12 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
     if not circuit.components:
         raise InvalidCircuitError(f"circuit {circuit.name!r} has no components")
     seen_refs: set[str] = set()
+    from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
     for c in circuit.components:
         if c.ref.upper() in seen_refs:
             raise InvalidCircuitError(f"duplicate reference: {c.ref}")
         seen_refs.add(c.ref.upper())
+        comprueba_claves_fuente(c)   # 2026-11-09: antes una clave mal escrita se ignoraba
         if c.type.upper() == "D":
             if c.value is not None:
                 raise InvalidCircuitError(

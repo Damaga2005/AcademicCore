@@ -571,6 +571,7 @@ def solve_small_signal_ac(
             diagnostics=("circuit has no components",),
         )
 
+    from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
     for c in circuit.components:
         t = c.type.upper()
         if t not in SUPPORTED_TYPES:
@@ -578,6 +579,10 @@ def solve_small_signal_ac(
                 status=ACStatus.UNSUPPORTED,
                 diagnostics=(f"{c.ref}: type {c.type!r} is outside the small-signal AC domain",),
             )
+        try:
+            comprueba_claves_fuente(c)   # 2026-11-09: `ac_magnitude` daba 0 V en silencio
+        except InvalidCircuitError as exc:
+            return SmallSignalACResult(status=ACStatus.INVALID, diagnostics=(str(exc),))
 
     try:
         ground = reference_net(circuit.nets)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: transistores con acoplos, claves de fuente, series E, línea (L4, L14, L15)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L6, L14, L15). Sin CI.
+
+- `solve_rps_acoplada` a una ω con D/Q/M/J (pequeña señal); `solve_transient_acoplado` (numérico) para transistores con acoplos. Contra Ebers-Moll, MNA y RK4 propios.
+- Una clave desconocida en una fuente V/I se rehúsa en todos los motores, con la sugerencia de la parecida.
+- `sintesis.normaliza`/`valor_e`: series E6, E12, E24 con la H(s) recalculada exacta y el desvío.
+- `circuits/linea.py`: R = L/(γS), momentos, sección por caída (IEC 60228) y la línea como red en escalera. Sin tablas del REBT.
+- Resonancia: no se quitó (análisis en el gate). Violación de segmento de `test_mathlab_ui.py`: investigada, no reproducida a voluntad; hipótesis y remedio propuesto en el gate, sin aplicar.
+- **No verificado**: MOSFET/JFET con acoplos, E48/E96/E192, criterios térmico y de cortocircuito, la UI y la CI.
+
 ## 2026-11-09 - Regresión de los cambios del día (L4/L5, `td=`, L14, L2/L4)
 
 - Regresión local completa (593 de los 594 ficheros: todos menos `test_mathlab_ui.py`, en 4 trozos): 17083 pasan, 148 saltadas, 1 xfail, 1 fallo. El fallo era una fuga de precisión de mpmath en `test_circuits_pwl_repite.py` (de la ronda L6), arreglada después; el trozo afectado, repetido con el arreglo: 5116 pasan, 0 fallos.

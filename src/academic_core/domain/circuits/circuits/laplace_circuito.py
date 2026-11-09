@@ -457,7 +457,9 @@ def _mna_en_s(circuito: Circuit, iniciales: dict, escalon: bool = True):
     convenio de la transformada unilateral para `t ≥ 0`; con `False` entran como
     `V₀` (la fuente ya estaba puesta y la respuesta es la libre).
     """
+    from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
     for c in circuito.components:
+        comprueba_claves_fuente(c)   # 2026-11-09: antes una clave mal escrita se ignoraba
         if c.type.upper() not in TIPOS + TIPOS_DEPENDIENTES:
             raise UnsupportedElementError(
                 f"{c.ref}: el transformado de Laplace cubre R, L, C, V, I, las "
