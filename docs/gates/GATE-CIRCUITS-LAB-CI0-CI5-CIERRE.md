@@ -1086,7 +1086,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 **Cambios del motor (2026-11-09, novena tanda): series E48, E96 y E192 (L14).**
 
 * `sintesis.SERIES_E` y `valor_e`/`normaliza` con E48, E96 y E192; `filtros.valores_serie("E192")`. Fuente de contraste: secundaria (Wikipedia), no la norma. `tests/test_circuits_sintesis_series_e.py` (las búsquedas exhaustivas y la comprobación de valores normalizados, extendidas a las tres series; 4 pruebas nuevas); 7/7 mutaciones.
-* Regresión local (no CI) de los 34 ficheros que usan `filtros` o la síntesis: en curso (resultado pendiente al hacer este commit).
+* Regresión local (no CI) con el código de `8ef0235`: los 34 ficheros de `tests/` que usan `filtros` o la síntesis (incluidos los CI-9), `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -m "not external and not perf"` en 4 bloques con junit: **1009 pasan, 0 fallos, 0 errores, 0 saltadas** (37 deseleccionadas por los marcadores). La suite entera no se repitió tras esta tanda.
 * Sin cambiar: L6, L2, diodos en Laplace, saturación/slew rate del op-amp, deriva térmica, la norma IEC 60063 misma, tablas normativas (L15).
 
 **Cambios del motor (2026-11-09, octava tanda): op-amps distintos, tolerancias por op-amp y offset de DC (L14).**
