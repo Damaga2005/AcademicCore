@@ -233,3 +233,66 @@ def test_opamp_dict_en_tolerancias_y_entradas_invalidas():
         SO.aplica_opamp(seguidor(), {"a0": F(10), "slew": F(1)})
     c, ex, _ = SO.con_opamp_real(seguidor(), F(10), F(100), polo2=F(3))
     assert not ex                                         # 1/3 F no es decimal finito
+
+
+# --- sexta tanda (2026-11-09): Monte Carlo con tolerancias de A0 y GBW --------
+# Oráculo (seguidor, sin Rin/Rout): 1/H = 1 + 1/A0 + jω/GBW, así que
+# |1/H|² = (1 + 1/A0)² + (ω/GBW)² y ΔdB(A0, GBW) es creciente en los dos. Con
+# A0 = a(1 + t_a·u), GBW = g(1 + t_g·v), u y v uniformes en [−1, 1]:
+# P(ΔdB ≤ d) = ∫ P_u(u ≤ u*(v)) dv/2 por mp.quad (u* despejado a mano).
+
+def _p_seguidor(d, w, a, g, ta, tg):
+    import mpmath as mp
+    with mp.workdps(40):
+        h0 = (1 + 1 / a) ** 2 + (w / g) ** 2          # |1/H0|²
+        y = h0 / mp.power(10, d / 10)                 # |1/H|² en la frontera
+
+        def pu(v):
+            gg = g * (1 + tg * v)
+            r = y - (w / gg) ** 2
+            if r <= 1:
+                return mp.mpf(1)      # (1 + 1/A0)² > 1 ≥ r: |1/H|² > y, ΔdB < d siempre
+            aa = 1 / (mp.sqrt(r) - 1)                 # ΔdB ≤ d ⇔ A0 ≤ aa
+            u = (aa / a - 1) / ta
+            return min(mp.mpf(1), max(mp.mpf(0), (u + 1) / 2))
+        return mp.quad(pu, [-1, 1]) / 2 if tg else pu(mp.mpf(0))
+
+
+def test_monte_carlo_tolerancia_de_a0_y_gbw_en_el_seguidor():
+    import mpmath as mp
+    a0, gbw = F(200), F(10 ** 5)
+    ws = (F(1000), F(20000))
+    tol = {"A0": F(1, 2), "GBW": F(3, 10)}
+    mc = ST.monte_carlo_tolerancias(seguidor(), "out", tol, ws, n=1200, semilla=4,
+                                    alfa=F(1, 10 ** 6), opamp=(a0, gbw))
+    eps = mp.mpf(str(mc.epsilon))
+    peor = mp.mpf(0)
+    for i, w in enumerate(ws):
+        for p in (F(1, 10), F(1, 3), F(1, 2), F(2, 3), F(9, 10)):
+            d = mc.cuantil(i, p)
+            for dd in (d, d - Decimal("1e-4"), d + Decimal("1e-4")):
+                real = _p_seguidor(mp.mpf(str(dd)), mp.mpf(int(w)), mp.mpf(200),
+                                   mp.mpf(10 ** 5), mp.mpf("0.5"), mp.mpf("0.3"))
+                c = mc.cdf(i, dd)
+                emp = mp.mpf(c.numerator) / c.denominator
+                peor = max(peor, abs(emp - real))
+                assert abs(emp - real) <= eps + mp.mpf("1e-5"), (w, dd, emp, real)
+    assert peor < eps / 2
+    nota = next(n for n in mc.comprobaciones if "mismo valor en todos los O" in n)
+    assert " 0 muestra(s)" not in nota          # GBW·(1 + t·k): A0/GBW casi nunca es decimal
+    # discrimina: sin la tolerancia de GBW la distribución a 20000 rad/s es otra
+    solo = ST.monte_carlo_tolerancias(seguidor(), "out", {"A0": F(1, 2)}, ws, n=1200,
+                                      semilla=4, opamp=(a0, gbw))
+    assert max(solo.muestras_db[1]) - min(solo.muestras_db[1]) < \
+        max(mc.muestras_db[1]) - min(mc.muestras_db[1])
+
+
+def test_monte_carlo_tolerancias_de_opamp_entradas():
+    with pytest.raises(EntradaInvalida, match="sin `opamp=`"):
+        ST.monte_carlo_tolerancias(seguidor(), "out", {"A0": F(1, 10)}, WS, n=3, semilla=1)
+    with pytest.raises(EntradaInvalida, match="POLO2 sin polo2"):
+        ST.monte_carlo_tolerancias(seguidor(), "out", {"POLO2": F(1, 10)}, WS, n=3, semilla=1,
+                                   opamp=(F(100), F(10 ** 5)))
+    with pytest.raises(EntradaInvalida, match=r"\[0, 1\)"):
+        ST.monte_carlo_tolerancias(seguidor(), "out", {"A0": F(1)}, WS, n=3, semilla=1,
+                                   opamp=(F(100), F(10 ** 5)))

@@ -282,7 +282,13 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
     ``distribucion``: ``"uniforme"`` en [−t, t] o (quinta tanda) ``"normal"``
     truncada a ±t con σ = t/3 (`random.gauss` con rechazo fuera de ±3σ). En las dos,
     la desviación relativa va en una rejilla de 10⁻⁶·t (la normal se redondea a
-    ella). La banda DKW/Hoeffding vale para cualquier distribución de muestreo."""
+    ella). La banda DKW/Hoeffding vale para cualquier distribución de muestreo.
+
+    Con ``opamp`` (sexta tanda), ``tolerancias`` admite también ``"A0"``, ``"GBW"`` y
+    ``"POLO2"``: cada muestra saca un valor de cada uno (la misma distribución) y lo
+    pone **en todos los O a la vez** (un mismo lote; no hay tolerancias por
+    op-amp). Si A0/GBW o 1/ω₂ de una muestra no es decimal finito, su C va a 50
+    cifras: se cuenta en ``comprobaciones``."""
     import random
     from academic_core.domain.circuits.circuits.contrato import con_precision
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
@@ -294,8 +300,25 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
         raise EntradaInvalida("α en (0, 1)")
     if distribucion not in ("uniforme", "normal"):
         raise EntradaInvalida(f"distribución {distribucion!r}: «uniforme» o «normal»")
+    claves_op = {"A0": "a0", "GBW": "gbw", "POLO2": "polo2"}
+    tol_op = {claves_op[str(k).upper()]: Fraction(v) for k, v in tolerancias.items()
+              if str(k).upper() in claves_op}
+    tolerancias = {k: v for k, v in tolerancias.items() if str(k).upper() not in claves_op}
+    op_nom = None
+    if tol_op:
+        if opamp is None:
+            raise EntradaInvalida("tolerancias de A0/GBW/POLO2 sin `opamp=`: no hay op-amp real")
+        op_nom = (dict(opamp) if isinstance(opamp, dict)
+                  else dict(zip(("a0", "gbw"), opamp)))
+        for k, v in tol_op.items():
+            if op_nom.get(k) is None:
+                raise EntradaInvalida(f"tolerancia de {k.upper()} sin {k} en `opamp`")
+            if not (0 <= v < 1):
+                raise EntradaInvalida("cada tolerancia en [0, 1)")
+        op_nom = {k: Fraction(v) if v is not None else None for k, v in op_nom.items()}
     base = sensibilidad_tolerancias(circuito, salida, tolerancias, frecuencias, opamp=opamp)
     ws, nominal = base.frecuencias, base.nominal
+    original = circuito
     if opamp is not None:
         from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
         circuito, _ex, _int = aplica_opamp(circuito, opamp)
@@ -318,10 +341,18 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
             z = rng.gauss(0.0, 1.0)
             if -3.0 <= z <= 3.0:
                 return round(z * K / 3)
+    redondeadas = 0
     for _ in range(n):
         vals = {r: x * (1 + t * Fraction(paso(), K))
                 for r, (x, t) in sorted(comps.items())}
-        hs = _h_en(circuito, salida, vals, ws)
+        circ = circuito
+        if tol_op:
+            op = dict(op_nom)
+            for k, tk in sorted(tol_op.items()):
+                op[k] = op_nom[k] * (1 + tk * Fraction(paso(), K))
+            circ, ex, _ = aplica_opamp(original, op)
+            redondeadas += not ex
+        hs = _h_en(circ, salida, vals, ws)
         with con_precision():
             for i, h in enumerate(hs):
                 filas[i].append(+(_db(h) - h0[i]))
@@ -330,7 +361,11 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
         eps = +((2 / a).ln() / (2 * n)).sqrt()
     forma = "uniformes" if distribucion == "uniforme" else "normales truncadas a ±3σ (σ = t/3)"
     notas = [f"Monte Carlo: {n} muestras {forma} (rejilla 10⁻⁶ de la tolerancia, semilla "
-             f"{semilla}) de {len(comps)} componentes; H exacta por muestra",
+             f"{semilla}) de {len(comps)} componentes; H exacta por muestra"
+             + (" (salvo la C redondeada de abajo)" if tol_op else ""),
+             *([f"op-amps: tolerancia de {', '.join(k.upper() for k in sorted(tol_op))} con el "
+                f"mismo valor en todos los O por muestra; {redondeadas} muestra(s) con la C de "
+                f"algún polo a 50 cifras"] if tol_op else []),
              f"estadístico, no una cota: con probabilidad ≥ 1 − {alfa}, CDF y rendimiento a "
              f"≤ ε = {eps:.6g} de los empíricos (DKW-Massart, Hoeffding)"]
     return MonteCarlo(ws, n, semilla, alfa, eps, tuple(tuple(f) for f in filas), notas)
