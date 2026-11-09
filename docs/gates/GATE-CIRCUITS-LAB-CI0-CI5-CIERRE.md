@@ -1086,7 +1086,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 **Cambios del motor (2026-11-09, duodécima tanda): diodos de estado fijo en Laplace (L7) y saturación con segundo polo y Rin (L14).**
 
 * `laplace_circuito.resolver_laplace_con_diodos`; `con_limites(..., polo2=, rin=)`. Pruebas: `tests/test_circuits_laplace_diodos.py` (7) y 4 nuevas en `tests/test_circuits_opamp_limites.py` (una `slow`); mutaciones 6/6 y 5/5.
-* Regresión local (no CI) de los 27 ficheros afectados: en curso (pendiente al hacer este commit).
+* Regresión local (no CI): los 27 ficheros de `tests/` que usan `laplace_circuito`, `resolver_laplace`, `tension_en_s` o la síntesis, más `test_eng_security.py`, `test_architecture.py` y la matriz trazable, `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -m "not external and not perf"` (con las `slow`) en 4 bloques con junit: **635 pasan, 0 fallos, 0 errores, 0 saltadas**. La suite entera no se repitió.
 * Sin cambiar: L6, L2, diodos que cambian de estado en Laplace (por diseño: no hay una V(s)), recuperación de saturación con retardo, deriva térmica, la norma IEC 60063 misma, tablas normativas (L15).
 
 **Cambios del motor (2026-11-09, undécima tanda): Rout con saturación y varios op-amps con límites en el tiempo (L14).**
