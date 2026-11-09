@@ -296,8 +296,34 @@ def test_t_origin_del_integrador_contra_la_cola_de_una_sola_corrida():
     # sin t_origin (la rampa desde 0 otra vez) sale otra cosa: el oráculo lo separa
     r3 = solve_transient(red(r1.node_trajectories["x"][-1]), TransientConfig(tstop=D("0.001"), **cfg))
     assert abs(mp.mpf(str(r3.node_trajectories["x"][-1])) - ref) > mp.mpf("0.5")
+    # el estado en t = 0 del integrador usa la onda en t_origin: v_in = PWL(1 ms) = 2 V
+    assert r2.node_trajectories["in"][0] == 2
     with pytest.raises(InvalidCircuitError, match="t_origin"):
         TransientConfig(tstop=D(1), t_origin=D(-1), **cfg)
+
+
+def test_t_origin_en_una_fuente_de_corriente():
+    """Lo mismo con una I con PWL (rampa de 0 a 4 mA en 2 ms) sobre R ‖ C: forma cerrada
+    v = R·a·(t − τ + τ·e^{−t/τ}), a = 2 A/s, τ = 1 ms; la segunda mitad con
+    t_origin = 1 ms y v(1 ms) como ic, y el primer punto con i = 2 mA ya (v_R inicial)."""
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
+    def red(ic):
+        c = Circuit("ri")
+        c.add(Component("I1", "I", q("0 A"), {"+": "x", "-": "0"},
+                        {"wave": {"type": "pwl", "points": ((D(0), q("0 A")), (D("0.002"), q("4 mA")))}}))
+        c.add(Component("R1", "R", q("1 kohm"), {"1": "x", "2": "0"}))
+        c.add(Component("C1", "C", q("1 uF"), {"1": "x", "2": "0"}, {"ic": q(f"{ic} V")}))
+        return c
+    cfg = dict(method="TR", h_init=D("1e-7"), h_min=D("1e-15"), h_max=D("2e-5"),
+               reltol=D("1e-6"), abstol=D("1e-9"))
+    with mp.workdps(30):
+        def v(t):
+            return 1000 * 2 * (t - mp.mpf("0.001") + mp.mpf("0.001") * mp.exp(-t / mp.mpf("0.001")))
+        v1, v2 = v(mp.mpf("0.001")), v(mp.mpf("0.002"))
+    r2 = solve_transient(red(mp.nstr(v1, 25)), TransientConfig(tstop=D("0.001"), t_origin=D("0.001"), **cfg))
+    assert abs(mp.mpf(str(r2.node_trajectories["x"][-1])) - v2) < mp.mpf("1e-5")
+    r3 = solve_transient(red(mp.nstr(v1, 25)), TransientConfig(tstop=D("0.001"), **cfg))
+    assert abs(mp.mpf(str(r3.node_trajectories["x"][-1])) - v2) > mp.mpf("0.5")
 
 
 def _njf():
