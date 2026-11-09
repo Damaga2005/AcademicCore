@@ -15,8 +15,18 @@ Oráculo **a mano** (no usa el motor):
   i1 = g_m·v_g; el secundario: −R·i2 = jωL2·i2 + jωM·i1 → i2 = −jωM·i1/(R + jωL2),
   v_o = −R·i2 y v_d = −(jωL1·i1 + jωM·i2) (vdd es masa en alterna).
 
-No cubre: JFET con acoplos (mismo camino, sin probar); el transitorio del MOSFET
-con acoplos (el del BJT sí está, en `test_circuits_acoplos_transistores.py`).
+Desde el 2026-11-09 también:
+
+* el **JFET** N (Idss = 4 mA, Vp = 2 V, λ = 0) con la puerta a −1 V en la misma red:
+  I_D = Idss·(1 + V_GS/Vp)² = 1 mA y g_m = 2·Idss/Vp·(1 + V_GS/Vp) = 2 mS, mismas
+  mallas a mano;
+* el **transitorio del MOSFET con acoplos** (`solve_transient_acoplado`, numérico):
+  con v_G = 3 + 0,5·sin(ωt) el NMOS sigue en saturación y, con λ = 0, i1(t) = i_D(t)
+  = Kp/2·(2 + 0,5·sin ωt)² **exacta** (no depende de v_d); el secundario cumple
+  L2·i2' + R·i2 = −M·i1' con i2(0) = 0, integrada con `mpmath.odefun` (Taylor, otro
+  integrador), y v_o = −R·i2.
+
+No cubre: el transitorio del JFET con acoplos (mismo camino, sin probar); λ ≠ 0.
 """
 
 from __future__ import annotations
@@ -74,3 +84,66 @@ def test_mosfet_con_acoplo_en_alterna_a_mano(w):
         z = o.corrientes["L2"]
         assert abs(mp.mpc(str(z.re), str(z.im)) - i2) < mp.mpf("1e-14") * abs(i2)
         assert not o.exacto
+
+
+def red_jfet(ac=None):
+    c = red(ac)
+    c2 = Circuit("jk")
+    for comp in c.components:
+        if comp.ref == "M1":
+            comp = Component("J1", "J", None, {"D": "d", "G": "g", "S": "0"}, {
+                "polarity": "NCHAN", "Idss": q("4 mA"), "Vp": q("2 V"),
+                "Lambda": Quantity(D(0), Unit("1/V", "V", "", LAM_DIM, D(1)))})
+        elif comp.ref == "V2":
+            comp = Component("V2", "V", q("-1 V"), {"+": "g", "-": "0"}, ac or {})
+        c2.add(comp)
+    return c2
+
+
+def test_jfet_con_acoplo_en_dc_a_mano():
+    dc = A.solve_dc_acoplada(red_jfet(), MUT)
+    assert dc.tension("d") == 12 and dc.tension("o") == 0
+    assert abs(D(str(dc.corriente("L1"))) - D("0.001")) < D("1e-14")
+
+
+@pytest.mark.parametrize("w", [F(1000), F(100000)])
+def test_jfet_con_acoplo_en_alterna_a_mano(w):
+    with mp.workdps(40):
+        om, j = mp.mpf(w.numerator) / w.denominator, mp.mpc(0, 1)
+        l1, l2, m, r = mp.mpf("1e-3"), mp.mpf("1e-2"), mp.mpf("2e-3"), mp.mpf(1000)
+        i1 = mp.mpf("0.002") * mp.mpf("0.001")
+        i2 = -j * om * m * i1 / (r + j * om * l2)
+        esperado = {"o": -r * i2, "d": -(j * om * l1 * i1 + j * om * m * i2)}
+        o = A.solve_rps_acoplada(red_jfet({"ac_mag": q("1 mV")}), w, MUT)
+        for nudo, ref in esperado.items():
+            z = o.tensiones[nudo]
+            got = mp.mpc(str(z.re), str(z.im))
+            assert abs(got - ref) < mp.mpf("1e-14") * abs(ref), (nudo, got, ref)
+
+
+def test_mosfet_con_acoplo_en_transitorio_contra_odefun():
+    from academic_core.domain.circuits.mna.transient import TransientConfig
+    onda = {"type": "sine", "vo": q("3 V"), "va": q("0.5 V"), "freq": D(1000), "td": D(0)}
+    cfg = TransientConfig(method="TR", tstop=D("0.0005"), h_init=D("1e-8"), h_min=D("1e-14"),
+                          h_max=D("1e-6"), reltol=D("1e-8"), abstol=D("1e-13"))
+    s = A.solve_transient_acoplado(red({"wave": onda}), MUT, cfg)
+    ts = [mp.mpf(str(t)) for t in s.tiempos]
+    vo, i1s = s.tension("o"), s.corriente("L1")
+    with mp.workdps(20):
+        om = 2 * mp.pi * 1000
+        l2, m, r = mp.mpf("1e-2"), mp.mpf("2e-3"), mp.mpf(1000)
+
+        def i_d(t):
+            return mp.mpf("0.001") * (2 + mp.mpf("0.5") * mp.sin(om * t)) ** 2
+
+        def i_d_p(t):
+            return mp.mpf("0.001") * om * mp.cos(om * t) * (2 + mp.mpf("0.5") * mp.sin(om * t))
+        i2 = mp.odefun(lambda t, y: (-r * y - m * i_d_p(t)) / l2, 0, mp.mpf(0))
+        pico_v = r * m * mp.mpf("0.001") * om * mp.mpf("2.5") / r      # ~ M·max|i1'|
+        for k in range(10, len(ts), max(1, len(ts) // 40)):
+            t = ts[k]
+            assert abs(mp.mpf(str(i1s[k])) - i_d(t)) < mp.mpf("1e-10"), (t, i1s[k], i_d(t))
+            ref = -r * i2(t)
+            assert abs(mp.mpf(str(vo[k])) - ref) < mp.mpf("1e-5") * pico_v, (t, vo[k], ref)
+    # el NMOS no sale de saturación: v_d ≥ V_ov = 2,5 V en todo el recorrido
+    assert min(s.tension("d")) > D("2.5")

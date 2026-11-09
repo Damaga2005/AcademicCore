@@ -19,9 +19,12 @@ C (su tensión pin 1 − pin 2) y de cada L (su corriente):
   y en `error_estimado`. Si supera `tolerancia` (por defecto 10⁻⁴ relativo al
   estado), se rehúsa (falla cerrado).
 
-Fuera (con motivo): una onda (`wave`) en un tramo que no empieza en t = 0 (el
-integrador cuenta el tiempo desde el principio de cada tramo); un almacenador que
-aparece en un tramo sin estar en el anterior; un tramo sin final sin `horizonte`.
+Las ondas (`wave`) van en **tiempo absoluto**, como en el camino exacto: un tramo
+que empieza en t₀ integra desde 0 con `TransientConfig.t_origin = t₀` (la fuente
+vale s(t + t₀); desde el 2026-11-09, antes se rehusaba).
+
+Fuera (con motivo): un almacenador que aparece en un tramo sin estar en el
+anterior (sin su estado); un tramo sin final sin `horizonte`.
 
 No cubre: la precisión más allá de lo que da el integrador (reltol/abstol del
 `TransientConfig`); los cambios de estado dentro de un paso los resuelve el Newton,
@@ -235,12 +238,9 @@ def solve_transitorio_numerico(tramos, ref: str, estado, traza: Traza | None = N
                 f"el tramo {k} añade {', '.join(nuevos)}, que no estaba antes: sin su estado")
         if ref.upper() not in alm:
             raise EntradaInvalida(f"el tramo {k} quita {ref}")
-        if t_ini != 0 and any("wave" in (c.parameters or {}) for c in tramo.circuito.components):
-            raise EntradaInvalida(
-                f"el tramo {k} empieza en t = {t_ini} y lleva una onda: el integrador cuenta el "
-                f"tiempo desde el principio del tramo (da la onda en un tramo desde t = 0)")
         dur = t_fin - t_ini
         cfg = replace(config, tstop=dur) if config is not None else _config_por_defecto(dur)
+        cfg = replace(cfg, t_origin=t_ini)          # las ondas, en tiempo absoluto
         circ = _con_ic(tramo.circuito, {r: estado_k[r] for r in alm})
         r1 = _corre(circ, cfg)
         r2 = _corre(circ, replace(cfg, h_max=cfg.h_max / 2,

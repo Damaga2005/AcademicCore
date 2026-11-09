@@ -167,6 +167,9 @@ class TransientConfig:
     reltol: Decimal  # LTE relative tolerance, > 0
     abstol: Decimal  # LTE absolute tolerance, >= 0
     adaptive: bool = True
+    # Instante absoluto del t = 0 del integrador, solo para las ondas (`wave`):
+    # la fuente vale s(t + t_origin). Los tiempos del resultado siguen desde 0.
+    t_origin: Decimal = Decimal(0)
 
     def __post_init__(self):
         if not isinstance(self.method, str) or \
@@ -199,6 +202,9 @@ class TransientConfig:
             raise InvalidCircuitError("transient abstol must be >= 0")
         if not isinstance(self.adaptive, bool):
             raise InvalidCircuitError("transient adaptive must be a bool")
+        if isinstance(self.t_origin, bool) or not isinstance(self.t_origin, Decimal) \
+                or not self.t_origin.is_finite() or self.t_origin < 0:
+            raise InvalidCircuitError("transient t_origin must be a finite Decimal >= 0")
 
 
 @dataclass(frozen=True)
@@ -583,8 +589,10 @@ class _TransientSystem:
                  bjts: dict[str, BJTParams],
                  mosfets: dict[str, MOSParams],
                  jfets: dict[str, JFETParams],
-                 waves: dict[str, dict | None]) -> None:
+                 waves: dict[str, dict | None],
+                 t_origin: Decimal = Decimal(0)) -> None:
         self.problem = problem
+        self.t_origin = t_origin
         self.ctx = make_context()
         self.n = problem.size
         self.n_nodes = len(problem.nodes)
@@ -789,14 +797,14 @@ class _TransientSystem:
                 spec = self.waves.get(ref)
                 if spec is None:
                     continue
-                s = _wave_value(spec, self.v_wave_dc[ref], t, ctx)
+                s = _wave_value(spec, self.v_wave_dc[ref], ctx.add(t, self.t_origin), ctx)
                 acc[row] = ctx.add(acc[row],
                                    ctx.subtract(self.v_wave_dc[ref], s))
             for ref, (ip, im) in self.i_wave_nets.items():
                 spec = self.waves.get(ref)
                 if spec is None:
                     continue
-                s = _wave_value(spec, self.i_wave_dc[ref], t, ctx)
+                s = _wave_value(spec, self.i_wave_dc[ref], ctx.add(t, self.t_origin), ctx)
                 delta = ctx.subtract(self.i_wave_dc[ref], s)
                 if ip is not None:
                     acc[ip] = ctx.add(acc[ip], delta)
@@ -1084,6 +1092,7 @@ def _canonical_structure(circuit: Circuit, config: TransientConfig,
                        "newton_rtol": str(RTOL), "newton_atol": str(ATOL),
                        "newton_stol": str(STOL)},
         "tstop": str(config.tstop),
+        "t_origin": str(config.t_origin),
         "h_init": str(config.h_init),
         "h_min": str(config.h_min),
         "h_max": str(config.h_max),
@@ -1213,7 +1222,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         }
 
     system = _TransientSystem(problem, diodes, variants, bjts, mosfets,
-                              jfets, waves)
+                              jfets, waves, config.t_origin)
     ctx = system.ctx
     n = system.n
 
@@ -1257,7 +1266,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             # t=0 state uses the waveform value at t=0, not the DC level.
             unit = _VOLT if t == "V" else _AMP
             s0 = _wave_value(waves[c.ref.upper()], c.value.to_base(),
-                             Decimal(0), ctx)
+                             config.t_origin, ctx)
             init.add(Component(c.ref, t, Quantity(s0, unit),
                                dict(c.pins),
                                parameters={k: v for k, v in
@@ -1339,7 +1348,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
         probe = solve_transient(circuit, TransientConfig(
             "BE", delta, delta, delta, delta, config.reltol,
-            config.abstol, False), _probe=True)
+            config.abstol, False, config.t_origin), _probe=True)
         if probe.status == TransientStatus.COMPLETED and nonunique:
             # t=0 node values := the probe's at t=delta (error O(delta))
             for net, i in problem.node_index.items():

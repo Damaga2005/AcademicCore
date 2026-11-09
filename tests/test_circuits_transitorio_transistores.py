@@ -16,12 +16,15 @@ Oráculos **en forma cerrada**, a mano y en mpmath (no usan el motor):
 * lo mismo con un NPN de Ebers-Moll en activa: la unión B-C va a −8 V, así que
   e^{(v_B − v_C)/V_T} ≈ e^{−320} y la base fija v_B por (2 − v_B)/R_B = I_B(v_B)
   (`mpmath.findroot`), con I_C = Is·e^{v_B/V_T} + Is/Br constante;
+* un JFET de canal N (Idss = 4 mA, Vp = 2 V, λ = 0) con V_GS = 0: en saturación
+  I_D = Idss constante mientras v ≥ Vp; con V_GS = −3 V corta (desde el 2026-11-09);
 * una L con un NMOS cortado: i(t) = i0·e^{−R·t/L}, y el permanente previo
   (L en corto) i0 = 5 V/5 Ω = 1 A.
 
-No cubre: JFET (mismo camino, sin probar aquí); un transistor que cambia de región
-dentro de un tramo contra un oráculo (solo con el error estimado); ondas en un
-tramo que no empieza en 0 (se rehúsan).
+No cubre: un transistor que cambia de región
+dentro de un tramo contra un oráculo (solo con el error estimado). Las ondas en
+un tramo que no empieza en 0 (tiempo absoluto, desde el 2026-11-09) se prueban en
+`test_onda_en_un_tramo_que_no_empieza_en_0_va_en_tiempo_absoluto`.
 """
 
 from __future__ import annotations
@@ -182,16 +185,6 @@ def test_entradas_que_se_rehusan_con_motivo():
     with pytest.raises(EntradaInvalida, match="añade C2"):
         T.solve_transitorio([T.Tramo(red_mos(3), F(0), F(1, 1000)), T.Tramo(c, F(1, 1000), F(2, 1000))],
                             "C1", est)
-    # una onda en un tramo que no empieza en 0
-    v1 = Component("V1", "V", q("3 V"), {"+": "g", "-": "0"},
-                   {"wave": {"type": "sine", "vo": q("3 V"), "va": q("1 V"), "freq": D(1000),
-                             "td": D(0)}})
-    c3 = Circuit("o")
-    for comp in red_mos(3).components:
-        c3.add(v1 if comp.ref == "V1" else comp)
-    with pytest.raises(EntradaInvalida, match="onda"):
-        T.solve_transitorio([T.Tramo(red_mos(3), F(0), F(1, 1000)), T.Tramo(c3, F(1, 1000), F(2, 1000))],
-                            "C1", est)
 
 
 def test_si_el_paso_partido_cambia_mas_que_la_tolerancia_se_rehusa():
@@ -231,3 +224,102 @@ def test_onda_desde_t0_se_integra():
     # la estimación (paso partido por 2) no es una cota, pero no queda un orden por debajo
     # (medido: 1,6·10⁻⁷ estimado frente a 2,3·10⁻⁷ real)
     assert mp.mpf(str(s.error_estimado)) * 10 > peor
+
+
+def _rk4_mos(vgs_de_t, t_fin_us, marcas):
+    """RK4 propio (mpmath, h = 1 µs) de C·v' = −Kp/2·(v_GS(t) − 1)² − v/R, v(0) = 10."""
+    with mp.workdps(30):
+        h, t, v, out = mp.mpf("1e-6"), mp.mpf(0), mp.mpf(10), {}
+        for k in range(1, t_fin_us + 1):
+            t_paso = k                    # la fase (DC u onda) la fija el paso (k ≤ 250: DC):
+            def f(tt, vv):                # la fuente salta en la frontera de los tramos
+                return (-mp.mpf("0.001") * (vgs_de_t(tt, t_paso) - 1) ** 2 - vv / 10 ** 6) / mp.mpf("1e-6")
+            k1 = f(t, v); k2 = f(t + h / 2, v + h * k1 / 2)
+            k3 = f(t + h / 2, v + h * k2 / 2); k4 = f(t + h, v + h * k3)
+            v, t = v + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6, t + h
+            if k in marcas:
+                out[k] = v
+        return out
+
+
+def test_onda_en_un_tramo_que_no_empieza_en_0_va_en_tiempo_absoluto():
+    """Antes se rehusaba. Tramo 0 en DC (3 V) hasta 250 µs; tramo 1 con
+    v_GS = 3 + sin(2π·1000·t), t **absoluto** (a 250 µs es un cuarto de periodo:
+    si el integrador contara desde el principio del tramo saldría un seno en vez de
+    un coseno, y el oráculo lo distingue). RK4 propio con la onda absoluta."""
+    v1 = Component("V1", "V", q("3 V"), {"+": "g", "-": "0"},
+                   {"wave": {"type": "sine", "vo": q("3 V"), "va": q("1 V"), "freq": D(1000),
+                             "td": D(0)}})
+    c = Circuit("o")
+    for comp in red_mos(3).components:
+        c.add(v1 if comp.ref == "V1" else comp)
+    tramos = [T.Tramo(red_mos(3), F(0), F(1, 4000)), T.Tramo(c, F(1, 4000), F(1, 1000))]
+    s = T.solve_transitorio(tramos, "C1", T.EstadoInicial("valor", F(10)))
+    assert isinstance(s, TN.SolucionTransitorioNumerica)
+    marcas = (250, 400, 600, 800, 1000)
+    t1 = mp.mpf("0.00025")
+    bien = _rk4_mos(lambda t, k: 3 if k <= 250 else 3 + mp.sin(2 * mp.pi * 1000 * t), 1000, marcas)
+    mal = _rk4_mos(lambda t, k: 3 if k <= 250 else 3 + mp.sin(2 * mp.pi * 1000 * (t - t1)),
+                   1000, marcas)
+    for k in marcas:
+        got = mp.mpf(str(s.evalua(D(k) / 10 ** 6)))
+        assert abs(got - bien[k]) < mp.mpf("1e-5"), (k, got, bien[k])
+    # el oráculo separa las dos lecturas: con la onda relativa la diferencia es ≫ 10⁻⁵
+    assert abs(bien[1000] - mal[1000]) > mp.mpf("1e-2")
+
+
+def test_t_origin_del_integrador_contra_la_cola_de_una_sola_corrida():
+    """`TransientConfig.t_origin`: RC con un PWL; corrida de 0 a 2 ms y otra de 1 a 2 ms
+    con t_origin = 1 ms y v_C(1 ms) de la primera como ic: deben coincidir a la
+    tolerancia del integrador. Y t_origin < 0 se rehúsa."""
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
+    def red(ic=None):
+        c = Circuit("rc")
+        c.add(Component("V1", "V", q("0 V"), {"+": "in", "-": "0"},
+                        {"wave": {"type": "pwl", "points": ((D(0), q("0 V")), (D("0.002"), q("4 V")))}}))
+        c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "x"}))
+        c.add(Component("C1", "C", q("1 uF"), {"1": "x", "2": "0"}, {"ic": q(f"{ic} V")} if ic is not None else {}))
+        return c
+    cfg = dict(method="TR", h_init=D("1e-7"), h_min=D("1e-15"), h_max=D("1e-5"),
+               reltol=D("1e-8"), abstol=D("1e-12"))
+    r = solve_transient(red(0), TransientConfig(tstop=D("0.002"), **cfg))
+    r1 = solve_transient(red(0), TransientConfig(tstop=D("0.001"), **cfg))
+    r2 = solve_transient(red(r1.node_trajectories["x"][-1]),
+                         TransientConfig(tstop=D("0.001"), t_origin=D("0.001"), **cfg))
+    # forma cerrada de la rampa a = 2000 V/s: v = a(t − τ) + aτ·e^{−t/τ}, τ = 1 ms
+    with mp.workdps(30):
+        a, tau = 2000, mp.mpf("0.001")
+        ref = a * (mp.mpf("0.002") - tau) + a * tau * mp.exp(-2)
+    assert abs(mp.mpf(str(r2.node_trajectories["x"][-1])) - ref) < mp.mpf("1e-6")
+    assert abs(r2.node_trajectories["x"][-1] - r.node_trajectories["x"][-1]) < D("1e-6")
+    with pytest.raises(InvalidCircuitError, match="t_origin"):
+        TransientConfig(tstop=D(1), t_origin=D(-1), **cfg)
+
+
+def _njf():
+    return Component("J1", "J", None, {"D": "x", "G": "g", "S": "0"}, {
+        "polarity": "NCHAN", "Idss": q("4 mA"), "Vp": q("2 V"),
+        "Lambda": Quantity(D(0), Unit("1/V", "V", "", LAM_DIM, D(1)))})
+
+
+def red_jfet(vg):
+    c = Circuit("j")
+    c.add(Component("V1", "V", q(f"{vg} V"), {"+": "g", "-": "0"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "x", "2": "0"}))
+    c.add(_njf())
+    c.add(Component("R1", "R", q("1 Mohm"), {"1": "x", "2": "0"}))
+    return c
+
+
+def test_jfet_en_saturacion_y_corte_contra_la_forma_cerrada():
+    """JFET N con V_GS = 0 (I_D = Idss = 4 mA, saturación mientras v ≥ 2 V) y luego
+    V_GS = −3 V (corte, VGS ≤ −Vp): la misma forma cerrada que el NMOS."""
+    tramos = [T.Tramo(red_jfet(0), F(0), F(1, 1000)), T.Tramo(red_jfet(-3), F(1, 1000), F(2, 1000))]
+    s = T.solve_transitorio(tramos, "C1", T.EstadoInicial("valor", F(10)))
+    assert isinstance(s, TN.SolucionTransitorioNumerica) and not s.exacto
+    i = mp.mpf("0.004")
+    v1 = _descarga(10, i, mp.mpf("0.001"))
+    assert v1 > 2                                   # sigue en saturación todo el tramo
+    _cerca(s, lambda t: _descarga(10, i, t), ("0.0002", "0.0005", "0.001"), "1e-9")
+    _cerca(s, lambda t: v1 * mp.exp(-(t - mp.mpf("0.001"))), ("0.0015", "0.002"), "1e-9")
