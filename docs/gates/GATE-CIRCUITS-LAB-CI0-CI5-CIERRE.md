@@ -1089,6 +1089,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 * JFET N por tramos (saturación con V_GS = 0 y corte con −3 V, forma cerrada a 10⁻⁹) y con acoplos en DC y alterna (mallas a mano, 10⁻¹⁴).
 * Transitorio del MOSFET con acoplos (`solve_transient_acoplado`) contra `mpmath.odefun`: i1 = Kp/2·v_ov(t)² exacta (medido 10⁻¹⁸ A) y v_o (medido 3·10⁻⁷ del pico), 0,2 ms, 85 s.
 * Sin cambiar: el transitorio del JFET con acoplos (sin probar), L6 (resonancia), L2 (gran señal con diodos en fasores).
+* Regresión local (no CI): los 78 ficheros de `tests/` que usan `solve_transient`, `TransientConfig`, `transitorio` o `acoplos` (sin `test_circuits_ci9_filtros.py`, que no usa el transitorio), `pytest -m "not external and not perf"` en 4 bloques con junit: **2666 pruebas, 0 fallos, 0 errores, 1 saltada**; la matriz (`tests/circuits_matriz_logica.py --write`) no cambia y sus pruebas pasan. No se ha repetido la suite entera (600 ficheros) tras esta tanda.
 
 **Cambios del motor (2026-11-09, tercera tanda): devanado de T como control en todos los motores (L7), polos múltiples no racionales e impropias en el Laplace numérico (L9), transistores en el transitorio por tramos (L5), tolerancias en la síntesis (L14), criterios térmico y de cortocircuito (L15), MOSFET con acoplos (L4).**
 

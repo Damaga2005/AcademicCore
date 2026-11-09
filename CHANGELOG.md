@@ -4,7 +4,7 @@
 
 - `TransientConfig.t_origin`: las ondas de un tramo numérico que empieza en t₀ van en tiempo absoluto (antes se rehusaban). Pruebas contra RK4 propio y formas cerradas (V e I); 7/8 mutaciones detectadas (sobrevive la sonda de TR, efecto en la derivada del primer paso).
 - JFET probado en el transitorio por tramos y con acoplos (DC, alterna); transitorio del MOSFET con acoplos contra `mpmath.odefun`.
-- Pruebas: `tests/test_circuits_transitorio_transistores.py`, `tests/test_circuits_acoplos_mosfet.py`. Regresión: ver la nota de la cuarta tanda en el gate. CI no ejecutada.
+- Pruebas: `tests/test_circuits_transitorio_transistores.py`, `tests/test_circuits_acoplos_mosfet.py`. Regresión local de los 78 ficheros que usan el transitorio o los acoplos: 2666 pruebas, 0 fallos, 0 errores, 1 saltada (no la suite entera). CI no ejecutada.
 
 ## 2026-11-09 - Circuitos CI-2: tercera tanda de límites (L4, L5, L7, L9, L14, L15)
 
