@@ -17,9 +17,19 @@ H(jω) si cada componente cae en `x·(1 ± t)` (su tolerancia de fabricación).
   La esquina de primer orden no es siempre la peor (H no es lineal en x): el
   resultado dice cuál de los dos se calculó.
 
-Fuera: op-amps reales (GBW, saturación) y tolerancias de las ganancias; la
-distribución estadística (no hay Monte Carlo: se da el peor caso, no una
-probabilidad).
+* **Monte Carlo** (desde el 2026-11-09, cuarta tanda; `monte_carlo_tolerancias`):
+  cada x uniforme en `x·(1 + t·u)`, u en la rejilla {k/10⁶ : |k| ≤ 10⁶} (valores
+  decimales exactos; la rejilla discreta separa la CDF de la uniforme continua en
+  ≤ 1/(2·10⁶ + 1) por variable), con `random.Random(semilla)` (reproducible). H de
+  cada muestra **exacta**; lo estadístico es solo el muestreo y se rotula así: con
+  probabilidad ≥ 1 − α la CDF verdadera de ΔdB en cada ω está a ≤ ε de la empírica
+  (Dvoretzky–Kiefer–Wolfowitz con la constante de Massart, ε = √(ln(2/α)/(2n))), y
+  el rendimiento (fracción que cumple una especificación en todas las ω) a ≤ ε
+  (Hoeffding, misma ε). No es una cota determinista.
+
+Op-amps reales: `opamp=(A0, GBW)` (macromodelo de un polo de `sintesis_opamp`).
+Fuera: tolerancias de las ganancias; saturación del op-amp; distribuciones que no
+sean la uniforme (normal truncada, etc.).
 """
 
 from __future__ import annotations
@@ -34,7 +44,8 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.math.rational import RationalComplex
 
-__all__ = ["Tolerancias", "sensibilidad_tolerancias", "rejilla_de_forma"]
+__all__ = ["MonteCarlo", "Tolerancias", "monte_carlo_tolerancias", "rejilla_de_forma",
+           "sensibilidad_tolerancias"]
 
 
 @dataclass
@@ -225,3 +236,81 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
                   "esquina de primer orden por frecuencia (signo de Re S), evaluada exacta; no es "
                   "siempre la peor de las 2^n") + f": {len(cache)} MNA")
     return Tolerancias(ws, nominal, sens, tuple(sube), tuple(baja), exhaustivo, len(cache), notas)
+
+
+@dataclass
+class MonteCarlo:
+    frecuencias: tuple
+    n: int
+    semilla: int
+    alfa: Fraction
+    epsilon: Decimal                     # banda DKW/Hoeffding (probabilidad ≥ 1 − α)
+    muestras_db: tuple                   # por ω: ΔdB de cada muestra, en orden de muestreo
+    comprobaciones: list = field(default_factory=list)
+
+    def cdf(self, i: int, x) -> Fraction:
+        """Fracción empírica de muestras con ΔdB ≤ x en la ω i."""
+        x = Decimal(x)
+        return Fraction(sum(1 for d in self.muestras_db[i] if d <= x), self.n)
+
+    def cuantil(self, i: int, p) -> Decimal:
+        """Cuantil empírico (el menor ΔdB con CDF empírica ≥ p) en la ω i."""
+        p = Fraction(p)
+        orden = sorted(self.muestras_db[i])
+        k = max(0, -((-p * self.n).__floor__()) - 1)          # ⌈p·n⌉ − 1
+        return orden[min(k, self.n - 1)]
+
+    def rendimiento(self, maximo_db) -> tuple:
+        """(p̂, inferior, superior) de la fracción de muestras con |ΔdB| ≤ maximo_db en
+        **todas** las ω; el intervalo, con probabilidad ≥ 1 − α (Hoeffding)."""
+        m = Decimal(maximo_db)
+        ok = sum(1 for j in range(self.n) if all(abs(f[j]) <= m for f in self.muestras_db))
+        p = Fraction(ok, self.n)
+        e = Fraction(self.epsilon)
+        return p, max(Fraction(0), p - e), min(Fraction(1), p + e)
+
+
+def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencias, n: int,
+                            semilla: int, alfa=Fraction(1, 1000), opamp=None) -> MonteCarlo:
+    """``n`` muestras uniformes de cada R, C o L con tolerancia (como en
+    `sensibilidad_tolerancias`); H exacta por muestra. ``alfa``: nivel de la banda."""
+    import random
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise EntradaInvalida("n entero ≥ 1")
+    if isinstance(semilla, bool) or not isinstance(semilla, int):
+        raise EntradaInvalida("la semilla, un entero (reproducible)")
+    alfa = Fraction(alfa)
+    if not (0 < alfa < 1):
+        raise EntradaInvalida("α en (0, 1)")
+    base = sensibilidad_tolerancias(circuito, salida, tolerancias, frecuencias, opamp=opamp)
+    ws, nominal = base.frecuencias, base.nominal
+    if opamp is not None:
+        from academic_core.domain.circuits.circuits.sintesis_opamp import con_opamp_real
+        circuito, _ex, _int = con_opamp_real(circuito, *opamp)
+    comps = {}
+    for comp in circuito.components:
+        if comp.ref in base.sensibilidades:
+            tol = {str(k).upper(): Fraction(v) for k, v in tolerancias.items()}
+            t = tol.get(comp.ref.upper(), tol.get(comp.type.upper()))
+            comps[comp.ref] = (Fraction(Decimal(comp.value.to_base())), t)
+    K = 10 ** 6
+    rng = random.Random(semilla)
+    with con_precision():
+        h0 = [_db(h) for h in nominal]
+    filas = [[] for _ in ws]
+    for _ in range(n):
+        vals = {r: x * (1 + t * Fraction(rng.randrange(2 * K + 1) - K, K))
+                for r, (x, t) in sorted(comps.items())}
+        hs = _h_en(circuito, salida, vals, ws)
+        with con_precision():
+            for i, h in enumerate(hs):
+                filas[i].append(+(_db(h) - h0[i]))
+    with con_precision():
+        a = Decimal(alfa.numerator) / Decimal(alfa.denominator)
+        eps = +((2 / a).ln() / (2 * n)).sqrt()
+    notas = [f"Monte Carlo: {n} muestras uniformes (rejilla 10⁻⁶ de la tolerancia, semilla "
+             f"{semilla}) de {len(comps)} componentes; H exacta por muestra",
+             f"estadístico, no una cota: con probabilidad ≥ 1 − {alfa}, CDF y rendimiento a "
+             f"≤ ε = {eps:.6g} de los empíricos (DKW-Massart, Hoeffding)"]
+    return MonteCarlo(ws, n, semilla, alfa, eps, tuple(tuple(f) for f in filas), notas)

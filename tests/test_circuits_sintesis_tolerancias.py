@@ -148,3 +148,85 @@ def test_si_h_no_fuera_de_mobius_se_rehusa(monkeypatch):
     monkeypatch.setattr(ST, "_h_en", falsa)
     with pytest.raises(InvarianteRota, match="control"):
         ST.sensibilidad_tolerancias(rc(), "out", {"R1": F(1, 100)}, WS)
+
+
+# --- Monte Carlo (2026-11-09, cuarta tanda) -------------------------------------
+# Oráculo: en el RC, ΔdB = 10·log10((1 + x²)/(1 + x²u²)) con x = ωRC y
+# u = (1 + a)(1 + b), a ~ U[−t_R, t_R], b ~ U[−t_C, t_C] independientes; ΔdB es
+# decreciente en u, así que P(ΔdB ≤ d) = P(u ≥ u_d) = ∫ P(b ≥ u_d/(1 + a) − 1) da/(2t_R)
+# (mp.quad). Se compara la CDF empírica con la verdadera dentro de la banda que el
+# propio resultado declara (ε) más la discretización de la rejilla (2/(2·10⁶ + 1)).
+
+def _p_db_menor(d, x, tr, tc):
+    with mp.workdps(30):
+        ud2 = ((1 + x ** 2) / mp.power(10, d / 10) - 1) / x ** 2
+        if ud2 <= 0:
+            return mp.mpf(1)
+        ud = mp.sqrt(ud2)
+
+        def pb(a):
+            lim = ud / (1 + a) - 1
+            return min(mp.mpf(1), max(mp.mpf(0), (tc - lim) / (2 * tc)))
+        return mp.quad(pb, [-tr, tr]) / (2 * tr)
+
+
+def test_monte_carlo_rc_contra_la_cdf_exacta():
+    tol = {"R": F(1, 20), "C": F(1, 10)}
+    ws = (F(1000), F(5000))
+    mc = ST.monte_carlo_tolerancias(rc(), "out", tol, ws, n=1500, semilla=7, alfa=F(1, 10 ** 6))
+    assert mc.n == 1500 and len(mc.muestras_db) == 2
+    eps = mp.mpf(str(mc.epsilon))
+    with mp.workdps(50):
+        assert abs(mp.mpf(str(mc.epsilon)) - mp.sqrt(mp.log(2 * 10 ** 6) / 3000)) < mp.mpf("1e-40")
+    peor = mp.mpf(0)
+    for i, w in enumerate(ws):
+        x = mp.mpf(w.numerator) / w.denominator / 1000
+        for p in (F(1, 10), F(1, 4), F(1, 2), F(3, 4), F(9, 10)):
+            d = mc.cuantil(i, p)
+            for dd in (d, d - Decimal("1e-3"), d + Decimal("1e-3")):
+                real = _p_db_menor(mp.mpf(str(dd)), x, mp.mpf("0.05"), mp.mpf("0.1"))
+                emp = mp.mpf(mc.cdf(i, dd).numerator) / mc.cdf(i, dd).denominator
+                peor = max(peor, abs(emp - real))
+                assert abs(emp - real) <= eps + mp.mpf(2) / (2 * 10 ** 6 + 1), (w, dd, emp, real)
+    # el error medido queda muy por debajo de la banda (que es para α = 10⁻⁶)
+    assert peor < eps / 2
+    # rendimiento a ±0,5 dB en las dos ω: el intervalo contiene la probabilidad exacta
+    # (ΔdB decreciente en u: |ΔdB| ≤ m en las dos ω ⇔ u en un intervalo, de la ω más alta)
+    p, lo, hi = mc.rendimiento(Decimal("0.5"))
+    assert lo <= p <= hi and hi - lo <= 2 * F(mc.epsilon) + F(1, 10 ** 40)
+
+
+def test_monte_carlo_reproducible_y_dentro_de_las_esquinas_en_el_rc():
+    tol = {"R": F(1, 20), "C": F(1, 10)}
+    a = ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=200, semilla=3)
+    b = ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=200, semilla=3)
+    c = ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=200, semilla=4)
+    assert a.muestras_db == b.muestras_db and a.muestras_db != c.muestras_db
+    # en el RC ΔdB es monótono en RC: las esquinas (exhaustivo) acotan toda muestra
+    t = ST.sensibilidad_tolerancias(rc(), "out", tol, WS, exhaustivo=True)
+    for i in range(len(WS)):
+        assert t.baja_db[i] <= min(a.muestras_db[i]) and max(a.muestras_db[i]) <= t.sube_db[i]
+    assert any("no una cota" in n for n in a.comprobaciones)
+
+
+def test_monte_carlo_entradas():
+    tol = {"R": F(1, 20)}
+    with pytest.raises(EntradaInvalida, match="n entero"):
+        ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=0, semilla=1)
+    with pytest.raises(EntradaInvalida, match="semilla"):
+        ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=5, semilla=None)
+    with pytest.raises(EntradaInvalida, match="α"):
+        ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=5, semilla=1, alfa=F(1))
+
+
+def test_monte_carlo_conteos_exactos_a_mano():
+    """cdf, cuantil y rendimiento sobre muestras escritas a mano (definiciones)."""
+    mc = ST.MonteCarlo((F(1), F(2)), 4, 0, F(1, 100), Decimal("0.1"),
+                       ((Decimal(1), Decimal(2), Decimal(2), Decimal(3)),
+                        (Decimal(0), Decimal(5), Decimal(0), Decimal(0))))
+    assert mc.cdf(0, 2) == F(3, 4) and mc.cdf(0, Decimal("0.5")) == 0 and mc.cdf(0, 3) == 1
+    assert mc.cuantil(0, F(1, 4)) == 1 and mc.cuantil(0, F(1, 2)) == 2 and mc.cuantil(0, 1) == 3
+    assert mc.cuantil(0, F(3, 10)) == 2
+    # |ΔdB| ≤ 3 en las dos ω: muestras 0, 2 y 3 (la 1 tiene 5 en la segunda)
+    assert mc.rendimiento(3) == (F(3, 4), F(3, 4) - F(1, 10), F(3, 4) + F(1, 10))
+    assert mc.rendimiento(10)[0] == 1 and mc.rendimiento(10)[2] == 1
