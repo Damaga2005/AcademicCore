@@ -63,6 +63,7 @@ from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 
 __all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
            "equivalente_acoplado", "solve_dc_acoplada", "solve_rps_acoplada",
+           "solve_transient_acoplado", "TransitorioNumericoAcoplado",
            "solve_rps_acoplada_multi", "solve_transitorio_acoplado"]
 
 _TIPOS = frozenset({"R", "L", "C", "V", "I"})
@@ -172,6 +173,10 @@ def solve_rps_acoplada(circuito: Circuit, omega, mutuas) -> InformeAcoplado:
     om = _frac(omega, "omega")
     if om <= 0:
         raise EntradaInvalida(f"ω = {omega} no es positiva")
+    if any(c.type.upper() in ("D", "Q", "M", "J") for c in circuito.components):
+        # 2026-11-09: antes se rehusaba el D (y Q, M, J); pequeña señal sobre el
+        # equivalente por modos
+        return _rps_pequena_senal(circuito, om, mutuas)
     if any(c.type.upper() not in _TIPOS for c in circuito.components):
         # 2026-11-08 (L4): dependientes, op-amp ideal y T por el equivalente por modos
         return _rps_por_modos(circuito, om, mutuas)
@@ -467,6 +472,41 @@ def equivalente_acoplado(circuito: Circuit, mutuas) -> EquivalenteAcoplado:
     return eq
 
 
+def _rps_pequena_senal(circuito: Circuit, om: Fraction, mutuas) -> InformeAcoplado:
+    """(2026-11-09) Con D, Q, M o J a una ω: el equivalente por modos (lineal en
+    las bobinas) en `fasores._pequena_senal` (punto de trabajo por el Newton de CI-9 y
+    red incremental, con su segundo camino por `solve_ac`). Convenio de SPICE `.ac`:
+    el valor de cada fuente es su polarización y la excitación va en `ac`/`ac_mag`.
+    La pequeña señal pide f en Hz: f = ω/(2π) a 50 cifras, así que la ω usada difiere
+    de la dada en ~10⁻⁴⁹ relativo; es numérico (`exacto = False`)."""
+    from academic_core.domain.circuits.circuits import fasores as FA
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    from academic_core.domain.circuits.math.decimal_complex import complex_from_polar
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+    eq = equivalente_acoplado(circuito, list(mutuas))
+    with con_precision():
+        w = Decimal(om.numerator) / Decimal(om.denominator)
+        f = w / (2 * decimal_pi(make_context()))
+    inf = FA._pequena_senal(eq.circuito, f"{f} Hz", "pico", Traza())
+    out = InformeAcoplado(omega=w)
+    def z(par):
+        mod, fase = par
+        return complex_from_polar(Decimal(mod), Decimal(fase))
+    out.tensiones = {n: z(v) for n, v in inf.tensiones.items() if n not in eq.internos}
+    amp = {v: k for k, v in eq.amperimetros.items()}
+    propios = {c.ref.upper() for c in circuito.components}
+    for r, v in inf.corrientes.items():
+        if r in amp:
+            out.corrientes[amp[r]] = z(v)
+        elif r in propios and r not in eq.bobinas:
+            out.corrientes[r] = z(v)
+    out.comprobaciones.append(
+        f"pequeña señal (numérica: Newton de CI-9) a f = ω/2π = {f:.20} Hz; "
+        f"PSD exacta (Λ·D·Λᵀ) de {len(eq.bobinas)} bobinas")
+    return out
+
+
 def _rps_por_modos(circuito: Circuit, om: Fraction, mutuas) -> InformeAcoplado:
     """RPS de lo que el MNA directo de arriba no estampa (E, G, H, F, O, T): el
     equivalente por modos en el MNA complejo del motor (`ac.problem`), a la ω dada
@@ -566,6 +606,58 @@ def solve_dc_acoplada(circuito: Circuit, mutuas):
     out.traza.anade("ASSUME", "DC", f"acoplos entre {', '.join(refs)}",
                     motivo="en DC i' = 0: las M no cambian nada; cada bobina es un corto")
     return out
+
+
+@dataclass
+class TransitorioNumericoAcoplado:
+    """(2026-11-09) `solve_transient` (numérico, BE/TR/BDF2) sobre el equivalente por
+    modos: admite lo que admite ese motor, transistores (Q, M, J) y diodos de Shockley
+    incluidos. `tension(nudo)` quita los nudos internos; `corriente(bobina)` es
+    i = Λ⁻ᵀ·m con m las corrientes de las bobinas de modo (sin modos nulos)."""
+
+    resultado: object
+    equivalente: EquivalenteAcoplado
+
+    @property
+    def tiempos(self):
+        return self.resultado.times
+
+    def tension(self, nudo: str):
+        if nudo in self.equivalente.internos:
+            raise EntradaInvalida(f"{nudo} es un nudo interno del equivalente")
+        return self.resultado.node_trajectory(nudo)
+
+    def corriente(self, ref: str):
+        eq, r = self.equivalente, ref.upper()
+        if r not in eq.bobinas:
+            return self.resultado.inductor_current(r)
+        n = len(eq.bobinas)
+        if len(eq.modos) != n:
+            raise EntradaInvalida(f"{ref}: con |k| = 1 hay modos nulos y la corriente de "
+                                  "cada bobina acoplada no es una variable de estado")
+        k = eq.bobinas.index(r)
+        x = [Fraction(0)] * n
+        for i in range(n):
+            x[i] = Fraction(int(i == k)) - sum(eq.lam[i][j] * x[j] for j in range(i))
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():
+            pistas = [(Decimal(x[j].numerator) / Decimal(x[j].denominator),
+                       self.resultado.inductor_current(eq.modos[j])) for j in range(n) if x[j]]
+            return tuple(sum((c * tr[i] for c, tr in pistas), Decimal(0))
+                         for i in range(len(self.resultado.times)))
+
+
+def solve_transient_acoplado(circuito: Circuit, mutuas, config) -> TransitorioNumericoAcoplado:
+    """Transitorio **numérico** con acoplos (2026-11-09): el equivalente por modos en
+    `mna.transient.solve_transient`. Es el camino para transistores con acoplos (el
+    exacto, `solve_transitorio_acoplado`, cubre lineales y diodos a tramos)."""
+    from academic_core.domain.circuits.mna.transient import TransientStatus, solve_transient
+    eq = equivalente_acoplado(circuito, list(mutuas))
+    res = solve_transient(eq.circuito, config)
+    if res.status != TransientStatus.COMPLETED:
+        raise EntradaInvalida(f"transitorio numérico: {res.status.value} "
+                              f"({'; '.join(res.diagnostics)})")
+    return TransitorioNumericoAcoplado(res, eq)
 
 
 @dataclass

@@ -314,5 +314,119 @@ def materializa(h, r0: Fraction = Fraction(10000),
     return out
 
 
-__all__ = ["Lectura", "HsCompatible", "Materializado", "sintesis_inversa", "sketch_rc",
-           "materializa"]
+#: IEC 60063, mantisas en [10, 100). E6 ⊂ E12 ⊂ E24. E48/E96/E192 no están: sus
+#: tablas tienen excepciones al redondeo a 3 cifras y no se escriben de memoria
+SERIES_E = {
+    "E6": (10, 15, 22, 33, 47, 68),
+    "E12": (10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82),
+    "E24": (10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43,
+            47, 51, 56, 62, 68, 75, 82, 91),
+}
+
+
+@dataclass
+class Normalizado:
+    """El circuito con cada R, C y L en la serie E y lo que eso cambia de H(s)."""
+
+    circuito: object
+    entrada: str
+    salida: str
+    serie: str
+    cambios: list = field(default_factory=list)   # (ref, ideal, normalizado, error_rel)
+    h: object = None                              # H(s) exacta del circuito normalizado
+    desvio_db: Decimal = Decimal(0)               # máx |20·log10|H_n/H_ideal|| en la rejilla
+    desvio_fase: Decimal = Decimal(0)             # máx |arg(H_n/H_ideal)| en grados
+
+
+def valor_e(x: Fraction, serie: str = "E24") -> Fraction:
+    """El valor de la serie más cercano **en cociente** (la serie es geométrica):
+    minimiza max(c/x, x/c); en empate, el menor."""
+    if serie.upper() not in SERIES_E:
+        raise EntradaInvalida(f"serie {serie!r}: E6, E12 o E24")
+    x = Fraction(x)
+    if x <= 0:
+        raise EntradaInvalida("la serie E es para valores positivos")
+    tabla = SERIES_E[serie.upper()]
+    # década: 10^k ≤ x/10 < 10^(k+1) por comparación exacta, sin logaritmos
+    k = 0
+    while Fraction(10) ** (k + 2) <= x:
+        k += 1
+    while Fraction(10) ** (k + 1) > x:
+        k -= 1
+    cands = [Fraction(m) * Fraction(10) ** (k + d) for d in (-1, 0, 1) for m in tabla]
+    return min(cands, key=lambda c: (max(c / x, x / c), c))
+
+
+def normaliza(m: Materializado, serie: str = "E24", forma=None,
+              traza: Traza | None = None) -> Normalizado:
+    """(2026-11-09, CI-8 para la síntesis) Cada R, C y L de `materializa` a su valor
+    de la serie E (`valor_e`); la H(s) del circuito resultante sale exacta del MNA en s
+    (`laplace_circuito.tension_en_s`) y, si se da `forma`, el desvío frente a la H
+    ideal en una rejilla de 241 frecuencias (de ω_min/100 a 100·ω_max, 40 por
+    década). Los op-amps siguen ideales; las tolerancias de fabricación no entran."""
+    import dataclasses
+    from academic_core.domain.circuits.circuit import Circuit
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.units import Quantity
+    serie = serie.upper()
+    c = Circuit(f"{m.circuito.name} [{serie}]")
+    out = Normalizado(c, m.entrada, m.salida, serie)
+    for comp in m.circuito.components:
+        if comp.type.upper() in ("R", "C", "L"):
+            ideal = Fraction(Decimal(comp.value.to_base()))
+            nuevo = valor_e(ideal, serie)
+            if nuevo != ideal:
+                with con_precision():
+                    d = Decimal(nuevo.numerator) / Decimal(nuevo.denominator)
+                comp = dataclasses.replace(comp, value=Quantity(d, comp.value.unit))
+                out.cambios.append((comp.ref, ideal, nuevo, abs(nuevo - ideal) / ideal))
+        c.add(comp)
+    c.nets.update(m.circuito.nets)
+    out.h = LC.tension_en_s(c, m.salida, escalon=False)
+    if forma is not None:
+        out.desvio_db, out.desvio_fase = _desvio(out.h, forma)
+    if traza is not None:
+        traza.anade("SOLVE", "SINTESIS", f"valores en {serie}",
+                    despues=f"{len(out.cambios)} cambiados; desvío {out.desvio_db:.4g} dB, "
+                            f"{out.desvio_fase:.4g}°",
+                    motivo="la serie E más cercana en cociente; H(s) recalculada exacta")
+    return out
+
+
+def _desvio(h_n, forma) -> tuple:
+    """Máximo desvío de módulo (dB) y fase (°) de H_n frente a la forma ideal."""
+    from academic_core.domain.circuits.circuits.bode import _h_compleja
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+    ws = [e.w for e in forma.esquinas] or [Fraction(1)]
+    lo, hi = min(ws) / 100, max(ws) * 100
+    peor_db, peor_f = Decimal(0), Decimal(0)
+    with con_precision():
+        ctx = make_context()
+        lo_d = Decimal(lo.numerator) / Decimal(lo.denominator)
+        dec = (Decimal(hi.numerator) / Decimal(hi.denominator) / lo_d).log10()
+        n = int(dec * 40) + 1
+        for i in range(n + 1):
+            w = lo_d * Decimal(10) ** (dec * i / n)
+            jw = DecimalComplex(Decimal(0), w)
+
+            def ev(p):
+                acc = DecimalComplex(Decimal(0), Decimal(0))
+                for coef in p:
+                    acc = acc * jw + DecimalComplex(Decimal(coef.numerator) / Decimal(coef.denominator), Decimal(0))
+                return acc
+            r = ev(h_n.num) / ev(h_n.den) / _h_compleja(forma, w)
+            mod = r.modulus()
+            mod = mod if isinstance(mod, Decimal) else Decimal(mod.numerator) / Decimal(mod.denominator)
+            db = abs(20 * mod.log10())
+            fa = r.phase()
+            fa = fa if isinstance(fa, Decimal) else Decimal(fa.numerator) / Decimal(fa.denominator)
+            fa = abs(fa) * 180 / decimal_pi(ctx)
+            peor_db, peor_f = max(peor_db, db), max(peor_f, fa)
+    return +peor_db, +peor_f
+
+
+__all__ = ["Lectura", "HsCompatible", "Materializado", "Normalizado", "SERIES_E",
+           "sintesis_inversa", "sketch_rc", "materializa", "normaliza", "valor_e"]
