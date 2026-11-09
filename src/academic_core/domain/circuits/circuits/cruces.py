@@ -60,11 +60,11 @@ def modos(resp) -> list:
         for term in resp.terminos:
             num = getattr(term, "resp", None)
             if num is not None:
-                for p, r in zip(num.polos, num.residuos):
+                for p, r, m in zip(num.polos, num.residuos, num.potencias):
                     if p.im == 0:
-                        out.append((+p.re, Decimal(0), 0, +r.re))
+                        out.append((+p.re, Decimal(0), m, +r.re))
                     else:
-                        out.append((+p.re, abs(p.im), 0, (r.re * r.re + r.im * r.im).sqrt()))
+                        out.append((+p.re, abs(p.im), m, (r.re * r.re + r.im * r.im).sqrt()))
                 continue
             k = term.kind
             if k == "delta":
@@ -126,9 +126,12 @@ def deriva(resp, t) -> Decimal:
             if num is not None:
                 with localcontext() as lc:
                     lc.prec = max(num.cifras, lc.prec)
-                    for p, r in zip(num.polos, num.residuos):
-                        a = r.re * p.re - r.im * p.im
-                        b = r.re * p.im + r.im * p.re
+                    for p, r, m in zip(num.polos, num.residuos, num.potencias):
+                        # d/dτ Re(r·τ^m·e^{pτ}) = Re(r·(p·τ^m + m·τ^{m−1})·e^{pτ})
+                        wr = p.re * _pot(tau, m) + (m * _pot(tau, m - 1) if m else 0)
+                        wi = p.im * _pot(tau, m)
+                        a = r.re * wr - r.im * wi
+                        b = r.re * wi + r.im * wr
                         c, s = _cos_sen(p.im * tau) if p.im else (Decimal(1), Decimal(0))
                         total += (p.re * tau).exp() * (a * c - b * s)
                 continue
@@ -313,8 +316,8 @@ def _modos_complejos(resp) -> list:
         for term in resp.terminos:
             num = getattr(term, "resp", None)
             if num is not None:
-                for p, r in zip(num.polos, num.residuos):
-                    out.append(((+r.re, +r.im), (+p.re, +p.im), 0, True))
+                for p, r, m in zip(num.polos, num.residuos, num.potencias):
+                    out.append(((+r.re, +r.im), (+p.re, +p.im), m, True))
                 continue
             k = term.kind
             if k == "delta":

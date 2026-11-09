@@ -9,11 +9,11 @@ Evidencia y límites:
   coincide con la exacta (`fracciones_parciales`).
 * **Circuito:** una red de orden 4 (integrador + cúbico sin raíces racionales): el camino exacto la rehúsa y el
   numérico la resuelve; se contrasta con `solve_transient` (TR, paso fijo), que no comparte método.
-* **Rechazos:** polos múltiples, impropias, denominador constante, grado > tope. Con `numerico=False`
+* **Rechazos:** denominador constante (polos múltiples e impropias se resuelven desde el 2026-11-09, L9). Con `numerico=False`
   (por defecto) el circuito se rehúsa como siempre: nada cambia sin pedirlo.
 * **Mutación:** un residuo corrupto lo atrapa la recombinación.
 
-No cubre: polos múltiples no racionales, impropias, redes con fuentes sinusoidales de ω irracional de orden ≥ 2
+No cubre (aquí; lo de L9 está en `test_circuits_laplace_numerico_multiples.py`): redes con fuentes sinusoidales de ω irracional de orden ≥ 2
 (las de primer orden van por `transitorio_senoidal.py`). El resultado numérico se rotula `exacto = False`.
 """
 
@@ -95,14 +95,33 @@ def test_el_valor_inicial_de_una_propia_con_diferencia_de_grado_1():
 
 
 @pytest.mark.parametrize("num,den,texto", [
-    ((1,), (1, 2, 1), "múltiples"),                       # (s+1)²
-    ((1,), (1, 0, 0, 1, 0, 0), "múltiples"),              # s²(s³+1): polo doble en 0
-    ((1, 0, 0), (1, 1), "propia"),                        # impropia
     ((1,), (5,), "constante"),                            # sin polos
 ])
 def test_rechazos_con_motivo(num, den, texto):
     with pytest.raises(EntradaInvalida, match=texto):
         LN.antitransformada_numerica(_fs(num), _fs(den))
+
+
+def test_antes_rechazados_ahora_resueltos_l9():
+    """2026-11-09 (L9): polos múltiples e impropias ya no se rehúsan (más casos en
+    `test_circuits_laplace_numerico_multiples.py`). A mano: 1/(s+1)² = t·e^{−t};
+    s²/(s+1) = s − 1 + 1/(s+1) → δ′ − δ + e^{−t}; 1/(s²(s³+1)) contra el camino
+    exacto (`fracciones_parciales`, raíces racionales)."""
+    r = LN.antitransformada_numerica(_fs((1,)), _fs((1, 2, 1)))
+    for t in ("0.5", "2"):
+        with mp.workdps(60):
+            ref = mp.mpf(t) * mp.exp(-mp.mpf(t))
+            assert abs(mp.mpf(str(r.evalua(D(t)))) - ref) < mp.mpf("1e-40"), t
+    r = LN.antitransformada_numerica(_fs((1, 0, 0)), _fs((1, 1)))
+    assert dict(r.impulsos) == {1: F(1), 0: F(-1)}
+    with mp.workdps(60):
+        assert abs(mp.mpf(str(r.evalua(D(1)))) - mp.exp(-1)) < mp.mpf("1e-40")
+    num, den = _fs((1,)), _fs((1, 0, 0, 1, 0, 0))
+    r = LN.antitransformada_numerica(num, den)
+    ex = L.fracciones_parciales(num, den)[0]
+    for t in ("0.3", "1.1", "3"):
+        # la suma de los términos exactos va al contexto por defecto (28 cifras)
+        assert abs(r.evalua(D(t)) - sum(x.evalua(D(t)) for x in ex)) < D("1e-26"), t
 
 
 @pytest.mark.parametrize("n", [25, 40])
