@@ -20,8 +20,12 @@ valor, la etiqueta da **exactamente** el valor del elemento del transformado
 numérico en ese `σ`; si en algún punto no cuadra, el grafo se **declara** y no
 se dibuja.
 
-**Alcance honesto.** Elementos `R`, `L`, `C`, `V` e `I`; lo demás (dependientes,
-diodos, transistores, op-amp, transformadores) se **declara** `UNSUPPORTED`
+**Alcance honesto.** Elementos `R`, `L`, `C`, `V` e `I` y, desde el 2026-11-07,
+las dependientes `E`, `G`, `H`, `F`, el op-amp ideal `O` y el transformador
+ideal `T` (su ganancia o razón no depende de `s`: la etiqueta es su símbolo; el
+op-amp ideal no tiene valor que comprobar). Cuando `H` o `F` miden la corriente
+de una L o un C, el transformado lleva un amperímetro de 0 V atribuido a ese
+almacenador. Lo demás (diodos, transistores) se **declara** `UNSUPPORTED`
 («eso es CI-9/CI-5»). El grafo completo de §6.4 (nudos fusionados,
 `equivalences`, fantasma, contexto con punto Q) sigue siendo trabajo futuro: lo
 que aquí llega es el **grafo de valores**, que es lo que el dibujo simbólico
@@ -36,8 +40,11 @@ from fractions import Fraction
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits import simbolico as S
 from academic_core.domain.circuits.circuits.laplace_circuito import (
-    TIPOS, circuito_en_s,
+    TIPOS, TIPOS_DEPENDIENTES, circuito_en_s,
 )
+
+#: parámetros de control que el dibujo conserva (no son pines)
+_CONTROL = ("cp", "cn", "control_ref")
 
 #: los mismos puntos reales de `s` con que §4.12 contrasta el transformado
 PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
@@ -64,6 +71,8 @@ class ElementoSimbolico:
     pines: dict
     origen: str
     regla: str = "TR-S-1"
+    #: dependientes: los parámetros de control (cp/cn o control_ref)
+    parametros: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -97,7 +106,8 @@ class GrafoSimbolico:
             "puntos": self.puntos,
             "elementos": [
                 {"ref": e.ref, "tipo": e.tipo, "etiqueta": e.etiqueta,
-                 "pines": dict(e.pines), "origen": e.origen, "regla": e.regla}
+                 "pines": dict(e.pines), "origen": e.origen, "regla": e.regla,
+                 **({"parametros": dict(e.parametros)} if e.parametros else {})}
                 for e in self.elementos
             ],
         }
@@ -141,6 +151,12 @@ def _expresion(oc: Component, dibujado: Component, sims: dict, valores: dict,
     t = oc.type.upper()
     if t == "R":
         return S._impedancia(oc, "R", sims, valores)
+    if t in ("E", "G", "H", "F", "T"):
+        return S.Valor(oc.ref)      # ganancia o razón: no depende de s
+    if t == "O":
+        return S.Valor("ideal")     # nulador: sin valor (no se evalúa)
+    if t in ("L", "C") and dibujado.type.upper() == "V":
+        return S.Valor("0", Fraction(0))   # amperímetro de la corriente de control
     if t == "L":
         if dibujado.type.upper() == "R":
             return S._impedancia(oc, "L", sims, valores)         # s·L
@@ -177,6 +193,10 @@ def _verifica(circuito: Circuit, iniciales: dict, escalon: bool,
                            f"{S._num(sigma)}")
         tabla = _tabla_valores(circuito, iniciales, sigma)
         for e in elementos:
+            if por[e.ref].value is None:
+                if e.tipo != "O":   # solo el op-amp ideal no lleva valor
+                    return False, f"{e.ref} sin valor en el transformado"
+                continue
             dado = S.evalua(e.expr, tabla)
             esperado = Fraction(por[e.ref].value.to_base())
             if not _coincide(dado, esperado):
@@ -195,10 +215,10 @@ def construye_laplace(circuito: Circuit, iniciales: dict, escalon: bool = True
     unidades base), como las deja :func:`dibujo._inicial_en_s`.
     """
     fuera = sorted({c.type.upper() for c in circuito.components
-                    if c.type.upper() not in TIPOS})
+                    if c.type.upper() not in TIPOS + TIPOS_DEPENDIENTES})
     if fuera:
-        return None, (f"el transformado a s cubre R, L, C, V e I; fuera: "
-                      f"{', '.join(fuera)} (eso es CI-9/CI-5)")
+        return None, (f"el transformado a s cubre R, L, C, V, I, E, G, H, F, O "
+                      f"y T; fuera: {', '.join(fuera)} (eso es CI-9/CI-5)")
     try:
         # 1. topología y refs del MISMO transformado que resuelve el motor,
         #    y la procedencia de cada ref nueva (la c.i. que la engendró)
@@ -226,8 +246,10 @@ def construye_laplace(circuito: Circuit, iniciales: dict, escalon: bool = True
         o = origen.get(x.ref, x.ref)
         oc = por_ref.get(o, x)
         expr = _expresion(oc, x, sims, valores, escalon)
+        control = {k: v for k, v in (x.parameters or {}).items() if k in _CONTROL}
         elementos.append(ElementoSimbolico(
-            x.ref, x.type.upper(), S.texto(expr), expr, dict(x.pins), o))
+            x.ref, x.type.upper(), S.texto(expr), expr, dict(x.pins), o,
+            parametros=control))
     elementos = tuple(elementos)
 
     ok, texto = _verifica(circuito, iniciales, escalon, elementos)
@@ -264,7 +286,7 @@ def circuito_de_dibujo(grafo: GrafoSimbolico, nombre: str,
     c = Circuit(nombre)
     for e in lista:
         c.add(Component(e.ref, e.tipo, None, dict(e.pines),
-                        {"simbolico": e.etiqueta},
+                        {"simbolico": e.etiqueta, **e.parametros},
                         {"origen": e.origen, "regla": e.regla}))
     return c
 

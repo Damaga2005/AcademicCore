@@ -31,7 +31,7 @@ complejo (`ac.response.frequency_response`) solo puedan diferir por el **camino*
 (fórmula del divisor vs sistema completo), nunca por π. Es lo que contrasta
 `contraste_frecuencia`.
 
-Cap declarado: ≤ 12 símbolos (§4.11); por encima, se declara `LIMIT_EXCEEDED`.
+Sin tope de símbolos desde el 2026-11-08 (antes ≤ 12, `LIMIT_EXCEEDED`).
 """
 
 from __future__ import annotations
@@ -46,8 +46,6 @@ from academic_core.domain.circuits.units import (
     FREQUENCY, Quantity, parse_quantity, parse_unit,
 )
 
-#: Tope de símbolos del §4.11: por encima, no se inventa una expresión.
-TOPE_SIMBOLOS = 12
 #: Puntos reales de `s` para el segundo camino (cerca de 0 y de ∞ incluidos).
 #: Potencias de 10 y sus inversas: así `s·L` y `1/(s·C)` caen en decimales finitos.
 PUNTOS_S = (Fraction(1, 80), Fraction(1, 8), Fraction(8), Fraction(800))
@@ -374,13 +372,7 @@ def _construye(circuito: Circuit, positivo: str, negativo: str, simbolos: dict,
                 f"no hay camino entre {positivo} y {negativo}")
     bordes = [e for e in bordes if e[0] in vistos and e[1] in vistos]
 
-    usados = set()
-    for _u, _v, e in bordes:
-        usados |= simbolos_de(e)
-    usados -= {"s"}
-    if len(usados) > TOPE_SIMBOLOS:
-        return ("LIMIT_EXCEEDED", None, pasos, reales,
-                f"demasiados símbolos ({len(usados)} > {TOPE_SIMBOLOS})")
+    # sin tope de símbolos desde el 2026-11-08 (antes 12): la reducción es lineal en las ramas
 
     bordes, pasos = _reduce(bordes, rp, rn, pasos)
     if len(bordes) != 1 or frozenset((bordes[0][0], bordes[0][1])) != frozenset((rp, rn)):
@@ -1012,7 +1004,7 @@ def _comprueba_h(circuito: Circuit, entrada: str, salida: str, comun: str, h,
 __all__ = [
     "Cociente", "InformeBarrido", "InformeSimbolico", "Neg", "PUNTOS_S",
     "Paralelo", "Paso", "Producto", "PuntoBarrido", "Serie", "Suma",
-    "TOLERANCIA_FASOR", "TOPE_SIMBOLOS", "Valor", "barrido_frecuencia",
+    "TOLERANCIA_FASOR", "Valor", "barrido_frecuencia",
     "contraste_frecuencia", "equivalente_simbolico", "evalua",
     "funcion_transferencia", "simbolos_de", "texto", "texto_de",
 ]

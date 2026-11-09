@@ -9,11 +9,11 @@ Evidencia y límites:
   coincide con la exacta (`fracciones_parciales`).
 * **Circuito:** una red de orden 4 (integrador + cúbico sin raíces racionales): el camino exacto la rehúsa y el
   numérico la resuelve; se contrasta con `solve_transient` (TR, paso fijo), que no comparte método.
-* **Rechazos:** polos múltiples, impropias, denominador constante, grado > tope. Con `numerico=False`
+* **Rechazos:** denominador constante (polos múltiples e impropias se resuelven desde el 2026-11-09, L9). Con `numerico=False`
   (por defecto) el circuito se rehúsa como siempre: nada cambia sin pedirlo.
 * **Mutación:** un residuo corrupto lo atrapa la recombinación.
 
-No cubre: polos múltiples no racionales, impropias, redes con fuentes sinusoidales de ω irracional de orden ≥ 2
+No cubre (aquí; lo de L9 está en `test_circuits_laplace_numerico_multiples.py`): redes con fuentes sinusoidales de ω irracional de orden ≥ 2
 (las de primer orden van por `transitorio_senoidal.py`). El resultado numérico se rotula `exacto = False`.
 """
 
@@ -95,9 +95,6 @@ def test_el_valor_inicial_de_una_propia_con_diferencia_de_grado_1():
 
 
 @pytest.mark.parametrize("num,den,texto", [
-    ((1,), (1, 2, 1), "múltiples"),                       # (s+1)²
-    ((1,), (1, 0, 0, 1, 0, 0), "múltiples"),              # s²(s³+1): polo doble en 0
-    ((1, 0, 0), (1, 1), "propia"),                        # impropia
     ((1,), (5,), "constante"),                            # sin polos
 ])
 def test_rechazos_con_motivo(num, den, texto):
@@ -105,22 +102,55 @@ def test_rechazos_con_motivo(num, den, texto):
         LN.antitransformada_numerica(_fs(num), _fs(den))
 
 
-def test_grado_por_encima_del_tope_se_rehusa():
-    with pytest.raises(EntradaInvalida, match="grado"):
-        LN.antitransformada_numerica(_fs((1,)), _fs([1] + [0] * 24 + [1]))
+def test_antes_rechazados_ahora_resueltos_l9():
+    """2026-11-09 (L9): polos múltiples e impropias ya no se rehúsan (más casos en
+    `test_circuits_laplace_numerico_multiples.py`). A mano: 1/(s+1)² = t·e^{−t};
+    s²/(s+1) = s − 1 + 1/(s+1) → δ′ − δ + e^{−t}; 1/(s²(s³+1)) contra el camino
+    exacto (`fracciones_parciales`, raíces racionales)."""
+    r = LN.antitransformada_numerica(_fs((1,)), _fs((1, 2, 1)))
+    for t in ("0.5", "2"):
+        with mp.workdps(60):
+            ref = mp.mpf(t) * mp.exp(-mp.mpf(t))
+            assert abs(mp.mpf(str(r.evalua(D(t)))) - ref) < mp.mpf("1e-40"), t
+    r = LN.antitransformada_numerica(_fs((1, 0, 0)), _fs((1, 1)))
+    assert dict(r.impulsos) == {1: F(1), 0: F(-1)}
+    with mp.workdps(60):
+        assert abs(mp.mpf(str(r.evalua(D(1)))) - mp.exp(-1)) < mp.mpf("1e-40")
+    num, den = _fs((1,)), _fs((1, 0, 0, 1, 0, 0))
+    r = LN.antitransformada_numerica(num, den)
+    ex = L.fracciones_parciales(num, den)[0]
+    for t in ("0.3", "1.1", "3"):
+        # la suma de los términos exactos va al contexto por defecto (28 cifras)
+        assert abs(r.evalua(D(t)) - sum(x.evalua(D(t)) for x in ex)) < D("1e-26"), t
+
+
+@pytest.mark.parametrize("n", [25, 40])
+def test_sin_tope_de_grado_s_n_mas_1_contra_las_raices_de_menos_uno(n):
+    """2026-11-08: antes, grado > 24 se rehusaba. 1/(sⁿ + 1): polos
+    p_k = e^{iπ(2k+1)/n} y residuos 1/(n·p_k^{n−1}) = −p_k/n, escritos a mano."""
+    mp.mp.dps = 60
+    r = LN.antitransformada_numerica(_fs((1,)), _fs([1] + [0] * (n - 1) + [1]))
+    assert len(r.polos) == (n + 1) // 2
+    for t in ("0.3", "1.7", "4"):
+        tt = mp.mpf(t)
+        ref = sum((-p / n * mp.exp(p * tt) for p in
+                   (mp.exp(1j * mp.pi * (2 * k + 1) / n) for k in range(n))), mp.mpc(0)).real
+        assert abs(mp.mpf(str(r.evalua(D(t)))) - ref) < mp.mpf("1e-30"), t
 
 
 def test_un_residuo_corrupto_lo_atrapa_la_recombinacion():
+    from decimal import localcontext
     num, den = _fs((1,)), _fs((1, 1, 2, 1, 0))
-    polos = LN._aberth(den)
-    dd = L._deriv(den)
-    res = [LN._horner(num, p) / LN._horner(dd, p) for p in polos]
-    bueno = LN.RespuestaNumerica(tuple(polos), tuple(res))
-    LN._verifica(num, den, polos, res, bueno)                           # los buenos pasan
-    malo = list(res)
-    malo[1] = LN.DecimalComplex(malo[1].re * D("1.0001"), malo[1].im)
-    with pytest.raises(InvarianteRota):
-        LN._verifica(num, den, polos, malo, bueno)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        polos = LN._aberth(den)
+        dd = L._deriv(den)
+        res = [LN._horner(num, p) / LN._horner(dd, p) for p in polos]
+        LN._verifica(num, den, polos, res)                           # los buenos pasan
+        malo = list(res)
+        malo[1] = LN._C(malo[1].re * D("1.0001"), malo[1].im)
+        with pytest.raises(InvarianteRota):
+            LN._verifica(num, den, polos, malo)
 
 
 def _gemelo_transitorio(net_sin_fuente, ref_fuente, nodo, tiempos, h):

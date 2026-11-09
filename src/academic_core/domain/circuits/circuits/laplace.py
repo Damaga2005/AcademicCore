@@ -4,9 +4,10 @@
 Polinomios con coeficientes `Fraction` exactos (tuplas de mayor a menor
 grado), nunca Decimal ni float: las raíces racionales salen por divisores
 del término independiente, los residuos por cover-up y derivadas, y las
-cuadráticas irreducibles por completar cuadrados. Lo que no sale exacto
-(grado alto sin raíces racionales, impropia más allá de δ) se rehúsa con
-motivo, no se aproxima en silencio.
+cuadráticas (todas, repetidas o no, de raíces complejas o reales irracionales;
+desde el 2026-11-08) por Taylor exacto en Q(√d). Lo que no sale exacto (un
+factor de grado ≥ 3 sin raíces racionales ni factores cuadráticos racionales,
+impropia más allá de δ) se rehúsa con motivo, no se aproxima en silencio.
 
 Verificación: recombinar en puntos sembrados (igualdad exacta), teoremas de
 valor inicial/final (el final exige polos estables por Routh certificado)
@@ -103,6 +104,11 @@ def _divisores(n: int) -> list[int]:
     return sorted(out)
 
 
+#: por encima de este tamaño de coeficiente, enumerar divisores (división por
+#: tentativa hasta √n) no acaba: se usa el aislamiento exacto por Sturm
+_TOPE_DIVISORES = 10 ** 12
+
+
 def _raices_racionales(p: Poli) -> list[Fraction]:
     """Todas las raíces racionales con su álgebra exacta (teorema de la
     raíz racional sobre denominador común)."""
@@ -112,9 +118,115 @@ def _raices_racionales(p: Poli) -> list[Fraction]:
     enteros = tuple(c * den for c in p)
     if enteros[0] == 0:
         return [Fraction(0)]
+    if abs(enteros[0]) > _TOPE_DIVISORES or abs(enteros[-1]) > _TOPE_DIVISORES:
+        return _raices_racionales_sturm(p)
     cand = {Fraction(p_, q_) for p_ in _divisores(int(enteros[-1]))
             for q_ in _divisores(int(enteros[0])) if q_ != 0}
     return sorted(r for r in cand if _eval(p, r) == 0)
+
+
+def _primitivo_entero(p: Poli) -> tuple:
+    """`p` por el mcm de sus denominadores y entre el mcd de los numeradores."""
+    den = 1
+    for c in p:
+        den = den * c.denominator // _mcd(den, c.denominator)
+    ent = [int(c * den) for c in p]
+    g = 0
+    for c in ent:
+        g = _mcd(g, c) if g else abs(c)
+    return tuple(c // g for c in ent)
+
+
+def _ent(p: Poli) -> Poli:
+    """`p` por un factor **positivo** hasta primitiva entera (en Fraction)."""
+    return tuple(Fraction(c) for c in _primitivo_entero(p))
+
+
+def _signo(x) -> int:
+    return (x > 0) - (x < 0)
+
+
+def _cambios(cadena, x: Fraction) -> int:
+    signos = [_signo(_eval(q, x)) for q in cadena]
+    signos = [v for v in signos if v != 0]
+    return sum(1 for a, b in zip(signos, signos[1:]) if a != b)
+
+
+def _raices_racionales_sturm(p: Poli) -> list[Fraction]:
+    """Raíces racionales sin factorizar enteros, exacto y completo.
+
+    1. `f` = parte libre de cuadrados de `p` (`p / mcd(p, p′)`), primitiva entera
+       de coeficiente líder `a`: toda raíz racional de `p` lo es de `f`, con
+       denominador que divide a `a`.
+    2. La cadena de Sturm de `f` cuenta **exactamente** las raíces reales en cada
+       intervalo, con fracciones; se aíslan en intervalos `(lo, hi]` con una sola.
+    3. Cada intervalo se biseca (por signo de `f`, que cambia porque la raíz es
+       simple) hasta un ancho `< 1/(2·a²)`. Dos racionales distintos de
+       denominador ≤ `a` distan ≥ `1/a²`, así que el único candidato posible es
+       el más cercano al centro con denominador ≤ `a` (`limit_denominator`).
+    4. El candidato se comprueba **exacto** en `p`; si no anula, esa raíz real
+       es irracional y no se devuelve.
+    """
+    f = p
+    g = mcd(p, _deriv(p))
+    if len(g) > 1:
+        f, _r = _divmod(p, g)
+    f = _primitivo_entero(f)
+    a = abs(f[0])
+    if len(f) == 2:
+        return [r for r in [Fraction(-f[1], f[0])] if _eval(p, r) == 0]
+    fq = tuple(Fraction(c) for c in f)
+    cadena = [fq, _ent(_deriv(fq))]
+    while True:  # p_{k+1} = −resto(p_{k−1}, p_k); f libre de cuadrados: acaba en constante ≠ 0
+        _q, r = _divmod(cadena[-2], cadena[-1])
+        if not any(r):
+            break
+        # primitiva entera: un factor positivo no cambia ningún signo (el recuento
+        # de Sturm es el mismo) y evita que los coeficientes exploten
+        cadena.append(_ent(tuple(-c for c in r)))
+    cota = 1 + max(abs(Fraction(c, f[0])) for c in f[1:])
+    # (lo, hi] con lo, hi no raíces: se desplaza un poco si caen en una
+    pila = [(-cota - 1, cota + 1)]
+    intervalos = []
+    while pila:
+        lo, hi = pila.pop()
+        n = _cambios(cadena, lo) - _cambios(cadena, hi)
+        if n == 0:
+            continue
+        if n == 1:
+            intervalos.append((lo, hi))
+            continue
+        m = (lo + hi) / 2
+        if _eval(f, m) == 0:
+            if _eval(p, m) == 0:
+                intervalos.append((m, m))
+            m += (hi - lo) / 7  # fuera de la raíz, dentro del intervalo
+        pila.extend([(lo, m), (m, hi)])
+    raices = set()
+    ancho = Fraction(1, 2 * a * a)
+    for lo, hi in intervalos:
+        if lo == hi:
+            raices.add(lo)
+            continue
+        if _eval(f, hi) == 0:
+            if _eval(p, hi) == 0:
+                raices.add(hi)
+            continue
+        slo = _signo(_eval(f, lo))
+        while hi - lo >= ancho:
+            m = (lo + hi) / 2
+            sm = _signo(_eval(f, m))
+            if sm == 0:
+                lo = hi = m
+                break
+            if sm == slo:
+                lo = m
+            else:
+                hi = m
+        cand = ((lo + hi) / 2).limit_denominator(a)
+        if _eval(p, cand) == 0:
+            raices.add(cand)
+    return sorted(raices)
 
 
 def _mcd(a: int, b: int) -> int:
@@ -123,49 +235,279 @@ def _mcd(a: int, b: int) -> int:
     return abs(a) or 1
 
 
-def factoriza(den: Poli):
-    """Lineales (con multiplicidad) + como mucho una cuadrática irreducible.
+def _yun(p: Poli) -> list[tuple[Poli, int]]:
+    """Descomposición libre de cuadrados exacta (Yun): `p = lc·Π f_i^i` con cada
+    `f_i` mónico, libre de cuadrados y primos entre sí dos a dos."""
+    p = _limpia([Fraction(c) for c in p])
+    p = tuple(c / p[0] for c in p)
+    if _grado(p) <= 0:
+        return []
+    dp = _deriv(p)
+    a = mcd(p, dp)
+    b, _r = _divmod(p, a)
+    c, _r = _divmod(dp, a)
+    d = _resta(c, _deriv(b))
+    out: list[tuple[Poli, int]] = []
+    i = 1
+    while _grado(b) > 0:
+        a = mcd(b, d)
+        if _grado(a) > 0:
+            out.append((a, i))
+        b, _r = _divmod(b, a)
+        c, _r = _divmod(d, a)
+        d = _resta(c, _deriv(b))
+        i += 1
+    return out
 
-    Devuelve ([(raíz, mult)], cuadrática|None). Sin raíces racionales y
-    grado > 2: se rehúsa (motivo + alternativa numérica).
-    """
-    resto = list(den)
-    lineales: list[tuple[Fraction, int]] = []
-    while len(resto) > 1:
-        raices = _raices_racionales(tuple(resto))
-        if not raices:
+
+def _quita_racionales(q: Poli) -> tuple[list[Fraction], Poli]:
+    """Raíces racionales de `q` libre de cuadrados y el cofactor sin ellas."""
+    raices: list[Fraction] = []
+    resto = q
+    while _grado(resto) > 0:
+        nuevas = [r for r in _raices_racionales(resto) if _eval(resto, r) == 0]
+        if not nuevas:
             break
-        r = raices[0]
-        mult = 0
-        while len(resto) > 1 and _eval(tuple(resto), r) == 0:
-            coc, rem = _divmod(tuple(resto), (_UNO, -r))
-            if any(rem):
-                break
-            resto = list(coc)
-            mult += 1
-        lineales.append((r, mult))
-    if len(resto) - 1 > 2:
-        raise EntradaInvalida(
-            f"grado {len(resto) - 1} sin raíces racionales: no factoriza "
-            f"exacto (alternativa: raíces numéricas de control/poly)")
-    if len(resto) - 1 == 2:
-        a, b, c = resto
-        if b * b - 4 * a * c >= 0:
-            raise EntradaInvalida("cuadrática con raíces reales no vistas")
-        return lineales, (a, b, c)
-    if len(resto) - 1 == 1:
-        # lineal sin raíz racional aparente: imposible salvo degeneración
-        raise EntradaInvalida("lineal residual sin raíz: degenerado")
-    return lineales, None
+        for r in nuevas:
+            resto, _rr = _divmod(resto, (_UNO, -r))
+            raices.append(r)
+    return raices, resto
+
+
+def _parte_en_cuadraticas(q: Poli) -> tuple[list[Poli], list[Poli]]:
+    """Separa de `q` (libre de cuadrados, sin raíces racionales) los factores
+    cuadráticos con coeficientes racionales que tenga.
+
+    Por Gauss, un factor de un polinomio primitivo entero de líder `l` cumple que
+    `l·(s² − (r_i + r_j)·s + r_i·r_j)` es entero para el par de raíces que lo
+    forma: el candidato sale de las raíces numéricas (mpmath, con precisión de
+    sobra para redondear al entero), se redondea **y se comprueba dividiendo
+    exacto**. Un candidato falso no pasa la división, así que nada de lo
+    devuelto depende del redondeo; lo que no se separe así (un factor irreducible
+    de grado ≥ 3, o que las raíces no salgan) se devuelve aparte y el llamante
+    lo rehúsa. Devuelve (cuadráticas, resto_sin_separar).
+    """
+    if _grado(q) <= 2:
+        return ([q] if _grado(q) == 2 else []), []
+    import mpmath as mp
+    ent = _primitivo_entero(q)
+    lc = abs(ent[0])
+    cota = 1 + max(abs(Fraction(c, ent[0])) for c in ent[1:])
+    cifras = 40 + len(str(int(lc * (1 + cota) ** 2))) + 2 * len(ent)
+    with mp.workdps(cifras):
+        try:
+            raices = mp.polyroots([int(c) for c in ent], maxsteps=400,
+                                  extraprec=4 * cifras)
+        except mp.libmp.NoConvergence:
+            return [], [q]
+        n = len(raices)
+        for i in range(n):
+            for j in range(i + 1, n):
+                sm, pr = raices[i] + raices[j], raices[i] * raices[j]
+                cand = []
+                for v in (mp.mpf(lc), -lc * sm, lc * pr):
+                    v = mp.mpc(v)
+                    r = mp.nint(v.real)
+                    if abs(v.imag) > mp.mpf("0.25") or abs(v.real - r) > mp.mpf("0.25"):
+                        cand = None
+                        break
+                    cand.append(Fraction(int(r)))
+                if not cand or cand[0] == 0:
+                    continue
+                cand = _ent(tuple(cand))
+                coc, rr = _divmod(q, cand)
+                if any(rr):
+                    continue
+                if _raices_racionales(cand):  # pragma: no cover - q no tiene
+                    continue
+                otras, resto = _parte_en_cuadraticas(coc)
+                return [cand] + otras, resto
+    return [], [q]
+
+
+def factoriza_completa(den: Poli):
+    """`den = lc·Π (s − r)^m · Π q^m` con `r` racionales y `q` cuadráticas
+    racionales sin raíces racionales (complejas, o reales irracionales), **todas**.
+
+    Exacto: libre de cuadrados por Yun, raíces racionales por divisores o Sturm,
+    cuadráticas separadas por un candidato redondeado y comprobado dividiendo.
+    Devuelve ([(r, m)], [((a, b, c), m)]). Un factor de grado ≥ 3 sin raíces
+    racionales que no se separa en cuadráticas no tiene forma cerrada aquí: se
+    rehúsa (motivo + alternativa numérica, L9).
+    """
+    den = _limpia([Fraction(c) for c in den])
+    lineales: list[tuple[Fraction, int]] = []
+    cuads: list[tuple[Poli, int]] = []
+    for q, m in _yun(den):
+        raices, resto = _quita_racionales(q)
+        lineales += [(r, m) for r in raices]
+        if _grado(resto) <= 0:
+            continue
+        if _grado(resto) == 1:  # pragma: no cover - una lineal racional sale arriba
+            raise EntradaInvalida("lineal residual sin raíz: degenerado")
+        sep, sin = _parte_en_cuadraticas(resto)
+        if sin:
+            g = _grado(sin[0])
+            raise EntradaInvalida(
+                f"factor de grado {g} sin raíces racionales ni factores "
+                f"cuadráticos racionales: no factoriza exacto (alternativa: "
+                f"raíces numéricas de control/poly)")
+        cuads += [(tuple(c), m) for c in sep]
+    lineales.sort(key=lambda rm: (rm[0] != 0, rm[0]))  # el orden de antes: 0 y luego creciente
+    return lineales, cuads
+
+
+def factoriza(den: Poli):
+    """Forma antigua: lineales (con multiplicidad) + como mucho una cuadrática
+    irreducible simple. Devuelve ([(raíz, mult)], cuadrática|None); lo que no
+    cabe en esa forma (varias cuadráticas, repetidas o de raíces reales
+    irracionales) lo da `factoriza_completa` y aquí se rehúsa con ese motivo.
+    """
+    lineales, cuads = factoriza_completa(den)
+    if not cuads:
+        return lineales, None
+    if len(cuads) == 1 and cuads[0][1] == 1:
+        a, b, c = cuads[0][0]
+        if b * b - 4 * a * c < 0:
+            return lineales, cuads[0][0]
+    raise EntradaInvalida(
+        "el denominador tiene más de una cuadrática, una repetida o una de raíces "
+        "reales irracionales: usa factoriza_completa")
+
+
+# --------------------------------------------------------------------------- #
+# Q(√d): la aritmética exacta de un par de raíces σ ± √d de una cuadrática
+# --------------------------------------------------------------------------- #
+
+def _k_mul(x, y, d):
+    return (x[0] * y[0] + x[1] * y[1] * d, x[0] * y[1] + x[1] * y[0])
+
+
+def _k_inv(x, d):
+    n = x[0] * x[0] - d * x[1] * x[1]
+    if n == 0:  # pragma: no cover - √d irracional: solo el 0 tiene norma 0
+        raise EntradaInvalida("división por cero en Q(√d)")
+    return (x[0] / n, -x[1] / n)
+
+
+def _k_taylor(p: Poli, alfa, d, n: int) -> list:
+    """Los `n` primeros coeficientes de `p(α + u)` en `u` (Horner repetido)."""
+    coefs = [(Fraction(c), _CERO) for c in p]
+    out = []
+    for _ in range(n):
+        if not coefs:
+            out.append((_CERO, _CERO))
+            continue
+        acc = (_CERO, _CERO)
+        coc = []
+        for c in coefs:
+            acc = _k_mul(acc, alfa, d)
+            acc = (acc[0] + c[0], acc[1] + c[1])
+            coc.append(acc)
+        out.append(coc[-1])
+        coefs = coc[:-1]
+    return out
+
+
+def _k_serie_div(a: list, b: list, d) -> list:
+    """`a/b` como serie de potencias truncada al largo de `a` (`b[0] ≠ 0`)."""
+    inv0 = _k_inv(b[0], d)
+    out = []
+    for k in range(len(a)):
+        acc = a[k]
+        for j in range(1, k + 1):
+            if j < len(b):
+                pr = _k_mul(b[j], out[k - j], d)
+                acc = (acc[0] - pr[0], acc[1] - pr[1])
+        out.append(_k_mul(acc, inv0, d))
+    return out
+
+
+def _bloque_cuadratico(resto: Poli, den: Poli, cuad: Poli, m: int) -> list:
+    """Los sumandos de `resto/den` que vienen del factor `cuad^m`.
+
+    `cuad = a·(s − α)(s − ᾱ)`, `α = σ + √d`. Con `P = den/cuad^m` y
+    `g(s) = resto/(P·a^m·(s − ᾱ)^m)`, la parte de `(s − α)^{−m}` es
+    `Σ_k g_k·u^{k−m}` (`g_k` de la serie de Taylor de `g` en α, en Q(√d)), y su
+    antitransformada `e^{αt}·Σ_k g_k·t^p/p!` (`p = m − 1 − k`). Con su conjugada,
+    `g_k = x + y√d` da `e^{σt}·t^p·(2x·C(t) + 2y·d·S(t)/√|d|)/p!`, con C, S =
+    cos, sin si `d < 0` y cosh, sinh si `d > 0`: coeficientes racionales.
+    Devuelve [(kc, ks, σ, w2, p)] con `w2 = −d`.
+    """
+    a, b, c = cuad
+    sig = -b / (2 * a)
+    d = (b * b - 4 * a * c) / (4 * a * a)
+    P = den
+    for _ in range(m):
+        P, rr = _divmod(P, cuad)
+        if any(rr):
+            raise EntradaInvalida("la cuadrática no divide al denominador")
+    alfa = (sig, _UNO)
+    num = _k_taylor(resto, alfa, d, m)
+    ps = _k_taylor(P, alfa, d, m)
+    # (s − ᾱ)^m = (2√d + u)^m, por a^m
+    from math import comb
+    dos = (_CERO, Fraction(2))
+    pot = [(_UNO, _CERO)]
+    for _ in range(m):
+        pot.append(_k_mul(pot[-1], dos, d))
+    bs = [(a ** m * comb(m, k) * pot[m - k][0], a ** m * comb(m, k) * pot[m - k][1])
+          for k in range(m)]
+    den_serie = []
+    for k in range(m):
+        acc = (_CERO, _CERO)
+        for j in range(k + 1):
+            pr = _k_mul(ps[j], bs[k - j], d)
+            acc = (acc[0] + pr[0], acc[1] + pr[1])
+        den_serie.append(acc)
+    g = _k_serie_div(num, den_serie, d)
+    out = []
+    for k, (x, y) in enumerate(g):
+        p = m - 1 - k
+        f = Fraction(factorial(p))
+        kc, ks = 2 * x / f, 2 * y * d / f
+        if kc == 0 and ks == 0:
+            continue
+        out.append((kc, ks, sig, -d, p))
+    return out
 
 
 @dataclass(frozen=True)
 class Termino:
     """Un sumando de la antitransformada, evaluable en Decimal."""
 
-    kind: str       # "exp" | "t_exp" | "sen_cos" | "delta"
+    kind: str       # "exp" | "t_exp" | "sen_cos" | "modo" | "delta"
     params: tuple   # Fractions según kind
     formula: str = ""
+
+    # "modo" (kc, ks, σ, w2, p): t^p·e^{σt}·(kc·C(ωt) + ks·S(ωt)/ω) con
+    # ω = √|w2| y C, S = cos, sin si w2 > 0 o cosh, sinh si w2 < 0 (raíces reales
+    # irracionales σ ± ω). "sen_cos" es el caso p = 0, w2 > 0, con 4 parámetros.
+
+    def modos_complejos(self) -> list:
+        """`[((c_re, c_im), (p_re, p_im), m)]` en Decimal: el sumando es
+        `Σ Re(c·t^m·e^{p·t})` (para t ≥ 0). La δ no tiene modos."""
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        out = []
+        with con_precision():
+            d = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
+            z = Decimal(0)
+            if self.kind == "exp":
+                k, a = self.params
+                out.append(((d(k), z), (-d(a), z), 0))
+            elif self.kind == "t_exp":
+                k, a, pot = self.params
+                out.append(((d(k), z), (-d(a), z), int(pot)))
+            elif self.kind in ("sen_cos", "modo"):
+                kc, ks, sig, w2 = self.params[:4]
+                m = int(self.params[4]) if self.kind == "modo" else 0
+                w = abs(d(w2)).sqrt()
+                if w2 > 0:
+                    out.append(((d(kc), -d(ks) / w), (d(sig), w), m))
+                else:
+                    out.append((((d(kc) + d(ks) / w) / 2, z), (d(sig) + w, z), m))
+                    out.append((((d(kc) - d(ks) / w) / 2, z), (d(sig) - w, z), m))
+        return out
 
     def evalua(self, t) -> Decimal:
         from academic_core.domain.circuits.circuits.contrato import (
@@ -199,6 +541,17 @@ class Termino:
                 return att * (d(k_cos) * decimal_cos(wt, ctx)
                               + ctx.divide(d(k_sin), w)
                               * decimal_sin(wt, ctx))
+            if self.kind == "modo":
+                k_cos, k_sin, sig, w2, pot = self.params
+                w = ctx.sqrt(abs(d(w2)))
+                wt = w * td
+                att = (d(sig) * td).exp() * (td ** int(pot) if pot else 1)
+                if w2 > 0:
+                    cc, ss = decimal_cos(wt, ctx), decimal_sin(wt, ctx)
+                else:
+                    ep, em = wt.exp(), (-wt).exp()
+                    cc, ss = (ep + em) / 2, (ep - em) / 2
+                return att * (d(k_cos) * cc + ctx.divide(d(k_sin), w) * ss)
         raise EntradaInvalida(f"término {self.kind!r}")
 
 
@@ -229,7 +582,7 @@ def fracciones_parciales(num: Poli, den: Poli, traza=None
     resto = resto if any(resto) else (Fraction(0),)
     if resto == (Fraction(0),):
         return terminos, resto
-    lineales, cuad = factoriza(den)
+    lineales, cuads = factoriza_completa(den)
     for (r, m) in lineales:
         # M = D/(s−r)^m por deflación repetida del denominador
         base = den
@@ -260,30 +613,27 @@ def fracciones_parciales(num: Poli, den: Poli, traza=None
                             despues=f"{coef}/(s−({r}))^{j}",
                             motivo="cover-up y derivadas" if j > 1
                             else "cover-up")
-    if cuad is not None:
+    for cuad, m in cuads:
         a, b, c = cuad
-        # (A·s+B)/(a·s²+b·s+c) por coeficientes indeterminados sobre lo
-        # que queda tras quitar las partes lineales ya emitidas
-        resto2 = _resta_emitidos(resto, den, terminos)
-        A, B = _ajusta_cuadratica(resto2, den, cuad)
-        sig = -b / (2 * a)
-        w2 = c / a - sig * sig
-        if w2 <= 0:  # pragma: no cover - factoriza la declara irreducible
-            raise EntradaInvalida("cuadrática degenerada")
-        # (A/a)(s−σ)/((s−σ)²+ω²) + (B/a+(A/a)σ)/((s−σ)²+ω²)
-        k_cos = A / a
-        k_sin = B / a + k_cos * sig
-        # ω = √(w2); si w2 no es entero, el paréntesis evita leer √3/4.
-        w = f"√{w2}" if w2.denominator == 1 else f"√({w2})"
-        terminos.append(Termino(
-            "sen_cos", (k_cos, k_sin, sig, w2),
-            f"e^({sig}·t)·({k_cos}·cos({w}·t)"
-            f"+({k_sin}/{w})·sin({w}·t))"))
+        for kc, ks, sig, w2, p in _bloque_cuadratico(resto, den, cuad, m):
+            w = f"√{abs(w2)}" if w2.denominator == 1 else f"√({abs(w2)})"
+            if w2 > 0:
+                cs, sn = f"cos({w}·t)", f"sin({w}·t)"
+            else:
+                cs, sn = f"cosh({w}·t)", f"sinh({w}·t)"
+            tp = "" if p == 0 else (f"t·" if p == 1 else f"t^{p}·")
+            formula = f"{tp}e^({sig}·t)·({kc}·{cs}+({ks}/{w})·{sn})"
+            if p == 0 and w2 > 0:
+                terminos.append(Termino("sen_cos", (kc, ks, sig, w2), formula))
+            else:
+                terminos.append(Termino("modo", (kc, ks, sig, w2, p), formula))
         if traza is not None:
-            traza.anade("SOLVE", "LAPLACE", "cuadrática irreducible",
-                        despues=f"({A}·s+{B})/({a}·s²+{b}·s+{c})",
-                        motivo="coeficientes indeterminados + completar "
-                               "cuadrado")
+            raices = "complejas" if b * b - 4 * a * c < 0 else "reales irracionales"
+            traza.anade("SOLVE", "LAPLACE",
+                        f"cuadrática ({a}·s²+{b}·s+{c})"
+                        + (f"^{m}" if m > 1 else "") + f", raíces {raices}",
+                        despues=f"σ = {-b / (2 * a)}, ω² = {c / a - (b / (2 * a)) ** 2}",
+                        motivo="Taylor exacto en Q(√d) en la raíz y su conjugada")
     return terminos, resto
 
 
@@ -308,61 +658,11 @@ def _resta(a: Poli, b: Poli) -> Poli:
     return _suma(a, _por_esc(b, Fraction(-1)))
 
 
-def _resta_emitidos(resto: Poli, den: Poli, terminos: list) -> Poli:
-    """Lo que queda del numerador tras quitar todo lo emitido.
-
-    Cada término vuelve a su forma racional exacta: exp k/(s+a) resta
-    k·D/(s+a); t_exp con k·t^p·e^(−at) resta k·p!·D/(s+a)^(p+1).
-    """
-    num = list(resto)
-    for t in terminos:
-        if t.kind == "exp":
-            k, a = t.params
-            q, _rr = _divmod(den, (_UNO, a))
-            num = list(_resta(tuple(num), _por_esc(q, k)))
-        elif t.kind == "t_exp":
-            from math import factorial
-            k, a, pot = t.params
-            q, _rr = _divmod(den, _potencia((_UNO, a), int(pot) + 1))
-            num = list(_resta(
-                tuple(num),
-                _por_esc(q, k * Fraction(factorial(int(pot))))))
-    return _limpia(num)
-
-
 def _potencia(p: Poli, n: int) -> Poli:
     out: Poli = (_UNO,)
     for _ in range(n):
         out = _mul(out, p)
     return out
-
-
-def _ajusta_cuadratica(resto: Poli, den: Poli, cuad: tuple
-                       ) -> tuple[Fraction, Fraction]:
-    """A, B de (A·s+B)/(a·s²+b·s+c) sabiendo que el resto solo la contiene
-    a ella: iguala A·s+B con resto/M donde M = D/cuadrática."""
-    a, b, c = cuad
-    m, rr = _divmod(den, cuad)
-    if any(rr):
-        raise EntradaInvalida("la cuadrática no divide al denominador")
-    # resto = (A·s+B)·M  →  sistema 2×2 en dos puntos exactos (0 y 1)
-    import itertools
-    r0 = _eval(resto, Fraction(0))
-    r1 = _eval(resto, Fraction(1))
-    m0 = _eval(m, Fraction(0))
-    m1 = _eval(m, Fraction(1))
-    # B·m0 = r0 ; (A+B)·m1 = r1
-    if m0 == 0:
-        # M(0) = 0: usa s = 2 en vez de 0
-        r0 = _eval(resto, Fraction(2))
-        m0 = _eval(m, Fraction(2))
-        # 2A+B = r0/m0 ; A+B = r1/m1
-        A = r0 / m0 - r1 / m1
-        B = r1 / m1 - A
-    else:
-        B = r0 / m0
-        A = r1 / m1 - B
-    return A, B
 
 
 def valor_inicial(num: Poli, den: Poli) -> Fraction:
@@ -450,6 +750,7 @@ TABLA = (
 )
 
 
-__all__ = ["divide", "deriva", "evalua", "factoriza", "fracciones_parciales",
+__all__ = ["divide", "deriva", "evalua", "factoriza", "factoriza_completa",
+           "fracciones_parciales",
            "grado", "limpia", "mcd", "multiplica", "resta", "suma",
            "valor_final", "valor_inicial", "Poli", "Termino", "TABLA"]

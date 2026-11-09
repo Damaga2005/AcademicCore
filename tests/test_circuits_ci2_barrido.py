@@ -126,3 +126,86 @@ def test_una_fuente_que_no_existe_se_rechaza():
     with pytest.raises(EntradaInvalida):
         barrido_caracteristica(_circuito(), _modelos(), "V9", "a",
                                [D("0"), D("0.001")])
+
+
+# --------------------------------------------------------------------------- #
+# Séptima ronda: rupturas por tramos afines en todo el intervalo
+# --------------------------------------------------------------------------- #
+
+def _ventana():
+    """vi → R1 → a, D2 (Vγ = 1) de a a masa: v_a = vi hasta 1 y luego 1.
+    b = 2·v_a − vi (E1 + E2): sube hasta vi = 1 y luego baja (2 − vi). D1 (Vγ = 0,7)
+    tras R3 conduce solo con b > 0,7: vi ∈ (0,7; 1,3). A mano: rupturas en 0,7 (D1 ON),
+    1 (D2 ON) y 1,3 (D1 OFF); en vi = 0 y vi = 2, D1 está apagado en los dos."""
+    from fractions import Fraction as Fr
+    from academic_core.domain.circuits.circuit import Circuit as Ci, Component as Co
+    from academic_core.domain.circuits.circuits.tramos import ModeloDiodo as MD
+    from academic_core.domain.circuits.units import parse_quantity as qq
+    c = Ci("ventana")
+    c.add(Co("V1", "V", qq("0 V"), {"+": "s", "-": "0"}))
+    c.add(Co("R1", "R", qq("1 kohm"), {"1": "s", "2": "a"}))
+    c.add(Co("D2", "D", None, {"A": "a", "K": "0"}))
+    c.add(Co("E1", "E", qq("2"), {"+": "b", "-": "t"}, {"cp": "a", "cn": "0"}))
+    c.add(Co("E2", "E", qq("-1"), {"+": "t", "-": "0"}, {"cp": "s", "cn": "0"}))
+    c.add(Co("R3", "R", qq("1 kohm"), {"1": "b", "2": "c"}))
+    c.add(Co("D1", "D", None, {"A": "c", "K": "0"}))
+    return c, {"D1": MD("D1", "VGAMMA", Fr(7, 10)), "D2": MD("D2", "VGAMMA", Fr(1))}
+
+
+def test_un_diodo_que_entra_y_sale_entre_dos_puntos_del_barrido():
+    """Antes: una sola ruptura, por bisección entre 0 y 2, en ≈ 0,7 y con el cambio
+    equivocado (D2). Ahora las tres, exactas (−α/β sobre DC a 28 cifras)."""
+    from decimal import Decimal as De
+    from academic_core.domain.circuits.circuits.tramos import barrido_caracteristica
+    c, m = _ventana()
+    s = barrido_caracteristica(c, m, "V1", "c", [0, 2])
+    assert [(r.antes, r.despues) for r in s.rupturas] == [
+        ({"D1": "OFF", "D2": "OFF"}, {"D1": "ON", "D2": "OFF"}),
+        ({"D1": "ON", "D2": "OFF"}, {"D1": "ON", "D2": "ON"}),
+        ({"D1": "ON", "D2": "ON"}, {"D1": "OFF", "D2": "ON"})]
+    for r, v in zip(s.rupturas, ("0.7", "1", "1.3")):
+        assert abs(r.valor - De(v)) < De("1e-25"), (r.valor, v)
+    assert "tramos afines" in s.detalle
+
+
+def test_rupturas_contra_el_estado_punto_a_punto_en_una_rejilla_fina():
+    """Diferencial: entre rupturas, el estado del recorrido es el que da
+    `solve_piecewise` en cada punto de una rejilla de 401 puntos (sin tocar las
+    rupturas). Circuito ventana y un recortador de dos Zener con fuentes."""
+    from decimal import Decimal as De
+    from fractions import Fraction as Fr
+    from academic_core.domain.circuits.circuit import Circuit as Ci, Component as Co
+    from academic_core.domain.circuits.circuits.tramos import (
+        ModeloDiodo as MD, _con_entrada, barrido_caracteristica, solve_piecewise,
+    )
+    from academic_core.domain.circuits.circuits.pasos import Traza as Tz
+    from academic_core.domain.circuits.units import parse_quantity as qq
+    z = Ci("recorta")
+    z.add(Co("V1", "V", qq("0 V"), {"+": "s", "-": "0"}))
+    z.add(Co("R1", "R", qq("1 kohm"), {"1": "s", "2": "o"}))
+    z.add(Co("D1", "D", None, {"A": "o", "K": "p"}))
+    z.add(Co("D2", "D", None, {"A": "0", "K": "p"}))
+    z.add(Co("R2", "R", qq("2 kohm"), {"1": "o", "2": "0"}))
+    z.add(Co("D3", "D", None, {"A": "o", "K": "0"}))
+    mz = {"D1": MD("D1", "VGAMMA_RS", Fr(7, 10), Fr(10)),
+          "D2": MD("D2", "ZENER", Fr(7, 10), vz=Fr(3)),
+          "D3": MD("D3", "ZENER", Fr(6, 10), vz=Fr(5))}
+    for (c, m), (a, b) in ((_ventana(), (-1, 3)), ((z, mz), (-12, 12))):
+        s = barrido_caracteristica(c, m, "V1", "o" if c is z else "c", [a, b])
+        cortes = [r.valor for r in s.rupturas]
+        assert cortes == sorted(cortes)
+        if c is z:
+            # a mano: v_o = 2·vi/3 hasta que D3 rompe (v_o = −5: vi = −7,5) o
+            # conduce (v_o = 0,6: vi = 0,9); D1 + D2 pedirían v_o > 3,7: nunca
+            assert [str(x)[:4] for x in cortes] == ["-7.5", "0.9"], cortes
+        est = dict(s.puntos[0].estados)
+        k = 0
+        for j in range(401):
+            vi = De(a) + (De(b) - De(a)) * j / 400
+            while k < len(cortes) and cortes[k] < vi:
+                est = s.rupturas[k].despues
+                k += 1
+            if any(abs(vi - x) < De("1e-9") for x in cortes):
+                continue
+            real = solve_piecewise(_con_entrada(c, "V1", vi), m, Tz()).estados
+            assert real == est, (c.name, vi, real, est)

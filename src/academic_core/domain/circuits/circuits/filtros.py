@@ -207,8 +207,8 @@ _E24 = ("1.0", "1.1", "1.2", "1.3", "1.5", "1.6", "1.8", "2.0", "2.2", "2.4",
 #: Series admitidas. E6, E12 y E24 son la tabla de la norma (no salen de una
 #: fórmula: 2,7, 3,3 o 4,7 no son `10^(i/24)` redondeado); E48 y E96 son
 #: `10^(i/N)` redondeado a tres cifras, que en esas dos series coincide con
-#: la tabla de la norma.
-SERIES_E = ("E6", "E12", "E24", "E48", "E96")
+#: la tabla de la norma; E192 (desde el 2026-11-09), igual salvo i = 185 (9,20).
+SERIES_E = ("E6", "E12", "E24", "E48", "E96", "E192")
 
 
 def valores_serie(serie: str) -> tuple:
@@ -220,13 +220,15 @@ def valores_serie(serie: str) -> tuple:
         return tuple(Decimal(v) for v in _E24[::2])
     if s == "E6":
         return tuple(Decimal(v) for v in _E24[::4])
-    if s in ("E48", "E96"):
+    if s in ("E48", "E96", "E192"):
         n = int(s[1:])
         ctx = make_context()
         salida = []
         for i in range(n):
             v = ctx.power(Decimal(10), ctx.divide(Decimal(i), Decimal(n)))
             salida.append(v.quantize(Decimal("0.01")))
+        if s == "E192":
+            salida[185] = Decimal("9.20")      # excepción de la tabla (la fórmula da 9,19)
         return tuple(salida)
     raise EntradaInvalida(f"serie desconocida {serie!r}; las admitidas son "
                           f"{', '.join(SERIES_E)}")

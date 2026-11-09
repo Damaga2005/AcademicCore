@@ -269,28 +269,46 @@ def test_diodo_se_declara_no_soportado():
     assert r.sello is None
 
 
-def test_fuente_dependiente_se_declara_no_soportada():
+def test_fuente_dependiente_entra_en_s():
+    # 2026-11-07: antes UNSUPPORTED; ahora E/G/H/F/O entran en el MNA en s
+    # (ver test_circuits_ci2_laplace_dependientes.py). Sin almacenadores:
+    # V(n2, s) = (5/2)/s, el divisor, y el sello del MNA exacto la contrasta
     c = Circuit("con-vcvs")
     c.add(comp("V1", "V", "5 V", {"+": "n1", "-": "0"}))
     c.add(comp("R1", "R", "1 kohm", {"1": "n1", "2": "n2"}))
     c.add(comp("R2", "R", "1 kohm", {"1": "n2", "2": "0"}))
-    c.add(Component("E1", "E", q("2 V"), {"+": "n3", "-": "0"},
+    malo = Circuit("e-con-voltios")
+    for x in c.components:
+        malo.add(x)
+    malo.add(Component("E1", "E", q("2 V"), {"+": "n3", "-": "0"},
+                       {"cp": "n2", "cn": "0"}))
+    # una ganancia con dimensión de tensión no es una E: se rechaza en voz alta
+    r = LC.resolver_laplace(malo, "n2")
+    assert r.estado == "INVALID_INPUT" and "dimensión" in r.motivo
+    c.add(Component("E1", "E", q("2"), {"+": "n3", "-": "0"},
                     {"cp": "n2", "cn": "0"}))
     r = LC.resolver_laplace(c, "n2")
-    assert r.estado == "UNSUPPORTED" and "tipo E" in r.motivo
+    assert r.estado == "SOLVED" and r.sello.ok
+    assert r.vs_texto == "(5/2)/s"
+    r3 = LC.resolver_laplace(c, "n3")
+    assert r3.estado == "SOLVED" and r3.vs_texto == "5/s"   # E1 = 2·V(n2)
 
 
-def test_tope_de_incognitas():
+def test_sin_tope_de_incognitas_cadena_de_41_contra_el_divisor():
+    # 2026-11-08: sin tope (antes 24, y antes 8). Una cadena de 40 R iguales de
+    # n0 a masa: 40 nudos + 1 fuente = 41 incógnitas; V(n_k) = 10·(40 − k)/40 / s
     c = Circuit("larga")
     c.add(comp("V1", "V", "10 V", {"+": "n0", "-": "0"}))
-    anterior = "n0"
-    for k in range(1, 9):                       # 8 nudos + 1 fuente = 9 > 8
+    for k in range(1, 41):
         c.add(comp(f"R{k}", "R", "1 kohm",
-                   {"1": anterior, "2": f"n{k}"}))
-        anterior = f"n{k}"
-    assert LC.TOPE_INCOGNITAS == 8
-    r = LC.resolver_laplace(c, "n1")
-    assert r.estado == "LIMIT_EXCEEDED" and "tope" in r.motivo
+                   {"1": f"n{k - 1}", "2": f"n{k}" if k < 40 else "0"}))
+    assert not hasattr(LC, "TOPE_INCOGNITAS")
+    for k in (1, 17, 39):
+        r = LC.resolver_laplace(c, f"n{k}")
+        assert r.estado == "SOLVED" and r.sello.ok, r.motivo
+        v = LC.tension_en_s(c, f"n{k}")
+        for s_ in (Fraction(1, 3), Fraction(7)):
+            assert v.evalua(s_) == Fraction(10 * (40 - k), 40) / s_
 
 
 def test_nudo_inexistente_y_nudo_de_referencia():

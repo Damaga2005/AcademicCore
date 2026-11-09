@@ -18,8 +18,9 @@ resistencia y el motor exacto (Thévenin para `Z`, el MNA para `H`) da el mismo
 número; si no coincide, se declara. Vale para R, L, C y fuentes
 **independientes** (las dependientes, `Av0` incluida, son la ola siguiente).
 
-Cap declarado: el MNA no pasa de `TOPE_MNA` incógnitas (la expansión de
-determinantes es factorial) y respeta el tope de símbolos del §4.11. Sin Qt.
+Sin tope de incógnitas ni de símbolos desde el 2026-11-08 (antes 12 y 12): hasta
+`TOPE_DP` incógnitas el determinante va por programación dinámica, por encima por
+Bareiss sin fracciones (coste polinómico; ver `_det_bareiss`). Sin Qt.
 """
 
 from __future__ import annotations
@@ -29,17 +30,17 @@ from fractions import Fraction
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.mna.dependent import VOLTAGE_BRANCH_TYPES
 from academic_core.domain.circuits.circuits.simbolico import (
-    TOPE_SIMBOLOS, Cociente, InformeSimbolico, Neg, Paso, Producto, Serie, Valor,
+    Cociente, InformeSimbolico, Neg, Paso, Producto, Serie, Valor,
     _comprueba_h, _comprueba_z, _dec, _ohm_unit, _ref_libre, _valores_reales,
     evalua, simbolos_de, texto,
 )
 from academic_core.domain.circuits.units import Quantity, parse_quantity
 
-#: Tope de incógnitas del MNA. `det` usa programación dinámica sobre subconjuntos de columnas
-#: (`2^n·n`, antes `n!`). Medido el 2026-11-02 (una máquina, malla completa de resistencias, que es
-#: el peor caso): 10 incógnitas 0,3 s; 12, 1,4 s; 14, 8 s; 16, 44 s. Se fija en 12: más allá, el
-#: tiempo deja de ser interactivo. Antes, con cofactores: 10 incógnitas = 14 s, 12 = 24 min.
-TOPE_MNA = 12
+#: Hasta aquí, `det` por programación dinámica sobre subconjuntos de columnas (`2^n·n`, antes
+#: `n!`; medido el 2026-11-02 en la malla completa: 10 incógnitas 0,3 s; 12, 1,4 s; 14, 8 s; 16,
+#: 44 s). Por encima, **sin tope** desde el 2026-11-08 (antes 12, `LIMIT_EXCEEDED`): eliminación
+#: de Bareiss sin fracciones sobre los polinomios (`_det_bareiss`), de coste polinómico en `n`.
+TOPE_DP = 12
 _F = Fraction
 
 
@@ -192,15 +193,97 @@ def _det_cofactores(A):
     return r
 
 
-def _cramer(A, z):
-    """``(numeradores, denominador)``: ``x_i = num_i/den`` sin dividir."""
+def _det_n(A):
+    """El determinante: DP hasta `TOPE_DP` incógnitas, Bareiss por encima."""
+    return _det(A) if len(A) <= TOPE_DP else _det_bareiss(A)
+
+
+def _cramer(A, z, solo=None):
+    """``(numeradores, denominador)``: ``x_i = num_i/den`` sin dividir.
+
+    Con ``solo`` (un índice), solo ese numerador; los demás quedan vacíos.
+    """
     n = len(A)
-    den = _det(A)
+    den = _det_n(A)
     nums = []
     for i in range(n):
+        if solo is not None and i != solo:
+            nums.append({})
+            continue
         Ai = [[(z[k] if j == i else A[k][j]) for j in range(n)] for k in range(n)]
-        nums.append(_det(Ai))
+        nums.append(_det_n(Ai))
     return nums, den
+
+
+def _divide_exacta(p, d, variables):
+    """`p/d` en polinomios (exponentes ≥ 0) cuando la división es exacta.
+
+    División por el término líder en orden lexicográfico sobre `variables` (un
+    buen orden en ℕⁿ: termina). Si sobra resto o un cociente pide exponentes
+    negativos, la división no era exacta y se rompe (falla cerrado: en Bareiss
+    toda división es exacta por el teorema de Sylvester).
+    """
+    def clave(m):
+        e = dict(m)
+        return tuple(e.get(v, 0) for v in variables)
+
+    ld = max(d, key=clave)
+    cd, kd = d[ld], clave(ld)
+    resto, cociente = dict(p), {}
+    while resto:
+        lp = max(resto, key=clave)
+        kp = clave(lp)
+        dif = [a - b for a, b in zip(kp, kd)]
+        if dif and min(dif) < 0:
+            raise ArithmeticError("Bareiss: división no exacta (resto no nulo)")
+        q = _mono(zip(variables, dif))
+        c = resto[lp] / cd
+        cociente[q] = cociente.get(q, 0) + c
+        resto = _suma(resto, _neg(_prod({q: c}, d)))
+    return {m: c for m, c in cociente.items() if c}
+
+
+def _det_bareiss(A):
+    """Determinante por **Bareiss sin fracciones** sobre polinomios de Laurent.
+
+    Cada fila se multiplica antes por el monomio que deja sus exponentes ≥ 0
+    (`det` sale multiplicado por el producto, que se deshace al final) y luego
+    `a_ij ← (a_kk·a_ij − a_ik·a_kj)/a_(k−1)(k−1)`, con la división exacta de
+    `_divide_exacta`; pivote no nulo por intercambio de filas (cambia el signo).
+    Coste polinómico en `n` (no `2^n`); `_det` sigue hasta `TOPE_DP` y es el
+    segundo algoritmo de las pruebas.
+    """
+    n = len(A)
+    if n == 0:
+        return _UNO
+    variables = sorted({v for fila in A for x in fila for m in x for v, _e in m})
+    B, factor = [], ()
+    for fila in A:
+        minimos = {}
+        for x in fila:
+            for m in x:
+                for v, e in m:
+                    minimos[v] = min(minimos.get(v, 0), e)
+        corr = _mono((v, -e) for v, e in minimos.items() if e < 0)
+        B.append([{_mul_m(m, corr): c for m, c in x.items()} for x in fila])
+        factor = _mul_m(factor, corr)
+    signo, previo = 1, _UNO
+    for k in range(n - 1):
+        piv = next((i for i in range(k, n) if B[i][k]), None)
+        if piv is None:
+            return {}
+        if piv != k:
+            B[k], B[piv] = B[piv], B[k]
+            signo = -signo
+        for i in range(k + 1, n):
+            for j in range(k + 1, n):
+                t = _suma(_prod(B[k][k], B[i][j]), _neg(_prod(B[i][k], B[k][j])))
+                B[i][j] = _divide_exacta(t, previo, variables) if t and previo != _UNO else t
+            B[i][k] = {}
+        previo = B[k][k]
+    det = B[n - 1][n - 1]
+    inverso = tuple((v, -e) for v, e in factor)
+    return {_mul_m(m, inverso): (c if signo > 0 else -c) for m, c in det.items()}
 
 
 def _mcd(a: int, b: int) -> int:
@@ -651,7 +734,7 @@ def _en_alcance(circuito: Circuit, simbolos: dict) -> bool:
                 syms.add(str(simbolos[c.ref]))
         elif t not in ("V", "I", "O"):
             return False
-    return len(syms) <= TOPE_SIMBOLOS
+    return True                     # sin tope de símbolos desde el 2026-11-08 (antes 12)
 
 
 def _valor_z(ast, circuito: Circuit, simbolos: dict) -> str:
@@ -693,14 +776,9 @@ def equivalente_mna(circuito: Circuit, positivo: str, negativo: str,
     n = len(A)
     if n == 0:
         return None
-    if n > TOPE_MNA:
-        return InformeSimbolico(
-            "LIMIT_EXCEEDED", None,
-            f"el MNA simbólico no pasa de {TOPE_MNA} incógnitas ({n}); "
-            "no se aproxima")
     ia = idx.get(positivo)
     z[ia] = _suma(z[ia], _UNO)          # 1 A inyectado: Z = V(positivo)
-    nums, den = _cramer(A, z)
+    nums, den = _cramer(A, z, solo=ia)
     if not den:
         return None                     # red abierta o desconexa: lo declara el otro camino
     num, den = _normaliza(nums[ia], den)
@@ -775,15 +853,10 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
     n = len(A)
     if n == 0:
         return None
-    if n > TOPE_MNA:
-        return InformeSimbolico(
-            "LIMIT_EXCEEDED", None,
-            f"el MNA simbólico no pasa de {TOPE_MNA} incógnitas ({n}); "
-            "no se aproxima")
-    nums, den = _cramer(A, z)
+    isal = idx.get(salida)
+    nums, den = _cramer(A, z, solo=isal if isal is not None else -1)
     if not den:
         return None
-    isal = idx.get(salida)
     num, den = _normaliza(nums[isal] if isal is not None else {}, den)
     ast = _ast_ratio(num, den)
     pasos = (Paso("MNA simbólico",
@@ -799,5 +872,5 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
 
 
 __all__ = [
-    "TOPE_MNA", "equivalente_mna", "transferencia_mna",
+    "TOPE_DP", "equivalente_mna", "transferencia_mna",
 ]

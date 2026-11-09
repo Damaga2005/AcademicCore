@@ -12,28 +12,30 @@ con puntos en el primer pin de cada bobina (un `M > 0` es acoplo aditivo, como
 en SPICE; el signo se da con `M`). Acepta |k| = 1 (la matriz de
 inductancias puede ser singular), que el equivalente con `T` no admite.
 
-Alcance (lo demás se rehúsa en voz alta):
-
-* elementos `R`, `L`, `C`, `V`, `I` independientes (la fase de la fuente va en
-  `parameters["phase"]`, en grados, como en el resto del motor);
-* una sola frecuencia ω (rad/s);
-* las `M` se dan en henrios (`Fraction`, `Decimal`, `int` o texto). Con
-  `M = k·√(L₁L₂)` el llamante decide la precisión de la raíz.
+Alcance del MNA directo: `R`, `L`, `C`, `V`, `I` independientes (la fase de la
+fuente va en `parameters["phase"]`, en grados); una ω (rad/s); las `M` en henrios
+(`Fraction`, `Decimal`, `int` o texto; con `M = k·√(L₁L₂)` el llamante decide la
+precisión de la raíz).
 
 Verificación (falla cerrado):
 
-1. la matriz de inductancias (con las `M` dadas) tiene que ser **semidefinida
-   positiva**: todos sus menores principales son ≥ 0, en aritmética exacta
-   sobre los números dados. Una `M` demasiado grande no es físicamente
-   realizable y se rechaza;
-2. el sistema se resuelve en alta precisión (`HIGH_PRECISION`, 50 cifras) y,
-   cuando los datos son racionales y las fases caen en los ejes, **también en
-   exacto** (`EXACT`); si las dos soluciones difieren más de 10⁻³⁰ del módulo
-   mayor, `InvarianteRota`;
+1. la matriz de inductancias tiene que ser **semidefinida positiva**: desde el
+   2026-11-08 por LDLᵀ exacta en `Fraction` (`_ldl_psd`, n³; antes, todos los
+   menores principales, 2^n, con tope de 10 bobinas, que se quitó);
+2. el sistema se resuelve en alta precisión (`HIGH_PRECISION`, 50 cifras, también
+   al montar los coeficientes desde el 2026-11-08: antes se montaban a 28 y una
+   M = 1/3 se rechazaba en falso) y, cuando los datos son racionales y las fases
+   caen en los ejes, **también en exacto** (`EXACT`); si difieren más de 10⁻³⁰ del
+   módulo mayor, `InvarianteRota`;
 3. el residuo del solver (`‖A·x − b‖`) debe ser ≤ 10⁻³⁰.
 
-No cubre: transitorio, DC, dependientes, no lineales, varias frecuencias ni el
-parser (`parse_spice` sigue rechazando varias `K`; esto es un camino explícito).
+Desde el 2026-11-08 (L4), lo que antes se rehusaba va por el **equivalente exacto
+por modos** (`equivalente_acoplado`: L = Λ·D·Λᵀ, una bobina por modo y
+transformadores ideales; Λ y D racionales): dependientes E, G, H, F (también
+controladas por la corriente de una bobina acoplada), op-amp ideal y T
+(`solve_rps_acoplada`, en el MNA complejo del motor), varias frecuencias
+(`solve_rps_acoplada_multi`), DC (`solve_dc_acoplada`) y transitorio
+(`solve_transitorio_acoplado`). Siguen fuera los no lineales con acoplos.
 Que pase en los casos probados no demuestra la corrección general.
 """
 
@@ -59,10 +61,13 @@ from academic_core.domain.circuits.math.rational import RationalComplex
 from academic_core.domain.circuits.math.trig import decimal_pi, make_context
 from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 
-__all__ = ["InformeAcoplado", "solve_rps_acoplada"]
+__all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
+           "equivalente_acoplado", "solve_dc_acoplada", "solve_rps_acoplada",
+           "solve_transient_acoplado", "TransitorioNumericoAcoplado",
+           "solve_rps_acoplada_multi", "solve_transitorio_acoplado",
+           "resolver_laplace_acoplado"]
 
 _TIPOS = frozenset({"R", "L", "C", "V", "I"})
-_TOPE_BOBINAS = 10          # menores principales: 2^n subconjuntos
 _TOL = Decimal("1e-30")
 
 
@@ -85,17 +90,34 @@ def _frac(x, nombre: str) -> Fraction:
         raise EntradaInvalida(f"{nombre} no es un número: {x!r}") from exc
 
 
-def _menores_no_negativos(m: list[list[Fraction]]) -> None:
-    """Todos los menores principales ≥ 0 (semidefinida positiva), en Fraction."""
+def _ldl_psd(m: list[list[Fraction]], refs: list) -> tuple:
+    """`m = Λ·D·Λᵀ` exacta (Fraction), sin pivoteo, y decide si es semidefinida
+    positiva (2026-11-08; antes, todos los menores principales: 2^n, con tope de 10
+    bobinas). Sin pivoteo basta: los complementos de Schur de una semidefinida lo son,
+    y en una semidefinida un pivote nulo obliga a que su columna restante sea nula.
+    Así un pivote < 0, o nulo con algo debajo, prueba que no lo es; y si se llega al
+    final, `Λ·D·Λᵀ = m` con `D ≥ 0` prueba que sí. Coste n³/3."""
     n = len(m)
-    for tam in range(1, n + 1):
-        for idx in combinations(range(n), tam):
-            sub = [[m[i][j] for j in idx] for i in idx]
-            if _det(sub) < 0:
-                raise EntradaInvalida(
-                    "la matriz de inductancias no es semidefinida positiva "
-                    f"(menor principal {tuple(i for i in idx)} negativo): alguna M excede "
-                    "√(Li·Lj) o la combinación de acoplos no es realizable")
+    lam = [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+    D = [Fraction(0)] * n
+    for j in range(n):
+        D[j] = m[j][j] - sum(lam[j][k] ** 2 * D[k] for k in range(j))
+        if D[j] < 0:
+            raise EntradaInvalida(
+                "la matriz de inductancias no es semidefinida positiva (pivote "
+                f"{D[j]} H en {refs[j]}): alguna M excede √(Li·Lj) o la combinación de "
+                "acoplos no es realizable")
+        for i in range(j + 1, n):
+            resto = m[i][j] - sum(lam[i][k] * lam[j][k] * D[k] for k in range(j))
+            if D[j] == 0:
+                if resto != 0:
+                    raise EntradaInvalida(
+                        "la matriz de inductancias no es semidefinida positiva (pivote "
+                        f"nulo en {refs[j]} con acoplo restante {resto} H con {refs[i]}): "
+                        "no es realizable")
+            else:
+                lam[i][j] = resto / D[j]
+    return lam, D
 
 
 def _det(a: list[list[Fraction]]) -> Fraction:
@@ -152,10 +174,13 @@ def solve_rps_acoplada(circuito: Circuit, omega, mutuas) -> InformeAcoplado:
     om = _frac(omega, "omega")
     if om <= 0:
         raise EntradaInvalida(f"ω = {omega} no es positiva")
-    for c in circuito.components:
-        if c.type.upper() not in _TIPOS:
-            raise UnsupportedElementError(
-                f"{c.ref} ({c.type}) fuera de alcance: solo R, L, C, V, I")
+    if any(c.type.upper() in ("D", "Q", "M", "J") for c in circuito.components):
+        # 2026-11-09: antes se rehusaba el D (y Q, M, J); pequeña señal sobre el
+        # equivalente por modos
+        return _rps_pequena_senal(circuito, om, mutuas)
+    if any(c.type.upper() not in _TIPOS for c in circuito.components):
+        # 2026-11-08 (L4): dependientes, op-amp ideal y T por el equivalente por modos
+        return _rps_por_modos(circuito, om, mutuas)
     bobinas = [c for c in circuito.components if c.type.upper() == "L"]
     ref_l = {c.ref.upper(): c for c in bobinas}
     lm: dict[tuple[str, str], Fraction] = {}
@@ -171,15 +196,13 @@ def solve_rps_acoplada(circuito: Circuit, omega, mutuas) -> InformeAcoplado:
         lm[par] = _frac(m, f"M({a},{b})")
     # matriz de inductancias y su realizabilidad
     refs = sorted(ref_l)
-    if len(refs) > _TOPE_BOBINAS:
-        raise EntradaInvalida(f"más de {_TOPE_BOBINAS} bobinas: fuera del alcance de la comprobación de PSD")
     inductancia = {r: Fraction(Decimal(ref_l[r].value.to_base())) for r in refs}
     for r, v in inductancia.items():
         if v <= 0:
             raise EntradaInvalida(f"{r}: L = {v} no es positiva")
     mat = [[inductancia[a] if a == b else lm.get(tuple(sorted((a, b))), Fraction(0)) for b in refs]
            for a in refs]
-    _menores_no_negativos(mat)
+    _ldl_psd(mat, refs)
 
     nudos = sorted({n for c in circuito.components for n in c.pins.values()} - {"0"})
     ix = {n: i for i, n in enumerate(nudos)}
@@ -254,8 +277,13 @@ def solve_rps_acoplada(circuito: Circuit, omega, mutuas) -> InformeAcoplado:
                 suma(rx[a], rx[bb], imag(-om * mat[a_i][b_i]))
         return A, b
 
-    informe = InformeAcoplado(omega=Decimal(om.numerator) / Decimal(om.denominator))
-    A, b = construye(False)
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    # 2026-11-08: los coeficientes racionales (M = 1/3) se pasaban a Decimal con la
+    # precisión ambiente (28 cifras) y el HIGH_PRECISION resolvía una red perturbada
+    # en 1e-28: no coincidía con el EXACT a 1e-30 y se rechazaba en falso
+    with con_precision():
+        informe = InformeAcoplado(omega=Decimal(om.numerator) / Decimal(om.denominator))
+        A, b = construye(False)
     res = solve(ComplexLinearProblem.from_sequences(A, b), NumericMode.HIGH_PRECISION)
     if res.status != SolveStatus.SOLVED:
         raise InvarianteRota(f"el sistema acoplado no se resuelve: {res.status} ({'; '.join(res.diagnostics)})")
@@ -297,3 +325,471 @@ def solve_rps_acoplada(circuito: Circuit, omega, mutuas) -> InformeAcoplado:
             w = DecimalComplex(Decimal(0), informe.omega * Decimal(c.value.to_base()))
             informe.corrientes[c.ref.upper()] = w * (v[p] - v[q])
     return informe
+
+
+# --------------------------------------------------------------------------- #
+# 2026-11-08 (L4): el equivalente exacto por modos y lo que se resuelve con él
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class EquivalenteAcoplado:
+    """La red sin acoplos que se comporta igual en DC, alterna y transitorio.
+
+    `L = Λ·D·Λᵀ` (exacta en Fraction): el modo j con `D_j > 0` es una bobina `D_j`
+    de un nudo propio a masa (`modos[j]`); cada bobina k es una V de 0 V
+    (`amperimetros[k]`, mide su corriente del pin 1 al 2) en serie con los
+    secundarios de transformadores ideales de razón `Λ_kj`. Entonces
+    `v_k = Σ_j Λ_kj·D_j·m_j'` con `m = Λᵀ·i`: `v = L·i'`. Un modo con `D_j = 0`
+    (|k| = 1) no lleva nada. Todo es racional: el equivalente es exacto."""
+
+    circuito: Circuit
+    bobinas: list
+    lam: list
+    D: list
+    modos: dict = field(default_factory=dict)          # j -> ref de la bobina de modo
+    amperimetros: dict = field(default_factory=dict)   # bobina -> ref de la V de 0 V
+    internos: set = field(default_factory=set)         # nudos que añade el equivalente
+    #: False si algún D_j o Λ_kj no es decimal finito (va redondeado a 50 cifras)
+    exacto: bool = True
+
+    def corrientes_de_modo(self, i: dict) -> dict:
+        """m = Λᵀ·i: corriente inicial de cada bobina de modo desde las de las bobinas."""
+        out = {}
+        for j, ref in self.modos.items():
+            out[ref] = sum((self.lam[k][j] * Fraction(i.get(b, 0))
+                            for k, b in enumerate(self.bobinas)), Fraction(0))
+        return out
+
+
+def _matriz(circuito: Circuit, mutuas) -> tuple:
+    """(bobinas acopladas ordenadas, matriz de inductancias en Fraction)."""
+    ref_l = {c.ref.upper(): c for c in circuito.components if c.type.upper() == "L"}
+    lm: dict = {}
+    for a, b, m in mutuas:
+        a, b = str(a).upper(), str(b).upper()
+        if a not in ref_l or b not in ref_l:
+            raise EntradaInvalida(f"acoplo {a}–{b}: no son bobinas del circuito")
+        if a == b:
+            raise EntradaInvalida(f"acoplo de {a} consigo misma")
+        par = tuple(sorted((a, b)))
+        if par in lm:
+            raise EntradaInvalida(f"el acoplo {par[0]}–{par[1]} está dado dos veces")
+        lm[par] = _frac(m, f"M({a},{b})")
+    refs = sorted({x for par in lm for x in par})
+    val = {r: Fraction(Decimal(ref_l[r].value.to_base())) for r in refs}
+    for r, v in val.items():
+        if v <= 0:
+            raise EntradaInvalida(f"{r}: L = {v} no es positiva")
+    mat = [[val[a] if a == b else lm.get(tuple(sorted((a, b))), Fraction(0)) for b in refs]
+           for a in refs]
+    return refs, mat
+
+
+def equivalente_acoplado(circuito: Circuit, mutuas) -> EquivalenteAcoplado:
+    """La red con las bobinas acopladas sustituidas por su equivalente por modos."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.mna.errors import MissingReferenceError
+    from academic_core.domain.circuits.mna.problem import _reference_net
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    mutuas = list(mutuas)
+    refs, mat = _matriz(circuito, mutuas)
+    lam, D = _ldl_psd(mat, refs)
+    try:
+        tierra = _reference_net(circuito)
+    except MissingReferenceError as exc:
+        raise EntradaInvalida(f"el equivalente por modos ata los modos a masa: {exc}") from exc
+    usados = {c.ref.upper() for c in circuito.components}
+    redes = set(circuito.nets)
+
+    def libre(letra: str, base: int = 9500) -> str:
+        while f"{letra}{base}" in usados:
+            base += 1
+        usados.add(f"{letra}{base}")
+        return f"{letra}{base}"
+
+    def nudo(nombre: str) -> str:
+        k, n = 0, nombre
+        while n in redes:
+            k += 1
+            n = f"{nombre}_{k}"
+        redes.add(n)
+        return n
+
+    eq = EquivalenteAcoplado(Circuit(f"{circuito.name} [modos]"), refs, lam, D)
+    por_ref = {c.ref.upper(): c for c in circuito.components}
+    uh, uno, uv = parse_unit("H"), parse_unit("1"), parse_unit("V")
+
+    def dec(f: Fraction) -> Decimal:
+        # exacta si el denominador es de 2 y 5; si no, 50 cifras (y lo dice `exacto`)
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():
+            d = Decimal(f.numerator) / Decimal(f.denominator)
+        if Fraction(d) != f:
+            eq.exacto = False
+        return d
+
+    piezas = []
+    nudo_modo = {}
+    for j in range(len(refs)):
+        if D[j] == 0:
+            continue
+        nm = nudo(f"_modo{j}")
+        nudo_modo[j] = nm
+        r = libre("L")
+        eq.modos[j] = r
+        piezas.append(Component(r, "L", Quantity(dec(D[j]), uh), {"1": nm, "2": tierra},
+                                metadata={"papel": f"modo {j}"}))
+    for k, b in enumerate(refs):
+        c = por_ref[b]
+        p, q = c.pins["1"], c.pins["2"]
+        am = libre("V")
+        eq.amperimetros[b] = am
+        a = nudo(f"_{b}_a")
+        piezas.append(Component(am, "V", Quantity(Decimal(0), uv), {"+": p, "-": a},
+                                metadata={"papel": f"corriente de {b}"}))
+        dev = [j for j in range(k + 1) if D[j] != 0 and lam[k][j] != 0]
+        if not dev:     # L_kk > 0 implica algún modo: no se llega aquí
+            raise InvarianteRota(f"{b}: sin modo que la represente")  # pragma: no cover
+        for m_, j in enumerate(dev):
+            sig = q if m_ == len(dev) - 1 else nudo(f"_{b}_{m_}")
+            piezas.append(Component(libre("T"), "T", Quantity(dec(lam[k][j]), uno),
+                                    {"1": nudo_modo[j], "2": tierra, "3": a, "4": sig},
+                                    metadata={"papel": f"{b}, modo {j}"}))
+            a = sig
+    import dataclasses
+    for c in circuito.components:
+        if c.ref.upper() in eq.amperimetros:
+            continue
+        if c.type.upper() in ("H", "F"):
+            ctrl = str((c.parameters or {}).get("control_ref", "")).upper()
+            if ctrl in eq.amperimetros:
+                c = dataclasses.replace(c, parameters={**c.parameters,
+                                                       "control_ref": eq.amperimetros[ctrl]})
+        eq.circuito.add(c)
+    for x in piezas:
+        eq.circuito.add(x)
+    eq.circuito.nets.update(circuito.nets)
+    eq.internos = set(eq.circuito.nets) - set(circuito.nets)
+    return eq
+
+
+def _rps_pequena_senal(circuito: Circuit, om: Fraction, mutuas) -> InformeAcoplado:
+    """(2026-11-09) Con D, Q, M o J a una ω: el equivalente por modos (lineal en
+    las bobinas) en `fasores._pequena_senal` (punto de trabajo por el Newton de CI-9 y
+    red incremental, con su segundo camino por `solve_ac`). Convenio de SPICE `.ac`:
+    el valor de cada fuente es su polarización y la excitación va en `ac`/`ac_mag`.
+    La pequeña señal pide f en Hz: f = ω/(2π) a 50 cifras, así que la ω usada difiere
+    de la dada en ~10⁻⁴⁹ relativo; es numérico (`exacto = False`)."""
+    from academic_core.domain.circuits.circuits import fasores as FA
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    from academic_core.domain.circuits.math.decimal_complex import complex_from_polar
+    from academic_core.domain.circuits.math.trig import decimal_pi, make_context
+    eq = equivalente_acoplado(circuito, list(mutuas))
+    with con_precision():
+        w = Decimal(om.numerator) / Decimal(om.denominator)
+        f = w / (2 * decimal_pi(make_context()))
+    inf = FA._pequena_senal(eq.circuito, f"{f} Hz", "pico", Traza())
+    out = InformeAcoplado(omega=w)
+    def z(par):
+        mod, fase = par
+        return complex_from_polar(Decimal(mod), Decimal(fase))
+    out.tensiones = {n: z(v) for n, v in inf.tensiones.items() if n not in eq.internos}
+    amp = {v: k for k, v in eq.amperimetros.items()}
+    propios = {c.ref.upper() for c in circuito.components}
+    for r, v in inf.corrientes.items():
+        if r in amp:
+            out.corrientes[amp[r]] = z(v)
+        elif r in propios and r not in eq.bobinas:
+            out.corrientes[r] = z(v)
+    out.comprobaciones.append(
+        f"pequeña señal (numérica: Newton de CI-9) a f = ω/2π = {f:.20} Hz; "
+        f"PSD exacta (Λ·D·Λᵀ) de {len(eq.bobinas)} bobinas")
+    return out
+
+
+def _rps_por_modos(circuito: Circuit, om: Fraction, mutuas) -> InformeAcoplado:
+    """RPS de lo que el MNA directo de arriba no estampa (E, G, H, F, O, T): el
+    equivalente por modos en el MNA complejo del motor (`ac.problem`), a la ω dada
+    (racional: el EXACT es posible), en HIGH_PRECISION y, si cabe, en EXACT."""
+    import dataclasses
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac_problem
+    from academic_core.domain.circuits.ac.errors import ACModeError
+    from academic_core.domain.circuits.ac.topology import reference_net
+    eq = equivalente_acoplado(circuito, mutuas)
+    tierra = reference_net(eq.circuito.nets)
+    w = Decimal(om.numerator) / Decimal(om.denominator)
+    op = ACOperatingPoint.from_frequency("1 Hz", tierra)
+    op = dataclasses.replace(op, omega=w)
+
+    def resuelve(modo):
+        try:
+            prob = build_ac_problem(eq.circuito, op, modo)
+        except ACModeError:
+            return None
+        return solve_ac_problem(prob, modo)
+    hp = resuelve(NumericMode.HIGH_PRECISION)
+    if hp is None or hp.status != ACStatus.SOLVED:
+        raise InvarianteRota(f"el equivalente por modos no se resuelve: "
+                             f"{getattr(hp, 'status', None)} ({getattr(hp, 'diagnostics', '')})")
+    informe = InformeAcoplado(omega=w)
+    ex = resuelve(NumericMode.EXACT) if w * om.denominator == om.numerator else None
+    if ex is not None and ex.status == ACStatus.SOLVED:
+        escala = max([abs(v.phasor.re) for v in hp.node_voltages]
+                     + [abs(v.phasor.im) for v in hp.node_voltages] + [Decimal(1)])
+        for a, b in zip(sorted(hp.node_voltages, key=lambda v: v.node),
+                        sorted(ex.node_voltages, key=lambda v: v.node)):
+            za, zb = a.phasor, b.phasor
+            if abs(za.re - zb.re) > _TOL * escala or abs(za.im - zb.im) > _TOL * escala:
+                raise InvarianteRota("EXACT y HIGH_PRECISION no coinciden (por modos)")
+        informe.exacto = eq.exacto
+        informe.comprobaciones.append(
+            "por modos: EXACT = HIGH_PRECISION" + ("" if eq.exacto else
+                                                   " (Λ o D redondeados a 50 cifras)"))
+    else:
+        informe.comprobaciones.append("por modos: sin segundo camino exacto")
+    informe.comprobaciones.append(
+        f"PSD exacta (Λ·D·Λᵀ) de {len(eq.bobinas)} bobinas; KCL {hp.kcl_max_residual}, "
+        f"KVL {hp.kvl_max_residual}")
+    informe.residuo = max(hp.kcl_max_residual or Decimal(0), hp.kvl_max_residual or Decimal(0))
+    informe.tensiones = {v.node: v.phasor for v in hp.node_voltages if v.node not in eq.internos}
+    informe.tensiones.setdefault("0", DecimalComplex.zero())
+    amp = {v: k for k, v in eq.amperimetros.items()}
+    for bc in hp.branch_currents:
+        r = bc.ref.upper()
+        if r in amp:
+            informe.corrientes[amp[r]] = bc.current
+        elif r in {c.ref.upper() for c in circuito.components}:
+            informe.corrientes[r] = bc.current
+    return informe
+
+
+def solve_rps_acoplada_multi(circuito: Circuit, frecuencias: dict, mutuas,
+                             amplitud: str = "pico"):
+    """Varias frecuencias con acoplos: el equivalente por modos en
+    `fasores.solve_fasorial_multi` (superposición; 0 Hz es DC). Los nudos internos
+    del equivalente se quitan y la corriente de cada bobina acoplada es la de su
+    amperímetro."""
+    from academic_core.domain.circuits.circuits.fasores import solve_fasorial_multi
+    eq = equivalente_acoplado(circuito, mutuas)
+    # los amperímetros son V de 0 V: cualquier frecuencia; en todas valen 0
+    f0 = next(iter(frecuencias.values()), "0 Hz")
+    out = solve_fasorial_multi(eq.circuito, {**frecuencias,
+                                             **{v: f0 for v in eq.amperimetros.values()}},
+                               amplitud)
+    amp = {v: k for k, v in eq.amperimetros.items()}
+    propios = {c.ref.upper() for c in circuito.components}
+    for inf in out.por_frecuencia.values():
+        inf.tensiones = {n: v for n, v in inf.tensiones.items() if n not in eq.internos}
+        corr = {}
+        for r, v in inf.corrientes.items():
+            if r in amp:
+                corr[amp[r]] = v
+            elif r in propios and r not in eq.bobinas:
+                corr[r] = v
+        inf.corrientes = corr
+        inf.potencias = {r: v for r, v in inf.potencias.items() if r in propios}
+    return out
+
+
+def solve_dc_acoplada(circuito: Circuit, mutuas):
+    """DC con acoplos: en DC las bobinas (acopladas o no) son cortos y las M no
+    intervienen (v = L·i' con i' = 0). Se comprueba que la matriz es física y se
+    resuelve con `dc_completo.resuelve_dc_completo` (exacto, o el conjunto de
+    soluciones si es singular y compatible)."""
+    from academic_core.domain.circuits.circuits.dc_completo import resuelve_dc_completo
+    refs, mat = _matriz(circuito, list(mutuas))
+    _ldl_psd(mat, refs)
+    out = resuelve_dc_completo(circuito)
+    out.traza.anade("ASSUME", "DC", f"acoplos entre {', '.join(refs)}",
+                    motivo="en DC i' = 0: las M no cambian nada; cada bobina es un corto")
+    return out
+
+
+@dataclass
+class TransitorioNumericoAcoplado:
+    """(2026-11-09) `solve_transient` (numérico, BE/TR/BDF2) sobre el equivalente por
+    modos: admite lo que admite ese motor, transistores (Q, M, J) y diodos de Shockley
+    incluidos. `tension(nudo)` quita los nudos internos; `corriente(bobina)` es
+    i = Λ⁻ᵀ·m con m las corrientes de las bobinas de modo (sin modos nulos)."""
+
+    resultado: object
+    equivalente: EquivalenteAcoplado
+
+    @property
+    def tiempos(self):
+        return self.resultado.times
+
+    def tension(self, nudo: str):
+        if nudo in self.equivalente.internos:
+            raise EntradaInvalida(f"{nudo} es un nudo interno del equivalente")
+        return self.resultado.node_trajectory(nudo)
+
+    def corriente(self, ref: str):
+        eq, r = self.equivalente, ref.upper()
+        if r not in eq.bobinas:
+            return self.resultado.inductor_current(r)
+        n = len(eq.bobinas)
+        if len(eq.modos) != n:
+            raise EntradaInvalida(f"{ref}: con |k| = 1 hay modos nulos y la corriente de "
+                                  "cada bobina acoplada no es una variable de estado")
+        k = eq.bobinas.index(r)
+        x = [Fraction(0)] * n
+        for i in range(n):
+            x[i] = Fraction(int(i == k)) - sum(eq.lam[i][j] * x[j] for j in range(i))
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():
+            pistas = [(Decimal(x[j].numerator) / Decimal(x[j].denominator),
+                       self.resultado.inductor_current(eq.modos[j])) for j in range(n) if x[j]]
+            return tuple(sum((c * tr[i] for c, tr in pistas), Decimal(0))
+                         for i in range(len(self.resultado.times)))
+
+
+def solve_transient_acoplado(circuito: Circuit, mutuas, config) -> TransitorioNumericoAcoplado:
+    """Transitorio **numérico** con acoplos (2026-11-09): el equivalente por modos en
+    `mna.transient.solve_transient`. Es el camino para transistores con acoplos (el
+    exacto, `solve_transitorio_acoplado`, cubre lineales y diodos a tramos)."""
+    from academic_core.domain.circuits.mna.transient import TransientStatus, solve_transient
+    eq = equivalente_acoplado(circuito, list(mutuas))
+    res = solve_transient(eq.circuito, config)
+    if res.status != TransientStatus.COMPLETED:
+        raise EntradaInvalida(f"transitorio numérico: {res.status.value} "
+                              f"({'; '.join(res.diagnostics)})")
+    return TransitorioNumericoAcoplado(res, eq)
+
+
+@dataclass
+class SolucionAcoplada:
+    """La corriente de una bobina acoplada en el transitorio: `i = Λ^{-T}·m`, con m
+    la corriente de cada bobina de modo (una `SolucionTransitorio` por modo)."""
+
+    bobina: str
+    coeficientes: dict      # ref del modo -> coeficiente de (Λ^{-T})
+    modos: dict             # ref del modo -> SolucionTransitorio
+    tipo: str = "L"
+    unidad_x: str = "A"
+
+    @property
+    def exacto(self) -> bool:
+        return all(s.exacto for s in self.modos.values())
+
+    def evalua(self, t) -> Decimal:
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():
+            return sum((Decimal(c.numerator) / Decimal(c.denominator) * self.modos[r].evalua(t)
+                        for r, c in self.coeficientes.items() if c != 0), Decimal(0))
+
+
+def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=None,
+                               modelos: dict | None = None):
+    """Transitorio con bobinas acopladas: cada tramo por su equivalente por modos
+    en `transitorio.solve_transitorio` (orden N por Laplace, exacto si las raíces lo
+    son). Con `modelos` (diodos a tramos, 2026-11-09; antes «no lineales con
+    acoplos» no tenía camino), por `transitorio.solve_con_diodos` sobre el mismo
+    equivalente: el equivalente es lineal y los diodos quedan como estaban. El estado inicial «valores» da la corriente de cada bobina acoplada y se
+    pasa a los modos (m = Λᵀ·i); «permanente» usa el equivalente del circuito previo.
+    `ref`: un C o una L sin acoplar, o una bobina acoplada (entonces una resolución
+    por modo e `i = Λ^{-T}·m`, que exige que no haya modos nulos: con |k| = 1 la
+    corriente de cada bobina no es una variable de estado)."""
+    import dataclasses
+    from academic_core.domain.circuits.circuits import transitorio as T
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    traza = Traza() if traza is None else traza
+    mutuas = list(mutuas)
+    eqs = [equivalente_acoplado(tr.circuito, mutuas) for tr in tramos]
+    nuevos = [dataclasses.replace(tr, circuito=e.circuito) for tr, e in zip(tramos, eqs)]
+    e0 = eqs[0]
+    if estado.kind == "permanente":
+        previo = equivalente_acoplado(estado.circuito_previo, mutuas)
+        est = T.EstadoInicial("permanente", circuito_previo=previo.circuito)
+    elif estado.kind == "valores":
+        vals = {str(k).upper(): Fraction(v) for k, v in estado.valores.items()}
+        dados = {b: vals.pop(b) for b in e0.bobinas if b in vals}
+        if len(dados) != len(e0.bobinas):
+            raise EntradaInvalida("estado «valores»: falta la corriente de alguna bobina "
+                                  f"acoplada ({', '.join(b for b in e0.bobinas if b not in dados)})")
+        vals.update(e0.corrientes_de_modo(dados))
+        est = T.EstadoInicial("valores", valores=vals)
+    else:
+        if ref.upper() in e0.bobinas:
+            raise EntradaInvalida("estado «valor» de una bobina acoplada: da «valores» "
+                                  "con las corrientes de todas las acopladas")
+        est = estado
+    traza.anade("ASSUME", "TRANS", f"acoplos entre {', '.join(e0.bobinas)}",
+                despues=f"{len(e0.modos)} modo(s), Λ y D racionales",
+                motivo="L = Λ·D·Λᵀ exacta: una bobina por modo y transformadores ideales")
+    if modelos:
+        modelos = dict(modelos)
+        def resuelve(tr, rf, es, tz):
+            return T.solve_con_diodos(tr, rf, modelos, es, tz)
+    else:
+        resuelve = T.solve_transitorio
+    r = ref.upper()
+    if r not in e0.bobinas:
+        return resuelve(nuevos, ref, est, traza)
+    n = len(e0.bobinas)
+    if len(e0.modos) != n:
+        raise EntradaInvalida(
+            f"{ref}: con |k| = 1 hay modos nulos y la corriente de cada bobina acoplada "
+            "no es una variable de estado; pide la de un C, una L sin acoplar o un modo")
+    # Λ es triangular inferior unitaria: (Λᵀ)^{-1} exacta por sustitución
+    k = e0.bobinas.index(r)
+    lam = e0.lam
+    # fila k de Λ^{-T}: x con Λ·x = e_k (x = columna k de Λ^{-1}; i_k = Σ_j x_j·m_j)
+    x = [Fraction(0)] * n
+    for i in range(n):
+        x[i] = Fraction(int(i == k)) - sum(lam[i][j] * x[j] for j in range(i))
+    # i = Λ^{-T}·m  ⇒  i_k = Σ_j (Λ^{-T})_kj·m_j = Σ_j (Λ^{-1})_jk·m_j
+    coef = {e0.modos[j]: x[j] for j in range(n)}
+    # (2026-11-09) cada modo deja sus pasos en la traza (antes se perdían: con
+    # diodos, los cambios de estado no se veían)
+    sols = {m: resuelve(nuevos, m, est, traza) for m, c in coef.items() if c != 0}
+    return SolucionAcoplada(r, coef, sols)
+
+
+def resolver_laplace_acoplado(circuito: Circuit, nodo: str, mutuas, condiciones=None,
+                              escalon: bool = True, traza=None, numerico: bool = False):
+    """L7 (2026-11-09, quinta tanda): el circuito transformado de Laplace **con
+    bobinas acopladas** (antes `resolver_laplace` no tenía camino para las K).
+
+    Las acopladas se sustituyen por el equivalente por modos (L = Λ·D·Λᵀ exacta:
+    una bobina por modo y transformadores ideales, que el transformado ya
+    estampa) y la red resultante va a `laplace_circuito.resolver_laplace`. Las
+    condiciones iniciales de las bobinas acopladas (corriente del pin 1 al 2 en
+    0⁻; las que no se dan valen 0, como en `resolver_laplace`) pasan a los modos
+    por m = Λᵀ·i. Con |k| = 1 hay modos nulos: la parte de i en ese modo no
+    almacena energía y no entra (lo dice la traza).
+
+    Exacto si Λ y D son decimales finitos; si no, las L de modo van a 50 cifras y
+    el informe lleva ``exacto = False`` y lo dice en `comprobacion`. El sello es el
+    de `resolver_laplace` **sobre el equivalente** (MNA en s real del mismo
+    equivalente): no es independiente del equivalente; el oráculo independiente
+    está en las pruebas (mallas con M en s resueltas aparte)."""
+    import dataclasses
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    traza = Traza() if traza is None else traza
+    mutuas = list(mutuas)
+    eq = equivalente_acoplado(circuito, mutuas)
+    if nodo in eq.internos:
+        raise EntradaInvalida(f"{nodo!r} es un nudo interno del equivalente por modos")
+    conds = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
+    dadas = {b: conds.pop(b) for b in eq.bobinas if b in conds}
+    choque = set(conds) & (set(eq.modos.values()) | set(eq.amperimetros.values()))
+    if choque:
+        raise EntradaInvalida(f"condiciones para refs internas del equivalente: {sorted(choque)}")
+    conds.update({r: v for r, v in eq.corrientes_de_modo(dadas).items() if v != 0})
+    nulos = len(eq.bobinas) - len(eq.modos)
+    traza.anade("ASSUME", "LAPLACE", f"acoplos entre {', '.join(eq.bobinas)}",
+                despues=f"{len(eq.modos)} modo(s)" + (f", {nulos} nulo(s) (|k| = 1)" if nulos else ""),
+                sustitucion="m = Λᵀ·i(0⁻)" if dadas else "bobinas acopladas en reposo",
+                motivo="L = Λ·D·Λᵀ exacta: una bobina por modo y transformadores ideales")
+    inf = LC.resolver_laplace(eq.circuito, nodo, conds, escalon, traza, numerico)
+    if not eq.exacto:
+        nota = "equivalente por modos con Λ o D no decimales: L de modo a 50 cifras (no exacto)"
+        inf = dataclasses.replace(inf, exacto=False,
+                                  comprobacion="; ".join(x for x in (inf.comprobacion, nota) if x))
+    return inf

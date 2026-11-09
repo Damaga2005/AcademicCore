@@ -17,8 +17,9 @@ Evidencia, y sus límites:
   tolerancia 0,12 V y solo en puntos a más de 0,3 V de las rodillas.
 * Sensibilidad: con Vz, Vγ o V1 cambiados el resultado cambia.
 
-No cubre: transitorio con Zener (``solve_con_diodos`` lo rechaza, probado), resistencia dinámica en
-ruptura, corriente de fuga inversa ni curvas reales. Que coincida con estos casos no prueba el modelo
+No cubre: corriente de fuga inversa ni curvas reales. (El transitorio con Zener va por el camino
+general desde el 2026-11-07; la resistencia dinámica ``Rs`` en directo y en ruptura, desde el
+2026-11-08, se prueba en ``test_circuits_ci2_diodos_sin_limites.py``.) Que coincida con estos casos no prueba el modelo
 para cualquier circuito.
 """
 
@@ -143,8 +144,9 @@ def test_con_carga_el_regulador_mantiene_vz():
 def test_validacion_del_modelo():
     with pytest.raises(EntradaInvalida, match="Vz"):
         ModeloDiodo("D1", "ZENER", F(7, 10), F(0), F(0))
+    ModeloDiodo("D1", "ZENER", F(7, 10), F(1), F(5))       # con Rs desde el 2026-11-08
     with pytest.raises(EntradaInvalida, match="Rs"):
-        ModeloDiodo("D1", "ZENER", F(7, 10), F(1), F(5))
+        ModeloDiodo("D1", "ZENER", F(7, 10), F(-1), F(5))
     with pytest.raises(EntradaInvalida, match="Vz"):
         ModeloDiodo("D1", "VGAMMA", F(7, 10), F(0), F(5))
     with pytest.raises(EntradaInvalida, match="ZENER"):
@@ -185,12 +187,18 @@ def test_el_barrido_tiene_las_dos_rupturas_donde_deben():
     assert any(Decimal(10) <= r.valor <= Decimal(11) for r in sol.rupturas)
 
 
-def test_el_transitorio_con_zener_se_rechaza_en_voz_alta():
+def test_el_transitorio_con_zener_carga_y_se_clava_en_vz():
+    # 2026-11-07: antes se rechazaba; ahora el Zener tiene su estado de ruptura en
+    # el transitorio. Carga con τ = 100 µs hacia 15 V hasta 5 V (t* = τ·ln 1,5) y
+    # se queda en 5 V
+    import math
     c = red("V2 a 0 15\nR1 a o 100\nD1 0 o DZ\nC1 o 0 1u\n.model DZ D\n")
-    with pytest.raises(EntradaInvalida, match="Zener"):
-        solve_con_diodos([Tramo(c, F(0), None)], "C1",
-                         {"D1": ModeloDiodo("D1", "ZENER", F(7, 10), F(0), F(5))},
-                         EstadoInicial("valor", F(0)))
+    sol = solve_con_diodos([Tramo(c, F(0), None)], "C1",
+                           {"D1": ModeloDiodo("D1", "ZENER", F(7, 10), F(0), F(5))},
+                           EstadoInicial("valor", F(0)))
+    assert [tr.estados["D1"] for tr in sol.tramos] == ["OFF", "BRK"]
+    assert abs(float(sol.tramos[0].t_fin) - 1e-4 * math.log(1.5)) < 1e-15
+    assert abs(sol.evalua(Decimal("0.01")) - 5) < Decimal("1e-30")
 
 
 @pytest.mark.external

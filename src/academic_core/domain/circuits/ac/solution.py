@@ -150,7 +150,8 @@ def reconstruct(
         if br.type in ("R", "L", "C"):
             assert br.admittance is not None
             value = br.admittance * (node_map[br.node_a] - node_map[br.node_b])
-        elif br.type in ("V", "E", "H"):
+        elif br.type in ("V", "E", "H", "T"):
+            # T: a winding leg ("T1:1"/"T1:2"), current = its aux unknown
             assert br.vsource_pos is not None
             value = solution[br.vsource_pos]
         elif br.type == "O":

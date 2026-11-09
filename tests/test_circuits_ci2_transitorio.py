@@ -19,7 +19,6 @@ from academic_core.domain.circuits.circuits import transitorio as T
 from academic_core.domain.circuits.circuits import canonicos as K
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.pasos import Traza
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import parse_quantity as q
 
 
@@ -118,12 +117,17 @@ def test_permanente_previo():
 
 
 def test_dos_almacenadores_es_orden_dos():
+    # 2026-11-07: el orden 2 ya no se rehúsa; va a transitorio_orden_n (Laplace
+    # por tramos), que exige la condición inicial de cada almacenador
     c = rc_carga()
     c.add(comp("C2", "C", "1 uF", {"1": "n1", "2": "0"}))
-    with pytest.raises(UnsupportedElementError) as exc:
+    with pytest.raises(EntradaInvalida, match="sola no basta"):
         T.solve_transitorio([T.Tramo(c, Fraction(0), None)], "C1",
                             T.EstadoInicial("valor", Fraction(0)), Traza())
-    assert "orden 2" in str(exc.value)
+    sol = T.solve_transitorio(
+        [T.Tramo(c, Fraction(0), None)], "C1",
+        T.EstadoInicial("valores", valores={"C1": 0, "C2": 0}), Traza())
+    assert sol.almacenadores == 2
 
 
 def test_tramos_con_hueco_fallan():

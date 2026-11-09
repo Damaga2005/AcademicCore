@@ -277,11 +277,16 @@ def test_k_cero_deja_las_bobinas_y_lo_dice():
     assert any("sin acoplar" in a for a in inf.avisos)
 
 
-def test_k_doble_sobre_la_misma_bobina_se_rechaza():
+def test_k_doble_sobre_la_misma_bobina_se_acepta_por_modos():
+    """Antes se rechazaba («ya está acoplada»); desde 2026-11-08 el grupo va a su
+    equivalente exacto por modos (la matriz [[1, ½, ½], [½, 1, 0], [½, 0, 1]] mH tiene
+    det = ½ > 0: es física). La alterna contra `acoplos` está en
+    `test_circuits_mujal_marin_ca.py`."""
     net = ("t\nV1 1 0 DC 1\nL1 1 0 1m\nL2 2 0 1m\nL3 3 0 1m\nR1 2 0 1\nR2 3 0 1\n"
            "K1 L1 L2 0.5\nK2 L1 L3 0.5\n.end\n")
     _c, inf = SP.parse_spice(net)
-    assert any("ya está acoplada" in m for _l, m in inf.ignoradas)
+    assert not inf.ignoradas
+    assert any("equivalente exacto por modos" in a for a in inf.avisos)
 
 
 # ---------------------------------------------------------- exportación ----

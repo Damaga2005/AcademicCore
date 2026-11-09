@@ -137,16 +137,15 @@ def test_un_tipo_fuera_de_alcance_se_declara():
     assert r.estado == "UNSUPPORTED" and "cubre R, L, C, V e I" in r.texto
 
 
-def test_el_tope_de_simbolos_del_spec():
-    comps = [_r(f"R{i}", "1 kohm", f"n{i}", f"n{i + 1}") for i in range(1, 14)]
-    c = _c(*comps)
-    r = sim.equivalente_simbolico(c, "n1", "n14", {f"R{i}": f"R{i}" for i in range(1, 14)})
-    assert r.estado == "LIMIT_EXCEEDED" and "13 > 12" in r.comprobacion
-    # con 12 símbolos sí entra
-    c2 = _c(*[_r(f"R{i}", "1 kohm", f"n{i}", f"n{i + 1}") for i in range(1, 13)])
-    r2 = sim.equivalente_simbolico(c2, "n1", "n13", {f"R{i}": f"R{i}" for i in range(1, 13)})
-    assert r2.estado == "SOLVED"
-
+def test_sin_tope_de_simbolos_cadena_de_30_en_serie():
+    # 2026-11-08: antes, más de 12 símbolos daban LIMIT_EXCEEDED. 30 R en serie:
+    # la expresión es la suma de los 30 y el segundo camino (valores reales) coincide
+    n = 30
+    c = _c(*[_r(f"R{i}", "1 kohm", f"n{i}", f"n{i + 1}") for i in range(1, n + 1)])
+    r = sim.equivalente_simbolico(c, "n1", f"n{n + 1}", {f"R{i}": f"R{i}" for i in range(1, n + 1)})
+    assert r.estado == "SOLVED"
+    assert sorted(r.texto.replace(" ", "").split("+")) == sorted(f"R{i}" for i in range(1, n + 1))
+    assert r.comprobacion.startswith("coincide"), r.comprobacion
 
 def test_terminales_invalidos():
     c = _c(_r("R1", "2 kohm", "a", "b"))

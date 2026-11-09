@@ -25,7 +25,7 @@ from academic_core.domain.circuits.circuits.contrato import (
     con_precision,
 )
 from academic_core.domain.circuits.circuits.laplace import (
-    factoriza, fracciones_parciales,
+    factoriza, factoriza_completa, fracciones_parciales,
 )
 from academic_core.domain.circuits.math.trig import (
     decimal_atan2, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt,
@@ -69,12 +69,12 @@ def _mul(a: Poli, b: Poli) -> Poli:
 
 
 def _estable(den: Poli) -> bool:
-    lineales, cuad = factoriza(den)
+    lineales, cuads = factoriza_completa(den)
     if any(r >= 0 for r, _ in lineales):
         return False
-    if cuad is not None:
-        a, b, _ = cuad
-        if -b / (2 * a) >= 0:
+    for (a, b, c), _m in cuads:
+        # raíces σ ± √d: las dos con parte real < 0 ⇔ σ < 0 y c/a > 0
+        if -b / (2 * a) >= 0 or c / a <= 0:
             return False
     return True
 

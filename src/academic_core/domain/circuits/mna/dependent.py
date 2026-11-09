@@ -109,6 +109,8 @@ def validate_dependent_structure(circuit) -> None:
             if not isinstance(ctrl, str) or not ctrl.strip():
                 raise InvalidCircuitError(
                     f"{c.ref}: {t} needs 'control_ref', got {ctrl!r}")
+            if transformer_leg(ctrl, refs) is not None:
+                continue  # a winding current: an aux unknown of the T stamp
             if ctrl.upper() not in refs:
                 raise InvalidCircuitError(
                     f"{c.ref}: control_ref {ctrl!r} names no component of "
@@ -121,8 +123,8 @@ def validate_dependent_structure(circuit) -> None:
                 # here. Documented F8-G limitation.
                 raise InvalidCircuitError(
                     f"{c.ref}: control_ref {ctrl!r} names an ideal "
-                    f"transformer, which has two winding currents — H/F "
-                    f"control by transformer is not supported")
+                    f"transformer, which has two winding currents: use "
+                    f"{ctrl}:1 (primary, 1->2) or {ctrl}:2 (secondary, 3->4)")
             if refs[ctrl.upper()].type.upper() == "D":
                 # A diode current is a NONLINEAR function of its branch
                 # voltage, so it cannot inhabit a linear control form.
@@ -151,6 +153,24 @@ def validate_dependent_structure(circuit) -> None:
                     f"transistor, whose channel current is a nonlinear "
                     f"function of terminal voltages — H/F control by "
                     f"MOSFET/JFET is not supported")
+
+
+def transformer_leg(ref_upper: str, by_ref: dict) -> str | None:
+    """MNA aux key of an ideal-transformer winding named as a control.
+
+    ``"T1:1"`` is the primary current (1->2), ``"T1:2"`` the secondary
+    (3->4): exactly the aux unknowns the T stamp allocates, so H/F control
+    by a winding is one more aux coefficient (L7, 2026-11-09). Returns the
+    key with the component's own spelling, or None if ``ref_upper`` is not a
+    winding of a T of the circuit (``by_ref``: REF-UPPER -> component).
+    """
+    head, sep, leg = str(ref_upper).upper().rpartition(":")
+    if not sep or leg not in ("1", "2"):
+        return None
+    target = by_ref.get(head)
+    if target is None or target.type.upper() != "T":
+        return None
+    return f"{target.ref}:{leg}"
 
 
 def control_graph(circuit) -> dict[str, str]:

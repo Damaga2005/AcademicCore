@@ -15,7 +15,6 @@ from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.fasores import solve_fasorial
 from academic_core.domain.circuits.circuits.pasos import Traza
-from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import parse_quantity as q
 
 
@@ -69,12 +68,15 @@ def test_resonancia_serie_fase_cero():
     assert abs(fase) < Decimal("1e-3")
 
 
-def test_diodo_en_ac_se_niega():
+def test_diodo_sin_modelo_en_ac_se_niega_por_la_entrada():
+    """2026-11-08 (L2): un diodo ya no se rehúsa por ser no lineal (va por pequeña
+    señal, `test_circuits_fasores_no_lineales.py`); sin `Is`, `n`, `Vt` no hay punto
+    de trabajo y se rehúsa por la entrada."""
     c = rc()
     c.add(comp("D1", "D", None, {"A": "n2", "K": "0"}))
-    with pytest.raises(UnsupportedElementError) as exc:
+    with pytest.raises(EntradaInvalida) as exc:
         solve_fasorial(c, "1 kHz", "pico", Traza())
-    assert "CI-9" in str(exc.value)
+    assert "Is" in str(exc.value)
 
 
 def test_frecuencia_mala_se_niega():

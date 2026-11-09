@@ -77,6 +77,7 @@ from academic_core.domain.circuits.mna.bjt import (
     extract_bjt_params,
 )
 from academic_core.domain.circuits.mna.dependent import (
+    transformer_leg,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
     resolution_order,
@@ -571,6 +572,7 @@ def solve_small_signal_ac(
             diagnostics=("circuit has no components",),
         )
 
+    from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
     for c in circuit.components:
         t = c.type.upper()
         if t not in SUPPORTED_TYPES:
@@ -578,6 +580,10 @@ def solve_small_signal_ac(
                 status=ACStatus.UNSUPPORTED,
                 diagnostics=(f"{c.ref}: type {c.type!r} is outside the small-signal AC domain",),
             )
+        try:
+            comprueba_claves_fuente(c)   # 2026-11-09: `ac_magnitude` daba 0 V en silencio
+        except InvalidCircuitError as exc:
+            return SmallSignalACResult(status=ACStatus.INVALID, diagnostics=(str(exc),))
 
     try:
         ground = reference_net(circuit.nets)
@@ -904,10 +910,14 @@ def solve_small_signal_ac(
             return resolved[ref_upper]
         if ref_upper in active:
             raise CircularControlError(f"circular current control involving {ref_upper}")
-        target = by_ref[ref_upper]
-        t = target.type.upper()
         z0 = DecimalComplex.zero()
         o1 = DecimalComplex.one()
+        leg = transformer_leg(ref_upper, by_ref)
+        if leg is not None:
+            resolved[ref_upper] = ({}, {leg: o1}, z0)
+            return resolved[ref_upper]
+        target = by_ref[ref_upper]
+        t = target.type.upper()
         if t in VOLTAGE_BRANCH_TYPES and t != "O":
             form = ({}, {target.ref: o1}, z0)
         elif t == "O":

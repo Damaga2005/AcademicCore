@@ -1,5 +1,301 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: undécima tanda de límites (L14 Rout con saturación, varios op-amps con límites)
+
+- `con_limites(..., rout=)`; dos op-amps con saturación en cascada en el tiempo, contra la forma cerrada a mano. 4/4 mutaciones.
+- Regresión local de síntesis, op-amp, seguridad, arquitectura y matriz: 189 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: décima tanda de límites (L14 saturación y slew rate del op-amp)
+
+- `sintesis_opamp.con_limites`: macromodelo de un polo con saturación ±Vsat y slew rate (diodos ideales, lineal a trozos); `dc_con_limites` (28 cifras) y `transitorio_con_limites` (50 cifras, no exacto). Contra formas cerradas a mano (DC, escalón saturado, slew rate); 8/8 mutaciones. Defecto de diseño corregido antes del commit: el límite de slew sobre c no limitaba.
+- Regresión local de síntesis, op-amp, seguridad, arquitectura y matriz: 184 pasan y la lenta aparte, 0 fallos (no la suite entera). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: novena tanda de límites (L14 series E48, E96 y E192)
+
+- `sintesis.valor_e`/`normaliza` admiten E48, E96 y E192 (fórmula de 3 cifras exacta en enteros, excepción E192[185] = 9,20); `filtros.valores_serie` admite E192. Contra las listas de una fuente secundaria (Wikipedia, no la norma IEC 60063), mpmath y la otra implementación; 7/7 mutaciones.
+- Regresión local de los 34 ficheros afectados (síntesis y filtros CI-9): 1009 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: octava tanda de límites (L14 op-amps distintos, tolerancias por op-amp y offset de DC)
+
+- L14: `por_opamp` (valores distintos por O) y tolerancias `O1:A0`/`O1:GBW`/`O1:POLO2` en la sensibilidad exacta (Möbius), el peor caso y Monte Carlo (independiente por O). Contra dos seguidores distintos a mano, la regla de la cadena y Monte Carlo muestra a muestra; 9/10 mutaciones (la superviviente, equivalente).
+- L14: `offset_opamp`: error de DC por Vos, Ib e Ios con coeficientes y peor caso exactos (lineal); contra el no inversor, A0 finita por Cramer y dos etapas a mano; 10/10 mutaciones. Saturación y slew rate siguen fuera.
+- Regresión local de los ficheros de síntesis, seguridad, arquitectura y matriz: 163 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: séptima tanda de límites (L14 sensibilidad exacta a A0/GBW/ω₂, L4 λ en tríodo con acoplos)
+
+- L14: `sensibilidad_tolerancias` admite `A0`, `GBW` y `POLO2` con `opamp=`: H racional de grado ≤ n en el parámetro, ajuste exacto con puntos de control (falla cerrado); contra uno y dos seguidores a mano; 8/8 mutaciones. Sigue sin tolerancias por op-amp.
+- L4: λ en tríodo con acoplos (MOSFET y JFET con RD) contra Radau; 3/3 mutaciones.
+- Regresión local completa sobre `cc64776` (605 ficheros, Qt offscreen): 17260 pasan, 148 saltadas, 1 xfail, 0 fallos. Lo añadido después, pasado aparte (síntesis y matriz: 107; acoplos MOSFET: 11). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: sexta tanda de límites (L14 tolerancias de A0/GBW en Monte Carlo, L4 λ ≠ 0 con acoplos)
+
+- L14: `monte_carlo_tolerancias` admite tolerancias de `A0`, `GBW` y `POLO2` (mismo valor en todos los O por muestra); contra la CDF exacta del seguidor; 6/6 mutaciones. La sensibilidad exacta a A0/GBW no está.
+- L4: transitorio de MOSFET y JFET con acoplos y λ ≠ 0 contra Radau de scipy (EDO de las mallas); mutaciones 3/3 (quitar el factor (1 + λ·v_DS) de la saturación del MOSFET o del JFET, y λ·1,01·v_DS: la prueba falla en los tres).
+- Regresión local de los 36 ficheros afectados: 1085 pasan, 6 saltadas, 0 fallos (un fichero de UI necesitó `QT_QPA_PLATFORM=offscreen`: sin pantalla aborta al crear la QApplication). No la suite entera. CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: quinta tanda de límites (L7 Laplace con acoplos, L14 op-amp con dos polos, Rin/Rout y Monte Carlo normal)
+
+- L7: `acoplos.resolver_laplace_acoplado` (K en el circuito transformado por el equivalente por modos; contra un nodal sympy con M directas y Talbot; 6/7 mutaciones, la superviviente equivalente).
+- L14: `con_opamp_real(..., polo2=, rin=, rout=)`, `aplica_opamp`; `monte_carlo_tolerancias(..., distribucion="normal")` (normal truncada a ±3σ, estadístico). 10/10 y 6/6 mutaciones.
+- Pruebas: `tests/test_circuits_laplace_acoplado.py` (nuevo), `tests/test_circuits_sintesis_opamp.py`, `tests/test_circuits_sintesis_tolerancias.py`. Regresión local de los 31 ficheros afectados: 756 pruebas, 0 fallos, 0 errores (no la suite entera). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: cuarta tanda de límites (L5 ondas en tramos, JFET, MOSFET con acoplos, L14 op-amps reales y Monte Carlo)
+
+- L14: `sintesis_opamp` (macromodelo de un polo A0/GBW, H exacta; contra seguidor y Sallen-Key a mano, 12/12 mutaciones) y `monte_carlo_tolerancias` (estadístico con banda DKW/Hoeffding, no una cota; contra la CDF exacta del RC, 10/10 mutaciones). Pruebas de síntesis: 226 + nuevas, pasan.
+- `TransientConfig.t_origin`: las ondas de un tramo numérico que empieza en t₀ van en tiempo absoluto (antes se rehusaban). Pruebas contra RK4 propio y formas cerradas (V e I); 7/8 mutaciones detectadas (sobrevive la sonda de TR, efecto en la derivada del primer paso).
+- JFET probado en el transitorio por tramos y con acoplos (DC, alterna); transitorio del MOSFET con acoplos contra `mpmath.odefun`.
+- Pruebas: `tests/test_circuits_transitorio_transistores.py`, `tests/test_circuits_acoplos_mosfet.py`. Regresión local de los 78 ficheros que usan el transitorio o los acoplos: 2666 pruebas, 0 fallos, 0 errores, 1 saltada. Regresión local completa (604 ficheros): 17229 pasan, 148 saltadas, 1 xfail, 1 fallo (la matriz trazable, regenerada; pasa 10/10); un bloque salió con 134 al cerrar el intérprete tras el resumen. CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: tercera tanda de límites (L4, L5, L7, L9, L14, L15)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3. Sin CI.
+
+- L7: una H/F controlada por un devanado de un T (`T1:1`/`T1:2`) en DC, AC, Newton, pequeña señal, sensibilidad y transitorio (antes solo Laplace). Contra la misma red con un amperímetro explícito; 9/9 mutaciones.
+- L9: Laplace numérico con polos múltiples no racionales (Yun + Aberth por factor; `t^m·e^{pt}`) e impropias (impulsos δ^(k) exactos); `cruces` lleva la potencia. Contra formas cerradas y mpmath; 12/12 mutaciones.
+- L5: transitorio por tramos con Q/M/J por `solve_transient` (estado de cada C y L entre tramos, error estimado con el paso a la mitad, falla cerrado). Contra formas cerradas (NMOS, NPN, L); 11/11 mutaciones.
+- L14: `sintesis_tolerancias`: sensibilidad exacta a tolerancias (H de Möbius en cada R, C, L) y peor caso (primer orden o 2^n esquinas). 8/8 mutaciones. Defecto corregido: `normaliza` ignoraba el prefijo de la unidad.
+- L15: criterios térmico (tabla del que llama) y de cortocircuito (adiabática, k del que llama), pérdidas y sección mínima. Defecto corregido: `seccion_por_caida` redondeaba a 28 cifras.
+- L4: MOSFET con acoplos probado en DC y alterna contra las mallas a mano.
+- Quitado del repositorio un `.whl` de py-spy subido por error en una ronda anterior.
+- Regresión local completa (`pytest -m "not external and not perf"`, 599 de los 600 ficheros en 4 bloques; el bloque 00 se paró a 70 min, atascado en `test_circuits_ci9_filtros.py`, y se repitió en 4 sub-bloques con junit): **17171 pasan, 148 saltadas, 1 xfail, 0 fallos, 0 errores**. `test_mathlab_ui.py` aparte: 25 pasan. Los bloques 01–03 arrancaron antes de los cambios de L14, L15 y la prueba del MOSFET; los ficheros afectados (`test_circuits_sintesis_*`, `test_circuits_linea.py`, `test_circuits_acoplos_mosfet.py`, la matriz) se corrieron después: 63, 14, 4 y 10 pasan. CI no lanzado.
+- **No verificado**: JFET (en tramos y con acoplos), el transitorio del MOSFET con acoplos, la resonancia (sin cambios), op-amps reales en la síntesis, las tablas normativas, la UI y la CI.
+
+## 2026-11-09 - Circuitos CI-2: transistores con acoplos, claves de fuente, series E, línea (L4, L14, L15)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L6, L14, L15). Sin CI.
+
+- `solve_rps_acoplada` a una ω con D/Q/M/J (pequeña señal); `solve_transient_acoplado` (numérico) para transistores con acoplos. Contra Ebers-Moll, MNA y RK4 propios.
+- Una clave desconocida en una fuente V/I se rehúsa en todos los motores, con la sugerencia de la parecida.
+- `sintesis.normaliza`/`valor_e`: series E6, E12, E24 con la H(s) recalculada exacta y el desvío.
+- `circuits/linea.py`: R = L/(γS), momentos, sección por caída (IEC 60228) y la línea como red en escalera. Sin tablas del REBT.
+- Resonancia: no se quitó (análisis en el gate). Violación de segmento de `test_mathlab_ui.py`: investigada, no reproducida a voluntad; hipótesis y remedio propuesto en el gate, sin aplicar.
+- Regresión local completa: 17127 pasan, 148 saltadas, 1 xfail, 1 fallo (una prueba que esperaba el rechazo antiguo del D a una ω, cambiada; su fichero pasa). `test_mathlab_ui.py` aparte: 25 pasan.
+- **No verificado**: MOSFET/JFET con acoplos, E48/E96/E192, criterios térmico y de cortocircuito, la UI y la CI.
+
+## 2026-11-09 - Regresión de los cambios del día (L4/L5, `td=`, L14, L2/L4)
+
+- Regresión local completa (593 de los 594 ficheros: todos menos `test_mathlab_ui.py`, en 4 trozos): 17083 pasan, 148 saltadas, 1 xfail, 1 fallo. El fallo era una fuga de precisión de mpmath en `test_circuits_pwl_repite.py` (de la ronda L6), arreglada después; el trozo afectado, repetido con el arreglo: 5116 pasan, 0 fallos.
+- También arreglada la precisión del oráculo de `test_circuits_acoplos_sin_limites.py` (por prueba, no solo al importar). Quedan 14 ficheros con el mismo riesgo.
+- `test_mathlab_ui.py`: violación de segmento intermitente (2 de 5 ejecuciones), causa no investigada. CI no lanzado.
+
+## 2026-11-09 - Circuitos CI-2: pequeña señal con diodos y acoplos (L2/L4)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L2, L4). Sin CI.
+
+- Defecto corregido: con no lineales, `solve_fasorial_multi` daba 0 en silencio a una fuente con frecuencia y sin `ac`/`ac_mag`; ahora se rehúsa.
+- `solve_rps_acoplada_multi` con diodos, contrastada con la malla a mano (aditiva y sustractiva); 2 mutaciones, atrapadas.
+- **No verificado**: una sola ω (`solve_rps_acoplada`) con no lineales, claves desconocidas en las fuentes, la UI y la CI.
+
+## 2026-11-09 - Circuitos CI-2: la síntesis se materializa (L14); Q en Bode
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L14). Sin CI.
+
+- `sintesis.materializa`: el circuito con valores (op-amps ideales) de polos y ceros reales de cualquier orden, pares con Q, integradores y K. `sketch_rc` ya no deja orden ≥ 2 ni Q como «biquad activo, CI-9».
+- Defecto corregido: `bode.magnitud_real`/`errores` ignoraban Q (un par se evaluaba como dos polos reales).
+- Pruebas: H(s) del circuito por el MNA en s exacto contra la de la forma en 40 formas sembradas; Q a mano y con mpmath; 8 mutaciones, todas atrapadas.
+- **No verificado**: series E (CI-8), op-amps reales, la UI y la CI.
+
+## 2026-11-09 - Circuitos CI-2: el `td=` del PWL (L6)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6). Sin CI.
+
+- El PWL admite `"td"` (retardo de toda la onda, como ngspice), también con `r`. Se aplica al validar, con suma exacta.
+- Pruebas: valores a mano, metamórfica (retardar = desplazar los puntos), rechazos y RC contra la EDO; 5 mutaciones, todas atrapadas.
+- **No verificado**: el lector SPICE, la UI y la CI.
+
+## 2026-11-09 - Circuitos CI-2: diodos con bobinas acopladas (L4/L5)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L4, L5). Sin CI.
+
+- `solve_transitorio_acoplado(..., modelos=)`: diodos a tramos con bobinas acopladas en el transitorio (por `solve_con_diodos` sobre el equivalente por modos). Antes no había camino. Los pasos de cada modo quedan en la traza.
+- Defecto corregido: `tramos._mapea` fallaba (`KeyError`) con un diodo junto a un transformador ideal (un T no tiene una sola corriente).
+- DC con diodo de Shockley y acoplos ya funcionaba; se añade la prueba.
+- Pruebas contra una EDO de dos estados resuelta aparte (exponencial de matriz, `findroot`) y metamórficas; ver el gate para mutaciones y regresión.
+- **No verificado**: transistores con acoplos, Zener con acoplos, el lector SPICE con D y K, la UI y la CI.
+
+## 2026-11-09 - Circuitos CI-2: el `r=` del PWL (L6)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6). Sin CI.
+
+- El PWL admite `"r"`: desde el último punto repite `[r, t_n]`, en el evaluador de ondas, en el transitorio a trozos y en el mapa de un periodo (tramo sin final).
+- Pruebas contra la EDO con la fuente escrita a mano; 6 mutaciones, todas atrapadas.
+- La resonancia no se quitó: con datos racionales no ocurre, y cerca de ella (f a < 10⁻⁴⁵) el tramo se cancela a 50 cifras; un intento con H(s) exacta se retiró por eso.
+- Regresión: solo los ficheros de transitorio (`tests/test_circuits_ci2_transitorio*.py`, `test_f8l_transient.py`, `test_f7b3_transient.py`, `test_circuits_ci2_tramos.py`, el nuevo y la matriz): 178 pasan, 5 saltadas, 1 fallo (la matriz trazable, regenerada; después pasa, 10/10). La regresión completa **no** se lanzó tras este cambio (la última, de L7/L8, es anterior). CI no lanzado.
+- **No verificado**: el `td=` del PWL de ngspice (no está en el modelo), la UI y la CI.
+
+## 2026-11-08 - Circuitos CI-2: L7 y L8 sin los rechazos de antes
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L8). Sin CI.
+
+- **L8**: las fracciones parciales exactas admiten cualquier número de cuadráticas, repetidas o con raíces reales irracionales (cosh/sinh), por `factoriza_completa` y Taylor exacto en Q(√d). Sigue fuera un factor irreducible de grado ≥ 3 (va a L9).
+- **L7**: el Laplace del circuito admite razón 0 en un T, H/F controlada por `T1:1`/`T1:2` y ciclos de F con Π(−β) ≠ 1 (corriente 0). Se rehúsa lo ambiguo (`T1` a secas) y lo indeterminado (Π(−β) = 1). DC y AC no cambian.
+- **Pruebas**: Talbot, formas cerradas, exponencial de matriz, recombinación exacta; 12 mutaciones, todas atrapadas.
+- Regresión local completa (`python -m pytest -q -p no:cacheprovider -m "not external and not perf" tests/test_*.py`, 589 ficheros en 4 trozos, con el orden de raíces ascendente de un primer intento): 17017 pasan, 148 saltadas, 1 xfail, 6 fallos. Tres eran el orden de las raíces en el texto (`test_circuits_ci2_laplace_circuito.py`), corregido volviendo al orden de antes. Dos esperaban los rechazos de L7 y se cambiaron (`test_circuits_ci2_laplace_dependientes.py`). Uno era la matriz trazable, regenerada. Un trozo terminó con código 139 (violación de segmento) **al cerrar el intérprete, después del resumen y con todas sus pruebas ejecutadas**: no se investigó la causa. Segunda pasada con el código final de los 19 ficheros de Laplace, transitorio, respuesta general y la matriz: 357 pasan, 0 fallos. CI no lanzado.
+- **No verificado**: factores irreducibles de grado ≥ 3 en forma exacta, H/F controlada por un T en DC y AC, la UI y la CI.
+
+## 2026-11-08 - Circuitos CI-2: L2 y L4 sin los rechazos de antes
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L2, L4). Sin CI.
+
+- **L2**: `solve_fasorial` y `solve_fasorial_multi` aceptan D, Q, M y J por pequeña señal alrededor del punto de trabajo (numérico, con la red incremental montada aparte como segundo camino). Una fuente sin frecuencia asignada la toma de su onda (`sine`, `sffm`, `am`, `dc`). En 0 Hz, el DC va por `resuelve_dc_completo`.
+- **L4**: `acoplos` decide la semidefinición por LDLᵀ exacta (sin el tope de 10 bobinas) y, por un equivalente exacto por modos, admite dependientes, op-amp ideal y T, varias frecuencias, DC y transitorio. Corregido: el camino directo montaba los coeficientes a 28 cifras y rechazaba en falso redes con M = 1/3.
+- **Pruebas**: MNA propio en mpmath con las M directas, diferencial de 25 redes, LDLᵀ contra menores en 60 matrices, exponencial de matriz, Lambert W, Ebers-Moll propio, evaluador de ondas de `solve_transient`. Mutaciones: 11 mutaciones, todas atrapadas (PSD sin el pivote nulo, PSD que tolera un pivote negativo, m = Λ·i en vez de Λᵀ·i, razón de los T alterada, control_ref sin traducir, Λ⁻ᵀ por filas, coeficientes otra vez a 28 cifras, G del jacobiano al revés, seno tomado por coseno, las demás fuentes conservan su `ac`, SFFM sin su continua).
+- Regresión local completa (`python -m pytest -q -p no:cacheprovider -m "not external and not perf" tests/test_*.py`, 588 ficheros en 4 trozos): 16998 pasan, 148 saltadas, 1 xfail, 1 fallo: `test_circuits_matriz_trazable.py::test_el_documento_generado_esta_al_dia` (el recuento de pruebas de `CI-AC-32` pasó de +4 a +5 con el fichero nuevo); se regeneró `docs/labs/CIRCUITS_MATRIX.md` con `python tests/circuits_matriz_logica.py --write` y esa puerta pasa (10/10). CI no lanzado.
+- **No verificado**: no lineales con acoplos, gran señal con no lineales en fasores, la UI, el coste para N grande y la CI.
+
+## 2026-11-08 - Circuitos CI-2: L1–L3 sin los rechazos de antes
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L1, L2, L3). Sin CI.
+
+- **L3**: una bobina en varias `K` y las `K` dentro de `.subckt` ya se leen. Cada grupo va a un equivalente exacto por modos con transformadores ideales; la exportación vuelve a escribir las L y las K. Se rehúsa lo no físico (matriz no semidefinida). Corregido: una `K` con bobinas renombradas no las encontraba.
+- **L2**: `solve_fasorial_multi` acepta una frecuencia por fuente, con superposición automática (0 Hz es DC), suma en el tiempo, eficaz y potencia media.
+- **L1**: `resuelve_dc_completo` da el punto de trabajo con reactivos, el Newton de CI-9 con no lineales y el conjunto exacto de soluciones si la matriz es singular pero compatible. Lo incompatible se rehúsa con un certificado. `resolver_dc` no cambia.
+- **Pruebas**: problemas de libro por SPICE contra el oráculo propio, formas cerradas, Lambert W, un MNA propio y una diferencial de 300 circuitos. 9 mutaciones, todas atrapadas.
+- Regresión (sin `external` ni `perf`, local, los 583 ficheros de `tests/` más los 3 nuevos, en cuatro trozos): 16881 pasan, 148 saltadas, 1 xfail y 1 falla, `test_k_doble_sobre_la_misma_bobina_se_rechaza`, que esperaba el rechazo antiguo. Actualizada a la aceptación por modos, su fichero pasa (62 pasan) y la matriz trazable también (10). La pasada completa no se repitió.
+- **No verificado**: la UI, el coste para N grande y la CI.
+
+## 2026-11-08 - Circuitos CI-2: los rechazos de diodos que quedaban
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10 y L13, séptima ronda). Sin CI.
+
+- **Frontera**: cuando cambiar a ciegas da vueltas, lleva a un estado sin solución, repite un estado sin avanzar t o cambia varios diodos a la vez, se prueban todos los estados. Vale el que cumple cada holgura ≥ 0 o, en 0, tiene la primera derivada no nula positiva. Si no vale ninguno se rehúsa, diciendo que se probaron todos. Si valen varios con respuestas distintas, `continuacion_unica = False`.
+- **Rechazos falsos corregidos**: dos diodos iguales en paralelo («sistema singular») y dos C con F cruzadas («los estados oscilan»).
+- **Tramo sin final sin cierre**: el periódico o el ciclo que no convergen, la cola de varias frecuencias sin pérdidas y las senoides junto a una exponencial ya no se rehúsan. El resto se calcula bajo demanda (coste ∝ t) y se sigue buscando el cierre.
+- **Unicidad**: sin matriz P se enumeran los estados del LCP con poda por LP exacto (`enumerada`, `alternativas` exacto); antes `no_comprobada`. Una diferencial destapó que el LP exacto sobre DC a 28 cifras perdía estados de frontera: se usa una holgura relativa de 10⁻²².
+- **Barrido vo(vi)**: las rupturas son −α/β de holguras afines, recorriendo todo el intervalo. Antes eran por bisección entre puntos con estados distintos, y en una ventana real daban 1 ruptura (y equivocada) donde hay 3.
+- **Pruebas**: formas cerradas, `Fraction` a mano, mpmath a 10⁻²⁵, diferencial de 300 circuitos y rejilla de 401 puntos. 10 mutaciones, todas atrapadas.
+- **Regresión** (sin `external` ni `perf`, local, los 583 ficheros de `tests/`): 16862 pasan, 148 saltadas, 1 xfail y 1 falla (`CIRCUITS_MATRIX.md` sin regenerar; regenerada, su fichero pasa). `perf`: las tres que toca el cambio pasan (subarmónico de orden 3, 2357 s; 307 Hz sin régimen periódico, ahora bajo demanda contra RK4 a 10⁻⁴, 3770 s; senoide + exponencial contra RK4 a 10⁻⁸, 843 s; las tres a la vez, con la CPU compartida).
+- **Corrección**: las regresiones de las rondas anteriores (5342 y 5356 pasan) cubrían solo los 240 ficheros de pruebas de circuitos y afines.
+- **No verificado**: un castañeteo de acumulación real, el caos autónomo, el coste de bajo demanda para t grande y de la enumeración en el peor caso, la UI y la CI.
+
+## 2026-11-08 - Circuitos CI-2: los huecos de diodos en circuitos reales
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10, sexta ronda). Sin CI.
+
+- **Defecto corregido (no acababa)**: con fuentes constantes y un ciclo límite (oscilador con resistencia negativa) el bucle no terminaba. Ahora se cierra por secciones de Poincaré, o se rehúsa si no converge.
+- **Defecto corregido (guarda)**: la guarda de convergencia la pasaba por azar una rotación irracional y el bucle podía no acabar. Ahora exige bajar a 0,9 cada 50 periodos, busca los órdenes q una sola vez y no revive descartados, así que acaba. Precio: lo más lento que eso, o de orden mayor que n/4, se rehúsa.
+- **Defecto corregido (lo ya repetido)**: un subarmónico ya cerrado con deriva de redondeo se descartaba. Ahora un cambio ≤ 10⁻²⁵ cuenta como convergido.
+- **Defecto corregido (rechazo falso)**: el contraste numérico de 600 pasos rechazaba una oscilación que crece. Ahora el paso sale del error de fase, con un presupuesto de 20000 pasos.
+- **Hallazgo**: una red pasiva de R, L, C y diodos forzada por una senoide tiene un régimen único del periodo de la fuente. Subarmónicos, caos y castañeteo piden fuentes dependientes.
+- **Pruebas en circuitos reales**: Lemke que acaba en un rayo (contra la mano en `Fraction`), ciclo límite (contra RK4), subarmónico de orden 3 y régimen sin periodo (`perf`, contra RK4), castañeteo en la frontera (contra la mano). Coste medido para 8–80 diodos.
+- **Regresión** (sin `external` ni `perf`, local): 5356 pasan, 3 saltadas, 0 fallan (corrección posterior: solo los 240 ficheros de pruebas de circuitos y afines, no los 583). `perf`: el subarmónico pasa (2385 s); la de 307 Hz no se pasó como prueba.
+- **No verificado**: un castañeteo de acumulación, el caos autónomo, la convergencia lenta que ahora se rehúsa, el coste por encima de lo medido, la UI y la CI.
+
+## 2026-11-08 - Circuitos CI-2: diodos sin límites
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L10). Sin CI.
+
+- **Zener con Rs**: ya no se rechaza; la resistencia va en directo y en ruptura, también en el LCP.
+- **Lemke sin conclusión**: pasa a la enumeración exhaustiva, sin tope. `exhaustivo=True` la pide siempre y decide la unicidad.
+- **Cambios entre muestras**: cada intervalo se certifica con cotas de la derivada (`cruces.py`), así que un cambio entre dos muestras ya no se pierde. Se busca el primer cruce.
+- **Tramo sin final**: la cola se certifica en vez de suponer 40 constantes de tiempo. Se admiten polos que no decaen (LC sin pérdidas, rampas). Solo se rechaza el caso de varias frecuencias sin pérdidas cuyo mínimo no se decide.
+- **Zeno**: salta cuando un estado se repite sin que avance t (antes, 50 cambios). Con un almacenador, muchas particiones pasan al camino general.
+- **Cierre periódico**: subarmónicos de orden q y SFFM sin final (periodo mcm(1/fc, 1/fs)).
+- **Pruebas**: `tests/test_circuits_ci2_diodos_sin_limites.py`, contra formas cerradas, RK4, el cálculo a mano del LCP y diferencias finitas. La de SFFM está marcada `perf` (~8 min). Mutaciones atrapadas.
+- **Regresión** (sin `external` ni `perf`): 5342 pasan, 3 saltadas y 1 falla: `CIRCUITS_MATRIX.md` sin regenerar. Regenerada, su prueba pasa (10 pasan). La pasada completa no se repitió. (Corrección posterior: solo los 240 ficheros de pruebas de circuitos y afines, no los 583.)
+- **No verificado**: un fallo real de Lemke, un subarmónico o castañeteo real, el coste para N grande, la UI y la CI.
+
+## 2026-11-08 - Circuitos CI-2: sin topes de tamaño en el motor
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L9, L10, L11 y L12). Sin CI ni suite completa.
+
+- **Laplace numérico sin tope de grado** (antes 24). La precisión empieza en 60 cifras y se dobla hasta la cota de separación de raíces de Mahler. El grado 22, que no convergía, falla con `DecimalComplex` a 50 cifras y converge a 60.
+- **Circuito transformado** sin tope de incógnitas ni de almacenadores (antes 24 y 24).
+- **MNA simbólico** sin tope (antes 12): por encima de 12 incógnitas usa Bareiss sin fracciones sobre polinomios de Laurent. El equivalente serie/paralelo no tiene tope de símbolos (antes 12).
+- **Transitorio con diodos**: el muestreo es adaptativo (antes, 20000 muestras por segmento). El cierre periódico se basa en un criterio de convergencia (antes, 5000 periodos). La razón entre periodos no tiene tope (antes 10⁴).
+- **Se quedan**: las guardas que no son de tamaño (Zeno, convergencia, iteraciones de Aberth), el presupuesto del contraste senoidal (con paso adaptativo las pruebas pasaban de 1,5 a más de 13 min) y los topes de entrada y seguridad y los de otras fases.
+- **Pruebas**: los rechazos por tope pasan a contrastes con oráculos independientes (`mpmath.invertlaplace`, raíces de −1, eliminación gaussiana en `Fraction`, MNA en `s` real, formas cerradas). Mutaciones atrapadas.
+- **Regresión**: los 228 `tests/test_circuits*.py` y los 11 ficheros que usan `solve_transient`. 5278 pasan, 3 saltadas y 1 falla: `CIRCUITS_MATRIX.md` sin regenerar. Regenerada, su prueba pasa (10 pasan). La pasada completa no se repitió.
+- **No verificado**: el coste para N grande, una razón de periodos de 10⁵ resuelta entera, un circuito real que no converge, la UI y la CI.
+
+## 2026-11-08 - Circuitos CI-2: onda am, cierre periódico con pulsos y dos defectos
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
+
+- **Defecto corregido**: con diodos, un segmento que empezaba a mitad de una rampa o de una exponencial (el diodo que entra en la subida de un pulso) arrancaba la rampa de cero. El contraste numérico lo rechazaba, así que no salía nada falso, pero el caso no se resolvía. Lo corrige `rebasa_fuentes`.
+- **Hueco cerrado**: con senoides, el contraste numérico se saltaba en todo segmento que empezaba después de `td`. Ahora `td − t₀` se reduce módulo el periodo.
+- **Onda `am`** en `solve_transient` y en el camino exacto, como tres senoides. A diferencia de SPICE, no se apaga antes de `td`.
+- **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py`. Cubren el cierre periódico con pulsos contra el permanente a mano y contra RK4, la guarda de Zeno (con un segmento falso) y el tope de periodos. La `am` se contrasta con el producto a mano, con `odefun` y con RK4. Mutaciones atrapadas.
+- **Regresión**: los 228 `tests/test_circuits*.py` y los 11 ficheros que usan `solve_transient`, completos. 5271 pasan, 3 saltadas y 0 fallan.
+- **No verificado**: un castañeteo real, `am` con diodos sin final, la UI y la CI.
+
+## 2026-11-07 - Circuitos CI-2: ondas pwl, exp y sffm; pulso periódico sin final; sin tope de trozos
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
+
+- **Ondas**: `solve_transient` admite `pwl`, `exp` y `sffm`. El transitorio exacto parte `pwl` y `exp` en trozos y resuelve el SFFM como una serie de Bessel cuya cola acotada es ≤ 10⁻³⁰.
+- **Pulso periódico sin final**: sin diodos, por el mapa de un periodo (`transitorio_periodico.py`), contrastado con dos periodos trozo a trozo. Con diodos, periodo a periodo hasta que el estado se repite.
+- **Sin tope de 4000 trozos o cambios de estado**: queda una guarda contra el castañeteo (50 cambios seguidos sin avanzar).
+- **Pruebas**: 11 nuevas en `tests/test_circuits_ci2_transitorio_ondas.py` (`mpmath.odefun`, `mpmath.besselj`, permanentes periódicos a mano, RK4). Tres ajustadas al cambio de interfaz.
+- **Regresión**: `tests/test_circuits*.py` y 11 ficheros que usan `solve_transient` (5263 pruebas). La primera pasada se cortó por tiempo en la prueba 4984: 4981 pasan, 2 saltadas, 1 falla (una prueba que exigía el rechazo ya levantado; se cambió por un contraste con oráculo independiente). Los 10 ficheros restantes: 311 pasan y 1 saltada. No se repitió la pasada completa.
+- **No verificado**: la guarda de castañeteo, el cierre periódico con diodos y pulsos, la UI y la CI.
+
+## 2026-11-07 - Circuitos CI-2: ondas step/pulse, conmutación con alterna y Zener en el transitorio
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L5, L6 y L10). Sin CI ni suite completa.
+
+- **Motor**: `transitorio_ondas.py` parte cada tramo en los quiebres de sus ondas `step` y `pulse` (también periódicas, con `t_fin`). En cada trozo la fuente es `V₀ + k·(t − t₀)`, que `laplace_circuito` estampa como `V₀/s + k/s²`. Los trozos se encadenan con el estado de todos los C y L. `solve_transitorio` lleva ahí toda onda que no sea `dc`, así que varios `Tramo` con senoides conmutan con fuente alterna.
+- **Zener en el transitorio**: `solve_con_diodos` admite el Zener con su estado de ruptura (BRK); en OFF vigila dos umbrales.
+- **Segundos caminos**: cada trozo contra el evaluador de ondas de `solve_transient`, contra el MNA exacto en `s` real y contra `solve_transient` con la rampa como pulso.
+- **Defectos corregidos**: el contraste numérico sumaba tiempos a 28 cifras; con diodos, un C desconectado perdía su tensión; una onda `pwl` se rechazaba con un mensaje confuso.
+- **Pruebas**: `tests/test_circuits_ci2_transitorio_ondas.py` (14: formas cerradas, `mpmath.odefun` y RK4 escritos a mano). Tres pruebas que esperaban rechazos comprueban ahora el resultado.
+- **Regresión**: los 228 ficheros `tests/test_circuits*.py`, 4907 pasan, 2 saltadas y 0 fallan.
+- **No verificado**: `pwl`/`exp`/`sffm`, cambios de estado más cortos que el paso de muestreo, el coste con muchos trozos, la UI y la CI.
+
+## 2026-11-07 - Circuitos CI-2: transitorio senoidal y con diodos con N almacenadores
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6 y L10). Sin CI ni suite completa.
+
+- **Motor**: `transitorio_general.py` resuelve un tramo lineal con N almacenadores por superposición (régimen senoidal por fasores, una resolución por fuente y varias ω; lo demás por Laplace con el estado de todos). `solve_transitorio_senoidal` lo usa con más de un almacenador o varias frecuencias; `solve_con_diodos`, con más de un almacenador o con senoides, por segmentos con el cambio de estado localizado por muestreo y bisección a 50 cifras (numérico, rotulado). Lo de un almacenador sigue por el camino de siempre.
+- **Defecto previo grave corregido**: `solve_con_diodos` ignoraba en silencio las fuentes senoidales; un rectificador daba «D1 OFF, v_C = 0» sin avisar.
+- **Pruebas**: `tests/test_circuits_ci2_transitorio_general.py` (9: EDO integrada por mpmath, rectificador de media onda e instantes de cambio contra `findroot`, enclavamiento en una escalera RC). Dos pruebas antiguas que esperaban el rechazo comprueban ahora la solución contra tres constantes y la superposición.
+- **Regresión**: 80 ficheros relacionados, 2749 pasan y 0 fallan.
+- **No verificado**: varios tramos en el senoidal, Zener en el transitorio, ondas `step`/`pulse`, cambios de estado más cortos que el paso de muestreo, la UI y la CI.
+
+## 2026-11-07 - Circuitos CI-2/CI-3: transformador ideal en Laplace y dependientes en el dibujo en `s`
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7). Sin CI ni suite completa.
+
+- **Motor (L7)**: el circuito transformado admite el transformador ideal T (dos patas, como `mna/problem.py`). Se rechazan la razón 0 y la H o F controlada por un T.
+- **Dibujo (CI-3, M6)**: `a_laplace`, `a_laplace_simbolico` y `grafo_simbolico` admiten E, G, H, F, O y T, que en `s` no cambian. El amperímetro de 0 V de una corriente de control queda atribuido a su L o C.
+- **Pruebas**: 3 nuevas en `tests/test_circuits_ci2_laplace_dependientes.py` (Thevenin y carga reflejada a mano) y `tests/test_circuits_ci3_laplace_dependientes.py` (4: el dibujo numérico contra `tension_en_s`, el simbólico certificado, los pasos, el diodo fuera).
+- **Regresión**: 102 ficheros relacionados, 3445 pasan y 0 fallan.
+- **No verificado**: cómo pinta el lienzo esos símbolos en M6; la UI y la CI.
+
+## 2026-11-07 - Circuitos CI-2: dependientes y op-amp ideal en el circuito transformado de Laplace
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7). Sin CI ni suite completa.
+
+- **Motor (L7)**: `laplace_circuito` estampa E, G, H, F y el op-amp ideal O en el MNA en `s`, con los convenios de `mna/problem.py`. La corriente de control de una L o un C va en `s` con su condición inicial. El segundo camino (`circuito_en_s` + `resolver_dc`) mide esas corrientes con un amperímetro de 0 V. Se rechazan el control circular y la ganancia con dimensión equivocada. El transitorio de orden N las hereda. El transformador ideal sigue fuera; el dibujo y el grafo simbólico en `s` no cambian.
+- **Pruebas**: `tests/test_circuits_ci2_laplace_dependientes.py` (7), contra la forma cerrada a mano, el sello del MNA exacto y `mpmath.expm`. Dos pruebas antiguas que esperaban el rechazo de la E comprueban ahora la solución.
+- **Regresión**: 98 ficheros relacionados, 3365 pasan y 1 falla (la matriz generada `CIRCUITS_MATRIX.md`, desfasada); regenerada, su prueba pasa. No se repitió la regresión completa.
+
+## 2026-11-07 - Circuitos CI-2: transitorio por tramos de orden N y diodos a tramos sin tope de 8 / 256
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L5 y L10). Sin CI ni suite completa.
+
+- **Motor (L5)**: `solve_transitorio` ya no rehúsa el orden 2 o más. Lo que no se reduce a un almacenador, y el grupo serie/paralelo que cambia entre tramos, pasan a `transitorio_orden_n.py`: cada tramo se resuelve con el circuito transformado de Laplace y las `v_C` e `i_L` de todos los almacenadores; la redistribución de carga al conmutar sale de las condiciones en 0⁻. Nueva condición inicial `EstadoInicial('valores', valores={...})` con todas (no se supone reposo); `'permanente'` las calcula con un DC. Segundos caminos: MNA exacto en `s` real y recombinación (fallan cerrado) y `solve_transient` con todas las `ic` cuando arranca. Hereda los topes y los tipos del transformado (R, L, C, V, I; 24 incógnitas); la antitransformada puede ser numérica (`exacto = False`).
+- **Motor (L10)**: por encima de 8 diodos o 256 combinaciones, `solve_piecewise` ya no rehúsa: plantea un LCP exacto desde un estado base resoluble (q y M con N + 1 DC), lo resuelve por Lemke lexicográfico (`tramos_lcp.py`) y comprueba el estado con el comprobador de siempre. `SolucionTramos` gana `metodo` y `unicidad`: la unicidad del punto solo se afirma con matriz P.
+- **Defecto previo corregido**: `solve_con_diodos` rehusaba el estado enclavado tras un cruce cuando `x(t*)` llegaba redondeado a 50 cifras (un diodo a 10 V).
+- **Pruebas**: `tests/test_circuits_ci2_transitorio_orden_n.py` (13: forma cerrada del RLC, exponencial de matriz de las ecuaciones de estado, conservación de la carga, tres constantes frente a Laplace) y `tests/test_circuits_ci2_diodos_lcp.py` (11: 200 circuitos aleatorios contra la enumeración exhaustiva, cadenas de hasta 40 diodos, 12 Zener, transitorio con 1, 3 y 10 diodos). Cuatro pruebas antiguas que esperaban «orden 2» rehusado comprueban ahora el paso al orden N.
+- **Regresión**: 78 ficheros relacionados, 2729 pasan y 2 fallan (una prueba del rechazo antiguo de 9 diodos y la matriz generada desfasada); corregidos y repetidos esos dos ficheros, 22 pasan. La regresión completa no se repitió tras la corrección.
+- **No verificado**: el senoidal y el transitorio con diodos siguen con un almacenador; dependientes y fuentes no DC en orden N; dependientes por encima de 8 diodos; más de 40 diodos; la UI y la CI.
+
+## 2026-11-07 - Circuitos CI-2: N almacenadores en serie/paralelo, Laplace del circuito hasta 24 incógnitas, recuento real de Mujal-Marín y límites en función de N
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.2 y §3.3. Sin CI ni suite completa.
+
+- **Motor**: `transitorio.py`, `transitorio_senoidal.py` y `solve_con_diodos` rehusaban cualquier segundo C o L aunque fuera reducible. `circuits/reduccion_almacenadores.py` reduce antes N condensadores o N bobinas en serie y en paralelo (anidados, sin tope de N). Segundo camino que falla cerrado: el |Z| del grupo original en el MNA de alterna, a 10⁻³⁰. Lo que no es serie o paralelo sigue rehusado como orden 2 o más. En C en serie y L en paralelo, `x(t)` es la del equivalente (`x_es_de_ref = False`).
+- **Defecto previo corregido**: `SolucionTransitorio.evalua` convertía `t` con 28 cifras; con un `t` como 1/6000 perdía 22.
+- **Pruebas**: `tests/test_circuits_ci2_reduccion_almacenadores.py` (17), con oráculos de forma cerrada y `resolver_laplace` sobre el circuito sin reducir. Regresión de 55 ficheros relacionados: 1954 pasan, 0 fallan, 103 `external` sin ejecutar.
+- **Documentación**: recuento de Mujal-Marín cap. 7–15 corregido (234 de 239 con prueba y 5 fuera por incoherencias del libro; antes decía 222 y 17). Tabla L1–L15 con los límites del motor en función de N.
+- **No verificado**: N > 40, fuentes dependientes dentro del grupo, el contraste con el transitorio numérico del circuito original (`solve_transient` no admite lazos de C con `ic`), la UI y la CI.
+- **Motor (L7)**: el circuito transformado de Laplace pasa de 8 a **24 incógnitas**. Por encima de 8 se resuelve solo la incógnita pedida por Bareiss sin fracciones; tope adicional de 24 almacenadores. Medido una vez: escalera de 24 incógnitas en 0,12 s; Gauss-Jordan tardaba 49,7 s con una red densa de 9.
+- **Motor (L8)**: con coeficientes > 10¹², las raíces racionales se aíslan por Sturm, de forma exacta. Antes, la división por tentativa hasta √n no acababa (> 500 s con 12 incógnitas).
+- **Motor (L9)**: Aberth usa el radio de Fujiwara y una parada relativa. Con grado 14 no convergía; ahora converge hasta grado 20 en una escalera RLC. Grado 22 no converge (50 cifras fijas de `DecimalComplex`) y se rehúsa en voz alta.
+- **Defecto propio corregido**: `factoriza` buscaba las raíces una sola vez y perdía las que solo aparecen tras dividir por `s`. Lo detectaron 15 pruebas.
+- **Pruebas**: `tests/test_circuits_ci2_laplace_bareiss.py` (22), con Gauss-Jordan, MNA en `s` real y `mpmath.invertlaplace` como oráculos. Regresión de Laplace: 2225 pasan. Indirectas: 1949 pasan y 1 falla, ya previa en `9fdef35` (`test_circuits_ci12_ui_render`).
+
 ## 2026-11-07 - Circuitos CI-R: cierre del renombrado por decisión del usuario (con salvedades)
 
 Gate: `GATE-CIRCUITS-LAB-CI-R-CIERRE.md`. Sin CI; sin `slow`/`perf`/`external`/`integration` (decisión del usuario).

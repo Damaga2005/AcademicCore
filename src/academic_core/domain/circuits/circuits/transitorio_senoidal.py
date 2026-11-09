@@ -4,13 +4,16 @@
 Levanta el límite 2 de `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md`
 **solo dentro del alcance siguiente** (todo lo demás se rehúsa en voz alta):
 
-* un único almacenador (C o L) y un único tramo que empieza en t = 0;
+* un único almacenador (C o L) **tras reducir** serie y paralelo (N
+  condensadores o N bobinas, anidados, sin tope de N; `reduccion_almacenadores.py`)
+  y un único tramo que empieza en t = 0. La impedancia del equivalente se
+  contrasta con la del grupo original en el MNA de alterna;
 * fuentes V/I independientes DC (sin `wave` o `wave` de tipo `dc`) y
   sinusoidales (`wave` de tipo `sine`), todas a **la misma frecuencia**;
   `td` se trata, igual que en `solve_transient`, como un desfase puro
   `va·sin(ω(t − td))` válido para todo t ≥ 0 (no es un retardo de
-  arranque); cualquier otro tipo de onda (`step`, `pulse`) u otra
-  frecuencia se rehúsa;
+  arranque). Desde 2026-11-07, `step`/`pulse` pasan a `transitorio_ondas`
+  (a trozos) y varias frecuencias o almacenadores a `transitorio_general`;
 * red lineal sin dependientes no resolubles por el Thevenin certificado.
 
 Método (superposición + tres constantes generalizadas)::
@@ -51,7 +54,8 @@ from academic_core.domain.circuits.circuits.contrato import (
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.transitorio import (
-    EstadoInicial, _D, _permanente, _redes_elemento, _rth_vista, _solo_uno,
+    EstadoInicial, OrdenSuperior, _D, _permanente, _redes_elemento, _reduce_tramos,
+    _rth_vista, _solo_uno, Tramo,
 )
 from academic_core.domain.circuits.math.linsolve.problem import NumericMode
 from academic_core.domain.circuits.math.trig import (
@@ -62,7 +66,10 @@ from academic_core.domain.circuits.units import Quantity
 
 __all__ = ["SolucionSenoidal", "solve_transitorio_senoidal"]
 
-#: pasos máximos del gemelo numérico (acota el coste de la verificación)
+#: pasos máximos del gemelo numérico: **presupuesto de verificación**, no tope
+#: del motor (la fórmula exacta vale en todo t; esto decide cuánto de ella se
+#: contrasta con `solve_transient`, unos 3 periodos). El 2026-11-08 se probó a
+#: quitarlo con paso adaptativo y el fichero de pruebas pasó de 1,5 a > 13 min
 _PASOS_MAX = 2400
 #: desvío máximo admitido frente al numérico, relativo al pico
 _TOL_NUMERICA = Decimal("1e-3")
@@ -84,6 +91,10 @@ class SolucionSenoidal:
     x_ss0: Decimal         # x_ss(0) = x_dc + Re P
     formula: str
     traza: Traza = field(default_factory=Traza)
+    #: el grupo reducido («C1 ∥ C2»); None si no hubo reducción
+    reduccion: str | None = None
+    #: False si x(t) es la del equivalente, no la del elemento pedido
+    x_es_de_ref: bool = True
 
     def permanente(self, t) -> Decimal:
         """x_ss(t) = x_dc + Re[P·e^{jωt}] (solo el régimen permanente)."""
@@ -129,6 +140,10 @@ def _wave(c: Component):
     return (c.parameters or {}).get("wave")
 
 
+class _FrecuenciasDistintas(UnsupportedElementError):
+    """Senoides a varias ω: las resuelve `transitorio_general` por superposición."""
+
+
 def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
     """Frecuencia común y refs de las senoides; rehúsa el resto."""
     freq: Decimal | None = None
@@ -148,11 +163,11 @@ def _clasifica(circuito: Circuit) -> tuple[Decimal, list[str]]:
             continue
         if wt != "sine":
             raise UnsupportedElementError(
-                f"{c.ref}: onda {wt!r} fuera de alcance (solo dc y sine)")
+                f"{c.ref}: onda {wt!r} fuera de alcance (dc, sine, step, pulse)")
         if freq is None:
             freq = w["freq"]
         elif w["freq"] != freq:
-            raise UnsupportedElementError(
+            raise _FrecuenciasDistintas(
                 f"{c.ref}: senoides a frecuencias distintas "
                 f"({freq} y {w['freq']} Hz): sin superposición en frecuencia")
         senos.append(c.ref.upper())
@@ -227,9 +242,32 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
     medir qué atrapa cada capa; el uso normal es con verificación.
     """
     traza = Traza() if traza is None else traza
+    original, estado_original = circuito, estado
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        ONDAS_A_TROZOS, a_tramos, hay_ondas,
+    )
+    if hay_ondas([Tramo(circuito, Fraction(0), None)], ONDAS_A_TROZOS + ("sffm", "am")):
+        # 2026-11-07: step/pulse/pwl/exp (con o sin senoides) se resuelven a trozos;
+        # el SFFM, por su serie de Bessel
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "hay ondas step, pulse, pwl, exp, sffm o am",
+                    motivo="pasa al transitorio a trozos (Laplace + fasores)")
+        return a_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza,
+                        verifica=verifica)
+    red = _reduce_tramos([Tramo(circuito, Fraction(0), None)], ref, estado, traza)
+    circuito, estado = red.tramos[0].circuito, red.estado
     tipo, redes, valor = _redes_elemento(circuito, ref)
-    _solo_uno(circuito, ref)
-    freq, senos = _clasifica(circuito)
+    try:
+        _solo_uno(circuito, ref)
+        freq, senos = _clasifica(circuito)
+    except (OrdenSuperior, _FrecuenciasDistintas) as exc:
+        # 2026-11-07: más de un almacenador, o senoides a varias frecuencias:
+        # régimen senoidal por fasores + Laplace con el estado de todos
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "no es de primer orden a una ω",
+                    despues=str(exc), motivo="pasa al transitorio senoidal general")
+        from academic_core.domain.circuits.circuits.transitorio_general import (
+            senoidal_orden_n,
+        )
+        return senoidal_orden_n(original, ref, estado_original, traza, verifica)
     if freq <= 0:
         raise EntradaInvalida(f"frecuencia {freq} Hz no positiva")
     _mismo_previo(estado, ref, tipo, valor, redes)
@@ -287,7 +325,8 @@ def solve_transitorio_senoidal(circuito: Circuit, ref: str,
                 despues=formula,
                 motivo="superposición: permanente DC + fasor + libre")
     sol = SolucionSenoidal(ref, tipo, unidad, freq, omega, rth, tau, x0,
-                           x_dc, p_re, p_im, x_ss0, formula, traza)
+                           x_dc, p_re, p_im, x_ss0, formula, traza,
+                           red.texto, red.x_es_de_ref)
     if verifica:
         _verifica_numerico(circuito, sol)
     return sol

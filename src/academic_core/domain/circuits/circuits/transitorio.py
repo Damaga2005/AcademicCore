@@ -1,8 +1,16 @@
 # SPDX-License-Identifier: MIT
 """CI-2 ola 1 (§4.7): transitorios de primer orden con conmutación.
 
-Un solo almacenador (C o L) tras la reducción; si hay dos, es orden 2 y
-se rehúsa (Laplace/estado, no aquí). Cada tramo temporal trae su circuito:
+Un solo almacenador (C o L) tras la reducción: N condensadores o N bobinas
+en serie o en paralelo (anidados, sin tope de N) se reducen antes a un
+equivalente (`reduccion_almacenadores.py`), cuya impedancia se contrasta con
+la del grupo **original** en el MNA de alterna. Lo que no se reduce a uno
+(un C y un L, dos C separados por una resistencia), y el grupo que cambia
+entre tramos, es orden ≥ 2: `solve_transitorio` lo pasa a
+`transitorio_orden_n` (Laplace por tramos con el vector de estado completo).
+Con fuentes `sine`/`step`/`pulse` (2026-11-07), `solve_transitorio` pasa a
+`transitorio_ondas` (a trozos, N almacenadores, varios tramos); `solve_con_diodos`
+también, y con un Zener o más de un almacenador va al camino general. Cada tramo temporal trae su circuito:
 la conmutación es un cambio de circuito, no un componente nuevo (el
 interruptor como elemento llega con el editor, CI-4).
 
@@ -28,6 +36,9 @@ from academic_core.domain.circuits.circuits.metodo_comun import (
     a_fraccion,
 )
 from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.domain.circuits.circuits.reduccion_almacenadores import (
+    CLAVE_VALOR_EXACTO, reduce_almacenadores, verifica_grupo,
+)
 from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.thevenin import (
@@ -58,13 +69,17 @@ class Tramo:
 class EstadoInicial:
     """De dónde sale x(t0+): valor dado o permanente previo."""
 
-    kind: str  # "valor" | "permanente"
+    kind: str  # "valor" | "permanente" | "valores"
     valor: Fraction = Fraction(0)
     circuito_previo: Circuit | None = None
+    #: solo "valores": ref → v_C(0⁻) o i_L(0⁻) de **cada** almacenador (orden N)
+    valores: dict = field(default_factory=dict)
 
     def __post_init__(self):
-        if self.kind not in ("valor", "permanente"):
+        if self.kind not in ("valor", "permanente", "valores"):
             raise EntradaInvalida(f"estado inicial {self.kind!r}")
+        if self.kind == "valores" and not self.valores:
+            raise EntradaInvalida("estado 'valores' sin valores")
         if self.kind == "permanente" and self.circuito_previo is None:
             raise EntradaInvalida("permanente previo sin circuito previo")
 
@@ -73,12 +88,18 @@ class EstadoInicial:
 class TramoResuelto:
     t_ini: Fraction | Decimal
     t_fin: Fraction | Decimal | None
-    rth: Fraction
-    tau: Fraction
+    rth: Fraction | None     # None en orden N (no hay una Rth que mire)
+    tau: Fraction | None     # None en orden N (hay N polos, no una τ)
     x0: Decimal      # transitorio exacto salvo la exponencial: 50 dígitos
-    xinf: Fraction
+    xinf: Fraction | None    # None si no tiende a un valor (oscila o diverge)
     formula: str
     estados: dict = field(default_factory=dict)  # diodos en el subtramo
+    #: orden N: los sumandos de x(t − t_ini) (laplace.Termino o numéricos)
+    terminos: tuple = ()
+    #: False si los sumandos vienen de Aberth (50 cifras, no exactos)
+    exacto: bool = True
+    #: orden N: el estado de todos los almacenadores al empezar el tramo
+    iniciales: dict = field(default_factory=dict)
 
 
 def _D(x) -> Decimal:
@@ -96,6 +117,21 @@ class SolucionTransitorio:
     tipo: str        # "C" | "L"
     unidad_x: str    # "V" | "A"
     tramos: list = field(default_factory=list)
+    #: si se redujeron almacenadores: el grupo («C1 ∥ C2 + C3»); None si no
+    reduccion: str | None = None
+    #: False si x(t) es la del equivalente y no la del elemento pedido
+    #: (C en serie, L en paralelo: el reparto exige condiciones individuales)
+    x_es_de_ref: bool = True
+    #: almacenadores del problema: 1 = tres constantes; > 1 = por Laplace
+    almacenadores: int = 1
+    #: False si en alguna frontera varios estados de los diodos valían y daban
+    #: respuestas distintas (séptima ronda: se sigue con el de menos cambios)
+    continuacion_unica: bool = True
+
+    @property
+    def exacto(self) -> bool:
+        """False si algún tramo se antitransformó por la vía numérica."""
+        return all(tr.exacto for tr in self.tramos)
 
     def evalua(self, t) -> Decimal:
         """x(t) en el tramo que toca (Decimal 50 dígitos si hay subida)."""
@@ -105,11 +141,19 @@ class SolucionTransitorio:
         if isinstance(t, float):
             raise EntradaInvalida(
                 f"t llegó como float ({t!r}); el dominio calcula exacto")
-        td = _D(t)
+        # a 50 cifras también la conversión: un t como 1/6000 no es decimal
+        # exacto y con la precisión ambiente (28) perdía 22 cifras
+        with con_precision():
+            td = _D(t)
         for tr in self.tramos:
-            ini = _D(tr.t_ini)
-            fin = None if tr.t_fin is None else _D(tr.t_fin)
+            with con_precision():
+                ini = _D(tr.t_ini)
+                fin = None if tr.t_fin is None else _D(tr.t_fin)
             if td >= ini and (fin is None or td <= fin):
+                if tr.tau is None:  # orden N: suma de los sumandos de Laplace
+                    with con_precision():
+                        return sum((term.evalua(td - ini) for term in tr.terminos),
+                                   Decimal(0))
                 xinf = Decimal(tr.xinf.numerator) / Decimal(
                     tr.xinf.denominator)
                 if tr.x0 == xinf:
@@ -130,14 +174,21 @@ def _redes_elemento(circuito: Circuit, ref: str):
     for c in circuito.components:
         if c.ref.upper() == ref.upper():
             t = c.type.upper()
-            if t == "C":
-                return t, [c.pins["1"], c.pins["2"]], a_fraccion(
-                    c.value, c.ref)
-            if t == "L":
-                return t, [c.pins["1"], c.pins["2"]], a_fraccion(
-                    c.value, c.ref)
+            if t in ("C", "L"):
+                exacto = (c.metadata or {}).get(CLAVE_VALOR_EXACTO)
+                valor = (Fraction(exacto) if exacto is not None
+                         else a_fraccion(c.value, c.ref))
+                return t, [c.pins["1"], c.pins["2"]], valor
             raise EntradaInvalida(f"{ref} no es C ni L (es {t})")
     raise EntradaInvalida(f"no hay ningún {ref} en {circuito.name}")
+
+
+class OrdenSuperior(UnsupportedElementError):
+    """Más de un almacenador tras reducir: lo resuelve `transitorio_orden_n`."""
+
+
+class GrupoCambia(EntradaInvalida):
+    """El grupo serie/paralelo cambia entre tramos (redistribución de golpe)."""
 
 
 def _solo_uno(circuito: Circuit, ref: str) -> None:
@@ -145,9 +196,10 @@ def _solo_uno(circuito: Circuit, ref: str) -> None:
              if c.type.upper() in ("C", "L")
              and c.ref.upper() != ref.upper()]
     if otros:
-        raise UnsupportedElementError(
-            f"hay {', '.join(sorted(otros))} además de {ref}: dos "
-            f"almacenadores es orden 2 (Laplace/estado, no tres constantes)")
+        raise OrdenSuperior(
+            f"hay {', '.join(sorted(otros))} además de {ref} y no se reducen a "
+            f"uno por serie/paralelo: es orden 2 o más (Laplace/estado, no tres "
+            f"constantes)")
 
 
 def _sin_elemento(circuito: Circuit, ref: str) -> Circuit:
@@ -246,6 +298,61 @@ def _mismo_almacen_previo(estado, ref: str, tipo, redes, valor) -> None:
             f"(lo que cambia es la red)")
 
 
+@dataclass(frozen=True)
+class _Reducidos:
+    tramos: list            # tramos con el circuito reducido
+    estado: EstadoInicial   # con el circuito previo reducido
+    grupos: list            # Grupo de `ref` en cada tramo (original)
+    texto: str | None       # None si no se redujo nada
+    x_es_de_ref: bool
+
+
+def _reduce_tramos(tramos: list[Tramo], ref: str, estado: EstadoInicial,
+                   traza: Traza) -> _Reducidos:
+    """Reduce los almacenadores del grupo de `ref` en cada tramo y en el previo.
+
+    Si en ningún tramo hay grupo, todo vuelve sin tocar. Si lo hay, el grupo
+    tiene que ser **el mismo** en todos los tramos y en el previo: un
+    condensador que entra en paralelo al conmutar redistribuye carga de golpe
+    (impulso), y eso no es un problema de tres constantes.
+    """
+    reds = [reduce_almacenadores(t.circuito, ref) for t in tramos]
+    previo = None
+    if estado.kind == "permanente" and estado.circuito_previo is not None:
+        previo = reduce_almacenadores(estado.circuito_previo, ref)
+    todos = reds + ([previo] if previo is not None else [])
+    if not any(r.reducido for r in todos):
+        return _Reducidos(list(tramos), estado, [r.grupo for r in reds], None, True)
+    textos = {r.grupo.texto() for r in todos}
+    if len(textos) != 1:
+        raise GrupoCambia(
+            f"el grupo de almacenadores de {ref} cambia entre tramos "
+            f"({' / '.join(sorted(textos))}): la conmutación redistribuye carga o "
+            f"flujo de golpe y eso no es un transitorio de tres constantes")
+    for r in todos:
+        if r.reducido:
+            verifica_grupo(r, traza)
+    g = reds[0].grupo
+    texto = g.texto()
+    x_ref = g.x_es_de_ref(ref)
+    magn = "tensión" if g.tipo == "C" else "corriente"
+    traza.anade("FORMULATE", "TRES_CONSTANTES",
+                f"reducción de almacenadores: {texto}",
+                antes=f"{len(g.hojas())} {'condensadores' if g.tipo == 'C' else 'bobinas'}",
+                despues=f"{ref}eq = {g.valor} {'F' if g.tipo == 'C' else 'H'} "
+                        f"entre {g.a} y {g.b}",
+                motivo=("en serie y en paralelo son un solo almacenador; "
+                        + (f"x(t) es la {magn} del equivalente, la misma que la de {ref}"
+                           if x_ref else
+                           f"x(t) es la {magn} del equivalente: la de {ref} por "
+                           f"separado depende de condiciones iniciales individuales")))
+    nuevos = [Tramo(r.circuito, t.t_ini, t.t_fin) for r, t in zip(reds, tramos)]
+    est = estado
+    if previo is not None:
+        est = EstadoInicial(estado.kind, estado.valor, previo.circuito)
+    return _Reducidos(nuevos, est, [r.grupo for r in reds], texto, x_ref)
+
+
 def solve_transitorio(tramos: list[Tramo], ref: str,
                       estado: EstadoInicial, traza: Traza | None = None
                       ) -> SolucionTransitorio:
@@ -260,6 +367,47 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
             raise EntradaInvalida(
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
     traza = Traza() if traza is None else traza
+    originales, estado_original = list(tramos), estado
+    from academic_core.domain.circuits.circuits.transitorio_numerico import (
+        hay_transistores, solve_transitorio_numerico,
+    )
+    if hay_transistores(tramos):
+        # 2026-11-09 (L5): Q/M/J no tienen modelo lineal a tramos; antes se
+        # paraba en la Rth del almacenador. Ahora, numérico y rotulado
+        return solve_transitorio_numerico(originales, ref, estado_original, traza)
+    from academic_core.domain.circuits.circuits.transitorio_ondas import (
+        a_tramos, hay_ondas,
+    )
+    if hay_ondas(tramos):
+        # 2026-11-07: antes una onda sine/step/pulse se resolvía como su valor
+        # DC y la verificación numérica la rechazaba; ahora se resuelve a trozos
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "fuentes con onda (sine, step o pulse)",
+                    motivo="pasa al transitorio a trozos (Laplace + fasores)")
+        return a_tramos(originales, ref, estado_original, traza)
+    try:
+        red = _reduce_tramos(tramos, ref, estado, traza)
+    except GrupoCambia as exc:
+        traza.anade("CLASSIFY", "TRES_CONSTANTES", "no es de tres constantes",
+                    despues=str(exc), motivo="pasa al transitorio de orden N")
+        return _orden_n(originales, ref, estado_original, traza)
+    orden_n = estado.kind == "valores" and red.texto is not None
+    for tramo in red.tramos:
+        try:
+            _solo_uno(tramo.circuito, ref)
+        except OrdenSuperior as exc:
+            traza.anade("CLASSIFY", "TRES_CONSTANTES", "no es de tres constantes",
+                        despues=str(exc), motivo="pasa al transitorio de orden N")
+            orden_n = True
+            break
+    if orden_n:
+        # sin reducir: cada almacenador con su propia condición inicial
+        return _orden_n(originales, ref, estado_original, traza)
+    if estado.kind == "valores":
+        claves = {str(r).upper(): Fraction(v) for r, v in estado.valores.items()}
+        if ref.upper() not in claves:
+            raise EntradaInvalida(f"'valores' sin la condición de {ref}")
+        estado = EstadoInicial("valor", claves[ref.upper()])
+    tramos = red.tramos
     tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
     _mismo_almacen_previo(estado, ref, tipo, redes, valor)
     unidad = "V" if tipo == "C" else "A"
@@ -313,18 +461,30 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
             sol_parcial = SolucionTransitorio(ref, tipo, unidad,
                                               resueltos[:])
             x0 = sol_parcial.evalua(tramo.t_fin)
-    sol = SolucionTransitorio(ref, tipo, unidad, resueltos)
+    sol = SolucionTransitorio(ref, tipo, unidad, resueltos,
+                              red.texto, red.x_es_de_ref)
     _verifica_numerico(tramos, sol, traza)
     return sol
 
 
+def _orden_n(tramos, ref, estado, traza):
+    from academic_core.domain.circuits.circuits.transitorio_orden_n import (
+        solve_transitorio_orden_n,
+    )
+    return solve_transitorio_orden_n(tramos, ref, estado, traza)
+
+
 def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
                     t_ini, t_fin, x0: Decimal, tau, evalua_fn, traza: Traza,
-                    etiqueta: str) -> None:
+                    etiqueta: str, ics: dict | None = None,
+                    tolera_fallo: bool = False) -> bool:
     """Un subintervalo contra su gemelo numérico (lineal + `ic`).
 
     Tiempos en Fraction o Decimal indistintamente; la comparación va
     desplazada (el numérico arranca en 0 con la misma condición).
+    ``ics`` (orden N): la `ic` de cada almacenador, no solo la de `ref`.
+    ``tolera_fallo``: si el numérico no arranca (matriz singular con `ic`)
+    devuelve False en vez de romper; si arranca y no coincide, rompe igual.
     """
     from decimal import Decimal as D
     from academic_core.domain.circuits.circuit import Component
@@ -335,14 +495,15 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     ini, fin = _D(t_ini), None if t_fin is None else _D(t_fin)
     dur = (fin - ini) if fin is not None else 5 * _D(tau)
     if dur <= 0:
-        return
+        return True
+    ics = {ref.upper(): x0} if ics is None else {k.upper(): v for k, v in ics.items()}
     gemelo = Circuit(f"{circuito.name}-num")
     for c in circuito.components:
-        if c.ref.upper() == ref.upper():
-            unidad = parse_unit("V" if tipo == "C" else "A")
+        if c.ref.upper() in ics:
+            unidad = parse_unit("V" if c.type.upper() == "C" else "A")
             gemelo.add(Component(
                 c.ref, c.type, c.value, dict(c.pins),
-                {**(c.parameters or {}), "ic": Quantity(x0, unidad)},
+                {**(c.parameters or {}), "ic": Quantity(ics[c.ref.upper()], unidad)},
                 dict(c.metadata or {})))
         else:
             gemelo.add(c)
@@ -350,8 +511,15 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
     cfg = TransientConfig(
         method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
         reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-    num = solve_transient(gemelo, cfg)
+    try:
+        num = solve_transient(gemelo, cfg)
+    except Exception:  # solo se tolera si se pidió
+        if tolera_fallo:
+            return False
+        raise
     if num.status != TransientStatus.COMPLETED:
+        if tolera_fallo:
+            return False
         raise InvarianteRota(
             f"el numérico no completa {etiqueta}: {num.status}")
     a, b = redes
@@ -390,6 +558,7 @@ def _verifica_pieza(circuito: Circuit, ref: str, tipo: str, redes: list,
                 f"{etiqueta} contra transitorio numérico",
                 despues=f"peor desvío relativo {peor}",
                 motivo="misma EDO y condición con ic; TR tolerancia 1e-9")
+    return True
 
 
 def _verifica_numerico(tramos: list[Tramo], sol: SolucionTransitorio,
@@ -491,7 +660,8 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
     t* = tk + τ·ln[(u0−uinf)/(U*−uinf)], re-partido y continuación.
 
     Si x* nunca se alcanza, el estado es definitivo («el diodo no cambia
-    nunca de estado»). Tope anti-oscilación: 2·n+3 particiones por tramo.
+    nunca de estado»). Con más de 2·n+3 particiones en un tramo pasa al camino
+    general (antes se rehusaba).
     """
     from academic_core.domain.circuits.circuits.contrato import (
         con_precision,
@@ -509,11 +679,38 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
         if tramos[i].t_ini != tramos[i - 1].t_fin:
             raise EntradaInvalida(
                 f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
+    originales, estado_original = list(tramos), estado
+
+    def general(motivo):
+        from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
+        traza.anade("CLASSIFY", "DIODO_T", "no es de un almacenador con DC",
+                    despues=motivo, motivo="pasa al transitorio con diodos general")
+        return a_tramos(originales, ref, estado_original, traza, modelos=modelos)
+
+    # 2026-11-07: el Zener (tres estados: OFF, ON, ruptura) va al camino general
     if any(getattr(m, "kind", "") == "ZENER" for m in modelos.values()):
-        raise EntradaInvalida(
-            "transitorio con diodo Zener no soportado: el cambio de estado por "
-            "cruce de umbral es binario (ON/OFF) y no cubre la ruptura; "
-            "no se aproxima en silencio")
+        return general("hay diodos Zener (estado de ruptura)")
+    # 2026-11-07: una senoide antes se ignoraba en silencio (el DC tomaba el valor
+    # de la fuente); ahora va al camino general, que la resuelve; step/pulse igual
+    from academic_core.domain.circuits.circuits.transitorio_ondas import hay_ondas
+    if hay_ondas(tramos):
+        return general("hay fuentes con onda (sine, step o pulse)")
+    try:
+        red = _reduce_tramos(tramos, ref, estado, traza)
+    except GrupoCambia as exc:
+        return general(str(exc))
+    for tramo in red.tramos:
+        try:
+            _solo_uno(tramo.circuito, ref)
+        except OrdenSuperior as exc:
+            return general(str(exc))
+    tramos, estado = red.tramos, red.estado
+    if red.texto is not None:
+        traza.anade("ASSUME", "DIODO_T",
+                    "con diodos, la reducción no se contrasta con el circuito "
+                    "original",
+                    motivo="la verificación numérica de cada tramo usa el "
+                           "equivalente; la identidad serie/paralelo es exacta")
     tipo, redes, valor = _redes_elemento(tramos[0].circuito, ref)
     _mismo_almacen_previo(estado, ref, tipo, redes, valor)
     unidad = "V" if tipo == "C" else "A"
@@ -523,7 +720,8 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
         if t2 != tipo or v2 != valor:
             raise EntradaInvalida("cada tramo comparte el almacenador")
     resueltos: list[TramoResuelto] = []
-    sol = SolucionTransitorio(ref, tipo, unidad, resueltos)
+    sol = SolucionTransitorio(ref, tipo, unidad, resueltos,
+                              red.texto, red.x_es_de_ref)
     x0 = _x0_inicial(tramos[0], ref, tipo, redes, modelos, estado, traza)
     for ti, tramo in enumerate(tramos):
         tk = _D(tramo.t_ini)
@@ -558,6 +756,16 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
                 tau = rth * valor if tipo == "C" else valor / rth
                 xinf = _permanente(equiv, tipo, ref, redes, traza,
                                    f"tramo {ti} {estados}")
+                if (tau <= 0 and _D(xinf) != x0 and recien is not None
+                        and abs(_D(xinf) - x0) <= Decimal("1e-40") * max(Decimal(1), abs(x0))):
+                    # justo tras un cruce, x(t*) llega redondeado a 50 cifras
+                    # (6,999… en vez de 7): con τ = 0 eso no es movimiento
+                    traza.anade("ASSUME", "DIODO_T",
+                                f"x(t*) = x∞ = {xinf} salvo el redondeo",
+                                despues=f"diferencia {abs(_D(xinf) - x0)}",
+                                motivo="el cruce es exacto; la diferencia es la "
+                                       "exponencial a 50 cifras")
+                    x0 = _D(xinf)
                 if tau <= 0 and _D(xinf) != x0:
                     raise EntradaInvalida(
                         f"τ ≤ 0 con {estados} y movimiento: Rth = {rth}")
@@ -596,7 +804,10 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
                     "los estados del diodo oscilan sin avanzar el tiempo")
             vistos.add(clave)
             if len(vistos) > 2 * len(modelos) + 3:
-                raise InvarianteRota("demasiadas particiones: oscilación")
+                # 2026-11-08: ya no se rehúsa por número de particiones; el camino
+                # general no tiene tope de cambios (solo la guarda de Zeno)
+                return general(f"más de {2 * len(modelos) + 3} cambios de estado en el "
+                               f"tramo {ti}")
             # t* por diodo con las sondas ya calculadas
             mejor = None  # (t_estrella, ref_diodo)
             with con_precision():

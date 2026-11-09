@@ -18,7 +18,8 @@ solo dentro del alcance del módulo. Qué prueba este fichero y qué no:
 * **Casos cubiertos:** RC y RL en serie, divisor con Thevenin no trivial,
   offset `vo ≠ 0`, condición inicial nula y no nula, permanente previo,
   τ ≪ T y τ ≫ T, y las dos polaridades de la fuente de corriente.
-* **Rechazos probados:** dos almacenadores, `step`, `pulse`, dos
+* **Rechazos probados:** `step`/`pulse` mal formadas y `pwl` (las bien formadas se
+  resuelven a trozos desde 2026-11-07), dos
   frecuencias, sin senoide, diodo, `t` float, `t < 0`.
 
 No cubre: varias frecuencias, `td` como retardo de arranque (se trata como desfase), ondas no senoidales, orden ≥ 2,
@@ -218,15 +219,27 @@ def test_sinuoide_pura_arranca_sin_offset_con_x0_igual_al_permanente_en_cero():
 
 # ---- 7. rechazos en voz alta ------------------------------------------------
 
-def test_rechaza_dos_almacenadores():
+def test_dos_almacenadores_van_al_camino_general():
+    # 2026-11-07: antes se rehusaba; ahora va a transitorio_general, que pide la
+    # condición de cada almacenador. C2 en paralelo con la fuente queda fijado por
+    # ella y no cambia v_C1: la misma respuesta que sin C2 (tres constantes)
     k = rc()
     k.add(Component("C2", "C", q("1 nF"), {"1": "in", "2": "0"}))
-    with pytest.raises(UnsupportedElementError):
+    with pytest.raises(EntradaInvalida, match="sola no basta"):
         ts.solve_transitorio_senoidal(k, "C1", EstadoInicial("valor", F(0)))
+    gen = ts.solve_transitorio_senoidal(
+        k, "C1", EstadoInicial("valores", valores={"C1": F(0), "C2": F(0)}))
+    tres = ts.solve_transitorio_senoidal(rc(), "C1", EstadoInicial("valor", F(0)))
+    assert gen.almacenadores == 2
+    for t in (F(1, 10000), F(1, 1000), F(3, 1000)):
+        assert cerca(gen.evalua(t), mp.mpf(str(tres.evalua(t))), tol="1e-25", escala=2), t
 
 
 @pytest.mark.parametrize("onda", [
-    {"type": "step", "v1": q("0 V"), "v2": q("1 V"), "t0": D(0)},
+    # 2026-11-07: step y pulse bien formadas se resuelven a trozos
+    # (test_circuits_ci2_transitorio_ondas); aquí, mal formadas y PWL
+    {"type": "step", "v1": q("0 V"), "v2": q("1 V")},
+    {"type": "pwl", "puntos": ()},
     {"type": "pulse", "v1": q("0 V"), "v2": q("1 V"), "td": D(0), "tr": D(0),
      "tf": D(0), "pw": D(1), "per": D(0)},
 ])
@@ -253,12 +266,22 @@ def test_td_es_un_desfase_puro_y_coincide_con_la_forma_cerrada():
         assert cerca(sol.evalua(D(t)), a * mp.sin(w * tt - ph) + libre), t
 
 
-def test_rechaza_dos_frecuencias():
-    k = rc()
-    k.add(Component("V2", "V", q("0 V"), {"+": "in2", "-": "0"}, sine("1 V", 3000)))
-    k.add(Component("R2", "R", q("1 kohm"), {"1": "in2", "2": "out"}))
-    with pytest.raises(UnsupportedElementError):
-        ts.solve_transitorio_senoidal(k, "C1", EstadoInicial("valor", F(0)))
+def test_dos_frecuencias_por_superposicion():
+    # 2026-11-07: antes se rehusaba; ahora la suma de los dos problemas de una
+    # frecuencia (tres constantes, otro motor) es la respuesta del general
+    def k(v1=True, v2=True):
+        c = rc() if v1 else rc(va="0 V")
+        c.add(Component("V2", "V", q("0 V"), {"+": "in2", "-": "0"},
+                        sine("1 V" if v2 else "0 V", 3000)))
+        c.add(Component("R2", "R", q("1 kohm"), {"1": "in2", "2": "out"}))
+        return c
+    gen = ts.solve_transitorio_senoidal(k(), "C1", EstadoInicial("valor", F(1)))
+    a = ts.solve_transitorio_senoidal(k(v2=False), "C1", EstadoInicial("valor", F(1)))
+    b = ts.solve_transitorio_senoidal(k(v1=False), "C1", EstadoInicial("valor", F(0)))
+    assert gen.almacenadores == 1 and gen.tramos[0].tau is None   # camino general
+    for t in (F(1, 20000), F(1, 1000), F(4, 1000)):
+        assert cerca(gen.evalua(t), mp.mpf(str(a.evalua(t) + b.evalua(t))),
+                     tol="1e-25", escala=2), t
 
 
 def test_rechaza_circuito_sin_senoide():

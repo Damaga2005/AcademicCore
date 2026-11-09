@@ -39,6 +39,10 @@ class Esquina:
             raise EntradaInvalida("el orden es ≥ 1")
         if self.q is not None and self.q <= 0:
             raise EntradaInvalida("Q > 0")
+        if self.q is not None and self.orden % 2:
+            # 2026-11-09: `orden` cuenta factores de primer orden (la pendiente es
+            # ±20·orden); un par con Q son dos: el orden va par
+            raise EntradaInvalida("un par con Q tiene orden par (2 por par)")
 
 
 @dataclass(frozen=True)
@@ -112,6 +116,15 @@ def _h_compleja(h: FormaBode, w: Decimal):
         out = out * _pot(jw, h.integradores)
     for e in h.esquinas:
         we = Decimal(e.w.numerator) / Decimal(e.w.denominator)
+        if e.q is not None:
+            # 2026-11-09: antes se ignoraba Q (un par se evaluaba como dos
+            # polos reales en ω): 1 + s/(Q·ω) + (s/ω)², orden/2 veces
+            qe = Decimal(e.q.numerator) / Decimal(e.q.denominator)
+            u = jw / DecimalComplex(we, Decimal(0))
+            term = uno + u / DecimalComplex(qe, Decimal(0)) + u * u
+            for _ in range(e.orden // 2):
+                out = out * term if e.cero else out / term
+            continue
         for _ in range(e.orden):
             term = uno + jw / DecimalComplex(we, Decimal(0))
             out = out * term if e.cero else out / term

@@ -167,6 +167,9 @@ class TransientConfig:
     reltol: Decimal  # LTE relative tolerance, > 0
     abstol: Decimal  # LTE absolute tolerance, >= 0
     adaptive: bool = True
+    # Instante absoluto del t = 0 del integrador, solo para las ondas (`wave`):
+    # la fuente vale s(t + t_origin). Los tiempos del resultado siguen desde 0.
+    t_origin: Decimal = Decimal(0)
 
     def __post_init__(self):
         if not isinstance(self.method, str) or \
@@ -199,6 +202,9 @@ class TransientConfig:
             raise InvalidCircuitError("transient abstol must be >= 0")
         if not isinstance(self.adaptive, bool):
             raise InvalidCircuitError("transient adaptive must be a bool")
+        if isinstance(self.t_origin, bool) or not isinstance(self.t_origin, Decimal) \
+                or not self.t_origin.is_finite() or self.t_origin < 0:
+            raise InvalidCircuitError("transient t_origin must be a finite Decimal >= 0")
 
 
 @dataclass(frozen=True)
@@ -268,7 +274,29 @@ _WAVE_REQUIRED = {
     "step": frozenset({"v1", "v2", "t0"}),
     "pulse": frozenset({"v1", "v2", "td", "tr", "tf", "width", "period"}),
     "sine": frozenset({"vo", "va", "freq", "td"}),
+    # 2026-11-07: las tres ondas que faltaban de SPICE
+    "pwl": frozenset({"points"}),
+    "exp": frozenset({"v1", "v2", "td1", "tau1", "td2", "tau2"}),
+    "sffm": frozenset({"vo", "va", "fc", "mdi", "fs"}),
+    # 2026-11-08: AM de SPICE, va·(oc + sin(2π·fm·(t − td)))·sin(2π·fc·(t − td));
+    # td desplaza en el tiempo, como en `sine` de este motor (no apaga antes de td)
+    "am": frozenset({"va", "oc", "fm", "fc", "td"}),
 }
+
+#: claves que pueden faltar (con su valor por defecto)
+_WAVE_OPTIONAL = {
+    # fases de la portadora y de la moduladora, en radianes (cualquier signo)
+    "sffm": {"phc": Decimal(0), "phs": Decimal(0)},
+    # 2026-11-09: el `r=` de SPICE (instante de repetición, uno de los puntos y
+    # anterior al último): desde el último punto se repite el tramo [r, t_último];
+    # y el `td=` de ngspice (retardo de toda la onda; antes del primer punto
+    # retardado vale el primer valor). `td` se aplica aquí, desplazando los
+    # puntos y `r`, y no sale en la spec: quien la lea no lo aplica dos veces
+    "pwl": {"r": None, "td": Decimal(0)},
+}
+
+#: claves que no son tiempos ≥ 0 (se validan aparte)
+_WAVE_FREE = frozenset({"points", "phc", "phs", "mdi", "oc"})
 
 
 def _validate_wave(comp: Component) -> dict | None:
@@ -294,14 +322,27 @@ def _validate_wave(comp: Component) -> dict | None:
             f"{sorted(_WAVE_REQUIRED)}, got {wtype!r}")
     wtype = wtype.lower()
     want = _WAVE_REQUIRED[wtype] | {"type"}
-    if set(raw) != want:
+    opcional = _WAVE_OPTIONAL.get(wtype, {})
+    if not (want <= set(raw) <= want | set(opcional)):
         raise InvalidCircuitError(
             f"{comp.ref}: wave {wtype!r} needs exactly keys "
-            f"{sorted(want)}, got {sorted(raw)}")
+            f"{sorted(want)}" + (f" (optional {sorted(opcional)})" if opcional else "")
+            + f", got {sorted(raw)}")
     dim = VOLTAGE if comp.type.upper() == "V" else CURRENT
-    spec: dict = {"type": wtype}
+    spec: dict = {"type": wtype, **opcional}
     for key, val in raw.items():
         if key == "type":
+            continue
+        if key == "points":
+            spec[key] = _validate_points(comp.ref, val, dim)
+            continue
+        if key in ("phc", "phs", "mdi", "oc"):
+            if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
+                raise InvalidCircuitError(
+                    f"{comp.ref}: wave {key!r} must be a finite Decimal")
+            if key == "mdi" and val < 0:
+                raise InvalidCircuitError(f"{comp.ref}: sffm mdi must be >= 0")
+            spec[key] = val
             continue
         if key in ("v1", "v2", "vo", "va"):
             if not isinstance(val, Quantity):
@@ -326,7 +367,74 @@ def _validate_wave(comp: Component) -> dict | None:
     if wtype == "sine" and spec["freq"] <= 0:
         raise InvalidCircuitError(
             f"{comp.ref}: sine wave freq must be > 0")
+    if wtype == "exp":
+        if spec["tau1"] <= 0 or spec["tau2"] <= 0:
+            raise InvalidCircuitError(f"{comp.ref}: exp tau1/tau2 must be > 0")
+        if spec["td2"] < spec["td1"]:
+            raise InvalidCircuitError(f"{comp.ref}: exp needs td2 >= td1")
+    if wtype == "sffm" and (spec["fc"] <= 0 or spec["fs"] <= 0):
+        raise InvalidCircuitError(f"{comp.ref}: sffm fc and fs must be > 0")
+    if wtype == "am" and (spec["fc"] <= 0 or spec["fm"] <= 0):
+        raise InvalidCircuitError(f"{comp.ref}: am fc and fm must be > 0")
+    if wtype == "pwl" and spec["r"] is not None:
+        tiempos = [p[0] for p in spec["points"]]
+        if spec["r"] not in tiempos or spec["r"] >= tiempos[-1]:
+            raise InvalidCircuitError(
+                f"{comp.ref}: pwl r must be one of the point times, before the last")
+    if wtype == "pwl":
+        td = spec.pop("td")
+        if td:
+            import decimal
+            # suma exacta (Inexact salta: un retardo que no cabe no se redondea)
+            try:
+                with decimal.localcontext(decimal.Context(prec=1000,
+                                                          traps=[decimal.Inexact])):
+                    spec["points"] = tuple((t + td, v) for t, v in spec["points"])
+                    if spec["r"] is not None:
+                        spec["r"] = spec["r"] + td
+            except decimal.Inexact as exc:
+                raise InvalidCircuitError(
+                    f"{comp.ref}: pwl td + t is not exact in Decimal") from exc
     return spec
+
+
+def _validate_points(ref: str, raw, dim) -> tuple:
+    """PWL: ``((t0, v0), (t1, v1), ...)`` con t ≥ 0 estrictamente creciente."""
+    if not isinstance(raw, (list, tuple)) or not raw:
+        raise InvalidCircuitError(f"{ref}: pwl points must be a non-empty list")
+    out, previo = [], None
+    for par in raw:
+        if not isinstance(par, (list, tuple)) or len(par) != 2:
+            raise InvalidCircuitError(f"{ref}: pwl point must be (t, value)")
+        t, v = par
+        if isinstance(t, bool) or not isinstance(t, Decimal) or not t.is_finite() or t < 0:
+            raise InvalidCircuitError(f"{ref}: pwl time must be a finite Decimal >= 0")
+        if previo is not None and t <= previo:
+            raise InvalidCircuitError(f"{ref}: pwl times must strictly increase")
+        if not isinstance(v, Quantity) or v.dimension != dim:
+            raise InvalidCircuitError(f"{ref}: pwl value must be a Quantity of the source")
+        base = v.to_base()
+        if not base.is_finite():
+            raise InvalidCircuitError(f"{ref}: pwl value is non-finite")
+        out.append((t, base))
+        previo = t
+    return tuple(out)
+
+
+def pwl_tiempo_base(spec: dict, t: Decimal, ctx=None) -> Decimal:
+    """El instante equivalente dentro de los puntos de un PWL con `r`.
+
+    Tras el último punto `t_n` la onda repite `[r, t_n]` con periodo `P = t_n − r`:
+    `u = (t − t_n) mod P`; con `u = 0` vale el último punto (cada final de
+    repetición, como en `t_n`) y si no, el de `r + u`. Sin `r`, `t` tal cual.
+    """
+    r = spec.get("r")
+    pts = spec["points"]
+    if r is None or t <= pts[-1][0]:
+        return t
+    periodo = pts[-1][0] - r
+    u = (t - pts[-1][0]) % periodo
+    return pts[-1][0] if u == 0 else r + u
 
 
 def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
@@ -338,6 +446,39 @@ def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
         return dc
     if wtype == "step":
         return spec["v1"] if t < spec["t0"] else spec["v2"]
+    if wtype == "pwl":
+        pts = spec["points"]
+        t = pwl_tiempo_base(spec, t, ctx)
+        if t <= pts[0][0]:
+            return pts[0][1]
+        for (ta, va), (tb, vb) in zip(pts, pts[1:]):
+            if t < tb:
+                frac = ctx.divide(ctx.subtract(t, ta), ctx.subtract(tb, ta))
+                return ctx.add(va, ctx.multiply(ctx.subtract(vb, va), frac))
+        return pts[-1][1]
+    if wtype == "exp":
+        v1, v2 = spec["v1"], spec["v2"]
+        if t < spec["td1"]:
+            return v1
+        e1 = ctx.exp(ctx.divide(ctx.subtract(spec["td1"], t), spec["tau1"]))
+        out = ctx.add(v1, ctx.multiply(ctx.subtract(v2, v1), ctx.subtract(1, e1)))
+        if t >= spec["td2"]:
+            e2 = ctx.exp(ctx.divide(ctx.subtract(spec["td2"], t), spec["tau2"]))
+            out = ctx.add(out, ctx.multiply(ctx.subtract(v1, v2), ctx.subtract(1, e2)))
+        return out
+    if wtype == "sffm":
+        dos_pi = ctx.multiply(Decimal(2), decimal_pi(ctx))
+        mod = decimal_sin(ctx.add(ctx.multiply(ctx.multiply(dos_pi, spec["fs"]), t),
+                                  spec["phs"]), ctx)
+        arg = ctx.add(ctx.add(ctx.multiply(ctx.multiply(dos_pi, spec["fc"]), t),
+                              spec["phc"]), ctx.multiply(spec["mdi"], mod))
+        return ctx.add(spec["vo"], ctx.multiply(spec["va"], decimal_sin(arg, ctx)))
+    if wtype == "am":
+        dos_pi = ctx.multiply(Decimal(2), decimal_pi(ctx))
+        tau = ctx.subtract(t, spec["td"])
+        mod = decimal_sin(ctx.multiply(ctx.multiply(dos_pi, spec["fm"]), tau), ctx)
+        car = decimal_sin(ctx.multiply(ctx.multiply(dos_pi, spec["fc"]), tau), ctx)
+        return ctx.multiply(ctx.multiply(spec["va"], ctx.add(spec["oc"], mod)), car)
     if wtype == "sine":
         arg = ctx.multiply(
             ctx.multiply(Decimal(2), decimal_pi(ctx)),
@@ -448,8 +589,10 @@ class _TransientSystem:
                  bjts: dict[str, BJTParams],
                  mosfets: dict[str, MOSParams],
                  jfets: dict[str, JFETParams],
-                 waves: dict[str, dict | None]) -> None:
+                 waves: dict[str, dict | None],
+                 t_origin: Decimal = Decimal(0)) -> None:
         self.problem = problem
+        self.t_origin = t_origin
         self.ctx = make_context()
         self.n = problem.size
         self.n_nodes = len(problem.nodes)
@@ -654,14 +797,14 @@ class _TransientSystem:
                 spec = self.waves.get(ref)
                 if spec is None:
                     continue
-                s = _wave_value(spec, self.v_wave_dc[ref], t, ctx)
+                s = _wave_value(spec, self.v_wave_dc[ref], ctx.add(t, self.t_origin), ctx)
                 acc[row] = ctx.add(acc[row],
                                    ctx.subtract(self.v_wave_dc[ref], s))
             for ref, (ip, im) in self.i_wave_nets.items():
                 spec = self.waves.get(ref)
                 if spec is None:
                     continue
-                s = _wave_value(spec, self.i_wave_dc[ref], t, ctx)
+                s = _wave_value(spec, self.i_wave_dc[ref], ctx.add(t, self.t_origin), ctx)
                 delta = ctx.subtract(self.i_wave_dc[ref], s)
                 if ip is not None:
                     acc[ip] = ctx.add(acc[ip], delta)
@@ -949,6 +1092,7 @@ def _canonical_structure(circuit: Circuit, config: TransientConfig,
                        "newton_rtol": str(RTOL), "newton_atol": str(ATOL),
                        "newton_stol": str(STOL)},
         "tstop": str(config.tstop),
+        "t_origin": str(config.t_origin),
         "h_init": str(config.h_init),
         "h_min": str(config.h_min),
         "h_max": str(config.h_max),
@@ -1078,7 +1222,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         }
 
     system = _TransientSystem(problem, diodes, variants, bjts, mosfets,
-                              jfets, waves)
+                              jfets, waves, config.t_origin)
     ctx = system.ctx
     n = system.n
 
@@ -1122,7 +1266,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             # t=0 state uses the waveform value at t=0, not the DC level.
             unit = _VOLT if t == "V" else _AMP
             s0 = _wave_value(waves[c.ref.upper()], c.value.to_base(),
-                             Decimal(0), ctx)
+                             config.t_origin, ctx)
             init.add(Component(c.ref, t, Quantity(s0, unit),
                                dict(c.pins),
                                parameters={k: v for k, v in
@@ -1204,7 +1348,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
         probe = solve_transient(circuit, TransientConfig(
             "BE", delta, delta, delta, delta, config.reltol,
-            config.abstol, False), _probe=True)
+            config.abstol, False, config.t_origin), _probe=True)
         if probe.status == TransientStatus.COMPLETED and nonunique:
             # t=0 node values := the probe's at t=delta (error O(delta))
             for net, i in problem.node_index.items():

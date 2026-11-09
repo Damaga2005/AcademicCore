@@ -63,6 +63,8 @@ exact. NO `Transformer` class. H/F control naming a `T` (or a
 `T1:1` leg record) is INVALID — two winding currents make a bare
 ref ambiguous; rejected loudly, never guessed (§F8-G limitation).
 
+> **Nota posterior (2026-11-09, L7 del gate CI0–CI5):** el registro de devanado `T1:1` (primario, 1→2) o `T1:2` (secundario, 3→4) **ya se admite** como `control_ref` en DC, AC, Newton no lineal, pequeña señal, sensibilidad y transitorio (es la incógnita auxiliar del estampado). `T1` a secas sigue siendo INVALID, ahora indicando `T1:1`/`T1:2`. Evidencia: `tests/test_circuits_control_por_devanado.py`. Lo de arriba describe el estado de F8-G.
+
 ## 3. Mathematical stamp (exact academic model)
 
 `V1 = V(1)-V(2)`, `V2 = V(3)-V(4)`, aux `i1` = current 1→2, aux

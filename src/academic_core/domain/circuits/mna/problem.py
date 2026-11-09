@@ -38,6 +38,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.mna.dependent import (
+    transformer_leg,
     DEPENDENT_TYPES,
     VOLTAGE_BRANCH_TYPES,
     check_control_cycles,
@@ -101,10 +102,12 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
     if not circuit.components:
         raise InvalidCircuitError(f"circuit {circuit.name!r} has no components")
     seen_refs: set[str] = set()
+    from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
     for c in circuit.components:
         if c.ref.upper() in seen_refs:
             raise InvalidCircuitError(f"duplicate reference: {c.ref}")
         seen_refs.add(c.ref.upper())
+        comprueba_claves_fuente(c)   # 2026-11-09: antes una clave mal escrita se ignoraba
         if c.type.upper() == "D":
             if c.value is not None:
                 raise InvalidCircuitError(
@@ -426,6 +429,10 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
         if ref_upper in active:
             raise CircularControlError(
                 f"circular current control involving {ref_upper}")
+        leg = transformer_leg(ref_upper, by_ref)
+        if leg is not None:
+            resolved[ref_upper] = ({}, {leg: 1}, Fraction(0))
+            return resolved[ref_upper]
         target = by_ref[ref_upper]
         t = target.type.upper()
         if t in VOLTAGE_BRANCH_TYPES and t != "O":

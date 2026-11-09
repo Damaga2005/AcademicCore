@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from fractions import Fraction
 
+import pytest
+
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits import mna_simbolico as mna
 from academic_core.domain.circuits.units import parse_quantity as q
@@ -259,7 +261,54 @@ def test_el_oraculo_de_la_malla_distingue_una_resistencia_cambiada():
     assert r.texto != f"{z.numerator}/{z.denominator}"
 
 
-def test_por_encima_del_tope_se_declara_y_no_se_aproxima():
-    assert mna.TOPE_MNA == 12
-    r = mna.equivalente_mna(_malla(13), "n1", "0")
-    assert r is not None and r.estado == "LIMIT_EXCEEDED"
+def test_sin_tope_malla_de_13_y_16_incognitas_por_bareiss_da_la_z_exacta():
+    """2026-11-08: antes, más de 12 incógnitas daban LIMIT_EXCEEDED. Por encima de
+    `TOPE_DP`, Bareiss; contra la eliminación gaussiana en Fraction de la prueba."""
+    assert not hasattr(mna, "TOPE_MNA") and mna.TOPE_DP == 12
+    for k in (13, 16):
+        r = mna.equivalente_mna(_malla(k), "n1", "0")
+        assert r is not None and r.estado == "SOLVED", (k, r and r.estado, r and r.texto)
+        assert r.comprobacion.startswith("coincide"), r.comprobacion
+        z = _z_exacta(k, 1)
+        assert r.texto == f"{z.numerator}/{z.denominator}", (k, r.texto, z)
+
+
+def test_bareiss_coincide_con_la_dp_y_la_expansion_ingenua():
+    # Bareiss frente a los dos algoritmos de antes sobre el mismo anillo (Laurent,
+    # con exponentes negativos y símbolos): n = 1…8, 59 semillas
+    for n in range(1, 9):
+        for semilla in range(1, 60):
+            m = _matriz_aleatoria(n, semilla)
+            assert mna._det_bareiss(m) == _det_ingenuo(m), (n, semilla)
+    a, b = mna._mono([("a", 1)]), mna._mono([("b", -1)])
+    s1 = mna._mono([("s", -1)])
+    m = [[{a: Fraction(1)}, {s1: Fraction(2)}, {}],
+         [{}, {b: Fraction(1)}, {a: Fraction(-1)}],
+         [{s1: Fraction(3)}, {}, {b: Fraction(1)}]]
+    assert mna._det_bareiss(m) == _det_ingenuo(m) != {}
+
+
+def test_division_no_exacta_rompe():
+    x = mna._mono([("x", 1)])
+    with pytest.raises(ArithmeticError):
+        mna._divide_exacta({x: Fraction(1), (): Fraction(1)}, {x: Fraction(1)}, ["x"])
+
+
+def test_escalera_rc_de_14_etapas_en_s_por_bareiss_contra_laplace_circuito():
+    """H(s) de 15 incógnitas en `s` (antes LIMIT_EXCEEDED): contra la V(s) de
+    `laplace_circuito` (otro motor: MNA en funciones racionales) en tres `s`.
+    La escalera se alimenta con V1 = 1 V (escalón: V(s) = H(s)/s)."""
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from academic_core.domain.circuits.circuits import simbolico as SIM
+    n = 14
+    c = Circuit("esc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "n0", "-": "0"}))
+    for k in range(1, n + 1):
+        c.add(_r(f"R{k}", f"{k} kohm", f"n{k - 1}", f"n{k}"))
+        c.add(Component(f"C{k}", "C", q(f"{k} uF"), {"1": f"n{k}", "2": "0"}))
+    r = mna.transferencia_mna(c, "n0", f"n{n}", "0", {})
+    assert r is not None and r.estado == "SOLVED", (r and r.estado, r and r.texto)
+    assert r.comprobacion.startswith("coincide"), r.comprobacion
+    v = LC.tension_en_s(c, f"n{n}")
+    for s_ in (Fraction(1, 7), Fraction(3), Fraction(250)):
+        assert SIM.evalua(r.expresion, {"s": s_}) == v.evalua(s_) * s_, s_
