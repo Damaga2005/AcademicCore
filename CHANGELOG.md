@@ -2,7 +2,7 @@
 
 ## 2026-11-09 - Regresión de los cambios del día (L4/L5, `td=`, L14, L2/L4)
 
-- Regresión local completa (593 de los 594 ficheros: todos menos `test_mathlab_ui.py`, en 4 trozos): 17083 pasan, 148 saltadas, 1 xfail, 1 fallo. El fallo era una fuga de precisión de mpmath en `test_circuits_pwl_repite.py` (de la ronda L6), arreglada después.
+- Regresión local completa (593 de los 594 ficheros: todos menos `test_mathlab_ui.py`, en 4 trozos): 17083 pasan, 148 saltadas, 1 xfail, 1 fallo. El fallo era una fuga de precisión de mpmath en `test_circuits_pwl_repite.py` (de la ronda L6), arreglada después; el trozo afectado, repetido con el arreglo: 5116 pasan, 0 fallos.
 - También arreglada la precisión del oráculo de `test_circuits_acoplos_sin_limites.py` (por prueba, no solo al importar). Quedan 14 ficheros con el mismo riesgo.
 - `test_mathlab_ui.py`: violación de segmento intermitente (2 de 5 ejecuciones), causa no investigada. CI no lanzado.
 
