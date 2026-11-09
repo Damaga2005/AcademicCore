@@ -186,3 +186,65 @@ def test_salida_inicial_del_opamp():
         for t in ("0", "0.000001", "0.00001"):
             ref = vf + (-5 - vf) * mp.e ** (-_mp(t) / tau)
             assert abs(_mp(s.evalua(F(t))) - ref) < mp.mpf("1e-30"), t
+
+
+# --- undécima tanda: Rout con saturación y varios O con límites ----------------
+
+def _con_carga(c, rl):
+    c.add(Component("R7", "R", q(rl), {"1": "out", "2": "0"}))
+    return c
+
+
+@pytest.mark.parametrize("vin", ["0.3", "-0.8", "3", "-4"])
+def test_dc_con_rout_y_carga_a_mano(vin):
+    """Con Rout y carga, la interna c es la sujeta; V = k·c, k = Rt/(Rt + Rout),
+    Rt = (Rin + Rf) ‖ RL. Lineal: V = k·A0·v_in/(1 + k·A0·β); saturado: V = k·Vsat."""
+    a0, rout = F(10 ** 5), F(100)
+    rt = 1 / (F(1, 10000) + F(1, 1000))
+    k = rt / (rt + rout)
+    m, s = SO.dc_con_limites(_con_carga(no_inversor(vin), "1 kohm"), a0, vsat=12, rout=rout)
+    v = F(s.solucion.tensiones["out"])
+    lineal = k * a0 * F(vin) / (1 + k * a0 / 10)
+    if abs(lineal) < 12 * k:
+        assert abs(v - lineal) <= F(1, 10 ** 26) * abs(lineal), (vin, v)
+    else:
+        sat = 12 * k * (1 if lineal > 0 else -1)
+        assert abs(v - sat) <= F(1, 10 ** 26), (vin, v, sat)
+        assert abs(v) < 12                                   # satura por debajo de Vsat
+
+
+def dos_seguidores(vin):
+    c = Circuit("dos")
+    c.add(Component("V1", "V", q(f"{vin} V"), {"+": "in", "-": "0"}))
+    c.add(Component("O1", "O", None, {"+": "in", "-": "m", "o": "m"}))
+    c.add(Component("O2", "O", None, {"+": "m", "-": "out", "o": "out"}))
+    c.add(Component("R1", "R", q("10 kohm"), {"1": "out", "2": "0"}))
+    return c
+
+
+def test_dos_opamps_con_saturacion_en_cascada_a_mano():
+    """O1 satura a 12 V en t*; O2 lo sigue. Con el mismo τ en las dos etapas,
+    c₂ = (β/α)·V₁·(1 − e^{−αt}) − β·V₁·t·e^{−αt} hasta t* y después relaja a
+    (β/α)·12, α = (A0 + 1)/(2C), β = A0/(2C)."""
+    a0, g = F(1000), F(10 ** 6)
+    m, s = SO.transitorio_con_limites(dos_seguidores("15"), "O2", F(1, 10 ** 4), a0, g, vsat=12)
+    with mp.workdps(40):
+        cp = _mp(a0) / (2 * _mp(g))
+        al, be = (_mp(a0) + 1) / (2 * cp), _mp(a0) / (2 * cp)
+        v1 = _mp(a0) * 15 / (_mp(a0) + 1)
+        ts = -mp.log(1 - 12 / v1) / al
+
+        def c2(t):
+            if t <= ts:
+                return (be / al) * v1 * (1 - mp.e ** (-al * t)) - be * v1 * t * mp.e ** (-al * t)
+            return (be / al) * 12 + (c2(ts) - (be / al) * 12) * mp.e ** (-al * (t - ts))
+        cortes = [_mp(t.t_ini) for t in s.tramos[1:]]
+        assert len(cortes) == 1 and abs(cortes[0] - ts) < mp.mpf("1e-28") * ts, cortes
+        for t in (ts / 10, ts / 2, ts * mp.mpf("0.999"), ts * mp.mpf("1.001"), 4 * ts,
+                  mp.mpf("0.00009")):
+            got = _mp(s.evalua(F(mp.nstr(t, 45))))
+            assert abs(got - c2(t)) < mp.mpf("1e-28"), (t, got, c2(t))
+        assert c2(mp.mpf("0.00009")) < 12                       # O2 no satura
+    # O1, el mismo transitorio pedido por su salida: satura a 12 en t*
+    m1, s1 = SO.transitorio_con_limites(dos_seguidores("15"), "O1", F(1, 10 ** 4), a0, g, vsat=12)
+    assert s1.evalua(F(5, 10 ** 5)) == 12

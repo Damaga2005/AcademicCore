@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: undécima tanda de límites (L14 Rout con saturación, varios op-amps con límites)
+
+- `con_limites(..., rout=)`; dos op-amps con saturación en cascada en el tiempo, contra la forma cerrada a mano. 4/4 mutaciones.
+- Regresión local de síntesis, op-amp, seguridad, arquitectura y matriz: 189 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: décima tanda de límites (L14 saturación y slew rate del op-amp)
 
 - `sintesis_opamp.con_limites`: macromodelo de un polo con saturación ±Vsat y slew rate (diodos ideales, lineal a trozos); `dc_con_limites` (28 cifras) y `transitorio_con_limites` (50 cifras, no exacto). Contra formas cerradas a mano (DC, escalón saturado, slew rate); 8/8 mutaciones. Defecto de diseño corregido antes del commit: el límite de slew sobre c no limitaba.

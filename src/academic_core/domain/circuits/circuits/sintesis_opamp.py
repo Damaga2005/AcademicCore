@@ -37,7 +37,7 @@ polo con la tensión del polo sujeta a [Vsat−, Vsat+] y la corriente de su C a
 el transitorio con diodos de `transitorio_ondas` en el tiempo, a 50 cifras).
 
 Fuera: la deriva térmica del offset; impedancia de modo común; el ruido; la
-saturación con `polo2`, `rin` o `rout`; la recuperación de saturación (el modelo
+saturación con `polo2` o `rin` (con `rout`, desde la undécima); la recuperación de saturación (el modelo
 sale de ella sin retardo).
 """
 
@@ -386,7 +386,8 @@ class ConLimites:
     comprobaciones: list = field(default_factory=list)
 
 
-def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None) -> ConLimites:
+def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
+                rout=None) -> ConLimites:
     """Cada O como el macromodelo de un polo con **saturación** y **slew rate**
     (décima tanda), lineal a trozos con diodos ideales:
 
@@ -401,6 +402,8 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None) -> Co
       de SR·C y |dv_c/dt| ≤ SR.
 
     Sin ``gbw`` (sin polo) solo cabe la saturación, y en DC: E → R 1 Ω → c sujeto.
+    ``rout`` (Ω, undécima tanda): en serie con la salida, tras el seguidor (la
+    tensión sujeta es la interna: con carga, la salida satura por debajo de Vsat).
     ``vsat_neg`` por defecto −vsat. Todo decimal finito (A0/(2·GBW) incluido)."""
     import re
     from academic_core.domain.circuits.circuit import Circuit, Component
@@ -425,7 +428,11 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None) -> Co
         slew = _fr(slew, "slew")
         if slew <= 0:
             raise EntradaInvalida("slew > 0 (V/s)")
-    for nombre, v in (("vsat", vp), ("vsat_neg", vn), ("A0/(2·GBW)", cap),
+    if rout is not None:
+        rout = _fr(rout, "rout")
+        if rout <= 0:
+            raise EntradaInvalida("rout > 0 (Ω)")
+    for nombre, v in (("vsat", vp), ("vsat_neg", vn), ("A0/(2·GBW)", cap), ("rout", rout),
                       ("SR·C", None if slew is None else slew * cap)):
         if v is not None and not _dec(v)[1]:
             raise EntradaInvalida(f"{nombre} = {v} no es decimal finito")
@@ -453,7 +460,8 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None) -> Co
         mas, menos, sal = comp.pins["+"], comp.pins["-"], comp.pins["o"]
         a, b, c = f"{r}_a", f"{r}_b", f"{r}_c"
         hi, lo, sh, sl, cc = f"{r}_hi", f"{r}_lo", f"{r}_sh", f"{r}_sl", f"{r}_cc"
-        if any(n in nets for n in (a, b, c, hi, lo, sh, sl, cc)):
+        ro = f"{r}_r"
+        if any(n in nets for n in (a, b, c, hi, lo, sh, sl, cc, ro)):
             raise EntradaInvalida(f"los nudos internos de {r} ({a}, …) ya existen en el circuito")
         nuevo.add(Component(nueva("E"), "E", q(a0, uno), {"+": a, "-": "0"},
                             {"cp": mas, "cn": menos}))
@@ -482,8 +490,11 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None) -> Co
                 nuevo.add(Component(d, "D", None, {"A": anodo, "K": catodo}))
                 modelos[d] = ModeloDiodo(d, "IDEAL", Fraction(0))
                 nuevo.add(Component(nueva("V"), "V", q(signo * k, voltio), {"+": nudo_v, "-": cc}))
-        nuevo.add(Component(nueva("E"), "E", q(Fraction(1), uno), {"+": sal, "-": "0"},
+        fin = sal if rout is None else ro
+        nuevo.add(Component(nueva("E"), "E", q(Fraction(1), uno), {"+": fin, "-": "0"},
                             {"cp": c, "cn": "0"}))
+        if rout is not None:
+            nuevo.add(Component(nueva("R"), "R", q(rout, ohm), {"1": ro, "2": sal}))
         salidas[r] = sal
     if not salidas:
         raise EntradaInvalida("el circuito no tiene op-amps (O)")
@@ -491,20 +502,21 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None) -> Co
     notas = [f"macromodelo con límites de {len(salidas)} O: A0 = {a0}"
              + (f", GBW = {gbw} rad/s" if gbw is not None else ", sin polo")
              + f", Vsat ∈ [{vn}, {vp}] V" + (f", SR = {slew} V/s" if slew is not None else "")
+             + (f", Rout = {rout} Ω" if rout is not None else "")
              + f"; {len(modelos)} diodos ideales (lineal a trozos)"]
     return ConLimites(nuevo, modelos, polos, salidas, notas)
 
 
-def dc_con_limites(circuito, a0, *, vsat, vsat_neg=None):
+def dc_con_limites(circuito, a0, *, vsat, vsat_neg=None, rout=None):
     """Punto de trabajo DC con saturación (sin polo): `tramos.solve_piecewise` sobre
     `con_limites` (estados comprobados; el resolver DC de CI-1, a 28 cifras)."""
     from academic_core.domain.circuits.circuits.tramos import solve_piecewise
-    m = con_limites(circuito, a0, vsat=vsat, vsat_neg=vsat_neg)
+    m = con_limites(circuito, a0, vsat=vsat, vsat_neg=vsat_neg, rout=rout)
     return m, solve_piecewise(m.circuito, m.modelos)
 
 
 def transitorio_con_limites(circuito, opamp: str, t_fin, a0, gbw, *, vsat, vsat_neg=None,
-                            slew=None, iniciales=None):
+                            slew=None, iniciales=None, rout=None):
     """Transitorio de la salida del O ``opamp`` (= v de la C de su polo) con
     saturación y slew rate, de 0 a ``t_fin``, por el transitorio con diodos general
     (`transitorio_ondas.a_tramos` con los modelos de `con_limites`: estados
@@ -513,7 +525,7 @@ def transitorio_con_limites(circuito, opamp: str, t_fin, a0, gbw, *, vsat, vsat_
     de los polos parten de 0 salvo que se den por ``"O1"`` (la salida inicial)."""
     from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
     from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
-    m = con_limites(circuito, a0, gbw, vsat=vsat, vsat_neg=vsat_neg, slew=slew)
+    m = con_limites(circuito, a0, gbw, vsat=vsat, vsat_neg=vsat_neg, slew=slew, rout=rout)
     o = str(opamp).upper()
     if o not in m.polos:
         raise EntradaInvalida(f"{opamp} no es un O del circuito")
