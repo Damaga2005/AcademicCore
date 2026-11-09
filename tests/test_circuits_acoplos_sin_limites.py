@@ -39,6 +39,15 @@ from academic_core.domain.circuits.units import parse_quantity as q
 mp.mp.dps = 60
 
 
+@pytest.fixture(autouse=True)
+def _cifras():
+    """(2026-11-09) la precisión del oráculo en cada prueba: fijarla solo al importar
+    no basta, otro fichero recogido después la cambia (en una pasada de varios
+    ficheros fallaban 42 pruebas de este a 30 o 40 cifras)."""
+    with mp.workdps(60):
+        yield
+
+
 # ----------------------------------------------------------------- oráculo -- #
 
 def _v(x):
