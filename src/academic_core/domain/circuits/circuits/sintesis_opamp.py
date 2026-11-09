@@ -23,8 +23,11 @@ impedancia nula). Sin `gbw`, solo la ganancia finita: una E de ganancia A0.
 GBW va en **rad/s**: con f_t en Hz, ω_t = 2π·f_t es irracional y no entra exacto
 (se rehúsa un float; quien llama redondea y lo dice).
 
-Fuera: saturación, slew rate, offset, impedancias de entrada/salida finitas,
-segundo polo; el ruido.
+Desde la quinta tanda (2026-11-09): segundo polo (`polo2`), resistencia de
+entrada diferencial (`rin`) y de salida (`rout`).
+
+Fuera: saturación, slew rate y offset (no lineales o de gran señal, no caben en
+H(jω)); impedancia de modo común; el ruido.
 """
 
 from __future__ import annotations
@@ -35,7 +38,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-__all__ = ["EfectoOpamp", "con_opamp_real", "efecto_opamp"]
+__all__ = ["EfectoOpamp", "aplica_opamp", "con_opamp_real", "efecto_opamp"]
 
 
 def _dec(x: Fraction) -> tuple[Decimal, bool]:
@@ -54,12 +57,18 @@ def _fr(x, nombre: str) -> Fraction:
         raise EntradaInvalida(f"{nombre} no es un número: {x!r}") from exc
 
 
-def con_opamp_real(circuito, a0, gbw=None):
-    """Copia de ``circuito`` con cada O cambiado por el macromodelo de un polo.
+def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None):
+    """Copia de ``circuito`` con cada O cambiado por el macromodelo.
 
-    Devuelve ``(circuito, exacto, internos)``; ``exacto`` es False si A0/GBW no es
-    un decimal finito (la C del polo va a 50 cifras); ``internos``, las refs de
-    los elementos del macromodelo (numeradas tras las del circuito)."""
+    Sin `gbw`: ganancia finita A0. Con `gbw` (rad/s): un polo en GBW/A0. Con
+    `polo2` (rad/s, exige `gbw`; quinta tanda): un segundo polo,
+    A(s) = A0/((1 + s·A0/GBW)(1 + s/ω₂)), por otra celda R = 1 Ω, C = 1/ω₂ F y un
+    seguidor. `rin` (Ω): resistencia entre + y −. `rout` (Ω): en serie con la
+    salida.
+
+    Devuelve ``(circuito, exacto, internos)``; ``exacto`` es False si A0/GBW o
+    1/ω₂ no son decimales finitos (la C va a 50 cifras); ``internos``, las refs
+    de los elementos del macromodelo (numeradas tras las del circuito)."""
     import re
     from academic_core.domain.circuits.circuit import Circuit, Component
     from academic_core.domain.circuits.units import Quantity, parse_unit
@@ -69,13 +78,34 @@ def con_opamp_real(circuito, a0, gbw=None):
     g, exacto = _dec(a0)
     if not exacto:
         raise EntradaInvalida(f"A0 = {a0} no es decimal finito")
-    cp = None
+    celdas = []                         # capacidad de cada polo (Decimal)
     if gbw is not None:
         gbw = _fr(gbw, "GBW")
         if gbw <= 0:
             raise EntradaInvalida("GBW > 0 (rad/s)")
-        cp, exacto = _dec(a0 / gbw)
-    uno = parse_unit("1")
+        cp, ex = _dec(a0 / gbw)
+        exacto = exacto and ex
+        celdas.append(cp)
+    if polo2 is not None:
+        if gbw is None:
+            raise EntradaInvalida("el segundo polo exige GBW (el primero)")
+        polo2 = _fr(polo2, "polo2")
+        if polo2 <= 0:
+            raise EntradaInvalida("polo2 > 0 (rad/s)")
+        c2, ex = _dec(1 / polo2)
+        exacto = exacto and ex
+        celdas.append(c2)
+    resis = {}
+    for nombre, v in (("rin", rin), ("rout", rout)):
+        if v is not None:
+            v = _fr(v, nombre)
+            if v <= 0:
+                raise EntradaInvalida(f"{nombre} > 0 (Ω)")
+            d, ex = _dec(v)
+            if not ex:
+                raise EntradaInvalida(f"{nombre} = {v} no es decimal finito")
+            resis[nombre] = d
+    uno, ohm = parse_unit("1"), parse_unit("ohm")
     nuevo = Circuit(circuito.name)
     nets = {n for comp in circuito.components for n in comp.pins.values()}
     hay, internos = False, set()
@@ -96,24 +126,45 @@ def con_opamp_real(circuito, a0, gbw=None):
         hay = True
         mas, menos, sal = comp.pins["+"], comp.pins["-"], comp.pins["o"]
         ref = comp.ref.upper()
-        if cp is None:
-            nuevo.add(Component(ref_nueva("E"), "E", Quantity(g, uno), {"+": sal, "-": "0"},
-                                {"cp": mas, "cn": menos}))
-            continue
-        a, b = f"{ref}_a", f"{ref}_p"
-        if a in nets or b in nets:
-            raise EntradaInvalida(f"los nudos internos {a}/{b} ya existen en el circuito")
-        nuevo.add(Component(ref_nueva("E"), "E", Quantity(g, uno), {"+": a, "-": "0"},
+        nudos = [f"{ref}_{x}" for x in ("a", "p", "q", "p2", "r")]
+        if any(n in nets for n in nudos):
+            raise EntradaInvalida(f"los nudos internos {'/'.join(nudos)} ya existen en el circuito")
+        if "rin" in resis:
+            nuevo.add(Component(ref_nueva("R"), "R", Quantity(resis["rin"], ohm),
+                                {"1": mas, "2": menos}))
+        final = f"{ref}_r" if "rout" in resis else sal
+        # E de ganancia A0 a la primera celda (o al final si no hay polos)
+        cur = f"{ref}_a" if celdas else final
+        nuevo.add(Component(ref_nueva("E"), "E", Quantity(g, uno), {"+": cur, "-": "0"},
                             {"cp": mas, "cn": menos}))
-        nuevo.add(Component(ref_nueva("R"), "R", Quantity(Decimal(1), parse_unit("ohm")),
-                            {"1": a, "2": b}))
-        nuevo.add(Component(ref_nueva("C"), "C", Quantity(cp, parse_unit("F")), {"1": b, "2": "0"}))
-        nuevo.add(Component(ref_nueva("E"), "E", Quantity(Decimal(1), uno), {"+": sal, "-": "0"},
-                            {"cp": b, "cn": "0"}))
+        for k, cap in enumerate(celdas):
+            p = f"{ref}_p" if k == 0 else f"{ref}_p2"
+            nuevo.add(Component(ref_nueva("R"), "R", Quantity(Decimal(1), ohm), {"1": cur, "2": p}))
+            nuevo.add(Component(ref_nueva("C"), "C", Quantity(cap, parse_unit("F")),
+                                {"1": p, "2": "0"}))
+            cur = final if k == len(celdas) - 1 else f"{ref}_q"
+            nuevo.add(Component(ref_nueva("E"), "E", Quantity(Decimal(1), uno),
+                                {"+": cur, "-": "0"}, {"cp": p, "cn": "0"}))
+        if "rout" in resis:
+            nuevo.add(Component(ref_nueva("R"), "R", Quantity(resis["rout"], ohm),
+                                {"1": final, "2": sal}))
     if not hay:
         raise EntradaInvalida("el circuito no tiene op-amps (O)")
     nuevo.nets.update(circuito.nets)
     return nuevo, exacto, internos
+
+
+def aplica_opamp(circuito, opamp):
+    """``opamp``: ``(A0, GBW)`` o un dict con las claves de `con_opamp_real`
+    (``a0``, ``gbw``, ``polo2``, ``rin``, ``rout``)."""
+    if isinstance(opamp, dict):
+        extra = set(opamp) - {"a0", "gbw", "polo2", "rin", "rout"}
+        if extra or "a0" not in opamp:
+            raise EntradaInvalida(f"op-amp: claves {sorted(opamp)}; hace falta a0 "
+                                  "y solo gbw, polo2, rin, rout")
+        o = dict(opamp)
+        return con_opamp_real(circuito, o.pop("a0"), o.pop("gbw", None), **o)
+    return con_opamp_real(circuito, *opamp)
 
 
 @dataclass
@@ -131,13 +182,14 @@ class EfectoOpamp:
         return max(abs(d) for d in self.desvio_db)
 
 
-def efecto_opamp(circuito, salida: str, a0, gbw, frecuencias) -> EfectoOpamp:
+def efecto_opamp(circuito, salida: str, a0, gbw, frecuencias, **extra) -> EfectoOpamp:
+    """``extra``: ``polo2``, ``rin``, ``rout`` de `con_opamp_real`."""
     from academic_core.domain.circuits.circuits import sintesis_tolerancias as ST
     from academic_core.domain.circuits.circuits.contrato import con_precision
     ws = tuple(Fraction(w) for w in frecuencias)
     if not ws or any(w <= 0 for w in ws):
         raise EntradaInvalida("hace falta al menos una ω > 0")
-    real_c, exacto, _ = con_opamp_real(circuito, a0, gbw)
+    real_c, exacto, _ = con_opamp_real(circuito, a0, gbw, **extra)
     ideal = ST._h_en(circuito, salida, {}, ws)
     real = ST._h_en(real_c, salida, {}, ws)
     dbs, fases = [], []
@@ -148,7 +200,8 @@ def efecto_opamp(circuito, salida: str, a0, gbw, frecuencias) -> EfectoOpamp:
         with con_precision():
             dbs.append(+(ST._db(hr) - ST._db(hi)))
             fases.append(_atan2(q.im, q.re))
-    notas = [f"macromodelo de un polo (A0 = {a0}, GBW = {gbw} rad/s); H real "
+    otros = "".join(f", {k} = {v}" for k, v in extra.items() if v is not None)
+    notas = [f"macromodelo (A0 = {a0}, GBW = {gbw} rad/s{otros}); H real "
              f"{'exacta' if exacto else 'con la C del polo a 50 cifras'} en {len(ws)} ω"]
     return EfectoOpamp(ws, ideal, real, tuple(dbs), tuple(fases), exacto, notas)
 

@@ -64,7 +64,8 @@ from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 __all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
            "equivalente_acoplado", "solve_dc_acoplada", "solve_rps_acoplada",
            "solve_transient_acoplado", "TransitorioNumericoAcoplado",
-           "solve_rps_acoplada_multi", "solve_transitorio_acoplado"]
+           "solve_rps_acoplada_multi", "solve_transitorio_acoplado",
+           "resolver_laplace_acoplado"]
 
 _TIPOS = frozenset({"R", "L", "C", "V", "I"})
 _TOL = Decimal("1e-30")
@@ -747,3 +748,48 @@ def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=Non
     # diodos, los cambios de estado no se veían)
     sols = {m: resuelve(nuevos, m, est, traza) for m, c in coef.items() if c != 0}
     return SolucionAcoplada(r, coef, sols)
+
+
+def resolver_laplace_acoplado(circuito: Circuit, nodo: str, mutuas, condiciones=None,
+                              escalon: bool = True, traza=None, numerico: bool = False):
+    """L7 (2026-11-09, quinta tanda): el circuito transformado de Laplace **con
+    bobinas acopladas** (antes `resolver_laplace` no tenía camino para las K).
+
+    Las acopladas se sustituyen por el equivalente por modos (L = Λ·D·Λᵀ exacta:
+    una bobina por modo y transformadores ideales, que el transformado ya
+    estampa) y la red resultante va a `laplace_circuito.resolver_laplace`. Las
+    condiciones iniciales de las bobinas acopladas (corriente del pin 1 al 2 en
+    0⁻; las que no se dan valen 0, como en `resolver_laplace`) pasan a los modos
+    por m = Λᵀ·i. Con |k| = 1 hay modos nulos: la parte de i en ese modo no
+    almacena energía y no entra (lo dice la traza).
+
+    Exacto si Λ y D son decimales finitos; si no, las L de modo van a 50 cifras y
+    el informe lleva ``exacto = False`` y lo dice en `comprobacion`. El sello es el
+    de `resolver_laplace` **sobre el equivalente** (MNA en s real del mismo
+    equivalente): no es independiente del equivalente; el oráculo independiente
+    está en las pruebas (mallas con M en s resueltas aparte)."""
+    import dataclasses
+    from academic_core.domain.circuits.circuits import laplace_circuito as LC
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    traza = Traza() if traza is None else traza
+    mutuas = list(mutuas)
+    eq = equivalente_acoplado(circuito, mutuas)
+    if nodo in eq.internos:
+        raise EntradaInvalida(f"{nodo!r} es un nudo interno del equivalente por modos")
+    conds = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
+    dadas = {b: conds.pop(b) for b in eq.bobinas if b in conds}
+    choque = set(conds) & (set(eq.modos.values()) | set(eq.amperimetros.values()))
+    if choque:
+        raise EntradaInvalida(f"condiciones para refs internas del equivalente: {sorted(choque)}")
+    conds.update({r: v for r, v in eq.corrientes_de_modo(dadas).items() if v != 0})
+    nulos = len(eq.bobinas) - len(eq.modos)
+    traza.anade("ASSUME", "LAPLACE", f"acoplos entre {', '.join(eq.bobinas)}",
+                despues=f"{len(eq.modos)} modo(s)" + (f", {nulos} nulo(s) (|k| = 1)" if nulos else ""),
+                sustitucion="m = Λᵀ·i(0⁻)" if dadas else "bobinas acopladas en reposo",
+                motivo="L = Λ·D·Λᵀ exacta: una bobina por modo y transformadores ideales")
+    inf = LC.resolver_laplace(eq.circuito, nodo, conds, escalon, traza, numerico)
+    if not eq.exacto:
+        nota = "equivalente por modos con Λ o D no decimales: L de modo a 50 cifras (no exacto)"
+        inf = dataclasses.replace(inf, exacto=False,
+                                  comprobacion="; ".join(x for x in (inf.comprobacion, nota) if x))
+    return inf

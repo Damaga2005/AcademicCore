@@ -230,3 +230,88 @@ def test_monte_carlo_conteos_exactos_a_mano():
     # |ΔdB| ≤ 3 en las dos ω: muestras 0, 2 y 3 (la 1 tiene 5 en la segunda)
     assert mc.rendimiento(3) == (F(3, 4), F(3, 4) - F(1, 10), F(3, 4) + F(1, 10))
     assert mc.rendimiento(10)[0] == 1 and mc.rendimiento(10)[2] == 1
+
+
+# --- quinta tanda (2026-11-09): Monte Carlo con normal truncada --------------
+# Oráculo: P(ΔdB ≤ d) = ∫ f_R(a)·P(c ≥ lim(a)) da con f_R la densidad de la normal
+# truncada a ±t (σ = t/3) y P la CDF de la misma, por mp.quad (independiente del
+# muestreo y del MNA).
+
+def _p_db_menor_normal(d, x, tr, tc):
+    with mp.workdps(30):
+        ud2 = ((1 + x ** 2) / mp.power(10, d / 10) - 1) / x ** 2
+        if ud2 <= 0:
+            return mp.mpf(1)
+        ud = mp.sqrt(ud2)
+        z3 = mp.ncdf(3) - mp.ncdf(-3)
+
+        def dens(a, t):
+            s = t / 3
+            return mp.npdf(a / s) / s / z3
+
+        def cola(c, t):                        # P(u_C ≥ c), u_C en [−t, t]
+            if c <= -t:
+                return mp.mpf(1)
+            if c >= t:
+                return mp.mpf(0)
+            return (mp.ncdf(3) - mp.ncdf(c / (t / 3))) / z3
+        return mp.quad(lambda a: dens(a, tr) * cola(ud / (1 + a) - 1, tc), [-tr, 0, tr])
+
+
+def test_monte_carlo_normal_contra_la_cdf_exacta():
+    tol = {"R": F(1, 20), "C": F(1, 10)}
+    ws = (F(1000), F(5000))
+    mc = ST.monte_carlo_tolerancias(rc(), "out", tol, ws, n=1500, semilla=11,
+                                    alfa=F(1, 10 ** 6), distribucion="normal")
+    eps = mp.mpf(str(mc.epsilon))
+    peor = mp.mpf(0)
+    for i, w in enumerate(ws):
+        x = mp.mpf(w.numerator) / w.denominator / 1000
+        for p in (F(1, 10), F(1, 4), F(1, 2), F(3, 4), F(9, 10)):
+            d = mc.cuantil(i, p)
+            for dd in (d, d - Decimal("1e-3"), d + Decimal("1e-3")):
+                real = _p_db_menor_normal(mp.mpf(str(dd)), x, mp.mpf("0.05"), mp.mpf("0.1"))
+                emp = mp.mpf(mc.cdf(i, dd).numerator) / mc.cdf(i, dd).denominator
+                peor = max(peor, abs(emp - real))
+                # banda + redondeo a la rejilla (medio paso de 10⁻⁶·t: densidad ≤ 1/(σ·√(2π)))
+                assert abs(emp - real) <= eps + mp.mpf("1e-5"), (w, dd, emp, real)
+    assert peor < eps / 2
+    assert any("normales truncadas" in n for n in mc.comprobaciones)
+    # discrimina: la CDF de la normal está lejos de la uniforme en las colas
+    uni = _p_db_menor(mp.mpf(str(mc.cuantil(0, F(1, 10)))), mp.mpf(1), mp.mpf("0.05"),
+                      mp.mpf("0.1"))
+    assert abs(uni - mp.mpf("0.1")) > 2 * eps
+
+
+def test_monte_carlo_normal_mas_concentrada_y_entradas():
+    tol = {"R": F(1, 20), "C": F(1, 10)}
+    u = ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=400, semilla=5)
+    g = ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=400, semilla=5, distribucion="normal")
+    t = ST.sensibilidad_tolerancias(rc(), "out", tol, WS, exhaustivo=True)
+    for i in range(len(WS)):
+        # truncada a ±t: dentro de las esquinas; y más estrecha que la uniforme
+        assert t.baja_db[i] <= min(g.muestras_db[i]) and max(g.muestras_db[i]) <= t.sube_db[i]
+        rango = lambda m: max(m.muestras_db[i]) - min(m.muestras_db[i])   # noqa: E731
+        assert rango(g) < rango(u)
+    with pytest.raises(EntradaInvalida, match="distribución"):
+        ST.monte_carlo_tolerancias(rc(), "out", tol, WS, n=5, semilla=1, distribucion="beta")
+
+
+def test_monte_carlo_normal_truncada_en_tres_sigma():
+    """Con n = 3000 y solo R con tolerancia: ninguna muestra pasa de ±t (truncada) y
+    alguna pasa de ±0,7·t (= 2,1σ; P(Z > 2,1) ≈ 1,8 % por cola, la probabilidad
+    de que ninguna de 3000 lo haga en una cola es < 10⁻²³; truncar a ±2σ no pasaría).
+    ΔdB es monótono en R: se compara con el ΔdB exacto en R·(1 ± t) y R·(1 ± 0,7·t)."""
+    t = F(1, 20)
+    w = (F(1000),)
+    mc = ST.monte_carlo_tolerancias(rc(), "out", {"R": t}, w, n=3000, semilla=2,
+                                    distribucion="normal")
+    r0 = next(F(Decimal(c.value.to_base())) for c in rc().components if c.ref == "R1")
+    (h0,) = ST._h_en(rc(), "out", {}, w)
+
+    def db(f):
+        (h,) = ST._h_en(rc(), "out", {"R1": r0 * (1 + f)}, w)
+        return ST._db(h) - ST._db(h0)
+    m = mc.muestras_db[0]
+    assert db(t) <= min(m) and max(m) <= db(-t)
+    assert min(m) < db(7 * t / 10) and max(m) > db(-7 * t / 10)     # 2,1σ

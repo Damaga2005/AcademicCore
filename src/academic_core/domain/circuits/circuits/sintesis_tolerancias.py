@@ -27,7 +27,8 @@ H(jω) si cada componente cae en `x·(1 ± t)` (su tolerancia de fabricación).
   el rendimiento (fracción que cumple una especificación en todas las ω) a ≤ ε
   (Hoeffding, misma ε). No es una cota determinista.
 
-Op-amps reales: `opamp=(A0, GBW)` (macromodelo de un polo de `sintesis_opamp`).
+Op-amps reales: `opamp=(A0, GBW)` o un dict con `a0`, `gbw`, `polo2`, `rin`, `rout`
+(macromodelo de `sintesis_opamp`).
 Fuera: tolerancias de las ganancias; saturación del op-amp; distribuciones que no
 sean la uniforme (normal truncada, etc.).
 """
@@ -165,11 +166,13 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
     de `sintesis_opamp` (sus R y C internas no llevan tolerancia)."""
     notas_op, internos = [], set()
     if opamp is not None:
-        from academic_core.domain.circuits.circuits.sintesis_opamp import con_opamp_real
-        a0, gbw = opamp
-        circuito, ex, internos = con_opamp_real(circuito, a0, gbw)
-        notas_op.append(f"op-amps reales (A0 = {a0}, GBW = {gbw} rad/s), macromodelo de un polo"
-                        + ("" if ex else "; la C del polo a 50 cifras"))
+        from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
+        circuito, ex, internos = aplica_opamp(circuito, opamp)
+        datos = (opamp if isinstance(opamp, dict)
+                 else dict(zip(("a0", "gbw"), opamp)))
+        notas_op.append("op-amps reales (" + ", ".join(f"{k} = {v}" for k, v in datos.items())
+                        + "), macromodelo de `sintesis_opamp`"
+                        + ("" if ex else "; la C de algún polo a 50 cifras"))
     ws = tuple(Fraction(w) for w in frecuencias)
     if not ws or any(w <= 0 for w in ws):
         raise EntradaInvalida("hace falta al menos una ω > 0")
@@ -271,9 +274,15 @@ class MonteCarlo:
 
 
 def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencias, n: int,
-                            semilla: int, alfa=Fraction(1, 1000), opamp=None) -> MonteCarlo:
-    """``n`` muestras uniformes de cada R, C o L con tolerancia (como en
-    `sensibilidad_tolerancias`); H exacta por muestra. ``alfa``: nivel de la banda."""
+                            semilla: int, alfa=Fraction(1, 1000), opamp=None,
+                            distribucion: str = "uniforme") -> MonteCarlo:
+    """``n`` muestras de cada R, C o L con tolerancia (como en
+    `sensibilidad_tolerancias`); H exacta por muestra. ``alfa``: nivel de la banda.
+
+    ``distribucion``: ``"uniforme"`` en [−t, t] o (quinta tanda) ``"normal"``
+    truncada a ±t con σ = t/3 (`random.gauss` con rechazo fuera de ±3σ). En las dos,
+    la desviación relativa va en una rejilla de 10⁻⁶·t (la normal se redondea a
+    ella). La banda DKW/Hoeffding vale para cualquier distribución de muestreo."""
     import random
     from academic_core.domain.circuits.circuits.contrato import con_precision
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
@@ -283,11 +292,13 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
     alfa = Fraction(alfa)
     if not (0 < alfa < 1):
         raise EntradaInvalida("α en (0, 1)")
+    if distribucion not in ("uniforme", "normal"):
+        raise EntradaInvalida(f"distribución {distribucion!r}: «uniforme» o «normal»")
     base = sensibilidad_tolerancias(circuito, salida, tolerancias, frecuencias, opamp=opamp)
     ws, nominal = base.frecuencias, base.nominal
     if opamp is not None:
-        from academic_core.domain.circuits.circuits.sintesis_opamp import con_opamp_real
-        circuito, _ex, _int = con_opamp_real(circuito, *opamp)
+        from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
+        circuito, _ex, _int = aplica_opamp(circuito, opamp)
     comps = {}
     for comp in circuito.components:
         if comp.ref in base.sensibilidades:
@@ -299,8 +310,16 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
     with con_precision():
         h0 = [_db(h) for h in nominal]
     filas = [[] for _ in ws]
+
+    def paso() -> int:
+        if distribucion == "uniforme":
+            return rng.randrange(2 * K + 1) - K
+        while True:                                   # normal truncada a ±3σ
+            z = rng.gauss(0.0, 1.0)
+            if -3.0 <= z <= 3.0:
+                return round(z * K / 3)
     for _ in range(n):
-        vals = {r: x * (1 + t * Fraction(rng.randrange(2 * K + 1) - K, K))
+        vals = {r: x * (1 + t * Fraction(paso(), K))
                 for r, (x, t) in sorted(comps.items())}
         hs = _h_en(circuito, salida, vals, ws)
         with con_precision():
@@ -309,7 +328,8 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
     with con_precision():
         a = Decimal(alfa.numerator) / Decimal(alfa.denominator)
         eps = +((2 / a).ln() / (2 * n)).sqrt()
-    notas = [f"Monte Carlo: {n} muestras uniformes (rejilla 10⁻⁶ de la tolerancia, semilla "
+    forma = "uniformes" if distribucion == "uniforme" else "normales truncadas a ±3σ (σ = t/3)"
+    notas = [f"Monte Carlo: {n} muestras {forma} (rejilla 10⁻⁶ de la tolerancia, semilla "
              f"{semilla}) de {len(comps)} componentes; H exacta por muestra",
              f"estadístico, no una cota: con probabilidad ≥ 1 − {alfa}, CDF y rendimiento a "
              f"≤ ε = {eps:.6g} de los empíricos (DKW-Massart, Hoeffding)"]

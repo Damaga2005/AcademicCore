@@ -150,3 +150,86 @@ def test_a0_entre_gbw_no_decimal_va_redondeado_y_se_dice():
     assert not exacto
     e = SO.efecto_opamp(seguidor(), "out", F(10), F(3), WS)
     assert not e.exacto and "50 cifras" in e.comprobaciones[0]
+
+
+# --- quinta tanda (2026-11-09): segundo polo, Rin y Rout ---------------------
+
+def _a2(s: RC, a0, gbw, p2) -> RC:
+    a = _a(s, a0, gbw)
+    return a if p2 is None else a / (UNO + s / _r(p2))
+
+
+@pytest.mark.parametrize("a0,gbw,p2,rin,rout", [
+    (F(10 ** 5), F(2 * 10 ** 6), F(10 ** 7), None, None),
+    (F(1000), F(10 ** 4), F(5 * 10 ** 4), F(10 ** 4), F(75)),
+    (F(200), None, None, F(2000), None),
+    (F(500), F(10 ** 5), None, None, F(50)),
+])
+def test_seguidor_con_polo2_rin_rout_a_mano(a0, gbw, p2, rin, rout):
+    """Nudo de salida a mano (carga RL = 1 kΩ, entrada ideal):
+    (A·(v_in − v_o) − v_o)/Rout + (v_in − v_o)/Rin = v_o/RL; sin Rout, v_o = A·(v_in − v_o)."""
+    e = SO.efecto_opamp(seguidor(), "out", a0, gbw, WS, polo2=p2, rin=rin, rout=rout)
+    assert e.exacto
+    rl = _r(1000)
+    for w, h in zip(WS, e.real):
+        a = _a2(RC(F(0), w), a0, gbw, p2)
+        gi = _r(0) if rin is None else UNO / _r(rin)
+        if rout is None:
+            esperado = a / (UNO + a)
+        else:
+            go = UNO / _r(rout)
+            esperado = (a * go + gi) / (a * go + go + gi + UNO / rl)
+        assert h == esperado, w                             # igualdad exacta
+
+
+@pytest.mark.parametrize("p2", [F(10 ** 6), F(3 * 10 ** 5)])
+def test_sallen_key_con_segundo_polo(p2):
+    m = _sk()
+    r1, r2, c1, c2 = (_valor(m, x) for x in ("R1", "R2", "C1", "C2"))
+    a0, gbw = F(10 ** 4), F(10 ** 6)
+    e = SO.efecto_opamp(m.circuito, m.salida, a0, gbw, WS, polo2=p2)
+    e1 = SO.efecto_opamp(m.circuito, m.salida, a0, gbw, WS)
+    for w, h in zip(WS, e.real):
+        s = RC(F(0), w)
+        a = _a2(s, a0, gbw, p2)
+        k = a / (UNO + a)
+        den = ((UNO + s * _r(r2 * c2)) * (_r(1 / r1 + 1 / r2) + s * _r(c1))
+               - _r(1 / r2) - k * s * _r(c1))
+        esperado = k * (_r(1 / r1) / den)
+        if e.exacto:
+            assert h == esperado, w                         # igualdad exacta
+        else:   # 1/ω₂ no decimal: la C va a 50 cifras
+            d = (h - esperado).squared_modulus()
+            assert d < F(1, 10 ** 80) * esperado.squared_modulus(), w
+    assert e.exacto == (p2 == F(10 ** 6))
+    # el segundo polo cambia H en cada ω (no se ignora)
+    assert all(a != b for a, b in zip(e.real, e1.real))
+
+
+def test_opamp_dict_en_tolerancias_y_entradas_invalidas():
+    m = _sk()
+    tol = {"R": F(1, 100), "C": F(1, 20)}
+    op = {"a0": F(100), "gbw": F(10 ** 5), "polo2": F(10 ** 6), "rin": F(10 ** 6), "rout": F(50)}
+    t = ST.sensibilidad_tolerancias(m.circuito, m.salida, tol, WS, opamp=op)
+    assert set(t.sensibilidades) == {"R1", "R2", "C1", "C2"}
+    circ, ex, internos = SO.aplica_opamp(m.circuito, op)
+    assert ex and len(internos) == 2 + 3 + 3 + 1         # Rin, E, 2×(R, C, E), Rout
+    assert any("polo2" in n for n in t.comprobaciones)
+    (h,) = ST._h_en(circ, m.salida, {}, (F(1000),))
+    assert t.nominal[1] == h
+    with pytest.raises(EntradaInvalida, match="exige GBW"):
+        SO.con_opamp_real(seguidor(), F(10), None, polo2=F(5))
+    with pytest.raises(EntradaInvalida, match="polo2 > 0"):
+        SO.con_opamp_real(seguidor(), F(10), F(100), polo2=F(0))
+    with pytest.raises(EntradaInvalida, match="rin > 0"):
+        SO.con_opamp_real(seguidor(), F(10), None, rin=F(-1))
+    with pytest.raises(EntradaInvalida, match="rout > 0"):
+        SO.con_opamp_real(seguidor(), F(10), None, rout=F(0))      # frontera
+    with pytest.raises(EntradaInvalida, match="rout = 1/3"):
+        SO.con_opamp_real(seguidor(), F(10), None, rout=F(1, 3))
+    with pytest.raises(EntradaInvalida, match="float"):
+        SO.con_opamp_real(seguidor(), F(10), None, rout=50.0)
+    with pytest.raises(EntradaInvalida, match="claves"):
+        SO.aplica_opamp(seguidor(), {"a0": F(10), "slew": F(1)})
+    c, ex, _ = SO.con_opamp_real(seguidor(), F(10), F(100), polo2=F(3))
+    assert not ex                                         # 1/3 F no es decimal finito
