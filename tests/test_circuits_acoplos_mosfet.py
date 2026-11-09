@@ -248,3 +248,84 @@ def test_transitorio_con_acoplo_y_lambda_contra_radau(dispositivo):
     assert np.min(np.abs(i1 - k(ts)) / k(ts)) > 0.2
     # sigue en saturación
     assert vd.min() > 2.5
+
+
+# λ ≠ 0 en **tríodo** con acoplos: RD = 5 kΩ (MOSFET) o 15 kΩ (JFET) entre L1 y el
+# drenador baja v_DS por debajo de v_ov (MOSFET, ≈ 0,7 V < 1,5 V) o de v_GS + Vp
+# (JFET, ≈ 0,5 V < 0,875 V). i_D(v_DS) es creciente en tríodo, así que v_DS sale de
+# i1 por `brentq` en cada evaluación de la EDO
+#   L1·i1' + M·i2' = V_DD − RD·i1 − v_DS(i1, t),   M·i1' + L2·i2' = −R·i2,
+# integrada con Radau; estado inicial: el punto de trabajo con L1 en corto.
+
+def _con_rd(c, rd):
+    c2 = Circuit(c.name + "_rd")
+    for comp in c.components:
+        if comp.ref == "L1":
+            comp = Component("L1", "L", comp.value, {"1": "vdd", "2": "x"})
+            c2.add(comp)
+            c2.add(Component("R9", "R", q(f"{rd} ohm"), {"1": "x", "2": "d"}))
+            continue
+        c2.add(comp)
+    return c2
+
+
+@pytest.mark.parametrize("dispositivo", ["M", "J"])
+def test_transitorio_con_acoplo_y_lambda_en_triodo_contra_radau(dispositivo):
+    np = pytest.importorskip("numpy")
+    integ = pytest.importorskip("scipy.integrate")
+    opt = pytest.importorskip("scipy.optimize")
+    from academic_core.domain.circuits.mna.transient import TransientConfig
+    lam, om = 0.02, 2 * np.pi * 1000
+    if dispositivo == "M":
+        onda = {"type": "sine", "vo": q("3 V"), "va": q("0.5 V"), "freq": D(1000), "td": D(0)}
+        rd = 5000.0
+        c = _con_rd(_con_lambda(red({"wave": onda}), "0.02"), 5000)
+
+        def borde(t):                                       # v_ov
+            return 2 + 0.5 * np.sin(om * t)
+
+        def i_d(vds, t):
+            v = borde(t)
+            return 2e-3 * (v * vds - vds * vds / 2) * (1 + lam * vds)
+    else:
+        onda = {"type": "sine", "vo": q("-1 V"), "va": q("0.25 V"), "freq": D(1000), "td": D(0)}
+        rd = 15000.0
+        c = _con_rd(_con_lambda(red_jfet({"wave": onda}), "0.02"), 15000)
+
+        def borde(t):                                       # v_GS + Vp
+            return 1 + 0.25 * np.sin(om * t)
+
+        def i_d(vds, t):
+            a, b = borde(t) / 2, vds / 2
+            return 4e-3 * (2 * a * b - b * b) * (1 + lam * vds)
+    cfg = TransientConfig(method="TR", tstop=D("0.0001"), h_init=D("1e-8"), h_min=D("1e-14"),
+                          h_max=D("2e-6"), reltol=D("1e-6"), abstol=D("1e-10"))
+    s = A.solve_transient_acoplado(c, MUT, cfg)
+    l1, l2, m, r, vdd = 1e-3, 1e-2, 2e-3, 1e3, 12.0
+    det = l1 * l2 - m * m
+
+    def vds_de(i1, t):
+        return opt.brentq(lambda v: i_d(v, t) - i1, 0.0, borde(t), xtol=1e-15, rtol=1e-14)
+
+    def f(t, y):
+        i1, i2 = y
+        e = vdd - rd * i1 - vds_de(i1, t)
+        return [(l2 * e + m * r * i2) / det, (-l1 * r * i2 - m * e) / det]
+    v0 = opt.brentq(lambda v: i_d(v, 0.0) - (vdd - v) / rd, 0.0, borde(0.0), xtol=1e-15)
+    ts = np.array([float(t) for t in s.tiempos])
+    ref = integ.solve_ivp(f, (0.0, ts[-1]), [(vdd - v0) / rd, 0.0], method="Radau",
+                          rtol=1e-11, atol=1e-15, t_eval=ts)
+    assert ref.success
+    i1 = np.array([float(x) for x in s.corriente("L1")])
+    vo = np.array([float(x) for x in s.tension("o")])
+    vd = np.array([float(x) for x in s.tension("d")])
+    vd_ref = np.array([vds_de(a, t) for a, t in zip(ref.y[0], ts)])
+    pico = np.max(np.abs(vo))
+    assert np.max(np.abs(i1 - ref.y[0])) < 1e-9
+    assert np.max(np.abs(vo + r * ref.y[1])) < 3e-6 * pico
+    assert np.max(np.abs(vd - vd_ref)) < 1e-5
+    assert np.all(vd < np.array([borde(t) for t in ts]))       # en tríodo todo el rato
+    # λ cuenta: con λ = 0 el v_DS del mismo i1 sería otro (≈ λ·v_DS relativo en i_D)
+    sin_l = np.array([opt.brentq(lambda v: i_d(v, t) / (1 + lam * v) - a, 0.0, borde(t))
+                      for a, t in zip(ref.y[0], ts)])
+    assert np.min(np.abs(sin_l - vd_ref)) > 1e-4
