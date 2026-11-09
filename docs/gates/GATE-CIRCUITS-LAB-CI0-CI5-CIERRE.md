@@ -1083,6 +1083,14 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Cambio del motor (2026-11-08, L7 y L8): cuadráticas exactas sin tope y controles que antes se rehusaban en Laplace.**
+
+- **L8** (`laplace.py`): `factoriza_completa` separa el denominador entero: libre de cuadrados por Yun, raíces racionales como antes, y **todas** las cuadráticas racionales (repetidas o no, de raíces complejas o reales irracionales), cada una por un candidato redondeado desde las raíces numéricas **y comprobado dividiendo exacto** (un candidato falso no pasa; lo que no se separe así se rehúsa, no se aproxima). Cada bloque `q^m` sale por Taylor exacto en Q(√d) en la raíz y su conjugada: términos `t^p·e^{σt}·(kc·C + ks·S/ω)` con C, S = cos, sin o cosh, sinh y coeficientes racionales. Término nuevo `"modo"` (con `modos_complejos()`); `cruces`, `transitorio_general`, `laplace_circuito` y `respuesta_general` lo leen. `factoriza` conserva su forma antigua y rehúsa lo que no cabe en ella. Sigue fuera: un factor irreducible de grado ≥ 3 (va a L9), ω irracional.
+- **L7** (`laplace_circuito.normaliza_controles`): razón 0 de un T; H/F controlada por `T1:1`/`T1:2` (amperímetro de 0 V intercalado); ciclo de F con Π(−β) ≠ 1 → 0 A en el ciclo. Se rehúsa `T1` a secas (ambiguo) y Π(−β) = 1 (indeterminado). Solo en Laplace: DC y AC no cambian.
+- **Pruebas** (`tests/test_circuits_laplace_l7_l8.py`, 27): Talbot de `mpmath` en 12 denominadores sembrados a 10⁻²⁰, formas cerradas a mano, reconstrucción exacta del denominador, recombinación exacta en `s`, exponencial de matriz en la escalera RC (polos reales irracionales), dos tanques LC (cuadrática repetida y dos distintas), divisor reflejado por el T, `cruces.deriva`/`chorro`/`cota` con el término nuevo. Se cambiaron dos pruebas antiguas que esperaban los rechazos de L7 (`test_circuits_ci2_laplace_dependientes.py`).
+- **Mutaciones**: 12, todas atrapadas (signo de ks, sin el 2 de la conjugada, (s − ᾱ) mal, multiplicidad ignorada, cosh por cos, t^p olvidado, modo hiperbólico con signo cambiado, Π(β) por Π(−β), amperímetro al revés, secundario por el pin 1, sin (−1)^p en `s`, derivada sin m·τ^(m−1)).
+- **Regresión**: Regresión: pendiente (segunda pasada en curso).
+
 **Cambio del motor (2026-11-08, L2 y L4): no lineales en fasores, fuentes sin frecuencia y acoplos sin los rechazos de antes.**
 
 - **L2** (`fasores`): D, Q, M y J van por pequeña señal (`_pequena_senal`, sobre

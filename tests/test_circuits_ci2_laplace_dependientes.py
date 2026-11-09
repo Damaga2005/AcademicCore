@@ -19,8 +19,9 @@ También el transformador ideal T (dos patas, como `mna/problem.py`). El dibujo 
 el grafo simbólico en `s` con dependientes se prueban en
 `test_circuits_ci3_laplace_dependientes.py`.
 
-No cubre: una H o F controlada por la corriente de un transformador (se rehúsa,
-como en el motor de DC).
+Desde el 2026-11-08 (L7) la H o F controlada por un devanado de un T entra con
+``T1:1``/``T1:2`` (``T1`` a secas se rehúsa por ambiguo); las pruebas están en
+`test_circuits_laplace_l7_l8.py`. Los motores de DC y AC la siguen rehusando.
 """
 
 from __future__ import annotations
@@ -138,7 +139,13 @@ def test_f_encadenada_y_control_circular():
     lazo.add(comp("R2", "R", "1 kohm", {"1": "b", "2": "0"}))
     lazo.add(Component("F1", "F", q("2"), {"+": "0", "-": "b"}, {"control_ref": "F2"}))
     lazo.add(Component("F2", "F", q("2"), {"+": "0", "-": "b"}, {"control_ref": "F1"}))
-    assert LC.resolver_laplace(lazo, "b").estado == "INVALID_INPUT"
+    # desde el 2026-11-08 (L7): Π(−β) = 4 ≠ 1, así que el ciclo lleva 0 A y V(b)
+    # es la del RC sin las F (el caso indeterminado, Π(−β) = 1, sigue rehusado:
+    # test_circuits_laplace_l7_l8.py)
+    rl = LC.resolver_laplace(lazo, "b")
+    assert rl.estado == "SOLVED" and rl.sello is not None and rl.sello.ok
+    for t in ("0.0001", "0.002"):
+        assert cerca(rl.evalua(F(t)), math.exp(-1000 * float(t))), t
 
 
 def test_transformador_ideal_con_rc_en_el_secundario():
@@ -170,17 +177,21 @@ def test_transformador_ideal_con_bobina_en_el_primario_y_condicion_inicial():
         assert cerca(r.evalua(F(t)), -2 * math.exp(-200 * float(t))), t
 
 
-def test_razon_cero_y_control_por_un_transformador_se_rechazan():
+def test_razon_cero_entra_y_control_por_t_a_secas_se_rechaza():
+    # desde el 2026-11-08 (L7): razón 0 entra (primario abierto, como en DC)
     c = rc(Circuit("t0"))
     c.add(Component("T1", "T", q("0"), {"1": "b", "2": "0", "3": "d", "4": "0"}))
     c.add(comp("R2", "R", "1 kohm", {"1": "d", "2": "0"}))
-    assert LC.resolver_laplace(c, "b").estado == "INVALID_INPUT"
+    r0 = LC.resolver_laplace(c, "b")
+    assert r0.estado == "SOLVED" and cerca(r0.evalua(F("0.001")), 1 - math.exp(-1))
     d = rc(Circuit("tctrl"))
     d.add(Component("T1", "T", q("2"), {"1": "b", "2": "0", "3": "d", "4": "0"}))
     d.add(comp("R2", "R", "1 kohm", {"1": "d", "2": "0"}))
     d.add(Component("F1", "F", q("2"), {"+": "0", "-": "e"}, {"control_ref": "T1"}))
     d.add(comp("R3", "R", "1 kohm", {"1": "e", "2": "0"}))
-    assert LC.resolver_laplace(d, "e").estado == "UNSUPPORTED"
+    # «T1» a secas es ambiguo (dos corrientes): se pide T1:1 o T1:2
+    rd = LC.resolver_laplace(d, "e")
+    assert rd.estado == "INVALID_INPUT" and "T1:1" in rd.motivo
 
 
 def test_transitorio_orden_dos_con_seguidor_entre_etapas_contra_expm():

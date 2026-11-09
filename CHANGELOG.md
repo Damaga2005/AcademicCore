@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-08 - Circuitos CI-2: L7 y L8 sin los rechazos de antes
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L8). Sin CI.
+
+- **L8**: las fracciones parciales exactas admiten cualquier número de cuadráticas, repetidas o con raíces reales irracionales (cosh/sinh), por `factoriza_completa` y Taylor exacto en Q(√d). Sigue fuera un factor irreducible de grado ≥ 3 (va a L9).
+- **L7**: el Laplace del circuito admite razón 0 en un T, H/F controlada por `T1:1`/`T1:2` y ciclos de F con Π(−β) ≠ 1 (corriente 0). Se rehúsa lo ambiguo (`T1` a secas) y lo indeterminado (Π(−β) = 1). DC y AC no cambian.
+- **Pruebas**: Talbot, formas cerradas, exponencial de matriz, recombinación exacta; 12 mutaciones, todas atrapadas.
+- Regresión: pendiente (segunda pasada en curso).
+- **No verificado**: factores irreducibles de grado ≥ 3 en forma exacta, H/F controlada por un T en DC y AC, la UI y la CI.
+
 ## 2026-11-08 - Circuitos CI-2: L2 y L4 sin los rechazos de antes
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L2, L4). Sin CI.
