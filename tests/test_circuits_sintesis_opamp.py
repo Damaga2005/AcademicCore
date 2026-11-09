@@ -13,7 +13,9 @@ Oráculos **a mano** (no usan el MNA del motor), en racionales exactos:
   real sigue siendo exacta (Möbius en cada R, C) y las R y C internas del
   macromodelo no llevan tolerancia.
 
-No cubre: saturación, slew rate, offset, impedancias finitas, segundo polo.
+No cubre: saturación, slew rate, offset. (Impedancias finitas y segundo polo,
+desde la quinta tanda; sensibilidad exacta a A0/GBW/ω₂, sexta; op-amps distintos
+y tolerancias por op-amp, séptima: abajo.)
 """
 
 from __future__ import annotations
@@ -390,3 +392,145 @@ def test_esquina_de_primer_orden_con_a0_y_gbw():
             h = UNO / (UNO + _r(1 / (a0 * (1 + s * t))) + RC(F(0), w / (g * (1 + s * t))))
             with con_precision():
                 assert abs(dato - (ST._db(h) - ST._db(r.nominal[i]))) < Decimal("1e-40")
+
+
+# --- séptima tanda: op-amps distintos y tolerancias por op-amp ----------------
+# Oráculo a mano: dos seguidores en cascada con O1 y O2 de parámetros distintos,
+# H = k1·k2, k_i = A_i/(1 + A_i). Con un parámetro de un solo O, H es de Möbius en
+# él (∂ln H/∂ln p = ∂ln k_i/∂ln p = 1/(1 + A_i)·∂ln A_i/∂ln p). Identidad
+# (regla de la cadena) independiente del ajuste: con O1 = O2, la S del lote es la
+# suma de las dos S por O.
+
+def _k(s, a0, gbw, polo2):
+    a = _r(a0) / ((UNO + s * _r(a0) / _r(gbw)) * (UNO + s / _r(polo2)))
+    return a, a / (UNO + a)
+
+
+def _dla(s, a0, g, p2, clave):
+    u = s * _r(a0) / _r(g)
+    return {"A0": UNO / (UNO + u), "GBW": u / (UNO + u),
+            "POLO2": (s / _r(p2)) / (UNO + s / _r(p2))}[clave]
+
+
+P1 = {"a0": F(300), "gbw": F(10 ** 5), "polo2": F(4 * 10 ** 5)}
+P2 = {"a0": F(150), "gbw": F(5 * 10 ** 4), "polo2": F(10 ** 6)}
+OP_DISTINTOS = {**P1, "por_opamp": {"O2": P2}}
+
+
+def test_por_opamp_dos_seguidores_distintos_a_mano():
+    circ, ex, _ = SO.aplica_opamp(dos_seguidores(), OP_DISTINTOS)
+    assert ex
+    ws = (F(1000), F(30000), F(200000))
+    hs = ST._h_en(circ, "out", {}, ws)
+    for h, w in zip(hs, ws):
+        s = RC(F(0), w)
+        assert h == _k(s, **P1)[1] * _k(s, **P2)[1]                     # exacta
+    # discrimina: sin el O2 propio da otra H
+    igual, _, _ = SO.aplica_opamp(dos_seguidores(), P1)
+    assert ST._h_en(igual, "out", {}, ws) != hs
+    # None quita el valor común en ese O (O2 sin polos: A2 = A0 de O2)
+    sin, _, _ = SO.aplica_opamp(dos_seguidores(), {**P1, "por_opamp": {"O2": {"gbw": None,
+                                                                                "polo2": None}}})
+    s = RC(F(0), ws[0])
+    assert ST._h_en(sin, "out", {}, ws[:1])[0] == _k(s, **P1)[1] * (_r(300) / _r(301))
+
+
+@pytest.mark.parametrize("clave", ["O1:A0", "O2:A0", "O1:GBW", "O2:GBW", "O1:POLO2", "O2:POLO2"])
+def test_sensibilidad_por_opamp_a_mano(clave):
+    ws = (F(1000), F(30000))
+    r = ST.sensibilidad_tolerancias(dos_seguidores(), "out", {clave: F(1, 20)}, ws,
+                                    opamp=OP_DISTINTOS)
+    assert set(r.sensibilidades) == {clave}
+    ref, par = clave.split(":")
+    p = P1 if ref == "O1" else P2
+    for i, w in enumerate(ws):
+        s = RC(F(0), w)
+        a, _ = _k(s, **p)
+        assert r.sensibilidades[clave][i] == (UNO / (UNO + a)) * _dla(s, p["a0"], p["gbw"],
+                                                                     p["polo2"], par), w
+    assert any("por O" in n and "grado 1" in n for n in r.comprobaciones)
+
+
+@pytest.mark.parametrize("par", ["A0", "GBW", "POLO2"])
+def test_la_s_del_lote_es_la_suma_de_las_s_por_opamp(par):
+    ws = (F(1000), F(30000))
+    lote = ST.sensibilidad_tolerancias(dos_seguidores(), "out", {par: F(1, 20)}, ws, opamp=P1)
+    cada = ST.sensibilidad_tolerancias(dos_seguidores(), "out",
+                                       {f"O1:{par}": F(1, 20), f"O2:{par}": F(1, 20)}, ws,
+                                       opamp=P1)
+    for i in range(len(ws)):
+        assert lote.sensibilidades[par][i] == (cada.sensibilidades[f"O1:{par}"][i]
+                                               + cada.sensibilidades[f"O2:{par}"][i])
+        assert cada.sensibilidades[f"O1:{par}"][i] == cada.sensibilidades[f"O2:{par}"][i]
+
+
+def test_peor_caso_por_opamp_contra_las_esquinas_a_mano():
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    t1, t2 = F(1, 10), F(1, 5)
+    ws = (F(1000), F(30000))
+    r = ST.sensibilidad_tolerancias(dos_seguidores(), "out", {"O1:A0": t1, "O2:GBW": t2}, ws,
+                                    opamp=OP_DISTINTOS, exhaustivo=True)
+    for i, w in enumerate(ws):
+        s = RC(F(0), w)
+        dbs = []
+        for s1 in (-1, 1):
+            for s2 in (-1, 1):
+                p1 = {**P1, "a0": P1["a0"] * (1 + s1 * t1)}
+                p2 = {**P2, "gbw": P2["gbw"] * (1 + s2 * t2)}
+                h = _k(s, **p1)[1] * _k(s, **p2)[1]
+                with con_precision():
+                    dbs.append(+(ST._db(h) - ST._db(r.nominal[i])))
+        with con_precision():
+            assert abs(r.sube_db[i] - max(dbs)) < Decimal("1e-40")
+            assert abs(r.baja_db[i] - min(dbs)) < Decimal("1e-40")
+        assert max(dbs) > 0 > min(dbs)
+
+
+def test_monte_carlo_por_opamp_muestra_a_muestra():
+    """Reproduce el muestreo (misma semilla, una u por clave en orden: O1:A0, O2:GBW)
+    y compara cada ΔdB con la H a mano: valores independientes en cada O."""
+    import random
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    t1, t2, K = F(1, 10), F(1, 5), 10 ** 6
+    ws = (F(1000), F(30000))
+    mc = ST.monte_carlo_tolerancias(dos_seguidores(), "out", {"O2:GBW": t2, "O1:A0": t1}, ws,
+                                    n=40, semilla=7, opamp=OP_DISTINTOS)
+    rng = random.Random(7)
+    distintas = 0
+    for j in range(40):
+        u1 = F(rng.randrange(2 * K + 1) - K, K)
+        u2 = F(rng.randrange(2 * K + 1) - K, K)
+        distintas += u1 != u2
+        p1 = {**P1, "a0": P1["a0"] * (1 + t1 * u1)}
+        p2 = {**P2, "gbw": P2["gbw"] * (1 + t2 * u2)}
+        for i, w in enumerate(ws):
+            s = RC(F(0), w)
+            h0 = _k(s, **P1)[1] * _k(s, **P2)[1]
+            h = _k(s, **p1)[1] * _k(s, **p2)[1]
+            with con_precision():
+                assert abs(mc.muestras_db[i][j] - (ST._db(h) - ST._db(h0))) < Decimal("1e-40")
+    assert distintas == 40
+    assert any("O1:A0, O2:GBW" in n for n in mc.comprobaciones)
+
+
+def test_por_opamp_entradas_invalidas():
+    c = dos_seguidores()
+    with pytest.raises(EntradaInvalida, match="O3 no es un O"):
+        ST.sensibilidad_tolerancias(c, "out", {"O3:A0": F(1, 10)}, WS, opamp=P1)
+    with pytest.raises(EntradaInvalida, match="tras «:»"):
+        ST.sensibilidad_tolerancias(c, "out", {"O1:R": F(1, 10)}, WS, opamp=P1)
+    with pytest.raises(EntradaInvalida, match="de lote y por O a la vez"):
+        ST.sensibilidad_tolerancias(c, "out", {"A0": F(1, 10), "O1:A0": F(1, 10)}, WS, opamp=P1)
+    with pytest.raises(EntradaInvalida, match="propio en `por_opamp`"):
+        ST.sensibilidad_tolerancias(c, "out", {"GBW": F(1, 10)}, WS, opamp=OP_DISTINTOS)
+    with pytest.raises(EntradaInvalida, match="O2:GBW sin gbw"):
+        ST.sensibilidad_tolerancias(c, "out", {"O2:GBW": F(1, 10)}, WS,
+                                    opamp={**P1, "por_opamp": {"O2": {"gbw": None, "polo2": None}}})
+    with pytest.raises(EntradaInvalida, match=r"\[0, 1\)"):
+        ST.monte_carlo_tolerancias(c, "out", {"O1:A0": F(1)}, WS, n=2, semilla=1, opamp=P1)
+    with pytest.raises(EntradaInvalida, match="O9 no es un O"):
+        SO.aplica_opamp(c, {**P1, "por_opamp": {"O9": {"a0": F(10)}}})
+    with pytest.raises(EntradaInvalida, match="claves de"):
+        SO.aplica_opamp(c, {**P1, "por_opamp": {"O1": {"zz": F(10)}}})
+    with pytest.raises(EntradaInvalida, match="A0 > 0"):
+        SO.aplica_opamp(c, {**P1, "por_opamp": {"O2": {"a0": F(0)}}})

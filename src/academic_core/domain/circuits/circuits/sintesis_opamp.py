@@ -24,7 +24,8 @@ GBW va en **rad/s**: con f_t en Hz, ω_t = 2π·f_t es irracional y no entra exa
 (se rehúsa un float; quien llama redondea y lo dice).
 
 Desde la quinta tanda (2026-11-09): segundo polo (`polo2`), resistencia de
-entrada diferencial (`rin`) y de salida (`rout`).
+entrada diferencial (`rin`) y de salida (`rout`). Desde la séptima: valores
+distintos en cada O (`por_opamp`).
 
 Fuera: saturación, slew rate y offset (no lineales o de gran señal, no caben en
 H(jω)); impedancia de modo común; el ruido.
@@ -57,21 +58,8 @@ def _fr(x, nombre: str) -> Fraction:
         raise EntradaInvalida(f"{nombre} no es un número: {x!r}") from exc
 
 
-def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None):
-    """Copia de ``circuito`` con cada O cambiado por el macromodelo.
-
-    Sin `gbw`: ganancia finita A0. Con `gbw` (rad/s): un polo en GBW/A0. Con
-    `polo2` (rad/s, exige `gbw`; quinta tanda): un segundo polo,
-    A(s) = A0/((1 + s·A0/GBW)(1 + s/ω₂)), por otra celda R = 1 Ω, C = 1/ω₂ F y un
-    seguidor. `rin` (Ω): resistencia entre + y −. `rout` (Ω): en serie con la
-    salida.
-
-    Devuelve ``(circuito, exacto, internos)``; ``exacto`` es False si A0/GBW o
-    1/ω₂ no son decimales finitos (la C va a 50 cifras); ``internos``, las refs
-    de los elementos del macromodelo (numeradas tras las del circuito)."""
-    import re
-    from academic_core.domain.circuits.circuit import Circuit, Component
-    from academic_core.domain.circuits.units import Quantity, parse_unit
+def _parametros(a0, gbw, polo2, rin, rout):
+    """(ganancia, capacidades de los polos, resistencias, exacto) de un O."""
     a0 = _fr(a0, "A0")
     if a0 <= 0:
         raise EntradaInvalida("A0 > 0")
@@ -105,6 +93,42 @@ def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None):
             if not ex:
                 raise EntradaInvalida(f"{nombre} = {v} no es decimal finito")
             resis[nombre] = d
+    return g, celdas, resis, exacto
+
+
+CLAVES = ("a0", "gbw", "polo2", "rin", "rout")
+
+
+def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None,
+                   por_opamp=None):
+    """Copia de ``circuito`` con cada O cambiado por el macromodelo.
+
+    Sin `gbw`: ganancia finita A0. Con `gbw` (rad/s): un polo en GBW/A0. Con
+    `polo2` (rad/s, exige `gbw`; quinta tanda): un segundo polo,
+    A(s) = A0/((1 + s·A0/GBW)(1 + s/ω₂)), por otra celda R = 1 Ω, C = 1/ω₂ F y un
+    seguidor. `rin` (Ω): resistencia entre + y −. `rout` (Ω): en serie con la
+    salida. `por_opamp` (séptima tanda): ref de un O → dict con algunas de esas
+    claves, que mandan sobre las comunes en ese O (op-amps distintos; `None` quita
+    el valor común, p. ej. ``{"gbw": None}`` deja ese O sin polo).
+
+    Devuelve ``(circuito, exacto, internos)``; ``exacto`` es False si A0/GBW o
+    1/ω₂ no son decimales finitos (la C va a 50 cifras); ``internos``, las refs
+    de los elementos del macromodelo (numeradas tras las del circuito)."""
+    import re
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    comun = dict(zip(CLAVES, (a0, gbw, polo2, rin, rout)))
+    refs_o = {c.ref.upper() for c in circuito.components if c.type.upper() == "O"}
+    por = {}
+    for r, d in (por_opamp or {}).items():
+        if str(r).upper() not in refs_o:
+            raise EntradaInvalida(f"por_opamp: {r} no es un O del circuito")
+        if not isinstance(d, dict) or set(d) - set(CLAVES):
+            raise EntradaInvalida(f"por_opamp[{r}]: un dict con claves de {', '.join(CLAVES)}")
+        por[str(r).upper()] = dict(d)
+    _parametros(**comun)                # los comunes se validan aunque un O los cambie
+    params = {r: _parametros(**{**comun, **por.get(r, {})}) for r in sorted(refs_o)}
+    exacto = all(p[3] for p in params.values())
     uno, ohm = parse_unit("1"), parse_unit("ohm")
     nuevo = Circuit(circuito.name)
     nets = {n for comp in circuito.components for n in comp.pins.values()}
@@ -126,6 +150,7 @@ def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None):
         hay = True
         mas, menos, sal = comp.pins["+"], comp.pins["-"], comp.pins["o"]
         ref = comp.ref.upper()
+        g, celdas, resis, _ = params[ref]
         nudos = [f"{ref}_{x}" for x in ("a", "p", "q", "p2", "r")]
         if any(n in nets for n in nudos):
             raise EntradaInvalida(f"los nudos internos {'/'.join(nudos)} ya existen en el circuito")
@@ -156,12 +181,12 @@ def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None):
 
 def aplica_opamp(circuito, opamp):
     """``opamp``: ``(A0, GBW)`` o un dict con las claves de `con_opamp_real`
-    (``a0``, ``gbw``, ``polo2``, ``rin``, ``rout``)."""
+    (``a0``, ``gbw``, ``polo2``, ``rin``, ``rout``, ``por_opamp``)."""
     if isinstance(opamp, dict):
-        extra = set(opamp) - {"a0", "gbw", "polo2", "rin", "rout"}
+        extra = set(opamp) - {"a0", "gbw", "polo2", "rin", "rout", "por_opamp"}
         if extra or "a0" not in opamp:
             raise EntradaInvalida(f"op-amp: claves {sorted(opamp)}; hace falta a0 "
-                                  "y solo gbw, polo2, rin, rout")
+                                  "y solo gbw, polo2, rin, rout, por_opamp")
         o = dict(opamp)
         return con_opamp_real(circuito, o.pop("a0"), o.pop("gbw", None), **o)
     return con_opamp_real(circuito, *opamp)

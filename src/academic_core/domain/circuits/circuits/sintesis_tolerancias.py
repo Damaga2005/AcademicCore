@@ -31,7 +31,9 @@ Op-amps reales: `opamp=(A0, GBW)` o un dict con `a0`, `gbw`, `polo2`, `rin`, `ro
 (macromodelo de `sintesis_opamp`).
 Desde la quinta y sexta tanda: normal truncada en Monte Carlo y tolerancias de
 A0, GBW y ω₂ del op-amp (mismo valor en todos los O), exactas en la sensibilidad.
-Fuera: tolerancias por op-amp; saturación del op-amp; otras distribuciones.
+Desde la séptima: tolerancias por op-amp (``"O1:A0"``; H es de Möbius en los
+parámetros de un solo O) y op-amps distintos (`por_opamp`).
+Fuera: saturación del op-amp; otras distribuciones; correlación entre O.
 """
 
 from __future__ import annotations
@@ -207,6 +209,77 @@ def _ajusta_mobius(xs, ys):
     return a, b, c, uno
 
 
+_CLAVES_OP = {"A0": "a0", "GBW": "gbw", "POLO2": "polo2"}
+
+
+def _tol_opamp(tolerancias: dict, opamp, circuito):
+    """Separa las tolerancias del op-amp de las de R, C y L.
+
+    Claves: ``"A0"``, ``"GBW"``, ``"POLO2"`` (lote: el mismo valor en todos los O) o
+    ``"O1:A0"`` (séptima tanda: solo ese O). Devuelve ``(resto, tol_op, op_nom)``:
+    ``tol_op`` (ref, clave) → t, con ref ``""`` para el lote; ``op_nom``, los valores
+    nominales en Fraction (``{"comun": {...}, "por": {ref: {...}}}``) o None."""
+    refs_o = {c.ref.upper() for c in circuito.components if c.type.upper() == "O"}
+    tol_op, resto = {}, {}
+    for k, v in tolerancias.items():
+        ref, dos, par = str(k).upper().rpartition(":")
+        if par in _CLAVES_OP:
+            if dos and ref not in refs_o:
+                raise EntradaInvalida(f"tolerancia de {k}: {ref} no es un O del circuito")
+            t = Fraction(v)
+            if not (0 <= t < 1):
+                raise EntradaInvalida("cada tolerancia en [0, 1)")
+            if t:
+                tol_op[(ref, _CLAVES_OP[par])] = t
+        elif dos:
+            raise EntradaInvalida(f"tolerancia {k!r}: tras «:» va A0, GBW o POLO2")
+        else:
+            resto[k] = v
+    if not tol_op:
+        return resto, {}, None
+    if opamp is None:
+        raise EntradaInvalida("tolerancias de A0/GBW/POLO2 sin `opamp=`: no hay op-amp real")
+    op = dict(opamp) if isinstance(opamp, dict) else dict(zip(("a0", "gbw"), opamp))
+    por = {str(r).upper(): dict(d) for r, d in (op.pop("por_opamp", None) or {}).items()}
+    fr = lambda d: {k: (Fraction(v) if v is not None else None) for k, v in d.items()}
+    op_nom = {"comun": fr(op), "por": {r: fr(d) for r, d in por.items()}}
+    for ref, k in tol_op:
+        if not ref:
+            if ("", k) in tol_op and any(r and kk == k for r, kk in tol_op):
+                raise EntradaInvalida(f"tolerancia de {k.upper()} de lote y por O a la vez")
+            if any(k in d for d in por.values()):
+                raise EntradaInvalida(f"tolerancia de lote de {k.upper()} con un {k} propio en "
+                                      f"`por_opamp`: da la tolerancia por O (p. ej. O1:{k.upper()})")
+            if op.get(k) is None:
+                raise EntradaInvalida(f"tolerancia de {k.upper()} sin {k} en `opamp`")
+        elif _nominal_op(op_nom, ref, k) is None:
+            raise EntradaInvalida(f"tolerancia de {ref}:{k.upper()} sin {k} en `opamp` para {ref}")
+    return resto, tol_op, op_nom
+
+
+def _nominal_op(op_nom, ref: str, k: str):
+    d = op_nom["por"].get(ref, {}) if ref else {}
+    return d[k] if k in d else op_nom["comun"].get(k)
+
+
+def _op_con(op_nom, cambios: dict) -> dict:
+    """El dict de `aplica_opamp` con ``cambios`` ((ref, clave) → valor) sobre el nominal."""
+    op = dict(op_nom["comun"])
+    por = {r: dict(d) for r, d in op_nom["por"].items()}
+    for (ref, k), v in cambios.items():
+        if ref:
+            por.setdefault(ref, {})[k] = v
+        else:
+            op[k] = v
+    if por:
+        op["por_opamp"] = por
+    return op
+
+
+def _etiqueta(ref: str, k: str) -> str:
+    return f"{ref}:{k.upper()}" if ref else k.upper()
+
+
 def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuencias,
                              exhaustivo: bool = False, opamp=None) -> Tolerancias:
     """``tolerancias``: tipo (``"R"``, ``"C"``, ``"L"``) o ref → t (Fraction, p. ej.
@@ -222,24 +295,16 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
     decimales de z (z₀·(1 + δ), δ en {0, ±t, ±t/2, …}: la C del polo sigue siendo
     decimal) y S = ∂ln H/∂ln p sale de la derivada en z₀ (S_GBW = −S_z). La esquina
     del peor caso de GBW y ω₂ (p·(1 ± t)) da una C no decimal: va a 50 cifras y se
-    dice."""
+    dice.
+
+    Desde la séptima tanda, ``"O1:A0"`` (o ``GBW``, ``POLO2``) es la tolerancia de un
+    solo O: H es de Möbius en ella (grado 1, 5 puntos) y en el peor caso y en Monte
+    Carlo cada O lleva su valor. ``opamp`` admite ``por_opamp`` (valores nominales
+    distintos por O); una tolerancia de lote de un parámetro que algún O cambia en
+    ``por_opamp`` se rehúsa (se da por O)."""
     notas_op, internos = [], set()
     original = circuito
-    claves_op = {"A0": "a0", "GBW": "gbw", "POLO2": "polo2"}
-    tol_op = {claves_op[str(k).upper()]: Fraction(v) for k, v in tolerancias.items()
-              if str(k).upper() in claves_op and Fraction(v) != 0}
-    tolerancias = {k: v for k, v in tolerancias.items() if str(k).upper() not in claves_op}
-    op_nom = None
-    if tol_op:
-        if opamp is None:
-            raise EntradaInvalida("tolerancias de A0/GBW/POLO2 sin `opamp=`: no hay op-amp real")
-        op_nom = (dict(opamp) if isinstance(opamp, dict) else dict(zip(("a0", "gbw"), opamp)))
-        for k, v in tol_op.items():
-            if op_nom.get(k) is None:
-                raise EntradaInvalida(f"tolerancia de {k.upper()} sin {k} en `opamp`")
-            if not (0 <= v < 1):
-                raise EntradaInvalida("cada tolerancia en [0, 1)")
-        op_nom = {k: (Fraction(v) if v is not None else None) for k, v in op_nom.items()}
+    tolerancias, tol_op, op_nom = _tol_opamp(tolerancias, opamp, circuito)
     if opamp is not None:
         from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
         circuito, ex, internos = aplica_opamp(circuito, opamp)
@@ -292,47 +357,57 @@ def sensibilidad_tolerancias(circuito, salida: str, tolerancias: dict, frecuenci
     if tol_op:
         from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
         n_op = sum(1 for c in original.components if c.type.upper() == "O")
-        for k, t in sorted(tol_op.items()):
+        for (ro, k), t in sorted(tol_op.items()):
+            grado = n_op if not ro else 1      # un solo O: Möbius en su z
             deltas = [Fraction(0)]
             j = 0
-            while len(deltas) < 2 * n_op + 3:
+            while len(deltas) < 2 * grado + 3:
                 d = t / 2 ** j
                 deltas += [-d, d]
                 j += 1
             hs = []
+            x0 = _nominal_op(op_nom, ro, k)
             for d in deltas:
-                op = dict(op_nom)
                 # z = A0 (a0) o 1/p (gbw, polo2): z₀·(1 + δ)
-                op[k] = op_nom[k] * (1 + d) if k == "a0" else op_nom[k] / (1 + d)
+                op = _op_con(op_nom, {(ro, k): x0 * (1 + d) if k == "a0" else x0 / (1 + d)})
                 circ, ex, _ = aplica_opamp(original, op)
                 if not ex:     # no debería: la C es decimal en esos puntos
                     raise InvarianteRota(f"{k}: punto δ = {d} con la C redondeada")
                 hs.append(_h_en(circ, salida, {}, ws))
             lista = []
             for i in range(len(ws)):
-                p_, q_ = _ajuste_racional(deltas, [h[i] for h in hs], n_op)
+                p_, q_ = _ajuste_racional(deltas, [h[i] for h in hs], grado)
                 if p_[0] != nominal[i]:
                     raise InvarianteRota(f"{k}: el ajuste no da el nominal a ω = {ws[i]}")
                 sz = ((p_[1] / p_[0]) if len(p_) > 1 else RationalComplex(Fraction(0), Fraction(0))) \
                     - (q_[1] if len(q_) > 1 else RationalComplex(Fraction(0), Fraction(0)))
                 lista.append(sz if k == "a0" else -sz)
-            sens[k.upper()] = tuple(lista)
-        notas.append(f"op-amps: S de {', '.join(k.upper() for k in sorted(tol_op))} exacta "
-                     f"(racional de grado ≤ {n_op} ajustada en {2 * n_op + 3} puntos decimales)")
-    refs = list(comps) + [k.upper() for k in sorted(tol_op)]
+            sens[_etiqueta(ro, k)] = tuple(lista)
+        lote = [_etiqueta(r, k) for r, k in sorted(tol_op) if not r]
+        cada = [_etiqueta(r, k) for r, k in sorted(tol_op) if r]
+        if lote:
+            notas.append(f"op-amps: S de {', '.join(lote)} (lote) exacta (racional de grado "
+                         f"≤ {n_op} ajustada en {2 * n_op + 3} puntos decimales)")
+        if cada:
+            notas.append(f"op-amps: S de {', '.join(cada)} (por O) exacta (Möbius en un O: "
+                         "grado 1 ajustado en 5 puntos decimales)")
+    claves_op = {_etiqueta(r, k): (r, k) for r, k in sorted(tol_op)}
+    refs = list(comps) + list(claves_op)
     sube, baja, cache = [], [], {}
     redondeo = []
 
     def esquina(signos):
         if signos not in cache:
-            vals, op = {}, (dict(op_nom) if op_nom else None)
+            vals, cambios = {}, {}
             for r, s in zip(refs, signos):
                 if r in comps:
                     vals[r] = comps[r][0] * (1 + s * comps[r][1])
                 else:
-                    op[r.lower()] = op_nom[r.lower()] * (1 + s * tol_op[r.lower()])
+                    ro, k = claves_op[r]
+                    cambios[(ro, k)] = _nominal_op(op_nom, ro, k) * (1 + s * tol_op[(ro, k)])
             circ = circuito
-            if op is not None and op != op_nom:
+            if cambios:
+                op = _op_con(op_nom, cambios)
                 from academic_core.domain.circuits.circuits.sintesis_opamp import aplica_opamp
                 circ, ex, _ = aplica_opamp(original, op)
                 if not ex:
@@ -424,22 +499,7 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
         raise EntradaInvalida("α en (0, 1)")
     if distribucion not in ("uniforme", "normal"):
         raise EntradaInvalida(f"distribución {distribucion!r}: «uniforme» o «normal»")
-    claves_op = {"A0": "a0", "GBW": "gbw", "POLO2": "polo2"}
-    tol_op = {claves_op[str(k).upper()]: Fraction(v) for k, v in tolerancias.items()
-              if str(k).upper() in claves_op}
-    tolerancias = {k: v for k, v in tolerancias.items() if str(k).upper() not in claves_op}
-    op_nom = None
-    if tol_op:
-        if opamp is None:
-            raise EntradaInvalida("tolerancias de A0/GBW/POLO2 sin `opamp=`: no hay op-amp real")
-        op_nom = (dict(opamp) if isinstance(opamp, dict)
-                  else dict(zip(("a0", "gbw"), opamp)))
-        for k, v in tol_op.items():
-            if op_nom.get(k) is None:
-                raise EntradaInvalida(f"tolerancia de {k.upper()} sin {k} en `opamp`")
-            if not (0 <= v < 1):
-                raise EntradaInvalida("cada tolerancia en [0, 1)")
-        op_nom = {k: Fraction(v) if v is not None else None for k, v in op_nom.items()}
+    tolerancias, tol_op, op_nom = _tol_opamp(tolerancias, opamp, circuito)
     base = sensibilidad_tolerancias(circuito, salida, tolerancias, frecuencias, opamp=opamp)
     ws, nominal = base.frecuencias, base.nominal
     original = circuito
@@ -471,10 +531,9 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
                 for r, (x, t) in sorted(comps.items())}
         circ = circuito
         if tol_op:
-            op = dict(op_nom)
-            for k, tk in sorted(tol_op.items()):
-                op[k] = op_nom[k] * (1 + tk * Fraction(paso(), K))
-            circ, ex, _ = aplica_opamp(original, op)
+            cambios = {(ro, k): _nominal_op(op_nom, ro, k) * (1 + tk * Fraction(paso(), K))
+                       for (ro, k), tk in sorted(tol_op.items())}
+            circ, ex, _ = aplica_opamp(original, _op_con(op_nom, cambios))
             redondeadas += not ex
         hs = _h_en(circ, salida, vals, ws)
         with con_precision():
@@ -487,9 +546,10 @@ def monte_carlo_tolerancias(circuito, salida: str, tolerancias: dict, frecuencia
     notas = [f"Monte Carlo: {n} muestras {forma} (rejilla 10⁻⁶ de la tolerancia, semilla "
              f"{semilla}) de {len(comps)} componentes; H exacta por muestra"
              + (" (salvo la C redondeada de abajo)" if tol_op else ""),
-             *([f"op-amps: tolerancia de {', '.join(k.upper() for k in sorted(tol_op))} con el "
-                f"mismo valor en todos los O por muestra; {redondeadas} muestra(s) con la C de "
-                f"algún polo a 50 cifras"] if tol_op else []),
+             *([f"op-amps: tolerancia de {', '.join(_etiqueta(r, k) for r, k in sorted(tol_op))}"
+                f" (sin «O:», el mismo valor en todos los O por muestra; con «O:», solo en ese "
+                f"O, independiente); {redondeadas} muestra(s) con la C de algún polo a 50 "
+                f"cifras"] if tol_op else []),
              f"estadístico, no una cota: con probabilidad ≥ 1 − {alfa}, CDF y rendimiento a "
              f"≤ ε = {eps:.6g} de los empíricos (DKW-Massart, Hoeffding)"]
     return MonteCarlo(ws, n, semilla, alfa, eps, tuple(tuple(f) for f in filas), notas)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: octava tanda de límites (L14 op-amps distintos y tolerancias por op-amp)
+
+- L14: `por_opamp` (valores distintos por O) y tolerancias `O1:A0`/`O1:GBW`/`O1:POLO2` en la sensibilidad exacta (Möbius), el peor caso y Monte Carlo (independiente por O). Contra dos seguidores distintos a mano, la regla de la cadena y Monte Carlo muestra a muestra; 9/10 mutaciones (la superviviente, equivalente).
+- Regresión local de los 5 ficheros de síntesis: 118 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: séptima tanda de límites (L14 sensibilidad exacta a A0/GBW/ω₂, L4 λ en tríodo con acoplos)
 
 - L14: `sensibilidad_tolerancias` admite `A0`, `GBW` y `POLO2` con `opamp=`: H racional de grado ≤ n en el parámetro, ajuste exacto con puntos de control (falla cerrado); contra uno y dos seguidores a mano; 8/8 mutaciones. Sigue sin tolerancias por op-amp.
