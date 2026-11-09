@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: quinta tanda de límites (L7 Laplace con acoplos, L14 op-amp con dos polos, Rin/Rout y Monte Carlo normal)
+
+- L7: `acoplos.resolver_laplace_acoplado` (K en el circuito transformado por el equivalente por modos; contra un nodal sympy con M directas y Talbot; 6/7 mutaciones, la superviviente equivalente).
+- L14: `con_opamp_real(..., polo2=, rin=, rout=)`, `aplica_opamp`; `monte_carlo_tolerancias(..., distribucion="normal")` (normal truncada a ±3σ, estadístico). 10/10 y 6/6 mutaciones.
+- Pruebas: `tests/test_circuits_laplace_acoplado.py` (nuevo), `tests/test_circuits_sintesis_opamp.py`, `tests/test_circuits_sintesis_tolerancias.py`. Regresión: PENDIENTE. CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: cuarta tanda de límites (L5 ondas en tramos, JFET, MOSFET con acoplos, L14 op-amps reales y Monte Carlo)
 
 - L14: `sintesis_opamp` (macromodelo de un polo A0/GBW, H exacta; contra seguidor y Sallen-Key a mano, 12/12 mutaciones) y `monte_carlo_tolerancias` (estadístico con banda DKW/Hoeffding, no una cota; contra la CDF exacta del RC, 10/10 mutaciones). Pruebas de síntesis: 226 + nuevas, pasan.
