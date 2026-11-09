@@ -102,12 +102,14 @@ def test_r_mal_puesto_se_rehusa():
 @pytest.mark.parametrize("onda,vs", [(TRIANGULO, tri), (SIERRA, sierra)])
 @pytest.mark.parametrize("final", [D("0.0115"), None])
 def test_rc_con_pwl_que_se_repite_contra_la_edo(onda, vs, final):
-    mp.mp.dps = 25
-    s = T.solve_transitorio([T.Tramo(rc(onda), F(0), None if final is None else F(final))],
-                            "C1", T.EstadoInicial("valor", F(0)), Traza())
-    bordes = [mp.mpf(k) / 1000 for k in range(0, 13)]
-    muestras = [mp.mpf(x) for x in ("0.0004", "0.0031", "0.0068", "0.0099", "0.0113")]
-    ref = _edo(vs, bordes, muestras)
-    for m in muestras:
-        v = mp.mpf(str(s.evalua(D(str(m)))))
-        assert abs(v - ref[m]) < mp.mpf("1e-15") * max(1, abs(ref[m])), (float(m), v, ref[m])
+    # (2026-11-09) workdps: antes `mp.mp.dps = 25` sin restaurar dejaba 25 cifras a
+    # las pruebas siguientes (falló así `test_circuits_twin_t_notch_mpmath.py`)
+    with mp.workdps(25):
+        s = T.solve_transitorio([T.Tramo(rc(onda), F(0), None if final is None else F(final))],
+                                "C1", T.EstadoInicial("valor", F(0)), Traza())
+        bordes = [mp.mpf(k) / 1000 for k in range(0, 13)]
+        muestras = [mp.mpf(x) for x in ("0.0004", "0.0031", "0.0068", "0.0099", "0.0113")]
+        ref = _edo(vs, bordes, muestras)
+        for m in muestras:
+            v = mp.mpf(str(s.evalua(D(str(m)))))
+            assert abs(v - ref[m]) < mp.mpf("1e-15") * max(1, abs(ref[m])), (float(m), v, ref[m])
