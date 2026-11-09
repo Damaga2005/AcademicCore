@@ -281,6 +281,9 @@ _WAVE_REQUIRED = {
 _WAVE_OPTIONAL = {
     # fases de la portadora y de la moduladora, en radianes (cualquier signo)
     "sffm": {"phc": Decimal(0), "phs": Decimal(0)},
+    # 2026-11-09: el `r=` de SPICE (instante de repetición, uno de los puntos y
+    # anterior al último): desde el último punto se repite el tramo [r, t_último]
+    "pwl": {"r": None},
 }
 
 #: claves que no son tiempos ≥ 0 (se validan aparte)
@@ -364,6 +367,11 @@ def _validate_wave(comp: Component) -> dict | None:
         raise InvalidCircuitError(f"{comp.ref}: sffm fc and fs must be > 0")
     if wtype == "am" and (spec["fc"] <= 0 or spec["fm"] <= 0):
         raise InvalidCircuitError(f"{comp.ref}: am fc and fm must be > 0")
+    if wtype == "pwl" and spec["r"] is not None:
+        tiempos = [p[0] for p in spec["points"]]
+        if spec["r"] not in tiempos or spec["r"] >= tiempos[-1]:
+            raise InvalidCircuitError(
+                f"{comp.ref}: pwl r must be one of the point times, before the last")
     return spec
 
 
@@ -390,6 +398,22 @@ def _validate_points(ref: str, raw, dim) -> tuple:
     return tuple(out)
 
 
+def pwl_tiempo_base(spec: dict, t: Decimal, ctx=None) -> Decimal:
+    """El instante equivalente dentro de los puntos de un PWL con `r`.
+
+    Tras el último punto `t_n` la onda repite `[r, t_n]` con periodo `P = t_n − r`:
+    `u = (t − t_n) mod P`; con `u = 0` vale el último punto (cada final de
+    repetición, como en `t_n`) y si no, el de `r + u`. Sin `r`, `t` tal cual.
+    """
+    r = spec.get("r")
+    pts = spec["points"]
+    if r is None or t <= pts[-1][0]:
+        return t
+    periodo = pts[-1][0] - r
+    u = (t - pts[-1][0]) % periodo
+    return pts[-1][0] if u == 0 else r + u
+
+
 def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
     """Source value at time ``t`` (Decimal seconds). ``None`` spec = DC."""
     if spec is None:
@@ -401,6 +425,7 @@ def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
         return spec["v1"] if t < spec["t0"] else spec["v2"]
     if wtype == "pwl":
         pts = spec["points"]
+        t = pwl_tiempo_base(spec, t, ctx)
         if t <= pts[0][0]:
             return pts[0][1]
         for (ta, va), (tb, vb) in zip(pts, pts[1:]):

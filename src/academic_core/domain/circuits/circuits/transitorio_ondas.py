@@ -20,7 +20,9 @@ cada trozo, contra el MNA exacto en `s` real y contra `solve_transient` (TR),
 con la rampa como un `pulse` de una sola subida y cada exponencial como una
 fuente `exp` nativa más.
 
-**Fuera.** Ondas `am` y las de SPICE no listadas; el `r=` (repetición) del PWL.
+**Fuera.** Las ondas de SPICE no listadas. Desde el 2026-11-09 el PWL admite `r`
+(SPICE `r=`): desde el último punto repite `[r, t_n]`; en un tramo con final se
+parte en las repeticiones y en uno sin final va por `transitorio_periodico`.
 """
 
 from __future__ import annotations
@@ -90,6 +92,20 @@ def quiebres(spec: dict, a: Decimal, b: Decimal | None, ref: str) -> list:
             puntos = [spec["t0"]]
         elif tipo == "pwl":
             puntos = [t for t, _v in spec["points"]]
+            r = spec.get("r")
+            if r is not None:
+                # repetición de [r, t_n] con periodo P = t_n − r (2026-11-09)
+                if b is None:
+                    raise EntradaInvalida(
+                        f"{ref}: un PWL que se repite (r) en un tramo sin final no se "
+                        f"parte en trozos (lo resuelve `periodico`)")
+                tn = puntos[-1]
+                per = tn - r
+                offs = [p - r for p in puntos if p >= r]
+                n = max(0, int(((a - tn) / per).to_integral_value(rounding="ROUND_FLOOR")))
+                while tn + n * per < b:
+                    puntos.extend(tn + n * per + o for o in offs)
+                    n += 1
         elif tipo == "exp":
             puntos = [spec["td1"], spec["td2"]]
         else:
@@ -118,7 +134,7 @@ def ultimo_quiebre(spec: dict) -> Decimal | None:
     if tipo == "step":
         return spec["t0"]
     if tipo == "pwl":
-        return spec["points"][-1][0]
+        return spec["points"][-1][0] if spec.get("r") is None else None
     if tipo == "pulse" and spec["period"] == 0:
         with con_precision():
             return spec["td"] + spec["tr"] + spec["width"] + spec["tf"]
@@ -135,7 +151,11 @@ def _trozo(spec: dict, a: Decimal, b: Decimal | None) -> tuple:
         if tipo == "step":
             return (spec["v1"] if m < spec["t0"] else spec["v2"]), cero, ()
         if tipo == "pwl":
+            from academic_core.domain.circuits.mna.transient import pwl_tiempo_base
             pts = spec["points"]
+            # con `r`, el trozo se lee en la copia base: m y a se mueven lo mismo
+            mb = pwl_tiempo_base(spec, m)
+            a, m = mb - (m - a), mb
             if m <= pts[0][0]:
                 return pts[0][1], cero, ()
             for (ta, va), (tb, vb) in zip(pts, pts[1:]):

@@ -105,6 +105,11 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
             if tipo == "pulse" and spec["period"] > 0:
                 periodos.append(Fraction(spec["period"]))
                 inicio.append(spec["td"])
+            elif tipo == "pwl" and spec.get("r") is not None:
+                # 2026-11-09: repite [r, t_n] desde t_n con periodo t_n − r
+                tn = spec["points"][-1][0]
+                periodos.append(Fraction(tn - spec["r"]))
+                inicio.append(tn)
             else:
                 u = ultimo_quiebre(spec)
                 if u is None:
@@ -122,7 +127,8 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
             periodos.append(1 / Fraction(_spec(c)["fc"]))
             periodos.append(1 / Fraction(_spec(c)["fs"]))
     if not periodos or (not con_senos and not any(
-            _tipo(c) == "pulse" for c in circuito.components)):
+            _tipo(c) == "pulse" or (_tipo(c) == "pwl" and _spec(c).get("r") is not None)
+            for c in circuito.components)):
         return None
     if raras:
         if b is None:

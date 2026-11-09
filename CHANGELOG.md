@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-09 - Circuitos CI-2: el `r=` del PWL (L6)
+
+Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L6). Sin CI.
+
+- El PWL admite `"r"`: desde el último punto repite `[r, t_n]`, en el evaluador de ondas, en el transitorio a trozos y en el mapa de un periodo (tramo sin final).
+- Pruebas contra la EDO con la fuente escrita a mano; 6 mutaciones, todas atrapadas.
+- La resonancia no se quitó: con datos racionales no ocurre, y cerca de ella (f a < 10⁻⁴⁵) el tramo se cancela a 50 cifras; un intento con H(s) exacta se retiró por eso.
+- Regresión: pendiente (pasada de los ficheros de transitorio en curso).
+- **No verificado**: el `td=` del PWL de ngspice (no está en el modelo), la UI y la CI.
+
 ## 2026-11-08 - Circuitos CI-2: L7 y L8 sin los rechazos de antes
 
 Gate: `GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md` §3.3 (L7, L8). Sin CI.
