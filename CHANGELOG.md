@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: decimoséptima tanda de límites (L2 gran señal en régimen permanente con diodos a tramos)
+
+- L2: `fasores_gran_senal.solve_gran_senal`: media, eficaz, armónicos y distorsión del régimen permanente con diodos a tramos y una fuente senoidal, que en fasores se rehusaba. Sin almacenadores, primitivas en forma cerrada sobre la característica afín a tramos; con C o L, el cierre periódico del transitorio y cuadratura de Gauss-Legendre (solo para una variable de estado). Nunca exacta.
+- Contra las series de libro de la media onda y el puente ideales, `mpmath.quad` sobre la función a mano (Vγ, Rs, offset, `td`, recortador, Zener) y, con condensador, un tiro propio sobre los instantes de conmutación. mutaciones 32/33 sobre el módulo nuevo (23 del camino sin almacenadores contra las 13 pruebas rápidas, 10 del de almacenadores contra sus tres pruebas); la superviviente, el signo de la primitiva de sin φ·cos φ, es equivalente: solo entra en a_1, que sin almacenadores es ∮ g(u) du = 0 para cualquier característica.
+- Siguen fuera: Shockley y transistores, varias senoides, otras ondas, subarmónicos.
+- Regresión local: pendiente de terminar al escribir esto. CI no ejecutada.
+
 ## 2026-11-10 - Circuitos CI-2: decimosexta tanda de límites (L8/L7 impulsos de orden superior, L4 corriente con |k| = 1 con ondas y diodos; tres defectos previos de L6 y L10)
 
 - L8/L7: `fracciones_parciales(..., impulsos=True)` da los impulsos `δ^(k)(t)` exactos de una impropia con cociente de grado ≥ 1 (término `delta_n`); `resolver_laplace` ya no la da por `UNSUPPORTED`. Contra `sp.div`, la antitransformada de sympy y dos y tres derivadores ideales en cascada a mano; 9/9 mutaciones.
