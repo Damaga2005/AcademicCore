@@ -1086,7 +1086,7 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 **Cambios del motor (2026-11-10, decimoquinta tanda): la corriente con |k| = 1 por tramos y el salto de flujo forzado (L4).**
 
 * `acoplos.corriente_acoplada_tramos` y `CorrienteAcopladaTramos` (nuevos); `_con_sonda` sale de `corriente_acoplada` (sin cambio de comportamiento); el rechazo de `solve_transitorio_acoplado` remite también a la función nueva. Pruebas nuevas en `tests/test_circuits_laplace_acoplado.py`: el salto de flujo forzado a mano (4), la corriente por tramos con k = 1 a mano, la diferencial con el transitorio (`slow`) y las entradas inválidas. Mutaciones: 3/3 del término δ y 6/6 mutaciones (4 rápidas: estado no pasado, evaluado a mitad de tramo, sin tiempo local, frontera del tramo; 2 que solo ve la diferencial: signo de la tensión del C y estado de la L sin acoplar perdido) de la función nueva.
-* Regresión local: pendiente.
+* Regresión local (no CI): los mismos 49 ficheros que en la decimocuarta tanda, `QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -m "not external and not perf and not slow"` en 2 bloques: **1108 pasan, 0 fallos** (506 + 602; 16 deseleccionadas por `slow`); aparte, `tests/test_circuits_laplace_acoplado.py` con las `slow`: **37 pasan** (la diferencial incluida). La suite entera no se repitió.
 * Sin cambiar: L6, L2, diodos que cambian de estado en Laplace, ondas no DC y diodos en la corriente por tramos con |k| = 1, la recuperación de saturación, la norma IEC 60063 misma, tablas normativas (L15).
 
 **Cambios del motor (2026-11-10, decimocuarta tanda): corrientes iniciales incompatibles con |k| = 1 (L4) y Zener en ruptura en Laplace (L7).**

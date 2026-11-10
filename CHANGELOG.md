@@ -4,7 +4,7 @@
 
 - L4: `acoplos.corriente_acoplada_tramos`: la corriente de una bobina acoplada en varios tramos con fuentes DC, también con |k| = 1, por Laplace tramo a tramo (50 cifras en las conmutaciones, `exacto = False`). Contra la forma cerrada a mano con k = 1 y una diferencial con el transitorio por tramos con k < 1; 6/6 mutaciones (4 rápidas: estado no pasado, evaluado a mitad de tramo, sin tiempo local, frontera del tramo; 2 que solo ve la diferencial: signo de la tensión del C y estado de la L sin acoplar perdido).
 - L4: contrastado el salto de flujo que fuerza una fuente de corriente en serie con una acoplada (impulso −(L1 − M²/L2)·δ a mano); 3/3 mutaciones.
-- Regresión local: pendiente. CI no ejecutada.
+- Regresión local de los 49 ficheros afectados (sin las lentas): 1108 pasan, 0 fallos; el fichero de acoplos con su lenta: 37 pasan (no la suite entera). CI no ejecutada.
 
 ## 2026-11-10 - Circuitos CI-2: decimocuarta tanda de límites (L4 flujos incompatibles con |k| = 1, L7 Zener en Laplace)
 
