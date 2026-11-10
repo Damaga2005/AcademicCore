@@ -455,6 +455,32 @@ def test_media_onda_sin_almacenadores_regimen_periodico_contra_quad():
         assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - esperado) < mp.mpf(10) ** -40
 
 
+def test_regimen_periodico_que_empieza_conduciendo():
+    """Con offset (v_s = 2 + 5·sin) el diodo conduce al empezar cada periodo: el
+    primer trozo del bloque que se repite no vale 0, y a s pequeño pesa (si el bloque
+    empezara un trozo más tarde, la mutación que sobrevivía, V(s) cambiaría)."""
+    c = Circuit("media onda con offset")
+    c.add(Component("V1", "V", q("0 V"), {"+": "s", "-": "0"}, {"wave": {
+        "type": "sine", "vo": q("2 V"), "va": q("5 V"), "freq": Decimal(50), "td": Decimal(0)}}))
+    c.add(comp("D1", "D", None, {"A": "s", "K": "o"}))
+    c.add(comp("R1", "R", "1 kohm", {"1": "o", "2": "0"}))
+    tr = LT.resolver_laplace_a_tramos(c, "o", {"D1": VG})
+    assert tr.ciclo is not None and tr.trozos[tr.ciclo[0]].estados == {"D1": "ON"}
+    w = 2 * mp.pi * 50
+    per = mp.mpf(1) / 50
+    # deja de conducir cuando 2 + 5·sin = 0,7: sin = −0,26
+    x = mp.asin(mp.mpf("0.26"))
+    ta, tb = (mp.pi + x) / w, (2 * mp.pi - x) / w
+
+    def v(t):
+        return max(mp.mpf(0), 2 + 5 * mp.sin(w * t) - mp.mpf("0.7"))
+    for s in (mp.mpf(3), mp.mpc(1, 40)):
+        uno = mp.quad(lambda t: v(t) * mp.exp(-s * t), [0, per / 4, ta]) \
+            + mp.quad(lambda t: v(t) * mp.exp(-s * t), [tb, per])
+        esperado = uno / (1 - mp.exp(-s * per))
+        assert abs(_mpc(tr.en_s(_s(s))) - esperado) < mp.mpf(10) ** -40 * abs(esperado)
+
+
 def test_pulso_unico_sobre_el_clamp_a_mano():
     """El clamp de arriba con V1 = pulso de 5 V entre 1 y 3 ms (una sola vez) y C a 0:
     0 hasta 1 ms; carga OFF hasta 0,7 V; ON hasta 3 ms; después descarga ON hacia

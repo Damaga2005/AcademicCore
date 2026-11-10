@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: vigésima tanda de límites (L2 mezcla con almacenadores, L7 Laplace a tramos con ondas y horizonte)
+
+- L2: la mezcla de diodos a tramos con Shockley o transistores **con almacenadores** ya no se rehúsa: tiro sobre el periodo con un transitorio numérico por trozos de estado fijo (holguras vigiladas en cada paso, cambio situado por interpolación). Numérico, error estimado. Un circuito contra scipy (2·10⁻⁵ del eficaz).
+- L7: `resolver_laplace_a_tramos` admite fuentes con onda, régimen periódico con diodos y redes sin almacenadores; con `horizonte=T` da la transformada finita ∫₀^T, que es la salida cuando el transitorio sigue bajo demanda.
+- Sigue sin darse: la transformada **entera** de un transitorio bajo demanda (no tiene forma finita; sin `horizonte` se rehúsa). Sin oráculo: la mezcla con transistores, L o varios almacenadores; `sffm`, `am`, `pwl`, `exp` y subarmónicos en Laplace a tramos; ningún circuito real bajo demanda.
+- Regresión local de los 39 ficheros afectados (sin `slow`): 1478 pasan, 0 fallos. Mutaciones 13/13 tras añadir una prueba. Suite entera y CI no ejecutadas.
+
 ## 2026-11-10 - Circuitos CI-2: decimonovena tanda de límites (lo que quedaba «sin cambiar»: L2, L6, L7, L10, L14, L15)
 
 - L7: `laplace_tramos.resolver_laplace_a_tramos`: la transformada con diodos que cambian de estado, como suma de trozos con retardo (y un ciclo límite, con 1/(1 − e^{−sP})). Numérica; solo fuentes constantes.
