@@ -704,6 +704,17 @@ def solve_con_diodos(tramos: list[Tramo], ref: str,
             _solo_uno(tramo.circuito, ref)
         except OrdenSuperior as exc:
             return general(str(exc))
+    if estado.kind == "valores":
+        # 2026-11-10 (decimosexta tanda): antes un estado «valores» con un solo
+        # almacenador se tomaba por «permanente» y reventaba (AttributeError
+        # sobre `circuito_previo = None`); ahora, como en `solve_transitorio`
+        if red.texto is not None:
+            return general("estado «valores» con almacenadores que se reducen")
+        claves = {str(r).upper(): Fraction(v) for r, v in estado.valores.items()}
+        if ref.upper() not in claves:
+            raise EntradaInvalida(f"'valores' sin la condición de {ref}")
+        red = _Reducidos(red.tramos, EstadoInicial("valor", claves[ref.upper()]),
+                         red.grupos, red.texto, red.x_es_de_ref)
     tramos, estado = red.tramos, red.estado
     if red.texto is not None:
         traza.anade("ASSUME", "DIODO_T",

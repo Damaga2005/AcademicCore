@@ -377,7 +377,9 @@ def _multi_pequena_senal(circuito: Circuit, frecuencias: dict, amplitud: str,
             if (c.parameters or {}).get("wave"):
                 raise EntradaInvalida(
                     f"{c.ref}: una onda en un circuito con no lineales es gran señal "
-                    "(armónicos que se mezclan): va por el transitorio (L10)")
+                    "(armónicos que se mezclan): va por el transitorio (L10) o, en "
+                    "régimen permanente con ondas periódicas, por "
+                    "`fasores_gran_senal.solve_gran_senal`")
             grupos.setdefault(Decimal(0), []).append(c.ref.upper())   # solo polariza
             continue
         f = parse_quantity(mapa[c.ref.upper()])

@@ -37,6 +37,12 @@ controladas por la corriente de una bobina acoplada), op-amp ideal y T
 (`solve_rps_acoplada_multi`), DC (`solve_dc_acoplada`) y transitorio
 (`solve_transitorio_acoplado`). Siguen fuera los no lineales con acoplos.
 Que pase en los casos probados no demuestra la corrección general.
+
+La corriente de una bobina acoplada con |k| = 1 (no es variable de estado) tiene
+tres caminos: `corriente_acoplada` (Laplace, un tramo), `corriente_acoplada_tramos`
+(Laplace por tramos, fuentes DC) y, desde la decimosexta tanda (2026-11-10),
+`corriente_acoplada_estado` (leída del estado en cada instante: ondas no DC y
+diodos a tramos; nunca exacta).
 """
 
 from __future__ import annotations
@@ -66,7 +72,8 @@ __all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
            "solve_transient_acoplado", "TransitorioNumericoAcoplado",
            "solve_rps_acoplada_multi", "solve_transitorio_acoplado",
            "resolver_laplace_acoplado", "corriente_acoplada",
-           "corriente_acoplada_tramos", "CorrienteAcopladaTramos"]
+           "corriente_acoplada_tramos", "CorrienteAcopladaTramos",
+           "corriente_acoplada_estado", "CorrienteAcopladaEstado"]
 
 _TIPOS = frozenset({"R", "L", "C", "V", "I"})
 _TOL = Decimal("1e-30")
@@ -737,7 +744,8 @@ def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=Non
             f"{ref}: con |k| = 1 hay modos nulos y la corriente de cada bobina acoplada "
             "no es una variable de estado; pide la de un C, una L sin acoplar o un modo, "
             "o la corriente por Laplace con `corriente_acoplada` (un tramo, fuentes como "
-            "escalón) o `corriente_acoplada_tramos` (varios tramos con fuentes DC)")
+            "escalón) o `corriente_acoplada_tramos` (varios tramos con fuentes DC), o "
+            "leída del estado con `corriente_acoplada_estado` (ondas y diodos)")
     # Λ es triangular inferior unitaria: (Λᵀ)^{-1} exacta por sustitución
     k = e0.bobinas.index(r)
     lam = e0.lam
@@ -884,7 +892,8 @@ def corriente_acoplada_tramos(tramos: list, bobina: str, mutuas, condiciones=Non
     en cada conmutación se evalúa a 50 cifras y se pasa como racional: `exacto =
     False`. `numerico` pasa a cada resolución (raíces por Aberth, L9) cuando el
     denominador no factoriza exacto. Rehúsa ondas no DC, diodos y transistores (no
-    tienen este camino)."""
+    tienen este camino; las ondas y los diodos a tramos van por
+    `corriente_acoplada_estado`, decimosexta tanda)."""
     from academic_core.domain.circuits.circuits.transitorio_ondas import hay_ondas
     from academic_core.domain.circuits.circuits.pasos import Traza
     traza = Traza() if traza is None else traza
@@ -899,12 +908,14 @@ def corriente_acoplada_tramos(tramos: list, bobina: str, mutuas, condiciones=Non
             raise EntradaInvalida("solo el último tramo puede no tener final")
     if hay_ondas(tramos):
         raise EntradaInvalida("fuentes con onda no DC: este camino solo cubre fuentes DC "
-                              "por tramo (escalón en cada t_ini)")
+                              "por tramo (escalón en cada t_ini); con ondas, "
+                              "`corriente_acoplada_estado`")
     for tr in tramos:
         raros = sorted(c.ref for c in tr.circuito.components
                        if c.type.upper() in ("D", "Q", "M", "J"))
         if raros:
-            raise EntradaInvalida(f"no lineales {raros}: sin camino por Laplace a tramos")
+            raise EntradaInvalida(f"no lineales {raros}: sin camino por Laplace a tramos "
+                                  "(con diodos a tramos, `corriente_acoplada_estado`)")
     b = str(bobina).upper()
     estado = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
     salida, estados, exacto = [], [], True
@@ -950,3 +961,205 @@ def corriente_acoplada_tramos(tramos: list, bobina: str, mutuas, condiciones=Non
                     despues=", ".join(f"{r} = {float(v):.6g}" for r, v in sorted(nuevo.items())),
                     motivo="estado al final del tramo (50 cifras) como condición del siguiente")
     return CorrienteAcopladaTramos(b, salida, estados, exacto)
+
+
+@dataclass
+class CorrienteAcopladaEstado:
+    """i(t) de una bobina acoplada leída **del estado** (decimosexta tanda): en cada
+    t, la red del equivalente por modos con cada C como una V y cada L (de modo o
+    sin acoplar) como una I a su valor, y las fuentes al suyo, es resistiva; la
+    corriente de la bobina es la del amperímetro de 0 V del equivalente."""
+
+    bobina: str
+    tramos: list            # [(t_ini, t_fin | None, EquivalenteAcoplado)]
+    soluciones: dict        # ref del almacenador del equivalente -> solución x(t)
+    modelos: dict = field(default_factory=dict)
+    unidad_x: str = "A"
+    #: nunca exacta: el estado se evalúa a 50 cifras
+    exacto: bool = False
+
+    def _tramo(self, t: Fraction) -> tuple:
+        for t0, t1, eq in self.tramos:
+            if t >= t0 and (t1 is None or t <= t1):
+                return t0, t1, eq
+        raise EntradaInvalida(f"t = {t} fuera de los tramos")
+
+    def red_en(self, t) -> Circuit:
+        """La red resistiva del instante t (para inspeccionarla o resolverla aparte)."""
+        return self._red(Fraction(t))[0]
+
+    def _red(self, t: Fraction) -> tuple:
+        from academic_core.domain.circuits.circuit import Component
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        from academic_core.domain.circuits.circuits.transitorio_ondas import _spec
+        from academic_core.domain.circuits.math.trig import make_context
+        from academic_core.domain.circuits.mna.transient import _wave_value
+        from academic_core.domain.circuits.units import Quantity, parse_unit
+        _t0, _t1, eq = self._tramo(t)
+        circ = eq.circuito
+        estados = {}
+        if self.modelos:
+            estados = _estado_diodos(self.soluciones, self.modelos, t)
+            from academic_core.domain.circuits.circuits.tramos import _equivalente
+            circ, _sust = _equivalente(circ, self.modelos, estados)
+        red = Circuit(f"{circ.name} [t = {t}]")
+        usados = {c.ref.upper() for c in circ.components}
+
+        def libre(letra: str) -> str:
+            k = 9800
+            while f"{letra}{k}" in usados:
+                k += 1
+            usados.add(f"{letra}{k}")
+            return f"{letra}{k}"
+
+        with con_precision():
+            ctx = make_context()
+            td = Decimal(t.numerator) / Decimal(t.denominator)
+            for c in circ.components:
+                tipo = c.type.upper()
+                if tipo in ("C", "L"):
+                    x = self.soluciones[c.ref.upper()].evalua(t)
+                    if tipo == "C":     # v_C = V(1) − V(2)
+                        red.add(Component(libre("V"), "V", Quantity(x, parse_unit("V")),
+                                          {"+": c.pins["1"], "-": c.pins["2"]}))
+                    else:               # i_L del pin 1 al 2 por dentro
+                        red.add(Component(libre("I"), "I", Quantity(x, parse_unit("A")),
+                                          {"+": c.pins["2"], "-": c.pins["1"]}))
+                elif tipo in ("V", "I") and (c.parameters or {}).get("wave") is not None:
+                    spec = _spec(c)
+                    val = _wave_value(spec, Decimal(c.value.to_base()), td, ctx)
+                    resto = {k: v for k, v in c.parameters.items() if k != "wave"}
+                    red.add(Component(c.ref, c.type, Quantity(val, parse_unit(tipo == "V" and "V" or "A")),
+                                      dict(c.pins), resto))
+                else:
+                    red.add(c)
+        red.nets.update(circ.nets)
+        return red, eq, estados
+
+    def evalua(self, t, bobina: str | None = None) -> Decimal:
+        """i(t) del pin 1 al 2; en un instante de conmutación, con la red del tramo
+        que acaba (la corriente de una acoplada con |k| = 1 puede saltar ahí). En un
+        salto de una fuente dentro de un tramo vale el convenio de la onda (`step`: a
+        la derecha). `bobina`: otra de las acopladas (el mismo estado sirve para
+        todas; por defecto, la pedida al resolver)."""
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        from academic_core.domain.circuits.circuits.dc_completo import (
+            SinSolucionDC, resuelve_dc_completo,
+        )
+        if isinstance(t, float):
+            raise EntradaInvalida(f"t llegó como float ({t!r}); el dominio calcula exacto")
+        t = Fraction(t)
+        b = self.bobina if bobina is None else str(bobina).upper()
+        red, eq, _est = self._red(t)
+        if b not in eq.amperimetros:
+            raise EntradaInvalida(f"{b} no es una bobina acoplada del circuito")
+        try:
+            dc = resuelve_dc_completo(red)
+        except SinSolucionDC as exc:
+            raise EntradaInvalida(f"t = {t}: la red del instante no tiene solución "
+                                  f"({exc})") from exc
+        i = dc.corriente(eq.amperimetros[b])
+        if i is None:
+            raise EntradaInvalida(
+                f"t = {t}: el estado y las fuentes no fijan la corriente de {b} "
+                f"({dc.detalle}); no se da un valor")
+        with con_precision():
+            return Decimal(i.numerator) / Decimal(i.denominator)
+
+
+def _estado_diodos(soluciones: dict, modelos: dict, t: Fraction) -> dict:
+    """El estado de cada diodo en t, el que decidió el transitorio con diodos (el
+    mismo en la solución de cada almacenador; si discrepan, falla cerrado). En un
+    cambio de estado, el del segmento que acaba."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.transitorio import _D
+    with con_precision():
+        td = _D(t)
+    visto = None
+    for ref, sol in sorted(soluciones.items()):
+        est = None
+        for tr in sol.tramos:
+            with con_precision():
+                ini = _D(tr.t_ini)
+                fin = None if tr.t_fin is None else _D(tr.t_fin)
+            if td >= ini and (fin is None or td <= fin):
+                est = {str(k).upper(): v for k, v in tr.estados.items()}
+                break
+        if est is None:
+            raise EntradaInvalida(f"t = {t} fuera de los tramos")
+        if set(est) != {str(k).upper() for k in modelos}:
+            raise InvarianteRota(f"{ref}: el transitorio no deja el estado de cada diodo en t = {t}")
+        if visto is not None and est != visto:
+            raise InvarianteRota(
+                f"t = {t}: las soluciones de los almacenadores no coinciden en el estado "
+                f"de los diodos ({visto} frente a {est})")
+        visto = est
+    if visto is None:
+        raise InvarianteRota("sin almacenadores no hay estado de los diodos")  # pragma: no cover
+    return visto
+
+
+def corriente_acoplada_estado(tramos: list, bobina: str, mutuas, estado, traza=None,
+                              modelos: dict | None = None) -> CorrienteAcopladaEstado:
+    """La corriente de una bobina acoplada **con ondas no DC y con diodos**, también
+    con |k| = 1 (decimosexta tanda), que `corriente_acoplada_tramos` rehúsa (solo
+    cubre fuentes DC y redes lineales).
+
+    Camino: el transitorio por tramos (`solve_transitorio_acoplado`, con sus ondas
+    `sine`, `sffm`, `am`, `step`, `pulse`, `pwl` y `exp`, y con `modelos=` los
+    diodos a tramos) da x(t) de **cada** almacenador del equivalente por modos (C,
+    L sin acoplar y bobinas de modo). En cada t, con cada C como una fuente de
+    tensión y cada L como una de corriente a su valor, las fuentes a su valor en t
+    y cada diodo en el estado que decidió el transitorio, la red es resistiva y su
+    DC exacto (`dc_completo`) da la corriente de la bobina (el amperímetro de 0 V
+    del equivalente). Con |k| = 1 esa corriente no es una variable de estado: es
+    una salida algebraica del estado **y de las fuentes**, y salta donde saltan las
+    fuentes o cambia el circuito.
+
+    `estado` es el `EstadoInicial` de `solve_transitorio_acoplado` («valores» con
+    las corrientes de todas las acopladas, o «permanente»). Nunca es exacta (el
+    estado se evalúa a 50 cifras). Falla cerrado si el estado y las fuentes no
+    fijan la corriente (red del instante singular) o si no tiene solución.
+
+    Límites: los de `solve_transitorio_acoplado` (lo que rehúsa el transitorio se
+    rehúsa aquí, y su coste se paga una vez por almacenador); sin transistores; el
+    conjunto de almacenadores no cambia entre tramos."""
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    traza = Traza() if traza is None else traza
+    tramos = list(tramos)
+    if not tramos:
+        raise EntradaInvalida("sin tramos no hay transitorio")
+    mutuas = list(mutuas)
+    b = str(bobina).upper()
+    modelos = {str(k).upper(): v for k, v in (modelos or {}).items()}
+    eqs = [equivalente_acoplado(tr.circuito, mutuas) for tr in tramos]
+    if b not in eqs[0].bobinas:
+        raise EntradaInvalida(f"{bobina} no es una bobina acoplada del circuito: su "
+                              "corriente es una variable de estado del transitorio")
+    for n, (tr, eq) in enumerate(zip(tramos, eqs)):
+        raros = sorted(c.ref for c in tr.circuito.components
+                       if c.type.upper() in ("Q", "M", "J"))
+        if raros:
+            raise EntradaInvalida(f"transistores {raros}: sin camino por el estado")
+        sin = sorted(c.ref for c in tr.circuito.components
+                     if c.type.upper() == "D" and c.ref.upper() not in modelos)
+        if sin:
+            raise EntradaInvalida(f"diodos sin modelo a tramos: {sin} (da `modelos`)")
+    almac = [sorted(c.ref.upper() for c in eq.circuito.components
+                    if c.type.upper() in ("C", "L")) for eq in eqs]
+    if any(a != almac[0] for a in almac[1:]):
+        raise EntradaInvalida("los almacenadores cambian entre tramos: sin camino por el estado")
+    if not almac[0]:
+        raise EntradaInvalida("sin almacenadores (todas las acopladas en modos nulos y nada "
+                              "más): no hay transitorio; es un DC por instante")
+    sols = {}
+    for r in almac[0]:
+        sols[r] = solve_transitorio_acoplado(tramos, r, mutuas, estado, traza,
+                                             modelos or None)
+    traza.anade("FORMULATE", "TRANS", f"corriente de {b} leída del estado",
+                despues=f"{len(almac[0])} variable(s) de estado: {', '.join(almac[0])}",
+                motivo="con |k| = 1 no es variable de estado: sale del DC de la red "
+                       "del instante (C como V, L como I, fuentes a su valor en t)")
+    return CorrienteAcopladaEstado(
+        b, [(tr.t_ini, tr.t_fin, eq) for tr, eq in zip(tramos, eqs)], sols, modelos)
+

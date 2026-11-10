@@ -37,8 +37,8 @@ from academic_core.domain.circuits.circuits.contrato import (
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.circuits.transitorio_general import (
-    _D, _TerminoDe, almacenadores, contrasta_numerico,
-    estado_inicial, resuelve_tramo,
+    PASOS_POR_PERIODO, _D, _TerminoDe, almacenadores, contrasta_numerico,
+    estado_inicial, resuelve_tramo, ventana_senoidal,
 )
 from academic_core.domain.circuits.mna.errors import UnsupportedElementError
 from academic_core.domain.circuits.units import Quantity, parse_unit
@@ -379,8 +379,17 @@ def cadena(trozos, x: dict, todos: dict, ref: str, sol, traza: Traza,
             terminos=(_TerminoDe(resp, t),), exacto=False, iniciales=dict(ini)))
         if verifica:
             fin = t1 if t1 is not None else t + _duracion(resp, [w for w, _a, _b in resp.senos])
+            # 2026-11-10: pasos por periodo de la senoide más rápida; si no caben,
+            # se contrasta el principio (antes, 600 pasos para todo: rechazo en falso)
+            dur, pasos_min, recortada = ventana_senoidal(resp.senos, fin - t)
+            if recortada:
+                with con_precision():
+                    fin = t + dur
+                traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta}: contraste numérico parcial",
+                            motivo=f"con senoides, {PASOS_POR_PERIODO} pasos de TR por "
+                                   f"periodo: se contrastan los primeros {float(dur):.3g} s")
             if not contrasta_numerico(tr.circuito, t, fin, ini, ref, sol.evalua, traza,
-                                      etiqueta):
+                                      etiqueta, pasos_min=pasos_min):
                 traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta}: sin contraste numérico",
                             motivo="solve_transient no arranca con estas ic (lazo de C o "
                                    "corte de L); queda el contraste en s")

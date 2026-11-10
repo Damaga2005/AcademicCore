@@ -67,7 +67,7 @@ def modos(resp) -> list:
                         out.append((+p.re, abs(p.im), m, (r.re * r.re + r.im * r.im).sqrt()))
                 continue
             k = term.kind
-            if k == "delta":
+            if k in ("delta", "delta_n"):
                 continue
             if k == "exp":
                 kk, a = term.params
@@ -136,7 +136,7 @@ def deriva(resp, t) -> Decimal:
                         total += (p.re * tau).exp() * (a * c - b * s)
                 continue
             k = term.kind
-            if k == "delta":
+            if k in ("delta", "delta_n"):
                 continue
             if k == "exp":
                 kk, a = (_D(v) for v in term.params)
@@ -320,7 +320,7 @@ def _modos_complejos(resp) -> list:
                     out.append(((+r.re, +r.im), (+p.re, +p.im), m, True))
                 continue
             k = term.kind
-            if k == "delta":
+            if k in ("delta", "delta_n"):
                 continue
             if k == "exp":
                 kk, a = term.params

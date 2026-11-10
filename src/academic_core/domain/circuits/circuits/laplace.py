@@ -6,8 +6,10 @@ grado), nunca Decimal ni float: las raíces racionales salen por divisores
 del término independiente, los residuos por cover-up y derivadas, y las
 cuadráticas (todas, repetidas o no, de raíces complejas o reales irracionales;
 desde el 2026-11-08) por Taylor exacto en Q(√d). Lo que no sale exacto (un
-factor de grado ≥ 3 sin raíces racionales ni factores cuadráticos racionales,
-impropia más allá de δ) se rehúsa con motivo, no se aproxima en silencio.
+factor de grado ≥ 3 sin raíces racionales ni factores cuadráticos racionales)
+se rehúsa con motivo, no se aproxima en silencio. La impropia más allá de δ se
+rehúsa por defecto; con `impulsos=True` (2026-11-10, lo usa `resolver_laplace`)
+el cociente exacto da los impulsos `δ^(k)(t)` exactos.
 
 Verificación: recombinar en puntos sembrados (igualdad exacta), teoremas de
 valor inicial/final (el final exige polos estables por Routh certificado)
@@ -476,8 +478,8 @@ def _bloque_cuadratico(resto: Poli, den: Poli, cuad: Poli, m: int) -> list:
 class Termino:
     """Un sumando de la antitransformada, evaluable en Decimal."""
 
-    kind: str       # "exp" | "t_exp" | "sen_cos" | "modo" | "delta"
-    params: tuple   # Fractions según kind
+    kind: str       # "exp" | "t_exp" | "sen_cos" | "modo" | "delta" | "delta_n"
+    params: tuple   # Fractions según kind ("delta_n": (peso, orden ≥ 1))
     formula: str = ""
 
     # "modo" (kc, ks, σ, w2, p): t^p·e^{σt}·(kc·C(ωt) + ks·S(ωt)/ω) con
@@ -486,7 +488,7 @@ class Termino:
 
     def modos_complejos(self) -> list:
         """`[((c_re, c_im), (p_re, p_im), m)]` en Decimal: el sumando es
-        `Σ Re(c·t^m·e^{p·t})` (para t ≥ 0). La δ no tiene modos."""
+        `Σ Re(c·t^m·e^{p·t})` (para t ≥ 0). La δ y sus derivadas no tienen modos."""
         from academic_core.domain.circuits.circuits.contrato import con_precision
         out = []
         with con_precision():
@@ -525,8 +527,8 @@ class Termino:
         with con_precision():
             ctx = make_context()
             d = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
-            if self.kind == "delta":
-                return Decimal(0)  # δ solo pesa en t = 0
+            if self.kind in ("delta", "delta_n"):
+                return Decimal(0)  # δ y sus derivadas solo pesan en t = 0
             if self.kind == "exp":
                 k, a = self.params
                 return d(k) * (-d(a) * td).exp()
@@ -555,30 +557,47 @@ class Termino:
         raise EntradaInvalida(f"término {self.kind!r}")
 
 
-def fracciones_parciales(num: Poli, den: Poli, traza=None
-                         ) -> tuple[list, Poli]:
+def fracciones_parciales(num: Poli, den: Poli, traza=None,
+                         impulsos: bool = False) -> tuple[list, Poli]:
     """Descompone N/D en términos + resto polinómico (δ si es constante).
 
     Cada residuo por cover-up o derivadas, cada cuadrática por coeficientes
     indeterminados. Devuelve ([Termino], resto).
+
+    Una impropia con cociente de grado ≥ 1 se rehúsa salvo con `impulsos=True`
+    (2026-11-10, decimosexta tanda): entonces el cociente exacto `Σ q_k·s^k` da
+    `q_0·δ(t)` (término `delta`, como siempre) y `q_k·δ^(k)(t)` para k ≥ 1
+    (términos `delta_n`, parámetros `(q_k, k)`). Son distribuciones con soporte
+    en t = 0: valen 0 en t > 0 y `evalua` no las suma. Es opcional porque otros
+    llamadores cuentan con el rechazo.
     """
     num = _limpia([Fraction(c) for c in num])
     den = _limpia([Fraction(c) for c in den])
     if den == (Fraction(0),):
         raise EntradaInvalida("denominador nulo")
     coc, resto = _divmod(num, den)
-    if _grado(coc) > 0:
+    if _grado(coc) > 0 and not impulsos:
         raise EntradaInvalida(
             f"impropia con cociente de grado {_grado(coc)}: deltas de orden "
             f"superior fuera de alcance")
     terminos: list[Termino] = []
     if coc and coc != (Fraction(0),):
-        k = coc[0]
-        terminos.append(Termino("delta", (k,), f"{k}·δ(t)"))
-        if traza is not None:
-            traza.anade("FORMULATE", "LAPLACE", "parte polinómica",
-                        despues=f"{k}·δ(t)",
-                        motivo="impropia en una constante")
+        g = _grado(coc)
+        # coc va de mayor a menor grado: coc[i] es el coeficiente de s^(g − i)
+        for i, k in enumerate(coc):
+            orden = g - i
+            if k == 0:
+                continue
+            if orden == 0:
+                terminos.append(Termino("delta", (k,), f"{k}·δ(t)"))
+            else:
+                marca = "'" * orden if orden <= 3 else f"^({orden})"
+                terminos.append(Termino("delta_n", (k, orden), f"{k}·δ{marca}(t)"))
+            if traza is not None:
+                traza.anade("FORMULATE", "LAPLACE", "parte polinómica",
+                            despues=terminos[-1].formula,
+                            motivo="impropia en una constante" if orden == 0 else
+                            f"impropia: s^{orden} ↔ δ^({orden})(t), cociente exacto")
     resto = resto if any(resto) else (Fraction(0),)
     if resto == (Fraction(0),):
         return terminos, resto
