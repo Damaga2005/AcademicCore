@@ -134,6 +134,17 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 
 Notas:
 
+- **Límite 7, levantado en parte (2026-11-10).** `circuits/rebt.py` trae las tablas
+  de la ITC-BT-07 y las caídas de tensión de las ITC-BT-14, 15 y 19, extraídas por
+  programa del texto consolidado del BOE (`tests/circuits_rebt_extrae.py`; URL,
+  fecha y SHA-256 en `rebt.FUENTE`). La Tabla 1 de la ITC-BT-19 es una imagen en
+  el BOE y sigue fuera, igual que la ITC-BT-06 y los catálogos. Los problemas del
+  cap. 15 de Mujal-Marín anotados en `TABLAS_ITC` **no** se han vuelto a
+  contrastar con estas tablas. Detalle en el gate, §3.3 (L15).
+- **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
+  de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
+  histórico.
+
 - **Límite 2, levantado parcialmente (2026-11-02).** `solve_transitorio_senoidal`
   (`circuits/transitorio_senoidal.py`) resuelve `x(t)` para un C o L con
   fuentes DC y senoidales (`wave` `sine`, una sola frecuencia; `td` se trata

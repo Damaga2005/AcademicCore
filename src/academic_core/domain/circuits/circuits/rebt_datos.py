@@ -8,7 +8,7 @@ normalizados a punto; «–» como None)."""
 URL = 'https://www.boe.es/buscar/act.php?id=BOE-A-2002-18099'
 FECHA_DESCARGA = '2026-11-10'
 SHA256_HTML = 'e93f7d07b68be0a9330770469f02018acb9bf25c815bf33a9af356c9e0d78394'
-HUELLA = 'c215a788327502bc80fdc5588ade8199073973364c1ae60d5ee6f768eb5fe1d2'
+HUELLA = 'ae1852c3e1b4ad77b70d25576761a1e819bf2152b82da275a56747c57cb669b4'
 
 DATOS = {'itc07_condiciones': 'directamente enterrados en toda su longitud en una zanja de 0,70 m de '
                       'profundidad, en un terreno de resistividad térmica media de 1 K.m/W y '

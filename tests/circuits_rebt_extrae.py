@@ -199,7 +199,9 @@ def extrae(doc: str) -> dict:
 def huella(datos: dict) -> str:
     """SHA-256 de los datos extraídos en forma canónica (no del HTML, que el BOE
     puede volver a maquetar sin cambiar una cifra)."""
-    return hashlib.sha256(repr(sorted(datos.items())).encode("utf-8")).hexdigest()
+    import json
+    canon = json.dumps(datos, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
 
 
 def modulo(datos: dict, sha_html: str, fecha: str) -> str:

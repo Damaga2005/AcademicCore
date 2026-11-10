@@ -101,6 +101,29 @@ def test_transformada_sin_truncar_y_su_dominio():
         LT.transformada_truncada((Decimal(0), Decimal(3)), 0, None)
 
 
+def test_un_trozo_con_modos_complejos_contra_quad():
+    """Dos trozos puestos a mano con modos oscilantes (polo complejo, también doble):
+    v(τ) = Re(c·τ^m·e^{pτ}). Sin esto, el término conjugado de `_trozo_en_s` solo lo
+    ejercitaba la prueba lenta del ciclo límite (una mutación de su signo sobrevivía)."""
+    D_ = Decimal
+    m1 = (((D_("1.5"), D_("-0.5")), (D_("-3"), D_("40")), 0),
+          ((D_("2"), D_("0.25")), (D_("-1"), D_("7")), 1))
+    m2 = (((D_("-0.7"), D_("0.3")), (D_("-5"), D_("11")), 0),)
+    tr = LT.TransformadaATramos("x", (
+        LT.TrozoLaplace(D_(0), D_("0.25"), {}, {}, None, m1),
+        LT.TrozoLaplace(D_("0.25"), None, {}, {}, None, m2)))
+
+    def v(modos, tau):
+        return sum((mp.mpc(*map(str, c)) * tau ** m * mp.exp(mp.mpc(*map(str, p)) * tau)).real
+                   for c, p, m in modos)
+    for s in (mp.mpf(2), mp.mpc(1, 30), mp.mpc("0.5", -9)):
+        a = mp.quad(lambda t: v(m1, t) * mp.exp(-s * t), mp.linspace(0, mp.mpf("0.25"), 9))
+        b = mp.quad(lambda t: v(m2, t - mp.mpf("0.25")) * mp.exp(-s * t),
+                    list(mp.linspace(mp.mpf("0.25"), 6, 60)) + [mp.inf])
+        got = _mpc(tr.en_s(_s(s)))
+        assert abs(got - (a + b)) < mp.mpf(10) ** -40 * abs(a + b), s
+
+
 # --------------------------------------------------------------------------- #
 # Un diodo, un cambio: R1-C con el diodo y R2 en paralelo con C
 # --------------------------------------------------------------------------- #
@@ -377,8 +400,10 @@ def test_ciclo_limite_factor_geometrico_contra_rk4_propio():
     got = float(tr.en_s(Decimal(repr(s)))[0])
     assert abs(got - esperado) < 2e-6 * abs(esperado), (got, esperado)
     # el tiempo, periódico tras el cierre
-    t = t_a + per * Decimal("3.25")
-    assert abs(tr.evalua(t) - tr.evalua(t_a + per * Decimal("0.25"))) < Decimal("1e-30")
+    with __import__("decimal").localcontext() as ctx:
+        ctx.prec = 60                       # (a 28 cifras, t ya no caería en el mismo punto)
+        t3, t0 = t_a + per * Decimal("3.25"), t_a + per * Decimal("0.25")
+    assert abs(tr.evalua(t3) - tr.evalua(t0)) < Decimal("1e-30")
     with pytest.raises(EntradaInvalida, match="Re s > 0"):
         tr.en_s(Decimal(0))
 

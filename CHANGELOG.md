@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: decimonovena tanda de límites (lo que quedaba «sin cambiar»: L2, L6, L7, L10, L14, L15)
+
+- L7: `laplace_tramos.resolver_laplace_a_tramos`: la transformada con diodos que cambian de estado, como suma de trozos con retardo (y un ciclo límite, con 1/(1 − e^{−sP})). Numérica; solo fuentes constantes.
+- L10: t* a 50 cifras. Tres pérdidas de precisión halladas y corregidas: conversiones a 28 cifras en el camino de un almacenador (8,7·10⁻²⁹ → 2·10⁻⁴⁹), el cruce localizado en −tol en vez de en el cero en el camino general (3·10⁻³¹ → 10⁻⁴⁹) y el periodo del ciclo límite.
+- L6: el rechazo en falso cerca de una resonancia de Q alto, medido (Q ≥ 100 se rehusaba) y arreglado (segunda corrida del TR, Richardson o ventana parcial; lo que no cuadra con un numérico convergido se sigue rehusando). Una `exp` junto a un pulso periódico en un tramo sin final, por superposición.
+- L14: `transitorio_con_recuperacion`: recuperación de la saturación con retardo (`t_rec`, un dato de quien llama).
+- L2: gran señal con diodos a tramos junto a Shockley o transistores, sin almacenadores.
+- L15: `circuits/rebt.py`: tablas de la ITC-BT-07 y caídas de tensión de las ITC-BT-14, 15 y 19, extraídas por programa del texto consolidado del BOE. Dos filas anómalas de la fuente se rehúsan.
+- Siguen fuera: la Tabla 1 de la ITC-BT-19 (imagen en el BOE), la norma IEC 60063, la mezcla de modelos con almacenadores, Laplace con fuentes con onda o con un transitorio bajo demanda, y la UI (no llama a nada de las tandas 13 a 19). Detalle e inventario en el gate, §3.3.
+- Regresión local de los 200 ficheros afectados (sin `slow`): 4425 pruebas, 1 fallo (la matriz sin regenerar; regenerada, pasa) y 2 saltadas (sin `pdflatex`). Mutaciones 35/37. Suite entera y CI no ejecutadas.
+
 ## 2026-11-10 - Circuitos CI-2: decimoctava tanda de límites (L2 gran señal general)
 
 - L2: `solve_gran_senal` ya no rehúsa Shockley, transistores, varias fuentes con onda, ondas periódicas que no son `sine`, subarmónicos ni salidas que no son de estado con almacenadores: muestreo del DC del instante con Gauss-Legendre adaptativo (sin almacenadores), cierre periódico generalizado (diodos a tramos con almacenadores) y tiro numérico sobre el periodo (Shockley o transistores con almacenadores). Todo numérico y rotulado.
