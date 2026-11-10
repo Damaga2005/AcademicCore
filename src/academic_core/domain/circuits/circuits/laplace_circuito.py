@@ -36,7 +36,10 @@ dependientes `E`, `G`, `H`, `F` y el op-amp ideal `O`, con el estampado de
 `mna/problem.py` (la corriente de control de una L o un C, en `s` y con su
 condición inicial). Diodos, transistores, interruptores y el transformador
 ideal `T` se **declaran** `UNSUPPORTED` con el motivo (el `T` entra desde el
-2026-11-07). Sin tope de incógnitas desde el 2026-11-08 (antes 24,
+2026-11-07). Desde el 2026-11-09 (duodécima tanda), los **diodos** a tramos por
+`resolver_laplace_con_diodos` cuando ningún diodo cambia de estado en t ≥ 0
+(certificado por el transitorio con diodos con la cola certificada); si alguno
+cambia, no hay una V(s) única y se rehúsa con el instante. Sin tope de incógnitas desde el 2026-11-08 (antes 24,
 `LIMIT_EXCEEDED`). El dibujo y el grafo simbólico en `s` siguen con
 `TIPOS` (sin dependientes). No hay Qt.
 """
@@ -250,7 +253,8 @@ def _como_racional(x) -> Racional:
 
 __all__ = [
     "InformeLaplace", "PUNTOS_S", "Racional", "TIPOS", "TOPE_GAUSS",
-    "circuito_en_s", "condiciones_previas", "resolver_laplace", "tension_en_s",
+    "circuito_en_s", "condiciones_previas", "resolver_laplace", "resolver_laplace_con_diodos",
+    "tension_en_s",
 ]
 
 
@@ -1364,3 +1368,56 @@ def condiciones_previas(circuito: Circuit, traza: Traza | None = None) -> dict:
                 despues=f"i_L(0⁻) = In = {res._i_n_exact} A",
                 motivo="sin tensión en la bobina en DC")
     return {c.ref.upper(): Fraction(res._i_n_exact)}
+
+
+def resolver_laplace_con_diodos(circuito: Circuit, nodo: str, modelos: dict,
+                                condiciones=None, traza: Traza | None = None,
+                                numerico: bool = False) -> InformeLaplace:
+    """L7 (2026-11-09, duodécima tanda): el circuito transformado con diodos a tramos.
+
+    Con diodos la red es lineal solo mientras ningún diodo cambia de estado. Se
+    decide con el transitorio con diodos (`transitorio_ondas.a_tramos` con
+    ``modelos``) sobre un tramo **sin final** desde las ``condiciones`` iniciales
+    (fuentes como escalón en t = 0, igual que `resolver_laplace`): si da **un solo
+    segmento con la cola certificada** (ninguna holgura vuelve a cruzar su umbral,
+    `cruces.Holgura.cola`), los diodos quedan fijos en ese estado para todo t ≥ 0
+    y V(s) es la del equivalente lineal (`tramos._equivalente`) por
+    `resolver_laplace`. Si algún diodo cambia (o la cola no se decide), V(s) no es
+    una sola función racional: se rehúsa con el instante y los estados (falla
+    cerrado). Sin almacenadores, el estado es el del DC a tramos.
+
+    El estado se decide con el motor numérico a 50 cifras (cruces por bisección y
+    cotas de la cola); V(s), x(t) y el sello, los de `resolver_laplace`."""
+    import dataclasses
+    from academic_core.domain.circuits.circuits.tramos import _equivalente, solve_piecewise
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
+    from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
+    traza = Traza() if traza is None else traza
+    if not modelos:
+        raise EntradaInvalida("sin diodos: usa `resolver_laplace`")
+    modelos = {str(r).upper(): m for r, m in modelos.items()}
+    alm = [c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L")]
+    ini = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
+    if alm:
+        vals = {r: ini.get(r, Fraction(0)) for r in alm}
+        sol = a_tramos([Tramo(circuito, Fraction(0), None)], alm[0],
+                       EstadoInicial("valores", valores=vals), traza, modelos=modelos)
+        primero = sol.tramos[0]
+        if len(sol.tramos) != 1 or primero.t_fin is not None:
+            despues = sol.tramos[1].estados if len(sol.tramos) > 1 else None
+            raise EntradaInvalida(
+                f"los diodos cambian de estado en t = {primero.t_fin} s ({primero.estados}"
+                + (f" → {despues}" if despues else ": la cola no se certifica") + "): V(s) no "
+                "es una sola función racional; resuélvelo por tramos (transitorio con diodos)")
+        estados = dict(primero.estados)
+        como = ("un solo segmento sin final del transitorio con diodos, con la cola "
+                "certificada")
+    else:
+        estados = dict(solve_piecewise(circuito, modelos, traza).estados)
+        como = "el DC a tramos (sin almacenadores: nada cambia en t > 0)"
+    equiv, _sust = _equivalente(circuito, modelos, estados)
+    traza.anade("CLASSIFY", "LAPLACE", f"diodos fijos en t ≥ 0: {estados}",
+                motivo=f"decidido por {como}; V(s) es la del equivalente lineal")
+    inf = resolver_laplace(equiv, nodo, condiciones, True, traza, numerico)
+    nota = f"diodos fijos en {estados} para todo t ≥ 0 ({como})"
+    return dataclasses.replace(inf, comprobacion=(inf.comprobacion + "; " + nota).strip("; "))

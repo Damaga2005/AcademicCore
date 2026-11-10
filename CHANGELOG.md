@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: decimoquinta tanda de límites (L4 corriente con |k| = 1 por tramos, salto de flujo forzado)
+
+- L4: `acoplos.corriente_acoplada_tramos`: la corriente de una bobina acoplada en varios tramos con fuentes DC, también con |k| = 1, por Laplace tramo a tramo (50 cifras en las conmutaciones, `exacto = False`). Contra la forma cerrada a mano con k = 1 y una diferencial con el transitorio por tramos con k < 1; 6/6 mutaciones (4 rápidas: estado no pasado, evaluado a mitad de tramo, sin tiempo local, frontera del tramo; 2 que solo ve la diferencial: signo de la tensión del C y estado de la L sin acoplar perdido).
+- L4: contrastado el salto de flujo que fuerza una fuente de corriente en serie con una acoplada (impulso −(L1 − M²/L2)·δ a mano); 3/3 mutaciones.
+- Regresión local de los 49 ficheros afectados (sin las lentas): 1108 pasan, 0 fallos; el fichero de acoplos con su lenta: 37 pasan (no la suite entera). CI no ejecutada.
+
+## 2026-11-10 - Circuitos CI-2: decimocuarta tanda de límites (L4 flujos incompatibles con |k| = 1, L7 Zener en Laplace)
+
+- L4: corregida la afirmación de que la parte de i(0⁻) en un modo nulo «se pierde» sin modelar un impulso: está en ker L y salta sin impulso; el motor ya lo hacía bien. Contra las mallas a mano con flujos incompatibles; 3/3 mutaciones.
+- L7: Zener en ruptura en `resolver_laplace_con_diodos`, contra V(s) y los instantes de entrada y salida de la ruptura a mano; 4/4 mutaciones alcanzables.
+- Regresión local de los 49 ficheros afectados (sin las lentas): 1102 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
+## 2026-11-10 - Circuitos CI-2: decimotercera tanda de límites (L4 corriente acoplada con |k| = 1, L14 deriva térmica)
+
+- L4: `acoplos.corriente_acoplada`: i(t) de una bobina acoplada por Laplace, también con modos nulos; contra el nodal sympy con M directas y Talbot; 5/5 mutaciones.
+- L14: deriva térmica lineal del offset en `offset_opamp`; contra el no inversor a mano; 4/4 mutaciones.
+- Pruebas: corregido un defecto previo de aislamiento (la precisión global de mpmath que `test_circuits_ci2_transitorio_ondas.py` dejaba en 25 hacía fallar Talbot en `test_circuits_laplace_numerico.py` en la misma sesión); reproducido y corregido.
+- Regresión local de los 36 ficheros afectados: 872 pasan y 2 fallan por ese defecto; tras corregirlo, 874 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
+## 2026-11-09 - Circuitos CI-2: duodécima tanda de límites (L7 diodos en Laplace, L14 saturación con segundo polo y Rin)
+
+- L7: `resolver_laplace_con_diodos`: V(s) con diodos cuando ningún diodo cambia de estado en t ≥ 0 (decidido por el transitorio con diodos con la cola certificada); si cambia, se rehúsa con el instante. Contra V(s) a mano; 6/6 mutaciones.
+- L14: `con_limites(..., polo2=, rin=)`; contra `con_opamp_real`, Gauss a mano y `mp.expm`; 5/5 mutaciones.
+- Regresión local de los 27 ficheros afectados (con las lentas): 635 pasan, 0 fallos (no la suite entera). CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: undécima tanda de límites (L14 Rout con saturación, varios op-amps con límites)
 
 - `con_limites(..., rout=)`; dos op-amps con saturación en cascada en el tiempo, contra la forma cerrada a mano. 4/4 mutaciones.

@@ -192,3 +192,37 @@ def test_entradas_invalidas():
     c2.add(Component("R9", "R", q("1 kohm"), {"1": "O1_os", "2": "0"}))
     with pytest.raises(EntradaInvalida, match="ya existe"):
         SO.offset_opamp(c2, "out", vos=F(1, 1000))
+
+
+# --- decimotercera tanda: deriva térmica -------------------------------------
+# Con deriva lineal x(T) = x₀ + tc·(T − T₀), |T − T₀| ≤ ΔT, el máximo de |x| es
+# x₀ + |tc|·ΔT; el peor caso a mano recorre las combinaciones de signos de x en
+# su rango (no usa los coeficientes del motor).
+
+def test_deriva_termica_no_inversor_a_mano():
+    rp, rin, rf = 2000, 1000, 9000
+    vos, tcv, ib, tci, dt = F(1, 1000), F(5, 10 ** 6), F(1, 10 ** 7), F(-2, 10 ** 9), F(50)
+    r = SO.offset_opamp(no_inversor(rp, rin, rf), "out", vos=vos, ib=ib, tc_vos=tcv,
+                        tc_ib=tci, delta_t=dt)
+    vmax, imax = vos + abs(tcv) * dt, ib + abs(tci) * dt
+    assert r.valores[("O1", "vos")] == vmax and r.valores[("O1", "ib")] == imax
+    peor = max(abs(v_ni(rp, rin, rf, sv * vmax, *_ib(si * imax, F(0))))
+               for sv, si in product((-1, 1), repeat=2))
+    assert r.peor == peor
+    # sin ΔT no cambia nada; con ΔT el peor caso crece
+    r0 = SO.offset_opamp(no_inversor(rp, rin, rf), "out", vos=vos, ib=ib, tc_vos=tcv,
+                         tc_ib=tci)
+    assert r0.peor < r.peor
+    assert r0.peor == SO.offset_opamp(no_inversor(rp, rin, rf), "out", vos=vos, ib=ib).peor
+
+
+def test_deriva_por_opamp_y_entradas():
+    po = {"O2": {"tc_vos": F(1, 10 ** 5)}}
+    r = SO.offset_opamp(dos_etapas(), "out", vos=F(1, 1000), tc_vos=F(2, 10 ** 6),
+                        delta_t=F(25), por_opamp=po)
+    assert r.valores[("O1", "vos")] == F(1, 1000) + F(2, 10 ** 6) * 25
+    assert r.valores[("O2", "vos")] == F(1, 1000) + F(1, 10 ** 5) * 25
+    with pytest.raises(EntradaInvalida, match="delta_t ≥ 0"):
+        SO.offset_opamp(dos_etapas(), "out", vos=F(1, 1000), delta_t=F(-1))
+    with pytest.raises(EntradaInvalida, match="claves de"):
+        SO.offset_opamp(dos_etapas(), "out", por_opamp={"O1": {"tc_x": F(1)}})
