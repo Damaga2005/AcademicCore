@@ -65,7 +65,7 @@ __all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
            "equivalente_acoplado", "solve_dc_acoplada", "solve_rps_acoplada",
            "solve_transient_acoplado", "TransitorioNumericoAcoplado",
            "solve_rps_acoplada_multi", "solve_transitorio_acoplado",
-           "resolver_laplace_acoplado"]
+           "resolver_laplace_acoplado", "corriente_acoplada"]
 
 _TIPOS = frozenset({"R", "L", "C", "V", "I"})
 _TOL = Decimal("1e-30")
@@ -734,7 +734,8 @@ def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=Non
     if len(e0.modos) != n:
         raise EntradaInvalida(
             f"{ref}: con |k| = 1 hay modos nulos y la corriente de cada bobina acoplada "
-            "no es una variable de estado; pide la de un C, una L sin acoplar o un modo")
+            "no es una variable de estado; pide la de un C, una L sin acoplar o un modo, "
+            "o la corriente por Laplace con `corriente_acoplada` (fuentes como escalón)")
     # Λ es triangular inferior unitaria: (Λᵀ)^{-1} exacta por sustitución
     k = e0.bobinas.index(r)
     lam = e0.lam
@@ -793,3 +794,41 @@ def resolver_laplace_acoplado(circuito: Circuit, nodo: str, mutuas, condiciones=
         inf = dataclasses.replace(inf, exacto=False,
                                   comprobacion="; ".join(x for x in (inf.comprobacion, nota) if x))
     return inf
+
+
+def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
+                       traza=None, numerico: bool = False):
+    """i(t) de una bobina acoplada por el circuito transformado (decimotercera tanda),
+    **también con |k| = 1** (modos nulos), donde no es una variable de estado y el
+    transitorio por tramos la rehúsa: una H de 1 Ω controlada por la bobina lleva su
+    corriente a la tensión de un nudo nuevo y `resolver_laplace_acoplado` la
+    resuelve (fuentes como escalón en t = 0, condiciones iniciales de las bobinas
+    acopladas por m = Λᵀ·i). Devuelve el informe de Laplace: V(s) es I(s) en A.
+
+    Con |k| = 1 las corrientes iniciales tienen que ser compatibles con el modo nulo
+    (el flujo de ese modo no puede saltar): la parte de i(0⁻) en el modo nulo no
+    entra en m = Λᵀ·i y se pierde (no se modela el impulso de tensión que daría)."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    b = str(bobina).upper()
+    comp = next((c for c in circuito.components if c.ref.upper() == b), None)
+    if comp is None or comp.type.upper() != "L":
+        raise EntradaInvalida(f"{bobina} no es una bobina del circuito")
+    if not any(b in (str(m[0]).upper(), str(m[1]).upper()) for m in mutuas):
+        raise EntradaInvalida(f"{bobina} no está acoplada: su corriente es una variable de "
+                              "estado del transitorio")
+    usados = {c.ref.upper() for c in circuito.components}
+    k = 9000
+    while f"H{k}" in usados:
+        k += 1
+    nudo, j = f"i_{b}", 0
+    while nudo in circuito.nets:
+        j += 1
+        nudo = f"i_{b}_{j}"
+    sonda = Circuit(circuito.name)
+    for c in circuito.components:
+        sonda.add(c)
+    sonda.nets.update(circuito.nets)
+    sonda.add(Component(f"H{k}", "H", Quantity(Decimal(1), parse_unit("ohm")),
+                        {"+": nudo, "-": "0"}, {"control_ref": b}))
+    return resolver_laplace_acoplado(sonda, nudo, mutuas, condiciones, True, traza, numerico)

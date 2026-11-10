@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: decimotercera tanda de límites (L4 corriente acoplada con |k| = 1, L14 deriva térmica)
+
+- L4: `acoplos.corriente_acoplada`: i(t) de una bobina acoplada por Laplace, también con modos nulos; contra el nodal sympy con M directas y Talbot; 5/5 mutaciones.
+- L14: deriva térmica lineal del offset en `offset_opamp`; contra el no inversor a mano; 4/4 mutaciones.
+- Regresión local de los 36 ficheros afectados: pendiente al hacer este commit. CI no ejecutada.
+
 ## 2026-11-09 - Circuitos CI-2: duodécima tanda de límites (L7 diodos en Laplace, L14 saturación con segundo polo y Rin)
 
 - L7: `resolver_laplace_con_diodos`: V(s) con diodos cuando ningún diodo cambia de estado en t ≥ 0 (decidido por el transitorio con diodos con la cola certificada); si cambia, se rehúsa con el instante. Contra V(s) a mano; 6/6 mutaciones.

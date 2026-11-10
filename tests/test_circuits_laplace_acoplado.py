@@ -195,3 +195,98 @@ def test_entradas_invalidas_y_no_decimal():
         A.resolver_laplace_acoplado(c, "o", [("L1", "L2", F(3))])     # no PSD
     inf = A.resolver_laplace_acoplado(c, "o", [("L1", "L2", F(1, 3))], numerico=True)
     assert not inf.exacto and "50 cifras" in inf.comprobacion
+
+
+# --- decimotercera tanda: corriente de una bobina acoplada, también con |k| = 1 --
+# El mismo nodal con M directas, devolviendo la corriente de la bobina (incógnita
+# propia del oráculo); con |k| = 1 el transitorio por tramos la rehúsa porque no es
+# variable de estado.
+
+def oraculo_i(elems, mutuas, ini, bobina):
+    nets = sorted({n for e in elems for n in e[3:]} - {"0"})
+    v = {n: sp.Symbol(f"v_{n}") for n in nets}
+    v["0"] = 0
+    corr = {e[0]: sp.Symbol(f"i_{e[0]}") for e in elems if e[1] in ("L", "V")}
+    kcl = {n: 0 for n in nets}
+    eqs = []
+    lmat = {(e[0], e[0]): _sym(e[2]) for e in elems if e[1] == "L"}
+    for a, b, m in mutuas:
+        lmat[(a, b)] = lmat[(b, a)] = _sym(m)
+    for ref, t, x, n1, n2 in elems:
+        i = ((v[n1] - v[n2]) / _sym(x) if t == "R" else
+             (v[n1] - v[n2]) * S * _sym(x) if t == "C" else corr[ref])
+        if n1 != "0":
+            kcl[n1] += i
+        if n2 != "0":
+            kcl[n2] -= i
+        if t == "V":
+            eqs.append(sp.Eq(v[n1] - v[n2], _sym(x) / S))
+        if t == "L":
+            eqs.append(sp.Eq(v[n1] - v[n2],
+                             sum(lmat.get((ref, r2), 0) * (S * corr[r2] - _sym(ini.get(r2, 0)))
+                                 for r2 in corr if r2.startswith("L"))))
+    eqs += [sp.Eq(kcl[n], 0) for n in nets]
+    sol = sp.solve(eqs, list(v[n] for n in nets) + list(corr.values()), dict=True)
+    assert len(sol) == 1
+    return sp.cancel(sol[0][corr[bobina]])
+
+
+K1 = [("V1", "V", F(5), "a", "0"), ("R1", "R", F(1), "a", "b"), ("L1", "L", F(1), "b", "0"),
+      ("L2", "L", F(4), "o", "0"), ("R2", "R", F(3), "o", "0")]
+
+
+@pytest.mark.parametrize("bobina", ["L1", "L2"])
+def test_corriente_con_k_igual_a_uno_contra_el_nodal(bobina):
+    mut, ini = [("L1", "L2", F(2))], {"L1": F(1), "L2": F(1, 2)}   # flujos compatibles
+    inf = A.corriente_acoplada(circuito(K1), bobina, mut, ini)
+    assert inf.ok and inf.sello.veredicto == "verificado"
+    assert sp.cancel(_vs(inf) - oraculo_i(K1, mut, ini, bobina)) == 0
+    # el transitorio por tramos la rehúsa y remite aquí
+    from academic_core.domain.circuits.circuits import transitorio as T
+    with pytest.raises(EntradaInvalida, match="corriente_acoplada"):
+        A.solve_transitorio_acoplado([T.Tramo(circuito(K1), F(0), None)], bobina, mut,
+                                     T.EstadoInicial("valores", valores=ini))
+
+
+@pytest.mark.parametrize("semilla", range(6))
+def test_redes_con_modo_nulo_contra_el_nodal(semilla):
+    """L = gᵀ·g con g de rango 1 (todas las bobinas en un mismo flujo: |k| = 1 dos
+    a dos) y corrientes iniciales proporcionales al modo (compatibles)."""
+    rng = random.Random(500 + semilla)
+    nb = 2 + semilla % 2
+    el, _mut, _ini, _nodo = _red(rng, nb)
+    g = [F(rng.choice([1, 2, 3]), rng.choice([1, 2])) * rng.choice([1, -1]) for _ in range(nb)]
+    el = [e if e[1] != "L" else (e[0], "L", g[int(e[0][1:]) - 1] ** 2, e[3], e[4]) for e in el]
+    mut = [(f"L{i + 1}", f"L{j + 1}", g[i] * g[j]) for i in range(nb) for j in range(i + 1, nb)]
+    a = F(rng.randint(-3, 3), 2)
+    ini = {f"L{i + 1}": a * g[i] / sum(x * x for x in g) for i in range(nb)}
+    assert len(A.equivalente_acoplado(circuito(el), mut).modos) == 1     # nb − 1 nulos
+    for i in range(nb):
+        b = f"L{i + 1}"
+        inf = A.corriente_acoplada(circuito(el), b, mut, ini, numerico=True)
+        assert inf.ok, inf.linea()
+        ref = oraculo_i(el, mut, ini, b)
+        if inf.exacto:
+            assert sp.cancel(_vs(inf) - ref) == 0, b
+        else:
+            for s0 in (sp.Rational(1, 7), sp.Rational(3), sp.Rational(90)):
+                x, y = _vs(inf).subs(S, s0), ref.subs(S, s0)
+                assert abs(x - y) <= sp.Rational(1, 10 ** 40) * max(abs(y), 1), (b, s0)
+
+
+def test_corriente_xt_contra_talbot():
+    mut, ini = [("L1", "L2", F(2))], {"L1": F(1), "L2": F(1, 2)}
+    inf = A.corriente_acoplada(circuito(K1), "L2", mut, ini)
+    f = sp.lambdify(S, oraculo_i(K1, mut, ini, "L2"), "mpmath")
+    with mp.workdps(30):
+        for t in ("0.05", "0.7", "3"):
+            ref = mp.invertlaplace(f, mp.mpf(t), method="talbot")
+            assert abs(mp.mpf(str(inf.evalua(F(t)))) - ref) < mp.mpf("1e-20"), t
+
+
+def test_corriente_acoplada_entradas():
+    c = circuito(K1)
+    with pytest.raises(EntradaInvalida, match="no es una bobina"):
+        A.corriente_acoplada(c, "R1", [("L1", "L2", F(2))])
+    with pytest.raises(EntradaInvalida, match="no está acoplada"):
+        A.corriente_acoplada(c, "L1", [])

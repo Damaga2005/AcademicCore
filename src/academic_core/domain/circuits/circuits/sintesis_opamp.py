@@ -36,9 +36,12 @@ polo con la tensión del polo sujeta a [Vsat−, Vsat+] y la corriente de su C a
 ±SR·C por diodos ideales a tramos (lineal a trozos: lo resuelven `tramos` en DC y
 el transitorio con diodos de `transitorio_ondas` en el tiempo, a 50 cifras).
 
-Fuera: la deriva térmica del offset; impedancia de modo común; el ruido; la
-saturación con `polo2` y `rin` desde la duodécima (con `rout`, desde la undécima); la recuperación de saturación (el modelo
-sale de ella sin retardo).
+Con `rout` desde la undécima y con `polo2` y `rin` desde la duodécima. Desde la
+decimotercera, la deriva térmica lineal del offset (`tc_vos`, `tc_ib`, `tc_ios`,
+`delta_t` en `offset_opamp`).
+
+Fuera: impedancia de modo común; el ruido; la recuperación de saturación (el
+modelo sale de ella sin retardo); un modelo térmico (la deriva la da quien llama).
 """
 
 from __future__ import annotations
@@ -268,7 +271,7 @@ class OffsetOpamp:
 
 
 def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
-                 por_opamp=None) -> OffsetOpamp:
+                 por_opamp=None, tc_vos=0, tc_ib=0, tc_ios=0, delta_t=0) -> OffsetOpamp:
     """Error de DC en ``salida`` por el offset de los op-amps (octava tanda).
 
     Cada O lleva una fuente Vos en serie con su entrada + (v+ efectiva = v+ + Vos)
@@ -278,6 +281,13 @@ def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
     polo del macromodelo no estampa en s = 0: su redondeo no entra). Por
     linealidad, V = Σ c·x con c exacto, y el peor caso con |x| ≤ valor y signos
     libres es Σ|c|·valor, **exacto** (sin muestrear esquinas).
+
+    **Deriva térmica** (decimotercera tanda): ``tc_vos`` (V/K), ``tc_ib`` y
+    ``tc_ios`` (A/K) y ``delta_t`` (K, ≥ 0, la desviación máxima de la temperatura
+    de referencia): cada máximo pasa a valor + |tc|·ΔT (el peor caso de una deriva
+    lineal en [T₀ − ΔT, T₀ + ΔT], de signo libre); la salida sigue siendo lineal en
+    ellos y el peor caso, exacto. La deriva lineal es la que da quien llama (la de
+    la hoja de datos): no es un modelo térmico.
 
     ``vos`` (V), ``ib`` e ``ios`` (A): valores máximos, comunes a todos los O;
     ``por_opamp``: ref → dict con algunas de esas claves. ``opamp``: el macromodelo
@@ -289,7 +299,11 @@ def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
     from academic_core.domain.circuits.circuits import laplace_circuito as LC
     from academic_core.domain.circuits.units import Quantity, parse_unit
     claves = ("vos", "ib", "ios")
-    comun = {k: _fr(v, k) for k, v in zip(claves, (vos, ib, ios))}
+    tcs = ("tc_vos", "tc_ib", "tc_ios")
+    comun = {k: _fr(v, k) for k, v in zip(claves + tcs, (vos, ib, ios, tc_vos, tc_ib, tc_ios))}
+    delta_t = _fr(delta_t, "delta_t")
+    if delta_t < 0:
+        raise EntradaInvalida("delta_t ≥ 0 (K): la desviación máxima de temperatura")
     os_ = [c for c in circuito.components if c.type.upper() == "O"]
     if not os_:
         raise EntradaInvalida("el circuito no tiene op-amps (O)")
@@ -298,8 +312,9 @@ def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
     for r, d in (por_opamp or {}).items():
         if str(r).upper() not in refs_o:
             raise EntradaInvalida(f"por_opamp: {r} no es un O del circuito")
-        if not isinstance(d, dict) or set(d) - set(claves):
-            raise EntradaInvalida(f"por_opamp[{r}]: un dict con claves de {', '.join(claves)}")
+        if not isinstance(d, dict) or set(d) - set(claves + tcs):
+            raise EntradaInvalida(f"por_opamp[{r}]: un dict con claves de "
+                                  f"{', '.join(claves + tcs)}")
         por[str(r).upper()] = {k: _fr(v, k) for k, v in d.items()}
     valores = {}
     for r in sorted(refs_o):
@@ -307,6 +322,7 @@ def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
             v = por.get(r, {}).get(k, comun[k])
             if v < 0:
                 raise EntradaInvalida(f"{k} de {r}: el valor máximo, ≥ 0 (el signo es libre)")
+            v = v + abs(por.get(r, {}).get(f"tc_{k}", comun[f"tc_{k}"])) * delta_t
             if not _dec(v)[1]:
                 raise EntradaInvalida(f"{k} de {r} = {v} no es decimal finito")
             valores[(r, k)] = v
