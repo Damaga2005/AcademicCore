@@ -761,8 +761,9 @@ def resolver_laplace_acoplado(circuito: Circuit, nodo: str, mutuas, condiciones=
     estampa) y la red resultante va a `laplace_circuito.resolver_laplace`. Las
     condiciones iniciales de las bobinas acopladas (corriente del pin 1 al 2 en
     0⁻; las que no se dan valen 0, como en `resolver_laplace`) pasan a los modos
-    por m = Λᵀ·i. Con |k| = 1 hay modos nulos: la parte de i en ese modo no
-    almacena energía y no entra (lo dice la traza).
+    por m = Λᵀ·i. Con |k| = 1 hay modos nulos: la parte de i en ese modo está en
+    ker L, no lleva flujo (L·i no cambia) ni almacena energía, así que salta en 0
+    sin impulso de tensión y no entra (lo dice la traza).
 
     Exacto si Λ y D son decimales finitos; si no, las L de modo van a 50 cifras y
     el informe lleva ``exacto = False`` y lo dice en `comprobacion`. El sello es el
@@ -805,9 +806,10 @@ def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
     resuelve (fuentes como escalón en t = 0, condiciones iniciales de las bobinas
     acopladas por m = Λᵀ·i). Devuelve el informe de Laplace: V(s) es I(s) en A.
 
-    Con |k| = 1 las corrientes iniciales tienen que ser compatibles con el modo nulo
-    (el flujo de ese modo no puede saltar): la parte de i(0⁻) en el modo nulo no
-    entra en m = Λᵀ·i y se pierde (no se modela el impulso de tensión que daría)."""
+    Con |k| = 1, i(0⁻) puede ser incompatible con la red (decimocuarta tanda): lo que
+    se conserva es el flujo ψ = L·i(0⁻) = Λ·D·m; la parte de i(0⁻) en el modo nulo
+    está en ker L, no lleva flujo y salta en 0 sin impulso, así que i(0⁺) sale de
+    la red y de m = Λᵀ·i (contrastado a mano con flujos incompatibles)."""
     from academic_core.domain.circuits.circuit import Component
     from academic_core.domain.circuits.units import Quantity, parse_unit
     b = str(bobina).upper()

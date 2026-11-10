@@ -290,3 +290,30 @@ def test_corriente_acoplada_entradas():
         A.corriente_acoplada(c, "R1", [("L1", "L2", F(2))])
     with pytest.raises(EntradaInvalida, match="no está acoplada"):
         A.corriente_acoplada(c, "L1", [])
+
+
+# Decimocuarta tanda (2026-11-10): corrientes iniciales **incompatibles** con |k| = 1.
+# Oráculo a mano: dos mallas L1 = 1 H ‖ R1 = 1 Ω y L2 = 4 H ‖ R2 = 4 Ω con M = 2 H
+# (k = 1). Con φ = i1 + 2·i2 (flujo de L1 por L1): v_a = φ' = −R1·i1 y v_b = 2·φ' =
+# −R2·i2, así que i2 = i1/2 para t > 0, φ = 2·i1 y φ' = −φ/2. φ no salta (v finita):
+# i1(t) = φ(0⁻)/2·e^(−t/2), i2 = i1/2. La parte de i(0⁻) en ker L (múltiplos de
+# (2, −1)) no lleva flujo: salta sin impulso y no cambia nada.
+KI = [("L1", "L", F(1), "a", "0"), ("R1", "R", F(1), "a", "0"),
+      ("L2", "L", F(4), "b", "0"), ("R2", "R", F(4), "b", "0")]
+
+
+@pytest.mark.parametrize("ini", [{"L1": F(3), "L2": F(-1)}, {"L1": F(5), "L2": F(-2)},
+                                 {"L1": F(1, 2), "L2": F(1, 4)}, {"L1": F(-7, 3), "L2": F(5, 3)}])
+def test_corrientes_iniciales_incompatibles_con_k_uno_a_mano(ini):
+    mut = [("L1", "L2", F(2))]
+    phi0 = sp.Rational(ini["L1"].numerator, ini["L1"].denominator) + 2 * sp.Rational(
+        ini["L2"].numerator, ini["L2"].denominator)
+    i1 = phi0 / 2 / (S + sp.Rational(1, 2))
+    for b, ref in (("L1", i1), ("L2", i1 / 2)):
+        inf = A.corriente_acoplada(circuito(KI), b, mut, ini)
+        assert inf.ok, inf.linea()
+        assert sp.cancel(_vs(inf) - ref) == 0, (b, ini)
+        # sin término polinómico en s (no hay impulso): grado num < grado den
+        n, d = sp.fraction(sp.cancel(_vs(inf)))
+        assert sp.degree(n, S) < sp.degree(d, S) or n == 0
+        assert sp.cancel(_vs(inf) - oraculo_i(KI, mut, ini, b)) == 0

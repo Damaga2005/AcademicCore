@@ -14,8 +14,13 @@ Oráculos **a mano** (V(s) escrita en sympy; no usan el MNA del motor):
   no hay una V(s) única y se rehúsa con ese instante;
 * sin almacenadores: V(s) = V_dc/s con V_dc del divisor a mano;
 
-y x(t) contra la forma cerrada. No cubre: Zener en ruptura en Laplace (pasa por
-el mismo camino, sin prueba propia), diodos con transistores, ondas no escalón.
+* Zener (Vz = 5,1 V, Rz = 100 Ω) en paralelo con la C tras R1 desde 12 V (decimocuarta
+  tanda): desde 6 V queda en ruptura siempre, V(s) = v∞/s + (6 − v∞)/(s + 1/(C·R1‖Rz))
+  con v∞ = (12/R1 + Vz/Rz)/(1/R1 + 1/Rz) = 63/11 V; desde 0 V entra en ruptura en
+  t* = −R1·C·ln(1 − 5,1/12) y con la fuente a 0 V sale de ella en
+  t* = ln((6 − v∞)/(5,1 − v∞))·C·R1‖Rz, v∞ = 51/11 V (rehusados con ese instante);
+
+y x(t) contra la forma cerrada. No cubre: diodos con transistores, ondas no escalón.
 """
 
 from __future__ import annotations
@@ -131,3 +136,45 @@ def test_cola_sin_certificar_se_rehusa(monkeypatch):
     monkeypatch.setattr(TO, "a_tramos", falso)
     with pytest.raises(EntradaInvalida, match="la cola no se certifica"):
         LC.resolver_laplace_con_diodos(red(), "o", VG)
+
+
+def red_zener(vfuente="12 V"):
+    c = Circuit("z")
+    c.add(Component("V1", "V", q(vfuente), {"+": "a", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "o"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "o", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "0", "K": "o"}))
+    return c
+
+
+ZENER = {"D1": T.ModeloDiodo("D1", "ZENER", F(7, 10), rs=F(100), vz=F(51, 10))}
+RP = sp.Rational(1000 * 100, 1100)
+
+
+def _t_msg(e) -> float:
+    return float(str(e.value).split("t = ")[1].split(" s")[0])
+
+
+def test_zener_en_ruptura_siempre_a_mano():
+    inf = LC.resolver_laplace_con_diodos(red_zener(), "o", ZENER, {"C1": F(6)})
+    assert inf.ok and "D1': 'BRK'" in inf.comprobacion
+    vinf = (sp.Rational(12, 1000) + sp.Rational(51, 1000)) / (sp.Rational(1, 1000) + sp.Rational(1, 100))
+    assert vinf == sp.Rational(63, 11)
+    ref = vinf / S + (6 - vinf) / (S + 1 / (C1 * RP))
+    assert sp.cancel(_vs(inf) - ref) == 0
+    for t in ("0.00005", "0.0002", "0.001"):
+        x = 63 / 11 + (6 - 63 / 11) * math.exp(-float(t) * 11000)
+        assert abs(float(inf.evalua(F(t))) - x) < 1e-12
+
+
+def test_zener_entra_y_sale_de_la_ruptura_se_rehusa():
+    with pytest.raises(EntradaInvalida, match="cambian de estado") as e:
+        LC.resolver_laplace_con_diodos(red_zener(), "o", ZENER)
+    t_mano = -1e-3 * math.log(1 - 5.1 / 12)
+    assert abs(_t_msg(e) - t_mano) < 1e-12 * t_mano and "BRK" in str(e.value)
+    with pytest.raises(EntradaInvalida, match="cambian de estado") as e:
+        LC.resolver_laplace_con_diodos(red_zener("0 V"), "o", ZENER, {"C1": F(6)})
+    vinf = 51 / 11
+    t_mano = math.log((6 - vinf) / (5.1 - vinf)) / 11000
+    assert abs(_t_msg(e) - t_mano) < 1e-12 * t_mano
+    assert "{'D1': 'BRK'} → {'D1': 'OFF'}" in str(e.value)
