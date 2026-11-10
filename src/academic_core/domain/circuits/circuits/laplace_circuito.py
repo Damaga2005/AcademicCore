@@ -945,6 +945,8 @@ def _termino_en_s(term, s: Fraction) -> Fraction:
     from math import factorial
     if term.kind == "delta":
         return Fraction(term.params[0])
+    if term.kind == "delta_n":
+        return Fraction(term.params[0]) * s ** int(term.params[1])
     if term.kind == "exp":
         k, a = term.params
         return Fraction(k) / (s + a)
@@ -1230,9 +1232,9 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
     try:
         # `fracciones_parciales` devuelve los sumandos y el resto de la división;
         # que la descomposición **está completa** lo dice la recombinación de
-        # abajo (exacta), no el resto: la impropia más allá de δ ya se rechaza
-        # dentro de `fracciones_parciales`.
-        terminos = tuple(L.fracciones_parciales(v.num, v.den, traza)[0])
+        # abajo (exacta), no el resto. Desde la decimosexta tanda la impropia
+        # más allá de δ no se rechaza: el cociente exacto da δ^(k) (`delta_n`).
+        terminos = tuple(L.fracciones_parciales(v.num, v.den, traza, impulsos=True)[0])
     except EntradaInvalida as exc:
         if not numerico:
             return InformeLaplace(

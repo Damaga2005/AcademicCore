@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: decimosexta tanda de límites (L8/L7 impulsos de orden superior, L4 corriente con |k| = 1 con ondas y diodos; tres defectos previos de L6 y L10)
+
+- L8/L7: `fracciones_parciales(..., impulsos=True)` da los impulsos `δ^(k)(t)` exactos de una impropia con cociente de grado ≥ 1 (término `delta_n`); `resolver_laplace` ya no la da por `UNSUPPORTED`. Contra `sp.div`, la antitransformada de sympy y dos y tres derivadores ideales en cascada a mano; 9/9 mutaciones.
+- L4: `acoplos.corriente_acoplada_estado`: la corriente de una bobina acoplada con |k| = 1 con ondas no DC y con diodos a tramos, leída del estado (DC exacto de la red de cada instante); nunca exacta. Contra la EDO del flujo a mano, un nodal en sympy con M directas y Talbot, el diodo a mano y dos diferenciales con otros caminos; 13/13 mutaciones.
+- Defecto corregido (L6): **rechazo en falso** del transitorio con senoides. El contraste interno con `solve_transient` iba con 600 pasos para 40 periodos o para todo el tramo, y un RC de 1 kΩ y 1 mF con 50 Hz se rehusaba («se aparta del numérico»). Ahora, 150 pasos por periodo de la senoide más rápida y, si no caben en 1500, se contrasta el principio y se dice. 6/6 mutaciones. Cerca de una resonancia de Q alto puede seguir pasando (no medido).
+- Defecto corregido (L6): la suma de fasores iba con el contexto decimal ambiente y el transitorio con senoides quedaba en ~10⁻²⁹ en vez de las 50 cifras documentadas.
+- Defecto corregido (L10): `solve_con_diodos` con un almacenador y estado inicial «valores» reventaba con `AttributeError`.
+- Regresión local: pendiente de terminar al escribir esto. CI no ejecutada.
+
 ## 2026-11-10 - Circuitos CI-2: decimoquinta tanda de límites (L4 corriente con |k| = 1 por tramos, salto de flujo forzado)
 
 - L4: `acoplos.corriente_acoplada_tramos`: la corriente de una bobina acoplada en varios tramos con fuentes DC, también con |k| = 1, por Laplace tramo a tramo (50 cifras en las conmutaciones, `exacto = False`). Contra la forma cerrada a mano con k = 1 y una diferencial con el transitorio por tramos con k < 1; 6/6 mutaciones (4 rápidas: estado no pasado, evaluado a mitad de tramo, sin tiempo local, frontera del tramo; 2 que solo ve la diferencial: signo de la tensión del C y estado de la L sin acoplar perdido).

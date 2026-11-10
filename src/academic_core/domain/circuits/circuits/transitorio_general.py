@@ -355,7 +355,7 @@ def _escalas(terminos) -> tuple:
                     lentos.append(-re)
             continue
         k = term.kind
-        if k == "delta":
+        if k in ("delta", "delta_n"):
             continue
         if k in ("exp", "t_exp"):
             a = float(term.params[1])
@@ -547,7 +547,10 @@ def resuelve_tramo(circuito: Circuit, t0, estado: dict, cantidades: list,
         d: dict = {}
         for w, pr, pi in lista:
             a = d.get(w, (Decimal(0), Decimal(0)))
-            d[w] = (a[0] + pr, a[1] + pi)
+            # a 50 cifras (2026-11-10): con el contexto ambiente (28) la suma
+            # redondeaba cada fasor y el régimen senoidal quedaba en ~10⁻²⁹
+            with con_precision():
+                d[w] = (a[0] + pr, a[1] + pi)
         agrupados.append(tuple((w, pr, pi) for w, (pr, pi) in sorted(d.items())))
 
     def xp(j, t):
@@ -589,9 +592,43 @@ def resuelve_tramo(circuito: Circuit, t0, estado: dict, cantidades: list,
 #: presupuesto de pasos de TR por contraste (2026-11-08, sexta ronda)
 _PASOS_CONTRASTE = 20000
 
+#: pasos de TR por periodo de la senoide más rápida en el contraste (2026-11-10): el
+#: error de TR en el régimen forzado es ≈ (ωh)²/12 de la respuesta por unidad de
+#: sensibilidad d ln H/d ln ω; con 150 pasos, 1,5·10⁻⁴ (el umbral es 10⁻³)
+PASOS_POR_PERIODO = 150
+#: tope de pasos por senoides: por encima se contrasta solo el principio
+PASOS_SENOS = 1500
+
+
+def ventana_senoidal(senos, dur) -> tuple:
+    """(duración que se contrasta, pasos mínimos, ¿recortada?) para un tramo con senoides.
+
+    Antes (defecto hallado el 2026-11-10) el contraste iba siempre con 600 pasos:
+    un tramo sin final con un polo lento se contrastaba en 40 periodos (15 pasos
+    por periodo) y uno con final, en lo que durase; el TR se apartaba más de 10⁻³
+    y un RC de 1 kΩ y 1 mF con 50 Hz **se rehusaba en falso**. Ahora se piden
+    `PASOS_POR_PERIODO` por periodo de la senoide más rápida que pesa (amplitud ≥
+    10⁻⁴ de la mayor) y, si eso pasa de `PASOS_SENOS`, se contrasta solo el
+    principio (lo dice la traza). Sin senoides no cambia nada: (dur, 0, False).
+    """
+    import math
+    dur = _D(dur)
+    pesos = [(float(w), math.hypot(float(a), float(b))) for w, a, b in senos]
+    mayor = max((m for _w, m in pesos), default=0.0)
+    w = max((w for w, m in pesos if w > 0 and m >= 1e-4 * mayor and m > 0), default=0.0)
+    if w <= 0 or dur <= 0:
+        return dur, 0, False
+    periodo = 2 * math.pi / w
+    pasos = math.ceil(PASOS_POR_PERIODO * float(dur) / periodo)
+    if pasos <= PASOS_SENOS:
+        return dur, pasos, False
+    corta = Decimal(repr(PASOS_SENOS / PASOS_POR_PERIODO * periodo))
+    return corta, PASOS_SENOS, True
+
 
 def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
-                       evalua, traza: Traza, etiqueta: str, ritmo: float = 0.0) -> bool:
+                       evalua, traza: Traza, etiqueta: str, ritmo: float = 0.0,
+                       pasos_min: int = 0) -> bool:
     """El tramo contra `solve_transient` (TR): mismas fuentes (td corrido a t0), ic.
 
     Devuelve False si el numérico no arranca (lazos de C o cortes de L con `ic`);
@@ -601,6 +638,9 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
     fase de TR acumulado en `dur` es ≈ ritmo³·h²·dur/12; se pide ≤ 10⁻⁴, con 600
     pasos como mínimo. Con 600 fijos, una oscilación que crece (resistencia
     negativa) se apartaba 1,3·10⁻³ del numérico y se rechazaba sin estar mal.
+
+    `pasos_min` (2026-11-10): suelo de pasos que pone quien llama (`ventana_senoidal`:
+    pasos por periodo de la senoide más rápida).
     """
     from academic_core.domain.circuits.mna.transient import (
         TransientConfig, TransientStatus, solve_transient,
@@ -666,7 +706,7 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
         for e in extra:
             gemelo.add(e)
     gemelo.nets.update(circuito.nets)
-    pasos = 600
+    pasos = max(600, int(pasos_min))
     if ritmo > 0:
         import math as _m
         d = float(dur)
