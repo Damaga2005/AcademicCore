@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-10 - Circuitos CI-2: decimoctava tanda de límites (L2 gran señal general)
+
+- L2: `solve_gran_senal` ya no rehúsa Shockley, transistores, varias fuentes con onda, ondas periódicas que no son `sine`, subarmónicos ni salidas que no son de estado con almacenadores: muestreo del DC del instante con Gauss-Legendre adaptativo (sin almacenadores), cierre periódico generalizado (diodos a tramos con almacenadores) y tiro numérico sobre el periodo (Shockley o transistores con almacenadores). Todo numérico y rotulado.
+- Contra Lambert W (Shockley), la ley cuadrática a mano (MOSFET en tres regiones), funciones a mano con `findroot`/`quad` (dos senos, pulso), la media onda RL de libro (una y dos ramas), el tiro a mano del filtro RC (nudos que no son estado), Radau de scipy (tiro) y un subarmónico metamórfico.
+- Defecto corregido durante la tanda: un cambio de estado en el borde de un panel se saltaba la comprobación de continuidad.
+- Siguen fuera: mezcla de diodos a tramos con Shockley o transistores, ondas que no se repiten, histéresis, salidas que el estado no fija, órbitas inestables en el tiro. No probados: subarmónico verdadero, BJT/JFET en gran señal, tiro con más de un almacenador.
+- Regresión local de los 37 ficheros afectados (sin las lentas): 1426 pasan, 0 fallos; los dos ficheros de gran señal enteros: 29 pasan (no la suite entera). Mutaciones 23/25 (dos supervivientes sin efecto en el resultado). CI no ejecutada.
+
 ## 2026-11-10 - Circuitos CI-2: decimoséptima tanda de límites (L2 gran señal en régimen permanente con diodos a tramos)
 
 - L2: `fasores_gran_senal.solve_gran_senal`: media, eficaz, armónicos y distorsión del régimen permanente con diodos a tramos y una fuente senoidal, que en fasores se rehusaba. Sin almacenadores, primitivas en forma cerrada sobre la característica afín a tramos; con C o L, el cierre periódico del transitorio y cuadratura de Gauss-Legendre (solo para una variable de estado). Nunca exacta.

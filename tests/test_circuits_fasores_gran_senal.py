@@ -17,11 +17,15 @@ Oráculos **independientes** del motor:
 * metamórficas: `td` no cambia los coeficientes; va → −va los multiplica por
   (−1)^k.
 
-No cubre: Shockley ni transistores (se rehúsan), más de una fuente con onda,
-ondas que no son `sine`, subarmónicos, con almacenadores una salida que no sea
-variable de estado, una L como almacenador, ni más topologías que las de aquí.
-La histéresis y la discrepancia del segundo camino se prueban **inyectándolas**
-(no hay aquí un circuito que las produzca).
+Desde la decimoctava tanda, con el filtro RC también una salida que no es variable
+de estado (los nudos o y d contra el mismo tiro a mano) y el subarmónico como
+**metamórfica** (el régimen real escrito como bloque de dos periodos: fundamental
+f/2, impares nulos). Shockley, transistores, varias fuentes, pulsos, una L y
+varios almacenadores están en `test_circuits_fasores_gran_senal_general.py`.
+
+No cubre: un subarmónico verdadero (no hay aquí un circuito que lo dé), ni más
+topologías que las de aquí. La histéresis y la discrepancia del segundo camino se
+prueban **inyectándolas** (no hay aquí un circuito que las produzca).
 """
 
 from __future__ import annotations
@@ -251,7 +255,13 @@ def test_metamorficas_td_y_signo_de_la_amplitud():
 
 def test_rechazos():
     c, m = media_onda(seno(10))
-    with pytest.raises(EntradaInvalida, match="sin diodos"):
+    lineal = Circuit("lineal")
+    lineal.add(Component("V1", "V", q("0 V"), {"+": "o", "-": "0"}, seno(1)))
+    lineal.add(Component("R1", "R", q("1 ohm"), {"1": "o", "2": "0"}))
+    with pytest.raises(EntradaInvalida, match="sin diodos ni transistores"):
+        G.solve_gran_senal(lineal, {}, "o")
+    # (decimoctava tanda) sin modelo a tramos el diodo va por Shockley: sin Is, n, Vt
+    with pytest.raises(EntradaInvalida, match="diodos sin modelo"):
         G.solve_gran_senal(c, {}, "o")
     with pytest.raises(EntradaInvalida, match="entero ≥ 1"):
         G.solve_gran_senal(c, m, "o", 0)
@@ -259,7 +269,8 @@ def test_rechazos():
         G.solve_gran_senal(c, m, "o", 3, estado=object())
     with pytest.raises(EntradaInvalida, match="no se resuelve|no fija"):
         G.solve_gran_senal(c, m, "no_existe", 3)
-    with pytest.raises(EntradaInvalida, match="diodos sin modelo"):
+    # D1 sin modelo a tramos cuenta como Shockley: mezcla con el D9 a tramos
+    with pytest.raises(EntradaInvalida, match="no se mezclan"):
         G.solve_gran_senal(c, {"D9": ideal("D9")}, "o")
     sin_onda, _ = media_onda({})
     with pytest.raises(EntradaInvalida, match="sin fuente con onda"):
@@ -267,19 +278,17 @@ def test_rechazos():
     cero, _ = media_onda(seno(0))
     with pytest.raises(EntradaInvalida, match="amplitud 0"):
         G.solve_gran_senal(cero, m, "o")
-    pulso, _ = media_onda({"wave": {"type": "pulse", "v1": q("0 V"), "v2": q("5 V"),
-                                    "td": D(0), "tr": D("0.1"), "tf": D("0.1"),
-                                    "width": D(1), "period": D(4)}})
-    with pytest.raises(EntradaInvalida, match="cubre `sine`"):
-        G.solve_gran_senal(pulso, m, "o")
-    dos, _ = media_onda(seno(10))
-    dos.add(Component("V2", "V", q("0 V"), {"+": "o2", "-": "0"}, seno(1, f="150")))
-    dos.add(Component("R9", "R", q("1 ohm"), {"1": "o2", "2": "o"}))
-    with pytest.raises(EntradaInvalida, match="más de una fuente con onda"):
-        G.solve_gran_senal(dos, m, "o")
+    # (decimoctava tanda) un pulso o dos fuentes con onda ya no se rehúsan (van por
+    # el muestreo: `test_circuits_fasores_gran_senal_general.py`); una onda que no se
+    # repite, sí
+    expo, _ = media_onda({"wave": {"type": "exp", "v1": q("0 V"), "v2": q("5 V"),
+                                   "td1": D(0), "tau1": D("0.1"), "td2": D(1),
+                                   "tau2": D("0.1")}})
+    with pytest.raises(EntradaInvalida, match="no se repite"):
+        G.solve_gran_senal(expo, m, "o")
     tr, _ = media_onda(seno(10))
     tr.add(Component("M1", "M", None, {"D": "o", "G": "s", "S": "0", "B": "0"}))
-    with pytest.raises(EntradaInvalida, match="transistores"):
+    with pytest.raises(EntradaInvalida, match="no se mezclan"):
         G.solve_gran_senal(tr, m, "o")
     r = G.solve_gran_senal(c, m, "o", 2)
     with pytest.raises(EntradaInvalida, match="float"):
@@ -505,22 +514,55 @@ def test_la_cuadratura_que_no_cierra_se_rehusa(monkeypatch, cierre_filtro):
         G.solve_gran_senal(c, m, "C1", 3)
 
 
-def test_sin_cierre_periodico_o_con_subarmonico_se_rehusa(monkeypatch, cierre_filtro):
-    """El transitorio que sigue bajo demanda (sin régimen demostrado) y el que cierra
-    cada q > 1 periodos: se arman desde el cierre real (no hay aquí un circuito que
-    los dé en un tiempo razonable)."""
+class _Desplazada:
+    """Un periodo de la solución del motor corrido T hacia delante (mismo régimen)."""
+
+    class _Tr:
+        def __init__(self, tr, dt):
+            self.t_ini, self.t_fin, self.estados = tr.t_ini + dt, tr.t_fin + dt, tr.estados
+
+    def __init__(self, sol, dt):
+        self.sol, self.dt = sol, dt
+        self.tramos = [self._Tr(tr, dt) for tr in sol.tramos]
+
+    def evalua(self, t):
+        from academic_core.domain.circuits.circuits.transitorio import _D
+        return self.sol.evalua(_D(t) - _D(self.dt))
+
+
+def test_sin_cierre_periodico_se_rehusa_y_el_subarmonico_se_da(monkeypatch, cierre_filtro):
+    """El transitorio que sigue bajo demanda (sin régimen demostrado) se rehúsa. El
+    que cierra cada q > 1 periodos se da desde la decimoctava tanda con fundamental
+    f/q: aquí, **metamórfica**, el régimen real (de periodo T) escrito como un bloque
+    de q = 2 periodos (el segundo, el primero corrido T) tiene que dar fundamental
+    f/2, los armónicos impares nulos y el 2k igual al k del de periodo T (no hay aquí
+    un circuito con un subarmónico verdadero)."""
     import copy
     import dataclasses
     c, m = filtro()
     cierre = cierre_filtro.tramos[-1]
     bloque = cierre.terminos[0]
-    # subarmónico: el mismo periodo dos veces en el bloque
+    _con_cierre(monkeypatch, cierre_filtro)
+    uno = G.solve_gran_senal(c, m, "C1", 3)
+    (s0,) = bloque.sols
+    doble = dataclasses.replace(bloque, sols=(s0, _Desplazada(s0, bloque.periodo)))
     sub = copy.copy(cierre_filtro)
-    doble = dataclasses.replace(bloque, sols=bloque.sols * 2)
     sub.tramos = cierre_filtro.tramos[:-1] + [dataclasses.replace(cierre, terminos=(doble,))]
     _con_cierre(monkeypatch, sub)
-    with pytest.raises(EntradaInvalida, match="subarmónico"):
-        G.solve_gran_senal(c, m, "C1", 3)
+    dos = G.solve_gran_senal(c, m, "C1", 6)
+    assert dos.q == 2 and uno.q == 1
+    assert dos.frecuencia == uno.frecuencia / 2 and dos.periodo_fuentes == uno.periodo_fuentes
+    tol = D("1e-25")
+    assert abs(dos.media - uno.media) < tol and abs(dos.eficaz - uno.eficaz) < tol
+    for k in range(1, 7):
+        h = dos.armonicos[k - 1]
+        if k % 2:
+            assert abs(h.a) < tol and abs(h.b) < tol, k
+        else:
+            u = uno.armonicos[k // 2 - 1]
+            assert abs(h.a - u.a) < tol and abs(h.b - u.b) < tol, k
+    for t in ("0.3", "1.1", "3.7", "250.7"):
+        assert abs(dos.evalua(F(t)) - uno.evalua(F(t))) < tol, t
     # sin cierre: el último tramo no lleva un bloque que se repita
     abierto = copy.copy(cierre_filtro)
     abierto.tramos = cierre_filtro.tramos[:-1] + [dataclasses.replace(cierre, terminos=(object(),))]
@@ -529,9 +571,45 @@ def test_sin_cierre_periodico_o_con_subarmonico_se_rehusa(monkeypatch, cierre_fi
         G.solve_gran_senal(c, m, "C1", 3)
 
 
-def test_con_almacenadores_la_salida_es_una_variable_de_estado():
+def test_con_almacenadores_una_salida_que_no_es_de_estado(monkeypatch, cierre_filtro):
+    """(Decimoctava tanda) antes se rehusaba. El nudo o es la tensión de C1 (la misma
+    onda por el DC del instante: diferencial entre los dos caminos) y el nudo d, entre
+    el diodo y R1, es vs − Vγ con el diodo ON y v_C con él OFF (sin corriente en R1):
+    contra el tiro a mano."""
     c, m = filtro()
-    with pytest.raises(EntradaInvalida, match="variable de estado"):
-        G.solve_gran_senal(c, m, "o", 3)
-    with pytest.raises(EntradaInvalida, match="no un par de nudos"):
-        G.solve_gran_senal(c, m, ("o", "d"), 3)
+    vistos = _con_cierre(monkeypatch, cierre_filtro)
+    estado = G.solve_gran_senal(c, m, "C1", 4)
+    nudo = G.solve_gran_senal(c, m, "o", 4)
+    assert nudo.metodo == "transitorio_estado" and nudo.salida == "o"
+    assert [v[1] for v in vistos] == ["C1", "C1"]      # un transitorio por almacenador
+    tol = D("1e-30")
+    assert abs(nudo.media - estado.media) < tol and abs(nudo.eficaz - estado.eficaz) < tol
+    for h, g in zip(nudo.armonicos, estado.armonicos):
+        assert abs(h.a - g.a) < tol and abs(h.b - g.b) < tol
+    v, t_on, t_off, per = _oraculo_filtro()
+    VG = mp.mpf(VG_Q.numerator) / VG_Q.denominator
+    w = 2 * mp.pi / per
+    td = mp.mpf(1) / 4
+
+    def vd(t):
+        tau = t_on + mp.fmod(t - t_on, per)
+        if tau < t_on:
+            tau += per
+        if tau <= t_off:
+            return VM * mp.sin(w * (tau - td)) - VG
+        return v(tau)
+
+    pts = [t_on, t_off, t_on + per]
+    media = mp.quad(vd, pts) / per
+    eficaz = mp.sqrt(mp.quad(lambda t: vd(t) ** 2, pts) / per)
+    arm = [(2 * mp.quad(lambda t: vd(t) * mp.cos(k * w * (t - td)), pts) / per,
+            2 * mp.quad(lambda t: vd(t) * mp.sin(k * w * (t - td)), pts) / per)
+           for k in range(1, 5)]
+    r = G.solve_gran_senal(c, m, "d", 4)
+    _compara(r, media, eficaz, arm, mp.mpf("1e-20"))
+    par = G.solve_gran_senal(c, m, ("d", "o"), 4)
+    for t in ("0.3", "0.9", "1.6"):
+        assert abs(_mp(r.evalua(F(t))) - vd(mp.mpf(t))) < mp.mpf("1e-20"), t
+        assert abs(_mp(par.evalua(F(t))) - (vd(mp.mpf(t)) - v(mp.mpf(t)))) < mp.mpf("1e-20")
+    with pytest.raises(EntradaInvalida, match="no se resuelve|no fija"):
+        G.solve_gran_senal(c, m, "no_existe", 2)
