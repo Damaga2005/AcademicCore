@@ -212,14 +212,9 @@ def test_quiebres_y_trozos_y_el_contraste_con_el_evaluador_de_ondas(monkeypatch)
 
 
 def test_lo_que_sigue_fuera_se_rechaza():
-    # una exp junto a un pulso periódico sin final no se repite nunca
-    k = rc(pulse(0, 1, 0, 0, 0, "0.001", "0.002"))
-    k.add(Component("I1", "I", q("0 A"), {"+": "b", "-": "0"},
-                    {"wave": {"type": "exp", "v1": q("0 A"), "v2": q("1 mA"), "td1": D(0),
-                              "tau1": D("0.001"), "td2": D(1), "tau2": D("0.001")}}))
-    with pytest.raises(EntradaInvalida, match="no se repite"):
-        T.solve_transitorio([T.Tramo(k, F(0), None)], "C1", T.EstadoInicial("valor", F(0)),
-                            Traza())
+    # (una exp junto a un pulso periódico sin final se rehusaba aquí hasta el
+    # 2026-11-10; ahora va por superposición:
+    # `tests/test_circuits_transitorio_superposicion.py`)
     # un tipo que no existe (am ya no es el ejemplo: se admite desde 2026-11-08)
     raro = rc({"wave": {"type": "noise", "va": q("1 V")}})
     with pytest.raises((UnsupportedElementError, EntradaInvalida)):

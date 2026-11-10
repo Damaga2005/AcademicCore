@@ -502,13 +502,8 @@ def test_norma_potencia_y_resuelve_lineal():
 
 def test_muestreo_rechazos(monkeypatch):
     c, m = _dos_senos()
-    # mezcla de diodos a tramos y de Shockley
-    mix = Circuit("mix")
-    for comp in c.components:
-        mix.add(comp)
-    mix.add(Component("D2", "D", None, {"A": "o", "K": "0"}, SH))
-    with pytest.raises(EntradaInvalida, match="no se mezclan"):
-        G.solve_gran_senal(mix, m, "o")
+    # (la mezcla de diodos a tramos y de Shockley sin almacenadores se rehusaba
+    # aquí hasta la decimonovena tanda: ahora `test_circuits_fasores_gran_senal_mixto.py`)
     # la cuadratura que no cierra en la profundidad máxima
     monkeypatch.setattr(G, "PROFUNDIDAD_MAX", 0)
     monkeypatch.setattr(G, "TOL_MUESTREO_TRAMOS", D("1e-60"))

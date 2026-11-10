@@ -227,7 +227,36 @@ class Holgura:
             hm = self(m)
             pila.append((m, b1, hm, h2))
             pila.append((a1, m, h1, hm))
-        return fin
+        return fin if fin is None else self._afina(a, fin)
+
+    def _afina(self, a, fin):
+        """De «el primer t con h < −tol» al cero de h (2026-11-10, decimonovena tanda).
+
+        La bisección localiza a 10⁻⁴⁵ el punto donde la holgura baja de **−tol**
+        (10⁻³⁰ de su escala), no su cero: t* quedaba desplazado tol/|h'| (medido
+        3·10⁻³¹ relativo en un RC con diodo). Si el cruce es transversal, unos
+        pasos de Newton desde `fin` hacia atrás dan el cero. Se acepta solo si no
+        sale de `(a, fin]`, si el paso total es del tamaño que explica la
+        tolerancia (≤ 4·tol/|h'|) y si |h| queda a 10⁻⁴⁰ de su escala: en una
+        tangencia (h' ≈ 0) Newton no vale y se deja `fin`, como antes."""
+        with con_precision():
+            t = fin
+            for _ in range(4):
+                d = self.d1(t)
+                if d >= 0:
+                    return fin
+                h = self(t)
+                paso = h / d
+                if abs(paso) > 4 * self.tol / abs(d) + Decimal("1e-45") * max(Decimal(1), abs(fin)):
+                    return fin
+                t = t - paso
+                if not (a < t <= fin):
+                    return fin
+                if abs(paso) <= Decimal("1e-48") * max(Decimal(1), abs(t)):
+                    break
+            if abs(self(t)) > Decimal("1e-10") * self.tol:
+                return fin
+            return t
 
     def cola(self, t_fin: Decimal) -> str:
         """Tras `t_fin`, para siempre: "seguro" (no cruza), "cruza" (cruzará),

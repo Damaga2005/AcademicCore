@@ -618,15 +618,22 @@ def _sondas(equiv: Circuit, ref: str, tipo: str, x0: Decimal,
     `empuja` dice si en el umbral exacto la trayectoria entra en violación
     (OFF que sube, ON cuya corriente baja).
     """
+    # 2026-11-10 (decimonovena tanda): el segundo punto de la recta se toma en el
+    # decimal de 50 cifras más cercano a x∞ y la pendiente se calcula con ESE
+    # punto (antes: el DC se hacía en x∞ redondeado a las 28 cifras del contexto
+    # ambiente y la recta se trazaba como si fuera x∞ exacto, con lo que t* se
+    # apartaba ~10⁻²⁸ relativo). u es afín en x: dos puntos exactos dan la recta
+    # exacta, y u(x∞) sale de evaluarla en el x∞ racional.
+    xb = _a_decimal(xinf)
+    if xb == x0 and Fraction(x0) != xinf:
+        xb = x0 + (Decimal(1) if x0 == 0 else abs(x0))
     dc_a = _sustituye_almacenador(equiv, ref, tipo, x0)
-    dc_b = _sustituye_almacenador(
-        equiv, ref, tipo,
-        Decimal(xinf.numerator) / Decimal(xinf.denominator))
+    dc_b = _sustituye_almacenador(equiv, ref, tipo, xb)
     inf_a = resolver_dc(dc_a)
     inf_b = resolver_dc(dc_b)
     if not inf_a.sello.ok or not inf_b.sello.ok:
         raise InvarianteRota("la sonda del diodo no se sella")
-    vca, vcb = Fraction(x0), xinf
+    vca, vcb = Fraction(x0), Fraction(xb)
     out = {}
     for rd, mod in modelos.items():
         comp_d = next(c for c in tramo.circuito.components
@@ -646,7 +653,7 @@ def _sondas(equiv: Circuit, ref: str, tipo: str, x0: Decimal,
             qq = (ua - ub) / (vca - vcb)
             p = ua - qq * vca
         u0 = p + qq * vca
-        uinf = p + qq * vcb
+        uinf = p + qq * xinf
         empuja = (uinf > u0) if s == "OFF" else (uinf < u0)
         out[rd] = (s, u0, uinf, umbral, u0 == umbral and empuja)
     return out
@@ -908,7 +915,11 @@ def _x0_inicial(tramo: Tramo, ref: str, tipo: str, redes: list, modelos: dict,
 
 
 def _a_decimal(x: Fraction) -> Decimal:
-    return Decimal(x.numerator) / Decimal(x.denominator)
+    """El decimal de 50 cifras (`PRECISION`) más cercano; antes dividía en el
+    contexto ambiente (28) y un x(0) = 1/3 entraba ya con error 10⁻²⁸."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    with con_precision():
+        return Decimal(x.numerator) / Decimal(x.denominator)
 
 
 __all__ = ["Tramo", "EstadoInicial", "TramoResuelto", "SolucionTransitorio",

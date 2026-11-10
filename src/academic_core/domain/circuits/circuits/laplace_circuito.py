@@ -1410,7 +1410,9 @@ def resolver_laplace_con_diodos(circuito: Circuit, nodo: str, modelos: dict,
             raise EntradaInvalida(
                 f"los diodos cambian de estado en t = {primero.t_fin} s ({primero.estados}"
                 + (f" → {despues}" if despues else ": la cola no se certifica") + "): V(s) no "
-                "es una sola función racional; resuélvelo por tramos (transitorio con diodos)")
+                "es una sola función racional; la transformada como suma de trozos con "
+                "retardo la da `laplace_tramos.resolver_laplace_a_tramos` (y x(t), el "
+                "transitorio con diodos)")
         estados = dict(primero.estados)
         como = ("un solo segmento sin final del transitorio con diodos, con la cola "
                 "certificada")
