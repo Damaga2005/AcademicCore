@@ -412,19 +412,154 @@ def test_ciclo_limite_factor_geometrico_contra_rk4_propio():
 # Rechazos
 # --------------------------------------------------------------------------- #
 
-def test_rechaza_sin_diodos_y_con_ondas():
+def test_rechaza_sin_diodos():
     with pytest.raises(EntradaInvalida, match="sin diodos"):
         LT.resolver_laplace_a_tramos(_clamp(), "n2", {})
-    c = _clamp()
-    seno = Circuit("seno")
-    for x in c.components:
-        if x.ref == "V1":
-            seno.add(Component("V1", "V", q("5 V"), dict(x.pins),
-                               {"wave": {"type": "sine", "vo": 0, "va": 5, "freq": 50}}))
-        else:
-            seno.add(x)
-    with pytest.raises(EntradaInvalida, match="solo admite fuentes constantes"):
-        LT.resolver_laplace_a_tramos(seno, "n2", {"D1": VG})
+    with pytest.raises(EntradaInvalida, match="horizonte"):
+        LT.resolver_laplace_a_tramos(_clamp(), "n2", {"D1": VG}, horizonte=0)
+    with pytest.raises(EntradaInvalida, match="float"):
+        LT.resolver_laplace_a_tramos(_clamp(), "n2", {"D1": VG}, horizonte=0.5)
+
+
+# --------------------------------------------------------------------------- #
+# Fuentes con onda (vigésima tanda, 2026-11-10): antes se rehusaban
+# --------------------------------------------------------------------------- #
+
+def _seno(va="5 V", f="50"):
+    return {"wave": {"type": "sine", "vo": q("0 V"), "va": q(va), "freq": Decimal(f),
+                     "td": Decimal(0)}}
+
+
+def test_media_onda_sin_almacenadores_regimen_periodico_contra_quad():
+    """V1 = 5·sin(2π50t) → D1 (Vγ = 0,7) → R: v_o = max(0, v_s − 0,7), periódica desde
+    t = 0. A mano: V(s) = [∫ de un periodo]/(1 − e^{−sT}), la integral con `quad`."""
+    c = Circuit("media onda")
+    c.add(Component("V1", "V", q("0 V"), {"+": "s", "-": "0"}, _seno()))
+    c.add(comp("D1", "D", None, {"A": "s", "K": "o"}))
+    c.add(comp("R1", "R", "1 kohm", {"1": "o", "2": "0"}))
+    tr = LT.resolver_laplace_a_tramos(c, "o", {"D1": VG})
+    assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.02")
+    assert tr.exacto is False and tr.trozos[0].absoluto
+    w = 2 * mp.pi * 50
+    per = mp.mpf(1) / 50
+    t1 = mp.asin(mp.mpf("0.7") / 5) / w
+    assert abs(mp.mpf(str(tr.trozos[1].t_ini)) - t1) < mp.mpf(10) ** -45
+    for s in (mp.mpf(30), mp.mpc(10, 200), mp.mpc(400, -50)):
+        uno = mp.quad(lambda t: (5 * mp.sin(w * t) - mp.mpf("0.7")) * mp.exp(-s * t),
+                      [t1, per / 4, per / 2 - t1])
+        esperado = uno / (1 - mp.exp(-s * per))
+        assert abs(_mpc(tr.en_s(_s(s))) - esperado) < mp.mpf(10) ** -40 * abs(esperado)
+    # en el tiempo, también tras muchos periodos
+    for t in ("0.003", "0.012", "0.7231"):
+        esperado = max(mp.mpf(0), 5 * mp.sin(w * mp.mpf(t)) - mp.mpf("0.7"))
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - esperado) < mp.mpf(10) ** -40
+
+
+def test_pulso_unico_sobre_el_clamp_a_mano():
+    """El clamp de arriba con V1 = pulso de 5 V entre 1 y 3 ms (una sola vez) y C a 0:
+    0 hasta 1 ms; carga OFF hasta 0,7 V; ON hasta 3 ms; después descarga ON hacia
+    0,49 V (0,7·3/10·… por el divisor) hasta que v = 0,7 y OFF hacia 0."""
+    c = Circuit("pulso")
+    c.add(Component("V1", "V", q("0 V"), {"+": "n1", "-": "0"}, {"wave": {
+        "type": "pulse", "v1": q("0 V"), "v2": q("5 V"), "td": Decimal("0.001"),
+        "tr": Decimal(0), "tf": Decimal(0), "width": Decimal("0.002"), "period": Decimal(0)}}))
+    for x in _clamp().components:
+        if x.ref != "V1":
+            c.add(x)
+    tr = LT.resolver_laplace_a_tramos(c, "n2", {"D1": VG})
+    assert [x.estados["D1"] for x in tr.trozos] == ["OFF", "OFF", "ON", "ON", "OFF"]
+    tau1, tau2 = mp.mpf(3) / 1000, mp.mpf(21) / 10000
+    ta = mp.mpf(1) / 1000
+    tb = ta + tau1 * mp.log(5 / mp.mpf("4.3"))            # v llega a 0,7
+    tc = mp.mpf(3) / 1000
+    vc = mp.mpf("3.71") + (mp.mpf("0.7") - mp.mpf("3.71")) * mp.exp(-(tc - tb) / tau2)
+    # tras el pulso, ON: v∞ = 0,7·3/10 = 0,21 (fuente a 0: Thévenin de 0,7 V por R2 ∥ R1)
+    vinf = mp.mpf("0.21")
+    td = tc + tau2 * mp.log((vc - vinf) / (mp.mpf("0.7") - vinf))
+    assert abs(mp.mpf(str(tr.trozos[2].t_ini)) - tb) < mp.mpf(10) ** -44
+    assert abs(mp.mpf(str(tr.trozos[4].t_ini)) - td) < mp.mpf(10) ** -44
+
+    def v(t):
+        if t < ta:
+            return mp.mpf(0)
+        if t < tb:
+            return 5 * (1 - mp.exp(-(t - ta) / tau1))
+        if t < tc:
+            return mp.mpf("3.71") + (mp.mpf("0.7") - mp.mpf("3.71")) * mp.exp(-(t - tb) / tau2)
+        if t < td:
+            return vinf + (vc - vinf) * mp.exp(-(t - tc) / tau2)
+        return mp.mpf("0.7") * mp.exp(-(t - td) / tau1)
+    for t in ("0.0005", "0.0012", "0.002", "0.004", "0.02"):
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - v(mp.mpf(t))) < mp.mpf(10) ** -40, t
+    for s in (mp.mpf(200), mp.mpc(50, 900)):
+        esperado = mp.quad(lambda t: v(t) * mp.exp(-s * t), [ta, tb, tc, td, td + 0.01, mp.inf])
+        assert abs(_mpc(tr.en_s(_s(s))) - esperado) < mp.mpf(10) ** -30 * abs(esperado)
+
+
+def _rectificador():
+    c = Circuit("rect")
+    c.add(Component("V1", "V", q("0 V"), {"+": "s", "-": "0"}, _seno()))
+    c.add(comp("D1", "D", None, {"A": "s", "K": "o"}))
+    c.add(comp("C1", "C", "10 uF", {"1": "o", "2": "0"}))
+    c.add(comp("R2", "R", "1 kohm", {"1": "o", "2": "0"}))
+    return c, {"D1": ModeloDiodo("D1", "VGAMMA_RS", F(7, 10), F(100))}
+
+
+def _rect_scipy(s, t_fin):
+    """∫₀^{t_fin} v·e^{−st} dt de C·v' = max(0, (v_s − 0,7 − v)/Rs) − v/R, con Radau."""
+    import numpy as np
+    from scipy.integrate import solve_ivp
+
+    def rhs(t, y):
+        vs = 5 * np.sin(2 * np.pi * 50 * t)
+        return [(max(0.0, (vs - 0.7 - y[0]) / 100.0) - y[0] / 1e3) / 10e-6,
+                y[0] * np.exp(-s * t)]
+    sol = solve_ivp(rhs, (0, t_fin), [0.0, 0.0], method="Radau", rtol=1e-11, atol=1e-14,
+                    max_step=1e-5)
+    return sol.y[1, -1]
+
+
+def test_rectificador_con_filtro_regimen_periodico_contra_scipy():
+    """Con condensador el régimen se cierra tras unos periodos; el factor geométrico y
+    los trozos, contra la EDO integrada por Radau con el peso e^{−st} (e^{−40} al final)."""
+    c, m = _rectificador()
+    tr = LT.resolver_laplace_a_tramos(c, "o", m)
+    assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.02") and tr.ciclo[0] > 0
+    esperado = _rect_scipy(100.0, 0.4)
+    assert abs(float(tr.en_s(Decimal(100))[0]) - esperado) < 1e-9 * abs(esperado)
+
+
+def test_horizonte_da_la_transformada_finita():
+    c, m = _rectificador()
+    tr = LT.resolver_laplace_a_tramos(c, "o", m, horizonte="0.05")
+    assert tr.truncada_en == Decimal("0.05") and tr.ciclo is None
+    assert tr.trozos[-1].t_fin == Decimal("0.05")
+    assert "finita" in tr.comprobacion and "FINITA" in tr.texto
+    esperado = _rect_scipy(100.0, 0.05)
+    assert abs(float(tr.en_s(Decimal(100))[0]) - esperado) < 1e-9 * abs(esperado)
+    # la finita converge en cualquier s (también a la izquierda del eje)
+    esperado = _rect_scipy(-20.0, 0.05)
+    assert abs(float(tr.en_s(Decimal(-20))[0]) - esperado) < 1e-9 * abs(esperado)
+    with pytest.raises(EntradaInvalida, match="pasa del horizonte"):
+        tr.evalua(Decimal("0.06"))
+    # la cola: M·e^{−σT}/σ con la cota de |v| que da quien llama
+    cota = tr.cota_cola(Decimal(100), 5)
+    assert abs(mp.mpf(str(cota)) - 5 * mp.exp(-5) / 100) < mp.mpf(10) ** -45
+    with pytest.raises(EntradaInvalida, match="Re s > 0"):
+        tr.cota_cola(Decimal(0), 5)
+    # sin horizonte no hay cola que acotar
+    entera = LT.resolver_laplace_a_tramos(_clamp(), "n2", {"D1": VG}, {"C1": F(1, 3)})
+    assert entera.truncada_en is None and entera.cota_cola(Decimal(1), 5) == 0
+
+
+def test_horizonte_con_fuentes_constantes_a_mano():
+    """El clamp de arriba, finito hasta T = 2 ms: la integral a mano truncada."""
+    tr = LT.resolver_laplace_a_tramos(_clamp(), "n2", {"D1": VG}, {"C1": F(1, 3)},
+                                      horizonte="0.002")
+    ts, _vc_s, _n3, vc_t = _clamp_mano()
+    for s in (mp.mpf(100), mp.mpc(-30, 400)):
+        esperado = mp.quad(lambda t: vc_t(t) * mp.exp(-s * t), [0, ts, mp.mpf("0.002")])
+        assert abs(_mpc(tr.en_s(_s(s))) - esperado) < mp.mpf(10) ** -40 * abs(esperado)
 
 
 def test_el_camino_de_estado_fijo_remite_a_la_transformada_a_tramos():
@@ -449,7 +584,7 @@ def test_bajo_demanda_se_rehusa(monkeypatch):
             Decimal(0), None, None, None, Decimal(0), None, "bajo demanda",
             {"D1": "OFF"}, terminos=(_Sigue(),), exacto=False)])
     monkeypatch.setattr(TO, "a_tramos", falso)
-    with pytest.raises(EntradaInvalida, match="bajo demanda"):
+    with pytest.raises(EntradaInvalida, match="bajo demanda.*horizonte=T"):
         LT.resolver_laplace_a_tramos(_clamp(), "n2", {"D1": VG})
 
 

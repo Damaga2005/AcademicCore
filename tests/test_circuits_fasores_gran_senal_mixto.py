@@ -14,7 +14,9 @@ Oráculos (nada del motor):
 
 No prueba: BJT o JFET en la mezcla (mismo camino, sin oráculo aquí), Zener a
 tramos en la mezcla, más de dos diodos a tramos (el coste es 2^N Newton por
-muestra), ni la mezcla **con almacenadores**, que se sigue rehusando.
+muestra). **Con almacenadores** (vigésima tanda): un caso, el de abajo, contra
+scipy; sin oráculo con transistores, con L, con más de un almacenador o con más
+de un diodo a tramos.
 """
 
 from __future__ import annotations
@@ -175,9 +177,95 @@ def test_mosfet_con_recortador_a_tramos_contra_la_ley_cuadratica():
 # Rechazos
 # --------------------------------------------------------------------------- #
 
-def test_con_almacenadores_la_mezcla_se_sigue_rehusando():
-    with pytest.raises(EntradaInvalida, match="con almacenadores.*no se mezclan"):
-        G.solve_gran_senal(_serie(con_c=True), {"D1": VG}, "b", 3)
+# --------------------------------------------------------------------------- #
+# Con almacenadores (vigésima tanda, 2026-11-10): antes se rehusaba
+# --------------------------------------------------------------------------- #
+#
+# V1 (5 V, 50 Hz) → R1 = 100 Ω → D1 a tramos (Vγ = 0,7 V) → o; en o, C1 = 10 µF,
+# R2 = 1 kΩ y D2 de Shockley a masa (un limitador). La EDO, con una sola variable:
+#   C·v' = max(0, (v_s − 0,7 − v)/R1) − v/R2 − Is·(e^{v/nVt} − 1)
+
+def _con_c():
+    c = Circuit("mezcla con C")
+    c.add(Component("V1", "V", q("0 V"), {"+": "s", "-": "0"}, _seno(5)))
+    c.add(Component("R1", "R", q("100 ohm"), {"1": "s", "2": "a"}))
+    c.add(Component("D1", "D", None, {"A": "a", "K": "o"}))
+    c.add(Component("C1", "C", q("10 uF"), {"1": "o", "2": "0"}))
+    c.add(Component("R2", "R", q("1 kohm"), {"1": "o", "2": "0"}))
+    c.add(Component("D2", "D", None, {"A": "o", "K": "0"}, SH))
+    return c
+
+
+def _con_c_scipy():
+    import numpy as np
+    from scipy.integrate import solve_ivp
+    from scipy.optimize import brentq
+    Is, nvt, R1, R2, C, f = 1e-14, 0.0258649, 100.0, 1e3, 10e-6, 50.0
+    T = 1 / f
+
+    def rhs(t, v):
+        vs = 5 * np.sin(2 * np.pi * f * t)
+        return [(max(0.0, (vs - 0.7 - v[0]) / R1) - v[0] / R2 - Is * np.expm1(v[0] / nvt)) / C]
+
+    def periodo(v0, dense=False):
+        return solve_ivp(rhs, (0, T), [v0], method="Radau", rtol=1e-11, atol=1e-13,
+                         dense_output=dense, max_step=T / 2000)
+    v0 = brentq(lambda x: periodo(x).y[0, -1] - x, 0.0, 1.0, xtol=1e-13)
+    sol = periodo(v0, dense=True)
+    ts = np.linspace(0, T, 400001)
+    vv = sol.sol(ts)[0]
+    w = 2 * np.pi * f
+    media = np.trapezoid(vv, ts) / T
+    eficaz = np.sqrt(np.trapezoid(vv ** 2, ts) / T)
+    arm = [(2 * np.trapezoid(vv * np.cos(k * w * ts), ts) / T,
+            2 * np.trapezoid(vv * np.sin(k * w * ts), ts) / T) for k in range(1, 4)]
+    return media, eficaz, arm, sol
+
+
+@pytest.fixture(scope="module")
+def con_c():
+    return G.solve_gran_senal(_con_c(), {"D1": VG}, "C1", 3)
+
+
+def test_con_almacenadores_el_tiro_mixto_contra_scipy(con_c):
+    """Otro integrador (Radau), otro tiro (`brentq`) y la EDO escrita a mano."""
+    media, eficaz, arm, sol = _con_c_scipy()
+    r = con_c
+    assert r.metodo == "tiro" and not r.exacto and r.error_estimado < G.TOL_TIRO
+    assert "diodos a tramos junto a Shockley" in r.detalle and "2 cambio(s)" in r.detalle
+    err = max([abs(float(r.media) - media), abs(float(r.eficaz) - eficaz)]
+              + [abs(float(h.a) - a) for h, (a, _b) in zip(r.armonicos, arm)]
+              + [abs(float(h.b) - b) for h, (_a, b) in zip(r.armonicos, arm)]) / eficaz
+    # medido 2·10⁻⁵; la estimación del motor (400 contra 800 pasos) lo tiene que cubrir
+    assert err < 6e-5, err
+    assert err < float(r.error_estimado), (err, r.error_estimado)
+    for t in ("0.002", "0.005", "0.012", "0.018"):
+        assert abs(float(r.evalua(F(t))) - float(sol.sol(float(t))[0])) < 2e-4, t
+
+
+def test_con_almacenadores_el_diodo_a_tramos_importa(con_c):
+    """Sin el umbral de 0,7 V de D1 (ideal) llega más carga: la media sube."""
+    ideal = G.solve_gran_senal(_con_c(), {"D1": ModeloDiodo("D1", "IDEAL", F(0))}, "C1", 1)
+    assert ideal.media > con_c.media + D("0.005")
+
+
+def test_con_almacenadores_rechazos(monkeypatch):
+    # ni un cambio de estado admitido por paso: el primero ya se rehúsa
+    monkeypatch.setattr(G, "CAMBIOS_POR_PASO", 0)
+    with pytest.raises(EntradaInvalida, match="cambios de estado de los diodos a tramos"):
+        G.solve_gran_senal(_con_c(), {"D1": VG}, "C1", 1)
+    monkeypatch.setattr(G, "CAMBIOS_POR_PASO", 12)
+    # ningún estado inicial consistente (inyectado)
+    monkeypatch.setattr(G, "TOL_MIXTO_T_V", D("-1"))
+    monkeypatch.setattr(G, "TOL_MIXTO_T_I", D("-1"))
+    with pytest.raises(EntradaInvalida, match="ningún estado de los diodos a tramos"):
+        G.solve_gran_senal(_con_c(), {"D1": VG}, "C1", 1)
+
+
+def test_el_sensor_de_corriente_esta_calibrado():
+    G._SENSOR.clear()
+    assert G._signo_sensor() in (1, -1)
+    assert G._SENSOR["s"] == G._signo_sensor()
 
 
 def test_un_shockley_sin_parametros_en_la_mezcla():

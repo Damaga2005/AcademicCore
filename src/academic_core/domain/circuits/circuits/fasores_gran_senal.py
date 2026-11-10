@@ -455,15 +455,6 @@ def solve_gran_senal(circuito: Circuit, modelos: dict, salida, armonicos: int = 
     shockley = sorted(c.ref for c in diodos if c.ref.upper() not in modelos)
     hay_alm = any(c.type.upper() in ("C", "L") for c in circuito.components)
     mixto = bool(modelos and (transistores or shockley))
-    if mixto and hay_alm:
-        # sin almacenadores se resuelve desde la decimonovena tanda (muestreo mixto);
-        # con ellos haría falta un transitorio que lleve los dos modelos a la vez
-        raise EntradaInvalida(
-            f"diodos a tramos ({', '.join(sorted(modelos))}) junto a Shockley o "
-            f"transistores ({', '.join(shockley + transistores)}) **con almacenadores**: "
-            "no se mezclan (el transitorio exacto solo lleva diodos a tramos y el numérico, "
-            "solo Shockley y transistores); o todos los diodos a tramos sin transistores, "
-            "o ningún modelo a tramos")
     if mixto:
         sin = sorted(c.ref for c in diodos if c.ref.upper() not in modelos
                      and not {"Is", "n", "Vt"} <= set((c.parameters or {})))
@@ -482,6 +473,10 @@ def solve_gran_senal(circuito: Circuit, modelos: dict, salida, armonicos: int = 
     fuentes = _fuentes_onda(circuito)
     if not hay_alm and estado is not None:
         raise EntradaInvalida("sin almacenadores no hay estado inicial que dar")
+    if mixto and hay_alm:
+        # (vigésima tanda) antes se rehusaba: el tiro, con un transitorio numérico
+        # que lleva los dos modelos (ver `_corre_mixto`)
+        return _tiro(circuito, fuentes, salida, armonicos, traza, estado, modelos)
     if mixto:
         return _muestreo(circuito, modelos, fuentes, salida, armonicos, traza, mixto=True)
     if modelos:
@@ -1110,7 +1105,254 @@ def _arranque_tiro(circuito, fuentes, t_p, alm, orden, traza) -> dict:
     return x
 
 
-def _tiro(circuito, fuentes, salida, n_arm, traza, estado):
+def _signo_sensor() -> int:
+    """El convenio de la H que lee la corriente de una fuente V, calibrado una vez
+    con el propio DC: `+1` si V(sensor) = corriente(V) de `ConjuntoDC`, `−1` si no."""
+    if "s" not in _SENSOR:
+        from academic_core.domain.circuits.circuits.dc_completo import resuelve_dc_completo
+        c = Circuit("calibra sensor")
+        c.add(Component("V1", "V", Quantity(Decimal(1), parse_unit("V")), {"+": "a", "-": "0"}))
+        c.add(Component("R1", "R", Quantity(Decimal(2), parse_unit("ohm")),
+                        {"1": "a", "2": "0"}))
+        c.add(Component("H1", "H", Quantity(Decimal(1), parse_unit("ohm")),
+                        {"+": "z", "-": "0"}, {"control_ref": "V1"}))
+        dc = resuelve_dc_completo(c)
+        i, v = Fraction(dc.corriente("V1")), Fraction(dc.tension("z"))
+        if abs(v) != abs(i) or i == 0:
+            raise InvarianteRota(f"el sensor de corriente no lee la corriente ({v} frente a {i})")
+        _SENSOR["s"] = 1 if v == i else -1
+    return _SENSOR["s"]
+
+
+_SENSOR: dict = {}
+#: holguras del transitorio mixto: tensión (relativa a la mayor fuente) y corriente (A)
+TOL_MIXTO_T_V = Decimal("1e-9")
+TOL_MIXTO_T_I = Decimal("1e-12")
+#: cambios de estado admitidos dentro de un paso de la malla (castañeteo)
+CAMBIOS_POR_PASO = 12
+
+
+def _corre_mixto(circuito, modelos, fuentes, alm, orden, t_p, periodo, escala_v):
+    """La `corre(x, n)` del tiro cuando hay diodos **a tramos** junto a Shockley o
+    transistores y almacenadores (vigésima tanda, 2026-11-10).
+
+    Ningún transitorio del motor lleva los dos modelos: el exacto solo diodos a
+    tramos y `solve_transient` solo Shockley y transistores. Aquí `solve_transient`
+    integra la red con los diodos a tramos **fijos en un estado** (su equivalente:
+    ON, fuente Vγ; OFF, abierto) y las holguras de cada uno se vigilan en cada paso
+    de la malla: OFF, Vγ − v_AK (de los nudos); ON, la corriente, leída por una H de
+    1 Ω sobre la fuente del equivalente (un nudo más: no cambia la red). Cuando una
+    holgura se hace negativa entre dos pasos, el instante se sitúa por interpolación
+    lineal, se avanza hasta él con el estado viejo, se cambia el diodo y se sigue.
+    El estado inicial de los diodos se elige probando todos (2^N) sobre la red del
+    instante con los almacenadores fijados.
+
+    Numérico: TR a paso fijo y el cambio de estado a O(h²); el error se estima
+    comparando dos mallas (lo hace `_tiro`), no se acota."""
+    from academic_core.domain.circuits.circuits import tramos as TR
+    from academic_core.domain.circuits.circuits.dc_completo import resuelve_dc_completo
+    from academic_core.domain.circuits.circuits.transitorio_general import _estados_posibles
+    from academic_core.domain.circuits.circuits.transitorio_numerico import (
+        _con_ic, _lee as _lee_alm,
+    )
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig, TransientStatus, solve_transient,
+    )
+    signo = _signo_sensor()
+    nudos = sorted({n for c in circuito.components for n in c.pins.values()} - {"0"})
+    pines = {d: next(c for c in circuito.components if c.ref.upper() == d).pins
+             for d in modelos}
+    tol_v, tol_i = TOL_MIXTO_T_V * escala_v, TOL_MIXTO_T_I
+
+    def equivalente(est: dict):
+        equiv, sust = TR._equivalente(circuito, modelos, est)
+        equiv.nets.update(circuito.nets)
+        sensores = {}
+        for d, v in sust.items():
+            nodo = f"_i_{d.lower()}"
+            equiv.add(Component(f"H97{len(sensores):02d}", "H",
+                                Quantity(Decimal(1), parse_unit("ohm")),
+                                {"+": nodo, "-": "0"}, {"control_ref": v}))
+            sensores[d] = nodo
+        return equiv, sensores
+
+    def holguras(est: dict, v_de, i_de) -> dict:
+        """`{(diodo, estado_nuevo): (holgura, tolerancia)}`; holgura ≥ 0 si vale."""
+        out = {}
+        for d, mod in modelos.items():
+            e = est[d]
+            if e in ("ON", "BRK"):
+                out[(d, "OFF")] = (i_de(d), tol_i)
+            else:
+                vak = v_de(pines[d]["A"]) - v_de(pines[d]["K"])
+                vg = Decimal(0) if mod.kind == "IDEAL" else _dec(mod.vgamma)
+                out[(d, "ON")] = (vg - vak, tol_v)
+                if mod.kind == "ZENER":
+                    out[(d, "BRK")] = (vak + _dec(mod.vz), tol_v)
+        return out
+
+    def holguras_dc(est: dict, xx: dict, t_abs: Decimal):
+        """Las holguras en un instante, con los almacenadores fijados (Newton)."""
+        base = _red_estado(circuito, fuentes, t_abs, xx, {}, {})
+        equiv, sust = TR._equivalente(base, modelos, est)
+        equiv.nets.update(base.nets)
+        try:
+            dc = resuelve_dc_completo(equiv)
+        except EntradaInvalida:
+            return None
+
+        def v_de(n):
+            if n == "0":
+                return Decimal(0)
+            v = dc.tension(n)
+            if v is None:
+                raise EntradaInvalida(f"la red del instante no fija el nudo {n}")
+            return Decimal(v) if not isinstance(v, Fraction) else _dec(v)
+
+        def i_de(d):
+            i = dc.corriente(sust[d])
+            return Decimal(i) if not isinstance(i, Fraction) else _dec(i)
+        try:
+            return holguras(est, v_de, i_de)
+        except EntradaInvalida:
+            return None
+
+    def estado_inicial(xx: dict, t_abs: Decimal) -> dict:
+        for est in _estados_posibles(modelos):
+            hs = holguras_dc(est, xx, t_abs)
+            if hs is not None and all(h >= -100 * tol for h, tol in hs.values()):
+                return dict(est)
+        raise EntradaInvalida(f"en t = {t_abs} s ningún estado de los diodos a tramos es "
+                              "consistente con el estado de los almacenadores")
+
+    def integra(est: dict, xx: dict, t_rel: Decimal, dur: Decimal, pasos: int):
+        equiv, sensores = equivalente(est)
+        with con_precision():
+            h = dur / pasos
+        cfg = TransientConfig(method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
+                              reltol=Decimal("1e-6"), abstol=Decimal("1e-9"), adaptive=False,
+                              t_origin=t_p + t_rel)
+        r = solve_transient(_con_ic(equiv, xx), cfg)
+        if r.status != TransientStatus.COMPLETED:
+            raise EntradaInvalida(f"solve_transient ({est}): {r.status.value}: "
+                                  f"{'; '.join(r.diagnostics)}")
+
+        def en(i: int) -> dict:
+            def v_de(n):
+                if n == "0":
+                    return Decimal(0)
+                tr = r.node_trajectory(n)
+                if tr is None:
+                    raise EntradaInvalida(f"el nudo {n} no está en la red con {est}")
+                return tr[i]
+            return holguras(est, v_de, lambda d: signo * v_de(sensores[d]))
+        return r, en
+
+    def corre(xx: dict, n: int):
+        with con_precision():
+            h = periodo / n
+        est = estado_inicial(xx, t_p)
+        tray = _Trayecto(alm)
+        x = dict(xx)
+        j = 0                                   # índice de la malla ya alcanzado
+        primero = True
+        eventos = 0
+        while j < n:
+            with con_precision():
+                t_j = h * j
+            r, en = integra(est, x, t_j, h * (n - j), n - j)
+            if primero:
+                tray.anota(r, 0, Decimal(0), nudos)
+                primero = False
+            m_mal = None
+            previas = en(0)
+            for m in range(1, n - j + 1):
+                hs = en(m)
+                if any(v < -tol for v, tol in hs.values()):
+                    m_mal = m
+                    break
+                tray.anota(r, m, h * (j + m), nudos)
+                previas = hs
+            if m_mal is None:
+                break
+            # el paso (j + m_mal − 1, j + m_mal): se parte en el cruce
+            base = j + m_mal - 1
+            x = {k: _lee_alm(r, alm[k], m_mal - 1) for k in orden}
+            with con_precision():
+                ta, tb = h * base, h * (base + 1)
+            s_a = previas
+            for _ in range(CAMBIOS_POR_PASO):
+                r1, en1 = integra(est, x, ta, tb - ta, 1)
+                s_b = en1(1)
+                malos = {k: v for k, (v, tol) in s_b.items() if v < -tol}
+                if not malos:
+                    tray.anota(r1, 1, tb, nudos)
+                    x = {k: _lee_alm(r1, alm[k], 1) for k in orden}
+                    break
+                with con_precision():
+                    thetas = {}
+                    for k, vb in malos.items():
+                        va = max(s_a[k][0], Decimal(0)) if s_a is not None and k in s_a \
+                            else Decimal(0)
+                        thetas[k] = va / (va - vb)
+                    th = min(thetas.values())
+                    cambian = [k for k, v in thetas.items() if v - th <= Decimal("1e-9")]
+                    dt = th * (tb - ta)
+                if dt > Decimal("1e-12") * h:
+                    r0, _en0 = integra(est, x, ta, dt, 1)
+                    x = {k: _lee_alm(r0, alm[k], 1) for k in orden}
+                    with con_precision():
+                        ta = ta + dt
+                for d, nuevo in cambian:
+                    est[d] = nuevo
+                eventos += 1
+                s_a = holguras_dc(est, x, t_p + ta)
+            else:
+                raise EntradaInvalida(
+                    f"más de {CAMBIOS_POR_PASO} cambios de estado de los diodos a tramos "
+                    f"dentro de un paso (t ≈ {t_p + ta} s): castañeteo o un paso demasiado "
+                    "largo; no se sigue")
+            j = base + 1
+        tray.eventos = eventos
+        return tray, {k: tray.final(k) for k in orden}
+
+    return corre
+
+
+class _Trayecto:
+    """Lo que `_tiro` lee de un resultado de `solve_transient`, juntado de los
+    trozos del transitorio mixto: `times`, `node_trajectory` e `inductor_current`."""
+
+    def __init__(self, alm: dict):
+        self.alm = alm
+        self.times: list = []
+        self.nodos: dict = {}
+        self.bobinas: dict = {r: [] for r, c in alm.items() if c.type.upper() == "L"}
+        self.eventos = 0
+
+    def anota(self, r, i: int, t: Decimal, nudos: list) -> None:
+        self.times.append(t)
+        for n in nudos:
+            tr = r.node_trajectory(n)
+            self.nodos.setdefault(n, []).append(None if tr is None else tr[i])
+        for ref in self.bobinas:
+            self.bobinas[ref].append(r.inductor_current(ref)[i])
+
+    def node_trajectory(self, n: str):
+        tr = self.nodos.get(n)
+        if tr is None or any(v is None for v in tr):
+            return None
+        return tr
+
+    def inductor_current(self, ref: str):
+        return self.bobinas.get(ref.upper(), self.bobinas.get(ref))
+
+    def final(self, ref: str) -> Decimal:
+        from academic_core.domain.circuits.circuits.transitorio_numerico import _lee
+        return _lee(self, self.alm[ref])
+
+
+def _tiro(circuito, fuentes, salida, n_arm, traza, estado, modelos=None):
     from academic_core.domain.circuits.circuits.transitorio_numerico import (
         _almacenadores, _con_ic, _lee as _lee_alm,
     )
@@ -1126,7 +1368,12 @@ def _tiro(circuito, fuentes, salida, n_arm, traza, estado):
                               "C o una L")
     t_p, periodo = _periodo(circuito)
     tref = _origen(fuentes)
-    if estado is None:
+    if estado is None and modelos:
+        # con diodos a tramos el DC de arranque no los lleva: desde reposo
+        x = {r: Decimal(0) for r in orden}
+        traza.anade("ASSUME", "GRAN_SEÑAL", "arranque del tiro: reposo",
+                    motivo="con diodos a tramos junto a Shockley o transistores")
+    elif estado is None:
         x = _arranque_tiro(circuito, fuentes, t_p, alm, orden, traza)
     elif estado.kind == "valores":
         dados = {str(k).upper(): _dec(Fraction(v)) for k, v in estado.valores.items()}
@@ -1151,6 +1398,13 @@ def _tiro(circuito, fuentes, salida, n_arm, traza, estado):
             raise EntradaInvalida(f"solve_transient: {r.status.value}: "
                                   f"{'; '.join(r.diagnostics)}")
         return r, {k: _lee_alm(r, alm[k]) for k in orden}
+
+    if modelos:
+        escala_v = max([Decimal(1)] + [abs(Decimal(v.to_base())) for _c, sp in fuentes
+                                       for v in sp.values() if hasattr(v, "to_base")]
+                       + [abs(Decimal(c.value.to_base())) for c in circuito.components
+                          if c.type.upper() == "V" and c.value is not None])
+        corre = _corre_mixto(circuito, modelos, fuentes, alm, orden, t_p, periodo, escala_v)
 
     def residuo(xx, fx) -> Decimal:
         with con_precision():
@@ -1278,5 +1532,8 @@ def _tiro(circuito, fuentes, salida, n_arm, traza, estado):
         media, eficaz, arm, "tiro", (),
         f"tiro sobre el periodo con solve_transient (TR a paso fijo, {PASOS_TIRO[1]} pasos; "
         f"contraste con {PASOS_TIRO[0]}); coeficientes por trapecios sobre las muestras; "
-        "numérico: el error del integrador se estima, no se acota",
+        "numérico: el error del integrador se estima, no se acota"
+        + (f"; diodos a tramos junto a Shockley o transistores: estado fijo por trozos, "
+           f"holguras vigiladas en cada paso y el cambio situado por interpolación "
+           f"({getattr(r2, 'eventos', 0)} cambio(s) en el periodo)" if modelos else ""),
         error_estimado=error, traza=traza, _onda=onda, periodo_fuentes=periodo)

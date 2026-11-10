@@ -36,12 +36,13 @@ Lo que **no** es:
 * una función racional ni un resultado exacto: los t_k son numéricos (50
   cifras) y el estado pasa de trozo en trozo redondeado; `exacto` es False
   siempre que haya más de un trozo;
-* general en las fuentes: solo fuentes constantes (escalón en t = 0). Con una
-  onda (`sine`, `pulse`…) cada trozo no arranca en fase 0 y `resolver_laplace`
-  no la transforma; se rehúsa y se remite al transitorio con diodos;
-* una respuesta cuando el transitorio con diodos sigue **bajo demanda** (cambios
-  sin fin que no se cierran en un ciclo): hay infinitos trozos sin periodo y se
-  rehúsa;
+* (hasta la decimonovena tanda: solo fuentes constantes. Desde la vigésima, con
+  fuentes con onda cada trozo va por `transitorio_general.resuelve_tramo`, que
+  da los modos de Laplace y el régimen senoidal del nudo; ver
+  `resolver_laplace_a_tramos`);
+* la transformada **entera** cuando el transitorio con diodos sigue **bajo
+  demanda** (cambios sin fin que no se cierran en un ciclo): hay infinitos trozos
+  sin periodo. Con `horizonte=T` se da la finita, ∫₀^T, y se dice;
 * una prueba: la comprobación interna (`comprobacion`) contrasta `en_s` en un s
   real con una cuadratura de Gauss-Legendre de v(t)·e^{−st} sobre los trozos
   finitos (la cola del último trozo, por su forma cerrada sin truncar). Es otro
@@ -182,8 +183,18 @@ class TrozoLaplace:
     #: `[(peso, orden)]`: impulsos δ^(orden) en τ = 0 (orden 0 es la δ)
     impulsos: tuple = ()
 
+    #: True si `informe` es una `Respuesta` del transitorio (tiempo absoluto: hay
+    #: fuentes con onda); False si es el `InformeLaplace` del equivalente (τ local)
+    absoluto: bool = False
+
     def evalua_local(self, tau) -> Decimal:
+        if self.absoluto:
+            return self.informe.evalua(self.t_ini + tau)
         return self.informe.evalua(tau)
+
+    @property
+    def formula(self) -> str:
+        return self.informe.formula if self.absoluto else self.informe.vs_texto
 
 
 @dataclass(frozen=True)
@@ -197,6 +208,21 @@ class TransformadaATramos:
     exacto: bool = False
     comprobacion: str = ""
     traza: Traza = field(default_factory=Traza)
+    #: con `horizonte`: la transformada es la **finita**, ∫₀^T v(t)·e^{−st} dt
+    truncada_en: Decimal | None = None
+
+    def cota_cola(self, s, cota_v) -> Decimal:
+        """Con `horizonte`: cuánto puede valer lo que falta, |∫_T^∞ v·e^{−st} dt| ≤
+        M·e^{−σT}/σ, **si** |v(t)| ≤ M = `cota_v` para t ≥ T y σ = Re s > 0. La cota
+        de v la da quien llama: aquí no se demuestra."""
+        if self.truncada_en is None:
+            return Decimal(0)
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            sigma = _c(s)[0]
+            if sigma <= 0:
+                raise EntradaInvalida("la cota de la cola pide Re s > 0")
+            return +(abs(_D(cota_v)) * (-sigma * self.truncada_en).exp() / sigma)
 
     @property
     def instantes(self) -> tuple:
@@ -208,17 +234,24 @@ class TransformadaATramos:
         partes = []
         for k, tr in enumerate(self.trozos):
             fin = "∞" if tr.t_fin is None else str(tr.t_fin)
-            partes.append(f"[{tr.t_ini}, {fin}) {tr.estados}: V_{k}(s) = {tr.informe.vs_texto}")
+            que = "v" if tr.absoluto else "V"
+            arg = "t" if tr.absoluto else "s"
+            partes.append(f"[{tr.t_ini}, {fin}) {tr.estados}: {que}_{k}({arg}) = {tr.formula}")
         cab = (f"V({self.nodo}, s) = Σ_k e^(−s·t_k)·(V_k(s) − e^(−s·Δ_k)·L{{v_k(τ + Δ_k)}}), "
                f"{len(self.trozos)} trozo(s)")
         if self.ciclo is not None:
             cab += (f"; los trozos desde el {self.ciclo[0]} se repiten con periodo "
                     f"{self.ciclo[1]} s (factor 1/(1 − e^(−s·P)))")
+        if self.truncada_en is not None:
+            cab += (f"; transformada FINITA hasta T = {self.truncada_en} s (lo de después "
+                    f"no entra)")
         return cab + "\n" + "\n".join(partes)
 
     def _trozo_de(self, td: Decimal):
         if td < 0:
             raise EntradaInvalida(f"t = {td} < 0: la transformada es unilateral")
+        if self.truncada_en is not None and td > self.truncada_en:
+            raise EntradaInvalida(f"t = {td} pasa del horizonte T = {self.truncada_en} s")
         if self.ciclo is not None:
             i_a, per = self.ciclo
             t_a = self.trozos[i_a].t_ini
@@ -382,88 +415,191 @@ def _cuadratura(trozos, ciclo, s: Decimal) -> tuple:
     return total, paneles
 
 
+def _modos_de_respuesta(resp, t0: Decimal) -> tuple:
+    """Los modos de una `Respuesta` del transitorio, todos en tiempo local τ = t − t0:
+    un modo del régimen senoidal, Re(P·e^{jωt}), pasa a Re((P·e^{jω·t0})·e^{jωτ})."""
+    from academic_core.domain.circuits.circuits.cruces import _modos_complejos
+    modos = []
+    with localcontext() as ctx:
+        ctx.prec = _PREC_S
+        for c, p, m, rel in _modos_complejos(resp):
+            if not rel:
+                c = _mul(c, _exp((p[0] * t0, p[1] * t0)))
+            modos.append((c, p, m))
+    impulsos = []
+    for term in resp.terminos:
+        num = getattr(term, "resp", None)
+        if num is not None:
+            for orden, peso in (getattr(num, "impulsos", ()) or ()):
+                if peso != 0:
+                    impulsos.append((_D(peso), int(orden)))
+            continue
+        if term.kind == "delta":
+            impulsos.append((_D(term.params[0]), 0))
+        elif term.kind == "delta_n":
+            impulsos.append((_D(term.params[0]), int(term.params[1])))
+    return tuple(modos), tuple(impulsos)
+
+
+#: el almacenador de relleno de una red sin C ni L (ver `_con_relleno`)
+_RELLENO = ("C9990", "R9990", "relleno_9990")
+
+
+def _con_relleno(circuito: Circuit) -> Circuit:
+    """Una red sin almacenadores no tiene estado, pero el transitorio con diodos
+    pide una variable que seguir: se añade una C con una R en paralelo, de un nudo
+    nuevo a masa, **sin conexión con el resto** (su tensión es 0 siempre). Solo da
+    al motor algo que integrar; no cambia ninguna tensión de la red."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    c_ref, r_ref, nudo = _RELLENO
+    usados = {c.ref.upper() for c in circuito.components}
+    nets = {n for c in circuito.components for n in c.pins.values()}
+    if c_ref in usados or r_ref in usados or nudo in nets:
+        raise EntradaInvalida(f"{c_ref}, {r_ref} y el nudo {nudo} están reservados")
+    out = Circuit(circuito.name)
+    for c in circuito.components:
+        out.add(c)
+    out.add(Component(c_ref, "C", Quantity(Decimal(1), parse_unit("F")),
+                      {"1": nudo, "2": "0"}))
+    out.add(Component(r_ref, "R", Quantity(Decimal(1), parse_unit("ohm")),
+                      {"1": nudo, "2": "0"}))
+    out.nets.update(circuito.nets)
+    return out
+
+
 def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
-                              condiciones=None, traza: Traza | None = None
-                              ) -> TransformadaATramos:
+                              condiciones=None, traza: Traza | None = None,
+                              horizonte=None) -> TransformadaATramos:
     """La transformada de la tensión de `nodo` con diodos a tramos que **cambian**.
 
     `condiciones`: v_C(0⁻) o i_L(0⁻) de cada almacenador (los que falten, 0, como
-    en `resolver_laplace_con_diodos`). Las fuentes, constantes (escalón en 0).
+    en `resolver_laplace_con_diodos`).
 
-    Rehúsa (falla cerrado): fuentes con onda; un transitorio que sigue bajo
-    demanda (cambios sin fin que no se cierran en un ciclo); un trozo cuyo
-    equivalente lineal `resolver_laplace` no resuelve; el contraste por cuadratura
-    que no cuadra a 10⁻³⁰ relativo.
+    **Fuentes con onda** (vigésima tanda): `sine`, `sffm`, `am`, `step`, `pulse`,
+    `pwl` y `exp`, las que admite el transitorio con diodos. Cada trozo (entre dos
+    cambios de estado o dos quiebres de una onda) se resuelve con
+    `transitorio_general.resuelve_tramo` sobre el equivalente del estado, que da
+    la tensión del nudo como modos de Laplace más el régimen senoidal; un régimen
+    periódico (`transitorio_periodico`: el estado y la secuencia de estados se
+    repiten, también cada q periodos) entra con 1/(1 − e^{−s·qT}). Sin onda, cada
+    trozo sigue yendo por `resolver_laplace` (V_k(s) racional exacta).
+
+    `horizonte` (s): la transformada **finita** ∫₀^T v(t)·e^{−st} dt. Es la salida
+    cuando el transitorio sigue **bajo demanda** (cambios sin fin que no se
+    cierran en un ciclo ni en un régimen periódico): no hay una forma finita de la
+    transformada entera, y sin `horizonte` se rehúsa. Lo que queda después de T no
+    entra en el resultado; `cota_cola` lo acota **si** quien llama da una cota de
+    |v| (aquí no se demuestra ninguna).
+
+    Rehúsa (falla cerrado): un transitorio bajo demanda sin `horizonte`; un trozo
+    que el motor no resuelve; el contraste por cuadratura que no cuadra a 10⁻³⁰.
     """
     from academic_core.domain.circuits.circuits.laplace_circuito import resolver_laplace
-    from academic_core.domain.circuits.circuits.tramos import _equivalente, solve_piecewise
+    from academic_core.domain.circuits.circuits.tramos import _equivalente
     from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
-    from academic_core.domain.circuits.circuits.transitorio_general import _Ciclo, _TerminoDe
-    from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
+    from academic_core.domain.circuits.circuits.transitorio_general import (
+        _Ciclo, _TerminoDe, resuelve_tramo,
+    )
+    from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos, trocea
+    from academic_core.domain.circuits.circuits.transitorio_periodico import _Bloque
     traza = Traza() if traza is None else traza
     if not modelos:
         raise EntradaInvalida("sin diodos: usa `resolver_laplace`")
-    onda = _hay_onda(circuito)
-    if onda is not None:
-        raise EntradaInvalida(
-            f"{onda}: la transformada a tramos solo admite fuentes constantes (cada "
-            f"trozo arrancaría con la onda a medias); resuélvelo con el transitorio "
-            f"con diodos")
+    con_onda = _hay_onda(circuito) is not None
+    t_hor = None
+    if horizonte is not None:
+        t_hor = Fraction(str(horizonte)) if not isinstance(horizonte, Fraction) else horizonte
+        if isinstance(horizonte, float):
+            raise EntradaInvalida("`horizonte` llegó como float; pásalo como texto o Fraction")
+        if t_hor <= 0:
+            raise EntradaInvalida("`horizonte` > 0 (s)")
     modelos = {str(r).upper(): m for r, m in modelos.items()}
-    alm = sorted(c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L"))
     ini = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
+    reales = sorted(c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L"))
+    red = circuito if reales else _con_relleno(circuito)
+    alm = sorted(c.ref.upper() for c in red.components if c.type.upper() in ("C", "L"))
+    vals = {r: ini.get(r, Fraction(0)) for r in alm}
+    if not reales:
+        traza.anade("ASSUME", "LAPLACE_TRAMOS", "red sin almacenadores",
+                    motivo="se añade una C con su R, sin conexión con la red, para que el "
+                           "transitorio con diodos tenga un estado que seguir; no cambia "
+                           "ninguna tensión")
+    sol = a_tramos([Tramo(red, Fraction(0), t_hor)], alm[0],
+                   EstadoInicial("valores", valores=vals), traza, modelos=modelos)
     plan = []          # (t_ini, t_fin, estados, iniciales)
     ciclo = None
-    if alm:
-        vals = {r: ini.get(r, Fraction(0)) for r in alm}
-        sol = a_tramos([Tramo(circuito, Fraction(0), None)], alm[0],
-                       EstadoInicial("valores", valores=vals), traza, modelos=modelos)
-        for i, tr in enumerate(sol.tramos):
-            term = tr.terminos[0] if tr.terminos else None
-            if isinstance(term, _Ciclo):
-                if i != len(sol.tramos) - 1:
-                    raise InvarianteRota("un ciclo límite que no es el último tramo")
-                arranque = next((j for j, (t0, _f, _e, _x) in enumerate(plan)
-                                 if t0 == _D(term.inicio)), None)
-                if arranque is None:
-                    raise InvarianteRota(
-                        "el ciclo límite no empieza en un cambio de estado conocido")
-                ciclo = (arranque, _D(term.periodo))
-                break
-            if not isinstance(term, _TerminoDe) or not tr.iniciales:
-                raise EntradaInvalida(
-                    f"desde t = {tr.t_ini} s el transitorio con diodos sigue bajo demanda "
-                    f"(cambios de estado sin fin que no se cierran en un ciclo): hay "
-                    f"infinitos trozos sin periodo y V(s) no tiene una forma finita aquí")
-            plan.append((_D(tr.t_ini), None if tr.t_fin is None else _D(tr.t_fin),
-                         dict(tr.estados), dict(tr.iniciales)))
-        if ciclo is None and plan[-1][1] is not None:
-            raise InvarianteRota("el último trozo del transitorio con diodos tiene final")
-    else:
-        plan.append((Decimal(0), None,
-                     dict(solve_piecewise(circuito, modelos, traza).estados), {}))
-    trozos = []
-    exacto = len(plan) == 1
-    for k, (t0, t1, estados, x0) in enumerate(plan):
-        equiv, _sust = _equivalente(circuito, modelos, estados)
-        cond = {r: Fraction(v) for r, v in x0.items()} if alm else None
-        if k == 0 and alm:
-            cond = {r: ini.get(r, Fraction(0)) for r in alm}
-        inf = resolver_laplace(equiv, nodo, cond, True, traza, True)
-        if not inf.ok:
+    for i, tr in enumerate(sol.tramos):
+        term = tr.terminos[0] if tr.terminos else None
+        if isinstance(term, (_Ciclo, _Bloque)):
+            if i != len(sol.tramos) - 1:
+                raise InvarianteRota("un régimen que se repite y no es el último tramo")
+            inicio = _D(term.inicio)
+            arranque = next((j for j, (t0, _f, _e, _x) in enumerate(plan) if t0 == inicio),
+                            None)
+            if arranque is None:
+                raise InvarianteRota(
+                    "el régimen que se repite no empieza en un trozo conocido")
+            with localcontext() as ctx:
+                ctx.prec = PRECISION
+                ciclo = (arranque, _D(tr.t_ini) - inicio)
+            break
+        if not isinstance(term, _TerminoDe) or not tr.iniciales:
             raise EntradaInvalida(
-                f"trozo {k} ({estados}, desde t = {t0} s): el circuito transformado no "
-                f"se resuelve: {inf.estado}: {inf.motivo or inf.comprobacion}")
-        exacto = exacto and inf.exacto
-        modos, impulsos = _modos_e_impulsos(inf)
-        trozos.append(TrozoLaplace(t0, t1, estados, x0, inf, modos, impulsos))
+                f"desde t = {tr.t_ini} s el transitorio con diodos sigue bajo demanda "
+                f"(cambios de estado sin fin que no se cierran en un ciclo): hay "
+                f"infinitos trozos sin periodo y la transformada entera no tiene una "
+                f"forma finita; con `horizonte=T` se da la finita, ∫₀^T v·e^(−st) dt")
+        plan.append((_D(tr.t_ini), None if tr.t_fin is None else _D(tr.t_fin),
+                     dict(tr.estados), dict(tr.iniciales)))
+    if ciclo is None and t_hor is None and plan[-1][1] is not None:
+        raise InvarianteRota("el último trozo del transitorio con diodos tiene final")
+    trozos = []
+    exacto = len(plan) == 1 and not con_onda and t_hor is None
+    for k, (t0, t1, estados, x0) in enumerate(plan):
+        if con_onda or not reales:
+            pieza = trocea(red, t0, t1) if con_onda else red
+            equiv, _sust = _equivalente(pieza, modelos, estados)
+            equiv.nets.update(red.nets)
+            etiqueta = f"trozo {k} [{t0}, {'∞' if t1 is None else t1}) {estados}"
+            if str(nodo) == "0":
+                raise EntradaInvalida("el nudo es la referencia: su tensión es 0")
+            try:
+                _est, mon = resuelve_tramo(equiv, t0, {r: Fraction(v) for r, v in x0.items()},
+                                           [("v", nodo, "0")], traza, etiqueta)
+            except KeyError as exc:
+                raise EntradaInvalida(f"{etiqueta}: el nudo {nodo} no está en la red "
+                                      f"de ese estado ({exc})") from exc
+            resp = mon[0]
+            modos, impulsos = _modos_de_respuesta(resp, t0)
+            trozos.append(TrozoLaplace(t0, t1, estados, x0, resp, modos, impulsos, True))
+            exacto = False
+            formula = resp.formula
+        else:
+            equiv, _sust = _equivalente(red, modelos, estados)
+            cond = {r: Fraction(v) for r, v in x0.items()}
+            if k == 0:
+                cond = {r: ini.get(r, Fraction(0)) for r in alm}
+            inf = resolver_laplace(equiv, nodo, cond, True, traza, True)
+            if not inf.ok:
+                raise EntradaInvalida(
+                    f"trozo {k} ({estados}, desde t = {t0} s): el circuito transformado no "
+                    f"se resuelve: {inf.estado}: {inf.motivo or inf.comprobacion}")
+            exacto = exacto and inf.exacto
+            modos, impulsos = _modos_e_impulsos(inf)
+            trozos.append(TrozoLaplace(t0, t1, estados, x0, inf, modos, impulsos))
+            formula = inf.vs_texto
         traza.anade("SOLVE", "LAPLACE_TRAMOS",
                     f"trozo {k}: [{t0}, {'∞' if t1 is None else t1}) con {estados}",
-                    despues=f"V_{k}(s) = {inf.vs_texto}",
+                    despues=formula,
                     motivo="con los diodos fijos la red es lineal: equivalente del "
                            "estado y condiciones iniciales del trozo")
     comprobacion = _contrasta(trozos, ciclo, traza)
-    return TransformadaATramos(nodo, tuple(trozos), ciclo, exacto, comprobacion, traza)
+    truncada = None if t_hor is None else _D(t_hor)
+    if truncada is not None:
+        comprobacion += f"; transformada finita hasta T = {truncada} s"
+    return TransformadaATramos(nodo, tuple(trozos), ciclo, exacto, comprobacion, traza,
+                               truncada)
 
 
 def _contrasta(trozos, ciclo, traza: Traza) -> str:
