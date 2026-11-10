@@ -4,7 +4,7 @@
 
 - L4: corregida la afirmación de que la parte de i(0⁻) en un modo nulo «se pierde» sin modelar un impulso: está en ker L y salta sin impulso; el motor ya lo hacía bien. Contra las mallas a mano con flujos incompatibles; 3/3 mutaciones.
 - L7: Zener en ruptura en `resolver_laplace_con_diodos`, contra V(s) y los instantes de entrada y salida de la ruptura a mano; 4/4 mutaciones alcanzables.
-- Regresión local: pendiente. CI no ejecutada.
+- Regresión local de los 49 ficheros afectados (sin las lentas): 1102 pasan, 0 fallos (no la suite entera). CI no ejecutada.
 
 ## 2026-11-10 - Circuitos CI-2: decimotercera tanda de límites (L4 corriente acoplada con |k| = 1, L14 deriva térmica)
 
