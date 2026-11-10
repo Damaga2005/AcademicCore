@@ -4,7 +4,8 @@
 
 - L4: `acoplos.corriente_acoplada`: i(t) de una bobina acoplada por Laplace, también con modos nulos; contra el nodal sympy con M directas y Talbot; 5/5 mutaciones.
 - L14: deriva térmica lineal del offset en `offset_opamp`; contra el no inversor a mano; 4/4 mutaciones.
-- Regresión local de los 36 ficheros afectados: pendiente al hacer este commit. CI no ejecutada.
+- Pruebas: corregido un defecto previo de aislamiento (la precisión global de mpmath que `test_circuits_ci2_transitorio_ondas.py` dejaba en 25 hacía fallar Talbot en `test_circuits_laplace_numerico.py` en la misma sesión); reproducido y corregido.
+- Regresión local de los 36 ficheros afectados: 872 pasan y 2 fallan por ese defecto; tras corregirlo, 874 pasan, 0 fallos (no la suite entera). CI no ejecutada.
 
 ## 2026-11-09 - Circuitos CI-2: duodécima tanda de límites (L7 diodos en Laplace, L14 saturación con segundo polo y Rin)
 
