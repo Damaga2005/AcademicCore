@@ -54,7 +54,12 @@ mp = pytest.importorskip("mpmath")
 
 @pytest.fixture(autouse=True)
 def _dps():
+    # 2026-11-10: restaura la precisión al acabar (antes se quedaba en 25 o en la que
+    # pusiera la prueba, y otro fichero de la misma sesión heredaba esa precisión)
+    previa = mp.mp.dps
     mp.mp.dps = 25
+    yield
+    mp.mp.dps = previa
 
 
 def comp(ref, tipo, valor, pines, par=None):

@@ -32,7 +32,12 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from tests.test_circuits_examenes_tc_resueltos import red
 
-mp.mp.dps = 40
+@pytest.fixture(autouse=True)
+def _dps():
+    # 2026-11-10: por prueba y restaurada (antes solo al importar el módulo: si otro
+    # fichero cambiaba la precisión global, Talbot corría a menos cifras y fallaba)
+    with mp.workdps(40):
+        yield
 
 
 def _fs(c):
