@@ -7,7 +7,7 @@
 - Defecto corregido (L6): **rechazo en falso** del transitorio con senoides. El contraste interno con `solve_transient` iba con 600 pasos para 40 periodos o para todo el tramo, y un RC de 1 kΩ y 1 mF con 50 Hz se rehusaba («se aparta del numérico»). Ahora, 150 pasos por periodo de la senoide más rápida y, si no caben en 1500, se contrasta el principio y se dice. 6/6 mutaciones. Cerca de una resonancia de Q alto puede seguir pasando (no medido).
 - Defecto corregido (L6): la suma de fasores iba con el contexto decimal ambiente y el transitorio con senoides quedaba en ~10⁻²⁹ en vez de las 50 cifras documentadas.
 - Defecto corregido (L10): `solve_con_diodos` con un almacenador y estado inicial «valores» reventaba con `AttributeError`.
-- Regresión local: pendiente de terminar al escribir esto. CI no ejecutada.
+- Regresión local de los 76 ficheros afectados (sin las lentas): 1805 pasan, 0 fallos; el fichero nuevo de acoplos con sus dos lentas: 21 pasan (no la suite entera). Mutaciones 31/31, cada una contra la prueba que la apunta. CI no ejecutada.
 
 ## 2026-11-10 - Circuitos CI-2: decimoquinta tanda de límites (L4 corriente con |k| = 1 por tramos, salto de flujo forzado)
 
