@@ -20,6 +20,7 @@ de sympy. No cubre: diodos con acoplos en Laplace (siguen fuera), M no racional.
 
 from __future__ import annotations
 
+from decimal import Decimal
 import random
 from fractions import Fraction as F
 
@@ -317,3 +318,134 @@ def test_corrientes_iniciales_incompatibles_con_k_uno_a_mano(ini):
         n, d = sp.fraction(sp.cancel(_vs(inf)))
         assert sp.degree(n, S) < sp.degree(d, S) or n == 0
         assert sp.cancel(_vs(inf) - oraculo_i(KI, mut, ini, b)) == 0
+
+
+# Decimoquinta tanda (2026-11-10): la red **fuerza** un salto de flujo (fuente de
+# corriente en serie con L1, acoplada con la malla L2 ‖ R2). Oráculo a mano: i1 =
+# −u(t) (I1 saca 1 A de a); la malla 2, M·i1' + L2·i2' + R2·i2 = 0, da el salto
+# i2(0⁺) = M/L2 y I2 = (M/L2)/(s + R2/L2); V_b = −R2·I2 y V_a = s·L1·I1 + s·M·I2 =
+# −L1 + s·M·I2: con k < 1 queda un impulso −(L1 − M²/L2)·δ en V_a; con k = 1 se cancela.
+def _red_forzada():
+    c = Circuit("f")
+    c.add(Component("I1", "I", q("1 A"), {"+": "0", "-": "a"}))
+    c.add(Component("L1", "L", q("1 H"), {"1": "a", "2": "0"}))
+    c.add(Component("L2", "L", q("4 H"), {"1": "b", "2": "0"}))
+    c.add(Component("R2", "R", q("4 ohm"), {"1": "b", "2": "0"}))
+    return c
+
+
+@pytest.mark.parametrize("m", [F(1), F(2), F(1, 2), F(-3, 2)])
+def test_salto_de_flujo_forzado_a_mano(m):
+    mut = [("L1", "L2", m)]
+    M = sp.Rational(m.numerator, m.denominator)
+    i2 = (M / 4) / (S + 1)
+    va = -1 + S * M * i2
+    assert sp.cancel(_vs(A.corriente_acoplada(_red_forzada(), "L2", mut)) - i2) == 0
+    assert sp.cancel(_vs(A.resolver_laplace_acoplado(_red_forzada(), "b", mut)) + 4 * i2) == 0
+    inf = A.resolver_laplace_acoplado(_red_forzada(), "a", mut)
+    assert inf.ok and sp.cancel(_vs(inf) - va) == 0
+    # impulso a mano: −(L1 − M²/L2); con k = 1 (M = 2) no hay
+    imp = -(1 - M ** 2 / 4)
+    if imp == 0:
+        assert "δ" not in inf.xt_texto
+    else:
+        assert f"{imp}·δ(t)" in inf.xt_texto.replace("*", "·"), inf.xt_texto
+    for t in ("0.5", "2"):
+        with mp.workdps(50):                                  # parte regular a mano
+            ref = -mp.mpf((m * m).numerator) / (4 * (m * m).denominator) * mp.exp(-mp.mpf(t))
+            assert abs(mp.mpf(str(inf.evalua(F(t)))) - ref) < mp.mpf("1e-40")
+
+
+# Decimoquinta tanda: `corriente_acoplada_tramos` (la corriente con |k| = 1 en varios
+# tramos). Oráculo a mano: V1 → R1 = 1 Ω → a, L1 = 1 H de a a masa, L2 = 4 H ‖ R2 =
+# 4 Ω, M = 2 (k = 1). Con φ = i1 + 2·i2: v_a = φ' e i1 = V − φ', i2 = −v_b/R2 = −φ'/2,
+# así que φ = V − 2·φ'. V = 5 V en [0, 1], φ(0) = 0: i1 = 5 − 5/2·e^(−t/2), i2 =
+# −5/4·e^(−t/2); V = 0 después: φ = φ(1)·e^(−(t−1)/2), i1 = φ/2, i2 = φ/4 (i1 salta en
+# t = 1 sin impulso: la parte que salta está en ker L).
+def _red_tramos(v):
+    c = Circuit("t")
+    c.add(Component("V1", "V", q(f"{v} V"), {"+": "s", "-": "0"}))
+    c.add(Component("R1", "R", q("1 ohm"), {"1": "s", "2": "a"}))
+    c.add(Component("L1", "L", q("1 H"), {"1": "a", "2": "0"}))
+    c.add(Component("L2", "L", q("4 H"), {"1": "b", "2": "0"}))
+    c.add(Component("R2", "R", q("4 ohm"), {"1": "b", "2": "0"}))
+    return c
+
+
+def test_corriente_por_tramos_con_k_uno_a_mano():
+    from academic_core.domain.circuits.circuits import transitorio as T
+    tr = [T.Tramo(_red_tramos(5), F(0), F(1)), T.Tramo(_red_tramos(0), F(1), None)]
+    mut = [("L1", "L2", F(2))]
+    with mp.workdps(50):
+        phi1 = 5 * (1 - mp.exp(-mp.mpf(1) / 2))
+        for b in ("L1", "L2"):
+            sol = A.corriente_acoplada_tramos(tr, b, mut)
+            assert not sol.exacto and len(sol.tramos) == 2
+            for t in ("0", "0.3", "1", "1.0001", "2.5", "7"):
+                x = mp.mpf(t)
+                if x <= 1:
+                    ref = 5 - mp.mpf(5) / 2 * mp.exp(-x / 2) if b == "L1" else -mp.mpf(5) / 4 * mp.exp(-x / 2)
+                else:
+                    phi = phi1 * mp.exp(-(x - 1) / 2)
+                    ref = phi / 2 if b == "L1" else phi / 4
+                assert abs(mp.mpf(str(sol.evalua(F(t)))) - ref) < mp.mpf("1e-45"), (b, t)
+    # un solo tramo: la misma V(s) exacta que `corriente_acoplada`
+    uno = A.corriente_acoplada_tramos([T.Tramo(_red_tramos(5), F(0), None)], "L2", mut)
+    assert uno.exacto
+    assert uno.tramos[0][2].vs_texto == A.corriente_acoplada(_red_tramos(5), "L2", mut).vs_texto
+
+
+def _red_dif(v):
+    c = Circuit("d")
+    c.add(Component("V1", "V", q(f"{v} V"), {"+": "s", "-": "0"}))
+    c.add(Component("R1", "R", q("1 ohm"), {"1": "s", "2": "a"}))
+    c.add(Component("L1", "L", q("1 H"), {"1": "a", "2": "c"}))
+    c.add(Component("C1", "C", q("0.5 F"), {"1": "c", "2": "0"}))
+    c.add(Component("R3", "R", q("2 ohm"), {"1": "c", "2": "0"}))
+    c.add(Component("L3", "L", q("0.25 H"), {"1": "a", "2": "d"}))
+    c.add(Component("R4", "R", q("3 ohm"), {"1": "d", "2": "0"}))
+    c.add(Component("L2", "L", q("2 H"), {"1": "b", "2": "0"}))
+    c.add(Component("R2", "R", q("1 ohm"), {"1": "b", "2": "0"}))
+    return c
+
+
+@pytest.mark.slow
+def test_corriente_por_tramos_diferencial_con_el_transitorio():
+    """k < 1 (no hay modos nulos): el transitorio por tramos sí da la corriente
+    (i = Λ⁻ᵀ·m, otro camino); tres tramos con un C y una L sin acoplar, cuyo estado
+    tiene que pasar de un tramo a otro, y condiciones iniciales en todos."""
+    from academic_core.domain.circuits.circuits import transitorio as T
+    tr = [T.Tramo(_red_dif(5), F(0), F(1)), T.Tramo(_red_dif(-3), F(1), F(5, 2)),
+          T.Tramo(_red_dif(2), F(5, 2), None)]
+    mut = [("L1", "L2", F(1))]
+    ini = {"L1": F(1, 2), "L2": F(-1), "C1": F(1), "L3": F(0)}
+    for b in ("L1", "L2"):
+        sol = A.corriente_acoplada_tramos(tr, b, mut, ini, numerico=True)
+        ref = A.solve_transitorio_acoplado(tr, b, mut, T.EstadoInicial("valores", valores=ini))
+        for t in ("0.2", "1", "1.3", "2.5", "4"):
+            d = sol.evalua(F(t)) - ref.evalua(F(t))
+            assert abs(d) < Decimal("1e-40"), (b, t, d)
+
+
+def test_corriente_por_tramos_entradas():
+    from academic_core.domain.circuits.circuits import transitorio as T
+    mut = [("L1", "L2", F(2))]
+    with pytest.raises(EntradaInvalida, match="hueco o solape"):
+        A.corriente_acoplada_tramos([T.Tramo(_red_tramos(5), F(0), F(1)),
+                                     T.Tramo(_red_tramos(0), F(2), None)], "L1", mut)
+    with pytest.raises(EntradaInvalida, match="no son C ni L"):
+        A.corriente_acoplada_tramos([T.Tramo(_red_tramos(5), F(0), None)], "L1", mut,
+                                    {"R1": F(1)})
+    c = _red_tramos(5)
+    c.add(Component("D1", "D", None, {"A": "a", "K": "0"}))
+    with pytest.raises(EntradaInvalida, match="no lineales"):
+        A.corriente_acoplada_tramos([T.Tramo(c, F(0), None)], "L1", mut)
+    with pytest.raises(EntradaInvalida, match="sin tramos"):
+        A.corriente_acoplada_tramos([], "L1", mut)
+    sol = A.corriente_acoplada_tramos([T.Tramo(_red_tramos(5), F(0), F(1))], "L1", mut)
+    with pytest.raises(EntradaInvalida, match="fuera de los tramos"):
+        sol.evalua(F(2))
+    # el transitorio por tramos sigue rehusando y remite aquí
+    with pytest.raises(EntradaInvalida, match="corriente_acoplada_tramos"):
+        A.solve_transitorio_acoplado([T.Tramo(_red_tramos(5), F(0), None)], "L1", mut,
+                                     T.EstadoInicial("valores", valores={"L1": 0, "L2": 0}))

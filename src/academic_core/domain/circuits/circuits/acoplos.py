@@ -65,7 +65,8 @@ __all__ = ["EquivalenteAcoplado", "InformeAcoplado", "SolucionAcoplada",
            "equivalente_acoplado", "solve_dc_acoplada", "solve_rps_acoplada",
            "solve_transient_acoplado", "TransitorioNumericoAcoplado",
            "solve_rps_acoplada_multi", "solve_transitorio_acoplado",
-           "resolver_laplace_acoplado", "corriente_acoplada"]
+           "resolver_laplace_acoplado", "corriente_acoplada",
+           "corriente_acoplada_tramos", "CorrienteAcopladaTramos"]
 
 _TIPOS = frozenset({"R", "L", "C", "V", "I"})
 _TOL = Decimal("1e-30")
@@ -735,7 +736,8 @@ def solve_transitorio_acoplado(tramos: list, ref: str, mutuas, estado, traza=Non
         raise EntradaInvalida(
             f"{ref}: con |k| = 1 hay modos nulos y la corriente de cada bobina acoplada "
             "no es una variable de estado; pide la de un C, una L sin acoplar o un modo, "
-            "o la corriente por Laplace con `corriente_acoplada` (fuentes como escalón)")
+            "o la corriente por Laplace con `corriente_acoplada` (un tramo, fuentes como "
+            "escalón) o `corriente_acoplada_tramos` (varios tramos con fuentes DC)")
     # Λ es triangular inferior unitaria: (Λᵀ)^{-1} exacta por sustitución
     k = e0.bobinas.index(r)
     lam = e0.lam
@@ -810,8 +812,6 @@ def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
     se conserva es el flujo ψ = L·i(0⁻) = Λ·D·m; la parte de i(0⁻) en el modo nulo
     está en ker L, no lleva flujo y salta en 0 sin impulso, así que i(0⁺) sale de
     la red y de m = Λᵀ·i (contrastado a mano con flujos incompatibles)."""
-    from academic_core.domain.circuits.circuit import Component
-    from academic_core.domain.circuits.units import Quantity, parse_unit
     b = str(bobina).upper()
     comp = next((c for c in circuito.components if c.ref.upper() == b), None)
     if comp is None or comp.type.upper() != "L":
@@ -819,6 +819,15 @@ def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
     if not any(b in (str(m[0]).upper(), str(m[1]).upper()) for m in mutuas):
         raise EntradaInvalida(f"{bobina} no está acoplada: su corriente es una variable de "
                               "estado del transitorio")
+    sonda, nudo = _con_sonda(circuito, b)
+    return resolver_laplace_acoplado(sonda, nudo, mutuas, condiciones, True, traza, numerico)
+
+
+def _con_sonda(circuito: Circuit, b: str) -> tuple:
+    """Copia del circuito con una H de 1 Ω controlada por la corriente de `b` (pin 1
+    → 2) que la lleva a la tensión de un nudo nuevo: (circuito, nudo)."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
     usados = {c.ref.upper() for c in circuito.components}
     k = 9000
     while f"H{k}" in usados:
@@ -833,4 +842,111 @@ def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
     sonda.nets.update(circuito.nets)
     sonda.add(Component(f"H{k}", "H", Quantity(Decimal(1), parse_unit("ohm")),
                         {"+": nudo, "-": "0"}, {"control_ref": b}))
-    return resolver_laplace_acoplado(sonda, nudo, mutuas, condiciones, True, traza, numerico)
+    return sonda, nudo
+
+
+@dataclass
+class CorrienteAcopladaTramos:
+    """i(t) de una bobina acoplada en varios tramos (decimoquinta tanda): un informe
+    de Laplace por tramo, en el tiempo local t − t_ini; `estados` guarda las
+    condiciones con las que empieza cada tramo."""
+
+    bobina: str
+    tramos: list            # [(t_ini, t_fin | None, InformeLaplace)]
+    estados: list           # [dict ref -> Fraction] al empezar cada tramo
+    exacto: bool
+    unidad_x: str = "A"
+
+    def informe_en(self, t) -> tuple:
+        t = Fraction(t)
+        for t0, t1, inf in self.tramos:
+            if t >= t0 and (t1 is None or t <= t1):
+                return t0, inf
+        raise EntradaInvalida(f"t = {t} fuera de los tramos")
+
+    def evalua(self, t) -> Decimal:
+        """x(t); en un instante de conmutación, el valor al final del tramo que acaba
+        (la corriente de una acoplada con |k| = 1 puede saltar ahí)."""
+        t0, inf = self.informe_en(t)
+        return inf.evalua(Fraction(t) - t0)
+
+
+def corriente_acoplada_tramos(tramos: list, bobina: str, mutuas, condiciones=None,
+                              traza=None, numerico: bool = False) -> CorrienteAcopladaTramos:
+    """La corriente de una bobina acoplada **por tramos**, también con |k| = 1, donde
+    `solve_transitorio_acoplado` la rehúsa (no es variable de estado y su `ref` solo
+    admite almacenadores). Cada tramo va por el circuito transformado
+    (`corriente_acoplada`, fuentes DC como escalón en su t_ini) con las condiciones
+    iniciales que deja el anterior: la tensión de cada C, la corriente de cada L sin
+    acoplar y la de cada acoplada, evaluadas al final del tramo (lo que se conserva
+    es el flujo; la parte en el modo nulo no lleva flujo y da igual, decimocuarta
+    tanda). Con un solo tramo es `corriente_acoplada`, exacta. Con más, el estado
+    en cada conmutación se evalúa a 50 cifras y se pasa como racional: `exacto =
+    False`. `numerico` pasa a cada resolución (raíces por Aberth, L9) cuando el
+    denominador no factoriza exacto. Rehúsa ondas no DC, diodos y transistores (no
+    tienen este camino)."""
+    from academic_core.domain.circuits.circuits.transitorio_ondas import hay_ondas
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    traza = Traza() if traza is None else traza
+    tramos = list(tramos)
+    if not tramos:
+        raise EntradaInvalida("sin tramos no hay transitorio")
+    for i in range(1, len(tramos)):
+        if tramos[i].t_ini != tramos[i - 1].t_fin:
+            raise EntradaInvalida(f"hueco o solape entre tramos en t = {tramos[i].t_ini}")
+    for tr in tramos[:-1]:
+        if tr.t_fin is None:
+            raise EntradaInvalida("solo el último tramo puede no tener final")
+    if hay_ondas(tramos):
+        raise EntradaInvalida("fuentes con onda no DC: este camino solo cubre fuentes DC "
+                              "por tramo (escalón en cada t_ini)")
+    for tr in tramos:
+        raros = sorted(c.ref for c in tr.circuito.components
+                       if c.type.upper() in ("D", "Q", "M", "J"))
+        if raros:
+            raise EntradaInvalida(f"no lineales {raros}: sin camino por Laplace a tramos")
+    b = str(bobina).upper()
+    estado = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
+    salida, estados, exacto = [], [], True
+    for n, tr in enumerate(tramos):
+        circ = tr.circuito
+        almac = {c.ref.upper(): c for c in circ.components if c.type.upper() in ("C", "L")}
+        extra = sorted(set(estado) - set(almac))
+        if n == 0 and extra:
+            raise EntradaInvalida(f"condiciones para refs que no son C ni L: {extra}")
+        cond = {r: v for r, v in estado.items() if r in almac}
+        estados.append(dict(cond))
+        inf = corriente_acoplada(circ, b, mutuas, cond, traza, numerico)
+        if not inf.ok:
+            raise EntradaInvalida(f"tramo {n} (t = {tr.t_ini}): {inf.motivo}")
+        exacto = exacto and inf.exacto
+        salida.append((tr.t_ini, tr.t_fin, inf))
+        if tr.t_fin is None:
+            break
+        dt = tr.t_fin - tr.t_ini
+        nuevo = {}
+        for r, c in almac.items():
+            if c.type.upper() == "C":
+                v = Fraction(0)
+                for pin, sg in (("1", 1), ("2", -1)):
+                    nodo = c.pins[pin]
+                    if nodo == "0":
+                        continue
+                    i_n = resolver_laplace_acoplado(circ, nodo, mutuas, cond, True, traza,
+                                                    numerico)
+                    if not i_n.ok:
+                        raise EntradaInvalida(f"tramo {n}: v({nodo}): {i_n.motivo}")
+                    v += sg * Fraction(i_n.evalua(dt))
+            else:
+                sonda, nudo = _con_sonda(circ, r)
+                i_r = resolver_laplace_acoplado(sonda, nudo, mutuas, cond, True, traza, numerico)
+                if not i_r.ok:
+                    raise EntradaInvalida(f"tramo {n}: i({r}): {i_r.motivo}")
+                v = Fraction(i_r.evalua(dt))
+            nuevo[r] = v
+        estado = nuevo
+        exacto = False          # el estado en la conmutación va a 50 cifras
+        traza.anade("FORMULATE", "TRANS", f"conmutación en t = {tr.t_fin}",
+                    despues=", ".join(f"{r} = {float(v):.6g}" for r, v in sorted(nuevo.items())),
+                    motivo="estado al final del tramo (50 cifras) como condición del siguiente")
+    return CorrienteAcopladaTramos(b, salida, estados, exacto)
