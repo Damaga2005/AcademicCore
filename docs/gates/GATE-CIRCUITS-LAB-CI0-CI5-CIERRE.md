@@ -1083,6 +1083,21 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Pruebas (2026-11-11, vigesimotercera tanda): L7, oráculos de las ondas de Laplace a tramos.** Sin cambios en el motor: se cierran los «sin oráculo» de la vigésima tanda.
+
+| Hueco de la vigésima tanda | Oráculo independiente | Resultado (local) | Lo que queda |
+|---|---|---|---|
+| `pwl` sin oráculo | clamp RC con diodo: la EDO C·v' = (v_s − v)/R1 − [v > Vγ]·(v − Vγ)/R2 integrada con DOP853 de scipy (rtol 10⁻¹³, cruces como eventos, ∫ v·e^{−st} a la vez); el oráculo se valida antes contra la forma cerrada del pulso único (≤ 3·10⁻¹³). El primer cruce, además, por `findroot` sobre la fórmula de la rampa | V(s) en 3 puntos (uno complejo) a 10⁻¹⁰ relativo; v(t) en 6 instantes a 10⁻¹⁰; cruce a 10⁻⁴⁰. Medido: ≤ 3·10⁻¹³ | el oráculo es de doble precisión: las 50 cifras del motor solo se contrastan en el cruce |
+| `exp` sin oráculo | el mismo, con la fuente escrita a mano (dos exponenciales) | ídem; medido ≤ 3·10⁻¹³ | ídem |
+| `am` sin oráculo | media onda sin almacenadores: v = max(0, v_s − Vγ) con v_s a mano, cruces por `mp.findroot`, un periodo por `mp.quad` dividido por 1 − e^{−sT} | V(s) en 3 puntos y v(t) en 3 instantes a 10⁻³⁵; los instantes de cambio del primer periodo a 10⁻⁴⁰ | con almacenadores (clamp) el motor tardó más de 25 min y se paró: no medido |
+| `sffm` sin oráculo | ídem, con la fórmula sin(ωc·t + m·sin ωs·t), no la serie de Bessel del motor | V(s) en 2 puntos y v(t) en 3 instantes a 10⁻²⁸ (lo que deja la cola de Bessel, ≤ 10⁻³⁰·va) | ídem |
+| subarmónicos (bloque de q > 1 periodos) sin oráculo | **forzado**: con q = 1 oculto (`_cambio`), el AM se cierra cada 2 periodos; V(s) debe coincidir con la del periódico (10⁻⁴⁰) y con el oráculo de quad | pasa | **no** es un subarmónico verdadero: el único circuito del repositorio que lo da (oscilador forzado, `perf`) tarda 23–40 min solo en el transitorio y no se ejecutó con Laplace |
+
+* Fichero: `tests/test_circuits_laplace_tramos_ondas.py` (6 pruebas; `pwl`, `exp` y `sffm` marcadas `slow`: ~45, ~145 y ~320 s medidos una vez en esta máquina). `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -p no:cacheprovider -q -rA tests/test_circuits_laplace_tramos_ondas.py`: **6 pasan, 0 fallos**.
+* Mutaciones (una copia del árbol por mutación, contra las pruebas que la apuntan): 7 inyectadas, **7 detectadas**: largo del bloque = un periodo (`laplace_tramos`), factor 1/(1 + e^{−sP}), transformada de cada trozo escalada 10⁻²⁰, banda inferior del AM con el signo cambiado (`componentes_am`), fc − k·fs en el SFFM (`componentes_sffm`), τ1 en la segunda exponencial de `exp` y la rampa del `pwl` desde el valor final (`transitorio_ondas._trozo`). Motivo del fallo, mirado uno por uno (`--tb`): el largo del bloque, el signo del AM y el SFFM los paran las aserciones de los oráculos nuevos; el factor geométrico y el escalado de la transformada, el contraste interno por cuadratura (`InvarianteRota`); `exp` y `pwl`, el contraste interno de la partición de la onda (`InvarianteRota`). Esos cuatro son detección por el fallo cerrado del motor, no por el oráculo.
+* Regresión local de los 18 ficheros `test_circuits_*laplace*`, la matriz y la arquitectura (sin `slow`, `perf` ni `external`): 377 pasan, 0 fallos (todos «.»; el resumen de pytest no se guardó). Suite entera y CI no ejecutadas.
+* No probado ni afirmado: `am`/`sffm` con almacenadores; `pwl` con `r` (repetición) y `td`; un subarmónico verdadero; las 50 cifras de V(s) con `pwl`/`exp` (el oráculo es de doble); la UI. Suite entera y CI no ejecutadas en esta tanda (ver la regresión del changelog).
+
 **Cambios del motor (2026-11-11, vigesimosegunda tanda): L8, certificados de la suma sobre raíces.**
 
 Los tres huecos que dejó abiertos la vigesimoprimera tanda:

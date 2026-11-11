@@ -141,6 +141,10 @@ Notas:
   el BOE y sigue fuera, igual que la ITC-BT-06 y los catálogos. Los problemas del
   cap. 15 de Mujal-Marín anotados en `TABLAS_ITC` **no** se han vuelto a
   contrastar con estas tablas. Detalle en el gate, §3.3 (L15).
+- **Laplace a tramos con ondas (L7), nota del 2026-11-11.** `pwl`, `exp`, `am` y `sffm`
+  ya tienen oráculo independiente (EDO por scipy o forma cerrada con `mp.quad`) en
+  `tests/test_circuits_laplace_tramos_ondas.py`; el bloque de q > 1 periodos solo con un
+  subarmónico forzado. Detalle en el gate, §3.3 (vigesimotercera tanda).
 - **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
   de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
   histórico.
