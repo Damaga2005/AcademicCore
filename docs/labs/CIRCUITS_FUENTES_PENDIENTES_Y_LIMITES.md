@@ -146,8 +146,12 @@ Notas:
   `tests/test_circuits_laplace_tramos_ondas.py`; el bloque de q > 1 periodos solo con un
   subarmónico forzado. Detalle en el gate, §3.3 (vigesimotercera tanda). Desde la
   vigesimocuarta, `pwl` y `exp` también a 50 cifras (forma cerrada en mpmath) y `pwl`
-  con `td` y `r`, cuyo régimen periódico queda acotado por el cierre numérico del
-  ciclo (`TOL_REPITE` = 10⁻²⁵), no a 50 cifras.
+  con `td` y `r`, cuyo régimen periódico quedaba acotado por el cierre numérico del
+  ciclo (`TOL_REPITE` = 10⁻²⁵). Desde la vigesimoquinta, `laplace_tramos` refina ese
+  régimen (punto fijo por Newton y resto lineal del transitorio): ~10⁻⁵⁰. También
+  `am` y `sffm` con un condensador, `pwl` con `r` cortado a mitad de periodo y un
+  subarmónico verdadero de orden 2. Sigue fuera: el ciclo límite con fuentes
+  constantes, que se cierra a 10⁻²⁵ y no se refina.
 - **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
   de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
   histórico.

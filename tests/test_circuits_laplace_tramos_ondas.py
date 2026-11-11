@@ -35,6 +35,20 @@ Vigesimocuarta tanda (2026-11-11):
   y contra la forma cerrada truncada en 0,9 s. V(s) a 10⁻³⁰ y v(t) tras el cierre a
   10⁻²⁴: el ciclo se cierra numéricamente con TOL_REPITE = 10⁻²⁵, no a 50 cifras.
   Coste ~75 s, `slow`.
+
+Vigesimoquinta tanda (2026-11-11):
+
+* `laplace_tramos._refina` (cambio del motor): el punto fijo del régimen periódico
+  por Newton y el resto lineal del transitorio; el PWL periódico pasa a 10⁻⁴⁰
+  también tras el cierre (antes 10⁻³⁰ / 10⁻²⁴).
+* `pwl` con `r` en un tramo que acaba a mitad de la rampa (horizonte), a 10⁻⁴⁰.
+* `am` y `sffm` sobre un clamp con C (τ = 0,1 ms): `_clamp_cerrado` con
+  exponenciales complejas y `_clamp_quad` (variación de constantes con `mp.quad`,
+  sin series), que coinciden entre sí a 10⁻⁵⁰. AM a 10⁻⁴⁰ (~460 s), SFFM a 10⁻²⁸
+  (cola de Bessel del motor; ~940 s).
+* Un subarmónico verdadero de orden 2 (oscilador de resistencia negativa forzado
+  por una cuadrada) contra `_vdp_cerrado` (exponencial de matriz a mano), a 10⁻⁴⁰;
+  `perf` (~57 min de motor).
 """
 
 from __future__ import annotations
@@ -198,13 +212,14 @@ def test_el_oraculo_cerrado_reproduce_el_pulso_a_mano():
 # Oráculo en forma cerrada del clamp a 50 cifras (vigesimocuarta tanda)
 # --------------------------------------------------------------------------- #
 
-def _clamp_cerrado(fuente, t_fin=None, R1=3000, R2=7000, n=600):
+def _clamp_cerrado(fuente, t_fin=None, R1=3000, R2=7000, n=600, paso=None):
     """El clamp con v_s = A + B·t + Σ c·e^{−β·t} (t absoluto) en cada tramo
     `(t0, A, B, ((c, β), ...))` de `fuente`, resuelto a mano en mpmath: en cada estado
     v' = −λ·v + g(t), con solución particular a + b·t + Σ d·e^{−βt} y homogénea
-    K·e^{−λt}; los cruces de v = Vγ por muestreo (n puntos por tramo; uno de [t0,
-    t0 + 1 s] en el último) y `findroot`; la transformada de cada trozo, integrada a
-    mano. Con `t_fin` se trunca ahí (para un régimen periódico; error ≤ e^{−Re s·t_fin}).
+    K·e^{−λt}; los cruces de v = Vγ por muestreo (n puntos por tramo, o pasos de
+    `paso` s si son más; uno de [t0, t0 + 1 s] en el último) y `findroot`; la
+    transformada de cada trozo, integrada a mano. c y β pueden ser complejos (una
+    senoide son dos, conjugados: la suma es real). Con `t_fin` se trunca ahí (para un régimen periódico; error ≤ e^{−Re s·t_fin}).
     Devuelve (cruces, v(t), V(s))."""
     vg, R1, R2, C = mp.mpf("0.7"), mp.mpf(R1), mp.mpf(R2), mp.mpf(10) ** -6   # a 60 cifras
     trozos, cruces = [], []          # (t0, t1, a, b, ((d, β), ...), K, λ)
@@ -218,16 +233,19 @@ def _clamp_cerrado(fuente, t_fin=None, R1=3000, R2=7000, n=600):
             qq = mp.mpf(B) / R1 / C
             b = qq / lam
             a = (p - b) / lam
-            ds = tuple((mp.mpf(c) / R1 / C / (lam - mp.mpf(be)), mp.mpf(be)) for c, be in ex)
-            vp = a + b * t0 + sum(d * mp.exp(-be * t0) for d, be in ds)
+            ds = tuple((mp.mpmathify(c) / R1 / C / (lam - mp.mpmathify(be)), mp.mpmathify(be))
+                       for c, be in ex)
+            vp = mp.re(a + b * t0 + sum(d * mp.exp(-be * t0) for d, be in ds))
             K = (v0 - vp) * mp.exp(lam * t0)
 
-            def v(t, a=a, b=b, ds=ds, K=K, lam=lam):
-                return a + b * t + sum(d * mp.exp(-be * t) for d, be in ds) + K * mp.exp(-lam * t)
+            def v(t, a=a, b=b, ds=ds, K=K, lam=lam):     # c, β complejos en pares conjugados
+                return mp.re(a + b * t + sum(d * mp.exp(-be * t) for d, be in ds)
+                             + K * mp.exp(-lam * t))
             fin = t1 if t1 is not None else t0 + 1
-            h = (fin - t0) / n
+            nn = n if paso is None else max(n, int(mp.ceil((fin - t0) / mp.mpf(paso))))
+            h = (fin - t0) / nn
             corte = None
-            for k in range(n):
+            for k in range(nn):
                 x, y = t0 + k * h + (h / 10 ** 6 if k == 0 else 0), t0 + (k + 1) * h
                 if (v(x) - vg) * (v(y) - vg) < 0:
                     corte = mp.findroot(lambda t: v(t) - vg, (x, y), solver="anderson")
@@ -244,7 +262,8 @@ def _clamp_cerrado(fuente, t_fin=None, R1=3000, R2=7000, n=600):
         t = mp.mpf(t)
         for t0, t1, a, b, ds, K, lam, _on in trozos:
             if t0 <= t and (t1 is None or t < t1):
-                return a + b * t + sum(d * mp.exp(-be * t) for d, be in ds) + K * mp.exp(-lam * t)
+                return mp.re(a + b * t + sum(d * mp.exp(-be * t) for d, be in ds)
+                             + K * mp.exp(-lam * t))
         raise ValueError(t)
 
     def Vs(s):
@@ -262,15 +281,88 @@ def _clamp_cerrado(fuente, t_fin=None, R1=3000, R2=7000, n=600):
     return cruces, vt, Vs
 
 
-def _contra_cerrado(tr, fuente, ss, ts, t_fin=None, tol=mp.mpf(10) ** -40):
-    cruces, vt, Vs = _clamp_cerrado(fuente, t_fin)
-    ultimo = mp.mpf(str(tr.trozos[-1].t_ini)) + mp.mpf(10) ** -20
-    cruces = [c for c in cruces if c <= ultimo]      # el periódico cierra antes de t_fin
+def _clamp_quad(vs, t_fin, ss, cortes=(), R1=3000, R2=7000, paso="1e-4"):
+    """Otro oráculo del clamp, para cualquier fuente: variación de constantes,
+    v(t) = v(t_k)·e^{−λ(t − t_k)} + ∫_{t_k}^t e^{−λ(t − u)}·g(u) du con `mp.quad` y la
+    fuente `vs(t)` escrita a mano (sin series), paso a paso (`paso` s; los `cortes`
+    de la fuente también parten); los cruces por `findroot` sobre esa integral, y
+    ∫ v·e^{−st} de cada paso por la identidad de la EDO lineal
+    (s + λ)·∫ v·e^{−st} = ∫ g·e^{−st} − [v·e^{−st}] (una `quad` más por s).
+    Devuelve (cruces, v(t), {s: V(s) truncada en t_fin})."""
+    vg, R1, R2, C = mp.mpf("0.7"), mp.mpf(R1), mp.mpf(R2), mp.mpf(10) ** -6
+    t_fin, paso = mp.mpf(t_fin), mp.mpf(paso)
+    ss = [mp.mpmathify(z) for z in ss]
+    acc = [mp.mpc(0) for _ in ss]
+    marcas, cruces = [], []          # (t, v, on) al empezar cada paso
+    bordes = sorted({mp.mpf(c) for c in cortes if 0 < mp.mpf(c) < t_fin} | {t_fin})
+
+    def avanza(t0, v0, on, t):
+        lam = (1 / R1 + (1 / R2 if on else 0)) / C
+        if t == t0:
+            return v0
+        g = mp.quad(lambda u: mp.exp(-lam * (t - u)) * (vs(u) / R1 + (vg / R2 if on else 0)),
+                    [t0, t]) / C
+        return v0 * mp.exp(-lam * (t - t0)) + g
+
+    def integra(t0, v0, on, t1, v1):
+        lam = (1 / R1 + (1 / R2 if on else 0)) / C
+        for i, z in enumerate(ss):
+            gi = mp.quad(lambda u: (vs(u) / R1 + (vg / R2 if on else 0)) / C * mp.exp(-z * u),
+                         [t0, t1])
+            acc[i] += (gi - v1 * mp.exp(-z * t1) + v0 * mp.exp(-z * t0)) / (z + lam)
+
+    t, v, on = mp.mpf(0), mp.mpf(0), False
+    for b in bordes:
+        while t < b:
+            t1 = min(t + paso, b)
+            v1 = avanza(t, v, on, t1)
+            marcas.append((t, v, on))
+            if (v1 - vg) * (1 if on else -1) < 0:          # sale del estado en (t, t1)
+                tc = mp.findroot(lambda x: avanza(t, v, on, x) - vg, (t + (t1 - t) / 10 ** 9, t1),
+                                 solver="anderson")
+                integra(t, v, on, tc, vg)
+                cruces.append(tc)
+                t, v, on = tc, vg, not on
+                continue
+            integra(t, v, on, t1, v1)
+            t, v = t1, v1
+
+    def vt(x):
+        x = mp.mpf(x)
+        t0, v0, on0 = max((m for m in marcas if m[0] <= x), key=lambda m: m[0])
+        return avanza(t0, v0, on0, x)
+    return cruces, vt, dict(zip(ss, acc))
+
+
+def _contra_cerrado(tr, fuente, ss, ts, t_fin=None, tol=mp.mpf(10) ** -40, **red):
+    cruces, vt, Vs = _clamp_cerrado(fuente, t_fin, **red)
+    todos = cruces
+    if tr.ciclo is not None:
+        # los trozos del ciclo son los de la órbita periódica (refinada): sus cambios
+        # se comparan con los del oráculo muchos periodos después, donde el
+        # transitorio ya no cuenta; los de antes de t_a, uno a uno
+        t_a = mp.mpf(str(tr.trozos[tr.ciclo[0]].t_ini))
+        per = mp.mpf(str(tr.ciclo[1]))
+        m = int(mp.floor((mp.mpf(t_fin) - t_a) / per)) - 2
+        assert m >= 5
+        for x in tr.trozos[tr.ciclo[0]:]:
+            t = mp.mpf(str(x.t_ini)) + m * per
+            cerca = [c for c in todos if abs(c - t) < mp.mpf(10) ** -15]
+            assert len(cerca) <= 1
+            if cerca:
+                assert abs(cerca[0] - t) < tol, (x.t_ini, m)
+        assert any(abs(c - (mp.mpf(str(x.t_ini)) + m * per)) < tol
+                   for x in tr.trozos[tr.ciclo[0]:] for c in todos)
+        cruces = [c for c in cruces if c < t_a]
+    else:
+        ultimo = mp.mpf(str(tr.trozos[-1].t_ini)) + mp.mpf(10) ** -20
+        cruces = [c for c in cruces if c <= ultimo]
     nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos
                 if any(abs(mp.mpf(str(x.t_ini)) - c) < mp.mpf(10) ** -20 for c in cruces)]
     assert len(nuestros) == len(cruces) and len(cruces) > 0
     for a, b in zip(nuestros, cruces):
         assert abs(a - b) < tol, (a, b)
+    cruces = todos
     for s in ss:
         e = Vs(mp.mpc(s))
         assert abs(_mpc(tr.en_s(_s(s))) - e) < tol * abs(e), s
@@ -508,25 +600,356 @@ def test_pwl_con_retardo_y_repeticion_sobre_el_clamp_contra_la_edo():
     # en el tiempo, antes y muy después del cierre del ciclo (t_a ≈ 0,15 s)
     for t in (0.0003, 0.0015, 0.0035, 0.006, 0.013, 0.03, 0.2005, 0.31, 0.3871):
         assert abs(float(tr.evalua(Decimal(repr(t)))) - v(t)) < 1e-10, t
-    # contra la forma cerrada truncada en 0,9 s (e^{−135} con Re s ≥ 150). No a 10⁻⁴⁰:
-    # el régimen se cierra cuando el estado cambia ≤ TOL_REPITE = 10⁻²⁵ en un periodo
-    # (cierre numérico declarado en `transitorio_periodico`) y lo que queda del
-    # transitorio tras t_a entra en el error. Medido: V(s) 7·10⁻⁵⁰ (s = 1000),
-    # 2·10⁻⁴⁶ (300 + 2000j), 10⁻³⁶ (150) relativo; v(t) ≤ 10⁻⁴⁹ antes de t_a y
-    # 1,5·10⁻²⁷, 1,4·10⁻²⁶ en 0,2005 y 0,3871 s; los cruces, 5·10⁻⁵¹
+    # contra la forma cerrada truncada en 0,9 s (e^{−135} con Re s ≥ 150), a 10⁻⁴⁰ también
+    # tras el cierre: el régimen se cierra cuando el estado cambia ≤ 10⁻²⁵ en un periodo
+    # y, desde la vigesimoquinta tanda, `laplace_tramos._refina` refina el punto fijo y
+    # suma el resto lineal del transitorio. Medido: V(s) 7·10⁻⁵⁰ (s = 1000), 10⁻⁴⁹
+    # (300 + 2000j), 2·10⁻⁵⁰ (150); v(t) ≤ 8·10⁻⁵⁰ (antes de refinar: 10⁻³⁶ en V(150)
+    # y 1,4·10⁻²⁶ en v(0,3871))
+    assert tr.lineal is not None and len(tr.lineal.e0) == 1
+    assert Decimal("1e-30") < abs(tr.lineal.e0[0]) < Decimal("1e-25")   # cierre a 10⁻²⁵
+    cruces = _contra_cerrado(tr, _fuente_pwlr(), S_EDO + [complex(150, 700)],
+                             ["0.0003", "0.0015", "0.0035", "0.006", "0.1", "0.15",
+                              "0.1505", "0.2005", "0.3871", "0.8"], t_fin="0.9")
+    assert len(cruces) > 20
+    t_a = mp.mpf(str(tr.trozos[tr.ciclo[0]].t_ini))
+    assert mp.mpf("0.1") < t_a < mp.mpf("0.1505")
+
+
+def _fuente_pwlr(n=75):
     fuente = [(0, 0, 0, ())]
-    for n in range(75):
-        t0 = mp.mpf("0.0005") + n * mp.mpf("0.012")
+    for k in range(n):
+        t0 = mp.mpf("0.0005") + k * mp.mpf("0.012")
         fuente += [(t0, -5000 * t0, 5000, ()), (t0 + mp.mpf("0.001"), 5, 0, ()),
                    (t0 + mp.mpf("0.002"), 5 + 5000 * (t0 + mp.mpf("0.002")), -5000, ()),
                    (t0 + mp.mpf("0.003"), 0, 0, ())]
-    cruces = _contra_cerrado(tr, fuente, S_EDO, [], t_fin="0.9", tol=mp.mpf(10) ** -30)
-    assert len(cruces) > 20
-    _c2, vt, _V = _clamp_cerrado(fuente, "0.9")
+    return fuente
+
+
+PWL_R = {"type": "pwl", "points": [(Decimal(0), q("0 V")), (Decimal("0.001"), q("5 V")),
+                                   (Decimal("0.002"), q("5 V")), (Decimal("0.003"), q("0 V")),
+                                   (Decimal("0.012"), q("0 V"))],
+         "r": Decimal(0), "td": Decimal("0.0005")}
+
+
+@pytest.mark.parametrize("hor", [
+    "0.025",                                         # 1 periodo y medio
+    pytest.param("0.121", marks=pytest.mark.slow),   # 9 periodos y medio (~70 s)
+])
+def test_pwl_con_r_en_un_tramo_que_acaba_a_mitad_de_periodo(hor):
+    """El tramo [0, T) acaba a 0,5 ms de empezar la rampa de un periodo (el PWL con
+    `td` y `r` de arriba): la transformada finita ∫₀^T, contra la forma cerrada
+    truncada en T, a 10⁻⁴⁰ (cruces, V(s) también con Re s < 0, v(t) hasta T). Con
+    diodos y un tramo con final no hay mapa de periodos (`transitorio_periodico.
+    con_diodos` solo lo usa sin final): los dos casos van por `quiebres` con b finito,
+    que parte el PWL repetido periodo a periodo hasta T."""
+    tr = LT.resolver_laplace_a_tramos(_clamp(PWL_R), "n2", {"D1": VG}, horizonte=hor)
+    T = Decimal(hor)
+    assert tr.ciclo is None and tr.truncada_en == T
+    ult = tr.trozos[-1]
+    assert ult.t_fin == T and ult.t_ini == T - Decimal("0.0005")    # mitad de la rampa
+    fuente = [f for f in _fuente_pwlr() if mp.mpf(f[0]) < mp.mpf(hor)]
+    cruces = _contra_cerrado(tr, fuente, S_EDO + [-50],
+                             ["0.0003", "0.006", str(T - Decimal("0.0001"))], t_fin=hor)
+    assert len(cruces) == (4 if hor == "0.025" else 20)
+    with pytest.raises(Exception, match="horizonte"):
+        tr.evalua(T + Decimal("0.001"))
+
+
+# --------------------------------------------------------------------------- #
+# Vigesimoquinta tanda (2026-11-11): AM y SFFM con almacenadores
+# --------------------------------------------------------------------------- #
+#
+# Sobre el clamp de arriba (τ = 3 ms) el motor no acabó en 17–25 min. Con
+# R1 = 100 Ω, C = 1 µF, R2 = 200 Ω (τ = 0,1 ms y 67 µs) el transitorio muere en
+# un periodo de la fuente y el régimen se cierra pronto.
+
+def _clamp_rapido(wave):
+    c = Circuit("clamp rápido con onda")
+    c.add(Component("V1", "V", q("0 V"), {"+": "n1", "-": "0"}, {"wave": wave}))
+    c.add(Component("R1", "R", q("100 ohm"), {"1": "n1", "2": "n2"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "n2", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "n2", "K": "n3"}))
+    c.add(Component("R2", "R", q("200 ohm"), {"1": "n3", "2": "0"}))
+    return c
+
+
+def _am_exponenciales():
+    """3·(1 + sin ωm·t)·sin ωc·t = 3 sin ωc·t + 1,5 cos(ωc − ωm)t − 1,5 cos(ωc + ωm)t,
+    en pares conjugados c·e^{−βt} (a mano, no `componentes_am`)."""
+    w = 2 * mp.pi
+    wc, wm = w * 100, w * 50
+    j = mp.mpc(0, 1)
+    return ((-1.5 * j, -j * wc), (1.5 * j, j * wc),
+            (0.75, -j * (wc - wm)), (0.75, j * (wc - wm)),
+            (-0.75, -j * (wc + wm)), (-0.75, j * (wc + wm)))
+
+
+def test_los_dos_oraculos_del_clamp_coinciden_con_am():
+    """`_clamp_cerrado` (exponenciales complejas) y `_clamp_quad` (variación de
+    constantes con la fórmula del AM) no comparten código: cruces, V(s) y v(t) a 10⁻⁵⁰."""
+    cr1, vt1, Vs1 = _clamp_cerrado([(0, 0, 0, _am_exponenciales())], "0.06", R1=100, R2=200,
+                                   paso="1e-4")
+    cr2, vt2, V2 = _clamp_quad(lambda u: _vs_am(u), "0.06", [mp.mpc(2000, 3000)], R1=100,
+                               R2=200, paso="1e-4")
+    assert len(cr1) == len(cr2) == 12
+    assert max(abs(a - b) for a, b in zip(cr1, cr2)) < mp.mpf(10) ** -50
+    z = mp.mpc(2000, 3000)
+    assert abs(Vs1(z) - V2[z]) < mp.mpf(10) ** -50 * abs(V2[z])
+    assert abs(vt1("0.0331") - vt2("0.0331")) < mp.mpf(10) ** -50
+
+
+@pytest.mark.slow
+def test_am_sobre_el_clamp_con_condensador():
+    """AM (fc = 100 Hz, fm = 50 Hz, periodo 20 ms) sobre el clamp con C: el régimen
+    se cierra y se refina; contra la forma cerrada a 10⁻⁴⁰ (cruces, V(s), v(t) antes y
+    después del cierre) y V(1000) también contra `_clamp_quad`."""
+    tr = LT.resolver_laplace_a_tramos(_clamp_rapido(AM), "n2", {"D1": VG})
+    assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.02")
+    assert [x.estados["D1"] for x in tr.trozos[:5]] == ["OFF", "ON", "OFF", "ON", "OFF"]
+    ss = [1000, complex(300, 2000), 250]                 # e^{−125} en t_fin = 0,5
+    cruces = _contra_cerrado(tr, [(0, 0, 0, _am_exponenciales())], ss,
+                             ["0.0003", "0.0071", "0.0199", "0.0331", "0.0777", "0.3141"],
+                             t_fin="0.5", R1=100, R2=200, paso="1e-4")
+    assert len(cruces) >= 4
+    _cr, _vt, V = _clamp_quad(lambda u: _vs_am(u), "0.12", [1000], R1=100, R2=200)
+    e = V[mp.mpf(1000)]
+    assert abs(_mpc(tr.en_s(_s(1000))) - e) < mp.mpf(10) ** -40 * abs(e)
+
+
+# --------------------------------------------------------------------------- #
+# El refinado del régimen periódico falla cerrado
+# --------------------------------------------------------------------------- #
+
+def test_refinado_sin_residuo_aceptable_no_se_refina_y_se_dice(monkeypatch, am_periodico):
+    """Si |F(x*) − x*| pasa de la tolerancia, se queda el cierre a 10⁻²⁵ (lineal None)
+    y la traza lo dice; la transformada es la del cierre sin refinar."""
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    monkeypatch.setattr(LT, "_TOL_PUNTO_FIJO", Decimal(-1))
+    tz = Traza()
+    tr = LT.resolver_laplace_a_tramos(_media_onda(AM), "o", {"D1": VG}, traza=tz)
+    assert tr.lineal is None and am_periodico.lineal is not None
+    assert any(p.regla == "régimen periódico sin refinar" and "residuo" in p.despues
+               for p in tz.pasos)
+    for s in (mp.mpf(30), mp.mpc(10, 700)):
+        a, b = _mpc(tr.en_s(_s(s))), _mpc(am_periodico.en_s(_s(s)))
+        assert abs(a - b) < mp.mpf(10) ** -40 * abs(b)     # aquí e₀ = 0: no cambia
+
+
+def test_refinado_que_cambia_la_secuencia_no_se_refina(monkeypatch):
+    """Si un bloque rehecho no da la misma secuencia de estados de los diodos, no se
+    refina (no se combinan bloques distintos)."""
+    from academic_core.domain.circuits.circuits import transitorio_periodico as TP
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    original = TP._Periodos.simula
+
+    def corta(self, a0, q, x):
+        sols, xf = original(self, a0, q, x)
+        return sols[:-1], xf                    # un periodo menos: otra secuencia
+    monkeypatch.setattr(TP._Periodos, "simula", corta)
+    tz = Traza()
+    tr = LT.resolver_laplace_a_tramos(_media_onda(AM), "o", {"D1": VG}, traza=tz)
+    assert tr.lineal is None
+    assert any(p.regla == "régimen periódico sin refinar" and "secuencia" in p.despues
+               for p in tz.pasos)
+
+
+# --------------------------------------------------------------------------- #
+# Un subarmónico verdadero (vigesimoquinta tanda)
+# --------------------------------------------------------------------------- #
+#
+# El mapa de Poincaré de una red de un solo estado es monótono (las soluciones de
+# una EDO escalar no se cruzan), así que no puede dar periodo 2: hace falta una red
+# de dos estados con elemento activo. Es el oscilador de resistencia negativa de
+# `test_circuits_ci2_diodos_sin_limites._vdp` (C = 100 µF, L = 10 mH con 1 Ω,
+# G = −50 mS, diodos Vγ = 0,7 V + 5 Ω contra ±1 V), forzado por una cuadrada de
+# ±12 V y periodo T = 3,25 ms a través de 100 Ω. Un barrido en float (scipy,
+# 160 periodos) da |x(t + T) − x(t)| ≈ 3,4 y |x(t + 2T) − x(t)| en el ruido: se
+# engancha 1:2 (la natural es ≈ 153,7 Hz ≈ 1/(2T)).
+
+def _vdp_parametros():
+    """Se construyen a la precisión del momento (60 cifras en las pruebas): hechos al
+    importar el módulo saldrían con las 15 por defecto de mpmath (0,05 y 3,25·10⁻³
+    no son exactos en binario) y el oráculo perdería 35 cifras."""
+    return {"C": mp.mpf(10) ** -4, "L": mp.mpf(10) ** -2, "RL": mp.mpf(1),
+            "g": mp.mpf("0.05"), "Rd": mp.mpf(5), "VU": mp.mpf("1.7"), "Rf": mp.mpf(100),
+            "A": mp.mpf(12), "T": mp.mpf("0.00325")}
+
+
+def _vdp_cerrado(t_fin, ss, x0=("0.1", "0"), paso="2e-5"):
+    """El oscilador forzado resuelto a mano en mpmath: en cada estado de los diodos
+    y cada medio periodo de la cuadrada, x' = A·x + b con x = (v_C, i_L), así que
+    x(t) = e^{A(t − t0)}·(x0 + A⁻¹b) − A⁻¹b (`mp.expm`); los cambios de los diodos
+    (v = ±1,7 V) por muestreo y `findroot`; ∫ v·e^{−st} de cada trozo con
+    (A − sI)⁻¹·(e^{(A − sI)Δ} − I). Devuelve (cambios, v(t), {s: V(s) hasta t_fin})."""
+    p = _vdp_parametros()
+    t_fin, paso = mp.mpf(t_fin), mp.mpf(paso)
+    ss = [mp.mpmathify(z) for z in ss]
+    acc = {z: mp.mpc(0) for z in ss}
+    trozos, cambios = [], []
+
+    def sistema(d, nivel):        # d: +1 D1 ON, −1 D2 ON, 0 los dos OFF
+        gd = 1 / p["Rd"] if d else 0
+        A = mp.matrix([[(p["g"] - 1 / p["Rf"] - gd) / p["C"], -1 / p["C"]],
+                       [1 / p["L"], -p["RL"] / p["L"]]])
+        b = mp.matrix([(nivel / p["Rf"] + d * p["VU"] * gd) / p["C"], 0])
+        return A, b
+
+    def sale(d, v):               # > 0 mientras el estado vale
+        if d == 1:
+            return v - p["VU"]
+        if d == -1:
+            return -p["VU"] - v
+        return min(p["VU"] - v, v + p["VU"])
+
+    def entra(v):
+        return 1 if v > p["VU"] else (-1 if v < -p["VU"] else 0)
+
+    x = mp.matrix([mp.mpf(x0[0]), mp.mpf(x0[1])])
+    d = entra(x[0])
+    t, k = mp.mpf(0), 0
+    while t < t_fin:
+        borde = min((k + 1) * p["T"] / 2, t_fin)
+        nivel = p["A"] if k % 2 == 0 else -p["A"]
+        while t < borde:
+            A, b = sistema(d, nivel)
+            xp = mp.lu_solve(A, b)
+            c0 = x + xp
+
+            def xt(tt, A=A, c0=c0, xp=xp, t0=t):
+                return mp.expm(A * (tt - t0)) * c0 - xp
+            n = max(2, int(mp.ceil((borde - t) / paso)))
+            h = (borde - t) / n
+            fin = borde
+            for j in range(n):
+                a, bb = t + j * h + (h / 10 ** 9 if j == 0 else 0), t + (j + 1) * h
+                if sale(d, xt(bb)[0]) < 0:
+                    if sale(d, xt(a)[0]) < 0:
+                        raise AssertionError("estado sin validez al empezar el paso")
+                    fin = mp.findroot(lambda tt: sale(d, xt(tt)[0]), (a, bb), solver="anderson")
+                    break
+            trozos.append((t, fin, A, c0, xp, d))
+            for z in ss:
+                M = A - z * mp.eye(2)
+                integ = mp.lu_solve(M, (mp.expm(M * (fin - t)) - mp.eye(2)) * c0)
+                acc[z] += mp.exp(-z * t) * integ[0] - xp[0] * (mp.exp(-z * t) - mp.exp(-z * fin)) / z
+            x = xt(fin)
+            if fin < borde:
+                cambios.append(fin)
+                d = 0 if d else (1 if x[0] > 0 else -1)
+            t = fin
+        k += 1
+
+    def vt(tt):
+        tt = mp.mpf(tt)
+        for t0, t1, A, c0, xp, _d in trozos:
+            if t0 <= tt < t1:
+                return (mp.expm(A * (tt - t0)) * c0 - xp)[0]
+        raise ValueError(tt)
+    return cambios, vt, acc
+
+
+SFFM_C = {"type": "sffm", "vo": q("0 V"), "va": q("5 V"), "fc": Decimal(100),
+          "mdi": Decimal("0.5"), "fs": Decimal(50)}
+
+
+def _vs_sffm_c(t):
+    w = 2 * mp.pi
+    return 5 * mp.sin(w * 100 * t + mp.sin(w * 50 * t) / 2)
+
+
+@pytest.mark.slow
+def test_sffm_sobre_el_clamp_con_condensador():
+    """SFFM (fc = 100 Hz, fs = 50 Hz, mdi = 0,5; periodo 20 ms) sobre el clamp con C,
+    contra `_clamp_quad` con la fórmula sin(ωc·t + m·sin ωs·t) (no la serie de Bessel
+    del motor): V(s) en dos puntos y v(t) antes y después del cierre, a 10⁻²⁸ (lo que
+    deja la cola de Bessel del motor, ≤ 10⁻³⁰·va, como en la media onda)."""
+    tr = LT.resolver_laplace_a_tramos(_clamp_rapido(SFFM_C), "n2", {"D1": VG})
+    assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.02")
+    ss = [mp.mpf(1000), mp.mpc(1200, 2500)]                 # e^{−120} en t_fin = 0,12
+    cruces, vt, V = _clamp_quad(_vs_sffm_c, "0.12", ss, R1=100, R2=200)
+    tol = mp.mpf(10) ** -28
+    for z in ss:
+        assert abs(_mpc(tr.en_s(_s(complex(z)))) - V[z]) < tol * abs(V[z]), z
+    nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos[1:]]
+    for c in cruces:
+        if c < nuestros[-1]:
+            assert min(abs(c - m) for m in nuestros) < tol, c
+    for t in ("0.0003", "0.0071", "0.0331", "0.0777", "0.1111"):
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < tol, t
+
+
+def _vdp_forzado():
+    from tests.test_circuits_ci2_diodos_sin_limites import _vdp
+    c = _vdp()
+    c.add(Component("V7", "V", q("0 V"), {"+": "s", "-": "0"},
+                    {"wave": {"type": "pulse", "v1": q("-12 V"), "v2": q("12 V"),
+                              "td": Decimal(0), "tr": Decimal(0), "tf": Decimal(0),
+                              "width": Decimal("0.001625"), "period": Decimal("0.00325")}}))
+    c.add(Component("R7", "R", q("100 ohm"), {"1": "s", "2": "x"}))
+    return c
+
+
+def test_el_oraculo_del_oscilador_contra_scipy():
+    """`_vdp_cerrado` contra la EDO integrada por scipy (DOP853, paso ≤ 1 µs) en los
+    primeros 50 ms: 10⁻⁹ (lo que da la doble con las discontinuidades de la cuadrada)."""
+    import numpy as np  # noqa: F401
+    from scipy.integrate import solve_ivp
+    _ch, vt, _acc = _vdp_cerrado("0.05", [300])
+
+    def rhs(t, y):
+        v, i = y
+        nivel = 12.0 if (t % 0.00325) < 0.001625 else -12.0
+        idd = (v - 1.7) / 5 if v > 1.7 else (v + 1.7) / 5 if v < -1.7 else 0.0
+        return [(0.05 * v - i - idd + (nivel - v) / 100) / 1e-4, (v - i) / 1e-2]
+    sol = solve_ivp(rhs, (0, 0.05), [0.1, 0.0], method="DOP853", rtol=1e-12, atol=1e-14,
+                    max_step=1e-6, dense_output=True)
+    for t in (0.001, 0.0123, 0.0301, 0.0499):
+        assert abs(float(vt(repr(t))) - sol.sol(t)[0]) < 1e-9, t
+
+
+@pytest.mark.perf
+def test_subarmonico_verdadero_de_orden_2_en_laplace_a_tramos():
+    """Lenta (~57 min medidos, una pasada: 261 periodos hasta el cierre y unos 1000
+    trozos). El régimen se cierra cada 2 periodos (subarmónico verdadero: el de
+    orden 1 no se repite) y se refina con dos estados; contra `_vdp_cerrado`
+    (exponencial de matriz a mano, 60 cifras) truncado en 5,3 s (e^{−106} con
+    Re s ≥ 20): V(s), v(t) antes y después del cierre y los instantes de cambio, a
+    10⁻⁴⁰. Con s = 20 el tramo tras el cierre (t_a ≈ 0,84 s) pesa ~10⁻⁷ en V(s): se
+    contrasta a ~10⁻³³ relativo."""
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    modelos = {r: ModeloDiodo(r, "VGAMMA_RS", F(7, 10), F(5)) for r in ("D1", "D2")}
+    tz = Traza()
+    tr = LT.resolver_laplace_a_tramos(_vdp_forzado(), "x", modelos, {"C1": F(1, 10)},
+                                      traza=tz)
+    assert any("cada 2 periodos (subarmónico)" in p.regla for p in tz.pasos)
+    assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.0065")
+    assert tr.lineal is not None and len(tr.lineal.e0) == 2
     t_a = mp.mpf(str(tr.trozos[tr.ciclo[0]].t_ini))
-    for t in ("0.0003", "0.0015", "0.0035", "0.006", "0.1"):
-        assert mp.mpf(t) < t_a
-        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < mp.mpf(10) ** -40, t
-    for t in ("0.2005", "0.3871"):        # tras el cierre: acotado por TOL_REPITE
-        assert mp.mpf(t) > t_a
-        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < mp.mpf(10) ** -24, t
+    ss = [mp.mpf(20), mp.mpc(60, 800), mp.mpf(300)]
+    cambios, vt, V = _vdp_cerrado("5.3", ss)
+    tol = mp.mpf(10) ** -40
+    for z in ss:
+        assert abs(_mpc(tr.en_s(_s(complex(z)))) - V[z]) < tol * abs(V[z]), z
+    for t in ("0.001", "0.05", "0.3", "0.5", "0.9", "1.3", "2.1234", "4.9"):
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < tol, t
+    # los cambios de los diodos: antes de t_a uno a uno; los del ciclo, contra los del
+    # oráculo 600 bloques después (los bordes de la cuadrada no son cambios)
+    previos = [c for c in cambios if c < t_a]
+    nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos[:tr.ciclo[0]]]
+    for c in previos:
+        assert min(abs(c - m) for m in nuestros) < tol, c
+    largo = mp.mpf("0.0065")
+    en_ciclo = 0
+    for x in tr.trozos[tr.ciclo[0]:]:
+        t = mp.mpf(str(x.t_ini)) + 600 * largo
+        cerca = [c for c in cambios if abs(c - t) < mp.mpf(10) ** -15]
+        if cerca:
+            assert abs(cerca[0] - t) < tol, x.t_ini
+            en_ciclo += 1
+    assert en_ciclo >= 2
+    # verdadero: en el régimen (oráculo) v(t + T) ≠ v(t) y v(t + 2T) = v(t)
+    T = mp.mpf("0.00325")
+    t0 = mp.mpf("4.5")
+    assert max(abs(vt(t0 + k * T / 7 + T) - vt(t0 + k * T / 7)) for k in range(7)) > 0.1
+    assert max(abs(vt(t0 + k * T / 7 + 2 * T) - vt(t0 + k * T / 7)) for k in range(7)) < tol

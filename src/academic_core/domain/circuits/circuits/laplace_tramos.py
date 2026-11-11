@@ -31,6 +31,18 @@ de Poincaré, `transitorio_general._Ciclo`) tampoco se rehúsa: los trozos del
 ciclo, de periodo P, entran con el factor 1/(1 − e^{−sP}) (serie geométrica,
 Re s > 0).
 
+Un **régimen periódico** de las fuentes (`transitorio_periodico`, bloque de q
+periodos) se cierra cuando el estado cambia ≤ 10⁻²⁵ en un bloque. Desde el
+2026-11-11 (vigesimoquinta tanda) no se toma ese bloque tal cual: `_refina` halla
+el punto fijo x* del mapa del bloque (un paso de Newton con la jacobiana por
+diferencias, n + 1 bloques más) y suma el resto del transitorio, lineal
+(`_Lineal`), así que V(s) y v(t) tras el cierre quedan a ~10⁻⁵⁰ en vez de ~10⁻²⁵.
+Si un bloque rehecho cambia la secuencia de estados o el residuo |F(x*) − x*|
+pasa de 10⁻⁴⁰, no se refina y la traza lo dice. Los trozos del ciclo son los de
+la órbita periódica x* (sus instantes de cambio difieren en O(10⁻²⁵) de los del
+primer bloque del transitorio, que no se guardan); la corrección entra en
+`en_s` y `evalua`. El ciclo límite con fuentes constantes (`_Ciclo`) no se refina.
+
 Lo que **no** es:
 
 * una función racional ni un resultado exacto: los t_k son numéricos (50
@@ -129,6 +141,98 @@ def _pot(a, n: int):
     return out
 
 
+def _resuelve_c(A: list, b: list) -> list:
+    """A·x = b con A, b de pares complejos (Gauss con pivote por módulo)."""
+    n = len(b)
+    M = [list(fila) + [b[i]] for i, fila in enumerate(A)]
+    for j in range(n):
+        piv = max(range(j, n), key=lambda i: _abs(M[i][j]))
+        if _abs(M[piv][j]) == 0:
+            raise InvarianteRota("sistema singular al refinar el régimen periódico")
+        M[j], M[piv] = M[piv], M[j]
+        for i in range(j + 1, n):
+            f = _div(M[i][j], M[j][j])
+            for k in range(j, n + 1):
+                t = _mul(f, M[j][k])
+                M[i][k] = (M[i][k][0] - t[0], M[i][k][1] - t[1])
+    x = [None] * n
+    for i in reversed(range(n)):
+        acc = M[i][n]
+        for k in range(i + 1, n):
+            t = _mul(M[i][k], x[k])
+            acc = (acc[0] - t[0], acc[1] - t[1])
+        x[i] = _div(acc, M[i][i])
+    return x
+
+
+def _en_lista(trozos, t: Decimal) -> Decimal:
+    """v(t) absoluto sobre una lista de trozos finitos (el último incluye su final)."""
+    for tr in trozos:
+        if t >= tr.t_ini and (tr.t_fin is None or t < tr.t_fin):
+            return tr.evalua_local(t - tr.t_ini)
+    tr = trozos[-1]
+    return tr.evalua_local(t - tr.t_ini)
+
+
+@dataclass(frozen=True)
+class _Lineal:
+    """(2026-11-11) Lo que queda del transitorio tras el cierre del régimen, lineal.
+
+    El régimen se cierra cuando el estado cambia ≤ `TOL_REPITE` (10⁻²⁵) en un bloque
+    de largo L. Con el punto fijo x* refinado (Newton), el estado al empezar el
+    bloque m es x_m = x* + J^m·e₀ + O(|e₀|²), e₀ = x_a − x*, y la transformada del
+    resto es B*(s)/(1 − e^{−sL}) + DB(s)·(I − e^{−sL}·J)^{−1}·e₀, con J y DB por
+    diferencias con paso h desde x_a (error O(h·|e₀|) + O(|e₀|²) ≈ 10⁻⁵⁰)."""
+
+    e0: tuple            # x_a − x*, en el orden de `refs`
+    J: tuple             # J[i][j] = ∂x_fin_i/∂x_j (filas)
+    h: Decimal
+    base: tuple          # trozos del bloque desde x_a (el del transitorio)
+    perturbados: tuple   # trozos del bloque desde x_a + h·u_j, uno por j
+    refs: tuple
+
+    def J_pot_e0(self, m: int) -> list:
+        v = list(self.e0)
+        for _ in range(m):
+            v = [sum((self.J[i][j] * v[j] for j in range(len(v))), Decimal(0))
+                 for i in range(len(v))]
+            if max([abs(x) for x in v] + [Decimal(0)]) < Decimal("1e-70"):
+                return [Decimal(0)] * len(v)
+        return v
+
+    def en_t(self, t: Decimal, m: int) -> Decimal:
+        """δv(t) en el bloque m (t llevado al primer bloque)."""
+        w = self.J_pot_e0(m)
+        if not any(w):
+            return Decimal(0)
+        va = _en_lista(self.base, t)
+        return sum(((_en_lista(p, t) - va) / self.h * w[j]
+                    for j, p in enumerate(self.perturbados)), Decimal(0))
+
+    def en_s(self, s, z, en_trozo) -> tuple:
+        """DB(s)·(I − z·J)^{−1}·e₀ con z = e^{−sL} (pares complejos)."""
+        n = len(self.e0)
+        if not any(self.e0):
+            return (Decimal(0), Decimal(0))
+        A = [[((1 if i == j else 0) - z[0] * self.J[i][j], -z[1] * self.J[i][j])
+              for j in range(n)] for i in range(n)]
+        w = _resuelve_c(A, [(x, Decimal(0)) for x in self.e0])
+        b_a = (Decimal(0), Decimal(0))
+        for tr in self.base:
+            v = en_trozo(tr, s)
+            b_a = (b_a[0] + v[0], b_a[1] + v[1])
+        tot = (Decimal(0), Decimal(0))
+        for j, lista in enumerate(self.perturbados):
+            b = (Decimal(0), Decimal(0))
+            for tr in lista:
+                v = en_trozo(tr, s)
+                b = (b[0] + v[0], b[1] + v[1])
+            db = ((b[0] - b_a[0]) / self.h, (b[1] - b_a[1]) / self.h)
+            t = _mul(db, w[j])
+            tot = (tot[0] + t[0], tot[1] + t[1])
+        return tot
+
+
 def transformada_truncada(q, m: int, delta) -> tuple:
     """`∫₀^Δ τ^m·e^{−qτ} dτ` (Δ = None: hasta ∞, que pide Re q > 0), como par
     `(re, im)` a la precisión del contexto. `q` es un par de Decimal."""
@@ -210,6 +314,9 @@ class TransformadaATramos:
     traza: Traza = field(default_factory=Traza)
     #: con `horizonte`: la transformada es la **finita**, ∫₀^T v(t)·e^{−st} dt
     truncada_en: Decimal | None = None
+    #: (2026-11-11) con un régimen periódico refinado: el resto del transitorio tras
+    #: el cierre, lineal (`_Lineal`); None si no hay ciclo o no se pudo refinar
+    lineal: _Lineal | None = None
 
     def cota_cola(self, s, cota_v) -> Decimal:
         """Con `horizonte`: cuánto puede valer lo que falta, |∫_T^∞ v·e^{−st} dt| ≤
@@ -268,7 +375,14 @@ class TransformadaATramos:
         with localcontext() as ctx:
             ctx.prec = PRECISION
             tr, td = self._trozo_de(_D(t))
-            return +tr.evalua_local(td - tr.t_ini)
+            v = tr.evalua_local(td - tr.t_ini)
+            if self.lineal is not None:
+                i_a, per = self.ciclo
+                t_a = self.trozos[i_a].t_ini
+                if _D(t) >= t_a:
+                    m = int(((_D(t) - t_a) / per).to_integral_value(rounding="ROUND_FLOOR"))
+                    v += self.lineal.en_t(td, m)
+            return +v
 
     def estados_en(self, t) -> dict:
         with localcontext() as ctx:
@@ -323,6 +437,9 @@ class TransformadaATramos:
                 e = _exp((-sc[0] * per, -sc[1] * per))
                 rep = _div(dentro, (1 - e[0], -e[1]))
                 total = (antes[0] + rep[0], antes[1] + rep[1])
+                if self.lineal is not None:
+                    c = self.lineal.en_s(sc, e, self._trozo_en_s)
+                    total = (total[0] + c[0], total[1] + c[1])
         with localcontext() as ctx:
             ctx.prec = PRECISION
             return (+total[0], +total[1])
@@ -529,9 +646,12 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
                    EstadoInicial("valores", valores=vals), traza, modelos=modelos)
     plan = []          # (t_ini, t_fin, estados, iniciales)
     ciclo = None
+    bloque, x_b = None, None
     for i, tr in enumerate(sol.tramos):
         term = tr.terminos[0] if tr.terminos else None
         if isinstance(term, (_Ciclo, _Bloque)):
+            if isinstance(term, _Bloque):
+                bloque, x_b = term, dict(tr.iniciales or {})
             if i != len(sol.tramos) - 1:
                 raise InvarianteRota("un régimen que se repite y no es el último tramo")
             inicio = _D(term.inicio)
@@ -556,7 +676,9 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
         raise InvarianteRota("el último trozo del transitorio con diodos tiene final")
     trozos = []
     exacto = len(plan) == 1 and not con_onda and t_hor is None
-    for k, (t0, t1, estados, x0) in enumerate(plan):
+
+    def construye(k, t0, t1, estados, x0, traza):
+        """El `TrozoLaplace` de un trozo del plan (y si es exacto)."""
         if con_onda or not reales:
             pieza = trocea(red, t0, t1) if con_onda else red
             equiv, _sust = _equivalente(pieza, modelos, estados)
@@ -572,8 +694,8 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
                                       f"de ese estado ({exc})") from exc
             resp = mon[0]
             modos, impulsos = _modos_de_respuesta(resp, t0)
-            trozos.append(TrozoLaplace(t0, t1, estados, x0, resp, modos, impulsos, True))
-            exacto = False
+            hecho = TrozoLaplace(t0, t1, estados, x0, resp, modos, impulsos, True)
+            es_exacto = False
             formula = resp.formula
         else:
             equiv, _sust = _equivalente(red, modelos, estados)
@@ -585,26 +707,131 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
                 raise EntradaInvalida(
                     f"trozo {k} ({estados}, desde t = {t0} s): el circuito transformado no "
                     f"se resuelve: {inf.estado}: {inf.motivo or inf.comprobacion}")
-            exacto = exacto and inf.exacto
+            es_exacto = inf.exacto
             modos, impulsos = _modos_e_impulsos(inf)
-            trozos.append(TrozoLaplace(t0, t1, estados, x0, inf, modos, impulsos))
+            hecho = TrozoLaplace(t0, t1, estados, x0, inf, modos, impulsos)
             formula = inf.vs_texto
         traza.anade("SOLVE", "LAPLACE_TRAMOS",
                     f"trozo {k}: [{t0}, {'∞' if t1 is None else t1}) con {estados}",
                     despues=formula,
                     motivo="con los diodos fijos la red es lineal: equivalente del "
                            "estado y condiciones iniciales del trozo")
-    comprobacion = _contrasta(trozos, ciclo, traza)
+        return hecho, es_exacto
+
+    for k, (t0, t1, estados, x0) in enumerate(plan):
+        hecho, es_exacto = construye(k, t0, t1, estados, x0, traza)
+        trozos.append(hecho)
+        exacto = exacto and es_exacto
+    lineal = None
+    if ciclo is not None and bloque is not None and bloque.simula is not None and x_b:
+        trozos, lineal = _refina(trozos, plan, ciclo, bloque, x_b, construye, traza)
+    comprobacion = _contrasta(trozos, ciclo, traza, lineal)
     truncada = None if t_hor is None else _D(t_hor)
     if truncada is not None:
         comprobacion += f"; transformada finita hasta T = {truncada} s"
     return TransformadaATramos(nodo, tuple(trozos), ciclo, exacto, comprobacion, traza,
-                               truncada)
+                               truncada, lineal)
 
 
-def _contrasta(trozos, ciclo, traza: Traza) -> str:
+#: (2026-11-11) residuo relativo máximo del punto fijo refinado, |F(x*) − x*|
+_TOL_PUNTO_FIJO = Decimal("1e-40")
+
+
+def _refina(trozos, plan, ciclo, bloque, x_b, construye, traza):
+    """El punto fijo del régimen periódico, refinado (2026-11-11).
+
+    `transitorio_periodico` cierra el régimen cuando el estado cambia ≤ 10⁻²⁵ en un
+    bloque: x_a (estado al empezar el bloque) no es el punto fijo x*, y tomar el
+    bloque desde x_a como periódico deja errores de ~10⁻²⁵. Aquí: J (jacobiana del
+    mapa del bloque) por diferencias con paso h = 10⁻²⁵·escala desde x_a (n bloques
+    más), un paso de Newton x* = x_a − (J − I)^{−1}·(x_b − x_a) (error O(h·r) +
+    O(r²) ≈ 10⁻⁵⁰), el bloque desde x* (uno más) y el resto del transitorio, lineal,
+    en `_Lineal`. Falla cerrado: si un bloque cambia la secuencia de estados de los
+    diodos o el residuo |F(x*) − x*| pasa de 10⁻⁴⁰, no se refina (se queda el
+    cierre a 10⁻²⁵) y se dice."""
+    from academic_core.domain.circuits.circuits.transitorio_general import _TerminoDe
+    i_a, _L = ciclo
+    x_a = plan[i_a][3]
+    refs = tuple(sorted(x_a))
+    firma = [p[2] for p in plan[i_a:]]
+
+    def sin_refinar(motivo):
+        traza.anade("VERIFY", "LAPLACE_TRAMOS", "régimen periódico sin refinar",
+                    despues=motivo,
+                    motivo="queda el cierre numérico del transitorio: el estado se repite "
+                           "a 10⁻²⁵ y lo que queda del transitorio no entra")
+        return trozos, None
+
+    if set(x_b) != set(refs):
+        return sin_refinar("el estado del cierre no tiene los mismos almacenadores")
+
+    def corre(x):
+        sols, xf = bloque.simula({r: x[i] for i, r in enumerate(refs)})
+        pl = []
+        for sk in sols:
+            for tr in sk.tramos:
+                term = tr.terminos[0] if tr.terminos else None
+                if not isinstance(term, _TerminoDe) or not tr.iniciales:
+                    return None
+                pl.append((_D(tr.t_ini), None if tr.t_fin is None else _D(tr.t_fin),
+                           dict(tr.estados), dict(tr.iniciales)))
+        if [p[2] for p in pl] != firma or set(xf) != set(refs):
+            return None
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            return pl, [+_D(xf[r]) for r in refs]
+
+    n = len(refs)
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        xa = [+_D(x_a[r]) for r in refs]
+        xb = [+_D(x_b[r]) for r in refs]
+        escala = max([Decimal(1)] + [abs(v) for v in xa])
+        h = escala * Decimal("1e-25")
+    pert = []
+    for j in range(n):
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            x = list(xa)
+            x[j] += h
+        r = corre(x)
+        if r is None:
+            return sin_refinar(f"al mover {refs[j]} en {h} cambia la secuencia de estados")
+        pert.append(r)
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        J = [[(pert[j][1][i] - xb[i]) / h for j in range(n)] for i in range(n)]
+        A = [[(J[i][j] - (1 if i == j else 0), Decimal(0)) for j in range(n)]
+             for i in range(n)]
+        e0 = [z[0] for z in _resuelve_c(A, [(xb[i] - xa[i], Decimal(0)) for i in range(n)])]
+        xs = [xa[i] - e0[i] for i in range(n)]
+    r = corre(xs)
+    if r is None:
+        return sin_refinar("desde el punto fijo refinado cambia la secuencia de estados")
+    pl_s, xf_s = r
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        resid = max(abs(xf_s[i] - xs[i]) for i in range(n)) / escala
+        cambio = max(abs(xb[i] - xa[i]) for i in range(n)) / escala
+    if resid > _TOL_PUNTO_FIJO:
+        return sin_refinar(f"residuo del punto fijo refinado {resid:.3e} > {_TOL_PUNTO_FIJO}")
+    nuevos = [construye(k, *p, Traza())[0] for k, p in enumerate(pl_s, start=i_a)]
+    perts = tuple(tuple(construye(k, *p, Traza())[0] for k, p in enumerate(pl, start=i_a))
+                  for pl, _x in pert)
+    traza.anade("SOLVE", "LAPLACE_TRAMOS", "régimen periódico refinado",
+                despues=f"cambio del estado en el bloque al cerrar {cambio:.3e}; residuo "
+                        f"del punto fijo refinado {resid:.3e}",
+                motivo="Newton sobre el mapa del bloque (jacobiana por diferencias, paso "
+                       f"{h:.1e}) y el resto del transitorio, lineal: "
+                       "DB(s)·(I − e^(−sL)·J)^(−1)·e₀")
+    lineal = _Lineal(tuple(e0), tuple(tuple(f) for f in J), h, tuple(trozos[i_a:]), perts,
+                     refs)
+    return trozos[:i_a] + nuevos, lineal
+
+
+def _contrasta(trozos, ciclo, traza: Traza, lineal=None) -> str:
     """El segundo camino: Gauss-Legendre de v(t)·e^{−st} en un s real."""
-    provisional = TransformadaATramos("", tuple(trozos), ciclo)
+    provisional = TransformadaATramos("", tuple(trozos), ciclo, lineal=lineal)
     with localcontext() as ctx:
         ctx.prec = _PREC_S
         fin = trozos[-1]
@@ -615,6 +842,22 @@ def _contrasta(trozos, ciclo, traza: Traza) -> str:
         s = techo + escala
         directo = provisional.en_s(s)[0]
         cuad, paneles = _cuadratura(trozos, ciclo, s)
+        if cuad is not None and lineal is not None and any(lineal.e0):
+            # el resto lineal, por la misma cuadratura sobre los bloques perturbados
+            z = (-s * ciclo[1]).exp()
+            n = len(lineal.e0)
+            A = [[((1 if i == j else 0) - z * lineal.J[i][j], Decimal(0)) for j in range(n)]
+                 for i in range(n)]
+            w = _resuelve_c(A, [(x, Decimal(0)) for x in lineal.e0])
+            qa, pa = _cuadratura(lineal.base, None, s)
+            paneles += pa
+            for j, lista in enumerate(lineal.perturbados):
+                qj, pj = _cuadratura(lista, None, s)
+                paneles += pj
+                if qa is None or qj is None:
+                    cuad = None
+                    break
+                cuad += (qj - qa) / lineal.h * w[j][0]
         if cuad is None:
             nota = (f"sin contraste por cuadratura (más de {_TOPE_PANELES} paneles en "
                     f"s = {+s:.6g}: escalas muy separadas)")

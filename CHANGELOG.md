@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimoquinta tanda (L7, régimen periódico refinado, AM/SFFM con C, PWL cortado y subarmónico verdadero)
+
+- Motor: `laplace_tramos._refina` refina el régimen periódico, que `transitorio_periodico` cerraba a 10⁻²⁵: punto fijo x* del mapa del bloque (Newton, jacobiana por diferencias, n + 1 bloques más) y resto lineal del transitorio en `en_s`/`evalua` (`_Lineal`), incluido en la cuadratura interna. Falla cerrado (no refina y lo dice) si cambia la secuencia de estados o si |F(x*) − x*| > 10⁻⁴⁰. `_Bloque` gana `simula` y `_Periodos` el método `simula`. Con el PWL periódico: V(150) de 10⁻³⁶ a 2·10⁻⁵⁰ y v(t) tras el cierre de 1,4·10⁻²⁶ a ≤ 6·10⁻⁵⁰.
+- Pruebas nuevas en `tests/test_circuits_laplace_tramos_ondas.py`: el PWL con `r` cortado a mitad de la rampa (horizonte; 10⁻⁴⁰); AM (10⁻⁴⁰, ~460 s) y SFFM (10⁻²⁸ por la cola de Bessel, ~940 s) sobre un clamp con C de τ = 0,1 ms, contra dos oráculos que coinciden entre sí a 10⁻⁵⁰ (`_clamp_cerrado` con exponenciales complejas y `_clamp_quad` por variación de constantes); un subarmónico verdadero de orden 2 (oscilador de resistencia negativa forzado por una cuadrada) contra la exponencial de matriz a 10⁻⁴⁰ (`perf`, 3656 s); el fallo cerrado del refinado (2).
+- Resultados locales: el fichero sin `perf`, 16 pasan, 0 fallos; el `perf` con su validación, 2 pasan. Regresión sin `slow`/`perf`/`external`: Laplace (15 ficheros) + matriz + arquitectura, 382 «.» y salida 0; los 7 ficheros que usan `transitorio_periodico`, 220 «.» y salida 0. Suite entera y CI no ejecutadas. Mutaciones 6/6 (2 por el oráculo, 3 por la comprobación interna, 1 por el fallo cerrado).
+- Defecto de una prueba hallado y corregido: los parámetros del oráculo del subarmónico se creaban al importar el módulo, con 15 cifras.
+- Sigue fuera: el ciclo límite con fuentes constantes (`_Ciclo`) se cierra a 10⁻²⁵ y no se refina; el SFFM no baja de la cola de Bessel (10⁻³⁰·va); con fs = 10 Hz y mdi = 1 sobre el clamp con C el motor no acabó en 18 min. Matriz regenerada (CI-AC-23).
+
 ## 2026-11-11 - Circuitos CI-2: vigesimocuarta tanda (L7, `pwl` con `td`/`r` y 50 cifras de `pwl`/`exp` en Laplace a tramos)
 
 - Sin cambios en el motor. Nuevo oráculo `_clamp_cerrado` en `tests/test_circuits_laplace_tramos_ondas.py`: el clamp RC con diodo resuelto a mano en mpmath (60 cifras), validado contra la forma a mano del pulso único (cruces y V(s) a 10⁻⁴⁵, v(t) a 10⁻⁵⁰). Con él `pwl` y `exp` se contrastan a 10⁻⁴⁰ (cruces, V(s), v(t)).
