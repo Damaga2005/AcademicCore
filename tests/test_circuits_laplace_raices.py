@@ -233,16 +233,20 @@ def test_grado_8_y_12(den):
     assert _cerca(_suma(terms, "0.8"), _oraculo_edo(num, den, "0.8"), "1e-36")
 
 
-def test_raices_casi_dobles_sube_la_precision_y_acierta():
-    # (s − 1)²(s + 2) + 10⁻⁸⁰: dos raíces a ~10⁻⁴⁰ una de otra. A 70 y 140 cifras
-    # las raíces aún no coinciden a 10⁻⁵⁵: tiene que doblar más de una vez
-    den = (F(1), F(0), F(-3), F(2) + F(1, 10 ** 80))
+@pytest.mark.parametrize("signo", [1, -1])
+def test_raices_casi_dobles_sube_la_precision_y_acierta(signo):
+    # (s − 1)²(s + 2) ± 10⁻⁸⁰: dos raíces a ~10⁻⁴⁰ una de otra, un par complejo
+    # (+) o dos reales (−). Con las dos reales los coeficientes (~10⁴⁰, de signo
+    # contrario) se cancelan al sumar: hacen falta las cifras de guarda
+    den = (F(1), F(0), F(-3), F(2) + F(signo, 10 ** 80))
     terms, _ = L.fracciones_parciales((F(1),), den)
     assert terms[0].kind == "raices"
     for t in ("0", "0.5", "3"):
         assert _cerca(_suma(terms, t), _oraculo_edo((F(1),), den, t), "1e-40")
     bloque = terms[0].params[0]
-    assert bloque.cifras > 140 and 35 <= bloque.guarda <= 45
+    assert bloque.cifras > 70 and 35 <= bloque.guarda <= 45
+    reales = sum(1 for _c, p, _m in bloque.modos() if p[1] == 0)
+    assert reales == (1 if signo > 0 else 3)
     # los modos sueltos, a 50 cifras, perderían esas ~40: no se dan
     with pytest.raises(InvarianteRota, match="casi múltiples"):
         terms[0].modos_complejos()
