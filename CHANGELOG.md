@@ -3,7 +3,7 @@
 ## 2026-11-11 - Circuitos CI-2: vigesimotercera tanda (L7, oráculos de las ondas de Laplace a tramos)
 
 - Sin cambios en el motor. `tests/test_circuits_laplace_tramos_ondas.py` (6 pruebas) da oráculo independiente a lo que la vigésima tanda dejó «sin oráculo» en `resolver_laplace_a_tramos`: `pwl` y `exp` sobre el clamp RC con diodo contra la EDO integrada por scipy (DOP853, cruces como eventos; el oráculo validado antes contra el pulso a mano, ≤ 3·10⁻¹³), `am` y `sffm` en la media onda contra la forma cerrada con `mp.findroot` y `mp.quad` (10⁻³⁵ y 10⁻²⁸), y el bloque de q > 1 periodos con un subarmónico **forzado** (q = 1 oculto; no es un subarmónico verdadero).
-- 6 pasan, 0 fallos (`pwl`, `exp` y `sffm` marcadas `slow`). Regresión local de los 18 ficheros `test_circuits_*laplace*`, la matriz y la arquitectura (sin `slow`, `perf` ni `external`): 377 pasan, 0 fallos (todos «.»; el resumen de pytest no se guardó). Suite entera y CI no ejecutadas. Mutaciones 7/7: 3 las paran los oráculos nuevos y 4 la comprobación interna del motor (fallo cerrado).
+- 6 pasan, 0 fallos (`pwl`, `exp` y `sffm` marcadas `slow`). Regresión local de los 15 ficheros `test_circuits_*laplace*`, la matriz y la arquitectura (sin `slow`, `perf` ni `external`): 377 pasan, 0 fallos (todos «.»; el resumen de pytest no se guardó). Suite entera y CI no ejecutadas. Mutaciones 7/7: 3 las paran los oráculos nuevos y 4 la comprobación interna del motor (fallo cerrado).
 - Siguen sin oráculo: `am`/`sffm` con almacenadores (el motor tardó > 25 min en el clamp y se paró), `pwl` con `r`/`td`, un subarmónico verdadero en Laplace a tramos. Matriz regenerada (CI-AC-23).
 
 ## 2026-11-11 - Circuitos CI-2: vigesimosegunda tanda (L8, certificados de la suma sobre raíces)
