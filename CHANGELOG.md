@@ -7,7 +7,7 @@
 - `resolver_laplace` da `SOLVED` exacto donde daba `UNSUPPORTED`; con `numerico=True`, como antes. `respuesta_general` y `transitorio_orden_n` conservan su comportamiento (`raices=False`, `impulsos=False`).
 - Dos defectos del módulo nuevo hallados por sus pruebas y corregidos: cancelación catastrófica con raíces casi dobles y una comprobación de raíces (dos precisiones) que no certificaba.
 - Siguen fuera: otras trascendentes que π; la irreducibilidad del polinomio de `raiz_real` no se comprueba (falla cerrado, heurístico); grados > 12 sin probar.
-- Contra la EDO por `mpmath.odefun`, formas cerradas a mano y la exponencial de la matriz de estado. Mutaciones 38/38 tras añadir un caso. Regresión local: REGRESION. Suite entera y CI no ejecutadas.
+- Contra la EDO por `mpmath.odefun`, formas cerradas a mano y la exponencial de la matriz de estado. Mutaciones 38/38 tras añadir un caso. Regresión local de los 90 ficheros `test_circuits*` que tocan Laplace, cruces, transitorios o gran señal (sin `slow`, `external` ni `perf`; un fichero por proceso): 2289 pasan, 0 fallos, 0 saltadas; 8 de los 90 no tienen ninguna prueba fuera de esos marcadores y no ejecutaron nada. Aparte, la matriz y la arquitectura: 24 pasan. Suite entera y CI no ejecutadas.
 
 ## 2026-11-10 - Circuitos CI-2: vigésima tanda de límites (L2 mezcla con almacenadores, L7 Laplace a tramos con ondas y horizonte)
 
