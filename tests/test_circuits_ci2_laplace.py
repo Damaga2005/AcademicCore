@@ -115,18 +115,28 @@ def test_final_integrador_doble_se_niega():
                                        Fraction(0)))
 
 
-def test_grado_alto_sin_raices_se_niega():
-    # s³+s+1 no tiene raíces racionales (±1 no anulan)
+def test_grado_alto_sin_raices_se_niega_solo_con_raices_false():
+    # s³+s+1 no tiene raíces racionales (±1 no anulan). Desde el 2026-11-11 va
+    # por la suma sobre raíces (tests/test_circuits_laplace_raices.py); el
+    # rechazo de antes queda con `raices=False`
     with pytest.raises(EntradaInvalida) as exc:
         L.fracciones_parciales((Fraction(1),), (Fraction(1), Fraction(0),
-                                                 Fraction(1), Fraction(1)))
+                                                 Fraction(1), Fraction(1)),
+                               raices=False)
     assert "numérica" in str(exc.value)
+    terminos, _ = L.fracciones_parciales((Fraction(1),), (Fraction(1), Fraction(0),
+                                                           Fraction(1), Fraction(1)))
+    assert [t.kind for t in terminos] == ["raices"]
 
 
-def test_impropia_mas_alla_de_delta_se_niega():
+def test_impropia_mas_alla_de_delta_se_niega_solo_con_impulsos_false():
+    # desde el 2026-11-11 los impulsos son el comportamiento por defecto
     with pytest.raises(EntradaInvalida):
         L.fracciones_parciales((Fraction(1), Fraction(0), Fraction(0)),
-                               (Fraction(1), Fraction(1)))
+                               (Fraction(1), Fraction(1)), impulsos=False)
+    terminos, _ = L.fracciones_parciales((Fraction(1), Fraction(0), Fraction(0)),
+                                         (Fraction(1), Fraction(1)))
+    assert sorted(t.kind for t in terminos) == ["delta", "delta_n", "exp"]
 
 
 def test_constante_da_delta():

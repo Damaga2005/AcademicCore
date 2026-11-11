@@ -27,6 +27,7 @@ parte en las repeticiones y en uno sin final va por `transitorio_periodico`.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 
@@ -341,7 +342,11 @@ def _lineal(tramos, ref: str, estado, traza: Traza, verifica: bool):
     for i, tr in enumerate(tramos):
         a = _D(tr.t_ini)
         b = None if tr.t_fin is None else _D(tr.t_fin)
-        plan = P.plan_periodico(tr.circuito, a, b)
+        try:
+            plan = P.plan_periodico(tr.circuito, a, b)
+        except P.SinPeriodoComun as exc:
+            _superpone(tr, a, exc.refs, x, ref, sol, traza, verifica, i)
+            continue
         if plan is None:
             x = cadena(parte_tramo(tr, a, b, traza, i), x, todos, ref, sol, traza, verifica)
             continue
@@ -352,7 +357,125 @@ def _lineal(tramos, ref: str, estado, traza: Traza, verifica: bool):
         if b is not None and t_rep < b:
             x = cadena(parte_tramo(tr, t_rep, b, traza, i), x, todos, ref, sol, traza,
                        verifica)
+    # para quien encadena llamadas (como hace el camino con diodos): el estado de
+    # todos los almacenadores al final del último tramo, si tiene final
+    if tramos[-1].t_fin is not None:
+        sol.estado_final = dict(x)
     return sol
+
+
+@dataclass
+class _TerminoSolucion:
+    """Adaptador: una solución entera (en tiempo absoluto) como sumando de un tramo."""
+
+    sol: object
+    t_ini: Decimal
+
+    def evalua(self, dt) -> Decimal:
+        with con_precision():
+            return self.sol.evalua(self.t_ini + _D(dt))
+
+
+def _solo_fuentes(circuito, vivas: set, nombre: str):
+    """Copia con las fuentes V/I que no están en `vivas` a 0 y sin onda (una V a 0
+    es un corto; una I a 0, un abierto). Las dependientes no se tocan."""
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    out = Circuit(f"{circuito.name}-{nombre}")
+    for c in circuito.components:
+        if c.type.upper() not in ("V", "I") or c.ref.upper() in vivas:
+            out.add(c)
+            continue
+        params = {k: v for k, v in (c.parameters or {}).items()
+                  if k not in ("wave", "rampa", "exps")}
+        unidad = parse_unit("V" if c.type.upper() == "V" else "A")
+        out.add(Component(c.ref, c.type, Quantity(Decimal(0), unidad), dict(c.pins), params,
+                          dict(c.metadata or {})))
+    out.nets.update(circuito.nets)
+    return out
+
+
+def _superpone(tr, a: Decimal, raras: list, x: dict, ref: str, sol, traza: Traza,
+               verifica: bool, i: int) -> None:
+    """L6 (2026-11-10, decimonovena tanda): una onda que no se repite (`exp`) junto a
+    un pulso o un PWL periódicos en un tramo **sin final**. Antes se rehusaba («no
+    se repite(n) nunca junto al periodo»). La red es lineal: x = x_A + x_B con
+
+    * A: las fuentes que no se repiten a 0 y el estado inicial entero → mapa de
+      un periodo, como siempre;
+    * B: solo las fuentes que no se repiten, desde reposo → cadena de trozos (el
+      último, sin final, con la exponencial como A/(s + α)).
+
+    Cada mitad lleva sus propios contrastes; la suma, además, se contrasta con el
+    TR sobre la red entera en una ventana (si `verifica`)."""
+    from academic_core.domain.circuits.circuits.transitorio import (
+        EstadoInicial, Tramo, TramoResuelto,
+    )
+    alm = almacenadores(tr.circuito)
+    if ref not in alm:
+        raise EntradaInvalida(f"{ref} no está en el tramo {i}")
+    vivas_b = {r.upper() for r in raras}
+    fuentes = {c.ref.upper() for c in tr.circuito.components if c.type.upper() in ("V", "I")}
+    ini = {r: x[r] for r in alm}
+    traza.anade("CLASSIFY", "TRANSITORIO",
+                f"tramo {i}: superposición de {', '.join(sorted(vivas_b))} (no se repite) "
+                f"y el resto (periódico)",
+                motivo="red lineal: x = x_A (las periódicas y el estado inicial, por el "
+                       "mapa de un periodo) + x_B (la que no se repite, desde reposo)")
+    t_ini = Fraction(a)
+    from academic_core.domain.circuits.circuits import transitorio_periodico as P
+    mitad_b = _solo_fuentes(tr.circuito, vivas_b, "B")
+    try:
+        plan_b = P.plan_periodico(mitad_b, a, None)
+    except P.SinPeriodoComun as exc:
+        raise InvarianteRota(f"la mitad B de la superposición aún mezcla fuentes "
+                             f"periódicas con las que no se repiten: {exc}") from exc
+    if plan_b is not None:
+        raise InvarianteRota("la mitad B de la superposición tiene fuentes periódicas")
+    sol_a = _lineal([Tramo(_solo_fuentes(tr.circuito, fuentes - vivas_b, "A"), t_ini, None)],
+                    ref, EstadoInicial("valores", valores={r: Fraction(v) for r, v in ini.items()}),
+                    traza, verifica)
+    sol_b = _lineal([Tramo(mitad_b, t_ini, None)],
+                    ref, EstadoInicial("valores", valores={r: Fraction(0) for r in alm}),
+                    traza, verifica)
+    with con_precision():
+        x0 = sol_a.evalua(a) + sol_b.evalua(a)
+    sol.tramos.append(TramoResuelto(
+        a, None, None, None, x0, None,
+        "x(t) = x_A(t) + x_B(t) (superposición: periódicas + la que no se repite)",
+        terminos=(_TerminoSolucion(sol_a, a), _TerminoSolucion(sol_b, a)), exacto=False,
+        iniciales=dict(ini)))
+    if verifica:
+        # la suma contra el TR de la red ENTERA (las mitades se contrastaron por
+        # separado; esto mira la superposición misma). Solo desde t = 0: el gemelo
+        # numérico no corre el origen de un pulso o de una exp.
+        if a != 0:
+            traza.anade("VERIFY", "TRANSITORIO", f"tramo {i}: la suma no se contrasta",
+                        motivo="el tramo no empieza en 0 y el numérico no corre el origen "
+                               "de estas ondas; quedan los contrastes de cada mitad")
+            return
+        ventana = _ventana_superposicion(tr.circuito)
+        if not contrasta_numerico(tr.circuito, a, a + ventana, ini, ref, sol.evalua, traza,
+                                  f"tramo {i} (superposición)", pasos_min=3000):
+            traza.anade("VERIFY", "TRANSITORIO", f"tramo {i} (superposición): sin contraste "
+                        "numérico", motivo="solve_transient no arranca con estas ic")
+
+
+def _ventana_superposicion(circuito) -> Decimal:
+    """Unos periodos de la onda periódica más lenta (para ver varias repeticiones)."""
+    pers = []
+    for c in circuito.components:
+        t = _tipo_onda(c)
+        if t == "pulse":
+            sp = _spec(c)
+            if sp["period"] > 0:
+                pers.append(sp["period"])
+        elif t == "pwl":
+            sp = _spec(c)
+            if sp.get("r") is not None:
+                pers.append(sp["points"][-1][0] - sp["r"])
+    with con_precision():
+        return 3 * max(pers) if pers else Decimal(1)
 
 
 def cadena(trozos, x: dict, todos: dict, ref: str, sol, traza: Traza,

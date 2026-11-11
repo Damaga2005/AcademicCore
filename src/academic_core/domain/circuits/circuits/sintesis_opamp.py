@@ -54,7 +54,7 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 __all__ = ["ConLimites", "EfectoOpamp", "OffsetOpamp", "aplica_opamp", "con_limites",
            "con_opamp_real", "dc_con_limites", "efecto_opamp", "offset_opamp",
-           "transitorio_con_limites"]
+           "transitorio_con_limites", "ConRecuperacion", "transitorio_con_recuperacion"]
 
 
 def _dec(x: Fraction) -> tuple[Decimal, bool]:
@@ -400,6 +400,8 @@ class ConLimites:
     polos: dict                     # ref del O → ref de la C de su polo (su salida = v_C)
     salidas: dict                   # ref del O → nudo de su salida
     comprobaciones: list = field(default_factory=list)
+    #: ref del O → (nudo c, ref de la C sujeta | None, ((diodo, Vsat+), (diodo, Vsat−)))
+    sujeciones: dict = field(default_factory=dict)
 
 
 def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
@@ -484,7 +486,7 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
     def q(x, u):
         return Quantity(_dec(x)[0], u)
     nuevo = Circuit(circuito.name)
-    modelos, polos, salidas = {}, {}, {}
+    modelos, polos, salidas, sujeciones = {}, {}, {}, {}
     for comp in circuito.components:
         if comp.type.upper() != "O":
             nuevo.add(comp)
@@ -500,6 +502,7 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
             nuevo.add(Component(nueva("R"), "R", q(rin, ohm), {"1": mas, "2": menos}))
         nuevo.add(Component(nueva("E"), "E", q(a0, uno), {"+": a, "-": "0"},
                             {"cp": mas, "cn": menos}))
+        c_sujeta = None
         if cap is None:
             nuevo.add(Component(nueva("R"), "R", q(Fraction(1), ohm), {"1": a, "2": c}))
         else:
@@ -508,12 +511,16 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
             rc = nueva("C")
             nuevo.add(Component(rc, "C", q(cap, parse_unit("F")), {"1": c, "2": "0"}))
             polos[r] = rc
+            c_sujeta = rc
         # saturación: c ≤ Vsat+ (D de c a hi) y c ≥ Vsat− (D de lo a c)
+        pareja = []
         for anodo, catodo, nudo_v, v in ((c, hi, hi, vp), (lo, c, lo, vn)):
             d = nueva("D")
             nuevo.add(Component(d, "D", None, {"A": anodo, "K": catodo}))
             modelos[d] = ModeloDiodo(d, "IDEAL", Fraction(0))
             nuevo.add(Component(nueva("V"), "V", q(v, voltio), {"+": nudo_v, "-": "0"}))
+            pareja.append((d, v))
+        sujeciones[r] = (c, c_sujeta, tuple(pareja))
         if slew is not None:
             k = slew * cap                       # |b − c| ≤ SR·C (corriente de la C ≤ SR·C)
             # las fuentes del límite van sobre una copia de c (E de ganancia 1): si
@@ -550,7 +557,7 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
              + (f", ω₂ = {polo2} rad/s" if polo2 is not None else "")
              + (f", Rin = {rin} Ω" if rin is not None else "")
              + f"; {len(modelos)} diodos ideales (lineal a trozos)"]
-    return ConLimites(nuevo, modelos, polos, salidas, notas)
+    return ConLimites(nuevo, modelos, polos, salidas, notas, sujeciones)
 
 
 def dc_con_limites(circuito, a0, *, vsat, vsat_neg=None, rout=None, rin=None):
@@ -589,3 +596,206 @@ def transitorio_con_limites(circuito, opamp: str, t_fin, a0, gbw, *, vsat, vsat_
     sol = a_tramos([Tramo(m.circuito, Fraction(0), Fraction(t_fin))], m.polos[o],
                    EstadoInicial("valores", valores=vals), modelos=m.modelos)
     return m, sol
+
+
+# --------------------------------------------------------------------------- #
+# Recuperación de la saturación con retardo (decimonovena tanda, 2026-11-10)
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class ConRecuperacion:
+    """Transitorio con saturación y **tiempo de recuperación** (`t_rec`).
+
+    `eventos`: `(t_salida, O, V_sujeta, t_suelta)` por cada vez que un O deja de
+    estar sobreexcitado; entre `t_salida` y `t_suelta` su nudo interno sigue
+    sujeto a `V_sujeta`. `piezas`: ref → `[(t_ini, t_fin, solución | constante)]`."""
+
+    modelo: ConLimites
+    referencia: str
+    piezas: dict
+    eventos: tuple
+    t_rec: Fraction
+    comprobaciones: list = field(default_factory=list)
+
+    def evalua(self, t, ref: str | None = None) -> Decimal:
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        if isinstance(t, float):
+            raise EntradaInvalida(f"t llegó como float ({t!r}); el dominio calcula exacto")
+        r = self.referencia if ref is None else str(ref).upper()
+        r = self.modelo.polos.get(r, r)
+        if r not in self.piezas:
+            raise EntradaInvalida(f"{ref} no se pidió en `observa` (ni es la salida)")
+        with con_precision():
+            td = _dec(Fraction(t))[0] if not isinstance(t, Decimal) else t
+            ultima = self.piezas[r][-1]
+            for ini, fin, que in self.piezas[r]:
+                if ini <= td < fin or (que is ultima[2] and td == fin):
+                    return +que if isinstance(que, Decimal) else que.evalua(td)
+        raise EntradaInvalida(f"t = {t} fuera de [0, t_fin]")
+
+
+def _en_espera(m: ConLimites, espera: dict):
+    """El macromodelo con los O de `espera` (ref → (t_suelta, V)) sujetos: su nudo
+    interno c atado a V por una fuente, sin sus dos diodos de saturación y sin la
+    C de su primer polo (una C en paralelo con una fuente no tiene dinámica)."""
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if not espera:
+        return m.circuito, dict(m.modelos)
+    fuera, fuentes = set(), []
+    for r, (_ts, v) in espera.items():
+        c, c_sujeta, pareja = m.sujeciones[r]
+        fuera.update(d for d, _v in pareja)
+        if c_sujeta is not None:
+            fuera.add(c_sujeta)
+        fuentes.append((c, v))
+    usados = {comp.ref.upper() for comp in m.circuito.components}
+    nuevo = Circuit(m.circuito.name + " [recuperación]")
+    for comp in m.circuito.components:
+        if comp.ref not in fuera:
+            nuevo.add(comp)
+    k = 9500
+    for c, v in fuentes:
+        while f"V{k}" in usados:
+            k += 1
+        usados.add(f"V{k}")
+        nuevo.add(Component(f"V{k}", "V", Quantity(_dec(v)[0], parse_unit("V")),
+                            {"+": c, "-": "0"}))
+    nuevo.nets.update(m.circuito.nets)
+    return nuevo, {d: mod for d, mod in m.modelos.items() if d not in fuera}
+
+
+def transitorio_con_recuperacion(circuito, opamp: str, t_fin, a0, gbw, *, vsat, t_rec,
+                                 vsat_neg=None, slew=None, iniciales=None, rout=None,
+                                 polo2=None, rin=None, observa=()) -> ConRecuperacion:
+    """L14 (2026-11-10, decimonovena tanda): la **recuperación de la saturación con
+    retardo**, que `transitorio_con_limites` no modela (ahí el O sale de la
+    saturación en el mismo instante en que deja de estar sobreexcitado).
+
+    Modelo (el de las hojas de datos, «overload recovery time»): cuando la
+    excitación interna deja de empujar contra el límite (el diodo de sujeción
+    pasaría a OFF, en `t_salida`), el nudo interno **sigue sujeto** a ese Vsat
+    durante `t_rec` segundos, haga lo que haga la entrada; después se suelta y
+    sigue con el macromodelo de siempre desde v = Vsat. `t_rec` es un dato (el
+    mismo para los dos límites y para todos los O): no se deduce de nada.
+
+    Se resuelve por fases con `transitorio_ondas.a_tramos`: una fase acaba cuando
+    un O que no está en espera sale de la saturación o cuando a uno en espera le
+    toca soltarse; el estado de todos los almacenadores pasa de fase a fase (50
+    cifras, no exacto). `observa`: otros almacenadores (o un O, por su salida)
+    cuya x(t) también se quiere; cada uno cuesta una resolución más por fase.
+
+    Con `t_rec = 0` es `transitorio_con_limites`."""
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
+    from academic_core.domain.circuits.circuits.transitorio_ondas import a_tramos
+    t_rec = _fr(t_rec, "t_rec")
+    if t_rec < 0:
+        raise EntradaInvalida("t_rec ≥ 0 (s)")
+    t_fin = _fr(t_fin, "t_fin")
+    if t_fin <= 0:
+        raise EntradaInvalida("t_fin > 0 (s)")
+    if gbw is None:
+        raise EntradaInvalida("la recuperación en el tiempo exige GBW (el polo)")
+    m = con_limites(circuito, a0, gbw, vsat=vsat, vsat_neg=vsat_neg, slew=slew, rout=rout,
+                    polo2=polo2, rin=rin)
+    o = str(opamp).upper()
+    if o not in m.polos:
+        raise EntradaInvalida(f"{opamp} no es un O del circuito")
+    estado = {comp.ref: Fraction(0) for comp in m.circuito.components
+              if comp.type.upper() in ("C", "L")}
+    for k, v in (iniciales or {}).items():
+        k = str(k).upper()
+        ref = m.polos.get(k, k)
+        if ref not in estado:
+            raise EntradaInvalida(f"condición inicial de {k}: no es un almacenador ni un O")
+        estado[ref] = _fr(v, f"inicial de {k}")
+    refs = [m.polos[o]]
+    for k in observa:
+        k = str(k).upper()
+        ref = m.polos.get(k, k)
+        if ref not in estado:
+            raise EntradaInvalida(f"observa {k}: no es un almacenador ni un O")
+        if ref not in refs:
+            refs.append(ref)
+    if t_rec == 0:
+        piezas = {}
+        for ref in refs:
+            sol = a_tramos([Tramo(m.circuito, Fraction(0), t_fin)], ref,
+                           EstadoInicial("valores", valores=dict(estado)), modelos=m.modelos)
+            piezas[ref] = [(Decimal(0), _dec(t_fin)[0], sol)]
+        return ConRecuperacion(m, refs[0], piezas, (), t_rec,
+                               ["t_rec = 0: el transitorio con límites de siempre"])
+    c_de = {r: suj[1] for r, suj in m.sujeciones.items()}
+    piezas = {ref: [] for ref in refs}
+    eventos, espera = [], {}
+    t = Fraction(0)
+    fases = 0
+    while t < t_fin:
+        fases += 1
+        if fases > 10000:  # pragma: no cover - cada fase avanza t (t_rec > 0)
+            raise EntradaInvalida("demasiadas fases de recuperación")
+        circ, modelos = _en_espera(m, espera)
+        fin = min([t_fin] + [ts for ts, _v in espera.values()])
+        alm = sorted(comp.ref for comp in circ.components if comp.type.upper() in ("C", "L"))
+        corte = None
+        nuevo_estado = {}
+        if alm:
+            presentes = [r for r in refs if r in alm]
+            principal = presentes[0] if presentes else alm[0]
+            ini = EstadoInicial("valores", valores={r: estado[r] for r in alm})
+            sols = {principal: a_tramos([Tramo(circ, t, fin)], principal, ini,
+                                        modelos=modelos or None)}
+            sol = sols[principal]
+            libres = {r: suj for r, suj in m.sujeciones.items() if r not in espera}
+            for k in range(1, len(sol.tramos)):
+                antes, ahora = sol.tramos[k - 1].estados, sol.tramos[k].estados
+                for r, (_c, _cs, pareja) in sorted(libres.items()):
+                    for d, v in pareja:
+                        if antes.get(d) == "ON" and ahora.get(d) == "OFF":
+                            corte = (Fraction(sol.tramos[k].t_ini), r, v, sol.tramos[k])
+                            break
+                    if corte:
+                        break
+                if corte:
+                    break
+            if corte is not None and corte[0] >= fin:
+                corte = None
+            fin_real = corte[0] if corte is not None else fin
+            if corte is not None:
+                if not corte[3].iniciales:
+                    raise EntradaInvalida(
+                        "el transitorio no dejó el estado en el instante de salida de la "
+                        "saturación (tramo resuelto por otro camino): no se sigue")
+                nuevo_estado = {r: Fraction(v) for r, v in corte[3].iniciales.items()}
+            else:
+                final = getattr(sol, "estado_final", None)
+                if final is None:
+                    raise EntradaInvalida("el transitorio no dejó su estado final: no se sigue")
+                nuevo_estado = {r: Fraction(v) for r, v in final.items() if r in alm}
+            for r in presentes[1:]:
+                sols[r] = a_tramos([Tramo(circ, t, fin)], r, ini, modelos=modelos or None)
+        else:
+            sols, fin_real = {}, fin
+        d_ini, d_fin = _dec(t)[0], _dec(fin_real)[0]
+        for ref in refs:
+            if ref in sols:
+                piezas[ref].append((d_ini, d_fin, sols[ref]))
+            else:
+                # la C del polo de un O en espera: sujeta a su Vsat
+                dueno = next(r for r, cs in c_de.items() if cs == ref)
+                piezas[ref].append((d_ini, d_fin, _dec(espera[dueno][1])[0]))
+        estado.update(nuevo_estado)
+        for r in [r for r, (ts, _v) in espera.items() if ts <= fin_real]:
+            del espera[r]
+        if corte is not None:
+            _t, r, v, _tr = corte
+            suelta = fin_real + t_rec
+            espera[r] = (suelta, v)
+            if c_de[r] is not None:
+                estado[c_de[r]] = v
+            eventos.append((fin_real, r, v, suelta))
+        t = fin_real
+    notas = [f"recuperación de la saturación: t_rec = {t_rec} s, {len(eventos)} salida(s) de "
+             f"la saturación, {fases} fase(s); el estado pasa entre fases a 50 cifras"]
+    return ConRecuperacion(m, refs[0], piezas, tuple(eventos), t_rec, m.comprobaciones + notas)

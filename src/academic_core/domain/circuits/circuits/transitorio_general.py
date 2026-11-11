@@ -720,37 +720,108 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
                                f"se contrastan los primeros {float(corto):.3g} s de "
                                f"{d:.3g} s ({_PASOS_CONTRASTE} pasos)")
             dur, t1, pasos = corto, t0 + corto, _PASOS_CONTRASTE
-    h = dur / pasos
-    cfg = TransientConfig(method="TR", tstop=dur, h_init=h, h_min=h, h_max=h,
-                          reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=False)
-    try:
-        num = solve_transient(gemelo, cfg)
-    except Exception:  # noqa: BLE001 - el numérico no arranca: se dice
-        return False
-    if num.status != TransientStatus.COMPLETED:
-        return False
     tipo, _v, (a, b) = alm[ref.upper()]
-    va = num.node_trajectory(a) or ()
-    vb = num.node_trajectory(b) or ()
-    il = num.inductor_current(ref) if tipo == "L" else None
-    pares = []
-    for j, s in enumerate(num.times):
-        s = _D(s)
-        if s > dur:
-            continue
-        xn = (va[j] - vb[j]) if tipo == "C" else il[j]
-        with con_precision():   # a 50 cifras: con 28, t0 + s caía fuera de [t0, t1]
-            tt = min(t0 + s, t1)
-        pares.append((evalua(tt), xn))
-    escala = max((max(abs(x), abs(y)) for x, y in pares), default=Decimal(0))
-    escala = max(escala, Decimal("1e-30"))
-    peor = max((abs(x - y) / escala for x, y in pares), default=Decimal(0))
-    if peor > Decimal("1e-3"):
-        raise InvarianteRota(f"{etiqueta} se aparta del numérico ({peor}): no se muestra")
-    traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta} contra transitorio numérico",
-                despues=f"peor desvío relativo al pico {peor}, {len(pares)} muestras",
-                motivo="misma red, mismas fuentes, todas las ic; TR")
-    return True
+
+    def corre(dur_c, pasos_c):
+        """`[(t, x_numérico)]` del TR a paso fijo, o None si no arranca."""
+        h = dur_c / pasos_c
+        cfg = TransientConfig(method="TR", tstop=dur_c, h_init=h, h_min=h, h_max=h,
+                              reltol=Decimal("1e-9"), abstol=Decimal("1e-12"), adaptive=False)
+        try:
+            num = solve_transient(gemelo, cfg)
+        except Exception:  # noqa: BLE001 - el numérico no arranca: se dice
+            return None
+        if num.status != TransientStatus.COMPLETED:
+            return None
+        va = num.node_trajectory(a) or ()
+        vb = num.node_trajectory(b) or ()
+        il = num.inductor_current(ref) if tipo == "L" else None
+        out = []
+        for j, s in enumerate(num.times):
+            s = _D(s)
+            if s > dur_c:
+                continue
+            out.append((s, (va[j] - vb[j]) if tipo == "C" else il[j]))
+        return out
+
+    def desvio(muestras, fin_c):
+        pares = []
+        for s, xn in muestras:
+            with con_precision():   # a 50 cifras: con 28, t0 + s caía fuera de [t0, t1]
+                tt = min(t0 + s, fin_c)
+            pares.append((evalua(tt), xn))
+        escala = max((max(abs(x), abs(y)) for x, y in pares), default=Decimal(0))
+        escala = max(escala, Decimal("1e-30"))
+        return max((abs(x - y) / escala for x, y in pares), default=Decimal(0)), len(pares)
+
+    # 2026-11-10 (decimonovena tanda): cerca de una resonancia de Q alto el error
+    # de fase del TR se amplifica y una respuesta correcta se rehusaba («se aparta
+    # del numérico»: medido 4,4·10⁻³ en un RLC serie de Q = 100 a 0,1 % de su
+    # resonancia). Antes de rehusar se pregunta **de quién es el desvío**, con una
+    # segunda corrida al doble de pasos:
+    #   * si las dos corridas coinciden entre sí (su diferencia/3 estima el error
+    #     de la fina, orden 2) y el desvío es más de 4 veces eso, el numérico es
+    #     fiable y la respuesta no cuadra: se rehúsa, como antes;
+    #   * si el desvío baja como h² (≤ 0,35 del anterior) y el extrapolado de
+    #     Richardson (4·x_2N − x_N)/3 cuadra a 10⁻³, el error era del TR;
+    #   * si el numérico no ha convergido ni así, se prueba una ventana 4 veces
+    #     más corta (hasta 3 veces) y la traza dice que el contraste es parcial.
+    tol = Decimal("1e-3")
+    dur_c, fin_c = dur, t1
+    peor0 = None
+    for vuelta in range(4):
+        muestras = corre(dur_c, pasos)
+        if muestras is None:
+            if vuelta == 0:
+                return False
+            break
+        peor, n_pares = desvio(muestras, fin_c)
+        if peor0 is None:
+            peor0 = peor
+        como = "TR"
+        aceptado = peor <= tol
+        if not aceptado:
+            fino = corre(dur_c, 2 * pasos)
+            if fino is None or len(fino) != 2 * (len(muestras) - 1) + 1:
+                break
+            peor2, n2 = desvio(fino, fin_c)
+            with con_precision():
+                escala = max([abs(x) for _s, x in fino] + [Decimal("1e-30")])
+                e2 = max(abs(fino[2 * j][1] - x) for j, (_s, x) in enumerate(muestras)) \
+                    / escala / 3
+            if peor2 <= tol:
+                aceptado, peor, n_pares = True, peor2, n2
+                como = f"TR con {2 * pasos} pasos (con {pasos} se apartaba más de 10⁻³)"
+            elif peor2 > 4 * e2 + tol:
+                raise InvarianteRota(
+                    f"{etiqueta} se aparta del numérico ({peor2}; el TR de {pasos} y "
+                    f"{2 * pasos} pasos coincide consigo mismo a {float(e2):.2g}): no se "
+                    f"muestra")
+            elif peor2 <= Decimal("0.35") * peor:
+                with con_precision():
+                    rich = [(s, (4 * fino[2 * j][1] - x) / 3)
+                            for j, (s, x) in enumerate(muestras)]
+                peor_r, n_r = desvio(rich, fin_c)
+                if peor_r <= tol:
+                    aceptado = True
+                    como = (f"TR extrapolado por Richardson ({pasos} y {2 * pasos} pasos: "
+                            f"desvíos {float(peor):.2g} y {float(peor2):.2g}, orden 2)")
+                    peor, n_pares = peor_r, n_r
+        if aceptado:
+            if vuelta:
+                traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta}: contraste numérico parcial",
+                            motivo=f"el TR de {pasos} pasos se aparta {float(peor0):.2g} en "
+                                   f"{float(dur):.3g} s y no converge al doblar pasos (error "
+                                   f"de fase amplificado: resonancia de Q alto); se "
+                                   f"contrastan los primeros {float(dur_c):.3g} s")
+            traza.anade("VERIFY", "TRANSITORIO", f"{etiqueta} contra transitorio numérico",
+                        despues=f"peor desvío relativo al pico {peor}, {n_pares} muestras",
+                        motivo=f"misma red, mismas fuentes, todas las ic; {como}")
+            return True
+        with con_precision():
+            dur_c = dur_c / 4
+            fin_c = t0 + dur_c
+    raise InvarianteRota(f"{etiqueta} se aparta del numérico ({peor0}): no se muestra")
 
 
 def _exps_gemelo(c, exps, t0, dur, gemelo, usados) -> tuple:
@@ -1104,6 +1175,10 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                                      estados, cierre[1], traza, cierre[2])
                 if cierre is not None:
                     q, (t_a, i_a), cambio = cierre
+                    # 2026-11-10 (decimonovena tanda): el periodo a 50 cifras; antes
+                    # `t − t_a` se restaba en el contexto ambiente y quedaba a 28
+                    with con_precision():
+                        periodo_ciclo = t - t_a
                     ciclo = SolucionTransitorio(ref, tipo, sol.unidad_x,
                                                 list(resueltos[i_a:]), None, True,
                                                 almacenadores=len(todos))
@@ -1119,7 +1194,7 @@ def con_diodos_orden_n(tramos: list, ref: str, modelos: dict, estado, traza: Tra
                     resueltos.append(TramoResuelto(
                         t, None, None, None, sol.evalua(t), None,
                         f"x(t) = x(t − P) desde t = {t} s (ciclo límite, P = {t - t_a} s)",
-                        dict(estados), terminos=(_Ciclo(ciclo, t_a, t - t_a),),
+                        dict(estados), terminos=(_Ciclo(ciclo, t_a, periodo_ciclo),),
                         exacto=False, iniciales={r: x[r] for r in alm}))
                     sol.tramos = resueltos
                     sol.estado_final = dict(x)

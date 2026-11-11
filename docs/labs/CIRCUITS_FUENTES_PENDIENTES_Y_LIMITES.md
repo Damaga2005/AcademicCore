@@ -124,7 +124,7 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 |---|---|---|---|---|
 | 1 | Los transitorios por tramos son **de orden 1**: un solo almacenador tras la reducción. Con dos almacenadores no reducibles a uno, se rehúsa | `transitorio.py`, docstring del módulo y error «almacenadores es orden 2» | `FUERA_MOTOR` en `test_circuits_mujal_marin_ca.py` | Mujal 12.40 (orden 3) y 12.45 (orden 2) |
 | 2 | Los transitorios por tramos **solo admiten fuentes de continua**: no hay transitorio con fuente sinusoidal. **Levantado parcialmente (2026-11-02)** solo para un almacenador, un tramo en t = 0 y una frecuencia: ver `transitorio_senoidal.py` y la nota tras la tabla | `transitorio.py` (x(∞) sale del DC de CI-1) | `FUERA_MOTOR` | Mujal 12.33, 12.35–12.39 y 12.41–12.44: 9 reincorporados (ver nota); 12.42 era de orden 2 |
-| 3 | El **Laplace exacto** trabaja con coeficientes `Fraction`. Rehúsa lo que no sale exacto, como grado alto sin raíces racionales. Una ω irracional (100π) no es representable, así que tampoco cubre los casos del límite 2 | `laplace.py`, docstring | `FUERA_MOTOR` | los mismos 10 problemas |
+| 3 | El **Laplace exacto** trabaja con coeficientes `Fraction`. Rehúsa lo que no sale exacto, como grado alto sin raíces racionales. Una ω irracional (100π) no es representable, así que tampoco cubre los casos del límite 2. **Levantado en `laplace.fracciones_parciales` (2026-11-11)**: un factor de grado ≥ 3 sin raíces racionales va como suma exacta sobre sus raíces y los coeficientes admiten π y irracionales algebraicos reales exactos (`laplace_raices`); el circuito (`resolver_laplace`) sigue leyendo valores racionales, así que una fuente de 100π rad/s en un circuito sigue yendo por `transitorio_general` (L6), no por aquí. Desde la vigesimosegunda tanda (`laplace_certifica`): cota demostrada del error de la evaluación con coeficientes racionales (con π o algebraicos, sin cota) e irreducibilidad de `raiz_real` demostrada sobre ℚ (sin umbral heurístico) | `laplace.py`, docstring | `FUERA_MOTOR` | los mismos 10 problemas |
 | 4 | El parser SPICE **rechaza una bobina que aparece en dos K** (acoplos múltiples). Queda en el informe de líneas ignoradas | `spice.py` («acoplos múltiples fuera del alcance») | `test_acoplos_multiples_se_rechazan_en_voz_alta` | Mujal 10.2, 10.5, 10.17, 10.19 y 10.20: se prueban con un MNA complejo propio del test (`_mna_mutuas`), no con el motor |
 | 5 | El **MNA simbólico** tiene un tope de 8 incógnitas (`TOPE_MNA`). Con 10 incógnitas, medido, tarda 14 s | `mna_simbolico.py` | `GATE-CIRCUITS-LAB-CI2-LIMITES.md` | exámenes TC/AC por encima del tope: se resuelven con `MnaS` en `s` real a 50 cifras |
 | 6 | **Convenio F/G:** el parser guarda negada la ganancia de F y G (paso al convenio canónico, y lo avisa). Un símbolo puesto sobre esa F en `transferencia_mna` vale −β, y el segundo camino «coincide» porque usa el mismo valor guardado | `spice.py` | gate §3.1 (exámenes TC/AC) | nada; es una trampa para quien escribe pruebas |
@@ -133,6 +133,17 @@ hallaron están corregidos y tienen regresión; se listan en el gate, §3.1 y
 | 7 | **No hay modelo de línea de distribución** (γ, sección, momentos eléctricos) ni tablas reglamentarias (ITC-BT-06/07/19, catálogos) | no existe en el motor | `TABLAS_ITC` en `test_circuits_mujal_marin_ca.py` (un registro por problema) | en el cap. 15, todo lo que depende de tablas. La parte eléctrica se prueba modelando la línea como red resistiva con `solve_fasorial` |
 
 Notas:
+
+- **Límite 7, levantado en parte (2026-11-10).** `circuits/rebt.py` trae las tablas
+  de la ITC-BT-07 y las caídas de tensión de las ITC-BT-14, 15 y 19, extraídas por
+  programa del texto consolidado del BOE (`tests/circuits_rebt_extrae.py`; URL,
+  fecha y SHA-256 en `rebt.FUENTE`). La Tabla 1 de la ITC-BT-19 es una imagen en
+  el BOE y sigue fuera, igual que la ITC-BT-06 y los catálogos. Los problemas del
+  cap. 15 de Mujal-Marín anotados en `TABLAS_ITC` **no** se han vuelto a
+  contrastar con estas tablas. Detalle en el gate, §3.3 (L15).
+- **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
+  de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
+  histórico.
 
 - **Límite 2, levantado parcialmente (2026-11-02).** `solve_transitorio_senoidal`
   (`circuits/transitorio_senoidal.py`) resuelve `x(t)` para un C o L con

@@ -88,8 +88,12 @@ def test_s2_entre_s_mas_1_a_mano():
 
 
 def test_sin_la_opcion_se_sigue_rehusando():
+    # desde el 2026-11-11 los impulsos son el comportamiento por defecto y el
+    # rechazo queda con `impulsos=False` (lo usan otros llamadores)
     with pytest.raises(EntradaInvalida, match="orden superior"):
-        L.fracciones_parciales((F(1), F(0), F(0)), (F(1), F(1)))
+        L.fracciones_parciales((F(1), F(0), F(0)), (F(1), F(1)), impulsos=False)
+    por_defecto, _ = L.fracciones_parciales((F(1), F(0), F(0)), (F(1), F(1)))
+    assert sorted(t.kind for t in por_defecto) == ["delta", "delta_n", "exp"]
     # y la impropia en una constante no cambia con la opción
     a, _ = L.fracciones_parciales((F(2), F(2)), (F(1), F(1)), impulsos=True)
     b, _ = L.fracciones_parciales((F(2), F(2)), (F(1), F(1)))

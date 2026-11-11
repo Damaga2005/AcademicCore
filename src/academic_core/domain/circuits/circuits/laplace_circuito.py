@@ -909,8 +909,8 @@ class InformeLaplace:
 def _polos_texto(den) -> str:
     """El denominador en factores: `(s+2)·(s+3)`, o el motivo si no factoriza."""
     try:
-        lineales, cuads = L.factoriza_completa(den)
-    except EntradaInvalida as exc:
+        lineales, cuads, otros = L.factoriza_total(den)
+    except EntradaInvalida as exc:  # pragma: no cover - den ≠ 0 siempre factoriza
         return str(exc)
     partes = []
     for r, m in lineales:
@@ -921,7 +921,7 @@ def _polos_texto(den) -> str:
         else:
             factor = f"(s−{_frac_texto(r)})"
         partes.append(factor + (f"^{m}" if m > 1 else ""))
-    for cuad, m in cuads:
+    for cuad, m in cuads + otros:
         partes.append(f"({_poli_texto(cuad)})" + (f"^{m}" if m > 1 else ""))
     return "·".join(partes) if partes else _poli_texto(den)
 
@@ -947,6 +947,9 @@ def _termino_en_s(term, s: Fraction) -> Fraction:
         return Fraction(term.params[0])
     if term.kind == "delta_n":
         return Fraction(term.params[0]) * s ** int(term.params[1])
+    if term.kind == "raices":
+        # el bloque como función racional (identidad de la traza, exacta)
+        return term.params[0].en_s(s)
     if term.kind == "exp":
         k, a = term.params
         return Fraction(k) / (s + a)
@@ -1234,7 +1237,13 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
         # que la descomposición **está completa** lo dice la recombinación de
         # abajo (exacta), no el resto. Desde la decimosexta tanda la impropia
         # más allá de δ no se rechaza: el cociente exacto da δ^(k) (`delta_n`).
-        terminos = tuple(L.fracciones_parciales(v.num, v.den, traza, impulsos=True)[0])
+        # Desde el 2026-11-11 un factor de grado ≥ 3 sin raíces en forma cerrada
+        # tampoco: va como suma exacta sobre sus raíces (`raices`). Con
+        # `numerico=True` se deja como antes (ese factor va al camino numérico,
+        # que es lo que pide quien llama así y no exige la aritmética exacta
+        # módulo el factor).
+        terminos = tuple(L.fracciones_parciales(v.num, v.den, traza, impulsos=True,
+                                                raices=not numerico)[0])
     except EntradaInvalida as exc:
         if not numerico:
             return InformeLaplace(
@@ -1410,7 +1419,9 @@ def resolver_laplace_con_diodos(circuito: Circuit, nodo: str, modelos: dict,
             raise EntradaInvalida(
                 f"los diodos cambian de estado en t = {primero.t_fin} s ({primero.estados}"
                 + (f" → {despues}" if despues else ": la cola no se certifica") + "): V(s) no "
-                "es una sola función racional; resuélvelo por tramos (transitorio con diodos)")
+                "es una sola función racional; la transformada como suma de trozos con "
+                "retardo la da `laplace_tramos.resolver_laplace_a_tramos` (y x(t), el "
+                "transitorio con diodos)")
         estados = dict(primero.estados)
         como = ("un solo segmento sin final del transitorio con diodos, con la cola "
                 "certificada")

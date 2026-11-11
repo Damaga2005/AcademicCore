@@ -269,8 +269,10 @@ def test_rechazos():
         G.solve_gran_senal(c, m, "o", 3, estado=object())
     with pytest.raises(EntradaInvalida, match="no se resuelve|no fija"):
         G.solve_gran_senal(c, m, "no_existe", 3)
-    # D1 sin modelo a tramos cuenta como Shockley: mezcla con el D9 a tramos
-    with pytest.raises(EntradaInvalida, match="no se mezclan"):
+    # D1 sin modelo a tramos cuenta como Shockley: mezcla con el D9 a tramos. Desde
+    # la decimonovena tanda la mezcla sin almacenadores se resuelve; aquí D1 no
+    # tiene Is, n, Vt y es eso lo que se rehúsa
+    with pytest.raises(EntradaInvalida, match="diodos sin modelo"):
         G.solve_gran_senal(c, {"D9": ideal("D9")}, "o")
     sin_onda, _ = media_onda({})
     with pytest.raises(EntradaInvalida, match="sin fuente con onda"):
@@ -288,7 +290,9 @@ def test_rechazos():
         G.solve_gran_senal(expo, m, "o")
     tr, _ = media_onda(seno(10))
     tr.add(Component("M1", "M", None, {"D": "o", "G": "s", "S": "0", "B": "0"}))
-    with pytest.raises(EntradaInvalida, match="no se mezclan"):
+    # (decimonovena tanda) la mezcla con transistores ya no se rehúsa por serlo
+    # (`test_circuits_fasores_gran_senal_mixto.py`); este M1 no tiene modelo
+    with pytest.raises(Exception):
         G.solve_gran_senal(tr, m, "o")
     r = G.solve_gran_senal(c, m, "o", 2)
     with pytest.raises(EntradaInvalida, match="float"):

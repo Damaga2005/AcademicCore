@@ -189,9 +189,12 @@ NET = "V1 s 0 1\nR1 s a 1\nC1 a 0 1\nL1 a b 1\nC2 b 0 1\nR2 b 0 2\n"
 
 def test_red_de_orden_4_sin_raices_racionales_por_laplace_numerico_contra_el_transitorio():
     c = red(NET)
-    r0 = LC.resolver_laplace(c, "b")                                    # por defecto: se rehúsa, como siempre
-    assert r0.estado == "UNSUPPORTED" and "sin raíces racionales" in r0.motivo
+    # por defecto se rehusaba; desde el 2026-11-11 sale exacta, por la suma sobre
+    # las raíces del factor (tests/test_circuits_laplace_raices.py)
+    r0 = LC.resolver_laplace(c, "b")
+    assert r0.estado == "SOLVED" and r0.exacto and any(t.kind == "raices" for t in r0.terminos)
     r = LC.resolver_laplace(c, "b", numerico=True)
+    assert abs(r0.evalua(D("2.5")) - r.evalua(D("2.5"))) < D("1e-28")   # los dos caminos
     assert r.estado == "SOLVED" and r.exacto is False
     assert r.sello is not None and "NO exacta" in r.sello.linea()
     assert "verificado" in r.sello.linea() and "no exacto" in r.xt_texto

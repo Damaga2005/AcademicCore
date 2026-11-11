@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimosegunda tanda (L8, certificados de la suma sobre raíces)
+
+- Nuevo `laplace_certifica`: aritmética de bolas (centro `Decimal`, radio con redondeo hacia +∞), discos de Smith en aritmética racional exacta, irreducibilidad sobre ℚ (patrones de factorización módulo p + búsqueda de factores sobre raíces certificadas + división exacta) y compuesto de extensiones por elemento primitivo (resultantes).
+- `BloqueRaices.cota_error(t)` / `evalua_con_cota(t)`: **cota demostrada** de |evalua − valor verdadero| cuando `P` y los `c_j` son racionales, bajo hipótesis dichas (teorema de Smith, redondeo correcto de `decimal` en `+ − · /` y `exp`, fórmula exacta de los `c_j`). Con π o algebraicos en los coeficientes devuelve None (sin cota).
+- `raiz_real` demuestra la irreducibilidad de su polinomio sobre ℚ al crear la constante y rehúsa si es reducible (con el factor); al combinar constantes demuestra que el compuesto tiene grado completo y rehúsa si no (√2 con √8). Se quita el umbral heurístico 10⁻⁴⁵: la igualdad entre constantes es exacta. Nuevas restricciones (fallo cerrado): `m` con coeficientes no racionales ya no entra; compuestos de grado > 32 o más de 200 000 subconjuntos de raíces que probar se rehúsan como no demostrables.
+- Defecto hallado por las pruebas y corregido antes de cerrar: la primera versión de las bolas usaba `-x` y `abs(x)` de `Decimal`, que redondean al contexto por defecto (28 cifras), y daba por irreducibles (x² − 2)(x² − 3) y (x⁴ − 10x² + 1)(x⁴ − 2).
+- Grados 16 y 20 probados contra residuos de mpmath a 120 cifras; también se corrigió que `cota_error` reintentara sin tope de precisión y se hizo adaptativa la precisión de las bolas (con raíces casi dobles la cota pasa de 8·10⁻³⁹ a 2·10⁻⁵¹); tiempos medidos de grado 3 a 40 (una familia, una pasada, esta máquina): `tests/circuits_laplace_raices_tiempos.py` y la tabla en el gate.
+- Dos pruebas antiguas reescritas porque el rechazo llega antes (al crear `√4` y `(x² − 2)²`).
+- Pruebas: `test_circuits_laplace_certifica.py` (82) contra mpmath (120–400 cifras), sympy (`is_irreducible`, `primitive_element`), Sylvester y familias teóricas (Eisenstein, ciclotómicos, Swinnerton-Dyer). Mutaciones 19: 14 detectadas, 3 equivalentes, 1 tapada por una comprobación redundante, 1 no distinguida (radio imaginario de la bola de la raíz). Regresión local de 90 ficheros `test_circuits*`: 2252 pasan; 5 fallos y 38 errores, todos de interfaz por el entorno del contenedor (sin `libEGL`, sin `pytest-qt`). Matriz y arquitectura: 24 pasan. Suite entera y CI no ejecutadas.
+
+## 2026-11-11 - Circuitos CI-2: vigesimoprimera tanda de límites (L8, fracciones parciales exactas sin rechazos)
+
+- L8: `fracciones_parciales` ya no rehúsa ninguna N/D con D ≠ 0. Un factor de grado ≥ 3 sin raíces racionales va como suma exacta sobre sus raíces (`laplace_raices`, término `raices`); los impulsos son el comportamiento por defecto; los coeficientes admiten π (`PI`) e irracionales algebraicos reales exactos (`raiz_cuadrada`, `raiz_n`, `raiz_real`), así que ω = 100π entra.
+- La fórmula es exacta; la evaluación en un t usa las raíces numéricas, certificadas por discos de Smith y por los momentos x^(k)(0⁺) exactos.
+- `resolver_laplace` da `SOLVED` exacto donde daba `UNSUPPORTED`; con `numerico=True`, como antes. `respuesta_general` y `transitorio_orden_n` conservan su comportamiento (`raices=False`, `impulsos=False`).
+- Dos defectos del módulo nuevo hallados por sus pruebas y corregidos: cancelación catastrófica con raíces casi dobles y una comprobación de raíces (dos precisiones) que no certificaba.
+- Siguen fuera: otras trascendentes que π; la irreducibilidad del polinomio de `raiz_real` no se comprueba (falla cerrado, heurístico); grados > 12 sin probar.
+- Contra la EDO por `mpmath.odefun`, formas cerradas a mano y la exponencial de la matriz de estado. Mutaciones 38/38 tras añadir un caso. Regresión local de los 90 ficheros `test_circuits*` que tocan Laplace, cruces, transitorios o gran señal (sin `slow`, `external` ni `perf`; un fichero por proceso): 2289 pasan, 0 fallos, 0 saltadas; 8 de los 90 no tienen ninguna prueba fuera de esos marcadores y no ejecutaron nada. Aparte, la matriz y la arquitectura: 24 pasan. Suite entera y CI no ejecutadas.
+
+## 2026-11-10 - Circuitos CI-2: vigésima tanda de límites (L2 mezcla con almacenadores, L7 Laplace a tramos con ondas y horizonte)
+
+- L2: la mezcla de diodos a tramos con Shockley o transistores **con almacenadores** ya no se rehúsa: tiro sobre el periodo con un transitorio numérico por trozos de estado fijo (holguras vigiladas en cada paso, cambio situado por interpolación). Numérico, error estimado. Un circuito contra scipy (2·10⁻⁵ del eficaz).
+- L7: `resolver_laplace_a_tramos` admite fuentes con onda, régimen periódico con diodos y redes sin almacenadores; con `horizonte=T` da la transformada finita ∫₀^T, que es la salida cuando el transitorio sigue bajo demanda.
+- Sigue sin darse: la transformada **entera** de un transitorio bajo demanda (no tiene forma finita; sin `horizonte` se rehúsa). Sin oráculo: la mezcla con transistores, L o varios almacenadores; `sffm`, `am`, `pwl`, `exp` y subarmónicos en Laplace a tramos; ningún circuito real bajo demanda.
+- Regresión local de los 39 ficheros afectados (sin `slow`): 1478 pasan, 0 fallos. Mutaciones 13/13 tras añadir una prueba. Suite entera y CI no ejecutadas.
+
+## 2026-11-10 - Circuitos CI-2: decimonovena tanda de límites (lo que quedaba «sin cambiar»: L2, L6, L7, L10, L14, L15)
+
+- L7: `laplace_tramos.resolver_laplace_a_tramos`: la transformada con diodos que cambian de estado, como suma de trozos con retardo (y un ciclo límite, con 1/(1 − e^{−sP})). Numérica; solo fuentes constantes.
+- L10: t* a 50 cifras. Tres pérdidas de precisión halladas y corregidas: conversiones a 28 cifras en el camino de un almacenador (8,7·10⁻²⁹ → 2·10⁻⁴⁹), el cruce localizado en −tol en vez de en el cero en el camino general (3·10⁻³¹ → 10⁻⁴⁹) y el periodo del ciclo límite.
+- L6: el rechazo en falso cerca de una resonancia de Q alto, medido (Q ≥ 100 se rehusaba) y arreglado (segunda corrida del TR, Richardson o ventana parcial; lo que no cuadra con un numérico convergido se sigue rehusando). Una `exp` junto a un pulso periódico en un tramo sin final, por superposición.
+- L14: `transitorio_con_recuperacion`: recuperación de la saturación con retardo (`t_rec`, un dato de quien llama).
+- L2: gran señal con diodos a tramos junto a Shockley o transistores, sin almacenadores.
+- L15: `circuits/rebt.py`: tablas de la ITC-BT-07 y caídas de tensión de las ITC-BT-14, 15 y 19, extraídas por programa del texto consolidado del BOE. Dos filas anómalas de la fuente se rehúsan.
+- Siguen fuera: la Tabla 1 de la ITC-BT-19 (imagen en el BOE), la norma IEC 60063, la mezcla de modelos con almacenadores, Laplace con fuentes con onda o con un transitorio bajo demanda, y la UI (no llama a nada de las tandas 13 a 19). Detalle e inventario en el gate, §3.3.
+- Regresión local de los 200 ficheros afectados (sin `slow`): 4425 pruebas, 1 fallo (la matriz sin regenerar; regenerada, pasa) y 2 saltadas (sin `pdflatex`). Mutaciones 35/37. Suite entera y CI no ejecutadas.
+
 ## 2026-11-10 - Circuitos CI-2: decimoctava tanda de límites (L2 gran señal general)
 
 - L2: `solve_gran_senal` ya no rehúsa Shockley, transistores, varias fuentes con onda, ondas periódicas que no son `sine`, subarmónicos ni salidas que no son de estado con almacenadores: muestreo del DC del instante con Gauss-Legendre adaptativo (sin almacenadores), cierre periódico generalizado (diodos a tramos con almacenadores) y tiro numérico sobre el periodo (Shockley o transistores con almacenadores). Todo numérico y rotulado.

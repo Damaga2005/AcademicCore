@@ -88,6 +88,16 @@ def _mcm(periodos: list) -> Fraction:
     return Fraction(num, den)
 
 
+class SinPeriodoComun(EntradaInvalida):
+    """Una onda que no se repite (`exp`) junto a otras periódicas en un tramo sin
+    final. `refs`: las fuentes que no se repiten. Sin diodos, `transitorio_ondas`
+    lo resuelve por superposición (2026-11-10); con diodos, bajo demanda."""
+
+    def __init__(self, mensaje: str, refs: list):
+        super().__init__(mensaje)
+        self.refs = list(refs)
+
+
 def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = False):
     """`(t_p, T, t_rep)` si el tramo `[a, b)` se resuelve por periodos, o None.
 
@@ -97,7 +107,7 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
     from academic_core.domain.circuits.circuits.transitorio_ondas import (
         ONDAS_A_TROZOS, _spec, ultimo_quiebre,
     )
-    periodos, inicio, raras = [], [a], []
+    periodos, inicio, raras, refs_raras = [], [a], [], []
     for c in circuito.components:
         tipo = _tipo(c)
         if tipo in ONDAS_A_TROZOS:
@@ -114,6 +124,7 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
                 u = ultimo_quiebre(spec)
                 if u is None:
                     raras.append(f"{c.ref} ({tipo})")
+                    refs_raras.append(c.ref.upper())
                 else:
                     inicio.append(u)
         elif tipo == "sine" and con_senos:
@@ -132,9 +143,9 @@ def plan_periodico(circuito, a: Decimal, b: Decimal | None, con_senos: bool = Fa
         return None
     if raras:
         if b is None:
-            raise EntradaInvalida(
+            raise SinPeriodoComun(
                 f"{', '.join(raras)} no se repite(n) nunca junto al periodo: en un tramo "
-                f"sin final no hay régimen periódico; da t_fin")
+                f"sin final no hay régimen periódico; da t_fin", refs_raras)
         return None
     periodo = _mcm(periodos)
     with con_precision():
