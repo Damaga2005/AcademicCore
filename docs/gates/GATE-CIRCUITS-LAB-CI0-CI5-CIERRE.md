@@ -1083,6 +1083,20 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Motor y pruebas (2026-11-11, vigesimosexta tanda): L7, ciclo límite refinado, cola de Bessel del SFFM y el SFFM lento con C.**
+
+| Hueco | Qué se hizo | Oráculo independiente | Resultado (local) | Lo que queda |
+|---|---|---|---|---|
+| el ciclo límite con fuentes constantes cerrado a 10⁻²⁵ | **motor**: `laplace_tramos._refina_ciclo`. El bloque empieza en la mitad t_m del primer trozo del ciclo (perturbar ahí no cambia los diodos); Newton sobre (x, T) con F(x, T) = x y la condición de fase normal·(x − x_m) = 0, derivadas por diferencias (h = 10⁻²⁵·escala; en T, 10⁻²⁵·P), hasta 4 pasos; el ciclo desde x* durante T*; el resto lineal con la monodromía (autovalor 1: la fase asintótica), en `_Lineal`. Falla cerrado como `_refina` | `_vdp_cerrado(forzado=False)`: exponencial de matriz a mano, 60 cifras, truncado en 2 s | Newton: un paso, residuo 4·10⁻⁴⁸. V(s) en 3 puntos y v(t) hasta 1,9 s tras el cierre a 10⁻⁴⁰; medido V(s) ≤ 5·10⁻⁴⁸ y v(t) ≤ 1,5·10⁻⁴⁵ hasta 3,9 s (antes 10⁻²⁴ y 10⁻²², creciente con t). Los cambios del ciclo, contra los del oráculo 250 vueltas después: todos desplazados la misma fase φ (a 10⁻⁴⁰), con |φ| < 10⁻²⁵ | los instantes de cambio guardados del ciclo son los de la órbita γ (la fase asintótica de la trayectoria real, O(10⁻²⁵), no está en ellos; sí en v(t) y V(s)); v(t) pierde ~10⁻⁴⁸ por vuelta (periodo a 10⁻⁴⁸·P): a t = 3,9 s, 1,5·10⁻⁴⁵ |
+| el SFFM limitado a 10⁻²⁸ por la cola de Bessel | **motor**: `transitorio_general.COLA_SFFM` de 10⁻³⁰ a 10⁻⁵⁵ (por debajo de las 50 cifras): con m = 1, N de 25 a 37 | los mismos de antes (`mp.quad` con la fórmula; `_clamp_quad`) | media onda (fc = 50, fs = 10, mdi = 1) y clamp con C (fc = 100, fs = 50, mdi = 0,5): V(s), cruces y v(t) a 10⁻⁴⁰ | más términos: más coste por trozo |
+| el SFFM fs = 10 Hz, mdi = 1 sobre el clamp con C, sin parar | el motor, sin tope de tiempo (la primera ejecución murió sin traza tras más de 1 h: se relanzó vigilando memoria) | `_clamp_quad` hasta 0,35 s (calculado: 117 s) | **en curso** al hacer este commit | pendiente |
+
+* Defectos hallados en esta tanda, en lo nuevo (corregidos antes de cerrar): en `_refina_ciclo`, `T + h_T` y `t_m − t_a` se calculaban fuera del contexto de 50 cifras y se redondeaban a 28 (Newton convergía solo linealmente, ×3·10⁻⁴ por paso); en la prueba, una resta de instantes a 28 cifras y una igualdad exacta que el redondeo a 50 no cumple.
+* Prueba anterior ajustada: `test_circuits_laplace_tramos.test_ciclo_limite_factor_geometrico_contra_rk4_propio` afirmaba |v(t + 3P) − v(t)| < 10⁻³⁰ tras el cierre, un artefacto del ciclo sin refinar (periódico exacto); refinado, v(t) lleva el resto del transitorio (~10⁻²⁵) y la cota pasa a 10⁻²⁰. El contraste a 50 cifras está en la prueba nueva.
+* Pruebas nuevas: `test_ciclo_limite_refinado_contra_la_exponencial_de_matriz` y `test_ciclo_limite_sin_residuo_aceptable_no_se_refina` (`slow`, ~6 y ~4 min); las dos del SFFM, a 10⁻⁴⁰. Todas pasan (local); las demás `slow` del fichero se repitieron tras los cambios: 5 pasan.
+* Mutaciones: 3/3 en `_refina_ciclo`: e₀ con el signo cambiado (oráculo, V(60) a 5·10⁻²⁶ relativo), el ciclo con el periodo sin refinar (la prueba del periodo frente a los trozos, 2·10⁻²⁸), Newton sin actualizar T (fallo cerrado: no se refina y la prueba lo exige).
+* Regresión local (sin `slow`, `perf` ni `external`): Laplace (15 ficheros) + matriz + arquitectura, 383 «.» y salida 0; los 8 ficheros de SFFM y régimen periódico (los 7 de la tanda anterior y `fasores_no_lineales`), 232 «.» y salida 0. Suite entera y CI no ejecutadas.
+
 **Pruebas y motor (2026-11-11, vigesimoquinta tanda): L7, los cuatro huecos que dejó la vigesimocuarta.** Un cambio en el motor (`laplace_tramos._refina`, más `_Periodos.simula` y el campo `simula` de `_Bloque` en `transitorio_periodico`); el resto, pruebas.
 
 | Hueco | Qué se hizo | Oráculo independiente | Resultado (local) | Lo que queda |

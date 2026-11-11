@@ -41,7 +41,14 @@ Si un bloque rehecho cambia la secuencia de estados o el residuo |F(x*) − x*|
 pasa de 10⁻⁴⁰, no se refina y la traza lo dice. Los trozos del ciclo son los de
 la órbita periódica x* (sus instantes de cambio difieren en O(10⁻²⁵) de los del
 primer bloque del transitorio, que no se guardan); la corrección entra en
-`en_s` y `evalua`. El ciclo límite con fuentes constantes (`_Ciclo`) no se refina.
+`en_s` y `evalua`.
+
+El **ciclo límite** con fuentes constantes (`_Ciclo`, cerrado a 10⁻²⁵ en la sección
+de Poincaré) se refina desde la vigesimosexta tanda con `_refina_ciclo`: el bloque
+empieza en la mitad del primer trozo del ciclo, Newton resuelve (x*, T*) con una
+condición de fase y el resto lineal usa la monodromía (su autovalor 1 es la fase
+asintótica). Los instantes de cambio guardados son los de la órbita γ: los de la
+trayectoria real difieren en esa fase, O(10⁻²⁵), constante.
 
 Lo que **no** es:
 
@@ -646,12 +653,14 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
                    EstadoInicial("valores", valores=vals), traza, modelos=modelos)
     plan = []          # (t_ini, t_fin, estados, iniciales)
     ciclo = None
-    bloque, x_b = None, None
+    bloque, x_b, es_ciclo = None, None, False
     for i, tr in enumerate(sol.tramos):
         term = tr.terminos[0] if tr.terminos else None
         if isinstance(term, (_Ciclo, _Bloque)):
             if isinstance(term, _Bloque):
                 bloque, x_b = term, dict(tr.iniciales or {})
+            else:
+                es_ciclo = True
             if i != len(sol.tramos) - 1:
                 raise InvarianteRota("un régimen que se repite y no es el último tramo")
             inicio = _D(term.inicio)
@@ -725,6 +734,9 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
     lineal = None
     if ciclo is not None and bloque is not None and bloque.simula is not None and x_b:
         trozos, lineal = _refina(trozos, plan, ciclo, bloque, x_b, construye, traza)
+    elif ciclo is not None and es_ciclo and t_hor is None:
+        trozos, ciclo, lineal = _refina_ciclo(trozos, plan, ciclo, red, modelos, alm[0],
+                                              construye, traza)
     comprobacion = _contrasta(trozos, ciclo, traza, lineal)
     truncada = None if t_hor is None else _D(t_hor)
     if truncada is not None:
@@ -827,6 +839,159 @@ def _refina(trozos, plan, ciclo, bloque, x_b, construye, traza):
     lineal = _Lineal(tuple(e0), tuple(tuple(f) for f in J), h, tuple(trozos[i_a:]), perts,
                      refs)
     return trozos[:i_a] + nuevos, lineal
+
+
+def _refina_ciclo(trozos, plan, ciclo, red, modelos, ref, construye, traza):
+    """El ciclo límite con fuentes constantes, refinado (2026-11-11, vigesimosexta).
+
+    `transitorio_general._Poincare` cierra el ciclo cuando el estado en la sección
+    se repite a 10⁻²⁵: el periodo P y el ciclo guardado son los de la última vuelta,
+    no los del ciclo límite. Aquí, con el bloque empezando en la mitad t_m del primer
+    trozo del ciclo (dentro de un trozo: perturbar el estado no cambia los diodos):
+    Newton sobre (x, T) con F(x, T) = x (estado tras un tiempo T desde x) y la
+    condición de fase f·(x − x_m) = 0 (f, el campo al final), con las derivadas por
+    diferencias (n + 1 tramos más); el ciclo desde x* durante T*; y el resto lineal
+    del transitorio con la monodromía M (autovalor 1 en la dirección del flujo: la
+    fase asintótica; I − e^{−sT*}·M es invertible con Re s > 0). Devuelve
+    `(trozos, ciclo, lineal)`; falla cerrado como `_refina`."""
+    from dataclasses import replace
+
+    from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
+    from academic_core.domain.circuits.circuits.transitorio_general import (
+        _TerminoDe, con_diodos_orden_n,
+    )
+    i_a, P = ciclo
+    t0a, t1a, est_a, x_ta = plan[i_a]
+    refs = tuple(sorted(x_ta))
+    n = len(refs)
+
+    def sin_refinar(motivo):
+        traza.anade("VERIFY", "LAPLACE_TRAMOS", "ciclo límite sin refinar",
+                    despues=motivo,
+                    motivo="queda el cierre numérico del transitorio: el estado en la "
+                           "sección se repite a 10⁻²⁵ y lo que queda no entra")
+        return trozos, ciclo, None
+
+    if t1a is None:
+        return sin_refinar("el primer trozo del ciclo no tiene final")
+
+    def corre(x, a, dur, mas=Decimal(0)):
+        # todo a 50 cifras: `dur + mas` fuera del contexto se redondearía a 28
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            b = a + dur + mas
+        sk = con_diodos_orden_n([Tramo(red, a, b)], ref, modelos,
+                                EstadoInicial("valores", valores={r: x[i] for i, r in
+                                                                 enumerate(refs)}),
+                                Traza(), diodos_ini=dict(est_a))
+        pl = []
+        for tr in sk.tramos:
+            term = tr.terminos[0] if tr.terminos else None
+            if not isinstance(term, _TerminoDe) or not tr.iniciales:
+                return None
+            pl.append((_D(tr.t_ini), None if tr.t_fin is None else _D(tr.t_fin),
+                       dict(tr.estados), dict(tr.iniciales)))
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            return pl, [+_D(sk.estado_final[r]) for r in refs]
+
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        t_m = t0a + (t1a - t0a) / 2
+        xa = [+_D(x_ta[r]) for r in refs]
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        hasta_m = t_m - t0a
+    r = corre(xa, t0a, hasta_m)
+    if r is None:
+        return sin_refinar("no se pudo seguir hasta la mitad del primer trozo del ciclo")
+    xm = r[1]
+    base0 = corre(xm, t_m, P)
+    if base0 is None:
+        return sin_refinar("la vuelta desde la mitad del trozo no se resuelve")
+    firma = [p[2] for p in base0[0]]
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        escala = max([Decimal(1)] + [abs(v) for v in xm])
+        h = escala * Decimal("1e-25")
+        hT = P * Decimal("1e-25")
+        cambio = max(abs(base0[1][i] - xm[i]) for i in range(n)) / escala
+    xs, Ts, rs, normal, residuos = list(xm), P, base0, None, []
+    for _it in range(4):
+        F0 = rs[1]
+        cols = []
+        for j in range(n):
+            with localcontext() as ctx:
+                ctx.prec = PRECISION
+                x = list(xs)
+                x[j] += h
+            rj = corre(x, t_m, Ts)
+            if rj is None or [p[2] for p in rj[0]] != firma:
+                return sin_refinar(f"al mover {refs[j]} en {h} cambia la secuencia de estados")
+            cols.append(rj[1])
+        rT = corre(xs, t_m, Ts, hT)
+        if rT is None or [p[2] for p in rT[0]] != firma:
+            return sin_refinar("al alargar la vuelta cambia la secuencia de estados")
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            Jx = [[(cols[j][i] - F0[i]) / h for j in range(n)] for i in range(n)]
+            f = [(rT[1][i] - F0[i]) / hT for i in range(n)]
+            if normal is None:
+                normal = list(f)           # el hiperplano de fase, fijo: pasa por x_m
+            # [[Jx − I, f], [normalᵀ, 0]]·[dx; dT] = [−(F0 − x); −normal·(x − x_m)]
+            A = [[(Jx[i][j] - (1 if i == j else 0), Decimal(0)) for j in range(n)]
+                 + [(f[i], Decimal(0))] for i in range(n)]
+            A.append([(normal[j], Decimal(0)) for j in range(n)] + [(Decimal(0), Decimal(0))])
+            fase = sum((normal[i] * (xs[i] - xm[i]) for i in range(n)), Decimal(0))
+            b = ([(-(F0[i] - xs[i]), Decimal(0)) for i in range(n)]
+                 + [(-fase, Decimal(0))])
+            paso = [z[0] for z in _resuelve_c(A, b)]
+            xs = [xs[i] + paso[i] for i in range(n)]
+            Ts = Ts + paso[n]
+        rs = corre(xs, t_m, Ts)
+        if rs is None or [p[2] for p in rs[0]] != firma:
+            return sin_refinar("desde el punto refinado cambia la secuencia de estados")
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            resid = max(abs(rs[1][i] - xs[i]) for i in range(n)) / escala
+        residuos.append(resid)
+        if resid <= _TOL_PUNTO_FIJO:
+            break
+    traza.anade("VERIFY", "LAPLACE_TRAMOS", "residuos de Newton del ciclo límite",
+                despues=", ".join(f"{v:.3e}" for v in residuos))
+    if resid > _TOL_PUNTO_FIJO:
+        return sin_refinar(f"residuo del ciclo refinado {resid:.3e} > {_TOL_PUNTO_FIJO}")
+    perts, mon_cols = [], []
+    for j in range(n):
+        with localcontext() as ctx:
+            ctx.prec = PRECISION
+            x = list(xs)
+            x[j] += h
+        rj = corre(x, t_m, Ts)
+        if rj is None or [p[2] for p in rj[0]] != firma:
+            return sin_refinar(f"al mover {refs[j]} en {h} cambia la secuencia de estados")
+        perts.append(rj[0])
+        mon_cols.append(rj[1])
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        M = tuple(tuple((mon_cols[j][i] - rs[1][i]) / h for j in range(n)) for i in range(n))
+        e0 = tuple(xm[i] - xs[i] for i in range(n))
+    k0 = i_a + 1
+    nuevos = [construye(k, *p, Traza())[0] for k, p in enumerate(rs[0], start=k0)]
+    base = tuple(nuevos)
+    pert_trozos = tuple(tuple(construye(k, *p, Traza())[0] for k, p in enumerate(pl, start=k0))
+                        for pl in perts)
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        dP = Ts - P
+    traza.anade("SOLVE", "LAPLACE_TRAMOS", "ciclo límite refinado",
+                despues=f"cambio en la vuelta al cerrar {cambio:.3e}; periodo {P} → {Ts} "
+                        f"(Δ = {dP:.3e}); residuo del ciclo refinado {resid:.3e}",
+                motivo="Newton sobre (x, T) con la condición de fase y el resto lineal del "
+                       "transitorio con la monodromía (la fase asintótica incluida)")
+    partido = replace(trozos[i_a], t_fin=t_m)
+    lineal = _Lineal(e0, M, h, base, pert_trozos, refs)
+    return trozos[:i_a] + [partido] + nuevos, (k0, Ts), lineal
 
 
 def _contrasta(trozos, ciclo, traza: Traza, lineal=None) -> str:

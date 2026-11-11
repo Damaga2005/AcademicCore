@@ -49,6 +49,13 @@ Vigesimoquinta tanda (2026-11-11):
 * Un subarmónico verdadero de orden 2 (oscilador de resistencia negativa forzado
   por una cuadrada) contra `_vdp_cerrado` (exponencial de matriz a mano), a 10⁻⁴⁰;
   `perf` (~57 min de motor).
+
+Vigesimosexta tanda (2026-11-11):
+
+* `transitorio_general.COLA_SFFM` de 10⁻³⁰ a 10⁻⁵⁵: las dos pruebas del SFFM pasan
+  de 10⁻²⁸ a 10⁻⁴⁰.
+* `laplace_tramos._refina_ciclo`: el ciclo límite con fuentes constantes, contra
+  `_vdp_cerrado(forzado=False)`, a 10⁻⁴⁰ (antes 10⁻²⁴ en V(s) y 10⁻²² en v(t)).
 """
 
 from __future__ import annotations
@@ -505,7 +512,8 @@ def test_am_en_la_media_onda_contra_quad(am_periodico):
 @pytest.mark.slow
 def test_sffm_en_la_media_onda_contra_quad():
     """v_s = 5·sin(2π50t + sin 2π10t) (mdi = 1), periodo 100 ms: la fuente del oráculo
-    es la fórmula, no la serie de Bessel del motor (cola ≤ 10⁻³⁰ relativa)."""
+    es la fórmula, no la serie de Bessel del motor (cola ≤ 10⁻⁵⁵ relativa desde la
+    vigesimosexta tanda; antes 10⁻³⁰ y la prueba pedía 10⁻²⁸)."""
     wave = {"type": "sffm", "vo": q("0 V"), "va": q("5 V"), "fc": Decimal(50),
             "mdi": Decimal(1), "fs": Decimal(10)}
     tr = LT.resolver_laplace_a_tramos(_media_onda(wave), "o", {"D1": VG})
@@ -514,16 +522,16 @@ def test_sffm_en_la_media_onda_contra_quad():
     def vs(t):
         w = 2 * mp.pi
         return 5 * mp.sin(w * 50 * t + mp.sin(w * 10 * t))
-    # la serie de Bessel truncada a 10⁻³⁰·va acota lo que puede coincidir: 10⁻²⁸
+    # la serie de Bessel truncada a 10⁻⁵⁵·va: a 10⁻⁴⁰
     def v(t):
         return max(mp.mpf(0), vs(t) - mp.mpf("0.7"))
     per = mp.mpf(1) / 10
     nodos = [mp.mpf(0)] + _cruces(lambda t: vs(t) - mp.mpf("0.7"), per) + [per]
     for s in (mp.mpf(20), mp.mpc(5, 400)):
         esperado = mp.quad(lambda t: v(t) * mp.exp(-s * t), nodos) / (1 - mp.exp(-s * per))
-        assert abs(_mpc(tr.en_s(_s(s))) - esperado) < mp.mpf(10) ** -28 * abs(esperado), s
+        assert abs(_mpc(tr.en_s(_s(s))) - esperado) < mp.mpf(10) ** -40 * abs(esperado), s
     for t in ("0.0042", "0.0571", "0.3333"):
-        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - v(mp.mpf(t))) < mp.mpf(10) ** -28, t
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - v(mp.mpf(t))) < mp.mpf(10) ** -40, t
 
 
 # --------------------------------------------------------------------------- #
@@ -776,13 +784,15 @@ def _vdp_parametros():
             "A": mp.mpf(12), "T": mp.mpf("0.00325")}
 
 
-def _vdp_cerrado(t_fin, ss, x0=("0.1", "0"), paso="2e-5"):
+def _vdp_cerrado(t_fin, ss, x0=("0.1", "0"), paso="2e-5", forzado=True):
     """El oscilador forzado resuelto a mano en mpmath: en cada estado de los diodos
     y cada medio periodo de la cuadrada, x' = A·x + b con x = (v_C, i_L), así que
     x(t) = e^{A(t − t0)}·(x0 + A⁻¹b) − A⁻¹b (`mp.expm`); los cambios de los diodos
     (v = ±1,7 V) por muestreo y `findroot`; ∫ v·e^{−st} de cada trozo con
-    (A − sI)⁻¹·(e^{(A − sI)Δ} − I). Devuelve (cambios, v(t), {s: V(s) hasta t_fin})."""
+    (A − sI)⁻¹·(e^{(A − sI)Δ} − I). Devuelve (cambios, v(t), {s: V(s) hasta t_fin}).
+    Con `forzado=False`, el oscilador solo (sin la fuente ni los 100 Ω): ciclo límite."""
     p = _vdp_parametros()
+    gf = 1 / p["Rf"] if forzado else 0
     t_fin, paso = mp.mpf(t_fin), mp.mpf(paso)
     ss = [mp.mpmathify(z) for z in ss]
     acc = {z: mp.mpc(0) for z in ss}
@@ -790,9 +800,9 @@ def _vdp_cerrado(t_fin, ss, x0=("0.1", "0"), paso="2e-5"):
 
     def sistema(d, nivel):        # d: +1 D1 ON, −1 D2 ON, 0 los dos OFF
         gd = 1 / p["Rd"] if d else 0
-        A = mp.matrix([[(p["g"] - 1 / p["Rf"] - gd) / p["C"], -1 / p["C"]],
+        A = mp.matrix([[(p["g"] - gf - gd) / p["C"], -1 / p["C"]],
                        [1 / p["L"], -p["RL"] / p["L"]]])
-        b = mp.matrix([(nivel / p["Rf"] + d * p["VU"] * gd) / p["C"], 0])
+        b = mp.matrix([(nivel * gf + d * p["VU"] * gd) / p["C"], 0])
         return A, b
 
     def sale(d, v):               # > 0 mientras el estado vale
@@ -862,13 +872,14 @@ def _vs_sffm_c(t):
 def test_sffm_sobre_el_clamp_con_condensador():
     """SFFM (fc = 100 Hz, fs = 50 Hz, mdi = 0,5; periodo 20 ms) sobre el clamp con C,
     contra `_clamp_quad` con la fórmula sin(ωc·t + m·sin ωs·t) (no la serie de Bessel
-    del motor): V(s) en dos puntos y v(t) antes y después del cierre, a 10⁻²⁸ (lo que
-    deja la cola de Bessel del motor, ≤ 10⁻³⁰·va, como en la media onda)."""
+    del motor): V(s) en dos puntos, los cruces y v(t) antes y después del cierre, a
+    10⁻⁴⁰ (la cola de Bessel del motor es ≤ 10⁻⁵⁵·va desde la vigesimosexta tanda;
+    antes 10⁻³⁰ y la prueba pedía 10⁻²⁸)."""
     tr = LT.resolver_laplace_a_tramos(_clamp_rapido(SFFM_C), "n2", {"D1": VG})
     assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.02")
     ss = [mp.mpf(1000), mp.mpc(1200, 2500)]                 # e^{−120} en t_fin = 0,12
     cruces, vt, V = _clamp_quad(_vs_sffm_c, "0.12", ss, R1=100, R2=200)
-    tol = mp.mpf(10) ** -28
+    tol = mp.mpf(10) ** -40
     for z in ss:
         assert abs(_mpc(tr.en_s(_s(complex(z)))) - V[z]) < tol * abs(V[z]), z
     nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos[1:]]
@@ -953,3 +964,79 @@ def test_subarmonico_verdadero_de_orden_2_en_laplace_a_tramos():
     t0 = mp.mpf("4.5")
     assert max(abs(vt(t0 + k * T / 7 + T) - vt(t0 + k * T / 7)) for k in range(7)) > 0.1
     assert max(abs(vt(t0 + k * T / 7 + 2 * T) - vt(t0 + k * T / 7)) for k in range(7)) < tol
+
+
+# --------------------------------------------------------------------------- #
+# Vigesimosexta tanda (2026-11-11): el ciclo límite con fuentes constantes, refinado
+# --------------------------------------------------------------------------- #
+
+def _vdp_libre():
+    from tests.test_circuits_laplace_tramos import _vdp
+    return _vdp()
+
+
+VDP_MODELOS = {r: ModeloDiodo(r, "VGAMMA_RS", F(7, 10), F(5)) for r in ("D1", "D2")}
+
+
+@pytest.mark.slow
+def test_ciclo_limite_refinado_contra_la_exponencial_de_matriz():
+    """El oscilador solo (ciclo límite, P ≈ 6,5 ms) con C1 = 0,1 V: `_Poincare` cierra
+    a 10⁻²⁵ en la sección y `_refina_ciclo` halla (x*, T*) por Newton con la condición
+    de fase y suma el resto lineal con la monodromía. Contra `_vdp_cerrado(forzado=
+    False)` truncado en 2 s (e^{−120} con Re s ≥ 60): V(s), v(t) antes y hasta 1,9 s
+    después del cierre y los instantes de cambio, a 10⁻⁴⁰. Medido (s = 40, 30 + 500j,
+    200; hasta 3,9 s): V(s) ≤ 5·10⁻⁴⁸ y v(t) ≤ 1,5·10⁻⁴⁵; sin refinar, 10⁻²⁴ y 10⁻²²
+    (crecía con t: la fase). ~3 min de motor y ~3 de oráculo."""
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    tz = Traza()
+    tr = LT.resolver_laplace_a_tramos(_vdp_libre(), "x", VDP_MODELOS,
+                                      {"C1": F(1, 10), "L1": F(0)}, traza=tz)
+    assert any(p.regla == "ciclo límite refinado" for p in tz.pasos)
+    assert tr.lineal is not None and len(tr.lineal.e0) == 2
+    i_a, per = tr.ciclo
+    assert abs(per - Decimal("0.0065067811702720289407397")) < Decimal("1e-24")
+    with __import__("decimal").localcontext() as ctx:
+        ctx.prec = 60                   # (a las 28 por defecto la resta no llega)
+        assert abs(tr.trozos[-1].t_fin - tr.trozos[i_a].t_ini - per) < Decimal("1e-48")
+    ss = [mp.mpf(60), mp.mpc(60, 500), mp.mpf(200)]
+    cambios, vt, V = _vdp_cerrado("2.0", ss, forzado=False)
+    tol = mp.mpf(10) ** -40
+    for z in ss:
+        assert abs(_mpc(tr.en_s(_s(complex(z)))) - V[z]) < tol * abs(V[z]), z
+    for t in ("0.01", "0.05", "0.1", "0.2", "0.5", "1.0", "1.9"):
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < tol, t
+    t_a = mp.mpf(str(tr.trozos[i_a].t_ini))
+    nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos[1:i_a]]
+    for c in [c for c in cambios if c < t_a]:
+        assert min(abs(c - m) for m in nuestros) < tol, c
+    # los del ciclo son los de la órbita γ refinada; la trayectoria converge a γ con
+    # una fase asintótica φ = O(e₀) (en v(t) la lleva el modo neutro de la corrección,
+    # pero no en los instantes guardados): 250 vueltas después, todos los cambios del
+    # oráculo están desplazados el mismo φ, a 10⁻⁴⁰, y |φ| < 10⁻²⁵ (el primero del
+    # ciclo es la mitad de un trozo, no un cambio)
+    P = mp.mpf(str(per))
+    desplazamientos = []
+    for x in tr.trozos[i_a + 1:]:
+        t = mp.mpf(str(x.t_ini)) + 250 * P
+        cerca = [c for c in cambios if abs(c - t) < mp.mpf(10) ** -15]
+        assert len(cerca) == 1, x.t_ini
+        desplazamientos.append(cerca[0] - t)
+    assert len(desplazamientos) >= 3
+    phi = desplazamientos[0]
+    assert abs(phi) < mp.mpf(10) ** -25
+    assert max(abs(d - phi) for d in desplazamientos) < tol
+
+
+@pytest.mark.slow
+def test_ciclo_limite_sin_residuo_aceptable_no_se_refina(monkeypatch):
+    """El refinado del ciclo límite falla cerrado: con la tolerancia imposible se queda
+    el cierre a 10⁻²⁵ (lineal None, el periodo de la última vuelta) y se dice."""
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    monkeypatch.setattr(LT, "_TOL_PUNTO_FIJO", Decimal(-1))
+    tz = Traza()
+    tr = LT.resolver_laplace_a_tramos(_vdp_libre(), "x", VDP_MODELOS,
+                                      {"C1": F(1, 10), "L1": F(0)}, traza=tz)
+    assert tr.lineal is None
+    assert any(p.regla == "ciclo límite sin refinar" and "residuo" in p.despues
+               for p in tz.pasos)
+    assert tr.ciclo[1] == Decimal("0.006506781170272028940739705102086965249424653997613")

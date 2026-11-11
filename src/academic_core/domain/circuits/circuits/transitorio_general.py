@@ -88,8 +88,11 @@ class Seno:
             return 2 * decimal_pi(make_context()) * self.freq
 
 
-#: cota de la cola de la serie de Bessel del SFFM, relativa a `va`
-COLA_SFFM = Decimal("1e-30")
+#: cota de la cola de la serie de Bessel del SFFM, relativa a `va`. (2026-11-11,
+#: vigesimosexta tanda) de 10⁻³⁰ a 10⁻⁵⁵, por debajo de las 50 cifras de trabajo:
+#: la cola dejaba V(s) y v(t) del SFFM en ~10⁻²⁸ (más términos: con m = 1, N pasa
+#: de 25 a 39)
+COLA_SFFM = Decimal("1e-55")
 
 
 def _spec_de(c) -> dict:

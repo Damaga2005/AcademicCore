@@ -403,7 +403,11 @@ def test_ciclo_limite_factor_geometrico_contra_rk4_propio():
     with __import__("decimal").localcontext() as ctx:
         ctx.prec = 60                       # (a 28 cifras, t ya no caería en el mismo punto)
         t3, t0 = t_a + per * Decimal("3.25"), t_a + per * Decimal("0.25")
-    assert abs(tr.evalua(t3) - tr.evalua(t0)) < Decimal("1e-30")
+    # (2026-11-11) antes < 10⁻³⁰: el ciclo sin refinar era periódico exacto, un
+    # artefacto del cierre a 10⁻²⁵; refinado, v(t) lleva el resto del transitorio
+    # (≈ 10⁻²⁵, que decae), así que se repite a ese nivel y no a 10⁻³⁰. El contraste a
+    # 50 cifras está en `test_circuits_laplace_tramos_ondas`
+    assert abs(tr.evalua(t3) - tr.evalua(t0)) < Decimal("1e-20")
     with pytest.raises(EntradaInvalida, match="Re s > 0"):
         tr.en_s(Decimal(0))
 

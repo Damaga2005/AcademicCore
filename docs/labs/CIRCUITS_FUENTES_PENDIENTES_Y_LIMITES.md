@@ -150,8 +150,9 @@ Notas:
   ciclo (`TOL_REPITE` = 10⁻²⁵). Desde la vigesimoquinta, `laplace_tramos` refina ese
   régimen (punto fijo por Newton y resto lineal del transitorio): ~10⁻⁵⁰. También
   `am` y `sffm` con un condensador, `pwl` con `r` cortado a mitad de periodo y un
-  subarmónico verdadero de orden 2. Sigue fuera: el ciclo límite con fuentes
-  constantes, que se cierra a 10⁻²⁵ y no se refina.
+  subarmónico verdadero de orden 2. Desde la vigesimosexta, también el ciclo límite
+  con fuentes constantes se refina (Newton sobre estado y periodo con condición de
+  fase) y la cola de Bessel del SFFM baja a 10⁻⁵⁵·va (el SFFM, a 10⁻⁴⁰).
 - **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
   de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
   histórico.
