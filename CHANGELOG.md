@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimosexta tanda (L7, ciclo límite refinado, cola de Bessel del SFFM a 10⁻⁵⁵ y el SFFM lento con C)
+
+- Motor: `laplace_tramos._refina_ciclo` refina el ciclo límite con fuentes constantes (cerrado a 10⁻²⁵ en la sección de Poincaré): Newton sobre (x, T) con condición de fase desde la mitad de un trozo y resto lineal con la monodromía. Contra la exponencial de matriz: V(s) ≤ 5·10⁻⁴⁸ y v(t) ≤ 1,5·10⁻⁴⁵ hasta 3,9 s (antes 10⁻²⁴ y 10⁻²²). Los instantes de cambio guardados del ciclo son los de la órbita, con una fase asintótica O(10⁻²⁵) respecto a los reales.
+- Motor: `transitorio_general.COLA_SFFM` de 10⁻³⁰ a 10⁻⁵⁵; las dos pruebas del SFFM pasan de 10⁻²⁸ a 10⁻⁴⁰.
+- El SFFM de fs = 10 Hz y mdi = 1 sobre el clamp con C, sin cortarlo: 4674 s; contra `_clamp_quad`, V(s) a 1,5–1,9·10⁻⁵⁰ y v(t) ≤ 1,4·10⁻⁴⁸. Prueba `perf` nueva: pasa (4550 s).
+- Defectos en lo nuevo, corregidos: sumas de tiempos fuera del contexto de 50 cifras en `_refina_ciclo` (Newton lineal en vez de cuadrático); en la prueba, una resta a 28 cifras y una igualdad exacta. Ajustada `test_ciclo_limite_factor_geometrico_contra_rk4_propio`: su cota de periodicidad tras el cierre (10⁻³⁰) era un artefacto del ciclo sin refinar; ahora 10⁻²⁰.
+- Pruebas (local): las nuevas y las `slow` del fichero repetidas, todas pasan; mutaciones del refinado del ciclo 3/3. Regresión sin `slow`/`perf`/`external`: Laplace + matriz + arquitectura, 383 «.» y salida 0; los 8 ficheros de SFFM y régimen periódico, 232 «.» y salida 0. Suite entera y CI no ejecutadas.
+
 ## 2026-11-11 - Circuitos CI-2: vigesimoquinta tanda (L7, régimen periódico refinado, AM/SFFM con C, PWL cortado y subarmónico verdadero)
 
 - Motor: `laplace_tramos._refina` refina el régimen periódico, que `transitorio_periodico` cerraba a 10⁻²⁵: punto fijo x* del mapa del bloque (Newton, jacobiana por diferencias, n + 1 bloques más) y resto lineal del transitorio en `en_s`/`evalua` (`_Lineal`), incluido en la cuadratura interna. Falla cerrado (no refina y lo dice) si cambia la secuencia de estados o si |F(x*) − x*| > 10⁻⁴⁰. `_Bloque` gana `simula` y `_Periodos` el método `simula`. Con el PWL periódico: V(150) de 10⁻³⁶ a 2·10⁻⁵⁰ y v(t) tras el cierre de 1,4·10⁻²⁶ a ≤ 6·10⁻⁵⁰.

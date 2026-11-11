@@ -56,6 +56,8 @@ Vigesimosexta tanda (2026-11-11):
   de 10⁻²⁸ a 10⁻⁴⁰.
 * `laplace_tramos._refina_ciclo`: el ciclo límite con fuentes constantes, contra
   `_vdp_cerrado(forzado=False)`, a 10⁻⁴⁰ (antes 10⁻²⁴ en V(s) y 10⁻²² en v(t)).
+* El SFFM de fs = 10 Hz y mdi = 1 sobre el clamp con C, sin cortarlo: `perf`
+  (~78 min), a 10⁻⁴⁰ contra `_clamp_quad`.
 """
 
 from __future__ import annotations
@@ -1040,3 +1042,35 @@ def test_ciclo_limite_sin_residuo_aceptable_no_se_refina(monkeypatch):
     assert any(p.regla == "ciclo límite sin refinar" and "residuo" in p.despues
                for p in tz.pasos)
     assert tr.ciclo[1] == Decimal("0.006506781170272028940739705102086965249424653997613")
+
+
+@pytest.mark.perf
+def test_sffm_lento_sobre_el_clamp_con_condensador():
+    """Lenta (~78 min medidos de motor, una pasada: 74 senoides de Bessel con la cola a
+    10⁻⁵⁵). El SFFM de la media onda (fc = 50 Hz, fs = 10 Hz, mdi = 1, periodo
+    100 ms) sobre el clamp con C, que antes no se esperó a terminar. Contra
+    `_clamp_quad` hasta 0,35 s: V(s), cruces y v(t) antes y después del cierre (0,2 s)
+    a 10⁻⁴⁰. Medido: V(1000) 1,5·10⁻⁵⁰, V(1200 + 2500j) 1,9·10⁻⁵⁰, V(300) 3,5·10⁻⁴⁶ (el
+    truncado del oráculo, e^{−105}); v(t) ≤ 1,4·10⁻⁴⁸; cruces 1,5·10⁻⁵¹."""
+    wave = {"type": "sffm", "vo": q("0 V"), "va": q("5 V"), "fc": Decimal(50),
+            "mdi": Decimal(1), "fs": Decimal(10)}
+    tr = LT.resolver_laplace_a_tramos(_clamp_rapido(wave), "n2", {"D1": VG})
+    assert tr.ciclo is not None and tr.ciclo[1] == Decimal("0.1")
+    assert tr.lineal is not None
+
+    def vs(t):
+        w = 2 * mp.pi
+        return 5 * mp.sin(w * 50 * t + mp.sin(w * 10 * t))
+    ss = [mp.mpf(1000), mp.mpc(1200, 2500), mp.mpf(300)]
+    cruces, vt, V = _clamp_quad(vs, "0.35", ss, R1=100, R2=200)
+    tol = mp.mpf(10) ** -40
+    for z in ss:
+        assert abs(_mpc(tr.en_s(_s(complex(z)))) - V[z]) < tol * abs(V[z]), z
+    t_a = mp.mpf(str(tr.trozos[tr.ciclo[0]].t_ini))
+    nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos]
+    previos = [c for c in cruces if c < t_a]
+    assert len(previos) >= 8
+    for c in previos:
+        assert min(abs(c - m) for m in nuestros) < tol, c
+    for t in ("0.0003", "0.0071", "0.0331", "0.0777", "0.1111", "0.2345", "0.3141"):
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < tol, t
