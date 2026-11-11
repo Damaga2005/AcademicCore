@@ -176,7 +176,10 @@ def _antitransforma(x: LC.Racional, traza: Traza, que: str) -> tuple:
     if x.cero:
         return (), True, "0", ()
     try:
-        terminos = tuple(L.fracciones_parciales(x.num, x.den, traza)[0])
+        # sin impulsos ni suma sobre raíces: aquí lo que no sale con raíces en
+        # forma cerrada va al camino numérico de abajo (una resolución por trozo)
+        terminos = tuple(L.fracciones_parciales(x.num, x.den, traza, impulsos=False,
+                                                raices=False)[0])
     except EntradaInvalida as exc_exacto:
         from academic_core.domain.circuits.circuits.laplace_numerico import (
             antitransformada_numerica,

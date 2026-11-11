@@ -5,11 +5,14 @@ Polinomios con coeficientes `Fraction` exactos (tuplas de mayor a menor
 grado), nunca Decimal ni float: las raíces racionales salen por divisores
 del término independiente, los residuos por cover-up y derivadas, y las
 cuadráticas (todas, repetidas o no, de raíces complejas o reales irracionales;
-desde el 2026-11-08) por Taylor exacto en Q(√d). Lo que no sale exacto (un
-factor de grado ≥ 3 sin raíces racionales ni factores cuadráticos racionales)
-se rehúsa con motivo, no se aproxima en silencio. La impropia más allá de δ se
-rehúsa por defecto; con `impulsos=True` (2026-11-10, lo usa `resolver_laplace`)
-el cociente exacto da los impulsos `δ^(k)(t)` exactos.
+desde el 2026-11-08) por Taylor exacto en Q(√d). Un factor de grado ≥ 3 sin
+raíces racionales ni factores cuadráticos racionales va, desde el 2026-11-11,
+como **suma exacta sobre sus raíces** (`laplace_raices`: la fórmula es exacta,
+la evaluación en un t usa las raíces numéricas certificadas); con
+`raices=False` se rehúsa con motivo, como antes. La impropia más allá de δ da
+los impulsos `δ^(k)(t)` exactos del cociente (2026-11-10; por defecto desde el
+2026-11-11, con `impulsos=False` se rehúsa). Los coeficientes pueden llevar π
+e irracionales algebraicos exactos (`laplace_raices.PI`, `raiz_real`).
 
 Verificación: recombinar en puntos sembrados (igualdad exacta), teoremas de
 valor inicial/final (el final exige polos estables por Routh certificado)
@@ -327,19 +330,19 @@ def _parte_en_cuadraticas(q: Poli) -> tuple[list[Poli], list[Poli]]:
     return [], [q]
 
 
-def factoriza_completa(den: Poli):
-    """`den = lc·Π (s − r)^m · Π q^m` con `r` racionales y `q` cuadráticas
-    racionales sin raíces racionales (complejas, o reales irracionales), **todas**.
+def factoriza_total(den: Poli):
+    """`den = lc·Π (s − r)^m · Π q^m · Π P^m`: raíces racionales, cuadráticas
+    racionales y **lo demás** (`P` libre de cuadrados, de grado ≥ 3, sin raíces
+    racionales ni factores cuadráticos racionales que se hayan podido separar).
 
-    Exacto: libre de cuadrados por Yun, raíces racionales por divisores o Sturm,
-    cuadráticas separadas por un candidato redondeado y comprobado dividiendo.
-    Devuelve ([(r, m)], [((a, b, c), m)]). Un factor de grado ≥ 3 sin raíces
-    racionales que no se separa en cuadráticas no tiene forma cerrada aquí: se
-    rehúsa (motivo + alternativa numérica, L9).
+    Devuelve ([(r, m)], [((a, b, c), m)], [(P, m)]). Nada se rehúsa: lo que no
+    tiene raíces con forma cerrada va a la suma sobre raíces
+    (`laplace_raices`, 2026-11-11).
     """
     den = _limpia([Fraction(c) for c in den])
     lineales: list[tuple[Fraction, int]] = []
     cuads: list[tuple[Poli, int]] = []
+    otros: list[tuple[Poli, int]] = []
     for q, m in _yun(den):
         raices, resto = _quita_racionales(q)
         lineales += [(r, m) for r in raices]
@@ -348,14 +351,30 @@ def factoriza_completa(den: Poli):
         if _grado(resto) == 1:  # pragma: no cover - una lineal racional sale arriba
             raise EntradaInvalida("lineal residual sin raíz: degenerado")
         sep, sin = _parte_en_cuadraticas(resto)
-        if sin:
-            g = _grado(sin[0])
-            raise EntradaInvalida(
-                f"factor de grado {g} sin raíces racionales ni factores "
-                f"cuadráticos racionales: no factoriza exacto (alternativa: "
-                f"raíces numéricas de control/poly)")
         cuads += [(tuple(c), m) for c in sep]
+        otros += [(tuple(c / p[0] for c in p), m) for p in sin]
     lineales.sort(key=lambda rm: (rm[0] != 0, rm[0]))  # el orden de antes: 0 y luego creciente
+    return lineales, cuads, otros
+
+
+def factoriza_completa(den: Poli):
+    """`den = lc·Π (s − r)^m · Π q^m` con `r` racionales y `q` cuadráticas
+    racionales sin raíces racionales (complejas, o reales irracionales), **todas**.
+
+    Exacto: libre de cuadrados por Yun, raíces racionales por divisores o Sturm,
+    cuadráticas separadas por un candidato redondeado y comprobado dividiendo.
+    Devuelve ([(r, m)], [((a, b, c), m)]). Un factor de grado ≥ 3 sin raíces
+    racionales que no se separa en cuadráticas no cabe en esta forma: aquí se
+    rehúsa (lo dan `factoriza_total` y, en la antitransformada, la suma sobre
+    raíces de `fracciones_parciales`).
+    """
+    lineales, cuads, otros = factoriza_total(den)
+    if otros:
+        g = _grado(otros[0][0])
+        raise EntradaInvalida(
+            f"factor de grado {g} sin raíces racionales ni factores "
+            f"cuadráticos racionales: no factoriza exacto (alternativa: "
+            f"raíces numéricas de control/poly)")
     return lineales, cuads
 
 
@@ -478,8 +497,9 @@ def _bloque_cuadratico(resto: Poli, den: Poli, cuad: Poli, m: int) -> list:
 class Termino:
     """Un sumando de la antitransformada, evaluable en Decimal."""
 
-    kind: str       # "exp" | "t_exp" | "sen_cos" | "modo" | "delta" | "delta_n"
-    params: tuple   # Fractions según kind ("delta_n": (peso, orden ≥ 1))
+    kind: str       # "exp" | "t_exp" | "sen_cos" | "modo" | "delta" | "delta_n" | "raices"
+    params: tuple   # Fractions según kind ("delta_n": (peso, orden ≥ 1));
+                    # "raices": (laplace_raices.BloqueRaices,)
     formula: str = ""
 
     # "modo" (kc, ks, σ, w2, p): t^p·e^{σt}·(kc·C(ωt) + ks·S(ωt)/ω) con
@@ -491,6 +511,17 @@ class Termino:
         `Σ Re(c·t^m·e^{p·t})` (para t ≥ 0). La δ y sus derivadas no tienen modos."""
         from academic_core.domain.circuits.circuits.contrato import con_precision
         out = []
+        if self.kind == "raices":
+            from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+            from academic_core.domain.circuits.circuits.laplace_raices import GUARDA_MAXIMA
+            bloque = self.params[0]
+            modos = bloque.modos()
+            if bloque.guarda > GUARDA_MAXIMA:
+                raise InvarianteRota(
+                    f"raíces casi múltiples: los modos se cancelan en {bloque.guarda} "
+                    f"cifras y a 50 no bastan para sumarlos; `evalua` sí las lleva")
+            with con_precision():
+                return [((+cr, +ci), (+pr, +pi), m) for (cr, ci), (pr, pi), m in modos]
         with con_precision():
             d = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
             z = Decimal(0)
@@ -529,6 +560,8 @@ class Termino:
             d = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
             if self.kind in ("delta", "delta_n"):
                 return Decimal(0)  # δ y sus derivadas solo pesan en t = 0
+            if self.kind == "raices":
+                return +self.params[0].evalua(td)
             if self.kind == "exp":
                 k, a = self.params
                 return d(k) * (-d(a) * td).exp()
@@ -558,19 +591,35 @@ class Termino:
 
 
 def fracciones_parciales(num: Poli, den: Poli, traza=None,
-                         impulsos: bool = False) -> tuple[list, Poli]:
+                         impulsos: bool = True,
+                         raices: bool = True) -> tuple[list, Poli]:
     """Descompone N/D en términos + resto polinómico (δ si es constante).
 
     Cada residuo por cover-up o derivadas, cada cuadrática por coeficientes
     indeterminados. Devuelve ([Termino], resto).
 
-    Una impropia con cociente de grado ≥ 1 se rehúsa salvo con `impulsos=True`
-    (2026-11-10, decimosexta tanda): entonces el cociente exacto `Σ q_k·s^k` da
-    `q_0·δ(t)` (término `delta`, como siempre) y `q_k·δ^(k)(t)` para k ≥ 1
-    (términos `delta_n`, parámetros `(q_k, k)`). Son distribuciones con soporte
-    en t = 0: valen 0 en t > 0 y `evalua` no las suma. Es opcional porque otros
-    llamadores cuentan con el rechazo.
+    Desde el 2026-11-11 **no rehúsa ninguna N/D con D ≠ 0** (por defecto):
+
+    * una impropia con cociente de grado ≥ 1 da `q_0·δ(t)` (término `delta`) y
+      `q_k·δ^(k)(t)` para k ≥ 1 (términos `delta_n`, parámetros `(q_k, k)`), del
+      cociente exacto `Σ q_k·s^k`. Son distribuciones con soporte en t = 0:
+      valen 0 en t > 0 y `evalua` no las suma. Con `impulsos=False` se rehúsa,
+      como antes (lo piden los llamadores que cuentan con el rechazo);
+    * un factor de grado ≥ 3 sin raíces racionales ni factores cuadráticos
+      racionales da un término `raices`: la suma exacta sobre sus raíces
+      (`laplace_raices.BloqueRaices`: fórmula exacta, evaluación numérica con las
+      raíces a dos precisiones). Con `raices=False` se rehúsa, como antes;
+    * coeficientes con constantes exactas no racionales (`laplace_raices.PI`,
+      `raiz_real`, …: la ω = 100π que no es un `Fraction`) van enteros por
+      `laplace_raices.inversa_por_raices` (sin factorizar).
     """
+    from academic_core.domain.circuits.circuits import laplace_raices as LR
+    if any(LR.es_constante(c) for c in tuple(num) + tuple(den)):
+        if not (impulsos and raices):
+            raise EntradaInvalida(
+                "con constantes exactas no racionales la descomposición va por la "
+                "suma sobre raíces: no admite impulsos=False ni raices=False")
+        return LR.inversa_por_raices(num, den, traza)
     num = _limpia([Fraction(c) for c in num])
     den = _limpia([Fraction(c) for c in den])
     if den == (Fraction(0),):
@@ -601,7 +650,9 @@ def fracciones_parciales(num: Poli, den: Poli, traza=None,
     resto = resto if any(resto) else (Fraction(0),)
     if resto == (Fraction(0),):
         return terminos, resto
-    lineales, cuads = factoriza_completa(den)
+    lineales, cuads, otros = factoriza_total(den)
+    if otros and not raices:
+        factoriza_completa(den)             # rehúsa con el motivo de siempre
     for (r, m) in lineales:
         # M = D/(s−r)^m por deflación repetida del denominador
         base = den
@@ -653,6 +704,16 @@ def fracciones_parciales(num: Poli, den: Poli, traza=None,
                         + (f"^{m}" if m > 1 else "") + f", raíces {raices}",
                         despues=f"σ = {-b / (2 * a)}, ω² = {c / a - (b / (2 * a)) ** 2}",
                         motivo="Taylor exacto en Q(√d) en la raíz y su conjugada")
+    for pol, m in otros:
+        bloque = LR.bloque_raices(resto, den, pol, m)
+        terminos.append(Termino("raices", (bloque,), bloque.formula))
+        if traza is not None:
+            traza.anade("SOLVE", "LAPLACE",
+                        f"factor de grado {_grado(pol)} sin raíces racionales ni "
+                        f"cuadráticas racionales" + (f", multiplicidad {m}" if m > 1 else ""),
+                        despues=bloque.formula,
+                        motivo="suma exacta sobre sus raíces: coeficientes de Laurent "
+                               "en Q[r]/(P), comprobados por la identidad de la traza")
     return terminos, resto
 
 
@@ -770,6 +831,6 @@ TABLA = (
 
 
 __all__ = ["divide", "deriva", "evalua", "factoriza", "factoriza_completa",
-           "fracciones_parciales",
+           "factoriza_total", "fracciones_parciales",
            "grado", "limpia", "mcd", "multiplica", "resta", "suma",
            "valor_final", "valor_inicial", "Poli", "Termino", "TABLA"]

@@ -137,10 +137,13 @@ def test_cuadraticas_escondidas_en_un_cuartico_y_cubico_irreducible():
     monico = lambda c: tuple(x / c[0] for x in c)
     assert lin == [(F(3), 1)]
     assert sorted(monico(c) for c, _ in cuads) == sorted([P(1, 0, 1), monico(P(2, 1, 5))])
+    # desde el 2026-11-11 esto va por la suma sobre raíces
+    # (tests/test_circuits_laplace_raices.py); el rechazo queda con `raices=False`
     with pytest.raises(EntradaInvalida, match="grado 3"):
-        L.fracciones_parciales(P(1), P(1, 0, 1, 1))
+        L.fracciones_parciales(P(1), P(1, 0, 1, 1), raices=False)
     with pytest.raises(EntradaInvalida, match="grado 4"):     # s⁴ + 3s² + 1: irreducible
-        L.fracciones_parciales(P(1), P(1, 0, 3, 0, 1))
+        L.fracciones_parciales(P(1), P(1, 0, 3, 0, 1), raices=False)
+    assert [t.kind for t in L.fracciones_parciales(P(1), P(1, 0, 3, 0, 1))[0]] == ["raices"]
 
 
 def test_factoriza_antigua_sigue_igual_y_rehusa_lo_que_no_cabe():

@@ -79,7 +79,7 @@ def modos(resp) -> list:
                 kc, ks, sig, w2 = (_D(v) for v in term.params)
                 w = w2.sqrt()
                 out.append((sig, w, 0, (kc * kc + ks * ks / w2).sqrt()))
-            elif k == "modo":
+            elif k in ("modo", "raices"):
                 for (cr, ci), (pr, pi), m in term.modos_complejos():
                     if pi == 0:
                         out.append((pr, Decimal(0), m, cr))
@@ -146,7 +146,7 @@ def deriva(resp, t) -> Decimal:
                 kk, a, pot = _D(kk), _D(a), int(pot)
                 total += kk * (-a * tau).exp() * (
                     pot * _pot(tau, pot - 1) - a * _pot(tau, pot))
-            elif k == "modo":
+            elif k in ("modo", "raices"):
                 for (cr, ci), (pr, pi), m in term.modos_complejos():
                     if tau < 0:
                         continue
@@ -361,7 +361,7 @@ def _modos_complejos(resp) -> list:
                 kc, ks, sig, w2 = (_D(v) for v in term.params)
                 w = w2.sqrt()
                 out.append(((kc, -ks / w), (sig, w), 0, True))
-            elif k == "modo":
+            elif k in ("modo", "raices"):
                 for c, p, m in term.modos_complejos():
                     out.append((c, p, m, True))
             else:  # pragma: no cover - tipos de `laplace.Termino`

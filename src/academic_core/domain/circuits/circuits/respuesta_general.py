@@ -168,11 +168,12 @@ def calc_excitacion_general(num, den, excitacion, tiempos):
         if clave in unidades:
             continue
         if tipo == "escalon":
-            terminos, _ = fracciones_parciales(N, _mul_s(Dn, 1))
+            terminos, _ = fracciones_parciales(N, _mul_s(Dn, 1), impulsos=False, raices=False)
         elif tipo == "rampa":
-            terminos, _ = fracciones_parciales(N, _mul_s(Dn, 2))
+            terminos, _ = fracciones_parciales(N, _mul_s(Dn, 2), impulsos=False, raices=False)
         else:
-            terminos, _ = fracciones_parciales(N, _mul(Dn, (Fraction(1), a)))
+            terminos, _ = fracciones_parciales(N, _mul(Dn, (Fraction(1), a)),
+                                              impulsos=False, raices=False)
         unidades[clave] = terminos
         tr.anade("laplace", {"escalon": "L⁻¹{H(s)/s}", "rampa": "L⁻¹{H(s)/s²}",
                              "exp": f"L⁻¹{{H(s)/(s+{a})}}"}[tipo],
@@ -230,7 +231,7 @@ def _gauss5(f, a: Decimal, b: Decimal, paneles: int) -> Decimal:
 
 
 def _convolucion(N, Dn, base, ts, ys):
-    terminos_h, _ = fracciones_parciales(N, Dn)
+    terminos_h, _ = fracciones_parciales(N, Dn, impulsos=False, raices=False)
     k = _dec(_delta(terminos_h))
     peor = Decimal(0)
     for t_f, y_ref in zip(ts, ys):
