@@ -24,12 +24,13 @@ parciales del motor):
 * la exponencial de la matriz de estado, escrita a mano, de una escalera RC.
 
 No cubre (y no se afirma): otras trascendentes que π (e, ln 2: no tienen
-símbolo); un `m` de `raiz_real` reducible que no llegue a dar un divisor de cero
-ni un cero numérico (el resultado seguiría siendo correcto para la raíz elegida
-solo si el motor no ha dividido por un elemento nulo: eso es lo que vigila el
-fallo cerrado, y se prueba en dos casos, no en todos); grados > 12 (uno de grado
-8 y uno de 12 probados); `transitorio_orden_n` y `respuesta_general`, que siguen
-llamando con `raices=False` (el primero va al camino numérico, la segunda rehúsa).
+símbolo); `transitorio_orden_n` y `respuesta_general`, que siguen llamando con
+`raices=False` (el primero va al camino numérico, la segunda rehúsa).
+
+Desde la vigesimosegunda tanda, la irreducibilidad del polinomio de
+`raiz_real` (y la independencia de varias constantes combinadas), la cota
+demostrada de `evalua` y los grados de 16 a 20 se prueban en
+`test_circuits_laplace_certifica.py`.
 """
 
 from __future__ import annotations
@@ -452,12 +453,14 @@ def test_cubica_con_coeficientes_irracionales_contra_la_edo():
 # Fallo cerrado
 # --------------------------------------------------------------------------- #
 def test_constantes_dependientes_fallan_cerrado():
+    # desde la vigesimosegunda tanda se demuestra (laplace_certifica): x² − 8 es
+    # irreducible sobre ℚ pero el compuesto ℚ(√2, √8) tiene grado 2, no 4
     r2, r8 = LR.raiz_cuadrada(2), LR.raiz_cuadrada(8)
-    with pytest.raises(EntradaInvalida, match="independientes"):
-        _ = (r8 - 2 * r2) == 0                       # exacto ≠ 0, numéricamente 0
-    r4 = LR.raiz_cuadrada(4)                         # x² − 4 no es irreducible
-    with pytest.raises(EntradaInvalida, match="independientes|irreducible"):
-        _ = 1 / (r4 - 2)
+    with pytest.raises(EntradaInvalida, match="no son independientes"):
+        _ = (r8 - 2 * r2) == 0
+    # x² − 4 no es irreducible: se rehúsa al crear, con el factor
+    with pytest.raises(EntradaInvalida, match="no es irreducible.*x − 2"):
+        LR.raiz_cuadrada(4)
 
 
 def test_raiz_real_que_no_existe_o_mal_dada_se_rehusa():
@@ -485,8 +488,8 @@ def test_float_y_opciones_incompatibles_con_constantes():
 
 
 def test_raiz_doble_del_polinomio_dado_se_rehusa():
-    # (x² − 2)²: Newton llega a √2 pero no hay cambio de signo (raíz doble)
-    with pytest.raises(EntradaInvalida, match="cambio de signo|no converge"):
+    # (x² − 2)²: no es irreducible (ni libre de cuadrados); se rehúsa al crear
+    with pytest.raises(EntradaInvalida, match="no es irreducible.*x\\^2 − 2"):
         LR.raiz_real((1, 0, -4, 0, 4), Decimal("1.4"))
 
 

@@ -31,7 +31,10 @@ Lo que es exacto y lo que no:
   relativo; la precisión se dobla desde 70 cifras hasta que salen); además los
   modos guardados tienen que dar `x^{(k)}(0⁺) = h_k` para todo k < grado, con
   los `h_k` exactos. Con eso, `evalua` da el valor a la precisión del motor
-  (50 cifras), igual que un `e^{−t}` exacto se evalúa en decimales. Con raíces
+  (50 cifras), igual que un `e^{−t}` exacto se evalúa en decimales; con `P` y
+  los `c_j` racionales, `cota_error(t)` da una **cota demostrada** del error
+  (encierro por aritmética de bolas con discos de Smith exactos,
+  `laplace_certifica`; con π o algebraicos en los coeficientes, None). Con raíces
   casi múltiples los coeficientes se inflan y se cancelan: se miden las cifras
   que se pierden (`guarda`: el mayor |c| frente a la escala natural del bloque,
   `max |x^{(k)}(0⁺)|`), los modos se guardan con esas cifras de más y `evalua`
@@ -58,25 +61,31 @@ cuerpo de característica 0) y la suma sobre raíces de cada factor.
 
 Límites, dichos aquí y no descubiertos después:
 
-* `raiz_real` no comprueba que `m` sea irreducible sobre el cuerpo de abajo.
-  Si no lo es (√2 junto a √8, o un `m` con factores), el cociente no es un
-  cuerpo: se **falla cerrado** al invertir un divisor de cero o al ver un
-  elemento exacto ≠ 0 que numéricamente vale 0 (60 cifras; umbral 10⁻⁴⁵ de la
-  suma de módulos). Esa segunda señal es una heurística: un elemento legítimo
-  tan pequeño también se rehusaría.
+* `raiz_real` exige `m` con coeficientes **racionales** y **demuestra** que es
+  irreducible sobre ℚ al crear la constante (`laplace_certifica.irreducible_q`);
+  al combinar constantes de extensiones distintas demuestra que el compuesto
+  tiene grado Π gr m (`compuesto_irreducible`), y si no (√2 junto a √8) se
+  rehúsa. Con eso `K[x]/(m)` es un cuerpo y la igualdad es exacta (antes era
+  una heurística numérica con umbral 10⁻⁴⁵, que se ha quitado). Topes: grado
+  del compuesto ≤ 32 y 200 000 subconjuntos de raíces; por encima, o con `m`
+  de coeficientes no racionales, se rehúsa (no demostrable, no «falso»).
 * la raíz de `m` es aquella a la que converge Newton desde `cerca`, y se
   certifica solo que hay un cambio de signo de `m` a ±10⁻ᵖ de ella.
 * otras trascendentes (e, ln 2) no tienen símbolo: no entran exactas.
-* una raíz real con parte imaginaria numérica < 10⁻⁴⁵ se toma por real.
+* `modos`/`evalua` toman por real una raíz con parte imaginaria numérica
+  < 10⁻⁴⁵; `cota_error` no se fía de eso (decide real o par conjugado por los
+  discos exactos), así que el error de una clasificación equivocada queda
+  cubierto por la cota (que acota el error real, venga de donde venga).
 """
 
 from __future__ import annotations
 
 import itertools
-from decimal import Decimal, localcontext
+from decimal import ROUND_CEILING, Context, Decimal, getcontext, localcontext
 from fractions import Fraction
 from math import factorial
 
+from academic_core.domain.circuits.circuits import laplace_certifica as _cert
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 
@@ -96,8 +105,8 @@ _PREC_INICIAL = 70
 _PREC_TOPE = 2240
 #: una parte imaginaria por debajo de esto (relativo) es de una raíz real
 _TOL_REAL = Decimal("1e-45")
-#: un elemento exacto ≠ 0 que numéricamente queda por debajo: constantes dependientes
-_TOL_DEPENDE = Decimal("1e-45")
+#: conjuntos de extensiones (por `orden`) cuyo compuesto tiene grado completo
+_COMPUESTOS_OK: set = set()
 
 
 # --------------------------------------------------------------------------- #
@@ -294,8 +303,24 @@ class _Extension:
             raise EntradaInvalida("el polinomio de un irracional es de grado ≥ 2")
         if any(isinstance(c, RacPi) for c in m):
             raise EntradaInvalida("π va por encima de los algebraicos: m sin π")
+        if not all(_es_racional(c) for c in m):
+            raise EntradaInvalida(
+                f"{nombre}: m con coeficientes no racionales no entra: su "
+                f"irreducibilidad no se demuestra (solo sobre ℚ)")
         self.m = p_monico(m)
+        try:
+            irred, factor = _cert.irreducible_q(self.m)
+        except _cert.NoDemostrable as e:
+            raise EntradaInvalida(
+                f"{nombre}: no se demuestra que {_poli_txt(self.m, 'x')} sea "
+                f"irreducible sobre ℚ ({e}); no entra") from None
+        if not irred:
+            raise EntradaInvalida(
+                f"{nombre}: {_poli_txt(self.m, 'x')} no es irreducible sobre ℚ: "
+                f"tiene el factor {_poli_txt(factor, 'x')}")
         self.orden = next(self._cuenta)
+        #: extensiones con las que se ha combinado (su compuesto está demostrado)
+        self.base: frozenset = frozenset()
         if isinstance(cerca, float):
             raise EntradaInvalida("`cerca` como float no entra: Decimal o Fraction")
         self.cerca = cerca if isinstance(cerca, Decimal) else valor_numerico(cerca, 40)
@@ -345,6 +370,32 @@ class _Extension:
         return x
 
 
+def _une(nueva: _Extension, vieja: _Extension) -> None:
+    """Antes de meter un elemento de `vieja` como coeficiente de `nueva`:
+    demuestra que el compuesto de todas las extensiones que quedan juntas tiene
+    grado Π gr m (= cada m es irreducible sobre el cuerpo de las otras), por el
+    polinomio de un elemento primitivo y su irreducibilidad sobre ℚ."""
+    if vieja in nueva.base:
+        return
+    juntas = {nueva, vieja} | nueva.base | vieja.base
+    clave = frozenset(e.orden for e in juntas)
+    if clave not in _COMPUESTOS_OK:
+        orden = sorted(juntas, key=lambda e: e.orden)
+        nombres = ", ".join(e.nombre for e in orden)
+        try:
+            irred, _f = _cert.compuesto_irreducible([e.m for e in orden])
+        except _cert.NoDemostrable as e:
+            raise EntradaInvalida(
+                f"no se demuestra que las constantes {nombres} sean independientes "
+                f"({e}); no se combinan") from None
+        if not irred:
+            raise EntradaInvalida(
+                f"las constantes {nombres} no son independientes (p. ej. √2 junto a "
+                f"√8): el compuesto no tiene grado Π gr m")
+        _COMPUESTOS_OK.add(clave)
+    nueva.base = frozenset(juntas - {nueva})
+
+
 class Alg:
     """Elemento de `K(α) = K[x]/(m)`: un polinomio en `α` de grado < gr m.
 
@@ -369,7 +420,9 @@ class Alg:
             if o.ext is self.ext:
                 return self, o
             if o.ext.orden < self.ext.orden:
+                _une(self.ext, o.ext)
                 return self, Alg(self.ext, (o,))
+            _une(o.ext, self.ext)
             return Alg(o.ext, (self,)), o
         if _es_racional(o) or isinstance(o, Decimal):
             return self, Alg(self.ext, (Fraction(o),))
@@ -413,10 +466,9 @@ class Alg:
         try:
             return Alg(self.ext, p_inv_mod(self.c, self.ext.m))
         except _NoInvertible:
-            raise EntradaInvalida(
-                f"{self.ext.nombre}: su polinomio no es irreducible sobre las "
-                f"constantes anteriores (divisor de cero): las constantes no son "
-                f"independientes") from None
+            raise InvarianteRota(
+                f"{self.ext.nombre}: divisor de cero en un cuerpo cuya "
+                f"irreducibilidad estaba demostrada") from None
 
     def __truediv__(self, o):
         par = self._par(o)
@@ -441,22 +493,11 @@ class Alg:
 
     # -- cero e igualdad --------------------------------------------------- #
     def es_cero(self) -> bool:
-        if p_cero(self.c):
-            return True
-        with localcontext() as ctx:
-            ctx.prec = _CIFRAS_MODO
-            a = abs(self.ext.valor(_CIFRAS_MODO))
-            v, escala = Decimal(0), Decimal(0)
-            for c in self.c:
-                cn = valor_numerico(c, _CIFRAS_MODO)
-                v = v * self.ext.valor(_CIFRAS_MODO) + cn
-                escala = escala * a + abs(cn)
-            if abs(v) <= _TOL_DEPENDE * escala:
-                raise EntradaInvalida(
-                    f"un elemento exacto ≠ 0 vale 0 numéricamente ({self}): las "
-                    f"constantes no son independientes (p. ej. √2 junto a √8) o el "
-                    f"polinomio de {self.ext.nombre} no es irreducible")
-        return False
+        """Exacto: `m` es irreducible sobre ℚ y el compuesto con las
+        extensiones de los coeficientes tiene grado completo (demostrado al
+        crear y al combinar), así que `K[x]/(m)` es un cuerpo y un elemento
+        es 0 si y solo si su resto módulo `m` es el polinomio nulo."""
+        return p_cero(self.c)
 
     def __eq__(self, o):
         if isinstance(o, RacPi):
@@ -733,6 +774,7 @@ class BloqueRaices:
         self.P, self.m, self.cs = tuple(P), int(m), tuple(tuple(c) for c in cs)
         self.bn, self.pm = tuple(bn), tuple(pm)
         self._modos = None
+        self._zs = None         # aproximaciones de las raíces de las que salen los modos
         self.cifras = None      # precisión a la que coincidieron las raíces
         self.guarda = 0         # cifras que se lleva la cancelación entre modos
 
@@ -878,11 +920,13 @@ class BloqueRaices:
             prec = max(2 * prec, cifras + 40) if crudos is None or prec < cifras + 40 \
                 else 2 * prec
         self._modos, self.cifras, self.guarda = modos, prec, guarda
+        self._zs = [z for z, _cs in crudos]
         return modos
 
     def evalua(self, td: Decimal) -> Decimal:
         """El bloque en `t ≥ 0` (Decimal), a la precisión del contexto en curso
-        (se suma con `guarda` cifras de más, las que se lleva la cancelación)."""
+        (se suma con `guarda` cifras de más, las que se lleva la cancelación).
+        La cota demostrada del error la da `cota_error` (o `evalua_con_cota`)."""
         from academic_core.domain.circuits.circuits.laplace_numerico import _cos_sen
         modos = self.modos()
         with localcontext() as ctx:
@@ -898,6 +942,75 @@ class BloqueRaices:
                     c, s = _cos_sen(pim * td)
                     total += env * (cre * c - cim * s)
         return +total
+
+
+    def racional(self) -> bool:
+        """¿`P` y los `c_j` tienen coeficientes racionales? (sin `PI` ni `Alg`)"""
+        return all(_es_racional(c) for c in self.P) and \
+            all(_es_racional(c) for cj in self.cs for c in cj)
+
+    def cota_error(self, td: Decimal, valor: Decimal | None = None) -> Decimal | None:
+        """Cota **demostrada** de `|valor − bloque verdadero en td|`, con `valor`
+        el que da `evalua(td)` en el contexto en curso si no se pasa.
+
+        Encierro riguroso (`laplace_certifica.encierra_bloque`) del valor
+        verdadero con aritmética de bolas, las raíces en discos de Smith de
+        radio calculado en aritmética racional exacta, y la cota es `|valor −
+        centro| + radio`. Hipótesis: el teorema de Smith, el redondeo correcto
+        de `decimal` (`+ − · /` y `exp`) y la fórmula exacta de los `c_j` (que
+        `bloque_raices` comprueba por la identidad de la traza).
+
+        None si `P` o los `c_j` llevan constantes no racionales (π, `Alg`): ahí
+        no hay cota demostrada. `InvarianteRota` si los discos no se certifican.
+        """
+        if td < 0:
+            raise EntradaInvalida("el bloque se evalúa en t ≥ 0")
+        if not self.racional():
+            return None
+        if valor is None:
+            valor = self.evalua(td)
+        self.modos()
+        if self._zs is None:                     # bloque nulo (todos los h_k = 0)
+            return abs(valor)
+        P = tuple(Fraction(c) for c in self.P)
+        zs, prec = self._zs, self.cifras
+        for _ in range(3):
+            radios = _cert.discos_exactos(P, zs)
+            pares = _cert.parejas(True, zs, radios) if radios is not None else None
+            if pares is not None:
+                break
+            prec *= 2
+            if prec > _PREC_TOPE:
+                break
+            zs = _raices_num(P, prec, prec - 30)
+            if zs is None:
+                break
+        else:
+            pares = None
+        if pares is None:
+            raise InvarianteRota(
+                f"los discos de Smith exactos de {_poli_txt(self.P, 'r')} no se "
+                f"separan: no hay cota demostrada")
+        alcance = max((max(abs(z.re), abs(z.im)) * td).adjusted() for z in zs)
+        prec_b = getcontext().prec + self.guarda + 30 + max(0, alcance)
+        # el radio de la bola crece con la cancelación entre modos (la
+        # dependencia de la aritmética de bolas): se doblan las cifras mientras
+        # pase de 10^-(prec+5) de la escala, hasta 4 veces. La cota vale igual
+        # si se para antes: solo es más ancha
+        objetivo = Decimal(10) ** -(getcontext().prec + 5) * max(Decimal(1), abs(valor))
+        for _ in range(4):
+            bola = _cert.encierra_bloque(self.cs, zs, radios, pares, td, prec_b)
+            if bola.r <= objetivo:
+                break
+            prec_b *= 2
+        exacta = abs(Fraction(valor) - Fraction(bola.c)) + Fraction(bola.r)
+        arriba = Context(prec=6, rounding=ROUND_CEILING)
+        return arriba.divide(Decimal(exacta.numerator), Decimal(exacta.denominator))
+
+    def evalua_con_cota(self, td: Decimal) -> tuple:
+        """`(evalua(td), cota_error(td))` a la precisión del contexto en curso."""
+        v = self.evalua(td)
+        return v, self.cota_error(td, v)
 
 
 def bloque_raices(resto, den, P, m: int) -> BloqueRaices:

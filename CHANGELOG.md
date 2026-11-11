@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimosegunda tanda (L8, certificados de la suma sobre raíces)
+
+- Nuevo `laplace_certifica`: aritmética de bolas (centro `Decimal`, radio con redondeo hacia +∞), discos de Smith en aritmética racional exacta, irreducibilidad sobre ℚ (patrones de factorización módulo p + búsqueda de factores sobre raíces certificadas + división exacta) y compuesto de extensiones por elemento primitivo (resultantes).
+- `BloqueRaices.cota_error(t)` / `evalua_con_cota(t)`: **cota demostrada** de |evalua − valor verdadero| cuando `P` y los `c_j` son racionales, bajo hipótesis dichas (teorema de Smith, redondeo correcto de `decimal` en `+ − · /` y `exp`, fórmula exacta de los `c_j`). Con π o algebraicos en los coeficientes devuelve None (sin cota).
+- `raiz_real` demuestra la irreducibilidad de su polinomio sobre ℚ al crear la constante y rehúsa si es reducible (con el factor); al combinar constantes demuestra que el compuesto tiene grado completo y rehúsa si no (√2 con √8). Se quita el umbral heurístico 10⁻⁴⁵: la igualdad entre constantes es exacta. Nuevas restricciones (fallo cerrado): `m` con coeficientes no racionales ya no entra; compuestos de grado > 32 o más de 200 000 subconjuntos de raíces que probar se rehúsan como no demostrables.
+- Defecto hallado por las pruebas y corregido antes de cerrar: la primera versión de las bolas usaba `-x` y `abs(x)` de `Decimal`, que redondean al contexto por defecto (28 cifras), y daba por irreducibles (x² − 2)(x² − 3) y (x⁴ − 10x² + 1)(x⁴ − 2).
+- Grados 16 y 20 probados contra residuos de mpmath a 120 cifras; también se corrigió que `cota_error` reintentara sin tope de precisión y se hizo adaptativa la precisión de las bolas (con raíces casi dobles la cota pasa de 8·10⁻³⁹ a 2·10⁻⁵¹); tiempos medidos de grado 3 a 40 (una familia, una pasada, esta máquina): `tests/circuits_laplace_raices_tiempos.py` y la tabla en el gate.
+- Dos pruebas antiguas reescritas porque el rechazo llega antes (al crear `√4` y `(x² − 2)²`).
+- Pruebas: `test_circuits_laplace_certifica.py` (82) contra mpmath (120–400 cifras), sympy (`is_irreducible`, `primitive_element`), Sylvester y familias teóricas (Eisenstein, ciclotómicos, Swinnerton-Dyer). Mutaciones 19: 14 detectadas, 3 equivalentes, 1 tapada por una comprobación redundante, 1 no distinguida (radio imaginario de la bola de la raíz). Regresión local de 90 ficheros `test_circuits*`: 2252 pasan; 5 fallos y 38 errores, todos de interfaz por el entorno del contenedor (sin `libEGL`, sin `pytest-qt`). Matriz y arquitectura: 24 pasan. Suite entera y CI no ejecutadas.
+
 ## 2026-11-11 - Circuitos CI-2: vigesimoprimera tanda de límites (L8, fracciones parciales exactas sin rechazos)
 
 - L8: `fracciones_parciales` ya no rehúsa ninguna N/D con D ≠ 0. Un factor de grado ≥ 3 sin raíces racionales va como suma exacta sobre sus raíces (`laplace_raices`, término `raices`); los impulsos son el comportamiento por defecto; los coeficientes admiten π (`PI`) e irracionales algebraicos reales exactos (`raiz_cuadrada`, `raiz_n`, `raiz_real`), así que ω = 100π entra.
