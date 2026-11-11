@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimoprimera tanda de límites (L8, fracciones parciales exactas sin rechazos)
+
+- L8: `fracciones_parciales` ya no rehúsa ninguna N/D con D ≠ 0. Un factor de grado ≥ 3 sin raíces racionales va como suma exacta sobre sus raíces (`laplace_raices`, término `raices`); los impulsos son el comportamiento por defecto; los coeficientes admiten π (`PI`) e irracionales algebraicos reales exactos (`raiz_cuadrada`, `raiz_n`, `raiz_real`), así que ω = 100π entra.
+- La fórmula es exacta; la evaluación en un t usa las raíces numéricas, certificadas por discos de Smith y por los momentos x^(k)(0⁺) exactos.
+- `resolver_laplace` da `SOLVED` exacto donde daba `UNSUPPORTED`; con `numerico=True`, como antes. `respuesta_general` y `transitorio_orden_n` conservan su comportamiento (`raices=False`, `impulsos=False`).
+- Dos defectos del módulo nuevo hallados por sus pruebas y corregidos: cancelación catastrófica con raíces casi dobles y una comprobación de raíces (dos precisiones) que no certificaba.
+- Siguen fuera: otras trascendentes que π; la irreducibilidad del polinomio de `raiz_real` no se comprueba (falla cerrado, heurístico); grados > 12 sin probar.
+- Contra la EDO por `mpmath.odefun`, formas cerradas a mano y la exponencial de la matriz de estado. Mutaciones 38/38 tras añadir un caso. Regresión local: REGRESION. Suite entera y CI no ejecutadas.
+
 ## 2026-11-10 - Circuitos CI-2: vigésima tanda de límites (L2 mezcla con almacenadores, L7 Laplace a tramos con ondas y horizonte)
 
 - L2: la mezcla de diodos a tramos con Shockley o transistores **con almacenadores** ya no se rehúsa: tiro sobre el periodo con un transitorio numérico por trozos de estado fijo (holguras vigiladas en cada paso, cambio situado por interpolación). Numérico, error estimado. Un circuito contra scipy (2·10⁻⁵ del eficaz).
