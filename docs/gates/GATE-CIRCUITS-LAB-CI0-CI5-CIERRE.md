@@ -1083,6 +1083,18 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Pruebas (2026-11-11, vigesimocuarta tanda): L7, `pwl` con `td`/`r` y las 50 cifras de `pwl`/`exp` en Laplace a tramos.** Sin cambios en el motor.
+
+| Hueco de la vigesimotercera tanda | Oráculo independiente | Resultado (local) | Lo que queda |
+|---|---|---|---|
+| las 50 cifras de V(s) con `pwl`/`exp` (el oráculo era de doble) | `_clamp_cerrado`: el clamp resuelto a mano en mpmath a 60 cifras (solución particular a + b·t + Σ d·e^{−βt} y homogénea por estado; cruces por muestreo, 600 puntos por tramo, y `findroot`; ∫ v·e^{−st} por su primitiva). Validado antes contra la forma a mano del pulso único: cruces y V(s) a 10⁻⁴⁵, v(t) a 10⁻⁵⁰ | `pwl` y `exp`: cruces, V(s) en 3 puntos (uno complejo) y v(t) en 5–6 instantes a 10⁻⁴⁰ | el muestreo de cruces podría perder dos cruces muy juntos dentro de un mismo paso (no ocurre en estos casos: los cruces del motor y del oráculo se emparejan uno a uno) |
+| `pwl` con `r` (repetición) y `td` | trapecio de 12 ms con `td` = 0,5 ms y `r` = 0 sobre el clamp: la EDO por scipy con la fuente a mano (retardo y módulo, no `quiebres`) y la forma cerrada truncada en 0,9 s (e^{−135}) | el ciclo se cierra con P = 12 ms; estados y quiebres desplazados td; primer cruce a 10⁻⁴⁰ (`findroot`); contra la EDO V(s) y v(t) a 10⁻¹⁰; contra la forma cerrada V(s) a 10⁻³⁰, v(t) antes del cierre a 10⁻⁴⁰ y después a 10⁻²⁴. Medido: V(s) 7·10⁻⁵⁰ (s = 1000), 2·10⁻⁴⁶ (300 + 2000j), 10⁻³⁶ (150); v(t) tras el cierre 1,5·10⁻²⁷ y 1,4·10⁻²⁶; cruces 5·10⁻⁵¹ | **no** son 50 cifras tras el cierre: el régimen se da por periódico cuando el estado cambia ≤ `TOL_REPITE` = 10⁻²⁵ en un periodo, y lo que queda del transitorio entra en el error (cierre numérico ya declarado en `transitorio_periodico`) |
+
+* Fichero: `tests/test_circuits_laplace_tramos_ondas.py`, ahora 8 pruebas (+1 validación del oráculo cerrado, +1 `pwl` con `td`/`r`, `slow`, ~75 s); las de `pwl` y `exp` ganan las aserciones a 50 cifras. `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -p no:cacheprovider -q -rA tests/test_circuits_laplace_tramos_ondas.py`: **8 pasan, 0 fallos**.
+* Mutaciones (copia del árbol por mutación): 5 inyectadas. Detectadas 4: `r` sin desplazar por `td` (`mna/transient.py`; la aserción del periodo), la fase de la repetición desplazada 0,5 ms en `pwl_tiempo_base` y el trozo leído desde su punto medio (`_trozo`) (las dos, por la comprobación interna del motor, `InvarianteRota`), y la suma de V(s) sin ciclo escalada (1 + 10⁻³⁵) en `en_s` — esta pasa la comprobación interna (10⁻³⁰) y el oráculo de doble, y **solo** la para el oráculo cerrado a 50 cifras, en `pwl` y en `exp`. Equivalente 1: quitar el desplazamiento 0 de `quiebres` del PWL repetido (coincide con el desplazamiento P de la repetición anterior).
+* Regresión: ver el changelog. Suite entera y CI no ejecutadas.
+* No probado ni afirmado: `am`/`sffm` con almacenadores; un subarmónico verdadero; las 50 cifras del régimen periódico (acotado por `TOL_REPITE`); `pwl` con `r` en un tramo con final que corte un periodo a medias; la UI.
+
 **Pruebas (2026-11-11, vigesimotercera tanda): L7, oráculos de las ondas de Laplace a tramos.** Sin cambios en el motor: se cierran los «sin oráculo» de la vigésima tanda.
 
 | Hueco de la vigésima tanda | Oráculo independiente | Resultado (local) | Lo que queda |

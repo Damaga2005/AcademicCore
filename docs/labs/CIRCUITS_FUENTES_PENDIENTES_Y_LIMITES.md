@@ -144,7 +144,10 @@ Notas:
 - **Laplace a tramos con ondas (L7), nota del 2026-11-11.** `pwl`, `exp`, `am` y `sffm`
   ya tienen oráculo independiente (EDO por scipy o forma cerrada con `mp.quad`) en
   `tests/test_circuits_laplace_tramos_ondas.py`; el bloque de q > 1 periodos solo con un
-  subarmónico forzado. Detalle en el gate, §3.3 (vigesimotercera tanda).
+  subarmónico forzado. Detalle en el gate, §3.3 (vigesimotercera tanda). Desde la
+  vigesimocuarta, `pwl` y `exp` también a 50 cifras (forma cerrada en mpmath) y `pwl`
+  con `td` y `r`, cuyo régimen periódico queda acotado por el cierre numérico del
+  ciclo (`TOL_REPITE` = 10⁻²⁵), no a 50 cifras.
 - **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
   de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
   histórico.

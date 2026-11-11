@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimocuarta tanda (L7, `pwl` con `td`/`r` y 50 cifras de `pwl`/`exp` en Laplace a tramos)
+
+- Sin cambios en el motor. Nuevo oráculo `_clamp_cerrado` en `tests/test_circuits_laplace_tramos_ondas.py`: el clamp RC con diodo resuelto a mano en mpmath (60 cifras), validado contra la forma a mano del pulso único (cruces y V(s) a 10⁻⁴⁵, v(t) a 10⁻⁵⁰). Con él `pwl` y `exp` se contrastan a 10⁻⁴⁰ (cruces, V(s), v(t)).
+- `pwl` con `td` y `r` (régimen periódico, P = 12 ms) contra la EDO de scipy (10⁻¹⁰) y la forma cerrada: V(s) a 10⁻³⁰ y v(t) tras el cierre del ciclo a 10⁻²⁴, porque el ciclo se cierra numéricamente con `TOL_REPITE` = 10⁻²⁵ (medido: 10⁻³⁶ relativo en V(150), 1,4·10⁻²⁶ en v(0,3871)); no son 50 cifras.
+- 8 pasan, 0 fallos en el fichero (con `slow`). Regresión local de los 15 ficheros `test_circuits_*laplace*`, la matriz y la arquitectura (sin `slow`, `perf` ni `external`): 378 «.», ninguna F ni E (pytest con `-q` doble no imprime el resumen). Suite entera y CI no ejecutadas. Mutaciones 5: 4 detectadas (una, la suma de V(s) escalada 1 + 10⁻³⁵, solo por el oráculo a 50 cifras), 1 equivalente.
+- Siguen sin oráculo: `am`/`sffm` con almacenadores, un subarmónico verdadero, las 50 cifras del régimen periódico. Matriz regenerada (CI-AC-23).
+
 ## 2026-11-11 - Circuitos CI-2: vigesimotercera tanda (L7, oráculos de las ondas de Laplace a tramos)
 
 - Sin cambios en el motor. `tests/test_circuits_laplace_tramos_ondas.py` (6 pruebas) da oráculo independiente a lo que la vigésima tanda dejó «sin oráculo» en `resolver_laplace_a_tramos`: `pwl` y `exp` sobre el clamp RC con diodo contra la EDO integrada por scipy (DOP853, cruces como eventos; el oráculo validado antes contra el pulso a mano, ≤ 3·10⁻¹³), `am` y `sffm` en la media onda contra la forma cerrada con `mp.findroot` y `mp.quad` (10⁻³⁵ y 10⁻²⁸), y el bloque de q > 1 periodos con un subarmónico **forzado** (q = 1 oculto; no es un subarmónico verdadero).
