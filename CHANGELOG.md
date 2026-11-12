@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimoséptima tanda (L7, fase del ciclo límite, suma de senoides por recurrencia y reducción de ángulos de `trig`)
+
+- Motor: `laplace_tramos._refina_ciclo` arranca el ciclo límite en t_m − c, con c la fase asintótica (autovector izquierdo de la monodromía). Los instantes de cambio reales tienden a los guardados (contra la exponencial de matriz: 1,3·10⁻²⁸ en la primera vuelta, ≤ 2,5·10⁻⁵⁰ desde la 30.ª); antes quedaban desplazados una fase constante (7,1·10⁻³⁰ s). V(s) ≤ 1,3·10⁻⁴⁸ y v(t) ≤ 1,4·10⁻⁴⁶ hasta 1,9 s. La deriva que queda (~9·10⁻⁵² s por vuelta) es el cuanto del periodo a 50 cifras.
+- Motor: `transitorio_general.suma_senos` suma las senoides de una respuesta por recurrencia cuando sus frecuencias están en progresión (el SFFM); contra mpmath a 10⁻⁴⁸. En 12 ms del SFFM lento: 385 s → 179 s; lo que queda es el segundo camino numérico del motor, sin tocar. La prueba `perf` del SFFM lento: 4550 s → 2236 s, pasa.
+- Motor (`domain/circuits/math/trig.py`): la reducción de ángulos usaba π a 50 cifras; ahora π y la reducción llevan tantas cifras más como dígitos enteros tenga x/2π. sin(10⁸) pasa de 6,7·10⁻⁴⁴ a ≤ 5·10⁻⁵¹ (contra mpmath).
+- La primera ejecución del SFFM lento que murió, relanzada igual (mismo script y mismo lanzamiento): terminó en 4873 s con resultados idénticos a la segunda. No se reproduce; la causa sigue sin saberse (no quedó código de salida, ningún OOM en `dmesg`).
+- De paso: el fixture de módulo `pagina` de `tests/test_circuits_ci12_ola5_ui.py` dejaba vivo un `ControlPage` tras la `QApplication` y el intérprete abortaba al salir (código 134) en ~1 de cada 3 pasadas, también con el código anterior; ahora se destruye (0/20).
+- Mutaciones 6/6. Suite entera local sin `slow`/`perf`/`external`: 17 651 pasan, 148 saltadas, 1 xfail, 0 fallos (tres trozos, salida 0). Las 46 `slow`/`perf` no `external`: todas pasan. CI no ejecutada.
+- Para el usuario (gate §7.4): la CI corre `slow` y `perf` con tope de 60 min y las dos `perf` de L7 lo superan solas; no se ha tocado la CI.
+
+## 2026-11-11 - Circuitos CI-2: vigesimosexta tanda (L7, ciclo límite refinado, cola de Bessel del SFFM a 10⁻⁵⁵ y el SFFM lento con C)
+
+- Motor: `laplace_tramos._refina_ciclo` refina el ciclo límite con fuentes constantes (cerrado a 10⁻²⁵ en la sección de Poincaré): Newton sobre (x, T) con condición de fase desde la mitad de un trozo y resto lineal con la monodromía. Contra la exponencial de matriz: V(s) ≤ 5·10⁻⁴⁸ y v(t) ≤ 1,5·10⁻⁴⁵ hasta 3,9 s (antes 10⁻²⁴ y 10⁻²²). Los instantes de cambio guardados del ciclo son los de la órbita, con una fase asintótica O(10⁻²⁵) respecto a los reales.
+- Motor: `transitorio_general.COLA_SFFM` de 10⁻³⁰ a 10⁻⁵⁵; las dos pruebas del SFFM pasan de 10⁻²⁸ a 10⁻⁴⁰.
+- El SFFM de fs = 10 Hz y mdi = 1 sobre el clamp con C, sin cortarlo: 4674 s; contra `_clamp_quad`, V(s) a 1,5–1,9·10⁻⁵⁰ y v(t) ≤ 1,4·10⁻⁴⁸. Prueba `perf` nueva: pasa (4550 s).
+- Defectos en lo nuevo, corregidos: sumas de tiempos fuera del contexto de 50 cifras en `_refina_ciclo` (Newton lineal en vez de cuadrático); en la prueba, una resta a 28 cifras y una igualdad exacta. Ajustada `test_ciclo_limite_factor_geometrico_contra_rk4_propio`: su cota de periodicidad tras el cierre (10⁻³⁰) era un artefacto del ciclo sin refinar; ahora 10⁻²⁰.
+- Pruebas (local): las nuevas y las `slow` del fichero repetidas, todas pasan; mutaciones del refinado del ciclo 3/3. Regresión sin `slow`/`perf`/`external`: Laplace + matriz + arquitectura, 383 «.» y salida 0; los 8 ficheros de SFFM y régimen periódico, 232 «.» y salida 0. Suite entera y CI no ejecutadas.
+
+## 2026-11-11 - Circuitos CI-2: vigesimoquinta tanda (L7, régimen periódico refinado, AM/SFFM con C, PWL cortado y subarmónico verdadero)
+
+- Motor: `laplace_tramos._refina` refina el régimen periódico, que `transitorio_periodico` cerraba a 10⁻²⁵: punto fijo x* del mapa del bloque (Newton, jacobiana por diferencias, n + 1 bloques más) y resto lineal del transitorio en `en_s`/`evalua` (`_Lineal`), incluido en la cuadratura interna. Falla cerrado (no refina y lo dice) si cambia la secuencia de estados o si |F(x*) − x*| > 10⁻⁴⁰. `_Bloque` gana `simula` y `_Periodos` el método `simula`. Con el PWL periódico: V(150) de 10⁻³⁶ a 2·10⁻⁵⁰ y v(t) tras el cierre de 1,4·10⁻²⁶ a ≤ 6·10⁻⁵⁰.
+- Pruebas nuevas en `tests/test_circuits_laplace_tramos_ondas.py`: el PWL con `r` cortado a mitad de la rampa (horizonte; 10⁻⁴⁰); AM (10⁻⁴⁰, ~460 s) y SFFM (10⁻²⁸ por la cola de Bessel, ~940 s) sobre un clamp con C de τ = 0,1 ms, contra dos oráculos que coinciden entre sí a 10⁻⁵⁰ (`_clamp_cerrado` con exponenciales complejas y `_clamp_quad` por variación de constantes); un subarmónico verdadero de orden 2 (oscilador de resistencia negativa forzado por una cuadrada) contra la exponencial de matriz a 10⁻⁴⁰ (`perf`, 3656 s); el fallo cerrado del refinado (2).
+- Resultados locales: el fichero sin `perf`, 16 pasan, 0 fallos; el `perf` con su validación, 2 pasan. Regresión sin `slow`/`perf`/`external`: Laplace (15 ficheros) + matriz + arquitectura, 382 «.» y salida 0; los 7 ficheros que usan `transitorio_periodico`, 220 «.» y salida 0. Suite entera y CI no ejecutadas. Mutaciones 6/6 (2 por el oráculo, 3 por la comprobación interna, 1 por el fallo cerrado).
+- Defecto de una prueba hallado y corregido: los parámetros del oráculo del subarmónico se creaban al importar el módulo, con 15 cifras.
+- Sigue fuera: el ciclo límite con fuentes constantes (`_Ciclo`) se cierra a 10⁻²⁵ y no se refina; el SFFM no baja de la cola de Bessel (10⁻³⁰·va); con fs = 10 Hz y mdi = 1 sobre el clamp con C el motor no acabó en 18 min. Matriz regenerada (CI-AC-23).
+
+## 2026-11-11 - Circuitos CI-2: vigesimocuarta tanda (L7, `pwl` con `td`/`r` y 50 cifras de `pwl`/`exp` en Laplace a tramos)
+
+- Sin cambios en el motor. Nuevo oráculo `_clamp_cerrado` en `tests/test_circuits_laplace_tramos_ondas.py`: el clamp RC con diodo resuelto a mano en mpmath (60 cifras), validado contra la forma a mano del pulso único (cruces y V(s) a 10⁻⁴⁵, v(t) a 10⁻⁵⁰). Con él `pwl` y `exp` se contrastan a 10⁻⁴⁰ (cruces, V(s), v(t)).
+- `pwl` con `td` y `r` (régimen periódico, P = 12 ms) contra la EDO de scipy (10⁻¹⁰) y la forma cerrada: V(s) a 10⁻³⁰ y v(t) tras el cierre del ciclo a 10⁻²⁴, porque el ciclo se cierra numéricamente con `TOL_REPITE` = 10⁻²⁵ (medido: 10⁻³⁶ relativo en V(150), 1,4·10⁻²⁶ en v(0,3871)); no son 50 cifras.
+- 8 pasan, 0 fallos en el fichero (con `slow`). Regresión local de los 15 ficheros `test_circuits_*laplace*`, la matriz y la arquitectura (sin `slow`, `perf` ni `external`): 378 «.», ninguna F ni E (pytest con `-q` doble no imprime el resumen). Suite entera y CI no ejecutadas. Mutaciones 5: 4 detectadas (una, la suma de V(s) escalada 1 + 10⁻³⁵, solo por el oráculo a 50 cifras), 1 equivalente.
+- Siguen sin oráculo: `am`/`sffm` con almacenadores, un subarmónico verdadero, las 50 cifras del régimen periódico. Matriz regenerada (CI-AC-23).
+
+## 2026-11-11 - Circuitos CI-2: vigesimotercera tanda (L7, oráculos de las ondas de Laplace a tramos)
+
+- Sin cambios en el motor. `tests/test_circuits_laplace_tramos_ondas.py` (6 pruebas) da oráculo independiente a lo que la vigésima tanda dejó «sin oráculo» en `resolver_laplace_a_tramos`: `pwl` y `exp` sobre el clamp RC con diodo contra la EDO integrada por scipy (DOP853, cruces como eventos; el oráculo validado antes contra el pulso a mano, ≤ 3·10⁻¹³), `am` y `sffm` en la media onda contra la forma cerrada con `mp.findroot` y `mp.quad` (10⁻³⁵ y 10⁻²⁸), y el bloque de q > 1 periodos con un subarmónico **forzado** (q = 1 oculto; no es un subarmónico verdadero).
+- 6 pasan, 0 fallos (`pwl`, `exp` y `sffm` marcadas `slow`). Regresión local de los 15 ficheros `test_circuits_*laplace*`, la matriz y la arquitectura (sin `slow`, `perf` ni `external`): 377 pasan, 0 fallos (todos «.»; el resumen de pytest no se guardó). Suite entera y CI no ejecutadas. Mutaciones 7/7: 3 las paran los oráculos nuevos y 4 la comprobación interna del motor (fallo cerrado).
+- Siguen sin oráculo: `am`/`sffm` con almacenadores (el motor tardó > 25 min en el clamp y se paró), `pwl` con `r`/`td`, un subarmónico verdadero en Laplace a tramos. Matriz regenerada (CI-AC-23).
+
 ## 2026-11-11 - Circuitos CI-2: vigesimosegunda tanda (L8, certificados de la suma sobre raíces)
 
 - Nuevo `laplace_certifica`: aritmética de bolas (centro `Decimal`, radio con redondeo hacia +∞), discos de Smith en aritmética racional exacta, irreducibilidad sobre ℚ (patrones de factorización módulo p + búsqueda de factores sobre raíces certificadas + división exacta) y compuesto de extensiones por elemento primitivo (resultantes).

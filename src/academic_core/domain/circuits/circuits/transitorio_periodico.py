@@ -39,6 +39,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
+from functools import partial
 from math import gcd
 
 from academic_core.domain.circuits.circuits.contrato import (
@@ -542,13 +543,35 @@ class _Periodos:
                            f"(cierre numérico: estado igual a {TOL_REPITE} y la "
                            f"misma secuencia de estados de los diodos)")
                 self.bloque = (b, _Bloque(tuple(self.sols[j0:]), self.inicios[j0],
-                                          self.periodo))
+                                          self.periodo,
+                                          partial(self.simula, self.inicios[j0], q)))
                 return TramoResuelto(
                     b, None, None, None, sk.evalua(b), None,
                     f"x(t) = x(t − {q}T) desde t = {b} s (periódico"
                     + (f", subarmónico de orden {q})" if q > 1 else ")"),
                     terminos=(self.bloque[1],), exacto=False, iniciales=dict(self.x))
         return None
+
+    def simula(self, a0: Decimal, q: int, x: dict) -> tuple:
+        """(2026-11-11) Los q periodos desde `a0` con el estado `x` al empezar:
+        `(sols, x_final)`. Lo usa `laplace_tramos` para refinar el punto fijo del
+        régimen (el cierre es numérico, a `TOL_REPITE`)."""
+        from academic_core.domain.circuits.circuits.transitorio import EstadoInicial
+        from academic_core.domain.circuits.circuits.transitorio_general import (
+            con_diodos_orden_n,
+        )
+        from academic_core.domain.circuits.circuits.transitorio_ondas import parte_tramo
+        sols = []
+        for j in range(q):
+            with con_precision():
+                a = a0 + j * self.periodo
+                b = a + self.periodo
+            trozos = parte_tramo(self.ultimo, a, b, Traza(), self.i_tramo)
+            sk = con_diodos_orden_n(trozos, self.ref, self.modelos,
+                                    EstadoInicial("valores", valores=dict(x)), Traza())
+            sols.append(sk)
+            x = sk.estado_final
+        return sols, dict(x)
 
     def vigila(self) -> bool:
         """La guarda de convergencia al acabar una ventana: ¿queda algún q vivo?"""
@@ -633,6 +656,9 @@ class _Bloque:
     sols: tuple
     inicio: Decimal      # dónde empieza el bloque
     periodo: Decimal     # T (el bloque dura q·T)
+    #: (2026-11-11) x ↦ (sols, x_final) del bloque desde el estado x (None: no se
+    #: puede rehacer); `laplace_tramos` refina con él el punto fijo
+    simula: object = field(default=None, compare=False, repr=False)
 
     def evalua(self, dt) -> Decimal:
         with con_precision():

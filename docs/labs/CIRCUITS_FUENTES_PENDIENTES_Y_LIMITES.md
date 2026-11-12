@@ -141,6 +141,23 @@ Notas:
   el BOE y sigue fuera, igual que la ITC-BT-06 y los catálogos. Los problemas del
   cap. 15 de Mujal-Marín anotados en `TABLAS_ITC` **no** se han vuelto a
   contrastar con estas tablas. Detalle en el gate, §3.3 (L15).
+- **Laplace a tramos con ondas (L7), nota del 2026-11-11.** `pwl`, `exp`, `am` y `sffm`
+  ya tienen oráculo independiente (EDO por scipy o forma cerrada con `mp.quad`) en
+  `tests/test_circuits_laplace_tramos_ondas.py`; el bloque de q > 1 periodos solo con un
+  subarmónico forzado. Detalle en el gate, §3.3 (vigesimotercera tanda). Desde la
+  vigesimocuarta, `pwl` y `exp` también a 50 cifras (forma cerrada en mpmath) y `pwl`
+  con `td` y `r`, cuyo régimen periódico quedaba acotado por el cierre numérico del
+  ciclo (`TOL_REPITE` = 10⁻²⁵). Desde la vigesimoquinta, `laplace_tramos` refina ese
+  régimen (punto fijo por Newton y resto lineal del transitorio): ~10⁻⁵⁰. También
+  `am` y `sffm` con un condensador, `pwl` con `r` cortado a mitad de periodo y un
+  subarmónico verdadero de orden 2. Desde la vigesimosexta, también el ciclo límite
+  con fuentes constantes se refina (Newton sobre estado y periodo con condición de
+  fase) y la cola de Bessel del SFFM baja a 10⁻⁵⁵·va (el SFFM, a 10⁻⁴⁰). Desde la
+  vigesimoséptima, el ciclo arranca con su fase asintótica (los instantes de cambio
+  reales tienden a los guardados; queda la deriva del periodo a 50 cifras, ~10⁻⁵¹ s
+  por vuelta), las senoides del SFFM se suman por recurrencia (el coste baja a la
+  mitad; domina el segundo camino numérico) y `trig` reduce los ángulos grandes sin
+  perder cifras. La CI no cabe en su tope de 60 min con las `perf` de L7 (gate §7.4).
 - **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
   de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
   histórico.

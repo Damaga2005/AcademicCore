@@ -24,7 +24,8 @@ from academic_core.domain.circuits.circuits.invariantes import (
 )
 from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
-TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM")
+TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM", "TF", "LAZO",
+         "OBJETIVO", "OPTIM", "NOISE")
 
 #: §8.7.3: tope de esquinas que el segundo camino del peor caso recorre todas
 #: (2⁶); por encima solo se recalculan las dos esquinas extremas, y se dice.
@@ -64,6 +65,7 @@ class ResultadoSim:
     segundo: str = ""
     digest: str = ""
     traza: Traza = field(default_factory=Traza)
+    informe: object = None        # SimulationReport (§8.11), lo pone `corre`
 
 
 #: Tope de muestras del espectro (la DFT es O(N^2) ✓).
@@ -338,8 +340,29 @@ def mide(xs: list, ys: list) -> dict:
 
 
 def corre(circuito: Circuit, analisis: Analisis,
-          traza: Traza | None = None) -> ResultadoSim:
-    """Despacha el análisis con pasos y verificación."""
+          traza: Traza | None = None, control=None) -> ResultadoSim:
+    """Despacha el análisis con pasos y verificación.
+
+    `control` (`sim_control.Control`): cancelación, plazo y progreso; el
+    resultado lleva su `SimulationReport` en `informe` (§8.11)."""
+    import time
+    from datetime import datetime, timezone
+
+    from academic_core.domain.circuits.circuits import sim_control
+    token = sim_control.activa(control) if control is not None else None
+    iniciado = datetime.now(timezone.utc).isoformat()
+    t0 = time.monotonic()
+    try:
+        r = _corre(circuito, analisis, traza)
+    finally:
+        if token is not None:
+            sim_control.desactiva(token)
+    r.informe = sim_control.informe(circuito, analisis, r, iniciado, time.monotonic() - t0,
+                                    control)
+    return r
+
+
+def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> ResultadoSim:
     traza = Traza() if traza is None else traza
     traza.anade("CLASSIFY", analisis.tipo, "análisis pedido",
                 antes=str(sorted(analisis.params.items())),
@@ -350,7 +373,9 @@ def corre(circuito: Circuit, analisis: Analisis,
         NumericalSolveError, SingularSystemError,
     )
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
-          "WORST": _worst, "SENS": _sens, "PARAM": _param}[analisis.tipo]
+          "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
+          "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim,
+          "NOISE": _noise}[analisis.tipo]
     try:
         return fn(circuito, analisis.params, traza)
     except (SingularSystemError, InconsistentSystemError, NumericalSolveError,
@@ -369,19 +394,60 @@ def corre(circuito: Circuit, analisis: Analisis,
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.3: lineal por la tubería exacta de CI-1 (con potencias y balance
+    exactos); no lineal por Newton con rescates y búsqueda de soluciones
+    (`sim_op`)."""
+    from academic_core.domain.circuits.circuits import sim_op
     from academic_core.domain.circuits.circuits.solver import resolver_dc
-    inf = resolver_dc(circuito)
-    if not inf.sello.ok:
-        raise InvarianteRota("el OP no se sella")
-    traza.pasos.extend(inf.traza.pasos)
-    traza.anade("VERIFY", "OP", "sello CI-1",
-                despues=inf.sello.linea(),
-                motivo="el punto de trabajo es un DC sellado")
-    puntos = [(k, Decimal(v.numerator) / Decimal(v.denominator))
-              for k, v in sorted(inf.solucion.tensiones.items())]
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    original = circuito
+    circuito = dc_equivalent(original)
+    if circuito is not original:
+        # 2026-11-12: antes un C o una L hacía rehusar el OP («hay reactivos»)
+        traza.anade("ASSUME", "OP", "equivalente en continua: C abiertos, L en corto",
+                    motivo="punto de trabajo en régimen permanente de continua (§8.3)")
+    if sim_op.es_lineal(circuito):
+        from academic_core.domain.circuits.mna.errors import FloatingCircuitError
+        try:
+            inf = resolver_dc(circuito)
+        except FloatingCircuitError as exc:
+            # el elector automático de CI-1 escoge serie-paralelo y falla con una R
+            # colgante (un extremo al aire); el MNA la resuelve y la sella
+            traza.anade("BACKTRACK", "OP", f"el método elegido por CI-1 falla: {exc}",
+                        motivo="se reintenta por MNA (también sellado por CI-1)")
+            inf = resolver_dc(circuito, metodo="MNA")
+        if not inf.sello.ok:
+            raise InvarianteRota("el OP no se sella")
+        traza.pasos.extend(inf.traza.pasos)
+        traza.anade("VERIFY", "OP", "sello CI-1",
+                    despues=inf.sello.linea(),
+                    motivo="el punto de trabajo es un DC sellado")
+        pot, bal = sim_op.potencias_lineales(circuito, inf.solucion)
+        if bal != 0:
+            raise InvarianteRota(f"balance de potencias exacto ≠ 0 ({bal})")
+        traza.anade("VERIFY", "OP", "balance de potencias Σ P = 0 (exacto)",
+                    motivo="Tellegen: conservación en fracciones")
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():     # 50 cifras (antes, las 28 del contexto por defecto)
+            puntos = [(k, Decimal(v.numerator) / Decimal(v.denominator))
+                      for k, v in sorted(inf.solucion.tensiones.items())]
+        med = {"potencias": pot, "balance": bal, "corrientes": dict(inf.solucion.corrientes)}
+        return ResultadoSim(
+            "OP", puntos, "nudo", "V", med, inf.sello.metodo_2,
+            _digest(circuito.to_netlist(), "OP", puntos), traza)
+    sols = sim_op.op_no_lineal(circuito, params, traza)
+    s0 = sols[0]
+    puntos = sorted(s0.tensiones.items())
+    med = {"dispositivos": s0.dispositivos, "potencias": s0.potencias,
+           "balance": s0.balance, "kcl_max": s0.kcl_max, "rescate": s0.rescate,
+           "corrientes": s0.corrientes, "n_soluciones": len(sols)}
+    if len(sols) > 1:
+        med["soluciones"] = [dict(sorted(s.tensiones.items())) for s in sols]
+        med["aviso"] = (f"{len(sols)} puntos de operación distintos (biestable o "
+                        "Schmitt): se dan todos los hallados; la búsqueda no es exhaustiva")
     return ResultadoSim(
-        "OP", puntos, "nudo", "V", {}, inf.sello.metodo_2,
-        _digest(circuito.to_netlist(), "OP", puntos), traza)
+        "OP", puntos, "nudo", "V", med, "KCL con ensamblado propio y balance de potencias",
+        _digest(circuito.to_netlist(), "OP", puntos, len(sols)), traza)
 
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -475,13 +541,16 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
     res = frequency_response(circuito, d, freqs)
+    from academic_core.domain.circuits.circuits.sim_ac import _a_decimal_complex
     puntos = []
     for p in res.points:
         if not p.value.defined:
             continue
-        mod = p.value.value.modulus()
+        # el motor da un complejo racional exacto en redes resistivas (sin `phase`)
+        z = _a_decimal_complex(p.value.value)
+        mod = z.modulus()
         mag = Decimal(20) * decimal_log10(mod, ctx)
-        fase = p.value.value.phase() * 180 / decimal_pi()
+        fase = z.phase() * 180 / decimal_pi()
         f_hz = p.frequency.to_base() if hasattr(p.frequency, "to_base") \
             else Decimal(str(p.frequency))
         puntos.append((f_hz, mag, fase))
@@ -500,10 +569,115 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         raise InvarianteRota("el fasor discrepa del barrido")
     traza.anade("VERIFY", "AC", "fasorial con pasos en f media",
                 motivo="dos caminos complejos independientes")
+    med = _medidas_ac(circuito, params, [f for f, _m, _p in puntos], traza)
     return ResultadoSim(
-        "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", {},
+        "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
         "fasorial", _digest(circuito.to_netlist(), "AC", params, puntos),
         traza)
+
+
+def _medidas_ac(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> dict:
+    """§8.6: métricas del Bode (cruces refinados), fase por punto y, si se piden,
+    Zin(f), Zout(f) y retardo de grupo (`sim_ac`)."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    fuente, ent, sal = params["fuente"], params["entrada"], params["salida"]
+    comun = params.get("comun", "0")
+
+    def h(f):
+        return sim_ac.transferencia(circuito, fuente, ent, sal, comun, [f])[0][1]
+    med: dict = {}
+    if len(freqs) > 1:
+        med["metricas"] = sim_ac.metricas(h, freqs)
+        traza.anade("SOLVE", "AC", "métricas del Bode",
+                    despues=str(sorted(k for k in med["metricas"])),
+                    motivo="cruces refinados por bisección en log f con el motor de CA")
+    if params.get("zin"):
+        med["zin"], med["zin_segundo"] = sim_ac.impedancia(circuito, ent, comun, freqs,
+                                                           quita=fuente)
+    if params.get("zout"):
+        med["zout"], med["zout_segundo"] = sim_ac.impedancia(circuito, sal, comun, freqs)
+    if params.get("retardo_grupo"):
+        med["retardo_grupo"] = [(f, sim_ac.retardo_grupo(h, f)) for f in freqs]
+    return med
+
+
+def _tf(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.8 `.tf`: ganancia, Rin, Rout en continua y H(s) con polos/ceros."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    t = sim_ac.tf(circuito, params["fuente"], params["entrada"], params["salida"],
+                  params.get("comun", "0"))
+    traza.anade("SOLVE", "TF", "H(s), Zin(s), Zout(s) por MNA simbólico; s = 0",
+                despues=f"A = {t['ganancia_dc']}, Rin = {t['rin_dc']}, Rout = {t['rout_dc']}",
+                motivo="exacto en fracciones; el MNA simbólico se contrasta con el motor")
+    return ResultadoSim("TF", [], "", "", t, "MNA simbólico contrastado con el motor exacto",
+                        _digest(circuito.to_netlist(), "TF", sorted(params.items())), traza)
+
+
+def _lazo(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.6 ganancia de lazo T(f) por sonda (Tian/Middlebrook) y sus márgenes."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    from academic_core.domain.circuits.math.logarithm import decimal_log10
+    f1, f2, n = (Decimal(str(params["f1"])), Decimal(str(params["f2"])),
+                 int(params.get("n", 41)))
+    freqs = [f1 * (f2 / f1) ** (Decimal(i) / (n - 1)) for i in range(n)]
+    sonda = params["sonda"]
+    filas = sim_ac.ganancia_lazo(circuito, sonda, freqs)
+
+    def t(f):
+        return sim_ac.ganancia_lazo(circuito, sonda, [f])[0][1]
+    med = sim_ac.metricas(t, freqs, es_lazo=True)
+    med["tv_ti"] = [(f, tv, ti) for f, _T, tv, ti in filas]
+    traza.anade("SOLVE", "LAZO", f"sonda {sonda}: inyección de tensión y de corriente",
+                despues=f"MF = {med.get('margen_fase')}, MG = {med.get('margen_ganancia_db')} dB",
+                motivo="Tian/Middlebrook: T = (Tv·Ti − 1)/(Tv + Ti + 2)")
+    puntos = [(f, Decimal(20) * decimal_log10(T.modulus())) for f, T, _a, _b in filas]
+    return ResultadoSim("LAZO", puntos, "Hz", "dB", med,
+                        "dos inyecciones (tensión y corriente) combinadas",
+                        _digest(circuito.to_netlist(), "LAZO", sorted(params.items())), traza)
+
+
+def _noise(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.8 ruido (`ruido_circuito.analiza_ruido`, CI-9) con la densidad referida a
+    la entrada, SNR, figura de ruido y temperatura de ruido."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    from academic_core.domain.circuits.circuits.ruido_circuito import analiza_ruido
+    sal, ent = params["salida"], params.get("fuente")
+    T = Decimal(str(params.get("temperatura", "300")))
+    a = analiza_ruido(circuito, sal, params["f1"], params["f2"], temperatura=T,
+                      opamps=params.get("opamps"), entrada=ent, f_ref=params.get("f_ref"),
+                      transistores=params.get("transistores"))
+    if not a.certificado:
+        raise InvarianteRota(f"ruido: integral no certificada ({a.motivo})")
+    med: dict = {"total_rms": a.total_rms, "densidad_salida": a.densidad,
+                 "contribuciones": a.contribuciones, "entrada_rms": a.entrada_rms,
+                 "ganancia_ref": a.ganancia_ref, "convencion": a.convencion}
+    if ent:
+        nudo_in = params["entrada"]
+        med["densidad_entrada"] = [
+            (f, d / sim_ac.transferencia(circuito, ent, nudo_in, sal, params.get("comun", "0"),
+                                         [f])[0][1].modulus())
+            for f, d in a.densidad]
+    if "senal_rms" in params:
+        s = Decimal(str(params["senal_rms"]))
+        med["snr_db"] = 20 * (s / a.total_rms).ln() / Decimal(10).ln()
+    rs = params.get("resistencia_fuente")
+    if rs:
+        de_rs = next((v2 for nombre, v2, _p in a.contribuciones
+                      if nombre.startswith(f"{rs} ")), None)
+        if not de_rs:
+            raise EntradaInvalida(f"{rs}: no aporta ruido térmico a la salida")
+        F = a.total_rms ** 2 / de_rs
+        med["figura_ruido"] = F
+        med["nf_db"] = 10 * F.ln() / Decimal(10).ln()
+        med["temperatura_ruido"] = T * (F - 1)
+        med["nota_f"] = (f"F a la temperatura del análisis (T = {T} K); la norma IEEE la "
+                         "define a T0 = 290 K")
+    traza.anade("SOLVE", "NOISE", f"ruido en {sal} de {params['f1']} a {params['f2']} Hz",
+                despues=f"{a.total_rms} V rms", motivo=a.convencion)
+    return ResultadoSim("NOISE", list(a.densidad), "Hz", "V/√Hz", med,
+                        f"cuadratura de Gauss-Legendre con n y n/2 (error {a.error_cuadratura})",
+                        _digest(circuito.to_netlist(), "NOISE", str(sorted(params.items(), key=str)),
+                                a.total_rms), traza)
 
 
 def _f_hz(x: Decimal):
@@ -512,58 +686,20 @@ def _f_hz(x: Decimal):
 
 
 def _tran(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from decimal import Decimal as D
-    from academic_core.domain.circuits.mna.transient import (
-        TransientConfig, TransientStatus, solve_transient,
-    )
-    from academic_core.domain.circuits.units import Quantity, parse_unit
-    net = params.get("mira", "out")
-    # el numérico arranca del permanente: sin ic explícitas se parte de
-    # reposo (respuesta al escalón); se dice en la traza
-    gemelo = Circuit(f"{circuito.name}-reposo")
-    for c in circuito.components:
-        if c.type.upper() in ("C", "L") and c.ref.upper() not in params.get(
-                "ic", {}):
-            unidad = parse_unit("V" if c.type.upper() == "C" else "A")
-            gemelo.add(Component(
-                c.ref, c.type, c.value, dict(c.pins),
-                {**(c.parameters or {}), "ic": Quantity(D(0), unidad)},
-                dict(c.metadata or {})))
-        else:
-            gemelo.add(c)
-    traza.anade("ASSUME", "TRAN", "condición inicial de reposo",
-                motivo="sin ic pedidas: escalón desde cero")
-    tstop = D(str(params.get("tstop", "0.01")))
-    h = tstop / 400
-    trays = {}
-    for etiqueta, hh in (("TR", h), ("TR/2", h / 2)):
-        cfg = TransientConfig(
-            method="TR", tstop=tstop, h_init=hh, h_min=hh, h_max=hh,
-            reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-        num = solve_transient(gemelo, cfg)
-        if num.status != TransientStatus.COMPLETED:
-            raise InvarianteRota(f"transitorio {etiqueta}: {num.status}")
-        tj = num.node_trajectory(net)
-        if tj is None:
-            raise EntradaInvalida(f"sin trayectoria de {net}")
-        trays[etiqueta] = (list(num.times), list(tj))
-    (t1, y1), (_t2, y2) = trays.values()
-    # TR/2 tiene el doble de puntos: se compara en los comunes
-    y2c = y2[::2] if len(y2) == 2 * len(y1) - 1 else y2[:len(y1)]
-    peor = D(0)
-    for a, b in zip(y1, y2c):
-        if a == b == 0:
-            continue
-        peor = max(peor, abs(a - b) / max(abs(a), abs(b)))
-    if peor > D("1e-3"):
-        raise InvarianteRota(f"TR contra TR/2 difieren ({peor})")
-    traza.anade("SOLVE", "TRAN", f"transitorio a {tstop} s",
-                despues=f"{len(t1)} pasos; TR≈TR/2 en {peor}",
-                motivo="el refinamiento confirma la convergencia")
-    med = mide(t1, y1)
+    """§8.5: ver `sim_transitorio` (método, paso, condición inicial, quiebros,
+    cruces y segundo camino con tolerancia relativa + absoluta)."""
+    from academic_core.domain.circuits.circuits.sim_transitorio import corre_tran
+    from academic_core.domain.circuits.circuits.sim_medidas import mide_completo
+    ts, ys, extra, segundo, r = corre_tran(circuito, params, traza)
+    med = mide(ts, ys)
+    med.update(extra)
+    ent = params.get("entrada_nudo")
+    med["tiempo"] = mide_completo(
+        ts, ys, t0=params.get("t0"), banda=params.get("banda", "0.02"),
+        entrada=r["nudos"][ent] if ent else None, r_carga=params.get("r_carga"))
     return ResultadoSim(
-        "TRAN", list(zip(t1, y1)), "s", "V", med, "TR contra TR/2",
-        _digest(circuito.to_netlist(), "TRAN", params, med), traza)
+        "TRAN", list(zip(ts, ys)), "s", "V", med, segundo,
+        _digest(circuito.to_netlist(), "TRAN", sorted(params.items(), key=str), med), traza)
 
 
 def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -580,6 +716,11 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         MCConfig, MCStatus, NormalDist, ObservableSpec, ParamAddress, UniformDist,
         run_monte_carlo_native,
     )
+    leyes = {d.get("tipo", "normal") for d in params["vars"].values()}
+    if params.get("lhs") or params.get("compara") or "medida" in params \
+            or not leyes <= {"normal", "uniforme"} \
+            or any("tol" in d for d in params["vars"].values()):
+        return _mc_ampliado(circuito, params, traza)
 
     def ley(d):
         if d.get("tipo", "normal") == "uniforme":
@@ -644,6 +785,42 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         r1.digest, traza)
 
 
+def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.4 con las leyes nuevas, LOT/DEV, LHS y la tabla MC/WCA/GUM (`sim_mc`).
+
+    Segundo camino: la misma semilla da las mismas muestras y salidas
+    (reproducibilidad); la corrección la contrastan las pruebas con la teoría."""
+    from academic_core.domain.circuits.circuits import sim_mc
+    if "medida" in params:
+        # §8.7.4 «variables objetivo»: cualquier medida de otro análisis (p. ej. la fc)
+        from academic_core.domain.circuits.circuits.sim_parametrico import medidor
+        m = params["medida"]
+        medida = medidor(_base(m), m["clave"])
+    else:
+        medida = sim_mc.medida_nudo(params.get("mira", ["out"])[0])
+    n, semilla, lhs = int(params.get("n", 100)), int(params.get("semilla", 7)), \
+        bool(params.get("lhs"))
+    if params.get("compara"):
+        t = sim_mc.compara(circuito, params["vars"], medida, n, semilla, lhs)
+        med = {"tabla": t["tabla"], "gum_u": t["gum_u"], "wca": t["wca"],
+               "sensibilidades": t["sensibilidades"], "y_nominal": t["y_nominal"],
+               **{k: v for k, v in t["mc"].items() if k not in ("muestras",)}}
+        r1 = t["mc"]
+    else:
+        r1 = sim_mc.monte_carlo(circuito, params["vars"], medida, n, semilla, lhs,
+                                params.get("limites"))
+        med = {k: v for k, v in r1.items() if k != "muestras"}
+    r2 = sim_mc.plan(params["vars"], n, semilla, lhs)
+    if r2 != r1["muestras"]:
+        raise InvarianteRota("Monte Carlo no reproducible con la semilla")
+    traza.anade("SOLVE", "MC", f"{n} muestras ({r1['muestreo']}, semilla {semilla})",
+                despues=f"media {r1['media']}, σ {r1['sigma']}",
+                motivo="inversa de la distribución sobre uniformes sembradas")
+    return ResultadoSim("MC", [], "", "V", med,
+                        "reproducibilidad con semilla (la corrección: pruebas contra la teoría)",
+                        _digest(circuito.to_netlist(), "MC", str(params), r1["salidas"]), traza)
+
+
 def _exacto(circuito: Circuit, nudo: str) -> Decimal:
     """Tensión de `nudo` por la tubería sellada de CI-1 (fracciones exactas)."""
     from academic_core.domain.circuits.circuits.solver import resolver_dc
@@ -685,8 +862,12 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     # segundo camino: la tubería exacta de CI-1, esquina a esquina
     refs = sorted(vars_, key=str.upper)
     if 2 ** len(refs) <= MAX_ESQUINAS_EXHAUSTIVO:
-        valores = [_exacto(_con_valores(circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}),
-                           nudo) for bits in product((0, 1), repeat=len(refs))]
+        from academic_core.domain.circuits.circuits.sim_control import punto
+        valores = []
+        for k_, bits in enumerate(product((0, 1), repeat=len(refs))):
+            punto("WORST: esquina", k_, 2 ** len(refs))
+            valores.append(_exacto(_con_valores(
+                circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}), nudo))
         lo2, hi2 = min(valores), max(valores)
         segundo = f"las {len(valores)} esquinas por la tubería exacta de CI-1"
     else:
@@ -702,12 +883,73 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     traza.anade("VERIFY", "WORST", segundo, motivo="dos motores DC independientes")
     medidas = {"y_min": y_min, "y_max": y_max, "esquina_min": ext["min"]["arg_corner"],
                "esquina_max": ext["max"]["arg_corner"], "esquinas": len(res.corners)}
+    # §8.7.3: por sensibilidad con signo (la esquina se evalúa) y qué pieza domina
+    from academic_core.domain.circuits.circuits import sim_mc
+    nominales = {r: (lo + hi) / 2 for r, (lo, hi) in vars_.items()}
+    y0, S = sim_mc.sensibilidades(circuito, nominales, sim_mc.medida_nudo(nudo))
+    semi = {r: (hi - lo) / 2 for r, (lo, hi) in vars_.items()}
+    alto = {r: nominales[r] + (semi[r] if S[r] > 0 else -semi[r]) for r in vars_}
+    bajo = {r: nominales[r] - (semi[r] if S[r] > 0 else -semi[r]) for r in vars_}
+    contrib = {r: abs(S[r]) * semi[r] for r in vars_}
+    tot = sum(contrib.values()) or Decimal(1)
+    ys_ = (_exacto(_con_valores(circuito, bajo), nudo), _exacto(_con_valores(circuito, alto), nudo))
+    medidas["por_sensibilidad"] = {
+        "y_nominal": y0, "y_min": ys_[0], "y_max": ys_[1],
+        "coincide_con_esquinas": _cerca(ys_[0], y_min) and _cerca(ys_[1], y_max),
+        "domina": max(contrib, key=lambda r: contrib[r]),
+        "cuota": {r: contrib[r] / tot for r in vars_}}
     return ResultadoSim(
         "WORST", [], "", "V", medidas, segundo,
         _digest(circuito.to_netlist(), "WORST", params, y_min, y_max), traza)
 
 
+def _sens_ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.2 en alterna: ∂|H|/∂p, ∂φ/∂p y ∂dB/∂p (M4-AC del motor) contrastadas
+    con la diferencia central sobre `sim_ac.transferencia`."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    from academic_core.domain.circuits.circuits.sim_parametrico import aplica
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.sensitivity import (
+        ACSensitivityConfig, ObservableSpec as SObs, solve_ac_sensitivity,
+    )
+    refs = list(params["vars"])
+    nudo, f = params.get("mira", ["out"])[0], Decimal(str(params["f"]))
+    res = solve_ac_sensitivity(circuito, ACSensitivityConfig(
+        _f_hz(f), tuple(ParamAddress(r, "value") for r in refs),
+        (SObs("node_voltage", nudo),)))
+    if "COMPLETED" not in str(res.status):
+        raise InvarianteRota(f"sensibilidad AC: {res.status} {res.diagnostics}")
+    rec = res.observables[f"node_voltage:{nudo}"]
+    fuente, ent = params["fuente"], params["entrada"]
+    valores = {c.ref.upper(): c.value.to_base() for c in circuito.components
+               if c.value is not None}
+    v_in = valores[fuente.upper()]
+    medidas: dict = {"magnitud": rec["magnitude"]}
+    for r in refs:
+        it = rec["sensitivities"][f"{r.upper()}.value"]
+        p = valores[r.upper()]
+        h = abs(p) * Decimal("1e-6")
+
+        def mag(c):
+            return sim_ac.transferencia(c, fuente, ent, nudo, params.get("comun", "0"),
+                                        [f])[0][1].modulus() * v_in
+        dfd = (mag(aplica(circuito, r, p + h)) - mag(aplica(circuito, r, p - h))) / (2 * h)
+        d = it["d_magnitude"]
+        if d is None or abs(d - dfd) > max(abs(d), rec["magnitude"] / p) * Decimal("1e-6"):
+            raise InvarianteRota(f"sensibilidad AC a {r}: analítica {d}, diferencias {dfd}")
+        medidas[r] = {"d_magnitud": d, "d_fase_grados": it["d_phase_deg"], "d_db": it["d_db"],
+                      "relativa": d * p / rec["magnitude"] if rec["magnitude"] else None}
+    medidas["pareto"] = sorted(refs, key=lambda r: -abs(medidas[r]["d_magnitud"]
+                                                          * valores[r.upper()]))
+    traza.anade("VERIFY", "SENS", f"AC en {f} Hz: diferencia central de |V|",
+                motivo="otro camino: barrido de CA con el parámetro movido")
+    return ResultadoSim("SENS", [], "", "", medidas, "diferencias finitas sobre el barrido de CA",
+                        _digest(circuito.to_netlist(), "SENS-AC", str(params)), traza)
+
+
 def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    if "f" in params:
+        return _sens_ac(circuito, params, traza)
     from academic_core.domain.circuits.mna.analysis import ParamAddress
     from academic_core.domain.circuits.mna.sensitivity import (
         ObservableSpec as SObs, SensitivityConfig, solve_dc_sensitivity,
@@ -750,7 +992,59 @@ def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         _digest(circuito.to_netlist(), "SENS", params, str(medidas)), traza)
 
 
+def _base(params: dict) -> "Analisis":
+    b = params["analisis"]
+    return b if isinstance(b, Analisis) else Analisis(b["tipo"], dict(b.get("params", {})))
+
+
+def _familia(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.1: hasta 3 parámetros, para cualquier análisis (`sim_parametrico`)."""
+    from academic_core.domain.circuits.circuits.sim_parametrico import familia
+    base = _base(params)
+    curvas = familia(circuito, base, params["pasos"], params.get("combinacion", "producto"))
+    traza.anade("SOLVE", "PARAM", f"{len(curvas)} corridas de {base.tipo}",
+                despues="; ".join(c[0] for c in curvas[:6]) + (" …" if len(curvas) > 6 else ""),
+                motivo="cada corrida con su propio segundo camino")
+    med = {"curvas": [{"leyenda": ley, "asignacion": asig, "puntos": r.puntos,
+                       "medidas": r.medidas, "segundo": r.segundo} for ley, asig, r in curvas]}
+    return ResultadoSim("PARAM", [], "", "", med, "el de cada análisis",
+                        _digest(circuito.to_netlist(), "PARAM", str(params),
+                                [r.digest for _l, _a, r in curvas]), traza)
+
+
+def _objetivo(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.1 búsqueda de objetivo: el valor del parámetro que da la medida pedida."""
+    from academic_core.domain.circuits.circuits.sim_parametrico import (
+        aplica, busca_objetivo, extrae, medidor,
+    )
+    m = medidor(_base(params), params["medida"])
+    r = busca_objetivo(circuito, params["parametro"], params["desde"], params["hasta"], m,
+                       params["objetivo"], Decimal(str(params.get("tol", "1e-9"))))
+    # segundo camino: la medida, recalculada en el valor hallado, da el objetivo
+    final = extrae(corre(aplica(circuito, params["parametro"], r["valor"]), _base(params)),
+                   params["medida"])
+    r["medida_en_el_valor"] = final
+    traza.anade("SOLVE", "OBJETIVO", f"{params['parametro']} tal que {params['medida']} = "
+                f"{params['objetivo']}", despues=f"{r['valor']} ({r['evaluaciones']} evaluaciones)",
+                motivo=r["metodo"])
+    return ResultadoSim("OBJETIVO", [], "", "", r, "la medida recalculada en el valor hallado",
+                        _digest(circuito.to_netlist(), "OBJETIVO", str(params), r["valor"]), traza)
+
+
+def _optim(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    from academic_core.domain.circuits.circuits.sim_parametrico import medidor, optimiza
+    m = medidor(_base(params), params["medida"])
+    r = optimiza(circuito, params["limites"], m, params["objetivo"],
+                 int(params.get("barridas", 3)))
+    traza.anade("SOLVE", "OPTIM", f"min |{params['medida']} − {params['objetivo']}|",
+                despues=f"{r['valores']} (coste {r['coste']})", motivo=r["aviso"])
+    return ResultadoSim("OPTIM", [], "", "", r, "coste recalculado en el mínimo",
+                        _digest(circuito.to_netlist(), "OPTIM", str(params)), traza)
+
+
 def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    if "pasos" in params:
+        return _familia(circuito, params, traza)
     from academic_core.domain.circuits.mna.analysis import (
         GridSpec, ObservableSpec, ParamAddress, ParamSweepConfig,
         solve_param_sweep,

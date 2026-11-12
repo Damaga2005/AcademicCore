@@ -88,8 +88,11 @@ class Seno:
             return 2 * decimal_pi(make_context()) * self.freq
 
 
-#: cota de la cola de la serie de Bessel del SFFM, relativa a `va`
-COLA_SFFM = Decimal("1e-30")
+#: cota de la cola de la serie de Bessel del SFFM, relativa a `va`. (2026-11-11,
+#: vigesimosexta tanda) de 10⁻³⁰ a 10⁻⁵⁵, por debajo de las 50 cifras de trabajo:
+#: la cola dejaba V(s) y v(t) del SFFM en ~10⁻²⁸ (más términos: con m = 1, N pasa
+#: de 25 a 39)
+COLA_SFFM = Decimal("1e-55")
 
 
 def _spec_de(c) -> dict:
@@ -319,17 +322,74 @@ class Respuesta:
     ritmos: tuple = ()              # (|p|, −Re p) de cada polo: muestreo adaptativo
 
     def evalua(self, t) -> Decimal:
-        from academic_core.domain.circuits.math.trig import (
-            decimal_cos, decimal_sin, make_context,
-        )
         td = _D(t)
         with con_precision():
             x = sum((term.evalua(td - self.t0) for term in self.terminos), Decimal(0))
             if self.senos:
-                ctx = make_context()
-                for w, pr, pi in self.senos:
-                    x += pr * decimal_cos(w * td, ctx) - pi * decimal_sin(w * td, ctx)
+                x += suma_senos(self.senos, td)
             return x
+
+
+#: (2026-11-11, vigesimoséptima) por encima de este número de senoides con
+#: frecuencias en progresión, `suma_senos` usa la recurrencia
+_SENOS_RECURRENCIA = 4
+#: la recurrencia rehúsa (va seno a seno) si el desvío de una frecuencia respecto
+#: de la progresión, por t, pasa de esto, o si el índice pasa de `_K_MAX`
+_DESVIO_MAX = Decimal("1e-30")
+_K_MAX = 4096
+
+
+def suma_senos(senos, td: Decimal) -> Decimal:
+    """Σ P_re·cos(ω·t) − P_im·sin(ω·t) de los `(ω, P_re, P_im)`, a 50 cifras.
+
+    (2026-11-11, vigesimoséptima tanda) Con muchas senoides en progresión (el SFFM:
+    ω_c + k·ω_s, 2N + 1 de ellas) el coste era un seno y un coseno a 50 cifras por
+    senoide y por instante (el 60 % del SFFM lento). Ahora, con ω₀ la menor y Δ la
+    menor diferencia entre frecuencias distintas: ω = ω₀ + k·Δ + d, y
+    e^{jωt} = e^{jω₀t}·(e^{jΔt})^k·(1 + j·d·t), exacto salvo O((d·t)²) ≤ 10⁻⁶⁰ con
+    |d·t| ≤ `_DESVIO_MAX`; las potencias, por productos con 15 cifras de guarda. Lo
+    que no cumple (k > `_K_MAX` o d·t grande) va seno a seno, como antes."""
+    from academic_core.domain.circuits.math.trig import (
+        _GUARD_DIGITS, decimal_cos, decimal_sin, make_context,
+    )
+    g = make_context(_GUARD_DIGITS)
+    td = g.plus(td)
+    directos, plan = list(senos), []
+    if len(senos) >= _SENOS_RECURRENCIA:
+        ws = sorted({w for w, _a, _b in senos})
+        if len(ws) >= 2:
+            w0 = ws[0]
+            delta = min(g.subtract(b, a) for a, b in zip(ws, ws[1:]))
+            directos = []
+            for w, pr, pi in senos:
+                k = int(g.to_integral_value(g.divide(g.subtract(w, w0), delta)))
+                d = g.subtract(g.subtract(w, w0), g.multiply(k, delta))
+                dt = g.multiply(d, td)
+                if 0 <= k <= _K_MAX and dt.copy_abs() <= _DESVIO_MAX:
+                    plan.append((k, dt, pr, pi))
+                else:
+                    directos.append((w, pr, pi))
+    total = g.plus(Decimal(0))
+    if plan:
+        e0 = (decimal_cos(g.multiply(w0, td), g), decimal_sin(g.multiply(w0, td), g))
+        dd = (decimal_cos(g.multiply(delta, td), g), decimal_sin(g.multiply(delta, td), g))
+        kmax = max(k for k, _dt, _pr, _pi in plan)
+        pot = [e0]
+        for _ in range(kmax):
+            a, b = pot[-1]
+            pot.append((g.subtract(g.multiply(a, dd[0]), g.multiply(b, dd[1])),
+                        g.add(g.multiply(a, dd[1]), g.multiply(b, dd[0]))))
+        for k, dt, pr, pi in plan:
+            c, s = pot[k]
+            # (c + j·s)·(1 + j·dt): coseno c − s·dt, seno s + c·dt
+            cos_ = g.subtract(c, g.multiply(s, dt))
+            sin_ = g.add(s, g.multiply(c, dt))
+            total = g.add(total, g.subtract(g.multiply(pr, cos_), g.multiply(pi, sin_)))
+    for w, pr, pi in directos:
+        wt = g.multiply(w, td)
+        total = g.add(total, g.subtract(g.multiply(pr, decimal_cos(wt, g)),
+                                        g.multiply(pi, decimal_sin(wt, g))))
+    return make_context().plus(total)
 
 
 def _escalas(terminos) -> tuple:
