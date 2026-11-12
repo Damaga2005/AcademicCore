@@ -34,6 +34,14 @@ izquierda (la del final del trozo previo): un nudo que salta con la fuente
 nuevo en el paso siguiente, así que un cruce interpolado sobre esa entrada
 lleva hasta h/2 de error.
 
+**Interruptor controlado por tiempo** (§8.13, 2026-11-12): una `R` con
+`parameters["interruptor"] = {"ron", "roff", "periodo", "ciclo"[, "retardo"]}`
+vale `ron` en `[retardo + k·periodo, retardo + k·periodo + ciclo·periodo)` y
+`roff` el resto (su `value` no se usa). Sus flancos son **quiebros**: en cada
+trozo la R es constante, así que el motor integra un circuito lineal a trozos
+sin saber de interruptores (exacto y rápido por igual). Solo en TRAN: en
+otro análisis `corre` lo rehúsa (no hay un valor «del» interruptor).
+
 Límites: el trozo que arranca en un salto instantáneo de una fuente que fija
 la tensión de un C (C en lazo con fuentes V) es inconsistente y falla
 cerrado; los cruces se buscan en la traza del primer camino.
@@ -127,10 +135,61 @@ def _ondas(circuito: Circuit) -> dict:
     return out
 
 
+#: tope de flancos de interruptor en un transitorio (cada uno es un trozo)
+MAX_FLANCOS = 200_000
+
+
+def interruptor(c: Component) -> dict | None:
+    """El interruptor de una R (validado, en Decimal), o None si no lo es."""
+    if c.type.upper() != "R" or "interruptor" not in (c.parameters or {}):
+        return None
+    d = c.parameters["interruptor"]
+    if not isinstance(d, dict):
+        raise EntradaInvalida(f"{c.ref}: interruptor debe ser un dict")
+    falta = {"ron", "roff", "periodo", "ciclo"} - set(d)
+    sobra = set(d) - {"ron", "roff", "periodo", "ciclo", "retardo"}
+    if falta or sobra:
+        raise EntradaInvalida(f"{c.ref}: interruptor con ron, roff, periodo, ciclo "
+                              f"[, retardo] (falta {sorted(falta)}, sobra {sorted(sobra)})")
+    out = {k: Decimal(str(d.get(k, 0))) for k in ("ron", "roff", "periodo", "ciclo", "retardo")}
+    if not (out["ron"] > 0 and out["roff"] > 0 and out["periodo"] > 0
+            and 0 <= out["ciclo"] <= 1 and out["retardo"] >= 0):
+        raise EntradaInvalida(f"{c.ref}: interruptor con ron, roff, periodo > 0, "
+                              "0 ≤ ciclo ≤ 1 y retardo ≥ 0")
+    return out
+
+
+def _flancos(sw: dict, tstop: Decimal) -> list:
+    t0, per, on = sw["retardo"], sw["periodo"], sw["ciclo"] * sw["periodo"]
+    if t0 >= tstop:
+        return []
+    n = int((tstop - t0) / per) + 1
+    if 2 * n > MAX_FLANCOS:
+        raise EntradaInvalida(f"interruptor: {2 * n} flancos en el transitorio "
+                              f"(tope {MAX_FLANCOS}); acorte tstop")
+    out = []
+    for k in range(n):
+        for t in (t0 + k * per, t0 + k * per + on):
+            if 0 < t < tstop:
+                out.append(t)
+    return out
+
+
+def _cerrado(sw: dict, t: Decimal) -> bool:
+    if t < sw["retardo"]:
+        return False
+    fase = (t - sw["retardo"]) % sw["periodo"]
+    return fase < sw["ciclo"] * sw["periodo"]
+
+
 def quiebros(circuito: Circuit, tstop: Decimal) -> list:
-    """Instantes de (0, tstop) en que alguna fuente cambia de trozo."""
+    """Instantes de (0, tstop) en que alguna fuente o interruptor cambia de trozo."""
     from academic_core.domain.circuits.circuits.transitorio_ondas import quiebres
     out: set = set()
+    for c in circuito.components:
+        sw = interruptor(c)
+        if sw is not None:
+            out.update(_flancos(sw, tstop))
     for ref, spec in _ondas(circuito).items():
         if spec["type"] in ("step", "pwl", "exp", "pulse"):
             out.update(quiebres(spec, Decimal(0), tstop, ref))
@@ -159,6 +218,13 @@ def _fuentes_del_trozo(circuito: Circuit, a: Decimal, b: Decimal) -> Circuit:
     ctx = Context(prec=50)
     out = Circuit(circuito.name)
     for c in circuito.components:
+        sw = interruptor(c)
+        if sw is not None:                  # constante en el trozo: su estado en el medio
+            r = sw["ron"] if _cerrado(sw, (a + b) / 2) else sw["roff"]
+            out.add(Component(c.ref, "R", Quantity(r, parse_unit("ohm")), dict(c.pins),
+                              {k: v for k, v in (c.parameters or {}).items()
+                               if k != "interruptor"}, dict(c.metadata or {})))
+            continue
         spec = _validate_wave(c) if c.type.upper() in ("V", "I") else None
         if spec is None or spec["type"] not in _AFINES:
             out.add(c)

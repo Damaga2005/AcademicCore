@@ -31,6 +31,15 @@ from academic_core.domain.circuits.units import parse_quantity as q
 UNO = Unit("1", "1", "", (0,) * 7, D(1))
 K_Q = mp.mpf("1.380649e-23") / mp.mpf("1.602176634e-19")
 
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    """Precisión de los oráculos sin tocar la global de mpmath para otras pruebas."""
+    previa = mp.mp.dps
+    mp.mp.dps = 40
+    yield
+    mp.mp.dps = previa
+
+
 
 def _mos_cs(pol="NMOS"):
     s = 1 if pol == "NMOS" else -1
@@ -62,7 +71,6 @@ def _jfet_cs(pol="NCHAN"):
                                      (85, {"bex": "-2", "tcv": "-0.0015"})])
 def test_mosfet_saturado_a_otra_temperatura(pol, temp, mt):
     caliente = P.aplica(_mos_cs(pol), "TEMP", D(temp), mt)
-    mp.mp.dps = 40
     razon = (mp.mpf(temp) + mp.mpf("273.15")) / (27 + mp.mpf("273.15"))
     kp = mp.mpf("1e-3") * razon ** mp.mpf(mt.get("bex", "-1.5"))
     vto = 1 + mp.mpf(mt.get("tcv", "0")) * (temp - 27)
@@ -81,7 +89,6 @@ def test_mosfet_saturado_a_otra_temperatura(pol, temp, mt):
                                      (0, {"betatce": "0.3"}), (27, {"vptc": "0.01"})])
 def test_jfet_saturado_a_otra_temperatura(pol, temp, mt):
     caliente = P.aplica(_jfet_cs(pol), "TEMP", D(temp), mt)
-    mp.mp.dps = 40
     dt = temp - 27
     vp = 2 + mp.mpf(mt.get("vptc", "0")) * dt
     idss = mp.mpf("4e-3") * mp.mpf("1.01") ** (mp.mpf(mt.get("betatce", "0")) * dt) * (vp / 2) ** 2
@@ -116,7 +123,6 @@ def test_br_sigue_a_xtb_como_bf():
 
 
 def test_eg_varshni_y_diodo_contra_lambert():
-    mp.mp.dps = 40
 
     def eg(t):
         return mp.mpf("1.16") - mp.mpf("7.02e-4") * t * t / (t + 1108)

@@ -35,6 +35,15 @@ from academic_core.domain.circuits.units import parse_quantity as q
 
 VT = "0.025852"
 
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    """Precisión de los oráculos sin tocar la global de mpmath para otras pruebas."""
+    previa = mp.mp.dps
+    mp.mp.dps = 40
+    yield
+    mp.mp.dps = previa
+
+
 
 def _pnjlim_float(vnew, vold, vt, vcrit):
     """SPICE3 DEVpnjlim, sin el contador `icheck`."""
@@ -96,7 +105,6 @@ def serie(v, r, i_s="1e-14"):
 
 
 def lambert(V, R, Is):
-    mp.mp.dps = 40
     nvt = mp.mpf(VT)
     V, R, Is = mp.mpf(V), mp.mpf(R), mp.mpf(Is)
     i = nvt / R * mp.lambertw(Is * R / nvt * mp.exp((V + Is * R) / nvt)).real - Is

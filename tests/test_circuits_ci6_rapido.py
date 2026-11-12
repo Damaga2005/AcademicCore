@@ -393,3 +393,34 @@ def test_el_contraste_mc_detecta_un_op_rapido_erroneo(monkeypatch):
 def test_mc_motor_invalido():
     with pytest.raises(EntradaInvalida):
         sim_mc.medida_nudo("x", "turbo")
+
+
+def test_d12_tr_exacto_con_ic_arranca_consistente_y_coincide_con_el_rapido():
+    # D12 (2026-11-12): con condición inicial en C y L el circuito sustituto de
+    # t = 0 da iC(0) y vL(0) exactos; ya no se pisan con la sonda BE de 5 ps.
+    # Antes, con la fuente senoidal con pendiente en t = 0, la diferencia con el
+    # rápido (que usa los valores consistentes) era ~10⁻⁸ V; ahora es redondeo.
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
+    # ic = el punto de trabajo en t = 0 (fuente a 0,5 V; L en corto, C abierto),
+    # que es donde arranca el rápido
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    from decimal import localcontext
+    with localcontext() as cx:
+        cx.prec = 50
+        il0, vc0 = D("0.5") / 520, D("0.5") * 500 / 520
+    c = Circuit("rlct_ic")
+    for x in _rlc_tran().components:
+        extra = ({"ic": Quantity(vc0, parse_unit("V"))} if x.type == "C" else
+                 {"ic": Quantity(il0, parse_unit("A"))} if x.type == "L" else {})
+        c.add(Component(x.ref, x.type, x.value, dict(x.pins), {**x.parameters, **extra},
+                        dict(x.metadata)))
+    h = D("5e-6")
+    ex = solve_transient(c, TransientConfig("TR", h * 60, h, h, h, D("1e-9"), D("1e-12"),
+                                            adaptive=False))
+    assert not any("BE probe" in d for d in ex.diagnostics)
+    tr = R.transitorio(R.ensambla(_rlc_tran()), float(h), 60, "TR")
+    for red in ("a", "b"):
+        ye = [float(v) for v in ex.node_trajectory(red)]
+        assert max(abs(u - v) for u, v in zip(ye, tr.nudo(red))) < 1e-12
+    il = [float(v) for v in ex.inductor_current("L1")]
+    assert max(abs(u - v) for u, v in zip(il, tr.corriente_l("L1"))) < 1e-12

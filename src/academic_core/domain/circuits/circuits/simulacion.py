@@ -372,6 +372,12 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
         FloatingCircuitError, InconsistentSystemError, MissingReferenceError,
         NumericalSolveError, SingularSystemError,
     )
+    if analisis.tipo != "TRAN":
+        conmutados = [c.ref for c in circuito.components
+                      if c.type.upper() == "R" and "interruptor" in (c.parameters or {})]
+        if conmutados:
+            raise EntradaInvalida(f"{analisis.tipo}: {', '.join(conmutados)} son interruptores "
+                                  "controlados por tiempo; solo se simulan en TRAN (§8.13)")
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
           "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
           "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim,

@@ -107,7 +107,7 @@ from academic_core.domain.circuits.units import (
     parse_unit,
 )
 
-ENGINE_VERSION = "f8l-transient/1.2"
+ENGINE_VERSION = "f8l-transient/1.3"  # 1.3 (CI-6 D12): exact TR start for C/L with IC
 
 # Deterministic iteration budget for a whole transient run (analogous to
 # MAX_ITER per Newton solve; recorded in provenance).
@@ -1354,6 +1354,15 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     # solve then returns one of many solutions, tagged, and the BE probe
     # below fixes them (they are values at t=0+, set by the derivatives).
     dc0 = solve_nonlinear_dc(init, allow_nonunique=True)
+    if dc0.status != NonlinearStatus.CONVERGED:
+        # CI-6 (2026-11-12): e.g. an inductor current forced through a diode
+        # (a switch that opens in a buck) sends Newton from zero to an
+        # exp overflow; retry once with pnjlim junction limiting. A start
+        # that already converged is untouched (same iteration as before).
+        retry = solve_nonlinear_dc(init, allow_nonunique=True, limit_junctions=True)
+        if retry.status == NonlinearStatus.CONVERGED:
+            dc0 = retry
+            diagnostics.append("t=0 initial DC solve: converged with pnjlim limiting")
     nonunique = any(NON_UNIQUE_TAG in d for d in dc0.diagnostics)
     if dc0.status != NonlinearStatus.CONVERGED:
         return _fail(
@@ -1417,8 +1426,19 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     # delta = h_init * 1e-6, not committed, gives i_C = C dv_C/dt and
     # v_L = L di_L/dt at t = delta/2 (error O(delta)). If the probe does
     # not complete, the first TR step falls back to BE.
+    #
+    # D12 (CI-6, 2026-11-12): a C WITH an IC is a V source in the t=0 solve
+    # and an L WITH an IC an I source, so (when that solve is unique) its
+    # aux current is exactly i_C(0+) and its terminal voltage exactly
+    # v_L(0+): those are consistent and are kept. Before, the probe also
+    # overwrote them, putting O(delta * dV/dt) into v_L(0) with a sloped
+    # source at t = 0, which TR then carried. The probe now only fixes the
+    # C/L without an IC (or every one when the t=0 state is not unique).
     tr_be_start = False
-    tr_probe = config.method == "TR" and bool(system.cap_list or system.ind_list)
+    exactos = set() if nonunique else {
+        ref for ref, (kind, _sub) in subs.items() if kind in ("C-V", "L-I")}
+    tr_probe = config.method == "TR" and any(
+        c.ref.upper() not in exactos for c in (*system.cap_list, *system.ind_list))
     if not _probe and (tr_probe or nonunique):
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
         probe = solve_transient(circuit, TransientConfig(
@@ -1438,18 +1458,23 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                 return probe.node_trajectories[net][-1]
             for c in system.cap_list:
                 ref = c.ref.upper()
+                if ref in exactos:
+                    continue
                 v_d = ctx.subtract(_probe_v(c.pins["1"]), _probe_v(c.pins["2"]))
                 v_0 = dyn_c[ref][0][0]
                 dyn_c[ref][0] = (v_0, ctx.divide(ctx.multiply(
                     system.cap_value[ref], ctx.subtract(v_d, v_0)), delta))
             for c in system.ind_list:
                 ref = c.ref.upper()
+                if ref in exactos:
+                    continue
                 i_d = probe.inductor_currents[ref][-1]
                 i_0 = dyn_l[ref][0][0]
                 dyn_l[ref][0] = (i_0, ctx.divide(ctx.multiply(
                     system.ind_value[ref], ctx.subtract(i_d, i_0)), delta))
             diagnostics.append(
-                f"TR start: i_C/v_L at t=0 from a BE probe of {delta} s")
+                f"TR start: i_C/v_L at t=0 from a BE probe of {delta} s"
+                + (f" (exact from the t=0 solve: {sorted(exactos)})" if exactos else ""))
         elif probe.status != TransientStatus.COMPLETED and nonunique:
             return _fail(
                 TransientStatus.INVALID,

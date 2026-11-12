@@ -9,8 +9,8 @@ absorbed into the step before it when it is at most ``1e-12*h``.
 
 Oracle: the closed form of each fixed-step recurrence on an RC discharge
 (BE: ``v0/(1+h/tau)^n``; TR: ``v0*((1-h/2tau)/(1+h/2tau))^n``), independent
-of the engine's companion models and Newton loop (TR with the engine's
-documented BE-probe start).
+of the engine's companion models and Newton loop (TR from the exact
+consistent start, D12).
 """
 from __future__ import annotations
 
@@ -50,14 +50,11 @@ def _fixed(method: str, h: Decimal, tstop: Decimal) -> TransientConfig:
 def _recurrence(method: str, h: Decimal, n: int) -> Decimal:
     if method == "BE":
         return V0 / (1 + h / TAU) ** n
-    # TR starts from dv/dt(0) estimated by a BE probe of h*1e-6 (engine
-    # diagnostic "TR start: i_C/v_L at t=0 from a BE probe"); after the first
-    # step the TR derivative is exactly -v/tau.
-    hp = h * Decimal("1e-6")
-    d0 = (V0 / (1 + hp / TAU) - V0) / hp
-    v = (V0 / h + d0 / 2) / (1 / h + 1 / (2 * TAU))
+    # TR starts from the exact dv/dt(0) = -V0/tau: C has an IC, so the t=0
+    # solve (a V source in its place) gives i_C(0) exactly (CI-6 D12,
+    # f8l-transient/1.3; before, a BE probe of h*1e-6 estimated it).
     a = h / (2 * TAU)
-    return v * ((1 - a) / (1 + a)) ** (n - 1)
+    return V0 * ((1 - a) / (1 + a)) ** n
 
 
 @pytest.mark.parametrize("method", ["BE", "TR"])
