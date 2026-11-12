@@ -39,7 +39,7 @@ optimizador, barridos anidados, temperatura y curvas derivadas.
 from __future__ import annotations
 
 import re
-from decimal import Decimal
+from decimal import Context, Decimal
 from itertools import product
 
 from academic_core.domain.circuits.circuit import Circuit, Component
@@ -51,8 +51,8 @@ MAX_COMBINACIONES = 2000
 #: k/q (V/K), CODATA 2018 (k = 1,380649e-23 J/K y q = 1,602176634e-19 C exactos).
 #: 2026-11-12: a 50 cifras; antes se dividía con el contexto por defecto (28) al
 #: importar y Vt(T) quedaba en 28 cifras aunque el resto fuera a 50.
-K_SOBRE_Q = __import__("decimal").Context(prec=50).divide(Decimal("1.380649E-23"),
-                                                          Decimal("1.602176634E-19"))
+K_SOBRE_Q = Context(prec=50).divide(Decimal("1.380649E-23"),
+                                   Decimal("1.602176634E-19"))
 CERO_ABSOLUTO = Decimal("273.15")
 
 
@@ -138,7 +138,7 @@ def aplica(circuito: Circuit, parametro: str, valor: Decimal,
         t_k = valor + CERO_ABSOLUTO
         if t_k <= 0:
             raise EntradaInvalida("TEMP por debajo del cero absoluto")
-        vt = __import__("decimal").Context(prec=50).multiply(K_SOBRE_Q, t_k)  # no a 28
+        vt = Context(prec=50).multiply(K_SOBRE_Q, t_k)  # a 50 cifras, no a 28
         mt = _modelo_t(modelo_t)
         if mt is not None:
             refs = {c.ref.upper(): c.type.upper() for c in circuito.components}

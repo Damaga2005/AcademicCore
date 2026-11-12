@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation, Overflow
 from enum import Enum
@@ -44,6 +45,7 @@ from academic_core.domain.circuits.math.linsolve import (
     solve as linsolve,
 )
 from academic_core.domain.circuits.math.trig import (
+    decimal_cos,
     decimal_pi,
     decimal_sin,
     make_context,
@@ -289,18 +291,28 @@ _WAVE_REQUIRED = {
     "dsine": frozenset({"vo", "va", "freq", "td", "theta", "phase"}),
     # 2026-11-12 (CI-6 §8.5): ruido blanco gaussiano (TRNOISE de ngspice sin 1/f ni
     # RTS): muestras N(0, 1) cada `nt` segundos, sembradas con `seed` (Mersenne
-    # Twister de `random`), interpoladas en línea recta: vo + na·g(t).
+    # Twister de `random`, Box-Muller en Decimal), interpoladas en línea recta:
+    # vo + na·g(t).
     "noise": frozenset({"vo", "na", "nt", "seed"}),
 }
 
 #: tope de muestras de una onda `noise` (memoria: se guardan las ya generadas)
 MAX_MUESTRAS_RUIDO = 1_000_000
-_RUIDO: dict = {}           # semilla -> muestras N(0, 1) ya generadas (Decimal)
-_RUIDO_CERROJO = __import__("threading").Lock()
+_RUIDO: dict = {}           # semilla -> (muestras N(0, 1) ya generadas, generador)
+_RUIDO_CERROJO = threading.Lock()
+
+
+def _uniforme_abierta(rng) -> Decimal:
+    """Uniforme en (0, 1) con 53 bits del generador, sin pasar por float."""
+    return (Decimal(rng.getrandbits(53)) + Decimal("0.5")) / Decimal(2 ** 53)
 
 
 def muestras_ruido(semilla: int, hasta: int) -> list:
-    """Las `hasta + 1` primeras muestras N(0, 1) de la semilla (reproducibles)."""
+    """Las `hasta + 1` primeras muestras N(0, 1) de la semilla (reproducibles).
+
+    Box-Muller en Decimal (50 cifras) con uniformes de 53 bits del Mersenne
+    Twister de `random` (`getrandbits`, estable entre versiones): este módulo
+    no usa coma flotante."""
     import random
     if hasta >= MAX_MUESTRAS_RUIDO:
         raise InvalidCircuitError(
@@ -311,8 +323,15 @@ def muestras_ruido(semilla: int, hasta: int) -> list:
         if lista is None:
             lista, rng = [], random.Random(semilla)
             _RUIDO[semilla] = (lista, rng)
-        while len(lista) <= hasta:
-            lista.append(Decimal(repr(rng.normalvariate(0.0, 1.0))))
+        if len(lista) <= hasta:
+            ctx = make_context()
+            dos_pi = ctx.multiply(Decimal(2), decimal_pi(ctx))
+            while len(lista) <= hasta:
+                u1, u2 = _uniforme_abierta(rng), _uniforme_abierta(rng)
+                r = ctx.sqrt(ctx.multiply(Decimal(-2), ctx.ln(u1)))
+                ang = ctx.multiply(dos_pi, u2)
+                lista.append(ctx.multiply(r, decimal_cos(ang, ctx)))
+                lista.append(ctx.multiply(r, decimal_sin(ang, ctx)))
         return lista
 
 #: claves que pueden faltar (con su valor por defecto)

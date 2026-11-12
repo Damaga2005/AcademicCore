@@ -112,7 +112,9 @@ def test_ruido_reproducible_interpolado_y_con_su_estadistica():
     assert v == [T._wave_value(spec, D(0), D("0.00001") * k, ctx) for k in range(4001)]
     # entre dos muestras, la recta
     medio = T._wave_value(spec, D(0), D("0.000015"), ctx)
-    assert abs(medio - (v[1] + v[2]) / 2) < D("1e-40")
+    import decimal
+    with decimal.localcontext(decimal.Context(prec=60)):     # el oráculo, no a 28 cifras
+        assert abs(medio - (v[1] + v[2]) / 2) < D("1e-45")
     xs = [float(x) for x in v]
     n = len(xs)
     assert abs(statistics.mean(xs) - 0.5) < 4 * 0.2 / math.sqrt(n)
@@ -159,11 +161,11 @@ def test_ruido_dos_hilos_ven_la_misma_secuencia():
         h.start()
     for h in hilos:
         h.join()
-    import random
-    rng = random.Random(99991)
-    esperado = [D(repr(rng.normalvariate(0.0, 1.0))) for _ in range(3001)]
-    assert all(s == esperado for s in salida.values())
-    assert referencia == T.muestras_ruido(12345, 3000)
+    concurrente = salida[0]
+    T._RUIDO.pop(99991, None)
+    esperado = list(T.muestras_ruido(99991, 3000))          # un solo hilo, desde cero
+    assert all(x == esperado for x in salida.values()) and concurrente == esperado
+    assert referencia == T.muestras_ruido(12345, 3000)[:len(referencia)]
 
 
 # --------------------------------------------------------------- §8.5 CSV --
