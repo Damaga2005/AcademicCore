@@ -150,7 +150,7 @@ Local, Linux, Python 3.13.18. **No es CI.**
 | los 6 fallos, tras corregirlos, más todas las `test_circuits_ci6_*.py`, `test_architecture.py`, `test_f4_security.py` y los ficheros de los fallos | **840 pasan**, 1 saltada, 0 fallos |
 | `pytest -m external tests/test_circuits_ci6_ngspice.py tests/test_circuits_ngspice_real.py` (ngspice 42 instalado en el contenedor) | 13 pasan |
 | `pytest -m perf tests/test_circuits_ci6_perf.py` (dos pasadas) | 4 pasan, 1 falla (§2.2: el OP sellado por `corre`) |
-| `slow` que pasan por lo cambiado (`test_circuits_opamp_limites.py`, `test_f8g_twoport_transformer.py`, `test_f8n_lab_valid.py`) | SLOW_RESULTADO |
+| `slow` que pasan por lo cambiado (`test_circuits_opamp_limites.py`, `test_f8g_twoport_transformer.py`, `test_f8n_lab_valid.py`) | 4 pasan (19 min 45 s) |
 | mutaciones a mano: álgebra (4: 3 detectadas y 1 **equivalente**, el pivote del Gauss de CI-1, que con aritmética exacta no cambia la solución), motor rápido (7, todas detectadas tras reforzar la prueba de `OpRepetido`), lo cerrado (15, todas detectadas) | — |
 
 Los 6 fallos de la suite eran míos: `mna/transient.py` tiene la política «sin coma flotante» y

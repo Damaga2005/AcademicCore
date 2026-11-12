@@ -8,7 +8,7 @@
 - **§8.5** ondas `dsine` (seno amortiguado con fase) y `noise` (gaussiano sembrado) y `onda_csv`; **§8.14** AC-SIM-005 (paso mínimo) y AC-SIM-006 (oscilación numérica) con `arreglos`; **§8.4** temperatura con Is(T), Bf(T) y R(T) (`modelo_t`, opcional); **§8.8** ruido de cuantización y de fase en `corre("NOISE")`; **§8.6** modelo π contra el dispositivo completo; **§8.1/§8.2** cola de simulaciones en hilo aparte en `application` (ninguna pantalla la usa).
 - Defectos: `Vt(T)` a 28 cifras (D11); hallazgo sin corregir en el transitorio exacto: TR arranca con iC/vL de una sonda BE de 5 ps (D12).
 - **Falta**: OP sellado < 20 ms, la UI (cola en pantalla, parciales, reanudación, «arreglar»), §8.11, corpus de convertidores y líneas, `pnjlim`, CI de GitHub (no ejecutada). Gate `GATE-CIRCUITS-LAB-CI6-3.md`.
-- RESULTADOS_SUITE
+- Suite local sin `slow`/`perf`/`external`: 18 142 pasan, 143 saltadas, 1 xfail y 6 fallos míos (float y `__import__` en `mna/transient.py`, matriz trazable sin regenerar), corregidos y repasados sus ficheros con los de CI-6 (840 pasan); la suite entera no se ha vuelto a pasar tras la corrección. `external` ngspice 42: 13 pasan; `slow` que tocan lo cambiado: 4 pasan; `perf`: 4 de 5. CI no ejecutada.
 
 ## 2026-11-11 - Circuitos CI-2: vigesimoséptima tanda (L7, fase del ciclo límite, suma de senoides por recurrencia y reducción de ángulos de `trig`)
 
