@@ -14,7 +14,7 @@ tienen ahora implementación y pruebas, con los límites de §3 y §5. Algunas q
 - el régimen permanente no cubre la conducción discontinua;
 - la UI lista los enlaces de §8.11, pero no los crea.
 
-Local (no CI): §4.
+Local (no CI): suite completa sin `slow`/`perf`/`external` **18 611 pasan**, 148 saltadas, 1 xfail, **0 fallos** (§4).
 
 ## 2. Qué se hizo
 
@@ -71,8 +71,9 @@ Local, Linux x86-64, Python 3.13. **No es CI.**
 
 | Orden | Resultado |
 |---|---|
-| suite completa, `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external" $(grupo)`, los 649 ficheros `tests/test_*.py` en 4 grupos en paralelo | SUITE_PENDIENTE |
+| suite completa, `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external" $(grupo)`, los 649 ficheros `tests/test_*.py` en 4 grupos en paralelo | 4498 + 4796 + 5360 + 3957 = **18 611 pasan**, 148 saltadas, 1 xfail, **0 fallos** (salida 0 en los cuatro) |
 | los cuatro ficheros nuevos | 92 pasan |
+| los 13 ficheros que leen `CHANGELOG`, `docs/gates`, `CIRCUITS_LAB.md` o la matriz | 862 pasan |
 | SPICE, CI-3, CI-4, CI-5, CI-8, F7/F8, editor de esquemas, `test_circuits_ci6_rapido.py` tras dar de alta `U` | pasan (salvo la cuenta de la biblioteca, corregida arriba) |
 | mutaciones a mano | §3 |
 

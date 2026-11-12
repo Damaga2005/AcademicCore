@@ -7,7 +7,7 @@
 - **§8.13 régimen permanente** por disparo (`sim_transitorio.estacionario`, `TRAN {"estacionario": T}`): buck con diodo en conducción continua contra 150 periodos de fuerza bruta; en discontinua falla cerrado.
 - **§8.11**: migración 026 `simulation_links`; `simulacion_maestria.guarda`/`enlaces` (la huella se recalcula al leer; una fila alterada se rehúsa); `PanelEnlaces` en el panel de simulación (solo lista).
 - Pruebas nuevas: 92 en cuatro ficheros `test_circuits_ci6_*`; cambian `test_circuits_ci4.py` (16 tipos) y `test_migration.py` (26 migraciones). Mutaciones a mano: 31 (25 detectadas, 5 que sobrevivían con prueba añadida, 1 equivalente).
-- Local: SUITE_PENDIENTE. Sin `slow`, sin `external` (sin ngspice: la exportación de la línea no se ha simulado), sin CI.
+- Local: suite completa sin `slow`/`perf`/`external` 18 611 pasan, 148 saltadas, 1 xfail, 0 fallos (4 grupos); los 13 ficheros que leen los documentos, 862 pasan. Sin `slow`, sin `external` (sin ngspice: la exportación de la línea no se ha simulado), sin CI.
 - Gate `GATE-CIRCUITS-LAB-CI6-6.md`; matriz regenerada (solo listas de pruebas).
 
 ## 2026-11-12 - Circuitos CI-6: el resto de la lista (UI de la cola, §8.11, pnjlim, región, temperatura, D12, convertidores y línea; CI-6 no cerrada)
