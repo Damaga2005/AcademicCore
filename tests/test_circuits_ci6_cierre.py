@@ -240,14 +240,17 @@ def test_t8_5_monte_carlo_contra_la_propagacion_lineal():
     assert r2_.digest == r.digest
 
 
-def test_mc_uniforme_y_ley_no_hecha_se_dice():
+def test_mc_uniforme_y_ley_incompleta_se_dice():
     r = corre(divisor(), Analisis("MC", {"vars": {"R1": {"tipo": "uniforme", "min": 1900,
                                                          "max": 2100}},
                                          "n": 400, "semilla": 3, "mira": ["n2"]}))
     assert 7.8 < float(r.medidas["min"]) and float(r.medidas["max"]) < 8.2
     from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
-    with pytest.raises(EntradaInvalida, match="triangular"):
+    # 2026-11-12: la triangular ya está hecha (`sim_mc`); incompleta, se dice qué falta
+    with pytest.raises(EntradaInvalida, match="triangular necesita min, moda, max"):
         corre(divisor(), Analisis("MC", {"vars": {"R1": {"tipo": "triangular"}}}))
+    with pytest.raises(EntradaInvalida, match="ley 'rara'"):
+        corre(divisor(), Analisis("MC", {"vars": {"R1": {"tipo": "rara"}}}))
 
 
 # ------------------------------------------ T8-6 ruido térmico √(4kTR) ----

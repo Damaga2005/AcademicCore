@@ -92,6 +92,22 @@ def serie_e(nominal: Decimal, tol: Decimal, serie: str) -> list:
     return sorted(set(out))
 
 
+#: claves obligatorias de cada ley (alguna de cada tupla interna)
+_CLAVES = {"uniforme": (("min",), ("max",)), "triangular": (("min",), ("moda",), ("max",)),
+           "normal": (("media", "nominal"), ("dev", "tol")),
+           "lognormal": (("nominal",), ("tol",)), "discreta": (("nominal",), ("tol",)),
+           "lotdev": (("nominal",), ("lot",), ("dev",), ("grupo",))}
+
+
+def valida_ley(ref: str, d: dict) -> None:
+    tipo = d.get("tipo", "normal")
+    if tipo not in _CLAVES:
+        raise EntradaInvalida(f"{ref}: ley {tipo!r}; son {', '.join(LEYES)}")
+    falta = [" o ".join(alt) for alt in _CLAVES[tipo] if not any(k in d for k in alt)]
+    if falta:
+        raise EntradaInvalida(f"{ref}: la ley {tipo} necesita {', '.join(falta)}")
+
+
 def _inversa(d: dict, u: float) -> Decimal:
     tipo = d.get("tipo", "normal")
     if tipo == "uniforme":
@@ -140,6 +156,8 @@ def _desvio(ley: str, semiancho: float, u: float) -> float:
 def plan(vars_: dict, n: int, semilla: int, lhs: bool = False) -> list:
     """Lista de n dicts {ref: valor} (Decimal, unidades base)."""
     refs = list(vars_)
+    for r in refs:
+        valida_ley(r, vars_[r])
     grupos = sorted({d["grupo"] for d in vars_.values() if d.get("tipo") == "lotdev"})
     # columnas: una por variable (o su DEV) y una por grupo de LOT
     k = len(refs) + len(grupos)
