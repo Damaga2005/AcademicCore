@@ -199,7 +199,34 @@ def quiebros(circuito: Circuit, tstop: Decimal) -> list:
             out.update(nt * k for k in range(1, int(tstop / nt) + 1) if nt * k < tstop)
         elif spec["type"] == "dsine" and 0 < spec["td"] < tstop:
             out.add(spec["td"])           # constante antes de td, seno después
+    retardos = _retardos(circuito, tstop)
+    if retardos and (len(out) + 1) * len(retardos) <= MAX_QUIEBROS_LINEAS:
+        # §8.13: lo que entra en una línea sale TD después: los quiebros
+        # retrasados (sumas de los TD) también lo son; así la historia de
+        # Branin tiene un punto en cada quiebro y no se interpola a través de él
+        # (t = 0 también: ahí arranca la onda y su pendiente salta)
+        base = set(out) | {Decimal(0)}
+        out.update(b + o for b in base for o in retardos if 0 < b + o < tstop)
     return sorted(out)
+
+
+#: tope de quiebros retrasados por las líneas (fuera de él, sin añadirlos: la
+#: historia se interpola y TR contra TR/2 decide)
+MAX_QUIEBROS_LINEAS = 50_000
+
+
+def _retardos(circuito: Circuit, tstop: Decimal) -> list:
+    """Sumas de los TD de las líneas ideales (con repetición) menores que tstop."""
+    tds = sorted({c.parameters["TD"].to_base() for c in circuito.components
+                  if c.type.upper() == "U" and "TD" in (c.parameters or {})})
+    if not tds or tds[0] <= 0:
+        return []
+    hechas, frente = set(), {Decimal(0)}
+    while frente and len(hechas) <= MAX_QUIEBROS_LINEAS:
+        nuevo = {o + td for o in frente for td in tds if o + td < tstop} - hechas
+        hechas |= nuevo
+        frente = nuevo
+    return sorted(hechas) if len(hechas) <= MAX_QUIEBROS_LINEAS else []
 
 
 _AFINES = ("step", "pulse", "pwl", "noise")
@@ -407,8 +434,11 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     tipos = {c.ref.upper(): c.type.upper() for c in tramo.components}
     vc = {r: v for r, v in ics.items() if tipos.get(r) == "C"}
     il = {r: v for r, v in ics.items() if tipos.get(r) == "L"}
+    # líneas ideales (§8.13): su historia de los últimos TD pasa de un trozo al siguiente
+    hist = {r: v for r, v in ics.items() if tipos.get(r) == "U"}
     try:
-        inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a))
+        inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
+        inicio = inicio + (hist,)
         dur = b - a
         hh = min(h, dur)
         n = int(dur // hh)
@@ -429,6 +459,7 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
                                           - (x[i2] if i2 is not None else 0.0)))
     for ref, k, _l in sis.bobs:
         final[ref.upper()] = Decimal(repr(x[k]))
+    final.update(tr.final[2])
     return SimpleNamespace(status=TransientStatus.COMPLETED, times=tiempos,
                            node_trajectories=nudos, inductor_currents=corrientes,
                            diagnostics=(), estado_final=final)
@@ -550,6 +581,164 @@ def localiza_cruce(circuito: Circuit, r: dict, nudo: str, nivel: Decimal,
     return out
 
 
+# ------------------------------------------- régimen permanente (disparo) ----
+
+#: periodicidad exigida al estado: |Φ(x) − x| ≤ TOL·máx(1, |x|) en cada componente
+TOL_PERIODICO = Decimal("1e-9")
+#: iteraciones de Newton del disparo
+MAX_ITER_DISPARO = 12
+
+
+def _es_multiplo(a: Decimal, b: Decimal) -> bool:
+    """¿`a` es múltiplo entero de `b` (> 0), a 10⁻⁹ relativo?"""
+    k = (a / b).to_integral_value()
+    return k >= 1 and abs(a - k * b) <= abs(a) * Decimal("1e-9")
+
+
+def comprueba_periodico(circuito: Circuit, periodo: Decimal) -> None:
+    """`EntradaInvalida` si alguna excitación no es periódica de periodo
+    `periodo` (o un divisor): solo continua, `pulse` con su periodo divisor,
+    `sine` sin retardo con freq·periodo entero e interruptores con su periodo
+    divisor. Lo demás (PWL, exponencial, ruido, seno amortiguado o con retardo)
+    no se acepta: el estado periódico no existiría o no se puede afirmar."""
+    if periodo <= 0:
+        raise EntradaInvalida("periodo > 0")
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "U":
+            raise EntradaInvalida(f"{c.ref}: régimen permanente con líneas ideales no "
+                                  "está hecho (su estado es toda la historia de TD)")
+        sw = interruptor(c)
+        if sw is not None and not _es_multiplo(periodo, sw["periodo"]):
+            raise EntradaInvalida(f"{c.ref}: el interruptor tiene periodo {sw['periodo']} s, "
+                                  f"que no divide {periodo} s")
+    for ref, spec in _ondas(circuito).items():
+        tipo = spec["type"]
+        if tipo == "dc":
+            continue
+        if tipo == "pulse" and spec["period"] > 0 and _es_multiplo(periodo, spec["period"]):
+            continue
+        if tipo == "sine" and spec["td"] == 0 and \
+                _es_multiplo(periodo * spec["freq"], Decimal(1)):
+            continue
+        raise EntradaInvalida(f"{ref}: onda {tipo} no periódica de periodo {periodo} s "
+                              "(régimen permanente: continua, pulse o sine con ese periodo)")
+
+
+def _estado_de(circuito: Circuit, r: dict, refs: list) -> list:
+    tipos = {c.ref.upper(): c for c in circuito.components}
+    out = []
+    for ref in refs:
+        c = tipos[ref]
+        if c.type.upper() == "L":
+            out.append(Decimal(r["corrientes"][ref][-1]))
+        else:
+            def v(net):
+                tray = r["nudos"].get(net)
+                return Decimal(tray[-1]) if tray is not None else Decimal(0)
+            out.append(v(c.pins["1"]) - v(c.pins["2"]))
+    return out
+
+
+def _resuelve(a: list, b: list) -> list:
+    """Gauss con pivote parcial en Decimal (sistemas de unos pocos estados)."""
+    n = len(b)
+    m = [list(f) + [y] for f, y in zip(a, b)]
+    for k in range(n):
+        p = max(range(k, n), key=lambda i: abs(m[i][k]))
+        if m[p][k] == 0:
+            raise InvarianteRota("disparo: la matriz de Newton es singular (estado no "
+                                 "determinado por la periodicidad)")
+        m[k], m[p] = m[p], m[k]
+        for i in range(k + 1, n):
+            f = m[i][k] / m[k][k]
+            for j in range(k, n + 1):
+                m[i][j] -= f * m[k][j]
+    x = [Decimal(0)] * n
+    for i in reversed(range(n)):
+        x[i] = (m[i][n] - sum(m[i][j] * x[j] for j in range(i + 1, n))) / m[i][i]
+    return x
+
+
+#: periodos desde reposo antes del primer Newton (semilla), y medios pasos
+#: de amortiguación como mucho por iteración
+CALIENTA_DISPARO = 3
+MAX_MEDIOS_PASOS = 6
+
+
+def estacionario(circuito: Circuit, periodo: Decimal, *, metodo: str = "TR",
+                 h: Decimal | None = None, motor: str = "exacto",
+                 max_iter: int = MAX_ITER_DISPARO, semilla: dict | None = None,
+                 calienta: int = CALIENTA_DISPARO) -> dict:
+    """Régimen permanente periódico por **disparo** (shooting): el estado x
+    (tensión de cada C, corriente de cada L) tal que integrar un periodo
+    desde x vuelve a x. Newton sobre g(x) = Φ(x) − x con el jacobiano de Φ
+    por diferencias (un periodo más por estado); cada Φ es `integra` con
+    `inicio="reposo"` y `ic = x` (los mismos trozos que el TRAN). La semilla es
+    `semilla` o, si no se da, `calienta` periodos desde reposo; el paso de
+    Newton se amortigua (medio paso si Φ falla o el residuo no baja, hasta
+    `MAX_MEDIOS_PASOS`). Falla cerrado (`InvarianteRota`) si no llega a
+    `TOL_PERIODICO` en `max_iter`."""
+    from academic_core.domain.circuits.circuits.sim_control import punto
+    comprueba_periodico(circuito, periodo)
+    refs = sorted(c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L"))
+    if not refs:
+        raise EntradaInvalida("régimen permanente: sin C ni L no hay estado (es resistivo)")
+    kw = dict(tstop=periodo, metodo=metodo, h=h, inicio="reposo", motor=motor)
+    evaluaciones = [0]
+
+    def phi(x):
+        punto("TRAN: disparo", evaluaciones[0])
+        evaluaciones[0] += 1
+        return _estado_de(circuito, integra(circuito, ic=dict(zip(refs, x)), **kw), refs)
+    x = [Decimal(str((semilla or {}).get(r, 0))) for r in refs]
+    if semilla is None:
+        for _ in range(calienta):
+            x = phi(x)
+
+    def residuo(x, fx):
+        g = [a - b for a, b in zip(fx, x)]
+        return g, max(abs(gi) / max(Decimal(1), abs(xi)) for gi, xi in zip(g, x))
+    historia = []
+    fx = phi(x)
+    for it in range(max_iter):
+        g, peor = residuo(x, fx)
+        historia.append(peor)
+        if peor <= TOL_PERIODICO:
+            return {"estado": dict(zip(refs, x)), "iteraciones": it, "residuo": peor,
+                    "historia": historia, "evaluaciones": evaluaciones[0]}
+        jac = []
+        for j in range(len(refs)):
+            d = Decimal("1e-6") * max(Decimal(1), abs(x[j]))
+            xp = list(x)
+            xp[j] += d
+            fj = phi(xp)
+            jac.append([(a - b) / d for a, b in zip(fj, fx)])
+        # (J − I)·Δ = −g, con J[i][j] = ∂Φi/∂xj (jac está por columnas)
+        a = [[jac[j][i] - (1 if i == j else 0) for j in range(len(refs))]
+             for i in range(len(refs))]
+        dx = _resuelve(a, [-gi for gi in g])
+        paso = Decimal(1)
+        for _ in range(MAX_MEDIOS_PASOS + 1):
+            xn = [xi + paso * di for xi, di in zip(x, dx)]
+            try:
+                fn = phi(xn)
+            except InvarianteRota:
+                paso /= 2
+                continue
+            if residuo(xn, fn)[1] < peor or paso < Decimal(1) / 2 ** MAX_MEDIOS_PASOS:
+                break
+            paso /= 2
+        else:
+            raise InvarianteRota(f"disparo: el paso de Newton no se puede integrar ni "
+                                 f"partido {MAX_MEDIOS_PASOS} veces (iteración {it})")
+        x, fx = xn, fn
+    raise InvarianteRota(f"disparo sin converger en {max_iter} iteraciones: residuos de "
+                         f"periodicidad {[f'{r:.3g}' for r in historia]} (exigido "
+                         f"{TOL_PERIODICO}). Qué hacer: más iteraciones, otro paso o una "
+                         "semilla cercana")
+
+
 def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
     """El análisis TRAN de `corre`: devuelve (tiempos, valores, medidas extra,
     descripción del segundo camino)."""
@@ -577,6 +766,22 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
     motor, motivo = elige_motor(circuito, params.get("motor", "auto"),
                                 rapido_posible=not adapt and metodo in ("BE", "TR"))
     traza.anade("ASSUME", "TRAN", f"motor {motor}", motivo=motivo)
+    pss = None
+    if params.get("estacionario") is not None:
+        # régimen permanente (§8.13): el estado periódico por disparo, y el
+        # transitorio sellado es un periodo desde ese estado
+        if adapt or inicio != "reposo" or ic:
+            raise EntradaInvalida("régimen permanente: paso fijo y sin inicio ni ic propios "
+                                  "(el estado inicial lo busca el disparo)")
+        tstop = Decimal(str(params["estacionario"]))
+        pss = estacionario(circuito, tstop, metodo=metodo, h=h, motor=motor,
+                           max_iter=int(params.get("max_iter_disparo", MAX_ITER_DISPARO)))
+        ic = {k: str(v) for k, v in pss["estado"].items()}
+        traza.anade("SOLVE", "TRAN", f"régimen permanente de periodo {tstop} s por disparo",
+                    despues=f"{pss['iteraciones']} iteraciones de Newton, "
+                            f"{pss['evaluaciones']} periodos integrados; residuo "
+                            f"{pss['residuo']:.3g}",
+                    motivo="Newton sobre Φ(x) − x = 0 (Φ: un periodo desde el estado x)")
     kw = dict(tstop=tstop, metodo=metodo, adaptativo=adapt, inicio=inicio, ic=ic,
               reltol=reltol, abstol=abstol, motor=motor)
     r1 = integra(circuito, h=h, **kw)
@@ -610,6 +815,21 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
                 despues=f"peor diferencia = {peor:.3g} × tolerancia",
                 motivo="el refinamiento confirma la convergencia")
     extra = {"quiebros": q, "trozos": len(r1["limites"]) - 1, "motor": motor}
+    if pss is not None:
+        # el periodo sellado vuelve a su estado (otra corrida que las del disparo)
+        refs = sorted(pss["estado"])
+        x0 = [pss["estado"][r] for r in refs]
+        x1 = _estado_de(circuito, r1, refs)
+        cierre = max(abs(a - b) / max(Decimal(1), abs(a)) for a, b in zip(x0, x1))
+        if cierre > TOL_PERIODICO * 10:
+            raise InvarianteRota(f"régimen permanente: el periodo sellado no cierra "
+                                 f"(diferencia relativa {cierre:.3g})")
+        traza.anade("VERIFY", "TRAN", "el periodo sellado vuelve a su estado inicial",
+                    despues=f"diferencia relativa {cierre:.3g} ≤ {TOL_PERIODICO * 10}",
+                    motivo="periodicidad comprobada en la corrida que se entrega")
+        extra["estacionario"] = {"periodo": tstop, "estado": dict(pss["estado"]),
+                                 "iteraciones": pss["iteraciones"], "residuo": pss["residuo"],
+                                 "cierre": cierre}
     if racha >= RACHA_OSCILACION:
         extra["avisos"] = [{"codigo": "AC-SIM-006", "racha": racha,
                             "mensaje": f"el trapecio zigzaguea en {nudo} ({racha} "
@@ -689,6 +909,19 @@ def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> 
     from academic_core.domain.circuits.mna import rapido as R
     if pedido not in ("auto", "exacto", "rapido"):
         raise EntradaInvalida(f"motor {pedido!r}: auto, exacto o rapido")
+    lineas = sorted(c.ref for c in circuito.components if c.type.upper() == "U")
+    if lineas:
+        # §8.13: la línea ideal solo la integra el motor rápido (Branin / ABCD)
+        if pedido == "exacto" or not rapido_posible:
+            raise EntradaInvalida(
+                f"líneas ideales {lineas}: solo el motor rápido las simula (TRAN con BE o "
+                "TR de paso fijo, y AC); el motor exacto no las tiene")
+        try:
+            R.ensambla(circuito)
+        except R.NoSoportado as exc:
+            raise EntradaInvalida(f"líneas ideales {lineas} y {exc}: ningún motor lo "
+                                  "simula") from None
+        return "rapido", f"líneas ideales {lineas}: motor rápido (solo él las tiene)"
     if pedido == "exacto":
         return "exacto", "pedido: motor exacto"
     if pedido == "rapido":
@@ -706,6 +939,6 @@ def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> 
     return ("rapido" if ok else "exacto"), motivo
 
 
-__all__ = ["METODOS", "INICIOS", "quiebros", "integra", "compara", "localiza_cruce",
+__all__ = ["METODOS", "INICIOS", "quiebros", "integra", "estacionario", "comprueba_periodico", "compara", "localiza_cruce",
            "corre_tran", "elige_motor", "onda_csv", "oscilacion_numerica",
            "SimulacionPasoMinimo", "SimulacionOscilacion", "RACHA_OSCILACION"]

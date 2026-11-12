@@ -8,7 +8,9 @@ parameters carry the Shichman-Hodges model), J (F8-K JFET: pins "D", "G",
 dependent sources), O (F8-F ideal
 op-amp: pins "+", "-", "o"; no value, no parameters), T (F8-G ideal
 transformer: pins "1", "2" primary +/-, "3", "4" secondary +/-, dimensionless
-turns-ratio value, no parameters). X is a **block** (CI-4 A1): one sub-sheet
+turns-ratio value, no parameters), U (CI-6 lossless transmission line, the
+SPICE ``T`` element: pins "1", "2" port 1 +/-, "3", "4" port 2 +/-; no value,
+parameters ``Z0`` and ``TD``). X is a **block** (CI-4 A1): one sub-sheet
 seen as a single symbol, so its pins are the sub-sheet interface and the
 instance declares them (``parameters["pins"]``); ``bloques.py`` defines the
 sub-sheet, flattens a hierarchy and exports it as ``.subckt``. Each declares
@@ -52,13 +54,17 @@ COMPONENT_PINS = {
     # F8-G ideal transformer: "1"/"2" primary +/-, "3"/"4" secondary +/-.
     # Turns ratio n lives in `value` (dimensionless); no parameters.
     "T": ("1", "2", "3", "4"),
+    # CI-6 §8.13 línea de transmisión ideal sin pérdidas (el elemento T de
+    # SPICE; aquí la T ya es el transformador): "1"/"2" puerto 1 +/−,
+    # "3"/"4" puerto 2 +/−. Sin valor; `parameters` = {"Z0": Ω, "TD": s}.
+    "U": ("1", "2", "3", "4"),
     # Bloque (CI-4 A1): una sola hoja vista como un símbolo. Sus pines son la
     # interfaz de la hoja y los declara la instancia
     # (`parameters["pins"]`), no el tipo; por eso la tabla no lista ninguno.
     BLOCK: (),
 }
 
-_REF_RE = re.compile(r"^([RCLVIDQEGHFOTMJX])(\d+)$", re.IGNORECASE)
+_REF_RE = re.compile(r"^([RCLVIDQEGHFOTMJUX])(\d+)$", re.IGNORECASE)
 #: Un nombre de pin es libre (``0``, ``+``, ``in``): solo se le prohíbe el
 #: espacio y el ``=``, que son sintaxis del netlist de bloques.
 _PIN_NAME_RE = re.compile(r"^[^\s=]+$")
@@ -80,7 +86,7 @@ class Component:
     # as deep immutability, and do not refactor without a demonstrated
     # functional defect.
     ref: str  # R1, C3, Q2, M1, J3, E1, G2, O1, T1, X1… (type letter + number)
-    type: str  # R|C|L|V|I|D|Q|M|J|E|G|H|F|O|T|X (T: ideal transformer, n in value; X: block/sub-sheet)
+    type: str  # R|C|L|V|I|D|Q|M|J|E|G|H|F|O|T|U|X (T: ideal transformer, n in value; U: line; X: block)
     value: Quantity | None  # None for ideal/semiconductor placeholders
     pins: dict  # pin name -> net name
     parameters: dict = field(default_factory=dict)

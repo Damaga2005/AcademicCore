@@ -98,7 +98,8 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                           allow_mosfets: bool = False,
                           allow_jfets: bool = False,
                           allow_diode_variants: bool = False,
-                          allow_transient: bool = False) -> None:
+                          allow_transient: bool = False,
+                          allow_lines: bool = False) -> None:
     if not circuit.components:
         raise InvalidCircuitError(f"circuit {circuit.name!r} has no components")
     seen_refs: set[str] = set()
@@ -232,6 +233,13 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                 raise InvalidCircuitError(
                     f"{c.ref}: non-finite inductance {c.value.format()}")
             continue
+        if c.type.upper() == "U":
+            if not allow_lines:
+                raise UnsupportedElementError(
+                    f"{c.ref}: ideal transmission line 'U' is NOT_SUPPORTED by this "
+                    f"solver (only the fast engine, CI-6 §8.13: TRAN and AC)")
+            validate_line(c)
+            continue
         if c.type.upper() not in SUPPORTED_TYPES:
             raise UnsupportedElementError(
                 f"{c.ref}: component type {c.type!r} is NOT_SUPPORTED by the "
@@ -347,12 +355,37 @@ def unknown_labels(problem: "MNAProblem") -> tuple[str, ...]:
     return tuple(labels)
 
 
+def validate_line(c) -> tuple:
+    """(Z0, TD) en unidades base de una línea ideal `U`: sin valor, Z0 en Ω
+    finita y > 0, TD en s finito y > 0; nada más en `parameters`."""
+    from academic_core.domain.circuits.units import TIME
+    if c.value is not None:
+        raise InvalidCircuitError(f"{c.ref}: an ideal line takes no value "
+                                  f"(Z0 and TD go in parameters)")
+    extra = set(c.parameters or {}) - {"Z0", "TD"}
+    if extra:
+        raise InvalidCircuitError(f"{c.ref}: unknown line parameters {sorted(extra)}")
+    out = []
+    for k, dim in (("Z0", RESISTANCE), ("TD", TIME)):
+        q = (c.parameters or {}).get(k)
+        if not isinstance(q, Quantity):
+            raise InvalidCircuitError(f"{c.ref}: missing line parameter {k}")
+        if q.dimension != dim:
+            raise DimensionalityError(f"{c.ref}: {k} = {q.format()} has the wrong dimension")
+        v = q.to_base()
+        if not (v.is_finite() and v > 0):
+            raise InvalidCircuitError(f"{c.ref}: {k} must be finite and > 0, got {q.format()}")
+        out.append(v)
+    return tuple(out)
+
+
 def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
                        allow_bjts: bool = False,
                        allow_mosfets: bool = False,
                        allow_jfets: bool = False,
                        allow_diode_variants: bool = False,
-                       allow_transient: bool = False) -> MNAProblem:
+                       allow_transient: bool = False,
+                       allow_lines: bool = False) -> MNAProblem:
     """Validate `circuit` and assemble its MNA `A x = z` system.
 
     Raises `InvalidCircuitError`, `UnsupportedElementError`,
@@ -364,12 +397,19 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
     statically stamped as a short circuit (0 V source pattern); the
     transient engine overwrites the inductor constraint rows per step with
     the dynamic companion equivalents.
+
+    With ``allow_lines`` (CI-6 §8.13, fast engine only): an ideal line ``U``
+    owns two aux currents (keys ``U1:1``/``U1:2``, like a transformer's legs)
+    and is stamped as its DC limit, which is the ideal transformer with
+    n = 1: ``V(3)−V(4) = V(1)−V(2)`` and ``I1 + I2 = 0``. The fast engine
+    overwrites those two rows in AC (ABCD) and in transient (Branin).
     """
     _validate_components(circuit, allow_diodes=allow_diodes,
                           allow_bjts=allow_bjts, allow_mosfets=allow_mosfets,
                           allow_jfets=allow_jfets,
                           allow_diode_variants=allow_diode_variants,
-                          allow_transient=allow_transient)
+                          allow_transient=allow_transient,
+                          allow_lines=allow_lines)
     ground = _reference_net(circuit)
     _check_reachability(circuit, ground)
 
@@ -385,7 +425,7 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
     # exclusively through vsource_index, so legs compose without new fields.
     tx_leg_refs = tuple(sorted(
         f"{c.ref}:{leg}" for c in circuit.components
-        for leg in (1, 2) if c.type.upper() == "T"))
+        for leg in (1, 2) if c.type.upper() in ("T", "U")))
     # F8-L inductor auxiliary currents ("L1", ...): one MNA current
     # unknown each, allocated deterministically after the transformer
     # legs. Component refs are unique circuit-wide, so bare refs are
@@ -588,13 +628,14 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
                 apply_form(ip, form, beta, negate=True)
             if im is not None:
                 apply_form(im, form, beta, negate=False)
-        elif t == "T":
+        elif t in ("T", "U"):
+            # (U: ideal line, stamped as its DC limit = transformer with n = 1)
             # Ideal transformer (turns ratio n): aux i1 = current 1->2,
             # aux i2 = current 3->4 (both leaving their "+" pin, exactly
             # like a V branch aux). Constraints: V(3)-V(4)-n(V(1)-V(2))
             # = 0 on row k1, and I1+n·I2 = 0 on row k2. Both rows/cols
             # keep the matrix square (+2 unknowns, +2 equations).
-            n = Fraction(c.value.to_base())
+            n = Fraction(c.value.to_base()) if t == "T" else Fraction(1)
             p1, p2 = idx(c.pins["1"]), idx(c.pins["2"])
             s1, s2 = idx(c.pins["3"]), idx(c.pins["4"])
             k1 = vsource_index[f"{c.ref}:1"]

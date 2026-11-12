@@ -722,6 +722,35 @@ def _lee_model(s: str, inf: InformeSpice) -> None:
     inf.modelos[nombre.upper()] = {"tipo": tipo, "params": params}
 
 
+def _linea_t(toks: list, c: Circuit, inf: InformeSpice) -> None:
+    """§8.13: `Txxx n1 n2 n3 n4 Z0=… TD=…` (línea ideal sin pérdidas de SPICE)
+    → componente `U` (aquí la T es el transformador). Solo la forma con TD:
+    la de `F=`/`NL=` (longitud eléctrica) se rechaza, no se convierte."""
+    import re
+    if len(toks) < 5:
+        raise EntradaInvalida(f"{toks[0]}: línea T con menos de 4 nudos")
+    resto = " ".join(toks[5:])
+    pares = {k.upper(): v for k, v in re.findall(r"(\w+)\s*=\s*(\S+)", resto)}
+    sobra = set(pares) - {"Z0", "TD"}
+    if sobra or not {"Z0", "TD"} <= set(pares) or \
+            re.sub(r"(\w+)\s*=\s*(\S+)", "", resto).strip():
+        raise EntradaInvalida(f"{toks[0]}: línea T solo con Z0= y TD= (hay {resto!r}; "
+                              "F=/NL= y las líneas con pérdidas no se leen)")
+    usados = {x.ref.upper() for x in c.components}
+    nombre = toks[0].upper()
+    ref = nombre[1:] if re.fullmatch(r"TU\d+", nombre) and nombre[1:] not in usados else None
+    if ref is None:
+        k = 9200
+        while f"U{k}" in usados:
+            k += 1
+        ref = f"U{k}"
+    if ref != nombre[1:]:
+        inf.renombrados[nombre] = ref
+    inf.avisos.append(f"{toks[0]}: línea ideal de SPICE → {ref} (tipo U)")
+    c.add(Component(ref, "U", None, dict(zip(("1", "2", "3", "4"), toks[1:5])),
+                    {"Z0": _valor_spice(pares["Z0"], "ohm"), "TD": _valor_spice(pares["TD"], "s")}))
+
+
 def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict, original: str = "") -> None:
     toks = s.split()
     if not toks:
@@ -730,6 +759,9 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict, original: str = ""
     letra = ref[0]
     if letra == "X":
         _instancia_x(toks, c, inf, subs)
+        return
+    if letra == "T":
+        _linea_t(toks, c, inf)
         return
     if not _REF_RE.match(ref) or _REF_RE.match(ref).group(1) != letra:
         # SPICE admite VHELP; el modelo canónico exige LETRA+dígitos
@@ -1732,6 +1764,14 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             lineas.append(f"* {comp.ref.upper()} op-amp ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
                           "como comentario y el netlist ya no es el mismo circuito")
+        elif t == "U":
+            # §8.13: la línea ideal es el elemento T de SPICE (aquí la T es el
+            # transformador): el nombre lleva la T delante para que lo lea ngspice
+            z0, td = comp.parameters["Z0"], comp.parameters["TD"]
+            lineas.append(f"T{comp.ref.upper()} {p['1']} {p['2']} {p['3']} {p['4']} "
+                          f"Z0={_spice_val(z0)} TD={_spice_val(td)}")
+            avisos.append(f"{comp.ref}: sale como T{comp.ref.upper()} (elemento T de SPICE); "
+                          "la importación la vuelve a leer como U")
         elif t == "T":
             lineas.append(f"* {comp.ref.upper()} transformador ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el transformador ideal no tiene elemento SPICE; "
