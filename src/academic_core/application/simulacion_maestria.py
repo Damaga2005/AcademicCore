@@ -16,9 +16,12 @@ maestría no se mueve (no hay veredicto que dar). Una predicción vacía es
 `omitted`. Los conceptos tienen que existir en la taxonomía (lo comprueba
 `MasteryService`, `AC-ACD-002`); aquí solo se valida su forma.
 
-Lo que **no** hace: no decide qué ejercicio toca (eso es `adaptive`) ni
-guarda los informes en base de datos; el enlace (`InformeEnlazado`) es un
-dato con su huella que quien llama puede guardar.
+Persistencia (`guarda` / `enlaces`): el enlace va a la tabla
+`simulation_links` (migración 026) con su huella como clave; al leerlo se
+**recalcula** la huella y una fila que no casa se rehúsa (`ValueError`), no
+se enseña como buena. La pantalla lo lista (`ui/simulacion_cola.PanelEnlaces`).
+
+Lo que **no** hace: no decide qué ejercicio toca (eso es `adaptive`).
 """
 
 from __future__ import annotations
@@ -139,5 +142,38 @@ def aplica(mastery, items, *, student_id: str, session_id: str, assessment_id: s
     return mastery.apply_evidence(att)
 
 
-__all__ = ["EnlaceEjercicio", "InformeEnlazado", "aplica", "enlaza", "evidencia",
-           "valor_simulado", "TOLERANCIA_REL", "TOLERANCIA_ABS"]
+def guarda(repo, enlazado: InformeEnlazado, *, creado: str, project: str = "",
+           circuit: str = "", item: ItemEvidence | None = None) -> str:
+    """Guarda el enlace (y, si se da, la predicción comparada) en
+    `simulation_links` por `repo.save_simulation_link`. Devuelve la huella."""
+    import json
+    evid = ""
+    if item is not None:
+        evid = json.dumps({"dado": item.given_raw, "correcto": item.is_correct,
+                           "motivo": item.reason, "pregunta": item.question_id},
+                          ensure_ascii=False, sort_keys=True)
+    repo.save_simulation_link({
+        "digest": enlazado.digest, "informe_digest": enlazado.informe_digest,
+        "circuit_hash": enlazado.circuit_hash, "analisis": enlazado.analisis,
+        "ejercicio": enlazado.ejercicio, "tema": enlazado.tema,
+        "conceptos": enlazado.conceptos, "project": project, "circuit": circuit,
+        "creado": creado, "evidencia": evid})
+    return enlazado.digest
+
+
+def enlaces(repo, project: str | None = None, circuit: str | None = None) -> list:
+    """[(InformeEnlazado, fila)] guardados; `ValueError` si la huella de una
+    fila no es la de su contenido (alterada o de otra versión)."""
+    out = []
+    for fila in repo.simulation_links(project, circuit):
+        e = InformeEnlazado(fila["informe_digest"], fila["circuit_hash"], fila["analisis"],
+                            fila["ejercicio"], fila["tema"], tuple(fila["conceptos"]))
+        if e.digest != fila["digest"]:
+            raise ValueError(f"enlace {fila['digest']}: la huella no casa con su contenido "
+                             f"({e.digest})")
+        out.append((e, fila))
+    return out
+
+
+__all__ = ["EnlaceEjercicio", "InformeEnlazado", "aplica", "enlaces", "enlaza", "evidencia",
+           "guarda", "valor_simulado", "TOLERANCIA_REL", "TOLERANCIA_ABS"]

@@ -294,4 +294,50 @@ class PanelCola(QWidget):
         super().closeEvent(event)
 
 
-__all__ = ["PanelCola", "plantilla", "TIPOS", "COLUMNAS"]
+COLUMNAS_ENLACES = ("ejercicio", "tema", "análisis", "circuito", "predicción", "huella")
+
+
+class PanelEnlaces(QWidget):
+    """CI-6 §8.11: los informes de simulación enlazados con un ejercicio que
+    hay guardados (`simulacion_maestria.enlaces`) para el circuito elegido.
+    Solo lectura. Si una fila no casa con su huella, no se enseña: el
+    mensaje lo dice (fallo cerrado, como al leerla)."""
+
+    def __init__(self, repo, parent=None):
+        super().__init__(parent)
+        self._repo = repo
+        lay = QVBoxLayout(self)
+        self.tabla = QTableWidget(0, len(COLUMNAS_ENLACES))
+        self.tabla.setHorizontalHeaderLabels(list(COLUMNAS_ENLACES))
+        self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.mensaje = QLabel("")
+        self.mensaje.setWordWrap(True)
+        lay.addWidget(self.tabla)
+        lay.addWidget(self.mensaje)
+
+    def muestra(self, project: str | None = None, circuit: str | None = None) -> int:
+        from academic_core.application.simulacion_maestria import enlaces
+        self.tabla.setRowCount(0)
+        try:
+            filas = enlaces(self._repo, project, circuit)
+        except ValueError as exc:
+            self.mensaje.setText(f"No se enseñan los enlaces: {exc}")
+            return 0
+        for e, fila in filas:
+            pred = ""
+            if fila.get("evidencia"):
+                ev = json.loads(fila["evidencia"])
+                marca = {True: "✓", False: "✗"}.get(ev.get("correcto"), "sin veredicto")
+                pred = f"{ev.get('dado')} ({marca})"
+            k = self.tabla.rowCount()
+            self.tabla.insertRow(k)
+            for j, texto in enumerate((e.ejercicio, e.tema, e.analisis,
+                                       f"{fila['project']} · {fila['circuit']}", pred,
+                                       e.digest)):
+                self.tabla.setItem(k, j, QTableWidgetItem(texto))
+        self.mensaje.setText(f"{len(filas)} informes enlazados" if filas
+                             else "Sin informes enlazados con un ejercicio")
+        return len(filas)
+
+
+__all__ = ["PanelCola", "PanelEnlaces", "plantilla", "TIPOS", "COLUMNAS", "COLUMNAS_ENLACES"]

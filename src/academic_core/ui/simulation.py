@@ -146,6 +146,12 @@ class SimulationPanel(QWidget):
         from PySide6.QtWidgets import QApplication
         if QApplication.instance() is not None:
             QApplication.instance().aboutToQuit.connect(self.cola.cierra)
+        # -- CI-6 §8.11: informes enlazados con un ejercicio (los guardados) --------
+        from academic_core.ui.simulacion_cola import PanelEnlaces
+        self.enlaces = PanelEnlaces(self.app.engineering.repo)
+        caja_e = Panel("Informes enlazados con ejercicios")
+        caja_e.body.addWidget(self.enlaces)
+        self.kit.setup.body.addWidget(caja_e)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
 
@@ -180,6 +186,9 @@ class SimulationPanel(QWidget):
 
     def _sync_project(self, *_args) -> None:
         circuit = self._chosen_circuit()
+        if hasattr(self, "enlaces"):
+            i = self.project_circuit.currentIndex() - 1
+            self.enlaces.muestra(*(self._circuits[i] if i >= 0 else (None, None)))
         for w in (self.node, self._node_label, self.source, self._source_label):
             w.setVisible(circuit is not None)
         self.scenario.setEnabled(False)

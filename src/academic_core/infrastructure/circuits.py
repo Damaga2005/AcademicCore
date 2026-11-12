@@ -44,6 +44,35 @@ class EngineeringRepository:
         cx.execute("DELETE FROM engineering_projects WHERE name=?", (name,))
         cx.commit(); cx.close()
 
+    # -- CI-6 §8.11: informes de simulación enlazados con un ejercicio --------
+    def save_simulation_link(self, fila: dict) -> None:
+        """Guarda un enlace (las columnas de `simulation_links`); el mismo
+        `digest` otra vez no duplica (se conserva el primero)."""
+        cx = self.db.connect()
+        cx.execute("INSERT OR IGNORE INTO simulation_links(digest, informe_digest, circuit_hash,"
+                   " analisis, ejercicio, tema, conceptos, project, circuit, creado, evidencia)"
+                   " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                   (fila["digest"], fila["informe_digest"], fila["circuit_hash"],
+                    fila["analisis"], fila["ejercicio"], fila["tema"],
+                    json.dumps(list(fila["conceptos"])), fila.get("project", ""),
+                    fila.get("circuit", ""), fila["creado"], fila.get("evidencia", "")))
+        cx.commit(); cx.close()
+
+    def simulation_links(self, project: str | None = None,
+                         circuit: str | None = None) -> list[dict]:
+        cx = self.db.connect()
+        sql, args = "SELECT * FROM simulation_links", []
+        conds = []
+        if project is not None:
+            conds.append("project=?"); args.append(project)
+        if circuit is not None:
+            conds.append("circuit=?"); args.append(circuit)
+        if conds:
+            sql += " WHERE " + " AND ".join(conds)
+        rows = cx.execute(sql + " ORDER BY creado, digest", args).fetchall()
+        cx.close()
+        return [{**dict(r), "conceptos": tuple(json.loads(r["conceptos"]))} for r in rows]
+
     # -- circuits --------------------------------------------------------------
     def save_circuit(self, project: str, circuit: Circuit, notes: str = "",
                      bloques: str | None = None) -> None:
