@@ -91,9 +91,10 @@ op_100` (la prueba toma el mejor de 3 llamadas).
 | partida (`f890020`) | 9 | 18,7–25,2 ms | 3 |
 | este gate | 11 | 13,1–16,0 ms | 0 |
 
-Cronómetro por función (media de 200 llamadas, escalera de 100, mejor de las pasadas):
-invariantes 3,95 → 1,99 ms, `potencias_lineales` 2,21 → 1,32 ms, nodal 4,01 → 3,28 ms,
-serie-paralelo 3,84 → 2,96 ms, `resolver_dc` 14,7 → 9,8 ms, `corre` 17,8 → 12,4 ms.
+Cronómetro por función (mejor de 200 llamadas, 50 en las grandes; escalera de 100; partida
+en un `git worktree` de `f890020`, sin otra carga): invariantes 4,82 → 1,97 ms,
+`potencias_lineales` 2,18 → 1,34 ms, nodal 4,03 → 3,31 ms, serie-paralelo 3,90 → 3,04 ms,
+`resolver_dc` 14,5 → 9,8 ms, `corre` 18,2 → 12,3 ms.
 
 El margen es de ~1,3–1,5× aquí. En una máquina 1,4× más lenta (la del gate anterior lo era
 respecto a esta con el código de partida) quedaría en 18–22 ms: **puede no cumplir**. No se ha
@@ -125,7 +126,8 @@ Local, Linux, Python 3.13.18. **No es CI.**
 | ficheros de CI-0, CI-1 (`ci1`, `ci1_mallas_paralelo`), todos los `test_circuits_ci6_*`, `test_architecture.py`, los de seguridad, `canonic*`, `ecuaciones_ci0`, `mathlab_circuits_ci0`, sin `slow`/`perf`/`external` (antes de la prueba nueva) | 865 pasan, 0 fallos |
 | `-m perf tests/test_circuits_ci6_perf.py -k op_100` | §4 |
 | mutaciones a mano | §3 |
-| suite completa sin `slow`/`perf`/`external` | **en curso** al hacer este commit; sin resultado todavía |
+| suite completa sin `slow`/`perf`/`external`, en 4 grupos de ficheros en paralelo (`pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external" $(grupo)`) | 4047 + 4684 + 5454 + 4227 = **18 412 pasan**, 148 saltadas, 1 xfail, **0 fallos** (el fallo de orden de abajo no salió en este reparto) |
+| tras editar los documentos durante la suite: `test_circuits_matriz_trazable.py` y las pruebas que leen `CHANGELOG`/`docs/gates` | 813 pasan |
 
 Hallazgo ajeno: `tests/test_circuits_ci12_ui_render.py::test_un_lienzo_sin_datos_no_dibuja_nada`
 falla (13 colores en vez de ≤ 2) cuando corre **después** de los ficheros de CI-0/CI-1 en la

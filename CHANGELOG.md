@@ -6,7 +6,7 @@
 - Medido (`pytest -m perf … -k op_100`, este contenedor): OP 100 nudos por `corre` 13,1–16,0 ms en 11 pasadas; con el código de partida, en el mismo contenedor, 18,7–25,2 ms en 9 (3 sobre el umbral). Umbral sin tocar; sin medir en otra máquina ni en CI.
 - Pruebas nuevas `tests/test_circuits_ci6_rendimiento_op.py` (269): el código anterior copiado como oráculo da los mismos veredictos y textos en 59 circuitos (R, V, I, E, G, H, F, O, T) con soluciones buenas y estropeadas; `verifica` rechaza las estropeadas; sumas y Gauss contra `sum`/`Fraction`, el `gauss` anterior y `solve_exact_denso`. Mutaciones 16: 11 detectadas, 5 equivalentes (una línea redundante de Gauss, quitada).
 - Hallazgo ajeno sin corregir: `test_circuits_ci12_ui_render.py::test_un_lienzo_sin_datos_no_dibuja_nada` falla si corre tras los ficheros de CI-0/CI-1 en la misma sesión (también con el código de partida).
-- Local: la prueba nueva (269) y los ficheros de CI-0, CI-1, CI-6, arquitectura y seguridad (865) pasan. Suite completa: en curso al hacer este commit (ver el gate). CI no ejecutada.
+- Local: la prueba nueva (269) y los ficheros de CI-0, CI-1, CI-6, arquitectura y seguridad (865) pasan. Suite completa sin `slow`/`perf`/`external`: 18 412 pasan, 148 saltadas, 1 xfail, 0 fallos (4 grupos). CI no ejecutada.
 - Gate `GATE-CIRCUITS-LAB-CI6-4.md`; matriz regenerada (solo listas de pruebas).
 
 ## 2026-11-12 - Circuitos CI-6: rendimiento de §8.15 y parte de lo pendiente (no cerrada)
