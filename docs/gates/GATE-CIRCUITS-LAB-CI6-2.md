@@ -66,7 +66,22 @@ Análisis nuevos en `corre`: `TF`, `LAZO`, `OBJETIVO`, `OPTIM`, `NOISE`.
 
 ## 5. Rendimiento (§8.15)
 
-Pendiente de medir (se rellena al acabar la suite; mientras tanto: no medido).
+Medido el 2026-11-12 en el contenedor de esta sesión (Linux, 4 núcleos, Python
+3.13, sin otra carga), con `tests/test_circuits_ci6_perf.py` (`-m perf`), cada
+prueba con un tope de 900 s. **No cumple ningún objetivo.**
+
+| Operación (§8.15) | Objetivo | Medido | Veredicto |
+|---|---|---|---|
+| OP de 100 nodos (lineal), motor `solve_linear_dc` | < 20 ms | 394 ms | no cumple |
+| OP de 100 nodos por `corre` (CI-1 sellado; la escalera va por serie-paralelo) | < 20 ms | 81 ms | no cumple |
+| AC 200 puntos, 100 nodos (`frequency_response`) | < 300 ms | > 900 s (cortado) | no cumple |
+| Transitorio 10 000 pasos, 50 nodos (TR, paso fijo) | < 2 s | > 900 s (cortado) | no cumple |
+| Monte Carlo 1 000 muestras OP, 50 nodos | < 5 s | 834,5 s | no cumple |
+
+Causa probable (no medida por partes): los motores trabajan en `Decimal` de 50
+cifras o en fracciones exactas, y el AC y el transitorio rearman y factorizan
+el sistema en cada frecuencia o paso. Las pruebas `perf` se dejan fallando: los
+umbrales no se relajan.
 
 ## 6. Lo que queda abierto (inventario de §8 tras esta auditoría)
 
