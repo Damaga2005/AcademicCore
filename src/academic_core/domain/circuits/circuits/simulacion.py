@@ -25,7 +25,7 @@ from academic_core.domain.circuits.circuits.invariantes import (
 from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
 TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM", "TF", "LAZO",
-         "OBJETIVO", "OPTIM")
+         "OBJETIVO", "OPTIM", "NOISE")
 
 #: §8.7.3: tope de esquinas que el segundo camino del peor caso recorre todas
 #: (2⁶); por encima solo se recalculan las dos esquinas extremas, y se dice.
@@ -352,7 +352,8 @@ def corre(circuito: Circuit, analisis: Analisis,
     )
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
           "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
-          "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim}[analisis.tipo]
+          "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim,
+          "NOISE": _noise}[analisis.tipo]
     try:
         return fn(circuito, analisis.params, traza)
     except (SingularSystemError, InconsistentSystemError, NumericalSolveError,
@@ -591,6 +592,50 @@ def _lazo(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     return ResultadoSim("LAZO", puntos, "Hz", "dB", med,
                         "dos inyecciones (tensión y corriente) combinadas",
                         _digest(circuito.to_netlist(), "LAZO", sorted(params.items())), traza)
+
+
+def _noise(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.8 ruido (`ruido_circuito.analiza_ruido`, CI-9) con la densidad referida a
+    la entrada, SNR, figura de ruido y temperatura de ruido."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    from academic_core.domain.circuits.circuits.ruido_circuito import analiza_ruido
+    sal, ent = params["salida"], params.get("fuente")
+    T = Decimal(str(params.get("temperatura", "300")))
+    a = analiza_ruido(circuito, sal, params["f1"], params["f2"], temperatura=T,
+                      opamps=params.get("opamps"), entrada=ent, f_ref=params.get("f_ref"),
+                      transistores=params.get("transistores"))
+    if not a.certificado:
+        raise InvarianteRota(f"ruido: integral no certificada ({a.motivo})")
+    med: dict = {"total_rms": a.total_rms, "densidad_salida": a.densidad,
+                 "contribuciones": a.contribuciones, "entrada_rms": a.entrada_rms,
+                 "ganancia_ref": a.ganancia_ref, "convencion": a.convencion}
+    if ent:
+        nudo_in = params["entrada"]
+        med["densidad_entrada"] = [
+            (f, d / sim_ac.transferencia(circuito, ent, nudo_in, sal, params.get("comun", "0"),
+                                         [f])[0][1].modulus())
+            for f, d in a.densidad]
+    if "senal_rms" in params:
+        s = Decimal(str(params["senal_rms"]))
+        med["snr_db"] = 20 * (s / a.total_rms).ln() / Decimal(10).ln()
+    rs = params.get("resistencia_fuente")
+    if rs:
+        de_rs = next((v2 for nombre, v2, _p in a.contribuciones
+                      if nombre.startswith(f"{rs} ")), None)
+        if not de_rs:
+            raise EntradaInvalida(f"{rs}: no aporta ruido térmico a la salida")
+        F = a.total_rms ** 2 / de_rs
+        med["figura_ruido"] = F
+        med["nf_db"] = 10 * F.ln() / Decimal(10).ln()
+        med["temperatura_ruido"] = T * (F - 1)
+        med["nota_f"] = (f"F a la temperatura del análisis (T = {T} K); la norma IEEE la "
+                         "define a T0 = 290 K")
+    traza.anade("SOLVE", "NOISE", f"ruido en {sal} de {params['f1']} a {params['f2']} Hz",
+                despues=f"{a.total_rms} V rms", motivo=a.convencion)
+    return ResultadoSim("NOISE", list(a.densidad), "Hz", "V/√Hz", med,
+                        f"cuadratura de Gauss-Legendre con n y n/2 (error {a.error_cuadratura})",
+                        _digest(circuito.to_netlist(), "NOISE", str(sorted(params.items(), key=str)),
+                                a.total_rms), traza)
 
 
 def _f_hz(x: Decimal):
