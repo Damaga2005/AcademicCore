@@ -265,7 +265,7 @@ for i, (vg, rd, kp, lam) in enumerate([(2, 5000, "1e-3", "0.02"), (3, 1000, "2e-
         return k, Analisis("OP"), lambda r: abs(dict(r.puntos)["d"] - D(ref.numerator) / D(ref.denominator)) < D("1e-12")
 
 @caso("MOSFET en triodo")
-def _f():
+def _mos_triodo():
     # Vov = 4 V, Rd grande: triodo; (10 − v)/Rd = Kp(Vov·v − v²/2), λ = 0
     k = C("mt", ("V1", "V", q("10 V"), {"+": "vdd", "-": "0"}),
           ("V2", "V", q("5 V"), {"+": "g", "-": "0"}),
@@ -325,7 +325,7 @@ for i, (rr, cc) in enumerate([("1 kohm", "1 uF"), ("10 kohm", "100 nF")]):
         return _ac(k, "V1", "i", "o", 10, 10000, 7, lambda w: -1 / (1j * w * R * Cc))
 
 @caso("inversor en alterna")
-def _f():
+def _inversor_ac():
     k = C("inva", ("V1", "V", q("1 V"), {"+": "i", "-": "0"}),
           ("R1", "R", q("1 kohm"), {"1": "i", "2": "m"}), ("R2", "R", q("4.7 kohm"), {"1": "m", "2": "o"}),
           ("O1", "O", None, {"+": "0", "-": "m", "o": "o"}))
@@ -389,7 +389,7 @@ for i, rr in enumerate(("50 ohm", "300 ohm")):
                    lambda w: 1 / (1 - w * w * L * Cc + 1j * w * R * Cc))
 
 @caso("diferenciador")
-def _f():
+def _diferenciador():
     R, Cc = 1000.0, 1e-7
     k = C("dif", ("V1", "V", q("1 V"), {"+": "i", "-": "0"}),
           ("C1", "C", q("100 nF"), {"1": "i", "2": "m"}), ("R1", "R", q("1 kohm"), {"1": "m", "2": "o"}),

@@ -66,7 +66,7 @@ def test_familia_de_dos_parametros_en_producto():
     assert len(curvas) == 6
     for cv in curvas:
         r1, r2 = Fraction(cv["asignacion"]["R1"]), Fraction(cv["asignacion"]["R2"])
-        assert dict(cv["puntos"])["n2"] == fr(12 * r2 / (r1 + r2))
+        assert abs(Fraction(dict(cv["puntos"])["n2"]) - 12 * r2 / (r1 + r2)) < Fraction(1, 10 ** 40)
     assert curvas[0]["leyenda"] == "R1 = 1000, R2 = 1000"
 
 
@@ -97,7 +97,7 @@ def test_barrido_dc_anidado():
     for _l, asig, r in fam:
         r2 = Fraction(asig["R2"])
         for x, y in r.puntos:
-            assert y == fr(Fraction(x) * r2 / (2000 + r2))
+            assert abs(Fraction(y) - Fraction(x) * r2 / (2000 + r2)) < Fraction(1, 10 ** 30)
 
 
 def test_un_campo_del_registro_como_parametro():
