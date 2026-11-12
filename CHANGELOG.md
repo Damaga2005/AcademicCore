@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-12 - Documentación al día con CI-6 (sin cambios de código)
+
+- `docs/labs/CIRCUITS_LAB.md`:
+  - estado de la cabecera, pines de `U` y notas de estado en §8.1, §8.11 y §8.13;
+  - la desviación del plan: la línea es `U`, no `Z`, y `CIRCUIT_VERSION` no se subió a `7.0` (queda como deuda).
+- `docs/labs/CIRCUITS_LAB_README.md`: módulos `sim_*`, `mna/rapido.py`, `mna/pnjlim.py`, los paneles de cola y enlaces, `COMPONENT_PINS` y la lista de pruebas de CI-6.
+- `docs/domain/PERSISTENCE.md`: las 26 migraciones.
+- `docs/specs/ERROR-CODES.md`: AC-SIM-001…004 con arreglos, pnjlim y reanudación.
+- `docs/testing/TEST-SUITE.md`: la última ejecución local, fechada.
+- `README.md`: estado de CI-6 y simulación.
+- Local: los ficheros de prueba que leen documentos, 1111 pasan; matriz al día.
+
 ## 2026-11-12 - Circuitos CI-6: línea de transmisión ideal, régimen permanente por disparo, más reanudación y §8.11 guardado (CI-6 no cerrada)
 
 - **§8.1/§8.2**: reanudación también del AC exacto (bloques de 8 frecuencias), del peor caso por esquinas y del paramétrico por familias (`sim_control.recorre`, `EstadoLista`); siguen sin reanudar OP, DC, paramétrico de rejilla, AC rápido y MC nativo.
