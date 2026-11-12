@@ -216,3 +216,20 @@ def test_corre_usa_pnjlim_como_rescate_y_lo_dice():
     assert abs(float(dict(r.puntos)["b"]) - float(lambert(5000, 10, "1e-14"))) < 1e-9
     pasos = " ".join(p.regla for p in r.traza.pasos)
     assert "no converge" in pasos and "pnjlim" in pasos
+
+
+def test_uniones_del_bjt_be_y_bc_con_su_polaridad():
+    from types import SimpleNamespace
+
+    from academic_core.domain.circuits.mna.bjt import extract_bjt_params
+    from academic_core.domain.circuits.mna.diode import extract_diode_params
+    q1 = _bjt(12, pol="PNP").components[-1]
+    d1 = serie(5, 100).components[-1]
+    sis = SimpleNamespace(b_index={"Q1": 0}, e_index={"Q1": None}, c_index={"Q1": 1},
+                          a_index={"D1": 2}, k_index={"D1": None})
+    u = P.uniones_de(sis, {"D1": extract_diode_params(d1)}, {"Q1": extract_bjt_params(q1)})
+    assert [(ip, im, s) for ip, im, s, _vt, _vc in u] == [(2, None, 1), (0, None, -1), (0, 1, -1)]
+    # la B–C manda: un paso que la enciende de golpe (PNP: V(C) − V(B) sube 10 V)
+    x = (D(0), D(0), D(0))
+    a = P.factor(x, (D(0), D(10), D(0)), u)
+    assert 0 < a < D("0.1")

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-6: el resto de la lista (UI de la cola, §8.11, pnjlim, región, temperatura, D12, convertidores y línea; CI-6 no cerrada)
+
+- **§8.1/§8.2**: resultados parciales y reanudación del transitorio y del Monte Carlo ampliado (`sim_control`: estado con huella del circuito y de los ajustes; la corrida reanudada da lo mismo que la entera con el motor exacto, 10⁻¹² con el rápido en MC). Cola en el panel de simulación (`ui/simulacion_cola.py`): encolar, parcial, cancelar, reanudar.
+- **§8.14** botón «arreglar»: `sim_arreglos` describe y aplica; AC-SIM-001 propone R a tierra o en serie desde el DRC, AC-SIM-002 un Newton más largo; el usuario elige, nada se aplica solo. El hilo de la cola ya no muere si calcular los arreglos falla.
+- **§8.11**: `application/simulacion_maestria` — la predicción del estudiante contra la corrida sellada da evidencia F9 para `MasteryService` (sin segundo camino no hay veredicto).
+- **§8.3**: `pnjlim` (`mna/pnjlim.py`, opción del Newton apagada por defecto; primer rescate de `sim_op` y reintento de la solución de t = 0 del transitorio); hipótesis de región recalculada con las desigualdades de libro, un paso VERIFY por dispositivo.
+- **§8.4**: `Br(T)`, `EG(T)` de Varshni, MOSFET `Kp(T)`/`Vto(T)`, JFET `Vp(T)`/`Idss(T)` en `modelo_t`.
+- **D12 corregido** (`f8l-transient/1.3`): C/L con IC toman iC(0)/vL(0) exactos de la solución de t = 0; los oráculos de dos ficheros F8-L que modelaban la sonda pasan a la recurrencia exacta (cotas más estrictas).
+- **§8.13**: interruptor controlado por tiempo en TRAN (R con `interruptor`; flancos como quiebros) y corpus de buck/boost síncronos, buck con diodo y línea LC concentrada. No: línea distribuida ideal, convertidor con diodo en régimen permanente.
+- Pruebas nuevas: 106 en siete ficheros `test_circuits_ci6_*` y una en `_rapido`. Las de CI-6 restauran la precisión global de `mpmath` (dos bajaban la de otros ficheros). Mutaciones a mano: 21 (18 detectadas, 2 que sobrevivían con prueba añadida, 1 equivalente).
+- Local: suite completa sin `slow`/`perf`/`external` 18 518 pasan, 148 saltadas, 1 xfail, 0 fallos (4 grupos); las 5 `perf` de §8.15 pasan (OP sellado por `corre` 14,0 ms). Sin `slow`, sin `external` (sin ngspice aquí), sin CI.
+- Gate `GATE-CIRCUITS-LAB-CI6-5.md`; matriz regenerada (solo listas de pruebas). CI de GitHub no ejecutada.
+
 ## 2026-11-12 - Circuitos CI-6: el OP sellado de 100 nudos baja de 20 ms (§8.15; CI-6 no cerrada)
 
 - Mismas comprobaciones, menos trabajo en fracciones: `invariantes.SumaExacta`/`producto`/`suma_exacta` (sumas de productos agrupadas por denominador, sin reducir cada término; un cero sale sin `gcd`) en `kcl`, `kvl`, `balance_potencias`, las invariantes de `verificacion` (KCL, KVL por lazos, balance), la KCL de `metodo_reduccion` y `sim_op.potencias_lineales`; `canonicos.gauss` admite filas dispersas y elige columna con un montículo perezoso (misma regla); `metodo_nodal` arma la matriz dispersa; `fmt_frac` con `str`.
