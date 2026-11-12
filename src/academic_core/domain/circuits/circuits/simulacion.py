@@ -24,7 +24,7 @@ from academic_core.domain.circuits.circuits.invariantes import (
 )
 from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
-TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM")
+TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM", "TF", "LAZO")
 
 #: §8.7.3: tope de esquinas que el segundo camino del peor caso recorre todas
 #: (2⁶); por encima solo se recalculan las dos esquinas extremas, y se dice.
@@ -350,7 +350,8 @@ def corre(circuito: Circuit, analisis: Analisis,
         NumericalSolveError, SingularSystemError,
     )
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
-          "WORST": _worst, "SENS": _sens, "PARAM": _param}[analisis.tipo]
+          "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
+          "LAZO": _lazo}[analisis.tipo]
     try:
         return fn(circuito, analisis.params, traza)
     except (SingularSystemError, InconsistentSystemError, NumericalSolveError,
@@ -524,10 +525,71 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         raise InvarianteRota("el fasor discrepa del barrido")
     traza.anade("VERIFY", "AC", "fasorial con pasos en f media",
                 motivo="dos caminos complejos independientes")
+    med = _medidas_ac(circuito, params, [f for f, _m, _p in puntos], traza)
     return ResultadoSim(
-        "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", {},
+        "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
         "fasorial", _digest(circuito.to_netlist(), "AC", params, puntos),
         traza)
+
+
+def _medidas_ac(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> dict:
+    """§8.6: métricas del Bode (cruces refinados), fase por punto y, si se piden,
+    Zin(f), Zout(f) y retardo de grupo (`sim_ac`)."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    fuente, ent, sal = params["fuente"], params["entrada"], params["salida"]
+    comun = params.get("comun", "0")
+
+    def h(f):
+        return sim_ac.transferencia(circuito, fuente, ent, sal, comun, [f])[0][1]
+    med: dict = {}
+    if len(freqs) > 1:
+        med["metricas"] = sim_ac.metricas(h, freqs)
+        traza.anade("SOLVE", "AC", "métricas del Bode",
+                    despues=str(sorted(k for k in med["metricas"])),
+                    motivo="cruces refinados por bisección en log f con el motor de CA")
+    if params.get("zin"):
+        med["zin"], med["zin_segundo"] = sim_ac.impedancia(circuito, ent, comun, freqs,
+                                                           quita=fuente)
+    if params.get("zout"):
+        med["zout"], med["zout_segundo"] = sim_ac.impedancia(circuito, sal, comun, freqs)
+    if params.get("retardo_grupo"):
+        med["retardo_grupo"] = [(f, sim_ac.retardo_grupo(h, f)) for f in freqs]
+    return med
+
+
+def _tf(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.8 `.tf`: ganancia, Rin, Rout en continua y H(s) con polos/ceros."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    t = sim_ac.tf(circuito, params["fuente"], params["entrada"], params["salida"],
+                  params.get("comun", "0"))
+    traza.anade("SOLVE", "TF", "H(s), Zin(s), Zout(s) por MNA simbólico; s = 0",
+                despues=f"A = {t['ganancia_dc']}, Rin = {t['rin_dc']}, Rout = {t['rout_dc']}",
+                motivo="exacto en fracciones; el MNA simbólico se contrasta con el motor")
+    return ResultadoSim("TF", [], "", "", t, "MNA simbólico contrastado con el motor exacto",
+                        _digest(circuito.to_netlist(), "TF", sorted(params.items())), traza)
+
+
+def _lazo(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.6 ganancia de lazo T(f) por sonda (Tian/Middlebrook) y sus márgenes."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    from academic_core.domain.circuits.math.logarithm import decimal_log10
+    f1, f2, n = (Decimal(str(params["f1"])), Decimal(str(params["f2"])),
+                 int(params.get("n", 41)))
+    freqs = [f1 * (f2 / f1) ** (Decimal(i) / (n - 1)) for i in range(n)]
+    sonda = params["sonda"]
+    filas = sim_ac.ganancia_lazo(circuito, sonda, freqs)
+
+    def t(f):
+        return sim_ac.ganancia_lazo(circuito, sonda, [f])[0][1]
+    med = sim_ac.metricas(t, freqs, es_lazo=True)
+    med["tv_ti"] = [(f, tv, ti) for f, _T, tv, ti in filas]
+    traza.anade("SOLVE", "LAZO", f"sonda {sonda}: inyección de tensión y de corriente",
+                despues=f"MF = {med.get('margen_fase')}, MG = {med.get('margen_ganancia_db')} dB",
+                motivo="Tian/Middlebrook: T = (Tv·Ti − 1)/(Tv + Ti + 2)")
+    puntos = [(f, Decimal(20) * decimal_log10(T.modulus())) for f, T, _a, _b in filas]
+    return ResultadoSim("LAZO", puntos, "Hz", "dB", med,
+                        "dos inyecciones (tensión y corriente) combinadas",
+                        _digest(circuito.to_netlist(), "LAZO", sorted(params.items())), traza)
 
 
 def _f_hz(x: Decimal):
