@@ -24,7 +24,8 @@ from academic_core.domain.circuits.circuits.invariantes import (
 )
 from academic_core.domain.circuits.circuits.pasos import Sello, Traza
 
-TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM", "TF", "LAZO")
+TIPOS = ("OP", "DC", "AC", "TRAN", "MC", "WORST", "SENS", "PARAM", "TF", "LAZO",
+         "OBJETIVO", "OPTIM")
 
 #: §8.7.3: tope de esquinas que el segundo camino del peor caso recorre todas
 #: (2⁶); por encima solo se recalculan las dos esquinas extremas, y se dice.
@@ -351,7 +352,7 @@ def corre(circuito: Circuit, analisis: Analisis,
     )
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
           "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
-          "LAZO": _lazo}[analisis.tipo]
+          "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim}[analisis.tipo]
     try:
         return fn(circuito, analisis.params, traza)
     except (SingularSystemError, InconsistentSystemError, NumericalSolveError,
@@ -798,7 +799,59 @@ def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         _digest(circuito.to_netlist(), "SENS", params, str(medidas)), traza)
 
 
+def _base(params: dict) -> "Analisis":
+    b = params["analisis"]
+    return b if isinstance(b, Analisis) else Analisis(b["tipo"], dict(b.get("params", {})))
+
+
+def _familia(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.1: hasta 3 parámetros, para cualquier análisis (`sim_parametrico`)."""
+    from academic_core.domain.circuits.circuits.sim_parametrico import familia
+    base = _base(params)
+    curvas = familia(circuito, base, params["pasos"], params.get("combinacion", "producto"))
+    traza.anade("SOLVE", "PARAM", f"{len(curvas)} corridas de {base.tipo}",
+                despues="; ".join(c[0] for c in curvas[:6]) + (" …" if len(curvas) > 6 else ""),
+                motivo="cada corrida con su propio segundo camino")
+    med = {"curvas": [{"leyenda": ley, "asignacion": asig, "puntos": r.puntos,
+                       "medidas": r.medidas, "segundo": r.segundo} for ley, asig, r in curvas]}
+    return ResultadoSim("PARAM", [], "", "", med, "el de cada análisis",
+                        _digest(circuito.to_netlist(), "PARAM", str(params),
+                                [r.digest for _l, _a, r in curvas]), traza)
+
+
+def _objetivo(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.1 búsqueda de objetivo: el valor del parámetro que da la medida pedida."""
+    from academic_core.domain.circuits.circuits.sim_parametrico import (
+        aplica, busca_objetivo, extrae, medidor,
+    )
+    m = medidor(_base(params), params["medida"])
+    r = busca_objetivo(circuito, params["parametro"], params["desde"], params["hasta"], m,
+                       params["objetivo"], Decimal(str(params.get("tol", "1e-9"))))
+    # segundo camino: la medida, recalculada en el valor hallado, da el objetivo
+    final = extrae(corre(aplica(circuito, params["parametro"], r["valor"]), _base(params)),
+                   params["medida"])
+    r["medida_en_el_valor"] = final
+    traza.anade("SOLVE", "OBJETIVO", f"{params['parametro']} tal que {params['medida']} = "
+                f"{params['objetivo']}", despues=f"{r['valor']} ({r['evaluaciones']} evaluaciones)",
+                motivo=r["metodo"])
+    return ResultadoSim("OBJETIVO", [], "", "", r, "la medida recalculada en el valor hallado",
+                        _digest(circuito.to_netlist(), "OBJETIVO", str(params), r["valor"]), traza)
+
+
+def _optim(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    from academic_core.domain.circuits.circuits.sim_parametrico import medidor, optimiza
+    m = medidor(_base(params), params["medida"])
+    r = optimiza(circuito, params["limites"], m, params["objetivo"],
+                 int(params.get("barridas", 3)))
+    traza.anade("SOLVE", "OPTIM", f"min |{params['medida']} − {params['objetivo']}|",
+                despues=f"{r['valores']} (coste {r['coste']})", motivo=r["aviso"])
+    return ResultadoSim("OPTIM", [], "", "", r, "coste recalculado en el mínimo",
+                        _digest(circuito.to_netlist(), "OPTIM", str(params)), traza)
+
+
 def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    if "pasos" in params:
+        return _familia(circuito, params, traza)
     from academic_core.domain.circuits.mna.analysis import (
         GridSpec, ObservableSpec, ParamAddress, ParamSweepConfig,
         solve_param_sweep,
