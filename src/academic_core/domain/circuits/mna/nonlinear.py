@@ -684,6 +684,7 @@ def solve_nonlinear_dc(circuit: Circuit, *,
                         x_init: "tuple[Decimal, ...] | None" = None,
                         observer=None,
                         allow_nonunique: bool = False,
+                        limit_junctions: bool = False,
                         ) -> NonlinearResult:
     """DC operating point with Shockley diodes (F8-H), Ebers-Moll BJTs
     (F8-I) and F8-K devices (MOSFET, JFET, diode-kind variants) via
@@ -723,9 +724,16 @@ def solve_nonlinear_dc(circuit: Circuit, *,
     by default that is ``SINGULAR_JACOBIAN``. With True it is accepted and
     tagged ``NON_UNIQUE_TAG`` in the diagnostics (the transient t=0 solve
     uses it and then fixes the undetermined values).
+
+    ``limit_junctions`` (default False, CI-6 §8.3): each Newton step starts
+    from the common factor of the SPICE ``pnjlim`` limits of the diode and
+    BJT junctions (``mna.pnjlim``) instead of α = 1; backtracking, the
+    residual-decrease rule and the convergence certificate are unchanged.
+    Off by default: the certified iteration is bit-for-bit the same. When
+    on, a ``junction_limiting=pnjlim`` warning is recorded in provenance.
     """
     return _solve_nonlinear_dc_impl(circuit, max_iter, x_init, None, observer,
-                                    allow_nonunique)
+                                    allow_nonunique, limit_junctions)
 
 
 def solve_nonlinear_dc_state(circuit: Circuit, *,
@@ -748,7 +756,8 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                               x_init: "tuple[Decimal, ...] | None",
                               capture: "dict | None",
                               observer=None,
-                              allow_nonunique: bool = False) -> NonlinearResult:
+                              allow_nonunique: bool = False,
+                              limit_junctions: bool = False) -> NonlinearResult:
     if not isinstance(max_iter, int) or isinstance(max_iter, bool) \
             or max_iter < 0:
         return NonlinearResult(
@@ -814,6 +823,11 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
     ]
     warnings: list[str] = []
     backtrack_uses = 0
+    uniones: list = []
+    if limit_junctions:
+        from academic_core.domain.circuits.mna.pnjlim import uniones_de
+        uniones = uniones_de(system, diodes, bjts)
+        warnings.append("junction_limiting=pnjlim")
     if observer is not None:
         system.device_log, system.jac_log = [], []
         system.bjt_log, system.bjt_jac_log = [], []
@@ -1006,6 +1020,9 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                 initial=(k0, a0n)), x_init, n)
         cur = max(final_pair)
         alpha = Decimal(1)
+        if uniones:
+            from academic_core.domain.circuits.mna.pnjlim import factor
+            alpha = factor(x, dx, uniones)
         halvings = 0
         accepted: tuple[Decimal, ...] | None = None
         accepted_f: tuple[Decimal, ...] | None = None

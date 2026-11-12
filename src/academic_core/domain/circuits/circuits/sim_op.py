@@ -7,6 +7,9 @@
   el **balance** Σ P = 0, que en fracciones es exacto (Tellegen).
 * **No lineal**: Newton amortiguado del motor (`solve_nonlinear_dc`). Si no
   converge desde cero, los rescates de §8.3, en este orden y en la traza:
+  0. **pnjlim** (2026-11-12): Newton desde cero con el paso limitado en las
+     uniones de diodos y BJT por la regla de SPICE (`mna.pnjlim`, factor
+     común del paso; mismo certificado de convergencia);
   1. **`.nodeset`** (semillas dadas: tensión de nudo; el resto a 0);
   2. **GMIN stepping**: una conductancia `g` de cada nudo a tierra,
      `g = 10⁻²…10⁻¹²` por décadas, cada una arrancando de la anterior, y
@@ -144,11 +147,13 @@ def _resultado_a_dicts(res) -> tuple:
     return v, i
 
 
-def _newton(circuito: Circuit, x_init=None, max_iter=None):
+def _newton(circuito: Circuit, x_init=None, max_iter=None, limitar: bool = False):
     from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     kw = {} if max_iter is None else {"max_iter": max_iter}
+    if limitar:
+        kw["limit_junctions"] = True       # §8.3 pnjlim (mna.pnjlim)
     res = solve_nonlinear_dc(circuito, x_init=x_init, **kw)
     return res if res.status == NonlinearStatus.CONVERGED else None, res
 
@@ -297,6 +302,92 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
     return out
 
 
+_NOMBRE_FET = {"cutoff": "corte", "triode": "óhmica (triodo)", "saturation": "saturación"}
+
+
+def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
+    """§8.3 (3): la hipótesis de región de cada dispositivo, comprobada como
+    paso. La región se **recalcula** aquí desde las desigualdades de libro
+    (otro código que el clasificador del motor) y se compara con la que da
+    `dispositivos`; si no coinciden, `InvarianteRota`. Devuelve
+    [(ref, región, desigualdades con números)].
+
+    Desigualdades: diodo directa ⇔ Vd > 0; BJT con la unión «encendida» si
+    su tensión ≥ `UMBRAL_UNION_BJT` (B–E y B–C con el signo de la
+    polaridad); MOSFET corte ⇔ Vov = Vgs − Vth ≤ 0 (Vth con efecto cuerpo),
+    óhmica ⇔ Vds < Vov, saturación ⇔ Vds ≥ Vov; JFET corte ⇔ Vgs ≤ −Vp,
+    óhmica ⇔ Vds < Vgs + Vp, saturación en otro caso (tensiones con el signo
+    de la polaridad)."""
+    from decimal import localcontext
+
+    def V(n):
+        return v.get(n, Decimal(0))
+    out = []
+    for c in sorted(circuito.components, key=lambda x: x.ref):
+        t = c.type.upper()
+        if c.ref not in disp:
+            continue
+        d = disp[c.ref]
+        with localcontext() as cx:
+            cx.prec = 50
+            if t == "D":
+                vd = V(c.pins["A"]) - V(c.pins["K"])
+                region = "directa" if vd > 0 else "inversa"
+                texto = f"Vd = {vd:.6g} V {'>' if vd > 0 else '≤'} 0"
+                motor = d["region"]
+            elif t == "Q":
+                pol = str((c.parameters or {}).get("polarity", "NPN")).upper()
+                s = 1 if pol == "NPN" else -1
+                vbe = s * (V(c.pins["B"]) - V(c.pins["E"]))
+                vbc = s * (V(c.pins["B"]) - V(c.pins["C"]))
+                e, k = vbe >= UMBRAL_UNION_BJT, vbc >= UMBRAL_UNION_BJT
+                region = ("saturación" if e and k else "activa" if e else
+                          "activa inversa" if k else "corte")
+                u = UMBRAL_UNION_BJT
+                texto = (f"Vbe = {vbe:.6g} V {'≥' if e else '<'} {u} V, "
+                         f"Vbc = {vbc:.6g} V {'≥' if k else '<'} {u} V")
+                motor = d["region"]
+            elif t == "M":
+                from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
+                p = extract_mosfet_params(c)
+                s = 1 if p.polarity == "NMOS" else -1
+                vgs = s * (V(c.pins["G"]) - V(c.pins["S"]))
+                vds = s * (V(c.pins["D"]) - V(c.pins["S"]))
+                vsb = s * (V(c.pins["S"]) - V(c.pins["B"]))
+                arg = p.Phi + vsb
+                vth = p.Vto + (p.Gamma * (arg.sqrt() - p.Phi.sqrt())
+                               if p.Gamma != 0 and arg > 0 else 0)
+                vov = vgs - vth
+                region = ("corte" if vov <= 0 else
+                          "óhmica (triodo)" if vds < vov else "saturación")
+                texto = (f"Vov = Vgs − Vth = {vgs:.6g} − {vth:.6g} = {vov:.6g} V"
+                         + ("" if vov <= 0 else
+                            f", Vds = {vds:.6g} V {'<' if vds < vov else '≥'} Vov"))
+                motor = _NOMBRE_FET.get(d["region"], d["region"])
+            elif t == "J":
+                from academic_core.domain.circuits.mna.jfet import extract_jfet_params
+                p = extract_jfet_params(c)
+                s = 1 if p.polarity.upper().startswith("N") else -1
+                vgs = s * (V(c.pins["G"]) - V(c.pins["S"]))
+                vds = s * (V(c.pins["D"]) - V(c.pins["S"]))
+                borde = vgs + p.Vp
+                region = ("corte" if vgs <= -p.Vp else
+                          "óhmica (triodo)" if vds < borde else "saturación")
+                texto = (f"Vgs = {vgs:.6g} V {'≤' if vgs <= -p.Vp else '>'} −Vp = {-p.Vp:.6g} V"
+                         + ("" if vgs <= -p.Vp else
+                            f", Vds = {vds:.6g} V {'<' if vds < borde else '≥'} "
+                            f"Vgs + Vp = {borde:.6g} V"))
+                motor = _NOMBRE_FET.get(d["region"], d["region"])
+            else:
+                continue
+        if region != motor:
+            raise InvarianteRota(f"{c.ref}: el motor da región «{motor}» y las "
+                                 f"desigualdades dan «{region}» ({texto})")
+        d["hipotesis"] = texto
+        out.append((c.ref, region, texto))
+    return out
+
+
 def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> dict:
     """Ensamblado propio: corriente que **sale** de cada nudo por cada
     elemento (KCL: la suma por nudo debe ser 0)."""
@@ -403,6 +494,14 @@ def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
     else:
         traza.anade("BACKTRACK", "OP", "Newton desde cero no converge",
                     despues=res.status.value, motivo="se prueban los rescates de §8.3")
+        ok, _r = _newton(circuito, max_iter=max_iter, limitar=True)
+        if ok is not None:
+            guarda(ok, "Newton con pnjlim")
+            traza.anade("SOLVE", "OP", "Newton desde cero con limitación pnjlim en las uniones",
+                        despues="converge",
+                        motivo="paso acotado por el logaritmo de SPICE en diodos y BJT; "
+                               "mismo certificado de convergencia")
+    if not halladas:
         for i, ns in enumerate(nodesets):
             ok, _r = _newton(circuito, _x_desde(circuito, ns), max_iter=max_iter)
             if ok is not None:
@@ -421,7 +520,7 @@ def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
                 guarda(ok, "source stepping")
         if not halladas:
             error = SimulacionSinConvergencia(
-                f"OP: Newton no converge ({res.status.value}) ni con .nodeset "
+                f"OP: Newton no converge ({res.status.value}) ni con pnjlim, ni con .nodeset "
                 f"({len(nodesets)} dadas), GMIN stepping ({GMINS[0]}→{GMINS[-1]} S) ni "
                 "source stepping (λ de 0 a 1, paso mínimo 1/1024). Qué hacer: dar "
                 "semillas .nodeset cercanas a la solución, revisar valores extremos "
@@ -456,8 +555,18 @@ def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
     traza.anade("VERIFY", "OP", "KCL con ensamblado propio y balance de potencias",
                 despues=f"KCL ≤ {max(s.kcl_max for s in halladas)} A",
                 motivo="independiente del estampado MNA (mismo modelo de dispositivo)")
+    # §8.3 (3): la hipótesis de región de cada dispositivo, un paso por pieza
+    for k, s in enumerate(halladas):
+        for ref, region, texto in hipotesis_region(circuito, s.tensiones, s.dispositivos):
+            traza.anade("VERIFY", "OP",
+                        f"hipótesis de región de {ref}: {region}"
+                        + (f" (solución {k + 1})" if len(halladas) > 1 else ""),
+                        despues=texto,
+                        motivo="desigualdades de la región recalculadas aparte del "
+                               "clasificador del motor")
     return halladas
 
 
 __all__ = ["SimulacionSinConvergencia", "SolucionOP", "es_lineal", "potencias_lineales",
-           "dispositivos", "verifica_no_lineal", "op_no_lineal", "GMINS"]
+           "dispositivos", "hipotesis_region", "verifica_no_lineal", "op_no_lineal",
+           "GMINS"]
