@@ -512,58 +512,20 @@ def _f_hz(x: Decimal):
 
 
 def _tran(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    from decimal import Decimal as D
-    from academic_core.domain.circuits.mna.transient import (
-        TransientConfig, TransientStatus, solve_transient,
-    )
-    from academic_core.domain.circuits.units import Quantity, parse_unit
-    net = params.get("mira", "out")
-    # el numérico arranca del permanente: sin ic explícitas se parte de
-    # reposo (respuesta al escalón); se dice en la traza
-    gemelo = Circuit(f"{circuito.name}-reposo")
-    for c in circuito.components:
-        if c.type.upper() in ("C", "L") and c.ref.upper() not in params.get(
-                "ic", {}):
-            unidad = parse_unit("V" if c.type.upper() == "C" else "A")
-            gemelo.add(Component(
-                c.ref, c.type, c.value, dict(c.pins),
-                {**(c.parameters or {}), "ic": Quantity(D(0), unidad)},
-                dict(c.metadata or {})))
-        else:
-            gemelo.add(c)
-    traza.anade("ASSUME", "TRAN", "condición inicial de reposo",
-                motivo="sin ic pedidas: escalón desde cero")
-    tstop = D(str(params.get("tstop", "0.01")))
-    h = tstop / 400
-    trays = {}
-    for etiqueta, hh in (("TR", h), ("TR/2", h / 2)):
-        cfg = TransientConfig(
-            method="TR", tstop=tstop, h_init=hh, h_min=hh, h_max=hh,
-            reltol=D("1e-9"), abstol=D("1e-12"), adaptive=False)
-        num = solve_transient(gemelo, cfg)
-        if num.status != TransientStatus.COMPLETED:
-            raise InvarianteRota(f"transitorio {etiqueta}: {num.status}")
-        tj = num.node_trajectory(net)
-        if tj is None:
-            raise EntradaInvalida(f"sin trayectoria de {net}")
-        trays[etiqueta] = (list(num.times), list(tj))
-    (t1, y1), (_t2, y2) = trays.values()
-    # TR/2 tiene el doble de puntos: se compara en los comunes
-    y2c = y2[::2] if len(y2) == 2 * len(y1) - 1 else y2[:len(y1)]
-    peor = D(0)
-    for a, b in zip(y1, y2c):
-        if a == b == 0:
-            continue
-        peor = max(peor, abs(a - b) / max(abs(a), abs(b)))
-    if peor > D("1e-3"):
-        raise InvarianteRota(f"TR contra TR/2 difieren ({peor})")
-    traza.anade("SOLVE", "TRAN", f"transitorio a {tstop} s",
-                despues=f"{len(t1)} pasos; TR≈TR/2 en {peor}",
-                motivo="el refinamiento confirma la convergencia")
-    med = mide(t1, y1)
+    """§8.5: ver `sim_transitorio` (método, paso, condición inicial, quiebros,
+    cruces y segundo camino con tolerancia relativa + absoluta)."""
+    from academic_core.domain.circuits.circuits.sim_transitorio import corre_tran
+    from academic_core.domain.circuits.circuits.sim_medidas import mide_completo
+    ts, ys, extra, segundo, r = corre_tran(circuito, params, traza)
+    med = mide(ts, ys)
+    med.update(extra)
+    ent = params.get("entrada_nudo")
+    med["tiempo"] = mide_completo(
+        ts, ys, t0=params.get("t0"), banda=params.get("banda", "0.02"),
+        entrada=r["nudos"][ent] if ent else None, r_carga=params.get("r_carga"))
     return ResultadoSim(
-        "TRAN", list(zip(t1, y1)), "s", "V", med, "TR contra TR/2",
-        _digest(circuito.to_netlist(), "TRAN", params, med), traza)
+        "TRAN", list(zip(ts, ys)), "s", "V", med, segundo,
+        _digest(circuito.to_netlist(), "TRAN", sorted(params.items(), key=str), med), traza)
 
 
 def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
