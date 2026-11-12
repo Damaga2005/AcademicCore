@@ -528,3 +528,25 @@ def test_ningun_modulo_define_el_mismo_nombre_dos_veces():
                 if n > 1:
                     repetidos.append((f.name, nombre, n))
     assert not repetidos, repetidos
+
+def test_large_arguments_against_mpmath():
+    """(2026-11-11) The angle reduction used the 50-digit pi inside the guarded
+    context: the error grew as |q|·10⁻⁵⁰ (measured: sin(900) 1e-49, sin(1e5) 2e-46,
+    sin(1e8) 7e-44). Now pi and the reduction carry as many extra digits as the
+    integer part of x/2π: every result within a few units of the 50th digit."""
+    import mpmath as mp
+    from decimal import Decimal
+    with mp.workdps(120):
+        for x in ("1", "-3.1415926535897932384626433832795028841971693993751",
+                  "30", "900", "123456.789", "1e8", "-1e8", "1e20",
+                  "1.234567890123456789e40", "6.283185307179586476925286766559e15"):
+            xs = mp.mpf(x)
+            assert abs(mp.mpf(str(T.decimal_sin(Decimal(x)))) - mp.sin(xs)) < mp.mpf(10) ** -49, x
+            assert abs(mp.mpf(str(T.decimal_cos(Decimal(x)))) - mp.cos(xs)) < mp.mpf(10) ** -49, x
+
+
+def test_reduction_pi_is_correct_to_its_precision():
+    import mpmath as mp
+    with mp.workdps(200):
+        for prec in (65, 80, 120):
+            assert abs(mp.mpf(str(T._pi_guard(prec))) - mp.pi) < mp.mpf(10) ** -(prec - 1)

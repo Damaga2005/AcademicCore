@@ -1142,3 +1142,44 @@ def test_plan_periodico_sin_tope_de_razon_entre_periodos():
     assert plan is not None
     t_p, periodo, _ = plan
     assert F(periodo) == F(100001, 1000)
+
+
+def test_suma_senos_por_recurrencia_contra_mpmath():
+    """(2026-11-11, vigesimoséptima) `transitorio_general.suma_senos`: con frecuencias
+    en progresión (el SFFM, 2N + 1 senoides) usa e^{jω₀t}·(e^{jΔt})^k·(1 + j·d·t); lo
+    demás va seno a seno. Contra la suma directa en mpmath a 90 cifras: progresión
+    (también con frecuencias negativas y repetidas), irregular, mixta, tres senoides
+    (camino directo) y una frecuencia desviada 10⁻²⁰ de la progresión (con t = 1, d·t
+    > 10⁻³⁰: va seno a seno). Todo a 10⁻⁴⁸ (redondeo final a 50 cifras de sumas ~10)."""
+    import random
+    from decimal import localcontext
+    import mpmath as mp
+    from academic_core.domain.circuits.circuits import transitorio_general as TG
+    from academic_core.domain.circuits.math.trig import decimal_pi
+    rnd = random.Random(7)
+    with localcontext() as c:
+        c.prec = 50
+        dos_pi = 2 * decimal_pi()
+
+        def aleat():
+            return Decimal(rnd.uniform(-1, 1))
+        prog = [(dos_pi * (50 + k * Decimal(10)), aleat(), aleat()) for k in range(-37, 38)]
+        casos = {
+            "progresion": prog,
+            "positivas": prog[33:],
+            "repetidas": prog[40:46] + prog[40:46],
+            "irregular": [(Decimal(rnd.uniform(1, 1e4)), aleat(), aleat()) for _ in range(9)],
+            "mixta": prog[40:50] + [(Decimal("12345.678"), Decimal(2), Decimal(3))],
+            "tres": prog[40:43],
+            "desviada": [(Decimal(k), aleat(), aleat()) for k in (1, 2, 3)]
+            + [(Decimal(4) + Decimal("1e-20"), Decimal(1), Decimal(1))],
+        }
+    with mp.workdps(90):
+        for nombre, senos in casos.items():
+            for t in ("0", "0.00071", "0.35", "1", "3.9", "123.456"):
+                got = mp.mpf(str(TG.suma_senos(senos, Decimal(t))))
+                tt = mp.mpf(t)
+                want = sum(mp.mpf(str(pr)) * mp.cos(mp.mpf(str(w)) * tt)
+                           - mp.mpf(str(pi)) * mp.sin(mp.mpf(str(w)) * tt)
+                           for w, pr, pi in senos)
+                assert abs(got - want) < mp.mpf(10) ** -48, (nombre, t)

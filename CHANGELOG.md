@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-11 - Circuitos CI-2: vigesimoséptima tanda (L7, fase del ciclo límite, suma de senoides por recurrencia y reducción de ángulos de `trig`)
+
+- Motor: `laplace_tramos._refina_ciclo` arranca el ciclo límite en t_m − c, con c la fase asintótica (autovector izquierdo de la monodromía). Los instantes de cambio reales tienden a los guardados (contra la exponencial de matriz: 1,3·10⁻²⁸ en la primera vuelta, ≤ 2,5·10⁻⁵⁰ desde la 30.ª); antes quedaban desplazados una fase constante (7,1·10⁻³⁰ s). V(s) ≤ 1,3·10⁻⁴⁸ y v(t) ≤ 1,4·10⁻⁴⁶ hasta 1,9 s. La deriva que queda (~9·10⁻⁵² s por vuelta) es el cuanto del periodo a 50 cifras.
+- Motor: `transitorio_general.suma_senos` suma las senoides de una respuesta por recurrencia cuando sus frecuencias están en progresión (el SFFM); contra mpmath a 10⁻⁴⁸. En 12 ms del SFFM lento: 385 s → 179 s; lo que queda es el segundo camino numérico del motor, sin tocar. La prueba `perf` del SFFM lento: 4550 s → 2236 s, pasa.
+- Motor (`domain/circuits/math/trig.py`): la reducción de ángulos usaba π a 50 cifras; ahora π y la reducción llevan tantas cifras más como dígitos enteros tenga x/2π. sin(10⁸) pasa de 6,7·10⁻⁴⁴ a ≤ 5·10⁻⁵¹ (contra mpmath).
+- La primera ejecución del SFFM lento que murió, relanzada igual (mismo script y mismo lanzamiento): terminó en 4873 s con resultados idénticos a la segunda. No se reproduce; la causa sigue sin saberse (no quedó código de salida, ningún OOM en `dmesg`).
+- Mutaciones 6/6. Regresión: en curso al hacer este commit.
+- Para el usuario (gate §7.4): la CI corre `slow` y `perf` con tope de 60 min y las dos `perf` de L7 lo superan solas; no se ha tocado la CI.
+
 ## 2026-11-11 - Circuitos CI-2: vigesimosexta tanda (L7, ciclo límite refinado, cola de Bessel del SFFM a 10⁻⁵⁵ y el SFFM lento con C)
 
 - Motor: `laplace_tramos._refina_ciclo` refina el ciclo límite con fuentes constantes (cerrado a 10⁻²⁵ en la sección de Poincaré): Newton sobre (x, T) con condición de fase desde la mitad de un trozo y resto lineal con la monodromía. Contra la exponencial de matriz: V(s) ≤ 5·10⁻⁴⁸ y v(t) ≤ 1,5·10⁻⁴⁵ hasta 3,9 s (antes 10⁻²⁴ y 10⁻²²). Los instantes de cambio guardados del ciclo son los de la órbita, con una fase asintótica O(10⁻²⁵) respecto a los reales.

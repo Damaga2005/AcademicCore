@@ -47,8 +47,12 @@ El **ciclo límite** con fuentes constantes (`_Ciclo`, cerrado a 10⁻²⁵ en l
 de Poincaré) se refina desde la vigesimosexta tanda con `_refina_ciclo`: el bloque
 empieza en la mitad del primer trozo del ciclo, Newton resuelve (x*, T*) con una
 condición de fase y el resto lineal usa la monodromía (su autovalor 1 es la fase
-asintótica). Los instantes de cambio guardados son los de la órbita γ: los de la
-trayectoria real difieren en esa fase, O(10⁻²⁵), constante.
+asintótica). Desde la vigesimoséptima, el ciclo arranca en t_m − c, con c la fase
+asintótica (la componente del error inicial en la dirección del flujo, por el
+autovector izquierdo de la monodromía): los instantes de cambio reales tienden a
+los guardados con el multiplicador no trivial, en vez de quedar desplazados una
+fase constante. Queda la deriva del periodo a 50 cifras (~10⁻⁵¹ s por vuelta en
+el oscilador de las pruebas).
 
 Lo que **no** es:
 
@@ -852,8 +856,12 @@ def _refina_ciclo(trozos, plan, ciclo, red, modelos, ref, construye, traza):
     condición de fase f·(x − x_m) = 0 (f, el campo al final), con las derivadas por
     diferencias (n + 1 tramos más); el ciclo desde x* durante T*; y el resto lineal
     del transitorio con la monodromía M (autovalor 1 en la dirección del flujo: la
-    fase asintótica; I − e^{−sT*}·M es invertible con Re s > 0). Devuelve
-    `(trozos, ciclo, lineal)`; falla cerrado como `_refina`."""
+    fase asintótica; I − e^{−sT*}·M es invertible con Re s > 0). Desde la
+    vigesimoséptima tanda el ciclo arranca en t_m − c (c, la fase asintótica) y el
+    resto lineal parte del estado real en ese instante, así que los instantes de
+    cambio guardados son el límite de los reales. Devuelve `(trozos, ciclo, lineal)`;
+    falla cerrado como `_refina` (también si c saca el arranque de su trozo o el
+    autovalor 1 no es simple)."""
     from dataclasses import replace
 
     from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo
@@ -975,9 +983,40 @@ def _refina_ciclo(trozos, plan, ciclo, red, modelos, ref, construye, traza):
     with localcontext() as ctx:
         ctx.prec = PRECISION
         M = tuple(tuple((mon_cols[j][i] - rs[1][i]) / h for j in range(n)) for i in range(n))
-        e0 = tuple(xm[i] - xs[i] for i in range(n))
+        e_m = [xm[i] - xs[i] for i in range(n)]
+        # (2026-11-11, vigesimoséptima) la fase asintótica: e_m = c·f + r, con f el
+        # campo (autovector de M con autovalor 1) y r en el subespacio que contrae; la
+        # trayectoria tiende a γ(t − t_m + c). Con w, el autovector por la izquierda
+        # (wᵀ·M = wᵀ, w·f = 1): [[Mᵀ − I, f], [fᵀ, 0]]·[w; μ] = [0; 1] (no singular con
+        # el autovalor 1 simple) y c = w·e_m. El ciclo empieza en s0 = t_m − c: así sus
+        # instantes de cambio son los límite de los reales (error O(|r|·|λ|^k)).
+        B = [[(M[j][i] - (1 if i == j else 0), Decimal(0)) for j in range(n)]
+             + [(f[i], Decimal(0))] for i in range(n)]
+        B.append([(f[j], Decimal(0)) for j in range(n)] + [(Decimal(0), Decimal(0))])
+        sol = [z[0] for z in _resuelve_c(B, [(Decimal(0), Decimal(0))] * n
+                                         + [(Decimal(1), Decimal(0))])]
+        w_izq, mu = sol[:n], sol[n]
+        c_fase = sum((w_izq[i] * e_m[i] for i in range(n)), Decimal(0))
+        s0 = t_m - c_fase
+        hasta_s0 = s0 - t0a
+    if not (t0a < s0 < t1a) or abs(mu) > Decimal("1e-20"):
+        return sin_refinar(f"la fase asintótica {c_fase:.3e} (μ = {mu:.3e}) saca el "
+                           f"arranque del ciclo de su trozo o el autovalor 1 no es simple")
+    r0 = corre(xa, t0a, hasta_s0)
+    if r0 is None or [p[2] for p in r0[0]] != [est_a]:
+        return sin_refinar("no se pudo seguir hasta el arranque del ciclo con su fase")
+    with localcontext() as ctx:
+        ctx.prec = PRECISION
+        e0 = tuple(r0[1][i] - xs[i] for i in range(n))
+        c_resto = sum((w_izq[i] * e0[i] for i in range(n)), Decimal(0))
+
+        def mueve(pl):              # fuentes constantes: la red no depende de t
+            return [(p[0] - c_fase, None if p[1] is None else p[1] - c_fase, p[2], p[3])
+                    for p in pl]
+        rs_pl = mueve(rs[0])
+        perts = [mueve(pl) for pl in perts]
     k0 = i_a + 1
-    nuevos = [construye(k, *p, Traza())[0] for k, p in enumerate(rs[0], start=k0)]
+    nuevos = [construye(k, *p, Traza())[0] for k, p in enumerate(rs_pl, start=k0)]
     base = tuple(nuevos)
     pert_trozos = tuple(tuple(construye(k, *p, Traza())[0] for k, p in enumerate(pl, start=k0))
                         for pl in perts)
@@ -986,10 +1025,13 @@ def _refina_ciclo(trozos, plan, ciclo, red, modelos, ref, construye, traza):
         dP = Ts - P
     traza.anade("SOLVE", "LAPLACE_TRAMOS", "ciclo límite refinado",
                 despues=f"cambio en la vuelta al cerrar {cambio:.3e}; periodo {P} → {Ts} "
-                        f"(Δ = {dP:.3e}); residuo del ciclo refinado {resid:.3e}",
-                motivo="Newton sobre (x, T) con la condición de fase y el resto lineal del "
-                       "transitorio con la monodromía (la fase asintótica incluida)")
-    partido = replace(trozos[i_a], t_fin=t_m)
+                        f"(Δ = {dP:.3e}); residuo del ciclo refinado {resid:.3e}; fase "
+                        f"asintótica {c_fase:.3e} s (el ciclo arranca en t_m − fase; lo "
+                        f"que queda en la dirección del flujo, {c_resto:.3e} s)",
+                motivo="Newton sobre (x, T) con la condición de fase, el arranque del "
+                       "ciclo con la fase asintótica y el resto lineal del transitorio "
+                       "con la monodromía")
+    partido = replace(trozos[i_a], t_fin=s0)
     lineal = _Lineal(e0, M, h, base, pert_trozos, refs)
     return trozos[:i_a] + [partido] + nuevos, (k0, Ts), lineal
 

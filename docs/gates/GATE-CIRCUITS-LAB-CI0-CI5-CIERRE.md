@@ -1083,6 +1083,21 @@ rechazo de lo que el modelo no tiene (ningún estado vale en la frontera).
 - No cubierto: la UI (no llama a las entradas nuevas); `resolver_dc` sigue rehusando
   (a propósito); el coste para N grande; la CI.
 
+**Motor y pruebas (2026-11-11, vigesimoséptima tanda): L7, lo que dejó la vigesimosexta (fase del ciclo límite, deriva, coste del SFFM, la ejecución que murió) y un defecto de `trig` hallado de paso.**
+
+| Hueco | Qué se hizo | Oráculo independiente | Resultado (local) | Lo que queda |
+|---|---|---|---|---|
+| los instantes de cambio del ciclo límite, desplazados una fase constante O(10⁻²⁵) de los reales | **motor**: `_refina_ciclo` descompone el error en la mitad del trozo, e_m = c·f + r (f, el campo: autovector de la monodromía con autovalor 1; c = w·e_m con w el autovector izquierdo, de [[Mᵀ − I, f], [fᵀ, 0]]·[w; μ] = [0; 1]) y arranca el ciclo en t_m − c; el resto lineal parte del estado real en ese instante. Falla cerrado si c saca el arranque de su trozo o |μ| > 10⁻²⁰ (autovalor 1 no simple) | `_vdp_cerrado(forzado=False)`, como antes | fase c = 7,1·10⁻³⁰ s. Cambios reales menos guardados, vuelta k: 1,3·10⁻²⁸ (k = 0), 1,8·10⁻³⁰ (1), 2,6·10⁻³² (2), 3,6·10⁻⁴⁷ (10), ≤ 2,5·10⁻⁵⁰ (30), 9·10⁻⁵⁰ (100), 2,7·10⁻⁴⁹ (290); antes, todos 7,1·10⁻³⁰ (medido con la mutación que anula c). V(s) ≤ 1,3·10⁻⁴⁸, v(t) ≤ 1,4·10⁻⁴⁶ hasta 1,9 s. La prueba exige convergencia geométrica (÷10 por vuelta hasta la 5.ª) y 10⁻⁴⁰ desde la 30.ª | las primeras vueltas: el transitorio aún no ha muerto (multiplicador ~0,014), es la física, no un error |
+| v(t) pierde ~10⁻⁴⁸ por vuelta | medido de nuevo con el arranque corregido, hasta 10 s (~1500 vueltas; prueba `perf` nueva `test_ciclo_limite_deriva_del_periodo_hasta_10_s`): la deriva de los cambios es lineal, 9,2·10⁻⁵² s por vuelta (dispersión 2 %), 1,4·10⁻⁴⁹ relativa a P: el cuanto de un periodo guardado con 50 cifras (P* = 0,00650678117027202894073970487051…, cuanto 10⁻⁵²) | `_vdp_cerrado(forzado=False)` hasta 10 s (~17 min) | cambios: 2,6·10⁻⁴⁹ (vuelta 290), 4,6·10⁻⁴⁹ (500), 9,2·10⁻⁴⁹ (1000), 1,4·10⁻⁴⁸ (1500); v(t) 6,5·10⁻⁴⁷ (1,9 s), 1,9·10⁻⁴⁶ (3 s), 1,6·10⁻⁴⁵ (5 s), 1,0·10⁻⁴⁵ (7,5 s), 8·10⁻⁴⁶ (9,9 s). La prueba exige 10⁻⁴³ en v, 10⁻⁴⁰ en los cambios, < 10⁻⁵⁰ por vuelta y linealidad al 20 %: **pasa** (1029 s) | **suelo de la aritmética a 50 cifras**, no se quita sin más cifras. Extrapolación (no medida más allá de 10 s): cambios a ~10⁻⁵¹·N s, por debajo de 10⁻⁴⁰ hasta ~10¹¹ vueltas; v(t) ≈ \|v'\|·10⁻⁵¹·N |
+| el coste del SFFM | perfil (cProfile) de 12 ms del SFFM lento sobre el clamp: 385 s, el 64 % en `decimal_sin`/`decimal_cos` de `Respuesta.evalua` (dos llamadas por senoide de Bessel y por instante; 75 senoides). **motor**: `transitorio_general.suma_senos`, recurrencia e^{jω₀t}·(e^{jΔt})^k·(1 + j·d·t) con 15 cifras de guarda cuando las frecuencias están en progresión (|d·t| ≤ 10⁻³⁰, k ≤ 4096); lo demás, seno a seno | suma directa en mpmath a 90 cifras (`test_suma_senos_por_recurrencia_contra_mpmath`: progresión, negativas, repetidas, irregular, mixta, 3 senoides, desviada 10⁻²⁰; 6 instantes hasta 123 s) | 10⁻⁴⁸ en todos los casos. Los mismos 12 ms: 385 s → 179 s; el resto (78 %) es el segundo camino numérico del motor (`solve_transient` con solves certificados), que se deja intacto. SFFM lento completo (la prueba `perf`, con su oráculo de ~2 min): 4550 s → **2236 s** (30,7 min de CPU, con la máquina compartida), pasa | el segundo camino numérico domina el coste; acelerarlo es tocar `mna/transient` (otro subsistema) |
+| la primera ejecución del SFFM lento murió sin traza | relanzada **igual** (`setsid nohup … & disown`, el mismo script, el código de la vigesimosexta) vigilando memoria | — | terminó: 4873 s (la segunda, 4674 s), con V(s), v(t), trozos y ciclo **idénticos** carácter a carácter a los de la segunda. La muerte **no se reproduce**. No quedó código de salida de la primera (se lanzó sin envoltorio que lo anotara); `dmesg` no registra ningún OOM y la máquina no se reinició (arriba desde las 13:40) | la causa de la primera muerte: no hallada |
+| (de paso) `trig._reduce_angle` usaba π a 50 cifras dentro del contexto con guarda | **motor** (`domain/circuits/math/trig.py`): π con tantas cifras más como dígitos enteros tenga x/2π (`_pi_guard`, Machin con guarda) y la reducción a esa precisión | mpmath a 120 cifras (`test_large_arguments_against_mpmath`) | antes: sin(900) 1,1·10⁻⁴⁹, sin(10⁵) 1,9·10⁻⁴⁶, sin(10⁸) 6,7·10⁻⁴⁴, sin(10²⁰) 2·10⁻⁴⁵ (tras el primer arreglo, a 65 cifras fijas); ahora ≤ 5·10⁻⁵¹ hasta 1,2·10⁴⁰ | — |
+
+* Mutaciones (copia del árbol por mutación): 6 inyectadas, **6 detectadas**. c = 0 (el arranque sin la fase: la prueba de convergencia, 7,1·10⁻³⁰ constante en la vuelta 2); el arranque sin la fase pero los trozos movidos (V(60) a 7·10⁻²⁹ relativo); `_DESVIO_MAX` = 10¹⁰ (la recurrencia acepta frecuencias irregulares: 9·10⁻⁵); el seno de la recurrencia con el signo cambiado (97); la recurrencia sin el factor (1 + j·d·t) (7·10⁻⁴⁸ > 10⁻⁴⁸: la detecta por poco); la reducción con el π de 50 cifras (sin(900) a 1,1·10⁻⁴⁹).
+* Regresión local: **en curso** al hacer este commit (suite entera sin `slow`/`perf`/`external` y todas las `slow`/`perf`).
+* **CI (decisión para el usuario, §7):** `ci.yml` ejecuta `pytest -m "not external"`, que incluye `slow` y `perf`, con `timeout-minutes: 60`. Las dos `perf` de L7 (el subarmónico, 3656 s, y el SFFM lento) superan solas ese tope: tal como está, el job `test` caducaría. No se ha cambiado la CI ni excluido nada.
+* No probado ni afirmado: el ciclo límite más allá de 10 s (1500 vueltas); un ciclo límite con más de dos estados o en otro circuito; la UI; la CI.
+
 **Motor y pruebas (2026-11-11, vigesimosexta tanda): L7, ciclo límite refinado, cola de Bessel del SFFM y el SFFM lento con C.**
 
 | Hueco | Qué se hizo | Oráculo independiente | Resultado (local) | Lo que queda |
@@ -1632,6 +1647,13 @@ Local, Linux, Python 3.13.18, `requirements-lock.txt` + `requirements-dev.txt`
    `docs/labs/CIRCUITS_FUENTES_PENDIENTES_Y_LIMITES.md` §1.
 3. **Biblioteca de piezas con nombre** (§7.3): de qué hojas de datos salen los
    parámetros (regla de procedencia).
+4. **Presupuesto de la CI** (añadido el 2026-11-11, vigesimoséptima tanda): el job
+   `test` corre `slow` y `perf` (`-m "not external"`) con un tope de 60 min, y las
+   dos `perf` de L7 en `tests/test_circuits_laplace_tramos_ondas.py` (el subarmónico
+   verdadero, 3656 s medidos, y el SFFM lento sobre el clamp con C) lo superan solas.
+   Opciones: subir el tope, sacar `perf` del job por defecto (los documentos de
+   pruebas dicen que `perf` se corre aparte con `pytest -m perf`), o quitar esas dos
+   pruebas. No se ha tocado la CI.
 
 ## 8. Lo que este gate no prueba
 

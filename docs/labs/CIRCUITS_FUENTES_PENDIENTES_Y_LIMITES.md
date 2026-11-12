@@ -152,7 +152,12 @@ Notas:
   `am` y `sffm` con un condensador, `pwl` con `r` cortado a mitad de periodo y un
   subarmónico verdadero de orden 2. Desde la vigesimosexta, también el ciclo límite
   con fuentes constantes se refina (Newton sobre estado y periodo con condición de
-  fase) y la cola de Bessel del SFFM baja a 10⁻⁵⁵·va (el SFFM, a 10⁻⁴⁰).
+  fase) y la cola de Bessel del SFFM baja a 10⁻⁵⁵·va (el SFFM, a 10⁻⁴⁰). Desde la
+  vigesimoséptima, el ciclo arranca con su fase asintótica (los instantes de cambio
+  reales tienden a los guardados; queda la deriva del periodo a 50 cifras, ~10⁻⁵¹ s
+  por vuelta), las senoides del SFFM se suman por recurrencia (el coste baja a la
+  mitad; domina el segundo camino numérico) y `trig` reduce los ángulos grandes sin
+  perder cifras. La CI no cabe en su tope de 60 min con las `perf` de L7 (gate §7.4).
 - **Límite 8 (Zener), nota del 2026-11-10.** «No hay transitorio con Zener» dejó
   de ser cierto el 2026-11-07 (gate §3.3, L10); la fila se conserva como
   histórico.

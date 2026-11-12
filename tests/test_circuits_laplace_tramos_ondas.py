@@ -986,9 +986,11 @@ def test_ciclo_limite_refinado_contra_la_exponencial_de_matriz():
     a 10⁻²⁵ en la sección y `_refina_ciclo` halla (x*, T*) por Newton con la condición
     de fase y suma el resto lineal con la monodromía. Contra `_vdp_cerrado(forzado=
     False)` truncado en 2 s (e^{−120} con Re s ≥ 60): V(s), v(t) antes y hasta 1,9 s
-    después del cierre y los instantes de cambio, a 10⁻⁴⁰. Medido (s = 40, 30 + 500j,
-    200; hasta 3,9 s): V(s) ≤ 5·10⁻⁴⁸ y v(t) ≤ 1,5·10⁻⁴⁵; sin refinar, 10⁻²⁴ y 10⁻²²
-    (crecía con t: la fase). ~3 min de motor y ~3 de oráculo."""
+    después del cierre y los instantes de cambio, a 10⁻⁴⁰. Medido (s = 60, 60 + 500j,
+    200; hasta 1,9 s), con el arranque del ciclo corregido por la fase asintótica
+    (vigesimoséptima): V(s) ≤ 1,3·10⁻⁴⁸ y v(t) ≤ 1,4·10⁻⁴⁶ (antes del arranque
+    corregido, ≤ 5·10⁻⁴⁸ y 1,5·10⁻⁴⁵; sin refinar, 10⁻²⁴ y 10⁻²², creciente con t).
+    ~3 min de motor y ~3 de oráculo."""
     from academic_core.domain.circuits.circuits.pasos import Traza
     tz = Traza()
     tr = LT.resolver_laplace_a_tramos(_vdp_libre(), "x", VDP_MODELOS,
@@ -1011,22 +1013,60 @@ def test_ciclo_limite_refinado_contra_la_exponencial_de_matriz():
     nuestros = [mp.mpf(str(x.t_ini)) for x in tr.trozos[1:i_a]]
     for c in [c for c in cambios if c < t_a]:
         assert min(abs(c - m) for m in nuestros) < tol, c
-    # los del ciclo son los de la órbita γ refinada; la trayectoria converge a γ con
-    # una fase asintótica φ = O(e₀) (en v(t) la lleva el modo neutro de la corrección,
-    # pero no en los instantes guardados): 250 vueltas después, todos los cambios del
-    # oráculo están desplazados el mismo φ, a 10⁻⁴⁰, y |φ| < 10⁻²⁵ (el primero del
-    # ciclo es la mitad de un trozo, no un cambio)
+    # (vigesimoséptima) el ciclo arranca en t_m − c, con c la fase asintótica: los
+    # cambios reales tienden a los guardados con el multiplicador no trivial (~0,014
+    # por vuelta; medido 1,3·10⁻²⁸ en la primera, 4·10⁻⁴⁷ en la 10.ª) y desde la 30.ª
+    # quedan a ~10⁻⁵⁰, con la deriva del periodo a 50 cifras (~10⁻⁵¹ s por vuelta;
+    # 2,6·10⁻⁴⁹ en la 290.ª). Antes, todos desplazados la misma φ = O(10⁻²⁵).
+    assert any(p.regla == "ciclo límite refinado" and "fase asintótica" in p.despues
+               for p in tz.pasos)
     P = mp.mpf(str(per))
-    desplazamientos = []
-    for x in tr.trozos[i_a + 1:]:
-        t = mp.mpf(str(x.t_ini)) + 250 * P
-        cerca = [c for c in cambios if abs(c - t) < mp.mpf(10) ** -15]
-        assert len(cerca) == 1, x.t_ini
-        desplazamientos.append(cerca[0] - t)
-    assert len(desplazamientos) >= 3
-    phi = desplazamientos[0]
-    assert abs(phi) < mp.mpf(10) ** -25
-    assert max(abs(d - phi) for d in desplazamientos) < tol
+    previo = None
+    for k in (0, 1, 2, 5, 30, 100, 290):
+        errs = []
+        for x in tr.trozos[i_a + 1:]:
+            t = mp.mpf(str(x.t_ini)) + k * P
+            cerca = [c for c in cambios if abs(c - t) < mp.mpf(10) ** -15]
+            assert len(cerca) == 1, (k, x.t_ini)
+            errs.append(abs(cerca[0] - t))
+        assert len(errs) >= 3
+        peor = max(errs)
+        assert peor < mp.mpf(10) ** -25, k
+        if k <= 5 and previo is not None:
+            assert peor < previo / 10, k       # converge (geométrico)
+        if k >= 30:
+            assert peor < tol, k
+        previo = peor
+
+
+@pytest.mark.perf
+def test_ciclo_limite_deriva_del_periodo_hasta_10_s():
+    """(vigesimoséptima tanda) Lenta (~3 min de motor y ~17 de oráculo). Lo que queda
+    tras el arranque con la fase asintótica es la deriva del periodo guardado con 50
+    cifras: contra `_vdp_cerrado(forzado=False)` hasta 10 s (~1500 vueltas), los
+    cambios reales menos los guardados crecen lineales con k (medido 9,3·10⁻⁵² s por
+    vuelta: 2,6·10⁻⁴⁹ en la 290.ª, 1,4·10⁻⁴⁸ en la 1500.ª) y v(t) queda ≤ 1,6·10⁻⁴⁵
+    hasta 9,9 s. Más allá de 10 s no se ha medido."""
+    tr = LT.resolver_laplace_a_tramos(_vdp_libre(), "x", VDP_MODELOS,
+                                      {"C1": F(1, 10), "L1": F(0)})
+    assert tr.lineal is not None
+    i_a, per = tr.ciclo
+    cambios, vt, _V = _vdp_cerrado("10.0", [mp.mpf(60)], forzado=False)
+    for t in ("1.9", "3.0", "5.0", "7.5", "9.9"):
+        assert abs(mp.mpf(str(tr.evalua(Decimal(t)))) - vt(t)) < mp.mpf(10) ** -43, t
+    P = mp.mpf(str(per))
+    ritmos = []
+    for k in (290, 500, 1000, 1500):
+        for x in tr.trozos[i_a + 1:]:
+            t = mp.mpf(str(x.t_ini)) + k * P
+            cerca = [c for c in cambios if abs(c - t) < mp.mpf(10) ** -15]
+            assert len(cerca) == 1, (k, x.t_ini)
+            err = cerca[0] - t
+            assert abs(err) < mp.mpf(10) ** -40, k
+            ritmos.append(err / k)
+    medio = sum(ritmos) / len(ritmos)
+    assert abs(medio) < mp.mpf(10) ** -50          # por vuelta: el cuanto de P
+    assert max(abs(r - medio) for r in ritmos) < abs(medio) / 5   # lineal en k
 
 
 @pytest.mark.slow
@@ -1046,8 +1086,8 @@ def test_ciclo_limite_sin_residuo_aceptable_no_se_refina(monkeypatch):
 
 @pytest.mark.perf
 def test_sffm_lento_sobre_el_clamp_con_condensador():
-    """Lenta (~78 min medidos de motor, una pasada: 74 senoides de Bessel con la cola a
-    10⁻⁵⁵). El SFFM de la media onda (fc = 50 Hz, fs = 10 Hz, mdi = 1, periodo
+    """Lenta (~78 min medidos de motor en la vigesimosexta tanda, 74 senoides de Bessel
+    con la cola a 10⁻⁵⁵; con `suma_senos` por recurrencia, la prueba entera 2236 s). El SFFM de la media onda (fc = 50 Hz, fs = 10 Hz, mdi = 1, periodo
     100 ms) sobre el clamp con C, que antes no se esperó a terminar. Contra
     `_clamp_quad` hasta 0,35 s: V(s), cruces y v(t) antes y después del cierre (0,2 s)
     a 10⁻⁴⁰. Medido: V(1000) 1,5·10⁻⁵⁰, V(1200 + 2500j) 1,9·10⁻⁵⁰, V(300) 3,5·10⁻⁴⁶ (el

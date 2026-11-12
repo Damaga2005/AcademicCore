@@ -171,14 +171,42 @@ def decimal_atan2(y: Decimal | int, x: Decimal | int, ctx: Context | None = None
     return c.add(base, pi) if yy > 0 else c.subtract(base, pi)
 
 
+_PI_GUARD_CACHE: dict = {}
+
+
+def _pi_guard(prec: int) -> Decimal:
+    """Pi to ``prec`` digits (2026-11-11), for the angle reduction only.
+
+    ``_reduce_angle`` worked at ``WORKING_PRECISION + _GUARD_DIGITS`` but used the
+    50-digit pi: the error of x − q·2π grew as |q|·10⁻⁵⁰ (measured against mpmath:
+    sin(900) off by 1e-49, sin(1e5) by 2e-46, sin(1e8) by 7e-44). Machin's identity
+    is evaluated with ``_GUARD_DIGITS`` more and rounded once to ``prec``."""
+    if prec not in _PI_GUARD_CACHE:
+        g = Context(prec=prec + _GUARD_DIGITS, rounding=ROUND_HALF_EVEN)
+        a = _arctan_series(g.divide(Decimal(1), Decimal(5)), g)
+        b = _arctan_series(g.divide(Decimal(1), Decimal(239)), g)
+        full = g.subtract(g.multiply(Decimal(16), a), g.multiply(Decimal(4), b))
+        _PI_GUARD_CACHE[prec] = Context(prec=prec, rounding=ROUND_HALF_EVEN).plus(full)
+    return _PI_GUARD_CACHE[prec]
+
+
 def _reduce_angle(x: Decimal, ctx: Context) -> Decimal:
-    """Reduce x modulo 2*pi into [-pi, pi] under the given context."""
-    pi = decimal_pi()
-    two_pi = ctx.multiply(pi, Decimal(2))
+    """Reduce x modulo 2*pi into [-pi, pi] under the given context.
+
+    (2026-11-11) The quotient q = round(x/2π) has about ``x.adjusted()`` integer
+    digits, and x − q·2π cancels them: the reduction runs with that many more
+    digits than ``ctx`` (and pi to match) so the remainder keeps ``ctx.prec``
+    significant digits relative to 1 whatever |x|."""
+    extra = max(0, x.adjusted() + 1) if x else 0
+    big = Context(prec=ctx.prec + extra, rounding=ROUND_HALF_EVEN)
+    pi = _pi_guard(big.prec)
+    two_pi = big.multiply(pi, Decimal(2))
     # Context-explicit integral value: the Decimal method without a
     # context argument would round through the ambient global context.
-    q = ctx.to_integral_value(ctx.divide(x, two_pi))
-    r = ctx.subtract(x, ctx.multiply(q, two_pi))
+    q = big.to_integral_value(big.divide(x, two_pi))
+    r = ctx.plus(big.subtract(x, big.multiply(q, two_pi)))
+    pi = ctx.plus(pi)
+    two_pi = ctx.multiply(pi, Decimal(2))
     if r > pi:
         r = ctx.subtract(r, two_pi)
     elif r < ctx.minus(pi):
