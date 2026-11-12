@@ -102,7 +102,17 @@ umbrales no se relajan.
 
 ## 7. Comprobaciones ejecutadas
 
-Pendiente: suite completa en curso; ver el commit siguiente.
+Local, Linux, Python 3.13, ngspice 42 instalado en el contenedor. **No es CI.**
+
+| Orden | Resultado |
+|---|---|
+| suite completa, `-m "not slow and not perf and not external"`, en 4 grupos de ficheros (`pytest -o addopts="" -q -p no:cacheprovider … $(grupo)`) | 4200 + 4479 + 5394 + 3852 = **17 925 pasan**, 39 saltadas, 1 xfail, **0 fallos** |
+| `pytest -m external tests/test_circuits_ci6_ngspice.py tests/test_circuits_ngspice_real.py` | 13 pasan (ngspice 42 real) |
+| `pytest -m perf tests/test_circuits_ci6_perf.py` | 5 fallan (§5: no cumple) |
+| mutaciones a mano (S1–S7: 30 mutaciones) | todas detectadas salvo dos equivalentes en la señal de prueba, que se reforzaron (M2 del transitorio, C de THD+N) y una equivalente declarada (duty con periodos iguales) |
+
+No ejecutados: las pruebas `slow` (no se tocó lo que cubren, pero no se ha
+comprobado) y la CI de GitHub.
 
 ## 8. Lo que este gate no prueba
 
