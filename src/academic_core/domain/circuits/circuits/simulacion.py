@@ -369,19 +369,43 @@ def corre(circuito: Circuit, analisis: Analisis,
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.3: lineal por la tubería exacta de CI-1 (con potencias y balance
+    exactos); no lineal por Newton con rescates y búsqueda de soluciones
+    (`sim_op`)."""
+    from academic_core.domain.circuits.circuits import sim_op
     from academic_core.domain.circuits.circuits.solver import resolver_dc
-    inf = resolver_dc(circuito)
-    if not inf.sello.ok:
-        raise InvarianteRota("el OP no se sella")
-    traza.pasos.extend(inf.traza.pasos)
-    traza.anade("VERIFY", "OP", "sello CI-1",
-                despues=inf.sello.linea(),
-                motivo="el punto de trabajo es un DC sellado")
-    puntos = [(k, Decimal(v.numerator) / Decimal(v.denominator))
-              for k, v in sorted(inf.solucion.tensiones.items())]
+    if sim_op.es_lineal(circuito):
+        inf = resolver_dc(circuito)
+        if not inf.sello.ok:
+            raise InvarianteRota("el OP no se sella")
+        traza.pasos.extend(inf.traza.pasos)
+        traza.anade("VERIFY", "OP", "sello CI-1",
+                    despues=inf.sello.linea(),
+                    motivo="el punto de trabajo es un DC sellado")
+        pot, bal = sim_op.potencias_lineales(circuito, inf.solucion)
+        if bal != 0:
+            raise InvarianteRota(f"balance de potencias exacto ≠ 0 ({bal})")
+        traza.anade("VERIFY", "OP", "balance de potencias Σ P = 0 (exacto)",
+                    motivo="Tellegen: conservación en fracciones")
+        puntos = [(k, Decimal(v.numerator) / Decimal(v.denominator))
+                  for k, v in sorted(inf.solucion.tensiones.items())]
+        med = {"potencias": pot, "balance": bal, "corrientes": dict(inf.solucion.corrientes)}
+        return ResultadoSim(
+            "OP", puntos, "nudo", "V", med, inf.sello.metodo_2,
+            _digest(circuito.to_netlist(), "OP", puntos), traza)
+    sols = sim_op.op_no_lineal(circuito, params, traza)
+    s0 = sols[0]
+    puntos = sorted(s0.tensiones.items())
+    med = {"dispositivos": s0.dispositivos, "potencias": s0.potencias,
+           "balance": s0.balance, "kcl_max": s0.kcl_max, "rescate": s0.rescate,
+           "corrientes": s0.corrientes, "n_soluciones": len(sols)}
+    if len(sols) > 1:
+        med["soluciones"] = [dict(sorted(s.tensiones.items())) for s in sols]
+        med["aviso"] = (f"{len(sols)} puntos de operación distintos (biestable o "
+                        "Schmitt): se dan todos los hallados; la búsqueda no es exhaustiva")
     return ResultadoSim(
-        "OP", puntos, "nudo", "V", {}, inf.sello.metodo_2,
-        _digest(circuito.to_netlist(), "OP", puntos), traza)
+        "OP", puntos, "nudo", "V", med, "KCL con ensamblado propio y balance de potencias",
+        _digest(circuito.to_netlist(), "OP", puntos, len(sols)), traza)
 
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:

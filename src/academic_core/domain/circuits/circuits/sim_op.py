@@ -1,0 +1,438 @@
+# SPDX-License-Identifier: MIT
+"""CI-6 §8.3: el punto de operación de `simulacion.corre("OP")`.
+
+* **Lineal** (sin D/Q/M/J): la tubería exacta de CI-1 (`resolver_dc`,
+  fracciones, sello de dos métodos) y, ahora, la **potencia de cada
+  elemento** en convenio pasivo (`P = (V(pin1) − V(pin2))·I(pin1→pin2)`) y
+  el **balance** Σ P = 0, que en fracciones es exacto (Tellegen).
+* **No lineal**: Newton amortiguado del motor (`solve_nonlinear_dc`). Si no
+  converge desde cero, los rescates de §8.3, en este orden y en la traza:
+  1. **`.nodeset`** (semillas dadas: tensión de nudo; el resto a 0);
+  2. **GMIN stepping**: una conductancia `g` de cada nudo a tierra,
+     `g = 10⁻²…10⁻¹²` por décadas, cada una arrancando de la anterior, y
+     el circuito sin `g` arrancando de la última;
+  3. **source stepping**: todas las fuentes independientes escaladas por
+     `λ = 0,1 … 1` (con pasos que se parten a la mitad si uno falla, hasta
+     1/1024), cada una arrancando de la anterior.
+  Si nada converge: `SimulacionSinConvergencia` (**AC-SIM-002**) con lo
+  que se intentó y qué hacer.
+* **Varias soluciones** (`buscar_soluciones=True`, biestables y Schmitt):
+  Newton desde la semilla cero, las `.nodeset` dadas y, con hasta 12 nudos,
+  una semilla por nudo «alto» (ese nudo a la tensión máxima de las fuentes,
+  el resto a 0) y otra con todos altos. Se dan **todas** las soluciones
+  distintas halladas (más de 10⁻⁶ V en algún nudo) y se avisa si hay más de
+  una. No es una búsqueda exhaustiva: puede haber soluciones que ninguna
+  semilla alcance (se dice).
+* **OP por dispositivo**: diodo (Vd, Id, gd, rd, región), BJT (Ic, Ib, Ie,
+  Vbe, Vce, gm, rπ, ro, región), MOSFET (Id, Vgs, Vds, Vth, Vov, gm, gds, ro,
+  región), JFET (Id, Vgs, Vds, gm, gds, región) y su potencia disipada.
+* **Verificación no lineal**: KCL en cada nudo con un ensamblado **propio**
+  (corrientes de R por sus tensiones, de los dispositivos por las funciones
+  del modelo, de las fuentes por su incógnita), independiente del
+  estampado MNA del motor, y balance de potencias Σ P = 0 con la misma
+  tolerancia. Es el **mismo modelo**: el contraste con otro simulador es
+  ngspice (T8-2, pruebas `external`).
+
+Límite medido (2026-11-12): con corrientes de decenas de kA (50 V sobre
+1 mΩ) el Newton del motor se estanca en su suelo de precisión incluso
+arrancando de una solución vecina; ningún rescate lo salva y se da AC-SIM-002.
+El GMIN stepping no ayuda cuando una resistencia pequeña en serie domina.
+
+Umbral de región del BJT (convención docente, se dice en la salida): una
+unión «conduce» si su tensión directa es ≥ 0,5 V.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Context, Decimal
+from fractions import Fraction
+
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
+from academic_core.domain.circuits.circuits.pasos import Traza
+from academic_core.errors import AcademicCoreError
+
+NO_LINEALES = ("D", "Q", "M", "J")
+GMINS = tuple(Decimal(10) ** -k for k in range(2, 13))
+LAMBDAS = tuple(Decimal(k) / 10 for k in range(1, 11))
+PASO_LAMBDA_MIN = Decimal(1) / 1024
+UMBRAL_UNION_BJT = Decimal("0.5")
+#: tolerancia de KCL y del balance de potencias en el camino no lineal
+TOL_KCL = Decimal("1e-9")
+#: dos soluciones son distintas si difieren en más de esto en algún nudo
+TOL_DISTINTAS = Decimal("1e-6")
+MAX_NUDOS_SEMILLAS = 12
+
+
+class SimulacionSinConvergencia(AcademicCoreError):
+    """§8.14: Newton no converge ni con los rescates. Código `AC-SIM-002`."""
+
+    code = "AC-SIM-002"
+    category = "simulation"
+
+
+@dataclass
+class SolucionOP:
+    tensiones: dict                       # nudo -> Decimal
+    corrientes: dict                      # ref -> Decimal (convenio del motor)
+    dispositivos: dict = field(default_factory=dict)
+    potencias: dict = field(default_factory=dict)
+    balance: Decimal = Decimal(0)
+    kcl_max: Decimal = Decimal(0)
+    rescate: str = "Newton desde cero"
+
+
+def es_lineal(circuito: Circuit) -> bool:
+    return not any(c.type.upper() in NO_LINEALES for c in circuito.components)
+
+
+# ------------------------------------------------------------------ lineal --
+
+def potencias_lineales(circuito: Circuit, sol) -> tuple:
+    """Potencia absorbida por elemento (fracciones) y su suma."""
+    from academic_core.domain.circuits.circuits.metodo_comun import DOS_PINES
+    pot = {}
+    for c in circuito.components:
+        ref = c.ref.upper()
+        if c.type.upper() not in DOS_PINES or c.ref not in sol.corrientes and \
+                ref not in sol.corrientes:
+            continue
+        i = sol.corrientes.get(c.ref, sol.corrientes.get(ref))
+        a, b = list(c.pins.values())[:2]
+        va, vb = sol.tensiones.get(a, Fraction(0)), sol.tensiones.get(b, Fraction(0))
+        pot[c.ref] = (va - vb) * i
+    return pot, sum(pot.values(), Fraction(0))
+
+
+# --------------------------------------------------------------- no lineal --
+
+def _problema(circuito: Circuit):
+    from academic_core.domain.circuits.mna.problem import build_mna_problem
+    return build_mna_problem(circuito, allow_diodes=True, allow_bjts=True,
+                             allow_mosfets=True, allow_jfets=True,
+                             allow_diode_variants=True)
+
+
+def _x_desde(circuito: Circuit, tensiones: dict, corrientes: dict | None = None):
+    p = _problema(circuito)
+    x = [Decimal(0)] * (len(p.node_index) + len(p.vsource_index))
+    for net, i in p.node_index.items():
+        x[i] = Decimal(tensiones.get(net, 0))
+    for ref, i in p.vsource_index.items():
+        x[i] = Decimal((corrientes or {}).get(ref.upper(), 0))
+    return tuple(x)
+
+
+def _resultado_a_dicts(res) -> tuple:
+    v = {nv.node: nv.voltage.to_base() for nv in res.node_voltages}
+    i = {bc.ref.upper(): bc.current.to_base() for bc in res.branch_currents}
+    return v, i
+
+
+def _newton(circuito: Circuit, x_init=None, max_iter=None):
+    from academic_core.domain.circuits.mna.nonlinear import (
+        NonlinearStatus, solve_nonlinear_dc,
+    )
+    kw = {} if max_iter is None else {"max_iter": max_iter}
+    res = solve_nonlinear_dc(circuito, x_init=x_init, **kw)
+    return res if res.status == NonlinearStatus.CONVERGED else None, res
+
+
+def _con_gmin(circuito: Circuit, g: Decimal) -> Circuit:
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    p = _problema(circuito)
+    out = Circuit(f"{circuito.name}+gmin")
+    for c in circuito.components:
+        out.add(c)
+    usados = {c.ref.upper() for c in circuito.components}
+    k = 90000
+    for net in sorted(p.node_index):
+        k += 1
+        while f"R{k}" in usados:
+            k += 1
+        ref = f"R{k}"
+        out.add(Component(ref, "R", Quantity(1 / g, parse_unit("ohm")),
+                          {"1": net, "2": p.ground}))
+    return out
+
+
+def _escala_fuentes(circuito: Circuit, lam: Decimal) -> Circuit:
+    from academic_core.domain.circuits.units import Quantity
+    out = Circuit(f"{circuito.name}*{lam}")
+    for c in circuito.components:
+        if c.type.upper() in ("V", "I") and c.value is not None:
+            out.add(Component(c.ref, c.type, Quantity(c.value.value * lam, c.value.unit),
+                              dict(c.pins), dict(c.parameters or {}),
+                              dict(c.metadata or {})))
+        else:
+            out.add(c)
+    return out
+
+
+def _gmin_stepping(circuito: Circuit, traza: Traza, max_iter=None):
+    x = None
+    for g in GMINS:
+        c = _con_gmin(circuito, g)
+        ok, res = _newton(c, x_init=x, max_iter=max_iter)
+        if ok is None:
+            traza.anade("BACKTRACK", "OP", f"GMIN stepping se para en g = {g} S",
+                        despues=res.status.value)
+            return None
+        x = _x_desde(circuito, *_resultado_a_dicts(ok))
+    ok, res = _newton(circuito, x_init=x, max_iter=max_iter)
+    return ok
+
+
+def _source_stepping(circuito: Circuit, traza: Traza, max_iter=None):
+    x = None
+    lam, paso = Decimal(0), Decimal("0.1")
+    pasos = 0
+    while lam < 1:
+        prueba = min(Decimal(1), lam + paso)
+        ok, res = _newton(_escala_fuentes(circuito, prueba), x_init=x, max_iter=max_iter)
+        pasos += 1
+        if ok is None:
+            paso /= 2
+            if paso < PASO_LAMBDA_MIN:
+                traza.anade("BACKTRACK", "OP", f"source stepping se para en λ = {lam}",
+                            despues=res.status.value)
+                return None
+            continue
+        x = _x_desde(circuito, *_resultado_a_dicts(ok))
+        lam = prueba
+    traza.anade("SOLVE", "OP", f"source stepping hasta λ = 1 en {pasos} resoluciones")
+    return _newton(circuito, x_init=x, max_iter=max_iter)[0]
+
+
+# ------------------------------------------------- OP de cada dispositivo --
+
+def dispositivos(circuito: Circuit, v: dict) -> dict:
+    from academic_core.domain.circuits.mna.bjt import (
+        bjt_conductances, bjt_terminal_currents, extract_bjt_params,
+    )
+    from academic_core.domain.circuits.mna.diode import (
+        PARAM_KIND, extract_diode_params, extract_diode_variant_params,
+        shockley_conductance, shockley_current, variant_conductance, variant_current,
+    )
+    from academic_core.domain.circuits.mna.jfet import (
+        _jfet_operating_point, extract_jfet_params,
+    )
+    from academic_core.domain.circuits.mna.mosfet import (
+        extract_mosfet_params, mos_operating_point,
+    )
+    ctx = Context(prec=50)
+
+    def V(n):
+        return v.get(n, Decimal(0))
+    out = {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "D":
+            vd = V(c.pins["A"]) - V(c.pins["K"])
+            if PARAM_KIND in (c.parameters or {}):
+                p = extract_diode_variant_params(c)
+                i, g = variant_current(vd, p, ctx), variant_conductance(vd, p, ctx)
+            else:
+                p = extract_diode_params(c)
+                i, g = shockley_current(vd, p, ctx), shockley_conductance(vd, p, ctx)
+            out[c.ref] = {"tipo": "D", "Vd": vd, "Id": i, "gd": g,
+                          "rd": 1 / g if g else None, "P": vd * i,
+                          "region": "directa" if vd > 0 else "inversa"}
+        elif t == "Q":
+            p = extract_bjt_params(c)
+            vc, vb, ve = V(c.pins["C"]), V(c.pins["B"]), V(c.pins["E"])
+            ic, ib, ie = bjt_terminal_currents(vc, vb, ve, p, ctx)
+            gf, gr = bjt_conductances(vc, vb, ve, p, ctx)
+            s = 1 if p.polarity == "NPN" else -1
+            vbe, vbc = s * (vb - ve), s * (vb - vc)
+            on_e, on_c = vbe >= UMBRAL_UNION_BJT, vbc >= UMBRAL_UNION_BJT
+            region = {(True, False): "activa", (True, True): "saturación",
+                      (False, False): "corte", (False, True): "activa inversa"}[(on_e, on_c)]
+            # Ebers-Moll sin Early: gm = dIc/dVbe = gF; rπ = dVbe/dIb = Bf/gF
+            out[c.ref] = {"tipo": "Q", "Ic": ic, "Ib": ib, "Ie": ie, "Vbe": vb - ve,
+                          "Vce": vc - ve, "gm": gf, "rpi": p.Bf / gf if gf else None,
+                          "ro": None, "ro_nota": "Ebers-Moll sin efecto Early: ro infinita",
+                          "P": vc * ic + vb * ib + ve * ie, "region": region,
+                          "umbral_region": f"unión conduce si V ≥ {UMBRAL_UNION_BJT} V"}
+        elif t == "M":
+            p = extract_mosfet_params(c)
+            vd, vg, vs, vb = (V(c.pins[k]) for k in ("D", "G", "S", "B"))
+            op = mos_operating_point(vd, vg, vs, vb, p, ctx)
+            if op is None:
+                raise InvarianteRota(f"{c.ref}: OP del MOSFET no finito")
+            region, idm, gm, gds, _gmb, vth, vov = op
+            s = 1 if p.polarity == "NMOS" else -1
+            out[c.ref] = {"tipo": "M", "Id": s * idm, "Vgs": vg - vs, "Vds": vd - vs,
+                          "Vth": vth, "Vov": vov, "gm": gm, "gds": gds,
+                          "ro": 1 / gds if gds else None, "P": (vd - vs) * s * idm,
+                          "region": region}
+        elif t == "J":
+            p = extract_jfet_params(c)
+            vd, vg, vs = V(c.pins["D"]), V(c.pins["G"]), V(c.pins["S"])
+            op = _jfet_operating_point(vd, vg, vs, p, ctx)
+            if op is None:
+                raise InvarianteRota(f"{c.ref}: OP del JFET no finito")
+            region, idm, gm, gds = op[2]
+            s = 1 if p.polarity.upper().startswith("N") else -1
+            out[c.ref] = {"tipo": "J", "Id": s * idm, "Vgs": vg - vs, "Vds": vd - vs,
+                          "gm": gm, "gds": gds, "ro": 1 / gds if gds else None,
+                          "P": (vd - vs) * s * idm, "region": region}
+    return out
+
+
+def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> dict:
+    """Ensamblado propio: corriente que **sale** de cada nudo por cada
+    elemento (KCL: la suma por nudo debe ser 0)."""
+    sale: dict = {}
+
+    def add(n, i):
+        sale[n] = sale.get(n, Decimal(0)) + i
+
+    def V(n):
+        return v.get(n, Decimal(0))
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "R":
+            i = (V(c.pins["1"]) - V(c.pins["2"])) / c.value.to_base()
+            add(c.pins["1"], i)
+            add(c.pins["2"], -i)
+        elif t == "I":
+            # entrega Is en «+»: sale de «+» −Is
+            add(c.pins["+"], -c.value.to_base())
+            add(c.pins["-"], c.value.to_base())
+        elif t == "V":
+            i = ibr[c.ref.upper()]
+            add(c.pins["+"], i)
+            add(c.pins["-"], -i)
+        elif t == "D":
+            i = disp[c.ref]["Id"]
+            add(c.pins["A"], i)
+            add(c.pins["K"], -i)
+        elif t == "Q":
+            d = disp[c.ref]
+            add(c.pins["C"], d["Ic"])
+            add(c.pins["B"], d["Ib"])
+            add(c.pins["E"], d["Ie"])
+        elif t in ("M", "J"):
+            i = disp[c.ref]["Id"]
+            add(c.pins["D"], i)
+            add(c.pins["S"], -i)
+        elif t == "L":
+            i = ibr.get(c.ref.upper(), Decimal(0))      # L en corto: su corriente de rama
+            add(c.pins["1"], i)
+            add(c.pins["2"], -i)
+        elif t == "C":
+            continue      # en continua: C abierto (0 A)
+        else:
+            raise EntradaInvalida(f"{c.ref}: tipo {t!r} no admitido en el OP no lineal "
+                                  f"de CI-6 (R, V, I, C, L, D, Q, M, J)")
+    return sale
+
+
+def verifica_no_lineal(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> tuple:
+    sale = _corrientes_entrantes(circuito, v, ibr, disp)
+    gnd = _problema(circuito).ground
+    kcl = max((abs(i) for n, i in sale.items() if n != gnd), default=Decimal(0))
+    pot = {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "R":
+            pot[c.ref] = (v.get(c.pins["1"], 0) - v.get(c.pins["2"], 0)) ** 2 / c.value.to_base()
+        elif t == "V":
+            pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * ibr[c.ref.upper()]
+        elif t == "I":
+            pot[c.ref] = (v.get(c.pins["+"], 0) - v.get(c.pins["-"], 0)) * -c.value.to_base()
+        elif c.ref in disp:
+            pot[c.ref] = disp[c.ref]["P"]
+    bruto = sum(abs(p) for p in pot.values()) or Decimal(1)
+    balance = sum(pot.values(), Decimal(0))
+    return kcl, pot, balance, bruto
+
+
+def _semillas(circuito: Circuit, nodesets: list) -> list:
+    p = _problema(circuito)
+    nudos = sorted(p.node_index)
+    vmax = max((abs(c.value.to_base()) for c in circuito.components
+                if c.type.upper() == "V" and c.value is not None), default=Decimal(1))
+    out = [("cero", None)]
+    out += [(f"nodeset {i + 1}", ns) for i, ns in enumerate(nodesets)]
+    if len(nudos) <= MAX_NUDOS_SEMILLAS:
+        out += [(f"{n} alto", {n: vmax}) for n in nudos]
+        out.append(("todos altos", {n: vmax for n in nudos}))
+    return out
+
+
+def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
+    """Devuelve la lista de soluciones (la primera es la principal)."""
+    max_iter = params.get("max_iter")
+    nodesets = params.get("nodeset", [])
+    if isinstance(nodesets, dict):
+        nodesets = [nodesets]
+    nodesets = [{k: Decimal(str(x)) for k, x in ns.items()} for ns in nodesets]
+    halladas: list = []
+
+    def guarda(ok, como):
+        v, i = _resultado_a_dicts(ok)
+        for s in halladas:
+            if all(abs(s.tensiones.get(n, 0) - v.get(n, 0)) <= TOL_DISTINTAS
+                   for n in set(v) | set(s.tensiones)):
+                return
+        halladas.append(SolucionOP(v, i, rescate=como))
+
+    ok, res = _newton(circuito, max_iter=max_iter)
+    if ok is not None:
+        guarda(ok, "Newton desde cero")
+        traza.anade("SOLVE", "OP", "Newton amortiguado desde cero", despues="converge")
+    else:
+        traza.anade("BACKTRACK", "OP", "Newton desde cero no converge",
+                    despues=res.status.value, motivo="se prueban los rescates de §8.3")
+        for i, ns in enumerate(nodesets):
+            ok, _r = _newton(circuito, _x_desde(circuito, ns), max_iter=max_iter)
+            if ok is not None:
+                guarda(ok, f".nodeset {i + 1}")
+                traza.anade("SOLVE", "OP", f"converge desde .nodeset {i + 1}")
+                break
+        if not halladas:
+            ok = _gmin_stepping(circuito, traza, max_iter)
+            if ok is not None:
+                guarda(ok, "GMIN stepping")
+                traza.anade("SOLVE", "OP", "GMIN stepping 10⁻² → 10⁻¹² S y sin GMIN",
+                            despues="converge")
+        if not halladas:
+            ok = _source_stepping(circuito, traza, max_iter)
+            if ok is not None:
+                guarda(ok, "source stepping")
+        if not halladas:
+            raise SimulacionSinConvergencia(
+                f"OP: Newton no converge ({res.status.value}) ni con .nodeset "
+                f"({len(nodesets)} dadas), GMIN stepping ({GMINS[0]}→{GMINS[-1]} S) ni "
+                "source stepping (λ de 0 a 1, paso mínimo 1/1024). Qué hacer: dar "
+                "semillas .nodeset cercanas a la solución, revisar valores extremos "
+                "(Is, n, fuentes) y que cada nudo tenga camino en continua.")
+    if params.get("buscar_soluciones"):
+        for nombre, ns in _semillas(circuito, nodesets):
+            x = None if ns is None else _x_desde(circuito, ns)
+            ok, _r = _newton(circuito, x, max_iter=max_iter)
+            if ok is not None:
+                guarda(ok, f"semilla {nombre}")
+        traza.anade("SOLVE", "OP", f"búsqueda de soluciones desde {len(_semillas(circuito, nodesets))} semillas",
+                    despues=f"{len(halladas)} distintas",
+                    motivo="no exhaustiva: puede quedar alguna que ninguna semilla alcance")
+    for s in halladas:
+        s.dispositivos = dispositivos(circuito, s.tensiones)
+        kcl, pot, bal, bruto = verifica_no_lineal(circuito, s.tensiones, s.corrientes,
+                                                  s.dispositivos)
+        if kcl > TOL_KCL or abs(bal) > TOL_KCL * bruto:
+            raise InvarianteRota(f"OP no lineal: KCL propia {kcl} A o balance {bal} W "
+                                 f"fuera de {TOL_KCL}")
+        s.kcl_max, s.potencias, s.balance = kcl, pot, bal
+    traza.anade("VERIFY", "OP", "KCL con ensamblado propio y balance de potencias",
+                despues=f"KCL ≤ {max(s.kcl_max for s in halladas)} A",
+                motivo="independiente del estampado MNA (mismo modelo de dispositivo)")
+    return halladas
+
+
+__all__ = ["SimulacionSinConvergencia", "SolucionOP", "es_lineal", "potencias_lineales",
+           "dispositivos", "verifica_no_lineal", "op_no_lineal", "GMINS"]
