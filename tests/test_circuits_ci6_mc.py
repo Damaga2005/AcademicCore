@@ -224,3 +224,19 @@ def test_sensibilidad_ac_del_rc_contra_la_derivada_cerrada():
     rel = -x * x / (1 + x * x)
     assert abs(float(r.medidas["R1"]["relativa"]) - rel) < 1e-9
     assert abs(float(r.medidas["C1"]["relativa"]) - rel) < 1e-9
+
+
+def test_mc_de_cualquier_medida_la_fc_de_un_rc():
+    c = Circuit("rc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
+    r = corre(c, Analisis("MC", {
+        "vars": {"R1": {"tipo": "uniforme", "min": 900, "max": 1100}}, "n": 6, "semilla": 2,
+        "medida": {"analisis": {"tipo": "AC", "params": {
+            "f1": 1, "f2": 100000, "n": 11, "fuente": "V1", "entrada": "in", "salida": "out"}},
+            "clave": "metricas.fc"}}))
+    # fc respecto a la ganancia a 1 Hz ≈ 1/(2πRC) con R en [900, 1100]
+    lo, hi = 1 / (2 * math.pi * 1100e-6), 1 / (2 * math.pi * 900e-6)
+    assert lo * 0.999 < float(r.medidas["min"]) and float(r.medidas["max"]) < hi * 1.001
+    assert r.medidas["correlacion"]["R1"] < -0.99          # fc baja al subir R

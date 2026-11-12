@@ -427,8 +427,10 @@ def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
             raise InvarianteRota(f"balance de potencias exacto ≠ 0 ({bal})")
         traza.anade("VERIFY", "OP", "balance de potencias Σ P = 0 (exacto)",
                     motivo="Tellegen: conservación en fracciones")
-        puntos = [(k, Decimal(v.numerator) / Decimal(v.denominator))
-                  for k, v in sorted(inf.solucion.tensiones.items())]
+        from academic_core.domain.circuits.circuits.contrato import con_precision
+        with con_precision():     # 50 cifras (antes, las 28 del contexto por defecto)
+            puntos = [(k, Decimal(v.numerator) / Decimal(v.denominator))
+                      for k, v in sorted(inf.solucion.tensiones.items())]
         med = {"potencias": pot, "balance": bal, "corrientes": dict(inf.solucion.corrientes)}
         return ResultadoSim(
             "OP", puntos, "nudo", "V", med, inf.sello.metodo_2,
@@ -539,13 +541,16 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
     res = frequency_response(circuito, d, freqs)
+    from academic_core.domain.circuits.circuits.sim_ac import _a_decimal_complex
     puntos = []
     for p in res.points:
         if not p.value.defined:
             continue
-        mod = p.value.value.modulus()
+        # el motor da un complejo racional exacto en redes resistivas (sin `phase`)
+        z = _a_decimal_complex(p.value.value)
+        mod = z.modulus()
         mag = Decimal(20) * decimal_log10(mod, ctx)
-        fase = p.value.value.phase() * 180 / decimal_pi()
+        fase = z.phase() * 180 / decimal_pi()
         f_hz = p.frequency.to_base() if hasattr(p.frequency, "to_base") \
             else Decimal(str(p.frequency))
         puntos.append((f_hz, mag, fase))
@@ -712,7 +717,8 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         run_monte_carlo_native,
     )
     leyes = {d.get("tipo", "normal") for d in params["vars"].values()}
-    if params.get("lhs") or params.get("compara") or not leyes <= {"normal", "uniforme"} \
+    if params.get("lhs") or params.get("compara") or "medida" in params \
+            or not leyes <= {"normal", "uniforme"} \
             or any("tol" in d for d in params["vars"].values()):
         return _mc_ampliado(circuito, params, traza)
 
@@ -785,8 +791,13 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     Segundo camino: la misma semilla da las mismas muestras y salidas
     (reproducibilidad); la corrección la contrastan las pruebas con la teoría."""
     from academic_core.domain.circuits.circuits import sim_mc
-    nudo = params.get("mira", ["out"])[0]
-    medida = sim_mc.medida_nudo(nudo)
+    if "medida" in params:
+        # §8.7.4 «variables objetivo»: cualquier medida de otro análisis (p. ej. la fc)
+        from academic_core.domain.circuits.circuits.sim_parametrico import medidor
+        m = params["medida"]
+        medida = medidor(_base(m), m["clave"])
+    else:
+        medida = sim_mc.medida_nudo(params.get("mira", ["out"])[0])
     n, semilla, lhs = int(params.get("n", 100)), int(params.get("semilla", 7)), \
         bool(params.get("lhs"))
     if params.get("compara"):

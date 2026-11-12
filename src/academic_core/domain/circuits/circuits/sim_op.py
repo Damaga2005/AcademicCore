@@ -96,7 +96,19 @@ def potencias_lineales(circuito: Circuit, sol) -> tuple:
     pot = {}
     for c in circuito.components:
         ref = c.ref.upper()
-        if c.type.upper() not in DOS_PINES or c.ref not in sol.corrientes and \
+        t = c.type.upper()
+        if t == "O":
+            # op-amp ideal: la corriente de CI-1 entra por su salida; las entradas no
+            # toman corriente. Absorbe V(o)·I (negativa cuando entrega)
+            i = sol.corrientes.get(c.ref, sol.corrientes.get(ref))
+            if i is None:
+                raise InvarianteRota(f"{c.ref}: sin corriente de salida para el balance")
+            pot[c.ref] = sol.tensiones.get(c.pins["o"], Fraction(0)) * i
+            continue
+        if t == "T":
+            pot[c.ref] = Fraction(0)      # transformador ideal: sin pérdidas por definición
+            continue
+        if t not in DOS_PINES or c.ref not in sol.corrientes and \
                 ref not in sol.corrientes:
             continue
         i = sol.corrientes.get(c.ref, sol.corrientes.get(ref))

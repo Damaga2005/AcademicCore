@@ -8,6 +8,8 @@ pasos (incógnitas, tamaño del sistema, resultado). Es el método general
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion,
@@ -39,14 +41,78 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                 + (f"; fuentes V: {', '.join(problema.vsource_refs)}"
                    if nvs else ""),
                 motivo="KCL + restricciones de fuente ideal")
-    res = solve_linear_dc(circuito)
+    exacta: dict = {}
+
+    class _Captura:
+        """Toma la solución **exacta** (fracciones) que el motor ya calcula: el
+        resultado público la redondea a Decimal de 28 cifras."""
+
+        def mna_system(self, *a, **k):
+            pass
+
+        def linear_outcome(self, status, rank, solution):
+            exacta["x"] = solution
+
+    res = solve_linear_dc(circuito, observer=_Captura())
     traza.anade("SOLVE", metodo, f"MNA exacto ({res.status.name})",
                 motivo="eliminación exacta sobre racionales")
-    tensiones = {v.node: a_fraccion(v.voltage) for v in res.node_voltages}
-    corrientes = {b.ref.upper(): a_fraccion(b.current)
-                  for b in res.branch_currents}
+    if "x" not in exacta or exacta["x"] is None:
+        tensiones = {v.node: a_fraccion(v.voltage) for v in res.node_voltages}
+        corrientes = {b.ref.upper(): a_fraccion(b.current)
+                      for b in res.branch_currents}
+        return SolucionDC(tensiones=tensiones, corrientes=corrientes, metodo=metodo)
+    # 2026-11-12 (CI-6): antes las tensiones y corrientes salían de ese Decimal de 28
+    # cifras (−47/11 llegaba como −4272…273/10²⁷), y el sello las daba por exactas
+    tensiones, corrientes = _exactas(problema, exacta["x"], circuito)
+    for v in res.node_voltages:              # defensa: el redondeo de lo exacto es lo del motor
+        if v.node in tensiones and abs(Fraction(v.voltage.to_base()) - tensiones[v.node]) \
+                > Fraction(1, 10 ** 20) * (1 + abs(tensiones[v.node])):
+            raise ValueError(f"MNA exacto: V({v.node}) no cuadra con el motor")
     return SolucionDC(tensiones=tensiones, corrientes=corrientes,
                       metodo=metodo)
+
+
+def _exactas(problema, x, circuito: Circuit) -> tuple:
+    """Tensiones y corrientes de rama exactas con los convenios de `mna/solver.py`."""
+    def v(net):
+        if net == problema.ground:
+            return Fraction(0)
+        return x[problema.node_index[net]]
+    tensiones = {n: x[problema.node_index[n]] for n in problema.nodes}
+    tensiones[problema.ground] = Fraction(0)
+    por_ref = {c.ref.upper(): c for c in circuito.components}
+    memo: dict = {}
+
+    def corriente(ref):
+        if ref in memo:
+            return memo[ref]
+        c = por_ref[ref]
+        t = c.type.upper()
+        if t == "R":
+            i = (v(c.pins["1"]) - v(c.pins["2"])) / Fraction(c.value.to_base())
+        elif t in ("V", "E", "H"):
+            i = x[problema.vsource_index[c.ref]]
+        elif t == "O":
+            i = -x[problema.vsource_index[c.ref]]
+        elif t == "I":
+            i = -Fraction(c.value.to_base())
+        elif t == "G":
+            i = -(Fraction(c.value.to_base()) * (v(c.parameters["cp"]) - v(c.parameters["cn"])))
+        elif t == "F":
+            i = -(Fraction(c.value.to_base())
+                  * corriente(str(c.parameters["control_ref"]).upper()))
+        else:
+            raise ValueError(f"{c.ref}: tipo {t!r} sin corriente de rama")
+        memo[ref] = i
+        return i
+    corrientes = {}
+    for c in circuito.components:
+        if c.type.upper() == "T":
+            for leg in ("1", "2"):
+                corrientes[f"{c.ref.upper()}:{leg}"] = x[problema.vsource_index[f"{c.ref}:{leg}"]]
+        else:
+            corrientes[c.ref.upper()] = corriente(c.ref.upper())
+    return tensiones, corrientes
 
 
 __all__ = ["aplicable", "coste", "ejecuta"]
