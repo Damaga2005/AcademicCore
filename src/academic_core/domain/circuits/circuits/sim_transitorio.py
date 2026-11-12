@@ -264,8 +264,25 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
     tiempos: list = []
     nudos: dict = {}
     corrientes: dict = {}
-    from academic_core.domain.circuits.circuits.sim_control import punto
+    from academic_core.domain.circuits.circuits import sim_control as SC
+    punto = SC.punto
+    clave = desde = None
+    if SC.hay_control():
+        # §8.1/§8.2: estado tras cada trozo, para parciales y para reanudar
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        clave = SC.huella("TRAN", circuit_digest(circuito), tstop, metodo, h, adaptativo,
+                          reltol, abstol, inicio, sorted(ic.items()), checkpoints, motor,
+                          tuple(limites))
+        previo = SC.recupera(clave)
+        if previo is not None:
+            desde = previo.k + 1
+            ics = dict(previo.ics)
+            tiempos = list(previo.tiempos[:previo.n])
+            nudos = {k_: list(v[:previo.n]) for k_, v in previo.nudos.items()}
+            corrientes = {k_: list(v[:previo.n]) for k_, v in previo.corrientes.items()}
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
+        if desde is not None and k < desde:
+            continue
         punto("TRAN: trozo", k, len(limites) - 1)
         if motor == "rapido":
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
@@ -291,6 +308,9 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         for ref, tray in res.inductor_currents.items():
             corrientes.setdefault(ref, []).extend(tray[salta:])
         ics = res.estado_final if motor == "rapido" else _estado_final(circuito, res)
+        if clave is not None:
+            SC.guarda(clave, SC.EstadoTran(k, len(limites) - 1, len(tiempos), dict(ics),
+                                           tiempos, nudos, corrientes))
     if motor == "rapido":
         nudos, corrientes = _Perezoso(nudos), _Perezoso(corrientes)
     return {"tiempos": tiempos, "nudos": nudos, "corrientes": corrientes,

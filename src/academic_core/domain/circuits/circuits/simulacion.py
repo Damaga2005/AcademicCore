@@ -386,11 +386,15 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
                       if h.severidad == "error"]
             if causas:
                 texto += " En el circuito: " + "; ".join(causas) + "."
-        raise SimulacionSinSolucion(
+        error = SimulacionSinSolucion(
             f"{analisis.tipo}: el circuito no tiene solución única. {texto} "
             "Qué hacer: dar a cada nudo un camino en continua a tierra, quitar "
             "lazos de fuentes de tensión o bobinas y cortes de fuentes de corriente "
-            "o condensadores (§7.8).") from exc
+            "o condensadores (§7.8).")
+        # §8.14 «arreglar»: lo que el DRC sabe arreglar (propuesto, no aplicado)
+        from academic_core.domain.circuits.circuits.sim_arreglos import para_drc
+        error.arreglos = tuple(para_drc(circuito))
+        raise error from exc
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:

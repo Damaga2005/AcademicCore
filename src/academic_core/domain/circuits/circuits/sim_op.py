@@ -420,12 +420,20 @@ def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
             if ok is not None:
                 guarda(ok, "source stepping")
         if not halladas:
-            raise SimulacionSinConvergencia(
+            error = SimulacionSinConvergencia(
                 f"OP: Newton no converge ({res.status.value}) ni con .nodeset "
                 f"({len(nodesets)} dadas), GMIN stepping ({GMINS[0]}→{GMINS[-1]} S) ni "
                 "source stepping (λ de 0 a 1, paso mínimo 1/1024). Qué hacer: dar "
                 "semillas .nodeset cercanas a la solución, revisar valores extremos "
                 "(Is, n, fuentes) y que cada nudo tenga camino en continua.")
+            # §8.14 «arreglar»: un Newton más largo y lo que el DRC sabe arreglar
+            from academic_core.domain.circuits.circuits.sim_arreglos import (
+                FACTOR_MAX_ITER, para_drc,
+            )
+            from academic_core.domain.circuits.mna.nonlinear import MAX_ITER
+            error.arreglos = ({"max_iter": FACTOR_MAX_ITER * int(max_iter or MAX_ITER)},
+                              *para_drc(circuito))
+            raise error
     if params.get("buscar_soluciones"):
         from academic_core.domain.circuits.circuits.sim_control import punto
         for nombre, ns in _semillas(circuito, nodesets):

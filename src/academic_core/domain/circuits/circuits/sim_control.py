@@ -17,6 +17,16 @@ plazo, progreso) y el `SimulationReport`.
   backend, ajustes, semilla, instantes y duración, avisos, hipótesis,
   medidas y tamaño de las trazas; su `digest` excluye los tiempos (lo
   reproducible).
+* **Resultados parciales y reanudación** (§8.1/§8.2): los bucles que
+  admiten reanudar (los trozos de `sim_transitorio.integra` y las muestras
+  de `sim_mc.monte_carlo` con una medida de `clave` estable) dejan en
+  `Control.reanudacion[clave]` su estado tras cada punto (`guarda`) y avisan
+  a `Control.al_parcial`. Si la corrida se corta (cancelación o plazo), otra
+  corrida del **mismo** circuito y análisis con un `Control` que lleve ese
+  diccionario (`recupera`) sigue desde el último punto guardado. La clave es
+  una huella del circuito (`circuit_digest`) y de todos los argumentos del
+  bucle: con otro circuito u otros ajustes no casa y se empieza de cero
+  (fallo cerrado). El resto de análisis no guarda estado: se repiten enteros.
 """
 
 from __future__ import annotations
@@ -64,6 +74,9 @@ class Control:
     progreso: object = None           # fn(etiqueta, hecho, total) o None
     inicio: float = 0.0
     puntos: int = 0
+    al_parcial: object = None         # fn(clave, estado) o None
+    reanudacion: dict = field(default_factory=dict)   # clave -> estado (ver `guarda`)
+    reanudados: list = field(default_factory=list)    # claves recuperadas en esta corrida
 
 
 _CONTROL: ContextVar = ContextVar("ci6_control", default=None)
@@ -95,6 +108,78 @@ def punto(etiqueta: str, hecho: int | None = None, total: int | None = None) -> 
             "para circuitos grandes (§8.14)")
     if c.progreso is not None:
         c.progreso(etiqueta, hecho, total)
+
+
+def huella(*partes) -> str:
+    """Clave de reanudación: sha256 del `repr` de las partes (deterministas)."""
+    return hashlib.sha256(repr(partes).encode()).hexdigest()
+
+
+def hay_control() -> bool:
+    return _CONTROL.get() is not None
+
+
+def guarda(clave: str, estado) -> None:
+    """Guarda el estado de un bucle tras un punto y avisa del parcial. El
+    estado debe poder reanudarse tal cual (lo construye quien lo usa)."""
+    c = _CONTROL.get()
+    if c is None:
+        return
+    c.reanudacion[clave] = estado
+    if c.al_parcial is not None:
+        c.al_parcial(clave, estado)
+
+
+def recupera(clave: str):
+    """El estado guardado con esa clave por una corrida anterior, o None."""
+    c = _CONTROL.get()
+    if c is None:
+        return None
+    estado = c.reanudacion.get(clave)
+    if estado is not None:
+        c.reanudados.append(clave)
+    return estado
+
+
+@dataclass(frozen=True)
+class EstadoTran:
+    """Estado de `integra` tras el trozo `k` (de `total`). Las listas son las
+    de la corrida, que solo crecen: `n` dice cuántas muestras valen."""
+
+    k: int
+    total: int
+    n: int
+    ics: dict
+    tiempos: list
+    nudos: dict
+    corrientes: dict
+
+    def parcial(self, nudo: str | None = None) -> dict:
+        ts = list(self.tiempos[:self.n])
+        out = {"tipo": "TRAN", "hecho": self.k + 1, "total": self.total, "tiempos": ts}
+        if nudo is not None and nudo in self.nudos:
+            out["valores"] = list(self.nudos[nudo][:self.n])
+        return out
+
+
+@dataclass(frozen=True)
+class EstadoMC:
+    """Estado de `monte_carlo` tras `n` muestras de `total`."""
+
+    n: int
+    total: int
+    salidas: list
+
+    def parcial(self, nudo: str | None = None) -> dict:
+        ys = list(self.salidas[:self.n])
+        out = {"tipo": "MC", "hecho": self.n, "total": self.total, "salidas": ys}
+        if ys:
+            from decimal import Decimal
+            m = sum(ys, Decimal(0)) / len(ys)
+            out["media"] = m
+            if len(ys) >= 2:
+                out["sigma"] = (sum((y - m) ** 2 for y in ys) / (len(ys) - 1)).sqrt()
+        return out
 
 
 # --------------------------------------------------------- SimulationReport ----
@@ -135,6 +220,7 @@ class SimulationReport:
     trazas: int             # número de puntos de la traza
     segundo_camino: str
     puntos_de_control: int
+    reanudado: tuple = ()   # claves de bucles que siguieron de una corrida cortada
 
     @property
     def digest(self) -> str:
@@ -168,8 +254,10 @@ def informe(circuito, analisis, resultado, iniciado: str, duracion: float,
         semilla=analisis.params.get("semilla"), iniciado=iniciado, duracion_s=duracion,
         avisos=tuple(avisos), hipotesis=tuple(hip), medidas=tuple(sorted(map(str, med))),
         trazas=len(resultado.puntos), segundo_camino=resultado.segundo,
-        puntos_de_control=control.puntos if control is not None else 0)
+        puntos_de_control=control.puntos if control is not None else 0,
+        reanudado=tuple(control.reanudados) if control is not None else ())
 
 
-__all__ = ["Control", "SimulacionCancelada", "SimulacionTiempoAgotado", "SimulationReport",
+__all__ = ["EstadoMC", "EstadoTran", "guarda", "huella", "recupera", "hay_control",
+           "Control", "SimulacionCancelada", "SimulacionTiempoAgotado", "SimulationReport",
            "punto", "activa", "desactiva", "informe"]
