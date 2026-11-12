@@ -277,16 +277,20 @@ def familia(circuito: Circuit, analisis, pasos: list, combinacion: str = "produc
         raise EntradaInvalida("combinación: producto o acoplados")
     if len(combos) > MAX_COMBINACIONES:
         raise EntradaInvalida(f"{len(combos)} combinaciones > {MAX_COMBINACIONES}")
-    from academic_core.domain.circuits.circuits.sim_control import punto
-    out = []
-    for i, combo in enumerate(combos):
-        punto("PARAM: combinación", i, len(combos))
+    from academic_core.domain.circuits.circuits.sim_control import recorre
+    from academic_core.domain.circuits.mna.analysis import circuit_digest
+
+    def una(i):
         c = circuito
-        asig = dict(zip(nombres, combo))
+        asig = dict(zip(nombres, combos[i]))
         for (nom, v), paso in zip(asig.items(), pasos):
             c = aplica(c, nom, v, paso.get("modelo_t"))
-        out.append((_leyenda(asig), asig, corre(c, analisis)))
-    return out
+        return (_leyenda(asig), asig, corre(c, analisis))
+    # cada combinación es una corrida aparte: reanudable (§8.1/§8.2)
+    return recorre("PARAM", (circuit_digest(circuito), analisis.tipo,
+                             repr(sorted(analisis.params.items(), key=str)),
+                             repr(pasos), combinacion), len(combos), una,
+                   "PARAM: combinación")
 
 
 # --------------------------------------------------- medida de un circuito ----

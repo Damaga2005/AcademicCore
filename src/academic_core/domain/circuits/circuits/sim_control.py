@@ -182,6 +182,53 @@ class EstadoMC:
         return out
 
 
+@dataclass(frozen=True)
+class EstadoLista:
+    """Estado de un bucle de elementos independientes (`recorre`): los `n`
+    primeros de `items` ya están calculados, de `total`."""
+
+    tipo: str
+    n: int
+    total: int
+    items: list
+
+    def parcial(self, nudo: str | None = None) -> dict:
+        out = {"tipo": self.tipo, "hecho": self.n, "total": self.total}
+        hechos = list(self.items[:self.n])
+        if self.tipo == "WORST":
+            out["valores"] = hechos
+        elif self.tipo == "AC":
+            out["frecuencias"] = [p.frequency for bloque in hechos for p in bloque]
+        elif self.tipo == "PARAM":
+            out["leyendas"] = [ley for ley, _a, _r in hechos]
+        return out
+
+
+def recorre(tipo: str, partes: tuple, total: int, calcula, etiqueta: str) -> list:
+    """`[calcula(i) for i in range(total)]` con un punto de control antes de
+    cada `i` y, si hay control, reanudable: tras cada elemento se guarda el
+    estado con la clave `huella(tipo, *partes)` y una corrida con ese estado
+    salta los ya hechos. Solo vale si los elementos son **independientes**
+    (`calcula(i)` no depende de los anteriores): así lo reanudado es igual a lo
+    entero. El estado se registra al empezar (vacío), para que sea el
+    principal de la corrida aunque dentro se guarden otros."""
+    items: list = []
+    clave = None
+    if hay_control():
+        clave = huella(tipo, *partes)
+        previo = recupera(clave)
+        if previo is not None and previo.total == total and previo.tipo == tipo:
+            items = list(previo.items[:previo.n])
+        else:
+            guarda(clave, EstadoLista(tipo, 0, total, items))
+    for i in range(len(items), total):
+        punto(etiqueta, i, total)
+        items.append(calcula(i))
+        if clave is not None:
+            guarda(clave, EstadoLista(tipo, len(items), total, items))
+    return items
+
+
 # --------------------------------------------------------- SimulationReport ----
 
 def _versiones() -> dict:
@@ -258,6 +305,6 @@ def informe(circuito, analisis, resultado, iniciado: str, duracion: float,
         reanudado=tuple(control.reanudados) if control is not None else ())
 
 
-__all__ = ["EstadoMC", "EstadoTran", "guarda", "huella", "recupera", "hay_control",
+__all__ = ["EstadoLista", "EstadoMC", "EstadoTran", "recorre", "guarda", "huella", "recupera", "hay_control",
            "Control", "SimulacionCancelada", "SimulacionTiempoAgotado", "SimulationReport",
            "punto", "activa", "desactiva", "informe"]

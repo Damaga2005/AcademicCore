@@ -555,10 +555,18 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     d = ResponseDefinition(
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
-    res = frequency_response(circuito, d, freqs)
+    # por bloques de BLOQUE_AC frecuencias: cada frecuencia es un análisis
+    # independiente (`frequency_response`), así que el barrido por bloques da
+    # los mismos puntos y se puede cortar y reanudar entre bloques (§8.1/§8.2)
+    from academic_core.domain.circuits.circuits.sim_control import recorre
+    from academic_core.domain.circuits.mna.analysis import circuit_digest
+    bloques = [freqs[i:i + BLOQUE_AC] for i in range(0, len(freqs), BLOQUE_AC)]
+    hechos = recorre("AC", (circuit_digest(circuito), repr(d), repr(freqs)), len(bloques),
+                     lambda k: list(frequency_response(circuito, d, bloques[k]).points),
+                     "AC: bloque")
     from academic_core.domain.circuits.circuits.sim_ac import _a_decimal_complex
     puntos = []
-    for p in res.points:
+    for p in (p for bloque in hechos for p in bloque):
         if not p.value.defined:
             continue
         # el motor da un complejo racional exacto en redes resistivas (sin `phase`)
@@ -590,6 +598,9 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         "fasorial", _digest(circuito.to_netlist(), "AC", params, puntos),
         traza)
 
+
+#: frecuencias por bloque del barrido AC exacto (punto de control y de reanudación)
+BLOQUE_AC = 8
 
 #: residuo relativo máximo de la solución rápida en el sistema del motor de CA
 RESIDUO_AC_RAPIDO = 1e-9
@@ -1018,12 +1029,14 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     # segundo camino: la tubería exacta de CI-1, esquina a esquina
     refs = sorted(vars_, key=str.upper)
     if 2 ** len(refs) <= MAX_ESQUINAS_EXHAUSTIVO:
-        from academic_core.domain.circuits.circuits.sim_control import punto
-        valores = []
-        for k_, bits in enumerate(product((0, 1), repeat=len(refs))):
-            punto("WORST: esquina", k_, 2 ** len(refs))
-            valores.append(_exacto(_con_valores(
-                circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}), nudo))
+        from academic_core.domain.circuits.circuits.sim_control import recorre
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        esquinas = list(product((0, 1), repeat=len(refs)))
+        # cada esquina es independiente: reanudable (§8.1/§8.2)
+        valores = recorre("WORST", (circuit_digest(circuito), nudo, repr(sorted(vars_.items()))),
+                          len(esquinas), lambda k_: _exacto(_con_valores(
+                              circuito, {r: vars_[r][b] for r, b in zip(refs, esquinas[k_])}),
+                              nudo), "WORST: esquina")
         lo2, hi2 = min(valores), max(valores)
         segundo = f"las {len(valores)} esquinas por la tubería exacta de CI-1"
     else:

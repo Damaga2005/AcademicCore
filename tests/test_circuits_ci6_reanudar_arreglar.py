@@ -17,9 +17,10 @@ Oráculos:
   el arreglo ya no sale el error que lo propuso y la simulación corre; la
   R añadida está donde dice su descripción y el original no cambia.
 
-Límites: circuitos concretos; la reanudación solo cubre TRAN y el Monte Carlo
-ampliado (el resto de análisis se repite entero y se prueba que no recupera
-nada).
+Límites: circuitos concretos; aquí la reanudación de TRAN y del Monte Carlo
+ampliado (la del AC exacto, el peor caso y el paramétrico por familias, en
+`test_circuits_ci6_reanudar_otros.py`); el OP y el barrido DC se repiten
+enteros y se prueba que no recuperan nada.
 """
 
 from __future__ import annotations
