@@ -96,3 +96,7 @@ Local, Linux, Python 3.13. **No es CI.**
 > en la UI, parciales, reanudación, «arreglar», §8.11, `pnjlim`, región, temperatura de FET,
 > D12, convertidores y línea concentrada) se tratan en `GATE-CIRCUITS-LAB-CI6-5.md`. CI-6
 > sigue sin cerrar: CI de GitHub no ejecutada y lo parcial que nombra ese gate.
+>
+> Nota 2026-11-12 (sexta tanda): la línea ideal, el régimen permanente del convertidor con
+> diodo, la reanudación de AC/WORST/PARAM y la persistencia de §8.11 se tratan en
+> `GATE-CIRCUITS-LAB-CI6-6.md`. CI-6 sigue sin cerrar (CI de GitHub no ejecutada).

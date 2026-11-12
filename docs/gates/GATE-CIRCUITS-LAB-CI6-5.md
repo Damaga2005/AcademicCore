@@ -88,6 +88,11 @@ la CI de GitHub; la aplicación real con pantalla.
 
 ## 5. Lo que queda abierto
 
+> Nota posterior (2026-11-12): cuatro filas de esta tabla (línea distribuida, convertidor
+> con diodo en régimen permanente, reanudación de otros análisis y §8.11 en base de datos y
+> UI) pasan, total o parcialmente, a `GATE-CIRCUITS-LAB-CI6-6.md`. La tabla se deja como
+> estaba en la fecha de este gate.
+
 | § | Ítem | Estado |
 |---|---|---|
 | — | CI de GitHub | **no ejecutada** |

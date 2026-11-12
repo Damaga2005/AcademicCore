@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-6: línea de transmisión ideal, régimen permanente por disparo, más reanudación y §8.11 guardado (CI-6 no cerrada)
+
+- **§8.1/§8.2**: reanudación también del AC exacto (bloques de 8 frecuencias), del peor caso por esquinas y del paramétrico por familias (`sim_control.recorre`, `EstadoLista`); siguen sin reanudar OP, DC, paramétrico de rejilla, AC rápido y MC nativo.
+- **§8.13 línea ideal** (tipo `U`, el T de SPICE) solo en el motor rápido: Branin en TRAN con quiebros retrasados por las sumas de los TD (paso > TD se rehúsa), ABCD exacta en AC con segundo camino por el equivalente en π en el motor de CA exacto, continua = transformador n = 1 (`mna.problem`, `allow_lines`); SPICE de ida y vuelta (`TU1 … Z0= TD=`; `F=`/`NL=` rehusados); símbolo, paleta y ficha del editor (la biblioteca pasa a 16 tipos). OP/DC/MC/WORST/PARAM y el motor exacto la rehúsan.
+- **§8.13 régimen permanente** por disparo (`sim_transitorio.estacionario`, `TRAN {"estacionario": T}`): buck con diodo en conducción continua contra 150 periodos de fuerza bruta; en discontinua falla cerrado.
+- **§8.11**: migración 026 `simulation_links`; `simulacion_maestria.guarda`/`enlaces` (la huella se recalcula al leer; una fila alterada se rehúsa); `PanelEnlaces` en el panel de simulación (solo lista).
+- Pruebas nuevas: 92 en cuatro ficheros `test_circuits_ci6_*`; cambian `test_circuits_ci4.py` (16 tipos) y `test_migration.py` (26 migraciones). Mutaciones a mano: 31 (25 detectadas, 5 que sobrevivían con prueba añadida, 1 equivalente).
+- Local: SUITE_PENDIENTE. Sin `slow`, sin `external` (sin ngspice: la exportación de la línea no se ha simulado), sin CI.
+- Gate `GATE-CIRCUITS-LAB-CI6-6.md`; matriz regenerada (solo listas de pruebas).
+
 ## 2026-11-12 - Circuitos CI-6: el resto de la lista (UI de la cola, §8.11, pnjlim, región, temperatura, D12, convertidores y línea; CI-6 no cerrada)
 
 - **§8.1/§8.2**: resultados parciales y reanudación del transitorio y del Monte Carlo ampliado (`sim_control`: estado con huella del circuito y de los ajustes; la corrida reanudada da lo mismo que la entera con el motor exacto, 10⁻¹² con el rápido en MC). Cola en el panel de simulación (`ui/simulacion_cola.py`): encolar, parcial, cancelar, reanudar.
