@@ -31,7 +31,7 @@ from decimal import Decimal
 from enum import Enum
 from itertools import product
 
-from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuit import Circuit, CircuitError, Component
 from academic_core.domain.circuits.math.trig import (
     decimal_cos,
     decimal_pi,
@@ -271,10 +271,23 @@ def substitute(circuit: Circuit,
         v = coerce_value(val, rp.dimension, rp.domain, addr.key)
         by_ref.setdefault(addr.ref.upper(), {})[addr.field] = v
     out = Circuit(name=circuit.name, notes=circuit.notes)
+    # 2026-11-12 (CI-6 §8.15): `Circuit.add` rehace el conjunto de refs en
+    # cada alta (copiar era O(n²): 2,5 s de 4 en un Monte Carlo de 50 nudos).
+    # Aquí se comprueba la unicidad una vez, con el mismo error, y se añade.
+    vistas: set = set()
+
+    def _anade(comp) -> None:
+        clave = comp.ref.upper()
+        if clave in vistas:
+            raise CircuitError(f"duplicate reference: {comp.ref}")
+        vistas.add(clave)
+        out.components.append(comp)
+        out.nets.update(comp.pins.values())
+
     for c in circuit.components:
         edits = by_ref.get(c.ref.upper())
         if not edits:
-            out.add(c)
+            _anade(c)
             continue
         value = c.value
         params = dict(c.parameters or {})
@@ -285,7 +298,7 @@ def substitute(circuit: Circuit,
                 value = q
             else:
                 params[fld] = q
-        out.add(Component(ref=c.ref, type=c.type, value=value,
+        _anade(Component(ref=c.ref, type=c.type, value=value,
                           pins=dict(c.pins), parameters=params,
                           metadata=dict(c.metadata or {})))
     return out

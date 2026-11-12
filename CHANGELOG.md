@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-6: rendimiento de §8.15 y parte de lo pendiente (no cerrada)
+
+- **Álgebra exacta dispersa** (mismos resultados exactos): `mna.linear.solve_exact` por eliminación dispersa con pivote tipo Markowitz (el denso queda como `solve_exact_denso` y lo usa el segundo camino T6-2); `canonicos.gauss` disperso con pivote de mayor módulo; la tubería sellada de CI-1 sin bucles O(n²) (plan serie/paralelo incremental y recordado, KCL por pieza una vez, conversiones recordadas); `mna.analysis.substitute` copiaba en O(n²).
+- **Motor rápido** `mna/rapido.py`: coma flotante con LU dispersa propia (sin numpy) para AC, transitorio BE/TR de paso fijo y OP lineales; `corre` lo elige desde 40 nudos (`motor = auto|exacto|rapido`, en `medidas["motor"]`) con segundo camino contra otro ensamblado (AC), TR/2 (TRAN) o el OP exacto (MC).
+- **§8.15 medido** (`pytest -m perf`, este contenedor): OP 100 nudos del motor 13–17 ms (antes 394), AC 200×100 0,14 s, transitorio 10⁴×50 1,1–1,9 s, MC 10³×50 0,7–1,0 s (cumplen); OP 100 nudos por `corre` con el sellado de CI-1 ~25 ms (antes 81; **no cumple** < 20 ms). Las pruebas `perf` miden ahora `corre`; los motores exactos no han cambiado y siguen lentos a estos tamaños. Umbrales sin tocar.
+- **§8.5** ondas `dsine` (seno amortiguado con fase) y `noise` (gaussiano sembrado) y `onda_csv`; **§8.14** AC-SIM-005 (paso mínimo) y AC-SIM-006 (oscilación numérica) con `arreglos`; **§8.4** temperatura con Is(T), Bf(T) y R(T) (`modelo_t`, opcional); **§8.8** ruido de cuantización y de fase en `corre("NOISE")`; **§8.6** modelo π contra el dispositivo completo; **§8.1/§8.2** cola de simulaciones en hilo aparte en `application` (ninguna pantalla la usa).
+- Defectos: `Vt(T)` a 28 cifras (D11); hallazgo sin corregir en el transitorio exacto: TR arranca con iC/vL de una sonda BE de 5 ps (D12).
+- **Falta**: OP sellado < 20 ms, la UI (cola en pantalla, parciales, reanudación, «arreglar»), §8.11, corpus de convertidores y líneas, `pnjlim`, CI de GitHub (no ejecutada). Gate `GATE-CIRCUITS-LAB-CI6-3.md`.
+- Suite local sin `slow`/`perf`/`external`: 18 142 pasan, 143 saltadas, 1 xfail y 6 fallos míos (float y `__import__` en `mna/transient.py`, matriz trazable sin regenerar), corregidos y repasados sus ficheros con los de CI-6 (840 pasan); la suite entera no se ha vuelto a pasar tras la corrección. `external` ngspice 42: 13 pasan; `slow` que tocan lo cambiado: 4 pasan; `perf`: 4 de 5. CI no ejecutada.
+
 ## 2026-11-11 - Circuitos CI-2: vigesimoséptima tanda (L7, fase del ciclo límite, suma de senoides por recurrencia y reducción de ángulos de `trig`)
 
 - Motor: `laplace_tramos._refina_ciclo` arranca el ciclo límite en t_m − c, con c la fase asintótica (autovector izquierdo de la monodromía). Los instantes de cambio reales tienden a los guardados (contra la exponencial de matriz: 1,3·10⁻²⁸ en la primera vuelta, ≤ 2,5·10⁻⁵⁰ desde la 30.ª); antes quedaban desplazados una fase constante (7,1·10⁻³⁰ s). V(s) ≤ 1,3·10⁻⁴⁸ y v(t) ≤ 1,4·10⁻⁴⁶ hasta 1,9 s. La deriva que queda (~9·10⁻⁵² s por vuelta) es el cuanto del periodo a 50 cifras.

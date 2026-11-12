@@ -537,6 +537,11 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     freqs = [_f_hz(f1 * (f2 / f1) ** (Decimal(i) / (n - 1)))
              for i in range(n)] if n > 1 else [_f_hz(f1)]
     src = params["fuente"]
+    from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
+    motor, motivo = elige_motor(circuito, params.get("motor", "auto"))
+    traza.anade("ASSUME", "AC", f"motor {motor}", motivo=motivo)
+    if motor == "rapido":
+        return _ac_rapido(circuito, params, freqs, traza)
     d = ResponseDefinition(
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
@@ -576,14 +581,126 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         traza)
 
 
-def _medidas_ac(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> dict:
+#: residuo relativo máximo de la solución rápida en el sistema del motor de CA
+RESIDUO_AC_RAPIDO = 1e-9
+
+
+def _ac_rapido(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> ResultadoSim:
+    """§8.15: el barrido con `mna.rapido` (coma flotante, LU dispersa).
+
+    Segundo camino: la solución rápida en la frecuencia media se mete en el
+    sistema `A x = b` que **ensambla el motor de CA** (`ac.problem`, otro
+    código) para el mismo circuito con solo la fuente de entrada; su residuo
+    relativo ‖A x − b‖ / (‖A‖‖x‖ + ‖b‖) debe ser ≤ `RESIDUO_AC_RAPIDO`. Eso
+    contrasta el ensamblado y la resolución, no el redondeo de los demás puntos.
+    """
+    import cmath
+    import math as _m
+
+    from academic_core.domain.circuits.mna import rapido as R
+    src, ent, sal = params["fuente"], params["entrada"], params["salida"]
+    if params.get("comun", "0") not in ("0", "GND", "gnd"):
+        raise EntradaInvalida("motor rápido: AC referido a masa (comun = 0)")
+    sis = R.ensambla(circuito)
+    fs = [f.to_base() for f in freqs]
+    try:
+        hs = R.barrido_ac(sis, [float(f) for f in fs], src, sal, ent)
+    except R.SingularRapido as exc:
+        raise InvarianteRota(f"AC rápido: {exc}") from None
+    puntos = []
+    for f, (_ff, h) in zip(fs, hs):
+        if h == 0:
+            continue
+        puntos.append((f, Decimal(repr(20 * _m.log10(abs(h)))),
+                       Decimal(repr(_m.degrees(cmath.phase(h))))))
+    if not puntos:
+        raise InvarianteRota("barrido AC vacío")
+    traza.anade("SOLVE", "AC", f"barrido {fs[0]}–{fs[-1]} Hz ({len(puntos)} ptos)",
+                motivo="una LU dispersa compleja por frecuencia (motor rápido)")
+    fmid = fs[len(fs) // 2]
+    rel = _residuo_en_motor_ca(circuito, src, sis, fmid)
+    if not rel <= RESIDUO_AC_RAPIDO:
+        raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
+                             f"en {fmid} Hz (residuo relativo {rel:.3g})")
+    traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
+                despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
+                motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
+
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+
+    memo = {float(f): z for f, (_ff, z) in zip(fs, hs)}
+
+    def h_rapida(f):
+        ff = float(f.to_base() if hasattr(f, "to_base") else f)
+        z = memo.get(ff)
+        if z is None:
+            (_f, z), = R.barrido_ac(sis, [ff], src, sal, ent)
+            memo[ff] = z
+        return DecimalComplex(Decimal(repr(z.real)), Decimal(repr(z.imag)))
+    med = _medidas_ac(circuito, params, [f for f, _m2, _p in puntos], traza, h_rapida)
+    med["motor"] = "rapido"
+    med["residuo_contraste"] = rel
+    med["fase"] = [(f, p) for f, _m2, p in puntos]
+    return ResultadoSim(
+        "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
+        "residuo en el sistema del motor de CA (f media)",
+        _digest(circuito.to_netlist(), "AC", params, puntos), traza)
+
+
+def _residuo_en_motor_ca(circuito: Circuit, fuente: str, sis, f_hz: Decimal) -> float:
+    """Residuo relativo de la solución rápida en el `A x = b` de `ac.problem`."""
+    from academic_core.domain.circuits.ac.impedance import deactivate_sources
+    from academic_core.domain.circuits.ac.operating_point import ACOperatingPoint
+    from academic_core.domain.circuits.ac.problem import build_ac_problem
+    from academic_core.domain.circuits.ac.topology import reference_net
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    fresco = Circuit(f"{circuito.name}+contraste")
+    for c in deactivate_sources(circuito, keep=fuente):
+        fresco.add(c)
+    op = ACOperatingPoint.from_frequency(Quantity(f_hz, parse_unit("Hz")),
+                                         reference_net(fresco.nets))
+    prob = build_ac_problem(fresco, op)
+
+    def cx(v) -> complex:
+        re, im = v.re, v.im
+        return complex(float(re), float(im))
+    a = [{j: cx(v) for j, v in enumerate(fila) if not (v.re == 0 and v.im == 0)}
+         for fila in prob.matrix]
+    b = [cx(v) for v in prob.rhs]
+    x_r = R.factoriza(R.matriz_ac(sis, float(f_hz))).resuelve(R.excitacion_unitaria(sis, fuente))
+    d = sis.fuentes[fuente.upper()]
+    escala = b[prob.vsource_index[next(r for r in prob.vsource_index
+                                         if r.upper() == fuente.upper())]] if d[0] == "V" \
+        else next((b[prob.node_index[c.pins["+"]]] for c in fresco.components
+                   if c.ref.upper() == fuente.upper() and c.pins["+"] in prob.node_index),
+                  None)
+    if escala is None:
+        raise InvarianteRota("contraste AC: no se lee la amplitud de la fuente")
+    x = [0j] * prob.size
+    for red, i in prob.node_index.items():
+        x[i] = escala * sis.tension(x_r, red)
+    for ref, i in prob.vsource_index.items():
+        k = sis.aux.get(ref)
+        if k is None:
+            raise InvarianteRota(f"contraste AC: la incógnita {ref} no está en el motor rápido")
+        x[i] = escala * x_r[k]
+    return R.residuo_relativo(a, x, b)
+
+
+def _medidas_ac(circuito: Circuit, params: dict, freqs: list, traza: Traza,
+                h_rapida=None) -> dict:
     """§8.6: métricas del Bode (cruces refinados), fase por punto y, si se piden,
-    Zin(f), Zout(f) y retardo de grupo (`sim_ac`)."""
+    Zin(f), Zout(f) y retardo de grupo (`sim_ac`). Con el motor rápido,
+    `h_rapida` da H(f) para las métricas y el retardo de grupo (Zin y Zout
+    siguen por el motor de CA)."""
     from academic_core.domain.circuits.circuits import sim_ac
     fuente, ent, sal = params["fuente"], params["entrada"], params["salida"]
     comun = params.get("comun", "0")
 
     def h(f):
+        if h_rapida is not None:
+            return h_rapida(f)
         return sim_ac.transferencia(circuito, fuente, ent, sal, comun, [f])[0][1]
     med: dict = {}
     if len(freqs) > 1:
@@ -674,6 +791,23 @@ def _noise(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
                          "define a T0 = 290 K")
     traza.anade("SOLVE", "NOISE", f"ruido en {sal} de {params['f1']} a {params['f2']} Hz",
                 despues=f"{a.total_rms} V rms", motivo=a.convencion)
+    from academic_core.domain.circuits.circuits import sim_ruido
+    if "cuantizacion" in params:
+        # §8.8: el ADC tras el circuito; su ruido se suma en cuadratura al del circuito
+        cq = dict(params["cuantizacion"])
+        sobra = set(cq) - {"bits", "vfs", "fs", "banda"}
+        if sobra:
+            raise EntradaInvalida(f"cuantizacion: claves desconocidas {sorted(sobra)}")
+        med["cuantizacion"] = sim_ruido.cuantizacion(
+            senal_rms=params.get("senal_rms"), ruido_circuito_rms=a.total_rms, **cq)
+        traza.anade("SOLVE", "NOISE", f"ruido de cuantización de {cq.get('bits')} bits",
+                    despues=f"ENOB {med['cuantizacion']['enob']:.4g}",
+                    motivo="q/√12 (error uniforme), contrastado con una rampa exacta")
+    if "ruido_fase" in params:
+        med["ruido_fase"] = sim_ruido.ruido_fase(**params["ruido_fase"])
+        traza.anade("SOLVE", "NOISE", "ruido de fase (Leeson)",
+                    despues=str(med["ruido_fase"].get("jitter_s", "sin banda de jitter")),
+                    motivo="modelo de Leeson; integral cerrada contra Simpson en log f")
     return ResultadoSim("NOISE", list(a.densidad), "Hz", "V/√Hz", med,
                         f"cuadratura de Gauss-Legendre con n y n/2 (error {a.error_cuadratura})",
                         _digest(circuito.to_netlist(), "NOISE", str(sorted(params.items(), key=str)),
@@ -717,6 +851,12 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         run_monte_carlo_native,
     )
     leyes = {d.get("tipo", "normal") for d in params["vars"].values()}
+    from academic_core.domain.circuits.circuits.sim_transitorio import elige_motor
+    if "medida" not in params and \
+            elige_motor(circuito, params.get("motor", "auto"))[0] == "rapido":
+        # §8.15: el MC nativo resuelve cada muestra por Newton en Decimal (0,8 s por
+        # muestra a 50 nudos); el ampliado admite el motor rápido por muestra
+        return _mc_ampliado(circuito, params, traza)
     if params.get("lhs") or params.get("compara") or "medida" in params \
             or not leyes <= {"normal", "uniforme"} \
             or any("tol" in d for d in params["vars"].values()):
@@ -797,7 +937,8 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         m = params["medida"]
         medida = medidor(_base(m), m["clave"])
     else:
-        medida = sim_mc.medida_nudo(params.get("mira", ["out"])[0])
+        medida = sim_mc.medida_nudo(params.get("mira", ["out"])[0],
+                                    params.get("motor", "auto"))
     n, semilla, lhs = int(params.get("n", 100)), int(params.get("semilla", 7)), \
         bool(params.get("lhs"))
     if params.get("compara"):
@@ -810,6 +951,11 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         r1 = sim_mc.monte_carlo(circuito, params["vars"], medida, n, semilla, lhs,
                                 params.get("limites"))
         med = {k: v for k, v in r1.items() if k != "muestras"}
+    if hasattr(medida, "motor"):
+        med["motor"] = medida.motor()
+        traza.anade("ASSUME", "MC", f"motor {medida.motor()} por muestra",
+                    motivo="la primera muestra rápida se contrasta con el OP exacto"
+                    if medida.motor() == "rapido" else "OP del motor (Newton en Decimal)")
     r2 = sim_mc.plan(params["vars"], n, semilla, lhs)
     if r2 != r1["muestras"]:
         raise InvarianteRota("Monte Carlo no reproducible con la semilla")

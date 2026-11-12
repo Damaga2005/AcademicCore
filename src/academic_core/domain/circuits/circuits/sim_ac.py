@@ -389,5 +389,109 @@ def tf(circuito: Circuit, fuente: str, entrada: str, salida: str, comun: str) ->
             "ceros": tuple(puente.ceros) if puente.estado == "SOLVED" else None}
 
 
+# ------------------------------------------- §8.6 modelo π frente al dispositivo ----
+
+#: tolerancia de §8.6: «modelo π (M2) vs. AC con el dispositivo completo (< 2 % en MF)»
+TOL_PI = Decimal("0.02")
+
+
+def contrasta_hibrido_pi(circuito: Circuit, entrada: str, salida: str, f) -> dict:
+    """§8.6: la ganancia `V(salida)/V(entrada)` a `f` (frecuencia media) por el
+    **modelo π de libro** frente a la del **dispositivo completo** linealizado.
+
+    * Dispositivo completo: `ac.small_signal.solve_small_signal_ac` (jacobiano
+      del modelo de Ebers-Moll del motor en su punto Q).
+    * Modelo π: con el punto Q del OP no lineal (`sim_op`), cada BJT pasa a
+      `rπ = Bf/gm` entre base y emisor y `gm·vbe` de colector a emisor, con
+      `gm = |IC|/(Nf·Vt)` (la fórmula del libro, sin las corrientes inversas
+      ni el término de recombinación del modelo); las fuentes de continua a
+      tierra AC (V a 0 V, I abiertas), la fuente con `ac_mag` vale su amplitud;
+      se resuelve con el motor de CA lineal (`ac.response`).
+    Devuelve las dos ganancias y la diferencia relativa de módulo; si pasa del
+    2 % se rehúsa (`InvarianteRota`): el π no vale en ese punto (p. ej. un BJT
+    fuera de activa). Solo BJT (D, M y J no se sustituyen aquí)."""
+    from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    from academic_core.domain.circuits.circuits.sim_op import op_no_lineal
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    tipos = {c.type.upper() for c in circuito.components}
+    if "Q" not in tipos or tipos & {"D", "M", "J"}:
+        raise EntradaInvalida("contraste π: circuitos con BJT y sin D, M ni J")
+    fq = _hz(f)
+    ss = solve_small_signal_ac(circuito, fq)
+    if ss.status != ACStatus.SOLVED:
+        raise InvarianteRota(f"contraste π: pequeña señal del dispositivo: {ss.status}")
+    v = {nv.node: nv.phasor for nv in ss.node_voltages}
+
+    def fasor(n):
+        z = v.get(n)
+        return complex(0) if z is None else complex(float(z.re), float(z.im))
+    if fasor(entrada) == 0:
+        raise EntradaInvalida(f"contraste π: V({entrada}) = 0 en alterna")
+    completo = fasor(salida) / fasor(entrada)
+    # punto Q por el OP no lineal (C abiertos, L en corto)
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    dc = Circuit(circuito.name + "-dc")
+    for c in dc_equivalent(circuito).components:
+        if c.type.upper() in ("V", "I") and "ac_mag" in (c.parameters or {}):
+            c = Component(c.ref, c.type, c.value, dict(c.pins),
+                          {k: x for k, x in c.parameters.items()
+                           if k not in ("ac_mag", "ac_phase")}, dict(c.metadata or {}))
+        dc.add(c)
+    s0 = op_no_lineal(dc, {}, Traza())[0]
+    pi = Circuit(circuito.name + "-pi")
+    datos = {}
+    usadas = {c.ref.upper() for c in circuito.components}
+
+    def libre(letra: str) -> str:
+        k = 9000
+        while f"{letra}{k}" in usadas:
+            k += 1
+        usadas.add(f"{letra}{k}")
+        return f"{letra}{k}"
+    for c in circuito.components:
+        t = c.type.upper()
+        par = dict(c.parameters or {})
+        if t == "Q":
+            d = s0.dispositivos[c.ref]
+            if d["region"] != "activa":
+                raise InvarianteRota(f"contraste π: {c.ref} en {d['region']}, no en activa")
+            nf, vt, bf = par["Nf"].to_base(), par["Vt"].to_base(), par["Bf"].to_base()
+            gm = abs(d["Ic"]) / (nf * vt)
+            rpi = bf / gm
+            b, e, cc = c.pins["B"], c.pins["E"], c.pins["C"]
+            pi.add(Component(libre("R"), "R", Quantity(rpi, parse_unit("ohm")),
+                             {"1": b, "2": e}))
+            pi.add(Component(libre("G"), "G", Quantity(gm, parse_unit("S")),
+                             {"+": e, "-": cc}, {"cp": b, "cn": e}))
+            datos[c.ref] = {"gm": gm, "rpi": rpi, "Ic": d["Ic"]}
+        elif t in ("V", "I") and "ac_mag" in par:
+            amp = par["ac_mag"]
+            pi.add(Component(c.ref, t, amp, dict(c.pins),
+                             {k: x for k, x in par.items() if k not in ("ac_mag", "ac_phase")},
+                             dict(c.metadata or {})))
+            fuente = c.ref
+        elif t == "V":
+            pi.add(Component(c.ref, "V", Quantity(Decimal(0), parse_unit("V")), dict(c.pins)))
+        elif t == "I":
+            continue
+        else:
+            pi.add(c)
+    if "fuente" not in locals():
+        raise EntradaInvalida("contraste π: ninguna fuente lleva ac_mag")
+    (_f, hz), = transferencia(pi, fuente, entrada, salida, "0", [fq.to_base()])
+    z = _a_decimal_complex(hz)
+    modelo = complex(float(z.re), float(z.im))
+    rel = abs(abs(modelo) - abs(completo)) / abs(completo)
+    out = {"completo": completo, "pi": modelo, "rel": rel, "dispositivos": datos,
+           "f": fq.to_base()}
+    if rel > float(TOL_PI):
+        raise InvarianteRota(f"contraste π: |Av| difiere {rel:.3%} (> {TOL_PI:%}) entre el "
+                             "modelo π y el dispositivo completo")
+    return out
+
+
+
 __all__ = ["impedancia", "transferencia", "metricas", "retardo_grupo", "ganancia_lazo",
-           "tf", "TOL_CRUCE"]
+           "tf", "TOL_CRUCE", "contrasta_hibrido_pi", "TOL_PI"]

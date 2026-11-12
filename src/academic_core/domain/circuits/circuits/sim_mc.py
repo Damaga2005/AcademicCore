@@ -182,13 +182,28 @@ def plan(vars_: dict, n: int, semilla: int, lhs: bool = False) -> list:
 
 # ------------------------------------------------------------ evaluación ----
 
-def medida_nudo(nudo: str):
-    """Tensión de `nudo` en el OP (Newton del motor: vale lineal y no lineal)."""
+#: contraste de la primera muestra rápida con el OP exacto
+REL_CONTRASTE = Decimal("1e-9")
+ABS_CONTRASTE = Decimal("1e-12")
+
+
+def medida_nudo(nudo: str, motor: str = "auto"):
+    """Tensión de `nudo` en el OP de cada muestra.
+
+    `motor` (§8.15): "exacto" = Newton del motor (`solve_nonlinear_dc`, vale
+    lineal y no lineal); "rapido" = `mna.rapido.OpRepetido` (coma flotante,
+    solo lineal); "auto" = el rápido si `mna.rapido.conviene` para la primera
+    muestra. Con el rápido, la **primera** muestra se contrasta con el OP
+    exacto (`solve_linear_dc`, fracciones): |rápido − exacto| ≤ 10⁻⁹·|exacto| +
+    10⁻¹² V o `InvarianteRota`. El motor usado se lee con `m.motor()`."""
     from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
+    if motor not in ("auto", "exacto", "rapido"):
+        raise EntradaInvalida(f"motor {motor!r}: auto, exacto o rapido")
+    estado: dict = {"motor": None, "rapida": None}
 
-    def m(c: Circuit) -> Decimal:
+    def exacta(c: Circuit) -> Decimal:
         r = solve_nonlinear_dc(c)
         if r.status != NonlinearStatus.CONVERGED:
             raise InvarianteRota(f"muestra sin OP: {r.status.value}")
@@ -196,6 +211,40 @@ def medida_nudo(nudo: str):
             if nv.node == nudo:
                 return nv.voltage.to_base()
         raise EntradaInvalida(f"sin nudo {nudo!r}")
+
+    def decide(c: Circuit) -> None:
+        from academic_core.domain.circuits.mna import rapido as R
+        if motor == "exacto":
+            estado["motor"] = "exacto"
+            return
+        if motor == "rapido":
+            try:
+                R.ensambla(c)
+            except R.NoSoportado as exc:
+                raise EntradaInvalida(f"motor rápido: {exc}") from None
+        elif not R.conviene(c)[0]:
+            estado["motor"] = "exacto"
+            return
+        if nudo not in c.nets:
+            raise EntradaInvalida(f"sin nudo {nudo!r}")
+        rapida = R.OpRepetido(nudo)
+        v = Decimal(repr(rapida(c)))
+        from academic_core.domain.circuits.mna.solver import solve_linear_dc
+        ref = next(nv.voltage.to_base() for nv in solve_linear_dc(c).node_voltages
+                   if nv.node == nudo)
+        if abs(v - ref) > REL_CONTRASTE * abs(ref) + ABS_CONTRASTE:
+            raise InvarianteRota(f"OP rápido {v} frente a exacto {ref} en {nudo}")
+        estado["motor"], estado["rapida"], estado["primera"] = "rapido", rapida, v
+
+    def m(c: Circuit) -> Decimal:
+        if estado["motor"] is None:
+            decide(c)
+            if estado["motor"] == "rapido":
+                return estado.pop("primera")
+        if estado["motor"] == "rapido":
+            return Decimal(repr(estado["rapida"](c)))
+        return exacta(c)
+    m.motor = lambda: estado["motor"]
     return m
 
 

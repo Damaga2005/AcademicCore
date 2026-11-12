@@ -53,6 +53,8 @@ def _escala(*dicts) -> Fraction:
 def _difiere(a, b, escala: Fraction) -> bool:
     if b is None:
         return True
+    if a == b:              # dos caminos exactos que coinciden: nada que medir
+        return False
     a, b = Fraction(a), Fraction(b)
     if abs(a - b) <= TOL_ABS * escala:
         return False
@@ -232,10 +234,12 @@ def _kvl_lazos(circuito: Circuit, sol: SolucionDC):
         if not vale or not caidas:
             continue
         total = sum(caidas)
-        escala = sum(abs(v) for v in caidas)
-        if escala == 0:
-            continue
-        rel = abs(total) / escala
+        if not total:             # 0 exacto: el relativo es 0 sin dividir (§8.15)
+            if not any(caidas):
+                continue          # escala 0: lazo sin caídas
+            rel = Fraction(0)
+        else:
+            rel = abs(total) / sum(abs(v) for v in caidas)
         if rel > Fraction(1, 10 ** 9):
             veredictos.append(VeredictoInvariante(
                 "KVL", False,
