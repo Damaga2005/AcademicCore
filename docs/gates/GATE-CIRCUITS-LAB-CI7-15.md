@@ -72,6 +72,8 @@ Pruebas nuevas: `tests/test_circuits_ci7_reapertura.py`, **67** (66 de la suite 
 
 - `espectro_de_onda` tiene un parámetro `ventana` (por defecto, rectangular, con el mismo resultado de antes; hay prueba) y campos nuevos en `Espectro`.
 - `ui/simulation.py`: el transitorio de demostración tiene dos canales; `_execute` acepta el realismo y devuelve `(resultado, comparación)` cuando corre el multímetro real; `_on_result` acepta las dos formas; el espectro se pide con `SpectrumPlot.fijar_onda`.
+- `test_circuits_ci7_bode.py` y `test_circuits_ci7_asintotas.py`: contaban 2/3 curvas, 2 o 0 cursores y 6 filas; ahora la referencia de −20 dB/déc es una curva más (dos puntos: es una recta en log f, así que la tabla de datos gana 2 filas, no 64) y los cursores −3 dB/0 dB se suman a los de la banda. Las pruebas comprueban ahora los cursores «paso» por etiqueta.
+- `lab/realismo.py` sin `getattr` (N-091 lo prohíbe en el laboratorio).
 - `layout_plot` acepta `rapidas` (curvas diezmadas en float); sin ese argumento la geometría es la misma de antes.
 
 ## 4. Lo que queda abierto
@@ -94,7 +96,10 @@ Local, Linux x86-64, Python 3.13, Qt `offscreen`. **No es CI.**
 | `python -m pytest -q -o addopts="" tests/test_circuits_ci7_reapertura.py` | 67 pasan (con la `perf`) |
 | `python -m pytest -q -o addopts="" tests/test_circuits_ci7_*.py tests/test_circuits_barrido_jw.py` (antes de las pruebas nuevas) | 179 pasan |
 | `tests/test_circuits_matriz_trazable.py` | 10 pasan (la matriz no cambia) |
-| suite completa, `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"` en 4 grupos | PENDIENTE |
+| suite completa, `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"`, los 650 ficheros `tests/test_*.py` en 4 grupos en paralelo | 4337 + 4690 + 5370 + 4275 = **18 672 pasan**, 148 saltadas, 1 xfail, **6 fallos** míos: 5 pruebas antiguas del Bode que contaban curvas/cursores/filas exactos (`test_circuits_ci7_bode.py` ×4, `test_circuits_ci7_asintotas.py` ×1) y `test_f8n_lab_serde.py::TestSecurity::test_n091_forbidden_calls` (`getattr` en `lab/realismo.py`, prohibido en el paquete del laboratorio) |
+| tras corregirlos: `tests/test_circuits_ci7_*.py`, `tests/test_f8n_lab_serde.py`, `tests/test_circuits_barrido_jw.py` | 276 pasan |
+| los 14 ficheros que leen `CHANGELOG`, `docs/gates`, `CIRCUITS_LAB*`, la matriz, `TEST-SUITE` o `README` | 885 pasan |
+| suite completa **después** de la corrección | no repetida |
 | mutaciones a mano | §3 |
 
 No ejecutados: las `slow`, las `external`, la CI de GitHub y la aplicación con pantalla real.

@@ -44,8 +44,10 @@ def test_el_bode_pinta_magnitud_y_fase(bode):
     bode.fijar(_bode())
     trazo = bode.grafica.trazo()
     assert not trazo.vacio
-    # dos curvas: la magnitud (izquierda) y la fase (derecha) ✓
-    assert len(bode.grafica.curvas) == 2
+    # la magnitud (izquierda), la fase (derecha) y, desde CI-7 ola 15, la
+    # referencia de −20 dB/déc del §8.9.1 (izquierda, punteada)
+    assert len(bode.grafica.curvas) == 3
+    assert bode.grafica.curvas[2].nombre.startswith("−20 dB/déc")
     assert bode.grafica.curvas[0].eje == "izq"
     assert bode.grafica.curvas[1].eje == "der"
     # el eje de frecuencia es logarítmico ✓
@@ -54,14 +56,15 @@ def test_el_bode_pinta_magnitud_y_fase(bode):
 
 def test_la_banda_de_paso_se_marca(bode):
     bode.fijar(_bode())
-    assert len(bode.grafica.cursores) == 2
+    # los dos de la banda de paso (CI-7 ola 15 añade −3 dB y 0 dB aparte)
+    assert [c.x for c in bode.grafica.cursores if c.etiqueta == "paso"] == [80, 2000]
     assert "80" in bode.etiqueta_banda.text()
     assert "2000" in bode.etiqueta_banda.text()
 
 
 def test_sin_banda_de_paso_se_dice(bode):
     bode.fijar(_bode(con_banda=False))
-    assert bode.grafica.cursores == ()
+    assert not [c for c in bode.grafica.cursores if c.etiqueta == "paso"]
     assert "no determinada" in bode.etiqueta_banda.text()
 
 
@@ -84,6 +87,7 @@ def test_los_puntos_sin_fase_no_rompen_la_curva(bode):
 def test_la_tabla_de_datos_tiene_las_dos_curvas(bode):
     bode.fijar(_bode())
     tabla = bode.grafica.tabla_datos()
-    # tres puntos de magnitud y tres de fase ✓
-    assert tabla.rowCount() == 6
+    # tres puntos de magnitud, tres de fase y los dos extremos de la recta de
+    # referencia de −20 dB/déc (CI-7 ola 15)
+    assert tabla.rowCount() == 8
     assert tabla.item(0, 1).text() == "magnitud"

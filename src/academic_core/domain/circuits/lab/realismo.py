@@ -239,8 +239,12 @@ def compara_lecturas(ideales, reales, cargas) -> list:
     def escalares(lecturas):
         salida = {}
         for r in lecturas or ():
-            valor = getattr(getattr(r, "data", None), "value", None)
-            salida[r.key] = (str(getattr(r, "status", "")), valor)
+            # sin getattr: el paquete del laboratorio lo prohíbe (N-091)
+            try:
+                valor = r.data.value
+            except AttributeError:
+                valor = None
+            salida[r.key] = (str(r.status), valor)
         return salida
     a, b = escalares(ideales), escalares(reales)
     detalle = "; ".join(c.detalle for c in cargas)

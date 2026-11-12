@@ -115,7 +115,8 @@ def test_el_bode_acepta_las_asintotas(qtbot):
     widget = BodePlot()
     qtbot.addWidget(widget)
     widget.fijar(bode, ((Decimal("0.01"), Decimal(60)), (Decimal(10), Decimal(0))))
-    assert len(widget.grafica.curvas) == 3     # magnitud, fase y asintota ✓
+    # magnitud, fase, asintota y (CI-7 ola 15) la referencia de −20 dB/déc
+    assert len(widget.grafica.curvas) == 4
     asintota = widget.grafica.curvas[2]
     assert asintota.nombre == "asíntota"
     assert asintota.estilo == "punteada"      # el color no es la unica senal ✓

@@ -21,7 +21,11 @@
   - `desviacion` dividía con 28 cifras;
   - la pirámide elegía nivel por muestras y fallaba con abscisas irregulares.
 - Documentación: `CIRCUITS_LAB.md` (cabecera y fila de CI-7), `CIRCUITS_LAB_README.md` (§2.81b y estado), nota en `GATE-CIRCUITS-LAB-CI7-CIERRE.md`, gate `GATE-CIRCUITS-LAB-CI7-15.md`.
-- Local: SUITE_PENDIENTE. Sin `slow`, sin `external`, sin CI, sin pantalla real.
+- Cambian pruebas existentes: `test_circuits_ci7_bode.py` y `test_circuits_ci7_asintotas.py` contaban curvas, cursores y filas exactos; ahora cuentan la referencia (dos puntos) y miran los cursores «paso» por etiqueta.
+- Local: suite completa sin `slow`/`perf`/`external` (4 grupos): 18 672 pasan, 148 saltadas, 1 xfail y **6 fallos**:
+  - 5 de esas pruebas del Bode;
+  - N-091: `getattr` en `lab/realismo.py`.
+  Corregidos. Después pasan sus ficheros con los de CI-7 (276) y los 14 que leen documentos (885). La suite entera no se ha repetido tras la corrección. Sin `slow`, sin `external`, sin CI, sin pantalla real.
 
 ## 2026-11-12 - Circuitos CI-6: alineación con la especificación (línea `Z` y `engcircuit/7.0`)
 

@@ -106,7 +106,7 @@ Nada más se salta, silencia o excluye.
 | Perf (presupuesto temporal) | 3 | 5 | perf | sí |
 | External/misc (Stirling, reproducibilidad) | 2 | 7 | external+repro | parcial |
 
-**Actualización 2026-11-12 (local, no CI):** el árbol tiene 649 ficheros `tests/test_*.py`. La última ejecución completa sin `slow`, `perf` ni `external` se hizo en 4 grupos en paralelo, con `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"`. Resultado: **18 611 pasan**, 148 saltadas, 1 xfail, 0 fallos (rama `claude/busy-dirac-obs1hy`, `GATE-CIRCUITS-LAB-CI6-6.md`). No se ejecutaron las `slow`, las `external` (sin ngspice) ni la CI de GitHub. La tabla de arriba es la línea base anterior a D5 y no se ha recontado por área.
+**Actualización 2026-11-12 (local, no CI):** el árbol tiene 650 ficheros `tests/test_*.py`. La última ejecución completa sin `slow`, `perf` ni `external` se hizo en 4 grupos en paralelo, con `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"`. Resultado: **18 672 pasan**, 148 saltadas, 1 xfail y **6 fallos**, todos de la ola 15 de CI-7 (rama `claude/modest-faraday-mpfdtw`, `GATE-CIRCUITS-LAB-CI7-15.md`). Se corrigieron y sus ficheros pasan, pero la suite entera no se ha repetido después. La ejecución completa anterior, de CI-6, dio 18 611 pasan y 0 fallos (`GATE-CIRCUITS-LAB-CI6-6.md`). No se ejecutaron las `slow`, las `external` (sin ngspice) ni la CI de GitHub. La tabla de arriba es la línea base anterior a D5 y no se ha recontado por área.
 
 **Actualización UX 2026:** el árbol actual tiene 168 ficheros de test y 4962 tests (más 8 del recorrido de
 certificación, `test_ux_certification.py`). El rediseño añadió 136 tests en 10 ficheros (`test_practice_service`,

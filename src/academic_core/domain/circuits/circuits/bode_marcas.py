@@ -85,8 +85,13 @@ def _primer_cruce(fs, ys, nivel):
     return None
 
 
-def marcas_bode(bode, *, es_lazo: bool = False, n_referencia: int = 64) -> MarcasBode:
-    """Las marcas de un ``BodeData`` (o de cualquier objeto con ``points``)."""
+def marcas_bode(bode, *, es_lazo: bool = False, n_referencia: int = 2) -> MarcasBode:
+    """Las marcas de un ``BodeData`` (o de cualquier objeto con ``points``).
+
+    La referencia es una recta en (log f, dB): bastan sus dos extremos
+    (``n_referencia = 2``, lo que pinta la vista y lo que sale en la tabla de
+    datos); más puntos solo sirven para comprobarla.
+    """
     avisos = []
     fs, mags, fases = [], [], []
     for p in getattr(bode, "points", ()) or ():

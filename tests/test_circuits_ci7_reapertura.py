@@ -258,7 +258,7 @@ def test_la_rejilla_densa_acerca_las_marcas():
 
 def test_gbw_y_referencia_de_un_polo():
     k, fc = 100.0, 1e3
-    m = marcas_bode(_bode(lambda f: k / (1 + 1j * f / fc)))
+    m = marcas_bode(_bode(lambda f: k / (1 + 1j * f / fc)), n_referencia=64)
     f3 = fc * math.sqrt(10 ** 0.3 - 1)          # |H|² = K²·10^(−0,3)
     assert float(m.f_3db) == pytest.approx(f3, rel=1e-5)
     assert float(m.gbw) == pytest.approx(k * f3, rel=5e-5)
