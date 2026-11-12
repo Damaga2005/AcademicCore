@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-6: el OP sellado de 100 nudos baja de 20 ms (§8.15; CI-6 no cerrada)
+
+- Mismas comprobaciones, menos trabajo en fracciones: `invariantes.SumaExacta`/`producto`/`suma_exacta` (sumas de productos agrupadas por denominador, sin reducir cada término; un cero sale sin `gcd`) en `kcl`, `kvl`, `balance_potencias`, las invariantes de `verificacion` (KCL, KVL por lazos, balance), la KCL de `metodo_reduccion` y `sim_op.potencias_lineales`; `canonicos.gauss` admite filas dispersas y elige columna con un montículo perezoso (misma regla); `metodo_nodal` arma la matriz dispersa; `fmt_frac` con `str`.
+- Medido (`pytest -m perf … -k op_100`, este contenedor): OP 100 nudos por `corre` 13,1–16,0 ms en 11 pasadas; con el código de partida, en el mismo contenedor, 18,7–25,2 ms en 9 (3 sobre el umbral). Umbral sin tocar; sin medir en otra máquina ni en CI.
+- Pruebas nuevas `tests/test_circuits_ci6_rendimiento_op.py` (269): el código anterior copiado como oráculo da los mismos veredictos y textos en 59 circuitos (R, V, I, E, G, H, F, O, T) con soluciones buenas y estropeadas; `verifica` rechaza las estropeadas; sumas y Gauss contra `sum`/`Fraction`, el `gauss` anterior y `solve_exact_denso`. Mutaciones 16: 11 detectadas, 5 equivalentes (una línea redundante de Gauss, quitada).
+- Hallazgo ajeno sin corregir: `test_circuits_ci12_ui_render.py::test_un_lienzo_sin_datos_no_dibuja_nada` falla si corre tras los ficheros de CI-0/CI-1 en la misma sesión (también con el código de partida).
+- Local: la prueba nueva (269) y los ficheros de CI-0, CI-1, CI-6, arquitectura y seguridad (865) pasan. Suite completa: en curso al hacer este commit (ver el gate). CI no ejecutada.
+- Gate `GATE-CIRCUITS-LAB-CI6-4.md`; matriz regenerada (solo listas de pruebas).
+
 ## 2026-11-12 - Circuitos CI-6: rendimiento de §8.15 y parte de lo pendiente (no cerrada)
 
 - **Álgebra exacta dispersa** (mismos resultados exactos): `mna.linear.solve_exact` por eliminación dispersa con pivote tipo Markowitz (el denso queda como `solve_exact_denso` y lo usa el segundo camino T6-2); `canonicos.gauss` disperso con pivote de mayor módulo; la tubería sellada de CI-1 sin bucles O(n²) (plan serie/paralelo incremental y recordado, KCL por pieza una vez, conversiones recordadas); `mna.analysis.substitute` copiaba en O(n²).

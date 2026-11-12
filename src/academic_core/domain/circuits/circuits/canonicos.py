@@ -37,6 +37,7 @@ cerrada exacta; los de dispositivos van con su modelo y llegan con CI-9.
 
 from __future__ import annotations
 
+import heapq
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
@@ -65,16 +66,28 @@ def gauss(A: list[list[Fraction]], b: list[Fraction]) -> list[Fraction]:
     de fila y otro código), para que siga siendo referencia.
     """
     n = len(b)
-    filas = [{j: v for j, v in enumerate(fila) if v} for fila in A]
+    # filas densas (listas) o ya dispersas (diccionarios columna -> valor)
+    filas = [{j: v for j, v in (fila.items() if isinstance(fila, dict)
+                                else enumerate(fila)) if v}
+             for fila in A]
     rhs = list(b)
     con: list[set] = [set() for _ in range(n)]      # columna -> filas vivas
     for i, f in enumerate(filas):
         for j in f:
             con[j].add(i)
     libres = set(range(n))
+    # montículo perezoso de (filas vivas, columna): la misma elección que
+    # `min(libres, key=(len(con[c]), c))` sin recorrer todas las libres en cada
+    # paso (§8.15); una entrada vale si su columna sigue libre y su cuenta es
+    # la actual (cada cambio de cuenta empuja la nueva).
+    monton = [(len(con[c]), c) for c in range(n)]
+    heapq.heapify(monton)
     orden: list[tuple[int, int]] = []               # (columna, fila pivote)
     for _ in range(n):
-        col = min(libres, key=lambda c: (len(con[c]), c))
+        while True:
+            cuenta, col = heapq.heappop(monton)
+            if col in libres and cuenta == len(con[col]):
+                break
         cand = con[col]
         if not cand:
             raise ZeroDivisionError(
@@ -82,6 +95,7 @@ def gauss(A: list[list[Fraction]], b: list[Fraction]) -> list[Fraction]:
         libres.discard(col)
         piv = max(sorted(cand), key=lambda r: abs(filas[r][col]))
         fp = filas[piv]
+        tocadas = set(fp)
         for j in fp:
             con[j].discard(piv)
         vp = fp[col]
@@ -92,12 +106,15 @@ def gauss(A: list[list[Fraction]], b: list[Fraction]) -> list[Fraction]:
                 nuevo = fr.get(j, 0) - factor * v
                 if nuevo:
                     if j not in fr:
-                        con[j].add(r)
+                        con[j].add(r)      # j está en fp: ya en `tocadas`
                     fr[j] = nuevo
                 else:
                     fr.pop(j, None)
                     con[j].discard(r)
             rhs[r] -= factor * rhs[piv]
+        for j in tocadas:
+            if j in libres:
+                heapq.heappush(monton, (len(con[j]), j))
         orden.append((col, piv))
     x = [Fraction(0)] * n
     for col, piv in reversed(orden):

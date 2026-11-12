@@ -7,6 +7,8 @@ Fecha: 2026-10-31 · Rama `claude/cierre-ci0-ci5` · Spec `docs/labs/CIRCUITS_LA
 > **2026-11-12:** el inventario de §3 se revisó en `GATE-CIRCUITS-LAB-CI6-2.md`
 > (la mayoría de los «no hecho» de abajo están hechos allí, con sus pruebas);
 > esta tabla se conserva tal como quedó el 2026-10-31.
+> El rendimiento (§8.15) se midió en `GATE-CIRCUITS-LAB-CI6-3.md` y el OP sellado
+> de 100 nudos, en `GATE-CIRCUITS-LAB-CI6-4.md`.
 
 ## 1. Veredicto
 

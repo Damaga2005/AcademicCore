@@ -115,7 +115,8 @@ def potencias_lineales(circuito: Circuit, sol) -> tuple:
         a, b = list(c.pins.values())[:2]
         va, vb = sol.tensiones.get(a, Fraction(0)), sol.tensiones.get(b, Fraction(0))
         pot[c.ref] = (va - vb) * i
-    return pot, sum(pot.values(), Fraction(0))
+    from academic_core.domain.circuits.circuits.invariantes import suma_exacta
+    return pot, suma_exacta(pot.values())
 
 
 # --------------------------------------------------------------- no lineal --

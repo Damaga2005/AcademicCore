@@ -98,9 +98,11 @@ class SolucionDC:
                 f"la rama {ref!r} no está en la solución") from None
 
 
-def resuelve_sistema(a: list[list[Fraction]], b: list[Fraction],
+def resuelve_sistema(a: list, b: list[Fraction],
                      que: str) -> list[Fraction]:
-    """Gauss propio de CI-0; el pivote nulo es sistema singular."""
+    """Gauss propio de CI-0; el pivote nulo es sistema singular.
+
+    `a`: filas densas (listas) o dispersas (diccionarios columna -> valor)."""
     from academic_core.domain.circuits.mna.errors import SingularSystemError
     try:
         return gauss(a, b)
@@ -118,7 +120,8 @@ def fmt_frac(x: Fraction, unidad: str = "") -> str:
     if x.denominator == 1:
         s = str(x.numerator)
     else:
-        s = f"{x}≈{Decimal(x.numerator) / Decimal(x.denominator):.6g}"
+        # str(x) es lo que da f"{x}" sin pasar por el analizador de formatos (§8.15)
+        s = str(x) + f"≈{Decimal(x.numerator) / Decimal(x.denominator):.6g}"
     return f"{s} {unidad}".rstrip()
 
 

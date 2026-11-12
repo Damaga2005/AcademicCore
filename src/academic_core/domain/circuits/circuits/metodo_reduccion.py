@@ -357,7 +357,9 @@ def _comprueba_kcl(circuito: Circuit, tensiones: dict, corrientes: dict,
     2026-11-12 (CI-6 §8.15): una sola pasada por los componentes (antes,
     todos los componentes por cada nudo); con fracciones exactas el orden de
     la suma no cambia el residuo."""
-    total: dict[str, Fraction] = {n: Fraction(0) for n in circuito.nets}
+    from academic_core.domain.circuits.circuits.invariantes import SumaExacta
+    # sumas exactas por denominador (misma fracción que sumar en `Fraction`)
+    total: dict[str, SumaExacta] = {n: SumaExacta() for n in circuito.nets}
     for c in circuito.components:
         t = c.type.upper()
         if t == "R":
@@ -369,15 +371,16 @@ def _comprueba_kcl(circuito: Circuit, tensiones: dict, corrientes: dict,
         i = corrientes.get(c.ref.upper())
         if i is None:
             continue
-        total[redes[0]] += i
+        total[redes[0]].anade(i)
         if redes[1] != redes[0]:      # como antes: un lazo propio solo suma
-            total[redes[1]] -= i
+            total[redes[1]].anade(-1, i)
     for nudo in circuito.nets:
         if nudo == ref:
             continue
-        if total[nudo] != 0:
+        residuo = total[nudo].valor()
+        if residuo != 0:
             raise InvarianteRota(
-                f"la reducción no cuadra KCL en {nudo}: residuo {total[nudo]}")
+                f"la reducción no cuadra KCL en {nudo}: residuo {residuo}")
 
 
 __all__ = ["aplicable", "coste", "ejecuta"]

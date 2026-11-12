@@ -20,7 +20,7 @@ from academic_core.domain.circuits.circuits import (
     metodo_mna, metodo_nodal,
 )
 from academic_core.domain.circuits.circuits.invariantes import (
-    InvarianteRota, comprueba,
+    InvarianteRota, SumaExacta, comprueba, producto,
 )
 from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC,
@@ -46,8 +46,17 @@ def _rel(a: Fraction, b: Fraction) -> Fraction:
 
 
 def _escala(*dicts) -> Fraction:
-    return max((abs(Fraction(v)) for d in dicts for v in d.values()
-                if v is not None), default=Fraction(0))
+    """max |v| exacto. Compara |numerador|·den en enteros en vez de `Fraction`
+    contra `Fraction` (misma relación de orden; §8.15)."""
+    mejor = Fraction(0)
+    for d in dicts:
+        for v in d.values():
+            if v is None:
+                continue
+            f = v if type(v) is Fraction else Fraction(v)
+            if abs(f.numerator) * mejor.denominator > mejor.numerator * f.denominator:
+                mejor = abs(f)
+    return mejor
 
 
 def _difiere(a, b, escala: Fraction) -> bool:
@@ -105,47 +114,58 @@ def _patas(c, sol):
     return []
 
 
-def _potencias(c, sol, circuito):
-    """(absorbida, suministrada) en convenio pasivo, o None si incompleta."""
+def _potencias(c, sol, absorbida: SumaExacta, suministrada: SumaExacta) -> bool:
+    """Suma la potencia del componente, en convenio pasivo, a lo absorbido o
+    a lo suministrado; False (sin sumar nada) si su solución está incompleta.
+
+    2026-11-12 (§8.15): antes devolvía el par (absorbida, suministrada) en
+    `Fraction` por componente; ahora acumula los productos sin reducir. Los
+    totales son las mismas fracciones."""
     from academic_core.domain.circuits.circuits.metodo_comun import (
         a_fraccion,
     )
+
+    def con_signo(*factores) -> None:
+        n, d = producto(*factores)
+        if n >= 0:
+            absorbida.anade_par(n, d)
+        else:
+            suministrada.anade_par(-n, d)
+
     t = c.type.upper()
     if t == "R":
         i = sol.corrientes.get(c.ref.upper())
         if i is None:
-            return None
-        p = i * i * a_fraccion(c.value, c.ref)
-        return (p, Fraction(0))
+            return False
+        absorbida.anade(i, i, a_fraccion(c.value, c.ref))
+        return True
     if t in ("V", "E", "H", "G", "F", "I"):
         i = sol.corrientes.get(c.ref.upper())
         if i is None:
-            return None
+            return False
         va = sol.tensiones.get(c.pins["+"], Fraction(0))
         vb = sol.tensiones.get(c.pins["-"], Fraction(0))
-        p = (va - vb) * i
-        return (p, Fraction(0)) if p >= 0 else (Fraction(0), -p)
+        con_signo(va - vb, i)
+        return True
     if t == "O":
         i = sol.corrientes.get(c.ref.upper())
         if i is None:
-            return None
-        p = sol.tensiones.get(c.pins["o"], Fraction(0)) * i
-        return (p, Fraction(0)) if p >= 0 else (Fraction(0), -p)
+            return False
+        con_signo(sol.tensiones.get(c.pins["o"], Fraction(0)), i)
+        return True
     if t == "T":
-        tot_a, tot_s = Fraction(0), Fraction(0)
+        devanados = []
         for leg, (pa, pb) in (("1", ("1", "2")), ("2", ("3", "4"))):
             i = sol.corrientes.get(f"{c.ref.upper()}:{leg}")
             if i is None:
-                return None
+                return False
+            devanados.append((pa, pb, i))
+        for pa, pb, i in devanados:
             va = sol.tensiones.get(c.pins[pa], Fraction(0))
             vb = sol.tensiones.get(c.pins[pb], Fraction(0))
-            p = (va - vb) * i
-            if p >= 0:
-                tot_a += p
-            else:
-                tot_s += -p
-        return (tot_a, tot_s)
-    return None
+            con_signo(va - vb, i)
+        return True
+    return False
 
 
 def _invariantes(circuito: Circuit, sol: SolucionDC, ref: str):
@@ -157,16 +177,14 @@ def _invariantes(circuito: Circuit, sol: SolucionDC, ref: str):
                                if k != ref})
     for v in _kvl_lazos(circuito, sol):
         inf.anade(v)
-    absorbidas, suministradas = [], []
+    absorbida, suministrada = SumaExacta(), SumaExacta()
+    alguna = False
     for c in circuito.components:
-        pot = _potencias(c, sol, circuito)
-        if pot is None:
-            continue
-        absorbidas.append(pot[0])
-        suministradas.append(pot[1])
-    if absorbidas or suministradas:
-        inf2 = comprueba(absorbidas=absorbidas or [Fraction(0)],
-                         suministradas=suministradas or [Fraction(0)])
+        alguna = _potencias(c, sol, absorbida, suministrada) or alguna
+    if alguna:
+        # los totales: `balance_potencias` solo usa Σ absorbidas y Σ suministradas
+        inf2 = comprueba(absorbidas=[absorbida.valor()],
+                         suministradas=[suministrada.valor()])
         for v in inf2.veredictos:
             inf.anade(v)
     return inf
@@ -210,7 +228,10 @@ def _kvl_lazos(circuito: Circuit, sol: SolucionDC):
         return veredictos
     for _a, _b, lazo in lazos:
         pares = list(zip(lazo, lazo[1:]))
-        caidas = []
+        # Σ caídas y Σ |caídas| exactas sin reducir cada producto (§8.15); el
+        # residuo y el relativo son las mismas fracciones que término a término
+        total_acc, escala_acc = SumaExacta(), SumaExacta()
+        hay_caidas = hay_no_nulas = False
         vale = True
         for x, y in pares:
             cands = por_par.get(tuple(sorted((x, y))), [])
@@ -224,22 +245,27 @@ def _kvl_lazos(circuito: Circuit, sol: SolucionDC):
                 vale = False
                 break
             if c.type.upper() == "R":
-                caidas.append(s * i * a_fraccion(c.value, c.ref))
+                n, d = producto(s, i, a_fraccion(c.value, c.ref))
             elif c.type.upper() == "V":
-                caidas.append(s * a_fraccion(c.value, c.ref))
+                n, d = producto(s, a_fraccion(c.value, c.ref))
             else:  # E, H: caída por tensiones de nudo resueltas
                 va = sol.tensiones.get(redes[0], Fraction(0))
                 vb = sol.tensiones.get(redes[1], Fraction(0))
-                caidas.append(s * (va - vb))
-        if not vale or not caidas:
+                n, d = producto(s, va - vb)
+            hay_caidas = True
+            if n:
+                hay_no_nulas = True
+                total_acc.anade_par(n, d)
+                escala_acc.anade_par(abs(n), d)
+        if not vale or not hay_caidas:
             continue
-        total = sum(caidas)
+        total = total_acc.valor()
         if not total:             # 0 exacto: el relativo es 0 sin dividir (§8.15)
-            if not any(caidas):
+            if not hay_no_nulas:
                 continue          # escala 0: lazo sin caídas
             rel = Fraction(0)
         else:
-            rel = abs(total) / sum(abs(v) for v in caidas)
+            rel = abs(total) / escala_acc.valor()
         if rel > Fraction(1, 10 ** 9):
             veredictos.append(VeredictoInvariante(
                 "KVL", False,
