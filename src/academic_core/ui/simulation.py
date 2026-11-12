@@ -135,8 +135,26 @@ class SimulationPanel(QWidget):
         from academic_core.ui.generador import GeneradorPanel
         self.generador = GeneradorPanel()
         self.kit.setup.body.addWidget(self.generador)
+        # -- CI-6 §8.1/§8.2/§8.14: la cola de simulaciones de `corre` -------------
+        # (en otro hilo, con parciales, cancelar, reanudar y «arreglar»)
+        from academic_core.ui.lab_view import Panel
+        from academic_core.ui.simulacion_cola import PanelCola
+        self.cola = PanelCola(self._circuito_cola)
+        caja = Panel("Cola de simulaciones")
+        caja.body.addWidget(self.cola)
+        self.kit.setup.body.addWidget(caja)
+        from PySide6.QtWidgets import QApplication
+        if QApplication.instance() is not None:
+            QApplication.instance().aboutToQuit.connect(self.cola.cierra)
         self.refresh_circuits()
         self._sync_analysis(self.analysis.currentText())
+
+    def _circuito_cola(self, tipo: str):
+        """El circuito de la cola: el del proyecto elegido o el de ejemplo."""
+        mio = self._chosen_circuit()
+        if mio is not None:
+            return mio
+        return self.svc.demo_rc_step() if tipo == "TRAN" else self.svc.demo_divider()
 
     # -- project circuits --------------------------------------------------------------------
     def refresh_circuits(self) -> None:
