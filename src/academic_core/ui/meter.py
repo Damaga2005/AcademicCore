@@ -12,8 +12,8 @@ y `evaluate_transient_meter` ✓) y aquí solo se muestran ✓.
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QLabel, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QHeaderView, QLabel, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 #: Los estados de una medida (los del dominio ✓).
@@ -41,10 +41,36 @@ class MeterPanel(QWidget):
         self.resumen.setWordWrap(True)
         self.resumen.setAccessibleName("Resumen de las lecturas")
 
+        # CI-7 (reapertura, §8.10): el multímetro real carga el circuito.
+        self.real = QCheckBox("multímetro real: 10 MΩ de entrada, shunt de 0,1 Ω")
+        self.real.setAccessibleName("Multímetro real")
+        self.real.setToolTip("Se simula el circuito con la resistencia del "
+                             "instrumento y se compara con la lectura ideal")
+        self.carga = QLabel("")
+        self.carga.setWordWrap(True)
+        self.carga.setAccessibleName("Efecto de carga del multímetro")
+
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
+        raiz.addWidget(self.real)
         raiz.addWidget(self.tabla)
         raiz.addWidget(self.resumen)
+        raiz.addWidget(self.carga)
+
+    def fijar_carga(self, comparacion) -> None:
+        """Lecturas real e ideal y su desviación (las da el dominio).
+
+        ``comparacion``: ``[(clave, ideal, real, desviación|None, detalle)]``.
+        """
+        if not comparacion:
+            self.carga.setText("")
+            return
+        lineas = []
+        for clave, ideal, real, desv, detalle in comparacion:
+            d = "sin desviación relativa (la ideal es 0)" if desv is None \
+                else f"desviación {float(desv) * 100:+.4g} %"
+            lineas.append(f"{clave}: real {real} · ideal {ideal} · {d} ({detalle})")
+        self.carga.setText("\n".join(lineas))
 
     def fijar(self, medidas) -> None:
         """Muestra las medidas de la corrida ✓."""

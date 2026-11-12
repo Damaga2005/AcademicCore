@@ -15,7 +15,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QVBoxLayout,
+    QWidget,
 )
 
 #: Las formas de onda que el generador certificado sabe hacer ✓.
@@ -68,12 +69,19 @@ class GeneradorPanel(QWidget):
         self.etiqueta.setWordWrap(True)
         self.etiqueta.setAccessibleName("Descripción del estímulo")
 
+        # CI-7 (reapertura, §8.10): el generador real tiene Rout = 50 Ω.
+        self.real = QCheckBox("generador real: Rout = 50 Ω en serie")
+        self.real.setAccessibleName("Generador real con Rout")
+        self.real.setToolTip("Se simula una resistencia de 50 Ω entre la fuente "
+                             "y su borne (cae tensión si la carga es baja)")
+
         formulario = QFormLayout()
         formulario.addRow("Forma de onda", self.forma)
         formulario.addRow("Amplitud", self.amplitud)
         formulario.addRow("Frecuencia", self.frecuencia)
         formulario.addRow("Desfase", self.desfase)
         formulario.addRow("Ciclo de trabajo", self.ciclo)
+        formulario.addRow(self.real)
 
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
@@ -99,6 +107,11 @@ class GeneradorPanel(QWidget):
             self.etiqueta.setText(
                 "Pulso o cuadrada: amplitud, frecuencia y retardo; el ancho "
                 "se toma al 50 % de la amplitud.")
+
+    def rout(self):
+        """``Rout`` en Ω si el generador es real, o ``None`` si es ideal."""
+        from academic_core.domain.circuits.lab.realismo import ROUT_GENERADOR
+        return ROUT_GENERADOR if self.real.isChecked() else None
 
     def estimulo(self, ref_fuente: str):
         """El ``StimulusSpec`` de lo pedido ✓ (o el motivo del rechazo ✓)."""

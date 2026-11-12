@@ -104,6 +104,20 @@ class Espectro:
     f_max: Decimal = Decimal(0)  # la frecuencia más alta representada
     potencia_fuera: Decimal = Decimal(0)  # fracción de potencia alterna > f_max
     convencion: str = CONVENCION_ESPECTRO
+    # CI-7 (reapertura, §8.10): la ventana y la resolución del analizador.
+    ventana: str = "rectangular"
+    delta_f: Decimal = Decimal(0)    # Δf = fs/N (separación de los bins)
+    enbw_bins: Decimal = Decimal(1)  # ancho de banda equivalente de ruido, en bins
+    rbw: Decimal = Decimal(0)        # RBW = ENBW·Δf
+
+
+#: Convención con ventana distinta de la rectangular.
+CONVENCION_ESPECTRO_VENTANA = (
+    "amplitud de pico de cada componente, espectro de una cara "
+    "(2·|Σ w·x·e^(−jωt)|/Σw: corregida por la ganancia coherente de la "
+    "ventana {ventana}; |·|/Σw en continua y en Nyquist), en dB re 1 unidad; "
+    "la ventana baja la fuga lejana a costa de ensanchar el lóbulo principal "
+    "(RBW = ENBW·Δf)")
 
 
 def _filtro_antialias(paso: int) -> tuple:
@@ -133,8 +147,8 @@ def _varianza(xs) -> float:
     return sum((x - media) ** 2 for x in xs) / len(xs)
 
 
-def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
-                     ) -> Espectro:
+def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO,
+                     ventana: str = "rectangular") -> Espectro:
     """El espectro de amplitudes de una onda muestreada.
 
     ``tiempos`` y ``valores`` son las muestras (en Decimal), con paso
@@ -147,8 +161,20 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
     pliega las componentes altas sobre las bajas y da picos falsos. Tras
     diezmar solo se muestra hasta ``0,6`` de la nueva Nyquist, y si una parte
     apreciable de la potencia alterna queda por encima, se dice cuánta.
+
+    ``ventana`` (``sim_fourier.VENTANAS``: rectangular, hann,
+    blackman-harris) multiplica las muestras usadas antes de la DFT y la
+    amplitud se corrige por su ganancia coherente ``Σw``. El resultado lleva
+    la resolución del analizador (§8.10): ``Δf = fs/N`` y
+    ``RBW = ENBW·Δf`` con ``ENBW = N·Σw²/(Σw)²`` bins.
     """
+    from academic_core.domain.circuits.circuits.sim_fourier import (
+        VENTANAS,
+        _ventana,
+    )
     from academic_core.domain.circuits.mathlab.senales import dft
+    if ventana not in VENTANAS:
+        raise EntradaInvalida(f"ventana {ventana!r}: use {', '.join(VENTANAS)}")
     if not tiempos or len(tiempos) != len(valores):
         raise EntradaInvalida("el espectro necesita muestras parejas")
     n = len(valores)
@@ -188,14 +214,17 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
         muestreados = crudos
         f_max = fs / 2
     usadas = len(muestreados)
-    transformada = dft(muestreados)
+    pesos = _ventana(ventana, usadas)
+    suma_w = sum(pesos)
+    enbw = usadas * sum(w * w for w in pesos) / (suma_w * suma_w)
+    transformada = dft([w * x for w, x in zip(pesos, muestreados)])
     puntos = []
     for indice in range(usadas // 2 + 1):
         frecuencia = fs * Decimal(indice) / Decimal(usadas)
         if frecuencia > f_max:
             break
         borde = indice == 0 or 2 * indice == usadas
-        amplitud = abs(transformada[indice]) / usadas * (1 if borde else 2)
+        amplitud = abs(transformada[indice]) / suma_w * (1 if borde else 2)
         if amplitud <= 0:
             puntos.append((frecuencia, Decimal("-999")))
         else:
@@ -208,9 +237,15 @@ def espectro_de_onda(tiempos, valores, max_puntos: int = TOPO_ESPECTRO
             detalle += (f"; el {100 * potencia_fuera:.3g} % de la potencia "
                         f"alterna está por encima de {float(f_max):.6g} Hz y "
                         "no se representa: reduce el tramo o sube el tope")
+    delta_f = fs / Decimal(usadas)
+    enbw_d = Decimal(str(round(enbw, 12)))
+    convencion = (CONVENCION_ESPECTRO if ventana == "rectangular"
+                  else CONVENCION_ESPECTRO_VENTANA.format(ventana=ventana))
     return Espectro(tuple(puntos), fs, n, usadas, detalle,
                     f_max=f_max,
-                    potencia_fuera=Decimal(str(round(potencia_fuera, 6))))
+                    potencia_fuera=Decimal(str(round(potencia_fuera, 6))),
+                    convencion=convencion, ventana=ventana, delta_f=delta_f,
+                    enbw_bins=enbw_d, rbw=enbw_d * delta_f)
 
 
 @dataclass(frozen=True)
@@ -1355,3 +1390,69 @@ def _param(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 __all__ = ["MAX_ESQUINAS_EXHAUSTIVO", "TIPOS", "Analisis", "ResultadoSim", "SimulacionSinSolucion",
            "corre", "mide", "thd"]
+
+
+@dataclass(frozen=True)
+class Lissajous:
+    """CI-7 (reapertura, §8.10): el modo X-Y del osciloscopio.
+
+    ``puntos`` son los pares (canal X, canal Y) **en el mismo instante**:
+    los canales del osciloscopio comparten la rejilla de tiempos, y si no la
+    comparten se rehúsa (no se interpola un canal sobre el otro).
+    """
+
+    puntos: tuple = ()           # ((x, y), ...) Decimal
+    canal_x: str = ""
+    canal_y: str = ""
+    unidad_x: str = ""
+    unidad_y: str = ""
+    desfase_grados: object = None  # |φ| de la elipse, o None
+    detalle: str = ""
+
+
+def lissajous(datos, canal_x: int = 0, canal_y: int = 1) -> Lissajous:
+    """Los pares X-Y de dos canales de un ``ScopeData`` (acoplados).
+
+    El desfase se lee como en el laboratorio: ``|φ| = asin(y(x=0)/y_max)``
+    sobre la propia figura (``y`` medida desde su centro), promediando los
+    cruces de ``x`` por su valor medio. Solo vale para dos senoides de la
+    misma frecuencia; da el **valor absoluto** (la elipse no dice el signo) y
+    si la figura no es una elipse cerrada no se da.
+    """
+    canales = getattr(datos, "channels", ()) or ()
+    if len(canales) < 2:
+        raise EntradaInvalida("el modo X-Y necesita dos canales")
+    for i in (canal_x, canal_y):
+        if not 0 <= i < len(canales):
+            raise EntradaInvalida(f"no hay canal {i + 1}")
+    if canal_x == canal_y:
+        raise EntradaInvalida("X e Y deben ser canales distintos")
+    a, b = canales[canal_x], canales[canal_y]
+    if tuple(a.times) != tuple(b.times):
+        raise EntradaInvalida(
+            "los dos canales no comparten los instantes: el X-Y no se forma")
+    xs = [Decimal(str(v)) for v in a.coupled]
+    ys = [Decimal(str(v)) for v in b.coupled]
+    puntos = tuple(zip(xs, ys))
+    desfase, detalle = None, ""
+    if len(xs) >= 8:
+        mx = sum(xs) / len(xs)
+        my = sum(ys) / len(ys)
+        y_max = max(abs(y - my) for y in ys)
+        cortes = []
+        for i in range(1, len(xs)):
+            x0, x1 = xs[i - 1] - mx, xs[i] - mx
+            if x0 == 0:
+                cortes.append(abs(ys[i - 1] - my))
+            elif x0 * x1 < 0:
+                t = x0 / (x0 - x1)
+                cortes.append(abs(ys[i - 1] + t * (ys[i] - ys[i - 1]) - my))
+        if y_max > 0 and len(cortes) >= 2:
+            r = min(Decimal(1), sum(cortes) / len(cortes) / y_max)
+            desfase = Decimal(str(math.degrees(math.asin(float(r)))))
+            detalle = (f"|φ| = asin(y(x=0)/y_max) con {len(cortes)} cruces de X; "
+                       "solo para senoides de la misma frecuencia, sin signo")
+        else:
+            detalle = "sin cruces de X suficientes: no se lee el desfase"
+    return Lissajous(puntos, a.probe_key, b.probe_key, a.unit_label,
+                     b.unit_label, desfase, detalle)

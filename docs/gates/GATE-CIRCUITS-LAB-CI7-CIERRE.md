@@ -117,3 +117,8 @@ tests/test_circuits_barrido_jw.py`). Local; CI no ejecutado.
 detalles de la tabla de arriba. Nichols, histograma de Monte Carlo y diagrama
 fasorial están en el catálogo de §8.9.1 pero no en la fila de CI-7; no se
 cuentan aquí.
+
+> **Nota posterior (2026-11-12):** los seis detalles de la tabla del §5 de la
+> reverificación se hicieron en `GATE-CIRCUITS-LAB-CI7-15.md`, que además
+> encontró y corrigió que el zoom/pan de `ui/plot.py` no estaba conectado. CI-7
+> sigue sin cierre formal; los motivos están en ese gate.

@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-7 ola 15: lo que reabrió CI-7 (§8.9.1/§8.10; CI-7 no cerrada)
+
+- **Bode**: MF/MG (solo con «es ganancia de lazo»), GBW y referencia de −20 dB/déc, sacados de la traza (`circuits/bode_marcas.py`, interpolación en log f entre muestras); cursores −3 dB / 0 dB / −180° y resumen en texto en `ui/bode.py`.
+- **Osciloscopio X-Y** (`simulacion.lissajous`, casilla en `ui/scope.py`): pares del mismo instante y \|φ\| leído de la elipse. El transitorio de demostración trae la entrada como segundo canal.
+- **Generador real** (`Rout = 50 Ω`) y **multímetro real** (10 MΩ / 0,1 Ω) que carga el circuito. `lab/realismo.py` añade la resistencia a una copia y el motor de siempre la resuelve. La página corre ideal y cargado y enseña la desviación.
+- **Espectro** con ventanas Hann y Blackman-Harris y `RBW = ENBW·Δf` (`espectro_de_onda(..., ventana=)`; la rectangular da lo mismo que antes).
+- **Gráficas**:
+  - zoom/pan del núcleo **conectados** (rueda, arrastre, teclado). Antes no lo estaban: defecto previo corregido.
+  - diezmado min-max (`ui.plot.PiramideMinMax`) desde 4096 puntos.
+  - 10⁶ puntos sin pantalla: mediana 13–15 ms por fotograma, p90 ≈ 30 ms, máximo ≈ 60 ms. Los 60 fps se cumplen en la mediana, **no** en el peor fotograma.
+- Pruebas: `tests/test_circuits_ci7_reapertura.py` (67, una `perf`), con estos oráculos:
+  - el −1/11 exacto del §8.10;
+  - `mpmath.findroot` para MF/MG;
+  - la ENBW cerrada de cada ventana;
+  - senoides con desfase conocido;
+  - la envolvente contra fuerza bruta.
+- Mutaciones a mano: 23. Detectadas 19; 3 sobrevivían y ahora tienen prueba; 1 cumple la garantía declarada.
+- Defectos hallados por las pruebas nuevas y corregidos:
+  - `desviacion` dividía con 28 cifras;
+  - la pirámide elegía nivel por muestras y fallaba con abscisas irregulares.
+- Documentación: `CIRCUITS_LAB.md` (cabecera y fila de CI-7), `CIRCUITS_LAB_README.md` (§2.81b y estado), nota en `GATE-CIRCUITS-LAB-CI7-CIERRE.md`, gate `GATE-CIRCUITS-LAB-CI7-15.md`.
+- Local: SUITE_PENDIENTE. Sin `slow`, sin `external`, sin CI, sin pantalla real.
+
 ## 2026-11-12 - Circuitos CI-6: alineación con la especificación (línea `Z` y `engcircuit/7.0`)
 
 - La línea de transmisión ideal pasa de `U` a **`Z`**, la letra que pide `CIRCUITS_LAB.md` §7. `U` deja de ser un tipo válido. Cambian:

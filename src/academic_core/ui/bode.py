@@ -13,7 +13,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, PlotWidget
@@ -33,6 +33,18 @@ class BodePlot(QWidget):
         self.etiqueta_banda.setWordWrap(True)
         self.etiqueta_banda.setAccessibleName("Banda de paso")
 
+        # CI-7 (reapertura, §8.9.1): MF/MG, GBW y referencia de −20 dB/déc.
+        self.es_lazo = QCheckBox("es ganancia de lazo T(jω) (MF/MG)")
+        self.es_lazo.setAccessibleName("Es ganancia de lazo")
+        self.es_lazo.setToolTip("MF y MG solo tienen sentido si la curva es la "
+                                "ganancia de lazo; márcalo si lo es")
+        self.es_lazo.toggled.connect(self._repinta)
+        self.etiqueta_marcas = QLabel("")
+        self.etiqueta_marcas.setWordWrap(True)
+        self.etiqueta_marcas.setAccessibleName("Marcas del Bode")
+        self.marcas = None
+        self._ultimo = None
+
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("Bode")
         self.pestanas.addTab(self.grafica, "Bode")
@@ -45,7 +57,13 @@ class BodePlot(QWidget):
         forma = QFormLayout()
         forma.setContentsMargins(0, 0, 0, 0)
         forma.addRow(self.etiqueta_banda)
+        forma.addRow(self.es_lazo)
+        forma.addRow(self.etiqueta_marcas)
         raiz.addLayout(forma)
+
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None:
+            self.fijar(*self._ultimo)
 
     def _al_cambiar_pestana(self, indice: int) -> None:
         """La pestaña de datos se reconstruye al entrar ✓."""
@@ -86,12 +104,28 @@ class BodePlot(QWidget):
                 curvas.append(Curva(nombre="asíntota", puntos=puntos_asintota,
                                     eje="izq", estilo="punteada",
                                     color=COLORES[3]))
+        from academic_core.domain.circuits.circuits.bode_marcas import (
+            marcas_bode,
+            texto_marcas,
+        )
+        self._ultimo = (bode, asintotas)
+        self.marcas = marcas_bode(bode, es_lazo=self.es_lazo.isChecked())
+        if self.marcas.referencia:
+            curvas.append(Curva(nombre="−20 dB/déc (GBW/f)",
+                                puntos=self.marcas.referencia, eje="izq",
+                                estilo="punteada", color=COLORES[2]))
         cursores = []
         for atributo, etiqueta in (("bandwidth_lo_hz", "paso"),
                                    ("bandwidth_hi_hz", "paso")):
             valor = getattr(bode, atributo, None)
             if valor is not None:
                 cursores.append(Cursor(Decimal(str(valor)), etiqueta))
+        for valor, etiqueta in ((self.marcas.f_3db, "−3 dB"),
+                                (self.marcas.f_unidad, "0 dB"),
+                                (self.marcas.f_180, "−180°")):
+            if valor is not None:
+                cursores.append(Cursor(valor, etiqueta))
+        self.etiqueta_marcas.setText(texto_marcas(self.marcas))
         self.grafica.fijar(ejes, tuple(curvas), tuple(cursores))
         self.etiqueta_banda.setText(self._texto_banda(bode))
         self.pestanas.setTabText(1, "Datos")

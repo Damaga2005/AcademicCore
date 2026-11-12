@@ -218,13 +218,42 @@ class SimulationPanel(QWidget):
         self._set_state(UiState.RUNNING, "EJECUTANDO…")
         circuit = self._chosen_circuit()  # read on the UI thread
         mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
+        realismo = (self.generador.rout(), self.multimetro.real.isChecked())
         worker = ServiceWorker(self._execute, kind,
-                               self.detail.toPlainText(), mine)
+                               self.detail.toPlainText(), mine, realismo)
         worker.signals.finished.connect(self._on_result)
         worker.signals.failed.connect(self._on_error)
         self.pool.start(worker)
 
-    def _execute(self, kind: str, params_text: str, mine=None):
+    def _corre_real(self, realismo, session_id, circuit, analysis, *, probes=(),
+                    instruments=(), measurements=(), stimuli=(), verify=False):
+        """CI-7 (§8.10): Rout del generador y carga del multímetro reales.
+
+        Con el multímetro real se corre dos veces (ideal y cargado) y se
+        devuelve la cargada con la comparación. El circuito cargado es una
+        copia con resistencias de más: el motor de siempre lo resuelve.
+        """
+        from academic_core.domain.circuits.lab import realismo as rl
+        rout, multimetro_real = realismo or (None, False)
+        if rout is not None:
+            fuente = next((c.ref for c in circuit.components
+                           if c.type.upper() == "V"), "")
+            if not fuente:
+                raise rl.RealismoError("Rout: el circuito no tiene fuente de tensión")
+            circuit, _carga = rl.con_rout(circuit, fuente, rout)
+        kwargs = dict(probes=probes, instruments=instruments,
+                      measurements=measurements, stimuli=stimuli, verify=verify)
+        if not multimetro_real:
+            return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
+        cargado, cargas = rl.carga_instrumentos(circuit, probes, instruments)
+        if not cargas:
+            return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
+        ideal = self.svc.run_analysis(session_id + "-ideal", circuit, analysis, **kwargs)
+        real = self.svc.run_analysis(session_id, cargado, analysis, **kwargs)
+        return real, tuple(rl.compara_lecturas(ideal.run.readings,
+                                               real.run.readings, cargas))
+
+    def _execute(self, kind: str, params_text: str, mine=None, realismo=None):
         import uuid
         from decimal import Decimal as _D
         if mine is not None:  # a circuit from the student's project
@@ -234,8 +263,10 @@ class SimulationPanel(QWidget):
                 if "=" in part and "t_stop" in part.split("=", 1)[0]:
                     t_stop = part.split("=", 1)[1].strip()
             plan = self.svc.plan_project(circuit, kind, node, source, t_stop)
-            return self.svc.run_analysis(f"sim-{uuid.uuid4().hex[:8]}", plan.pop("circuit"),
-                                         verify=True, **plan)
+            plan.pop("verify", None)
+            return self._corre_real(realismo, f"sim-{uuid.uuid4().hex[:8]}",
+                                    plan.pop("circuit"), plan.pop("analysis"),
+                                    verify=True, **plan)
         from academic_core.domain.circuits.lab.model import (
             AnalysisKind,
             AnalysisSpec,
@@ -263,10 +294,13 @@ class SimulationPanel(QWidget):
                 if "=" in part and "t_stop" in part.split("=", 1)[0]:
                     tstop = self.svc.decimal(part.split("=", 1)[1].strip())
             circuit = self.svc.demo_rc_step()
+            # dos canales (salida y entrada): el modo X-Y los necesita (§8.10)
             instruments = (meter, ("scope", InstrumentSpec(
-                InstrumentKind.OSCILLOSCOPE.value, channels=(ScopeChannel("vout"),),
+                InstrumentKind.OSCILLOSCOPE.value,
+                channels=(ScopeChannel("vout"), ScopeChannel("vin")),
                 window=(_D("0"), tstop))))
-            probes = (("vout", VoltageProbe("out", "0")),)
+            probes = (("vout", VoltageProbe("out", "0")),
+                      ("vin", VoltageProbe("in", "0")))
             measurements = (("vmax", MeasurementSpec(kind=MeasurementKind.MAX.value,
                                                      probe="vout")),)
             analysis = AnalysisSpec(
@@ -323,11 +357,12 @@ class SimulationPanel(QWidget):
             estimulo = self.generador.estimulo(fuente)
             if estimulo is not None:
                 estimulos = (estimulo,)
-        return self.svc.run_analysis(session_id, circuit, analysis, probes=probes,
-                                     instruments=instruments, measurements=measurements,
-                                     stimuli=estimulos, verify=True)
+        return self._corre_real(realismo, session_id, circuit, analysis, probes=probes,
+                                instruments=instruments, measurements=measurements,
+                                stimuli=estimulos, verify=True)
 
-    def _on_result(self, result) -> None:
+    def _on_result(self, salida) -> None:
+        result, comparacion = salida if isinstance(salida, tuple) else (salida, ())
         lines = [f"ejecución: {result.run.run_id}",
                  f"estado: {result.run.status} engine={result.run.engine_status}",
                  f"digest: {result.digest[:16]}",
@@ -339,6 +374,7 @@ class SimulationPanel(QWidget):
         self._pintar_bode(result)
         self._pintar_barrido(result)
         self.multimetro.fijar(getattr(result.run, "measurements", ()))
+        self.multimetro.fijar_carga(comparacion)
         self._pintar_nyquist(result)
         self._pintar_espectro(result)
         self._pintar_ojo(result)
@@ -386,17 +422,8 @@ class SimulationPanel(QWidget):
             datos = getattr(lectura, "data", None)
             if isinstance(datos, ScopeData) and datos.channels:
                 canal = datos.channels[0]
-                try:
-                    espectro = espectro_de_onda(canal.times, canal.coupled)
-                except EntradaInvalida as exc:
-                    # la onda no admite espectro (p. ej. paso no uniforme): se dice
-                    self.espectro.sin_espectro(str(exc))
-                    self.espectro.setVisible(True)
-                    return
-                except Exception:  # noqa: BLE001 — sin espectro se sigue
-                    self.espectro.setVisible(False)
-                    return
-                self.espectro.fijar(espectro)
+                # la ventana la elige el analizador; el espectro, el dominio
+                self.espectro.fijar_onda(canal.times, canal.coupled)
                 self.espectro.setVisible(True)
                 return
         self.espectro.setVisible(False)

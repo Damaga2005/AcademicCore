@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, PlotWidget
@@ -43,6 +43,18 @@ class ScopePlot(QWidget):
         self._forma = QFormLayout()
         self._forma.setContentsMargins(0, 0, 0, 0)
         self._forma.addRow(self.etiqueta_medidas)
+        # CI-7 (reapertura, §8.10): el modo X-Y (Lissajous) con dos canales.
+        self.modo_xy = QCheckBox("modo X-Y (canal 1 en X, canal 2 en Y)")
+        self.modo_xy.setAccessibleName("Modo X-Y")
+        self.modo_xy.setEnabled(False)
+        self.modo_xy.toggled.connect(self._repinta)
+        self.etiqueta_xy = QLabel("")
+        self.etiqueta_xy.setWordWrap(True)
+        self.etiqueta_xy.setAccessibleName("Lectura X-Y")
+        self._forma.addRow(self.modo_xy)
+        self._forma.addRow(self.etiqueta_xy)
+        self._ultimo = None
+        self.lissajous = None
 
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
@@ -56,13 +68,28 @@ class ScopePlot(QWidget):
             self.pestanas.removeTab(1)
             self.pestanas.insertTab(1, tabla, "Datos")
 
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None:
+            self.fijar(*self._ultimo)
+
     def fijar(self, scope, medidas: dict | None = None) -> None:
         """Pinta los canales de un ``ScopeData`` ✓ con su cursor de disparo ✓.
 
         ``medidas`` son las que da el dominio (``circuits.simulacion.mide`` ✓):
         aquí solo se muestran ✓.
         """
+        self._ultimo = (scope, medidas)
         canales = getattr(scope, "channels", ())
+        self.modo_xy.setEnabled(len(canales) >= 2)
+        if len(canales) < 2 and self.modo_xy.isChecked():
+            self.modo_xy.blockSignals(True)
+            self.modo_xy.setChecked(False)
+            self.modo_xy.blockSignals(False)
+        if self.modo_xy.isChecked():
+            self._fijar_xy(scope, medidas)
+            return
+        self.etiqueta_xy.setText("" if len(canales) >= 2
+                                 else "X-Y: hace falta un segundo canal")
         curvas = []
         for indice, canal in enumerate(canales):
             puntos = tuple((t, v) for t, v in zip(canal.times, canal.coupled))
@@ -81,6 +108,33 @@ class ScopePlot(QWidget):
         if disparo is not None:
             cursores.append(Cursor(Decimal(str(disparo)), "disparo"))
         self.grafica.fijar(ejes, tuple(curvas), tuple(cursores))
+        self.etiqueta_medidas.setText(self._texto_medidas(medidas))
+        self.pestanas.setTabText(1, "Datos")
+
+    def _fijar_xy(self, scope, medidas) -> None:
+        """Lissajous: los pares los forma el dominio (``simulacion.lissajous``)."""
+        from academic_core.domain.circuits.circuits.contrato import (
+            EntradaInvalida,
+        )
+        from academic_core.domain.circuits.circuits.simulacion import lissajous
+        try:
+            xy = lissajous(scope)
+        except EntradaInvalida as exc:
+            self.lissajous = None
+            self.grafica.fijar(Ejes(etiqueta_x="X", etiqueta_izq="Y"), ())
+            self.etiqueta_xy.setText(f"X-Y no disponible: {exc}")
+            return
+        self.lissajous = xy
+        ejes = Ejes(etiqueta_x=f"{xy.canal_x} ({xy.unidad_x})",
+                    etiqueta_izq=f"{xy.canal_y} ({xy.unidad_y})")
+        self.grafica.fijar(ejes, (Curva(nombre=f"{xy.canal_y} contra {xy.canal_x}",
+                                        puntos=xy.puntos, eje="izq",
+                                        estilo="continua", color=COLORES[0]),))
+        if xy.desfase_grados is None:
+            texto = f"X-Y: {xy.detalle}"
+        else:
+            texto = f"X-Y: |φ| ≈ {float(xy.desfase_grados):.4g}° ({xy.detalle})"
+        self.etiqueta_xy.setText(texto)
         self.etiqueta_medidas.setText(self._texto_medidas(medidas))
         self.pestanas.setTabText(1, "Datos")
 
