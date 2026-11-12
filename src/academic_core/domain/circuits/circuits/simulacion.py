@@ -629,6 +629,10 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         MCConfig, MCStatus, NormalDist, ObservableSpec, ParamAddress, UniformDist,
         run_monte_carlo_native,
     )
+    leyes = {d.get("tipo", "normal") for d in params["vars"].values()}
+    if params.get("lhs") or params.get("compara") or not leyes <= {"normal", "uniforme"} \
+            or any("tol" in d for d in params["vars"].values()):
+        return _mc_ampliado(circuito, params, traza)
 
     def ley(d):
         if d.get("tipo", "normal") == "uniforme":
@@ -693,6 +697,37 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         r1.digest, traza)
 
 
+def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.4 con las leyes nuevas, LOT/DEV, LHS y la tabla MC/WCA/GUM (`sim_mc`).
+
+    Segundo camino: la misma semilla da las mismas muestras y salidas
+    (reproducibilidad); la corrección la contrastan las pruebas con la teoría."""
+    from academic_core.domain.circuits.circuits import sim_mc
+    nudo = params.get("mira", ["out"])[0]
+    medida = sim_mc.medida_nudo(nudo)
+    n, semilla, lhs = int(params.get("n", 100)), int(params.get("semilla", 7)), \
+        bool(params.get("lhs"))
+    if params.get("compara"):
+        t = sim_mc.compara(circuito, params["vars"], medida, n, semilla, lhs)
+        med = {"tabla": t["tabla"], "gum_u": t["gum_u"], "wca": t["wca"],
+               "sensibilidades": t["sensibilidades"], "y_nominal": t["y_nominal"],
+               **{k: v for k, v in t["mc"].items() if k not in ("muestras",)}}
+        r1 = t["mc"]
+    else:
+        r1 = sim_mc.monte_carlo(circuito, params["vars"], medida, n, semilla, lhs,
+                                params.get("limites"))
+        med = {k: v for k, v in r1.items() if k != "muestras"}
+    r2 = sim_mc.plan(params["vars"], n, semilla, lhs)
+    if r2 != r1["muestras"]:
+        raise InvarianteRota("Monte Carlo no reproducible con la semilla")
+    traza.anade("SOLVE", "MC", f"{n} muestras ({r1['muestreo']}, semilla {semilla})",
+                despues=f"media {r1['media']}, σ {r1['sigma']}",
+                motivo="inversa de la distribución sobre uniformes sembradas")
+    return ResultadoSim("MC", [], "", "V", med,
+                        "reproducibilidad con semilla (la corrección: pruebas contra la teoría)",
+                        _digest(circuito.to_netlist(), "MC", str(params), r1["salidas"]), traza)
+
+
 def _exacto(circuito: Circuit, nudo: str) -> Decimal:
     """Tensión de `nudo` por la tubería sellada de CI-1 (fracciones exactas)."""
     from academic_core.domain.circuits.circuits.solver import resolver_dc
@@ -751,12 +786,73 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     traza.anade("VERIFY", "WORST", segundo, motivo="dos motores DC independientes")
     medidas = {"y_min": y_min, "y_max": y_max, "esquina_min": ext["min"]["arg_corner"],
                "esquina_max": ext["max"]["arg_corner"], "esquinas": len(res.corners)}
+    # §8.7.3: por sensibilidad con signo (la esquina se evalúa) y qué pieza domina
+    from academic_core.domain.circuits.circuits import sim_mc
+    nominales = {r: (lo + hi) / 2 for r, (lo, hi) in vars_.items()}
+    y0, S = sim_mc.sensibilidades(circuito, nominales, sim_mc.medida_nudo(nudo))
+    semi = {r: (hi - lo) / 2 for r, (lo, hi) in vars_.items()}
+    alto = {r: nominales[r] + (semi[r] if S[r] > 0 else -semi[r]) for r in vars_}
+    bajo = {r: nominales[r] - (semi[r] if S[r] > 0 else -semi[r]) for r in vars_}
+    contrib = {r: abs(S[r]) * semi[r] for r in vars_}
+    tot = sum(contrib.values()) or Decimal(1)
+    ys_ = (_exacto(_con_valores(circuito, bajo), nudo), _exacto(_con_valores(circuito, alto), nudo))
+    medidas["por_sensibilidad"] = {
+        "y_nominal": y0, "y_min": ys_[0], "y_max": ys_[1],
+        "coincide_con_esquinas": _cerca(ys_[0], y_min) and _cerca(ys_[1], y_max),
+        "domina": max(contrib, key=lambda r: contrib[r]),
+        "cuota": {r: contrib[r] / tot for r in vars_}}
     return ResultadoSim(
         "WORST", [], "", "V", medidas, segundo,
         _digest(circuito.to_netlist(), "WORST", params, y_min, y_max), traza)
 
 
+def _sens_ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    """§8.7.2 en alterna: ∂|H|/∂p, ∂φ/∂p y ∂dB/∂p (M4-AC del motor) contrastadas
+    con la diferencia central sobre `sim_ac.transferencia`."""
+    from academic_core.domain.circuits.circuits import sim_ac
+    from academic_core.domain.circuits.circuits.sim_parametrico import aplica
+    from academic_core.domain.circuits.mna.analysis import ParamAddress
+    from academic_core.domain.circuits.mna.sensitivity import (
+        ACSensitivityConfig, ObservableSpec as SObs, solve_ac_sensitivity,
+    )
+    refs = list(params["vars"])
+    nudo, f = params.get("mira", ["out"])[0], Decimal(str(params["f"]))
+    res = solve_ac_sensitivity(circuito, ACSensitivityConfig(
+        _f_hz(f), tuple(ParamAddress(r, "value") for r in refs),
+        (SObs("node_voltage", nudo),)))
+    if "COMPLETED" not in str(res.status):
+        raise InvarianteRota(f"sensibilidad AC: {res.status} {res.diagnostics}")
+    rec = res.observables[f"node_voltage:{nudo}"]
+    fuente, ent = params["fuente"], params["entrada"]
+    valores = {c.ref.upper(): c.value.to_base() for c in circuito.components
+               if c.value is not None}
+    v_in = valores[fuente.upper()]
+    medidas: dict = {"magnitud": rec["magnitude"]}
+    for r in refs:
+        it = rec["sensitivities"][f"{r.upper()}.value"]
+        p = valores[r.upper()]
+        h = abs(p) * Decimal("1e-6")
+
+        def mag(c):
+            return sim_ac.transferencia(c, fuente, ent, nudo, params.get("comun", "0"),
+                                        [f])[0][1].modulus() * v_in
+        dfd = (mag(aplica(circuito, r, p + h)) - mag(aplica(circuito, r, p - h))) / (2 * h)
+        d = it["d_magnitude"]
+        if d is None or abs(d - dfd) > max(abs(d), rec["magnitude"] / p) * Decimal("1e-6"):
+            raise InvarianteRota(f"sensibilidad AC a {r}: analítica {d}, diferencias {dfd}")
+        medidas[r] = {"d_magnitud": d, "d_fase_grados": it["d_phase_deg"], "d_db": it["d_db"],
+                      "relativa": d * p / rec["magnitude"] if rec["magnitude"] else None}
+    medidas["pareto"] = sorted(refs, key=lambda r: -abs(medidas[r]["d_magnitud"]
+                                                          * valores[r.upper()]))
+    traza.anade("VERIFY", "SENS", f"AC en {f} Hz: diferencia central de |V|",
+                motivo="otro camino: barrido de CA con el parámetro movido")
+    return ResultadoSim("SENS", [], "", "", medidas, "diferencias finitas sobre el barrido de CA",
+                        _digest(circuito.to_netlist(), "SENS-AC", str(params)), traza)
+
+
 def _sens(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
+    if "f" in params:
+        return _sens_ac(circuito, params, traza)
     from academic_core.domain.circuits.mna.analysis import ParamAddress
     from academic_core.domain.circuits.mna.sensitivity import (
         ObservableSpec as SObs, SensitivityConfig, solve_dc_sensitivity,
