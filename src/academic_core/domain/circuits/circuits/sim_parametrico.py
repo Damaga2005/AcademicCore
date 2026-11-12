@@ -13,8 +13,15 @@ optimizador, barridos anidados, temperatura y curvas derivadas.
   automática (`R1 = 1000, C1 = 1E-6`) y su propio segundo camino (el del
   análisis). Un parámetro es `REF` (su valor), `REF.campo` (un campo del
   registro cerrado del motor, p. ej. `M1.Kp`, `Q1.Bf`) o `TEMP`.
-* **Temperatura** (`TEMP`, en °C): `Vt = k·T/q` en cada diodo y BJT. No se
-  modela la variación de `Is`, `β` ni de las resistencias con T (se dice).
+* **Temperatura** (`TEMP`, en °C): `Vt = k·T/q` en cada diodo y BJT. Con un
+  **modelo térmico** (`modelo_t`, 2026-11-12; opcional, para no cambiar lo de
+  antes) también, como SPICE, con los valores de las piezas a `tnom`:
+  diodo `Is(T) = Is·(T/Tnom)^(XTI/n)·exp((T/Tnom − 1)·EG/(n·Vt(T)))`; BJT
+  `Is(T) = Is·(T/Tnom)^XTI·exp((T/Tnom − 1)·EG/Vt(T))` y
+  `Bf(T) = Bf·(T/Tnom)^XTB`; resistencia `R(T) = R·(1 + TC1·ΔT + TC2·ΔT²)`.
+  Por defecto `tnom = 27 °C`, `xti = 3`, `eg = 1.11 eV` (Si), `xtb = 0`; los
+  TC por resistencia (`tc: {"R1": (tc1, tc2)}`). No se modelan `Br`, la
+  variación de `EG` con T ni la de los MOSFET/JFET (se rehúsan si se piden).
 * **Búsqueda de objetivo** (`busca_objetivo`): «¿qué R1 da 20 dB?» por
   regula falsi con la modificación de Illinois dentro de un intervalo con
   cambio de signo (si no lo hay, se rehúsa: no se adivina) y tolerancia
@@ -41,8 +48,11 @@ from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 
 MAX_PARAMETROS = 3
 MAX_COMBINACIONES = 2000
-#: k/q (V/K), CODATA 2018 (k = 1,380649e-23 J/K y q = 1,602176634e-19 C exactos)
-K_SOBRE_Q = Decimal("1.380649E-23") / Decimal("1.602176634E-19")
+#: k/q (V/K), CODATA 2018 (k = 1,380649e-23 J/K y q = 1,602176634e-19 C exactos).
+#: 2026-11-12: a 50 cifras; antes se dividía con el contexto por defecto (28) al
+#: importar y Vt(T) quedaba en 28 cifras aunque el resto fuera a 50.
+K_SOBRE_Q = __import__("decimal").Context(prec=50).divide(Decimal("1.380649E-23"),
+                                                          Decimal("1.602176634E-19"))
 CERO_ABSOLUTO = Decimal("273.15")
 
 
@@ -93,8 +103,34 @@ def valores(spec) -> list:
 
 # --------------------------------------------------------- aplicar uno ----
 
-def aplica(circuito: Circuit, parametro: str, valor: Decimal) -> Circuit:
-    """Copia con `parametro` (`REF`, `REF.campo` o `TEMP`) a `valor` (unidades base)."""
+#: modelo térmico por defecto (SPICE): °C, adimensional, eV, adimensional
+MODELO_T = {"tnom": Decimal(27), "xti": Decimal(3), "eg": Decimal("1.11"), "xtb": Decimal(0)}
+_CLAVES_T = frozenset(MODELO_T) | {"tc"}
+
+
+def _modelo_t(m: dict | None) -> dict | None:
+    if m is None:
+        return None
+    sobra = set(m) - _CLAVES_T
+    if sobra:
+        raise EntradaInvalida(f"modelo_t: claves desconocidas {sorted(sobra)} "
+                              f"(son {sorted(_CLAVES_T)})")
+    out = {k: Decimal(str(m.get(k, v))) for k, v in MODELO_T.items()}
+    if out["tnom"] + CERO_ABSOLUTO <= 0 or out["eg"] <= 0:
+        raise EntradaInvalida("modelo_t: tnom por encima del cero absoluto y eg > 0")
+    out["tc"] = {str(r).upper(): tuple(Decimal(str(x)) for x in v)
+                 for r, v in (m.get("tc") or {}).items()}
+    if any(len(v) != 2 for v in out["tc"].values()):
+        raise EntradaInvalida("modelo_t.tc: (tc1, tc2) por resistencia")
+    return out
+
+
+def aplica(circuito: Circuit, parametro: str, valor: Decimal,
+           modelo_t: dict | None = None) -> Circuit:
+    """Copia con `parametro` (`REF`, `REF.campo` o `TEMP`) a `valor` (unidades base).
+
+    Con `TEMP`, `modelo_t` (ver el docstring del módulo) añade Is(T), Bf(T) y
+    R(T); sin él, solo `Vt` (como antes)."""
     from academic_core.domain.circuits.mna.analysis import ParamAddress, substitute
     from academic_core.domain.circuits.units import Quantity, parse_unit
     valor = Decimal(valor)
@@ -102,18 +138,58 @@ def aplica(circuito: Circuit, parametro: str, valor: Decimal) -> Circuit:
         t_k = valor + CERO_ABSOLUTO
         if t_k <= 0:
             raise EntradaInvalida("TEMP por debajo del cero absoluto")
-        vt = K_SOBRE_Q * t_k
+        vt = __import__("decimal").Context(prec=50).multiply(K_SOBRE_Q, t_k)  # no a 28
+        mt = _modelo_t(modelo_t)
+        if mt is not None:
+            refs = {c.ref.upper(): c.type.upper() for c in circuito.components}
+            malas = [r for r in mt["tc"] if refs.get(r) != "R"]
+            if malas:
+                raise EntradaInvalida(f"modelo_t.tc de piezas que no son R: {malas}")
+            if any(t in ("M", "J") for t in refs.values()):
+                raise EntradaInvalida("modelo_t: la variación térmica de MOSFET/JFET "
+                                      "no está modelada")
         out = Circuit(f"{circuito.name}@T={valor}")
         for c in circuito.components:
-            if c.type.upper() in ("D", "Q") and "Vt" in (c.parameters or {}):
-                out.add(Component(c.ref, c.type, c.value, dict(c.pins),
-                                  {**c.parameters, "Vt": Quantity(vt, parse_unit("V"))},
+            t = c.type.upper()
+            if t in ("D", "Q") and "Vt" in (c.parameters or {}):
+                params = {**c.parameters, "Vt": Quantity(vt, parse_unit("V"))}
+                if mt is not None:
+                    params.update(_termico(c, mt, t_k, vt))
+                out.add(Component(c.ref, c.type, c.value, dict(c.pins), params,
+                                  dict(c.metadata or {})))
+            elif t == "R" and mt is not None and c.ref.upper() in mt["tc"]:
+                tc1, tc2 = mt["tc"][c.ref.upper()]
+                dt = valor - mt["tnom"]
+                f = 1 + tc1 * dt + tc2 * dt * dt
+                if f <= 0:
+                    raise EntradaInvalida(f"{c.ref}: R(T) ≤ 0 a {valor} °C con esos TC")
+                out.add(Component(c.ref, c.type, Quantity(c.value.value * f, c.value.unit),
+                                  dict(c.pins), dict(c.parameters or {}),
                                   dict(c.metadata or {})))
             else:
                 out.add(c)
         return out
     ref, _, campo = parametro.partition(".")
     return substitute(circuito, {ParamAddress(ref, campo or "value"): valor}, dynamic=True)
+
+
+def _termico(c, mt: dict, t_k: Decimal, vt: Decimal) -> dict:
+    """Is(T) (y Bf(T) en el BJT) de SPICE, con los valores de la pieza a tnom."""
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.units import Quantity
+    ctx = make_context()
+    razon = ctx.divide(t_k, mt["tnom"] + CERO_ABSOLUTO)
+    p = c.parameters
+    is0 = p["Is"]
+    n = p["n"].to_base() if c.type.upper() == "D" else Decimal(1)
+    expo = ctx.divide(mt["xti"], n)
+    arg = ctx.divide(ctx.multiply(ctx.subtract(razon, 1), mt["eg"]), ctx.multiply(n, vt))
+    fac = ctx.multiply(ctx.power(razon, expo), ctx.exp(arg))
+    out = {"Is": Quantity(ctx.multiply(is0.value, fac), is0.unit)}
+    if c.type.upper() == "Q" and mt["xtb"] != 0:
+        bf = p["Bf"]
+        out["Bf"] = Quantity(ctx.multiply(bf.value, ctx.power(razon, mt["xtb"])), bf.unit)
+    return out
 
 
 def _leyenda(asig: dict) -> str:
@@ -145,8 +221,8 @@ def familia(circuito: Circuit, analisis, pasos: list, combinacion: str = "produc
         punto("PARAM: combinación", i, len(combos))
         c = circuito
         asig = dict(zip(nombres, combo))
-        for nom, v in asig.items():
-            c = aplica(c, nom, v)
+        for (nom, v), paso in zip(asig.items(), pasos):
+            c = aplica(c, nom, v, paso.get("modelo_t"))
         out.append((_leyenda(asig), asig, corre(c, analisis)))
     return out
 

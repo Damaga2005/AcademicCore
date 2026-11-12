@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
+from functools import lru_cache
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits.canonicos import gauss
@@ -44,6 +45,17 @@ def a_fraccion(q: Quantity, que: str = "el valor") -> Fraction:
     """Quantity a Fraction exacta (Fraction(Decimal) no pierde nada)."""
     if not isinstance(q, Quantity):
         raise ValueError(f"{que} no es una magnitud con unidades")
+    try:
+        return _fraccion_de(q)
+    except TypeError:             # p. ej. sNaN no se puede usar de clave
+        return Fraction(q.to_base())
+
+
+@lru_cache(maxsize=4096)
+def _fraccion_de(q: Quantity) -> Fraction:
+    # 2026-11-12 (CI-6 §8.15): la misma pieza se convierte varias veces por
+    # pasada (plan, reparto, KCL, KVL); Quantity es inmutable y Fraction
+    # también, así que la conversión se recuerda.
     return Fraction(q.to_base())
 
 

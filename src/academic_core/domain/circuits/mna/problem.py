@@ -403,8 +403,11 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
 
     size = (n_nodes + len(vsource_refs) + len(tx_leg_refs)
             + len(l_aux_refs))
-    matrix = [[Fraction(0) for _ in range(size)] for _ in range(size)]
-    rhs = [Fraction(0) for _ in range(size)]
+    # Fraction is immutable and every stamp rebinds (`+=`), so one shared zero
+    # is safe; building 10⁴ distinct zeros cost ~4 ms on 100 nodes (§8.15).
+    _zero = Fraction(0)
+    matrix = [[_zero] * size for _ in range(size)]
+    rhs = [_zero] * size
 
     def idx(net: str) -> int | None:
         return node_index.get(net)

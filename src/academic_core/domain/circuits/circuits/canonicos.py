@@ -51,24 +51,62 @@ from academic_core.domain.circuits.circuits.contrato import con_precision
 
 
 def gauss(A: list[list[Fraction]], b: list[Fraction]) -> list[Fraction]:
-    """Eliminación de Gauss con pivoteo parcial sobre `Fraction`."""
+    """Eliminación de Gauss con pivoteo parcial sobre `Fraction`.
+
+    2026-11-12 (CI-6 §8.15): disperso. Las filas se guardan como diccionarios
+    de sus no nulos y en cada paso se elimina la columna con **menos filas
+    vivas** (empate: la de menor índice), con el pivote de **mayor módulo**
+    en ella (empate: la fila de menor índice). Antes, columnas en orden y
+    O(n³) también sobre los ceros: 100 ms en una escalera de 100 nudos, cuyos
+    nombres en orden lexicográfico (n0, n1, n10, n100…) además rellenaban la
+    matriz. Con fracciones exactas el orden no cambia la solución. Un sistema
+    sin solución única da `ZeroDivisionError`, como antes. Es una
+    implementación propia, distinta de `mna.linear.solve_exact` (otro criterio
+    de fila y otro código), para que siga siendo referencia.
+    """
     n = len(b)
-    M = [fila[:] + [b[i]] for i, fila in enumerate(A)]
-    for col in range(n):
-        pivote = max(range(col, n), key=lambda r: abs(M[r][col]))
-        if M[pivote][col] == 0:
+    filas = [{j: v for j, v in enumerate(fila) if v} for fila in A]
+    rhs = list(b)
+    con: list[set] = [set() for _ in range(n)]      # columna -> filas vivas
+    for i, f in enumerate(filas):
+        for j in f:
+            con[j].add(i)
+    libres = set(range(n))
+    orden: list[tuple[int, int]] = []               # (columna, fila pivote)
+    for _ in range(n):
+        col = min(libres, key=lambda c: (len(con[c]), c))
+        cand = con[col]
+        if not cand:
             raise ZeroDivisionError(
                 f"el sistema no tiene solución única: la columna {col} se anula")
-        M[col], M[pivote] = M[pivote], M[col]
-        for fila in range(col + 1, n):
-            factor = M[fila][col] / M[col][col]
-            if factor:
-                for j in range(col, n + 1):
-                    M[fila][j] -= factor * M[col][j]
+        libres.discard(col)
+        piv = max(sorted(cand), key=lambda r: abs(filas[r][col]))
+        fp = filas[piv]
+        for j in fp:
+            con[j].discard(piv)
+        vp = fp[col]
+        for r in list(cand):
+            fr = filas[r]
+            factor = fr[col] / vp
+            for j, v in fp.items():
+                nuevo = fr.get(j, 0) - factor * v
+                if nuevo:
+                    if j not in fr:
+                        con[j].add(r)
+                    fr[j] = nuevo
+                else:
+                    fr.pop(j, None)
+                    con[j].discard(r)
+            rhs[r] -= factor * rhs[piv]
+        orden.append((col, piv))
     x = [Fraction(0)] * n
-    for col in reversed(range(n)):
-        acc = M[col][n] - sum(M[col][j] * x[j] for j in range(col + 1, n))
-        x[col] = acc / M[col][col]
+    for col, piv in reversed(orden):
+        f = filas[piv]
+        acc = rhs[piv]
+        for j, v in f.items():
+            if j != col:
+                acc -= v * x[j]
+        x[col] = acc / f[col]
     return x
 
 

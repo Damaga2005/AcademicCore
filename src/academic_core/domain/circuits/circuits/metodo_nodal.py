@@ -103,6 +103,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         b[idx[nudo]] = valor
         usadas[idx[nudo]] = True
     aplazadas = []
+    por_red = _por_red(circuito)
     for g, miembros in sorted(grupos.items()):
         # solo las fuentes con los dos extremos libres: un extremo ya fijado por otra
         # fuente (cadena masa → V → nudo → V → …) no está en `padre`
@@ -111,7 +112,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         # KCL combinada en el primer miembro (las V interiores se cancelan;
         # las fijas no entran: su corriente sale a posteriori por KCL)
         terminos, rhs, texto = _kcl_grupo(
-            circuito, comps, miembros, nodos, idx, ref, set(fijos))
+            circuito, comps, miembros, nodos, idx, ref, set(fijos), por_red)
         primero = miembros[0]
         for j, v in terminos.items():
             a[idx[primero]][j] += v
@@ -157,8 +158,29 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                       metodo=metodo)
 
 
+def _por_red(circuito: Circuit) -> dict:
+    """Red -> sus componentes (R, I, V), en el orden del circuito y sin repetir.
+
+    2026-11-12 (CI-6 §8.15): `_kcl_grupo` recorría todos los componentes por
+    cada nudo (O(nudos·componentes)); con este índice recorre solo los suyos,
+    en el mismo orden, así que la ecuación y su texto no cambian."""
+    out: dict[str, list] = {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "R":
+            redes = (c.pins["1"], c.pins["2"])
+        elif t in ("I", "V"):
+            redes = (c.pins["+"], c.pins["-"])
+        else:
+            continue
+        for red in dict.fromkeys(redes):
+            out.setdefault(red, []).append(c)
+    return out
+
+
 def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
-               nodos: list, idx: dict, ref: str, fijos: set):
+               nodos: list, idx: dict, ref: str, fijos: set,
+               por_red: dict | None = None):
     """Suma de KCL (corrientes que SALEN) de los miembros libres.
 
     Las V interiores se cancelan (no aportan). No puede haber V con un
@@ -169,8 +191,10 @@ def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
     coef: dict[int, Fraction] = {}
     rhs = Fraction(0)
     partes = []
+    if por_red is None:
+        por_red = _por_red(circuito)
     for nudo in sorted(miembros):
-        for c in circuito.components:
+        for c in por_red.get(nudo, ()):
             t = c.type.upper()
             if t == "R":
                 redes = [c.pins["1"], c.pins["2"]]

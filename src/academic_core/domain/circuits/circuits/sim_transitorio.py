@@ -48,7 +48,66 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.circuits.pasos import Traza
 
+from academic_core.errors import AcademicCoreError
+
 METODOS = ("BE", "TR", "BDF2")
+
+
+class SimulacionPasoMinimo(AcademicCoreError):
+    """§8.14 «paso mínimo alcanzado» (`AC-SIM-005`): el paso adaptativo bajó
+    del mínimo sin cumplir la tolerancia (discontinuidades, interruptores con
+    Ron = 0). `arreglos`: Gear (BDF2), BE o un paso máximo menor."""
+
+    code = "AC-SIM-005"
+    category = "simulation"
+
+    def __init__(self, message: str = "", *, arreglos=()):
+        super().__init__(message)
+        self.arreglos = tuple(arreglos)
+
+
+class SimulacionOscilacion(AcademicCoreError):
+    """§8.14 «oscilación numérica» (`AC-SIM-006`): el trapecio oscila punto a
+    punto (no es L-estable: con constantes de tiempo ≪ h o eventos duros sus
+    modos rápidos alternan de signo) y el segundo camino no lo confirma.
+    `arreglos`: BE o Gear (BDF2), o un paso menor. Si el segundo camino sí
+    pasa, la misma detección se da como aviso en `medidas["avisos"]`."""
+
+    code = "AC-SIM-006"
+    category = "simulation"
+
+    def __init__(self, message: str = "", *, arreglos=()):
+        super().__init__(message)
+        self.arreglos = tuple(arreglos)
+
+
+#: alternancias seguidas de la diferencia entre muestras que se toman por oscilación
+RACHA_OSCILACION = 8
+
+
+def oscilacion_numerica(ys: list, h_rel: Decimal = Decimal("1e-6")) -> int:
+    """Racha más larga de diferencias `y[k+1] − y[k]` que **alternan de signo**
+    con módulo > `h_rel·máx(1, pico)` (el zigzag punto a punto del trapecio).
+    Es una heurística: una señal real cerca de Nyquist (f ≈ 1/(2h)) también
+    zigzaguea, y eso es igualmente un paso que no resuelve la señal."""
+    if len(ys) < 3:
+        return 0
+    pico = max(Decimal(1), max(abs(y) for y in ys))
+    umbral = h_rel * pico
+    racha = mejor = 0
+    previa = None
+    for a, b in zip(ys, ys[1:]):
+        d = b - a
+        if abs(d) <= umbral:
+            racha, previa = 0, None
+            continue
+        if previa is not None and (d > 0) != (previa > 0):
+            racha += 1
+            mejor = max(mejor, racha)
+        else:
+            racha = 0
+        previa = d
+    return mejor
 INICIOS = ("reposo", "op")
 #: tolerancia relativa y absoluta (×máx(1, pico)) del segundo camino
 REL_SEGUNDO = Decimal("1e-3")
@@ -75,10 +134,16 @@ def quiebros(circuito: Circuit, tstop: Decimal) -> list:
     for ref, spec in _ondas(circuito).items():
         if spec["type"] in ("step", "pwl", "exp", "pulse"):
             out.update(quiebres(spec, Decimal(0), tstop, ref))
+        elif spec["type"] == "noise":
+            # cada muestra es un quiebro: entre dos la onda es afín
+            nt = spec["nt"]
+            out.update(nt * k for k in range(1, int(tstop / nt) + 1) if nt * k < tstop)
+        elif spec["type"] == "dsine" and 0 < spec["td"] < tstop:
+            out.add(spec["td"])           # constante antes de td, seno después
     return sorted(out)
 
 
-_AFINES = ("step", "pulse", "pwl")
+_AFINES = ("step", "pulse", "pwl", "noise")
 
 
 def _fuentes_del_trozo(circuito: Circuit, a: Decimal, b: Decimal) -> Circuit:
@@ -160,10 +225,11 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             h: Decimal | None = None, adaptativo: bool = False,
             reltol: Decimal = Decimal("1e-3"), abstol: Decimal = Decimal("1e-12"),
             inicio: str = "reposo", ic: dict | None = None,
-            checkpoints: int = 10) -> dict:
+            checkpoints: int = 10, motor: str = "exacto") -> dict:
     """Integra por trozos. Devuelve tiempos, trayectorias de nudos, corrientes
     de L, los límites de trozo y el estado al inicio de cada paso (para los
-    cruces)."""
+    cruces). `motor`: "exacto" (`mna.transient`, Decimal de 50 cifras) o
+    "rapido" (`mna.rapido`, coma flotante; solo BE/TR de paso fijo)."""
     from academic_core.domain.circuits.mna.transient import (
         TransientStatus, solve_transient,
     )
@@ -174,6 +240,10 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         raise EntradaInvalida(f"inicio {inicio!r}; son {', '.join(INICIOS)} (o ic)")
     if tstop <= 0:
         raise EntradaInvalida("tstop debe ser > 0")
+    if motor not in ("exacto", "rapido"):
+        raise EntradaInvalida(f"motor {motor!r}: exacto o rapido")
+    if motor == "rapido" and (adaptativo or metodo not in ("BE", "TR")):
+        raise EntradaInvalida("el motor rápido integra BE o TR de paso fijo")
     h = tstop / 400 if h is None else h
     if h <= 0:
         raise EntradaInvalida("h debe ser > 0")
@@ -197,9 +267,19 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
     from academic_core.domain.circuits.circuits.sim_control import punto
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
         punto("TRAN: trozo", k, len(limites) - 1)
-        tramo = _con_ic(_fuentes_del_trozo(circuito, a, b), ics, f"{circuito.name}@{a}")
-        res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
-                                             abstol, a))
+        if motor == "rapido":
+            res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
+        else:
+            tramo = _con_ic(_fuentes_del_trozo(circuito, a, b), ics, f"{circuito.name}@{a}")
+            res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
+                                                 abstol, a))
+        if res.status == TransientStatus.TIMESTEP_TOO_SMALL:
+            raise SimulacionPasoMinimo(
+                f"transitorio {metodo} en el trozo [{a}, {b}] s: el paso adaptativo "
+                f"llegó al mínimo sin cumplir la tolerancia "
+                f"({'; '.join(res.diagnostics[-2:])}). Qué hacer: Ron/Roff finitos en "
+                "los interruptores, un paso máximo (h) menor, o Gear (BDF2)/BE (§8.14)",
+                arreglos=[{"metodo": "BDF2"}, {"metodo": "BE"}, {"h": str(h / 10)}])
         if res.status != TransientStatus.COMPLETED:
             raise InvarianteRota(
                 f"transitorio {metodo} en el trozo [{a}, {b}] s: {res.status.value} "
@@ -210,9 +290,87 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             nudos.setdefault(net, []).extend(tray[salta:])
         for ref, tray in res.inductor_currents.items():
             corrientes.setdefault(ref, []).extend(tray[salta:])
-        ics = _estado_final(circuito, res)
+        ics = res.estado_final if motor == "rapido" else _estado_final(circuito, res)
+    if motor == "rapido":
+        nudos, corrientes = _Perezoso(nudos), _Perezoso(corrientes)
     return {"tiempos": tiempos, "nudos": nudos, "corrientes": corrientes,
-            "limites": limites, "metodo": metodo, "h": h, "adaptativo": adaptativo}
+            "limites": limites, "metodo": metodo, "h": h, "adaptativo": adaptativo,
+            "motor": motor}
+
+
+#: un resto final de a lo sumo esta fracción del paso se absorbe (como `mna.transient`)
+_SLIVER = Decimal("1e-12")
+
+
+def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal,
+                  b: Decimal):
+    """Un trozo con `mna.rapido`, devuelto con la forma del resultado de
+    `solve_transient` que usa `integra` (tiempos relativos al trozo, Decimal).
+
+    Mismo estado inicial que el motor exacto (C con tensión dada = fuente de
+    tensión, sin ella abierto; L con corriente dada = fuente de corriente,
+    sin ella en corto). Paso fijo `min(h, b − a)`; si el trozo no es múltiplo,
+    un último paso con el resto (si el resto es ≤ 10⁻¹²·h, el motor exacto lo
+    absorbe alargando el último paso y aquí se desprecia: el instante final se
+    etiqueta `b`)."""
+    from types import SimpleNamespace
+
+    from academic_core.domain.circuits.mna import rapido as R
+    from academic_core.domain.circuits.mna.transient import TransientStatus
+    sis = R.ensambla(tramo)
+    tipos = {c.ref.upper(): c.type.upper() for c in tramo.components}
+    vc = {r: v for r, v in ics.items() if tipos.get(r) == "C"}
+    il = {r: v for r, v in ics.items() if tipos.get(r) == "L"}
+    try:
+        inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a))
+        dur = b - a
+        hh = min(h, dur)
+        n = int(dur // hh)
+        resto = dur - n * hh
+        h_final = float(resto) if resto > hh * _SLIVER else None
+        tr = R.transitorio(sis, float(hh), n, metodo, inicio, float(a), h_final)
+    except R.SingularRapido as exc:
+        raise InvarianteRota(f"transitorio rápido en [{a}, {b}] s: {exc}") from None
+    tiempos = [hh * k for k in range(n + 1)] + ([dur] if h_final is not None else [])
+    tiempos[-1] = dur
+    # trayectorias en float: `integra` las envuelve en `_Perezoso` (Decimal al leer)
+    nudos = {net: tr.nudo(net) for net in tramo.nets}
+    corrientes = {ref.upper(): tr.corriente_l(ref) for ref, _k, _l in sis.bobs}
+    x = tr.estados[-1]
+    final = {}
+    for ref, i1, i2, _c in sis.caps:
+        final[ref.upper()] = Decimal(repr((x[i1] if i1 is not None else 0.0)
+                                          - (x[i2] if i2 is not None else 0.0)))
+    for ref, k, _l in sis.bobs:
+        final[ref.upper()] = Decimal(repr(x[k]))
+    return SimpleNamespace(status=TransientStatus.COMPLETED, times=tiempos,
+                           node_trajectories=nudos, inductor_currents=corrientes,
+                           diagnostics=(), estado_final=final)
+
+
+class _Perezoso(dict):
+    """Trayectorias del motor rápido: listas de float que pasan a Decimal
+    (`Decimal(repr(x))`, exacto respecto al float) la primera vez que se
+    leen. Convertir los 50 nudos de 10⁴ pasos costaba más que integrarlos."""
+
+    def _dec(self, k):
+        v = dict.__getitem__(self, k)
+        if v and not isinstance(v[0], Decimal):
+            v = [Decimal(repr(x)) for x in v]
+            dict.__setitem__(self, k, v)
+        return v
+
+    def __getitem__(self, k):
+        return self._dec(k)
+
+    def get(self, k, default=None):
+        return self._dec(k) if k in self else default
+
+    def items(self):
+        return [(k, self._dec(k)) for k in self.keys()]
+
+    def values(self):
+        return [self._dec(k) for k in self.keys()]
 
 
 def compara(r1: dict, r2: dict, nudo: str) -> Decimal:
@@ -276,6 +434,10 @@ def localiza_cruce(circuito: Circuit, r: dict, nudo: str, nivel: Decimal,
         def v(tau):
             if tau == 0:
                 return ys[i - 1]
+            if r.get("motor") == "rapido":
+                res = _tramo_rapido(_fuentes_del_trozo(circuito, lim[k], lim[k + 1]), est,
+                                    r["metodo"], tau, ts[i - 1], ts[i - 1] + tau)
+                return Decimal(repr(res.node_trajectories[nudo][-1]))
             res = solve_transient(tramo, _config(r["metodo"], tau, tau, False,
                                                  Decimal("1e-3"), Decimal("1e-12"),
                                                  ts[i - 1]))
@@ -326,8 +488,11 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
         traza.anade("ASSUME", "TRAN", "condición inicial: punto de trabajo previo",
                     motivo="C abiertos y L en corto en t = 0⁻ (§8.5 a)"
                     + (f"; ic pedidas en {sorted(ic)} (UIC)" if ic else ""))
+    motor, motivo = elige_motor(circuito, params.get("motor", "auto"),
+                                rapido_posible=not adapt and metodo in ("BE", "TR"))
+    traza.anade("ASSUME", "TRAN", f"motor {motor}", motivo=motivo)
     kw = dict(tstop=tstop, metodo=metodo, adaptativo=adapt, inicio=inicio, ic=ic,
-              reltol=reltol, abstol=abstol)
+              reltol=reltol, abstol=abstol, motor=motor)
     r1 = integra(circuito, h=h, **kw)
     if nudo not in r1["nudos"]:
         raise EntradaInvalida(f"sin trayectoria de {nudo}")
@@ -344,13 +509,30 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
         r2 = integra(circuito, h=r1["h"] / 2, **kw)
         segundo = f"{metodo} contra {metodo}/2" if metodo != "TR" else "TR contra TR/2"
     peor = compara(r1, r2, nudo)
+    racha = oscilacion_numerica(r1["nudos"][nudo]) if metodo == "TR" else 0
+    arreglo_osc = [{"metodo": "BE"}, {"metodo": "BDF2"}, {"h": str(r1["h"] / 10)}]
     if peor > 1:
+        if racha >= RACHA_OSCILACION:
+            raise SimulacionOscilacion(
+                f"oscilación numérica del trapecio en {nudo}: {racha} alternancias "
+                f"seguidas y {segundo} difieren {peor:.3g} veces la tolerancia. Qué "
+                "hacer: Euler hacia atrás (BE) o Gear (BDF2), o un paso menor (§8.14)",
+                arreglos=arreglo_osc)
         raise InvarianteRota(f"{segundo}: difieren {peor} veces la tolerancia "
                              f"(10⁻³ relativo + 10⁻⁶·máx(1, pico))")
     traza.anade("VERIFY", "TRAN", segundo,
                 despues=f"peor diferencia = {peor:.3g} × tolerancia",
                 motivo="el refinamiento confirma la convergencia")
-    extra = {"quiebros": q, "trozos": len(r1["limites"]) - 1}
+    extra = {"quiebros": q, "trozos": len(r1["limites"]) - 1, "motor": motor}
+    if racha >= RACHA_OSCILACION:
+        extra["avisos"] = [{"codigo": "AC-SIM-006", "racha": racha,
+                            "mensaje": f"el trapecio zigzaguea en {nudo} ({racha} "
+                                       "alternancias seguidas) aunque TR/2 coincide: "
+                                       "revisar con BE o Gear",
+                            "arreglos": arreglo_osc}]
+        traza.anade("VERIFY", "TRAN", "aviso AC-SIM-006: oscilación numérica",
+                    despues=f"{racha} alternancias seguidas",
+                    motivo="el trapecio no amortigua los modos rápidos (§8.14)")
     for k, cr in enumerate(params.get("cruces", ())):
         nivel = Decimal(str(cr["nivel"]))
         ins = localiza_cruce(circuito, r1, cr.get("nodo", nudo), nivel,
@@ -361,5 +543,83 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
     return r1["tiempos"], r1["nudos"][nudo], extra, segundo, r1
 
 
+#: tope de filas de una excitación CSV
+MAX_FILAS_CSV = 100_000
+
+
+def onda_csv(texto: str, magnitud: str = "V", max_filas: int = MAX_FILAS_CSV) -> dict:
+    """§8.5 «CSV»: una excitación leída de un texto `t, valor` como onda PWL.
+
+    Filas `t,v` (coma), `t;v` (punto y coma, admite coma decimal) o separadas
+    por espacios/tabuladores; se saltan las vacías y las que empiezan por `#`;
+    la primera fila puede ser una cabecera (si no son números). Tiempos en
+    segundos, ≥ 0 y estrictamente crecientes; valores en V o A (`magnitud`).
+    Se rehúsa (con la fila) lo que no cumpla: nunca se reordena ni se rellena.
+    Devuelve `{"type": "pwl", "points": ...}` para el parámetro `wave`."""
+    from decimal import InvalidOperation
+
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if magnitud not in ("V", "A"):
+        raise EntradaInvalida("CSV: magnitud V o A")
+    unidad = parse_unit(magnitud)
+    filas = [(i + 1, ln.strip()) for i, ln in enumerate(str(texto).splitlines())]
+    filas = [(n, ln) for n, ln in filas if ln and not ln.startswith("#")]
+    if not filas:
+        raise EntradaInvalida("CSV vacío")
+    sep = ";" if ";" in filas[0][1] else ("," if "," in filas[0][1] else None)
+    puntos, previo = [], None
+    for k, (n, ln) in enumerate(filas):
+        campos = [c.strip() for c in (ln.split(sep) if sep else ln.split())]
+        if sep == ";":
+            campos = [c.replace(",", ".") for c in campos]
+        try:
+            if len(campos) != 2:
+                raise InvalidOperation
+            t, v = Decimal(campos[0]), Decimal(campos[1])
+            if not (t.is_finite() and v.is_finite()):
+                raise InvalidOperation
+        except InvalidOperation:
+            if k == 0:
+                continue                      # cabecera
+            raise EntradaInvalida(f"CSV fila {n}: se esperaba «t{sep or ' '}valor» "
+                                  f"numérico, hay {ln!r}") from None
+        if t < 0 or (previo is not None and t <= previo):
+            raise EntradaInvalida(f"CSV fila {n}: el tiempo {t} no es ≥ 0 y creciente")
+        puntos.append((t, Quantity(v, unidad)))
+        previo = t
+        if len(puntos) > max_filas:
+            raise EntradaInvalida(f"CSV: más de {max_filas} filas")
+    if not puntos:
+        raise EntradaInvalida("CSV sin filas de datos")
+    return {"type": "pwl", "points": tuple(puntos)}
+
+
+def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> tuple:
+    """(motor, motivo) para `corre`: "exacto", "rapido" o "auto" (§8.15).
+
+    "auto" escoge el rápido si `mna.rapido.conviene` (≥ `UMBRAL_NUDOS` nudos y
+    lineal) y el análisis pedido lo admite; si se pide "rapido" y no cabe, se
+    rehúsa (no se cambia de motor en silencio)."""
+    from academic_core.domain.circuits.mna import rapido as R
+    if pedido not in ("auto", "exacto", "rapido"):
+        raise EntradaInvalida(f"motor {pedido!r}: auto, exacto o rapido")
+    if pedido == "exacto":
+        return "exacto", "pedido: motor exacto"
+    if pedido == "rapido":
+        if not rapido_posible:
+            raise EntradaInvalida("el motor rápido no hace este análisis con estas "
+                                  "opciones (TRAN: BE o TR de paso fijo)")
+        try:
+            R.ensambla(circuito)
+        except R.NoSoportado as exc:
+            raise EntradaInvalida(f"motor rápido: {exc}") from None
+        return "rapido", "pedido: motor rápido (coma flotante, LU dispersa)"
+    ok, motivo = R.conviene(circuito)
+    if ok and not rapido_posible:
+        return "exacto", f"{motivo}, pero el análisis pedido no lo admite: motor exacto"
+    return ("rapido" if ok else "exacto"), motivo
+
+
 __all__ = ["METODOS", "INICIOS", "quiebros", "integra", "compara", "localiza_cruce",
-           "corre_tran"]
+           "corre_tran", "elige_motor", "onda_csv", "oscilacion_numerica",
+           "SimulacionPasoMinimo", "SimulacionOscilacion", "RACHA_OSCILACION"]

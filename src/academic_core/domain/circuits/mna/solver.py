@@ -24,6 +24,7 @@ import json
 from datetime import datetime, timezone
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from math import gcd
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.mna.dependent import (
@@ -187,13 +188,27 @@ def _fundamental_cycle_kvl_residual(problem: MNAProblem, solution: tuple) -> Fra
     circuit graph. General for arbitrary N and topology — not hardcoded to
     a fixed number of loops. See module docstring for why this is,
     correctly, an algebraic identity of a potential-based nodal solve."""
-    max_residual = Fraction(0)
+    # Exact and cheaper (§8.15): every potential is scaled to an integer over
+    # the common denominator L of the solution, so each loop is summed in int
+    # arithmetic (no gcd per term); the residual is max|Σ| / L, the same
+    # Fraction the term-by-term sum gives.
+    common = 1
+    for x in solution:
+        d = x.denominator
+        if common % d:
+            common = common // gcd(common, d) * d
+    scaled = {n: 0 for n in problem.circuit.nets}
+    for n, i in problem.node_index.items():
+        x = solution[i]
+        scaled[n] = x.numerator * (common // x.denominator)
+    max_int = 0
     for _a, _b, loop in fundamental_cycle_chords(problem.circuit, problem.ground):
-        drop = Fraction(0)
+        drop = 0
         for n1, n2 in zip(loop, loop[1:]):
-            drop += _voltage_of(n1, problem, solution) - _voltage_of(n2, problem, solution)
-        max_residual = max(max_residual, abs(drop))
-    return max_residual
+            drop += scaled[n1] - scaled[n2]
+        if abs(drop) > max_int:
+            max_int = abs(drop)
+    return Fraction(max_int, common)
 
 
 def solve_linear_dc(circuit: Circuit, observer=None) -> AnalysisResult:
@@ -347,12 +362,15 @@ def solve_linear_dc(circuit: Circuit, observer=None) -> AnalysisResult:
         control_memo[ref_upper] = value
         return value
 
+    _zero = Fraction(0)
+    v_of = {net: _zero for net in problem.circuit.nets}
+    for net, i in problem.node_index.items():
+        v_of[net] = solution[i]
     for c in sorted(problem.circuit.components, key=lambda c: c.ref):
         t = c.type.upper()
         if t == "R":
-            v1, v2 = _voltage_of(c.pins["1"], problem, solution), _voltage_of(c.pins["2"], problem, solution)
-            g = Fraction(1) / Fraction(c.value.to_base())
-            i_branch = (v1 - v2) * g
+            v1, v2 = v_of[c.pins["1"]], v_of[c.pins["2"]]
+            i_branch = (v1 - v2) / Fraction(c.value.to_base())
             convention = "pin1->pin2: I = (V1 - V2) / R"
         elif t in ("V", "E", "H"):
             v_p, v_m = _voltage_of(c.pins["+"], problem, solution), _voltage_of(c.pins["-"], problem, solution)

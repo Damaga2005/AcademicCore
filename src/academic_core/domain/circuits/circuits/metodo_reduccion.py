@@ -44,8 +44,29 @@ class _Fusion:
     valor: Fraction    # ohmios
 
 
+_ULTIMO_PLAN: tuple = (None, None)    # (clave, plan); se cambia de una vez (hilos)
+
+
 def _plan_reduccion(circuito: Circuit):
-    """Intenta reducir a una rama. Devuelve (fuente, fusiones) o None."""
+    """Intenta reducir a una rama. Devuelve (fuente, fusiones) o None.
+
+    `aplicable` y `ejecuta` lo piden seguidos para el mismo circuito: se
+    recuerda el último plan por la **estructura** (ref, tipo, valor, pines de
+    cada pieza), no por la identidad del objeto, así que un circuito
+    cambiado entre medias no reutiliza un plan viejo. El plan no se modifica
+    después (solo se lee)."""
+    clave = tuple((c.ref, c.type, c.value, tuple(sorted(c.pins.items())))
+                  for c in circuito.components)
+    global _ULTIMO_PLAN
+    previa, plan = _ULTIMO_PLAN
+    if previa == clave:
+        return plan
+    plan = _calcula_plan(circuito)
+    _ULTIMO_PLAN = (clave, plan)
+    return plan
+
+
+def _calcula_plan(circuito: Circuit):
     fuentes_v = [c for c in circuito.components if c.type.upper() == "V"]
     fuentes_i = [c for c in circuito.components if c.type.upper() == "I"]
     otros = [c for c in circuito.components
@@ -71,46 +92,81 @@ def _plan_reduccion(circuito: Circuit):
         return f"REQ{contador[0]}"
 
     terminales = set(fuente.pins.values())
+    # 2026-11-12 (CI-6 §8.15): la adyacencia y los pares se mantienen al día
+    # en vez de rehacerse en cada fusión (O(n²): 50 ms en 200 resistencias).
+    # El orden es el mismo que al rehacerlos: cada lista sigue el orden de
+    # `vivas` (lo que se borra conserva el orden relativo y lo nuevo va al
+    # final), y se escoge el menor nudo serie y, si no hay, el menor par.
+    adj: dict[str, list] = {}
+    pares: dict[tuple, list] = {}
+    for ref, (a, b, _v) in vivas.items():
+        adj.setdefault(a, []).append((b, ref))
+        adj.setdefault(b, []).append((a, ref))
+        pares.setdefault(tuple(sorted((a, b))), []).append(ref)
+
+    def es_serie(nudo: str) -> bool:
+        lado = adj.get(nudo)
+        return (nudo not in terminales and lado is not None and len(lado) == 2
+                and lado[0][0] != lado[1][0])
+
+    serie = {n for n in adj if es_serie(n)}
+    paralelo = {k for k, refs in pares.items() if len(refs) >= 2}
+
+    def quita(ref: str) -> None:
+        a, b, _v = vivas.pop(ref)
+        for x, y in ((a, b), (b, a)):
+            lado = adj[x]
+            lado.remove((y, ref))
+            if not lado:
+                del adj[x]
+        k = tuple(sorted((a, b)))
+        refs = pares[k]
+        refs.remove(ref)
+        if not refs:
+            del pares[k]
+        if len(refs) < 2:
+            paralelo.discard(k)
+        for x in (a, b):
+            (serie.add if es_serie(x) else serie.discard)(x)
+
+    def pon(ref: str, a: str, b: str, v: Fraction) -> None:
+        vivas[ref] = (a, b, v)
+        adj.setdefault(a, []).append((b, ref))
+        adj.setdefault(b, []).append((a, ref))
+        k = tuple(sorted((a, b)))
+        pares.setdefault(k, []).append(ref)
+        if len(pares[k]) >= 2:
+            paralelo.add(k)
+        for x in (a, b):
+            (serie.add if es_serie(x) else serie.discard)(x)
+
     while len(vivas) > 1:
-        adj: dict[str, list] = {}
-        for ref, (a, b, _v) in vivas.items():
-            adj.setdefault(a, []).append((b, ref))
-            adj.setdefault(b, []).append((a, ref))
-        hecho = False
-        for nudo in sorted(adj):
-            if nudo in terminales or len(adj[nudo]) != 2:
-                continue
+        if serie:
+            nudo = min(serie)
             (a, r1), (b, r2) = adj[nudo]
-            if a == b:
-                continue
-            e1, e2 = vivas.pop(r1), vivas.pop(r2)
+            e1, e2 = vivas[r1], vivas[r2]
+            quita(r1)
+            quita(r2)
             total = e1[2] + e2[2]
             nombre = nueva()
             xa = e1[1] if e1[0] == nudo else e1[0]
             xb = e2[1] if e2[0] == nudo else e2[0]
-            vivas[nombre] = (xa, xb, total)
+            pon(nombre, xa, xb, total)
             fusiones.append(_Fusion("serie", nombre, r1, r2, nudo,
                                     xa, xb, total))
-            hecho = True
-            break
-        if hecho:
             continue
-        pares: dict[tuple, list] = {}
-        for ref, (a, b, _v) in vivas.items():
-            pares.setdefault(tuple(sorted((a, b))), []).append(ref)
-        for (a, b), refs in sorted(pares.items()):
-            if len(refs) >= 2:
-                r1, r2 = refs[0], refs[1]
-                v1, v2 = vivas.pop(r1), vivas.pop(r2)
-                total = v1[2] * v2[2] / (v1[2] + v2[2])
-                nombre = nueva()
-                vivas[nombre] = (a, b, total)
-                fusiones.append(_Fusion("paralelo", nombre, r1, r2, "", a,
-                                        b, total))
-                hecho = True
-                break
-        if not hecho:
+        if not paralelo:
             return None
+        (a, b) = min(paralelo)
+        r1, r2 = pares[(a, b)][0], pares[(a, b)][1]
+        v1, v2 = vivas[r1], vivas[r2]
+        quita(r1)
+        quita(r2)
+        total = v1[2] * v2[2] / (v1[2] + v2[2])
+        nombre = nueva()
+        pon(nombre, a, b, total)
+        fusiones.append(_Fusion("paralelo", nombre, r1, r2, "", a,
+                                b, total))
     return fuente, fusiones
 
 
@@ -137,12 +193,13 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         return _directa(circuito, fuente, traza, metodo)
     for g in fusiones:
         por_ref[g.nuevo] = None  # marca de equivalente (no es componente)
+    por_nombre = {g.nuevo: g for g in fusiones}   # antes, búsqueda lineal
 
     def extremos(ref: str):
         if ref in por_ref and por_ref[ref] is not None:
             c = por_ref[ref]
             return c.pins["1"], c.pins["2"], a_fraccion(c.value, c.ref)
-        g = next(g for g in fusiones if g.nuevo == ref)
+        g = por_nombre[ref]
         return g.x, g.y, g.valor
 
     for f in fusiones:
@@ -295,28 +352,32 @@ def _kcl_en(circuito: Circuit, corrientes: dict, nudo: str) -> Fraction:
 
 def _comprueba_kcl(circuito: Circuit, tensiones: dict, corrientes: dict,
                    ref: str) -> None:
+    """KCL exacta en cada nudo salvo la referencia.
+
+    2026-11-12 (CI-6 §8.15): una sola pasada por los componentes (antes,
+    todos los componentes por cada nudo); con fracciones exactas el orden de
+    la suma no cambia el residuo."""
+    total: dict[str, Fraction] = {n: Fraction(0) for n in circuito.nets}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "R":
+            redes = [c.pins["1"], c.pins["2"]]
+        elif t in ("V", "I"):
+            redes = [c.pins["+"], c.pins["-"]]
+        else:
+            continue
+        i = corrientes.get(c.ref.upper())
+        if i is None:
+            continue
+        total[redes[0]] += i
+        if redes[1] != redes[0]:      # como antes: un lazo propio solo suma
+            total[redes[1]] -= i
     for nudo in circuito.nets:
         if nudo == ref:
             continue
-        total = Fraction(0)
-        for c in circuito.components:
-            t = c.type.upper()
-            if t == "R":
-                redes = [c.pins["1"], c.pins["2"]]
-            elif t in ("V", "I"):
-                redes = [c.pins["+"], c.pins["-"]]
-            else:
-                continue
-            i = corrientes.get(c.ref.upper())
-            if i is None:
-                continue
-            if redes[0] == nudo:
-                total += i
-            elif redes[1] == nudo:
-                total -= i
-        if total != 0:
+        if total[nudo] != 0:
             raise InvarianteRota(
-                f"la reducción no cuadra KCL en {nudo}: residuo {total}")
+                f"la reducción no cuadra KCL en {nudo}: residuo {total[nudo]}")
 
 
 __all__ = ["aplicable", "coste", "ejecuta"]

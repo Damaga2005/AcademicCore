@@ -4,8 +4,10 @@
 Resuelve el circuito representado por un :class:`GrafoTransformado` por análisis
 nodal modificado (MNA) **sin** pasar por ``Circuit`` ni por el solver original:
 construye la matriz ``A x = z`` a partir de los ``elementos`` del grafo (sus
-``params`` y sus ``pins`` a ids de nodo) y la resuelve con el mismo
-``solve_exact`` (Gauss-Jordan exacto sobre ``Fraction``) que el motor.
+``params`` y sus ``pins`` a ids de nodo) y la resuelve con
+``solve_exact_denso`` (Gauss-Jordan exacto y denso sobre ``Fraction``); desde
+el 2026-11-12 el motor usa la eliminación dispersa (``solve_exact``), así que
+los dos caminos ya no comparten tampoco el álgebra lineal.
 
 Sirve como **segundo camino** del invariante de §6.4: el resultado debe
 coincidir con el del solver original (p. ej. ``solve_linear_dc``) dentro de la
@@ -29,7 +31,7 @@ from academic_core.domain.circuits.circuits.grafo_transformado import (
     GrafoTransformado,
 )
 from academic_core.domain.circuits.mna.linear import (
-    solve_exact, LinearSolveStatus,
+    solve_exact_denso as solve_exact, LinearSolveStatus,
 )
 from academic_core.domain.circuits.units import parse_quantity
 

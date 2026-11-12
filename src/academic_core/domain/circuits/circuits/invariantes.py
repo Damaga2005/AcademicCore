@@ -186,13 +186,15 @@ def kcl(corrientes_por_nodo: dict, eps: Fraction = EPS) -> VeredictoInvariante:
     """
     peor_nodo, peor = None, None
     for nodo, corro in corrientes_por_nodo.items():
-        vals = [_exacto(v, f"la corriente de la rama del nodo {nodo}")
-                for v in corro]
+        que = f"la corriente de la rama del nodo {nodo}"
+        vals = [_exacto(v, que) for v in corro]
         residuo = abs(sum(vals))
-        escala = sum(abs(v) for v in vals)
-        if escala == 0:
-            continue
-        relativo = residuo / escala
+        if not residuo:           # 0 exacto: el relativo es 0 sin dividir (§8.15)
+            if not any(vals):
+                continue          # escala 0: nodo sin corriente
+            relativo = Fraction(0)
+        else:
+            relativo = residuo / sum(abs(v) for v in vals)
         if peor is None or relativo > peor:
             peor_nodo, peor = nodo, relativo
     if peor_nodo is None:
@@ -217,7 +219,7 @@ def kvl(tensiones_por_malla: dict, eps: Fraction = EPS) -> VeredictoInvariante:
         escala = sum(abs(v) for v in vals)
         if escala == 0:
             continue
-        relativo = residuo / escala
+        relativo = residuo / escala if residuo else Fraction(0)   # 0 exacto: sin dividir
         if peor is None or relativo > peor:
             peor_malla, peor = malla, relativo
     if peor_malla is None:

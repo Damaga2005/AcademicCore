@@ -53,6 +53,8 @@ data migration, `ICS` calendar interchange.
 | AC-SIM-002 | Newton does not converge for the operating point, not even with .nodeset, GMIN stepping or source stepping | ERROR | RECOVER | yes | CI-6 |
 | AC-SIM-003 | simulation time budget exhausted (timeout); suggests fewer samples/points or ngspice | ERROR | RETRY | yes | CI-6 |
 | AC-SIM-004 | simulation cancelled by the user | INFO | NONE | yes | CI-6 |
+| AC-SIM-005 | transient minimum time step reached without meeting the tolerance (discontinuities, switches with Ron = 0); proposes Gear/BE or a smaller maximum step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
+| AC-SIM-006 | numerical (trapezoidal) oscillation in the transient: raised when the second path fails, otherwise returned as a warning in `medidas["avisos"]`; proposes BE/Gear or a smaller step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
 
 Engine status enums map to sub-codes: `AC-DOM-…` + `status.value`
 (e.g. `ControlStatus.DIVERGED`, `ACStatus.SINGULAR`, replay

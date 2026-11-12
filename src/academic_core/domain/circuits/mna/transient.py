@@ -281,7 +281,39 @@ _WAVE_REQUIRED = {
     # 2026-11-08: AM de SPICE, va·(oc + sin(2π·fm·(t − td)))·sin(2π·fc·(t − td));
     # td desplaza en el tiempo, como en `sine` de este motor (no apaga antes de td)
     "am": frozenset({"va", "oc", "fm", "fc", "td"}),
+    # 2026-11-12 (CI-6 §8.5): seno amortiguado con fase, el SIN completo de SPICE
+    # (VO VA FREQ TD THETA PHASE, fase en grados): antes de td vale
+    # vo + va·sin(phase); desde td, vo + va·e^(−theta·(t−td))·sin(2π·freq·(t−td) +
+    # phase). Es otro tipo y no claves nuevas de `sine`, para que los caminos
+    # exactos que leen `sine` por sus cuatro claves no ignoren el amortiguamiento.
+    "dsine": frozenset({"vo", "va", "freq", "td", "theta", "phase"}),
+    # 2026-11-12 (CI-6 §8.5): ruido blanco gaussiano (TRNOISE de ngspice sin 1/f ni
+    # RTS): muestras N(0, 1) cada `nt` segundos, sembradas con `seed` (Mersenne
+    # Twister de `random`), interpoladas en línea recta: vo + na·g(t).
+    "noise": frozenset({"vo", "na", "nt", "seed"}),
 }
+
+#: tope de muestras de una onda `noise` (memoria: se guardan las ya generadas)
+MAX_MUESTRAS_RUIDO = 1_000_000
+_RUIDO: dict = {}           # semilla -> muestras N(0, 1) ya generadas (Decimal)
+_RUIDO_CERROJO = __import__("threading").Lock()
+
+
+def muestras_ruido(semilla: int, hasta: int) -> list:
+    """Las `hasta + 1` primeras muestras N(0, 1) de la semilla (reproducibles)."""
+    import random
+    if hasta >= MAX_MUESTRAS_RUIDO:
+        raise InvalidCircuitError(
+            f"noise: {hasta + 1} muestras superan el tope {MAX_MUESTRAS_RUIDO} "
+            "(subir nt o acortar el transitorio)")
+    with _RUIDO_CERROJO:          # dos hilos no deben repartirse las extracciones
+        lista, rng = _RUIDO.get(semilla, (None, None))
+        if lista is None:
+            lista, rng = [], random.Random(semilla)
+            _RUIDO[semilla] = (lista, rng)
+        while len(lista) <= hasta:
+            lista.append(Decimal(repr(rng.normalvariate(0.0, 1.0))))
+        return lista
 
 #: claves que pueden faltar (con su valor por defecto)
 _WAVE_OPTIONAL = {
@@ -336,7 +368,7 @@ def _validate_wave(comp: Component) -> dict | None:
         if key == "points":
             spec[key] = _validate_points(comp.ref, val, dim)
             continue
-        if key in ("phc", "phs", "mdi", "oc"):
+        if key in ("phc", "phs", "mdi", "oc", "phase"):
             if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
                 raise InvalidCircuitError(
                     f"{comp.ref}: wave {key!r} must be a finite Decimal")
@@ -344,7 +376,7 @@ def _validate_wave(comp: Component) -> dict | None:
                 raise InvalidCircuitError(f"{comp.ref}: sffm mdi must be >= 0")
             spec[key] = val
             continue
-        if key in ("v1", "v2", "vo", "va"):
+        if key in ("v1", "v2", "vo", "va", "na"):
             if not isinstance(val, Quantity):
                 raise InvalidCircuitError(
                     f"{comp.ref}: wave {key!r} must be a Quantity")
@@ -364,9 +396,16 @@ def _validate_wave(comp: Component) -> dict | None:
                 raise InvalidCircuitError(
                     f"{comp.ref}: wave time {key!r} must be finite >= 0")
             spec[key] = val
-    if wtype == "sine" and spec["freq"] <= 0:
+    if wtype in ("sine", "dsine") and spec["freq"] <= 0:
         raise InvalidCircuitError(
             f"{comp.ref}: sine wave freq must be > 0")
+    if wtype == "noise":
+        if spec["na"] < 0:
+            raise InvalidCircuitError(f"{comp.ref}: noise na must be >= 0")
+        if spec["nt"] <= 0:
+            raise InvalidCircuitError(f"{comp.ref}: noise nt must be > 0")
+        if spec["seed"] != spec["seed"].to_integral_value():
+            raise InvalidCircuitError(f"{comp.ref}: noise seed must be an integer")
     if wtype == "exp":
         if spec["tau1"] <= 0 or spec["tau2"] <= 0:
             raise InvalidCircuitError(f"{comp.ref}: exp tau1/tau2 must be > 0")
@@ -485,6 +524,23 @@ def _wave_value(spec: dict | None, dc: Decimal, t: Decimal, ctx) -> Decimal:
             ctx.multiply(spec["freq"], ctx.subtract(t, spec["td"])))
         return ctx.add(spec["vo"],
                        ctx.multiply(spec["va"], decimal_sin(arg, ctx)))
+    if wtype == "dsine":
+        fase = ctx.divide(ctx.multiply(spec["phase"], decimal_pi(ctx)), Decimal(180))
+        if t < spec["td"]:
+            return ctx.add(spec["vo"], ctx.multiply(spec["va"], decimal_sin(fase, ctx)))
+        dt = ctx.subtract(t, spec["td"])
+        arg = ctx.add(ctx.multiply(ctx.multiply(Decimal(2), decimal_pi(ctx)),
+                                   ctx.multiply(spec["freq"], dt)), fase)
+        amp = spec["va"] if spec["theta"] == 0 else \
+            ctx.multiply(spec["va"], ctx.exp(ctx.minus(ctx.multiply(spec["theta"], dt))))
+        return ctx.add(spec["vo"], ctx.multiply(amp, decimal_sin(arg, ctx)))
+    if wtype == "noise":
+        u = ctx.divide(t, spec["nt"])
+        k = int(u.to_integral_value(rounding="ROUND_FLOOR"))
+        g = muestras_ruido(int(spec["seed"]), k + 1)
+        frac = ctx.subtract(u, Decimal(k))
+        val = ctx.add(g[k], ctx.multiply(ctx.subtract(g[k + 1], g[k]), frac))
+        return ctx.add(spec["vo"], ctx.multiply(spec["na"], val))
     # pulse (SPICE-style trapezoidal, one-shot when period == 0)
     v1, v2 = spec["v1"], spec["v2"]
     td = spec["td"]

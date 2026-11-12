@@ -1,0 +1,619 @@
+# SPDX-License-Identifier: MIT
+"""CI-6 §8.15: motor numérico rápido (coma flotante, LU dispersa, sin numpy).
+
+Los motores certificados trabajan en fracciones exactas o en `Decimal` de 50
+cifras con álgebra densa: un AC de 200 puntos sobre 100 nudos pasaba de
+900 s y un transitorio de 10⁴ pasos sobre 50 nudos también. Para circuitos
+grandes este módulo resuelve lo mismo en `float`/`complex` (doble precisión
+IEEE, como SPICE) con una factorización LU dispersa propia.
+
+**Qué reutiliza**: la validación y los sellos estáticos de
+`mna.problem.build_mna_problem(..., allow_transient=True)` (R, V, I, E, G, H,
+F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
+
+* AC: `Y(jω) = G + jω·C` y, en la fila de cada L, `−jωL` en su diagonal.
+* Transitorio de paso fijo, BE o TR, con los equivalentes de compañía de C
+  (Norton) y L (en su fila de restricción), los mismos que usa
+  `mna.transient`. La matriz no cambia entre pasos: **se factoriza una vez**
+  y cada paso es una sustitución hacia delante y atrás.
+* OP en continua (C abierto, L en corto).
+
+**Dominio** (lo de fuera se rehúsa con `NoSoportado`, nunca se aproxima):
+elementos lineales de arriba; fuentes con onda (`wave`) en V e I; sin
+dispositivos no lineales (D, Q, M, J ni variantes); sin H/F controladas por
+una fuente de corriente (su término constante no se separa de la excitación).
+
+**LU dispersa**: filas como diccionarios; pivote de Markowitz con umbral: la
+columna libre con menos filas candidatas (montículo perezoso; empates: la
+de índice menor) y, entre las filas con
+`|a| ≥ 0,1·máx|a|` de esa columna, la de menos no nulos (empates: índice
+menor). Un pivote por debajo de `PIVOTE_MIN` relativo a la escala de la
+matriz se declara singular (`SingularRapido`): con coma flotante un cero
+exacto no se distingue de una cancelación, así que falla cerrado.
+
+**Lo que no garantiza**: el error de redondeo de la doble precisión crece
+con el condicionamiento; el motor no lo acota. Por eso quien lo usa (la
+simulación) comprueba el resultado contra el sistema que ensambla otro
+motor (residuo relativo) y lo dice en el informe.
+"""
+
+from __future__ import annotations
+
+import heapq
+import math
+from dataclasses import dataclass
+from decimal import Decimal
+
+from academic_core.domain.circuits.circuit import Circuit
+
+#: pivote mínimo relativo a la mayor entrada de la matriz
+PIVOTE_MIN = 1e-13
+#: umbral del pivote parcial (fracción del mayor módulo de la columna)
+UMBRAL_PIVOTE = 0.1
+
+_NO_LINEALES = ("D", "Q", "M", "J")
+
+
+class NoSoportado(Exception):
+    """El circuito o la petición quedan fuera del dominio del motor rápido."""
+
+
+class SingularRapido(Exception):
+    """La matriz es singular o no se distingue de una singular en coma flotante."""
+
+
+#: desde cuántos nudos (sin la referencia) elige la simulación el motor rápido
+UMBRAL_NUDOS = 40
+
+
+def conviene(circuito: Circuit) -> tuple:
+    """(sí/no, motivo): la simulación usa el motor rápido con `motor="auto"`
+    cuando el circuito tiene al menos `UMBRAL_NUDOS` nudos y cae en el
+    dominio de este motor. Por debajo, los motores exactos (los pasos y las
+    fracciones de un ejercicio de clase) no se tocan."""
+    nudos = len(circuito.nets) - 1
+    if nudos < UMBRAL_NUDOS:
+        return False, f"{nudos} nudos < {UMBRAL_NUDOS}: motor exacto"
+    try:
+        ensambla(circuito)
+    except NoSoportado as exc:
+        return False, f"fuera del motor rápido ({exc}): motor exacto"
+    except Exception as exc:          # inválido: que lo diga el motor exacto
+        return False, f"el motor rápido no lo ensambla ({type(exc).__name__}): motor exacto"
+    return True, f"{nudos} nudos ≥ {UMBRAL_NUDOS} y lineal: motor rápido (coma flotante)"
+
+
+# --------------------------------------------------------------- LU dispersa --
+
+
+class FactorLU:
+    """LU dispersa de una matriz cuadrada (filas como dicts {col: valor})."""
+
+    __slots__ = ("n", "pasos", "u")
+
+    def __init__(self, n: int, pasos: list, u: list) -> None:
+        self.n = n
+        self.pasos = pasos      # [(fila_pivote, [(fila, factor), ...]), ...]
+        self.u = u              # [(col, fila_pivote, diag, [(j, v), ...]), ...] en orden
+
+    def resuelve(self, b: list) -> list:
+        """x tal que A x = b (b no se modifica)."""
+        y = list(b)
+        for p, mult in self.pasos:
+            bp = y[p]
+            if bp:
+                for r, f in mult:
+                    y[r] -= f * bp
+        x = [0.0] * self.n
+        for col, p, diag, resto in reversed(self.u):
+            acc = y[p]
+            for j, v in resto:
+                acc -= v * x[j]
+            x[col] = acc / diag
+        return x
+
+
+def factoriza(filas: list) -> FactorLU:
+    """Factoriza `filas` (lista de dicts {col: float|complex}); no las modifica."""
+    n = len(filas)
+    a = [dict(f) for f in filas]
+    escala = 0.0
+    por_col: list = [set() for _ in range(n)]
+    for i, f in enumerate(a):
+        for j, v in f.items():
+            if j >= n or j < 0:
+                raise ValueError(f"columna {j} fuera de la matriz {n}×{n}")
+            m = abs(v)
+            if m > escala:
+                escala = m
+            por_col[j].add(i)
+    if n and escala == 0.0:
+        raise SingularRapido("matriz nula")
+    suelo = PIVOTE_MIN * escala
+    libre = [True] * n
+    # montículo perezoso de (candidatas, columna): una entrada vale si su cuenta
+    # es la actual; así la columna de menos candidatas sale en O(log n), no O(n)
+    monton = [(len(por_col[c]), c) for c in range(n)]
+    heapq.heapify(monton)
+    pasos: list = []
+    u: list = []
+    for _ in range(n):
+        col = -1
+        while monton:
+            k, c = heapq.heappop(monton)
+            if libre[c] and k == len(por_col[c]):
+                col = c
+                break
+        if col < 0 or not por_col[col]:
+            raise SingularRapido("una columna se queda sin candidatos (rango deficiente)")
+        libre[col] = False
+        cand = por_col[col]
+        mx = max(abs(a[r][col]) for r in cand)
+        if mx <= suelo:
+            raise SingularRapido(
+                f"pivote {mx:.3g} por debajo de {PIVOTE_MIN:g}·escala ({escala:.3g}): "
+                "no se distingue de una matriz singular en coma flotante")
+        corte = UMBRAL_PIVOTE * mx
+        p = min((r for r in cand if abs(a[r][col]) >= corte),
+                key=lambda r: (len(a[r]), r))
+        fp = a[p]
+        vp = fp[col]
+        tocadas = set(fp)
+        for j in fp:
+            por_col[j].discard(p)
+        mult = []
+        for r in list(cand):
+            fr = a[r]
+            f = fr.pop(col) / vp
+            por_col[col].discard(r)
+            for j, v in fp.items():
+                if j == col:
+                    continue
+                if j in fr:
+                    fr[j] -= f * v
+                else:
+                    fr[j] = -f * v
+                    por_col[j].add(r)
+            mult.append((r, f))
+        for j in tocadas:
+            if libre[j]:
+                heapq.heappush(monton, (len(por_col[j]), j))
+        pasos.append((p, mult))
+        u.append((col, p, vp, [(j, v) for j, v in fp.items() if j != col]))
+    return FactorLU(n, pasos, u)
+
+
+# ------------------------------------------------------------ el sistema ----
+
+
+@dataclass
+class SistemaRapido:
+    """El circuito ensamblado una vez: G y b estáticos, C y L aparte."""
+
+    circuito: Circuit
+    n: int
+    nudos: dict            # red -> índice (la referencia no está)
+    aux: dict              # ref (V/E/H/O/L, "T1:1") -> índice
+    g: list                # filas estáticas {col: float}
+    b: list                # término independiente en continua
+    caps: list             # [(ref, i1, i2, C)] con índice None = referencia
+    bobs: list             # [(ref, k, L)]
+    ondas: list            # [(ref, tipo, spec, dc, (ip, im) | k)]
+    fuentes: dict          # ref -> ("V", k) | ("I", ip, im)
+    evaluadores: list | None = None   # onda -> función float de t (perezoso)
+
+    def tension(self, x: list, red: str):
+        i = self.nudos.get(red)
+        return 0.0 if i is None else x[i]
+
+
+def ensambla(circuito: Circuit) -> SistemaRapido:
+    """Valida y ensambla; `NoSoportado` si se sale del dominio declarado."""
+    from academic_core.domain.circuits.mna.problem import build_mna_problem
+    from academic_core.domain.circuits.mna.transient import _validate_wave
+    tipos = {c.type.upper() for c in circuito.components}
+    if tipos & set(_NO_LINEALES):
+        raise NoSoportado(f"dispositivos no lineales {sorted(tipos & set(_NO_LINEALES))}: "
+                          "el motor rápido es lineal")
+    por_ref = {c.ref.upper(): c for c in circuito.components}
+    for c in circuito.components:
+        if c.type.upper() in ("H", "F"):
+            ctrl = por_ref.get(str(c.parameters.get("control_ref", "")).upper())
+            if ctrl is not None and ctrl.type.upper() == "I":
+                raise NoSoportado(f"{c.ref}: controlada por la fuente de corriente "
+                                  f"{ctrl.ref} (no se separa su término constante)")
+    prob = build_mna_problem(circuito, allow_transient=True)
+    n = prob.size
+    g = [{j: float(v) for j, v in enumerate(fila) if v} for fila in prob.matrix]
+    b = [float(v) for v in prob.rhs]
+    caps, bobs, ondas, fuentes = [], [], [], {}
+    for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
+        t = c.type.upper()
+        if t == "C":
+            caps.append((c.ref, prob.node_index.get(c.pins["1"]),
+                         prob.node_index.get(c.pins["2"]), float(c.value.to_base())))
+        elif t == "L":
+            bobs.append((c.ref, prob.vsource_index[c.ref], float(c.value.to_base())))
+        elif t in ("V", "I"):
+            donde = prob.vsource_index[c.ref] if t == "V" else \
+                (prob.node_index.get(c.pins["+"]), prob.node_index.get(c.pins["-"]))
+            fuentes[c.ref.upper()] = ("V", donde) if t == "V" else ("I",) + donde
+            spec = _validate_wave(c)
+            if spec is not None and spec.get("type") != "dc":
+                ondas.append((c.ref, t, spec, c.value.to_base(), donde))
+    aux = dict(prob.vsource_index)
+    return SistemaRapido(circuito, n, dict(prob.node_index), aux, g, b, caps, bobs,
+                         ondas, fuentes)
+
+
+def _suma(fila: dict, j, v) -> None:
+    if j is None:
+        return
+    fila[j] = fila.get(j, 0) + v
+
+
+def _sella_c(filas: list, i1, i2, y) -> None:
+    """Admitancia `y` entre i1 e i2 (None = referencia)."""
+    if i1 is not None:
+        _suma(filas[i1], i1, y)
+        _suma(filas[i1], i2, -y)
+    if i2 is not None:
+        _suma(filas[i2], i2, y)
+        _suma(filas[i2], i1, -y)
+
+
+# -------------------------------------------------------------------- OP ----
+
+
+def op(sis: SistemaRapido, b: list | None = None) -> list:
+    """Punto de trabajo en continua (C abierto, L en corto)."""
+    return factoriza(sis.g).resuelve(sis.b if b is None else b)
+
+
+# -------------------------------------------------------------------- AC ----
+
+
+def excitacion_unitaria(sis: SistemaRapido, fuente: str) -> list:
+    """Vector b con solo `fuente` activa y de valor 1 (V o A)."""
+    d = sis.fuentes.get(fuente.upper())
+    if d is None:
+        raise NoSoportado(f"la fuente {fuente!r} no está en el circuito")
+    b = [0.0] * sis.n
+    if d[0] == "V":
+        b[d[1]] = 1.0
+    else:
+        if d[1] is not None:
+            b[d[1]] += 1.0
+        if d[2] is not None:
+            b[d[2]] -= 1.0
+    return b
+
+
+def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
+    w = 2 * math.pi * f_hz
+    filas = [dict(fila) for fila in sis.g]
+    for _ref, i1, i2, c in sis.caps:
+        _sella_c(filas, i1, i2, 1j * w * c)
+    for _ref, k, ind in sis.bobs:
+        _suma(filas[k], k, -1j * w * ind)
+    return filas
+
+
+def barrido_ac(sis: SistemaRapido, frecuencias, fuente: str,
+               salida: str, entrada: str | None = None) -> list:
+    """H(f) = V(salida)/V(entrada) (o V(salida) por unidad de la fuente si
+    `entrada` es None) con solo `fuente` activa. Devuelve [(f, H complejo)]."""
+    b = excitacion_unitaria(sis, fuente)
+    out = []
+    for f in frecuencias:
+        x = factoriza(matriz_ac(sis, float(f))).resuelve(b)
+        num = sis.tension(x, salida)
+        if entrada is None:
+            out.append((f, complex(num)))
+            continue
+        den = sis.tension(x, entrada)
+        if den == 0:
+            raise SingularRapido(f"V({entrada}) = 0 a {f} Hz: la ganancia no está definida")
+        out.append((f, complex(num) / complex(den)))
+    return out
+
+
+# ---------------------------------------------------------- transitorio ----
+
+
+@dataclass
+class TrazaRapida:
+    tiempos: list          # float, s
+    estados: list          # una lista de float por instante (x completo)
+    sistema: SistemaRapido
+    final: tuple = ({}, {})    # (corriente de cada C, tensión de cada L) al final
+
+    def corriente_l(self, ref: str) -> list:
+        k = self.sistema.aux[next(r for r in self.sistema.aux if r.upper() == ref.upper())]
+        return [x[k] for x in self.estados]
+
+    def nudo(self, red: str) -> list:
+        i = self.sistema.nudos.get(red)
+        return [0.0] * len(self.tiempos) if i is None else [x[i] for x in self.estados]
+
+
+def _valor_onda(spec: dict, dc: Decimal, t: float, ctx) -> float:
+    from academic_core.domain.circuits.mna.transient import _wave_value
+    return float(_wave_value(spec, dc, Decimal(repr(t)), ctx))
+
+
+def _evaluador(spec: dict, dc: Decimal):
+    """La onda como función float de t: directa para `step` y `pwl` sin
+    repetición (lo que queda en cada trozo de `sim_transitorio`, afín), por
+    `mna.transient._wave_value` en Decimal para las demás."""
+    tipo = spec["type"]
+    if tipo == "step":
+        t0, v1, v2 = float(spec["t0"]), float(spec["v1"]), float(spec["v2"])
+        return lambda t: v1 if t < t0 else v2
+    if tipo == "pwl" and spec.get("r") is None:
+        pts = [(float(a), float(v)) for a, v in spec["points"]]
+
+        def pwl(t: float) -> float:
+            if t <= pts[0][0]:
+                return pts[0][1]
+            for (ta, va), (tb, vb) in zip(pts, pts[1:]):
+                if t < tb:
+                    return va + (vb - va) * ((t - ta) / (tb - ta))
+            return pts[-1][1]
+        return pwl
+    from academic_core.domain.circuits.math.trig import make_context
+    ctx = make_context()
+    return lambda t: _valor_onda(spec, dc, t, ctx)
+
+
+def _b_en(sis: SistemaRapido, t: float, ctx) -> list:
+    b = list(sis.b)
+    if sis.evaluadores is None:
+        sis.evaluadores = [_evaluador(spec, dc) for _r, _t, spec, dc, _d in sis.ondas]
+    for (_ref, tipo, spec, dc, donde), ev in zip(sis.ondas, sis.evaluadores):
+        dv = ev(t) - float(dc)
+        if tipo == "V":
+            b[donde] += dv
+        else:
+            if donde[0] is not None:
+                b[donde[0]] += dv
+            if donde[1] is not None:
+                b[donde[1]] -= dv
+    return b
+
+
+def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
+                   il: dict | None = None, t0: float = 0.0) -> tuple:
+    """(x0, ic, vl): solución en t0, corriente de cada C y tensión de cada L.
+
+    Como `mna.transient` en t = 0: las fuentes valen lo que su onda en t0;
+    cada C con tensión dada (`vc`, por ref) es una fuente de tensión y cada C
+    sin ella está abierto (iC = 0); cada L con corriente dada (`il`) es una
+    fuente de corriente y cada L sin ella está en corto (vL = 0).
+    `modo="dc"` ignora `vc`/`il` (punto de trabajo: todas abiertas/en corto);
+    `modo="estado"` las usa.
+    """
+    from academic_core.domain.circuits.math.trig import make_context
+    ctx = make_context()
+    b = _b_en(sis, t0, ctx)
+    if modo not in ("dc", "estado"):
+        raise NoSoportado(f"estado inicial {modo!r}: dc o estado")
+    vc = {} if modo == "dc" else {k.upper(): float(v) for k, v in (vc or {}).items()}
+    il = {} if modo == "dc" else {k.upper(): float(v) for k, v in (il or {}).items()}
+    n = sis.n
+    fijas = [(ref, i1, i2) for ref, i1, i2, _c in sis.caps if ref.upper() in vc]
+    filas = [dict(f) for f in sis.g] + [dict() for _ in fijas]
+    bb = list(b) + [0.0] * len(fijas)
+    for m, (ref, i1, i2) in enumerate(fijas):
+        k = n + m
+        if i1 is not None:
+            _suma(filas[i1], k, 1.0)
+            _suma(filas[k], i1, 1.0)
+        if i2 is not None:
+            _suma(filas[i2], k, -1.0)
+            _suma(filas[k], i2, -1.0)
+        bb[k] = vc[ref.upper()]
+    for ref, k, _ind in sis.bobs:
+        if ref.upper() in il:
+            filas[k] = {k: 1.0}
+            bb[k] = il[ref.upper()]
+    try:
+        x = factoriza(filas).resuelve(bb)
+    except SingularRapido as exc:
+        raise SingularRapido(f"estado inicial sin solución única (C en lazo con fuentes "
+                             f"V o L en corte con fuentes I): {exc}") from None
+    ic = {ref.upper(): 0.0 for ref, *_r in sis.caps}
+    for m, (ref, _i1, _i2) in enumerate(fijas):
+        ic[ref.upper()] = x[n + m]
+    vl = {}
+    for ref, k, _ind in sis.bobs:
+        c = next(c for c in sis.circuito.components if c.ref == ref)
+        vl[ref.upper()] = sis.tension(x, c.pins["1"]) - sis.tension(x, c.pins["2"]) \
+            if ref.upper() in il else 0.0
+    return x[:n], ic, vl
+
+
+def transitorio(sis: SistemaRapido, h: float, pasos: int, metodo: str = "TR",
+                inicio: tuple | None = None, t0: float = 0.0,
+                h_final: float | None = None) -> TrazaRapida:
+    """Paso fijo `h`, `pasos` pasos desde `t0` y, si se da, un último paso
+    `h_final` (otra factorización). `inicio` = (x0, ic, vl) de
+    `estado_inicial` (por defecto, el punto de trabajo en t0)."""
+    traza = _integra(sis, h, pasos, metodo, inicio, t0)
+    if h_final is None:
+        return traza
+    x = traza.estados[-1]
+    ic, vl = traza.final
+    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl), traza.tiempos[-1])
+    return TrazaRapida(traza.tiempos + cola.tiempos[1:], traza.estados + cola.estados[1:],
+                       sis, cola.final)
+
+
+def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
+             inicio: tuple | None, t0: float) -> TrazaRapida:
+    from academic_core.domain.circuits.math.trig import make_context
+    if metodo not in ("BE", "TR"):
+        raise NoSoportado(f"método {metodo!r}: el motor rápido hace BE y TR")
+    if not (h > 0 and pasos >= 1):
+        raise ValueError("h > 0 y pasos ≥ 1")
+    ctx = make_context()
+    x, ic, vl = inicio if inicio is not None else estado_inicial(sis, "dc", t0=t0)
+    k_c = (2.0 if metodo == "TR" else 1.0) / h
+    filas = [dict(f) for f in sis.g]
+    caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
+    for _ref, i1, i2, gc in caps:
+        _sella_c(filas, i1, i2, gc)
+    bobs = []
+    for ref, k, ind in sis.bobs:
+        c = next(c for c in sis.circuito.components if c.ref == ref)
+        r_l = k_c * ind
+        _suma(filas[k], k, -r_l)
+        bobs.append((ref.upper(), k, r_l, sis.nudos.get(c.pins["1"]), sis.nudos.get(c.pins["2"])))
+    lu = factoriza(filas)
+    tr = 1.0 if metodo == "TR" else 0.0
+    # §8.15: estado en listas por índice; la referencia es la casilla n (siempre 0)
+    # de b y de x, así no hay comprobaciones de None en el bucle de cada paso
+    n = sis.n
+    x = list(x) + [0.0]
+    refs_c = [ref for ref, *_r in caps]
+    c1 = [n if i1 is None else i1 for _r, i1, _i2, _g in caps]
+    c2 = [n if i2 is None else i2 for _r, _i1, i2, _g in caps]
+    gcs = [g for *_r, g in caps]
+    rng_c = range(len(caps))
+    vcap = [x[c1[j]] - x[c2[j]] for j in rng_c]
+    icap = [ic.get(refs_c[j], 0.0) for j in rng_c]
+    refs_l = [ref for ref, *_r in bobs]
+    lk = [k for _r, k, *_x in bobs]
+    rls = [r for _r, _k, r, *_x in bobs]
+    l1 = [n if p is None else p for *_r, p, _m in bobs]
+    l2 = [n if m is None else m for *_r, _p, m in bobs]
+    rng_l = range(len(bobs))
+    il = [x[lk[j]] for j in rng_l]
+    vlv = [vl.get(refs_l[j], 0.0) for j in rng_l]
+    estatico = not sis.ondas
+    b_fijo = list(sis.b) + [0.0]
+    tiempos = [t0]
+    estados = [x]
+    resuelve = lu.resuelve
+    for paso in range(1, pasos + 1):
+        t = t0 + paso * h
+        b = list(b_fijo) if estatico else _b_en(sis, t, ctx) + [0.0]
+        for j in rng_c:
+            ieq = gcs[j] * vcap[j] + tr * icap[j]
+            b[c1[j]] += ieq
+            b[c2[j]] -= ieq
+        for j in rng_l:
+            b[lk[j]] -= rls[j] * il[j] + tr * vlv[j]
+        x = resuelve(b)
+        x.append(0.0)
+        for j in rng_c:
+            v = x[c1[j]] - x[c2[j]]
+            icap[j] = gcs[j] * (v - vcap[j]) - tr * icap[j]
+            vcap[j] = v
+        for j in rng_l:
+            il[j] = x[lk[j]]
+            vlv[j] = x[l1[j]] - x[l2[j]]
+        tiempos.append(t)
+        estados.append(x)
+    icap = {refs_c[j]: icap[j] for j in rng_c}
+    vlv = {refs_l[j]: vlv[j] for j in rng_l}
+    return TrazaRapida(tiempos, estados, sis, (dict(icap), dict(vlv)))
+
+
+# ------------------------------------------------- OP repetido (Monte Carlo) --
+
+
+class OpRepetido:
+    """Tensión de un nudo en el OP de muchas variantes del mismo circuito.
+
+    La primera variante se ensambla entera y es la **base**. En las demás,
+    las piezas que son el mismo objeto que en la base no han cambiado (las
+    copias de `mna.analysis.substitute` conservan las no tocadas); si todas
+    las cambiadas son R, V o I con los mismos pines, solo se corrigen sus
+    sellos (copiando las filas afectadas); si no, se ensambla entera.
+    """
+
+    def __init__(self, nudo: str) -> None:
+        self.nudo = nudo
+        self.base = None          # (sistema, {REF: componente})
+        self.reensamblados = 0
+        self.incrementales = 0
+
+    def __call__(self, circuito: Circuit) -> float:
+        if self.base is None:
+            sis = ensambla(circuito)
+            self.base = (sis, {c.ref.upper(): c for c in circuito.components})
+            self.reensamblados += 1
+            return sis.tension(op(sis), self.nudo)
+        sis, por_ref = self.base
+        cambiadas = [c for c in circuito.components if por_ref.get(c.ref.upper()) is not c]
+        if len(circuito.components) != len(por_ref) or any(
+                c.type.upper() not in ("R", "V", "I") or c.ref.upper() not in por_ref
+                or por_ref[c.ref.upper()].pins != c.pins
+                or (c.type.upper() in ("V", "I") and c.parameters.get("wave"))
+                for c in cambiadas):
+            s2 = ensambla(circuito)
+            self.reensamblados += 1
+            return s2.tension(op(s2), self.nudo)
+        self.incrementales += 1
+        g = list(sis.g)
+        b = list(sis.b)
+        copiadas: set = set()
+
+        def fila(i: int) -> dict:
+            if i not in copiadas:
+                g[i] = dict(g[i])
+                copiadas.add(i)
+            return g[i]
+
+        for c in cambiadas:
+            t = c.type.upper()
+            viejo = float(por_ref[c.ref.upper()].value.to_base())
+            nuevo = float(c.value.to_base())
+            if t == "R":
+                dg = 1.0 / nuevo - 1.0 / viejo
+                i1, i2 = sis.nudos.get(c.pins["1"]), sis.nudos.get(c.pins["2"])
+                if i1 is not None:
+                    _suma(fila(i1), i1, dg)
+                    _suma(fila(i1), i2, -dg)
+                if i2 is not None:
+                    _suma(fila(i2), i2, dg)
+                    _suma(fila(i2), i1, -dg)
+            elif t == "V":
+                b[sis.aux[c.ref]] += nuevo - viejo
+            else:
+                ip, im = sis.nudos.get(c.pins["+"]), sis.nudos.get(c.pins["-"])
+                if ip is not None:
+                    b[ip] += nuevo - viejo
+                if im is not None:
+                    b[im] -= nuevo - viejo
+        return sis.tension(factoriza(g).resuelve(b), self.nudo)
+
+
+# ------------------------------------------------------------- verificación --
+
+
+def residuo_relativo(filas: list, x: list, b: list) -> float:
+    """‖A x − b‖∞ / (‖A‖∞·‖x‖∞ + ‖b‖∞): error hacia atrás (adimensional)."""
+    r = 0.0
+    a_n = 0.0
+    for i, fila in enumerate(filas):
+        acc = -b[i]
+        for j, v in fila.items():
+            acc += v * x[j]
+            m = abs(v)
+            if m > a_n:
+                a_n = m
+        if abs(acc) > r:
+            r = abs(acc)
+    x_n = max((abs(v) for v in x), default=0.0)
+    b_n = max((abs(v) for v in b), default=0.0)
+    esc = a_n * x_n + b_n
+    return 0.0 if esc == 0 else r / esc
+
+
+__all__ = ["NoSoportado", "SingularRapido", "FactorLU", "factoriza", "SistemaRapido",
+           "ensambla", "op", "barrido_ac", "matriz_ac", "excitacion_unitaria",
+           "estado_inicial", "transitorio", "TrazaRapida", "residuo_relativo",
+           "PIVOTE_MIN", "UMBRAL_PIVOTE", "OpRepetido", "UMBRAL_NUDOS",
+           "conviene"]

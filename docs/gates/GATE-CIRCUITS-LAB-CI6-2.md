@@ -4,6 +4,9 @@ Fecha: 2026-11-12 · Rama `claude/admiring-sagan-ljfqlk` · Spec `docs/labs/CIRC
 §8.1–§8.8, §8.11, §8.13–§8.16 · Gates previos `GATE-CIRCUITS-LAB-CI6.md` (núcleo,
 2026-10-14) y `GATE-CIRCUITS-LAB-CI6-CIERRE.md` (auditoría, 2026-10-31).
 
+> 2026-11-12, más tarde: el rendimiento de §8.15 (§5) y parte de §6 siguen en
+> `GATE-CIRCUITS-LAB-CI6-3.md`. Este gate no se reescribe: sus cifras son las de entonces.
+
 ## 1. Veredicto
 
 **CI-6 no queda cerrada formalmente.** Se cubre casi todo el inventario de §3

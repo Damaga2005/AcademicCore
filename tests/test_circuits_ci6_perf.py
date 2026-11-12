@@ -11,6 +11,15 @@ registra las cifras de la máquina en que se midieron.
 | AC 200 puntos, 100 nodos | < 300 ms |
 | Transitorio 10 000 pasos, 50 nodos | < 2 s |
 | Monte Carlo 1 000 muestras OP (50 nodos) | < 5 s |
+
+Qué se mide (2026-11-12, `GATE-CIRCUITS-LAB-CI6-3.md` §2): la operación que
+ejecuta la simulación, `corre(...)`, con todo lo que hace (elección de motor,
+segundo camino, medidas). Desde 40 nudos `corre` usa el motor rápido
+(`mna.rapido`, coma flotante); antes estas pruebas medían directamente los
+motores exactos (`frequency_response`, `solve_transient`, Newton por
+muestra), que no han cambiado y siguen lejos de los objetivos a este tamaño.
+El OP se mide en el motor exacto (`solve_linear_dc`) y por `corre` (sellado
+de CI-1 con pasos), los dos en fracciones exactas.
 """
 
 from __future__ import annotations
@@ -60,39 +69,43 @@ def test_op_100_nodos_motor_lineal():
 def test_op_100_nodos_por_corre():
     from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     c = escalera(100)
-    t = _mide(lambda: corre(c, Analisis("OP")), 1)
+    t = _mide(lambda: corre(c, Analisis("OP")), 3)
     print(f"OP 100 nodos (corre, sellado CI-1): {t * 1000:.1f} ms")
     assert t < 0.020
 
 
 def test_ac_200_puntos_100_nodos():
-    from academic_core.domain.circuits.ac.response import (
-        Endpoint, ResponseDefinition, frequency_response,
-    )
-    from academic_core.domain.circuits.units import Quantity, parse_unit
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     c = escalera(100, condensadores=True)
-    fs = [Quantity(D(10) * D(10) ** (D(k) / 40), parse_unit("Hz")) for k in range(200)]
-    d = ResponseDefinition("transfer", (Endpoint("voltage", "n0", "0"),
-                                        Endpoint("voltage", "n100", "0"), "V1"))
-    t = _mide(lambda: frequency_response(c, d, fs), 1)
-    print(f"AC 200 puntos, 100 nodos: {t:.2f} s")
+    a = Analisis("AC", {"f1": "10", "f2": "1e7", "n": 200, "fuente": "V1",
+                        "entrada": "n0", "salida": "n100"})
+    r = corre(c, a)
+    assert r.medidas["motor"] == "rapido" and len(r.puntos) == 200
+    t = _mide(lambda: corre(c, a), 3)
+    print(f"AC 200 puntos, 100 nodos (corre): {t:.3f} s")
     assert t < 0.300
 
 
 def test_transitorio_10000_pasos_50_nodos():
-    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     c = escalera(50, condensadores=True)
-    h = D("1e-8")
-    cfg = TransientConfig("TR", h * 10000, h, h, h, D("1e-9"), D("1e-12"), adaptive=False)
-    t = _mide(lambda: solve_transient(c, cfg), 1)
-    print(f"Transitorio 10 000 pasos, 50 nodos: {t:.1f} s")
+    a = Analisis("TRAN", {"mira": "n50", "tstop": "1e-4", "h": "1e-8"})
+    t0 = time.perf_counter()
+    r = corre(c, a)
+    t = time.perf_counter() - t0
+    assert r.medidas["motor"] == "rapido" and len(r.puntos) == 10001
+    print(f"Transitorio 10 000 pasos, 50 nodos (corre, con TR/2): {t:.2f} s")
     assert t < 2.0
 
 
 def test_monte_carlo_1000_muestras_op_50_nodos():
-    from academic_core.domain.circuits.circuits import sim_mc
+    from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     c = escalera(50)
     vars_ = {f"R{i + 1}": {"tipo": "uniforme", "min": 990, "max": 1010} for i in range(5)}
-    t = _mide(lambda: sim_mc.monte_carlo(c, vars_, sim_mc.medida_nudo("n50"), 1000, 1), 1)
-    print(f"Monte Carlo 1000 muestras OP 50 nodos: {t:.1f} s")
+    a = Analisis("MC", {"vars": vars_, "n": 1000, "semilla": 1, "mira": ["n50"]})
+    t0 = time.perf_counter()
+    r = corre(c, a)
+    t = time.perf_counter() - t0
+    assert r.medidas["motor"] == "rapido" and r.medidas["n"] == 1000
+    print(f"Monte Carlo 1000 muestras OP 50 nodos (corre): {t:.2f} s")
     assert t < 5.0

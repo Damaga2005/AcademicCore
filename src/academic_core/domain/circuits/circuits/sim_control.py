@@ -38,10 +38,23 @@ class SimulacionCancelada(AcademicCoreError):
 
 
 class SimulacionTiempoAgotado(AcademicCoreError):
-    """§8.14: se agotó el plazo. Código `AC-SIM-003`."""
+    """§8.14: se agotó el plazo. Código `AC-SIM-003`.
+
+    `arreglos`: cambios de parámetros que lo remedian (para un botón
+    «arreglar»): el motor rápido (§8.15) y menos muestras/puntos."""
 
     code = "AC-SIM-003"
     category = "simulation"
+    arreglos = ({"motor": "rapido"}, {"reducir": "n"})
+
+
+def arreglos(exc) -> list:
+    """§8.14 «arreglar»: los cambios de parámetros que propone un error de la
+    simulación (lista vacía si no propone ninguno). Cada uno es un dict de
+    parámetros de `Analisis` (p. ej. `{"metodo": "BE"}`) o una acción con
+    nombre (`{"reducir": "n"}`). Aplicarlos es cosa de quien llama (la UI);
+    el dominio no corre otra vez por su cuenta."""
+    return [dict(a) for a in getattr(exc, "arreglos", ())]
 
 
 @dataclass
