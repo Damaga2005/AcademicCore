@@ -4,6 +4,10 @@ Fecha: 2026-10-31 · Rama `claude/cierre-ci0-ci5` · Spec `docs/labs/CIRCUITS_LA
 §8.1–§8.8, §8.11, §8.13–§8.16 (lo de §8.9 y §8.10 es de CI-7) · Gate previo
 `GATE-CIRCUITS-LAB-CI6.md` (núcleo, 2026-10-14).
 
+> **2026-11-12:** el inventario de §3 se revisó en `GATE-CIRCUITS-LAB-CI6-2.md`
+> (la mayoría de los «no hecho» de abajo están hechos allí, con sus pruebas);
+> esta tabla se conserva tal como quedó el 2026-10-31.
+
 ## 1. Veredicto
 
 **CI-6 no está cerrada.** El núcleo despacha los 8 análisis y ahora cada uno
