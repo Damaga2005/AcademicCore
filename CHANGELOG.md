@@ -6,7 +6,8 @@
 - Motor: `transitorio_general.suma_senos` suma las senoides de una respuesta por recurrencia cuando sus frecuencias están en progresión (el SFFM); contra mpmath a 10⁻⁴⁸. En 12 ms del SFFM lento: 385 s → 179 s; lo que queda es el segundo camino numérico del motor, sin tocar. La prueba `perf` del SFFM lento: 4550 s → 2236 s, pasa.
 - Motor (`domain/circuits/math/trig.py`): la reducción de ángulos usaba π a 50 cifras; ahora π y la reducción llevan tantas cifras más como dígitos enteros tenga x/2π. sin(10⁸) pasa de 6,7·10⁻⁴⁴ a ≤ 5·10⁻⁵¹ (contra mpmath).
 - La primera ejecución del SFFM lento que murió, relanzada igual (mismo script y mismo lanzamiento): terminó en 4873 s con resultados idénticos a la segunda. No se reproduce; la causa sigue sin saberse (no quedó código de salida, ningún OOM en `dmesg`).
-- Mutaciones 6/6. Regresión: en curso al hacer este commit.
+- De paso: el fixture de módulo `pagina` de `tests/test_circuits_ci12_ola5_ui.py` dejaba vivo un `ControlPage` tras la `QApplication` y el intérprete abortaba al salir (código 134) en ~1 de cada 3 pasadas, también con el código anterior; ahora se destruye (0/20).
+- Mutaciones 6/6. Suite entera local sin `slow`/`perf`/`external`: 17 651 pasan, 148 saltadas, 1 xfail, 0 fallos (tres trozos, salida 0). Las 46 `slow`/`perf` no `external`: todas pasan. CI no ejecutada.
 - Para el usuario (gate §7.4): la CI corre `slow` y `perf` con tope de 60 min y las dos `perf` de L7 lo superan solas; no se ha tocado la CI.
 
 ## 2026-11-11 - Circuitos CI-2: vigesimosexta tanda (L7, ciclo límite refinado, cola de Bessel del SFFM a 10⁻⁵⁵ y el SFFM lento con C)

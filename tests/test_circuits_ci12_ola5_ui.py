@@ -204,9 +204,16 @@ def test_control_page_construye(qtbot):
 @pytest.fixture(scope="module")
 def pagina(qapp):
     # Una sola página para todo el módulo: cada prueba fija la K que necesita.
+    # (2026-11-12) Se destruye al acabar el módulo: si sobrevivía a la QApplication,
+    # el intérprete abortaba al salir en ~1 de cada 3 pasadas («malloc_consolidate():
+    # unaligned fastbin chunk detected», código 134, con todas las pruebas pasadas).
+    from PySide6.QtCore import QCoreApplication, QEvent
     page = ControlPage()
     page.set_loop(("1",), ("1", "3", "2", "0"))
-    return page
+    yield page
+    page.close()
+    page.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_golden_cruce_en_k6(pagina):
