@@ -65,6 +65,7 @@ class ResultadoSim:
     segundo: str = ""
     digest: str = ""
     traza: Traza = field(default_factory=Traza)
+    informe: object = None        # SimulationReport (§8.11), lo pone `corre`
 
 
 #: Tope de muestras del espectro (la DFT es O(N^2) ✓).
@@ -339,8 +340,29 @@ def mide(xs: list, ys: list) -> dict:
 
 
 def corre(circuito: Circuit, analisis: Analisis,
-          traza: Traza | None = None) -> ResultadoSim:
-    """Despacha el análisis con pasos y verificación."""
+          traza: Traza | None = None, control=None) -> ResultadoSim:
+    """Despacha el análisis con pasos y verificación.
+
+    `control` (`sim_control.Control`): cancelación, plazo y progreso; el
+    resultado lleva su `SimulationReport` en `informe` (§8.11)."""
+    import time
+    from datetime import datetime, timezone
+
+    from academic_core.domain.circuits.circuits import sim_control
+    token = sim_control.activa(control) if control is not None else None
+    iniciado = datetime.now(timezone.utc).isoformat()
+    t0 = time.monotonic()
+    try:
+        r = _corre(circuito, analisis, traza)
+    finally:
+        if token is not None:
+            sim_control.desactiva(token)
+    r.informe = sim_control.informe(circuito, analisis, r, iniciado, time.monotonic() - t0,
+                                    control)
+    return r
+
+
+def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> ResultadoSim:
     traza = Traza() if traza is None else traza
     traza.anade("CLASSIFY", analisis.tipo, "análisis pedido",
                 antes=str(sorted(analisis.params.items())),
@@ -377,8 +399,23 @@ def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     (`sim_op`)."""
     from academic_core.domain.circuits.circuits import sim_op
     from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    original = circuito
+    circuito = dc_equivalent(original)
+    if circuito is not original:
+        # 2026-11-12: antes un C o una L hacía rehusar el OP («hay reactivos»)
+        traza.anade("ASSUME", "OP", "equivalente en continua: C abiertos, L en corto",
+                    motivo="punto de trabajo en régimen permanente de continua (§8.3)")
     if sim_op.es_lineal(circuito):
-        inf = resolver_dc(circuito)
+        from academic_core.domain.circuits.mna.errors import FloatingCircuitError
+        try:
+            inf = resolver_dc(circuito)
+        except FloatingCircuitError as exc:
+            # el elector automático de CI-1 escoge serie-paralelo y falla con una R
+            # colgante (un extremo al aire); el MNA la resuelve y la sella
+            traza.anade("BACKTRACK", "OP", f"el método elegido por CI-1 falla: {exc}",
+                        motivo="se reintenta por MNA (también sellado por CI-1)")
+            inf = resolver_dc(circuito, metodo="MNA")
         if not inf.sello.ok:
             raise InvarianteRota("el OP no se sella")
         traza.pasos.extend(inf.traza.pasos)
@@ -814,8 +851,12 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     # segundo camino: la tubería exacta de CI-1, esquina a esquina
     refs = sorted(vars_, key=str.upper)
     if 2 ** len(refs) <= MAX_ESQUINAS_EXHAUSTIVO:
-        valores = [_exacto(_con_valores(circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}),
-                           nudo) for bits in product((0, 1), repeat=len(refs))]
+        from academic_core.domain.circuits.circuits.sim_control import punto
+        valores = []
+        for k_, bits in enumerate(product((0, 1), repeat=len(refs))):
+            punto("WORST: esquina", k_, 2 ** len(refs))
+            valores.append(_exacto(_con_valores(
+                circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}), nudo))
         lo2, hi2 = min(valores), max(valores)
         segundo = f"las {len(valores)} esquinas por la tubería exacta de CI-1"
     else:

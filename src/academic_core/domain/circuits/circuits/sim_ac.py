@@ -165,9 +165,11 @@ def _fase_grados(z) -> Decimal:
 
 def _biseca(fun, f_lo: Decimal, f_hi: Decimal, nivel: Decimal) -> Decimal:
     """Raíz de fun(f) − nivel en [f_lo, f_hi] por bisección en log f."""
+    from academic_core.domain.circuits.circuits.sim_control import punto
     a, b = f_lo, f_hi
     ga = fun(a) - nivel
     for _ in range(MAX_BISECCIONES):
+        punto("AC: bisección")
         if (b - a) <= TOL_CRUCE * a:
             break
         m = (a * b).sqrt()

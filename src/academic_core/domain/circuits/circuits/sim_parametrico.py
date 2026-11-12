@@ -139,8 +139,10 @@ def familia(circuito: Circuit, analisis, pasos: list, combinacion: str = "produc
         raise EntradaInvalida("combinación: producto o acoplados")
     if len(combos) > MAX_COMBINACIONES:
         raise EntradaInvalida(f"{len(combos)} combinaciones > {MAX_COMBINACIONES}")
+    from academic_core.domain.circuits.circuits.sim_control import punto
     out = []
-    for combo in combos:
+    for i, combo in enumerate(combos):
+        punto("PARAM: combinación", i, len(combos))
         c = circuito
         asig = dict(zip(nombres, combo))
         for nom, v in asig.items():
@@ -187,7 +189,10 @@ def busca_objetivo(circuito: Circuit, parametro: str, lo, hi, medida, objetivo,
     if not lo < hi:
         raise EntradaInvalida("búsqueda: lo < hi")
 
+    from academic_core.domain.circuits.circuits.sim_control import punto
+
     def g(p):
+        punto("OBJETIVO: evaluación")
         return medida(aplica(circuito, parametro, p)) - objetivo
     a, b = lo, hi
     fa, fb = g(a), g(b)
@@ -240,7 +245,10 @@ def optimiza(circuito: Circuit, limites: dict, medida, objetivo,
     x = {k: ((a * b).sqrt() if a > 0 else (a + b) / 2) for k, (a, b) in lim.items()}
     evals = [0]
 
+    from academic_core.domain.circuits.circuits.sim_control import punto
+
     def coste(xx):
+        punto("OPTIM: evaluación", evals[0])
         c = circuito
         for k, v in xx.items():
             c = aplica(c, k, v)

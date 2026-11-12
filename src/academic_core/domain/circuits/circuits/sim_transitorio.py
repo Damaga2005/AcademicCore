@@ -194,7 +194,9 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
     tiempos: list = []
     nudos: dict = {}
     corrientes: dict = {}
+    from academic_core.domain.circuits.circuits.sim_control import punto
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
+        punto("TRAN: trozo", k, len(limites) - 1)
         tramo = _con_ic(_fuentes_del_trozo(circuito, a, b), ics, f"{circuito.name}@{a}")
         res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
                                              abstol, a))
@@ -282,7 +284,9 @@ def localiza_cruce(circuito: Circuit, r: dict, nudo: str, nivel: Decimal,
                                      f"({res.status.value})")
             return res.node_trajectories[nudo][-1]
         fa = a
+        from academic_core.domain.circuits.circuits.sim_control import punto
         for _ in range(MAX_BISECCIONES):
+            punto("TRAN: bisección del cruce")
             if hi - lo <= tol:
                 break
             m = (lo + hi) / 2

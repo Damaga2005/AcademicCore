@@ -278,8 +278,12 @@ def histograma(orden: list, media: Decimal, sd: Decimal) -> dict:
 
 def monte_carlo(circuito: Circuit, vars_: dict, medida, n: int = 200, semilla: int = 7,
                 lhs: bool = False, limites=None) -> dict:
+    from academic_core.domain.circuits.circuits.sim_control import punto
     filas = plan(vars_, n, semilla, lhs)
-    ys = [medida(_con(circuito, asig)) for asig in filas]
+    ys = []
+    for i, asig in enumerate(filas):
+        punto("MC: muestra", i, n)
+        ys.append(medida(_con(circuito, asig)))
     xs = {r: [asig[r] for asig in filas] for r in vars_}
     est = estadisticas(xs, ys, limites)
     est["muestreo"] = "hipercubo latino" if lhs else "Monte Carlo simple"
@@ -350,9 +354,12 @@ def compara(circuito: Circuit, vars_: dict, medida, n: int = 1000, semilla: int 
            "cuota": {r: contrib[r] / total for r in vars_}}
     if len(vars_) <= MAX_EXHAUSTIVO:
         refs = list(vars_)
-        ys = [medida(_con(circuito, {r: nominales[r] + (1 if s else -1) * info[r][1]
-                                     for r, s in zip(refs, bits)}))
-              for bits in product((0, 1), repeat=len(refs))]
+        from academic_core.domain.circuits.circuits.sim_control import punto
+        ys = []
+        for k, bits in enumerate(product((0, 1), repeat=len(refs))):
+            punto("WCA: esquina", k, 2 ** len(refs))
+            ys.append(medida(_con(circuito, {r: nominales[r] + (1 if s else -1) * info[r][1]
+                                             for r, s in zip(refs, bits)})))
         wca["exhaustivo"] = (min(ys), max(ys))
         wca["coincide_con_exhaustivo"] = (min(ys) == wca["y_min"] and max(ys) == wca["y_max"])
     mc = monte_carlo(circuito, vars_, medida, n, semilla, lhs)

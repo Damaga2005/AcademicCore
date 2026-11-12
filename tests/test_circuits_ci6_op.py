@@ -227,3 +227,29 @@ def test_la_kcl_propia_falla_cerrado_si_un_dispositivo_miente(monkeypatch):
     monkeypatch.setattr(sim_op, "dispositivos", falso)
     with pytest.raises(InvarianteRota, match="KCL"):
         corre(serie_diodo(), Analisis("OP"))
+
+
+def test_op_con_condensador_y_bobina_usa_el_equivalente_en_continua():
+    # antes: «hay reactivos (C1)» y se rehusaba
+    c = Circuit("rlc")
+    c.add(Component("V1", "V", q("10 V"), {"+": "a", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}))
+    c.add(Component("L1", "L", q("1 mH"), {"1": "b", "2": "c"}))
+    c.add(Component("R2", "R", q("4 kohm"), {"1": "c", "2": "0"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "c", "2": "0"}))
+    r = corre(c, Analisis("OP"))
+    v = dict(r.puntos)
+    assert v["b"] == v["c"] == 8                    # L en corto, C abierto: 10·4k/5k
+    assert r.medidas["balance"] == 0
+    assert any("equivalente en continua" in p.regla for p in r.traza.pasos)
+
+
+def test_op_con_resistencia_colgante_se_reintenta_por_mna():
+    # RC sin el C en continua: «out» cuelga de R1 (V = V(in), sin corriente)
+    c = Circuit("rc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "in", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "out", "2": "0"}))
+    r = corre(c, Analisis("OP"))
+    assert dict(r.puntos)["out"] == 1 and r.medidas["balance"] == 0
+    assert any("se reintenta por MNA" in p.motivo for p in r.traza.pasos)

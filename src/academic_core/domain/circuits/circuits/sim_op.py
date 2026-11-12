@@ -173,7 +173,9 @@ def _escala_fuentes(circuito: Circuit, lam: Decimal) -> Circuit:
 
 def _gmin_stepping(circuito: Circuit, traza: Traza, max_iter=None):
     x = None
+    from academic_core.domain.circuits.circuits.sim_control import punto
     for g in GMINS:
+        punto(f"OP: GMIN {g}")
         c = _con_gmin(circuito, g)
         ok, res = _newton(c, x_init=x, max_iter=max_iter)
         if ok is None:
@@ -412,7 +414,9 @@ def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
                 "semillas .nodeset cercanas a la solución, revisar valores extremos "
                 "(Is, n, fuentes) y que cada nudo tenga camino en continua.")
     if params.get("buscar_soluciones"):
+        from academic_core.domain.circuits.circuits.sim_control import punto
         for nombre, ns in _semillas(circuito, nodesets):
+            punto(f"OP: semilla {nombre}")
             x = None if ns is None else _x_desde(circuito, ns)
             ok, _r = _newton(circuito, x, max_iter=max_iter)
             if ok is not None:
