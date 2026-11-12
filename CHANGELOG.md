@@ -1,5 +1,64 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-6: alineación con la especificación (línea `Z` y `engcircuit/7.0`)
+
+- La línea de transmisión ideal pasa de `U` a **`Z`**, la letra que pide `CIRCUITS_LAB.md` §7. `U` deja de ser un tipo válido. Cambian:
+  - `COMPONENT_PINS` y `_REF_RE`;
+  - las claves `Z1:1`/`Z1:2` de `mna.problem`;
+  - el motor rápido, `sim_transitorio`, `simulacion`, el editor, el esquema y la paleta;
+  - SPICE: exporta `TZ1 … Z0= TD=` y lee `TZn` como `Zn`.
+- Un circuito con un tipo nuevo (`circuit.TIPOS_7`, hoy `Z`) se escribe como **`engcircuit/7.0`**, en `to_netlist`, `to_storage` y el SPICE exportado (`circuit.version_de`). Los demás siguen en `6.0` con su huella, y el lector acepta las dos.
+- Sigue abierta la otra desviación: el interruptor controlado por tiempo es una `R` con `interruptor`, no el tipo `S`.
+- Pruebas:
+  - las de la línea, el régimen permanente y la biblioteca de CI-4, cambiadas a `Z`; en `test_circuits_ci4_biblioteca_componentes.py` el ejemplo de tipo inexistente pasa de `Z` a `W`;
+  - nueva `test_un_circuito_con_linea_es_engcircuit_7_y_sin_ella_sigue_en_6`, que comprueba la versión con y sin línea, la ida y vuelta por almacenamiento y SPICE, y que `U` se rehúsa. La mutación que vacía `TIPOS_7` se detecta.
+- Documentación: `CIRCUITS_LAB.md` (la nota de la desviación pasa a «alineado»), `CIRCUITS_LAB_README.md`, y una nota en `GATE-CIRCUITS-LAB-CI6-6.md`.
+- Local: suite completa sin `slow`/`perf`/`external` (4 grupos): 18 611 pasan, **1 fallo**, 148 saltadas, 1 xfail. El fallo era `test_circuits_ci4_biblioteca_componentes.py::test_regla_de_procedencia_y_forma[kw5]`, que usaba `kind="Z"` como ejemplo de tipo inexistente; pasa a `W` y el fichero pasa entero (30). La suite completa no se ha repetido tras ese cambio de prueba. Sin `slow`, sin `external`, sin CI.
+
+## 2026-11-12 - Documentación al día con CI-6 (sin cambios de código)
+
+- `docs/labs/CIRCUITS_LAB.md`:
+  - estado de la cabecera, pines de `U` y notas de estado en §8.1, §8.11 y §8.13;
+  - la desviación del plan: la línea es `U`, no `Z`, y `CIRCUIT_VERSION` no se subió a `7.0` (queda como deuda).
+- `docs/labs/CIRCUITS_LAB_README.md`: módulos `sim_*`, `mna/rapido.py`, `mna/pnjlim.py`, los paneles de cola y enlaces, `COMPONENT_PINS` y la lista de pruebas de CI-6.
+- `docs/domain/PERSISTENCE.md`: las 26 migraciones.
+- `docs/specs/ERROR-CODES.md`: AC-SIM-001…004 con arreglos, pnjlim y reanudación.
+- `docs/testing/TEST-SUITE.md`: la última ejecución local, fechada.
+- `README.md`: estado de CI-6 y simulación.
+- Local: los ficheros de prueba que leen documentos, 1111 pasan; matriz al día.
+
+## 2026-11-12 - Circuitos CI-6: línea de transmisión ideal, régimen permanente por disparo, más reanudación y §8.11 guardado (CI-6 no cerrada)
+
+- **§8.1/§8.2**: reanudación también del AC exacto (bloques de 8 frecuencias), del peor caso por esquinas y del paramétrico por familias (`sim_control.recorre`, `EstadoLista`); siguen sin reanudar OP, DC, paramétrico de rejilla, AC rápido y MC nativo.
+- **§8.13 línea ideal** (tipo `U`, el T de SPICE) solo en el motor rápido: Branin en TRAN con quiebros retrasados por las sumas de los TD (paso > TD se rehúsa), ABCD exacta en AC con segundo camino por el equivalente en π en el motor de CA exacto, continua = transformador n = 1 (`mna.problem`, `allow_lines`); SPICE de ida y vuelta (`TU1 … Z0= TD=`; `F=`/`NL=` rehusados); símbolo, paleta y ficha del editor (la biblioteca pasa a 16 tipos). OP/DC/MC/WORST/PARAM y el motor exacto la rehúsan.
+- **§8.13 régimen permanente** por disparo (`sim_transitorio.estacionario`, `TRAN {"estacionario": T}`): buck con diodo en conducción continua contra 150 periodos de fuerza bruta; en discontinua falla cerrado.
+- **§8.11**: migración 026 `simulation_links`; `simulacion_maestria.guarda`/`enlaces` (la huella se recalcula al leer; una fila alterada se rehúsa); `PanelEnlaces` en el panel de simulación (solo lista).
+- Pruebas nuevas: 92 en cuatro ficheros `test_circuits_ci6_*`; cambian `test_circuits_ci4.py` (16 tipos) y `test_migration.py` (26 migraciones). Mutaciones a mano: 31 (25 detectadas, 5 que sobrevivían con prueba añadida, 1 equivalente).
+- Local: suite completa sin `slow`/`perf`/`external` 18 611 pasan, 148 saltadas, 1 xfail, 0 fallos (4 grupos); los 13 ficheros que leen los documentos, 862 pasan. Sin `slow`, sin `external` (sin ngspice: la exportación de la línea no se ha simulado), sin CI.
+- Gate `GATE-CIRCUITS-LAB-CI6-6.md`; matriz regenerada (solo listas de pruebas).
+
+## 2026-11-12 - Circuitos CI-6: el resto de la lista (UI de la cola, §8.11, pnjlim, región, temperatura, D12, convertidores y línea; CI-6 no cerrada)
+
+- **§8.1/§8.2**: resultados parciales y reanudación del transitorio y del Monte Carlo ampliado (`sim_control`: estado con huella del circuito y de los ajustes; la corrida reanudada da lo mismo que la entera con el motor exacto, 10⁻¹² con el rápido en MC). Cola en el panel de simulación (`ui/simulacion_cola.py`): encolar, parcial, cancelar, reanudar.
+- **§8.14** botón «arreglar»: `sim_arreglos` describe y aplica; AC-SIM-001 propone R a tierra o en serie desde el DRC, AC-SIM-002 un Newton más largo; el usuario elige, nada se aplica solo. El hilo de la cola ya no muere si calcular los arreglos falla.
+- **§8.11**: `application/simulacion_maestria` — la predicción del estudiante contra la corrida sellada da evidencia F9 para `MasteryService` (sin segundo camino no hay veredicto).
+- **§8.3**: `pnjlim` (`mna/pnjlim.py`, opción del Newton apagada por defecto; primer rescate de `sim_op` y reintento de la solución de t = 0 del transitorio); hipótesis de región recalculada con las desigualdades de libro, un paso VERIFY por dispositivo.
+- **§8.4**: `Br(T)`, `EG(T)` de Varshni, MOSFET `Kp(T)`/`Vto(T)`, JFET `Vp(T)`/`Idss(T)` en `modelo_t`.
+- **D12 corregido** (`f8l-transient/1.3`): C/L con IC toman iC(0)/vL(0) exactos de la solución de t = 0; los oráculos de dos ficheros F8-L que modelaban la sonda pasan a la recurrencia exacta (cotas más estrictas).
+- **§8.13**: interruptor controlado por tiempo en TRAN (R con `interruptor`; flancos como quiebros) y corpus de buck/boost síncronos, buck con diodo y línea LC concentrada. No: línea distribuida ideal, convertidor con diodo en régimen permanente.
+- Pruebas nuevas: 106 en siete ficheros `test_circuits_ci6_*` y una en `_rapido`. Las de CI-6 restauran la precisión global de `mpmath` (dos bajaban la de otros ficheros). Mutaciones a mano: 21 (18 detectadas, 2 que sobrevivían con prueba añadida, 1 equivalente).
+- Local: suite completa sin `slow`/`perf`/`external` 18 518 pasan, 148 saltadas, 1 xfail, 0 fallos (4 grupos); las 5 `perf` de §8.15 pasan (OP sellado por `corre` 14,0 ms). Sin `slow`, sin `external` (sin ngspice aquí), sin CI.
+- Gate `GATE-CIRCUITS-LAB-CI6-5.md`; matriz regenerada (solo listas de pruebas). CI de GitHub no ejecutada.
+
+## 2026-11-12 - Circuitos CI-6: el OP sellado de 100 nudos baja de 20 ms (§8.15; CI-6 no cerrada)
+
+- Mismas comprobaciones, menos trabajo en fracciones: `invariantes.SumaExacta`/`producto`/`suma_exacta` (sumas de productos agrupadas por denominador, sin reducir cada término; un cero sale sin `gcd`) en `kcl`, `kvl`, `balance_potencias`, las invariantes de `verificacion` (KCL, KVL por lazos, balance), la KCL de `metodo_reduccion` y `sim_op.potencias_lineales`; `canonicos.gauss` admite filas dispersas y elige columna con un montículo perezoso (misma regla); `metodo_nodal` arma la matriz dispersa; `fmt_frac` con `str`.
+- Medido (`pytest -m perf … -k op_100`, este contenedor): OP 100 nudos por `corre` 13,1–16,0 ms en 11 pasadas; con el código de partida, en el mismo contenedor, 18,7–25,2 ms en 9 (3 sobre el umbral). Umbral sin tocar; sin medir en otra máquina ni en CI.
+- Pruebas nuevas `tests/test_circuits_ci6_rendimiento_op.py` (269): el código anterior copiado como oráculo da los mismos veredictos y textos en 59 circuitos (R, V, I, E, G, H, F, O, T) con soluciones buenas y estropeadas; `verifica` rechaza las estropeadas; sumas y Gauss contra `sum`/`Fraction`, el `gauss` anterior y `solve_exact_denso`. Mutaciones 16: 11 detectadas, 5 equivalentes (una línea redundante de Gauss, quitada).
+- Hallazgo ajeno sin corregir: `test_circuits_ci12_ui_render.py::test_un_lienzo_sin_datos_no_dibuja_nada` falla si corre tras los ficheros de CI-0/CI-1 en la misma sesión (también con el código de partida).
+- Local: la prueba nueva (269) y los ficheros de CI-0, CI-1, CI-6, arquitectura y seguridad (865) pasan. Suite completa sin `slow`/`perf`/`external`: 18 412 pasan, 148 saltadas, 1 xfail, 0 fallos (4 grupos). CI no ejecutada.
+- Gate `GATE-CIRCUITS-LAB-CI6-4.md`; matriz regenerada (solo listas de pruebas).
+
 ## 2026-11-12 - Circuitos CI-6: rendimiento de §8.15 y parte de lo pendiente (no cerrada)
 
 - **Álgebra exacta dispersa** (mismos resultados exactos): `mna.linear.solve_exact` por eliminación dispersa con pivote tipo Markowitz (el denso queda como `solve_exact_denso` y lo usa el segundo camino T6-2); `canonicos.gauss` disperso con pivote de mayor módulo; la tubería sellada de CI-1 sin bucles O(n²) (plan serie/paralelo incremental y recordado, KCL por pieza una vez, conversiones recordadas); `mna.analysis.substitute` copiaba en O(n²).

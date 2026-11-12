@@ -49,10 +49,10 @@ data migration, `ICS` calendar interchange.
 | AC-TUT-004 | policy rejected (socratic reveal too early) | WARNING | RECOVER | yes | F12 |
 | AC-TUT-005 | LLM unavailable (LLM=OFF or no provider) | INFO | RETRY | yes | F12 |
 | AC-TUT-006 | provider error or timeout | ERROR | RETRY | yes | F12 |
-| AC-SIM-001 | circuit has no unique solution in this analysis (singular/inconsistent; causes from the electrical DRC) | ERROR | RECOVER | yes | CI-6 |
-| AC-SIM-002 | Newton does not converge for the operating point, not even with .nodeset, GMIN stepping or source stepping | ERROR | RECOVER | yes | CI-6 |
-| AC-SIM-003 | simulation time budget exhausted (timeout); suggests fewer samples/points or ngspice | ERROR | RETRY | yes | CI-6 |
-| AC-SIM-004 | simulation cancelled by the user | INFO | NONE | yes | CI-6 |
+| AC-SIM-001 | circuit has no unique solution in this analysis (singular/inconsistent; causes from the electrical DRC); proposes, from the DRC, a 1 GΩ resistor to ground or a 1 mΩ series resistor (`arreglos`, never applied automatically) | ERROR | RECOVER | yes | CI-6 |
+| AC-SIM-002 | Newton does not converge for the operating point, not even with pnjlim, .nodeset, GMIN stepping or source stepping; proposes a 4× longer Newton plus the DRC fixes (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
+| AC-SIM-003 | simulation time budget exhausted (timeout); suggests fewer samples/points or ngspice; TRAN, extended MC, exact AC, WORST and PARAM families can be resumed from the saved state | ERROR | RETRY | yes | CI-6 |
+| AC-SIM-004 | simulation cancelled by the user (resumable like AC-SIM-003 when the analysis keeps state) | INFO | NONE | yes | CI-6 |
 | AC-SIM-005 | transient minimum time step reached without meeting the tolerance (discontinuities, switches with Ron = 0); proposes Gear/BE or a smaller maximum step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
 | AC-SIM-006 | numerical (trapezoidal) oscillation in the transient: raised when the second path fails, otherwise returned as a warning in `medidas["avisos"]`; proposes BE/Gear or a smaller step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
 

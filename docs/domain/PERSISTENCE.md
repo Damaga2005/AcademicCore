@@ -10,3 +10,42 @@
 - Repositories map rows ↔ domain dataclasses explicitly; domain never sees
   a row object. `test_persistence.py` proves create → close → reopen →
   identical recovery, including id counters.
+
+## Current state (2026-11-12)
+
+The list above describes Phase 1. `Database` now applies **26** forward-only migrations, in
+order (`infrastructure/database.py::_MIGRATIONS`), each one additive and tracked in
+`schema_version`. A migration that fails leaves no partial schema: it runs inside one
+explicit transaction.
+
+| # | File | Concern |
+|---|---|---|
+| 001 | `001_academic.sql` | academic hierarchy |
+| 002 | `002_grading.sql` | grading records (Decimal as TEXT) |
+| 003 | `003_planning.sql` | assignments, exams, projects, labs, tasks, deadlines |
+| 004 | `004_study.sql` | study marks, sessions, notifications |
+| 005 | `005_resources.sql` | resources: metadata, append-only versions, provenance |
+| 006 | `006_fts.sql` | FTS5 derived index (rebuildable, never canonical) |
+| 007 | `007_documents.sql` | document derivations (Resource → Document AST) |
+| 008 | `008_academic_f4.sql` | F4 academic management |
+| 009 | `009_authoring.sql` | F5 authoring lifecycle and academic links |
+| 010 | `010_engineering.sql` | F6 engineering: projects, circuits (netlist), calculations |
+| 011 | `011_assessment.sql` | F9 assessments |
+| 012 | `012_academic_f41.sql` | F4.1 academic management |
+| 013 | `013_legacy_payload_version.sql` | F4.1 legacy payload migrator version |
+| 014 | `014_f42_search_history.sql` | F4.2 search history |
+| 015 | `015_sync_log.sql` | F13-ext sync log and state |
+| 016 | `016_qbank_ingest.sql` | D7 question-bank ingestion |
+| 017 | `017_f9_attempt_evidence.sql` | F9 attempt snapshots and correction evidence |
+| 018 | `018_f10_mastery.sql` | F10 mastery states and observations |
+| 019 | `019_f11_adaptive.sql` | F11 adaptive plans |
+| 020 | `020_f12_tutor.sql` | F12 Socratic tutor turns |
+| 021 | `021_cloud_sync.sql` | F13 cloud sync status |
+| 022 | `022_engineering_bloques.sql` | block library of a circuit (Circuits CI-4 §7.7) |
+| 023 | `023_circuit_versions.sql` | version history of a circuit (CI-4 §7.12) |
+| 024 | `024_project_bloques.sql` | shared block library of a project (CI-4 §7.7) |
+| 025 | `025_project_componentes.sql` | user component library of a project (CI-4 §7.3) |
+| 026 | `026_simulation_links.sql` | simulation reports linked to an exercise, topic and concepts (Circuits CI-6 §8.11). The key is the link digest, which `simulacion_maestria.enlaces` recomputes on read; a row that does not match is refused |
+
+`tests/test_migration.py` checks the count, the order and that every file splits into
+statements; `tests/test_circuits_ci6_enlaces_bd.py` covers 026.

@@ -106,6 +106,8 @@ Nada más se salta, silencia o excluye.
 | Perf (presupuesto temporal) | 3 | 5 | perf | sí |
 | External/misc (Stirling, reproducibilidad) | 2 | 7 | external+repro | parcial |
 
+**Actualización 2026-11-12 (local, no CI):** el árbol tiene 649 ficheros `tests/test_*.py`. La última ejecución completa sin `slow`, `perf` ni `external` se hizo en 4 grupos en paralelo, con `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"`. Resultado: **18 611 pasan**, 148 saltadas, 1 xfail, 0 fallos (rama `claude/busy-dirac-obs1hy`, `GATE-CIRCUITS-LAB-CI6-6.md`). No se ejecutaron las `slow`, las `external` (sin ngspice) ni la CI de GitHub. La tabla de arriba es la línea base anterior a D5 y no se ha recontado por área.
+
 **Actualización UX 2026:** el árbol actual tiene 168 ficheros de test y 4962 tests (más 8 del recorrido de
 certificación, `test_ux_certification.py`). El rediseño añadió 136 tests en 10 ficheros (`test_practice_service`,
 `test_ux_routes`, `test_ux_shell`, `test_ux_engineering`, `test_ux_practice`, `test_ux_dialogs`, `test_ux_motion`,

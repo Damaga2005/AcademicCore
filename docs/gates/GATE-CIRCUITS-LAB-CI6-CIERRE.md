@@ -7,6 +7,8 @@ Fecha: 2026-10-31 · Rama `claude/cierre-ci0-ci5` · Spec `docs/labs/CIRCUITS_LA
 > **2026-11-12:** el inventario de §3 se revisó en `GATE-CIRCUITS-LAB-CI6-2.md`
 > (la mayoría de los «no hecho» de abajo están hechos allí, con sus pruebas);
 > esta tabla se conserva tal como quedó el 2026-10-31.
+> El rendimiento (§8.15) se midió en `GATE-CIRCUITS-LAB-CI6-3.md` y el OP sellado
+> de 100 nudos, en `GATE-CIRCUITS-LAB-CI6-4.md`.
 
 ## 1. Veredicto
 
@@ -89,3 +91,12 @@ Local, Linux, Python 3.13. **No es CI.**
 - La diferencia finita contrasta la analítica en redes lineales (V(p)
   racional); en no lineales no se ha probado.
 - T8-5 se hace en **un** circuito lineal.
+
+> Nota 2026-11-12 (quinta tanda): las filas abiertas de este gate y de los siguientes (cola
+> en la UI, parciales, reanudación, «arreglar», §8.11, `pnjlim`, región, temperatura de FET,
+> D12, convertidores y línea concentrada) se tratan en `GATE-CIRCUITS-LAB-CI6-5.md`. CI-6
+> sigue sin cerrar: CI de GitHub no ejecutada y lo parcial que nombra ese gate.
+>
+> Nota 2026-11-12 (sexta tanda): la línea ideal, el régimen permanente del convertidor con
+> diodo, la reanudación de AC/WORST/PARAM y la persistencia de §8.11 se tratan en
+> `GATE-CIRCUITS-LAB-CI6-6.md`. CI-6 sigue sin cerrar (CI de GitHub no ejecutada).

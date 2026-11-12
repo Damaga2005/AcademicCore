@@ -452,6 +452,22 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
 - **`ResultadoSim`**: el resultado del análisis.
 - `mide(...)`: medidas §8.9.4 sobre muestras (todo `Decimal`, sin reloj).
 - `corre(...)`: despacha el análisis con pasos y verificación.
+- `equivalente_pi(...)`: cada línea ideal `Z` cambiada por su π exacto a una frecuencia. Es el segundo camino del AC rápido con líneas: lo resuelve el motor de CA exacto.
+
+Módulos de apoyo de la simulación (CI-6, `circuits/sim_*.py`):
+
+- **`sim_control.py`**: `Control` (cancelar, plazo, progreso, parciales), `punto`, y reanudación con huella (`guarda`/`recupera`). Estados: `EstadoTran`, `EstadoMC`, `EstadoLista`. `recorre` es el bucle reanudable de elementos independientes (AC exacto por bloques, esquinas de WORST, familias de PARAM). También `SimulationReport`.
+- **`sim_transitorio.py`**: `integra` por trozos (motor exacto o rápido) y `corre_tran` (TR contra TR/2). Además:
+  - interruptor controlado por tiempo (una `R` con `interruptor`);
+  - `quiebros`, con los retrasados por las líneas;
+  - `estacionario`, el régimen permanente por disparo (`TRAN {"estacionario": T}`), y `comprueba_periodico`;
+  - `elige_motor`.
+- **`sim_op.py`**: OP no lineal con rescates (pnjlim, `.nodeset`, GMIN, fuentes) y `hipotesis_region`.
+- **`sim_mc.py`**, **`sim_parametrico.py`** (familias, temperatura con `modelo_t`, objetivo, optimización), **`sim_ac.py`**, **`sim_ruido.py`**, **`sim_fourier.py`**, **`sim_medidas.py`**, **`sim_csv.py`**.
+- **`sim_arreglos.py`**: arreglos que propone un error (`para_drc`, `describe`, `aplica`, `aplicables`); nunca se aplican solos.
+- Aplicación: `application/simulacion_cola.py` (`ColaSimulacion`: encolar, parcial, cancelar, reanudar, arreglar). `application/simulacion_maestria.py`:
+  - `EnlaceEjercicio`, `enlaza`, `evidencia` y `aplica`, que lleva la evidencia a `MasteryService`;
+  - `guarda` y `enlaces`, sobre la tabla `simulation_links`.
 
 ### 2.37 `examenes.py` — Casos dorados de exámenes reales (§5/§15, semilla)
 
@@ -1194,15 +1210,17 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
 
 - **`circuit.py`** (≈252 líneas): `Component` (frozen: `ref`, `type`, `value: Quantity`, `pins`,
   `parameters`, `metadata`), `Circuit` (`add`, `validate`, `to_netlist`, `to_storage`/`from_storage`,
-  `from_netlist`), `COMPONENT_PINS` (`R C L V I D Q M J E G H F O T`),
-  `CIRCUIT_VERSION = "engcircuit/6.0"`, `EngineeringProject`.
+  `from_netlist`), `COMPONENT_PINS` (`R C L V I D Q M J E G H F O T Z X`; `Z` es la línea ideal de CI-6 y `X` el bloque),
+  `CIRCUIT_VERSION = "engcircuit/6.0"` y `version_de` (`engcircuit/7.0` si el circuito usa un tipo de `TIPOS_7`, hoy la `Z`), `EngineeringProject`.
 - **`units.py`** (≈300 líneas): `Unit`, `Quantity` (`Decimal` + dimensión SI con exponentes enteros),
   `parse_unit`, `parse_quantity`; constantes `VOLTAGE`, `CURRENT`, `RESISTANCE`, `CAPACITANCE`,
   `INDUCTANCE`, `FREQUENCY`, `TIME`, `POWER`, `ADMITTANCE`, `DIMENSIONLESS`…
 
 ### 3.2 `mna/` — MNA exacto (F8-B … F8-M)
 
-- **`problem.py`**: `MNAProblem`, `unknown_labels`, `build_mna_problem` (validación + ensamblado `A x = z`).
+- **`problem.py`**: `MNAProblem`, `unknown_labels`, `build_mna_problem` (validación + ensamblado `A x = z`). La opción `allow_lines` admite la línea ideal `Z` (en continua, el transformador n = 1); `validate_line`.
+- **`rapido.py`** (CI-6 §8.15): motor en coma flotante con LU dispersa propia para OP, AC y transitorio BE/TR de paso fijo de circuitos lineales. Es el único que simula la línea `Z`: ABCD en AC, Branin en transitorio.
+- **`pnjlim.py`** (CI-6 §8.3): la limitación de SPICE en uniones pn como factor común del paso de Newton (`solve_nonlinear_dc(..., limit_junctions=True)`).
 - **`linear.py`**: `solve_exact` (Gauss-Jordan sobre `Fraction`), `LinearSolveStatus`, `LinearSolveOutcome`.
 - **`solver.py`**: `solve_linear_dc` y `fundamental_cycle_chords` (grafo puro, testable aparte).
 - **`result.py`**: `SolveStatus`, `NodeVoltage`, `BranchCurrent`, `ElementPower`,
@@ -1448,7 +1466,9 @@ gráficos de análisis viven en:
 2. **`ui/lab_view.py`** — `PlotView` (gráfica 2D genérica), `PlotView3D` (gráfica 3D),
    `BodePlotView` (diagrama de Bode en dos paneles sincronizados de magnitud y fase).
 3. **`ui/waveform.py`** — `WaveformWidget` (formas de onda del transitorio y de la simulación).
-4. **`ui/simulation.py`** — `SimulationPanel` (controles de análisis de §8).
+4. **`ui/simulation.py`** — `SimulationPanel` (controles de análisis de §8). Incluye dos paneles de `ui/simulacion_cola.py`:
+   - `PanelCola`: encolar, parcial, cancelar, reanudar, arreglar;
+   - `PanelEnlaces`: los informes enlazados con ejercicios, de solo lectura.
 5. **`ui/virtual_lab.py`** — `VirtualLabPanel` (instrumentos virtuales; «zero solver code»).
 6. **`ui/workspace.py`** — `Panel`, `KeyValueList` (listas clave/valor de «Resultados»), `HintList`.
 
@@ -1475,7 +1495,7 @@ UI). La batería de circuitos vive en **50 ficheros** `tests/test_circuits*.py`:
 | **TR-S-2** (vista de bloques / grafo de flujo de señal) | `test_circuits_trs2_ola1.py`, `test_circuits_trs2_ola2.py`, `test_circuits_trs2_ola3.py`, `test_circuits_trs2_ola4.py`, `test_circuits_trs2_ola5_ui.py` |
 | **CI-4** (editor, bloques, buses, cableado, salidas) | `test_circuits_bloques.py`, `test_circuits_bloques_edicion.py`, `test_circuits_bloques_ui.py`, `test_circuits_ci4.py`, `test_circuits_ci4_ui.py`, `test_circuits_biblioteca.py`, `test_circuits_biblioteca_ui.py`, `test_circuits_buses.py`, `test_circuits_cableado.py`, `test_circuits_etiquetas.py`, `test_circuits_reconectar.py`, `test_circuits_salidas.py`, `test_circuits_ci4_parametros*.py`, `test_circuits_ci4_bloques_serie*.py`, `test_circuits_ci4_biblioteca_componentes.py`, `test_circuits_ci4_informe_docx_pdf.py`, `test_circuits_ci4_rendimiento.py`, `test_circuits_ci4_param_modelo*.py`, `test_circuits_ci4_lib_asistente.py`; externas con programas reales: `test_circuits_ci4_ltspice.py`, `test_circuits_ci4_lib_ltspice.py` (LTspice, `ACORE_LTSPICE`/`ACORE_LTSPICE_LIB`), `test_circuits_ci4_informe_libreoffice.py` (LibreOffice) |
 | **CI-5** (SPICE y contraste ngspice) | `test_circuits_spice.py`, `test_circuits_spice_ui.py`, `test_circuits_ngspice_ui.py` |
-| **CI-6** (simulación) | `test_circuits_ci6_sim.py`, `test_circuits_ci6_*.py` (op, tran, ac, mc, parametrico, medidas, ruido_fourier, control, t8, corpus, cierre, rapido, rendimiento_algebra, resto, cola; `perf`: `test_circuits_ci6_perf.py`; `external`: `test_circuits_ci6_ngspice.py`) |
+| **CI-6** (simulación) | `test_circuits_ci6_sim.py`, `test_circuits_ci6_*.py` (op, tran, ac, mc, parametrico, medidas, ruido_fourier, control, t8, corpus, corpus_conmutados, cierre, rapido, rendimiento_algebra, rendimiento_op, resto, cola, ui_cola, reanudar_arreglar, reanudar_otros, maestria, enlaces_bd, pnjlim, region, temperatura, linea_ideal, estacionario; `perf`: `test_circuits_ci6_perf.py`; `external`: `test_circuits_ci6_ngspice.py`) |
 | **CI-8** (calculadoras DC/AC/tiempo/dispositivos/analógico) | `test_circuits_ci8.py`, `test_circuits_ci8_ola2.py`, `test_circuits_ci8_ola3.py`, `test_circuits_ci8_ola4.py` |
 | **UI del panel** (§5) | `test_ux_engineering.py` |
 

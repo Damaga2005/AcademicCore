@@ -94,7 +94,9 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
     for n in libres:
         grupos.setdefault(raiz(n), []).append(n)
     n = len(nodos)
-    a = [[Fraction(0)] * n for _ in range(n)]
+    # filas dispersas (columna -> coeficiente): Gauss las toma tal cual en vez de
+    # recorrer n² ceros (§8.15); la ecuación es la misma
+    a: list[dict[int, Fraction]] = [{} for _ in range(n)]
     b = [Fraction(0)] * n
     filas: list[str] = [""] * n
     usadas = [False] * n
@@ -114,8 +116,9 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         terminos, rhs, texto = _kcl_grupo(
             circuito, comps, miembros, nodos, idx, ref, set(fijos), por_red)
         primero = miembros[0]
+        fila_kcl = a[idx[primero]]
         for j, v in terminos.items():
-            a[idx[primero]][j] += v
+            fila_kcl[j] = fila_kcl.get(j, Fraction(0)) + v
         b[idx[primero]] += rhs
         usadas[idx[primero]] = True
         filas[idx[primero]] = f"KCL en {'+'.join(sorted(miembros))}: {texto}"

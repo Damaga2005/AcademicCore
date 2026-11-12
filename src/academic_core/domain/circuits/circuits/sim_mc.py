@@ -245,6 +245,7 @@ def medida_nudo(nudo: str, motor: str = "auto"):
             return Decimal(repr(estado["rapida"](c)))
         return exacta(c)
     m.motor = lambda: estado["motor"]
+    m.clave = ("nudo", nudo, motor)     # reanudación (§8.1/§8.2): misma medida
     return m
 
 
@@ -327,12 +328,26 @@ def histograma(orden: list, media: Decimal, sd: Decimal) -> dict:
 
 def monte_carlo(circuito: Circuit, vars_: dict, medida, n: int = 200, semilla: int = 7,
                 lhs: bool = False, limites=None) -> dict:
-    from academic_core.domain.circuits.circuits.sim_control import punto
+    from academic_core.domain.circuits.circuits import sim_control as SC
     filas = plan(vars_, n, semilla, lhs)
-    ys = []
+    ys: list = []
+    clave = None
+    if SC.hay_control() and getattr(medida, "clave", None) is not None:
+        # §8.1/§8.2: salidas tras cada muestra, para parciales y para reanudar;
+        # solo con una medida de clave estable (si no, no se sabe si casa)
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        clave = SC.huella("MC", circuit_digest(circuito), repr(sorted(vars_.items(), key=str)),
+                          n, semilla, lhs, medida.clave)
+        previo = SC.recupera(clave)
+        if previo is not None:
+            ys = list(previo.salidas[:previo.n])
     for i, asig in enumerate(filas):
-        punto("MC: muestra", i, n)
+        if i < len(ys):
+            continue
+        SC.punto("MC: muestra", i, n)
         ys.append(medida(_con(circuito, asig)))
+        if clave is not None:
+            SC.guarda(clave, SC.EstadoMC(len(ys), n, ys))
     xs = {r: [asig[r] for asig in filas] for r in vars_}
     est = estadisticas(xs, ys, limites)
     est["muestreo"] = "hipercubo latino" if lhs else "Monte Carlo simple"

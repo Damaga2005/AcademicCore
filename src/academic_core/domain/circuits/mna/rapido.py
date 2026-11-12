@@ -17,9 +17,17 @@ F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
   `mna.transient`. La matriz no cambia entre pasos: **se factoriza una vez**
   y cada paso es una sustitución hacia delante y atrás.
 * OP en continua (C abierto, L en corto).
+* Línea de transmisión ideal `Z` (CI-6 §8.13; el elemento T de SPICE): en
+  continua es su límite (transformador n = 1, lo sella `mna.problem`); en AC
+  sus dos filas pasan a la matriz ABCD exacta (A = D = cos θ,
+  B = jZ0·sen θ, C = j·sen θ/Z0, θ = ωTD); en transitorio, al modelo de
+  Branin (método de las características): ``v1(t) − Z0·i1(t) =
+  v2(t−TD) + Z0·i2(t−TD)`` y simétrico, con la historia interpolada
+  linealmente (exacta si TD es múltiplo del paso). Antes de t0 la historia
+  es el estado inicial (la línea en continua).
 
 **Dominio** (lo de fuera se rehúsa con `NoSoportado`, nunca se aproxima):
-elementos lineales de arriba; fuentes con onda (`wave`) en V e I; sin
+elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I; sin
 dispositivos no lineales (D, Q, M, J ni variantes); sin H/F controladas por
 una fuente de corriente (su término constante no se separa de la excitación).
 
@@ -201,6 +209,7 @@ class SistemaRapido:
     ondas: list            # [(ref, tipo, spec, dc, (ip, im) | k)]
     fuentes: dict          # ref -> ("V", k) | ("I", ip, im)
     evaluadores: list | None = None   # onda -> función float de t (perezoso)
+    lineas: list = ()      # [(ref, k1, k2, p1, p2, s1, s2, Z0, TD)] (None = referencia)
 
     def tension(self, x: list, red: str):
         i = self.nudos.get(red)
@@ -222,7 +231,7 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             if ctrl is not None and ctrl.type.upper() == "I":
                 raise NoSoportado(f"{c.ref}: controlada por la fuente de corriente "
                                   f"{ctrl.ref} (no se separa su término constante)")
-    prob = build_mna_problem(circuito, allow_transient=True)
+    prob = build_mna_problem(circuito, allow_transient=True, allow_lines=True)
     n = prob.size
     g = [{j: float(v) for j, v in enumerate(fila) if v} for fila in prob.matrix]
     b = [float(v) for v in prob.rhs]
@@ -241,9 +250,18 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             spec = _validate_wave(c)
             if spec is not None and spec.get("type") != "dc":
                 ondas.append((c.ref, t, spec, c.value.to_base(), donde))
+    from academic_core.domain.circuits.mna.problem import validate_line
+    lineas = []
+    for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
+        if c.type.upper() == "Z":
+            z0, td = validate_line(c)
+            ni = prob.node_index.get
+            lineas.append((c.ref, prob.vsource_index[f"{c.ref}:1"],
+                           prob.vsource_index[f"{c.ref}:2"], ni(c.pins["1"]), ni(c.pins["2"]),
+                           ni(c.pins["3"]), ni(c.pins["4"]), float(z0), float(td)))
     aux = dict(prob.vsource_index)
     return SistemaRapido(circuito, n, dict(prob.node_index), aux, g, b, caps, bobs,
-                         ondas, fuentes)
+                         ondas, fuentes, None, lineas)
 
 
 def _suma(fila: dict, j, v) -> None:
@@ -296,6 +314,19 @@ def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
         _sella_c(filas, i1, i2, 1j * w * c)
     for _ref, k, ind in sis.bobs:
         _suma(filas[k], k, -1j * w * ind)
+    for _ref, k1, k2, p1, p2, s1, s2, z0, td in sis.lineas:
+        th = w * td
+        a, bb, cc = math.cos(th), 1j * z0 * math.sin(th), 1j * math.sin(th) / z0
+        # v1 − A·v2 + B·i2 = 0 ; i1 − C·v2 + D·i2 = 0 (i2 entra por el puerto 2)
+        f1, f2 = {}, {k1: 1.0, k2: a}
+        _suma(f1, p1, 1.0)
+        _suma(f1, p2, -1.0)
+        _suma(f1, s1, -a)
+        _suma(f1, s2, a)
+        f1[k2] = bb
+        _suma(f2, s1, -cc)
+        _suma(f2, s2, cc)
+        filas[k1], filas[k2] = f1, f2
     return filas
 
 
@@ -326,7 +357,8 @@ class TrazaRapida:
     tiempos: list          # float, s
     estados: list          # una lista de float por instante (x completo)
     sistema: SistemaRapido
-    final: tuple = ({}, {})    # (corriente de cada C, tensión de cada L) al final
+    final: tuple = ({}, {}, {})    # (corriente de cada C, tensión de cada L, historia
+    #                                de cada línea: (ts, v1, i1, v2, i2)) al final
 
     def corriente_l(self, ref: str) -> list:
         k = self.sistema.aux[next(r for r in self.sistema.aux if r.upper() == ref.upper())]
@@ -382,8 +414,56 @@ def _b_en(sis: SistemaRapido, t: float, ctx) -> list:
     return b
 
 
+def _historia_en(hist: tuple, t: float, cursor: list | None = None) -> tuple:
+    """(v1, i1, v2, i2) de la historia de una línea en `t`, interpolada
+    linealmente; antes del primer instante, el primero (el estado inicial se
+    extiende hacia atrás). `cursor` (lista de un entero) acelera la búsqueda
+    cuando `t` crece de una llamada a otra."""
+    ts = hist[0]
+    if t <= ts[0]:
+        return tuple(h[0] for h in hist[1:])
+    j = cursor[0] if cursor is not None else 0
+    if j >= len(ts) - 1 or ts[j] > t:
+        j = 0
+    while j < len(ts) - 1 and ts[j + 1] < t:
+        j += 1
+    if cursor is not None:
+        cursor[0] = j
+    if j >= len(ts) - 1:
+        return tuple(h[-1] for h in hist[1:])
+    ta, tb = ts[j], ts[j + 1]
+    u = (t - ta) / (tb - ta)
+    return tuple(h[j] + (h[j + 1] - h[j]) * u for h in hist[1:])
+
+
+def _sella_branin(filas: list, linea: tuple) -> None:
+    """Filas de la línea en transitorio: v1 − Z0·i1 = E1, v2 − Z0·i2 = E2."""
+    _ref, k1, k2, p1, p2, s1, s2, z0, _td = linea
+    f1, f2 = {k1: -z0}, {k2: -z0}
+    _suma(f1, p1, 1.0)
+    _suma(f1, p2, -1.0)
+    _suma(f2, s1, 1.0)
+    _suma(f2, s2, -1.0)
+    filas[k1], filas[k2] = f1, f2
+
+
+def _fuentes_branin(hist: tuple, t: float, z0: float, td: float, cursor=None) -> tuple:
+    """(E1, E2) en `t`: la onda que llega a cada puerto salió del otro TD antes."""
+    v1, i1, v2, i2 = _historia_en(hist, t - td, cursor)
+    return v2 + z0 * i2, v1 + z0 * i1
+
+
+def _estado_linea(x: list, linea: tuple) -> tuple:
+    _ref, k1, k2, p1, p2, s1, s2, _z0, _td = linea
+
+    def v(i):
+        return 0.0 if i is None else x[i]
+    return v(p1) - v(p2), x[k1], v(s1) - v(s2), x[k2]
+
+
 def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
-                   il: dict | None = None, t0: float = 0.0) -> tuple:
+                   il: dict | None = None, t0: float = 0.0,
+                   hist: dict | None = None) -> tuple:
     """(x0, ic, vl): solución en t0, corriente de cada C y tensión de cada L.
 
     Como `mna.transient` en t = 0: las fuentes valen lo que su onda en t0;
@@ -391,7 +471,8 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
     sin ella está abierto (iC = 0); cada L con corriente dada (`il`) es una
     fuente de corriente y cada L sin ella está en corto (vL = 0).
     `modo="dc"` ignora `vc`/`il` (punto de trabajo: todas abiertas/en corto);
-    `modo="estado"` las usa.
+    `modo="estado"` las usa. Cada línea con historia (`hist`, por ref, en
+    modo "estado") va con sus filas de Branin en t0; sin ella, en continua.
     """
     from academic_core.domain.circuits.math.trig import make_context
     ctx = make_context()
@@ -417,6 +498,12 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
         if ref.upper() in il:
             filas[k] = {k: 1.0}
             bb[k] = il[ref.upper()]
+    hist = {} if modo == "dc" else {k.upper(): v for k, v in (hist or {}).items()}
+    for linea in sis.lineas:
+        h = hist.get(linea[0].upper())
+        if h is not None:
+            _sella_branin(filas, linea)
+            bb[linea[1]], bb[linea[2]] = _fuentes_branin(h, t0, linea[7], linea[8])
     try:
         x = factoriza(filas).resuelve(bb)
     except SingularRapido as exc:
@@ -443,8 +530,8 @@ def transitorio(sis: SistemaRapido, h: float, pasos: int, metodo: str = "TR",
     if h_final is None:
         return traza
     x = traza.estados[-1]
-    ic, vl = traza.final
-    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl), traza.tiempos[-1])
+    ic, vl, hist = traza.final
+    cola = _integra(sis, h_final, 1, metodo, (x, ic, vl, hist), traza.tiempos[-1])
     return TrazaRapida(traza.tiempos + cola.tiempos[1:], traza.estados + cola.estados[1:],
                        sis, cola.final)
 
@@ -457,7 +544,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     if not (h > 0 and pasos >= 1):
         raise ValueError("h > 0 y pasos ≥ 1")
     ctx = make_context()
-    x, ic, vl = inicio if inicio is not None else estado_inicial(sis, "dc", t0=t0)
+    inicio = inicio if inicio is not None else estado_inicial(sis, "dc", t0=t0)
+    x, ic, vl = inicio[:3]
+    hist0 = {k.upper(): v for k, v in (inicio[3] if len(inicio) > 3 else {}).items()}
     k_c = (2.0 if metodo == "TR" else 1.0) / h
     filas = [dict(f) for f in sis.g]
     caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
@@ -469,6 +558,12 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         r_l = k_c * ind
         _suma(filas[k], k, -r_l)
         bobs.append((ref.upper(), k, r_l, sis.nudos.get(c.pins["1"]), sis.nudos.get(c.pins["2"])))
+    for linea in sis.lineas:
+        if h > linea[8] * (1 + 1e-12):
+            # la onda que llega en t salió en t − TD > t − h: haría falta el
+            # estado del propio paso (extrapolar); se rehúsa (SPICE limita h ≤ TD)
+            raise NoSoportado(f"{linea[0]}: paso {h:g} s > TD = {linea[8]:g} s")
+        _sella_branin(filas, linea)
     lu = factoriza(filas)
     tr = 1.0 if metodo == "TR" else 0.0
     # §8.15: estado en listas por índice; la referencia es la casilla n (siempre 0)
@@ -490,6 +585,15 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     rng_l = range(len(bobs))
     il = [x[lk[j]] for j in rng_l]
     vlv = [vl.get(refs_l[j], 0.0) for j in rng_l]
+    # líneas: historia (ts, v1, i1, v2, i2) en listas que crecen; sin historia
+    # previa, el estado inicial (la línea en continua) en t0
+    lineas = list(sis.lineas)
+    hists = []
+    for linea in lineas:
+        previa = hist0.get(linea[0].upper())
+        hists.append(tuple(list(c) for c in previa) if previa is not None else
+                     ([t0],) + tuple([v] for v in _estado_linea(x, linea)))
+    cursores = [[0] for _ in lineas]
     estatico = not sis.ondas
     b_fijo = list(sis.b) + [0.0]
     tiempos = [t0]
@@ -504,8 +608,14 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
             b[c2[j]] -= ieq
         for j in rng_l:
             b[lk[j]] -= rls[j] * il[j] + tr * vlv[j]
+        for linea, hl, cur in zip(lineas, hists, cursores):
+            b[linea[1]], b[linea[2]] = _fuentes_branin(hl, t, linea[7], linea[8], cur)
         x = resuelve(b)
         x.append(0.0)
+        for linea, hl in zip(lineas, hists):
+            hl[0].append(t)
+            for col, val in zip(hl[1:], _estado_linea(x, linea)):
+                col.append(val)
         for j in rng_c:
             v = x[c1[j]] - x[c2[j]]
             icap[j] = gcs[j] * (v - vcap[j]) - tr * icap[j]
@@ -517,7 +627,15 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         estados.append(x)
     icap = {refs_c[j]: icap[j] for j in rng_c}
     vlv = {refs_l[j]: vlv[j] for j in rng_l}
-    return TrazaRapida(tiempos, estados, sis, (dict(icap), dict(vlv)))
+    # solo hace falta la historia de los últimos TD (más el punto anterior)
+    hist = {}
+    for linea, hl in zip(lineas, hists):
+        corte = tiempos[-1] - linea[8]
+        j = 0
+        while j < len(hl[0]) - 1 and hl[0][j + 1] <= corte:
+            j += 1
+        hist[linea[0].upper()] = tuple(tuple(c[j:]) for c in hl)
+    return TrazaRapida(tiempos, estados, sis, (dict(icap), dict(vlv), hist))
 
 
 # ------------------------------------------------- OP repetido (Monte Carlo) --

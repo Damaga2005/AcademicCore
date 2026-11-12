@@ -27,6 +27,15 @@ from academic_core.domain.circuits.units import parse_quantity as q
 
 TAU = 1e-3   # 1 kΩ · 1 µF
 
+@pytest.fixture(autouse=True)
+def _restaura_precision_mpmath():
+    """Una prueba baja la precisión global de mpmath: se restaura al acabar
+    (si no, los oráculos de otros ficheros que corren después pierden cifras)."""
+    previa = mp.mp.dps
+    yield
+    mp.mp.dps = previa
+
+
 
 def rc(fuente_valor="0 V", onda=None, r="1 kohm", c="1 uF", ic=None):
     k = Circuit("rc")

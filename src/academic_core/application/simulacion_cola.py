@@ -16,10 +16,17 @@ uno, en orden**, en un hilo propio, cada uno con su `sim_control.Control`:
 * `cierra()` cancela lo pendiente y lo que corre y espera al hilo (no quedan
   hilos colgados).
 
-Lo que **no** hace: no la usa todavía ninguna pantalla (la UI de simulación
-corre por el servicio del laboratorio); no reanuda un trabajo cancelado por
-donde iba (se vuelve a encolar entero) ni da resultados parciales de un
-trabajo a medias, salvo el progreso.
+* `parcial(id)`: el resultado a medias de un trabajo que corre o que se
+  cortó (los trozos del transitorio y las muestras de Monte Carlo que ya
+  hay; ver `sim_control.guarda`); `None` si su análisis no guarda estado;
+* `reanuda(id) -> id nuevo`: vuelve a encolar un trabajo cancelado o con el
+  plazo agotado, con el estado que dejó, y sigue por donde iba (el mismo
+  circuito y análisis; el resultado es el de una corrida entera, ver la
+  prueba); los análisis que no guardan estado se repiten enteros;
+* `arregla(id, k) -> id nuevo`: aplica el arreglo `k` de un trabajo fallido
+  (`sim_arreglos.aplica`; el usuario lo ha elegido) y encola el resultado.
+
+Lo usa el panel de simulación (`ui/simulacion_cola.py`).
 """
 
 from __future__ import annotations
@@ -60,7 +67,7 @@ class ColaSimulacion:
 
     # ------------------------------------------------------------ API ----
     def encola(self, circuito, analisis, plazo_s: float | None = None,
-               al_progreso=None) -> str:
+               al_progreso=None, _reanudacion: dict | None = None) -> str:
         from academic_core.domain.circuits.circuits.sim_control import Control
         with self._cond:
             if self._cerrada:
@@ -72,11 +79,47 @@ class ColaSimulacion:
                 _t.progreso = (etiqueta, hecho, total)
                 if al_progreso is not None:
                     al_progreso(_t.id, etiqueta, hecho, total)
-            t.control = Control(plazo_s=plazo_s, progreso=progreso)
+            t.control = Control(plazo_s=plazo_s, progreso=progreso,
+                                reanudacion=dict(_reanudacion or {}))
             self._trabajos[tid] = t
             self._pendientes.append(tid)
             self._cond.notify_all()
             return tid
+
+    def parcial(self, tid: str, nudo: str | None = None) -> dict | None:
+        """Lo último que dejó el bucle del trabajo (ver `sim_control.guarda`)."""
+        with self._cond:
+            t = self._trabajos[tid]
+            estados = list(t.control.reanudacion.values()) if t.control is not None else []
+        if not estados:
+            return None
+        # el primero es el de la corrida principal (en TRAN el segundo es el
+        # refinamiento h/2 del segundo camino, que empieza de cero)
+        return estados[0].parcial(nudo if nudo is not None else _mira(t.analisis))
+
+    def reanuda(self, tid: str, plazo_s: float | None = None, al_progreso=None) -> str:
+        """Encola otra vez un trabajo cortado, con el estado que dejó."""
+        with self._cond:
+            t = self._trabajos[tid]
+            if t.estado not in ("cancelado", "fallido") or \
+                    (t.estado == "fallido" and t.codigo != "AC-SIM-003"):
+                raise ValueError(f"{tid} no se cortó (estado {t.estado}, {t.codigo}): "
+                                 "no hay nada que reanudar")
+            estado = dict(t.control.reanudacion) if t.control is not None else {}
+        return self.encola(t.circuito, t.analisis, plazo_s if plazo_s is not None else t.plazo_s,
+                           al_progreso, _reanudacion=estado)
+
+    def arregla(self, tid: str, k: int, plazo_s: float | None = None, al_progreso=None) -> str:
+        """Aplica el arreglo `k` de un trabajo fallido y encola el resultado."""
+        from academic_core.domain.circuits.circuits.sim_arreglos import aplica
+        with self._cond:
+            t = self._trabajos[tid]
+            if t.estado != "fallido" or not 0 <= k < len(t.arreglos):
+                raise ValueError(f"{tid}: no hay arreglo {k} (estado {t.estado})")
+            arreglo = t.arreglos[k]
+        circuito, analisis = aplica(t.circuito, t.analisis, arreglo)
+        return self.encola(circuito, analisis,
+                           plazo_s if plazo_s is not None else t.plazo_s, al_progreso)
 
     def estado(self, tid: str) -> Trabajo:
         with self._cond:
@@ -123,6 +166,7 @@ class ColaSimulacion:
 
     # ---------------------------------------------------------- el hilo ----
     def _bucle(self) -> None:
+        from academic_core.domain.circuits.circuits.sim_arreglos import aplicables
         from academic_core.domain.circuits.circuits.sim_control import arreglos
         from academic_core.domain.circuits.circuits.simulacion import corre
         while True:
@@ -140,11 +184,23 @@ class ColaSimulacion:
                 codigo = getattr(exc, "code", None)
                 fin = {"estado": "cancelado" if codigo == "AC-SIM-004" else "fallido",
                        "codigo": codigo or type(exc).__name__,
-                       "mensaje": str(exc), "arreglos": arreglos(exc)}
+                       "mensaje": str(exc), "arreglos": []}
+                try:
+                    fin["arreglos"] = aplicables(t.circuito, t.analisis, arreglos(exc))
+                except Exception:               # noqa: BLE001 — el hilo no puede morir
+                    pass                        # sin arreglos: el fallo se da igual
+
             with self._cond:
                 for k, v in fin.items():
                     setattr(t, k, v)
                 self._cond.notify_all()
+
+
+def _mira(analisis):
+    m = analisis.params.get("mira", "out" if analisis.tipo == "TRAN" else None)
+    if isinstance(m, (list, tuple)):
+        return m[0] if m else None
+    return m
 
 
 __all__ = ["ColaSimulacion", "Trabajo", "ESTADOS"]

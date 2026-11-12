@@ -93,7 +93,90 @@ def _exacto(valor, donde: str) -> Fraction:
         raise InvarianteRota(
             f"{donde} ha llegado como float ({valor!r}); las comprobaciones "
             f"físicas son exactas (P1). Escríbelo como fracción o decimal")
+    if type(valor) is Fraction:   # inmutable: la misma fracción, sin copiarla (§8.15)
+        return valor
     return Fraction(valor)
+
+
+def _num_den(v, que: str = "un sumando") -> tuple[int, int]:
+    if isinstance(v, Fraction):
+        return v.numerator, v.denominator
+    if isinstance(v, int):
+        return int(v), 1
+    f = _exacto(v, que)
+    return f.numerator, f.denominator
+
+
+class SumaExacta:
+    """Acumulador exacto de sumas de productos, agrupado por denominador (§8.15).
+
+    Cada término es un producto de factores exactos; se guarda como
+    numerador/denominador **sin reducir** y los numeradores con el mismo
+    denominador se suman en enteros. `valor()` da la misma `Fraction` que la
+    suma término a término en `Fraction` (la suma de racionales no depende del
+    orden ni de cuándo se simplifica), pero sin un `gcd` de números de ~100
+    cifras por operación. Los ``float`` se rechazan como en `_exacto`.
+    """
+
+    __slots__ = ("_por_den",)
+
+    def __init__(self) -> None:
+        self._por_den: dict[int, int] = {}
+
+    def anade_par(self, n: int, d: int) -> None:
+        self._por_den[d] = self._por_den.get(d, 0) + n
+
+    def anade(self, *factores) -> int:
+        """Suma el producto de los factores; devuelve su signo (−1, 0, 1)."""
+        n, d = producto(*factores)
+        if n:
+            self._por_den[d] = self._por_den.get(d, 0) + n
+        return (n > 0) - (n < 0)
+
+    def valor(self) -> Fraction:
+        grupos = [(n, d) for d, n in self._por_den.items() if n]
+        if not grupos:
+            return Fraction(0)
+        if len(grupos) == 1:
+            return Fraction(*grupos[0])
+        # Σ nₖ/dₖ sobre el producto de denominadores, en enteros: un cero (lo
+        # normal en una ley que se cumple) sale sin ningún gcd; si no, un solo
+        # gcd al construir la fracción
+        num, den = 0, 1
+        for n, d in grupos:
+            num = num * d + n * den
+            den *= d
+        return Fraction(num, den) if num else Fraction(0)
+
+
+def producto(*factores) -> tuple[int, int]:
+    """(numerador, denominador > 0) del producto, sin reducir."""
+    n, d = 1, 1
+    for f in factores:
+        a, b = _num_den(f, "un factor")
+        n *= a
+        d *= b
+    return n, d
+
+
+def suma_exacta(valores, absoluta: bool = False) -> Fraction:
+    """Σ valores (o Σ |valores|) exacta, agrupando por denominador (§8.15).
+
+    Da la misma `Fraction` que ``sum(valores)``: solo cambia el orden de las
+    operaciones, que en aritmética exacta no cambia el resultado. Los valores de
+    una solución exacta comparten unos pocos denominadores (el determinante del
+    sistema y sus divisores), así que la suma término a término hacía un `gcd`
+    de números de ~100 cifras por sumando; agrupando se hace uno por
+    denominador distinto. Los ``float`` se rechazan como en `_exacto`.
+    """
+    acc = SumaExacta()
+    for v in valores:
+        n, d = _num_den(v)
+        if absoluta and n < 0:
+            n = -n
+        if n:
+            acc.anade_par(n, d)
+    return acc.valor()
 
 
 #: tolerancia relativa por defecto (§20.2 usa ε). Con aritmética exacta el
@@ -188,13 +271,13 @@ def kcl(corrientes_por_nodo: dict, eps: Fraction = EPS) -> VeredictoInvariante:
     for nodo, corro in corrientes_por_nodo.items():
         que = f"la corriente de la rama del nodo {nodo}"
         vals = [_exacto(v, que) for v in corro]
-        residuo = abs(sum(vals))
+        residuo = abs(suma_exacta(vals))
         if not residuo:           # 0 exacto: el relativo es 0 sin dividir (§8.15)
             if not any(vals):
                 continue          # escala 0: nodo sin corriente
             relativo = Fraction(0)
         else:
-            relativo = residuo / sum(abs(v) for v in vals)
+            relativo = residuo / suma_exacta(vals, absoluta=True)
         if peor is None or relativo > peor:
             peor_nodo, peor = nodo, relativo
     if peor_nodo is None:
@@ -215,8 +298,8 @@ def kvl(tensiones_por_malla: dict, eps: Fraction = EPS) -> VeredictoInvariante:
     for malla, tens in tensiones_por_malla.items():
         vals = [_exacto(v, f"la tensión del tramo de la malla {malla}")
                 for v in tens]
-        residuo = abs(sum(vals))
-        escala = sum(abs(v) for v in vals)
+        residuo = abs(suma_exacta(vals))
+        escala = suma_exacta(vals, absoluta=True)
         if escala == 0:
             continue
         relativo = residuo / escala if residuo else Fraction(0)   # 0 exacto: sin dividir
@@ -249,7 +332,7 @@ def balance_potencias(absorbidas, suministradas,
     """
     a = [_exacto(v, "una potencia absorbida") for v in absorbidas]
     s = [_exacto(v, "una potencia suministrada") for v in suministradas]
-    ta, ts = sum(a), sum(s)
+    ta, ts = suma_exacta(a), suma_exacta(s)
     if ts == 0:
         if ta == 0:
             return VeredictoInvariante("balance de potencias", True,

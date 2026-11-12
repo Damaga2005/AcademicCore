@@ -35,6 +35,14 @@ from academic_core.domain.circuits.mna import transient as T
 from academic_core.domain.circuits.mna.errors import InvalidCircuitError
 from academic_core.domain.circuits.units import parse_quantity as q
 
+@pytest.fixture(autouse=True)
+def _restaura_precision_mpmath():
+    """Una prueba baja la precisión global de mpmath: se restaura al acabar."""
+    previa = mp.mp.dps
+    yield
+    mp.mp.dps = previa
+
+
 
 def divisor(onda) -> Circuit:
     k = Circuit("div")

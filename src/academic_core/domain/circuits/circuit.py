@@ -8,7 +8,9 @@ parameters carry the Shichman-Hodges model), J (F8-K JFET: pins "D", "G",
 dependent sources), O (F8-F ideal
 op-amp: pins "+", "-", "o"; no value, no parameters), T (F8-G ideal
 transformer: pins "1", "2" primary +/-, "3", "4" secondary +/-, dimensionless
-turns-ratio value, no parameters). X is a **block** (CI-4 A1): one sub-sheet
+turns-ratio value, no parameters), Z (CI-6 lossless transmission line, the
+SPICE ``T`` element: pins "1", "2" port 1 +/-, "3", "4" port 2 +/-; no value,
+parameters ``Z0`` and ``TD``). X is a **block** (CI-4 A1): one sub-sheet
 seen as a single symbol, so its pins are the sub-sheet interface and the
 instance declares them (``parameters["pins"]``); ``bloques.py`` defines the
 sub-sheet, flattens a hierarchy and exports it as ``.subckt``. Each declares
@@ -27,6 +29,18 @@ from academic_core.domain.circuits.units import (
 )
 
 CIRCUIT_VERSION = "engcircuit/6.0"
+#: §B.1/§7 de la especificación: un documento que usa un **tipo nuevo** se
+#: escribe como `engcircuit/7.0`; los demás conservan `6.0` y su huella. El
+#: lector acepta las dos (la versión va en un comentario de la cabecera).
+CIRCUIT_VERSION_7 = "engcircuit/7.0"
+#: tipos que solo existen desde `engcircuit/7.0` (CI-6: la línea ideal `Z`)
+TIPOS_7 = frozenset({"Z"})
+
+
+def version_de(componentes) -> str:
+    """`engcircuit/7.0` si algún componente es de un tipo de `TIPOS_7`; si no, `6.0`."""
+    return CIRCUIT_VERSION_7 if any(c.type.upper() in TIPOS_7 for c in componentes) \
+        else CIRCUIT_VERSION
 
 #: Letra del tipo «bloque»: una hoja entera (jerarquía §7.7) vista como un
 #: símbolo. Sus pines los declara la instancia, no el tipo.
@@ -52,13 +66,17 @@ COMPONENT_PINS = {
     # F8-G ideal transformer: "1"/"2" primary +/-, "3"/"4" secondary +/-.
     # Turns ratio n lives in `value` (dimensionless); no parameters.
     "T": ("1", "2", "3", "4"),
+    # CI-6 §8.13 línea de transmisión ideal sin pérdidas (el elemento T de
+    # SPICE; aquí la T ya es el transformador): "1"/"2" puerto 1 +/−,
+    # "3"/"4" puerto 2 +/−. Sin valor; `parameters` = {"Z0": Ω, "TD": s}.
+    "Z": ("1", "2", "3", "4"),
     # Bloque (CI-4 A1): una sola hoja vista como un símbolo. Sus pines son la
     # interfaz de la hoja y los declara la instancia
     # (`parameters["pins"]`), no el tipo; por eso la tabla no lista ninguno.
     BLOCK: (),
 }
 
-_REF_RE = re.compile(r"^([RCLVIDQEGHFOTMJX])(\d+)$", re.IGNORECASE)
+_REF_RE = re.compile(r"^([RCLVIDQEGHFOTMJZX])(\d+)$", re.IGNORECASE)
 #: Un nombre de pin es libre (``0``, ``+``, ``in``): solo se le prohíbe el
 #: espacio y el ``=``, que son sintaxis del netlist de bloques.
 _PIN_NAME_RE = re.compile(r"^[^\s=]+$")
@@ -80,7 +98,7 @@ class Component:
     # as deep immutability, and do not refactor without a demonstrated
     # functional defect.
     ref: str  # R1, C3, Q2, M1, J3, E1, G2, O1, T1, X1… (type letter + number)
-    type: str  # R|C|L|V|I|D|Q|M|J|E|G|H|F|O|T|X (T: ideal transformer, n in value; X: block/sub-sheet)
+    type: str  # R|C|L|V|I|D|Q|M|J|E|G|H|F|O|T|Z|X (T: ideal transformer, n in value; Z: line; X: block)
     value: Quantity | None  # None for ideal/semiconductor placeholders
     pins: dict  # pin name -> net name
     parameters: dict = field(default_factory=dict)
@@ -192,7 +210,7 @@ class Circuit:
         return issues
 
     def to_netlist(self) -> str:
-        lines = [f"* {self.name} [{CIRCUIT_VERSION}]"]
+        lines = [f"* {self.name} [{version_de(self.components)}]"]
         for c in sorted(self.components, key=lambda c: c.ref.upper()):
             if c.type.upper() == BLOCK:
                 # A block's pins are instance-declared, so they are written as

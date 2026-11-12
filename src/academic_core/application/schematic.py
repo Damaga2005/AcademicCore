@@ -33,6 +33,7 @@ PIN_OFFSETS: dict[str, dict[str, tuple[int, int]]] = {
     "H": {"+": (0, -2), "-": (0, 2)}, "F": {"+": (0, -2), "-": (0, 2)},
     "O": {"+": (-2, -1), "-": (-2, 1), "o": (2, 0)},
     "T": {"1": (-2, -1), "2": (-2, 1), "3": (2, -1), "4": (2, 1)},
+    "Z": {"1": (-2, -1), "2": (-2, 1), "3": (2, -1), "4": (2, 1)},
     BLOCK: {},          # los pines de un bloque los declara la instancia
 }
 assert all(set(PIN_OFFSETS[t]) == set(COMPONENT_PINS[t]) for t in COMPONENT_PINS), "pin map out of sync"

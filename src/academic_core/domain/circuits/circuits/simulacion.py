@@ -372,6 +372,17 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
         FloatingCircuitError, InconsistentSystemError, MissingReferenceError,
         NumericalSolveError, SingularSystemError,
     )
+    if analisis.tipo != "TRAN":
+        conmutados = [c.ref for c in circuito.components
+                      if c.type.upper() == "R" and "interruptor" in (c.parameters or {})]
+        if conmutados:
+            raise EntradaInvalida(f"{analisis.tipo}: {', '.join(conmutados)} son interruptores "
+                                  "controlados por tiempo; solo se simulan en TRAN (§8.13)")
+    if analisis.tipo not in ("TRAN", "AC"):
+        lineas = [c.ref for c in circuito.components if c.type.upper() == "Z"]
+        if lineas:
+            raise EntradaInvalida(f"{analisis.tipo}: {', '.join(lineas)} son líneas ideales; "
+                                  "solo se simulan en TRAN y AC con el motor rápido (§8.13)")
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
           "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
           "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim,
@@ -386,11 +397,15 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
                       if h.severidad == "error"]
             if causas:
                 texto += " En el circuito: " + "; ".join(causas) + "."
-        raise SimulacionSinSolucion(
+        error = SimulacionSinSolucion(
             f"{analisis.tipo}: el circuito no tiene solución única. {texto} "
             "Qué hacer: dar a cada nudo un camino en continua a tierra, quitar "
             "lazos de fuentes de tensión o bobinas y cortes de fuentes de corriente "
-            "o condensadores (§7.8).") from exc
+            "o condensadores (§7.8).")
+        # §8.14 «arreglar»: lo que el DRC sabe arreglar (propuesto, no aplicado)
+        from academic_core.domain.circuits.circuits.sim_arreglos import para_drc
+        error.arreglos = tuple(para_drc(circuito))
+        raise error from exc
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -545,10 +560,18 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     d = ResponseDefinition(
         "transfer", (Endpoint("voltage", params["entrada"], "0"),
                      Endpoint("voltage", params["salida"], "0"), src))
-    res = frequency_response(circuito, d, freqs)
+    # por bloques de BLOQUE_AC frecuencias: cada frecuencia es un análisis
+    # independiente (`frequency_response`), así que el barrido por bloques da
+    # los mismos puntos y se puede cortar y reanudar entre bloques (§8.1/§8.2)
+    from academic_core.domain.circuits.circuits.sim_control import recorre
+    from academic_core.domain.circuits.mna.analysis import circuit_digest
+    bloques = [freqs[i:i + BLOQUE_AC] for i in range(0, len(freqs), BLOQUE_AC)]
+    hechos = recorre("AC", (circuit_digest(circuito), repr(d), repr(freqs)), len(bloques),
+                     lambda k: list(frequency_response(circuito, d, bloques[k]).points),
+                     "AC: bloque")
     from academic_core.domain.circuits.circuits.sim_ac import _a_decimal_complex
     puntos = []
-    for p in res.points:
+    for p in (p for bloque in hechos for p in bloque):
         if not p.value.defined:
             continue
         # el motor da un complejo racional exacto en redes resistivas (sin `phase`)
@@ -580,6 +603,9 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         "fasorial", _digest(circuito.to_netlist(), "AC", params, puntos),
         traza)
 
+
+#: frecuencias por bloque del barrido AC exacto (punto de control y de reanudación)
+BLOQUE_AC = 8
 
 #: residuo relativo máximo de la solución rápida en el sistema del motor de CA
 RESIDUO_AC_RAPIDO = 1e-9
@@ -618,13 +644,22 @@ def _ac_rapido(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> Re
     traza.anade("SOLVE", "AC", f"barrido {fs[0]}–{fs[-1]} Hz ({len(puntos)} ptos)",
                 motivo="una LU dispersa compleja por frecuencia (motor rápido)")
     fmid = fs[len(fs) // 2]
-    rel = _residuo_en_motor_ca(circuito, src, sis, fmid)
-    if not rel <= RESIDUO_AC_RAPIDO:
-        raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
-                             f"en {fmid} Hz (residuo relativo {rel:.3g})")
-    traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
-                despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
-                motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
+    if sis.lineas:
+        # §8.13: `ac.problem` no tiene la línea; otro camino con su equivalente en π
+        fmid, rel = _contraste_lineas(circuito, params, sis, fs)
+        traza.anade("VERIFY", "AC", f"equivalente en π de cada línea en {fmid} Hz por el "
+                    "motor de CA exacto",
+                    despues=f"diferencia relativa {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
+                    motivo="a una frecuencia la línea es exactamente un π de reactancias "
+                           "(Z = jZ0·sen θ, Y = j·tan(θ/2)/Z0); otro motor, otro modelo")
+    else:
+        rel = _residuo_en_motor_ca(circuito, src, sis, fmid)
+        if not rel <= RESIDUO_AC_RAPIDO:
+            raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
+                                 f"en {fmid} Hz (residuo relativo {rel:.3g})")
+        traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
+                    despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
+                    motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
 
     from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
@@ -643,8 +678,99 @@ def _ac_rapido(circuito: Circuit, params: dict, freqs: list, traza: Traza) -> Re
     med["fase"] = [(f, p) for f, _m2, p in puntos]
     return ResultadoSim(
         "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
-        "residuo en el sistema del motor de CA (f media)",
+        f"equivalente en π de las líneas por el motor de CA exacto ({fmid} Hz)"
+        if sis.lineas else "residuo en el sistema del motor de CA (f media)",
         _digest(circuito.to_netlist(), "AC", params, puntos), traza)
+
+
+#: |sen θ| mínimo de cada línea en la frecuencia del contraste en π (lejos de
+#: θ = kπ, donde el π degenera: Z → 0 o Y → ∞)
+SEN_MIN_PI = 0.05
+
+
+def equivalente_pi(circuito: Circuit, f_hz: Decimal) -> Circuit:
+    """El circuito con cada línea ideal `Z` cambiada por su equivalente en π
+    **exacto a la frecuencia** `f_hz`: entre 1 y 3 la serie Z = jZ0·sen θ y,
+    de 1 a 2 y de 3 a 4, Y = j·tan(θ/2)/Z0 (θ = 2πf·TD); cada reactancia es
+    una L o una C con el valor que da esa reactancia a `f_hz`. Solo si los
+    retornos (2 y 4) son la misma red: si no, `EntradaInvalida`. Con
+    |sen θ| < `SEN_MIN_PI`, también (el π degenera)."""
+    import math as _m
+
+    from academic_core.domain.circuits.mna.problem import validate_line
+    from academic_core.domain.circuits.units import parse_quantity as _q
+    usados = {c.ref.upper() for c in circuito.components}
+
+    def libre(letra: str) -> str:
+        k = 90001
+        while f"{letra}{k}" in usados:
+            k += 1
+        usados.add(f"{letra}{k}")
+        return f"{letra}{k}"
+    w = 2 * _m.pi * float(f_hz)
+
+    def reactancia(a: str, b: str, x: float) -> Component:
+        if x > 0:
+            return Component(libre("L"), "L", _q(f"{repr(x / w)} H"), {"1": a, "2": b})
+        return Component(libre("C"), "C", _q(f"{repr(-1 / (w * x))} F"), {"1": a, "2": b})
+    out = Circuit(f"{circuito.name}+pi@{f_hz}")
+    for c in circuito.components:
+        if c.type.upper() != "Z":
+            out.add(c)
+            continue
+        if c.pins["2"] != c.pins["4"]:
+            raise EntradaInvalida(f"{c.ref}: el equivalente en π pide los dos retornos (2 y 4) "
+                                  "en la misma red")
+        z0, td = (float(v) for v in validate_line(c))
+        th = w * td
+        if abs(_m.sin(th)) < SEN_MIN_PI:
+            raise EntradaInvalida(f"{c.ref}: |sen θ| = {abs(_m.sin(th)):.3g} < {SEN_MIN_PI} "
+                                  f"en {f_hz} Hz (el π degenera)")
+        out.add(reactancia(c.pins["1"], c.pins["3"], z0 * _m.sin(th)))
+        b = _m.tan(th / 2) / z0                  # susceptancia de cada rama en paralelo
+        for p in ("1", "3"):
+            out.add(reactancia(c.pins[p], c.pins["2"], -1 / b))
+    return out
+
+
+def _contraste_lineas(circuito: Circuit, params: dict, sis, fs: list) -> tuple:
+    """(f, diferencia relativa): H rápida contra H del motor de CA exacto con
+    las líneas en su equivalente en π, en el punto del barrido más cercano al
+    centro donde todas las líneas tienen |sen θ| ≥ `SEN_MIN_PI`. Falla cerrado
+    si no hay ninguno o si discrepan más de `RESIDUO_AC_RAPIDO`."""
+    import math as _m
+
+    from academic_core.domain.circuits.ac.response import (
+        Endpoint, ResponseDefinition, frequency_response,
+    )
+    from academic_core.domain.circuits.circuits.sim_ac import _a_decimal_complex
+    from academic_core.domain.circuits.mna import rapido as R
+    src, ent, sal = params["fuente"], params["entrada"], params["salida"]
+    centro = len(fs) // 2
+    for f in sorted(fs, key=lambda f: (abs(fs.index(f) - centro), fs.index(f))):
+        if all(abs(_m.sin(2 * _m.pi * float(f) * td)) >= SEN_MIN_PI
+               for *_x, td in sis.lineas):
+            break
+    else:
+        raise InvarianteRota("AC con líneas: ninguna frecuencia del barrido deja el "
+                             f"equivalente en π comprobable (|sen θ| < {SEN_MIN_PI})")
+    try:
+        pi = equivalente_pi(circuito, f)
+    except EntradaInvalida as exc:
+        raise InvarianteRota(f"AC con líneas sin segundo camino: {exc}") from None
+    d = ResponseDefinition("transfer", (Endpoint("voltage", ent, "0"),
+                                        Endpoint("voltage", sal, "0"), src))
+    (p,) = frequency_response(pi, d, [_f_hz(f)]).points
+    if p.value is None or not p.value.defined:
+        raise InvarianteRota(f"AC con líneas: el motor exacto no da H en {f} Hz")
+    z = _a_decimal_complex(p.value.value)
+    he = complex(float(z.re), float(z.im))
+    ((_f, hr),) = R.barrido_ac(sis, [float(f)], src, sal, ent)
+    rel = abs(hr - he) / max(1.0, abs(he))
+    if not rel <= RESIDUO_AC_RAPIDO:
+        raise InvarianteRota(f"AC con líneas: el rápido da {hr} y el π por el motor exacto "
+                             f"{he} en {f} Hz (diferencia relativa {rel:.3g})")
+    return f, rel
 
 
 def _residuo_en_motor_ca(circuito: Circuit, fuente: str, sis, f_hz: Decimal) -> float:
@@ -1008,12 +1134,14 @@ def _worst(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     # segundo camino: la tubería exacta de CI-1, esquina a esquina
     refs = sorted(vars_, key=str.upper)
     if 2 ** len(refs) <= MAX_ESQUINAS_EXHAUSTIVO:
-        from academic_core.domain.circuits.circuits.sim_control import punto
-        valores = []
-        for k_, bits in enumerate(product((0, 1), repeat=len(refs))):
-            punto("WORST: esquina", k_, 2 ** len(refs))
-            valores.append(_exacto(_con_valores(
-                circuito, {r: vars_[r][b] for r, b in zip(refs, bits)}), nudo))
+        from academic_core.domain.circuits.circuits.sim_control import recorre
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        esquinas = list(product((0, 1), repeat=len(refs)))
+        # cada esquina es independiente: reanudable (§8.1/§8.2)
+        valores = recorre("WORST", (circuit_digest(circuito), nudo, repr(sorted(vars_.items()))),
+                          len(esquinas), lambda k_: _exacto(_con_valores(
+                              circuito, {r: vars_[r][b] for r, b in zip(refs, esquinas[k_])}),
+                              nudo), "WORST: esquina")
         lo2, hi2 = min(valores), max(valores)
         segundo = f"las {len(valores)} esquinas por la tubería exacta de CI-1"
     else:
