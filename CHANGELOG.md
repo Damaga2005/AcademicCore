@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-12 - Circuitos CI-6: alineación con la especificación (línea `Z` y `engcircuit/7.0`)
+
+- La línea de transmisión ideal pasa de `U` a **`Z`**, la letra que pide `CIRCUITS_LAB.md` §7. `U` deja de ser un tipo válido. Cambian:
+  - `COMPONENT_PINS` y `_REF_RE`;
+  - las claves `Z1:1`/`Z1:2` de `mna.problem`;
+  - el motor rápido, `sim_transitorio`, `simulacion`, el editor, el esquema y la paleta;
+  - SPICE: exporta `TZ1 … Z0= TD=` y lee `TZn` como `Zn`.
+- Un circuito con un tipo nuevo (`circuit.TIPOS_7`, hoy `Z`) se escribe como **`engcircuit/7.0`**, en `to_netlist`, `to_storage` y el SPICE exportado (`circuit.version_de`). Los demás siguen en `6.0` con su huella, y el lector acepta las dos.
+- Sigue abierta la otra desviación: el interruptor controlado por tiempo es una `R` con `interruptor`, no el tipo `S`.
+- Pruebas:
+  - las de la línea, el régimen permanente y la biblioteca de CI-4, cambiadas a `Z`;
+  - nueva `test_un_circuito_con_linea_es_engcircuit_7_y_sin_ella_sigue_en_6`, que comprueba la versión con y sin línea, la ida y vuelta por almacenamiento y SPICE, y que `U` se rehúsa. La mutación que vacía `TIPOS_7` se detecta.
+- Documentación: `CIRCUITS_LAB.md` (la nota de la desviación pasa a «alineado»), `CIRCUITS_LAB_README.md`, y una nota en `GATE-CIRCUITS-LAB-CI6-6.md`.
+- Local: SUITE_ALINEACION.
+
 ## 2026-11-12 - Documentación al día con CI-6 (sin cambios de código)
 
 - `docs/labs/CIRCUITS_LAB.md`:

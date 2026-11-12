@@ -3,6 +3,8 @@
 Fecha: 2026-11-12 · Rama `claude/busy-dirac-obs1hy` · Spec `docs/labs/CIRCUITS_LAB.md` §8.1, §8.2,
 §8.11, §8.13 · Gate previo `GATE-CIRCUITS-LAB-CI6-5.md` (su §5 es la lista de partida).
 
+> **Nota posterior (2026-11-12):** el tipo de la línea se renombró de `U` a **`Z`**, que es la letra que pide la especificación. Un circuito que la usa se escribe ahora como `engcircuit/7.0`. Este gate se deja con `U`, como estaba en su fecha. El cambio y sus pruebas están en `CHANGELOG.md` (entrada «Alineación con la especificación»).
+
 ## 1. Veredicto
 
 **CI-6 sigue sin cerrarse formalmente**: la **CI de GitHub no se ha ejecutado** (corre en push

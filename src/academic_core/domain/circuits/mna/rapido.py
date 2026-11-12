@@ -17,7 +17,7 @@ F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
   `mna.transient`. La matriz no cambia entre pasos: **se factoriza una vez**
   y cada paso es una sustitución hacia delante y atrás.
 * OP en continua (C abierto, L en corto).
-* Línea de transmisión ideal `U` (CI-6 §8.13; el elemento T de SPICE): en
+* Línea de transmisión ideal `Z` (CI-6 §8.13; el elemento T de SPICE): en
   continua es su límite (transformador n = 1, lo sella `mna.problem`); en AC
   sus dos filas pasan a la matriz ABCD exacta (A = D = cos θ,
   B = jZ0·sen θ, C = j·sen θ/Z0, θ = ωTD); en transitorio, al modelo de
@@ -27,7 +27,7 @@ F, O, T; C abierto; L como incógnita de corriente en corto). Encima añade:
   es el estado inicial (la línea en continua).
 
 **Dominio** (lo de fuera se rehúsa con `NoSoportado`, nunca se aproxima):
-elementos lineales de arriba (y la línea `U`); fuentes con onda (`wave`) en V e I; sin
+elementos lineales de arriba (y la línea `Z`); fuentes con onda (`wave`) en V e I; sin
 dispositivos no lineales (D, Q, M, J ni variantes); sin H/F controladas por
 una fuente de corriente (su término constante no se separa de la excitación).
 
@@ -253,7 +253,7 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
     from academic_core.domain.circuits.mna.problem import validate_line
     lineas = []
     for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
-        if c.type.upper() == "U":
+        if c.type.upper() == "Z":
             z0, td = validate_line(c)
             ni = prob.node_index.get
             lineas.append((c.ref, prob.vsource_index[f"{c.ref}:1"],

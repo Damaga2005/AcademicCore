@@ -255,7 +255,7 @@ def draw_symbol(p: QPainter, ctype: str, u: float, polarity: str = "",
                 path.arcTo(QRectF(side * 1.0 * u - 0.25 * u, (-1 + i * 0.5) * u, 0.5 * u, 0.5 * u), 90, -180 * side)
             p.drawPath(path)
         seg(-0.1, -1, -0.1, 1); seg(0.1, -1, 0.1, 1)
-    elif t == "U":
+    elif t == "Z":
         # línea de transmisión ideal (§8.13): un cilindro (conductor y retorno)
         seg(-2, -1, -1.2, -1); seg(-1.2, -1, -1.2, -0.5); seg(1.2, -1, 2, -1); seg(1.2, -1, 1.2, -0.5)
         seg(-2, 1, -1.2, 1); seg(-1.2, 1, -1.2, 0.5); seg(1.2, 1, 2, 1); seg(1.2, 1, 1.2, 0.5)
@@ -1702,8 +1702,8 @@ _FLECHAS = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0),
 # -- the palette --------------------------------------------------------------------------------------
 SHORT = {"R": "Resistencia", "C": "Condensador", "L": "Bobina", "V": "Fuente V", "I": "Fuente I",
          "E": "VCVS (E)", "G": "VCCS (G)", "H": "CCVS (H)", "F": "CCCS (F)", "D": "Diodo", "Q": "BJT",
-         "M": "MOSFET", "J": "JFET", "O": "Op-amp", "T": "Transformador", "U": "Línea ideal"}
-GROUPS = (("Pasivos", "RCL"), ("Fuentes", "VIEGHF"), ("Semiconductores", "DQMJ"), ("Otros", "OTU"))
+         "M": "MOSFET", "J": "JFET", "O": "Op-amp", "T": "Transformador", "Z": "Línea ideal"}
+GROUPS = (("Pasivos", "RCL"), ("Fuentes", "VIEGHF"), ("Semiconductores", "DQMJ"), ("Otros", "OTZ"))
 
 
 class SchematicPalette(QScrollArea):

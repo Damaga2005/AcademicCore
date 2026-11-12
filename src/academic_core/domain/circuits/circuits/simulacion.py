@@ -379,7 +379,7 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
             raise EntradaInvalida(f"{analisis.tipo}: {', '.join(conmutados)} son interruptores "
                                   "controlados por tiempo; solo se simulan en TRAN (§8.13)")
     if analisis.tipo not in ("TRAN", "AC"):
-        lineas = [c.ref for c in circuito.components if c.type.upper() == "U"]
+        lineas = [c.ref for c in circuito.components if c.type.upper() == "Z"]
         if lineas:
             raise EntradaInvalida(f"{analisis.tipo}: {', '.join(lineas)} son líneas ideales; "
                                   "solo se simulan en TRAN y AC con el motor rápido (§8.13)")
@@ -689,7 +689,7 @@ SEN_MIN_PI = 0.05
 
 
 def equivalente_pi(circuito: Circuit, f_hz: Decimal) -> Circuit:
-    """El circuito con cada línea ideal `U` cambiada por su equivalente en π
+    """El circuito con cada línea ideal `Z` cambiada por su equivalente en π
     **exacto a la frecuencia** `f_hz`: entre 1 y 3 la serie Z = jZ0·sen θ y,
     de 1 a 2 y de 3 a 4, Y = j·tan(θ/2)/Z0 (θ = 2πf·TD); cada reactancia es
     una L o una C con el valor que da esa reactancia a `f_hz`. Solo si los
@@ -715,7 +715,7 @@ def equivalente_pi(circuito: Circuit, f_hz: Decimal) -> Circuit:
         return Component(libre("C"), "C", _q(f"{repr(-1 / (w * x))} F"), {"1": a, "2": b})
     out = Circuit(f"{circuito.name}+pi@{f_hz}")
     for c in circuito.components:
-        if c.type.upper() != "U":
+        if c.type.upper() != "Z":
             out.add(c)
             continue
         if c.pins["2"] != c.pins["4"]:

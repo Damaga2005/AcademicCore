@@ -452,7 +452,7 @@ divergir del motor numérico. Un control **circular** se detecta y se declara (`
 - **`ResultadoSim`**: el resultado del análisis.
 - `mide(...)`: medidas §8.9.4 sobre muestras (todo `Decimal`, sin reloj).
 - `corre(...)`: despacha el análisis con pasos y verificación.
-- `equivalente_pi(...)`: cada línea ideal `U` cambiada por su π exacto a una frecuencia. Es el segundo camino del AC rápido con líneas: lo resuelve el motor de CA exacto.
+- `equivalente_pi(...)`: cada línea ideal `Z` cambiada por su π exacto a una frecuencia. Es el segundo camino del AC rápido con líneas: lo resuelve el motor de CA exacto.
 
 Módulos de apoyo de la simulación (CI-6, `circuits/sim_*.py`):
 
@@ -1210,16 +1210,16 @@ por las fases F8. Esta sección los resume; el detalle por función vive en cada
 
 - **`circuit.py`** (≈252 líneas): `Component` (frozen: `ref`, `type`, `value: Quantity`, `pins`,
   `parameters`, `metadata`), `Circuit` (`add`, `validate`, `to_netlist`, `to_storage`/`from_storage`,
-  `from_netlist`), `COMPONENT_PINS` (`R C L V I D Q M J E G H F O T U X`; `U` es la línea ideal de CI-6 y `X` el bloque),
-  `CIRCUIT_VERSION = "engcircuit/6.0"`, `EngineeringProject`.
+  `from_netlist`), `COMPONENT_PINS` (`R C L V I D Q M J E G H F O T Z X`; `Z` es la línea ideal de CI-6 y `X` el bloque),
+  `CIRCUIT_VERSION = "engcircuit/6.0"` y `version_de` (`engcircuit/7.0` si el circuito usa un tipo de `TIPOS_7`, hoy la `Z`), `EngineeringProject`.
 - **`units.py`** (≈300 líneas): `Unit`, `Quantity` (`Decimal` + dimensión SI con exponentes enteros),
   `parse_unit`, `parse_quantity`; constantes `VOLTAGE`, `CURRENT`, `RESISTANCE`, `CAPACITANCE`,
   `INDUCTANCE`, `FREQUENCY`, `TIME`, `POWER`, `ADMITTANCE`, `DIMENSIONLESS`…
 
 ### 3.2 `mna/` — MNA exacto (F8-B … F8-M)
 
-- **`problem.py`**: `MNAProblem`, `unknown_labels`, `build_mna_problem` (validación + ensamblado `A x = z`). La opción `allow_lines` admite la línea ideal `U` (en continua, el transformador n = 1); `validate_line`.
-- **`rapido.py`** (CI-6 §8.15): motor en coma flotante con LU dispersa propia para OP, AC y transitorio BE/TR de paso fijo de circuitos lineales. Es el único que simula la línea `U`: ABCD en AC, Branin en transitorio.
+- **`problem.py`**: `MNAProblem`, `unknown_labels`, `build_mna_problem` (validación + ensamblado `A x = z`). La opción `allow_lines` admite la línea ideal `Z` (en continua, el transformador n = 1); `validate_line`.
+- **`rapido.py`** (CI-6 §8.15): motor en coma flotante con LU dispersa propia para OP, AC y transitorio BE/TR de paso fijo de circuitos lineales. Es el único que simula la línea `Z`: ABCD en AC, Branin en transitorio.
 - **`pnjlim.py`** (CI-6 §8.3): la limitación de SPICE en uniones pn como factor común del paso de Newton (`solve_nonlinear_dc(..., limit_junctions=True)`).
 - **`linear.py`**: `solve_exact` (Gauss-Jordan sobre `Fraction`), `LinearSolveStatus`, `LinearSolveOutcome`.
 - **`solver.py`**: `solve_linear_dc` y `fundamental_cycle_chords` (grafo puro, testable aparte).

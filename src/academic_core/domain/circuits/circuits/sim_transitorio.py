@@ -218,7 +218,7 @@ MAX_QUIEBROS_LINEAS = 50_000
 def _retardos(circuito: Circuit, tstop: Decimal) -> list:
     """Sumas de los TD de las líneas ideales (con repetición) menores que tstop."""
     tds = sorted({c.parameters["TD"].to_base() for c in circuito.components
-                  if c.type.upper() == "U" and "TD" in (c.parameters or {})})
+                  if c.type.upper() == "Z" and "TD" in (c.parameters or {})})
     if not tds or tds[0] <= 0:
         return []
     hechas, frente = set(), {Decimal(0)}
@@ -435,7 +435,7 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     vc = {r: v for r, v in ics.items() if tipos.get(r) == "C"}
     il = {r: v for r, v in ics.items() if tipos.get(r) == "L"}
     # líneas ideales (§8.13): su historia de los últimos TD pasa de un trozo al siguiente
-    hist = {r: v for r, v in ics.items() if tipos.get(r) == "U"}
+    hist = {r: v for r, v in ics.items() if tipos.get(r) == "Z"}
     try:
         inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
         inicio = inicio + (hist,)
@@ -605,7 +605,7 @@ def comprueba_periodico(circuito: Circuit, periodo: Decimal) -> None:
         raise EntradaInvalida("periodo > 0")
     for c in circuito.components:
         t = c.type.upper()
-        if t == "U":
+        if t == "Z":
             raise EntradaInvalida(f"{c.ref}: régimen permanente con líneas ideales no "
                                   "está hecho (su estado es toda la historia de TD)")
         sw = interruptor(c)
@@ -909,7 +909,7 @@ def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> 
     from academic_core.domain.circuits.mna import rapido as R
     if pedido not in ("auto", "exacto", "rapido"):
         raise EntradaInvalida(f"motor {pedido!r}: auto, exacto o rapido")
-    lineas = sorted(c.ref for c in circuito.components if c.type.upper() == "U")
+    lineas = sorted(c.ref for c in circuito.components if c.type.upper() == "Z")
     if lineas:
         # §8.13: la línea ideal solo la integra el motor rápido (Branin / ABCD)
         if pedido == "exacto" or not rapido_posible:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""CI-6 §8.13: la línea de transmisión ideal sin pérdidas (tipo `U`, el
+"""CI-6 §8.13: la línea de transmisión ideal sin pérdidas (tipo `Z`, el
 elemento T de SPICE) en el motor rápido.
 
 Oráculos (otro camino que el motor):
@@ -55,7 +55,7 @@ def _fuente(c, pwl=PWL):
 
 
 def _u(ref, a, ra, b, rb, z0=50, td="5e-9"):
-    return Component(ref, "U", None, {"1": a, "2": ra, "3": b, "4": rb},
+    return Component(ref, "Z", None, {"1": a, "2": ra, "3": b, "4": rb},
                      {"Z0": q(f"{z0} ohm"), "TD": q(f"{td} s")})
 
 
@@ -63,7 +63,7 @@ def linea(rg, rl, z0=50, td="5e-9", pwl=PWL):
     c = Circuit("linea")
     _fuente(c, pwl)
     c.add(Component("R1", "R", q(f"{rg} ohm"), {"1": "s", "2": "a"}))
-    c.add(_u("U1", "a", "0", "b", "0", z0, td))
+    c.add(_u("Z1", "a", "0", "b", "0", z0, td))
     c.add(Component("R2", "R", q(f"{rl} ohm"), {"1": "b", "2": "0"}))
     return c
 
@@ -129,7 +129,7 @@ def test_onda_suave_interpola_con_error_de_segundo_orden():
         c = Circuit("seno")
         _seno(c, f)
         c.add(Component("R1", "R", q("25 ohm"), {"1": "s", "2": "a"}))
-        c.add(_u("U1", "a", "0", "b", "0", td=repr(td)))
+        c.add(_u("Z1", "a", "0", "b", "0", td=repr(td)))
         c.add(Component("R2", "R", q("100 ohm"), {"1": "b", "2": "0"}))
         ts, ys, _r = _integra_b(c, h, tstop=D("4e-8"))
         gl, gg = 1 / 3, -1 / 3
@@ -147,7 +147,7 @@ def test_carga_rc_con_fuente_adaptada_es_una_exponencial():
     c = Circuit("rc")
     _fuente(c, [(0.0, 0.0), (1e-10, 1.0)])
     c.add(Component("R1", "R", q("50 ohm"), {"1": "s", "2": "a"}))
-    c.add(_u("U1", "a", "0", "b", "0"))
+    c.add(_u("Z1", "a", "0", "b", "0"))
     c.add(Component("R2", "R", q("200 ohm"), {"1": "b", "2": "0"}))
     c.add(Component("C1", "C", q("20 pF"), {"1": "b", "2": "0"}))
     r = _tran(c, tstop="3e-8", h="1e-11")
@@ -174,8 +174,8 @@ def test_dos_lineas_en_serie_igual_que_una():
     c = Circuit("dos")
     _fuente(c)
     c.add(Component("R1", "R", q("25 ohm"), {"1": "s", "2": "a"}))
-    c.add(_u("U1", "a", "0", "m", "0", td="2e-9"))
-    c.add(_u("U2", "m", "0", "b", "0", td="3e-9"))
+    c.add(_u("Z1", "a", "0", "m", "0", td="2e-9"))
+    c.add(_u("Z2", "m", "0", "b", "0", td="3e-9"))
     c.add(Component("R2", "R", q("100 ohm"), {"1": "b", "2": "0"}))
     a, b = _tran(c), _tran(linea(25, 100))
     assert max(abs(float(y1) - float(y2)) for (_t, y1), (_u2, y2) in zip(a.puntos, b.puntos)) \
@@ -209,7 +209,7 @@ def test_cortado_y_reanudado_igual_que_entero(corte):
     with pytest.raises(SimulacionCancelada):
         corre(linea(25, 100), a, control=ctl)
     est = next(iter(ctl.reanudacion.values()))
-    assert isinstance(est, SC.EstadoTran) and "U1" in est.ics      # la historia viaja
+    assert isinstance(est, SC.EstadoTran) and "Z1" in est.ics      # la historia viaja
     otra = corre(linea(25, 100), a, control=Control(reanudacion=dict(ctl.reanudacion)))
     assert otra.puntos == entero.puntos and otra.digest == entero.digest
 
@@ -220,7 +220,7 @@ def _ac_circ(rg, rl, z0=50, td="5e-9", ret="0"):
     c = Circuit("ac")
     c.add(Component("V1", "V", q("1 V"), {"+": "s", "-": "0"}))
     c.add(Component("R1", "R", q(f"{rg} ohm"), {"1": "s", "2": "a"}))
-    c.add(_u("U1", "a", "0", "b", ret, z0, td))
+    c.add(_u("Z1", "a", "0", "b", ret, z0, td))
     c.add(Component("R2", "R", q(f"{rl} ohm"), {"1": "b", "2": ret}))
     if ret != "0":
         c.add(Component("R3", "R", q("1 kohm"), {"1": ret, "2": "0"}))
@@ -272,8 +272,8 @@ def test_ac_cascada_de_dos_lineas_es_el_producto_de_abcd():
     c = Circuit("casc")
     c.add(Component("V1", "V", q("1 V"), {"+": "s", "-": "0"}))
     c.add(Component("R1", "R", q("30 ohm"), {"1": "s", "2": "a"}))
-    c.add(_u("U1", "a", "0", "m", "0", 50, "2e-9"))
-    c.add(_u("U2", "m", "0", "b", "0", 90, "3.7e-9"))
+    c.add(_u("Z1", "a", "0", "m", "0", 50, "2e-9"))
+    c.add(_u("Z2", "m", "0", "b", "0", 90, "3.7e-9"))
     c.add(Component("R2", "R", q("120 ohm"), {"1": "b", "2": "0"}))
     r = corre(c, Analisis("AC", AC))
     for f, m in r.puntos:
@@ -296,7 +296,7 @@ def test_cuarto_de_onda_adapta():
 def test_equivalente_pi_contra_la_abcd():
     f = D("37e6")
     pi = S.equivalente_pi(_ac_circ(25, 100), f)
-    assert not any(c.type == "U" for c in pi.components)
+    assert not any(c.type == "Z" for c in pi.components)
     from academic_core.domain.circuits.ac.response import (
         Endpoint, ResponseDefinition, frequency_response,
     )
@@ -339,13 +339,13 @@ def test_ac_sin_frecuencia_comprobable_falla_cerrado():
     ({"Z0": q("50 ohm"), "TD": q("1 ns"), "F": q("1 MHz")}, "unknown line parameters"),
 ])
 def test_parametros_de_la_linea(params, error):
-    c = Component("U1", "U", None, {"1": "a", "2": "0", "3": "b", "4": "0"}, params)
+    c = Component("Z1", "Z", None, {"1": "a", "2": "0", "3": "b", "4": "0"}, params)
     with pytest.raises(Exception, match=error):
         validate_line(c)
 
 
 def test_con_valor_se_rehusa():
-    c = Component("U1", "U", q("50 ohm"), {"1": "a", "2": "0", "3": "b", "4": "0"},
+    c = Component("Z1", "Z", q("50 ohm"), {"1": "a", "2": "0", "3": "b", "4": "0"},
                   {"Z0": q("50 ohm"), "TD": q("1 ns")})
     with pytest.raises(InvalidCircuitError, match="no value"):
         validate_line(c)
@@ -367,11 +367,11 @@ def test_motor_exacto_o_bdf2_la_rehusan():
 def test_el_mna_de_los_motores_exactos_la_rehusa():
     from academic_core.domain.circuits.mna.errors import UnsupportedElementError
     from academic_core.domain.circuits.mna.problem import build_mna_problem
-    with pytest.raises(UnsupportedElementError, match="'U'"):
+    with pytest.raises(UnsupportedElementError, match="'Z'"):
         build_mna_problem(_ac_circ(25, 100))
     # con la opción (solo el motor rápido), en continua es el transformador n = 1
     p = build_mna_problem(_ac_circ(25, 100), allow_lines=True)
-    assert {"U1:1", "U1:2"} <= set(p.vsource_index)
+    assert {"Z1:1", "Z1:2"} <= set(p.vsource_index)
 
 
 def test_en_continua_es_un_hilo():
@@ -386,10 +386,10 @@ def test_en_continua_es_un_hilo():
 
 def test_spice_ida_y_vuelta():
     texto, avisos = spice.genera_spice_informe(_ac_circ(25, 100))
-    assert "TU1 a 0 b 0 Z0=50 TD=0.000000005" in texto or "TU1 a 0 b 0 Z0=50 TD=" in texto
+    assert "TZ1 a 0 b 0 Z0=50 TD=0.000000005" in texto or "TZ1 a 0 b 0 Z0=50 TD=" in texto
     c2, inf = spice.parse_spice(texto)
-    (u,) = [c for c in c2.components if c.type == "U"]
-    assert u.ref == "U1" and u.pins == {"1": "a", "2": "0", "3": "b", "4": "0"}
+    (u,) = [c for c in c2.components if c.type == "Z"]
+    assert u.ref == "Z1" and u.pins == {"1": "a", "2": "0", "3": "b", "4": "0"}
     assert validate_line(u) == (D(50), D("5E-9"))
     assert any("línea ideal" in a for a in inf.avisos)
 
@@ -398,13 +398,13 @@ def test_spice_ida_y_vuelta():
                                      "T1 a 0 b 0 TD=1n", "T1 a 0 b"])
 def test_spice_rehusa_otras_formas_de_t(linea_t):
     c, inf = spice.parse_spice(f"* t\nV1 a 0 1\n{linea_t}\nR1 b 0 50\n.end\n")
-    assert not any(x.type == "U" for x in c.components)
+    assert not any(x.type == "Z" for x in c.components)
     assert inf.ignoradas and inf.ignoradas[0][0] == linea_t
 
 
 def test_spice_t_con_espacios_y_minusculas():
     c, _inf = spice.parse_spice("* t\nV1 a 0 1\nT5 a 0 b 0 z0 = 75 td = 2.5n\nR1 b 0 50\n.end\n")
-    (u,) = [x for x in c.components if x.type == "U"]
+    (u,) = [x for x in c.components if x.type == "Z"]
     assert validate_line(u) == (D(75), D("2.5E-9"))
 
 
@@ -414,9 +414,9 @@ def test_simbolo_y_paleta():
     from PySide6.QtGui import QColor
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
-    from academic_core.ui import schematic as U
-    assert "U" in U.SHORT and any("U" in g for _n, g in U.GROUPS)
-    assert not U.symbol_icon("U", QColor("black")).isNull()
+    from academic_core.ui import schematic as UI
+    assert "Z" in UI.SHORT and any("Z" in g for _n, g in UI.GROUPS)
+    assert not UI.symbol_icon("Z", QColor("black")).isNull()
 
 
 def test_el_contraste_en_pi_detecta_un_motor_que_se_equivoca(monkeypatch):
@@ -426,7 +426,7 @@ def test_el_contraste_en_pi_detecta_un_motor_que_se_equivoca(monkeypatch):
         c = Circuit("mal")
         for k in circuito.components:
             c.add(_u(k.ref, *[k.pins[p] for p in ("1", "2", "3", "4")][:1], "0",
-                     k.pins["3"], "0", z0=51) if k.type == "U" else k)
+                     k.pins["3"], "0", z0=51) if k.type == "Z" else k)
         return real(c, f)
     monkeypatch.setattr(S, "equivalente_pi", otra_z0)
     with pytest.raises(InvarianteRota, match="el rápido da"):
@@ -456,8 +456,8 @@ def test_cascada_con_td_no_multiplos_del_paso():
     c = Circuit("dos")
     _fuente(c)
     c.add(Component("R1", "R", q("25 ohm"), {"1": "s", "2": "a"}))
-    c.add(_u("U1", "a", "0", "m", "0", td="2.17e-9"))
-    c.add(_u("U2", "m", "0", "b", "0", td="2.83e-9"))
+    c.add(_u("Z1", "a", "0", "m", "0", td="2.17e-9"))
+    c.add(_u("Z2", "m", "0", "b", "0", td="2.83e-9"))
     c.add(Component("R2", "R", q("100 ohm"), {"1": "b", "2": "0"}))
     r = _tran(c)
     assert max(abs(float(y) - rebotes(float(t), 25, 100)) for t, y in r.puntos) < 1e-12
@@ -471,3 +471,27 @@ def test_paso_mayor_que_td_se_rehusa():
     # por `corre`, los quiebros retrasados cortan en trozos ≤ TD: no llega a pasar
     r = _tran(linea(25, 100, td="5e-11"), tstop="3e-9", h="1e-10")
     assert max(abs(float(y) - rebotes(float(t), 25, 100, td=5e-11)) for t, y in r.puntos) < 1e-12
+
+
+# ------------------------------------------- versión del formato (§B.1) ----
+
+def test_un_circuito_con_linea_es_engcircuit_7_y_sin_ella_sigue_en_6():
+    from academic_core.domain.circuits.circuit import CircuitError
+    con = _ac_circ(25, 100)
+    assert con.to_netlist().splitlines()[0] == "* ac [engcircuit/7.0]"
+    sin = Circuit("ac")
+    for c in con.components:
+        if c.type != "Z":
+            sin.add(c)
+    assert sin.to_netlist().splitlines()[0] == "* ac [engcircuit/6.0]"
+    # el lector acepta las dos: ida y vuelta con los parámetros de la línea
+    otra = Circuit.from_storage(con.to_storage(), "ac")
+    assert otra.to_storage() == con.to_storage()
+    (z,) = [c for c in otra.components if c.type == "Z"]
+    assert validate_line(z) == (D(50), D("5E-9"))
+    texto, _av = spice.genera_spice_informe(con)
+    assert texto.splitlines()[0] == "* ac [engcircuit/7.0]"
+    # la letra U ya no es la línea (se alineó con la especificación: Z)
+    with pytest.raises(CircuitError):
+        Component("U1", "U", None, {"1": "a", "2": "0", "3": "b", "4": "0"},
+                  {"Z0": q("50 ohm"), "TD": q("1 ns")})

@@ -466,7 +466,7 @@ _ficha("O", "Op-amp ideal", "",
        (), "V+ = V−, corriente de entrada nula")
 _ficha("T", "Transformador ideal", "2",
        (), "n = N1/N2 en el valor, adimensional")
-_ficha("U", "Línea de transmisión ideal", "",
+_ficha("Z", "Línea de transmisión ideal", "",
        (("Z0", "50 ohm"), ("TD", "1 ns")),
        "sin pérdidas (elemento T de SPICE); solo TRAN y AC con el motor rápido")
 

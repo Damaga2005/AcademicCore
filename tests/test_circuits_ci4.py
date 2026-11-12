@@ -334,10 +334,10 @@ def test_hallazgo_se_lee_en_una_linea():
 # ---------------------------------------------------------------------------
 
 def test_biblioteca_trae_los_16_tipos():
-    # 16 desde CI-6 §8.13 (la línea ideal U); antes, 15
+    # 16 desde CI-6 §8.13 (la línea ideal Z); antes, 15
     assert len(E.BIBLIO) == 16
     for t in ("R", "C", "L", "V", "I", "D", "Q", "M", "J", "E", "G", "H",
-              "F", "O", "T", "U"):
+              "F", "O", "T", "Z"):
         assert t in E.BIBLIO, t
         assert tuple(E.BIBLIO[t].pines) is not None
         assert E.BIBLIO[t].nombre

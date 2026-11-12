@@ -198,7 +198,7 @@ def test_otros_rehusos():
 
 def test_lineas_ideales_se_rehusan():
     c = buck(D("0.4"))
-    c.add(Component("U1", "U", None, {"1": "out", "2": "0", "3": "o2", "4": "0"},
+    c.add(Component("Z1", "Z", None, {"1": "out", "2": "0", "3": "o2", "4": "0"},
                     {"Z0": q("50 ohm"), "TD": q("1 ns")}))
     c.add(Component("R9", "R", q("50 ohm"), {"1": "o2", "2": "0"}))
     with pytest.raises(EntradaInvalida, match="líneas ideales"):
