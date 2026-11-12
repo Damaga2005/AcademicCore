@@ -54,7 +54,7 @@ def _item(**kw):
     (dict(provenance="modelo docente", no_fisico=True, datasheet_ref="x.pdf"), "no cita"),
     (dict(provenance="inventada"), "procedencia"),
     (dict(kind="X"), "no es una pieza"),
-    (dict(kind="Z"), "no es una pieza"),
+    (dict(kind="W"), "no es una pieza"),       # (antes Z; Z es la línea ideal desde CI-6)
     (dict(category="Juguetes"), "categoría"),
     (dict(value_default="mucho"), "ilegible"),
     (dict(kind="Q", value_default="", params_default={"Bf": "100", "Is": "1 V"}), "otra dimensión"),

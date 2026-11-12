@@ -10,10 +10,10 @@
 - Un circuito con un tipo nuevo (`circuit.TIPOS_7`, hoy `Z`) se escribe como **`engcircuit/7.0`**, en `to_netlist`, `to_storage` y el SPICE exportado (`circuit.version_de`). Los demás siguen en `6.0` con su huella, y el lector acepta las dos.
 - Sigue abierta la otra desviación: el interruptor controlado por tiempo es una `R` con `interruptor`, no el tipo `S`.
 - Pruebas:
-  - las de la línea, el régimen permanente y la biblioteca de CI-4, cambiadas a `Z`;
+  - las de la línea, el régimen permanente y la biblioteca de CI-4, cambiadas a `Z`; en `test_circuits_ci4_biblioteca_componentes.py` el ejemplo de tipo inexistente pasa de `Z` a `W`;
   - nueva `test_un_circuito_con_linea_es_engcircuit_7_y_sin_ella_sigue_en_6`, que comprueba la versión con y sin línea, la ida y vuelta por almacenamiento y SPICE, y que `U` se rehúsa. La mutación que vacía `TIPOS_7` se detecta.
 - Documentación: `CIRCUITS_LAB.md` (la nota de la desviación pasa a «alineado»), `CIRCUITS_LAB_README.md`, y una nota en `GATE-CIRCUITS-LAB-CI6-6.md`.
-- Local: SUITE_ALINEACION.
+- Local: suite completa sin `slow`/`perf`/`external` (4 grupos): 18 611 pasan, **1 fallo**, 148 saltadas, 1 xfail. El fallo era `test_circuits_ci4_biblioteca_componentes.py::test_regla_de_procedencia_y_forma[kw5]`, que usaba `kind="Z"` como ejemplo de tipo inexistente; pasa a `W` y el fichero pasa entero (30). La suite completa no se ha repetido tras ese cambio de prueba. Sin `slow`, sin `external`, sin CI.
 
 ## 2026-11-12 - Documentación al día con CI-6 (sin cambios de código)
 
