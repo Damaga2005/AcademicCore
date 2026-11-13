@@ -96,4 +96,9 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/test_circuits_ci7_ola41_*.py -q
 ```
 Resultado observado: 20 pasan.
 
-Batería amplia: ver §5.
+Batería amplia (local, no CI): todos los `tests/test_circuits_ci7_*.py` más todos los ficheros que importan el
+osciloscopio, el esquema (`ui.schematic`, `SchematicView`, que usa también el editor), la página de simulación,
+`ui.circuits` y las demás vistas tocadas en las olas 40–41 (99 ficheros), y `test_circuits_matriz_trazable.py`, con
+`-m "not slow and not perf and not external"`: **1910 pasan, 0 fallos**, 2 saltadas, 7 deseleccionadas (708 s). Tras
+editar los documentos se repitieron la matriz trazable y las pruebas de las olas 40–41: 53 pasan. **No** se ejecutó
+la suite completa, ni `slow`/`perf`/`external`, ni la CI de GitHub.
