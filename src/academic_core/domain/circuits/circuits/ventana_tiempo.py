@@ -15,8 +15,6 @@ espectro con sentido y se devuelve ``None`` con el motivo.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.cursores import _dec
 

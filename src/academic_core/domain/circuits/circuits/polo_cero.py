@@ -96,7 +96,7 @@ class SistemaPC:
 
     def ganancia(self) -> Decimal:
         """``K`` con ``H(0) = 1``; ``1`` si hay un polo o cero en el origen."""
-        if any(e == (0, 0) or (e[0] == 0 and e[1] == 0) for e in (*self.polos, *self.ceros)):
+        if any(e[0] == 0 and e[1] == 0 for e in (*self.polos, *self.ceros)):
             return Decimal(1)
         with localcontext() as ctx:
             ctx.prec = _PRECISION
