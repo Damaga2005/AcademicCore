@@ -125,6 +125,11 @@ class SimulationPanel(QWidget):
         self.nyquist = NyquistPlot()
         self.nyquist.setVisible(False)
         self.kit.experiment.body.addWidget(self.nyquist)
+        # -- CI-7 ola 23: el diagrama fasorial (§8.9.1) ---------------------------
+        from academic_core.ui.fasorial import FasorialPlot
+        self.fasorial = FasorialPlot()
+        self.fasorial.setVisible(False)
+        self.kit.experiment.body.addWidget(self.fasorial)
         # -- CI-7 ola 22: el histograma de Monte Carlo (§8.9.1) -------------------
         from academic_core.ui.histograma import HistogramaPlot
         self.histograma = HistogramaPlot()
@@ -295,8 +300,11 @@ class SimulationPanel(QWidget):
                     t_stop = part.split("=", 1)[1].strip()
             plan = self.svc.plan_project(circuit, kind, node, source, t_stop)
             plan.pop("verify", None)
+            circuito_plan = plan.pop("circuit")
+            # el de esta corrida (el fasorial y las asíntotas lo leen después)
+            self._circuito_ultima = circuito_plan
             return self._corre_real(realismo, f"sim-{uuid.uuid4().hex[:8]}",
-                                    plan.pop("circuit"), plan.pop("analysis"),
+                                    circuito_plan, plan.pop("analysis"),
                                     verify=True, **plan)
         from academic_core.domain.circuits.lab.model import (
             AnalysisKind,
@@ -431,6 +439,7 @@ class SimulationPanel(QWidget):
         self.multimetro.fijar_carga(comparacion)
         self.scope.fijar_carga(comparacion)
         self._pintar_nyquist(result)
+        self._pintar_fasorial(result)
         self._pintar_espectro(result)
         self._pintar_ojo(result)
         self.kit.presenter.show_run(result.run)
@@ -503,6 +512,22 @@ class SimulationPanel(QWidget):
                 return
         self.nyquist.setVisible(False)
         self.nichols.setVisible(False)
+
+    def _pintar_fasorial(self, result) -> None:
+        """Con una lectura AC de un punto, el diagrama fasorial (CI-7 ola 23).
+
+        Es el del circuito de la corrida (instrumentos ideales) a la
+        frecuencia de la lectura, resuelto por el motor AC de producción.
+        """
+        from academic_core.domain.circuits.circuits.fasorial import diagrama_fasorial
+        circuito = getattr(self, "_circuito_ultima", None)
+        for lectura in getattr(result.run, "readings", ()) or ():
+            f = getattr(getattr(lectura, "data", None), "frequency_hz", None)
+            if f is not None and circuito is not None:
+                self.fasorial.fijar(diagrama_fasorial(circuito, f"{f} Hz"))
+                self.fasorial.setVisible(True)
+                return
+        self.fasorial.setVisible(False)
 
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
