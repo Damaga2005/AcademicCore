@@ -24,6 +24,16 @@ import pytest
 from academic_core.domain.circuits.circuits import trazador as T
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
+
+@pytest.fixture(autouse=True)
+def _restaura_mpmath():
+    # algunas pruebas de aquí cambian mpmath.mp.dps: se deja como estaba
+    import mpmath as _mpm
+    antes = _mpm.mp.dps
+    yield
+    _mpm.mp.dps = antes
+
+
 VT = D("0.025852")
 
 

@@ -32,7 +32,13 @@ from academic_core.domain.circuits.circuits.nichols_traza import (
 )
 
 D = Decimal
-mpmath.mp.dps = 50
+
+
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    # otros ficheros cambian mpmath.mp.dps: aquí se fija en cada prueba
+    with mpmath.workdps(50):
+        yield
 
 
 def _l_de(fase, db):

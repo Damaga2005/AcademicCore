@@ -53,6 +53,15 @@ from academic_core.domain.circuits.lab.model import (
 from academic_core.domain.circuits.units import parse_quantity as q
 
 
+@pytest.fixture(autouse=True)
+def _restaura_mpmath():
+    # algunas pruebas de aquí cambian mpmath.mp.dps: se deja como estaba
+    import mpmath as _mpm
+    antes = _mpm.mp.dps
+    yield
+    _mpm.mp.dps = antes
+
+
 # ---------------------------------------------------------------------------
 # utilidades
 # ---------------------------------------------------------------------------
