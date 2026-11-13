@@ -612,9 +612,15 @@ class TriggerSpec:
     pre: Decimal = Decimal("0")
     post: Decimal = Decimal("0")
     hysteresis: Decimal = Decimal("0")
+    # CI-7 ola 36 (§8.10): "normal" (sin cruce no hay captura), "auto"
+    # (sin cruce, captura libre desde el inicio) o "single" (un único cruce).
+    mode: str = "normal"
 
     def __post_init__(self):
         _req_str("TriggerSpec.source_probe_key", self.source_probe_key)
+        if self.mode not in ("normal", "auto", "single"):
+            raise LabConfigError(INVALID_MEASUREMENT_SPEC,
+                                 f"unknown trigger mode {self.mode!r}")
         try:
             Slope(self.slope)
         except ValueError:
@@ -971,6 +977,7 @@ class ScopeData:
     window: tuple  # (t_start, t_end)
     trigger_time: object = None  # Decimal | None
     vertical_divisions: int = 8
+    free_run: bool = False  # CI-7 ola 36: disparo auto sin cruce (captura libre)
 
 
 @dataclass(frozen=True)

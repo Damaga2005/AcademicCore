@@ -385,6 +385,7 @@ class SchematicView(QWidget):
         self._wire_from: tuple[str, str] | None = None
         self._cursor = QPointF()
         self._hover_pin: tuple[str, str] | None = None
+        self.red_resaltada: str | None = None      # CI-7 ola 39: red marcada desde una traza
         self._panning: QPointF | None = None
         self._minimap_drag = False
         self._auto_fit = True
@@ -706,12 +707,27 @@ class SchematicView(QWidget):
 
     def _net_hover(self) -> str | None:
         """La red del pin bajo el cursor; el resaltado de toda la red (§7.2, A4)."""
-        if self.circuit is None or self._hover_pin is None:
+        if self.circuit is None:
             return None
+        if self._hover_pin is None:
+            return self.red_resaltada      # sin pin bajo el cursor: la red marcada desde una gráfica
         href, hpin = self._hover_pin
         comp = next((c for c in self.circuit.components
                      if c.ref.upper() == href), None)
         return comp.pins.get(hpin) if comp is not None else None
+
+    def resalta_red(self, red: str | None) -> bool:
+        """CI-7 ola 39 (§8.9.3): marca toda una red (cables y pines) desde una
+        gráfica. ``None`` la quita. Devuelve ``False`` (sin cambiar nada) si la
+        red no existe en el circuito."""
+        if red is not None:
+            nets = {n for c in (self.circuit.components if self.circuit else ())
+                    for n in c.pins.values()}
+            if red not in nets:
+                return False
+        self.red_resaltada = red
+        self.update()
+        return True
 
     def _body_bounds(self, ref: str) -> Bounds:
         comp = next(c for c in self.circuit.components if c.ref.upper() == ref)

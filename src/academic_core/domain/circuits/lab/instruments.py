@@ -643,6 +643,7 @@ def evaluate_scope(key, spec, channel_waves, t_bounds, source=""):
     alter numerical results.
     """
     t0, tstop = t_bounds
+    free_run = False
     with lab_context():
         if spec.trigger is not None:
             trig = spec.trigger
@@ -661,15 +662,24 @@ def evaluate_scope(key, spec, channel_waves, t_bounds, source=""):
                                          trig.hysteresis if trig.hysteresis != 0 else None,
                                          trig_wave.times[0], trig_wave.times[-1])
                      if tc >= t0 + trig.pre]
-            if not cands:
-                return _reading(key, spec.kind, _NO_TRIG,
-                                "no trigger crossing (normal mode: no free-run fallback)")
-            tc = cands[0]
-            a, b = tc - trig.pre, tc + trig.post
-            if not (t0 <= a and b <= tstop):
-                return _reading(key, spec.kind, _OOR,
-                                "trigger window outside simulated span")
-            trigger_time = tc
+            if not cands and trig.mode == "auto":
+                # CI-7 ola 36: disparo auto — sin cruce, captura libre desde t0
+                width = trig.pre + trig.post
+                a = t0
+                b = min(tstop, t0 + width) if width > 0 else tstop
+                trigger_time = None
+                free_run = True
+            elif not cands:
+                what = ("single: armed, no trigger event" if trig.mode == "single"
+                        else "no trigger crossing (normal mode: no free-run fallback)")
+                return _reading(key, spec.kind, _NO_TRIG, what)
+            else:
+                tc = cands[0]       # single y normal: el primer cruce armado
+                a, b = tc - trig.pre, tc + trig.post
+                if not (t0 <= a and b <= tstop):
+                    return _reading(key, spec.kind, _OOR,
+                                    "trigger window outside simulated span")
+                trigger_time = tc
         else:
             a, b = spec.window
             if not (t0 <= a and b <= tstop):
@@ -701,7 +711,7 @@ def evaluate_scope(key, spec, channel_waves, t_bounds, source=""):
         chans.append(ScopeChannelData(ch.probe_key, grid, raw, coupled, ydiv,
                                       clipped, wave.unit_label))
     return _reading(key, spec.kind, _OK, "",
-                    ScopeData(tuple(chans), (a, b), trigger_time, 8))
+                    ScopeData(tuple(chans), (a, b), trigger_time, 8, free_run))
 
 
 def evaluate_fr_viewer(key, sweep_result, bode_result, db_threshold, source=""):

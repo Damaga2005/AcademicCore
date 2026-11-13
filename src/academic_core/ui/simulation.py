@@ -161,6 +161,24 @@ class SimulationPanel(QWidget):
         self.espectro = SpectrumPlot()
         self.espectro.setVisible(False)
         self.kit.experiment.body.addWidget(self.espectro)
+        # CI-7 ola 38 (§8.9.3): el zoom de v(t) lleva al espectro de ese tramo
+        self.scope.vista_cambiada.connect(self.espectro.fijar_vista)
+        # CI-7 ola 39 (§8.9.3): un clic en una traza marca su red en el esquema
+        from academic_core.ui.schematic import SchematicView
+        self.esquema_red = SchematicView()
+        self.esquema_red.read_only = True
+        self.esquema_red.setAccessibleName("Esquema del circuito simulado")
+        self.esquema_red.setMinimumHeight(160)
+        self.esquema_red.setVisible(False)
+        self.etiqueta_enlace = QLabel("")
+        self.etiqueta_enlace.setWordWrap(True)
+        self.etiqueta_enlace.setAccessibleName("Enlace de la traza con el esquema")
+        self.kit.experiment.body.addWidget(self.esquema_red)
+        self.kit.experiment.body.addWidget(self.etiqueta_enlace)
+        self._redes_ultima: dict = {}
+        self.scope.curva_elegida.connect(self._traza_a_esquema)
+        for _g in (self.bode, self.nyquist, self.nichols, self.espectro):
+            _g.grafica.curva_elegida.connect(lambda _i, _n: self._traza_a_esquema(None))
         # -- CI-7: el diagrama de ojo -----------------------------------------------
         from academic_core.ui.eye import EyePlot
         self.ojo = EyePlot()
@@ -285,6 +303,9 @@ class SimulationPanel(QWidget):
         siempre lo resuelve.
         """
         from academic_core.domain.circuits.lab import realismo as rl
+        # CI-7 ola 39: red (nodo +) de cada sonda de tensión, para el enlace con el esquema
+        self._redes_ultima = {k: pr.p for k, pr in probes
+                              if hasattr(pr, "p") and hasattr(pr, "n")}
         rout, multimetro_real, *resto = realismo or (None, False)
         sonda = resto[0] if resto else None
         bw_gen = resto[1] if len(resto) > 1 else None
@@ -363,10 +384,12 @@ class SimulationPanel(QWidget):
                     tstop = self.svc.decimal(part.split("=", 1)[1].strip())
             circuit = self.svc.demo_rc_step()
             # dos canales (salida y entrada): el modo X-Y los necesita (§8.10)
+            disparo = self.scope.disparo("vout", tstop)   # CI-7 ola 36
             instruments = (meter, ("scope", InstrumentSpec(
                 InstrumentKind.OSCILLOSCOPE.value,
                 channels=(ScopeChannel("vout"), ScopeChannel("vin")),
-                window=(_D("0"), tstop))))
+                window=None if disparo else (_D("0"), tstop),
+                trigger=disparo)))
             probes = (("vout", VoltageProbe("out", "0")),
                       ("vin", VoltageProbe("in", "0")))
             measurements = (("vmax", MeasurementSpec(kind=MeasurementKind.MAX.value,
@@ -484,6 +507,7 @@ class SimulationPanel(QWidget):
         for m in result.run.measurements:
             lines.append(f"• {m.key} [{m.status}] {m.value}")
         self.output.setPlainText("\n".join(lines))
+        self._muestra_esquema()
         self._pintar_osciloscopio(result)
         self._pintar_bode(result)
         self._pintar_barrido(result)
@@ -497,6 +521,38 @@ class SimulationPanel(QWidget):
         self.kit.presenter.show_run(result.run)
         self._set_state(UiState.SUCCESS, "ÉXITO")
 
+    def _muestra_esquema(self) -> None:
+        """El esquema de la corrida, sin ninguna red marcada, y el enlace limpio."""
+        circuito = getattr(self, "_circuito_ultima", None)
+        self.esquema_red.resalta_red(None)
+        self.etiqueta_enlace.setText("")
+        self.esquema_red.set_circuit(circuito)
+        self.esquema_red.setVisible(circuito is not None)
+        for g in (self.scope.grafica, self.bode.grafica, self.nyquist.grafica,
+                  self.nichols.grafica, self.espectro.grafica, *self.scope._carriles):
+            g.resalta_curva(None)
+
+    def _traza_a_esquema(self, nombre) -> None:
+        """Un clic en una traza marca en el esquema la red de su sonda.
+
+        ``nombre`` es la clave de la sonda (curvas del osciloscopio); ``None``
+        (Bode, Nyquist, Nichols, espectro: una sola sonda) usa la de la corrida."""
+        redes = getattr(self, "_redes_ultima", {}) or {}
+        if nombre is None:
+            claves = list(redes)
+            nombre = claves[0] if len(claves) == 1 else ("vout" if "vout" in redes else None)
+        red = redes.get(nombre)
+        if red is None:
+            self.etiqueta_enlace.setText(
+                f"la traza «{nombre or '?'}» no es de un nodo del circuito: no hay red que marcar")
+            return
+        if not self.esquema_red.resalta_red(red):
+            self.etiqueta_enlace.setText(
+                f"la traza «{nombre}» mide la red «{red}», que no está en este esquema")
+            return
+        self.etiqueta_enlace.setText(
+            f"traza «{nombre}» → red «{red}» marcada en el esquema")
+
     def _pintar_osciloscopio(self, result) -> None:
         """Si la corrida trae la forma de onda, se pinta (CI-7 §17.5)."""
         from academic_core.domain.circuits.lab.model import ScopeData
@@ -505,6 +561,13 @@ class SimulationPanel(QWidget):
             if isinstance(datos, ScopeData):
                 medidas = self._medidas_de_la_onda(datos)
                 self.scope.fijar(datos, medidas)
+                self.scope.fijar_estado_disparo(datos)
+                self.scope.setVisible(True)
+                return
+            if getattr(lectura, "key", None) == "scope":
+                # disparo sin captura (NO_TRIGGER...): el osciloscopio sigue a
+                # la vista para poder cambiar el modo y volver a simular
+                self.scope.fijar_estado_disparo(None, lectura)
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)

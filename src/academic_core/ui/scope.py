@@ -11,18 +11,30 @@ El widget es una **vista** ✓: recibe los datos ya resueltos (los canales del
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QTabWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, PlotWidget
+from academic_core.ui.especificacion import PanelEspecificacion
+from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, Marcador, PlotWidget
+
+#: Tope de marcadores de evento que se pintan (un ruido cruza el nivel miles de
+#: veces); si hay más, se dice cuántos hay y cuántos se ven.
+MAX_EVENTOS = 200
 
 
 class ScopePlot(QWidget):
     """El osciloscopio: los canales, los cursores y las medidas ✓."""
+
+    #: CI-7 ola 38: la vista horizontal cambió (zoom/pan de cualquier carril).
+    vista_cambiada = Signal(object)
+    #: CI-7 ola 39: un clic sobre una traza (nombre de la curva, p. ej. «vout»).
+    curva_elegida = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -30,6 +42,18 @@ class ScopePlot(QWidget):
 
         self.grafica = PlotWidget()
         self.grafica.setAccessibleName("Forma de onda")
+        # CI-7 ola 37 (§8.9.1): la forma de onda puede verse superpuesta (una
+        # gráfica) o apilada (un carril por canal, con el eje de tiempo enlazado).
+        self._carriles: list = []
+        self.carriles = QWidget()
+        self.carriles.setAccessibleName("Carriles de la forma de onda")
+        self._lista_carriles = QVBoxLayout(self.carriles)
+        self._lista_carriles.setContentsMargins(0, 0, 0, 0)
+        self.pila = QStackedWidget()
+        self.pila.addWidget(self.grafica)
+        self.pila.addWidget(self.carriles)
+        self.grafica.vista_cambiada.connect(lambda _v: self._propaga_vista(self.grafica))
+        self.grafica.curva_elegida.connect(lambda _i, n: self.curva_elegida.emit(n))
 
         self.etiqueta_medidas = QLabel("")
         self.etiqueta_medidas.setWordWrap(True)
@@ -37,7 +61,7 @@ class ScopePlot(QWidget):
 
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("Osciloscopio")
-        self.pestanas.addTab(self.grafica, "Forma de onda")
+        self.pestanas.addTab(self.pila, "Forma de onda")
         self.pestanas.addTab(self.grafica.tabla_datos(), "Datos")
         self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
 
@@ -116,6 +140,84 @@ class ScopePlot(QWidget):
             fila_adq.addWidget(w)
         self._forma.addRow("Adquisición:", fila_adq)
         self._forma.addRow(self.etiqueta_adquisicion)
+        # CI-7 ola 36 (§8.10): disparo normal / auto / single. Se aplica al
+        # volver a simular (el disparo se resuelve en el dominio, no aquí).
+        self.disparo_modo = QComboBox()
+        self.disparo_modo.setAccessibleName("Modo de disparo del osciloscopio")
+        for texto, valor in (("ventana fija (sin disparo)", None), ("normal", "normal"),
+                             ("auto", "auto"), ("single", "single")):
+            self.disparo_modo.addItem(texto, valor)
+        self.disparo_nivel = QLineEdit("0")
+        self.disparo_nivel.setAccessibleName("Nivel de disparo (V)")
+        self.disparo_pendiente = QComboBox()
+        self.disparo_pendiente.setAccessibleName("Pendiente de disparo")
+        for texto, valor in (("flanco ↑", "rising"), ("flanco ↓", "falling"),
+                             ("ambos", "either")):
+            self.disparo_pendiente.addItem(texto, valor)
+        self.etiqueta_disparo = QLabel("")
+        self.etiqueta_disparo.setWordWrap(True)
+        self.etiqueta_disparo.setAccessibleName("Estado del disparo")
+        fila_disp = QHBoxLayout()
+        for w in (self.disparo_modo, QLabel("nivel:"), self.disparo_nivel,
+                  self.disparo_pendiente):
+            fila_disp.addWidget(w)
+        self._forma.addRow("Disparo:", fila_disp)
+        self._forma.addRow(self.etiqueta_disparo)
+        # CI-7 ola 37 (§8.9.1, §8.9.3): lin/log, carriles apilados, carril
+        # digital con histéresis y marcadores de evento.
+        self.disposicion = QComboBox()
+        self.disposicion.setAccessibleName("Disposición de los canales")
+        self.disposicion.addItem("superpuestos", "superpuesto")
+        self.disposicion.addItem("apilados (un carril por canal)", "apilado")
+        self.escala_x = QComboBox()
+        self.escala_x.setAccessibleName("Escala del eje de tiempo")
+        self.escala_y = QComboBox()
+        self.escala_y.setAccessibleName("Escala del eje vertical")
+        for caja in (self.escala_x, self.escala_y):
+            caja.addItem("lineal", False)
+            caja.addItem("logarítmica", True)
+        self.digital = QCheckBox("carril digital del canal de los cursores")
+        self.digital.setAccessibleName("Carril digital")
+        self.umbral_digital = QLineEdit()
+        self.umbral_digital.setAccessibleName("Umbral alto del carril digital (V)")
+        self.umbral_digital.setPlaceholderText("umbral (vacío: punto medio)")
+        self.histeresis_digital = QLineEdit("0")
+        self.histeresis_digital.setAccessibleName("Histéresis del carril digital (V)")
+        self.eventos = QCheckBox("marcar eventos (cruces del nivel, máximo y mínimo)")
+        self.eventos.setAccessibleName("Marcadores de evento")
+        # CI-7 ola 38: sobreimpulso Mp y línea de especificación del canal de los cursores
+        self.sobreimpulso = QCheckBox("anotar el sobreimpulso Mp (respuesta al escalón)")
+        self.sobreimpulso.setAccessibleName("Sobreimpulso Mp")
+        self.sobreimpulso.toggled.connect(self._repinta)
+        self.especificacion = PanelEspecificacion("V", "s")
+        self.especificacion.cambiado.connect(self._repinta)
+        self.mp = None
+        self._lineas_spec = ()
+        for w in (self.disposicion, self.escala_x, self.escala_y):
+            w.currentIndexChanged.connect(self._repinta)
+        for w in (self.digital, self.eventos):
+            w.toggled.connect(self._repinta)
+        for w in (self.umbral_digital, self.histeresis_digital):
+            w.editingFinished.connect(self._repinta)
+        self.etiqueta_carriles = QLabel("")
+        self.etiqueta_carriles.setWordWrap(True)
+        self.etiqueta_carriles.setAccessibleName("Carriles y eventos")
+        fila_vista = QHBoxLayout()
+        for w in (self.disposicion, QLabel("t:"), self.escala_x, QLabel("v:"),
+                  self.escala_y):
+            fila_vista.addWidget(w)
+        fila_dig = QHBoxLayout()
+        for w in (self.digital, self.umbral_digital, QLabel("histéresis:"),
+                  self.histeresis_digital):
+            fila_dig.addWidget(w)
+        self._forma.addRow("Vista:", fila_vista)
+        self._forma.addRow(fila_dig)
+        self._forma.addRow(self.eventos)
+        self._forma.addRow(self.sobreimpulso)
+        self._forma.addRow(self.especificacion)
+        self._forma.addRow(self.etiqueta_carriles)
+        self.digital_ab = None
+        self.eventos_ab = ()
         self._ultimo = None
         self.lissajous = None
 
@@ -162,6 +264,40 @@ class ScopePlot(QWidget):
         self._forma.addRow("Cursores:", fila)
         self._forma.addRow(botones)
         self._forma.addRow(self.etiqueta_cursores)
+
+    def disparo(self, canal: str, duracion):
+        """El ``TriggerSpec`` elegido para el ``canal`` (o ``None`` si es una
+        ventana fija). Ventana: de 0 a la mitad de ``duracion`` tras el cruce."""
+        from academic_core.domain.circuits.lab.model import TriggerSpec
+        modo = self.disparo_modo.currentData()
+        if modo is None:
+            return None
+        try:
+            nivel = Decimal(self.disparo_nivel.text().strip().replace(",", "."))
+            if not nivel.is_finite():
+                raise ValueError
+        except (ArithmeticError, ValueError):
+            self.etiqueta_disparo.setText("disparo: nivel no numérico; ventana fija")
+            return None
+        return TriggerSpec(canal, nivel, self.disparo_pendiente.currentData(),
+                           Decimal(0), Decimal(duracion) / 2, Decimal(0), modo)
+
+    def fijar_estado_disparo(self, scope, lectura=None) -> None:
+        """Dice en texto qué pasó con el disparo (§17.7)."""
+        modo = self.disparo_modo.currentData()
+        if modo is None:
+            self.etiqueta_disparo.setText("")
+        elif scope is None:
+            estado = getattr(lectura, "status", "?")
+            detalle = getattr(lectura, "reason", "") or ""
+            self.etiqueta_disparo.setText(
+                f"disparo {modo}: sin captura [{estado}] {detalle}".strip())
+        elif getattr(scope, "free_run", False):
+            self.etiqueta_disparo.setText(
+                "disparo auto: no hubo cruce; captura libre desde el inicio")
+        elif getattr(scope, "trigger_time", None) is not None:
+            self.etiqueta_disparo.setText(
+                f"disparo {modo}: cruce en t = {float(scope.trigger_time):.6g} s")
 
     def _puntos_cursores(self) -> tuple:
         """Los puntos del canal elegido tal como se ven (con su BW)."""
@@ -382,9 +518,206 @@ class ScopePlot(QWidget):
         if disparo is not None:
             cursores.append(Cursor(Decimal(str(disparo)), "disparo"))
         cursores.extend(self._cursores_ab())
-        self.grafica.fijar(ejes, tuple(curvas), tuple(cursores))
+        # CI-7 ola 37: carril digital y marcadores de evento (del canal de los cursores)
+        digital = self._carril_digital()
+        marcadores = self._marcadores_evento()
+        marcadores += self._marcador_mp()
+        # solo se piden los puntos (con su ancho de banda y adquisición) si hay nivel
+        hay_spec = bool(self.especificacion.nivel.text().strip())
+        self._lineas_spec, marcas_spec = self.especificacion.evalua(
+            self._puntos_cursores() if hay_spec else ())
+        marcadores += list(marcas_spec)
+        analogicas = list(curvas)
+        if digital is not None and self.disposicion.currentData() != "apilado":
+            # superpuesto: el digital va en el eje derecho, fijo de −0,25 a 1,5
+            curvas.append(replace(digital, eje="der"))
+            ejes = replace(ejes, etiqueta_der="digital", y_der_min=Decimal("-0.25"),
+                           y_der_max=Decimal("1.5"))
+        ejes = replace(ejes, x_log=bool(self.escala_x.currentData()),
+                       y_log=bool(self.escala_y.currentData()))
+        curvas.extend(self._lineas_spec)
+        curvas, omitidos = self._para_escala(curvas, ejes)
+        self._avisa_log(omitidos, ejes)
+        self.grafica.fijar(ejes, tuple(curvas), tuple(cursores), tuple(marcadores))
+        self._pinta_carriles(analogicas, digital, ejes, tuple(cursores), tuple(marcadores))
         self.etiqueta_medidas.setText(self._texto_medidas(medidas))
         self.pestanas.setTabText(1, "Datos")
+
+    # -- CI-7 ola 37: carriles, digital, eventos, lin/log -------------------
+    def _para_escala(self, curvas, ejes) -> tuple:
+        """Las curvas sin los puntos que una escala log no puede pintar
+        (``≤ 0``); devuelve también cuántos se han omitido."""
+        if not (ejes.x_log or ejes.y_log):
+            return list(curvas), 0
+        omitidos, salida = 0, []
+        for c in curvas:
+            if c.eje == "der":
+                salida.append(c)
+                continue
+            pts = tuple(p for p in c.puntos
+                        if not (ejes.x_log and p[0] <= 0) and not (ejes.y_log and p[1] <= 0))
+            omitidos += len(c.puntos) - len(pts)
+            salida.append(replace(c, puntos=pts))
+        return salida, omitidos
+
+    def _avisa_log(self, omitidos: int, ejes) -> None:
+        partes = []
+        if ejes.x_log or ejes.y_log:
+            partes.append(f"escala logarítmica: {omitidos} punto(s) ≤ 0 no se pintan "
+                          "(la tabla de datos y los cursores los conservan)")
+        self._aviso_log = " · ".join(partes)
+        self._actualiza_texto_carriles()
+
+    def _actualiza_texto_carriles(self) -> None:
+        partes = [t for t in (getattr(self, "_aviso_log", ""),
+                              getattr(self, "_texto_digital", ""),
+                              getattr(self, "_texto_eventos", ""),
+                              getattr(self, "_texto_mp", "")) if t]
+        self.etiqueta_carriles.setText(" · ".join(partes))
+
+    def _umbrales_digital(self, puntos):
+        """``(alto, bajo)`` del carril digital, o ``None`` si no se puede."""
+        texto = self.umbral_digital.text().strip().replace(",", ".")
+        try:
+            if texto:
+                alto = Decimal(texto)
+            else:
+                ys = [p[1] for p in puntos]
+                alto = (max(ys) + min(ys)) / 2
+            hist = Decimal(self.histeresis_digital.text().strip().replace(",", ".") or "0")
+            if not alto.is_finite() or not hist.is_finite() or hist < 0:
+                raise ArithmeticError
+        except (ArithmeticError, ValueError):
+            return None
+        return alto, alto - hist
+
+    def _carril_digital(self):
+        """La ``Curva`` del carril digital del canal de los cursores (o ``None``)."""
+        from academic_core.domain.circuits.circuits.carriles import digitaliza
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.digital_ab = None
+        self._texto_digital = ""
+        if not self.digital.isChecked():
+            return None
+        puntos = self._puntos_cursores()
+        if not puntos:
+            self._texto_digital = "digital: no hay traza"
+            return None
+        umbrales = self._umbrales_digital(puntos)
+        if umbrales is None:
+            self._texto_digital = "digital: umbral o histéresis no válidos"
+            return None
+        try:
+            res = digitaliza(puntos, umbrales[0], umbrales[1])
+        except EntradaInvalida as exc:
+            self._texto_digital = f"digital: {exc}"
+            return None
+        self.digital_ab = res
+        self._texto_digital = (
+            f"digital: umbral alto {float(res.alto):.4g}, bajo {float(res.bajo):.4g}, "
+            f"estado inicial {res.estado_inicial}, {len(res.flancos)} flanco(s)")
+        return Curva(nombre="digital", puntos=res.puntos, eje="izq",
+                     estilo="continua", color=COLORES[4])
+
+    def _marcadores_evento(self) -> list:
+        from academic_core.domain.circuits.circuits.carriles import eventos
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.eventos_ab = ()
+        self._texto_eventos = ""
+        if not self.eventos.isChecked():
+            return []
+        puntos = self._puntos_cursores()
+        if not puntos:
+            self._texto_eventos = "eventos: no hay traza"
+            return []
+        try:
+            lista = eventos(puntos, self.nivel_cruce.text())
+        except EntradaInvalida as exc:
+            self._texto_eventos = f"eventos: {exc}"
+            return []
+        self.eventos_ab = lista
+        visibles = lista[:MAX_EVENTOS]
+        self._texto_eventos = (f"eventos: {len(lista)} (nivel {self.nivel_cruce.text()})"
+                               + ("" if len(lista) <= MAX_EVENTOS
+                                  else f"; se marcan los primeros {MAX_EVENTOS}"))
+        return [Marcador(e.x, e.y, e.etiqueta) for e in visibles]
+
+    def _marcador_mp(self) -> list:
+        """El sobreimpulso del canal de los cursores (dominio ``anotaciones``)."""
+        from academic_core.domain.circuits.circuits.anotaciones import sobreimpulso
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.mp = None
+        self._texto_mp = ""
+        if not self.sobreimpulso.isChecked():
+            return []
+        puntos = self._puntos_cursores()
+        try:
+            res = sobreimpulso(puntos) if puntos else None
+        except EntradaInvalida as exc:
+            self._texto_mp = f"Mp: {exc}"
+            return []
+        if res is None:
+            self._texto_mp = "Mp: la traza no es un escalón (valor final igual al inicial)"
+            return []
+        self.mp = res
+        extra = f" ({'; '.join(res.avisos)})" if res.avisos else ""
+        self._texto_mp = (f"Mp = {float(res.mp_pct):.4g} % en t = {float(res.t_pico):.6g} s "
+                          f"(de {float(res.y_inicial):.4g} a {float(res.y_final):.4g}){extra}")
+        return [Marcador(res.t_pico, res.y_pico, f"Mp {float(res.mp_pct):.3g} %")]
+
+    def _pinta_carriles(self, analogicas, digital, ejes, cursores, marcadores) -> None:
+        """Apilado: un carril por canal (y uno digital); superpuesto: ninguno."""
+        apilado = self.disposicion.currentData() == "apilado"
+        self.pila.setCurrentIndex(1 if apilado else 0)
+        carriles = []
+        if apilado:
+            canal_cursores = self.canal_cursores.currentIndex()
+            n_canales = len(self._canales_vista())
+            medida_real = list(analogicas[n_canales:])   # va con el canal 1
+            for i, c in enumerate(analogicas[:n_canales]):
+                lineas = list(self._lineas_spec) if i == canal_cursores else []
+                curvas, _ = self._para_escala([c] + (medida_real if i == 0 else []) + lineas,
+                                              ejes)
+                e = replace(ejes, etiqueta_izq=c.nombre, unidad_izq=ejes.unidad_izq)
+                carriles.append((e, curvas, cursores,
+                                 marcadores if i == canal_cursores else ()))
+            if digital is not None:
+                e = Ejes(etiqueta_x=ejes.etiqueta_x, unidad_x=ejes.unidad_x,
+                         etiqueta_izq="digital", x_log=ejes.x_log,
+                         y_min=Decimal("-0.25"), y_max=Decimal("1.5"))
+                curvas, _ = self._para_escala([digital], e)
+                carriles.append((e, curvas, cursores, ()))
+        self._ajusta_carriles(len(carriles))
+        for w, (e, curvas, cur, marc) in zip(self._carriles, carriles):
+            w.fijar(e, tuple(curvas), tuple(cur), tuple(marc))
+        for w in self._carriles:
+            w.fijar_vista_x(self.grafica.zoom, self.grafica.desplazamiento)
+
+    def _canales_vista(self) -> tuple:
+        return getattr(self._ultimo[0], "channels", ()) if self._ultimo else ()
+
+    def _ajusta_carriles(self, n: int) -> None:
+        """Crea o quita carriles hasta que haya ``n``; los enlaza en el eje x."""
+        while len(self._carriles) < n:
+            w = PlotWidget()
+            w.setMinimumHeight(120)
+            w.setAccessibleName(f"Carril {len(self._carriles) + 1}")
+            w.vista_cambiada.connect(lambda _v, w=w: self._propaga_vista(w))
+            w.curva_elegida.connect(lambda _i, n: self.curva_elegida.emit(n))
+            self._lista_carriles.addWidget(w)
+            self._carriles.append(w)
+        while len(self._carriles) > n:
+            w = self._carriles.pop()
+            self._lista_carriles.removeWidget(w)
+            w.deleteLater()
+
+    def _propaga_vista(self, origen) -> None:
+        """El zoom/pan horizontal de una gráfica se copia a las demás (carriles
+        y gráfica principal comparten la base de tiempos) y se avisa."""
+        for w in [self.grafica, *self._carriles]:
+            if w is not origen:
+                w.fijar_vista_x(origen.zoom, origen.desplazamiento)
+        self.vista_cambiada.emit(origen.vista_x())
 
     def _fijar_xy(self, scope, medidas) -> None:
         """Lissajous: los pares los forma el dominio (``simulacion.lissajous``)."""

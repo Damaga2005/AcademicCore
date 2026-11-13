@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
 
-from academic_core.ui.plot import COLORES, Curva, Ejes, Marcador, PlotWidget
+from academic_core.ui.plot import COLORES, Curva, Ejes, Flecha, Marcador, PlotWidget
 
 
 class NyquistPlot(QWidget):
@@ -63,9 +63,29 @@ class NyquistPlot(QWidget):
             if espejo:
                 curvas += (Curva(nombre="H(−jω)", puntos=espejo, eje="izq",
                                  estilo="discontinua", color=COLORES[0]),)
-        self.grafica.fijar(ejes, curvas, (), tuple(marcadores))
-        self.etiqueta.setText(self._texto(resultado))
+        flechas = self._flechas(puntos, curvas)
+        self.grafica.fijar(ejes, curvas, (), tuple(marcadores), flechas)
+        self.etiqueta.setText(self._texto(resultado)
+                              + (" · flechas: sentido de ω creciente" if flechas else ""))
         self.pestanas.setTabText(1, "Datos")
+
+    @staticmethod
+    def _flechas(puntos, curvas, cantidad: int = 4) -> tuple:
+        """CI-7 ola 39 (§8.9.1): ``cantidad`` flechas de sentido sobre ω > 0 y
+        otras tantas sobre el espejo ω < 0. Las dos listas ya vienen en el orden
+        de ω creciente (el espejo, de −f_max a −f_min: ``circuits.nyquist``), así
+        que la flecha apunta en el sentido en que se recorre cada una. El reparto
+        y la dirección son del dominio (``circuits.flechas``)."""
+        from academic_core.domain.circuits.circuits.flechas import flechas
+        if len(puntos) < 2:
+            return ()
+        paso = Decimal("0.02")
+        salida = []
+        for c in curvas:
+            for f in flechas(c.puntos, cantidad):
+                # (dx, dy) ∥ cuerda en datos, por unidad de longitud normalizada
+                salida.append(Flecha(f.x, f.y, f.dx * paso, f.dy * paso))
+        return tuple(salida)
 
     @staticmethod
     def _texto(resultado) -> str:

@@ -12,7 +12,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QLabel, QLineEdit, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFormLayout, QLabel, QLineEdit, QTabWidget, QVBoxLayout,
+    QWidget,
 )
 
 from academic_core.ui.plot import COLORES, Curva, Ejes, Marcador, PlotWidget
@@ -66,10 +67,23 @@ class SpectrumPlot(QWidget):
         self.etiqueta_thd.setAccessibleName("THD y armónicos")
         self.thd = None
 
+        # CI-7 ola 38 (§8.9.3): el espectro sigue al zoom de v(t): se calcula
+        # sobre el tramo de tiempo que se ve (como la FFT de un osciloscopio).
+        self.sigue_zoom = QCheckBox("seguir el zoom de la forma de onda")
+        self.sigue_zoom.setAccessibleName("Espectro del tramo visible")
+        self.sigue_zoom.setChecked(True)
+        self.sigue_zoom.toggled.connect(self._recalcula)
+        self.etiqueta_tramo = QLabel("")
+        self.etiqueta_tramo.setWordWrap(True)
+        self.etiqueta_tramo.setAccessibleName("Tramo del espectro")
+        self._vista_t = None
+
         forma = QFormLayout()
         forma.setContentsMargins(0, 0, 0, 0)
         forma.addRow("Ventana", self.ventana)
         forma.addRow("Escala", self.escala)
+        forma.addRow(self.sigue_zoom)
+        forma.addRow(self.etiqueta_tramo)
         forma.addRow("f0 (THD)", self.fundamental)
         forma.addRow(self.etiqueta_thd)
 
@@ -85,6 +99,37 @@ class SpectrumPlot(QWidget):
         self._onda = (tuple(tiempos), tuple(valores))
         self._recalcula()
 
+    def fijar_vista(self, vista) -> None:
+        """El tramo de tiempo visible en v(t) ``(lo, hi)`` (o ``None``: todo).
+
+        Si el espectro sigue al zoom, se recalcula sobre ese tramo."""
+        if vista is None:
+            self._vista_t = None
+        else:
+            self._vista_t = (Decimal(repr(float(vista[0]))), Decimal(repr(float(vista[1]))))
+        if self.sigue_zoom.isChecked():
+            self._recalcula()
+
+    def onda_activa(self):
+        """La onda que se analiza: la del tramo visible si se sigue el zoom, y
+        ``None`` si ese tramo no tiene muestras bastantes (con el motivo en
+        ``etiqueta_tramo``)."""
+        from academic_core.domain.circuits.circuits.ventana_tiempo import recorta
+        self.etiqueta_tramo.setText("")
+        if self._onda is None:
+            return None
+        if not self.sigue_zoom.isChecked() or self._vista_t is None:
+            return self._onda
+        ts, vs, motivo = recorta(self._onda[0], self._onda[1], *self._vista_t)
+        if ts is None:
+            self.etiqueta_tramo.setText(f"espectro: {motivo}")
+            return None
+        if len(ts) < len(self._onda[0]):
+            self.etiqueta_tramo.setText(
+                f"espectro del tramo visible: t = {float(ts[0]):.6g} … {float(ts[-1]):.6g} s "
+                f"({len(ts)} de {len(self._onda[0])} muestras)")
+        return (ts, vs)
+
     def _recalcula(self, *_args) -> None:
         if self._onda is None:
             return
@@ -94,8 +139,12 @@ class SpectrumPlot(QWidget):
         from academic_core.domain.circuits.circuits.simulacion import (
             espectro_de_onda,
         )
+        activa = self.onda_activa()
+        if activa is None:
+            self.sin_espectro(self.etiqueta_tramo.text() or "no hay onda")
+            return
         try:
-            espectro = espectro_de_onda(*self._onda,
+            espectro = espectro_de_onda(*activa,
                                         ventana=self.ventana.currentText())
         except EntradaInvalida as exc:
             self.sin_espectro(str(exc))
@@ -170,7 +219,7 @@ class SpectrumPlot(QWidget):
             f0 = Decimal(texto_f0)
             if not f0.is_finite() or f0 <= 0:
                 raise EntradaInvalida("f0 tiene que ser positiva")
-            res = thd(*self._onda, f0)
+            res = thd(*(self.onda_activa() or self._onda), f0)
             marcas = marcas_armonicos(res, f0, escala, rbw=rbw)
         except (EntradaInvalida, ArithmeticError) as exc:
             self.etiqueta_thd.setText(f"THD no disponible: {exc}")
