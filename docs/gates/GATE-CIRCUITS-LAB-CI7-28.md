@@ -41,7 +41,16 @@ Los números del diagrama y de la corrección tienen sus oráculos en las olas 2
 - Regresión: las pruebas de las olas 23–27 y las de interfaz del esquema (`test_schematic_editor`,
   `test_circuits_ci3_ui*`) pasan: **204** en total.
 
-Mutaciones: ver la sección final.
+Mutaciones a mano: **9**, ejecutadas con `-B` y sin `__pycache__`.
+- La batería marcada en el esquema y la vuelta al circuito original.
+- Los dos colores de resaltado.
+- El esquema marcado desde «Rama» y el resaltado limpio en un diagrama nuevo.
+- El clic que elige y el interruptor `seleccionable`.
+- La guarda `_sincronizando` del camino esquema → rama.
+
+Se detectan **8**. La superviviente es la guarda, que es **equivalente**: sin ella, el camino
+rama → esquema → rama vuelve a poner el mismo índice y el mismo resaltado, y sigue habiendo una
+sola emisión, porque la otra guarda corta antes.
 
 ## 3. Lo que queda abierto
 

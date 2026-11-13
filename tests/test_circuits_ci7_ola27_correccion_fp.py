@@ -192,3 +192,29 @@ def test_la_pagina_pasa_su_circuito_al_fasorial(qtbot, tmp_path):
     panel.fasorial.cos_objetivo.setText("0.95")
     panel.fasorial.corregir()
     assert panel.fasorial.correccion.verificado
+
+
+def test_con_la_fuente_flotante_la_bateria_va_a_sus_bornes():
+    # el − de la fuente no es tierra: la batería va entre sus dos bornes, no a 0
+    c = Circuit("flotante")
+    c.add(Component("V1", "V", q("325 V"), {"+": "a", "-": "m"}, {}))
+    c.add(Component("R1", "R", q("10 ohm"), {"1": "a", "2": "b"}, {}))
+    c.add(Component("L1", "L", q("50 mH"), {"1": "b", "2": "m"}, {}))
+    c.add(Component("R2", "R", q("1 kohm"), {"1": "m", "2": "0"}, {}))   # referencia
+    res = correccion_fp(c, "50 Hz", "0.9")
+    bat = next(x for x in res.circuito.components if x.ref == res.ref)
+    assert bat.pins == {"1": "a", "2": "m"} and res.verificado
+
+
+def test_si_el_motor_cambia_p_no_cuenta(monkeypatch):
+    from dataclasses import replace
+    real = F.diagrama_fasorial
+    llamadas = []
+
+    def con_otra_p(circ, f):
+        d = real(circ, f)
+        llamadas.append(1)
+        return replace(d, p_fuentes=d.p_fuentes * 2) if len(llamadas) == 2 else d
+    monkeypatch.setattr(F, "diagrama_fasorial", con_otra_p)
+    res = correccion_fp(_carga(), "50 Hz", "0.9")
+    assert len(llamadas) == 2 and not res.verificado

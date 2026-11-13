@@ -30,7 +30,7 @@ formal.**
 
 ## 2. Evidencia
 
-`tests/test_circuits_ci7_ola27_correccion_fp.py`: **25** pruebas.
+`tests/test_circuits_ci7_ola27_correccion_fp.py`: **27** pruebas.
 
 | Qué | Oráculo |
 |---|---|
@@ -40,9 +40,19 @@ formal.**
 | copia y original | el original no cambia; la C nueva es la siguiente libre; P igual |
 | sin confirmación del motor | con la tolerancia a 0, el resultado sale «SIN VERIFICAR» |
 | casos sin corrección y rechazos | casos construidos |
+| fuente flotante | la batería va entre `+` y `−` de la fuente, no a tierra; verificado |
+| el motor da el cos φ objetivo pero otra P (mock) | sin verificar |
 | vista y página | Q corregida = P·tan φ₂ a 1e-25; la página pasa el circuito (la demo RC dice «bobina») |
 
-Mutaciones: ver la sección final.
+Mutaciones a mano: **12**, ejecutadas con `-B` y sin `__pycache__`.
+- Bordes del objetivo y de P, Q y cos φ.
+- tan φ₂, el factor 2 de la C y la referencia nueva.
+- Los pines de la batería y la comprobación de P.
+- Una sola fuente de tensión, el botón sin circuito y que la página pase el circuito.
+
+La primera tanda dejó dos supervivientes: la batería conectada a tierra en vez de al «−» de la
+fuente, y la comprobación de P quitada. Ahora las detectan la prueba de la fuente flotante y la
+del mock. La tanda final detecta las **12**.
 
 ## 3. Lo que queda abierto
 

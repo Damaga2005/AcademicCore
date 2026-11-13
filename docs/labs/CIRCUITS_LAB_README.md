@@ -1049,7 +1049,7 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 ### 2.81i Corrección del factor de potencia (CI-7, ola 27, 2026-11-13)
 
 - **Batería de condensadores** (`fasorial.correccion_fp`, pestaña «Potencias» de `ui/fasorial.py`): la C en paralelo con la fuente que lleva el cos φ al objetivo, comprobada con el motor sobre una copia. Las cargas capacitivas se dicen, no se corrigen.
-- Pruebas: `tests/test_circuits_ci7_ola27_correccion_fp.py` (25).
+- Pruebas: `tests/test_circuits_ci7_ola27_correccion_fp.py` (27).
 
 ### 2.81j Fasorial enlazado al esquema (CI-7, ola 28, 2026-11-13)
 
