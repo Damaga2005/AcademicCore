@@ -38,7 +38,9 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from decimal import Decimal
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtCore import (
+    QAbstractTableModel, QModelIndex, QPoint, QPointF, QRect, QRectF, Qt, Signal,
+)
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView, QHeaderView, QLabel, QMenu, QTableView,
@@ -131,6 +133,18 @@ class Marcador:
 
 
 @dataclass(frozen=True)
+class Flecha:
+    """Una flecha de sentido sobre la gráfica (CI-7 ola 39): el punto ``(x, y)``
+    y un **desplazamiento de datos** ``(dx, dy)`` pequeño que da la dirección.
+    El ángulo en píxeles sale de la geometría de los ejes (log o lineal)."""
+
+    x: Decimal
+    y: Decimal
+    dx: Decimal
+    dy: Decimal
+
+
+@dataclass(frozen=True)
 class Trazo:
     """La geometría de un gráfico (lo puro, sin Qt ✓).
 
@@ -157,6 +171,8 @@ class Trazo:
     rotulo_x: str = ""
     rotulo_izq: str = ""
     rotulo_der: str = ""
+    # CI-7 ola 39: ((x_pix, y_pix, ángulo_rad), ...) de las flechas de sentido
+    flechas: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -403,7 +419,7 @@ def _etiqueta(valor: Decimal, log: bool) -> str:
 def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
                 marcadores: tuple = (), ancho: int = 640, alto: int = 360,
                 margenes: tuple = (56, 16, 44, 56),
-                rapidas: frozenset = frozenset()) -> Trazo:
+                rapidas: frozenset = frozenset(), flechas: tuple = ()) -> Trazo:
     """La geometría del gráfico: **sin Qt** ✓, determinista ✓.
 
     ``margenes`` es ``(izq, der, arriba, abajo)`` ✓ en píxeles ✓.
@@ -461,6 +477,13 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
     marcas_cursores = tuple((escala_x.a_pix(_dec(c.x)), c.etiqueta) for c in cursores)
     puntos_marcados = tuple((escala_x.a_pix(_dec(m.x)), escala_izq.a_pix(_dec(m.y)),
                              m.etiqueta) for m in marcadores)
+    flechas_pix = []
+    for f in flechas:
+        px, py = escala_x.a_pix(_dec(f.x)), escala_izq.a_pix(_dec(f.y))
+        qx = escala_x.a_pix(_dec(f.x) + _dec(f.dx))
+        qy = escala_izq.a_pix(_dec(f.y) + _dec(f.dy))
+        if (qx, qy) != (px, py):
+            flechas_pix.append((px, py, math.atan2(qy - py, qx - px)))
     return Trazo(
         rect=(x0, y0, x1, y1),
         eje_x=(x_lo, x_hi),
@@ -477,6 +500,7 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
         rotulo_x=rot_x,
         rotulo_izq=rot_i,
         rotulo_der=rot_d if puntos_der else "",
+        flechas=tuple(flechas_pix),
     )
 
 
@@ -649,12 +673,22 @@ def zoom_para(base_lo: float, base_hi: float, lo: float, hi: float,
 class PlotWidget(QWidget):
     """El widget del núcleo de gráficas: pinta, hace zoom/pan y cambia la escala."""
 
+    #: CI-7 ola 38 (§8.9.3): la vista horizontal ``(lo, hi)`` cambió (zoom, pan
+    #: o reinicio) por una acción del usuario; sirve para enlazar gráficas.
+    vista_cambiada = Signal(object)
+    #: CI-7 ola 39 (§8.9.3): un clic (sin arrastrar) sobre una curva: índice y nombre.
+    curva_elegida = Signal(int, str)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.ejes = Ejes()
         self.curvas: tuple = ()
         self.cursores: tuple = ()
         self.marcadores: tuple = ()
+        self.flechas: tuple = ()
+        self.curva_resaltada: int | None = None
+        self._pulsado = None           # (x, y) de la pulsación, para distinguir clic de arrastre
+        self._movido = 0.0
         self.zoom = 1.0
         self.desplazamiento = 0.0
         # CI-7 ola 31 (§8.9.3): zoom vertical y por rectángulo
@@ -684,12 +718,15 @@ class PlotWidget(QWidget):
 
     # -- datos ---------------------------------------------------------------
     def fijar(self, ejes: Ejes, curvas, cursores: tuple = (),
-              marcadores: tuple = ()) -> None:
+              marcadores: tuple = (), flechas: tuple = ()) -> None:
         """Fija los datos y repinta ✓."""
         self.ejes = ejes
         self.curvas = tuple(curvas)
         self.cursores = tuple(cursores)
         self.marcadores = tuple(marcadores)
+        self.flechas = tuple(flechas)
+        if self.curva_resaltada is not None and self.curva_resaltada >= len(self.curvas):
+            self.curva_resaltada = None
         self._cache_base_y = None
         self._prepara_diezmado()
         self._actualiza_lectura()
@@ -729,11 +766,23 @@ class PlotWidget(QWidget):
         factor = 1.2 if delta > 0 else (1 / 1.2)
         self.zoom = min(20.0, max(0.05, self.zoom * factor))
         self.update()
+        self._notifica_vista()
 
     def desplazar(self, dx: float) -> None:
         """El arrastre de ``dx`` píxeles desplaza la gráfica lo mismo."""
         ancho = max(1.0, float(self.width() - 72))
         self.desplazamiento -= dx / ancho / self.zoom
+        self.update()
+        self._notifica_vista()
+
+    def _notifica_vista(self) -> None:
+        self.vista_cambiada.emit(self.vista_x())
+
+    def fijar_vista_x(self, zoom: float, desplazamiento: float) -> None:
+        """Copia el zoom y el desplazamiento horizontales de otra gráfica
+        (sin avisar: lo usa el enlace de vistas, para no entrar en bucle)."""
+        self.zoom, self.desplazamiento = zoom, desplazamiento
+        self.update()
 
     def rueda_y(self, delta: int) -> None:
         """Zoom vertical (Ctrl + rueda, Ctrl + «+»/«−»), acotado como el horizontal."""
@@ -817,6 +866,7 @@ class PlotWidget(QWidget):
         self.zoom, self.desplazamiento = min(1e6, zoom), desp
         self.zoom_y, self.desplazamiento_y = min(1e6, zoom_y), desp_y
         self.update()
+        self._notifica_vista()
         return True
         self.update()
 
@@ -827,13 +877,42 @@ class PlotWidget(QWidget):
             self.rueda(event.angleDelta().y())
         event.accept()
 
+    def curva_en(self, px: float, py: float, radio: float = 8.0):
+        """Índice de la curva más cercana al píxel ``(px, py)`` si está a menos
+        de ``radio`` píxeles de su trazo, o ``None`` (CI-7 ola 39). Mide contra
+        las polilíneas ya recortadas que se pintan."""
+        trazo = self.trazo()
+        mejor, dist = None, radio
+        for i, trozos in enumerate(trazo.tramos):
+            for t in trozos:
+                pares = list(zip(t, t[1:])) or [(t[0], t[0])]
+                for (ax, ay), (bx, by) in pares:
+                    dx, dy = bx - ax, by - ay
+                    largo2 = dx * dx + dy * dy
+                    u = 0.0 if largo2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / largo2))
+                    d = math.hypot(px - (ax + u * dx), py - (ay + u * dy))
+                    if d <= dist:
+                        mejor, dist = i, d
+        return mejor
+
+    def resalta_curva(self, indice) -> None:
+        """Pinta más gruesa la curva ``indice`` (``None`` la quita; fuera de
+        rango se ignora)."""
+        if indice is not None and not 0 <= indice < len(self.curvas):
+            return
+        self.curva_resaltada = indice
+        self.update()
+
     def mousePressEvent(self, event) -> None:  # noqa: N802 — Qt override
         if event.button() == Qt.MouseButton.LeftButton:
             if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                 p = event.position()
                 self._rectangulo = ((p.x(), p.y()), (p.x(), p.y()))
+                self._pulsado = None
             else:
                 self._arrastre = event.position().x()
+                self._pulsado = (event.position().x(), event.position().y())
+                self._movido = 0.0
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 — Qt override
@@ -843,11 +922,23 @@ class PlotWidget(QWidget):
             self.update()
         elif self._arrastre is not None:
             x = event.position().x()
+            self._movido += abs(x - self._arrastre)
+            if self._pulsado is not None:
+                self._movido = max(self._movido, math.hypot(event.position().x() - self._pulsado[0],
+                                                            event.position().y() - self._pulsado[1]))
             self.desplazar(x - self._arrastre)
             self._arrastre = x
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 — Qt override
+        if (self._pulsado is not None and self._movido < 3.0
+                and event.button() == Qt.MouseButton.LeftButton):
+            hit = self.curva_en(*self._pulsado)
+            self._pulsado = None
+            if hit is not None:
+                self.resalta_curva(hit)
+                self.curva_elegida.emit(hit, self.curvas[hit].nombre)
+        self._pulsado = None
         if self._rectangulo is not None:
             (ax, ay), (bx, by) = self._rectangulo
             self._rectangulo = None
@@ -893,6 +984,7 @@ class PlotWidget(QWidget):
         self.zoom_y = 1.0
         self.desplazamiento_y = 0.0
         self.update()
+        self._notifica_vista()
 
     # -- pintado -------------------------------------------------------------
     def _base_x_vista(self) -> tuple:
@@ -967,7 +1059,7 @@ class PlotWidget(QWidget):
         ejes = self._ejes_vista()
         return layout_plot(ejes, self.curvas_visibles(max(1, ancho - 72)),
                            self.cursores, self.marcadores, ancho, alto,
-                           rapidas=frozenset(self._piramides))
+                           rapidas=frozenset(self._piramides), flechas=self.flechas)
 
     def paintEvent(self, event) -> None:  # noqa: N802 — Qt override
         pintor = QPainter(self)
@@ -1012,7 +1104,7 @@ class PlotWidget(QWidget):
             if not trozos:
                 continue
             color = color_de(curva.color or COLORES[indice % len(COLORES)])
-            pincel = QPen(color, 2)
+            pincel = QPen(color, 4 if indice == self.curva_resaltada else 2)
             if curva.estilo == "discontinua":
                 pincel.setStyle(Qt.PenStyle.DashLine)
             elif curva.estilo == "punteada":
@@ -1061,6 +1153,16 @@ class PlotWidget(QWidget):
             pintor.drawLine(QPointF(pix, y0), QPointF(pix, y1))
             if etiqueta:
                 pintor.drawText(QPointF(pix + 4, y0 + 14), etiqueta)
+        # CI-7 ola 39: flechas de sentido (un triángulo orientado)
+        pintor.setPen(QPen(color_de("ink"), 1))
+        pintor.setBrush(color_de("ink"))
+        for fx, fy, ang in trazo.flechas:
+            pintor.save()
+            pintor.translate(fx, fy)
+            pintor.rotate(math.degrees(ang))
+            pintor.drawPolygon(QPolygonF([QPointF(7, 0), QPointF(-5, 4), QPointF(-5, -4)]))
+            pintor.restore()
+        pintor.setBrush(Qt.BrushStyle.NoBrush)
         # los marcadores nombrados: una cruz y su etiqueta ✓
         pintor.setPen(QPen(color_de("error_ink"), 2))
         for px, py, etiqueta in trazo.marcadores:

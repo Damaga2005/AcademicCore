@@ -13,15 +13,16 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QCheckBox, QFileDialog, QFormLayout, QLabel, QPushButton, QTabWidget,
-    QVBoxLayout, QWidget,
+    QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QTabWidget, QVBoxLayout, QWidget,
 )
 
 #: Unidades de frecuencia que acepta la importación de medidas (factor a Hz).
 _FACTOR_F = {"": Decimal(1), "Hz": Decimal(1), "kHz": Decimal(1000),
              "MHz": Decimal(1000000)}
 
-from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, PlotWidget
+from academic_core.ui.especificacion import PanelEspecificacion
+from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, Marcador, PlotWidget
 
 
 class BodePlot(QWidget):
@@ -61,6 +62,24 @@ class BodePlot(QWidget):
         self.comparacion = None
         self.diagnostico = ()
 
+        # CI-7 ola 38 (§8.9.3): cursores A/B con pendiente en dB/década, pico de
+        # resonancia (Mp, Q) y línea de especificación.
+        self.cursor_a = QLineEdit()
+        self.cursor_a.setAccessibleName("Cursor A (frecuencia, Hz)")
+        self.cursor_a.setPlaceholderText("f de A (Hz)")
+        self.cursor_b = QLineEdit()
+        self.cursor_b.setAccessibleName("Cursor B (frecuencia, Hz)")
+        self.cursor_b.setPlaceholderText("f de B (Hz)")
+        for campo in (self.cursor_a, self.cursor_b):
+            campo.editingFinished.connect(self._repinta)
+        self.etiqueta_cursores = QLabel("cursores A/B: sin poner")
+        self.etiqueta_cursores.setWordWrap(True)
+        self.etiqueta_cursores.setAccessibleName("Lectura de los cursores A/B del Bode")
+        self.lectura_log = None
+        self.especificacion = PanelEspecificacion("dB", "Hz", log_x=True)
+        self.especificacion.cambiado.connect(self._repinta)
+        self.pico = None
+
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("Bode")
         self.pestanas.addTab(self.grafica, "Bode")
@@ -77,6 +96,12 @@ class BodePlot(QWidget):
         forma.addRow(self.etiqueta_marcas)
         forma.addRow(self.importar)
         forma.addRow(self.etiqueta_medidas)
+        fila_cursores = QHBoxLayout()
+        for w in (QLabel("A:"), self.cursor_a, QLabel("B:"), self.cursor_b):
+            fila_cursores.addWidget(w)
+        forma.addRow("Cursores:", fila_cursores)
+        forma.addRow(self.etiqueta_cursores)
+        forma.addRow(self.especificacion)
         raiz.addLayout(forma)
 
     def _elige_csv(self) -> None:
@@ -216,9 +241,66 @@ class BodePlot(QWidget):
             curvas.append(Curva(nombre="medida", puntos=self.medida.puntos,
                                 eje="izq", estilo="puntos", color=COLORES[4]))
         self._compara(magnitud)
-        self.grafica.fijar(ejes, tuple(curvas), tuple(cursores))
+        marcadores = []
+        # CI-7 ola 38: pico de resonancia (Mp, Q), cursores A/B y especificación
+        marcadores.extend(self._anota_pico(magnitud))
+        cursores.extend(self._cursores_ab(magnitud))
+        lineas, marcas_spec = self.especificacion.evalua(magnitud)
+        curvas.extend(lineas)
+        marcadores.extend(marcas_spec)
+        self.grafica.fijar(ejes, tuple(curvas), tuple(cursores), tuple(marcadores))
         self.etiqueta_banda.setText(self._texto_banda(bode))
         self.pestanas.setTabText(1, "Datos")
+
+    def _anota_pico(self, magnitud) -> list:
+        """El pico de resonancia de la magnitud con su Mp y su Q (si los hay)."""
+        from academic_core.domain.circuits.circuits.anotaciones import pico_resonancia
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.pico = None
+        try:
+            pico = pico_resonancia(magnitud) if magnitud else None
+        except EntradaInvalida:
+            return []
+        if pico is None:
+            return []
+        self.pico = pico
+        q = "" if pico.q is None else f" · Q ≈ {float(pico.q):.4g}"
+        texto = f"Mp = {float(pico.mp_db):+.4g} dB a {float(pico.f_pico):.6g} Hz{q}"
+        previo = self.etiqueta_marcas.text()
+        self.etiqueta_marcas.setText(f"{previo}\n{texto}".strip())
+        return [Marcador(pico.f_pico, pico.y_pico, f"Mp {float(pico.mp_db):+.3g} dB{q}")]
+
+    def _cursores_ab(self, magnitud) -> list:
+        """Cursores A/B con ΔdB y pendiente en dB/década (dominio ``cursores_log``)."""
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.cursores_log import lectura_log
+        self.lectura_log = None
+        a = self.cursor_a.text().strip().replace(",", ".")
+        b = self.cursor_b.text().strip().replace(",", ".")
+        if not a and not b:
+            self.etiqueta_cursores.setText("cursores A/B: sin poner")
+            return []
+        if not a or not b:
+            self.etiqueta_cursores.setText("cursores A/B: pon los dos")
+            return []
+        try:
+            lec = lectura_log(magnitud, a, b)
+        except EntradaInvalida as exc:
+            self.etiqueta_cursores.setText(f"cursores: {exc}")
+            return []
+        self.lectura_log = lec
+
+        def g(v):
+            return "—" if v is None else f"{float(v):.6g}"
+        partes = [f"A: f = {g(lec.xa)} Hz, |H| = {g(lec.ya)} dB",
+                  f"B: f = {g(lec.xb)} Hz, |H| = {g(lec.yb)} dB",
+                  f"Δ = {g(lec.dy)} dB en {g(lec.decadas)} déc ({g(lec.octavas)} oct)",
+                  f"pendiente = {g(lec.pendiente_db_decada)} dB/déc "
+                  f"({g(lec.pendiente_db_octava)} dB/oct)"]
+        if lec.avisos:
+            partes.append("; ".join(lec.avisos))
+        self.etiqueta_cursores.setText(" · ".join(partes))
+        return [Cursor(lec.xa, "A"), Cursor(lec.xb, "B")]
 
     @staticmethod
     def _texto_banda(bode) -> str:

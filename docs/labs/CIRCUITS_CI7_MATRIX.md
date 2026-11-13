@@ -1,6 +1,6 @@
 # CI-7 — Matriz de inventario (gráficas e instrumentos)
 
-Fecha: 2026-11-13 · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
+Fecha: 2026-11-13 (actualizada tras las olas 36–39) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
 la fila de CI-7 de §21.2 · Gates `GATE-CIRCUITS-LAB-CI7-*.md`.
 
 ## Por qué existe esta matriz
@@ -25,19 +25,19 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 |---|---|---|---|
 | Formas de onda | cursores A/B (Δt, ΔV, pendiente, 1/Δt) | **hecho** (ola 29) | `circuits/cursores.py`, `ui/scope.py`; `test_circuits_ci7_ola29_cursores.py` (Fraction, evaluación densa) |
 | Formas de onda | zoom/pan, medidas | hecho | olas 1, 15, 31 |
-| Formas de onda | varios carriles analógico **y digital**, apilado/superpuesto | **hueco** | el osciloscopio superpone canales analógicos; ni carriles apilados ni digitales |
-| Formas de onda | lineal/log | parcial | el núcleo admite log (`Ejes`); el osciloscopio no ofrece el conmutador |
-| Formas de onda | marcadores de evento | **hueco** | solo el cursor de disparo |
+| Formas de onda | varios carriles analógico **y digital**, apilado/superpuesto | **parcial** (ola 37) | `ui/scope.py` (disposición «apilados»: un carril por canal con el eje de tiempo enlazado; o «superpuestos»); `circuits/carriles.py::digitaliza` (carril digital **derivado** de un canal analógico, comparador de dos umbrales con histéresis); `test_circuits_ci7_ola37_*.py`. **Falta**: entradas digitales independientes (un bus lógico en el osciloscopio); el analizador lógico es otro instrumento y no está mezclado con el osciloscopio |
+| Formas de onda | lineal/log | **hecho** (ola 37) | conmutadores de eje de tiempo y vertical en el osciloscopio; en escala log no se pintan los puntos ≤ 0 y se dice cuántos (la tabla de datos y los cursores los conservan) |
+| Formas de onda | marcadores de evento | **hecho** (ola 37) | `circuits/carriles.py::eventos`: cruces del nivel (↑/↓), máximo y mínimo del canal de los cursores; se marcan los primeros 200 y se dice cuántos hay. Son eventos **calculados**: el usuario no los coloca |
 | Bode | asintótico + real, esquinas, −3 dB, MF/MG, GBW, ref. −20 dB/déc, fase desenvuelta | hecho | olas 2, 12, 15 (`bode_marcas.py`, `asintotas.py`, `unwrapped_rad`) |
 | Nyquist | punto −1, espejo ω < 0 | hecho | ola 7 + auditoría 2026-10-23 |
 | Nyquist | N rodeos con criterio y polos del lazo abierto en SPD | hecho en la página de control | `control/margins.py::nyquist` (n, p, z); la vista del laboratorio dice que no cuenta rodeos (sin los tramos ω→0, ∞) |
-| Nyquist | sentido de ω | parcial | ω > 0 continua y ω < 0 discontinua; sin flechas |
+| Nyquist | sentido de ω | **hecho** (ola 39) | `circuits/flechas.py` reparte 4 flechas por rama a distancias iguales de longitud de arco; la flecha lleva la dirección de la cuerda entre muestras (≤ 1,3° de la tangente en la prueba con H = 1/(1+jω)) |
 | Nyquist | círculos M (opcional) | hueco (opcional) | — |
 | Smith | R/X y G/B, VSWR, Γ = 0, desplazamiento por línea, Z/Y | hecho | olas 5, 8, 13 |
 | Smith | adaptación gráfica (stub, λ/4), Touchstone | **fuera de CI-7** | el spec la asigna a CI-10.1 («Smith y adaptación»); Touchstone a CI-15 |
 | Lugar de raíces | ramas, asíntotas, ruptura, cruce jω (Routh), K de un punto, ζ/ωn | hecho en la página de control | `control/locus.py::locus_steps` |
 | Polo-cero | región de estabilidad | hecho | página de control |
-| Polo-cero | **arrastrar polos** (Bode y respuesta reaccionan) | **hueco** | no se pueden arrastrar |
+| Polo-cero | **arrastrar polos** (Bode y respuesta reaccionan) | **hecho** (ola 39) | pestaña «Polos y ceros (arrastrar)» de la página de control (`ui/polo_cero.py`, `circuits/polo_cero.py`): polos y ceros reales o en pares conjugados, arrastre con ratón y teclado (Alt + flechas), Bode y escalón recalculados con el dominio de control (`ZPK`, fracciones parciales). **Límites**: H(0) = 1 fijo; sin añadir/quitar elementos con el ratón (se hace en el texto); sin plano z |
 | Nichols | rejilla M/N | hecho (fuera de la fila) | ola 21 |
 | Histograma/dispersión | normal ajustada, percentiles, límites, yield | hecho (fuera de la fila) | olas 22, 24, 26 |
 | Diagrama fasorial | fasores, suma vectorial, triángulo, enlazado al esquema | parcial (fuera de la fila) | olas 23, 25, 27, 28; el enlace está en la vista del fasorial, **no** en el editor del proyecto |
@@ -54,13 +54,13 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Prefijos automáticos (mV, µA, kHz) en los ejes | **hecho** (ola 33) | `prefijos_si.py`; osciloscopio e I-V declaran unidad; las demás vistas, sin unidad declarada |
 | Eje rotulado `magnitud (unidad)`, dB declarados | **hecho** (ola 33; defecto previo) | los rótulos no se pintaban nunca; ahora sí. El espectro declara «dB re 1 V» (ola 31) |
 | Cursores: valor exacto, pico/cruce, delta | hecho en el osciloscopio (ola 29) | en las demás vistas, solo la lectura del trazador |
-| Cursores: pendiente en dB/déc | hueco | — |
+| Cursores: pendiente en dB/déc | **hecho** (ola 38) | en el Bode (cursores A/B; `circuits/cursores_log.py`: interpolación lineal en log f, dB/déc y dB/oct); no en el espectro ni en otras vistas |
 | Anotaciones fc, GBW | hecho (Bode) | ola 15 |
-| Anotaciones Mp, Q, picos; líneas de especificación | parcial | límites de especificación en el histograma; no en las demás |
+| Anotaciones Mp, Q, picos; líneas de especificación | **parcial** (ola 38) | hecho: pico de resonancia con Mp y Q en el Bode, sobreimpulso Mp % en el osciloscopio, línea de especificación con veredicto en el Bode, el osciloscopio y el histograma (`circuits/anotaciones.py`, `ui/especificacion.py`). **Falta**: Nyquist, espectro, Smith, I-V, barrido y trazador |
 | Zoom por rectángulo y por eje, pan, reset | **hecho** (ola 31) | `zoom_para` contra `rango_visible`; Mayús+arrastre, Ctrl+rueda, ↑/↓ |
 | Zooms sincronizados Bode módulo+fase | hecho por construcción | módulo y fase en el mismo `PlotWidget` (eje derecho) |
-| Zooms sincronizados v(t)+espectro | hueco | dominios distintos; sin enlace |
-| Enlace con el esquema (clic en traza resalta el nodo) | **hueco** | solo el fasorial (ola 28) |
+| Zooms sincronizados v(t)+espectro | **hecho** (ola 38) | el espectro se recalcula sobre el tramo de tiempo visible en v(t) (`circuits/ventana_tiempo.py`, casilla «seguir el zoom»); los carriles apilados comparten zoom y desplazamiento |
+| Enlace con el esquema (clic en traza resalta el nodo) | **parcial** (ola 39) | en la página de simulación, un clic en una traza del osciloscopio (o en el Bode, Nyquist, Nichols o espectro) marca la **red** de su sonda en el esquema de la corrida (`PlotWidget.curva_elegida`, `SchematicView.resalta_red`); el fasorial ya estaba (ola 28). **Falta**: el sentido esquema → traza, el resto de las gráficas (histograma, Smith, barrido, I-V, trazador, ojo) y el editor de esquemas del proyecto |
 | Exportación PNG/SVG/**PDF**/CSV/**pgfplots**/**portapapeles** | **hecho** (ola 30) | antes no había forma de exportar desde la interfaz; ahora menú contextual. pgfplots no compilado con LaTeX (no hay en el contenedor) |
 | MAT (opcional) | hueco (opcional) | — |
 | Diezmado min-max hasta 10⁶ puntos | hecho | ola 15 |
@@ -81,7 +81,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Osciloscopio | 2 canales, base de tiempos, disparo por flanco y nivel, acoplo DC/AC/GND, sonda ×1/×10, BW, X-Y, medidas, FFT | hecho | olas 1, 15, 17, 19 |
 | Osciloscopio | cursores | **hecho** (ola 29) | — |
 | Osciloscopio | 4 canales; promedio; resolución vertical; ruido | **hecho** (ola 35) | `circuits/adquisicion.py`; la página de ejemplo usa 2 canales |
-| Osciloscopio | disparo auto/single | **hueco** | solo normal (toca `lab/instruments.py`) |
+| Osciloscopio | disparo auto/single | **hecho** (ola 36) | `TriggerSpec.mode` (`normal`, `auto`, `single`) en `lab/instruments.py`; auto sin cruce da captura libre desde el inicio (`ScopeData.free_run`). **Límite declarado**: sobre una corrida ya terminada, `single` y `normal` capturan lo mismo (el primer cruce); la diferencia es el mensaje cuando no hay cruce |
 | Analizador de espectro | ventanas, RBW, Δf = fs/N, fuga | hecho | olas 10, 15 |
 | Trazador | `Id-Vds`, `Ic-Vce`, I-V, rango y límite de potencia | hecho | ola 14 |
 | Fuente DC, SMU, analizador de red, vatímetro, LCR, termómetro, analizador lógico | — | **fuera** | no están en la fila de CI-7 (cierre del 2026-10-20 §4); siguen sin hacer |
@@ -95,24 +95,38 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | T8-9 CSV ida y vuelta | hecho (reverificación) y CSV exportado desde el menú releído (ola 30) |
 | T8-11 tabla equivalente y descripción textual | tabla hecha (ola 16); sin prueba con lector de pantalla real (**no verificable aquí**) |
 
-## 5. Recuento (2026-11-13, tras la ola 35)
+## 5. Recuento (2026-11-13, tras la ola 39)
 
 Recuento automático de las filas de las tablas §1–§4 por la primera palabra de estado que aparece en
-sus columnas 2–3 (incluye las filas marcadas «fuera de la fila», que cuentan por su estado): **38
-hechas, 4 parciales, 10 huecos, 3 fuera, 1 no verificable** (56 filas). Es un recuento de filas, no
-de requisitos ponderados: una fila puede agrupar varios detalles del spec.
+sus columnas 2–3 (incluye las filas marcadas «fuera de la fila», que cuentan por su estado; la fila
+«Medidas reales» cuenta como hecha y T8-11 como no verificable): **45 hechas, 4 parciales, 3
+huecos, 3 fuera, 1 no verificable** (56 filas). Antes de las olas 36–39: 38 / 4 / 10 / 3 / 1. Es un
+recuento de filas, no de requisitos ponderados: una fila puede agrupar varios detalles del spec, y
+«hecha» quiere decir «código + pruebas con oráculo independiente **dentro del alcance que dice su
+columna de evidencia**», no «sin límites».
 
-**Huecos que impiden cerrar CI-7** (dentro de la fila y de las reglas del §8.9.3):
+**Parciales que quedan dentro de la fila y de las reglas del §8.9.3:**
 
-1. Formas de onda: carriles apilados y digitales; marcadores de evento; conmutador lin/log en el osciloscopio.
-2. Polo-cero: arrastrar polos.
-3. Cursores con pendiente en dB/déc; anotaciones Mp/Q y líneas de especificación fuera del histograma.
-4. Zoom sincronizado v(t) + espectro.
-5. Enlace traza ↔ esquema (clic en traza resalta el nodo) en todas las gráficas; el fasorial en el editor del proyecto.
-6. Osciloscopio: disparo auto/single.
-7. Nyquist: flechas de sentido de ω (parcial); círculos M y MAT (opcionales).
+1. Formas de onda: el carril digital se **deriva** de un canal analógico; no hay entradas digitales
+   independientes en el osciloscopio.
+2. Enlace traza ↔ esquema: solo en el sentido traza → red y solo en las gráficas de la página de
+   simulación que cuelgan de una sonda (osciloscopio, Bode, Nyquist, Nichols, espectro); faltan las demás
+   gráficas, el sentido esquema → traza y el editor de esquemas del proyecto (el fasorial enlazado, de
+   la ola 28, sigue en su pestaña).
+3. Anotaciones Mp/Q y líneas de especificación: en el Bode, el osciloscopio y el histograma; faltan las
+   demás vistas.
+4. Diagrama fasorial enlazado: en su vista, no en el editor del proyecto (fuera de la fila).
 
-**No verificable aquí**: pantalla real (60 fps), lector de pantalla, umbrales del diagnóstico con
-medidas reales, CI de GitHub (los trabajos no llegan a tener runner: `runner_id 0`, sin pasos).
+**Huecos que quedan**: círculos M del Nyquist y exportación MAT (los dos **opcionales** en el spec);
+curvas de dispositivo `Id-Vgs`, `Ic-Vbe`, `gm/Id` y recta de carga (**fuera de la fila**: el §8.10 pide al
+trazador solo `Id-Vds`, `Ic-Vce` e I-V).
 
-**CI-7 no se puede cerrar** con estos huecos.
+**No verificable aquí**: pantalla real (60 fps y el aspecto de lo pintado: flechas, carriles, el resaltado
+de la red), lector de pantalla, umbrales del diagnóstico con medidas reales, CI de GitHub (los trabajos no
+llegan a tener runner: `runner_id 0`, sin pasos).
+
+**Estado: CI-7 queda en CIERRE PARCIAL (decisión del responsable, 2026-11-13).** Ya no queda ningún hueco
+*total* dentro de la fila (los 7 de la tabla anterior tienen código y pruebas, con los límites de arriba).
+Se acepta el cierre con los huecos **documentados** en esta sección: los 3 parciales dentro de la fila, los 3
+huecos (2 opcionales, 1 fuera de la fila) y lo «no verificable aquí». **No es un cierre completo**: no hay CI
+de GitHub y nada se ha visto en pantalla real; los parciales siguen abiertos y se reabren si el spec los exige.

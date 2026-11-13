@@ -41,10 +41,11 @@ def pagina(qtbot):
 # Estructura: seis pestañas
 # ---------------------------------------------------------------------------
 
-def test_seis_pestanas(pagina):
+def test_pestanas(pagina):
     nombres = [pagina.tabs.tabText(i) for i in range(pagina.tabs.count())]
     assert nombres == ["Lugar de las raíces", "Compensación", "Estado",
-                       "Discretización", "PID", "Identificación"]
+                       "Discretización", "PID", "Identificación",
+                       "Polos y ceros (arrastrar)"]   # séptima: CI-7 ola 39
 
 
 # ---------------------------------------------------------------------------

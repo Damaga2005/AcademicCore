@@ -554,7 +554,8 @@ def _reading_doc(reading):
                               decimal_string(data.window[1])],
                    "trigger_time": decimal_string(data.trigger_time)
                    if data.trigger_time is not None else None,
-                   "vertical_divisions": data.vertical_divisions}
+                   "vertical_divisions": data.vertical_divisions,
+                   "free_run": bool(data.free_run)}
     elif isinstance(data, BodeData):
         payload = {"type": "bode",
                    "points": [{"f_hz": decimal_string(p.frequency_hz),
@@ -1079,7 +1080,8 @@ def _trigger_from_doc(node):
                        str(node.get("slope", "rising")),
                        _decimal_from_doc(node.get("pre", "0")),
                        _decimal_from_doc(node.get("post", "0")),
-                       _decimal_from_doc(node.get("hysteresis", "0")))
+                       _decimal_from_doc(node.get("hysteresis", "0")),
+                       str(node.get("mode", "normal")))
 
 
 def _instrument_from_doc(node):
@@ -1170,7 +1172,8 @@ def _reading_from_doc(node):
             trig = payload.get("trigger_time")
             data = ScopeData(tuple(chans), window,
                              _decimal_from_doc(trig) if trig is not None else None,
-                             int(payload.get("vertical_divisions", 8)))
+                             int(payload.get("vertical_divisions", 8)),
+                             bool(payload.get("free_run", False)))
         elif ptype == "bode":
             pts = []
             for p in payload["points"]:

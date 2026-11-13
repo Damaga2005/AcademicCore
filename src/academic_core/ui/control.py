@@ -816,6 +816,7 @@ class ControlPage(QWidget):
         self.tabs.addTab(self._tab_discretizacion(), "Discretización")
         self.tabs.addTab(self._tab_pid(), "PID")
         self.tabs.addTab(self._tab_identificacion(), "Identificación")
+        self.tabs.addTab(self._tab_polo_cero(), "Polos y ceros (arrastrar)")
         raiz.addWidget(self.tabs, 1)
         # El panel de pasos arranca oculto y solo aparece en la pestaña clásica.
         self.panel_pasos.setVisible(False)
@@ -1142,6 +1143,23 @@ class ControlPage(QWidget):
         self.pid_zona.currentIndexChanged.connect(self._actualizar_pid)
         self.pid_modo.currentIndexChanged.connect(self._actualizar_pid)
         self.pid_boton_ku.clicked.connect(self._calcular_ku)
+        return pagina
+
+    # -- pestaña «Polos y ceros» (CI-7 ola 39, §8.9.1) ----------------------------
+    def _tab_polo_cero(self) -> QWidget:
+        """El plano s con polos y ceros arrastrables; el Bode y el escalón
+        reaccionan (el cálculo es del dominio, ``circuits.polo_cero``)."""
+        from academic_core.ui.polo_cero import PoloCeroPlot
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(8, 8, 8, 8)
+        nota = QLabel("Arrastra los polos (×) y ceros (○) del plano s; el Bode y la "
+                      "respuesta al escalón se recalculan. Ganancia en continua fija "
+                      "a 1. Teclado: [ y ] eligen el elemento; Alt + flechas lo mueven.")
+        nota.setWordWrap(True)
+        caja.addWidget(nota)
+        self.polo_cero = PoloCeroPlot()
+        caja.addWidget(self.polo_cero, 1)
         return pagina
 
     # -- pestaña «Identificación» -------------------------------------------
