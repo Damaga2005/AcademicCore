@@ -79,6 +79,11 @@ class ScopePlot(QWidget):
         self.etiqueta_bw.setAccessibleName("Ancho de banda del canal")
         self._forma.addRow("Ancho de banda:", self.ancho_banda)
         self._forma.addRow(self.etiqueta_bw)
+        # CI-7 ola 20 (§8.10): medidas reales t[s], v[V] contra el canal 1.
+        from academic_core.ui.medidas_import import ImportadorMedidas
+        self.medidas = ImportadorMedidas(base_x="s", base_y="V")
+        self.medidas.cambiado.connect(self._repinta)
+        self._forma.addRow(self.medidas)
         self._ultimo = None
         self.lissajous = None
 
@@ -130,6 +135,8 @@ class ScopePlot(QWidget):
     def _repinta(self, *_args) -> None:
         if self._ultimo is not None:
             self.fijar(*self._ultimo)
+        elif self.medidas.medida is not None:
+            self.fijar(None)     # solo la medida: aún no hay simulación
 
     def fijar(self, scope, medidas: dict | None = None) -> None:
         """Pinta los canales de un ``ScopeData`` ✓ con su cursor de disparo ✓.
@@ -163,6 +170,11 @@ class ScopePlot(QWidget):
         etiqueta_y = ""
         if canales:
             etiqueta_y = getattr(canales[0], "unit_label", "")
+        # la medida se compara con el canal 1 tal como se ve (con su BW)
+        medida = self.medidas.curva_y_compara(curvas[0].puntos if curvas else (),
+                                              etiqueta_y or None)
+        if medida is not None:
+            curvas.append(medida)
         ejes = Ejes(etiqueta_x="t", etiqueta_izq=etiqueta_y)
         cursores = []
         disparo = getattr(scope, "trigger_time", None)

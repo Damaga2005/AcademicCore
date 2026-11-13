@@ -109,8 +109,11 @@ class BodePlot(QWidget):
             self._repinta()
             return False
         k = _FACTOR_F[medida.x_unidad]
-        self.medida = MedidaReal("f", "Hz", medida.y_nombre, "dB",
-                                 tuple((x * k, y) for x, y in medida.puntos),
+        from decimal import localcontext
+        with localcontext() as ctx:      # exacto: con 28 cifras redondeaba
+            ctx.prec = 80
+            puntos = tuple((x * k, y) for x, y in medida.puntos)
+        self.medida = MedidaReal("f", "Hz", medida.y_nombre, "dB", puntos,
                                  medida.avisos)
         self._r_th = r_th
         self._repinta()
