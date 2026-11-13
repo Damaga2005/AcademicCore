@@ -65,6 +65,20 @@ class ScopePlot(QWidget):
         self.etiqueta_sonda.setAccessibleName("Carga de la sonda")
         self._forma.addRow("Sonda:", self.sonda)
         self._forma.addRow(self.etiqueta_sonda)
+        # CI-7 ola 19 (§8.10): ancho de banda finito del canal (un polo).
+        from academic_core.domain.circuits.circuits.ancho_banda import (
+            ANCHOS_OSCILOSCOPIO,
+        )
+        self.ancho_banda = QComboBox()
+        self.ancho_banda.setAccessibleName("Ancho de banda del osciloscopio")
+        for valor in ANCHOS_OSCILOSCOPIO:
+            self.ancho_banda.addItem("sin límite" if valor is None else _hz(valor), valor)
+        self.ancho_banda.currentIndexChanged.connect(self._repinta)
+        self.etiqueta_bw = QLabel("")
+        self.etiqueta_bw.setWordWrap(True)
+        self.etiqueta_bw.setAccessibleName("Ancho de banda del canal")
+        self._forma.addRow("Ancho de banda:", self.ancho_banda)
+        self._forma.addRow(self.etiqueta_bw)
         self._ultimo = None
         self.lissajous = None
 
@@ -72,6 +86,23 @@ class ScopePlot(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addLayout(self._forma)
+
+    @staticmethod
+    def _vista(canal, bw) -> tuple:
+        """Los valores del canal vistos con el ancho de banda ``bw``."""
+        from academic_core.domain.circuits.circuits.ancho_banda import filtra_canal
+        if bw is None:
+            return tuple(canal.coupled)
+        return filtra_canal(canal.times, canal.coupled, bw)
+
+    @staticmethod
+    def _texto_bw(bw) -> str:
+        if bw is None:
+            return ""
+        from academic_core.domain.circuits.circuits.ancho_banda import tiempo_subida
+        return (f"canal de {_hz(bw)} (un polo): tiempo de subida ≈ "
+                f"{float(tiempo_subida(bw)):.3g} s; las medidas son de la señal "
+                "sin filtrar")
 
     def sonda_real(self):
         """``None`` (ideal), ``"x1"`` o ``"x10"``."""
@@ -119,8 +150,10 @@ class ScopePlot(QWidget):
         self.etiqueta_xy.setText("" if len(canales) >= 2
                                  else "X-Y: hace falta un segundo canal")
         curvas = []
+        bw = self.ancho_banda.currentData()
+        self.etiqueta_bw.setText(self._texto_bw(bw))
         for indice, canal in enumerate(canales):
-            puntos = tuple((t, v) for t, v in zip(canal.times, canal.coupled))
+            puntos = tuple(zip(canal.times, self._vista(canal, bw)))
             curvas.append(Curva(
                 nombre=getattr(canal, "probe_key", f"canal {indice + 1}"),
                 puntos=puntos,
@@ -180,3 +213,11 @@ class ScopePlot(QWidget):
         if "puntos" in medidas:
             partes.append(f"puntos = {medidas['puntos']}")
         return " · ".join(partes)
+
+
+def _hz(valor) -> str:
+    v = Decimal(valor)
+    for factor, sufijo in ((Decimal(10**6), "MHz"), (Decimal(10**3), "kHz")):
+        if v >= factor:
+            return f"{(v / factor).normalize():f} {sufijo}"
+    return f"{v.normalize():f} Hz"

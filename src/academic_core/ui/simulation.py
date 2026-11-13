@@ -219,7 +219,7 @@ class SimulationPanel(QWidget):
         circuit = self._chosen_circuit()  # read on the UI thread
         mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
         realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
-                    self.scope.sonda_real())
+                    self.scope.sonda_real(), self.generador.bw())
         worker = ServiceWorker(self._execute, kind,
                                self.detail.toPlainText(), mine, realismo)
         worker.signals.finished.connect(self._on_result)
@@ -239,12 +239,17 @@ class SimulationPanel(QWidget):
         from academic_core.domain.circuits.lab import realismo as rl
         rout, multimetro_real, *resto = realismo or (None, False)
         sonda = resto[0] if resto else None
-        if rout is not None:
+        bw_gen = resto[1] if len(resto) > 1 else None
+        if rout is not None or bw_gen is not None:
             fuente = next((c.ref for c in circuit.components
                            if c.type.upper() == "V"), "")
             if not fuente:
-                raise rl.RealismoError("Rout: el circuito no tiene fuente de tensión")
-            circuit, _carga = rl.con_rout(circuit, fuente, rout)
+                raise rl.RealismoError(
+                    "generador real: el circuito no tiene fuente de tensión")
+            if rout is not None:
+                circuit, _carga = rl.con_rout(circuit, fuente, rout)
+            if bw_gen is not None:     # después de Rout: el búfer va detrás de la fuente
+                circuit, _carga = rl.con_ancho_banda(circuit, fuente, bw_gen)
         kwargs = dict(probes=probes, instruments=instruments,
                       measurements=measurements, stimuli=stimuli, verify=verify)
         if not multimetro_real and sonda is None:

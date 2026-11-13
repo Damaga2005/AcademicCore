@@ -24,8 +24,10 @@ Límites declarados:
 
 * sin inductancia de la sonda ni de su masa, sin compensación de la ×10
   (se modela la ×10 ya compensada vista desde el circuito: ``R ∥ C``);
-* sin ancho de banda del generador ni del osciloscopio (el canal no filtra
-  la traza);
+* el ancho de banda del **generador** (ola 19) es un polo: un RC interno
+  (``R_BW`` y ``C = 1/(2π·R_BW·BW)``) seguido de un búfer ideal (fuente E de
+  ganancia 1), así que no cambia la impedancia de salida; el del
+  **osciloscopio** es un filtro de la traza (``circuits.ancho_banda``);
 * el amperímetro se pone en serie con el **primer pin** de la pieza medida
   (su corriente es la misma en los dos pines de un bipolo; en un transistor
   la rama medida sería otra cosa y se rehúsa);
@@ -216,6 +218,52 @@ def con_amperimetro(circuito: Circuit, rama: str,
     pin = primero or ("A" if pieza.type.upper() == "D" else "1")
     return _en_serie(circuito, pieza.ref, pin, r_shunt, "amperímetro",
                      f"shunt de {r_shunt} Ω en serie con {pieza.ref}")
+
+
+#: Resistencia del RC interno con que se modela el ancho de banda del generador.
+R_BW = Decimal("1000")
+
+
+def con_ancho_banda(circuito: Circuit, fuente: str, bw) -> tuple[Circuit, Carga]:
+    """El generador con ancho de banda ``bw`` (Hz): un polo antes de su salida.
+
+    La fuente ``V`` pasa a alimentar un RC interno; una fuente E de ganancia 1
+    copia la tensión del condensador en la red que antes tocaba el ``+`` de la
+    fuente. La fuente conserva su referencia (los estímulos la encuentran).
+    Combinado con :func:`con_rout`, aplícalo **después**: el búfer queda
+    detrás de la fuente y ``Rout`` entre el búfer y el borne.
+    """
+    pieza = _pieza(circuito, fuente)
+    if pieza.type.upper() != "V":
+        raise RealismoError(f"{pieza.ref}: el ancho de banda se modela en una fuente V")
+    if isinstance(bw, bool) or not isinstance(bw, Decimal) or not bw.is_finite() or bw <= 0:
+        raise RealismoError("el ancho de banda debe ser un Decimal positivo")
+    with localcontext() as ctx:
+        ctx.prec = _CIFRAS
+        pi = Decimal("3.14159265358979323846264338327950288419716939937510")
+        c = 1 / (2 * pi * R_BW * bw)
+    nuevo = _copia(circuito)
+    pieza = _pieza(nuevo, fuente)
+    salida, ref = pieza.pins["+"], pieza.pins["-"]
+    a = _red_libre(nuevo, f"{pieza.ref.lower()}_bw_a")
+    nuevo.nets.add(a)
+    b = _red_libre(nuevo, f"{pieza.ref.lower()}_bw_b")
+    nuevo.nets.add(b)
+    indice = nuevo.components.index(pieza)
+    pins = dict(pieza.pins)
+    pins["+"] = a
+    nuevo.components[indice] = replace(pieza, pins=pins)
+    r = _ref_libre(nuevo, "R")
+    meta = {"instrumento": "generador"}
+    nuevo.add(Component(r, "R", _ohm(R_BW), {"1": a, "2": b}, {}, dict(meta)))
+    ref_c = _ref_libre(nuevo, "C")
+    nuevo.add(Component(ref_c, "C", _faradios(c), {"1": b, "2": ref}, {}, dict(meta)))
+    ref_e = _ref_libre(nuevo, "E")
+    nuevo.add(Component(ref_e, "E", parse_quantity("1"), {"+": salida, "-": ref},
+                        {"cp": b, "cn": ref}, dict(meta)))
+    return nuevo, Carga(r, "generador", R_BW, (salida, ref),
+                        f"BW = {bw} Hz del generador (polo con {r}, {ref_c} y búfer {ref_e})",
+                        c, ref_c)
 
 
 def carga_instrumentos(circuito: Circuit, sondas: tuple, instrumentos: tuple,
