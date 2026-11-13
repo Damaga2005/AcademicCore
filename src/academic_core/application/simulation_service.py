@@ -175,22 +175,26 @@ class SimulationService:
                      analysis: AnalysisSpec, probes: tuple = (),
                      instruments: tuple = (),
                      measurements: tuple = (), stimuli: tuple = (),
-                     verify: bool = False) -> SimulationResult:
-        """``verify=True`` also cross-checks an operating point against ngspice (when installed)."""
-        if analysis.kind not in SUPPORTED:
+                     verify: bool = False, seed: int | None = None) -> SimulationResult:
+        """``verify=True`` also cross-checks an operating point against ngspice (when installed).
+
+        ``MONTE_CARLO`` (CI-7 ola 22) needs ``seed`` (the lab refuses it otherwise).
+        """
+        if analysis.kind not in SUPPORTED and analysis.kind != "MONTE_CARLO":
             raise ConfigurationError(f"unsupported analysis: {analysis.kind}")
         return self._run(session_id, circuit, analysis,
-                         probes, instruments, measurements, stimuli, verify)
+                         probes, instruments, measurements, stimuli, verify, seed)
 
     def _run(self, session_id, circuit, analysis, probes, instruments,
-             measurements, stimuli=(), verify=False) -> SimulationResult:
+             measurements, stimuli=(), verify=False, seed=None) -> SimulationResult:
         cid = new_correlation_id()
         log_event(logger, logging.INFO, "AC-OK-001", "application.simulation",
                   "run", f"{analysis.kind} on {session_id} [cid={cid}]")
         session = self.lab.create_session(session_id, circuit)
         definition = ExperimentDefinition(analysis=analysis, probes=probes,
                                           instruments=instruments,
-                                          measurements=measurements, stimuli=tuple(stimuli))
+                                          measurements=measurements, stimuli=tuple(stimuli),
+                                          seed=seed)
         session, report = self.lab.add_experiment(session, definition)
         if not report.ok:
             first = report.errors[0] if report.errors else ("AC-CFG-001", "invalid")
