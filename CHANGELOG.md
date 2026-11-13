@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 26: Monte Carlo configurable en la página (CI-7 no cerrada)
+
+- **Ola 26 (§8.9.1)**: panel de Monte Carlo con iteraciones, tolerancia, distribución (uniforme, o normal con t = 3σ) y semilla (`circuits/mc_config.py`, `ui/mc_config.py`). Con una configuración no válida, la página no corre y lo dice. `GATE-CIRCUITS-LAB-CI7-26.md`.
+
 ## 2026-11-13 - Circuitos CI-7 ola 25: suma vectorial en cualquier lazo (CI-7 no cerrada)
 
 - **Ola 25 (§8.9.1)**: base de lazos fundamentales en el diagrama fasorial (`fasorial.lazos_fundamentales`, `Diagrama.lazos`). Cada lazo trae sus caídas punta con cola, su cierre y el residuo de KVL. Selector de lazo en la vista. Corregido que el transformador quedaba fuera de fasores y potencias (Tellegen no sumaba 0 con él); ahora entra por devanados. `GATE-CIRCUITS-LAB-CI7-25.md`.

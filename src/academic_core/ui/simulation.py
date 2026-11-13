@@ -88,6 +88,13 @@ class SimulationPanel(QWidget):
         self.detail.setPlainText("t_stop=0.01 s")
         self.detail_label = QLabel("Parámetros (TRANSIENT)")
         setup.addRow(self.detail_label, self.detail)
+        # CI-7 ola 26: lo que se elige del Monte Carlo (solo con MONTE_CARLO)
+        from academic_core.ui.mc_config import MCConfigPanel
+        self.mc = MCConfigPanel()
+        self.mc_label = QLabel("Monte Carlo")
+        setup.addRow(self.mc_label, self.mc)
+        self.mc.setVisible(False)
+        self.mc_label.setVisible(False)
         self.kit.setup.body.addLayout(setup)
         self.analysis.currentTextChanged.connect(self._sync_analysis)
 
@@ -238,16 +245,28 @@ class SimulationPanel(QWidget):
         transient = kind == "TRANSIENT"
         self.detail.setVisible(transient)
         self.detail_label.setVisible(transient)
+        self.mc.setVisible(kind == "MONTE_CARLO")
+        self.mc_label.setVisible(kind == "MONTE_CARLO")
 
     def _run(self) -> None:
         kind = self.analysis.currentText()
+        mc = None
+        if kind == "MONTE_CARLO":
+            from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+            try:
+                mc = self.mc.config()
+            except EntradaInvalida as exc:       # no se corre: se dice en el panel
+                self.mc.aviso.setText(str(exc))
+                self.output.setPlainText(f"Monte Carlo no válido: {exc}")
+                self._set_state(UiState.ERROR, "CONFIGURACIÓN NO VÁLIDA")
+                return
         self._set_state(UiState.RUNNING, "EJECUTANDO…")
         circuit = self._chosen_circuit()  # read on the UI thread
         mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
         realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
                     self.scope.sonda_real(), self.generador.bw())
         worker = ServiceWorker(self._execute, kind,
-                               self.detail.toPlainText(), mine, realismo)
+                               self.detail.toPlainText(), mine, realismo, mc)
         worker.signals.finished.connect(self._on_result)
         worker.signals.failed.connect(self._on_error)
         self.pool.start(worker)
@@ -296,7 +315,7 @@ class SimulationPanel(QWidget):
                                                  real.run.measurements, cargas))
         return real, comparacion
 
-    def _execute(self, kind: str, params_text: str, mine=None, realismo=None):
+    def _execute(self, kind: str, params_text: str, mine=None, realismo=None, mc=None):
         import uuid
         from decimal import Decimal as _D
         if mine is not None:  # a circuit from the student's project
@@ -374,13 +393,18 @@ class SimulationPanel(QWidget):
                                  parse_quantity("10 kHz")),
                     input_source="V1", output_p="out", output_n="0")
         elif kind == "MONTE_CARLO":
-            # CI-7 ola 22: divisor con R1 y R2 uniformes al ±5 %, 200 iteraciones
+            # CI-7 ola 22: divisor con R1 y R2 inciertas; ola 26: iteraciones,
+            # tolerancia, distribución y semilla las elige el panel (por defecto,
+            # 200 iteraciones, ±5 % uniforme y semilla 2026)
+            from academic_core.domain.circuits.circuits.mc_config import (
+                ConfigMC,
+                distribuciones,
+            )
             from academic_core.domain.circuits.mna.analysis import (
                 MCConfig,
                 ObservableSpec,
-                ParamAddress,
-                UniformDist,
             )
+            cfg = mc or ConfigMC()
             circuit = self.svc.demo_divider()
             # ola 24: R1 y R2 muestreados, para la dispersión frente a V(n2)
             probes = (("vout", VoltageProbe("n2", "0")),
@@ -391,16 +415,18 @@ class SimulationPanel(QWidget):
                 InstrumentKind.SWEEP_VIEWER.value, probe="vout")),
                 ("mc_R1", InstrumentSpec(InstrumentKind.SWEEP_VIEWER.value, probe="r1")),
                 ("mc_R2", InstrumentSpec(InstrumentKind.SWEEP_VIEWER.value, probe="r2")))
-            dists = tuple((ParamAddress(r, "value"), UniformDist(_D(950), _D(1050)))
-                          for r in ("R1", "R2"))
+            nominales = tuple((c.ref, c.value.value * c.value.unit.factor)
+                              for c in circuit.components if c.ref in ("R1", "R2"))
+            dists = distribuciones(nominales, cfg)
             analysis = AnalysisSpec(kind=AnalysisKind.MONTE_CARLO.value, mc=MCConfig(
-                200, dists, None, (ObservableSpec("node_voltage", "n2"),), "dc-op"))
+                cfg.iteraciones, dists, None, (ObservableSpec("node_voltage", "n2"),),
+                "dc-op"))
             self._circuito_ultima = circuit
             # sin estímulo del generador: el Monte Carlo es sobre el OP
             return self._corre_real(realismo, session_id, circuit, analysis,
                                     probes=probes, instruments=instruments,
                                     measurements=measurements, verify=False,
-                                    seed=SEMILLA_MC)
+                                    seed=cfg.semilla)
         else:  # DC_SWEEP
             from academic_core.domain.circuits.mna.analysis import (
                 GridSpec,

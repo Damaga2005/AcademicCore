@@ -72,3 +72,5 @@ anteriores **no se han revisado** frente a este riesgo.
 > cifras. Corregido fijando la precisión en cada prueba (`mpmath.workdps`), también en las olas 22
 > y 23. Esa batería dio 14 fallos en total, pero el resumen se perdió por recortar la salida; la
 > repetición completa está en `GATE-CIRCUITS-LAB-CI7-25.md`.
+
+> **Nota posterior (2026-11-13):** elegir las iteraciones, la tolerancia, la distribución y la semilla del Monte Carlo de la página se hizo en `GATE-CIRCUITS-LAB-CI7-26.md`.
