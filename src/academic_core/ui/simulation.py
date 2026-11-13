@@ -563,7 +563,7 @@ class SimulationPanel(QWidget):
         for lectura in getattr(result.run, "readings", ()) or ():
             f = getattr(getattr(lectura, "data", None), "frequency_hz", None)
             if f is not None and circuito is not None:
-                self.fasorial.fijar(diagrama_fasorial(circuito, f"{f} Hz"))
+                self.fasorial.fijar(diagrama_fasorial(circuito, f"{f} Hz"), circuito)
                 self.fasorial.setVisible(True)
                 return
         self.fasorial.setVisible(False)

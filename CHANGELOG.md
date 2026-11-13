@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 27: corrección del factor de potencia (CI-7 no cerrada)
+
+- **Ola 27 (§6.6.5 TR-PH-5)**: batería de condensadores que lleva el cos φ al objetivo (`fasorial.correccion_fp`). Se comprueba con el motor sobre una copia del circuito; sin esa confirmación sale «SIN VERIFICAR». Va en la pestaña «Potencias» del fasorial, con la S corregida. El esquema todavía no dibuja la batería. `GATE-CIRCUITS-LAB-CI7-27.md`.
+- Pruebas de CI-7 aisladas de `mpmath.mp.dps`: la ola 21 fija su precisión y `reapertura` y `trazador` la restauran (en una batería conjunta fallaron 5 contornos M de la ola 21).
+
 ## 2026-11-13 - Circuitos CI-7 ola 26: Monte Carlo configurable en la página (CI-7 no cerrada)
 
 - **Ola 26 (§8.9.1)**: panel de Monte Carlo con iteraciones, tolerancia, distribución (uniforme, o normal con t = 3σ) y semilla (`circuits/mc_config.py`, `ui/mc_config.py`). Con una configuración no válida, la página no corre y lo dice. `GATE-CIRCUITS-LAB-CI7-26.md`.

@@ -15,7 +15,7 @@
 > trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`; los detalles de
 > §8.9.1/§8.10 que la reabrieron, hechos el 2026-11-12 en la ola 15, `GATE-CIRCUITS-LAB-CI7-15.md`;
-> olas 16–26 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
+> olas 16–27 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
 > ancho de banda de osciloscopio y generador, Nichols con rejilla M/N, histograma y
 > dispersión de Monte Carlo y diagrama fasorial,
 > sin cierre formal: CI de GitHub no ejecutada y 60 fps solo en la mediana),
@@ -1045,6 +1045,11 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - **Panel de Monte Carlo** (`ui/mc_config.py`, `circuits/mc_config.py`): iteraciones, tolerancia, distribución (uniforme, o normal con t = 3σ) y semilla. Con una configuración no válida la página no corre.
 - Pruebas: `tests/test_circuits_ci7_ola26_mc_config.py` (26).
+
+### 2.81i Corrección del factor de potencia (CI-7, ola 27, 2026-11-13)
+
+- **Batería de condensadores** (`fasorial.correccion_fp`, pestaña «Potencias» de `ui/fasorial.py`): la C en paralelo con la fuente que lleva el cos φ al objetivo, comprobada con el motor sobre una copia. Las cargas capacitivas se dicen, no se corrigen.
+- Pruebas: `tests/test_circuits_ci7_ola27_correccion_fp.py` (25).
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 

@@ -334,3 +334,117 @@ def texto_diagrama(d: Diagrama) -> str:
     if d.avisos:
         lineas.append("; ".join(d.avisos))
     return "\n".join(lineas)
+
+
+# ---------------------------------------------------------------------------
+# CI-7 ola 27 (§6.6.5 TR-PH-5): corrección del factor de potencia
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class CorreccionFP:
+    """La batería de condensadores que lleva el ``cos φ`` de lo que entrega la
+    fuente al objetivo, y la comprobación con el motor."""
+
+    cos_antes: object = None
+    cos_objetivo: object = None
+    cos_despues: object = None           # el del motor con el condensador puesto
+    faradios: object = None              # None: no hace falta o no se puede
+    ref: str = ""                         # la C añadida (metadato correccion_fp)
+    q_condensador: object = None         # var que aporta (½·|V|²·ω·C)
+    circuito: object = None              # copia con el condensador
+    diagrama: object = None              # el del circuito corregido
+    verificado: bool = False
+    avisos: tuple = ()
+
+
+#: tolerancia de la comprobación con el motor (cos φ a 40 cifras)
+TOLERANCIA_FP = Decimal("1e-25")
+
+
+def correccion_fp(circuito, frecuencia, cos_objetivo) -> CorreccionFP:
+    """El condensador en paralelo con la fuente de tensión que lleva el factor
+    de potencia de lo que entrega a ``cos_objetivo`` (0 < cos ≤ 1, en retraso).
+
+    Con la fuente **ideal**, el condensador en sus bornes no cambia la tensión
+    del resto: ``P`` se queda y la ``Q`` entregada baja en ``½·|V|²·ω·C``
+    (amplitud de pico, el convenio del motor). De ahí
+    ``C = 2·(Q − P·tan φ₂)/(ω·|V|²)``. Después se añade a una **copia** del
+    circuito y el motor la resuelve: el resultado solo cuenta como verificado
+    si el ``cos φ`` que da el motor es el objetivo (``TOLERANCIA_FP``).
+    """
+    from dataclasses import replace as _replace
+
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.units import parse_quantity
+    try:
+        c2 = Decimal(str(cos_objetivo))
+    except Exception:
+        raise EntradaInvalida("cos φ objetivo: un número") from None
+    if not c2.is_finite() or not Decimal(0) < c2 <= 1:
+        raise EntradaInvalida("cos φ objetivo: mayor que 0 y como mucho 1")
+    d0 = diagrama_fasorial(circuito, frecuencia)
+    if not d0.fasores:
+        return CorreccionFP(cos_objetivo=c2, avisos=d0.avisos)
+    fuentes = [c for c in circuito.components if c.type.upper() == "V"]
+    otras = [c for c in circuito.components if c.type.upper() == "I"]
+    if len(fuentes) != 1 or otras:
+        return CorreccionFP(d0.cos_phi, c2, avisos=(
+            "la corrección se calcula con una sola fuente, de tensión",))
+    fuente = fuentes[0]
+    with localcontext() as ctx:
+        ctx.prec = _CIFRAS
+        p, q = d0.p_fuentes, d0.q_fuentes
+        if p <= 0:
+            return CorreccionFP(d0.cos_phi, c2, avisos=(
+                "la fuente no entrega potencia activa: no hay factor de potencia que corregir",))
+        if q < 0:
+            return CorreccionFP(d0.cos_phi, c2, avisos=(
+                "la carga es capacitiva: corregirla pide una bobina, no condensadores",))
+        if d0.cos_phi >= c2:
+            return CorreccionFP(d0.cos_phi, c2, d0.cos_phi, verificado=True, avisos=(
+                "el factor de potencia ya alcanza el objetivo: no hace falta batería",))
+        f = parse_quantity(str(frecuencia))
+        hz = f.value * f.unit.factor
+        w = 2 * _PI * hz
+        v = next(x for x in d0.fasores if x.ref == fuente.ref and x.tipo == "V")
+        v2 = v.re * v.re + v.im * v.im
+        tan2 = (1 - c2 * c2).sqrt() / c2
+        qc = q - p * tan2
+        faradios = 2 * qc / (w * v2)
+        nuevo = Circuit(circuito.name, notes=circuito.notes,
+                        parametros=dict(circuito.parametros))
+        for c in circuito.components:
+            nuevo.add(_replace(c, pins=dict(c.pins), parameters=dict(c.parameters),
+                               metadata=dict(c.metadata)))
+        nuevo.nets.update(circuito.nets)
+        numeros = [int(c.ref[1:]) for c in circuito.components
+                   if c.ref[:1].upper() == "C" and c.ref[1:].isdigit()]
+        ref_c = f"C{max(numeros, default=0) + 1}"
+        nuevo.add(Component(ref_c, "C", parse_quantity(f"{faradios} F"),
+                            {"1": fuente.pins["+"], "2": fuente.pins["-"]}, {},
+                            {"correccion_fp": "batería de condensadores"}))
+        d1 = diagrama_fasorial(nuevo, frecuencia)
+        avisos = []
+        ok = (d1.cos_phi is not None and abs(d1.cos_phi - c2) < TOLERANCIA_FP
+              and abs(d1.p_fuentes - p) < TOLERANCIA_FP * max(Decimal(1), abs(p)))
+        if not ok:
+            avisos.append("el motor no confirma el cos φ objetivo con el condensador: "
+                          "resultado sin verificar")
+        return CorreccionFP(d0.cos_phi, c2, d1.cos_phi, faradios, ref_c, qc, nuevo, d1,
+                            ok, tuple(avisos))
+
+
+def texto_correccion(r: CorreccionFP) -> str:
+    """Resumen verbal (§17.7)."""
+    def g(x):
+        return "—" if x is None else f"{float(x):.6g}"
+    if r.faradios is None:
+        return "; ".join(r.avisos)
+    estado = "comprobado con el motor" if r.verificado else "SIN VERIFICAR"
+    texto = (f"batería {r.ref} de {g(r.faradios)} F en paralelo con la fuente "
+             f"(aporta {g(r.q_condensador)} var): cos φ {g(r.cos_antes)} → "
+             f"{g(r.cos_despues)} (objetivo {g(r.cos_objetivo)}; {estado})")
+    if r.avisos:
+        texto += "\n" + "; ".join(r.avisos)
+    return texto
