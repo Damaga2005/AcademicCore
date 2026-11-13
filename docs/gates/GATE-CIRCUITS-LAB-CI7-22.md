@@ -53,3 +53,5 @@ Primer fallo de prueba: era mío (comparaba con `D(31)/61` a 28 cifras).
 
 Después de las olas 22 y 23: **18 852 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`,
 `perf` ni `external` (detalle en `docs/testing/TEST-SUITE.md`).
+
+> **Nota posterior (2026-11-13):** la dispersión se hizo en `GATE-CIRCUITS-LAB-CI7-24.md`.

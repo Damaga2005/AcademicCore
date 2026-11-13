@@ -24,6 +24,8 @@ SCENARIOS = (("ejemplo: divisor de tensión", "divider"), ("ejemplo: escalón RC
              ("ejemplo: filtro RC (AC)", "rc-ac"))
 #: Semilla del Monte Carlo de demostración (repetible, §8.11).
 SEMILLA_MC = 2026
+#: nombre que se enseña de cada visor del Monte Carlo de la página
+NOMBRES_MC = {"mc": "V(n2)"}
 
 SCENARIOS_FOR = {"OP": 0, "DC_SWEEP": 0, "MONTE_CARLO": 0, "TRANSIENT": 1, "AC_POINT": 2, "AC_SWEEP": 2}
 
@@ -135,6 +137,11 @@ class SimulationPanel(QWidget):
         self.histograma = HistogramaPlot()
         self.histograma.setVisible(False)
         self.kit.experiment.body.addWidget(self.histograma)
+        # -- CI-7 ola 24: la dispersión del Monte Carlo (§8.9.1) -------------------
+        from academic_core.ui.dispersion import DispersionPlot
+        self.dispersion = DispersionPlot()
+        self.dispersion.setVisible(False)
+        self.kit.experiment.body.addWidget(self.dispersion)
         # -- CI-7 ola 21: el diagrama de Nichols (§8.9.1) -------------------------
         from academic_core.ui.nichols import NicholsPlot
         self.nichols = NicholsPlot()
@@ -313,6 +320,7 @@ class SimulationPanel(QWidget):
             InstrumentSpec,
             MeasurementKind,
             MeasurementSpec,
+            ParameterProbe,
             ScopeChannel,
             VoltageProbe,
         )
@@ -374,10 +382,15 @@ class SimulationPanel(QWidget):
                 UniformDist,
             )
             circuit = self.svc.demo_divider()
-            probes = (("vout", VoltageProbe("n2", "0")),)
+            # ola 24: R1 y R2 muestreados, para la dispersión frente a V(n2)
+            probes = (("vout", VoltageProbe("n2", "0")),
+                      ("r1", ParameterProbe("R1", "value")),
+                      ("r2", ParameterProbe("R2", "value")))
             measurements = ()
             instruments = (("mc", InstrumentSpec(
-                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),)
+                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),
+                ("mc_R1", InstrumentSpec(InstrumentKind.SWEEP_VIEWER.value, probe="r1")),
+                ("mc_R2", InstrumentSpec(InstrumentKind.SWEEP_VIEWER.value, probe="r2")))
             dists = tuple((ParamAddress(r, "value"), UniformDist(_D(950), _D(1050)))
                           for r in ("R1", "R2"))
             analysis = AnalysisSpec(kind=AnalysisKind.MONTE_CARLO.value, mc=MCConfig(
@@ -532,20 +545,33 @@ class SimulationPanel(QWidget):
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
         from academic_core.domain.circuits.lab.model import SweepData
+        mc = []                                   # (clave, SweepData) de Monte Carlo
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, SweepData):
                 if "plan_digest" in dict(datos.extra or ()):   # un Monte Carlo
-                    self.histograma.fijar(datos)
-                    self.histograma.setVisible(True)
-                    self.barrido.setVisible(False)
-                    return
+                    mc.append((lectura.key, datos))
+                    continue
                 self.barrido.fijar(datos)
                 self.barrido.setVisible(True)
                 self.histograma.setVisible(False)
+                self.dispersion.setVisible(False)
                 return
+        if mc:
+            # el histograma, del primero (el observable); la dispersión, de él
+            # frente a los demás de la misma corrida (los parámetros muestreados)
+            clave, principal = mc[0]
+            self.histograma.fijar(principal)
+            self.histograma.setVisible(True)
+            self.barrido.setVisible(False)
+            otros = {k.removeprefix("mc_"): d for k, d in mc[1:]}
+            if otros:
+                self.dispersion.fijar(principal, otros, NOMBRES_MC.get(clave, clave))
+            self.dispersion.setVisible(bool(otros))
+            return
         self.barrido.setVisible(False)
         self.histograma.setVisible(False)
+        self.dispersion.setVisible(False)
 
     def _pintar_bode(self, result) -> None:
         """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5).

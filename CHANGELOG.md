@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 24: dispersión de Monte Carlo (CI-7 no cerrada)
+
+- **Ola 24 (§8.9.1)**: dispersión de un Monte Carlo (parámetro muestreado frente a observable) con Pearson r e intervalo de Fisher, recta de mínimos cuadrados y R² (`circuits/dispersion_mc.py`, `ui/dispersion.py`). El Monte Carlo de la página añade las sondas de R1 y R2. La pendiente se declara empírica, no sensibilidad parcial. `GATE-CIRCUITS-LAB-CI7-24.md`.
+
 ## 2026-11-13 - Circuitos CI-7 olas 22–23: histograma de Monte Carlo y diagrama fasorial (CI-7 no cerrada)
 
 - **Ola 22 (§8.9.1)**: histograma del Monte Carlo con normal ajustada, percentiles tipo 7, límites de especificación y rendimiento con intervalo de Wilson (`circuits/histograma_mc.py`, `ui/histograma.py`). Análisis `MONTE_CARLO` en la página con semilla fija; el servicio acepta `seed`. `GATE-CIRCUITS-LAB-CI7-22.md`.
