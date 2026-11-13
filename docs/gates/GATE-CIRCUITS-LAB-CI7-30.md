@@ -22,7 +22,7 @@ hecho por la existencia de los métodos.
 
 ## 3. Evidencia
 
-`tests/test_circuits_ci7_ola30_exportar.py`: **14** pruebas. pgfplots releído con un lector
+`tests/test_circuits_ci7_ola30_exportar.py`: **15** pruebas (la 15.ª, el error de disco con `dialogs.warning`). pgfplots releído con un lector
 independiente (expresiones regulares en la prueba): los mismos `Decimal`. PDF abierto con `pypdf`
 (una página, tamaño del widget). CSV releído con `csv`. Portapapeles: imagen y texto = CSV. Menú con
 diálogo simulado.
@@ -34,3 +34,5 @@ Mutaciones a mano: **13**, todas detectadas.
 - El pgfplots **no se ha compilado** con LaTeX (no hay LaTeX en el contenedor): se comprueba la
   estructura y los datos, no que compile. Requiere `\usepackage{pgfplots}` y entrada UTF-8.
 - MAT (opcional en el spec): no.
+
+> **Nota posterior (2026-11-13):** la primera versión avisaba del error de disco con `QMessageBox`; la suite lo cazó (`test_ux_dialogs` lo prohíbe en la UI) y ahora usa `dialogs.warning`, con prueba.

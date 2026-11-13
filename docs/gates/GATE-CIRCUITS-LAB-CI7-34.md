@@ -46,3 +46,5 @@ Mutaciones a mano: **13**, todas detectadas.
   componente (como en un capacímetro real midiendo en el circuito).
 - El modelo de precisión es uno solo (no por rango ni por función).
 - El óhmetro con elementos no lineales puede no converger (se dice).
+
+> **Nota posterior (2026-11-13):** el detalle de la prueba de diodo usaba `float(` y `test_f8n_lab_valid::test_n109_float_free` lo prohíbe en `lab/`; ahora se escribe con `Decimal.quantize`.

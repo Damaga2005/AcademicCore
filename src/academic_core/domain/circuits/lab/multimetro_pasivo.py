@@ -153,9 +153,9 @@ def mide_diodo(circuito: Circuit, p: str, n: str = "0") -> LecturaPasiva:
                              detalle=f"OL: más de {TOPE_DIODO} V (abierto o diodo en inversa)")
     with localcontext() as ctx:
         ctx.prec = 50
-        i = (V_DIODO - dv) / R_DIODO
+        ma = ((V_DIODO - dv) / R_DIODO * 1000).quantize(Decimal("0.001"))
     return LecturaPasiva("diodo", dv, "V",
-                         detalle=f"probador de {V_DIODO} V con {R_DIODO} Ω: {float(i) * 1000:.3g} mA "
+                         detalle=f"probador de {V_DIODO} V con {R_DIODO} Ω: {ma} mA "
                                  "de la roja a la negra")
 
 

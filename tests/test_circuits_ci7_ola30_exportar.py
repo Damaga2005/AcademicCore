@@ -161,3 +161,14 @@ def test_menu_cancelado_no_escribe(grafica, tmp_path, monkeypatch):
     accion = [a for a in grafica.menu_exportar().actions() if a.data() == ".csv"][0]
     accion.trigger()
     assert list(tmp_path.iterdir()) == []
+
+
+def test_error_de_disco_se_dice_con_el_dialogo_del_proyecto(grafica, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+    from academic_core.ui import dialogs
+    avisos = []
+    monkeypatch.setattr(dialogs, "warning", lambda parent, titulo, texto: avisos.append(texto))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        staticmethod(lambda *a, **k: (str(tmp_path / "no" / "existe.csv"), "")))
+    [a for a in grafica.menu_exportar().actions() if a.data() == ".csv"][0].trigger()
+    assert len(avisos) == 1 and "No se pudo escribir" in avisos[0]

@@ -1222,7 +1222,8 @@ class PlotWidget(QWidget):
         return menu
 
     def _pide_ruta(self, extension: str) -> None:
-        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from PySide6.QtWidgets import QFileDialog
+        from academic_core.ui import dialogs
         ruta, _ = QFileDialog.getSaveFileName(
             self, "Exportar la gráfica", f"grafica{extension}", f"*{extension}")
         if not ruta:
@@ -1232,8 +1233,9 @@ class PlotWidget(QWidget):
         try:
             self.exportar(ruta)
         except OSError as exc:
-            QMessageBox.warning(self, "Exportar la gráfica",
-                                f"No se pudo escribir «{ruta}»: {exc.strerror or exc}")
+            dialogs.warning(self, "Exportar la gráfica",
+                            f"No se pudo escribir «{ruta}» ({exc.strerror or 'error de disco'}).\n\n"
+                            "Elige otra carpeta o comprueba los permisos.")
 
     def contextMenuEvent(self, event) -> None:  # noqa: N802 — Qt override
         self.menu_exportar().exec(event.globalPos())
