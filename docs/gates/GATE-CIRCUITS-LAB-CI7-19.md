@@ -50,3 +50,9 @@ corrigieron en la prueba.
 
 - Respuesta de canal real (más de un polo), retardo de grupo y BW en el modo X-Y.
 - CI de GitHub, no ejecutada.
+
+## Suite completa (2026-11-13, tras las olas 19–21; local, no CI)
+
+**18 810 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf` ni `external`. Los 13
+ficheros que leen la documentación, repetidos después de editarla: 875 pasan. Detalle en
+`docs/testing/TEST-SUITE.md`.

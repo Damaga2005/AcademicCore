@@ -37,3 +37,9 @@ sobrevivía (el Nichols debe empezar oculto) tiene ya su prueba.
 - Ancho de banda en lazo cerrado leído del Nichols (no se da).
 - Histograma de Monte Carlo y diagrama fasorial del §8.9.1, sin hacer en esta tanda.
 - CI de GitHub, no ejecutada.
+
+## Suite completa (2026-11-13, tras las olas 19–21; local, no CI)
+
+**18 810 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf` ni `external`. Los 13
+ficheros que leen la documentación, repetidos después de editarla: 875 pasan. Detalle en
+`docs/testing/TEST-SUITE.md`.

@@ -36,3 +36,9 @@ la base) es equivalente: `parse_quantity("1 V")` da factor 1 en base V.
 
 - Elegir con qué canal se compara (hoy, siempre el 1).
 - CI de GitHub, no ejecutada.
+
+## Suite completa (2026-11-13, tras las olas 19–21; local, no CI)
+
+**18 810 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf` ni `external`. Los 13
+ficheros que leen la documentación, repetidos después de editarla: 875 pasan. Detalle en
+`docs/testing/TEST-SUITE.md`.
