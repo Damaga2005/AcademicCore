@@ -15,7 +15,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QLabel, QVBoxLayout,
+    QWidget,
 )
 
 #: Las formas de onda que el generador certificado sabe hacer ✓.
@@ -68,12 +69,30 @@ class GeneradorPanel(QWidget):
         self.etiqueta.setWordWrap(True)
         self.etiqueta.setAccessibleName("Descripción del estímulo")
 
+        # CI-7 (reapertura, §8.10): el generador real tiene Rout = 50 Ω.
+        self.real = QCheckBox("generador real: Rout = 50 Ω en serie")
+        self.real.setAccessibleName("Generador real con Rout")
+        self.real.setToolTip("Se simula una resistencia de 50 Ω entre la fuente "
+                             "y su borne (cae tensión si la carga es baja)")
+
         formulario = QFormLayout()
         formulario.addRow("Forma de onda", self.forma)
         formulario.addRow("Amplitud", self.amplitud)
         formulario.addRow("Frecuencia", self.frecuencia)
         formulario.addRow("Desfase", self.desfase)
         formulario.addRow("Ciclo de trabajo", self.ciclo)
+        formulario.addRow(self.real)
+        # CI-7 ola 19 (§8.10): ancho de banda opcional del generador (un polo).
+        self.ancho_banda = QComboBox()
+        self.ancho_banda.setAccessibleName("Ancho de banda del generador")
+        for texto, valor in (("sin límite", None), ("25 MHz", Decimal("25000000")),
+                             ("1 MHz", Decimal("1000000")),
+                             ("10 kHz (didáctico)", Decimal("10000")),
+                             ("1 kHz (didáctico)", Decimal("1000"))):
+            self.ancho_banda.addItem(texto, valor)
+        self.ancho_banda.setToolTip("Un polo en la salida del generador: "
+                                    "los flancos se redondean con τ = 1/(2π·BW)")
+        formulario.addRow("Ancho de banda", self.ancho_banda)
 
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
@@ -99,6 +118,15 @@ class GeneradorPanel(QWidget):
             self.etiqueta.setText(
                 "Pulso o cuadrada: amplitud, frecuencia y retardo; el ancho "
                 "se toma al 50 % de la amplitud.")
+
+    def bw(self):
+        """El ancho de banda del generador en Hz, o ``None`` sin límite."""
+        return self.ancho_banda.currentData()
+
+    def rout(self):
+        """``Rout`` en Ω si el generador es real, o ``None`` si es ideal."""
+        from academic_core.domain.circuits.lab.realismo import ROUT_GENERADOR
+        return ROUT_GENERADOR if self.real.isChecked() else None
 
     def estimulo(self, ref_fuente: str):
         """El ``StimulusSpec`` de lo pedido ✓ (o el motivo del rechazo ✓)."""

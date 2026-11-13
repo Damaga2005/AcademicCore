@@ -22,7 +22,10 @@ from academic_core.ui.workers import ServiceWorker
 
 SCENARIOS = (("ejemplo: divisor de tensión", "divider"), ("ejemplo: escalón RC", "rc-step"),
              ("ejemplo: filtro RC (AC)", "rc-ac"))
-SCENARIOS_FOR = {"OP": 0, "DC_SWEEP": 0, "TRANSIENT": 1, "AC_POINT": 2, "AC_SWEEP": 2}
+#: Semilla del Monte Carlo de demostración (repetible, §8.11).
+SEMILLA_MC = 2026
+
+SCENARIOS_FOR = {"OP": 0, "DC_SWEEP": 0, "MONTE_CARLO": 0, "TRANSIENT": 1, "AC_POINT": 2, "AC_SWEEP": 2}
 
 
 class SimulationPanel(QWidget):
@@ -73,7 +76,8 @@ class SimulationPanel(QWidget):
         self.analysis = QComboBox()
         self.analysis.setToolTip("Tipo de análisis certificado")
         self.analysis.setAccessibleName("Análisis")
-        self.analysis.addItems(["OP", "TRANSIENT", "AC_POINT", "AC_SWEEP", "DC_SWEEP"])
+        self.analysis.addItems(["OP", "TRANSIENT", "AC_POINT", "AC_SWEEP", "DC_SWEEP",
+                                "MONTE_CARLO"])
         setup.addRow("Análisis", self.analysis)
         self.detail = QTextEdit()
         self.detail.setToolTip("Parámetros del escenario (t_stop opcional en TRANSIENT).")
@@ -121,6 +125,21 @@ class SimulationPanel(QWidget):
         self.nyquist = NyquistPlot()
         self.nyquist.setVisible(False)
         self.kit.experiment.body.addWidget(self.nyquist)
+        # -- CI-7 ola 23: el diagrama fasorial (§8.9.1) ---------------------------
+        from academic_core.ui.fasorial import FasorialPlot
+        self.fasorial = FasorialPlot()
+        self.fasorial.setVisible(False)
+        self.kit.experiment.body.addWidget(self.fasorial)
+        # -- CI-7 ola 22: el histograma de Monte Carlo (§8.9.1) -------------------
+        from academic_core.ui.histograma import HistogramaPlot
+        self.histograma = HistogramaPlot()
+        self.histograma.setVisible(False)
+        self.kit.experiment.body.addWidget(self.histograma)
+        # -- CI-7 ola 21: el diagrama de Nichols (§8.9.1) -------------------------
+        from academic_core.ui.nichols import NicholsPlot
+        self.nichols = NicholsPlot()
+        self.nichols.setVisible(False)
+        self.kit.experiment.body.addWidget(self.nichols)
         # -- CI-7: el espectro de la onda (el analizador de espectro) --------------
         from academic_core.ui.spectrum import SpectrumPlot
         self.espectro = SpectrumPlot()
@@ -218,13 +237,59 @@ class SimulationPanel(QWidget):
         self._set_state(UiState.RUNNING, "EJECUTANDO…")
         circuit = self._chosen_circuit()  # read on the UI thread
         mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
+        realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
+                    self.scope.sonda_real(), self.generador.bw())
         worker = ServiceWorker(self._execute, kind,
-                               self.detail.toPlainText(), mine)
+                               self.detail.toPlainText(), mine, realismo)
         worker.signals.finished.connect(self._on_result)
         worker.signals.failed.connect(self._on_error)
         self.pool.start(worker)
 
-    def _execute(self, kind: str, params_text: str, mine=None):
+    def _corre_real(self, realismo, session_id, circuit, analysis, *, probes=(),
+                    instruments=(), measurements=(), stimuli=(), verify=False,
+                    seed=None):
+        """CI-7 (§8.10): Rout del generador y carga de los instrumentos reales.
+
+        ``realismo = (rout, multímetro_real[, sonda])``. Con algo que cargue
+        se corre dos veces (ideal y cargado) y se devuelve la cargada con la
+        comparación de lecturas y medidas. El circuito cargado es una copia
+        con resistencias (y condensadores de sonda) de más: el motor de
+        siempre lo resuelve.
+        """
+        from academic_core.domain.circuits.lab import realismo as rl
+        rout, multimetro_real, *resto = realismo or (None, False)
+        sonda = resto[0] if resto else None
+        bw_gen = resto[1] if len(resto) > 1 else None
+        if rout is not None or bw_gen is not None:
+            fuente = next((c.ref for c in circuit.components
+                           if c.type.upper() == "V"), "")
+            if not fuente:
+                raise rl.RealismoError(
+                    "generador real: el circuito no tiene fuente de tensión")
+            if rout is not None:
+                circuit, _carga = rl.con_rout(circuit, fuente, rout)
+            if bw_gen is not None:     # después de Rout: el búfer va detrás de la fuente
+                circuit, _carga = rl.con_ancho_banda(circuit, fuente, bw_gen)
+        kwargs = dict(probes=probes, instruments=instruments,
+                      measurements=measurements, stimuli=stimuli, verify=verify)
+        if seed is not None:
+            kwargs["seed"] = seed
+        if not multimetro_real and sonda is None:
+            return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
+        cargado, cargas = rl.carga_instrumentos(circuit, probes, instruments,
+                                                multimetro=multimetro_real,
+                                                sonda=sonda)
+        if not cargas:
+            return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
+        ideal = self.svc.run_analysis(session_id + "-ideal", circuit, analysis, **kwargs)
+        real = self.svc.run_analysis(session_id, cargado, analysis, **kwargs)
+        comparacion = tuple(rl.compara_lecturas(ideal.run.readings,
+                                                real.run.readings, cargas))
+        comparacion += tuple(rl.compara_lecturas(ideal.run.measurements,
+                                                 real.run.measurements, cargas))
+        return real, comparacion
+
+    def _execute(self, kind: str, params_text: str, mine=None, realismo=None):
         import uuid
         from decimal import Decimal as _D
         if mine is not None:  # a circuit from the student's project
@@ -234,8 +299,13 @@ class SimulationPanel(QWidget):
                 if "=" in part and "t_stop" in part.split("=", 1)[0]:
                     t_stop = part.split("=", 1)[1].strip()
             plan = self.svc.plan_project(circuit, kind, node, source, t_stop)
-            return self.svc.run_analysis(f"sim-{uuid.uuid4().hex[:8]}", plan.pop("circuit"),
-                                         verify=True, **plan)
+            plan.pop("verify", None)
+            circuito_plan = plan.pop("circuit")
+            # el de esta corrida (el fasorial y las asíntotas lo leen después)
+            self._circuito_ultima = circuito_plan
+            return self._corre_real(realismo, f"sim-{uuid.uuid4().hex[:8]}",
+                                    circuito_plan, plan.pop("analysis"),
+                                    verify=True, **plan)
         from academic_core.domain.circuits.lab.model import (
             AnalysisKind,
             AnalysisSpec,
@@ -263,10 +333,13 @@ class SimulationPanel(QWidget):
                 if "=" in part and "t_stop" in part.split("=", 1)[0]:
                     tstop = self.svc.decimal(part.split("=", 1)[1].strip())
             circuit = self.svc.demo_rc_step()
+            # dos canales (salida y entrada): el modo X-Y los necesita (§8.10)
             instruments = (meter, ("scope", InstrumentSpec(
-                InstrumentKind.OSCILLOSCOPE.value, channels=(ScopeChannel("vout"),),
+                InstrumentKind.OSCILLOSCOPE.value,
+                channels=(ScopeChannel("vout"), ScopeChannel("vin")),
                 window=(_D("0"), tstop))))
-            probes = (("vout", VoltageProbe("out", "0")),)
+            probes = (("vout", VoltageProbe("out", "0")),
+                      ("vin", VoltageProbe("in", "0")))
             measurements = (("vmax", MeasurementSpec(kind=MeasurementKind.MAX.value,
                                                      probe="vout")),)
             analysis = AnalysisSpec(
@@ -292,6 +365,29 @@ class SimulationPanel(QWidget):
                                  parse_quantity("1 kHz"),
                                  parse_quantity("10 kHz")),
                     input_source="V1", output_p="out", output_n="0")
+        elif kind == "MONTE_CARLO":
+            # CI-7 ola 22: divisor con R1 y R2 uniformes al ±5 %, 200 iteraciones
+            from academic_core.domain.circuits.mna.analysis import (
+                MCConfig,
+                ObservableSpec,
+                ParamAddress,
+                UniformDist,
+            )
+            circuit = self.svc.demo_divider()
+            probes = (("vout", VoltageProbe("n2", "0")),)
+            measurements = ()
+            instruments = (("mc", InstrumentSpec(
+                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),)
+            dists = tuple((ParamAddress(r, "value"), UniformDist(_D(950), _D(1050)))
+                          for r in ("R1", "R2"))
+            analysis = AnalysisSpec(kind=AnalysisKind.MONTE_CARLO.value, mc=MCConfig(
+                200, dists, None, (ObservableSpec("node_voltage", "n2"),), "dc-op"))
+            self._circuito_ultima = circuit
+            # sin estímulo del generador: el Monte Carlo es sobre el OP
+            return self._corre_real(realismo, session_id, circuit, analysis,
+                                    probes=probes, instruments=instruments,
+                                    measurements=measurements, verify=False,
+                                    seed=SEMILLA_MC)
         else:  # DC_SWEEP
             from academic_core.domain.circuits.mna.analysis import (
                 GridSpec,
@@ -323,11 +419,12 @@ class SimulationPanel(QWidget):
             estimulo = self.generador.estimulo(fuente)
             if estimulo is not None:
                 estimulos = (estimulo,)
-        return self.svc.run_analysis(session_id, circuit, analysis, probes=probes,
-                                     instruments=instruments, measurements=measurements,
-                                     stimuli=estimulos, verify=True)
+        return self._corre_real(realismo, session_id, circuit, analysis, probes=probes,
+                                instruments=instruments, measurements=measurements,
+                                stimuli=estimulos, verify=True)
 
-    def _on_result(self, result) -> None:
+    def _on_result(self, salida) -> None:
+        result, comparacion = salida if isinstance(salida, tuple) else (salida, ())
         lines = [f"ejecución: {result.run.run_id}",
                  f"estado: {result.run.status} engine={result.run.engine_status}",
                  f"digest: {result.digest[:16]}",
@@ -339,7 +436,10 @@ class SimulationPanel(QWidget):
         self._pintar_bode(result)
         self._pintar_barrido(result)
         self.multimetro.fijar(getattr(result.run, "measurements", ()))
+        self.multimetro.fijar_carga(comparacion)
+        self.scope.fijar_carga(comparacion)
         self._pintar_nyquist(result)
+        self._pintar_fasorial(result)
         self._pintar_espectro(result)
         self._pintar_ojo(result)
         self.kit.presenter.show_run(result.run)
@@ -386,17 +486,8 @@ class SimulationPanel(QWidget):
             datos = getattr(lectura, "data", None)
             if isinstance(datos, ScopeData) and datos.channels:
                 canal = datos.channels[0]
-                try:
-                    espectro = espectro_de_onda(canal.times, canal.coupled)
-                except EntradaInvalida as exc:
-                    # la onda no admite espectro (p. ej. paso no uniforme): se dice
-                    self.espectro.sin_espectro(str(exc))
-                    self.espectro.setVisible(True)
-                    return
-                except Exception:  # noqa: BLE001 — sin espectro se sigue
-                    self.espectro.setVisible(False)
-                    return
-                self.espectro.fijar(espectro)
+                # la ventana la elige el analizador; el espectro, el dominio
+                self.espectro.fijar_onda(canal.times, canal.coupled)
                 self.espectro.setVisible(True)
                 return
         self.espectro.setVisible(False)
@@ -416,8 +507,27 @@ class SimulationPanel(QWidget):
             if isinstance(datos, BodeData):
                 self.nyquist.fijar(nyquist_desde_bode(datos))
                 self.nyquist.setVisible(True)
+                self.nichols.fijar(datos)        # CI-7 ola 21: de la misma traza
+                self.nichols.setVisible(True)
                 return
         self.nyquist.setVisible(False)
+        self.nichols.setVisible(False)
+
+    def _pintar_fasorial(self, result) -> None:
+        """Con una lectura AC de un punto, el diagrama fasorial (CI-7 ola 23).
+
+        Es el del circuito de la corrida (instrumentos ideales) a la
+        frecuencia de la lectura, resuelto por el motor AC de producción.
+        """
+        from academic_core.domain.circuits.circuits.fasorial import diagrama_fasorial
+        circuito = getattr(self, "_circuito_ultima", None)
+        for lectura in getattr(result.run, "readings", ()) or ():
+            f = getattr(getattr(lectura, "data", None), "frequency_hz", None)
+            if f is not None and circuito is not None:
+                self.fasorial.fijar(diagrama_fasorial(circuito, f"{f} Hz"))
+                self.fasorial.setVisible(True)
+                return
+        self.fasorial.setVisible(False)
 
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
@@ -425,10 +535,17 @@ class SimulationPanel(QWidget):
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, SweepData):
+                if "plan_digest" in dict(datos.extra or ()):   # un Monte Carlo
+                    self.histograma.fijar(datos)
+                    self.histograma.setVisible(True)
+                    self.barrido.setVisible(False)
+                    return
                 self.barrido.fijar(datos)
                 self.barrido.setVisible(True)
+                self.histograma.setVisible(False)
                 return
         self.barrido.setVisible(False)
+        self.histograma.setVisible(False)
 
     def _pintar_bode(self, result) -> None:
         """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5).

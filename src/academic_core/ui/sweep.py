@@ -42,6 +42,16 @@ class SweepPlot(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addWidget(self.etiqueta_estado)
+        # CI-7 ola 20 (§8.10): medidas reales contra la curva del barrido.
+        from academic_core.ui.medidas_import import ImportadorMedidas
+        self.medidas = ImportadorMedidas()
+        self.medidas.cambiado.connect(self._repinta)
+        raiz.addWidget(self.medidas)
+        self._ultimo = None
+
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None or self.medidas.medida is not None:
+            self.fijar(self._ultimo)
 
     def _al_cambiar_pestana(self, indice: int) -> None:
         """La pestaña de datos se reconstruye al entrar ✓."""
@@ -52,6 +62,7 @@ class SweepPlot(QWidget):
 
     def fijar(self, barrido) -> None:
         """Pinta un ``SweepData`` ✓: los puntos válidos y el recuento de fallos ✓."""
+        self._ultimo = barrido
         eje = tuple(getattr(barrido, "axis", ()))
         valores = tuple(getattr(barrido, "values", ()))
         puntos = []
@@ -65,6 +76,10 @@ class SweepPlot(QWidget):
                     etiqueta_izq=getattr(barrido, "unit_label", "") or "y")
         curvas = (Curva(nombre="barrido", puntos=tuple(puntos), eje="izq",
                         estilo="continua", color=COLORES[0]),) if puntos else ()
+        medida = self.medidas.curva_y_compara(tuple(puntos),
+                                              getattr(barrido, "unit_label", "") or None)
+        if medida is not None:
+            curvas += (medida,)
         self.grafica.fijar(ejes, curvas, ())
         total = len(valores)
         self.etiqueta_estado.setText(

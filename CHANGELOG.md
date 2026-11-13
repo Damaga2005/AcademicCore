@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 olas 22–23: histograma de Monte Carlo y diagrama fasorial (CI-7 no cerrada)
+
+- **Ola 22 (§8.9.1)**: histograma del Monte Carlo con normal ajustada, percentiles tipo 7, límites de especificación y rendimiento con intervalo de Wilson (`circuits/histograma_mc.py`, `ui/histograma.py`). Análisis `MONTE_CARLO` en la página con semilla fija; el servicio acepta `seed`. `GATE-CIRCUITS-LAB-CI7-22.md`.
+- **Ola 23 (§8.9.1)**: diagrama fasorial desde el motor AC, con triángulo de potencias, Tellegen y suma de caídas en un solo lazo (`circuits/fasorial.py`, `ui/fasorial.py`). Corregido que la rama del proyecto de la página no guardaba su circuito. `GATE-CIRCUITS-LAB-CI7-23.md`.
+
+## 2026-11-13 - Circuitos CI-7 olas 19–21: ancho de banda, medidas en todas las vistas y Nichols (CI-7 no cerrada)
+
+- **Ola 19 (§8.10)**: ancho de banda finito del osciloscopio (un polo aplicado a la traza, exacto entre muestras; `circuits/ancho_banda.py`) y del generador (RC interno + búfer E, resuelto por el motor; `realismo.con_ancho_banda`). Combos en las dos vistas. `GATE-CIRCUITS-LAB-CI7-19.md`.
+- **Ola 20 (§8.10)**: importar medidas reales también en el osciloscopio (contra el canal 1 tal como se ve) y en el barrido (`ui/medidas_import.py`). Corregido que la conversión de unidades redondeaba a 28 cifras, también en el Bode. `GATE-CIRCUITS-LAB-CI7-20.md`.
+- **Ola 21 (§8.9.1)**: diagrama de Nichols del laboratorio desde la traza, con rejilla M/N de lazo cerrado y M_r (`circuits/nichols_traza.py`, `ui/nichols.py`). `GATE-CIRCUITS-LAB-CI7-21.md`.
+
+## 2026-11-13 - Circuitos CI-7 olas 16–18: tabla virtual, sondas que cargan y medidas reales (CI-7 no cerrada)
+
+- **Ola 16 (§17.7)**: la tabla de datos de las gráficas es virtual (`ui.plot.TablaDatos`/`ModeloDatos`). 10⁶ filas se construyen en 9 ms; la tabla antigua tardaba 11,1 s con 1,69 GB de pico. Corregido un defecto previo: `PlotWidget` se añadía a su propio layout (aviso de Qt) y la lectura del trazador se pintaba encima de la gráfica. `GATE-CIRCUITS-LAB-CI7-16.md`.
+- **Ola 17 (§8.10)**: sonda del osciloscopio ×1 (1 MΩ ∥ 100 pF) y ×10 (10 MΩ ∥ 15 pF) que cargan el circuito (`realismo.con_sonda`, combo en `ui/scope.py`). C de entrada opcional del voltímetro, sin valor por defecto. Comparación de medidas y del módulo AC. Contra la forma cerrada a < 1e-40 en AC. Sin hacer: el ancho de banda del generador y del osciloscopio. `GATE-CIRCUITS-LAB-CI7-17.md`.
+- **Ola 18 (§8.10)**: importar medidas reales en CSV, desviación y diagnóstico guiado por reglas declaradas (`circuits/medidas_reales.py`, botón en el Bode). Las sugerencias no son causas probadas. Sin hacer: el osciloscopio y el barrido. `GATE-CIRCUITS-LAB-CI7-18.md`.
+
+## 2026-11-12 - Circuitos CI-7 ola 15: lo que reabrió CI-7 (§8.9.1/§8.10; CI-7 no cerrada)
+
+- **Bode**: MF/MG (solo con «es ganancia de lazo»), GBW y referencia de −20 dB/déc, sacados de la traza (`circuits/bode_marcas.py`, interpolación en log f entre muestras); cursores −3 dB / 0 dB / −180° y resumen en texto en `ui/bode.py`.
+- **Osciloscopio X-Y** (`simulacion.lissajous`, casilla en `ui/scope.py`): pares del mismo instante y \|φ\| leído de la elipse. El transitorio de demostración trae la entrada como segundo canal.
+- **Generador real** (`Rout = 50 Ω`) y **multímetro real** (10 MΩ / 0,1 Ω) que carga el circuito. `lab/realismo.py` añade la resistencia a una copia y el motor de siempre la resuelve. La página corre ideal y cargado y enseña la desviación.
+- **Espectro** con ventanas Hann y Blackman-Harris y `RBW = ENBW·Δf` (`espectro_de_onda(..., ventana=)`; la rectangular da lo mismo que antes).
+- **Gráficas**:
+  - zoom/pan del núcleo **conectados** (rueda, arrastre, teclado). Antes no lo estaban: defecto previo corregido.
+  - diezmado min-max (`ui.plot.PiramideMinMax`) desde 4096 puntos.
+  - 10⁶ puntos sin pantalla: mediana 13–15 ms por fotograma, p90 ≈ 30 ms, máximo ≈ 60 ms. Los 60 fps se cumplen en la mediana, **no** en el peor fotograma.
+- Pruebas: `tests/test_circuits_ci7_reapertura.py` (67, una `perf`), con estos oráculos:
+  - el −1/11 exacto del §8.10;
+  - `mpmath.findroot` para MF/MG;
+  - la ENBW cerrada de cada ventana;
+  - senoides con desfase conocido;
+  - la envolvente contra fuerza bruta.
+- Mutaciones a mano: 23. Detectadas 19; 3 sobrevivían y ahora tienen prueba; 1 cumple la garantía declarada.
+- Defectos hallados por las pruebas nuevas y corregidos:
+  - `desviacion` dividía con 28 cifras;
+  - la pirámide elegía nivel por muestras y fallaba con abscisas irregulares.
+- Documentación: `CIRCUITS_LAB.md` (cabecera y fila de CI-7), `CIRCUITS_LAB_README.md` (§2.81b y estado), nota en `GATE-CIRCUITS-LAB-CI7-CIERRE.md`, gate `GATE-CIRCUITS-LAB-CI7-15.md`.
+- Cambian pruebas existentes: `test_circuits_ci7_bode.py` y `test_circuits_ci7_asintotas.py` contaban curvas, cursores y filas exactos; ahora cuentan la referencia (dos puntos) y miran los cursores «paso» por etiqueta.
+- Local: suite completa sin `slow`/`perf`/`external` (4 grupos): 18 672 pasan, 148 saltadas, 1 xfail y **6 fallos**:
+  - 5 de esas pruebas del Bode;
+  - N-091: `getattr` en `lab/realismo.py`.
+  Corregidos. Después pasan sus ficheros con los de CI-7 (276) y los 14 que leen documentos (885). La suite entera no se ha repetido tras la corrección. Sin `slow`, sin `external`, sin CI, sin pantalla real.
+
 ## 2026-11-12 - Circuitos CI-6: alineación con la especificación (línea `Z` y `engcircuit/7.0`)
 
 - La línea de transmisión ideal pasa de `U` a **`Z`**, la letra que pide `CIRCUITS_LAB.md` §7. `U` deja de ser un tipo válido. Cambian:
