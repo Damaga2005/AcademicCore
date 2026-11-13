@@ -77,4 +77,10 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests/test_circuits_ci7_ola40_*.py -q
 ```
 Resultado observado: 23 pasan.
 
-Batería amplia: ver §5.
+Batería amplia (local, no CI): todos los `tests/test_circuits_ci7_*.py` más todos los ficheros que importan las
+vistas tocadas, `ui.simulation`, `ui.circuits` o `anotaciones` (91 ficheros), y `test_circuits_matriz_trazable.py`,
+con `-m "not slow and not perf and not external"`: **1769 pasan, 1 falla**, 2 saltadas, 3 deseleccionadas
+(558 s). El fallo era `test_el_documento_generado_esta_al_dia`: `CIRCUITS_MATRIX.md` no listaba el fichero de
+pruebas nuevo en `CI-RF-09`. Se regeneró con `python tests/circuits_matriz_logica.py --write` (cambia solo esa
+fila) y la puerta da 10 pasan. **No** se ejecutó la suite completa (19 440 pruebas), ni `slow`/`perf`/`external`,
+ni la CI de GitHub.
