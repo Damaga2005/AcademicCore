@@ -121,6 +121,11 @@ class SimulationPanel(QWidget):
         self.nyquist = NyquistPlot()
         self.nyquist.setVisible(False)
         self.kit.experiment.body.addWidget(self.nyquist)
+        # -- CI-7 ola 21: el diagrama de Nichols (§8.9.1) -------------------------
+        from academic_core.ui.nichols import NicholsPlot
+        self.nichols = NicholsPlot()
+        self.nichols.setVisible(False)
+        self.kit.experiment.body.addWidget(self.nichols)
         # -- CI-7: el espectro de la onda (el analizador de espectro) --------------
         from academic_core.ui.spectrum import SpectrumPlot
         self.espectro = SpectrumPlot()
@@ -458,8 +463,11 @@ class SimulationPanel(QWidget):
             if isinstance(datos, BodeData):
                 self.nyquist.fijar(nyquist_desde_bode(datos))
                 self.nyquist.setVisible(True)
+                self.nichols.fijar(datos)        # CI-7 ola 21: de la misma traza
+                self.nichols.setVisible(True)
                 return
         self.nyquist.setVisible(False)
+        self.nichols.setVisible(False)
 
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
