@@ -51,13 +51,14 @@ class TrazoSmith:
     carga: tuple | None = None  # (x, y, etiqueta)
     roe: tuple | None = None    # (x, y, r) del círculo de ROE (o VSWR)
     trayectoria: tuple = ()      # los puntos por los que pasa la carga
+    especificacion: tuple | None = None   # (cx, cy, r) del círculo |Γ| = (S−1)/(S+1)
     rect: tuple = ()
     vacio: bool = True
 
 
 def layout_smith(gamma, ancho: int = 480, alto: int = 480,
                  margenes: tuple = (30, 30, 30, 30),
-                 trayectoria: tuple = ()) -> TrazoSmith:
+                 trayectoria: tuple = (), gamma_lim=None) -> TrazoSmith:
     """La geometría de la carta de Smith ✓: círculos, ejes y punto de carga ✓.
 
     ``gamma`` es el coeficiente de reflexión (complejo ✓) del punto de carga ✓.
@@ -109,6 +110,8 @@ def layout_smith(gamma, ancho: int = 480, alto: int = 480,
         carga=carga,
         roe=roe,
         trayectoria=puntos_trayectoria,
+        especificacion=(None if gamma_lim is None
+                        else (cx, cy, float(gamma_lim) * radio)),
         rect=(izq, arriba, ancho - der, alto - abajo),
         vacio=False)
 
@@ -122,6 +125,12 @@ class SmithPlot(QWidget):
         self.gamma = None
         self.trayectoria = ()
         self.admisible = False
+        # CI-7 ola 40 (§8.9.3): especificación ROE ≤ S sobre la carga y su trayectoria.
+        self.roe_max = None
+        self.resultado_roe = None
+        self.etiqueta_roe = QLabel("")
+        self.etiqueta_roe.setWordWrap(True)
+        self.etiqueta_roe.setAccessibleName("Especificación de ROE")
         self.etiqueta = QLabel("")
         self.etiqueta.setWordWrap(True)
         self.etiqueta.setAccessibleName("Punto de carga")
@@ -144,12 +153,53 @@ class SmithPlot(QWidget):
         self.trayectoria = tuple(trayectoria)
         self.admisible = admisible
         self.etiqueta.setText(etiqueta)
+        self._evalua_roe()
         self.update()
+
+    def fijar_roe_max(self, roe_max) -> None:
+        """``ROE ≤ roe_max`` (texto, ``Decimal`` o ``None`` para quitarla)."""
+        self.roe_max = roe_max
+        self._evalua_roe()
+        self.update()
+
+    def _evalua_roe(self) -> None:
+        """Comprueba la ROE con el dominio (``anotaciones_vistas.comprueba_roe``)."""
+        from academic_core.domain.circuits.circuits.anotaciones_vistas import comprueba_roe
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.resultado_roe = None
+        if self.gamma is None:
+            self.etiqueta_roe.setText("")
+            return
+        texto = self.roe_max
+        if isinstance(texto, str):
+            texto = texto.strip().replace(",", ".") or None
+        puntos = (self.gamma,) + tuple(self.trayectoria)
+        error = ""
+        try:
+            res = comprueba_roe(puntos, texto)
+        except EntradaInvalida as exc:
+            error = f"especificación de ROE no válida: {exc}"
+            res, texto = comprueba_roe(puntos, None), None
+        self.resultado_roe = res
+        roe = "no finita" if res.roe is None else f"{float(res.roe):.4g}"
+        donde = "la carga" if res.indice == 0 else f"el punto {res.indice} de la trayectoria"
+        partes = [error] if error else []
+        partes += [f"|Γ| máx = {float(res.gamma_max):.4g} (ROE = {roe}) en {donde}"]
+        if texto is not None:
+            veredicto = "CUMPLE" if res.cumple else "NO CUMPLE"
+            partes.append(f"especificación ROE ≤ {texto}: {veredicto} "
+                          f"(|Γ| límite {float(res.gamma_lim):.4g}, "
+                          f"margen {float(res.margen):+.4g})")
+        partes.extend(res.avisos)
+        self.etiqueta_roe.setText(" · ".join(partes))
 
     def trazo(self) -> TrazoSmith:
         """La geometría actual ✓."""
+        lim = None
+        if self.resultado_roe is not None and self.resultado_roe.gamma_lim is not None:
+            lim = self.resultado_roe.gamma_lim
         return layout_smith(self.gamma, max(1, self.width()), max(1, self.height()),
-                            trayectoria=self.trayectoria)
+                            trayectoria=self.trayectoria, gamma_lim=lim)
 
     def paintEvent(self, event) -> None:  # noqa: N802 — Qt override
         pintor = QPainter(self)
@@ -181,6 +231,11 @@ class SmithPlot(QWidget):
             ox, oy, oradio = trazo.roe
             pintor.setPen(QPen(color_de("series1"), 1, Qt.PenStyle.DashLine))
             pintor.drawEllipse(QPointF(ox, oy), oradio, oradio)
+        # CI-7 ola 40: el círculo de la especificación de ROE (raya-punto)
+        if trazo.especificacion:
+            ex, ey, eradio = trazo.especificacion
+            pintor.setPen(QPen(color_de("series5"), 1, Qt.PenStyle.DashDotLine))
+            pintor.drawEllipse(QPointF(ex, ey), eradio, eradio)
         # el punto de carga: un punto con su etiqueta (no solo color ✓)
         if trazo.carga:
             px, py, etiqueta = trazo.carga
@@ -209,3 +264,15 @@ class SmithDialog(DialogFrame):
         self.grafica = SmithPlot()
         self.grafica.fijar(gamma, etiqueta, trayectoria)
         self.body.addWidget(self.grafica)
+        # CI-7 ola 40 (§8.9.3): especificación de ROE máxima.
+        from PySide6.QtWidgets import QHBoxLayout, QLineEdit
+        self.roe_max = QLineEdit()
+        self.roe_max.setAccessibleName("ROE máxima (especificación)")
+        self.roe_max.setPlaceholderText("ROE máxima, p. ej. 2 (vacío: sin especificación)")
+        self.roe_max.editingFinished.connect(
+            lambda: self.grafica.fijar_roe_max(self.roe_max.text() or None))
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Especificación ROE ≤"))
+        fila.addWidget(self.roe_max)
+        self.body.addLayout(fila)
+        self.body.addWidget(self.grafica.etiqueta_roe)

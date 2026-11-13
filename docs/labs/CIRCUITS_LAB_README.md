@@ -1078,6 +1078,14 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Inventario** tras la ola 39: 45 hechas, 4 parciales, 3 huecos, 3 fuera, 1 no verificable. **CI-7 queda en cierre parcial** (aceptado con los huecos documentados; no es un cierre completo): parciales en el carril digital independiente, el enlace en el resto de gráficas (y esquema → traza) y las anotaciones en el resto de vistas; sin CI de GitHub; nada visto en pantalla real.
 - Pruebas: `tests/test_circuits_ci7_ola3{6..9}_*.py` (315); gates `GATE-CIRCUITS-LAB-CI7-36.md` a `-39.md`.
 
+### 2.81m Anotaciones y líneas de especificación en las demás vistas (CI-7, ola 40, 2026-11-13)
+
+- **Dominio** `circuits/anotaciones_vistas.py`: `pico_dominante` (bin más alto con f > 0), `extremos`, `comprueba_familia` (CUMPLE / NO CUMPLE / SIN VERIFICAR), `margen_modulo` (distancia mínima de −1 a la poligonal, `Ms = 1/d`) y `comprueba_roe` (`|Γ|` máximo, ROE, `ROE ≤ S` ⇔ `|Γ| ≤ (S−1)/(S+1)`).
+- **Vistas**: espectro (pico y máscara), barrido (máx/mín y línea), I-V (línea), trazador (línea para la familia), Nyquist (margen de módulo y círculo de `d_min`), Smith (ROE máxima y su círculo).
+- **Corregido**: el aviso de especificación no válida del Nyquist y el Smith se sobrescribía.
+- **Inventario** tras la ola 40: 46 hechas, 3 parciales, 3 huecos, 3 fuera, 1 no verificable. CI-7 sigue en cierre parcial.
+- Pruebas: `tests/test_circuits_ci7_ola40_*.py` (23); gate `GATE-CIRCUITS-LAB-CI7-40.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

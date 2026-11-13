@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 40: anotaciones y líneas de especificación en las demás vistas (CI-7 sigue en cierre parcial)
+
+- **Ola 40 (§8.9.3)**: pico dominante y máscara en el espectro; máximo, mínimo y línea en el barrido; línea en la I-V; una línea para toda la familia del trazador (CUMPLE / NO CUMPLE / SIN VERIFICAR si el tramo no corta alguna curva); margen de módulo `d` a −1 con `Ms = 1/d` y especificación `d ≥ d_min` en el Nyquist; ROE máxima de la carga y su trayectoria con `ROE ≤ S` en el Smith (`circuits/anotaciones_vistas.py`; `ui/especificacion.py` con `fijar_unidad` y `evalua_familia`).
+- Corregido: en el Nyquist y el Smith, el aviso de especificación no válida se sobrescribía y no llegaba a verse.
+- Límites: el margen de módulo es el de la poligonal dibujada y solo vale para la ganancia de lazo; el pico del espectro es un bin (resolución Δf); Nichols, ojo, dispersión, parámetros S y fasorial sin línea de especificación.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 46 hechas, 3 parciales, 3 huecos, 3 fuera, 1 no verificable (antes 45 / 4 / 3 / 3 / 1). Quedan 2 parciales dentro de la fila (carril digital independiente; enlace traza ↔ esquema en el resto de gráficas). Pruebas `tests/test_circuits_ci7_ola40_*.py` (23); 21/21 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-40.md`.
+
 ## 2026-11-13 - Circuitos CI-7 olas 36–39: disparo, carriles, anotaciones, polo-cero y enlace con el esquema (CI-7 en cierre parcial)
 
 - **Ola 36 (§8.10)**: disparo del osciloscopio `normal` / `auto` / `single` (`TriggerSpec.mode`; auto sin cruce da captura libre, `ScopeData.free_run`). Límite: sobre una corrida terminada `single` y `normal` capturan lo mismo. Si el disparo no captura, el osciloscopio sigue visible y lo dice.

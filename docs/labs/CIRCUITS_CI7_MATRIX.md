@@ -1,6 +1,6 @@
 # CI-7 — Matriz de inventario (gráficas e instrumentos)
 
-Fecha: 2026-11-13 (actualizada tras las olas 36–39) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
+Fecha: 2026-11-13 (actualizada tras las olas 36–40) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
 la fila de CI-7 de §21.2 · Gates `GATE-CIRCUITS-LAB-CI7-*.md`.
 
 ## Por qué existe esta matriz
@@ -56,7 +56,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Cursores: valor exacto, pico/cruce, delta | hecho en el osciloscopio (ola 29) | en las demás vistas, solo la lectura del trazador |
 | Cursores: pendiente en dB/déc | **hecho** (ola 38) | en el Bode (cursores A/B; `circuits/cursores_log.py`: interpolación lineal en log f, dB/déc y dB/oct); no en el espectro ni en otras vistas |
 | Anotaciones fc, GBW | hecho (Bode) | ola 15 |
-| Anotaciones Mp, Q, picos; líneas de especificación | **parcial** (ola 38) | hecho: pico de resonancia con Mp y Q en el Bode, sobreimpulso Mp % en el osciloscopio, línea de especificación con veredicto en el Bode, el osciloscopio y el histograma (`circuits/anotaciones.py`, `ui/especificacion.py`). **Falta**: Nyquist, espectro, Smith, I-V, barrido y trazador |
+| Anotaciones Mp, Q, picos; líneas de especificación | **hecho** (olas 38 y 40) | ola 38: pico de resonancia con Mp y Q en el Bode, sobreimpulso Mp % en el osciloscopio, línea de especificación con veredicto en el Bode, el osciloscopio y el histograma (`circuits/anotaciones.py`, `ui/especificacion.py`). Ola 40 (`circuits/anotaciones_vistas.py`): espectro (pico dominante sin la continua y máscara en dB, lineal o /√Hz), barrido (máximo, mínimo y línea), I-V (línea sobre la característica), trazador (una línea para toda la familia: CUMPLE / NO CUMPLE / **SIN VERIFICAR** si el tramo no corta alguna curva), Nyquist (margen de módulo `d` a −1 con `Ms = 1/d` y la especificación `d ≥ d_min` como círculo) y Smith (ROE máxima de la carga y su trayectoria, `ROE ≤ S` como círculo `|Γ| = (S−1)/(S+1)`). **Límites**: el margen es el de la poligonal dibujada (la curva real entre muestras puede pasar más cerca de −1) y solo vale si la curva es la ganancia de lazo; el pico del espectro es el bin más alto (resolución Δf) y su marcador es opcional; Nichols, ojo, dispersión, parámetros S y fasorial no tienen línea de especificación (el §8.9.3 no nombra vistas: se cuentan las de la fila) |
 | Zoom por rectángulo y por eje, pan, reset | **hecho** (ola 31) | `zoom_para` contra `rango_visible`; Mayús+arrastre, Ctrl+rueda, ↑/↓ |
 | Zooms sincronizados Bode módulo+fase | hecho por construcción | módulo y fase en el mismo `PlotWidget` (eje derecho) |
 | Zooms sincronizados v(t)+espectro | **hecho** (ola 38) | el espectro se recalcula sobre el tramo de tiempo visible en v(t) (`circuits/ventana_tiempo.py`, casilla «seguir el zoom»); los carriles apilados comparten zoom y desplazamiento |
@@ -95,7 +95,14 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | T8-9 CSV ida y vuelta | hecho (reverificación) y CSV exportado desde el menú releído (ola 30) |
 | T8-11 tabla equivalente y descripción textual | tabla hecha (ola 16); sin prueba con lector de pantalla real (**no verificable aquí**) |
 
-## 5. Recuento (2026-11-13, tras la ola 39)
+## 5. Recuento (2026-11-13, tras la ola 40)
+
+> **Ola 40** (`GATE-CIRCUITS-LAB-CI7-40.md`): la fila «Anotaciones Mp, Q, picos; líneas de especificación» pasa de
+> parcial a **hecha** (espectro, barrido, I-V, trazador, Nyquist y Smith). Recuento tras la ola 40: **46 hechas, 3
+> parciales, 3 huecos, 3 fuera, 1 no verificable** (56 filas). Lo que sigue de esta sección es el texto de la ola 39;
+> de sus parciales, el n.º 3 queda resuelto.
+
+### Texto tras la ola 39
 
 Recuento automático de las filas de las tablas §1–§4 por la primera palabra de estado que aparece en
 sus columnas 2–3 (incluye las filas marcadas «fuera de la fila», que cuentan por su estado; la fila
@@ -113,8 +120,8 @@ columna de evidencia**», no «sin límites».
    simulación que cuelgan de una sonda (osciloscopio, Bode, Nyquist, Nichols, espectro); faltan las demás
    gráficas, el sentido esquema → traza y el editor de esquemas del proyecto (el fasorial enlazado, de
    la ola 28, sigue en su pestaña).
-3. Anotaciones Mp/Q y líneas de especificación: en el Bode, el osciloscopio y el histograma; faltan las
-   demás vistas.
+3. ~~Anotaciones Mp/Q y líneas de especificación: en el Bode, el osciloscopio y el histograma; faltan las
+   demás vistas.~~ Hecho en la ola 40 (con los límites de su fila).
 4. Diagrama fasorial enlazado: en su vista, no en el editor del proyecto (fuera de la fila).
 
 **Huecos que quedan**: círculos M del Nyquist y exportación MAT (los dos **opcionales** en el spec);

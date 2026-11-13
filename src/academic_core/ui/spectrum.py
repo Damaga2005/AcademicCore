@@ -78,6 +78,19 @@ class SpectrumPlot(QWidget):
         self.etiqueta_tramo.setAccessibleName("Tramo del espectro")
         self._vista_t = None
 
+        # CI-7 ola 40 (§8.9.3): pico dominante y línea de especificación (una
+        # máscara: «y ≤ nivel» en un tramo de frecuencias, o «y ≥ nivel»).
+        from academic_core.ui.especificacion import PanelEspecificacion
+        self.especificacion = PanelEspecificacion("dB re 1 V", "Hz", log_x=True)
+        self.especificacion.cambiado.connect(self._repinta)
+        self.etiqueta_pico = QLabel("")
+        self.etiqueta_pico.setWordWrap(True)
+        self.etiqueta_pico.setAccessibleName("Pico dominante del espectro")
+        self.marca_pico = QCheckBox("marcar el pico dominante en la gráfica")
+        self.marca_pico.setAccessibleName("Marcar el pico dominante")
+        self.marca_pico.toggled.connect(self._repinta)
+        self.pico = None
+
         forma = QFormLayout()
         forma.setContentsMargins(0, 0, 0, 0)
         forma.addRow("Ventana", self.ventana)
@@ -86,6 +99,9 @@ class SpectrumPlot(QWidget):
         forma.addRow(self.etiqueta_tramo)
         forma.addRow("f0 (THD)", self.fundamental)
         forma.addRow(self.etiqueta_thd)
+        forma.addRow(self.marca_pico)
+        forma.addRow(self.etiqueta_pico)
+        forma.addRow(self.especificacion)
 
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
@@ -184,7 +200,16 @@ class SpectrumPlot(QWidget):
         if puntos:
             curvas = (Curva(nombre="espectro", puntos=puntos, eje="izq",
                             estilo="continua", color=COLORES[0]),)
-        self.grafica.fijar(ejes, curvas, (), self._marcas_thd(escala, rbw))
+        marcadores = list(self._marcas_thd(escala, rbw))
+        # CI-7 ola 40: pico dominante (sin la continua) y especificación; el
+        # eje de frecuencia es log, así que f = 0 no entra en la comprobación.
+        positivos = tuple(p for p in puntos if p[0] > 0)
+        marcadores.extend(self._anota_pico(positivos, unidad_de(escala, "V")))
+        self.especificacion.fijar_unidad(unidad_de(escala, "V"))
+        lineas, marcas_spec = self.especificacion.evalua(positivos)
+        curvas += tuple(lineas)
+        marcadores.extend(marcas_spec)
+        self.grafica.fijar(ejes, curvas, (), tuple(marcadores))
         detalle = getattr(espectro, "detalle", "")
         fs = getattr(espectro, "fs", None)
         texto = f"muestreo: {fs} Hz" if fs else ""
@@ -199,6 +224,21 @@ class SpectrumPlot(QWidget):
     def _repinta(self, *_args) -> None:
         if self.espectro is not None:
             self.fijar(self.espectro)
+
+    def _anota_pico(self, puntos, unidad: str) -> list:
+        """El bin más alto con f > 0 (dominio ``anotaciones_vistas``)."""
+        from academic_core.domain.circuits.circuits.anotaciones_vistas import pico_dominante
+        self.pico = pico_dominante(puntos) if puntos else None
+        if self.pico is None:
+            self.etiqueta_pico.setText("pico: no hay bins con f > 0")
+            return []
+        self.etiqueta_pico.setText(
+            f"pico dominante: {float(self.pico.y):.6g} {unidad} a "
+            f"{float(self.pico.x):.6g} Hz (el bin más alto; la continua no cuenta; "
+            "la resolución es la del bin, Δf)")
+        if not self.marca_pico.isChecked():
+            return []
+        return [Marcador(self.pico.x, self.pico.y, "pico")]
 
     def _marcas_thd(self, escala: str, rbw) -> tuple:
         """THD por el dominio (``simulacion.thd``) y sus armónicos marcados."""

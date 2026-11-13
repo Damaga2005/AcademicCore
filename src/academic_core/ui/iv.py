@@ -69,6 +69,16 @@ class IvPlot(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addWidget(self.etiqueta_operacion)
+        # CI-7 ola 40 (§8.9.3): línea de especificación sobre la característica.
+        from academic_core.ui.especificacion import PanelEspecificacion
+        self.especificacion = PanelEspecificacion("V", "A")
+        self.especificacion.cambiado.connect(self._repinta)
+        raiz.addWidget(self.especificacion)
+        self._ultimo = None
+
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None:
+            self.fijar(self._ultimo)
 
     def _al_cambiar_pestana(self, indice: int) -> None:
         """La pestaña de datos se reconstruye al entrar ✓."""
@@ -79,6 +89,7 @@ class IvPlot(QWidget):
 
     def fijar(self, solucion) -> None:
         """Pinta la caracteristica, la recta de carga y el punto de operacion ✓."""
+        self._ultimo = solucion
         puntos = tuple((_dec(p.entrada), _dec(p.salida))
                        for p in getattr(solucion, "puntos", ()))
         recta = tuple((_dec(i), _dec(v))
@@ -100,6 +111,10 @@ class IvPlot(QWidget):
             marcadores.append(Marcador(_dec(interseccion[0]),
                                        _dec(interseccion[1]),
                                        "operación"))
+        # la especificación se comprueba sobre la característica (no la recta)
+        lineas, marcas_spec = self.especificacion.evalua(puntos)
+        curvas.extend(lineas)
+        marcadores.extend(marcas_spec)
         self.grafica.fijar(ejes, tuple(curvas), tuple(cursores), tuple(marcadores))
         if interseccion:
             i_op, v_op = (_dec(interseccion[0]), _dec(interseccion[1]))

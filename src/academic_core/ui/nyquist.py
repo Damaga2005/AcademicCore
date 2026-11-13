@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout, QLabel, QLineEdit, QTabWidget, QVBoxLayout, QWidget,
+)
 
 from academic_core.ui.plot import COLORES, Curva, Ejes, Flecha, Marcador, PlotWidget
 
@@ -34,6 +36,28 @@ class NyquistPlot(QWidget):
         raiz.addWidget(self.pestanas, 1)
         raiz.addWidget(self.etiqueta)
 
+        # CI-7 ola 40 (§8.9.3): margen de módulo (distancia mínima a −1, Ms) y
+        # su especificación «d ≥ d_min», dibujada como el círculo prohibido.
+        self.d_min = QLineEdit()
+        self.d_min.setAccessibleName("Margen de módulo mínimo (distancia a −1)")
+        self.d_min.setPlaceholderText("d mínima a −1 (vacío: sin especificación); "
+                                      "p. ej. 0,5 ⇔ Ms ≤ 2")
+        self.d_min.editingFinished.connect(self._repinta)
+        self.etiqueta_margen = QLabel("")
+        self.etiqueta_margen.setWordWrap(True)
+        self.etiqueta_margen.setAccessibleName("Margen de módulo")
+        fila = QHBoxLayout()
+        fila.addWidget(QLabel("Especificación d ≥"))
+        fila.addWidget(self.d_min)
+        raiz.addLayout(fila)
+        raiz.addWidget(self.etiqueta_margen)
+        self.margen = None
+        self._ultimo = None
+
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None:
+            self.fijar(self._ultimo)
+
     def _al_cambiar_pestana(self, indice: int) -> None:
         """La pestaña de datos se reconstruye al entrar ✓."""
         if indice == 1:
@@ -43,6 +67,7 @@ class NyquistPlot(QWidget):
 
     def fijar(self, resultado) -> None:
         """Pinta la trayectoria con el -1 critico y el punto de arranque ✓."""
+        self._ultimo = resultado
         puntos = tuple((Decimal(str(p.re)), Decimal(str(p.im)))
                        for p in getattr(resultado, "puntos", ()))
         marcadores = []
@@ -64,10 +89,58 @@ class NyquistPlot(QWidget):
                 curvas += (Curva(nombre="H(−jω)", puntos=espejo, eje="izq",
                                  estilo="discontinua", color=COLORES[0]),)
         flechas = self._flechas(puntos, curvas)
+        extra, marcas = self._anota_margen(curvas, critico)
+        curvas += extra
+        marcadores.extend(marcas)
         self.grafica.fijar(ejes, curvas, (), tuple(marcadores), flechas)
         self.etiqueta.setText(self._texto(resultado)
                               + (" · flechas: sentido de ω creciente" if flechas else ""))
         self.pestanas.setTabText(1, "Datos")
+
+    def _anota_margen(self, curvas, critico) -> tuple:
+        """``(curvas, marcadores)`` del margen de módulo (dominio
+        ``anotaciones_vistas.margen_modulo``) y del círculo de la especificación."""
+        import math
+        from academic_core.domain.circuits.circuits.anotaciones_vistas import margen_modulo
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.margen = None
+        if not curvas:
+            self.etiqueta_margen.setText("")
+            return (), []
+        texto = self.d_min.text().strip().replace(",", ".") or None
+        cx, cy = Decimal(str(critico[0])), Decimal(str(critico[1]))
+        error = ""
+        try:
+            m = margen_modulo([c.puntos for c in curvas], texto, (cx, cy))
+        except EntradaInvalida as exc:
+            error = f"especificación no válida: {exc}"
+            m = margen_modulo([c.puntos for c in curvas], None, (cx, cy))
+            texto = None
+        if m is None:
+            self.etiqueta_margen.setText("")
+            return (), []
+        self.margen = m
+        ms = "no finito" if m.ms is None else f"{float(m.ms):.4g}"
+        partes = [error] if error else []
+        partes += [f"margen de módulo: d = {float(m.distancia):.6g} (Ms = 1/d = {ms}) "
+                  f"en ({float(m.x):.6g}, {float(m.y):.6g})"]
+        extra = ()
+        if texto is not None:
+            veredicto = "CUMPLE" if m.cumple else "NO CUMPLE"
+            partes.append(f"especificación d ≥ {Decimal(texto).normalize():f}: {veredicto} "
+                          f"(margen {float(m.margen):+.4g})")
+            r = float(texto)
+            if r > 0:
+                circulo = tuple(
+                    (cx + Decimal(repr(r * math.cos(2 * math.pi * k / 96))),
+                     cy + Decimal(repr(r * math.sin(2 * math.pi * k / 96))))
+                    for k in range(97))
+                extra = (Curva(nombre=f"d = {Decimal(texto).normalize():f} alrededor de −1",
+                               puntos=circulo, eje="izq", estilo="discontinua",
+                               color=COLORES[5]),)
+        partes.extend(m.avisos)
+        self.etiqueta_margen.setText(" · ".join(partes))
+        return extra, [Marcador(m.x, m.y, f"d mín {float(m.distancia):.3g}")]
 
     @staticmethod
     def _flechas(puntos, curvas, cantidad: int = 4) -> tuple:

@@ -15,7 +15,8 @@ from decimal import Decimal
 
 from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
 
-from academic_core.ui.plot import COLORES, Curva, Ejes, PlotWidget
+from academic_core.ui.especificacion import PanelEspecificacion
+from academic_core.ui.plot import COLORES, Curva, Ejes, Marcador, PlotWidget
 
 
 class SweepPlot(QWidget):
@@ -47,6 +48,15 @@ class SweepPlot(QWidget):
         self.medidas = ImportadorMedidas()
         self.medidas.cambiado.connect(self._repinta)
         raiz.addWidget(self.medidas)
+        # CI-7 ola 40 (§8.9.3): máximo y mínimo anotados y línea de especificación.
+        self.etiqueta_extremos = QLabel("")
+        self.etiqueta_extremos.setWordWrap(True)
+        self.etiqueta_extremos.setAccessibleName("Máximo y mínimo del barrido")
+        raiz.addWidget(self.etiqueta_extremos)
+        self.especificacion = PanelEspecificacion()
+        self.especificacion.cambiado.connect(self._repinta)
+        raiz.addWidget(self.especificacion)
+        self.extremos = None
         self._ultimo = None
 
     def _repinta(self, *_args) -> None:
@@ -80,9 +90,28 @@ class SweepPlot(QWidget):
                                               getattr(barrido, "unit_label", "") or None)
         if medida is not None:
             curvas += (medida,)
-        self.grafica.fijar(ejes, curvas, ())
+        marcadores = self._anota_extremos(tuple(puntos), ejes.etiqueta_izq)
+        self.especificacion.fijar_unidad(getattr(barrido, "unit_label", "") or "")
+        lineas, marcas_spec = self.especificacion.evalua(tuple(puntos))
+        curvas += tuple(lineas)
+        marcadores += list(marcas_spec)
+        self.grafica.fijar(ejes, curvas, (), tuple(marcadores))
         total = len(valores)
         self.etiqueta_estado.setText(
             f"puntos: {len(puntos)} de {total}" +
             (f" · fallidos: {fallidos}" if fallidos else ""))
         self.pestanas.setTabText(1, "Datos")
+
+    def _anota_extremos(self, puntos, unidad: str) -> list:
+        """Máximo y mínimo de los puntos válidos (dominio ``anotaciones_vistas``)."""
+        from academic_core.domain.circuits.circuits.anotaciones_vistas import extremos
+        self.extremos = extremos(puntos) if puntos else None
+        if self.extremos is None:
+            self.etiqueta_extremos.setText("")
+            return []
+        e = self.extremos
+        self.etiqueta_extremos.setText(
+            f"máximo {float(e.y_max):.6g} {unidad} en x = {float(e.x_max):.6g} · "
+            f"mínimo {float(e.y_min):.6g} {unidad} en x = {float(e.x_min):.6g} "
+            "(de las muestras válidas)")
+        return [Marcador(e.x_max, e.y_max, "máx"), Marcador(e.x_min, e.y_min, "mín")]
