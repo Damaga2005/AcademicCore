@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 olas 34–35: multímetro sin alimentar y adquisición del osciloscopio (CI-7 no cerrada)
+
+- **Ola 34 (§8.10)**: el multímetro mide R, continuidad (umbral 50 Ω), diodo (probador de 3,3 V con 2,7 kΩ) y capacidad (serie equivalente a 1 kHz) con las fuentes apagadas, sobre una copia del circuito (`lab/multimetro_pasivo.py`); columna «Precisión» con ±(0,5 % + 2 dígitos). `test_circuits_ci7_multimetro.py` pasa a esperar 5 columnas.
+- **Ola 35 (§8.10)**: el osciloscopio adquiere: resolución vertical de 8/10/12 bits sobre 8 divisiones, ruido gaussiano sembrado y 1–64 promedios (`circuits/adquisicion.py`); ideal por defecto. Prueba con 4 canales. El disparo auto/single sigue sin hacer.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 38 filas hechas, 4 parciales, 10 huecos, 3 fuera.
+
 ## 2026-11-13 - Circuitos CI-7 olas 29–33: inventario de §8.9/§8.10 y sus huecos más visibles (CI-7 no cerrada)
 
 - **Inventario** `docs/labs/CIRCUITS_CI7_MATRIX.md`: los detalles obligatorios del §8.9.1, las reglas del §8.9.3 y los instrumentos del §8.10 de la fila de CI-7, uno a uno contra el código (35 filas hechas, 5 parciales, 11 huecos, 3 fuera). El cierre de 2026-10-20 solo había cotejado la lista del §17.5.

@@ -128,6 +128,8 @@ class SimulationPanel(QWidget):
         # -- CI-7: el multimetro (las lecturas de la corrida) ---------------------
         from academic_core.ui.meter import MeterPanel
         self.multimetro = MeterPanel()
+        # CI-7 ola 34: el multímetro mide sin alimentar el circuito de la última corrida
+        self.multimetro.fuente_circuito = lambda: getattr(self, "_circuito_ultima", None)
         self.kit.experiment.body.addWidget(self.multimetro)
         # -- CI-7: la curva de Nyquist (la trayectoria de H(jω)) -------------------
         from academic_core.ui.nyquist import NyquistPlot

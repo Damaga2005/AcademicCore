@@ -89,6 +89,33 @@ class ScopePlot(QWidget):
         # 1/Δt, y búsqueda de pico y de cruce. Lo calcula el dominio
         # (``circuits.cursores``); aquí solo se piden y se enseñan.
         self._construye_cursores()
+        # CI-7 ola 35 (§8.10): resolución vertical, ruido y promedio
+        from PySide6.QtWidgets import QDoubleSpinBox
+        self.bits = QComboBox()
+        self.bits.setAccessibleName("Resolución vertical del osciloscopio")
+        for texto, valor in (("ideal", None), ("8 bits", 8), ("10 bits", 10), ("12 bits", 12)):
+            self.bits.addItem(texto, valor)
+        self.ruido = QDoubleSpinBox()
+        self.ruido.setAccessibleName("Ruido del osciloscopio (σ en mV)")
+        self.ruido.setDecimals(3)
+        self.ruido.setRange(0.0, 1e6)
+        self.ruido.setSuffix(" mV σ")
+        self.promedios = QComboBox()
+        self.promedios.setAccessibleName("Promedios del osciloscopio")
+        for n in (1, 4, 16, 64):
+            self.promedios.addItem(str(n), n)
+        for w in (self.bits, self.promedios):
+            w.currentIndexChanged.connect(self._repinta)
+        self.ruido.editingFinished.connect(self._repinta)
+        self.etiqueta_adquisicion = QLabel("")
+        self.etiqueta_adquisicion.setWordWrap(True)
+        self.etiqueta_adquisicion.setAccessibleName("Adquisición del osciloscopio")
+        fila_adq = QHBoxLayout()
+        for w in (QLabel("resolución:"), self.bits, QLabel("ruido:"), self.ruido,
+                  QLabel("promedio:"), self.promedios):
+            fila_adq.addWidget(w)
+        self._forma.addRow("Adquisición:", fila_adq)
+        self._forma.addRow(self.etiqueta_adquisicion)
         self._ultimo = None
         self.lissajous = None
 
@@ -236,13 +263,39 @@ class ScopePlot(QWidget):
         self.canal_cursores.addItems(nombres)
         self.canal_cursores.blockSignals(False)
 
-    @staticmethod
-    def _vista(canal, bw) -> tuple:
-        """Los valores del canal vistos con el ancho de banda ``bw``."""
+    def _vista(self, canal, bw) -> tuple:
+        """Los valores del canal vistos con el ancho de banda ``bw`` y, desde la
+        ola 35, adquiridos (ruido, resolución vertical y promedio)."""
+        from academic_core.domain.circuits.circuits.adquisicion import (
+            adquiere, offset_del_canal, voltios_por_division,
+        )
         from academic_core.domain.circuits.circuits.ancho_banda import filtra_canal
-        if bw is None:
-            return tuple(canal.coupled)
-        return filtra_canal(canal.times, canal.coupled, bw)
+        valores = (tuple(canal.coupled) if bw is None
+                   else filtra_canal(canal.times, canal.coupled, bw))
+        config = self.adquisicion()
+        if config is None:
+            return valores
+        vdiv = voltios_por_division(canal)
+        if vdiv is None or vdiv <= 0:
+            self.etiqueta_adquisicion.setText(
+                "adquisición: traza constante, sin V/div que deducir; se ve ideal")
+            return valores
+        self.etiqueta_adquisicion.setText(
+            f"adquisición: {config.bits or '∞'} bits sobre 8 div de {float(vdiv):.4g} V/div, "
+            f"ruido σ = {float(config.sigma):.3g} V, {config.promedios} promedio(s)")
+        return adquiere(valores, vdiv, config, offset_del_canal(canal, vdiv))
+
+    def adquisicion(self):
+        """La configuración de adquisición elegida, o ``None`` si es ideal."""
+        from decimal import Decimal as _D
+        from academic_core.domain.circuits.circuits.adquisicion import Adquisicion
+        bits = self.bits.currentData()
+        sigma = _D(str(self.ruido.value())) / 1000
+        promedios = self.promedios.currentData()
+        if bits is None and sigma == 0:
+            self.etiqueta_adquisicion.setText("")
+            return None
+        return Adquisicion(bits=bits, sigma=sigma, promedios=promedios)
 
     @staticmethod
     def _texto_bw(bw) -> str:

@@ -79,4 +79,5 @@ def test_la_pagina_de_simulacion_tiene_el_multimetro(tmp_path):
     app.settings.ensure_dirs()
     panel = SimulationPanel(app)
     assert panel.multimetro is not None
-    assert panel.multimetro.tabla.columnCount() == 4
+    # ola 34: quinta columna «Precisión» (±(0,5 % + 2 dígitos), §8.10)
+    assert panel.multimetro.tabla.columnCount() == 5

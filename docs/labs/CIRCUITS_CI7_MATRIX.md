@@ -76,11 +76,12 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Generador | Rout = 50 Ω, BW opcional | hecho | olas 15, 19 |
 | Generador | offset, duty, amplitud en Vpp o Vrms declarada | **hecho** (ola 32) | antes el offset era siempre 0 y la amplitud no declaraba convención |
 | Multímetro | V DC/AC, I; resistencia interna que carga; C de entrada | hecho | olas 6, 15, 17 |
-| Multímetro | R, continuidad, diodo, capacidad | **hueco** | — |
-| Multímetro | precisión ±(% lectura + dígitos) | parcial | `realismo.precision` existe; la vista no la enseña |
+| Multímetro | R, continuidad, diodo, capacidad | **hecho** (ola 34) | `lab/multimetro_pasivo.py`, sin alimentar; capacidad serie equivalente a 1 kHz; probador de diodo de 3,3 V/2,7 kΩ |
+| Multímetro | precisión ±(% lectura + dígitos) | **hecho** (ola 34) | columna «Precisión», modelo declarado ±(0,5 % + 2 dígitos) |
 | Osciloscopio | 2 canales, base de tiempos, disparo por flanco y nivel, acoplo DC/AC/GND, sonda ×1/×10, BW, X-Y, medidas, FFT | hecho | olas 1, 15, 17, 19 |
 | Osciloscopio | cursores | **hecho** (ola 29) | — |
-| Osciloscopio | 4 canales; disparo normal/auto/single; promedio; resolución vertical; ruido | **hueco** | — |
+| Osciloscopio | 4 canales; promedio; resolución vertical; ruido | **hecho** (ola 35) | `circuits/adquisicion.py`; la página de ejemplo usa 2 canales |
+| Osciloscopio | disparo auto/single | **hueco** | solo normal (toca `lab/instruments.py`) |
 | Analizador de espectro | ventanas, RBW, Δf = fs/N, fuga | hecho | olas 10, 15 |
 | Trazador | `Id-Vds`, `Ic-Vce`, I-V, rango y límite de potencia | hecho | ola 14 |
 | Fuente DC, SMU, analizador de red, vatímetro, LCR, termómetro, analizador lógico | — | **fuera** | no están en la fila de CI-7 (cierre del 2026-10-20 §4); siguen sin hacer |
@@ -94,11 +95,11 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | T8-9 CSV ida y vuelta | hecho (reverificación) y CSV exportado desde el menú releído (ola 30) |
 | T8-11 tabla equivalente y descripción textual | tabla hecha (ola 16); sin prueba con lector de pantalla real (**no verificable aquí**) |
 
-## 5. Recuento (2026-11-13, tras la ola 33)
+## 5. Recuento (2026-11-13, tras la ola 35)
 
 Recuento automático de las filas de las tablas §1–§4 por la primera palabra de estado que aparece en
-sus columnas 2–3 (incluye las filas marcadas «fuera de la fila», que cuentan por su estado): **35
-hechas, 5 parciales, 11 huecos, 3 fuera, 1 no verificable** (55 filas). Es un recuento de filas, no
+sus columnas 2–3 (incluye las filas marcadas «fuera de la fila», que cuentan por su estado): **38
+hechas, 4 parciales, 10 huecos, 3 fuera, 1 no verificable** (56 filas). Es un recuento de filas, no
 de requisitos ponderados: una fila puede agrupar varios detalles del spec.
 
 **Huecos que impiden cerrar CI-7** (dentro de la fila y de las reglas del §8.9.3):
@@ -108,9 +109,8 @@ de requisitos ponderados: una fila puede agrupar varios detalles del spec.
 3. Cursores con pendiente en dB/déc; anotaciones Mp/Q y líneas de especificación fuera del histograma.
 4. Zoom sincronizado v(t) + espectro.
 5. Enlace traza ↔ esquema (clic en traza resalta el nodo) en todas las gráficas; el fasorial en el editor del proyecto.
-6. Multímetro: R, continuidad, diodo, capacidad; precisión ±(% + dígitos) en la vista.
-7. Osciloscopio: 4 canales, disparo auto/single, promedio, resolución vertical, ruido.
-8. Nyquist: flechas de sentido de ω (parcial); círculos M y MAT (opcionales).
+6. Osciloscopio: disparo auto/single.
+7. Nyquist: flechas de sentido de ω (parcial); círculos M y MAT (opcionales).
 
 **No verificable aquí**: pantalla real (60 fps), lector de pantalla, umbrales del diagnóstico con
 medidas reales, CI de GitHub (los trabajos no llegan a tener runner: `runner_id 0`, sin pasos).
