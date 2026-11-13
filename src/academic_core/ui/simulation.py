@@ -454,7 +454,18 @@ class SimulationPanel(QWidget):
         estimulos = ()
         fuente = next((c.ref for c in circuit.components
                        if c.type.upper() in ("V", "I")), "")
-        if fuente:
+        if fuente and self.generador.es_onda_del_motor():
+            # CI-7 ola 32: la onda del motor va en la fuente de una copia
+            from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+            from academic_core.domain.circuits.lab.generador_ondas import con_onda
+            onda = self.generador.onda()
+            if onda is not None:
+                try:
+                    circuit = con_onda(circuit, fuente, onda)
+                    self._circuito_ultima = circuit
+                except EntradaInvalida as exc:
+                    self.generador.etiqueta.setText(f"no se aplicó la onda: {exc}")
+        elif fuente:
             estimulo = self.generador.estimulo(fuente)
             if estimulo is not None:
                 estimulos = (estimulo,)

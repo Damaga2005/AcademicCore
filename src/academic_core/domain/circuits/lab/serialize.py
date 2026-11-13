@@ -206,7 +206,21 @@ _WAVE_KEYS = {
     "step": frozenset({"v1", "v2", "t0"}),
     "pulse": frozenset({"v1", "v2", "td", "tr", "tf", "width", "period"}),
     "sine": frozenset({"vo", "va", "freq", "td"}),
+    # CI-7 ola 32 (§8.10, generador): ondas del motor certificado que el
+    # generador usa (triangular y diente de sierra como PWL periódico, ruido,
+    # AM, FM, arbitraria por CSV y chirp). Ampliación **aditiva**: los
+    # documentos de los cuatro tipos anteriores se canonizan igual que antes.
+    "pwl": frozenset({"points"}),
+    "noise": frozenset({"vo", "na", "nt", "seed"}),
+    "am": frozenset({"va", "oc", "fm", "fc", "td"}),
+    "sffm": frozenset({"vo", "va", "fc", "mdi", "fs"}),
 }
+#: claves opcionales por tipo (se escriben solo si están)
+_WAVE_OPTIONAL_KEYS = {"pwl": frozenset({"r", "td"}), "sffm": frozenset({"phc", "phs"})}
+#: claves que son magnitudes con unidad
+_WAVE_QTY = ("v1", "v2", "vo", "va", "na")
+#: claves numéricas que pueden ser negativas (no son tiempos)
+_WAVE_LIBRES = frozenset({"oc", "mdi", "phc", "phs"})
 
 
 def _canonical_wave(ref, raw):
@@ -216,17 +230,37 @@ def _canonical_wave(ref, raw):
     if not isinstance(wtype, str) or wtype.lower() not in _WAVE_KEYS:
         _fail(f"{ref}: bad wave type {wtype!r}")
     wtype = wtype.lower()
-    if set(raw) != _WAVE_KEYS[wtype] | {"type"}:
+    opcionales = _WAVE_OPTIONAL_KEYS.get(wtype, frozenset())
+    claves = set(raw) - {"type"}
+    if not _WAVE_KEYS[wtype] <= claves <= _WAVE_KEYS[wtype] | opcionales:
         _fail(f"{ref}: wave {wtype!r} needs exactly keys "
-              f"{sorted(_WAVE_KEYS[wtype] | {'type'})}")
+              f"{sorted(_WAVE_KEYS[wtype] | {'type'})}"
+              + (f" (optional {sorted(opcionales)})" if opcionales else ""))
     out = {"type": wtype}
     for key, val in raw.items():
         if key == "type":
             continue
-        if key in ("v1", "v2", "vo", "va"):
+        if key == "r" and val is None:
+            continue                       # PWL sin repetición: no se escribe
+        if key == "points":
+            if not isinstance(val, (tuple, list)) or not val:
+                _fail(f"{ref}: wave 'points' must be a non-empty sequence")
+            puntos = []
+            for punto in val:
+                if not isinstance(punto, (tuple, list)) or len(punto) != 2 \
+                        or isinstance(punto[0], bool) or not isinstance(punto[0], Decimal) \
+                        or not punto[0].is_finite() or not isinstance(punto[1], Quantity):
+                    _fail(f"{ref}: wave point must be (Decimal time, Quantity)")
+                puntos.append([decimal_string(punto[0]), canonical(punto[1])])
+            out[key] = puntos
+        elif key in _WAVE_QTY:
             if not isinstance(val, Quantity):
                 _fail(f"{ref}: wave {key!r} must be a Quantity")
             out[key] = canonical(val)
+        elif key in _WAVE_LIBRES:
+            if isinstance(val, bool) or not isinstance(val, Decimal) or not val.is_finite():
+                _fail(f"{ref}: wave {key!r} must be finite Decimal")
+            out[key] = decimal_string(val)
         else:
             if isinstance(val, bool) or not isinstance(val, Decimal) \
                     or not val.is_finite():
@@ -710,9 +744,13 @@ def normalize_circuit(circuit):
         for key, val in (comp.parameters or {}).items():
             if key == "wave" and isinstance(val, dict):
                 wave = dict(val)
-                for lkey in ("v1", "v2", "vo", "va"):
+                for lkey in ("v1", "v2", "vo", "va", "na"):
                     if lkey in wave and isinstance(wave[lkey], _Q):
                         wave[lkey] = base_quantity(wave[lkey])
+                if isinstance(wave.get("points"), (tuple, list)):
+                    wave["points"] = tuple(
+                        (t, base_quantity(v) if isinstance(v, _Q) else v)
+                        for t, v in wave["points"])
                 params[key] = wave
             elif isinstance(val, _Q):
                 params[key] = base_quantity(val)
@@ -836,11 +874,17 @@ def _wave_from_doc(ref, node):
     for key, val in node.items():
         if key == "type":
             continue
-        if key in ("v1", "v2", "vo", "va"):
+        if key == "points":
+            if not isinstance(val, list) or not val:
+                _fail(f"{ref}: bad wave points")
+            out[key] = tuple((_decimal_from_doc(t), _quantity_from_doc(q)) for t, q in val)
+        elif key in _WAVE_QTY:
             out[key] = _quantity_from_doc(val)
         else:
             out[key] = _decimal_from_doc(val)
-    if set(out) != _WAVE_KEYS[wtype] | {"type"}:
+    claves = set(out) - {"type"}
+    opcionales = _WAVE_OPTIONAL_KEYS.get(wtype, frozenset())
+    if not _WAVE_KEYS[wtype] <= claves <= _WAVE_KEYS[wtype] | opcionales:
         _fail(f"{ref}: wave {wtype!r} has wrong keys")
     return out
 

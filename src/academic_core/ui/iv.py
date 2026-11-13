@@ -83,7 +83,7 @@ class IvPlot(QWidget):
                        for p in getattr(solucion, "puntos", ()))
         recta = tuple((_dec(i), _dec(v))
                       for i, v in getattr(solucion, "recta", ()))
-        ejes = Ejes(etiqueta_x="i (A)", etiqueta_izq="v (V)")
+        ejes = Ejes(etiqueta_x="i", unidad_x="A", etiqueta_izq="v", unidad_izq="V")
         curvas = []
         if puntos:
             curvas.append(Curva(nombre="característica", puntos=puntos, eje="izq",

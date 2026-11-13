@@ -12,10 +12,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
+    QComboBox, QFormLayout, QLabel, QLineEdit, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from academic_core.ui.plot import COLORES, Curva, Ejes, PlotWidget
+from academic_core.ui.plot import COLORES, Curva, Ejes, Marcador, PlotWidget
 
 
 class SpectrumPlot(QWidget):
@@ -50,9 +50,28 @@ class SpectrumPlot(QWidget):
         self._onda = None
         self.espectro = None
 
+        # CI-7 ola 31 (§8.9.1): escala dB/lineal/densidad, armónicos y THD.
+        from academic_core.domain.circuits.circuits.espectro_escalas import ESCALAS
+        self.escala = QComboBox()
+        self.escala.setAccessibleName("Escala del espectro")
+        for clave, texto in zip(ESCALAS, ("dB", "lineal (pico)", "densidad (/√Hz)")):
+            self.escala.addItem(texto, clave)
+        self.escala.currentIndexChanged.connect(self._repinta)
+        self.fundamental = QLineEdit()
+        self.fundamental.setAccessibleName("Frecuencia fundamental para el THD (Hz)")
+        self.fundamental.setPlaceholderText("f0 en Hz (vacío: sin THD)")
+        self.fundamental.editingFinished.connect(self._repinta)
+        self.etiqueta_thd = QLabel("")
+        self.etiqueta_thd.setWordWrap(True)
+        self.etiqueta_thd.setAccessibleName("THD y armónicos")
+        self.thd = None
+
         forma = QFormLayout()
         forma.setContentsMargins(0, 0, 0, 0)
         forma.addRow("Ventana", self.ventana)
+        forma.addRow("Escala", self.escala)
+        forma.addRow("f0 (THD)", self.fundamental)
+        forma.addRow(self.etiqueta_thd)
 
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
@@ -102,14 +121,21 @@ class SpectrumPlot(QWidget):
                 f"RBW = {float(rbw):.6g} Hz")
         else:
             self.etiqueta_rbw.setText("")
-        puntos = tuple((Decimal(str(f)), Decimal(str(db)))
-                       for f, db in getattr(espectro, "puntos", ()))
-        ejes = Ejes(etiqueta_x="f (Hz)", etiqueta_izq="dB", x_log=True)
+        from academic_core.domain.circuits.circuits.espectro_escalas import (
+            puntos_en_escala, unidad_de,
+        )
+        escala = self.escala.currentData() or "dB"
+        puntos = puntos_en_escala(espectro, escala)
+        if escala != "dB":
+            # el eje log no admite ceros (un bin exactamente nulo)
+            puntos = tuple(p for p in puntos if p[1] > 0)
+        ejes = Ejes(etiqueta_x="f (Hz)", etiqueta_izq=unidad_de(escala, "V"), x_log=True,
+                    y_log=escala != "dB")
         curvas = ()
         if puntos:
             curvas = (Curva(nombre="espectro", puntos=puntos, eje="izq",
                             estilo="continua", color=COLORES[0]),)
-        self.grafica.fijar(ejes, curvas)
+        self.grafica.fijar(ejes, curvas, (), self._marcas_thd(escala, rbw))
         detalle = getattr(espectro, "detalle", "")
         fs = getattr(espectro, "fs", None)
         texto = f"muestreo: {fs} Hz" if fs else ""
@@ -120,6 +146,44 @@ class SpectrumPlot(QWidget):
             texto = f"{texto} · {convencion}".strip(" ·")
         self.etiqueta.setText(texto)
         self.pestanas.setTabText(1, "Datos")
+
+    def _repinta(self, *_args) -> None:
+        if self.espectro is not None:
+            self.fijar(self.espectro)
+
+    def _marcas_thd(self, escala: str, rbw) -> tuple:
+        """THD por el dominio (``simulacion.thd``) y sus armónicos marcados."""
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.espectro_escalas import (
+            marcas_armonicos,
+        )
+        from academic_core.domain.circuits.circuits.simulacion import thd
+        self.thd = None
+        texto_f0 = self.fundamental.text().strip().replace(",", ".")
+        if not texto_f0:
+            self.etiqueta_thd.setText("THD: pon f0 para calcularlo")
+            return ()
+        if self._onda is None:
+            self.etiqueta_thd.setText("THD: hace falta la onda (no solo el espectro)")
+            return ()
+        try:
+            f0 = Decimal(texto_f0)
+            if not f0.is_finite() or f0 <= 0:
+                raise EntradaInvalida("f0 tiene que ser positiva")
+            res = thd(*self._onda, f0)
+            marcas = marcas_armonicos(res, f0, escala, rbw=rbw)
+        except (EntradaInvalida, ArithmeticError) as exc:
+            self.etiqueta_thd.setText(f"THD no disponible: {exc}")
+            return ()
+        self.thd = res
+        aviso = ""
+        if escala == "densidad":
+            aviso = (" · en densidad, la altura de un tono depende del RBW: "
+                     "solo el ruido se lee bien en /√Hz")
+        self.etiqueta_thd.setText(
+            f"THD = {res['thd'] * 100:.4g} % ({res['thd_db']:.4g} dB) · "
+            f"armónicos contados: {res['contados']} ({res['convencion']}){aviso}")
+        return tuple(Marcador(x, y, e) for x, y, e in marcas if escala == "dB" or y > 0)
 
     def sin_espectro(self, motivo: str) -> None:
         """No hay espectro: la gráfica queda vacía y se dice por qué."""
