@@ -122,3 +122,8 @@ def test_la_direccion_en_datos_es_paralela_a_la_cuerda_aunque_los_ejes_difieran(
                 assert float(f.ux) == pytest.approx(float(f.dx) / 1000.0 / n, abs=1e-9)
                 assert float(f.uy) == pytest.approx(float(f.dy) / ry / n, abs=1e-9)
                 break
+
+
+def test_linea_vertical_no_divide_por_cero():
+    fl = flechas([(D(5), D(0)), (D(5), D(4))], 1)[0]
+    assert fl.ux == 0 and fl.uy == 1 and fl.dx == 0 and fl.dy > 0

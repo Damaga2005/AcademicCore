@@ -47,6 +47,7 @@ def test_mp_de_un_escalon_de_2o_orden(w):
     assert float(w.mp.y_final) == pytest.approx(2.5, abs=1e-4)
     assert any(m.etiqueta.startswith("Mp 37") or m.etiqueta.startswith("Mp 3") for m in w.grafica.marcadores)
     assert "Mp = " in w.etiqueta_carriles.text() and "%" in w.etiqueta_carriles.text()
+    assert f"Mp = {float(w.mp.mp_pct):.4g} %" in w.etiqueta_carriles.text()
     w.sobreimpulso.setChecked(False)
     assert w.mp is None and not any(m.etiqueta.startswith("Mp") for m in w.grafica.marcadores)
     assert w.etiqueta_carriles.text() == ""

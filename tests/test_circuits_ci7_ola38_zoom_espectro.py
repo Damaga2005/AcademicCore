@@ -157,3 +157,17 @@ def test_thd_usa_el_mismo_tramo(esp):
     assert esp.thd is not None and esp.thd["thd"] > D("0.3")
     esp.fijar_vista((0, 0.0493))                # 127 muestras = 9,92 ciclos: no se puede, y lo dice
     assert esp.thd is None and "ciclos" in esp.etiqueta_thd.text()
+
+
+def test_justo_el_minimo_de_muestras_basta():
+    ts = tuple(D(k) for k in range(8))
+    t, v, motivo = recorta(ts, ts, 0, 7)            # exactamente 8 = el mínimo
+    assert t is not None and len(t) == 8 and motivo == ""
+
+
+def test_desmarcar_seguir_el_zoom_devuelve_el_espectro_completo(esp):
+    esp.fijar_vista((0, 0.0497))
+    assert _y_en(esp.grafica.curvas[0], 600) < -30
+    esp.sigue_zoom.setChecked(False)               # mismo tramo guardado, pero ya no se sigue
+    assert _y_en(esp.grafica.curvas[0], 600) > -20
+    assert esp.etiqueta_tramo.text() == ""

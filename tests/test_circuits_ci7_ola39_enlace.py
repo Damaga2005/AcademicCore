@@ -276,3 +276,21 @@ def test_clic_en_el_bode_marca_la_red_de_su_sonda(qtbot, tmp_path):
     # una simulación nueva limpia la marca
     panel._on_result(panel._execute("TRANSIENT", "t_stop=0.005 s", None, (None, False)))
     assert panel.esquema_red.red_resaltada is None
+
+
+def test_arrastrar_sobre_una_curva_horizontal_no_es_clic(qtbot):
+    w = PlotWidget()
+    qtbot.addWidget(w)
+    w.resize(640, 360)
+    w.fijar(Ejes(), (Curva("h", tuple((D(k), D(1)) for k in range(11))),
+                     Curva("v", ((D(0), D(0)), (D(10), D(2))))))
+    tr = w.trazo()
+    t = tr.tramos[0][0]
+    p = QPoint(round((t[2][0] + t[3][0]) / 2), round(t[2][1]))
+    emitidas = []
+    w.curva_elegida.connect(lambda i, n: emitidas.append(n))
+    QTest.mousePress(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, p)
+    QTest.mouseMove(w, p + QPoint(40, 0))
+    QTest.mouseMove(w, p)                          # vuelve al punto de partida
+    QTest.mouseRelease(w, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, p)
+    assert emitidas == []                          # se movió 80 px: no es un clic

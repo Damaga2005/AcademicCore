@@ -1069,6 +1069,15 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Límites declarados**: pgfplots sin compilar con LaTeX; chirp aproximado por PWL (≤ 1,2·10⁻³·A); el transitorio del laboratorio no fuerza paso en los vértices de una PWL (error en el vértice ≈ 2·10⁻³ V en la triangular de la prueba); capacidad = serie equivalente a 1 kHz.
 - Pruebas: `tests/test_circuits_ci7_ola{29..35}_*.py`; gates `GATE-CIRCUITS-LAB-CI7-29.md` a `-35.md`.
 
+### 2.81l Disparo, carriles, anotaciones, polo-cero y enlace con el esquema (CI-7, olas 36–39, 2026-11-13)
+
+- **Ola 36**: disparo `normal` / `auto` / `single` en el osciloscopio. Auto sin cruce captura libre desde el inicio. En una corrida terminada, `single` y `normal` capturan lo mismo (límite declarado).
+- **Ola 37**: carriles apilados (tiempo enlazado), carril digital derivado de un canal con histéresis, marcadores de evento y lin/log.
+- **Ola 38**: el espectro sigue al zoom de v(t); cursores del Bode con dB/déc y dB/oct; pico de resonancia (Mp, Q), sobreimpulso Mp % y línea de especificación con veredicto (Bode y osciloscopio).
+- **Ola 39**: pestaña «Polos y ceros (arrastrar)» en la página de control; flechas de ω en el Nyquist; un clic en una traza marca su red en el esquema de la página de simulación.
+- **Inventario** tras la ola 39: 45 hechas, 4 parciales, 3 huecos, 3 fuera, 1 no verificable. **CI-7 no se declara cerrada**: parciales en el carril digital independiente, el enlace en el resto de gráficas (y esquema → traza) y las anotaciones en el resto de vistas; sin CI de GitHub; nada visto en pantalla real.
+- Pruebas: `tests/test_circuits_ci7_ola3{6..9}_*.py` (315); gates `GATE-CIRCUITS-LAB-CI7-36.md` a `-39.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

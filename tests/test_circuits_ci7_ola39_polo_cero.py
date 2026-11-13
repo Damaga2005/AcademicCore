@@ -181,3 +181,14 @@ def test_parsea_reales_complejos_y_conjugados():
 def test_parsea_rechaza_lo_que_no_es(malo):
     with pytest.raises(EntradaInvalida):
         parsea(malo)
+
+
+def test_fase_desenvuelta_de_3er_orden_pasa_de_menos_pi():
+    # 1/(s+1)³: fase = −3·atan(ω), llega a −3π/2 (el atan2 «crudo» saltaría de −π a +π)
+    s = SistemaPC(((D(-1), D(0)),) * 3)
+    fr = [D(repr(10 ** (k / 10) / (2 * math.pi))) for k in range(-20, 31)]
+    r = bode(s, fr)
+    for f, fase in zip(fr, r.fase_rad):
+        w = 2 * math.pi * float(f)
+        assert float(fase) == pytest.approx(-3 * math.atan(w), abs=1e-9)
+    assert float(r.fase_rad[-1]) < -math.pi

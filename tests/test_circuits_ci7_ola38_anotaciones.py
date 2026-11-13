@@ -201,3 +201,9 @@ def test_comprueba_falla_cerrado_y_errores():
         comprueba([(D(0), D(0)), (D(1), D(1))], "min", 0, log_x=True)
     with pytest.raises(EntradaInvalida):
         comprueba(pts, "min", "NaN")
+
+
+def test_tramo_fuera_de_la_traza_por_menos_de_una_unidad_falla_cerrado():
+    pts = [(D(1), D(0)), (D(10), D(5))]
+    r = comprueba(pts, "min", -100, D("10.5"), D("10.8"))     # a > b tras recortar, por 0,5
+    assert r.cumple is False and r.peor_x is None and r.avisos
