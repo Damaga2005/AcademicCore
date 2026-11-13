@@ -667,7 +667,11 @@ def test_la_pagina_simula_el_multimetro_y_el_generador_reales(tmp_path, qtbot):
     qtbot.addWidget(panel)
     # divisor de demostración 1 kΩ/1 kΩ, 5 V: R_th = 500 Ω
     resultado, comparacion = panel._execute("OP", "", None, (None, True))
-    ((clave, ideal, real, desv, _d),) = comparacion
+    filas = {c[0]: c for c in comparacion}
+    # la lectura del multímetro y (ola 17) la medida vdc, con la misma carga
+    assert set(filas) == {"meter", "vdc"}
+    (clave, ideal, real, desv, _d) = filas["meter"]
+    assert _cerca(filas["vdc"][3], Fraction(-500, 500 + 10**7))
     assert _cerca(ideal, Fraction(5, 2))
     assert _cerca(desv, Fraction(-500, 500 + 10**7))
     assert _cerca(real, Fraction(5, 2) * Fraction(10**7, 500 + 10**7))
