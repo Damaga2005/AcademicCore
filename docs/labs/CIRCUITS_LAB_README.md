@@ -1075,7 +1075,7 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Ola 37**: carriles apilados (tiempo enlazado), carril digital derivado de un canal con histéresis, marcadores de evento y lin/log.
 - **Ola 38**: el espectro sigue al zoom de v(t); cursores del Bode con dB/déc y dB/oct; pico de resonancia (Mp, Q), sobreimpulso Mp % y línea de especificación con veredicto (Bode y osciloscopio).
 - **Ola 39**: pestaña «Polos y ceros (arrastrar)» en la página de control; flechas de ω en el Nyquist; un clic en una traza marca su red en el esquema de la página de simulación.
-- **Inventario** tras la ola 39: 45 hechas, 4 parciales, 3 huecos, 3 fuera, 1 no verificable. **CI-7 no se declara cerrada**: parciales en el carril digital independiente, el enlace en el resto de gráficas (y esquema → traza) y las anotaciones en el resto de vistas; sin CI de GitHub; nada visto en pantalla real.
+- **Inventario** tras la ola 39: 45 hechas, 4 parciales, 3 huecos, 3 fuera, 1 no verificable. **CI-7 queda en cierre parcial** (aceptado con los huecos documentados; no es un cierre completo): parciales en el carril digital independiente, el enlace en el resto de gráficas (y esquema → traza) y las anotaciones en el resto de vistas; sin CI de GitHub; nada visto en pantalla real.
 - Pruebas: `tests/test_circuits_ci7_ola3{6..9}_*.py` (315); gates `GATE-CIRCUITS-LAB-CI7-36.md` a `-39.md`.
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)

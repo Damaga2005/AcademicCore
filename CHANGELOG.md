@@ -1,12 +1,12 @@
 # Changelog
 
-## 2026-11-13 - Circuitos CI-7 olas 36–39: disparo, carriles, anotaciones, polo-cero y enlace con el esquema (CI-7 no cerrada)
+## 2026-11-13 - Circuitos CI-7 olas 36–39: disparo, carriles, anotaciones, polo-cero y enlace con el esquema (CI-7 en cierre parcial)
 
 - **Ola 36 (§8.10)**: disparo del osciloscopio `normal` / `auto` / `single` (`TriggerSpec.mode`; auto sin cruce da captura libre, `ScopeData.free_run`). Límite: sobre una corrida terminada `single` y `normal` capturan lo mismo. Si el disparo no captura, el osciloscopio sigue visible y lo dice.
 - **Ola 37 (§8.9.1)**: carriles apilados con el tiempo enlazado, carril digital derivado de un canal (comparador con histéresis, `circuits/carriles.py`), marcadores de evento (cruces, máximo, mínimo) y lin/log del osciloscopio. El carril digital no es una entrada digital independiente.
 - **Ola 38 (§8.9.3)**: el espectro sigue al zoom de v(t) (`circuits/ventana_tiempo.py`); cursores del Bode con pendiente en dB/déc (`circuits/cursores_log.py`); pico de resonancia con Mp y Q, sobreimpulso Mp % y líneas de especificación con veredicto (`circuits/anotaciones.py`, `ui/especificacion.py`) en el Bode y el osciloscopio.
 - **Ola 39 (§8.9.1, §8.9.3)**: polo-cero arrastrable en la página de control (`circuits/polo_cero.py`, `ui/polo_cero.py`; Bode y escalón con el dominio de control); flechas de sentido de ω en el Nyquist (`circuits/flechas.py`); clic en una traza marca su red en el esquema de la página de simulación (`PlotWidget.curva_elegida`, `SchematicView.resalta_red`). Corregido: `PlotWidget.desplazar` no repintaba.
-- Matriz `CIRCUITS_CI7_MATRIX.md`: 45 filas hechas, 4 parciales, 3 huecos (2 opcionales y 1 fuera de la fila), 3 fuera, 1 no verificable (antes 38 / 4 / 10 / 3 / 1). **CI-7 no se declara cerrada**: quedan 3 parciales dentro de la fila (carril digital independiente, enlace en las demás gráficas y anotaciones en las demás vistas), la CI de GitHub no corre (sin runner) y nada se ha visto en pantalla real.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 45 filas hechas, 4 parciales, 3 huecos (2 opcionales y 1 fuera de la fila), 3 fuera, 1 no verificable (antes 38 / 4 / 10 / 3 / 1). **CI-7 queda en cierre parcial** (aceptado con los huecos documentados; no es un cierre completo): quedan 3 parciales dentro de la fila (carril digital independiente, enlace en las demás gráficas y anotaciones en las demás vistas), la CI de GitHub no corre (sin runner) y nada se ha visto en pantalla real.
 - Pruebas `tests/test_circuits_ci7_ola3{6,7,8,9}_*.py` (315); suite completa local sin `slow`, `perf` ni `external`: 19 440 pasan y 2 fallan (corregidos), ver `TEST-SUITE.md`. Gates `GATE-CIRCUITS-LAB-CI7-36.md` a `-39.md`.
 
 ## 2026-11-13 - Circuitos CI-7 olas 34–35: multímetro sin alimentar y adquisición del osciloscopio (CI-7 no cerrada)

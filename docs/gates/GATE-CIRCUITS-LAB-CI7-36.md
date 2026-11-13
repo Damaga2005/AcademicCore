@@ -5,7 +5,7 @@ nivel, **auto/single**») · Matriz `CIRCUITS_CI7_MATRIX.md`, §3 (fila «dispar
 
 ## 1. Veredicto
 
-**Hecho con un límite declarado. CI-7 sigue sin declararse cerrada** (ver la matriz, §5).
+**Hecho con un límite declarado. CI-7 queda en cierre parcial** (ver la matriz, §5).
 
 - `lab/model.py`: `TriggerSpec.mode` (`"normal"` por defecto, `"auto"`, `"single"`; otro valor es
   `LabConfigError`). `ScopeData.free_run` (por defecto `False`).

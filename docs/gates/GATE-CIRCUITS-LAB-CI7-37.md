@@ -5,7 +5,7 @@ analógico y digital, apilado/superpuesto; lineal/log; marcadores de evento») �
 
 ## 1. Veredicto
 
-**Hecho, salvo el carril digital independiente (la fila queda «parcial»). CI-7 sigue sin declararse cerrada.**
+**Hecho, salvo el carril digital independiente (la fila queda «parcial»). CI-7 queda en cierre parcial (ver la matriz, §5).**
 
 - `circuits/carriles.py` (dominio, sin Qt):
   - `digitaliza(puntos, alto, bajo)`: comparador de **dos umbrales** (disparador de Schmitt) sobre la traza. Sube

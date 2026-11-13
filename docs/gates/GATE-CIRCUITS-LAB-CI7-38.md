@@ -6,7 +6,7 @@ Fecha: 2026-11-13 · Rama `claude/dreamy-newton-b26anx` · Spec §8.9.3 («curso
 ## 1. Veredicto
 
 **Hecho en el Bode, el osciloscopio y el espectro; las anotaciones quedan «parciales» (faltan vistas).
-CI-7 sigue sin declararse cerrada.**
+CI-7 queda en cierre parcial (ver la matriz, §5).**
 
 - **Zoom sincronizado v(t) + espectro** (`circuits/ventana_tiempo.py`, `ui/spectrum.py`, `ui/simulation.py`). Los
   dominios son distintos (tiempo/frecuencia), así que el vínculo es «el espectro es el del tramo de tiempo que se

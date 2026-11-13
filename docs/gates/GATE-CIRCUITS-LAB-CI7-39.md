@@ -6,7 +6,7 @@ Matriz `CIRCUITS_CI7_MATRIX.md`, §1 y §2.
 
 ## 1. Veredicto
 
-**Polo-cero y flechas: hechos. Enlace traza → esquema: parcial. CI-7 sigue sin declararse cerrada.**
+**Polo-cero y flechas: hechos. Enlace traza → esquema: parcial. CI-7 queda en cierre parcial (ver la matriz, §5).**
 
 - **Polo-cero arrastrable** (`circuits/polo_cero.py`, `ui/polo_cero.py`, pestaña «Polos y ceros (arrastrar)» de
   la página de control):

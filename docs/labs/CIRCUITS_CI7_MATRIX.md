@@ -125,7 +125,8 @@ trazador solo `Id-Vds`, `Ic-Vce` e I-V).
 de la red), lector de pantalla, umbrales del diagnóstico con medidas reales, CI de GitHub (los trabajos no
 llegan a tener runner: `runner_id 0`, sin pasos).
 
-**Estado: CI-7 no se declara cerrada.** Ya no queda ningún hueco *total* dentro de la fila (los 7 de la
-tabla anterior tienen código y pruebas, con los límites de arriba), pero quedan 3 parciales dentro del
-alcance, no hay CI de GitHub y nada se ha visto en pantalla real. Cerrarla es una decisión que depende de
-si esos tres parciales cuentan dentro del cierre; esta matriz no la toma por sí sola.
+**Estado: CI-7 queda en CIERRE PARCIAL (decisión del responsable, 2026-11-13).** Ya no queda ningún hueco
+*total* dentro de la fila (los 7 de la tabla anterior tienen código y pruebas, con los límites de arriba).
+Se acepta el cierre con los huecos **documentados** en esta sección: los 3 parciales dentro de la fila, los 3
+huecos (2 opcionales, 1 fuera de la fila) y lo «no verificable aquí». **No es un cierre completo**: no hay CI
+de GitHub y nada se ha visto en pantalla real; los parciales siguen abiertos y se reabren si el spec los exige.
