@@ -60,5 +60,10 @@ Mutaciones a mano: **17**, ejecutadas con `-B` y sin `__pycache__` (ver el gate 
 - La base es **una** de las posibles (depende del orden de los componentes). No se ofrece elegir
   un lazo arbitrario fuera de ella.
 - Elementos de más de dos terminales no transformadores (Q, M, J, O, Z): fuera de los lazos.
-- **Enlazar el diagrama con el esquema** (§6.6.5): sin hacer.
+- **Enlazar el diagrama con el esquema** (§6.6.5): hecho después, en la ola 28 (`-28.md`).
 - CI de GitHub: ver el gate 24 (las ejecuciones acaban sin arrancar).
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 24 a 28: **18 959 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf`
+ni `external` (detalle en `docs/testing/TEST-SUITE.md`).

@@ -74,3 +74,8 @@ anteriores **no se han revisado** frente a este riesgo.
 > repetición completa está en `GATE-CIRCUITS-LAB-CI7-25.md`.
 
 > **Nota posterior (2026-11-13):** elegir las iteraciones, la tolerancia, la distribución y la semilla del Monte Carlo de la página se hizo en `GATE-CIRCUITS-LAB-CI7-26.md`.
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 24 a 28: **18 959 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf`
+ni `external` (detalle en `docs/testing/TEST-SUITE.md`).

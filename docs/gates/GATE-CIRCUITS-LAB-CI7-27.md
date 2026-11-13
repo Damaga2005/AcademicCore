@@ -62,3 +62,8 @@ del mock. La tanda final detecta las **12**.
 - CI de GitHub: ver el gate 24.
 
 > **Nota posterior (2026-11-13):** el enlace del diagrama con el esquema (TR-PH-4) y la batería dibujada en el esquema se hicieron en `GATE-CIRCUITS-LAB-CI7-28.md`, dentro de la vista del fasorial (no en el editor de esquemas del proyecto).
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 24 a 28: **18 959 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf`
+ni `external` (detalle en `docs/testing/TEST-SUITE.md`).

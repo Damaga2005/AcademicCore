@@ -56,3 +56,8 @@ sola emisión, porque la otra guarda corta antes.
 
 - El enlace en el editor de esquemas del proyecto.
 - CI de GitHub: ver el gate 24.
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 24 a 28: **18 959 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf`
+ni `external` (detalle en `docs/testing/TEST-SUITE.md`).

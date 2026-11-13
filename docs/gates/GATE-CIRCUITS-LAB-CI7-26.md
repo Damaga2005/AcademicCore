@@ -56,3 +56,8 @@ Se ejecutaron con `-B` y sin `__pycache__` (ver el gate 24).
   proyecto.
 - Tolerancias distintas por componente; correlación entre parámetros.
 - CI de GitHub: ver el gate 24.
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 24 a 28: **18 959 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`, `perf`
+ni `external` (detalle en `docs/testing/TEST-SUITE.md`).
