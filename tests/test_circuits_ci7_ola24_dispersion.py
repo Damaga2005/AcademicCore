@@ -36,7 +36,13 @@ from academic_core.domain.circuits.circuits.dispersion_mc import (
 )
 
 D = Decimal
-mpmath.mp.dps = 50
+
+
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    # otros ficheros cambian mpmath.mp.dps al importarse: aquí se fija en cada prueba
+    with mpmath.workdps(50):
+        yield
 
 
 def _datos(semilla, n=60, pendiente="0.37", ruido=True):

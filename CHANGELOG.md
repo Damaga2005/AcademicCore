@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 25: suma vectorial en cualquier lazo (CI-7 no cerrada)
+
+- **Ola 25 (§8.9.1)**: base de lazos fundamentales en el diagrama fasorial (`fasorial.lazos_fundamentales`, `Diagrama.lazos`). Cada lazo trae sus caídas punta con cola, su cierre y el residuo de KVL. Selector de lazo en la vista. Corregido que el transformador quedaba fuera de fasores y potencias (Tellegen no sumaba 0 con él); ahora entra por devanados. `GATE-CIRCUITS-LAB-CI7-25.md`.
+- Pruebas de las olas 22–24: la precisión de `mpmath` se fija en cada prueba. Otros ficheros cambian `mpmath.mp.dps` al importarse, y el intervalo de Fisher de la ola 24 fallaba según el orden de los ficheros.
+
 ## 2026-11-13 - Circuitos CI-7 ola 24: dispersión de Monte Carlo (CI-7 no cerrada)
 
 - **Ola 24 (§8.9.1)**: dispersión de un Monte Carlo (parámetro muestreado frente a observable) con Pearson r e intervalo de Fisher, recta de mínimos cuadrados y R² (`circuits/dispersion_mc.py`, `ui/dispersion.py`). El Monte Carlo de la página añade las sondas de R1 y R2. La pendiente se declara empírica, no sensibilidad parcial. `GATE-CIRCUITS-LAB-CI7-24.md`.

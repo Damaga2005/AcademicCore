@@ -15,7 +15,7 @@
 > trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`; los detalles de
 > §8.9.1/§8.10 que la reabrieron, hechos el 2026-11-12 en la ola 15, `GATE-CIRCUITS-LAB-CI7-15.md`;
-> olas 16–24 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
+> olas 16–25 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
 > ancho de banda de osciloscopio y generador, Nichols con rejilla M/N, histograma y
 > dispersión de Monte Carlo y diagrama fasorial,
 > sin cierre formal: CI de GitHub no ejecutada y 60 fps solo en la mediana),
@@ -1035,6 +1035,11 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - **Dispersión** (`circuits/dispersion_mc.py`, `ui/dispersion.py`): un parámetro muestreado (R1 o R2) frente a V(n2) en la misma corrida, con Pearson r e intervalo de Fisher, recta de mínimos cuadrados y R². La pendiente es empírica, no la sensibilidad parcial.
 - Pruebas: `tests/test_circuits_ci7_ola24_dispersion.py` (23).
+
+### 2.81g Suma vectorial en cualquier lazo (CI-7, ola 25, 2026-11-13)
+
+- **Lazos fundamentales** en el diagrama fasorial (`fasorial.lazos_fundamentales`): con cualquier topología, cada lazo da sus caídas punta con cola, su cierre y el residuo de KVL. Los transformadores entran por devanados. Selector de lazo en `ui/fasorial.py`.
+- Pruebas: `tests/test_circuits_ci7_ola25_lazos.py` (27).
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 

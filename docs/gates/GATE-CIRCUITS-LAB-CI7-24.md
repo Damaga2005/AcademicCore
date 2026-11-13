@@ -65,3 +65,10 @@ anteriores **no se han revisado** frente a este riesgo.
   pero la página no ofrece un segundo observable.
 - CI de GitHub: las ejecuciones #248–#252 acaban en unos 3 s sin log (404 al pedirlo). Parece un
   problema de la cuenta o de los runners, no comprobado.
+
+> **Nota posterior (2026-11-13):** en la primera batería conjunta (CI-7, laboratorio y arquitectura)
+> fallaron dos pruebas de esta ola, `test_intervalo_de_fisher_contra_mpmath[4]` y `[10]`, que solas
+> pasaban. Otros ficheros cambian `mpmath.mp.dps` al importarse y el oráculo se quedaba con menos
+> cifras. Corregido fijando la precisión en cada prueba (`mpmath.workdps`), también en las olas 22
+> y 23. Esa batería dio 14 fallos en total, pero el resumen se perdió por recortar la salida; la
+> repetición completa está en `GATE-CIRCUITS-LAB-CI7-25.md`.

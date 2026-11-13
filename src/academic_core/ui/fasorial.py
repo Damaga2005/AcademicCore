@@ -4,7 +4,8 @@
 Pestaña «Fasores»: cada tensión como un segmento desde el origen hasta su
 punta (con un marcador nombrado) y las corrientes escaladas por un factor
 que se dice; la suma vectorial (caídas punta con cola) si el circuito es un
-lazo. Pestaña «Potencias»: el triángulo P, Q, S de lo que entregan las
+lazo; con varios lazos (ola 25), la del lazo fundamental que se elija, con
+su cierre y su residuo de KVL. Pestaña «Potencias»: el triángulo P, Q, S de lo que entregan las
 fuentes. Todo lo calcula el dominio (``circuits.fasorial``).
 """
 
@@ -12,7 +13,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from PySide6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox, QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
+)
 
 from academic_core.ui.plot import COLORES, Curva, Ejes, Marcador, PlotWidget
 
@@ -47,16 +50,41 @@ class FasorialPlot(QWidget):
         self.pestanas = QTabWidget()
         self.pestanas.addTab(self.grafica, "Fasores")
         self.pestanas.addTab(self.triangulo, "Potencias")
+        self.lazo = QComboBox()
+        self.lazo.setAccessibleName("Lazo de la suma vectorial")
+        self.lazo.currentIndexChanged.connect(self._repinta)
         self.diagrama = None
         self.factor = Decimal(1)
+        forma = QFormLayout()
+        forma.addRow("Lazo:", self.lazo)
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
+        raiz.addLayout(forma)
         raiz.addWidget(self.etiqueta)
 
+    def _repinta(self, *_args) -> None:
+        if self.diagrama is not None:
+            self._pinta(self.diagrama)
+
+    def lazo_elegido(self):
+        d = self.diagrama
+        i = self.lazo.currentIndex()
+        if d is None or not d.lazos or not 0 <= i < len(d.lazos):
+            return None
+        return d.lazos[i]
+
     def fijar(self, diagrama) -> None:
-        from academic_core.domain.circuits.circuits.fasorial import texto_diagrama
         self.diagrama = diagrama
+        self.lazo.blockSignals(True)
+        self.lazo.clear()
+        self.lazo.addItems([lz.nombre for lz in diagrama.lazos])
+        self.lazo.blockSignals(False)
+        self.lazo.setEnabled(bool(diagrama.lazos))
+        self._pinta(diagrama)
+
+    def _pinta(self, diagrama) -> None:
+        from academic_core.domain.circuits.circuits.fasorial import texto_diagrama
         cero = Decimal(0)
         self.factor = k = factor_corrientes(diagrama)
         curvas, marcas = [], []
@@ -71,7 +99,13 @@ class FasorialPlot(QWidget):
                 curvas.append(Curva(f"I({f.ref})×{k}", ((cero, cero), punta), "izq",
                                     "discontinua", COLORES[1]))
                 marcas.append(Marcador(punta[0], punta[1], f"I{f.ref}"))
-        if diagrama.cadena:
+        lazo = self.lazo_elegido()
+        if lazo is not None:
+            pts = ((cero, cero),) + tuple((re, im) for _r, re, im in lazo.pasos)
+            curvas.append(Curva("suma de caídas", pts, "izq", "punteada", COLORES[2]))
+            curvas.append(Curva("cierre", ((cero, cero), lazo.cierre), "izq", "continua",
+                                COLORES[3]))
+        elif diagrama.cadena:
             pts = ((cero, cero),) + tuple((re, im) for _r, re, im in diagrama.cadena)
             curvas.append(Curva("suma de caídas", pts, "izq", "punteada", COLORES[2]))
         self.grafica.fijar(Ejes(etiqueta_x="Re", etiqueta_izq="Im"), tuple(curvas), (),
@@ -84,6 +118,9 @@ class FasorialPlot(QWidget):
                    Curva("S", ((cero, cero), (p, q)), "izq", "punteada", COLORES[2]))
         self.triangulo.fijar(Ejes(etiqueta_x="P (W)", etiqueta_izq="Q (var)"), tri, ())
         texto = texto_diagrama(diagrama)
+        if lazo is not None:
+            texto += (f"\n{lazo.nombre}: las caídas cierran en el último elemento; "
+                      f"residuo KVL {float(lazo.residuo):.3g} V")
         if diagrama.fasores and k != 1:
             texto += f"\ncorrientes dibujadas ×{k} (escala aparte de las tensiones)"
         self.etiqueta.setText(texto)
