@@ -24,6 +24,8 @@ SCENARIOS = (("ejemplo: divisor de tensión", "divider"), ("ejemplo: escalón RC
              ("ejemplo: filtro RC (AC)", "rc-ac"))
 #: Semilla del Monte Carlo de demostración (repetible, §8.11).
 SEMILLA_MC = 2026
+#: nombre que se enseña de cada visor del Monte Carlo de la página
+NOMBRES_MC = {"mc": "V(n2)"}
 
 SCENARIOS_FOR = {"OP": 0, "DC_SWEEP": 0, "MONTE_CARLO": 0, "TRANSIENT": 1, "AC_POINT": 2, "AC_SWEEP": 2}
 
@@ -86,6 +88,13 @@ class SimulationPanel(QWidget):
         self.detail.setPlainText("t_stop=0.01 s")
         self.detail_label = QLabel("Parámetros (TRANSIENT)")
         setup.addRow(self.detail_label, self.detail)
+        # CI-7 ola 26: lo que se elige del Monte Carlo (solo con MONTE_CARLO)
+        from academic_core.ui.mc_config import MCConfigPanel
+        self.mc = MCConfigPanel()
+        self.mc_label = QLabel("Monte Carlo")
+        setup.addRow(self.mc_label, self.mc)
+        self.mc.setVisible(False)
+        self.mc_label.setVisible(False)
         self.kit.setup.body.addLayout(setup)
         self.analysis.currentTextChanged.connect(self._sync_analysis)
 
@@ -135,6 +144,11 @@ class SimulationPanel(QWidget):
         self.histograma = HistogramaPlot()
         self.histograma.setVisible(False)
         self.kit.experiment.body.addWidget(self.histograma)
+        # -- CI-7 ola 24: la dispersión del Monte Carlo (§8.9.1) -------------------
+        from academic_core.ui.dispersion import DispersionPlot
+        self.dispersion = DispersionPlot()
+        self.dispersion.setVisible(False)
+        self.kit.experiment.body.addWidget(self.dispersion)
         # -- CI-7 ola 21: el diagrama de Nichols (§8.9.1) -------------------------
         from academic_core.ui.nichols import NicholsPlot
         self.nichols = NicholsPlot()
@@ -231,16 +245,28 @@ class SimulationPanel(QWidget):
         transient = kind == "TRANSIENT"
         self.detail.setVisible(transient)
         self.detail_label.setVisible(transient)
+        self.mc.setVisible(kind == "MONTE_CARLO")
+        self.mc_label.setVisible(kind == "MONTE_CARLO")
 
     def _run(self) -> None:
         kind = self.analysis.currentText()
+        mc = None
+        if kind == "MONTE_CARLO":
+            from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+            try:
+                mc = self.mc.config()
+            except EntradaInvalida as exc:       # no se corre: se dice en el panel
+                self.mc.aviso.setText(str(exc))
+                self.output.setPlainText(f"Monte Carlo no válido: {exc}")
+                self._set_state(UiState.ERROR, "CONFIGURACIÓN NO VÁLIDA")
+                return
         self._set_state(UiState.RUNNING, "EJECUTANDO…")
         circuit = self._chosen_circuit()  # read on the UI thread
         mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
         realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
                     self.scope.sonda_real(), self.generador.bw())
         worker = ServiceWorker(self._execute, kind,
-                               self.detail.toPlainText(), mine, realismo)
+                               self.detail.toPlainText(), mine, realismo, mc)
         worker.signals.finished.connect(self._on_result)
         worker.signals.failed.connect(self._on_error)
         self.pool.start(worker)
@@ -289,7 +315,7 @@ class SimulationPanel(QWidget):
                                                  real.run.measurements, cargas))
         return real, comparacion
 
-    def _execute(self, kind: str, params_text: str, mine=None, realismo=None):
+    def _execute(self, kind: str, params_text: str, mine=None, realismo=None, mc=None):
         import uuid
         from decimal import Decimal as _D
         if mine is not None:  # a circuit from the student's project
@@ -313,6 +339,7 @@ class SimulationPanel(QWidget):
             InstrumentSpec,
             MeasurementKind,
             MeasurementSpec,
+            ParameterProbe,
             ScopeChannel,
             VoltageProbe,
         )
@@ -366,28 +393,40 @@ class SimulationPanel(QWidget):
                                  parse_quantity("10 kHz")),
                     input_source="V1", output_p="out", output_n="0")
         elif kind == "MONTE_CARLO":
-            # CI-7 ola 22: divisor con R1 y R2 uniformes al ±5 %, 200 iteraciones
+            # CI-7 ola 22: divisor con R1 y R2 inciertas; ola 26: iteraciones,
+            # tolerancia, distribución y semilla las elige el panel (por defecto,
+            # 200 iteraciones, ±5 % uniforme y semilla 2026)
+            from academic_core.domain.circuits.circuits.mc_config import (
+                ConfigMC,
+                distribuciones,
+            )
             from academic_core.domain.circuits.mna.analysis import (
                 MCConfig,
                 ObservableSpec,
-                ParamAddress,
-                UniformDist,
             )
+            cfg = mc or ConfigMC()
             circuit = self.svc.demo_divider()
-            probes = (("vout", VoltageProbe("n2", "0")),)
+            # ola 24: R1 y R2 muestreados, para la dispersión frente a V(n2)
+            probes = (("vout", VoltageProbe("n2", "0")),
+                      ("r1", ParameterProbe("R1", "value")),
+                      ("r2", ParameterProbe("R2", "value")))
             measurements = ()
             instruments = (("mc", InstrumentSpec(
-                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),)
-            dists = tuple((ParamAddress(r, "value"), UniformDist(_D(950), _D(1050)))
-                          for r in ("R1", "R2"))
+                InstrumentKind.SWEEP_VIEWER.value, probe="vout")),
+                ("mc_R1", InstrumentSpec(InstrumentKind.SWEEP_VIEWER.value, probe="r1")),
+                ("mc_R2", InstrumentSpec(InstrumentKind.SWEEP_VIEWER.value, probe="r2")))
+            nominales = tuple((c.ref, c.value.value * c.value.unit.factor)
+                              for c in circuit.components if c.ref in ("R1", "R2"))
+            dists = distribuciones(nominales, cfg)
             analysis = AnalysisSpec(kind=AnalysisKind.MONTE_CARLO.value, mc=MCConfig(
-                200, dists, None, (ObservableSpec("node_voltage", "n2"),), "dc-op"))
+                cfg.iteraciones, dists, None, (ObservableSpec("node_voltage", "n2"),),
+                "dc-op"))
             self._circuito_ultima = circuit
             # sin estímulo del generador: el Monte Carlo es sobre el OP
             return self._corre_real(realismo, session_id, circuit, analysis,
                                     probes=probes, instruments=instruments,
                                     measurements=measurements, verify=False,
-                                    seed=SEMILLA_MC)
+                                    seed=cfg.semilla)
         else:  # DC_SWEEP
             from academic_core.domain.circuits.mna.analysis import (
                 GridSpec,
@@ -524,7 +563,7 @@ class SimulationPanel(QWidget):
         for lectura in getattr(result.run, "readings", ()) or ():
             f = getattr(getattr(lectura, "data", None), "frequency_hz", None)
             if f is not None and circuito is not None:
-                self.fasorial.fijar(diagrama_fasorial(circuito, f"{f} Hz"))
+                self.fasorial.fijar(diagrama_fasorial(circuito, f"{f} Hz"), circuito)
                 self.fasorial.setVisible(True)
                 return
         self.fasorial.setVisible(False)
@@ -532,20 +571,33 @@ class SimulationPanel(QWidget):
     def _pintar_barrido(self, result) -> None:
         """Si la corrida trae la curva del barrido, se pinta (CI-7 §17.5)."""
         from academic_core.domain.circuits.lab.model import SweepData
+        mc = []                                   # (clave, SweepData) de Monte Carlo
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
             if isinstance(datos, SweepData):
                 if "plan_digest" in dict(datos.extra or ()):   # un Monte Carlo
-                    self.histograma.fijar(datos)
-                    self.histograma.setVisible(True)
-                    self.barrido.setVisible(False)
-                    return
+                    mc.append((lectura.key, datos))
+                    continue
                 self.barrido.fijar(datos)
                 self.barrido.setVisible(True)
                 self.histograma.setVisible(False)
+                self.dispersion.setVisible(False)
                 return
+        if mc:
+            # el histograma, del primero (el observable); la dispersión, de él
+            # frente a los demás de la misma corrida (los parámetros muestreados)
+            clave, principal = mc[0]
+            self.histograma.fijar(principal)
+            self.histograma.setVisible(True)
+            self.barrido.setVisible(False)
+            otros = {k.removeprefix("mc_"): d for k, d in mc[1:]}
+            if otros:
+                self.dispersion.fijar(principal, otros, NOMBRES_MC.get(clave, clave))
+            self.dispersion.setVisible(bool(otros))
+            return
         self.barrido.setVisible(False)
         self.histograma.setVisible(False)
+        self.dispersion.setVisible(False)
 
     def _pintar_bode(self, result) -> None:
         """Si la corrida trae la respuesta en frecuencia, se pinta (CI-7 §17.5).

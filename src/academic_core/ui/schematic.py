@@ -361,6 +361,7 @@ class SchematicView(QWidget):
         self.style = get_style(None)               # IEC by default (D5)
         self.voltages: dict[str, str] = {}         # net -> "2.5 V", shown after a run
         self.read_only = False                     # the transform view draws but does not edit
+        self.seleccionable = False                 # CI-7 ola 28: solo lectura, pero el clic elige
         self.highlights: dict[str, str] = {}       # ref -> changed|new|removed (transform view)
         self.ghosts: list = []                     # [(ctype, pos, ref, reason)] drawn faint (L6)
         self.anotaciones: list = []                # anotaciones del usuario (L12, §6.3)
@@ -1501,6 +1502,11 @@ class SchematicView(QWidget):
             self._minimap_drag = True
             return
         if self.read_only:
+            # CI-7 ola 28: una vista de solo lectura puede dejar elegir un
+            # elemento (el diagrama fasorial enlazado, TR-PH-4); no edita nada
+            if (self.seleccionable and self.circuit is not None
+                    and e.button() == Qt.MouseButton.LeftButton):
+                self.selected = self._component_at(pt)
             return
         if self.circuit is None:
             return

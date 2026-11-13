@@ -29,7 +29,13 @@ from academic_core.domain.circuits.circuits.fasorial import (
 from academic_core.domain.circuits.units import parse_quantity as q
 
 D = Decimal
-mpmath.mp.dps = 60
+
+
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    # otros ficheros cambian mpmath.mp.dps al importarse: aquí se fija en cada prueba
+    with mpmath.workdps(60):
+        yield
 
 
 def _rlc(c_al_reves=False, vs="2 V"):

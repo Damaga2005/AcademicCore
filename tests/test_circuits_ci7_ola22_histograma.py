@@ -37,7 +37,13 @@ from academic_core.domain.circuits.circuits.histograma_mc import (
 )
 
 D = Decimal
-mpmath.mp.dps = 50
+
+
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    # otros ficheros cambian mpmath.mp.dps al importarse: aquí se fija en cada prueba
+    with mpmath.workdps(50):
+        yield
 
 
 def _datos(semilla, n=137):

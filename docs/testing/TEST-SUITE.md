@@ -106,6 +106,13 @@ Nada más se salta, silencia o excluye.
 | Perf (presupuesto temporal) | 3 | 5 | perf | sí |
 | External/misc (Stirling, reproducibilidad) | 2 | 7 | external+repro | parcial |
 
+**Actualización 2026-11-13, tras las olas 24–28 de CI-7 (local, no CI):** 663 ficheros `tests/test_*.py`. Suite completa sin `slow`, `perf` ni `external`, en 4 grupos en paralelo y con el mismo comando: **18 959 pasan, 0 fallos**, 148 saltadas, 1 xfail (4536 + 5390 + 4941 + 4092; de 33 a 64 min por grupo).
+- Las dos pruebas añadidas después a la ola 27 se corrieron aparte: 27 de 27 pasan.
+- Dos intentos anteriores se perdieron por reinicios del contenedor.
+- Antes, una batería parcial (CI-7, laboratorio y arquitectura) dio fallos de orden en las olas 21 y 24 (precisión global de `mpmath`, ya corregida). Otra murió con una violación de segmento en `tests/test_mathlab_ui.py::test_exportar_grafica_a_png`, de otro laboratorio y no tocado: en esta suite completa pasa, así que parece intermitente.
+
+No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI de GitHub, cuyas ejecuciones acaban sin arrancar (ver `GATE-CIRCUITS-LAB-CI7-24.md`).
+
 **Actualización 2026-11-13, tras las olas 22–23 de CI-7 (local, no CI):** 658 ficheros `tests/test_*.py`. Suite completa sin `slow`, `perf` ni `external`, en 4 grupos en paralelo y con el mismo comando: **18 852 pasan, 0 fallos**, 148 saltadas, 1 xfail (4373 + 4719 + 5413 + 4347; de 41 a 66 min por grupo). La documentación se editó después; los ficheros que la leen se repitieron aparte. No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI de GitHub.
 
 **Actualización 2026-11-13, tras las olas 19–21 de CI-7 (local, no CI):** 656 ficheros `tests/test_*.py`. Suite completa sin `slow`, `perf` ni `external`, en 4 grupos en paralelo y con el mismo comando: **18 810 pasan, 0 fallos**, 148 saltadas, 1 xfail (5549 + 4018 + 4224 + 5019; de 40 a 59 min por grupo). La documentación se editó mientras corría, así que después se repitieron los 13 ficheros que leen `CIRCUITS_LAB*`, `CHANGELOG`, los gates y este documento: 875 pasan. No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI de GitHub.

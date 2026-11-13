@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 28: diagrama fasorial enlazado al esquema (CI-7 no cerrada)
+
+- **Ola 28 (§6.6.5 TR-PH-4)**: pestaña «Esquema» en el fasorial. Elegir una rama en el esquema resalta sus fasores, y elegirla en «Rama» la marca en el esquema. Tras la corrección del factor de potencia, el esquema enseña la batería como nueva. `SchematicView.seleccionable` permite elegir sin editar en una vista de solo lectura. `GATE-CIRCUITS-LAB-CI7-28.md`.
+
+## 2026-11-13 - Circuitos CI-7 ola 27: corrección del factor de potencia (CI-7 no cerrada)
+
+- **Ola 27 (§6.6.5 TR-PH-5)**: batería de condensadores que lleva el cos φ al objetivo (`fasorial.correccion_fp`). Se comprueba con el motor sobre una copia del circuito; sin esa confirmación sale «SIN VERIFICAR». Va en la pestaña «Potencias» del fasorial, con la S corregida. El esquema todavía no dibuja la batería. `GATE-CIRCUITS-LAB-CI7-27.md`.
+- Pruebas de CI-7 aisladas de `mpmath.mp.dps`: la ola 21 fija su precisión y `reapertura` y `trazador` la restauran (en una batería conjunta fallaron 5 contornos M de la ola 21).
+
+## 2026-11-13 - Circuitos CI-7 ola 26: Monte Carlo configurable en la página (CI-7 no cerrada)
+
+- **Ola 26 (§8.9.1)**: panel de Monte Carlo con iteraciones, tolerancia, distribución (uniforme, o normal con t = 3σ) y semilla (`circuits/mc_config.py`, `ui/mc_config.py`). Con una configuración no válida, la página no corre y lo dice. `GATE-CIRCUITS-LAB-CI7-26.md`.
+
+## 2026-11-13 - Circuitos CI-7 ola 25: suma vectorial en cualquier lazo (CI-7 no cerrada)
+
+- **Ola 25 (§8.9.1)**: base de lazos fundamentales en el diagrama fasorial (`fasorial.lazos_fundamentales`, `Diagrama.lazos`). Cada lazo trae sus caídas punta con cola, su cierre y el residuo de KVL. Selector de lazo en la vista. Corregido que el transformador quedaba fuera de fasores y potencias (Tellegen no sumaba 0 con él); ahora entra por devanados. `GATE-CIRCUITS-LAB-CI7-25.md`.
+- Pruebas de las olas 22–24: la precisión de `mpmath` se fija en cada prueba. Otros ficheros cambian `mpmath.mp.dps` al importarse, y el intervalo de Fisher de la ola 24 fallaba según el orden de los ficheros.
+
+## 2026-11-13 - Circuitos CI-7 ola 24: dispersión de Monte Carlo (CI-7 no cerrada)
+
+- **Ola 24 (§8.9.1)**: dispersión de un Monte Carlo (parámetro muestreado frente a observable) con Pearson r e intervalo de Fisher, recta de mínimos cuadrados y R² (`circuits/dispersion_mc.py`, `ui/dispersion.py`). El Monte Carlo de la página añade las sondas de R1 y R2. La pendiente se declara empírica, no sensibilidad parcial. `GATE-CIRCUITS-LAB-CI7-24.md`.
+
 ## 2026-11-13 - Circuitos CI-7 olas 22–23: histograma de Monte Carlo y diagrama fasorial (CI-7 no cerrada)
 
 - **Ola 22 (§8.9.1)**: histograma del Monte Carlo con normal ajustada, percentiles tipo 7, límites de especificación y rendimiento con intervalo de Wilson (`circuits/histograma_mc.py`, `ui/histograma.py`). Análisis `MONTE_CARLO` en la página con semilla fija; el servicio acepta `seed`. `GATE-CIRCUITS-LAB-CI7-22.md`.
