@@ -106,6 +106,8 @@ Nada más se salta, silencia o excluye.
 | Perf (presupuesto temporal) | 3 | 5 | perf | sí |
 | External/misc (Stirling, reproducibilidad) | 2 | 7 | external+repro | parcial |
 
+**Actualización 2026-11-13, tras las olas 22–23 de CI-7 (local, no CI):** 658 ficheros `tests/test_*.py`. Suite completa sin `slow`, `perf` ni `external`, en 4 grupos en paralelo y con el mismo comando: **18 852 pasan, 0 fallos**, 148 saltadas, 1 xfail (4373 + 4719 + 5413 + 4347; de 41 a 66 min por grupo). La documentación se editó después; los ficheros que la leen se repitieron aparte. No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI de GitHub.
+
 **Actualización 2026-11-13, tras las olas 19–21 de CI-7 (local, no CI):** 656 ficheros `tests/test_*.py`. Suite completa sin `slow`, `perf` ni `external`, en 4 grupos en paralelo y con el mismo comando: **18 810 pasan, 0 fallos**, 148 saltadas, 1 xfail (5549 + 4018 + 4224 + 5019; de 40 a 59 min por grupo). La documentación se editó mientras corría, así que después se repitieron los 13 ficheros que leen `CIRCUITS_LAB*`, `CHANGELOG`, los gates y este documento: 875 pasan. No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI de GitHub.
 
 **Actualización 2026-11-13 (local, no CI):** 653 ficheros `tests/test_*.py`. Suite completa sin `slow`, `perf` ni `external`, en 4 grupos en paralelo (`pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"`), después de las olas 16–18 de CI-7 y de corregir la prueba de la página de la ola 15: **18 759 pasan, 0 fallos**, 148 saltadas, 1 xfail (4816 + 5418 + 3984 + 4541; de 38 a 53 min por grupo). No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI de GitHub.

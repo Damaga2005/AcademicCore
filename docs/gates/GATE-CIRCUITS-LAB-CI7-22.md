@@ -48,3 +48,8 @@ Primer fallo de prueba: era mío (comparaba con `D(31)/61` a 28 cifras).
 - Diagrama de **dispersión** de dos observables del Monte Carlo.
 - Elegir en la vista las distribuciones y el número de iteraciones (la página usa un ejemplo fijo).
 - CI de GitHub, no ejecutada.
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 22 y 23: **18 852 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`,
+`perf` ni `external` (detalle en `docs/testing/TEST-SUITE.md`).

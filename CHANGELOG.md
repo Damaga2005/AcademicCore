@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 olas 22–23: histograma de Monte Carlo y diagrama fasorial (CI-7 no cerrada)
+
+- **Ola 22 (§8.9.1)**: histograma del Monte Carlo con normal ajustada, percentiles tipo 7, límites de especificación y rendimiento con intervalo de Wilson (`circuits/histograma_mc.py`, `ui/histograma.py`). Análisis `MONTE_CARLO` en la página con semilla fija; el servicio acepta `seed`. `GATE-CIRCUITS-LAB-CI7-22.md`.
+- **Ola 23 (§8.9.1)**: diagrama fasorial desde el motor AC, con triángulo de potencias, Tellegen y suma de caídas en un solo lazo (`circuits/fasorial.py`, `ui/fasorial.py`). Corregido que la rama del proyecto de la página no guardaba su circuito. `GATE-CIRCUITS-LAB-CI7-23.md`.
+
 ## 2026-11-13 - Circuitos CI-7 olas 19–21: ancho de banda, medidas en todas las vistas y Nichols (CI-7 no cerrada)
 
 - **Ola 19 (§8.10)**: ancho de banda finito del osciloscopio (un polo aplicado a la traza, exacto entre muestras; `circuits/ancho_banda.py`) y del generador (RC interno + búfer E, resuelto por el motor; `realismo.con_ancho_banda`). Combos en las dos vistas. `GATE-CIRCUITS-LAB-CI7-19.md`.

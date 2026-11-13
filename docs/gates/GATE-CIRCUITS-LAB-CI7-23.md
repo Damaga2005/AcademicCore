@@ -50,3 +50,8 @@ Mutaciones a mano: **11**, de las que **8** se detectaron a la primera.
 - **Enlazar el diagrama con el esquema** (§6.6.5): sin hacer.
 - Suma vectorial en circuitos de más de un lazo (habría que elegir el lazo).
 - CI de GitHub, no ejecutada.
+
+## Suite completa (2026-11-13, local, no CI)
+
+Después de las olas 22 y 23: **18 852 pasan, 0 fallos**, 148 saltadas, 1 xfail, sin `slow`,
+`perf` ni `external` (detalle en `docs/testing/TEST-SUITE.md`).
