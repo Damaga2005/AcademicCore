@@ -18,7 +18,10 @@
 > olas 16–28 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
 > ancho de banda de osciloscopio y generador, Nichols con rejilla M/N, histograma y
 > dispersión de Monte Carlo y diagrama fasorial,
-> sin cierre formal: CI de GitHub no ejecutada y 60 fps solo en la mediana),
+> sin cierre formal: CI de GitHub no ejecutada; olas 29–35 el 2026-11-13: primer inventario completo de §8.9.1/§8.9.3/§8.10
+> en `CIRCUITS_CI7_MATRIX.md` (38 hechas, 4 parciales, 10 huecos, 3 fuera), cursores A/B, exportación desde la interfaz,
+> espectro dB/lineal/V/√Hz con THD, zoom vertical y por rectángulo, generador completo, prefijos SI y rótulos,
+> multímetro sin alimentar y adquisición del osciloscopio; 60 fps en régimen medidos sin pantalla),
 > CI-9 olas 1–36 hechas, con las once sub-olas (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
 > control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
 > realimentación negativa, estabilidad del lazo, diseño de la compensación, filtros activos
@@ -1000,6 +1003,7 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **La carta de Smith en Y**, además de la de Z, con el criterio certificado de `rf.smith.y_to_gamma`.
 - **El generador de señales**, sobre el generador ya certificado (`lab.stimulus.function_generator`): senoide, pulso, cuadrada y continua.
 - **CI-7 queda cerrada**: el §17.5 revisado ítem por ítem en `GATE-CIRCUITS-LAB-CI7-CIERRE.md`. Solo queda fuera los **parámetros S** (motor de CI-10.2).
+  *(Nota del 2026-11-13: ese cierre solo cotejó la lista del §17.5. CI-7 se reabrió el 2026-10-31 y sigue abierta; ver §2.81k y `CIRCUITS_CI7_MATRIX.md`.)*
 - Pruebas: `tests/test_circuits_ci7_instrumentos.py` (10).
 
 ### 2.81b Lo que reabrió CI-7 (CI-7, ola 15, 2026-11-12)
@@ -1055,6 +1059,15 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - **Pestaña «Esquema»** del fasorial (`ui/fasorial.py`): elegir una rama en el esquema resalta sus fasores, y viceversa con «Rama». La batería de la corrección se ve como nueva. `SchematicView.seleccionable` deja elegir sin editar.
 - Pruebas: `tests/test_circuits_ci7_ola28_esquema_enlazado.py` (6).
+
+### 2.81k Inventario de CI-7 y sus huecos más visibles (CI-7, olas 29–35, 2026-11-13)
+
+- **Inventario** `docs/labs/CIRCUITS_CI7_MATRIX.md`: cada detalle del §8.9.1, cada regla del §8.9.3 y cada instrumento del §8.10 de la fila, contra el código. Tras la ola 35: 38 filas hechas, 4 parciales, 10 huecos, 3 fuera.
+- **Defectos previos encontrados y corregidos**: no había forma de exportar desde la interfaz; los rótulos de los ejes no se pintaban; con zoom, lo que salía de la vista se pintaba aplastado contra el borde; la cuadrada fallaba con un ciclo de trabajo distinto de 0,5.
+- **Hecho**: cursores A/B con pico y cruce (29); menú de exportación con PDF, pgfplots y portapapeles (30); espectro dB/lineal/V/√Hz con THD, zoom vertical y por rectángulo, recorte exacto y envolvente por columnas (31); generador con triangular, diente de sierra, ruido, AM, FM, CSV y chirp, offset y convención de amplitud (32); prefijos SI (33); multímetro con R, continuidad, diodo y capacidad sin alimentar, y precisión (34); osciloscopio con resolución vertical, ruido y promedio, y 4 canales (35).
+- **No hecho**: disparo auto/single; carriles apilados y marcadores de evento; arrastrar polos; enlace traza↔esquema en todas las gráficas (y el fasorial en el editor del proyecto); pendiente en dB/déc; zoom sincronizado v(t)+espectro; flechas de ω en Nyquist. **No verificable aquí**: pantalla real, lector de pantalla, umbrales con medidas reales, CI de GitHub (sin runner).
+- **Límites declarados**: pgfplots sin compilar con LaTeX; chirp aproximado por PWL (≤ 1,2·10⁻³·A); el transitorio del laboratorio no fuerza paso en los vértices de una PWL (error en el vértice ≈ 2·10⁻³ V en la triangular de la prueba); capacidad = serie equivalente a 1 kHz.
+- Pruebas: `tests/test_circuits_ci7_ola{29..35}_*.py`; gates `GATE-CIRCUITS-LAB-CI7-29.md` a `-35.md`.
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 

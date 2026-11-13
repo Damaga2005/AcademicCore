@@ -18,7 +18,10 @@ Este módulo es el núcleo:
 * el **widget** (:class:`PlotWidget`) ✓ — pinta, hace zoom/pan y cambia la
   escala ✓;
 * la **tabla de datos** (:meth:`PlotWidget.tabla_datos`) ✓ y la exportación a
-  **CSV/PNG/SVG** ✓ (§17.5 y §17.7 ✓).
+  **CSV/PNG/SVG** ✓ (§17.5 y §17.7 ✓), y desde la ola 29 de CI-7 también a
+  **PDF** y **pgfplots** (LaTeX) y al **portapapeles** (§8.9.3), con un **menú
+  contextual** que las ofrece (antes no había forma de exportar desde la
+  interfaz: los métodos existían y nadie los llamaba).
 
 Accesibilidad (§17.7 ✓): el color **nunca** es la única señal ✓ — cada curva
 tiene un **estilo** (continua, discontinua, punteada, puntos ✓) y un **nombre**
@@ -35,10 +38,10 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from decimal import Decimal
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPoint, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QLabel, QTableView,
+    QAbstractItemView, QHeaderView, QLabel, QMenu, QTableView,
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -98,6 +101,16 @@ class Ejes:
     x_max: Decimal | None = None
     y_min: Decimal | None = None
     y_max: Decimal | None = None
+    # CI-7 ola 31: rango propio del eje derecho; sin él, el derecho usa
+    # y_min/y_max como antes (comportamiento previo intacto).
+    y_der_min: Decimal | None = None
+    y_der_max: Decimal | None = None
+    # CI-7 ola 33 (§8.9.3): la unidad de cada eje. Con unidad, las marcas
+    # llevan un prefijo SI por eje (ms, mV, kHz) y el rótulo es
+    # «etiqueta (prefijo+unidad)»; sin ella, las marcas salen como antes.
+    unidad_x: str = ""
+    unidad_izq: str = ""
+    unidad_der: str = ""
 
 
 @dataclass(frozen=True)
@@ -136,6 +149,14 @@ class Trazo:
     cursores: tuple = ()        # ((x_pix, etiqueta), ...)
     marcadores: tuple = ()      # ((x_pix, y_pix, etiqueta), ...)
     vacio: bool = True
+    # CI-7 ola 31: por curva, las polilíneas **recortadas** al área (sin
+    # aplastar contra el borde lo que queda fuera). Es lo que se pinta;
+    # ``trazos`` se conserva tal cual (acotado) por compatibilidad.
+    tramos: tuple = ()
+    # CI-7 ola 33: los rótulos de los ejes tal como se pintan
+    rotulo_x: str = ""
+    rotulo_izq: str = ""
+    rotulo_der: str = ""
 
 
 @dataclass(frozen=True)
@@ -177,6 +198,118 @@ class _Escala:
             t = float((valor - self.minimo) / span)
             t = min(1.0, max(0.0, t))
         return self.inicio + t * (self.fin - self.inicio)
+
+
+def _pix_libre(escala: _Escala, valor: float):
+    """Píxel **sin acotar** (``None`` si no existe: ≤ 0 en escala log)."""
+    if escala.log:
+        lo = float(escala.minimo) if escala.minimo > 0 else 1e-12
+        hi = float(escala.maximo) if escala.maximo > 0 else lo * 10
+        if valor <= 0 or hi <= lo:
+            return None
+        t = (math.log10(valor) - math.log10(lo)) / (math.log10(hi) - math.log10(lo))
+    else:
+        lo, hi = float(escala.minimo), float(escala.maximo)
+        if hi == lo:
+            return escala.inicio
+        t = (valor - lo) / (hi - lo)
+    return escala.inicio + t * (escala.fin - escala.inicio)
+
+
+def _recorta_segmento(xa, ya, xb, yb, rect):
+    """Liang–Barsky: el trozo del segmento dentro de ``rect`` o ``None``."""
+    x0, y0, x1, y1 = rect
+    dx, dy = xb - xa, yb - ya
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, xa - x0), (dx, x1 - xa), (-dy, ya - y0), (dy, y1 - ya)):
+        if p == 0:
+            if q < 0:
+                return None
+            continue
+        r = q / p
+        if p < 0:
+            if r > t1:
+                return None
+            t0 = max(t0, r)
+        else:
+            if r < t0:
+                return None
+            t1 = min(t1, r)
+    return (xa + t0 * dx, ya + t0 * dy, xa + t1 * dx, ya + t1 * dy, t0 > 0, t1 < 1)
+
+
+def recorta_polilinea(puntos, rect) -> tuple:
+    """Parte una polilínea (píxeles; ``None`` corta) en los trozos que caen en
+    ``rect``. Un punto fuera no se aplasta contra el borde: el trazo se corta
+    donde sale y sigue donde vuelve a entrar."""
+    trozos, actual = [], []
+    previo = None
+    rx0, ry0, rx1, ry1 = rect
+    for punto in puntos:
+        if punto is None or punto[0] is None or punto[1] is None:
+            if len(actual) > 1:
+                trozos.append(tuple(actual))
+            actual, previo = [], None
+            continue
+        if previo is None:
+            previo = punto
+            if rx0 <= punto[0] <= rx1 and ry0 <= punto[1] <= ry1:
+                actual = [punto]
+            continue
+        if actual and rx0 <= punto[0] <= rx1 and ry0 <= punto[1] <= ry1:
+            # los dos extremos dentro (el caso corriente): sin recortar
+            actual.append(punto)
+            previo = punto
+            continue
+        corte = _recorta_segmento(previo[0], previo[1], punto[0], punto[1], rect)
+        previo = punto
+        if corte is None:
+            if len(actual) > 1:
+                trozos.append(tuple(actual))
+            actual = []
+            continue
+        ax, ay, bx, by, entra, sale = corte
+        if entra or not actual:
+            if len(actual) > 1:
+                trozos.append(tuple(actual))
+            actual = [(ax, ay)]
+        actual.append((bx, by))
+        if sale:
+            trozos.append(tuple(actual))
+            actual = []
+    if len(actual) > 1:
+        trozos.append(tuple(actual))
+    elif len(actual) == 1 and not trozos and len(puntos) == 1:
+        trozos.append(tuple(actual))        # un único punto dentro
+    return tuple(trozos)
+
+
+def columnas_de_polilinea(trozo) -> dict:
+    """``{columna: (y_min, y_max)}`` que cubre una polilínea en píxeles.
+
+    Para pintar una curva diezmada como **envolvente por columnas** (un
+    rectángulo de 1 px por columna): con una senoide densa a vista completa la
+    polilínea son miles de tramos verticales largos y Qt tarda ≈ 20 ms en
+    rasterizarlos; los rectángulos, ≈ 2 ms, con los mismos píxeles salvo el
+    redondeo de los extremos (medido: 1,3 % de píxeles distintos)."""
+    cols: dict = {}
+    for (xa, ya), (xb, yb) in zip(trozo, trozo[1:]):
+        if xb < xa:
+            xa, ya, xb, yb = xb, yb, xa, ya
+        ca, cb = math.floor(xa), math.floor(xb)
+        if ca == cb:
+            tramos = ((ca, ya, yb),)
+        else:
+            pendiente = (yb - ya) / (xb - xa)
+            tramos = []
+            for c in range(ca, cb + 1):
+                u0, u1 = max(xa, c), min(xb, c + 1)
+                tramos.append((c, ya + pendiente * (u0 - xa), ya + pendiente * (u1 - xa)))
+        for c, y0, y1 in tramos:
+            lo, hi = (y0, y1) if y0 <= y1 else (y1, y0)
+            previo = cols.get(c)
+            cols[c] = (lo, hi) if previo is None else (min(previo[0], lo), max(previo[1], hi))
+    return cols
 
 
 def _transformacion_float(escala: _Escala):
@@ -229,8 +362,12 @@ def _escala_y(puntos, minimo, maximo, log, inicio, fin) -> _Escala:
     return _Escala(lo, hi, inicio, fin, log)
 
 
-def _marcas(escala: _Escala, cantidad: int = 5) -> tuple:
-    """Las marcas de un eje (posición en píxel y etiqueta ✓)."""
+def _marcas(escala: _Escala, cantidad: int = 5, factor=None) -> tuple:
+    """Las marcas de un eje (posición en píxel y etiqueta ✓).
+
+    Con ``factor`` (prefijo SI del eje, ola 33) el valor se escribe dividido
+    por él; en escala log se conserva la escritura ``1eN``."""
+    from academic_core.domain.circuits.circuits.prefijos_si import marca
     if cantidad < 2:
         cantidad = 2
     salida = []
@@ -238,8 +375,22 @@ def _marcas(escala: _Escala, cantidad: int = 5) -> tuple:
         t = Decimal(i) / Decimal(cantidad - 1)
         valor = escala.minimo + (escala.maximo - escala.minimo) * t
         pix = escala.inicio + float(t) * (escala.fin - escala.inicio)
-        salida.append((pix, _etiqueta(valor, escala.log)))
+        texto = (marca(valor, factor) if factor is not None and not escala.log
+                 else _etiqueta(valor, escala.log))
+        salida.append((pix, texto))
     return tuple(salida)
+
+
+def _rotulo_y_factor(escala: _Escala, etiqueta: str, unidad: str) -> tuple:
+    """``(rótulo, factor)`` de un eje: sin unidad, la etiqueta tal cual y sin
+    factor (comportamiento previo); en log, la unidad sin prefijo."""
+    from academic_core.domain.circuits.circuits.prefijos_si import escala_eje, rotulo
+    if not unidad:
+        return etiqueta, None
+    if escala.log:
+        return rotulo(etiqueta, unidad), None
+    factor, sufijo = escala_eje(escala.minimo, escala.maximo, unidad)
+    return rotulo(etiqueta, sufijo), factor
 
 
 def _etiqueta(valor: Decimal, log: bool) -> str:
@@ -272,7 +423,10 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
     x_lo, x_hi = _extremos([p for p in todos], ejes.x_min, ejes.x_max)
     escala_x = _Escala(x_lo, x_hi, x0, x1, ejes.x_log)
     escala_izq = _escala_y(puntos_izq, ejes.y_min, ejes.y_max, ejes.y_log, y1, y0)
-    escala_der = _escala_y(puntos_der, ejes.y_min, ejes.y_max, ejes.y_der_log, y1, y0)
+    escala_der = _escala_y(puntos_der,
+                           ejes.y_min if ejes.y_der_min is None else ejes.y_der_min,
+                           ejes.y_max if ejes.y_der_max is None else ejes.y_der_max,
+                           ejes.y_der_log, y1, y0)
 
     trazos = []
     for indice, curva in enumerate(curvas):
@@ -283,6 +437,27 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
             continue
         trazos.append(tuple((escala_x.a_pix(_dec(px)), escala.a_pix(_dec(py)))
                             for px, py in curva.puntos))
+    tramos = []
+    tx = _transformacion_float(escala_x)
+    for indice, curva in enumerate(curvas):
+        escala = escala_izq if curva.eje == "izq" else escala_der
+        ty = _transformacion_float(escala)
+        if tx is not None and ty is not None:
+            ax, bx = tx
+            ay, by = ty
+            libres = [(ax + bx * float(px), ay + by * float(py)) for px, py in curva.puntos]
+        else:
+            libres = [(_pix_libre(escala_x, float(px)), _pix_libre(escala, float(py)))
+                      for px, py in curva.puntos]
+        if curva.estilo == "puntos":
+            tramos.append(tuple((p,) for p in libres
+                                if p[0] is not None and p[1] is not None
+                                and x0 <= p[0] <= x1 and y0 <= p[1] <= y1))
+        else:
+            tramos.append(recorta_polilinea(libres, (x0, y0, x1, y1)))
+    rot_x, f_x = _rotulo_y_factor(escala_x, ejes.etiqueta_x, ejes.unidad_x)
+    rot_i, f_i = _rotulo_y_factor(escala_izq, ejes.etiqueta_izq, ejes.unidad_izq)
+    rot_d, f_d = _rotulo_y_factor(escala_der, ejes.etiqueta_der, ejes.unidad_der)
     marcas_cursores = tuple((escala_x.a_pix(_dec(c.x)), c.etiqueta) for c in cursores)
     puntos_marcados = tuple((escala_x.a_pix(_dec(m.x)), escala_izq.a_pix(_dec(m.y)),
                              m.etiqueta) for m in marcadores)
@@ -292,12 +467,16 @@ def layout_plot(ejes: Ejes, curvas: tuple, cursores: tuple = (),
         eje_izq=(escala_izq.minimo, escala_izq.maximo),
         eje_der=(escala_der.minimo, escala_der.maximo),
         trazos=tuple(trazos),
-        marcas_x=_marcas(escala_x),
-        marcas_izq=_marcas(escala_izq),
-        marcas_der=_marcas(escala_der),
+        marcas_x=_marcas(escala_x, factor=f_x),
+        marcas_izq=_marcas(escala_izq, factor=f_i),
+        marcas_der=_marcas(escala_der, factor=f_d) if puntos_der else _marcas(escala_der),
         cursores=marcas_cursores,
         marcadores=puntos_marcados,
         vacio=False,
+        tramos=tuple(tramos),
+        rotulo_x=rot_x,
+        rotulo_izq=rot_i,
+        rotulo_der=rot_d if puntos_der else "",
     )
 
 
@@ -448,6 +627,25 @@ def rango_visible(base_lo: float, base_hi: float, zoom: float,
     return lo, hi
 
 
+def zoom_para(base_lo: float, base_hi: float, lo: float, hi: float,
+              log: bool = False) -> tuple:
+    """El ``(zoom, desplazamiento)`` con el que :func:`rango_visible` da
+    ``(lo, hi)`` desde la base: la inversa, para el zoom por rectángulo."""
+    if log:
+        if min(base_lo, base_hi, lo, hi) <= 0:
+            raise ValueError("escala log: los extremos tienen que ser positivos")
+        base_lo, base_hi = math.log10(base_lo), math.log10(base_hi)
+        lo, hi = math.log10(lo), math.log10(hi)
+    if hi < lo:
+        lo, hi = hi, lo
+    ancho_base, ancho = base_hi - base_lo, hi - lo
+    if ancho_base <= 0 or ancho <= 0:
+        raise ValueError("tramo vacío")
+    zoom = ancho_base / ancho
+    desplazamiento = ((lo + hi) / 2 - (base_lo + base_hi) / 2) / ancho_base
+    return zoom, desplazamiento
+
+
 class PlotWidget(QWidget):
     """El widget del núcleo de gráficas: pinta, hace zoom/pan y cambia la escala."""
 
@@ -459,6 +657,11 @@ class PlotWidget(QWidget):
         self.marcadores: tuple = ()
         self.zoom = 1.0
         self.desplazamiento = 0.0
+        # CI-7 ola 31 (§8.9.3): zoom vertical y por rectángulo
+        self.zoom_y = 1.0
+        self.desplazamiento_y = 0.0
+        self._rectangulo = None        # ((x0, y0), (x1, y1)) mientras se arrastra
+        self._cache_base_y = None
         self._piramides: dict = {}     # índice de curva -> PiramideMinMax
         self._base_x: tuple | None = None
         self._arrastre = None
@@ -487,6 +690,7 @@ class PlotWidget(QWidget):
         self.curvas = tuple(curvas)
         self.cursores = tuple(cursores)
         self.marcadores = tuple(marcadores)
+        self._cache_base_y = None
         self._prepara_diezmado()
         self._actualiza_lectura()
         self.update()
@@ -530,25 +734,125 @@ class PlotWidget(QWidget):
         """El arrastre de ``dx`` píxeles desplaza la gráfica lo mismo."""
         ancho = max(1.0, float(self.width() - 72))
         self.desplazamiento -= dx / ancho / self.zoom
+
+    def rueda_y(self, delta: int) -> None:
+        """Zoom vertical (Ctrl + rueda, Ctrl + «+»/«−»), acotado como el horizontal."""
+        factor = 1.2 if delta > 0 else (1 / 1.2)
+        self.zoom_y = min(1e6, max(0.05, self.zoom_y * factor))
+        self.update()
+
+    def desplazar_y(self, dy: float) -> None:
+        """Desplaza la vista ``dy`` píxeles hacia arriba (↑) o abajo (↓)."""
+        alto = max(1.0, float(self.height() - 100))
+        self.desplazamiento_y += dy / alto / self.zoom_y
+        self.update()
+
+    def _base_y(self, ejes) -> tuple:
+        """Los rangos de los dos ejes verticales sin zoom vertical.
+
+        No dependen del zoom horizontal (la escala y usa todas las muestras),
+        así que se calculan una vez por ``fijar`` y por límites de los ejes:
+        con 10⁶ puntos rehacerlos en cada fotograma costaría segundos."""
+        clave = (ejes.y_min, ejes.y_max, ejes.y_der_min, ejes.y_der_max,
+                 ejes.y_log, ejes.y_der_log)
+        if self._cache_base_y is not None and self._cache_base_y[0] == clave:
+            return self._cache_base_y[1]
+        rangos = []
+        for lado, lo_fijo, hi_fijo, log in (
+                ("izq", ejes.y_min, ejes.y_max, ejes.y_log),
+                ("der", ejes.y_min if ejes.y_der_min is None else ejes.y_der_min,
+                 ejes.y_max if ejes.y_der_max is None else ejes.y_der_max, ejes.y_der_log)):
+            ys = []
+            for indice, curva in enumerate(self.curvas):
+                if curva.eje != lado:
+                    continue
+                piramide = self._piramides.get(indice)
+                ys.extend(piramide.ys if piramide is not None
+                          else (float(y) for _x, y in curva.puntos))
+            if not ys:
+                rangos.append(())
+                continue
+            if log:
+                ys = [y for y in ys if y > 0] or [1.0, 10.0]
+            lo = float(lo_fijo) if lo_fijo is not None else min(ys)
+            hi = float(hi_fijo) if hi_fijo is not None else max(ys)
+            if hi <= lo:
+                hi = lo + 1
+            rangos.append((lo, hi))
+        self._cache_base_y = (clave, tuple(rangos))
+        return self._cache_base_y[1]
+
+    def zoom_rectangulo(self, px0: float, py0: float, px1: float, py1: float) -> bool:
+        """Encuadra el rectángulo de píxeles dado (Mayús + arrastre).
+
+        Devuelve ``False`` y no cambia nada si el rectángulo es menor de 4 px
+        por lado o cae fuera del área de dibujo."""
+        trazo = self.trazo()
+        if trazo.vacio or abs(px1 - px0) < 4 or abs(py1 - py0) < 4:
+            return False
+        x0, y0, x1, y1 = trazo.rect
+        px0, px1 = sorted((max(x0, min(x1, px0)), max(x0, min(x1, px1))))
+        py0, py1 = sorted((max(y0, min(y1, py0)), max(y0, min(y1, py1))))
+        if px1 - px0 < 4 or py1 - py0 < 4:
+            return False
+
+        def a_dato(pix, ini, fin, lo, hi, log):
+            t = (pix - ini) / (fin - ini)
+            lo, hi = float(lo), float(hi)
+            if log and lo > 0 and hi > 0:
+                return 10 ** (math.log10(lo) + t * (math.log10(hi) - math.log10(lo)))
+            return lo + t * (hi - lo)
+
+        xs = [a_dato(p, x0, x1, *trazo.eje_x, self.ejes.x_log) for p in (px0, px1)]
+        # en y, el píxel crece hacia abajo: y1 es el mínimo
+        fy = [a_dato(p, y1, y0, *trazo.eje_izq, self.ejes.y_log) for p in (py1, py0)]
+        lo_x, hi_x = self._base_x_vista()
+        try:
+            zoom, desp = zoom_para(lo_x, hi_x, xs[0], xs[1], self.ejes.x_log)
+            b_izq, _b_der = self._base_y(self._ejes_con_x())
+            zoom_y, desp_y = zoom_para(float(b_izq[0]), float(b_izq[1]), fy[0], fy[1],
+                                       self.ejes.y_log)
+        except ValueError:
+            return False
+        self.zoom, self.desplazamiento = min(1e6, zoom), desp
+        self.zoom_y, self.desplazamiento_y = min(1e6, zoom_y), desp_y
+        self.update()
+        return True
         self.update()
 
     def wheelEvent(self, event) -> None:  # noqa: N802 — Qt override
-        self.rueda(event.angleDelta().y())
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.rueda_y(event.angleDelta().y())
+        else:
+            self.rueda(event.angleDelta().y())
         event.accept()
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 — Qt override
         if event.button() == Qt.MouseButton.LeftButton:
-            self._arrastre = event.position().x()
+            if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                p = event.position()
+                self._rectangulo = ((p.x(), p.y()), (p.x(), p.y()))
+            else:
+                self._arrastre = event.position().x()
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 — Qt override
-        if self._arrastre is not None:
+        if self._rectangulo is not None:
+            p = event.position()
+            self._rectangulo = (self._rectangulo[0], (p.x(), p.y()))
+            self.update()
+        elif self._arrastre is not None:
             x = event.position().x()
             self.desplazar(x - self._arrastre)
             self._arrastre = x
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802 — Qt override
+        if self._rectangulo is not None:
+            (ax, ay), (bx, by) = self._rectangulo
+            self._rectangulo = None
+            if not self.zoom_rectangulo(ax, ay, bx, by):
+                self.update()
         self._arrastre = None
         super().mouseReleaseEvent(event)
 
@@ -557,9 +861,19 @@ class PlotWidget(QWidget):
         super().mouseDoubleClickEvent(event)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 — Qt override
-        """Teclado (§17.7): + y − hacen zoom, flechas desplazan, 0 reinicia."""
+        """Teclado (§17.7): + y − hacen zoom, flechas desplazan, 0 reinicia;
+        con Ctrl, + y − hacen el zoom vertical, y ↑/↓ desplazan en vertical."""
         tecla = event.key()
-        if tecla in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+        control = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        if control and tecla in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.rueda_y(1)
+        elif control and tecla == Qt.Key.Key_Minus:
+            self.rueda_y(-1)
+        elif tecla == Qt.Key.Key_Up:
+            self.desplazar_y(40)
+        elif tecla == Qt.Key.Key_Down:
+            self.desplazar_y(-40)
+        elif tecla in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
             self.rueda(1)
         elif tecla == Qt.Key.Key_Minus:
             self.rueda(-1)
@@ -576,13 +890,13 @@ class PlotWidget(QWidget):
         """Vuelve al encuadre inicial ✓."""
         self.zoom = 1.0
         self.desplazamiento = 0.0
+        self.zoom_y = 1.0
+        self.desplazamiento_y = 0.0
         self.update()
 
     # -- pintado -------------------------------------------------------------
-    def vista_x(self):
-        """El tramo de abscisas visible ``(lo, hi)`` en float, o ``None``."""
-        if self._base_x is None:
-            return None
+    def _base_x_vista(self) -> tuple:
+        """El tramo de abscisas sin zoom (con los límites fijados en los ejes)."""
         lo, hi = self._base_x
         if self.ejes.x_min is not None:
             lo = float(self.ejes.x_min)
@@ -590,6 +904,13 @@ class PlotWidget(QWidget):
             hi = float(self.ejes.x_max)
         if hi <= lo:
             hi = lo + 1
+        return lo, hi
+
+    def vista_x(self):
+        """El tramo de abscisas visible ``(lo, hi)`` en float, o ``None``."""
+        if self._base_x is None:
+            return None
+        lo, hi = self._base_x_vista()
         if self.zoom == 1.0 and self.desplazamiento == 0.0:
             return lo, hi
         return rango_visible(lo, hi, self.zoom, self.desplazamiento,
@@ -614,14 +935,36 @@ class PlotWidget(QWidget):
                                 curva.eje, curva.estilo, curva.color))
         return tuple(salida)
 
-    def trazo(self) -> Trazo:
-        """La geometría actual (la misma que se pinta), con zoom, pan y diezmado."""
-        ancho, alto = max(1, self.width()), max(1, self.height())
+    def _ejes_con_x(self):
         ejes = self.ejes
         if (self.zoom != 1.0 or self.desplazamiento != 0.0) and self._base_x:
             lo, hi = self.vista_x()
             from dataclasses import replace as _replace
             ejes = _replace(ejes, x_min=Decimal(repr(lo)), x_max=Decimal(repr(hi)))
+        return ejes
+
+    def _ejes_vista(self):
+        """Los ejes con el zoom horizontal y el vertical aplicados."""
+        ejes = self._ejes_con_x()
+        if (self.zoom_y == 1.0 and self.desplazamiento_y == 0.0) or not self.curvas:
+            return ejes
+        from dataclasses import replace as _replace
+        b_izq, b_der = self._base_y(ejes)
+        cambios = {}
+        for clave_lo, clave_hi, base, log in (("y_min", "y_max", b_izq, ejes.y_log),
+                                              ("y_der_min", "y_der_max", b_der,
+                                               ejes.y_der_log)):
+            if not base:
+                continue
+            lo, hi = rango_visible(float(base[0]), float(base[1]), self.zoom_y,
+                                   self.desplazamiento_y, log)
+            cambios[clave_lo], cambios[clave_hi] = Decimal(repr(lo)), Decimal(repr(hi))
+        return _replace(ejes, **cambios)
+
+    def trazo(self) -> Trazo:
+        """La geometría actual (la misma que se pinta), con zoom, pan y diezmado."""
+        ancho, alto = max(1, self.width()), max(1, self.height())
+        ejes = self._ejes_vista()
         return layout_plot(ejes, self.curvas_visibles(max(1, ancho - 72)),
                            self.cursores, self.marcadores, ancho, alto,
                            rapidas=frozenset(self._piramides))
@@ -648,10 +991,25 @@ class PlotWidget(QWidget):
             pintor.drawText(QPointF(x0 - 6, pix + 4), etiqueta)
         for pix, etiqueta in trazo.marcas_der:
             pintor.drawText(QPointF(x1 + 6, pix + 4), etiqueta)
-        # las curvas, con su estilo (el color no es la unica senal ✓)
+        # los rótulos de los ejes (§8.9.3: «magnitud (unidad)»; antes no se pintaban)
+        if trazo.rotulo_x:
+            pintor.drawText(QPointF((x0 + x1) / 2 - 4 * len(trazo.rotulo_x), y1 + 34),
+                            trazo.rotulo_x)
+        for texto, x_txt, angulo in ((trazo.rotulo_izq, 14.0, -90.0),
+                                     (trazo.rotulo_der, float(self.width()) - 6, 90.0)):
+            if texto:
+                pintor.save()
+                pintor.translate(x_txt, (y0 + y1) / 2)
+                pintor.rotate(angulo)
+                pintor.drawText(QPointF(-4 * len(texto), 0), texto)
+                pintor.restore()
+        # las curvas, con su estilo (el color no es la unica senal ✓),
+        # recortadas al área de dibujo (con zoom se salían a los márgenes)
+        pintor.save()
+        pintor.setClipRect(QRectF(x0, y0, x1 - x0, y1 - y0))
         for indice, curva in enumerate(self.curvas):
-            puntos = trazo.trazos[indice] if indice < len(trazo.trazos) else ()
-            if not puntos:
+            trozos = trazo.tramos[indice] if indice < len(trazo.tramos) else ()
+            if not trozos:
                 continue
             color = color_de(curva.color or COLORES[indice % len(COLORES)])
             pincel = QPen(color, 2)
@@ -661,9 +1019,24 @@ class PlotWidget(QWidget):
                 pincel.setStyle(Qt.PenStyle.DotLine)
             pintor.setPen(pincel)
             if curva.estilo == "puntos":
-                for px, py in puntos:
+                for (px, py), in trozos:
                     pintor.drawEllipse(QPointF(px, py), 2.5, 2.5)
-            else:
+                continue
+            if indice in self._piramides and curva.estilo == "continua":
+                # curva diezmada continua: envolvente por columnas (§8.9.3)
+                rectangulos = []
+                for puntos in trozos:
+                    for c, (lo, hi) in columnas_de_polilinea(puntos).items():
+                        a, b = math.floor(lo), math.floor(hi)
+                        rectangulos.append(QRect(c, a, 1, b - a + 1))
+                pintor.save()
+                pintor.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+                pintor.setPen(Qt.PenStyle.NoPen)
+                pintor.setBrush(color)
+                pintor.drawRects(rectangulos)
+                pintor.restore()
+                continue
+            for puntos in trozos:
                 poligono = QPolygonF([QPointF(px, py) for px, py in puntos])
                 if indice in self._piramides:
                     # curva diezmada (§8.9.3): miles de tramos casi verticales;
@@ -676,6 +1049,12 @@ class PlotWidget(QWidget):
                     pintor.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                 else:
                     pintor.drawPolyline(poligono)
+        pintor.restore()
+        # el rectángulo del zoom mientras se arrastra (Mayús + arrastre)
+        if self._rectangulo is not None:
+            (ax, ay), (bx, by) = self._rectangulo
+            pintor.setPen(QPen(color_de("secondary"), 1, Qt.PenStyle.DashLine))
+            pintor.drawRect(QRectF(min(ax, bx), min(ay, by), abs(bx - ax), abs(by - ay)))
         # los cursores
         pintor.setPen(QPen(color_de("warning_ink"), 1, Qt.PenStyle.DashLine))
         for pix, etiqueta in trazo.cursores:
@@ -775,6 +1154,156 @@ class PlotWidget(QWidget):
         self.render(pintor, QPoint(0, 0))
         pintor.end()
         return bytes(buffer.data())
+
+    def a_pdf(self) -> bytes:
+        """La gráfica en PDF vectorial (§8.9.3), una página del tamaño del widget."""
+        from PySide6.QtCore import QBuffer, QMarginsF, QSizeF
+        from PySide6.QtGui import QPageLayout, QPageSize, QPdfWriter
+        buffer = QBuffer()
+        buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+        escritor = QPdfWriter(buffer)
+        escritor.setResolution(96)
+        ancho, alto = max(self.width(), 1), max(self.height(), 1)
+        escritor.setPageLayout(QPageLayout(
+            QPageSize(QSizeF(ancho * 72 / 96, alto * 72 / 96), QPageSize.Unit.Point),
+            QPageLayout.Orientation.Portrait, QMarginsF(0, 0, 0, 0)))
+        escritor.setTitle(self.accessibleName() or "Gráfica")
+        pintor = QPainter(escritor)
+        self.render(pintor, QPoint(0, 0))
+        pintor.end()
+        return bytes(buffer.data())
+
+    def a_pgfplots(self) -> str:
+        """La gráfica como figura pgfplots de LaTeX, con los datos exactos."""
+        return a_pgfplots(self.ejes, self.curvas)
+
+    def copiar_al_portapapeles(self) -> None:
+        """Copia la imagen y, como texto, el CSV de las series (§8.9.3)."""
+        from PySide6.QtCore import QMimeData
+        from PySide6.QtWidgets import QApplication
+        datos = QMimeData()
+        datos.setImageData(self.grab().toImage())
+        datos.setText(self.a_csv())
+        QApplication.clipboard().setMimeData(datos)
+
+    #: extensión → (método, binario)
+    FORMATOS = {".csv": ("a_csv", False), ".png": ("a_png", True),
+                ".svg": ("a_svg", True), ".pdf": ("a_pdf", True),
+                ".tex": ("a_pgfplots", False)}
+
+    def exportar(self, ruta) -> None:
+        """Escribe la gráfica en ``ruta``; el formato sale de la extensión."""
+        from pathlib import Path
+        ruta = Path(ruta)
+        formato = self.FORMATOS.get(ruta.suffix.lower())
+        if formato is None:
+            raise ValueError(f"formato «{ruta.suffix}» no admitido: usa "
+                             + ", ".join(self.FORMATOS))
+        metodo, binario = formato
+        contenido = getattr(self, metodo)()
+        if binario:
+            ruta.write_bytes(contenido)
+        else:
+            ruta.write_text(contenido + "\n", encoding="utf-8")
+
+    def menu_exportar(self) -> QMenu:
+        """El menú contextual de exportación (clic derecho en la gráfica)."""
+        menu = QMenu(self)
+        menu.setAccessibleName("Exportar la gráfica")
+        for texto, extension in (("Exportar CSV…", ".csv"), ("Exportar PNG…", ".png"),
+                                 ("Exportar SVG…", ".svg"), ("Exportar PDF…", ".pdf"),
+                                 ("Exportar pgfplots (LaTeX)…", ".tex")):
+            accion = menu.addAction(texto)
+            accion.setData(extension)
+            accion.triggered.connect(lambda _=False, e=extension: self._pide_ruta(e))
+        menu.addSeparator()
+        copiar = menu.addAction("Copiar al portapapeles")
+        copiar.triggered.connect(self.copiar_al_portapapeles)
+        return menu
+
+    def _pide_ruta(self, extension: str) -> None:
+        from PySide6.QtWidgets import QFileDialog
+        from academic_core.ui import dialogs
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, "Exportar la gráfica", f"grafica{extension}", f"*{extension}")
+        if not ruta:
+            return
+        if not ruta.lower().endswith(extension):
+            ruta += extension
+        try:
+            self.exportar(ruta)
+        except OSError as exc:
+            dialogs.warning(self, "Exportar la gráfica",
+                            f"No se pudo escribir «{ruta}» ({exc.strerror or 'error de disco'}).\n\n"
+                            "Elige otra carpeta o comprueba los permisos.")
+
+    def contextMenuEvent(self, event) -> None:  # noqa: N802 — Qt override
+        self.menu_exportar().exec(event.globalPos())
+
+
+_LATEX_ESPECIALES = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$",
+                     "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}",
+                     "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+
+
+def _latex(texto: str) -> str:
+    """Escapa los caracteres especiales de LaTeX en un rótulo."""
+    return "".join(_LATEX_ESPECIALES.get(c, c) for c in texto)
+
+
+def _num_pgf(valor) -> str:
+    """El número tal cual (``Decimal``, sin pasar por ``float``)."""
+    d = _dec(valor)
+    return format(d, "f") if abs(d.adjusted()) < 16 else str(d).lower()
+
+
+def a_pgfplots(ejes: Ejes, curvas) -> str:
+    """Figura pgfplots con las series **exactas** (sin diezmar ni redondear).
+
+    Las curvas del eje derecho van en un segundo ``axis`` superpuesto
+    (``axis y line*=right``). Requiere ``\\usepackage{pgfplots}`` y entrada
+    UTF-8 (los rótulos pueden llevar Ω, µ…). No se ha compilado con LaTeX en
+    las pruebas: se comprueba la estructura y que los datos se releen igual.
+    """
+    def opciones(eje_y: str, log_y: bool, derecha: bool) -> str:
+        partes = [f"xlabel={{{_latex(ejes.etiqueta_x)}}}",
+                  f"ylabel={{{_latex(eje_y)}}}"]
+        if ejes.x_log:
+            partes.append("xmode=log")
+        if log_y:
+            partes.append("ymode=log")
+        if derecha:
+            partes += ["axis y line*=right", "axis x line=none"]
+        else:
+            partes.append("legend pos=outer north east")
+        return ", ".join(partes)
+
+    def bloque(lista) -> list:
+        lineas = []
+        for curva in lista:
+            estilo = {"discontinua": "dashed", "punteada": "dotted",
+                      "puntos": "only marks"}.get(curva.estilo, "solid")
+            lineas.append(f"\\addplot[{estilo}] table[row sep=\\\\] {{")
+            lineas.append("x y \\\\")
+            for x, y in curva.puntos:
+                lineas.append(f"{_num_pgf(x)} {_num_pgf(y)} \\\\")
+            lineas.append("};")
+            lineas.append(f"\\addlegendentry{{{_latex(curva.nombre)}}}")
+        return lineas
+
+    izq = [c for c in curvas if c.eje == "izq"]
+    der = [c for c in curvas if c.eje == "der"]
+    lineas = ["% generado por AcademicCore (Circuitos, CI-7): \\usepackage{pgfplots}",
+              "\\begin{tikzpicture}",
+              f"\\begin{{axis}}[{opciones(ejes.etiqueta_izq, ejes.y_log, False)}]"]
+    lineas += bloque(izq)
+    lineas.append("\\end{axis}")
+    if der:
+        lineas.append(f"\\begin{{axis}}[{opciones(ejes.etiqueta_der, ejes.y_der_log, True)}]")
+        lineas += bloque(der)
+        lineas.append("\\end{axis}")
+    lineas.append("\\end{tikzpicture}")
+    return "\n".join(lineas)
 
 
 COLUMNAS_TABLA = ("x", "curva", "y")

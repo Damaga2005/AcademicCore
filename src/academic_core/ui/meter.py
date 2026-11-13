@@ -12,9 +12,15 @@ y `evaluate_transient_meter` ✓) y aquí solo se muestran ✓.
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QHeaderView, QLabel, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
+
+#: Modelo de precisión declarado (§8.10: «±(% lectura + dígitos)»): el de un
+#: polímetro de 4 cifras, ±(0,5 % + 2 dígitos); la resolución es el último
+#: dígito de una pantalla de 4 cifras para esa lectura.
+PRECISION_PCT = "0.5"
+PRECISION_DIGITOS = 2
 
 #: Los estados de una medida (los del dominio ✓).
 ESTADOS = ("ok", "unavailable", "unsupported", "invalid", "not_applicable")
@@ -23,7 +29,7 @@ ESTADOS = ("ok", "unavailable", "unsupported", "invalid", "not_applicable")
 class MeterPanel(QWidget):
     """El multímetro: las lecturas de la corrida en tabla ✓."""
 
-    COLUMNAS = ("Magnitud", "Valor", "Unidad", "Estado")
+    COLUMNAS = ("Magnitud", "Valor", "Unidad", "Estado", "Precisión")
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -50,12 +56,74 @@ class MeterPanel(QWidget):
         self.carga.setWordWrap(True)
         self.carga.setAccessibleName("Efecto de carga del multímetro")
 
+        # CI-7 ola 34 (§8.10): R, continuidad, diodo y capacidad, sin alimentar
+        self.funcion = QComboBox()
+        self.funcion.setAccessibleName("Función del multímetro sin alimentar")
+        for clave, texto in (("R", "Resistencia (Ω)"), ("continuidad", "Continuidad"),
+                             ("diodo", "Prueba de diodo"), ("C", "Capacidad (F)")):
+            self.funcion.addItem(texto, clave)
+        self.punta_roja = QLineEdit()
+        self.punta_roja.setAccessibleName("Punta roja (nudo)")
+        self.punta_roja.setPlaceholderText("nudo, p. ej. out")
+        self.punta_negra = QLineEdit("0")
+        self.punta_negra.setAccessibleName("Punta negra (nudo)")
+        self.boton_medir = QPushButton("Medir sin alimentar")
+        self.boton_medir.setAccessibleName("Medir con las fuentes apagadas")
+        self.boton_medir.clicked.connect(self.medir_pasivo)
+        self.lectura_pasiva = QLabel("")
+        self.lectura_pasiva.setWordWrap(True)
+        self.lectura_pasiva.setAccessibleName("Lectura sin alimentar")
+        self.ultima_pasiva = None
+        #: quien da el circuito a medir (la página lo fija)
+        self.fuente_circuito = None
+
+        fila = QHBoxLayout()
+        for w in (self.funcion, QLabel("roja:"), self.punta_roja, QLabel("negra:"),
+                  self.punta_negra, self.boton_medir):
+            fila.addWidget(w)
+
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.real)
         raiz.addWidget(self.tabla)
         raiz.addWidget(self.resumen)
         raiz.addWidget(self.carga)
+        raiz.addLayout(fila)
+        raiz.addWidget(self.lectura_pasiva)
+
+    def medir_pasivo(self) -> None:
+        """Mide con las fuentes apagadas (lo calcula ``lab.multimetro_pasivo``)."""
+        from academic_core.domain.circuits.circuits.prefijos_si import con_prefijo
+        from academic_core.domain.circuits.lab.multimetro_pasivo import FUNCIONES
+        circuito = self.fuente_circuito() if callable(self.fuente_circuito) else None
+        if circuito is None:
+            self.lectura_pasiva.setText("sin circuito: corre antes una simulación")
+            return
+        roja = self.punta_roja.text().strip()
+        negra = self.punta_negra.text().strip() or "0"
+        if not roja:
+            self.lectura_pasiva.setText("pon la punta roja en un nudo")
+            return
+        lectura = FUNCIONES[self.funcion.currentData()](circuito, roja, negra)
+        self.ultima_pasiva = lectura
+        if lectura.valor is None:
+            texto = f"{lectura.funcion}: sin lectura — {lectura.detalle}"
+        else:
+            texto = f"{lectura.funcion}: {con_prefijo(lectura.valor, lectura.unidad)}"
+            if lectura.pita is not None:
+                texto += " · ♪ pita" if lectura.pita else " · no pita"
+            texto += f" ({lectura.detalle})"
+        self.lectura_pasiva.setText(texto)
+
+    @staticmethod
+    def texto_precision(valor) -> str:
+        """``± cota`` del modelo declarado para una lectura (``realismo.precision``)."""
+        from decimal import Decimal
+        from academic_core.domain.circuits.lab.realismo import precision
+        v = Decimal(str(valor))
+        resolucion = Decimal(10) ** (v.adjusted() - 3) if v != 0 else Decimal("0.001")
+        cota = precision(v, Decimal(PRECISION_PCT), PRECISION_DIGITOS, resolucion)
+        return f"±{float(cota):.3g}"
 
     def fijar_carga(self, comparacion) -> None:
         """Lecturas real e ideal y su desviación (las da el dominio).
@@ -84,12 +152,16 @@ class MeterPanel(QWidget):
                 unidad = getattr(valor, "unit_label", "")
             estado = str(getattr(medida, "status", ""))
             motivo = getattr(medida, "reason", "")
+            try:
+                prec = self.texto_precision(texto) if valor is not None else ""
+            except Exception:  # noqa: BLE001 — un valor no numérico: sin cota
+                prec = ""
             filas.append((str(getattr(medida, "key", "")), texto, unidad,
-                          f"{estado} {motivo}".strip()))
+                          f"{estado} {motivo}".strip(), prec))
         self.tabla.setRowCount(len(filas))
-        for indice, (clave, texto, unidad, estado) in enumerate(filas):
-            for columna, valor in enumerate((clave, texto, unidad, estado)):
+        for indice, fila in enumerate(filas):
+            for columna, valor in enumerate(fila):
                 self.tabla.setItem(indice, columna, QTableWidgetItem(valor))
-        leidas = sum(1 for _c, _t, _u, e in filas if e.startswith("ok"))
+        leidas = sum(1 for f in filas if f[3].startswith("ok"))
         self.resumen.setText(
             f"lecturas: {leidas} de {len(filas)}" if filas else "sin lecturas")

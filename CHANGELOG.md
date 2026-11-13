@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 olas 34–35: multímetro sin alimentar y adquisición del osciloscopio (CI-7 no cerrada)
+
+- **Ola 34 (§8.10)**: el multímetro mide R, continuidad (umbral 50 Ω), diodo (probador de 3,3 V con 2,7 kΩ) y capacidad (serie equivalente a 1 kHz) con las fuentes apagadas, sobre una copia del circuito (`lab/multimetro_pasivo.py`); columna «Precisión» con ±(0,5 % + 2 dígitos). `test_circuits_ci7_multimetro.py` pasa a esperar 5 columnas.
+- **Ola 35 (§8.10)**: el osciloscopio adquiere: resolución vertical de 8/10/12 bits sobre 8 divisiones, ruido gaussiano sembrado y 1–64 promedios (`circuits/adquisicion.py`); ideal por defecto. Prueba con 4 canales. El disparo auto/single sigue sin hacer.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 38 filas hechas, 4 parciales, 10 huecos, 3 fuera.
+
+## 2026-11-13 - Circuitos CI-7 olas 29–33: inventario de §8.9/§8.10 y sus huecos más visibles (CI-7 no cerrada)
+
+- **Inventario** `docs/labs/CIRCUITS_CI7_MATRIX.md`: los detalles obligatorios del §8.9.1, las reglas del §8.9.3 y los instrumentos del §8.10 de la fila de CI-7, uno a uno contra el código (35 filas hechas, 5 parciales, 11 huecos, 3 fuera). El cierre de 2026-10-20 solo había cotejado la lista del §17.5.
+- **Ola 29**: cursores A/B (Δt, ΔV, pendiente, 1/Δt) y búsqueda de pico y cruce en el osciloscopio (`circuits/cursores.py`). Antes solo había cursor de disparo.
+- **Ola 30**: exportar la gráfica desde la interfaz (menú contextual): CSV, PNG, SVG, PDF, pgfplots y portapapeles. Corregido: `a_csv`/`a_png`/`a_svg` existían y nada los llamaba.
+- **Ola 31**: espectro en dB, lineal y V/√Hz con THD y armónicos marcados; zoom vertical (Ctrl+rueda) y por rectángulo (Mayús+arrastre). Corregido: lo que quedaba fuera de la vista se pintaba aplastado contra el borde (recorte Liang–Barsky). Curvas diezmadas continuas como envolvente por columnas: con 10⁶ puntos, p90 de 28–30 ms a ≈ 10 ms (sin pantalla).
+- **Ola 32**: generador con triangular, diente de sierra, ruido, AM, FM, arbitraria (CSV) y chirp, offset y convención pico/Vpp/Vrms (`lab/generador_ondas.py`). Esquema `f8n-lab/1` ampliado de forma aditiva (`pwl`, `noise`, `am`, `sffm`); los documentos de antes no cambian. Corregido: la cuadrada fallaba si el ciclo de trabajo del campo no era 0,5.
+- **Ola 33**: prefijos SI por eje (`circuits/prefijos_si.py`). Corregido: los rótulos de los ejes no se pintaban nunca.
+- Pruebas `tests/test_circuits_ci7_ola{29..33}_*.py` (149; 2 `perf`); mutaciones a mano en cada ola (gates 29–33). CI de GitHub sin ejecutar: los trabajos no llegan a tener runner.
+
 ## 2026-11-13 - Circuitos CI-7 ola 28: diagrama fasorial enlazado al esquema (CI-7 no cerrada)
 
 - **Ola 28 (§6.6.5 TR-PH-4)**: pestaña «Esquema» en el fasorial. Elegir una rama en el esquema resalta sus fasores, y elegirla en «Rama» la marca en el esquema. Tras la corrección del factor de potencia, el esquema enseña la batería como nueva. `SchematicView.seleccionable` permite elegir sin editar en una vista de solo lectura. `GATE-CIRCUITS-LAB-CI7-28.md`.
