@@ -346,6 +346,7 @@ class SchematicView(QWidget):
     edit_requested = Signal(str)                   # double click: change value / model
     rename_net_requested = Signal(str)             # net name
     selection_changed = Signal(object)             # frozenset of refs
+    red_elegida = Signal(object)                   # CI-7 ola 41: red bajo un clic (o None)
     navegar = Signal(int)                          # read-only view: step -1 / +1
     palette_requested = Signal()                   # «/»: paleta de órdenes (§7.11)
     tool_changed = Signal(str)
@@ -362,6 +363,7 @@ class SchematicView(QWidget):
         self.voltages: dict[str, str] = {}         # net -> "2.5 V", shown after a run
         self.read_only = False                     # the transform view draws but does not edit
         self.seleccionable = False                 # CI-7 ola 28: solo lectura, pero el clic elige
+        self.elige_red = False                     # CI-7 ola 41: solo lectura, el clic elige una red
         self.highlights: dict[str, str] = {}       # ref -> changed|new|removed (transform view)
         self.ghosts: list = []                     # [(ctype, pos, ref, reason)] drawn faint (L6)
         self.anotaciones: list = []                # anotaciones del usuario (L12, §6.3)
@@ -715,6 +717,20 @@ class SchematicView(QWidget):
         comp = next((c for c in self.circuit.components
                      if c.ref.upper() == href), None)
         return comp.pins.get(hpin) if comp is not None else None
+
+    def red_en(self, pt: QPointF) -> str | None:
+        """CI-7 ola 41: la red de un punto del esquema: la del pin bajo el
+        cursor y, si no hay pin, la del cable más cercano (``None`` si nada)."""
+        if self.circuit is None:
+            return None
+        pin = self._pin_at(pt)
+        if pin:
+            ref, nombre = pin
+            comp = next((c for c in self.circuit.components
+                         if c.ref.upper() == str(ref).upper()), None)
+            if comp is not None and nombre in comp.pins:
+                return comp.pins[nombre]
+        return self._net_at(pt)
 
     def resalta_red(self, red: str | None) -> bool:
         """CI-7 ola 39 (§8.9.3): marca toda una red (cables y pines) desde una
@@ -1523,6 +1539,9 @@ class SchematicView(QWidget):
             if (self.seleccionable and self.circuit is not None
                     and e.button() == Qt.MouseButton.LeftButton):
                 self.selected = self._component_at(pt)
+            if (self.elige_red and self.circuit is not None
+                    and e.button() == Qt.MouseButton.LeftButton):
+                self.red_elegida.emit(self.red_en(pt))
             return
         if self.circuit is None:
             return

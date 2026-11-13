@@ -1,6 +1,6 @@
 # CI-7 — Matriz de inventario (gráficas e instrumentos)
 
-Fecha: 2026-11-13 (actualizada tras las olas 36–40) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
+Fecha: 2026-11-13 (actualizada tras las olas 36–41) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
 la fila de CI-7 de §21.2 · Gates `GATE-CIRCUITS-LAB-CI7-*.md`.
 
 ## Por qué existe esta matriz
@@ -25,7 +25,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 |---|---|---|---|
 | Formas de onda | cursores A/B (Δt, ΔV, pendiente, 1/Δt) | **hecho** (ola 29) | `circuits/cursores.py`, `ui/scope.py`; `test_circuits_ci7_ola29_cursores.py` (Fraction, evaluación densa) |
 | Formas de onda | zoom/pan, medidas | hecho | olas 1, 15, 31 |
-| Formas de onda | varios carriles analógico **y digital**, apilado/superpuesto | **parcial** (ola 37) | `ui/scope.py` (disposición «apilados»: un carril por canal con el eje de tiempo enlazado; o «superpuestos»); `circuits/carriles.py::digitaliza` (carril digital **derivado** de un canal analógico, comparador de dos umbrales con histéresis); `test_circuits_ci7_ola37_*.py`. **Falta**: entradas digitales independientes (un bus lógico en el osciloscopio); el analizador lógico es otro instrumento y no está mezclado con el osciloscopio |
+| Formas de onda | varios carriles analógico **y digital**, apilado/superpuesto | **hecho** (olas 37 y 41) | ola 37: carriles apilados o superpuestos y un carril digital **derivado** de un canal (Schmitt, `circuits/carriles.py::digitaliza`). Ola 41: **entradas lógicas independientes** (`circuits/entradas_logicas.py`, `ui/scope.py`, `ui/simulation.py`): sondas `D0=red, D1=red…` propias que no ocupan canales analógicos, leídas con los `V_IL`/`V_IH` de una familia lógica (TTL, CMOS 5 V, LVCMOS 3,3/2,5/1,8 V o personalizada) con estado **X** en la banda indefinida; bus decodificado en hex/dec/bin (D0 = bit 0; X si algún bit lo es); vectores importados de CSV (0/1/X/Z, retención de orden cero); carril propio con el tiempo enlazado. `test_circuits_ci7_ola41_*.py`. **Límites**: los flancos de las sondas lógicas son los de la rejilla de presentación del osciloscopio (interpolación lineal entre sus muestras), no los del paso del motor; las sondas lógicas son ideales (no cargan); no hay analizador lógico con disparo por patrón ni protocolos (I²C, SPI…) |
 | Formas de onda | lineal/log | **hecho** (ola 37) | conmutadores de eje de tiempo y vertical en el osciloscopio; en escala log no se pintan los puntos ≤ 0 y se dice cuántos (la tabla de datos y los cursores los conservan) |
 | Formas de onda | marcadores de evento | **hecho** (ola 37) | `circuits/carriles.py::eventos`: cruces del nivel (↑/↓), máximo y mínimo del canal de los cursores; se marcan los primeros 200 y se dice cuántos hay. Son eventos **calculados**: el usuario no los coloca |
 | Bode | asintótico + real, esquinas, −3 dB, MF/MG, GBW, ref. −20 dB/déc, fase desenvuelta | hecho | olas 2, 12, 15 (`bode_marcas.py`, `asintotas.py`, `unwrapped_rad`) |
@@ -60,7 +60,8 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Zoom por rectángulo y por eje, pan, reset | **hecho** (ola 31) | `zoom_para` contra `rango_visible`; Mayús+arrastre, Ctrl+rueda, ↑/↓ |
 | Zooms sincronizados Bode módulo+fase | hecho por construcción | módulo y fase en el mismo `PlotWidget` (eje derecho) |
 | Zooms sincronizados v(t)+espectro | **hecho** (ola 38) | el espectro se recalcula sobre el tramo de tiempo visible en v(t) (`circuits/ventana_tiempo.py`, casilla «seguir el zoom»); los carriles apilados comparten zoom y desplazamiento |
-| Enlace con el esquema (clic en traza resalta el nodo) | **parcial** (ola 39) | en la página de simulación, un clic en una traza del osciloscopio (o en el Bode, Nyquist, Nichols o espectro) marca la **red** de su sonda en el esquema de la corrida (`PlotWidget.curva_elegida`, `SchematicView.resalta_red`); el fasorial ya estaba (ola 28). **Falta**: el sentido esquema → traza, el resto de las gráficas (histograma, Smith, barrido, I-V, trazador, ojo) y el editor de esquemas del proyecto |
+| Enlace con el esquema (clic en traza resalta el nodo **y viceversa**) | **hecho en la página de simulación** (olas 39 y 41) | traza → red (ola 39: osciloscopio, Bode, Nyquist, Nichols, espectro; ola 41: también barrido, histograma, dispersión, ojo y las entradas lógicas, incluidos sus tramos X); **red → trazas** (ola 41): un clic en un pin o cable del esquema de la corrida (`SchematicView.elige_red`, `red_elegida`, `red_en`) marca la red y resalta en cada gráfica la curva de cada sonda que la mide (`circuits/enlace_esquema.py`). Fasorial: ola 28. **Límites**: se resalta una curva por gráfica; una sonda diferencial cuenta por su nodo +. Lo que queda fuera va en la fila siguiente |
+| Enlace con el **editor de esquemas del proyecto** y con los diálogos I-V, Smith y trazador | **hueco** | el editor del proyecto (otra página) no recibe la red de una traza ni la manda; la I-V (característica del circuito del proyecto) se abre en un diálogo sin esquema; Smith y trazador no tienen circuito simulado detrás (una carga escrita a mano y un dispositivo suelto), así que para ellos el enlace no aplica |
 | Exportación PNG/SVG/**PDF**/CSV/**pgfplots**/**portapapeles** | **hecho** (ola 30) | antes no había forma de exportar desde la interfaz; ahora menú contextual. pgfplots no compilado con LaTeX (no hay en el contenedor) |
 | MAT (opcional) | hueco (opcional) | — |
 | Diezmado min-max hasta 10⁶ puntos | hecho | ola 15 |
@@ -95,7 +96,17 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | T8-9 CSV ida y vuelta | hecho (reverificación) y CSV exportado desde el menú releído (ola 30) |
 | T8-11 tabla equivalente y descripción textual | tabla hecha (ola 16); sin prueba con lector de pantalla real (**no verificable aquí**) |
 
-## 5. Recuento (2026-11-13, tras la ola 40)
+## 5. Recuento (2026-11-13, tras la ola 41)
+
+> **Ola 41** (`GATE-CIRCUITS-LAB-CI7-41.md`): «varios carriles analógico y digital» y «enlace con el esquema» pasan de
+> parcial a **hechos** (entradas lógicas independientes con bus y CSV; enlace en las demás gráficas de la página de
+> simulación y en el sentido esquema → traza). Se separa en una fila nueva, como **hueco**, el enlace con el editor
+> de esquemas del proyecto y con los diálogos I-V, Smith y trazador. Recuento tras la ola 41: **48 hechas, 1
+> parcial, 4 huecos, 3 fuera, 1 no verificable** (57 filas). El único parcial es el fasorial enlazado (fuera de la
+> fila). **Ya no queda ningún parcial dentro de la fila de CI-7**; queda el hueco nuevo, que es del editor del
+> proyecto.
+
+### Texto tras la ola 40
 
 > **Ola 40** (`GATE-CIRCUITS-LAB-CI7-40.md`): la fila «Anotaciones Mp, Q, picos; líneas de especificación» pasa de
 > parcial a **hecha** (espectro, barrido, I-V, trazador, Nyquist y Smith). Recuento tras la ola 40: **46 hechas, 3

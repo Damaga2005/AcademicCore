@@ -177,13 +177,18 @@ class SimulationPanel(QWidget):
         self.kit.experiment.body.addWidget(self.etiqueta_enlace)
         self._redes_ultima: dict = {}
         self.scope.curva_elegida.connect(self._traza_a_esquema)
-        for _g in (self.bode, self.nyquist, self.nichols, self.espectro):
-            _g.grafica.curva_elegida.connect(lambda _i, _n: self._traza_a_esquema(None))
+        # CI-7 ola 41: también el barrido, el histograma, la dispersión y el ojo
+        # (cuelgan de la sonda de la corrida), y el sentido esquema → traza.
+        for _g in self._graficas_de_una_sonda():
+            _g.curva_elegida.connect(lambda _i, _n: self._traza_a_esquema(None))
+        self.esquema_red.elige_red = True
+        self.esquema_red.red_elegida.connect(self._esquema_a_traza)
         # -- CI-7: el diagrama de ojo -----------------------------------------------
         from academic_core.ui.eye import EyePlot
         self.ojo = EyePlot()
         self.ojo.setVisible(False)
         self.kit.experiment.body.addWidget(self.ojo)
+        self.ojo.grafica.curva_elegida.connect(lambda _i, _n: self._traza_a_esquema(None))
         # -- CI-7: el generador de senales (el instrumento del 17.5) ----------------
         from academic_core.ui.generador import GeneradorPanel
         self.generador = GeneradorPanel()
@@ -306,6 +311,9 @@ class SimulationPanel(QWidget):
         # CI-7 ola 39: red (nodo +) de cada sonda de tensión, para el enlace con el esquema
         self._redes_ultima = {k: pr.p for k, pr in probes
                               if hasattr(pr, "p") and hasattr(pr, "n")}
+        # CI-7 ola 41: las curvas lógicas se llaman como la entrada (D0…)
+        self._redes_ultima.update({k.split(":", 1)[1]: pr.p for k, pr in probes
+                                   if k.startswith("logic:") and hasattr(pr, "p")})
         rout, multimetro_real, *resto = realismo or (None, False)
         sonda = resto[0] if resto else None
         bw_gen = resto[1] if len(resto) > 1 else None
@@ -325,7 +333,10 @@ class SimulationPanel(QWidget):
             kwargs["seed"] = seed
         if not multimetro_real and sonda is None:
             return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
-        cargado, cargas = rl.carga_instrumentos(circuit, probes, instruments,
+        # CI-7 ola 41: las sondas lógicas se toman ideales (no cargan)
+        cargado, cargas = rl.carga_instrumentos(circuit, probes,
+                                                tuple((k, sp) for k, sp in instruments
+                                                      if k != "logic"),
                                                 multimetro=multimetro_real,
                                                 sonda=sonda)
         if not cargas:
@@ -352,6 +363,9 @@ class SimulationPanel(QWidget):
             circuito_plan = plan.pop("circuit")
             # el de esta corrida (el fasorial y las asíntotas lo leen después)
             self._circuito_ultima = circuito_plan
+            if "instruments" in plan:
+                plan["probes"], plan["instruments"] = self._con_logicas(
+                    circuito_plan, tuple(plan.get("probes", ())), tuple(plan["instruments"]))
             return self._corre_real(realismo, f"sim-{uuid.uuid4().hex[:8]}",
                                     circuito_plan, plan.pop("analysis"),
                                     verify=True, **plan)
@@ -494,9 +508,56 @@ class SimulationPanel(QWidget):
             estimulo = self.generador.estimulo(fuente)
             if estimulo is not None:
                 estimulos = (estimulo,)
+        probes, instruments = self._con_logicas(circuit, probes, instruments)
         return self._corre_real(realismo, session_id, circuit, analysis, probes=probes,
                                 instruments=instruments, measurements=measurements,
                                 stimuli=estimulos, verify=True)
+
+    def _con_logicas(self, circuit, probes, instruments) -> tuple:
+        """CI-7 ola 41 (§8.9.1): las entradas lógicas del osciloscopio.
+
+        Cada entrada ``nombre=red`` es una sonda de tensión propia (clave
+        ``logic:nombre``) que no ocupa un canal analógico; van en un segundo
+        osciloscopio, ``logic``, con la misma ventana y el mismo disparo que el
+        analógico, para que compartan la base de tiempos. Una red que no está en
+        el circuito no se sondea y se dice (``self._avisos_logica``). No se toca
+        ningún widget: esto puede correr fuera del hilo de la interfaz."""
+        from dataclasses import replace as _replace
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.entradas_logicas import (
+            parsea_asignaciones,
+        )
+        from academic_core.domain.circuits.lab.model import (
+            InstrumentKind, ScopeChannel, VoltageProbe,
+        )
+        self._avisos_logica = ()
+        self._redes_logicas = {}
+        scope = next((spec for clave, spec in instruments
+                      if clave == "scope" and spec.kind == InstrumentKind.OSCILLOSCOPE.value),
+                     None)
+        try:
+            pedidas = parsea_asignaciones(self.scope.entradas.text())
+        except EntradaInvalida as exc:
+            self._avisos_logica = (f"entradas lógicas no válidas: {exc}",)
+            return probes, instruments
+        if not pedidas:
+            return probes, instruments
+        if scope is None:
+            self._avisos_logica = ("entradas lógicas: esta corrida no tiene osciloscopio "
+                                   "(solo el transitorio)",)
+            return probes, instruments
+        redes = set(getattr(circuit, "nets", ()) or ())
+        validas = [(n, r) for n, r in pedidas if r in redes]
+        fuera = [f"{n}={r}" for n, r in pedidas if r not in redes]
+        if fuera:
+            self._avisos_logica = ("no están en el circuito y no se sondean: "
+                                   + ", ".join(fuera),)
+        if not validas:
+            return probes, instruments
+        nuevas = tuple((f"logic:{n}", VoltageProbe(r, "0")) for n, r in validas)
+        self._redes_logicas = {n: r for n, r in validas}
+        logic = _replace(scope, channels=tuple(ScopeChannel(k) for k, _p in nuevas))
+        return tuple(probes) + nuevas, tuple(instruments) + (("logic", logic),)
 
     def _on_result(self, salida) -> None:
         result, comparacion = salida if isinstance(salida, tuple) else (salida, ())
@@ -528,9 +589,71 @@ class SimulationPanel(QWidget):
         self.etiqueta_enlace.setText("")
         self.esquema_red.set_circuit(circuito)
         self.esquema_red.setVisible(circuito is not None)
-        for g in (self.scope.grafica, self.bode.grafica, self.nyquist.grafica,
-                  self.nichols.grafica, self.espectro.grafica, *self.scope._carriles):
+        for g in self._todas_las_graficas():
             g.resalta_curva(None)
+
+    def _graficas_de_una_sonda(self) -> tuple:
+        """Las gráficas que dibujan la sonda única de la corrida (no el
+        osciloscopio, cuyas curvas llevan el nombre de su sonda)."""
+        vistas = (self.bode, self.nyquist, self.nichols, self.espectro, self.barrido,
+                  self.histograma, self.dispersion, getattr(self, "ojo", None))
+        return tuple(v.grafica for v in vistas if v is not None)
+
+    def _todas_las_graficas(self) -> tuple:
+        return (self.scope.grafica, *self.scope._carriles, self.scope.logica,
+                *self._graficas_de_una_sonda())
+
+    def _sonda_unica(self):
+        """La clave de la sonda que dibujan las gráficas de una sola sonda."""
+        redes = getattr(self, "_redes_ultima", {}) or {}
+        analogicas = [k for k in redes if k not in getattr(self, "_redes_logicas", {})
+                      and not k.startswith("logic:")]
+        if len(analogicas) == 1:
+            return analogicas[0]
+        return "vout" if "vout" in redes else None
+
+    def _esquema_a_traza(self, red) -> None:
+        """CI-7 ola 41 (§8.9.3, «y viceversa»): un clic en una red del esquema
+        resalta las trazas que la miden. En el osciloscopio y en las entradas
+        lógicas, la curva de cada sonda de esa red; en las gráficas de una sola
+        sonda, su curva principal si esa sonda mide la red."""
+        from academic_core.domain.circuits.circuits.enlace_esquema import (
+            indice_de_curva, sondas_de_red,
+        )
+        for g in self._todas_las_graficas():
+            g.resalta_curva(None)
+        self.trazas_marcadas = ()
+        if red is None:
+            self.esquema_red.resalta_red(None)
+            self.etiqueta_enlace.setText("")
+            return
+        self.esquema_red.resalta_red(red)
+        # «logic:D0» es la clave interna de la sonda «D0»: se cuenta una vez
+        claves = tuple(k for k in sondas_de_red(getattr(self, "_redes_ultima", {}) or {}, red)
+                       if not k.startswith("logic:"))
+        if not claves:
+            self.etiqueta_enlace.setText(
+                f"red «{red}» → ninguna traza de la corrida la mide")
+            return
+        marcadas = []
+        for g, vista in ([(self.scope.grafica, "osciloscopio")]
+                         + [(c, "carril") for c in self.scope._carriles]
+                         + [(self.scope.logica, "lógicas")]):
+            i = indice_de_curva([c.nombre for c in g.curvas], claves)
+            if i is not None:
+                g.resalta_curva(i)
+                marcadas.append(f"{g.curvas[i].nombre} ({vista})")
+        unica = self._sonda_unica()
+        if unica in claves:
+            for g in self._graficas_de_una_sonda():
+                if g.curvas and g.isVisibleTo(self):
+                    g.resalta_curva(0)
+                    marcadas.append(f"{g.curvas[0].nombre} ({g.accessibleName()})")
+        self.trazas_marcadas = tuple(marcadas)
+        self.etiqueta_enlace.setText(
+            f"red «{red}» → sondas {', '.join(claves)}"
+            + (f"; trazas resaltadas: {', '.join(marcadas)}" if marcadas
+               else "; ninguna gráfica visible las dibuja"))
 
     def _traza_a_esquema(self, nombre) -> None:
         """Un clic en una traza marca en el esquema la red de su sonda.
@@ -539,8 +662,9 @@ class SimulationPanel(QWidget):
         (Bode, Nyquist, Nichols, espectro: una sola sonda) usa la de la corrida."""
         redes = getattr(self, "_redes_ultima", {}) or {}
         if nombre is None:
-            claves = list(redes)
-            nombre = claves[0] if len(claves) == 1 else ("vout" if "vout" in redes else None)
+            nombre = self._sonda_unica()
+        elif nombre.endswith(" (X)"):        # tramo indefinido de una entrada lógica
+            nombre = nombre[:-4]
         red = redes.get(nombre)
         if red is None:
             self.etiqueta_enlace.setText(
@@ -558,7 +682,10 @@ class SimulationPanel(QWidget):
         from academic_core.domain.circuits.lab.model import ScopeData
         for lectura in getattr(result.run, "readings", ()) or ():
             datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData) and getattr(lectura, "key", None) == "logic":
+                continue
             if isinstance(datos, ScopeData):
+                self._pinta_logicas(result)
                 medidas = self._medidas_de_la_onda(datos)
                 self.scope.fijar(datos, medidas)
                 self.scope.fijar_estado_disparo(datos)
@@ -571,6 +698,22 @@ class SimulationPanel(QWidget):
                 self.scope.setVisible(True)
                 return
         self.scope.setVisible(False)
+
+    def _pinta_logicas(self, result) -> None:
+        """CI-7 ola 41: la lectura ``logic`` (si la hay) va a las entradas lógicas."""
+        from academic_core.domain.circuits.lab.model import ScopeData
+        avisos = list(getattr(self, "_avisos_logica", ()))
+        for lectura in getattr(result.run, "readings", ()) or ():
+            if getattr(lectura, "key", None) != "logic":
+                continue
+            datos = getattr(lectura, "data", None)
+            if isinstance(datos, ScopeData):
+                self.scope.fijar_logico(datos, avisos)
+                return
+            avisos.append(f"entradas lógicas sin datos: {getattr(lectura, 'status', '')} "
+                          f"{getattr(lectura, 'reason', '')}".strip())
+        if self.scope._fuente_logica is None or self.scope._fuente_logica[0] == "sondas":
+            self.scope.fijar_logico(None, avisos)
 
     def _pintar_ojo(self, result) -> None:
         """Si la corrida trae la forma de onda, se dibuja su diagrama de ojo."""

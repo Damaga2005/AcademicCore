@@ -59,9 +59,23 @@ class ScopePlot(QWidget):
         self.etiqueta_medidas.setWordWrap(True)
         self.etiqueta_medidas.setAccessibleName("Medidas")
 
+        # CI-7 ola 41 (§8.9.1): entradas lógicas independientes (sondas lógicas
+        # o vectores CSV) en su propio carril, con el tiempo enlazado.
+        self.logica = PlotWidget()
+        self.logica.setAccessibleName("Entradas lógicas")
+        self.logica.setMinimumHeight(140)
+        self.logica.setVisible(False)
+        self.logica.vista_cambiada.connect(lambda _v: self._propaga_vista(self.logica))
+        self.logica.curva_elegida.connect(lambda _i, n: self.curva_elegida.emit(n))
+        onda = QWidget()
+        caja_onda = QVBoxLayout(onda)
+        caja_onda.setContentsMargins(0, 0, 0, 0)
+        caja_onda.addWidget(self.pila, 3)
+        caja_onda.addWidget(self.logica, 2)
+
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("Osciloscopio")
-        self.pestanas.addTab(self.pila, "Forma de onda")
+        self.pestanas.addTab(onda, "Forma de onda")
         self.pestanas.addTab(self.grafica.tabla_datos(), "Datos")
         self.pestanas.currentChanged.connect(self._al_cambiar_pestana)
 
@@ -216,6 +230,7 @@ class ScopePlot(QWidget):
         self._forma.addRow(self.sobreimpulso)
         self._forma.addRow(self.especificacion)
         self._forma.addRow(self.etiqueta_carriles)
+        self._construye_logica()
         self.digital_ab = None
         self.eventos_ab = ()
         self._ultimo = None
@@ -225,6 +240,177 @@ class ScopePlot(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addLayout(self._forma)
+
+    # -- CI-7 ola 41: entradas lógicas independientes ----------------------
+    def _construye_logica(self) -> None:
+        from academic_core.domain.circuits.circuits.entradas_logicas import FAMILIAS
+        self.entradas = QLineEdit()
+        self.entradas.setAccessibleName("Entradas lógicas (nombre=red)")
+        self.entradas.setPlaceholderText("p. ej. D0=in, D1=out (se aplican al simular)")
+        self.familia = QComboBox()
+        self.familia.setAccessibleName("Familia lógica")
+        for nombre in FAMILIAS:
+            self.familia.addItem(nombre, nombre)
+        self.familia.addItem("personalizada", "personalizada")
+        self.vil = QLineEdit()
+        self.vil.setAccessibleName("V_IL de la familia personalizada (V)")
+        self.vil.setPlaceholderText("V_IL")
+        self.vih = QLineEdit()
+        self.vih.setAccessibleName("V_IH de la familia personalizada (V)")
+        self.vih.setPlaceholderText("V_IH")
+        self.base_bus = QComboBox()
+        self.base_bus.setAccessibleName("Base del bus")
+        self.base_bus.addItem("sin bus", None)
+        for b in ("hex", "dec", "bin"):
+            self.base_bus.addItem(f"bus en {b}", b)
+        self.importar_logico = QPushButton("Importar vectores CSV…")
+        self.importar_logico.setAccessibleName("Importar vectores lógicos desde CSV")
+        self.importar_logico.clicked.connect(self._elige_csv_logico)
+        self.etiqueta_logica = QLabel("")
+        self.etiqueta_logica.setWordWrap(True)
+        self.etiqueta_logica.setAccessibleName("Lectura de las entradas lógicas")
+        for w in (self.familia, self.base_bus):
+            w.currentIndexChanged.connect(self._repinta_logica)
+        for w in (self.vil, self.vih):
+            w.editingFinished.connect(self._repinta_logica)
+        fila = QHBoxLayout()
+        for w in (self.entradas, self.familia, self.vil, self.vih, self.base_bus,
+                  self.importar_logico):
+            fila.addWidget(w)
+        self._forma.addRow("Lógicas:", fila)
+        self._forma.addRow(self.etiqueta_logica)
+        self._fuente_logica = None    # ("sondas", ScopeData) | ("csv", nombres, canales)
+        self.logicos = ()             # ((nombre, Logico), ...) de la última vista
+        self.tramos_bus = ()
+
+    def entradas_logicas(self) -> tuple:
+        """``((nombre, red), ...)`` de las entradas lógicas pedidas; con un
+        texto que no se entiende, ``()`` y el motivo en la etiqueta."""
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.entradas_logicas import (
+            parsea_asignaciones,
+        )
+        try:
+            return parsea_asignaciones(self.entradas.text())
+        except EntradaInvalida as exc:
+            self.etiqueta_logica.setText(f"entradas lógicas no válidas: {exc}")
+            return ()
+
+    def _elige_csv_logico(self) -> None:
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog
+        ruta, _ = QFileDialog.getOpenFileName(self, "Vectores lógicos", "",
+                                              "CSV (*.csv *.txt)")
+        if ruta:
+            self.importar_logico_texto(Path(ruta).read_text(encoding="utf-8"))
+
+    def importar_logico_texto(self, texto: str) -> bool:
+        """Vectores ``t, D0, D1, …`` (0/1/X/Z) como entradas lógicas."""
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.entradas_logicas import (
+            importa_logico_csv,
+        )
+        try:
+            nombres, canales = importa_logico_csv(texto)
+        except EntradaInvalida as exc:
+            self.etiqueta_logica.setText(f"vectores no importados: {exc}")
+            return False
+        self._fuente_logica = ("csv", nombres, canales)
+        self._repinta_logica()
+        return True
+
+    def fijar_logico(self, datos, avisos=()) -> None:
+        """Las sondas lógicas de la corrida (un ``ScopeData`` con un canal por
+        entrada, en voltios y en la misma ventana que el osciloscopio)."""
+        self._fuente_logica = None if datos is None else ("sondas", datos)
+        self._avisos_logica = tuple(avisos)
+        self._repinta_logica()
+
+    def _repinta_logica(self, *_args) -> None:
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.entradas_logicas import (
+            FAMILIAS, bus, formatea, nivel_logico, umbrales,
+        )
+        fuente = self._fuente_logica
+        avisos = list(getattr(self, "_avisos_logica", ()))
+        self.logicos, self.tramos_bus = (), ()
+        if fuente is None:
+            self.logica.setVisible(False)
+            self.etiqueta_logica.setText("; ".join(avisos))
+            return
+        partes = []
+        if fuente[0] == "sondas":
+            familia = self.familia.currentData()
+            try:
+                vil, vih = umbrales(familia, self.vil.text().strip() or None,
+                                    self.vih.text().strip() or None)
+            except EntradaInvalida as exc:
+                self.logica.setVisible(False)
+                self.etiqueta_logica.setText(f"umbrales no válidos: {exc}")
+                return
+            logicos = []
+            for canal in getattr(fuente[1], "channels", ()):
+                nombre = canal.probe_key.split(":", 1)[-1]
+                logicos.append((nombre, nivel_logico(tuple(zip(canal.times, canal.raw)),
+                                                     vil, vih)))
+            desc = FAMILIAS[familia][2] if familia in FAMILIAS else "personalizada"
+            partes.append(f"sondas lógicas ({desc}): V_IL = {vil} V, V_IH = {vih} V; "
+                          "entre los dos, X")
+        else:
+            logicos = list(zip(fuente[1], fuente[2]))
+            partes.append(f"vectores importados: {len(logicos)} canal(es), retención "
+                          "de orden cero (cada fila vale hasta la siguiente)")
+        self.logicos = tuple(logicos)
+        curvas, marcadores = [], []
+        paso = Decimal("1.5")
+        for k, (nombre, lg) in enumerate(self.logicos):
+            base = paso * k
+            definidos, indef = [], []
+            for a, b, n in lg.tramos:
+                if n == "X":
+                    indef.append(((a, base + Decimal("0.5")), (b, base + Decimal("0.5"))))
+                    y = None
+                else:
+                    y = base + (1 if n == "1" else 0)
+                if y is not None:
+                    definidos.extend(((a, y), (b, y)))
+                elif definidos:
+                    curvas_tramo = tuple(definidos)
+                    curvas.append(Curva(nombre=nombre, puntos=curvas_tramo, eje="izq",
+                                        estilo="continua", color=COLORES[k % len(COLORES)]))
+                    definidos = []
+            if definidos:
+                curvas.append(Curva(nombre=nombre, puntos=tuple(definidos), eje="izq",
+                                    estilo="continua", color=COLORES[k % len(COLORES)]))
+            for seg in indef:
+                curvas.append(Curva(nombre=f"{nombre} (X)", puntos=seg, eje="izq",
+                                    estilo="punteada", color=COLORES[k % len(COLORES)]))
+            n_trans = len(lg.transiciones)
+            n_x = sum(1 for t in lg.tramos if t[2] == "X")
+            partes.append(f"{nombre}: {n_trans} cambio(s), {n_x} tramo(s) X")
+        base_bus = self.base_bus.currentData()
+        n_carriles = len(self.logicos)
+        if base_bus is not None and self.logicos:
+            self.tramos_bus = bus([lg for _n, lg in self.logicos])
+            y = paso * n_carriles + Decimal("0.5")
+            nombre_bus = f"bus[{n_carriles - 1}:0]"
+            for tr in self.tramos_bus[:200]:
+                curvas.append(Curva(nombre=nombre_bus, puntos=((tr.t_ini, y), (tr.t_fin, y)),
+                                    eje="izq", estilo="continua" if tr.valor is not None
+                                    else "punteada", color="secondary"))
+                marcadores.append(Marcador((tr.t_ini + tr.t_fin) / 2, y,
+                                           formatea(tr, base_bus)))
+            partes.append(f"{nombre_bus} ({self.logicos[0][0]} es el bit 0): "
+                          f"{len(self.tramos_bus)} tramo(s)"
+                          + (", se rotulan los 200 primeros" if len(self.tramos_bus) > 200
+                             else ""))
+            n_carriles += 1
+        ejes = Ejes(etiqueta_x="t", unidad_x="s", etiqueta_izq="lógicas",
+                    y_min=Decimal("-0.25"), y_max=paso * max(1, n_carriles))
+        self.logica.fijar(ejes, tuple(curvas), (), tuple(marcadores))
+        self.logica.fijar_vista_x(self.grafica.zoom, self.grafica.desplazamiento)
+        self.logica.setVisible(bool(self.logicos))
+        self.etiqueta_logica.setText(" · ".join(partes + avisos))
 
     def _construye_cursores(self) -> None:
         self.canal_cursores = QComboBox()
@@ -714,7 +900,7 @@ class ScopePlot(QWidget):
     def _propaga_vista(self, origen) -> None:
         """El zoom/pan horizontal de una gráfica se copia a las demás (carriles
         y gráfica principal comparten la base de tiempos) y se avisa."""
-        for w in [self.grafica, *self._carriles]:
+        for w in [self.grafica, *self._carriles, self.logica]:
             if w is not origen:
                 w.fijar_vista_x(origen.zoom, origen.desplazamiento)
         self.vista_cambiada.emit(origen.vista_x())

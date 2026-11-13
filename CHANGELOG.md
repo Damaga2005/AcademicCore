@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 ola 41: entradas lógicas independientes y enlace traza ↔ esquema (CI-7 sigue en cierre parcial)
+
+- **Entradas lógicas (§8.9.1)**: sondas `D0=red…` propias en el osciloscopio, sin ocupar canales analógicos, con la ventana y el disparo del analógico; familias TTL, CMOS 5 V, LVCMOS 3,3/2,5/1,8 V o personalizada, con estado X entre `V_IL` y `V_IH`; bus en hex/dec/bin; vectores CSV (0/1/X/Z); carril propio con el tiempo enlazado (`circuits/entradas_logicas.py`).
+- **Enlace (§8.9.3)**: traza → red también en barrido, histograma, dispersión, ojo y entradas lógicas; **red → trazas**: un clic en el esquema de la corrida resalta las curvas de las sondas de esa red (`SchematicView.elige_red`/`red_elegida`, `circuits/enlace_esquema.py`).
+- Las sondas lógicas no reciben la carga de la sonda ×1/×10 (se toman ideales).
+- Límites: flancos en la rejilla de presentación; una curva resaltada por gráfica; sin enlace con el editor de esquemas del proyecto ni con los diálogos I-V, Smith y trazador (fila nueva de la matriz, hueco).
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 48 hechas, 1 parcial (fasorial, fuera de la fila), 4 huecos, 3 fuera, 1 no verificable (57 filas). Ningún parcial dentro de la fila. Pruebas `tests/test_circuits_ci7_ola41_*.py` (20); 22/22 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-41.md`.
+
 ## 2026-11-13 - Circuitos CI-7 ola 40: anotaciones y líneas de especificación en las demás vistas (CI-7 sigue en cierre parcial)
 
 - **Ola 40 (§8.9.3)**: pico dominante y máscara en el espectro; máximo, mínimo y línea en el barrido; línea en la I-V; una línea para toda la familia del trazador (CUMPLE / NO CUMPLE / SIN VERIFICAR si el tramo no corta alguna curva); margen de módulo `d` a −1 con `Ms = 1/d` y especificación `d ≥ d_min` en el Nyquist; ROE máxima de la carga y su trayectoria con `ROE ≤ S` en el Smith (`circuits/anotaciones_vistas.py`; `ui/especificacion.py` con `fijar_unidad` y `evalua_familia`).

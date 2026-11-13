@@ -1086,6 +1086,14 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Inventario** tras la ola 40: 46 hechas, 3 parciales, 3 huecos, 3 fuera, 1 no verificable. CI-7 sigue en cierre parcial.
 - Pruebas: `tests/test_circuits_ci7_ola40_*.py` (23); gate `GATE-CIRCUITS-LAB-CI7-40.md`.
 
+### 2.81n Entradas lógicas independientes y enlace traza ↔ esquema (CI-7, ola 41, 2026-11-13)
+
+- **Dominio** `circuits/entradas_logicas.py`: `FAMILIAS`, `umbrales`, `nivel_logico` (0/1/X con cruces exactos de `V_IL` y `V_IH`), `bus` y `formatea` (hex/dec/bin, D0 = bit 0), `importa_logico_csv`, `parsea_asignaciones`. `circuits/enlace_esquema.py`: `sondas_de_red`, `indice_de_curva`.
+- **Osciloscopio**: campo «Lógicas» (`D0=in, D1=out`), familia, bus e importación CSV; carril propio con el tiempo enlazado. La página crea un segundo osciloscopio `logic` con la ventana y el disparo del analógico.
+- **Enlace**: traza → red en todas las gráficas de la página que cuelgan de una sonda; red → trazas con un clic en el esquema de la corrida.
+- **Hueco**: el editor de esquemas del proyecto y los diálogos I-V, Smith y trazador no se enlazan.
+- Pruebas: `tests/test_circuits_ci7_ola41_*.py` (20); gate `GATE-CIRCUITS-LAB-CI7-41.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.
