@@ -15,7 +15,7 @@
 > trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`; los detalles de
 > §8.9.1/§8.10 que la reabrieron, hechos el 2026-11-12 en la ola 15, `GATE-CIRCUITS-LAB-CI7-15.md`;
-> olas 16–27 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
+> olas 16–28 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
 > ancho de banda de osciloscopio y generador, Nichols con rejilla M/N, histograma y
 > dispersión de Monte Carlo y diagrama fasorial,
 > sin cierre formal: CI de GitHub no ejecutada y 60 fps solo en la mediana),
@@ -1050,6 +1050,11 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - **Batería de condensadores** (`fasorial.correccion_fp`, pestaña «Potencias» de `ui/fasorial.py`): la C en paralelo con la fuente que lleva el cos φ al objetivo, comprobada con el motor sobre una copia. Las cargas capacitivas se dicen, no se corrigen.
 - Pruebas: `tests/test_circuits_ci7_ola27_correccion_fp.py` (25).
+
+### 2.81j Fasorial enlazado al esquema (CI-7, ola 28, 2026-11-13)
+
+- **Pestaña «Esquema»** del fasorial (`ui/fasorial.py`): elegir una rama en el esquema resalta sus fasores, y viceversa con «Rama». La batería de la corrección se ve como nueva. `SchematicView.seleccionable` deja elegir sin editar.
+- Pruebas: `tests/test_circuits_ci7_ola28_esquema_enlazado.py` (6).
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 

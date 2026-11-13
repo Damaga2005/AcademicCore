@@ -50,3 +50,5 @@ Mutaciones: ver la sección final.
   diagrama (TR-PH-4).
 - Corrección de cargas capacitivas con bobina: se dice, no se calcula.
 - CI de GitHub: ver el gate 24.
+
+> **Nota posterior (2026-11-13):** el enlace del diagrama con el esquema (TR-PH-4) y la batería dibujada en el esquema se hicieron en `GATE-CIRCUITS-LAB-CI7-28.md`, dentro de la vista del fasorial (no en el editor de esquemas del proyecto).

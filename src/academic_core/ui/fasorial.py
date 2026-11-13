@@ -7,7 +7,10 @@ que se dice; la suma vectorial (caídas punta con cola) si el circuito es un
 lazo; con varios lazos (ola 25), la del lazo fundamental que se elija, con
 su cierre y su residuo de KVL. Pestaña «Potencias»: el triángulo P, Q, S de lo que entregan las
 fuentes y, con un ``cos φ`` objetivo (ola 27, TR-PH-5), la batería de
-condensadores que lo consigue y el triángulo corregido. Todo lo calcula el dominio (``circuits.fasorial``).
+condensadores que lo consigue y el triángulo corregido. Pestaña «Esquema»
+(ola 28, TR-PH-4): el circuito, enlazado con el diagrama (elegir una rama en
+el esquema o en «Rama» resalta sus fasores y la marca en el otro); tras la
+corrección, el esquema enseña la batería añadida. Todo lo calcula el dominio (``circuits.fasorial``).
 """
 
 from __future__ import annotations
@@ -68,6 +71,18 @@ class FasorialPlot(QWidget):
         capa.addLayout(forma_fp)
         capa.addWidget(self.texto_fp)
         self.pestanas.addTab(pot, "Potencias")
+        from academic_core.ui.schematic import SchematicView
+        self.esquema = SchematicView()
+        self.esquema.read_only = True
+        self.esquema.seleccionable = True
+        self.esquema.setAccessibleName("Esquema enlazado al diagrama fasorial")
+        self.esquema.selection_changed.connect(self._desde_esquema)
+        self.pestanas.addTab(self.esquema, "Esquema")
+        self.rama = QComboBox()
+        self.rama.setAccessibleName("Rama resaltada")
+        self.rama.currentIndexChanged.connect(self._desde_rama)
+        self.resaltada = None
+        self._sincronizando = False
         self.circuito = None
         self.correccion = None
         self.lazo = QComboBox()
@@ -77,6 +92,7 @@ class FasorialPlot(QWidget):
         self.factor = Decimal(1)
         forma = QFormLayout()
         forma.addRow("Lazo:", self.lazo)
+        forma.addRow("Rama:", self.rama)
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
@@ -86,6 +102,33 @@ class FasorialPlot(QWidget):
     def _repinta(self, *_args) -> None:
         if self.diagrama is not None:
             self._pinta(self.diagrama)
+
+    def _resalta(self, ref) -> None:
+        self.resaltada = None if ref is None else ref.upper()
+        if self.diagrama is not None:
+            self._pinta(self.diagrama)
+
+    def _desde_esquema(self, refs) -> None:
+        """Elegir en el esquema resalta los fasores de esa rama."""
+        if self._sincronizando:
+            return
+        ref = next(iter(refs)) if len(refs) == 1 else None
+        nombres = [self.rama.itemText(i).upper() for i in range(self.rama.count())]
+        self._sincronizando = True
+        self.rama.setCurrentIndex(nombres.index(ref.upper())
+                                  if ref is not None and ref.upper() in nombres else 0)
+        self._sincronizando = False
+        self._resalta(ref if ref is not None and ref.upper() in nombres else None)
+
+    def _desde_rama(self, indice: int) -> None:
+        """Elegir en «Rama» resalta sus fasores y la marca en el esquema."""
+        if self._sincronizando:
+            return
+        ref = self.rama.itemText(indice) if indice > 0 else None
+        self._sincronizando = True
+        self.esquema.selected = ref.upper() if ref else None
+        self._sincronizando = False
+        self._resalta(ref)
 
     def _pinta_triangulo(self) -> None:
         cero = Decimal(0)
@@ -120,10 +163,15 @@ class FasorialPlot(QWidget):
             self.correccion = None
             self.texto_fp.setText(str(exc))
             self._pinta_triangulo()
+            self.esquema.set_highlight({})
+            self.esquema.set_circuit(self.circuito)
             return
         self.correccion = r
         self.texto_fp.setText(texto_correccion(r))
         self._pinta_triangulo()
+        if r.circuito is not None:            # el esquema enseña la batería añadida
+            self.esquema.set_circuit(r.circuito)
+            self.esquema.set_highlight({r.ref: "new"})
 
     def lazo_elegido(self):
         d = self.diagrama
@@ -138,6 +186,17 @@ class FasorialPlot(QWidget):
         self.correccion = None
         self.texto_fp.setText("")
         self.btn_corregir.setEnabled(circuito is not None and bool(diagrama.fasores))
+        self.esquema.set_highlight({})
+        self.esquema.set_circuit(circuito)
+        refs = []
+        for f in diagrama.fasores:
+            if f.ref not in refs:
+                refs.append(f.ref)
+        self._sincronizando = True
+        self.rama.clear()
+        self.rama.addItems(["(ninguna)"] + refs)
+        self._sincronizando = False
+        self.resaltada = None
         self.lazo.blockSignals(True)
         self.lazo.clear()
         self.lazo.addItems([lz.nombre for lz in diagrama.lazos])
@@ -151,15 +210,16 @@ class FasorialPlot(QWidget):
         self.factor = k = factor_corrientes(diagrama)
         curvas, marcas = [], []
         for f in diagrama.fasores:
+            resaltado = self.resaltada is not None and f.ref.upper() == self.resaltada
             if f.tipo == "V":
                 punta = (f.re, f.im)
                 curvas.append(Curva(f"V({f.ref})", ((cero, cero), punta), "izq",
-                                    "continua", COLORES[0]))
+                                    "continua", COLORES[4] if resaltado else COLORES[0]))
                 marcas.append(Marcador(f.re, f.im, f"V{f.ref}"))
             else:
                 punta = (f.re * k, f.im * k)
                 curvas.append(Curva(f"I({f.ref})×{k}", ((cero, cero), punta), "izq",
-                                    "discontinua", COLORES[1]))
+                                    "discontinua", COLORES[5] if resaltado else COLORES[1]))
                 marcas.append(Marcador(punta[0], punta[1], f"I{f.ref}"))
         lazo = self.lazo_elegido()
         if lazo is not None:
