@@ -218,7 +218,8 @@ class SimulationPanel(QWidget):
         self._set_state(UiState.RUNNING, "EJECUTANDO…")
         circuit = self._chosen_circuit()  # read on the UI thread
         mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
-        realismo = (self.generador.rout(), self.multimetro.real.isChecked())
+        realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
+                    self.scope.sonda_real())
         worker = ServiceWorker(self._execute, kind,
                                self.detail.toPlainText(), mine, realismo)
         worker.signals.finished.connect(self._on_result)
@@ -227,14 +228,17 @@ class SimulationPanel(QWidget):
 
     def _corre_real(self, realismo, session_id, circuit, analysis, *, probes=(),
                     instruments=(), measurements=(), stimuli=(), verify=False):
-        """CI-7 (§8.10): Rout del generador y carga del multímetro reales.
+        """CI-7 (§8.10): Rout del generador y carga de los instrumentos reales.
 
-        Con el multímetro real se corre dos veces (ideal y cargado) y se
-        devuelve la cargada con la comparación. El circuito cargado es una
-        copia con resistencias de más: el motor de siempre lo resuelve.
+        ``realismo = (rout, multímetro_real[, sonda])``. Con algo que cargue
+        se corre dos veces (ideal y cargado) y se devuelve la cargada con la
+        comparación de lecturas y medidas. El circuito cargado es una copia
+        con resistencias (y condensadores de sonda) de más: el motor de
+        siempre lo resuelve.
         """
         from academic_core.domain.circuits.lab import realismo as rl
-        rout, multimetro_real = realismo or (None, False)
+        rout, multimetro_real, *resto = realismo or (None, False)
+        sonda = resto[0] if resto else None
         if rout is not None:
             fuente = next((c.ref for c in circuit.components
                            if c.type.upper() == "V"), "")
@@ -243,15 +247,20 @@ class SimulationPanel(QWidget):
             circuit, _carga = rl.con_rout(circuit, fuente, rout)
         kwargs = dict(probes=probes, instruments=instruments,
                       measurements=measurements, stimuli=stimuli, verify=verify)
-        if not multimetro_real:
+        if not multimetro_real and sonda is None:
             return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
-        cargado, cargas = rl.carga_instrumentos(circuit, probes, instruments)
+        cargado, cargas = rl.carga_instrumentos(circuit, probes, instruments,
+                                                multimetro=multimetro_real,
+                                                sonda=sonda)
         if not cargas:
             return self.svc.run_analysis(session_id, circuit, analysis, **kwargs), ()
         ideal = self.svc.run_analysis(session_id + "-ideal", circuit, analysis, **kwargs)
         real = self.svc.run_analysis(session_id, cargado, analysis, **kwargs)
-        return real, tuple(rl.compara_lecturas(ideal.run.readings,
-                                               real.run.readings, cargas))
+        comparacion = tuple(rl.compara_lecturas(ideal.run.readings,
+                                                real.run.readings, cargas))
+        comparacion += tuple(rl.compara_lecturas(ideal.run.measurements,
+                                                 real.run.measurements, cargas))
+        return real, comparacion
 
     def _execute(self, kind: str, params_text: str, mine=None, realismo=None):
         import uuid
@@ -375,6 +384,7 @@ class SimulationPanel(QWidget):
         self._pintar_barrido(result)
         self.multimetro.fijar(getattr(result.run, "measurements", ()))
         self.multimetro.fijar_carga(comparacion)
+        self.scope.fijar_carga(comparacion)
         self._pintar_nyquist(result)
         self._pintar_espectro(result)
         self._pintar_ojo(result)

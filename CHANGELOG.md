@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 olas 16–18: tabla virtual, sondas que cargan y medidas reales (CI-7 no cerrada)
+
+- **Ola 16 (§17.7)**: la tabla de datos de las gráficas es virtual (`ui.plot.TablaDatos`/`ModeloDatos`). 10⁶ filas se construyen en 9 ms; la tabla antigua tardaba 11,1 s con 1,69 GB de pico. Corregido un defecto previo: `PlotWidget` se añadía a su propio layout (aviso de Qt) y la lectura del trazador se pintaba encima de la gráfica. `GATE-CIRCUITS-LAB-CI7-16.md`.
+- **Ola 17 (§8.10)**: sonda del osciloscopio ×1 (1 MΩ ∥ 100 pF) y ×10 (10 MΩ ∥ 15 pF) que cargan el circuito (`realismo.con_sonda`, combo en `ui/scope.py`). C de entrada opcional del voltímetro, sin valor por defecto. Comparación de medidas y del módulo AC. Contra la forma cerrada a < 1e-40 en AC. Sin hacer: el ancho de banda del generador y del osciloscopio. `GATE-CIRCUITS-LAB-CI7-17.md`.
+- **Ola 18 (§8.10)**: importar medidas reales en CSV, desviación y diagnóstico guiado por reglas declaradas (`circuits/medidas_reales.py`, botón en el Bode). Las sugerencias no son causas probadas. Sin hacer: el osciloscopio y el barrido. `GATE-CIRCUITS-LAB-CI7-18.md`.
+
 ## 2026-11-12 - Circuitos CI-7 ola 15: lo que reabrió CI-7 (§8.9.1/§8.10; CI-7 no cerrada)
 
 - **Bode**: MF/MG (solo con «es ganancia de lazo»), GBW y referencia de −20 dB/déc, sacados de la traza (`circuits/bode_marcas.py`, interpolación en log f entre muestras); cursores −3 dB / 0 dB / −180° y resumen en texto en `ui/bode.py`.

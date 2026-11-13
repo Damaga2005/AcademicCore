@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QCheckBox, QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFormLayout, QLabel, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, PlotWidget
@@ -53,6 +53,18 @@ class ScopePlot(QWidget):
         self.etiqueta_xy.setAccessibleName("Lectura X-Y")
         self._forma.addRow(self.modo_xy)
         self._forma.addRow(self.etiqueta_xy)
+        # CI-7 ola 17 (§8.10): la sonda real carga el circuito (R ∥ C).
+        self.sonda = QComboBox()
+        self.sonda.setAccessibleName("Sonda del osciloscopio")
+        for texto, clave in (("ideal (no carga)", None),
+                             ("×1: 1 MΩ ∥ 100 pF", "x1"),
+                             ("×10: 10 MΩ ∥ 15 pF", "x10")):
+            self.sonda.addItem(texto, clave)
+        self.etiqueta_sonda = QLabel("")
+        self.etiqueta_sonda.setWordWrap(True)
+        self.etiqueta_sonda.setAccessibleName("Carga de la sonda")
+        self._forma.addRow("Sonda:", self.sonda)
+        self._forma.addRow(self.etiqueta_sonda)
         self._ultimo = None
         self.lissajous = None
 
@@ -60,6 +72,22 @@ class ScopePlot(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addLayout(self._forma)
+
+    def sonda_real(self):
+        """``None`` (ideal), ``"x1"`` o ``"x10"``."""
+        return self.sonda.currentData()
+
+    def fijar_carga(self, comparacion) -> None:
+        """Lo que la sonda real ha cambiado en las medidas (vacío si nada)."""
+        if not comparacion:
+            self.etiqueta_sonda.setText("")
+            return
+        lineas = []
+        for clave, ideal, real, desv, detalle in comparacion:
+            d = "—" if desv is None else f"{float(desv) * 100:+.4g} %"
+            lineas.append(f"{clave}: ideal {ideal} · con sonda {real} · desviación {d}")
+        lineas.append(comparacion[0][4])
+        self.etiqueta_sonda.setText("\n".join(lineas))
 
     def _al_cambiar_pestana(self, indice: int) -> None:
         """La pestaña de datos se reconstruye al entrar ✓."""

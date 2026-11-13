@@ -35,11 +35,11 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from decimal import Decimal
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QLabel, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QHeaderView, QLabel, QTableView,
+    QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 #: Los estilos de trazo: el color nunca es la única señal (§17.7 ✓).
@@ -473,7 +473,10 @@ class PlotWidget(QWidget):
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.setSpacing(2)
-        raiz.addWidget(self, 1)
+        # el propio widget pinta el área de la gráfica: el layout solo coloca
+        # la lectura **debajo** (antes se añadía el widget a su propio layout,
+        # Qt lo rehusaba con un aviso y la lectura ocupaba toda la gráfica)
+        raiz.addStretch(1)
         raiz.addWidget(self.etiqueta_lectura)
 
     # -- datos ---------------------------------------------------------------
@@ -724,22 +727,15 @@ class PlotWidget(QWidget):
         return f"x = {x} · {nombre} = {valor}"
 
     # -- accesibilidad -------------------------------------------------------
-    def tabla_datos(self) -> QTableWidget:
-        """La **tabla de datos** equivalente (§17.7 ✓): los valores en texto ✓."""
-        tabla = QTableWidget(0, 3)
-        tabla.setHorizontalHeaderLabels(["x", "curva", "y"])
-        tabla.setAccessibleName("Tabla de datos de la gráfica")
-        tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        tabla.verticalHeader().hide()
-        tabla.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        for curva in self.curvas:
-            for px, py in curva.puntos:
-                fila = tabla.rowCount()
-                tabla.insertRow(fila)
-                tabla.setItem(fila, 0, QTableWidgetItem(str(px)))
-                tabla.setItem(fila, 1, QTableWidgetItem(curva.nombre))
-                tabla.setItem(fila, 2, QTableWidgetItem(str(py)))
-        return tabla
+    def tabla_datos(self) -> "TablaDatos":
+        """La **tabla de datos** equivalente (§17.7 ✓): los valores en texto ✓.
+
+        Es una tabla **virtual** (ola 16 de CI-7): las filas no se crean, se
+        formatean cuando la vista las pide, así que una curva de 10⁶ puntos
+        cuesta lo mismo de construir que una de 10. Tiene una fila por punto,
+        sin diezmar: la tabla es la vía exacta a los datos.
+        """
+        return TablaDatos(self.curvas)
 
     # -- exportacion ---------------------------------------------------------
     def a_csv(self) -> str:
@@ -779,3 +775,84 @@ class PlotWidget(QWidget):
         self.render(pintor, QPoint(0, 0))
         pintor.end()
         return bytes(buffer.data())
+
+
+COLUMNAS_TABLA = ("x", "curva", "y")
+
+
+class ModeloDatos(QAbstractTableModel):
+    """Las filas ``(x, curva, y)`` de las curvas, calculadas al pedirlas.
+
+    Guarda solo los **offsets acumulados** de cada curva (O(nº de curvas));
+    la fila ``i`` se localiza con una búsqueda binaria y se formatea con
+    ``str`` (el mismo texto que la tabla antigua y que ``a_csv``).
+    """
+
+    def __init__(self, curvas, parent=None):
+        super().__init__(parent)
+        self._curvas = tuple(curvas)
+        self._inicio = []
+        total = 0
+        for curva in self._curvas:
+            self._inicio.append(total)
+            total += len(curva.puntos)
+        self._total = total
+
+    def rowCount(self, parent=QModelIndex()) -> int:  # noqa: N802 — Qt override
+        return 0 if parent.isValid() else self._total
+
+    def columnCount(self, parent=QModelIndex()) -> int:  # noqa: N802 — Qt override
+        return 0 if parent.isValid() else len(COLUMNAS_TABLA)
+
+    def texto(self, fila: int, columna: int):
+        """El texto de la celda, o ``None`` fuera de rango (no se inventa)."""
+        if not (0 <= fila < self._total and 0 <= columna < len(COLUMNAS_TABLA)):
+            return None
+        k = bisect_right(self._inicio, fila) - 1
+        curva = self._curvas[k]
+        if columna == 1:
+            return curva.nombre
+        punto = curva.puntos[fila - self._inicio[k]]
+        return str(punto[0] if columna == 0 else punto[1])
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if role not in (Qt.ItemDataRole.DisplayRole,
+                        Qt.ItemDataRole.AccessibleTextRole) or not index.isValid():
+            return None
+        return self.texto(index.row(), index.column())
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):  # noqa: N802
+        if role != Qt.ItemDataRole.DisplayRole:
+            return None
+        if orientation == Qt.Orientation.Horizontal and 0 <= section < len(COLUMNAS_TABLA):
+            return COLUMNAS_TABLA[section]
+        return str(section + 1)
+
+
+class TablaDatos(QTableView):
+    """La vista de :class:`ModeloDatos`, con el acceso de ``QTableWidget``.
+
+    ``rowCount``/``columnCount``/``item(f, c).text()`` se mantienen para quien
+    leía la tabla antigua; ``item`` crea la celda al pedirla (no la guarda).
+    """
+
+    def __init__(self, curvas, parent=None):
+        super().__init__(parent)
+        self.modelo = ModeloDatos(curvas, self)
+        self.setModel(self.modelo)
+        self.setAccessibleName("Tabla de datos de la gráfica")
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.verticalHeader().hide()
+        # alto de fila fijo: la vista no mide 10⁶ filas para colocarlas
+        self.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+
+    def rowCount(self) -> int:  # noqa: N802 — API de QTableWidget
+        return self.modelo.rowCount()
+
+    def columnCount(self) -> int:  # noqa: N802 — API de QTableWidget
+        return self.modelo.columnCount()
+
+    def item(self, fila: int, columna: int):
+        texto = self.modelo.texto(fila, columna)
+        return None if texto is None else QTableWidgetItem(texto)

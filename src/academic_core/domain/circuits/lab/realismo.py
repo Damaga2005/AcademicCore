@@ -14,10 +14,18 @@ Aquí no hay modelo nuevo de solver: cada instrumento real es **una resistencia
 más en una copia del circuito**, y el motor certificado de siempre resuelve
 esa copia («¡se simula!», §8.10). El circuito original no se toca.
 
+Ola 17 (carga capacitiva): la **sonda del osciloscopio** carga con
+``R ∥ C`` (×1: 1 MΩ ∥ 100 pF, el «≈ 100 pF» del §8.10; ×10: 10 MΩ ∥ 15 pF, los
+mismos valores típicos que ``circuits.instrumentos.OSCILOSCOPIO``) y el
+voltímetro puede llevar una capacidad de entrada ``c_entrada`` si se da (no
+hay valor por defecto: depende del aparato y el spec no da ninguno).
+
 Límites declarados:
 
-* solo resistencias: ni la capacidad de entrada del multímetro ni su ancho de
-  banda (en AC el voltímetro real es, aquí, 10 MΩ puros);
+* sin inductancia de la sonda ni de su masa, sin compensación de la ×10
+  (se modela la ×10 ya compensada vista desde el circuito: ``R ∥ C``);
+* sin ancho de banda del generador ni del osciloscopio (el canal no filtra
+  la traza);
 * el amperímetro se pone en serie con el **primer pin** de la pieza medida
   (su corriente es la misma en los dos pines de un bipolo; en un transistor
   la rama medida sería otra cosa y se rehúsa);
@@ -42,6 +50,13 @@ ROUT_GENERADOR = Decimal("50")          # Ω
 R_VOLTIMETRO = Decimal("10000000")      # Ω (10 MΩ)
 R_SHUNT = Decimal("0.1")                # Ω
 
+#: Sondas del osciloscopio vistas desde el circuito: ``(R, C)`` en paralelo.
+#: Valores típicos (no normativos), iguales a ``instrumentos.OSCILOSCOPIO``.
+SONDAS = {
+    "x1": (Decimal("1000000"), Decimal("1E-10")),     # 1 MΩ ∥ 100 pF
+    "x10": (Decimal("10000000"), Decimal("1.5E-11")),  # 10 MΩ ∥ 15 pF
+}
+
 _BIPOLOS = ("R", "C", "L", "V", "I", "D")
 
 
@@ -58,6 +73,8 @@ class Carga:
     ohmios: Decimal
     entre: tuple        # (red, red)
     detalle: str
+    faradios: object = None   # Decimal | None: la C en paralelo, si la hay
+    ref_c: object = None      # el condensador añadido (C<n>), si lo hay
 
 
 def _copia(circuito: Circuit) -> Circuit:
@@ -70,10 +87,19 @@ def _copia(circuito: Circuit) -> Circuit:
     return nuevo
 
 
-def _ref_libre(circuito: Circuit) -> str:
+def _ref_libre(circuito: Circuit, letra: str = "R") -> str:
+    patron = re.compile(rf"^[{letra.upper()}{letra.lower()}](\d+)$")
     usados = [int(m.group(1)) for c in circuito.components
-              if (m := re.match(r"^[Rr](\d+)$", c.ref))]
-    return f"R{max(usados, default=0) + 1}"
+              if (m := patron.match(c.ref))]
+    return f"{letra.upper()}{max(usados, default=0) + 1}"
+
+
+def _faradios(valor: Decimal):
+    if isinstance(valor, bool) or not isinstance(valor, Decimal) or not valor.is_finite():
+        raise RealismoError("la capacidad del instrumento debe ser un Decimal finito")
+    if valor <= 0:
+        raise RealismoError("la capacidad del instrumento debe ser positiva")
+    return parse_quantity(f"{valor} F")
 
 
 def _red_libre(circuito: Circuit, base: str) -> str:
@@ -135,21 +161,47 @@ def con_rout(circuito: Circuit, fuente: str,
                      f"Rout = {rout} Ω en serie con {pieza.ref}")
 
 
-def con_voltimetro(circuito: Circuit, p: str, n: str = "0",
-                   r_entrada: Decimal = R_VOLTIMETRO) -> tuple[Circuit, Carga]:
-    """El voltímetro real: ``r_entrada`` entre las puntas ``p`` y ``n``."""
+def _en_paralelo(circuito: Circuit, p: str, n: str, ohmios: Decimal,
+                 faradios, instrumento: str, detalle: str) -> tuple[Circuit, Carga]:
+    """Copia con ``ohmios`` (y ``faradios``, si se da) entre ``p`` y ``n``."""
     if p == n:
-        raise RealismoError("el voltímetro necesita dos redes distintas")
+        raise RealismoError(f"el {instrumento} necesita dos redes distintas")
     for red in (p, n):
         if red not in circuito.nets and red != "0":
             raise RealismoError(f"la red {red!r} no está en el circuito")
-    valor = _ohm(r_entrada)
+    valor = _ohm(ohmios)
+    capacidad = None if faradios is None else _faradios(faradios)
     nuevo = _copia(circuito)
-    r = _ref_libre(nuevo)
+    r = _ref_libre(nuevo, "R")
     nuevo.add(Component(r, "R", valor, {"1": p, "2": n}, {},
-                        {"instrumento": "voltímetro"}))
-    return nuevo, Carga(r, "voltímetro", r_entrada, (p, n),
-                        f"voltímetro de {r_entrada} Ω entre {p} y {n}")
+                        {"instrumento": instrumento}))
+    ref_c = None
+    if capacidad is not None:
+        ref_c = _ref_libre(nuevo, "C")
+        nuevo.add(Component(ref_c, "C", capacidad, {"1": p, "2": n}, {},
+                            {"instrumento": instrumento}))
+    return nuevo, Carga(r, instrumento, ohmios, (p, n), detalle, faradios, ref_c)
+
+
+def con_voltimetro(circuito: Circuit, p: str, n: str = "0",
+                   r_entrada: Decimal = R_VOLTIMETRO,
+                   c_entrada=None) -> tuple[Circuit, Carga]:
+    """El voltímetro real: ``r_entrada`` (∥ ``c_entrada``) entre ``p`` y ``n``."""
+    detalle = f"voltímetro de {r_entrada} Ω"
+    if c_entrada is not None:
+        detalle += f" ∥ {c_entrada} F"
+    return _en_paralelo(circuito, p, n, r_entrada, c_entrada, "voltímetro",
+                        f"{detalle} entre {p} y {n}")
+
+
+def con_sonda(circuito: Circuit, p: str, n: str = "0",
+              sonda: str = "x1") -> tuple[Circuit, Carga]:
+    """La sonda real del osciloscopio: ``R ∥ C`` de :data:`SONDAS` entre p y n."""
+    if sonda not in SONDAS:
+        raise RealismoError(f"sonda {sonda!r}: x1 o x10")
+    r, c = SONDAS[sonda]
+    return _en_paralelo(circuito, p, n, r, c, f"sonda {sonda}",
+                        f"sonda {sonda} ({r} Ω ∥ {c} F) entre {p} y {n}")
 
 
 def con_amperimetro(circuito: Circuit, rama: str,
@@ -168,33 +220,49 @@ def con_amperimetro(circuito: Circuit, rama: str,
 
 def carga_instrumentos(circuito: Circuit, sondas: tuple, instrumentos: tuple,
                        r_voltimetro: Decimal = R_VOLTIMETRO,
-                       r_shunt: Decimal = R_SHUNT) -> tuple[Circuit, tuple]:
-    """La copia con la carga de cada multímetro del experimento.
+                       r_shunt: Decimal = R_SHUNT, *, multimetro: bool = True,
+                       sonda=None, c_voltimetro=None) -> tuple[Circuit, tuple]:
+    """La copia con la carga de cada instrumento real del experimento.
 
     ``sondas`` y ``instrumentos`` son los pares ``(clave, spec)`` del
-    laboratorio. Un voltímetro sobre una ``VoltageProbe`` añade su entrada;
-    un amperímetro sobre una ``CurrentProbe`` añade su *shunt*. Los demás
-    instrumentos no cargan (el osciloscopio tiene su modelo de sonda aparte).
-    Lo que no se sabe cargar se rehúsa (``RealismoError``), nunca se omite.
+    laboratorio. Con ``multimetro``, un voltímetro sobre una ``VoltageProbe``
+    añade su entrada (``r_voltimetro`` ∥ ``c_voltimetro`` si se da) y un
+    amperímetro sobre una ``CurrentProbe`` su *shunt*. Con ``sonda`` (``"x1"``
+    o ``"x10"``) cada **canal** del osciloscopio añade su sonda ``R ∥ C`` (un
+    canal es una sonda física: dos canales sobre la misma sonda lógica son
+    dos cargas). Lo que no se sabe cargar se rehúsa (``RealismoError``),
+    nunca se omite.
     """
     from .model import CurrentProbe, InstrumentKind, VoltageProbe
     por_clave = dict(sondas)
     actual, cargas = circuito, []
     for _clave, spec in instrumentos:
-        if spec.kind not in (InstrumentKind.VOLTMETER.value,
-                             InstrumentKind.AMMETER.value):
+        if spec.kind == InstrumentKind.OSCILLOSCOPE.value:
+            if sonda is None:
+                continue
+            for canal in spec.channels:
+                fisica = por_clave.get(canal.probe_key)
+                if not isinstance(fisica, VoltageProbe):
+                    raise RealismoError(
+                        f"canal sobre {canal.probe_key!r}: su sonda no es de tensión")
+                actual, carga = con_sonda(actual, fisica.p, fisica.n, sonda)
+                cargas.append(carga)
             continue
-        sonda = por_clave.get(spec.probe)
+        if not multimetro or spec.kind not in (InstrumentKind.VOLTMETER.value,
+                                               InstrumentKind.AMMETER.value):
+            continue
+        fisica = por_clave.get(spec.probe)
         if spec.kind == InstrumentKind.VOLTMETER.value:
-            if not isinstance(sonda, VoltageProbe):
+            if not isinstance(fisica, VoltageProbe):
                 raise RealismoError(
                     f"voltímetro sobre {spec.probe!r}: su sonda no es de tensión")
-            actual, carga = con_voltimetro(actual, sonda.p, sonda.n, r_voltimetro)
+            actual, carga = con_voltimetro(actual, fisica.p, fisica.n,
+                                           r_voltimetro, c_voltimetro)
         else:
-            if not isinstance(sonda, CurrentProbe):
+            if not isinstance(fisica, CurrentProbe):
                 raise RealismoError(
                     f"amperímetro sobre {spec.probe!r}: su sonda no es de corriente")
-            actual, carga = con_amperimetro(actual, sonda.branch, r_shunt)
+            actual, carga = con_amperimetro(actual, fisica.branch, r_shunt)
         cargas.append(carga)
     return actual, tuple(cargas)
 
@@ -230,10 +298,12 @@ def precision(lectura: Decimal, pct_lectura: Decimal, digitos: int,
 
 
 def compara_lecturas(ideales, reales, cargas) -> list:
-    """``[(clave, ideal, real, desviación|None, detalle)]`` de los multímetros.
+    """``[(clave, ideal, real, desviación|None, detalle)]`` de dos corridas.
 
-    ``ideales``/``reales`` son las ``readings`` de las dos corridas. Solo se
-    comparan lecturas escalares que salieron bien en las dos; una lectura que
+    ``ideales``/``reales`` son las ``readings`` (o las ``measurements``) de
+    las dos corridas. Solo se
+    comparan lecturas escalares que salieron bien en las dos (de un fasor de
+    AC, su **módulo**, con la clave ``|clave|``); una lectura que
     falta o falla en una de ellas se dice, no se compara.
     """
     def escalares(lecturas):
@@ -243,8 +313,26 @@ def compara_lecturas(ideales, reales, cargas) -> list:
             try:
                 valor = r.data.value
             except AttributeError:
-                valor = None
-            salida[r.key] = (str(r.status), valor)
+                try:
+                    valor = r.value        # una medida (MeasurementResult)
+                except AttributeError:
+                    valor = None
+                try:                       # su valor es un Scalar con unidad
+                    valor = valor.value
+                except AttributeError:
+                    pass
+            clave = r.key
+            try:                       # fasor de AC: se compara el módulo
+                re_, im_ = valor.re, valor.im
+            except AttributeError:
+                pass
+            else:
+                if isinstance(re_, Decimal) and isinstance(im_, Decimal):
+                    with localcontext() as ctx:
+                        ctx.prec = _CIFRAS
+                        valor = (re_ * re_ + im_ * im_).sqrt()
+                    clave = f"|{r.key}|"
+            salida[clave] = (str(r.status), valor)
         return salida
     a, b = escalares(ideales), escalares(reales)
     detalle = "; ".join(c.detalle for c in cargas)
