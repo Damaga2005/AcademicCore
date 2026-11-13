@@ -59,3 +59,6 @@ Después de las olas 16, 17 y 18: **18 759 pasan, 0 fallos**, 148 saltadas, 1 xf
 CI-7 y del laboratorio dio 1 fallo propio: la prueba de la página de la ola 15 esperaba una sola
 fila de comparación y ahora también sale la medida `vdc`. Se actualizó esa prueba (comportamiento
 buscado, no regresión).
+
+> **Nota posterior (2026-11-13):** el ancho de banda del generador y del osciloscopio se hizo en
+> `GATE-CIRCUITS-LAB-CI7-19.md`.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-13 - Circuitos CI-7 olas 19–21: ancho de banda, medidas en todas las vistas y Nichols (CI-7 no cerrada)
+
+- **Ola 19 (§8.10)**: ancho de banda finito del osciloscopio (un polo aplicado a la traza, exacto entre muestras; `circuits/ancho_banda.py`) y del generador (RC interno + búfer E, resuelto por el motor; `realismo.con_ancho_banda`). Combos en las dos vistas. `GATE-CIRCUITS-LAB-CI7-19.md`.
+- **Ola 20 (§8.10)**: importar medidas reales también en el osciloscopio (contra el canal 1 tal como se ve) y en el barrido (`ui/medidas_import.py`). Corregido que la conversión de unidades redondeaba a 28 cifras, también en el Bode. `GATE-CIRCUITS-LAB-CI7-20.md`.
+- **Ola 21 (§8.9.1)**: diagrama de Nichols del laboratorio desde la traza, con rejilla M/N de lazo cerrado y M_r (`circuits/nichols_traza.py`, `ui/nichols.py`). `GATE-CIRCUITS-LAB-CI7-21.md`.
+
 ## 2026-11-13 - Circuitos CI-7 olas 16–18: tabla virtual, sondas que cargan y medidas reales (CI-7 no cerrada)
 
 - **Ola 16 (§17.7)**: la tabla de datos de las gráficas es virtual (`ui.plot.TablaDatos`/`ModeloDatos`). 10⁶ filas se construyen en 9 ms; la tabla antigua tardaba 11,1 s con 1,69 GB de pico. Corregido un defecto previo: `PlotWidget` se añadía a su propio layout (aviso de Qt) y la lectura del trazador se pintaba encima de la gráfica. `GATE-CIRCUITS-LAB-CI7-16.md`.

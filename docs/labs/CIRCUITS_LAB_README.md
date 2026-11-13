@@ -15,7 +15,8 @@
 > trazador de curvas del §8.10 y los parámetros S; espectro y Nyquist corregidos en la
 > auditoría del 2026-10-23, `GATE-CIRCUITS-LAB-AUDITORIA-2026-10-23.md`; los detalles de
 > §8.9.1/§8.10 que la reabrieron, hechos el 2026-11-12 en la ola 15, `GATE-CIRCUITS-LAB-CI7-15.md`;
-> olas 16–18 el 2026-11-13: tabla virtual, sondas que cargan y medidas reales en CSV,
+> olas 16–21 el 2026-11-13: tabla virtual, sondas que cargan, medidas reales en CSV,
+> ancho de banda de osciloscopio y generador y Nichols con rejilla M/N,
 > sin cierre formal: CI de GitHub no ejecutada y 60 fps solo en la mediana),
 > CI-9 olas 1–36 hechas, con las once sub-olas (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,
 > control de carga del diodo y del BJT, heterounión/LED/fotodetectores/célula solar/láser,
@@ -1015,6 +1016,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Sonda del osciloscopio** ×1/×10 que carga con `R ∥ C` (`realismo.con_sonda`, combo «Sonda» en el osciloscopio) y C de entrada opcional del voltímetro.
 - **Medidas reales** (`circuits/medidas_reales.py`): importar CSV, desviación por punto y diagnóstico guiado por reglas declaradas. Botón «Importar medidas (CSV)…» en el Bode.
 - Pruebas: `tests/test_circuits_ci7_ola16_tabla.py` (13, una `perf`), `..._ola17_sonda.py` (26) y `..._ola18_medidas.py` (43).
+
+### 2.81d Ancho de banda, medidas en todas las vistas y Nichols (CI-7, olas 19–21, 2026-11-13)
+
+- **Ancho de banda** del osciloscopio (`circuits/ancho_banda.filtra_canal`: un polo aplicado a la traza) y del generador (`realismo.con_ancho_banda`: RC + búfer E). Combos en las dos vistas.
+- **Medidas reales** también en el osciloscopio y en el barrido (`ui/medidas_import.ImportadorMedidas`). La conversión de unidades es exacta.
+- **Nichols** del laboratorio (`circuits/nichols_traza.py`, `ui/nichols.py`) con rejilla M/N y M_r, a partir de la traza del barrido AC.
+- Pruebas: `tests/test_circuits_ci7_ola19_ancho_banda.py` (22), `..._ola20_medidas_vistas.py` (12) y `..._ola21_nichols.py` (17).
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 

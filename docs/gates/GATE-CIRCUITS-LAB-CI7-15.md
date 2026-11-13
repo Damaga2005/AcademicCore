@@ -82,9 +82,9 @@ Pruebas nuevas: `tests/test_circuits_ci7_reapertura.py`, **67** (66 de la suite 
 |---|---|---|
 | — | CI de GitHub | **no ejecutada** |
 | 8.9.3 | 60 fps en el peor fotograma; medida en pantalla real | no cumple / sin medir |
-| 8.10 | capacidad de entrada del multímetro, sonda ×1 de ≈ 100 pF, BW del generador y del osciloscopio | C y sonda hechas en la ola 17 (`-17.md`); BW sin modelar |
+| 8.10 | capacidad de entrada del multímetro, sonda ×1 de ≈ 100 pF, BW del generador y del osciloscopio | C y sonda en la ola 17 (`-17.md`); BW en la ola 19 (`-19.md`) |
 | 8.10 | importar medidas reales (CSV) con diagnóstico guiado | hecho en el Bode en la ola 18 (`-18.md`) |
-| 8.9.1 | Nichols, histograma de MC y diagrama fasorial en la fila de CI-7 | fuera de la lista de la reapertura (ver el gate de cierre) |
+| 8.9.1 | Nichols, histograma de MC y diagrama fasorial en la fila de CI-7 | Nichols en la ola 21 (`-21.md`); histograma y fasorial, sin hacer |
 | 17.7 | tabla de datos de una curva de 10⁶ puntos (una fila por punto) | hecho en la ola 16 (`-16.md`): tabla virtual |
 
 ## 5. Comprobaciones ejecutadas
