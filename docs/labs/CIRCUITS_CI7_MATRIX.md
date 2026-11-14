@@ -32,7 +32,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Nyquist | punto −1, espejo ω < 0 | hecho | ola 7 + auditoría 2026-10-23 |
 | Nyquist | N rodeos con criterio y polos del lazo abierto en SPD | hecho en la página de control | `control/margins.py::nyquist` (n, p, z); la vista del laboratorio dice que no cuenta rodeos (sin los tramos ω→0, ∞) |
 | Nyquist | sentido de ω | **hecho** (ola 39) | `circuits/flechas.py` reparte 4 flechas por rama a distancias iguales de longitud de arco; la flecha lleva la dirección de la cuerda entre muestras (≤ 1,3° de la tangente en la prueba con H = 1/(1+jω)) |
-| Nyquist | círculos M (opcional) | hueco (opcional) | — |
+| Nyquist | círculos M (opcional) | **hecho** (ola 43) | `circuits/circulos_m.py`, `ui/nyquist.py` (casilla «Círculos M»): lugares `|L/(1+L)| = M` (centro `−M²/(M²−1)`, radio `M/|M²−1|`; 0 dB es la recta `Re = −1/2`), recortados a la caja de la trayectoria y −1, con M_r sobre las muestras. `test_circuits_ci7_ola43_circulos_m.py` (cortes con el eje real y `|T| = M` con `mpmath` a 10⁻⁴⁰; M_r contra `1/(2ζ√(1−ζ²))`). **Límites**: el arco recortado acaba en la última muestra dentro de la caja; M_r es cota inferior (muestras); solo vale si la curva es `L(jω)` |
 | Smith | R/X y G/B, VSWR, Γ = 0, desplazamiento por línea, Z/Y | hecho | olas 5, 8, 13 |
 | Smith | adaptación gráfica (stub, λ/4), Touchstone | **fuera de CI-7** | el spec la asigna a CI-10.1 («Smith y adaptación»); Touchstone a CI-15 |
 | Lugar de raíces | ramas, asíntotas, ruptura, cruce jω (Routh), K de un punto, ζ/ωn | hecho en la página de control | `control/locus.py::locus_steps` |
@@ -63,7 +63,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Enlace con el esquema (clic en traza resalta el nodo **y viceversa**) | **hecho en la página de simulación** (olas 39 y 41) | traza → red (ola 39: osciloscopio, Bode, Nyquist, Nichols, espectro; ola 41: también barrido, histograma, dispersión, ojo y las entradas lógicas, incluidos sus tramos X); **red → trazas** (ola 41): un clic en un pin o cable del esquema de la corrida (`SchematicView.elige_red`, `red_elegida`, `red_en`) marca la red y resalta en cada gráfica la curva de cada sonda que la mide (`circuits/enlace_esquema.py`). Fasorial: ola 28. **Límites**: se resalta una curva por gráfica; una sonda diferencial cuenta por su nodo +. Lo que queda fuera va en la fila siguiente |
 | Enlace con el **editor de esquemas del proyecto** y con los diálogos I-V, Smith y trazador | **hecho** (ola 42) para el editor y la I-V; **no aplica** a Smith y trazador | `ui/enlace_proyecto.py` une la página de simulación con el editor del proyecto («Circuitos electrónicos») en los dos sentidos: la red marcada en la simulación (desde una traza o su esquema) se marca en el editor, y un clic en un pin o cable del editor resalta las trazas de las sondas de esa red. **Falla cerrado** (`circuits/enlace_esquema.py::motivo_sin_enlace`): solo si la última corrida es de ese proyecto y circuito, el editor está en la hoja de arriba y la **netlist** simulada es la que muestra el editor; si no (demostración, otro circuito, circuito editado, subhoja) no se marca nada y el editor dice por qué; una edición quita la marca vieja (`SchematicView.set_circuit`). I-V: un clic en la característica o la recta de carga marca en el editor la red del puerto (nodo +), con la misma regla. `test_circuits_ci7_ola42_enlace_proyecto.py`. **Límites**: el diálogo I-V es modal, así que el sentido editor → curva I-V no existe; el clic del editor solo se anuncia con la herramienta de selección y sin modificadores; Smith (una carga escrita a mano) y trazador (un dispositivo suelto) no tienen circuito simulado detrás: ahí el enlace no aplica |
 | Exportación PNG/SVG/**PDF**/CSV/**pgfplots**/**portapapeles** | **hecho** (ola 30) | antes no había forma de exportar desde la interfaz; ahora menú contextual. pgfplots no compilado con LaTeX (no hay en el contenedor) |
-| MAT (opcional) | hueco (opcional) | — |
+| MAT (opcional) | **hecho** (ola 43) | `infrastructure/mat5.py` (MAT nivel 5 sin dependencias) y «Exportar MAT (MATLAB/Octave)…» del menú de cada gráfica: una matriz `N × 2` por curva con su nombre y su eje, y los rótulos de los ejes. `test_circuits_ci7_ola43_mat.py`: leído con `scipy.io.loadmat` y con **GNU Octave 8.4**. **Límites**: doble precisión IEEE (no los `Decimal` exactos: eso es CSV/pgfplots); textos en unidades UTF-16; no probado en MATLAB |
 | Diezmado min-max hasta 10⁶ puntos | hecho | ola 15 |
 | 60 fps / < 50 ms por fotograma (§8.15) | **hecho sin pantalla** (ola 31) | mediana ≈ 7 ms, p90 ≈ 9–11 ms, máximo en régimen ≈ 12–14 ms; primer fotograma tras `fijar` ≈ 40 ms. **No verificable aquí** en pantalla real |
 | Lo que queda fuera de la vista no se pinta aplastado contra el borde | **hecho** (ola 31; defecto previo) | recorte Liang–Barsky; antes `a_pix` acotaba y dibujaba una traza falsa en el marco |
@@ -96,7 +96,15 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | T8-9 CSV ida y vuelta | hecho (reverificación) y CSV exportado desde el menú releído (ola 30) |
 | T8-11 tabla equivalente y descripción textual | tabla hecha (ola 16); sin prueba con lector de pantalla real (**no verificable aquí**) |
 
-## 5. Recuento (2026-11-14, tras la ola 42)
+## 5. Recuento (2026-11-14, tras la ola 43)
+
+> **Ola 43** (`GATE-CIRCUITS-LAB-CI7-43.md`): los dos huecos **opcionales** (círculos M del Nyquist y exportación MAT)
+> pasan a **hechos**. Recuento tras la ola 43: **51 hechas, 1 parcial, 1 hueco, 3 fuera, 1 no verificable** (57
+> filas). El parcial es el fasorial enlazado y el hueco las curvas de dispositivo `Id-Vgs`, `Ic-Vbe`, `gm/Id`; los
+> dos están fuera de la fila. No queda ningún hueco opcional. **CI-7 sigue en cierre parcial**: nada se ha visto en
+> pantalla real y la CI de GitHub no corre.
+
+### Texto tras la ola 42
 
 > **Ola 42** (`GATE-CIRCUITS-LAB-CI7-42.md`): el hueco «enlace con el editor de esquemas del proyecto y con los
 > diálogos I-V, Smith y trazador» pasa a **hecho** para el editor (los dos sentidos) y la I-V (traza → red); para Smith

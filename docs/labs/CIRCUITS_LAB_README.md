@@ -1102,6 +1102,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **No aplica**: Smith y trazador (sin circuito simulado detrás).
 - Pruebas: `tests/test_circuits_ci7_ola42_enlace_proyecto.py` (9); gate `GATE-CIRCUITS-LAB-CI7-42.md`.
 
+### 2.81p Círculos M del Nyquist y exportación MAT (CI-7, ola 43, 2026-11-14)
+
+- **Dominio** `circuits/circulos_m.py`: `circulo_m`, `trazos_m` (recortados a `caja`), `m_r`, `parsea_m`. **Vista**: casilla «Círculos M» y valores en dB en `ui/nyquist.py`.
+- **MAT** `infrastructure/mat5.py` (nivel 5, sin compresión, sin dependencias) y `PlotWidget.a_mat` / «Exportar MAT…».
+- Pruebas: `tests/test_circuits_ci7_ola43_*.py` (15; la de Octave se salta si no está instalado); gate `GATE-CIRCUITS-LAB-CI7-43.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

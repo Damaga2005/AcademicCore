@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QLineEdit, QTabWidget, QVBoxLayout, QWidget,
+    QCheckBox, QHBoxLayout, QLabel, QLineEdit, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from academic_core.ui.plot import COLORES, Curva, Ejes, Flecha, Marcador, PlotWidget
@@ -51,6 +51,25 @@ class NyquistPlot(QWidget):
         fila.addWidget(self.d_min)
         raiz.addLayout(fila)
         raiz.addWidget(self.etiqueta_margen)
+        # CI-7 ola 43 (§8.9.1, «círculos M (opc.)»): lugares |L/(1+L)| = M,
+        # recortados a la caja de la trayectoria, y M_r sobre las muestras.
+        from academic_core.domain.circuits.circuits.circulos_m import M_DB
+        self.ver_m = QCheckBox("Círculos M")
+        self.ver_m.setAccessibleName("Dibujar los círculos M")
+        self.ver_m.toggled.connect(self._repinta)
+        self.valores_m = QLineEdit(", ".join(f"{m:f}" for m in M_DB))
+        self.valores_m.setAccessibleName("Valores de M en dB")
+        self.valores_m.setPlaceholderText("M en dB, separados por comas (0 dB es la recta Re = −1/2)")
+        self.valores_m.editingFinished.connect(self._repinta)
+        self.etiqueta_m = QLabel("")
+        self.etiqueta_m.setWordWrap(True)
+        self.etiqueta_m.setAccessibleName("Círculos M y M_r")
+        fila_m = QHBoxLayout()
+        fila_m.addWidget(self.ver_m)
+        fila_m.addWidget(self.valores_m, 1)
+        raiz.addLayout(fila_m)
+        raiz.addWidget(self.etiqueta_m)
+        self.pico_m = None
         self.margen = None
         self._ultimo = None
 
@@ -89,7 +108,10 @@ class NyquistPlot(QWidget):
                 curvas += (Curva(nombre="H(−jω)", puntos=espejo, eje="izq",
                                  estilo="discontinua", color=COLORES[0]),)
         flechas = self._flechas(puntos, curvas)
+        circulos, marcas_m = self._circulos_m(curvas, critico)
         extra, marcas = self._anota_margen(curvas, critico)
+        extra = circulos + extra
+        marcas = marcas_m + marcas
         curvas += extra
         marcadores.extend(marcas)
         self.grafica.fijar(ejes, curvas, (), tuple(marcadores), flechas)
@@ -141,6 +163,49 @@ class NyquistPlot(QWidget):
         partes.extend(m.avisos)
         self.etiqueta_margen.setText(" · ".join(partes))
         return extra, [Marcador(m.x, m.y, f"d mín {float(m.distancia):.3g}")]
+
+    def _circulos_m(self, curvas, critico) -> tuple:
+        """``(curvas, marcadores)`` de los círculos M (dominio ``circulos_m``) y
+        de M_r. Solo con la casilla marcada."""
+        from academic_core.domain.circuits.circuits.circulos_m import (
+            AVISO_LAZO, caja, m_r, parsea_m, trazos_m,
+        )
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.pico_m = None
+        if not self.ver_m.isChecked() or not curvas:
+            self.etiqueta_m.setText("")
+            return (), []
+        try:
+            valores = parsea_m(self.valores_m.text())
+        except EntradaInvalida as exc:
+            self.etiqueta_m.setText(f"círculos M no válidos: {exc}")
+            return (), []
+        todos = [p for c in curvas for p in c.puntos]
+        recorte = caja(todos, (Decimal(str(critico[0])), Decimal(str(critico[1]))))
+        salida, fuera = [], []
+        for k, m_db in enumerate(valores):
+            trazos = trazos_m(m_db, recorte)
+            if not trazos:
+                fuera.append(f"{m_db.normalize():f}")
+            for t in trazos:
+                salida.append(Curva(nombre=f"M = {m_db.normalize():f} dB", puntos=t, eje="izq",
+                                    estilo="punteada", color=COLORES[2 + k % 4]))
+        partes = []
+        marcas = []
+        pico = m_r(curvas[0].puntos)
+        self.pico_m = pico
+        if pico is not None:
+            if pico.m_db is None:
+                partes.append("M_r no finito: la curva pasa por −1")
+            else:
+                partes.append(f"M_r = {float(pico.m_db):.4g} dB (máximo de |L/(1+L)| en las "
+                              "muestras: cota inferior del pico real)")
+                marcas.append(Marcador(pico.x, pico.y, f"M_r {float(pico.m_db):.3g} dB"))
+        if fuera:
+            partes.append(f"fuera del encuadre: M = {', '.join(fuera)} dB")
+        partes.append(AVISO_LAZO)
+        self.etiqueta_m.setText(" · ".join(partes))
+        return tuple(salida), marcas
 
     @staticmethod
     def _flechas(puntos, curvas, cantidad: int = 4) -> tuple:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-14 - Circuitos CI-7 ola 43: círculos M del Nyquist y exportación MAT (los dos huecos opcionales; CI-7 sigue en cierre parcial)
+
+- **Círculos M (§8.9.1)**: casilla «Círculos M» en el Nyquist: lugares `|L/(1+L)| = M` (0 dB es la recta `Re = −1/2`) recortados al encuadre de la trayectoria, y M_r sobre las muestras (`circuits/circulos_m.py`). Solo valen para la ganancia de lazo y se dice.
+- **Exportación MAT (§8.9.3)**: «Exportar MAT (MATLAB/Octave)…» en el menú de cada gráfica; escritor MAT nivel 5 sin dependencias (`infrastructure/mat5.py`). Doble precisión IEEE: los datos exactos siguen en CSV y pgfplots.
+- Durante la ola se probó escribir los textos en `miUTF8`: Octave los cortaba (cuenta bytes). Se quedan en `miUINT16` (unidades UTF-16, como MATLAB), leídos bien por Octave 8.4 y por `scipy` con `uint16_codec="utf-16"`.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 51 hechas, 1 parcial (fasorial), 1 hueco (curvas de dispositivo), 3 fuera, 1 no verificable; los dos restantes, fuera de la fila. Ningún hueco opcional. Pruebas `tests/test_circuits_ci7_ola43_*.py` (15); 30/30 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-43.md`.
+
 ## 2026-11-14 - Circuitos CI-7 ola 42: enlace de las trazas con el editor de esquemas del proyecto (CI-7 sigue en cierre parcial)
 
 - **Simulación ↔ editor del proyecto (§8.9.3)**: la red marcada en la página de simulación (desde una traza o su esquema) se marca en el editor de «Circuitos electrónicos», y un clic en un pin o cable del editor resalta las trazas que miden esa red (`ui/enlace_proyecto.py`, creado en la ventana principal).

@@ -1279,6 +1279,34 @@ class PlotWidget(QWidget):
         """La gráfica como figura pgfplots de LaTeX, con los datos exactos."""
         return a_pgfplots(self.ejes, self.curvas)
 
+    def a_mat(self) -> bytes:
+        """CI-7 ola 43 (§8.9.3, «MAT opcional»): las series en un fichero MAT de
+        nivel 5 (``infrastructure/mat5.py``). Una matriz ``N × 2`` ``[x, y]`` por
+        curva, con su nombre original en ``<variable>_nombre`` y su eje en
+        ``<variable>_eje``; los rótulos de los ejes en ``eje_x``, ``eje_izq`` y
+        ``eje_der``. En doble precisión IEEE: **no** son los datos exactos (eso es
+        el CSV o el pgfplots)."""
+        from academic_core.infrastructure import mat5
+        usados = {"eje_x", "eje_izq", "eje_der"}
+        ejes = self.ejes or Ejes()
+
+        def rotulo(etiqueta, unidad):
+            return f"{etiqueta} ({unidad})" if unidad else etiqueta
+
+        variables = [mat5.matriz_char("eje_x", rotulo(ejes.etiqueta_x, ejes.unidad_x)),
+                     mat5.matriz_char("eje_izq", rotulo(ejes.etiqueta_izq, ejes.unidad_izq)),
+                     mat5.matriz_char("eje_der", rotulo(ejes.etiqueta_der, ejes.unidad_der))]
+        for curva in self.curvas:
+            # el nombre y sus dos compañeros, sin chocar con nada usado
+            base = mat5.nombre_variable(curva.nombre, usados)
+            while {f"{base}_nombre", f"{base}_eje"} & usados:
+                base = mat5.nombre_variable(base, usados)
+            usados.update({f"{base}_nombre", f"{base}_eje"})
+            variables.append(mat5.matriz_double(base, [(x, y) for x, y in curva.puntos]))
+            variables.append(mat5.matriz_char(f"{base}_nombre", curva.nombre))
+            variables.append(mat5.matriz_char(f"{base}_eje", curva.eje))
+        return mat5.fichero(variables)
+
     def copiar_al_portapapeles(self) -> None:
         """Copia la imagen y, como texto, el CSV de las series (§8.9.3)."""
         from PySide6.QtCore import QMimeData
@@ -1291,7 +1319,7 @@ class PlotWidget(QWidget):
     #: extensión → (método, binario)
     FORMATOS = {".csv": ("a_csv", False), ".png": ("a_png", True),
                 ".svg": ("a_svg", True), ".pdf": ("a_pdf", True),
-                ".tex": ("a_pgfplots", False)}
+                ".tex": ("a_pgfplots", False), ".mat": ("a_mat", True)}
 
     def exportar(self, ruta) -> None:
         """Escribe la gráfica en ``ruta``; el formato sale de la extensión."""
@@ -1314,7 +1342,8 @@ class PlotWidget(QWidget):
         menu.setAccessibleName("Exportar la gráfica")
         for texto, extension in (("Exportar CSV…", ".csv"), ("Exportar PNG…", ".png"),
                                  ("Exportar SVG…", ".svg"), ("Exportar PDF…", ".pdf"),
-                                 ("Exportar pgfplots (LaTeX)…", ".tex")):
+                                 ("Exportar pgfplots (LaTeX)…", ".tex"),
+                                 ("Exportar MAT (MATLAB/Octave)…", ".mat")):
             accion = menu.addAction(texto)
             accion.setData(extension)
             accion.triggered.connect(lambda _=False, e=extension: self._pide_ruta(e))
