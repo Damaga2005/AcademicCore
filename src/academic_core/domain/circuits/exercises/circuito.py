@@ -21,7 +21,13 @@ tensión de salida con la de la red de referencia:
 
 Lo que el motor no resuelve (diodos, transistores…) queda ``no_verificado``:
 sin puntos y para revisión, nunca «incorrecto» ni «correcto» por defecto.
-El transitorio (10 instantes del spec) no se compara todavía.
+**Transitorio (ola 11)**: con ``transitorio`` en el objetivo se compara también la
+respuesta a un escalón de 1 V con **condiciones iniciales nulas** (C y L en 0) en
+``instantes`` instantes (10 por defecto, §15.4.3.3) hasta ``tstop``, con el integrador
+trapezoidal de paso fijo del laboratorio aplicado **igual** a la red del alumno y a la de
+referencia: el error del método es el mismo en las dos y se compara con la tolerancia
+del objetivo. Es una comparación numérica en esos instantes, no una demostración de
+equivalencia temporal. Redes que el integrador no resuelve (no lineales) → ``no_verificado``.
 """
 
 from __future__ import annotations
@@ -156,6 +162,34 @@ def _ac(red: Red, salida: str, f: str):
     return _fasor(v), "ok", ""
 
 
+def _tran(red: Red, salida: str, tstop: Decimal, instantes: int, pasos: int):
+    """(lista de Fraction en los instantes k·tstop/instantes | None, estado, diagnóstico)."""
+    import copy
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig, TransientStatus, solve_transient,
+    )
+    c = copy.deepcopy(red.circuito)
+    for x in c.components:
+        if x.type.upper() == "C":
+            x.parameters["ic"] = Quantity(Decimal(0), parse_unit("V"))
+        elif x.type.upper() == "L":
+            x.parameters["ic"] = Quantity(Decimal(0), parse_unit("A"))
+    h = tstop / pasos
+    cfg = TransientConfig("TR", tstop, h, h, h, Decimal("1e-3"), Decimal("1e-6"), adaptive=False)
+    try:
+        r = solve_transient(c, cfg)
+    except (CircuitError, ValueError) as e:
+        return None, "invalid", str(e)
+    if r.status != TransientStatus.COMPLETED:
+        estado = "unsupported" if r.status == TransientStatus.UNSUPPORTED else "invalid"
+        return None, estado, "; ".join(r.diagnostics[-1:])
+    tr = r.node_trajectory(salida)
+    if tr is None or len(tr) < pasos + 1:
+        return None, "invalid", f"sin tensión en {salida}"
+    paso = pasos // instantes
+    return [Fraction(tr[k * paso]) for k in range(1, instantes + 1)], "ok", ""
+
+
 @dataclass(frozen=True)
 class Punto:
     nombre: str          # "continua" o "1 kHz"
@@ -177,9 +211,15 @@ class ObjetivoCircuito:
     tipos: tuple
     serie: str | None
     tipo: str = TIPO
+    transitorio: tuple | None = None     # (tstop, instantes, pasos, referencia: tuple[Fraction])
 
     def esperado(self) -> str:
-        return "; ".join(f"{p.nombre}: {_polar(*p.referencia)}" for p in self.puntos_prueba)
+        txt = "; ".join(f"{p.nombre}: {_polar(*p.referencia)}" for p in self.puntos_prueba)
+        if self.transitorio:
+            tstop, n, _p, ref = self.transitorio
+            txt += ("; " if txt else "") + f"transitorio: {n} instantes hasta {tstop} s, " \
+                f"v(t_n) = {float(ref[-1]):.4g} V al final"
+        return txt
 
     def restricciones(self, red: Red) -> list:
         notas = []
@@ -230,9 +270,27 @@ class ObjetivoCircuito:
                 return Resultado("incorrecto", Fraction(0), tuple(notas) + (
                     f"contraejemplo en {p.nombre}, nudo {self.salida}: se esperaba "
                     f"{_polar(*p.referencia)} y tu circuito da {_polar(*dado)}",), esp)
+        extra = ""
+        if self.transitorio:
+            tstop, n, pasos, ref = self.transitorio
+            vals, est, diag = _tran(red, self.salida, tstop, n, pasos)
+            if est == "unsupported":
+                return Resultado(NO_VERIFICADO, Fraction(0), tuple(notas) + (
+                    f"transitorio: el motor no resuelve esta red ({diag}); queda para revisión",), esp)
+            if est != "ok":
+                return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                    f"transitorio: tu circuito no tiene solución ({diag})",), esp)
+            for k, (a, r) in enumerate(zip(vals, ref), start=1):
+                if abs(a - r) > max(self.tol * abs(r), self.tol_abs):
+                    t = Fraction(tstop) * k / n
+                    return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                        f"contraejemplo en t = {float(t):.4g} s, nudo {self.salida}: se esperaba "
+                        f"{float(r):.4g} V y tu circuito da {float(a):.4g} V (escalón de 1 V, "
+                        "condiciones iniciales nulas)",), esp)
+            extra = f" y en los {n} instantes del transitorio"
         return Resultado("correcto", Fraction(1), tuple(notas) + (
-            f"misma respuesta en los {len(self.puntos_prueba)} puntos de prueba "
-            "(equivalencia en esos puntos, no en todas las frecuencias)",), esp)
+            f"misma respuesta en los {len(self.puntos_prueba)} puntos de prueba{extra} "
+            "(equivalencia en esos puntos, no en todas las frecuencias ni en todos los instantes)",), esp)
 
 
 def _frecuencias(banda, n: int = 5) -> tuple:
@@ -255,7 +313,7 @@ def _frecuencias(banda, n: int = 5) -> tuple:
 
 def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
     campos = {"id", "tipo", "puntos", "pista", "referencia", "entrada", "salida", "banda",
-              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie"}
+              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie", "transitorio"}
     extra = set(o) - campos
     if extra:
         raise _Invalido(f"{donde}: campos desconocidos {sorted(extra)}")
@@ -315,5 +373,30 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
         if est != "ok":
             raise _Invalido(f"{donde}: la referencia no se resuelve a {f} ({diag})")
         pts.append(Punto(f, f, v))
+    tran = None
+    if "transitorio" in o:
+        tran = _carga_transitorio(o["transitorio"], red, salida, donde)
     return ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida,
-                            tuple(pts), previo.tol, previo.tol_abs, maxc, tipos, serie)
+                            tuple(pts), previo.tol, previo.tol_abs, maxc, tipos, serie, TIPO, tran)
+
+
+def _carga_transitorio(t, red: Red, salida: str, donde: str) -> tuple:
+    if not isinstance(t, dict) or not set(t) <= {"tstop", "instantes", "pasos"} or "tstop" not in t:
+        raise _Invalido(f"{donde}: transitorio: {{tstop, instantes?, pasos?}}")
+    try:
+        r = lee(str(t["tstop"]))
+    except RespuestaIlegible as e:
+        raise _Invalido(f"{donde}: transitorio: {e}") from None
+    if r.unidad is None or r.unidad.base != "s" or r.a_base() <= 0:
+        raise _Invalido(f"{donde}: transitorio: tstop es un tiempo positivo")
+    n = t.get("instantes", 10)
+    pasos = t.get("pasos", 500)
+    if not (isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 50) \
+            or not (isinstance(pasos, int) and not isinstance(pasos, bool) and 100 <= pasos <= 2000) \
+            or pasos % n:
+        raise _Invalido(f"{donde}: transitorio: instantes en 1–50, pasos en 100–2000 y múltiplo de instantes")
+    tstop = r.a_base()
+    vals, est, diag = _tran(red, salida, tstop, n, pasos)
+    if est != "ok":
+        raise _Invalido(f"{donde}: la referencia no se resuelve en el tiempo ({diag})")
+    return (tstop, n, pasos, tuple(vals))
