@@ -11,7 +11,7 @@ no hecho, sin clasificar o sin verificar). Lo que no se pudo hacer, y por qué, 
 | # | Hueco | Antes | Ahora | Pruebas |
 |---|---|---|---|---|
 | 1 | MP4 de la animación (§6.12, opcional) | no hecho | **hecho** con `ffmpeg` externo | `test_circuits_ci7_ola53_exporta_mp4.py` (20) |
-| 2 | Etiquetas sin solapar con *halo* (§6.9) | no hecho | **hecho** (voraz + exhaustivo en grupos pequeños) | `test_circuits_ci7_ola53_etiquetas_sin_solape.py` (28) |
+| 2 | Etiquetas sin solapar con *halo* (§6.9) | no hecho | **hecho** (voraz + exhaustivo en grupos pequeños) | `test_circuits_ci7_ola53_etiquetas_sin_solape.py` (29) |
 | 3 | Cruce con salto (§6.9, opcional) | sin clasificar | **hecho**, apagado por defecto | `test_circuits_ci7_ola53_saltos_en_cruces.py` (14) |
 | 4 | `Quantity.format(figures)` ignoraba `figures` | anotado | **corregido** (el valor por defecto sigue exacto) | `test_circuits_quantity_format_cifras.py` (19) |
 | 5 | Violación de segmento al cerrar (previa a la ola 50) | sin investigar | **causa hallada y corregida** | `test_circuits_ola53_portapapeles_al_salir.py` (5) |
@@ -191,7 +191,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider \
   tests/test_circuits_ola53_lot_dev.py tests/test_circuits_ola53_tabla_materiales.py \
   tests/test_circuits_ola53_cifras_y_forma_exacta.py tests/test_circuits_ola53_bjt_pequena_senal_opcionales.py \
   tests/test_circuits_ola53_beta_ic.py tests/test_circuits_ola53_tr_ss_7.py tests/test_circuits_ci7_ola50_lado_a_lado.py
-# 166 nuevas + las 106 de la ola 50
+# 167 nuevas + las 106 de la ola 50
 ```
 
 Batería de regresión: ver §6.

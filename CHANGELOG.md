@@ -11,7 +11,7 @@
 - **§5.2.4**: el panel de cálculos enseña 3 cifras por defecto (2, 3 o todas) y la **forma exacta** en fracción, opcional.
 - **BJT en pequeña señal** (§9.4.2): equivalente en T, `ro` con VA y `rbb′`, opcionales y con su diálogo. **β(IC) por tabla** con caída a alta inyección en el punto Q (§9.4.1). **TR-SS-7** en parte: asociaciones serie/paralelo como pasos (sin Miller ni reflexión).
 - Siguen rehusados: transistores y otros símbolos en LTspice y Falstad (sin fuente fiable de geometría ni oráculo ejecutable). Del generador y el corrector de CI-13 (trampas, signo, cifras al corregir): bloqueados.
-- 166 pruebas nuevas en 12 ficheros; mutaciones 14/14, 24/26 (2 equivalentes) y 28/28. `GATE-CIRCUITS-LAB-HUECOS-53.md`.
+- 167 pruebas nuevas en 12 ficheros; mutaciones 14/14, 24/26 (2 equivalentes) y 28/28. `GATE-CIRCUITS-LAB-HUECOS-53.md`.
 
 ## 2026-11-14 - Circuitos, ola 52: valores del esquema en notación de ingeniería (§6.9)
 

@@ -1144,7 +1144,7 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **MP4**: `ui/exporta_pasos.py` (`.mp4`, necesita `ffmpeg`). **Etiquetas sin solapar**: `ui/canvas/etiquetas.py` y `SchematicView._pinta_etiquetas`. **Saltos en cruces**: `ui/canvas/cruces.py`, casilla «Saltos en cruces».
 - **Portapapeles al salir**: `ui/plot.py` (`_al_salir_portapapeles`). **Cifras y forma exacta**: `application/ci9_lab.presenta` y `ui/ci9_lab.py`.
 - **BJT en pequeña señal** (T, `ro`, `rbb′`) y **TR-SS-7** serie/paralelo: `circuits/dibujo.a_pequena_senal`. **β(IC)**: `circuits/calc_dispositivos.calc_bjt_q(beta_ic=…)`. `Quantity.format(figures)`: `domain/circuits/units.py`.
-- Pruebas: 12 ficheros `tests/test_circuits_*ola53*.py` y `tests/test_circuits_quantity_format_cifras.py` (166); gate `GATE-CIRCUITS-LAB-HUECOS-53.md`.
+- Pruebas: 12 ficheros `tests/test_circuits_*ola53*.py` y `tests/test_circuits_quantity_format_cifras.py` (167); gate `GATE-CIRCUITS-LAB-HUECOS-53.md`.
 
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
