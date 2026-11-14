@@ -120,6 +120,12 @@ class Component:
         for pin, net in self.pins.items():
             if not net or not str(net).strip():
                 raise CircuitError(f"{self.ref}.{pin}: empty net")
+        orden = COMPONENT_PINS[self.type.upper()]
+        if list(self.pins) != list(orden):
+            # 2026-11-14 (defecto demostrado, tests/test_circuits_orden_pines.py): varias
+            # partes del motor leen los pines en el orden del dict; un V con {"-", "+"}
+            # daba el balance de potencias con el signo cambiado. Se guarda el canónico.
+            object.__setattr__(self, "pins", {p: self.pins[p] for p in orden})
         if self.value is not None and not isinstance(self.value, Quantity):
             raise CircuitError("value must be a Quantity")
 

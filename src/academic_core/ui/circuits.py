@@ -241,6 +241,10 @@ class EngineeringPanel(QWidget):
         self.btn_import_ltspice = QPushButton("Importar LTspice…")
         self.btn_import_ltspice.setToolTip("Traer un esquema de LTspice (.asc: R, C, L, diodos y "
                                            "fuentes de tensión) como circuito nuevo del proyecto")
+        self.btn_import_falstad = QPushButton("Importar Falstad…")
+        self.btn_import_falstad.setToolTip("Traer un circuito de Falstad/CircuitJS (formato de "
+                                           "texto: R, C, L, diodos y fuentes continuas) como "
+                                           "circuito nuevo del proyecto")
         self.btn_oracle = QPushButton("Punto de trabajo…")
         self.btn_oracle.setToolTip("Resolver el circuito en DC y contrastar el resultado con "
                                    "ngspice (implementación independiente)")
@@ -262,7 +266,7 @@ class EngineeringPanel(QWidget):
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
                   self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
-                  self.btn_oracle):
+                  self.btn_import_falstad, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -488,6 +492,7 @@ class EngineeringPanel(QWidget):
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_import_kicad.clicked.connect(self._importar_kicad)
         self.btn_import_ltspice.clicked.connect(self._importar_ltspice)
+        self.btn_import_falstad.clicked.connect(self._importar_falstad)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
@@ -551,6 +556,7 @@ class EngineeringPanel(QWidget):
         self.btn_import_spice.setEnabled(bool(self.project))
         self.btn_import_kicad.setEnabled(bool(self.project))
         self.btn_import_ltspice.setEnabled(bool(self.project))
+        self.btn_import_falstad.setEnabled(bool(self.project))
         self.btn_oracle.setEnabled(bool(self.project and self.circuit_name))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_export_img.setEnabled(bool(self.project and self.circuit_name))
@@ -2500,6 +2506,33 @@ class EngineeringPanel(QWidget):
             self.circuits.setCurrentRow(self._cnames.index(nombre))
         self.ultimo_aviso_ltspice = avisos
         information(self, "LTspice importado",
+                    f"El circuito «{nombre}» se añadió al proyecto."
+                    + ("\n\n" + "\n".join(f"• {a}" for a in avisos) if avisos else ""))
+
+    def _importar_falstad(self, ruta: str | None = None) -> None:
+        """Traer un circuito de Falstad/CircuitJS como circuito nuevo (ola 49, §18.2)."""
+        if not self.project:
+            show_ui_error(self, ValueError("elige primero un proyecto"), "Falstad")
+            return
+        if ruta is None:
+            from PySide6.QtWidgets import QFileDialog
+            ruta, _ = QFileDialog.getOpenFileName(self, "Importar circuito de Falstad/CircuitJS",
+                                                  "", "Circuito de CircuitJS (*.txt *.circuitjs)")
+            if not ruta:
+                return
+        try:
+            from pathlib import Path
+            datos = Path(ruta).read_bytes()
+            nombre, avisos = self.eng.importar_falstad(self.project, datos, Path(ruta).stem)
+        except Exception as e:
+            show_ui_error(self, e, "Importar Falstad")
+            return
+        self._invalidate_history()
+        self._select_project()
+        if nombre in self._cnames:
+            self.circuits.setCurrentRow(self._cnames.index(nombre))
+        self.ultimo_aviso_falstad = avisos
+        information(self, "Falstad importado",
                     f"El circuito «{nombre}» se añadió al proyecto."
                     + ("\n\n" + "\n".join(f"• {a}" for a in avisos) if avisos else ""))
 

@@ -1122,6 +1122,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **LTspice**: `circuits/importa_ltspice.py` (`importa_ltspice`, `redes_ltspice`), `CircuitsService.importar_ltspice`, botón «Importar LTspice…» (`ui/circuits.py`).
 - Pruebas: `tests/test_circuits_ci7_ola4{7,8}_*.py` (118; 11 `external` con el corpus de LTspice); gate `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
 
+### 2.81s Importación de Falstad/CircuitJS y orden de los pines (ola 49, 2026-11-14)
+
+- **Falstad**: `circuits/importa_falstad.py` (`importa_falstad`), `CircuitsService.importar_falstad`, botón «Importar Falstad…» (`ui/circuits.py`).
+- **Orden de los pines**: `Component.__post_init__` (`domain/circuits/circuit.py`) guarda el orden de `COMPONENT_PINS`.
+- Pruebas: `tests/test_circuits_ci7_ola49_falstad.py` (43; 2 `external` con el corpus de CircuitJS) y `tests/test_circuits_orden_pines.py` (5); gate `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, ola 49: importación de Falstad/CircuitJS y orden canónico de los pines
+
+- **Importar Falstad/CircuitJS (§18.2, D12), en parte**: formato de texto con cables, R, C, L, diodos, fuentes de corriente, fuentes y raíles continuos, tierras y etiquetas. Las reglas de terminales, polaridad y conexión salen de leer el código de CircuitJS (`8ac55f22`); **no** se ejecutó CircuitJS. Lo demás se rehúsa (transistores, interruptores, AO, lógica, ondas, saturación…). Botón «Importar Falstad…».
+- **Corregido (defecto previo del motor)**: varias partes del motor leían los pines en el orden del diccionario; una fuente creada con `{"-", "+"}` cambiaba el signo de su potencia y el OP fallaba el balance. `Component` guarda ahora el orden canónico de su tipo (`tests/test_circuits_orden_pines.py`).
+- Inventario de los «opcionales» del spec en el gate: sin código encontrado, la flecha de correspondencia y el GIF/MP4; varios, sin clasificar.
+- Pruebas `tests/test_circuits_ci7_ola49_falstad.py` (43) y `test_circuits_orden_pines.py` (5); 30/30 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
 ## 2026-11-14 - Circuitos, olas 47–48: acoplo térmico e importación de LTspice (más «opcionales» del spec)
 
 - **Acoplo térmico (§7.5)**: `Tj = Ta + Rθ·P` en el OP (`acoplo_termico`), por punto fijo relajado (ω = 1…1/8), con ganancia de lazo térmico y estabilidad para una pieza. Falla cerrado con el nuevo `AC-SIM-007` sin afirmar fuga cuando no consta (`circuits/acoplo_termico.py`). Sin acoplo mutuo, sin `Cθ`, sin interfaz.
