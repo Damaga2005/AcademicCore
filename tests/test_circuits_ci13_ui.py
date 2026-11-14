@@ -139,6 +139,70 @@ def test_lanzador_en_el_panel_de_circuitos(qapp, tmp_path, monkeypatch):
     p = CircuitsPanel(app)
     abierto = []
     import academic_core.ui.circuits_ejercicios as M
-    monkeypatch.setattr(M, "abre_dialogo", lambda parent, a: abierto.append(a))
+    monkeypatch.setattr(M, "abre_dialogo", lambda parent, a, *x: abierto.append(a))
     p.btn_ejercicios.click()
     assert abierto == [app]
+
+
+# ---------------------------------------------------------------------------
+# abrir en el laboratorio y cargar la respuesta (§15.5, §15.4.3.4)
+# ---------------------------------------------------------------------------
+
+RC = "R1 IN OUT 1k\nC1 OUT 0 1u"
+
+
+def _crudo_con_esquema():
+    return {"format": "circuits-exercise/1", "id": "EX-RC", "enunciado": "Un RC.",
+            "esquema": "Filtro RC\nV1 IN 0 5\nR1 IN OUT 1k\nC1 OUT 0 1u\n",
+            "datos": {}, "objetivos": [{"id": "c", "tipo": "circuito", "puntos": 2, "referencia": RC,
+                                        "frecuencias": ["1 kHz"]}]}
+
+
+@pytest.fixture()
+def lab(qapp, tmp_path):
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db2")
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    app = AcademicApp(Settings.load())
+    app.settings.ensure_dirs()
+    app.engineering.create_project("P1")
+    refrescos = []
+    p = EjerciciosPanel(app.circuit_exercises, ingenieria=app.engineering,
+                        proyecto=lambda: "P1", refresca=lambda: refrescos.append(1))
+    p.refrescos = refrescos
+    p.app = app
+    return p
+
+
+def test_abrir_el_circuito_adjunto_y_cargar_la_respuesta(lab):
+    lab.importar_texto(json.dumps(_crudo_con_esquema()))
+    assert lab.btn_lab.isEnabled() and lab.btn_resp.isEnabled()
+    lab.btn_lab.click()
+    assert "Circuito «Filtro RC»" in lab.estado.text() and lab.refrescos
+    assert "Filtro RC" in lab.app.engineering.repo.circuits_of("P1")
+    lab.campos["c"].setText("R1 IN OUT 2k\nC1 OUT 0 0.5u")
+    lab.btn_resp.click()
+    assert "nudo OUT" in lab.estado.text() and "No se destaca" in lab.estado.text()
+    nombres = lab.app.engineering.repo.circuits_of("P1")
+    assert any("(respuesta)" in n for n in nombres)
+    c = lab.app.engineering.repo.load_circuit("P1", next(n for n in nombres if "(respuesta)" in n))
+    assert {x.ref for x in c.components} >= {"R1", "C1", "V99999"}
+
+
+def test_sin_proyecto_o_sin_esquema_no_hace_nada(lab):
+    lab.proyecto = lambda: None
+    lab.importar_texto(json.dumps(_crudo_con_esquema()))
+    lab.btn_lab.click()
+    assert "Elige antes un proyecto" in lab.estado.text()
+    sin = _crudo_con_esquema()
+    del sin["esquema"]
+    lab.importar_texto(json.dumps(sin))
+    assert not lab.btn_lab.isEnabled()
+
+
+def test_respuesta_ilegible_no_se_carga(lab):
+    lab.importar_texto(json.dumps(_crudo_con_esquema()))
+    lab.campos["c"].setText("esto no es una red")
+    lab.btn_resp.click()
+    assert lab.estado.text().startswith("Error:")
+    assert not any("(respuesta)" in n for n in lab.app.engineering.repo.circuits_of("P1"))

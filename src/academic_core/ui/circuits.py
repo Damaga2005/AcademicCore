@@ -2300,7 +2300,9 @@ class EngineeringPanel(QWidget):
     def _ejercicios(self) -> None:
         """Ejercicios de circuitos: generar, importar, corregir y pistas (CI-13)."""
         from academic_core.ui.circuits_ejercicios import abre_dialogo
-        abre_dialogo(self, self.app)
+        i = self.projects.currentRow()
+        abre_dialogo(self, self.app, lambda: self._pnames[i] if 0 <= i < len(self._pnames) else None,
+                     self.refresh_projects)
 
     def _carta_smith(self) -> None:
         """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""

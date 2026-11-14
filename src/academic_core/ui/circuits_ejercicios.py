@@ -41,11 +41,15 @@ AYUDA_TIPO = {
 
 
 class EjerciciosPanel(QWidget):
-    def __init__(self, servicio, parent=None):
+    def __init__(self, servicio, parent=None, ingenieria=None, proyecto=None, refresca=None):
         super().__init__(parent)
         self.svc = servicio
+        self.eng = ingenieria          # CircuitsService, para abrir circuitos en el laboratorio
+        self.proyecto = proyecto or (lambda: None)
+        self.refresca = refresca or (lambda: None)
         self.crudo: dict | None = None
         self.campos: dict = {}
+        self._objetivos: list = []
         self.ultima: dict | None = None
         root = QVBoxLayout(self)
 
@@ -95,6 +99,12 @@ class EjerciciosPanel(QWidget):
         for b in self.btn_pista:
             acciones.addWidget(b)
         root.addLayout(acciones)
+        lab = QHBoxLayout()
+        self.btn_lab = QPushButton("Abrir su circuito en el laboratorio")
+        self.btn_resp = QPushButton("Cargar mi respuesta como circuito")
+        lab.addWidget(self.btn_lab)
+        lab.addWidget(self.btn_resp)
+        root.addLayout(lab)
         self.resultado = QTextEdit()
         self.resultado.setReadOnly(True)
         root.addWidget(self.resultado)
@@ -106,6 +116,8 @@ class EjerciciosPanel(QWidget):
         self.btn_adaptado.clicked.connect(self.siguiente_adaptado)
         self.btn_importar.clicked.connect(self.importar_fichero)
         self.btn_corregir.clicked.connect(self.corregir)
+        self.btn_lab.clicked.connect(self.abre_laboratorio)
+        self.btn_resp.clicked.connect(self.carga_respuesta)
         for k, b in enumerate(self.btn_pista, start=1):
             b.clicked.connect(lambda _c=False, n=k: self.pista(n))
         self.modo.currentIndexChanged.connect(self._modo)
@@ -122,6 +134,9 @@ class EjerciciosPanel(QWidget):
     def _habilita(self) -> None:
         hay = self.crudo is not None
         self.btn_corregir.setEnabled(hay)
+        self.btn_lab.setEnabled(hay and "esquema" in (self.crudo or {}) and self.eng is not None)
+        self.btn_resp.setEnabled(hay and self.eng is not None and any(
+            o["tipo"] == "circuito" for o in self._objetivos))
         self.objetivo_pista.setEnabled(hay)
         self._modo()
 
@@ -183,6 +198,7 @@ class EjerciciosPanel(QWidget):
         except AcademicCoreError as e:
             return self._error(e)
         self.crudo, self.ultima = crudo, None
+        self._objetivos = d["objetivos"]
         datos = "\n".join(f"  {k} = {v}" for k, v in d["datos"].items())
         self.enunciado.setPlainText(f"{d['enunciado']}\n\nDatos:\n{datos}" if datos else d["enunciado"])
         while self.formulario.rowCount():
@@ -224,6 +240,40 @@ class EjerciciosPanel(QWidget):
         lineas.append(f"\n{'Intento guardado.' if r['registrado'] else 'Intento no guardado (ejercicio no entregado por el generador).'}")
         self.resultado.setPlainText("\n".join(lineas))
 
+    def _proyecto(self):
+        p = self.proyecto()
+        if not p:
+            self.estado.setText("Elige antes un proyecto en el panel de circuitos.")
+        return p
+
+    def abre_laboratorio(self) -> None:
+        p = self._proyecto()
+        if self.crudo is None or p is None:
+            return
+        try:
+            n = self.svc.abre_en_laboratorio(self.eng, p, self.crudo)
+        except (AcademicCoreError, ValueError) as e:
+            return self._error(e)
+        self.refresca()
+        self.estado.setText(f"Circuito «{n}» añadido al proyecto {p}.")
+
+    def carga_respuesta(self) -> None:
+        p = self._proyecto()
+        if self.crudo is None or p is None:
+            return
+        o = next((o for o in self._objetivos if o["tipo"] == "circuito"), None)
+        if o is None:
+            return
+        try:
+            r = self.svc.abre_respuesta(self.eng, p, self.crudo, o["id"],
+                                        self.campos[o["id"]].text())
+        except (AcademicCoreError, ValueError) as e:
+            return self._error(e)
+        self.refresca()
+        self.estado.setText(f"Tu respuesta está en el circuito «{r['circuito']}» del proyecto {p}; "
+                            f"mira el nudo {r['nudo']} (entrada {r['entrada']}, 1 V). "
+                            "No se destaca en el lienzo.")
+
     def pista(self, nivel: int) -> None:
         if self.crudo is None:
             return
@@ -235,7 +285,7 @@ class EjerciciosPanel(QWidget):
         self.resultado.setPlainText(f"Pista {nivel}:\n{t}")
 
 
-def abre_dialogo(parent, app) -> None:
+def abre_dialogo(parent, app, proyecto=None, refresca=None) -> None:
     from academic_core.ui.dialogs import DialogFrame
 
     class _D(DialogFrame):
@@ -244,7 +294,8 @@ def abre_dialogo(parent, app) -> None:
                              context="Genera, importa y corrige ejercicios; la nota es siempre "
                                      "determinista (§15.4).",
                              primary="Cerrar", secondary=None, min_width=820)
-            self.panel = EjerciciosPanel(app.circuit_exercises)
+            self.panel = EjerciciosPanel(app.circuit_exercises, ingenieria=app.engineering,
+                                         proyecto=proyecto, refresca=refresca)
             self.body.addWidget(self.panel)
 
     _D().exec()

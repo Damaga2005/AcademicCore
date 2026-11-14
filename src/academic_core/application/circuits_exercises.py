@@ -200,6 +200,57 @@ class CircuitExercisesService:
                               for o in ej.objetivos],
                 "digest": ej.digest}
 
+    # -- abrir en el laboratorio (§15.5) y cargar la respuesta (§15.4.3.4) -----
+    def abre_en_laboratorio(self, engineering, project: str, crudo: dict) -> str:
+        """Guarda el circuito adjunto del ejercicio como circuito nuevo del proyecto y devuelve
+        su nombre. Sin ``esquema`` se rehúsa. No oculta la solución ni bloquea «resolver»: las
+        herramientas restringidas de §15.5 **no** están hechas."""
+        ej = self.carga(crudo)
+        esquema = ej.crudo.get("esquema")
+        if esquema is None:
+            raise ValidationError("este ejercicio no trae circuito adjunto")
+        return self._guarda(engineering, project, esquema, f"{ej.id}")
+
+    def abre_respuesta(self, engineering, project: str, crudo: dict, objetivo: str,
+                       respuesta: str) -> dict:
+        """Carga la red que entregó el alumno en un objetivo ``circuito`` como circuito del
+        proyecto, con el estímulo del corrector (1 V entre la entrada y 0), y dice qué nudo mirar
+        (el de salida). **No** lo destaca en el lienzo."""
+        ej = self.carga(crudo)
+        try:
+            o = ej.objetivo(objetivo)
+        except KeyError:
+            raise ValidationError(f"objetivo {objetivo!r} desconocido") from None
+        if getattr(o, "tipo", "") != "circuito":
+            raise ValidationError("solo los objetivos de tipo circuito tienen una red que cargar")
+        from academic_core.domain.circuits.exercises import circuito as CI
+        try:
+            CI.lee_red(respuesta, o.entrada, o.salida, o.entradas is not None)
+        except CI.RespuestaIlegible as e:
+            raise ValidationError(f"la respuesta no se puede cargar: {e}") from None
+        texto = respuesta.strip()
+        if not texto.startswith("{"):
+            texto = f"{ej.id} (respuesta)\n{texto}\n{CI.REF_ESTIMULO} {o.entrada} 0 1\n"
+        nombre = self._guarda(engineering, project, texto, f"{ej.id} (respuesta)")
+        return {"circuito": nombre, "nudo": o.salida, "entrada": o.entrada}
+
+    def _guarda(self, engineering, project: str, texto: str, nombre: str) -> str:
+        try:
+            if texto.lstrip().startswith("{"):
+                from academic_core.domain.circuits.circuits.schematic import SchematicDoc
+                c = SchematicDoc.from_json(texto).to_circuit()
+                existentes = set(engineering.repo.circuits_of(project))
+                base, n = nombre, 2
+                while base in existentes:
+                    base, n = f"{nombre} ({n})", n + 1
+                c.name = base
+                engineering.save_circuit(project, c, notes="Ejercicio de circuitos")
+                return base
+            nombre_final, _inf = engineering.importar_spice(project, texto, nombre)
+            return nombre_final
+        except ValueError as e:
+            raise ValidationError(str(e)) from None
+
     def recomienda(self, student_id: str) -> dict:
         if self.repo is None:
             raise ValidationError("recomienda() necesita el repositorio")

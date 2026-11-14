@@ -227,3 +227,68 @@ def test_correccion_a_dict_no_pierde_decimales():
     ej = carga(_crudo())
     d = correccion_a_dict(corrige(ej, {"v": "5 V"}))
     assert d["puntos"] == "2" and Decimal(d["por_paso"][0]["maximo"]) == 2
+
+
+# ---------------------------------------------------------------------------
+# circuito adjunto y abrir en el laboratorio (§15.5)
+# ---------------------------------------------------------------------------
+
+def _con_esquema(esquema):
+    c = _crudo()
+    c["esquema"] = esquema
+    return c
+
+
+@pytest.mark.parametrize("esquema, motivo", [
+    ("", "esquema"),
+    (5, "esquema"),
+    ("x" * 200001, "esquema"),
+    ("t\nZ1 a b c d e f g", "esquema"),
+    ("{", "esquema"),
+    ('{"format": "circuits/1", "schema": 1}', "sin componentes"),
+])
+def test_esquema_adjunto_invalido(svc, esquema, motivo):
+    with pytest.raises(ValidationError, match=motivo):
+        svc.carga(_con_esquema(esquema))
+
+
+def test_abre_en_laboratorio_con_netlist_y_con_esquema(tmp_path):
+    from academic_core.application.circuits import CircuitsService
+    from academic_core.domain.circuits.circuits.schematic import SchematicDoc
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    from academic_core.infrastructure.circuits import EngineeringRepository
+    db = Database(tmp_path / "lab.db")
+    eng = CircuitsService(EngineeringRepository(db), None)
+    eng.create_project("P")
+    svc = CircuitExercisesService()
+    n1 = svc.abre_en_laboratorio(eng, "P", _con_esquema("Divisor\nV1 IN 0 10\nR1 IN OUT 1k\nR2 OUT 0 1k\n"))
+    assert n1 == "Divisor" and "Divisor" in eng.repo.circuits_of("P")
+    n2 = svc.abre_en_laboratorio(eng, "P", _con_esquema("Divisor\nV1 IN 0 10\nR1 IN OUT 1k\nR2 OUT 0 1k\n"))
+    assert n2 == "Divisor (2)"                                # no pisa el anterior
+    c, _ = parse_spice("t\nR1 IN OUT 1k\nC1 OUT 0 1u\n")
+    json_esq = SchematicDoc.from_circuit(c, "x").to_json()
+    n3 = svc.abre_en_laboratorio(eng, "P", _con_esquema(json_esq))
+    assert n3 in eng.repo.circuits_of("P")
+    with pytest.raises(ValidationError, match="no trae circuito adjunto"):
+        svc.abre_en_laboratorio(eng, "P", _crudo())
+    with pytest.raises(ValidationError):
+        svc.abre_en_laboratorio(eng, "Q", _con_esquema("T\nR1 A 0 1k\n"))      # proyecto inexistente
+
+
+def test_abre_respuesta_solo_en_objetivos_circuito(tmp_path):
+    from academic_core.application.circuits import CircuitsService
+    from academic_core.infrastructure.circuits import EngineeringRepository
+    eng = CircuitsService(EngineeringRepository(Database(tmp_path / "lab2.db")), None)
+    eng.create_project("P")
+    svc = CircuitExercisesService()
+    c = _crudo()
+    c["objetivos"].append({"id": "r", "tipo": "circuito", "puntos": 1,
+                           "referencia": "R1 IN OUT 1k\nR2 OUT 0 1k"})
+    r = svc.abre_respuesta(eng, "P", c, "r", "R1 IN OUT 2k\nR2 OUT 0 2k")
+    assert r["nudo"] == "OUT" and r["entrada"] == "IN" and r["circuito"].endswith("(respuesta)")
+    with pytest.raises(ValidationError, match="solo los objetivos de tipo circuito"):
+        svc.abre_respuesta(eng, "P", c, "v", "x")
+    with pytest.raises(ValidationError, match="desconocido"):
+        svc.abre_respuesta(eng, "P", c, "zzz", "x")
+    with pytest.raises(ValidationError, match="no se puede cargar"):
+        svc.abre_respuesta(eng, "P", c, "r", "V1 IN 0 5\nR1 IN OUT 1k")        # trae fuente
