@@ -202,8 +202,8 @@ def test_las_capas_de_la_pagina_se_respetan(qapp, tmp_path):
     pasos = B.pasos(rc(), "continua")
     con = exporta_pasos(pasos, tmp_path / "con.svg")
     sin = exporta_pasos(pasos, tmp_path / "sin.svg", capas={"valores": False})
-    assert "1kohm" in _textos_svg(con[0]).replace(" ", "")
-    assert "1kohm" not in _textos_svg(sin[0]).replace(" ", "")
+    assert "1kΩ" in _textos_svg(con[0]).replace(" ", "")
+    assert "1kΩ" not in _textos_svg(sin[0]).replace(" ", "")
 
 
 def test_nombres_svg_con_mas_de_cien_pasos():

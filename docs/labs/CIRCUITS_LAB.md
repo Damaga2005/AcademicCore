@@ -2301,7 +2301,7 @@ Siempre disponible y **generada del grafo** (no escrita a mano): símbolos prese
 
 **Auto-colocación** (si no hay `layout`): algoritmo en **capas** tipo Sugiyama para la conectividad dirigida señal→carga, con **restricciones de dominio** (raíles arriba/abajo, tierra común) y **minimización de cruces** (barycenter, ≤ 4 pasadas); componentes en paralelo apilados; **ramas en serie en línea**. Para M2 y M3 la vista transformada **conserva las posiciones del original** para los elementos no sustituidos (memoria visual del alumno) y solo recoloca los **nuevos** en el hueco del sustituido (gm·vπ junto a rπ).
 
-**Etiquetas.** Referencia (R1) + valor ordenados sin solapar (detección de colisión con *halo* de papel); unidades escritas en notación de ingeniería (`4,7 kΩ`, `10 µF`) y `valor ± tolerancia` (§7.5) si hay tolerancia; **valores calculados** (gm = 38,5 mS) en capa propia.
+**Etiquetas.** Referencia (R1) + valor ordenados sin solapar (detección de colisión con *halo* de papel); unidades escritas en notación de ingeniería (`4,7 kΩ`, `10 µF`) y `valor ± tolerancia` (§7.5) si hay tolerancia; **valores calculados** (gm = 38,5 mS) en capa propia. **Hecho en parte (ola 52, 2026-11-14)**: el valor de cada pieza se escribe en notación de ingeniería, exacto con 4 cifras o menos y redondeado y marcado `≈` con más (`prefijos_si.valor_ingenieria`); la colocación sin solapar (colisión y *halo*) **sigue sin hacer** (`GATE-CIRCUITS-LAB-ETIQUETAS-52.md`).
 
 **Dibujo de elementos en M2.**
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, ola 52: valores del esquema en notación de ingeniería (§6.9)
+
+- **Corregido (defecto previo)**: el lienzo escribía los valores en forma de netlist (`1kohm`) y los calculados con unas 30 cifras. Ahora: `4,7 kΩ`, `10 µF`, exacto con 4 cifras o menos y `≈503,1 Ω` con más (`prefijos_si.valor_ingenieria`). Cambia todas las etiquetas del lienzo y lo exportado como imagen; las netlists y el guardado no.
+- La colocación sin solapar de §6.9 sigue sin hacer. Visto y sin tocar: `Quantity.format(figures=…)` ignora `figures`.
+- Pruebas `tests/test_circuits_etiqueta_ingenieria.py` (27, con 3000 casos de ida y vuelta por `parse_quantity`); 8/8 mutaciones detectadas. `GATE-CIRCUITS-LAB-ETIQUETAS-52.md`.
+
 ## 2026-11-14 - Circuitos, olas 50–51: comparación lado a lado con flecha de correspondencia; serie de pasos y GIF
 
 - **Comparación lado a lado `M0 | Mx` (§6.8.2)** con pan/zoom sincronizados en los dos sentidos y la **flecha de correspondencia** opcional (casilla «Flechas»). La correspondencia se deduce recorriendo los pasos certificados (`circuits/correspondencia.py`), se contrasta con el grafo de §6.4 y falla cerrado si una pieza no tiene procedencia.

@@ -1135,6 +1135,10 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Corregido**: pasos intermedios completos en `laplace` (`laplace_circuito.circuito_en_s`) y `laplace_simbolico` (`dibujo.a_laplace_simbolico`).
 - Pruebas: `tests/test_circuits_ci7_ola50_lado_a_lado.py` (101) y `tests/test_circuits_ci7_ola51_exporta_pasos.py` (37); gate `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`.
 
+### 2.81u Valores del esquema en notación de ingeniería (ola 52, 2026-11-14)
+
+- `prefijos_si.valor_ingenieria` (dominio) y `etiqueta_valor` (`ui/schematic.py`). Pruebas: `tests/test_circuits_etiqueta_ingenieria.py` (27); gate `GATE-CIRCUITS-LAB-ETIQUETAS-52.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

@@ -158,13 +158,19 @@ def etiqueta_valor(comp) -> str:
     (``s*L1``, ``1/(s*C1)``…); when present it wins over the numeric value, and
     the fallbacks are unchanged (the value, or the polarity of a semiconductor).
     The string always comes from the domain — the canvas never recalculates.
+
+    Since 2026-11-14 the value is written in engineering notation (§6.9:
+    ``4,7 kΩ``, ``10 µF``): exact when it has at most 4 significant figures,
+    else rounded to 4 and marked ``≈`` (a computed ``503,14282… Ω`` used to be
+    drawn with ~30 digits). ``prefijos_si.valor_ingenieria`` does it.
     """
+    from academic_core.domain.circuits.circuits.prefijos_si import valor_ingenieria
     params = comp.parameters or {}
     simbolico = str(params.get("simbolico") or "")
     if simbolico:
         return simbolico
     if comp.value is not None:
-        return comp.value.compact()
+        return valor_ingenieria(comp.value)
     return str(params.get("polarity", ""))
 
 
