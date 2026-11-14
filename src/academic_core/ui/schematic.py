@@ -371,6 +371,8 @@ class SchematicView(QWidget):
         super().__init__(parent)
         self.circuit = None
         self.ultimas_etiquetas: dict = {}          # §6.9: ref -> (candidata, cajas, textos), último pintado
+        self.saltos_en_cruces = False              # §6.9 opcional: salto donde se cruzan dos redes
+        self.ultimos_saltos: list = []             # [(punto px, red horizontal, red vertical)]
         self._layout_rev = 0                       # bumped on in-place layout moves (pin cache)
         self.tool = "select"                       # select | wire | ground | place:<type>
         self.layout: dict[str, tuple[int, int, int]] = {}
@@ -551,6 +553,30 @@ class SchematicView(QWidget):
             otras = [bloque(ref_at.x(), arriba), bloque(ref_at.x(), abajo),
                      bloque(derecha, medio), bloque(izquierda, medio)]
         return [siempre, *otras]
+
+    def set_saltos(self, activo: bool) -> None:
+        """§6.9 (opcional): dibujar un salto donde se cruzan cables de redes distintas."""
+        self.saltos_en_cruces = bool(activo)
+        self.update()
+
+    def _pinta_saltos(self, p: QPainter, tramos: dict, plumas: dict, papel: QColor) -> None:
+        """El horizontal salta por encima del vertical: hueco de papel y medio círculo."""
+        from academic_core.ui.canvas.cruces import cruces
+        r = max(3.0, 0.3 * self.u)
+        self.ultimos_saltos = []
+        for (x, y), red_h, red_v in cruces(tramos):
+            c = self.to_px(x, y)
+            p.save()
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(papel)
+            p.drawRect(QRectF(c.x() - r, c.y() - r * 0.6, 2 * r, 1.2 * r))   # borra el cruce
+            p.setPen(plumas[red_v])
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawLine(QPointF(c.x(), c.y() - r), QPointF(c.x(), c.y() + r))  # el vertical sigue
+            p.setPen(plumas[red_h])
+            p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), 0, 180 * 16)  # el salto
+            p.restore()
+            self.ultimos_saltos.append((c, red_h, red_v))
 
     def _pinta_etiquetas(self, p: QPainter, pendientes: list, fuente: QFont, dim: QColor,
                          papel: QColor, cajas_redes: list) -> None:
@@ -1207,6 +1233,9 @@ class SchematicView(QWidget):
                     # no sale de la caja de sus pines) y solo se recorren tierra y buses
                     lote = todas
                     redes = especiales
+            # §6.9 (ola 53, opcional): tramos de cada red, para los saltos en los cruces
+            saltos = ({}, {}) if (self.saltos_en_cruces and detalle) else None
+            self.ultimos_saltos = []
             for net, pts, caja, base in redes:
                 if not pts or not caja.intersects(vis):
                     continue
@@ -1266,13 +1295,19 @@ class SchematicView(QWidget):
                             lote.extend(QLineF(u0, u1) for u0, u1 in zip(cam, cam[1:]))
                     continue
                 for a, b in zip(pts, pts[1:]):
-                    p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
+                    cam = orthogonal(a, b)
+                    p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in cam]))
+                    if saltos is not None:
+                        saltos[0].setdefault(net, []).extend(zip(cam, cam[1:]))
+                        saltos[1][net] = QPen(p.pen())
                 if (len(pts) >= 3 and detalle) or caliente:
                     p.setBrush(accent if caliente else ink)
                     for pt in pts:
                         p.drawEllipse(self.to_px(*pt), 3, 3)
                     p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(base_pen)
+            if saltos is not None and saltos[0]:
+                self._pinta_saltos(p, saltos[0], saltos[1], QColor(tk.card))
             if lote:
                 p.setPen(base_pen)
                 if atajos:
@@ -2113,8 +2148,9 @@ class _CapaFlechas(QWidget):
 class ComparacionLado(QWidget):
     """Comparación lado a lado ``M0 | Mx`` (§6.8.2), con pan/zoom sincronizados.
 
-    A la izquierda el original (primer paso), a la derecha el transformado
-    (último paso). No calcula nada: la correspondencia sale de
+    A la izquierda el original (primer paso), a la derecha el paso ``hasta``
+    (ola 53: el paso actual de la página; el último si se está en el original).
+    No calcula nada: la correspondencia sale de
     ``circuits.correspondencia`` sobre los pasos certificados. Lo que cambió se
     resalta a la derecha y lo que desaparece sin sustituto, a la izquierda. La
     **flecha de correspondencia** es opcional (``set_flechas``) y solo une lo
@@ -2126,6 +2162,8 @@ class ComparacionLado(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.corr = None
+        self.hasta = None                # ola 53: el paso que se ve a la derecha
+        self._pasos, self._modo = (), ""
         self.aviso = ""
         self.flechas_visibles = False
         root = QHBoxLayout(self)
@@ -2150,21 +2188,36 @@ class ComparacionLado(QWidget):
         self.der.vista_movida.connect(lambda: self._sigue(self.der, self.izq))
 
     # -- datos -------------------------------------------------------------------------------
-    def set_pasos(self, pasos, modo: str = "") -> None:
-        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
-        from academic_core.domain.circuits.circuits.correspondencia import correspondencia
+    def set_pasos(self, pasos, modo: str = "", hasta: int | None = None) -> None:
         pasos = tuple(pasos or ())
+        self._pasos, self._modo = pasos, modo
         self.corr, self.aviso = None, ""
+        self.hasta = None
         if not pasos:
             self.izq.set_circuit(None)
             self.der.set_circuit(None)
             self.capa.update()
             return
-        self.titulo_der.setText(f"Mx transformado{f' ({modo})' if modo else ''}")
         self.izq.set_circuit(pasos[0].circuito)
-        self.der.set_circuit(pasos[-1].circuito)
+        self.muestra(hasta)
+
+    def muestra(self, hasta: int | None = None) -> None:
+        """La derecha pasa al paso ``hasta`` (``None`` o 0: el último); la izquierda no se mueve."""
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.correspondencia import correspondencia
+        pasos = getattr(self, "_pasos", ())
+        if not pasos:
+            return
+        k = len(pasos) - 1 if not hasta else max(0, min(int(hasta), len(pasos) - 1))
+        self.hasta = k
+        self.corr, self.aviso = None, ""
+        partes = [self._modo] if self._modo else []
+        if k != len(pasos) - 1:
+            partes.append(f"paso {pasos[k].indice} de {pasos[-1].indice}")
+        self.titulo_der.setText("Mx transformado" + (f" ({', '.join(partes)})" if partes else ""))
+        self.der.set_circuit(pasos[k].circuito)
         try:
-            self.corr = correspondencia(pasos)
+            self.corr = correspondencia(pasos[:k + 1])
         except EntradaInvalida as exc:
             self.aviso = f"Sin flechas: {exc}"
         if self.corr is not None:
@@ -2342,6 +2395,10 @@ class TransformPage(QWidget):
         self.chk_flecha.setToolTip("Une cada pieza transformada con la del original de la que sale")
         self.chk_flecha.setEnabled(False)
         ctrl.addWidget(self.chk_flecha)
+        self.chk_saltos = QCheckBox("Saltos en cruces")
+        self.chk_saltos.setAccessibleName("Dibujar un salto donde se cruzan dos cables sin conectar")
+        self.chk_saltos.setToolTip("§6.9: un cruce sin punto no conecta; con esto se dibuja con un salto")
+        ctrl.addWidget(self.chk_saltos)
         # ola 51 (§6.12): la serie de pasos a SVG/PDF/GIF
         self.btn_exportar = QPushButton("Exportar pasos…")
         self.btn_exportar.setProperty("role", "section")
@@ -2403,6 +2460,7 @@ class TransformPage(QWidget):
         self.btn_bloques.toggled.connect(self._bloques_toggled)
         self.btn_lado.toggled.connect(self._lado_toggled)
         self.chk_flecha.toggled.connect(self.lado.set_flechas)
+        self.chk_saltos.toggled.connect(lambda _a: self._apply_layers())
         self.btn_exportar.clicked.connect(lambda: self.exportar_pasos())
         self._apply_layers()
         if self.reduced_motion:
@@ -2436,7 +2494,7 @@ class TransformPage(QWidget):
         if len(self.pasos) <= 1 and self.btn_lado.isChecked():
             self.btn_lado.setChecked(False)
         elif self.btn_lado.isChecked():
-            self.lado.set_pasos(self.pasos, self.modo_actual())
+            self.lado.set_pasos(self.pasos, self.modo_actual(), self.index)
         if not self.pasos:
             self.canvas.set_circuit(None)
             self.descripcion.setText("Sin pasos: elige un modo.")
@@ -2480,6 +2538,8 @@ class TransformPage(QWidget):
             self._stop()
         self._update_controls()
         self._refresca_bloques()
+        if self.btn_lado.isChecked():
+            self.lado.muestra(i)           # ola 53: la comparación sigue al paso actual
         self.step_changed.emit(i)
 
     # -- vista de bloques (TR-S-2 ola 5) -------------------------------------------------------
@@ -2548,7 +2608,8 @@ class TransformPage(QWidget):
             self.ultima_exportacion = exporta_pasos(
                 self.pasos, ruta,
                 capas={k: cb.isChecked() for k, cb in self.layers.items()},
-                velocidad=float(self.speed.currentData() or 1.0))
+                velocidad=float(self.speed.currentData() or 1.0),
+                saltos=self.chk_saltos.isChecked())
         except (OSError, ValueError, RuntimeError) as exc:
             from academic_core.ui.errors import show_ui_error
             show_ui_error(self, exc, "Exportar pasos")
@@ -2563,7 +2624,7 @@ class TransformPage(QWidget):
             return
         if self.btn_bloques.isChecked():
             self.btn_bloques.setChecked(False)
-        self.lado.set_pasos(self.pasos, self.modo_actual())
+        self.lado.set_pasos(self.pasos, self.modo_actual(), self.index)
         self.lado.set_flechas(self.chk_flecha.isChecked())
         self.pila.setCurrentWidget(self.lado)
 
@@ -2826,6 +2887,9 @@ class TransformPage(QWidget):
         self.canvas.set_layers(**capas)
         self.lado.izq.set_layers(**capas)
         self.lado.der.set_layers(**capas)
+        saltos = self.chk_saltos.isChecked()
+        for lienzo in (self.canvas, self.lado.izq, self.lado.der):
+            lienzo.set_saltos(saltos)
 
     def _toggle_play(self) -> None:
         if self._timer.isActive():

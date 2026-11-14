@@ -41,7 +41,7 @@ FPS_MP4 = 25
 DURACION_MINIMA_MS = 60
 
 
-def _pagina(pasos, capas: dict | None, ancho: int, alto: int):
+def _pagina(pasos, capas: dict | None, ancho: int, alto: int, saltos: bool = False):
     from academic_core.ui.schematic import SchematicView, TransformPage
     page = TransformPage()
     page.reduced_motion = True
@@ -55,6 +55,7 @@ def _pagina(pasos, capas: dict | None, ancho: int, alto: int):
     for k, v in (capas or {}).items():
         if k in page.layers:
             page.layers[k].setChecked(bool(v))
+    page.chk_saltos.setChecked(bool(saltos))
     page._apply_layers()
     page.set_pasos(pasos)
     page.go(0)
@@ -85,7 +86,7 @@ def texto_del_paso(paso) -> list[str]:
 
 def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
                   velocidad: float = 1.0, ancho: int = ANCHO, alto: int = ALTO,
-                  sin_perdida: bool = False) -> list[Path]:
+                  sin_perdida: bool = False, saltos: bool = False) -> list[Path]:
     """Escribe la serie de pasos según la extensión de ``ruta``; devuelve los ficheros."""
     pasos = tuple(pasos or ())
     if not pasos:
@@ -101,7 +102,7 @@ def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
         if ffmpeg() is None:
             raise RuntimeError("el MP4 necesita el programa ffmpeg, que no está instalado "
                                "(o no está en el PATH); exporta en .gif o instala ffmpeg")
-    page = _pagina(pasos, capas, ancho, alto)
+    page = _pagina(pasos, capas, ancho, alto, saltos)
     try:
         if ext == ".svg":
             return _svg(page, pasos, ruta, ancho, alto)

@@ -468,3 +468,76 @@ def test_cambiar_de_pasos_con_la_comparacion_abierta_la_refresca(page):
     assert page.lado.izq.estado_vista() == page.lado.der.estado_vista()
     page.set_pasos(B.pasos(rc(), "continua"))              # extensiones distintas
     assert page.lado.izq.estado_vista() == page.lado.der.estado_vista()
+
+
+# ---------------------------------------------------------------------------
+# Ola 53: la comparación sigue al paso actual; pan arrastrando
+# ---------------------------------------------------------------------------
+
+def test_la_derecha_sigue_al_paso_actual(page):
+    from academic_core.domain.circuits.circuits.correspondencia import correspondencia
+    pasos = B.pasos(bjt_ac(), "pequena_senal")
+    page.set_pasos(pasos)
+    page.btn_lado.setChecked(True)
+    assert page.lado.hasta == len(pasos) - 1                 # en el original: el último
+    izq_antes = page.lado.izq.circuit.to_storage()
+    for i in range(1, len(pasos)):
+        page.go(i)
+        assert page.lado.hasta == i
+        assert page.lado.der.circuit.to_storage() == pasos[i].circuito.to_storage()
+        assert page.lado.izq.circuit.to_storage() == izq_antes
+        esperado = {(f.origen, f.destino) for f in correspondencia(pasos[:i + 1]).cambios()}
+        assert {(f.origen, f.destino) for f in page.lado.corr.cambios()} == esperado
+    page.go(1)
+    assert page.lado.der.highlights == {"V2": "changed"}      # en el paso 1 solo V2
+    assert "paso 1 de" in page.lado.titulo_der.text()
+    page.go(len(pasos) - 1)
+    assert "paso" not in page.lado.titulo_der.text()
+
+
+def test_cambiar_de_paso_no_mueve_la_vista(page, qtbot):
+    pasos = B.pasos(bjt_ac(), "pequena_senal")
+    page.set_pasos(pasos)
+    page.btn_lado.setChecked(True)
+    qtbot.wait(20)
+    _rueda(page.lado.izq)
+    vista = page.lado.izq.estado_vista()
+    page.go(2)
+    assert page.lado.izq.estado_vista() == vista == page.lado.der.estado_vista()
+
+
+def test_cerrada_la_comparacion_ir_a_un_paso_no_la_toca(page):
+    pasos = B.pasos(bjt_ac(), "pequena_senal")
+    page.set_pasos(pasos)
+    page.btn_lado.setChecked(True)
+    page.btn_lado.setChecked(False)
+    page.go(1)
+    assert page.lado.hasta == len(pasos) - 1
+
+
+def _arrastra(w, desde, hasta):
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    def ev(tipo, pos, botones):
+        return QMouseEvent(tipo, QPointF(*pos), QPointF(*pos), Qt.MouseButton.MiddleButton,
+                           botones, Qt.KeyboardModifier.NoModifier)
+    from PySide6.QtCore import QEvent
+    QApplication.sendEvent(w, ev(QEvent.Type.MouseButtonPress, desde, Qt.MouseButton.MiddleButton))
+    QApplication.sendEvent(w, ev(QEvent.Type.MouseMove, hasta, Qt.MouseButton.MiddleButton))
+    QApplication.sendEvent(w, ev(QEvent.Type.MouseButtonRelease, hasta, Qt.MouseButton.NoButton))
+
+
+@pytest.mark.parametrize("lado_guia", ["izq", "der"])
+def test_pan_arrastrando_tambien_se_sincroniza(page, qtbot, lado_guia):
+    page.set_pasos(B.pasos(bjt_ac(), "pequena_senal"))
+    page.btn_lado.setChecked(True)
+    qtbot.wait(20)
+    guia = getattr(page.lado, lado_guia)
+    otro = page.lado.der if lado_guia == "izq" else page.lado.izq
+    antes = guia.estado_vista()
+    _arrastra(guia, (100, 100), (160, 130))
+    despues = guia.estado_vista()
+    assert despues != antes                                   # el arrastre movió la vista
+    assert despues[0] == antes[0]                            # sin zoom
+    assert otro.estado_vista() == despues
