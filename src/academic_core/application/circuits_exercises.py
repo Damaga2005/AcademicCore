@@ -27,6 +27,9 @@ from decimal import Decimal
 from academic_core.application.correction import AttemptEvidence, ItemEvidence
 from academic_core.domain.circuits.exercises import EjercicioInvalido, carga, corrige
 from academic_core.domain.circuits.exercises import templates as TP
+from academic_core.domain.circuits.exercises import adaptativo as AD
+from academic_core.domain.circuits.exercises import importa as IM
+from academic_core.domain.circuits.exercises import pistas as PI
 from academic_core.domain.circuits.exercises.corrector import (
     MODOS, Correccion, RespuestasInvalidas,
 )
@@ -96,6 +99,24 @@ class CircuitExercisesService:
         except RespuestasInvalidas as e:
             raise ValidationError(str(e)) from None
 
+    def pista(self, crudo: dict, objetivo: str, nivel: int, modo: str = "estudio") -> str:
+        """Pista graduada (1 método, 2 valor, 3 solución); sin pistas en modo examen."""
+        ej = self.carga(crudo)
+        try:
+            return PI.pista(ej, objetivo, nivel, modo)
+        except PI.PistaDenegada as e:
+            raise ValidationError(str(e)) from None
+
+    def importa(self, texto: str) -> list:
+        """Importa un ejercicio o un conjunto B.2 (JSON); todo o nada. Devuelve
+        ``[{id, digest, objetivos, puntos}]``. No guarda nada: guardar es del llamador."""
+        try:
+            imp = IM.importa_json(texto)
+        except IM.ImportacionInvalida as e:
+            raise ValidationError(str(e)) from None
+        return [{"id": e.id, "digest": e.digest, "objetivos": [o.id for o in e.objetivos],
+                 "puntos": _dec(e.puntos)} for e in imp.ejercicios]
+
     # -- generación ----------------------------------------------------------
     def plantillas(self) -> list:
         return [{"id": p.id, "version": p.version, "trampas": list(p.trampas),
@@ -130,6 +151,40 @@ class CircuitExercisesService:
         return {"ejercicio": g.crudo, "digest": g.digest, "plantilla": g.plantilla,
                 "version": g.version, "semilla": g.semilla, "nivel": g.nivel,
                 "trampas": list(g.trampas)}
+
+    # -- intentos y siguiente adaptado (§15.3.5) --------------------------------
+    def corrige_entregado(self, student_id: str, crudo: dict, respuestas: dict,
+                          modo: str = "estudio") -> dict:
+        """Corrige un ejercicio **entregado a ese alumno** y guarda el intento. Un ejercicio
+        que no se le entregó (otro digest) se rehúsa: no se puede atribuir un intento
+        a una plantilla que no consta."""
+        if self.repo is None:
+            raise ValidationError("corrige_entregado() necesita el repositorio")
+        ej = self.carga(crudo)
+        entrega = self.repo.entrega(student_id, ej.digest)
+        if entrega is None:
+            raise ValidationError("ese ejercicio no consta como entregado a este alumno")
+        try:
+            c = corrige(ej, respuestas, modo=modo)
+        except RespuestasInvalidas as e:
+            raise ValidationError(str(e)) from None
+        errores = sorted({e for p in c.por_paso for e in p.errores})
+        fallados = [p.id for p in c.por_paso if p.puntos < p.maximo]
+        self.repo.registra_intento(student_id, ej.digest, c.digest, entrega["plantilla"],
+                                   entrega["nivel"], c.veredicto, str(c.puntos), str(c.total),
+                                   errores, fallados)
+        return correccion_a_dict(c)
+
+    def recomienda(self, student_id: str) -> dict:
+        if self.repo is None:
+            raise ValidationError("recomienda() necesita el repositorio")
+        return AD.recomienda(self.repo.intentos(student_id), TP.PLANTILLAS)
+
+    def siguiente_adaptado(self, student_id: str, semilla_base=None) -> dict:
+        r = self.recomienda(student_id)
+        out = self.siguiente(student_id, r["plantilla"], r["nivel"], r["trampas"], semilla_base)
+        out["motivo"] = r["motivo"]
+        return out
 
     # -- maestría ------------------------------------------------------------
     def evidencia(self, crudo: dict, respuestas: dict, *, student_id: str, session_id: str,
