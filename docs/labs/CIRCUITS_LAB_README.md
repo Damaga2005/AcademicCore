@@ -1146,6 +1146,11 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **BJT en pequeña señal** (T, `ro`, `rbb′`) y **TR-SS-7** serie/paralelo: `circuits/dibujo.a_pequena_senal`. **β(IC)**: `circuits/calc_dispositivos.calc_bjt_q(beta_ic=…)`. `Quantity.format(figures)`: `domain/circuits/units.py`.
 - Pruebas: 12 ficheros `tests/test_circuits_*ola53*.py` y `tests/test_circuits_quantity_format_cifras.py` (167); gate `GATE-CIRCUITS-LAB-HUECOS-53.md`.
 
+### 2.81w Corrector numérico de ejercicios (CI-13, ola 1, 2026-11-14)
+
+- `domain/circuits/exercises/`: `respuesta.lee` (lector de la respuesta), `tolerancias` (§15.4.1.3), `mistakes` (errores típicos), `ejercicio.carga` (B.2, objetivos `numerico`) y `corrector.corrige` (pasos, arrastre, respaldo, salida §15.4.5). Solo dominio: sin servicio ni UI.
+- Pruebas: `tests/test_circuits_ci13_corrector.py` (159); gate `GATE-CIRCUITS-LAB-CI13-1.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.
