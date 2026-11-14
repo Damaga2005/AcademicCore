@@ -2866,6 +2866,24 @@ class EngineeringPanel(QWidget):
         circuit = self._current_circuit()
         if modo in ("continua", "media_banda"):
             return {}
+        bjts = [c.ref for c in circuit.components if c.type.upper() == "Q"]
+        if modo == "pequena_senal" and bjts:
+            # ola 53 (§9.4.2): equivalente en T o híbrido-π, ro con VA y rbb′, opcionales
+            fields = [("f", "Frecuencia", "1 kHz", "text"),
+                      ("modelo_bjt", "Modelo del BJT",
+                       [("Híbrido-π", "pi"), ("Equivalente en T", "T")], "combo")]
+            for r in bjts:
+                fields += [(f"va:{r}", f"{r}: VA (vacío = sin ro)", "", "text"),
+                           (f"rbb:{r}", f"{r}: rbb′ (vacío = sin rbb′)", "", "text")]
+            v = prompt_form(self, "Transformar", fields,
+                            context="Una sola frecuencia para todo el esquema. VA y rbb′ "
+                                    "son del modelo de libro: el punto Q del motor no los tiene.",
+                            primary="Transformar")
+            if v is None:
+                return None
+            return {"f": v["f"] or "1 kHz", "modelo_bjt": v.get("modelo_bjt") or "pi",
+                    "va": {r: v[f"va:{r}"] for r in bjts if str(v[f"va:{r}"]).strip()},
+                    "rbb": {r: v[f"rbb:{r}"] for r in bjts if str(v[f"rbb:{r}"]).strip()}}
         if modo in ("fasores", "pequena_senal"):
             v = prompt_form(self, "Transformar",
                             [("f", "Frecuencia", "1 kHz", "text")],

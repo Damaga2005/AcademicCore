@@ -555,14 +555,54 @@ def _punto_q(ss) -> dict:
     return {k: v for k, v in pq.items() if v}
 
 
+MODELOS_BJT = ("pi", "T")
+
+
+def _por_pieza(valores, unidad: str, nombre: str, bjts: set) -> dict:
+    """``{"Q1": "50 V"}`` → ``{"Q1": Decimal}`` en unidades base, con su comprobación."""
+    from academic_core.domain.circuits.units import parse_quantity
+    out = {}
+    for ref, v in (valores or {}).items():
+        r = str(ref).upper()
+        if r not in bjts:
+            raise EntradaInvalida(f"{nombre}: {ref} no es un BJT del circuito")
+        cant = v if hasattr(v, "to_base") else parse_quantity(str(v) if not isinstance(
+            v, (int, float, Decimal)) else f"{v} {unidad}")
+        x = Decimal(cant.to_base())
+        if x <= 0:
+            raise EntradaInvalida(f"{nombre} de {ref} tiene que ser positiva")
+        out[r] = x
+    return out
+
+
 def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
-                    _col: "_Colector | None" = None) -> Transformacion:
+                    _col: "_Colector | None" = None, *, modelo_bjt: str = "pi",
+                    va: dict | None = None, rbb: dict | None = None) -> Transformacion:
     """Punto Q → circuito incremental con la comprobación en AC.
 
     D→rd, BJT→híbrido-π, MOS/JFET→G+ro, fuentes DC a tierra AC, C/L
     intactas (su frecuencia la pone el análisis). Sin no linealidad ni
     fuente DC que quitar, no hay nada que transformar.
+
+    Ola 53 (§9.4.2, opcionales del BJT):
+
+    - ``modelo_bjt="T"``: equivalente en T (``re = α/gm`` de base a emisor y
+      ``gm·v_be`` de colector a base) en vez del híbrido-π. Es el mismo
+      circuito visto desde fuera, así que pasa la misma comprobación en AC.
+    - ``va={"Q1": "50 V"}``: ``ro = VA/IC`` entre colector y emisor. El
+      Ebers-Moll del motor **no** tiene Early (ni admite ``VA`` en la pieza):
+      el punto Q es el de sin Early y ``ro`` se añade después, como en los libros.
+    - ``rbb={"Q1": "200 ohm"}``: ``rbb′`` en serie con la base.
+
+    Con ``ro`` o ``rbb′`` el incremental ya no es el del motor: la
+    comprobación en AC se hace sobre el incremental **sin** esos añadidos y
+    ``datos["hipotesis_bjt"]`` lo dice.
     """
+    if modelo_bjt not in MODELOS_BJT:
+        raise EntradaInvalida(f"modelo del BJT: uno de {MODELOS_BJT}")
+    bjts = {c.ref.upper() for c in circuito.components if c.type.upper() == "Q"}
+    va = _por_pieza(va, "V", "VA", bjts)
+    rbb = _por_pieza(rbb, "ohm", "rbb′", bjts)
     from academic_core.domain.circuits.ac.small_signal import (
         solve_small_signal_ac,
     )
@@ -591,6 +631,9 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
     # circuito COMPLETO con las sustituciones en su sitio: cada paso dibuja
     # el estado entero (§6.9), no solo lo ya procesado
     nuevos: list[Component] = list(circuito.components)
+    # el mismo incremental sin ro ni rbb′: el que se compara con el motor
+    base: list[Component] = list(circuito.components)
+    hip_bjt: list[str] = []
     k = 0
 
     def fresca(tipo: str) -> str:
@@ -598,12 +641,14 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         k += 1
         return f"{tipo}{9100 + k}"
 
-    def _sustituye(ref: str, *reemplazos: Component) -> None:
-        j = next(i for i, x in enumerate(nuevos)
-                 if x.ref.upper() == ref.upper())
-        del nuevos[j]
-        for off, comp in enumerate(reemplazos):
-            nuevos.insert(j + off, comp)
+    def _sustituye(ref: str, *reemplazos: Component, en_base=None) -> None:
+        for lista, comps in ((nuevos, reemplazos),
+                             (base, reemplazos if en_base is None else en_base)):
+            j = next(i for i, x in enumerate(lista)
+                     if x.ref.upper() == ref.upper())
+            del lista[j]
+            for off, comp in enumerate(comps):
+                lista.insert(j + off, comp)
 
     def _foto(s: Sustitucion) -> None:
         if _col is not None:
@@ -648,21 +693,48 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
                 return Transformacion("pequena_senal", circuito, (), False,
                                       f"sin parámetros para {c.ref}")
             b, e, cc = c.pins["B"], c.pins["E"], c.pins["C"]
+            ohm, siemens = parse_unit("ohm"), parse_unit("S")
+            r_bb = rbb.get(c.ref.upper())
+            va_q = va.get(c.ref.upper())
+            bi = f"{c.ref.lower()}_bi" if r_bb is not None else b   # la base interna b′
+
+            def _nucleo(bb: str) -> list:
+                if modelo_bjt == "T":
+                    # re = α/gm = rπ/(β+1); la fuente gm·v_b′e va de colector a base
+                    re_ = p.r_pi * p.g_m / (p.g_m * p.r_pi + 1) / p.g_m
+                    return [Component(r, "R", Quantity(re_, ohm), {"1": bb, "2": e}),
+                            Component(g, "G", Quantity(p.g_m, siemens),
+                                      {"+": bb, "-": cc}, {"cp": bb, "cn": e})]
+                # convención canónica: la corriente sale del + ; para que el
+                # colector se hunda (como en el motor) el + va al emisor
+                return [Component(r, "R", Quantity(p.r_pi, ohm), {"1": bb, "2": e}),
+                        Component(g, "G", Quantity(p.g_m, siemens),
+                                  {"+": e, "-": cc}, {"cp": bb, "cn": e})]
             r = fresca("R")
-            rcomp = Component(
-                r, "R", Quantity(p.r_pi, parse_unit("ohm")),
-                {"1": b, "2": e})
             g = fresca("G")
-            # convención canónica: la corriente sale del + ; para que el
-            # colector se hunda (como en el motor) el + va al emisor
-            gcomp = Component(
-                g, "G", Quantity(p.g_m, parse_unit("S")),
-                {"+": e, "-": cc}, {"cp": b, "cn": e})
-            _sustituye(c.ref, rcomp, gcomp)
+            comps = _nucleo(bi)
+            dest = [r, g]
+            if r_bb is not None:
+                rb_ref = fresca("R")
+                comps.insert(0, Component(rb_ref, "R", Quantity(r_bb, ohm), {"1": b, "2": bi}))
+                dest.insert(0, rb_ref)
+            if va_q is not None:
+                ro_ref = fresca("R")
+                comps.append(Component(ro_ref, "R", Quantity(va_q / abs(p.i_c0), ohm),
+                                       {"1": cc, "2": e}))
+                dest.append(ro_ref)
+                hip_bjt.append(f"{c.ref}: ro = VA/IC = {va_q} V / {abs(p.i_c0)} A con el punto Q "
+                               "sin Early (el Ebers-Moll del motor no lo tiene)")
+            if r_bb is not None:
+                hip_bjt.append(f"{c.ref}: rbb′ = {r_bb} Ω en serie con la base "
+                               "(el motor no la tiene)")
+            _sustituye(c.ref, *comps, en_base=_nucleo(b))
+            nombre = "equivalente en T" if modelo_bjt == "T" else "híbrido-π"
+            extras = (" + rbb′" if r_bb is not None else "") + (" + ro" if va_q is not None else "")
             s = Sustitucion(
-                c.ref, "BJT", f"{r} + {g} (híbrido-π)",
+                c.ref, "BJT", f"{' + '.join(dest)} ({nombre}{extras})",
                 f"gm = {p.g_m} S con IC0 = {p.i_c0} A",
-                "TR-SS-5-Q", (r, g))
+                "TR-SS-5-Q-T" if modelo_bjt == "T" else "TR-SS-5-Q", tuple(dest))
             sust.append(s)
             _foto(s)
         elif t in ("M", "J"):
@@ -703,7 +775,9 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
                               "la fuente con su magnitud de fasor")
     # Tierras virtuales: nudos (no tierra física ni rail de alimentación DC)
     # cuya tensión de alterna es ~0 (§6.4). Solo pequeña señal.
-    ok, det = _ps_por_ac(circuito, nuevo, f, ss)
+    comprobado = nuevo if base == nuevos else _nuevo(
+        circuito.name + "_ps", _nudos_flotantes(base), circuito.notes)
+    ok, det = _ps_por_ac(circuito, comprobado, f, ss)
     if not ok:
         return Transformacion("pequena_senal", nuevo, tuple(sust), False,
                               det)
@@ -732,6 +806,8 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
             virtuales.append(ns)
     return Transformacion("pequena_senal", nuevo, tuple(sust),
                           datos={"f": f, "ac": det,
+                                 "hipotesis_bjt": tuple(hip_bjt),
+                                 "comprobado_sin_extras": base != nuevos,
                                  "punto_q": _punto_q(ss),
                                  "virtual_grounds": tuple(sorted(virtuales))})
 
@@ -1226,7 +1302,9 @@ def _transforma(circuito: Circuit, modo: str, *, col: "_Colector | None" = None,
         return a_conmutacion(circuito, kw.get("condiciones", {}),
                              kw.get("tramo", ""), _col=col)
     if modo == "pequena_senal":
-        return a_pequena_senal(circuito, kw.get("f", "1 kHz"), _col=col)
+        return a_pequena_senal(circuito, kw.get("f", "1 kHz"), _col=col,
+                               modelo_bjt=kw.get("modelo_bjt", "pi"),
+                               va=kw.get("va"), rbb=kw.get("rbb"))
     if modo == "thevenin":
         return a_thevenin(circuito, kw["polo_a"], kw["polo_b"], _col=col)
     if modo == "fasores":
@@ -1307,6 +1385,11 @@ def _capas_resultado(modo: str, tr: Transformacion, kw: dict) -> dict:
         det = (tr.datos or {}).get("ac", "")
         if det:
             capas["hipotesis"] = [f"✓ punto Q y AC: {det}"]
+        if (tr.datos or {}).get("comprobado_sin_extras"):
+            capas.setdefault("hipotesis", []).append(
+                "comprobado en AC sin ro ni rbb′ (el motor no los tiene)")
+        for h in (tr.datos or {}).get("hipotesis_bjt", ()):
+            capas.setdefault("hipotesis", []).append(h)
     if kw.get("ruido"):
         # L10 (§6.8.1): contribución de ruido por fuente, solo la llena M11.
         capas["ruido"] = ruido_de(kw["ruido"])
