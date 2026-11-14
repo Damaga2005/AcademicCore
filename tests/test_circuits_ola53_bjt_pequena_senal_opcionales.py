@@ -197,28 +197,30 @@ def test_el_dialogo_pide_modelo_va_y_rbb_por_bjt(qtbot, core, monkeypatch):
 
     def falso(_parent, _titulo, campos, **_kw):
         visto["claves"] = [c[0] for c in campos]
-        return {"f": "2 kHz", "modelo_bjt": "T", "va:Q1": "50 V", "rbb:Q1": ""}
+        return {"f": "2 kHz", "simplificar": "si", "modelo_bjt": "T", "va:Q1": "50 V",
+                "rbb:Q1": ""}
 
     monkeypatch.setattr("academic_core.ui.circuits.prompt_form", falso)
     params = panel._ask_transform_params("pequena_senal")
-    assert visto["claves"] == ["f", "modelo_bjt", "va:Q1", "rbb:Q1"]
-    assert params == {"f": "2 kHz", "modelo_bjt": "T", "va": {"Q1": "50 V"}, "rbb": {}}
+    assert visto["claves"] == ["f", "simplificar", "modelo_bjt", "va:Q1", "rbb:Q1"]
+    assert params == {"f": "2 kHz", "simplificar": True, "modelo_bjt": "T",
+                      "va": {"Q1": "50 V"}, "rbb": {}}
     tr = B.transformacion(emisor_comun(), "pequena_senal", **params)
     assert tr.aplicable, tr.motivo_no
 
 
-def test_sin_bjt_el_dialogo_solo_pide_la_frecuencia(qtbot, core, monkeypatch):
+def test_sin_bjt_el_dialogo_pide_frecuencia_y_simplificar(qtbot, core, monkeypatch):
     from tests.test_circuits_ci3_ui import _panel
     panel = _panel(qtbot, core)
     visto = {}
 
     def falso(_parent, _titulo, campos, **_kw):
         visto["claves"] = [c[0] for c in campos]
-        return {"f": ""}
+        return {"f": "", "simplificar": "no"}
 
     monkeypatch.setattr("academic_core.ui.circuits.prompt_form", falso)
     sin_q = Circuit("x")
     sin_q.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "0"}))
     monkeypatch.setattr(panel, "_current_circuit", lambda: sin_q)
     assert panel._ask_transform_params("pequena_senal") == {"f": "1 kHz"}
-    assert visto["claves"] == ["f"]
+    assert visto["claves"] == ["f", "simplificar"]
