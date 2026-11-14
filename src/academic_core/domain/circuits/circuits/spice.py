@@ -1364,6 +1364,10 @@ def _modelo_desde_motor(comp: Component, omite_nulos: bool = False, prefijo: str
             texto = (f"IS={b('Is')} BF={b('Bf')} BR={b('Br')} NF={b('Nf')} "
                      f"NR={b('Nr')}")
             tipo = str(pr.get("polarity", "NPN")).upper()
+        elif t == "M" and str(pr.get("Model", "")).upper() == "EKV":
+            # CI-7 ola 44: el EKV del motor no tiene tarjeta equivalente (el EKV de
+            # ngspice es otro modelo con otros parámetros): no se inventa un LEVEL=1
+            return None
         elif t == "M" and None not in (b("Kp"), b("Vto")):
             vt = None
             signo = "" if str(pr.get("polarity", "NMOS")).upper() == "NMOS" else "-"
@@ -1734,6 +1738,9 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
                     propios[mod] = (tipo, texto_p)
                     if aviso:
                         avisos.append(aviso)
+                elif t == "M" and str((comp.parameters or {}).get("Model", "")).upper() == "EKV":
+                    avisos.append(f"{comp.ref}: MOSFET con el modelo EKV del motor: no hay "
+                                  "tarjeta .MODEL equivalente; SPICE pedirá una")
                 else:
                     avisos.append(f"{comp.ref}: sin modelo ni parámetros del motor; "
                                   "SPICE pedirá una tarjeta .MODEL")

@@ -60,11 +60,16 @@ COMPONENT_SPECS: dict[str, ComponentSpec] = {s.type: s for s in (
         ParamSpec("Nf", "Idealidad directa Nf", "1"), ParamSpec("Nr", "Idealidad inversa Nr", "1"), _VT)),
     ComponentSpec("M", "MOSFET", (("D", "Drenador"), ("G", "Puerta"), ("S", "Surtidor"), ("B", "Sustrato")),
                   params=(_POL(("NMOS", "PMOS")),
+                          # ola 44 (§7.4): «L1» = nivel 1 (sin la clave Model); «EKV» = EKV simplificado
+                          ParamSpec("Model", "Modelo (L1 = nivel 1; EKV = todas las inversiones)", "L1",
+                                    "text", ("L1", "EKV")),
                           ParamSpec("Kp", "Transconductancia Kp (A/V²)", "0.0002", "kp"),
                           ParamSpec("Vto", "Umbral Vto", "1 V"),
-                          ParamSpec("Lambda", "Modulación de canal λ (1/V)", "0.02", "lambda"),
-                          ParamSpec("Phi", "Potencial de superficie Φ", "0.6 V"),
-                          ParamSpec("Gamma", "Efecto de sustrato γ", "0.5"))),
+                          ParamSpec("Lambda", "Modulación de canal λ (1/V) · solo L1", "0.02", "lambda"),
+                          ParamSpec("Phi", "Potencial de superficie Φ · solo L1", "0.6 V"),
+                          ParamSpec("Gamma", "Efecto de sustrato γ · solo L1", "0.5"),
+                          ParamSpec("N", "Factor de pendiente N (≥ 1) · solo EKV", "1.3"),
+                          ParamSpec("Ut", "Tensión térmica U_T · solo EKV", "25.852 mV"))),
     ComponentSpec("J", "JFET", (("D", "Drenador"), ("G", "Puerta"), ("S", "Surtidor")), params=(
         _POL(("NCHAN", "PCHAN")), ParamSpec("Idss", "Corriente Idss", "0.01 A"),
         ParamSpec("Vp", "Tensión de estrangulamiento Vp", "3 V"),
@@ -695,7 +700,16 @@ class CircuitsService:
         from academic_core.domain.circuits.mna.analysis import KP_DIM, LAMBDA_DIM
         from academic_core.domain.circuits.units import Unit
         out: dict = {}
-        for p in self.component_spec(ctype).params:
+        specs = self.component_spec(ctype).params
+        if str(ctype).upper() == "M":
+            # solo los parámetros del modelo elegido: el nivel 1 no lleva «Model» (el
+            # motor exige exactamente sus seis) y el EKV no lleva λ, Φ ni γ
+            ekv = str(raw.get("Model", "") or "L1").strip().upper() == "EKV"
+            if str(raw.get("Model", "") or "L1").strip().upper() not in ("L1", "EKV"):
+                raise ValueError("Model: L1 o EKV")
+            fuera = {"Lambda", "Phi", "Gamma"} if ekv else {"Model", "N", "Ut"}
+            specs = tuple(p for p in specs if p.key not in fuera)
+        for p in specs:
             text = str(raw.get(p.key, "") or "").strip()
             if not text:
                 raise ValueError(f"falta el parámetro {p.key}")
@@ -706,8 +720,14 @@ class CircuitsService:
                 unit = Unit("A/V2", "A", "", KP_DIM, Decimal(1)) if p.kind == "kp" \
                     else Unit("1/V", "V", "", LAMBDA_DIM, Decimal(1))
                 out[p.key] = Quantity(number, unit)
+            elif p.key == "N" and str(ctype).upper() == "M":
+                from academic_core.domain.circuits.units import DIMENSIONLESS
+                out[p.key] = Quantity(parse_quantity(text).value,
+                                      Unit("1", "1", "", DIMENSIONLESS, Decimal(1)))
             else:
                 out[p.key] = parse_quantity(text)
+        if "Model" in out:
+            out["Model"] = out["Model"].upper()
         return out
 
     def circuit_warnings(self, circuit: Circuit) -> list[str]:
@@ -970,6 +990,22 @@ class CircuitsService:
         circuito.name = nombre_final
         self.save_circuit(project, circuito, notes="Importado de SPICE")
         return nombre_final, informe
+
+    def importar_kicad(self, project: str, texto: str, nombre: str = "") -> tuple:
+        """Trae un esquema de KiCad (``.kicad_sch``) como circuito **nuevo** del
+        proyecto (ola 46, §18.2, D12). Falla cerrado (``EntradaInvalida``) si hay
+        algo que no sabe traducir. Devuelve ``(nombre, avisos)``."""
+        from academic_core.domain.circuits.circuits.importa_kicad import importa_kicad
+        imp = importa_kicad(texto, nombre or "kicad")
+        circuito = imp.circuito
+        existentes = set(self.repo.circuits_of(project))
+        base = (circuito.name or "kicad").strip() or "kicad"
+        nombre_final, n = base, 2
+        while nombre_final in existentes:
+            nombre_final, n = f"{base} ({n})", n + 1
+        circuito.name = nombre_final
+        self.save_circuit(project, circuito, notes="Importado de KiCad")
+        return nombre_final, imp.avisos
 
     # -- CI-9 (olas 32–36): dispositivos y analógico -----------------------------
     def calculo_ci9(self, clave: str, **campos: str):

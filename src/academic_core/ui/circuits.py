@@ -235,6 +235,9 @@ class EngineeringPanel(QWidget):
                                 "tolerancias (§13.4.1 y §13.7)")
         self.btn_import_spice = QPushButton("Importar SPICE…")
         self.btn_import_spice.setToolTip("Traer un netlist SPICE como circuito nuevo del proyecto")
+        self.btn_import_kicad = QPushButton("Importar KiCad…")
+        self.btn_import_kicad.setToolTip("Traer un esquema de KiCad 6/7 (.kicad_sch, una hoja) como "
+                                         "circuito nuevo del proyecto")
         self.btn_oracle = QPushButton("Punto de trabajo…")
         self.btn_oracle.setToolTip("Resolver el circuito en DC y contrastar el resultado con "
                                    "ngspice (implementación independiente)")
@@ -255,7 +258,7 @@ class EngineeringPanel(QWidget):
                   self.btn_ci9, self.btn_ruido,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
-                  self.btn_import_spice, self.btn_oracle):
+                  self.btn_import_spice, self.btn_import_kicad, self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -479,6 +482,7 @@ class EngineeringPanel(QWidget):
         self.btn_celula_solar.clicked.connect(self._celula_solar)
         self.btn_laser.clicked.connect(self._laser)
         self.btn_import_spice.clicked.connect(self._importar_spice)
+        self.btn_import_kicad.clicked.connect(self._importar_kicad)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
@@ -540,6 +544,7 @@ class EngineeringPanel(QWidget):
         self.btn_hs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_import_spice.setEnabled(bool(self.project))
+        self.btn_import_kicad.setEnabled(bool(self.project))
         self.btn_oracle.setEnabled(bool(self.project and self.circuit_name))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_export_img.setEnabled(bool(self.project and self.circuit_name))
@@ -2438,6 +2443,33 @@ class EngineeringPanel(QWidget):
                     f"El circuito «{nombre}» se añadió al proyecto. {informe.linea()}.\n\n"
                     f"{informe.detalle()}")
 
+    def _importar_kicad(self, ruta: str | None = None) -> None:
+        """Traer un esquema de KiCad como circuito nuevo del proyecto (ola 46, §18.2)."""
+        if not self.project:
+            show_ui_error(self, ValueError("elige primero un proyecto"), "KiCad")
+            return
+        if ruta is None:
+            from PySide6.QtWidgets import QFileDialog
+            ruta, _ = QFileDialog.getOpenFileName(self, "Importar esquema de KiCad", "",
+                                                  "Esquema de KiCad (*.kicad_sch)")
+            if not ruta:
+                return
+        try:
+            from pathlib import Path
+            texto = Path(ruta).read_text(encoding="utf-8")
+            nombre, avisos = self.eng.importar_kicad(self.project, texto, Path(ruta).stem)
+        except Exception as e:
+            show_ui_error(self, e, "Importar KiCad")
+            return
+        self._invalidate_history()
+        self._select_project()
+        if nombre in self._cnames:
+            self.circuits.setCurrentRow(self._cnames.index(nombre))
+        self.ultimo_aviso_kicad = avisos
+        information(self, "KiCad importado",
+                    f"El circuito «{nombre}» se añadió al proyecto."
+                    + ("\n\n" + "\n".join(f"• {a}" for a in avisos) if avisos else ""))
+
     def _contrastar_ngspice(self) -> None:
         """Resolver en DC y contrastar con ngspice (CI-5, §B.6)."""
         if not (self.project and self.circuit_name):
@@ -2677,8 +2709,11 @@ class EngineeringPanel(QWidget):
                 current.value.normalize().__format__("f") if current is not None else p.default)
             if p.key in exprs_modelo:
                 text = f"{{{exprs_modelo[p.key]}}}"
+            # el desplegable empieza por el valor actual: antes empezaba siempre por el
+            # primero y al guardar un PMOS (o un EKV) sin tocarlo pasaba a NMOS (o L1)
+            opciones = sorted(p.choices, key=lambda c: c.upper() != str(text).upper())
             fields.append((f"param:{p.key}", p.label + ("" if p.choices else " (o {expresión})"),
-                           [(c, c) for c in p.choices] if p.choices else text, "combo" if p.choices else "text"))
+                           [(c, c) for c in opciones] if p.choices else text, "combo" if p.choices else "text"))
         if not fields:
             return
         v = prompt_form(self, "Component", fields, context=f"{ref} · {spec.name}", primary="Guardar")

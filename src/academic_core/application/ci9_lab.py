@@ -115,6 +115,10 @@ CALCULOS = {
         ("familia", "Familia (union_pn, diodo, bjt, mos, etapa, opamp, filtro, oscilador, "
                     "convertidor)", "bjt"), ("semilla", "Semilla", "1"), ("serie", "Serie E", "E12"),
         ("opciones", "Opciones (saturacion=si, region=triodo, espuria=si)", "")]),
+    "mos_subumbral": ("MOS en inversión débil: I_D, S y g_m/I_D (§9.5.2)", "CI-9.1", [
+        ("i0", "I0: corriente de la exponencial en V_GS = V_t", "1e-7 A"),
+        ("vgs", "V_GS", "0.4 V"), ("vt", "V_t", "0.7 V"), ("n", "Factor de pendiente n", "1.5"),
+        ("vt_termica", "V_T = kT/q", "0.025852 V")]),
     "movilidad": ("Movilidad µ(N, T) con fuente (CI-DEV-04)", "CI-9.1", [
         ("material", "Material (Si, Ge, GaAs)", "Ge"), ("portador", "Portador (n | p)", "p"),
         ("n", "Impurezas ionizadas N", "1e16 cm-3"), ("t", "Temperatura (vacío = 300 K)", "77 K"),
@@ -223,6 +227,10 @@ def calcula(clave: str, campos: dict) -> CalculoView:
 
 
 def _calcula(clave: str, titulo: str, c: dict) -> CalculoView:
+    if clave == "mos_subumbral":
+        from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_subumbral
+        return _de_resultado(titulo, calc_mos_subumbral(
+            c["i0"], c["vgs"], c["vt"], c.get("n") or "1.5", c.get("vt_termica") or "0.025852 V"))
     if clave == "portadores":
         from academic_core.domain.circuits.circuits.fisica_semiconductores import calc_portadores
         return _de_resultado(titulo, calc_portadores(

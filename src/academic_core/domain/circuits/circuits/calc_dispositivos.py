@@ -39,7 +39,7 @@ def _qdec(f: Fraction) -> Decimal:
 
 # el motor habla inglés; la ficha, español
 _REGION_ES = {"cutoff": "corte", "triode": "triodo",
-              "saturation": "saturación"}
+              "saturation": "saturación", "weak_inversion": "inversión débil"}
 
 
 def _q(txt: str, unidad: str, que: str) -> Decimal:

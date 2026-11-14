@@ -1981,6 +1981,7 @@ class TransformPage(QWidget):
             self.rep.addItem(label, key)
         rep.addWidget(self.rep, 1)
         right.addLayout(rep)
+        self._construye_cronometro(right)
         self._tutor_answered: set = set()
         self._tutor_target = None
         self.pregunta_box = QFrame()
@@ -2283,9 +2284,103 @@ class TransformPage(QWidget):
         veredicto = "✓ correcto" if ok else "✗ repasa el motivo del paso"
         self.descripcion.setText(f"{self.descripcion.text()}\n{veredicto}")
 
+    # -- ola 45 (§17.7): cronómetro opcional y ampliable del modo examen -----------------------
+    def _construye_cronometro(self, layout) -> None:
+        import time
+
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QCheckBox, QSpinBox
+        self._reloj = time.monotonic          # inyectable en las pruebas
+        self.cronometro = None
+        self.crono_box = QFrame()
+        self.crono_box.setVisible(False)
+        fila = QHBoxLayout(self.crono_box)
+        fila.setContentsMargins(0, 0, 0, 0)
+        self.crono_on = QCheckBox("Cronómetro")
+        self.crono_on.setAccessibleName("Usar cronómetro en el modo examen (opcional)")
+        self.crono_min = QSpinBox()
+        self.crono_min.setRange(1, 600)
+        self.crono_min.setValue(60)
+        self.crono_min.setSuffix(" min")
+        self.crono_min.setAccessibleName("Duración del examen en minutos")
+        self.crono_mas = QPushButton("+5 min")
+        self.crono_mas.setAccessibleName("Ampliar el tiempo 5 minutos")
+        self.crono_pct = QPushButton("+25 %")
+        self.crono_pct.setAccessibleName("Ampliar el tiempo un 25 % del inicial")
+        self.crono_pausa = QPushButton("Pausa")
+        self.crono_pausa.setAccessibleName("Pausar o reanudar el cronómetro")
+        self.crono_txt = QLabel("sin cronómetro")
+        self.crono_txt.setAccessibleName("Tiempo restante del examen")
+        for w in (self.crono_on, self.crono_min, self.crono_mas, self.crono_pct, self.crono_pausa):
+            fila.addWidget(w)
+        fila.addWidget(self.crono_txt, 1)
+        layout.addWidget(self.crono_box)
+        self._crono_timer = QTimer(self)
+        self._crono_timer.setInterval(1000)
+        self._crono_timer.timeout.connect(self._crono_refresca)
+        self.crono_on.toggled.connect(self._crono_conmuta)
+        self.crono_mas.clicked.connect(lambda: self._crono_amplia(segundos=300))
+        self.crono_pct.clicked.connect(lambda: self._crono_amplia(porcentaje=25))
+        self.crono_pausa.clicked.connect(self._crono_pausa)
+        self._crono_controles()
+
+    def _crono_controles(self) -> None:
+        hay = self.cronometro is not None
+        self.crono_min.setEnabled(not hay)
+        for w in (self.crono_mas, self.crono_pct, self.crono_pausa):
+            w.setEnabled(hay)
+        self.crono_pausa.setText("Reanudar" if hay and not self.cronometro.en_marcha else "Pausa")
+
+    def _crono_conmuta(self, encendido: bool) -> None:
+        from academic_core.domain.circuits.circuits.cronometro import Cronometro
+        if encendido:
+            self.cronometro = Cronometro(self.crono_min.value() * 60, self._reloj)
+            self.cronometro.arranca()
+            self._crono_timer.start()
+        else:
+            self.cronometro = None
+            self._crono_timer.stop()
+        self._crono_controles()
+        self._crono_refresca()
+
+    def _crono_amplia(self, **como) -> None:
+        if self.cronometro is not None:
+            self.cronometro.amplia(**como)
+            self._crono_refresca()
+
+    def _crono_pausa(self) -> None:
+        c = self.cronometro
+        if c is None:
+            return
+        c.pausa() if c.en_marcha else c.arranca()
+        self._crono_controles()
+        self._crono_refresca()
+
+    def _crono_refresca(self) -> None:
+        from academic_core.domain.circuits.circuits.cronometro import formatea
+        c = self.cronometro
+        if c is None:
+            self.crono_txt.setText("sin cronómetro")
+            return
+        amp = sum(c.ampliaciones)
+        extra = f" (ampliado {formatea(amp)})" if amp else ""
+        pausa = " · en pausa" if not c.en_marcha else ""
+        if c.agotado:
+            # avisa, no bloquea (§17.7): se puede seguir y ampliar
+            self.crono_txt.setText(f"⏰ tiempo agotado hace {formatea(c.exceso())}{extra}{pausa} · "
+                                   "puedes seguir; amplía si lo necesitas")
+        else:
+            self.crono_txt.setText(f"quedan {formatea(c.restante())}{extra}{pausa}")
+
     def _rep_changed(self) -> None:
         """Examen shows only the result (list folded); tutor asks before advancing."""
         modo = self._rep_mode()
+        # ola 45: el cronómetro solo existe en el modo examen; fuera de él, en pausa
+        self.crono_box.setVisible(modo == "examen")
+        if modo != "examen" and self.cronometro is not None and self.cronometro.en_marcha:
+            self.cronometro.pausa()
+            self._crono_controles()
+            self._crono_refresca()
         self.steps.setVisible(modo != "examen")
         self.pregunta_box.setVisible(False)
         if modo == "examen" and self.pasos:
