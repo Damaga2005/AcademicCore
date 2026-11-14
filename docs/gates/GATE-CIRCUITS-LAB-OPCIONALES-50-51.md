@@ -181,6 +181,19 @@ python -m pytest -q -p no:cacheprovider tests/test_circuits_ci7_ola51_exporta_pa
 
 Batería de regresión: ver §6.
 
-## 6. Batería de regresión
+## 6. Batería de regresión (local, no CI)
 
-Pendiente de completar en esta misma ola.
+Los 87 ficheros `tests/test_*.py` que mencionan `laplace`, `dibujo`, `grafo_trans`, `TransformPage` o `schematic`
+(con las dos olas nuevas), en 4 trozos en paralelo, sobre el commit de las olas 50–51:
+
+```text
+QT_QPA_PLATFORM=offscreen python -m pytest -q -p no:cacheprovider -m "not slow and not perf and not external" <trozo>
+```
+
+Resultado: **3019 pasan, 0 fallan, 2 saltadas** (703 + 1019 + 560 + 737), los cuatro con salida 0.
+
+- Una primera tanda secuencial con `-x` se cortó por el límite de 25 minutos que le puse (código 143) y no informó.
+- `pytest-xdist` no está instalado en este contenedor, así que `-n` no estaba disponible.
+
+**No se ha corrido:** el resto de la suite (los demás ficheros de circuitos y los de otros laboratorios), las marcas
+`slow`, `perf` y `external`, ni la CI de GitHub.
