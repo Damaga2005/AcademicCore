@@ -102,4 +102,9 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest tests/test_circuits_ci
 ```
 Resultado observado: 9 pasan.
 
-Batería amplia (local, no CI): PENDIENTE.
+Batería amplia (local, no CI): todos los `tests/test_circuits_ci7_*.py` más todos los ficheros que importan el
+esquema, la página de simulación, el editor (`ui.circuits`), la I-V o la ventana principal, o `enlace_esquema`
+(118 ficheros con `test_circuits_matriz_trazable.py`), con `-m "not slow and not perf and not external"`: **2094
+pasan, 0 fallos**, 2 saltadas, 7 deseleccionadas (2659 s). Tras editar los documentos se repitieron la matriz
+trazable y las pruebas de las olas 41–42: 39 pasan. **No** se ejecutó la suite completa, ni `slow`/`perf`/`external`,
+ni la CI de GitHub.
