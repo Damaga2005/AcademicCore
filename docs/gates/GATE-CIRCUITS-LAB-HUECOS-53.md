@@ -198,7 +198,18 @@ Batería de regresión: ver §6.
 
 ## 6. Batería de regresión (local, no CI)
 
-Pendiente de escribir con el resultado.
+Los 429 ficheros: todos los `tests/test_circuits*.py` más los `tests/test_*.py` que tocan lo cambiado (`ui.plot`,
+`ci9_lab`, `Quantity`, `schematic`, `exporta_pasos`, `dibujo`, `calc_dispositivos`, `sim_parametrico`, `sim_mc`,
+`fisica_semiconductores`). Cuatro trozos en paralelo, `-m "not slow and not perf and not external"`, sobre `601fb73`:
+
+- **10 793 pasan, 1 falla, 118 saltadas** (2594 + 2929 + 2700 + 2570); salidas 0, 1, 0, 0. **Ninguna violación de
+  segmento al cerrar** (antes, el trozo con `test_circuits_ci7_ola30_exportar.py` salía con 139).
+- **El fallo**: `test_circuits_ci7_ola39_enlace.py::test_resalta_red_del_esquema`. **Defecto propio**: el halo hecho
+  con `QPainterPath.addText` + `strokePath` dejaba el primer pintado de un glifo distinto de los siguientes (dos
+  píxeles en «1 µF»), y esa prueba compara imágenes. Ahora el halo es el mismo `drawText` en color papel, corrido en 8
+  direcciones; prueba nueva `test_dos_pintados_seguidos_salen_iguales`.
+- **Tras el arreglo** (`6daf239`), los 41 ficheros que pintan o comparan el esquema: **1011 pasan, 0 fallan, 2
+  saltadas**, las cuatro salidas 0. Los otros 388 ficheros no se repitieron.
 
 ## 7. Lo que no se ha demostrado
 
