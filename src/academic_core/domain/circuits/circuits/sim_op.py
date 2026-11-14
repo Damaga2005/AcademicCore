@@ -302,7 +302,8 @@ def dispositivos(circuito: Circuit, v: dict) -> dict:
     return out
 
 
-_NOMBRE_FET = {"cutoff": "corte", "triode": "óhmica (triodo)", "saturation": "saturación"}
+_NOMBRE_FET = {"cutoff": "corte", "triode": "óhmica (triodo)", "saturation": "saturación",
+               "weak_inversion": "inversión débil"}       # EKV (CI-7 ola 44)
 
 
 def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
@@ -354,15 +355,26 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                 vgs = s * (V(c.pins["G"]) - V(c.pins["S"]))
                 vds = s * (V(c.pins["D"]) - V(c.pins["S"]))
                 vsb = s * (V(c.pins["S"]) - V(c.pins["B"]))
-                arg = p.Phi + vsb
-                vth = p.Vto + (p.Gamma * (arg.sqrt() - p.Phi.sqrt())
-                               if p.Gamma != 0 and arg > 0 else 0)
-                vov = vgs - vth
-                region = ("corte" if vov <= 0 else
-                          "óhmica (triodo)" if vds < vov else "saturación")
-                texto = (f"Vov = Vgs − Vth = {vgs:.6g} − {vth:.6g} = {vov:.6g} V"
-                         + ("" if vov <= 0 else
-                            f", Vds = {vds:.6g} V {'<' if vds < vov else '≥'} Vov"))
+                if p.model == "EKV":
+                    # EKV: Vth = Vto + (N−1)·Vsb; débil ⇔ Vov ≤ 0; triodo ⇔ Vds < Vov/N
+                    vth = p.Vto + (p.N - 1) * vsb
+                    vov = vgs - vth
+                    region = ("inversión débil" if vov <= 0 else
+                              "óhmica (triodo)" if vds < vov / p.N else "saturación")
+                    texto = (f"EKV: Vov = Vgs − Vth = {vgs:.6g} − {vth:.6g} = {vov:.6g} V"
+                             + ("" if vov <= 0 else
+                                f", Vds = {vds:.6g} V {'<' if vds < vov / p.N else '≥'} "
+                                f"Vov/N = {vov / p.N:.6g} V"))
+                else:
+                    arg = p.Phi + vsb
+                    vth = p.Vto + (p.Gamma * (arg.sqrt() - p.Phi.sqrt())
+                                   if p.Gamma != 0 and arg > 0 else 0)
+                    vov = vgs - vth
+                    region = ("corte" if vov <= 0 else
+                              "óhmica (triodo)" if vds < vov else "saturación")
+                    texto = (f"Vov = Vgs − Vth = {vgs:.6g} − {vth:.6g} = {vov:.6g} V"
+                             + ("" if vov <= 0 else
+                                f", Vds = {vds:.6g} V {'<' if vds < vov else '≥'} Vov"))
                 motor = _NOMBRE_FET.get(d["region"], d["region"])
             elif t == "J":
                 from academic_core.domain.circuits.mna.jfet import extract_jfet_params

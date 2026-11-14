@@ -40,6 +40,16 @@ class TrazadorPanel(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addWidget(self.etiqueta)
+        # CI-7 ola 40 (§8.9.3): una línea de especificación para toda la familia.
+        from academic_core.ui.especificacion import PanelEspecificacion
+        self.especificacion = PanelEspecificacion()
+        self.especificacion.cambiado.connect(self._repinta)
+        raiz.addWidget(self.especificacion)
+        self._ultimo = None
+
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None:
+            self.fijar(self._ultimo)
 
     def _al_cambiar_pestana(self, indice: int) -> None:
         if indice == 1:
@@ -49,16 +59,19 @@ class TrazadorPanel(QWidget):
 
     def fijar(self, vista) -> None:
         """Pinta la familia o dice por qué no la hay."""
+        self._ultimo = vista
         if vista.estado == "INVALID_INPUT":
             self.grafica.fijar(Ejes(), ())
             self.etiqueta.setText(f"No se ha trazado: {vista.motivo}")
             return
         curvas, marcadores = [], []
+        familia = []
         for indice, (parametro, puntos, corte) in enumerate(vista.curvas):
             if puntos:
+                pts = tuple((Decimal(str(x)), Decimal(str(y))) for x, y in puntos)
+                familia.append((parametro, pts))
                 curvas.append(Curva(
-                    nombre=parametro,
-                    puntos=tuple((Decimal(str(x)), Decimal(str(y))) for x, y in puntos),
+                    nombre=parametro, puntos=pts,
                     eje="izq", estilo=ESTILOS[indice % 3],
                     color=COLORES[indice % len(COLORES)]))
             if corte:
@@ -69,10 +82,23 @@ class TrazadorPanel(QWidget):
                 nombre=f"P_max = {vista.p_max} W",
                 puntos=tuple((Decimal(str(x)), Decimal(str(y))) for x, y in vista.hiperbola),
                 eje="izq", estilo="punteada", color="secondary"))
+        # la especificación se comprueba sobre las curvas, no sobre la hipérbola
+        self.especificacion.fijar_unidad(self._unidad(vista.eje_y))
+        lineas, marcas_spec = self.especificacion.evalua_familia(familia)
+        curvas.extend(lineas)
+        marcadores.extend(marcas_spec)
         self.grafica.fijar(Ejes(etiqueta_x=vista.eje_x, etiqueta_izq=vista.eje_y),
                            tuple(curvas), (), tuple(marcadores))
         self.etiqueta.setText(self._texto(vista))
         self.pestanas.setTabText(1, "Datos")
+
+    @staticmethod
+    def _unidad(rotulo: str) -> str:
+        """La unidad entre paréntesis del rótulo del eje («Id (A)» → «A»)."""
+        rotulo = rotulo or ""
+        if rotulo.endswith(")") and "(" in rotulo:
+            return rotulo[rotulo.rindex("(") + 1:-1]
+        return ""
 
     @staticmethod
     def _texto(vista) -> str:

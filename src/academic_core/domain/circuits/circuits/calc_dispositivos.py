@@ -39,7 +39,7 @@ def _qdec(f: Fraction) -> Decimal:
 
 # el motor habla inglés; la ficha, español
 _REGION_ES = {"cutoff": "corte", "triode": "triodo",
-              "saturation": "saturación"}
+              "saturation": "saturación", "weak_inversion": "inversión débil"}
 
 
 def _q(txt: str, unidad: str, que: str) -> Decimal:
@@ -373,26 +373,138 @@ def calc_rectificador(tipo: str, vrms: str, f: str, c: str, i: str):
 registra(Calculadora(
     "CI-CALC-bjt-q", "dispositivos", "BJT: punto Q y región",
     (("Vcc", "V"), ("R1", "ohm"), ("R2", "ohm"), ("RC", "ohm"),
-     ("RE", "ohm"), ("beta", "1")),
+     ("RE", "ohm"), ("beta", "1"), ("beta_ic", "tabla IC: β (opcional)")),
     ("VB", "VE", "IE", "IC", "VC", "VCE", "region"),
     "divisor rígido, VBE = 0.7, saturación en 0.2 V",
     "emisor común con RE (llega sin RE con CI-9)",
     "Ebers-Moll (región + VCE)", "DE"))
 
 
+def tabla_beta(texto: str) -> tuple:
+    """§9.4.1 (ola 53): «1 mA: 100, 10 mA: 120, 100 mA: 60» → ((IC, β), …) ordenado.
+
+    La curva β(IC) de la hoja de datos: sube con IC y **cae a alta inyección**.
+    Al menos dos puntos, IC distintos y positivos, β positiva.
+    """
+    puntos = []
+    for trozo in (texto or "").split(","):
+        if not trozo.strip():
+            continue
+        if ":" not in trozo:
+            raise EntradaInvalida(f"β(IC): «{trozo.strip()}» tiene que ser IC: β")
+        a, b = trozo.split(":", 1)
+        ic, be = _q(a.strip(), "A", "IC de la tabla β"), _num(b.strip(), "β de la tabla")
+        if ic <= 0 or be <= 0:
+            raise EntradaInvalida("β(IC): IC y β positivas")
+        puntos.append((ic, be))
+    puntos.sort()
+    if len(puntos) < 2:
+        raise EntradaInvalida("β(IC): al menos dos puntos")
+    if any(x[0] == y[0] for x, y in zip(puntos, puntos[1:])):
+        raise EntradaInvalida("β(IC): un IC repetido")
+    return tuple(puntos)
+
+
+def beta_de(tabla: tuple, ic: Decimal) -> tuple:
+    """β en ``ic``: lineal en log IC entre puntos; fuera, el extremo (y se dice)."""
+    if ic <= tabla[0][0]:
+        return tabla[0][1], ic < tabla[0][0]
+    if ic >= tabla[-1][0]:
+        return tabla[-1][1], ic > tabla[-1][0]
+    for (x0, b0), (x1, b1) in zip(tabla, tabla[1:]):
+        if x0 <= ic <= x1:
+            t = (ic.ln() - x0.ln()) / (x1.ln() - x0.ln())
+            return b0 + t * (b1 - b0), False
+    raise AssertionError("no se llega")
+
+
+def _q_con_tabla(vth, rth, RE, tabla) -> tuple:
+    """El punto fijo IC = IC_Q(β(IC)); rehúsa si hay más de uno (falla cerrado).
+
+    Cada raíz de g(IC) = IC − IC_Q(β(IC)) está entre IC_Q(β_min) e IC_Q(β_max).
+    Se muestrea g en 400 puntos logarítmicos por tramo de la tabla (y en los
+    puntos de la tabla) y se biseca cada cambio de signo. Dos raíces entre dos
+    muestras seguidas no se verían: se declara.
+    """
+    def icq(b):
+        return (vth - Decimal("0.7")) / (rth / b + (b + 1) * RE / b)
+
+    def g(ic):
+        return ic - icq(beta_de(tabla, ic)[0])
+    betas = [b for _ic, b in tabla]
+    lo, hi = icq(min(betas)), icq(max(betas))
+    if hi <= lo:
+        return lo, [lo]
+    xs = sorted({lo, hi, *[x for x, _b in tabla if lo < x < hi]})
+    muestras = []
+    for a, b in zip(xs, xs[1:]):
+        la, lb = a.ln(), b.ln()
+        muestras += [(la + (lb - la) * k / 400).exp() for k in range(400)]
+    muestras.append(hi)
+    raices = []
+    previo = None
+    for x in muestras:
+        gx = g(x)
+        if gx == 0:
+            raices.append(x)
+        elif previo is not None and (previo[1] < 0) != (gx < 0) and previo[1] != 0:
+            a, b, ga = previo[0], x, previo[1]
+            for _ in range(200):
+                m = (a + b) / 2
+                gm = g(m)
+                if (gm < 0) == (ga < 0):
+                    a, ga = m, gm
+                else:
+                    b = m
+                if b - a <= abs(m) * Decimal("1e-30"):
+                    break
+            raices.append((a + b) / 2)
+        previo = (x, gx)
+    if not raices:
+        raise EntradaInvalida("β(IC): no se encontró el punto Q (no debería pasar)")
+    distintas = []
+    for r in raices:
+        if not distintas or abs(r - distintas[-1]) > abs(r) * Decimal("1e-12"):
+            distintas.append(r)
+    if len(distintas) > 1:
+        raise EntradaInvalida("β(IC): la tabla da varios puntos Q posibles (IC = "
+                              + ", ".join(f"{r:.4g} A" for r in distintas)
+                              + "); no se elige uno")
+    return distintas[0], distintas
+
+
 def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
-               beta: str = "100"):
-    """Q aproximado por divisor y región comprobada con Ebers-Moll."""
+               beta: str = "100", beta_ic: str | None = None):
+    """Q aproximado por divisor y región comprobada con Ebers-Moll.
+
+    Ola 53 (§9.4.1, opcional): con ``beta_ic`` («1 mA: 100, 10 mA: 120, …») la
+    β sale de la curva β(IC) de la tabla en el propio punto Q (punto fijo) y
+    ``beta`` no se usa.
+    """
     calc = CALC["CI-CALC-bjt-q"]
     Vcc = _q(vcc, "V", "Vcc")
     R1 = _q(r1, "ohm", "R1")
     R2 = _q(r2, "ohm", "R2")
     RC = _q(rc, "ohm", "RC")
     RE = _q(re, "ohm", "RE")
-    B = _num(beta, "beta")
+    tabla = tabla_beta(beta_ic) if beta_ic and str(beta_ic).strip() else None
+    B = _num(beta, "beta") if tabla is None else Decimal(1)
     if min(Vcc, R1, R2, RC) <= 0 or RE < 0 or B <= 0:
         raise EntradaInvalida("Vcc/R1/R2/RC > 0, RE ≥ 0, beta > 0")
     tr = Traza()
+    fuera_tabla = False
+    if tabla is not None:
+        with con_precision():
+            vth0 = Vcc * R2 / (R1 + R2)
+            rth0 = R1 * R2 / (R1 + R2)
+            if vth0 > Decimal("0.7"):
+                ic_t, _r = _q_con_tabla(vth0, rth0, RE, tabla)
+                B, fuera_tabla = beta_de(tabla, ic_t)
+            else:
+                B = tabla[0][1]
+            tr.anade("bjt-q", "β de la tabla β(IC) en el punto Q",
+                     despues=f"β = {B}" + (" (fuera de la tabla: el extremo)" if fuera_tabla else ""),
+                     motivo="β cae a alta inyección: se lee en el IC del propio punto Q")
     with con_precision():
         vth = Vcc * R2 / (R1 + R2)
         rth = R1 * R2 / (R1 + R2)
@@ -419,10 +531,14 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
                  despues=f"VCE = {vce} V: {region}",
                  motivo="la región se lee en VCE, no se supone")
     ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region)
-    return _res(calc, "divisor rígido",
-                {"VB": vb, "VE": ve if ve > 0 else Decimal(0),
-                 "IE": ie if ie is not None else Decimal(0), "IC": ic,
-                 "VC": vc, "VCE": vce, "region": region},
+    salida = {"VB": vb, "VE": ve if ve > 0 else Decimal(0),
+              "IE": ie if ie is not None else Decimal(0), "IC": ic,
+              "VC": vc, "VCE": vce, "region": region}
+    if tabla is not None:
+        salida["beta"] = B
+        if fuera_tabla:
+            salida["avisos"] = ("β(IC): el punto Q cae fuera de la tabla; se usa el extremo",)
+    return _res(calc, "divisor rígido", salida,
                 f"Vcc={vcc}, divisor {r1}/{r2}", tr, ok, det, "V/A")
 
 

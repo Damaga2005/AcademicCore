@@ -373,7 +373,7 @@ def test_la_etiqueta_del_lienzo_prefiere_lo_simbolico():
                      {"simbolico": "1/(s*C1)"})
     assert etiqueta_valor(simb) == "1/(s*C1)"
     num = Component("R1", "R", q("1 kohm"), {"1": "a", "2": "o"})
-    assert etiqueta_valor(num) == num.value.compact()   # sin símbolo, el valor
+    assert etiqueta_valor(num) == "1 kΩ"                # sin símbolo, el valor (§6.9)
     pol = Component("D1", "D", None, {"A": "b", "K": "0"}, {"polarity": "Vγ"})
     assert etiqueta_valor(pol) == "Vγ"                  # el respaldo de siempre
 

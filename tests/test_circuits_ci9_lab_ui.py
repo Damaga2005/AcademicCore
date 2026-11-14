@@ -128,8 +128,11 @@ def test_el_boton_de_ruido_analiza_el_circuito_guardado(qtbot, core, monkeypatch
     panel._ruido_circuito()
     assert len(abiertos) == 1
     resultado = abiertos[0].panel
-    filas = {resultado.tabla.item(i, 0).text(): resultado.tabla.item(i, 1).text()
+    # ola 53 (§5.2.4): la celda enseña 3 cifras («≈1.29E-6»); el valor completo
+    # queda en el tooltip de la celda
+    filas = {resultado.tabla.item(i, 0).text(): resultado.tabla.item(i, 1).toolTip()
              for i in range(resultado.tabla.rowCount())}
+    assert resultado.tabla.item(0, 1).text() != ""
     total = float(filas["Ruido total a la salida (V rms)"])
     # 10 kΩ en 10 kHz con el polo del RC en 15,9 MHz: ≈ √(4kTRΔf) = 1,287 µV.
     assert total == pytest.approx(1.2872e-6, rel=1e-3)

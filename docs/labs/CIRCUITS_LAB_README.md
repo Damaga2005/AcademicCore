@@ -1078,6 +1078,74 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Inventario** tras la ola 39: 45 hechas, 4 parciales, 3 huecos, 3 fuera, 1 no verificable. **CI-7 queda en cierre parcial** (aceptado con los huecos documentados; no es un cierre completo): parciales en el carril digital independiente, el enlace en el resto de gráficas (y esquema → traza) y las anotaciones en el resto de vistas; sin CI de GitHub; nada visto en pantalla real.
 - Pruebas: `tests/test_circuits_ci7_ola3{6..9}_*.py` (315); gates `GATE-CIRCUITS-LAB-CI7-36.md` a `-39.md`.
 
+### 2.81m Anotaciones y líneas de especificación en las demás vistas (CI-7, ola 40, 2026-11-13)
+
+- **Dominio** `circuits/anotaciones_vistas.py`: `pico_dominante` (bin más alto con f > 0), `extremos`, `comprueba_familia` (CUMPLE / NO CUMPLE / SIN VERIFICAR), `margen_modulo` (distancia mínima de −1 a la poligonal, `Ms = 1/d`) y `comprueba_roe` (`|Γ|` máximo, ROE, `ROE ≤ S` ⇔ `|Γ| ≤ (S−1)/(S+1)`).
+- **Vistas**: espectro (pico y máscara), barrido (máx/mín y línea), I-V (línea), trazador (línea para la familia), Nyquist (margen de módulo y círculo de `d_min`), Smith (ROE máxima y su círculo).
+- **Corregido**: el aviso de especificación no válida del Nyquist y el Smith se sobrescribía.
+- **Inventario** tras la ola 40: 46 hechas, 3 parciales, 3 huecos, 3 fuera, 1 no verificable. CI-7 sigue en cierre parcial.
+- Pruebas: `tests/test_circuits_ci7_ola40_*.py` (23); gate `GATE-CIRCUITS-LAB-CI7-40.md`.
+
+### 2.81n Entradas lógicas independientes y enlace traza ↔ esquema (CI-7, ola 41, 2026-11-13)
+
+- **Dominio** `circuits/entradas_logicas.py`: `FAMILIAS`, `umbrales`, `nivel_logico` (0/1/X con cruces exactos de `V_IL` y `V_IH`), `bus` y `formatea` (hex/dec/bin, D0 = bit 0), `importa_logico_csv`, `parsea_asignaciones`. `circuits/enlace_esquema.py`: `sondas_de_red`, `indice_de_curva`.
+- **Osciloscopio**: campo «Lógicas» (`D0=in, D1=out`), familia, bus e importación CSV; carril propio con el tiempo enlazado. La página crea un segundo osciloscopio `logic` con la ventana y el disparo del analógico.
+- **Enlace**: traza → red en todas las gráficas de la página que cuelgan de una sonda; red → trazas con un clic en el esquema de la corrida.
+- **Hueco**: el editor de esquemas del proyecto y los diálogos I-V, Smith y trazador no se enlazan.
+- Pruebas: `tests/test_circuits_ci7_ola41_*.py` (20); gate `GATE-CIRCUITS-LAB-CI7-41.md`.
+
+### 2.81o Enlace de las trazas con el editor de esquemas del proyecto (CI-7, ola 42, 2026-11-14)
+
+- **Mediador** `ui/enlace_proyecto.py::EnlaceProyecto`: une la página de simulación (`SimulationPanel.red_marcada`) con el editor del proyecto (`SchematicView.elige_red`/`red_elegida` también en modo edición, con la herramienta de selección). Lo crea `AcademicMainWindow`.
+- **Regla** `circuits/enlace_esquema.py::motivo_sin_enlace`: mismo proyecto y circuito, hoja de arriba y misma netlist; si no, el editor dice por qué y no marca nada.
+- **I-V**: `IvDialog(red=…, marca_red=…)`: la característica y la recta de carga marcan la red del puerto en el editor.
+- **No aplica**: Smith y trazador (sin circuito simulado detrás).
+- Pruebas: `tests/test_circuits_ci7_ola42_enlace_proyecto.py` (9); gate `GATE-CIRCUITS-LAB-CI7-42.md`.
+
+### 2.81p Círculos M del Nyquist y exportación MAT (CI-7, ola 43, 2026-11-14)
+
+- **Dominio** `circuits/circulos_m.py`: `circulo_m`, `trazos_m` (recortados a `caja`), `m_r`, `parsea_m`. **Vista**: casilla «Círculos M» y valores en dB en `ui/nyquist.py`.
+- **MAT** `circuits/mat5.py` (nivel 5, sin compresión, sin dependencias) y `PlotWidget.a_mat` / «Exportar MAT…».
+- Pruebas: `tests/test_circuits_ci7_ola43_*.py` (15; la de Octave se salta si no está instalado); gate `GATE-CIRCUITS-LAB-CI7-43.md`.
+
+### 2.81q EKV, subumbral, cronómetro del modo examen e importación de KiCad (olas 44–46, 2026-11-14)
+
+- **EKV** en `mna/mosfet.py` (`Model = EKV`, `_ekv_operating_point`); `sim_op`, `nonlinear` (procedencia), `sensitivity` (falla cerrado) y `spice` (sin tarjeta falsa) lo conocen. Campo «Modelo» en `application/circuits.py::COMPONENT_SPECS` y `make_parameters`.
+- **Subumbral**: `dispositivos_ext.calc_mos_subumbral`, clave `mos_subumbral` de `application/ci9_lab.py`.
+- **Cronómetro**: `circuits/cronometro.py` y `TransformPage._construye_cronometro` (`ui/schematic.py`).
+- **KiCad**: `circuits/importa_kicad.py`, `CircuitsService.importar_kicad`, botón «Importar KiCad…» (`ui/circuits.py`).
+- Pruebas: `tests/test_circuits_ci7_ola4{4,5,6}_*.py` (75); gate `GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`.
+
+### 2.81r Acoplo térmico e importación de LTspice (olas 47–48, 2026-11-14)
+
+- **Acoplo térmico**: `circuits/acoplo_termico.py` (`resuelve`, `FugaTermica` = `AC-SIM-007`), llamado desde `simulacion._op` con el parámetro `acoplo_termico`.
+- **LTspice**: `circuits/importa_ltspice.py` (`importa_ltspice`, `redes_ltspice`), `CircuitsService.importar_ltspice`, botón «Importar LTspice…» (`ui/circuits.py`).
+- Pruebas: `tests/test_circuits_ci7_ola4{7,8}_*.py` (118; 11 `external` con el corpus de LTspice); gate `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
+### 2.81s Importación de Falstad/CircuitJS y orden de los pines (ola 49, 2026-11-14)
+
+- **Falstad**: `circuits/importa_falstad.py` (`importa_falstad`), `CircuitsService.importar_falstad`, botón «Importar Falstad…» (`ui/circuits.py`).
+- **Orden de los pines**: `Component.__post_init__` (`domain/circuits/circuit.py`) guarda el orden de `COMPONENT_PINS`.
+- Pruebas: `tests/test_circuits_ci7_ola49_falstad.py` (43; 2 `external` con el corpus de CircuitJS) y `tests/test_circuits_orden_pines.py` (5); gate `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
+### 2.81t Comparación lado a lado, flecha de correspondencia, serie de pasos y GIF (olas 50–51, 2026-11-14)
+
+- **Lado a lado**: `ComparacionLado` y `LienzoSincronizado` en `ui/schematic.py` (botón «M0 | Mx» y casilla «Flechas» de la página Transformar); la correspondencia, en `circuits/correspondencia.py`.
+- **Exportar pasos**: `ui/exporta_pasos.py` (SVG por paso, PDF, GIF) y `ui/gif_anim.py` (codificador GIF89a); botón «Exportar pasos…».
+- **Corregido**: pasos intermedios completos en `laplace` (`laplace_circuito.circuito_en_s`) y `laplace_simbolico` (`dibujo.a_laplace_simbolico`).
+- Pruebas: `tests/test_circuits_ci7_ola50_lado_a_lado.py` (101) y `tests/test_circuits_ci7_ola51_exporta_pasos.py` (37); gate `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`.
+
+### 2.81u Valores del esquema en notación de ingeniería (ola 52, 2026-11-14)
+
+- `prefijos_si.valor_ingenieria` (dominio) y `etiqueta_valor` (`ui/schematic.py`). Pruebas: `tests/test_circuits_etiqueta_ingenieria.py` (27); gate `GATE-CIRCUITS-LAB-ETIQUETAS-52.md`.
+
+### 2.81v Los huecos que quedaban (ola 53, 2026-11-14)
+
+- **MP4**: `ui/exporta_pasos.py` (`.mp4`, necesita `ffmpeg`). **Etiquetas sin solapar**: `ui/canvas/etiquetas.py` y `SchematicView._pinta_etiquetas`. **Saltos en cruces**: `ui/canvas/cruces.py`, casilla «Saltos en cruces».
+- **Portapapeles al salir**: `ui/plot.py` (`_al_salir_portapapeles`). **Cifras y forma exacta**: `application/ci9_lab.presenta` y `ui/ci9_lab.py`.
+- **BJT en pequeña señal** (T, `ro`, `rbb′`) y **TR-SS-7** serie/paralelo: `circuits/dibujo.a_pequena_senal`. **β(IC)**: `circuits/calc_dispositivos.calc_bjt_q(beta_ic=…)`. `Quantity.format(figures)`: `domain/circuits/units.py`.
+- Pruebas: 12 ficheros `tests/test_circuits_*ola53*.py` y `tests/test_circuits_quantity_format_cifras.py` (167); gate `GATE-CIRCUITS-LAB-HUECOS-53.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

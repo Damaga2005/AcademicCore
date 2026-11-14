@@ -151,6 +151,15 @@ def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
     return out
 
 
+def _caja_texto(fm, at: QPointF, texto: str) -> QRectF:
+    """La caja del texto con base en ``at`` según las métricas de la fuente."""
+    return QRectF(at.x(), at.y() - fm.ascent(), fm.horizontalAdvance(texto), fm.ascent() + fm.descent())
+
+
+def _tupla(r: QRectF) -> tuple:
+    return (r.left(), r.top(), r.right(), r.bottom())
+
+
 def etiqueta_valor(comp) -> str:
     """The text under the symbol: the symbolic label if there is one (§6.6.5).
 
@@ -158,13 +167,19 @@ def etiqueta_valor(comp) -> str:
     (``s*L1``, ``1/(s*C1)``…); when present it wins over the numeric value, and
     the fallbacks are unchanged (the value, or the polarity of a semiconductor).
     The string always comes from the domain — the canvas never recalculates.
+
+    Since 2026-11-14 the value is written in engineering notation (§6.9:
+    ``4,7 kΩ``, ``10 µF``): exact when it has at most 4 significant figures,
+    else rounded to 4 and marked ``≈`` (a computed ``503,14282… Ω`` used to be
+    drawn with ~30 digits). ``prefijos_si.valor_ingenieria`` does it.
     """
+    from academic_core.domain.circuits.circuits.prefijos_si import valor_ingenieria
     params = comp.parameters or {}
     simbolico = str(params.get("simbolico") or "")
     if simbolico:
         return simbolico
     if comp.value is not None:
-        return comp.value.compact()
+        return valor_ingenieria(comp.value)
     return str(params.get("polarity", ""))
 
 
@@ -346,6 +361,7 @@ class SchematicView(QWidget):
     edit_requested = Signal(str)                   # double click: change value / model
     rename_net_requested = Signal(str)             # net name
     selection_changed = Signal(object)             # frozenset of refs
+    red_elegida = Signal(object)                   # CI-7 ola 41: red bajo un clic (o None)
     navegar = Signal(int)                          # read-only view: step -1 / +1
     palette_requested = Signal()                   # «/»: paleta de órdenes (§7.11)
     tool_changed = Signal(str)
@@ -354,6 +370,9 @@ class SchematicView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.circuit = None
+        self.ultimas_etiquetas: dict = {}          # §6.9: ref -> (candidata, cajas, textos), último pintado
+        self.saltos_en_cruces = False              # §6.9 opcional: salto donde se cruzan dos redes
+        self.ultimos_saltos: list = []             # [(punto px, red horizontal, red vertical)]
         self._layout_rev = 0                       # bumped on in-place layout moves (pin cache)
         self.tool = "select"                       # select | wire | ground | place:<type>
         self.layout: dict[str, tuple[int, int, int]] = {}
@@ -362,6 +381,7 @@ class SchematicView(QWidget):
         self.voltages: dict[str, str] = {}         # net -> "2.5 V", shown after a run
         self.read_only = False                     # the transform view draws but does not edit
         self.seleccionable = False                 # CI-7 ola 28: solo lectura, pero el clic elige
+        self.elige_red = False                     # CI-7 ola 41: solo lectura, el clic elige una red
         self.highlights: dict[str, str] = {}       # ref -> changed|new|removed (transform view)
         self.ghosts: list = []                     # [(ctype, pos, ref, reason)] drawn faint (L6)
         self.anotaciones: list = []                # anotaciones del usuario (L12, §6.3)
@@ -399,6 +419,12 @@ class SchematicView(QWidget):
 
     # -- data ------------------------------------------------------------------------------------
     def set_circuit(self, circuit, fit: bool = True) -> None:
+        # CI-7 ola 42: una red marcada desde una gráfica es de *ese* circuito; si
+        # cambia la netlist (una edición), la marca se quita en vez de quedar vieja
+        if self.red_resaltada is not None and (
+                circuit is None or self.circuit is None
+                or circuit.to_netlist() != self.circuit.to_netlist()):
+            self.red_resaltada = None
         self.circuit = circuit
         self.layout = S.layout(circuit) if circuit is not None else {}
         self._layout_rev += 1
@@ -490,6 +516,130 @@ class SchematicView(QWidget):
         if a is not None and ref in a["fade_in"]:
             return _ease(a["p"])
         return 1.0
+
+    def _candidatas_etiqueta(self, centro: QPointF, vertical: bool, cuerpo: QRectF,
+                             ref: str, sub: str, fm: QFontMetricsF) -> list:
+        """§6.9: posiciones posibles de «referencia + valor»; la primera es la de siempre.
+
+        Cada candidata es ``[(punto_base, texto), …]``: una línea por texto, el
+        valor siempre debajo de la referencia o en su sitio de siempre.
+        """
+        u = self.u
+        lh = fm.height()
+        ancho = max(fm.horizontalAdvance(ref), fm.horizontalAdvance(sub) if sub else 0.0)
+        sep = 0.3 * u
+
+        def bloque(x: float, y_ref: float) -> list:
+            out = [(QPointF(x, y_ref), ref)]
+            if sub:
+                out.append((QPointF(x, y_ref + lh), sub))
+            return out
+
+        a, d = fm.ascent(), fm.descent()
+        derecha = cuerpo.right() + sep
+        izquierda = cuerpo.left() - sep - ancho
+        arriba = cuerpo.top() - sep - d - (lh if sub else 0.0)       # base de la referencia
+        abajo = cuerpo.bottom() + sep + a
+        medio = centro.y() - (lh if sub else 0.0) / 2 + (a - d) / 2
+        if vertical:
+            ref_at = centro + QPointF(u * 1.5, -u * 0.2)
+            siempre = [(ref_at, ref)] + ([(ref_at + QPointF(0, u * 0.8), sub)] if sub else [])
+            otras = [bloque(izquierda, ref_at.y()), bloque(derecha, medio - lh),
+                     bloque(derecha, medio + lh), bloque(centro.x() - ancho / 2, arriba),
+                     bloque(centro.x() - ancho / 2, abajo)]
+        else:
+            ref_at = centro + QPointF(-u * 0.6, -u * 1.0)
+            siempre = [(ref_at, ref)] + ([(ref_at + QPointF(0, u * 2.4), sub)] if sub else [])
+            otras = [bloque(ref_at.x(), arriba), bloque(ref_at.x(), abajo),
+                     bloque(derecha, medio), bloque(izquierda, medio)]
+        return [siempre, *otras]
+
+    def set_saltos(self, activo: bool) -> None:
+        """§6.9 (opcional): dibujar un salto donde se cruzan cables de redes distintas."""
+        self.saltos_en_cruces = bool(activo)
+        self.update()
+
+    def _pinta_saltos(self, p: QPainter, tramos: dict, plumas: dict, papel: QColor) -> None:
+        """El horizontal salta por encima del vertical: hueco de papel y medio círculo."""
+        from academic_core.ui.canvas.cruces import cruces
+        r = max(3.0, 0.3 * self.u)
+        self.ultimos_saltos = []
+        for (x, y), red_h, red_v in cruces(tramos):
+            c = self.to_px(x, y)
+            p.save()
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(papel)
+            p.drawRect(QRectF(c.x() - r, c.y() - r * 0.6, 2 * r, 1.2 * r))   # borra el cruce
+            p.setPen(plumas[red_v])
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawLine(QPointF(c.x(), c.y() - r), QPointF(c.x(), c.y() + r))  # el vertical sigue
+            p.setPen(plumas[red_h])
+            p.drawArc(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), 0, 180 * 16)  # el salto
+            p.restore()
+            self.ultimos_saltos.append((c, red_h, red_v))
+
+    def _pinta_etiquetas(self, p: QPainter, pendientes: list, fuente: QFont, dim: QColor,
+                         papel: QColor, cajas_redes: list) -> None:
+        """§6.9 (ola 53): coloca «referencia + valor» sin solapar y lo pinta con halo de papel.
+
+        Obstáculos: el cuerpo de cada pieza (sus pines y su centro, con 0,4 de
+        margen, como el índice de selección) y los nombres de red ya pintados.
+        Lo demás (cables, tensiones de pin, capas L4–L10) no se evita: el halo
+        deja la etiqueta legible encima de un cable.
+        """
+        from academic_core.ui.canvas.etiquetas import Peticion, coloca
+        self.ultimas_etiquetas = {}
+        if not pendientes:
+            return
+        fm = QFontMetricsF(fuente)
+        u = self.u
+        cuerpos: dict = {}
+        for c in self.circuit.components:
+            r = c.ref.upper()
+            if r not in self.layout:
+                continue
+            x, y, _rot = self.layout[r]
+            pts = [(x, y), *S.pin_positions(c, self.layout[r]).values()]
+            b = Bounds.of(pts, pad=0.4)
+            a0, a1 = self.to_px(b.x0, b.y0), self.to_px(b.x1, b.y1)
+            cuerpos[r] = QRectF(a0, a1).normalized()
+        obst = [(q.left(), q.top(), q.right(), q.bottom()) for q in cuerpos.values()]
+        obst += [(q.left(), q.top(), q.right(), q.bottom()) for q in cajas_redes]
+        peticiones, lineas = [], {}
+        for ref, centro, vertical, sub, _col, _part in pendientes:
+            cands = self._candidatas_etiqueta(centro, vertical, cuerpos[ref], ref, sub, fm)
+            lineas[ref] = cands
+            peticiones.append(Peticion(ref, tuple(
+                tuple(_tupla(_caja_texto(fm, at, t)) for at, t in g) for g in cands)))
+        marco = (0.0, 0.0, float(self.width()), float(self.height()))
+        # el mismo dibujo (pasar el ratón, animaciones) no vuelve a colocar nada
+        clave = (tuple(peticiones), tuple(obst), marco)
+        cache = getattr(self, "_cache_etiquetas", None)
+        if cache is not None and cache[0] == clave:
+            elegida = cache[1]
+        else:
+            elegida = coloca(peticiones, obst, marco)
+            self._cache_etiquetas = (clave, elegida)
+        # el halo: el mismo texto en color papel, corrido en 8 direcciones. Con
+        # ``QPainterPath.addText`` + ``strokePath`` el primer pintado de un glifo
+        # salía distinto de los siguientes (cazado por test_resalta_red_del_esquema)
+        r = max(1.0, 0.075 * u)
+        corrimientos = [QPointF(r * dx, r * dy) for dx, dy in
+                        ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7),
+                         (0.7, -0.7), (-0.7, -0.7))]
+        for ref, _centro, _vertical, sub, col, part in pendientes:
+            k = elegida[ref]
+            grupo = lineas[ref][k]
+            p.setOpacity(part)
+            for n, (at, texto) in enumerate(grupo):
+                p.setPen(papel)
+                for d in corrimientos:
+                    p.drawText(at + d, texto)                # el halo: papel alrededor
+                p.setPen(col if n == 0 else dim)
+                p.drawText(at, texto)                        # texto de verdad (SVG, PDF)
+            self.ultimas_etiquetas[ref] = (k, [_caja_texto(fm, at, t) for at, t in grupo],
+                                           [t for _at, t in grupo])
+        p.setOpacity(1.0)
 
     def _halo(self, ref: str) -> float:
         a = self._anim
@@ -715,6 +865,20 @@ class SchematicView(QWidget):
         comp = next((c for c in self.circuit.components
                      if c.ref.upper() == href), None)
         return comp.pins.get(hpin) if comp is not None else None
+
+    def red_en(self, pt: QPointF) -> str | None:
+        """CI-7 ola 41: la red de un punto del esquema: la del pin bajo el
+        cursor y, si no hay pin, la del cable más cercano (``None`` si nada)."""
+        if self.circuit is None:
+            return None
+        pin = self._pin_at(pt)
+        if pin:
+            ref, nombre = pin
+            comp = next((c for c in self.circuit.components
+                         if c.ref.upper() == str(ref).upper()), None)
+            if comp is not None and nombre in comp.pins:
+                return comp.pins[nombre]
+        return self._net_at(pt)
 
     def resalta_red(self, red: str | None) -> bool:
         """CI-7 ola 39 (§8.9.3): marca toda una red (cables y pines) desde una
@@ -1049,6 +1213,7 @@ class SchematicView(QWidget):
         hover_net = self._net_hover()
         label_font = QFont(p.font())
         label_font.setPointSizeF(max(8.0, 9.0 * self.viewport.zoom))
+        cajas_redes: list = []           # §6.9: los nombres de red son obstáculos fijos
         # culling: only paint what the viewport can show (§7.12)
         vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
         visible = self._visible_refs(vis)
@@ -1073,6 +1238,9 @@ class SchematicView(QWidget):
                     # no sale de la caja de sus pines) y solo se recorren tierra y buses
                     lote = todas
                     redes = especiales
+            # §6.9 (ola 53, opcional): tramos de cada red, para los saltos en los cruces
+            saltos = ({}, {}) if (self.saltos_en_cruces and detalle) else None
+            self.ultimos_saltos = []
             for net, pts, caja, base in redes:
                 if not pts or not caja.intersects(vis):
                     continue
@@ -1132,13 +1300,19 @@ class SchematicView(QWidget):
                             lote.extend(QLineF(u0, u1) for u0, u1 in zip(cam, cam[1:]))
                     continue
                 for a, b in zip(pts, pts[1:]):
-                    p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in orthogonal(a, b)]))
+                    cam = orthogonal(a, b)
+                    p.drawPolyline(QPolygonF([self.to_px(*pt) for pt in cam]))
+                    if saltos is not None:
+                        saltos[0].setdefault(net, []).extend(zip(cam, cam[1:]))
+                        saltos[1][net] = QPen(p.pen())
                 if (len(pts) >= 3 and detalle) or caliente:
                     p.setBrush(accent if caliente else ink)
                     for pt in pts:
                         p.drawEllipse(self.to_px(*pt), 3, 3)
                     p.setBrush(Qt.BrushStyle.NoBrush)
                 p.setPen(base_pen)
+            if saltos is not None and saltos[0]:
+                self._pinta_saltos(p, saltos[0], saltos[1], QColor(tk.card))
             if lote:
                 p.setPen(base_pen)
                 if atajos:
@@ -1168,6 +1342,7 @@ class SchematicView(QWidget):
             # etiquetas de red: el nombre de cada red con nombre, sobre su cable (§7.2, ola 13)
             if self.layers["redes"] and detalle:
                 p.setFont(label_font)
+                fm_red = QFontMetricsF(label_font)
                 for net, gp, caja, base in self._geometria_redes():
                     if net == S.GROUND or S.is_auto_net(net) or base:
                         continue
@@ -1178,8 +1353,9 @@ class SchematicView(QWidget):
                         continue
                     u, v = seg[(len(seg) - 1) // 2], seg[(len(seg) - 1) // 2 + 1]
                     p.setPen(dim)
-                    p.drawText(QPointF((u.x() + v.x()) / 2.0 + 4.0,
-                                       (u.y() + v.y()) / 2.0 - 4.0), net)
+                    at_red = QPointF((u.x() + v.x()) / 2.0 + 4.0, (u.y() + v.y()) / 2.0 - 4.0)
+                    p.drawText(at_red, net)
+                    cajas_redes.append(_caja_texto(fm_red, at_red, net))
         # components
         if self.layers["esquema"]:
             # §7.12: a escala de vista general y sin animación, la pieza que no está
@@ -1195,6 +1371,7 @@ class SchematicView(QWidget):
             # especial, así que el orden de pintado no cambia
             fisico = rapido and dpr != 1.0
             deshecha = False
+            pendientes: list = []
             for c, ref, es_bloque, tipo_pol, mir in self._piezas_vista():
                 if visible is not None and ref not in visible:
                     continue
@@ -1283,18 +1460,13 @@ class SchematicView(QWidget):
                     continue
                 pp = S.pin_positions(c, self.layout[ref]).values()
                 vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
-                centre = self.to_px(x, y)
-                ref_at = centre + (QPointF(self.u * 1.5, -self.u * 0.2) if vertical else QPointF(-self.u * 0.6, -self.u * 1.0))
-                sub_at = ref_at + (QPointF(0, self.u * 0.8) if vertical else QPointF(0, self.u * 2.4))
-                p.setPen(col)
-                p.drawText(ref_at, ref)
-                sub = etiqueta_valor(c)
-                if sub and self.layers["valores"]:
-                    p.setPen(dim)
-                    p.drawText(sub_at, sub)
+                sub = etiqueta_valor(c) if self.layers["valores"] else ""
+                # §6.9 (ola 53): se pintan después, colocadas sin solapar y con halo
+                pendientes.append((ref, self.to_px(x, y), vertical, sub, col, part))
                 p.setOpacity(1.0)
             if deshecha:
                 p.restore()
+            self._pinta_etiquetas(p, pendientes, label_font, dim, QColor(tk.card), cajas_redes)
         # ghosts: the parts this step removed, faint and dashed (never colour alone)
         if self.layers["fantasmas"]:
             for gh in self.ghosts:
@@ -1523,6 +1695,9 @@ class SchematicView(QWidget):
             if (self.seleccionable and self.circuit is not None
                     and e.button() == Qt.MouseButton.LeftButton):
                 self.selected = self._component_at(pt)
+            if (self.elige_red and self.circuit is not None
+                    and e.button() == Qt.MouseButton.LeftButton):
+                self.red_elegida.emit(self.red_en(pt))
             return
         if self.circuit is None:
             return
@@ -1555,6 +1730,11 @@ class SchematicView(QWidget):
             return
         # select tool
         mods = e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
+        if (self.elige_red and not mods and e.button() == Qt.MouseButton.LeftButton
+                and (pin or self._component_at(pt) is None)):
+            # CI-7 ola 42: en el editor del proyecto, la red bajo un clic (pin o
+            # cable; None en el vacío) se anuncia a las gráficas; no cambia la edición
+            self.red_elegida.emit(self.red_en(pt))
         if pin and not mods:
             self._wire_from = pin
             self.update()
@@ -1853,8 +2033,13 @@ class SchematicPage(QWidget):
         self.hint = QLabel("")
         self.hint.setObjectName("CardStatus")
         self.hint.setWordWrap(True)
+        # CI-7 ola 42: el enlace de este esquema con las gráficas de la simulación
+        self.enlace = QLabel("")
+        self.enlace.setWordWrap(True)
+        self.enlace.setAccessibleName("Enlace con la simulación")
         right.addWidget(self.canvas, 1)
         right.addWidget(self.hint)
+        right.addWidget(self.enlace)
         root.addWidget(self.palette)
         root.addLayout(right, 1)
         self.palette.tool_chosen.connect(self.canvas.set_tool)
@@ -1889,6 +2074,217 @@ LAYER_LABELS = (
 SPEEDS = (("0,5×", 0.5), ("1×", 1.0), ("2×", 2.0))
 REPRODUCCION = (("Manual", "manual"), ("Automática", "auto"),
                 ("Tutor", "tutor"), ("Examen", "examen"))
+
+
+class LienzoSincronizado(SchematicView):
+    """Lienzo de solo lectura que avisa cuando cambian su zoom o su desplazamiento.
+
+    Ola 50 (§6.8.2): la comparación lado a lado sincroniza el pan/zoom de los
+    dos lienzos. El aviso sale de ``event``, después de que la clase base haya
+    atendido la rueda, el arrastre, el teclado o el cambio de tamaño, así que
+    no depende de que el lienzo llegue a pintarse.
+    """
+
+    vista_movida = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.read_only = True
+        self._ultima_vista = self.estado_vista()
+
+    def estado_vista(self) -> tuple[float, float, float]:
+        v = self.viewport
+        return (v.zoom, v.pan_x, v.pan_y)
+
+    def event(self, e) -> bool:  # noqa: D401 - Qt override
+        r = super().event(e)
+        ultima = self.__dict__.get("_ultima_vista")
+        if ultima is None:            # aún en el constructor: no hay vista que avisar
+            return r
+        est = self.estado_vista()
+        if est != ultima:
+            self._ultima_vista = est
+            self.vista_movida.emit()
+        return r
+
+    def pon_vista(self, zoom: float, pan_x: float, pan_y: float) -> None:
+        """Copia la vista de otro lienzo sin volver a avisar (no hay ping-pong)."""
+        self._auto_fit = False
+        self.viewport.zoom, self.viewport.pan_x, self.viewport.pan_y = zoom, pan_x, pan_y
+        self._ultima_vista = self.estado_vista()
+        self.update()
+
+
+class _CapaFlechas(QWidget):
+    """Capa transparente sobre la comparación: dibuja las flechas de correspondencia."""
+
+    def __init__(self, dueno: "ComparacionLado"):
+        super().__init__(dueno)
+        self._dueno = dueno
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+
+    def paintEvent(self, _e) -> None:  # noqa: N802 - Qt override
+        segs = self._dueno.segmentos()
+        if not segs:
+            return
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        accent = QColor(tk.accent)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        f = QFont(self.font())
+        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        p.setFont(f)
+        for a, b, fl in segs:
+            estilo = Qt.PenStyle.DashLine if fl.colectiva else Qt.PenStyle.SolidLine
+            p.setPen(QPen(accent, 1.6, estilo, Qt.PenCapStyle.RoundCap))
+            p.drawLine(QLineF(a, b))
+            ang = math.atan2(b.y() - a.y(), b.x() - a.x())
+            for d in (+0.45, -0.45):
+                p.drawLine(QLineF(b, QPointF(b.x() - 9 * math.cos(ang + d),
+                                             b.y() - 9 * math.sin(ang + d))))
+            if fl.regla and not fl.colectiva:
+                m = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2 - 4)
+                p.drawText(m, fl.regla)
+        p.end()
+
+
+class ComparacionLado(QWidget):
+    """Comparación lado a lado ``M0 | Mx`` (§6.8.2), con pan/zoom sincronizados.
+
+    A la izquierda el original (primer paso), a la derecha el paso ``hasta``
+    (ola 53: el paso actual de la página; el último si se está en el original).
+    No calcula nada: la correspondencia sale de
+    ``circuits.correspondencia`` sobre los pasos certificados. Lo que cambió se
+    resalta a la derecha y lo que desaparece sin sustituto, a la izquierda. La
+    **flecha de correspondencia** es opcional (``set_flechas``) y solo une lo
+    que cambió: lo intacto está en el mismo sitio de los dos lados. Si la
+    correspondencia no consta (``EntradaInvalida``), no se dibuja ninguna
+    flecha y ``aviso`` dice por qué.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.corr = None
+        self.hasta = None                # ola 53: el paso que se ve a la derecha
+        self._pasos, self._modo = (), ""
+        self.aviso = ""
+        self.flechas_visibles = False
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(8)
+        self.izq = LienzoSincronizado()
+        self.der = LienzoSincronizado()
+        self.izq.setAccessibleName("Original (M0)")
+        self.der.setAccessibleName("Transformado (Mx)")
+        self.titulo_izq = QLabel("M0 original")
+        self.titulo_der = QLabel("Mx transformado")
+        for lienzo, titulo in ((self.izq, self.titulo_izq), (self.der, self.titulo_der)):
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            titulo.setObjectName("CardStatus")
+            col.addWidget(titulo)
+            col.addWidget(lienzo, 1)
+            root.addLayout(col, 1)
+        self.capa = _CapaFlechas(self)
+        self.capa.raise_()
+        self.izq.vista_movida.connect(lambda: self._sigue(self.izq, self.der))
+        self.der.vista_movida.connect(lambda: self._sigue(self.der, self.izq))
+
+    # -- datos -------------------------------------------------------------------------------
+    def set_pasos(self, pasos, modo: str = "", hasta: int | None = None) -> None:
+        pasos = tuple(pasos or ())
+        self._pasos, self._modo = pasos, modo
+        self.corr, self.aviso = None, ""
+        self.hasta = None
+        if not pasos:
+            self.izq.set_circuit(None)
+            self.der.set_circuit(None)
+            self.capa.update()
+            return
+        self.izq.set_circuit(pasos[0].circuito)
+        self.muestra(hasta)
+
+    def muestra(self, hasta: int | None = None) -> None:
+        """La derecha pasa al paso ``hasta`` (``None`` o 0: el último); la izquierda no se mueve."""
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.correspondencia import correspondencia
+        pasos = getattr(self, "_pasos", ())
+        if not pasos:
+            return
+        k = len(pasos) - 1 if not hasta else max(0, min(int(hasta), len(pasos) - 1))
+        self.hasta = k
+        self.corr, self.aviso = None, ""
+        partes = [self._modo] if self._modo else []
+        if k != len(pasos) - 1:
+            partes.append(f"paso {pasos[k].indice} de {pasos[-1].indice}")
+        self.titulo_der.setText("Mx transformado" + (f" ({', '.join(partes)})" if partes else ""))
+        self.der.set_circuit(pasos[k].circuito)
+        try:
+            self.corr = correspondencia(pasos[:k + 1])
+        except EntradaInvalida as exc:
+            self.aviso = f"Sin flechas: {exc}"
+        if self.corr is not None:
+            self._coloca_nuevas()
+            originales = set(self.izq.layout)
+            self.der.set_highlight({f.destino: ("changed" if f.destino in originales
+                                                and not f.colectiva else "new")
+                                    for f in self.corr.cambios()}, [])
+            self.izq.set_highlight({r: "removed" for r in self.corr.sin_destino}, [])
+        else:
+            self.izq.set_highlight({}, [])
+            self.der.set_highlight({}, [])
+        self.der.pon_vista(*self.izq.estado_vista())
+        self.capa.update()
+
+    def _coloca_nuevas(self) -> None:
+        """Lo que crea una sustitución (no colectiva) va al sitio de su origen (§6.9)."""
+        vistos: dict = {}
+        for f in self.corr.cambios():
+            if f.colectiva or f.destino in self.izq.layout or f.origen not in self.izq.layout:
+                continue
+            if f.destino not in self.der.layout:
+                continue
+            k = vistos.setdefault(f.origen, 0)
+            vistos[f.origen] = k + 1
+            o = self.izq.layout[f.origen]
+            self.der.recolocar(f.destino, o[0] + 2 * k, o[1] + 2 * k)
+
+    def set_flechas(self, visibles: bool) -> None:
+        self.flechas_visibles = bool(visibles)
+        self.capa.update()
+
+    # -- geometría ---------------------------------------------------------------------------
+    def _centro(self, lienzo: SchematicView, ref: str) -> QPointF | None:
+        if lienzo.circuit is None or ref not in lienzo.layout:
+            return None
+        b = lienzo._body_bounds(ref)
+        pt = lienzo.to_px((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)
+        if not lienzo.rect().contains(pt.toPoint()):
+            return None          # fuera de la vista: no se apunta a la nada
+        return QPointF(lienzo.mapTo(self, pt.toPoint()))
+
+    def segmentos(self) -> list:
+        """``[(a, b, Flecha)]`` en coordenadas de este widget (vacío si no se ven)."""
+        if not self.flechas_visibles or self.corr is None:
+            return []
+        out = []
+        for f in self.corr.cambios():
+            a = self._centro(self.izq, f.origen)
+            b = self._centro(self.der, f.destino)
+            if a is not None and b is not None:
+                out.append((a, b, f))
+        return out
+
+    def _sigue(self, guia: LienzoSincronizado, otro: LienzoSincronizado) -> None:
+        otro.pon_vista(*guia.estado_vista())
+        self.capa.update()
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(e)
+        self.capa.setGeometry(self.rect())
+        self.capa.raise_()
 
 
 class TransformPage(QWidget):
@@ -1927,6 +2323,9 @@ class TransformPage(QWidget):
         self.pila = QStackedWidget()
         self.pila.addWidget(self.canvas)
         self.pila.addWidget(self.bloques)
+        # ola 50 (§6.8.2): comparación lado a lado M0 | Mx, tercera página de la pila
+        self.lado = ComparacionLado()
+        self.pila.addWidget(self.lado)
 
         right = QVBoxLayout()
         right.setSpacing(6)
@@ -1946,6 +2345,7 @@ class TransformPage(QWidget):
             self.rep.addItem(label, key)
         rep.addWidget(self.rep, 1)
         right.addLayout(rep)
+        self._construye_cronometro(right)
         self._tutor_answered: set = set()
         self._tutor_target = None
         self.pregunta_box = QFrame()
@@ -1988,6 +2388,30 @@ class TransformPage(QWidget):
         self.btn_bloques.setAccessibleName("Vista de bloques")
         self.btn_bloques.setEnabled(False)
         ctrl.addWidget(self.btn_bloques)
+        self.btn_lado = QPushButton("M0 | Mx")
+        self.btn_lado.setCheckable(True)
+        self.btn_lado.setProperty("role", "section")
+        self.btn_lado.setAccessibleName("Comparación lado a lado")
+        self.btn_lado.setToolTip("Original y transformado lado a lado, con pan y zoom sincronizados")
+        self.btn_lado.setEnabled(False)
+        ctrl.addWidget(self.btn_lado)
+        self.chk_flecha = QCheckBox("Flechas")
+        self.chk_flecha.setAccessibleName("Flecha de correspondencia")
+        self.chk_flecha.setToolTip("Une cada pieza transformada con la del original de la que sale")
+        self.chk_flecha.setEnabled(False)
+        ctrl.addWidget(self.chk_flecha)
+        self.chk_saltos = QCheckBox("Saltos en cruces")
+        self.chk_saltos.setAccessibleName("Dibujar un salto donde se cruzan dos cables sin conectar")
+        self.chk_saltos.setToolTip("§6.9: un cruce sin punto no conecta; con esto se dibuja con un salto")
+        ctrl.addWidget(self.chk_saltos)
+        # ola 51 (§6.12): la serie de pasos a SVG/PDF/GIF
+        self.btn_exportar = QPushButton("Exportar pasos…")
+        self.btn_exportar.setProperty("role", "section")
+        self.btn_exportar.setAccessibleName("Exportar la serie de pasos")
+        self.btn_exportar.setToolTip("Un SVG por paso, un PDF con una página por paso o un GIF animado")
+        self.btn_exportar.setEnabled(False)
+        self.ultima_exportacion: list = []
+        ctrl.addWidget(self.btn_exportar)
         self.speed = QComboBox()
         self.speed.setAccessibleName("Velocidad")
         for label, ms in SPEEDS:
@@ -2039,6 +2463,10 @@ class TransformPage(QWidget):
         self.rep.currentIndexChanged.connect(self._rep_changed)
         self.canvas.navegar.connect(self._navegar)
         self.btn_bloques.toggled.connect(self._bloques_toggled)
+        self.btn_lado.toggled.connect(self._lado_toggled)
+        self.chk_flecha.toggled.connect(self.lado.set_flechas)
+        self.chk_saltos.toggled.connect(lambda _a: self._apply_layers())
+        self.btn_exportar.clicked.connect(lambda: self.exportar_pasos())
         self._apply_layers()
         if self.reduced_motion:
             self.btn_play.setToolTip("Movimiento reducido: avanza con Anterior y Siguiente")
@@ -2066,6 +2494,12 @@ class TransformPage(QWidget):
         self.slider.setMaximum(max(0, len(self.pasos) - 1))
         self.slider.setValue(0)
         self.slider.blockSignals(False)
+        self.btn_lado.setEnabled(len(self.pasos) > 1)
+        self.btn_exportar.setEnabled(bool(self.pasos))
+        if len(self.pasos) <= 1 and self.btn_lado.isChecked():
+            self.btn_lado.setChecked(False)
+        elif self.btn_lado.isChecked():
+            self.lado.set_pasos(self.pasos, self.modo_actual(), self.index)
         if not self.pasos:
             self.canvas.set_circuit(None)
             self.descripcion.setText("Sin pasos: elige un modo.")
@@ -2109,6 +2543,8 @@ class TransformPage(QWidget):
             self._stop()
         self._update_controls()
         self._refresca_bloques()
+        if self.btn_lado.isChecked():
+            self.lado.muestra(i)           # ola 53: la comparación sigue al paso actual
         self.step_changed.emit(i)
 
     # -- vista de bloques (TR-S-2 ola 5) -------------------------------------------------------
@@ -2149,16 +2585,61 @@ class TransformPage(QWidget):
         if not soportado:
             if self.btn_bloques.isChecked():
                 self.btn_bloques.setChecked(False)
-            self.pila.setCurrentWidget(self.canvas)
+            if not self.btn_lado.isChecked():
+                self.pila.setCurrentWidget(self.canvas)
             return
         self.bloques.set_diagrama(diagrama)
         if self.btn_bloques.isChecked():
             self.pila.setCurrentWidget(self.bloques)
 
-    def _bloques_toggled(self, activo: bool) -> None:
+    def exportar_pasos(self, ruta: str | None = None) -> list:
+        """Olas 51 y 53: exporta los pasos a SVG (uno por paso), PDF, GIF o MP4, según la extensión.
+
+        Usa las capas marcadas y la velocidad elegida (para la duración de cada
+        fotograma del GIF). Sin ``ruta`` pregunta dónde guardar.
+        """
+        if not self.pasos:
+            return []
+        if ruta is None:
+            from PySide6.QtWidgets import QFileDialog
+            ruta, _ = QFileDialog.getSaveFileName(
+                self, "Exportar la serie de pasos", "pasos.pdf",
+                "PDF, una página por paso (*.pdf);;SVG, un fichero por paso (*.svg);;"
+                "GIF animado (*.gif);;Vídeo MP4, necesita ffmpeg (*.mp4)")
+            if not ruta:
+                return []
+        from academic_core.ui.exporta_pasos import exporta_pasos
+        try:
+            self.ultima_exportacion = exporta_pasos(
+                self.pasos, ruta,
+                capas={k: cb.isChecked() for k, cb in self.layers.items()},
+                velocidad=float(self.speed.currentData() or 1.0),
+                saltos=self.chk_saltos.isChecked())
+        except (OSError, ValueError, RuntimeError) as exc:
+            from academic_core.ui.errors import show_ui_error
+            show_ui_error(self, exc, "Exportar pasos")
+            self.ultima_exportacion = []
+        return self.ultima_exportacion
+
+    def _lado_toggled(self, activo: bool) -> None:
+        """Ola 50: muestra u oculta la comparación lado a lado M0 | Mx."""
+        self.chk_flecha.setEnabled(activo)
         if not activo:
             self.pila.setCurrentWidget(self.canvas)
             return
+        if self.btn_bloques.isChecked():
+            self.btn_bloques.setChecked(False)
+        self.lado.set_pasos(self.pasos, self.modo_actual(), self.index)
+        self.lado.set_flechas(self.chk_flecha.isChecked())
+        self.pila.setCurrentWidget(self.lado)
+
+    def _bloques_toggled(self, activo: bool) -> None:
+        if not activo:
+            if not self.btn_lado.isChecked():
+                self.pila.setCurrentWidget(self.canvas)
+            return
+        if self.btn_lado.isChecked():
+            self.btn_lado.setChecked(False)
         diagrama = self.construye_diagrama_bloques()
         if diagrama is None:
             self.btn_bloques.setToolTip(
@@ -2248,9 +2729,103 @@ class TransformPage(QWidget):
         veredicto = "✓ correcto" if ok else "✗ repasa el motivo del paso"
         self.descripcion.setText(f"{self.descripcion.text()}\n{veredicto}")
 
+    # -- ola 45 (§17.7): cronómetro opcional y ampliable del modo examen -----------------------
+    def _construye_cronometro(self, layout) -> None:
+        import time
+
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QCheckBox, QSpinBox
+        self._reloj = time.monotonic          # inyectable en las pruebas
+        self.cronometro = None
+        self.crono_box = QFrame()
+        self.crono_box.setVisible(False)
+        fila = QHBoxLayout(self.crono_box)
+        fila.setContentsMargins(0, 0, 0, 0)
+        self.crono_on = QCheckBox("Cronómetro")
+        self.crono_on.setAccessibleName("Usar cronómetro en el modo examen (opcional)")
+        self.crono_min = QSpinBox()
+        self.crono_min.setRange(1, 600)
+        self.crono_min.setValue(60)
+        self.crono_min.setSuffix(" min")
+        self.crono_min.setAccessibleName("Duración del examen en minutos")
+        self.crono_mas = QPushButton("+5 min")
+        self.crono_mas.setAccessibleName("Ampliar el tiempo 5 minutos")
+        self.crono_pct = QPushButton("+25 %")
+        self.crono_pct.setAccessibleName("Ampliar el tiempo un 25 % del inicial")
+        self.crono_pausa = QPushButton("Pausa")
+        self.crono_pausa.setAccessibleName("Pausar o reanudar el cronómetro")
+        self.crono_txt = QLabel("sin cronómetro")
+        self.crono_txt.setAccessibleName("Tiempo restante del examen")
+        for w in (self.crono_on, self.crono_min, self.crono_mas, self.crono_pct, self.crono_pausa):
+            fila.addWidget(w)
+        fila.addWidget(self.crono_txt, 1)
+        layout.addWidget(self.crono_box)
+        self._crono_timer = QTimer(self)
+        self._crono_timer.setInterval(1000)
+        self._crono_timer.timeout.connect(self._crono_refresca)
+        self.crono_on.toggled.connect(self._crono_conmuta)
+        self.crono_mas.clicked.connect(lambda: self._crono_amplia(segundos=300))
+        self.crono_pct.clicked.connect(lambda: self._crono_amplia(porcentaje=25))
+        self.crono_pausa.clicked.connect(self._crono_pausa)
+        self._crono_controles()
+
+    def _crono_controles(self) -> None:
+        hay = self.cronometro is not None
+        self.crono_min.setEnabled(not hay)
+        for w in (self.crono_mas, self.crono_pct, self.crono_pausa):
+            w.setEnabled(hay)
+        self.crono_pausa.setText("Reanudar" if hay and not self.cronometro.en_marcha else "Pausa")
+
+    def _crono_conmuta(self, encendido: bool) -> None:
+        from academic_core.domain.circuits.circuits.cronometro import Cronometro
+        if encendido:
+            self.cronometro = Cronometro(self.crono_min.value() * 60, self._reloj)
+            self.cronometro.arranca()
+            self._crono_timer.start()
+        else:
+            self.cronometro = None
+            self._crono_timer.stop()
+        self._crono_controles()
+        self._crono_refresca()
+
+    def _crono_amplia(self, **como) -> None:
+        if self.cronometro is not None:
+            self.cronometro.amplia(**como)
+            self._crono_refresca()
+
+    def _crono_pausa(self) -> None:
+        c = self.cronometro
+        if c is None:
+            return
+        c.pausa() if c.en_marcha else c.arranca()
+        self._crono_controles()
+        self._crono_refresca()
+
+    def _crono_refresca(self) -> None:
+        from academic_core.domain.circuits.circuits.cronometro import formatea
+        c = self.cronometro
+        if c is None:
+            self.crono_txt.setText("sin cronómetro")
+            return
+        amp = sum(c.ampliaciones)
+        extra = f" (ampliado {formatea(amp)})" if amp else ""
+        pausa = " · en pausa" if not c.en_marcha else ""
+        if c.agotado:
+            # avisa, no bloquea (§17.7): se puede seguir y ampliar
+            self.crono_txt.setText(f"⏰ tiempo agotado hace {formatea(c.exceso())}{extra}{pausa} · "
+                                   "puedes seguir; amplía si lo necesitas")
+        else:
+            self.crono_txt.setText(f"quedan {formatea(c.restante())}{extra}{pausa}")
+
     def _rep_changed(self) -> None:
         """Examen shows only the result (list folded); tutor asks before advancing."""
         modo = self._rep_mode()
+        # ola 45: el cronómetro solo existe en el modo examen; fuera de él, en pausa
+        self.crono_box.setVisible(modo == "examen")
+        if modo != "examen" and self.cronometro is not None and self.cronometro.en_marcha:
+            self.cronometro.pausa()
+            self._crono_controles()
+            self._crono_refresca()
         self.steps.setVisible(modo != "examen")
         self.pregunta_box.setVisible(False)
         if modo == "examen" and self.pasos:
@@ -2313,8 +2888,13 @@ class TransformPage(QWidget):
         self._apply_layers()
 
     def _apply_layers(self) -> None:
-        self.canvas.set_layers(**{k: cb.isChecked()
-                                  for k, cb in self.layers.items()})
+        capas = {k: cb.isChecked() for k, cb in self.layers.items()}
+        self.canvas.set_layers(**capas)
+        self.lado.izq.set_layers(**capas)
+        self.lado.der.set_layers(**capas)
+        saltos = self.chk_saltos.isChecked()
+        for lienzo in (self.canvas, self.lado.izq, self.lado.der):
+            lienzo.set_saltos(saltos)
 
     def _toggle_play(self) -> None:
         if self._timer.isActive():

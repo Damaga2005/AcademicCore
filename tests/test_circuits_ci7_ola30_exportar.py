@@ -99,18 +99,19 @@ def test_menu_contextual_ofrece_todos_los_formatos(grafica):
     menu = grafica.menu_exportar()
     textos = [a.text() for a in menu.actions() if not a.isSeparator()]
     assert textos == ["Exportar CSV…", "Exportar PNG…", "Exportar SVG…", "Exportar PDF…",
-                      "Exportar pgfplots (LaTeX)…", "Copiar al portapapeles"]
+                      "Exportar pgfplots (LaTeX)…", "Exportar MAT (MATLAB/Octave)…",   # ola 43
+                      "Copiar al portapapeles"]
     datos = [a.data() for a in menu.actions() if a.data()]
     assert sorted(datos) == sorted(grafica.FORMATOS)
 
 
-@pytest.mark.parametrize("extension", [".csv", ".png", ".svg", ".pdf", ".tex"])
+@pytest.mark.parametrize("extension", [".csv", ".png", ".svg", ".pdf", ".tex", ".mat"])
 def test_exportar_escribe_cada_formato(grafica, tmp_path, extension):
     ruta = tmp_path / f"g{extension.upper()}"                  # la extensión sin distinguir mayúsculas
     grafica.exportar(ruta)
     datos = ruta.read_bytes()
     firma = {".csv": b"x,curva,y", ".png": b"\x89PNG", ".svg": b"<?xml",
-             ".pdf": b"%PDF", ".tex": b"% generado"}[extension]
+             ".pdf": b"%PDF", ".tex": b"% generado", ".mat": b"MATLAB 5.0 MAT-file"}[extension]
     assert datos.startswith(firma)
 
 
@@ -139,9 +140,15 @@ def test_formato_desconocido(grafica, tmp_path):
 
 def test_portapapeles(grafica, qapp):
     grafica.copiar_al_portapapeles()
-    datos = qapp.clipboard().mimeData()
-    assert datos.hasImage()
-    assert datos.text() == grafica.a_csv()
+    try:
+        datos = qapp.clipboard().mimeData()
+        assert datos.hasImage()
+        assert datos.text() == grafica.a_csv()
+    finally:
+        # ola 53: el dato con imagen que quedaba en el portapapeles de Qt se destruía
+        # al cerrar el intérprete, con Python ya desmontado: violación de segmento
+        # (salida 139) después del resumen de pytest. Se vacía al terminar.
+        qapp.clipboard().clear()
 
 
 def test_exportar_desde_el_menu_con_dialogo(grafica, tmp_path, monkeypatch):

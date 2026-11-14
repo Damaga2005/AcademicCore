@@ -263,6 +263,10 @@ def _canonical_structure(circuit: Circuit,
                 "Phi_V": str(mp.Phi),
                 "Gamma_sqrtV": str(mp.Gamma),
             }
+            if mp.model == "EKV":          # CI-7 ola 44: Level 1 unchanged
+                entry["model"] = {"kind": "EKV-simplified", "polarity": mp.polarity,
+                                  "Kp_A_per_V2": str(mp.Kp), "Vto_V": str(mp.Vto),
+                                  "N": str(mp.N), "Ut_V": str(mp.Ut)}
         if c.type.upper() == "J" and jfets and c.ref.upper() in jfets:
             jp = jfets[c.ref.upper()]
             entry["model"] = {
@@ -673,6 +677,7 @@ def _fk_parameters(system) -> tuple:
     out = [("D", ref, p.kind, p.Is, p.n, p.Vt, p.Vz, p.nz, p.Iz, p.Iph)
            for ref, p in system.variant_models.items()]
     out += [("M", ref, p.polarity, p.Kp, p.Vto, p.Lambda, p.Phi, p.Gamma)
+            + (("EKV", p.N, p.Ut) if p.model == "EKV" else ())
             for ref, p in system.mos_models.items()]
     out += [("J", ref, p.polarity, p.Idss, p.Vp, p.Lambda)
             for ref, p in system.jfet_models.items()]
@@ -1224,7 +1229,8 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
         name for present, name in (
             (bool(diodes), "Shockley"),
             (bool(bjts), "Ebers-Moll"),
-            (bool(mosfets), "Shichman-Hodges-L1"),
+            (any(m.model != "EKV" for m in (mosfets or {}).values()), "Shichman-Hodges-L1"),
+            (any(m.model == "EKV" for m in (mosfets or {}).values()), "EKV-simplified"),
             (bool(jfets), "JFET-square-law"),
             (bool(variants), "D-kind"),
         ) if present) or "linear-only"
@@ -1295,6 +1301,9 @@ def _provenance(problem: MNAProblem, diodes: dict[str, DiodeParams],
                 "Lambda_per_V": str(mp.Lambda),
                 "Phi_V": str(mp.Phi),
                 "Gamma_sqrtV": str(mp.Gamma),
+                # CI-7 ola 44: only EKV devices carry these (Level 1 unchanged)
+                **({"model": "EKV", "N": str(mp.N), "Ut_V": str(mp.Ut)}
+                   if mp.model == "EKV" else {}),
             }
             for ref, mp in sorted(mosfets.items())
         }

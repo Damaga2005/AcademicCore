@@ -11,6 +11,7 @@
 * ``calc_umbral_mos``          DEV-30: ``φ_F``, ``C_ox``, ``γ`` y ``V_T(V_SB)``.
 * ``calc_mos_q_rs``            DEV-32 / AC-04: autopolarización con la raíz espuria descartada.
 * ``calc_mos_ron``             DEV-33: ``R_on`` del MOS en tríodo.
+* ``calc_mos_subumbral``       §9.5.2 (opc.): inversión débil, ``S`` y ``g_m/I_D``.
 * ``calc_mos_gmb``             DEV-35: ``g_m`` y ``g_mb`` con efecto cuerpo.
 * ``calc_mos_diseno``          AC-05: divisor de puerta para un ``V_GSQ`` dado.
 * ``calc_linealizacion``       AC-01: ``g`` en ``Q`` y margen de validez del modelo lineal.
@@ -1029,6 +1030,80 @@ def calc_mos_ron(kp: str, vgs: str, vt: str):
 
 
 # ---------------------------------------------------------------------------
+# §9.5.2 (opcional): inversión débil (subumbral)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-mos-subumbral", "dispositivos",
+    "MOS en inversión débil (subumbral): I_D, pendiente S y g_m/I_D",
+    (("I0", "A"), ("VGS", "V"), ("Vt", "V"), ("n", "1"), ("VT", "V")),
+    ("ID", "S", "gm", "gm_ID", "decadas_bajo_Vt"),
+    "I_D = I0·e^{(V_GS−V_t)/(n·V_T)}; S = n·V_T·ln 10 por década; g_m = I_D/(n·V_T)",
+    "V_GS < V_t (corte del modelo cuadrático), V_DS ≫ V_T; I0 es la corriente en V_GS = V_t "
+    "de la exponencial (dato)",
+    "la pendiente y g_m/I_D del modelo EKV del motor (`mna.mosfet`, otro código) en inversión débil "
+    "profunda con N = n y U_T = V_T", "DE"))
+
+
+def calc_mos_subumbral(i0: str, vgs: str, vt: str, n: str = "1.5", vt_termica: str = "0.025852 V"):
+    """§9.5.2: la rama exponencial de corte, ``I_D = I0·e^{(V_GS−V_t)/(n·V_T)}``."""
+    from decimal import localcontext
+
+    from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_operating_point
+    calc = CALC["CI-CALC-mos-subumbral"]
+    I0 = _q(i0, "A", "I0")
+    Vgs, Vt = _q(vgs, "V", "VGS"), _q(vt, "V", "Vt")
+    N = _num(n, "n")
+    VT = _q(vt_termica, "V", "V_T")
+    if I0 <= 0 or VT <= 0 or Vt <= 0:
+        raise EntradaInvalida("I0 > 0, V_t > 0 y V_T > 0")
+    if N < 1:
+        raise EntradaInvalida("el factor de pendiente n es ≥ 1")
+    if Vgs >= Vt:
+        raise EntradaInvalida("V_GS ≥ V_t: no es inversión débil (usa el modelo cuadrático)")
+    tr = Traza()
+    with con_precision():
+        x = (Vgs - Vt) / (N * VT)
+        i_d = I0 * x.exp()
+        S = N * VT * Decimal(10).ln()
+        gm = i_d / (N * VT)
+        decadas = (Vt - Vgs) / S
+        gm_id = 1 / (N * VT)
+        tr.anade("id", "I_D = I0·e^{(V_GS−V_t)/(n·V_T)}", despues=f"I_D = {i_d} A",
+                 motivo="por debajo del umbral la corriente es de difusión: exponencial en V_GS")
+        tr.anade("s", "S = n·V_T·ln 10", despues=f"S = {S * 1000} mV/década",
+                 motivo="cuántos voltios de V_GS multiplican I_D por 10")
+        tr.anade("gm", "g_m = ∂I_D/∂V_GS = I_D/(n·V_T)", despues=f"g_m = {gm} S",
+                 motivo="g_m/I_D = 1/(n·V_T) es el máximo posible: el de la inversión débil")
+    # segundo camino: el EKV del motor con N = n y U_T = V_T, en inversión débil profunda
+    with localcontext() as cx:
+        cx.prec = 50
+        from academic_core.domain.circuits.math.trig import make_context
+        ctx = make_context()
+        p = MOSParams("NMOS", Decimal("1e-4"), Decimal("0.7"), Decimal(0), Decimal(0), Decimal(0),
+                      model="EKV", N=N, Ut=VT)
+        v1 = Decimal("0.7") - 40 * N * VT          # ~20 décadas por debajo: e^x ≈ 2·10⁻⁹
+        a = mos_operating_point(Decimal(1), v1, Decimal(0), Decimal(0), p, ctx)
+        b = mos_operating_point(Decimal(1), v1 + N * VT, Decimal(0), Decimal(0), p, ctx)
+        s_motor = (N * VT) / (b[1] / a[1]).log10()
+        gmid_motor = a[2] / a[1]
+        tol = Decimal("1e-7")
+        ok = (a[0] == "weak_inversion" and abs(s_motor - S) / S < tol
+              and abs(gmid_motor * N * VT - 1) < tol)
+    det = (f"EKV del motor: S = {s_motor * 1000:.9g} mV/década y g_m/I_D·n·V_T = "
+           f"{gmid_motor * N * VT:.9g} (a 1e-7)" if ok else "DIFIERE del EKV del motor")
+    avisos = ()
+    if (Vt - Vgs) < 4 * N * VT:
+        avisos = ("V_GS a menos de 4·n·V_T del umbral: es inversión moderada, donde ni la "
+                  "exponencial ni el modelo cuadrático valen (el EKV sí)",)
+    return _res(calc, "I_D = I0·e^{(V_GS−V_t)/(n·V_T)}",
+                {"ID": i_d, "S": S, "gm": gm, "gm_ID": gm_id, "decadas_bajo_Vt": decadas},
+                f"I0={i0}, VGS={vgs}, Vt={vt}, n={n}, VT={vt_termica}", tr, ok, det, "A",
+                hipotesis=("V_GS < V_t", "V_DS ≫ V_T (el factor 1 − e^{−V_DS/V_T} ≈ 1)",
+                           "I0 dado: no se ajusta a la rama cuadrática") + avisos)
+
+
+# ---------------------------------------------------------------------------
 # DEV-35: g_mb con efecto cuerpo
 # ---------------------------------------------------------------------------
 
@@ -1251,5 +1326,5 @@ __all__ = [
     "calc_union_pn", "calc_temperatura_intrinseca", "calc_resistencia_barra", "calc_is_diodo",
     "MOVILIDAD", "movilidad", "GE_BRADLEY", "GE_P_THETA", "GE_P_T_MIN", "GE_P_T_MAX", "GE_P_T_IONIZACION",
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
-    "calc_mos_q_rs", "calc_mos_ron", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
+    "calc_mos_q_rs", "calc_mos_ron", "calc_mos_subumbral", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]

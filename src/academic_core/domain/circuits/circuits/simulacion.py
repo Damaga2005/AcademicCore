@@ -450,6 +450,22 @@ def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     from academic_core.domain.circuits.circuits import sim_op
     from academic_core.domain.circuits.circuits.solver import resolver_dc
     from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    if "acoplo_termico" in params:
+        # CI-7 ola 47 (§7.5): Tj = Ta + Rθ·P, opcional; sin la clave nada cambia
+        from academic_core.domain.circuits.circuits.acoplo_termico import resuelve
+        sobra = set(params) - {"acoplo_termico"}
+        if sobra:
+            raise EntradaInvalida(f"OP con acoplo térmico: {sorted(sobra)} no se combinan "
+                                  "con el acoplo (se rehúsa en vez de ignorarlos)")
+        sol = resuelve(circuito, params["acoplo_termico"])
+        r = sol["resultado"]
+        r.medidas["acoplo_termico"] = {k: v for k, v in sol.items() if k != "resultado"}
+        r.traza.pasos[:0] = traza.pasos
+        r.traza.anade("SOLVE", "OP", "acoplo térmico Tj = Ta + Rθ·P por punto fijo",
+                      despues=_txt_tj(sol),
+                      motivo=f"{sol['iteraciones']} iteraciones con ω = {sol['omega']}; "
+                             f"residuo {sol['residuo_k']:.3g} K")
+        return r
     original = circuito
     circuito = dc_equivalent(original)
     if circuito is not original:
@@ -498,6 +514,10 @@ def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     return ResultadoSim(
         "OP", puntos, "nudo", "V", med, "KCL con ensamblado propio y balance de potencias",
         _digest(circuito.to_netlist(), "OP", puntos, len(sols)), traza)
+
+
+def _txt_tj(sol: dict) -> str:
+    return ", ".join(f"Tj({r}) = {t:.6g} °C" for r, t in sol["tj"].items())
 
 
 def _dc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:

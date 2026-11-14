@@ -7,7 +7,9 @@ la gráfica, y la comprobación de que la traza la **cumple** (``y ≥ nivel`` o
 (:func:`circuits.anotaciones.comprueba`); este panel solo pide y enseña.
 
 Es una vista reutilizable: el Bode (dB contra Hz, eje log) y el osciloscopio
-(V contra s) la usan con sus unidades.
+(V contra s) la usan con sus unidades; desde la ola 40 también el espectro, el
+barrido, la I-V y el trazador (este con :meth:`evalua_familia`: la misma regla
+sobre cada curva de la familia, con «SIN VERIFICAR» si el tramo no corta alguna).
 """
 
 from __future__ import annotations
@@ -59,6 +61,72 @@ class PanelEspecificacion(QWidget):
         for campo in (self.nivel, self.x_lo, self.x_hi):
             campo.editingFinished.connect(self.cambiado.emit)
         self.ultimo = None            # el ``ResultadoSpec`` de la última evaluación
+
+    def fijar_unidad(self, unidad_y: str) -> None:
+        """Cambia la unidad de ``y`` (el espectro la cambia con la escala; el
+        barrido la sabe al recibir los datos)."""
+        self._unidad_y = unidad_y or ""
+        self.nivel.setAccessibleName(f"Nivel de la especificación ({self._unidad_y})")
+        self.nivel.setPlaceholderText(
+            f"nivel ({self._unidad_y}); vacío: sin especificación")
+
+    def _lee(self):
+        """``(tipo, nivel_texto, lo, hi)`` o ``None`` si no hay nivel."""
+        texto = self.nivel.text().strip().replace(",", ".")
+        if not texto:
+            return None
+        lo = self.x_lo.text().strip().replace(",", ".") or None
+        hi = self.x_hi.text().strip().replace(",", ".") or None
+        return self.tipo.currentData(), texto, lo, hi
+
+    def evalua_familia(self, familia) -> tuple:
+        """``(curvas, marcadores)`` para una familia ``[(nombre, puntos), ...]``:
+        la línea y el peor punto de toda la familia. El resultado
+        (``ResultadoFamilia``) queda en ``self.ultimo``."""
+        from academic_core.domain.circuits.circuits.anotaciones_vistas import (
+            comprueba_familia,
+        )
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        self.ultimo = None
+        leido = self._lee()
+        if leido is None:
+            self.resultado.setText("")
+            return (), ()
+        tipo, texto, lo, hi = leido
+        familia = tuple((n, tuple(p)) for n, p in familia)
+        xs = [x for _n, p in familia for x, _y in p]
+        if not xs:
+            self.resultado.setText("especificación: no hay curvas que comprobar")
+            return (), ()
+        try:
+            res = comprueba_familia(familia, tipo, texto, lo, hi, log_x=self._log_x)
+            nivel = Decimal(texto)
+            a = min(xs) if lo is None else Decimal(lo)
+            b = max(xs) if hi is None else Decimal(hi)
+        except (EntradaInvalida, ArithmeticError) as exc:
+            self.resultado.setText(f"especificación no válida: {exc}")
+            return (), ()
+        self.ultimo = res
+        signo = "≥" if tipo == "min" else "≤"
+        u = f" {self._unidad_y}" if self._unidad_y else ""
+        linea = Curva(nombre=f"especificación {signo} {nivel.normalize():f}{u}",
+                      puntos=((min(a, b), nivel), (max(a, b), nivel)), eje="izq",
+                      estilo="discontinua", color=COLORES[5])
+        if res.peor is None:
+            self.resultado.setText(f"especificación: {res.veredicto} · "
+                                   + "; ".join(res.avisos))
+            return (linea,), ()
+        p = res.peor
+        partes = [f"especificación y {signo} {nivel.normalize():f}{u}: {res.veredicto}",
+                  f"peor punto en «{res.peor_curva}»: x = {float(p.peor_x):.6g}, "
+                  f"y = {float(p.peor_y):.6g}{u}",
+                  f"margen {float(p.margen):+.4g}{u}",
+                  f"{sum(r.violaciones for _n, r in res.por_curva)} muestra(s) que incumplen "
+                  f"en {len(res.por_curva) - len(res.sin_comprobar)} de "
+                  f"{len(res.por_curva)} curva(s)"]
+        partes.extend(res.avisos)
+        self.resultado.setText(" · ".join(partes))
+        return (linea,), (Marcador(p.peor_x, p.peor_y, "peor punto"),)
 
     def evalua(self, puntos) -> tuple:
         """``(curvas, marcadores)`` de la línea y del peor punto; el resultado

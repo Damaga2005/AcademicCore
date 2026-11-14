@@ -69,6 +69,16 @@ class IvPlot(QWidget):
         raiz.setContentsMargins(0, 0, 0, 0)
         raiz.addWidget(self.pestanas, 1)
         raiz.addWidget(self.etiqueta_operacion)
+        # CI-7 ola 40 (§8.9.3): línea de especificación sobre la característica.
+        from academic_core.ui.especificacion import PanelEspecificacion
+        self.especificacion = PanelEspecificacion("V", "A")
+        self.especificacion.cambiado.connect(self._repinta)
+        raiz.addWidget(self.especificacion)
+        self._ultimo = None
+
+    def _repinta(self, *_args) -> None:
+        if self._ultimo is not None:
+            self.fijar(self._ultimo)
 
     def _al_cambiar_pestana(self, indice: int) -> None:
         """La pestaña de datos se reconstruye al entrar ✓."""
@@ -79,6 +89,7 @@ class IvPlot(QWidget):
 
     def fijar(self, solucion) -> None:
         """Pinta la caracteristica, la recta de carga y el punto de operacion ✓."""
+        self._ultimo = solucion
         puntos = tuple((_dec(p.entrada), _dec(p.salida))
                        for p in getattr(solucion, "puntos", ()))
         recta = tuple((_dec(i), _dec(v))
@@ -100,6 +111,10 @@ class IvPlot(QWidget):
             marcadores.append(Marcador(_dec(interseccion[0]),
                                        _dec(interseccion[1]),
                                        "operación"))
+        # la especificación se comprueba sobre la característica (no la recta)
+        lineas, marcas_spec = self.especificacion.evalua(puntos)
+        curvas.extend(lineas)
+        marcadores.extend(marcas_spec)
         self.grafica.fijar(ejes, tuple(curvas), tuple(cursores), tuple(marcadores))
         if interseccion:
             i_op, v_op = (_dec(interseccion[0]), _dec(interseccion[1]))
@@ -114,7 +129,10 @@ class IvPlot(QWidget):
 class IvDialog(DialogFrame):
     """El diálogo de la caracteristica I-V: la curva, la recta y el punto ✓."""
 
-    def __init__(self, parent, vista):
+    #: CI-7 ola 42: las curvas que son del puerto (``salida``, ``0``) de la I-V
+    CURVAS_DEL_PUERTO = ("característica", "recta de carga")
+
+    def __init__(self, parent, vista, red=None, marca_red=None):
         super().__init__(
             parent, "Curva I-V del diodo",
             context="La caracteristica del diodo con la recta de carga de la red que "
@@ -126,6 +144,15 @@ class IvDialog(DialogFrame):
         if solucion is not None:
             self.grafica.fijar(solucion)
         self.body.addWidget(self.grafica)
+        # CI-7 ola 42 (§8.9.3): un clic en la característica o en la recta de
+        # carga marca en el editor del proyecto la red del puerto (su nodo +)
+        self.red = red
+        self._marca_red = marca_red
+        self.etiqueta_enlace = QLabel("")
+        self.etiqueta_enlace.setWordWrap(True)
+        self.etiqueta_enlace.setAccessibleName("Enlace de la traza con el esquema")
+        self.body.addWidget(self.etiqueta_enlace)
+        self.grafica.grafica.curva_elegida.connect(self._traza_a_red)
         detalle = getattr(vista, "detalle", "")
         operacion = getattr(vista, "operacion", "")
         if detalle:
@@ -136,3 +163,15 @@ class IvDialog(DialogFrame):
             etiqueta = QLabel(f"punto de operación: {operacion}")
             etiqueta.setWordWrap(True)
             self.body.addWidget(etiqueta)
+
+    def _traza_a_red(self, _indice, nombre) -> None:
+        if nombre not in self.CURVAS_DEL_PUERTO:
+            self.etiqueta_enlace.setText(f"la traza «{nombre}» no es del puerto: no hay red que marcar")
+            return
+        if self._marca_red is None or self.red is None:
+            self.etiqueta_enlace.setText("esta curva no viene de un esquema abierto")
+            return
+        motivo = self._marca_red(self.red)
+        self.etiqueta_enlace.setText(
+            f"traza «{nombre}» → red «{self.red}» (puerto {self.red}–0) marcada en el editor"
+            if motivo is None else f"la red «{self.red}» no se marca en el editor: {motivo}")

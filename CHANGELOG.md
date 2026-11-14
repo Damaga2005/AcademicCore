@@ -1,5 +1,84 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, ola 53: los huecos que quedaban
+
+- **MP4 de la animación** (§6.12, opcional) con `ffmpeg` externo: H.264 `yuv420p`, duraciones de la reproducción redondeadas a 40 ms; sin `ffmpeg`, error claro y nada escrito.
+- **Etiquetas sin solapar con halo** (§6.9): «referencia + valor» se coloca evitando cuerpos y nombres de red (voraz, repasos y búsqueda exhaustiva en grupos pequeños; la posición de siempre si no choca nada). **Saltos en los cruces** de cables de redes distintas, opcional (casilla «Saltos en cruces»).
+- **Corregido**: `Quantity.format(figures=N)` ignoraba `figures`; ahora redondea, y sin `figures` sigue exacto (ninguna salida cambia).
+- **Corregido (defecto previo)**: violación de segmento al cerrar después de «Copiar al portapapeles» de una gráfica (un `QMimeData` de Python que Qt destruía con Python ya cerrado). Era también la de las baterías. Al salir del bucle se deja solo la imagen; sin bucle de eventos sigue fallando.
+- La comparación `M0 | Mx` **sigue al paso actual**; pan arrastrando, probado.
+- **Verificados** contra el spec: el optimizador con `fc`, la correlación `LOT`/`DEV`, la tabla de materiales editable.
+- **§5.2.4**: el panel de cálculos enseña 3 cifras por defecto (2, 3 o todas) y la **forma exacta** en fracción, opcional.
+- **BJT en pequeña señal** (§9.4.2): equivalente en T, `ro` con VA y `rbb′`, opcionales y con su diálogo. **β(IC) por tabla** con caída a alta inyección en el punto Q (§9.4.1). **TR-SS-7** en parte: asociaciones serie/paralelo como pasos (sin Miller ni reflexión).
+- Siguen rehusados: transistores y otros símbolos en LTspice y Falstad (sin fuente fiable de geometría ni oráculo ejecutable). Del generador y el corrector de CI-13 (trampas, signo, cifras al corregir): bloqueados.
+- 167 pruebas nuevas en 12 ficheros; mutaciones 14/14, 24/26 (2 equivalentes) y 28/28. `GATE-CIRCUITS-LAB-HUECOS-53.md`.
+
+## 2026-11-14 - Circuitos, ola 52: valores del esquema en notación de ingeniería (§6.9)
+
+- **Corregido (defecto previo)**: el lienzo escribía los valores en forma de netlist (`1kohm`) y los calculados con unas 30 cifras. Ahora: `4,7 kΩ`, `10 µF`, exacto con 4 cifras o menos y `≈503,1 Ω` con más (`prefijos_si.valor_ingenieria`). Cambia todas las etiquetas del lienzo y lo exportado como imagen; las netlists y el guardado no.
+- La colocación sin solapar de §6.9 sigue sin hacer. Visto y sin tocar: `Quantity.format(figures=…)` ignora `figures`.
+- Pruebas `tests/test_circuits_etiqueta_ingenieria.py` (27, con 3000 casos de ida y vuelta por `parse_quantity`); 8/8 mutaciones detectadas. `GATE-CIRCUITS-LAB-ETIQUETAS-52.md`.
+
+## 2026-11-14 - Circuitos, olas 50–51: comparación lado a lado con flecha de correspondencia; serie de pasos y GIF
+
+- **Comparación lado a lado `M0 | Mx` (§6.8.2)** con pan/zoom sincronizados en los dos sentidos y la **flecha de correspondencia** opcional (casilla «Flechas»). La correspondencia se deduce recorriendo los pasos certificados (`circuits/correspondencia.py`), se contrasta con el grafo de §6.4 y falla cerrado si una pieza no tiene procedencia.
+- **Exportar la serie de pasos (§6.12)**: un SVG por paso, un PDF con una página por paso (con la regla y los datos del paso) o un **GIF animado** con codificador propio sin dependencias (`ui/exporta_pasos.py`, `ui/gif_anim.py`). El MP4 no se hace (necesita `ffmpeg`).
+- **Corregido (defecto previo)**: en los modos `laplace` y `laplace_simbolico` los pasos intermedios perdían las piezas aún no tratadas (en un RC, el paso 1 dibujaba solo `V1`). El estado final no cambia.
+- Visto y **sin corregir**: los valores calculados de los pasos se dibujan con unas 30 cifras.
+- Pruebas `tests/test_circuits_ci7_ola50_lado_a_lado.py` (101) y `test_circuits_ci7_ola51_exporta_pasos.py` (37); 22/22 y 27/27 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`.
+
+## 2026-11-14 - Circuitos, ola 49: importación de Falstad/CircuitJS y orden canónico de los pines
+
+- **Importar Falstad/CircuitJS (§18.2, D12), en parte**: formato de texto con cables, R, C, L, diodos, fuentes de corriente, fuentes y raíles continuos, tierras y etiquetas. Las reglas de terminales, polaridad y conexión salen de leer el código de CircuitJS (`8ac55f22`); **no** se ejecutó CircuitJS. Lo demás se rehúsa (transistores, interruptores, AO, lógica, ondas, saturación…). Botón «Importar Falstad…».
+- **Corregido (defecto previo del motor)**: varias partes del motor leían los pines en el orden del diccionario; una fuente creada con `{"-", "+"}` cambiaba el signo de su potencia y el OP fallaba el balance. `Component` guarda ahora el orden canónico de su tipo (`tests/test_circuits_orden_pines.py`).
+- Inventario de los «opcionales» del spec en el gate: sin código encontrado, la flecha de correspondencia y el GIF/MP4; varios, sin clasificar.
+- Pruebas `tests/test_circuits_ci7_ola49_falstad.py` (43) y `test_circuits_orden_pines.py` (5); 30/30 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
+## 2026-11-14 - Circuitos, olas 47–48: acoplo térmico e importación de LTspice (más «opcionales» del spec)
+
+- **Acoplo térmico (§7.5)**: `Tj = Ta + Rθ·P` en el OP (`acoplo_termico`), por punto fijo relajado (ω = 1…1/8), con ganancia de lazo térmico y estabilidad para una pieza. Falla cerrado con el nuevo `AC-SIM-007` sin afirmar fuga cuando no consta (`circuits/acoplo_termico.py`). Sin acoplo mutuo, sin `Cθ`, sin interfaz.
+- **Importar LTspice (§18.2, D12), en parte**: `.asc` con R/C/L/diodo/fuente de tensión en R0/R90/R180/R270/M0/M180; contrastado con 9 netlists escritas por LTspice (corpus GPL de `spicelib`/`PyLTSpice`, leído en local por una prueba `external`, no copiado). Transistores, fuente de corriente, M90/M270, puntos en mitad de cable, parámetros y ondas se rehúsan. Botón «Importar LTspice…».
+- Pruebas `tests/test_circuits_ci7_ola4{7,8}_*.py` (37 + 81); 21/21 y 31/31 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
+## 2026-11-14 - Circuitos, olas 44–46: EKV, subumbral, cronómetro del modo examen e importación de KiCad (cuatro «opcionales» del spec)
+
+- **EKV simplificado en el motor (§7.4)**: `Model = EKV` con `{polarity, Model, Kp, Vto, N, Ut}`; una expresión para inversión débil, moderada y fuerte con g_m/g_ds/g_mb analíticas; Newton, pequeña señal, OP por dispositivo e hipótesis de región lo usan; sensibilidad de sus parámetros y SPICE fallan cerrado. El nivel 1 no cambia. Campo «Modelo» (L1/EKV) en el editor.
+- **Subumbral (§9.5.2)**: calculadora `CI-CALC-mos-subumbral` (I_D, S = n·V_T·ln 10, g_m/I_D) en el laboratorio CI-9, con el EKV del motor como segundo camino.
+- **Cronómetro del modo examen (§17.7)**: en el modo «Examen» de la página Transformar; opcional, ampliable (+5 min, +25 %), con pausa, y al agotarse avisa sin bloquear (`circuits/cronometro.py`).
+- **Importar KiCad (§18.2, D12)**: `.kicad_sch` de una hoja con R/C/L/D/BJT/MOSFET/fuentes y etiquetas y alimentación; convención de giro y reglas de conexión fijadas con `kicad-cli` 7.0.11; falla cerrado; botón «Importar KiCad…».
+- **Corregido** (defecto previo): al editar una pieza, los desplegables empezaban por la primera opción y guardar un PMOS/PNP sin tocarlo lo convertía en NMOS/NPN. Y `formatea` del cronómetro redondeaba hacia abajo (`//` de `Decimal` trunca).
+- Pruebas `tests/test_circuits_ci7_ola4{4,5,6}_*.py` (75; 40 esquemas aleatorios contra KiCad); 52/52 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`.
+
+## 2026-11-14 - Circuitos CI-7 ola 43: círculos M del Nyquist y exportación MAT (los dos huecos opcionales; CI-7 sigue en cierre parcial)
+
+- **Círculos M (§8.9.1)**: casilla «Círculos M» en el Nyquist: lugares `|L/(1+L)| = M` (0 dB es la recta `Re = −1/2`) recortados al encuadre de la trayectoria, y M_r sobre las muestras (`circuits/circulos_m.py`). Solo valen para la ganancia de lazo y se dice.
+- **Exportación MAT (§8.9.3)**: «Exportar MAT (MATLAB/Octave)…» en el menú de cada gráfica; escritor MAT nivel 5 sin dependencias (`circuits/mat5.py`). Doble precisión IEEE: los datos exactos siguen en CSV y pgfplots.
+- Durante la ola se probó escribir los textos en `miUTF8`: Octave los cortaba (cuenta bytes). Se quedan en `miUINT16` (unidades UTF-16, como MATLAB), leídos bien por Octave 8.4 y por `scipy` con `uint16_codec="utf-16"`.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 51 hechas, 1 parcial (fasorial), 1 hueco (curvas de dispositivo), 3 fuera, 1 no verificable; los dos restantes, fuera de la fila. Ningún hueco opcional. Pruebas `tests/test_circuits_ci7_ola43_*.py` (15); 30/30 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-43.md`.
+
+## 2026-11-14 - Circuitos CI-7 ola 42: enlace de las trazas con el editor de esquemas del proyecto (CI-7 sigue en cierre parcial)
+
+- **Simulación ↔ editor del proyecto (§8.9.3)**: la red marcada en la página de simulación (desde una traza o su esquema) se marca en el editor de «Circuitos electrónicos», y un clic en un pin o cable del editor resalta las trazas que miden esa red (`ui/enlace_proyecto.py`, creado en la ventana principal).
+- **Falla cerrado** (`circuits/enlace_esquema.py::motivo_sin_enlace`): solo con la misma corrida del mismo proyecto y circuito, la hoja de arriba y la misma netlist; si no, no marca nada y dice por qué. Una edición quita la marca vieja del editor.
+- **Curva I-V**: un clic en la característica o la recta de carga marca en el editor la red del puerto.
+- Límites: el diálogo I-V es modal (no hay sentido editor → I-V); Smith y trazador no tienen circuito simulado (no aplica).
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 49 hechas, 1 parcial (fasorial, fuera de la fila), 3 huecos (2 opcionales y 1 fuera de la fila), 3 fuera, 1 no verificable (57 filas). Pruebas `tests/test_circuits_ci7_ola42_enlace_proyecto.py` (9); 21/21 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-42.md`.
+
+## 2026-11-13 - Circuitos CI-7 ola 41: entradas lógicas independientes y enlace traza ↔ esquema (CI-7 sigue en cierre parcial)
+
+- **Entradas lógicas (§8.9.1)**: sondas `D0=red…` propias en el osciloscopio, sin ocupar canales analógicos, con la ventana y el disparo del analógico; familias TTL, CMOS 5 V, LVCMOS 3,3/2,5/1,8 V o personalizada, con estado X entre `V_IL` y `V_IH`; bus en hex/dec/bin; vectores CSV (0/1/X/Z); carril propio con el tiempo enlazado (`circuits/entradas_logicas.py`).
+- **Enlace (§8.9.3)**: traza → red también en barrido, histograma, dispersión, ojo y entradas lógicas; **red → trazas**: un clic en el esquema de la corrida resalta las curvas de las sondas de esa red (`SchematicView.elige_red`/`red_elegida`, `circuits/enlace_esquema.py`).
+- Las sondas lógicas no reciben la carga de la sonda ×1/×10 (se toman ideales).
+- Límites: flancos en la rejilla de presentación; una curva resaltada por gráfica; sin enlace con el editor de esquemas del proyecto ni con los diálogos I-V, Smith y trazador (fila nueva de la matriz, hueco).
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 48 hechas, 1 parcial (fasorial, fuera de la fila), 4 huecos, 3 fuera, 1 no verificable (57 filas). Ningún parcial dentro de la fila. Pruebas `tests/test_circuits_ci7_ola41_*.py` (20); 22/22 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-41.md`.
+
+## 2026-11-13 - Circuitos CI-7 ola 40: anotaciones y líneas de especificación en las demás vistas (CI-7 sigue en cierre parcial)
+
+- **Ola 40 (§8.9.3)**: pico dominante y máscara en el espectro; máximo, mínimo y línea en el barrido; línea en la I-V; una línea para toda la familia del trazador (CUMPLE / NO CUMPLE / SIN VERIFICAR si el tramo no corta alguna curva); margen de módulo `d` a −1 con `Ms = 1/d` y especificación `d ≥ d_min` en el Nyquist; ROE máxima de la carga y su trayectoria con `ROE ≤ S` en el Smith (`circuits/anotaciones_vistas.py`; `ui/especificacion.py` con `fijar_unidad` y `evalua_familia`).
+- Corregido: en el Nyquist y el Smith, el aviso de especificación no válida se sobrescribía y no llegaba a verse.
+- Límites: el margen de módulo es el de la poligonal dibujada y solo vale para la ganancia de lazo; el pico del espectro es un bin (resolución Δf); Nichols, ojo, dispersión, parámetros S y fasorial sin línea de especificación.
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 46 hechas, 3 parciales, 3 huecos, 3 fuera, 1 no verificable (antes 45 / 4 / 3 / 3 / 1). Quedan 2 parciales dentro de la fila (carril digital independiente; enlace traza ↔ esquema en el resto de gráficas). Pruebas `tests/test_circuits_ci7_ola40_*.py` (23); 21/21 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-40.md`.
+
 ## 2026-11-13 - Circuitos CI-7 olas 36–39: disparo, carriles, anotaciones, polo-cero y enlace con el esquema (CI-7 en cierre parcial)
 
 - **Ola 36 (§8.10)**: disparo del osciloscopio `normal` / `auto` / `single` (`TriggerSpec.mode`; auto sin cruce da captura libre, `ScopeData.free_run`). Límite: sobre una corrida terminada `single` y `normal` capturan lo mismo. Si el disparo no captura, el osciloscopio sigue visible y lo dice.

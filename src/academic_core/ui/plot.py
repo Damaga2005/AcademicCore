@@ -1279,19 +1279,50 @@ class PlotWidget(QWidget):
         """La gráfica como figura pgfplots de LaTeX, con los datos exactos."""
         return a_pgfplots(self.ejes, self.curvas)
 
+    def a_mat(self) -> bytes:
+        """CI-7 ola 43 (§8.9.3, «MAT opcional»): las series en un fichero MAT de
+        nivel 5 (``domain/circuits/circuits/mat5.py``). Una matriz ``N × 2`` ``[x, y]`` por
+        curva, con su nombre original en ``<variable>_nombre`` y su eje en
+        ``<variable>_eje``; los rótulos de los ejes en ``eje_x``, ``eje_izq`` y
+        ``eje_der``. En doble precisión IEEE: **no** son los datos exactos (eso es
+        el CSV o el pgfplots)."""
+        from academic_core.domain.circuits.circuits import mat5
+        usados = {"eje_x", "eje_izq", "eje_der"}
+        ejes = self.ejes or Ejes()
+
+        def rotulo(etiqueta, unidad):
+            return f"{etiqueta} ({unidad})" if unidad else etiqueta
+
+        variables = [mat5.matriz_char("eje_x", rotulo(ejes.etiqueta_x, ejes.unidad_x)),
+                     mat5.matriz_char("eje_izq", rotulo(ejes.etiqueta_izq, ejes.unidad_izq)),
+                     mat5.matriz_char("eje_der", rotulo(ejes.etiqueta_der, ejes.unidad_der))]
+        for curva in self.curvas:
+            # el nombre y sus dos compañeros, sin chocar con nada usado
+            base = mat5.nombre_variable(curva.nombre, usados)
+            while {f"{base}_nombre", f"{base}_eje"} & usados:
+                base = mat5.nombre_variable(base, usados)
+            usados.update({f"{base}_nombre", f"{base}_eje"})
+            variables.append(mat5.matriz_double(base, [(x, y) for x, y in curva.puntos]))
+            variables.append(mat5.matriz_char(f"{base}_nombre", curva.nombre))
+            variables.append(mat5.matriz_char(f"{base}_eje", curva.eje))
+        return mat5.fichero(variables)
+
     def copiar_al_portapapeles(self) -> None:
         """Copia la imagen y, como texto, el CSV de las series (§8.9.3)."""
         from PySide6.QtCore import QMimeData
         from PySide6.QtWidgets import QApplication
         datos = QMimeData()
-        datos.setImageData(self.grab().toImage())
+        imagen = self.grab().toImage()
+        datos.setImageData(imagen)
         datos.setText(self.a_csv())
-        QApplication.clipboard().setMimeData(datos)
+        portapapeles = QApplication.clipboard()
+        portapapeles.setMimeData(datos)
+        _al_salir_portapapeles(portapapeles, datos, imagen)
 
     #: extensión → (método, binario)
     FORMATOS = {".csv": ("a_csv", False), ".png": ("a_png", True),
                 ".svg": ("a_svg", True), ".pdf": ("a_pdf", True),
-                ".tex": ("a_pgfplots", False)}
+                ".tex": ("a_pgfplots", False), ".mat": ("a_mat", True)}
 
     def exportar(self, ruta) -> None:
         """Escribe la gráfica en ``ruta``; el formato sale de la extensión."""
@@ -1314,7 +1345,8 @@ class PlotWidget(QWidget):
         menu.setAccessibleName("Exportar la gráfica")
         for texto, extension in (("Exportar CSV…", ".csv"), ("Exportar PNG…", ".png"),
                                  ("Exportar SVG…", ".svg"), ("Exportar PDF…", ".pdf"),
-                                 ("Exportar pgfplots (LaTeX)…", ".tex")):
+                                 ("Exportar pgfplots (LaTeX)…", ".tex"),
+                                 ("Exportar MAT (MATLAB/Octave)…", ".mat")):
             accion = menu.addAction(texto)
             accion.setData(extension)
             accion.triggered.connect(lambda _=False, e=extension: self._pide_ruta(e))
@@ -1487,3 +1519,40 @@ class TablaDatos(QTableView):
     def item(self, fila: int, columna: int):
         texto = self.modelo.texto(fila, columna)
         return None if texto is None else QTableWidgetItem(texto)
+
+
+_PENDIENTE_AL_SALIR: dict = {}
+
+
+def _al_salir_portapapeles(portapapeles, datos, imagen) -> None:
+    """Ola 53: que cerrar la aplicación después de copiar no la rompa.
+
+    Un ``QMimeData`` creado desde Python que sigue en el portapapeles se
+    destruye al cerrar Qt, cuando Python ya está desmontado: violación de
+    segmento al salir (reproducido con PySide6 6.12 en ``offscreen`` y
+    ``minimal``; en X11, Windows y macOS no se ha probado). Al salir del bucle
+    (``aboutToQuit``), si el portapapeles aún tiene lo que se copió aquí, se
+    vuelve a poner **solo la imagen** con ``setImage``, que crea el dato del
+    lado de Qt. Se pierde el texto CSV de esa copia; la imagen queda.
+    """
+    import shiboken6
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    if app is None:
+        return
+    _PENDIENTE_AL_SALIR["datos"] = shiboken6.getCppPointer(datos)[0]
+    _PENDIENTE_AL_SALIR["imagen"] = imagen
+    if not _PENDIENTE_AL_SALIR.get("conectado"):
+        _PENDIENTE_AL_SALIR["conectado"] = True
+        app.aboutToQuit.connect(lambda: _repone_al_salir(portapapeles))
+
+
+def _repone_al_salir(portapapeles) -> None:
+    import shiboken6
+    actual = portapapeles.mimeData()
+    puntero = _PENDIENTE_AL_SALIR.pop("datos", None)
+    imagen = _PENDIENTE_AL_SALIR.pop("imagen", None)
+    if actual is None or puntero is None or imagen is None:
+        return
+    if shiboken6.getCppPointer(actual)[0] == puntero:
+        portapapeles.setImage(imagen)

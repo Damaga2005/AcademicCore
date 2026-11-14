@@ -55,6 +55,7 @@ data migration, `ICS` calendar interchange.
 | AC-SIM-004 | simulation cancelled by the user (resumable like AC-SIM-003 when the analysis keeps state) | INFO | NONE | yes | CI-6 |
 | AC-SIM-005 | transient minimum time step reached without meeting the tolerance (discontinuities, switches with Ron = 0); proposes Gear/BE or a smaller maximum step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
 | AC-SIM-006 | numerical (trapezoidal) oscillation in the transient: raised when the second path fails, otherwise returned as a warning in `medidas["avisos"]`; proposes BE/Gear or a smaller step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
+| AC-SIM-007 | electro-thermal coupling `Tj = Ta + Rθ·P` (OP `acoplo_termico`) has no reachable solution: with every relaxation ω the junction temperature exceeds `t_max` (possible thermal runaway or an operating point above the cap; neither is asserted, nor that no point exists), or no ω converges (model invalid on the path, OP not converging, iterations exhausted; no runaway claimed) | ERROR | RECOVER | yes | CI-7 |
 
 Engine status enums map to sub-codes: `AC-DOM-…` + `status.value`
 (e.g. `ControlStatus.DIVERGED`, `ACStatus.SINGULAR`, replay

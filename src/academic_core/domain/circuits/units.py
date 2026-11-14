@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 # SI base exponents: (mass, length, time, current, temp, amount, luminous)
 DIMENSIONLESS = (0, 0, 0, 0, 0, 0, 0)
@@ -268,9 +268,24 @@ class Quantity:
     def __neg__(self) -> "Quantity":
         return Quantity(-self.value, self.unit)
 
-    def format(self, figures: int = 6) -> str:
-        """Representation (display only; internal value untouched)."""
-        v = self.value.normalize()
+    def format(self, figures: int | None = None) -> str:
+        """Representation (display only; internal value untouched).
+
+        ``figures=None`` (default) writes the exact stored value. ``figures=N``
+        rounds to N significant figures (half up). Until ola 53 the parameter
+        existed with default 6 but was ignored; every caller relied on the
+        exact output, so the default keeps it.
+        """
+        v = self.value
+        if figures is not None:
+            if int(figures) != figures or figures < 1:
+                raise ValueError("figures must be a positive integer")
+            if v != 0:
+                with localcontext() as ctx:
+                    ctx.prec = int(figures)
+                    ctx.rounding = ROUND_HALF_UP
+                    v = +v
+        v = v.normalize()
         s = format(v, "f")
         if "." in s:
             s = s.rstrip("0").rstrip(".")

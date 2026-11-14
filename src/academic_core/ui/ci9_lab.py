@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QByteArray
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QLabel, QTableWidget, QTableWidgetItem,
-    QTextEdit, QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QTableWidget,
+    QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
 
@@ -43,25 +43,59 @@ class CalculoPanel(QWidget):
         self.etiqueta.setWordWrap(True)
         self.etiqueta.setAccessibleName("Cálculo: convención y avisos")
         self.svg = None
+        # §5.2.4 (ola 53): 2-3 cifras por defecto y la forma exacta (fracción) opcional
+        self.cifras = QComboBox()
+        self.cifras.setAccessibleName("Cálculo: cifras significativas")
+        for texto, n in (("3 cifras", 3), ("2 cifras", 2), ("Todas las cifras", None)):
+            self.cifras.addItem(texto, n)
+        self.exacta = QCheckBox("Forma exacta")
+        self.exacta.setAccessibleName("Cálculo: forma exacta (fracción)")
+        self.exacta.setToolTip("Añade la fracción exacta de los valores racionales")
+        self.exacta.setEnabled(False)
+        opciones = QHBoxLayout()
+        opciones.addWidget(self.cifras)
+        opciones.addWidget(self.exacta)
+        opciones.addStretch(1)
+        self._vista = None
+        self.cifras.currentIndexChanged.connect(lambda _i: self._pinta_filas())
+        self.exacta.toggled.connect(lambda _a: self._pinta_filas())
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(0, 0, 0, 0)
-        for w in (self.titulo, self.tabla, self.chequeos, self.pasos, self.etiqueta):
+        raiz.addWidget(self.titulo)
+        raiz.addLayout(opciones)
+        for w in (self.tabla, self.chequeos, self.pasos, self.etiqueta):
             raiz.addWidget(w)
         self._raiz = raiz
+
+    def _pinta_filas(self) -> None:
+        from academic_core.application.ci9_lab import presenta
+        vista = self._vista
+        filas = getattr(vista, "filas", ()) if vista is not None else ()
+        exactas = dict(getattr(vista, "exactas", ()) or ()) if vista is not None else {}
+        n = self.cifras.currentData()
+        self.tabla.setRowCount(len(filas))
+        for i, (nombre, valor) in enumerate(filas):
+            texto = presenta(str(valor), n)
+            if self.exacta.isChecked() and nombre in exactas:
+                texto += f"  (= {exactas[nombre]})"
+            self.tabla.setItem(i, 0, QTableWidgetItem(str(nombre)))
+            celda = QTableWidgetItem(texto)
+            celda.setToolTip(str(valor))          # el valor completo, siempre a mano
+            self.tabla.setItem(i, 1, celda)
 
     def fijar(self, vista) -> None:
         self.titulo.setText(getattr(vista, "titulo", ""))
         if getattr(vista, "estado", "SOLVED") != "SOLVED":
+            self._vista = None
+            self.exacta.setEnabled(False)
             self.tabla.setRowCount(0)
             self.chequeos.setRowCount(0)
             self.pasos.setPlainText("")
             self.etiqueta.setText(getattr(vista, "motivo", "") or "no se pudo calcular")
             return
-        filas = getattr(vista, "filas", ())
-        self.tabla.setRowCount(len(filas))
-        for i, (nombre, valor) in enumerate(filas):
-            self.tabla.setItem(i, 0, QTableWidgetItem(str(nombre)))
-            self.tabla.setItem(i, 1, QTableWidgetItem(str(valor)))
+        self._vista = vista
+        self.exacta.setEnabled(bool(getattr(vista, "exactas", ())))
+        self._pinta_filas()
         chequeos = getattr(vista, "verificacion", ())
         self.chequeos.setRowCount(len(chequeos))
         for i, (nombre, ok, detalle) in enumerate(chequeos):

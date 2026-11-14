@@ -32,6 +32,27 @@ Physics (per DESIGN §6.1). With s = +1 (NMOS) / -1 (PMOS):
 source); gate and bulk draw no DC current. VDS <= 0 with Vov > 0 is routed
 to the triode branch (reverse conduction, symmetric evaluation).
 
+**EKV (CI-7/§7.4 «EKV simplificado (opc.)», ola 44).** With the string
+parameter ``Model = "EKV"`` the device uses the simplified long-channel EKV
+model instead of Level 1. Its parameter set is exactly
+``{polarity, Model, Kp, Vto, N, Ut}`` (``N`` slope factor >= 1, ``Ut``
+thermal voltage > 0; no Lambda/Phi/Gamma: the body effect is the one of
+``N``). With voltages referred to the bulk (polarity-normalised)::
+
+    VP = (VGB - Vto)/N                       (pinch-off voltage)
+    IF = ln^2(1 + exp((VP - VSB)/(2 Ut))),   IR = ln^2(1 + exp((VP - VDB)/(2 Ut)))
+    ID = IS (IF - IR),                       IS = 2 N Kp Ut^2
+
+One expression for weak, moderate and strong inversion (continuous with all
+derivatives). In strong inversion with ``N = 1`` it tends to Level 1 with
+``Lambda = Gamma = 0``; in weak inversion
+``ID ~ IS exp((VP - VSB)/Ut)(1 - exp(-VDS/Ut))`` (slope ``N Ut ln 10`` per
+decade). Regions (labels): ``weak_inversion`` if ``VP <= VSB`` (i.e.
+``VGS <= Vth = Vto + (N-1) VSB``), ``saturation`` if ``VP <= VDB`` (i.e.
+``VDS >= Vov/N``), ``triode`` otherwise. Not modelled: channel-length
+modulation, velocity saturation, mobility degradation, charges/capacitances.
+The Level 1 path is unchanged (same code, same parameters, same provenance).
+
 All calculations use ``decimal.Decimal`` under explicit contexts. Float is
 strictly forbidden. No ``exp`` is used anywhere in this model, so the only
 non-finite hazards are Decimal overflow on extreme products (reported via
@@ -57,6 +78,10 @@ PARAM_VTO = "Vto"
 PARAM_LAMBDA = "Lambda"
 PARAM_PHI = "Phi"
 PARAM_GAMMA = "Gamma"
+PARAM_MODEL = "Model"
+PARAM_N = "N"
+PARAM_UT = "Ut"
+MODEL_EKV = "EKV"
 
 REQUIRED_PARAMS = frozenset({
     PARAM_POLARITY,
@@ -75,6 +100,9 @@ LAMBDA_DIM = (-1, -2, 3, 1, 0, 0, 0)
 REGION_CUTOFF = "cutoff"
 REGION_TRIODE = "triode"
 REGION_SATURATION = "saturation"
+REGION_WEAK = "weak_inversion"          # EKV only
+
+EKV_PARAMS = frozenset({PARAM_POLARITY, PARAM_MODEL, PARAM_KP, PARAM_VTO, PARAM_N, PARAM_UT})
 
 
 @dataclass(frozen=True)
@@ -87,6 +115,9 @@ class MOSParams:
     Lambda: Decimal  # 1/V, >= 0
     Phi: Decimal   # V, >= 0
     Gamma: Decimal  # sqrt(V) magnitude, dimensionless, >= 0
+    model: str = "L1"            # "L1" (Level 1) | "EKV"
+    N: Decimal = Decimal(1)      # EKV slope factor, >= 1
+    Ut: Decimal = Decimal(0)     # EKV thermal voltage, > 0
 
 
 def _sign(polarity: str) -> Decimal:
@@ -111,6 +142,8 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
             f"got {comp.value.format()}")
 
     params = dict(comp.parameters or {})
+    if PARAM_MODEL in params:
+        return _extract_ekv(comp, params)
     if set(params) != REQUIRED_PARAMS:
         raise InvalidCircuitError(
             f"{comp.ref}: MOSFET needs exactly parameters "
@@ -168,6 +201,99 @@ def extract_mosfet_params(comp: Component) -> MOSParams:
     )
 
 
+def _extract_ekv(comp: Component, params: dict) -> MOSParams:
+    """The EKV parameter set (``Model = "EKV"``), validated like Level 1."""
+    model = params[PARAM_MODEL]
+    if not isinstance(model, str) or model.upper() != MODEL_EKV:
+        raise InvalidCircuitError(
+            f"{comp.ref}: MOSFET Model must be 'EKV' (Level 1 has no Model "
+            f"parameter), got {model!r}")
+    if set(params) != EKV_PARAMS:
+        raise InvalidCircuitError(
+            f"{comp.ref}: EKV MOSFET needs exactly parameters "
+            f"{sorted(EKV_PARAMS)}, got {sorted(params)}")
+    raw_pol = params[PARAM_POLARITY]
+    if not isinstance(raw_pol, str) or raw_pol.upper() not in ("NMOS", "PMOS"):
+        raise InvalidCircuitError(
+            f"{comp.ref}: polarity must be 'NMOS' or 'PMOS', got {raw_pol!r}")
+    dims = {PARAM_KP: KP_DIM, PARAM_VTO: VOLTAGE, PARAM_N: DIMENSIONLESS, PARAM_UT: VOLTAGE}
+    base: dict[str, Decimal] = {}
+    for key, dim in dims.items():
+        raw = params[key]
+        if not isinstance(raw, Quantity):
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {key!r} must be a Quantity, got {type(raw).__name__}")
+        if raw.unit.dimension != dim:
+            raise InvalidCircuitError(
+                f"{comp.ref}: MOSFET parameter {key!r} has wrong dimension "
+                f"{raw.unit.dimension}, expected {dim}")
+        v = raw.to_base()
+        if not v.is_finite():
+            raise InvalidCircuitError(f"{comp.ref}: MOSFET parameter {key!r} is not finite")
+        base[key] = v
+    if base[PARAM_KP] <= 0 or base[PARAM_VTO] <= 0 or base[PARAM_UT] <= 0:
+        raise InvalidCircuitError(f"{comp.ref}: EKV needs Kp > 0, Vto > 0 and Ut > 0")
+    if base[PARAM_N] < 1:
+        raise InvalidCircuitError(f"{comp.ref}: EKV slope factor N must be >= 1, got {base[PARAM_N]}")
+    return MOSParams(polarity=raw_pol.upper(), Kp=base[PARAM_KP], Vto=base[PARAM_VTO],
+                     Lambda=Decimal(0), Phi=Decimal(0), Gamma=Decimal(0),
+                     model=MODEL_EKV, N=base[PARAM_N], Ut=base[PARAM_UT])
+
+
+def _ln1pexp(x: Decimal, ctx) -> Decimal:
+    """``ln(1 + e^x)`` without cancellation: ``x + ln(1 + e^-x)`` for x > 0 and
+    the series of ``ln(1 + u)`` when ``u = e^x`` is tiny (deep weak inversion,
+    where ``1 + u`` would round to 1)."""
+    if x > 0:
+        return ctx.add(x, _ln1pexp(ctx.minus(x), ctx))
+    u = ctx.exp(x)
+    if u < Decimal("1e-4"):
+        total, term = Decimal(0), Decimal(1)
+        for k in range(1, 16):           # u^16/16 < 1e-64·u: below 50 digits
+            term = ctx.multiply(term, u)
+            total = ctx.add(total, ctx.divide(term, k) if k % 2 else ctx.minus(ctx.divide(term, k)))
+        return total
+    return ctx.ln(ctx.add(Decimal(1), u))
+
+
+def _sigmoid(x: Decimal, ctx) -> Decimal:
+    if x >= 0:
+        return ctx.divide(Decimal(1), ctx.add(Decimal(1), ctx.exp(ctx.minus(x))))
+    e = ctx.exp(x)
+    return ctx.divide(e, ctx.add(Decimal(1), e))
+
+
+def _ekv_operating_point(vgs, vds, vsb, p: MOSParams, ctx):
+    """EKV in polarity-normalised source-referred coordinates: the same tuple
+    as Level 1, ``(region, IDM, gm, gds, gmb_num, Vth, Vov)`` with
+    ``gmb_num = dIDM/dVSB`` (VGS, VDS held)."""
+    two_ut = ctx.multiply(Decimal(2), p.Ut)
+    vgb = ctx.add(vgs, vsb)
+    vdb = ctx.add(vds, vsb)
+    vp = ctx.divide(ctx.subtract(vgb, p.Vto), p.N)
+    xf = ctx.divide(ctx.subtract(vp, vsb), two_ut)
+    xr = ctx.divide(ctx.subtract(vp, vdb), two_ut)
+    lf, lr = _ln1pexp(xf, ctx), _ln1pexp(xr, ctx)
+    i_s = ctx.multiply(ctx.multiply(ctx.multiply(Decimal(2), p.N), p.Kp),
+                       ctx.multiply(p.Ut, p.Ut))
+    idm = ctx.multiply(i_s, ctx.subtract(ctx.multiply(lf, lf), ctx.multiply(lr, lr)))
+    # dF/dx = 2 ln(1+e^x) sigma(x)
+    df = ctx.multiply(ctx.multiply(Decimal(2), lf), _sigmoid(xf, ctx))
+    dr = ctx.multiply(ctx.multiply(Decimal(2), lr), _sigmoid(xr, ctx))
+    gm = ctx.divide(ctx.multiply(i_s, ctx.subtract(df, dr)), ctx.multiply(two_ut, p.N))
+    gds = ctx.divide(ctx.multiply(i_s, dr), two_ut)
+    gmb_n = ctx.multiply(gm, ctx.subtract(Decimal(1), p.N))
+    vth = ctx.add(p.Vto, ctx.multiply(ctx.subtract(p.N, Decimal(1)), vsb))
+    vov = ctx.subtract(vgs, vth)
+    if xf <= 0:
+        region = REGION_WEAK
+    elif xr <= 0:
+        region = REGION_SATURATION
+    else:
+        region = REGION_TRIODE
+    return (region, idm, gm, gds, gmb_n, vth, vov)
+
+
 def _threshold(vsb: Decimal, p: MOSParams, ctx):
     """Return ``(Vth, dVth_dVSB)``; ``None`` entries on arithmetic failure."""
     try:
@@ -205,6 +331,13 @@ def mos_operating_point(
         vgs = ctx.multiply(s, ctx.subtract(vg, vs))
         vds = ctx.multiply(s, ctx.subtract(vd, vs))
         vsb = ctx.multiply(s, ctx.subtract(vs, vb))
+        if p.model == MODEL_EKV:
+            out = _ekv_operating_point(vgs, vds, vsb, p, ctx)
+            if not all(v.is_finite() for v in out[1:]):
+                return None
+            if trace is not None:
+                trace.append((vgs, vds, vsb, out))
+            return out
         vth, dth = _threshold(vsb, p, ctx)
         if vth is None or dth is None:
             return None
