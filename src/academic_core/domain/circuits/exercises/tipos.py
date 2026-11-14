@@ -44,7 +44,8 @@ from academic_core.domain.circuits.units import (
 )
 from academic_core.errors import AcademicCoreError
 
-TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo", "circuito")
+TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo", "circuito",
+         "seleccion-metodo", "verdadero-falso-justificado", "funcion-transferencia")
 
 #: Estados que añade esta ola.
 NO_VERIFICADO = "no_verificado"
@@ -642,4 +643,13 @@ def carga(tipo: str, o: dict, base: dict, env: dict, ej_id: str, donde: str):
     if tipo == "circuito":
         from academic_core.domain.circuits.exercises import circuito
         return circuito.carga(o, base, donde)
+    if tipo == "seleccion-metodo":
+        from academic_core.domain.circuits.exercises import discretos
+        return discretos._carga_metodo(o, base, donde)
+    if tipo == "verdadero-falso-justificado":
+        from academic_core.domain.circuits.exercises import discretos
+        return discretos._carga_vf(o, base, donde)
+    if tipo == "funcion-transferencia":
+        from academic_core.domain.circuits.exercises import transferencia
+        return transferencia.carga(o, base, donde)
     raise _Invalido(f"{donde}: tipo {tipo!r}")  # pragma: no cover

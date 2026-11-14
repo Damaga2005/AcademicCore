@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 ola 4: método, verdadero/falso justificado y función de transferencia
+
+- **`seleccion-metodo`** (§15.4.2): se acepta cualquier método del conjunto válido que declara el ejercicio; la razón se elige de una lista cerrada y **no puntúa** (solo retroalimentación).
+- **`verdadero-falso-justificado`**: 40 % el valor y 60 % la razón (del banco), y la razón solo puntúa si el valor es el correcto.
+- **`funcion-transferencia`**: polos, ceros y ganancia de `H = K·Π(s−z)/Π(s−p)` (en rad/s) como conjuntos sin orden, con tolerancia relativa exacta y emparejamiento exhaustivo; cancelación polo-cero; 40/30/30 renormalizado.
+- No se verifica que los métodos «válidos» lo sean para el circuito, ni la respuesta en frecuencia de una H dada como cociente de polinomios.
+- 100 pruebas nuevas (`tests/test_circuits_ci13_ola4.py`, con RLC contra `cmath` y enumeraciones finitas); mutaciones 34/35 (1 equivalente). `GATE-CIRCUITS-LAB-CI13-4.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 ola 3: pregunta «circuito» corregida por comportamiento
 
 - **Tipo `circuito`** (§15.4.3): el alumno entrega la red en SPICE; el corrector pone el estímulo y compara la tensión de salida con la de la referencia en continua y en 5 frecuencias (MNA del laboratorio, comparación del fasor en `Fraction`), con **contraejemplo** («en 1000Hz, nudo OUT: se esperaba … y tu circuito da …»).
