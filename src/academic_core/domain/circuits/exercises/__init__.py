@@ -13,8 +13,9 @@
 
 Fuera (no se pretende): generador y plantillas (§15.3), los
 tipos de pregunta ``circuito``, ``grafica`` y demás (la ola 2 añadió, en `tipos`,
-``expresion``, ``incertidumbre``, ``valores-normalizados`` y ``region-de-trabajo``),
-corrección por comportamiento de esquemas (§15.4.3) y la conexión con la
+``expresion``, ``incertidumbre``, ``valores-normalizados`` y ``region-de-trabajo``;
+la ola 3, en `circuito`, la red corregida por comportamiento de §15.4.3, sin
+transitorio ni esquema como entrega) y la conexión con la
 maestría (§15.6). El modelo de lenguaje nunca califica (§15.4).
 """
 

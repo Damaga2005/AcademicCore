@@ -1,0 +1,319 @@
+# SPDX-License-Identifier: MIT
+"""CI-13 ola 3: pregunta ``circuito`` corregida por comportamiento (§15.4.3).
+
+El alumno entrega la **red** (líneas SPICE, sin título) entre un nudo de
+entrada, uno de salida y la referencia ``0``. El corrector pone él mismo el
+estímulo (una fuente de 1 V de continua y 1∠0° de alterna entre la entrada y
+``0``), así que el alumno no puede traer fuentes independientes, y compara la
+tensión de salida con la de la red de referencia:
+
+1. **Validez** (DRC): se lee sin dejar nada fuera (lo que el lector SPICE no
+   trae, rehúsa la respuesta), tiene los nudos de los puertos, no deja pines
+   colgando fuera de ellos y el motor la resuelve (sin lazos de fuentes de
+   tensión, sin nudos sin camino a tierra…).
+2. **Restricciones**: número máximo de componentes, tipos permitidos y serie
+   E de R, L y C.
+3. **Equivalencia funcional**: en continua (C abierto, L corto) y en alterna
+   en cinco frecuencias (o las declaradas), con el MNA exacto/decimal del
+   laboratorio. Se compara el fasor: ``|Hₐ − Hᵣ| ≤ max(tol·|Hᵣ|, tol_abs)``,
+   que acota a la vez módulo y fase.
+4. **Contraejemplo**: el primer punto donde difieren, con los dos valores.
+
+Lo que el motor no resuelve (diodos, transistores…) queda ``no_verificado``:
+sin puntos y para revisión, nunca «incorrecto» ni «correcto» por defecto.
+El transitorio (10 instantes del spec) no se compara todavía.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from decimal import Decimal, localcontext
+from fractions import Fraction
+
+from academic_core.domain.circuits.circuit import Circuit, CircuitError, Component
+from academic_core.domain.circuits.exercises.respuesta import RespuestaIlegible, lee
+from academic_core.domain.circuits.exercises.tipos import (
+    NO_VERIFICADO, Resultado, _Invalido, _series, en_serie,
+)
+from academic_core.domain.circuits.units import Quantity, UnitError, parse_unit
+
+TIPO = "circuito"
+REF_ESTIMULO = "V99999"
+#: Los que el lector SPICE trae y el MNA de continua y alterna resuelve. El
+#: op-amp `O` no: en SPICE es un macromodelo y el lector lo rehúsa.
+TIPOS_POR_DEFECTO = ("R", "L", "C", "E", "G", "H", "F")
+_PASIVOS = ("R", "L", "C")
+_TOL_ABS_DEFECTO = Decimal("1e-9")   # V: suelo para salidas casi nulas
+
+
+def _norm(x) -> Fraction:
+    return Fraction(x)
+
+
+def _fasor(p) -> tuple:
+    return _norm(p.re), _norm(p.im)
+
+
+def _modulo(re: Fraction, im: Fraction) -> Decimal:
+    with localcontext() as ctx:
+        ctx.prec = 40
+        r = Decimal(re.numerator) / Decimal(re.denominator)
+        i = Decimal(im.numerator) / Decimal(im.denominator)
+        return (r * r + i * i).sqrt()
+
+
+def _polar(re: Fraction, im: Fraction) -> str:
+    """Solo para el mensaje (la comparación no usa coma flotante)."""
+    m = float(_modulo(re, im))
+    fase = math.degrees(math.atan2(float(im), float(re))) if m else 0.0
+    return f"{m:.4g} ∠ {fase:.3g}°"
+
+
+@dataclass(frozen=True)
+class Red:
+    """Una red leída: el circuito con el estímulo ya puesto."""
+    circuito: Circuit
+    componentes: tuple   # (ref, tipo, valor en base | None)
+    avisos: tuple = ()   # del lector SPICE que cambian la lectura («M» es mili)
+
+
+def lee_red(texto: str, entrada: str, salida: str) -> Red:
+    """Lee la red del alumno o de la referencia. Rehúsa lo que no se trae
+    entero o no tiene los puertos."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    if not isinstance(texto, str) or not texto.strip():
+        raise RespuestaIlegible("red vacía")
+    if len(texto) > 20000:
+        raise RespuestaIlegible("red demasiado larga")
+    try:
+        c, inf = parse_spice("* red\n" + texto)
+    except (EntradaInvalida, CircuitError, UnitError, ValueError) as e:
+        raise RespuestaIlegible(f"netlist ilegible: {e}") from None
+    if inf.ignoradas:
+        raise RespuestaIlegible("líneas que no se pueden leer: " + "; ".join(
+            str(x) for x in inf.ignoradas[:3]))
+    if inf.k_internas or inf.modelos:
+        raise RespuestaIlegible("acoplamientos o modelos no admitidos en esta pregunta")
+    if not c.components:
+        raise RespuestaIlegible("red sin componentes")
+    nets = set(c.nets) | {str(v) for x in c.components
+                          for k, v in (x.parameters or {}).items() if k in ("cp", "cn")}
+    for n in (entrada, salida, "0"):
+        if n not in nets:
+            raise RespuestaIlegible(f"falta el nudo {n}")
+    comps = tuple((x.ref, x.type.upper(), x.value.to_base() if x.value is not None else None)
+                  for x in c.components)
+    if any(t in ("V", "I") for _r, t, _v in comps):
+        raise RespuestaIlegible("la red no puede traer fuentes independientes: "
+                                "el estímulo lo pone el corrector")
+    c.add(Component(REF_ESTIMULO, "V", Quantity(Decimal(1), parse_unit("V")),
+                    {"+": entrada, "-": "0"}))
+    avisos = tuple(a for a in inf.avisos if "MILI" in a)
+    return Red(c, comps, avisos)
+
+
+def colgantes(red: Red, puertos: tuple) -> list:
+    """Pines solos en su nudo, fuera de los puertos."""
+    uso: dict = {}
+    for x in red.circuito.components:
+        for pin, net in x.pins.items():
+            uso.setdefault(net, []).append(f"{x.ref}.{pin}")
+    return sorted(p[0] for n, p in uso.items() if len(p) == 1 and n not in puertos)
+
+
+def _dc(red: Red, salida: str):
+    """(Fraction | None, diagnóstico). None si el motor no la resuelve."""
+    from academic_core.domain.circuits.mna.analysis import dc_equivalent
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    from academic_core.domain.circuits.mna.result import SolveStatus
+    from academic_core.domain.circuits.mna.solver import solve_linear_dc
+    try:
+        r = solve_linear_dc(dc_equivalent(red.circuito))
+    except (InvalidCircuitError, CircuitError) as e:
+        return None, "invalid", str(e)
+    if r.status != SolveStatus.SOLVED:
+        estado = "unsupported" if r.status == SolveStatus.UNSUPPORTED else "invalid"
+        return None, estado, "; ".join(r.diagnostics[:1])
+    for nv in r.node_voltages:
+        if nv.node == salida:
+            return _norm(nv.voltage.to_base()), "ok", ""
+    return None, "invalid", f"sin tensión en {salida}"
+
+
+def _ac(red: Red, salida: str, f: str):
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    from academic_core.domain.circuits.units import parse_quantity
+    s = solve_ac(red.circuito, parse_quantity(f))
+    if s.status != ACStatus.SOLVED:
+        estado = "unsupported" if s.status == ACStatus.UNSUPPORTED else "invalid"
+        return None, estado, "; ".join(s.diagnostics[:1])
+    v = s.voltage_of(salida)
+    if v is None:
+        return None, "invalid", f"sin tensión en {salida}"
+    return _fasor(v), "ok", ""
+
+
+@dataclass(frozen=True)
+class Punto:
+    nombre: str          # "continua" o "1 kHz"
+    frecuencia: str | None
+    referencia: tuple    # (re, im) Fraction
+
+
+@dataclass(frozen=True)
+class ObjetivoCircuito:
+    id: str
+    puntos: Decimal
+    pista: str
+    entrada: str
+    salida: str
+    puntos_prueba: tuple   # Punto
+    tol: Fraction
+    tol_abs: Fraction
+    max_componentes: int | None
+    tipos: tuple
+    serie: str | None
+    tipo: str = TIPO
+
+    def esperado(self) -> str:
+        return "; ".join(f"{p.nombre}: {_polar(*p.referencia)}" for p in self.puntos_prueba)
+
+    def restricciones(self, red: Red) -> list:
+        notas = []
+        if self.max_componentes is not None and len(red.componentes) > self.max_componentes:
+            notas.append(f"{len(red.componentes)} componentes; como mucho {self.max_componentes}")
+        for ref, t, v in red.componentes:
+            if t not in self.tipos:
+                notas.append(f"{ref}: tipo {t} no permitido (solo {', '.join(self.tipos)})")
+            elif self.serie and t in _PASIVOS and not (v is not None and en_serie(v, self.serie)):
+                notas.append(f"{ref}: valor fuera de la serie {self.serie}")
+        return notas
+
+    def _coincide(self, dado: tuple, ref: tuple) -> bool:
+        dr, di = dado[0] - ref[0], dado[1] - ref[1]
+        mod_ref2 = ref[0] ** 2 + ref[1] ** 2
+        err2 = dr ** 2 + di ** 2
+        # err ≤ max(tol·|ref|, tol_abs), en cuadrados y exacto con Fraction
+        return err2 <= max(self.tol ** 2 * mod_ref2, self.tol_abs ** 2)
+
+    def corrige(self, texto, _env):
+        esp = self.esperado()
+        try:
+            red = lee_red(texto, self.entrada, self.salida)
+        except RespuestaIlegible as e:
+            return Resultado("ilegible", Fraction(0), (str(e),), esp)
+        notas = list(red.avisos)
+        n_avisos = len(notas)
+        puertos = (self.entrada, self.salida, "0")
+        sueltos = colgantes(red, puertos)
+        if sueltos:
+            notas.append("pines sin conectar: " + ", ".join(sueltos))
+        notas.extend(self.restricciones(red))
+        if len(notas) > n_avisos:
+            return Resultado("incorrecto", Fraction(0), tuple(notas), esp)
+        for p in self.puntos_prueba:
+            if p.frecuencia is None:
+                v, est, diag = _dc(red, self.salida)
+                dado = (v, Fraction(0)) if v is not None else None
+            else:
+                dado, est, diag = _ac(red, self.salida, p.frecuencia)
+            if est == "unsupported":
+                return Resultado(NO_VERIFICADO, Fraction(0), tuple(notas) + (
+                    f"{p.nombre}: el motor no resuelve esta red ({diag}); queda para revisión",), esp)
+            if est != "ok":
+                return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                    f"{p.nombre}: tu circuito no tiene solución ({diag})",), esp)
+            if not self._coincide(dado, p.referencia):
+                return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                    f"contraejemplo en {p.nombre}, nudo {self.salida}: se esperaba "
+                    f"{_polar(*p.referencia)} y tu circuito da {_polar(*dado)}",), esp)
+        return Resultado("correcto", Fraction(1), tuple(notas) + (
+            f"misma respuesta en los {len(self.puntos_prueba)} puntos de prueba "
+            "(equivalencia en esos puntos, no en todas las frecuencias)",), esp)
+
+
+def _frecuencias(banda, n: int = 5) -> tuple:
+    """n frecuencias logarítmicas entre los extremos, a 3 cifras."""
+    a, b = (lee(str(x)) for x in banda)
+    fa, fb = a.a_base(), b.a_base()
+    if a.unidad is None or a.unidad.base != "Hz" or b.unidad is None or b.unidad.base != "Hz":
+        raise _Invalido("la banda va en Hz")
+    if not (0 < fa < fb):
+        raise _Invalido("banda: 0 < f_min < f_max")
+    out = []
+    with localcontext() as ctx:
+        ctx.prec = 30
+        r = (fb / fa) ** (Decimal(1) / (n - 1))
+        for k in range(n):
+            f = fa * r ** k
+            out.append(f"{Quantity(f, parse_unit('Hz')).format(3).replace(' ', '')}")
+    return tuple(dict.fromkeys(out))
+
+
+def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
+    campos = {"id", "tipo", "puntos", "pista", "referencia", "entrada", "salida", "banda",
+              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie"}
+    extra = set(o) - campos
+    if extra:
+        raise _Invalido(f"{donde}: campos desconocidos {sorted(extra)}")
+    entrada, salida = str(o.get("entrada", "IN")), str(o.get("salida", "OUT"))
+    if entrada == salida or "0" in (entrada, salida):
+        raise _Invalido(f"{donde}: entrada y salida distintas y distintas de 0")
+    try:
+        if "frecuencias" in o:
+            fs = tuple(str(f) for f in o["frecuencias"])
+            for f in fs:
+                r = lee(f)
+                if r.unidad is None or r.unidad.base != "Hz" or r.valor <= 0:
+                    raise _Invalido(f"{donde}: frecuencia {f!r} inválida")
+        else:
+            fs = _frecuencias(o.get("banda", ["10 Hz", "100 kHz"]))
+        tol = lee(str(o.get("tol", "1%")).replace("%", "").strip())
+        tol_abs = lee(str(o.get("tol_abs", "1 nV")))
+    except RespuestaIlegible as e:
+        raise _Invalido(f"{donde}: {e}") from None
+    if not str(o.get("tol", "1%")).strip().endswith("%") or not (0 <= tol.valor < 100):
+        raise _Invalido(f"{donde}: tol en %, en [0, 100)")
+    if tol_abs.unidad is None or tol_abs.unidad.base != "V" or tol_abs.valor < 0:
+        raise _Invalido(f"{donde}: tol_abs en V")
+    dc = o.get("dc", True)
+    if not isinstance(dc, bool):
+        raise _Invalido(f"{donde}: dc debe ser true/false")
+    tipos = tuple(str(t).upper() for t in o.get("tipos", TIPOS_POR_DEFECTO))
+    if not tipos or set(tipos) - set(TIPOS_POR_DEFECTO):
+        raise _Invalido(f"{donde}: tipos admitidos: {TIPOS_POR_DEFECTO}")
+    maxc = o.get("max_componentes")
+    if maxc is not None and (not isinstance(maxc, int) or isinstance(maxc, bool) or maxc < 1):
+        raise _Invalido(f"{donde}: max_componentes debe ser un entero positivo")
+    serie = o.get("serie")
+    if serie is not None:
+        serie = str(serie).upper()
+        if serie not in _series():
+            raise _Invalido(f"{donde}: serie {serie!r} desconocida")
+    try:
+        red = lee_red(str(o.get("referencia", "")), entrada, salida)
+    except RespuestaIlegible as e:
+        raise _Invalido(f"{donde}: referencia: {e}") from None
+    previo = ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida, (),
+                              Fraction(tol.valor) / 100, Fraction(tol_abs.a_base()),
+                              maxc, tipos, serie)
+    problemas = colgantes(red, (entrada, salida, "0")) + previo.restricciones(red)
+    if problemas:
+        raise _Invalido(f"{donde}: la referencia no cumple sus propias restricciones: "
+                        + "; ".join(problemas))
+    pts = []
+    if dc:
+        v, est, diag = _dc(red, salida)
+        if est != "ok":
+            raise _Invalido(f"{donde}: la referencia no se resuelve en continua ({diag})")
+        pts.append(Punto("continua", None, (v, Fraction(0))))
+    for f in fs:
+        v, est, diag = _ac(red, salida, f)
+        if est != "ok":
+            raise _Invalido(f"{donde}: la referencia no se resuelve a {f} ({diag})")
+        pts.append(Punto(f, f, v))
+    return ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida,
+                            tuple(pts), previo.tol, previo.tol_abs, maxc, tipos, serie)

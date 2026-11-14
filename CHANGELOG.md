@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 ola 3: pregunta «circuito» corregida por comportamiento
+
+- **Tipo `circuito`** (§15.4.3): el alumno entrega la red en SPICE; el corrector pone el estímulo y compara la tensión de salida con la de la referencia en continua y en 5 frecuencias (MNA del laboratorio, comparación del fasor en `Fraction`), con **contraejemplo** («en 1000Hz, nudo OUT: se esperaba … y tu circuito da …»).
+- DRC (lectura sin pérdidas, puertos, pines colgantes, red sin solución), restricciones (n.º de componentes, tipos, serie E) y el aviso de SPICE «`M` es mili» en las notas. Lo que el motor no resuelve queda para revisión, sin puntos.
+- Sin transitorio, sin entrega como esquema y sin dispositivos no lineales.
+- 47 pruebas nuevas (`tests/test_circuits_ci13_circuito.py`, con 144 redes E12 exhaustivas contra la fórmula del RC); mutaciones 20/20. `GATE-CIRCUITS-LAB-CI13-3.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 ola 2: expresión, incertidumbre, valores normalizados y región de trabajo
 
 - **`expresion`**: equivalencia demostrada por forma normal o, si no, evidencia numérica en 7 puntos sembrados (§15.4.1.6), con `definiciones` (`ω_c = 1/(R·C)`); si no se puede decidir, sin puntos y en `pendiente_revision`.

@@ -1155,6 +1155,10 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - `domain/circuits/exercises/tipos.py`: `expresion`, `incertidumbre`, `valores-normalizados` (§15.10) y `region-de-trabajo`. Pruebas: `tests/test_circuits_ci13_tipos.py` (106); gate `GATE-CIRCUITS-LAB-CI13-2.md`.
 
+### 2.81y Pregunta «circuito» por comportamiento (CI-13, ola 3, 2026-11-14)
+
+- `domain/circuits/exercises/circuito.py` (§15.4.3). Pruebas: `tests/test_circuits_ci13_circuito.py` (47); gate `GATE-CIRCUITS-LAB-CI13-3.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

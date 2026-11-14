@@ -44,7 +44,7 @@ from academic_core.domain.circuits.units import (
 )
 from academic_core.errors import AcademicCoreError
 
-TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo")
+TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo", "circuito")
 
 #: Estados que añade esta ola.
 NO_VERIFICADO = "no_verificado"
@@ -639,4 +639,7 @@ def carga(tipo: str, o: dict, base: dict, env: dict, ej_id: str, donde: str):
         return _carga_normalizados(o, base, env, donde)
     if tipo == "region-de-trabajo":
         return _carga_region(o, base, donde)
+    if tipo == "circuito":
+        from academic_core.domain.circuits.exercises import circuito
+        return circuito.carga(o, base, donde)
     raise _Invalido(f"{donde}: tipo {tipo!r}")  # pragma: no cover
