@@ -167,9 +167,9 @@ def cerca(ref: Decimal, exacto: Fraction, tol=Fraction(1, 10 ** 20)) -> bool:
 
 def importa_plantillas() -> None:
     from academic_core.domain.circuits.exercises.templates import (  # noqa: F401
-        bode_sintesis, buck_ccm, diodo_estados, divisor_cargado, gum_propagacion,
-        linea_zin, opamp_ganancia, rc_conmutacion, rlc_segundo_orden, routh_estabilidad,
-        thevenin_n_nodos,
+        bjt_polarizacion, bode_sintesis, buck_ccm, ce_pequena_senal, diodo_estados,
+        divisor_cargado, filtro_sk, gum_propagacion, linea_zin, mos_polarizacion, opamp_ganancia,
+        rc_conmutacion, rlc_segundo_orden, routh_estabilidad, smith_adaptacion, thevenin_n_nodos,
     )
 
 

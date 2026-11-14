@@ -105,7 +105,8 @@ class Objetivo:
 
 
 def _redondea(v: Decimal) -> str:
-    return Quantity(v, UNO).format(4).strip()
+    t = Quantity(v, UNO).format(4).strip()
+    return t[:-2] if t.endswith(" 1") else t       # `format` añade el símbolo de la unidad «1»
 
 
 @dataclass(frozen=True)

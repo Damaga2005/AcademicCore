@@ -33,9 +33,11 @@ def _respuestas(ej) -> dict:
 
 
 def test_plantillas_hechas():
-    assert IDS == ["bode-sintesis", "buck-ccm", "diodo-estados", "divisor-cargado",
-                   "gum-propagacion", "linea-zin", "opamp-ganancia", "rc-conmutacion",
-                   "rlc-segundo-orden", "routh-estabilidad", "thevenin-n-nodos"]
+    assert IDS == sorted([
+        "divisor-cargado", "thevenin-n-nodos", "rc-conmutacion", "rlc-segundo-orden",
+        "bode-sintesis", "diodo-estados", "bjt-polarizacion", "mos-polarizacion",
+        "ce-pequena-senal", "opamp-ganancia", "filtro-sk", "linea-zin", "smith-adaptacion",
+        "buck-ccm", "routh-estabilidad", "gum-propagacion"])      # las 16 de la tabla de §15.3
 
 
 @pytest.mark.parametrize("pid", IDS)
@@ -393,3 +395,92 @@ def test_segunda_tanda_mas_corrupciones_que_el_verificador_debe_ver():
     c["objetivos"][2]["esperado"] = c["objetivos"][2]["esperado"].split()[0] + "0 ohm"
     with pytest.raises(AssertionError, match="Anexo C"):
         TP.PLANTILLAS["gum-propagacion"].verifica(carga(c), c)
+
+
+# ---------------------------------------------------------------------------
+# tercera tanda (las 5 que faltaban) y todas las trampas
+# ---------------------------------------------------------------------------
+
+TRAMPAS = [(p.id, t) for p in TP.PLANTILLAS.values() for t in p.trampas]
+
+
+@pytest.mark.parametrize("pid, trampa", TRAMPAS)
+def test_cada_trampa_genera_y_se_corrige_con_su_clave(pid, trampa):
+    for nivel, semilla in itertools.product(TP.NIVELES, range(10)):
+        g = genera(pid, semilla, nivel, (trampa,))
+        assert g.trampas == (trampa,)
+        r = corrige(g.ejercicio, _respuestas(g.ejercicio))
+        assert r.veredicto == "correcto", (pid, trampa, nivel, semilla, [p for p in r.por_paso if not p.ok])
+
+
+def test_las_trampas_cambian_lo_que_se_pide():
+    s = genera("bjt-polarizacion", 4, 3, ("saturacion-escondida",))
+    assert s.ejercicio.objetivo("region").dispositivos == (("Q1", "bjt", "saturacion"),)
+    assert genera("bjt-polarizacion", 4, 3).ejercicio.objetivo("region").dispositivos == \
+        (("Q1", "bjt", "activa"),)
+    t = genera("mos-polarizacion", 4, 3, ("triodo",))
+    assert t.ejercicio.objetivo("region").dispositivos[0][2] == "ohmica"
+    assert genera("mos-polarizacion", 4, 3).ejercicio.objetivo("region").dispositivos[0][2] == "saturacion"
+    assert float(genera("ce-pequena-senal", 1, 2, ("rl-despreciada",)).ejercicio.datos["RL"].to_base()) == 1e6
+    b = genera("smith-adaptacion", 1, 2, ("carga-baja",)).ejercicio
+    assert float(b.datos["RL"].to_base()) < float(b.datos["Z0"].to_base())
+
+
+@pytest.mark.parametrize("pid, oid, nueva", [
+    ("bjt-polarizacion", "ic", "IC = beta*IB*1.5"),
+    ("bjt-polarizacion", "vce", "VCE = VCC-IC*RC"),
+    ("ce-pequena-senal", "av", "Av = -beta*(RC*RL/(RC+RL))/(rpi+beta*RE)"),
+    ("ce-pequena-senal", "rin", "Rin = rpi+(1+beta)*RE"),
+    ("ce-pequena-senal", "rout", "Rout = RC*RL/(RC+RL)"),
+    ("filtro-sk", "q", "Q = sqrt(C1/C2)"),
+    ("filtro-sk", "fc", "fc = 1/(2*pi*R*(C1+C2))"),
+    ("smith-adaptacion", "xp", "Xp = Rh*Q"),
+    ("smith-adaptacion", "xs", "Xs = Q*Rh"),
+])
+def test_tercera_tanda_clave_corrompida(pid, oid, nueva):
+    crudo = copy.deepcopy(genera(pid, 3, 2).crudo)
+    _obj(crudo, oid)["formula"] = nueva
+    with pytest.raises(AssertionError):
+        TP.PLANTILLAS[pid].verifica(carga(crudo), crudo)
+
+
+def test_mos_clave_corrompida_y_region():
+    crudo = copy.deepcopy(genera("mos-polarizacion", 3, 2).crudo)
+    o = _obj(crudo, "id")
+    o["esperado"] = f"{float(o['esperado'].split()[0]) * 1.05:.6g} mA"
+    with pytest.raises(AssertionError, match="ID"):
+        TP.PLANTILLAS["mos-polarizacion"].verifica(carga(crudo), crudo)
+    crudo = copy.deepcopy(genera("mos-polarizacion", 3, 2).crudo)
+    crudo["solucion"]["region"] = "triodo"
+    with pytest.raises(AssertionError, match="región"):
+        TP.PLANTILLAS["mos-polarizacion"].verifica(carga(crudo), crudo)
+
+
+def test_bjt_clave_en_la_region_equivocada():
+    crudo = copy.deepcopy(genera("bjt-polarizacion", 3, 2, ("saturacion-escondida",)).crudo)
+    crudo["solucion"]["satura"] = False                       # el Newton ve saturación
+    with pytest.raises(AssertionError, match="activa"):
+        TP.PLANTILLAS["bjt-polarizacion"].verifica(carga(crudo), crudo)
+
+
+def test_resolucion_de_la_bisección_mos_contra_la_forma_cerrada():
+    # Oráculo: con λ=0 en saturación x = (−1+√(1+4·K·RS·VG'))/(2·K·RS), VG' = VG − Vt.
+    from decimal import Decimal
+    from academic_core.domain.circuits.exercises.templates.mos_polarizacion import resuelve
+    vdd, rg1, rg2, rd, rs, k, vt = (Decimal(x) for x in ("12", "1000000", "470000", "4700", "1000", "0.001", "2"))
+    i, vgs, vds, region = resuelve(vdd, rg1, rg2, rd, rs, k, vt)
+    vg = vdd * rg2 / (rg1 + rg2) - vt
+    x = (-1 + (1 + 4 * k * rs * vg).sqrt()) / (2 * k * rs)
+    assert region == "saturacion" and abs(vgs - vt - x) < Decimal("1e-20") and abs(i - k * x * x) < Decimal("1e-25")
+
+
+def test_muestra_de_db_y_grados_sin_el_simbolo_de_la_unidad_uno():
+    # Defecto hallado con `filtro-sk`: el esperado de dB y de fase se mostraba «3.01 1 dB».
+    from decimal import Decimal
+    ej = carga({"format": "circuits-exercise/1", "id": "m", "datos": {}, "objetivos": [
+        {"id": "a", "magnitud": "G", "unidad": "dB", "tipo_magnitud": "db", "esperado": "3.0103 dB"},
+        {"id": "b", "magnitud": "F", "unidad": "°", "tipo_magnitud": "fase", "esperado": "-45 °"}]})
+    assert ej.objetivo("a").muestra(Decimal("3.0103")) == "3.01 dB"
+    assert ej.objetivo("b").muestra(Decimal("-45")) == "-45°"
+    assert ej.objetivo("a").muestra(Decimal("0")) == "0 dB"
+    assert corrige(ej, {"a": "3.01 dB", "b": "-45 °"}).veredicto == "correcto"
