@@ -151,6 +151,9 @@ class AcademicMainWindow(QMainWindow):
         self.simulation_panel = SimulationPanel(app)
         self.virtual_lab_panel = VirtualLabPanel(app)
         self.logic_analyzer_panel = LogicAnalyzerPanel(app)
+        # CI-7 ola 42 (§8.9.3): trazas de la simulación ↔ editor de esquemas del proyecto
+        from academic_core.ui.enlace_proyecto import EnlaceProyecto
+        self.enlace_proyecto = EnlaceProyecto(self.simulation_panel, self.engineering_panel, self)
         self.tabs.insertTab(0, self.dashboard_panel, "Panel")
         self.tabs.addTab(self.exercise_panel, "Ejercicios")
         from academic_core.ui.practice import PracticePanel

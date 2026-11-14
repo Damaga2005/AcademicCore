@@ -129,7 +129,10 @@ class IvPlot(QWidget):
 class IvDialog(DialogFrame):
     """El diálogo de la caracteristica I-V: la curva, la recta y el punto ✓."""
 
-    def __init__(self, parent, vista):
+    #: CI-7 ola 42: las curvas que son del puerto (``salida``, ``0``) de la I-V
+    CURVAS_DEL_PUERTO = ("característica", "recta de carga")
+
+    def __init__(self, parent, vista, red=None, marca_red=None):
         super().__init__(
             parent, "Curva I-V del diodo",
             context="La caracteristica del diodo con la recta de carga de la red que "
@@ -141,6 +144,15 @@ class IvDialog(DialogFrame):
         if solucion is not None:
             self.grafica.fijar(solucion)
         self.body.addWidget(self.grafica)
+        # CI-7 ola 42 (§8.9.3): un clic en la característica o en la recta de
+        # carga marca en el editor del proyecto la red del puerto (su nodo +)
+        self.red = red
+        self._marca_red = marca_red
+        self.etiqueta_enlace = QLabel("")
+        self.etiqueta_enlace.setWordWrap(True)
+        self.etiqueta_enlace.setAccessibleName("Enlace de la traza con el esquema")
+        self.body.addWidget(self.etiqueta_enlace)
+        self.grafica.grafica.curva_elegida.connect(self._traza_a_red)
         detalle = getattr(vista, "detalle", "")
         operacion = getattr(vista, "operacion", "")
         if detalle:
@@ -151,3 +163,15 @@ class IvDialog(DialogFrame):
             etiqueta = QLabel(f"punto de operación: {operacion}")
             etiqueta.setWordWrap(True)
             self.body.addWidget(etiqueta)
+
+    def _traza_a_red(self, _indice, nombre) -> None:
+        if nombre not in self.CURVAS_DEL_PUERTO:
+            self.etiqueta_enlace.setText(f"la traza «{nombre}» no es del puerto: no hay red que marcar")
+            return
+        if self._marca_red is None or self.red is None:
+            self.etiqueta_enlace.setText("esta curva no viene de un esquema abierto")
+            return
+        motivo = self._marca_red(self.red)
+        self.etiqueta_enlace.setText(
+            f"traza «{nombre}» → red «{self.red}» (puerto {self.red}–0) marcada en el editor"
+            if motivo is None else f"la red «{self.red}» no se marca en el editor: {motivo}")

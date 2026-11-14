@@ -8,7 +8,7 @@ No solver internals in widgets.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QThreadPool
+from PySide6.QtCore import QThreadPool, Signal
 from PySide6.QtWidgets import (
     QComboBox, QLabel, QPushButton, QTextEdit,
     QWidget,
@@ -31,6 +31,10 @@ SCENARIOS_FOR = {"OP": 0, "DC_SWEEP": 0, "MONTE_CARLO": 0, "TRANSIENT": 1, "AC_P
 
 
 class SimulationPanel(QWidget):
+    #: CI-7 ola 42: la red marcada en el esquema de la corrida (o ``None``), para
+    #: el editor del proyecto (``ui/enlace_proyecto.py``)
+    red_marcada = Signal(object)
+
     def __init__(self, app, parent=None):
         super().__init__(parent)
         self.app = app
@@ -287,7 +291,10 @@ class SimulationPanel(QWidget):
                 return
         self._set_state(UiState.RUNNING, "EJECUTANDO…")
         circuit = self._chosen_circuit()  # read on the UI thread
-        mine = None if circuit is None else (circuit, self.node.currentText(), self.source.currentText())
+        i = self.project_circuit.currentIndex() - 1
+        origen = self._circuits[i] if circuit is not None and i >= 0 else None
+        mine = None if circuit is None else (circuit, self.node.currentText(),
+                                             self.source.currentText(), origen)
         realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
                     self.scope.sonda_real(), self.generador.bw())
         worker = ServiceWorker(self._execute, kind,
@@ -352,8 +359,13 @@ class SimulationPanel(QWidget):
     def _execute(self, kind: str, params_text: str, mine=None, realismo=None, mc=None):
         import uuid
         from decimal import Decimal as _D
+        # CI-7 ola 42: de qué circuito del proyecto es la corrida, y su netlist
+        # (el enlace con el editor solo vale si el editor muestra esa misma)
+        self._origen_ultima = None
         if mine is not None:  # a circuit from the student's project
-            circuit, node, source = mine
+            circuit, node, source, *resto = mine
+            if resto and resto[0] is not None:
+                self._origen_ultima = (*resto[0], circuit.to_netlist())
             t_stop = "0.01 s"
             for part in params_text.split(";"):
                 if "=" in part and "t_stop" in part.split("=", 1)[0]:
@@ -587,6 +599,7 @@ class SimulationPanel(QWidget):
         circuito = getattr(self, "_circuito_ultima", None)
         self.esquema_red.resalta_red(None)
         self.etiqueta_enlace.setText("")
+        self.red_marcada.emit(None)            # ola 42: el editor del proyecto, también
         self.esquema_red.set_circuit(circuito)
         self.esquema_red.setVisible(circuito is not None)
         for g in self._todas_las_graficas():
@@ -623,6 +636,7 @@ class SimulationPanel(QWidget):
         for g in self._todas_las_graficas():
             g.resalta_curva(None)
         self.trazas_marcadas = ()
+        self.red_marcada.emit(red)
         if red is None:
             self.esquema_red.resalta_red(None)
             self.etiqueta_enlace.setText("")
@@ -676,6 +690,7 @@ class SimulationPanel(QWidget):
             return
         self.etiqueta_enlace.setText(
             f"traza «{nombre}» → red «{red}» marcada en el esquema")
+        self.red_marcada.emit(red)
 
     def _pintar_osciloscopio(self, result) -> None:
         """Si la corrida trae la forma de onda, se pinta (CI-7 §17.5)."""

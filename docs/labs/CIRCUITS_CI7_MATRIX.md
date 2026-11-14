@@ -61,7 +61,7 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | Zooms sincronizados Bode módulo+fase | hecho por construcción | módulo y fase en el mismo `PlotWidget` (eje derecho) |
 | Zooms sincronizados v(t)+espectro | **hecho** (ola 38) | el espectro se recalcula sobre el tramo de tiempo visible en v(t) (`circuits/ventana_tiempo.py`, casilla «seguir el zoom»); los carriles apilados comparten zoom y desplazamiento |
 | Enlace con el esquema (clic en traza resalta el nodo **y viceversa**) | **hecho en la página de simulación** (olas 39 y 41) | traza → red (ola 39: osciloscopio, Bode, Nyquist, Nichols, espectro; ola 41: también barrido, histograma, dispersión, ojo y las entradas lógicas, incluidos sus tramos X); **red → trazas** (ola 41): un clic en un pin o cable del esquema de la corrida (`SchematicView.elige_red`, `red_elegida`, `red_en`) marca la red y resalta en cada gráfica la curva de cada sonda que la mide (`circuits/enlace_esquema.py`). Fasorial: ola 28. **Límites**: se resalta una curva por gráfica; una sonda diferencial cuenta por su nodo +. Lo que queda fuera va en la fila siguiente |
-| Enlace con el **editor de esquemas del proyecto** y con los diálogos I-V, Smith y trazador | **hueco** | el editor del proyecto (otra página) no recibe la red de una traza ni la manda; la I-V (característica del circuito del proyecto) se abre en un diálogo sin esquema; Smith y trazador no tienen circuito simulado detrás (una carga escrita a mano y un dispositivo suelto), así que para ellos el enlace no aplica |
+| Enlace con el **editor de esquemas del proyecto** y con los diálogos I-V, Smith y trazador | **hecho** (ola 42) para el editor y la I-V; **no aplica** a Smith y trazador | `ui/enlace_proyecto.py` une la página de simulación con el editor del proyecto («Circuitos electrónicos») en los dos sentidos: la red marcada en la simulación (desde una traza o su esquema) se marca en el editor, y un clic en un pin o cable del editor resalta las trazas de las sondas de esa red. **Falla cerrado** (`circuits/enlace_esquema.py::motivo_sin_enlace`): solo si la última corrida es de ese proyecto y circuito, el editor está en la hoja de arriba y la **netlist** simulada es la que muestra el editor; si no (demostración, otro circuito, circuito editado, subhoja) no se marca nada y el editor dice por qué; una edición quita la marca vieja (`SchematicView.set_circuit`). I-V: un clic en la característica o la recta de carga marca en el editor la red del puerto (nodo +), con la misma regla. `test_circuits_ci7_ola42_enlace_proyecto.py`. **Límites**: el diálogo I-V es modal, así que el sentido editor → curva I-V no existe; el clic del editor solo se anuncia con la herramienta de selección y sin modificadores; Smith (una carga escrita a mano) y trazador (un dispositivo suelto) no tienen circuito simulado detrás: ahí el enlace no aplica |
 | Exportación PNG/SVG/**PDF**/CSV/**pgfplots**/**portapapeles** | **hecho** (ola 30) | antes no había forma de exportar desde la interfaz; ahora menú contextual. pgfplots no compilado con LaTeX (no hay en el contenedor) |
 | MAT (opcional) | hueco (opcional) | — |
 | Diezmado min-max hasta 10⁶ puntos | hecho | ola 15 |
@@ -96,7 +96,17 @@ osciloscopio, generador, multímetro, analizador de espectro, trazador (§8, §1
 | T8-9 CSV ida y vuelta | hecho (reverificación) y CSV exportado desde el menú releído (ola 30) |
 | T8-11 tabla equivalente y descripción textual | tabla hecha (ola 16); sin prueba con lector de pantalla real (**no verificable aquí**) |
 
-## 5. Recuento (2026-11-13, tras la ola 41)
+## 5. Recuento (2026-11-14, tras la ola 42)
+
+> **Ola 42** (`GATE-CIRCUITS-LAB-CI7-42.md`): el hueco «enlace con el editor de esquemas del proyecto y con los
+> diálogos I-V, Smith y trazador» pasa a **hecho** para el editor (los dos sentidos) y la I-V (traza → red); para Smith
+> y trazador no aplica (no hay circuito simulado detrás). Recuento tras la ola 42: **49 hechas, 1 parcial, 3 huecos,
+> 3 fuera, 1 no verificable** (57 filas). El parcial sigue siendo el fasorial enlazado (fuera de la fila: su enlace
+> elige ramas en su propia vista, no en el editor del proyecto). Los 3 huecos son los 2 opcionales (círculos M, MAT)
+> y las curvas de dispositivo fuera de la fila. **CI-7 sigue en cierre parcial**: nada se ha visto en pantalla real
+> y la CI de GitHub no corre.
+
+### Texto tras la ola 41
 
 > **Ola 41** (`GATE-CIRCUITS-LAB-CI7-41.md`): «varios carriles analógico y digital» y «enlace con el esquema» pasan de
 > parcial a **hechos** (entradas lógicas independientes con bus y CSV; enlace en las demás gráficas de la página de

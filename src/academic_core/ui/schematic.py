@@ -401,6 +401,12 @@ class SchematicView(QWidget):
 
     # -- data ------------------------------------------------------------------------------------
     def set_circuit(self, circuit, fit: bool = True) -> None:
+        # CI-7 ola 42: una red marcada desde una gráfica es de *ese* circuito; si
+        # cambia la netlist (una edición), la marca se quita en vez de quedar vieja
+        if self.red_resaltada is not None and (
+                circuit is None or self.circuit is None
+                or circuit.to_netlist() != self.circuit.to_netlist()):
+            self.red_resaltada = None
         self.circuit = circuit
         self.layout = S.layout(circuit) if circuit is not None else {}
         self._layout_rev += 1
@@ -1574,6 +1580,11 @@ class SchematicView(QWidget):
             return
         # select tool
         mods = e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier)
+        if (self.elige_red and not mods and e.button() == Qt.MouseButton.LeftButton
+                and (pin or self._component_at(pt) is None)):
+            # CI-7 ola 42: en el editor del proyecto, la red bajo un clic (pin o
+            # cable; None en el vacío) se anuncia a las gráficas; no cambia la edición
+            self.red_elegida.emit(self.red_en(pt))
         if pin and not mods:
             self._wire_from = pin
             self.update()
@@ -1872,8 +1883,13 @@ class SchematicPage(QWidget):
         self.hint = QLabel("")
         self.hint.setObjectName("CardStatus")
         self.hint.setWordWrap(True)
+        # CI-7 ola 42: el enlace de este esquema con las gráficas de la simulación
+        self.enlace = QLabel("")
+        self.enlace.setWordWrap(True)
+        self.enlace.setAccessibleName("Enlace con la simulación")
         right.addWidget(self.canvas, 1)
         right.addWidget(self.hint)
+        right.addWidget(self.enlace)
         root.addWidget(self.palette)
         root.addLayout(right, 1)
         self.palette.tool_chosen.connect(self.canvas.set_tool)

@@ -1094,6 +1094,14 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Hueco**: el editor de esquemas del proyecto y los diálogos I-V, Smith y trazador no se enlazan.
 - Pruebas: `tests/test_circuits_ci7_ola41_*.py` (20); gate `GATE-CIRCUITS-LAB-CI7-41.md`.
 
+### 2.81o Enlace de las trazas con el editor de esquemas del proyecto (CI-7, ola 42, 2026-11-14)
+
+- **Mediador** `ui/enlace_proyecto.py::EnlaceProyecto`: une la página de simulación (`SimulationPanel.red_marcada`) con el editor del proyecto (`SchematicView.elige_red`/`red_elegida` también en modo edición, con la herramienta de selección). Lo crea `AcademicMainWindow`.
+- **Regla** `circuits/enlace_esquema.py::motivo_sin_enlace`: mismo proyecto y circuito, hoja de arriba y misma netlist; si no, el editor dice por qué y no marca nada.
+- **I-V**: `IvDialog(red=…, marca_red=…)`: la característica y la recta de carga marcan la red del puerto en el editor.
+- **No aplica**: Smith y trazador (sin circuito simulado detrás).
+- Pruebas: `tests/test_circuits_ci7_ola42_enlace_proyecto.py` (9); gate `GATE-CIRCUITS-LAB-CI7-42.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

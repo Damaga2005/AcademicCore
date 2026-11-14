@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Circuitos CI-7 ola 42: enlace de las trazas con el editor de esquemas del proyecto (CI-7 sigue en cierre parcial)
+
+- **Simulación ↔ editor del proyecto (§8.9.3)**: la red marcada en la página de simulación (desde una traza o su esquema) se marca en el editor de «Circuitos electrónicos», y un clic en un pin o cable del editor resalta las trazas que miden esa red (`ui/enlace_proyecto.py`, creado en la ventana principal).
+- **Falla cerrado** (`circuits/enlace_esquema.py::motivo_sin_enlace`): solo con la misma corrida del mismo proyecto y circuito, la hoja de arriba y la misma netlist; si no, no marca nada y dice por qué. Una edición quita la marca vieja del editor.
+- **Curva I-V**: un clic en la característica o la recta de carga marca en el editor la red del puerto.
+- Límites: el diálogo I-V es modal (no hay sentido editor → I-V); Smith y trazador no tienen circuito simulado (no aplica).
+- Matriz `CIRCUITS_CI7_MATRIX.md`: 49 hechas, 1 parcial (fasorial, fuera de la fila), 3 huecos (2 opcionales y 1 fuera de la fila), 3 fuera, 1 no verificable (57 filas). Pruebas `tests/test_circuits_ci7_ola42_enlace_proyecto.py` (9); 21/21 mutaciones detectadas. `GATE-CIRCUITS-LAB-CI7-42.md`.
+
 ## 2026-11-13 - Circuitos CI-7 ola 41: entradas lógicas independientes y enlace traza ↔ esquema (CI-7 sigue en cierre parcial)
 
 - **Entradas lógicas (§8.9.1)**: sondas `D0=red…` propias en el osciloscopio, sin ocupar canales analógicos, con la ventana y el disparo del analógico; familias TTL, CMOS 5 V, LVCMOS 3,3/2,5/1,8 V o personalizada, con estado X entre `V_IL` y `V_IH`; bus en hex/dec/bin; vectores CSV (0/1/X/Z); carril propio con el tiempo enlazado (`circuits/entradas_logicas.py`).

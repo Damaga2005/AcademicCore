@@ -2387,7 +2387,22 @@ class EngineeringPanel(QWidget):
         if vista.estado != "SOLVED":
             show_ui_error(self, ValueError(vista.detalle), "Curva I-V")
             return
-        dialogo = IvDialog(self, vista)
+        huella = red.to_netlist()
+
+        def marca(red_puerto):
+            # CI-7 ola 42: solo si el editor muestra la hoja de arriba de este
+            # mismo circuito sin cambios (la I-V se calculó sobre ella)
+            from academic_core.domain.circuits.circuits.enlace_esquema import motivo_sin_enlace
+            lienzo = self.schematic.canvas
+            motivo = motivo_sin_enlace(
+                (project, nombre, huella),
+                (self.project, self.circuit_name, tuple(self._ruta),
+                 lienzo.circuit.to_netlist() if lienzo.circuit is not None else None))
+            if motivo is None and not lienzo.resalta_red(red_puerto):
+                motivo = "esa red no está en el esquema"
+            return motivo
+
+        dialogo = IvDialog(self, vista, red=str(datos["salida"]), marca_red=marca)
         dialogo.exec()
 
     def _incertidumbre_gum(self) -> None:
