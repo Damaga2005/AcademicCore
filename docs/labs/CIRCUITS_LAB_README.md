@@ -1116,6 +1116,12 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **KiCad**: `circuits/importa_kicad.py`, `CircuitsService.importar_kicad`, botón «Importar KiCad…» (`ui/circuits.py`).
 - Pruebas: `tests/test_circuits_ci7_ola4{4,5,6}_*.py` (75); gate `GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`.
 
+### 2.81r Acoplo térmico e importación de LTspice (olas 47–48, 2026-11-14)
+
+- **Acoplo térmico**: `circuits/acoplo_termico.py` (`resuelve`, `FugaTermica` = `AC-SIM-007`), llamado desde `simulacion._op` con el parámetro `acoplo_termico`.
+- **LTspice**: `circuits/importa_ltspice.py` (`importa_ltspice`, `redes_ltspice`), `CircuitsService.importar_ltspice`, botón «Importar LTspice…» (`ui/circuits.py`).
+- Pruebas: `tests/test_circuits_ci7_ola4{7,8}_*.py` (118; 11 `external` con el corpus de LTspice); gate `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

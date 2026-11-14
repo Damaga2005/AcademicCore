@@ -1007,6 +1007,22 @@ class CircuitsService:
         self.save_circuit(project, circuito, notes="Importado de KiCad")
         return nombre_final, imp.avisos
 
+    def importar_ltspice(self, project: str, datos, nombre: str = "") -> tuple:
+        """Trae un esquema de LTspice (``.asc``, texto o bytes en UTF-16/Latin-1) como
+        circuito **nuevo** del proyecto (ola 48, §18.2, D12). Falla cerrado
+        (``EntradaInvalida``) con lo que no sabe traducir. Devuelve ``(nombre, avisos)``."""
+        from academic_core.domain.circuits.circuits.importa_ltspice import importa_ltspice
+        imp = importa_ltspice(datos, nombre or "ltspice")
+        circuito = imp.circuito
+        existentes = set(self.repo.circuits_of(project))
+        base = (circuito.name or "ltspice").strip() or "ltspice"
+        nombre_final, n = base, 2
+        while nombre_final in existentes:
+            nombre_final, n = f"{base} ({n})", n + 1
+        circuito.name = nombre_final
+        self.save_circuit(project, circuito, notes="Importado de LTspice")
+        return nombre_final, imp.avisos
+
     # -- CI-9 (olas 32–36): dispositivos y analógico -----------------------------
     def calculo_ci9(self, clave: str, **campos: str):
         """Un cálculo de CI-9 por su clave (`application.ci9_lab.CALCULOS`)."""

@@ -238,6 +238,9 @@ class EngineeringPanel(QWidget):
         self.btn_import_kicad = QPushButton("Importar KiCad…")
         self.btn_import_kicad.setToolTip("Traer un esquema de KiCad 6/7 (.kicad_sch, una hoja) como "
                                          "circuito nuevo del proyecto")
+        self.btn_import_ltspice = QPushButton("Importar LTspice…")
+        self.btn_import_ltspice.setToolTip("Traer un esquema de LTspice (.asc: R, C, L, diodos y "
+                                           "fuentes de tensión) como circuito nuevo del proyecto")
         self.btn_oracle = QPushButton("Punto de trabajo…")
         self.btn_oracle.setToolTip("Resolver el circuito en DC y contrastar el resultado con "
                                    "ngspice (implementación independiente)")
@@ -258,7 +261,8 @@ class EngineeringPanel(QWidget):
                   self.btn_ci9, self.btn_ruido,
                   self.btn_led, self.btn_fotodetector,
                   self.btn_celula_solar, self.btn_laser,
-                  self.btn_import_spice, self.btn_import_kicad, self.btn_oracle):
+                  self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
+                  self.btn_oracle):
             tools.addWidget(b)
         tools.addSpacing(8)
         tools.addWidget(self.btn_calc)
@@ -483,6 +487,7 @@ class EngineeringPanel(QWidget):
         self.btn_laser.clicked.connect(self._laser)
         self.btn_import_spice.clicked.connect(self._importar_spice)
         self.btn_import_kicad.clicked.connect(self._importar_kicad)
+        self.btn_import_ltspice.clicked.connect(self._importar_ltspice)
         self.btn_oracle.clicked.connect(self._contrastar_ngspice)
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
@@ -545,6 +550,7 @@ class EngineeringPanel(QWidget):
         self.btn_outputs.setEnabled(bool(self.project and self.circuit_name))
         self.btn_import_spice.setEnabled(bool(self.project))
         self.btn_import_kicad.setEnabled(bool(self.project))
+        self.btn_import_ltspice.setEnabled(bool(self.project))
         self.btn_oracle.setEnabled(bool(self.project and self.circuit_name))
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_export_img.setEnabled(bool(self.project and self.circuit_name))
@@ -2467,6 +2473,33 @@ class EngineeringPanel(QWidget):
             self.circuits.setCurrentRow(self._cnames.index(nombre))
         self.ultimo_aviso_kicad = avisos
         information(self, "KiCad importado",
+                    f"El circuito «{nombre}» se añadió al proyecto."
+                    + ("\n\n" + "\n".join(f"• {a}" for a in avisos) if avisos else ""))
+
+    def _importar_ltspice(self, ruta: str | None = None) -> None:
+        """Traer un esquema de LTspice como circuito nuevo del proyecto (ola 48, §18.2)."""
+        if not self.project:
+            show_ui_error(self, ValueError("elige primero un proyecto"), "LTspice")
+            return
+        if ruta is None:
+            from PySide6.QtWidgets import QFileDialog
+            ruta, _ = QFileDialog.getOpenFileName(self, "Importar esquema de LTspice", "",
+                                                  "Esquema de LTspice (*.asc)")
+            if not ruta:
+                return
+        try:
+            from pathlib import Path
+            datos = Path(ruta).read_bytes()          # UTF-16 o Latin-1: lo decide el dominio
+            nombre, avisos = self.eng.importar_ltspice(self.project, datos, Path(ruta).stem)
+        except Exception as e:
+            show_ui_error(self, e, "Importar LTspice")
+            return
+        self._invalidate_history()
+        self._select_project()
+        if nombre in self._cnames:
+            self.circuits.setCurrentRow(self._cnames.index(nombre))
+        self.ultimo_aviso_ltspice = avisos
+        information(self, "LTspice importado",
                     f"El circuito «{nombre}» se añadió al proyecto."
                     + ("\n\n" + "\n".join(f"• {a}" for a in avisos) if avisos else ""))
 

@@ -2555,7 +2555,7 @@ ComponentLibrary  ("circuit-library/1")
 ### 7.5 Parámetros, tolerancias y variaciones
 
 - **Tolerancia** por componente (`±5 %`, distribución uniforme/gaussiana/«peor caso»): campos `nominal, tol, dist` y **correlación** opcional (resistencias matched, `LOT`/`DEV` de PSPICE).
-- **Derivas** por temperatura (`TC1`, `TC2`) y `.temp` global; `Tj = Ta + Rθ·P` (acoplo térmico opcional).
+- **Derivas** por temperatura (`TC1`, `TC2`) y `.temp` global; `Tj = Ta + Rθ·P` (acoplo térmico opcional; **hecho en el dominio, ola 47**, `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`: OP con `acoplo_termico`, punto fijo relajado, ganancia de lazo y `AC-SIM-007`; sin acoplo mutuo, sin `Cθ` ni Foster/Cauer, sin interfaz).
 - **Barridos** (`.step`): lista, lineal, década, octava (§8.7).
 - **Unidades**: prefijos SI (`k, M, G, m, u, µ, n, p, f`, **`meg`** SPICE). El parser distingue `M` (SPICE = mili) de `MEG` (mega) con **aviso de ambigüedad** (basado en `parse_spice_number`, `simulation.py`); la UI propone `MEG`.
 
@@ -5160,7 +5160,7 @@ Esquema vacío (mensaje de qué añadir); sin tierra (ofrece «añadir tierra»)
 | Touchstone `.s1p/.s2p/.sNp` | ambos | Parámetros S medidos o simulados (§11) |
 | CSV | ambos | Barridos, formas de onda, tablas de resultados, datos de medida |
 | PNG / SVG / PDF | exportar | Esquemas (por paso), gráficas, informes |
-| LTspice `.asc`, KiCad `.kicad_sch`, Falstad/CircuitJS | importar (opcional, después) | Decisión D12. **KiCad hecho (ola 46)**: una hoja, R/C/L/D/BJT/MOSFET/fuentes, contrastado con `kicad-cli` 7.0.11 (`circuits/importa_kicad.py`, botón «Importar KiCad…»); LTspice `.asc` y Falstad, no |
+| LTspice `.asc`, KiCad `.kicad_sch`, Falstad/CircuitJS | importar (opcional, después) | Decisión D12. **KiCad hecho (ola 46)**: una hoja, R/C/L/D/BJT/MOSFET/fuentes, contrastado con `kicad-cli` 7.0.11 (`circuits/importa_kicad.py`, botón «Importar KiCad…»). **LTspice `.asc` hecho en parte (ola 48)**: R/C/L/diodo/fuente de tensión en R0/R90/R180/R270/M0/M180, contrastado con 9 netlists escritas por LTspice (corpus de `spicelib`/`PyLTSpice`, prueba `external`); transistores, fuente de corriente, M90/M270, puntos en mitad de cable, parámetros y ondas se rehúsan (`circuits/importa_ltspice.py`, botón «Importar LTspice…», `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`); Falstad, no |
 | JSON de ejercicio (B.2) | ambos | Banco de ejercicios |
 | Informe | exportar | PDF/DOCX/Markdown: enunciado, esquema, método, pasos, resultados, convenciones y sellos |
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, olas 47–48: acoplo térmico e importación de LTspice (más «opcionales» del spec)
+
+- **Acoplo térmico (§7.5)**: `Tj = Ta + Rθ·P` en el OP (`acoplo_termico`), por punto fijo relajado (ω = 1…1/8), con ganancia de lazo térmico y estabilidad para una pieza. Falla cerrado con el nuevo `AC-SIM-007` sin afirmar fuga cuando no consta (`circuits/acoplo_termico.py`). Sin acoplo mutuo, sin `Cθ`, sin interfaz.
+- **Importar LTspice (§18.2, D12), en parte**: `.asc` con R/C/L/diodo/fuente de tensión en R0/R90/R180/R270/M0/M180; contrastado con 9 netlists escritas por LTspice (corpus GPL de `spicelib`/`PyLTSpice`, leído en local por una prueba `external`, no copiado). Transistores, fuente de corriente, M90/M270, puntos en mitad de cable, parámetros y ondas se rehúsan. Botón «Importar LTspice…».
+- Pruebas `tests/test_circuits_ci7_ola4{7,8}_*.py` (37 + 81); 21/21 y 31/31 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
+
 ## 2026-11-14 - Circuitos, olas 44–46: EKV, subumbral, cronómetro del modo examen e importación de KiCad (cuatro «opcionales» del spec)
 
 - **EKV simplificado en el motor (§7.4)**: `Model = EKV` con `{polarity, Model, Kp, Vto, N, Ut}`; una expresión para inversión débil, moderada y fuerte con g_m/g_ds/g_mb analíticas; Newton, pequeña señal, OP por dispositivo e hipótesis de región lo usan; sensibilidad de sus parámetros y SPICE fallan cerrado. El nivel 1 no cambia. Campo «Modelo» (L1/EKV) en el editor.
