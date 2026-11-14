@@ -620,16 +620,21 @@ class SchematicView(QWidget):
         else:
             elegida = coloca(peticiones, obst, marco)
             self._cache_etiquetas = (clave, elegida)
-        trazo = QPen(papel, max(2.0, 0.15 * u), Qt.PenStyle.SolidLine,
-                     Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        # el halo: el mismo texto en color papel, corrido en 8 direcciones. Con
+        # ``QPainterPath.addText`` + ``strokePath`` el primer pintado de un glifo
+        # salía distinto de los siguientes (cazado por test_resalta_red_del_esquema)
+        r = max(1.0, 0.075 * u)
+        corrimientos = [QPointF(r * dx, r * dy) for dx, dy in
+                        ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7),
+                         (0.7, -0.7), (-0.7, -0.7))]
         for ref, _centro, _vertical, sub, col, part in pendientes:
             k = elegida[ref]
             grupo = lineas[ref][k]
             p.setOpacity(part)
             for n, (at, texto) in enumerate(grupo):
-                camino = QPainterPath()
-                camino.addText(at, fuente, texto)
-                p.strokePath(camino, trazo)                  # el halo: papel alrededor
+                p.setPen(papel)
+                for d in corrimientos:
+                    p.drawText(at + d, texto)                # el halo: papel alrededor
                 p.setPen(col if n == 0 else dim)
                 p.drawText(at, texto)                        # texto de verdad (SVG, PDF)
             self.ultimas_etiquetas[ref] = (k, [_caja_texto(fm, at, t) for at, t in grupo],

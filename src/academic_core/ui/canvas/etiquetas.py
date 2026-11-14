@@ -30,7 +30,7 @@ cada glifo.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 Caja = tuple[float, float, float, float]          # x0, y0, x1, y1 (x0 <= x1, y0 <= y1)

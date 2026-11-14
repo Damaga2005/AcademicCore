@@ -371,3 +371,15 @@ def test_una_etiqueta_que_se_sale_de_la_vista_entra(qtbot):
     k, cajas, _t = v.ultimas_etiquetas["R1"]
     assert k != 0
     assert all(c.top() >= 0 for c in cajas)
+
+
+def test_dos_pintados_seguidos_salen_iguales(qtbot):
+    """Defecto propio cazado por la batería: el halo con ``strokePath`` de un
+    ``QPainterPath.addText`` dejaba el primer pintado distinto de los siguientes."""
+    from academic_core.application.simulation_service import SimulationService
+    from academic_core.ui.schematic import SchematicView
+    v = SchematicView()
+    qtbot.addWidget(v)
+    v.resize(500, 300)
+    v.set_circuit(SimulationService.__new__(SimulationService).demo_rc_step())
+    assert v.grab().toImage() == v.grab().toImage()
