@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 olas 9–12: 16 plantillas, pistas, adaptación, importación, transitorio, no lineales, esquema y UI (CI-13 NO cerrada)
+
+- **16/16 plantillas** de §15.3 (ola 9) con todas sus trampas; **pistas graduadas** (método/valor/solución); **siguiente según fallos** (heurística determinista, migración 028); **importar B.2**; 7 **ejemplos de libro**.
+- `circuito`: **transitorio** en 10 instantes, **esquema `circuits/1`** como entrega y **no lineales** en continua; **abrir el circuito adjunto en el laboratorio** y **cargar la respuesta** como circuito.
+- **Ventana «Ejercicios…»** en el panel de circuitos (Qt sin pantalla, 12 pruebas).
+- Corregidos: `muestra` de dB/grados («3.01 1 dB»); precisión global de `Decimal` alterada por una plantilla; fuga de `ACORE_DATA_DIR` en pruebas.
+- **No hecho / bloqueado**: exámenes reales (PDF del usuario), asistente de enunciado en texto, herramientas restringidas/cronómetro/destacar nudo, conceptos de maestría automáticos, no lineales en alterna. Suite completa: 1 fallo sin atribuir (`test_circuits_ci12_ui_render`). Ver `GATE-CIRCUITS-LAB-CI13-9-12.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 ola 8: cinco plantillas más (ya 11 de 16) y un defecto de presentación
 
 - Plantillas `thevenin-n-nodos`, `opamp-ganancia`, `linea-zin`, `buck-ccm` y `gum-propagacion`, cada una con su segundo camino.

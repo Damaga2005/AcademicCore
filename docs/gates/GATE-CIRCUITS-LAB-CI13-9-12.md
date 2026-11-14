@@ -42,7 +42,7 @@ usuario o de otros sistemas se declara bloqueado, no se simula.
 ```text
 PYTHONPATH=src python -m pytest -p no:cacheprovider -o addopts="" tests -m "not slow and not perf and not external" -q -n 4
 ```
-Resultado de la suite completa: ver `RESULTADO_SUITE` en §6 (se rellena con lo observado).
+Resultado: ver §6.
 
 ## 4. Lo que no se ha demostrado
 
@@ -62,3 +62,22 @@ Resultado de la suite completa: ver `RESULTADO_SUITE` en §6 (se rellena con lo 
 6. `circuito` no lineal en alterna/pequeña señal.
 
 CI-14 (explicación) y siguientes: **no empezadas**.
+
+## 6. Resultado de la suite completa (observado, local, `-n 4`)
+
+| Pasada | Resultado |
+|---|---|
+| 1.ª (antes de corregir) | 10 fallos, 20801 pasan, 192 saltadas |
+| 2.ª (tras corregir) | **1 fallo**, 20810 pasan, 192 saltadas, 1 xfail (45 min) |
+
+- 8 de los 10 fallos de la 1.ª pasada eran **míos**: la plantilla `gum-propagacion` cambiaba la precisión global de `Decimal`
+  (`getcontext().prec = 40`) y rompía pruebas posteriores del mismo proceso (Thevenin, MNA, fuentes dependientes, bipuertos). Reproducido
+  en un solo proceso y corregido con `localcontext()`. Las pruebas de UI dejaban `ACORE_DATA_DIR` puesto; ahora usan `monkeypatch`.
+  La matriz `CIRCUITS_MATRIX.md` se regeneró (`tests/circuits_matriz_logica.py --write`).
+- **Sin resolver**: `tests/test_circuits_ci12_ui_render.py::test_un_lienzo_sin_datos_no_dibuja_nada` falló en las **dos** pasadas
+  (15 colores distintos en un lienzo que debería tener ≤ 2). Pasa **aislada**, tras mis pruebas de UI y tras las de CI-9, y pasó en
+  una copia del commit anterior a este trabajo **ejecutada solo con ese grupo de ficheros**; no se ha repetido la suite completa
+  sobre el commit anterior, así que **no está establecido** si ese fallo es previo (dependencia de orden/estilo Qt entre pruebas) o
+  lo provoca algo de estas olas. Queda abierto.
+- Entorno: se instalaron `PySide6 6.11.1`, `pytest-qt`, `pytest-xdist`, `ruff` y `requirements-test-oracles.txt`, y las librerías de
+  sistema `libegl1`, `libgl1`, etc.; no son cambios del repositorio.
