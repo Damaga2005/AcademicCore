@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, ola 53: los huecos que quedaban
+
+- **MP4 de la animación** (§6.12, opcional) con `ffmpeg` externo: H.264 `yuv420p`, duraciones de la reproducción redondeadas a 40 ms; sin `ffmpeg`, error claro y nada escrito.
+- **Etiquetas sin solapar con halo** (§6.9): «referencia + valor» se coloca evitando cuerpos y nombres de red (voraz, repasos y búsqueda exhaustiva en grupos pequeños; la posición de siempre si no choca nada). **Saltos en los cruces** de cables de redes distintas, opcional (casilla «Saltos en cruces»).
+- **Corregido**: `Quantity.format(figures=N)` ignoraba `figures`; ahora redondea, y sin `figures` sigue exacto (ninguna salida cambia).
+- **Corregido (defecto previo)**: violación de segmento al cerrar después de «Copiar al portapapeles» de una gráfica (un `QMimeData` de Python que Qt destruía con Python ya cerrado). Era también la de las baterías. Al salir del bucle se deja solo la imagen; sin bucle de eventos sigue fallando.
+- La comparación `M0 | Mx` **sigue al paso actual**; pan arrastrando, probado.
+- **Verificados** contra el spec: el optimizador con `fc`, la correlación `LOT`/`DEV`, la tabla de materiales editable.
+- **§5.2.4**: el panel de cálculos enseña 3 cifras por defecto (2, 3 o todas) y la **forma exacta** en fracción, opcional.
+- **BJT en pequeña señal** (§9.4.2): equivalente en T, `ro` con VA y `rbb′`, opcionales y con su diálogo. **β(IC) por tabla** con caída a alta inyección en el punto Q (§9.4.1). **TR-SS-7** en parte: asociaciones serie/paralelo como pasos (sin Miller ni reflexión).
+- Siguen rehusados: transistores y otros símbolos en LTspice y Falstad (sin fuente fiable de geometría ni oráculo ejecutable). Del generador y el corrector de CI-13 (trampas, signo, cifras al corregir): bloqueados.
+- 166 pruebas nuevas en 12 ficheros; mutaciones 14/14, 24/26 (2 equivalentes) y 28/28. `GATE-CIRCUITS-LAB-HUECOS-53.md`.
+
 ## 2026-11-14 - Circuitos, ola 52: valores del esquema en notación de ingeniería (§6.9)
 
 - **Corregido (defecto previo)**: el lienzo escribía los valores en forma de netlist (`1kohm`) y los calculados con unas 30 cifras. Ahora: `4,7 kΩ`, `10 µF`, exacto con 4 cifras o menos y `≈503,1 Ω` con más (`prefijos_si.valor_ingenieria`). Cambia todas las etiquetas del lienzo y lo exportado como imagen; las netlists y el guardado no.

@@ -1139,6 +1139,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 
 - `prefijos_si.valor_ingenieria` (dominio) y `etiqueta_valor` (`ui/schematic.py`). Pruebas: `tests/test_circuits_etiqueta_ingenieria.py` (27); gate `GATE-CIRCUITS-LAB-ETIQUETAS-52.md`.
 
+### 2.81v Los huecos que quedaban (ola 53, 2026-11-14)
+
+- **MP4**: `ui/exporta_pasos.py` (`.mp4`, necesita `ffmpeg`). **Etiquetas sin solapar**: `ui/canvas/etiquetas.py` y `SchematicView._pinta_etiquetas`. **Saltos en cruces**: `ui/canvas/cruces.py`, casilla «Saltos en cruces».
+- **Portapapeles al salir**: `ui/plot.py` (`_al_salir_portapapeles`). **Cifras y forma exacta**: `application/ci9_lab.presenta` y `ui/ci9_lab.py`.
+- **BJT en pequeña señal** (T, `ro`, `rbb′`) y **TR-SS-7** serie/paralelo: `circuits/dibujo.a_pequena_senal`. **β(IC)**: `circuits/calc_dispositivos.calc_bjt_q(beta_ic=…)`. `Quantity.format(figures)`: `domain/circuits/units.py`.
+- Pruebas: 12 ficheros `tests/test_circuits_*ola53*.py` y `tests/test_circuits_quantity_format_cifras.py` (166); gate `GATE-CIRCUITS-LAB-HUECOS-53.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

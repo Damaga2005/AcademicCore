@@ -1221,7 +1221,7 @@ Evaluación (guía): `NF = max(0,1·LAB+0,1·PROB+0,3·EXPAR+0,5·EXFIN, 0,1·LA
 1. **Antes de resolver**: comprobar el **balance** (¿datos suficientes? ¿lazos de fuentes de tensión?).
 2. **Convenio de signos** mostrado (pasivo: corriente entra por `+`).
 3. **Potencia** siempre disponible: `P_abs = V·I` por elemento y suma (Tellegen) como verificación gratuita.
-4. **Resultado con unidades y cifras** coherentes con los datos (2-3 cifras significativas por defecto), y «forma exacta» (fracción) opcional.
+4. **Resultado con unidades y cifras** coherentes con los datos (2-3 cifras significativas por defecto), y «forma exacta» (fracción) opcional. **Hecho en el panel de cálculos (ola 53)**: 3 cifras por defecto (2, 3 o todas) y casilla «Forma exacta»; las demás vistas de resultados no cambian (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 5. **Intrusismo**: si el enunciado habla de instrumentos (CI-CCE-30), se incluye su resistencia interna.
 
 ---
@@ -2137,7 +2137,7 @@ Programa estándar (el orden es normativo):
 | 4 | TR-SS-4 | Inductores: **MF** → abierto (choque); **BF** → conservar; **HF** → conservar (+ parásito). |
 | 5 | TR-SS-5 | **Sustituir cada no lineal por su modelo incremental** (tabla §6.5.2) con parámetros evaluados en Q. |
 | 6 | TR-SS-6 | **Redibujar**: fusionar nodos de tierra AC, colocar el modelo conservando la **topología relativa** (la entrada a la izquierda, la salida a la derecha), reordenar para minimizar cruces (§6.9). |
-| 7 | TR-SS-7 | **Simplificar opcional**: asociaciones serie/paralelo (cada una otro `TransformStep` con `equivalences`), **teorema de Miller** (aprox.) y **reflexión de impedancias** en emisor/fuente. |
+| 7 | TR-SS-7 | **Simplificar opcional**: asociaciones serie/paralelo (cada una otro `TransformStep` con `equivalences`), **teorema de Miller** (aprox.) y **reflexión de impedancias** en emisor/fuente. **En parte (ola 53)**: serie/paralelo de R como pasos (`simplificar=True`); Miller y reflexión, no (`GATE-CIRCUITS-LAB-HUECOS-53.md`). |
 | 8 | TR-SS-8 | **Etiquetar** vi, vo, ii, io y puertos para Ai, Av, Zin, Zout (resistencias vistas con la regla «apaga la fuente de señal»). |
 
 Reglas específicas del dispositivo:
@@ -2297,11 +2297,11 @@ Siempre disponible y **generada del grafo** (no escrita a mano): símbolos prese
 
 **Símbolos.** Estilos **IEC 60617** (rectángulo para R, **por defecto**, D5) y **ANSI/IEEE** (zigzag, alternable); selector global y por componente. Los dibujos ASCII de §6.11 usan el estilo IEC (`[R1]`). Convenciones: **flujo de señal de izquierda a derecha**, **alimentación arriba**, **tierra abajo**, **realimentación por debajo** de la cadena directa. Los dispositivos de 3 terminales con **colector/drenador arriba**, emisor/fuente abajo. Entradas del op-amp: **+ arriba, − abajo**, salida a la derecha (modificable con un espejo).
 
-**Rejilla y cables.** Rejilla de 10 px (ajustable); cables **ortogonales** (solo 0° y 90°, **sin cruces implícitos**); **puntos de unión** solo donde hay conexión (convención «punto = conecta»); un cruce sin punto no conecta (dibujo opcional con salto).
+**Rejilla y cables.** Rejilla de 10 px (ajustable); cables **ortogonales** (solo 0° y 90°, **sin cruces implícitos**); **puntos de unión** solo donde hay conexión (convención «punto = conecta»); un cruce sin punto no conecta (dibujo opcional con salto). **Salto hecho (ola 53)**, apagado por defecto: casilla «Saltos en cruces» de la página Transformar (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 
 **Auto-colocación** (si no hay `layout`): algoritmo en **capas** tipo Sugiyama para la conectividad dirigida señal→carga, con **restricciones de dominio** (raíles arriba/abajo, tierra común) y **minimización de cruces** (barycenter, ≤ 4 pasadas); componentes en paralelo apilados; **ramas en serie en línea**. Para M2 y M3 la vista transformada **conserva las posiciones del original** para los elementos no sustituidos (memoria visual del alumno) y solo recoloca los **nuevos** en el hueco del sustituido (gm·vπ junto a rπ).
 
-**Etiquetas.** Referencia (R1) + valor ordenados sin solapar (detección de colisión con *halo* de papel); unidades escritas en notación de ingeniería (`4,7 kΩ`, `10 µF`) y `valor ± tolerancia` (§7.5) si hay tolerancia; **valores calculados** (gm = 38,5 mS) en capa propia. **Hecho en parte (ola 52, 2026-11-14)**: el valor de cada pieza se escribe en notación de ingeniería, exacto con 4 cifras o menos y redondeado y marcado `≈` con más (`prefijos_si.valor_ingenieria`); la colocación sin solapar (colisión y *halo*) **sigue sin hacer** (`GATE-CIRCUITS-LAB-ETIQUETAS-52.md`).
+**Etiquetas.** Referencia (R1) + valor ordenados sin solapar (detección de colisión con *halo* de papel); unidades escritas en notación de ingeniería (`4,7 kΩ`, `10 µF`) y `valor ± tolerancia` (§7.5) si hay tolerancia; **valores calculados** (gm = 38,5 mS) en capa propia. **Hecho en parte (ola 52, 2026-11-14)**: el valor de cada pieza se escribe en notación de ingeniería, exacto con 4 cifras o menos y redondeado y marcado `≈` con más (`prefijos_si.valor_ingenieria`); la colocación sin solapar (colisión y *halo*) **sigue sin hacer** (`GATE-CIRCUITS-LAB-ETIQUETAS-52.md`). **Colocación sin solapar y halo hechos (ola 53)**: candidatas por pieza, voraz con repasos y búsqueda exhaustiva en grupos pequeños, contra cuerpos y nombres de red (no contra cables: el halo los tapa); `valor ± tolerancia` sigue sin hacer (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 
 **Dibujo de elementos en M2.**
 
@@ -2441,7 +2441,7 @@ tramo en la característica vo(vi):  pendiente 0 (OFF) hasta vi=VD0; luego R/(R+
 ### 6.12 Persistencia de las vistas y exportación
 
 - Cada `TransformedGraph` se **cachea** por `(hash(circuit), mode, context_hash)`: abrir un esquema transformado de nuevo es instantáneo.
-- Exportar como **PNG/SVG/PDF** (escala vectorial); exportación **«serie de pasos»** (un SVG por paso, o un PDF multipágina con la lista de ecuaciones) para entregar en el informe (§8.12) y **GIF/MP4 de la animación** (opcional, fase posterior). **Hecho (ola 51, 2026-11-14)**: «Exportar pasos…» escribe un SVG por paso, un PDF con una página por paso (título, descripción, regla, datos e hipótesis, y el dibujo) o un GIF animado con codificador propio (`ui/exporta_pasos.py`, `ui/gif_anim.py`). **El MP4 no** (necesita `ffmpeg`). Sin fotogramas del fundido intermedio (`GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`).
+- Exportar como **PNG/SVG/PDF** (escala vectorial); exportación **«serie de pasos»** (un SVG por paso, o un PDF multipágina con la lista de ecuaciones) para entregar en el informe (§8.12) y **GIF/MP4 de la animación** (opcional, fase posterior). **Hecho (ola 51, 2026-11-14)**: «Exportar pasos…» escribe un SVG por paso, un PDF con una página por paso (título, descripción, regla, datos e hipótesis, y el dibujo) o un GIF animado con codificador propio (`ui/exporta_pasos.py`, `ui/gif_anim.py`). **El MP4 no** (necesita `ffmpeg`). Sin fotogramas del fundido intermedio (`GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`). **MP4 hecho (ola 53)** con `ffmpeg` externo (H.264 `yuv420p`, duraciones a 40 ms; sin `ffmpeg`, error claro), `GATE-CIRCUITS-LAB-HUECOS-53.md`.
 - La vista transformada **no es editable** (es derivada); un botón **«Editar origen»** vuelve al esquema original con el elemento seleccionado.
 
 ### 6.13 Pruebas de §6 (criterios de aceptación)
@@ -2554,7 +2554,7 @@ ComponentLibrary  ("circuit-library/1")
 
 ### 7.5 Parámetros, tolerancias y variaciones
 
-- **Tolerancia** por componente (`±5 %`, distribución uniforme/gaussiana/«peor caso»): campos `nominal, tol, dist` y **correlación** opcional (resistencias matched, `LOT`/`DEV` de PSPICE).
+- **Tolerancia** por componente (`±5 %`, distribución uniforme/gaussiana/«peor caso»): campos `nominal, tol, dist` y **correlación** opcional (resistencias matched, `LOT`/`DEV` de PSPICE). **`LOT`/`DEV` verificado (ola 53)**: correlación teórica, grupos independientes y cotas de la ley uniforme (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 - **Derivas** por temperatura (`TC1`, `TC2`) y `.temp` global; `Tj = Ta + Rθ·P` (acoplo térmico opcional; **hecho en el dominio, ola 47**, `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`: OP con `acoplo_termico`, punto fijo relajado, ganancia de lazo y `AC-SIM-007`; sin acoplo mutuo, sin `Cθ` ni Foster/Cauer, sin interfaz).
 - **Barridos** (`.step`): lista, lineal, década, octava (§8.7).
 - **Unidades**: prefijos SI (`k, M, G, m, u, µ, n, p, f`, **`meg`** SPICE). El parser distingue `M` (SPICE = mili) de `MEG` (mega) con **aviso de ambigüedad** (basado en `parse_spice_number`, `simulation.py`); la UI propone `MEG`.
@@ -2764,7 +2764,7 @@ Todas las simulaciones corren en **hilo aparte** (`ServiceWorker`) con **progres
 #### 8.7.1 Paramétrico (`.step`)
 
 - Hasta **3 parámetros** (producto o «acoplados»); valores en **lista, lineal, década, octava, archivo**; para cualquier análisis: **familias de curvas** con leyenda automática (`R = 1k, 2k, …`).
-- **Búsqueda de objetivo**: «¿qué R1 da 20 dB?» por bisección/secante con intervalo y tolerancia; **optimizador** opcional (minimizar `|fc - f_obj|` con límites).
+- **Búsqueda de objetivo**: «¿qué R1 da 20 dB?» por bisección/secante con intervalo y tolerancia; **optimizador** opcional (minimizar `|fc - f_obj|` con límites). **Verificado (ola 53)** con la `fc` del motor de alterna contra la fórmula de la RC; mínimo local, no global (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 
 #### 8.7.2 Sensibilidad
 
@@ -2999,7 +2999,7 @@ Calculadora `CI-DEV` con modo **paso a paso** y comprobación de hipótesis (no 
 
 **Magnitudes y fórmulas implementadas**
 
-- Concentración intrínseca: ni(T)=√(NcNv)·exp(−Eg/2kT) y la forma práctica ni(T)=ni(300)(T/300)^{3/2}exp[−(Eg/2k)(1/T−1/300)]; Eg(T) de Varshni opcional (Si, Ge, GaAs, tabla de materiales editable).
+- Concentración intrínseca: ni(T)=√(NcNv)·exp(−Eg/2kT) y la forma práctica ni(T)=ni(300)(T/300)^{3/2}exp[−(Eg/2k)(1/T−1/300)]; Eg(T) de Varshni opcional (Si, Ge, GaAs, tabla de materiales editable). **Tabla editable verificada (ola 53)** (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 - Ley de acción de masas: n·p=ni² (equilibrio).
 - Neutralidad de carga: p+Nd⁺=n+Na⁻ con ionización completa → n=½[(Nd−Na)+√((Nd−Na)²+4ni²)] (tipo N), análoga para p. **Hipótesis comprobada**: |Nd−Na|≫ni ⇒ n≈Nd−Na; si no se cumple, el solver usa la fórmula completa y lo anota.
 - Nivel de Fermi: EF−Ei=kT·ln(n/ni)=−kT·ln(p/ni); EC−EF=kT·ln(Nc/n). Comprobación de no degeneración (EC−EF>3kT).
@@ -3069,7 +3069,7 @@ Generación SVG paramétrica (EC, EV, Ei, EF, qVbi, zona de carga, diagrama bajo
 - **Ebers-Moll de transporte**: IC=IS(e^{VBE/VT}−e^{VBC/VT})−(IS/βR)(e^{VBC/VT}−1); IB=(IS/βF)(e^{VBE/VT}−1)+(IS/βR)(e^{VBC/VT}−1); IE=−(IC+IB).
 - **Regiones** (npn): directa activa (VBE>0, VBC<0), corte (ambas inversas), saturación (ambas directas), inversa activa. Con VBE≈0.7 V y VCE(sat)≈0.2 V como modelos de primer orden (configurables).
 - **Efecto Early**: IC=ISe^{VBE/VT}(1+VCE/VA); ro=(VA+VCE)/IC≈VA/IC.
-- Parámetros: β=IC/IB, α=IC/IE=β/(β+1), β(IC) con curva de caída a alta inyección (tabla opcional).
+- Parámetros: β=IC/IB, α=IC/IE=β/(β+1), β(IC) con curva de caída a alta inyección (tabla opcional). **Hecho (ola 53)** en `calc_bjt_q(beta_ic=…)`: β en el IC del propio punto Q, y se rehúsa si la tabla da varios (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 - **No ideales** (DE III.5): modulación de la anchura de base (Early), alta inyección (Webster), resistencia de base rbb′, efecto Kirk (descriptivo), ruptura BVCEO, BVCBO≈BVCEO·β^{1/n}, conmutación (ts, td, tr, tf) por control de carga: se calculan con las fórmulas de tiempo de almacenamiento y de carga de bases.
 
 #### 9.4.2 Pequeña señal (modelos que se dibujan en §6)
@@ -3086,7 +3086,7 @@ Generación SVG paramétrica (EC, EV, Ei, EF, qVbi, zona de carga, diagrama bajo
 | fT | gm/[2π(Cπ+Cμ)] | Frecuencia de transición |
 | **Modelo T** | re=1/gm·(β+1)/β=α/gm | Para etapas con fuente en emisor |
 
-El dibujo da «equivalente en T» y «híbrido-π» conmutables (§6: «BJT: híbrido-π / T; Cπ, Cμ solo en alta frecuencia; ro opcional con VA»).
+El dibujo da «equivalente en T» y «híbrido-π» conmutables (§6: «BJT: híbrido-π / T; Cπ, Cμ solo en alta frecuencia; ro opcional con VA»). **Hecho en la pequeña señal (ola 53)**: modelo T, `ro = VA/IC` y `rbb′` opcionales como opciones de la transformación; el punto Q del motor sigue sin Early y la comprobación en alterna se hace sin `ro` ni `rbb′` (`GATE-CIRCUITS-LAB-HUECOS-53.md`).
 
 ### 9.5 Transistor MOSFET (DE Tema IV)
 

@@ -48,7 +48,7 @@ formato.
 ## 4. Lo que no se ha demostrado
 
 - **El solape no está resuelto:** las etiquetas son más cortas, pero el lienzo no detecta colisiones. §6.9 pide
-  colocar sin solapar, con *halo*, y eso no se ha hecho.
+  colocar sin solapar, con *halo*, y eso no se ha hecho (hecho en la ola 53).
 - El aspecto en una pantalla real.
 - La coma decimal es una convención de la vista, no una configuración: no hay opción para el punto.
 
@@ -56,7 +56,7 @@ formato.
 
 `Quantity.format(figures=6)` (`domain/circuits/units.py`) **ignora** `figures`: siempre escribe el valor completo.
 Tiene unos 100 usos en `src`. Cambiarlo afecta a resultados y textos de otras vistas, así que se deja anotado y fuera
-de esta ola.
+de esta ola. (Ola 53: corregido sin cambiar ninguna salida; el valor por defecto pasa a `None`, exacto.)
 
 ## 6. Comandos (local, no CI)
 
@@ -85,7 +85,7 @@ Hay dos causas distintas.
    `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md` §3).
 2. **Previa a las olas 50–52.** El cuarto trozo, sin las pruebas de la ola 51, también sale con 139 sobre el código
    actual. Sobre una copia del árbol en `8324b37`, anterior a la ola 50, con los mismos 41 ficheros, también: 1514
-   pasan y salida 139. **No se ha investigado** qué fichero la provoca. Los gates anteriores ya registraban
+   pasan y salida 139. **No se ha investigado** qué fichero la provoca (investigado en la ola 53: `test_portapapeles` de la ola 30; ver `GATE-CIRCUITS-LAB-HUECOS-53.md` §2.5). Los gates anteriores ya registraban
    violaciones de Qt intermitentes (`GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md`).
 
 **No se ha corrido:** el resto de la suite, las marcas `slow`, `perf` y `external`, ni la CI de GitHub.

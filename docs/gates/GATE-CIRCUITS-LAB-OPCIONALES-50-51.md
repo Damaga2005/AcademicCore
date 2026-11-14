@@ -179,7 +179,7 @@ intérprete**, sin marco de Python. Se reprodujo con las pruebas de la ola 51 so
 |---|---|---|---|
 | 2290 | flecha de correspondencia `M0 \| Mx` | sin código | **hecha, ola 50** (con la comparación lado a lado, que tampoco existía) |
 | 2444 | GIF de la animación | sin código | **hecho, ola 51** (con la serie SVG/PDF, que tampoco existía) |
-| 2444 | MP4 de la animación | sin código | **no hecho**: necesita `ffmpeg` |
+| 2444 | MP4 de la animación | sin código | **no hecho**: necesita `ffmpeg` (hecho en la ola 53, `GATE-CIRCUITS-LAB-HUECOS-53.md`) |
 
 El resto de la tabla de `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md` §5 sigue igual: varios opcionales «con código» sin
 verificar contra el spec y varios sin clasificar.

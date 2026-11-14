@@ -17,7 +17,6 @@ Oráculos:
 from __future__ import annotations
 
 import math
-from decimal import Decimal as D
 
 import pytest
 

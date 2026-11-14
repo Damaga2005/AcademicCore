@@ -187,7 +187,7 @@ def test_la_correspondencia_sigue_cuadrando():
 # --- el diálogo de la página ----------------------------------------------
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from tests.test_circuits_ci3_ui import core  # noqa: E402,F401  (fixture)
+from tests.test_circuits_ci3_ui import core  # noqa: E402,F401,F811  (fixture)
 
 def test_el_dialogo_pide_modelo_va_y_rbb_por_bjt(qtbot, core, monkeypatch):
     from tests.test_circuits_ci3_ui import _panel

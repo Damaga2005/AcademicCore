@@ -340,8 +340,7 @@ def test_los_nombres_de_red_son_obstaculos(qtbot):
     (k0, cajas0, _t) = v.ultimas_etiquetas["R1"]
     assert k0 == 0
     # un nombre de red justo donde va la referencia
-    from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
-    from academic_core.ui.schematic import _caja_texto
+    from PySide6.QtGui import QColor, QFont, QImage, QPainter
     img = QImage(v.width(), v.height(), QImage.Format.Format_RGB32)
     p = QPainter(img)
     fuente = QFont()

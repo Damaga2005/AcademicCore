@@ -241,6 +241,8 @@ Los números de línea son los del spec antes de las anotaciones de estas olas; 
 
 **Actualización (olas 50–51, mismo día):** la flecha de correspondencia (2290) y el GIF (2444) están hechos; el MP4 no. Ver `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md` §4.
 
+**Actualización (ola 53, mismo día):** clasificadas todas las filas pendientes; el MP4, el cruce con salto, β(IC), Early/`rbb′`/`ro` en el dibujo y la «forma exacta» están hechos; TR-SS-7, en parte; las trampas y la corrección con signo y cifras, bloqueadas por CI-13. Ver `GATE-CIRCUITS-LAB-HUECOS-53.md` §4.
+
 ## 6. Comandos (local, no CI)
 
 ```
