@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, olas 44–46: EKV, subumbral, cronómetro del modo examen e importación de KiCad (cuatro «opcionales» del spec)
+
+- **EKV simplificado en el motor (§7.4)**: `Model = EKV` con `{polarity, Model, Kp, Vto, N, Ut}`; una expresión para inversión débil, moderada y fuerte con g_m/g_ds/g_mb analíticas; Newton, pequeña señal, OP por dispositivo e hipótesis de región lo usan; sensibilidad de sus parámetros y SPICE fallan cerrado. El nivel 1 no cambia. Campo «Modelo» (L1/EKV) en el editor.
+- **Subumbral (§9.5.2)**: calculadora `CI-CALC-mos-subumbral` (I_D, S = n·V_T·ln 10, g_m/I_D) en el laboratorio CI-9, con el EKV del motor como segundo camino.
+- **Cronómetro del modo examen (§17.7)**: en el modo «Examen» de la página Transformar; opcional, ampliable (+5 min, +25 %), con pausa, y al agotarse avisa sin bloquear (`circuits/cronometro.py`).
+- **Importar KiCad (§18.2, D12)**: `.kicad_sch` de una hoja con R/C/L/D/BJT/MOSFET/fuentes y etiquetas y alimentación; convención de giro y reglas de conexión fijadas con `kicad-cli` 7.0.11; falla cerrado; botón «Importar KiCad…».
+- **Corregido** (defecto previo): al editar una pieza, los desplegables empezaban por la primera opción y guardar un PMOS/PNP sin tocarlo lo convertía en NMOS/NPN. Y `formatea` del cronómetro redondeaba hacia abajo (`//` de `Decimal` trunca).
+- Pruebas `tests/test_circuits_ci7_ola4{4,5,6}_*.py` (75; 40 esquemas aleatorios contra KiCad); 52/52 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`.
+
 ## 2026-11-14 - Circuitos CI-7 ola 43: círculos M del Nyquist y exportación MAT (los dos huecos opcionales; CI-7 sigue en cierre parcial)
 
 - **Círculos M (§8.9.1)**: casilla «Círculos M» en el Nyquist: lugares `|L/(1+L)| = M` (0 dB es la recta `Re = −1/2`) recortados al encuadre de la trayectoria, y M_r sobre las muestras (`circuits/circulos_m.py`). Solo valen para la ganancia de lazo y se dice.

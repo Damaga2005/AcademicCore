@@ -2542,7 +2542,7 @@ ComponentLibrary  ("circuit-library/1")
 | Diodo | **ideal**, **VD0**, **VD0+rd**, **Shockley** (Is, n, Rs), con capacidades (Cj0, M, Vj, τT) y ruptura (BV, IBV) | `Is, n, Rs, Cj0, Vj, M, τT, BV, IBV` | CCE, DE, CA |
 | Zener | tramos (Vz, rz, Iz,min), Shockley con ruptura | `Vz, rz, Izt` | CCE, DE |
 | BJT | **lineal por tramos** (β, VBE_on, VCEsat), **Ebers-Moll**, **Gummel-Poon** (VAF, VAR, IKF, NF, Re, Rb, Rc, Cje, Cjc, τF) | `Is, βF, βR, VAF…` | DE, CA |
-| MOSFET | **cuadrático** (`k, Vth, λ`), **SPICE nivel 1/2/3**, EKV simplificado (opc.), **BSIM** solo importado (sin editor) | `Kp, W, L, Vto, γ, φ, λ` | DE, CA |
+| MOSFET | **cuadrático** (`k, Vth, λ`), **SPICE nivel 1/2/3**, EKV simplificado (opc.; **hecho en el motor, ola 44**, `GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`: canal largo, sin λ ni cargas, sin sensibilidad ni tarjeta SPICE), **BSIM** solo importado (sin editor) | `Kp, W, L, Vto, γ, φ, λ` | DE, CA |
 | JFET | cuadrático (Idss, Vp, λ) | `Beta, Vto, Lambda` | DE |
 | Op-amp | ideal, **un polo** (A0, GBW, Ro, Rid, Vos, Ib, SR, Vsat, CMRR), **Boyle** | ver §10 | CA |
 | Fuente real | Thevenin/Norton con impedancia interna y ruido | `Rs` | CCE |
@@ -3103,7 +3103,7 @@ Para nMOS (kn=µnCox·W/L; en los ejemplos K=kn/2, ID=K(VGS−Vt)², declarado):
 
 | Región | Condición | ID |
 |---|---|---|
-| Corte | VGS<Vt | ≈0 (inversión débil exponencial opcional: subumbral ID=I0e^{(VGS−Vt)/(nVT)}) |
+| Corte | VGS<Vt | ≈0 (inversión débil exponencial opcional: subumbral ID=I0e^{(VGS−Vt)/(nVT)}; **hecho, ola 44**: `CI-CALC-mos-subumbral`, con el EKV del motor como segundo camino) |
 | Óhmica/triodo | VGS>Vt, VDS<VGS−Vt | µnCox(W/L)[(VGS−Vt)VDS−VDS²/2] |
 | Saturación | VGS>Vt, VDS≥VGS−Vt | ½µnCox(W/L)(VGS−Vt)²(1+λVDS) |
 
@@ -5119,7 +5119,7 @@ Un único núcleo de gráficas compartido (`WaveformPlot` y *widgets* nuevos que
 - **Tamaño**: fuentes y símbolos **escalables** hasta 200 %; los diagramas se redibujan, no se pixelan.
 - **Movimiento**: respeta la reducción de movimiento del sistema (`ui/motion.py`); las animaciones de transformación y de corriente tienen **botón de pausa**, y con movimiento reducido la transformación se muestra **por pasos estáticos**.
 - **Contenido no solo visual**: las fórmulas se presentan en **texto navegable** (MathML o texto lineal), no solo imagen; los pasos son texto real.
-- **Tiempo**: ninguna operación depende del tiempo de reacción del usuario (el modo examen tiene cronómetro opcional y ampliable).
+- **Tiempo**: ninguna operación depende del tiempo de reacción del usuario (el modo examen tiene cronómetro opcional y ampliable). **Hecho en la ola 45** en el modo de reproducción «Examen» de la página Transformar (`circuits/cronometro.py`): apagado por defecto, +5 min / +25 %, pausa, y al agotarse avisa sin bloquear; el modo examen de ejercicios (§10.24) es de CI-13, sin empezar.
 - **Pruebas** (§20): prueba automática que recorre el árbol de accesibilidad de Qt (`accessibleName`) de la página y falla si algún control carece de nombre; revisión manual con un lector de pantalla antes de la certificación.
 
 ### 17.8 Localización
@@ -5160,7 +5160,7 @@ Esquema vacío (mensaje de qué añadir); sin tierra (ofrece «añadir tierra»)
 | Touchstone `.s1p/.s2p/.sNp` | ambos | Parámetros S medidos o simulados (§11) |
 | CSV | ambos | Barridos, formas de onda, tablas de resultados, datos de medida |
 | PNG / SVG / PDF | exportar | Esquemas (por paso), gráficas, informes |
-| LTspice `.asc`, KiCad `.kicad_sch`, Falstad/CircuitJS | importar (opcional, después) | Decisión D12 |
+| LTspice `.asc`, KiCad `.kicad_sch`, Falstad/CircuitJS | importar (opcional, después) | Decisión D12. **KiCad hecho (ola 46)**: una hoja, R/C/L/D/BJT/MOSFET/fuentes, contrastado con `kicad-cli` 7.0.11 (`circuits/importa_kicad.py`, botón «Importar KiCad…»); LTspice `.asc` y Falstad, no |
 | JSON de ejercicio (B.2) | ambos | Banco de ejercicios |
 | Informe | exportar | PDF/DOCX/Markdown: enunciado, esquema, método, pasos, resultados, convenciones y sellos |
 

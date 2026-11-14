@@ -1108,6 +1108,14 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **MAT** `infrastructure/mat5.py` (nivel 5, sin compresión, sin dependencias) y `PlotWidget.a_mat` / «Exportar MAT…».
 - Pruebas: `tests/test_circuits_ci7_ola43_*.py` (15; la de Octave se salta si no está instalado); gate `GATE-CIRCUITS-LAB-CI7-43.md`.
 
+### 2.81q EKV, subumbral, cronómetro del modo examen e importación de KiCad (olas 44–46, 2026-11-14)
+
+- **EKV** en `mna/mosfet.py` (`Model = EKV`, `_ekv_operating_point`); `sim_op`, `nonlinear` (procedencia), `sensitivity` (falla cerrado) y `spice` (sin tarjeta falsa) lo conocen. Campo «Modelo» en `application/circuits.py::COMPONENT_SPECS` y `make_parameters`.
+- **Subumbral**: `dispositivos_ext.calc_mos_subumbral`, clave `mos_subumbral` de `application/ci9_lab.py`.
+- **Cronómetro**: `circuits/cronometro.py` y `TransformPage._construye_cronometro` (`ui/schematic.py`).
+- **KiCad**: `circuits/importa_kicad.py`, `CircuitsService.importar_kicad`, botón «Importar KiCad…» (`ui/circuits.py`).
+- Pruebas: `tests/test_circuits_ci7_ola4{4,5,6}_*.py` (75); gate `GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.
