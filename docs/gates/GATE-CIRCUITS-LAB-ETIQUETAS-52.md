@@ -66,6 +66,26 @@ python -m pytest -p no:cacheprovider tests/test_circuits_etiqueta_ingenieria.py 
 
 Batería de regresión: ver §7.
 
-## 7. Batería de regresión
+## 7. Batería de regresión (local, no CI)
 
-Pendiente de completar en esta misma ola.
+Se corrieron los 169 ficheros `tests/test_*.py` que mencionan `laplace`, `dibujo`, `grafo_trans`, `TransformPage`,
+`schematic`, `SchematicView`, `ui.circuits`, `etiqueta`, `exporta_imagen`, `circuitikz` o `prefijos_si`, en 4 trozos en
+paralelo, con `-m "not slow and not perf and not external"`:
+
+- **Resultado:** **4791 pasan, 0 fallan, 2 saltadas** (1020 + 1258 + 962 + 1551).
+- **Salida del cuarto trozo:** **139**, una violación de segmento **después** del resumen de pytest, al cerrar el
+  intérprete, sin marco de Python ni salida de `faulthandler`.
+
+### La violación de segmento al cerrar
+
+Hay dos causas distintas.
+
+1. **Mía, de la ola 51, ya corregida.** La exportación dejaba una página oculta sin borrar. Se reproducía con las
+   pruebas de la ola 51 solas, en 2 de 8 vueltas. Tras el arreglo, 0 de 16 (ver
+   `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md` §3).
+2. **Previa a las olas 50–52.** El cuarto trozo, sin las pruebas de la ola 51, también sale con 139 sobre el código
+   actual. Sobre una copia del árbol en `8324b37`, anterior a la ola 50, con los mismos 41 ficheros, también: 1514
+   pasan y salida 139. **No se ha investigado** qué fichero la provoca. Los gates anteriores ya registraban
+   violaciones de Qt intermitentes (`GATE-CIRCUITS-LAB-CI0-CI5-CIERRE.md`).
+
+**No se ha corrido:** el resto de la suite, las marcas `slow`, `perf` y `external`, ni la CI de GitHub.
