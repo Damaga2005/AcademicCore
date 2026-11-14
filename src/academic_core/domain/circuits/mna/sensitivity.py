@@ -403,7 +403,7 @@ def _mos_partial(field_: str, vd, vg, vs, vb, p, ctx) -> tuple:
     op = mos_operating_point(vd, vg, vs, vb, p, ctx)
     if op is None:
         raise _Undefined("MOS operating point non-finite")
-    if getattr(p, "model", "L1") == "EKV":
+    if p.model == "EKV":
         # CI-7 ola 44: the partials below are Level 1's; EKV fails closed
         raise _Undefined("no parameter sensitivity for the EKV MOSFET model")
     region, idm, gm_m, _gds, _gmb, _vth, vov = op

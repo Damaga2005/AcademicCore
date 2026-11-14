@@ -23,6 +23,14 @@ from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_sub
 mpmath.mp.dps = 60
 
 
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    """Otras pruebas de la misma sesión cambian ``mpmath.mp.dps`` (global): el
+    oráculo trabaja a 60 cifras pase lo que pase antes."""
+    with mpmath.workdps(60):
+        yield
+
+
 def test_contra_mpmath():
     r = random.Random(441)
     for _ in range(60):

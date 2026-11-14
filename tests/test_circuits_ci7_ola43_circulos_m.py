@@ -36,6 +36,14 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 mpmath.mp.dps = 60
 
 
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    """Otras pruebas de la misma sesión cambian ``mpmath.mp.dps`` (global): el
+    oráculo trabaja a 60 cifras pase lo que pase antes."""
+    with mpmath.workdps(60):
+        yield
+
+
 def _mp(d):
     return mpmath.mpf(str(d))
 

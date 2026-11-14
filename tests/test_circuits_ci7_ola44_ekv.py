@@ -30,6 +30,14 @@ from academic_core.domain.circuits.mna.mosfet import (
 from academic_core.domain.circuits.units import DIMENSIONLESS, Quantity, Unit, parse_quantity as q
 
 mpmath.mp.dps = 60
+
+
+@pytest.fixture(autouse=True)
+def _precision_mpmath():
+    """Otras pruebas de la misma sesión cambian ``mpmath.mp.dps`` (global): el
+    oráculo trabaja a 60 cifras pase lo que pase antes."""
+    with mpmath.workdps(60):
+        yield
 UT = D("0.025852")
 
 
