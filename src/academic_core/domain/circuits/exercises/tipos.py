@@ -300,11 +300,16 @@ class ObjetivoIncertidumbre:
     tol_u: object
     exige_presentacion: bool
     tipo: str = "incertidumbre"
+    texto_valor: str = ""     # como lo escribió el autor: conserva los ceros de la presentación
+    texto_u: str = ""
 
     def _muestra(self) -> str:
         un = parse_unit(self.unidad) if self.unidad != "1" else None
         f = un.factor if un else Decimal(1)
-        s = f"{(self.valor / f).normalize():f} ± {(self.u / f).normalize():f}"
+        if self.texto_valor and self.texto_u:
+            s = f"{self.texto_valor} ± {self.texto_u}"
+        else:
+            s = f"{(self.valor / f).normalize():f} ± {(self.u / f).normalize():f}"
         return f"{s} {un.display if un else ''}, k = {self.k.normalize():f}".replace(" ,", ",")
 
     def corrige(self, texto, _env) -> Resultado:
@@ -341,6 +346,10 @@ class ObjetivoIncertidumbre:
             notas.append(f"k = {r.k} ; se pedía k = {self.k}")
         estado = "correcto" if frac == 1 else "incorrecto" if frac == 0 else "parcial"
         return Resultado(estado, frac, tuple(notas), esp)
+
+
+def _es_decimal(t: str) -> bool:
+    return re.fullmatch(r"[+-]?\d+(?:\.\d+)?", t) is not None
 
 
 def _lee_qty_autor(txt: str, dim: tuple, donde: str) -> Decimal:
@@ -389,8 +398,13 @@ def _carga_incertidumbre(o: dict, base: dict, donde: str) -> ObjetivoIncertidumb
     exige = o.get("exige_presentacion", False)
     if not isinstance(exige, bool):
         raise _Invalido(f"{donde}: exige_presentacion debe ser true/false")
+    tv = str(o.get("esperado", "")).strip().replace(",", ".").split()[0]
+    tu = str(o.get("U", "")).strip().replace(",", ".").split()[0]
+    mismo_prefijo = unidad != "1" and parse_unit(unidad).factor == 1 or unidad == "1"
     return ObjetivoIncertidumbre(base["id"], base["puntos"], base["pista"], unidad, dim,
-                                 valor, u, k, tol_v, tol_u, exige)
+                                 valor, u, k, tol_v, tol_u, exige,
+                                 texto_valor=tv if mismo_prefijo and _es_decimal(tv) else "",
+                                 texto_u=tu if mismo_prefijo and _es_decimal(tu) else "")
 
 
 # ---------------------------------------------------------------------------

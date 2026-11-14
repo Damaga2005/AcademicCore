@@ -33,8 +33,9 @@ def _respuestas(ej) -> dict:
 
 
 def test_plantillas_hechas():
-    assert IDS == ["bode-sintesis", "diodo-estados", "divisor-cargado", "rc-conmutacion",
-                   "rlc-segundo-orden", "routh-estabilidad"]
+    assert IDS == ["bode-sintesis", "buck-ccm", "diodo-estados", "divisor-cargado",
+                   "gum-propagacion", "linea-zin", "opamp-ganancia", "rc-conmutacion",
+                   "rlc-segundo-orden", "routh-estabilidad", "thevenin-n-nodos"]
 
 
 @pytest.mark.parametrize("pid", IDS)
@@ -284,3 +285,111 @@ def test_registro_repetido_y_texto_exacto():
         TP.texto(Fraction(1, 3), "V")
     with pytest.raises(GeneradorError, match="exacto"):
         TP.dec(Fraction(1, 3))
+
+
+# ---------------------------------------------------------------------------
+# plantillas de la segunda tanda: el segundo camino detecta la clave corrompida
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("pid, oid, campo, nuevo", [
+    ("thevenin-n-nodos", "pmax", "formula", "Pmax = Vt1*Vt1/(2*Rt1)"),
+    ("linea-zin", "roe", "formula", "S = (1+G)/(1-G)*1.01"),
+    ("linea-zin", "gamma", "formula", "G = abs(RL-Z0)/(RL+Z0)*1.01"),
+    ("buck-ccm", "dil", "formula", "dIL = Vo*(1-D)/(2*L*fs)"),
+    ("buck-ccm", "dvc", "formula", "dVC = dIL/(4*fs*C)"),
+    ("gum-propagacion", "uc", "formula", "uc = sqrt((uV/I)*(uV/I))"),
+])
+def test_segunda_tanda_clave_corrompida(pid, oid, campo, nuevo):
+    crudo = copy.deepcopy(genera(pid, 2, 1).crudo)
+    _obj(crudo, oid)[campo] = nuevo
+    with pytest.raises(AssertionError):
+        TP.PLANTILLAS[pid].verifica(carga(crudo), crudo)
+
+
+def test_thevenin_con_mas_secciones_y_clave_final_corrompida():
+    crudo = copy.deepcopy(genera("thevenin-n-nodos", 3, 4).crudo)
+    assert sum(1 for o in crudo["objetivos"] if o["id"].startswith("vt")) == 4
+    _obj(crudo, "rt4")["formula"] = "Rt4 = (Rt3+Rs4)*Rp4/(Rt3+Rs4+Rp4)*1.5"
+    with pytest.raises(AssertionError, match="Rth"):
+        TP.PLANTILLAS["thevenin-n-nodos"].verifica(carga(crudo), crudo)
+
+
+def test_opamp_el_signo_y_la_saturacion():
+    vistos = set()
+    for s in range(60):
+        g = genera("opamp-ganancia", s, 4)
+        sat = g.crudo["solucion"]["sat"]
+        inv = g.crudo["solucion"]["inv"]
+        vistos.add((inv, sat))
+        assert _obj(g.crudo, "sat")["verdadera"] == sat
+    assert vistos == {(True, True), (True, False), (False, True), (False, False)}
+    crudo = copy.deepcopy(genera("opamp-ganancia", 1, 1).crudo)
+    crudo["solucion"]["inv"] = not crudo["solucion"]["inv"]      # topología contraria: el MNA discrepa
+    with pytest.raises(AssertionError):
+        TP.PLANTILLAS["opamp-ganancia"].verifica(carga(crudo), crudo)
+
+
+def test_gum_presentacion_del_anexo_c_y_valor_central():
+    from academic_core.domain.circuits.exercises.tipos import presentacion
+    for s in range(60):
+        o = _obj(genera("gum-propagacion", s, 3).crudo, "res")
+        assert presentacion(o["esperado"].split()[0], o["U"].split()[0]) == []
+    crudo = copy.deepcopy(genera("gum-propagacion", 1, 1).crudo)
+    crudo["objetivos"][2]["esperado"] = "99.9 ohm"            # valor central absurdo
+    with pytest.raises(AssertionError):
+        TP.PLANTILLAS["gum-propagacion"].verifica(carga(crudo), crudo)
+
+
+def test_rlc_evita_la_banda_critica_y_buck_siempre_en_ccm():
+    for nivel in TP.NIVELES:
+        for s in range(25):
+            ej = genera("rlc-segundo-orden", s, nivel).ejercicio
+            zeta = float(ej.objetivo("zeta").referencia)
+            assert abs(zeta - 1) > 0.03, (nivel, s, zeta)
+    for nivel in TP.NIVELES:
+        for s in range(25):
+            d = {k: float(q.to_base()) for k, q in genera("buck-ccm", s, nivel).ejercicio.datos.items()}
+            dil = d["Vo"] * (1 - d["Vo"] / d["Vin"]) / (d["L"] * d["fs"])
+            assert d["Io"] > dil / 2
+
+
+def test_muestra_de_incertidumbre_conserva_los_ceros_de_la_presentacion():
+    # Defecto hallado al generar `gum-propagacion`: el esperado se mostraba «2 ± 0.06», que
+    # incumple la regla del Anexo C que el propio tipo exige.
+    ej = genera("gum-propagacion", 0, 1).ejercicio
+    esperado = ej.objetivo("res").corrige("", {}).esperado
+    assert esperado.startswith("2.00 ± 0.06")
+    from academic_core.domain.circuits.exercises.tipos import presentacion
+    assert presentacion("2.00", "0.06") == []
+
+
+def test_segunda_tanda_mas_corrupciones_que_el_verificador_debe_ver():
+    # Vth del último nudo
+    c = copy.deepcopy(genera("thevenin-n-nodos", 2, 2).crudo)
+    _obj(c, "vt2")["formula"] = "Vt2 = Vt1*Rp2/(Rt1+Rs2+Rp2)*1.1"
+    with pytest.raises(AssertionError, match="Vth"):
+        TP.PLANTILLAS["thevenin-n-nodos"].verifica(carga(c), c)
+    # ¿satura? y Vo del A.O.
+    for s in range(40):
+        c = copy.deepcopy(genera("opamp-ganancia", s, 4).crudo)
+        if c["solucion"]["sat"]:
+            break
+    o = _obj(c, "sat")
+    o["verdadera"], o["validas"] = False, ["b"]
+    with pytest.raises(AssertionError, match="satura"):
+        TP.PLANTILLAS["opamp-ganancia"].verifica(carga(c), c)
+    c = copy.deepcopy(genera("opamp-ganancia", 5, 1).crudo)
+    _obj(c, "vo")["formula"] = "Vo = G*Vin*1.01"
+    with pytest.raises(AssertionError, match="Vo"):
+        TP.PLANTILLAS["opamp-ganancia"].verifica(carga(c), c)
+    # Buck: una I_o que deja el convertidor en DCM
+    c = copy.deepcopy(genera("buck-ccm", 3, 3).crudo)
+    c["datos"]["Io"] = "1 mA"
+    with pytest.raises(AssertionError, match="CCM"):
+        TP.PLANTILLAS["buck-ccm"].verifica(carga(c), c)
+    # GUM: U con 3 cifras incumple el Anexo C
+    c = copy.deepcopy(genera("gum-propagacion", 3, 2).crudo)
+    c["objetivos"][2]["U"] = c["objetivos"][2]["U"].split()[0] + "0 ohm"
+    c["objetivos"][2]["esperado"] = c["objetivos"][2]["esperado"].split()[0] + "0 ohm"
+    with pytest.raises(AssertionError, match="Anexo C"):
+        TP.PLANTILLAS["gum-propagacion"].verifica(carga(c), c)

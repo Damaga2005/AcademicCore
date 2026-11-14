@@ -1,4 +1,4 @@
-# Gate — Circuitos, CI-13 olas 5–7 (2026-11-14)
+# Gate — Circuitos, CI-13 olas 5–8 (2026-11-14)
 
 **Estado: partes hechas en su alcance (§1); CI-13 NO está cerrada (§5).** Local, Linux, Python 3.13, sin pantalla.
 **No es CI**: la CI de GitHub no se ha ejecutado.
@@ -16,7 +16,7 @@ partes del spec sin hacer (§5). Esta entrega hace las olas siguientes.
 | `etiquetado-de-esquema` | referencia señalada, modos `uno`/`todos` | ídem, 15 subconjuntos | **hecho** sin clic en el esquema |
 | `numerico-multiple` | es un ejercicio con varios objetivos numéricos (crédito por objetivo); **no** hay entrada de vector en una sola respuesta | 1 prueba | **cubierto en parte** |
 | `region-de-trabajo`: consistencia con el motor | `modelos`+`circuito` SPICE, solo diodos/Zener, clave contrastada y única | oráculo a mano de diodo en serie | **hecho para diodos**; BJT/MOS rehusados |
-| Generador sembrado (§15.3) + 6 de las 16 plantillas | `exercises/templates/`: `divisor-cargado`, `rc-conmutacion`, `rlc-segundo-orden`, `bode-sintesis`, `diodo-estados`, `routh-estabilidad`; 5 niveles, trampas (`unidad-mA`, `condensador-cargado`), segundo camino por plantilla | `test_circuits_ci13_ola6_generador.py` | **hecho** en esas 6; las otras 10, **no** |
+| Generador sembrado (§15.3) + 11 de las 16 plantillas (ola 8 añade `thevenin-n-nodos`, `opamp-ganancia`, `linea-zin`, `buck-ccm`, `gum-propagacion`) | `exercises/templates/`: `divisor-cargado`, `rc-conmutacion`, `rlc-segundo-orden`, `bode-sintesis`, `diodo-estados`, `routh-estabilidad`; 5 niveles, trampas (`unidad-mA`, `condensador-cargado`), segundo camino por plantilla | `test_circuits_ci13_ola6_generador.py` | **hecho** en esas 11; las otras 5 (`bjt-polarizacion`, `mos-polarizacion`, `ce-pequena-senal`, `filtro-sk`, `smith-adaptacion`), **no** |
 | «Sin repetición» (§15.3.6) | migración 027, `CircuitExercisesRepository`, `siguiente` | `test_circuits_ci13_servicio.py` | **hecho** |
 | Servicio y salida §15.4.5 como JSON | `application/circuits_exercises.py` | ídem | **hecho** |
 | Evidencia hacia maestría F10 (§15.6) | `evidencia()`→`AttemptEvidence`; solo pasos decididos; conceptos los da quien llama | integración con `MasteryService` | **hecho**; no hay asociación automática ejercicio→concepto |
@@ -39,6 +39,20 @@ partes del spec sin hacer (§5). Esta entrega hace las olas siguientes.
   plantilla solo genera el caso ON. En un circuito con un diodo cuyo ánodo solo se conecta a él, el motor da ON con
   corriente 0 aunque OFF también valga: **no corregido**, afecta a `region-de-trabajo` con redes degeneradas.
 
+### Ola 8 (plantillas 7 a 11)
+
+- Segundos caminos: MNA exacto (Thevenin con V en abierto y 1 A inyectada; A.O. con fuente controlada de 1e9),
+  `cmath` por dos vías (línea), tramos de la corriente del inductor en `Fraction` (buck) y diferencias finitas
+  (GUM). Barrido de 5 niveles × 25 semillas: la clave se corrige con nota máxima en las 11.
+- **Defecto corregido** (hallado al generar): el esperado de `incertidumbre` se mostraba sin ceros finales
+  («2 ± 0.06»), incumpliendo el Anexo C que el tipo exige; ahora conserva el texto del autor.
+- Mutaciones sobre las 5 nuevas: 18; 7 detectadas en la primera pasada, 11 vivas. Con pruebas de corrupción de la
+  clave se cubren 6 (Vth, ¿satura?, Vo, CCM, presentación Anexo C y los que ya caían). **Siguen vivas 5, declaradas**:
+  tres comprobaciones de `linea-zin` (las dos vías de Z_in, Z_in real, ROE = cociente) y la de cierre del periodo de
+  `buck-ccm`, que son identidades matemáticas de las constantes elegidas (no hay entrada corrupta que las falle:
+  **evidencia débil**, así que en esas plantillas el segundo camino aporta menos de lo que parece), y la guarda de
+  redondeo de orden en la presentación de `gum-propagacion` (el resultado es el mismo con y sin ella).
+
 ## 3. Comandos (local, no CI)
 
 ```text
@@ -57,7 +71,7 @@ Resultado observado de las pruebas de olas 6–7, migración y arquitectura: 94 
 
 ## 5. Huecos que impiden cerrar CI-13
 
-10 plantillas del spec sin hacer (`thevenin-n-nodos`, `bjt-polarizacion`, `mos-polarizacion`, `ce-pequena-senal`,
-`opamp-ganancia`, `filtro-sk`, `linea-zin`, `smith-adaptacion`, `buck-ccm`, `gum-propagacion`); circuito con
+5 plantillas del spec sin hacer (`bjt-polarizacion`, `mos-polarizacion`, `ce-pequena-senal`, `filtro-sk`,
+`smith-adaptacion`); circuito con
 transitorio/esquema/no lineales; pistas graduadas; adaptación a la maestría; UI y apertura en el laboratorio;
 importación; exámenes reales como conjunto dorado. Siguiente fase (CI-14, explicación) **no empezada**.

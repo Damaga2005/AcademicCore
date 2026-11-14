@@ -91,7 +91,7 @@ def test_examen_no_da_pistas(svc):
 
 def test_plantillas_y_genera(svc):
     ids = [p["id"] for p in svc.plantillas()]
-    assert ids == sorted(ids) and "divisor-cargado" in ids and len(ids) == 6
+    assert ids == sorted(ids) and "divisor-cargado" in ids and len(ids) == 11
     g = svc.genera("rc-conmutacion", 5, 2)
     assert g["digest"].startswith("sha256:") and g["ejercicio"]["format"] == "circuits-exercise/1"
     assert svc.genera("rc-conmutacion", 5, 2) == g

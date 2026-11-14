@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 ola 8: cinco plantillas más (ya 11 de 16) y un defecto de presentación
+
+- Plantillas `thevenin-n-nodos`, `opamp-ganancia`, `linea-zin`, `buck-ccm` y `gum-propagacion`, cada una con su segundo camino.
+- **Corregido**: el esperado de `incertidumbre` perdía los ceros finales («2 ± 0.06») y contradecía el Anexo C.
+- Quedan 5 plantillas, y las mutaciones vivas declaradas (4 comprobaciones son identidades; evidencia débil). CI-13 sigue abierta. Ver `GATE-CIRCUITS-LAB-CI13-5-7.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 olas 5–7: gráficas, generador, servicio y maestría (CI-13 sigue abierta)
 
 - **Ola 5**: tipos `grafica-asintotica`, `grafica` (zona de acierto), `trazado` y `etiquetado-de-esquema`; `region-de-trabajo` contrasta la clave con el motor de diodos (`circuito` + `modelos`).
