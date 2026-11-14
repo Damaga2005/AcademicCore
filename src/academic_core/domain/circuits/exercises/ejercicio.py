@@ -33,6 +33,7 @@ from academic_core.domain.circuits.equations import (
     EquationError, evaluate, parse_equation,
 )
 from academic_core.domain.circuits.exercises import mistakes as M
+from academic_core.domain.circuits.exercises import tipos as T
 from academic_core.domain.circuits.exercises.respuesta import (
     UNO, RespuestaIlegible, lee,
 )
@@ -44,7 +45,7 @@ from academic_core.domain.circuits.units import (
 )
 
 FORMATO = "circuits-exercise/1"
-TIPOS_ADMITIDOS = ("numerico",)
+TIPOS_ADMITIDOS = ("numerico",) + T.TIPOS
 
 _CAMPOS_EJERCICIO = {"format", "id", "tipo", "bloque", "asignatura", "origen",
                      "enunciado", "datos", "convencion", "objetivos",
@@ -241,7 +242,6 @@ def carga(crudo: dict) -> Ejercicio:
         donde = f"objetivo {o.get('id', k)!r}" if isinstance(o, dict) else f"objetivo {k}"
         if not isinstance(o, dict):
             raise EjercicioInvalido(f"{donde}: debe ser un objeto")
-        _sobran(o, _CAMPOS_OBJETIVO, donde)
         oid = o.get("id")
         if not isinstance(oid, str) or not oid or oid in vistos_id:
             raise EjercicioInvalido(f"{donde}: id ausente o repetido")
@@ -250,6 +250,15 @@ def carga(crudo: dict) -> Ejercicio:
         if tipo not in TIPOS_ADMITIDOS:
             raise EjercicioInvalido(f"{donde}: tipo {tipo!r} no admitido todavía "
                                     f"(solo {TIPOS_ADMITIDOS})")
+        if tipo != "numerico":
+            base = {"id": oid, "puntos": _decimal_positivo(o.get("puntos", 1), f"{donde}: puntos"),
+                    "pista": str(o.get("pista", ""))}
+            try:
+                objetivos.append(T.carga(tipo, o, base, env, id_, donde))
+            except T._Invalido as e:
+                raise EjercicioInvalido(str(e)) from None
+            continue
+        _sobran(o, _CAMPOS_OBJETIVO, donde)
         mag = o.get("magnitud")
         if not isinstance(mag, str) or not _NOMBRE.match(mag):
             raise EjercicioInvalido(f"{donde}: magnitud debe ser un nombre de variable")
@@ -367,6 +376,8 @@ def carga(crudo: dict) -> Ejercicio:
             raise EjercicioInvalido(f"error típico {eid!r}: id del catálogo genérico")
         ids_err.add(eid)
         obj = por_id.get(e.get("objetivo"))
+        if obj is not None and not isinstance(obj, Objetivo):
+            raise EjercicioInvalido(f"error típico {eid!r}: solo para objetivos numéricos")
         if obj is None:
             raise EjercicioInvalido(f"error típico {eid!r}: objetivo desconocido")
         if ("formula" in e) == ("valor" in e):

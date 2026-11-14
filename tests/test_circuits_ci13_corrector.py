@@ -531,7 +531,7 @@ def test_modo_examen_sin_pistas_y_misma_nota():
 def test_salida_del_spec():
     d = corrige(carga(_thevenin()), {"a": "2 kΩ"}).a_dict()
     assert set(d) == {"veredicto", "puntos", "por_paso", "errores_tipicos", "pistas",
-                      "arrastre", "digest"}
+                      "arrastre", "digest", "pendiente_revision"}
     assert d["puntos"] == "3 / 10"
     assert set(d["por_paso"][0]) >= {"id", "esperado", "dado", "ok", "nota"}
     assert d["digest"].startswith("sha256:")

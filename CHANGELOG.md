@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 ola 2: expresión, incertidumbre, valores normalizados y región de trabajo
+
+- **`expresion`**: equivalencia demostrada por forma normal o, si no, evidencia numérica en 7 puntos sembrados (§15.4.1.6), con `definiciones` (`ω_c = 1/(R·C)`); si no se puede decidir, sin puntos y en `pendiente_revision`.
+- **`incertidumbre`**: `x ± U, k` por partes (40/40/20 %) y presentación del Anexo C.
+- **`valores-normalizados`** con validación de especificación (§15.10): serie E exacta y condiciones con mínimo/máximo; el ejercicio debe traer un ejemplo que la cumpla (así se cazó una especificación sin solución en E12).
+- **`region-de-trabajo`** con sinónimos y crédito por dispositivo; sin comprobación de la clave con el motor.
+- 106 pruebas nuevas (`tests/test_circuits_ci13_tipos.py`, con 1728 casos exhaustivos E12×E24); mutaciones 27/27 y las 26 de la ola 1 repetidas. `GATE-CIRCUITS-LAB-CI13-2.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 ola 1: corrector numérico de ejercicios
 
 - **Corrector numérico** (§15.4.1, salida §15.4.5) en `domain/circuits/exercises/`: lectura de la respuesta (prefijos, `×10^n`, `E`, RKM `4k7`, coma decimal; lo ambiguo se rehúsa), coherencia de unidad («has dado una tensión; se pedía una corriente»), tolerancias por tipo de magnitud, crédito parcial por pasos, **arrastre de errores** reevaluando la fórmula del paso con los valores del alumno, datos de respaldo del enunciado (§5.6.1), signo de la ganancia y cifras significativas opcionales, erratum de la solución oficial, modo examen sin pistas y digest.

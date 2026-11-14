@@ -1151,6 +1151,10 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - `domain/circuits/exercises/`: `respuesta.lee` (lector de la respuesta), `tolerancias` (§15.4.1.3), `mistakes` (errores típicos), `ejercicio.carga` (B.2, objetivos `numerico`) y `corrector.corrige` (pasos, arrastre, respaldo, salida §15.4.5). Solo dominio: sin servicio ni UI.
 - Pruebas: `tests/test_circuits_ci13_corrector.py` (159); gate `GATE-CIRCUITS-LAB-CI13-1.md`.
 
+### 2.81x Cuatro tipos de pregunta más (CI-13, ola 2, 2026-11-14)
+
+- `domain/circuits/exercises/tipos.py`: `expresion`, `incertidumbre`, `valores-normalizados` (§15.10) y `region-de-trabajo`. Pruebas: `tests/test_circuits_ci13_tipos.py` (106); gate `GATE-CIRCUITS-LAB-CI13-2.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

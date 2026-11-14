@@ -11,8 +11,9 @@
   arrastre de errores (§15.4.1.5), datos de respaldo (§5.6.1) y salida
   §15.4.5.
 
-Fuera de este trozo (no se pretende): generador y plantillas (§15.3), los
-tipos de pregunta que no son ``numerico`` (expresión, circuito, gráfica…),
+Fuera (no se pretende): generador y plantillas (§15.3), los
+tipos de pregunta ``circuito``, ``grafica`` y demás (la ola 2 añadió, en `tipos`,
+``expresion``, ``incertidumbre``, ``valores-normalizados`` y ``region-de-trabajo``),
 corrección por comportamiento de esquemas (§15.4.3) y la conexión con la
 maestría (§15.6). El modelo de lenguaje nunca califica (§15.4).
 """

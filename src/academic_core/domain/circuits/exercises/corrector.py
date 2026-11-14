@@ -28,9 +28,11 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 
 from academic_core.domain.circuits.equations import EquationError, evaluate
 from academic_core.domain.circuits.exercises import mistakes as M
+from academic_core.domain.circuits.exercises import tipos as T
 from academic_core.domain.circuits.exercises.ejercicio import (
     Ejercicio, Objetivo, _quantity_de, canonico,
 )
@@ -99,13 +101,15 @@ class Correccion:
     arrastre: bool           # algún paso puntuó por arrastre
     digest: str
     modo: str
+    revision: tuple = ()     # pasos que no se pudieron decidir (sin puntos, para revisión)
 
     def a_dict(self) -> dict:
         """La salida de §15.4.5."""
         return {"veredicto": self.veredicto, "puntos": f"{self.puntos} / {self.total}",
                 "por_paso": [p.a_dict() for p in self.por_paso],
                 "errores_tipicos": list(self.errores_tipicos), "pistas": list(self.pistas),
-                "arrastre": self.arrastre, "digest": self.digest}
+                "arrastre": self.arrastre, "digest": self.digest,
+                "pendiente_revision": list(self.revision)}
 
 
 def _valor_del_alumno(o: Objetivo, r):
@@ -191,7 +195,24 @@ def corrige(ej: Ejercicio, respuestas: dict, *, modo: str = "estudio") -> Correc
     mensajes = []
     pistas = []
     hubo_arrastre = False
+    revision = []
     for o in ej.objetivos:
+        if not isinstance(o, Objetivo):
+            texto = respuestas.get(o.id)
+            if texto is None or not texto.strip():
+                res = T.Resultado(SIN_RESPUESTA, Fraction(0), (), "")
+                esperado = o.corrige("", env_ref).esperado
+            else:
+                res = o.corrige(texto, env_ref)
+                esperado = res.esperado
+            puntos = o.puntos * Decimal(res.fraccion.numerator) / Decimal(res.fraccion.denominator)
+            if res.estado == T.NO_VERIFICADO:
+                revision.append(o.id)
+            if modo == "estudio" and res.estado != CORRECTO and o.pista:
+                pistas.append(f"{o.id}: {o.pista}")
+            pasos.append(PasoCorregido(o.id, o.tipo, esperado, texto, puntos > 0, res.estado,
+                                       puntos, o.puntos, res.notas, ()))
+            continue
         q_ref = _quantity_de(o.referencia, o.unidad if o.especial is None else "1", o.especial)
         texto = respuestas.get(o.id)
         esperado = o.muestra(o.referencia)
@@ -280,4 +301,4 @@ def corrige(ej: Ejercicio, respuestas: dict, *, modo: str = "estudio") -> Correc
         "ejercicio": ej.digest, "respuestas": respuestas, "modo": modo,
         "version": VERSION, "catalogo": M.VERSION}).encode()).hexdigest()
     return Correccion(veredicto, obtenidos, total, tuple(pasos), tuple(mensajes),
-                      tuple(pistas), hubo_arrastre, digest, modo)
+                      tuple(pistas), hubo_arrastre, digest, modo, tuple(revision))
