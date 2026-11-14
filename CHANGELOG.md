@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 ola 3: pregunta «circuito» corregida por comportamiento
+
+- **Tipo `circuito`** (§15.4.3): el alumno entrega la red en SPICE; el corrector pone el estímulo y compara la tensión de salida con la de la referencia en continua y en 5 frecuencias (MNA del laboratorio, comparación del fasor en `Fraction`), con **contraejemplo** («en 1000Hz, nudo OUT: se esperaba … y tu circuito da …»).
+- DRC (lectura sin pérdidas, puertos, pines colgantes, red sin solución), restricciones (n.º de componentes, tipos, serie E) y el aviso de SPICE «`M` es mili» en las notas. Lo que el motor no resuelve queda para revisión, sin puntos.
+- Sin transitorio, sin entrega como esquema y sin dispositivos no lineales.
+- 47 pruebas nuevas (`tests/test_circuits_ci13_circuito.py`, con 144 redes E12 exhaustivas contra la fórmula del RC); mutaciones 20/20. `GATE-CIRCUITS-LAB-CI13-3.md`.
+
+## 2026-11-14 - Circuitos, CI-13 ola 2: expresión, incertidumbre, valores normalizados y región de trabajo
+
+- **`expresion`**: equivalencia demostrada por forma normal o, si no, evidencia numérica en 7 puntos sembrados (§15.4.1.6), con `definiciones` (`ω_c = 1/(R·C)`); si no se puede decidir, sin puntos y en `pendiente_revision`.
+- **`incertidumbre`**: `x ± U, k` por partes (40/40/20 %) y presentación del Anexo C.
+- **`valores-normalizados`** con validación de especificación (§15.10): serie E exacta y condiciones con mínimo/máximo; el ejercicio debe traer un ejemplo que la cumpla (así se cazó una especificación sin solución en E12).
+- **`region-de-trabajo`** con sinónimos y crédito por dispositivo; sin comprobación de la clave con el motor.
+- 106 pruebas nuevas (`tests/test_circuits_ci13_tipos.py`, con 1728 casos exhaustivos E12×E24); mutaciones 27/27 y las 26 de la ola 1 repetidas. `GATE-CIRCUITS-LAB-CI13-2.md`.
+
+## 2026-11-14 - Circuitos, CI-13 ola 1: corrector numérico de ejercicios
+
+- **Corrector numérico** (§15.4.1, salida §15.4.5) en `domain/circuits/exercises/`: lectura de la respuesta (prefijos, `×10^n`, `E`, RKM `4k7`, coma decimal; lo ambiguo se rehúsa), coherencia de unidad («has dado una tensión; se pedía una corriente»), tolerancias por tipo de magnitud, crédito parcial por pasos, **arrastre de errores** reevaluando la fórmula del paso con los valores del alumno, datos de respaldo del enunciado (§5.6.1), signo de la ganancia y cifras significativas opcionales, erratum de la solución oficial, modo examen sin pistas y digest.
+- **Errores típicos** por patrón (`mistakes.py`, 13 genéricos con su causa, más los del ejercicio): explican, no puntúan.
+- Ejercicio `circuits-exercise/1` (B.2) solo con objetivos `numerico`; la referencia por fórmula y por valor se contrastan al cargar y el ejercicio se rehúsa si discrepan.
+- CI-13 sigue abierta: sin generador, plantillas, otros tipos de pregunta, servicio ni UI.
+- 159 pruebas nuevas (`tests/test_circuits_ci13_corrector.py`); mutaciones 26/26. `GATE-CIRCUITS-LAB-CI13-1.md`.
+
 ## 2026-11-14 - Circuitos, ola 53: los huecos que quedaban
 
 - **MP4 de la animación** (§6.12, opcional) con `ffmpeg` externo: H.264 `yuv420p`, duraciones de la reproducción redondeadas a 40 ms; sin `ffmpeg`, error claro y nada escrito.
