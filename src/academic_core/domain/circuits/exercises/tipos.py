@@ -45,7 +45,8 @@ from academic_core.domain.circuits.units import (
 from academic_core.errors import AcademicCoreError
 
 TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo", "circuito",
-         "seleccion-metodo", "verdadero-falso-justificado", "funcion-transferencia")
+         "seleccion-metodo", "verdadero-falso-justificado", "funcion-transferencia",
+         "grafica-asintotica", "grafica", "trazado", "etiquetado-de-esquema")
 
 #: Estados que añade esta ola.
 NO_VERIFICADO = "no_verificado"
@@ -611,7 +612,7 @@ class ObjetivoRegion:
 
 
 def _carga_region(o: dict, base: dict, donde: str) -> ObjetivoRegion:
-    _sobran(o, {"id", "tipo", "puntos", "pista", "dispositivos"}, donde)
+    _sobran(o, {"id", "tipo", "puntos", "pista", "dispositivos", "circuito", "modelos"}, donde)
     crudos = o.get("dispositivos")
     if not isinstance(crudos, dict) or not crudos:
         raise _Invalido(f"{donde}: hacen falta dispositivos")
@@ -626,7 +627,55 @@ def _carga_region(o: dict, base: dict, donde: str) -> ObjetivoRegion:
         if estado is None or estado != _norm_texto(str(spec["estado"])):
             raise _Invalido(f"{donde}: estado {spec['estado']!r} no canónico para {clase}")
         disp.append((ref, clase, estado))
+    if "modelos" in o and "circuito" not in o:
+        raise _Invalido(f"{donde}: modelos sin circuito")
+    if "circuito" in o:
+        _comprueba_region(o, disp, donde)
     return ObjetivoRegion(base["id"], base["puntos"], base["pista"], tuple(disp))
+
+
+def _comprueba_region(o: dict, disp: list, donde: str) -> None:
+    """Consistencia de la clave con el motor de diodos a tramos (§15.1): la
+    red SPICE del ejercicio se resuelve y el estado de cada diodo tiene que ser
+    el de la clave **y único** (con empate o sin solución, el ejercicio se
+    rehúsa). Solo diodos y Zener: para BJT/MOS no hay motor aquí y se rehúsa."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    from academic_core.domain.circuits.circuits.tramos import (
+        ModeloDiodo, ModeloInconsistente, solve_piecewise,
+    )
+    if any(c not in ("diodo", "zener") for _r, c, _e in disp):
+        raise _Invalido(f"{donde}: la comprobación con el motor solo existe para diodos y Zener")
+    txt = o["circuito"]
+    if not isinstance(txt, str) or not txt.strip():
+        raise _Invalido(f"{donde}: circuito debe ser una red SPICE (la primera línea es el título)")
+    mod_crudos = o.get("modelos") or {}
+    if not isinstance(mod_crudos, dict) or set(mod_crudos) - {r for r, *_ in disp}:
+        raise _Invalido(f"{donde}: modelos de dispositivos que no están en la lista")
+    try:
+        circuito, inf = parse_spice(txt)
+        if inf.ignoradas:
+            raise _Invalido(f"{donde}: el lector SPICE ignora líneas de la red: {inf.ignoradas}")
+        modelos = {}
+        for ref, clase, _e in disp:
+            m = dict(mod_crudos.get(ref) or {})
+            kind = m.pop("kind", "ZENER" if clase == "zener" else "VGAMMA")
+            kw = {k: Fraction(str(v)) for k, v in m.items() if k in ("vgamma", "rs", "vz")}
+            if set(m) - {"vgamma", "rs", "vz"}:
+                raise _Invalido(f"{donde}: modelo de {ref}: campos desconocidos")
+            modelos[ref] = ModeloDiodo(ref, kind, **kw)
+        sol = solve_piecewise(circuito, modelos, exhaustivo=True)
+    except (EntradaInvalida, ModeloInconsistente, ValueError, ZeroDivisionError) as e:
+        if isinstance(e, _Invalido):
+            raise
+        raise _Invalido(f"{donde}: el motor no resuelve la red ({e})") from None
+    nombre = {"ON": "on", "OFF": "off", "BRK": "ruptura"}
+    if sol.alternativas:
+        raise _Invalido(f"{donde}: la red admite más de un estado consistente; la clave no es única")
+    for ref, _c, estado in disp:
+        if nombre[sol.estados[ref]] != estado:
+            raise _Invalido(f"{donde}: la clave dice {ref} {estado} y el motor da "
+                            f"{nombre[sol.estados[ref]]}")
 
 
 # ---------------------------------------------------------------------------
@@ -652,4 +701,7 @@ def carga(tipo: str, o: dict, base: dict, env: dict, ej_id: str, donde: str):
     if tipo == "funcion-transferencia":
         from academic_core.domain.circuits.exercises import transferencia
         return transferencia.carga(o, base, donde)
+    if tipo in ("grafica-asintotica", "grafica", "trazado", "etiquetado-de-esquema"):
+        from academic_core.domain.circuits.exercises import graficas
+        return graficas.carga(tipo, o, base, donde)
     raise _Invalido(f"{donde}: tipo {tipo!r}")  # pragma: no cover

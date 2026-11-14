@@ -131,6 +131,29 @@ def lee_secciones(texto) -> dict:
     return out
 
 
+def lee_secciones_gen(texto, claves: dict) -> dict:
+    """«clave = cuerpo; clave = cuerpo» → ``{canónica: cuerpo}``. ``claves``:
+    canónica → alias admitidos. Rehúsa texto previo, claves repetidas y vacío."""
+    if not isinstance(texto, str) or not texto.strip():
+        raise RespuestaIlegible("respuesta vacía")
+    if len(texto) > 400:
+        raise RespuestaIlegible("respuesta demasiado larga")
+    de = {a.lower(): c for c, al in claves.items() for a in al}
+    alt = "|".join(sorted(map(re.escape, de), key=len, reverse=True))
+    trozos = re.split(rf"(?i)(?<![A-Za-z])({alt})\s*[=:]", texto)
+    if trozos[0].strip(" ;\n"):
+        raise RespuestaIlegible("la respuesta debe empezar con «clave =»")
+    out: dict = {}
+    for clave, cuerpo in zip(trozos[1::2], trozos[2::2]):
+        k = de[clave.lower()]
+        if k in out:
+            raise RespuestaIlegible(f"«{k}» aparece dos veces")
+        out[k] = cuerpo.strip(" ;\n")
+    if not out:
+        raise RespuestaIlegible("no hay ninguna parte reconocible")
+    return out
+
+
 def _cerca(a: Raiz, e: Raiz, tol: Fraction) -> bool:
     dr, di = a[0] - e[0], a[1] - e[1]
     return dr * dr + di * di <= tol * tol * (e[0] * e[0] + e[1] * e[1])
