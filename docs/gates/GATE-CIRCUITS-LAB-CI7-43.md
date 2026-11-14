@@ -108,4 +108,11 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest tests/test_circuits_ci
 ```
 Resultado observado: 15 pasan, con `octave-cli` 8.4 instalado. Sin Octave, la prueba de Octave se salta (no se ha ejecutado así).
 
-Batería amplia (local, no CI): PENDIENTE.
+Batería amplia (local, no CI): todos los `tests/test_circuits_ci7_*.py` más los ficheros que importan `ui.plot`,
+`ui.nyquist`, `mat5`, `circulos_m` o la página de simulación (68 ficheros con `test_circuits_matriz_trazable.py`),
+con `-m "not slow and not perf and not external"`: **1205 pasan, 1 falla**, 3 deseleccionadas (379 s). El fallo era
+`test_circuits_ci7_ola30_exportar.py::test_menu_contextual_ofrece_todos_los_formatos`, que fija la lista exacta del
+menú de exportación y no contaba la entrada MAT nueva. Se actualizó esa prueba, y `.mat` entra en la de escribir cada
+formato: el fichero pasa de 15 a 16 pruebas, y las 16 pasan. Tras editar los documentos se repitieron la matriz
+trazable y las pruebas de la ola 43: 25 pasan. **No** se ejecutó la suite completa, ni `slow`/`perf`/`external`, ni
+la CI de GitHub.
