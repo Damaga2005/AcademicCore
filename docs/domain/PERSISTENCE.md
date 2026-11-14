@@ -46,6 +46,7 @@ explicit transaction.
 | 024 | `024_project_bloques.sql` | shared block library of a project (CI-4 §7.7) |
 | 025 | `025_project_componentes.sql` | user component library of a project (CI-4 §7.3) |
 | 026 | `026_simulation_links.sql` | simulation reports linked to an exercise, topic and concepts (Circuits CI-6 §8.11). The key is the link digest, which `simulacion_maestria.enlaces` recomputes on read; a row that does not match is refused |
+| 027 | `027_circuit_exercises_delivered.sql` | generated circuit exercises delivered to a student (Circuits CI-13 §15.3.6). The key is (student, exercise digest); the generator reads the digests to avoid repeating one |
 
 `tests/test_migration.py` checks the count, the order and that every file splits into
-statements; `tests/test_circuits_ci6_enlaces_bd.py` covers 026.
+statements; `tests/test_circuits_ci6_enlaces_bd.py` covers 026; `tests/test_circuits_ci13_servicio.py` covers 027.

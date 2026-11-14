@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 olas 5–7: gráficas, generador, servicio y maestría (CI-13 sigue abierta)
+
+- **Ola 5**: tipos `grafica-asintotica`, `grafica` (zona de acierto), `trazado` y `etiquetado-de-esquema`; `region-de-trabajo` contrasta la clave con el motor de diodos (`circuito` + `modelos`).
+- **Ola 6**: generador sembrado `exercises/templates/` con 6 plantillas (divisor cargado, RC, RLC, Bode, diodos, Routh), 5 niveles, trampas y segundo camino independiente que bloquea la entrega si discrepa.
+- **Ola 7**: `application/circuits_exercises.py` (corrección §15.4.5 en JSON, `siguiente` sin repetir, evidencia F9 para `MasteryService`) y migración 027 de ejercicios entregados.
+- **No hecho**: 10 plantillas, UI, pistas graduadas, adaptación a la maestría, exámenes reales, CI-14. 4 mutaciones del generador siguen vivas (ver gate).
+- `GATE-CIRCUITS-LAB-CI13-5-7.md`. Local, sin CI de GitHub.
+
 ## 2026-11-14 - Circuitos, CI-13 ola 4: método, verdadero/falso justificado y función de transferencia
 
 - **`seleccion-metodo`** (§15.4.2): se acepta cualquier método del conjunto válido que declara el ejercicio; la razón se elige de una lista cerrada y **no puntúa** (solo retroalimentación).
