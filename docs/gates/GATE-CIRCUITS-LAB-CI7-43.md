@@ -28,7 +28,7 @@ parcial: nada se ha visto en pantalla real y la CI de GitHub no corre.
   real y se dice. Si la curva pasa por −1, M_r no es finito.
 - Los círculos no entran en el margen de módulo de la ola 40, que sigue siendo de la trayectoria.
 
-### 1.2 Exportación MAT (`infrastructure/mat5.py`, `PlotWidget.a_mat`)
+### 1.2 Exportación MAT (`circuits/mat5.py`, `PlotWidget.a_mat`)
 
 - Escritor MAT de nivel 5 (MATLAB ≤ 7.2, Octave, `scipy`), sin compresión, *little endian* y sin dependencias (D11).
 - «Exportar MAT (MATLAB/Octave)…» en el menú contextual de **todas** las gráficas del núcleo, como CSV y pgfplots.

@@ -2,7 +2,7 @@
 """CI-7 ola 43 (§8.9.3, «Exportación … MAT opcional»).
 
 Oráculo: ``scipy.io.loadmat`` (otra implementación, solo en las pruebas, D11)
-lee lo que escribe ``infrastructure/mat5.py`` y lo que exporta la gráfica; los
+lee lo que escribe ``domain/circuits/circuits/mat5.py`` y lo que exporta la gráfica; los
 valores se comparan con ``float`` de los ``Decimal`` originales (MAT guarda IEEE
 doble: se dice que no son los datos exactos). Además se comprueba la cabecera a
 mano contra la especificación del formato (116 bytes de texto, versión 0x0100,
@@ -23,7 +23,7 @@ import pytest
 
 sio = pytest.importorskip("scipy.io")
 
-from academic_core.infrastructure import mat5
+from academic_core.domain.circuits.circuits import mat5
 
 
 def _lee(datos: bytes) -> dict:

@@ -1281,12 +1281,12 @@ class PlotWidget(QWidget):
 
     def a_mat(self) -> bytes:
         """CI-7 ola 43 (§8.9.3, «MAT opcional»): las series en un fichero MAT de
-        nivel 5 (``infrastructure/mat5.py``). Una matriz ``N × 2`` ``[x, y]`` por
+        nivel 5 (``domain/circuits/circuits/mat5.py``). Una matriz ``N × 2`` ``[x, y]`` por
         curva, con su nombre original en ``<variable>_nombre`` y su eje en
         ``<variable>_eje``; los rótulos de los ejes en ``eje_x``, ``eje_izq`` y
         ``eje_der``. En doble precisión IEEE: **no** son los datos exactos (eso es
         el CSV o el pgfplots)."""
-        from academic_core.infrastructure import mat5
+        from academic_core.domain.circuits.circuits import mat5
         usados = {"eje_x", "eje_izq", "eje_der"}
         ejes = self.ejes or Ejes()
 
