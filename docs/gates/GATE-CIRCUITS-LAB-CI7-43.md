@@ -116,3 +116,10 @@ menú de exportación y no contaba la entrada MAT nueva. Se actualizó esa prueb
 formato: el fichero pasa de 15 a 16 pruebas, y las 16 pasan. Tras editar los documentos se repitieron la matriz
 trazable y las pruebas de la ola 43: 25 pasan. **No** se ejecutó la suite completa, ni `slow`/`perf`/`external`, ni
 la CI de GitHub.
+
+**Corrección posterior (2026-11-14, olas 44–46).** La batería amplia de las olas 44–46 incluía
+`test_f15_app.py::test_f15_018_architecture_edges`, que la de esta ola no incluía, y falló: la interfaz no puede
+importar `infrastructure`. El escritor MAT se movió de `infrastructure/mat5.py` a `domain/circuits/circuits/mat5.py`,
+sin cambiar el código. Las pruebas de MAT y de exportación vuelven a pasar (`GATE-CIRCUITS-LAB-OPCIONALES-44-46.md`,
+§4).
+

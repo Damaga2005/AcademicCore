@@ -178,4 +178,29 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest tests/test_circuits_ci
 ```
 Resultado observado: 75 pasan, con `kicad-cli` 7.0.11 instalado.
 
-Batería amplia (local, no CI): PENDIENTE.
+Batería amplia (local, no CI). Se tomaron todos los `tests/test_circuits_ci7_*.py` y los ficheros que tocan el MOSFET,
+el motor no lineal, `sim_op`, SPICE, la sensibilidad, la pequeña señal, el editor, la página Transformar, CI-9, las
+calculadoras de dispositivos y la ventana principal: 281 ficheros, con `-m "not slow and not perf and not external"`.
+
+- **Primer intento**, en un solo proceso: se cayó al 60 % por un **fallo de segmentación de Qt**. Un hilo trabajador
+  del laboratorio virtual (`ServiceWorker`) estaba recogiendo basura durante
+  `test_e03_explainable_engineering.py::test_e03_g02_…`; la pila no pasa por nada de estas olas.
+- **Se repitió en 8 trozos**, cada uno en un proceso: **7474 pasan, 2 fallan**, 119 saltadas y 684 deseleccionadas. El
+  trozo 3 acabó con todas sus pruebas en verde, pero el proceso salió con el código 139 (fallo de segmentación al
+  cerrar, sin traza de Python). El trozo 8 se paró por el límite de tiempo y se repitió entero: 1908 pasan.
+- **Los dos fallos**:
+  - `test_f15_018_architecture_edges`: la interfaz no puede importar `infrastructure`, y el escritor MAT de la ola 43
+    estaba en `infrastructure/mat5.py`. Es un **defecto de la ola 43**: su batería no incluía esa prueba. Se movió a
+    `domain/circuits/circuits/mat5.py`, porque es puro (solo construye bytes).
+  - `test_el_documento_generado_esta_al_dia`: había que regenerar `CIRCUITS_MATRIX.md`
+    (`python tests/circuits_matriz_logica.py --write`).
+  - Tras corregirlos, esas dos pruebas más las de MAT y exportación dan 34 pasan.
+- **Antes de los trozos**, una pasada por 23 ficheros sospechosos encontró dos fallos más, también corregidos:
+  - `test_f8m_analysis::test_m045_security_ast_scan`: el escaneo de seguridad prohíbe `getattr` en `mna/`, y la
+    sensibilidad lo usaba; ahora es `p.model == "EKV"`;
+  - la prueba de inversión débil profunda: otras pruebas de la misma sesión cambian `mpmath.mp.dps` global, y el
+    oráculo bajaba de precisión. Ahora la precisión se fija por prueba (`mpmath.workdps(60)`), también en los
+    ficheros de la ola 43.
+
+**No** se ejecutó la suite completa, ni `slow`/`perf`/`external`, ni la CI de GitHub. No se ha investigado el fallo de
+segmentación de Qt: aparece en pruebas de otras partes, pero no se ha demostrado que exista también sin estos cambios.
