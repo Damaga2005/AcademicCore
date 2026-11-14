@@ -138,6 +138,9 @@ class EngineeringPanel(QWidget):
         self.btn_mason = QPushButton("Regla de Mason…")
         self.btn_mason.setToolTip("Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del "
                                   "grafo de flujo de señal del circuito (CI-CT-15)")
+        self.btn_ejercicios = QPushButton("Ejercicios…")
+        self.btn_ejercicios.setToolTip("Generar, importar y corregir ejercicios de circuitos, "
+                                       "con pistas graduadas (§15)")
         self.btn_smith = QPushButton("Carta de Smith…")
         self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
                                   "rejilla y el círculo de ROE (§17.5)")
@@ -253,7 +256,7 @@ class EngineeringPanel(QWidget):
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
-                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith,
+                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith, self.btn_ejercicios,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_sparams, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_trazador, self.btn_heterounion,
@@ -469,6 +472,7 @@ class EngineeringPanel(QWidget):
         self.btn_gum.clicked.connect(self._incertidumbre_gum)
         self.btn_iv.clicked.connect(self._curva_i_v)
         self.btn_smith.clicked.connect(self._carta_smith)
+        self.btn_ejercicios.clicked.connect(self._ejercicios)
         self.btn_mason.clicked.connect(self._mason)
         self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
@@ -2292,6 +2296,11 @@ class EngineeringPanel(QWidget):
             show_ui_error(self, ValueError(vista.motivo or vista.estado), "Mason")
             return
         MasonDialog(self, vista).exec()
+
+    def _ejercicios(self) -> None:
+        """Ejercicios de circuitos: generar, importar, corregir y pistas (CI-13)."""
+        from academic_core.ui.circuits_ejercicios import abre_dialogo
+        abre_dialogo(self, self.app)
 
     def _carta_smith(self) -> None:
         """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""

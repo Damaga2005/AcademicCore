@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: MIT
+"""CI-13 ola 12: ventana de ejercicios de circuitos (§15.5, §15.3, §15.4).
+
+Solo widgets: genera, importa, corrige y da pistas **a través de**
+``CircuitExercisesService``; no calcula nada ni decide ninguna nota. Modo estudio
+(con pistas) y modo examen (sin pistas, y la corrección tampoco las da). El alumno
+es ``alumno`` (la aplicación es de una sola persona).
+
+No hace: abrir el esquema del ejercicio en el editor ni cargar el contraejemplo
+en el lienzo (§15.4.3.4, §15.5).
+"""
+
+from __future__ import annotations
+
+import json
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
+    QTextEdit, QVBoxLayout, QWidget,
+)
+
+from academic_core.errors import AcademicCoreError
+
+ALUMNO = "alumno"
+AYUDA_TIPO = {
+    "numerico": "valor con unidad, p. ej. 3.2 V",
+    "expresion": "fórmula, p. ej. 1/(1+s*R*C)",
+    "incertidumbre": "x ± U unidad, k = n",
+    "valores-normalizados": "R1 = 4.7k; R2 = 10k",
+    "region-de-trabajo": "D1: on; Q1: activa",
+    "circuito": "netlist SPICE o esquema circuits/1",
+    "seleccion-metodo": "método; razón: id",
+    "verdadero-falso-justificado": "verdadero; razón: id",
+    "funcion-transferencia": "polos = -1k; ceros = ninguno; K = 2",
+    "grafica-asintotica": "quiebros = 1k, 100k; pendientes = 0, -20, -40",
+    "grafica": "f = 1k; y = -3 dB  (o un complejo 0.5+j0.2)",
+    "trazado": "0:0; 1ms:3.2V; 5ms:5V",
+    "etiquetado-de-esquema": "R2",
+}
+
+
+class EjerciciosPanel(QWidget):
+    def __init__(self, servicio, parent=None):
+        super().__init__(parent)
+        self.svc = servicio
+        self.crudo: dict | None = None
+        self.campos: dict = {}
+        self.ultima: dict | None = None
+        root = QVBoxLayout(self)
+
+        fila = QHBoxLayout()
+        self.plantilla = QComboBox()
+        self._plantillas = self.svc.plantillas()
+        for p in self._plantillas:
+            self.plantilla.addItem(p["id"], p)
+        self.nivel = QComboBox()
+        for n in range(1, 6):
+            self.nivel.addItem(f"Nivel {n}", n)
+        self.modo = QComboBox()
+        self.modo.addItem("Estudio", "estudio")
+        self.modo.addItem("Examen", "examen")
+        for w in (QLabel("Plantilla"), self.plantilla, self.nivel, self.modo):
+            fila.addWidget(w)
+        root.addLayout(fila)
+
+        self.trampas_fila = QHBoxLayout()
+        self.trampas: dict = {}
+        root.addLayout(self.trampas_fila)
+        self.plantilla.currentIndexChanged.connect(self._pinta_trampas)
+        self._pinta_trampas()
+
+        botones = QHBoxLayout()
+        self.btn_siguiente = QPushButton("Generar ejercicio")
+        self.btn_adaptado = QPushButton("Siguiente según mis fallos")
+        self.btn_importar = QPushButton("Importar JSON…")
+        for b in (self.btn_siguiente, self.btn_adaptado, self.btn_importar):
+            botones.addWidget(b)
+        root.addLayout(botones)
+
+        self.enunciado = QTextEdit()
+        self.enunciado.setReadOnly(True)
+        self.enunciado.setPlaceholderText("Genera o importa un ejercicio.")
+        root.addWidget(self.enunciado)
+        self.formulario = QFormLayout()
+        root.addLayout(self.formulario)
+
+        acciones = QHBoxLayout()
+        self.btn_corregir = QPushButton("Corregir")
+        self.btn_corregir.setProperty("class", "primary")
+        self.objetivo_pista = QComboBox()
+        self.btn_pista = [QPushButton(t) for t in ("Pista: método", "Pista: valor", "Pista: solución")]
+        acciones.addWidget(self.btn_corregir)
+        acciones.addWidget(self.objetivo_pista)
+        for b in self.btn_pista:
+            acciones.addWidget(b)
+        root.addLayout(acciones)
+        self.resultado = QTextEdit()
+        self.resultado.setReadOnly(True)
+        root.addWidget(self.resultado)
+        self.estado = QLabel("")
+        self.estado.setWordWrap(True)
+        root.addWidget(self.estado)
+
+        self.btn_siguiente.clicked.connect(self.siguiente)
+        self.btn_adaptado.clicked.connect(self.siguiente_adaptado)
+        self.btn_importar.clicked.connect(self.importar_fichero)
+        self.btn_corregir.clicked.connect(self.corregir)
+        for k, b in enumerate(self.btn_pista, start=1):
+            b.clicked.connect(lambda _c=False, n=k: self.pista(n))
+        self.modo.currentIndexChanged.connect(self._modo)
+        self._modo()
+        self._habilita()
+
+    # -- estado ------------------------------------------------------------------
+    def _modo(self) -> None:
+        examen = self.modo.currentData() == "examen"
+        for b in self.btn_pista:
+            b.setEnabled(not examen and self.crudo is not None)
+            b.setToolTip("En modo examen no hay pistas" if examen else "")
+
+    def _habilita(self) -> None:
+        hay = self.crudo is not None
+        self.btn_corregir.setEnabled(hay)
+        self.objetivo_pista.setEnabled(hay)
+        self._modo()
+
+    def _pinta_trampas(self) -> None:
+        while self.trampas_fila.count():
+            w = self.trampas_fila.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        self.trampas = {}
+        p = self.plantilla.currentData() or {"trampas": []}
+        for t in p["trampas"]:
+            c = QCheckBox(f"Trampa: {t}")
+            self.trampas[t] = c
+            self.trampas_fila.addWidget(c)
+
+    def _error(self, e: Exception) -> None:
+        self.estado.setText(f"Error: {e}")
+
+    # -- acciones ----------------------------------------------------------------
+    def siguiente(self) -> None:
+        try:
+            r = self.svc.siguiente(ALUMNO, self.plantilla.currentData()["id"],
+                                   self.nivel.currentData(),
+                                   tuple(t for t, c in self.trampas.items() if c.isChecked()))
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.estado.setText("Ejercicio nuevo (no repite los que ya recibiste).")
+        self.carga(r["ejercicio"])
+
+    def siguiente_adaptado(self) -> None:
+        try:
+            r = self.svc.siguiente_adaptado(ALUMNO)
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.estado.setText(f"Elegido según tus fallos: {r['motivo']}")
+        self.carga(r["ejercicio"])
+
+    def importar_fichero(self) -> None:
+        ruta, _ = QFileDialog.getOpenFileName(self, "Importar ejercicios", "", "JSON (*.json)")
+        if not ruta:
+            return
+        try:
+            with open(ruta, encoding="utf-8") as f:
+                self.importar_texto(f.read())
+        except OSError as e:
+            self.estado.setText(f"No se pudo leer el fichero: {e}")
+
+    def importar_texto(self, texto: str) -> None:
+        try:
+            r = self.svc.importa(texto)
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.estado.setText(f"Importados {len(r)} ejercicio(s); se muestra el primero.")
+        self.carga(r[0]["ejercicio"])
+
+    def carga(self, crudo: dict) -> None:
+        try:
+            d = self.svc.descripcion(crudo)
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.crudo, self.ultima = crudo, None
+        datos = "\n".join(f"  {k} = {v}" for k, v in d["datos"].items())
+        self.enunciado.setPlainText(f"{d['enunciado']}\n\nDatos:\n{datos}" if datos else d["enunciado"])
+        while self.formulario.rowCount():
+            self.formulario.removeRow(0)
+        self.campos = {}
+        self.objetivo_pista.clear()
+        for o in d["objetivos"]:
+            e = QLineEdit()
+            e.setPlaceholderText(AYUDA_TIPO.get(o["tipo"], ""))
+            e.setAccessibleName(f"Respuesta {o['id']}")
+            etiqueta = f"{o['id']} ({o['puntos']} pt)" + (f" — {o['magnitud']}" if o["magnitud"] else "")
+            self.formulario.addRow(etiqueta, e)
+            self.campos[o["id"]] = e
+            self.objetivo_pista.addItem(o["id"], o["id"])
+        self.resultado.clear()
+        self._habilita()
+
+    def respuestas(self) -> dict:
+        return {k: e.text() for k, e in self.campos.items() if e.text().strip()}
+
+    def corregir(self) -> None:
+        if self.crudo is None:
+            return
+        try:
+            r = self.svc.corrige_auto(ALUMNO, self.crudo, self.respuestas(), self.modo.currentData())
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.ultima = r
+        lineas = [f"Veredicto: {r['veredicto']} — {r['puntos']} / {r['total']} puntos"]
+        for p in r["por_paso"]:
+            lineas.append(f"• {p['id']}: {p['estado']} ({p['puntos']}/{p['maximo']})"
+                          + (f" — {'; '.join(p['notas'])}" if p["notas"] else ""))
+        if r["errores_tipicos"]:
+            lineas += ["", "Errores típicos:"] + [f"• {m}" for m in r["errores_tipicos"]]
+        if r["pistas"]:
+            lineas += ["", "Pistas:"] + [f"• {m}" for m in r["pistas"]]
+        if r["pendiente_revision"]:
+            lineas.append("Pendiente de revisión (no se pudo decidir): " + ", ".join(r["pendiente_revision"]))
+        lineas.append(f"\n{'Intento guardado.' if r['registrado'] else 'Intento no guardado (ejercicio no entregado por el generador).'}")
+        self.resultado.setPlainText("\n".join(lineas))
+
+    def pista(self, nivel: int) -> None:
+        if self.crudo is None:
+            return
+        try:
+            t = self.svc.pista(self.crudo, self.objetivo_pista.currentData(), nivel,
+                               self.modo.currentData())
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.resultado.setPlainText(f"Pista {nivel}:\n{t}")
+
+
+def abre_dialogo(parent, app) -> None:
+    from academic_core.ui.dialogs import DialogFrame
+
+    class _D(DialogFrame):
+        def __init__(self):
+            super().__init__(parent, "Ejercicios de circuitos",
+                             context="Genera, importa y corrige ejercicios; la nota es siempre "
+                                     "determinista (§15.4).",
+                             primary="Cerrar", secondary=None, min_width=820)
+            self.panel = EjerciciosPanel(app.circuit_exercises)
+            self.body.addWidget(self.panel)
+
+    _D().exec()

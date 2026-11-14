@@ -115,7 +115,8 @@ class CircuitExercisesService:
         except IM.ImportacionInvalida as e:
             raise ValidationError(str(e)) from None
         return [{"id": e.id, "digest": e.digest, "objetivos": [o.id for o in e.objetivos],
-                 "puntos": _dec(e.puntos)} for e in imp.ejercicios]
+                 "puntos": _dec(e.puntos), "ejercicio": c}
+                for e, c in zip(imp.ejercicios, imp.crudos)]
 
     # -- generación ----------------------------------------------------------
     def plantillas(self) -> list:
@@ -174,6 +175,30 @@ class CircuitExercisesService:
                                    entrega["nivel"], c.veredicto, str(c.puntos), str(c.total),
                                    errores, fallados)
         return correccion_a_dict(c)
+
+    def corrige_auto(self, student_id: str, crudo: dict, respuestas: dict,
+                     modo: str = "estudio") -> dict:
+        """Corrige y, si el ejercicio se le entregó a ese alumno, guarda el intento; si es
+        importado o ajeno, solo corrige (``registrado`` lo dice)."""
+        ej = self.carga(crudo)
+        if self.repo is not None and self.repo.entrega(student_id, ej.digest) is not None:
+            r = self.corrige_entregado(student_id, crudo, respuestas, modo)
+            r["registrado"] = True
+        else:
+            r = self.corrige(crudo, respuestas, modo)
+            r["registrado"] = False
+        return r
+
+    def descripcion(self, crudo: dict) -> dict:
+        """Lo que la interfaz enseña: enunciado, datos y los objetivos con su tipo."""
+        ej = self.carga(crudo)
+        return {"id": ej.id, "enunciado": ej.enunciado,
+                "datos": {k: q.format() for k, q in ej.datos.items()},
+                "objetivos": [{"id": o.id, "tipo": getattr(o, "tipo", "numerico"),
+                               "magnitud": getattr(o, "magnitud", ""),
+                               "unidad": getattr(o, "unidad", ""), "puntos": _dec(o.puntos)}
+                              for o in ej.objetivos],
+                "digest": ej.digest}
 
     def recomienda(self, student_id: str) -> dict:
         if self.repo is None:
