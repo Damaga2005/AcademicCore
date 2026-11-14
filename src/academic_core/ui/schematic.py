@@ -151,6 +151,15 @@ def block_labels(comp, pos) -> list[tuple[str, tuple[float, float], str, str]]:
     return out
 
 
+def _caja_texto(fm, at: QPointF, texto: str) -> QRectF:
+    """La caja del texto con base en ``at`` según las métricas de la fuente."""
+    return QRectF(at.x(), at.y() - fm.ascent(), fm.horizontalAdvance(texto), fm.ascent() + fm.descent())
+
+
+def _tupla(r: QRectF) -> tuple:
+    return (r.left(), r.top(), r.right(), r.bottom())
+
+
 def etiqueta_valor(comp) -> str:
     """The text under the symbol: the symbolic label if there is one (§6.6.5).
 
@@ -361,6 +370,7 @@ class SchematicView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.circuit = None
+        self.ultimas_etiquetas: dict = {}          # §6.9: ref -> (candidata, cajas, textos), último pintado
         self._layout_rev = 0                       # bumped on in-place layout moves (pin cache)
         self.tool = "select"                       # select | wire | ground | place:<type>
         self.layout: dict[str, tuple[int, int, int]] = {}
@@ -504,6 +514,101 @@ class SchematicView(QWidget):
         if a is not None and ref in a["fade_in"]:
             return _ease(a["p"])
         return 1.0
+
+    def _candidatas_etiqueta(self, centro: QPointF, vertical: bool, cuerpo: QRectF,
+                             ref: str, sub: str, fm: QFontMetricsF) -> list:
+        """§6.9: posiciones posibles de «referencia + valor»; la primera es la de siempre.
+
+        Cada candidata es ``[(punto_base, texto), …]``: una línea por texto, el
+        valor siempre debajo de la referencia o en su sitio de siempre.
+        """
+        u = self.u
+        lh = fm.height()
+        ancho = max(fm.horizontalAdvance(ref), fm.horizontalAdvance(sub) if sub else 0.0)
+        sep = 0.3 * u
+
+        def bloque(x: float, y_ref: float) -> list:
+            out = [(QPointF(x, y_ref), ref)]
+            if sub:
+                out.append((QPointF(x, y_ref + lh), sub))
+            return out
+
+        a, d = fm.ascent(), fm.descent()
+        derecha = cuerpo.right() + sep
+        izquierda = cuerpo.left() - sep - ancho
+        arriba = cuerpo.top() - sep - d - (lh if sub else 0.0)       # base de la referencia
+        abajo = cuerpo.bottom() + sep + a
+        medio = centro.y() - (lh if sub else 0.0) / 2 + (a - d) / 2
+        if vertical:
+            ref_at = centro + QPointF(u * 1.5, -u * 0.2)
+            siempre = [(ref_at, ref)] + ([(ref_at + QPointF(0, u * 0.8), sub)] if sub else [])
+            otras = [bloque(izquierda, ref_at.y()), bloque(derecha, medio - lh),
+                     bloque(derecha, medio + lh), bloque(centro.x() - ancho / 2, arriba),
+                     bloque(centro.x() - ancho / 2, abajo)]
+        else:
+            ref_at = centro + QPointF(-u * 0.6, -u * 1.0)
+            siempre = [(ref_at, ref)] + ([(ref_at + QPointF(0, u * 2.4), sub)] if sub else [])
+            otras = [bloque(ref_at.x(), arriba), bloque(ref_at.x(), abajo),
+                     bloque(derecha, medio), bloque(izquierda, medio)]
+        return [siempre, *otras]
+
+    def _pinta_etiquetas(self, p: QPainter, pendientes: list, fuente: QFont, dim: QColor,
+                         papel: QColor, cajas_redes: list) -> None:
+        """§6.9 (ola 53): coloca «referencia + valor» sin solapar y lo pinta con halo de papel.
+
+        Obstáculos: el cuerpo de cada pieza (sus pines y su centro, con 0,4 de
+        margen, como el índice de selección) y los nombres de red ya pintados.
+        Lo demás (cables, tensiones de pin, capas L4–L10) no se evita: el halo
+        deja la etiqueta legible encima de un cable.
+        """
+        from academic_core.ui.canvas.etiquetas import Peticion, coloca
+        self.ultimas_etiquetas = {}
+        if not pendientes:
+            return
+        fm = QFontMetricsF(fuente)
+        u = self.u
+        cuerpos: dict = {}
+        for c in self.circuit.components:
+            r = c.ref.upper()
+            if r not in self.layout:
+                continue
+            x, y, _rot = self.layout[r]
+            pts = [(x, y), *S.pin_positions(c, self.layout[r]).values()]
+            b = Bounds.of(pts, pad=0.4)
+            a0, a1 = self.to_px(b.x0, b.y0), self.to_px(b.x1, b.y1)
+            cuerpos[r] = QRectF(a0, a1).normalized()
+        obst = [(q.left(), q.top(), q.right(), q.bottom()) for q in cuerpos.values()]
+        obst += [(q.left(), q.top(), q.right(), q.bottom()) for q in cajas_redes]
+        peticiones, lineas = [], {}
+        for ref, centro, vertical, sub, _col, _part in pendientes:
+            cands = self._candidatas_etiqueta(centro, vertical, cuerpos[ref], ref, sub, fm)
+            lineas[ref] = cands
+            peticiones.append(Peticion(ref, tuple(
+                tuple(_tupla(_caja_texto(fm, at, t)) for at, t in g) for g in cands)))
+        marco = (0.0, 0.0, float(self.width()), float(self.height()))
+        # el mismo dibujo (pasar el ratón, animaciones) no vuelve a colocar nada
+        clave = (tuple(peticiones), tuple(obst), marco)
+        cache = getattr(self, "_cache_etiquetas", None)
+        if cache is not None and cache[0] == clave:
+            elegida = cache[1]
+        else:
+            elegida = coloca(peticiones, obst, marco)
+            self._cache_etiquetas = (clave, elegida)
+        trazo = QPen(papel, max(2.0, 0.15 * u), Qt.PenStyle.SolidLine,
+                     Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        for ref, _centro, _vertical, sub, col, part in pendientes:
+            k = elegida[ref]
+            grupo = lineas[ref][k]
+            p.setOpacity(part)
+            for n, (at, texto) in enumerate(grupo):
+                camino = QPainterPath()
+                camino.addText(at, fuente, texto)
+                p.strokePath(camino, trazo)                  # el halo: papel alrededor
+                p.setPen(col if n == 0 else dim)
+                p.drawText(at, texto)                        # texto de verdad (SVG, PDF)
+            self.ultimas_etiquetas[ref] = (k, [_caja_texto(fm, at, t) for at, t in grupo],
+                                           [t for _at, t in grupo])
+        p.setOpacity(1.0)
 
     def _halo(self, ref: str) -> float:
         a = self._anim
@@ -1077,6 +1182,7 @@ class SchematicView(QWidget):
         hover_net = self._net_hover()
         label_font = QFont(p.font())
         label_font.setPointSizeF(max(8.0, 9.0 * self.viewport.zoom))
+        cajas_redes: list = []           # §6.9: los nombres de red son obstáculos fijos
         # culling: only paint what the viewport can show (§7.12)
         vis = self.viewport.visible_grid_box(self.width(), self.height()).padded(2.0)
         visible = self._visible_refs(vis)
@@ -1196,6 +1302,7 @@ class SchematicView(QWidget):
             # etiquetas de red: el nombre de cada red con nombre, sobre su cable (§7.2, ola 13)
             if self.layers["redes"] and detalle:
                 p.setFont(label_font)
+                fm_red = QFontMetricsF(label_font)
                 for net, gp, caja, base in self._geometria_redes():
                     if net == S.GROUND or S.is_auto_net(net) or base:
                         continue
@@ -1206,8 +1313,9 @@ class SchematicView(QWidget):
                         continue
                     u, v = seg[(len(seg) - 1) // 2], seg[(len(seg) - 1) // 2 + 1]
                     p.setPen(dim)
-                    p.drawText(QPointF((u.x() + v.x()) / 2.0 + 4.0,
-                                       (u.y() + v.y()) / 2.0 - 4.0), net)
+                    at_red = QPointF((u.x() + v.x()) / 2.0 + 4.0, (u.y() + v.y()) / 2.0 - 4.0)
+                    p.drawText(at_red, net)
+                    cajas_redes.append(_caja_texto(fm_red, at_red, net))
         # components
         if self.layers["esquema"]:
             # §7.12: a escala de vista general y sin animación, la pieza que no está
@@ -1223,6 +1331,7 @@ class SchematicView(QWidget):
             # especial, así que el orden de pintado no cambia
             fisico = rapido and dpr != 1.0
             deshecha = False
+            pendientes: list = []
             for c, ref, es_bloque, tipo_pol, mir in self._piezas_vista():
                 if visible is not None and ref not in visible:
                     continue
@@ -1311,18 +1420,13 @@ class SchematicView(QWidget):
                     continue
                 pp = S.pin_positions(c, self.layout[ref]).values()
                 vertical = (max(v[1] for v in pp) - min(v[1] for v in pp)) > (max(v[0] for v in pp) - min(v[0] for v in pp))
-                centre = self.to_px(x, y)
-                ref_at = centre + (QPointF(self.u * 1.5, -self.u * 0.2) if vertical else QPointF(-self.u * 0.6, -self.u * 1.0))
-                sub_at = ref_at + (QPointF(0, self.u * 0.8) if vertical else QPointF(0, self.u * 2.4))
-                p.setPen(col)
-                p.drawText(ref_at, ref)
-                sub = etiqueta_valor(c)
-                if sub and self.layers["valores"]:
-                    p.setPen(dim)
-                    p.drawText(sub_at, sub)
+                sub = etiqueta_valor(c) if self.layers["valores"] else ""
+                # §6.9 (ola 53): se pintan después, colocadas sin solapar y con halo
+                pendientes.append((ref, self.to_px(x, y), vertical, sub, col, part))
                 p.setOpacity(1.0)
             if deshecha:
                 p.restore()
+            self._pinta_etiquetas(p, pendientes, label_font, dim, QColor(tk.card), cajas_redes)
         # ghosts: the parts this step removed, faint and dashed (never colour alone)
         if self.layers["fantasmas"]:
             for gh in self.ghosts:
@@ -2424,7 +2528,7 @@ class TransformPage(QWidget):
             self.pila.setCurrentWidget(self.bloques)
 
     def exportar_pasos(self, ruta: str | None = None) -> list:
-        """Ola 51: exporta los pasos a SVG (uno por paso), PDF o GIF, según la extensión.
+        """Olas 51 y 53: exporta los pasos a SVG (uno por paso), PDF, GIF o MP4, según la extensión.
 
         Usa las capas marcadas y la velocidad elegida (para la duración de cada
         fotograma del GIF). Sin ``ruta`` pregunta dónde guardar.
@@ -2436,7 +2540,7 @@ class TransformPage(QWidget):
             ruta, _ = QFileDialog.getSaveFileName(
                 self, "Exportar la serie de pasos", "pasos.pdf",
                 "PDF, una página por paso (*.pdf);;SVG, un fichero por paso (*.svg);;"
-                "GIF animado (*.gif)")
+                "GIF animado (*.gif);;Vídeo MP4, necesita ffmpeg (*.mp4)")
             if not ruta:
                 return []
         from academic_core.ui.exporta_pasos import exporta_pasos
@@ -2445,7 +2549,7 @@ class TransformPage(QWidget):
                 self.pasos, ruta,
                 capas={k: cb.isChecked() for k, cb in self.layers.items()},
                 velocidad=float(self.speed.currentData() or 1.0))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             from academic_core.ui.errors import show_ui_error
             show_ui_error(self, exc, "Exportar pasos")
             self.ultima_exportacion = []

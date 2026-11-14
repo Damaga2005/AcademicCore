@@ -1312,9 +1312,12 @@ class PlotWidget(QWidget):
         from PySide6.QtCore import QMimeData
         from PySide6.QtWidgets import QApplication
         datos = QMimeData()
-        datos.setImageData(self.grab().toImage())
+        imagen = self.grab().toImage()
+        datos.setImageData(imagen)
         datos.setText(self.a_csv())
-        QApplication.clipboard().setMimeData(datos)
+        portapapeles = QApplication.clipboard()
+        portapapeles.setMimeData(datos)
+        _al_salir_portapapeles(portapapeles, datos, imagen)
 
     #: extensión → (método, binario)
     FORMATOS = {".csv": ("a_csv", False), ".png": ("a_png", True),
@@ -1516,3 +1519,40 @@ class TablaDatos(QTableView):
     def item(self, fila: int, columna: int):
         texto = self.modelo.texto(fila, columna)
         return None if texto is None else QTableWidgetItem(texto)
+
+
+_PENDIENTE_AL_SALIR: dict = {}
+
+
+def _al_salir_portapapeles(portapapeles, datos, imagen) -> None:
+    """Ola 53: que cerrar la aplicación después de copiar no la rompa.
+
+    Un ``QMimeData`` creado desde Python que sigue en el portapapeles se
+    destruye al cerrar Qt, cuando Python ya está desmontado: violación de
+    segmento al salir (reproducido con PySide6 6.12 en ``offscreen`` y
+    ``minimal``; en X11, Windows y macOS no se ha probado). Al salir del bucle
+    (``aboutToQuit``), si el portapapeles aún tiene lo que se copió aquí, se
+    vuelve a poner **solo la imagen** con ``setImage``, que crea el dato del
+    lado de Qt. Se pierde el texto CSV de esa copia; la imagen queda.
+    """
+    import shiboken6
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    if app is None:
+        return
+    _PENDIENTE_AL_SALIR["datos"] = shiboken6.getCppPointer(datos)[0]
+    _PENDIENTE_AL_SALIR["imagen"] = imagen
+    if not _PENDIENTE_AL_SALIR.get("conectado"):
+        _PENDIENTE_AL_SALIR["conectado"] = True
+        app.aboutToQuit.connect(lambda: _repone_al_salir(portapapeles))
+
+
+def _repone_al_salir(portapapeles) -> None:
+    import shiboken6
+    actual = portapapeles.mimeData()
+    puntero = _PENDIENTE_AL_SALIR.pop("datos", None)
+    imagen = _PENDIENTE_AL_SALIR.pop("imagen", None)
+    if actual is None or puntero is None or imagen is None:
+        return
+    if shiboken6.getCppPointer(actual)[0] == puntero:
+        portapapeles.setImage(imagen)

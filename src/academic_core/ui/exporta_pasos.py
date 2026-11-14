@@ -3,8 +3,9 @@
 
 §6.12 pide la exportación **«serie de pasos»** (un SVG por paso, o un PDF
 multipágina con la lista de ecuaciones) y, como opcional, el **GIF/MP4 de la
-animación**. Aquí se hacen los tres primeros; el MP4 no (necesita un
-codificador externo como ``ffmpeg``, que no es dependencia del proyecto).
+animación**. Se hacen los cuatro. El MP4 necesita el programa ``ffmpeg`` en el
+``PATH`` (no es dependencia del proyecto): si no está, la exportación falla con
+un mensaje claro y no escribe nada.
 
 Cada fotograma se dibuja con el **mismo** lienzo que la vista paso a paso: un
 ``TransformPage`` oculto, con las capas y la velocidad de la página del
@@ -20,14 +21,24 @@ activo: un fotograma es el **estado** del paso, sin el fundido intermedio.
 - **GIF**: un fotograma por paso; cada uno dura lo que dura ese paso en la
   reproducción automática (``duracion_ms`` dividido por la velocidad),
   redondeado a centésimas, que es lo que admite el formato.
+- **MP4** (ola 53): H.264, ``yuv420p`` (lo que reproducen los navegadores y los
+  móviles), a ``FPS_MP4`` fotogramas por segundo; cada paso se repite los
+  fotogramas que cubren su duración (mínimo uno), así que la duración queda
+  redondeada a ``1000/FPS_MP4`` ms. ``sin_perdida=True`` usa ``libx264rgb`` con
+  ``-qp 0`` (sin pérdida, RGB): sirve para comprobar los píxeles, pero muchos
+  reproductores no lo abren.
 """
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
-FORMATOS = (".svg", ".pdf", ".gif")
+FORMATOS = (".svg", ".pdf", ".gif", ".mp4")
 ANCHO, ALTO = 960, 600
+FPS_MP4 = 25
+DURACION_MINIMA_MS = 60
 
 
 def _pagina(pasos, capas: dict | None, ancho: int, alto: int):
@@ -73,23 +84,32 @@ def texto_del_paso(paso) -> list[str]:
 
 
 def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
-                  velocidad: float = 1.0, ancho: int = ANCHO, alto: int = ALTO) -> list[Path]:
+                  velocidad: float = 1.0, ancho: int = ANCHO, alto: int = ALTO,
+                  sin_perdida: bool = False) -> list[Path]:
     """Escribe la serie de pasos según la extensión de ``ruta``; devuelve los ficheros."""
     pasos = tuple(pasos or ())
     if not pasos:
         raise ValueError("no hay pasos que exportar: transforma primero")
     ext = Path(ruta).suffix.lower()
     if ext not in FORMATOS:
-        raise ValueError(f"formato {ext or '(sin extensión)'} no admitido: usa .svg, .pdf o .gif")
+        raise ValueError(f"formato {ext or '(sin extensión)'} no admitido: usa .svg, .pdf, .gif o .mp4")
     if velocidad <= 0:
         raise ValueError("la velocidad es positiva")
+    if ext == ".mp4":
+        if ancho % 2 or alto % 2:
+            raise ValueError("el MP4 (yuv420p) necesita ancho y alto pares")
+        if ffmpeg() is None:
+            raise RuntimeError("el MP4 necesita el programa ffmpeg, que no está instalado "
+                               "(o no está en el PATH); exporta en .gif o instala ffmpeg")
     page = _pagina(pasos, capas, ancho, alto)
     try:
         if ext == ".svg":
             return _svg(page, pasos, ruta, ancho, alto)
         if ext == ".pdf":
             return _pdf(page, pasos, ruta)
-        return _gif(page, pasos, ruta, velocidad, ancho, alto)
+        if ext == ".gif":
+            return _gif(page, pasos, ruta, velocidad, ancho, alto)
+        return _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida)
     finally:
         # borrado inmediato: ``deleteLater`` sin bucle de eventos no borra nada, y la
         # página quedaba suelta hasta el cierre de la aplicación, cuando Qt la
@@ -158,8 +178,7 @@ def _pdf(page, pasos, ruta) -> list[Path]:
     return [destino]
 
 
-def fotograma_rgb(lienzo, ancho: int, alto: int) -> list[tuple[int, int, int]]:
-    """El lienzo dibujado en una imagen opaca, como lista de píxeles ``(r, g, b)``."""
+def _imagen(lienzo, ancho: int, alto: int):
     from PySide6.QtCore import QPoint
     from PySide6.QtGui import QColor, QImage, QPainter
     img = QImage(ancho, alto, QImage.Format.Format_RGB32)
@@ -167,6 +186,28 @@ def fotograma_rgb(lienzo, ancho: int, alto: int) -> list[tuple[int, int, int]]:
     p = QPainter(img)
     lienzo.render(p, QPoint(0, 0))
     p.end()
+    return img
+
+
+def fotograma_bytes(lienzo, ancho: int, alto: int) -> bytes:
+    """El lienzo como ``rgb24`` crudo (3 bytes por píxel, filas sin relleno)."""
+    img = _imagen(lienzo, ancho, alto)       # viva mientras se copian sus bytes
+    datos = bytes(img.constBits())
+    paso = ancho * 4
+    salida = bytearray(ancho * alto * 3)
+    img_paso = len(datos) // alto
+    for y in range(alto):
+        fila = datos[y * img_paso:y * img_paso + paso]
+        o = y * ancho * 3
+        salida[o:o + 3 * ancho:3] = fila[2::4]
+        salida[o + 1:o + 3 * ancho:3] = fila[1::4]
+        salida[o + 2:o + 3 * ancho:3] = fila[0::4]
+    return bytes(salida)
+
+
+def fotograma_rgb(lienzo, ancho: int, alto: int) -> list[tuple[int, int, int]]:
+    """El lienzo dibujado en una imagen opaca, como lista de píxeles ``(r, g, b)``."""
+    img = _imagen(lienzo, ancho, alto)
     datos = bytes(img.constBits())
     paso = img.bytesPerLine()
     pix: list = []
@@ -183,10 +224,67 @@ def _gif(page, pasos, ruta, velocidad, ancho, alto) -> list[Path]:
         page.go(i)
         fotos.append(fotograma_rgb(page.canvas, ancho, alto))
     paleta, indices, _exacta = gif_anim.cuantiza(fotos)
-    duraciones = [max(60, int(p.duracion_ms / velocidad)) for p in pasos]
+    duraciones = duraciones_ms(pasos, velocidad)
     destino = Path(ruta)
     destino.write_bytes(gif_anim.codifica(ancho, alto, paleta, indices, duraciones))
     return [destino]
 
 
-__all__ = ["FORMATOS", "exporta_pasos", "nombres_svg", "texto_del_paso", "fotograma_rgb"]
+def duraciones_ms(pasos, velocidad: float) -> list[int]:
+    """Lo que dura cada paso en la reproducción automática (mínimo ``DURACION_MINIMA_MS``)."""
+    return [max(DURACION_MINIMA_MS, int(p.duracion_ms / velocidad)) for p in pasos]
+
+
+def repeticiones_mp4(duraciones: list[int], fps: int = FPS_MP4) -> list[int]:
+    """Fotogramas de vídeo por paso: los que cubren la duración, redondeando, y al menos uno."""
+    return [max(1, round(d * fps / 1000)) for d in duraciones]
+
+
+def ffmpeg() -> str | None:
+    return shutil.which("ffmpeg")
+
+
+def _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida) -> list[Path]:
+    destino = Path(ruta)
+    reps = repeticiones_mp4(duraciones_ms(pasos, velocidad))
+    codec = (["-c:v", "libx264rgb", "-qp", "0", "-pix_fmt", "rgb24"] if sin_perdida else
+             ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart"])
+    orden = [ffmpeg(), "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{ancho}x{alto}",
+             "-r", str(FPS_MP4), "-i", "pipe:0", "-an", *codec, str(destino)]
+    temporal = destino.with_name(destino.name + ".parcial.mp4")
+    orden[-1] = str(temporal)
+    proc = subprocess.Popen(orden, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    cortado = False
+    try:
+        try:
+            for i, n in enumerate(reps):
+                page.go(i)
+                foto = fotograma_bytes(page.canvas, ancho, alto)
+                for _ in range(n):
+                    proc.stdin.write(foto)
+            proc.stdin.close()
+        except BrokenPipeError:
+            cortado = True                    # ffmpeg terminó antes de leerlo todo
+            try:
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
+        error = proc.stderr.read().decode("utf-8", "replace")
+        codigo = proc.wait()
+        if cortado and codigo == 0:
+            codigo = -1                       # salió bien sin leer todos los fotogramas
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        temporal.unlink(missing_ok=True)
+        raise
+    if codigo != 0 or not temporal.exists() or temporal.stat().st_size == 0:
+        temporal.unlink(missing_ok=True)
+        raise OSError(f"ffmpeg no pudo escribir {destino} (código {codigo}): {error.strip()[:500]}")
+    temporal.replace(destino)
+    return [destino]
+
+
+__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "nombres_svg", "texto_del_paso",
+           "fotograma_rgb", "fotograma_bytes", "duraciones_ms", "repeticiones_mp4", "ffmpeg"]

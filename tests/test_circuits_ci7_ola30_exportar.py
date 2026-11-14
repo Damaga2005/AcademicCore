@@ -140,9 +140,15 @@ def test_formato_desconocido(grafica, tmp_path):
 
 def test_portapapeles(grafica, qapp):
     grafica.copiar_al_portapapeles()
-    datos = qapp.clipboard().mimeData()
-    assert datos.hasImage()
-    assert datos.text() == grafica.a_csv()
+    try:
+        datos = qapp.clipboard().mimeData()
+        assert datos.hasImage()
+        assert datos.text() == grafica.a_csv()
+    finally:
+        # ola 53: el dato con imagen que quedaba en el portapapeles de Qt se destruía
+        # al cerrar el intérprete, con Python ya desmontado: violación de segmento
+        # (salida 139) después del resumen de pytest. Se vacía al terminar.
+        qapp.clipboard().clear()
 
 
 def test_exportar_desde_el_menu_con_dialogo(grafica, tmp_path, monkeypatch):
