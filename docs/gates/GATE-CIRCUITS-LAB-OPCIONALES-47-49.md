@@ -255,6 +255,15 @@ Resultados observados:
   Ta = 27 °C, y la prueba usa 25 °C (1108,26 °C, recalculado a mano). Corregida, el fichero pasa entero.
 - **Ola 48:** 81 pasan con el corpus.
 - **Ola 49 y el orden de pines:** 48 pasan con el corpus.
+- **Batería amplia tras el arreglo de `Component`** (local, no CI): los 588 ficheros `tests/test_*.py` que nombran
+  `domain.circuits`, `ui.circuits`, `application.circuits` o `ui.schematic`, en 4 trozos en paralelo, con
+  `-m "not slow and not perf and not external"`:
+  - 4270 + 4790 + 4519 + 4418 = **17 997 pasan, 0 fallan**, 129 se saltan, 714 deseleccionadas;
+  - ningún fallo de segmentación de Qt esta vez;
+  - la batería arrancó antes de regenerar `CIRCUITS_MATRIX.md` por la anotación de la ola 49; la puerta de la
+    matriz se volvió a pasar después (con las pruebas de las olas 47–49: 163 pasan, 13 `external` saltadas sin corpus).
+- **No ejecutado**: la suite completa (los ~109 ficheros que no nombran circuitos), las marcas `slow`, `perf` y
+  `external` fuera de las de estas olas, y la CI de GitHub.
 
 Copia local del corpus:
 
