@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
+import re
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
@@ -41,6 +42,7 @@ class CalculoView:
     avisos: tuple = ()
     svg: str = ""                   # solo el diagrama de bandas
     motivo: str = ""
+    exactas: tuple = ()             # §5.2.4 (ola 53): (magnitud, «p/q») si el valor es racional
 
     @property
     def ok(self) -> bool:
@@ -197,6 +199,12 @@ def _si(x) -> bool:
     return str(x).strip().lower() in ("si", "sí", "s", "true", "1", "yes")
 
 
+def _exactas(pares) -> tuple:
+    """§5.2.4: la forma exacta (fracción) de los valores racionales no enteros."""
+    return tuple((k, f"{v.numerator}/{v.denominator}") for k, v in pares
+                 if isinstance(v, Fraction) and v.denominator != 1)
+
+
 def _de_resultado(titulo: str, r) -> CalculoView:
     """De un `Resultado` del contrato CI-0 a la vista."""
     valor = r.valor if isinstance(r.valor, dict) else {"valor": r.valor}
@@ -205,13 +213,49 @@ def _de_resultado(titulo: str, r) -> CalculoView:
     pasos = tuple(p.linea() for p in getattr(r.traza, "pasos", ()))
     return CalculoView("SOLVED", titulo, filas,
                        ((r.sello.metodo, r.sello.ok, r.sello.detalle),),
-                       pasos, r.validez, avisos)
+                       pasos, r.validez, avisos,
+                       exactas=_exactas((k, v) for k, v in valor.items() if k != "avisos"))
 
 
 def _de_dict(titulo: str, d: dict, quitar=("verificacion", "convencion")) -> CalculoView:
     filas = tuple((k, _txt(v)) for k, v in d.items() if k not in quitar)
     return CalculoView("SOLVED", titulo, filas, tuple(d.get("verificacion", ())),
-                       (), str(d.get("convencion", "")))
+                       (), str(d.get("convencion", "")),
+                       exactas=_exactas((k, v) for k, v in d.items() if k not in quitar))
+
+
+_NUMERO = re.compile(r"^\s*(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(\s+.*)?$")
+
+
+def presenta(texto: str, cifras: int | None = 3) -> str:
+    """§5.2.4 (ola 53): el texto de un valor con ``cifras`` significativas.
+
+    Solo toca un número suelto, con o sin unidad detrás (``12.345678 V``); el
+    resto (texto, listas, complejos) queda igual. Si redondea, lo marca con
+    ``≈``. ``cifras=None`` devuelve el texto tal cual (todas las cifras).
+    """
+    if cifras is None:
+        return texto
+    if int(cifras) != cifras or cifras < 1:
+        raise ValueError("cifras: entero positivo")
+    m = _NUMERO.match(str(texto))
+    if not m:
+        return texto
+    from decimal import ROUND_HALF_UP, localcontext
+    d = Decimal(m.group(1))
+    cola = m.group(2) or ""
+    if d == 0:
+        return texto
+    with localcontext() as ctx:
+        ctx.prec = int(cifras)
+        ctx.rounding = ROUND_HALF_UP
+        r = +d
+    if r == d:
+        return texto
+    r = r.normalize()
+    exp = r.adjusted()
+    num = format(r, "f") if -5 <= exp < 15 else format(r, "E").replace("E+", "E")
+    return f"≈{num}{cola}"
 
 
 def calcula(clave: str, campos: dict) -> CalculoView:
