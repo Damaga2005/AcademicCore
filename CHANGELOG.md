@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, olas 50–51: comparación lado a lado con flecha de correspondencia; serie de pasos y GIF
+
+- **Comparación lado a lado `M0 | Mx` (§6.8.2)** con pan/zoom sincronizados en los dos sentidos y la **flecha de correspondencia** opcional (casilla «Flechas»). La correspondencia se deduce recorriendo los pasos certificados (`circuits/correspondencia.py`), se contrasta con el grafo de §6.4 y falla cerrado si una pieza no tiene procedencia.
+- **Exportar la serie de pasos (§6.12)**: un SVG por paso, un PDF con una página por paso (con la regla y los datos del paso) o un **GIF animado** con codificador propio sin dependencias (`ui/exporta_pasos.py`, `ui/gif_anim.py`). El MP4 no se hace (necesita `ffmpeg`).
+- **Corregido (defecto previo)**: en los modos `laplace` y `laplace_simbolico` los pasos intermedios perdían las piezas aún no tratadas (en un RC, el paso 1 dibujaba solo `V1`). El estado final no cambia.
+- Visto y **sin corregir**: los valores calculados de los pasos se dibujan con unas 30 cifras.
+- Pruebas `tests/test_circuits_ci7_ola50_lado_a_lado.py` (101) y `test_circuits_ci7_ola51_exporta_pasos.py` (37); 22/22 y 27/27 mutaciones detectadas. `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`.
+
 ## 2026-11-14 - Circuitos, ola 49: importación de Falstad/CircuitJS y orden canónico de los pines
 
 - **Importar Falstad/CircuitJS (§18.2, D12), en parte**: formato de texto con cables, R, C, L, diodos, fuentes de corriente, fuentes y raíles continuos, tierras y etiquetas. Las reglas de terminales, polaridad y conexión salen de leer el código de CircuitJS (`8ac55f22`); **no** se ejecutó CircuitJS. Lo demás se rehúsa (transistores, interruptores, AO, lógica, ondas, saturación…). Botón «Importar Falstad…».

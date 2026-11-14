@@ -1128,6 +1128,13 @@ CI-12.2 (ítem del spec → implementación → supuestos → pruebas → **orá
 - **Orden de los pines**: `Component.__post_init__` (`domain/circuits/circuit.py`) guarda el orden de `COMPONENT_PINS`.
 - Pruebas: `tests/test_circuits_ci7_ola49_falstad.py` (43; 2 `external` con el corpus de CircuitJS) y `tests/test_circuits_orden_pines.py` (5); gate `GATE-CIRCUITS-LAB-OPCIONALES-47-49.md`.
 
+### 2.81t Comparación lado a lado, flecha de correspondencia, serie de pasos y GIF (olas 50–51, 2026-11-14)
+
+- **Lado a lado**: `ComparacionLado` y `LienzoSincronizado` en `ui/schematic.py` (botón «M0 | Mx» y casilla «Flechas» de la página Transformar); la correspondencia, en `circuits/correspondencia.py`.
+- **Exportar pasos**: `ui/exporta_pasos.py` (SVG por paso, PDF, GIF) y `ui/gif_anim.py` (codificador GIF89a); botón «Exportar pasos…».
+- **Corregido**: pasos intermedios completos en `laplace` (`laplace_circuito.circuito_en_s`) y `laplace_simbolico` (`dibujo.a_laplace_simbolico`).
+- Pruebas: `tests/test_circuits_ci7_ola50_lado_a_lado.py` (101) y `tests/test_circuits_ci7_ola51_exporta_pasos.py` (37); gate `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`.
+
 ### 2.82 El panel de hipótesis (CI-9, ola 1)
 
 - **El panel de hipótesis** (`ui/hipotesis.py` + `circuits/tramos.py`): el estado supuesto de cada diodo, el veredicto, el **contraejemplo numérico** y el botón «probar el otro estado». Lo que pedía el §4.6 y que no existía.

@@ -1045,9 +1045,25 @@ def a_laplace_simbolico(circuito: Circuit, condiciones: dict | None = None,
     nombre = f"{circuito.name}·s(simbolico)"
 
     sust: list[Sustitucion] = []
-    acumuladas: list = []
-    for ref, elems in grupos:
-        acumuladas = [*acumuladas, *elems]
+    _sin_cambio = ("R", "E", "G", "H", "F", "O", "T")
+
+    def _estado(hasta: int) -> Circuit:
+        # estado **completo** (§6.10): los grupos ya tratados (y los que no
+        # cambian en s) en su forma simbólica; los pendientes, como en el
+        # original. Antes del 2026-11-14 el paso solo traía lo acumulado.
+        hechos, crudos = [], []
+        for j, (r, els) in enumerate(grupos):
+            o = por_ref.get(r)
+            if j <= hasta or o is None or o.type.upper() in _sin_cambio:
+                hechos.extend(els)
+            else:
+                crudos.append(o)
+        c = G.circuito_de_dibujo(grafo, nombre, hechos)
+        for o in crudos:
+            c.add(o)
+        return c
+
+    for j_grupo, (ref, elems) in enumerate(grupos):
         oc = por_ref.get(ref)
         t = oc.type.upper() if oc is not None else ""
         if t in ("R", "E", "G", "H", "F", "O", "T"):
@@ -1075,7 +1091,7 @@ def a_laplace_simbolico(circuito: Circuit, condiciones: dict | None = None,
                           tuple(e.ref for e in elems))
         sust.append(sup)
         if _col is not None:
-            _col.paso(G.circuito_de_dibujo(grafo, nombre, acumuladas), sup)
+            _col.paso(_estado(j_grupo), sup)
 
     final = G.circuito_de_dibujo(grafo, nombre)
     return Transformacion(

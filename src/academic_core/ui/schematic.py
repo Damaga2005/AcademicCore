@@ -1926,6 +1926,199 @@ REPRODUCCION = (("Manual", "manual"), ("Automática", "auto"),
                 ("Tutor", "tutor"), ("Examen", "examen"))
 
 
+class LienzoSincronizado(SchematicView):
+    """Lienzo de solo lectura que avisa cuando cambian su zoom o su desplazamiento.
+
+    Ola 50 (§6.8.2): la comparación lado a lado sincroniza el pan/zoom de los
+    dos lienzos. El aviso sale de ``event``, después de que la clase base haya
+    atendido la rueda, el arrastre, el teclado o el cambio de tamaño, así que
+    no depende de que el lienzo llegue a pintarse.
+    """
+
+    vista_movida = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.read_only = True
+        self._ultima_vista = self.estado_vista()
+
+    def estado_vista(self) -> tuple[float, float, float]:
+        v = self.viewport
+        return (v.zoom, v.pan_x, v.pan_y)
+
+    def event(self, e) -> bool:  # noqa: D401 - Qt override
+        r = super().event(e)
+        ultima = self.__dict__.get("_ultima_vista")
+        if ultima is None:            # aún en el constructor: no hay vista que avisar
+            return r
+        est = self.estado_vista()
+        if est != ultima:
+            self._ultima_vista = est
+            self.vista_movida.emit()
+        return r
+
+    def pon_vista(self, zoom: float, pan_x: float, pan_y: float) -> None:
+        """Copia la vista de otro lienzo sin volver a avisar (no hay ping-pong)."""
+        self._auto_fit = False
+        self.viewport.zoom, self.viewport.pan_x, self.viewport.pan_y = zoom, pan_x, pan_y
+        self._ultima_vista = self.estado_vista()
+        self.update()
+
+
+class _CapaFlechas(QWidget):
+    """Capa transparente sobre la comparación: dibuja las flechas de correspondencia."""
+
+    def __init__(self, dueno: "ComparacionLado"):
+        super().__init__(dueno)
+        self._dueno = dueno
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+
+    def paintEvent(self, _e) -> None:  # noqa: N802 - Qt override
+        segs = self._dueno.segmentos()
+        if not segs:
+            return
+        from academic_core.ui.theme import current_tokens
+        tk = current_tokens()
+        accent = QColor(tk.accent)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        f = QFont(self.font())
+        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        p.setFont(f)
+        for a, b, fl in segs:
+            estilo = Qt.PenStyle.DashLine if fl.colectiva else Qt.PenStyle.SolidLine
+            p.setPen(QPen(accent, 1.6, estilo, Qt.PenCapStyle.RoundCap))
+            p.drawLine(QLineF(a, b))
+            ang = math.atan2(b.y() - a.y(), b.x() - a.x())
+            for d in (+0.45, -0.45):
+                p.drawLine(QLineF(b, QPointF(b.x() - 9 * math.cos(ang + d),
+                                             b.y() - 9 * math.sin(ang + d))))
+            if fl.regla and not fl.colectiva:
+                m = QPointF((a.x() + b.x()) / 2, (a.y() + b.y()) / 2 - 4)
+                p.drawText(m, fl.regla)
+        p.end()
+
+
+class ComparacionLado(QWidget):
+    """Comparación lado a lado ``M0 | Mx`` (§6.8.2), con pan/zoom sincronizados.
+
+    A la izquierda el original (primer paso), a la derecha el transformado
+    (último paso). No calcula nada: la correspondencia sale de
+    ``circuits.correspondencia`` sobre los pasos certificados. Lo que cambió se
+    resalta a la derecha y lo que desaparece sin sustituto, a la izquierda. La
+    **flecha de correspondencia** es opcional (``set_flechas``) y solo une lo
+    que cambió: lo intacto está en el mismo sitio de los dos lados. Si la
+    correspondencia no consta (``EntradaInvalida``), no se dibuja ninguna
+    flecha y ``aviso`` dice por qué.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.corr = None
+        self.aviso = ""
+        self.flechas_visibles = False
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(8)
+        self.izq = LienzoSincronizado()
+        self.der = LienzoSincronizado()
+        self.izq.setAccessibleName("Original (M0)")
+        self.der.setAccessibleName("Transformado (Mx)")
+        self.titulo_izq = QLabel("M0 original")
+        self.titulo_der = QLabel("Mx transformado")
+        for lienzo, titulo in ((self.izq, self.titulo_izq), (self.der, self.titulo_der)):
+            col = QVBoxLayout()
+            col.setSpacing(4)
+            titulo.setObjectName("CardStatus")
+            col.addWidget(titulo)
+            col.addWidget(lienzo, 1)
+            root.addLayout(col, 1)
+        self.capa = _CapaFlechas(self)
+        self.capa.raise_()
+        self.izq.vista_movida.connect(lambda: self._sigue(self.izq, self.der))
+        self.der.vista_movida.connect(lambda: self._sigue(self.der, self.izq))
+
+    # -- datos -------------------------------------------------------------------------------
+    def set_pasos(self, pasos, modo: str = "") -> None:
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        from academic_core.domain.circuits.circuits.correspondencia import correspondencia
+        pasos = tuple(pasos or ())
+        self.corr, self.aviso = None, ""
+        if not pasos:
+            self.izq.set_circuit(None)
+            self.der.set_circuit(None)
+            self.capa.update()
+            return
+        self.titulo_der.setText(f"Mx transformado{f' ({modo})' if modo else ''}")
+        self.izq.set_circuit(pasos[0].circuito)
+        self.der.set_circuit(pasos[-1].circuito)
+        try:
+            self.corr = correspondencia(pasos)
+        except EntradaInvalida as exc:
+            self.aviso = f"Sin flechas: {exc}"
+        if self.corr is not None:
+            self._coloca_nuevas()
+            originales = set(self.izq.layout)
+            self.der.set_highlight({f.destino: ("changed" if f.destino in originales
+                                                and not f.colectiva else "new")
+                                    for f in self.corr.cambios()}, [])
+            self.izq.set_highlight({r: "removed" for r in self.corr.sin_destino}, [])
+        else:
+            self.izq.set_highlight({}, [])
+            self.der.set_highlight({}, [])
+        self.der.pon_vista(*self.izq.estado_vista())
+        self.capa.update()
+
+    def _coloca_nuevas(self) -> None:
+        """Lo que crea una sustitución (no colectiva) va al sitio de su origen (§6.9)."""
+        vistos: dict = {}
+        for f in self.corr.cambios():
+            if f.colectiva or f.destino in self.izq.layout or f.origen not in self.izq.layout:
+                continue
+            if f.destino not in self.der.layout:
+                continue
+            k = vistos.setdefault(f.origen, 0)
+            vistos[f.origen] = k + 1
+            o = self.izq.layout[f.origen]
+            self.der.recolocar(f.destino, o[0] + 2 * k, o[1] + 2 * k)
+
+    def set_flechas(self, visibles: bool) -> None:
+        self.flechas_visibles = bool(visibles)
+        self.capa.update()
+
+    # -- geometría ---------------------------------------------------------------------------
+    def _centro(self, lienzo: SchematicView, ref: str) -> QPointF | None:
+        if lienzo.circuit is None or ref not in lienzo.layout:
+            return None
+        b = lienzo._body_bounds(ref)
+        pt = lienzo.to_px((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)
+        if not lienzo.rect().contains(pt.toPoint()):
+            return None          # fuera de la vista: no se apunta a la nada
+        return QPointF(lienzo.mapTo(self, pt.toPoint()))
+
+    def segmentos(self) -> list:
+        """``[(a, b, Flecha)]`` en coordenadas de este widget (vacío si no se ven)."""
+        if not self.flechas_visibles or self.corr is None:
+            return []
+        out = []
+        for f in self.corr.cambios():
+            a = self._centro(self.izq, f.origen)
+            b = self._centro(self.der, f.destino)
+            if a is not None and b is not None:
+                out.append((a, b, f))
+        return out
+
+    def _sigue(self, guia: LienzoSincronizado, otro: LienzoSincronizado) -> None:
+        otro.pon_vista(*guia.estado_vista())
+        self.capa.update()
+
+    def resizeEvent(self, e) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(e)
+        self.capa.setGeometry(self.rect())
+        self.capa.raise_()
+
+
 class TransformPage(QWidget):
     """El dibujo de un modo, recorrido paso a paso (§6.10).
 
@@ -1962,6 +2155,9 @@ class TransformPage(QWidget):
         self.pila = QStackedWidget()
         self.pila.addWidget(self.canvas)
         self.pila.addWidget(self.bloques)
+        # ola 50 (§6.8.2): comparación lado a lado M0 | Mx, tercera página de la pila
+        self.lado = ComparacionLado()
+        self.pila.addWidget(self.lado)
 
         right = QVBoxLayout()
         right.setSpacing(6)
@@ -2024,6 +2220,26 @@ class TransformPage(QWidget):
         self.btn_bloques.setAccessibleName("Vista de bloques")
         self.btn_bloques.setEnabled(False)
         ctrl.addWidget(self.btn_bloques)
+        self.btn_lado = QPushButton("M0 | Mx")
+        self.btn_lado.setCheckable(True)
+        self.btn_lado.setProperty("role", "section")
+        self.btn_lado.setAccessibleName("Comparación lado a lado")
+        self.btn_lado.setToolTip("Original y transformado lado a lado, con pan y zoom sincronizados")
+        self.btn_lado.setEnabled(False)
+        ctrl.addWidget(self.btn_lado)
+        self.chk_flecha = QCheckBox("Flechas")
+        self.chk_flecha.setAccessibleName("Flecha de correspondencia")
+        self.chk_flecha.setToolTip("Une cada pieza transformada con la del original de la que sale")
+        self.chk_flecha.setEnabled(False)
+        ctrl.addWidget(self.chk_flecha)
+        # ola 51 (§6.12): la serie de pasos a SVG/PDF/GIF
+        self.btn_exportar = QPushButton("Exportar pasos…")
+        self.btn_exportar.setProperty("role", "section")
+        self.btn_exportar.setAccessibleName("Exportar la serie de pasos")
+        self.btn_exportar.setToolTip("Un SVG por paso, un PDF con una página por paso o un GIF animado")
+        self.btn_exportar.setEnabled(False)
+        self.ultima_exportacion: list = []
+        ctrl.addWidget(self.btn_exportar)
         self.speed = QComboBox()
         self.speed.setAccessibleName("Velocidad")
         for label, ms in SPEEDS:
@@ -2075,6 +2291,9 @@ class TransformPage(QWidget):
         self.rep.currentIndexChanged.connect(self._rep_changed)
         self.canvas.navegar.connect(self._navegar)
         self.btn_bloques.toggled.connect(self._bloques_toggled)
+        self.btn_lado.toggled.connect(self._lado_toggled)
+        self.chk_flecha.toggled.connect(self.lado.set_flechas)
+        self.btn_exportar.clicked.connect(lambda: self.exportar_pasos())
         self._apply_layers()
         if self.reduced_motion:
             self.btn_play.setToolTip("Movimiento reducido: avanza con Anterior y Siguiente")
@@ -2102,6 +2321,12 @@ class TransformPage(QWidget):
         self.slider.setMaximum(max(0, len(self.pasos) - 1))
         self.slider.setValue(0)
         self.slider.blockSignals(False)
+        self.btn_lado.setEnabled(len(self.pasos) > 1)
+        self.btn_exportar.setEnabled(bool(self.pasos))
+        if len(self.pasos) <= 1 and self.btn_lado.isChecked():
+            self.btn_lado.setChecked(False)
+        elif self.btn_lado.isChecked():
+            self.lado.set_pasos(self.pasos, self.modo_actual())
         if not self.pasos:
             self.canvas.set_circuit(None)
             self.descripcion.setText("Sin pasos: elige un modo.")
@@ -2185,16 +2410,60 @@ class TransformPage(QWidget):
         if not soportado:
             if self.btn_bloques.isChecked():
                 self.btn_bloques.setChecked(False)
-            self.pila.setCurrentWidget(self.canvas)
+            if not self.btn_lado.isChecked():
+                self.pila.setCurrentWidget(self.canvas)
             return
         self.bloques.set_diagrama(diagrama)
         if self.btn_bloques.isChecked():
             self.pila.setCurrentWidget(self.bloques)
 
-    def _bloques_toggled(self, activo: bool) -> None:
+    def exportar_pasos(self, ruta: str | None = None) -> list:
+        """Ola 51: exporta los pasos a SVG (uno por paso), PDF o GIF, según la extensión.
+
+        Usa las capas marcadas y la velocidad elegida (para la duración de cada
+        fotograma del GIF). Sin ``ruta`` pregunta dónde guardar.
+        """
+        if not self.pasos:
+            return []
+        if ruta is None:
+            from PySide6.QtWidgets import QFileDialog
+            ruta, _ = QFileDialog.getSaveFileName(
+                self, "Exportar la serie de pasos", "pasos.pdf",
+                "PDF, una página por paso (*.pdf);;SVG, un fichero por paso (*.svg);;"
+                "GIF animado (*.gif)")
+            if not ruta:
+                return []
+        from academic_core.ui.exporta_pasos import exporta_pasos
+        try:
+            self.ultima_exportacion = exporta_pasos(
+                self.pasos, ruta,
+                capas={k: cb.isChecked() for k, cb in self.layers.items()},
+                velocidad=float(self.speed.currentData() or 1.0))
+        except (OSError, ValueError) as exc:
+            from academic_core.ui.errors import show_ui_error
+            show_ui_error(self, exc, "Exportar pasos")
+            self.ultima_exportacion = []
+        return self.ultima_exportacion
+
+    def _lado_toggled(self, activo: bool) -> None:
+        """Ola 50: muestra u oculta la comparación lado a lado M0 | Mx."""
+        self.chk_flecha.setEnabled(activo)
         if not activo:
             self.pila.setCurrentWidget(self.canvas)
             return
+        if self.btn_bloques.isChecked():
+            self.btn_bloques.setChecked(False)
+        self.lado.set_pasos(self.pasos, self.modo_actual())
+        self.lado.set_flechas(self.chk_flecha.isChecked())
+        self.pila.setCurrentWidget(self.lado)
+
+    def _bloques_toggled(self, activo: bool) -> None:
+        if not activo:
+            if not self.btn_lado.isChecked():
+                self.pila.setCurrentWidget(self.canvas)
+            return
+        if self.btn_lado.isChecked():
+            self.btn_lado.setChecked(False)
         diagrama = self.construye_diagrama_bloques()
         if diagrama is None:
             self.btn_bloques.setToolTip(
@@ -2443,8 +2712,10 @@ class TransformPage(QWidget):
         self._apply_layers()
 
     def _apply_layers(self) -> None:
-        self.canvas.set_layers(**{k: cb.isChecked()
-                                  for k, cb in self.layers.items()})
+        capas = {k: cb.isChecked() for k, cb in self.layers.items()}
+        self.canvas.set_layers(**capas)
+        self.lado.izq.set_layers(**capas)
+        self.lado.der.set_layers(**capas)
 
     def _toggle_play(self) -> None:
         if self._timer.isActive():

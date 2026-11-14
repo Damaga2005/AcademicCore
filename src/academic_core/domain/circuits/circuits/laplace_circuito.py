@@ -1011,9 +1011,17 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
         usados.add(f"{letra}{k}")
         return f"{letra}{k}"
 
+    # índice de la pieza que se está tratando: cada foto es un estado
+    # **completo** (§6.10), lo ya sustituido más lo pendiente tal cual estaba.
+    # Antes del 2026-11-14 la foto era solo lo montado y el paso intermedio
+    # perdía las piezas aún no tratadas.
+    actual = [0]
+
     def foto() -> Circuit:
         # instantánea barata: los `Component` son frozen, así que se comparte
-        return Circuit(chk.name, list(chk.components), set(chk.nets), chk.notes)
+        resto = list(circuito.components[actual[0] + 1:])
+        redes = set(chk.nets) | {n for c in resto for n in c.pins.values()}
+        return Circuit(chk.name, list(chk.components) + resto, redes, chk.notes)
 
     def avisa(ref, antes, despues, motivo, destinos=()):
         if emitir is not None:
@@ -1043,7 +1051,8 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
                           {"+": c.pins["1"], "-": medio}))
         return {"1": medio, "2": c.pins["2"]}
 
-    for c in circuito.components:
+    for k, c in enumerate(circuito.components):
+        actual[0] = k
         t = c.type.upper()
         if t == "R":
             chk.add(Component(c.ref, "R", c.value, dict(c.pins)))

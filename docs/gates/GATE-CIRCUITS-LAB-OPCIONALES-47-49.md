@@ -239,6 +239,8 @@ verificado contra el spec en estas olas.
 
 Los números de línea son los del spec antes de las anotaciones de estas olas; pueden moverse unas líneas.
 
+**Actualización (olas 50–51, mismo día):** la flecha de correspondencia (2290) y el GIF (2444) están hechos; el MP4 no. Ver `GATE-CIRCUITS-LAB-OPCIONALES-50-51.md` §4.
+
 ## 6. Comandos (local, no CI)
 
 ```

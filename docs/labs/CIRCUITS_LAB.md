@@ -2287,7 +2287,7 @@ Estas comprobaciones son **la lista de «justificar por qué se puede»** que se
 - Al pasar de M0 a un modo, los elementos **cambiados** se animan con **morph**: el símbolo original se desvanece (fantasma si L6) y el nuevo aparece con un halo; un **conector punteado** une `source_refs` con el nuevo elemento y una etiqueta de la regla (`TR-SS-5-D: diodo → rd = n·Vt/Id = 26 Ω`).
 - **Colores semánticos** (no son el único canal; siempre con forma/trazo, §17 accesibilidad): *sin cambios* (negro/tema), **reemplazado** (azul), **nuevo** (verde), **eliminado/ fantasma** (gris tenue punteado), **cortocircuito** (trazo grueso rojo sobre el elemento), **abierto** (interrupción con ✕), **puesto a cero** (símbolo de fuente tachada), **región activa** (relleno ámbar), **aviso de hipótesis** (triángulo ámbar).
 - **Panel «Qué cambió»**: lista (con scroll) `elemento original → elemento transformado — regla — razón`, y clic en una fila **centra y parpadea** el elemento en el lienzo (y viceversa).
-- **Comparación lado a lado** (`M0 | Mx`) con **pan/zoom sincronizados** y flecha de correspondencia opcional.
+- **Comparación lado a lado** (`M0 | Mx`) con **pan/zoom sincronizados** y flecha de correspondencia opcional. **Hecho (ola 50, 2026-11-14)**: botón «M0 | Mx» y casilla «Flechas» en la página Transformar; la correspondencia sale de recorrer los pasos (`circuits/correspondencia.py`) y falla cerrado si una pieza no tiene procedencia; contrastada con el grafo de §6.4. El lado derecho es el último paso, no el que se está viendo. Sin revisión en pantalla real (`GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`).
 
 #### 6.8.3 Leyenda
 
@@ -2441,7 +2441,7 @@ tramo en la característica vo(vi):  pendiente 0 (OFF) hasta vi=VD0; luego R/(R+
 ### 6.12 Persistencia de las vistas y exportación
 
 - Cada `TransformedGraph` se **cachea** por `(hash(circuit), mode, context_hash)`: abrir un esquema transformado de nuevo es instantáneo.
-- Exportar como **PNG/SVG/PDF** (escala vectorial); exportación **«serie de pasos»** (un SVG por paso, o un PDF multipágina con la lista de ecuaciones) para entregar en el informe (§8.12) y **GIF/MP4 de la animación** (opcional, fase posterior).
+- Exportar como **PNG/SVG/PDF** (escala vectorial); exportación **«serie de pasos»** (un SVG por paso, o un PDF multipágina con la lista de ecuaciones) para entregar en el informe (§8.12) y **GIF/MP4 de la animación** (opcional, fase posterior). **Hecho (ola 51, 2026-11-14)**: «Exportar pasos…» escribe un SVG por paso, un PDF con una página por paso (título, descripción, regla, datos e hipótesis, y el dibujo) o un GIF animado con codificador propio (`ui/exporta_pasos.py`, `ui/gif_anim.py`). **El MP4 no** (necesita `ffmpeg`). Sin fotogramas del fundido intermedio (`GATE-CIRCUITS-LAB-OPCIONALES-50-51.md`).
 - La vista transformada **no es editable** (es derivada); un botón **«Editar origen»** vuelve al esquema original con el elemento seleccionado.
 
 ### 6.13 Pruebas de §6 (criterios de aceptación)
