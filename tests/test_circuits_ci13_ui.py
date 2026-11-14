@@ -129,7 +129,7 @@ def test_todos_los_tipos_tienen_ayuda_y_nombre_accesible(panel):
 
 
 def test_lanzador_en_el_panel_de_circuitos(qapp, tmp_path, monkeypatch):
-    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db")
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "db"))
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
     app = AcademicApp(Settings.load())
@@ -159,8 +159,8 @@ def _crudo_con_esquema():
 
 
 @pytest.fixture()
-def lab(qapp, tmp_path):
-    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "db2")
+def lab(qapp, tmp_path, monkeypatch):
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "db2"))
     from academic_core.application import AcademicApp
     from academic_core.config import Settings
     app = AcademicApp(Settings.load())

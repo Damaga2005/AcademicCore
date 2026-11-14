@@ -13,7 +13,7 @@ coeficientes de sensibilidad por **diferencias finitas centrales** en ``float``
 from __future__ import annotations
 
 import math
-from decimal import ROUND_HALF_UP, Decimal, getcontext
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 from academic_core.domain.circuits.exercises.templates import Plantilla, registra
 
@@ -24,21 +24,31 @@ REL = {1: ["0.01"], 2: ["0.01", "0.02"], 3: ["0.01", "0.02", "0.03"],
 
 
 def _presenta(valor: Decimal, u: Decimal):
+    with localcontext() as ctx:
+        ctx.prec = 40
+        return _presenta_(valor, u)
+
+
+def _presenta_(valor: Decimal, u: Decimal):
     """Anexo C: U con 2 cifras si la primera es 1 o 2, si no con 1; valor al mismo decimal."""
-    getcontext().prec = 40
     exp = u.adjusted()
     primera = int(f"{u:e}"[0])
     cifras = 2 if primera in (1, 2) else 1
     paso = Decimal(1).scaleb(exp - cifras + 1)
     ur = u.quantize(paso, rounding=ROUND_HALF_UP)
     if ur.adjusted() != exp:                  # el redondeo subió de orden (9,96 → 10)
-        return _presenta(valor, ur)
+        return _presenta_(valor, ur)
     vr = valor.quantize(paso, rounding=ROUND_HALF_UP)
     return vr, ur
 
 
 def _genera(rng, nivel, trampas):
-    getcontext().prec = 40
+    with localcontext() as ctx:
+        ctx.prec = 40
+        return _genera_(rng, nivel, trampas)
+
+
+def _genera_(rng, nivel, trampas):
     from academic_core.domain.circuits.exercises.tipos import presentacion
     for _ in range(100):
         v, i = rng.choice(VS), rng.choice(IS)
