@@ -86,7 +86,7 @@ def test_una_fila_alterada_se_rehusa(repo, columna, valor):
 
 def test_la_tabla_esta_en_las_migraciones(repo):
     from academic_core.infrastructure.database import _MIGRATIONS
-    assert _MIGRATIONS[-1] == "026_simulation_links.sql"
+    assert _MIGRATIONS[25] == "026_simulation_links.sql"      # las siguientes (027, 028) son de CI-13
     cx = repo.db.connect()
     cols = [r[1] for r in cx.execute("PRAGMA table_info(simulation_links)")]
     vers = [r[0] for r in cx.execute("SELECT version FROM schema_version ORDER BY version")]

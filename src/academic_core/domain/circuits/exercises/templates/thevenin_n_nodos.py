@@ -28,8 +28,8 @@ def _genera(rng, nivel, trampas):
         datos[f"Rp{j}"] = texto(e12(rng, 2, 3), "ohm")
         prev_v, prev_r = ("Vs", "0 * Rs1") if j == 1 else (f"Vt{j - 1}", f"Rt{j - 1}")
         if j == 1:
-            fv = f"Vt1 = Vs*Rp1/(Rs1+Rp1)"
-            fr = f"Rt1 = Rs1*Rp1/(Rs1+Rp1)"
+            fv = "Vt1 = Vs*Rp1/(Rs1+Rp1)"
+            fr = "Rt1 = Rs1*Rp1/(Rs1+Rp1)"
         else:
             fv = f"Vt{j} = Vt{j - 1}*Rp{j}/(Rt{j - 1}+Rs{j}+Rp{j})"
             fr = f"Rt{j} = (Rt{j - 1}+Rs{j})*Rp{j}/(Rt{j - 1}+Rs{j}+Rp{j})"

@@ -13,7 +13,6 @@ Las frecuencias van en rad/s (los polos son −ω exactos).
 
 from __future__ import annotations
 
-import cmath
 import math
 from fractions import Fraction
 

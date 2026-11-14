@@ -12,7 +12,6 @@ import math
 import pytest
 
 from academic_core.domain.circuits.exercises import EjercicioInvalido, carga, corrige
-from academic_core.domain.circuits.exercises import circuito as CI
 
 RC = "R1 IN OUT 1k\nC1 OUT 0 1u"          # τ = 1 ms
 

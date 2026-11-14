@@ -177,7 +177,6 @@ def test_borde_exacto_la_misma_red_con_tolerancia_cero():
 
 
 def test_el_motor_no_converge_o_no_resuelve(monkeypatch):
-    from academic_core.domain.circuits.exercises import circuito as CI
     from academic_core.domain.circuits.mna import nonlinear as NL
     from academic_core.domain.circuits.mna import transient as TR
     ej = carga(_ej(entradas=["2 V"]))

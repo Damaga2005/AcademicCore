@@ -12,9 +12,7 @@ en el lienzo (§15.4.3.4, §15.5).
 
 from __future__ import annotations
 
-import json
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QTextEdit, QVBoxLayout, QWidget,

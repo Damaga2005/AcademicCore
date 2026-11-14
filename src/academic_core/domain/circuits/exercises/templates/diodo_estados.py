@@ -22,7 +22,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.circuits.spice import parse_spice
 from academic_core.domain.circuits.circuits.tramos import ModeloDiodo, solve_piecewise
 from academic_core.domain.circuits.exercises.templates import (
-    Plantilla, cerca, dec, e12, registra, texto,
+    Plantilla, dec, e12, registra, texto,
 )
 
 VG = Fraction(7, 10)
