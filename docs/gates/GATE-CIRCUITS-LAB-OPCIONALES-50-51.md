@@ -160,6 +160,19 @@ Los valores calculados de los pasos transformados se dibujan con unas 30 cifras 
 (`R9101 = 503.1428224335…ohm`). §6.9 pide notación de ingeniería (`4,7 kΩ`). Es un defecto previo del dibujo, visto
 en las capturas de esta ola. **No se corrige aquí.**
 
+### Defecto propio corregido después (2026-11-14, ola 52)
+
+La batería de la ola 52 terminó un trozo con «1551 passed» y salida 139: una violación de segmento **al cerrar el
+intérprete**, sin marco de Python. Se reprodujo con las pruebas de la ola 51 sola (2 de 8 vueltas; la ola 50, 0 de 8).
+
+- **Causa:** `exporta_pasos` cerraba con `page.deleteLater()`. Sin bucle de eventos eso no borra nada, y la página
+  oculta quedaba suelta hasta el cierre de la aplicación, cuando Qt la destruía con Python ya desmontado. Tres pruebas
+  creaban además páginas con `_pagina` sin registrarlas.
+- **Arreglo:** borrado inmediato con `shiboken6.delete`, y las páginas de las pruebas se registran con
+  `qtbot.addWidget`.
+- **Tras el arreglo:** 0 violaciones en 16 vueltas. Con la tasa anterior (1 de cada 4), salir limpio 16 veces por azar
+  tiene una probabilidad cercana al 1 %. Es evidencia, no prueba: el fallo es intermitente.
+
 ## 4. Inventario de opcionales: cambios
 
 | Línea de `CIRCUITS_LAB.md` | Opcional | Antes | Ahora |

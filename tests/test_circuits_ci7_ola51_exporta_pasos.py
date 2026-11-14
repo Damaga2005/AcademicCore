@@ -243,13 +243,14 @@ def test_gif_un_fotograma_por_paso_con_la_duracion_de_la_reproduccion(qapp, tmp_
                                    for p in pasos]
 
 
-def test_cada_fotograma_es_el_dibujo_de_su_paso(qapp, tmp_path):
+def test_cada_fotograma_es_el_dibujo_de_su_paso(qtbot, tmp_path):
     """Oráculo: el mismo paso dibujado aparte y cuantizado con la paleta del GIF."""
     from academic_core.ui import exporta_pasos as E
     pasos = B.pasos(bjt_ac(), "pequena_senal")
     (ruta,) = E.exporta_pasos(pasos, tmp_path / "s.gif", ancho=480, alto=300)
     _im, frames = _decodifica(ruta.read_bytes())
     page = E._pagina(pasos, None, 480, 300)
+    qtbot.addWidget(page)
     fotos = []
     for i in range(len(pasos)):
         page.go(i)
@@ -261,7 +262,7 @@ def test_cada_fotograma_es_el_dibujo_de_su_paso(qapp, tmp_path):
     assert frames[1][0] != frames[2][0]
 
 
-def test_los_colores_del_gif_son_los_de_la_pantalla(qapp, tmp_path):
+def test_los_colores_del_gif_son_los_de_la_pantalla(qtbot, tmp_path):
     """Oráculo de color: ``QImage.pixelColor`` de Qt, no la lectura de bytes BGRA.
 
     Se pinta con ``render`` (como el exportador) y no con ``grab``: ``grab`` manda un
@@ -276,6 +277,7 @@ def test_los_colores_del_gif_son_los_de_la_pantalla(qapp, tmp_path):
     (ruta,) = E.exporta_pasos(pasos, tmp_path / "s.gif", ancho=480, alto=300)
     im = Image.open(io.BytesIO(ruta.read_bytes()))
     page = E._pagina(pasos, None, 480, 300)
+    qtbot.addWidget(page)
     for i in range(len(pasos)):
         page.go(i)
         ref = QImage(480, 300, QImage.Format.Format_ARGB32)
@@ -296,11 +298,12 @@ def test_los_colores_del_gif_son_los_de_la_pantalla(qapp, tmp_path):
         assert coloreados > 0, i          # hay color (etiquetas de red): B↔R se notaría
 
 
-def test_el_dibujo_llena_el_lienzo_pedido(qapp):
+def test_el_dibujo_llena_el_lienzo_pedido(qtbot):
     """Defecto cazado al hacerlo: el layout de la página encogía el lienzo a 608×404."""
     from academic_core.ui import exporta_pasos as E
     pasos = B.pasos(bjt_ac(), "pequena_senal")
     page = E._pagina(pasos, None, 960, 600)
+    qtbot.addWidget(page)
     page.go(2)
     assert (page.canvas.width(), page.canvas.height()) == (960, 600)
     px = E.fotograma_rgb(page.canvas, 960, 600)

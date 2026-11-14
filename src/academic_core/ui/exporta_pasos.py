@@ -91,7 +91,13 @@ def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
             return _pdf(page, pasos, ruta)
         return _gif(page, pasos, ruta, velocidad, ancho, alto)
     finally:
-        page.deleteLater()
+        # borrado inmediato: ``deleteLater`` sin bucle de eventos no borra nada, y la
+        # página quedaba suelta hasta el cierre de la aplicación, cuando Qt la
+        # destruía con Python ya desmontado (violación de segmento al salir, 2/8
+        # pasadas de las pruebas de la ola 51)
+        import shiboken6
+        if shiboken6.isValid(page):
+            shiboken6.delete(page)
 
 
 def _svg(page, pasos, ruta, ancho, alto) -> list[Path]:
