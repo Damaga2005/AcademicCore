@@ -119,3 +119,11 @@ def test_exam1_s06_p1_el_motor_usa_otras_constantes_de_material():
     desviacion = abs(sigma_motor_s_cm - sigma_texto) / sigma_texto
     assert 0.15 < desviacion < 0.25, f"desviacion {desviacion:.3f}: ya no es el caso documentado (mu_p 480 vs 600)"
     assert abs(float(r.valor["ni"]) - 1.5e16) < 1e10                                 # ni = 1,5e10 cm^-3 (el texto usa 1e10)
+
+
+def test_exam1_s06_p1_con_las_constantes_del_texto_el_motor_reproduce_la_conductividad():
+    """Con ni = 1e10 cm^-3 (1e16 m^-3) y mu_p = 600 cm^2/Vs (0,06 m^2/Vs) el motor da sigma = 0,96 S/cm (impreso) y n0 = 1e4 cm^-3."""
+    r = D.calc_semiconductor("300 K", "1e22", "2e22", ni="1e16", mu_p="0.06")
+    sigma = 1 / (float(r.valor["rho"]) * 100)
+    assert abs(sigma - 0.96) / 0.96 < 2e-3 and r.sello.veredicto == "verificado"
+    assert abs(float(r.valor["ni"]) - 1e16) < 1 and abs(float(r.valor["n"]) * 1e-6 - 1e4) / 1e4 < 1e-3   # n0 = ni^2/p0 = 1e4 cm^-3

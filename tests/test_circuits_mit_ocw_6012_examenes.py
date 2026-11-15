@@ -8,7 +8,7 @@ Alcance y limites (AGENTS.md):
 - Los examenes usan ni = 1e10 cm^-3, la regla de los 60 mV por decada y kT/q = 25 mV en algun apartado. Se comprueban las cifras
   IMPRESAS con esas constantes (aritmetica con oraculo propio, sin motor), salvo donde se indica «motor».
 - Con motor: ``calc_mos_ps`` (gm; convenio del motor ID = K Vov^2, es decir K_motor = K_MIT/2), ``resolver_dc`` (equivalente
-  lineal), ``calc_pn`` (Vbi con ni = 1,5e10: DIFIERE ~0,03 V de la cifra impresa 0,84 V; constantes no seleccionables).
+  lineal), ``calc_pn`` (Vbi con ni por defecto 1,5e10: DIFIERE ~0,03 V de 0,84 V; con ``ni=`` seleccionable da 0,833 V).
 - NO examinado: apartados cualitativos (mayor/menor), dibujos de perfiles, parciales con figura, exam2 S06 P2 (figuras) y P3
   (xp = 10 nm no cuadra con NA = 1e15 cm^-3 en la extraccion: dato inconsistente, no usado), exam2 F09 P2 (dielectrico alto-k).
 """
@@ -211,3 +211,11 @@ def test_s06_e2_p3_a_tension_de_banda_plana_con_puerta_n_mas():
     assert abs(0.06 * math.log10(1e19 / 1e10) - 0.54) < 1e-12              # puerta n+ (ND = 1e19)
     assert abs(-0.06 * math.log10(1e15 / 1e10) - (-0.30)) < 1e-12          # sustrato p (NA = 1e15)
     assert abs(-(0.54 - (-0.30)) - (-0.84)) < 1e-12                        # VFB = -0,84 V impreso
+
+
+def test_f09_e1_p2_a_con_ni_del_texto_el_motor_se_acerca_a_0_84_v():
+    """Con ni = 1e10 cm^-3 (``ni='1e16'`` m^-3) el motor da 0,833 V; el resto (0,007 V) es kT/q = 25,85 mV frente a la regla de 60 mV."""
+    r = D.calc_pn("1e23", "1e23", "0 V", "1e-6", ni="1e16")
+    assert abs(float(r.valor["Vbi"]) - 2 * 0.06 * 7) < 0.01
+    assert abs(float(r.valor["Vbi"]) - 2 * 0.02585 * math.log(1e7)) < 1e-4            # oraculo: 2 VT ln(N/ni)
+    assert r.sello.veredicto == "verificado"

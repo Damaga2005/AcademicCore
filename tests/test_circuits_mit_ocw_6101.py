@@ -9,7 +9,7 @@ Alcance y limites (AGENTS.md):
   Los que remiten a figuras de Neamen no estan aqui (ver ``INVENTARIO``).
 - Cada prueba compara el motor con la cifra impresa (tolerancia = redondeo de la solucion) y con un oraculo propio
   (formula cerrada / fracciones exactas / mpmath), no con el mismo algoritmo.
-- La solucion impresa usa VBE = 0,7 V (pset 3) o 0,6 V (pset 2 P3), VT = 26 mV; ``calc_bjt_q`` fija VBE = 0,7 V.
+- La solucion impresa usa VBE = 0,7 V (pset 3) o 0,6 V (pset 2 P3), VT = 26 mV; ``calc_bjt_q`` admite ``vbe`` y ``polaridad`` (antes fijaba 0,7 V y NPN).
 - No es una prueba de «todo el curso».
 """
 
@@ -30,7 +30,7 @@ INVENTARIO = {
     "PS1-P4": "probado (zener con carga)", "PS1-P5": "probado (resistencia interna)",
     "PS1-P6": "fuera de alcance: cualitativo (masa del osciloscopio)",
     "PS2-P1": "probado (BJT corte/activa/saturacion)", "PS2-P2": "no probado: pequena senal con figura 1",
-    "PS2-P3": "no probado: calc_bjt_q fija VBE=0,7 V y el enunciado usa 0,6 V",
+    "PS2-P3": "parcial: VBE seleccionable (vbe=) probado contra fracciones; el resto depende de figura",
     "PS2-P4": "probado (PNP por simetria con el NPN espejo)", "PS2-P5": "fuera de alcance: cualitativo",
     "PS3-P1": "probado (divisor BJT, punto Q)", "PS3-P2": "no probado: seguidor con figura no incluida",
     "PS3-P3": "no probado: Thevenin de salida con figura", "PS3-P4": "HUECO: calc_jfet solo admite puerta a masa",
@@ -146,15 +146,34 @@ def test_ps4_p4_red_en_T_con_todas_las_r_iguales_da_ganancia_5(vi, R):
     assert abs(float(inf.solucion.tensiones["o"]) - 5 * float(v)) < 1e-9 and inf.sello.ok
 
 
-def test_hueco_calc_jfet_no_admite_puerta_polarizada_ps3_p4():
-    """PS3-P4: JFET con puerta a 6 V (divisor 140k/60k) da ID = 3,65 mA; calc_jfet solo modela puerta a masa (otro ID).
+def test_ps3_p4_jfet_con_puerta_polarizada_a_6_v():
+    """PS3-P4: JFET con puerta a 6 V (divisor 140k/60k), Idss = 8 mA, Vp = 4 V, RS = 2 kohm: ID = 3,65 mA, VGS = -1,30 V (impresos).
+    Antes era un hueco (calc_jfet solo con puerta a masa); ahora ``vg`` lo cubre. Oraculo: cuadratica en VGS resuelta aparte."""
+    r = D.calc_jfet("8 mA", "4 V", "2 kohm", "2.7 kohm", "20 V", vg="6 V")
+    assert abs(float(r.valor["ID"]) - 3.65e-3) < 0.02e-3 and abs(float(r.valor["VGS"]) + 1.30) < 0.01
+    assert r.valor["region"] == "saturación" and r.sello.veredicto == "verificado"
+    vgs = (-9 + math.sqrt(81 - 40)) / 2                                              # 8e-3 (1 + vgs/4)^2 = (6 - vgs)/2000
+    assert abs(float(r.valor["VGS"]) - vgs) < 1e-6
+    assert abs(8e-3 * (1 + vgs / 4) ** 2 - float(r.valor["ID"])) < 1e-9
+    # sin vg (puerta a masa) el resultado es otro: el valor por defecto no cambia
+    assert abs(float(D.calc_jfet("8 mA", "4 V", "2 kohm", "2.7 kohm", "20 V").valor["ID"]) - 1.2192e-3) < 1e-6
 
-    Se documenta como hueco: la prueba falla si alguien amplia calc_jfet (entonces hay que probar el caso de verdad).
-    """
-    import inspect
-    assert "vg" not in inspect.signature(D.calc_jfet).parameters
-    r = D.calc_jfet("8 mA", "4 V", "2 kohm", "2.7 kohm", "20 V")
-    assert abs(float(r.valor["ID"]) - 3.65e-3) > 1e-3
-    # oraculo de la solucion impresa (cuadratica en VGS), para cuando el motor lo cubra
-    vgs = (-9 + math.sqrt(81 - 40)) / 2
-    assert abs(vgs + 1.30) < 0.01 and abs(8e-3 * (1 - vgs / -4) ** 2 - 3.65e-3) < 0.02e-3
+
+def test_ps2_p4_pnp_directo_con_polaridad_pnp():
+    """Mismo caso que el espejo, pero con ``polaridad='PNP'``: rail -> 20k -> base -> 15k -> masa. VB = 4,68 V, IE = 4,62 mA."""
+    r = D.calc_bjt_q("10 V", "20 kohm", "15 kohm", "1 ohm", "1 kohm", "100", polaridad="PNP")
+    assert abs(float(r.valor["IE"]) - 4.62e-3) < 0.02e-3 and abs(float(r.valor["VB"]) - 4.68) < 0.02
+    assert abs(float(r.valor["VE"]) - float(r.valor["VB"]) - 0.7) < 1e-9             # emisor 0,7 V por encima de la base
+    assert float(r.valor["VCE"]) < 0 and r.valor["polaridad"] == "PNP" and r.sello.veredicto == "verificado"
+    npn = D.calc_bjt_q("10 V", "15 kohm", "20 kohm", "1 ohm", "1 kohm", "100")        # el espejo da lo mismo
+    assert abs(float(npn.valor["IC"]) - float(r.valor["IC"])) < 1e-12
+
+
+def test_ps3_p1_con_vbe_0_6_v_contra_oraculo_de_fracciones():
+    """``vbe`` seleccionable (el enunciado de PS2-P3 usa 0,6 V). Oraculo exacto: IC = beta/(beta+1) * (Vth - VBE)/(Rth/(beta+1) + RE)."""
+    for vbe in (F(3, 5), F(7, 10), F(4, 5)):
+        r = D.calc_bjt_q("5 V", "6 kohm", "1.5 kohm", "1 kohm", "100 ohm", "180", vbe=f"{float(vbe)} V")
+        vth, rth, b = F(5) * F(3, 2) / F(15, 2), F(6000) * F(1500) / F(7500), F(180)
+        ie = (vth - vbe) / (rth / (b + 1) + 100)
+        assert abs(float(r.valor["IC"]) - float(ie * b / (b + 1))) < 1e-9
+        assert r.sello.veredicto == "verificado"
