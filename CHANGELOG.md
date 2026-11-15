@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-15 - Circuitos: 3 exámenes AC II de García (UPCommons) como casos de prueba
+
+- Nuevo `tests/test_circuits_ac2_upc_garcia.py` (78 pruebas): motor vs solución impresa, sympy, mpmath, numpy y ngspice (marcador `external`). Documenta un límite abierto (`fase_asintotica` ignora Q) y dos marcas impresas dudosas. Criterio (b) **no** declarado cerrado.
+
 ## 2026-11-15 - Circuitos, CI-15 (3.ª pasada): borrados, concurrencia entre procesos, Touchstone Y/Z/H/G, informe completo y reauditoría de lo previo (sigue sin declararse cerrada)
 
 - **Borrados de proyectos en la sincronización**: tombstone por proyecto ya sincronizado que falta; con una base común que ahora guarda **digest + versión** (sin la versión, un proyecto borrado y recuperado idéntico no convergía); **editar gana a borrar**;
