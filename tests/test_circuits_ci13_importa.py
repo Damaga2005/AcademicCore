@@ -68,3 +68,33 @@ def test_ida_y_vuelta_de_un_generado():
     g = TP.genera("filtro-sk", 3, 4)
     r = CircuitExercisesService().importa(json.dumps(g.crudo))
     assert r[0]["digest"] == g.digest
+
+
+# -- CI-15 §18.2: exportar (la otra mitad de B.2) --------------------------------------------
+def test_exportar_e_importar_da_los_mismos_ejercicios_y_es_determinista():
+    from academic_core.domain.circuits.exercises.exporta import exporta_json
+    uno = IM.importa_json(json.dumps(_e("A"))).ejercicios
+    texto = exporta_json(uno)
+    assert json.loads(texto)["id"] == "A" and texto.endswith("\n") and "\r" not in texto
+    assert exporta_json(uno) == texto
+    gen = [TP.genera("rc-conmutacion", 1, 1)]
+    varios = IM.importa_json(json.dumps([_e("A"), _e("B")])).ejercicios + tuple(gen)
+    t2 = exporta_json(varios)
+    assert isinstance(json.loads(t2), list) and len(json.loads(t2)) == 3
+    leidos = IM.importa_json(t2).ejercicios
+    assert [e.digest for e in leidos] == [e.digest for e in varios]
+    assert exporta_json(leidos) == t2                                   # estable en la segunda vuelta
+
+
+def test_exportar_rechaza_lo_que_no_se_puede_reimportar():
+    from academic_core.domain.circuits.exercises.exporta import exporta_json
+    e = IM.importa_json(json.dumps(_e("A"))).ejercicios[0]
+    with pytest.raises(IM.ImportacionInvalida, match="no hay"):
+        exporta_json([])
+    with pytest.raises(IM.ImportacionInvalida, match="más de 200"):
+        exporta_json([e] * 201)
+    from dataclasses import replace
+    with pytest.raises(IM.ImportacionInvalida, match="no conserva"):
+        exporta_json([replace(e, crudo={})])
+    with pytest.raises(IM.ImportacionInvalida, match="no vuelve igual"):
+        exporta_json([replace(e, digest="otro")])

@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-15 - Circuitos, CI-15 «Persistencia e informes» (no se declara cerrada: falta la sincronización de proyectos)
+
+- **Formatos de intercambio** (`domain/circuits/circuits/`): **Touchstone** `.s1p/.s2p/.sNp` (v1.x y subconjunto de v2.0; `Decimal` exacto, RI exacto), contrastado con scikit-rf 2.2.0
+  en los dos sentidos; **`.raw` de ngspice** (ASCII/binario, real/complejo, varios gráficos), con ficheros escritos por ngspice 42; **ejercicios B.2** exportables; reglas comunes
+  de fichero (`formato.py`: JSON canónico, digest, tope de 16 MiB, versionado de formato, nombres de fichero seguros).
+- **Proyectos** (`application/circuits_persistence.py`, `circuits_archivos.py`, migración 030 `circuit_results`): `circuits/1` y el **proyecto entero** (`circuits-project/1`, con huella: cualquier
+  carácter alterado se detecta) exportables e importables, todo o nada; **duplicar, renombrar y mover** circuitos y proyectos en una transacción; **autoguardado** como instantáneas
+  (60 s, solo con cambios, sin pisar versiones del usuario); **borrado recuperable**; **resultados guardados con su digest** y verificación por reejecución (solo `COINCIDE` prueba reproducibilidad).
+- **Informe de práctica**: secciones **Convenciones** (declaradas o las supuestas del Anexo C), **Método** y **Sellos**, y el **esquema como imagen** en HTML, PDF y DOCX; menú **«Archivo»** (14 acciones);
+  escritura atómica que no pisa sin confirmar ni atraviesa enlaces simbólicos.
+- **Defectos hallados y corregidos**: `SchematicDoc.from_json` lanzaba `KeyError` ante un fichero con campos que faltan; el informe **pisaba sin preguntar** cuando la extensión se completaba tras el diálogo;
+  la sección «Notas» del informe salía siempre vacía; las salidas de texto no fijaban `\n`; los diálogos de exportar sugerían el nombre del circuito sin sanear; un exponente de 17 cifras desbordaba
+  `Decimal` en un par `MA` (hallado por la mutación sembrada).
+- **No hecho / hueco declarado**: **sincronización de proyectos** (el motor F13 no los conoce y es «gana el último»; hace falta una decisión), etiqueta de laboratorio `circuits` en el proyecto, cuadernos/ejercicios/informes/bancos de medida
+  dentro del proyecto, verificación automática del digest al abrir, migración de formato con copia previa solo probada con registros sintéticos (solo existe el `schema` 1), `engcalc/6.0`, Y/Z/H/G de Touchstone sin convertir,
+  `.raw` solo de ngspice 42; lo previo (SPICE, CSV, KiCad, LTspice, Falstad, PNG/SVG) **no se reauditó**. 357 pruebas nuevas; 104 mutaciones manuales (103 matadas, 1 viva equivalente).
+  `GATE-CIRCUITS-LAB-CI15.md` y `docs/labs/CIRCUITS_CI15_MATRIX.md`.
+- Documentación de estado de `docs/labs/README.md` al día para CI-13, CI-14 y CI-15 (decía «en curso» y «no empezada»).
+
 ## 2026-11-15 - Circuitos, CI-14 «Tutor y explicación» y lo que quedaba de CI-13 (ninguna de las dos se declara cerrada)
 
 - **CI-14** (`domain/circuits/tutor/`, `application/circuits_tutor.py`, `ui/circuits_tutor.py`, migración 029): la explicación sale de la
