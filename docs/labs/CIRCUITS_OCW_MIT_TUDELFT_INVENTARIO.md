@@ -10,14 +10,14 @@ de TU Delft OCW anuncia su sustitución a finales de 2026.
 | Fuente | PDF descargados | Con «sol/answers» en el nombre | Probado en | Estado |
 |---|---|---|---|---|
 | MIT 6.101 (2007) | 59 | 6 | `tests/test_circuits_mit_ocw_6101.py` (19 pruebas) | **parcial**: PS1 P1,P2,P4,P5; PS2 P1,P4; PS3 P1; PS4 P1,P4. Un hueco documentado |
-| MIT 6.622 (2023) | 157 | 20 | `tests/test_circuits_mit_ocw_6622.py` (17 pruebas) |X PS3–PS5, PS7, PS9–PS10 y Assessments: no examinados (manuscritos, KPVS o datos de hojas de características) |
-| MIT 6.013 (2009) | 72 | 12 | `tests/test_circuits_mit_ocw_6013.py` (7 pruebas) | **parcial**: PS6.1(a), PS6.2(a)(b)(c), PS7.1(b)(c), PS7.2(a). El resto es campos/ondas planas: fuera del motor de circuitos |
+| MIT 6.622 (2023) | 157 | 20 | `tests/test_circuits_mit_ocw_6622.py` (22 pruebas) |X PS3–PS5, PS7, PS9–PS10 y Assessments: no examinados (manuscritos, KPVS o datos de hojas de características) |
+| MIT 6.013 (2009) | 72 | 12 | `tests/test_circuits_mit_ocw_6013.py` (10 pruebas) | **parcial**: PS6.1(a), PS6.2(a)(b)(c), PS7.1(b)(c), PS7.2(a), examen P4(a)(b)(c) y quiz 2 P4 (el «2π» de C = 1e-10/2π se pierde en el texto y se dedujo de Zn = 1 − j impreso). El resto es campos/ondas planas: fuera del motor de circuitos |
 | TU Delft ET4119 | 13 | 6 | `tests/test_circuits_tudelft_et4119.py` (6 pruebas) | **parcial**: HW2 P1. HW1 y HW2 P2 solo aritmética |
 | MIT 6.003 (2011) | 111 | 25 | `tests/test_circuits_mit_ocw_6003.py` (9 pruebas) | **parcial**: HW7 P3 (oscilador RC de tres etapas, K = 8) , HW4 P6 (divisores y RLC) y HW9 P5 (RC con onda cuadrada). Revisadas todas las soluciones: solo sol04, sol07 y sol09 son circuitales; HW4 P4 (valor inicial/final) es Laplace puro y no se codificó |
 | MIT 6.012 (2005 y 2009) | 151 | 13 | `tests/test_circuits_mit_ocw_6012.py` (5 pruebas) | **parcial**: diagnóstico P1–P3 y examen 1 S06 P1(a)(b). Examen 2, S08, 2005 y finales sin usar. **Dos discrepancias documentadas** (§2) |
 | TU Delft ET4252 / ET8017 | (en los 13) | respuestas 2007–2009 | — | **no usado** |
 
-Total de pruebas nuevas de este bloque: 63 (19 + 17 + 7 + 6 + 5 + 9); ejecutadas juntas con las 78 de García: 141 pasan. «Probado» significa: la cifra impresa de la solución oficial coincide con el motor y con un oráculo propio, bajo las tolerancias del redondeo impreso. No significa cobertura del curso.
+Total de pruebas nuevas de este bloque: 71 (19 + 22 + 10 + 6 + 5 + 9); ejecutadas juntas con las 78 de García: 149 pasan. «Probado» significa: la cifra impresa de la solución oficial coincide con el motor y con un oráculo propio, bajo las tolerancias del redondeo impreso. No significa cobertura del curso.
 
 ## 2. Huecos del motor encontrados
 

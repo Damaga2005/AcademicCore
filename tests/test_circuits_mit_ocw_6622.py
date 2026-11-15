@@ -243,3 +243,94 @@ def test_ps9_1_rampa_de_compensacion_en_modo_corriente_de_pico():
     assert razon(15.0, 0.99 * mc) > 1 > razon(15.0, 1.01 * mc)                  # la rampa impresa es el borde en Vin = 15 V
     assert abs(razon(20.0, 0.0) - 1) < 1e-12                                    # Vin = 2 Vout: borde sin rampa
     assert razon(21.0, 0.0) < 1 and razon(30.0, 0.0) < 1                        # Vin > 2 Vout: estable sin rampa (impreso)
+
+
+# ---------------- PS3 (ferrita y diseño del inductor del boost; KPVS 18.8) ----------------
+def test_ps3_2_a_boost_12_a_36_v_100_w_corrientes_del_inductor_contra_el_motor():
+    """D = 2/3, f = 500 kHz, L = 3 uH, 100 W: IL = 8,33 A, iL,pp = 5,33 A, iL,max = 11 A, IL,rms = 8,47 A (impresos)."""
+    import math as m
+    from academic_core.domain.circuits.circuits import convertidores as CV
+    d = 1 - 12 / 36
+    ipp = 12 * d / (3e-6 * 500e3)
+    il = 100 / 12
+    assert abs(ipp - 5.33) < 5e-3 and abs(il - 8.33) < 5e-3 and abs(il + ipp / 2 - 11) < 1e-2
+    assert abs(m.sqrt(il ** 2 + ipp ** 2 / 12) - 8.47) < 5e-3
+    r = CV.calc_dcdc("boost", "12 V", "500 kHz", "3 uH", "100 uF", "12.96 ohm", f"{d:.12f}")
+    assert r.valor["modo"] == "CCM" and r.valor["modo_sim"] == "CCM"
+    assert abs(float(r.valor["Vo"]) - 36) < 1e-6
+    assert abs(float(r.valor["IL"]) - il) < 1e-3 and abs(float(r.valor["dIL"]) - ipp) < 1e-3
+    assert abs(float(r.valor["dIL_sim"]) - ipp) < 1e-3                              # la simulacion del motor, segundo camino
+
+
+def test_ps3_2_b_c_diseno_del_inductor_flujo_densidad_de_corriente_y_perdidas():
+    """RM10 (Ac = 86,6 mm2), N = 2, AWG11 (2,31 mm; 5,03 ohm/km), L = 3 uH: Bpk = 0,19 T, J = 263 A/cm2, Pwire = 37,6 mW."""
+    import math as m
+    L_, imax, ipp, ac, n = 3e-6, 11.0, 5.333333, 86.6e-6, 2
+    assert abs(L_ * imax / (n * ac) - 0.19) < 5e-3                                  # Bpk impreso 0,19 T
+    assert abs(L_ * (ipp / 2) / (n * ac) - 46.2e-3) < 5e-4                          # Bac,pk impreso 46,2 mT
+    area = m.pi * 2.31e-3 ** 2 / 4
+    assert abs(imax / (area * 1e4) - 263) < 3                                       # A/cm2
+    assert abs(n * 2.31 ** 2 * m.pi / 4 / 50.6 - 0.17) < 5e-3                       # 17 % de la ventana
+    rw = 104e-6 * 5.04
+    assert abs(rw - 0.524e-3) < 1e-6
+    irms = m.sqrt((100 / 12) ** 2 + ipp ** 2 / 12)
+    assert abs(irms ** 2 * rw - 37.6e-3) < 0.2e-3
+    assert abs(110e-6 / 86.6e-6 - 1.27) < 5e-3 and abs(110e-6 / 121e-6 - 0.909) < 1e-3   # N minimo por nucleo (Bsat = 0,3 T)
+
+
+def test_ps3_1_e_entrehierro_inductancia_corriente_de_saturacion_y_energia():
+    """N = 10, AL = 2,8 uH/turn2, entrehierro 250 um sobre 100 mm2: L = 42,8 uH, IS = 8,18 A, energia x6,6 (impresos)."""
+    import math as m
+    mu0, n, al, a1, lg = 4e-7 * m.pi, 10, 2.8e-6, 100.3e-6, 250e-6
+    rgap = lg / (mu0 * a1)
+    assert abs(rgap - 19.83e5) / 19.83e5 < 5e-3
+    ln = n * n / (rgap + 1 / al)
+    assert abs(ln - 42.8e-6) / 42.8e-6 < 5e-3
+    is_ungapped = 12.4 / n                                                           # (N I)max = 12,4 A.turn
+    assert abs(is_ungapped - 1.24) < 1e-12
+    # Bsat no impreso: se deduce de (N I)max = 12,4 A.turn -> Bsat = 12,4 AL/A1 = 0,35 T; IS = A1 Bsat (Rgap + 1/AL)/N
+    is_gapped = a1 * (12.4 * al / a1) * (rgap + 1 / al) / n
+    assert abs(is_gapped - 8.18) < 0.1
+    e_g, e_u = 0.5 * ln * 8.18 ** 2, 0.5 * n * n * al * 1.24 ** 2
+    assert abs(e_g - 1.43e-3) < 0.03e-3 and abs(e_u - 0.22e-3) < 0.01e-3
+    assert abs(e_g / e_u - 6.6) < 0.2
+
+
+# ---------------- PS7 (rectificadores trifasico y monofasico; inversor trifasico con tercer armonico) ----------------
+def test_ps7_1_factor_de_potencia_del_puente_trifasico_y_monofasico_por_integracion_numerica():
+    """Corriente de linea ideal (Id constante): PF3 = 3/pi = 0,955 y PF1 = 2 sqrt(2)/pi = 0,900 (impresos). Oraculo: cuadratura numpy."""
+    import math as m
+    import numpy as np
+    n = 400000
+    th = (np.arange(n) + 0.5) * 2 * m.pi / n
+    vs = np.sin(th)
+    # trifasico: la fase conduce +Id en (pi/6, 5pi/6) y -Id en (7pi/6, 11pi/6)
+    i3 = np.where((th > m.pi / 6) & (th < 5 * m.pi / 6), 1.0, 0.0) - np.where((th > 7 * m.pi / 6) & (th < 11 * m.pi / 6), 1.0, 0.0)
+    pf3 = np.mean(vs * i3) / (np.sqrt(np.mean(vs ** 2)) * np.sqrt(np.mean(i3 ** 2)))
+    assert abs(pf3 - 0.955) < 5e-4 and abs(pf3 - 3 / m.pi) < 1e-5
+    i1 = np.where(th < m.pi, 1.0, -1.0)
+    pf1 = np.mean(np.abs(vs) * 1.0) / (np.sqrt(np.mean(vs ** 2)) * 1.0)                # |vs| * Id en regimen
+    assert abs(pf1 - 0.900) < 5e-4 and abs(np.mean(vs * i1) / np.sqrt(np.mean(vs ** 2)) - 2 * m.sqrt(2) / m.pi) < 1e-5
+    assert pf3 > pf1                                                                     # impreso: el trifasico tiene mayor PF
+
+
+def test_ps7_4_inversor_trifasico_con_tercer_armonico_tension_de_linea_y_frontera_de_distorsion():
+    """d1 = 1/2 + (m/2) sin t + (m/12) sin 3t: el tercer armonico se cancela en la tension de linea (v = m sqrt3/2 Vdc sin(t + pi/6)...)
+    y d1 <= 1 hasta m = 2/sqrt(3) (cos t + cos 3t/2 = 0 en t = pi/3)."""
+    import math as m
+    import numpy as np
+    th = np.linspace(0, 2 * m.pi, 200001)
+    def d(fase, mm):
+        return 0.5 + mm / 2 * np.sin(th + fase) + mm / 12 * np.sin(3 * th)
+    def var(fase, mm, vdc=1.0):
+        return (d(fase, mm) - 0.5) * vdc
+    mm = 0.9
+    vab, vbc, vca = var(0, mm) - var(-2 * m.pi / 3, mm), var(-2 * m.pi / 3, mm) - var(2 * m.pi / 3, mm), var(2 * m.pi / 3, mm) - var(0, mm)
+    k = mm * m.sqrt(3) / 2
+    assert np.max(np.abs(vab - k * np.sin(th + m.pi / 6))) < 1e-12
+    assert np.max(np.abs(vbc - k * np.sin(th - m.pi / 2))) < 1e-12                     # impreso: sin(wt - pi/2)
+    assert np.max(np.abs(vca - k * np.sin(th + 5 * m.pi / 6))) < 1e-12                 # impreso: sin(wt + 5pi/6)
+    crit = 2 / m.sqrt(3)
+    assert abs(np.max(d(0, crit)) - 1.0) < 1e-9 and np.max(d(0, crit)) <= 1 + 1e-12
+    assert np.max(d(0, crit * 1.01)) > 1 and np.max(d(0, crit * 0.99)) < 1
+    assert np.max(np.abs(2 * np.cos(m.pi / 3) + np.cos(m.pi))) < 1e-12                # extremo en t = pi/3

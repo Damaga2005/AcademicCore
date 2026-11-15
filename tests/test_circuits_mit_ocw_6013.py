@@ -148,3 +148,53 @@ def test_ps6_2_c_diodo_en_inversa_con_bateria_de_1_v_corriente_y_tension_estacio
     inf = resolver_dc(c)
     assert abs(float(inf.solucion.tensiones["n"]) - 1.0) < 1e-12
     assert abs((2 - float(inf.solucion.tensiones["n"])) / 100 - 0.01) < 1e-12
+
+
+# ---------------- Examen (S09) P4 y Quiz 2 P4: linea con carga RC en serie y ROE ----------------
+def _zin_motor(z0, beta, d, zl):
+    linea = L.LineZGamma(DC(D(z0), D(0)), L.PropagationConstant(D(0), beta), D(str(d)))
+    return _c(L.input_impedance(linea, L.load_impedance(zl)).require_finite())
+
+
+def test_examen_p4_a_b_carga_r_mas_c_en_serie_potencia_reflejada_y_distancia_al_maximo_de_corriente():
+    """Z0 = 100, R = 100, C = 1e-10/(2 pi) F (el '2 pi' se pierde en el texto: Zn = 1 - j es lo impreso), f = 100 MHz, lambda = 3 m.
+    Impreso: Gamma = -j/(2-j), F = |G|^2 = 1/5; Dmin = lambda/8 + phi/720 con phi = 26,57 deg (tg phi = 1/2)."""
+    c0, f, z0 = 3e8, 1e8, 100.0
+    cap = 1e-10 / (2 * math.pi)
+    zl = 100 + 1 / (1j * 2 * math.pi * f * cap)
+    assert abs(zl - (100 - 100j)) < 1e-9 * 100
+    g = (zl - z0) / (zl + z0)
+    assert abs(g - (-1j) / (2 - 1j)) < 1e-12 and abs(abs(g) ** 2 - 1 / 5) < 1e-12
+    lam = c0 / f
+    phi = math.degrees(math.atan(1 / 2))
+    dmin = lam * (1 / 8 + phi / 720)                                               # impreso
+    # oraculo: Gamma(d) = G e^{-2 j beta d} real y negativa (tension minima = corriente maxima)
+    gd = g * cmath.exp(-2j * (2 * math.pi / lam) * dmin)
+    assert abs(gd.imag) < 1e-12 and gd.real < 0 and abs(abs(gd) - 1 / math.sqrt(5)) < 1e-12
+    # motor: Zin en dmin es real y vale Z0 (1-|G|)/(1+|G|)
+    zin = _zin_motor(100, 2 * PI / D(3), dmin, _z(100, -100))
+    assert abs(zin.imag) < 1e-9 and abs(zin.real - z0 * (1 - abs(g)) / (1 + abs(g))) < 1e-9
+
+
+def test_examen_p4_c_adaptacion_con_condensador_serie_a_lambda_cuartos_mas_phi_120():
+    """Impreso: D = lambda/4 + phi/120 (m), Cm = 1e-10/(2 pi): en ese punto Zn = 1 + j y el condensador en serie (-j) adapta."""
+    lam, z0 = 3.0, 100.0
+    phi = math.degrees(math.atan(1 / 2))
+    d = lam / 4 + phi / 120
+    zin = _zin_motor(100, 2 * PI / D(3), d, _z(100, -100))
+    assert abs(zin - (100 + 100j)) < 1e-6                                          # Zn = 1 + j
+    xc = 1 / (2 * math.pi * 1e8 * (1e-10 / (2 * math.pi)))                         # 100 ohm
+    assert abs(xc - 100) < 1e-9
+    assert abs((zin - 1j * xc) - z0) < 1e-6                                        # tras el condensador: 100 ohm = Z0
+
+
+def test_quiz2_p4_inductancia_por_metro_y_minimo_de_tension_con_roe_3():
+    """Z0 = 100 ohm, c = 3e8: L' = Z0/c = 3,33e-7 H/m; ROE 3: |G| = 1/2, F = 1/4; en el minimo Z = Z0/3 = 33,3 ohm (impreso)."""
+    assert abs(100 / 3e8 - 3.33e-7) < 1e-9
+    roe = 3
+    g = (roe - 1) / (roe + 1)
+    assert g == 0.5 and g ** 2 == 0.25
+    # carga con minimo de tension en la carga: Zl = Z0/ROE, el motor da |G| = 1/2 y G negativo real
+    gam = L.reflection_coefficient(L.load_impedance(_z("33.3333333333333333333333333")), DC(D(100), D(0))).require_finite()
+    assert abs(_c(gam) - (-0.5)) < 1e-12
+    assert abs(100 * (1 - g) / (1 + g) - 100 / 3) < 1e-12
