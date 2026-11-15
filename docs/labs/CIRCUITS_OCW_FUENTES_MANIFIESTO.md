@@ -4,20 +4,22 @@ Fecha: 2026-11-15. Los PDF **no se versionan** (la licencia de las fuentes, CC B
 
 ## Cómo recuperarlos
 
-- **MIT OpenCourseWare**: cada curso ofrece un zip oficial en `<URL del curso>download/`; el zip trae `content_map.json` y `static_resources/`. Los PDF de la tabla están ahí (los nombres con prefijo de 32 hex son los de OCW).
+- **MIT OpenCourseWare**: cada curso ofrece un zip oficial en `<URL del curso><N.NNN-term-year>.zip` (p. ej. `https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/6.003-fall-2011.zip`; las URL exactas están en la tabla de abajo). **Ojo:** `<URL del curso>download/` devuelve la página HTML del curso, no el zip (una versión anterior de este manifiesto lo decía mal). El zip trae `content_map.json` y `static_resources/`; los PDF son los de `static_resources/` (los nombres con prefijo de 32 hex son los de OCW).
 - **TU Delft OCW**: PDF sueltos en `https://ocw.tudelft.nl/wp-content/uploads/<nombre>`. La plataforma anuncia su sustitución a finales de 2026: si falla, buscar el mismo nombre en archive.org (no comprobado).
+- **Verificación automática**: `python tools/verify_ocw_manifest.py <dir_fuera_del_repo>` descarga todo (~280 MB) y compara las 82 huellas. `tests/test_circuits_ocw_manifiesto.py` solo comprueba la coherencia del documento, sin red.
+- **Última verificación contra descarga real (2026-11-15, desde un contenedor limpio sin copia previa)**: 76/76 PDF de MIT (extraídos de los 6 zips) y 6/6 de TU Delft coinciden con la huella: 82/82. Si MIT republica un curso, las huellas pueden dejar de coincidir.
 - Comprobar con `sha256sum`: si la huella no coincide, OCW ha publicado otra versión y las cifras de los tests deben revisarse.
 
 ## Cursos
 
 | Curso | URL |
 |---|---|
-| 6.003 Signals and Systems (otoño 2011) | https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/ |
-| 6.012 (otoño 2009; incluye exámenes S06, S08) | https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/ |
-| 6.012 (otoño 2005) | https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/ |
-| 6.013 Electromagnetics and Applications (primavera 2009) | https://ocw.mit.edu/courses/6-013-electromagnetics-and-applications-spring-2009/ |
-| 6.101 Introductory Analog Electronics Laboratory (primavera 2007) | https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/ |
-| 6.622 Power Electronics (primavera 2023) | https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/ |
+| 6.003 Signals and Systems (otoño 2011) | https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/ — zip: https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/6.003-fall-2011.zip |
+| 6.012 (otoño 2009; incluye exámenes S06, S08) | https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/ — zip: https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/6.012-fall-2009.zip |
+| 6.012 (otoño 2005) | https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/ — zip: https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2005/6.012-fall-2005.zip |
+| 6.013 Electromagnetics and Applications (primavera 2009) | https://ocw.mit.edu/courses/6-013-electromagnetics-and-applications-spring-2009/ — zip: https://ocw.mit.edu/courses/6-013-electromagnetics-and-applications-spring-2009/6.013-spring-2009.zip |
+| 6.101 Introductory Analog Electronics Laboratory (primavera 2007) | https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/ — zip: https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/6.101-spring-2007.zip |
+| 6.622 Power Electronics (primavera 2023) | https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/ — zip: https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/6.622-spring-2023.zip |
 | TU Delft ET4119 / ET4252 / ET8017 | https://ocw.tudelft.nl/course-exercises/electronic-power-conversion-exercises/ (PDF en `https://ocw.tudelft.nl/wp-content/uploads/`) |
 
 ## Soluciones y respuestas descargadas (82 PDF con «sol», «soln» o «answers» en el nombre)
