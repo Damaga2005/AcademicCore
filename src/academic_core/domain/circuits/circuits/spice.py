@@ -24,16 +24,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from academic_core.domain.circuits.circuit import (
-    COMPONENT_PINS, Circuit, CircuitError, Component, _REF_RE,
+    Circuit, CircuitError, Component, _REF_RE,
 )
 from academic_core.domain.circuits.circuits.contrato import (
-    EntradaInvalida, magnitud,
+    EntradaInvalida,
 )
 from academic_core.domain.circuits.circuits.spice_expr import (
     asignaciones, evalua, resuelve_parametros,
 )
 from academic_core.domain.circuits.units import (
-    Quantity, parse_quantity, parse_unit,
+    Quantity, parse_unit,
 )
 
 #: sufijo SPICE → exponente (insensible a caja; M es mili, MEG es mega)
@@ -941,7 +941,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     # los `{expr}` de la instancia (AREA, W, L) antes de sustituirlos (§7.2)
     instancia_cruda = dict(instancia)
     resto_crudo = list(resto)
-    if original:
+    if original and resto:        # sin nombre de modelo no hay nada que recuperar (y se rehúsa abajo)
         import re
         crudos_t = re.findall(r"(?:[^\s{']|\{[^}]*\}|'[^']*')+", original)
         if len(crudos_t) == len(toks):

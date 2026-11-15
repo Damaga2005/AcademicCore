@@ -1,0 +1,25 @@
+rc ngspice raw fixtures
+V1 in 0 DC 1 AC 1 PULSE(0 1 0 1n 1n 1 2)
+R1 in out 1k
+C1 out 0 100n
+.control
+set filetype=binary
+op
+write op_b.raw
+set filetype=ascii
+write op_a.raw
+ac dec 3 10 10k
+write ac_a.raw
+set filetype=binary
+write ac_b.raw
+tran 200u 2m
+write tran_b.raw
+set filetype=ascii
+write tran_a.raw
+set filetype=binary
+set appendwrite
+write multi_b.raw
+ac dec 3 10 10k
+write multi_b.raw
+.endc
+.end

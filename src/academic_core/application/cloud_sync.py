@@ -132,9 +132,19 @@ class CloudSyncService:
     def _mark_from_events(self, state: dict, events: list, status: str,
                           now: int, detail: str) -> None:
         by_id = {e.resource_id: e for e in events}
+        # CI-15 §18.5: si los únicos conflictos son de proyectos (se conservan las dos
+        # versiones), el resto de recursos no se marca como conflicto.
+        solo_proyectos = status == "conflict" and not any(
+            e.conflict and e.operation != "conflict-kept-both" for e in events)
         for rid in sorted(state):
             e = by_id.get(rid)
-            if e is not None and getattr(e, "conflict", False) and status == "synced":
+            if e is not None and e.operation == "conflict-kept-both":
+                self.store.set_status(rid, "conflict", now, "kept-both")
+            elif solo_proyectos:
+                self.store.set_status(rid, "synced", now, "converged")
+            elif state[rid].kind == S.PROJECT_KIND and status == "conflict":
+                self.store.set_status(rid, "synced", now, "converged")
+            elif e is not None and getattr(e, "conflict", False) and status == "synced":
                 self.store.set_status(rid, "conflict", now, "lww-resolved")
             else:
                 self.store.set_status(rid, status, now, detail)

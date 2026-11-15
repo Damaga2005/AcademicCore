@@ -292,32 +292,38 @@ class SchematicDoc:
         if schema > SCHEMA:
             raise EntradaInvalida(
                 f"schema {schema} mayor que {SCHEMA}: actualiza el programa")
-        meta = doc.get("meta", {})
-        out = cls(titulo=meta.get("titulo", ""),
-                  asignatura=meta.get("asignatura", ""),
-                  bloque=meta.get("bloque", ""),
-                  modelos=doc.get("modelos", []),
-                  cables=doc.get("cables", []),
-                  junctions=doc.get("junctions", []),
-                  anotaciones=list(doc.get("annotations", [])),
-                  analisis=doc.get("analisis", []),
-                  modo_dibujo=doc.get("modo_dibujo", ""),
-                  etiquetas=doc.get("etiquetas", []),
-                  notas=doc.get("notas", ""),
-                  convenciones=meta.get("convencion", {}),
-                  bloques=list(doc.get("bloques", [])),
-                  parametros=dict(doc.get("params", {}) or {}))
-        for c in doc.get("componentes", []):
-            out.componentes.append(EsquemaEntry(
-                id=c["id"], tipo=c.get("tipo", ""), nodos=list(c["nodos"]),
-                valor=c.get("valor", ""), unidad=c.get("unidad", ""),
-                tol=c.get("tol", ""), pos=c.get("pos"),
-                rot=c.get("rot", 0), mirror=c.get("mirror", ""),
-                modelo=c.get("modelo", ""),
-                params=dict(c.get("params", {})),
-                pines=[list(p) for p in c.get("pines", [])],
-                expr=str(c.get("expr", "")),
-                expr_params=c.get("expr_params", {}) or {}))
+        try:
+            meta = doc.get("meta", {})
+            out = cls(titulo=meta.get("titulo", ""),
+                      asignatura=meta.get("asignatura", ""),
+                      bloque=meta.get("bloque", ""),
+                      modelos=doc.get("modelos", []),
+                      cables=doc.get("cables", []),
+                      junctions=doc.get("junctions", []),
+                      anotaciones=list(doc.get("annotations", [])),
+                      analisis=doc.get("analisis", []),
+                      modo_dibujo=doc.get("modo_dibujo", ""),
+                      etiquetas=doc.get("etiquetas", []),
+                      notas=doc.get("notas", ""),
+                      convenciones=meta.get("convencion", {}),
+                      bloques=list(doc.get("bloques", [])),
+                      parametros=dict(doc.get("params", {}) or {}))
+            for c in doc.get("componentes", []):
+                out.componentes.append(EsquemaEntry(
+                    id=c["id"], tipo=c.get("tipo", ""), nodos=list(c["nodos"]),
+                    valor=c.get("valor", ""), unidad=c.get("unidad", ""),
+                    tol=c.get("tol", ""), pos=c.get("pos"),
+                    rot=c.get("rot", 0), mirror=c.get("mirror", ""),
+                    modelo=c.get("modelo", ""),
+                    params=dict(c.get("params", {})),
+                    pines=[list(p) for p in c.get("pines", [])],
+                    expr=str(c.get("expr", "")),
+                    expr_params=c.get("expr_params", {}) or {}))
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            # CI-15 §19.1: un fichero con campos que faltan o de otro tipo se rechaza con
+            # un mensaje seguro (antes salía un `KeyError` suelto).
+            raise EntradaInvalida(
+                f"esquema mal formado ({type(exc).__name__}: {str(exc)[:40]})") from None
         fallos = out.valida()
         if fallos:
             raise EntradaInvalida("; ".join(fallos))

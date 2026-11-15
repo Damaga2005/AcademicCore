@@ -351,7 +351,7 @@ class TutorPanel(QWidget):
     def exporta_a(self, ruta: str, formato: str) -> None:
         try:
             datos = self.svc.exporta_cuaderno(self._crea_cuaderno(), formato)
-            with open(ruta, "wb" if isinstance(datos, bytes) else "w", **({} if isinstance(datos, bytes) else {"encoding": "utf-8"})) as fh:
+            with open(ruta, "wb" if isinstance(datos, bytes) else "w", **({} if isinstance(datos, bytes) else {"encoding": "utf-8", "newline": "\n"})) as fh:
                 fh.write(datos)
         except (AcademicCoreError, OSError) as e:
             return self._error(e)

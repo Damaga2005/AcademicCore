@@ -106,6 +106,8 @@ class Cadena(str):
 
 
 def _hijos(nodo, clave: str) -> list:
+    if not isinstance(nodo, list):          # un átomo o un hijo que falta: no tiene hijos
+        return []
     return [h for h in nodo[1:] if isinstance(h, list) and h and h[0] == clave]
 
 
@@ -122,6 +124,8 @@ def _num(a) -> float:
 
 
 def _xy(nodo) -> tuple:
+    if not isinstance(nodo, list) or len(nodo) < 3:
+        raise EntradaInvalida("faltan coordenadas en el fichero")
     return (_num(nodo[1]), _num(nodo[2]))
 
 

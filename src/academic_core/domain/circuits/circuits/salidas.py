@@ -110,11 +110,30 @@ def netlist_jerarquico(circuito: Circuit,
 
 
 # -- informe de práctica ---------------------------------------------------------------
+#: Anexo C: lo que se supone cuando el enunciado no declara nada (se marca «supuesto»).
+CONVENCIONES_SUPUESTAS = (
+    ("Amplitud", "pico en circuitos y fasores; eficaz en potencia"),
+    ("Fasor", "e^{+jωt}"),
+    ("Referencia de fase", "coseno"),
+    ("Signo de potencia", "convención pasiva (absorbida +)"),
+    ("Temperatura", "300 K (290 K en ruido)"),
+    ("Impedancia de referencia S", "50 Ω"),
+    ("Constantes", "CODATA 2018 / SI 2019; las del enunciado prevalecen"),
+)
+
+
 def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None = None,
                      *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
                      resultados=(), medidas=(), pasos=(), notas: str = "",
-                     aplanar_bom: bool = True) -> A.Document:
+                     aplanar_bom: bool = True, metodo: str = "", convenciones=None,
+                     sellos=()) -> A.Document:
     """El informe de práctica como `Document` de `documents/`.
+
+    CI-15 §18.2 añade tres secciones, **solo cuando se piden**: ``metodo`` (texto),
+    ``convenciones`` (``None`` = no aparece; un dict o pares ``(nombre, valor)`` = las
+    declaradas; ``"supuestas"`` = las del Anexo C marcadas como supuestas) y ``sellos``
+    (pares ``(nombre, valor)``: digests y estado de reproducibilidad). El esquema
+    como imagen no es del AST: lo añade `render_informe(…, esquema_png=)` en HTML.
 
     ``resultados`` son pares ``(magnitud, valor)``; ``medidas`` son cuádruplas
     ``(magnitud, teoría, simulación, medida)``; ``pasos`` es una lista de textos
@@ -129,6 +148,18 @@ def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None =
     hijos: list = [
         A.heading(1, [A.text(nombre)]),
         _seccion("Enunciado", *_parrafos(enunciado)),
+    ]
+    if metodo:
+        hijos.append(_seccion("Método", *_parrafos(metodo)))
+    if convenciones is not None:
+        if convenciones == "supuestas":
+            filas_c = [(k, f"{v} (supuesto)") for k, v in CONVENCIONES_SUPUESTAS]
+        else:
+            filas_c = [(str(k), str(v)) for k, v in
+                       (convenciones.items() if hasattr(convenciones, "items") else convenciones)]
+        if filas_c:
+            hijos.append(_seccion("Convenciones", _tabla_pares(("Convención", "Valor"), filas_c)))
+    hijos += [
         _seccion("Componentes", _tabla_bom(filas)),
         _seccion("Netlist", A.code_block(netlist_jerarquico(circuito, biblioteca), "spice")),
     ]
@@ -144,26 +175,41 @@ def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None =
                               _tabla_medidas(medidas)))
     if notas or circuito.notes:
         hijos.append(_seccion("Notas", *_parrafos(notas or circuito.notes)))
+    if sellos:
+        hijos.append(_seccion("Sellos", _tabla_pares(
+            ("Sello", "Valor"), [(str(k), str(v)) for k, v in sellos])))
     doc = A.Document(A.Metadata(title=nombre, origin="circuit:informe"),
                      ({"parser": "circuits", "version": "7.9"},), tuple(hijos))
     A.validate(doc)
     return doc
 
 
-def render_informe(doc: A.Document, formato: str = "md") -> str:
+def render_informe(doc: A.Document, formato: str = "md", esquema_png: bytes | None = None,
+                   nombre_imagen: str = "esquema.png") -> str:
     """Renderiza el informe: ``md`` (por defecto), ``html`` o ``latex``.
 
     El HTML y el LaTeX salen como documentos completos (con cabecera) para que
-    se guarden tal cual: el LaTeX compila a PDF con `pdflatex`.
+    se guarden tal cual: el LaTeX compila a PDF con `pdflatex`. ``esquema_png`` (la imagen
+    del esquema) se incrusta en HTML y en Markdown como URI `data:` justo tras el título; en
+    LaTeX no se puede incrustar: el `.tex` referencia el fichero ``nombre_imagen`` (con
+    `\\includegraphics`) y **quien escribe el `.tex` debe guardar el PNG con ese nombre al
+    lado**. En todos los formatos el esquema va además como netlist.
     """
     from academic_core.documents import render_html, render_latex, render_markdown
     f = (formato or "md").lower()
     if f in ("md", "markdown"):
-        return render_markdown.render(doc)
+        texto = render_markdown.render(doc)
+        return _con_esquema_md(texto, esquema_png, doc.meta.title) if esquema_png else texto
     if f == "html":
-        return _envoltura_html(render_html.render(doc), doc.meta.title)
+        cuerpo = render_html.render(doc)
+        if esquema_png:
+            cuerpo = _con_esquema_html(cuerpo, esquema_png, doc.meta.title)
+        return _envoltura_html(cuerpo, doc.meta.title)
     if f in ("tex", "latex"):
-        return _envoltura_latex(render_latex.render(doc), doc.meta.title)
+        cuerpo = render_latex.render(doc)
+        if esquema_png:
+            cuerpo = _con_esquema_latex(cuerpo, esquema_png, nombre_imagen)
+        return _envoltura_latex(cuerpo, doc.meta.title)
     raise EntradaInvalida(f"formato de informe desconocido: {formato!r}")
 
 
@@ -199,7 +245,11 @@ def _clave_de(c) -> tuple[str, str, str]:
 
 
 def _csv(campo: str) -> str:
-    if any(ch in campo for ch in ',"\n'):
+    """Un campo CSV (RFC 4180): comillas si lleva coma, comilla, `\\n` o `\\r`, y protegido
+    contra la inyección de fórmulas (`sim_csv.celda_segura`)."""
+    from academic_core.domain.circuits.circuits.sim_csv import celda_segura
+    campo = celda_segura(campo)
+    if any(ch in campo for ch in ',"\n\r'):
         return '"' + campo.replace('"', '""') + '"'
     return campo
 
@@ -229,6 +279,57 @@ def _hojas_alcanzables(circuito: Circuit, biblioteca: dict[str, SubSheet]) -> se
             out.add(nombre)
             cola.append(hoja.circuito)
     return out
+
+
+def _valida_png(png: bytes) -> None:
+    if not bytes(png).startswith(b"\x89PNG\r\n\x1a\n"):
+        raise EntradaInvalida("el esquema no es un PNG")
+    if len(png) > 8 * 1024 * 1024:
+        raise EntradaInvalida("el esquema es demasiado grande para incrustarlo")
+
+
+def _con_esquema_md(texto: str, png: bytes, titulo: str) -> str:
+    """Imagen `data:` en Markdown, tras la primera línea `# título` (o al principio)."""
+    import base64
+    _valida_png(png)
+    alt = f"Esquema de {titulo}".replace("[", "(").replace("]", ")").replace("\n", " ")
+    figura = ("## Esquema\n\n![" + alt + "](data:image/png;base64,"
+              + base64.b64encode(bytes(png)).decode("ascii") + ")\n\n")
+    lineas = texto.split("\n")
+    for i, ln in enumerate(lineas):
+        if ln.startswith("# "):
+            return "\n".join(lineas[:i + 1]) + "\n\n" + figura.rstrip("\n") + "\n" + "\n".join(lineas[i + 1:])
+    return figura + texto
+
+
+def _con_esquema_latex(cuerpo: str, png: bytes, nombre: str) -> str:
+    _valida_png(png)
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.png", nombre or ""):
+        raise EntradaInvalida(f"nombre de imagen no válido para LaTeX: {nombre!r}")
+    return ("\\section{Esquema}\n\\begin{center}\n"
+            f"\\includegraphics[width=\\linewidth]{{{nombre}}}\n\\end{{center}}\n\n" + cuerpo)
+
+
+def _con_esquema_html(cuerpo: str, png: bytes, titulo: str) -> str:
+    """Incrusta la imagen tras el primer `</h1>` (o al principio si no hay título)."""
+    import base64
+    from html import escape
+    _valida_png(png)
+    figura = ("<h2>Esquema</h2>\n<p><img alt=\"" + escape(f"Esquema de {titulo}", quote=True)
+              + "\" src=\"data:image/png;base64," + base64.b64encode(bytes(png)).decode("ascii")
+              + "\"></p>\n")
+    fin = cuerpo.find("</h1>")
+    if fin < 0:
+        return figura + cuerpo
+    fin += len("</h1>")
+    return cuerpo[:fin] + "\n" + figura + cuerpo[fin:]
+
+
+def _tabla_pares(cabecera: tuple, filas) -> A.Node:
+    cab = A.table_row([A.table_cell([A.text(t)], header=True) for t in cabecera])
+    cuerpo = [A.table_row([A.table_cell([A.text(c)]) for c in fila]) for fila in filas]
+    return A.table(cab, cuerpo)
 
 
 def _seccion(titulo: str, *cuerpo) -> A.Node:
@@ -276,6 +377,24 @@ def _envoltura_html(cuerpo: str, titulo: str) -> str:
             f"{cuerpo}\n</body>\n</html>\n")
 
 
+# Símbolos que `inputenc` no conoce y que salen en los informes (✔ del sello, Ω, ≈, letras
+# griegas…). Se declaran en el preámbulo; sin ellos `pdflatex` aborta (comprobado con pdflatex).
+_UNICODE_LATEX = {
+    "✔": "\\checkmark", "✘": "\\times", "≈": "\\approx", "\u03a9": "\\Omega", "\u2126": "\\Omega",
+    "μ": "\\mu", "−": "-", "≤": "\\leq", "≥": "\\geq", "≠": "\\neq", "∞": "\\infty",
+    "π": "\\pi", "√": "\\surd", "Δ": "\\Delta", "∑": "\\sum", "∂": "\\partial",
+    "⇒": "\\Rightarrow", "↔": "\\leftrightarrow", "≡": "\\equiv", "∥": "\\parallel",
+    "⊥": "\\perp", "ω": "\\omega", "α": "\\alpha", "β": "\\beta", "γ": "\\gamma",
+    "λ": "\\lambda", "φ": "\\varphi", "θ": "\\theta",
+}
+
+
+def _declara_unicode() -> str:
+    return "".join(
+        f"\\DeclareUnicodeCharacter{{{ord(c):04X}}}{{\\ensuremath{{{m}}}}}\n"
+        for c, m in _UNICODE_LATEX.items() if m)
+
+
 def _envoltura_latex(cuerpo: str, titulo: str) -> str:
     from academic_core.documents.render_latex import escape
     pre = ("% !TEX program = pdflatex\n"
@@ -283,8 +402,9 @@ def _envoltura_latex(cuerpo: str, titulo: str) -> str:
            "\\usepackage[utf8]{inputenc}\n"
            "\\usepackage[T1]{fontenc}\n"
            "\\usepackage{amsmath}\n"
+           "\\usepackage{amssymb}\n"
            "\\usepackage{graphicx}\n"
-           "\\usepackage{booktabs}\n")
+           "\\usepackage{booktabs}\n" + _declara_unicode())
     return (pre + "\\title{" + escape(titulo) + "}\n"
             + "\\begin{document}\n\\maketitle\n" + cuerpo
             + "\n\\end{document}\n")

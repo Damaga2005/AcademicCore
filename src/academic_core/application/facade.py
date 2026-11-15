@@ -139,7 +139,7 @@ class AcademicApp:
         self.sync_store = SyncLogRepository(self.db)
         self.device_id = ensure_device_id(self.personal)
         self.sync = SyncService(self.personal, SearchHistoryRepository(self.db),
-                                self.sync_store, self.device_id)
+                                self.sync_store, self.device_id, circuits=self.engineering)
         # -- F13 cloud sync (offline-first sobre F13-ext, sin segundo motor) --
         from academic_core.application.cloud_sync import CloudSyncService
         from academic_core.infrastructure.cloud_transport import (

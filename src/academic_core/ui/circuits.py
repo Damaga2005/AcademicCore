@@ -25,9 +25,11 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.application import schematic as S
+from academic_core.application.circuits_archivos import lee_fichero_acotado
 from academic_core.domain.circuits.circuits import bloques as B
 from academic_core.domain.circuits.circuits import dibujo as D
 from academic_core.domain.circuits.circuits import editor as E
+from academic_core.domain.circuits.circuits.formato import nombre_fichero_seguro
 from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
 from academic_core.ui.control import ControlPage
@@ -76,6 +78,10 @@ def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     t.setShowGrid(False)
     return t
+
+
+#: Intervalo del autoguardado (instantánea de historial) del circuito abierto.
+AUTOGUARDADO_MS = 60_000
 
 
 class EngineeringPanel(QWidget):
@@ -285,6 +291,10 @@ class EngineeringPanel(QWidget):
         self.status.setProperty("role", "crumb-current")
         self.pill = QLabel("EN ESPERA")
         apply_status_style(self.pill, UiState.IDLE)
+        self.verif = QLabel("")           # CI-15 §18.1: verificación de huellas al abrir
+        self.verif.setProperty("role", "crumb-current")
+        self.verif.setAccessibleName("Verificación del proyecto")
+        tools.addWidget(self.verif)
         tools.addWidget(self.status)
         tools.addWidget(self.pill)
         root.addLayout(tools)
@@ -363,6 +373,8 @@ class EngineeringPanel(QWidget):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
             edit.addWidget(b)
+        from academic_core.ui.circuits_archivos import ArchivosMenu
+        self.archivos = ArchivosMenu(self, edit)          # CI-15 §18: menú «Archivo»
         edit.addStretch(1)
         root.addLayout(edit)
 
@@ -532,6 +544,13 @@ class EngineeringPanel(QWidget):
         self.btn_snapshot.clicked.connect(self._snapshot)
         self.btn_export_img.clicked.connect(self._exportar_esquema)
         self.btn_versions.clicked.connect(self._versions)
+        # CI-15 §18.1: instantánea automática del circuito abierto (historial, no sustituye a
+        # «Guardar versión»); cada edición ya se escribe en la base al momento.
+        from PySide6.QtCore import QTimer
+        self._reloj_auto = QTimer(self)
+        self._reloj_auto.setInterval(AUTOGUARDADO_MS)
+        self._reloj_auto.timeout.connect(self._autoguarda)
+        self._reloj_auto.start()
         # Scoped to the schematic page: the netlist editor keeps its own Ctrl+A/C/V/X.
         self._edit_shortcuts: list[QShortcut] = []
         for seq, slot in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo),
@@ -572,6 +591,7 @@ class EngineeringPanel(QWidget):
         self.btn_snapshot.setEnabled(bool(self.project and self.circuit_name))
         self.btn_export_img.setEnabled(bool(self.project and self.circuit_name))
         self.btn_versions.setEnabled(bool(self.project and self.circuit_name))
+        self.archivos.sincroniza()
         self.btn_share.setEnabled(bool(self.project and self.circuit_name))
         self.btn_pull.setEnabled(bool(self.project and self.circuit_name))
         self.btn_library.setEnabled(bool(self.project and self.circuit_name))
@@ -668,6 +688,29 @@ class EngineeringPanel(QWidget):
                 self.circuits.addItem(QListWidgetItem(name))
         self._sync_actions()
         self._refresh_detail()
+        self._verifica_al_abrir()
+
+    def _verifica_al_abrir(self) -> None:
+        """§18.1: abrir un proyecto verifica las huellas de sus resultados y adjuntos.
+
+        Solo al **cambiar** de proyecto (no en cada recarga). El resultado va junto al estado;
+        un fallo al verificar se dice (no se muestra «verificado» sin haberlo hecho).
+        """
+        if not self.project:
+            self._abierto = None
+            self.verif.setText("")
+            return
+        if self.project == getattr(self, "_abierto", None):
+            return
+        self._abierto = self.project
+        try:
+            r = self.eng.abre_proyecto(self.project)
+            texto = r["texto"]
+        except Exception as e:  # noqa: BLE001 — no se verificó: se dice, sin rutas ni trazas
+            texto = f"⚠ No se pudo verificar el proyecto ({type(e).__name__})."
+        self.verificacion_apertura = texto
+        self.verif.setText(texto)
+        self.verif.setToolTip(texto)
 
     # -- circuits ------------------------------------------------------------------------------
     def _new_circuit(self) -> None:
@@ -790,6 +833,16 @@ class EngineeringPanel(QWidget):
             hist = E.Historial(S.freeze_layout(actual))
             self._hists[key] = hist
         return hist
+
+    def _autoguarda(self) -> int | None:
+        """CI-15: instantánea ``autoguardado`` del circuito abierto si ha cambiado."""
+        if not (self.project and self.circuit_name):
+            return None
+        try:
+            return self.eng.autoguarda(self.project, self.circuit_name,
+                                       intervalo_s=AUTOGUARDADO_MS // 1000)
+        except Exception:  # noqa: BLE001 — el autoguardado nunca debe romper la edición
+            return None
 
     def _invalidate_history(self) -> None:
         self._hists.pop(self._hist_key(), None)
@@ -1195,7 +1248,7 @@ class EngineeringPanel(QWidget):
             origen = v["origen"]
         from pathlib import Path
         try:
-            datos = Path(path).read_bytes()      # UTF-16 / Latin-1: lo decide `decodifica`
+            datos = lee_fichero_acotado(path)    # UTF-16 / Latin-1: lo decide `decodifica`
             ids, informe = self.eng.importar_lib(self.project, datos, Path(path).name, origen)
         except Exception as e:
             show_ui_error(self, e, "Importar .lib")
@@ -2612,7 +2665,7 @@ class EngineeringPanel(QWidget):
                 return
         try:
             from pathlib import Path
-            texto = Path(ruta).read_text(encoding="utf-8")
+            texto = lee_fichero_acotado(ruta).decode("utf-8")
             nombre, avisos = self.eng.importar_kicad(self.project, texto, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar KiCad")
@@ -2639,7 +2692,7 @@ class EngineeringPanel(QWidget):
                 return
         try:
             from pathlib import Path
-            datos = Path(ruta).read_bytes()          # UTF-16 o Latin-1: lo decide el dominio
+            datos = lee_fichero_acotado(ruta)        # UTF-16 o Latin-1: lo decide el dominio
             nombre, avisos = self.eng.importar_ltspice(self.project, datos, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar LTspice")
@@ -2666,7 +2719,7 @@ class EngineeringPanel(QWidget):
                 return
         try:
             from pathlib import Path
-            datos = Path(ruta).read_bytes()
+            datos = lee_fichero_acotado(ruta)
             nombre, avisos = self.eng.importar_falstad(self.project, datos, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar Falstad")
@@ -2757,7 +2810,7 @@ class EngineeringPanel(QWidget):
         if not (self.project and self.circuit_name):
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Exportar esquema", f"{self.circuit_name}.svg",
+            self, "Exportar esquema", nombre_fichero_seguro(self.circuit_name, "svg"),
             "SVG (*.svg);;PNG (*.png)")
         if not path:
             return
@@ -2778,14 +2831,17 @@ class EngineeringPanel(QWidget):
             if texto is None:
                 return
         path, elegido = QFileDialog.getSaveFileName(
-            self, "Exportar salida", f"{self.circuit_name or 'circuito'}{ext}", filtro)
+            self, "Exportar salida",
+            nombre_fichero_seguro(self.circuit_name or "circuito", ext.lstrip(".")), filtro)
         if not path:
             return
         try:
             if clave == "informe":
                 path = str(self.guardar_informe(path, elegido))
             else:
-                Path(path).write_text(texto, encoding="utf-8")
+                Path(path).write_text(texto, encoding="utf-8", newline="\n")
+        except InterruptedError:
+            return                       # el usuario no quiso sobrescribir
         except Exception as e:
             show_ui_error(self, e, "Exportar salida")
             return
@@ -2805,14 +2861,44 @@ class EngineeringPanel(QWidget):
             ext = next((e for e in formatos if f"*{e})" in (filtro or "")), ".md")
             ruta, f = ruta.with_suffix(ext), formatos[ext]
         p, n = self.project, self.circuit_name
+        if ruta != Path(path) and ruta.exists():
+            # el diálogo confirmó «path», no el nombre con otra extensión (§19.1)
+            from academic_core.ui.dialogs import confirm
+            if not confirm(self, f"«{ruta.name}» ya existe. ¿Sobrescribirlo?",
+                           title="Sobrescribir", confirm_text="Sobrescribir"):
+                raise InterruptedError("cancelado")
+        esquema = self._esquema_png()
+        pasos, resultados = self.eng.resolucion_para_informe(p, n)
+        extra = {"metodo": self.eng.metodo_de_resolucion(p, n), "convenciones": "supuestas",
+                 "con_sellos": True, "esquema_png": esquema,
+                 "pasos": pasos, "resultados": resultados}
         if f == "docx":
-            ruta.write_bytes(self.eng.informe_practica_docx(p, n))
+            ruta.write_bytes(self.eng.informe_practica_docx(p, n, **extra))
         elif f == "pdf":
             from academic_core.ui.informe_pdf import html_a_pdf
-            html_a_pdf(self.eng.informe_practica(p, n, "html"), ruta, n)
+            html_a_pdf(self.eng.informe_practica(p, n, "html", **extra), ruta, n)
         else:
-            ruta.write_text(self.eng.informe_practica(p, n, f), encoding="utf-8")
+            if f == "latex" and esquema:          # LaTeX no incrusta: el PNG va al lado
+                nombre = "".join(c if c.isalnum() or c in "_-" else "_" for c in ruta.stem)
+                extra["nombre_imagen"] = f"{nombre}_esquema.png"
+                (ruta.parent / extra["nombre_imagen"]).write_bytes(esquema)
+            ruta.write_text(self.eng.informe_practica(p, n, f, **extra), encoding="utf-8",
+                            newline="\n")
         return ruta
+
+    def _esquema_png(self) -> bytes | None:
+        """El esquema tal como se ve, en PNG (o None si no se puede pintar)."""
+        try:
+            from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+            datos = QByteArray()               # tiene que vivir más que el buffer
+            buf = QBuffer(datos)
+            buf.open(QIODevice.OpenModeFlag.WriteOnly)
+            if not self.schematic.canvas.grab().save(buf, "PNG"):
+                return None
+            buf.close()
+            return bytes(datos)
+        except Exception:  # noqa: BLE001 — sin imagen el informe sale igual (con la netlist)
+            return None
 
     def _spice_para_destino(self, texto: str) -> str | None:
         """§7.6.3: preguntar para qué simulador es el netlist (ngspice por defecto)."""

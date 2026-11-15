@@ -468,7 +468,7 @@ class VirtualLabPanel(QWidget):
             show_ui_error(self, exc, "Guardar")
             return
         from pathlib import Path
-        Path(path).write_text(text, encoding="utf-8")
+        Path(path).write_text(text, encoding="utf-8", newline="\n")   # §18.3: `\n`, no `\r\n`
         self._render(f"guardados {len(text)} bytes en {path}")
 
     def _load(self) -> None:

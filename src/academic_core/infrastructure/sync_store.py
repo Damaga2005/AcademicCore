@@ -64,6 +64,14 @@ class SyncLogRepository:
         finally:
             cx.close()
 
+    def states_of_kind(self, kind: str) -> list[dict]:
+        cx = self.db.connect()
+        try:
+            return [dict(r) for r in cx.execute(
+                "SELECT * FROM sync_state WHERE kind=? ORDER BY resource_id", (kind,)).fetchall()]
+        finally:
+            cx.close()
+
     def put_state(self, record: S.SyncRecord) -> None:
         with self._tx() as cx:
             cx.execute("INSERT OR REPLACE INTO sync_state(resource_id, kind, version_ms,"
@@ -113,6 +121,18 @@ class SyncLogRepository:
                        " value TEXT NOT NULL)")
             cx.execute("INSERT OR REPLACE INTO cloud_sync_meta(key, value) VALUES (?,?)",
                        (str(key), str(value)))
+
+    def metas_con_prefijo(self, prefijo: str) -> list:
+        cx = self.db.connect()
+        try:
+            try:
+                return [(str(r[0]), str(r[1])) for r in cx.execute(
+                    "SELECT key, value FROM cloud_sync_meta WHERE substr(key, 1, ?) = ?"
+                    " ORDER BY key", (len(prefijo), prefijo)).fetchall()]
+            except Exception:
+                return []
+        finally:
+            cx.close()
 
     def get_meta(self, key: str) -> str | None:
         cx = self.db.connect()

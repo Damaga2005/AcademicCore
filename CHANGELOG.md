@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026-11-15 - Circuitos, CI-15 (3.ª pasada): borrados, concurrencia entre procesos, Touchstone Y/Z/H/G, informe completo y reauditoría de lo previo (sigue sin declararse cerrada)
+
+- **Borrados de proyectos en la sincronización**: tombstone por proyecto ya sincronizado que falta; con una base común que ahora guarda **digest + versión** (sin la versión, un proyecto borrado y recuperado idéntico no convergía); **editar gana a borrar**;
+  papelera recuperable (menú «Recuperar proyecto borrado por la sincronización…»); si no se puede guardar en la papelera no se borra. Elegir «quedarme con lo mío» en un conflicto se publica como cambio nuevo. 90 + 12 semillas de dos equipos contra invariantes.
+- **Concurrencia entre procesos**: `exportar_proyecto` lee dentro de una transacción (antes veía mezclas, hasta un proyecto sin circuitos, si otro proceso lo reemplazaba, y la sincronización lo habría publicado); `save_version` con `BEGIN IMMEDIATE` (el número de versión se repetía). Pruebas con procesos reales.
+- **Touchstone**: `a_parametros_s` (Y/Z de N puertas, H/G de 2, contra `skrf` hasta 3.5e-16) y `cambia_normalizacion`; defecto corregido: un Z/Y/H/G de una v2 se reescribía como v1 sin convertir (factor `R`). Los ejemplos de la especificación 2.0 como entradas.
+- **Informe**: pasos y resultados de la resolución DC real; esquema en Markdown y LaTeX; LaTeX que no compilaba con «✔»/«Ω»/«≈» (28 símbolos declarados; comprobado con `pdflatex`).
+- **Reauditoría de lo previo**, con defectos corregidos: CSV (`\r` sin entrecomillar y campos que empiezan por `= @ + -`), exportar el esquema a SVG a una carpeta inexistente «salía bien», versiones que no guardaban las notas (restaurar las borraba) y comparación que no las veía;
+  `.out` de ngspice, importador SPICE y es_ES contrastados con ngspice 42 y con `LC_ALL=es_ES.UTF-8`; fin de línea con una simulación de Windows; avisos de `ruff` previos de `spice.py` y `plot.py` eliminados.
+- 1 331 pruebas nuevas en la fase; mutación manual de esta pasada: 30 cambios de una línea, todos matados. `GATE-CIRCUITS-LAB-CI15.md` y `docs/labs/CIRCUITS_CI15_MATRIX.md`.
+
+## 2026-11-15 - Circuitos, CI-15 (2.ª pasada): sincronización de proyectos, adjuntos y verificación al abrir (sigue sin declararse cerrada)
+
+- **Sincronización de proyectos (§18.5)**: el proyecto de Circuitos es un recurso `circuit_project` del motor F13 (`domain/sync.py::sync_projects`, `application/sync.py`): payload `circuits-project/1`
+  comprimido, identidad por hash del nombre. **Conflicto explícito, nunca «gana el último»**: con una base común guardada por recurso, gana el lado que no cambió; si cambian los dos (o no hay base) se
+  **conservan las dos versiones** (copia «nombre (conflicto xxxxxxxx)», que no viaja), el recurso se marca `conflict` y se resuelve a mano («local» o «remoto»; menú «Conflictos de sincronización…»).
+  Un proyecto que no se puede exportar se omite **con motivo** y estado `error`. Los demás recursos de F13 no cambian (último gana); `cloud_sync` ya no marca todos los recursos como conflicto cuando solo lo es un proyecto.
+  Límites: borrados no propagados; OneDrive y concurrencia entre procesos sin probar.
+- **Migración 031**: `engineering_projects.lab` (etiqueta `circuits`, por defecto) y `circuit_project_items` (adjuntos). **Adjuntos del proyecto**: cuadernos, ejercicios resueltos, informes y bancos de medida (`f8n-lab/1`)
+  como copias validadas con su sha256 que viajan en `circuits-project/1` (clave `items`, solo si hay; un proyecto sin adjuntos conserva sus bytes y su huella). Menú: «Adjuntar fichero al proyecto…» y «Adjuntos del proyecto…».
+- **Abrir un proyecto verifica**: reejecuta cada resultado guardado y comprueba cada adjunto al cambiar de proyecto y lo muestra; solo `COINCIDE` cuenta como limpio. «Método» del informe, tomado de la traza real de la resolución DC (vacío si no se puede resolver).
+- **Auditoría de los importadores previos** (SPICE, `.lib`, KiCad, LTspice, Falstad): 400 variantes sembradas por importador y borrado sistemático de cada forma/línea/palabra. Defectos hallados y corregidos: SPICE con `Q`/`M` sin modelo (`IndexError`),
+  KiCad con `(at …)` o hijos que faltan (`TypeError`), cinco importadores de la interfaz sin tope de tamaño antes de leer (`lee_fichero_acotado`), y `newline="\n"` que faltaba en gráficas en texto, cuaderno del tutor y sesión `f8n-lab/1`.
+  Touchstone: la salida RI no era exacta con más de 28 cifras (hallado con los 19 ficheros medidos de scikit-rf, que ahora se contrastan con `skrf`).
+- Matriz corregida: el «PDF de gráficas: no hecho» de la primera versión era un error de inventario (existe). 601 pruebas nuevas en la fase; mutación manual de esta pasada: 83 cambios de una línea, todos matados salvo 1 equivalente declarado. El lector del banco de medida se inyecta desde la aplicación (el dominio de Circuitos no importa `lab`).
+  `GATE-CIRCUITS-LAB-CI15.md` y `docs/labs/CIRCUITS_CI15_MATRIX.md`.
+
+## 2026-11-15 - Circuitos, CI-15 «Persistencia e informes» (1.ª pasada; sus huecos de sincronización, etiqueta, adjuntos y verificación al abrir los cierra la 2.ª pasada de arriba)
+
+- **Formatos de intercambio** (`domain/circuits/circuits/`): **Touchstone** `.s1p/.s2p/.sNp` (v1.x y subconjunto de v2.0; `Decimal` exacto, RI exacto), contrastado con scikit-rf 2.2.0
+  en los dos sentidos; **`.raw` de ngspice** (ASCII/binario, real/complejo, varios gráficos), con ficheros escritos por ngspice 42; **ejercicios B.2** exportables; reglas comunes
+  de fichero (`formato.py`: JSON canónico, digest, tope de 16 MiB, versionado de formato, nombres de fichero seguros).
+- **Proyectos** (`application/circuits_persistence.py`, `circuits_archivos.py`, migración 030 `circuit_results`): `circuits/1` y el **proyecto entero** (`circuits-project/1`, con huella: cualquier
+  carácter alterado se detecta) exportables e importables, todo o nada; **duplicar, renombrar y mover** circuitos y proyectos en una transacción; **autoguardado** como instantáneas
+  (60 s, solo con cambios, sin pisar versiones del usuario); **borrado recuperable**; **resultados guardados con su digest** y verificación por reejecución (solo `COINCIDE` prueba reproducibilidad).
+- **Informe de práctica**: secciones **Convenciones** (declaradas o las supuestas del Anexo C), **Método** y **Sellos**, y el **esquema como imagen** en HTML, PDF y DOCX; menú **«Archivo»** (14 acciones);
+  escritura atómica que no pisa sin confirmar ni atraviesa enlaces simbólicos.
+- **Defectos hallados y corregidos**: `SchematicDoc.from_json` lanzaba `KeyError` ante un fichero con campos que faltan; el informe **pisaba sin preguntar** cuando la extensión se completaba tras el diálogo;
+  la sección «Notas» del informe salía siempre vacía; las salidas de texto no fijaban `\n`; los diálogos de exportar sugerían el nombre del circuito sin sanear; un exponente de 17 cifras desbordaba
+  `Decimal` en un par `MA` (hallado por la mutación sembrada).
+- **No hecho / hueco declarado**: **sincronización de proyectos** (el motor F13 no los conoce y es «gana el último»; hace falta una decisión), etiqueta de laboratorio `circuits` en el proyecto, cuadernos/ejercicios/informes/bancos de medida
+  dentro del proyecto, verificación automática del digest al abrir, migración de formato con copia previa solo probada con registros sintéticos (solo existe el `schema` 1), `engcalc/6.0`, Y/Z/H/G de Touchstone sin convertir,
+  `.raw` solo de ngspice 42; lo previo (SPICE, CSV, KiCad, LTspice, Falstad, PNG/SVG) **no se reauditó**. 357 pruebas nuevas; 104 mutaciones manuales (103 matadas, 1 viva equivalente).
+  `GATE-CIRCUITS-LAB-CI15.md` y `docs/labs/CIRCUITS_CI15_MATRIX.md`.
+- Documentación de estado de `docs/labs/README.md` al día para CI-13, CI-14 y CI-15 (decía «en curso» y «no empezada»).
+
 ## 2026-11-15 - Circuitos, CI-14 «Tutor y explicación» y lo que quedaba de CI-13 (ninguna de las dos se declara cerrada)
 
 - **CI-14** (`domain/circuits/tutor/`, `application/circuits_tutor.py`, `ui/circuits_tutor.py`, migración 029): la explicación sale de la
