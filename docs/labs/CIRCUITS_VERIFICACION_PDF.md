@@ -23,10 +23,10 @@ Fecha: 2026-11-15. **Alcance: este registro NO afirma que los 82 PDF estén exam
 | Estado | PDF |
 |---|---|
 | LEÍDO (texto o imagen) y comparado con tests | 26 |
-| LEÍDO PARCIAL (solo algunos apartados/páginas) | 19 |
+| LEÍDO PARCIAL (solo algunos apartados/páginas) | 22 |
 | NO RELEÍDO en esta sesión | 0 |
 | COMPROBACIÓN MECÁNICA (presencia de cifras en el texto) | 7 |
-| CLASIFICADO por términos o encabezados, sin leer entero | 30 |
+| CLASIFICADO por términos o encabezados, sin leer entero | 27 |
 | NO LEÍDO | 0 |
 
 Ninguna cifra de esta tabla prueba corrección general del motor.
@@ -39,10 +39,10 @@ Ninguna cifra de esta tabla prueba corrección general del motor.
 | `6-003-fall-2011/…ade605a10b342993_MIT6_003F11_F09q3_sol.pdf` | texto, 11 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…bac95a72abf391d5b30f_MIT6_003F11_sol03.pdf` | texto, 18 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…377f5a1891316cf3bf70_MIT6_003F11_sol08.pdf` | texto, 13 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
-| `6-003-fall-2011/…15a45901428fc_MIT6_003F11_S10final_sol.pdf` | texto, 13 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
+| `6-003-fall-2011/…15a45901428fc_MIT6_003F11_S10final_sol.pdf` | texto, 13 p. | LEÍDO PARCIAL (texto) + MOTOR | S10 final P2 (α = 2, polos −1±j√24) y P4 (G → H = 2(s+1)/((s+3)(s+9)), 4 soluciones) leídos y por el motor (`6003_pdf_motor`); P1, P3, P5–P7 señales sin motor |
 | `6-003-fall-2011/…9de799d7fbac39bbed4e_MIT6_003F11_sol14.pdf` | texto, 17 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…9c837714818f9ac0_MIT6_003F11_F09q2_sol.pdf` | texto, 14 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
-| `6-003-fall-2011/…fbb3b616fb2d8_MIT6_003F11_F09final_sol.pdf` | texto, 16 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
+| `6-003-fall-2011/…fbb3b616fb2d8_MIT6_003F11_F09final_sol.pdf` | texto, 16 p. | LEÍDO PARCIAL (texto) + MOTOR | F09 final P1(b)(c) (11y'−9y…, −1 < K < 1) leídos y por el motor (`6003_pdf_motor`); resto señales sin motor |
 | `6-003-fall-2011/…62284323410e91c7c1e8_MIT6_003F11_sol09.pdf` | texto, 11 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…81d543e48a085fcf8e7b_MIT6_003F11_sol06.pdf` | texto, 12 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…d61a4b3747e58ad16112_MIT6_003F11_sol01.pdf` | texto, 19 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
@@ -55,7 +55,7 @@ Ninguna cifra de esta tabla prueba corrección general del motor.
 | `6-003-fall-2011/…0903019cfa97875c20b7_MIT6_003F11_sol13.pdf` | texto, 10 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…6f8a0844def67650_MIT6_003F11_F09q1_sol.pdf` | texto, 9 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…1f50b5a5357e02c8_MIT6_003F11_S10q2_sol.pdf` | texto, 10 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
-| `6-003-fall-2011/…8b2710944a926f5a_MIT6_003F11_final_sol.pdf` | texto, 12 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
+| `6-003-fall-2011/…8b2710944a926f5a_MIT6_003F11_final_sol.pdf` | texto, 12 p. | LEÍDO PARCIAL (texto) + MOTOR | F11 final P4 (K = 81: 81s/((s+1)(s+100)), g(t) = (1−10t)e^−10t) y P2 (DT, K > 4,5) leídos; P4(b) por el motor; resto señales sin motor |
 | `6-003-fall-2011/…54f4fceef3ac20ceeec_MIT6_003F11_q2_sol.pdf` | texto, 9 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…2c72f14657fc47acd2e5_MIT6_003F11_sol10.pdf` | texto, 9 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
 | `6-003-fall-2011/…c4fcea7a0273b8028966_MIT6_003F11_sol11.pdf` | texto, 4 p. | CLASIFICADO por búsqueda de términos (no leído entero) | 0 coincidencias de resistor/capacitor/inductor/op-amp/circuit (los «Ω» del texto son frecuencia DT): señales y sistemas abstractos, fuera del motor de circuitos |
@@ -120,7 +120,7 @@ Ninguna cifra de esta tabla prueba corrección general del motor.
 
 ## Qué NO está hecho
 
-* Los PDF marcados «CLASIFICADO» (30) se clasificaron por búsqueda de términos o por encabezados, **no se leyeron enteros**: 6.003 y 6.013 sin circuito (señales, ondas, óptica), y 6.622 ps03/04/06/07/09/10, cuyos problemas remiten a KPVS (enunciado no incluido en OCW). «COMPROBACIÓN MECÁNICA» (7): solo presencia de cifras en el texto.
+* Los PDF marcados «CLASIFICADO» (27) se clasificaron por búsqueda de términos o por encabezados, **no se leyeron enteros**: 6.003 y 6.013 sin circuito (señales, ondas, óptica), y 6.622 ps03/04/06/07/09/10, cuyos problemas remiten a KPVS (enunciado no incluido en OCW). «COMPROBACIÓN MECÁNICA» (7): solo presencia de cifras en el texto.
 * Los exámenes escaneados de 6.012 (otoño 2005) q2, final y final_spr01/q2_spr01 se han contrastado solo en las páginas citadas arriba (parciales).
 * Los PDF de UPC/CCE/TC/AC2, los libros y el resto de fuentes **no están en el manifiesto de 82 PDF** y no se han descargado ni recontrastado.
 * Sigue sin existir calculadora para: ley de la unión, Poisson con ρ(x) arbitraria, armónicos/PWM, magnéticos, VCO LC, translineales, vías térmicas.

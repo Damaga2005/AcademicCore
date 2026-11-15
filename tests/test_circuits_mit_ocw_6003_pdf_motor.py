@@ -23,6 +23,8 @@ CATALOGO = {
     "S10 final P4": ("G = 2(s+1)/(s+5)^2 (y 3 mas) da H = 2(s+1)/((s+3)(s+9))", "motor: feedback + tf_to_zpk"),
     "F09 final P1(b)": ("11 y' - 9 y = 10 w' - 10 w: polo en 9/11", "motor: feedback + tf_to_zpk"),
     "F09 final P1(c)": ("estable para -1 < K < 1", "motor: feedback + tf_to_zpk (barrido y biseccion)"),
+    "F11 final P4(b)": ("H = 81 s/((s+1)(s+100)) con K = 81, G = s/(s+10)^2", "motor: feedback + tf_to_zpk"),
+    "F11 final P2": ("sistema DT estable si K > 4,5", "NO SOPORTADO en este fichero: estabilidad DT sin test con el motor"),
     "S10 final P1, P3, P5-P7": ("Z, respuestas en frecuencia, etc.", "NO SOPORTADO: senales y sistemas con figuras o transformada Z de expresiones"),
 }
 
@@ -95,7 +97,14 @@ def test_f09_p1c_rango_de_estabilidad_en_k():
     assert float(lo) == pytest.approx(1.0, abs=1e-9)                               # oficial: K < 1
 
 
+def test_f11_final_p4b_lazo_cerrado_con_k_81():
+    # ``aa172db8..._final_sol.pdf`` (Fall 2011 final) P4: G = s/(s + 10)^2, H = KG/(1 + KG) = 81 s/((s + 1)(s + 100)) para K = 81
+    z = tf_to_zpk(feedback(make_tf([F(81), F(0)], [F(1), F(20), F(100)])))
+    assert sorted(float(p.re) for p in z.poles) == pytest.approx([-100.0, -1.0], abs=1e-9)    # oficial: polos -1 y -100
+    assert [float(c.re) for c in z.zeros] == pytest.approx([0.0], abs=1e-9)                    # oficial: cero en el origen
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (4, 1)
+    assert (len(ok), len(ns)) == (5, 2)
