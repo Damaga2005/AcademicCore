@@ -69,7 +69,23 @@ Fichero adicional MIT 6.622 térmico / 6.013 PS4.3(a): `test_circuits_mit_ocw_66
 
 Reproducir el inventario: `python tools/audit_motor_en_tests.py tests/test_circuits_mit_ocw_*.py tests/test_circuits_ac2_upc_garcia.py ...`.
 
-**Pendiente (MIT/UPC):** resto de 6.013 (electromecánica/ondas/óptica: fuera del motor), de 6.622 (magnéticos, armónicos, PWM, PS0.1 con diodo en 2.º orden: sin calculadora) y de 6.101/6.003 señales; sin catálogo con cuentas por apartado para 6.013, 6.101 y 6.622 más allá de lo anterior. **Pendiente (otros):** TUDelft (`et4119`, `et4252`), libros (`boix_rull`, `mujal_marin_*`, `altet*`) y otros ficheros fuera de MIT/UPC no se han tocado.
+## Entrega 15-11-2026 (2): 6.013 PS4.3, 6.622 PS0.1/A10, TU Delft ET4252 Q2(a), libros
+
+Ficheros nuevos (todos `PYTHONPATH=src:. python -m pytest <fichero>`; resultados en la sección «Comprobado» del informe de la sesión):
+
+| Fichero | Apartados | Coincide con el motor | Discrepa | No soportado |
+|---|---|---|---|---|
+| `test_circuits_mit_ocw_6013_6622_motor2.py` | 10 (6.013 PS4.3 b/c/d, 6.622 PS0.1) | 8: 6.013 (b) Vm = 909 V (`solve_linear_dc`), (c) ρ_fm = 818,2 ε/d y (d) Vm0 = 409,1 V / Vp = 285,1 V (`solve_linear_dc` + `solve_transient`); 6.622 PS0.1 t1 = 69,9 µs, I_max 3640 / 1820 A (`solve_transient` L‖C) y polos −8954/−56406 (`resolver_laplace`) | 0 | 2 (Q = 0,34; E = 72,9 J: sin calculadora) |
+| `test_circuits_tudelft_et4252_motor.py` | 7 | 4: puente de diodos de Q2(a) de los 4 exámenes (`solve_nonlinear_dc`, tolerancia 1 %) | 0 | 3 (Q1 VCO ×4, Q2(b) ×4, Q3 ×4: sin calculadora o sin figura) |
+| `test_circuits_mit_ocw_6622_evaluaciones_motor.py` | 7 | 2: A10 |Hi(jw0)| y umbral Q0 < 0,92 (`solve_ac`) | 0 | 5 (A10b, A2 zeta, A4 toma, A3 3 devanados, A1/A5–A8) |
+
+Límites: (1) 6.013 (c): el motor da Vm y la densidad de carga se obtiene con la relación de Gauss de una línea (post-proceso en el test, no un módulo del motor); (2) 6.622 PS0.1 y A10: la topología se deduce de lo impreso; (3) ET4252 Q2(a): la **topología del puente se deduce** de las ecuaciones nodales y del lazo impresos (las figuras no están en el texto) y el Newton del motor necesita 1 GΩ nodo→masa (como el GMIN de SPICE) y `limit_junctions=True` porque parte de 0 V con el Jacobiano singular; (4) PDF no recontrastados.
+
+**Herramienta de auditoría mejorada** (`tools/audit_motor_en_tests.py`): ahora sigue (a) ayudas importadas de otros `tests/test_*.py`, (b) `from tests import modulo as T` y (c) alias de módulo (`B = T.B`). Antes contaba como «sin motor» pruebas que sí lo usaban a través de esas ayudas. Resultado sobre `tests/test_circuits_*.py` (15-11-2026): 5644 pruebas, 5362 con motor, 282 sin motor (medida **sintáctica**; no dice que el esperado sea oficial). Cifras por fichero relevantes: Boix–Rull 31/38, Mujal–Marín CA 63/69, CC 7/8, Altet 6/7 y Altet ngspice 3/7, TU Delft ET4119 2/4, ET4252 3/17, ficheros de discrepancias UPC 59/64 (la prueba restante de cada uno es el recuento del catálogo). Los totales de «405 pruebas: 253/152» de más arriba están **desfasados** respecto a esta herramienta.
+
+Libros (Boix–Rull, Mujal–Marín, Altet): ya llaman al motor para la mayoría de sus problemas y comparan con la solución impresa del libro (Boix–Rull tiene `CASOS`/`ARITM`/`FUERA`/`DISCREPANCIAS`). **No** se ha rehecho aquí su catálogo con cuentas (en alcance / coincide / discrepa / no soportado) ni se ha comprobado apartado a apartado que cada esperado sea la cifra impresa.
+
+**Pendiente (MIT/UPC):** resto de 6.013 (electromecánica/ondas/óptica: fuera del motor), de 6.622 (magnéticos PS3, armónicos/PWM PS6–PS7, convertidor zeta y con toma, 3 devanados: sin calculadora) y de 6.101/6.003 señales; sin catálogo con cuentas por apartado para 6.101 y el resto de 6.013/6.622. **Pendiente (otros):** TU Delft ET4252 Q1/Q2(b)/Q3 y ET4119 (aritmética sin calculadora), catálogo por apartado de los libros y de UPC, y otros ficheros fuera de MIT/UPC.
 
 Notas y límites:
 * Tolerancias = precisión con que la solución imprime cada cifra (1 %–5 %; ver cada test). Las constantes de material del enunciado (ni, ε, kT/q) se pasan al motor; P4 de spr01 usa la regla de 60 mV/década para φ y kT/q = 0,025 V para n(0), como la solución.
