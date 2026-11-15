@@ -331,6 +331,63 @@ def calc_mos_lineal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str, vt: s
                 "ID por Simpson sobre Qn(V) coincide" if ok else "DIFIERE", "C/m²/A/m·s⁻¹")
 
 
+registra(Calculadora(
+    "CI-CALC-mos-canal", "dispositivos", "MOSFET de canal largo: Q_n(0), Q_n(L), I_D, v(0) y V_T desde I_D",
+    (("Cox", "1"), ("W", "m"), ("L", "m"), ("mu", "1"), ("VGS", "V"), ("VDS", "V"), ("Vt", "V")),
+    ("region", "Qn0", "QnL", "ID", "v0", "v_media", "Vt"),
+    "carga gradual sin λ: lineal Qn(y)=−Cox(VGS−V(y)−Vt); saturación ID=(W/2L)μCox(VGS−Vt)², Qn(L)=0",
+    "VGS > Vt; con ``id_`` en lugar de ``vt`` se obtiene V_T asumiendo saturación",
+    "ID por Simpson sobre Qn(V) hasta min(VDS, VGS−Vt)", "DE"))
+
+
+def calc_mos_canal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str,
+                   vt: str | None = None, id_: str | None = None):
+    """Región (lineal o saturación) y cargas/velocidad en los extremos del canal.
+
+    Con ``id_`` (A) y sin ``vt``: V_T = VGS − √(2·L·I_D/(W·μ·Cox)) (se exige saturación).
+    Segundo camino: ID = (W/L)·μ·∫₀^{V_eff} Cox(VGS−V−Vt) dV por Simpson (V_eff = min(VDS, VGS−Vt)).
+    """
+    calc = CALC["CI-CALC-mos-canal"]
+    if (vt is None) == (id_ is None):
+        raise EntradaInvalida("dar exactamente uno de Vt o ID")
+    Cox, W, L = _num(cox, "Cox (F/m²)"), _q(w, "m", "W"), _q(l, "m", "L")
+    Mu = _num(mu, "μ (m²/V·s)")
+    Vgs, Vds = _q(vgs, "V", "VGS"), _q(vds, "V", "VDS")
+    if min(Cox, W, L, Mu) <= 0 or Vds <= 0:
+        raise EntradaInvalida("Cox, W, L, μ y VDS positivos")
+    tr = Traza()
+    with con_precision():
+        if vt is None:
+            ID0 = _q(id_, "A", "ID")
+            if ID0 <= 0:
+                raise EntradaInvalida("ID > 0")
+            Vth = Vgs - (2 * L * ID0 / (W * Mu * Cox)).sqrt()
+            if Vds < Vgs - Vth:
+                raise EntradaInvalida("con ese ID el transistor no está en saturación")
+        else:
+            Vth = _q(vt, "V", "Vt")
+        if Vgs <= Vth:
+            raise EntradaInvalida("VGS > Vt")
+        vov = Vgs - Vth
+        sat = Vds >= vov
+        veff = vov if sat else Vds
+        qn0 = Cox * vov
+        qnl = Decimal(0) if sat else Cox * (vov - Vds)
+        idd = (W / (2 * L)) * Mu * Cox * vov * vov if sat else (W / L) * Mu * Cox * (vov - Vds / 2) * Vds
+        v0 = idd / (W * qn0)
+        n = 200
+        h = veff / n
+        f = lambda v: Cox * (vov - v)  # noqa: E731
+        sm = f(Decimal(0)) + f(veff) + sum((4 if i % 2 else 2) * f(h * i) for i in range(1, n))
+        alt = (W / L) * Mu * sm * h / 3
+        ok = abs(alt - idd) <= idd * Decimal("1e-20")
+        out = {"region": "saturación" if sat else "lineal", "Qn0": qn0, "QnL": qnl, "ID": idd, "v0": v0,
+               "v_media": Mu * Vds / L, "Vt": Vth}
+    tr.anade("mos-canal", "ID, Qn(0), Qn(L), v(0)", despues=f"{out['region']}: ID = {idd} A", motivo="carga gradual")
+    return _res(calc, "ID por carga gradual", out, f"VGS={vgs}, VDS={vds}", tr, ok,
+                "ID por Simpson sobre Qn(V) coincide" if ok else "DIFIERE", "C/m²/A/m·s⁻¹/V")
+
+
 # ------------------------------------------------- barra y transporte
 registra(Calculadora(
     "CI-CALC-barra", "dispositivos", "Barra óhmica: R, ρ y movilidad",
@@ -402,4 +459,4 @@ def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: s
 
 
 __all__ = ["calc_pn_potenciales", "calc_mos_estructura", "calc_mos_punto", "calc_campo_lineal",
-           "calc_mos_lineal", "calc_vfb", "calc_barra", "calc_transporte"]
+           "calc_mos_lineal", "calc_mos_canal", "calc_vfb", "calc_barra", "calc_transporte"]
