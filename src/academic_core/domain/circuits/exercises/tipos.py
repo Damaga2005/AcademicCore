@@ -44,7 +44,9 @@ from academic_core.domain.circuits.units import (
 )
 from academic_core.errors import AcademicCoreError
 
-TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo", "circuito")
+TIPOS = ("expresion", "incertidumbre", "valores-normalizados", "region-de-trabajo", "circuito",
+         "seleccion-metodo", "verdadero-falso-justificado", "funcion-transferencia",
+         "grafica-asintotica", "grafica", "trazado", "etiquetado-de-esquema")
 
 #: Estados que añade esta ola.
 NO_VERIFICADO = "no_verificado"
@@ -298,11 +300,16 @@ class ObjetivoIncertidumbre:
     tol_u: object
     exige_presentacion: bool
     tipo: str = "incertidumbre"
+    texto_valor: str = ""     # como lo escribió el autor: conserva los ceros de la presentación
+    texto_u: str = ""
 
     def _muestra(self) -> str:
         un = parse_unit(self.unidad) if self.unidad != "1" else None
         f = un.factor if un else Decimal(1)
-        s = f"{(self.valor / f).normalize():f} ± {(self.u / f).normalize():f}"
+        if self.texto_valor and self.texto_u:
+            s = f"{self.texto_valor} ± {self.texto_u}"
+        else:
+            s = f"{(self.valor / f).normalize():f} ± {(self.u / f).normalize():f}"
         return f"{s} {un.display if un else ''}, k = {self.k.normalize():f}".replace(" ,", ",")
 
     def corrige(self, texto, _env) -> Resultado:
@@ -339,6 +346,10 @@ class ObjetivoIncertidumbre:
             notas.append(f"k = {r.k} ; se pedía k = {self.k}")
         estado = "correcto" if frac == 1 else "incorrecto" if frac == 0 else "parcial"
         return Resultado(estado, frac, tuple(notas), esp)
+
+
+def _es_decimal(t: str) -> bool:
+    return re.fullmatch(r"[+-]?\d+(?:\.\d+)?", t) is not None
 
 
 def _lee_qty_autor(txt: str, dim: tuple, donde: str) -> Decimal:
@@ -387,8 +398,13 @@ def _carga_incertidumbre(o: dict, base: dict, donde: str) -> ObjetivoIncertidumb
     exige = o.get("exige_presentacion", False)
     if not isinstance(exige, bool):
         raise _Invalido(f"{donde}: exige_presentacion debe ser true/false")
+    tv = str(o.get("esperado", "")).strip().replace(",", ".").split()[0]
+    tu = str(o.get("U", "")).strip().replace(",", ".").split()[0]
+    mismo_prefijo = unidad != "1" and parse_unit(unidad).factor == 1 or unidad == "1"
     return ObjetivoIncertidumbre(base["id"], base["puntos"], base["pista"], unidad, dim,
-                                 valor, u, k, tol_v, tol_u, exige)
+                                 valor, u, k, tol_v, tol_u, exige,
+                                 texto_valor=tv if mismo_prefijo and _es_decimal(tv) else "",
+                                 texto_u=tu if mismo_prefijo and _es_decimal(tu) else "")
 
 
 # ---------------------------------------------------------------------------
@@ -610,7 +626,7 @@ class ObjetivoRegion:
 
 
 def _carga_region(o: dict, base: dict, donde: str) -> ObjetivoRegion:
-    _sobran(o, {"id", "tipo", "puntos", "pista", "dispositivos"}, donde)
+    _sobran(o, {"id", "tipo", "puntos", "pista", "dispositivos", "circuito", "modelos"}, donde)
     crudos = o.get("dispositivos")
     if not isinstance(crudos, dict) or not crudos:
         raise _Invalido(f"{donde}: hacen falta dispositivos")
@@ -625,7 +641,55 @@ def _carga_region(o: dict, base: dict, donde: str) -> ObjetivoRegion:
         if estado is None or estado != _norm_texto(str(spec["estado"])):
             raise _Invalido(f"{donde}: estado {spec['estado']!r} no canónico para {clase}")
         disp.append((ref, clase, estado))
+    if "modelos" in o and "circuito" not in o:
+        raise _Invalido(f"{donde}: modelos sin circuito")
+    if "circuito" in o:
+        _comprueba_region(o, disp, donde)
     return ObjetivoRegion(base["id"], base["puntos"], base["pista"], tuple(disp))
+
+
+def _comprueba_region(o: dict, disp: list, donde: str) -> None:
+    """Consistencia de la clave con el motor de diodos a tramos (§15.1): la
+    red SPICE del ejercicio se resuelve y el estado de cada diodo tiene que ser
+    el de la clave **y único** (con empate o sin solución, el ejercicio se
+    rehúsa). Solo diodos y Zener: para BJT/MOS no hay motor aquí y se rehúsa."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    from academic_core.domain.circuits.circuits.tramos import (
+        ModeloDiodo, ModeloInconsistente, solve_piecewise,
+    )
+    if any(c not in ("diodo", "zener") for _r, c, _e in disp):
+        raise _Invalido(f"{donde}: la comprobación con el motor solo existe para diodos y Zener")
+    txt = o["circuito"]
+    if not isinstance(txt, str) or not txt.strip():
+        raise _Invalido(f"{donde}: circuito debe ser una red SPICE (la primera línea es el título)")
+    mod_crudos = o.get("modelos") or {}
+    if not isinstance(mod_crudos, dict) or set(mod_crudos) - {r for r, *_ in disp}:
+        raise _Invalido(f"{donde}: modelos de dispositivos que no están en la lista")
+    try:
+        circuito, inf = parse_spice(txt)
+        if inf.ignoradas:
+            raise _Invalido(f"{donde}: el lector SPICE ignora líneas de la red: {inf.ignoradas}")
+        modelos = {}
+        for ref, clase, _e in disp:
+            m = dict(mod_crudos.get(ref) or {})
+            kind = m.pop("kind", "ZENER" if clase == "zener" else "VGAMMA")
+            kw = {k: Fraction(str(v)) for k, v in m.items() if k in ("vgamma", "rs", "vz")}
+            if set(m) - {"vgamma", "rs", "vz"}:
+                raise _Invalido(f"{donde}: modelo de {ref}: campos desconocidos")
+            modelos[ref] = ModeloDiodo(ref, kind, **kw)
+        sol = solve_piecewise(circuito, modelos, exhaustivo=True)
+    except (EntradaInvalida, ModeloInconsistente, ValueError, ZeroDivisionError) as e:
+        if isinstance(e, _Invalido):
+            raise
+        raise _Invalido(f"{donde}: el motor no resuelve la red ({e})") from None
+    nombre = {"ON": "on", "OFF": "off", "BRK": "ruptura"}
+    if sol.alternativas:
+        raise _Invalido(f"{donde}: la red admite más de un estado consistente; la clave no es única")
+    for ref, _c, estado in disp:
+        if nombre[sol.estados[ref]] != estado:
+            raise _Invalido(f"{donde}: la clave dice {ref} {estado} y el motor da "
+                            f"{nombre[sol.estados[ref]]}")
 
 
 # ---------------------------------------------------------------------------
@@ -642,4 +706,16 @@ def carga(tipo: str, o: dict, base: dict, env: dict, ej_id: str, donde: str):
     if tipo == "circuito":
         from academic_core.domain.circuits.exercises import circuito
         return circuito.carga(o, base, donde)
+    if tipo == "seleccion-metodo":
+        from academic_core.domain.circuits.exercises import discretos
+        return discretos._carga_metodo(o, base, donde)
+    if tipo == "verdadero-falso-justificado":
+        from academic_core.domain.circuits.exercises import discretos
+        return discretos._carga_vf(o, base, donde)
+    if tipo == "funcion-transferencia":
+        from academic_core.domain.circuits.exercises import transferencia
+        return transferencia.carga(o, base, donde)
+    if tipo in ("grafica-asintotica", "grafica", "trazado", "etiquetado-de-esquema"):
+        from academic_core.domain.circuits.exercises import graficas
+        return graficas.carga(tipo, o, base, donde)
     raise _Invalido(f"{donde}: tipo {tipo!r}")  # pragma: no cover

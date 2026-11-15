@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-11-14 - Circuitos, CI-13 olas 9–12: 16 plantillas, pistas, adaptación, importación, transitorio, no lineales, esquema y UI (CI-13 NO cerrada)
+
+- **16/16 plantillas** de §15.3 (ola 9) con todas sus trampas; **pistas graduadas** (método/valor/solución); **siguiente según fallos** (heurística determinista, migración 028); **importar B.2**; 7 **ejemplos de libro**.
+- `circuito`: **transitorio** en 10 instantes, **esquema `circuits/1`** como entrega y **no lineales** en continua; **abrir el circuito adjunto en el laboratorio** y **cargar la respuesta** como circuito.
+- **Ventana «Ejercicios…»** en el panel de circuitos (Qt sin pantalla, 12 pruebas).
+- Corregidos: `muestra` de dB/grados («3.01 1 dB»); precisión global de `Decimal` alterada por una plantilla; fuga de `ACORE_DATA_DIR` en pruebas.
+- **No hecho / bloqueado**: exámenes reales (PDF del usuario), asistente de enunciado en texto, herramientas restringidas/cronómetro/destacar nudo, conceptos de maestría automáticos, no lineales en alterna. Suite completa: 1 fallo sin atribuir (`test_circuits_ci12_ui_render`). Ver `GATE-CIRCUITS-LAB-CI13-9-12.md`.
+
+## 2026-11-14 - Circuitos, CI-13 ola 8: cinco plantillas más (ya 11 de 16) y un defecto de presentación
+
+- Plantillas `thevenin-n-nodos`, `opamp-ganancia`, `linea-zin`, `buck-ccm` y `gum-propagacion`, cada una con su segundo camino.
+- **Corregido**: el esperado de `incertidumbre` perdía los ceros finales («2 ± 0.06») y contradecía el Anexo C.
+- Quedan 5 plantillas, y las mutaciones vivas declaradas (4 comprobaciones son identidades; evidencia débil). CI-13 sigue abierta. Ver `GATE-CIRCUITS-LAB-CI13-5-7.md`.
+
+## 2026-11-14 - Circuitos, CI-13 olas 5–7: gráficas, generador, servicio y maestría (CI-13 sigue abierta)
+
+- **Ola 5**: tipos `grafica-asintotica`, `grafica` (zona de acierto), `trazado` y `etiquetado-de-esquema`; `region-de-trabajo` contrasta la clave con el motor de diodos (`circuito` + `modelos`).
+- **Ola 6**: generador sembrado `exercises/templates/` con 6 plantillas (divisor cargado, RC, RLC, Bode, diodos, Routh), 5 niveles, trampas y segundo camino independiente que bloquea la entrega si discrepa.
+- **Ola 7**: `application/circuits_exercises.py` (corrección §15.4.5 en JSON, `siguiente` sin repetir, evidencia F9 para `MasteryService`) y migración 027 de ejercicios entregados.
+- **No hecho**: 10 plantillas, UI, pistas graduadas, adaptación a la maestría, exámenes reales, CI-14. 4 mutaciones del generador siguen vivas (ver gate).
+- `GATE-CIRCUITS-LAB-CI13-5-7.md`. Local, sin CI de GitHub.
+
+## 2026-11-14 - Circuitos, CI-13 ola 4: método, verdadero/falso justificado y función de transferencia
+
+- **`seleccion-metodo`** (§15.4.2): se acepta cualquier método del conjunto válido que declara el ejercicio; la razón se elige de una lista cerrada y **no puntúa** (solo retroalimentación).
+- **`verdadero-falso-justificado`**: 40 % el valor y 60 % la razón (del banco), y la razón solo puntúa si el valor es el correcto.
+- **`funcion-transferencia`**: polos, ceros y ganancia de `H = K·Π(s−z)/Π(s−p)` (en rad/s) como conjuntos sin orden, con tolerancia relativa exacta y emparejamiento exhaustivo; cancelación polo-cero; 40/30/30 renormalizado.
+- No se verifica que los métodos «válidos» lo sean para el circuito, ni la respuesta en frecuencia de una H dada como cociente de polinomios.
+- 100 pruebas nuevas (`tests/test_circuits_ci13_ola4.py`, con RLC contra `cmath` y enumeraciones finitas); mutaciones 34/35 (1 equivalente). `GATE-CIRCUITS-LAB-CI13-4.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 ola 3: pregunta «circuito» corregida por comportamiento
 
 - **Tipo `circuito`** (§15.4.3): el alumno entrega la red en SPICE; el corrector pone el estímulo y compara la tensión de salida con la de la referencia en continua y en 5 frecuencias (MNA del laboratorio, comparación del fasor en `Fraction`), con **contraejemplo** («en 1000Hz, nudo OUT: se esperaba … y tu circuito da …»).

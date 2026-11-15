@@ -66,6 +66,9 @@ class AcademicApp:
             autosave_dir=Path(settings.storage.location) / "autosave")
         self.engineering = CircuitsService(EngineeringRepository(self.db),
                                               self.authoring_store)
+        from academic_core.application.circuits_exercises import CircuitExercisesService
+        from academic_core.infrastructure.circuit_exercises import CircuitExercisesRepository
+        self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db))
         self.assessment_repo = AssessmentRepository(self.db)
         self.assessment = AssessmentService(repo=self.assessment_repo)
         from academic_core.pdf.stirling import StirlingRuntime

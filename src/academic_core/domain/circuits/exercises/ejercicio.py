@@ -50,7 +50,7 @@ TIPOS_ADMITIDOS = ("numerico",) + T.TIPOS
 _CAMPOS_EJERCICIO = {"format", "id", "tipo", "bloque", "asignatura", "origen",
                      "enunciado", "datos", "convencion", "objetivos",
                      "errores_tipicos", "dificultad", "semilla", "arrastre",
-                     "credito_arrastre", "solucion"}
+                     "credito_arrastre", "solucion", "esquema"}
 _CAMPOS_OBJETIVO = {"id", "tipo", "magnitud", "unidad", "tipo_magnitud", "tol",
                     "puntos", "formula", "esperado", "arrastre", "respaldo",
                     "signo_libre", "cifras", "pista", "erratum"}
@@ -105,7 +105,8 @@ class Objetivo:
 
 
 def _redondea(v: Decimal) -> str:
-    return Quantity(v, UNO).format(4).strip()
+    t = Quantity(v, UNO).format(4).strip()
+    return t[:-2] if t.endswith(" 1") else t       # `format` añade el símbolo de la unidad «1»
 
 
 @dataclass(frozen=True)
@@ -203,6 +204,35 @@ def _evalua(eq, env: dict, donde: str) -> Quantity:
         raise EjercicioInvalido(f"{donde}: la fórmula no se puede evaluar ({e})") from None
 
 
+def _valida_esquema(e) -> None:
+    """El circuito adjunto (§15.1): netlist SPICE con título o esquema ``circuits/1``. Se rehúsa
+    lo que el laboratorio no lee entero (no se adjunta un circuito que luego no abre)."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    if not isinstance(e, str) or not e.strip() or len(e) > 200000:
+        raise EjercicioInvalido("esquema: texto no vacío de hasta 200000 caracteres")
+    try:
+        if e.lstrip().startswith("{"):
+            from academic_core.domain.circuits.circuits.schematic import SchematicDoc
+            doc = SchematicDoc.from_json(e)
+            problemas = doc.valida()
+            if problemas:
+                raise EjercicioInvalido("esquema inválido: " + "; ".join(problemas[:3]))
+            if not doc.to_circuit().components:
+                raise EjercicioInvalido("esquema sin componentes")
+        else:
+            from academic_core.domain.circuits.circuits.spice import parse_spice
+            _c, inf = parse_spice(e)
+            if not _c.components:
+                raise EjercicioInvalido("esquema sin componentes")
+            if inf.ignoradas:
+                raise EjercicioInvalido("esquema: líneas que el lector SPICE no trae: "
+                                        + "; ".join(str(x) for x in inf.ignoradas[:3]))
+    except EjercicioInvalido:
+        raise
+    except (EntradaInvalida, ValueError, KeyError, TypeError) as ex:
+        raise EjercicioInvalido(f"esquema ilegible: {ex}") from None
+
+
 def carga(crudo: dict) -> Ejercicio:
     """Valida un ejercicio B.2 y calcula su solución de referencia."""
     if not isinstance(crudo, dict):
@@ -213,6 +243,8 @@ def carga(crudo: dict) -> Ejercicio:
     id_ = crudo.get("id")
     if not isinstance(id_, str) or not id_:
         raise EjercicioInvalido("falta el id")
+    if "esquema" in crudo:
+        _valida_esquema(crudo["esquema"])
     arrastre_def = crudo.get("arrastre", False)
     if not isinstance(arrastre_def, bool):
         raise EjercicioInvalido("arrastre debe ser true/false")

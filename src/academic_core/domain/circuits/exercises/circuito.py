@@ -21,7 +21,13 @@ tensión de salida con la de la red de referencia:
 
 Lo que el motor no resuelve (diodos, transistores…) queda ``no_verificado``:
 sin puntos y para revisión, nunca «incorrecto» ni «correcto» por defecto.
-El transitorio (10 instantes del spec) no se compara todavía.
+**Transitorio (ola 11)**: con ``transitorio`` en el objetivo se compara también la
+respuesta a un escalón de 1 V con **condiciones iniciales nulas** (C y L en 0) en
+``instantes`` instantes (10 por defecto, §15.4.3.3) hasta ``tstop``, con el integrador
+trapezoidal de paso fijo del laboratorio aplicado **igual** a la red del alumno y a la de
+referencia: el error del método es el mismo en las dos y se compara con la tolerancia
+del objetivo. Es una comparación numérica en esos instantes, no una demostración de
+equivalencia temporal. Redes que el integrador no resuelve (no lineales) → ``no_verificado``.
 """
 
 from __future__ import annotations
@@ -43,6 +49,9 @@ REF_ESTIMULO = "V99999"
 #: Los que el lector SPICE trae y el MNA de continua y alterna resuelve. El
 #: op-amp `O` no: en SPICE es un macromodelo y el lector lo rehúsa.
 TIPOS_POR_DEFECTO = ("R", "L", "C", "E", "G", "H", "F")
+#: Dispositivos no lineales: solo con ``tipos`` explícito; se comparan en continua (ola 11).
+NOLINEALES = ("D", "Q", "M", "J")
+ENTRADAS_POR_DEFECTO = ("-2 V", "-0.5 V", "0.5 V", "2 V")
 _PASIVOS = ("R", "L", "C")
 _TOL_ABS_DEFECTO = Decimal("1e-9")   # V: suelo para salidas casi nulas
 
@@ -78,24 +87,40 @@ class Red:
     avisos: tuple = ()   # del lector SPICE que cambian la lectura («M» es mili)
 
 
-def lee_red(texto: str, entrada: str, salida: str) -> Red:
+def lee_red(texto: str, entrada: str, salida: str, nolineal: bool = False) -> Red:
     """Lee la red del alumno o de la referencia. Rehúsa lo que no se trae
     entero o no tiene los puertos."""
     from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
     from academic_core.domain.circuits.circuits.spice import parse_spice
     if not isinstance(texto, str) or not texto.strip():
         raise RespuestaIlegible("red vacía")
-    if len(texto) > 20000:
+    esquema = texto.lstrip().startswith("{")
+    if len(texto) > (200000 if esquema else 20000):
         raise RespuestaIlegible("red demasiado larga")
-    try:
-        c, inf = parse_spice("* red\n" + texto)
-    except (EntradaInvalida, CircuitError, UnitError, ValueError) as e:
-        raise RespuestaIlegible(f"netlist ilegible: {e}") from None
-    if inf.ignoradas:
-        raise RespuestaIlegible("líneas que no se pueden leer: " + "; ".join(
-            str(x) for x in inf.ignoradas[:3]))
-    if inf.k_internas or inf.modelos:
-        raise RespuestaIlegible("acoplamientos o modelos no admitidos en esta pregunta")
+    if esquema:
+        # Entrega como esquema `circuits/1` (Anexo B.1): se compara lo que simula, no el dibujo.
+        from academic_core.domain.circuits.circuits.schematic import SchematicDoc
+        try:
+            doc = SchematicDoc.from_json(texto)
+            problemas = doc.valida()
+            if problemas:
+                raise RespuestaIlegible("esquema inválido: " + "; ".join(problemas[:3]))
+            c = doc.to_circuit()
+        except RespuestaIlegible:
+            raise
+        except (EntradaInvalida, CircuitError, UnitError, ValueError, KeyError, TypeError) as e:
+            raise RespuestaIlegible(f"esquema ilegible: {e}") from None
+        inf = None
+    else:
+        try:
+            c, inf = parse_spice("* red\n" + texto)
+        except (EntradaInvalida, CircuitError, UnitError, ValueError) as e:
+            raise RespuestaIlegible(f"netlist ilegible: {e}") from None
+        if inf.ignoradas:
+            raise RespuestaIlegible("líneas que no se pueden leer: " + "; ".join(
+                str(x) for x in inf.ignoradas[:3]))
+        if inf.k_internas or (inf.modelos and not nolineal):
+            raise RespuestaIlegible("acoplamientos o modelos no admitidos en esta pregunta")
     if not c.components:
         raise RespuestaIlegible("red sin componentes")
     nets = set(c.nets) | {str(v) for x in c.components
@@ -110,7 +135,7 @@ def lee_red(texto: str, entrada: str, salida: str) -> Red:
                                 "el estímulo lo pone el corrector")
     c.add(Component(REF_ESTIMULO, "V", Quantity(Decimal(1), parse_unit("V")),
                     {"+": entrada, "-": "0"}))
-    avisos = tuple(a for a in inf.avisos if "MILI" in a)
+    avisos = tuple(a for a in (inf.avisos if inf else ()) if "MILI" in a)
     return Red(c, comps, avisos)
 
 
@@ -156,6 +181,56 @@ def _ac(red: Red, salida: str, f: str):
     return _fasor(v), "ok", ""
 
 
+def _dc_nl(red: Red, salida: str, vin: Decimal):
+    """Punto de trabajo con el Newton del laboratorio (sin suponer región) con la entrada a
+    ``vin`` voltios. (Fraction | None, estado, diagnóstico); sin convergencia → ``unsupported``."""
+    import copy
+    from academic_core.domain.circuits.mna.nonlinear import NonlinearStatus, solve_nonlinear_dc
+    c = copy.deepcopy(red.circuito)
+    import dataclasses
+    for k, x in enumerate(c.components):
+        if x.ref == REF_ESTIMULO:
+            c.components[k] = dataclasses.replace(x, value=Quantity(vin, parse_unit("V")))
+    try:
+        r = solve_nonlinear_dc(c)
+    except (CircuitError, ValueError, ArithmeticError) as e:
+        return None, "unsupported", str(e)
+    if r.status != NonlinearStatus.CONVERGED:
+        return None, "unsupported", f"el Newton no converge ({r.status.value})"
+    for nv in r.node_voltages:
+        if nv.node == salida:
+            return _norm(nv.voltage.value), "ok", ""
+    return None, "invalid", f"sin tensión en {salida}"
+
+
+def _tran(red: Red, salida: str, tstop: Decimal, instantes: int, pasos: int):
+    """(lista de Fraction en los instantes k·tstop/instantes | None, estado, diagnóstico)."""
+    import copy
+    from academic_core.domain.circuits.mna.transient import (
+        TransientConfig, TransientStatus, solve_transient,
+    )
+    c = copy.deepcopy(red.circuito)
+    for x in c.components:
+        if x.type.upper() == "C":
+            x.parameters["ic"] = Quantity(Decimal(0), parse_unit("V"))
+        elif x.type.upper() == "L":
+            x.parameters["ic"] = Quantity(Decimal(0), parse_unit("A"))
+    h = tstop / pasos
+    cfg = TransientConfig("TR", tstop, h, h, h, Decimal("1e-3"), Decimal("1e-6"), adaptive=False)
+    try:
+        r = solve_transient(c, cfg)
+    except (CircuitError, ValueError) as e:
+        return None, "invalid", str(e)
+    if r.status != TransientStatus.COMPLETED:
+        estado = "unsupported" if r.status == TransientStatus.UNSUPPORTED else "invalid"
+        return None, estado, "; ".join(r.diagnostics[-1:])
+    tr = r.node_trajectory(salida)
+    if tr is None or len(tr) < pasos + 1:
+        return None, "invalid", f"sin tensión en {salida}"
+    paso = pasos // instantes
+    return [Fraction(tr[k * paso]) for k in range(1, instantes + 1)], "ok", ""
+
+
 @dataclass(frozen=True)
 class Punto:
     nombre: str          # "continua" o "1 kHz"
@@ -177,9 +252,19 @@ class ObjetivoCircuito:
     tipos: tuple
     serie: str | None
     tipo: str = TIPO
+    transitorio: tuple | None = None     # (tstop, instantes, pasos, referencia: tuple[Fraction])
+    entradas: tuple | None = None        # no lineal: ((vin Decimal, referencia Fraction), …)
 
     def esperado(self) -> str:
-        return "; ".join(f"{p.nombre}: {_polar(*p.referencia)}" for p in self.puntos_prueba)
+        txt = "; ".join(f"{p.nombre}: {_polar(*p.referencia)}" for p in self.puntos_prueba)
+        if self.entradas:
+            txt += ("; " if txt else "") + "; ".join(
+                f"Vin = {float(v):g} V: {float(r):.4g} V" for v, r in self.entradas)
+        if self.transitorio:
+            tstop, n, _p, ref = self.transitorio
+            txt += ("; " if txt else "") + f"transitorio: {n} instantes hasta {tstop} s, " \
+                f"v(t_n) = {float(ref[-1]):.4g} V al final"
+        return txt
 
     def restricciones(self, red: Red) -> list:
         notas = []
@@ -202,7 +287,7 @@ class ObjetivoCircuito:
     def corrige(self, texto, _env):
         esp = self.esperado()
         try:
-            red = lee_red(texto, self.entrada, self.salida)
+            red = lee_red(texto, self.entrada, self.salida, self.entradas is not None)
         except RespuestaIlegible as e:
             return Resultado("ilegible", Fraction(0), (str(e),), esp)
         notas = list(red.avisos)
@@ -230,9 +315,42 @@ class ObjetivoCircuito:
                 return Resultado("incorrecto", Fraction(0), tuple(notas) + (
                     f"contraejemplo en {p.nombre}, nudo {self.salida}: se esperaba "
                     f"{_polar(*p.referencia)} y tu circuito da {_polar(*dado)}",), esp)
+        extra = ""
+        if self.entradas is not None:
+            for vin, r in self.entradas:
+                v, est, diag = _dc_nl(red, self.salida, vin)
+                if est == "unsupported":
+                    return Resultado(NO_VERIFICADO, Fraction(0), tuple(notas) + (
+                        f"Vin = {float(vin):g} V: el motor no resuelve esta red ({diag}); "
+                        "queda para revisión",), esp)
+                if est != "ok":
+                    return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                        f"Vin = {float(vin):g} V: tu circuito no tiene solución ({diag})",), esp)
+                if abs(v - r) > max(self.tol * abs(r), self.tol_abs):
+                    return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                        f"contraejemplo en Vin = {float(vin):g} V, nudo {self.salida}: se esperaba "
+                        f"{float(r):.4g} V y tu circuito da {float(v):.4g} V",), esp)
+            extra = f" y en las {len(self.entradas)} entradas de continua no lineal"
+        if self.transitorio:
+            tstop, n, pasos, ref = self.transitorio
+            vals, est, diag = _tran(red, self.salida, tstop, n, pasos)
+            if est == "unsupported":
+                return Resultado(NO_VERIFICADO, Fraction(0), tuple(notas) + (
+                    f"transitorio: el motor no resuelve esta red ({diag}); queda para revisión",), esp)
+            if est != "ok":
+                return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                    f"transitorio: tu circuito no tiene solución ({diag})",), esp)
+            for k, (a, r) in enumerate(zip(vals, ref), start=1):
+                if abs(a - r) > max(self.tol * abs(r), self.tol_abs):
+                    t = Fraction(tstop) * k / n
+                    return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                        f"contraejemplo en t = {float(t):.4g} s, nudo {self.salida}: se esperaba "
+                        f"{float(r):.4g} V y tu circuito da {float(a):.4g} V (escalón de 1 V, "
+                        "condiciones iniciales nulas)",), esp)
+            extra = f" y en los {n} instantes del transitorio"
         return Resultado("correcto", Fraction(1), tuple(notas) + (
-            f"misma respuesta en los {len(self.puntos_prueba)} puntos de prueba "
-            "(equivalencia en esos puntos, no en todas las frecuencias)",), esp)
+            f"misma respuesta en los {len(self.puntos_prueba)} puntos de prueba lineales{extra} "
+            "(equivalencia en esos puntos, no en todas las frecuencias ni en todos los instantes)",), esp)
 
 
 def _frecuencias(banda, n: int = 5) -> tuple:
@@ -255,7 +373,7 @@ def _frecuencias(banda, n: int = 5) -> tuple:
 
 def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
     campos = {"id", "tipo", "puntos", "pista", "referencia", "entrada", "salida", "banda",
-              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie"}
+              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie", "transitorio", "entradas"}
     extra = set(o) - campos
     if extra:
         raise _Invalido(f"{donde}: campos desconocidos {sorted(extra)}")
@@ -283,8 +401,9 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
     if not isinstance(dc, bool):
         raise _Invalido(f"{donde}: dc debe ser true/false")
     tipos = tuple(str(t).upper() for t in o.get("tipos", TIPOS_POR_DEFECTO))
-    if not tipos or set(tipos) - set(TIPOS_POR_DEFECTO):
-        raise _Invalido(f"{donde}: tipos admitidos: {TIPOS_POR_DEFECTO}")
+    if not tipos or set(tipos) - set(TIPOS_POR_DEFECTO) - set(NOLINEALES):
+        raise _Invalido(f"{donde}: tipos admitidos: {TIPOS_POR_DEFECTO + NOLINEALES}")
+    nolineal = bool(set(tipos) & set(NOLINEALES))
     maxc = o.get("max_componentes")
     if maxc is not None and (not isinstance(maxc, int) or isinstance(maxc, bool) or maxc < 1):
         raise _Invalido(f"{donde}: max_componentes debe ser un entero positivo")
@@ -294,9 +413,14 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
         if serie not in _series():
             raise _Invalido(f"{donde}: serie {serie!r} desconocida")
     try:
-        red = lee_red(str(o.get("referencia", "")), entrada, salida)
+        red = lee_red(str(o.get("referencia", "")), entrada, salida, nolineal)
     except RespuestaIlegible as e:
         raise _Invalido(f"{donde}: referencia: {e}") from None
+    ref_nl = any(x.type.upper() in NOLINEALES for x in red.circuito.components)
+    if ref_nl and not nolineal:
+        raise _Invalido(f"{donde}: la referencia lleva dispositivos no lineales: decláralos en tipos")
+    if "entradas" in o and not nolineal:
+        raise _Invalido(f"{donde}: entradas solo vale con dispositivos no lineales en tipos")
     previo = ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida, (),
                               Fraction(tol.valor) / 100, Fraction(tol_abs.a_base()),
                               maxc, tipos, serie)
@@ -305,6 +429,27 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
         raise _Invalido(f"{donde}: la referencia no cumple sus propias restricciones: "
                         + "; ".join(problemas))
     pts = []
+    entradas = None
+    if nolineal:
+        try:
+            vs = [lee(str(x)) for x in o.get("entradas", ENTRADAS_POR_DEFECTO)]
+        except RespuestaIlegible as e:
+            raise _Invalido(f"{donde}: entradas: {e}") from None
+        if not vs or len(vs) > 20 or any(v.unidad is None or v.unidad.base != "V" for v in vs):
+            raise _Invalido(f"{donde}: entradas: de 1 a 20 tensiones en V")
+        entradas = []
+        for v in vs:
+            vin = v.a_base()
+            val, est, diag = _dc_nl(red, salida, vin)
+            if est != "ok":
+                raise _Invalido(f"{donde}: la referencia no converge con Vin = {vin} V ({diag})")
+            entradas.append((vin, val))
+        entradas = tuple(entradas)
+        if "frecuencias" in o or "banda" in o or o.get("dc", False):
+            raise _Invalido(f"{donde}: con dispositivos no lineales solo se compara la continua "
+                            "no lineal y el transitorio: quita dc, frecuencias y banda")
+        dc = False
+        fs = ()
     if dc:
         v, est, diag = _dc(red, salida)
         if est != "ok":
@@ -315,5 +460,31 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
         if est != "ok":
             raise _Invalido(f"{donde}: la referencia no se resuelve a {f} ({diag})")
         pts.append(Punto(f, f, v))
+    tran = None
+    if "transitorio" in o:
+        tran = _carga_transitorio(o["transitorio"], red, salida, donde)
     return ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida,
-                            tuple(pts), previo.tol, previo.tol_abs, maxc, tipos, serie)
+                            tuple(pts), previo.tol, previo.tol_abs, maxc, tipos, serie, TIPO, tran,
+                            entradas)
+
+
+def _carga_transitorio(t, red: Red, salida: str, donde: str) -> tuple:
+    if not isinstance(t, dict) or not set(t) <= {"tstop", "instantes", "pasos"} or "tstop" not in t:
+        raise _Invalido(f"{donde}: transitorio: {{tstop, instantes?, pasos?}}")
+    try:
+        r = lee(str(t["tstop"]))
+    except RespuestaIlegible as e:
+        raise _Invalido(f"{donde}: transitorio: {e}") from None
+    if r.unidad is None or r.unidad.base != "s" or r.a_base() <= 0:
+        raise _Invalido(f"{donde}: transitorio: tstop es un tiempo positivo")
+    n = t.get("instantes", 10)
+    pasos = t.get("pasos", 500)
+    if not (isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 50) \
+            or not (isinstance(pasos, int) and not isinstance(pasos, bool) and 100 <= pasos <= 2000) \
+            or pasos % n:
+        raise _Invalido(f"{donde}: transitorio: instantes en 1–50, pasos en 100–2000 y múltiplo de instantes")
+    tstop = r.a_base()
+    vals, est, diag = _tran(red, salida, tstop, n, pasos)
+    if est != "ok":
+        raise _Invalido(f"{donde}: la referencia no se resuelve en el tiempo ({diag})")
+    return (tstop, n, pasos, tuple(vals))
