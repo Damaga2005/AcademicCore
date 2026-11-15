@@ -67,19 +67,19 @@ Estado = lo que cubren hoy los tests de `tests/test_circuits_mit_ocw_*.py` y `te
 | `6-012-fall-2009/static_resources/76d81e87e446421226c49abfe3c693b4_MIT6_012F09_diagnostic_soln.pdf` | usado: P1-P3 | `d0fce4b97ca1aed6480ae2fb6712a6bb05694a311287d0b9fe9768db04673e58` |
 | `6-012-fall-2009/static_resources/aaf1a3d0c8170abca86a7dbcc723b90a_MIT6_012F09_exam2_s08_sol.pdf` | parcial: P2(a)-(e) | `913eed0facf518dff0296fddf997754c529964cd8a9392062c97cf30a8976681` |
 | `6-013-spring-2009/static_resources/MIT6_013S09_sol_exam.pdf` | parcial: P4 | `020ae24b122ef85cff800103155735de31b1170696a07a2cd34591e5996d92f0` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset02.pdf` | sin usar | `d427629adac5ed16cb1dbb48192d54a5107bd9f4463dea5c3e6a660abded606e` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset03.pdf` | sin usar | `8fb9c68d726bff97b5666b2e5f483c3fc16887bd1550bc41f21c9e3b1516fade` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset04.pdf` | sin usar | `18a204bdfd0e094218702868902f88253b8a43927d9b2b44010dbf34da5f5858` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset05.pdf` | sin usar | `7f96033e9055223629ed577703c60946c4dda45d53f71c6000ba66cb8651de48` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset02.pdf` | revisado, no sirve (fasores y ondas planas, sin circuitos) | `d427629adac5ed16cb1dbb48192d54a5107bd9f4463dea5c3e6a660abded606e` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset03.pdf` | parcial: P3.1, P3.2, P3.3 (incoherencia con el enunciado), P3.4 | `8fb9c68d726bff97b5666b2e5f483c3fc16887bd1550bc41f21c9e3b1516fade` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset04.pdf` | parcial: P3 (RC en serie, motor MNA); resto no probado | `18a204bdfd0e094218702868902f88253b8a43927d9b2b44010dbf34da5f5858` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset05.pdf` | revisado, no sirve (polarizacion y optica) | `7f96033e9055223629ed577703c60946c4dda45d53f71c6000ba66cb8651de48` |
 | `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset06.pdf` | parcial: P6 | `20b4a3a482bad09e3fc82c8e8aa5796dce3df905df1462e398bbf8f7f1657a66` |
 | `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset07.pdf` | usado: P1(b)(c), P2(a) | `1a5a95d82aaab970e73b07ce0b5a6bf212d5b133875de67bcca1ec6103fae01f` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset09.pdf` | sin usar | `2c665dd231f373270f9df0eb778d9ab3310493cc792a309adf64566851c8b5dc` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset11.pdf` | sin usar | `6b96f2f4080371c09f5889a8d1af2bbb3fa548b12bb30169adbcc0b9cc67ed6a` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset12.pdf` | sin usar | `9d14edf4a4efa2488fca121f352ff60c35971048100cab8a73af972035c39ccb` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_quiz01.pdf` | sin usar | `2b8a30eb6daf9a77d9663a5a3f18d40715d7f2bf0b659ebfbf624a6e3a600954` |
-| `6-013-spring-2009/static_resources/MIT6_013S09_sol_quiz02.pdf` | parcial: P4 | `35573f0ea488dea5e94ec71a92c1602c44b9bf5bb66458e7f950f559aaff452c` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset09.pdf` | revisado, no sirve (reflexion y refraccion de ondas) | `2c665dd231f373270f9df0eb778d9ab3310493cc792a309adf64566851c8b5dc` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset11.pdf` | revisado, no sirve (antenas) | `6b96f2f4080371c09f5889a8d1af2bbb3fa548b12bb30169adbcc0b9cc67ed6a` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_pset12.pdf` | revisado, no sirve (laser y acustica) | `9d14edf4a4efa2488fca121f352ff60c35971048100cab8a73af972035c39ccb` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_quiz01.pdf` | parcial: P4; P1-P3 no probados | `2b8a30eb6daf9a77d9663a5a3f18d40715d7f2bf0b659ebfbf624a6e3a600954` |
+| `6-013-spring-2009/static_resources/MIT6_013S09_sol_quiz02.pdf` | parcial: P2, P3, P4; P1 no probado (figura) | `35573f0ea488dea5e94ec71a92c1602c44b9bf5bb66458e7f950f559aaff452c` |
 | `6-101-spring-2007/static_resources/64f6dc3e1fa161b791a5a83bff1f2940_st07_ps1solution.pdf` | usado | `d8877096f2b1349df7627e642f0495530c5dd8fd58fa710a21aa1e1885c5090e` |
-| `6-101-spring-2007/static_resources/b242fdcefe3789f2445c34ab16c1626f_st07_ps5solution.pdf` | sin usar | `19ec5671c7b7e7d02a8c3892fee331f381ae9f7b84fc4a4fddb219be1938f3a8` |
+| `6-101-spring-2007/static_resources/b242fdcefe3789f2445c34ab16c1626f_st07_ps5solution.pdf` | parcial: P1 (motor), P2-P4 solo aritmetica/algebra impresa (sin figura) | `19ec5671c7b7e7d02a8c3892fee331f381ae9f7b84fc4a4fddb219be1938f3a8` |
 | `6-101-spring-2007/static_resources/bbdfeb20f17dbf102e7112e8d4cd9c73_st07_ps2solution.pdf` | parcial: P1, P4 | `e3bdf12de5a7ad427b6f6089aa103196f1e832e795ce6446d71052d1c8582ec6` |
 | `6-101-spring-2007/static_resources/c25bbbb68dec2ef8d981d4644e3d261a_st07_ps2solutio1.pdf` | parcial (copia de ps2) | `cd969c271e39a43d6fe9ee5e0ca2f47f4270df5e8289cb7ee0b55f68bd04f159` |
 | `6-101-spring-2007/static_resources/ed14486ba436e94fc67f7885b36dcd52_st07_ps3solution.pdf` | parcial: P1, P4 | `791d426b06f2562688409408f42e97d72ee7e9e8222073df444cd6e2704f8f79` |
@@ -111,11 +111,13 @@ Estado = lo que cubren hoy los tests de `tests/test_circuits_mit_ocw_*.py` y `te
 | `tudelft/Answers_Exam_ET4252_20080828.pdf` | sin usar | `002bdbfa0280eb7f41af4d68d5d1e41c8cfb8e85e4e271c292db9d40c6e816f9` |
 | `tudelft/Answers_Exam_ET4252_20090121.pdf` | sin usar | `1aef920a0b187bc2df9d7181143ea2f8d88355ebf1ccff308301ee2b548410cb` |
 
-Resumen por estado (cuenta de PDF, no de problemas): {'sin usar': 41, 'usado': 9, 'parcial': 22, 'parcial (copia de ps2)': 1, 'NO leido (manuscrito/escaneado)': 9}.
+Resumen por estado (cuenta de PDF, no de problemas): {'sin usar': 32, 'parcial': 26, 'usado': 9, 'NO leido (manuscrito/escaneado)': 9, 'revisado': 5, 'parcial (copia de ps2)': 1}.
 
 ## Lo que no está en esta lista
 
 - Enunciados (`*pset*.pdf`, `*exam*.pdf` sin «sol»), notas de clase y transparencias: descargados pero no usados como fuente de cifras.
 - Ejercicios con figura que no se pudo extraer del texto (6.101 PS2-P3, PS3-P2, PS4-P2/P3, PS5; 6.012 exam2 S06 P2): hay que leer la figura en el PDF original.
+- 6.013 (revisión 2026-11-15, PDF a PDF): `sol_pset02`, `05`, `09`, `11`, `12` no sirven (ondas, óptica, antenas, láser; sin circuitos). Los tests nuevos están en `tests/test_circuits_mit_ocw_6013_ampliacion.py` (21) y `tests/test_circuits_mit_ocw_6101_ps5.py` (7). Hallazgo: en `sol_pset03` P3.3 la solución impresa usa B = μ0·10⁻⁵ T en vez de los 10⁻⁵ T del enunciado (alcance 5,38·10⁸ m impreso frente a 674 m literal); el test fija ambas lecturas.
+- 6.101 PS5: el zip solo trae la solución, sin enunciado ni figuras; solo P1 está probada con el motor, P2-P4 son aritmética o álgebra impresa.
 - 6.003: los «sin usar» son transformadas, convoluciones y series (señales abstractas); revisados con grep, no tienen circuitos.
 - Límite de este manifiesto: no cuenta problemas pendientes (no hay inventario por problema), solo ficheros.

@@ -32,7 +32,7 @@ def test_cursos_mit_con_zip_y_nombre_de_solucion():
 
 
 def test_resumen_coincide_con_el_recuento():
-    cuenta = collections.Counter(e.split(":")[0].strip() for _, e, _ in MANIFEST_ROWS)
+    cuenta = collections.Counter(e.split(":")[0].split(",")[0].strip() for _, e, _ in MANIFEST_ROWS)
     texto = MANIFEST.read_text(encoding="utf-8")
     assert str(dict(sorted(cuenta.items()))) in texto or all(f"'{k}': {v}" in texto for k, v in cuenta.items())
     assert sum(cuenta.values()) == 82
