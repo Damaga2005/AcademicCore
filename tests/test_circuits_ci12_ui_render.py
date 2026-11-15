@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtCore import QPoint, QRect
-from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 
 from academic_core.ui.control import ControlPage
 
@@ -38,6 +38,10 @@ def _render(widget, ancho=320, alto=240):
     """
     widget.resize(ancho, alto)
     pixmap = QPixmap(ancho, alto)
+    # `QPixmap(w, h)` **no se inicializa**: un widget oculto o que no pinta todo el rectángulo deja memoria
+    # sin escribir, y «un lienzo vacío tiene ≤ 2 colores» dependía de lo que hubiera en el montón (pasaba
+    # sola y fallaba tras otras pruebas de UI: 15 a 600 colores). Se rellena de blanco antes de pintar.
+    pixmap.fill(QColor("white"))
     painter = QPainter(pixmap)
     widget.render(painter, QPoint(0, 0))
     painter.end()

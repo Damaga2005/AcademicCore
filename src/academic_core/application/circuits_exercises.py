@@ -28,7 +28,10 @@ from academic_core.application.correction import AttemptEvidence, ItemEvidence
 from academic_core.domain.circuits.exercises import EjercicioInvalido, carga, corrige
 from academic_core.domain.circuits.exercises import templates as TP
 from academic_core.domain.circuits.exercises import adaptativo as AD
+from academic_core.domain.circuits.exercises import conceptos as CO
+from academic_core.domain.circuits.exercises import enunciado as EN
 from academic_core.domain.circuits.exercises import importa as IM
+from academic_core.domain.circuits.exercises import restricciones as RS
 from academic_core.domain.circuits.exercises import pistas as PI
 from academic_core.domain.circuits.exercises.corrector import (
     MODOS, Correccion, RespuestasInvalidas,
@@ -59,7 +62,8 @@ def correccion_a_dict(c: Correccion) -> dict:
     }
 
 
-def _item(ej, paso, objetivo_tipo: str, student_id: str, conceptos: dict, topic_ref: str):
+def _item(ej, paso, objetivo_tipo: str, student_id: str, conceptos: dict, topic_ref: str,
+          pista: int = 0):
     ratio = (paso.puntos / paso.maximo) if paso.maximo else Decimal(0)
     if paso.estado == "sin_respuesta":
         verdict, reason = None, "omitted"
@@ -71,13 +75,21 @@ def _item(ej, paso, objetivo_tipo: str, student_id: str, conceptos: dict, topic_
         verdict, reason = False, f"circuits:{paso.estado}"
     else:
         verdict, reason = None, "needs_review"        # parcial: no hay veredicto binario
+    score = paso.puntos
+    if pista:
+        # CI-14 (§16.4): una pista penaliza la maestría; ver `tutor.modos.efecto_pista`
+        from academic_core.domain.circuits.tutor.modos import efecto_pista
+        verdict2, factor = efecto_pista(pista, verdict)
+        if verdict2 is None and verdict is not None:
+            reason = f"hint_level_{pista}"
+        verdict, ratio, score = verdict2, ratio * factor, paso.puntos * factor
     digest = hashlib.sha256(
         f"{ej.digest}/{paso.id}/{paso.esperado}".encode()).hexdigest()
     return ItemEvidence(
         question_id=f"circuits-exercise:{ej.id}:{paso.id}", qtype=objetivo_tipo,
         content_version=1, question_digest=digest, topic_ref=topic_ref,
         given_raw=paso.dado, given_normalized=(paso.dado or "").strip() or None,
-        is_correct=verdict, ratio=ratio, score=paso.puntos, reason=reason, engine=ENGINE,
+        is_correct=verdict, ratio=ratio, score=score, reason=reason, engine=ENGINE,
         concepts=tuple(conceptos.get(paso.id, ())), verified=True)
 
 
@@ -117,6 +129,30 @@ class CircuitExercisesService:
         return [{"id": e.id, "digest": e.digest, "objetivos": [o.id for o in e.objetivos],
                  "puntos": _dec(e.puntos), "ejercicio": c}
                 for e, c in zip(imp.ejercicios, imp.crudos)]
+
+    def analiza_enunciado(self, texto: str) -> dict:
+        """«¿Qué datos y qué se pide?» (§15.7): borrador de un enunciado en texto. No guarda ni
+        genera la solución; las unidades de lo que se pide son **sugeridas**."""
+        try:
+            b = EN.analiza(texto)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"listo": b.listo,
+                "datos": [{"nombre": d.nombre, "texto": d.texto, "fragmento": d.fragmento}
+                          for d in b.datos],
+                "pide": [{"magnitud": p.magnitud, "unidad_sugerida": p.unidad,
+                          "fragmento": p.fragmento, "descriptiva": p.descriptiva} for p in b.pide],
+                "conflictos": [{"nombre": n, "valores": list(v)} for n, v in b.conflictos],
+                "avisos": list(b.avisos)}
+
+    def desde_enunciado(self, texto: str, id: str, objetivos: list, datos: dict | None = None,
+                        bloque: str | None = None) -> dict:
+        """El ejercicio B.2 de un enunciado ya confirmado; los objetivos (con su fórmula o su
+        resultado) los trae quien confirma. Devuelve el crudo validado."""
+        try:
+            return EN.construye(EN.analiza(texto), id, objetivos, datos=datos, bloque=bloque)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
 
     # -- generación ----------------------------------------------------------
     def plantillas(self) -> list:
@@ -211,6 +247,25 @@ class CircuitExercisesService:
             raise ValidationError("este ejercicio no trae circuito adjunto")
         return self._guarda(engineering, project, esquema, f"{ej.id}")
 
+    def sesion(self, crudo: dict, modo: str = "estudio", reloj=None):
+        """La sesión de un ejercicio en el laboratorio (§15.5): acciones bloqueadas, cronómetro
+        y nudo a destacar (``exercises/restricciones.py``). En examen se bloquea siempre lo que
+        daría la solución."""
+        ej = self.carga(crudo)
+        try:
+            kw = {"reloj": reloj} if reloj is not None else {}
+            return RS.Sesion(dict(ej.crudo.get("restricciones") or {}), modo, **kw)
+        except RS.RestriccionInvalida as e:
+            raise ValidationError(str(e)) from None
+
+    def abre_ejercicio(self, engineering, project: str, crudo: dict, modo: str = "estudio",
+                       reloj=None) -> dict:
+        """``abre_en_laboratorio`` + la sesión con sus restricciones. Devuelve ``{circuito,
+        sesion}``; aplicar las restricciones a la interfaz es de quien llama."""
+        sesion = self.sesion(crudo, modo, reloj)
+        nombre = self.abre_en_laboratorio(engineering, project, crudo)
+        return {"circuito": nombre, "sesion": sesion}
+
     def abre_respuesta(self, engineering, project: str, crudo: dict, objetivo: str,
                        respuesta: str) -> dict:
         """Carga la red que entregó el alumno en un objetivo ``circuito`` como circuito del
@@ -263,20 +318,59 @@ class CircuitExercisesService:
         return out
 
     # -- maestría ------------------------------------------------------------
+    def registra_conceptos(self, academic, personal) -> dict:
+        """Da de alta, **sin pisar lo existente**, la asignatura, los temas y los conceptos de
+        los bloques (``exercises/conceptos.py``) para que ``MasteryService`` los conozca.
+        Idempotente: un concepto que ya existe conserva su estado. Devuelve cuántos creó."""
+        from academic_core.domain import entities as E
+        from academic_core.domain.planning import StudyConcept
+        creados = {"asignatura": 0, "temas": 0, "conceptos": 0}
+        if academic.get_subject(CO.SUBJECT) is None:
+            academic.add_subject(E.Subject(CO.SUBJECT, "CI", "Circuitos", "CI"))
+            creados["asignatura"] = 1
+        temas = {t.stable_id for t in academic.topics_of(CO.SUBJECT)}
+        existentes = {c.stable_id for c in personal.concepts(CO.SUBJECT)}
+        for k, (_b, concepto, tema, nombre) in enumerate(CO.catalogo(), start=1):
+            if tema not in temas:
+                academic.add_topic(E.Topic(tema, CO.SUBJECT, f"{k:02d}", nombre))
+                creados["temas"] += 1
+            if concepto not in existentes:
+                personal.add_concept(StudyConcept(concepto, CO.SUBJECT, nombre))
+                creados["conceptos"] += 1
+        return creados
+
     def evidencia(self, crudo: dict, respuestas: dict, *, student_id: str, session_id: str,
                   assessment_id: str, attempt_number: int = 1, conceptos: dict | None = None,
-                  topic_ref: str = "", modo: str = "estudio") -> AttemptEvidence:
-        """Corrige y empaqueta como evidencia F9. ``conceptos``: {id de objetivo: [refs]}."""
+                  topic_ref: str = "", modo: str = "estudio",
+                  pistas: dict | None = None) -> AttemptEvidence:
+        """Corrige y empaqueta como evidencia F9. ``conceptos``: {id de objetivo: [refs]}.
+
+        Sin ``conceptos`` (y sin ``topic_ref``) se imputa al concepto y al tema del **bloque** del
+        ejercicio (``exercises/conceptos.py``); un bloque que no está en el catálogo no tiene
+        concepto y no se inventa ninguno. Las ``conceptos`` explícitas mandan siempre.
+
+        ``pistas``: ``{objetivo: nivel 1-3}`` de la pista más profunda usada en cada objetivo
+        (CI-14); penaliza según ``tutor.modos.efecto_pista`` (nivel 3: ni acierto ni fallo cuentan)."""
         if modo not in MODOS:
             raise ValidationError(f"modo desconocido {modo!r}")
         ej = self.carga(crudo)
+        bloque = ej.crudo.get("bloque")
+        if conceptos is None and CO.concepto_de(bloque):
+            conceptos = {o.id: [CO.concepto_de(bloque)] for o in ej.objetivos}
+        if not topic_ref and CO.tema_de(bloque):
+            topic_ref = CO.tema_de(bloque)
         try:
             c = corrige(ej, respuestas, modo=modo)
         except RespuestasInvalidas as e:
             raise ValidationError(str(e)) from None
         tipos = {o.id: getattr(o, "tipo", "numerico") for o in ej.objetivos}
-        items = tuple(_item(ej, p, tipos[p.id], student_id, conceptos or {}, topic_ref)
-                      for p in c.por_paso)
+        pistas = pistas or {}
+        malas = [k for k, v in pistas.items() if k not in tipos or isinstance(v, bool)
+                 or not isinstance(v, int) or v not in (0, 1, 2, 3)]
+        if malas:
+            raise ValidationError(f"pistas: objetivos o niveles no válidos {malas}")
+        items = tuple(_item(ej, p, tipos[p.id], student_id, conceptos or {}, topic_ref,
+                            pistas.get(p.id, 0)) for p in c.por_paso)
         pct = (c.puntos / c.total * 100) if c.total else Decimal(0)
         return AttemptEvidence(
             session_id=session_id, assessment_id=assessment_id, student_id=student_id,

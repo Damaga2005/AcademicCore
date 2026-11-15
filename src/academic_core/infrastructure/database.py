@@ -28,7 +28,7 @@ _MIGRATIONS = ("001_academic.sql", "002_grading.sql",
                "022_engineering_bloques.sql", "023_circuit_versions.sql",
                "024_project_bloques.sql", "025_project_componentes.sql",
                "026_simulation_links.sql", "027_circuit_exercises_delivered.sql",
-               "028_circuit_exercise_attempts.sql")
+               "028_circuit_exercise_attempts.sql", "029_circuit_tutor.sql")
 
 
 def _split_statements(script: str) -> list[str]:

@@ -139,7 +139,7 @@ def test_lanzador_en_el_panel_de_circuitos(qapp, tmp_path, monkeypatch):
     p = CircuitsPanel(app)
     abierto = []
     import academic_core.ui.circuits_ejercicios as M
-    monkeypatch.setattr(M, "abre_dialogo", lambda parent, a, *x: abierto.append(a))
+    monkeypatch.setattr(M, "abre_dialogo", lambda parent, a, *x, **k: abierto.append(a))
     p.btn_ejercicios.click()
     assert abierto == [app]
 
@@ -206,3 +206,108 @@ def test_respuesta_ilegible_no_se_carga(lab):
     lab.btn_resp.click()
     assert lab.estado.text().startswith("Error:")
     assert not any("(respuesta)" in n for n in lab.app.engineering.repo.circuits_of("P1"))
+
+
+# ---------------------------------------------------------------------------
+# CI-13 cierre: ejercicio abierto en el laboratorio con restricciones (§15.5)
+# ---------------------------------------------------------------------------
+
+ESQ = "div\nV1 IN 0 10\nR1 IN OUT 1k\nR2 OUT 0 1k\n.end\n"
+
+
+def _ej_con_restricciones(**rest):
+    return {"format": "circuits-exercise/1", "id": "UIR", "esquema": ESQ, "restricciones": rest,
+            "datos": {"Vs": "10 V", "R1": "1 kohm", "R2": "1 kohm"},
+            "objetivos": [{"id": "v", "magnitud": "V", "unidad": "V", "puntos": 1,
+                           "formula": "V = Vs*R2/(R1+R2)"}]}
+
+
+@pytest.fixture()
+def lab_ej(qtbot, tmp_path, monkeypatch):
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    from academic_core.ui.circuits import EngineeringPanel
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "d"))
+    core = AcademicApp(Settings.load())
+    core.settings.ensure_dirs()
+    core.engineering.create_project("P")
+    page = EngineeringPanel(core)
+    qtbot.addWidget(page)
+    page.resize(1300, 800)
+    page.show()
+    page.refresh_projects()
+    page.projects.setCurrentRow(0)
+    return core, page
+
+
+def _abre(core, page, crudo, modo):
+    from academic_core.ui.circuits_ejercicios import EjerciciosPanel
+    ep = EjerciciosPanel(core.circuit_exercises, ingenieria=core.engineering,
+                         proyecto=lambda: "P", refresca=page.refresh_projects,
+                         al_abrir=page._abre_ejercicio, al_entregar=page._ejercicio_entregado)
+    ep.modo.setCurrentIndex(0 if modo == "estudio" else 1)
+    ep.carga(crudo)
+    ep.btn_lab.click()
+    return ep
+
+
+def test_estudio_bloquea_lo_declarado_destaca_el_nudo_y_entregar_desbloquea(lab_ej, qtbot):
+    core, page = lab_ej
+    ep = _abre(core, page, _ej_con_restricciones(bloquear=["resolver"], destacar="OUT"), "estudio")
+    assert page._sesion is not None and page.circuit_name is not None
+    assert not page.btn_oracle.isEnabled() and not page.btn_calc.isEnabled()
+    assert "Bloqueado por el ejercicio" in page.btn_oracle.toolTip()
+    assert page.btn_laplace.isEnabled()                                   # no declarado: sigue
+    assert page.schematic.canvas.resalta_red("OUT") is True               # el nudo existe y se destaca
+    assert "Ejercicio" in page.status.text()
+    ep.campos["v"].setText("5 V")
+    ep.btn_corregir.click()                                               # entregar
+    assert page.btn_oracle.isEnabled() and page.btn_calc.isEnabled()
+    assert "Bloqueado" not in page.btn_oracle.toolTip()
+
+
+def test_examen_bloquea_la_solucion_siempre_y_el_lienzo_queda_en_solo_lectura(lab_ej):
+    core, page = lab_ej
+    _abre(core, page, _ej_con_restricciones(bloquear=["editar"]), "examen")
+    for b in (page.btn_oracle, page.btn_calc, page.btn_laplace, page.btn_hs, page.btn_equiv,
+              page.btn_view_transform, page.btn_add_comp):
+        assert not b.isEnabled(), b.text()
+    assert page.schematic.canvas.read_only is True
+    # cambiar de circuito no desbloquea nada (el bloqueo sobrevive a `_sync_actions`)
+    page._select_circuit()
+    assert not page.btn_oracle.isEnabled()
+
+
+def test_examen_sigue_bloqueado_tras_entregar_y_salir_lo_restaura(lab_ej):
+    core, page = lab_ej
+    ep = _abre(core, page, _ej_con_restricciones(), "examen")
+    ep.campos["v"].setText("5 V")
+    ep.btn_corregir.click()
+    assert not page.btn_oracle.isEnabled() and not page.btn_laplace.isEnabled()
+    page._fin_ejercicio()
+    assert page._sesion is None and page.btn_oracle.isEnabled() and page.btn_laplace.isEnabled()
+    assert page.schematic.canvas.read_only is False
+    assert "Bloqueado" not in page.btn_oracle.toolTip()
+
+
+def test_cronometro_en_la_barra_y_entrega_fuera_de_tiempo(lab_ej):
+    core, page = lab_ej
+    t = {"v": 1000.0}
+    from academic_core.ui.circuits_ejercicios import EjerciciosPanel
+    crudo = _ej_con_restricciones(cronometro_s=90)
+    ep = EjerciciosPanel(core.circuit_exercises, ingenieria=core.engineering, proyecto=lambda: "P",
+                         refresca=page.refresh_projects, al_abrir=page._abre_ejercicio,
+                         al_entregar=page._ejercicio_entregado)
+    ep.carga(crudo)
+    sesion = core.circuit_exercises.sesion(crudo, "estudio", reloj=lambda: t["v"])
+    page._abre_ejercicio("P", core.engineering.repo.circuits_of("P")[0] if core.engineering.repo.circuits_of("P")
+                         else core.circuit_exercises.abre_en_laboratorio(core.engineering, "P", crudo), sesion)
+    assert "01:30" in page.status.text()
+    t["v"] += 100
+    page._tick_ejercicio()
+    assert "tiempo agotado" in page.status.text()
+    ep.sesion = sesion
+    ep.campos["v"].setText("5 V")
+    ep.btn_corregir.click()
+    assert "fuera de tiempo" in ep.resultado.toPlainText()
+    page._fin_ejercicio()

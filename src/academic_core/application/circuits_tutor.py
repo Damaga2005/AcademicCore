@@ -1,0 +1,304 @@
+# SPDX-License-Identifier: MIT
+"""CI-14: servicio de explicación y tutor de Circuitos (§16).
+
+Orquesta, sin lógica propia de cálculo, lo que hay en ``domain/circuits/tutor/``:
+
+- ``explica``: una resolución del laboratorio (``InformeDC``, ``Resultado`` de una calculadora o
+  ``ExecutionTrace`` E0) → explicación en uno de los cinco niveles, con sello, hipótesis y
+  verificador de cifras. El nivel se elige por pregunta y **se recuerda por usuario** (migración 029).
+- ``pregunta``: las preguntas frecuentes de §16.8 con plantilla trazable; lo que no encaja se
+  contesta con el LLM **restringido a la traza** (solo si hay proveedor y su texto pasa el
+  verificador) o con «no puedo responder con la información de esta resolución». **Por defecto no
+  hay LLM** (``NullProvider``).
+- los modos didácticos (§16.4) y el cuaderno (§16.7): guardar, listar, cargar y exportar.
+
+El tutor **no calcula, no califica y no elige método** (§16.5): reformula y ordena lo que la traza
+dijo. El modelo de lenguaje, si lo hay, solo recibe la traza serializada (sin datos del alumno).
+"""
+
+from __future__ import annotations
+
+import json
+
+from academic_core.application.circuits_tutor_e0 import desde_e0
+from academic_core.domain.circuits.tutor import cifras as CF
+from academic_core.domain.circuits.tutor import cuaderno as CU
+from academic_core.domain.circuits.tutor import explicable as XP
+from academic_core.domain.circuits.tutor import faq as FQ
+from academic_core.domain.circuits.tutor import honestidad as HO
+from academic_core.domain.circuits.tutor import modos as MO
+from academic_core.domain.circuits.tutor import niveles as NV
+from academic_core.errors import ValidationError
+from academic_core.infrastructure.llm import LLMRequest, NullProvider
+
+POLITICA_LLM = (
+    "Reformulas una explicación de circuitos a partir de la traza que se te da. No calculas, no "
+    "corriges, no eliges método y no das la solución de un ejercicio. Usa SOLO las cifras, las "
+    "unidades y los nombres de componente que aparecen en el contexto; si algo no está, no lo "
+    "digas. Responde en español, en texto plano.")
+MAX_CONTEXTO_LLM = 7500
+
+
+def _a_dict(ex: NV.Explicacion) -> dict:
+    return {"nivel": ex.nivel, "texto": ex.texto, "verificado_cifras": ex.verificado_cifras,
+            "motivo": ex.motivo, "crudo": ex.crudo, "sello": ex.sello,
+            "hipotesis": [{"texto": t, "estado": e} for t, e in ex.hipotesis], "digest": ex.digest,
+            "pasos": list(ex.pasos_referidos)}
+
+
+def _cuaderno_a_dict(c: CU.Cuaderno) -> dict:
+    return {"titulo": c.titulo, "enunciado": c.enunciado, "esquema": c.esquema, "nivel": c.nivel,
+            "explicacion": c.explicacion, "sello": c.sello, "resultados": [list(x) for x in c.resultados],
+            "hipotesis": [list(x) for x in c.hipotesis], "convenciones": [list(x) for x in c.convenciones],
+            "notas": c.notas, "digest_traza": c.digest_traza, "verificado_cifras": c.verificado_cifras}
+
+
+def _cuaderno_de_dict(d: dict) -> CU.Cuaderno:
+    return CU.Cuaderno(d["titulo"], d["enunciado"], d["esquema"], d["nivel"], d["explicacion"], d["sello"],
+                       tuple(tuple(x) for x in d["resultados"]), tuple(tuple(x) for x in d["hipotesis"]),
+                       tuple((k, v, bool(g)) for k, v, g in d["convenciones"]), d["notas"],
+                       d["digest_traza"], bool(d["verificado_cifras"]))
+
+
+class CircuitTutorService:
+    def __init__(self, repo=None, proveedor=None):
+        self.repo = repo
+        self.proveedor = proveedor or NullProvider()
+
+    # -- de la traza a lo explicable ---------------------------------------------------------
+    def explicable(self, fuente) -> XP.Explicable:
+        """``InformeDC``, ``Resultado`` o ``ExecutionTrace`` → ``Explicable``."""
+        try:
+            if isinstance(fuente, XP.Explicable):
+                return fuente
+            nombre = type(fuente).__name__
+            if nombre == "InformeDC":
+                return XP.desde_informe_dc(fuente)
+            if nombre == "Resultado":
+                return XP.desde_resultado(fuente)
+            if nombre == "ExecutionTrace":
+                return desde_e0(fuente)
+        except XP.ExplicableInvalido as e:
+            raise ValidationError(str(e)) from None
+        raise ValidationError(f"no sé explicar un {type(fuente).__name__}: se espera InformeDC, "
+                              "Resultado o ExecutionTrace")
+
+    def resuelve_dc(self, circuito, objetivo: str = "DC_OP", metodo: str | None = None):
+        """La resolución DC del laboratorio (§4.2) de un ``Circuit`` o de un netlist en texto."""
+        from academic_core.domain.circuits.circuits.solver import resolver_dc
+        from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+        try:
+            if isinstance(circuito, str):
+                from academic_core.domain.circuits.circuits.spice import parse_spice
+                circuito, _inf = parse_spice(circuito)
+            return resolver_dc(circuito, objetivo, None, metodo)
+        except (EntradaInvalida, ValueError, KeyError) as e:
+            raise ValidationError(f"no se pudo resolver el circuito: {e}") from None
+        except Exception as e:  # noqa: BLE001 - los errores del motor (singular, no soportado) se muestran
+            if type(e).__module__.startswith("academic_core"):
+                raise ValidationError(f"el motor no resuelve este circuito: {e}") from None
+            raise
+
+    # -- niveles ----------------------------------------------------------------------------
+    def nivel_de(self, student_id: str, pregunta: str | None = None) -> str:
+        """El nivel de ``pregunta`` si lo hay, si no el del usuario, si no ``pasos``."""
+        if self.repo is not None and student_id:
+            for clave in ((pregunta,) if pregunta else ()) + ("",):
+                n = self.repo.nivel(student_id, clave)
+                if n in NV.NIVELES:
+                    return n
+        return NV.NIVEL_POR_DEFECTO
+
+    def fija_nivel(self, student_id: str, nivel: str, pregunta: str | None = None) -> None:
+        if self.repo is None:
+            raise ValidationError("fija_nivel() necesita el repositorio")
+        if not isinstance(student_id, str) or not student_id.strip():
+            raise ValidationError("student_id obligatorio")
+        try:
+            NV.valida_nivel(nivel)
+        except NV.NivelDesconocido as e:
+            raise ValidationError(str(e)) from None
+        self.repo.fija_nivel(student_id, nivel, pregunta or "")
+
+    # -- explicar ---------------------------------------------------------------------------
+    def explica(self, fuente, nivel: str | None = None, student_id: str | None = None,
+                pregunta: str | None = None, certificado: bool = False) -> dict:
+        e = self.explicable(fuente)
+        n = nivel or self.nivel_de(student_id or "", pregunta)
+        try:
+            ex = NV.explica(e, n, certificado)
+        except NV.NivelDesconocido as err:
+            raise ValidationError(str(err)) from None
+        out = _a_dict(ex)
+        lm = HO.limite_de_modelo(e)
+        out["limite_de_modelo"] = {"depende": lm.depende_de_modelo, "motivos": list(lm.motivos),
+                                   "ofrece_simulacion": lm.ofrece_simulacion, "texto": lm.texto}
+        out["verificada_por_el_motor"] = e.verificada
+        return out
+
+    def explica_dc(self, circuito, nivel: str | None = None, student_id: str | None = None,
+                   pregunta: str | None = None, objetivo: str = "DC_OP") -> dict:
+        return self.explica(self.resuelve_dc(circuito, objetivo), nivel, student_id, pregunta)
+
+    # -- preguntas (§16.8) y LLM restringido (§16.5) -------------------------------------------
+    def pregunta(self, fuente, texto: str) -> dict:
+        e = self.explicable(fuente)
+        r = FQ.responde(e, texto)
+        if r is not None:
+            return {"origen": "plantilla", "tipo": r.tipo, "texto": r.texto, "paso": r.paso,
+                    "hipotesis": r.hipotesis, "verificada": True,
+                    "parametros": [list(p) for p in r.parametros]}
+        llm = self._llm(e, texto)
+        if llm is not None:
+            return llm
+        return {"origen": "ninguno", "tipo": None, "texto": FQ.SIN_RESPUESTA, "paso": None,
+                "hipotesis": None, "verificada": True, "parametros": []}
+
+    def _llm(self, e: XP.Explicable, pregunta: str):
+        """Respuesta del modelo **restringido a la traza**; ``None`` si no hay proveedor, si el
+        contexto no cabe o si el texto no pasa el verificador (entonces no se muestra)."""
+        if not self.proveedor.metadata().available or not isinstance(pregunta, str) or len(pregunta) > 500:
+            return None
+        ctx = json.dumps({"titulo": e.titulo, "metodo": e.metodo,
+                          "pasos": [{"n": p.n, "regla": p.regla, "antes": p.antes, "despues": p.despues,
+                                     "con": p.sustitucion, "porque": p.motivo} for p in e.pasos],
+                          "resultados": [{"nombre": r.nombre, "valor": r.mostrar} for r in e.resultados],
+                          "hipotesis": [{"texto": t, "estado": s} for t, s in e.hipotesis]},
+                         ensure_ascii=False)
+        if len(ctx) > MAX_CONTEXTO_LLM:
+            return None
+        raw = self.proveedor.generate(LLMRequest(POLITICA_LLM, ctx, f"Pregunta del alumno: {pregunta}"))
+        if not raw.available or not raw.raw_text.strip():
+            return None
+        c = e.contexto()
+        c.anade_texto(pregunta)            # lo que el alumno escribió también es contexto
+        v = CF.verifica(raw.raw_text, c)
+        if not v.ok or HO.afirmaciones_no_certificadas(raw.raw_text, False, c.nombres):
+            return {"origen": "llm-descartado", "tipo": None, "verificada": False,
+                    "texto": ("⚠ no verificada: la respuesta del modelo se descartó "
+                              f"({v.motivo or 'afirma «óptimo/mínimo» sin certificación'}). "
+                              + FQ.SIN_RESPUESTA),
+                    "paso": None, "hipotesis": None, "parametros": []}
+        return {"origen": "llm", "tipo": None, "verificada": True, "texto": raw.raw_text.strip(),
+                "paso": None, "hipotesis": None, "parametros": []}
+
+    # -- modos didácticos (§16.4) ------------------------------------------------------------
+    def sesion_estudio(self, fuente, limite: int = 8) -> MO.SesionEstudio:
+        try:
+            return MO.SesionEstudio(MO.preguntas_de(self.explicable(fuente), limite))
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+
+    def sesion_asistida(self, circuito) -> MO.SesionAsistida:
+        return MO.SesionAsistida(circuito if not isinstance(circuito, str) else self._circuito(circuito))
+
+    def pista(self, fuente, nivel: int) -> dict:
+        try:
+            p = MO.pista(self.explicable(fuente), nivel)
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"nivel": p.nivel, "texto": p.texto, "penalizacion": str(p.penalizacion)}
+
+    def factor_maestria(self, niveles) -> str:
+        try:
+            return str(MO.factor_maestria(niveles))
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+
+    def que_pasaria_si(self, circuito, componente: str, factor=None, valor=None, observable: str = "OUT") -> dict:
+        try:
+            q = MO.que_pasaria_si(self._circuito(circuito), componente, factor, valor, observable)
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"texto": q.texto, "componente": q.componente, "observable": q.observable,
+                "valor_nominal": str(q.valor_nominal), "valor_nuevo": str(q.valor_nuevo),
+                "y_nominal": str(q.y_nominal), "y_nuevo": str(q.y_nuevo), "derivada": str(q.derivada),
+                "sensibilidad_normalizada": str(q.sensibilidad_normalizada), "y_lineal": str(q.y_lineal),
+                "error_lineal": str(q.error_lineal)}
+
+    def propaga(self, circuito, cambios: dict) -> dict:
+        """Reejecuta la resolución DC con valores cambiados y dice qué se propaga (§16.3)."""
+        try:
+            p = MO.propaga(self._circuito(circuito), cambios)
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"texto": p.texto, "cambios": [list(c) for c in p.cambios],
+                "digest": p.explicable.digest}
+
+    def elementos_citados(self, fuente, paso: int, referencias, nudos) -> dict:
+        """Componentes y nudos que cita el paso ``paso`` (1-based), para pintarlos en el esquema."""
+        e = self.explicable(fuente)
+        if isinstance(paso, bool) or not isinstance(paso, int) or not 1 <= paso <= len(e.pasos):
+            raise ValidationError(f"paso entre 1 y {len(e.pasos)}")
+        refs, nets = XP.elementos_citados(e.pasos[paso - 1], referencias, nudos)
+        return {"componentes": list(refs), "nudos": list(nets)}
+
+    def desafio_error(self, fuente, semilla) -> MO.Desafio:
+        try:
+            return MO.desafio_error(self.explicable(fuente), semilla)
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+
+    def compara_metodos(self, circuito, objetivo: str = "DC_OP") -> dict:
+        c = MO.compara_metodos(self._circuito(circuito), objetivo)
+        return {"texto": c.texto, "mas_corto": c.mas_corto, "elegido_por_el_motor": c.elegido_por_el_motor,
+                "coinciden": c.coinciden,
+                "filas": [{"metodo": f.metodo, "aplica": f.aplica, "coste": f.coste, "pasos": f.pasos,
+                           "motivo": f.motivo, "sello": f.sello} for f in c.filas]}
+
+    def _circuito(self, circuito):
+        if isinstance(circuito, str):
+            from academic_core.domain.circuits.circuits.spice import parse_spice
+            try:
+                return parse_spice(circuito)[0]
+            except Exception as e:  # noqa: BLE001
+                raise ValidationError(f"netlist ilegible: {e}") from None
+        return circuito
+
+    # -- discrepancias con la solución oficial (§16.6.4) -------------------------------------
+    def discrepancia(self, oficial: str, motor: str, cifras_oficial: int | None = None) -> dict:
+        from decimal import Decimal, InvalidOperation
+        try:
+            return HO.discrepancia(Decimal(oficial), Decimal(motor), cifras_oficial)
+        except InvalidOperation:
+            raise ValidationError("oficial y motor deben ser números") from None
+
+    # -- cuaderno (§16.7) --------------------------------------------------------------------
+    def crea_cuaderno(self, fuente, **kw) -> CU.Cuaderno:
+        try:
+            return CU.crea(self.explicable(fuente), **kw)
+        except CU.CuadernoInvalido as e:
+            raise ValidationError(str(e)) from None
+
+    def guarda_cuaderno(self, student_id: str, cuaderno: CU.Cuaderno) -> dict:
+        if self.repo is None:
+            raise ValidationError("guarda_cuaderno() necesita el repositorio")
+        if not isinstance(student_id, str) or not student_id.strip():
+            raise ValidationError("student_id obligatorio")
+        nuevo = self.repo.guarda_cuaderno(student_id, cuaderno.digest, cuaderno.titulo,
+                                          json.dumps(_cuaderno_a_dict(cuaderno), ensure_ascii=False))
+        return {"id": cuaderno.digest, "nuevo": nuevo}
+
+    def cuadernos(self, student_id: str) -> list:
+        if self.repo is None:
+            raise ValidationError("cuadernos() necesita el repositorio")
+        return self.repo.cuadernos(student_id)
+
+    def carga_cuaderno(self, student_id: str, id_: str) -> CU.Cuaderno:
+        if self.repo is None:
+            raise ValidationError("carga_cuaderno() necesita el repositorio")
+        t = self.repo.cuaderno(student_id, id_)
+        if t is None:
+            raise ValidationError(f"no hay cuaderno {id_!r} de este alumno")
+        return _cuaderno_de_dict(json.loads(t))
+
+    def borra_cuaderno(self, student_id: str, id_: str) -> bool:
+        if self.repo is None:
+            raise ValidationError("borra_cuaderno() necesita el repositorio")
+        return self.repo.borra_cuaderno(student_id, id_)
+
+    def exporta_cuaderno(self, cuaderno: CU.Cuaderno, formato: str = "md"):
+        try:
+            return CU.exporta(cuaderno, formato)
+        except CU.CuadernoInvalido as e:
+            raise ValidationError(str(e)) from None

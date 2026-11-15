@@ -192,7 +192,9 @@ def _dc_nl(red: Red, salida: str, vin: Decimal):
         if x.ref == REF_ESTIMULO:
             c.components[k] = dataclasses.replace(x, value=Quantity(vin, parse_unit("V")))
     try:
-        r = solve_nonlinear_dc(c)
+        # en continua los condensadores son circuitos abiertos y las bobinas cortocircuitos
+        from academic_core.domain.circuits.ac.small_signal import _build_dc_equivalent_circuit
+        r = solve_nonlinear_dc(_build_dc_equivalent_circuit(c))
     except (CircuitError, ValueError, ArithmeticError) as e:
         return None, "unsupported", str(e)
     if r.status != NonlinearStatus.CONVERGED:
@@ -201,6 +203,34 @@ def _dc_nl(red: Red, salida: str, vin: Decimal):
         if nv.node == salida:
             return _norm(nv.voltage.value), "ok", ""
     return None, "invalid", f"sin tensión en {salida}"
+
+
+def _ss(red: Red, salida: str, vin: Decimal, f: str):
+    """Pequeña señal alrededor del punto de trabajo con el estímulo a ``vin`` V de continua y
+    1 V de alterna a ``f``: (fasor de ``salida`` | None, estado, diagnóstico). Usa el
+    linealizador del laboratorio (`ac.small_signal`); sin convergencia → ``unsupported``."""
+    import copy
+    import dataclasses
+    from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+    from academic_core.domain.circuits.ac.solution import ACStatus
+    from academic_core.domain.circuits.units import parse_quantity
+    c = copy.deepcopy(red.circuito)
+    for k, x in enumerate(c.components):
+        if x.ref == REF_ESTIMULO:
+            c.components[k] = dataclasses.replace(
+                x, value=Quantity(vin, parse_unit("V")),
+                parameters={**(x.parameters or {}), "ac_mag": Quantity(Decimal(1), parse_unit("V"))})
+    try:
+        r = solve_small_signal_ac(c, parse_quantity(f))
+    except (CircuitError, ValueError, ArithmeticError) as e:
+        return None, "unsupported", str(e)
+    if r.status != ACStatus.SOLVED:
+        estado = "invalid" if r.status in (ACStatus.INVALID, ACStatus.SINGULAR) else "unsupported"
+        return None, estado, "; ".join(r.diagnostics[-1:])
+    v = r.voltage_of(salida)
+    if v is None:
+        return None, "invalid", f"sin tensión en {salida}"
+    return _fasor(v), "ok", ""
 
 
 def _tran(red: Red, salida: str, tstop: Decimal, instantes: int, pasos: int):
@@ -254,12 +284,18 @@ class ObjetivoCircuito:
     tipo: str = TIPO
     transitorio: tuple | None = None     # (tstop, instantes, pasos, referencia: tuple[Fraction])
     entradas: tuple | None = None        # no lineal: ((vin Decimal, referencia Fraction), …)
+    pequena_senal: tuple | None = None   # no lineal: (vin Decimal, (Punto, …)) alterna alrededor de Q
 
     def esperado(self) -> str:
         txt = "; ".join(f"{p.nombre}: {_polar(*p.referencia)}" for p in self.puntos_prueba)
         if self.entradas:
             txt += ("; " if txt else "") + "; ".join(
                 f"Vin = {float(v):g} V: {float(r):.4g} V" for v, r in self.entradas)
+        if self.pequena_senal:
+            vin, pts = self.pequena_senal
+            txt += ("; " if txt else "") + "; ".join(
+                f"pequeña señal en Vin = {float(vin):g} V, {p.nombre}: {_polar(*p.referencia)}"
+                for p in pts)
         if self.transitorio:
             tstop, n, _p, ref = self.transitorio
             txt += ("; " if txt else "") + f"transitorio: {n} instantes hasta {tstop} s, " \
@@ -331,6 +367,23 @@ class ObjetivoCircuito:
                         f"contraejemplo en Vin = {float(vin):g} V, nudo {self.salida}: se esperaba "
                         f"{float(r):.4g} V y tu circuito da {float(v):.4g} V",), esp)
             extra = f" y en las {len(self.entradas)} entradas de continua no lineal"
+        if self.pequena_senal:
+            vin, pts = self.pequena_senal
+            for p in pts:
+                dado, est, diag = _ss(red, self.salida, vin, p.frecuencia)
+                if est == "unsupported":
+                    return Resultado(NO_VERIFICADO, Fraction(0), tuple(notas) + (
+                        f"pequeña señal en {p.nombre}: el motor no resuelve esta red ({diag}); "
+                        "queda para revisión",), esp)
+                if est != "ok":
+                    return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                        f"pequeña señal en {p.nombre}: tu circuito no tiene solución ({diag})",), esp)
+                if not self._coincide(dado, p.referencia):
+                    return Resultado("incorrecto", Fraction(0), tuple(notas) + (
+                        f"contraejemplo en pequeña señal (Vin = {float(vin):g} V, {p.nombre}), nudo "
+                        f"{self.salida}: se esperaba {_polar(*p.referencia)} y tu circuito da "
+                        f"{_polar(*dado)}",), esp)
+            extra += f" y en las {len(pts)} frecuencias de pequeña señal alrededor del punto de trabajo"
         if self.transitorio:
             tstop, n, pasos, ref = self.transitorio
             vals, est, diag = _tran(red, self.salida, tstop, n, pasos)
@@ -373,7 +426,8 @@ def _frecuencias(banda, n: int = 5) -> tuple:
 
 def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
     campos = {"id", "tipo", "puntos", "pista", "referencia", "entrada", "salida", "banda",
-              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie", "transitorio", "entradas"}
+              "frecuencias", "dc", "tol", "tol_abs", "max_componentes", "tipos", "serie", "transitorio", "entradas",
+              "pequena_senal"}
     extra = set(o) - campos
     if extra:
         raise _Invalido(f"{donde}: campos desconocidos {sorted(extra)}")
@@ -421,6 +475,9 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
         raise _Invalido(f"{donde}: la referencia lleva dispositivos no lineales: decláralos en tipos")
     if "entradas" in o and not nolineal:
         raise _Invalido(f"{donde}: entradas solo vale con dispositivos no lineales en tipos")
+    if "pequena_senal" in o and not nolineal:
+        raise _Invalido(f"{donde}: pequena_senal solo vale con dispositivos no lineales en tipos "
+                        "(sin ellos, usa frecuencias)")
     previo = ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida, (),
                               Fraction(tol.valor) / 100, Fraction(tol_abs.a_base()),
                               maxc, tipos, serie)
@@ -463,9 +520,43 @@ def carga(o: dict, base: dict, donde: str) -> ObjetivoCircuito:
     tran = None
     if "transitorio" in o:
         tran = _carga_transitorio(o["transitorio"], red, salida, donde)
+    ss = None
+    if "pequena_senal" in o:
+        ss = _carga_pequena_senal(o["pequena_senal"], red, salida, donde)
     return ObjetivoCircuito(base["id"], base["puntos"], base["pista"], entrada, salida,
                             tuple(pts), previo.tol, previo.tol_abs, maxc, tipos, serie, TIPO, tran,
-                            entradas)
+                            entradas, ss)
+
+
+def _carga_pequena_senal(t, red: Red, salida: str, donde: str) -> tuple:
+    """``{"vin": "5 V", "frecuencias": ["1 kHz", …]}`` → (vin, (Punto, …)) con la referencia
+    calculada por el linealizador del laboratorio. Hasta 10 frecuencias, todas deben resolverse."""
+    if not isinstance(t, dict) or set(t) - {"vin", "frecuencias", "banda"}:
+        raise _Invalido(f"{donde}: pequena_senal es {{vin, frecuencias | banda}}")
+    try:
+        v = lee(str(t.get("vin", "0 V")))
+        if v.unidad is None or v.unidad.base != "V":
+            raise _Invalido(f"{donde}: pequena_senal.vin en V")
+        if "frecuencias" in t:
+            fs = tuple(str(f) for f in t["frecuencias"])
+            for f in fs:
+                r = lee(f)
+                if r.unidad is None or r.unidad.base != "Hz" or r.valor <= 0:
+                    raise _Invalido(f"{donde}: frecuencia {f!r} inválida")
+        else:
+            fs = _frecuencias(t.get("banda", ["100 Hz", "100 kHz"]), 3)
+    except RespuestaIlegible as e:
+        raise _Invalido(f"{donde}: pequena_senal: {e}") from None
+    if not fs or len(fs) > 10:
+        raise _Invalido(f"{donde}: pequena_senal: de 1 a 10 frecuencias")
+    vin = v.a_base()
+    pts = []
+    for f in fs:
+        fas, est, diag = _ss(red, salida, vin, f)
+        if est != "ok":
+            raise _Invalido(f"{donde}: la referencia no se resuelve en pequeña señal a {f} ({diag})")
+        pts.append(Punto(f, f, fas))
+    return (vin, tuple(pts))
 
 
 def _carga_transitorio(t, red: Red, salida: str, donde: str) -> tuple:

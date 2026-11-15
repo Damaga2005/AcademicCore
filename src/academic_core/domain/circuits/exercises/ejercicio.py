@@ -50,7 +50,7 @@ TIPOS_ADMITIDOS = ("numerico",) + T.TIPOS
 _CAMPOS_EJERCICIO = {"format", "id", "tipo", "bloque", "asignatura", "origen",
                      "enunciado", "datos", "convencion", "objetivos",
                      "errores_tipicos", "dificultad", "semilla", "arrastre",
-                     "credito_arrastre", "solucion", "esquema"}
+                     "credito_arrastre", "solucion", "esquema", "restricciones"}
 _CAMPOS_OBJETIVO = {"id", "tipo", "magnitud", "unidad", "tipo_magnitud", "tol",
                     "puntos", "formula", "esperado", "arrastre", "respaldo",
                     "signo_libre", "cifras", "pista", "erratum"}
@@ -204,6 +204,18 @@ def _evalua(eq, env: dict, donde: str) -> Quantity:
         raise EjercicioInvalido(f"{donde}: la fórmula no se puede evaluar ({e})") from None
 
 
+def _nets_del_esquema(e):
+    """Nombres de nudo del circuito adjunto (``None`` si no hay). Solo se llama con un esquema
+    que ya validó `_valida_esquema`."""
+    if e is None:
+        return None
+    if e.lstrip().startswith("{"):
+        from academic_core.domain.circuits.circuits.schematic import SchematicDoc
+        return set(SchematicDoc.from_json(e).to_circuit().nets)
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    return set(parse_spice(e)[0].nets)
+
+
 def _valida_esquema(e) -> None:
     """El circuito adjunto (§15.1): netlist SPICE con título o esquema ``circuits/1``. Se rehúsa
     lo que el laboratorio no lee entero (no se adjunta un circuito que luego no abre)."""
@@ -245,6 +257,12 @@ def carga(crudo: dict) -> Ejercicio:
         raise EjercicioInvalido("falta el id")
     if "esquema" in crudo:
         _valida_esquema(crudo["esquema"])
+    if "restricciones" in crudo:
+        from academic_core.domain.circuits.exercises import restricciones as RS
+        try:
+            RS.valida(crudo["restricciones"], _nets_del_esquema(crudo.get("esquema")))
+        except RS.RestriccionInvalida as e:
+            raise EjercicioInvalido(str(e)) from None
     arrastre_def = crudo.get("arrastre", False)
     if not isinstance(arrastre_def, bool):
         raise EjercicioInvalido("arrastre debe ser true/false")
