@@ -11,13 +11,15 @@ de TU Delft OCW anuncia su sustitución a finales de 2026.
 |---|---|---|---|---|
 | MIT 6.101 (2007) | 59 | 6 | `tests/test_circuits_mit_ocw_6101.py` (19 pruebas) | **parcial**: PS1 P1,P2,P4,P5; PS2 P1,P4; PS3 P1; PS4 P1,P4. Un hueco documentado |
 | MIT 6.622 (2023) | 157 | 20 | `tests/test_circuits_mit_ocw_6622.py` (22 pruebas) |X PS3–PS5, PS7, PS9–PS10 y Assessments: no examinados (manuscritos, KPVS o datos de hojas de características) |
+| MIT 6.622 ampliación | (en los 157) | PS5, PS6, PS8, PS10 | `tests/test_circuits_mit_ocw_6622_ampliacion.py` (24 pruebas) | **parcial**: PS5 térmico (datos reconstruidos y 2 discrepancias impresas), PS6.2–6.4 (numpy), PS8.1–8.3 (motor), PS10.1 y PS10.3 (motor fasorial). Casi todo aritmética/numpy: el motor no tiene calculadora térmica, de PWM ni de armónicos |
+| MIT 6.012 exámenes | (en los 151) | exam1/2 S08, exam1/2 F09, exam2 S06 | `tests/test_circuits_mit_ocw_6012_examenes.py` (19 pruebas) | **parcial**: cifras impresas con ni = 1e10 y regla de 60 mV (aritmética propia), `calc_mos_ps` (gm) y un equivalente lineal con `G`. Contraste con `calc_pn`: Vbi 0,81 V frente a 0,84 impreso (constantes). Cualitativos y figuras: no probados |
 | MIT 6.013 (2009) | 72 | 12 | `tests/test_circuits_mit_ocw_6013.py` (10 pruebas) | **parcial**: PS6.1(a), PS6.2(a)(b)(c), PS7.1(b)(c), PS7.2(a), examen P4(a)(b)(c) y quiz 2 P4 (el «2π» de C = 1e-10/2π se pierde en el texto y se dedujo de Zn = 1 − j impreso). El resto es campos/ondas planas: fuera del motor de circuitos |
 | TU Delft ET4119 | 13 | 6 | `tests/test_circuits_tudelft_et4119.py` (6 pruebas) | **parcial**: HW2 P1. HW1 y HW2 P2 solo aritmética |
 | MIT 6.003 (2011) | 111 | 25 | `tests/test_circuits_mit_ocw_6003.py` (9 pruebas) | **parcial**: HW7 P3 (oscilador RC de tres etapas, K = 8) , HW4 P6 (divisores y RLC) y HW9 P5 (RC con onda cuadrada). Revisadas todas las soluciones: solo sol04, sol07 y sol09 son circuitales; HW4 P4 (valor inicial/final) es Laplace puro y no se codificó |
 | MIT 6.012 (2005 y 2009) | 151 | 13 | `tests/test_circuits_mit_ocw_6012.py` (5 pruebas) | **parcial**: diagnóstico P1–P3 y examen 1 S06 P1(a)(b). Examen 2, S08, 2005 y finales sin usar. **Dos discrepancias documentadas** (§2) |
 | TU Delft ET4252 / ET8017 | (en los 13) | respuestas 2007–2009 | — | **no usado** |
 
-Total de pruebas nuevas de este bloque: 71 (19 + 22 + 10 + 6 + 5 + 9); ejecutadas juntas con las 78 de García: 149 pasan. «Probado» significa: la cifra impresa de la solución oficial coincide con el motor y con un oráculo propio, bajo las tolerancias del redondeo impreso. No significa cobertura del curso.
+Total de pruebas nuevas de este bloque: 114 (19 + 22 + 24 + 10 + 6 + 5 + 19 + 9); ejecutadas juntas con las 78 de García: 192 pasan. «Probado» significa: la cifra impresa de la solución oficial coincide con el motor y con un oráculo propio, bajo las tolerancias del redondeo impreso. No significa cobertura del curso.
 
 ## 2. Huecos del motor encontrados
 
@@ -26,6 +28,7 @@ Total de pruebas nuevas de este bloque: 71 (19 + 22 + 10 + 6 + 5 + 9); ejecutada
 - `calc_bjt_q` es NPN con divisor; los PNP se probaron por simetría con el NPN espejo (6.101 PS2-P4).
 - **Discrepancia en la solución impresa (6.012 diagnóstico P3)**: con C = 4 V⁻² del enunciado, R = 20,4 Ω en V = 2 V; la solución imprime 40 Ω (correspondería a C = 2 V⁻²). No es un fallo del motor.
 - `calc_semiconductor` fija ni = 1,5·10¹⁰ cm⁻³ y μn/μp = 1350/480 cm²/Vs, y el texto de 6.012 usa ni = 10¹⁰ y μp = 600: no se pueden reproducir sus cifras con el motor (la conductividad difiere ~20 %). Las constantes de material no son seleccionables.
+- **Discrepancias de las soluciones impresas (6.622)**: PS5.3 RSA 5,84 frente a 5,64 que sale de su propio 11,25 W; PS5.2 3,43 vías frente a 3,456 (misma tolerancia que el redondeo).
 - Convenio de `G` (VCCS): entrega la corriente en el pin «+»; la orientación contraria da un circuito distinto (comprobado en 6.012 diagnóstico P1).
 - Para las reconstrucciones de circuitos a partir de la solución impresa (6.101 PS4 P1 y P4; 6.012 diagnóstico P1) la figura no estaba disponible: son interpretaciones mías contrastadas con las cifras impresas.
 
