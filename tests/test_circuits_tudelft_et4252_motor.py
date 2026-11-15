@@ -3,7 +3,7 @@
 
 Esperados: corrientes (mA) impresas en ``Answers_Exam_ET4252_*.pdf`` tal como las transcribio ``test_circuits_tudelft_et4252.py``
 (PDF no versionado ni disponible en esta sesion: no recontrastado). Entrada del motor: ``solve_nonlinear_dc`` (diodos de Shockley
-identicos, Is = 1e-14 A). TOPOLOGIA DEDUCIDA de las ecuaciones nodales y del lazo impresos (la figura no esta en el texto):
+identicos, Is = 1e-14 A). TOPOLOGIA VERIFICADA contra la figura de la pagina 8 de cada PDF (2007-08-30, 2008-01-23, 2008-08-28, 2009-01-21; huellas SHA-256 en el manifiesto, descargados 2026-11-15) y coincide con las ecuaciones nodales y del lazo impresos:
 nodo X recibe ``a`` y alimenta D1 y D2; el catodo de D1 recibe ``b`` y alimenta D3; el de D2 recibe ``c`` y alimenta D4;
 D3 y D4 al nodo 0. Para 2008-08-28 el lazo impreso es I1 I2 = I3 I4: otra topologia (X' -> D1,D3 por el nodo comun).
 Ayuda numerica no del enunciado: 1 Gohm de cada nodo a masa (``_gmin``) y ``limit_junctions=True`` (pnjlim), pues Newton parte de 0 V.

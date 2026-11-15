@@ -3,7 +3,7 @@
 
 Esperados: cifras impresas de ``MIT6_013S09_sol_pset04.pdf`` (Vm = 909 V, rho_fm = 818,2 eps/d, Vm0 = 409,1 V, Vp = 285,1 V) y de
 ``mit6_622_s23_ps00_sol.pdf`` (t1 = 69,9 us, Imax = 3640 A (900 V) / 1820 A (450 V), polos -8954 y -56406 s^-1, E = 72,9 J),
-tal como las transcribieron los tests antiguos; PDF no versionados ni disponibles en esta sesion: NO recontrastados.
+contrastadas el 2026-11-15 con los PDF descargados del manifiesto (huellas SHA-256 82/82 OK): PS0.1 ps00_sol (s1, s2, Q, t1, 3640,68 A, 1820 A, 72,9 J) y sol_pset04 (909, 818,2, 409,1, 285,1) coinciden con lo transcrito.
 Tolerancia: media unidad de la ultima cifra impresa (el impreso redondea).
 Limites: 6.013 (c) usa el Vm del motor y la relacion de Gauss rho_fm = (eps/d)(2 Vm - V) (post-proceso de una linea, no un modulo
 del motor). 6.622 PS0.1: la topologia (L||C inicial, luego R||L||C al conducir el diodo) se deduce de la solucion impresa.
@@ -30,7 +30,7 @@ CATALOGO = {
     "6.013 PS4.3(d) Vm0": ("Vm0 = 409,1 V", "motor: solve_linear_dc + Gauss de una linea"),
     "6.013 PS4.3(d) Vp": ("Vp = 285,1 V", "motor: solve_transient (TR)"),
     "6.622 PS0.1 t1": ("t1 = 69,9 us", "motor: solve_transient (L||C)"),
-    "6.622 PS0.1 Imax": ("3640 A (900 V)", "motor: solve_transient (L||C)"),
+    "6.622 PS0.1 Imax": ("3640,68 A (900 V)", "motor: solve_transient (L||C)"),
     "6.622 PS0.1 Imax 450 V": ("1820 A", "motor: solve_transient (L||C)"),
     "6.622 PS0.1 polos": ("-8954 y -56406 s^-1", "motor: resolver_laplace (R||L||C)"),
     "6.622 PS0.1 Q": ("Q = 0,34", "NO SOPORTADO: el motor no da el factor de calidad de un RLC"),
@@ -91,7 +91,7 @@ def _etapa_lc(vx):
 def test_6622_ps0_1_t1_e_imax():
     t1, imax = _etapa_lc(900)
     assert t1 * 1e6 == pytest.approx(69.9, abs=0.05)                       # oficial: 69,9 us
-    assert abs(imax) == pytest.approx(3640.0, rel=2e-3)                    # oficial: 3640 A (q/redondeo)
+    assert abs(imax) == pytest.approx(3640.68, rel=1e-3)                   # oficial: 3640,68 A (ps00_sol, ec. (1))
 
 
 def test_6622_ps0_1_imax_450v():

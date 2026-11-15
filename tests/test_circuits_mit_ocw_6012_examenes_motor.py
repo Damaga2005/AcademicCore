@@ -5,9 +5,12 @@ solucion oficial (AGENTS.md, regla 11). Sustituye como validacion a ``test_circu
 
 Esperados: cifras impresas en las soluciones oficiales (``MIT6_012F09_diagnostic_soln.pdf``, ``..._exam1_s06_sol.pdf``,
 ``..._exam{1,2}_s08_sol.pdf``, ``..._exam{1,2}_sol.pdf``, ``..._exam2_s06_sol.pdf``), tal como las transcribieron los ficheros
-antiguos. Ningun esperado sale del motor. Los PDF no estan en esta sesion ni en el repositorio: NO se han recontrastado
-con los originales; los datos de entrada que el enunciado no deja ver (p. ej. dopados de las puertas) se deducen de las cifras
-impresas y se marcan «datos deducidos» en el catalogo.
+antiguos. Ningun esperado sale del motor. CONTRASTADO el 2026-11-15 con los PDF descargados del manifiesto (82/82 huellas OK)
+leyendo el texto de las 7 soluciones de otono 2009 (diagnostic_soln, exam1_s06_sol, exam1_s08_sol, exam2_s08_sol, exam1_sol,
+exam2_sol, exam2_s06_sol): las cifras de este fichero coinciden con las impresas (diagnostico R = 40 ohm incluido: el enunciado da
+20,4). CORRECCION de la lectura: en S08 e1 P1b el ENUNCIADO da phi_m = 0,3 V y phi_p = -0,36 V (N_Ap = 1e16): los dopados que se
+pasan al motor reproducen esos potenciales, no son una deduccion ciega; en S08 e1 P3a el enunciado da N_D1 = 1e20 y N_A3 = 1e17
+(ver test_circuits_mit_ocw_6012_pdf_motor.py).
 
 Convenios (los de las soluciones): ni = 1e10 cm^-3, regla de 60 mV por decada (``phi_decada``), kT/q = 25 mV en las exponenciales.
 """

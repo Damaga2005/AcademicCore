@@ -6,6 +6,10 @@ docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md). Ningun esperado sale del motor. n
 Entrada del motor: ``calc_dispositivos.calc_semiconductor`` (con ni dado), evaluada en puntos del perfil
 Na(x) = ni 10^(6(x/L - 1/2)) (1e7 cm^-3 en x=0 a 1e13 cm^-3 en x=L).
 
+CONTRASTADO el 2026-11-15 sobre las imagenes de q1_soln.pdf (P1a-c, P2b, P3a-e, P4a-d): coinciden VFB = -0,15 V (con phi_n+ = 0,55 V FIJO:
+el motor lo calcula del dopado, de ahi -0,173 V), Cj = 1,1e-7, phi_B = 0,75 V, Na = 1,3e17, 182 nF/cm2, 58 nm, 2,6e-2 V, 3,5e15.
+OJO: el enunciado de P1 NO da el perfil Na(x) numerico; el de este test (1e7 a 1e13) es ilustrativo y solo se comprueban propiedades
+cualitativas (maximos en x = L y x = 0), validas para cualquier perfil monotono.
 Las respuestas de P1 son cualitativas (donde esta el maximo, signo): se comprueban sobre los valores que da el motor
 en 41 puntos. No se comprueban derivadas, corrientes ni potencial (el motor no las ofrece).
 """

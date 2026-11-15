@@ -2,7 +2,7 @@
 """MIT OCW 6.003 (otono 2011), problemas con circuito/lazo: el MOTOR resuelve y se compara con la solucion oficial (regla 11).
 
 Esperados: cifras y formulas impresas en ``*_sol07.pdf`` (HW7 P3) y ``*_sol04.pdf`` (HW4 P6), tal como las transcribio
-``test_circuits_mit_ocw_6003.py`` (PDF no versionados; no recontrastados en esta sesion). Ningun esperado sale del motor.
+``test_circuits_mit_ocw_6003.py``. CONTRASTADO el 2026-11-15 con el texto de sol07 (K = 8, T = 3,63 ms y 36,3 ms, w = sqrt(3)/RC) y sol04 (vo = vi/2, H(s) = 1/(1 + sL/R + s^2 LC)): coinciden. Ningun esperado sale del motor.
 La respuesta de HW4 P6(c)-(e) es una formula H(s) impresa: su respuesta al escalon se obtiene con SymPy (independiente del
 motor) a partir de esa formula.
 

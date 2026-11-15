@@ -5,6 +5,8 @@ Fuente de los valores esperados: solucion manuscrita oficial ``q1_spr01_soln.pdf
 docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md); cifras tal como se leen impresas. Ningun esperado sale del motor.
 Datos del enunciado: ni = 1e10 cm^-3 (= 1e16 m^-3).
 
+CONTRASTADO el 2026-11-15 sobre las imagenes de q1_spr01_soln.pdf: R = 40 ohm, rho = 1e-3 ohm cm, D = 5, Jdif = 7,2e-12, phi(0) = -0,35 V,
+n(0) = 8,3e3, p(0) = 1,2e16, xi = 0,088 um, Qp = -1,3e-7, Es = 4,2e5 V/cm, C = 2,9e-7 F/cm2, Qn = 3,1e-7 coinciden (P1 y los ID/v(0) de P6 no se miraron uno a uno).
 Puntos de entrada del motor usados: calc_semiconductor, calc_barra, calc_transporte, calc_pn_potenciales,
 calc_mos_estructura, calc_mos_punto, calc_mos_lineal (constantes del enunciado: ni, eps, kT/q = 0,025 V).
 Tolerancias: las de la precision con la que la solucion imprime la cifra (2 cifras -> 1 %-5 %).
