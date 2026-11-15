@@ -46,15 +46,30 @@ Qué mide: cuántas pruebas de cada fichero llaman, directa o por una función a
 | MIT 6.622 (`6622`, `_ampliacion`, `_evaluaciones`) | 16/45 | Convertidores/fasores con motor; térmica, magnéticos, armónicos y PWM con NumPy/SymPy (**sin motor**). Sin catálogo con cuentas |
 | UPC/ETSETB/CCE (`ac2_upc_garcia`, `parciales_ac_resueltos`, `examenes_tc_resueltos`, `ejercicios_cce_resueltos`, `ejercicios_cce_transitorios`, `examen_cce_20240112`) | 124/141 | La mayoría ya resuelve con el motor (directo o por `tests/_cce_red.py`) y compara con la cifra oficial redondeada. Pruebas sin motor (17): ngspice externo (saltadas aquí: ngspice no instalado), SymPy puro y comprobaciones de inventario |
 
-Desviaciones frente a la regla 11 que **siguen abiertas** en UPC/ETSETB/CCE:
-* Las 46 discrepancias declaradas (`DISCREPANCIAS`: ac2 3, parciales 8, TC 16, CCE resueltos 10, CCE transitorios 9) se prueban **acotando** la diferencia o reproduciendo la aproximación de la solución, no como `xfail` estricto con la cifra oficial. Por la regla 11 deberían contarse y fallar como discrepancia; no se ha convertido.
-* No hay catálogo único con (en alcance, coincide, discrepa, no soportado) por examen para estos ficheros; solo `DISCREPANCIAS`/`FUERA` por fichero.
-* `ac2_upc_garcia`: la autoría de la solución manuscrita no está comprobada (ver su docstring). `examen_cce_20240112`: **no tiene solución oficial** (los esperados son una resolución a mano propia), así que **no cuenta** como validación contra solución oficial.
+Discrepancias de UPC/ETSETB/CCE frente a la cifra oficial (regla 11): 40 de las 46 declaradas (`DISCREPANCIAS` de cada fichero) se miden como `xfail` estricto (motor frente a la cifra IMPRESA; si el motor pasara a coincidir, la prueba falla). 6 no son medibles y constan con su motivo.
+
+| Fichero de discrepancias | Declaradas | Medibles → `xfail` estricto (pruebas) | No medibles |
+|---|---|---|---|
+| `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | 9 | 9 (13 cifras) | 0 |
+| `test_circuits_upc_discrepancias_oficial_cce_resueltos.py` | 10 | 9 (17 pruebas) | 1 (02/03 P: «ninguna fuera de redondeo») |
+| `test_circuits_upc_discrepancias_oficial_tc.py` | 16 | 13 (17 cifras) | 3 (F1819-P4 y F1920-P4: forma general que incluye el caso sin ceros; R20-P5: transcripción ambigua) |
+| `test_circuits_upc_discrepancias_oficial_parciales.py` | 8 | 7 (10 cifras) | 1 (P2223-P2a: dentro de la última cifra impresa) |
+| `test_circuits_upc_discrepancias_oficial_ac2.py` | 3 | 2 (A-fase, A-200) | 1 (C-i2: corchete cortado en el escaneo) |
+| **Total** | **46** | **40** | **6** |
+
+Los tests originales de esos cinco ficheros siguen en el repo (acotan la diferencia o reproducen la aproximación de la solución); ya no son la única referencia de las discrepancias. Aún **no existe un catálogo único** (en alcance / coincide / discrepa / no soportado) por examen para UPC; las cifras que sí coinciden están dentro de los tests originales sin recuento por apartado.
+
+Otras desviaciones abiertas:
+* `ac2_upc_garcia`: la autoría de la solución manuscrita no está comprobada (ver su docstring). `examen_cce_20240112`: **no tiene solución oficial** (los esperados son una resolución a mano propia): **no cuenta** como validación contra solución oficial.
 * Resueltos o no, ningún bloque de esta tabla prueba corrección general del motor.
+
+Fichero adicional MIT 6.622 térmico / 6.013 PS4.3(a): `test_circuits_mit_ocw_6622_6013_motor.py` — 5 apartados: 2 coinciden (6.622 PS5.1, 6.013 PS4.3a), 2 discrepancias `xfail` estrictas (6.622 PS5.3: I_pk 14,89 frente a 14,91 A del motor; R_SA 5,84 frente a 5,64 K/W), 1 no soportado (PS5.2, conducción de vías). Límite: los datos térmicos de PS5.1 se deducen de las dos cifras impresas.
+
+**MIT 6.101 PS5 P2–P4:** siguen sin motor y se clasifican como **no soportado**: el zip de OCW solo trae la solución, sin figura, y la topología no se puede reconstruir sin ambigüedad.
 
 Reproducir el inventario: `python tools/audit_motor_en_tests.py tests/test_circuits_mit_ocw_*.py tests/test_circuits_ac2_upc_garcia.py ...`.
 
-**Pendiente:** TUDelft (`et4119`, `et4252`), libros (`boix_rull`, `mujal_marin_*`, `altet*`) y otros ficheros fuera de MIT/UPC no se han tocado.
+**Pendiente (MIT/UPC):** resto de 6.013 (electromecánica/ondas/óptica: fuera del motor), de 6.622 (magnéticos, armónicos, PWM, PS0.1 con diodo en 2.º orden: sin calculadora) y de 6.101/6.003 señales; sin catálogo con cuentas por apartado para 6.013, 6.101 y 6.622 más allá de lo anterior. **Pendiente (otros):** TUDelft (`et4119`, `et4252`), libros (`boix_rull`, `mujal_marin_*`, `altet*`) y otros ficheros fuera de MIT/UPC no se han tocado.
 
 Notas y límites:
 * Tolerancias = precisión con que la solución imprime cada cifra (1 %–5 %; ver cada test). Las constantes de material del enunciado (ni, ε, kT/q) se pasan al motor; P4 de spr01 usa la regla de 60 mV/década para φ y kT/q = 0,025 V para n(0), como la solución.
