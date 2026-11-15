@@ -22,11 +22,11 @@ Fecha: 2026-11-15. **Alcance: este registro NO afirma que los 82 PDF estén exam
 
 | Estado | PDF |
 |---|---|
-| LEÍDO (texto o imagen) y comparado con tests | 25 |
-| LEÍDO PARCIAL (solo algunos apartados/páginas) | 16 |
+| LEÍDO (texto o imagen) y comparado con tests | 26 |
+| LEÍDO PARCIAL (solo algunos apartados/páginas) | 19 |
 | NO RELEÍDO en esta sesión | 0 |
 | COMPROBACIÓN MECÁNICA (presencia de cifras en el texto) | 7 |
-| CLASIFICADO por términos o encabezados, sin leer entero | 34 |
+| CLASIFICADO por términos o encabezados, sin leer entero | 30 |
 | NO LEÍDO | 0 |
 
 Ninguna cifra de esta tabla prueba corrección general del motor.
@@ -103,13 +103,13 @@ Ninguna cifra de esta tabla prueba corrección general del motor.
 | `6-622-spring-2023/…mit6_622_s23_ps00_sol.pdf` | texto, 4 p. | LEÍDO (texto) + MOTOR | PS0.1: t1 69,9 µs, 3640,68/1820 A, −8954/−56406, Q 0,34, 72,9 J coinciden; Q y E no soportado |
 | `6-622-spring-2023/…mit6_622_s23_ps01_sol.pdf` | texto, 6 p. | LEÍDO PARCIAL (texto) | PS1.2 (5,72+j12,82, 14,04∠65,96°, 12,11 A, 0,407, 172 µF) coincide con el test con motor; PS1.1/1.3/1.4 refieren a KPVS (no incluido) |
 | `6-622-spring-2023/…mit6_622_s23_ps02_sol.pdf` | texto, 6 p. | LEÍDO PARCIAL (texto) | PS2.1 (D = 0,733/0,85) coincide con el test con motor; PS2.4 sin datos impresos; PS2.3/2.5 mecánico |
-| `6-622-spring-2023/…mit6_622_s23_ps03_sol.pdf` | texto, 7 p. | CLASIFICADO por encabezados (no leído entero) | encabezados: problemas KPVS (enunciado no incluido en OCW), magnéticos, armónicos/PWM, filtros EMI: sin calculadora o sin datos impresos |
+| `6-622-spring-2023/…mit6_622_s23_ps03_sol.pdf` | texto, 7 p. | CLASIFICADO por encabezados (no leído entero) | PS3: núcleos Ferroxcube, inductores con entrehierro, imán permanente, cantilever (KPVS): sin calculadora de magnéticos |
 | `6-622-spring-2023/…mit6_622_s23_ps04_sol.pdf` | texto, 6 p. | LEÍDO PARCIAL (texto) | PS4.1 (Vc ≥ 12,5 V; 11,1 V) y PS4.2 (D = 5/6, tensión 7,2 P frente a 4 P) leídos: sin calculadora de forward/SEPIC aislado con razón de espiras en el motor |
 | `6-622-spring-2023/…mit6_622_s23_ps05_sol.pdf` | texto, 4 p. | LEÍDO (texto) + MOTOR / DISCREPANCIAS | PS5.3 R_SA 5,84 vs 5,64 y I_pk 14,89 vs 14,91 son errores aritméticos del PDF (comprobado); PS5.1: datos impresos 1,2/0,2/1,2 contradicen los 36,67/50 W (CORREGIDO el dato «deducido» antiguo); PS5.2 no soportado |
-| `6-622-spring-2023/…mit6_622_s23_ps06_sol.pdf` | texto, 4 p. | CLASIFICADO por encabezados (no leído entero) | encabezados: problemas KPVS (enunciado no incluido en OCW), magnéticos, armónicos/PWM, filtros EMI: sin calculadora o sin datos impresos |
-| `6-622-spring-2023/…mit6_622_s23_ps07_sol.pdf` | texto, 7 p. | CLASIFICADO por encabezados (no leído entero) | encabezados: problemas KPVS (enunciado no incluido en OCW), magnéticos, armónicos/PWM, filtros EMI: sin calculadora o sin datos impresos |
+| `6-622-spring-2023/…mit6_622_s23_ps06_sol.pdf` | texto, 4 p. | LEÍDO PARCIAL (texto) | PS6.1–6.3 (inversor de fuente de corriente, THD del PWM d = k|sin|, armónicos eliminados): simbólico/gráfico, sin motor; PS6.4 (0,80/0,66 J) aritmética del test histórico |
+| `6-622-spring-2023/…mit6_622_s23_ps07_sol.pdf` | texto, 7 p. | CLASIFICADO por encabezados (no leído entero) | PS7: KPVS 9.6/9.2/9.15/9.18 (puentes trifásicos, 12 pulsos, inversor): enunciados no incluidos; sin calculadora |
 | `6-622-spring-2023/…mit6_622_s23_ps08_sol.pdf` | texto, 4 p. | LEÍDO PARCIAL (texto) | PS8.1 modelo promediado simbólico: sin motor |
-| `6-622-spring-2023/…mit6_622_s23_ps09_sol.pdf` | texto, 3 p. | CLASIFICADO por encabezados (no leído entero) | encabezados: problemas KPVS (enunciado no incluido en OCW), magnéticos, armónicos/PWM, filtros EMI: sin calculadora o sin datos impresos |
+| `6-622-spring-2023/…mit6_622_s23_ps09_sol.pdf` | texto, 3 p. | LEÍDO (texto) + MOTOR | PS9.1: Mc > 368 kA/s coincide (367,6 exacto) con `calc_dcdc` (`6622_pdf_motor`) |
 | `6-622-spring-2023/…mit6_622_s23_ps10_sol.pdf` | texto, 3 p. | LEÍDO PARCIAL (texto) | PS10.1: D ∈ [0,4; 0,5] e IL ∈ [5; 10] A coinciden con `calc_dcdc` (`6622_pdf_motor`); PS10.2/10.3 leídos (asíntotas, sin valores): sin motor |
 | `tudelft/…ingle_phase_rectifier__with_solutions_.pdf` | texto, 4 p. | LEÍDO (texto) | HW1: Vd = 1,35·VLL − 3ωLsId/π y THD = 0,311 (aritmética en el test, coincide); sin calculadora del motor para rectificadores |
 | `tudelft/…2._DC-DC_converters__with_solutions_.pdf` | texto, 5 p. | LEÍDO (texto) + MOTOR (test existente) | HW2 P1.1 (78,75/156,25 µH) y P1.2 (D 0,443/0,224) coinciden y se contrastan con `calc_dcdc` (DCM/CCM); P1.3 (16,111 µF, t1 15,37 µs, t2 24,567 µs) y P2 (D = 0,7) sin motor (aritmética) |
@@ -120,7 +120,7 @@ Ninguna cifra de esta tabla prueba corrección general del motor.
 
 ## Qué NO está hecho
 
-* Los PDF marcados «CLASIFICADO» (34) se clasificaron por búsqueda de términos o por encabezados, **no se leyeron enteros**: 6.003 y 6.013 sin circuito (señales, ondas, óptica), y 6.622 ps03/04/06/07/09/10, cuyos problemas remiten a KPVS (enunciado no incluido en OCW). «COMPROBACIÓN MECÁNICA» (7): solo presencia de cifras en el texto.
+* Los PDF marcados «CLASIFICADO» (30) se clasificaron por búsqueda de términos o por encabezados, **no se leyeron enteros**: 6.003 y 6.013 sin circuito (señales, ondas, óptica), y 6.622 ps03/04/06/07/09/10, cuyos problemas remiten a KPVS (enunciado no incluido en OCW). «COMPROBACIÓN MECÁNICA» (7): solo presencia de cifras en el texto.
 * Los exámenes escaneados de 6.012 (otoño 2005) q2, final y final_spr01/q2_spr01 se han contrastado solo en las páginas citadas arriba (parciales).
 * Los PDF de UPC/CCE/TC/AC2, los libros y el resto de fuentes **no están en el manifiesto de 82 PDF** y no se han descargado ni recontrastado.
 * Sigue sin existir calculadora para: ley de la unión, Poisson con ρ(x) arbitraria, armónicos/PWM, magnéticos, VCO LC, translineales, vías térmicas.
