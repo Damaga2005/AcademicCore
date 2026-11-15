@@ -502,3 +502,142 @@ def test_los_dialogos_previos_sugieren_nombres_de_fichero_seguros(qtbot, core, s
         assert ".." not in s.rsplit(".", 1)[0] and s.split(".")[0].upper() != "CON"
         assert s.rsplit(".", 1)[1] in ("svg", "cir", "md")
     assert C is not None
+
+
+# --------------------------------------------------------------------------------------
+# CI-15 (cierre de huecos): Método desde la traza real, apertura verificada, adjuntos,
+# conflictos de sincronización
+# --------------------------------------------------------------------------------------
+METODOS_DC = {"SERIE_PARALELO", "NODAL", "MALLAS", "MNA", "MILLMAN", "SUPERPOSICION",
+              "THEVENIN", "NORTON"}
+
+
+def test_el_metodo_del_informe_sale_de_la_traza_real_y_nombra_un_metodo_conocido(svc):
+    texto = svc.metodo_de_resolucion("P", "div")
+    assert texto.startswith("Punto de trabajo en continua por el método ")
+    nombre = texto.split("método ")[1].split(".")[0]
+    assert nombre in METODOS_DC
+    assert "Hipótesis: " in texto and "Huella de la resolución: " in texto
+    assert "segundo camino: ✔ verificado (" in texto        # el segundo camino se nombra
+    assert " Elegido porque " in texto                         # y por qué se eligió ese método
+    doc = svc.informe_practica("P", "div", "md", metodo=texto)
+    assert "Método" in doc and nombre in doc
+
+
+def test_si_no_se_puede_resolver_el_informe_no_inventa_un_metodo(svc):
+    c = Circuit("roto")                       # sin fuentes ni tierra: la tubería DC rehúsa
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}, {}, {"x": 0, "y": 0}))
+    svc.save_circuit("P", c)
+    assert svc.metodo_de_resolucion("P", "roto") == ""
+    with pytest.raises(ValueError):
+        svc.metodo_de_resolucion("P", "no-existe")
+
+
+def test_guardar_informe_de_la_interfaz_rellena_el_metodo(qtbot, core, svc, tmp_path):
+    panel = _panel(qtbot, core)
+    ruta = panel.guardar_informe(str(tmp_path / "m.md"), "")
+    md = ruta.read_text(encoding="utf-8")
+    assert "Método" in md and "Punto de trabajo en continua por el método" in md
+    assert md.count("Huella de la resolución: ") == 1
+
+
+def test_abrir_un_proyecto_verifica_y_lo_dice_en_la_barra(qtbot, core, svc):
+    from academic_core.domain.circuits.circuits.simulacion import Analisis
+    svc.guarda_resultado("P", "div", Analisis("OP"))
+    panel = _panel(qtbot, core)
+    panel.projects.setCurrentRow(panel._pnames.index("P"))
+    assert panel.verificacion_apertura.startswith("Proyecto verificado: 1 resultado(s)")
+    assert panel.verif.text() == panel.verificacion_apertura
+    svc.save_circuit("P", _div("9 kohm"))
+    panel.projects.setCurrentRow(panel._pnames.index("Q"))
+    panel.projects.setCurrentRow(panel._pnames.index("P"))
+    assert panel.verificacion_apertura.startswith("⚠ Sin verificar por completo")
+    assert "CIRCUITO_CAMBIADO 1" in panel.verificacion_apertura
+
+
+def test_la_verificacion_solo_ocurre_al_cambiar_de_proyecto_y_un_fallo_se_dice(
+        qtbot, core, svc, monkeypatch):
+    from academic_core.ui.circuits import EngineeringPanel
+    panel = EngineeringPanel(core)
+    qtbot.addWidget(panel)
+    llamadas = []
+    original = svc.abre_proyecto
+    monkeypatch.setattr(svc, "abre_proyecto", lambda p: (llamadas.append(p), original(p))[1])
+    panel.refresh_projects()
+    assert llamadas == []                                    # sin proyecto abierto no se verifica
+    panel.projects.setCurrentRow(panel._pnames.index("P"))
+    panel._select_project(); panel._select_project()           # recargas del mismo proyecto
+    assert llamadas == ["P"]
+    monkeypatch.setattr(svc, "abre_proyecto", lambda p: (_ for _ in ()).throw(OSError("x")))
+    panel.projects.setCurrentRow(panel._pnames.index("Q"))
+    assert panel.verificacion_apertura == "⚠ No se pudo verificar el proyecto (OSError)."
+    assert "/" not in panel.verif.text() and panel.verif.text() == panel.verificacion_apertura
+
+
+def test_adjuntar_por_el_menu_valida_copia_y_quita(qtbot, core, svc, tmp_path):
+    panel = _panel(qtbot, core)
+    f = tmp_path / "practica.md"; f.write_bytes(b"# Practica\r\nVout = 3 V\r\n")
+    ref = panel.archivos.adjuntar(f, "informe")
+    (it,) = svc.adjuntos("P")
+    assert it["ref"] == ref and it["contenido"] == "# Practica\nVout = 3 V\n"   # \r\n → \n
+    assert it["titulo"] == "practica"
+    # ficheros que no valen: binario, JSON roto como cuaderno, enorme
+    b = tmp_path / "b.bin"; b.write_bytes(b"\xff\xfe\x00\x01")
+    with pytest.raises(ValueError):
+        panel.archivos.adjuntar(b, "informe")
+    j = tmp_path / "j.json"; j.write_text("{no es json")
+    with pytest.raises(EntradaInvalida):
+        panel.archivos.adjuntar(j, "cuaderno")
+    grande = tmp_path / "g.md"; grande.write_bytes(b"x" * (16 * 1024 * 1024 + 1))
+    with pytest.raises(ValueError):
+        panel.archivos.adjuntar(grande, "informe")
+    assert len(svc.adjuntos("P")) == 1
+    assert panel.archivos.quitar("informe", ref) is True and svc.adjuntos("P") == []
+
+
+def test_los_dialogos_de_adjuntos_informan_sin_rutas(qtbot, core, svc, tmp_path, monkeypatch):
+    panel = _panel(qtbot, core)
+    from academic_core.ui import circuits_archivos as CA
+    mensajes = []
+    monkeypatch.setattr(CA, "information", lambda p, t, m: mensajes.append((t, m)))
+    panel.archivos.adjuntos_dialogo()
+    assert mensajes[-1] == ("Adjuntos", "Este proyecto no tiene adjuntos.")
+    svc.adjunta("P", "informe", "r", "Mi informe", "texto")
+    panel.archivos.adjuntos_dialogo()
+    assert mensajes[-1][1] == "informe · Mi informe · OK"
+    cx = __import__("sqlite3").connect(svc.repo.db.path)
+    cx.execute("UPDATE circuit_project_items SET contenido='manipulado'"); cx.commit(); cx.close()
+    panel.archivos.adjuntos_dialogo()
+    assert "ALTERADO" in mensajes[-1][1] and str(tmp_path) not in mensajes[-1][1]
+
+
+def test_conflictos_de_sincronizacion_por_el_menu(qtbot, core, svc, tmp_path):
+    # un segundo equipo con el mismo proyecto y otro contenido: sin base común, conflicto
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "otro")
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    otro = AcademicApp(Settings.load()); otro.settings.ensure_dirs()
+    otro.engineering.create_project("P")
+    otro.engineering.save_circuit("P", _div("1 kohm"))
+    from academic_core.domain import sync as S
+    snap = S.export_snapshot(otro.sync.export_local(1000), otro.sync.device_id, 1000)
+    antes = svc.exportar_proyecto("P")
+    core.sync.synchronize(snap, now_ms=2000)
+    panel = _panel(qtbot, core)
+    (c,) = panel.archivos.conflictos()
+    assert c["nombre"] == "P" and c["copia"] in [p.name for p in svc.repo.list_projects()]
+    assert svc.exportar_proyecto("P") == antes
+    assert "P (conflicto" in " ".join(panel._pnames)
+    assert panel.archivos.resolver_conflicto("P", "local") == "local"
+    assert panel.archivos.conflictos() == []
+    with pytest.raises(Exception):
+        panel.archivos.resolver_conflicto("P", "local")           # ya no está en conflicto
+
+
+def test_el_dialogo_de_conflictos_sin_conflictos_lo_dice(qtbot, core, svc, monkeypatch):
+    panel = _panel(qtbot, core)
+    from academic_core.ui import circuits_archivos as CA
+    mensajes = []
+    monkeypatch.setattr(CA, "information", lambda p, t, m: mensajes.append((t, m)))
+    panel.archivos.conflictos_dialogo()
+    assert mensajes == [("Conflictos de sincronización", "No hay proyectos en conflicto.")]

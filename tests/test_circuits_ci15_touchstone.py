@@ -18,6 +18,7 @@ Límites: aleatorios sembrados (no exhaustivos), `skrf` solo contrasta lo que le
 
 from __future__ import annotations
 
+import os
 import random
 from decimal import Decimal
 
@@ -461,3 +462,81 @@ def test_una_referencia_por_puerta_es_un_invariante_de_la_red():
     r = _red(2)
     with pytest.raises(EntradaInvalida, match="una referencia por puerta"):
         T.RedTouchstone(2, r.frecuencias, r.matrices, (Decimal(50),))
+
+
+# --------------------------------------------------------------------------------------
+# Ficheros reales de instrumento (los que trae scikit-rf: VNA, mwavepy, guías de onda)
+# --------------------------------------------------------------------------------------
+def _ficheros_reales_de_skrf():
+    if skrf is None:
+        return []
+    import glob
+    import os
+    carpeta = os.path.join(os.path.dirname(skrf.__file__), "data")
+    return sorted(glob.glob(os.path.join(carpeta, "*.s[1-9]p")))
+
+
+REALES = _ficheros_reales_de_skrf()
+
+
+@necesita_skrf
+def test_hay_ficheros_reales_que_probar():
+    assert len(REALES) >= 15            # si el paquete cambia, la prueba lo dice en vez de callar
+
+
+@necesita_skrf
+@pytest.mark.parametrize("ruta", REALES, ids=[os.path.basename(r) for r in REALES])
+def test_los_ficheros_de_instrumento_reales_se_leen_igual_que_con_skrf(ruta):
+    """Cada fichero real (medido) se lee con mi lector y con scikit-rf; frecuencias, S y z0 coinciden.
+
+    Oráculo independiente: `skrf.Network` lee el mismo fichero con otro código. Límite: son los
+    19 ficheros que trae scikit-rf (VNA de Agilent, mwavepy, guías de onda WR); no hay
+    ficheros de otras marcas ni con datos de ruido.
+    """
+    nombre = os.path.basename(ruta)
+    with open(ruta, "r", encoding="utf-8", errors="replace", newline=None) as f:
+        texto = f.read()
+    red = T.lee_touchstone(texto, puertos=T.puertos_de_extension(nombre))
+    net = skrf.Network(ruta)
+    assert red.puertos == net.nports
+    assert np.allclose([float(f) for f in red.frecuencias], net.f, rtol=1e-12)
+    mio = np.array([[[complex(float(z.re), float(z.im)) for z in fila] for fila in m]
+                    for m in red.matrices])
+    assert np.allclose(mio, net.s, rtol=1e-9, atol=1e-12)
+    assert np.allclose([float(z) for z in red.z0], np.real(net.z0[0]))
+
+
+@pytest.mark.parametrize("ruta", REALES, ids=[os.path.basename(r) for r in REALES])
+@pytest.mark.parametrize("formato", ["RI", "MA", "DB"])
+def test_los_ficheros_reales_hacen_ida_y_vuelta_por_mi_escritor(ruta, formato):
+    nombre = os.path.basename(ruta)
+    with open(ruta, "r", encoding="utf-8", errors="replace") as f:
+        red = T.lee_touchstone(f.read(), puertos=T.puertos_de_extension(nombre))
+    hay_cero = any(z.re == 0 and z.im == 0 for m in red.matrices for f in m for z in f)
+    if formato == "DB" and hay_cero:
+        with pytest.raises(EntradaInvalida, match="nulo"):   # 0 no tiene dB: se rehúsa, no se inventa
+            T.escribe_touchstone(red, formato=formato)
+        return
+    texto = T.escribe_touchstone(red, formato=formato)
+    otra = T.lee_touchstone(texto, puertos=red.puertos)
+    assert otra.frecuencias == red.frecuencias and otra.z0 == red.z0
+    for a, b in zip(otra.matrices, red.matrices):
+        for fa, fb in zip(a, b):
+            for za, zb in zip(fa, fb):
+                if formato == "RI":
+                    assert za == zb                       # exacto
+                else:
+                    assert _cerca(za, complex(float(zb.re), float(zb.im)), 1e-12)
+
+
+def test_ri_es_exacto_aunque_el_valor_tenga_mas_de_28_cifras():
+    """Regresión: `Decimal.normalize()` redondeaba a 28 cifras (contexto activo), así que un
+    valor con más cifras (típico al leer un fichero MA, que se convierte a 50) no se escribía
+    exacto en RI. Hallado al contrastar los ficheros reales de instrumento."""
+    re_ = Decimal("0.041965446319508954816223917105728295329297161576328")
+    im = Decimal("-0.050049270028867822421458966199401711732847573113569")
+    red = T.RedTouchstone(1, (Decimal(10) ** 9,), (((DecimalComplex(re_, im),),),), (Decimal(50),))
+    texto = T.escribe_touchstone(red, formato="RI")
+    otra = T.lee_touchstone(texto, puertos=1)
+    assert otra.matrices[0][0][0] == DecimalComplex(re_, im)          # exacto, ni una cifra menos
+    assert str(re_) in texto and str(im) in texto

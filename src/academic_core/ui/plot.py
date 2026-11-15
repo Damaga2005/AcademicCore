@@ -1337,7 +1337,7 @@ class PlotWidget(QWidget):
         if binario:
             ruta.write_bytes(contenido)
         else:
-            ruta.write_text(contenido + "\n", encoding="utf-8")
+            ruta.write_text(contenido + "\n", encoding="utf-8", newline="\n")   # §18.3: sin \r\n
 
     def menu_exportar(self) -> QMenu:
         """El menú contextual de exportación (clic derecho en la gráfica)."""

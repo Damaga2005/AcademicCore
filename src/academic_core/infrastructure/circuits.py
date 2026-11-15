@@ -15,7 +15,8 @@ class EngineeringRepository:
     # -- projects ------------------------------------------------------------
     def save_project(self, p: EngineeringProject) -> None:
         cx = self.db.connect()
-        cx.execute("INSERT OR REPLACE INTO engineering_projects VALUES (?,?,?,?)",
+        cx.execute("INSERT OR REPLACE INTO engineering_projects(name, subject_id, topic_id,"
+                   " description) VALUES (?,?,?,?)",
                    (p.name, p.subject_id, p.topic_id, p.description))
         cx.commit(); cx.close()
 
@@ -38,9 +39,12 @@ class EngineeringRepository:
         cx = self.db.connect()
         n = cx.execute("SELECT COUNT(*) FROM circuits WHERE project=?", (name,)).fetchone()[0]
         m = cx.execute("SELECT COUNT(*) FROM calculations WHERE project=?", (name,)).fetchone()[0]
-        if n or m:
+        a = cx.execute("SELECT COUNT(*) FROM circuit_project_items WHERE project=?",
+                       (name,)).fetchone()[0]
+        if n or m or a:
             cx.close()
-            raise IntegrityError(f"cannot delete project {name}: circuits({n}) calculations({m})")
+            raise IntegrityError(f"cannot delete project {name}: circuits({n}) "
+                                 f"calculations({m}) attachments({a})")
         cx.execute("DELETE FROM engineering_projects WHERE name=?", (name,))
         cx.commit(); cx.close()
 
@@ -280,7 +284,8 @@ class EngineeringRepository:
             cx.execute("BEGIN IMMEDIATE")
             cx.execute("UPDATE engineering_projects SET name=? WHERE name=?", (new, old))
             for tabla in ("circuits", "circuit_versions", "calculations", "simulation_links",
-                          "circuit_results", "project_bloques", "project_componentes"):
+                          "circuit_results", "project_bloques", "project_componentes",
+                          "circuit_project_items"):
                 cx.execute(f"UPDATE {tabla} SET project=? WHERE project=?", (new, old))
             cx.commit()
         except Exception:
@@ -334,14 +339,90 @@ class EngineeringRepository:
         cx.close()
         return dict(r) if r else None
 
+    # -- CI-15 §18.1: etiqueta de laboratorio y adjuntos (migration 031) ----------------
+    def lab_of(self, project: str) -> str | None:
+        cx = self.db.connect()
+        r = cx.execute("SELECT lab FROM engineering_projects WHERE name=?", (project,)).fetchone()
+        cx.close()
+        return str(r["lab"]) if r else None
+
+    def projects_of_lab(self, lab: str) -> list[str]:
+        cx = self.db.connect()
+        rows = cx.execute("SELECT name FROM engineering_projects WHERE lab=? ORDER BY name",
+                          (lab,)).fetchall()
+        cx.close()
+        return [r["name"] for r in rows]
+
+    def put_item(self, project: str, item: dict, creado: str) -> bool:
+        """Store (or replace) an attachment; True when it is new for ``(kind, ref)``."""
+        cx = self.db.connect()
+        try:
+            cx.execute("BEGIN IMMEDIATE")
+            nuevo = cx.execute("SELECT 1 FROM circuit_project_items WHERE project=? AND kind=?"
+                               " AND ref=?", (project, item["kind"], item["ref"])).fetchone() is None
+            cx.execute("INSERT OR REPLACE INTO circuit_project_items(project, kind, ref, titulo,"
+                       " contenido, sha, creado) VALUES (?,?,?,?,?,?,?)",
+                       (project, item["kind"], item["ref"], item["titulo"], item["contenido"],
+                        item["sha"], creado))
+            cx.commit()
+            return nuevo
+        except Exception:
+            cx.rollback()
+            raise
+        finally:
+            cx.close()
+
+    def items_of(self, project: str, kind: str | None = None) -> list[dict]:
+        cx = self.db.connect()
+        sql, args = "SELECT * FROM circuit_project_items WHERE project=?", [project]
+        if kind is not None:
+            sql += " AND kind=?"; args.append(kind)
+        rows = cx.execute(sql + " ORDER BY kind, ref", args).fetchall()
+        cx.close()
+        return [{k: r[k] for k in ("kind", "ref", "titulo", "contenido", "sha", "creado")}
+                for r in rows]
+
+    def delete_item(self, project: str, kind: str, ref: str) -> bool:
+        cx = self.db.connect()
+        cur = cx.execute("DELETE FROM circuit_project_items WHERE project=? AND kind=? AND ref=?",
+                         (project, kind, ref))
+        cx.commit(); cx.close()
+        return cur.rowcount == 1
+
+    def cuaderno_guardado(self, student_id: str, id_: str) -> dict | None:
+        """The stored notebook row (029): ``{titulo, contenido}`` or None."""
+        cx = self.db.connect()
+        r = cx.execute("SELECT titulo, contenido FROM circuit_notebooks WHERE student_id=?"
+                       " AND id=?", (student_id, id_)).fetchone()
+        cx.close()
+        return {"titulo": r["titulo"], "contenido": r["contenido"]} if r else None
+
+    def intento_guardado(self, student_id: str, digest: str, correccion_digest: str) -> dict | None:
+        """A corrected exercise attempt (028) as the dict an attachment stores, or None."""
+        cx = self.db.connect()
+        r = cx.execute("SELECT * FROM circuit_exercise_attempts WHERE student_id=? AND digest=?"
+                       " AND correccion_digest=?", (student_id, digest, correccion_digest)).fetchone()
+        cx.close()
+        if r is None:
+            return None
+        return {"digest": r["digest"], "correccion_digest": r["correccion_digest"],
+                "plantilla": r["plantilla"], "nivel": int(r["nivel"]),
+                "veredicto": r["veredicto"], "puntos": r["puntos"], "total": r["total"],
+                "errores": json.loads(r["errores"]), "pasos_fallados": json.loads(r["pasos_fallados"])}
+
     def all_versions_asc(self, project: str, name: str) -> list[dict]:
         """Every snapshot, oldest first (the order a bundle replays them in)."""
         return list(reversed(self.list_versions(project, name)))
 
     def write_project_bundle(self, name: str, proyecto: dict, circuitos: list,
                              block_library: str, component_library: str,
-                             calculos: list, resultados: list) -> dict:
+                             calculos: list, resultados: list, items: list | None = None,
+                             reemplazar: bool = False) -> dict:
         """Create a whole project (CI-15 bundle import) in ONE transaction.
+
+        ``reemplazar=True`` (sync apply) swaps the content of an EXISTING project in the same
+        transaction: its circuits, versions, libraries, calculations, results and attachments
+        are replaced; a failure rolls back and leaves the old project untouched.
 
         Everything is validated by the caller beforehand; here a failure (project exists,
         constraint) rolls the lot back so no half-imported project is left behind.
@@ -351,11 +432,25 @@ class EngineeringRepository:
         cx = self.db.connect()
         try:
             cx.execute("BEGIN IMMEDIATE")
-            if cx.execute("SELECT 1 FROM engineering_projects WHERE name=?", (name,)).fetchone():
-                raise IntegrityError(f"project exists: {name}")
-            cx.execute("INSERT INTO engineering_projects VALUES (?,?,?,?)",
-                       (name, proyecto.get("subject_id", ""), proyecto.get("topic_id", ""),
-                        proyecto.get("description", "")))
+            existe = cx.execute("SELECT 1 FROM engineering_projects WHERE name=?",
+                                (name,)).fetchone()
+            if reemplazar:
+                if not existe:
+                    raise IntegrityError(f"unknown project: {name}")
+                for tabla in ("circuits", "circuit_versions", "calculations", "circuit_results",
+                              "project_bloques", "project_componentes", "circuit_project_items"):
+                    cx.execute(f"DELETE FROM {tabla} WHERE project=?", (name,))
+                cx.execute("UPDATE engineering_projects SET subject_id=?, topic_id=?,"
+                           " description=? WHERE name=?",
+                           (proyecto.get("subject_id", ""), proyecto.get("topic_id", ""),
+                            proyecto.get("description", ""), name))
+            else:
+                if existe:
+                    raise IntegrityError(f"project exists: {name}")
+                cx.execute("INSERT INTO engineering_projects(name, subject_id, topic_id,"
+                           " description) VALUES (?,?,?,?)",
+                           (name, proyecto.get("subject_id", ""), proyecto.get("topic_id", ""),
+                            proyecto.get("description", "")))
             versiones = 0
             for c in circuitos:
                 cx.execute("INSERT INTO circuits(project, name, netlist, notes, bloques)"
@@ -373,6 +468,11 @@ class EngineeringRepository:
             if component_library.strip():
                 cx.execute("INSERT INTO project_componentes(project, biblioteca) VALUES (?,?)",
                            (name, component_library))
+            for it in items or ():
+                cx.execute("INSERT INTO circuit_project_items(project, kind, ref, titulo,"
+                           " contenido, sha, creado) VALUES (?,?,?,?,?,?,?)",
+                           (name, it["kind"], it["ref"], it["titulo"], it["contenido"],
+                            it["sha"], it["creado"]))
             omitidos_c = omitidos_r = 0
             for c in calculos:
                 cur = cx.execute("INSERT OR IGNORE INTO calculations VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -394,6 +494,7 @@ class EngineeringRepository:
         finally:
             cx.close()
         return {"circuitos": len(circuitos), "versiones": versiones,
+                "adjuntos": len(items or ()),
                 "calculos": len(calculos) - omitidos_c, "calculos_omitidos": omitidos_c,
                 "resultados": len(resultados) - omitidos_r, "resultados_omitidos": omitidos_r}
 

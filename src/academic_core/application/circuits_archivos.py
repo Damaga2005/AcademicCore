@@ -13,6 +13,7 @@ import tempfile
 from decimal import Decimal
 from pathlib import Path
 
+from academic_core.application.circuits_persistence import VALIDADORES_ADJUNTOS
 from academic_core.domain.circuits.circuits import formato as F
 from academic_core.domain.circuits.circuits import proyecto_bundle as PB
 from academic_core.domain.circuits.circuits import touchstone as T
@@ -52,6 +53,24 @@ def escribe_fichero(ruta, contenido, *, sobrescribir: bool = False) -> Path:
             pass
         raise
     return ruta
+
+
+def lee_fichero_acotado(ruta, max_bytes: int | None = None) -> bytes:
+    """Lee un fichero de usuario con **tope de tamaño antes de leer** (§19.1).
+
+    Se comprueba el tamaño con `stat` y, por si el fichero crece entre medias, se lee como
+    mucho `max_bytes + 1` y se rehúsa si hay más. Una carpeta o un fichero que no existe
+    dan el `OSError` de siempre; el mensaje no lleva la ruta.
+    """
+    tope = F.MAX_CIRCUIT_FILE_BYTES if max_bytes is None else max_bytes
+    ruta = Path(ruta)
+    if ruta.stat().st_size > tope:
+        raise ValueError(f"el fichero supera {tope} bytes")
+    with open(ruta, "rb") as fh:
+        datos = fh.read(tope + 1)
+    if len(datos) > tope:
+        raise ValueError(f"el fichero supera {tope} bytes")
+    return datos
 
 
 class CircuitsArchivos:
@@ -113,7 +132,8 @@ class CircuitsArchivos:
              "description": p.description},
             circuitos, self.repo.load_project_bloques(project),
             self.repo.load_project_componentes(project),
-            self.repo.calculations_of(project), self.repo.results_of(project))
+            self.repo.calculations_of(project), self.repo.results_of(project),
+            self.repo.items_of(project))
         if len(texto.encode("utf-8")) > F.MAX_CIRCUIT_FILE_BYTES:
             raise ValueError(f"el proyecto supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
         return texto
@@ -125,15 +145,74 @@ class CircuitsArchivos:
         Devuelve el resumen: nombre, circuitos, versiones y cuántos cálculos y resultados
         entraron u omitieron (por digest ya existente).
         """
-        doc = PB.lee(contenido, migraciones)
+        doc = PB.lee(contenido, migraciones, VALIDADORES_ADJUNTOS)
         destino = F.valida_nombre(nombre if nombre is not None else doc["project"]["name"],
                                   "nombre del proyecto")
         if self.repo.get_project(destino) is not None:
             raise ValueError(f"project exists: {destino}")
         resumen = self.repo.write_project_bundle(
             destino, doc["project"], doc["circuits"], doc["block_library"],
-            doc["component_library"], doc["calculations"], doc["results"])
+            doc["component_library"], doc["calculations"], doc["results"], doc["items"])
         return {"proyecto": destino, **resumen}
+
+    # -- sincronización (§18.5): lo que el motor F13 necesita del laboratorio ---------------
+    def sync_proyectos(self) -> tuple:
+        """`([(nombre, texto_del_proyecto)], [(nombre, motivo)])` de los proyectos de Circuitos.
+
+        Los que no se pueden exportar (por ejemplo, más del tope de tamaño) van en la segunda
+        lista con su motivo: **no se sincronizan en silencio**.
+        """
+        listos, omitidos = [], []
+        for nombre in self.repo.projects_of_lab("circuits"):
+            try:
+                listos.append((nombre, self.exportar_proyecto(nombre)))
+            except ValueError as exc:
+                omitidos.append((nombre, str(exc)[:120]))
+        return listos, omitidos
+
+    def sync_aplica(self, nombre: str, contenido: str) -> dict:
+        """Aplica la versión remota de un proyecto: lo crea o **reemplaza** el existente.
+
+        Valida todo antes de escribir y es una sola transacción: un fichero malo no deja el
+        proyecto a medias. El nombre del fichero tiene que ser el del recurso.
+        """
+        doc = PB.lee(contenido, None, VALIDADORES_ADJUNTOS)
+        if doc["project"]["name"] != nombre:
+            raise ValueError("el proyecto remoto no lleva el nombre del recurso")
+        existe = self.repo.get_project(nombre) is not None
+        resumen = self.repo.write_project_bundle(
+            nombre, doc["project"], doc["circuits"], doc["block_library"],
+            doc["component_library"], doc["calculations"], doc["results"], doc["items"],
+            reemplazar=existe)
+        return {"proyecto": nombre, "reemplazado": existe, **resumen}
+
+    def sync_copia_conflicto(self, nombre: str, contenido: str, digest: str) -> str:
+        """Guarda la versión remota de un proyecto en conflicto como un proyecto aparte.
+
+        Nombre `<nombre> (conflicto <8 del digest>)`; si ya existe no se repite. Devuelve el
+        nombre de la copia.
+        """
+        doc = PB.lee(contenido, None, VALIDADORES_ADJUNTOS)
+        corto = f"(conflicto {digest[:8]})"
+        base = nombre[: F.MAX_NOMBRE - len(corto) - 1].rstrip()
+        copia = F.valida_nombre(f"{base} {corto}", "nombre del proyecto")
+        if self.repo.get_project(copia) is None:
+            self.repo.write_project_bundle(
+                copia, doc["project"], doc["circuits"], doc["block_library"],
+                doc["component_library"], doc["calculations"], doc["results"], doc["items"])
+        return copia
+
+    def sync_reemplaza_con(self, nombre: str, copia: str) -> dict:
+        """Reemplaza el contenido de `nombre` por el de `copia` (resolver un conflicto a favor
+        del remoto). Todo o nada; la copia no se toca."""
+        if self.repo.get_project(copia) is None or self.repo.get_project(nombre) is None:
+            raise ValueError("no existe el proyecto o su copia de conflicto")
+        doc = PB.lee(self.exportar_proyecto(copia), None, VALIDADORES_ADJUNTOS)
+        resumen = self.repo.write_project_bundle(
+            nombre, doc["project"], doc["circuits"], doc["block_library"],
+            doc["component_library"], doc["calculations"], doc["results"], doc["items"],
+            reemplazar=True)
+        return {"proyecto": nombre, **resumen}
 
     # -- ngspice .raw ----------------------------------------------------------------------
     def importar_raw(self, contenido) -> tuple:

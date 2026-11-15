@@ -54,6 +54,10 @@ class ArchivosMenu:
             None,
             ("resultado", "Guardar resultado y verificar…", self.resultado_dialogo, True),
             ("verificar", "Verificar resultados guardados…", self.verificar_dialogo, False),
+            None,
+            ("adjuntar", "Adjuntar fichero al proyecto…", self.adjuntar_dialogo, False),
+            ("adjuntos", "Adjuntos del proyecto…", self.adjuntos_dialogo, False),
+            ("conflictos", "Conflictos de sincronización…", self.conflictos_dialogo, None),
         )
         # el tercer campo: True = necesita circuito abierto; False = necesita proyecto; None = siempre
         self._requisito = {}
@@ -387,6 +391,91 @@ class ArchivosMenu:
                             f"{k} {n}" for k, n in sorted(cuenta.items()))
                         + ". Solo COINCIDE prueba que el digest se reproduce.")
         self._protegido("Verificar resultados", hacer)
+
+    # -- adjuntos del proyecto (§18.1) --------------------------------------------------------------
+    _CLASES_UI = {"Informe (texto o Markdown)": "informe", "Cuaderno (JSON)": "cuaderno",
+                  "Ejercicio resuelto (JSON)": "ejercicio",
+                  "Banco de medida (f8n-lab/1)": "banco_medida"}
+
+    def adjuntar(self, ruta, clase: str, titulo: str = "") -> str:
+        """Copia el fichero al proyecto como adjunto; la referencia es su huella (corta)."""
+        import hashlib
+        crudo = self._lee(ruta)
+        try:
+            texto = crudo.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("el fichero no es texto UTF-8") from None
+        texto = texto.replace("\r\n", "\n")
+        ref = hashlib.sha256(texto.encode("utf-8")).hexdigest()[:16]
+        self.eng.adjunta(self.panel.project, clase, ref, titulo or Path(ruta).stem[:200], texto)
+        return ref
+
+    def quitar(self, clase: str, ref: str) -> bool:
+        return self.eng.quita_adjunto(self.panel.project, clase, ref)
+
+    def adjuntar_dialogo(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+        elegida, ok = QInputDialog.getItem(self.panel, "Adjuntar al proyecto", "Clase",
+                                           list(self._CLASES_UI), 0, False)
+        if not ok:
+            return
+        ruta = self._ruta_abrir("Adjuntar al proyecto",
+                                "Texto, Markdown o JSON (*.md *.txt *.json *.html);;Todos (*)")
+        if not ruta:
+            return
+        ref = self._protegido("Adjuntar", lambda: self.adjuntar(ruta, self._CLASES_UI[elegida]))
+        if ref:
+            information(self.panel, "Adjunto guardado",
+                        f"Copiado al proyecto (huella {ref}). Es una copia: si cambias el "
+                        "original, vuelve a adjuntarlo.")
+
+    def adjuntos_dialogo(self) -> None:
+        def hacer():
+            estado = self.eng.verifica_adjuntos(self.panel.project)
+            lista = self.eng.adjuntos(self.panel.project)
+            if not lista:
+                information(self.panel, "Adjuntos", "Este proyecto no tiene adjuntos.")
+                return
+            lineas = [f"{a['kind']} · {a['titulo'] or a['ref']} · "
+                      f"{estado[(a['kind'], a['ref'])]}" for a in lista]
+            information(self.panel, "Adjuntos", "\n".join(lineas))
+        self._protegido("Adjuntos", hacer)
+
+    # -- conflictos de sincronización (§18.5) ----------------------------------------------------------
+    def conflictos(self) -> list:
+        return self.panel.app.sync.conflictos_de_proyectos()
+
+    def resolver_conflicto(self, nombre: str, eleccion: str) -> str:
+        r = self.panel.app.sync.resuelve_conflicto_proyecto(nombre, eleccion)
+        self.panel.refresh_projects()
+        return r
+
+    def conflictos_dialogo(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        def hacer():
+            lista = self.conflictos()
+            if not lista:
+                information(self.panel, "Conflictos de sincronización",
+                            "No hay proyectos en conflicto.")
+                return
+            nombres = [c["nombre"] for c in lista]
+            nombre, ok = QInputDialog.getItem(self.panel, "Conflicto de sincronización",
+                                              "Proyecto en conflicto", nombres, 0, False)
+            if not ok:
+                return
+            c = next(c for c in lista if c["nombre"] == nombre)
+            opciones = {"Conservar la versión de este equipo": "local",
+                        f"Usar la versión remota (copia «{c['copia']}»)": "remoto"}
+            elegida, ok = QInputDialog.getItem(
+                self.panel, "Resolver conflicto", "Los dos equipos cambiaron el proyecto. "
+                "La otra versión está guardada en su copia y no se borra.",
+                list(opciones), 0, False)
+            if ok:
+                self.resolver_conflicto(nombre, opciones[elegida])
+                information(self.panel, "Conflicto resuelto",
+                            "Se aplicará en la próxima sincronización.")
+        self._protegido("Conflictos de sincronización", hacer)
 
 
 __all__ = ["ArchivosMenu"]

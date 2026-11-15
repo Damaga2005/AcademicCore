@@ -32,6 +32,8 @@ from decimal import Decimal
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, EngineeringProject
+from academic_core.domain.circuits.circuits import proyecto_items as PI
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.formato import MAX_NOMBRE, valida_nombre
 
 AUTO_LABEL = "autoguardado"
@@ -98,6 +100,18 @@ def analisis_de_json(texto: str):
     from academic_core.domain.circuits.circuits.simulacion import Analisis
     doc = json.loads(texto)
     return Analisis(doc["tipo"], _dec(doc["params"]))
+
+
+def _valida_banco(contenido: str) -> None:
+    """El lector del banco de medida: una sesión `f8n-lab/1` que carga con el cargador del
+    laboratorio virtual (el dominio de Circuitos no puede importarlo: lo inyecta esta capa)."""
+    from academic_core.domain.circuits.lab.serialize import loads_document
+    r = loads_document(contenido)
+    if r.status != "OK":
+        raise EntradaInvalida(f"banco de medida: {r.status.lower()}")
+
+
+VALIDADORES_ADJUNTOS = {"banco_medida": _valida_banco}
 
 
 @dataclass(frozen=True)
@@ -268,6 +282,8 @@ class CircuitsPersistence:
         lib = self.repo.load_project_componentes(project)
         if lib:
             self.repo.save_project_componentes(new_name, lib)
+        for it in self.repo.items_of(project):
+            self.repo.put_item(new_name, it, it["creado"])
         return new_name
 
     # -- resultados con digest (reproducibilidad) -------------------------------------------------
@@ -343,6 +359,88 @@ class CircuitsPersistence:
         """El estado de todos los resultados del proyecto: ``{digest: Verificacion}``."""
         return {f["digest"]: self.verifica_resultado(f["digest"])
                 for f in self.repo.results_of(project)}
+
+    # -- etiqueta de laboratorio y adjuntos (§18.1) -----------------------------------------
+    def etiqueta_de(self, project: str) -> str:
+        """La etiqueta de laboratorio del proyecto (`circuits`)."""
+        e = self.repo.lab_of(project)
+        if e is None:
+            raise ValueError(f"unknown project: {project}")
+        return e
+
+    def adjunta(self, project: str, kind: str, ref: str, titulo: str, contenido: str) -> bool:
+        """Copia un cuaderno, ejercicio, informe o banco de medida al proyecto (valida antes).
+
+        El mismo `(kind, ref)` otra vez **reemplaza** el adjunto. `True` si es nuevo.
+        """
+        if self.repo.get_project(project) is None:
+            raise ValueError(f"unknown project: {project}")
+        item = PI.valida(kind, ref, titulo, contenido, VALIDADORES_ADJUNTOS)   # EntradaInvalida si no vale
+        return self.repo.put_item(project, item, _ahora().isoformat())
+
+    def adjunta_cuaderno_guardado(self, project: str, student_id: str, id_: str) -> bool:
+        fila = self.repo.cuaderno_guardado(student_id, id_)
+        if fila is None:
+            raise ValueError(f"no hay cuaderno {id_!r} de este alumno")
+        return self.adjunta(project, "cuaderno", id_, fila["titulo"], fila["contenido"])
+
+    def adjunta_intento_guardado(self, project: str, student_id: str, digest: str,
+                                 correccion_digest: str) -> bool:
+        d = self.repo.intento_guardado(student_id, digest, correccion_digest)
+        if d is None:
+            raise ValueError("no hay ese intento corregido de este alumno")
+        contenido = json.dumps(d, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return self.adjunta(project, "ejercicio", f"{digest}:{correccion_digest}",
+                            d["plantilla"], contenido)
+
+    def adjuntos(self, project: str, kind: str | None = None) -> list[dict]:
+        if kind is not None and kind not in PI.CLASES:
+            raise ValueError(f"clase de adjunto desconocida: {kind!r}")
+        return self.repo.items_of(project, kind)
+
+    def quita_adjunto(self, project: str, kind: str, ref: str) -> bool:
+        return self.repo.delete_item(project, kind, ref)
+
+    def verifica_adjuntos(self, project: str) -> dict:
+        """`{(kind, ref): "OK" | "ALTERADO: motivo"}`: el sha y el lector estricto de cada uno."""
+        salida = {}
+        for it in self.repo.items_of(project):
+            clave = (it["kind"], it["ref"])
+            try:
+                ok = PI.valida(it["kind"], it["ref"], it["titulo"], it["contenido"],
+                               VALIDADORES_ADJUNTOS)
+                salida[clave] = "OK" if ok["sha"] == it["sha"] else "ALTERADO: no casa con su huella"
+            except EntradaInvalida as exc:
+                salida[clave] = f"ALTERADO: {str(exc)[:80]}"
+        return salida
+
+    def abre_proyecto(self, project: str) -> dict:
+        """Abrir un proyecto verifica sus huellas (§18.1, reproducibilidad).
+
+        Reejecuta cada resultado guardado y comprueba cada adjunto. `limpio` solo es `True`
+        si **todos** los resultados dan `COINCIDE` y ningún adjunto está alterado; un
+        resultado `NO_VERIFICADO` o `CIRCUITO_CAMBIADO` no es una prueba y deja `limpio` en
+        `False` (falla cerrado), pero se cuenta aparte de `DIFIERE`/`ALTERADO`.
+        """
+        etiqueta = self.etiqueta_de(project)
+        res = self.verifica_proyecto(project)
+        cuentas: dict[str, int] = {}
+        for v in res.values():
+            cuentas[v.estado] = cuentas.get(v.estado, 0) + 1
+        adj = self.verifica_adjuntos(project)
+        alterados = sorted(k for k, v in adj.items() if v != "OK")
+        limpio = all(v.coincide for v in res.values()) and not alterados
+        if limpio:
+            texto = (f"Proyecto verificado: {len(res)} resultado(s) reproducido(s) y "
+                     f"{len(adj)} adjunto(s) íntegro(s).")
+        else:
+            malos = [f"{k} {n}" for k, n in sorted(cuentas.items()) if k != RESULTADO_COINCIDE]
+            if alterados:
+                malos.append(f"adjuntos alterados {len(alterados)}")
+            texto = "⚠ Sin verificar por completo: " + ", ".join(malos) + "."
+        return {"proyecto": project, "etiqueta": etiqueta, "resultados": cuentas,
+                "detalle": res, "adjuntos": len(adj), "adjuntos_alterados": alterados,
+                "limpio": limpio, "texto": texto}
 
 
 __all__ = ["MAX_NOMBRE", "AUTO_LABEL", "BORRADO_LABEL", "CircuitsPersistence", "ResultadoGuardado",

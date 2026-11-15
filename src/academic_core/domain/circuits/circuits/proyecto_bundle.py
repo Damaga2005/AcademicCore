@@ -3,7 +3,8 @@
 
 Contiene, de un proyecto: sus circuitos (netlist canónica `*@`, notas y bloques) con su
 historial de versiones, las bibliotecas de bloques y de componentes del usuario, los
-cálculos con digest y los resultados de análisis con su digest. El campo `digest` es el
+cálculos con digest y los resultados de análisis con su digest, y los adjuntos del proyecto
+(cuadernos, ejercicios resueltos, informes y bancos de medida; `proyecto_items`). El campo `digest` es el
 `sha256` del contenido canónico sin él: **leer comprueba que el fichero no se ha alterado ni
 truncado** (un fallo = rechazo entero).
 
@@ -14,8 +15,9 @@ ejecuta nada.
 
 Límites declarados: los cálculos y los resultados van por digest (clave global): al importar
 a la misma base, los que ya existen no se duplican ni se reasignan (el llamador recibe la
-cuenta); los cuadernos y los intentos de ejercicios son **por alumno** y no viajan en el
-fichero del proyecto.
+cuenta). Los adjuntos viajan como copias dentro del fichero (clave opcional `items`: un
+fichero sin adjuntos no la lleva y sus bytes y su digest no cambian). Los cuadernos y los
+intentos que **no** se han adjuntado a un proyecto son por alumno y no viajan.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ import json
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits import formato as F
+from academic_core.domain.circuits.circuits import proyecto_items as PI
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 FORMATO_PROYECTO = "circuits-project/1"
@@ -62,7 +65,7 @@ def _cadenas(d, claves, donde, opcionales=()):
 
 
 def construye(proyecto: dict, circuitos: list, block_library: str, component_library: str,
-              calculos: list, resultados: list) -> str:
+              calculos: list, resultados: list, items: list | None = None) -> str:
     """El texto del fichero (JSON canónico con su digest)."""
     doc = {"format": FORMATO_PROYECTO, "schema": SCHEMA_PROYECTO,
            "project": {k: str(proyecto.get(k, "")) for k in _PROJECT_KEYS},
@@ -78,12 +81,18 @@ def construye(proyecto: dict, circuitos: list, block_library: str, component_lib
                             for c in sorted(calculos, key=lambda c: c["digest"])],
            "results": [{k: str(r[k]) for k in _RESULT_KEYS}
                        for r in sorted(resultados, key=lambda r: r["digest"])]}
+    if items:
+        doc["items"] = [{k: str(i[k]) for k in PI.ITEM_KEYS}
+                        for i in sorted(items, key=lambda i: (i["kind"], i["ref"]))]
     doc["digest"] = F.digest_de(doc)
     return F.json_canonico(doc) + "\n"
 
 
-def lee(texto, migraciones: dict | None = None) -> dict:
-    """El proyecto validado de un fichero `circuits-project/1`; `EntradaInvalida` si no."""
+def lee(texto, migraciones: dict | None = None, validadores: dict | None = None) -> dict:
+    """El proyecto validado de un fichero `circuits-project/1`; `EntradaInvalida` si no.
+
+    `validadores` son los lectores de adjuntos que inyecta la aplicación (ver `proyecto_items`).
+    """
     from academic_core.domain.circuits.circuits.biblioteca_componentes import ComponentLibrary
     from academic_core.domain.circuits.circuits.bloques import biblioteca_de_json
     crudo = F.lee_json_limitado(texto)
@@ -96,7 +105,7 @@ def lee(texto, migraciones: dict | None = None) -> dict:
             raise EntradaInvalida("el fichero del proyecto no casa con su huella: está "
                                   "alterado o incompleto")
     extra = set(doc) - {"format", "schema", "project", "circuits", "block_library",
-                        "component_library", "calculations", "results", "digest"}
+                        "component_library", "calculations", "results", "digest", "items"}
     if extra:
         raise EntradaInvalida(f"campo desconocido {sorted(extra)[0][:20]!r}")
     _cadenas(doc.get("project"), _PROJECT_KEYS, "proyecto")
@@ -165,6 +174,7 @@ def lee(texto, migraciones: dict | None = None) -> dict:
             json.loads(r["analisis"]); json.loads(r["payload"])
         except ValueError:
             raise EntradaInvalida("un resultado trae JSON roto") from None
+    doc["items"] = PI.valida_lista(doc.get("items", []), validadores)
     return doc
 
 

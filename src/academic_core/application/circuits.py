@@ -1412,6 +1412,34 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
             sellos.append((f"Resultado {tipo}", f"{fila['digest']} · {v.estado}"))
         return sellos
 
+    def metodo_de_resolucion(self, project: str, circuit_name: str) -> str:
+        """El texto de «Método» del informe, **tomado de la traza real** de la resolución DC.
+
+        Dice el método que el selector eligió y por qué, qué descartó, la hipótesis de
+        linealidad y el veredicto del segundo camino. Si el circuito no se puede resolver
+        por la tubería DC (no lineal, singular, vacío…) devuelve ``""``: no se afirma un
+        método que no se ejecutó.
+        """
+        from academic_core.domain.circuits.circuits.solver import resolver_dc
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        try:
+            r = resolver_dc(circuito)
+        except Exception:  # noqa: BLE001 — sin resolución no hay método que contar
+            return ""
+        elegido = next((p for p in r.traza.pasos if p.fase == "CHOOSE_METHOD"), None)
+        partes = [f"Punto de trabajo en continua por el método {r.metodo}."]
+        if elegido is not None and elegido.motivo:
+            partes.append(f"Elegido porque {elegido.motivo}.")
+        if elegido is not None and elegido.sustitucion:
+            partes.append(f"Descartados: {elegido.sustitucion}.")
+        partes.append("Hipótesis: " + "; ".join(h.linea() for h in r.hipotesis) + ".")
+        if r.sello is not None:
+            partes.append(f"Verificación por un segundo camino: {r.sello.linea()}.")
+        partes.append(f"Huella de la resolución: {r.digest}.")
+        return " ".join(partes)
+
     def _documento_informe(self, project: str, circuit_name: str, *, titulo, enunciado,
                            hipotesis, notas, metodo, convenciones, con_sellos):
         from academic_core.domain.circuits.circuits.salidas import informe_practica

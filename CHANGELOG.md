@@ -1,6 +1,22 @@
 # Changelog
 
-## 2026-11-15 - Circuitos, CI-15 «Persistencia e informes» (no se declara cerrada: falta la sincronización de proyectos)
+## 2026-11-15 - Circuitos, CI-15 (2.ª pasada): sincronización de proyectos, adjuntos y verificación al abrir (sigue sin declararse cerrada)
+
+- **Sincronización de proyectos (§18.5)**: el proyecto de Circuitos es un recurso `circuit_project` del motor F13 (`domain/sync.py::sync_projects`, `application/sync.py`): payload `circuits-project/1`
+  comprimido, identidad por hash del nombre. **Conflicto explícito, nunca «gana el último»**: con una base común guardada por recurso, gana el lado que no cambió; si cambian los dos (o no hay base) se
+  **conservan las dos versiones** (copia «nombre (conflicto xxxxxxxx)», que no viaja), el recurso se marca `conflict` y se resuelve a mano («local» o «remoto»; menú «Conflictos de sincronización…»).
+  Un proyecto que no se puede exportar se omite **con motivo** y estado `error`. Los demás recursos de F13 no cambian (último gana); `cloud_sync` ya no marca todos los recursos como conflicto cuando solo lo es un proyecto.
+  Límites: borrados no propagados; OneDrive y concurrencia entre procesos sin probar.
+- **Migración 031**: `engineering_projects.lab` (etiqueta `circuits`, por defecto) y `circuit_project_items` (adjuntos). **Adjuntos del proyecto**: cuadernos, ejercicios resueltos, informes y bancos de medida (`f8n-lab/1`)
+  como copias validadas con su sha256 que viajan en `circuits-project/1` (clave `items`, solo si hay; un proyecto sin adjuntos conserva sus bytes y su huella). Menú: «Adjuntar fichero al proyecto…» y «Adjuntos del proyecto…».
+- **Abrir un proyecto verifica**: reejecuta cada resultado guardado y comprueba cada adjunto al cambiar de proyecto y lo muestra; solo `COINCIDE` cuenta como limpio. «Método» del informe, tomado de la traza real de la resolución DC (vacío si no se puede resolver).
+- **Auditoría de los importadores previos** (SPICE, `.lib`, KiCad, LTspice, Falstad): 400 variantes sembradas por importador y borrado sistemático de cada forma/línea/palabra. Defectos hallados y corregidos: SPICE con `Q`/`M` sin modelo (`IndexError`),
+  KiCad con `(at …)` o hijos que faltan (`TypeError`), cinco importadores de la interfaz sin tope de tamaño antes de leer (`lee_fichero_acotado`), y `newline="\n"` que faltaba en gráficas en texto, cuaderno del tutor y sesión `f8n-lab/1`.
+  Touchstone: la salida RI no era exacta con más de 28 cifras (hallado con los 19 ficheros medidos de scikit-rf, que ahora se contrastan con `skrf`).
+- Matriz corregida: el «PDF de gráficas: no hecho» de la primera versión era un error de inventario (existe). 601 pruebas nuevas en la fase; mutación manual de esta pasada: 83 cambios de una línea, todos matados salvo 1 equivalente declarado. El lector del banco de medida se inyecta desde la aplicación (el dominio de Circuitos no importa `lab`).
+  `GATE-CIRCUITS-LAB-CI15.md` y `docs/labs/CIRCUITS_CI15_MATRIX.md`.
+
+## 2026-11-15 - Circuitos, CI-15 «Persistencia e informes» (1.ª pasada; sus huecos de sincronización, etiqueta, adjuntos y verificación al abrir los cierra la 2.ª pasada de arriba)
 
 - **Formatos de intercambio** (`domain/circuits/circuits/`): **Touchstone** `.s1p/.s2p/.sNp` (v1.x y subconjunto de v2.0; `Decimal` exacto, RI exacto), contrastado con scikit-rf 2.2.0
   en los dos sentidos; **`.raw` de ngspice** (ASCII/binario, real/complejo, varios gráficos), con ficheros escritos por ngspice 42; **ejercicios B.2** exportables; reglas comunes

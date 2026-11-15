@@ -19,7 +19,8 @@ PROTOCOL_VERSION = "f13ext-sync/1"
 
 _DEVICE_RE = re.compile(r"^[0-9a-f]{32}$")
 _RID_RE = re.compile(r"^[A-Za-z0-9_.:/#-]{1,256}$")
-KINDS = ("preference", "saved_search", "quick_note")
+PROJECT_KIND = "circuit_project"
+KINDS = ("preference", "saved_search", "quick_note", PROJECT_KIND)
 
 MAX_PAYLOAD_BYTES = 256 * 1024
 
@@ -221,6 +222,58 @@ def sync(local: dict, remote: dict, device_id: str, now_ms: int) -> tuple:
             local_version=lv, remote_version=rv, winner=winner,
             conflict=conflict, result=result, timestamp_ms=now_ms,
             digest_before=before, digest_after=after,
+            protocol_version=PROTOCOL_VERSION))
+    return out, log
+
+
+def sync_projects(local: dict, remote: dict, base: dict, device_id: str, now_ms: int) -> tuple:
+    """Un paso de sincronización para recursos **con conflicto explícito** (proyectos).
+
+    A diferencia de ``sync`` (último gana), aquí **nunca se descarta una versión que cambió
+    en los dos lados**. ``base`` es ``{resource_id: digest}`` de la última versión que los dos
+    lados tuvieron en común. Para un recurso en los dos lados con digests distintos:
+
+    - el local no cambió desde la base (``local == base``): gana el remoto (``remote-wins``);
+    - el remoto no cambió desde la base (``remote == base``): gana el local (``local-wins``);
+    - cualquier otro caso, **incluida una base desconocida**: ``conflict-kept-both``,
+      ``winner="none"``, ``conflict=True``; el estado de salida conserva el local y el llamador
+      tiene que guardar la versión remota aparte. Falla cerrado: sin base no se adivina.
+
+    Los demás casos (solo en un lado, mismo digest) son los de ``sync``. Idempotente.
+    """
+    validate_device_id(device_id)
+    if not isinstance(now_ms, int) or now_ms < 0:
+        raise _err(f"bad now_ms: {now_ms!r}")
+    local = _check_state(local, "local")
+    remote = _check_state(remote, "remote")
+    if not isinstance(base, dict):
+        raise _err("base must be a dict")
+    out: dict[str, SyncRecord] = {}
+    log: list[SyncEvent] = []
+    for rid in sorted(set(local) | set(remote)):
+        a, b = local.get(rid), remote.get(rid)
+        if (a is not None and a.kind != PROJECT_KIND) or (b is not None and b.kind != PROJECT_KIND):
+            raise _err(f"sync_projects solo admite {PROJECT_KIND!r}: {rid!r}")
+        if a is None or b is None or a.digest == b.digest:
+            sub, evs = sync({rid: a} if a else {}, {rid: b} if b else {}, device_id, now_ms)
+            out.update(sub)
+            log.extend(evs)
+            continue
+        lv, rv = _vstr(a), _vstr(b)
+        known = base.get(rid)
+        conflict = False
+        if known is not None and known == a.digest:
+            out[rid], op, winner, result, after = b, "remote-wins", "remote", "applied-remote", b.digest
+        elif known is not None and known == b.digest:
+            out[rid], op, winner, result, after = a, "local-wins", "local", "kept-local", a.digest
+        else:
+            out[rid], op, winner, result, after = a, "conflict-kept-both", "none", "kept-both", a.digest
+            conflict = True
+        log.append(SyncEvent(
+            event_id=_event_id(PROTOCOL_VERSION, rid, lv, rv, op, winner, after),
+            device_id=device_id, resource_id=rid, operation=op, local_version=lv,
+            remote_version=rv, winner=winner, conflict=conflict, result=result,
+            timestamp_ms=now_ms, digest_before=a.digest, digest_after=after,
             protocol_version=PROTOCOL_VERSION))
     return out, log
 

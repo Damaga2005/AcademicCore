@@ -941,7 +941,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     # los `{expr}` de la instancia (AREA, W, L) antes de sustituirlos (§7.2)
     instancia_cruda = dict(instancia)
     resto_crudo = list(resto)
-    if original:
+    if original and resto:        # sin nombre de modelo no hay nada que recuperar (y se rehúsa abajo)
         import re
         crudos_t = re.findall(r"(?:[^\s{']|\{[^}]*\}|'[^']*')+", original)
         if len(crudos_t) == len(toks):

@@ -162,7 +162,9 @@ def _cifras(x: Decimal, n: int = _PRECISION_ESCRITURA) -> Decimal:
 def _fmt(x: Decimal) -> str:
     if x == 0:
         return "0"
-    n = x.normalize()
+    # `normalize()` redondea al contexto activo (28 cifras): sin este contexto un valor de
+    # más cifras (p. ej. el resultado de leer un fichero MA) no se escribiría exacto.
+    n = x.normalize(Context(prec=max(28, len(x.as_tuple().digits) + 1)))
     if -5 <= n.adjusted() <= 12:          # lectura cómoda («50», «0.25»); exacto igualmente
         return format(n, "f")
     return format(n, "E")
