@@ -2868,14 +2868,20 @@ class EngineeringPanel(QWidget):
                            title="Sobrescribir", confirm_text="Sobrescribir"):
                 raise InterruptedError("cancelado")
         esquema = self._esquema_png()
+        pasos, resultados = self.eng.resolucion_para_informe(p, n)
         extra = {"metodo": self.eng.metodo_de_resolucion(p, n), "convenciones": "supuestas",
-                 "con_sellos": True, "esquema_png": esquema}
+                 "con_sellos": True, "esquema_png": esquema,
+                 "pasos": pasos, "resultados": resultados}
         if f == "docx":
             ruta.write_bytes(self.eng.informe_practica_docx(p, n, **extra))
         elif f == "pdf":
             from academic_core.ui.informe_pdf import html_a_pdf
             html_a_pdf(self.eng.informe_practica(p, n, "html", **extra), ruta, n)
         else:
+            if f == "latex" and esquema:          # LaTeX no incrusta: el PNG va al lado
+                nombre = "".join(c if c.isalnum() or c in "_-" else "_" for c in ruta.stem)
+                extra["nombre_imagen"] = f"{nombre}_esquema.png"
+                (ruta.parent / extra["nombre_imagen"]).write_bytes(esquema)
             ruta.write_text(self.eng.informe_practica(p, n, f, **extra), encoding="utf-8",
                             newline="\n")
         return ruta

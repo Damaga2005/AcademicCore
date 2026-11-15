@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-15 - Circuitos, CI-15 (3.ª pasada): borrados, concurrencia entre procesos, Touchstone Y/Z/H/G, informe completo y reauditoría de lo previo (sigue sin declararse cerrada)
+
+- **Borrados de proyectos en la sincronización**: tombstone por proyecto ya sincronizado que falta; con una base común que ahora guarda **digest + versión** (sin la versión, un proyecto borrado y recuperado idéntico no convergía); **editar gana a borrar**;
+  papelera recuperable (menú «Recuperar proyecto borrado por la sincronización…»); si no se puede guardar en la papelera no se borra. Elegir «quedarme con lo mío» en un conflicto se publica como cambio nuevo. 90 + 12 semillas de dos equipos contra invariantes.
+- **Concurrencia entre procesos**: `exportar_proyecto` lee dentro de una transacción (antes veía mezclas, hasta un proyecto sin circuitos, si otro proceso lo reemplazaba, y la sincronización lo habría publicado); `save_version` con `BEGIN IMMEDIATE` (el número de versión se repetía). Pruebas con procesos reales.
+- **Touchstone**: `a_parametros_s` (Y/Z de N puertas, H/G de 2, contra `skrf` hasta 3.5e-16) y `cambia_normalizacion`; defecto corregido: un Z/Y/H/G de una v2 se reescribía como v1 sin convertir (factor `R`). Los ejemplos de la especificación 2.0 como entradas.
+- **Informe**: pasos y resultados de la resolución DC real; esquema en Markdown y LaTeX; LaTeX que no compilaba con «✔»/«Ω»/«≈» (28 símbolos declarados; comprobado con `pdflatex`).
+- **Reauditoría de lo previo**, con defectos corregidos: CSV (`\r` sin entrecomillar y campos que empiezan por `= @ + -`), exportar el esquema a SVG a una carpeta inexistente «salía bien», versiones que no guardaban las notas (restaurar las borraba) y comparación que no las veía;
+  `.out` de ngspice, importador SPICE y es_ES contrastados con ngspice 42 y con `LC_ALL=es_ES.UTF-8`; fin de línea con una simulación de Windows; avisos de `ruff` previos de `spice.py` y `plot.py` eliminados.
+- 1 331 pruebas nuevas en la fase; mutación manual de esta pasada: 30 cambios de una línea, todos matados. `GATE-CIRCUITS-LAB-CI15.md` y `docs/labs/CIRCUITS_CI15_MATRIX.md`.
+
 ## 2026-11-15 - Circuitos, CI-15 (2.ª pasada): sincronización de proyectos, adjuntos y verificación al abrir (sigue sin declararse cerrada)
 
 - **Sincronización de proyectos (§18.5)**: el proyecto de Circuitos es un recurso `circuit_project` del motor F13 (`domain/sync.py::sync_projects`, `application/sync.py`): payload `circuits-project/1`

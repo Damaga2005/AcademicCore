@@ -184,25 +184,32 @@ def informe_practica(circuito: Circuit, biblioteca: dict[str, SubSheet] | None =
     return doc
 
 
-def render_informe(doc: A.Document, formato: str = "md", esquema_png: bytes | None = None) -> str:
+def render_informe(doc: A.Document, formato: str = "md", esquema_png: bytes | None = None,
+                   nombre_imagen: str = "esquema.png") -> str:
     """Renderiza el informe: ``md`` (por defecto), ``html`` o ``latex``.
 
     El HTML y el LaTeX salen como documentos completos (con cabecera) para que
     se guarden tal cual: el LaTeX compila a PDF con `pdflatex`. ``esquema_png`` (la imagen
-    del esquema) solo se incrusta en HTML (URI `data:`), justo tras el título; en Markdown
-    y LaTeX se ignora y el esquema va como netlist.
+    del esquema) se incrusta en HTML y en Markdown como URI `data:` justo tras el título; en
+    LaTeX no se puede incrustar: el `.tex` referencia el fichero ``nombre_imagen`` (con
+    `\\includegraphics`) y **quien escribe el `.tex` debe guardar el PNG con ese nombre al
+    lado**. En todos los formatos el esquema va además como netlist.
     """
     from academic_core.documents import render_html, render_latex, render_markdown
     f = (formato or "md").lower()
     if f in ("md", "markdown"):
-        return render_markdown.render(doc)
+        texto = render_markdown.render(doc)
+        return _con_esquema_md(texto, esquema_png, doc.meta.title) if esquema_png else texto
     if f == "html":
         cuerpo = render_html.render(doc)
         if esquema_png:
             cuerpo = _con_esquema_html(cuerpo, esquema_png, doc.meta.title)
         return _envoltura_html(cuerpo, doc.meta.title)
     if f in ("tex", "latex"):
-        return _envoltura_latex(render_latex.render(doc), doc.meta.title)
+        cuerpo = render_latex.render(doc)
+        if esquema_png:
+            cuerpo = _con_esquema_latex(cuerpo, esquema_png, nombre_imagen)
+        return _envoltura_latex(cuerpo, doc.meta.title)
     raise EntradaInvalida(f"formato de informe desconocido: {formato!r}")
 
 
@@ -238,7 +245,11 @@ def _clave_de(c) -> tuple[str, str, str]:
 
 
 def _csv(campo: str) -> str:
-    if any(ch in campo for ch in ',"\n'):
+    """Un campo CSV (RFC 4180): comillas si lleva coma, comilla, `\\n` o `\\r`, y protegido
+    contra la inyección de fórmulas (`sim_csv.celda_segura`)."""
+    from academic_core.domain.circuits.circuits.sim_csv import celda_segura
+    campo = celda_segura(campo)
+    if any(ch in campo for ch in ',"\n\r'):
         return '"' + campo.replace('"', '""') + '"'
     return campo
 
@@ -270,14 +281,41 @@ def _hojas_alcanzables(circuito: Circuit, biblioteca: dict[str, SubSheet]) -> se
     return out
 
 
-def _con_esquema_html(cuerpo: str, png: bytes, titulo: str) -> str:
-    """Incrusta la imagen tras el primer `</h1>` (o al principio si no hay título)."""
-    import base64
-    from html import escape
+def _valida_png(png: bytes) -> None:
     if not bytes(png).startswith(b"\x89PNG\r\n\x1a\n"):
         raise EntradaInvalida("el esquema no es un PNG")
     if len(png) > 8 * 1024 * 1024:
         raise EntradaInvalida("el esquema es demasiado grande para incrustarlo")
+
+
+def _con_esquema_md(texto: str, png: bytes, titulo: str) -> str:
+    """Imagen `data:` en Markdown, tras la primera línea `# título` (o al principio)."""
+    import base64
+    _valida_png(png)
+    alt = f"Esquema de {titulo}".replace("[", "(").replace("]", ")").replace("\n", " ")
+    figura = ("## Esquema\n\n![" + alt + "](data:image/png;base64,"
+              + base64.b64encode(bytes(png)).decode("ascii") + ")\n\n")
+    lineas = texto.split("\n")
+    for i, ln in enumerate(lineas):
+        if ln.startswith("# "):
+            return "\n".join(lineas[:i + 1]) + "\n\n" + figura.rstrip("\n") + "\n" + "\n".join(lineas[i + 1:])
+    return figura + texto
+
+
+def _con_esquema_latex(cuerpo: str, png: bytes, nombre: str) -> str:
+    _valida_png(png)
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.png", nombre or ""):
+        raise EntradaInvalida(f"nombre de imagen no válido para LaTeX: {nombre!r}")
+    return ("\\section{Esquema}\n\\begin{center}\n"
+            f"\\includegraphics[width=\\linewidth]{{{nombre}}}\n\\end{{center}}\n\n" + cuerpo)
+
+
+def _con_esquema_html(cuerpo: str, png: bytes, titulo: str) -> str:
+    """Incrusta la imagen tras el primer `</h1>` (o al principio si no hay título)."""
+    import base64
+    from html import escape
+    _valida_png(png)
     figura = ("<h2>Esquema</h2>\n<p><img alt=\"" + escape(f"Esquema de {titulo}", quote=True)
               + "\" src=\"data:image/png;base64," + base64.b64encode(bytes(png)).decode("ascii")
               + "\"></p>\n")
@@ -339,6 +377,24 @@ def _envoltura_html(cuerpo: str, titulo: str) -> str:
             f"{cuerpo}\n</body>\n</html>\n")
 
 
+# Símbolos que `inputenc` no conoce y que salen en los informes (✔ del sello, Ω, ≈, letras
+# griegas…). Se declaran en el preámbulo; sin ellos `pdflatex` aborta (comprobado con pdflatex).
+_UNICODE_LATEX = {
+    "✔": "\\checkmark", "✘": "\\times", "≈": "\\approx", "\u03a9": "\\Omega", "\u2126": "\\Omega",
+    "μ": "\\mu", "−": "-", "≤": "\\leq", "≥": "\\geq", "≠": "\\neq", "∞": "\\infty",
+    "π": "\\pi", "√": "\\surd", "Δ": "\\Delta", "∑": "\\sum", "∂": "\\partial",
+    "⇒": "\\Rightarrow", "↔": "\\leftrightarrow", "≡": "\\equiv", "∥": "\\parallel",
+    "⊥": "\\perp", "ω": "\\omega", "α": "\\alpha", "β": "\\beta", "γ": "\\gamma",
+    "λ": "\\lambda", "φ": "\\varphi", "θ": "\\theta",
+}
+
+
+def _declara_unicode() -> str:
+    return "".join(
+        f"\\DeclareUnicodeCharacter{{{ord(c):04X}}}{{\\ensuremath{{{m}}}}}\n"
+        for c, m in _UNICODE_LATEX.items() if m)
+
+
 def _envoltura_latex(cuerpo: str, titulo: str) -> str:
     from academic_core.documents.render_latex import escape
     pre = ("% !TEX program = pdflatex\n"
@@ -346,8 +402,9 @@ def _envoltura_latex(cuerpo: str, titulo: str) -> str:
            "\\usepackage[utf8]{inputenc}\n"
            "\\usepackage[T1]{fontenc}\n"
            "\\usepackage{amsmath}\n"
+           "\\usepackage{amssymb}\n"
            "\\usepackage{graphicx}\n"
-           "\\usepackage{booktabs}\n")
+           "\\usepackage{booktabs}\n" + _declara_unicode())
     return (pre + "\\title{" + escape(titulo) + "}\n"
             + "\\begin{document}\n\\maketitle\n" + cuerpo
             + "\n\\end{document}\n")

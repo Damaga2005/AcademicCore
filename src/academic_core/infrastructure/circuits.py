@@ -3,14 +3,71 @@
 from __future__ import annotations
 
 import json
+import threading
+from contextlib import contextmanager
 
 from academic_core.domain.circuits.circuit import Circuit, EngineeringProject
 from academic_core.infrastructure.repositories import IntegrityError
 
 
+class _ConexionPrestada:
+    """La conexión de una lectura coherente: ``commit``/``close`` no hacen nada (la transacción
+    de lectura la cierra quien la abrió); lo demás es de la conexión real."""
+
+    def __init__(self, cx):
+        self._cx = cx
+
+    def commit(self) -> None:
+        pass
+
+    def rollback(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def __getattr__(self, nombre):
+        return getattr(self._cx, nombre)
+
+
+class _DbPrestada:
+    """Hace que ``repo.db.connect()`` devuelva la conexión prestada **en el hilo que la abrió**;
+    cualquier otro hilo sigue abriendo la suya (no ve ni toca la transacción de lectura)."""
+
+    def __init__(self, real, cx, hilo):
+        self._real, self._prestada, self._hilo = real, _ConexionPrestada(cx), hilo
+
+    def connect(self):
+        if threading.get_ident() == self._hilo:
+            return self._prestada
+        return self._real.connect()
+
+    def __getattr__(self, nombre):
+        return getattr(self._real, nombre)
+
+
 class EngineeringRepository:
     def __init__(self, db):
         self.db = db
+
+    @contextmanager
+    def lectura_coherente(self):
+        """Todas las lecturas del bloque ven **la misma instantánea** de la base, aunque otro
+        proceso escriba entre medias (transacción de lectura de SQLite, WAL). Es solo para leer:
+        las escrituras dentro del bloque no están soportadas (``commit`` no hace nada)."""
+        real = self.db
+        cx = real.connect()
+        cx.execute("BEGIN")
+        cx.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()     # toma la instantánea
+        self.db = _DbPrestada(real, cx, threading.get_ident())
+        try:
+            yield
+        finally:
+            self.db = real
+            try:
+                cx.execute("ROLLBACK")
+            finally:
+                cx.close()
 
     # -- projects ------------------------------------------------------------
     def save_project(self, p: EngineeringProject) -> None:
@@ -47,6 +104,31 @@ class EngineeringRepository:
                                  f"calculations({m}) attachments({a})")
         cx.execute("DELETE FROM engineering_projects WHERE name=?", (name,))
         cx.commit(); cx.close()
+
+    def delete_project_cascade(self, name: str) -> bool:
+        """Borra un proyecto **con** todo su contenido, en una transacción (sincronización de
+        borrados, CI-15 3.ª pasada). Solo proyectos de Circuitos; ``False`` si no existe."""
+        cx = self.db.connect()
+        try:
+            cx.execute("BEGIN IMMEDIATE")
+            fila = cx.execute("SELECT lab FROM engineering_projects WHERE name=?",
+                              (name,)).fetchone()
+            if fila is None:
+                cx.rollback()
+                return False
+            if fila["lab"] != "circuits":
+                raise IntegrityError(f"project {name} is not a circuits project")
+            for tabla in ("circuits", "circuit_versions", "calculations", "circuit_results",
+                          "project_bloques", "project_componentes", "circuit_project_items"):
+                cx.execute(f"DELETE FROM {tabla} WHERE project=?", (name,))
+            cx.execute("DELETE FROM engineering_projects WHERE name=?", (name,))
+            cx.commit()
+            return True
+        except BaseException:
+            cx.rollback()
+            raise
+        finally:
+            cx.close()
 
     # -- CI-6 §8.11: informes de simulación enlazados con un ejercicio --------
     def save_simulation_link(self, fila: dict) -> None:
@@ -172,17 +254,28 @@ class EngineeringRepository:
         ``keep<=0`` disables pruning (tests want an exact count).
         """
         cx = self.db.connect()
-        r = cx.execute("SELECT COALESCE(MAX(version), 0) FROM circuit_versions"
-                       " WHERE project=? AND name=?", (project, name)).fetchone()
-        version = int(r[0]) + 1
-        cx.execute("INSERT INTO circuit_versions"
-                   "(project, name, version, netlist, notes, bloques, label, timestamp)"
-                   " VALUES (?,?,?,?,?,?,?,?)",
-                   (project, name, version, netlist, notes, bloques, label, timestamp))
-        if keep and keep > 0:
-            cx.execute("DELETE FROM circuit_versions WHERE project=? AND name=? AND version <= ?",
-                       (project, name, version - keep))
-        cx.commit(); cx.close()
+        try:
+            # el número es MAX+1: leer y escribir en **una** transacción con el bloqueo de
+            # escritura desde el principio, o dos procesos que guardan a la vez calcularían el
+            # mismo número y uno fallaría por clave duplicada
+            cx.execute("BEGIN IMMEDIATE")
+            r = cx.execute("SELECT COALESCE(MAX(version), 0) FROM circuit_versions"
+                           " WHERE project=? AND name=?", (project, name)).fetchone()
+            version = int(r[0]) + 1
+            cx.execute("INSERT INTO circuit_versions"
+                       "(project, name, version, netlist, notes, bloques, label, timestamp)"
+                       " VALUES (?,?,?,?,?,?,?,?)",
+                       (project, name, version, netlist, notes, bloques, label, timestamp))
+            if keep and keep > 0:
+                cx.execute("DELETE FROM circuit_versions WHERE project=? AND name=? AND version <= ?",
+                           (project, name, version - keep))
+            cx.commit()
+        except BaseException:
+            if cx.in_transaction:
+                cx.rollback()
+            raise
+        finally:
+            cx.close()
         return version
 
     def list_versions(self, project: str, name: str) -> list[dict]:

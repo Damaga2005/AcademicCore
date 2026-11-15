@@ -1130,8 +1130,12 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         circuit = self.repo.load_circuit(project, circuit_name)
         if circuit is None:
             raise ValueError(f"unknown circuit: {circuit_name}")
+        # las notas están en la fila, no en el modelo (`circuit.notes` sale vacío): antes la
+        # versión no las guardaba y restaurarla **borraba** las notas actuales
+        fila = self.repo.get_circuit_row(project, circuit_name)
+        notas = (fila["notes"] or "") if fila else ""
         return self.repo.save_version(
-            project, circuit_name, circuit.to_storage(), circuit.notes or "",
+            project, circuit_name, circuit.to_storage(), notas,
             self.repo.load_bloques(project, circuit_name), str(label),
             datetime.now(timezone.utc).replace(microsecond=0).isoformat(), keep=keep)
 
@@ -1157,7 +1161,13 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         if row is None:
             raise ValueError(f"unknown version: {version}")
         circuit = Circuit.from_storage(row["netlist"], circuit_name)
-        self.repo.save_circuit(project, circuit, row["notes"] or "", row["bloques"] or "[]")
+        notas = row["notes"] or ""
+        if not notas:
+            # las versiones anteriores a la corrección no guardaban las notas (salían vacías):
+            # restaurar una no puede borrar las que hay ahora
+            actual = self.repo.get_circuit_row(project, circuit_name)
+            notas = (actual["notes"] or "") if actual else ""
+        self.repo.save_circuit(project, circuit, notas, row["bloques"] or "[]")
         return circuit
 
     def compare_version(self, project: str, circuit_name: str, version: int) -> tuple[str, ...]:
@@ -1170,6 +1180,11 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         actual = self.repo.load_circuit(project, circuit_name)
         if actual is None:
             raise ValueError(f"unknown circuit: {circuit_name}")
+        fila = self.repo.get_circuit_row(project, circuit_name)
+        actual.notes = (fila["notes"] or "") if fila else ""
+        # las notas viven en la fila; una versión **sin notas guardadas** (las anteriores a la
+        # corrección no las guardaban) no se compara en notas: no se puede saber si cambiaron
+        viejo.notes = row["notes"] or actual.notes
         return compara_circuitos(viejo, actual)
 
     def compare_versions(self, project: str, circuit_name: str, a: int, b: int) -> tuple[str, ...]:
@@ -1181,8 +1196,13 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
             raise ValueError(f"unknown version: {a}")
         if rb is None:
             raise ValueError(f"unknown version: {b}")
-        return compara_circuitos(Circuit.from_storage(ra["netlist"], circuit_name),
-                                 Circuit.from_storage(rb["netlist"], circuit_name))
+        ca = Circuit.from_storage(ra["netlist"], circuit_name)
+        cb = Circuit.from_storage(rb["netlist"], circuit_name)
+        # las notas viven en la fila; una versión sin notas guardadas no se compara en notas
+        ca.notes, cb.notes = ra["notes"] or "", rb["notes"] or ""
+        if not ca.notes or not cb.notes:
+            ca.notes = cb.notes = ""
+        return compara_circuitos(ca, cb)
 
     # -- biblioteca de bloques compartida (§7.7) -----------------------------------
     def load_biblioteca(self, project: str) -> dict:
@@ -1440,8 +1460,30 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         partes.append(f"Huella de la resolución: {r.digest}.")
         return " ".join(partes)
 
+    def resolucion_para_informe(self, project: str, circuit_name: str):
+        """``(pasos, resultados)`` de la resolución DC **real** del circuito, para el informe.
+
+        ``pasos`` = una línea por paso de la traza; ``resultados`` = pares ``(magnitud, valor)``
+        de cada tensión de nudo y corriente de rama exactas. Si no se puede resolver, vacíos:
+        no se inventa nada.
+        """
+        from academic_core.domain.circuits.circuits.metodo_comun import fmt_frac
+        from academic_core.domain.circuits.circuits.solver import resolver_dc
+        circuito = self.repo.load_circuit(project, circuit_name)
+        if circuito is None:
+            raise ValueError(f"unknown circuit: {circuit_name}")
+        try:
+            r = resolver_dc(circuito)
+        except Exception:  # noqa: BLE001 — sin resolución no hay pasos ni resultados
+            return [], []
+        pasos = [p.linea() for p in r.traza.pasos]
+        res = [(f"V({n})", fmt_frac(v, "V")) for n, v in sorted(r.solucion.tensiones.items())]
+        res += [(f"I({k})", fmt_frac(v, "A")) for k, v in sorted(r.solucion.corrientes.items())]
+        return pasos, res
+
     def _documento_informe(self, project: str, circuit_name: str, *, titulo, enunciado,
-                           hipotesis, notas, metodo, convenciones, con_sellos):
+                           hipotesis, notas, metodo, convenciones, con_sellos,
+                           pasos=(), resultados=()):
         from academic_core.domain.circuits.circuits.salidas import informe_practica
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         if not notas:                    # las notas del circuito están en la fila, no en el modelo
@@ -1450,12 +1492,14 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         return informe_practica(
             circuito, biblioteca, titulo=titulo, enunciado=enunciado, hipotesis=hipotesis,
             notas=notas, metodo=metodo, convenciones=convenciones,
+            pasos=pasos, resultados=resultados,
             sellos=self.sellos_del_circuito(project, circuit_name) if con_sellos else ())
 
     def informe_practica(self, project: str, circuit_name: str, formato: str = "md",
                          *, titulo: str = "", enunciado: str = "", hipotesis: str = "",
                          notas: str = "", metodo: str = "", convenciones=None,
-                         con_sellos: bool = False, esquema_png: bytes | None = None) -> str:
+                         con_sellos: bool = False, esquema_png: bytes | None = None,
+                         pasos=(), resultados=(), nombre_imagen: str = "esquema.png") -> str:
         """El informe de práctica (§7.9) como Markdown, HTML o LaTeX.
 
         CI-15: ``metodo``, ``convenciones`` (``"supuestas"`` o pares) y ``con_sellos`` añaden
@@ -1464,13 +1508,14 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         from academic_core.domain.circuits.circuits.salidas import render_informe
         doc = self._documento_informe(project, circuit_name, titulo=titulo, enunciado=enunciado,
                                       hipotesis=hipotesis, notas=notas, metodo=metodo,
-                                      convenciones=convenciones, con_sellos=con_sellos)
-        return render_informe(doc, formato, esquema_png=esquema_png)
+                                      convenciones=convenciones, con_sellos=con_sellos,
+                                      pasos=pasos, resultados=resultados)
+        return render_informe(doc, formato, esquema_png=esquema_png, nombre_imagen=nombre_imagen)
 
     def informe_practica_docx(self, project: str, circuit_name: str, *, titulo: str = "",
                               enunciado: str = "", hipotesis: str = "", notas: str = "",
                               metodo: str = "", convenciones=None, con_sellos: bool = False,
-                              esquema_png: bytes | None = None) -> bytes:
+                              esquema_png: bytes | None = None, pasos=(), resultados=()) -> bytes:
         """El informe de práctica (§7.9) como DOCX (bytes deterministas).
 
         Con ``esquema_png`` el esquema va como imagen tras el título (python-docx); sin él,
@@ -1479,7 +1524,8 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         from academic_core.documents import render_docx
         doc = self._documento_informe(project, circuit_name, titulo=titulo, enunciado=enunciado,
                                       hipotesis=hipotesis, notas=notas, metodo=metodo,
-                                      convenciones=convenciones, con_sellos=con_sellos)
+                                      convenciones=convenciones, con_sellos=con_sellos,
+                                      pasos=pasos, resultados=resultados)
         datos = render_docx.render(doc)
         return datos if not esquema_png else _docx_con_esquema(datos, esquema_png)
 

@@ -226,15 +226,29 @@ def sync(local: dict, remote: dict, device_id: str, now_ms: int) -> tuple:
     return out, log
 
 
+def identidad(rec: SyncRecord) -> str:
+    """Identidad de una **versión** concreta: digest + versión (ms, dispositivo).
+
+    La base común de `sync_projects` se guarda con esta identidad y no solo con el digest: si
+    no, un recurso que vuelve a tener el contenido de la base (p. ej. un proyecto borrado y
+    recuperado, idéntico al original) pasaría por «sin cambios» y los dos lados no
+    convergerían (A deshace lo que B recuperó, y B lo vuelve a recuperar).
+    """
+    return f"{rec.digest}@{rec.version_ms}:{rec.version_device}"
+
+
 def sync_projects(local: dict, remote: dict, base: dict, device_id: str, now_ms: int) -> tuple:
     """Un paso de sincronización para recursos **con conflicto explícito** (proyectos).
 
     A diferencia de ``sync`` (último gana), aquí **nunca se descarta una versión que cambió
-    en los dos lados**. ``base`` es ``{resource_id: digest}`` de la última versión que los dos
+    en los dos lados**. ``base`` es ``{resource_id: identidad(registro)}`` de la última versión que los dos
     lados tuvieron en común. Para un recurso en los dos lados con digests distintos:
 
     - el local no cambió desde la base (``local == base``): gana el remoto (``remote-wins``);
     - el remoto no cambió desde la base (``remote == base``): gana el local (``local-wins``);
+    - los dos cambiaron y **uno es un borrado** (tombstone): gana el que **no** borró (editar
+      gana a borrar), sin conflicto: la edición no se pierde y el borrado se vuelve a decidir
+      después con una base nueva;
     - cualquier otro caso, **incluida una base desconocida**: ``conflict-kept-both``,
       ``winner="none"``, ``conflict=True``; el estado de salida conserva el local y el llamador
       tiene que guardar la versión remota aparte. Falla cerrado: sin base no se adivina.
@@ -262,10 +276,20 @@ def sync_projects(local: dict, remote: dict, base: dict, device_id: str, now_ms:
         lv, rv = _vstr(a), _vstr(b)
         known = base.get(rid)
         conflict = False
-        if known is not None and known == a.digest:
+        if known is not None and known == identidad(a):
             out[rid], op, winner, result, after = b, "remote-wins", "remote", "applied-remote", b.digest
-        elif known is not None and known == b.digest:
+        elif known is not None and known == identidad(b):
             out[rid], op, winner, result, after = a, "local-wins", "local", "kept-local", a.digest
+        elif a.deleted != b.deleted:
+            # los dos cambiaron y uno borró: **editar gana a borrar** (no se pierde la edición)
+            if a.deleted:
+                out[rid], op, winner, result, after = b, "remote-wins", "remote", "applied-remote", b.digest
+            else:
+                # la edición local que se impone al borrado remoto es un **cambio nuevo**: lleva
+                # una versión nueva, así el otro equipo la ve cambiada respecto a su base y no
+                # vuelve a imponer su borrado (sin esto los dos se dan la razón en bucle)
+                out[rid] = make_record(rid, PROJECT_KIND, a.payload, now_ms, device_id, a.origin_device)
+                op, winner, result, after = "local-wins", "local", "kept-local", a.digest
         else:
             out[rid], op, winner, result, after = a, "conflict-kept-both", "none", "kept-both", a.digest
             conflict = True

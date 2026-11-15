@@ -53,6 +53,7 @@ def ensure_device_id(personal) -> str:
 PROJECT_RID = "circuitproj:"
 MAX_PROYECTO_DESCOMPRIMIDO = 16 * 1024 * 1024
 _META_BASE = "circuit_base:"
+_META_PAPELERA = "circuit_papelera:"
 _META_CONFLICTOS = "circuit_conflicts"   # JSON {rid: {nombre, copia, remoto, copias: [...]}}
 _META_COPIA = "circuit_copia:"
 
@@ -143,6 +144,8 @@ class SyncService:
         self.omitidos = []
         if self.circuits is not None:
             listos, self.omitidos = self.circuits.sync_proyectos()
+            existentes = {project_rid(n) for n, _ in listos} | {project_rid(n) for n, _ in self.omitidos}
+            self._tombstones(state, existentes, now_ms)
             for name, texto in listos:
                 rid = project_rid(name)
                 if self._meta(_META_COPIA + rid):
@@ -156,6 +159,27 @@ class SyncService:
                 if self.store is not None:
                     self.store.set_status(project_rid(name), "error", now_ms, motivo[:120])
         return state
+
+    def _tombstones(self, state: dict, existentes: set, now_ms: int) -> None:
+        """Un proyecto **ya sincronizado** que ya no existe aquí se anuncia como borrado.
+
+        Se mira el estado guardado por la sincronización anterior (`sync_state`): lo que tenía
+        un registro vivo y ahora falta (y no está solo «omitido» por tamaño) emite un
+        tombstone. Mientras siga borrado se reutiliza la misma versión (no se infla).
+        """
+        if self.store is None or not hasattr(self.store, "states_of_kind"):
+            return
+        for fila in self.store.states_of_kind(S.PROJECT_KIND):
+            rid = fila["resource_id"]
+            if rid in existentes or rid in state:
+                continue
+            tomb = S.delete_record(rid, S.PROJECT_KIND, int(now_ms), self.device_id)
+            if fila["digest"] == tomb.digest:       # ya era un tombstone: misma versión
+                tomb = S.SyncRecord(rid, S.PROJECT_KIND, {}, int(fila["version_ms"]),
+                                    str(fila["version_device"]), self.device_id,
+                                    int(fila.get("updated_ms", fila["version_ms"])),
+                                    tomb.digest, True)
+            state[rid] = tomb
 
     # -- meta de proyectos (base de la última sincronización y conflictos) ---------------
     def _meta(self, key: str) -> str | None:
@@ -223,9 +247,9 @@ class SyncService:
             if rid not in out_p or rid in rechazados:
                 continue
             if e.operation in ("remote-apply", "remote-wins", "same", "unchanged"):
-                self._set_meta(_META_BASE + rid, out_p[rid].digest)
+                self._set_meta(_META_BASE + rid, S.identidad(out_p[rid]))
             elif e.operation == "local-wins" and rid in remote_p:
-                self._set_meta(_META_BASE + rid, remote_p[rid].digest)
+                self._set_meta(_META_BASE + rid, S.identidad(remote_p[rid]))
             # local-keep (el remoto no lo tiene) y conflict-kept-both: la base no avanza
 
     def _apply_project(self, rid: str, rec, event, remote_rec) -> None:
@@ -234,6 +258,9 @@ class SyncService:
             return
         if self.circuits is None:
             self.rechazados.append((rid, "sin servicio de circuitos"))
+            return
+        if rec.deleted:                       # el remoto manda y es un borrado
+            self._aplica_borrado(rid)
             return
         remote_rec = remote_rec if remote_rec is not None else rec
         try:
@@ -246,7 +273,7 @@ class SyncService:
                 if copia not in previas:
                     previas = previas + [copia]       # un conflicto nuevo no olvida los viejos
                 todos[rid] = {"nombre": name, "copia": copia, "remoto": remote_rec.digest,
-                              "copias": previas}
+                              "remoto_id": S.identidad(remote_rec), "copias": previas}
                 self._set_meta(_META_CONFLICTOS, json.dumps(todos, sort_keys=True))
                 if self.store is not None:
                     self.store.set_status(rid, "conflict", int(time.time() * 1000), "kept-both")
@@ -254,6 +281,54 @@ class SyncService:
                 self.circuits.sync_aplica(name, texto)
         except Exception as exc:  # noqa: BLE001 — un proyecto malo no aborta el resto
             self.rechazados.append((rid, f"{type(exc).__name__}: {str(exc)[:100]}"))
+
+    def _aplica_borrado(self, rid: str) -> None:
+        """Borra aquí el proyecto que el otro equipo borró (y que aquí no cambió desde la base).
+
+        Antes guarda su contenido en la **papelera** (recuperable); si no se puede guardar
+        (p. ej. supera el tope), **no se borra** y se informa: nunca se pierde en silencio.
+        """
+        try:
+            listos, omitidos = self.circuits.sync_proyectos()
+            nombre = next((n for n, _ in listos + omitidos if project_rid(n) == rid), None)
+            if nombre is None:
+                return                        # aquí ya no existe: nada que borrar
+            texto = dict(listos).get(nombre)
+            if texto is None:
+                raise ValueError("no se puede guardar en la papelera (proyecto no exportable)")
+            self._set_meta(_META_PAPELERA + rid, json.dumps(
+                _empaqueta_proyecto(nombre, texto), sort_keys=True))
+            self.circuits.sync_borra(nombre)
+        except Exception as exc:  # noqa: BLE001
+            self.rechazados.append((rid, f"borrado no aplicado: {type(exc).__name__}: {str(exc)[:100]}"))
+
+    def papelera(self) -> list:
+        """Proyectos que la sincronización borró aquí y se pueden recuperar: `[{nombre}]`."""
+        out = []
+        for clave, raw in self._metas_con_prefijo(_META_PAPELERA):
+            try:
+                nombre, _ = _desempaqueta_proyecto(json.loads(raw), clave[len(_META_PAPELERA):])
+                out.append({"nombre": nombre})
+            except (ValueError, TypeError):
+                continue
+        return sorted(out, key=lambda d: d["nombre"])
+
+    def recupera_de_papelera(self, nombre: str) -> str:
+        """Vuelve a crear el proyecto borrado por la sincronización (con su nombre; si ya
+        existe otro con ese nombre, `ValueError`). Lo recuperado se sincroniza como nuevo y,
+        como el otro equipo lo borró, **gana la recuperación** (editar gana a borrar)."""
+        rid = project_rid(nombre)
+        raw = self._meta(_META_PAPELERA + rid)
+        if raw is None:
+            raise SyncError(f"{nombre!r} no está en la papelera")
+        n, texto = _desempaqueta_proyecto(json.loads(raw), rid)
+        self.circuits.importar_proyecto(texto, n)
+        self._set_meta(_META_PAPELERA + rid, "")
+        return n
+
+    def _metas_con_prefijo(self, prefijo: str) -> list:
+        f = getattr(self.store, "metas_con_prefijo", None)
+        return [(k, v) for k, v in f(prefijo) if v] if f else []
 
     def _conflictos(self) -> dict:
         raw = self._meta(_META_CONFLICTOS)
@@ -283,9 +358,27 @@ class SyncService:
         c = todos.get(rid)
         if not c:
             raise SyncError(f"el proyecto {nombre!r} no está en conflicto")
+        remoto_id = c.get("remoto_id") or c["remoto"]
         if eleccion == "remoto":
             self.circuits.sync_reemplaza_con(nombre, c["copia"])
-        self._set_meta(_META_BASE + rid, c["remoto"])
+            # el proyecto local **es** ahora la versión remota: se guarda con su misma versión
+            # (si no, parecería un cambio local nuevo y volvería a chocar con ella)
+            try:
+                digest, resto = remoto_id.split("@", 1)
+                ms, dev = resto.split(":", 1)
+                self.store.put_state(S.SyncRecord(rid, S.PROJECT_KIND, {}, int(ms), dev, dev,
+                                                  int(ms), digest, False))
+            except ValueError:
+                pass                       # una base antigua sin versión: queda como estaba
+        else:
+            # «quedarme con lo mío» es una **decisión nueva**: se publica con una versión nueva
+            # (mismo contenido). Sin ella el otro equipo, que ya había dado por buena su versión
+            # frente a la antigua mía, la volvería a imponer y los dos quedarían distintos.
+            fila = self.store.get_state(rid)
+            if fila is not None:
+                self.store.put_state(S.SyncRecord(rid, S.PROJECT_KIND, {}, now, self.device_id,
+                                                  self.device_id, now, fila["digest"], False))
+        self._set_meta(_META_BASE + rid, remoto_id)
         todos.pop(rid)
         self._set_meta(_META_CONFLICTOS, json.dumps(todos, sort_keys=True))
         self.store.set_status(rid, "pending", now, f"resuelto-{eleccion}")

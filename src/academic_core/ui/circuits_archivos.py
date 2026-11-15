@@ -58,6 +58,8 @@ class ArchivosMenu:
             ("adjuntar", "Adjuntar fichero al proyecto…", self.adjuntar_dialogo, False),
             ("adjuntos", "Adjuntos del proyecto…", self.adjuntos_dialogo, False),
             ("conflictos", "Conflictos de sincronización…", self.conflictos_dialogo, None),
+            ("papelera_sync", "Recuperar proyecto borrado por la sincronización…",
+             self.papelera_dialogo, None),
         )
         # el tercer campo: True = necesita circuito abierto; False = necesita proyecto; None = siempre
         self._requisito = {}
@@ -476,6 +478,33 @@ class ArchivosMenu:
                 information(self.panel, "Conflicto resuelto",
                             "Se aplicará en la próxima sincronización.")
         self._protegido("Conflictos de sincronización", hacer)
+
+    # -- papelera de la sincronización (borrados que llegaron del otro equipo) -------------------------
+    def papelera(self) -> list:
+        return self.panel.app.sync.papelera()
+
+    def recuperar_borrado(self, nombre: str) -> str:
+        n = self.panel.app.sync.recupera_de_papelera(nombre)
+        self.panel.refresh_projects()
+        return n
+
+    def papelera_dialogo(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        def hacer():
+            nombres = [p["nombre"] for p in self.papelera()]
+            if not nombres:
+                information(self.panel, "Papelera de la sincronización",
+                            "No hay proyectos borrados por la sincronización.")
+                return
+            nombre, ok = QInputDialog.getItem(
+                self.panel, "Recuperar proyecto", "El otro equipo borró estos proyectos; "
+                "elige el que quieres recuperar", nombres, 0, False)
+            if ok:
+                self.recuperar_borrado(nombre)
+                information(self.panel, "Proyecto recuperado",
+                            f"«{nombre}» vuelve a estar aquí y se enviará al otro equipo.")
+        self._protegido("Papelera de la sincronización", hacer)
 
 
 __all__ = ["ArchivosMenu"]

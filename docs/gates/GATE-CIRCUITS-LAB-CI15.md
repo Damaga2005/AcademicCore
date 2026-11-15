@@ -1,12 +1,14 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de la primera versión de este gate cerrados (§5.1); no se declara «completa» ni «certificada»: falta la CI de GitHub, hay cinco filas «parcial» y nueve «previo» sin reauditar (ver §5 y la matriz).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y quedan tres filas «parcial» (ver §5 y la matriz).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (61 filas: hecho 45, parcial 5, no hecho 0, previo 9, n/a 2).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 59, parcial 3, no hecho 0, previo 0, n/a 2).
 
-Esta versión del gate recoge **dos pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
-verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (esta) los cierra en el alcance que dice cada fila.
+Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
+verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;
+la tercera (esta) cierra lo que la segunda dejó declarado como hueco: propagación de borrados, concurrencia entre procesos, conversión Y/Z/H/G de Touchstone, pasos y resultados del informe
+y su imagen en Markdown/LaTeX, es_ES, la migración con copia previa y la **reauditoría de las nueve filas «previo»**.
 
 ## 1. Qué había y qué se ha hecho
 
@@ -33,6 +35,12 @@ Hecho en esta fase (ficheros nuevos salvo indicación):
 | Etiqueta de laboratorio `circuits` en el proyecto y **adjuntos** (cuadernos, ejercicios resueltos, informes, bancos de medida) que viajan en `circuits-project/1` (migración 031) | `infrastructure/migrations/031_circuit_project_lab.sql`, `domain/circuits/circuits/proyecto_items.py`, `proyecto_bundle.py` |
 | **Abrir un proyecto verifica** sus huellas (resultados reejecutados y adjuntos) y lo muestra; «Método» del informe tomado de la traza real; menú: adjuntar, adjuntos, conflictos | `application/circuits_persistence.py`, `application/circuits.py`, `ui/circuits.py`, `ui/circuits_archivos.py` |
 | Auditoría de los importadores previos (SPICE, `.lib`, KiCad, LTspice, Falstad), tope de tamaño antes de leer y fin de línea en las exportaciones previas | `application/circuits_archivos.py` (`lee_fichero_acotado`), `ui/*` |
+| **3.ª pasada.** **Borrados de proyectos que se propagan** (tombstone, «editar gana a borrar», base con identidad de versión), papelera recuperable y su menú | `domain/sync.py`, `application/sync.py`, `infrastructure/circuits.py` (`delete_project_cascade`), `infrastructure/sync_store.py`, `ui/circuits_archivos.py` |
+| Lectura **coherente** al exportar un proyecto (una transacción de lectura) y `save_version` atómico (concurrencia entre procesos) | `infrastructure/circuits.py`, `application/circuits_archivos.py` |
+| Touchstone: `a_parametros_s` (Y/Z de N puertas, H/G de 2 → S con `R` por puerta) y `cambia_normalizacion` (v1.x normalizado, v2 real); `RedTouchstone.normalizada` | `domain/circuits/circuits/touchstone.py` |
+| Informe: **pasos** y **resultados** de la resolución DC real, esquema en **Markdown** (`data:`) y **LaTeX** (`\includegraphics` + PNG junto al `.tex`), símbolos Unicode declarados para `pdflatex` | `application/circuits.py`, `domain/circuits/circuits/salidas.py`, `ui/circuits.py` |
+| CSV: campos con `\r` entrecomillados y protección contra fórmulas de hoja de cálculo (`celda_segura`, reversible) | `domain/circuits/circuits/sim_csv.py`, `salidas.py`, `ui/plot.py` |
+| Exportar el esquema a SVG/PNG en memoria y escritura atómica | `ui/schematic.py` |
 
 **Defectos previos corregidos al probar** (los cinco con prueba de regresión):
 
@@ -58,13 +66,28 @@ Hecho en esta fase (ficheros nuevos salvo indicación):
     del laboratorio virtual. Corregido por **inversión de dependencia**: el lector del banco de medida lo inyecta la aplicación (`VALIDADORES_ADJUNTOS`) y **sin él el dominio rehúsa un banco** (falla cerrado; prueba y 4 mutaciones matadas).
 13. Mientras se probaba la sincronización: tras un conflicto de proyectos, el estado de **todos** los recursos pasaba a «conflict» (comportamiento previo del módulo de nube); ahora, si los únicos conflictos son de proyectos, solo se marca el del proyecto.
 
+**Defectos hallados en la 3.ª pasada** (cada uno con regresión; los de «previo» son del código anterior a esta fase):
+
+14. Touchstone: un Z/Y/H/G de una **v2** (valores reales) se reescribía como **v1** (que los lee normalizados por `R`) sin convertir: el significado cambiaba por un factor `R`, igual que la `Rn` del ruido. Ahora `RedTouchstone.normalizada` y conversión al escribir; la huella no depende de la versión de origen.
+15. **Previo — CSV de la lista de materiales**: un `\r` suelto no se entrecomillaba (partía la fila para cualquier lector RFC 4180) y los campos que empiezan por `= @ + -` se evaluarían como fórmula en una hoja de cálculo.
+    Lo mismo en el CSV de la traza y en el de las gráficas (nombres de nudo y de curva libres).
+16. **Previo — LaTeX**: un informe con «✔» (el sello del segundo camino), «Ω», «≈» o letras griegas **no compilaba** con `pdflatex` (comprobado con TeX Live). Se declaran 28 símbolos en el preámbulo.
+17. **Previo — exportar el esquema a SVG** a una carpeta inexistente «salía bien» sin crear nada y la interfaz decía «Guardado en…». Ahora se genera en memoria y se escribe atómico (sin enlaces simbólicos, sin pisar a medias).
+18. **Previo — versionado**: `snapshot_circuit` leía las notas del modelo (siempre vacías): **restaurar una versión borraba las notas actuales**, y comparar versiones no veía las notas. Las versiones **ya guardadas** tienen las notas vacías y no se pueden reconstruir:
+    para ellas la comparación no avisa de cambios de notas y restaurarlas **conserva** las notas actuales (así lo exige la prueba previa `test_versiones_y_calculos_previos`, que encontró la suite completa).
+19. **Previo — concurrencia entre procesos**: `exportar_proyecto` hacía varias consultas sueltas y veía una **mezcla** (hasta un proyecto sin circuitos) si otro proceso reemplazaba el proyecto entre medias, y la sincronización lo habría publicado; `save_version` leía `MAX+1` y escribía sin bloqueo (dos procesos calculaban el mismo número y uno fallaba).
+    Cada uno se reproduce con procesos reales (`spawn`) y falla sin el arreglo (3 de 3 ejecuciones el de la lectura; 1 de 1 el de las versiones).
+20. Sincronización, al fuzzear los borrados: (a) el hash del contenido no distingue «sin cambios» de «borrado y recuperado idéntico»: los dos equipos se daban la razón en bucle y no convergían → la base común guarda **digest + versión** (`identidad`);
+    (b) elegir «quedarme con lo mío» en un conflicto no se publicaba como cambio y el otro equipo volvía a imponer lo suyo → versión nueva; (c) una edición que se impone a un borrado remoto → versión nueva; (d) resolver «remoto» con el proyecto local ya borrado fallaba.
+    Se descartó fijar la base al subir (evitaría falsos conflictos, pero un equipo adoptaría en silencio la versión del otro y perdería la suya).
+
 La 1.ª pasada de la suite completa dio además **3 fallos que eran consecuencia directa de este cambio** (ver §6) y están corregidos: una anotación de tipo que
 el módulo no veía (`test_architecture`), el contador de migraciones (29 → 30) y el documento generado `CIRCUITS_MATRIX.md` (regenerado: solo cambian los enlaces a pruebas).
 
 ## 2. Evidencia
 
-- **601 pruebas nuevas** (599 en 11 ficheros `tests/test_circuits_ci15_*.py` + 2 en `test_circuits_ci13_importa.py`): Touchstone 248, sincronización 82, archivos 62,
-  adjuntos 48, informe/UI 42, persistencia 34, `.raw` 28 (1 `external`), importadores previos 27, robustez 14, migración y copia de seguridad 12, cierre brusco 2.
+- **1 331 pruebas nuevas en la fase** (1 329 en 17 ficheros `tests/test_circuits_ci15_*.py` + 2 en `test_circuits_ci13_importa.py`; 601 en las dos primeras pasadas y 730 en la tercera): Touchstone 248 + Y/Z/H/G 349 (27 saltadas por diseño) + ejemplos de la especificación 93 (9 saltadas),
+  sincronización 82 + borrados 63, importadores previos 27, reauditorías de «previo» 157 + 52, archivos 62, informe/UI 55, adjuntos 48, persistencia 34, `.raw` 28 (1 `external`), robustez 14, migración y copia de seguridad 12, concurrencia entre procesos 3, cierre brusco 2.
 - **Oráculos independientes**
   - Touchstone: **scikit-rf 2.2.0** lee lo que escribo (1–5 puertas × RI/MA/DB × Hz/MHz/GHz) y yo leo lo que escribe scikit-rf; el lector de
     `.s2p` de Señales (otro código) coincide; los S de un circuito pi RC coinciden con la cascada ABCD escrita en NumPy; ida y vuelta RI exacta.
@@ -80,6 +103,13 @@ el módulo no veía (`test_architecture`), el contador de migraciones (29 → 30
     con `exportar_proyecto` comparado byte a byte; una **simulación sembrada** (5 semillas × 60 pasos de editar y sincronizar en orden aleatorio) comparada con un **modelo independiente**
     que trabaja con el valor de R2 leído por SQL (no con digests) y comprueba que una sincronización solo deja de tener una versión si era la base; por la nube en memoria
     (`CloudSyncService` + `MemoryCloudTransport`) con estado por recurso.
+- **3.ª pasada, oráculos nuevos**: Touchstone Y/Z/H/G contra `skrf.network.z2s/y2s/h2s/g2s` (error ≤ 3.5e-16 con hasta 5 puertas y `R` distinta por puerta), los ejemplos 5–14, 17 y 18 de la **especificación Touchstone 2.0**
+  (el 17 es el 19 con la línea que le falta; el 9 y el 10 son la misma red normalizada y real) y los 19 ficheros medidos pasados a Z/Y/H/G por `skrf` y vueltos a S; importador SPICE contra **ngspice 42** con el texto original;
+  `.out` de ngspice (AC contra `1/(1+jωRC)`, barrido DC contra el divisor); Pillow y `xml.etree` para PNG/SVG; `pypdf`; `pdflatex` (TeX Live) para el LaTeX; el módulo `csv` de la biblioteca estándar;
+  un modelo en Python puro del versionado con tope; un diff de firmas de pieza para la comparación; procesos reales (`multiprocessing`, `spawn`) para la concurrencia; un subproceso con `LC_ALL=es_ES.UTF-8` contra `C.UTF-8`
+  (15 salidas idénticas; la prueba **falla** si se cambia el formateador de Touchstone por uno sensible a la configuración regional); y para los borrados una tabla de verdad enumerada y 90 semillas × 40 pasos de dos equipos.
+- **3.ª pasada, mutación**: **11 de la protección del CSV (11 matadas**: disparadores, `+`/`-` y números, inversa, `\\r`, `celda_segura` en la lista de materiales y en las gráficas; de la primera tanda dos no eran válidas —una daba error de sintaxis y otra no casaba— y se rehicieron) y **19 de la conversión Touchstone (19 matadas)**: factores de cada parámetro, signo de `H→Z`, orden de `G`, `√(Z0i·Z0j)`, versión al escribir, bandera al leer, umbral de singularidad…
+  La lectura coherente: quitando la transacción de lectura la prueba de procesos falla 3 de 3 veces; sin `BEGIN IMMEDIATE` la de versiones falla. Los guiones están en el scratchpad (no versionados).
 - **Contraejemplos**: 400 mutaciones sembradas por importador (circuits/1, proyecto, Touchstone v1/v2 de 1–3 puertas, cinco `.raw`) donde
   solo se aceptan `EntradaInvalida`/`ValueError`; cada carácter alterado de un proyecto se detecta por la huella; ficheros firmados pero
   incoherentes (21 casos); límites (tamaño, cantidad, profundidad, exponentes, nombres); escritura que falla a mitad (original intacto, sin temporales);
@@ -97,24 +127,26 @@ el módulo no veía (`test_architecture`), el contador de migraciones (29 → 30
   **matada**). Tras añadir pruebas, 16 de las 17 vivas **matadas** (varias vivas lo eran porque sus pruebas no estaban en el conjunto lanzado) y **1 viva equivalente**: la
   guarda «el proyecto ya existe» de `importar_proyecto` está duplicada por la del repositorio (mismo mensaje y mismo efecto; quitar una sola no cambia lo observable).
   Total: 103 matadas, 1 viva equivalente. Las mutaciones no cubren la interfaz más allá de las 6 de `ui/`.
-- `ruff --select F` limpio en los ficheros nuevos (el repositorio no tiene configuración de ruff ni mypy).
+- `ruff --select F` limpio en los ficheros nuevos y tocados (el repositorio no tiene configuración de ruff ni mypy).
 
 ## 3. Contenido de §18 contra el spec (resumen; el detalle está en la matriz)
 
 Hecho y probado: `circuits/1` (exportar/importar con jerarquía de bloques, posiciones y notas), proyecto completo como fichero con huella (con adjuntos), etiqueta de laboratorio,
 Touchstone (incluidos ficheros medidos reales), `.raw`, ejercicios B.2 en los dos sentidos, duplicar/renombrar/mover/borrar recuperable, instantáneas automáticas, resultados con digest
 y verificación **al abrir el proyecto**, informe con convenciones/método/sellos/esquema, migraciones 030 y 031 aditivas, copia de seguridad y restauración con resultados reproducibles,
-**sincronización de proyectos con conflicto explícito** y su resolución a mano.
+**sincronización de proyectos con conflicto explícito**, su resolución a mano, **la propagación de los borrados con papelera** y la lectura coherente entre procesos; Touchstone Y/Z/H/G con normalización
+por versión y conversión a S; informe con pasos y resultados reales y el esquema también en Markdown y LaTeX (compilado con `pdflatex`).
 
 ## 4. Lo que no se ha probado y los límites de lo probado
 
-- **Touchstone**: ficheros de instrumento reales solo los **19 de scikit-rf** (no de otras marcas ni con datos de ruido); `Y/Z/H/G` se conservan **sin convertir ni
-  normalizar** (la convención de v1.0 y v1.1 no se ha contrastado); datos de ruido sin interpretar; referencias complejas no existen; v2 solo
-  «Full/Lower/Upper» y sin `[Mixed-Mode Order]`.
+- **Touchstone**: ficheros de instrumento reales solo los **19 de scikit-rf** (no de otras marcas; con ruido solo los 2 ejemplos de la especificación); Y/Z/H/G se leen, se convierten a S (`a_parametros_s`) y se reescriben
+  en las dos versiones, pero **solo contra `skrf`, los ejemplos de la especificación y datos generados**, no contra ficheros Y/Z/H/G de un instrumento; H y G solo de 2 puertas; `R` real por puerta (no complejas);
+  v2 solo «Full/Lower/Upper» y **sin** `[Mixed-Mode Order]` (se rehúsa); los ejemplos 19 y 20 de la propia especificación (v2, 2 puertas, sin `[Two-Port Data Order]`) se rehúsan **a propósito**.
+  7 de los 19 ficheros medidos no se pueden expresar en Y/Z/H/G (referencias ideales: matrices singulares) y se saltan.
 - **`.raw`**: solo ngspice 42 y un RC (OP, AC, TRAN); no hay ruido, DC sweep ni ngspice 47; LTspice se **rechaza** (UTF-16, `float32`).
-- **Migración de formato**: solo existe el `schema` 1 de cada formato; el camino «menor → migrar con copia previa» está probado con **registros sintéticos**,
-  no con un fichero antiguo real, y la interfaz no guarda esa copia previa.
-- **Configuración regional**: el entorno solo tiene `C`/`C.utf8`; se comprueba que no sale coma decimal, no que bajo `es_ES` salga igual.
+- **Migración de formato**: solo existe el `schema` 1 de cada formato; el camino «menor → migrar» se prueba con un **`schema` 2 sintético** y comprueba que el fichero de origen queda igual (bytes y fecha). La aplicación
+  no guarda ficheros `circuits/1` en el sitio, así que no hay copia que hacer; si algún día lo hace, hará falta.
+- **Configuración regional**: se prueba `es_ES.UTF-8` (instalada con `locale-gen` para las pruebas; la prueba se **salta** si no existe) y Qt con `QLocale("es_ES")`; no otras (`de_DE`, `fr_FR`, `ar`…).
 - **Base real**: la «base real previa» es el volcado del código antiguo con datos de prueba, no la base de una persona; no se ha probado una base con datos de
   la versión 029 de otro equipo.
 - **Interfaz**: Qt sin pantalla (no se ve el aspecto ni el foco); los diálogos de archivo se prueban con la ruta ya elegida; la accesibilidad del menú se limita
@@ -122,41 +154,44 @@ y verificación **al abrir el proyecto**, informe con convenciones/método/sello
 - **Autoguardado y cierre inesperado**: cada edición ya se escribía en la base al momento; lo nuevo es el historial automático. Se probó la muerte del **proceso**
   (`os._exit` a mitad de transacción y SIGKILL en pleno bucle de escritura), no un corte de energía ni un fallo del disco.
 - **Rendimiento**: no se ha medido nada de esta fase (exportar/importar proyectos grandes, `.raw` de millones de puntos): solo hay topes que rechazan lo enorme.
-- **Sincronización**: dos equipos simulados en un mismo proceso con `MemoryCloudTransport` y tiempos inyectados; **no** se ha probado el transporte de OneDrive, la concurrencia entre procesos ni relojes
-  reales. Los **borrados no se propagan** (sin tumbas: un borrado local nunca borra el proyecto del otro equipo). El motor F13 limita cada recurso a 256 KiB: el proyecto va comprimido (zlib+base64) y uno
-  que aun así no cabe se **omite con motivo y estado `error`**, no en silencio. Sin base común conocida un conflicto puede ser **falso** (conservador: nunca pierde una versión). Un equipo con la versión
-  anterior del programa rechaza todo el snapshot por «tipo de recurso desconocido» (falla cerrado). Las copias de conflicto no viajan y no se borran solas. No hay una pantalla general de sincronización en la
-  aplicación: solo el menú «Conflictos de sincronización…» del laboratorio.
+- **Concurrencia entre procesos**: SQLite en un **disco local** con procesos reales (4×25 escrituras, 4×25 versiones, 2 escritores y 2 lectores sobre un proyecto); no un sistema de ficheros en red ni OneDrive, ni más de 4 procesos, ni la caída de un proceso a mitad
+  (cada escritura es una transacción; la muerte del proceso se probó aparte).
+- **Sincronización**: dos equipos simulados en un mismo proceso con `MemoryCloudTransport` y tiempos inyectados; **no** se ha probado el transporte de OneDrive ni relojes reales. **Los borrados sí se propagan, con condiciones**: solo si el equipo que borra
+  ya había sincronizado el proyecto (si no, el proyecto resucita: falla cerrado) y, al aplicarlos, el contenido va a una **papelera** de una versión por proyecto (si no se puede guardar, no se borra); si los dos cambiaron y uno borró, **gana la edición**. El motor F13
+  limita cada recurso a 256 KiB: el proyecto va comprimido (zlib+base64) y uno que aun así no cabe se **omite con motivo y estado `error`**, no en silencio. Sin base común conocida un conflicto puede ser **falso** (decisión de diseño: nunca pierde una versión; ver §1, defecto 20).
+  Un equipo con la versión anterior del programa rechaza todo el snapshot por «tipo de recurso desconocido» (falla cerrado). Las copias de conflicto no viajan y no se borran solas. No hay una pantalla general de sincronización en la
+  aplicación: solo los menús «Conflictos de sincronización…» y «Recuperar proyecto borrado por la sincronización…» del laboratorio. La simulación sembrada (90 + 12 semillas) no es una prueba de que no exista ninguna secuencia que no converja.
 - **Abrir verifica**: reejecuta de forma síncrona cada resultado guardado al **cambiar** de proyecto; el tiempo con muchos resultados no se ha medido.
 - **Adjuntos**: son **copias** (editar el original no actualiza la copia); el sha prueba que no han cambiado, no que sean los originales; la interfaz los adjunta desde fichero (los de la base, por la API).
-- **Importadores previos**: de SPICE, `.lib`, KiCad, LTspice y Falstad se ha auditado la **robustez** ante ficheros dañados (400 variantes sembradas y borrado sistemático), no la corrección de lo importado
-  (la de cada importador es la de sus olas). SPICE `.out`, CSV, versionado y comparación, nombres de tabla: **previo, no reauditado**.
-- La CI de GitHub; Windows y macOS.
+- **Informe**: «pasos» y «resultados» salen de la resolución DC exacta del circuito (lineal, sin reactivos), no del análisis que el usuario tenga abierto; en LaTeX el PNG del esquema es un **fichero aparte** junto al `.tex`
+  (la compilación se comprobó con `pdflatex` de TeX Live instalado para la prueba; la prueba se salta si no existe); no se ha abierto el DOCX en Word.
+- **Importadores previos**: SPICE: **robustez** (400 variantes sembradas y borrado sistemático) y **corrección** en 4 netlists lineales en DC contra ngspice 42 (semiconductores, `.subckt`, `.param` y `.model` no se contrastaron aquí);
+  `.lib`, KiCad, LTspice y Falstad: **solo robustez** (la corrección de lo importado es la de sus olas). La exportación «por paso» de esquemas (SVG/PDF/GIF/MP4) **no** se ha reauditado.
+- **CSV**: la protección contra fórmulas sigue la regla de OWASP (el primer carácter); no se ha abierto en Excel ni en LibreOffice.
+- La CI de GitHub; Windows y macOS: el fin de línea se prueba con una **simulación** de la traducción de Windows (`os.linesep` + `_pyio`; 11 ficheros sin `\r`, y falla si se quita el `newline`), no ejecutando en Windows; rutas con letra de unidad, permisos y bloqueos de fichero de Windows no se han probado.
 
 ## 5. Lo que sigue abierto (CI-15 **no** se declara cerrada)
 
-### 5.1 Cerrado en la 2.ª pasada (era el §5 de la primera versión)
+### 5.1 Cerrado en las pasadas 2.ª y 3.ª
 
-| Hueco de la 1.ª versión | Estado ahora |
+| Hueco | Estado ahora |
 |---|---|
-| Sincronización de proyectos (§18.5) | **hecho en su alcance** (matriz 5.2, 5.3, 5.6, 5.7): recurso `circuit_project`, conflicto explícito, base común, copia de conflicto, resolución; con los límites de §4 |
-| Etiqueta de laboratorio `circuits` | **hecho** (matriz 1.2; migración 031) |
-| Cuadernos, ejercicios, informes y bancos de medida dentro del proyecto | **hecho como adjuntos** (matriz 1.6, 1.7, 1.9, 1.10, 1.19): copias validadas e íntegras que viajan en el proyecto |
-| Verificación automática al abrir | **hecho** (matriz 1.18) |
-| `engcalc/6.0` | **hecho en su sentido real** (matriz 3.4): es la etiqueta de motor de cada cálculo (hoy `engcalc/6.2`), se lee y viaja intacta; no había ningún fichero con ese nombre |
-| «Método» en el informe de la interfaz | **hecho** (matriz 2.14, parcial: pasos y resultados siguen sin rellenarse) |
-| Importadores previos sin auditar | **auditada su robustez**; corregidos 3 defectos y el tope de tamaño (matriz 2.2, 2.10, 6.1) |
+| Sincronización de proyectos (§18.5) | **hecho** (matriz 5.2, 5.3, 5.6–5.10): recurso `circuit_project`, conflicto explícito, base común con identidad de versión, copia de conflicto, resolución, **borrados y papelera**, concurrencia entre procesos; con los límites de §4 |
+| Etiqueta de laboratorio `circuits`; adjuntos; verificación al abrir; `engcalc/6.0` | **hecho** (matriz 1.2, 1.6–1.10, 1.18, 1.19, 3.4) |
+| «Método», **pasos** y **resultados** del informe; esquema en Markdown y LaTeX | **hecho** (matriz 2.13, 2.14) |
+| Touchstone Y/Z/H/G sin convertir ni normalizar | **hecho** (matriz 2.5), contra `skrf` y la especificación |
+| Configuración regional `es_ES` sin probar | **hecho** (matriz 3.6), solo `es_ES` |
+| Migración con copia previa | **hecho en su sentido** (matriz 3.3): el origen no se toca; sin `schema` 2 real |
+| Nueve filas «previo» sin reauditar | **reauditadas ocho** (matriz 1.1, 1.11, 1.15, 2.3, 2.6, 2.8, 4.1, 4.3) con cuatro defectos previos hallados y corregidos (14–19 de §1); la novena, **2.7 (PNG/SVG de esquemas), queda «parcial»**: el esquema entero sí, la exportación «por paso» no |
+| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
 
 ### 5.2 Sigue abierto
 
-1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar; configuración regional `es_ES` sin probar (solo hay `C`).
-2. **Migración de formato con copia previa** (matriz 3.3): solo existe el `schema` 1; el camino «menor → migrar» está probado con registros sintéticos. Como importar **no modifica** el fichero de origen, el original
-   hace de copia; no se ha probado con un fichero antiguo real porque no existe.
-3. **Informe** (matriz 2.13, 2.14): el esquema como imagen no va en Markdown ni en LaTeX (allí va la netlist); la interfaz no rellena «pasos» ni «resultados».
-4. **Previo, no reauditado** (9 filas): SPICE `.out`, CSV, versionado ligero y comparación, PNG/SVG de esquemas (incluida la exportación «por paso») y de gráficas (incluido el PDF), nombres de tabla distintos de los del spec.
-5. **Sincronización**: borrados sin propagar; OneDrive y concurrencia entre procesos sin probar; falsos conflictos posibles sin base común (ver §4).
-6. **Touchstone**: sin ficheros de otras marcas ni de ruido; Y/Z/H/G sin convertir. **`.raw`**: solo ngspice 42.
-7. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta, no se renombra.
+1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
+2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
+3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
+4. **Filas «parcial»** (3): SPICE (corrección solo en 4 netlists lineales en DC), exportación «por paso» de esquemas sin reauditar, y LTspice/KiCad/Falstad (solo robustez).
+5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
 ## 6. Comandos y resultados (local, no CI)
 
@@ -164,24 +199,29 @@ y verificación **al abrir el proyecto**, informe con convenciones/método/sello
 PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -o addopts="" tests -m "not slow and not perf and not external" -q -n 4
 ```
 
-- **1.ª pasada** (con el código de la fase, antes de corregir lo que rompió): **3 fallos**, 21 610 pasan, 83 saltadas, 1 xfail (59 min 42 s). Los tres eran consecuencia directa de esta fase y están corregidos:
-  `test_architecture::test_toda_anotacion_nombra_algo_que_el_modulo_ve` (una anotación `"T.RedTouchstone"` que el módulo no veía), `test_migration::test_real_migration_files_split_cleanly`
-  (esperaba 29 migraciones) y `test_circuits_matriz_trazable::test_el_documento_generado_esta_al_dia` (`CIRCUITS_MATRIX.md` regenerado con `tests/circuits_matriz_logica.py --write`: solo cambian enlaces a pruebas).
-- **2.ª pasada de la 1.ª versión del gate** (commit `7fa0316`): 0 fallos, 21 620 pasan, 83 saltadas, 1 xfail (1 h 01 min).
-- **3.ª pasada** (código de la 2.ª pasada de trabajo, antes de corregir el fallo de arquitectura): **1 fallo**, 21 862 pasan, 83 saltadas, 1 xfail (1 h 15 min): `test_f8n_lab_valid::test_n110_dependency_direction`, causado por
-  `proyecto_items.py` importando el cargador del laboratorio virtual; corregido por inversión de dependencia (ver §1, defecto 12).
-- **4.ª pasada (estado final de código, pruebas y documentación)**: **0 fallos, 21 864 pasan, 83 saltadas, 1 xfail** (1 h 14 min 41 s). Las 83 saltadas son las de siempre (dependencias o plataforma; no se ha comprobado una a una cuáles son de Circuitos).
+Historial de pasadas de la suite completa (las tres primeras, de las pasadas 1.ª y 2.ª del trabajo; luego la 3.ª):
+
+- Pasadas 1.ª–4.ª (código de las dos primeras entregas, commits `7fa0316` y `cd36237`): 3 fallos propios corregidos → 0 fallos → 1 fallo de arquitectura (`test_n110_dependency_direction`, `proyecto_items.py` importaba el laboratorio virtual; corregido por inversión de dependencia) →
+  **0 fallos, 21 864 pasan, 83 saltadas, 1 xfail** (1 h 14 min).
+- **3.ª entrega, 1.ª pasada** (código casi final): **3 fallos, 22 547 pasan, 117 saltadas, 1 xfail** (1 h 06 min). Dos eran pruebas **previas** `test_circuits_ci4_cierre_ui::test_el_latex_compila[iec|ansi]` que antes **se saltaban** (no había `pdflatex`) y ahora, con `pdflatex`
+  instalado pero sin `circuitikz`, fallaban: no era un defecto del código; instalado `texlive-pictures`/`texlive-latex-extra` **pasan** (2 passed). El tercero, `test_circuits_ci_r_proyecto_previo::test_versiones_y_calculos_previos`, **sí** era consecuencia de la corrección del versionado
+  (las versiones antiguas tienen las notas vacías: ver §1, defecto 18) y se resolvió con la regla para versiones sin notas guardadas.
+- **3.ª entrega, 2.ª pasada = estado final de código, pruebas y documentación**: **0 fallos, 22 553 pasan, 117 saltadas, 1 xfail**, en 1 h 07 min 35 s. Las 117 saltadas son dependencias o plataforma; no se ha comprobado una a una cuáles son de Circuitos, salvo las de esta fase (abajo).
   Después de esa pasada solo se anotó este resultado en el gate (texto).
-- **Excluidas del comando**: `slow`, `perf` y `external`. La única prueba `external` de esta fase (`test_los_ficheros_guardados_son_los_que_escribe_ngspice_hoy`, regenera los `.raw` con ngspice 42 y los compara) se ejecutó **aparte y pasó** (1 passed, de nuevo tras la 4.ª pasada). No se ejecutaron
-  `slow`, `perf` ni el resto de `external` (LibreOffice, Word, ngspice de otras fases).
-- **Fase**: `tests/test_circuits_ci15_*.py` + `test_circuits_ci13_importa.py`: **601 pruebas nuevas** (600 en el comando + 1 `external`); ejecutadas aparte tras la 4.ª pasada: 612 pasan (incluyen las 12 previas de `test_circuits_ci13_importa.py`).
-- `ruff check --select F` sobre los ficheros nuevos y sus pruebas: «All checks passed!» (en los ficheros previos tocados quedan 5 avisos que **ya estaban**: imports sin usar en `spice.py` y variables sin usar en `plot.py`; no se han tocado).
+- **Fase** (`tests/test_circuits_ci15_*.py` + `test_circuits_ci13_importa.py`): 1 343 recogidas (1 331 nuevas): **1 307 pasan y 36 se saltan** por diseño (las 27 de Touchstone Y/Z/H/G y las 9 de los ejemplos de la especificación que no son representables o no tienen sentido en ese
+  formato; ver los `skip` de cada una), 8 de ellas `external` (ngspice 42 y `.raw`): ejecutadas **aparte y pasan** (`-m external`: 8 passed).
+- **Excluidas del comando**: `slow`, `perf` y `external`. No se ejecutaron `slow`, `perf` ni el resto de `external` (LibreOffice, Word, ngspice de otras fases).
+- **Entorno de esta pasada** (instalado solo para las pruebas): scikit-rf 2.2.0, Pillow 12, ngspice 42, TeX Live 2023 (`texlive-latex-base/recommended/extra/pictures`, `fonts-recommended`), configuración regional `es_ES.UTF-8`. Sin alguno, las pruebas que lo usan **se saltan** (no fallan) y la evidencia correspondiente no existe.
+- `ruff check --select F` sobre los ficheros nuevos y los tocados de Circuitos: «All checks passed!»; los cinco avisos previos de `spice.py` y `plot.py` están corregidos (imports y variables sin usar, comprobado que nada los reexporta). El repositorio tiene otros 240 avisos de `ruff` de otros módulos que no se han tocado.
 
 ## 7. Cómo reproducirlo
 
 ```text
 pip install -r requirements-dev.txt scikit-rf          # scikit-rf solo para las pruebas de Touchstone (sin él se saltan; el gate las cuenta)
-apt-get install ngspice                                 # solo para la prueba `external` de los `.raw`
+apt-get install ngspice                                 # prueba `external` de los `.raw` y las de `.out`/SPICE contra ngspice
+apt-get install texlive-latex-base texlive-latex-recommended texlive-fonts-recommended   # compilar el informe LaTeX (sin él, 2 pruebas se saltan)
+sed -i 's/^# es_ES.UTF-8 UTF-8/es_ES.UTF-8 UTF-8/' /etc/locale.gen && locale-gen es_ES.UTF-8   # prueba de configuración regional (sin ella se salta)
+pip install pillow                                       # decodificar el PNG del esquema (opcional: sin él esa prueba se salta)
 PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -o addopts="" tests/test_circuits_ci15_*.py tests/test_circuits_ci13_importa.py -q -n 4
 ```
 

@@ -159,11 +159,8 @@ def test_el_titulo_hostil_no_rompe_el_atributo_alt(svc):
     assert 'onerror="alert' not in html and "&quot;" in html
 
 
-def test_md_y_latex_ignoran_la_imagen_y_un_no_png_se_rechaza(svc):
-    assert svc.informe_practica("P", "div", "md", esquema_png=_png()) == \
-        svc.informe_practica("P", "div", "md")
-    assert svc.informe_practica("P", "div", "latex", esquema_png=_png()) == \
-        svc.informe_practica("P", "div", "latex")
+def test_un_no_png_se_rechaza_en_html_y_docx(svc):
+    # (en Markdown y LaTeX la imagen se incrusta/referencia desde la 3.ª pasada)
     for malo in (b"GIF89a....", b"<svg/>", b"", b"\x89PNG"):
         if malo:
             with pytest.raises(EntradaInvalida, match="PNG"):
@@ -641,3 +638,168 @@ def test_el_dialogo_de_conflictos_sin_conflictos_lo_dice(qtbot, core, svc, monke
     monkeypatch.setattr(CA, "information", lambda p, t, m: mensajes.append((t, m)))
     panel.archivos.conflictos_dialogo()
     assert mensajes == [("Conflictos de sincronización", "No hay proyectos en conflicto.")]
+
+
+# -- CI-15 3.ª pasada: pasos y resultados reales, esquema en Markdown y LaTeX -------------
+def test_resolucion_para_informe_coincide_con_el_calculo_a_mano(svc):
+    pasos, res = svc.resolucion_para_informe("P", "div")
+    r = dict(res)
+    assert r["V(in)"] == "12 V" and r["V(out)"] == "6 V"       # divisor 12 V, 4.7k/4.7k, a mano
+    assert any(k.startswith("I(R1)") for k in r)
+    i = r["I(R1)"].replace("A", "").strip()
+    from fractions import Fraction
+    assert abs(Fraction(i.split("≈")[0])) == Fraction(12, 9400)  # 12 V / 9,4 kΩ
+    assert pasos and all(p.startswith("[") for p in pasos)
+
+
+def test_resolucion_para_informe_vacia_si_no_resuelve_y_rehusa_lo_inexistente(svc):
+    c = Circuit("roto")
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}, {}, {"x": 0, "y": 0}))
+    svc.save_circuit("P", c)
+    assert svc.resolucion_para_informe("P", "roto") == ([], [])
+    with pytest.raises(ValueError):
+        svc.resolucion_para_informe("P", "no-existe")
+
+
+def test_el_informe_con_pasos_y_resultados_los_lleva_y_sin_ellos_no(svc):
+    pasos, res = svc.resolucion_para_informe("P", "div")
+    for f in ("md", "html", "latex"):
+        con = svc.informe_practica("P", "div", f, pasos=pasos, resultados=res)
+        assert "Pasos de transformación" in con and "Resultados" in con
+        assert "V(out)" in con
+        sin = svc.informe_practica("P", "div", f)
+        assert "Pasos de transformación" not in sin and "V(out)" not in sin
+    from docx import Document
+    d = svc.informe_practica_docx("P", "div", pasos=pasos, resultados=res)
+    texto = "\n".join(p.text for p in Document(io.BytesIO(d)).paragraphs)
+    celdas = "".join(c.text for t in Document(io.BytesIO(d)).tables for r in t.rows for c in r.cells)
+    assert "Pasos de transformación" in texto and "V(out)" in celdas
+
+
+def test_markdown_incrusta_el_png_exacto_tras_el_titulo(svc):
+    png = _png()
+    md = svc.informe_practica("P", "div", "md", esquema_png=png)
+    m = re.search(r"!\[([^\]]*)\]\(data:image/png;base64,([A-Za-z0-9+/=]+)\)", md)
+    assert m and base64.b64decode(m.group(2)) == png
+    assert md.index("# div") < md.index("![") < md.index("Componentes")
+    assert "![" not in svc.informe_practica("P", "div", "md")
+
+
+def test_markdown_el_titulo_con_corchetes_no_rompe_la_imagen(svc):
+    png = _png()
+    svc.save_circuit("P", _div(nombre="a[1]]b"))
+    md = svc.informe_practica("P", "a[1]]b", "md", esquema_png=png)
+    m = re.search(r"!\[([^\n]*?)\]\(data:image/png;base64,", md)
+    assert m and "[" not in m.group(1) and "]" not in m.group(1)
+
+
+def test_latex_referencia_el_png_y_el_nombre_se_valida(svc):
+    png = _png()
+    tex = svc.informe_practica("P", "div", "latex", esquema_png=png, nombre_imagen="mi_esquema.png")
+    assert "\\includegraphics[width=\\linewidth]{mi_esquema.png}" in tex
+    assert tex.index("\\includegraphics") < tex.index("Componentes")
+    assert "base64" not in tex and "includegraphics" not in svc.informe_practica("P", "div", "latex")
+    for malo in ("../x.png", "a b.png", "a}.png", "x.jpg", "", "a\\b.png", "a/b.png"):
+        with pytest.raises(EntradaInvalida):
+            svc.informe_practica("P", "div", "latex", esquema_png=png, nombre_imagen=malo)
+
+
+@pytest.mark.parametrize("f", ["md", "latex"])
+def test_md_y_latex_rechazan_lo_que_no_es_png_o_es_enorme(svc, f):
+    with pytest.raises(EntradaInvalida):
+        svc.informe_practica("P", "div", f, esquema_png=b"GIF89a....")
+    with pytest.raises(EntradaInvalida):
+        svc.informe_practica("P", "div", f, esquema_png=_png() + b"\0" * (8 * 1024 * 1024))
+
+
+def test_guardar_informe_de_la_interfaz_incluye_pasos_resultados_y_esquema(qtbot, core, svc, tmp_path):
+    panel = _panel(qtbot, core)
+    md = panel.guardar_informe(str(tmp_path / "a.md"), "").read_text(encoding="utf-8")
+    assert "Pasos de transformación" in md and "V(out)" in md and "![Esquema" in md
+    tex_ruta = panel.guardar_informe(str(tmp_path / "con espacio.tex"), "")
+    tex = tex_ruta.read_text(encoding="utf-8")
+    nombre = re.search(r"\\includegraphics\[[^\]]*\]\{([^}]+)\}", tex).group(1)
+    png = (tmp_path / nombre).read_bytes()
+    assert png.startswith(b"\x89PNG\r\n\x1a\n") and re.fullmatch(r"[A-Za-z0-9_-]+\.png", nombre)
+    assert "\r" not in md and "\r" not in tex
+
+
+def test_latex_con_el_png_compila_con_pdflatex_si_existe(qtbot, core, svc, tmp_path):
+    import shutil
+    import subprocess
+    if shutil.which("pdflatex") is None:
+        pytest.skip("pdflatex no está instalado")
+    panel = _panel(qtbot, core)
+    ruta = panel.guardar_informe(str(tmp_path / "r.tex"), "")
+    out = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", ruta.name],
+                         cwd=tmp_path, capture_output=True, timeout=120)
+    assert out.returncode == 0 and (tmp_path / "r.pdf").exists()
+
+
+def test_latex_compila_con_todos_los_simbolos_declarados_en_el_texto(svc, tmp_path):
+    """Hallazgo de esta pasada: un informe con «✔» (sello) o «Ω» no compilaba con pdflatex."""
+    import shutil
+    import subprocess
+    if shutil.which("pdflatex") is None:
+        pytest.skip("pdflatex no está instalado")
+    from academic_core.domain.circuits.circuits.salidas import _UNICODE_LATEX
+    simbolos = "".join(_UNICODE_LATEX)
+    tex = svc.informe_practica("P", "div", "latex", enunciado=f"Símbolos: {simbolos}",
+                               metodo=f"✔ ≈ Ω {simbolos}")
+    (tmp_path / "s.tex").write_text(tex, encoding="utf-8", newline="\n")
+    out = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "s.tex"],
+                         cwd=tmp_path, capture_output=True, timeout=120)
+    assert out.returncode == 0, out.stdout[-600:]
+    assert (tmp_path / "s.pdf").read_bytes().startswith(b"%PDF")
+
+
+def test_cada_simbolo_declarado_falla_sin_la_declaracion(tmp_path):
+    """Contraejemplo: sin el preámbulo, pdflatex aborta con cada uno de los símbolos que no
+    conoce (`inputenc`): demuestra que la declaración hace falta y no es decorativa."""
+    import shutil
+    import subprocess
+    if shutil.which("pdflatex") is None:
+        pytest.skip("pdflatex no está instalado")
+    pre = ("\\documentclass{article}\\usepackage[utf8]{inputenc}\\usepackage[T1]{fontenc}"
+           "\\begin{document}✔\\end{document}")
+    (tmp_path / "n.tex").write_text(pre, encoding="utf-8")
+    out = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "n.tex"],
+                         cwd=tmp_path, capture_output=True, timeout=120)
+    assert out.returncode != 0
+
+
+def test_la_papelera_de_la_sincronizacion_por_el_menu(qtbot, core, svc, tmp_path, monkeypatch):
+    """Un borrado que llega del otro equipo deja el proyecto en la papelera y el menú lo
+    recupera (con su contenido exacto) y lo dice cuando no hay nada."""
+    from academic_core.domain import sync as S
+    from academic_core.ui import circuits_archivos as CA
+    from PySide6.QtWidgets import QInputDialog
+    panel = _panel(qtbot, core)
+    mensajes = []
+    monkeypatch.setattr(CA, "information", lambda p, t, m: mensajes.append((t, m)))
+    panel.archivos.papelera_dialogo()
+    assert mensajes == [("Papelera de la sincronización",
+                         "No hay proyectos borrados por la sincronización.")]
+    # el otro equipo recibe P y lo borra; aquí se ve el borrado
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path / "otro")
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    otro = AcademicApp(Settings.load()); otro.settings.ensure_dirs()
+    core.sync.synchronize(S.export_snapshot(core.sync.export_local(1000), core.sync.device_id, 1000),
+                          now_ms=1000)                       # (persiste el estado de P aquí)
+    antes = svc.exportar_proyecto("P")
+    otro.sync.synchronize(S.export_snapshot(core.sync.export_local(1100), core.sync.device_id, 1100),
+                          now_ms=1100)
+    assert otro.engineering.exportar_proyecto("P") == antes
+    otro.engineering.repo.delete_project_cascade("P")
+    snap_borrado = S.export_snapshot(otro.sync.export_local(1200), otro.sync.device_id, 1200)
+    res = core.sync.synchronize(snap_borrado, now_ms=1300)
+    assert res["rechazados"] == [] and svc.repo.get_project("P") is None
+    panel.refresh_projects()
+    assert panel.archivos.papelera() == [{"nombre": "P"}]
+    mensajes.clear()
+    monkeypatch.setattr(QInputDialog, "getItem", staticmethod(lambda *a, **k: ("P", True)))
+    panel.archivos.papelera_dialogo()
+    assert mensajes and mensajes[0][0] == "Proyecto recuperado"
+    assert svc.exportar_proyecto("P") == antes and panel.archivos.papelera() == []
+    assert "P" in panel._pnames

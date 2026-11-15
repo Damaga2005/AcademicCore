@@ -580,7 +580,7 @@ class PiramideMinMax:
         columnas = max(1, int(columnas))
         if visibles <= 4 * columnas:
             return list(range(a, b))
-        xs, ys = self.xs, self.ys
+        xs = self.xs
         if log:
             if x_lo <= 0:
                 return list(range(a, b))
@@ -1021,7 +1021,6 @@ class PlotWidget(QWidget):
                 continue
             idx = piramide.consulta(vista[0], vista[1], columnas,
                                     self.ejes.x_log)
-            pts = curva.puntos
             xs, ys = piramide.xs, piramide.ys
             salida.append(Curva(curva.nombre, tuple((xs[i], ys[i]) for i in idx),
                                 curva.eje, curva.estilo, curva.color))
@@ -1226,12 +1225,14 @@ class PlotWidget(QWidget):
         una coma en el nombre («V(out), medida») partia la fila en cuatro."""
         import csv
         import io
+
+        from academic_core.domain.circuits.circuits.sim_csv import celda_segura
         salida = io.StringIO()
         escritor = csv.writer(salida, lineterminator="\n")
         escritor.writerow(("x", "curva", "y"))
         for curva in self.curvas:
             for px, py in curva.puntos:
-                escritor.writerow((str(px), curva.nombre, str(py)))
+                escritor.writerow((str(px), celda_segura(curva.nombre), str(py)))
         return salida.getvalue().rstrip("\n")
 
     def a_png(self) -> bytes:

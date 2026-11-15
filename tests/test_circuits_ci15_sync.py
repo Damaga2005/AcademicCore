@@ -62,7 +62,12 @@ def _div(r2="2 kohm", nombre="div") -> Circuit:
 
 
 def _snap(core, ms):
-    return S.export_snapshot(core.sync.export_local(ms), core.sync.device_id, ms)
+    """Lo que `core` publicaría. Como en el flujo real (`CloudSyncService` guarda el estado de lo
+    que empuja), se **persiste** el estado: así la versión de un recurso sin cambios es estable."""
+    estado = core.sync.export_local(ms)
+    for rec in estado.values():
+        core.sync_store.put_state(rec)
+    return S.export_snapshot(estado, core.sync.device_id, ms)
 
 
 def _sincroniza(destino, origen, ms):
@@ -116,7 +121,7 @@ def _verdad(local, remoto, base):
 def test_tabla_de_verdad_enumerada(local, remoto, base):
     rid = "circuitproj:" + "0" * 32
     a, b = _rec(rid, local, 100, DEV_A), _rec(rid, remoto, 100, DEV_A)
-    bases = {rid: S.canonical_digest(S.PROJECT_KIND, rid, {"v": base}, False)} if base else {}
+    bases = {rid: S.identidad(_rec(rid, base, 100, DEV_A))} if base else {}
     out, log = S.sync_projects({rid: a}, {rid: b}, bases, DEV_A, 200)
     esperado = _verdad(local, remoto, base)
     assert log[0].operation == esperado
@@ -484,7 +489,8 @@ def test_un_proyecto_con_otro_nombre_dentro_no_se_aplica_con_el_nombre_del_recur
     assert b.engineering.repo.projects_of_lab("circuits") == []
     _proyecto(b, "P", "7 kohm")
     antes = b.engineering.exportar_proyecto("P")
-    b.sync.store.set_meta("circuit_base:" + rid, b.sync.export_local(MS)[rid].digest)
+    _snap(b, MS)                                        # persiste la versión de B (estable)
+    b.sync.store.set_meta("circuit_base:" + rid, S.identidad(b.sync.export_local(MS + 4)[rid]))
     res = b.sync.synchronize(snap, now_ms=MS + 5)       # ahora sería un reemplazo
     assert [r for r, _ in res["rechazados"]] == [rid]
     assert b.engineering.exportar_proyecto("P") == antes
@@ -574,7 +580,7 @@ def test_un_proyecto_remoto_valido_que_falla_a_medias_no_deja_nada(par, monkeypa
     a.engineering.save_circuit("P", _div("3 kohm"))
     # base falsa: B cree que su versión es la base -> el remoto gana y se aplica
     rid = project_rid("P")
-    d_b = b.sync.export_local(MS + 2)[rid].digest
+    d_b = S.identidad(b.sync.export_local(MS + 2)[rid])
     b.sync.store.set_meta("circuit_base:" + rid, d_b)
 
     def revienta(*args, **kw):
@@ -585,17 +591,19 @@ def test_un_proyecto_remoto_valido_que_falla_a_medias_no_deja_nada(par, monkeypa
     assert b.engineering.exportar_proyecto("P") == texto_b
 
 
-def test_los_borrados_no_se_propagan(par):
+def test_el_borrado_por_el_camino_normal_del_usuario_se_propaga(par):
+    """(Antes de la 3.ª pasada era «los borrados no se propagan».) Los borrados con tombstone,
+    papelera y «editar gana a borrar» se prueban a fondo en `…ci15_sync_borrados.py`."""
     a, b = par
     _proyecto(a)
     _sincroniza(b, a, MS)
+    _snap(a, MS + 1)                                  # A ya tiene estado guardado de P
     a.engineering.delete_circuit("P", "div")
     a.engineering.repo.delete_project("P")
     assert a.engineering.repo.get_project("P") is None
     _sincroniza(b, a, MS + 10)
-    # declarado: sin tumbas, un borrado local nunca borra el proyecto del otro equipo
-    assert b.engineering.repo.get_project("P") is not None
-    assert b.engineering.repo.circuits_of("P") == ["div"]
+    assert b.engineering.repo.get_project("P") is None
+    assert b.sync.papelera() == [{"nombre": "P"}]
 
 
 def test_los_adjuntos_viajan_con_el_proyecto(par):

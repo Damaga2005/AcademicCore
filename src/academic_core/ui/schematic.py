@@ -655,23 +655,43 @@ class SchematicView(QWidget):
         return self.style.id
 
     def exporta_imagen(self, ruta: str) -> None:
-        """Guarda el lienzo como SVG (vectorial) o PNG, según la extensión."""
+        """Guarda el lienzo como SVG (vectorial) o PNG, según la extensión.
+
+        Se genera **en memoria** y se escribe de forma atómica con `escribe_fichero` (no a
+        través de un enlace simbólico, el fichero anterior intacto si algo falla). Un destino
+        que no se puede escribir da `OSError`: antes el SVG a una carpeta inexistente «salía
+        bien» sin crear nada y la interfaz decía «Guardado en …».
+        """
         from pathlib import Path
-        ext = Path(ruta).suffix.lower()
+
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+
+        from academic_core.application.circuits_archivos import escribe_fichero
+        destino = Path(ruta)
+        ext = destino.suffix.lower()
+        if ext not in (".svg", ".png"):
+            raise ValueError(f"formato {ext or '(sin extensión)'} no admitido: usa .svg o .png")
+        if not destino.parent.is_dir():
+            raise FileNotFoundError("la carpeta de destino no existe")
+        datos = QByteArray()                       # tiene que vivir más que el buffer
+        buf = QBuffer(datos)
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
         if ext == ".svg":
             from PySide6.QtCore import QRect, QSize
             from PySide6.QtSvg import QSvgGenerator
             gen = QSvgGenerator()
-            gen.setFileName(ruta)
+            gen.setOutputDevice(buf)
             gen.setSize(QSize(self.width(), self.height()))
             gen.setViewBox(QRect(0, 0, self.width(), self.height()))
             gen.setTitle(self.circuit.name if self.circuit is not None else "esquema")
             self.render(gen)
-        elif ext == ".png":
-            if not self.grab().save(ruta, "PNG"):
-                raise OSError(f"no se pudo escribir {ruta}")
-        else:
-            raise ValueError(f"formato {ext or '(sin extensión)'} no admitido: usa .svg o .png")
+        elif not self.grab().save(buf, "PNG"):
+            raise OSError("no se pudo generar el PNG")
+        buf.close()
+        contenido = bytes(datos)
+        if not contenido:
+            raise OSError("no se pudo generar la imagen")
+        escribe_fichero(destino, contenido, sobrescribir=True)
 
     def select_all(self) -> None:
         if self.circuit is not None:

@@ -119,7 +119,17 @@ class CircuitsArchivos:
 
     # -- proyecto -----------------------------------------------------------------------------
     def exportar_proyecto(self, project: str) -> str:
-        """El proyecto entero como `circuits-project/1` (con su digest)."""
+        """El proyecto entero como `circuits-project/1` (con su digest), **coherente**.
+
+        La lectura son varias consultas; si **otro proceso o ventana** escribe entre medias
+        (p. ej. aplica un proyecto remoto, que borra y vuelve a insertar) se vería una mezcla
+        —hasta un proyecto sin circuitos— y la sincronización lo publicaría. Todas las consultas
+        se hacen dentro de **una transacción de lectura** (una instantánea de la base).
+        """
+        with self.repo.lectura_coherente():
+            return self._exporta_proyecto_una_vez(project)
+
+    def _exporta_proyecto_una_vez(self, project: str) -> str:
         p = self.repo.get_project(project)
         if p is None:
             raise ValueError(f"unknown project: {project}")
@@ -186,6 +196,11 @@ class CircuitsArchivos:
             reemplazar=existe)
         return {"proyecto": nombre, "reemplazado": existe, **resumen}
 
+    def sync_borra(self, nombre: str) -> bool:
+        """Borra un proyecto de Circuitos con todo su contenido (un borrado remoto aceptado).
+        ``False`` si no existe. Lo llama la sincronización, que antes lo guarda en la papelera."""
+        return self.repo.delete_project_cascade(nombre)
+
     def sync_copia_conflicto(self, nombre: str, contenido: str, digest: str) -> str:
         """Guarda la versión remota de un proyecto en conflicto como un proyecto aparte.
 
@@ -205,13 +220,14 @@ class CircuitsArchivos:
     def sync_reemplaza_con(self, nombre: str, copia: str) -> dict:
         """Reemplaza el contenido de `nombre` por el de `copia` (resolver un conflicto a favor
         del remoto). Todo o nada; la copia no se toca."""
-        if self.repo.get_project(copia) is None or self.repo.get_project(nombre) is None:
-            raise ValueError("no existe el proyecto o su copia de conflicto")
+        if self.repo.get_project(copia) is None:
+            raise ValueError("no existe la copia de conflicto")
         doc = PB.lee(self.exportar_proyecto(copia), None, VALIDADORES_ADJUNTOS)
+        existe = self.repo.get_project(nombre) is not None    # si se borró aquí, se vuelve a crear
         resumen = self.repo.write_project_bundle(
             nombre, doc["project"], doc["circuits"], doc["block_library"],
             doc["component_library"], doc["calculations"], doc["results"], doc["items"],
-            reemplazar=True)
+            reemplazar=existe)
         return {"proyecto": nombre, **resumen}
 
     # -- ngspice .raw ----------------------------------------------------------------------

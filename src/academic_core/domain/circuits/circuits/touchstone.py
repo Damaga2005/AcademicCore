@@ -33,9 +33,12 @@ con un mensaje que no lleva rutas.
 
 Límites (no verificados)
 ------------------------
-* `Y`, `Z`, `H`, `G` se **conservan** tal cual; no hay conversiones entre tipos ni se
-  aplica ninguna normalización por `R` (la convención de v1.0 y v1.1 difiere y no se ha
-  contrastado). Solo `S` se usa en el resto del laboratorio.
+* `Y`, `Z`, `H`, `G`: la especificación 2.0 (§«Option Line», «Differences») dice que en la
+  v1.x están **normalizados** por `R` y en la v2 **no**. `RedTouchstone.normalizada` lo
+  recuerda; al escribir en la otra versión los datos (y la `Rn` del ruido) se convierten
+  (`cambia_normalizacion`), así que el significado no cambia. `a_parametros_s` los pasa a `S`
+  (Z, Y de N puertas; H, G de 2) con `R` real por puerta. Oráculo: `scikit-rf`
+  (`z2s`, `y2s`, `h2s`, `g2s`). No se ha contrastado con ficheros Y/Z/H/G reales de otras marcas.
 * Los datos de ruido (2 puertas) se conservan **sin interpretar** (`f`, NFmin, Γopt, Rn/Z0
   como vienen) y se vuelven a escribir igual.
 * Referencias complejas por puerta (v2 admite `[Reference]` real solamente) no existen.
@@ -44,6 +47,7 @@ Límites (no verificados)
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import re
 from dataclasses import dataclass
@@ -87,6 +91,8 @@ class RedTouchstone:
     ruido: tuple = ()                  # filas de 5 Decimal, sin interpretar (solo 2 puertas)
     comentarios: tuple = ()
     avisos: tuple = ()
+    #: ¿los datos Y/Z/H/G (y la Rn del ruido) vienen normalizados por R? v1.x: sí; v2: no.
+    normalizada: bool = True
 
     def __post_init__(self) -> None:
         n = self.puertos
@@ -408,7 +414,7 @@ def lee_touchstone(texto: str, puertos: int | None = None) -> RedTouchstone:
             filas.append((nums[0] * mult,) + tuple(nums[1:]))
         ruido = tuple(filas)
     return RedTouchstone(n, tuple(frecuencias), tuple(matrices), z0, parametro, ruido,
-                         tuple(comentarios), tuple(avisos))
+                         tuple(comentarios), tuple(avisos), normalizada=not es_v2)
 
 
 # -- escritura ----------------------------------------------------------------------------
@@ -426,6 +432,7 @@ def escribe_touchstone(red: RedTouchstone, *, unidad: str = "GHz", formato: str 
         raise EntradaInvalida(f"Touchstone: formato {formato!r}")
     if version not in (1, 2):
         raise EntradaInvalida("Touchstone: versión 1 o 2")
+    red = cambia_normalizacion(red, version == 1)     # el significado no cambia con la versión
     n = red.puertos
     uniforme = len(set(red.z0)) == 1
     if version == 1 and not uniforme:
@@ -476,6 +483,117 @@ def escribe_touchstone(red: RedTouchstone, *, unidad: str = "GHz", formato: str 
     return "\n".join(cab + out) + "\n"
 
 
+# -- normalización (v1.x) y conversión a S ------------------------------------------------------
+def _factores(parametro: str, n: int, r: Decimal) -> tuple:
+    """Multiplicadores «normalizado → real» de cada elemento (Z: ×R; Y: ÷R; H y G por bloque)."""
+    uno = Decimal(1)
+    if parametro == "Z":
+        return tuple(tuple(r for _ in range(n)) for _ in range(n))
+    if parametro == "Y":
+        return tuple(tuple(uno / r for _ in range(n)) for _ in range(n))
+    if parametro == "H":
+        return ((r, uno), (uno, uno / r))
+    if parametro == "G":
+        return ((uno / r, uno), (uno, r))
+    return tuple(tuple(uno for _ in range(n)) for _ in range(n))
+
+
+def cambia_normalizacion(red: RedTouchstone, normalizada: bool) -> RedTouchstone:
+    """La misma red con los datos Y/Z/H/G y la `Rn` del ruido en la otra convención.
+
+    ``normalizada=True`` ⇒ convención v1.x (divididos por `R`); ``False`` ⇒ v2 (valores
+    reales). Hace falta una `R` única (las v1.x solo tienen una); con `R` distintas por puerta
+    no hay normalización posible y se rechaza. `S` sin ruido no cambia más que la marca.
+    """
+    if bool(normalizada) == red.normalizada:
+        return red
+    if red.parametro == "S" and not red.ruido:
+        return dataclasses.replace(red, normalizada=bool(normalizada))
+    if len(set(red.z0)) != 1:
+        raise EntradaInvalida("Touchstone: con una R por puerta distinta no hay normalización "
+                              "que aplicar; usa datos reales (versión 2)")
+    ctx, r = _ctx(10), red.z0[0]
+    n = red.puertos
+    f = _factores(red.parametro, n, r)
+    # normalizado→real multiplica por f; real→normalizado, divide
+    op = ctx.multiply if not normalizada else ctx.divide
+    matrices = tuple(tuple(tuple(
+        DecimalComplex(op(z.re, f[i][j]), op(z.im, f[i][j])) for j, z in enumerate(fila))
+        for i, fila in enumerate(m)) for m in red.matrices)
+    ruido = tuple(fila[:4] + (op(fila[4], r),) for fila in red.ruido)
+    return dataclasses.replace(red, matrices=matrices, ruido=ruido, normalizada=bool(normalizada))
+
+
+def _mat_mul(a, b):
+    n = len(a)
+    cero = DecimalComplex.zero()
+    return [[sum((a[i][k] * b[k][j] for k in range(n)), cero) for j in range(n)]
+            for i in range(n)]
+
+
+def _mat_inv(m):
+    """Gauss–Jordan con pivote parcial en `DecimalComplex`; singular ⇒ `EntradaInvalida`."""
+    n = len(m)
+    uno, cero = DecimalComplex.one(), DecimalComplex.zero()
+    a = [list(fila) + [uno if i == j else cero for j in range(n)] for i, fila in enumerate(m)]
+    escala = max((z.squared_modulus() for fila in m for z in fila), default=Decimal(0))
+    for c in range(n):
+        p = max(range(c, n), key=lambda r_: a[r_][c].squared_modulus())
+        if a[p][c].squared_modulus() <= escala * Decimal(10) ** -60:
+            raise EntradaInvalida("Touchstone: matriz singular al convertir a S")
+        a[c], a[p] = a[p], a[c]
+        piv = a[c][c]
+        a[c] = [x / piv for x in a[c]]
+        for r_ in range(n):
+            if r_ != c and not a[r_][c].is_zero_exact():
+                fac = a[r_][c]
+                a[r_] = [x - fac * y for x, y in zip(a[r_], a[c])]
+    return [fila[n:] for fila in a]
+
+
+def _h_a_z(h):
+    """2 puertas: Z desde H (Z11 = det H/H22, Z12 = H12/H22, Z21 = −H21/H22, Z22 = 1/H22)."""
+    h22 = h[1][1]
+    if h22.is_zero_exact():
+        raise EntradaInvalida("Touchstone: H22 = 0, no se puede pasar a Z")
+    det = h[0][0] * h22 - h[0][1] * h[1][0]
+    return [[det / h22, h[0][1] / h22], [-h[1][0] / h22, DecimalComplex.one() / h22]]
+
+
+def a_parametros_s(red: RedTouchstone) -> RedTouchstone:
+    """La red como parámetros `S` respecto a las `R` por puerta de ``red.z0`` (reales).
+
+    Y y Z (N puertas), H y G (2 puertas) pasan por la matriz Z real: ``z̃ = Z₀^-½ Z Z₀^-½`` y
+    ``S = (z̃ − I)(z̃ + I)⁻¹`` (con Y: ``ỹ = Z₀^½ Y Z₀^½``, ``S = (I − ỹ)(I + ỹ)⁻¹``). Una `S` se
+    devuelve igual. Si los datos eran v1.x (normalizados) se pasan antes a reales.
+    """
+    if red.parametro == "S":
+        return red
+    real = cambia_normalizacion(red, False)
+    ctx, n = _ctx(10), red.puertos
+    raiz = [ctx.sqrt(z) for z in real.z0]
+    uno, cero = DecimalComplex.one(), DecimalComplex.zero()
+    ident = [[uno if i == j else cero for j in range(n)] for i in range(n)]
+    nuevas = []
+    for m in real.matrices:
+        m = [list(f) for f in m]
+        if real.parametro == "G":
+            m = _mat_inv(m)
+        if real.parametro in ("H", "G"):
+            m = _h_a_z(m)
+        if real.parametro == "Y":
+            t = [[m[i][j] * (raiz[i] * raiz[j]) for j in range(n)] for i in range(n)]
+            num = [[ident[i][j] - t[i][j] for j in range(n)] for i in range(n)]
+            den = [[ident[i][j] + t[i][j] for j in range(n)] for i in range(n)]
+        else:
+            t = [[m[i][j] / (raiz[i] * raiz[j]) for j in range(n)] for i in range(n)]
+            num = [[t[i][j] - ident[i][j] for j in range(n)] for i in range(n)]
+            den = [[t[i][j] + ident[i][j] for j in range(n)] for i in range(n)]
+        sm = _mat_mul(num, _mat_inv(den))
+        nuevas.append(tuple(tuple(f) for f in sm))
+    return dataclasses.replace(real, matrices=tuple(nuevas), parametro="S")
+
+
 # -- puente con los parámetros S del laboratorio --------------------------------------------
 def desde_parametros_s(ps, comentarios=()) -> RedTouchstone:
     """Una `ParametrosS` (2 puertas, `Z0` real) como red Touchstone `S`."""
@@ -490,4 +608,5 @@ def desde_parametros_s(ps, comentarios=()) -> RedTouchstone:
 
 __all__ = ["MAX_CIRCUIT_FILE_BYTES", "MAX_PUERTOS", "MAX_FRECUENCIAS", "RedTouchstone",
            "lee_touchstone", "escribe_touchstone", "puertos_de_extension",
+           "cambia_normalizacion", "a_parametros_s",
            "desde_parametros_s"]
