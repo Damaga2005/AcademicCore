@@ -1276,3 +1276,6 @@ __all__ = ["calc_semiconductor", "calc_pn", "calc_diodo", "calc_zener",
            "calc_rectificador", "calc_bjt_q", "calc_bjt_ps", "calc_mos_q",
            "calc_mos_ps", "calc_jfet", "calc_parasitas", "calc_termica",
            "calc_gbw_etapa", "calc_red_termica"]
+
+
+from academic_core.domain.circuits.circuits import calc_dispositivos_fisica  # noqa: E402,F401  (registra las calculadoras de física de dispositivos)

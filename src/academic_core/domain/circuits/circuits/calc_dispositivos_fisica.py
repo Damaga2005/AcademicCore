@@ -1,0 +1,405 @@
+# SPDX-License-Identifier: MIT
+"""Física de dispositivos de libro de texto: unión PN con potenciales, estructura MOS,
+punto MOS en vaciamiento, campo lineal a tramos, MOSFET en lineal, barra y transporte.
+
+Todas las constantes de material son OPCIONALES y sustituyen a las de libro
+(ni, ε_s, ε_ox y kT/q), porque los enunciados de otros textos usan otras
+(ni = 1e10 cm⁻³, kT/q = 0,025 V, regla de 60 mV/década…). Entradas en SI
+(concentraciones en m⁻³, longitudes en m, carga por área en C/m²).
+
+Alcance (declarado): Si no degenerado, vaciamiento total (sin cola de
+portadores), sustrato tipo p para el MOS, sin cargas en el óxido. Fuera:
+inversión fuerte con carga de inversión autoconsistente, tipo n, 2D.
+Segundo camino de cada calculadora: ver su docstring.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from academic_core.domain.circuits.circuits.calc_dispositivos import (
+    EPS0, NI_SI_300, Q_C, VT_300, _num, _q,
+)
+from academic_core.domain.circuits.circuits.calculadoras import (
+    CALC, Calculadora, _res, registra,
+)
+from academic_core.domain.circuits.circuits.contrato import (
+    EntradaInvalida, Traza, con_precision,
+)
+
+_TOL = Decimal("1e-20")
+
+
+def _cte(vt, ni, eps_s, eps_ox):
+    VT = _q(vt, "V", "kT/q") if vt is not None else VT_300
+    NI = _num(ni, "ni (m⁻³)") if ni is not None else NI_SI_300
+    ES = _num(eps_s, "ε_s (F/m)") if eps_s is not None else Decimal("11.7") * EPS0
+    EO = _num(eps_ox, "ε_ox (F/m)") if eps_ox is not None else Decimal("3.9") * EPS0
+    if min(VT, NI, ES, EO) <= 0:
+        raise EntradaInvalida("kT/q, ni, ε_s y ε_ox deben ser positivos")
+    return VT, NI, ES, EO
+
+
+def _ln(x: Decimal) -> Decimal:
+    return x.ln()
+
+
+# ---------------------------------------------------------------- unión PN
+registra(Calculadora(
+    "CI-CALC-pn-potenciales", "dispositivos", "Unión PN abrupta: potenciales, x_i y carga",
+    (("Na", "1"), ("Nd", "1"), ("V_inv", "V")),
+    ("phi_n", "phi_p", "phi_B", "x_no", "x_po", "phi_0", "n_0", "p_0", "x_i", "Q_p"),
+    "φ medido desde el nivel intrínseco; φ_n = +VT ln(Nd/ni), φ_p = −VT ln(Na/ni)",
+    "vaciamiento total; V_inv ≥ 0 es polarización inversa",
+    "neutralidad de carga y continuidad de φ vistas desde el lado p", "DE"))
+
+
+def calc_pn_potenciales(na: str, nd: str, v_inv: str = "0 V", vt: str | None = None,
+                        ni: str | None = None, eps_s: str | None = None,
+                        phi_decada: str | None = None):
+    """φ en la unión metalúrgica (x=0), n(0), p(0), x_i (cruce con el nivel intrínseco
+    en el lado n), x_no, x_po y carga del lado p, con inversa ``v_inv``.
+
+    ``phi_decada`` (V/década, p. ej. «0.06 V» de la regla de 60 mV) fija φ_n y φ_p con
+    log10 en lugar de VT·ln; ``vt`` sigue gobernando n(0) = ni·e^{φ/VT}.
+
+    Segundo camino: Q·Na·x_po = Q·Nd·x_no y φ_p + q·Na·x_po²/(2ε) = φ(0)
+    (continuidad de φ calculada desde el lado p, que el cálculo directo no usa).
+    """
+    calc = CALC["CI-CALC-pn-potenciales"]
+    Na, Nd = _num(na, "Na (m⁻³)"), _num(nd, "Nd (m⁻³)")
+    Vr = _q(v_inv, "V", "V_inv")
+    VT, NI, ES, _ = _cte(vt, ni, eps_s, None)
+    if min(Na, Nd) <= 0 or Vr < 0:
+        raise EntradaInvalida("Na, Nd > 0 y V_inv ≥ 0")
+    tr = Traza()
+    with con_precision():
+        if phi_decada is not None:
+            k = _q(phi_decada, "V", "V/década") / Decimal(10).ln()
+        else:
+            k = VT
+        phn = k * _ln(Nd / NI)
+        php = -k * _ln(Na / NI)
+        phb = phn - php + Vr
+        xno = (2 * ES * phb * Na / (Q_C * (Na + Nd) * Nd)).sqrt()
+        xpo = xno * Nd / Na
+        phi0 = phn - phb * Na / (Na + Nd)
+        n0 = NI * (phi0 / VT).exp()
+        p0 = NI * NI / n0
+        xi = xno - (2 * ES * phn / (Q_C * Nd)).sqrt() if phn > 0 else None
+        qp = -(2 * ES * Q_C * phb * Na * Nd / (Na + Nd)).sqrt()
+    tr.anade("pn", "x_no, φ(0), n(0), x_i, Q_p", despues=f"φ(0) = {phi0} V, x_i = {xi} m",
+             motivo="el salto φ_B se reparte en razón inversa a los dopados")
+    with con_precision():
+        ok = abs(Q_C * Na * xpo - Q_C * Nd * xno) <= abs(Q_C * Nd * xno) * _TOL
+        # continuidad de φ(0) desde el lado p (con la inversa, φ_p cae por debajo en V_inv)
+        phi0_p = php - Vr + Q_C * Na * xpo * xpo / (2 * ES)
+        ok = ok and abs(phi0_p - (phi0 - Vr)) <= max(abs(phi0), Decimal(1)) * _TOL
+    return _res(calc, "Poisson en vaciamiento",
+                {"phi_n": phn, "phi_p": php, "phi_B": phb, "x_no": xno, "x_po": xpo,
+                 "phi_0": phi0, "n_0": n0, "p_0": p0, "x_i": xi, "Q_p": qp},
+                f"Na={na}, Nd={nd}, V_inv={v_inv}", tr, ok,
+                "neutralidad y continuidad de φ en x=0 cuadran" if ok else "DIFIERE", "V/m/C·m⁻²")
+
+
+# ---------------------------------------------------------- estructura MOS
+registra(Calculadora(
+    "CI-CALC-mos-estructura", "dispositivos", "Condensador MOS (sustrato p): umbral y mínimos",
+    (("Na", "1"), ("tox", "m"), ("phi_g", "V")),
+    ("phi_F", "Cox", "gamma", "xd_max", "Qd_max", "Cmin", "Es_umbral", "VFB", "Vt", "Vgb"),
+    "sustrato p: φ_p = −VT ln(Na/ni); VFB = φ_sustrato − φ_puerta; umbral en φ_s = 2|φ_p|",
+    "vaciamiento total hasta φ_s = 2φ_F; sin cargas en el óxido",
+    "Vt hallado por bisección de V = VFB + φ_s + √(2εqNaφ_s)/Cox hasta φ_s = 2φ_F", "DE"))
+
+
+def calc_mos_estructura(na: str, tox: str, phi_g: str | None = None, qn: str | None = None,
+                        vt: str | None = None, ni: str | None = None,
+                        eps_s: str | None = None, eps_ox: str | None = None):
+    """φ_F, C_ox, γ, x_d,máx, C_mín y campo en el semiconductor al umbral;
+    con ``phi_g`` (potencial de la puerta respecto al nivel intrínseco) también VFB y V_T;
+    con ``qn`` (|carga de inversión|, C/m²) también V_GB = V_T + |Qn|/C_ox.
+
+    Segundo camino: bisección en la tensión de puerta hasta φ_s = 2φ_F, que no usa
+    la forma cerrada V_T = VFB + 2φ_F + γ√(2φ_F).
+    """
+    calc = CALC["CI-CALC-mos-estructura"]
+    Na, tx = _num(na, "Na (m⁻³)"), _q(tox, "m", "t_ox")
+    VT, NI, ES, EO = _cte(vt, ni, eps_s, eps_ox)
+    if Na <= NI or tx <= 0:
+        raise EntradaInvalida("Na > ni (sustrato p) y t_ox > 0")
+    tr = Traza()
+    with con_precision():
+        phif = VT * _ln(Na / NI)
+        cox = EO / tx
+        gamma = (2 * ES * Q_C * Na).sqrt() / cox
+        xdm = (2 * ES * 2 * phif / (Q_C * Na)).sqrt()
+        qdm = Q_C * Na * xdm
+        cmin = 1 / (1 / cox + xdm / ES)
+        esu = qdm / ES
+        out = {"phi_F": phif, "Cox": cox, "gamma": gamma, "xd_max": xdm, "Qd_max": qdm,
+               "Cmin": cmin, "Es_umbral": esu}
+        ok = True
+        if phi_g is not None:
+            pg = _q(phi_g, "V", "phi_g")
+            vfb = -phif - pg
+            vth = vfb + 2 * phif + gamma * (2 * phif).sqrt()
+            out.update({"VFB": vfb, "Vt": vth})
+            lo, hi = vfb, vfb + Decimal(100)
+            for _ in range(300):
+                m = (lo + hi) / 2
+                # φ_s en vaciamiento para V = m: φ_s + γ√φ_s = m − VFB  (raíz positiva)
+                phis = ((-gamma + (gamma * gamma + 4 * (m - vfb)).sqrt()) / 2) ** 2
+                if phis < 2 * phif:
+                    lo = m
+                else:
+                    hi = m
+            ok = abs((lo + hi) / 2 - vth) <= max(abs(vth), Decimal(1)) * Decimal("1e-15")
+            if qn is not None:
+                out["Vgb"] = vth + _num(qn, "|Qn| (C/m²)") / cox
+    tr.anade("mos", "φ_F, Cox, γ, V_T", despues=f"φ_F = {phif} V, V_T = {out.get('Vt')}",
+             motivo="el umbral es φ_s = 2φ_F con la carga de vaciamiento γ√(2φ_F)·Cox")
+    return _res(calc, "V_T = VFB + 2φ_F + γ√(2φ_F)", out,
+                f"Na={na}, tox={tox}", tr, ok,
+                "V_T por bisección sobre φ_s coincide" if ok else "DIFIERE", "V/F/m")
+
+
+registra(Calculadora(
+    "CI-CALC-mos-punto", "dispositivos", "MOS en vaciamiento: x_d, φ_s, C, campos y p(0)",
+    (("Na", "1"), ("tox", "m"), ("Qs", "1")),
+    ("xd", "phi_s", "C", "Cj", "Eox", "Es", "p_0", "Q_max", "region"),
+    "vaciamiento: |Q_s| = q·Na·x_d; punto dado por |Q_s| (C/m²) o por la capacidad total C (F/m²)",
+    "φ_s < 2φ_F (por debajo del umbral); sustrato p",
+    "φ_s por el triángulo de campo E_s·x_d/2", "DE"))
+
+
+def calc_mos_punto(na: str, tox: str, qs: str | None = None, c: str | None = None,
+                   phi_s: str | None = None, vt: str | None = None, ni: str | None = None,
+                   eps_s: str | None = None, eps_ox: str | None = None):
+    """Punto de vaciamiento por |Q_s|, por la capacidad total C (F/m²) o por φ_s (V).
+
+    Segundo camino: φ_s = E_s·x_d/2 (área del triángulo de campo), distinto de
+    q·Na·x_d²/(2ε); y C = 1/(1/Cox + x_d/ε_s) reconstruida desde x_d.
+    """
+    calc = CALC["CI-CALC-mos-punto"]
+    if sum(x is not None for x in (qs, c, phi_s)) != 1:
+        raise EntradaInvalida("dar exactamente uno de |Qs|, C o φ_s")
+    Na, tx = _num(na, "Na (m⁻³)"), _q(tox, "m", "t_ox")
+    VT, NI, ES, EO = _cte(vt, ni, eps_s, eps_ox)
+    if Na <= NI or tx <= 0:
+        raise EntradaInvalida("Na > ni (sustrato p) y t_ox > 0")
+    tr = Traza()
+    with con_precision():
+        cox = EO / tx
+        phif = VT * _ln(Na / NI)
+        if qs is not None:
+            Qs = _num(qs, "|Qs| (C/m²)")
+            if Qs <= 0:
+                raise EntradaInvalida("|Qs| > 0")
+            xd = Qs / (Q_C * Na)
+            cc = 1 / (1 / cox + xd / ES)
+        elif phi_s is not None:
+            ps = _q(phi_s, "V", "φ_s")
+            if ps <= 0:
+                raise EntradaInvalida("φ_s > 0")
+            xd = (2 * ES * ps / (Q_C * Na)).sqrt()
+            Qs = Q_C * Na * xd
+            cc = 1 / (1 / cox + xd / ES)
+        else:
+            cc = _num(c, "C (F/m²)")
+            if not 0 < cc < cox:
+                raise EntradaInvalida("0 < C < Cox en vaciamiento")
+            xd = ES * (1 / cc - 1 / cox)
+            Qs = Q_C * Na * xd
+        phis = Q_C * Na * xd * xd / (2 * ES)
+        qmax = (2 * ES * Q_C * Na * 2 * phif).sqrt()
+        if phis >= 2 * phif:
+            raise EntradaInvalida("φ_s ≥ 2φ_F: fuera del vaciamiento (≥ umbral)")
+        out = {"xd": xd, "phi_s": phis, "C": cc, "Cj": ES / xd, "Eox": Qs / EO, "Es": Qs / ES,
+               "p_0": Na * (-phis / VT).exp(), "Q_max": qmax, "region": "vaciamiento"}
+        ok = abs((Qs / ES) * xd / 2 - phis) <= phis * _TOL
+        ok = ok and abs(1 / (1 / cox + xd / ES) - cc) <= cc * _TOL
+    tr.anade("mos-punto", "x_d = |Q_s|/(q Na); φ_s", despues=f"x_d = {xd} m, φ_s = {phis} V",
+             motivo="en vaciamiento la carga es solo la de aceptores descubiertos")
+    return _res(calc, "x_d = |Q_s|/(q·Na)", out, f"Na={na}, tox={tox}", tr, ok,
+                "φ_s por el triángulo de campo y C por serie cuadran" if ok else "DIFIERE",
+                "m/V/F·m⁻²/V·m⁻¹")
+
+
+registra(Calculadora(
+    "CI-CALC-vfb", "dispositivos", "Tensión de banda plana puerta-sustrato",
+    (("Ng", "1"), ("Nb", "1")),
+    ("phi_g", "phi_b", "VFB"),
+    "φ = +VT ln(N/ni) (n) o −VT ln(N/ni) (p) desde el nivel intrínseco; VFB = φ_sustrato − φ_puerta",
+    "puerta de semiconductor degenerado, sin cargas en el óxido", "VFB = −(φ_g − φ_b) reconstruida", "DE"))
+
+
+def calc_vfb(ng: str, tipo_g: str, nb: str, tipo_b: str, vt: str | None = None,
+             ni: str | None = None):
+    """VFB de una puerta de semiconductor (tipo «n» o «p») sobre un sustrato (tipo «n» o «p»)."""
+    calc = CALC["CI-CALC-vfb"]
+    if tipo_g not in ("n", "p") or tipo_b not in ("n", "p"):
+        raise EntradaInvalida("tipo «n» o «p»")
+    Ng, Nb = _num(ng, "Ng (m⁻³)"), _num(nb, "Nb (m⁻³)")
+    VT, NI, _, _ = _cte(vt, ni, None, None)
+    if min(Ng, Nb) <= NI:
+        raise EntradaInvalida("N > ni en puerta y sustrato")
+    tr = Traza()
+    with con_precision():
+        pg = VT * _ln(Ng / NI) * (1 if tipo_g == "n" else -1)
+        pb = VT * _ln(Nb / NI) * (1 if tipo_b == "n" else -1)
+        vfb = pb - pg
+        ok = abs(-(pg - pb) - vfb) <= max(abs(vfb), Decimal(1)) * _TOL
+    tr.anade("vfb", "VFB = φ_b − φ_g", despues=f"VFB = {vfb} V", motivo="diferencia de niveles de Fermi")
+    return _res(calc, "VFB = φ_sustrato − φ_puerta", {"phi_g": pg, "phi_b": pb, "VFB": vfb},
+                f"Ng={ng} ({tipo_g}), Nb={nb} ({tipo_b})", tr, ok, "reconstrucción coincide" if ok else "DIFIERE", "V")
+
+
+# -------------------------------------------------- campo lineal a tramos
+registra(Calculadora(
+    "CI-CALC-campo-lineal", "dispositivos", "Campo eléctrico lineal a tramos: φ, x_d, C_j y dopado",
+    (("puntos", "x:E"),),
+    ("phi_B", "xd", "Cj", "dopado_tramos"),
+    "puntos «x:E;x:E;…» con x creciente (m, V/m); E lineal entre puntos; E>0 hacia +x",
+    "E(x_último)=0 en el borde de la zona de vaciamiento", "E reconstruida integrando ρ", "DE"))
+
+
+def calc_campo_lineal(puntos: str, eps_s: str | None = None):
+    """φ_B = ∫E dx (trapecios exactos), x_d = x_último − x_primero, C_j = ε/x_d y
+    N = ε·(dE/dx)/q por tramo (signo: >0 donantes ionizados, <0 aceptores).
+
+    Segundo camino: E reconstruida integrando ρ = ε dE/dx desde E(x_0).
+    """
+    calc = CALC["CI-CALC-campo-lineal"]
+    _, _, ES, _ = _cte(None, None, eps_s, None)
+    try:
+        pts = [tuple(Decimal(t.strip().replace(" ", "")) for t in p.split(":")) for p in puntos.split(";") if p.strip()]
+    except Exception as exc:  # noqa: BLE001
+        raise EntradaInvalida("puntos «x:E;x:E» numéricos en SI") from exc
+    if len(pts) < 2 or any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
+        raise EntradaInvalida("al menos 2 puntos con x estrictamente creciente")
+    tr = Traza()
+    with con_precision():
+        phib = sum((a[1] + b[1]) / 2 * (b[0] - a[0]) for a, b in zip(pts, pts[1:]))
+        xd = pts[-1][0] - pts[0][0]
+        dop = [ES * ((b[1] - a[1]) / (b[0] - a[0])) / Q_C for a, b in zip(pts, pts[1:])]
+        e = pts[0][1]
+        ok = True
+        for (a, b), n in zip(zip(pts, pts[1:]), dop):
+            e = e + Q_C * n / ES * (b[0] - a[0])
+            ok = ok and abs(e - b[1]) <= max(abs(b[1]), Decimal(1)) * _TOL
+        out = {"phi_B": phib, "xd": xd, "Cj": ES / xd, "dopado_tramos": dop}
+    tr.anade("campo-lineal", "φ_B = ∫E dx", despues=f"φ_B = {phib} V, x_d = {xd} m",
+             motivo="el área bajo E es el salto de potencial")
+    return _res(calc, "φ_B = ∫E dx", out, f"{len(pts)} puntos", tr, ok,
+                "E reconstruida desde ρ coincide" if ok else "DIFIERE", "V/m/F·m⁻²/m⁻³")
+
+
+# ------------------------------------------------------------ MOSFET lineal
+registra(Calculadora(
+    "CI-CALC-mos-lineal", "dispositivos", "MOSFET en lineal: Q_n(0), I_D y velocidad en la fuente",
+    (("Cox", "1"), ("W", "m"), ("L", "m"), ("mu", "1"), ("VGS", "V"), ("VDS", "V"), ("Vt", "V")),
+    ("Qn0", "ID", "v0"),
+    "carga gradual: Qn(y) = −Cox(VGS − V(y) − Vt); I_D = (W/L)·μ·Cox·(VGS − VDS/2 − Vt)·VDS",
+    "VGS > Vt y VDS ≤ VGS − Vt (lineal)", "I_D = W·μ·∫Qn dV por Simpson", "DE"))
+
+
+def calc_mos_lineal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str, vt: str):
+    """Entradas SI: Cox en F/m², μ en m²/V·s. Segundo camino: ID = (W/L)μ∫₀^{VDS} Cox(VGS−V−Vt)dV
+    por Simpson con 200 subintervalos (exacto en polinomio de grado 1)."""
+    calc = CALC["CI-CALC-mos-lineal"]
+    Cox, W, L = _num(cox, "Cox (F/m²)"), _q(w, "m", "W"), _q(l, "m", "L")
+    Mu = _num(mu, "μ (m²/V·s)")
+    Vgs, Vds, Vth = _q(vgs, "V", "VGS"), _q(vds, "V", "VDS"), _q(vt, "V", "Vt")
+    if min(Cox, W, L, Mu) <= 0 or Vds <= 0:
+        raise EntradaInvalida("Cox, W, L, μ y VDS positivos")
+    if Vgs <= Vth or Vds > Vgs - Vth:
+        raise EntradaInvalida("lineal exige VGS > Vt y VDS ≤ VGS − Vt")
+    tr = Traza()
+    with con_precision():
+        qn0 = Cox * (Vgs - Vth)
+        idd = (W / L) * Mu * Cox * (Vgs - Vds / 2 - Vth) * Vds
+        v0 = idd / (W * qn0)
+        n = 200
+        h = Vds / n
+        f = lambda v: Cox * (Vgs - v - Vth)  # noqa: E731
+        s = f(Decimal(0)) + f(Vds) + sum((4 if i % 2 else 2) * f(h * i) for i in range(1, n))
+        alt = (W / L) * Mu * s * h / 3
+        ok = abs(alt - idd) <= idd * Decimal("1e-20")
+    tr.anade("mos-lineal", "ID, Qn(0), v(0)", despues=f"ID = {idd} A", motivo="carga gradual")
+    return _res(calc, "ID = (W/L) μ Cox (VGS − VDS/2 − Vt) VDS", {"Qn0": qn0, "ID": idd, "v0": v0},
+                f"VGS={vgs}, VDS={vds}, Vt={vt}", tr, ok,
+                "ID por Simpson sobre Qn(V) coincide" if ok else "DIFIERE", "C/m²/A/m·s⁻¹")
+
+
+# ------------------------------------------------- barra y transporte
+registra(Calculadora(
+    "CI-CALC-barra", "dispositivos", "Barra óhmica: R, ρ y movilidad",
+    (("V", "V"), ("I", "A"), ("W", "m"), ("t", "m"), ("L", "m")),
+    ("R", "rho", "mu"),
+    "R = V/I (tramo lineal); ρ = R·W·t/L; μ = 1/(q·N·ρ) si se da N",
+    "ley de Ohm (barra lineal)", "σ = I·L/(V·W·t)", "DE"))
+
+
+def calc_barra(v: str, i: str, w: str, t: str, l: str, n: str | None = None):
+    calc = CALC["CI-CALC-barra"]
+    V, I = _q(v, "V", "V"), _q(i, "A", "I")
+    W, T, L = _q(w, "m", "W"), _q(t, "m", "t"), _q(l, "m", "L")
+    if min(V, I, W, T, L) <= 0:
+        raise EntradaInvalida("V, I, W, t y L positivos")
+    tr = Traza()
+    with con_precision():
+        r = V / I
+        rho = r * W * T / L
+        out = {"R": r, "rho": rho}
+        if n is not None:
+            out["mu"] = 1 / (Q_C * _num(n, "N (m⁻³)") * rho)
+        sigma = I * L / (V * W * T)
+        ok = abs(1 / sigma - rho) <= rho * _TOL
+    tr.anade("barra", "R = V/I; ρ = R·W·t/L", despues=f"R = {r} Ω, ρ = {rho} Ω·m", motivo="Ohm")
+    return _res(calc, "ρ = V·W·t/(I·L)", out, f"V={v}, I={i}", tr, ok,
+                "σ = I·L/(V·W·t) invierte a ρ" if ok else "DIFIERE", "Ω/Ω·m/m²·V⁻¹s⁻¹")
+
+
+registra(Calculadora(
+    "CI-CALC-transporte", "dispositivos", "Deriva y difusión de huecos: D, J_dif, E de equilibrio, E=v/μ",
+    (("mu", "1"), ("p", "1"), ("dpdx", "1")),
+    ("D", "J_dif", "E_eq", "E_v"),
+    "D = VT·μ (Einstein); J_dif = −q·D·dp/dx (huecos); E_eq anula J_deriva + J_dif; E = v/μ",
+    "huecos, equilibrio, un eje", "J_deriva(E_eq) + J_dif = 0", "DE"))
+
+
+def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: str | None = None,
+                    vt: str | None = None):
+    """Huecos. ``mu`` en m²/V·s, ``p`` en m⁻³, ``dpdx`` en m⁻⁴, ``v`` en m/s.
+    Salidas según lo dado: D siempre; J_dif con dpdx; E_eq con dpdx y p; E_v con v."""
+    calc = CALC["CI-CALC-transporte"]
+    Mu = _num(mu, "μ (m²/V·s)")
+    VT, _, _, _ = _cte(vt, None, None, None)
+    if Mu <= 0:
+        raise EntradaInvalida("μ > 0")
+    tr = Traza()
+    out = {}
+    ok = True
+    with con_precision():
+        D = VT * Mu
+        out["D"] = D
+        if dpdx is not None:
+            g = _num(dpdx, "dp/dx (m⁻⁴)")
+            jd = -Q_C * D * g
+            out["J_dif"] = jd
+            if p is not None:
+                P = _num(p, "p (m⁻³)")
+                if P <= 0:
+                    raise EntradaInvalida("p > 0")
+                e = -jd / (Q_C * Mu * P)
+                out["E_eq"] = e
+                ok = abs(Q_C * Mu * P * e + jd) <= max(abs(jd), Decimal(1)) * _TOL
+        if v is not None:
+            out["E_v"] = _num(v, "v (m/s)") / Mu
+    tr.anade("transporte", "D = VT·μ; J_dif; E_eq", despues=str(out), motivo="Einstein y equilibrio")
+    return _res(calc, "J = q μ p E − q D dp/dx = 0", out, f"μ={mu}", tr, ok,
+                "J_deriva + J_dif = 0 en E_eq" if ok else "DIFIERE", "m²/s/A·m⁻²/V·m⁻¹")
+
+
+__all__ = ["calc_pn_potenciales", "calc_mos_estructura", "calc_mos_punto", "calc_campo_lineal",
+           "calc_mos_lineal", "calc_vfb", "calc_barra", "calc_transporte"]
