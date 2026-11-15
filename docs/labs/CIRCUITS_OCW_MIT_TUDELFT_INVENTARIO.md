@@ -1,0 +1,36 @@
+# Circuitos: material abierto de MIT OCW y TU Delft OCW (inventario honesto)
+
+Fecha: 2026-11-15. Licencia de las fuentes: CC BY-NC-SA 4.0 (MIT OCW y TU Delft OCW). No se versionan los PDF; se cita la fuente
+y se codifican los datos y las cifras impresas como casos de prueba.
+Copias locales: `Downloads/Circuits_Lab_Ejercicios/` (6 cursos MIT en zip oficial + 13 PDF de TU Delft). Nota: la plataforma
+de TU Delft OCW anuncia su sustitución a finales de 2026.
+
+## 1. Qué se descargó y qué se ha usado
+
+| Fuente | PDF descargados | Con «sol/answers» en el nombre | Probado en | Estado |
+|---|---|---|---|---|
+| MIT 6.101 (2007) | 59 | 6 | `tests/test_circuits_mit_ocw_6101.py` (19 pruebas) | **parcial**: PS1 P1,P2,P4,P5; PS2 P1,P4; PS3 P1; PS4 P1,P4. Un hueco documentado |
+| MIT 6.622 (2023) | 157 | 20 | `tests/test_circuits_mit_ocw_6622.py` (17 pruebas) |X PS3–PS5, PS7, PS9–PS10 y Assessments: no examinados (manuscritos, KPVS o datos de hojas de características) |
+| MIT 6.013 (2009) | 72 | 12 | `tests/test_circuits_mit_ocw_6013.py` (7 pruebas) | **parcial**: PS6.1(a), PS6.2(a)(b)(c), PS7.1(b)(c), PS7.2(a). El resto es campos/ondas planas: fuera del motor de circuitos |
+| TU Delft ET4119 | 13 | 6 | `tests/test_circuits_tudelft_et4119.py` (6 pruebas) | **parcial**: HW2 P1. HW1 y HW2 P2 solo aritmética |
+| MIT 6.003 (2011) | 111 | 25 | `tests/test_circuits_mit_ocw_6003.py` (9 pruebas) | **parcial**: HW7 P3 (oscilador RC de tres etapas, K = 8) , HW4 P6 (divisores y RLC) y HW9 P5 (RC con onda cuadrada). Revisadas todas las soluciones: solo sol04, sol07 y sol09 son circuitales; HW4 P4 (valor inicial/final) es Laplace puro y no se codificó |
+| MIT 6.012 (2005 y 2009) | 151 | 13 | `tests/test_circuits_mit_ocw_6012.py` (5 pruebas) | **parcial**: diagnóstico P1–P3 y examen 1 S06 P1(a)(b). Examen 2, S08, 2005 y finales sin usar. **Dos discrepancias documentadas** (§2) |
+| TU Delft ET4252 / ET8017 | (en los 13) | respuestas 2007–2009 | — | **no usado** |
+
+Total de pruebas nuevas de este bloque: 63 (19 + 17 + 7 + 6 + 5 + 9); ejecutadas juntas con las 78 de García: 141 pasan. «Probado» significa: la cifra impresa de la solución oficial coincide con el motor y con un oráculo propio, bajo las tolerancias del redondeo impreso. No significa cobertura del curso.
+
+## 2. Huecos del motor encontrados
+
+- `calc_jfet` solo modela puerta a masa; el problema 6.101 PS3-P4 (puerta a 6 V con divisor) da ID = 3,65 mA y el motor no lo cubre (la prueba `test_hueco_calc_jfet_no_admite_puerta_polarizada_ps3_p4` falla si alguien lo amplía).
+- `calc_bjt_q` fija VBE = 0,7 V; 6.101 PS2-P3 usa 0,6 V (no probado por eso).
+- `calc_bjt_q` es NPN con divisor; los PNP se probaron por simetría con el NPN espejo (6.101 PS2-P4).
+- **Discrepancia en la solución impresa (6.012 diagnóstico P3)**: con C = 4 V⁻² del enunciado, R = 20,4 Ω en V = 2 V; la solución imprime 40 Ω (correspondería a C = 2 V⁻²). No es un fallo del motor.
+- `calc_semiconductor` fija ni = 1,5·10¹⁰ cm⁻³ y μn/μp = 1350/480 cm²/Vs, y el texto de 6.012 usa ni = 10¹⁰ y μp = 600: no se pueden reproducir sus cifras con el motor (la conductividad difiere ~20 %). Las constantes de material no son seleccionables.
+- Convenio de `G` (VCCS): entrega la corriente en el pin «+»; la orientación contraria da un circuito distinto (comprobado en 6.012 diagnóstico P1).
+- Para las reconstrucciones de circuitos a partir de la solución impresa (6.101 PS4 P1 y P4; 6.012 diagnóstico P1) la figura no estaba disponible: son interpretaciones mías contrastadas con las cifras impresas.
+
+## 3. Lo que esto no prueba
+
+- Ni cierra el criterio (b) de CI-1/CI-2 ni de ninguna otra fase; añade evidencia parcial a CI-1, CI-2, CI-9, CI-10 y CI-11.
+- Las soluciones manuscritas (6.622 Assessments, PS5–PS10; 6.012) están escaneadas y no se han leído.
+- La CI de GitHub no se ha ejecutado.
