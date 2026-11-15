@@ -81,6 +81,9 @@ def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
 class EngineeringPanel(QWidget):
     def __init__(self, app, parent=None):
         super().__init__(parent)
+        self._sesion = None            # ejercicio abierto en el laboratorio (CI-13, §15.5)
+        self._reloj_ej = None
+        self._tips_orig: dict = {}
         self.app = app  # AcademicApp facade
         self.eng = app.engineering
         self.project: str | None = None
@@ -141,6 +144,9 @@ class EngineeringPanel(QWidget):
         self.btn_ejercicios = QPushButton("Ejercicios…")
         self.btn_ejercicios.setToolTip("Generar, importar y corregir ejercicios de circuitos, "
                                        "con pistas graduadas (§15)")
+        self.btn_tutor = QPushButton("Explicar…")
+        self.btn_tutor.setToolTip("La resolución paso a paso, en cinco niveles, con preguntas, modos "
+                                  "didácticos y cuaderno (§16)")
         self.btn_smith = QPushButton("Carta de Smith…")
         self.btn_smith.setToolTip("La impedancia de carga sobre la carta de Smith, con la "
                                   "rejilla y el círculo de ROE (§17.5)")
@@ -256,7 +262,7 @@ class EngineeringPanel(QWidget):
         self.btn_sim = QPushButton("Estado de los motores")
         for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
                   self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
-                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith, self.btn_ejercicios,
+                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith, self.btn_ejercicios, self.btn_tutor,
                   self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
                   self.btn_etapa, self.btn_sparams, self.btn_conmutacion,
                   self.btn_conmutacion_bjt, self.btn_trazador, self.btn_heterounion,
@@ -473,6 +479,7 @@ class EngineeringPanel(QWidget):
         self.btn_iv.clicked.connect(self._curva_i_v)
         self.btn_smith.clicked.connect(self._carta_smith)
         self.btn_ejercicios.clicked.connect(self._ejercicios)
+        self.btn_tutor.clicked.connect(self._tutor)
         self.btn_mason.clicked.connect(self._mason)
         self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
@@ -581,6 +588,7 @@ class EngineeringPanel(QWidget):
                        (self.btn_hs, "Elige un circuito primero")):
             b.setToolTip("" if b.isEnabled() else tip)
         self._sync_edit_actions()
+        self._aplica_bloqueos()
 
     def _sync_edit_actions(self) -> None:
         hist = self._hists.get(self._hist_key())
@@ -2302,7 +2310,132 @@ class EngineeringPanel(QWidget):
         from academic_core.ui.circuits_ejercicios import abre_dialogo
         i = self.projects.currentRow()
         abre_dialogo(self, self.app, lambda: self._pnames[i] if 0 <= i < len(self._pnames) else None,
-                     self.refresh_projects)
+                     self.refresh_projects, al_abrir=self._abre_ejercicio,
+                     al_entregar=self._ejercicio_entregado)
+
+    def _tutor(self) -> None:
+        """Explicación y tutor (CI-14, §16): ventana no modal; los pasos se pintan en el lienzo."""
+        from academic_core.ui.circuits_tutor import abre_dialogo
+        if self._sesion is not None and not self._sesion.permite("pasos"):
+            show_ui_error(self, ValueError("El ejercicio abierto bloquea la explicación paso a paso."),
+                          "Explicar")
+            return
+        lienzo = self.schematic.canvas
+
+        def netlist():
+            if not (self.project and self.circuit_name):
+                return None
+            c = self._view_circuit()
+            return c.to_netlist() if c is not None else None
+
+        def pinta(refs, nudos):
+            from academic_core.ui.canvas import Selection
+            if lienzo.circuit is None:
+                return
+            lienzo._set_selection(Selection(frozenset(r.upper() for r in refs)), notify=False)
+            lienzo.resalta_red(nudos[0] if nudos else None)
+
+        def referencias():
+            c = self._view_circuit() if (self.project and self.circuit_name) else None
+            return [x.ref for x in c.components] if c is not None else []
+
+        def nudos():
+            c = self._view_circuit() if (self.project and self.circuit_name) else None
+            return sorted(c.nets) if c is not None else []
+
+        self._dialogo_tutor = abre_dialogo(self, self.app, netlist, pinta, referencias, nudos)
+
+    # -- ejercicio abierto en el laboratorio: restricciones, cronómetro y nudo (CI-13, §15.5) ----
+    #: acción del ejercicio → botones del laboratorio que bloquea (nombres de atributo). El
+    #: dominio solo conoce los nombres de acción; esto es la correspondencia con la interfaz.
+    _GRUPOS_BLOQUEO = {
+        "resolver": ("btn_oracle", "btn_calc", "btn_equiv", "btn_punto_q"),
+        "analizar": ("btn_laplace", "btn_hs", "btn_jw", "btn_barrido", "btn_outputs", "btn_mason",
+                     "btn_hipotesis", "btn_etapa", "btn_sparams", "btn_realimentacion",
+                     "btn_estabilidad", "btn_compensacion", "btn_filtros", "btn_osciladores"),
+        "calculadoras": ("btn_calc", "btn_gum", "btn_smith", "btn_ci9"),
+        "simular": ("btn_trazador", "btn_iv", "btn_ruido", "btn_conmutacion", "btn_conmutacion_bjt"),
+        "pasos": ("btn_view_transform",),
+        "editar": ("btn_add_comp", "btn_import_spice", "btn_import_kicad", "btn_import_ltspice",
+                   "btn_import_falstad", "btn_paste", "btn_paste_in", "btn_cut", "btn_dup",
+                   "btn_group", "btn_ungroup", "btn_library", "btn_params", "btn_serie",
+                   "btn_piezas", "btn_nueva_pieza", "btn_import_lib", "btn_lib_fab"),
+    }
+
+    def _abre_ejercicio(self, proyecto: str, circuito: str, sesion) -> None:
+        """Selecciona el circuito del ejercicio, aplica sus restricciones y arranca el cronómetro."""
+        from PySide6.QtCore import QTimer
+        self._fin_ejercicio()
+        self.refresh_projects()
+        if proyecto in self._pnames:
+            self.projects.setCurrentRow(self._pnames.index(proyecto))
+        if circuito in self._cnames:
+            self.circuits.setCurrentRow(self._cnames.index(circuito))
+        self._sesion = sesion
+        sesion.inicia()
+        if sesion.cronometro is not None:
+            self._reloj_ej = QTimer(self)
+            self._reloj_ej.timeout.connect(self._tick_ejercicio)
+            self._reloj_ej.start(1000)
+        self._aplica_bloqueos()
+        self._tick_ejercicio()
+        if sesion.destacar and self.schematic.canvas.circuit is not None:
+            if not self.schematic.canvas.resalta_red(sesion.destacar):
+                self.status.setText(f"Ejercicio: el nudo {sesion.destacar} no está en el lienzo")
+
+    def _tick_ejercicio(self) -> None:
+        s = self._sesion
+        if s is None:
+            return
+        txt = "Ejercicio (examen)" if s.modo == "examen" else "Ejercicio"
+        if s.cronometro is not None:
+            r = int(s.cronometro.restante())
+            txt += f" · {r // 60:02d}:{r % 60:02d}" + (" · tiempo agotado" if s.cronometro.agotado else "")
+        self.status.setText(txt)
+
+    def _aplica_bloqueos(self) -> None:
+        s = self._sesion
+        if s is None:
+            return
+        for accion, nombres in self._GRUPOS_BLOQUEO.items():
+            if s.permite(accion):
+                continue
+            for n in nombres:
+                b = getattr(self, n, None)
+                if b is not None:
+                    self._tips_orig.setdefault(n, b.toolTip())
+                    b.setEnabled(False)
+                    b.setToolTip(f"Bloqueado por el ejercicio ({accion})")
+        self.schematic.canvas.read_only = not s.permite("editar")
+
+    def _ejercicio_entregado(self, sesion) -> None:
+        """El alumno entregó: en estudio se desbloquea la solución; en examen, no."""
+        if sesion is self._sesion:
+            self._restaura_botones()
+            self._aplica_bloqueos()
+            self._tick_ejercicio()
+
+    def _restaura_botones(self) -> None:
+        for nombres in self._GRUPOS_BLOQUEO.values():
+            for n in nombres:
+                b = getattr(self, n, None)
+                if b is not None:
+                    b.setEnabled(True)
+                    if n in self._tips_orig:
+                        b.setToolTip(self._tips_orig[n])
+        self._sync_actions()
+        self.schematic.canvas.read_only = False
+
+    def _fin_ejercicio(self) -> None:
+        """Sale del ejercicio: para el reloj y devuelve el laboratorio a su estado normal."""
+        t = getattr(self, "_reloj_ej", None)
+        if t is not None:
+            t.stop()
+            self._reloj_ej = None
+        if self._sesion is not None:
+            self._sesion = None
+            self._restaura_botones()
+            self.status.setText("Sin proyecto" if not self.project else self.project)
 
     def _carta_smith(self) -> None:
         """La carta de Smith de una impedancia de carga (CI-7 §17.5)."""

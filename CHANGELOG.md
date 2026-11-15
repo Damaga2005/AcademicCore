@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-15 - Circuitos, CI-14 «Tutor y explicación» y lo que quedaba de CI-13 (ninguna de las dos se declara cerrada)
+
+- **CI-14** (`domain/circuits/tutor/`, `application/circuits_tutor.py`, `ui/circuits_tutor.py`, migración 029): la explicación sale de la
+  traza del motor (`InformeDC` de §4, `Resultado` de calculadoras y `ExecutionTrace` E0) en **cinco niveles** (frase, resumen, pasos,
+  detallado, demostración con 10 deducciones contrastadas con oráculos independientes), con **sello**, hipótesis visibles y límites de modelo.
+  **Verificador de cifras**: cada número, unidad y nombre de componente del texto debe estar en la traza; si no, se enseña la traza cruda.
+  Preguntas frecuentes con plantilla trazable, LLM opcional restringido a la traza (por defecto desactivado), modos **predice y corrige**,
+  **asistido**, **pista graduada** (con efecto real en la evidencia de maestría), **qué pasaría si** (sensibilidad analítica), **encuentra el
+  error** y **comparación de métodos**, y **cuaderno** exportable a Markdown, HTML, LaTeX y DOCX con las convenciones del Anexo C en cabecera.
+  Nivel recordado por usuario; ventana «Explicar…» no modal que resalta el nudo y selecciona los componentes de cada paso.
+- **Defectos propios hallados al probar y corregidos**: verificador cuadrático (79 s con 10⁵ letras), literal ilegible saltado en silencio,
+  «2 µA» aceptado por «2 mA», «10» aceptado por redondeo de «11», `True` aceptado como nivel de pista.
+- **No hecho / hueco declarado**: 23 de 58 contenidos de §16.1 **no aparecen** en las trazas de los solvers (transitorio, AC, dispositivos,
+  pequeña señal, línea…; ver el gate), sustituciones como capas de dibujo, PDF del cuaderno, UI del modo asistido, LLM real (solo probado con un
+  proveedor falso), modos fuera de DC lineal. 227 pruebas nuevas; mutaciones manuales de código nuevo: 154 aplicadas (111 de CI-14, 43 del cierre de CI-13), 6 vivas (equivalentes o inalcanzables, declaradas) y 1 eliminada por ser código muerto. `GATE-CIRCUITS-LAB-CI14.md`.
+- **CI-13, lo que quedaba abierto**: asistente de **enunciado en texto** (nunca pone la clave), **herramientas restringidas, bloqueo de «resolver»,
+  cronómetro y nudo destacado** al abrir un ejercicio en el laboratorio, **ejercicio → concepto de maestría automático** (un concepto por bloque),
+  **21 ejemplos de libro** (3 por bloque en 7 bloques) y `circuito` **no lineal en pequeña señal** (además, la continua con C o L ya no queda «no verificada»).
+  Sigue **bloqueado** el conjunto dorado de exámenes reales (PDF del usuario). 84 pruebas nuevas. `GATE-CIRCUITS-LAB-CI13-CIERRE.md`.
+
 ## 2026-11-14 - Circuitos, CI-13 olas 9–12: 16 plantillas, pistas, adaptación, importación, transitorio, no lineales, esquema y UI (CI-13 NO cerrada)
 
 - **16/16 plantillas** de §15.3 (ola 9) con todas sus trampas; **pistas graduadas** (método/valor/solución); **siguiente según fallos** (heurística determinista, migración 028); **importar B.2**; 7 **ejemplos de libro**.

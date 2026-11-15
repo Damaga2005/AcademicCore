@@ -6,8 +6,9 @@ Solo widgets: genera, importa, corrige y da pistas **a través de**
 (con pistas) y modo examen (sin pistas, y la corrección tampoco las da). El alumno
 es ``alumno`` (la aplicación es de una sola persona).
 
-No hace: abrir el esquema del ejercicio en el editor ni cargar el contraejemplo
-en el lienzo (§15.4.3.4, §15.5).
+Abrir el ejercicio en el laboratorio le pasa a la página la **sesión** (acciones bloqueadas,
+cronómetro y nudo a destacar, ``exercises/restricciones.py``); entregar la cierra. No hace: cargar el
+contraejemplo del corrector en el lienzo (§15.4.3.4).
 """
 
 from __future__ import annotations
@@ -39,8 +40,12 @@ AYUDA_TIPO = {
 
 
 class EjerciciosPanel(QWidget):
-    def __init__(self, servicio, parent=None, ingenieria=None, proyecto=None, refresca=None):
+    def __init__(self, servicio, parent=None, ingenieria=None, proyecto=None, refresca=None,
+                 al_abrir=None, al_entregar=None):
         super().__init__(parent)
+        self.al_abrir = al_abrir            # (proyecto, circuito, sesion) -> None
+        self.al_entregar = al_entregar      # (sesion) -> None
+        self.sesion = None
         self.svc = servicio
         self.eng = ingenieria          # CircuitsService, para abrir circuitos en el laboratorio
         self.proyecto = proyecto or (lambda: None)
@@ -195,7 +200,7 @@ class EjerciciosPanel(QWidget):
             d = self.svc.descripcion(crudo)
         except AcademicCoreError as e:
             return self._error(e)
-        self.crudo, self.ultima = crudo, None
+        self.crudo, self.ultima, self.sesion = crudo, None, None
         self._objetivos = d["objetivos"]
         datos = "\n".join(f"  {k} = {v}" for k, v in d["datos"].items())
         self.enunciado.setPlainText(f"{d['enunciado']}\n\nDatos:\n{datos}" if datos else d["enunciado"])
@@ -225,7 +230,14 @@ class EjerciciosPanel(QWidget):
         except AcademicCoreError as e:
             return self._error(e)
         self.ultima = r
-        lineas = [f"Veredicto: {r['veredicto']} — {r['puntos']} / {r['total']} puntos"]
+        lineas = []
+        if self.sesion is not None:
+            ent = self.sesion.entrega()
+            if self.al_entregar is not None:
+                self.al_entregar(self.sesion)
+            if ent["fuera_de_tiempo"]:
+                lineas.append("⚠ Entregado fuera de tiempo (el cronómetro había terminado).")
+        lineas.append(f"Veredicto: {r['veredicto']} — {r['puntos']} / {r['total']} puntos")
         for p in r["por_paso"]:
             lineas.append(f"• {p['id']}: {p['estado']} ({p['puntos']}/{p['maximo']})"
                           + (f" — {'; '.join(p['notas'])}" if p["notas"] else ""))
@@ -249,11 +261,18 @@ class EjerciciosPanel(QWidget):
         if self.crudo is None or p is None:
             return
         try:
-            n = self.svc.abre_en_laboratorio(self.eng, p, self.crudo)
+            r = self.svc.abre_ejercicio(self.eng, p, self.crudo, self.modo.currentData())
         except (AcademicCoreError, ValueError) as e:
             return self._error(e)
-        self.refresca()
-        self.estado.setText(f"Circuito «{n}» añadido al proyecto {p}.")
+        n, self.sesion = r["circuito"], r["sesion"]
+        if self.al_abrir is not None:
+            self.al_abrir(p, n, self.sesion)
+        else:
+            self.refresca()
+        extra = ""
+        if self.sesion.bloqueadas:
+            extra = " Bloqueado: " + ", ".join(sorted(self.sesion.bloqueadas)) + "."
+        self.estado.setText(f"Circuito «{n}» añadido al proyecto {p}.{extra}")
 
     def carga_respuesta(self) -> None:
         p = self._proyecto()
@@ -283,7 +302,7 @@ class EjerciciosPanel(QWidget):
         self.resultado.setPlainText(f"Pista {nivel}:\n{t}")
 
 
-def abre_dialogo(parent, app, proyecto=None, refresca=None) -> None:
+def abre_dialogo(parent, app, proyecto=None, refresca=None, al_abrir=None, al_entregar=None) -> None:
     from academic_core.ui.dialogs import DialogFrame
 
     class _D(DialogFrame):
@@ -293,7 +312,8 @@ def abre_dialogo(parent, app, proyecto=None, refresca=None) -> None:
                                      "determinista (§15.4).",
                              primary="Cerrar", secondary=None, min_width=820)
             self.panel = EjerciciosPanel(app.circuit_exercises, ingenieria=app.engineering,
-                                         proyecto=proyecto, refresca=refresca)
+                                         proyecto=proyecto, refresca=refresca, al_abrir=al_abrir,
+                                         al_entregar=al_entregar)
             self.body.addWidget(self.panel)
 
     _D().exec()

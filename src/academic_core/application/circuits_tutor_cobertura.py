@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: MIT
+"""CI-14 (§16.1): inventario de las operaciones explicables y de lo que su traza trae.
+
+Para cada fila de la tabla de §16.1 hay (a) un **productor real** (la función del laboratorio que
+resuelve y deja traza), (b) la lista de **contenidos** que el spec dice que la traza lleva
+(«elección del método con su justificación, ecuaciones, matriz, solución, comprobación…») y (c) las
+**palabras** con que se reconoce cada contenido en la explicación detallada. ``evalua()`` ejecuta
+los productores y dice, por fila: ¿explica en los cinco niveles con el verificador de cifras
+pasando?, ¿qué contenidos aparecen?, ¿cuáles faltan?
+
+Es una **comprobación por palabras clave**, no una lectura del sentido: «aparece» significa que
+la explicación contiene alguna de las palabras del contenido. Lo que falta es lo que **la traza del
+motor no trae** (no es un defecto del tutor, que no inventa): se declara como hueco, no se oculta.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+PUENTE = "br\nV1 A 0 12\nR1 A B 1k\nR2 B 0 2k\nR3 B C 3k\nR4 C 0 1k\nR5 A C 4k\n.end\n"
+DIVISOR = "t\nV1 IN 0 10\nR1 IN OUT 1k\nR2 OUT 0 2k\n.end\n"
+MULTI = "s\nV1 A 0 10\nV2 B 0 5\nR1 A C 1k\nR2 B C 2k\nR3 C 0 3k\n.end\n"
+
+
+def _dc(metodo):
+    def f():
+        from academic_core.domain.circuits.circuits.solver import resolver_dc
+        from academic_core.domain.circuits.circuits.spice import parse_spice
+        return resolver_dc(parse_spice(PUENTE)[0], metodo=metodo)
+    return f
+
+
+def _thev():
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    return resolver_dc(parse_spice(DIVISOR)[0], "THEVENIN", ("OUT", "0"))
+
+
+def _superposicion():
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    return resolver_dc(parse_spice(MULTI)[0], "APORTES")
+
+
+def _millman():
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    return resolver_dc(parse_spice(MULTI)[0], "DC_OP", None, "MILLMAN")
+
+
+def _transitorio():
+    from academic_core.domain.circuits.circuits.calc_tiempo import calc_rc_tau
+    return calc_rc_tau(r="1 kohm", c="1 uF")
+
+
+def _ac():
+    from academic_core.domain.circuits.circuits.calc_ac import calc_impedancia
+    return calc_impedancia("R=100 ohm;C=1 uF", "serie", "1 kHz")
+
+
+def _bjt_q():
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_bjt_q
+    return calc_bjt_q("12 V", "47 kohm", "10 kohm", "2.2 kohm", "470 ohm")
+
+
+def _bjt_ps():
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_bjt_ps
+    return calc_bjt_ps("1 mA")
+
+
+def _linea():
+    from academic_core.domain.execution.engineering_deep import explain_reflection
+    return explain_reflection("75+25j", "50")
+
+
+def _convertidor():
+    from academic_core.domain.circuits.circuits.convertidores import calc_dcdc
+    return calc_dcdc("buck", "12 V", "100 kHz", "100 uH", "100 uF", "10 ohm", "0.5")
+
+
+def _routh():
+    from academic_core.domain.execution.engineering_deep import explain_routh
+    return explain_routh("1", "1, 2, 3, 4, 5")
+
+
+def _margenes():
+    from academic_core.domain.execution.control import explain_margins
+    return explain_margins("1", "1, 3, 3, 1")
+
+
+def _gum():
+    from academic_core.domain.execution.uncertainty import explain_gum
+    return explain_gum("S", "S = A + B", {"A": "value=1; u=0.1", "B": "value=2; u=0.2"})
+
+
+@dataclass(frozen=True)
+class Contenido:
+    nombre: str
+    palabras: tuple          # alguna de estas (en minúsculas) en la explicación detallada
+
+
+@dataclass(frozen=True)
+class Operacion:
+    id: str
+    fila: str                # la fila de §16.1
+    productor: object        # () -> InformeDC | Resultado | ExecutionTrace
+    contenidos: tuple
+
+
+DC = (Contenido("elección del método con su justificación", ("por qué",)),
+      Contenido("ecuaciones", ("ecuaci",)),
+      Contenido("matriz", ("matriz",)),
+      Contenido("solución", ("v(b)", "solución")),
+      Contenido("comprobación KCL/KVL", ("kcl",)),
+      Contenido("balance de potencias", ("balance de potencias",)))
+
+OPERACIONES = (
+    Operacion("dc-nodal", "Resolución DC por nodos/mallas/MNA", _dc("NODAL"), DC),
+    Operacion("dc-mallas", "Resolución DC por nodos/mallas/MNA", _dc("MALLAS"), DC),
+    Operacion("dc-mna", "Resolución DC por nodos/mallas/MNA", _dc("MNA"), DC),
+    Operacion("thevenin", "Thevenin/Norton/superposición/Millman", _thev,
+              (Contenido("qué se anula y por qué", ("anula", "apaga")),
+               Contenido("R_th paso a paso", ("rth", "r_th")),
+               Contenido("V_th paso a paso", ("vth", "v_th")),
+               Contenido("comprobación por el segundo camino", ("segundo camino",)))),
+    Operacion("superposicion", "Thevenin/Norton/superposición/Millman", _superposicion,
+              (Contenido("qué se anula y por qué", ("anula", "apaga")),
+               Contenido("comprobación por el segundo camino", ("segundo camino",)))),
+    Operacion("millman", "Thevenin/Norton/superposición/Millman", _millman,
+              (Contenido("comprobación por el segundo camino", ("segundo camino",)),)),
+    Operacion("transitorio", "Transitorio", _transitorio,
+              (Contenido("estado inicial", ("estado inicial",)), Contenido("τ", ("τ", "tau")),
+               Contenido("solución homogénea + particular", ("homogénea", "particular")),
+               Contenido("condiciones en t=0⁺", ("0⁺", "0+")), Contenido("valor final", ("valor final",)))),
+    Operacion("ac", "AC / fasores / Bode", _ac,
+              (Contenido("impedancias", ("impedancia",)), Contenido("H(jω)", ("h(j",)),
+               Contenido("asíntotas", ("asíntota",)), Contenido("quiebros", ("quiebro",)),
+               Contenido("fase", ("fase",)))),
+    Operacion("dispositivo", "Diodo/BJT/MOSFET", _bjt_q,
+              (Contenido("hipótesis de región", ("hipótesis", "región")),
+               Contenido("V_BE/V_ov", ("vbe", "vov")), Contenido("comprobación de la hipótesis", ("comprobación",)),
+               Contenido("re-hipótesis si falla", ("re-hip", "backtrack")))),
+    Operacion("pequena-senal", "Pequeña señal", _bjt_ps,
+              (Contenido("qué se sustituye (fuentes DC a tierra AC, C en cortocircuito…)", ("tierra", "cortocircuito")),
+               Contenido("modelo elegido y por qué", ("modelo",)), Contenido("parámetros", ("parámetro",)),
+               Contenido("ganancia", ("ganancia",)))),
+    Operacion("linea", "Línea/Smith/adaptación", _linea,
+              (Contenido("Γ", ("γ",)), Contenido("giro en la carta con el ángulo", ("giro",)),
+               Contenido("normalización", ("normaliz",)), Contenido("elección λ/4 o stub y por qué", ("λ/4", "stub")))),
+    Operacion("convertidor", "Convertidores", _convertidor,
+              (Contenido("balance voltios-segundo", ("voltios-segundo", "volt-segundo")),
+               Contenido("ripple", ("dil", "ripple", "rizado")), Contenido("CCM/DCM con comprobación", ("ccm", "dcm")))),
+    Operacion("routh", "Control", _routh,
+              (Contenido("Routh paso a paso", ("routh",)), Contenido("polos", ("polos",)))),
+    Operacion("margenes", "Control", _margenes, (Contenido("márgenes", ("margen", "gm", "pm")),)),
+    Operacion("gum", "GUM", _gum,
+              (Contenido("modelo", ("modelo",)), Contenido("fuentes de incertidumbre", ("fuente", "incertidumbre")),
+               Contenido("coeficientes de sensibilidad", ("coeficiente", "sensibilidad")),
+               Contenido("combinación", ("combinaci",)), Contenido("factor k", ("factor k", "k ="," k "))))
+)
+
+FILAS_DEL_SPEC = ("Resolución DC por nodos/mallas/MNA", "Thevenin/Norton/superposición/Millman", "Transitorio",
+                  "AC / fasores / Bode", "Diodo/BJT/MOSFET", "Pequeña señal", "Línea/Smith/adaptación",
+                  "Convertidores", "Control", "GUM")
+
+
+@dataclass(frozen=True)
+class ResultadoOperacion:
+    id: str
+    fila: str
+    explica_en_5_niveles: bool       # los 5 niveles salen y pasan el verificador de cifras
+    fallo: str
+    presentes: tuple
+    faltan: tuple
+
+
+def evalua(ids=None) -> tuple:
+    from academic_core.application.circuits_tutor import CircuitTutorService
+    from academic_core.domain.circuits.tutor import niveles as NV
+    s = CircuitTutorService()
+    out = []
+    for op in OPERACIONES:
+        if ids is not None and op.id not in ids:
+            continue
+        try:
+            e = s.explicable(op.productor())
+        except Exception as ex:  # noqa: BLE001 - un productor que falla es un hueco, no un éxito
+            out.append(ResultadoOperacion(op.id, op.fila, False, f"el productor falló: {ex}", (),
+                                          tuple(c.nombre for c in op.contenidos)))
+            continue
+        fallo = ""
+        for n in NV.NIVELES:
+            r = NV.explica(e, n)
+            if not r.verificado_cifras:
+                fallo = f"nivel {n}: {r.motivo}"
+                break
+        texto = NV.explica(e, "detallado").texto.lower()
+        pres = tuple(c.nombre for c in op.contenidos if any(w in texto for w in c.palabras))
+        falt = tuple(c.nombre for c in op.contenidos if c.nombre not in pres)
+        out.append(ResultadoOperacion(op.id, op.fila, not fallo, fallo, pres, falt))
+    return tuple(out)

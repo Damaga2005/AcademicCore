@@ -1,0 +1,118 @@
+# Gate — Circuitos, CI-14 «Tutor y explicación» (2026-11-15)
+
+**Estado: CI-14 hecha en su alcance salvo lo listado en §5; no se declara «completa» ni «certificada».**
+Local, Linux, Python 3.13, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0). **No es CI**: la CI de GitHub no
+se ha ejecutado. Spec: `CIRCUITS_LAB.md` §16. Acompaña a `GATE-CIRCUITS-LAB-CI13-CIERRE.md` (lo que quedaba de CI-13).
+
+## 1. Inventario (spec §16 → implementación → pruebas → estado)
+
+| Punto del spec | Implementación | Pruebas | Estado |
+|---|---|---|---|
+| §16.1 traza → explicación (fuente de verdad) | `tutor/explicable.py`: adaptadores de `InformeDC` (§4) y `Resultado` de calculadoras a una forma común; el de `ExecutionTrace` E0 está en `application/circuits_tutor_e0.py` (el dominio de circuitos no importa la capa E0); no recalcula | `test_circuits_ci14_niveles.py`, `_extra.py`, `_cobertura.py` | **hecho** para los 3 orígenes; ver §3 para los **contenidos** que la traza no trae |
+| §16.1 verificador «cada número del texto aparece en la traza» | `tutor/cifras.py` (cifras con redondeo y prefijo SI, signo, fracciones del motor, nombres de componente, unidades); `niveles.explica` lo aplica a cada texto y, si falla, devuelve la traza cruda | `test_circuits_ci14_cifras.py` (46) | **hecho**; verificador de **forma**, no de afirmaciones |
+| §16.1 tabla de operaciones explicables (10 filas) | `application/circuits_tutor_cobertura.py` (15 operaciones con productor real) | `test_circuits_ci14_cobertura.py` (5) | **10/10 filas con productor**, los 5 niveles verificados en las 15; **23 de 58 contenidos no aparecen** (§3) |
+| §16.2 cinco niveles | `tutor/niveles.py` | `test_circuits_ci14_niveles.py` (20) | **hecho**; el nivel «Demostración» usa un catálogo de 10 deducciones (§3.3) |
+| §16.2 «el nivel se elige por pregunta y se recuerda por usuario» | migración 029 `circuit_tutor_levels`, `CircuitTutorService.nivel_de/fija_nivel` | `test_circuits_ci14_servicio_cuaderno.py` | **hecho** |
+| §16.3 explicación sobre el esquema, anterior/siguiente y teclado | `ui/circuits_tutor.py` + botón «Explicar…»: ventana no modal, ←/→, selecciona los componentes y resalta el nudo del paso (`elementos_citados`) | `test_circuits_ci14_ui.py` (11, Qt sin pantalla) | **en parte**: resalta y selecciona, **no** dibuja las sustituciones como capas (§5) |
+| §16.3 retroceder, cambiar un valor y reejecutar | `modos.propaga` (reejecuta la resolución DC con valores nuevos y lista lo que cambia) | `test_circuits_ci14_extra.py` | **hecho solo para DC lineal**; no reejecuta calculadoras ni trazas E0 |
+| §16.4 modo estudio («predice y corrige») | `modos.preguntas_de/evalua/SesionEstudio` (lector de CI-13, error típico por patrón) | `test_circuits_ci14_modos.py` | **hecho** para DC (método, hipótesis, incógnitas) |
+| §16.4 modo asistido | `modos.SesionAsistida` (método válido por **ejecución** de cada método + cada incógnita por equivalencia numérica) | ídem | **hecho en el servicio**; **sin UI** |
+| §16.4 pista graduada con penalización | `modos.pista/efecto_pista/factor_maestria` + `CircuitExercisesService.evidencia(pistas=…)` | ídem + `servicio_cuaderno` (con `MasteryService` real) | **hecho**; la penalización es una **decisión de diseño** (ver §4) |
+| §16.4 «qué pasaría si» con sensibilidad calculada | `modos.que_pasaria_si` (sensibilidad **analítica** de `mna/sensitivity` + recálculo exacto) | `test_circuits_ci14_modos.py` (contra la fórmula cerrada del divisor) | **hecho** para DC lineal (tensión de nudo) |
+| §16.4 «encuentra el error» | `modos.desafio_error/evalua_error` (errores de `mistakes.CATALOGO`, tipo `dc`) | ídem (200 semillas) | **hecho** |
+| §16.4 comparación de métodos | `modos.compara_metodos` (cada método aplicable, con el motivo de los que no) | ídem | **hecho**; «más corto» = menor coste del selector, no optimalidad |
+| §16.5 LLM restringido | `CircuitTutorService._llm` (contexto = traza serializada, sin datos del alumno; texto verificado; por defecto `NullProvider`) | `servicio_cuaderno` con un proveedor falso | **hecho** y **probado solo con un proveedor falso**: no se ha probado con un modelo real |
+| §16.6 honestidad (sello, hipótesis, límites, discrepancias, «óptimo/mínimo») | `tutor/honestidad.py` | `niveles`, `extra` | **hecho** (ver §4 sobre la clasificación de discrepancias) |
+| §16.7 cuaderno y exportación | `tutor/cuaderno.py` (`Document` de `documents/`) → Markdown, HTML, LaTeX, DOCX; migración 029 `circuit_notebooks` | `servicio_cuaderno`, `ui` | **hecho** menos el **PDF** del cuaderno (§5); convenciones del Anexo C en cabecera, las no declaradas marcadas «supuesta» |
+| §16.8 preguntas frecuentes con plantilla trazable | `tutor/faq.py` (5 tipos; devuelve paso e hipótesis) | `test_circuits_ci14_demostraciones_faq.py` | **hecho** para los 5 tipos; lo demás, LLM restringido o «no puedo responder» |
+
+## 2. Evidencia
+
+- **227 pruebas nuevas de CI-14** en 8 ficheros: cifras 46, niveles 20, demostraciones + FAQ 68, modos 28, extra 28,
+  servicio y cuaderno 21, cobertura 5, UI 11.
+- **Oráculos independientes**: Fraction con eliminación gaussiana propia (puente de 5 resistencias), fórmula cerrada del
+  divisor (tensión, derivada, sensibilidad normalizada y recálculo), derivada numérica de 4.º orden, Runge–Kutta 4, `cmath`,
+  una conmutación discretizada y el amplificador con ganancia finita para las 10 deducciones del nivel «Demostración».
+- **Barridos finitos**: 200 semillas del desafío de error; todos los redondeos k = 1..8 en los dos modos de 8 valores del
+  contexto; 4 tablas completas (nivel de pista × veredicto, 12 casos).
+- **Mutaciones** (aplicación manual de cambios de una línea y repetición de las pruebas del módulo; ver `scratchpad/mutar.py`,
+  no versionado): `cifras.py` 22 → 15 detectadas en la 1.ª pasada, 3 más tras añadir pruebas, 1 era código muerto (eliminado) y
+  **3 equivalentes sin matar** (una guarda de signo redundante con la comparación, una alternativa de la máscara de índices
+  redundante con otra y el tope de un cuantificador que solo afecta al tiempo); `niveles.py` 15/15 (2 tras pruebas nuevas);
+  `honestidad.py` 11/11 (1 mutante mal formado no se aplicó); `faq.py` 10/10; `explicable.py` 9/9 (1 no aplicado);
+  `modos.py` 33 → 31 detectadas, **2 vivas** (una guarda inalcanzable —un error del catálogo siempre cambia un valor no nulo— y un
+  atajo cuyo efecto observable coincide con la excepción que haría el motor); `cuaderno.py` 10/10. El catálogo de demostraciones
+  se prueba con **30 fórmulas equivocadas** (3 por deducción), todas detectadas.
+- **Defectos reales hallados y corregidos al probar** (todos de código mío de esta fase):
+  1. el verificador era **cuadrático** con letras seguidas sin dígitos (79 s con 10⁵ caracteres): cuantificadores acotados y tope de 60 000;
+  2. un literal numérico ilegible (`1e999999999999`) se **saltaba en silencio** (fallaba abierto): ahora cuenta como cifra no verificada;
+  3. con unidad, «2 µA» pasaba por «2 mA» (se comparaba también el número sin prefijo): solo se compara el valor en base;
+  4. el entero «10» pasaba por redondeo de «11» (1 cifra): un entero se lee exacto;
+  5. las pistas aceptaban `True` como nivel 1 (en Python `True == 1`);
+  6. **capas**: la 1.ª pasada de la suite completa dio 6 fallos de arquitectura míos (`domain/circuits/tutor` importaba `application` y `domain.execution`, prohibido por
+     `test_architecture`, `test_e0_execution_trace`, `test_f8q6/q7` y `test_e01_z04`); el adaptador E0 y la cobertura se movieron a `application/`. Y `test_migration` fijaba 28 migraciones (ahora 29).
+- Salida `ruff --select F` limpia en los ficheros nuevos y tocados. El repositorio no tiene configuración de ruff ni mypy: no se ha pasado nada más.
+
+## 3. Lo que la traza del motor no trae (hueco declarado, no del tutor)
+
+`application/circuits_tutor_cobertura.py` reconoce, por **palabras clave** en la explicación detallada, cada contenido que §16.1 dice que la traza
+lleva. Resultado observado (`test_inventario_de_huecos_congelado` lo congela): **35 de 58 contenidos aparecen; 23 no**:
+
+| Operación | No aparece |
+|---|---|
+| DC nodal / mallas / MNA | matriz (nodal), ecuaciones y matriz (mallas), ecuaciones (MNA) |
+| Superposición | qué se anula y por qué |
+| Transitorio (`calc_rc_tau`) | estado inicial, solución homogénea + particular, condiciones en t=0⁺, valor final |
+| AC (`calc_impedancia`) | H(jω), asíntotas, quiebros |
+| Diodo/BJT/MOS (`calc_bjt_q`) | V_BE/V_ov, comprobación de la hipótesis, re-hipótesis si falla |
+| Pequeña señal (`calc_bjt_ps`) | qué se sustituye, modelo elegido y por qué, parámetros, ganancia |
+| Línea (`explain_reflection`) | giro en la carta con el ángulo, normalización, elección λ/4 o stub |
+| GUM | combinación |
+
+«No aparece» significa que ninguna de las palabras del contenido está en el texto; **no** prueba que el solver no haga
+ese paso (puede hacerlo y no registrarlo, o registrarlo con otras palabras). Arreglarlo es cambiar la traza de cada solver, no el tutor
+(que no inventa lo que la traza no dice). Cada productor se ha probado con **un** caso; no hay barrido de entradas por solver.
+
+### 3.3 El nivel «Demostración»
+
+Catálogo cerrado de **10** deducciones (g_m, divisor, carga RC, f_c, R_th, A_v no inversor, r_π, buck, λ/4, Γ), pertinentes por
+palabras de la traza. Cada una se contrasta con un oráculo independiente; eso es **evidencia numérica de que la fórmula final es
+correcta, no una demostración formal del paso algebraico** (el texto lo dice). El bloque va **fuera del verificador de cifras**
+(es texto de catálogo, no sale de la traza) y se rotula como tal; sin deducción aplicable lo dice y no inventa una.
+
+## 4. Lo que no se ha demostrado / decisiones declaradas
+
+- El verificador comprueba **cifras, unidades y nombres**, no si una frase es **verdadera** («el diodo está en directa»): una afirmación
+  falsa sin números pasa. No lee números escritos con letras.
+- «Óptimo/mínimo» se detecta por palabras; una paráfrasis («la mejor opción») pasa.
+- La **penalización de las pistas** (0.8 / 0.5 / 0) es una **decisión de diseño no validada**. `MasteryService` actualiza con peso fijo,
+  así que la penalización real es **quitar el veredicto** (nivel 2: un acierto deja de contar; nivel 3: nada cuenta), no escalarlo; el
+  multiplicador solo afecta a la puntuación informada.
+- `discrepancia()` clasifica por **indicios** (redondeo, un error típico del catálogo, desconocida); «convención» es una hipótesis, no una certeza.
+- El tutor con LLM solo se ha probado con un **proveedor falso**; con Ollama o con un modelo real no se ha ejecutado nada.
+- No se han hecho pruebas con alumnos: que los niveles o los modos **enseñen** no está medido.
+- Los modos de predicción, asistido, error y comparación son para **resoluciones DC lineales**; no hay modos sobre transitorio, AC ni dispositivos no lineales.
+- La UI solo se ha ejercitado sin pantalla; no se ha revisado el aspecto ni la accesibilidad.
+- La CI de GitHub.
+
+## 5. Lo que sigue sin hacer o bloqueado (CI-14 **no** se cierra)
+
+1. **Traza→explicación «en todos los solvers»**: 23 de 58 contenidos de §16.1 no aparecen (§3); faltan además solvers sin adaptador probado (convertidores
+   aislados, filtros, osciladores, PLL, ADC/DAC, RF más allá de la reflexión, magnéticos, térmico).
+2. **Sustituciones pintadas sobre el esquema** («C₁ → cortocircuito en media banda…») como capas de dibujo (§16.3): solo se resalta el nudo y se seleccionan los componentes.
+3. **PDF** del cuaderno (se escribe desde el HTML con `ui/informe_pdf`, no cableado desde el panel).
+4. **UI del modo asistido** y de la pista graduada del tutor (la de ejercicios de CI-13 sí tiene).
+5. Reejecución de la traza al cambiar un valor para calculadoras y trazas E0 (§16.3): solo DC lineal.
+6. **LLM real** (Ollama): no probado; la redacción de variantes de **enunciado** (§16.5) no está hecha.
+7. Convenciones: el cuaderno muestra las del Anexo C **por defecto** y las declaradas; **no recalcula** al cambiar una convención y mostrar la diferencia (Anexo C).
+
+CI-10 y siguientes no se han tocado en esta fase.
+
+## 6. Comandos y resultados (local, no CI)
+
+```text
+PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -o addopts="" tests -m "not slow and not perf and not external" -q -n 4
+```
+Resultado observado sobre el estado final de esta fase y del cierre de CI-13: **0 fallos, 21 155 pasan, 192 saltadas, 1 xfail**. La 1.ª pasada dio 7 fallos (6 de capas
+míos y el de `ci12_ui_render`, ya atribuido); el detalle y las causas están en `GATE-CIRCUITS-LAB-CI13-CIERRE.md` §6. **Excluidas del comando**: `slow`, `perf` y `external`
+(ngspice, LibreOffice, Word). **La CI de GitHub no se ha ejecutado**: ningún resultado de este gate es de CI.

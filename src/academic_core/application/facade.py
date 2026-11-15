@@ -69,6 +69,9 @@ class AcademicApp:
         from academic_core.application.circuits_exercises import CircuitExercisesService
         from academic_core.infrastructure.circuit_exercises import CircuitExercisesRepository
         self.circuit_exercises = CircuitExercisesService(CircuitExercisesRepository(self.db))
+        from academic_core.application.circuits_tutor import CircuitTutorService
+        from academic_core.infrastructure.circuit_tutor import CircuitTutorRepository
+        self.circuit_tutor = CircuitTutorService(CircuitTutorRepository(self.db))
         self.assessment_repo = AssessmentRepository(self.db)
         self.assessment = AssessmentService(repo=self.assessment_repo)
         from academic_core.pdf.stirling import StirlingRuntime
