@@ -64,13 +64,25 @@ registra(Calculadora(
     "DE"))
 
 
-def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0"):
-    """ni(T), n/p en equilibrio y resistividad del Si."""
+def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
+                       ni: str | None = None, mu_n: str | None = None,
+                       mu_p: str | None = None):
+    """ni(T), n/p en equilibrio y resistividad del Si.
+
+    ``ni`` (m⁻³ a la temperatura dada), ``mu_n`` y ``mu_p`` (m²/V·s) son
+    opcionales y sustituyen a las constantes de libro (1,5e16 m⁻³ a 300 K,
+    0,135 y 0,048): los enunciados de otros textos usan 1e10 cm⁻³ o μp = 600.
+    """
     calc = CALC["CI-CALC-semiconductor"]
     T = _q(t, "K", "T")
     Nd, Na = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)")
     if T <= 0 or Nd < 0 or Na < 0:
         raise EntradaInvalida("T > 0, Nd y Na ≥ 0 (en m⁻³)")
+    ni_dado = _num(ni, "ni (m⁻³)") if ni is not None else None
+    MU_N = _num(mu_n, "μn (m²/V·s)") if mu_n is not None else Decimal("0.135")
+    MU_P = _num(mu_p, "μp (m²/V·s)") if mu_p is not None else Decimal("0.048")
+    if (ni_dado is not None and ni_dado <= 0) or MU_N <= 0 or MU_P <= 0:
+        raise EntradaInvalida("ni, μn y μp deben ser positivos")
     tr = Traza()
     with con_precision():
         # ni² ∝ T³·e^(−Eg/kT), anclado en 1.5e16 m⁻³ a 300 K
@@ -78,11 +90,12 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0"):
         t300 = T / Decimal(300)
         ni = NI_SI_300 * t300.sqrt() * t300 * (
             (-eg_k * (1 / T - Decimal(1) / Decimal(300)) / 2).exp())
+        if ni_dado is not None:
+            ni = ni_dado
         dif = Nd - Na
         n = (dif + (dif * dif + 4 * ni * ni).sqrt()) / 2
         p = ni * ni / n if n != 0 else ni
-        mu_n, mu_p = Decimal("0.135"), Decimal("0.048")
-        rho = 1 / (Q_C * (n * mu_n + p * mu_p))
+        rho = 1 / (Q_C * (n * MU_N + p * MU_P))
     tr.anade("semiconductor", "n·p = ni² + neutralidad",
              despues=f"ni = {ni} m⁻³, n = {n}, p = {p}, ρ = {rho} Ω·m",
              motivo="el dopado mueve n y p pero no su producto")
@@ -123,18 +136,25 @@ registra(Calculadora(
     "Cj = εA/W + inversa", "DE"))
 
 
-def calc_pn(na: str, nd: str, v: str = "0 V", a: str = "1e-6"):
-    """Vbi, anchura, campo máximo y capacidad de la unión."""
+def calc_pn(na: str, nd: str, v: str = "0 V", a: str = "1e-6",
+            ni: str | None = None):
+    """Vbi, anchura, campo máximo y capacidad de la unión.
+
+    ``ni`` (m⁻³) opcional: sustituye a 1,5e16 m⁻³ (otros textos usan 1e10 cm⁻³).
+    """
     calc = CALC["CI-CALC-pn"]
     Na, Nd = _num(na, "Na (m⁻³)"), _num(nd, "Nd (m⁻³)")
     V = _q(v, "V", "V")
     A = _num(a, "área (m²)")
     if min(Na, Nd) <= 0 or A <= 0:
         raise EntradaInvalida("Na, Nd y A positivos (SI)")
+    NI = _num(ni, "ni (m⁻³)") if ni is not None else NI_SI_300
+    if NI <= 0:
+        raise EntradaInvalida("ni positivo (m⁻³)")
     tr = Traza()
     with con_precision():
         vt = VT_300
-        vbi = vt * (Na * Nd / (NI_SI_300 * NI_SI_300)).ln()
+        vbi = vt * (Na * Nd / (NI * NI)).ln()
         if V > vbi:
             raise EntradaInvalida(
                 f"V = {V} > Vbi = {vbi}: en directa no hay vaciamiento")
@@ -418,7 +438,7 @@ def beta_de(tabla: tuple, ic: Decimal) -> tuple:
     raise AssertionError("no se llega")
 
 
-def _q_con_tabla(vth, rth, RE, tabla) -> tuple:
+def _q_con_tabla(vth, rth, RE, tabla, vbe=Decimal("0.7")) -> tuple:
     """El punto fijo IC = IC_Q(β(IC)); rehúsa si hay más de uno (falla cerrado).
 
     Cada raíz de g(IC) = IC − IC_Q(β(IC)) está entre IC_Q(β_min) e IC_Q(β_max).
@@ -427,7 +447,7 @@ def _q_con_tabla(vth, rth, RE, tabla) -> tuple:
     muestras seguidas no se verían: se declara.
     """
     def icq(b):
-        return (vth - Decimal("0.7")) / (rth / b + (b + 1) * RE / b)
+        return (vth - vbe) / (rth / b + (b + 1) * RE / b)
 
     def g(ic):
         return ic - icq(beta_de(tabla, ic)[0])
@@ -474,8 +494,15 @@ def _q_con_tabla(vth, rth, RE, tabla) -> tuple:
 
 
 def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
-               beta: str = "100", beta_ic: str | None = None):
+               beta: str = "100", beta_ic: str | None = None,
+               vbe: str = "0.7 V", polaridad: str = "NPN"):
     """Q aproximado por divisor y región comprobada con Ebers-Moll.
+
+    ``vbe`` (por defecto 0,7 V) y ``polaridad`` («NPN» o «PNP») son opcionales.
+    PNP: emisor al raíl ``Vcc`` a través de ``re``, ``r1`` del raíl a la base,
+    ``r2`` de la base a masa y ``rc`` del colector a masa; las tensiones se
+    devuelven en el sentido real del circuito (``VCE`` = VC − VE, negativa
+    en activa) y se resuelve por el circuito espejo NPN.
 
     Ola 53 (§9.4.1, opcional): con ``beta_ic`` («1 mA: 100, 10 mA: 120, …») la
     β sale de la curva β(IC) de la tabla en el propio punto Q (punto fijo) y
@@ -487,6 +514,15 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
     R2 = _q(r2, "ohm", "R2")
     RC = _q(rc, "ohm", "RC")
     RE = _q(re, "ohm", "RE")
+    VBE = _q(vbe, "V", "VBE")
+    pol = str(polaridad).strip().upper()
+    if pol not in ("NPN", "PNP"):
+        raise EntradaInvalida("polaridad: NPN o PNP")
+    pnp = pol == "PNP"
+    if VBE <= 0:
+        raise EntradaInvalida("VBE > 0 (en valor absoluto para PNP)")
+    if pnp:
+        R1, R2 = R2, R1            # circuito espejo: el divisor se intercambia
     tabla = tabla_beta(beta_ic) if beta_ic and str(beta_ic).strip() else None
     B = _num(beta, "beta") if tabla is None else Decimal(1)
     if min(Vcc, R1, R2, RC) <= 0 or RE < 0 or B <= 0:
@@ -497,8 +533,8 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
         with con_precision():
             vth0 = Vcc * R2 / (R1 + R2)
             rth0 = R1 * R2 / (R1 + R2)
-            if vth0 > Decimal("0.7"):
-                ic_t, _r = _q_con_tabla(vth0, rth0, RE, tabla)
+            if vth0 > VBE:
+                ic_t, _r = _q_con_tabla(vth0, rth0, RE, tabla, VBE)
                 B, fuera_tabla = beta_de(tabla, ic_t)
             else:
                 B = tabla[0][1]
@@ -508,13 +544,13 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
     with con_precision():
         vth = Vcc * R2 / (R1 + R2)
         rth = R1 * R2 / (R1 + R2)
-        if vth <= Decimal("0.7"):
+        if vth <= VBE:
             region = "corte"
             vb, ve, ie, ic, vc, vce = vth, Decimal(0), Decimal(0), \
                 Decimal(0), Vcc, Vcc
         else:
             # Thevenin en la base: Vth = IB·Rth + VBE + IE·RE (con carga)
-            ic = (vth - Decimal("0.7")) / (
+            ic = (vth - VBE) / (
                 rth / B + (B + 1) * RE / B) if RE > 0 or rth > 0 else None
             if ic is None or ic <= 0:
                 region = "corte"
@@ -523,17 +559,21 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
             else:
                 ie = ic * (B + 1) / B
                 vb = vth - (ic / B) * rth
-                ve = vb - Decimal("0.7")
+                ve = vb - VBE
                 vc = Vcc - ic * RC
                 vce = vc - ve
                 region = "activa" if vce > Decimal("0.2") else "saturación"
         tr.anade("bjt-q", "Thevenin en base → IC → VCE",
                  despues=f"VCE = {vce} V: {region}",
                  motivo="la región se lee en VCE, no se supone")
-    ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region)
+    ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region, VBE, ic)
     salida = {"VB": vb, "VE": ve if ve > 0 else Decimal(0),
               "IE": ie if ie is not None else Decimal(0), "IC": ic,
               "VC": vc, "VCE": vce, "region": region}
+    if pnp:                         # deshacer el espejo: V = Vcc − V'
+        salida.update(VB=Vcc - salida["VB"], VE=Vcc - salida["VE"],
+                      VC=Vcc - salida["VC"], VCE=-salida["VCE"],
+                      polaridad="PNP")
     if tabla is not None:
         salida["beta"] = B
         if fuera_tabla:
@@ -542,12 +582,17 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
                 f"Vcc={vcc}, divisor {r1}/{r2}", tr, ok, det, "V/A")
 
 
-def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region) -> tuple:
+def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region,
+                   vbe=Decimal("0.7"), ic=None) -> tuple:
     """Mismo divisor con Ebers-Moll: región + VCE al 25 %."""
     from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
     try:
+        is_q = Decimal("1e-14")
+        if vbe != Decimal("0.7") and ic is not None and ic > 0:
+            # Is que da VBE = vbe en el IC calculado (con 0,7 V se conserva 1e-14)
+            is_q = ic / (vbe / Decimal("0.02585")).exp()
         c = Circuit("bjt-mna")
         c.add(Component("V1", "V", Quantity(Vcc, parse_unit("V")),
                         {"+": "vcc", "-": "0"}))
@@ -565,7 +610,7 @@ def _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region) -> tuple:
             n_e = "0"
         c.add(Component("Q1", "Q", None, {"C": "c", "B": "b", "E": n_e},
                         {"polarity": "NPN",
-                         "Is": Quantity(Decimal("1e-14"), parse_unit("A")),
+                         "Is": Quantity(is_q, parse_unit("A")),
                          "Bf": Quantity(B, parse_unit("1")),
                          "Br": Quantity(Decimal(1), parse_unit("1")),
                          "Nf": Quantity(Decimal(1), parse_unit("1")),
@@ -879,48 +924,56 @@ registra(Calculadora(
     "DE"))
 
 
-def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str):
-    """Q cuadrático del JFET autopolarizado y su gm."""
+def calc_jfet(idss: str, vp: str, rs: str, rd: str, vcc: str,
+              vg: str = "0 V"):
+    """Q cuadrático del JFET autopolarizado y su gm.
+
+    ``vg`` (por defecto 0 V: puerta a masa por RG) es la tensión de puerta con
+    la puerta sin corriente, p. ej. el Thevenin de un divisor: VGS = VG − ID·RS.
+    """
     calc = CALC["CI-CALC-jfet"]
     Idss = _q(idss, "A", "Idss")
     Vp = _q(vp, "V", "Vp (positiva)")
     RS = _q(rs, "ohm", "RS")
     RD = _q(rd, "ohm", "RD")
     Vcc = _q(vcc, "V", "Vcc")
+    VG = _q(vg, "V", "VG")
     if min(Idss, Vp, RS, RD, Vcc) <= 0:
         raise EntradaInvalida("Idss/Vp/RS/RD/Vcc positivos")
     tr = Traza()
     with con_precision():
-        # ID = Idss·(1 + VGS/Vp)² con VGS = −ID·RS: cuadrática en ID con
-        # el signo bien (VGS negativo REDUCE la corriente)
+        # ID = Idss·(1 + VGS/Vp)² con VGS = VG − ID·RS: cuadrática en ID con
+        # el signo bien (VGS negativo REDUCE la corriente); u = 1 + VG/Vp
+        u = 1 + VG / Vp
         a2 = Idss * RS * RS / (Vp * Vp)
-        b2 = -2 * Idss * RS / Vp - 1
-        c2 = Idss
+        b2 = -2 * Idss * u * RS / Vp - 1
+        c2 = Idss * u * u
         disc = b2 * b2 - 4 * a2 * c2
         if disc < 0:
             raise EntradaInvalida("sin corte con la recta de RS")
         sq = disc.sqrt()
         id1, id2 = (-b2 + sq) / (2 * a2), (-b2 - sq) / (2 * a2)
         cands = [x for x in (id1, id2)
-                 if 0 < x <= Idss and -x * RS >= -Vp]
+                 if 0 < x <= Idss and -Vp <= VG - x * RS <= 0]
         if not cands:
             raise EntradaInvalida("ninguna raíz cae en la zona útil")
         idq = min(cands)
-        vgs = -idq * RS
+        vgs = VG - idq * RS
         gm = 2 * Idss / (Vp * Vp) * (Vp + vgs)
         vds = Vcc - idq * (RD + RS)
         region = "saturación" if vds >= vgs - (-Vp) else "triodo"
         tr.anade("jfet", "cuadrática con RS",
                  despues=f"ID = {idq} A, VGS = {vgs} V: {region}",
                  motivo="la puerta no pide corriente y manda RS")
-    ok, det = _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region)
+    ok, det = _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region, VG)
     return _res(calc, "cuadrática del JFET",
                 {"ID": idq, "VGS": vgs, "gm": gm, "VDS": vds,
                  "region": region}, f"RS={rs}, RD={rd}", tr, ok, det,
                 "A/V")
 
 
-def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region) -> tuple:
+def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region,
+                  vg=Decimal(0)) -> tuple:
     """Mi (VD, VG, VS) evaluada con el JFET cuadrático (sin Newton)."""
     from academic_core.domain.circuits.math.trig import make_context
     from academic_core.domain.circuits.mna.jfet import (
@@ -931,7 +984,7 @@ def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region) -> tuple:
             vs = idq * RS
             vd = Vcc - idq * RD
             p = JFETParams("NCHAN", Idss, Vp, Decimal(0))
-            pt = jfet_operating_point(vd, Decimal(0), vs, p,
+            pt = jfet_operating_point(vd, vg, vs, p,
                                       make_context())
             if pt is None:
                 return False, "punto de operación no evalúa"

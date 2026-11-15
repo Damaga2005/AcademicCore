@@ -112,6 +112,16 @@ de UPCommons y Aprèn devolvieron HTTP 401 (piden usuario UPC).
   - Pruebas: `tests/test_circuits_mujal_marin_cc.py` (cap. 1–6) y
     `tests/test_circuits_mujal_marin_ca.py` (cap. 7–15).
 
+### 1.4 Exámenes AC II de García (UPCommons), 3 con solución declarada
+
+`tests/test_circuits_ac2_upc_garcia.py`. Hallazgos acotados:
+
+- El motor coincide con la solución impresa en A, B y C (mallas, denominador, ZSR), contra sympy/mpmath/ngspice.
+- **Límite abierto del motor**: `bode.fase_asintotica` ignora Q en un par subamortiguado (ζ=0,05): −54° frente a −94° exactos y −90° impresos. No se ha modificado el motor.
+- La marca impresa de −59 dB (A-200) es solo la del cero (+3 dB); el valor exacto es −57,4 dB.
+- Signo de i2(0) en el corchete impreso del examen C: ilegible/cortado en el escaneo; no se afirma error (consistente con KCL en 0⁺ con el signo «−»).
+- No probado: el resto de exámenes descargados (sin solución declarada), ni la fiabilidad de las copias locales (no reproducibles).
+
 ## 2. Límites del motor hallados con los oráculos
 
 Son **límites, no defectos**: el motor rehúsa en voz alta o la entrada queda

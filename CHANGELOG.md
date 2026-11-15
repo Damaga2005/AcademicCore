@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-15 - Circuitos: material abierto de MIT OCW (6.101, 6.622, 6.013) y TU Delft (ET4119) como casos de prueba
+
+- Ocho ficheros de prueba nuevos (118 pruebas): `test_circuits_mit_ocw_{6101,6622,6622_ampliacion,6013,6012,6012_examenes,6003}.py` y `test_circuits_tudelft_et4119.py`. Cifras impresas de las soluciones oficiales contra el motor y oráculos propios (sympy, mpmath, cmath).
+- Inventario y huecos en `docs/labs/CIRCUITS_OCW_MIT_TUDELFT_INVENTARIO.md` (huecos del motor cerrados abajo). Parte de 6.003 y 6.012 sin usar; soluciones manuscritas sin leer; dos discrepancias documentadas (6.012 diagnóstico P3 y constantes de material del motor). Ninguna fase declarada cerrada.
+- **Motor** (`calc_dispositivos.py`, parámetros opcionales; los valores por defecto no cambian): `calc_jfet(vg=)` puerta polarizada, `calc_bjt_q(vbe=, polaridad=)` VBE y PNP directo, `calc_semiconductor(ni=, mu_n=, mu_p=)` y `calc_pn(ni=)`. Cada uno con prueba contra un oráculo independiente. No cerrado: calculadoras térmica, de rectificadores/inversores trifásicos, de inductores y de PWM (ver inventario).
+
+## 2026-11-15 - Circuitos: 3 exámenes AC II de García (UPCommons) como casos de prueba
+
+- Nuevo `tests/test_circuits_ac2_upc_garcia.py` (78 pruebas): motor vs solución impresa, sympy, mpmath, numpy y ngspice (marcador `external`). Documenta un límite abierto (`fase_asintotica` ignora Q) y dos marcas impresas dudosas. Criterio (b) **no** declarado cerrado.
+
 ## 2026-11-15 - Circuitos, CI-15 (3.ª pasada): borrados, concurrencia entre procesos, Touchstone Y/Z/H/G, informe completo y reauditoría de lo previo (sigue sin declararse cerrada)
 
 - **Borrados de proyectos en la sincronización**: tombstone por proyecto ya sincronizado que falta; con una base común que ahora guarda **digest + versión** (sin la versión, un proyecto borrado y recuperado idéntico no convergía); **editar gana a borrar**;
