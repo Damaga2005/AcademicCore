@@ -234,8 +234,12 @@ registra(Calculadora(
 
 
 def calc_vfb(ng: str, tipo_g: str, nb: str, tipo_b: str, vt: str | None = None,
-             ni: str | None = None):
-    """VFB de una puerta de semiconductor (tipo «n» o «p») sobre un sustrato (tipo «n» o «p»)."""
+             ni: str | None = None, phi_decada: str | None = None,
+             qox: str | None = None, tox: str | None = None, eps_ox: str | None = None):
+    """VFB de una puerta de semiconductor (tipo «n» o «p») sobre un sustrato (tipo «n» o «p»).
+
+    ``phi_decada`` (V/década) fija φ con log10 (regla de 60 mV). ``qox`` (C/m², carga fija
+    en el óxido, positiva) con ``tox`` añade −Qox/Cox a VFB."""
     calc = CALC["CI-CALC-vfb"]
     if tipo_g not in ("n", "p") or tipo_b not in ("n", "p"):
         raise EntradaInvalida("tipo «n» o «p»")
@@ -245,12 +249,23 @@ def calc_vfb(ng: str, tipo_g: str, nb: str, tipo_b: str, vt: str | None = None,
         raise EntradaInvalida("N > ni en puerta y sustrato")
     tr = Traza()
     with con_precision():
-        pg = VT * _ln(Ng / NI) * (1 if tipo_g == "n" else -1)
-        pb = VT * _ln(Nb / NI) * (1 if tipo_b == "n" else -1)
+        k = _q(phi_decada, "V", "V/década") / Decimal(10).ln() if phi_decada is not None else VT
+        pg = k * _ln(Ng / NI) * (1 if tipo_g == "n" else -1)
+        pb = k * _ln(Nb / NI) * (1 if tipo_b == "n" else -1)
         vfb = pb - pg
         ok = abs(-(pg - pb) - vfb) <= max(abs(vfb), Decimal(1)) * _TOL
+        dq = Decimal(0)
+        if qox is not None:
+            if tox is None:
+                raise EntradaInvalida("qox requiere tox")
+            _, _, _, EO = _cte(vt, ni, None, eps_ox)
+            Tox = _q(tox, "m", "tox")
+            if Tox <= 0:
+                raise EntradaInvalida("tox > 0")
+            dq = -_num(qox, "Qox (C/m²)") * Tox / EO
+            vfb = vfb + dq
     tr.anade("vfb", "VFB = φ_b − φ_g", despues=f"VFB = {vfb} V", motivo="diferencia de niveles de Fermi")
-    return _res(calc, "VFB = φ_sustrato − φ_puerta", {"phi_g": pg, "phi_b": pb, "VFB": vfb},
+    return _res(calc, "VFB = φ_sustrato − φ_puerta", {"phi_g": pg, "phi_b": pb, "VFB": vfb, "dVFB_Qox": dq},
                 f"Ng={ng} ({tipo_g}), Nb={nb} ({tipo_b})", tr, ok, "reconstrucción coincide" if ok else "DIFIERE", "V")
 
 
@@ -381,7 +396,8 @@ def calc_mos_canal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str,
         sm = f(Decimal(0)) + f(veff) + sum((4 if i % 2 else 2) * f(h * i) for i in range(1, n))
         alt = (W / L) * Mu * sm * h / 3
         ok = abs(alt - idd) <= idd * Decimal("1e-20")
-        out = {"region": "saturación" if sat else "lineal", "Qn0": qn0, "QnL": qnl, "ID": idd, "v0": v0,
+        vl = idd / (W * qnl) if qnl > 0 else None
+        out = {"region": "saturación" if sat else "lineal", "Qn0": qn0, "QnL": qnl, "ID": idd, "v0": v0, "vL": vl,
                "v_media": Mu * Vds / L, "Vt": Vth}
     tr.anade("mos-canal", "ID, Qn(0), Qn(L), v(0)", despues=f"{out['region']}: ID = {idd} A", motivo="carga gradual")
     return _res(calc, "ID por carga gradual", out, f"VGS={vgs}, VDS={vds}", tr, ok,
@@ -426,7 +442,7 @@ registra(Calculadora(
 
 
 def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: str | None = None,
-                    vt: str | None = None):
+                    vt: str | None = None, portador: str = "p"):
     """Huecos. ``mu`` en m²/V·s, ``p`` en m⁻³, ``dpdx`` en m⁻⁴, ``v`` en m/s.
     Salidas según lo dado: D siempre; J_dif con dpdx; E_eq con dpdx y p; E_v con v."""
     calc = CALC["CI-CALC-transporte"]
@@ -442,7 +458,9 @@ def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: s
         out["D"] = D
         if dpdx is not None:
             g = _num(dpdx, "dp/dx (m⁻⁴)")
-            jd = -Q_C * D * g
+            if portador not in ("p", "n"):
+                raise EntradaInvalida("portador: p o n")
+            jd = -Q_C * D * g if portador == "p" else Q_C * D * g     # J_n,dif = +q D dn/dx
             out["J_dif"] = jd
             if p is not None:
                 P = _num(p, "p (m⁻³)")
@@ -451,6 +469,8 @@ def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: s
                 e = -jd / (Q_C * Mu * P)
                 out["E_eq"] = e
                 ok = abs(Q_C * Mu * P * e + jd) <= max(abs(jd), Decimal(1)) * _TOL
+                if portador == "n":
+                    raise EntradaInvalida("E_eq solo para huecos (p)")
         if v is not None:
             out["E_v"] = _num(v, "v (m/s)") / Mu
     tr.anade("transporte", "D = VT·μ; J_dif; E_eq", despues=str(out), motivo="Einstein y equilibrio")

@@ -21,7 +21,40 @@ Fichero de motor para Quiz 2 y finales: `tests/test_circuits_mit_ocw_6012_q2_fin
 
 Las discrepancias de Av y fH del Final primavera 2001 y de |Av| del Quiz 2 vienen de que la solución oficial omite el factor (1+λ·VDS); los tests antiguos ya lo documentaban. No se ha cambiado el motor para que coincida.
 
-Estado de la conversión «oráculo propio → motor» en Circuits Lab: hecho en los 6 ficheros MIT 6.012 sin motor (Q1/Q2/Final × 2 ediciones; los ficheros antiguos siguen en el repo y NO cuentan como validación). **Pendiente, sin auditar apartado a apartado:** el resto de exámenes y problemas (MIT 6.003/6.013/6.101/6.622, `test_circuits_mit_ocw_6012_examenes.py`, TUDelft, UPC/ETSETB, CCE, TC, libros). Algunos importan el motor, pero no se ha comprobado si el esperado es la cifra oficial.
+Ficheros de motor para el resto de MIT 6.012 y para MIT 6.003 (catálogo por apartado dentro de cada test, contado por `test_catalogo_cuenta_honestamente`):
+
+| Fichero | Apartados catalogados | Motor resuelve y coincide | Discrepancia | No soportado |
+|---|---|---|---|---|
+| `test_circuits_mit_ocw_6012_examenes_motor.py` (diagnóstico F09, examen 1 S06, exámenes 1/2 S08, 1/2 F09, examen 2 S06 P3a) | 24 | 14 | 0 | 10 (diag P3, diseño del diodo de base corta, ley de la unión, Poisson con ρ(x), linealización libre, v. de saturación, etc.) |
+| `test_circuits_mit_ocw_6003_motor.py` (HW7 P3, HW4 P6; HW9 P5, HW4 P4 y el resto, señales abstractas) | 7 | 4 | 0 | 3 |
+
+Límites de estos dos ficheros: (1) las cifras oficiales son las que transcribieron los tests antiguos; los PDF no están en el repositorio ni en esta sesión y **no se recontrastaron**; (2) en el examen 1 S08 P1(b) y el examen 2 S06 P3(a) los dopados de la puerta/sustrato se **deducen** de los potenciales impresos (0,36 V ↔ 1e16, 0,30 V ↔ 1e15 cm⁻³), no se leyeron del enunciado; (3) el motor usa q = 1,602e-19 C y las soluciones 1,6e-19 C: las corrientes de difusión se comparan con tolerancia relativa 2e-3 (0,14 % de esa diferencia); (4) en examen 2 S08 P2 la longitud L del canal no la fija el enunciado (los resultados no dependen de L); (5) K y dopados «que salen del examen» se buscan con el motor por bisección (`_bisect`), no se copian de la solución.
+
+Calculadoras ampliadas en esta entrega: `calc_vfb` (`phi_decada`, `qox`/`tox`), `calc_transporte` (`portador="n"`), `calc_mos_canal` (salida `vL`).
+
+## Inventario estático del resto (herramienta `tools/audit_motor_en_tests.py`)
+
+Qué mide: cuántas pruebas de cada fichero llaman, directa o por una función auxiliar, a un nombre importado de `academic_core`. **No** comprueba que el esperado sea la cifra oficial ni que el resultado coincida. Resultado del 15-11-2026 sobre 30 ficheros de MIT y UPC (405 pruebas): 253 con motor, 152 sin motor (parte de ellas son los propios ficheros `_motor` nuevos y los ficheros de oráculo propio ya sustituidos).
+
+| Bloque | Con motor / pruebas | Estado frente a la regla 11 |
+|---|---|---|
+| MIT 6.012 Q1/Q2/Final (6 exámenes), `examenes_motor`, 6.003 `_motor` | ver catálogos arriba | **Validado por el motor** con cuenta (OK / discrepancia / no soportado). Los ficheros antiguos sin sufijo `_motor` (6012, 6012_examenes, 6012_q1/q2/final, 6003, 6003_ampliacion, 6003_examenes) siguen en el repo como historial y **no cuentan** |
+| `test_circuits_motor_vs_ocw_6012.py` | 21/21 | El motor resuelve circuitos MOS/CMOS de 6.012; **no auditado** que cada esperado sea la cifra oficial |
+| MIT 6.101 (`6101`, `6101_ps5`) | 14/17 | PS1-PS4 comparan el motor con la cifra impresa; PS5 P2-P4 son aritmética/álgebra impresa sin figura (**sin motor**). Sin catálogo con cuentas |
+| MIT 6.013 (`6013`, `_ampliacion`) | 15/30 | Líneas/Smith/MNA sí con motor; electromecánica, ondas y óptica (14 pruebas) **fuera del alcance del motor**. Sin catálogo con cuentas |
+| MIT 6.003 (`6003`, `_ampliacion`, `_examenes`) | 11/37 | Solo los problemas con circuito/lazo van por motor (ver `6003_motor`); el resto es señales abstractas, **no soportado** |
+| MIT 6.622 (`6622`, `_ampliacion`, `_evaluaciones`) | 16/45 | Convertidores/fasores con motor; térmica, magnéticos, armónicos y PWM con NumPy/SymPy (**sin motor**). Sin catálogo con cuentas |
+| UPC/ETSETB/CCE (`ac2_upc_garcia`, `parciales_ac_resueltos`, `examenes_tc_resueltos`, `ejercicios_cce_resueltos`, `ejercicios_cce_transitorios`, `examen_cce_20240112`) | 124/141 | La mayoría ya resuelve con el motor (directo o por `tests/_cce_red.py`) y compara con la cifra oficial redondeada. Pruebas sin motor (17): ngspice externo (saltadas aquí: ngspice no instalado), SymPy puro y comprobaciones de inventario |
+
+Desviaciones frente a la regla 11 que **siguen abiertas** en UPC/ETSETB/CCE:
+* Las 46 discrepancias declaradas (`DISCREPANCIAS`: ac2 3, parciales 8, TC 16, CCE resueltos 10, CCE transitorios 9) se prueban **acotando** la diferencia o reproduciendo la aproximación de la solución, no como `xfail` estricto con la cifra oficial. Por la regla 11 deberían contarse y fallar como discrepancia; no se ha convertido.
+* No hay catálogo único con (en alcance, coincide, discrepa, no soportado) por examen para estos ficheros; solo `DISCREPANCIAS`/`FUERA` por fichero.
+* `ac2_upc_garcia`: la autoría de la solución manuscrita no está comprobada (ver su docstring). `examen_cce_20240112`: **no tiene solución oficial** (los esperados son una resolución a mano propia), así que **no cuenta** como validación contra solución oficial.
+* Resueltos o no, ningún bloque de esta tabla prueba corrección general del motor.
+
+Reproducir el inventario: `python tools/audit_motor_en_tests.py tests/test_circuits_mit_ocw_*.py tests/test_circuits_ac2_upc_garcia.py ...`.
+
+**Pendiente:** TUDelft (`et4119`, `et4252`), libros (`boix_rull`, `mujal_marin_*`, `altet*`) y otros ficheros fuera de MIT/UPC no se han tocado.
 
 Notas y límites:
 * Tolerancias = precisión con que la solución imprime cada cifra (1 %–5 %; ver cada test). Las constantes de material del enunciado (ni, ε, kT/q) se pasan al motor; P4 de spr01 usa la regla de 60 mV/década para φ y kT/q = 0,025 V para n(0), como la solución.
