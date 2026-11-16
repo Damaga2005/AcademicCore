@@ -187,3 +187,21 @@ Quedan por revisar los otros ~200 usos del patrón `max(1.0, abs(…))` del Math
 **Recuento de la auditoría estática** (`python tools/audit_motor_en_tests.py tests/test_circuits_*.py`, que solo mira si el test llama al motor, no si acierta): 5703 pruebas | 5581 con motor | 122 sin motor. Las 122 son: 72 meta (inventario, catálogo, higiene del repositorio, matriz trazable), 15 de UI/IO/rendimiento y 35 oráculos independientes (ngspice, shooting, scipy, soluciones cerradas propias) que **por diseño** comparan una herramienta independiente con valores medidos del motor o de ngspice (regla 5, no regla 11); ninguna es ya un ejercicio oficial sin motor.
 
 **Siguen siendo gaps declarados** (no se afirman resueltos): el nivel (c) de arriba; 6.012 final primavera 2001 P1(b)/P2/P5(d) y quiz 2 primavera 2001 P5 migrados solo como nivel (c); el final de otoño 2005 P2(f)(g) sigue sin calculadora de dominio (`calc_umbral_mos` rechaza VSB < 0). Las lecturas parciales de PDF (50 de 82, figuras no interpretadas) y los PDF UPC/CCE/TC/AC2 fuera del manifiesto **no** se han tocado en esta tanda.
+
+### Resultado de la suite de Circuits tras la migración (2026-11-16, local, sin CI remoto)
+
+Comando: cada `tests/test_circuits_*.py` por separado (`PYTHONPATH=src:. python -m pytest -o addopts="" tests/<f>.py -q -p no:cacheprovider`, `timeout 1500`, 3 en paralelo). 460 ficheros:
+
+| Resultado | Ficheros |
+|---|---|
+| Pasan | 336 (incluye `matriz_trazable` tras regenerar `CIRCUITS_MATRIX.md` con `tests/circuits_matriz_logica.py --write`: los recuentos de enlaces cambiaron al retirar/migrar pruebas) |
+| No ejecutables aquí (falta `pytest-qt`/PySide6; fallan al recoger o en el fixture `qtbot`/`qapp`) | 116: sin verificar a favor ni en contra |
+| Sin pruebas recogidas (`importorskip`) | 4 |
+| Fallan | 1: `ci9_ola37_osciladores_reales::test_pierce_crece_a_la_tasa_del_polo` (preexistente: falla igual en el merge-base `af40367`) |
+| No terminan en 1500 s | 1: `ci2_diodos_sin_limites` (con 2400 s llegó al 86 % sin fallos; no se sabe el resultado del resto) |
+
+Además: `tests/test_mathlab*.py` fichero a fichero tras los arreglos del Math Lab: todos pasan salvo 2 que no se recogen por falta de PySide6 (`test_mathlab_ui`, `test_mathlab_calculo_graficas_certificacion_upc`).
+
+**Diagnóstico parcial del fallo preexistente** (no arreglado): `crecimiento_pierce` mide la tasa de crecimiento de la envolvente en un transitorio trapezoidal y la compara con el polo discreto: el sesgo es 0,72 % a 100 puntos/ciclo y 0,36 % a 200 (proporcional a h, es decir, de primer orden, cuando la trapezoidal es de segundo), y no cambia con las tolerancias de Newton (1e-6 → 1e-12) ni con la ventana de descarte (20 → 100 ciclos). La verificación interna del propio motor (`1e-3`) ya lo marca como fallo; el test exige además 1e-5. Falta localizar por qué el transitorio no sigue exactamente el polo discreto (sospecha: tratamiento del lazo de condensadores C1–C0–C2 o de la fuente gm en `solve_transient`).
+
+**No se ha ejecutado el CI remoto.**
