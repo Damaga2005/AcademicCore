@@ -112,8 +112,16 @@ def _no(f, *args) -> None:
         f(*args)
 
 
+_PCACHE: dict = {}
+
+
 def P(m, deg) -> complex:
-    return cmath.rect(m, math.radians(deg))
+    """Fasor m∠deg: lo EVALUA EL MOTOR (Math Lab, evaluador complejo: m (cos a + j sen a)); el resto de la aritmetica de fasores de las pruebas sigue en python."""
+    clave = (float(m), float(deg))
+    if clave not in _PCACHE:
+        from tests._ml_eval import ev
+        _PCACHE[clave] = ev(f"({m!r})*(cos(({deg!r})*pi/180)+j*sin(({deg!r})*pi/180))")
+    return _PCACHE[clave]
 
 
 DISCREPANCIAS: dict[str, str] = {}

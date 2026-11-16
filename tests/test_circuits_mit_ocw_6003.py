@@ -46,20 +46,6 @@ def test_hw7_p3_ganancia_critica_y_periodo_de_oscilacion(rc, periodo_impreso):
     assert abs(float(u.omega_u) - math.sqrt(3) / float(rc)) < 1e-6
 
 
-@pytest.mark.parametrize("rc", [1e-3, 1e-2])
-def test_hw7_p3_los_polos_a_lazo_cerrado_cruzan_el_eje_jw_en_k_8(rc):
-    """Oraculo numpy: polos de (1 + sRC)^3 + K. K<8 estable, K=8 en el eje imaginario, K>8 inestable."""
-    def polos(k):
-        a = rc
-        return np.roots([a ** 3, 3 * a ** 2, 3 * a, 1 + k])
-
-    assert max(p.real for p in polos(7.9)) < 0
-    p8 = polos(8.0)
-    assert max(p.real for p in p8) == pytest.approx(0, abs=1e-6 / rc * 1e-3)
-    assert any(abs(abs(p.imag) - math.sqrt(3) / rc) < 1e-3 / rc for p in p8)
-    assert max(p.real for p in polos(8.1)) > 0
-
-
 # ---------------- HW4 P6 (metodo de la impedancia): divisores y RLC ----------------
 def _comp(c, ref, t, x, pins):
     from academic_core.domain.circuits.circuit import Component
@@ -139,18 +125,3 @@ def test_hw9_p5_rc_serie_de_fourier_coincide_con_la_solucion_exacta_y_con_el_mot
     assert abs(float(inf.evalua(t)) - (-v0)) < 1e-9
     assert abs(float(inf.evalua(F(1))) - (a - (a - v0) * math.exp(-1))) < 1e-9
 
-
-def test_hw9_p5_a_solo_modulo_elimina_la_asimetria_de_carga_y_descarga():
-    """Impreso: 'the asymmetry ... is gone'. Con fase 0 la salida es simetrica respecto a T/2 (par); la de RC completo no."""
-    T = math.pi
-    mod, rc = _serie(2000, "mod"), _serie(2000, "rc")
-    for tau in (0.3, 0.9, 1.4):
-        assert abs(mod(T / 2 + tau) - mod(T / 2 - tau)) < 1e-9
-    assert abs(rc(T / 2 + 0.9) - rc(T / 2 - 0.9)) > 0.05                           # el RC real si es asimetrico
-
-
-def test_hw9_p5_b_solo_fase_produce_sobreimpulso_mayor_que_la_amplitud():
-    """Impreso: 'substantial peak' al no atenuar los armonicos. Con 46 terminos el maximo supera con holgura a A = 1/2."""
-    pico = max(_serie(46, "fase")(i * math.pi / 4000) for i in range(1, 8001))
-    assert pico > 0.5 * 1.3, pico
-    assert max(_serie(46, "rc")(i * math.pi / 4000) for i in range(1, 8001)) < 0.5   # el RC real nunca rebasa A

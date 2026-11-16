@@ -943,7 +943,7 @@ def extremos_absolutos(e: mx.Expr, var: str, a: mx.Expr, b: mx.Expr,
         trace.regla("weierstrass.candidato", f"f({t}) = {mx.pretty(y)} ≈ {v:.10g}")
     vmax = max(v for _, _, v in valores)
     vmin = min(v for _, _, v in valores)
-    tol = 1e-12 * max(1.0, abs(vmax), abs(vmin))
+    tol = 1e-12 * max(abs(vmax), abs(vmin))        # relativa a la escala de la funcion (con max(1.0, ...) las funciones de orden < 1e-12 daban maximo = minimo)
     maximo = next(y for _, y, v in valores if abs(v - vmax) <= tol)
     minimo = next(y for _, y, v in valores if abs(v - vmin) <= tol)
     return Absolutos((maximo, [t for t, _, v in valores if abs(v - vmax) <= tol]),

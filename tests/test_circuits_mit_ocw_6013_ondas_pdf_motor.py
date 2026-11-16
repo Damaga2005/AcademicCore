@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: MIT
+"""MIT OCW 6.013 (primavera 2009), soluciones ``sol_pset02/05/09/11/12``: el MOTOR DE FISICA (``physics.calculadoras.calcular``) resuelve y se compara con lo impreso (regla 11).
+
+Los PDF se leyeron el 2026-11-16 (``pdftotext``; en pset02 los problemas 1 y 5 tienen la tipografia del enunciado ilegible en texto y NO se leyeron).
+Este material (ondas, guias, polarizacion) NO es de circuitos: se valida con las operaciones de ondas del laboratorio de fisica, usadas solo como
+llamador (sin tocarlas).
+Esperados impresos: pset02 3(b)(c)(d): lambda = 10 pi = 31,42 m, v = pi/2 1e8 = 1,571e8 m/s, eta = 197,4 ohm; pset05 5.1(c)(d): r = -1/3, Fr = 1/9, Brewster 63,43 deg;
+pset09 9.1(a)-(d): fc10 = 12,5 MHz, fc01 = 21,4 MHz, fc11 = 24,8 MHz, lambda_g = 36,18 m, theta_i = 33,6 deg (la guia es a = 12 m, b = 7 m: se lee de la relacion de
+dispersion impresa nx pi/7 + mx pi/12).
+Limites: pset02 3: la frecuencia es dato (5 MHz = omega/2pi de la onda impresa) y el indice se obtiene de k = 0,2 rad/m; pset05 5.1(c): eps_t/eps_0 = 4 se lee de r = (1-2)/(1+2);
+pset09 (d): la relacion tan(theta) = kz/ky es la impresa y kz sale del motor. El valor c = 3e8 m/s lo fija la solucion impresa.
+"""
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from academic_core.domain.circuits.physics.calculadoras import calcular
+
+CATALOGO = {
+    "pset02 3(b)(c)(d)": ("lambda = 31,42 m; v = 1,571e8 m/s; eta = 197,4 ohm", "motor: ona_plana_1d_harmonico_medi"),
+    "pset02 3(a)": ("f = 5 MHz", "NO SOPORTADO: la frecuencia es dato de entrada del motor"),
+    "pset02 1, 2, 4, 5": ("fasores, intensidad en funcion de eta, inductancia coaxial", "NO SOPORTADO: 1 y 5 ilegibles en texto; 2 y 4 simbolicos"),
+    "pset05 5.1(c)": ("r = -1/3, Fr = 1/9", "motor: incidencia_normal_dielectric_reflexio_transmissio"),
+    "pset05 5.1(d)": ("Brewster 63,43 deg", "motor: calculadora_polaritzacio_malus_brewster"),
+    "pset05 5.1(a)(b), 5.2": ("lamina de retardo electro-optica, profundidad de penetracion en plasma", "NO SOPORTADO: sin calculadora generica de estos casos"),
+    "pset09 9.1(a)(b)(c)": ("fc10 = 12,5 MHz, fc01 = 21,4 MHz, fc11 = 24,8 MHz, lambda_g = 36,18 m", "motor: calculadora_guia_ones_rectangular_i_slab"),
+    "pset09 9.1(d)": ("theta_i = 33,6 deg", "motor: calculadora_guia_ones_rectangular_i_slab (beta) + relacion impresa"),
+    "pset09 9.1(e), 9.2...": ("campos de TM11 y resto", "NO SOPORTADO: no leido el resto / campos vectoriales"),
+    "pset11": ("antenas sobre un plano conductor, dipolos", "NO SOPORTADO: sin calculadora de imagenes de antenas"),
+    "pset12": ("angulo critico, laser, cavidades, acustica", "NO SOPORTADO: faltan los enunciados (las soluciones son telegraficas)"),
+}
+
+
+def test_pset02_p3_onda_plana():
+    omega, k = 1e7 * math.pi, 0.2                                   # de H = x sin(1e7 pi t - 0,2 z) + ...: dato impreso
+    c = 3e8
+    res = calcular({"operacion": "ona_plana_1d_harmonico_medi",
+                    "entrada": {"frecuencia": omega / (2 * math.pi), "n": c * k / omega, "H0": 1.0, "c": c}})
+    v = res.valores
+    assert v["longitud_onda_m"] == pytest.approx(31.42, abs=0.005)                # oficial: 10 pi = 31,42 m
+    assert v["velocidad_fase_m_s"] == pytest.approx(1.571e8, rel=1e-3)           # oficial: pi/2 1e8
+    assert v["impedancia_intrinseca_ohm"] == pytest.approx(197.4, abs=0.05)      # oficial: 197,4 ohm
+
+
+def test_pset05_51c_reflexion_normal():
+    v = calcular({"operacion": "incidencia_normal_dielectric_reflexio_transmissio",
+                  "entrada": {"n1": 1.0, "n2": 2.0}}).valores                      # eps_t/eps_0 = 4 (de r = (1-2)/(1+2))
+    assert v["rho_reflexio"] == pytest.approx(-1 / 3, abs=1e-6)                    # oficial: r = -1/3
+    assert v["reflectancia_R"] == pytest.approx(1 / 9, abs=1e-6)                   # oficial: Fr = 1/9
+
+
+def test_pset05_51d_brewster():
+    v = calcular({"operacion": "calculadora_polaritzacio_malus_brewster",
+                  "entrada": {"tipo": "brewster", "n1": 1.0, "n2": 2.0}}).valores
+    assert v["angulo_brewster_deg"] == pytest.approx(63.43, abs=0.005)             # oficial: 63,43 grados
+
+
+def _guia(f):
+    return calcular({"operacion": "calculadora_guia_ones_rectangular_i_slab",
+                     "entrada": {"tipo_guia": "rectangular_metalica", "a_m": 12.0, "b_m": 7.0, "frecuencia_hz": f, "c": 3e8}}).valores
+
+
+def test_pset09_corte_y_longitud_de_onda_guiada():
+    v = _guia(15e6)
+    tabla = {m["modo"]: m["fc_hz"] for m in v["tabla_modos_corte"]}
+    assert tabla["TE10"] / 1e6 == pytest.approx(12.5, abs=0.05)                    # oficial: 12,5 MHz
+    assert tabla["TE01"] / 1e6 == pytest.approx(21.4, abs=0.05)                    # oficial: 21,4 MHz
+    assert tabla["TE11"] / 1e6 == pytest.approx(24.8, abs=0.05) and tabla["TM11"] == tabla["TE11"]   # oficial: 24,8 MHz (TE11 y TM11)
+    assert v["modos_propagantes"] == ["TE10"]                                      # oficial: a 15 MHz solo TE10
+    assert v["lambda_g_m"] == pytest.approx(36.18, abs=0.005)                      # oficial: 36,18 m
+
+
+def test_pset09_angulo_de_incidencia():
+    v = _guia(15e6)
+    ky = math.pi / 12                                                              # TE10 en a = 12 m (impreso: ky = pi/12)
+    theta = math.degrees(math.atan(v["beta_rad_m"] / ky))                          # impreso: tan(theta_i) = kz/ky
+    assert theta == pytest.approx(33.6, abs=0.05)                                  # oficial: 33,6 grados
+
+
+def test_catalogo_cuenta_honestamente():
+    ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
+    ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
+    assert (len(ok), len(ns)) == (5, 6) and len(CATALOGO) == 11

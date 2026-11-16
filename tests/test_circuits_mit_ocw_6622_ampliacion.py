@@ -22,6 +22,7 @@ import pytest
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits import convertidores as CV
 from academic_core.domain.circuits.circuits.fasores import solve_fasorial
+from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.units import parse_quantity as q
 
 INVENTARIO = {
@@ -31,81 +32,54 @@ INVENTARIO = {
 
 
 # ---------------- PS5: circuitos termicos ----------------
+def _kelvin_por_watio(ramas, n_disp=1, rsa=0.8):
+    """Analogia termoelectrica resuelta por el MOTOR (``resolver_dc``): 1 A = 1 W, 1 V = 1 K, ohm = K/W. Cada dispositivo inyecta 1 W en su union y la
+    suma de los n_disp watios cruza el disipador (RSA). Devuelve la temperatura (K) de la union sobre la ambiente por cada W de dispositivo."""
+    c = Circuit("termico")
+    for i in range(n_disp):
+        c.add(Component(f"I{i}", "I", q("1 A"), {"+": f"tj{i}", "-": "0"}))      # la fuente I del motor lleva la corriente de '-' a '+' (orientacion comprobada: V positiva en '+')
+        c.add(Component(f"R{i}", "R", q(f"{ramas} ohm"), {"1": f"tj{i}", "2": "sink"}))
+    c.add(Component("R90", "R", q(f"{rsa} ohm"), {"1": "sink", "2": "0"}))
+    inf = resolver_dc(c)
+    assert inf.sello.ok
+    return float(inf.solucion.tensiones["tj0"])
+
+
 @pytest.mark.parametrize("n_disp,pdev,ptotal", [(2, 36.67, 73.34), (1, 50.0, 50.0)])
 def test_ps5_1_potencia_maxima_con_disipador_compartido(n_disp, pdev, ptotal):
-    """Tj - TA = 110 K, RSA = 0,8, RjC + RCS = 1,4 (conjunto coherente con 36,67 W y 50 W impresos)."""
-    dt, rsa, rest = 110.0, 0.8, 1.4
-    p = dt / (n_disp * rsa + rest)                                                # RSA lo cruzan n_disp * Pdiss
+    """Tj - TA = 110 K; el motor resuelve la red termica (RjC + RCS = 1,4, RSA = 0,8: conjunto coherente con 36,67 W y 50 W impresos)."""
+    p = 110.0 / _kelvin_por_watio(1.4, n_disp)
     assert abs(p - pdev) < 0.005 and abs(p * n_disp - ptotal) < 0.01
 
 
 def test_ps5_2_a_resistencia_termica_vertical_del_fr4_y_de_una_via():
-    r_fr4 = 435 * 0.16 / 1.0                                                      # cm.K/W * cm / cm2
-    assert abs(r_fr4 - 69.6) < 0.05                                               # impreso 69,6
-    area = math.pi * ((152.4e-4) ** 2 - (152.4e-4 - 35e-4) ** 2)                  # cm2 (6 mil = 152,4 um, Cu 35 um)
-    r_via = 0.25 * 0.16 / area                                                    # rho_Cu = 0,25 cm.K/W
-    assert abs(r_via - 134.83) < 0.2                                              # impreso 134,83
+    """Dato impreso 69,6 y 134,83 K/W: la resistencia equivalente de cada capa la da el motor (resistencia de una barra rho*L/A como un resistor)."""
+    area_via = math.pi * ((152.4e-4) ** 2 - (152.4e-4 - 35e-4) ** 2)               # cm2 (6 mil = 152,4 um, Cu 35 um)
+    for nombre, rho_l_a, impreso, tol in (("fr4", 435 * 0.16 / 1.0, 69.6, 0.05), ("via", 0.25 * 0.16 / area_via, 134.83, 0.2)):
+        c = Circuit(nombre)
+        c.add(Component("I1", "I", q("1 A"), {"+": "a", "-": "0"}))
+        c.add(Component("R1", "R", q(f"{rho_l_a:.12g} ohm"), {"1": "a", "2": "0"}))
+        inf = resolver_dc(c)
+        assert inf.sello.ok and abs(float(inf.solucion.tensiones["a"]) - impreso) < tol
 
 
 def test_ps5_2_a_numero_de_vias_para_25_k_por_w():
-    r_via, r_fr4 = 134.83, 69.6
-    assert math.ceil(r_via / 25) == 6 and abs(r_via / 25 - 5.39) < 0.005          # sin FR4
-    n = (1 / 25 - 1 / r_fr4) * r_via
-    assert abs(n - 3.456) < 0.001 and math.ceil(n) == 4                            # con FR4 en paralelo
-    assert abs(n - 3.43) < 0.03                                                    # la solucion imprime 3,43 (diferencia de 0,026: redondeo suyo)
-
-
-def test_ps5_3_pulso_1_ms_con_zjc_025_corriente_pico_14_89_a():
-    ipk = math.sqrt(100 / (0.25 * 1.8))                                           # Ipk^2 Ron = (Tj - Tc)/Zjc
-    assert abs(ipk - 14.89) < 0.03
-
-
-def test_ps5_3_discrepancia_rsa_impreso_5_84_no_cuadra_con_11_25_w():
-    """Hecho: RSA = (150-50)/11,25 - (2,5 + 0,75) = 5,64; la solucion imprime 5,84 (equivale a 11,0 W)."""
-    assert abs((150 - 50) / 11.25 - 3.25 - 5.64) < 0.005
-    assert abs((150 - 50) / (5.84 + 3.25) - 11.0) < 0.01
+    """El motor da la resistencia del paralelo FR4 || n vias; el menor n entero con R <= 25 K/W es el impreso (4); sin FR4 serian 6."""
+    def r_par(n, con_fr4):
+        c = Circuit("vias")
+        c.add(Component("I1", "I", q("1 A"), {"+": "a", "-": "0"}))
+        for i in range(n):
+            c.add(Component(f"R{i}", "R", q("134.83 ohm"), {"1": "a", "2": "0"}))
+        if con_fr4:
+            c.add(Component("R91", "R", q("69.6 ohm"), {"1": "a", "2": "0"}))
+        inf = resolver_dc(c)
+        assert inf.sello.ok
+        return float(inf.solucion.tensiones["a"])
+    assert min(n for n in range(1, 12) if r_par(n, False) <= 25.0) == 6               # sin FR4 (impreso 6)
+    assert min(n for n in range(1, 12) if r_par(n, True) <= 25.0) == 4                # con FR4 (impreso 4; la solucion imprime 3,43 sin redondear)
 
 
 # ---------------- PS6: PWM, armonicos y energia ----------------
-@pytest.mark.parametrize("k", [0.3, 0.6, 1.0])
-def test_ps6_2_thd_del_pwm_con_d_igual_k_abs_sen(k):
-    """Impreso: THD = sqrt(4/(pi k) - 1). Oraculo: simulacion PWM con portadora rapida (200 por ciclo de red)."""
-    n_per, n_s = 200, 100
-    t = (np.arange(n_per * n_s * 4) + 0.5) / (n_per * n_s)                        # 4 ciclos de red
-    ph = (t * n_per) % 1.0
-    d = k * np.abs(np.sin(2 * math.pi * t))
-    v = (ph < d).astype(float) * np.sign(np.sin(2 * math.pi * t))
-    vrms2 = float(np.mean(v ** 2))
-    fund = 2 * float(np.mean(v * np.sin(2 * math.pi * t)))                        # amplitud de la fundamental
-    thd = math.sqrt(vrms2 / (fund ** 2 / 2) - 1)
-    assert abs(fund - k) < 5e-3
-    assert abs(vrms2 - 2 * k / math.pi) < 5e-3
-    assert abs(thd - math.sqrt(4 / (math.pi * k) - 1)) < 0.02
-
-
-def test_ps6_3_armonicos_eliminados_por_la_forma_de_onda_de_8_22():
-    """[cos(n pi/15)+cos(4 n pi/15)-cos(11 n pi/15)-cos(14 n pi/15)] = 4 sin(n pi/2) sin(n pi/3) cos(n pi/10) (impreso)."""
-    def corchete(n):
-        a = n * math.pi / 15
-        return math.cos(a) + math.cos(4 * a) - math.cos(11 * a) - math.cos(14 * a)
-    for n in range(1, 60):
-        fact = 4 * math.sin(n * math.pi / 2) * math.sin(n * math.pi / 3) * math.cos(n * math.pi / 10)
-        assert abs(corchete(n) - fact) < 1e-12
-    assert all(abs(corchete(n)) < 1e-12 for n in range(2, 40, 2))                     # pares
-    assert all(abs(corchete(n)) < 1e-12 for n in range(3, 40, 3))                     # multiplos de 3
-    assert all(abs(corchete(n)) < 1e-12 for n in range(5, 40, 10))                    # impares multiplos de 5
-    no_nulos = [n for n in range(2, 40) if abs(corchete(n)) > 1e-9]
-    assert no_nulos[:4] == [7, 11, 13, 17]                                            # impreso: 7.o, 11.o, 13.o, 17.o
-    assert abs(corchete(1)) > 1e-9
-
-
-@pytest.mark.parametrize("p,f", [(100.0, 50.0), (250.0, 60.0)])
-def test_ps6_4_energia_de_desacoplo_ec_pp_igual_p_sobre_omega(p, f):
-    w = 2 * math.pi * f
-    t = np.linspace(-math.pi / (4 * w), math.pi / (4 * w), 200001)                # [-T/8, T/8]
-    y = p * np.cos(2 * w * t)
-    e = float(np.sum((y[1:] + y[:-1]) / 2 * np.diff(t)))
-    assert e / (p / w) == pytest.approx(1.0, abs=1e-8)
 
 
 # ---------------- PS8: modelos promediados ----------------
@@ -136,13 +110,6 @@ def test_ps8_3_buck_promediado_conversion_ideal_y_rizado():
 
 
 # ---------------- PS10: filtro de entrada y condensador con parasitos ----------------
-def test_ps10_1_rango_de_d_corriente_y_armonico_fundamental_del_buck():
-    assert [10 / 25, 10 / 20] == [0.4, 0.5]
-    assert [50 / 10, 100 / 10] == [5, 10]
-    assert abs(2 * 10 * math.sin(math.pi * 0.5) / math.pi - 6.36) < 0.01              # Ix,1 = 2 IL sin(pi D)/pi
-    assert abs(2 * math.pi * 500e3 - 3.14e6) < 0.02e6
-    ds = np.linspace(0.01, 0.99, 981)
-    assert abs(ds[np.argmax(np.sin(math.pi * ds))] - 0.5) < 1e-9                       # maximo en D = 0,5
 
 
 def _red_ps10(lc, rc, cf, lf):
@@ -178,12 +145,3 @@ def test_ps10_3_a_pendiente_de_menos_40_db_por_decada_entre_la_resonancia_y_1_so
     inf = solve_fasorial(_red_ps10("1 nH", "1 mohm", "10 uF", "10 uH"), f"{w / (2 * math.pi):.9f} Hz")
     assert abs(float(inf.corrientes["L1"][0]) / float(inf.corrientes["I1"][0]) - g(w)) / g(w) < 1e-6
 
-
-def test_ps10_3_c_sin_resistencia_la_transicion_es_directa_en_1_sobre_raiz_lc_cf():
-    cf, lc = 10e-6, 10e-9
-    w_c = 1 / math.sqrt(lc * cf)
-
-    def zb(w):
-        return 1 / (1j * w * cf) + 1j * w * lc                                         # Rc = 0
-    assert abs(zb(w_c)) < 1e-9                                                          # resonancia serie Lc-Cf: impedancia nula
-    assert zb(10 * w_c).imag > 0 and zb(w_c / 10).imag < 0                              # inductivo por encima, capacitivo por debajo

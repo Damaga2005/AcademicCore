@@ -65,6 +65,10 @@ def finite_difference(f: mx.Expr, var: str, at: dict[str, float],
     """
     plus = dict(at)
     minus = dict(at)
+    # el error de truncacion crece como (h/x)^2 cuando f varia deprisa cerca de 0 (1/b): paso proporcional a |x| si |x| < 1
+    x0 = abs(at[var])
+    if 1e-3 < x0 < 1.0:
+        step = step * x0
     plus[var] = at[var] + step
     minus[var] = at[var] - step
     up = mx.evaluate(f, plus)

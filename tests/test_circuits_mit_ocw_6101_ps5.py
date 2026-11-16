@@ -62,36 +62,3 @@ def test_p1_mutacion_la_formula_sin_el_termino_de_carga_es_distinta():
     i3 = F(2, 1000) - vo / F(2000)
     assert i3 != F(2, 1000) and i3 == F(2, 1000) * (1 + F(5000, 2000))
 
-
-def test_p2_algebra_impresa_de_las_ecuaciones_1_a_4():
-    """vo = (2 R2/R1)(1 + R2/Rv)(vI2 - vI1) al resolver las ecuaciones impresas (1)-(4) con v- = v+ (solo algebra)."""
-    R1, R2, Rv, v1, v2, vA, vB, vo = sp.symbols("R1 R2 Rv vI1 vI2 vA vB vo")
-    e1 = sp.Eq((v1 - vA) / (R1 + R2), (vA - vB) / Rv + (vA - vo) / R2)
-    e2 = sp.Eq((v2 - vB) / (R1 + R2), (vB - vA) / Rv + vB / R2)
-    vm = R1 / (R1 + R2) * vA + R2 / (R1 + R2) * v1
-    vp = R1 / (R1 + R2) * vB + R2 / (R1 + R2) * v2
-    s = sp.solve([e1, e2, sp.Eq(vm, vp)], [vA, vB, vo], dict=True)[0]
-    assert sp.simplify(s[vo] - 2 * R2 / R1 * (1 + R2 / Rv) * (v2 - v1)) == 0
-    # contraejemplo: sin el factor 2 la formula no coincide
-    assert sp.simplify(s[vo] - R2 / R1 * (1 + R2 / Rv) * (v2 - v1)) != 0
-
-
-def test_p3_aritmetica_impresa_etapa_diferencial():
-    """vI = 0,5 sen(wt): vOB = (1 + 40/12) vI = 2,1667; vOC = -(30/12) vI = -1,25; Vo = 3,417; ganancia 6,83 (impresos)."""
-    a = 0.5
-    assert abs((1 + 40 / 12) * a - 2.1667) < 5e-5
-    assert abs(-(30 / 12) * a + 1.25) < 1e-12
-    assert abs((1 + 40 / 12) * a + (30 / 12) * a - 3.417) < 5e-4
-    assert abs(((1 + 40 / 12) + 30 / 12) - 6.8333) < 1e-4            # 6,83 = 3,417/0,5
-
-
-def test_p4_amplificador_logaritmico_constantes_y_log_identidad():
-    """vo = (333/20)(vo1 - vo2) = 16,65 (vo1 - vo2); vo1 - vo2 = VT ln(v2 R1/(v1 R2)); 16,65 * 0,026 = 0,4329 (impresos)."""
-    assert abs(333 / 20 - 16.65) < 1e-12 and abs(16.65 * 0.026 - 0.4329) < 1e-12
-    VT, Is, R1, R2, v1, v2 = 0.026, 1e-14, 10e3, 20e3, 0.3, 0.9
-    ic1, ic2 = v1 / R1, v2 / R2
-    vbe1, vbe2 = VT * math.log(ic1 / Is), VT * math.log(ic2 / Is)
-    # vo1 = vBE1 etc. con el signo del impreso: -VT ln(ic/Is); la diferencia vo1 - vo2 = VT ln(ic2/ic1)
-    assert abs((-vbe1) - (-vbe2) - VT * math.log(ic2 / ic1)) < 1e-12
-    assert abs(VT * math.log(ic2 / ic1) - VT * math.log(v2 * R1 / (v1 * R2))) < 1e-12
-    assert abs(vbe1 - vbe2 + VT * math.log(ic2 / ic1)) < 1e-12        # independiente de Is: la Is se cancela

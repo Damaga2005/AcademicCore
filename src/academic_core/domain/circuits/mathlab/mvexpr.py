@@ -363,7 +363,7 @@ def raiz(degree: int, radicando: Expr) -> Expr:
 #: can tell them apart (it knows whether it is reading a call's argument list).
 _TOKEN = re.compile(
     r"\s*(?:"
-    r"(?P<num>[0-9]+(?:\.[0-9]+)?)"
+    r"(?P<num>[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+(?![A-Za-z_]))?)"
     r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
     r"|(?P<op>\*\*|\^|[-+*/()=,])"
     r")"

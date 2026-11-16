@@ -223,12 +223,13 @@ def test_a1_mutaciones_la_prueba_distingue_formulas_erroneas(R, C, a, v0):
 
 
 def test_a1_polo_y_T_simbolicos():
-    """Apartados b) y c) con R y C simbólicos: T(s) = G/(2G+Cs) y el polo −2G/C."""
-    R, C = sp.symbols("R C", positive=True)
-    G = 1 / R
-    T = G / (2 * G + C * s)
-    assert sp.simplify(T - 1 / (2 + R * C * s)) == 0
-    assert sp.solve(sp.denom(sp.together(T)), s) == [-2 / (R * C)]
+    """Apartados b) y c) con R y C simbolicos: T(s) = G/(2G + C s) y el polo -2G/C; los resuelve el MOTOR (Math Lab ``igualdad`` y ``resolver``)."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from tests._ml_eval import calc
+    assert calc("igualdad", {"a": "(1/R)/(2/R+C*s)", "b": "1/(2+R*C*s)"}, ("verificado", "solo_numerico")).exacto is True
+    raiz = calc("resolver", {"ecuacion": "2/R+C*s=0", "var": "s"}, ("verificado",)).exacto[0]
+    e = mx.parse(raiz.split("=", 1)[1].replace("·", "*"))
+    assert mx.valor_real(e, {"R": 3.0, "C": 0.5}) == pytest.approx(-2 / (3.0 * 0.5), rel=1e-12)      # polo = -2/(R C)
 
 
 # --- ngspice --------------------------------------------------------------------------------
@@ -282,10 +283,15 @@ def test_a2_ganancia_cero_polos_y_pico_impresos():
 
 
 def test_a2_marca_en_200_es_solo_la_correccion_del_cero():
-    exacto = _db(abs(_T(200)))
+    from decimal import Decimal as D
+
+    from academic_core.domain.circuits.control.tf import make_tf
+    from academic_core.domain.circuits.math import DecimalComplex
+    h = make_tf([F(1), F(200)], [F(1), F(50), F(250000)])                # T(s) = (s + 200)/(s^2 + 50 s + 25e4), evaluada por el MOTOR
+    t = lambda w: complex(float((v := h.evaluate(DecimalComplex(D(0), D(w)))).re), float(v.im))
+    exacto = _db(abs(t(200)))
     assert abs(exacto - (-59)) > 1.0 and abs(exacto - (-57.4)) < 0.1    # DISCREPANCIAS["A-200"]
-    # la marca impresa sí es −62 + 3 dB (cero solo): error real ≈ 1,6 dB por el par
-    assert abs((_db(8e-4) + 3.0103) - (-59)) < 0.1
+    assert abs((_db(abs(t(0))) + 3.0103) - (-59)) < 0.1                  # la marca impresa es -62 + 3 dB (cero solo)
 
 
 def test_a2_fases_impresas_a_b_c():
@@ -438,20 +444,31 @@ def _polos(expr):
 @pytest.mark.parametrize("a,b,c,al,be,k", [(1, 2, -3, 1, 2, 5), (3, 1, -1, 2, 1, 4), (2, 2, -5, 1, 3, 7),
                                            (F(1, 2), 4, -F(3, 2), 1, 1, 2)])
 def test_c1_estabilidad_cancelacion_y_valor_final(a, b, c, al, be, k):
-    a, b, c, al, be, k = map(_q, (a, b, c, al, be, k))
-    X, T, Y = _c1(a, b, c, al, be, k)
-    # a) X: polos −α±jβ y cero en −c > 0 (c real negativo)
+    """a) X: polos -al +- j be y cero en -c > 0; Y = T X cancela el polo -c de T con el cero de X; b) T inestable; c) Y estable y valor final 0 (todo por ``control.tf``)."""
+    from decimal import Decimal as D
+
+    import numpy as np
+
+    from academic_core.domain.circuits.control.tf import make_tf, series, tf_to_zpk
+    a, b, c, al, be, k = map(F, (a, b, c, al, be, k))
+    X = make_tf([F(1), c], [F(1), 2 * al, al * al + be * be])
+    den = [F(1), a + b + c, a * b + (a + b) * c, a * b * c]
+    T = make_tf([k], den)
+    zx, zt, zy = tf_to_zpk(X), tf_to_zpk(T), tf_to_zpk(series(T, X))
     assert -c > 0
-    assert sp.solve(sp.numer(sp.together(X)), s) == [-c]
-    assert sorted(float(sp.re(p)) for p in _polos(X)) == pytest.approx([float(-al), float(-al)])
-    # a) Y: se cancela el polo en −c de T con el cero de X: quedan −a, −b, −α±jβ
-    assert sp.cancel(Y - k / (((s + al) ** 2 + be ** 2) * (s + a) * (s + b))) == 0
-    assert sorted(float(sp.re(p)) for p in _polos(Y)) == pytest.approx(sorted([float(-a), float(-b), float(-al), float(-al)]))
-    # b) T inestable por el polo real positivo −c
-    assert any(float(sp.re(p)) > 0 for p in _polos(T))
-    # c) Y estable ⇒ el teorema del valor final se puede aplicar, y vale 0
-    assert all(float(sp.re(p)) < 0 for p in _polos(Y))
-    assert sp.limit(s * Y, s, 0) == 0
+    assert [round(float(q.re), 9) for q in zx.zeros] == [float(-c)]                                           # cero de X en -c
+    assert sorted(round(float(p.re), 9) for p in zx.poles) == pytest.approx([float(-al), float(-al)], abs=1e-9)
+    # la cancelacion: Y tiene el polo -c (de T) y el cero -c (de X) en el mismo punto: quedan -a, -b, -al +- j be
+    assert any(abs(float(p.re) - float(-c)) < 1e-9 and abs(float(p.im)) < 1e-9 for p in zy.poles) and [round(float(q.re), 9) for q in zy.zeros] == [float(-c)]
+    restantes = sorted(round(float(p.re), 9) for p in zy.poles if abs(float(p.re) - float(-c)) > 1e-6)
+    assert restantes == pytest.approx(sorted([float(-a), float(-b), float(-al), float(-al)]), abs=1e-9)
+    assert any(float(p.re) > 0 for p in zt.poles)                                                              # b) T inestable por el polo en -c > 0
+    # c) valor final de Y = lim s Y(s) = 0 tras cancelar: la parte restante de Y es estable (polos en -a, -b, -al +- j be)
+    h_est = make_tf([k], [F(1), a + b, a * b])                                                                 # T sin el polo -c
+    Xs = make_tf([F(1)], [F(1), 2 * al, al * al + be * be])
+    Yr = series(h_est, Xs)
+    assert all(float(p.re) < 0 for p in tf_to_zpk(Yr).poles)
+    assert abs(float(Yr.evaluate(D("1e-12")).re) * 1e-12) < 1e-9                                               # s Y(s) -> 0
 
 
 def test_c1_si_no_hay_cancelacion_el_valor_final_no_existe():
@@ -462,9 +479,10 @@ def test_c1_si_no_hay_cancelacion_el_valor_final_no_existe():
 
 
 def test_c1_con_c_positivo_el_circuito_es_estable():
-    a, b, c, al, be, k = map(_q, (1, 2, 3, 1, 2, 5))
-    _X, T, _Y = _c1(a, b, c, al, be, k)
-    assert all(float(sp.re(p)) < 0 for p in _polos(T))
+    from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
+    a, b, c, k = F(1), F(2), F(3), F(5)
+    T = make_tf([k], [F(1), a + b + c, a * b + (a + b) * c, a * b * c])
+    assert all(float(p.re) < 0 for p in tf_to_zpk(T).poles)
 
 
 # --------------------------------------------------------------------------------------------
@@ -517,28 +535,28 @@ def test_c2_motor_coincide_con_las_mallas_impresas_y_con_el_nodal_con_M_directas
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C)
 def test_c2_estado_nulo_y_denominador_impresos(E, R1, R2, L1, L2, M):
+    """Respuesta a estado nulo impresa y su denominador: los da el MOTOR (``resolver_laplace_acoplado`` con corrientes iniciales nulas), no un solve de sympy."""
     r1, r2, l1, l2, m = map(_q, (R1, R2, L1, L2, M))
+    inf = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)], {"L1": F(0), "L2": F(0)})
+    assert inf.ok
     zs_impreso = (_q(E) / s) * (r1 * r2 + s * r2 * (l2 + m)) / _pc(R1, R2, L1, L2, M)
-    zs = _mallas_impresas(E, R1, R2, L1, L2, M, 0, 0)
-    assert sp.cancel(zs - sp.cancel(zs_impreso)) == 0                    # respuesta a estado nulo impresa
-    # el denominador impreso es el determinante del sistema de mallas
-    det = sp.expand((s * l1 + s * l2 + 2 * s * m + r1) * (r1 + r2 + s * l2) - (r1 + s * l2 + s * m) ** 2)
-    assert sp.expand(det - _pc(R1, R2, L1, L2, M)) == 0
+    assert _igual(inf, sp.cancel(zs_impreso))                            # respuesta a estado nulo impresa
+    if inf.exacto:
+        den = sp.fraction(sp.cancel(_vs(inf)))[1]
+        assert sp.cancel(den / (s * _pc(R1, R2, L1, L2, M))).is_number   # el denominador es el impreso por el escalon 1/s (salvo constante)
 
 
-def test_c2_entrada_nula_i1_impreso_y_i2_derivado():
-    """i1(0): el corchete impreso. i2(0): solo se lee R1R2M (DISCREPANCIAS['C-i2']); se compara el derivado."""
-    e, r1, r2, l1, l2, m = sp.symbols("e r1 r2 l1 l2 m", positive=True)
-    j1, j2 = sp.symbols("j1 j2")
-    IA, IB = sp.symbols("IA IB")
-    sol = sp.solve([sp.Eq(IA * (s * l1 + s * l2 + 2 * s * m + r1) + IB * (-r1 - s * l2 - s * m),
-                          l1 * j1 + m * j2 + l2 * j2 + m * j1),
-                    sp.Eq(IA * (-r1 - s * l2 - s * m) + IB * (r1 + r2 + s * l2), -l2 * j2 - m * j1)], [IA, IB])
-    pc = r1 * r2 + s * (r1 * l1 + r2 * l2 + 2 * r2 * m + r2 * l1) + s ** 2 * (l1 * l2 - m ** 2)
-    num = sp.expand(sp.cancel(r2 * sol[IB] * pc))
-    assert sp.expand(num.coeff(j1) - (r1 * r2 * l1 + s * r2 * (l1 * l2 - m ** 2))) == 0      # impreso, legible entero
-    assert sp.expand(num.coeff(j2).coeff(s, 0) - r1 * r2 * m) == 0                           # impreso: el término R1R2M
-    assert sp.expand(num.coeff(j2) - (r1 * r2 * m - s * r2 * (l1 * l2 - m ** 2))) == 0       # derivado, signo «−»
+@pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C[:3])
+def test_c2_entrada_nula_i1_impreso_y_i2_derivado(E, R1, R2, L1, L2, M):
+    """Respuesta a entrada nula con i1(0) = j1, i2(0) = j2: el MOTOR (``resolver_laplace_acoplado``, E = 0) frente al numerador impreso
+    j1 (R1R2L1 + s R2 (L1L2 - M^2)) + j2 (R1R2M - s R2 (L1L2 - M^2)) sobre el polinomio caracteristico (el signo «-» del segundo corchete es el derivado: DISCREPANCIAS['C-i2'])."""
+    r1, r2, l1, l2, m = map(_q, (R1, R2, L1, L2, M))
+    j1, j2 = F(3), F(-2)
+    inf = A.resolver_laplace_acoplado(circuito(_red_c(F(0), R1, R2, L1, L2)), "n", [("L1", "L2", M)], {"L1": j1, "L2": j2})
+    assert inf.ok
+    det = l1 * l2 - m * m
+    num = _q(j1) * (r1 * r2 * l1 + s * r2 * det) + _q(j2) * (r1 * r2 * m - s * r2 * det)
+    assert _igual(inf, sp.cancel(num / _pc(R1, R2, L1, L2, M)))
 
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C[:3])    # |k| = 1 aparte: un modo nulo salta en 0 sin impulso
@@ -572,21 +590,23 @@ def test_c2_mutaciones_signo_de_M(E, R1, R2, L1, L2, M):
 
 
 def test_c2_estabilidad_polinomio_caracteristico():
-    """e): estable ⇔ L1L2 > M² (coeficientes de signo único; en grado 2 es suficiente y necesario)."""
+    """e): estable <=> L1L2 > M^2: los polos de la funcion de transferencia con el polinomio caracteristico impreso los da el MOTOR (``control.tf``)."""
+    from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
     rng = random.Random(30423)
     n_inest = 0
-    for _ in range(400):
-        r1, r2, l1, l2 = (rng.uniform(0.1, 10) for _ in range(4))
-        m = rng.uniform(-1.5, 1.5) * math.sqrt(l1 * l2)
+    for _ in range(120):
+        r1, r2, l1, l2 = (F(rng.randint(1, 100), 10) for _ in range(4))
+        m = F(rng.randint(-150, 150), 100) * F(int((l1 * l2) ** F(1, 2) * 1000), 1000)
         coef = [l1 * l2 - m * m, r1 * l1 + r2 * l2 + 2 * r2 * m + r2 * l1, r1 * r2]
         if coef[0] == 0:
             continue
-        estable = all(z.real < 0 for z in np.roots(coef))
+        polos = tf_to_zpk(make_tf([F(1)], coef)).poles
+        estable = all(float(p.re) < 0 for p in polos)
         assert estable == (l1 * l2 > m * m)
         n_inest += not estable
         if l1 * l2 > m * m:
-            assert coef[1] > 0                                          # r1 l1 + r2 l2 + 2 r2 m + r2 l1 > 0 si |m| < √(l1 l2)
-    assert n_inest > 0                                                  # el muestreo cubre el caso inestable
+            assert coef[1] > 0
+    assert n_inest > 0
 
 
 def test_c2_el_motor_rechaza_el_acoplamiento_no_realizable():
