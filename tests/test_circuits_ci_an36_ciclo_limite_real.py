@@ -6,7 +6,8 @@ Oráculos independientes:
 * **Ruta anterior** (``ciclo_limite_opamp``, ``v_d`` como estado y realimentación explícita): sin
   los efectos nuevos, la ruta generalizada (``v_d`` algebraica, resuelta por Newton) debe coincidir
   a 1e-8 relativo.
-* **Transitorio scipy con nudos resueltos por ``fsolve``** desde las KCL de los tres nudos (salida,
+* **Transitorio scipy con nudos resueltos por un Newton 3×3 propio** (jacobiano analítico escrito
+  aparte) desde las KCL de los tres nudos (salida,
   v₋ y el nudo interior entre Rf1 y Rf2∥D), sin las reducciones del módulo. La saturación y la
   recuperación se integran por **segmentos con eventos** de ``solve_ivp`` (Radau, rtol 1e-10):
   lineal → saturado (|x| = Vsat) → recuperando (duración t_rec) → lineal. Se arranca un 5 % fuera
@@ -24,7 +25,6 @@ import math
 import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
-from scipy.optimize import fsolve
 
 from academic_core.domain.circuits.circuits.ciclo_limite_opamp import ciclo_limite_desfase, ciclo_limite_wien
 from academic_core.domain.circuits.circuits.ciclo_limite_real import ciclo_limite_desfase_real, ciclo_limite_wien_real
@@ -36,6 +36,27 @@ WS = ("10000", "16e-9", "10000", "25000", "10000")
 DF = ("10000", "10e-9", "10000", "250000", "100000")
 DG = ("10000", "10e-9", "4700", "160000", "60000")
 idio = lambda v: 2 * IS * math.sinh(max(-700.0, min(700.0, v / NVT)))   # acotado: fsolve explora lejos
+
+
+def newton3(F, J, z0):
+    """Newton 3×3 con jacobiano analítico y amortiguamiento (sustituye a fsolve: mucho más rápido)."""
+    z = np.array(z0, float)
+    for _ in range(50):
+        f = np.array(F(z))
+        if np.max(np.abs(f)) < 1e-13:
+            return z
+        dz = np.linalg.solve(np.array(J(z)), -f)
+        lam, n0 = 1.0, np.max(np.abs(f))
+        while lam > 1e-6 and np.max(np.abs(F(z + lam * dz))) >= n0:
+            lam /= 2
+        z = z + lam * dz
+        if np.max(np.abs(lam * dz)) < 1e-15 * max(1.0, np.max(np.abs(z))):
+            return z
+    raise AssertionError("el oráculo nodal no converge")
+
+
+def gdio(v):
+    return 2 * IS * math.cosh(max(-700.0, min(700.0, v / NVT))) / NVT
 
 
 def _p(kw):
@@ -111,14 +132,22 @@ def wien_oraculo(args, kw, y0, periodos=40):
     prev = [np.array([0.0, 0.0, 0.0])]
 
     def nudos(u1, vp, va):
+        go = 0.0 if p["ro"] == 0 else 1 / p["ro"]
+
         def F(z):
             vo, vm, mm = z
             ifb = (vo - mm) / Rf1
-            e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] - ifb - (vo - u1 - vp) / R
+            e0 = (va - vo) if p["ro"] == 0 else (va - vo) * go - ifb - (vo - u1 - vp) / R
             e1 = ifb - (mm - vm) / Rf2 - idio(mm - vm)
             e2 = (mm - vm) / Rf2 + idio(mm - vm) + (vp - vm) * p["gin"] - vm / Rg - vm * p["gcm"]
-            return [e0, e1 * 1e4, e2 * 1e4]
-        z = fsolve(F, prev[0], xtol=1e-14)
+            return [e0, e1, e2]
+
+        def J(z):
+            vo, vm, mm = z
+            gd = 1 / Rf2 + gdio(mm - vm)
+            j0 = [-1.0, 0.0, 0.0] if p["ro"] == 0 else [-go - 1 / Rf1 - 1 / R, 0.0, 1 / Rf1]
+            return [j0, [1 / Rf1, gd, -1 / Rf1 - gd], [0.0, -gd - p["gin"] - 1 / Rg - p["gcm"], gd]]
+        z = newton3(F, J, prev[0])
         prev[0] = z
         return z
 
@@ -144,18 +173,33 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
     prev = [np.array([0.0, 0.0, 0.0])]
 
     def nudos(u1, u2, u3, va):
+        U = u1 + u2 + u3
+        alta = topologia == "alta_impedancia"
+
         def F(z):
             vo, vm, mm = z
-            v3 = vo - (u1 + u2 + u3)
+            v3 = vo - U
             v2, v1 = v3 + u3, v3 + u3 + u2
-            i3 = v3 / R if topologia == "alta_impedancia" else (v3 - vm) / Rg
+            i3 = v3 / R if alta else (v3 - vm) / Rg
             i1 = i3 + v2 / R + v1 / R
             ifb = (mm - vo) / Rf1                                    # de mm a vo
             e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] + ifb - i1
             e1 = (vm - mm) / Rf2 + idio(vm - mm) - ifb
             e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"])
-            return [e0, e1 * 1e4, e2 * 1e4]
-        z = fsolve(F, prev[0], xtol=1e-14)
+            return [e0, e1, e2]
+
+        def J(z):
+            vo, vm, mm = z
+            gd = 1 / Rf2 + gdio(vm - mm)
+            di1_dvo = (1 / R if alta else 1 / Rg) + 2 / R          # ∂i1/∂vo
+            di1_dvm = 0.0 if alta else -1 / Rg
+            if p["ro"] == 0:
+                j0 = [-1.0, 0.0, 0.0]
+            else:
+                j0 = [-1 / p["ro"] - 1 / Rf1 - di1_dvo, -di1_dvm, 1 / Rf1]
+            return [j0, [1 / Rf1, gd, -gd - 1 / Rf1],
+                    [1 / Rg, -1 / Rg - gd - (p["gin"] + p["gcm"]), gd]]
+        z = newton3(F, J, prev[0])
         prev[0] = z
         return z
 
