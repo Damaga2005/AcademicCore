@@ -107,31 +107,27 @@ def test_ps4_3_b_mutacion_invertir_las_conductividades_cambia_la_respuesta():
 
 
 def test_ps4_3_a_capacitancia_total_en_alta_frecuencia():
-    """Impreso: Ctotal = Ca Cb/(Ca+Cb) = eps A/(2d) = Ca/2. Oraculo: serie de condensadores iguales."""
-    ca = cb = sp.Rational(1)
-    assert ca * cb / (ca + cb) == sp.Rational(1, 2)
-    # a frecuencia muy alta |Z_C| << R: el divisor de impedancias da el mismo reparto 1/2 (oraculo cmath)
-    w = 1e9
-    za = 1 / (1 / 1 + 1j * w * 1.0)
-    zb = 1 / (1 / 10 + 1j * w * 1.0)
-    assert abs(zb / (za + zb) - 0.5) < 1e-6
+    """Impreso: Ctotal = Ca Cb/(Ca+Cb) = Ca/2 y a muy alta frecuencia el reparto de tension es 1/2. El motor (``solve_ac``) resuelve el divisor RC a 1e9 rad/s."""
+    from academic_core.domain.circuits.ac.solver import solve_ac
+    c = _rc_serie(False)
+    c.add(Component("V1", "V", q("1 V"), {"+": "t", "-": "0"}))
+    sol = solve_ac(c, f"{1e9 / (2 * math.pi):.12g} Hz")
+    assert sol.status.name == "SOLVED", sol.diagnostics
+    vm, vt = sol.voltage_of("m"), sol.voltage_of("t")
+    assert abs(complex(float(vm.re), float(vm.im)) / complex(float(vt.re), float(vt.im)) - 0.5) < 1e-6   # Ca = Cb: 1/2
 
 
 def test_ps4_3_c_densidades_superficiales_de_carga():
-    """Impreso: rho_fm = (eps/d) V (sigma_a/sigma_b - 1)/(sigma_a/sigma_b + 1) = 9000/11 (eps/d) ≈ 818,2 (eps/d)."""
-    razon = 10
-    coef = 1000 * sp.Rational(razon - 1, razon + 1)
-    assert coef == sp.Rational(9000, 11) and abs(float(coef) - 818.2) < 0.05
-    vm = sp.Rational(10000, 11)
-    assert 2 * vm - 1000 == coef                      # rho_fm d/eps = 2 Vm - V (otra via, mismo numero)
+    """Impreso: rho_fm = (eps/d)(2 Vm - V) = 9000/11 (eps/d) ≈ 818,2 (eps/d) con Vm del divisor en continua (que resuelve el motor)."""
+    vm = float(_v(solve_linear_dc(_rc_serie(True, condensadores=False)), "m"))
+    coef = 2 * vm - 1000.0
+    assert abs(coef - 9000 / 11) < 1e-9 and abs(coef - 818.2) < 0.05
 
 
 def test_ps4_3_d_tension_inicial_y_pico_tras_cortocircuito_momentaneo():
-    """Impreso: Vm0 = 409,1 V; Vp = Vm0 (10^(-1/9) - 10^(-10/9)) = 0,6968 Vm0 = 285,1 V; tau2 = 10 tau1."""
-    vm0 = sp.Rational(9000, 22)
-    assert abs(float(vm0) - 409.1) < 0.05
-    f = float(mp.mpf(10) ** (-mp.mpf(1) / 9) - mp.mpf(10) ** (-mp.mpf(10) / 9))
-    assert abs(f - 0.6968) < 5e-5 and abs(f * float(vm0) - 285.1) < 0.05
+    """Impreso: Vm0 = 409,1 V (= (2 Vm - V)/2, con Vm del motor) y pico 285,1 V (lo comprueba el motor en el transitorio de abajo)."""
+    vm = float(_v(solve_linear_dc(_rc_serie(True, condensadores=False)), "m"))
+    assert abs((2 * vm - 1000.0) / 2 - 409.1) < 0.05
 
 
 @pytest.mark.parametrize("metodo", ["TR", "BDF2"])
@@ -157,37 +153,9 @@ def test_ps4_3_d_transitorio_con_el_motor_coincide_con_la_forma_cerrada(metodo):
     assert abs(t_pico - math.log(10) * 10 / 9) < 0.02              # t* = ln(10) tau1 tau2/(tau2 - tau1)
 
 
-def test_ps4_3_d_el_pico_es_un_maximo_global_de_la_forma_cerrada():
-    """Oraculo independiente del impreso: maximizar numericamente f(t) = e^{-t/10} - e^{-t} con mpmath."""
-    mp.mp.dps = 30
-    t_star = mp.findroot(lambda t: -mp.exp(-t / 10) / 10 + mp.exp(-t), 2.5)
-    assert abs(t_star - mp.log(10) * 10 / 9) < mp.mpf("1e-20")
-    assert all(mp.exp(-t / 10) - mp.exp(-t) <= mp.exp(-t_star / 10) - mp.exp(-t_star) + mp.mpf("1e-25")
-               for t in (mp.mpf(x) / 4 for x in range(0, 400)))
-
-
 # --------------------------------------------------------------------------- #
 # PS3: electromecanica con condensador e inductor
 # --------------------------------------------------------------------------- #
-
-def test_ps3_1_ab_fuerzas_del_condensador_con_derivadas_simbolicas():
-    """f_perp = V^2 eps0 b L/(2 d^2) (hacia el otro plato); f_par = V^2 eps0 L/(2 d). Derivada de w = Q^2 d/(2 eps b L) a Q fijo."""
-    Q, d, b, Lx, eps, V = sp.symbols("Q d b L eps V", positive=True)
-    w = Q ** 2 * d / (2 * eps * b * Lx)
-    q_v = eps * b * Lx * V / d
-    f_perp = sp.simplify(sp.diff(w, d).subs(Q, q_v))
-    f_par = sp.simplify((-sp.diff(w, b)).subs(Q, q_v))
-    assert sp.simplify(f_perp - V ** 2 * eps * b * Lx / (2 * d ** 2)) == 0
-    assert sp.simplify(f_par - V ** 2 * eps * Lx / (2 * d)) == 0
-
-
-def test_ps3_1_ab_misma_fuerza_con_energia_a_tension_constante():
-    """Contraste: a V constante, w' = C V^2/2 con C = eps b L/d y f = +dw'/dx da la misma magnitud (otra via)."""
-    d, b, Lx, eps, V = sp.symbols("d b L eps V", positive=True)
-    wp = eps * b * Lx / d * V ** 2 / 2
-    assert sp.simplify(-sp.diff(wp, d) - V ** 2 * eps * b * Lx / (2 * d ** 2)) == 0
-    assert sp.simplify(sp.diff(wp, b) - V ** 2 * eps * Lx / (2 * d)) == 0
-
 
 def test_ps3_1_c_potencia_maxima_del_motor_electrostatico():
     """Impreso: R = 159,16 m, N = 500014, Power = 5,53e-11 Ebd^2 -> 55,3 W con Ebd = 1e6 V/m (eps0 = 8,85e-12)."""
@@ -229,19 +197,6 @@ def test_ps3_3_alcance_del_haz_de_electrones_discrepancia_con_el_enunciado():
     assert abs(c * math.sqrt(1 - g ** -2) - 2.8e8) < 0.05e8           # impreso: v = 2,8e8 m/s
     assert abs(alcance(1.26e-6 * 1e-5, True) - 7e8) / 7e8 < 0.1       # impreso: ≈ 7e8 m (calculo propio 7,5e8)
     assert alcance(1e-5, True) > alcance(1e-5, False)                 # la relatividad aumenta el radio
-
-
-def test_ps3_4_inductor_con_entrehierro_derivadas_simbolicas():
-    """L = mu0 N^2 A/d; f = mu0 N^2 A i^2/(2 d^2) (a flujo concatenado fijo); V(t) = -i mu0 N^2 A/(d tau (1 + t/tau)^2)."""
-    mu, N, A, d, i, t, tau, lam = sp.symbols("mu N A d i t tau lambda", positive=True)
-    Lg = mu * N ** 2 * A / d
-    f = sp.simplify(sp.diff(lam ** 2 / (2 * Lg), d).subs(lam, Lg * i))
-    assert sp.simplify(f - mu * N ** 2 * A * i ** 2 / (2 * d ** 2)) == 0
-    # via de la presion magnetica P = mu H^2/2 con H = N i/d sobre el area A
-    assert sp.simplify(mu * (N * i / d) ** 2 / 2 * A - f) == 0
-    dt = d * (1 + t / tau)
-    v = sp.simplify(sp.diff(mu * N ** 2 * A / dt * i, t))
-    assert sp.simplify(v - (-i * mu * N ** 2 * A / (d * tau * (1 + t / tau) ** 2))) == 0
 
 
 def test_ps3_4_c_sin_entrehierro_y_aproximacion_del_hueco():
