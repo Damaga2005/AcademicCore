@@ -45,6 +45,15 @@ def _toca_modulo(path):
             for t in n.targets:
                 eng.update(x.id for x in ast.walk(t) if isinstance(x, ast.Name))
     funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+    # importacion dinamica: ``C = "academic_core...."`` y ``def M(x): return importlib.import_module(C + x)`` -> M abre el motor
+    consts = {t.id for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+              and isinstance(n.value.value, str) and n.value.value.startswith("academic_core")
+              for t in n.targets if isinstance(t, ast.Name)}
+    for fname, fn in funcs.items():
+        for c in ast.walk(fn):
+            if isinstance(c, ast.Call) and getattr(c.func, "attr", getattr(c.func, "id", "")) == "import_module" \
+                    and {x.id for a in c.args for x in ast.walk(a) if isinstance(x, ast.Name)} & consts:
+                eng.add(fname)
 
     def nombres(node):
         return {x.id for x in ast.walk(node) if isinstance(x, ast.Name)}
@@ -70,6 +79,24 @@ def analiza(path):
     return len(tests), con, sin
 
 
+_CLASES = (   # (regex sobre «fichero::prueba», clase). La primera que case manda; el resto es «ejercicio sin calculadora/entrada en el motor».
+    (r"::test_(catalogo|inventario|.*cuenta|.*hay_|los_57|todos_los_items|el_inventario|el_recuento|el_documento|un_(simbolo|item|modulo)|"
+     r"82_filas|huellas|cursos_mit|resumen|urls_de|las_discrepancias_estan|sin_referencias|el_paquete_antiguo|el_corpus)", "meta: inventario/documento/higiene del repositorio (no es un ejercicio)"),
+    (r"ci15_informe_ui|ci15_previos|ola53_portapapeles|ci4_rendimiento|ci5_traduccion_real|ci13_ola4|ci15_touchstone|test_circuits_spice\.py",
+     "UI/IO/rendimiento: no es un calculo de circuito"),
+    (r"ngspice|shooting|floquet|ci9_umbral|ci9_58_xtf|laplace_tramos_ondas|ci2_diodos_sin_limites|ci9_ola40|ci6_",
+     "oraculo independiente (ngspice/scipy/propio) de una funcion del motor: evidencia de la regla 5, no de la 11"),
+)
+
+
+def clase(fichero, prueba):
+    import re
+    for rx, c in _CLASES:
+        if re.search(rx, f"{fichero}::{prueba}"):
+            return c
+    return "ejercicio oficial sin calculadora/entrada en el motor (candidato a migrar cuando exista)"
+
+
 if __name__ == "__main__":
     tot = [0, 0, 0]
     for f in sys.argv[1:]:
@@ -77,5 +104,5 @@ if __name__ == "__main__":
         tot = [tot[0] + n, tot[1] + len(con), tot[2] + len(sin)]
         print(f"{n:3d} pruebas | con motor {len(con):3d} | sin motor {len(sin):3d} | {f.rsplit('/', 1)[-1]}")
         for s in sin:
-            print("        sin motor:", s)
+            print("        sin motor:", s, "|", clase(f.rsplit("/", 1)[-1], s)[:12])
     print(f"TOTAL {tot[0]} pruebas | con motor {tot[1]} | sin motor {tot[2]}")

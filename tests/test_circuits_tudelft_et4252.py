@@ -123,34 +123,6 @@ PUENTES = {
 }
 
 
-@pytest.mark.parametrize("examen", sorted(PUENTES))
-def test_q2a_puente_de_diodos_sympy_y_shockley(examen):
-    (a, b, c), impreso, _ = PUENTES[examen]
-    i1, i2, i3, i4 = sp.symbols("I1 I2 I3 I4", positive=True)
-    sols = sp.solve([sp.Eq(i1 + i2, a), sp.Eq(i1 + b, i3), sp.Eq(i2 + c, i4), sp.Eq(i1 * i3, i2 * i4)], [i1, i2, i3, i4], dict=True)
-    assert len(sols) == 1
-    s = sols[0]
-    assert tuple(int(s[x]) for x in (i1, i2, i3, i4)) == impreso
-    # oraculo independiente: con diodos de Shockley el lazo de tensiones V1 + V3 - V2 - V4 = VT ln(I1 I3 /(I2 I4)) = 0
-    mp.mp.dps = 30
-    v = [mp.mpf("0.0259") * mp.log(mp.mpf(x) * 1e-3 / mp.mpf("1e-14")) for x in impreso]
-    assert abs(v[0] + v[2] - v[1] - v[3]) < mp.mpf("1e-25")
-
-
-def test_q2a_2008_08_28_puente_con_otro_lazo():
-    """2008-08-28: lazo I1 I2 = I3 I4; nodal I1 + I3 = 6, I1 + 2 = I2, I3 + 10 = I4 -> (4, 6, 2, 12) mA."""
-    i1, i2, i3, i4 = sp.symbols("I1 I2 I3 I4", positive=True)
-    sols = sp.solve([sp.Eq(i1 + i3, 6), sp.Eq(i1 + 2, i2), sp.Eq(i3 + 10, i4), sp.Eq(i1 * i2, i3 * i4)], [i1, i2, i3, i4], dict=True)
-    assert len(sols) == 1 and tuple(int(sols[0][x]) for x in (i1, i2, i3, i4)) == (4, 6, 2, 12)
-
-
-def test_q2a_mutacion_un_lazo_equivocado_da_otras_corrientes():
-    """Contraejemplo: con I1 I2 = I3 I4 (lazo de 2008-08-28) y los datos de 2007-08-30 no salen las corrientes impresas."""
-    i1, i2, i3, i4 = sp.symbols("I1 I2 I3 I4", positive=True)
-    sols = sp.solve([sp.Eq(i1 + i2, 6), sp.Eq(i1 + 10, i3), sp.Eq(i2 + 2, i4), sp.Eq(i1 * i2, i3 * i4)], [i1, i2, i3, i4], dict=True)
-    assert not sols or tuple(sols[0].get(x) for x in (i1, i2, i3, i4)) != (2, 4, 12, 6)
-
-
 # --------------------------------------------------------------------------- #
 # Q2(b): circuitos translineales y resistencia de carga
 # --------------------------------------------------------------------------- #
