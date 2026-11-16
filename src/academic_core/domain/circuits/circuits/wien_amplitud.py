@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin, decimal_sqrt
+from academic_core.domain.circuits.math.trig import decimal_asin, decimal_cos, decimal_pi, decimal_sin, decimal_sqrt
 
 from .contrato import EntradaInvalida, con_precision
 
@@ -90,25 +90,61 @@ def _gauss5():
     return ((_CERO, w0), (x1, w1), (-x1, w1), (x2, w2), (-x2, w2))
 
 
-def _coef(g, A: Decimal, k: int, paneles: int) -> Decimal:
-    """b_k = (4/π)∫₀^{π/2} g(A sin θ)·sin(kθ) dθ (k impar; g impar ⇒ simetría de cuarto de onda)."""
+def _coef(g, A: Decimal, k: int, paneles: int, corte=None) -> Decimal:
+    """b_k = (4/π)∫₀^{π/2} g(A sin θ)·sin(kθ) dθ (k impar; g impar ⇒ simetría de cuarto de onda).
+
+    ``corte = (v_c, V_sat)``: la salida se recorta a ``V_sat`` para ``v ≥ v_c`` (``g(v_c) = V_sat``).
+    La integral se parte en ``θ_c = asin(v_c/A)``: Gauss-Legendre en el tramo suave y el tramo
+    recortado exacto, ``∫_{θ_c}^{π/2} V_sat·sin(kθ) dθ = V_sat·cos(kθ_c)/k`` (k impar).
+    """
     pi = decimal_pi()
-    h = pi / 2 / paneles
+    fin, cola = pi / 2, _CERO
+    if corte is not None and A > corte[0]:
+        fin = decimal_asin(corte[0] / A)
+        cola = corte[1] * decimal_cos(k * fin) / k
+    h = fin / paneles
     acc = _CERO
     for p in range(paneles):
         c = h * p + h / 2
         for x, w in _gauss5():
             th = c + h / 2 * x
             acc += w * g(A * decimal_sin(th)) * decimal_sin(k * th)
-    return 4 / pi * acc * h / 2
+    return 4 / pi * (acc * h / 2 + cola)
 
 
-def _balance(g, objetivo: Decimal, escala: Decimal, paneles: int) -> tuple:
+def _corte(g, vsat) -> tuple:
+    """``(v_c, V_sat)`` con ``g(v_c) = V_sat`` (g creciente, g(0) = 0): bisección."""
+    vs = _num(vsat, "Vsat")
+    if vs <= 0:
+        raise EntradaInvalida("Vsat positiva")
+    lo, hi = _CERO, vs
+    while g(hi) < vs:
+        lo, hi = hi, 2 * hi
+    for _ in range(400):
+        m = (lo + hi) / 2
+        if g(m) < vs:
+            lo = m
+        else:
+            hi = m
+        if hi - lo <= Decimal("1e-45") * hi:
+            break
+    return (lo + hi) / 2, vs
+
+
+def _modo(saturacion: str, vsat) -> bool:
+    if saturacion not in ("falla", "recorta"):
+        raise EntradaInvalida("saturacion: 'falla' o 'recorta'")
+    if saturacion == "recorta" and vsat is None:
+        raise EntradaInvalida("saturacion='recorta' necesita vsat")
+    return saturacion == "recorta"
+
+
+def _balance(g, objetivo: Decimal, escala: Decimal, paneles: int, corte=None) -> tuple:
     """Raíz de ``N(A) = objetivo`` (``N`` monótona decreciente) y sus magnitudes derivadas.
 
     Devuelve ``(A, b1, [b3, b5, b7, b9], THD, g(A), N(A) con el doble de paneles, dN/dA)``.
     """
-    Nf = lambda A, p=paneles: _coef(g, A, 1, p) / A
+    Nf = lambda A, p=paneles: _coef(g, A, 1, p, corte) / A
     lo, hi = escala / 1000, escala
     while Nf(hi) > objetivo:
         lo, hi = hi, hi * 2
@@ -134,18 +170,26 @@ def _balance(g, objetivo: Decimal, escala: Decimal, paneles: int) -> tuple:
             if lado == -1:
                 flo /= 2
             lado = -1
-    b1 = _coef(g, A, 1, paneles)
-    armonicos = [_coef(g, A, k, paneles) for k in (3, 5, 7, 9)]
+    b1 = _coef(g, A, 1, paneles, corte)
+    armonicos = [_coef(g, A, k, paneles, corte) for k in (3, 5, 7, 9)]
     thd = decimal_sqrt(sum((x * x for x in armonicos), _CERO)) / abs(b1)
-    n_doble = _coef(g, A, 1, 2 * paneles) / A
+    n_doble = _coef(g, A, 1, 2 * paneles, corte) / A
     dA = A * Decimal("1e-6")
     dN = (Nf(A + dA) - Nf(A - dA)) / (2 * dA)
-    return A, b1, armonicos, thd, g(A), n_doble, dN
+    pico = g(A) if corte is None else min(g(A), corte[1])
+    return A, b1, armonicos, thd, pico, n_doble, dN
 
 
 def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852",
-                         paneles: int = 48, vsat=None) -> dict:
-    """Amplitud de régimen del Wien con diodos por balance armónico ``N(A) = 3``."""
+                         paneles: int = 48, vsat=None, saturacion: str = "falla") -> dict:
+    """Amplitud de régimen del Wien con diodos por balance armónico ``N(A) = 3``.
+
+    ``saturacion="falla"`` (por defecto): con ``vsat``, falla cerrado si la salida de pico la alcanza.
+    ``saturacion="recorta"``: la salida se recorta a ``±vsat`` (op-amp que satura sin retardo de
+    recuperación) y el recorte entra en la no linealidad; entonces basta con que arranque, aunque
+    los diodos solos no limiten (``Av∞ ≥ 3``): limita la saturación.
+    """
+    recorta = _modo(saturacion, vsat)
     R, C, RG, RF1, RF2 = (_num(x, q) for x, q in ((r, "R"), (c, "C"), (rg, "Rg"), (rf1, "Rf1"), (rf2, "Rf2")))
     IS, N, VT = _num(is_, "Is"), _num(n, "n"), _num(vt, "VT")
     if min(R, C, RG, RF2, IS, N, VT) <= 0 or RF1 < 0:
@@ -155,20 +199,23 @@ def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852
     av0, avinf = _UNO + (RF1 + RF2) / RG, _UNO + RF1 / RG
     if av0 <= 3:
         raise EntradaInvalida(f"no arranca: Av0 = 1 + (Rf1+Rf2)/Rg = {av0} ≤ 3")
-    if avinf >= 3:
+    if avinf >= 3 and not recorta:
         raise EntradaInvalida(f"no limita: Av∞ = 1 + Rf1/Rg = {avinf} ≥ 3 (los diodos no bastan; "
-                              "saturaría el op-amp, fuera de este modelo)")
+                              "saturaría el op-amp: use saturacion='recorta' con su vsat)")
     with con_precision():
         nvt = N * VT
         g = lambda v: v + v / RG * RF1 + _vd(v / RG, RF2, IS, nvt)
-        A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, Decimal(3), nvt, paneles)
+        corte = _corte(g, vsat) if recorta else None
+        A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, Decimal(3), nvt, paneles, corte)
         ok_conv = abs(n_doble - 3) <= Decimal("1e-12")
         ok_est = dN < 0
         w0 = _UNO / (R * C)
         f0 = w0 / (2 * decimal_pi())
-    _satura(pico, vsat)
+    if not recorta:
+        _satura(pico, vsat)
     return {
         "f0": f0,
+        "satura": bool(corte is not None and A > corte[0]),
         "A_vmas": A,
         "Vout_fundamental": b1,
         "Vout_pico": pico,
@@ -207,7 +254,8 @@ def _satura(pico: Decimal, vsat) -> None:
 
 
 def amplitud_desfase_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852",
-                            paneles: int = 48, topologia: str = "alta_impedancia", vsat=None) -> dict:
+                            paneles: int = 48, topologia: str = "alta_impedancia", vsat=None,
+                            saturacion: str = "falla") -> dict:
     """Desfase RC (escalera de paso alto de tres etapas, sin aisladores) con amplificador **inversor**
     limitado por diodos: ``|v_out| = i·Rf1 + v_d(i)``, ``i = v_in/Rg``. Amplitud por ``N(A) = 29``.
 
@@ -222,8 +270,9 @@ def amplitud_desfase_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025
     Con la última resistencia ``k·R``, ``H(s) = k·u³/(k·u³ + 3(k+1)·u² + (k+4)·u + 1)``, ``u = sRC``:
     fase de 180° en ``(ω₀RC)² = 1/(3(k+1))`` y ``1/|H(jω₀)| = 3(k+1)(k+4)/k − 1`` (29 si ``k = 1``).
 
-    ``vsat`` (opcional): si la salida de pico la alcanza, falla cerrado (la saturación no se modela).
+    ``vsat`` y ``saturacion``: como en ``amplitud_wien_diodos`` (``"falla"`` o ``"recorta"``).
     """
+    recorta = _modo(saturacion, vsat)
     if topologia not in _TOPOLOGIAS:
         raise EntradaInvalida(f"topologia: una de {_TOPOLOGIAS}")
     R, C, RG, RF1, RF2 = (_num(x, q) for x, q in ((r, "R"), (c, "C"), (rg, "Rg"), (rf1, "Rf1"), (rf2, "Rf2")))
@@ -239,13 +288,14 @@ def amplitud_desfase_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025
         av0, avinf = (RF1 + RF2) / RG, RF1 / RG
     if av0 <= objetivo:
         raise EntradaInvalida(f"no arranca: |Av0| = (Rf1+Rf2)/Rg = {av0} ≤ 1/|H(jω₀)| = {objetivo}")
-    if avinf >= objetivo:
+    if avinf >= objetivo and not recorta:
         raise EntradaInvalida(f"no limita: |Av∞| = Rf1/Rg = {avinf} ≥ 1/|H(jω₀)| = {objetivo} "
-                              "(saturaría el op-amp, fuera del modelo)")
+                              "(saturaría el op-amp: use saturacion='recorta' con su vsat)")
     with con_precision():
         nvt = N * VT
         g = lambda v: v / RG * RF1 + _vd(v / RG, RF2, IS, nvt)       # módulo; el signo lo pone el inversor
-        A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, objetivo, nvt, paneles)
+        corte = _corte(g, vsat) if recorta else None
+        A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, objetivo, nvt, paneles, corte)
         ok_conv = abs(n_doble - objetivo) <= Decimal("1e-11") * objetivo
         f0 = decimal_sqrt(y2) / (2 * decimal_pi() * R * C)
         # segundo camino de la red: H(jω₀) evaluada en complejo a partir del polinomio
@@ -254,9 +304,10 @@ def amplitud_desfase_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025
         im_d = (k + 4) * y - k * y * y2
         h_mod = k * y * y2 / decimal_sqrt(re_d * re_d + im_d * im_d)
         ok_red = abs(re_d) <= Decimal("1e-30") and abs(1 / h_mod - objetivo) <= Decimal("1e-30") * objetivo
-    _satura(pico, vsat)
+    if not recorta:
+        _satura(pico, vsat)
     return {
-        "f0": f0, "A_entrada": A, "Vout_fundamental": b1, "Vout_pico": pico, "THD_salida": thd,
+        "f0": f0, "satura": bool(corte is not None and A > corte[0]), "A_entrada": A, "Vout_fundamental": b1, "Vout_pico": pico, "THD_salida": thd,
         "armonicos_salida": tuple(zip((3, 5, 7, 9), armonicos)), "Av0": av0, "Av_inf": avinf, "dN_dA": dN,
         "k_ultima_r": k, "ganancia_necesaria": objetivo, "topologia": topologia,
         "verificacion": (
@@ -279,8 +330,9 @@ def amplitud_cuadratura(*_a, **_k):
     frecuencia: con una no linealidad sin memoria, el balance de primer armónico da una sola
     ecuación ``N(A) = (ωRC)²`` para dos incógnitas (A, ω). La amplitud de un oscilador de
     cuadratura real la fija un mecanismo explícito (amortiguamiento y recorte en un integrador,
-    CAG), que habría que modelar con su propia dinámica.
+    CAG); el limitador en un integrador está en ``cuadratura_amplitud``.
     """
     raise EntradaInvalida("oscilador de cuadratura: la amplitud no queda determinada por el balance "
                           "armónico con integradores ideales y una no linealidad sin memoria; "
-                          "hace falta modelar el control de amplitud (no implementado)")
+                          "hace falta modelar el control de amplitud: con un limitador en un "
+                          "integrador, use cuadratura_amplitud.amplitud_cuadratura_limitador")

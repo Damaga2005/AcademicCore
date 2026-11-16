@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-16 (9) - Circuitos: saturación con recorte y control de amplitud de la cuadratura (CI-AN-36, CI-AN-37)
+
+- `amplitud_wien_diodos` / `amplitud_desfase_diodos`: `saturacion="recorta"` con `vsat` mete el recorte a ±Vsat en la no linealidad (integral partida en θ_c = asin(v_c/A), tramo recortado exacto). Ya no hace falta que los diodos limiten: basta que arranque.
+- Nuevo `cuadratura_amplitud.amplitud_cuadratura_limitador(r, c, rn, rd=...)`: amortiguamiento negativo R/Rn y limitador de diodos (+Rd) en el integrador Miller; G(A) = 1/Rn, ωτ = √(1 − (R/Rn)²). `amplitud_cuadratura` (sin control) sigue fallando cerrado.
+- Comprobado: `tests/test_circuits_ci_an36_saturacion.py` 11 passed (DF clásica de la saturación < 1e-6, mp.quad partido, simulación recortada); `tests/test_circuits_ci_an37_cuadratura_limitador.py` 13 passed (Bessel I₁ < 1e-25, mp.quad, simulación con error < (R/Rn)·THD_i).
+- No probado: GBW y slew (entrada siguiente), retardo de recuperación de la saturación, caso oficial resuelto.
+
 ## 2026-11-16 (8) - Circuitos: red del desfase RC cargada por el inversor y saturación declarada (CI-AN-36, CI-AN-37)
 
 - `amplitud_desfase_diodos(..., topologia=...)`: la escalera termina en `k·R` (`alta_impedancia`, `rg_ultima_r`, `rg_carga`); `(ω₀RC)² = 1/(3(k+1))` y ganancia necesaria `3(k+1)(k+4)/k − 1`. Oráculo: sistema nodal 3×3 complejo en mpmath con la fase de 180° buscada con `findroot` (4 casos, error relativo < 1e-30); `rg_ultima_r` con Rg = R reproduce exactamente el caso sin carga.
