@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-16 (7) - Circuitos: amplitud del desfase RC con diodos; cuadratura no determinada (CI-AN-37)
+
+- `wien_amplitud.amplitud_desfase_diodos`: escalera de tres RC de paso alto (|H(jω₀)| = 1/29, leída sin carga) con amplificador inversor limitado por diodos. La amplitud sale de N(A) = 29. El núcleo del balance armónico se factorizó en `_balance`, compartido con el Wien, cuyos resultados no cambian (A = 1,43304… V, idéntico).
+- `wien_amplitud.amplitud_cuadratura`: **falla cerrado**. Con integradores ideales, T(jω) = Av/(ωRC)² es real y positiva a toda frecuencia, así que el balance de primer armónico con una no linealidad sin memoria da una ecuación para dos incógnitas (A, ω). Hace falta modelar el control de amplitud, y no se ha hecho.
+- Oráculos (`test_circuits_ci_an37_desfase_amplitud.py`): simulación de la escalera con scipy (Radau, 400 periodos, tensión implícita de la última etapa invertida en forma explícita en v_d) y balance recalculado con `mp.quad`/`findroot`. En el caso de la suite, error de amplitud −2,2 % con THD 4,0 % (criterio «error < THD», el mismo que en CI-AN-36), y periodo un 0,09 % mayor que el lineal.
+- No cubre: la carga de la red por el amplificador real (un inversor con su Rg sobre la última R cambia f₀ y la atenuación), la saturación del op-amp ni la deriva de los diodos. Las mutaciones de este módulo no se repitieron para la función nueva: comparte `_balance` y `_vd` con el Wien, donde sí se hicieron. **Sin caso oficial (regla 11).**
+
 ## 2026-11-16 (6) - Circuitos: amplitud del oscilador de Wien estabilizada con diodos (CI-AN-36)
 
 Estaba declarado «amplitud no estabilizada». Queda **implementado como aproximación de primer armónico y contrastado en los casos que se dicen aquí**.

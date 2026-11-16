@@ -31,7 +31,7 @@ from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, dec
 
 from .contrato import EntradaInvalida, con_precision
 
-__all__ = ["amplitud_wien_diodos", "salida_estatica"]
+__all__ = ["amplitud_cuadratura", "amplitud_desfase_diodos", "amplitud_wien_diodos", "salida_estatica"]
 
 _UNO = Decimal(1)
 _CERO = Decimal(0)
@@ -103,6 +103,46 @@ def _coef(g, A: Decimal, k: int, paneles: int) -> Decimal:
     return 4 / pi * acc * h / 2
 
 
+def _balance(g, objetivo: Decimal, escala: Decimal, paneles: int) -> tuple:
+    """Raíz de ``N(A) = objetivo`` (``N`` monótona decreciente) y sus magnitudes derivadas.
+
+    Devuelve ``(A, b1, [b3, b5, b7, b9], THD, g(A), N(A) con el doble de paneles, dN/dA)``.
+    """
+    Nf = lambda A, p=paneles: _coef(g, A, 1, p) / A
+    lo, hi = escala / 1000, escala
+    while Nf(hi) > objetivo:
+        lo, hi = hi, hi * 2
+        if hi > Decimal("1e6"):
+            raise EntradaInvalida("no se encontró la amplitud (¿parámetros extremos?)")
+    # regula falsi (Illinois) sobre F(A) = N(A) − objetivo: el intervalo [lo, hi] sigue
+    # acotando la raíz en cada paso
+    flo, fhi = Nf(lo) - objetivo, Nf(hi) - objetivo
+    lado = 0
+    A = hi
+    for _ in range(60):
+        A = (lo * fhi - hi * flo) / (fhi - flo)
+        fa = Nf(A) - objetivo
+        if abs(fa) <= Decimal("1e-15") * objetivo or (hi - lo) <= Decimal("1e-15") * A:
+            break
+        if fa > 0:
+            lo, flo = A, fa
+            if lado == 1:
+                fhi /= 2
+            lado = 1
+        else:
+            hi, fhi = A, fa
+            if lado == -1:
+                flo /= 2
+            lado = -1
+    b1 = _coef(g, A, 1, paneles)
+    armonicos = [_coef(g, A, k, paneles) for k in (3, 5, 7, 9)]
+    thd = decimal_sqrt(sum((x * x for x in armonicos), _CERO)) / abs(b1)
+    n_doble = _coef(g, A, 1, 2 * paneles) / A
+    dA = A * Decimal("1e-6")
+    dN = (Nf(A + dA) - Nf(A - dA)) / (2 * dA)
+    return A, b1, armonicos, thd, g(A), n_doble, dN
+
+
 def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852",
                          paneles: int = 48) -> dict:
     """Amplitud de régimen del Wien con diodos por balance armónico ``N(A) = 3``."""
@@ -121,41 +161,7 @@ def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852
     with con_precision():
         nvt = N * VT
         g = lambda v: v + v / RG * RF1 + _vd(v / RG, RF2, IS, nvt)
-        Nf = lambda A, p=paneles: _coef(g, A, 1, p) / A
-        # bracket: N(lo) > 3 > N(hi); A pequeña ⇒ Av0; A grande ⇒ Av∞
-        lo, hi = nvt / 1000, nvt
-        while Nf(hi) > 3:
-            lo, hi = hi, hi * 2
-            if hi > Decimal("1e6"):
-                raise EntradaInvalida("no se encontró la amplitud (¿parámetros extremos?)")
-        # regula falsi (Illinois) sobre F(A) = N(A) − 3, monótona decreciente: el intervalo
-        # [lo, hi] sigue acotando la raíz en cada paso
-        flo, fhi = Nf(lo) - 3, Nf(hi) - 3
-        lado = 0
-        A = hi
-        for _ in range(60):
-            A = (lo * fhi - hi * flo) / (fhi - flo)
-            fa = Nf(A) - 3
-            if abs(fa) <= Decimal("1e-15") or (hi - lo) <= Decimal("1e-15") * A:
-                break
-            if fa > 0:
-                lo, flo = A, fa
-                if lado == 1:
-                    fhi /= 2
-                lado = 1
-            else:
-                hi, fhi = A, fa
-                if lado == -1:
-                    flo /= 2
-                lado = -1
-        b1 = _coef(g, A, 1, paneles)
-        armonicos = [_coef(g, A, k, paneles) for k in (3, 5, 7, 9)]
-        thd = decimal_sqrt(sum((x * x for x in armonicos), _CERO)) / abs(b1)
-        pico = g(A)
-        # segundo camino: doble de paneles, N(A) = 3 y estabilidad dN/dA < 0
-        n_doble = _coef(g, A, 1, 2 * paneles) / A
-        dA = A * Decimal("1e-6")
-        dN = (Nf(A + dA) - Nf(A - dA)) / (2 * dA)
+        A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, Decimal(3), nvt, paneles)
         ok_conv = abs(n_doble - 3) <= Decimal("1e-12")
         ok_est = dN < 0
         w0 = _UNO / (R * C)
@@ -182,3 +188,58 @@ def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852
                        "linealidad sin memoria no predice el corrimiento de frecuencia por los "
                        "armónicos (en simulación, el periodo real resulta mayor, del orden de la THD)"),
     }
+
+
+def amplitud_desfase_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852",
+                            paneles: int = 48) -> dict:
+    """Desfase RC (escalera de paso alto de tres etapas, sin aisladores) con amplificador **inversor**
+    limitado por diodos: ``|v_out| = i·Rf1 + v_d(i)``, ``i = v_in/Rg``. Amplitud por ``N(A) = 29``.
+
+    La red se supone leída por una entrada de alta impedancia (la del temario, la de
+    ``osciladores.disena_desfase_rc``): un amplificador inversor con su ``Rg`` conectado a la
+    última R la cargaría y cambiaría f₀ y la atenuación, y eso no se modela.
+    """
+    R, C, RG, RF1, RF2 = (_num(x, q) for x, q in ((r, "R"), (c, "C"), (rg, "Rg"), (rf1, "Rf1"), (rf2, "Rf2")))
+    IS, N, VT = _num(is_, "Is"), _num(n, "n"), _num(vt, "VT")
+    if min(R, C, RG, RF2, IS, N, VT) <= 0 or RF1 < 0:
+        raise EntradaInvalida("R, C, Rg, Rf2, Is, n y VT positivos; Rf1 ≥ 0")
+    if paneles < 4:
+        raise EntradaInvalida("al menos 4 paneles")
+    objetivo = Decimal(29)
+    av0, avinf = (RF1 + RF2) / RG, RF1 / RG
+    if av0 <= objetivo:
+        raise EntradaInvalida(f"no arranca: |Av0| = (Rf1+Rf2)/Rg = {av0} ≤ 29")
+    if avinf >= objetivo:
+        raise EntradaInvalida(f"no limita: |Av∞| = Rf1/Rg = {avinf} ≥ 29 (saturaría el op-amp, fuera del modelo)")
+    with con_precision():
+        nvt = N * VT
+        g = lambda v: v / RG * RF1 + _vd(v / RG, RF2, IS, nvt)       # módulo; el signo lo pone el inversor
+        A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, objetivo, nvt, paneles)
+        ok_conv = abs(n_doble - objetivo) <= Decimal("1e-11")
+        f0 = _UNO / (2 * decimal_pi() * R * C * decimal_sqrt(Decimal(6)))
+    return {
+        "f0": f0, "A_entrada": A, "Vout_fundamental": b1, "Vout_pico": pico, "THD_salida": thd,
+        "armonicos_salida": tuple(zip((3, 5, 7, 9), armonicos)), "Av0": av0, "Av_inf": avinf, "dN_dA": dN,
+        "verificacion": (
+            ("arranca y limita", True, f"|Av0| = {av0} > 29 > |Av∞| = {avinf}"),
+            ("N(A) = 29 con el doble de paneles (cuadratura convergida)", ok_conv, f"N = {n_doble}"),
+            ("la amplitud es estable (dN/dA < 0)", dN < 0, f"dN/dA = {dN} 1/V"),
+        ),
+        "convencion": ("balance de primer armónico con la entrada sinusoidal; red de tres RC de paso "
+                       "alto leída sin carga (|H(jω₀)| = 1/29); op-amp ideal sin saturación; diodos de "
+                       "Shockley iguales; f0 lineal 1/(2πRC√6), sin el corrimiento por armónicos"),
+    }
+
+
+def amplitud_cuadratura(*_a, **_k):
+    """No determinada por este modelo (falla cerrado).
+
+    Con dos integradores ideales y un inversor, ``T(jω) = Av/(ωRC)²`` es real y positiva a toda
+    frecuencia: con una no linealidad sin memoria, el balance de primer armónico da una sola
+    ecuación ``N(A) = (ωRC)²`` para dos incógnitas (A, ω). La amplitud de un oscilador de
+    cuadratura real la fija un mecanismo explícito (amortiguamiento y recorte en un integrador,
+    CAG), que habría que modelar con su propia dinámica.
+    """
+    raise EntradaInvalida("oscilador de cuadratura: la amplitud no queda determinada por el balance "
+                          "armónico con integradores ideales y una no linealidad sin memoria; "
+                          "hace falta modelar el control de amplitud (no implementado)")
