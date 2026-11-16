@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-16 (6) - Circuitos: amplitud del oscilador de Wien estabilizada con diodos (CI-AN-36)
+
+Estaba declarado «amplitud no estabilizada». Queda **implementado como aproximación de primer armónico y contrastado en los casos que se dicen aquí**.
+
+- `wien_amplitud.amplitud_wien_diodos`: puente de Wien con dos diodos en antiparalelo sobre Rf2 (Rf = Rf1 + Rf2). Con op-amp ideal, la salida es una no linealidad estática g(v+), y la amplitud se obtiene de N(A) = 3 (β(jω₀) = 1/3). Exige que el oscilador arranque (Av0 > 3) y que limite (Av∞ < 3). Devuelve la amplitud de v+, el fundamental y el pico de la salida, los armónicos 3 a 9 de g(A·sin θ) con su THD, y dN/dA. Segundo camino interno: doble de paneles de cuadratura y estabilidad dN/dA < 0. `salida_estatica` expone g.
+- Oráculos (`test_circuits_ci_an36_wien_amplitud.py`): g frente a la forma explícita en v_d (mpmath, 18 puntos y 3 redes) y la simulación de la EDO del oscilador con scipy (Radau) desde 1 mV hasta 300 periodos. Errores de amplitud medidos: +0,6 % (THD 4,2 %), −0,08 % (THD 1,7 %) y −1,4 % (THD 9 %). El criterio, «error < THD», se fijó antes de comparar y es un indicador declarado, no una cota demostrada. Además, el balance N(A) = 3 recalculado con `mp.quad` y `findroot` (otra cuadratura y otro resolvedor), con tolerancia 1e-10. 28 pruebas en total. Mutación manual de 3 líneas: la del escalado de la cuadratura (+0,2 %) **no la detectaban** las pruebas iniciales (desplaza A un ~1,4 %, por debajo del criterio de la simulación); el oráculo de `mp.quad` se añadió por eso y ahora las 3 se detectan.
+- Limitación medida y declarada: f0 es la lineal, y el periodo simulado sale entre un 0,14 % y un 4,2 % más largo. Tampoco cubre la saturación del op-amp, su GBW y slew, la deriva de los diodos con T, ni la estabilización por lámpara o JFET/AGC. **Sin caso oficial (regla 11).**
+- Rendimiento: unos 8 s por cálculo (Decimal a 50 cifras con una resolución de Newton por punto de cuadratura).
+
 ## 2026-11-16 (5) - Circuitos: notch Fliege y oráculo del GIC notch (CI-AN-45)
 
 Estaba declarado «otros notch activos (Fliege, GIC, Sallen-Key notch) …: no implementados». El **Fliege queda implementado y probado** en los casos que se dicen aquí; GIC y Sallen-Key notch siguen sin implementar.

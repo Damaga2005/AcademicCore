@@ -204,7 +204,7 @@ ITEMS: dict[str, tuple[tuple[str, ...], str]] = {
     "CI-AN-33": (("c.calc_analogico:calc_schmitt",), "comparador ideal"),
     "CI-AN-34": (("c.no_lineales_an:calc_rectificador_precision",), 'op-amp ideal sin saturación a los carriles; carga abierta; diodos con V_γ constante'),
     "CI-AN-35": (("c.no_lineales_an:calc_log_antilog",), 'Shockley ideal con n y I_s dados; sin resistencia óhmica del emisor'),
-    "CI-AN-36": (("c.osciladores:disena_wien",), "amplitud no estabilizada (gate CI-9.15)"),
+    "CI-AN-36": (("c.osciladores:disena_wien", "c.wien_amplitud:amplitud_wien_diodos"), "diseño lineal (Barkhausen) sin amplitud; amplitud estabilizada con dos diodos en antiparalelo sobre Rf2 por balance de primer armónico N(A) = 3 (op-amp ideal sin saturación ni GBW, diodos de Shockley iguales), contrastada con la simulación de la EDO del oscilador hasta el régimen (scipy, no linealidad en forma explícita): error en la amplitud por debajo de la THD informada en los casos probados; f0 es la lineal (no predice el corrimiento de frecuencia por armónicos, medido 0,1–4 %); otras estabilizaciones (lámpara, JFET/AGC) no implementadas; sin caso oficial resuelto"),
     "CI-AN-37": (("c.osciladores:disena_cuadratura", "c.osciladores:disena_desfase_rc"), "amplitud no estabilizada (gate CI-9.15)"),
     "CI-AN-38": (("c.osciladores:disena_schmitt",), "modelos ideales (gate CI-9.15)"),
     "CI-AN-39": (("c.osciladores:disena_555_astable", "c.osciladores:disena_555_monostable"), "555 ideal; monoestable solo la anchura 1,1RC"),
