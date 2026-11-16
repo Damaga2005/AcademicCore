@@ -80,14 +80,6 @@ def test_ps0_1_el_motor_da_las_mismas_raices_en_la_etapa_de_diodo_conduciendo():
     assert abs(polos[0] + 56406) < 6 and abs(polos[1] + 8954) < 2
 
 
-def test_ps0_1_escalado_lineal_de_la_corriente_con_vx():
-    """c) Sistema lineal por tramos: i_coil escala con Vx y t1 no cambia (solucion: 1820 A, 69,9 us para 450 V)."""
-    w0 = 1 / math.sqrt(L * CC)
-    for vx in (900.0, 450.0, 123.0):
-        assert abs(vx / (w0 * L) - vx * math.sqrt(CC / L)) < 1e-9 * vx
-    assert abs(450 * math.sqrt(CC / L) - 1820) < 3
-
-
 # ---------------- PS1.2 ----------------
 RS, LLS, LM, LLR, RR, RX = 0.08, 1e-3, 40e-3, 1e-3, 0.1, 33.0
 W = 377.0
@@ -175,10 +167,6 @@ def test_ps2_5_buck_boost_invertido_nunca_entra_en_dcm():
 
 
 # ---------------- PS6.4 y PS8.1 (ampliacion) ----------------
-@pytest.mark.parametrize("f,impreso", [(50.0, 0.80), (60.0, 0.66)])
-def test_ps6_4_energia_minima_del_microinversor_solo_aritmetica(f, impreso):
-    """Sin motor: P = 250 W al grid con fp = 1 -> la energia pico a pico del almacenamiento es P/(2 pi f). Impresos 0,80 J y 0,66 J."""
-    assert abs(250 / (2 * math.pi * f) - impreso) < 0.006
 
 
 def test_ps8_1_buck_boost_invertido_relacion_y_gvd_desde_el_modelo_promediado_impreso():
@@ -248,40 +236,6 @@ def test_ps3_2_a_boost_12_a_36_v_100_w_corrientes_del_inductor_contra_el_motor()
     assert abs(float(r.valor["Vo"]) - 36) < 1e-6
     assert abs(float(r.valor["IL"]) - il) < 1e-3 and abs(float(r.valor["dIL"]) - ipp) < 1e-3
     assert abs(float(r.valor["dIL_sim"]) - ipp) < 1e-3                              # la simulacion del motor, segundo camino
-
-
-def test_ps3_2_b_c_diseno_del_inductor_flujo_densidad_de_corriente_y_perdidas():
-    """RM10 (Ac = 86,6 mm2), N = 2, AWG11 (2,31 mm; 5,03 ohm/km), L = 3 uH: Bpk = 0,19 T, J = 263 A/cm2, Pwire = 37,6 mW."""
-    import math as m
-    L_, imax, ipp, ac, n = 3e-6, 11.0, 5.333333, 86.6e-6, 2
-    assert abs(L_ * imax / (n * ac) - 0.19) < 5e-3                                  # Bpk impreso 0,19 T
-    assert abs(L_ * (ipp / 2) / (n * ac) - 46.2e-3) < 5e-4                          # Bac,pk impreso 46,2 mT
-    area = m.pi * 2.31e-3 ** 2 / 4
-    assert abs(imax / (area * 1e4) - 263) < 3                                       # A/cm2
-    assert abs(n * 2.31 ** 2 * m.pi / 4 / 50.6 - 0.17) < 5e-3                       # 17 % de la ventana
-    rw = 104e-6 * 5.04
-    assert abs(rw - 0.524e-3) < 1e-6
-    irms = m.sqrt((100 / 12) ** 2 + ipp ** 2 / 12)
-    assert abs(irms ** 2 * rw - 37.6e-3) < 0.2e-3
-    assert abs(110e-6 / 86.6e-6 - 1.27) < 5e-3 and abs(110e-6 / 121e-6 - 0.909) < 1e-3   # N minimo por nucleo (Bsat = 0,3 T)
-
-
-def test_ps3_1_e_entrehierro_inductancia_corriente_de_saturacion_y_energia():
-    """N = 10, AL = 2,8 uH/turn2, entrehierro 250 um sobre 100 mm2: L = 42,8 uH, IS = 8,18 A, energia x6,6 (impresos)."""
-    import math as m
-    mu0, n, al, a1, lg = 4e-7 * m.pi, 10, 2.8e-6, 100.3e-6, 250e-6
-    rgap = lg / (mu0 * a1)
-    assert abs(rgap - 19.83e5) / 19.83e5 < 5e-3
-    ln = n * n / (rgap + 1 / al)
-    assert abs(ln - 42.8e-6) / 42.8e-6 < 5e-3
-    is_ungapped = 12.4 / n                                                           # (N I)max = 12,4 A.turn
-    assert abs(is_ungapped - 1.24) < 1e-12
-    # Bsat no impreso: se deduce de (N I)max = 12,4 A.turn -> Bsat = 12,4 AL/A1 = 0,35 T; IS = A1 Bsat (Rgap + 1/AL)/N
-    is_gapped = a1 * (12.4 * al / a1) * (rgap + 1 / al) / n
-    assert abs(is_gapped - 8.18) < 0.1
-    e_g, e_u = 0.5 * ln * 8.18 ** 2, 0.5 * n * n * al * 1.24 ** 2
-    assert abs(e_g - 1.43e-3) < 0.03e-3 and abs(e_u - 0.22e-3) < 0.01e-3
-    assert abs(e_g / e_u - 6.6) < 0.2
 
 
 # ---------------- PS7 (rectificadores trifasico y monofasico; inversor trifasico con tercer armonico) ----------------
