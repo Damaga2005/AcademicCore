@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-16 (10) - Circuitos: ciclo límite con op-amp real (GBW, A0, slew, Vsat) y regla 11 sin caso (CI-AN-36, CI-AN-37)
+
+- Nuevo `ciclo_limite_opamp`: `ciclo_limite_wien` y `ciclo_limite_desfase` calculan el ciclo límite exacto del modelo (sin primer armónico) con op-amp de polo dominante (GBW, A0 opcional), slew rate y saturación como modos híbridos con eventos localizados por bisección. Disparo sobre la sección de Poincaré + Newton amortiguado, RK4 en doble precisión con h ≤ 1/ω_t; falla cerrado si h/2 cambia la amplitud o el periodo más de 1e-5, si Newton no converge, si la oscilación se extingue o si el ciclo es inestable.
+- Comprobado: `tests/test_circuits_ci_an36_ciclo_limite_opamp.py` 14 passed (transitorios scipy con otras variables de estado: 4 casos de Wien —GBW, slew, A0, Vsat— y 2 de desfase, < 1e-3 en amplitud y periodo; holguras sin efecto; GBW creciente → ideal; GBW 100 kHz → «no oscila»).
+- Defecto en los oráculos corregido: las simulaciones proyectaban el fundamental sobre una ventana de periodos nominales, no sobre un número entero de periodos medidos; se corrigió en los cuatro ficheros y las cifras se remidieron (Wien −0,04 % y −0,007 %, desfase −2,3 % y −2,5 %); las 8 simulaciones pasan. El oráculo del Wien saturado con Radau abortaba sin que la prueba lo viera: ahora todo transitorio comprueba `sol.success` y ese caso usa RK45.
+- Mutaciones: ciclo límite 5/6, recorte 3/3, cuadratura 4/5; las supervivientes son el coeficiente coseno del fundamental (casi nulo en la sección) y la derivada de Newton con salvaguarda (equivalente).
+- Regla 11: catálogo en `docs/labs/CIRCUITS_VALIDACION_OFICIAL.md` — en alcance 0, no soportados 1 (Roberge §12.1), excluidos 3. Sigue pendiente.
+
 ## 2026-11-16 (9) - Circuitos: saturación con recorte y control de amplitud de la cuadratura (CI-AN-36, CI-AN-37)
 
 - `amplitud_wien_diodos` / `amplitud_desfase_diodos`: `saturacion="recorta"` con `vsat` mete el recorte a ±Vsat en la no linealidad (integral partida en θ_c = asin(v_c/A), tramo recortado exacto). Ya no hace falta que los diodos limiten: basta que arranque.
