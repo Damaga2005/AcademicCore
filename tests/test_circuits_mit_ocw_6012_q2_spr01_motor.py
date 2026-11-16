@@ -23,7 +23,8 @@ from academic_core.domain.circuits.units import Quantity, Unit, parse_quantity a
 CATALOGO = {
     "P1(a) VM = 2,5 V": ("VM = 2,5 V con Wp/Wn = 3,6", "motor: solve_nonlinear_dc"),
     "P1(c) |Av(VM)| = 11,7": ("11,7", "DISCREPANCIA: el motor da ~14,6 (el impreso omite 1 + lambda VDS)"),
-    "P1(b), P4, P5": ("anchos para tp = 1 ns, NMOS con carga, diodo de base corta", "NO SOPORTADO: siguen con oraculo propio, sin motor"),
+    "P4 VOUT = 1,1 V": ("VOUT = 1,1 V (impreso; 1,07 de la ecuacion)", "motor: solve_nonlinear_dc"),
+    "P1(b), P5": ("anchos para tp = 1 ns, diodo de base corta", "NO SOPORTADO: siguen con oraculo propio, sin motor"),
 }
 
 KP = (-2, -4, 6, 3, 0, 0, 0)
@@ -72,8 +73,24 @@ def test_p1c_ganancia_en_vm():
     assert abs(av) == pytest.approx(11.7, rel=0.03)                   # oficial: |Av| = 11,7
 
 
+def test_p4_nmos_con_carga_resistiva_mal_conectado():
+    """NMOS con el drenador a VDD = 5 V, la puerta a VIN = 5 V y la carga R = 1 k en la fuente (Kp = 250 uA/V^2, VT = 1 V, lambda = 0):
+    el motor halla el punto de trabajo; el impreso da VOUT = 1,1 V (la ecuacion VOUT^2 - 16 VOUT + 16 = 0 da 1,07 V)."""
+    c = Circuit("p4")
+    c.add(Component("V1", "V", q("5 V"), {"+": "vdd", "-": "0"}))
+    c.add(Component("M1", "M", None, {"D": "vdd", "G": "vdd", "S": "o", "B": "0"},
+                    {"polarity": "NMOS", "Kp": _kp(250e-6), "Vto": q("1 V"),
+                     "Lambda": Quantity(D(0), Unit("1/V", "V", "", LAM, D(1))), "Phi": q("0.6 V"),
+                     "Gamma": Quantity(D(0), Unit("1", "1", "", ADIM, D(1)))}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "o", "2": "0"}))
+    r = solve_nonlinear_dc(c, limit_junctions=True)
+    assert r.status.name == "CONVERGED", r.diagnostics
+    vout = float(next(nv.voltage.value for nv in r.node_voltages if nv.node == "o"))
+    assert vout == pytest.approx(1.1, abs=0.05)                        # oficial: VOUT = 1,1 V
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
     di = [k for k, x in CATALOGO.items() if x[1].startswith("DISCREPANCIA")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(di), len(ns)) == (1, 1, 1) and len(CATALOGO) == 3
+    assert (len(ok), len(di), len(ns)) == (2, 1, 1) and len(CATALOGO) == 4

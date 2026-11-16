@@ -104,11 +104,11 @@ Detalle por PDF en `CIRCUITS_VERIFICACION_PDF.md` (32 leídos, 50 parciales; nin
 | `test_circuits_mit_ocw_6622_ps03_ps07_motor.py` | 5 | 1 (boost: D, ΔiL, IL, iL,max) | 0 | 4 |
 | `test_circuits_mit_ocw_6622_ps04_motor.py` | 5 | 2 (SEPIC: D = 5/6 y estrés 7,2 P) | 0 | 3 |
 | `test_circuits_mit_ocw_6012_final_spr01_motor.py` | 4 | 1 (Rin1 = 25 Ω, `solve_ac`) | 1 (Ai = 100 impreso; motor 93,3) | 2 |
-| `test_circuits_mit_ocw_6012_q2_spr01_motor.py` | 3 | 1 (P1(a): VM = 2,505 V, `solve_nonlinear_dc`) | 1 (P1(c): |Av| = 14,60 frente a 11,7 impreso) | 1 |
+| `test_circuits_mit_ocw_6012_q2_spr01_motor.py` | 4 | 2 (P1(a): VM = 2,505 V; P4: VOUT = 1,1 V; `solve_nonlinear_dc`) | 1 (P1(c): |Av| = 14,60 frente a 11,7 impreso) | 1 |
 
-Resultado de los 23 ficheros `*_motor` de MIT/TU Delft (incluye los de entregas anteriores): `166 passed, 13 xfailed` (los xfail son DISCREPANCIAS estrictas y NO SOPORTADO marcados, no pruebas saltadas).
+Resultado de los 23 ficheros `*_motor` de MIT/TU Delft (incluye los de entregas anteriores): `167 passed, 13 xfailed` (los xfail son DISCREPANCIAS estrictas y NO SOPORTADO marcados, no pruebas saltadas).
 
-**Hallazgo de integridad.** Los tests antiguos de 6.013 PS3, Quiz1 P4, Quiz2 P2/P3, 6.012 final_spr01 y q2_spr01 y 6.101 ps5 P2–P4 **no usaban el motor** (sympy/numpy/aritmética propia). La auditoría estática del conjunto `tests/test_circuits_*.py` da ahora **5733 pruebas, 5436 con motor, 297 sin motor**. Los 297 siguen sin estar validados contra el motor (no se han convertido todos).
+**Hallazgo de integridad.** Los tests antiguos de 6.013 PS3, Quiz1 P4, Quiz2 P2/P3, 6.012 final_spr01 y q2_spr01 y 6.101 ps5 P2–P4 **no usaban el motor** (sympy/numpy/aritmética propia). La auditoría estática del conjunto `tests/test_circuits_*.py` da ahora **5734 pruebas, 5437 con motor, 297 sin motor**. Los 297 siguen sin estar validados contra el motor (no se han convertido todos).
 
 **Suite de Circuits** (443 ficheros `tests/test_circuits_*.py`, uno a uno, `timeout 600`, `-x`, sin `pytest-qt`/PySide6 en el contenedor): ver «Resultado de la suite» más abajo.
 
