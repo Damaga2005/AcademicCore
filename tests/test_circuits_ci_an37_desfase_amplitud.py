@@ -33,7 +33,8 @@ mp.mp.dps = 40
 CASO = ("10000", "10e-9", "10000", "250000", "100000")
 
 
-def amplitud_simulada(R, C, Rg, Rf1, Rf2, Is=1e-14, n=1, Vt=0.025852):
+def amplitud_simulada(R, C, Rg, Rf1, Rf2, Is=1e-14, n=1, Vt=0.025852, R3=None, T=None):
+    R3 = R if R3 is None else R3                           # resistencia a masa (real o virtual) de la 3.ª etapa
     vd = np.linspace(0, 1.2, 200001)
     i = vd / Rf2 + 2 * Is * np.sinh(vd / (n * Vt))
     v3, q = i * Rg, i * (Rg + Rf1) + vd                    # q = v3 + |v_out|(v3)
@@ -43,11 +44,11 @@ def amplitud_simulada(R, C, Rg, Rf1, Rf2, Is=1e-14, n=1, Vt=0.025852):
         v3_ = float(inv(-(u[0] + u[1] + u[2])))            # v_out = −g(v3) = v3 + u1 + u2 + u3
         v2 = v3_ + u[2]
         v1 = v2 + u[1]
-        i3 = v3_ / R
+        i3 = v3_ / R3
         i2 = v2 / R + i3
         i1 = v1 / R + i2
         return [i1 / C, i2 / C, i3 / C]
-    T = 2 * np.pi * R * C * np.sqrt(6)
+    T = 2 * np.pi * R * C * np.sqrt(6) if T is None else T
     sol = solve_ivp(f, (0, 400 * T), [1e-3, 0, 0], method="Radau", rtol=1e-10, atol=1e-13,
                     max_step=T / 50, dense_output=True)
     t = np.linspace(380 * T, 400 * T, 8000, endpoint=False)
@@ -97,3 +98,65 @@ def test_entradas_invalidas(args, msg):
 def test_cuadratura_falla_cerrado():
     with pytest.raises(EntradaInvalida, match="no queda determinada"):
         amplitud_cuadratura("10 kohm", "10 nF", "1.05")
+
+
+# --- topología: la última R de la escalera (k·R) -------------------------------------------------
+# Oráculo de la red: sistema nodal 3×3 complejo resuelto con mpmath y la frecuencia de fase 180°
+# buscada con findroot, sin la fórmula cerrada del módulo.
+
+def red_nodal(R, C, R3, w):
+    s = 1j * w
+    Y = mp.matrix([[2 * s * C + 1 / R, -s * C, 0], [-s * C, 2 * s * C + 1 / R, -s * C],
+                   [0, -s * C, s * C + 1 / R3]])
+    b = mp.matrix([s * C, 0, 0])                        # v_in = 1 por C1
+    return mp.lu_solve(Y, b)[2]
+
+
+TOPOS = [("alta_impedancia", ("10000", "10e-9", "10000", "250000", "100000"), lambda R, Rg: R),
+         ("rg_ultima_r", ("10000", "10e-9", "4700", "160000", "60000"), lambda R, Rg: Rg),
+         ("rg_ultima_r", ("10000", "10e-9", "22000", "400000", "300000"), lambda R, Rg: Rg),
+         ("rg_carga", ("10000", "10e-9", "47000", "1300000", "300000"), lambda R, Rg: R * Rg / (R + Rg))]
+
+
+@pytest.mark.parametrize("topo,args,r3", TOPOS)
+def test_red_cargada_contra_nodal_mpmath(topo, args, r3):
+    r = amplitud_desfase_diodos(*args, topologia=topo)
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    R, C, Rg = (mp.mpf(x) for x in args[:3])
+    R3 = r3(R, Rg)
+    w0 = 1 / (R * C * mp.sqrt(6))                       # arranque: el valor sin carga
+    w = mp.findroot(lambda w: mp.im(red_nodal(R, C, R3, w)), w0)
+    h = red_nodal(R, C, R3, w)
+    assert mp.re(h) < 0                                   # 180°: inversor + red = 360°
+    assert abs(mp.mpf(str(r["f0"])) / (w / (2 * mp.pi)) - 1) < mp.mpf("1e-30")
+    assert abs(mp.mpf(str(r["ganancia_necesaria"])) * abs(h) - 1) < mp.mpf("1e-30")
+    assert abs(r["Vout_fundamental"] / r["A_entrada"] - r["ganancia_necesaria"]) < 1e-9
+
+
+def test_rg_como_ultima_r_igual_a_r_coincide_con_alta_impedancia():
+    a = amplitud_desfase_diodos(*CASO)
+    b = amplitud_desfase_diodos(*CASO, topologia="rg_ultima_r")
+    assert a["A_entrada"] == b["A_entrada"] and a["f0"] == b["f0"]
+
+
+def test_amplitud_cargada_contra_simulacion():
+    args = ("10000", "10e-9", "4700", "160000", "60000")
+    r = amplitud_desfase_diodos(*args, topologia="rg_ultima_r")
+    R, C, Rg, Rf1, Rf2 = map(float, args)
+    A_sim, _ = amplitud_simulada(R, C, Rg, Rf1, Rf2, R3=Rg, T=1 / float(r["f0"]))
+    assert abs(A_sim / float(r["A_entrada"]) - 1) <= float(r["THD_salida"]), (A_sim, r["A_entrada"])
+
+
+def test_vsat_falla_cerrado_y_no_interfiere_si_sobra():
+    r = amplitud_desfase_diodos(*CASO)
+    pico = r["Vout_pico"]
+    with pytest.raises(EntradaInvalida, match="saturaría"):
+        amplitud_desfase_diodos(*CASO, vsat=str(pico * 9 / 10))
+    assert amplitud_desfase_diodos(*CASO, vsat="13")["A_entrada"] == r["A_entrada"]
+    with pytest.raises(EntradaInvalida, match="Vsat positiva"):
+        amplitud_desfase_diodos(*CASO, vsat="0")
+
+
+def test_topologia_desconocida():
+    with pytest.raises(EntradaInvalida, match="topologia"):
+        amplitud_desfase_diodos(*CASO, topologia="seguidor")

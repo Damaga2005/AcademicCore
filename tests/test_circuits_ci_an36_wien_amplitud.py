@@ -125,3 +125,11 @@ def test_balance_armonico_con_cuadratura_y_raiz_de_mpmath(args):
     assert abs(n_a - 3) < mp.mpf("1e-10"), n_a
     b3 = 4 / mp.pi * mp.quad(lambda th: g(A * mp.sin(th)) * mp.sin(3 * th), [0, mp.pi / 4, mp.pi / 2])
     assert abs(mp.mpf(str(dict(r["armonicos_salida"])[3])) - b3) < mp.mpf("1e-10") * abs(b3)
+
+
+def test_vsat_falla_cerrado_si_la_salida_la_alcanza():
+    args = ("10000", "16e-9", "10000", "15000", "10000")
+    r = amplitud_wien_diodos(*args)
+    with pytest.raises(EntradaInvalida, match="saturaría"):
+        amplitud_wien_diodos(*args, vsat=str(r["Vout_pico"] * Decimal("0.99")))
+    assert amplitud_wien_diodos(*args, vsat="13")["A_vmas"] == r["A_vmas"]

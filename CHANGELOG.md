@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-16 (8) - Circuitos: red del desfase RC cargada por el inversor y saturación declarada (CI-AN-36, CI-AN-37)
+
+- `amplitud_desfase_diodos(..., topologia=...)`: la escalera termina en `k·R` (`alta_impedancia`, `rg_ultima_r`, `rg_carga`); `(ω₀RC)² = 1/(3(k+1))` y ganancia necesaria `3(k+1)(k+4)/k − 1`. Oráculo: sistema nodal 3×3 complejo en mpmath con la fase de 180° buscada con `findroot` (4 casos, error relativo < 1e-30); `rg_ultima_r` con Rg = R reproduce exactamente el caso sin carga.
+- `vsat` opcional en `amplitud_wien_diodos` y `amplitud_desfase_diodos`: falla cerrado si la salida de pico la alcanza; la saturación sigue sin modelarse.
+- Comprobado: `pytest tests/test_circuits_ci_an37_desfase_amplitud.py tests/test_circuits_ci_an36_wien_amplitud.py -k "not simulacion"` → 39 passed. La simulación de la escalera cargada (`test_amplitud_cargada_contra_simulacion`) se registra en la entrada siguiente.
+- No probado: GBW y slew del op-amp, saturación real, caso oficial resuelto (regla 11).
+
 ## 2026-11-16 (7) - Circuitos: amplitud del desfase RC con diodos; cuadratura no determinada (CI-AN-37)
 
 - `wien_amplitud.amplitud_desfase_diodos`: escalera de tres RC de paso alto (|H(jω₀)| = 1/29, leída sin carga) con amplificador inversor limitado por diodos. La amplitud sale de N(A) = 29. El núcleo del balance armónico se factorizó en `_balance`, compartido con el Wien, cuyos resultados no cambian (A = 1,43304… V, idéntico).

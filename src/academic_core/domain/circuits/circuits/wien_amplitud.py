@@ -20,7 +20,7 @@ Es una **aproximación de primer armónico**: supone ``v+`` sinusoidal (el puent
 armónicos de ``v_out``). Se informa la distorsión de ``g(A sin θ)`` (THD de la salida con ``v+``
 sinusoidal) como indicador de su validez. Segundo camino interno: la misma integral con el doble
 de paneles de Gauss-Legendre (convergencia) y la comprobación de ``N(A) = 3`` y ``dN/dA < 0``.
-No modela la saturación del op-amp, su GBW ni su slew, ni la deriva de los diodos con T.
+No modela la saturación del op-amp (con ``vsat`` falla cerrado si la salida la alcanza), su GBW ni su slew, ni la deriva de los diodos con T.
 """
 
 from __future__ import annotations
@@ -144,7 +144,7 @@ def _balance(g, objetivo: Decimal, escala: Decimal, paneles: int) -> tuple:
 
 
 def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852",
-                         paneles: int = 48) -> dict:
+                         paneles: int = 48, vsat=None) -> dict:
     """Amplitud de régimen del Wien con diodos por balance armónico ``N(A) = 3``."""
     R, C, RG, RF1, RF2 = (_num(x, q) for x, q in ((r, "R"), (c, "C"), (rg, "Rg"), (rf1, "Rf1"), (rf2, "Rf2")))
     IS, N, VT = _num(is_, "Is"), _num(n, "n"), _num(vt, "VT")
@@ -166,6 +166,7 @@ def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852
         ok_est = dN < 0
         w0 = _UNO / (R * C)
         f0 = w0 / (2 * decimal_pi())
+    _satura(pico, vsat)
     return {
         "f0": f0,
         "A_vmas": A,
@@ -190,44 +191,84 @@ def amplitud_wien_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852
     }
 
 
+_TOPOLOGIAS = ("alta_impedancia", "rg_ultima_r", "rg_carga")
+
+
+def _satura(pico: Decimal, vsat) -> None:
+    """Falla cerrado si la salida pedida alcanza la saturación declarada (fuera del modelo)."""
+    if vsat is None:
+        return
+    vs = _num(vsat, "Vsat")
+    if vs <= 0:
+        raise EntradaInvalida("Vsat positiva")
+    if abs(pico) >= vs:
+        raise EntradaInvalida(f"la salida de pico {pico} V alcanza Vsat = {vs} V: el op-amp saturaría "
+                              "y el modelo (op-amp lineal) deja de valer")
+
+
 def amplitud_desfase_diodos(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852",
-                            paneles: int = 48) -> dict:
+                            paneles: int = 48, topologia: str = "alta_impedancia", vsat=None) -> dict:
     """Desfase RC (escalera de paso alto de tres etapas, sin aisladores) con amplificador **inversor**
     limitado por diodos: ``|v_out| = i·Rf1 + v_d(i)``, ``i = v_in/Rg``. Amplitud por ``N(A) = 29``.
 
-    La red se supone leída por una entrada de alta impedancia (la del temario, la de
-    ``osciladores.disena_desfase_rc``): un amplificador inversor con su ``Rg`` conectado a la
-    última R la cargaría y cambiaría f₀ y la atenuación, y eso no se modela.
+    ``topologia`` fija cómo termina la escalera (C serie, R a masa, tres veces):
+
+    * ``"alta_impedancia"``: la última R (= R) se lee sin carga y ``i = v₃/Rg`` (con un seguidor
+      intermedio, o la idealización del temario); ``k = 1``.
+    * ``"rg_ultima_r"``: la tercera R **es** ``Rg``, que va a la masa virtual del inversor (el
+      montaje clásico de un solo op-amp); ``k = Rg/R``.
+    * ``"rg_carga"``: ``Rg`` hacia la masa virtual queda en paralelo con la tercera R; ``k = (R∥Rg)/R``.
+
+    Con la última resistencia ``k·R``, ``H(s) = k·u³/(k·u³ + 3(k+1)·u² + (k+4)·u + 1)``, ``u = sRC``:
+    fase de 180° en ``(ω₀RC)² = 1/(3(k+1))`` y ``1/|H(jω₀)| = 3(k+1)(k+4)/k − 1`` (29 si ``k = 1``).
+
+    ``vsat`` (opcional): si la salida de pico la alcanza, falla cerrado (la saturación no se modela).
     """
+    if topologia not in _TOPOLOGIAS:
+        raise EntradaInvalida(f"topologia: una de {_TOPOLOGIAS}")
     R, C, RG, RF1, RF2 = (_num(x, q) for x, q in ((r, "R"), (c, "C"), (rg, "Rg"), (rf1, "Rf1"), (rf2, "Rf2")))
     IS, N, VT = _num(is_, "Is"), _num(n, "n"), _num(vt, "VT")
     if min(R, C, RG, RF2, IS, N, VT) <= 0 or RF1 < 0:
         raise EntradaInvalida("R, C, Rg, Rf2, Is, n y VT positivos; Rf1 ≥ 0")
     if paneles < 4:
         raise EntradaInvalida("al menos 4 paneles")
-    objetivo = Decimal(29)
-    av0, avinf = (RF1 + RF2) / RG, RF1 / RG
+    with con_precision():
+        k = {"alta_impedancia": _UNO, "rg_ultima_r": RG / R, "rg_carga": RG / (R + RG)}[topologia]
+        objetivo = 3 * (k + 1) * (k + 4) / k - 1
+        y2 = _UNO / (3 * (k + 1))                                    # (ω₀RC)²
+        av0, avinf = (RF1 + RF2) / RG, RF1 / RG
     if av0 <= objetivo:
-        raise EntradaInvalida(f"no arranca: |Av0| = (Rf1+Rf2)/Rg = {av0} ≤ 29")
+        raise EntradaInvalida(f"no arranca: |Av0| = (Rf1+Rf2)/Rg = {av0} ≤ 1/|H(jω₀)| = {objetivo}")
     if avinf >= objetivo:
-        raise EntradaInvalida(f"no limita: |Av∞| = Rf1/Rg = {avinf} ≥ 29 (saturaría el op-amp, fuera del modelo)")
+        raise EntradaInvalida(f"no limita: |Av∞| = Rf1/Rg = {avinf} ≥ 1/|H(jω₀)| = {objetivo} "
+                              "(saturaría el op-amp, fuera del modelo)")
     with con_precision():
         nvt = N * VT
         g = lambda v: v / RG * RF1 + _vd(v / RG, RF2, IS, nvt)       # módulo; el signo lo pone el inversor
         A, b1, armonicos, thd, pico, n_doble, dN = _balance(g, objetivo, nvt, paneles)
-        ok_conv = abs(n_doble - objetivo) <= Decimal("1e-11")
-        f0 = _UNO / (2 * decimal_pi() * R * C * decimal_sqrt(Decimal(6)))
+        ok_conv = abs(n_doble - objetivo) <= Decimal("1e-11") * objetivo
+        f0 = decimal_sqrt(y2) / (2 * decimal_pi() * R * C)
+        # segundo camino de la red: H(jω₀) evaluada en complejo a partir del polinomio
+        y = decimal_sqrt(y2)
+        re_d = 1 - 3 * (k + 1) * y2
+        im_d = (k + 4) * y - k * y * y2
+        h_mod = k * y * y2 / decimal_sqrt(re_d * re_d + im_d * im_d)
+        ok_red = abs(re_d) <= Decimal("1e-30") and abs(1 / h_mod - objetivo) <= Decimal("1e-30") * objetivo
+    _satura(pico, vsat)
     return {
         "f0": f0, "A_entrada": A, "Vout_fundamental": b1, "Vout_pico": pico, "THD_salida": thd,
         "armonicos_salida": tuple(zip((3, 5, 7, 9), armonicos)), "Av0": av0, "Av_inf": avinf, "dN_dA": dN,
+        "k_ultima_r": k, "ganancia_necesaria": objetivo, "topologia": topologia,
         "verificacion": (
-            ("arranca y limita", True, f"|Av0| = {av0} > 29 > |Av∞| = {avinf}"),
-            ("N(A) = 29 con el doble de paneles (cuadratura convergida)", ok_conv, f"N = {n_doble}"),
+            ("arranca y limita", True, f"|Av0| = {av0} > {objetivo} > |Av∞| = {avinf}"),
+            ("la red da fase 180° y 1/|H| = ganancia necesaria en ω₀", ok_red, f"1/|H| = {1 / h_mod}"),
+            ("N(A) = 1/|H| con el doble de paneles (cuadratura convergida)", ok_conv, f"N = {n_doble}"),
             ("la amplitud es estable (dN/dA < 0)", dN < 0, f"dN/dA = {dN} 1/V"),
         ),
         "convencion": ("balance de primer armónico con la entrada sinusoidal; red de tres RC de paso "
-                       "alto leída sin carga (|H(jω₀)| = 1/29); op-amp ideal sin saturación; diodos de "
-                       "Shockley iguales; f0 lineal 1/(2πRC√6), sin el corrimiento por armónicos"),
+                       "alto con la última R = k·R según la topología; op-amp ideal (masa virtual "
+                       "exacta, sin GBW ni slew; la saturación sólo se comprueba si se da Vsat); "
+                       "diodos de Shockley iguales; f0 lineal, sin el corrimiento por armónicos"),
     }
 
 
