@@ -18,6 +18,7 @@ def calc(op, entrada, sellos=("verificado", "solo_numerico")):
 def _num(txt):
     txt = txt.strip()
     if "≈" in txt:
+        txt = txt.replace("−", "-")
         m = re.search(r"≈\s*([-+0-9.eE]+)(?:\s*([+-])\s*([0-9.eE]+)·i)?\s*$", txt)
         return complex(float(m.group(1)), (1 if m.group(2) != "-" else -1) * float(m.group(3) or 0))
     txt = txt.replace("·", "*")

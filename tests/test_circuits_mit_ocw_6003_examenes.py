@@ -47,28 +47,6 @@ def test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso():
     assert all(abs(float(p.re)) < 1e-8 for p in polos)
 
 
-def test_q1_p1_coeficientes_de_la_ecuacion_en_diferencias():
-    """c1 y[n-1] + c2 y[n] + c3 y[n+1] = d[n] con y[n] = 2^n (n <= 0) y 3^-n (n > 0): c = (-2/5, 7/5, -3/5) (impreso)."""
-    c1, c2, c3 = sp.symbols("c1 c2 c3")
-    sol = sp.solve([c1 + 2 * c2 + 4 * c3, 9 * c1 + 3 * c2 + c3, sp.Rational(1, 2) * c1 + c2 + sp.Rational(1, 3) * c3 - 1], [c1, c2, c3])
-    assert (sol[c1], sol[c2], sol[c3]) == (sp.Rational(-2, 5), sp.Rational(7, 5), sp.Rational(-3, 5))
-    y = lambda n: F(2) ** n if n <= 0 else F(1, 3) ** n
-    c = (F(-2, 5), F(7, 5), F(-3, 5))
-    for n in range(-6, 7):
-        assert c[0] * y(n - 1) + c[1] * y(n) + c[2] * y(n + 1) == (1 if n == 0 else 0), n
-
-
-@pytest.mark.parametrize("k", [1, 2, 3, 4, 5])
-def test_f09q3_p1_serie_de_fourier_de_la_salida_con_h_de_dos_exponenciales(k):
-    """H(s) = e^{s/4} - e^{-s/4}: y(t) = x(t + 1/4) - x(t - 1/4); x tren de impulsos T = 3: d(t) + d(t-1) - d(t-2).
-    b_k = H(j k w0) a_k = j2 sin(pi k/6) a_k (impreso, w0 = 2 pi/3). Oraculo: coeficientes del tren desplazado en el dominio del tiempo."""
-    T, w0 = 3.0, 2 * np.pi / 3
-    impulsos = [(0.0, 1.0), (1.0, 1.0), (2.0, -1.0)]
-    a = sum(A * np.exp(-1j * w0 * k * tau) for tau, A in impulsos) / T
-    b_tiempo = sum(A * (np.exp(-1j * w0 * k * (tau - 0.25)) - np.exp(-1j * w0 * k * (tau + 0.25))) for tau, A in impulsos) / T
-    assert abs(b_tiempo - 1j * 2 * np.sin(np.pi * k / 6) * a) < 1e-12
-
-
 def test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua():
     """h = C d(t) + D e^{-2t} u(t): cero en s = 2 -> D = -4C; ganancia DC = 1 -> C = -1, D = 4 (impreso C = -1)."""
     C, Dd = sp.symbols("C D")

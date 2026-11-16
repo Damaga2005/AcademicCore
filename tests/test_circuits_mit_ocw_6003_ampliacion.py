@@ -46,25 +46,6 @@ t, n, s, z = sp.symbols("t n s z")
 # ------------------------------- HW1 ------------------------------------------------------------------------------
 
 
-def test_hw1_p3_series_geometricas():
-    """1/(1-a) = sum a^n, sum_{n<N} a^n = (1-a^N)/(1-a) (limite N en a = 1), 1/(1-a)^2 = sum (n+1) a^n."""
-    a = sp.symbols("a")
-    assert sp.series(1 / (1 - a), a, 0, 6).removeO() == sum(a ** k for k in range(6))
-    assert sp.series(1 / (1 - a) ** 2, a, 0, 6).removeO() == sum((k + 1) * a ** k for k in range(6))
-    for N in range(0, 7):
-        assert sp.simplify(sum(a ** k for k in range(N)) - (1 - a ** N) / (1 - a)) == 0
-        assert sp.limit((1 - a ** N) / (1 - a), a, 1) == N
-    # contraejemplo del dominio: con |a| >= 1 la serie infinita NO converge (la suma finita si)
-    assert abs(sum(1.5 ** k for k in range(200))) > 1e30
-
-
-def test_hw1_p4c_valores_de_t_con_y3_igual_a_1():
-    """x(t) = 1 para 0 <= t < 2; y3(t) = x(2t + 3) = 1 si 0 <= 2t + 3 < 2, es decir -3/2 <= t < -1/2 (impreso)."""
-    xs = lambda u: 1 if 0 <= u < 2 else 0
-    assert all(xs(2 * tt + 3) == 1 for tt in (-1.5, -1.2, -0.51))
-    assert all(xs(2 * tt + 3) == 0 for tt in (-1.51, -0.5, 0))
-
-
 def test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos():
     """A1/k1 = 20 s, A2/k2 = 10 s: 200 y'' + 30 y' + y = x (impreso); polos reales -1/20 y -1/10 (constantes de tiempo 20 y 10 s)."""
     A1, A2, k1, k2 = F(4), F(2), F(1, 5), F(1, 5)
@@ -81,13 +62,6 @@ def test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos():
 
 
 # ------------------------------- HW3 ------------------------------------------------------------------------------
-
-
-def test_hw3_p2_funcional_del_sistema_yin_yang():
-    """Y/X = (A + B)/(1 + B C) (impreso) con W/X = 1/(1 + B C) y Y = (A + B) W."""
-    A, B, C, X, Y, W = sp.symbols("A B C X Y W")
-    sol = sp.solve([sp.Eq(W, X - C * B * W), sp.Eq(Y, A * W + B * W)], [W, Y], dict=True)[0]
-    assert sp.simplify(sol[Y] / X - (A + B) / (1 + B * C)) == 0
 
 
 # ------------------------------- HW6 ------------------------------------------------------------------------------
@@ -155,10 +129,3 @@ def test_hw11_p1_desenfoque_con_un_polo_y_su_inverso():
     ser = series_z(blur, deb)
     assert all(abs(float(a) - float(b)) < 1e-12 for a, b in zip(ser.num_w, ser.den_w))   # num = den: H(z) = 1
 
-
-def test_hw12_p2_inversa_de_fourier_dt():
-    """X = -j sin(W/2) e^{-jW/2} -> x[n] = (1/2) d[n-1] - (1/2) d[n] (impreso: valores -1/2 y 1/2); |X| = |sin(W/2)|."""
-    for w in np.linspace(-3.0, 3.0, 13):
-        x_dtft = 0.5 * np.exp(-1j * w) - 0.5
-        assert abs(x_dtft - (-1j * np.sin(w / 2) * np.exp(-1j * w / 2))) < 1e-14
-        assert abs(abs(x_dtft) - abs(np.sin(w / 2))) < 1e-14

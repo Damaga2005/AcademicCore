@@ -139,13 +139,36 @@ def _magnitude(z: complex) -> float:
     return abs(z)
 
 
-def _close(a: complex, b: complex, scale: float) -> bool:
+def _escala_nodos(e: mx.Expr) -> float:
+    """Mayor modulo entre los subresultados de una expresion constante: el ruido de redondeo de una cancelacion (−12√3 + 220√3³ − … = 0) es relativo a ESTOS terminos,
+    no al resultado final."""
+    mayor = 0.0
+    pila = [e]
+    while pila:
+        n = pila.pop()
+        try:
+            v = mx.evaluate(n, {})
+        except Exception:  # noqa: BLE001
+            v = None
+        if v is not None:
+            mayor = max(mayor, _magnitude(v))
+        for h in ("left", "right", "arg", "base", "exponent", "radicand"):
+            c = getattr(n, h, None)
+            if isinstance(c, mx.Expr):
+                pila.append(c)
+        for c in getattr(n, "args", ()) or ():
+            if isinstance(c, mx.Expr):
+                pila.append(c)
+    return mayor
+
+
+def _close(a: complex, b: complex, scale: float, ruido: float = 0.0) -> bool:
     if a != a or b != b:  # NaN in either: not comparable
         return False
     diff = _magnitude(a - b)
     # tolerancia RELATIVA: un suelo absoluto (max(1.0, scale)) daba por iguales dos valores de orden < 1e-9 (x^2/1e13 frente a x^2/(2e13))
     # ruido de redondeo absoluto (cos(pi/2) = 6e-17 frente a 0) = 1e-15; por encima, relativa al valor
-    return diff <= max(TOLERANCE * scale, 1e-15)
+    return diff <= max(TOLERANCE * scale, 1e-13 * ruido, 1e-15)
 
 
 # ---------------------------------------------------------------------------
@@ -351,7 +374,7 @@ def numeric_agreement(a: mx.Expr, b: mx.Expr, *,
         va, vb = mx.evaluate(a), mx.evaluate(b)
         if va is None or vb is None:
             return False, "sin valor definido", "no se pudo evaluar"
-        return (_close(va, vb, max(_magnitude(va), _magnitude(vb))),
+        return (_close(va, vb, max(_magnitude(va), _magnitude(vb)), max(_escala_nodos(a), _escala_nodos(b))),
                 "valor numérico", f"{va} frente a {vb}")
     pares = []
     for env in sampled_points(names, seed, samples):
