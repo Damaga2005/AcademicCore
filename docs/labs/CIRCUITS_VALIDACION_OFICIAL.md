@@ -145,3 +145,15 @@ Orden del usuario: que todas las pruebas de ejercicios pasen por el motor. Alcan
 - **Verificado:** los ficheros tocados pasan en local (6.012 q1/q2/final, 6.003 ×5, 6.622 ampliación, TU Delft ET4252 y su `_motor`). No se re-ejecutó toda la suite tras estos cambios ni el CI remoto.
 
 **Corrección (2026-11-16):** el Math Lab (`mathlab`: `laplace`, `transformada_z`, `fourier`, `edo`, …) sí tiene transformadas directas e inversas. El recuento «NO SOPORTADO» de varios ficheros `_motor` de 6.003 se escribió sin mirarlo y es **demasiado pesimista**. Primer uso: `tests/test_circuits_mit_ocw_6003_mathlab_motor.py` (HW1 P1 EDO con c.i., HW3 P3(a)(b) Z, q3 P1 Laplace: 4 apartados OK, HW1 P2 queda NO SOPORTADO porque `diferencias` es de estado nulo). Falta revisar con el Math Lab el resto de NO SOPORTADO de 6.003 y de otros cursos.
+
+### Segunda tanda de migración (2026-11-16, tras la corrección del Math Lab)
+
+Orden del usuario: «migrarlos, que pasen por el motor». Ficheros nuevos, todos pasan en local (`python -m pytest -o addopts="" -q tests/<fichero>`; ejecutar desde la raíz del repositorio):
+- `test_circuits_mit_ocw_6003_mathlab_motor.py` y `..._mathlab2_motor.py`: 6.003 HW1 P1/P2, HW3 P1/P3, HW5 P1/P2, HW6 P4/P5, HW8 P1, q2 P1, q3 P1 por `mathlab` (`edo`, `transformada_z` con condiciones iniciales y su inversa, `laplace`, `fourier`, `complejo`) y `control.tf`.
+- `test_circuits_mit_ocw_6013_mathlab_motor.py`: 6.013 PS3.1(a)(b) y PS3.4 por `derivar`. **Hallazgo del motor:** `derivar` de `Q^2*d/(2*E*b*L)` respecto de `b` devuelve la derivada correcta pero su autoverificación la sella «discrepa» (2,4e-5); queda como `xfail` estricto. Además, los nombres de variable de varias letras (`eps`, `mu`, `tau`) se leen como productos: se usan letras sueltas.
+- `test_circuits_mit_ocw_6622_mathlab_motor.py`: 6.622 A1 (`integrar`), A2 y A4 (`resolver`), A5 (`resolver_dc`), A6 (`fourier` serie), A10(b) (`derivar`).
+- `test_circuits_mit_ocw_6012_mathlab_motor.py`: 6.012 F09 examen 1 P2(b)(c)(d) (`integrar`).
+- Editadas en su sitio: 6.013 PS4.3(a)(c)(d) (`solve_ac` y `solve_linear_dc`), 6.622 PS0.1 (raíces con `resolver`; t1, Q y energías siguen siendo aritmética de datos: migración parcial).
+- Retiradas las pruebas heredadas equivalentes (sympy/numpy/aritmética propia) y las duplicadas con un gemelo `_motor` ya OK (6.012 exámenes S06/S08/F09).
+
+Recuento de la auditoría estática tras esta tanda: ver el comando al principio de la sección. **Sigue sin motor**: A3/A7/A8/A10 de 6.622; PWM/armónicos y magnéticos de 6.622 PS3/PS6/PS7/PS9/PS10; 6.013 PS3.1(c), PS3.2, PS3.3, PS3.4(c), Quiz1/2; 6.003 HW1 P3/P4(c), HW3 P2, HW12 P2, q1 P1, F09q3 P1, HW9 P5; 6.012 final fall05 y q2 (varios), 6.101 PS5, TU Delft ET4252/ET4119, UPC (boix_rull, mujal_marin, ac2). Que el Math Lab **no tenga** entrada para alguno de ellos no está comprobado: solo se probaron las operaciones citadas.

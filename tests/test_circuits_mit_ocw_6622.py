@@ -56,8 +56,11 @@ def test_ps0_1_raices_instante_de_diodo_corriente_maxima_y_energia():
     t1 = math.pi / (2 * w0)
     assert abs(t1 * 1e6 - 69.9) < 0.05                                       # impreso: 69,9 us
     # etapa 2: RLC paralelo, s^2 + s/RC + 1/LC = 0
-    disc = (1 / (R * CC)) ** 2 - 4 / (L * CC)
-    s1, s2 = (-1 / (R * CC) + math.sqrt(disc)) / 2, (-1 / (R * CC) - math.sqrt(disc)) / 2
+    import academic_core.domain.circuits.mathlab as ML                      # las raices las resuelve el MOTOR (Math Lab ``resolver``); t1, Q y las energias son aritmetica de datos
+    r = ML.calcular(ML.Peticion("resolver", "x^2+x/(0.085*0.00018)+1/(0.000011*0.00018)=0"))   # R = 85 mohm, C = 180 uF, L = 11 uH
+    assert r.sello.verdict == "verificado"
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    s2, s1 = sorted(mx.valor_real(mx.parse(t.replace("·", "*")), {}) for t in r.exacto)
     assert abs(s1 + 8954) < 2 and abs(s2 + 56406) < 6                        # impresos: -8954, -56406
     assert 0.33 < R * math.sqrt(CC / L) < 0.35 and abs(R * math.sqrt(CC / L) - 0.34) < 0.01   # impreso Q = 0,34
     for vx, imax in ((900.0, 3640.0), (450.0, 1820.0)):                      # 1/2 C V^2 = 1/2 L Imax^2
