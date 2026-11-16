@@ -7,6 +7,9 @@ de ``v_o`` invirtiendo una tabla PCHIP de la forma explícita) y la saturación 
 recorte del lado derecho (no como modos híbridos con eventos, que es lo que hace el módulo). La
 amplitud del fundamental de ``v_o``, el pico y el periodo se miden en los 20 últimos periodos.
 
+El caso con saturación se integra con RK45 (explícito) durante 60 periodos (Radau aborta con el recorte
+discontinuo); todo transitorio comprueba ``sol.success``.
+
 Tolerancia fijada antes de comparar: 1e-3 relativa en amplitud y periodo (la del transitorio del
 oráculo con el recorte discontinuo, no la del módulo, cuyo error estimado h/2 es < 1e-5).
 
@@ -64,7 +67,19 @@ def medir(sol, T, n_fin=20, total=None, k=None):
     return np.hypot(a, b), np.max(np.abs(v)), Tm
 
 
-def wien_transitorio(R, C, Rg, Rf1, Rf2, gbw, a0=None, sr=None, vsat=None, periodos=300):
+def medir_muestras(t, v):
+    c = np.where((v[:-1] < 0) & (v[1:] >= 0))[0]
+    tc = t[c] - v[c] * (t[c + 1] - t[c]) / (v[c + 1] - v[c])
+    Tm = (tc[-1] - tc[0]) / (len(tc) - 1)
+    m = (t >= tc[0]) & (t <= tc[-1])
+    tt, vv = t[m], v[m]
+    ph = 2 * np.pi * (tt - tc[0]) / Tm
+    a = np.trapezoid(vv * np.sin(ph), tt) * 2 / (tt[-1] - tt[0])
+    b = np.trapezoid(vv * np.cos(ph), tt) * 2 / (tt[-1] - tt[0])
+    return np.hypot(a, b), np.max(np.abs(v)), Tm
+
+
+def wien_transitorio(R, C, Rg, Rf1, Rf2, gbw, a0=None, sr=None, vsat=None, periodos=300, metodo="Radau"):
     inv, i_de = tabla(Rg, Rf1, Rf2)
     ritmo = opamp(2 * np.pi * gbw, a0, sr, vsat)
 
@@ -75,8 +90,18 @@ def wien_transitorio(R, C, Rg, Rf1, Rf2, gbw, a0=None, sr=None, vsat=None, perio
         return [ic / C, (ic - vp / R) / C, ritmo(vp - vm, vo)]
     T = 2 * np.pi * R * C
     tot = periodos * T
-    sol = solve_ivp(f, (0, tot), [0, 1e-3, 0], method="Radau", rtol=1e-9, atol=1e-12,
+    if metodo != "Radau":                               # explícito, sin salida densa (memoria)
+        a = solve_ivp(f, (0, tot - 20 * T), [0, 1e-3, 0], method=metodo, rtol=1e-9, atol=1e-12,
+                      max_step=T / 200)
+        assert a.success, a.message
+        te = np.linspace(tot - 20 * T, tot, 400001)
+        b = solve_ivp(f, (te[0], tot), a.y[:, -1], method=metodo, rtol=1e-9, atol=1e-12,
+                      max_step=T / 200, t_eval=te)
+        assert b.success, b.message
+        return medir_muestras(te, b.y[2])
+    sol = solve_ivp(f, (0, tot), [0, 1e-3, 0], method=metodo, rtol=1e-9, atol=1e-12,
                     max_step=T / 200, dense_output=True)
+    assert sol.success, sol.message                     # el oráculo no puede fallar en silencio
     return medir(sol, T, total=tot, k=2)
 
 
@@ -100,6 +125,7 @@ def desfase_transitorio(R, C, Rg, Rf1, Rf2, gbw, topologia="alta_impedancia", pe
     tot = periodos * T
     sol = solve_ivp(f, (0, tot), [1e-3, 0, 0, 0], method="Radau", rtol=1e-9, atol=1e-12,
                     max_step=T / 200, dense_output=True)
+    assert sol.success, sol.message
     return medir(sol, T, total=tot, k=3)
 
 
@@ -118,6 +144,8 @@ def test_wien_contra_transitorio_scipy(caso):
     r = ciclo_limite_wien(*args, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
     fl = {k: (None if v is None else float(v)) for k, v in kw.items()}
+    if "vsat" in fl:     # Radau no resiste el recorte discontinuo; ciclo muy atractor (|μ| ≈ 4e-6)
+        fl.update(periodos=60, metodo="RK45")
     A, pico, T = wien_transitorio(*map(float, args), fl.pop("gbw"), **fl)
     assert abs(A / r["A_fund"] - 1) < 1e-3, (A, r["A_fund"])
     assert abs(pico / r["Vout_pico"] - 1) < 1e-3, (pico, r["Vout_pico"])
