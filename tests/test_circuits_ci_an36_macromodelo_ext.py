@@ -11,7 +11,8 @@ Comprobaciones exactas o de estructura (independientes del integrador):
   −Ib₋·Rg; el desfase neto entre ambas actúa como un offset de entrada de ``Ib₊·R − Ib₋·Rg``. Con
   la simetría impar del circuito, la amplitud y la frecuencia coinciden con las de ``Vos`` de ese
   módulo.
-* ``|i_out| ≤ Ilim`` en todo el ciclo; Ilim holgado no cambia nada.
+* ``|i_out| ≤ Ilim`` en todo el ciclo; Ilim holgado no cambia nada; Ilim activo cambia el ciclo
+  (sin imponer el signo: una primera versión suponía que la amplitud bajaba y era falso).
 * Recuperación de integrador: la sobreexcitación llega a ``v_sobre`` (el tope); tras soltar, el
   ritmo de ``w`` crece linealmente con el tiempo, así que el retardo escala como ``√v_sobre``
   (cociente ≈ 2 al cuadruplicar v_sobre; aproximación de orden, tolerancia ±5 %).
@@ -203,7 +204,10 @@ def test_limite_de_corriente():
     assert abs(holgado["A_fund"] / libre["A_fund"] - 1) < 1e-12
     r = ciclo_limite_wien_real(*W, gbw="1e6", ro="100", ilim="0.25e-3")
     assert libre["Iout_max"] > 0.25e-3 >= r["Iout_max"] * (1 - 1e-9)
-    assert r["A_fund"] < libre["A_fund"]
+    # el límite cambia el ciclo; el signo del efecto no se impone (aquí la amplitud del fundamental
+    # SUBE: con la corriente recortada, v_o queda forzada por corriente y deja de seguir a v_a); la
+    # corrección del valor la da el oráculo nodal
+    assert abs(r["A_fund"] / libre["A_fund"] - 1) > 1e-3
 
 
 def test_recuperacion_de_integrador_depende_de_la_sobreexcitacion():
