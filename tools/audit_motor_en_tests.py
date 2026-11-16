@@ -80,7 +80,7 @@ def analiza(path):
 
 
 _CLASES = (   # (regex sobre «fichero::prueba», clase). La primera que case manda; el resto es «ejercicio sin calculadora/entrada en el motor».
-    (r"::test_(catalogo|inventario|.*se_enlazan|.*cuenta|.*hay_|los_57|todos_los_items|el_inventario|el_recuento|el_documento|un_(simbolo|item|modulo)|"
+    (r"::test_(catalogo|inventario|.*se_enlazan|.*fuera_registradas|.*cuenta|.*hay_|los_57|todos_los_items|el_inventario|el_recuento|el_documento|un_(simbolo|item|modulo)|"
      r"82_filas|huellas|cursos_mit|resumen|urls_de|las_discrepancias_estan|sin_referencias|el_paquete_antiguo|el_corpus)", "meta: inventario/documento/higiene del repositorio (no es un ejercicio)"),
     (r"ci15_informe_ui|ci15_previos|ola53_portapapeles|ci4_rendimiento|ci5_traduccion_real|ci13_ola4|ci15_touchstone|test_circuits_spice\.py",
      "UI/IO/rendimiento: no es un calculo de circuito"),
