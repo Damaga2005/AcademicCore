@@ -1176,27 +1176,39 @@ def calc_gbw_etapa(gm: str, rpi: str, cpi: str, cmu: str, rs: str, rl: str):
 registra(Calculadora(
     "CI-CALC-red-termica", "dispositivos", "Red térmica de varias etapas",
     (("P", "W"), ("Ta", "1"), ("etapas", "[(nombre, Rth K/W)]"),
-     ("foster", "[(Ri K/W, τi s)]"), ("tp", "s"), ("T", "s"), ("Tjmax", "1")),
-    ("Tj", "temperaturas", "Pmax", "Zth_tp", "Zth_periodica", "Tj_pico"),
-    "serie térmica jc→cs→sa en régimen; Foster unión→ambiente en transitorio",
-    "pulsos rectangulares de potencia constante; Foster (no Cauer); "
+     ("foster", "[(Ri K/W, τi s)]"), ("cauer", "[(Rθi K/W, Cθi J/K)]"),
+     ("tp", "s"), ("T", "s"), ("Tjmax", "1")),
+    ("Tj", "temperaturas", "Pmax", "Zth_tp", "Zth_periodica", "Tj_pico",
+     "foster_equivalente"),
+    "serie térmica jc→cs→sa en régimen; Foster o Cauer (escalera RC de hasta 12 "
+    "células, potencia en la unión) unión→ambiente en transitorio",
+    "pulsos rectangulares de potencia constante; Cauer solo por su impedancia "
+    "de punto motriz en la unión (se convierte a un Foster equivalente exacto); "
     "grados como números",
-    "punto fijo del mapa de un periodo de la red de Foster", "PEE"))
+    "punto fijo del mapa de un periodo de la red de Foster; Cauer: fracción "
+    "continua de Z(s) frente a su Foster equivalente", "PEE"))
 
 
 def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                      foster: list | None = None, tp: str | None = None,
-                     periodo: str | None = None, tjmax: str | None = None):
+                     periodo: str | None = None, tjmax: str | None = None,
+                     cauer: list | None = None):
     """Tj = Ta + P·ΣRθ con las temperaturas de cada nudo; con Foster,
     Zθ(tp) = ΣRi(1 − e^(−tp/τi)) y el pico periódico exacto
-    ΔTi = P·Ri(1 − e^(−tp/τi))/(1 − e^(−T/τi))."""
+    ΔTi = P·Ri(1 − e^(−tp/τi))/(1 − e^(−T/τi)).
+
+    ``cauer=[(Rθi, Cθi)]`` (escalera RC unión→ambiente, ver ``termica_cauer``)
+    se convierte a su Foster equivalente exacto en la unión y sigue la misma ruta;
+    no se puede dar a la vez que ``foster``."""
     calc = CALC["CI-CALC-red-termica"]
     P = _q(p, "W", "P")
     Ta = _num(ta, "Ta (°C)")
     if P < 0:
         raise EntradaInvalida("P ≥ 0")
-    if not etapas and not foster:
-        raise EntradaInvalida("etapas [(nombre, Rth)] o foster [(Ri, τi)]")
+    if foster and cauer:
+        raise EntradaInvalida("da foster o cauer, no los dos: describen la misma red")
+    if not etapas and not foster and not cauer:
+        raise EntradaInvalida("etapas [(nombre, Rth)], foster [(Ri, τi)] o cauer [(Rθi, Cθi)]")
     tr = Traza()
     out: dict = {}
     ok = True
@@ -1227,18 +1239,41 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                     raise EntradaInvalida("Tjmax > Ta")
                 out["Pmax"] = (Tjm - Ta) / rtot
                 out["margen"] = Tjm - tj
-        if foster:
+        if foster or cauer:
             if tp is None:
-                raise EntradaInvalida("foster necesita tp (duración del pulso)")
+                raise EntradaInvalida("foster/cauer necesita tp (duración del pulso)")
             Tp = _q(tp, "s", "tp")
             if Tp <= 0:
                 raise EntradaInvalida("tp > 0")
             red = []
-            for ri, taui in foster:
-                Ri, Ti = _num(str(ri), "Ri (K/W)"), _num(str(taui), "τi (s)")
-                if Ri <= 0 or Ti <= 0:
-                    raise EntradaInvalida("Ri y τi positivos")
-                red.append((Ri, Ti))
+            if cauer:
+                from academic_core.domain.circuits.circuits.termica_cauer import (
+                    cauer_a_foster, valida_cauer,
+                )
+                for i, par in enumerate(cauer, 1):
+                    if not isinstance(par, (tuple, list)) or len(par) != 2:
+                        raise EntradaInvalida(f"célula {i}: se espera (Rθ en K/W, Cθ en J/K)")
+                celulas = valida_cauer([(_num(str(r), f"Rθ{i} (K/W)"), _num(str(c), f"Cθ{i} (J/K)"))
+                                        for i, (r, c) in enumerate(cauer, 1)])
+                red, comp = cauer_a_foster(celulas)
+                rth_c = comp["rth_total"]
+                ok = (ok and abs(comp["suma_R"] - rth_c) <= rth_c * Decimal("1e-40")
+                      and comp["residuo_autovector"] <= Decimal("1e-30")
+                      and comp["desviacion_z"] <= Decimal("1e-40"))
+                out["foster_equivalente"] = tuple(red)
+                out["Rth_total_cauer"] = rth_c
+                out["Tj_regimen"] = Ta + P * rth_c
+                tr.anade("termica", "Cauer → Foster: Z(s) = e₁ᵀ(sC+G)⁻¹e₁ = Σ Rᵢ/(1+s·τᵢ)",
+                         despues=f"{len(red)} células de Foster, ΣRᵢ = {comp['suma_R']} K/W "
+                                 f"(ΣRθ = {rth_c})",
+                         motivo="la escalera RC y su Foster equivalente tienen la misma impedancia "
+                                "de punto motriz en la unión")
+            else:
+                for ri, taui in foster:
+                    Ri, Ti = _num(str(ri), "Ri (K/W)"), _num(str(taui), "τi (s)")
+                    if Ri <= 0 or Ti <= 0:
+                        raise EntradaInvalida("Ri y τi positivos")
+                    red.append((Ri, Ti))
             z_tp = sum((Ri * (1 - (-Tp / Ti).exp()) for Ri, Ti in red), Decimal(0))
             out["Zth_tp"] = z_tp
             out["Tj_pulso"] = Ta + P * z_tp
@@ -1269,7 +1304,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                     "Tj_pico", out["Tj_pulso"])
     return _res(calc, "Tj = Ta + P·Zθ", out, f"P={p}, Ta={ta}", tr, ok,
                 "nudos y punto fijo periódico cuadran" if ok else "DIFIERE",
-                "°C·K/W", validez="grados como números; Foster unión→ambiente")
+                "°C·K/W", validez="grados como números; Foster o Cauer unión→ambiente")
 
 
 __all__ = ["calc_semiconductor", "calc_pn", "calc_diodo", "calc_zener",

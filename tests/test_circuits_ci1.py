@@ -201,11 +201,12 @@ def test_el_selector_puntua_por_incognitas():
     assert e.motivo and e.descartados
 
 
-def test_forzar_mallas_con_corriente_se_niega_con_alternativa():
-    with pytest.raises(EntradaInvalida) as exc:
-        S.resolver_dc(con_corriente(), metodo="MALLAS")
-    texto = str(exc.value)
-    assert "supermalla" in texto and ("NODAL" in texto or "MNA" in texto)
+def test_forzar_mallas_con_corriente_resuelve_con_supermalla():
+    # CI-CCE-06: antes se negaba (limitación); ahora lo resuelve y coincide con NODAL y MNA
+    inf = S.resolver_dc(con_corriente(), metodo="MALLAS")
+    assert inf.metodo == "MALLAS" and inf.sello.ok
+    for otro in ("NODAL", "MNA"):
+        assert inf.solucion.tensiones == S.resolver_dc(con_corriente(), metodo=otro).solucion.tensiones
 
 
 def test_forzar_lo_inexistente_se_niega():

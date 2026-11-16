@@ -18,7 +18,9 @@ from academic_core.domain.circuits.circuits.canonicos import gauss
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
 from academic_core.domain.circuits.circuits.etapas import _cerca, _dec
 from academic_core.domain.circuits.circuits.semiconductores import _gauss5, _leer
-from academic_core.domain.circuits.math.trig import decimal_pi, decimal_sqrt
+from academic_core.domain.circuits.math.trig import (
+    decimal_cos, decimal_pi, decimal_sin, decimal_sqrt, make_context,
+)
 
 D0 = Decimal(0)
 MU0 = 4 * Decimal("3.14159265358979323846264338327950288419716939937510") * Decimal("1e-7")   # μ₀ ≈ 4π·10⁻⁷
@@ -102,12 +104,81 @@ def calc_inductor(l: str, ipk: str, ae: str, bsat: str, le: str, mur: str, marge
 
 registra(Calculadora(
     "CI-CALC-perdidas-magneticos", "potencia", "Pérdidas de núcleo (Steinmetz) y de cobre (pelicular)",
-    (("datos", "lista (f, B, Pv)"), ("f", "Hz"), ("B", "T"), ("Vol", "m3"), ("a", "m"), ("Idc", "A")),
-    ("k", "alfa", "beta", "Pv", "delta", "FR", "Pcu"),
+    (("datos", "lista (f, B, Pv)"), ("f", "Hz"), ("B", "T"), ("Vol", "m3"), ("a", "m"), ("Idc", "A"),
+     ("capas", "1"), ("espesor", "m"), ("diametro", "m"), ("porosidad", "1")),
+    ("k", "alfa", "beta", "Pv", "delta", "FR", "Pcu", "Delta", "FR_dowell"),
     "P_v = k·f^α·B^β (ajuste lineal de ln P_v = ln k + α ln f + β ln B); δ = √(2/(ωμ₀σ)); "
-    "R_ac/R_dc = Re[(γa/2)·J₀(γa)/J₁(γa)] con γ = (1+j)/δ",
-    "Steinmetz válido en el rango ajustado; hilo redondo aislado en régimen sinusoidal (sin proximidad)",
-    "ajuste con ecuaciones normales exactas (Fraction); R_ac/R_dc contra la serie de Bessel complejo y el límite a/(2δ)", "PW"))
+    "R_ac/R_dc = Re[(γa/2)·J₀(γa)/J₁(γa)] con γ = (1+j)/δ; Dowell con m capas y Δ = (h/δ)√η: "
+    "F_R = Δ[(sinh2Δ+sin2Δ)/(cosh2Δ−cos2Δ) + (2/3)(m²−1)(sinhΔ−sinΔ)/(coshΔ+cosΔ)]",
+    "Steinmetz válido en el rango ajustado; hilo redondo aislado sin proximidad (a) o devanado de m capas "
+    "con Dowell (1-D, sinusoidal, capas llenas del ancho de ventana, sin entrehierro cercano ni efecto 2-D; "
+    "hilo redondo por espesor equivalente h = d√(π/4) y porosidad η)",
+    "ajuste con ecuaciones normales exactas (Fraction); R_ac/R_dc contra la serie de Bessel complejo y el límite a/(2δ); "
+    "Dowell contra la integral numérica de |dH/dx|² de la ecuación de difusión capa a capa", "PW"))
+
+
+#: precisión de trabajo de Dowell: sinhΔ − sinΔ ≈ Δ³/3 pierde ~2·log10(1/Δ) cifras por cancelación
+_PREC_DOWELL = 150
+_DELTA_MIN = Decimal("1e-30")
+
+
+def factor_dowell(delta: Decimal, capas: int) -> tuple:
+    """``(F_R, parte_pelicular, parte_proximidad)`` de Dowell para ``Δ = h/δ`` y ``m`` capas.
+
+    ``F_R = Δ·[(sinh 2Δ + sin 2Δ)/(cosh 2Δ − cos 2Δ)] + Δ·(2/3)(m²−1)·(sinh Δ − sin Δ)/(cosh Δ + cos Δ)``.
+    El primer sumando es el efecto pelicular de una lámina; el segundo, la proximidad entre capas.
+    """
+    from decimal import localcontext
+    if not isinstance(capas, int) or isinstance(capas, bool) or capas < 1:
+        raise EntradaInvalida("capas debe ser un entero ≥ 1")
+    if delta < _DELTA_MIN:
+        raise EntradaInvalida(f"Δ = {delta} < 1e-30: fuera del rango del cálculo (F_R = 1 a esa precisión)")
+    with localcontext() as ctx:
+        ctx.prec = _PREC_DOWELL
+        # ``decimal_sinh/cosh`` trabajan a 50+15 cifras y no respetan este contexto: para Δ ≪ 1 la
+        # resta sinhΔ − sinΔ ≈ Δ³/3 se quedaría sin cifras. sinh/cosh por exp en la precisión de aquí;
+        # sin/cos con un contexto explícito de la misma precisión.
+        tc = make_context(_PREC_DOWELL - 50)
+        sinh = lambda x: (x.exp() - (-x).exp()) / 2
+        cosh = lambda x: (x.exp() + (-x).exp()) / 2
+        sin = lambda x: decimal_sin(x, tc)
+        cos = lambda x: decimal_cos(x, tc)
+        d2 = 2 * delta
+        pel = delta * (sinh(d2) + sin(d2)) / (cosh(d2) - cos(d2))
+        prox = (delta * Decimal(2) * (capas * capas - 1) / 3
+                * (sinh(delta) - sin(delta)) / (cosh(delta) + cos(delta)))
+        total = pel + prox
+    # a la precisión de trabajo del repo (50), no a la ambiente: ``+x`` fuera del ``with`` redondearía a 28
+    r50 = make_context()
+    return r50.plus(total), r50.plus(pel), r50.plus(prox)
+
+
+def _dowell_por_difusion(delta: Decimal, capas: int) -> Decimal:
+    """Segundo camino: resuelve ``H'' = γ²H`` en cada capa y suma ``∫|H'|²``.
+
+    Capa ``p`` (de la cara de MMF nula hacia fuera): ``H(0) = p−1`` y ``H(h) = p`` en
+    unidades de ``I/b`` (la corriente de cada capa sube el campo en 1). Con
+    ``x`` en unidades de ``h``, ``γh = (1+j)Δ``. ``F_R = (1/m)·Σ_p ∫₀¹ |H'|² dx``
+    (en DC cada capa da exactamente 1).
+    """
+    from decimal import localcontext
+    with localcontext() as ctx:
+        ctx.prec = 60
+        gh = Z(delta, delta)
+        e_mas, e_menos = gh.exp(), (-gh).exp()
+        total = Decimal(0)
+        for p in range(1, capas + 1):
+            a0, a1 = Decimal(p - 1), Decimal(p)
+            A = (Z(a1) - e_menos * a0) / (e_mas - e_menos)
+            B = Z(a0) - A
+
+            def f(x, A=A, B=B):
+                g = Z(delta * x, delta * x)
+                return (gh * (A * g.exp() - B * (-g).exp())).mod2()
+
+            paneles = 40 + int(delta * 8)
+            total += _gauss5(f, Decimal(0), Decimal(1), paneles)
+        return total / capas
 
 
 def _jn(n: int, z: Z) -> Z:
@@ -135,9 +206,21 @@ def _jn(n: int, z: Z) -> Z:
 def calc_perdidas_magneticos(datos: list | None = None, f: str | None = None, b: str | None = None,
                              vol: str | None = None, a: str | None = None, idc: str | None = None,
                              rdc: str | None = None, k: str | None = None, alfa: str | None = None,
-                             beta: str | None = None):
-    """Ajusta Steinmetz con ``datos`` (o recibe ``k``, ``alfa``, ``beta``) y calcula pérdidas de núcleo y cobre."""
+                             beta: str | None = None, capas: int | None = None,
+                             espesor: str | None = None, diametro: str | None = None,
+                             porosidad: str = "1"):
+    """Ajusta Steinmetz con ``datos`` (o recibe ``k``, ``alfa``, ``beta``) y calcula pérdidas de núcleo y cobre.
+
+    Con ``capas`` (m) y ``espesor`` (lámina) o ``diametro`` (hilo redondo) añade el factor de
+    Dowell ``F_R`` del devanado de ``m`` capas (CI-PW-17), con ``Δ = (h/δ)·√η``."""
     calc = CALC["CI-CALC-perdidas-magneticos"]
+    if capas is not None:
+        if (espesor is None) == (diametro is None):
+            raise EntradaInvalida("Dowell: da el espesor de la lámina o el diámetro del hilo, uno solo")
+        if f is None:
+            raise EntradaInvalida("Dowell necesita la frecuencia f")
+    elif espesor is not None or diametro is not None:
+        raise EntradaInvalida("espesor/diámetro solo tienen sentido con el número de capas")
     tr = Traza()
     out: dict = {}
     ok, partes = True, []
@@ -221,6 +304,34 @@ def calc_perdidas_magneticos(datos: list | None = None, f: str | None = None, b:
                 if aa / delta > 3:
                     ok = ok and abs(fr - out["FR_asintotico"]) / fr < Decimal("0.05")
                     partes.append("límite a/(2δ) + 1/4 dentro del 5 %")
+            if capas is not None:
+                if isinstance(capas, bool) or not isinstance(capas, int) or capas < 1:
+                    raise EntradaInvalida("capas debe ser un entero ≥ 1")
+                eta = _num(porosidad, "porosidad")
+                if not (0 < eta <= 1):
+                    raise EntradaInvalida("la porosidad η debe cumplir 0 < η ≤ 1")
+                if espesor is not None:
+                    h = _q(espesor, "m", "espesor")
+                else:
+                    h = _q(diametro, "m", "diámetro") * decimal_sqrt(decimal_pi() / 4)
+                if h <= 0:
+                    raise EntradaInvalida("el espesor (o el diámetro) debe ser > 0")
+                delta_d = h / delta * decimal_sqrt(eta)
+                fr_d, fr_pel, fr_prox = factor_dowell(delta_d, capas)
+                out.update({"Delta": delta_d, "FR_dowell": fr_d, "FR_dowell_pelicular": fr_pel,
+                            "FR_dowell_proximidad": fr_prox, "capas": capas})
+                tr.anade("dowell", "F_R = Δ[(sinh2Δ+sin2Δ)/(cosh2Δ−cos2Δ) + (2/3)(m²−1)(sinhΔ−sinΔ)/(coshΔ+cosΔ)]",
+                         despues=f"Δ = {delta_d}, m = {capas}: F_R = {fr_d} (pelicular {fr_pel} + proximidad {fr_prox})",
+                         motivo="cada capa ve el campo de las anteriores: la proximidad crece como m² y domina "
+                                "en cuanto Δ pasa de ~1")
+                if idc is not None and rdc is not None:
+                    I, R0 = _q(idc, "A", "Irms"), _q(rdc, "ohm", "Rdc")
+                    out["Pcu_dowell"] = I * I * R0 * fr_d
+                fr_dif = _dowell_por_difusion(delta_d, capas)
+                coincide = _cerca(fr_d, fr_dif, Decimal("1e-9"))
+                ok = ok and coincide
+                partes.append("Dowell por integral de la difusión capa a capa "
+                              + ("coincide" if coincide else f"DIFIERE ({fr_dif})"))
         if not out:
             raise EntradaInvalida("no hay nada que calcular")
     det = "; ".join(partes) if ok and partes else ("fórmulas directas (sin segundo camino numérico)" if ok else "DIFIERE")
