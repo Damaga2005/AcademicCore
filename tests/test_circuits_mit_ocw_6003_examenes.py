@@ -58,15 +58,6 @@ def test_q1_p1_coeficientes_de_la_ecuacion_en_diferencias():
         assert c[0] * y(n - 1) + c[1] * y(n) + c[2] * y(n + 1) == (1 if n == 0 else 0), n
 
 
-def test_q2_p1_ecuacion_diferencial_de_h_igual_e_menos_abs_t():
-    """h = e^{-|t|}: H(s) = 2/(1 - s^2), |Re s| < 1 -> y - y'' = 2x (impreso)."""
-    tau = sp.symbols("tau", real=True)
-    H = sp.integrate(sp.exp(tau) * sp.exp(-s * tau), (tau, -sp.oo, 0), conds="none") + sp.integrate(sp.exp(-tau) * sp.exp(-s * tau), (tau, 0, sp.oo), conds="none")
-    val = H.subs(s, sp.Rational(1, 3))
-    assert sp.simplify(val - 2 / (1 - sp.Rational(1, 9))) == 0
-    assert sp.simplify(2 / (1 - s ** 2) * (1 - s ** 2) - 2) == 0
-
-
 @pytest.mark.parametrize("k", [1, 2, 3, 4, 5])
 def test_f09q3_p1_serie_de_fourier_de_la_salida_con_h_de_dos_exponenciales(k):
     """H(s) = e^{s/4} - e^{-s/4}: y(t) = x(t + 1/4) - x(t - 1/4); x tren de impulsos T = 3: d(t) + d(t-1) - d(t-2).

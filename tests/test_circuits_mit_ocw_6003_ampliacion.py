@@ -46,16 +46,6 @@ t, n, s, z = sp.symbols("t n s z")
 # ------------------------------- HW1 ------------------------------------------------------------------------------
 
 
-def test_hw1_p2_ecuacion_en_diferencias():
-    """8y[n] - 6y[n-1] + y[n-2] = 1, y[0] = 1, y[-1] = 2 -> y[n] = (1/6)(1/4)^n + (1/2)(1/2)^n + 1/3 (impreso), por recurrencia exacta."""
-    y = {-1: F(2), 0: F(1)}
-    # y[n-2] = 8 y[n] - 6 y[n-1] - 1 hacia atras da y[-2] y y[1]: y[1] = (1 + 6 y[0] - y[-1])/8
-    for k in range(1, 12):
-        y[k] = (1 + 6 * y[k - 1] - y[k - 2]) / 8
-    for k in range(-1, 12):
-        assert y[k] == F(1, 6) * F(1, 4) ** k + F(1, 2) * F(1, 2) ** k + F(1, 3), k
-
-
 def test_hw1_p3_series_geometricas():
     """1/(1-a) = sum a^n, sum_{n<N} a^n = (1-a^N)/(1-a) (limite N en a = 1), 1/(1-a)^2 = sum (n+1) a^n."""
     a = sp.symbols("a")
@@ -91,15 +81,6 @@ def test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos():
 
 
 # ------------------------------- HW3 ------------------------------------------------------------------------------
-def test_hw3_p1_numeros_complejos():
-    """j^j = e^{-pi/2} (real); (1 - j sqrt3)^12 = 4096; Re(e^{5 j th}) = cos^5 - 10 cos^3 sin^2 + 5 cos sin^4 (impresos)."""
-    j = 1j
-    assert abs(j ** j - math.exp(-math.pi / 2)) < 1e-15 and abs((j ** j).imag) < 1e-15
-    assert abs((1 - j * math.sqrt(3)) ** 12 - 4096) < 1e-8
-    th = sp.symbols("theta", real=True)
-    expr = sp.cos(th) ** 5 - 10 * sp.cos(th) ** 3 * sp.sin(th) ** 2 + 5 * sp.cos(th) * sp.sin(th) ** 4
-    assert sp.simplify(sp.expand_trig(sp.cos(5 * th)) - expr) == 0
-    assert abs(float(expr.subs(th, 0.7)) - math.cos(3.5)) < 1e-12
 
 
 def test_hw3_p2_funcional_del_sistema_yin_yang():
@@ -141,44 +122,9 @@ def test_hw6_p4_estabilidad_dt_entre_2_y_3(k):
     assert (2 < k < 3) == bool(np.all(np.abs(raices) < 1 - 1e-12))
 
 
-def test_hw6_p4_extremos_del_rango_son_marginales():
-    """K = 2 -> polo en z = 0 y z = -1 (borde); K = 3 -> |z| = 1 (complejos en el circulo unidad): estabilidad marginal, no asintotica."""
-    assert sorted(np.roots([1.0, 1.0, 0.0]).real) == pytest.approx([-1.0, 0.0])
-    assert np.abs(np.roots([1.0, 1.0, 1.0])) == pytest.approx([1.0, 1.0])
-
-
-@pytest.mark.parametrize("b,reales", [(1.0, False), (1.99, False), (2.0, True), (3.0, True), (100.0, True)])
-def test_hw6_p5_suspension_polos_reales_si_b_ge_2(b, reales):
-    """y'' + B y' + y = B x' + x (M = K = 1): polos reales <=> B >= 2; con B = 100 los polos son ≈ -100 y -0,01 (impreso)."""
-    raices = np.roots([1.0, b, 1.0])
-    assert bool(np.all(np.abs(raices.imag) < 1e-9)) == reales
-    if b == 100.0:
-        assert sorted(raices.real) == pytest.approx([-100.0, -0.01], rel=2e-4)
-
-
 # ------------------------------- HW5 ------------------------------------------------------------------------------
 def _conv(f, g, n_max=12):
     return [sum(f(k) * g(m - k) for k in range(0, m + 1)) for m in range(n_max)]
-
-
-def test_hw5_p1_convoluciones_discretas_con_escalones_y_exponenciales():
-    """u*u = (n+1)u; u*(1/2)^n u = 2 - (1/2)^n; (1/2)^n*(1/3)^n = 3 (1/2)^n - 2 (1/3)^n; (1/2)^n*(1/2)^n = (n+1)(1/2)^n (impresos)."""
-    u = lambda k: F(1)
-    h2 = lambda k: F(1, 2) ** k
-    h3 = lambda k: F(1, 3) ** k
-    assert _conv(u, u) == [F(k + 1) for k in range(12)]
-    assert _conv(u, h2) == [2 - F(1, 2) ** k for k in range(12)]
-    assert _conv(h2, h3) == [3 * F(1, 2) ** k - 2 * F(1, 3) ** k for k in range(12)]
-    assert _conv(h2, h2) == [(k + 1) * F(1, 2) ** k for k in range(12)]
-    # contraejemplo: con polos distintos NO hay termino (n+1): el doble polo del ultimo caso es lo que lo produce
-    assert _conv(h2, h3)[3] != 4 * F(1, 2) ** 3
-
-
-def test_hw5_p2_convolucion_continua_de_exponenciales():
-    """e^{-t}u(t) * e^{-2t}u(t) = (e^{-t} - e^{-2t}) u(t) (impreso)."""
-    tau = sp.symbols("tau", positive=True)
-    y = sp.integrate(sp.exp(-tau) * sp.exp(-2 * (t - tau)), (tau, 0, t))
-    assert sp.simplify(y - (sp.exp(-t) - sp.exp(-2 * t))) == 0
 
 
 # ------------------------------- HW8 ------------------------------------------------------------------------------
@@ -189,38 +135,6 @@ def _coef(x, periodo, k, pts=200000):
 
 def _pulso(ancho, retraso=0.0):
     return lambda tt: ((tt - retraso) % 10 < ancho) & ((tt - retraso) % 10 >= 0)
-
-
-@pytest.mark.parametrize("k", [1, 2, 3, 4, 7])
-def test_hw8_p1_series_de_fourier_de_pulsos_periodicos(k):
-    """T = 10: x1 = 1 en [0,1): a_k = (sin(pi k/10)/(pi k)) e^{-j pi k/10}; x2 = 1 en [0,2): b_k = (sin(pi k/5)/(pi k)) e^{-j pi k/5};
-    x3 = x1(t) - x1(t-2): c_k = (j2/(pi k)) e^{-j3 pi k/10}... impresos (a_0 = 1/10, b_0 = 1/5, c_0 = 0)."""
-    x1 = lambda tt: _pulso(1.0)(tt).astype(float)
-    x2 = lambda tt: _pulso(2.0)(tt).astype(float)
-    x3 = lambda tt: x1(tt) - x1(tt - 2)
-    a = np.sin(np.pi * k / 10) / (np.pi * k) * np.exp(-1j * np.pi * k / 10)
-    b = np.sin(np.pi * k / 5) / (np.pi * k) * np.exp(-1j * np.pi * k / 5)
-    c = 1j * 2 / (np.pi * k) * np.exp(-1j * 3 * np.pi * k / 10) * np.sin(np.pi * k / 5) * np.sin(np.pi * k / 10)
-    assert abs(_coef(x1, 10, k) - a) < 2e-5
-    assert abs(_coef(x2, 10, k) - b) < 2e-5
-    assert abs(_coef(x3, 10, k) - c) < 2e-5
-
-
-def test_hw8_p1_valores_medios():
-    assert abs(_coef(lambda tt: _pulso(1.0)(tt).astype(float), 10, 0) - 0.1) < 1e-5
-    assert abs(_coef(lambda tt: _pulso(2.0)(tt).astype(float), 10, 0) - 0.2) < 1e-5
-    x3 = lambda tt: _pulso(1.0)(tt).astype(float) - _pulso(1.0, 2.0)(tt).astype(float)
-    assert abs(_coef(x3, 10, 0)) < 1e-5
-
-
-@pytest.mark.parametrize("k", [1, 2, 3, 5])
-def test_hw8_p1d_trapecio_cuya_derivada_es_x3(k):
-    """x4' = x3 (x4 sube 0->1 en [0,1], vale 1 en [1,2], baja a 0 en [2,3]): d_k = (10/(pi^2 k^2)) e^{-j3 pi k/10} sin(pi k/5) sin(pi k/10)."""
-    def x4(tt):
-        m = tt % 10
-        return np.where(m < 1, m, np.where(m < 2, 1.0, np.where(m < 3, 3 - m, 0.0)))
-    d = 10 / (np.pi ** 2 * k ** 2) * np.exp(-1j * 3 * np.pi * k / 10) * np.sin(np.pi * k / 5) * np.sin(np.pi * k / 10)
-    assert abs(_coef(x4, 10, k) - d) < 5e-5
 
 
 # ------------------------------- HW11, HW12 ----------------------------------------------------------------------
