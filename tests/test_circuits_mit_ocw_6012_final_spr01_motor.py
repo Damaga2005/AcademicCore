@@ -27,11 +27,11 @@ CATALOGO = {
 }
 
 
-def _red(rs=True, etapa2=True, colector_a_masa=False):
+def _red(rs=True, etapa2=True, colector_a_masa=False, rs_ohm="2.5 kohm"):
     c = Circuit("p3")
     c.add(Component("I1", "I", q("1 A"), {"+": "0", "-": "e1"}))
     if rs:
-        c.add(Component("R1", "R", q("2.5 kohm"), {"1": "e1", "2": "0"}))
+        c.add(Component("R1", "R", q(rs_ohm), {"1": "e1", "2": "0"}))
     c.add(Component("R2", "R", q("2.5 kohm"), {"1": "e1", "2": "0"}))           # rpi de Q1 (base a masa)
     c.add(Component("R3", "R", q("50 kohm"), {"1": "c1", "2": "e1"}))            # ro de Q1
     c.add(Component("G1", "G", q("40 mS"), {"+": "e1", "-": "c1"}, {"cp": "0", "cn": "e1"}))   # gm vbe1, vbe1 = -v(e1)
@@ -61,6 +61,13 @@ def test_p3_ganancia_de_corriente_cargada():
     sol = solve_ac(_red(), "1 kHz")
     assert sol.status.name == "SOLVED", sol.diagnostics
     assert abs(_v(sol, "c2")) / 2500.0 == pytest.approx(100.0, rel=0.02)      # oficial: Ai = 100
+
+
+def test_p3_contraejemplo_con_rs_pequena_la_aproximacion_impresa_falla():
+    """No es dato oficial (contraejemplo propio): con Rs = 25 ohm (no >> Rin1) el motor reparte la corriente y |Ai| cae por debajo de 70."""
+    sol = solve_ac(_red(rs_ohm="25 ohm"), "1 kHz")
+    assert sol.status.name == "SOLVED", sol.diagnostics
+    assert abs(_v(sol, "c2")) / 2500.0 < 70.0
 
 
 def test_catalogo_cuenta_honestamente():

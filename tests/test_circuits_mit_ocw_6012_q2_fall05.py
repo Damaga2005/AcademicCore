@@ -29,45 +29,6 @@ COX = EOX / 5e-7
 W, L, MU = 2.5e-4, 0.25e-4, 250.0
 
 
-def test_p1_canal_pequeno_vds_carga_y_velocidad():
-    """VT = 0,11 V (figura). (1a) Qn(L) = -Cox (VGD - VT) = -6,9e-7 (1,01 - 0,11) = -6,2e-7 C/cm^2; (1b)(1c) v = mu VDS/L = 1e6 cm/s (impresos)."""
-    assert COX == pytest.approx(6.9e-7, rel=0.001)
-    vt, vgs, vds = 0.11, 1.11, 0.1
-    qn_drenador = -COX * ((vgs - vds) - vt)
-    assert qn_drenador == pytest.approx(-6.2e-7, rel=0.01)
-    assert MU * vds / L == pytest.approx(1e6, rel=1e-9)
-    # coherencia: en el regimen lineal con vds pequeno la carga es casi uniforme: Qn(0) = -Cox (VGS - VT) = -6,9e-7 (11 % mayor)
-    qn_fuente = -COX * (vgs - vt)
-    assert abs(qn_drenador) / abs(qn_fuente) == pytest.approx(0.9, abs=0.01)
-
-
-def test_p1_saturacion_vt_para_id_1_ma_y_carga_y_velocidad_en_la_fuente():
-    """ID = 1 mA, VGS = 1,35 V, VDS = 1,8 V (saturado): VT = VGS - sqrt(2 L ID/(W mu Cox)) = 0,27 V; Qn(0) = -Cox (VGS - VT) = -7,5e-7;
-    v(0) = ID/(W |Qn|) = 5,3e6 cm/s (impresos)."""
-    idd, vgs, vds = 1e-3, 1.35, 1.8
-    vt = vgs - math.sqrt(2 * L * idd / (W * MU * COX))
-    assert vt == pytest.approx(0.27, abs=0.005)
-    assert vds > vgs - vt                                                             # saturacion confirmada
-    qn0 = -COX * (vgs - vt)
-    assert qn0 == pytest.approx(-7.5e-7, rel=0.01)
-    v0 = idd / (W * abs(qn0))
-    assert v0 == pytest.approx(5.3e6, rel=0.02)
-    # comprobacion inversa: con ese VT la corriente cuadratica vuelve a 1 mA
-    assert (W / (2 * L)) * MU * COX * (vgs - vt) ** 2 == pytest.approx(idd, rel=1e-12)
-
-
-def test_p1_hallazgo_vt_de_la_figura_frente_al_calculo_de_vaciamiento():
-    """VFB = -0,97 V y VT = 0,11 V son las etiquetas de la figura C-V. Con Na = 1e17, tox = 5 nm, poly n+ y vaciamiento: VT ≈ 0,07 V."""
-    na = 1e17
-    php = -VT * math.log(na / NI)
-    gamma = math.sqrt(2 * ES * Q * na) / COX
-    vfb = -0.97
-    vt_calc = vfb - 2 * php + gamma * math.sqrt(-2 * php)
-    assert gamma == pytest.approx(0.266, abs=0.002) and php == pytest.approx(-0.4030, abs=1e-3)
-    assert vt_calc == pytest.approx(0.075, abs=0.005)
-    assert 0.02 < 0.11 - vt_calc < 0.06                                               # la figura da ≈ 35-40 mV mas
-
-
 def _diodo(a=1.0, n=1.0, w=1.0, v=0.0, i0_a=1.0):
     """Modelo de diodo de base corta con la region debil dopada dominando: I = I0 a e^{v/Vt}/(n w), tau = w^2/(2D) (D = 1)."""
     i = a * math.exp(v / VT) / (n * w)

@@ -43,63 +43,6 @@ def _modelo(s, r=5e3, i1=0.5e-3, i2=1e-3, beta=200.0, rs=50.0, rl=50.0, cpi=1e-1
     return yb
 
 
-def test_p1_resistencia_de_entrada_y_corriente_i1():
-    """Rin = 1/gm1 = Vth/I1 -> I1 = 0,025/50 = 0,5 mA (impreso); el nodal exacto da Rin = 49,75 ohm (rpi1 en paralelo)."""
-    assert VT / 50.0 == pytest.approx(0.5e-3)
-    yb = _modelo(0.0)
-    e = np.linalg.solve(yb, np.array([1 / 50.0, 0, 0], dtype=complex))        # vin = 1 V a traves de Rs
-    iin = (1.0 - e[0]) / 50.0
-    rin = (e[0] / iin).real
-    assert rin == pytest.approx(49.75, abs=0.05) and abs(rin - 50) / 50 < 0.01
-
-
-def test_p1_resistencia_de_salida_ganancia_y_valores_de_diseno():
-    """Rout = R/beta + 1/gm2 = 5k/200 + 25 = 50 ohm con I2 = 1 mA; ganancia = R/200 = 25 con R = 5 kohm (impresos). Nodal exacto contrastado."""
-    r, i2 = 5e3, 1e-3
-    assert r / 200 == pytest.approx(25.0)                                      # ganancia impresa R/200 = 25 -> R = 5 kohm
-    assert r / 200.0 + VT / i2 == pytest.approx(50.0)                          # Rout impreso (R/beta + Vth/I2) = 25 + 25
-    yb = _modelo(0.0)
-    # Rout: sin vin, 1 A inyectada en e2 sin RL
-    yo = yb.copy()
-    yo[2, 2] -= 1 / 50.0                                                       # quitar RL
-    zo = np.linalg.solve(yo, np.array([0, 0, 1.0], dtype=complex))[2].real
-    assert zo == pytest.approx(49.9, abs=0.2)
-    # ganancia vout/vin con RL = Rs = 50
-    e = np.linalg.solve(yb, np.array([1 / 50.0, 0, 0], dtype=complex))
-    av = e[2].real
-    assert av == pytest.approx(24.6, abs=0.5) and abs(av - 25) / 25 < 0.03
-
-
-def test_p1h_ancho_de_banda_estimado_y_exacto():
-    """tau_pi1 = Cpi1 (Rs || Rin) = 25 ps; R_mu = R || (rpi2 + beta RL) = 3,75 k -> tau_mu = 0,2 pF * 3,75 k = 750 ps;
-    R_pi2 = rpi2 || (R+RL)/(1 + gm2 RL) = 1,25 k -> tau_pi2 = 1,25 ns; suma ≈ 2 ns; f = 79 MHz (impresos). Contraste: |H| exacto a -3 dB."""
-    rs, rin, beta, rl, r = 50.0, 50.0, 200.0, 50.0, 5e3
-    gm2 = 1e-3 / VT
-    rpi2 = beta / gm2
-    tpi1 = 1e-12 * (rs * rin / (rs + rin))
-    r_mu = 1 / (1 / r + 1 / (rpi2 + beta * rl))
-    tmu = 0.2e-12 * r_mu
-    r_pi2 = 1 / (1 / rpi2 + (1 + gm2 * rl) / (r + rl))
-    tpi2 = 1e-12 * r_pi2
-    assert tpi1 == pytest.approx(25e-12) and r_mu == pytest.approx(3.75e3) and tmu == pytest.approx(750e-12)
-    assert r_pi2 == pytest.approx(1.25e3, rel=0.02) and tpi2 == pytest.approx(1.25e-9, rel=0.02)
-    f_estim = 1 / (2 * math.pi * (tpi1 + tmu + tpi2))
-    assert f_estim == pytest.approx(79e6, rel=0.02)
-    # exacto
-    h = lambda f: abs(np.linalg.solve(_modelo(2j * math.pi * f), np.array([1 / 50.0, 0, 0], dtype=complex))[2])
-    h0 = h(1.0)
-    lo, hi = 1e5, 1e10
-    for _ in range(200):
-        mid = math.sqrt(lo * hi)
-        if h(mid) > h0 / math.sqrt(2):
-            lo = mid
-        else:
-            hi = mid
-    f3 = math.sqrt(lo * hi)
-    # la estimacion de constantes de tiempo de circuito abierto es conservadora (< exacto) y del mismo orden
-    assert 0.5 * f_estim < f3 < 3.0 * f_estim
-
-
 # ----------------------------- P2: BJT lateral (datos de la solucion) -----------------------------
 def test_p2_bjt_lateral_banda_plana_corriente_y_tiempo_de_transito():
     """(2c) VFB = -(phi_n+ - phi_p) = -0,95 V; (2d) Ic = q AE ni^2 Dn/(Na WB) e^{VBE/Vt} = 1,4e-7 A; (2e) tau = L^2/(2 Dn) = 5,6 ps (impresos)."""

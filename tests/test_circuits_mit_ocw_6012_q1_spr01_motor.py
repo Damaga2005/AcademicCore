@@ -30,6 +30,7 @@ CATALOGO = {
     "P4": ("phi(0)=-0,35, n(0)=8,3e3, p(0)=1,2e16, xi=0,088 um, Qp=-1,3e-7", "motor: calc_pn_potenciales"),
     "P5": ("VT=0,55, VGB=2,0, Eox=5,8e5, Es=4,2e5, C=2,9e-7", "motor: calc_mos_estructura/calc_mos_punto"),
     "P6": ("Qn=3,1e-7, ID=55 uA, v(0)=1,8e5 cm/s", "motor: calc_mos_lineal"),
+    "P5(a) con kT/q = 0,025 V (literal del enunciado)": ("VT = 0,55 V", "DISCREPANCIA: calc_mos_estructura da 0,513 V con vt = 0,025 V; el impreso usa la regla de 60 mV/decada (~0,026 V)"),
 }
 
 # resultado oficial (cm^-3) por apartado: (nd, na) en cm^-3, esperado (n, p)
@@ -110,8 +111,16 @@ def test_p6_mosfet_lineal_lo_calcula_el_motor():
     assert _f(r, "v0") * 100 == pytest.approx(1.8e5, rel=0.03)                 # m/s -> cm/s
 
 
+@pytest.mark.xfail(strict=True, reason="DISCREPANCIA: con kT/q = 0,025 V (enunciado) el motor da VT = 0,513 V; el impreso 0,55 V usa 60 mV por decada")
+def test_p5a_umbral_con_el_kt_q_literal_del_enunciado():
+    m = F.calc_mos_estructura("6e23", "5e-9", phi_g="0.55 V", vt="0.025 V", ni="1e16", eps_s=_ES, eps_ox=_EOX)
+    assert m.sello.veredicto == "verificado"
+    assert _f(m, "Vt") == pytest.approx(0.55, abs=0.01)
+
+
 def test_catalogo_cuenta_honestamente():
     resueltos = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     no_sop = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert len(resueltos) == 9 and not no_sop
-    assert len(CATALOGO) == len(resueltos) + len(no_sop)
+    disc = [k for k, v in CATALOGO.items() if v[1].startswith("DISCREPANCIA")]
+    assert (len(resueltos), len(disc), len(no_sop)) == (9, 1, 0)
+    assert len(CATALOGO) == len(resueltos) + len(no_sop) + len(disc)
