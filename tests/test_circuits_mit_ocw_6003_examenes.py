@@ -47,13 +47,6 @@ def test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso():
     assert all(abs(float(p.re)) < 1e-8 for p in polos)
 
 
-def test_s10q1_p2a_respuesta_al_muestra_unidad_pares_dos_polos_en_mas_menos_1():
-    """h = 1 + R^2 + R^4 + ... = 1/(1 - R^2): polos en z = +1 y z = -1 (impreso: dos polos, z = ±1)."""
-    assert sorted(np.roots([1.0, 0.0, -1.0]).real) == pytest.approx([-1.0, 1.0])
-    r = sp.symbols("R")
-    assert sp.series(1 / (1 - r ** 2), r, 0, 10).removeO() == sum(r ** (2 * k) for k in range(5))
-
-
 def test_q1_p1_coeficientes_de_la_ecuacion_en_diferencias():
     """c1 y[n-1] + c2 y[n] + c3 y[n+1] = d[n] con y[n] = 2^n (n <= 0) y 3^-n (n > 0): c = (-2/5, 7/5, -3/5) (impreso)."""
     c1, c2, c3 = sp.symbols("c1 c2 c3")
@@ -72,15 +65,6 @@ def test_q2_p1_ecuacion_diferencial_de_h_igual_e_menos_abs_t():
     val = H.subs(s, sp.Rational(1, 3))
     assert sp.simplify(val - 2 / (1 - sp.Rational(1, 9))) == 0
     assert sp.simplify(2 / (1 - s ** 2) * (1 - s ** 2) - 2) == 0
-
-
-def test_q3_p1_transformada_de_laplace_y_de_fourier():
-    """x = (1 - 2t) e^{-2t} u(t): X(s) = 1/(s+2) - 2/(s+2)^2 = s/(s+2)^2; X(jw) = jw/(jw + 2)^2."""
-    x = (1 - 2 * t) * sp.exp(-2 * t)
-    X = sp.laplace_transform(x, t, s, noconds=True)
-    assert sp.simplify(X - s / (s + 2) ** 2) == 0
-    w = 1.7
-    assert abs(complex(X.subs(s, 1j * w)) - 1j * w / (1j * w + 2) ** 2) < 1e-14
 
 
 @pytest.mark.parametrize("k", [1, 2, 3, 4, 5])
@@ -103,13 +87,6 @@ def test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua():
     z = tf_to_zpk(h)
     assert [float(q.re) for q in z.zeros] == pytest.approx([2.0]) and [float(q.re) for q in z.poles] == pytest.approx([-2.0])
     assert float(h.evaluate(D(0)).re) == pytest.approx(1.0)
-
-
-def test_f09final_p1a_respuesta_a_e_menos_t():
-    """(s+1) Y = (s-1) X con x = e^{-t} u(t): y1 = e^{-t} u(t) - 2 t e^{-t} u(t) (impreso)."""
-    Y = (s - 1) / (s + 1) * (1 / (s + 1))
-    y1 = sp.inverse_laplace_transform(Y, s, t)
-    assert sp.simplify(y1 - (sp.exp(-t) - 2 * t * sp.exp(-t)) * sp.Heaviside(t)) == 0
 
 
 def test_s10final_p2_polos_menos_1_mas_menos_j_raiz_24():

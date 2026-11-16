@@ -73,6 +73,7 @@ CATALOGO = {
     "F09q2 resto": ("figuras, existencia de Laplace, Z con partes par/impar", "NO SOPORTADO"),
     "F09q3 Q2": ("H = (2-s)/(2+s)", "motor: make_tf + tf_to_zpk"),
     "F09q3 Q1, Q3-Q5": ("retardo continuo, figuras", "NO SOPORTADO"),
+    "F09 final P1(a)": ("y1 = e^-t - 2 t e^-t para (s+1)Y = (s-1)X, x = e^-t u(t)", "motor: make_tf + impulse_response"),
     "S10q1 Q1": ("y''' + 4y' = x; y = (1-cos 2t)/4", "motor: make_tf + impulse_response (H impresa)"),
     "S10q1 Q2": ("polos +-sqrt(2)/2", "motor: TransferFunctionZ"),
     "S10q1 Q3-Q4": ("Laplace directa, figuras", "NO SOPORTADO"),
@@ -414,6 +415,13 @@ def test_q3_fall11_transformada_de_1_menos_2t():
         assert float(v) == pytest.approx((1 - 2 * float(t)) * math.exp(-2 * float(t)), abs=1e-9)        # x(t) = (1-2t) e^{-2t}
 
 
+def test_f09_final_p1a_respuesta_a_e_menos_t():
+    ts = (D(0), D("0.5"), D(1), D(2))
+    r = impulse_response(make_tf([F(1), F(-1)], [F(1), F(2), F(1)]), ts)                                 # (s-1)/(s+1) * 1/(s+1)
+    for t, v in zip(ts, r.values):
+        assert float(v) == pytest.approx((1 - 2 * float(t)) * math.exp(-float(t)), abs=1e-9)           # oficial: y1 = e^-t - 2 t e^-t
+
+
 def test_f09q1_q1_y119_y_residuos():
     for al, be in [(3.0, 4.0), (1.0, -2.0), (0.7, 5.5)]:
         y = TransferFunctionZ([al, be], [1, 0, 1]).filter([1.0] * 120)                                   # y[n] = al x[n] + be x[n-1] - y[n-2], x = u[n]
@@ -490,4 +498,4 @@ def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
     assert len(ok) + len(ns) == len(CATALOGO)
-    assert (len(ok), len(ns)) == (32, 19)
+    assert (len(ok), len(ns)) == (33, 19)

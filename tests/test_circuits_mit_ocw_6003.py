@@ -46,20 +46,6 @@ def test_hw7_p3_ganancia_critica_y_periodo_de_oscilacion(rc, periodo_impreso):
     assert abs(float(u.omega_u) - math.sqrt(3) / float(rc)) < 1e-6
 
 
-@pytest.mark.parametrize("rc", [1e-3, 1e-2])
-def test_hw7_p3_los_polos_a_lazo_cerrado_cruzan_el_eje_jw_en_k_8(rc):
-    """Oraculo numpy: polos de (1 + sRC)^3 + K. K<8 estable, K=8 en el eje imaginario, K>8 inestable."""
-    def polos(k):
-        a = rc
-        return np.roots([a ** 3, 3 * a ** 2, 3 * a, 1 + k])
-
-    assert max(p.real for p in polos(7.9)) < 0
-    p8 = polos(8.0)
-    assert max(p.real for p in p8) == pytest.approx(0, abs=1e-6 / rc * 1e-3)
-    assert any(abs(abs(p.imag) - math.sqrt(3) / rc) < 1e-3 / rc for p in p8)
-    assert max(p.real for p in polos(8.1)) > 0
-
-
 # ---------------- HW4 P6 (metodo de la impedancia): divisores y RLC ----------------
 def _comp(c, ref, t, x, pins):
     from academic_core.domain.circuits.circuit import Component

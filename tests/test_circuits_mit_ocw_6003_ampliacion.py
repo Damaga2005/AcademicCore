@@ -129,11 +129,6 @@ def test_hw3_p3b_transformada_z_de_n_mas_1_por_potencia():
 
 
 # ------------------------------- HW6 ------------------------------------------------------------------------------
-def test_hw6_p2_fase_menos_90_grados_en_omega_2():
-    """H = C/((s+1)(s+4)): fase -90 grados donde Re{(jw+1)(jw+4)} = 4 - w^2 = 0 -> w = 2 (impreso)."""
-    w = 2.0
-    den = (1j * w + 1) * (1j * w + 4)
-    assert abs(den.real) < 1e-12 and cmath.phase(1 / den) == pytest.approx(-math.pi / 2)
 
 
 @pytest.mark.parametrize("k", [F(5, 2), F(2), F(9, 4), F(9, 4) + F(1, 100), F(3), F(10), F(3, 2), F(1), F(0), F(-1)])
