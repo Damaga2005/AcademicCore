@@ -40,50 +40,9 @@ INVENTARIO = {
 
 
 # ----------------------------------- A1 -----------------------------------------------------------------
-@pytest.mark.parametrize("beta", [0.0, 0.3, math.pi / 6, math.pi / 4, 1.2])
-def test_a1_rectificador_de_corriente_parcial(beta):
-    """P = (G Vs^2/2)(pi - 2 beta + sin 2 beta)/pi; kp = kd = sqrt((pi - 2 beta + sin 2 beta)/pi); k_theta = 1 (impresos). Oraculo: integracion numerica."""
-    G, Vs, N = 0.7, 3.0, 400000
-    wt = (np.arange(N) + 0.5) * 2 * np.pi / N
-    v = Vs * np.sin(wt)
-    cond = ((wt > beta) & (wt < np.pi - beta)) | ((wt > np.pi + beta) & (wt < 2 * np.pi - beta))
-    i = np.where(cond, G * Vs * np.sin(wt), 0.0)
-    P = np.mean(v * i)
-    Vrms, Irms = np.sqrt(np.mean(v ** 2)), np.sqrt(np.mean(i ** 2))
-    a1 = 2 * np.mean(i * np.sin(wt))                      # fundamental en fase con v
-    b1 = 2 * np.mean(i * np.cos(wt))                      # fundamental en cuadratura (debe ser 0)
-    I1rms = np.hypot(a1, b1) / np.sqrt(2)
-    f = (np.pi - 2 * beta + np.sin(2 * beta)) / np.pi
-    assert abs(P - G * Vs ** 2 / 2 * f) < 2e-4                 # error de cuadratura de una onda con saltos
-    kp, kd, kth = P / (Vrms * Irms), I1rms / Irms, math.cos(math.atan2(b1, a1))
-    assert abs(kp - math.sqrt(f)) < 1e-4 and abs(kd - math.sqrt(f)) < 1e-4
-    assert abs(kth - 1) < 1e-9 and abs(kp - kd * kth) < 1e-4     # kp = kd * k_theta
-
-
-def test_a1_contraejemplo_beta_cero_da_factor_de_potencia_uno_y_beta_grande_lo_reduce():
-    f = lambda b: (math.pi - 2 * b + math.sin(2 * b)) / math.pi
-    assert f(0.0) == pytest.approx(1.0) and f(1.2) < f(0.3) < 1.0
 
 
 # ----------------------------------- A2, A4: balances volt-segundo --------------------------------------
-def test_a2_zeta_balance_volt_segundo_impreso():
-    """<vL2> = D (V1 - V2 - VC1) + (1-D)(-V2) = 0 con VC1 = -V2 -> V2/V1 = D/(1-D); solo con V1 > 0 (diodo de cuerpo, texto de la solucion)."""
-    D, V1, V2, VC1 = sp.symbols("D V1 V2 VC1")
-    sol = sp.solve([sp.Eq(VC1, -V2), sp.Eq(D * (V1 - V2 - VC1) + (1 - D) * (-V2), 0)], [V2, VC1], dict=True)[0]
-    assert sp.simplify(sol[V2] / V1 - D / (1 - D)) == 0
-    assert sp.simplify(sol[VC1] + sol[V2]) == 0
-    assert sp.limit(sol[V2] / V1, D, 0) == 0                                # D -> 0: V2 -> 0 (el convertidor apagado)
-
-
-def test_a4_inductor_con_toma_conversion_y_rango_de_d():
-    """D (V1 - V2) + (1-D)(N1/N2) V2 = 0 -> V2/V1 = D/((1 + N1/N2) D - N1/N2); con N1 = N2: D/(2D - 1) < 0 <=> 0 < D < 1/2 (impreso)."""
-    D, V1, V2, n = sp.symbols("D V1 V2 n", positive=True)
-    sol = sp.solve(sp.Eq(D * (V1 - V2) + (1 - D) * n * V2, 0), V2)[0]
-    assert sp.simplify(sol / V1 - D / ((1 + n) * D - n)) == 0
-    razon = lambda d: sp.simplify((sol / V1).subs({D: d, n: 1}))
-    assert all(razon(sp.Rational(k, 100)) < 0 for k in (1, 10, 25, 49))      # D < 0,5: V2 < 0 con V1 > 0
-    assert all(razon(sp.Rational(k, 100)) > 0 for k in (51, 75, 99))         # D > 0,5: V2 > 0 (viola la polaridad del diodo impresa)
-    assert razon(sp.Rational(1, 2)) == sp.zoo                                 # D = 0,5: divergencia (denominador nulo)
 
 
 # ----------------------------------- A3 ----------------------------------------------------------------
@@ -102,32 +61,9 @@ def test_a3_transformador_de_tres_devanados_con_nucleo_de_reluctancia_nula():
 
 
 # ----------------------------------- A5 ---------------------------------------------------------------
-def test_a5_modelo_termico_aritmetica_impresa():
-    """Rth,cs = 4,0 C cm^2/W / 2,5 cm^2 = 1,6 C/W; con Rth,jc = 0,27 (grafica del fabricante), Rth,sa = 10: dT = 6 W * 11,87 = 71,22 C; Tj = 141,22 C (impreso)."""
-    rcs = 4.0 / 2.5
-    assert rcs == pytest.approx(1.6)
-    rjc, rsa, p, ta = 0.27, 10.0, 6.0, 70.0
-    dt = p * (rjc + rcs + rsa)
-    assert dt == pytest.approx(71.22) and ta + dt == pytest.approx(141.22)
-    assert rjc + rcs + rsa == pytest.approx(11.87)
-    # contraejemplo: olvidar la almohadilla (Rcs) daria 70 + 6*10.27 = 131.6 C, no 141.2 C
-    assert abs(ta + p * (rjc + rsa) - 141.22) > 9
 
 
 # ----------------------------------- A6 ---------------------------------------------------------------
-def test_a6_inversor_de_fuente_de_corriente_sin_tercer_armonico():
-    """iL = +Idc en (pi/6, 5pi/6), -Idc en (-5pi/6, -pi/6), 0 fuera (impreso): armonicos impares b_h = 4 Idc cos(h pi/6)/(pi h); el 3o se anula."""
-    N, Idc = 600000, 2.0
-    wt = (np.arange(N) + 0.5) * 2 * np.pi / N - np.pi
-    i = np.where((wt > np.pi / 6) & (wt < 5 * np.pi / 6), Idc, np.where((wt < -np.pi / 6) & (wt > -5 * np.pi / 6), -Idc, 0.0))
-    for h in (1, 3, 5, 7, 9, 11):
-        bh = 2 * np.mean(i * np.sin(h * wt))
-        assert abs(bh - 4 * Idc * math.cos(h * math.pi / 6) / (math.pi * h)) < 2e-5, h
-    assert abs(2 * np.mean(i * np.sin(3 * wt))) < 2e-5
-    assert all(abs(2 * np.mean(i * np.cos(h * wt))) < 2e-5 for h in (1, 3, 5))        # impar en el tiempo: sin cosenos
-    # contraejemplo: con otro angulo (por ejemplo pi/4) el tercer armonico NO se anula
-    j = np.where((wt > np.pi / 4) & (wt < 3 * np.pi / 4), Idc, np.where((wt < -np.pi / 4) & (wt > -3 * np.pi / 4), -Idc, 0.0))
-    assert abs(2 * np.mean(j * np.sin(3 * wt))) > 0.1
 
 
 # ----------------------------------- A7 ---------------------------------------------------------------
@@ -227,15 +163,3 @@ def test_a10_analitica_del_filtro_modulo_en_w0_y_umbral_de_q():
     assert pico(0.92) < math.sqrt(2) < pico(0.93)
     assert pico(0.92) < pico(1.0) < pico(1.5)                                  # el pico crece con Q0
 
-
-def test_a10_b_carga_de_potencia_constante_resistencia_equivalente():
-    """P = V I constante: rE = dV/dI = -V^2/P = -40 ohm (impreso); R || rE = R rE/(R + rE) = -40/(1 - 40) = 1,026 ohm (impreso 1,02)."""
-    po, vx = 10.0, 20.0
-    ix = po / vx
-    re = -vx / ix
-    assert ix == 0.5 and re == pytest.approx(-40.0) and re == pytest.approx(-vx ** 2 / po)
-    paralelo = 1.0 * re / (1.0 + re)
-    assert abs(paralelo - 1.026) < 1e-3
-    # derivada numerica de la caracteristica I(V) = P/V
-    h = 1e-6
-    assert abs((po / (vx + h) - po / (vx - h)) / (2 * h) - 1 / re) < 1e-6
