@@ -34,7 +34,7 @@ import numpy as np
 
 from .contrato import EntradaInvalida
 
-__all__ = ["ciclo_limite_desfase", "ciclo_limite_wien"]
+__all__ = ["ciclo_exacto_cuadratura", "ciclo_limite_desfase", "ciclo_limite_wien", "error_balance_cuadratura"]
 
 
 def _f(x, que):
@@ -353,3 +353,86 @@ def ciclo_limite_desfase(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat=None
     out["convencion"] = ("ciclo límite exacto del modelo (sin balance armónico) en doble precisión; "
                          "A_fund y THD son los de v_o; op-amp de polo dominante con SR y Vsat")
     return out
+
+
+# --- cuadratura con limitador: ciclo límite exacto y tamaño del error del balance armónico ---------
+
+def _i_limitador(v, rd, is_, nvt):
+    """Corriente de dos diodos en antiparalelo con ``Rd`` en serie (doble precisión)."""
+    if v == 0:
+        return 0.0
+    if rd == 0:
+        return 2 * is_ * math.sinh(v / nvt)
+    s, a = (1.0 if v > 0 else -1.0), abs(v)
+    lo, hi = 0.0, a / rd
+    i = min(hi, 2 * is_ * math.expm1(a / nvt))
+    for _ in range(200):
+        f = i * rd + nvt * math.asinh(i / (2 * is_)) - a
+        if f > 0:
+            hi = i
+        else:
+            lo = i
+        d = rd + nvt / math.sqrt(i * i + 4 * is_ * is_)
+        nuevo = i - f / d
+        if not (lo < nuevo < hi):
+            nuevo = (lo + hi) / 2
+        if abs(nuevo - i) <= 1e-15 * max(i, is_):
+            return s * nuevo
+        i = nuevo
+    return s * i
+
+
+def ciclo_exacto_cuadratura(r, c, rn, *, rd="0", is_="1e-14", n="1", vt="0.025852", tol="1e-7") -> dict:
+    """Ciclo límite **exacto** del modelo de ``cuadratura_amplitud`` (mismas ecuaciones, sin balance
+    armónico): ``τ·x₁' = x₂ + (R/Rn)·x₁``, ``τ·x₂' = −x₁ − R·i_L(x₂)``. Disparo sobre ``x₂ = 0``
+    ascendente; error estimado con ``h/2`` (falla cerrado si supera ``tol``)."""
+    R, C, RN, RD = _f(r, "R"), _f(c, "C"), _f(rn, "Rn"), _f(rd, "Rd")
+    IS, NVT, TOL = _f(is_, "Is"), _f(n, "n") * _f(vt, "VT"), _f(tol, "tol")
+    if min(R, C, RN, IS, NVT, TOL) <= 0 or RD < 0:
+        raise EntradaInvalida("R, C, Rn, Is, n, VT y tol positivos; Rd ≥ 0")
+    if R >= RN or (RD > 0 and RD >= RN) or 1 / (RD + NVT / (2 * IS)) >= 1 / RN:
+        raise EntradaInvalida("fuera del dominio de oscilación (R < Rn, Rd < Rn y G(0) < 1/Rn)")
+    tau, a1 = R * C, R / RN
+
+    def f(y, _modo):
+        x1, x2 = y
+        return [(x2 + a1 * x1) / tau, (-x1 - R * _i_limitador(x2, RD, IS, NVT)) / tau]
+
+    mod = _Modelo(f, lambda y: y[1], lambda y: 0.0, None)
+    T0 = 2 * math.pi * tau / math.sqrt(1 - a1 * a1)
+
+    def calc(h):
+        # arranque en la amplitud a la que el limitador iguala 1/Rn con su pendiente media
+        y, T, ts, vs, res, floq = _ciclo(mod, [-0.5, 0.0], 1, [0], T0, h, lambda y: y[1])
+        arm = _fourier(ts, vs, T)
+        return {"T": T, "f": 1 / T, "A_fund": arm[0], "Vout_pico": max(abs(v) for v in vs),
+                "THD": math.sqrt(sum(a * a for a in arm[1:])) / arm[0], "armonicos": arm,
+                "residuo": res, "floquet_max": float(np.max(floq)), "estado_seccion": list(y)}
+
+    out = _resultado(calc, T0, 0.0, TOL)
+    out["convencion"] = "ciclo límite exacto de x₂ (doble precisión); A_fund es el fundamental de x₂"
+    return out
+
+
+def error_balance_cuadratura(r, c, rn, *, rd="0", is_="1e-14", n="1", vt="0.025852", tol="1e-7") -> dict:
+    """Tamaño **calculado** del error del balance de primer armónico de la cuadratura: compara
+    ``amplitud_cuadratura_limitador`` con el ciclo límite exacto del mismo modelo. El error que se
+    informa es una diferencia medida (con el error numérico del ciclo exacto, ``≤ tol``, al lado),
+    no una cota analítica válida para otros parámetros."""
+    from .cuadratura_amplitud import amplitud_cuadratura_limitador
+
+    hb = amplitud_cuadratura_limitador(r, c, rn, rd=rd, is_=is_, n=n, vt=vt)
+    ex = ciclo_exacto_cuadratura(r, c, rn, rd=rd, is_=is_, n=n, vt=vt, tol=tol)
+    eA = float(hb["A"]) / ex["A_fund"] - 1
+    ef = float(hb["f0"]) / ex["f"] - 1
+    return {
+        "A_balance": float(hb["A"]), "A_exacta_fundamental": ex["A_fund"], "error_relativo_A": eA,
+        "f_balance": float(hb["f0"]), "f_exacta": ex["f"], "error_relativo_f": ef,
+        "THD_x2_exacta": ex["THD"], "error_numerico_A": ex["error_estimado_A"],
+        "error_numerico_f": ex["error_estimado_T"],
+        "verificacion": ex["verificacion"] + (
+            ("el error del balance supera el numérico (es medible)",
+             abs(eA) > 10 * ex["error_estimado_A"] and abs(ef) > 10 * ex["error_estimado_T"],
+             f"|ΔA| = {abs(eA):.2e} frente a {ex['error_estimado_A']:.1e}; "
+             f"|Δf| = {abs(ef):.2e} frente a {ex['error_estimado_T']:.1e}"),),
+    }

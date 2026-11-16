@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: MIT
+"""CI-AN-36/37: macromodelo de op-amp (polo secundario, Rin, Rcm, Ro, recuperación) — ``ciclo_limite_real``.
+
+Oráculos independientes:
+
+* **Ruta anterior** (``ciclo_limite_opamp``, ``v_d`` como estado y realimentación explícita): sin
+  los efectos nuevos, la ruta generalizada (``v_d`` algebraica, resuelta por Newton) debe coincidir
+  a 1e-8 relativo.
+* **Transitorio scipy con nudos resueltos por ``fsolve``** desde las KCL de los tres nudos (salida,
+  v₋ y el nudo interior entre Rf1 y Rf2∥D), sin las reducciones del módulo. La saturación y la
+  recuperación se integran por **segmentos con eventos** de ``solve_ivp`` (Radau, rtol 1e-10):
+  lineal → saturado (|x| = Vsat) → recuperando (duración t_rec) → lineal. Se arranca un 5 % fuera
+  de la sección del motor y se integra hasta el régimen. Tolerancia fijada antes: 1e-4 relativa
+  en amplitud del fundamental y periodo (la del transitorio, cuyo resto depende del multiplicador
+  de Floquet que informa el módulo).
+* **Metamórficas**: f2 → ∞, Ro → 0, Rin → ∞ y t_rec → 0 recuperan el modelo sin el efecto; un
+  t_rec mayor alarga el periodo.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+from scipy.integrate import solve_ivp
+from scipy.optimize import fsolve
+
+from academic_core.domain.circuits.circuits.ciclo_limite_opamp import ciclo_limite_desfase, ciclo_limite_wien
+from academic_core.domain.circuits.circuits.ciclo_limite_real import ciclo_limite_desfase_real, ciclo_limite_wien_real
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+
+IS, NVT = 1e-14, 0.025852
+W = ("10000", "16e-9", "10000", "15000", "10000")
+WS = ("10000", "16e-9", "10000", "25000", "10000")
+DF = ("10000", "10e-9", "10000", "250000", "100000")
+DG = ("10000", "10e-9", "4700", "160000", "60000")
+idio = lambda v: 2 * IS * math.sinh(v / NVT)
+
+
+def _p(kw):
+    g = lambda k, d=None: None if kw.get(k, d) is None else float(kw.get(k, d))
+    return dict(wt=2 * math.pi * float(kw["gbw"]), a0=g("a0"), sr=g("sr"), vsat=g("vsat"),
+                w2=None if kw.get("f2") is None else 2 * math.pi * float(kw["f2"]), ro=float(kw.get("ro", 0)),
+                gin=0.0 if kw.get("rin") is None else 1 / float(kw["rin"]),
+                gcm=0.0 if kw.get("rcm") is None else 1 / float(kw["rcm"]), trec=float(kw.get("t_rec", 0)))
+
+
+def _libre(p, vdif, x):
+    r = p["wt"] * vdif if p["a0"] is None else p["wt"] / p["a0"] * (p["a0"] * vdif - x)
+    if p["sr"] is not None:
+        r = max(-p["sr"], min(p["sr"], r))
+    return r
+
+
+def oraculo(nudos, deriv, ix, y0, T, p, periodos, salida_k):
+    """Transitorio híbrido por segmentos con eventos; devuelve (A_fund, periodo) de v_o."""
+    t, y, modo = 0.0, np.array(y0, float), 0
+    ts, vs = [], []
+    tfin = periodos * T
+    while t < tfin:
+        if modo == 0:
+            evs = []
+            if p["vsat"] is not None:
+                e = lambda _t, z: abs(z[ix]) - p["vsat"]
+                e.terminal, e.direction = True, 1
+                evs.append(e)
+        elif abs(modo) == 1:
+            s = modo
+            e = lambda _t, z, s=s: s * deriv(z, 0)[ix]                 # deja de empujar hacia fuera
+            e.terminal, e.direction = True, -1
+            evs = [e]
+        fin = min(tfin, t + p["trec"]) if abs(modo) == 2 else tfin
+        sol = solve_ivp(lambda _t, z: deriv(z, modo), (t, fin), y, method="Radau", rtol=1e-10,
+                        atol=1e-12, max_step=T / 100, events=evs if abs(modo) != 2 else None,
+                        dense_output=True)
+        assert sol.success, sol.message
+        tt = np.linspace(t, sol.t[-1], max(3, int((sol.t[-1] - t) / T * 4000)))
+        if tt[-1] > tfin - 12 * T:
+            ts.extend(tt.tolist())
+            vs.extend(salida_k(sol.sol(tt)).tolist())
+        y, t = sol.y[:, -1].copy(), sol.t[-1]
+        if abs(modo) == 2:
+            modo = 0
+        elif modo == 0 and sol.status == 1:
+            modo = 1 if y[ix] > 0 else -1
+            y[ix] = math.copysign(p["vsat"], y[ix])
+        elif abs(modo) == 1 and sol.status == 1:
+            modo = 2 * modo if p["trec"] > 0 else 0
+    ts, vs = np.array(ts), np.array(vs)
+    o = np.argsort(ts)
+    ts, vs = ts[o], vs[o]
+    m = ts >= tfin - 10 * T
+    ts, vs = ts[m], vs[m]
+    c = np.where((vs[:-1] < 0) & (vs[1:] >= 0))[0]
+    tc = ts[c] - vs[c] * (ts[c + 1] - ts[c]) / (vs[c + 1] - vs[c])
+    Tm = (tc[-1] - tc[0]) / (len(tc) - 1)
+    k = (ts >= tc[0]) & (ts <= tc[-1])
+    ph = 2 * np.pi * (ts[k] - tc[0]) / Tm
+    L = ts[k][-1] - ts[k][0]
+    a = np.trapezoid(vs[k] * np.sin(ph), ts[k]) * 2 / L
+    b = np.trapezoid(vs[k] * np.cos(ph), ts[k]) * 2 / L
+    return math.hypot(a, b), Tm
+
+
+def wien_oraculo(args, kw, y0, periodos=40):
+    R, C, Rg, Rf1, Rf2 = map(float, args)
+    p = _p(kw)
+    con2 = p["w2"] is not None
+    prev = [np.array([0.0, 0.0, 0.0])]
+
+    def nudos(u1, vp, va):
+        def F(z):
+            vo, vm, mm = z
+            ifb = (vo - mm) / Rf1
+            e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] - ifb - (vo - u1 - vp) / R
+            e1 = ifb - (mm - vm) / Rf2 - idio(mm - vm)
+            e2 = (mm - vm) / Rf2 + idio(mm - vm) + (vp - vm) * p["gin"] - vm / Rg - vm * p["gcm"]
+            return [e0, e1 * 1e4, e2 * 1e4]
+        z = fsolve(F, prev[0], xtol=1e-14)
+        prev[0] = z
+        return z
+
+    def deriv(y, modo):
+        u1, vp, x = y[0], y[1], y[2]
+        va = y[3] if con2 else x
+        vo, vm, _mm = nudos(u1, vp, va)
+        ir1 = (vo - u1 - vp) / R
+        d = [ir1 / C, (ir1 - vp / R - (vp - vm) * p["gin"] - vp * p["gcm"]) / C,
+             0.0 if modo else _libre(p, vp - vm, x)]
+        if con2:
+            d.append(p["w2"] * (x - va))
+        return d
+
+    salida = lambda Y: np.array([nudos(Y[0, j], Y[1, j], Y[3, j] if con2 else Y[2, j])[0] for j in range(Y.shape[1])])
+    return oraculo(nudos, deriv, 2, y0, 2 * math.pi * R * C, p, periodos, salida)
+
+
+def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
+    R, C, Rg, Rf1, Rf2 = map(float, args)
+    p = _p(kw)
+    con2 = p["w2"] is not None
+    prev = [np.array([0.0, 0.0, 0.0])]
+
+    def nudos(u1, u2, u3, va):
+        def F(z):
+            vo, vm, mm = z
+            v3 = vo - (u1 + u2 + u3)
+            v2, v1 = v3 + u3, v3 + u3 + u2
+            i3 = v3 / R if topologia == "alta_impedancia" else (v3 - vm) / Rg
+            i1 = i3 + v2 / R + v1 / R
+            ifb = (mm - vo) / Rf1                                    # de mm a vo
+            e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] + ifb - i1
+            e1 = (vm - mm) / Rf2 + idio(vm - mm) - ifb
+            e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"])
+            return [e0, e1 * 1e4, e2 * 1e4]
+        z = fsolve(F, prev[0], xtol=1e-14)
+        prev[0] = z
+        return z
+
+    def deriv(y, modo):
+        u1, u2, u3, x = y[0], y[1], y[2], y[3]
+        va = y[4] if con2 else x
+        vo, vm, _mm = nudos(u1, u2, u3, va)
+        v3 = vo - (u1 + u2 + u3)
+        v2, v1 = v3 + u3, v3 + u3 + u2
+        i3 = v3 / R if topologia == "alta_impedancia" else (v3 - vm) / Rg
+        i2 = i3 + v2 / R
+        i1 = i2 + v1 / R
+        d = [i1 / C, i2 / C, i3 / C, 0.0 if modo else _libre(p, -vm, x)]
+        if con2:
+            d.append(p["w2"] * (x - va))
+        return d
+
+    k = 1.0 if topologia == "alta_impedancia" else Rg / R
+    salida = lambda Y: np.array([nudos(Y[0, j], Y[1, j], Y[2, j], Y[4, j] if con2 else Y[3, j])[0]
+                                 for j in range(Y.shape[1])])
+    return oraculo(nudos, deriv, 3, y0, 2 * math.pi * R * C * math.sqrt(3 * (k + 1)), p, periodos, salida)
+
+
+def test_sin_efectos_nuevos_coincide_con_la_ruta_anterior():
+    a, b = ciclo_limite_wien(*W, gbw="1e6"), ciclo_limite_wien_real(*W, gbw="1e6")
+    assert abs(b["A_fund"] / a["A_fund"] - 1) < 1e-8 and abs(b["T"] / a["T"] - 1) < 1e-8
+    a, b = ciclo_limite_desfase(*DF, gbw="1e6"), ciclo_limite_desfase_real(*DF, gbw="1e6")
+    assert abs(b["A_fund"] / a["A_fund"] - 1) < 1e-8 and abs(b["T"] / a["T"] - 1) < 1e-8
+
+
+WCASOS = [(W, dict(gbw="1e6", f2="3e6")), (W, dict(gbw="1e6", ro="2000")),
+          (W, dict(gbw="1e6", rin="20000", rcm="1e6")), (WS, dict(gbw="1e6", vsat="3", t_rec="20e-6"))]
+
+
+@pytest.mark.parametrize("args,kw", WCASOS, ids=["f2", "ro", "rin_rcm", "t_rec"])
+def test_wien_contra_oraculo_nodal(args, kw):
+    r = ciclo_limite_wien_real(*args, **kw)
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    y0 = [1.05 * v for v in r["estado_seccion"][:-1]]
+    A, T = wien_oraculo(args, kw, y0)
+    assert abs(A / r["A_fund"] - 1) < 1e-4, (A, r["A_fund"])
+    assert abs(T / r["T"] - 1) < 1e-4, (T, r["T"])
+
+
+DCASOS = [(DF, dict(gbw="1e6", ro="500"), "alta_impedancia"),
+          (DG, dict(gbw="1e6", rin="50000", f2="5e6"), "rg_ultima_r")]
+
+
+@pytest.mark.parametrize("args,kw,topo", DCASOS, ids=["ro", "rg_rin_f2"])
+def test_desfase_contra_oraculo_nodal(args, kw, topo):
+    r = ciclo_limite_desfase_real(*args, topologia=topo, **kw)
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    y0 = [1.05 * v for v in r["estado_seccion"][:-1]]
+    A, T = desfase_oraculo(args, kw, y0, topologia=topo)
+    assert abs(A / r["A_fund"] - 1) < 1e-4, (A, r["A_fund"])
+    assert abs(T / r["T"] - 1) < 1e-4, (T, r["T"])
+
+
+def test_limites_recuperan_el_modelo_sin_efecto():
+    base = ciclo_limite_wien_real(*W, gbw="1e6")
+    for kw in (dict(f2="1e10"), dict(ro="1e-6"), dict(rin="1e15", rcm="1e15")):
+        r = ciclo_limite_wien_real(*W, gbw="1e6", **kw)
+        assert abs(r["A_fund"] / base["A_fund"] - 1) < 1e-5, (kw, r["A_fund"], base["A_fund"])
+
+
+def test_recuperacion_alarga_el_periodo_y_t_rec_cero_es_sin_retardo():
+    s0 = ciclo_limite_wien_real(*WS, gbw="1e6", vsat="3")
+    s1 = ciclo_limite_wien_real(*WS, gbw="1e6", vsat="3", t_rec="20e-6")
+    ref = ciclo_limite_wien(*WS, gbw="1e6", vsat="3")
+    assert abs(s0["T"] / ref["T"] - 1) < 1e-8
+    assert s1["T"] > s0["T"]
+
+
+@pytest.mark.parametrize("kw,msg", [(dict(gbw="1e6", t_rec="1e-5"), "dé Vsat"),
+                                    (dict(gbw="1e6", vsat="3", t_rec="2e-4"), "T/8"),
+                                    (dict(gbw="1e6", ro="-1"), "Ro, t_rec ≥ 0"),
+                                    (dict(gbw="1e6", f2="0"), "f2")])
+def test_entradas_invalidas(kw, msg):
+    with pytest.raises(EntradaInvalida, match=msg):
+        ciclo_limite_wien_real(*WS, **kw)
