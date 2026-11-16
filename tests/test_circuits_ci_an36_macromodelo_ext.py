@@ -169,7 +169,10 @@ def oraculo_wien(args, kw, y0, periodos=40):
     return math.hypot(a, b), Tm
 
 
-CASOS = [(W, dict(gbw="1e6", polos=("3e6", "5e6"))),
+# polos: oscilador de ~91 kHz con GBW 5 MHz para que los polos (10 y 20 MHz) pesen (+0,42 % en A);
+# a 1 kHz su efecto es ~2e-5 y una prueba con él no distingue un polo un 5 % desplazado
+W100 = ("1000", "1.6e-9", "10000", "15000", "10000")
+CASOS = [(W100, dict(gbw="5e6", polos=("10e6", "20e6"))),
          (W, dict(gbw="1e6", ib_mas="1e-6", ib_menos="0.5e-6", vos="2e-3")),
          (W, dict(gbw="1e6", ro="100", ilim="0.25e-3")),
          (WS, dict(gbw="1e6", vsat="3", recuperacion="integrador", v_sobre="0.5"))]
