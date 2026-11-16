@@ -110,7 +110,22 @@ Resultado de los 23 ficheros `*_motor` de MIT/TU Delft (incluye los de entregas 
 
 **Hallazgo de integridad.** Los tests antiguos de 6.013 PS3, Quiz1 P4, Quiz2 P2/P3, 6.012 final_spr01 y q2_spr01 y 6.101 ps5 P2–P4 **no usaban el motor** (sympy/numpy/aritmética propia). La auditoría estática del conjunto `tests/test_circuits_*.py` da ahora **5734 pruebas, 5437 con motor, 297 sin motor**. Los 297 siguen sin estar validados contra el motor (no se han convertido todos).
 
-**Suite de Circuits** (443 ficheros `tests/test_circuits_*.py`, uno a uno, `timeout 600`, `-x`, sin `pytest-qt`/PySide6 en el contenedor): ver «Resultado de la suite» más abajo.
+**Suite de Circuits** (443 ficheros `tests/test_circuits_*.py`, uno a uno, `timeout 600`, `-x`, sin `pytest-qt`/PySide6 en el contenedor): ver «Resultado de la suite de Circuits» más abajo.
+
+### Resultado de la suite de Circuits (2026-11-16, local, sin CI remoto)
+
+Se ejecutó **fichero a fichero** (`PYTHONPATH=src:. python -m pytest tests/<fichero>.py -q -p no:cacheprovider -x`, `timeout 600`; 4 ficheros lentos se relanzaron con `timeout 2400`). Contenedor sin `pytest-qt` ni PySide6. Recuento de **443 ficheros** `tests/test_circuits_*.py`:
+
+| Resultado | Ficheros |
+|---|---|
+| Pasan (exit 0) | 321 (317 a la primera; 3 lentos pasan con más tiempo: `ci9_53_gp` 727 s, `acoplos_corriente_estado` 903 s, `ci9_54_gp_shooting` 1198 s; `matriz_trazable` tras regenerar `CIRCUITS_MATRIX.md`) |
+| NO ejecutables aquí (necesitan `qtbot`/`qapp`/PySide6) | 116: **no verificados**, ni a favor ni en contra |
+| Sin pruebas recogidas (exit 5: todo `importorskip`) | 4 (`ci13_ui`, `ci14_ui`, `ci15_touchstone_spec`, `ci15_touchstone_yzhg`) |
+| Fallan | 1: `ci9_ola37_osciladores_reales::test_pierce_crece_a_la_tasa_del_polo` (tasa medida 2948,3 s⁻¹ frente a 2927,1 s⁻¹ trapezoidal, 0,7 %); **falla igual en el merge-base con `main`** (`af40367`), no la causa esta rama |
+| Incompleto | 1: `ci2_diodos_sin_limites` no terminó en 2400 s (el 86 % de sus pruebas había pasado sin fallo; no se sabe el resultado del resto) |
+
+`test_el_documento_generado_esta_al_dia` (`matriz_trazable`) fallaba también en `main`; se regeneró el documento (`tests/circuits_matriz_logica.py --write`).
+**No se ha ejecutado el CI remoto** y no se afirma que la suite completa esté en verde: hay 116 ficheros sin ejecutar, 1 fallo preexistente y 1 fichero sin terminar.
 
 Notas y límites:
 * Tolerancias = precisión con que la solución imprime cada cifra (1 %–5 %; ver cada test). Las constantes de material del enunciado (ni, ε, kT/q) se pasan al motor; P4 de spr01 usa la regla de 60 mV/década para φ y kT/q = 0,025 V para n(0), como la solución.
