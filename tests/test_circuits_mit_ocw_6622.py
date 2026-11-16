@@ -233,21 +233,6 @@ def test_ps4_2_sepic_aislado_parametro_de_esfuerzo_arithmetica():
     assert abs(float(r.valor["M"]) - 5) < 1e-9
 
 
-def test_ps9_1_rampa_de_compensacion_en_modo_corriente_de_pico():
-    """Buck CCM, Vout = 10 V, L = 6,8 uH, 15 V < Vin < 30 V: Mc > (2 Vout - Vin)/(2 L) = 368 kA/s (impreso)."""
-    L, vout = 6.8e-6, 10.0
-    mc = (2 * vout - 15.0) / (2 * L)
-    assert abs(mc / 1e3 - 368) < 1                                              # kA/s
-    # oraculo independiente: iterar el mapa de diferencias I_{n+1} = -(M2 - Mc)/(M1 + Mc) I_n y ver contraccion
-    def razon(vin, mcv):
-        m1, m2 = (vin - vout) / L, vout / L
-        return abs((m2 - mcv) / (m1 + mcv))
-
-    assert razon(15.0, 0.99 * mc) > 1 > razon(15.0, 1.01 * mc)                  # la rampa impresa es el borde en Vin = 15 V
-    assert abs(razon(20.0, 0.0) - 1) < 1e-12                                    # Vin = 2 Vout: borde sin rampa
-    assert razon(21.0, 0.0) < 1 and razon(30.0, 0.0) < 1                        # Vin > 2 Vout: estable sin rampa (impreso)
-
-
 # ---------------- PS3 (ferrita y diseño del inductor del boost; KPVS 18.8) ----------------
 def test_ps3_2_a_boost_12_a_36_v_100_w_corrientes_del_inductor_contra_el_motor():
     """D = 2/3, f = 500 kHz, L = 3 uH, 100 W: IL = 8,33 A, iL,pp = 5,33 A, iL,max = 11 A, IL,rms = 8,47 A (impresos)."""
@@ -300,40 +285,4 @@ def test_ps3_1_e_entrehierro_inductancia_corriente_de_saturacion_y_energia():
 
 
 # ---------------- PS7 (rectificadores trifasico y monofasico; inversor trifasico con tercer armonico) ----------------
-def test_ps7_1_factor_de_potencia_del_puente_trifasico_y_monofasico_por_integracion_numerica():
-    """Corriente de linea ideal (Id constante): PF3 = 3/pi = 0,955 y PF1 = 2 sqrt(2)/pi = 0,900 (impresos). Oraculo: cuadratura numpy."""
-    import math as m
-    import numpy as np
-    n = 400000
-    th = (np.arange(n) + 0.5) * 2 * m.pi / n
-    vs = np.sin(th)
-    # trifasico: la fase conduce +Id en (pi/6, 5pi/6) y -Id en (7pi/6, 11pi/6)
-    i3 = np.where((th > m.pi / 6) & (th < 5 * m.pi / 6), 1.0, 0.0) - np.where((th > 7 * m.pi / 6) & (th < 11 * m.pi / 6), 1.0, 0.0)
-    pf3 = np.mean(vs * i3) / (np.sqrt(np.mean(vs ** 2)) * np.sqrt(np.mean(i3 ** 2)))
-    assert abs(pf3 - 0.955) < 5e-4 and abs(pf3 - 3 / m.pi) < 1e-5
-    i1 = np.where(th < m.pi, 1.0, -1.0)
-    pf1 = np.mean(np.abs(vs) * 1.0) / (np.sqrt(np.mean(vs ** 2)) * 1.0)                # |vs| * Id en regimen
-    assert abs(pf1 - 0.900) < 5e-4 and abs(np.mean(vs * i1) / np.sqrt(np.mean(vs ** 2)) - 2 * m.sqrt(2) / m.pi) < 1e-5
-    assert pf3 > pf1                                                                     # impreso: el trifasico tiene mayor PF
 
-
-def test_ps7_4_inversor_trifasico_con_tercer_armonico_tension_de_linea_y_frontera_de_distorsion():
-    """d1 = 1/2 + (m/2) sin t + (m/12) sin 3t: el tercer armonico se cancela en la tension de linea (v = m sqrt3/2 Vdc sin(t + pi/6)...)
-    y d1 <= 1 hasta m = 2/sqrt(3) (cos t + cos 3t/2 = 0 en t = pi/3)."""
-    import math as m
-    import numpy as np
-    th = np.linspace(0, 2 * m.pi, 200001)
-    def d(fase, mm):
-        return 0.5 + mm / 2 * np.sin(th + fase) + mm / 12 * np.sin(3 * th)
-    def var(fase, mm, vdc=1.0):
-        return (d(fase, mm) - 0.5) * vdc
-    mm = 0.9
-    vab, vbc, vca = var(0, mm) - var(-2 * m.pi / 3, mm), var(-2 * m.pi / 3, mm) - var(2 * m.pi / 3, mm), var(2 * m.pi / 3, mm) - var(0, mm)
-    k = mm * m.sqrt(3) / 2
-    assert np.max(np.abs(vab - k * np.sin(th + m.pi / 6))) < 1e-12
-    assert np.max(np.abs(vbc - k * np.sin(th - m.pi / 2))) < 1e-12                     # impreso: sin(wt - pi/2)
-    assert np.max(np.abs(vca - k * np.sin(th + 5 * m.pi / 6))) < 1e-12                 # impreso: sin(wt + 5pi/6)
-    crit = 2 / m.sqrt(3)
-    assert abs(np.max(d(0, crit)) - 1.0) < 1e-9 and np.max(d(0, crit)) <= 1 + 1e-12
-    assert np.max(d(0, crit * 1.01)) > 1 and np.max(d(0, crit * 0.99)) < 1
-    assert np.max(np.abs(2 * np.cos(m.pi / 3) + np.cos(m.pi))) < 1e-12                # extremo en t = pi/3

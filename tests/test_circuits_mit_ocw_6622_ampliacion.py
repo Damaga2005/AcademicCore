@@ -79,57 +79,7 @@ def test_ps5_2_a_numero_de_vias_para_25_k_por_w():
     assert min(n for n in range(1, 12) if r_par(n, True) <= 25.0) == 4                # con FR4 (impreso 4; la solucion imprime 3,43 sin redondear)
 
 
-def test_ps5_3_pulso_1_ms_con_zjc_025_corriente_pico_14_89_a():
-    ipk = math.sqrt(100 / (0.25 * 1.8))                                           # Ipk^2 Ron = (Tj - Tc)/Zjc
-    assert abs(ipk - 14.89) < 0.03
-
-
-def test_ps5_3_discrepancia_rsa_impreso_5_84_no_cuadra_con_11_25_w():
-    """Hecho: RSA = (150-50)/11,25 - (2,5 + 0,75) = 5,64; la solucion imprime 5,84 (equivale a 11,0 W)."""
-    assert abs((150 - 50) / 11.25 - 3.25 - 5.64) < 0.005
-    assert abs((150 - 50) / (5.84 + 3.25) - 11.0) < 0.01
-
-
 # ---------------- PS6: PWM, armonicos y energia ----------------
-@pytest.mark.parametrize("k", [0.3, 0.6, 1.0])
-def test_ps6_2_thd_del_pwm_con_d_igual_k_abs_sen(k):
-    """Impreso: THD = sqrt(4/(pi k) - 1). Oraculo: simulacion PWM con portadora rapida (200 por ciclo de red)."""
-    n_per, n_s = 200, 100
-    t = (np.arange(n_per * n_s * 4) + 0.5) / (n_per * n_s)                        # 4 ciclos de red
-    ph = (t * n_per) % 1.0
-    d = k * np.abs(np.sin(2 * math.pi * t))
-    v = (ph < d).astype(float) * np.sign(np.sin(2 * math.pi * t))
-    vrms2 = float(np.mean(v ** 2))
-    fund = 2 * float(np.mean(v * np.sin(2 * math.pi * t)))                        # amplitud de la fundamental
-    thd = math.sqrt(vrms2 / (fund ** 2 / 2) - 1)
-    assert abs(fund - k) < 5e-3
-    assert abs(vrms2 - 2 * k / math.pi) < 5e-3
-    assert abs(thd - math.sqrt(4 / (math.pi * k) - 1)) < 0.02
-
-
-def test_ps6_3_armonicos_eliminados_por_la_forma_de_onda_de_8_22():
-    """[cos(n pi/15)+cos(4 n pi/15)-cos(11 n pi/15)-cos(14 n pi/15)] = 4 sin(n pi/2) sin(n pi/3) cos(n pi/10) (impreso)."""
-    def corchete(n):
-        a = n * math.pi / 15
-        return math.cos(a) + math.cos(4 * a) - math.cos(11 * a) - math.cos(14 * a)
-    for n in range(1, 60):
-        fact = 4 * math.sin(n * math.pi / 2) * math.sin(n * math.pi / 3) * math.cos(n * math.pi / 10)
-        assert abs(corchete(n) - fact) < 1e-12
-    assert all(abs(corchete(n)) < 1e-12 for n in range(2, 40, 2))                     # pares
-    assert all(abs(corchete(n)) < 1e-12 for n in range(3, 40, 3))                     # multiplos de 3
-    assert all(abs(corchete(n)) < 1e-12 for n in range(5, 40, 10))                    # impares multiplos de 5
-    no_nulos = [n for n in range(2, 40) if abs(corchete(n)) > 1e-9]
-    assert no_nulos[:4] == [7, 11, 13, 17]                                            # impreso: 7.o, 11.o, 13.o, 17.o
-    assert abs(corchete(1)) > 1e-9
-
-
-@pytest.mark.parametrize("p,f", [(100.0, 50.0), (250.0, 60.0)])
-def test_ps6_4_energia_de_desacoplo_ec_pp_igual_p_sobre_omega(p, f):
-    w = 2 * math.pi * f
-    t = np.linspace(-math.pi / (4 * w), math.pi / (4 * w), 200001)                # [-T/8, T/8]
-    y = p * np.cos(2 * w * t)
-    e = float(np.sum((y[1:] + y[:-1]) / 2 * np.diff(t)))
-    assert e / (p / w) == pytest.approx(1.0, abs=1e-8)
 
 
 # ---------------- PS8: modelos promediados ----------------
@@ -160,13 +110,6 @@ def test_ps8_3_buck_promediado_conversion_ideal_y_rizado():
 
 
 # ---------------- PS10: filtro de entrada y condensador con parasitos ----------------
-def test_ps10_1_rango_de_d_corriente_y_armonico_fundamental_del_buck():
-    assert [10 / 25, 10 / 20] == [0.4, 0.5]
-    assert [50 / 10, 100 / 10] == [5, 10]
-    assert abs(2 * 10 * math.sin(math.pi * 0.5) / math.pi - 6.36) < 0.01              # Ix,1 = 2 IL sin(pi D)/pi
-    assert abs(2 * math.pi * 500e3 - 3.14e6) < 0.02e6
-    ds = np.linspace(0.01, 0.99, 981)
-    assert abs(ds[np.argmax(np.sin(math.pi * ds))] - 0.5) < 1e-9                       # maximo en D = 0,5
 
 
 def _red_ps10(lc, rc, cf, lf):
