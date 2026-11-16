@@ -35,7 +35,7 @@ W = ("10000", "16e-9", "10000", "15000", "10000")
 WS = ("10000", "16e-9", "10000", "25000", "10000")
 DF = ("10000", "10e-9", "10000", "250000", "100000")
 DG = ("10000", "10e-9", "4700", "160000", "60000")
-idio = lambda v: 2 * IS * math.sinh(v / NVT)
+idio = lambda v: 2 * IS * math.sinh(max(-700.0, min(700.0, v / NVT)))   # acotado: fsolve explora lejos
 
 
 def _p(kw):
@@ -75,8 +75,9 @@ def oraculo(nudos, deriv, ix, y0, T, p, periodos, salida_k):
                         atol=1e-12, max_step=T / 100, events=evs if abs(modo) != 2 else None,
                         dense_output=True)
         assert sol.success, sol.message
-        tt = np.linspace(t, sol.t[-1], max(3, int((sol.t[-1] - t) / T * 4000)))
-        if tt[-1] > tfin - 12 * T:
+        t_ini = max(t, tfin - 12 * T)                     # solo se muestrea la ventana final
+        if sol.t[-1] > t_ini:
+            tt = np.linspace(t_ini, sol.t[-1], max(3, int((sol.t[-1] - t_ini) / T * 4000)))
             ts.extend(tt.tolist())
             vs.extend(salida_k(sol.sol(tt)).tolist())
         y, t = sol.y[:, -1].copy(), sol.t[-1]
