@@ -200,7 +200,7 @@ def test_wien_contra_oraculo_nodal(args, kw):
 
 
 DCASOS = [(DF, dict(gbw="1e6", ro="500"), "alta_impedancia"),
-          (DG, dict(gbw="1e6", rin="50000", f2="5e6"), "rg_ultima_r")]
+          (DG, dict(gbw="1e6", rin="50000", f2="2e6"), "rg_ultima_r")]
 
 
 @pytest.mark.parametrize("args,kw,topo", DCASOS, ids=["ro", "rg_rin_f2"])
