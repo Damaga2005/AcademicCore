@@ -104,7 +104,8 @@ def amplitud_simulada_recortada(R, C, Rg, Rf1, Rf2, vs):
     c = np.where((v[:-1] < 0) & (v[1:] >= 0))[0]
     tc = t[c] - v[c] * (t[c + 1] - t[c]) / (v[c + 1] - v[c])
     ph = 2 * np.pi * t / np.mean(np.diff(tc))
-    return 2 * np.hypot(np.mean(v * np.sin(ph)), np.mean(v * np.cos(ph)))
+    m = (t >= tc[0]) & (t < tc[-1])                       # número entero de periodos medidos
+    return 2 * np.hypot(np.mean((v * np.sin(ph))[m]), np.mean((v * np.cos(ph))[m]))
 
 
 @pytest.mark.parametrize("rf1,rf2,vs", [("15000", "10000", "1"), ("25000", "10000", "3")])

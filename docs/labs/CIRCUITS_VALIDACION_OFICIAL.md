@@ -257,3 +257,21 @@ Reproducir: `PYTHONPATH=src python -m pytest -p no:pytest-qt tests/test_circuits
 | 20 (9 × R₀ y R_Q de la tabla 1, 2 × f₀ del texto) | 20 | 0 | 0 | 1 (el R_Q de 3 MΩ del laboratorio, que es un cambio de laboratorio y no un valor de diseño; las curvas medidas dependen del THS4032 real) |
 
 Límite: es una sola fuente y un ejemplo de diseño sencillo (dos fórmulas cerradas). La coincidencia valida estas cifras, no el comportamiento del Fliege con op-amps reales.
+
+## CI-AN-36/37: amplitud de osciladores (diodos, saturación, op-amp real, cuadratura) — sin caso oficial (2026-11-16)
+
+Búsqueda (web, 2026-11-16) de problemas resueltos con solución oficial para la **amplitud** de
+osciladores de Wien, desfase RC y cuadratura, con diodos, saturación, GBW o slew rate. Ninguno
+se puede pasar por el motor; se cuentan aparte y **no** se reformulan para que pasen:
+
+| Candidato | Lo que publica | Clasificación | Motivo |
+|---|---|---|---|
+| Roberge, *Operational Amplifiers: Theory and Practice*, §12.1, Fig. 12.3 (MIT OCW RES.6-010; LibreTexts) | Wien con limitador, Δ = 0,01, ω = 10⁴ rad/s, «approximately 20 V peak-to-peak» | no soportado | los valores del limitador solo están en la figura y la cifra es aproximada, sin cálculo; el limitador es de diodos con red resistiva (modelo lineal a tramos), que el motor no modela |
+| Georgia Tech ECE 4435 (Leach), Design Project I «A Wien-Bridge Oscillator» | estimación «≈ 1.4 V peak» con umbral de diodo 0,5 V | excluido | es un enunciado de diseño con una estimación de umbral, no una solución resuelta; el servidor devolvió 503 al consultarlo |
+| Junior Lab «Wien Bridge Oscillator» (epic.aps.org) | PDF | excluido | el texto no se pudo extraer (flujo comprimido); no se ha leído, así que no se cuenta como caso |
+| Hilos de foros (electro-tech-online, physicsforums) sobre GBW/slew en el desfase RC | estimaciones y medidas | excluido | no son soluciones oficiales |
+
+Cuenta: **en alcance 0 · coinciden 0 · discrepan 0 · no soportados 1 · excluidos 3.** La validación
+de estas funciones descansa en oráculos independientes (mpmath, Bessel, DF clásica de la
+saturación, simulación scipy con otras variables de estado), no en la regla 11, que sigue
+**pendiente** para estas magnitudes.

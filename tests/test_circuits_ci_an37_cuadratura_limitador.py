@@ -87,7 +87,8 @@ def simulada(R, C, Rn, Rd):
     tc = t[c] - v[c] * (t[c + 1] - t[c]) / (v[c + 1] - v[c])
     Tm = np.mean(np.diff(tc))
     ph = 2 * np.pi * t / Tm
-    return 2 * np.hypot(np.mean(v * np.sin(ph)), np.mean(v * np.cos(ph))), Tm
+    m = (t >= tc[0]) & (t < tc[-1])                       # número entero de periodos medidos
+    return 2 * np.hypot(np.mean((v * np.sin(ph))[m]), np.mean((v * np.cos(ph))[m])), Tm
 
 
 @pytest.mark.parametrize("rd", ["0", "50000"])
