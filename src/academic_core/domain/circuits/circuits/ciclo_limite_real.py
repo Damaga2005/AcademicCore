@@ -361,7 +361,7 @@ def ciclo_limite_desfase_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat
     # estado: u1, u2, u3, w, p_1..p_n, reloj
 
     def va_de(y):
-        return y[4 + npol] if npol else op.x_de(y[3])
+        return y[3 + npol] if npol else op.x_de(y[3])     # última etapa de polos (y[4..3+n])
 
     def escalera(vo, vm, u1, u2, u3):
         v3 = vo - (u1 + u2 + u3)
