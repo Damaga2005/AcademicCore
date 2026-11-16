@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-11-16 (5) - Circuitos: notch Fliege (CI-AN-45)
+## 2026-11-16 (5) - Circuitos: notch Fliege y oráculo del GIC notch (CI-AN-45)
 
 Estaba declarado «otros notch activos (Fliege, GIC, Sallen-Key notch) …: no implementados». El **Fliege queda implementado y probado** en los casos que se dicen aquí; GIC y Sallen-Key notch siguen sin implementar.
 
@@ -11,6 +11,7 @@ Estaba declarado «otros notch activos (Fliege, GIC, Sallen-Key notch) …: no i
 - Regla 11 (`test_circuits_ci_an45_fliege_slyt235_motor.py`): TI SLYT235, tabla 1 y f₀ del texto: 20 de 20 cifras coinciden; 1 excluida con su motivo.
 - Mutación manual de 4 líneas: las 4 detectadas.
 - No cubre: op-amps reales (GBW, slew), la tolerancia de los componentes ni ganancia distinta de 1.
+- **GIC notch, corrección de la matriz**: la matriz decía que no estaba implementado, pero ya existía (`gic-notch`, `disena_etapa`/`disena_filtro` con `tecnologia="gic"`, con ω_z = ω₀) y se contrastaba solo con el MNA del motor en dos frecuencias. `test_circuits_ci_an45_gic_nodal.py` (14 pruebas) resuelve a mano en mpmath el circuito con el GIC de Antoniou completo (sin la fórmula Z = Z1Z3Z5/(Z2Z4)) para el notch, el paso alto y el paso banda: cero en ω₀, Q medido y H declarada. Mutaciones de valores: 2 de 2 detectadas por el oráculo nuevo. La de pines del condensador es equivalente (no detectable). Un cambio de conexión del GIC lo detecta la prueba MNA que ya existía. Sigue sin implementar: el Sallen-Key notch.
 
 ## 2026-11-16 (4) - Circuitos: compensación de la curvatura del bandgap (CI-AN-48)
 
