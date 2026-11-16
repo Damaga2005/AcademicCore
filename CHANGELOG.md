@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-16 (4) - Circuitos: compensación de la curvatura del bandgap (CI-AN-48)
+
+Estaba declarado «la curvatura se evalúa con Shockley pero no se compensa». Queda **implementado y probado dentro del modelo y los supuestos que se dicen aquí**.
+
+- `no_lineales_an.calc_bandgap_curvatura`: `V_ref = V_BE(α) + K·V_T + λ·[V_BE(α) − V_BE(0)]`, con `I_C ∝ T^α` en el transistor principal y un segundo transistor a corriente constante, `K = (E_g − V_BE0)/V_T0` y `λ = (XTI − α)/α`. En el modelo de Shockley con `I_s ∝ T^XTI·e^{−E_g/kT}`, V_ref queda en E_g salvo el «+1» de `ln(I_C/I_s + 1)`. Devuelve la excursión sin compensar (K de primer orden) y compensada, las dos curvas y `δ = máx I_s/I_C`. Con los valores por defecto (−40 a 125 °C), la excursión pasa de 2,51 mV a 9,1e-5 mV **en el modelo**. Esto no es una cifra de un circuito real.
+- Segundo camino: mínimos cuadrados de (K, λ, V_ref) sobre 41 temperaturas. La tolerancia, 10·δ, se deduce del término despreciado; con una tolerancia fija de 1e-6 el sello salía DIFIERE.
+- Oráculos independientes (`test_circuits_ci_an48_bandgap_curvatura.py`, 24 pruebas): Shockley y la forma de Tsividis escritas en mpmath, mínimos cuadrados propios con 200 temperaturas, la curvatura de primer orden de Tsividis y una metamórfica (dividir I_s0 por 100 reduce unas 100 veces el resto). Mutación manual de 3 líneas: las 3 detectadas.
+- No cubre: E_g(T) (Varshni), el estrechamiento de la banda, el efecto Early, la deriva de las resistencias, el offset del op-amp, el desapareamiento entre los dos transistores ni un circuito concreto (Brokaw, Kuijk) resuelto por el MNA. **Sin caso oficial (regla 11).**
+
 ## 2026-11-16 (3) - Circuitos: ruido del LDO (CI-AN-49)
 
 Estaba declarado «el ruido del LDO no está». Queda **implementado y probado en los casos y supuestos que se dicen aquí**.
