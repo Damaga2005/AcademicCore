@@ -16,7 +16,7 @@ from _ml_eval import derivada, ev, evr, resuelve
 
 CATALOGO = {k: ("formula impresa", "motor: Math Lab evalua/resuelve la formula impresa") for k in (
     "S08 e1 P1a tau_min", "S08 e1 P1c diseno", "S08 e1 P2c", "S08 e1 P3a", "S08 e2 P2e", "F09 e1 P1b", "F09 e1 P1d", "F09 e1 gamma", "F09 e2 P1a",
-    "diag P3 (derivada)", "final_spr01 P1b", "final_spr01 P2", "final_spr01 P5d", "q2_spr01 P1b (ecuacion de tp)", "q1_fall05 P1 (barra, derivar)", "q2_spr01 P5")}
+    "diag P3 (derivada)", "final_spr01 P1b", "final_spr01 P2", "final_spr01 P5d", "q2_spr01 P1b (ecuacion de tp)", "q1_fall05 P1 (barra, derivar)", "q2_spr01 P5", "final_fall05 P2(f)(g)")}
 QE = "1.6e-19"
 
 
@@ -124,6 +124,17 @@ def test_q1_fall05_p1_barra_con_dopaje_monotono(xv):
     from academic_core.domain.circuits.mathlab import mvexpr as mx
     pv = mx.valor_real(mx.parse(p), en)
     assert pv * e == pytest.approx(0.025 * derivada(p, "x", en), rel=1e-6)
+
+
+def test_final_fall05_p2fg_vaciamiento_y_umbral_con_efecto_cuerpo():
+    # (2f) xd = (eps/Cox)[sqrt(1 + 4 (phi_0 + VBS)/gamma^2) - 1]: Cox = 2,3e-7 F/cm2, gamma = 0,79, eps = 1,05e-12 F/cm; phi_0 + VBS = 0,95 - 0,61 (datos de la solucion)
+    xd = evr("1.05e-12/2.3e-7*(sqrt(1+4*(0.95-0.61)/0.79^2)-1)")
+    assert xd == pytest.approx(3.7e-6, rel=0.05)                                    # impreso 0,037 um (calculo propio 0,036 um)
+    ae2 = evr(f"10e-4*(0.25e-4-{xd!r})")
+    assert ae2 == pytest.approx(2.1e-8, rel=0.03)
+    assert evr(f"1.4e-7*{ae2!r}/(10e-4*0.25e-4)") == pytest.approx(0.13e-6, rel=0.10)   # Ic ~ 0,13 uA
+    # (2g) VT' = VT + gamma [sqrt(-2 phi_p - VBS) - sqrt(-2 phi_p)] con VBS = 0,6 V (polarizacion directa del cuerpo: calc_umbral_mos la rechaza)
+    assert evr("0.6+0.79*(sqrt(0.8-0.6)-sqrt(0.8))") == pytest.approx(0.25, abs=0.005)
 
 
 def test_q2_spr01_p5_diodo_de_base_corta_a_100_ua():

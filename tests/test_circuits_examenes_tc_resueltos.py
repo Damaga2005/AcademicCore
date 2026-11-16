@@ -665,14 +665,15 @@ def test_f1718_p5_sallen_key_paso_alto_con_ganancia():
 # ---------------------------------------------------------------------------
 
 def test_r18_p3_pasabanda_leido_del_bode():
-    w0 = 2 * math.pi * 1000
-    _redondeo(F(10 ** (-15 / 20)), "0.178")                         # −15 dB = 0,1778
-    K = 0.177 * w0                                                  # la resolución toma 0,177
+    from tests._ml_eval import evq, evr
+    w0 = evr("2*pi*1000")
+    _redondeo(F(evr("10^(-15/20)")), "0.178")                       # -15 dB = 0,1778 (evaluado por el motor)
+    K = evr("0.177*2*pi*1000")                                       # la resolucion toma 0,177
     _redondeo(F(K), "1112")
-    zeta = K / (20 * w0)
+    zeta = evr(f"{K!r}/(20*{w0!r})")
     _redondeo(F(zeta), "0.009")                                     # 0,00885
-    _redondeo(F(K / (2 * zeta * w0)), "10")                        # pico de 20 dB
-    _redondeo(F(0.009 * w0), "56.5")                                # polos con ζ ya redondeada
+    _redondeo(F(evr(f"{K!r}/(2*{zeta!r}*{w0!r})")), "10")           # pico de 20 dB
+    _redondeo(F(evr(f"0.009*{w0!r}")), "56.5")                      # polos con zeta ya redondeada
 
 
 def test_r18_p3_armonicos_de_la_cuadrada():

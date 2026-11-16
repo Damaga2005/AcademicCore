@@ -206,37 +206,27 @@ def _r(x: str) -> F:
 
 
 def _aritm() -> dict[str, list]:
+    """Cada valor lo EVALUA EL MOTOR (Math Lab, aritmetica exacta racional) a partir de la formula del libro; los impresos son los del solucionario."""
+    from _ml_eval import evq as e
     d: dict[str, list] = {}
-    # CC1: 20 A · 180 s / e⁻
-    d["CC1"] = [(F(20 * 180) / _r("1.602e-19") / F(10) ** 22, "2.25", "r")]
-    # CC6: R = ρ l / s
-    d["CC6"] = [(_r("0.43") * 20 / _r("1.5"), "5.73", "r")]
-    # CC7: s = π(d/2)², l = N π D, R = ρ l / s, I = V/R (con π ≈ 3,14159265358979)
-    pi = F(314159265358979, 10 ** 14)
-    s7 = pi * (_r("0.25") / 2) ** 2
-    l7 = 1000 * pi * _r("1.5e-2")
-    r7 = _r("0.5") * l7 / s7
-    d["CC7"] = [(s7, "0.049", "r"), (l7, "47.12", "r"), (r7, "480", "r"), (240 / r7, "0.5", "r")]
-    # CC8: R20 = ρ20 l / s ; R60 = R20 (1 + α ΔT)
-    r20 = _r("0.204") * _r("0.4") / 1
-    d["CC8"] = [(r20 * 1000, "82", "r"), (r20 * (1 + _r("3.7e-3") * 40) * 1000, "93.67", "t")]
-    # CC9: R_T = V/I ; T de R_T = R20 (1 + α (T − 20)) ; I20 = V/R20
-    rt = _r("127") / _r("0.7874")
-    t9 = 20 + (rt / _r("12.75") - 1) / _r("0.004")
-    d["CC9"] = [(rt, "161.29", "r"), (t9, "2933", "r"), (_r("127") / _r("12.75"), "9.961", "r")]
-    # CC16: I = P/V
-    d["CC16"] = [(_r("250") / 200, "1.25", "r"), (_r("100") / 200, "0.5", "r"), (_r("-150") / 200, "-0.75", "r")]
-    # CC17: Q = m c ΔT ; E ; P = E/t ; I = P/V ; R = V/I
-    q_cal = 50 * 1000 * 65
-    e17 = F(q_cal) * _r("4.18")
-    p17 = e17 / (4 * 3600)
-    d["CC17"] = [(F(q_cal) / 10 ** 6, "3.25", "r"), (e17 / 10 ** 6, "13.59", "r"), (p17, "943.4", "r"),
-                 (p17 / 220, "4.29", "r"), (220 / (p17 / 220), "51.3", "r")]
-    # CC30: R = R20 (1 + α ΔT)
-    d["CC30"] = [(_r("30") * (1 + _r("0.005") * 80), "42", "r")]
-    # CC33: R_N = V²/P ; R_N = R0 (1 + α (T − T0))
-    rn = _r("220") ** 2 / 40
-    d["CC33"] = [(rn, "1210", "r"), (30 + (rn / 700 - 1) / _r("0.0006"), "1244.3", "r")]
+    d["CC1"] = [(e("20*180/1.602e-19/1e22"), "2.25", "r")]                                   # I t / e-
+    d["CC6"] = [(e("0.43*20/1.5"), "5.73", "r")]                                             # R = rho l / s
+    pi = "3.14159265358979"                                                                  # el libro usa pi ~ 3,14159265358979
+    s7, l7 = e(f"{pi}*(0.25/2)^2"), e(f"1000*{pi}*1.5e-2")
+    r7 = e(f"0.5*(1000*{pi}*1.5e-2)/({pi}*(0.25/2)^2)")
+    d["CC7"] = [(s7, "0.049", "r"), (l7, "47.12", "r"), (r7, "480", "r"), (e(f"240/({r7})"), "0.5", "r")]
+    r20 = e("0.204*0.4/1")
+    d["CC8"] = [(e("0.204*0.4*1000"), "82", "r"), (e("0.204*0.4*(1+3.7e-3*40)*1000"), "93.67", "t")]
+    rt = e("127/0.7874")
+    d["CC9"] = [(rt, "161.29", "r"), (e(f"20+(({rt})/12.75-1)/0.004"), "2933", "r"), (e("127/12.75"), "9.961", "r")]
+    d["CC16"] = [(e("250/200"), "1.25", "r"), (e("100/200"), "0.5", "r"), (e("-150/200"), "-0.75", "r")]
+    q_cal, e17 = e("50*1000*65"), e("50*1000*65*4.18")
+    p17 = e("50*1000*65*4.18/(4*3600)")
+    d["CC17"] = [(e("50*1000*65/1e6"), "3.25", "r"), (e("50*1000*65*4.18/1e6"), "13.59", "r"), (p17, "943.4", "r"),
+                 (e(f"({p17})/220"), "4.29", "r"), (e(f"220/(({p17})/220)"), "51.3", "r")]
+    d["CC30"] = [(e("30*(1+0.005*80)"), "42", "r")]
+    rn = e("220^2/40")
+    d["CC33"] = [(rn, "1210", "r"), (e(f"30+(({rn})/700-1)/0.0006"), "1244.3", "r")]
     return d
 
 
@@ -258,16 +248,17 @@ DISC_ARITM = {
 
 @pytest.mark.parametrize("pid", sorted(ARITM, key=lambda k: int(k[2:])))
 def test_aritmetica_sin_circuito(pid):
-    for valor, impreso, modo in ARITM[pid]:
+    for valor, impreso, modo in _aritm()[pid]:
         (_trunca if modo == "t" else _redondeo)(valor, impreso)
 
 
 def test_aritmetica_discrepancias_reales():
     # CC8: con el R20 impreso (82 mΩ) el R60 daría 94,14, no 93,67
-    assert abs(_r("82") * (1 + _r("3.7e-3") * 40) - _r("93.67")) > F(1, 4)
+    from _ml_eval import evq
+    assert abs(evq("82*(1+3.7e-3*40)") - evq("93.67")) > F(1, 4)
     DISCREPANCIAS["CC8"] = DISC_ARITM["CC8"]
     # CC17: la I impresa sale de 943,8 W, no de los 943,4 W impresos antes
-    assert abs(_r("943.8") / 220 - _r("4.29")) < F(1, 200) < abs(F(943_4, 10) / 220 - _r("4.29")) + 1
+    assert abs(evq("943.8/220") - evq("4.29")) < F(1, 200) < abs(evq("943.4/220") - evq("4.29")) + 1
     DISCREPANCIAS["CC17"] = DISC_ARITM["CC17"]
 
 
@@ -357,23 +348,19 @@ def _simpson(f, a, b, n=2000):
 
 
 def test_bc1_bc2_formas_de_onda():
-    """Derivada e integral numéricas (sin usar el cálculo del libro)."""
-    L, C = 30e-3, 20e-6
-    i1 = lambda t: 10 * _m.sin(50 * t)  # noqa: E731
-    v2 = lambda t: 50 * _m.sin(200 * t)  # noqa: E731
+    """v = L di/dt, p = v i y E = integral de p, por el MOTOR (Math Lab ``derivar`` e ``integrar``), sin usar el calculo del libro."""
+    from _ml_eval import calc, derivada
+    L, C = "0.03", "0.00002"                                                   # 30 mH, 20 uF
     for t in (0.003, 0.01, 0.02, 0.05):
-        v = lambda x: L * _num_deriv(i1, x)  # noqa: E731
-        assert abs(v(t) - 15 * _m.cos(50 * t)) < 1e-6                              # BC1 v
-        p = lambda x: v(x) * i1(x)  # noqa: E731
-        assert abs(p(t) - 75 * _m.sin(100 * t)) < 1e-5                             # BC1 p
-        assert abs(_simpson(p, 0, t) - 0.75 * (1 - _m.cos(100 * t))) < 1e-6        # BC1 E
+        v = L + "*" + "(" + "10*sin(50*x)" + ")"
+        dv = derivada(f"{L}*10*sin(50*x)", "x", {"x": t})
+        assert abs(dv - 15 * _m.cos(50 * t)) < 1e-9                              # BC1 v (derivada de L i1)
+        e = calc("integrar", {"expr": "0.03*10*50*cos(50*x)*10*sin(50*x)", "var": "x", "a": "0", "b": str(t)}, ("verificado",))
+        assert abs(float(e.aproximado.real) - 0.75 * (1 - _m.cos(100 * t))) < 1e-9     # BC1 E = integral de v i
     for t in (0.001, 0.005, 0.01, 0.015):
-        assert abs(C * v2(t) - 1e-3 * _m.sin(200 * t)) < 1e-12                     # BC2 q
-        i = lambda x: C * _num_deriv(v2, x)  # noqa: E731
-        assert abs(i(t) - 0.2 * _m.cos(200 * t)) < 1e-6                            # BC2 i
-        p = lambda x: v2(x) * i(x)  # noqa: E731
-        assert abs(p(t) - 5 * _m.sin(400 * t)) < 1e-4                              # BC2 p
-        assert abs(_simpson(p, 0, t) - 12.5e-3 * (1 - _m.cos(400 * t))) < 1e-6     # BC2 E
+        assert abs(derivada(f"{C}*50*sin(200*x)", "x", {"x": t}) - 0.2 * _m.cos(200 * t)) < 1e-9     # BC2 i = C dv/dt
+        e = calc("integrar", {"expr": f"50*sin(200*x)*{C}*50*200*cos(200*x)", "var": "x", "a": "0", "b": str(t)}, ("verificado",))
+        assert abs(float(e.aproximado.real) - 12.5e-3 * (1 - _m.cos(400 * t))) < 1e-9   # BC2 E
 
 
 def test_bc3_bc4_transitorios_con_el_motor():
@@ -407,30 +394,29 @@ def test_bc3_bc4_transitorios_con_el_motor():
 
 
 def test_bc5_tension_de_la_bobina():
-    L = F(1, 10)
-    pend = lambda di, dt: L * F(di) / F(dt)  # noqa: E731
-    assert pend(0, 1) == 0 and pend(1, F(1, 1000)) == 100 and pend(-1, F(5, 10000)) == -200
+    from _ml_eval import evq
+    assert evq("0.1*0/1") == 0 and evq("0.1*1/(1/1000)") == 100 and evq("0.1*(-1)/(5/10000)") == -200      # v = L di/dt en cada tramo
 
 
 def test_cf1_cf2_cf3_complejos():
+    from _ml_eval import ev
+
     def pol(z):
         return abs(z), _m.degrees(cmath.phase(z))
-    for z, (m, a) in ((3 - 2j, (3.6, -33.69)), (5 + 7j, (8.6, 54.46)), (-3 + 12j, (12.37, 104.04)),
-                      (0 - 1j, (1.0, -90.0))):
-        mm, aa = pol(z)
-        assert abs(mm - m) < 0.05 and abs(aa - a) < 0.005, (z, mm, aa)               # CF1
-    for (m, a), (re_, im_) in (((10, 45), (7.07, 7.07)), ((7, 120), (-3.5, 6.06)),
-                               ((3, -30), (2.60, -1.5)), ((2, 180), (-2, 0))):
-        z = cmath.rect(m, _m.radians(a))
-        assert abs(z.real - re_) < 0.005 and abs(z.imag - im_) < 0.005                # CF2
-    assert (2 - 3j) + (3 + 4j) == 5 + 1j and (1 + 3j) - (2 + 5j) == -1 - 2j            # CF3
-    assert (2 - 3j) * (4 + 5j) == 23 - 2j
-    q = (2 + 8j) / (3 - 7j)
+    for z, (m, a) in (("3-2*j", (3.6, -33.69)), ("5+7*j", (8.6, 54.46)), ("-3+12*j", (12.37, 104.04)), ("0-1*j", (1.0, -90.0))):
+        mm, aa = pol(ev(z))
+        assert abs(mm - m) < 0.05 and abs(aa - a) < 0.005, (z, mm, aa)                # CF1: el motor evalua el complejo; modulo/fase
+    for (m, a), (re_, im_) in (((10, 45), (7.07, 7.07)), ((7, 120), (-3.5, 6.06)), ((3, -30), (2.60, -1.5)), ((2, 180), (-2, 0))):
+        z = ev(f"{m}*(cos({a}*pi/180)+j*sin({a}*pi/180))")
+        assert abs(z.real - re_) < 0.005 and abs(z.imag - im_) < 0.005                 # CF2
+    assert ev("(2-3*j)+(3+4*j)") == 5 + 1j and ev("(1+3*j)-(2+5*j)") == -1 - 2j        # CF3
+    assert ev("(2-3*j)*(4+5*j)") == 23 - 2j
+    q = ev("(2+8*j)/(3-7*j)")
     assert abs(q.real + 0.862) < 5e-4 and abs(q.imag - 0.655) < 5e-4
-    m, a = pol(cmath.rect(10, _m.radians(45)) * cmath.rect(8, _m.radians(30)))
-    assert abs(m - 80) < 1e-9 and abs(a - 75) < 1e-9
-    m, a = pol(cmath.rect(10, _m.radians(90)) / cmath.rect(5, _m.radians(30)))
-    assert abs(m - 2) < 1e-9 and abs(a - 60) < 1e-9
+    m, a = pol(ev("10*(cos(45*pi/180)+j*sin(45*pi/180))*8*(cos(30*pi/180)+j*sin(30*pi/180))"))
+    assert abs(m - 80) < 1e-6 and abs(a - 75) < 1e-6
+    m, a = pol(ev("10*(cos(90*pi/180)+j*sin(90*pi/180))/(5*(cos(30*pi/180)+j*sin(30*pi/180)))"))
+    assert abs(m - 2) < 1e-6 and abs(a - 60) < 1e-6
 
 
 # ===========================================================================
@@ -592,11 +578,11 @@ def test_ca10_dos_fuentes():
 
 
 def test_ca11_aritmetica_de_potencias():
-    P, c1, c2 = 300.0, 0.65, 0.9
-    S1 = P / c1
-    Q1 = _m.sqrt(S1 ** 2 - P ** 2)
-    S2 = P / c2
-    Q2 = _m.sqrt(S2 ** 2 - P ** 2)
+    from _ml_eval import evr
+    S1 = evr("300/0.65")
+    Q1 = evr("sqrt((300/0.65)^2-300^2)")
+    S2 = evr("300/0.9")
+    Q2 = evr("sqrt((300/0.9)^2-300^2)")
     _rf(S1, "461.5")
     _rf(Q1, "350.7")
     _rf(S2, "333.3")

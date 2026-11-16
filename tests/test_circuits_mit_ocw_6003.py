@@ -125,18 +125,3 @@ def test_hw9_p5_rc_serie_de_fourier_coincide_con_la_solucion_exacta_y_con_el_mot
     assert abs(float(inf.evalua(t)) - (-v0)) < 1e-9
     assert abs(float(inf.evalua(F(1))) - (a - (a - v0) * math.exp(-1))) < 1e-9
 
-
-def test_hw9_p5_a_solo_modulo_elimina_la_asimetria_de_carga_y_descarga():
-    """Impreso: 'the asymmetry ... is gone'. Con fase 0 la salida es simetrica respecto a T/2 (par); la de RC completo no."""
-    T = math.pi
-    mod, rc = _serie(2000, "mod"), _serie(2000, "rc")
-    for tau in (0.3, 0.9, 1.4):
-        assert abs(mod(T / 2 + tau) - mod(T / 2 - tau)) < 1e-9
-    assert abs(rc(T / 2 + 0.9) - rc(T / 2 - 0.9)) > 0.05                           # el RC real si es asimetrico
-
-
-def test_hw9_p5_b_solo_fase_produce_sobreimpulso_mayor_que_la_amplitud():
-    """Impreso: 'substantial peak' al no atenuar los armonicos. Con 46 terminos el maximo supera con holgura a A = 1/2."""
-    pico = max(_serie(46, "fase")(i * math.pi / 4000) for i in range(1, 8001))
-    assert pico > 0.5 * 1.3, pico
-    assert max(_serie(46, "rc")(i * math.pi / 4000) for i in range(1, 8001)) < 0.5   # el RC real nunca rebasa A

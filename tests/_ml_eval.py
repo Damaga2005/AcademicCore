@@ -50,3 +50,12 @@ def resuelve(ecuacion, var=None):
 def derivada(expr, var, en):
     r = calc("derivar", {"expr": expr, "var": var}, sellos=("verificado",))
     return mx.valor_real(mx.parse(r.exacto.replace("·", "*").replace("²", "^2")), en)
+
+
+def evq(expr) -> Fraction:
+    """Valor EXACTO (racional) de una expresion por el Math Lab; falla si el resultado no es racional."""
+    r = calc("complejo", expr)
+    t = r.exacto if isinstance(r.exacto, str) else str(r.exacto)
+    if "≈" in t or "√" in t or "π" in t:
+        raise AssertionError(f"el resultado no es racional: {t}")
+    return Fraction(t)

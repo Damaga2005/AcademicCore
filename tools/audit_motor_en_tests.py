@@ -33,9 +33,9 @@ def _toca_modulo(path):
                 ruta = os.path.join(os.path.dirname(path), a.name + ".py")
                 if os.path.exists(ruta) and any(_toca_modulo(ruta).values()):
                     eng.add(a.asname or a.name)
-        elif isinstance(n, ast.ImportFrom) and n.module and (n.module.startswith("tests.") or n.module == "_cce_red"):
+        elif isinstance(n, ast.ImportFrom) and n.module and (n.module.startswith("tests.") or n.module in ("_cce_red", "_ml_eval")):
             ruta = os.path.join(os.path.dirname(path), n.module.split(".")[-1] + ".py")
-            if n.module == "_cce_red":
+            if n.module in ("_cce_red", "_ml_eval"):          # ayudas de tests que llaman al motor (tests/_ml_eval.py usa el Math Lab)
                 eng.update(a.asname or a.name for a in n.names)
             elif os.path.exists(ruta):
                 ext = _toca_modulo(ruta)
@@ -80,7 +80,7 @@ def analiza(path):
 
 
 _CLASES = (   # (regex sobre «fichero::prueba», clase). La primera que case manda; el resto es «ejercicio sin calculadora/entrada en el motor».
-    (r"::test_(catalogo|inventario|.*cuenta|.*hay_|los_57|todos_los_items|el_inventario|el_recuento|el_documento|un_(simbolo|item|modulo)|"
+    (r"::test_(catalogo|inventario|.*se_enlazan|.*cuenta|.*hay_|los_57|todos_los_items|el_inventario|el_recuento|el_documento|un_(simbolo|item|modulo)|"
      r"82_filas|huellas|cursos_mit|resumen|urls_de|las_discrepancias_estan|sin_referencias|el_paquete_antiguo|el_corpus)", "meta: inventario/documento/higiene del repositorio (no es un ejercicio)"),
     (r"ci15_informe_ui|ci15_previos|ola53_portapapeles|ci4_rendimiento|ci5_traduccion_real|ci13_ola4|ci15_touchstone|test_circuits_spice\.py",
      "UI/IO/rendimiento: no es un calculo de circuito"),
