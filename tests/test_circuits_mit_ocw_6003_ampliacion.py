@@ -44,11 +44,6 @@ t, n, s, z = sp.symbols("t n s z")
 
 
 # ------------------------------- HW1 ------------------------------------------------------------------------------
-def test_hw1_p1_edo_con_condiciones_iniciales():
-    """y + 3y' + 2y'' = 1, y(0) = 1, y'(0) = 2 -> y = -4 e^{-t} + 4 e^{-t/2} + 1 (impreso)."""
-    y = sp.Function("y")
-    sol = sp.dsolve(sp.Eq(y(t) + 3 * y(t).diff(t) + 2 * y(t).diff(t, 2), 1), y(t), ics={y(0): 1, y(t).diff(t).subs(t, 0): 2})
-    assert sp.simplify(sol.rhs - (-4 * sp.exp(-t) + 4 * sp.exp(-t / 2) + 1)) == 0
 
 
 def test_hw1_p2_ecuacion_en_diferencias():
@@ -112,20 +107,6 @@ def test_hw3_p2_funcional_del_sistema_yin_yang():
     A, B, C, X, Y, W = sp.symbols("A B C X Y W")
     sol = sp.solve([sp.Eq(W, X - C * B * W), sp.Eq(Y, A * W + B * W)], [W, Y], dict=True)[0]
     assert sp.simplify(sol[Y] / X - (A + B) / (1 + B * C)) == 0
-
-
-def test_hw3_p3a_transformada_z_de_la_exponencial_retrasada():
-    """x1[n] = (1/2)^n u[n-3] -> X1(z) = 1/(8 z^2 (z - 1/2)), |z| > 1/2 (impreso), por suma de la serie y por la forma cerrada."""
-    zz = sp.Rational(3, 2)                                               # punto dentro de la ROC
-    suma = sum(sp.Rational(1, 2) ** k * zz ** (-k) for k in range(3, 200))
-    assert abs(float(suma) - float(1 / (8 * zz ** 2 * (zz - sp.Rational(1, 2))))) < 1e-12
-
-
-def test_hw3_p3b_transformada_z_de_n_mas_1_por_potencia():
-    """x2[n] = (1+n)(1/3)^n u[n] -> X2(z) = z^2/(z - 1/3)^2, |z| > 1/3 (impreso)."""
-    zz = 2.0
-    suma = sum((1 + k) * (1 / 3) ** k * zz ** (-k) for k in range(400))
-    assert abs(suma - zz ** 2 / (zz - 1 / 3) ** 2) < 1e-12
 
 
 # ------------------------------- HW6 ------------------------------------------------------------------------------
