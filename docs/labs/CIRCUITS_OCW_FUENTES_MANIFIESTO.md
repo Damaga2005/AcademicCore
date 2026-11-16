@@ -85,9 +85,9 @@ Estado = lo que cubren hoy los tests de `tests/test_circuits_mit_ocw_*.py` y `te
 | `6-101-spring-2007/static_resources/ed14486ba436e94fc67f7885b36dcd52_st07_ps3solution.pdf` | parcial: P1, P4 | `791d426b06f2562688409408f42e97d72ee7e9e8222073df444cd6e2704f8f79` |
 | `6-101-spring-2007/static_resources/fcbf53caf88f379809d99a3795d65b41_st07_ps4solution.pdf` | parcial: P1, P4 | `223051399db79ef6ebf075c4b38a9c0a163e5f5bbae722f9b93c64789517d456` |
 | `6-622-spring-2023/static_resources/mit6_622_s23_assess01_sol.pdf` | usado: P1 (unico, 3 apartados) | `fe7851de97d72ca6b58e27f64708d5f64a45d48f2cd5e54601755769bbfff953` |
-| `6-622-spring-2023/static_resources/mit6_622_s23_assess02_sol.pdf` | parcial: P1 (balance volt-segundo; topologia sin reconstruir) | `ac34b5da4396f111658f012b97af2ba2fbafdf9c2ad74a6a15ff85c6586444f5` |
+| `6-622-spring-2023/static_resources/mit6_622_s23_assess02_sol.pdf` | leido completo: P1 a-c (unico); (a)(b) motor `estacionario` (zeta) coincide; (c) sin confirmar, el motor falla cerrado | `ac34b5da4396f111658f012b97af2ba2fbafdf9c2ad74a6a15ff85c6586444f5` |
 | `6-622-spring-2023/static_resources/mit6_622_s23_assess03_sol.pdf` | usado: P1 (unico) | `d64ad14e98eb10895ce24cca259034a6b671aa10d71391baefc97a93f429b455` |
-| `6-622-spring-2023/static_resources/mit6_622_s23_assess04_sol.pdf` | parcial: P1(b)(c)(d); (a) es un dibujo | `c25d4a12522eb81a6c7dce55d368c75ab91f81cf5f79792be9c7c99d0087a0bd` |
+| `6-622-spring-2023/static_resources/mit6_622_s23_assess04_sol.pdf` | leido completo: P1 a-d (unico); (b), (c) V1>0/V2<0 y (d) D=0.3-0.4 coinciden con el motor `estacionario` + `T`; exclusividad de (c) y D>0.5 sin confirmar (falla cerrado); (a) dibujo | `c25d4a12522eb81a6c7dce55d368c75ab91f81cf5f79792be9c7c99d0087a0bd` |
 | `6-622-spring-2023/static_resources/mit6_622_s23_assess05_sol.pdf` | parcial: P1 (Rth,jc de grafica del fabricante: no verificado) | `e4670a2f0136a19252e9118a36949c6be5dba8670e04aa0fd78649008c111af2` |
 | `6-622-spring-2023/static_resources/mit6_622_s23_assess06_sol.pdf` | parcial: P1(a); (b) cualitativo | `249c9ff5680f803ab44ea1dd5db5c505b8f77e2d29af09a01bce1cf80f37d047` |
 | `6-622-spring-2023/static_resources/mit6_622_s23_assess07_sol.pdf` | usado: P1 (unico) | `f091fb800b62d127dfcf1cf6b33ce738c81834655cb9839301fde7c7e55bcc8e` |
@@ -111,7 +111,7 @@ Estado = lo que cubren hoy los tests de `tests/test_circuits_mit_ocw_*.py` y `te
 | `tudelft/Answers_Exam_ET4252_20080828.pdf` | parcial: Q1 VCO, Q2 (Q3 MOS no probado) | `002bdbfa0280eb7f41af4d68d5d1e41c8cfb8e85e4e271c292db9d40c6e816f9` |
 | `tudelft/Answers_Exam_ET4252_20090121.pdf` | parcial: Q1 VCO, Q2, Q3(a) | `1aef920a0b187bc2df9d7181143ea2f8d88355ebf1ccff308301ee2b548410cb` |
 
-Resumen por estado (cuenta de PDF, no de problemas): {'parcial': 54, 'usado': 14, 'revisado': 13, 'parcial (copia de ps2)': 1}.
+Resumen por estado (cuenta de PDF, no de problemas): {'leido completo': 2, 'parcial': 52, 'parcial (copia de ps2)': 1, 'revisado': 13, 'usado': 14}.
 
 ## Lo que no está en esta lista
 

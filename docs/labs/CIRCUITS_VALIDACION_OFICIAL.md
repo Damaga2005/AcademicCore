@@ -213,3 +213,21 @@ Resumen del estado de la suite local de Circuits tras todo lo anterior: 336 fich
 **Actualización final (misma fecha): `ci2_diodos_sin_limites` termina y pasa.** Con `timeout 7000`: **83 pruebas pasadas en 6820 s (1 h 54 min)**; las lentas son pruebas contra RK4 propio marcadas `perf` (2754 s, 1752 s, 1227 s, 617 s, 181 s). Por tanto el fichero ya no está «sin terminar»: solo exige más de 1500 s.
 
 **Estado final de la suite local de Circuits (2026-11-16, sin CI remoto):** de 460 ficheros, 336 pasan sin GUI, 118 con GUI offscreen (2556 pruebas), 1 pasa con 7000 s (`ci2_diodos_sin_limites`), 2 se omiten por faltar ficheros de medida (`ci15_touchstone_*`) y **1 falla, preexistente y sin arreglar** (`ci9_ola37_osciladores_reales::test_pierce_crece_a_la_tasa_del_polo`, diagnóstico arriba). Además `tests/test_mathlab*.py` completo (incl. `test_mathlab_ui` y `..._upc`) pasa. El CI remoto no se ha ejecutado.
+
+## Lectura de PDF: 6.622 Assessment #2 y #4 (2026-11-16, quinta tanda)
+
+Releídos como imagen (soluciones manuscritas escaneadas, sin capa de texto) `mit6_622_s23_assess02_sol.pdf` y `mit6_622_s23_assess04_sol.pdf`; el manifiesto los pasa de «parcial» a «leido completo» (cada uno tiene un único problema). Los dos eran «NO SOPORTADO» porque `calc_dcdc` no tiene esas topologías; ahora se resuelven por el disparo periódico (`sim_transitorio.estacionario`) sobre un netlist, con el transformador ideal `T` del motor en el A4.
+
+| Fichero | Apartado | Oficial | Motor | Resultado |
+|---|---|---|---|---|
+| `test_circuits_mit_ocw_6622_assess02_zeta_motor.py` | A2 P1(a) | VC1 = −V2 | VC1/V2 = −1 (≤ 1 %, D = 0,3/0,5/0,6) | coincide |
+| idem | A2 P1(b) | V2/V1 = D/(1−D) | igual dentro del 1 % | coincide |
+| idem | A2 P1(c) | solo V1 > 0 | con V1 < 0 y diodo parásito el disparo falla cerrado (`InvarianteRota`) | sin confirmar (xfail estricto) |
+| `test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py` | A4 P1(b) | V2/V1 = D/((1+N1/N2)D − N1/N2) | coincide en 4 casos (3 %) | coincide |
+| idem | A4 P1(c) V1 > 0, V2 < 0 | permitidas | V2 < 0 con V1 = 100 V, D = 0,3, diodo real | coincide (caso admisible) |
+| idem | A4 P1(d) | 0 < D < 0,5 para N1 = N2 | D = 0,3 y 0,4 funcionan; D = 0,6 falla cerrado | mitad inferior coincide; D > 0,5 sin confirmar (xfail estricto) |
+| idem | A4 P1(a) | dibujo | — | NO SOPORTADO (no hay nada que comparar) |
+
+Qué NO prueba: que V1 < 0 (A2, A4) o D > 0,5 (A4) sean inadmisibles; el motor solo dice que no converge, y eso no es la respuesta oficial. Los valores L, C, R, f y V1 los elegí yo (los enunciados no los dan); las tolerancias (1 % y 3 %) cubren Ron/caída del diodo, rizado y paso del trapecio, y están declaradas en cada fichero. La topología del A2 se reconstruyó de la figura (diodo con ánodo en Y: se comprobó ampliando) y la del A4 también; si la lectura de la figura fuese errónea, el acuerdo con la fórmula oficial sería casual (poco probable con 7 casos, pero no demostrado).
+
+Comandos y resultado local: `PYTHONPATH=src:. python -m pytest -o addopts="" tests/test_circuits_mit_ocw_6622_evaluaciones_motor.py tests/test_circuits_mit_ocw_6622_assess02_zeta_motor.py tests/test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py` → 21 passed, 3 xfailed; `tests/test_circuits_ocw_manifiesto.py` y `tests/test_circuits_matriz_trazable.py` → 15 passed. Auditoría estática: 5714 pruebas, 5590 con motor, 124 sin motor (las 2 nuevas son los tests de catálogo).
