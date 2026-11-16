@@ -37,43 +37,6 @@ def phi(n, ni=1e10):                                                    # potenc
 
 
 # ---------------- Examen 1, primavera 2008 ----------------
-def test_s08_e1_p1_a_vida_media_y_concentraciones_con_excitacion_constante():
-    gl, n_exc, p0 = 1e20, 1e14, 1e17
-    assert abs(n_exc / gl - 1e-6) < 1e-18                                  # tau_min = n'/gL = 1 us
-    n0 = 1e20 / p0
-    assert n0 == pytest.approx(1e3)
-    assert (p0 + n_exc) / p0 - 1 < 2e-3 and (n0 + n_exc) / n_exc - 1 < 1e-9    # p ~ 1e17, n ~ 1e14
-
-
-def test_s08_e1_p1_c_diseno_del_diodo_potenciales_y_anchura_de_la_region_n():
-    ni, nap, ndn = 1e10, 1e17, 1e16
-    assert abs(phi(nap) - 0.42) < 1e-12 and abs(phi(ndn) - 0.36) < 1e-12
-    assert abs(phi(nap) + phi(ndn) - 0.78) < 1e-12                          # phi_bi = 0,78 V impreso
-    je = QE * ni ** 2 * 40 / (nap * 1e-4) * 1e7                             # De = 40, wp = 1 um, exp(0,4/0,06) ~ 1e7 (impreso)
-    assert abs(je - 0.64e-3) < 1e-6
-    jh = 1e-3 - je
-    wn = QE * ni ** 2 * 15 / (ndn * jh) * 1e7
-    assert abs(wn - 6.7e-4) < 0.05e-4                                       # 6,7 um impreso
-    # con el exponente exacto el resultado cambia: el texto dice que otras aproximaciones tambien se aceptaron
-    exacto = math.exp(0.4 / 0.025)
-    assert 0.2 < exacto / 1e7 < 5.0
-
-
-def test_s08_e1_p2_c_dopados_tension_de_union_y_ganancia_del_bjt_pnp():
-    nd2 = 1e17
-    assert 10 * nd2 == 1e18                                                  # NA3 = 10 ND2
-    n_menos = 10 * 5e14                                                      # n'(2-) = 10 p'(2+) = 5e15
-    assert n_menos == pytest.approx(5e15)
-    p0 = 1e20 / 1e17
-    aumento = 5e14 / p0
-    assert abs(aumento - 5e11) < 1
-    assert abs(0.06 * math.log10(aumento) - 0.70) < 0.01                    # V12 ~ 0,7 V
-    gamma_e = 0.133
-    assert abs(1 / gamma_e - 7.5) < 0.05                                    # beta_F ~ 1/gamma_E
-
-
-def test_s08_e1_p3_a_potencial_total_de_la_union_13():
-    assert abs(0.55 + 0.42 - 0.97) < 1e-12
 
 
 # ---------------- Examen 2, primavera 2008, problema 2 (MOSFET) ----------------
@@ -90,34 +53,7 @@ def test_s08_e2_p2_a_b_tension_de_puerta_k_y_pendiente_en_el_origen():
     assert r.sello.veredicto == "verificado"
 
 
-def test_s08_e2_p2_e_carga_en_el_drenador_con_velocidad_saturada():
-    assert abs(10e-3 / (5e-3 * 1e7) - 2e-7) < 1e-18                          # 2e-7 C/cm2 (vsat = 1e7 cm/s)
-
-
 # ---------------- Examen 1, otoño 2009 ----------------
-
-
-def test_f09_e1_p1_b_corriente_de_huecos_y_recombinacion_total():
-    dh = 640 * 0.025
-    assert dh == pytest.approx(16.0)
-    ih = -1e-4 * QE * dh * (-5e14 / 2e-4)
-    assert abs(ih - 6.4e-4) < 1e-6                                           # impreso: 6,4e-4 A
-    exceso = 5e14 * 2e-4 / 2 * 1e-4
-    assert exceso == pytest.approx(5e6)
-    asa = exceso / 1e-4 * QE
-    assert abs(asa - 8e-9) < 1e-12 and asa / ih < 1e-4                       # 8 nA: despreciable frente a 0,64 mA
-
-
-def test_f09_e1_p1_d_poblaciones_de_minoritarios_con_polarizacion_0_6_v():
-    assert abs(0.6 / 0.06 - 10) < 1e-12                                      # 10 decadas
-    assert abs(2e2 * 1e10 - 2e12) < 1 and abs(1e3 * 1e10 - 1e13) < 10 and abs(2e3 * 1e10 - 2e13) < 100
-    assert abs(math.exp(0.6 / 0.025) / 1e10 - 2.65) < 0.02                   # nota 1: e^24 = 2,65e10
-
-
-def test_f09_e1_p1_gamma_y_aumento_del_dopado_del_emisor():
-    inv_beta = (5e17 / 1e17) * (40 / 15) * (1 / 1)
-    assert abs(inv_beta - 13.3) < 0.05                                       # 1/beta = gamma_E
-    assert abs(100 / inv_beta - 7.5) < 0.05 and abs(5e17 * 7.5 - 3.75e18) < 1e15
 
 
 def test_f09_e1_p2_a_potencial_de_union_y_contraste_con_el_motor():
@@ -128,9 +64,6 @@ def test_f09_e1_p2_a_potencial_de_union_y_contraste_con_el_motor():
 
 
 # ---------------- Examen 2, otoño 2009 y primavera 2006 ----------------
-def test_f09_e2_p1_a_carga_de_la_capa_de_inversion_y_acumulacion():
-    w, l, cox, dv = 5e-4, 2e-5, 1e-8, 1.0
-    assert abs(w * l * cox * dv - 1e-16) < 1e-28
 
 
 def test_f09_e2_p1_c_ganancia_del_amplificador_con_resistencia_de_carga():

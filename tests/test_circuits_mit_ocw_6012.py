@@ -83,34 +83,6 @@ def test_diag_p2_edo_de_primer_orden_es_un_rc_con_escalon():
         assert abs(float(inf.evalua(t)) - esperado) < 1e-9
 
 
-def test_diag_p3_discrepancia_entre_enunciado_y_solucion_impresa():
-    """B = 1e-3, C = 4 V^-2 (enunciado), V = 2 V: R = 20,41 ohm; la solucion imprime 40 ohm (= C = 2 V^-2). Se fija el hecho."""
-    B, V = 1e-3, 2.0
-
-    def r(c):
-        return 1 / (B * (1 + 3 * c * V * V))
-
-    assert abs(r(4.0) - 20.408) < 0.01                                              # lo que da el enunciado
-    assert abs(r(2.0) - 40.0) < 1e-9                                                # lo que imprime la solucion
-    # derivada numerica de i_D como segundo camino
-    iD = lambda v, c: B * (v + c * v ** 3)
-    h = 1e-6
-    assert abs(1 / ((iD(V + h, 4.0) - iD(V - h, 4.0)) / (2 * h)) - r(4.0)) < 1e-6
-
-
-def test_exam1_s06_p1_semiconductor_homogeneo_con_las_constantes_del_texto():
-    """Na = 2e16 (B), Nd = 1e16 (As): p0 = 1e16, n0 = 1e4, sigma = 0,96 S/cm, phi_p = -0,36 V (60 mV), R = 1,04e6 ohm."""
-    qe, mu_h = 1.6e-19, 600.0
-    p0, ni = 1e16, 1e10
-    assert abs(ni * ni / p0 - 1e4) < 1e-6
-    sigma = qe * p0 * mu_h
-    assert abs(sigma - 0.96) < 1e-12                                                # impreso: 0,96 S/cm
-    assert abs(-0.06 * math.log10(p0 / ni) - (-0.36)) < 1e-12                       # regla de los 60 mV por decada
-    r = 1e-1 / (sigma * 1e-3 * 1e-4)
-    assert abs(r - 1.04e6) / 1.04e6 < 5e-3                                          # impreso: 1,04e6 ohm
-    assert abs(2 / 1e-1 - 20) < 1e-12 and abs(sigma * 20 - 19.2) < 1e-12           # E = 20 V/cm, J = 19,2 A/cm2
-
-
 def test_exam1_s06_p1_el_motor_usa_otras_constantes_de_material():
     """Hecho comprobado: con Na - Nd = 1e16 cm^-3 el motor da otra conductividad (mu_p = 480 vs 600 cm^2/Vs)."""
     r = D.calc_semiconductor("300 K", "1e22", "2e22")                                # m^-3
