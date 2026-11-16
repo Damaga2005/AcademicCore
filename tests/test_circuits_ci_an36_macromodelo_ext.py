@@ -115,6 +115,7 @@ def oraculo_wien(args, kw, y0, periodos=40):
     tfin = periodos * T
     t, y, modo = 0.0, np.array(y0, float), 0
     ts, vs = [], []
+    dir_codo = 0          # tras cruzar el codo, el siguiente cruce es en sentido contrario
     while t < tfin:
         evs = []
         if modo == 0 and tope is not None:
@@ -123,7 +124,7 @@ def oraculo_wien(args, kw, y0, periodos=40):
             evs.append(e1)
             if integ:
                 e2 = lambda _t, z: abs(z[2]) - vsat      # codo: reinicia la integración
-                e2.terminal = True
+                e2.terminal, e2.direction = True, -dir_codo
                 evs.append(e2)
         elif modo != 0:
             e3 = lambda _t, z, s=modo: s * libre(z)
@@ -140,6 +141,9 @@ def oraculo_wien(args, kw, y0, periodos=40):
             vs.extend(nudos(Y[0, j], Y[1, j], va_de(Y[:, j]))[0] for j in range(len(tt)))
         y, t_new = sol.y[:, -1].copy(), sol.t[-1]
         if sol.status == 1:
+            if modo == 0 and integ and abs(abs(y[2]) - vsat) < 1e-9 * vsat:
+                dw = deriv(y, 0)[2]
+                dir_codo = 1 if math.copysign(1.0, y[2]) * dw > 0 else -1
             if modo == 0 and abs(abs(y[2]) - tope) < 1e-9 * tope:
                 modo = 1 if y[2] > 0 else -1
                 y[2] = math.copysign(tope, y[2])
