@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-16 (11) - Circuitos: macromodelo de op-amp (f2, Rin, Rcm, Ro, recuperación) y error medido del balance de la cuadratura (CI-AN-36, CI-AN-37)
+
+- Nuevo `ciclo_limite_real`: `ciclo_limite_wien_real` / `ciclo_limite_desfase_real` añaden polo secundario `f2`, `rin` (diferencial), `rcm` (modo común), `ro` y `t_rec` (la etapa de ganancia sigue congelada t_rec tras soltar el raíl; modo híbrido temporizado). Los nudos sin condensador son algebraicos (Newton escalar con salvaguarda o Newton 2×2 con Ro en el desfase). `t_rec ≥ T/8` y `t_rec` sin Vsat fallan cerrado.
+- Nuevos `ciclo_exacto_cuadratura` y `error_balance_cuadratura`: el error del primer armónico de la cuadratura se mide contra el ciclo límite exacto del mismo modelo (sustituye al indicador (R/Rn)·THD_i, que era ~20 veces holgado).
+- Comprobado: `tests/test_circuits_ci_an37_cuadratura_error_balance.py` 6 passed (exacto contra DOP853 < 1e-6; escala (R/Rn)²); `tests/test_circuits_ci_an36_ciclo_limite_real.py` 13 passed en tres ejecuciones (equivalencia con la ruta anterior < 1e-8; 6 casos contra un oráculo nodal con Newton 3×3 propio y saturación por eventos, < 1e-4; límites; recuperación; entradas inválidas).
+- Defectos de los oráculos encontrados y corregidos (no del motor): ventana del fundamental recortada a la malla (5e-6), `fsolve` lento y con desbordamiento de sinh, amortiguamiento que se repetía junto a la raíz, y un límite f2 = 1e10 que exigía ~1e8 pasos por periodo.
+- No probado: polos más allá del segundo, corriente de polarización y offset, límite de corriente de salida, recuperación dependiente de la profundidad de saturación; el error de la cuadratura es una diferencia calculada para los parámetros dados, no una cota analítica.
+
 ## 2026-11-16 (10) - Circuitos: ciclo límite con op-amp real (GBW, A0, slew, Vsat) y regla 11 sin caso (CI-AN-36, CI-AN-37)
 
 - Nuevo `ciclo_limite_opamp`: `ciclo_limite_wien` y `ciclo_limite_desfase` calculan el ciclo límite exacto del modelo (sin primer armónico) con op-amp de polo dominante (GBW, A0 opcional), slew rate y saturación como modos híbridos con eventos localizados por bisección. Disparo sobre la sección de Poincaré + Newton amortiguado, RK4 en doble precisión con h ≤ 1/ω_t; falla cerrado si h/2 cambia la amplitud o el periodo más de 1e-5, si Newton no converge, si la oscilación se extingue o si el ciclo es inestable.
