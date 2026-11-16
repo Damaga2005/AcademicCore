@@ -3,28 +3,34 @@
 
 Amplía ``ciclo_limite_opamp`` con:
 
-* **polo secundario** ``f2``: la salida interna sigue a la etapa de ganancia con
-  ``dv_a/dt = ω₂·(x − v_a)``;
+* **polos no dominantes** ``polos = (f2, f3, …)`` (o ``f2`` solo): una cascada de etapas de primer
+  orden tras la de ganancia, ``dp₁/dt = ω₂·(x − p₁)``, ``dp_k/dt = ω_{k+1}·(p_{k−1} − p_k)``; la
+  última es la salida interna ``v_a``;
 * **impedancia de entrada** diferencial ``rin`` (entre v₊ y v₋) y de modo común ``rcm`` (de cada
   entrada a masa);
-* **impedancia de salida** ``ro`` en serie con la salida interna ``v_a``;
-* **retardo de recuperación** ``t_rec``: tras dejar de empujar contra el raíl, la etapa de ganancia
-  sigue congelada ``t_rec`` segundos antes de volver a la zona lineal.
+* **corrientes de polarización** ``ib_mas`` / ``ib_menos`` (salen del nudo hacia la entrada) y
+  **tensión de offset** ``vos`` (se suma a ``v₊ − v₋``); en el desfase v₊ está a masa y ``ib_mas``
+  no actúa;
+* **impedancia de salida** ``ro`` en serie con ``v_a`` y **límite de corriente de salida**
+  ``ilim`` (exige ``ro > 0``): la corriente ``(v_a − v_o)/ro`` se recorta a ``±ilim``;
+* **recuperación de la saturación**: ``recuperacion="fijo"`` con ``t_rec`` (la etapa de ganancia
+  sigue congelada t_rec tras soltar el raíl) o ``recuperacion="integrador"`` con ``v_sobre``: la
+  etapa interna ``w`` sigue integrando por encima del raíl hasta ``±(V_sat + v_sobre)`` y la salida
+  de la etapa es ``x = clip(w, ±V_sat)``; el retardo de recuperación es el tiempo que tarda ``w``
+  en volver al raíl, así que **depende de lo profunda que fue la saturación** (se informa).
 
-Etapa de ganancia (estado ``x``): ``dx/dt = ω_t·(v₊ − v₋)`` (o ``ω_p·(A₀·(v₊ − v₋) − x)`` con
-``A₀``), recortada a ``±SR``; la saturación limita ``x`` a ``±V_sat`` (modos híbridos: lineal,
-saturado y recuperación, con los cambios localizados por bisección dentro del paso). Sin polo
-secundario, ``v_a = x``.
+Etapa de ganancia (estado ``w``): ``dw/dt = ω_t·(v₊ − v₋ + V_os)`` (o ``ω_p·(A₀·(…) − w)`` con
+``A₀``), recortada a ``±SR``, con los cambios de modo (lineal, en el tope, recuperando) y el codo
+``|w| = V_sat`` localizados por bisección dentro del paso.
 
-Las tensiones de nudo no ligadas a condensadores son **algebraicas** y se resuelven en cada
-evaluación: en el Wien, la tensión ``v_d`` de los diodos (Newton escalar con salvaguarda de
-bisección, monótono); en el desfase, ``v_d`` (y ``v_o`` si ``ro > 0``) con Newton 2×2
-amortiguado. Ciclo límite por disparo y error estimado con ``h/2`` como en ``ciclo_limite_opamp``.
+Las tensiones de nudo sin condensador son **algebraicas** y se resuelven en cada evaluación: en el
+Wien, la tensión ``v_d`` de los diodos (Newton escalar con salvaguarda de bisección, monótono); en
+el desfase, ``v_d`` (y ``v_o`` si ``ro > 0``) con Newton 2×2 amortiguado. Ciclo límite por disparo
+y error estimado con ``h/2`` como en ``ciclo_limite_opamp``.
 
-Validez: ``t_rec`` ha de ser menor que T/8 (la recuperación no puede alcanzar la sección de
-Poincaré); si no, falla cerrado. No modela: corriente de polarización ni offset, limitación de
-corriente de salida, ruido, polos más allá del segundo, dependencia de la recuperación con la
-profundidad de la saturación (el retardo es fijo).
+Validez: ``t_rec`` < T/8 y la saturación no puede alcanzar la sección de Poincaré; si no, falla
+cerrado. No modela: ruido, deriva térmica, dependencia de Ib con la tensión de modo común,
+asimetría de los raíles ni de la recuperación, ni polos/ceros en la realimentación interna.
 """
 
 from __future__ import annotations
@@ -33,42 +39,93 @@ import math
 
 import numpy as np
 
-from .ciclo_limite_opamp import _biseca, _ciclo, _f, _fourier, _resultado, _rk4
+from .ciclo_limite_opamp import _biseca, _ciclo, _f, _fourier, _resultado, _rk4, _vuelta
 from .contrato import EntradaInvalida
 
 __all__ = ["ciclo_limite_desfase_real", "ciclo_limite_wien_real"]
 
 
 class _Macro:
-    def __init__(self, gbw, a0, sr, vsat, f2, ro, rin, rcm, t_rec):
+    def __init__(self, gbw, a0, sr, vsat, f2, ro, rin, rcm, t_rec, polos=None, ib_mas="0", ib_menos="0",
+                 vos="0", ilim=None, recuperacion="fijo", v_sobre=None):
         self.wt = 2 * math.pi * _f(gbw, "GBW")
         self.a0 = None if a0 is None else _f(a0, "A0")
         self.sr = None if sr is None else _f(sr, "SR")
         self.vsat = None if vsat is None else _f(vsat, "Vsat")
-        self.w2 = None if f2 is None else 2 * math.pi * _f(f2, "f2")
+        if f2 is not None and polos is not None:
+            raise EntradaInvalida("dé f2 o polos, no los dos")
+        lista = [f2] if f2 is not None else list(polos or [])
+        self.polos = [2 * math.pi * _f(x, "polo") for x in lista]
         self.ro = _f(ro, "Ro")
         self.gin = 0.0 if rin is None else 1 / _f(rin, "Rin")
         self.gcm = 0.0 if rcm is None else 1 / _f(rcm, "Rcm")
         self.t_rec = _f(t_rec, "t_rec")
+        self.ibp, self.ibm, self.vos = _f(ib_mas, "Ib+"), _f(ib_menos, "Ib−"), _f(vos, "Vos")
+        self.ilim = None if ilim is None else _f(ilim, "Ilim")
         if self.wt <= 0 or (self.a0 is not None and self.a0 <= 1) or (self.sr is not None and self.sr <= 0) \
-                or (self.vsat is not None and self.vsat <= 0) or (self.w2 is not None and self.w2 <= 0) \
-                or self.ro < 0 or self.gin < 0 or self.gcm < 0 or self.t_rec < 0:
-            raise EntradaInvalida("GBW, f2, Rin, Rcm, SR, Vsat > 0; A0 > 1; Ro, t_rec ≥ 0")
+                or (self.vsat is not None and self.vsat <= 0) or any(w <= 0 for w in self.polos) \
+                or self.ro < 0 or self.gin < 0 or self.gcm < 0 or self.t_rec < 0 \
+                or (self.ilim is not None and self.ilim <= 0):
+            raise EntradaInvalida("GBW, polos (f2), Rin, Rcm, SR, Vsat, Ilim > 0; A0 > 1; Ro, t_rec ≥ 0")
         if self.t_rec > 0 and self.vsat is None:
             raise EntradaInvalida("t_rec sin Vsat no tiene efecto: dé Vsat")
+        if self.ilim is not None and self.ro == 0:
+            raise EntradaInvalida("Ilim exige Ro > 0 (la corriente de salida es (v_a − v_o)/Ro)")
+        if recuperacion not in ("fijo", "integrador"):
+            raise EntradaInvalida("recuperacion: 'fijo' o 'integrador'")
+        self.integrador = recuperacion == "integrador"
+        if self.integrador:
+            if self.vsat is None or v_sobre is None or self.t_rec > 0:
+                raise EntradaInvalida("recuperacion='integrador' exige Vsat y v_sobre (y t_rec = 0)")
+            self.v_sobre = _f(v_sobre, "v_sobre")
+            if self.v_sobre <= 0:
+                raise EntradaInvalida("v_sobre > 0")
+            self.tope = self.vsat + self.v_sobre
+        else:
+            if v_sobre is not None:
+                raise EntradaInvalida("v_sobre solo con recuperacion='integrador'")
+            self.tope = self.vsat
 
-    def libre(self, vdif, x):
-        r = self.wt * vdif if self.a0 is None else self.wt / self.a0 * (self.a0 * vdif - x)
+    def libre(self, vdif, w):
+        vdif = vdif + self.vos
+        r = self.wt * vdif if self.a0 is None else self.wt / self.a0 * (self.a0 * vdif - w)
         if self.sr is not None:
             r = max(-self.sr, min(self.sr, r))
         return r
 
+    def x_de(self, w):
+        """Salida de la etapa de ganancia: con recuperación de integrador, ``clip(w, ±V_sat)``."""
+        return max(-self.vsat, min(self.vsat, w)) if self.integrador else w
+
+    def i_out(self, va, vo):
+        i = (va - vo) / self.ro
+        return i if self.ilim is None else max(-self.ilim, min(self.ilim, i))
+
+    def recortada(self, va, vo):
+        return self.ilim is not None and abs((va - vo) / self.ro) >= self.ilim
+
+    def w_max(self):
+        return max([self.wt] + self.polos)
+
+    def polos_d(self, x, p):
+        """Derivadas de la cascada de polos (``p`` = estados) alimentada por ``x``."""
+        d, ent = [], x
+        for w, pk in zip(self.polos, p):
+            d.append(w * (ent - pk))
+            ent = pk
+        return d
+
 
 class _ModeloReal:
-    """Modos: 0 lineal, ±1 saturado, ±2 recuperando (``x`` congelada, reloj en ``y[-1]``)."""
+    """Modos: 0 lineal, ±1 en el tope, ±2 recuperando (``w`` congelada, reloj en ``y[-1]``).
 
-    def __init__(self, f, ix, libre, vsat, t_rec):
-        self.f, self.ix, self.libre_y, self.vsat, self.t_rec = f, ix, libre, vsat, t_rec
+    ``tope`` es el nivel en que se congela ``w`` (``V_sat``, o ``V_sat + v_sobre`` con recuperación de
+    integrador); ``codo`` (opcional) es el nivel ``V_sat`` en que la salida de la etapa deja de
+    seguir a ``w``: su cruce se localiza por bisección (no cambia de modo, preserva el orden del RK4).
+    """
+
+    def __init__(self, f, ix, libre, tope, t_rec, codo=None):
+        self.f, self.ix, self.libre_y, self.vsat, self.t_rec, self.codo = f, ix, libre, tope, t_rec, codo
 
     def vo(self, y):
         return y[self.ix]
@@ -88,6 +145,13 @@ class _ModeloReal:
         yn = _rk4(fm, y, h)
         if self.vsat is None:
             return yn, h, modo
+        if self.codo is not None and modo == 0:
+            a, b = abs(y[self.ix]) - self.codo, abs(yn[self.ix]) - self.codo
+            if a * b < 0:
+                sg = 1 if b > 0 else -1
+                th = _biseca(lambda m: sg * (abs(_rk4(fm, y, m)[self.ix]) - self.codo), h)
+                if th < h:
+                    return _rk4(fm, y, th), th, modo
         if modo == 0 and abs(yn[self.ix]) > self.vsat:
             s = 1 if yn[self.ix] > 0 else -1
             th = _biseca(lambda m: s * _rk4(fm, y, m)[self.ix] - self.vsat, h)
@@ -105,6 +169,26 @@ class _ModeloReal:
             ye[-1] = 0.0
             return ye, th, 0
         return yn, h, modo
+
+
+def _extra(mod, y, h, idx, T0, op, fun_io, fun_w, fun_vo, ts_w=None):
+    """Magnitudes del ciclo convergido: continua de v_o, corriente de salida máxima y, con
+    recuperación de integrador, la sobreexcitación máxima de ``w`` y el retardo de recuperación."""
+    _yc, T, (ts, vs) = _vuelta(mod, y, h, idx, fun_vo, 4 * T0)
+    ts, vs = np.asarray(ts), np.asarray(vs)
+    out = {"componente_continua_vo": float(np.trapezoid(vs, ts) / T)}
+    if op.ro > 0:
+        _yc, _T, (_t, io) = _vuelta(mod, y, h, idx, fun_io, 4 * T0)
+        out["Iout_max"] = float(np.max(np.abs(io)))
+    if op.integrador:
+        _yc, _T, (tw, ws) = _vuelta(mod, y, h, idx, fun_w, 4 * T0)
+        tw, ws = np.asarray(tw), np.abs(np.asarray(ws))
+        out["sobre_max"] = float(max(0.0, ws.max() - op.vsat))
+        # retardo: desde el último instante en el máximo de |w| hasta que |w| vuelve a V_sat
+        j = int(np.where(ws >= ws.max() - 1e-12 * max(1.0, ws.max()))[0][-1])
+        k = j + int(np.argmax(ws[j:] <= op.vsat)) if np.any(ws[j:] <= op.vsat) else None
+        out["retardo_recuperacion"] = None if k is None or ws.max() <= op.vsat else float(tw[k] - tw[j])
+    return out
 
 
 def _comun(r, c, rg, rf1, rf2, is_, n, vt, tol):
@@ -167,28 +251,33 @@ def _raiz_monotona(F, x0, escala, dF=None):
     return x
 
 
-def ciclo_limite_wien_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat=None, f2=None, ro="0",
-                           rin=None, rcm=None, t_rec="0", is_="1e-14", n="1", vt="0.025852",
-                           tol="1e-5") -> dict:
-    """Ciclo límite del Wien con el macromodelo (polo secundario, Rin, Rcm, Ro, recuperación)."""
+def ciclo_limite_wien_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat=None, f2=None, polos=None,
+                           ro="0", rin=None, rcm=None, t_rec="0", ib_mas="0", ib_menos="0", vos="0",
+                           ilim=None, recuperacion="fijo", v_sobre=None, is_="1e-14", n="1",
+                           vt="0.025852", tol="1e-5") -> dict:
+    """Ciclo límite del Wien con el macromodelo (polos, Rin, Rcm, Ib, Vos, Ro, Ilim, recuperación)."""
     R, C, RG, RF1, RF2, TOL, i, _di = _comun(r, c, rg, rf1, rf2, is_, n, vt, tol)
-    op = _Macro(gbw, a0, sr, vsat, f2, ro, rin, rcm, t_rec)
+    op = _Macro(gbw, a0, sr, vsat, f2, ro, rin, rcm, t_rec, polos, ib_mas, ib_menos, vos, ilim,
+                recuperacion, v_sobre)
     if 1 + (RF1 + RF2) / RG <= 3:
         raise EntradaInvalida("no arranca: 1 + (Rf1+Rf2)/Rg ≤ 3")
-    if 1 + RF1 / RG >= 3 and op.vsat is None:
-        raise EntradaInvalida("no limita: 1 + Rf1/Rg ≥ 3 y sin Vsat")
+    if 1 + RF1 / RG >= 3 and op.vsat is None and op.ilim is None:
+        raise EntradaInvalida("no limita: 1 + Rf1/Rg ≥ 3 y sin Vsat ni Ilim")
     T0 = 2 * math.pi * R * C
     if op.t_rec >= T0 / 8:
         raise EntradaInvalida("t_rec ≥ T/8: la recuperación alcanzaría la sección (fuera del modelo)")
     gm = 1 / RG + op.gcm + op.gin
     cache = [0.0]
-    con2 = op.w2 is not None
-    # estado: u1, vp, x, [va], reloj
+    npol = len(op.polos)
+    # estado: u1, vp, w, p_1..p_n, reloj
+
+    def va_de(y):
+        return y[2 + npol] if npol else op.x_de(y[2])
 
     def nudos(u1, vp, va):
         def vo_de(vd):
             ifb = i(vd)
-            vm = (ifb + vp * op.gin) / gm
+            vm = (ifb + vp * op.gin - op.ibm) / gm
             return vm + vd + ifb * RF1, vm, ifb
         dvo = lambda vd: _di(vd) * (1 / gm + RF1) + 1
         if op.ro == 0:
@@ -199,70 +288,80 @@ def ciclo_limite_wien_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat=No
 
             def F(vd):
                 vo, _vm, ifb = vo_de(vd)
-                return (va - vo) * go - ifb - (vo - u1 - vp) / R
-            dF = lambda vd: -dvo(vd) * (go + 1 / R) - _di(vd)
+                return op.i_out(va, vo) - ifb - (vo - u1 - vp) / R
+
+            def dF(vd):
+                vo = vo_de(vd)[0]
+                g = 0.0 if op.recortada(va, vo) else go
+                return -dvo(vd) * (g + 1 / R) - _di(vd)
         vd = _raiz_monotona(F, cache[0], 0.1, dF)
         cache[0] = vd
         vo, vm, _ifb = vo_de(vd)
         return vo, vm
 
     def f(y, modo):
-        u1, vp, x = y[0], y[1], y[2]
-        va = y[3] if con2 else x
-        vo, vm = nudos(u1, vp, va)
+        u1, vp, w = y[0], y[1], y[2]
+        vo, vm = nudos(u1, vp, va_de(y))
         ir1 = (vo - u1 - vp) / R
-        dx = 0.0 if modo else op.libre(vp - vm, x)
-        d = [ir1 / C, (ir1 - vp / R - (vp - vm) * op.gin - vp * op.gcm) / C, dx]
-        if con2:
-            d.append(op.w2 * (x - va))
+        dw = 0.0 if modo else op.libre(vp - vm, w)
+        d = [ir1 / C, (ir1 - vp / R - (vp - vm) * op.gin - vp * op.gcm - op.ibp) / C, dw]
+        d += op.polos_d(op.x_de(w), y[3:3 + npol])
         d.append(1.0 if abs(modo) == 2 else 0.0)
         return d
 
     def libre(y):
-        va = y[3] if con2 else y[2]
-        vo, vm = nudos(y[0], y[1], va)
+        vo, vm = nudos(y[0], y[1], va_de(y))
         return op.libre(y[1] - vm, y[2])
 
-    mod = _ModeloReal(f, 2, libre, op.vsat, op.t_rec)
-    salida = lambda y: nudos(y[0], y[1], y[3] if con2 else y[2])[0]
-    libres = [0, 2, 3] if con2 else [0, 2]
+    mod = _ModeloReal(f, 2, libre, op.tope, op.t_rec, op.vsat if op.integrador else None)
+    salida = lambda y: nudos(y[0], y[1], va_de(y))[0]
+    libres = [0, 2] + list(range(3, 3 + npol))
 
     def calc(h):
-        y0 = [0.0, 0.0, 1.0] + ([1.0] if con2 else []) + [0.0]
+        y0 = [0.0, 0.0, 1.0] + [1.0] * npol + [0.0]
         y, T, ts, vs, res, floq = _ciclo(mod, y0, 1, libres, T0, h, salida)
         arm = _fourier(ts, vs, T)
-        return {"T": T, "f": 1 / T, "A_fund": arm[0], "Vout_pico": max(abs(v) for v in vs),
-                "THD": math.sqrt(sum(a * a for a in arm[1:])) / arm[0], "armonicos": arm,
-                "residuo": res, "floquet_max": float(np.max(floq)), "estado_seccion": list(y)}
+        out = {"T": T, "f": 1 / T, "A_fund": arm[0], "Vout_pico": max(abs(v) for v in vs),
+               "THD": math.sqrt(sum(a * a for a in arm[1:])) / arm[0], "armonicos": arm,
+               "residuo": res, "floquet_max": float(np.max(floq)), "estado_seccion": list(y)}
+        fio = lambda z: op.i_out(va_de(z), salida(z))
+        out.update(_extra(mod, y, h, 1, T0, op, fio, lambda z: z[2], salida))
+        _yc, _T, (tp, vps) = _vuelta(mod, y, h, 1, lambda z: z[1], 4 * T0)
+        out["media_vmas"] = float(np.trapezoid(vps, tp) / _T)
+        return out
 
-    wmax = max(op.wt, op.w2 or 0.0, (op.wt if op.ro == 0 else op.wt))
-    out = _resultado(calc, T0, wmax, TOL)
+    out = _resultado(calc, T0, op.w_max(), TOL)
     out["convencion"] = ("ciclo límite exacto del modelo con macromodelo de op-amp (doble precisión); "
-                         "A_fund, THD y Vout_pico son los de la salida v_o tras Ro")
+                         "A_fund, THD, Vout_pico y la continua son los de la salida v_o tras Ro")
     return out
 
 
-def ciclo_limite_desfase_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat=None, f2=None, ro="0",
-                              rin=None, rcm=None, t_rec="0", topologia="alta_impedancia", is_="1e-14",
-                              n="1", vt="0.025852", tol="1e-5") -> dict:
-    """Ciclo límite del desfase RC (inversor, v₊ a masa) con el macromodelo."""
+def ciclo_limite_desfase_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat=None, f2=None, polos=None,
+                              ro="0", rin=None, rcm=None, t_rec="0", ib_mas="0", ib_menos="0", vos="0",
+                              ilim=None, recuperacion="fijo", v_sobre=None, topologia="alta_impedancia",
+                              is_="1e-14", n="1", vt="0.025852", tol="1e-5") -> dict:
+    """Ciclo límite del desfase RC (inversor, v₊ a masa: ``ib_mas`` no actúa) con el macromodelo."""
     R, C, RG, RF1, RF2, TOL, i, _di = _comun(r, c, rg, rf1, rf2, is_, n, vt, tol)
     if topologia not in ("alta_impedancia", "rg_ultima_r"):
         raise EntradaInvalida("topologia: 'alta_impedancia' o 'rg_ultima_r'")
-    op = _Macro(gbw, a0, sr, vsat, f2, ro, rin, rcm, t_rec)
+    op = _Macro(gbw, a0, sr, vsat, f2, ro, rin, rcm, t_rec, polos, ib_mas, ib_menos, vos, ilim,
+                recuperacion, v_sobre)
     k = 1.0 if topologia == "alta_impedancia" else RG / R
     necesaria = 3 * (k + 1) * (k + 4) / k - 1
     if (RF1 + RF2) / RG <= necesaria:
         raise EntradaInvalida(f"no arranca: (Rf1+Rf2)/Rg ≤ {necesaria}")
-    if RF1 / RG >= necesaria and op.vsat is None:
-        raise EntradaInvalida(f"no limita: Rf1/Rg ≥ {necesaria} y sin Vsat")
+    if RF1 / RG >= necesaria and op.vsat is None and op.ilim is None:
+        raise EntradaInvalida(f"no limita: Rf1/Rg ≥ {necesaria} y sin Vsat ni Ilim")
     T0 = 2 * math.pi * R * C * math.sqrt(3 * (k + 1))
     if op.t_rec >= T0 / 8:
         raise EntradaInvalida("t_rec ≥ T/8: la recuperación alcanzaría la sección (fuera del modelo)")
     gt = 1 / RG + op.gin + op.gcm                # v₊ = 0: Rin y Rcm de v₋ a masa
-    con2 = op.w2 is not None
+    npol = len(op.polos)
     cache = [0.0, 0.0]
-    # estado: u1, u2, u3, x, [va], reloj
+    # estado: u1, u2, u3, w, p_1..p_n, reloj
+
+    def va_de(y):
+        return y[4 + npol] if npol else op.x_de(y[3])
 
     def escalera(vo, vm, u1, u2, u3):
         v3 = vo - (u1 + u2 + u3)
@@ -276,12 +375,12 @@ def ciclo_limite_desfase_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat
     def resid(vd, vo, u1, u2, u3, va):
         ifb = i(vd)
         v3 = vo - (u1 + u2 + u3)
-        vm = (v3 / RG - ifb) / gt                 # KCL en v₋
+        vm = (v3 / RG - ifb - op.ibm) / gt       # KCL en v₋ (Ib− sale hacia la entrada)
         r1 = vm - vo - ifb * RF1 - vd             # rama de realimentación
         if op.ro == 0:
             return r1, va - vo, vm, ifb
         _v3, i1, _i2, _i3 = escalera(vo, vm, u1, u2, u3)
-        return r1, (va - vo) / op.ro + ifb - i1, vm, ifb
+        return r1, op.i_out(va, vo) + ifb - i1, vm, ifb
 
     def nudos(u1, u2, u3, va):
         if op.ro == 0:
@@ -317,34 +416,35 @@ def ciclo_limite_desfase_real(r, c, rg, rf1, rf2, *, gbw, a0=None, sr=None, vsat
         return vo, vm
 
     def f(y, modo):
-        u1, u2, u3, x = y[0], y[1], y[2], y[3]
-        va = y[4] if con2 else x
-        vo, vm = nudos(u1, u2, u3, va)
+        u1, u2, u3, w = y[0], y[1], y[2], y[3]
+        vo, vm = nudos(u1, u2, u3, va_de(y))
         _v3, i1, i2, i3 = escalera(vo, vm, u1, u2, u3)
-        dx = 0.0 if modo else op.libre(-vm, x)
-        d = [i1 / C, i2 / C, i3 / C, dx]
-        if con2:
-            d.append(op.w2 * (x - va))
+        dw = 0.0 if modo else op.libre(-vm, w)
+        d = [i1 / C, i2 / C, i3 / C, dw]
+        d += op.polos_d(op.x_de(w), y[4:4 + npol])
         d.append(1.0 if abs(modo) == 2 else 0.0)
         return d
 
     def libre(y):
-        vo, vm = nudos(y[0], y[1], y[2], y[4] if con2 else y[3])
+        vo, vm = nudos(y[0], y[1], y[2], va_de(y))
         return op.libre(-vm, y[3])
 
-    mod = _ModeloReal(f, 3, libre, op.vsat, op.t_rec)
-    salida = lambda y: nudos(y[0], y[1], y[2], y[4] if con2 else y[3])[0]
-    libres = [0, 1, 2, 4] if con2 else [0, 1, 2]
+    mod = _ModeloReal(f, 3, libre, op.tope, op.t_rec, op.vsat if op.integrador else None)
+    salida = lambda y: nudos(y[0], y[1], y[2], va_de(y))[0]
+    libres = [0, 1, 2] + list(range(4, 4 + npol))
 
     def calc(h):
-        y0 = [0.3, -0.2, 0.1, 0.0] + ([0.0] if con2 else []) + [0.0]
+        y0 = [0.3, -0.2, 0.1, 0.0] + [0.0] * npol + [0.0]
         y, T, ts, vs, res, floq = _ciclo(mod, y0, 3, libres, T0, h, salida)
         arm = _fourier(ts, vs, T)
-        return {"T": T, "f": 1 / T, "A_fund": arm[0], "Vout_pico": max(abs(v) for v in vs),
-                "THD": math.sqrt(sum(a * a for a in arm[1:])) / arm[0], "armonicos": arm,
-                "residuo": res, "floquet_max": float(np.max(floq)), "estado_seccion": list(y)}
+        out = {"T": T, "f": 1 / T, "A_fund": arm[0], "Vout_pico": max(abs(v) for v in vs),
+               "THD": math.sqrt(sum(a * a for a in arm[1:])) / arm[0], "armonicos": arm,
+               "residuo": res, "floquet_max": float(np.max(floq)), "estado_seccion": list(y)}
+        fio = lambda z: op.i_out(va_de(z), salida(z))
+        out.update(_extra(mod, y, h, 3, T0, op, fio, lambda z: z[3], salida))
+        return out
 
-    out = _resultado(calc, T0, max(op.wt, op.w2 or 0.0), TOL)
+    out = _resultado(calc, T0, op.w_max(), TOL)
     out["ganancia_necesaria_ideal"] = necesaria
     out["convencion"] = ("ciclo límite exacto del modelo con macromodelo de op-amp (doble precisión); "
                          "A_fund, THD y Vout_pico son los de la salida v_o tras Ro")
