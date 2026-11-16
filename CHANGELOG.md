@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-16 (12) - Circuitos: macromodelo con polos no dominantes, Ib/Vos, límite de corriente y recuperación por sobreexcitación (CI-AN-36, CI-AN-37)
+
+- `ciclo_limite_wien_real` / `ciclo_limite_desfase_real`: `polos=(f2, f3, …)` (cascada de primer orden; `f2` sigue valiendo), `ib_mas`, `ib_menos`, `vos`, `ilim` (exige `ro > 0`) y `recuperacion="integrador"` con `v_sobre`: la etapa interna sigue integrando por encima del raíl hasta Vsat + v_sobre y su salida es clip(w, ±Vsat), así que el retardo de recuperación depende de lo profunda que fue la saturación; se informan `sobre_max`, `retardo_recuperacion`, `componente_continua_vo`, `media_vmas` (Wien) e `Iout_max`.
+- Comprobado: `tests/test_circuits_ci_an36_macromodelo_ext.py` 15 passed (oráculo nodal con eventos en 4 casos —polos, Ib+Vos, Ilim, integrador— < 1e-5 / 1e-6; ⟨v₊⟩ = −Ib₊·R < 1e-8; Ib ≡ Vos por Thévenin < 1e-9; |i_out| ≤ Ilim; sobreexcitación = v_sobre; retardo 9,85 → 19,76 µs al cuadruplicar v_sobre, ∝ √v_sobre); `tests/test_circuits_ci_an36_ciclo_limite_real.py` 13 de 13 en regresión tras la reescritura más el caso nuevo del desfase con Ib− y Vos.
+- Defecto del motor encontrado por la regresión y corregido: en el desfase con polos, v_a leía el reloj de recuperación en vez de la última etapa de polos.
+- Suposición de prueba falsa corregida: con Ilim activo la amplitud del fundamental subió (4,296 → 4,609), no bajó; el oráculo nodal coincide con el motor.
+- No probado: ruido, deriva térmica, Ib dependiente del modo común, raíles o recuperación asimétricos.
+
 ## 2026-11-16 (11) - Circuitos: macromodelo de op-amp (f2, Rin, Rcm, Ro, recuperación) y error medido del balance de la cuadratura (CI-AN-36, CI-AN-37)
 
 - Nuevo `ciclo_limite_real`: `ciclo_limite_wien_real` / `ciclo_limite_desfase_real` añaden polo secundario `f2`, `rin` (diferencial), `rcm` (modo común), `ro` y `t_rec` (la etapa de ganancia sigue congelada t_rec tras soltar el raíl; modo híbrido temporizado). Los nudos sin condensador son algebraicos (Newton escalar con salvaguarda o Newton 2×2 con Ro en el desfase). `t_rec ≥ T/8` y `t_rec` sin Vsat fallan cerrado.
