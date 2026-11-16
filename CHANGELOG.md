@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-16 (3) - Circuitos: ruido del LDO (CI-AN-49)
+
+Estaba declarado «el ruido del LDO no está». Queda **implementado y probado en los casos y supuestos que se dicen aquí**.
+
+- `ldo.ruido_ldo`: densidad de ruido a la salida y tensión eficaz en `[f_lo, f_hi]`, con la contribución de cada fuente. Fuentes no correlacionadas: la referencia (blanca más esquina 1/f) y el amplificador de error, ambas en serie con su entrada (`|v_o/v_n| → 1 + R1/R2`); el térmico de R1, R2, RL y la ESR; y el canal del paso, `4kT·γ·gm`. `ro_paso` y la resistencia y los polos internos del amplificador de error son del modelo de pequeña señal y no aportan ruido. Un lazo inestable se rechaza (`EntradaInvalida`).
+- Camino 1: transferencias cerradas de dos nudos (`o` y `fb`) e integral de Gauss-Legendre en `ln f`. Camino 2: `ruido_circuito.analiza_ruido` (MNA en `s` del motor) sobre `circuito_ruido_ldo`, con dos seguidores ideales que llevan el `en` de la referencia y el del amplificador. Los dos caminos comparten la cuadratura: el segundo contrasta las transferencias, no la integral.
+- Oráculo independiente (`test_circuits_ci_an49_ruido_ldo.py`, 6 pruebas): nodal completo de cinco nudos escrito a mano en mpmath, con cada fuente donde está físicamente, integrado con `mp.quad` adaptativo. Incluye el límite de baja frecuencia, las metamórficas (×2 en `e_ref` ⇒ ×4 en su contribución; la esquina 1/f añade `e²·fc·ln(f_hi/f_lo)/β²`) y el fallo cerrado. Mutación manual de 4 líneas: las 4 detectadas. El primer oráculo tenía mal el signo de la fuente de ruido de la ESR (diferencia de 1e-9) y se corrigió el oráculo, no el módulo.
+- No cubre: flicker del paso, ruido de la alimentación de entrada, condensador de reducción de ruido (filtro RC de la referencia), correlación entre fuentes ni la medida con un ancho de banda de instrumento. **Sin caso oficial (regla 11)**: no se encontró ningún ejercicio publicado con solución, solo notas de aplicación con la fórmula `(1 + R1/R2)·V_n,ref`.
+
 ## 2026-11-16 (2) - Circuitos: CI-PW-21 (Thévenin de la batería y Nernst) y oráculo nodal del KHN (CI-AN-44)
 
 Estaba declarado «no están» en `tests/circuits_matriz_datos.py`. Queda **implementado y probado en los casos y supuestos que se dicen aquí**, sin declarar cerrado el ítem en general.
