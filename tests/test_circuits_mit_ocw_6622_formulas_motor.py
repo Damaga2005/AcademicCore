@@ -17,7 +17,7 @@ from academic_core.domain.circuits.circuits import magneticos as MG
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 CATALOGO = {k: ("formula/sistema impreso", "motor: Math Lab / magneticos") for k in (
-    "PS0.1(c) escalado", "PS3.1(e) entrehierro", "PS3.2(b)(c) diseno del inductor", "PS6.4 energia minima", "A3 tres devanados", "A8 modelo promediado", "A10 pico del filtro")}
+    "PS0.1(c) escalado", "PS3.1(e) entrehierro", "PS3.2(b)(c) diseno del inductor", "PS6.4 energia minima", "A3 tres devanados", "A8 modelo promediado", "A10 pico del filtro", "A7 PWM trifasico")}
 
 
 def test_ps0_1_c_escalado_lineal_de_la_corriente_con_vx():
@@ -108,5 +108,16 @@ def test_a10_pico_del_filtro_y_umbral_de_q():
     assert pico(0.92) < 2.0 < pico(0.93)                                                       # |H|max < sqrt2 justo cuando Q0 < 0,92 (impreso)
 
 
+def test_a7_inversor_trifasico_pwm_seno_triangulo():
+    # una rama del inversor trifasico = medio puente con Vdc = 600 V, ma = 1: fundamental de rama a punto medio del bus = ma Vdc/2 = 300 V (impreso); mf = 400 (cualquier mf >= 9)
+    from academic_core.domain.circuits.circuits import potencia_ac as PA
+    r = PA.calc_spwm("medio_puente", "600 V", "1", "400")
+    assert r.sello.veredicto == "verificado"
+    assert float(r.valor["Vo1"]) == pytest.approx(300.0, abs=1.0)                              # impreso: 300 V de pico
+    vrms = evr(f"{float(r.valor['Vo1'])!r}/sqrt(2)")
+    assert vrms == pytest.approx(212.13, abs=0.01)                                             # impreso: 212 V
+    assert evr(f"75e3/(3*0.9*{vrms!r})") == pytest.approx(131, abs=0.2)                        # impreso: I = P/(3 k Vrms) = 131 A
+
+
 def test_catalogo_cuenta_honestamente():
-    assert len(CATALOGO) == 7
+    assert len(CATALOGO) == 8

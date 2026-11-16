@@ -55,20 +55,6 @@ INVENTARIO = {
 
 
 # ----------------------------------- A7 ---------------------------------------------------------------
-def test_a7_inversor_trifasico_pwm_seno_triangulo():
-    """Vdc = 600 V, m = 1: pico de la fundamental de linea a neutro = Vdc/2 = 300 V; rms 212 V; con P = 75 kW y k_theta = 0,9: I = P/(3 k Vrms) = 131 A (impresos)."""
-    vdc, m, nport, fm = 600.0, 1.0, 20000, 1
-    n = 4000000
-    t = (np.arange(n) + 0.5) / n
-    ref = m * np.sin(2 * np.pi * fm * t)
-    tri = 2 * np.abs(2 * ((t * nport / 1) % 1) - 1) - 1                      # triangular de -1 a 1
-    leg = np.where(ref > tri, vdc / 2, -vdc / 2)                             # tension de rama respecto del punto medio del bus
-    pico = 2 * np.mean(leg * np.sin(2 * np.pi * fm * t))
-    assert abs(pico - 300) < 1.0
-    vrms = 300 / math.sqrt(2)
-    assert abs(vrms - 212.13) < 0.01
-    irms = 75e3 / (3 * 0.9 * vrms)
-    assert abs(irms - 130.9) < 0.1 and abs(irms - 131) < 0.2
 
 
 # ----------------------------------- A8 ---------------------------------------------------------------
