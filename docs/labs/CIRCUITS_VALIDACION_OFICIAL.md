@@ -231,3 +231,17 @@ Releídos como imagen (soluciones manuscritas escaneadas, sin capa de texto) `mi
 Qué NO prueba: que V1 < 0 (A2, A4) o D > 0,5 (A4) sean inadmisibles; el motor solo dice que no converge, y eso no es la respuesta oficial. Los valores L, C, R, f y V1 los elegí yo (los enunciados no los dan); las tolerancias (1 % y 3 %) cubren Ron/caída del diodo, rizado y paso del trapecio, y están declaradas en cada fichero. La topología del A2 se reconstruyó de la figura (diodo con ánodo en Y: se comprobó ampliando) y la del A4 también; si la lectura de la figura fuese errónea, el acuerdo con la fórmula oficial sería casual (poco probable con 7 casos, pero no demostrado).
 
 Comandos y resultado local: `PYTHONPATH=src:. python -m pytest -o addopts="" tests/test_circuits_mit_ocw_6622_evaluaciones_motor.py tests/test_circuits_mit_ocw_6622_assess02_zeta_motor.py tests/test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py` → 21 passed, 3 xfailed; `tests/test_circuits_ocw_manifiesto.py` y `tests/test_circuits_matriz_trazable.py` → 15 passed. Auditoría estática: 5714 pruebas, 5590 con motor, 124 sin motor (las 2 nuevas son los tests de catálogo).
+
+## CI-PW-21: ecuación de Nernst contra OpenStax Chemistry 2e §17.4 (2026-11-16)
+
+Fichero: `tests/test_circuits_ci_pw21_nernst_openstax_motor.py` (catálogo por cifra dentro del test, contado por `test_catalogo_cuenta_honestamente`). Fuente: OpenStax, *Chemistry 2e*, §17.4, Ejemplos 17.6–17.8 y sus «Check Your Learning» (copia de LibreTexts 17.05) y el Apéndice L del mismo libro para los potenciales estándar; leídos en HTML el 16-11-2026. El motor (`calc_nernst`) recibe los potenciales del apéndice o del enunciado, `n` y las concentraciones del enunciado, **no** E°celda ni Q de la solución. Tolerancia fijada antes de comparar: el resultado del motor redondeado (ROUND_HALF_UP) a las cifras impresas debe ser igual a la cifra impresa.
+
+Reproducir: `PYTHONPATH=src python -m pytest -p no:pytest-qt tests/test_circuits_ci_pw21_nernst_openstax_motor.py -q`
+
+| Cifras en alcance | Motor resuelve y coincide | Discrepancia (`xfail` estricto) | No soportado |
+|---|---|---|---|
+| 13 | 6 (Ej. 17.6 ΔG°; CYL 17.6 E°; Ej. 17.7 Q; CYL 17.7 Q y E; Ej. 17.8 E) | 5 | 2 (CYL 17.8: equilibrio de la pila de concentración, que necesita un balance de materia) |
+
+Las cinco discrepancias vienen del libro, no del motor, y el motor **no** se ha tocado para que coincidan: (1) Ej. 17.6 imprime E°celda = 1,2247 V, pero sus datos dan 0,7996 − (−0,447) = 1,2466 V, y sus propios ΔG° y K usan 1,247 V. Por eso ΔG° coincide y K no: 1,4e42 frente a 1,3e42, porque el libro usa 0,0592 V. (2) CYL 17.6: el libro redondea E° = 0,2905 a 0,291 antes de calcular ΔG° (−56,1 frente a −56,2) y K (6,6e9 frente a 6,8e9). (3) Ej. 17.7: redondea E° = −0,167 a −0,17, lo que da −0,13 frente a −0,14.
+
+**Sin caso oficial**: el modelo de Thévenin R0 + R1‖C1 (`calc_bateria_thevenin`). En esta entrega no se encontró un problema resuelto publicado. Está contrastado solo con oráculos independientes (cerrada en mpmath, `solve_ivp` y el motor transitorio MNA), lo que no satisface la regla 11.
