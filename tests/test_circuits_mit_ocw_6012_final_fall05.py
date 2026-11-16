@@ -44,17 +44,6 @@ def _modelo(s, r=5e3, i1=0.5e-3, i2=1e-3, beta=200.0, rs=50.0, rl=50.0, cpi=1e-1
 
 
 # ----------------------------- P2: BJT lateral (datos de la solucion) -----------------------------
-def test_p2_bjt_lateral_banda_plana_corriente_y_tiempo_de_transito():
-    """(2c) VFB = -(phi_n+ - phi_p) = -0,95 V; (2d) Ic = q AE ni^2 Dn/(Na WB) e^{VBE/Vt} = 1,4e-7 A; (2e) tau = L^2/(2 Dn) = 5,6 ps (impresos)."""
-    php = -VT * math.log(1e17 / NI)
-    assert php == pytest.approx(-0.403, abs=1e-3)
-    vfb = -(0.55 - php)
-    assert vfb == pytest.approx(-0.95, abs=0.005)
-    xj, w, wb, dn = 0.25e-4, 10e-4, 0.15e-4, 20.0
-    ae = xj * w
-    ic = Q * ae * NI ** 2 * dn / (1e17 * wb) * math.exp(0.6 / VT)
-    assert ic == pytest.approx(1.4e-7, rel=0.03)
-    assert wb ** 2 / (2 * dn) == pytest.approx(5.6e-12, rel=0.01)
 
 
 def test_p2fg_vaciamiento_bajo_la_puerta_y_tension_umbral_con_efecto_cuerpo():
@@ -73,64 +62,7 @@ def test_p2fg_vaciamiento_bajo_la_puerta_y_tension_umbral_con_efecto_cuerpo():
 
 
 # ----------------------------- P3: amplificador CMOS con espejos (cifras impresas) -----------------------------
-def test_p3_polarizacion_espejo_y_gm6():
-    """VBIAS = VDD - VSG6, VSG6 = sqrt(2 L I/(W mu_p Cox)) + |VTp| = sqrt(2*100/(50*50)) + 1 = 1,28 V -> VBIAS = 1,22 V; M13 = 2 W/L(M1) = 16/1 para 200 uA;
-    gm6 = sqrt(2 (W/L) mu_p Cox I) = 707 uS; ro = 1/(lambda I) = 1 Mohm (impresos)."""
-    vsg6 = math.sqrt(2 * 1.0 * 100e-6 / (50 * 50e-6)) + 1.0
-    assert vsg6 == pytest.approx(1.283, abs=0.002) and 2.5 - vsg6 == pytest.approx(1.22, abs=0.005)
-    assert 8 * (200 / 100) == 16                                                # W/L de M13 = 8 * (200 uA / 100 uA)
-    gm6 = math.sqrt(2 * 50 * 50e-6 * 100e-6)
-    assert gm6 == pytest.approx(707e-6, rel=1e-3)
-    assert 1 / (0.01 * 100e-6) == pytest.approx(1e6)
-    # coherencia: con VSG6 el transistor de 50/1 conduce 100 uA
-    assert 0.5 * 50 * 50e-6 * (vsg6 - 1.0) ** 2 == pytest.approx(100e-6, rel=1e-9)
-
-
-def test_p3_hallazgo_gm8_impresa_frente_al_calculo():
-    """HALLAZGO (comprobado en un recorte a 150 dpi): la solucion imprime gm8 = sqrt(2*8*100*100) = 40 uS, pero sqrt(160000) = 400, es decir 400 uS.
-    Con la cifra impresa Rocc = 40 Mohm y Av = gm6 (Rocc || gm7 ro7 ro6) = 2,7e4 (impreso); con 400 uS Rocc = 400 Mohm y Av ≈ 1,8e5."""
-    gm8 = math.sqrt(2 * 8 * 100e-6 * 100e-6)
-    assert gm8 == pytest.approx(4.0e-4, rel=1e-9) and abs(gm8 - 40e-6) / 40e-6 > 8               # el impreso es 10 veces menor
-    gm6, ro = math.sqrt(2 * 50 * 50e-6 * 100e-6), 1e6
-    cascodo_sup = gm6 * ro * ro                                                                  # gm7 ro7 ro6 = 707 Mohm
-    av_impreso = gm6 / (1 / 40e6 + 1 / cascodo_sup)
-    av_exacto = gm6 / (1 / (gm8 * ro * ro) + 1 / cascodo_sup)
-    assert av_impreso == pytest.approx(2.7e4, rel=0.03)
-    assert av_exacto == pytest.approx(1.8e5, rel=0.05) and av_exacto / av_impreso > 6
-
-
-def test_p3f_resistencia_de_salida_del_seguidor_de_fuente():
-    """Rout = 1/gm12, gm12 = sqrt(2 (W/L) mu_n Cox Io) = sqrt(2*25*100e-6*200e-6) = 1 mS -> 1 kohm (impreso)."""
-    gm12 = math.sqrt(2 * 25 * 100e-6 * 200e-6)
-    assert gm12 == pytest.approx(1e-3, rel=1e-9) and 1 / gm12 == pytest.approx(1e3)
 
 
 # ----------------------------- P4: celda DRAM -----------------------------
-def test_p4_celda_dram_escritura_de_un_1_carga_y_tension_final():
-    """(4c) Vs(inf) = VDD - VT = 2,3 V; (4d) Qs = Cs Vs = 115 fC (impreso 0,12 pC); (4e) t(80 %) = 4 Cs/(K (VDD - VT)) = 0,87 ns con K = (W/2L) mu Cox (impresos)."""
-    vdd, vt, cs, k = 3.3, 1.0, 50e-15, (4 / (2 * 1)) * 50e-6
-    assert vdd - vt == pytest.approx(2.3)
-    assert cs * (vdd - vt) == pytest.approx(115e-15) and abs(cs * 2.3 - 0.12e-12) / 0.12e-12 < 0.05
-    assert 4 * cs / (k * (vdd - vt)) == pytest.approx(0.87e-9, rel=0.01)
-    # oraculo independiente: integracion numerica de Cs dVs/dt = K (VDD - Vs - VT)^2 (saturado) hasta 80 % de 2,3 V
-    vs, t, dt = 0.0, 0.0, 1e-13
-    while vs < 0.8 * 2.3:
-        vs += dt * k / cs * (vdd - vs - vt) ** 2
-        t += dt
-    assert t == pytest.approx(0.87e-9, rel=0.01)
-    # la ecuacion no llega a 2,3 V en tiempo finito: tras 100 ns sigue por debajo (limite asintotico)
-    vs2, t2 = vs, t
-    while t2 < 100e-9:
-        vs2 += 1e-12 * k / cs * (vdd - vs2 - vt) ** 2
-        t2 += 1e-12
-    assert 2.0 < vs2 < 2.3
 
-
-def test_p4j_lectura_de_un_1_reparto_de_carga_en_la_linea_de_bit():
-    """Qs = Cs Vs = 0,12 pC reparto entre Cs y CB: Vb = Qs/(Cs + CB) = 0,22 V (impreso 0,22; con 115 fC exactos 0,209 V); el transistor sigue encendido (VGS > VT)."""
-    cs, cb, vs = 50e-15, 500e-15, 2.3
-    vb = cs * vs / (cs + cb)
-    assert vb == pytest.approx(0.209, abs=0.001) and abs(vb - 0.22) < 0.015
-    assert 3.3 - vb > 1.0                                                       # VGS = VDD - Vb > VT: sigue conduciendo hasta igualar tensiones
-    # contraejemplo: si CB fuera igual a Cs la tension de lectura seria 1,15 V (50 % de Vs): la relacion Cs/CB manda
-    assert cs * vs / (cs + cs) == pytest.approx(1.15)

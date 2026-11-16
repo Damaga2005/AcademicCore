@@ -145,12 +145,3 @@ def test_ps10_3_a_pendiente_de_menos_40_db_por_decada_entre_la_resonancia_y_1_so
     inf = solve_fasorial(_red_ps10("1 nH", "1 mohm", "10 uF", "10 uH"), f"{w / (2 * math.pi):.9f} Hz")
     assert abs(float(inf.corrientes["L1"][0]) / float(inf.corrientes["I1"][0]) - g(w)) / g(w) < 1e-6
 
-
-def test_ps10_3_c_sin_resistencia_la_transicion_es_directa_en_1_sobre_raiz_lc_cf():
-    cf, lc = 10e-6, 10e-9
-    w_c = 1 / math.sqrt(lc * cf)
-
-    def zb(w):
-        return 1 / (1j * w * cf) + 1j * w * lc                                         # Rc = 0
-    assert abs(zb(w_c)) < 1e-9                                                          # resonancia serie Lc-Cf: impedancia nula
-    assert zb(10 * w_c).imag > 0 and zb(w_c / 10).imag < 0                              # inductivo por encima, capacitivo por debajo

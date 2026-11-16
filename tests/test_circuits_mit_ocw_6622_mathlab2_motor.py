@@ -26,7 +26,8 @@ CATALOGO = {
     "PS7.4 tercer armonico": ("d1 <= 1 hasta m = 2/sqrt3; tension de linea sin 3.er armonico", "motor: mathlab extremos_absolutos/igualdad"),
     "PS9.1 rampa de compensacion": ("Mc > 368 kA/s", "motor: mathlab resolver"),
     "PS10.1 fundamental de la corriente": ("Ix1 = 6,36 A, maximo en D = 0,5", "motor: mathlab fourier/extremos_absolutos"),
-    "PS3.1(e), PS3.2(c) cobre/ventana, PS6.4 aritmetica, PS10.3(c)": ("entrehierro por AL, perdidas, J, N minimo por nucleo", "NO SOPORTADO: sin entrada con estos datos"),
+    "PS10.3(c) resonancia": ("w = 1/sqrt(Lc Cf); inductivo por encima", "motor: mathlab resolver"),
+    "PS3.1(e), PS3.2(c) cobre/ventana, PS6.4 aritmetica": ("entrehierro por AL, perdidas, J, N minimo por nucleo", "NO SOPORTADO: sin entrada con estos datos"),
 }
 
 
@@ -124,7 +125,15 @@ def test_ps10_1_fundamental_de_la_corriente_del_buck():
     assert "máximo absoluto 1 en x = ≈0.5" in _calc("extremos_absolutos", {"expr": "sin(pi*D)", "var": "D", "a": "0.01", "b": "0.99"}).exacto   # maximo en D = 0,5
 
 
+def test_ps10_3_c_sin_resistencia_la_transicion_es_directa():
+    # Zb(w) = 1/(j w Cf) + j w Lc con Rc = 0 (Cf = 10 uF, Lc = 10 nH): resonancia serie en w^2 Lc Cf = 1
+    w_c = _raices("x^2*0.00001*0.00000001=1")[1]
+    assert w_c == pytest.approx(1 / math.sqrt(10e-9 * 10e-6), rel=1e-9)                # impreso: 1/sqrt(Lc Cf)
+    x = lambda w: w * 10e-9 - 1 / (w * 10e-6)                                           # reactancia de Zb (parte imaginaria)
+    assert abs(x(w_c)) < 1e-9 and x(10 * w_c) > 0 > x(w_c / 10)                         # inductivo por encima, capacitivo por debajo
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (9, 1)
+    assert (len(ok), len(ns)) == (10, 1)
