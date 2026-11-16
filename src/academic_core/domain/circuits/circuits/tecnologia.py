@@ -587,4 +587,132 @@ def calc_fiabilidad(estructura, lambdas: dict, t: str, ea: str | None = None, tu
                 hipotesis=("λ constante", "fallos independientes"))
 
 
-__all__ = ["calc_bateria", "calc_emc_db", "calc_acoplamiento", "calc_filtro_emi", "calc_fiabilidad"]
+# ---------------------------------------------------------------------------
+# PW-24 (cont.): filtro de modo común con choke acoplado
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-filtro-modo-comun", "potencia", "Filtro EMI con choke de modo común (dos devanados acoplados)",
+    (("L", "H"), ("k", "1"), ("Cy", "F"), ("Cx", "F"), ("Rs", "ohm"), ("RL", "ohm"), ("Rw", "ohm"), ("f", "Hz")),
+    ("L_cm", "L_dm", "fc_cm", "fc_dm", "IL_cm", "IL_dm"),
+    "dos devanados idénticos de autoinducción L con acoplo k (M = kL): en modo común cada devanado ve "
+    "L_cm = L(1+k); en diferencial, L_dm = L(1−k) por línea (la dispersión). Por línea: L en serie (con Rw), "
+    "C a masa: Cy en común; Cy + 2·Cx en diferencial (Cx entre líneas, punto medio a masa). "
+    "IL = 20 log|(A·R_L + B + C·R_sR_L + D·R_s)/(R_s+R_L)| de cada circuito por línea",
+    "excitación simétrica (modo común o diferencial puros) y línea simétrica con Rs y RL por línea a masa; "
+    "choke lineal sin saturación, sin pérdidas de núcleo, sin capacidad entre devanados ni parásitas de C; "
+    "k constante con la frecuencia",
+    "MNA de CA de producción del circuito de dos líneas con el choke como T-equivalente "
+    "(L_dispersión = (1−k)L en serie + L_m = kL sobre un transformador ideal 1:1)", "PW"))
+
+
+def _il_linea(w: Decimal, l_serie: Decimal, rw: Decimal, c_masa: Decimal, rs: Decimal, rl: Decimal) -> Decimal:
+    """Pérdida de inserción (dB) del circuito por línea: (Rw + jωL) en serie y C a masa."""
+    zs, y = Z(rw, w * l_serie), Z(0, w * c_masa)
+    a = Z(1) + zs * y
+    t = (a * rl + zs + y * rs * rl + Z(1) * rs) / (rs + rl)
+    return 20 * t.abs().log10()
+
+
+def _choke_mna(l: Decimal, k: Decimal, cy: Decimal, cx: Decimal, rs: Decimal, rl: Decimal, rw: Decimal,
+               ff: Decimal, modo: str) -> Decimal:
+    """IL (dB) del circuito completo de dos líneas en el MNA de CA, con el choke como T-equivalente."""
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    P = lambda x, u: Quantity(x, parse_unit(u))
+    ci = Circuit("choke-modo-comun")
+    n = {"r": 0, "l": 0, "c": 0}
+
+    def add(tipo, a, b, valor, unidad):
+        n[tipo.lower()] += 1
+        ci.add(Component(f"{tipo}{n[tipo.lower()]}", tipo, P(valor, unidad), {"1": a, "2": b}))
+
+    one = P(Decimal(1), "V")
+    ci.add(Component("V1", "V", one, {"+": "s1", "-": "0"},
+                     parameters={"ac_mag": one, "ac_phase": Decimal(0)}))
+    if modo == "cm":
+        ci.add(Component("V2", "V", one, {"+": "s2", "-": "0"},
+                         parameters={"ac_mag": one, "ac_phase": Decimal(0)}))
+    else:                                         # diferencial: la línea 2 recibe −1 V
+        ci.add(Component("V2", "V", one, {"+": "0", "-": "s2"},
+                         parameters={"ac_mag": one, "ac_phase": Decimal(0)}))
+    add("R", "s1", "in1", rs, "ohm")
+    add("R", "s2", "in2", rs, "ohm")
+    ll, lm = (1 - k) * l, k * l
+    ent = {1: "in1", 2: "in2"}
+    for i in (1, 2):                              # Rw y L de dispersión en serie por línea
+        serie = ([("R", rw, "ohm")] if rw > 0 else []) + ([("L", ll, "H")] if ll > 0 else [])
+        for j, (tipo, valor, unidad) in enumerate(serie):
+            fin = f"out{i}" if lm == 0 and j == len(serie) - 1 else f"x{i}{j}"
+            add(tipo, ent[i], fin, valor, unidad)
+            ent[i] = fin
+    if lm > 0:
+        # L_m sobre el primario y transformador ideal 1:1 (primario ent1→out1, secundario ent2→out2)
+        add("L", ent[1], "out1", lm, "H")
+        ci.add(Component("T1", "T", P(Decimal(1), "1"), {"1": ent[1], "2": "out1", "3": ent[2], "4": "out2"}))
+    add("C", "out1", "0", cy, "F")
+    add("C", "out2", "0", cy, "F")
+    if cx > 0:
+        add("C", "out1", "out2", cx, "F")
+    add("R", "out1", "0", rl, "ohm")
+    add("R", "out2", "0", rl, "ohm")
+    vo = magnitude(solve_ac(ci, P(ff, "Hz")).voltage_of("out1"))
+    return 20 * ((rl / (rs + rl)) / vo).log10()
+
+
+def calc_filtro_modo_comun(l: str, k: str, cy: str, rs: str = "50 ohm", rl: str = "50 ohm",
+                           f: str | None = None, cx: str = "0 F", rw: str = "0 ohm"):
+    """Filtro de modo común con choke: ``L_cm = L(1+k)``, ``L_dm = L(1−k)``, ``f_c`` e ``IL`` de cada modo."""
+    calc = CALC["CI-CALC-filtro-modo-comun"]
+    L, K, Cy, Rs, RL = _q(l, "H", "L"), _num(k, "k"), _q(cy, "F", "Cy"), _q(rs, "ohm", "Rs"), _q(rl, "ohm", "RL")
+    Cx, Rw = _q(cx, "F", "Cx"), _q(rw, "ohm", "Rw")
+    if min(L, Cy, Rs, RL) <= 0 or Cx < 0 or Rw < 0:
+        raise EntradaInvalida("L, Cy, Rs y RL deben ser > 0; Cx y Rw ≥ 0")
+    if not (0 <= K <= 1):
+        raise EntradaInvalida("el acoplo k debe cumplir 0 ≤ k ≤ 1")
+    tr = Traza()
+    out: dict = {}
+    ok, partes = True, []
+    with con_precision():
+        pi = decimal_pi()
+        l_cm, l_dm = L * (1 + K), L * (1 - K)
+        c_cm, c_dm = Cy, Cy + 2 * Cx
+        fc_cm = 1 / (2 * pi * decimal_sqrt(l_cm * c_cm))
+        fc_dm = None if l_dm == 0 else 1 / (2 * pi * decimal_sqrt(l_dm * c_dm))
+        out.update({"L_cm": l_cm, "L_dm": l_dm, "L_dm_total": 2 * l_dm, "L_dispersion": l_dm,
+                    "L_magnetizante": K * L, "C_cm": c_cm, "C_dm": c_dm, "fc_cm": fc_cm, "fc_dm": fc_dm})
+        tr.anade("choke", "M = kL; L_cm = L + M, L_dm = L − M",
+                 despues=f"L_cm = {l_cm} H por línea, L_dm = {l_dm} H por línea (dispersión)",
+                 motivo="en modo común los flujos se suman y el choke es grande; en diferencial se restan: "
+                        "solo actúa la inductancia de dispersión")
+        tr.anade("corte", "f_c = 1/(2π√(L·C)) de cada modo",
+                 despues=f"f_c,cm = {fc_cm} Hz, f_c,dm = {fc_dm if fc_dm is not None else 'sin dispersión (k = 1)'} Hz",
+                 motivo="Cy filtra el modo común; en diferencial se suma 2·Cx (punto medio de Cx a masa)")
+        if f is not None:
+            ff = _q(f, "Hz", "f")
+            if ff <= 0:
+                raise EntradaInvalida("f debe ser > 0")
+            w = 2 * pi * ff
+            il_cm = _il_linea(w, l_cm, Rw, c_cm, Rs, RL)
+            il_dm = _il_linea(w, l_dm, Rw, c_dm, Rs, RL)
+            out.update({"IL_cm": il_cm, "IL_dm": il_dm})
+            tr.anade("IL", "IL = 20 log|…| por línea",
+                     despues=f"IL_cm({ff} Hz) = {il_cm} dB, IL_dm = {il_dm} dB",
+                     motivo="el choke atenúa mucho más el modo común que el diferencial si k ≈ 1")
+            for modo, il in (("cm", il_cm), ("dm", il_dm)):
+                try:
+                    il_mna = _choke_mna(L, K, Cy, Cx, Rs, RL, Rw, ff, modo)
+                    bien = _cerca(il_mna, il, Decimal("1e-15"))
+                    ok = ok and bien
+                    partes.append(f"MNA de CA ({modo}): IL = {il_mna} dB" + ("" if bien else " DIFIERE"))
+                except Exception as exc:
+                    ok = False
+                    partes.append(f"el MNA de CA ({modo}) falló: {exc}")
+    det = "; ".join(partes) if partes else "fórmulas directas (sin frecuencia: sin segundo camino)"
+    return _res(calc, "L_cm = L(1+k), L_dm = L(1−k)", out, "filtro de modo común", tr, ok, det, "dB",
+                hipotesis=("excitación simétrica", "choke lineal sin capacidad entre devanados", "k constante"))
+
+
+__all__ = ["calc_bateria", "calc_emc_db", "calc_acoplamiento", "calc_filtro_emi", "calc_filtro_modo_comun",
+           "calc_fiabilidad"]
