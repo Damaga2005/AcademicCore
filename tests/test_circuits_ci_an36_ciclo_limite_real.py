@@ -65,10 +65,12 @@ def _p(kw):
     return dict(wt=2 * math.pi * float(kw["gbw"]), a0=g("a0"), sr=g("sr"), vsat=g("vsat"),
                 w2=None if kw.get("f2") is None else 2 * math.pi * float(kw["f2"]), ro=float(kw.get("ro", 0)),
                 gin=0.0 if kw.get("rin") is None else 1 / float(kw["rin"]),
-                gcm=0.0 if kw.get("rcm") is None else 1 / float(kw["rcm"]), trec=float(kw.get("t_rec", 0)))
+                gcm=0.0 if kw.get("rcm") is None else 1 / float(kw["rcm"]), trec=float(kw.get("t_rec", 0)),
+                ibm=float(kw.get("ib_menos", 0)), vos=float(kw.get("vos", 0)))
 
 
 def _libre(p, vdif, x):
+    vdif = vdif + p["vos"]
     r = p["wt"] * vdif if p["a0"] is None else p["wt"] / p["a0"] * (p["a0"] * vdif - x)
     if p["sr"] is not None:
         r = max(-p["sr"], min(p["sr"], r))
@@ -189,7 +191,7 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
             ifb = (mm - vo) / Rf1                                    # de mm a vo
             e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] + ifb - i1
             e1 = (vm - mm) / Rf2 + idio(vm - mm) - ifb
-            e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"])
+            e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"]) - p["ibm"]
             return [e0, e1, e2]
 
         def J(z):
@@ -285,3 +287,16 @@ def test_recuperacion_alarga_el_periodo_y_t_rec_cero_es_sin_retardo():
 def test_entradas_invalidas(kw, msg):
     with pytest.raises(EntradaInvalida, match=msg):
         ciclo_limite_wien_real(*WS, **kw)
+
+
+def test_desfase_con_ib_menos_y_vos_contra_oraculo_nodal():
+    """En el desfase, v₊ está a masa: actúan Ib₋ (sale de v₋) y Vos; Ib₊ no."""
+    kw = dict(gbw="1e6", ib_menos="1e-6", vos="3e-3")
+    r = ciclo_limite_desfase_real(*DF, **kw)
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    assert abs(r["componente_continua_vo"]) > 0.1          # el offset se amplifica en continua
+    A, T = desfase_oraculo(DF, kw, [1.05 * v for v in r["estado_seccion"][:-1]])
+    assert abs(A / r["A_fund"] - 1) < 1e-5, (A, r["A_fund"])
+    assert abs(T / r["T"] - 1) < 1e-6, (T, r["T"])
+    b = ciclo_limite_desfase_real(*DF, gbw="1e6", ib_menos="1e-6", vos="3e-3", ib_mas="5e-6")
+    assert b["A_fund"] == r["A_fund"]                       # Ib₊ no actúa con v₊ a masa
