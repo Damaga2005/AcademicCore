@@ -39,18 +39,19 @@ idio = lambda v: 2 * IS * math.sinh(max(-700.0, min(700.0, v / NVT)))   # acotad
 
 
 def newton3(F, J, z0):
-    """Newton 3×3 con jacobiano analítico y amortiguamiento (sustituye a fsolve: mucho más rápido)."""
+    """Newton 3×3 con jacobiano analítico (sustituye a fsolve). Amortigua solo lejos de la raíz;
+    converge por tamaño de paso (cerca de la raíz el residuo ya no baja por redondeo)."""
     z = np.array(z0, float)
     for _ in range(50):
         f = np.array(F(z))
-        if np.max(np.abs(f)) < 1e-13:
-            return z
+        n0 = np.max(np.abs(f))
         dz = np.linalg.solve(np.array(J(z)), -f)
-        lam, n0 = 1.0, np.max(np.abs(f))
-        while lam > 1e-6 and np.max(np.abs(F(z + lam * dz))) >= n0:
-            lam /= 2
+        lam = 1.0
+        if n0 > 1e-9:
+            while lam > 1e-6 and np.max(np.abs(F(z + lam * dz))) >= n0:
+                lam /= 2
         z = z + lam * dz
-        if np.max(np.abs(lam * dz)) < 1e-15 * max(1.0, np.max(np.abs(z))):
+        if np.max(np.abs(lam * dz)) < 1e-14 * max(1.0, np.max(np.abs(z))):
             return z
     raise AssertionError("el oráculo nodal no converge")
 
