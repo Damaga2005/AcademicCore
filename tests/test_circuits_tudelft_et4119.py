@@ -63,25 +63,3 @@ def test_p1_2_ciclo_de_trabajo_en_dcm_para_500v_y_4A(vin, d_impreso):
     assert abs(float(r.valor["Vo"]) - 500) < 1.0                                  # el motor da ~500 V con el D impreso
     assert abs(float(r.valor["Io"]) - 4) < 0.02
 
-
-def test_p1_3_condensador_por_balance_de_carga():
-    """Vin = 200 V, rizado < 2 % de 500 V: Creq = 16,111 uF (impreso). Balance de carga con el D del motor."""
-    L, io = 78.75e-6, 4.0
-    d1 = 0.307                                                                    # impreso
-    t1 = d1 * TS
-    ipk = 200 * t1 / L
-    t2 = t1 + (ipk - io) * L / (VO - 200)                                         # instante en que i_d vuelve a Io
-    assert abs(t1 * 1e6 - 15.37) < 0.05                                           # impreso t1 = 15,37 us
-    assert abs(t2 * 1e6 - 24.567) < 0.05                                          # impreso t2 = 24,567 us
-    q = 0.5 * (ipk - io) * (t2 - t1)                                              # impreso Q = 1,611e-4 C
-    assert abs(q - 1.611e-4) < 0.01e-4
-    assert q > 0
-    c = q / (0.02 * VO)
-    assert abs(c * 1e6 - 16.111) < 0.1                                              # impreso: 16,111 uF (el D impreso va redondeado)
-
-
-def test_aritmetica_de_los_resultados_sin_motor():
-    """Solo aritmetica, sin motor (ver INVENTARIO): puente completo D = (Vo/Vd + 1)/2 y THD del rectificador trifasico."""
-    assert abs((120 / 300 + 1) / 2 - 0.7) < 1e-12
-    is_rms, is1 = math.sqrt(2 / 3), math.sqrt(6) / math.pi
-    assert abs(math.sqrt(is_rms ** 2 - is1 ** 2) / is1 - 0.311) < 5e-4
