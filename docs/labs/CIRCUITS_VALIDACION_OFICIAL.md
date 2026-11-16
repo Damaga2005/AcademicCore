@@ -89,6 +89,29 @@ Libros (Boix–Rull, Mujal–Marín, Altet): ya llaman al motor para la mayoría
 
 **Pendiente (MIT/UPC):** resto de 6.013 (electromecánica/ondas/óptica: fuera del motor), de 6.622 (magnéticos PS3, armónicos/PWM PS6–PS7, convertidor zeta y con toma, 3 devanados: sin calculadora) y de 6.101/6.003 señales; sin catálogo con cuentas por apartado para 6.101 y el resto de 6.013/6.622. **Pendiente (otros):** TU Delft ET4252 Q1/Q2(b)/Q3 y ET4119 (aritmética sin calculadora), catálogo por apartado de los libros y de UPC, y otros ficheros fuera de MIT/UPC.
 
+## Entrega 16-11-2026: lectura de los 27 PDF «clasificados» y pase por el motor
+
+Detalle por PDF en `CIRCUITS_VERIFICACION_PDF.md` (32 leídos, 50 parciales; ninguno clasificado solo por palabras clave). Ficheros nuevos (`PYTHONPATH=src:. python -m pytest <fichero>`):
+
+| Fichero | Apartados | Coincide | Discrepa | No soportado |
+|---|---|---|---|---|
+| `test_circuits_mit_ocw_6003_pdf2_motor.py` | 51 (21 PDF 6.003) | 32 (`TransferFunctionZ`, `control.tf`, `arx_fit`, `dsp.dft`, `FourierSeriesAnalyzer`) | 0 | 19 (EDO con condiciones iniciales, series, Laplace/Z directas simbólicas, ROC, figuras) |
+| `test_circuits_mit_ocw_6013_ondas_pdf_motor.py` | 11 | 5 (física: onda plana 1D, reflexión normal, Brewster, guía rectangular ×2) | 0 | 6 |
+| `test_circuits_mit_ocw_6013_pset03_motor.py` | 7 | 3 (condensador, fem de movimiento de Io, alcance con μ0H) | 1 (PS3.3 con B = 1e-5 T literal: 674 m frente a 5,38e8 m) | 3 |
+| `test_circuits_mit_ocw_6013_quizzes_motor.py` | 5 | 2 | 0 | 3 |
+| `test_circuits_mit_ocw_6013_examen_motor.py` | 5 | 3 (P4: F = 1/5; Dmin y D/Cm hallados barriendo la línea) | 0 | 2 |
+| `test_circuits_mit_ocw_6622_ps02_motor.py` | 3 | 2 (cuk: |Vo/Vg|; solo módulo) | 0 | 1 |
+| `test_circuits_mit_ocw_6622_ps03_ps07_motor.py` | 5 | 1 (boost: D, ΔiL, IL, iL,max) | 0 | 4 |
+| `test_circuits_mit_ocw_6622_ps04_motor.py` | 5 | 2 (SEPIC: D = 5/6 y estrés 7,2 P) | 0 | 3 |
+| `test_circuits_mit_ocw_6012_final_spr01_motor.py` | 4 | 1 (Rin1 = 25 Ω, `solve_ac`) | 1 (Ai = 100 impreso; motor 93,3) | 2 |
+| `test_circuits_mit_ocw_6012_q2_spr01_motor.py` | 3 | 1 (P1(a): VM = 2,505 V, `solve_nonlinear_dc`) | 1 (P1(c): |Av| = 14,60 frente a 11,7 impreso) | 1 |
+
+Resultado de los 23 ficheros `*_motor` de MIT/TU Delft (incluye los de entregas anteriores): `166 passed, 13 xfailed` (los xfail son DISCREPANCIAS estrictas y NO SOPORTADO marcados, no pruebas saltadas).
+
+**Hallazgo de integridad.** Los tests antiguos de 6.013 PS3, Quiz1 P4, Quiz2 P2/P3, 6.012 final_spr01 y q2_spr01 y 6.101 ps5 P2–P4 **no usaban el motor** (sympy/numpy/aritmética propia). La auditoría estática del conjunto `tests/test_circuits_*.py` da ahora **5733 pruebas, 5436 con motor, 297 sin motor**. Los 297 siguen sin estar validados contra el motor (no se han convertido todos).
+
+**Suite de Circuits** (443 ficheros `tests/test_circuits_*.py`, uno a uno, `timeout 600`, `-x`, sin `pytest-qt`/PySide6 en el contenedor): ver «Resultado de la suite» más abajo.
+
 Notas y límites:
 * Tolerancias = precisión con que la solución imprime cada cifra (1 %–5 %; ver cada test). Las constantes de material del enunciado (ni, ε, kT/q) se pasan al motor; P4 de spr01 usa la regla de 60 mV/década para φ y kT/q = 0,025 V para n(0), como la solución.
 * Las lecturas de las soluciones son de escaneos manuscritos a baja resolución; no se han recontrastado cifra a cifra con el PDF (no versionado).
