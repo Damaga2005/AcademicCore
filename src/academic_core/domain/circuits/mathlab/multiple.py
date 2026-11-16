@@ -784,10 +784,17 @@ def _e01(f: mx.Expr, var: str) -> mx.Expr | None:
         return None
 
 
+def _concuerdan(pares, rel: float) -> bool:
+    """Tolerancia RELATIVA a la escala de la funcion (|a-b| <= rel*max|b| de la muestra); el suelo absoluto max(1.0, |b|) aceptaba cualquier
+    primitiva de una funcion de orden < 1e-9 (x/1e13 -> x^2/1e13)."""
+    escala = max((abs(b) for _, b in pares), default=0.0)
+    return all(abs(a - b) <= rel * escala for a, b in pares) if escala > 0 else all(a == b for a, b in pares)
+
+
 def _deriva_bien_numerica(F: mx.Expr, f: mx.Expr, var: str) -> bool:
     """F′ = f por diferencias centrales de orden 4 en varios puntos."""
     nombres = sorted(mx.variables(f) | mx.variables(F) | {var})
-    validos = 0
+    pares = []
     for k in range(16):
         env = {n: 0.11 + 0.093 * k + 0.031 * i for i, n in enumerate(nombres)}
         h = 1e-3
@@ -801,10 +808,8 @@ def _deriva_bien_numerica(F: mx.Expr, f: mx.Expr, var: str) -> bool:
         if b is None or any(v is None for v in vals):
             continue
         d = (vals[0] - 8 * vals[1] + 8 * vals[2] - vals[3]) / (12 * h)
-        if abs(d - b) > 1e-7 * max(1.0, abs(b)):
-            return False
-        validos += 1
-    return validos >= 3
+        pares.append((d, b))
+    return len(pares) >= 3 and _concuerdan(pares, 1e-7)
 
 
 def _factores(e: mx.Expr):
@@ -825,7 +830,7 @@ def _deriva_bien(dF: mx.Expr, f: mx.Expr, var: str) -> bool:
     except Exception:  # noqa: BLE001
         pass
     nombres = sorted(mx.variables(f) | mx.variables(dF))
-    validos = 0
+    pares = []
     for k in range(16):
         env = {n: 0.11 + 0.093 * k + 0.031 * i for i, n in enumerate(nombres)}
         try:
@@ -834,10 +839,8 @@ def _deriva_bien(dF: mx.Expr, f: mx.Expr, var: str) -> bool:
             continue
         if a is None or b is None:
             continue                      # fuera del dominio de f: no cuenta
-        if abs(a - b) > 1e-9 * max(1.0, abs(b)):
-            return False
-        validos += 1
-    return validos >= 3
+        pares.append((a, b))
+    return len(pares) >= 3 and _concuerdan(pares, 1e-9)
 
 
 # ---------------------------------------------------------------------------

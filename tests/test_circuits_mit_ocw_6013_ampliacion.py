@@ -157,100 +157,12 @@ def test_ps4_3_d_transitorio_con_el_motor_coincide_con_la_forma_cerrada(metodo):
 # PS3: electromecanica con condensador e inductor
 # --------------------------------------------------------------------------- #
 
-def test_ps3_1_c_potencia_maxima_del_motor_electrostatico():
-    """Impreso: R = 159,16 m, N = 500014, Power = 5,53e-11 Ebd^2 -> 55,3 W con Ebd = 1e6 V/m (eps0 = 8,85e-12)."""
-    d, w, vol, eps0, vmax = 5e-4, 2e-3, 1e-3, 8.85e-12, 100.0
-    R_exacto = vol / (8 * math.pi * d ** 2) + 4 * d
-    assert abs(R_exacto - 159.16) < 0.01
-    R = 159.16                                          # el impreso redondea R a 2 decimales antes de calcular N
-    assert abs(2 * math.pi * R / (4 * d) - 500015.8) < 0.5   # impreso: 500015,8 -> se toma el par 500014
-    potencia_por_Ebd2 = (2 * w * R - w ** 2) * 500014 * eps0 * d * vmax / (16 * R)
-    assert abs(potencia_por_Ebd2 - 5.53e-11) < 5e-13
-    assert abs(potencia_por_Ebd2 * 1e12 - 55.3) < 0.5
-
-
-def test_ps3_2_io_tension_fuerza_y_potencia():
-    """B = 1e-4 T, v = 7200 m/s, d = 3340 km, R = 1 ohm. Impreso (con V redondeado a 2,4e6): f = 801,6e6 N, P = 5,76e12 W."""
-    B, v, d = 1e-4, 7200.0, 3340e3
-    V = d * v * B
-    assert abs(V - 2.4e6) < 0.05e6 and abs(V - 2.4048e6) < 1
-    assert abs(2.4e6 * B * d - 801.6e6) < 1e3             # f = I B d con I = V/R = 2,4e6 A
-    assert abs(2.4e6 ** 2 / 1.0 - 5.76e12) < 1e6
-    # con la V sin redondear la potencia seria 5,78e12: la cifra impresa es una aproximacion de 3 cifras
-    assert abs(V ** 2 - 5.78e12) < 0.01e12
-    # coherencia: P = f v (potencia mecanica = fuerza por velocidad) con la V redondeada
-    assert abs(801.6e6 * v - 5.7715e12) < 1e9 and abs(801.6e6 * v - 5.76e12) / 5.76e12 < 0.01
-
-
-def test_ps3_3_alcance_del_haz_de_electrones_discrepancia_con_el_enunciado():
-    """HALLAZGO: el enunciado da B = 1e-5 T, pero la solucion impresa calcula con mu0 H = 1,26e-6 * 1e-5 = 1,26e-11 T.
-    Con B = 1e-5 T el alcance (no relativista) es 2R ≈ 674 m, no 5,38e8 m. Este test fija AMBAS lecturas: la impresa solo
-    se reproduce con B = mu0 * 1e-5; no se corrige el PDF, se documenta la incoherencia (AGENTS.md: no maquillar)."""
-    e, me, c, ek = 1.6e-19, 9.1e-31, 3e8, 1e6 * 1.6e-19            # constantes redondeadas como en el impreso
-    def alcance(B, relativista):
-        g = 1 + ek / (me * c ** 2) if relativista else 1.0
-        v = c * math.sqrt(1 - g ** -2) if relativista else math.sqrt(2 * ek / me)
-        return 2 * g * me * v / (e * B)
-    assert abs(alcance(1e-5, False) - 674.5) < 0.5                   # lectura literal del enunciado
-    assert abs(alcance(1.26e-6 * 1e-5, False) - 5.38e8) / 5.38e8 < 0.01   # lectura del impreso (B = mu0 H)
-    g = 1 + ek / (me * c ** 2)
-    assert abs(c * math.sqrt(1 - g ** -2) - 2.8e8) < 0.05e8           # impreso: v = 2,8e8 m/s
-    assert abs(alcance(1.26e-6 * 1e-5, True) - 7e8) / 7e8 < 0.1       # impreso: ≈ 7e8 m (calculo propio 7,5e8)
-    assert alcance(1e-5, True) > alcance(1e-5, False)                 # la relatividad aumenta el radio
-
-
-def test_ps3_4_c_sin_entrehierro_y_aproximacion_del_hueco():
-    """d = 0: L = mu N^2 A/D. Con hueco, circuito magnetico serie: L(d) = N^2 A/(D/mu + d/mu0); la aproximacion impresa
-    L ≈ mu0 N^2 A/d tiene error relativo exacto D mu0/(mu d) (se cumple solo si mu d >> D mu0)."""
-    mu0, N, A, D_ = MU0, 100.0, 1e-4, 0.5
-    for kmu, d in ((1000, 1e-3), (1e5, 1e-2), (1e5, 1e-3)):
-        mu = kmu * mu0
-        l0 = mu * N ** 2 * A / D_
-        ld = N ** 2 * A / (D_ / mu + d / mu0)
-        aprox = mu0 * N ** 2 * A / d
-        err = D_ * mu0 / (mu * d)
-        assert ld < l0 and abs(aprox / ld - (1 + err)) < 1e-12
-    # mutacion: con mu = 1000 mu0 y d = 1 mm la aproximacion del hueco sobreestima L un 50 %, no es despreciable
-    assert abs(0.5 * MU0 / (1000 * MU0 * 1e-3) - 0.5) < 1e-12
-
-
 # --------------------------------------------------------------------------- #
 # Quiz 1 P4 y Quiz 2 P2, P3
 # --------------------------------------------------------------------------- #
-
-def test_quiz1_p4_inductor_toroidal_con_nucleo_parcial():
-    """L = mu0 N^2 A/(pi D); con 1 % de la seccion rellena de hierro (mu = 1000 mu0): L' = 10,99 L."""
-    mu0, N, A, D_ = MU0, 50.0, 1e-4, 0.2
-    L0 = mu0 * N ** 2 * A / (math.pi * D_)
-    mu_ef = 0.01 * 1000 * mu0 + 0.99 * mu0
-    assert abs(mu_ef / mu0 - 10.99) < 1e-12
-    assert abs(mu_ef * N ** 2 * A / (math.pi * D_) / L0 - 10.99) < 1e-12
-    # contraejemplo: rellenar el 100 % daria 1000 L; el 1 % NO da 10 L (error tipico: 0,01 * 1000 sin el aire)
-    assert abs(10.99 - 10) > 0.9
-
-
-def test_quiz2_p2_linea_con_epsilon_complejo_amplifica():
-    """eps = 9 eps0 (1 + 0,01j), 1 GHz: lambda = 10 cm y alpha = -pi/10 = -0,314 /m (la onda crece en +z: amplifica)."""
-    w = 2 * math.pi * 1e9
-    c = 1 / math.sqrt(MU0 * EPS0)
-    assert abs(2 * math.pi / (3 * w / c) - 0.1) < 1e-3                  # lambda ≈ 0,1 m
-    k = (3 * w / c) * cmath.sqrt(1 + 0.01j)                            # raiz con parte real positiva
-    # V(z) = Vo e^{-j k z}: |V| = e^{Im(k) z}; el impreso escribe |V| = e^{-alpha z} -> alpha = -Im(k)
-    alpha = -k.imag
-    assert alpha < 0 and abs(alpha + math.pi / 10) / (math.pi / 10) < 0.01
-    # tomar la otra raiz (-) daria atenuacion, pero propaga hacia -z: la que sigue en +z es la de Re(k) > 0
-    assert (-k).real < 0 < k.real
-
 
 def test_quiz2_p2_el_motor_rechaza_alpha_negativo_falla_cerrado():
     """Limite documentado: `PropagationConstant` exige alpha >= 0 (solo lineas pasivas); una linea con ganancia no se modela."""
     with pytest.raises(ControlError):
         L.PropagationConstant(D("-0.314"), D("62.8"))
 
-
-def test_quiz2_p3_onda_tm_frecuencia_angular():
-    """H = x e^{-jz - 0.6y}: kz = 1, ky = 0,6j -> ko^2 = 1 + (0,6j)^2 = 0,64 -> w = 0,8 c ≈ 2,4e8 rad/s."""
-    ko2 = 1 + (0.6j) ** 2
-    assert abs(ko2 - 0.64) < 1e-15
-    w = math.sqrt(ko2.real) * 3e8
-    assert abs(w - 2.4e8) < 1

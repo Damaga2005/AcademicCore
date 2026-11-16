@@ -16,7 +16,7 @@ from academic_core.domain.circuits.mathlab import mvexpr as mx
 
 CATALOGO = {
     "PS3.1(a) f_perp": ("V^2 eps b L/(2 d^2)", "motor: mathlab derivar"),
-    "PS3.1(b) f_par": ("V^2 eps L/(2 d)", "motor: mathlab derivar (valor OK; el sello de la derivada sale 'discrepa': hallazgo, xfail estricto)"),
+    "PS3.1(b) f_par": ("V^2 eps L/(2 d)", "motor: mathlab derivar (sello verificado tras corregir el paso de la diferencia finita)"),
     "PS3.4 fuerza a flujo fijo": ("mu N^2 A i^2/(2 d^2)", "motor: mathlab derivar"),
     "PS3.4 tension con entrehierro creciente": ("-i mu N^2 A/(d tau (1+t/tau)^2)", "motor: mathlab derivar"),
     "PS3.1(c), PS3.2, PS3.3, PS3.4(c), PS4.3(a)(c), Quiz1 P4, Quiz2 P2/P3": ("aritmetica de datos", "NO SOPORTADO: sin calculadora con esas constantes (PS3.3 ya esta en pset03_motor)"),
@@ -35,13 +35,13 @@ def test_ps3_1_ab_fuerzas_del_condensador(V, eps, b, L, d):
     # w = Q^2 d/(2 eps b L) (a Q fijo): f_perp = dw/dd, f_par = -dw/db; despues Q = eps b L V/d
     q = eps * b * L * V / d
     f_perp = mx.valor_real(_d("Q^2*d/(2*E*b*L)", "d"), {"Q": q, "E": eps, "b": b, "L": L})
-    f_par = -mx.valor_real(_d("Q^2*d/(2*E*b*L)", "b", exige_sello=False), {"Q": q, "E": eps, "d": d, "b": b, "L": L})
+    f_par = -mx.valor_real(_d("Q^2*d/(2*E*b*L)", "b", exige_sello=True), {"Q": q, "E": eps, "d": d, "b": b, "L": L})
     assert f_perp == pytest.approx(V ** 2 * eps * b * L / (2 * d ** 2), rel=1e-9)
     assert f_par == pytest.approx(V ** 2 * eps * L / (2 * d), rel=1e-9)
 
 
-@pytest.mark.xfail(strict=True, reason="HALLAZGO DEL MOTOR: la derivada de Q^2 d/(2 E b L) respecto de b es correcta (coincide con lo impreso), pero su autoverificacion por cociente incremental la sella 'discrepa' (2,4e-5)")
-def test_ps3_1_b_el_sello_de_derivar_respecto_de_b_deberia_ser_verificado():
+def test_regresion_el_sello_de_derivar_respecto_de_b_es_verificado():
+    """HALLAZGO ARREGLADO: la diferencia finita de paso fijo daba 'discrepa' (2,4e-5) cerca de b ~ 0; ahora el paso es proporcional a |x|."""
     r = ML.calcular(ML.Peticion("derivar", {"expr": "Q^2*d/(2*E*b*L)", "var": "b"}))
     assert r.sello.verdict == "verificado"
 

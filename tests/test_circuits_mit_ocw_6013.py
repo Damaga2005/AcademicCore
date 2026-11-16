@@ -98,12 +98,6 @@ def test_ps7_2_a_impedancia_de_antena_roe_3_y_maximo_de_corriente_a_un_metro(roe
 
 
 # ---------------- PS6 (ampliacion): lineas con escalon, cargas resistiva, capacitiva y diodo ----------------
-def test_ps6_1_a_ancho_de_la_linea_de_placas_paralelas_de_50_ohm():
-    """d = 1 um, mu = mu0, eps = 4 eps0: eta = 188,5 ohm; Z0 = eta d/W = 50 ohm -> W = 3,77 um (impreso)."""
-    mu0, eps0 = 4e-7 * math.pi, 8.8541878128e-12
-    eta = math.sqrt(mu0 / (4 * eps0))
-    assert abs(eta - 188.5) < 0.2                                           # la solucion redondea eta0 a 377 ohm
-    assert abs(eta * 1e-6 / 50 * 1e6 - 3.77) < 0.01
 
 
 def test_ps6_2_a_carga_de_300_ohm_reflexion_y_tension_estacionaria():

@@ -79,6 +79,14 @@ def _d(e, v):
         return _limpio(DM.derivada_directa(e, v))
 
 
+def _concuerdan(pares, rel: float) -> bool:
+    """Todos los pares (a, b) coinciden con tolerancia RELATIVA a la escala de la funcion: |a - b| <= rel * escala, escala = max|b| de la muestra.
+    El suelo absoluto «max(1.0, |b|)» que se usaba daba por buena cualquier primitiva de una funcion cuyo orden de magnitud fuese < 1e-9
+    (p. ej. x/1e13 -> F = x^2/1e13 pasaba la comprobacion)."""
+    escala = max((abs(b) for _, b in pares), default=0.0)
+    return all(abs(a - b) <= rel * escala for a, b in pares) if escala > 0 else all(a == b for a, b in pares)
+
+
 def comprueba(F: mx.Expr, f: mx.Expr, var: str) -> bool:
     """F′ = f: exacta si se puede; si no, en 12 puntos con tolerancia relativa 1e-9."""
     from academic_core.domain.circuits.mathlab import verify as V
@@ -98,7 +106,7 @@ def comprueba(F: mx.Expr, f: mx.Expr, var: str) -> bool:
     except Exception:  # noqa: BLE001
         pass
     nombres = sorted(mx.variables(f) | mx.variables(dF) | {var})
-    buenos = 0
+    pares = []
     for k in range(24):
         signo = -1 if k % 3 == 2 else 1
         env = {n: signo * (0.13 + 0.117 * k + 0.029 * i) for i, n in enumerate(nombres)}
@@ -108,16 +116,14 @@ def comprueba(F: mx.Expr, f: mx.Expr, var: str) -> bool:
             continue
         if a is None or b is None:
             continue
-        if abs(a - b) > 1e-9 * max(1.0, abs(b)):
-            return False
-        buenos += 1
-    return buenos >= 6
+        pares.append((a, b))
+    return len(pares) >= 6 and _concuerdan(pares, 1e-9)
 
 
 def _comprueba_diferencias(F: mx.Expr, f: mx.Expr, var: str) -> bool:
     """F′ = f con diferencias centradas de paso 10⁻⁵ (error O(h²) ≈ 10⁻¹⁰): tolerancia
     relativa 10⁻⁶ en al menos 8 de 24 puntos, y ninguno en contra."""
-    buenos = 0
+    pares = []
     for k in range(24):
         x = (-1 if k % 3 == 2 else 1) * (0.13 + 0.117 * k)
         h = 1e-5
@@ -128,10 +134,8 @@ def _comprueba_diferencias(F: mx.Expr, f: mx.Expr, var: str) -> bool:
             continue
         if b is None:
             continue
-        if abs(a - b) > 1e-6 * max(1.0, abs(b)):
-            return False
-        buenos += 1
-    return buenos >= 8
+        pares.append((a, b))
+    return len(pares) >= 8 and _concuerdan(pares, 1e-6)
 
 
 def _sec_lineal(e: mx.Expr, var: str):
@@ -615,7 +619,7 @@ def _raices_positivas(e: mx.Expr, U: str) -> mx.Expr:
 
 def _coincide_en_u(cand, h, g, var, U) -> bool:
     """H(g(x)) = h(x) en los puntos del dominio (los demás se saltan)."""
-    buenos = 0
+    pares_c = []
     for k in range(16):
         # solo x > 0: el cambio puede suponer u > 0; la comprobación final de la
         # primitiva (con x de los dos signos) es la que decide
@@ -628,10 +632,8 @@ def _coincide_en_u(cand, h, g, var, U) -> bool:
             continue
         if a is None or b is None:
             continue
-        if abs(a - b) > 1e-9 * max(1.0, abs(b)):
-            return False
-        buenos += 1
-    return buenos >= 3
+        pares_c.append((a, b))
+    return len(pares_c) >= 3 and _concuerdan(pares_c, 1e-9)
 
 
 def _reemplaza(e: mx.Expr, g: mx.Expr, U: mx.Expr) -> mx.Expr:

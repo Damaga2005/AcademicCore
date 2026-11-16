@@ -143,7 +143,9 @@ def _close(a: complex, b: complex, scale: float) -> bool:
     if a != a or b != b:  # NaN in either: not comparable
         return False
     diff = _magnitude(a - b)
-    return diff <= TOLERANCE * max(1.0, scale)
+    # tolerancia RELATIVA: un suelo absoluto (max(1.0, scale)) daba por iguales dos valores de orden < 1e-9 (x^2/1e13 frente a x^2/(2e13))
+    # ruido de redondeo absoluto (cos(pi/2) = 6e-17 frente a 0) = 1e-15; por encima, relativa al valor
+    return diff <= max(TOLERANCE * scale, 1e-15)
 
 
 # ---------------------------------------------------------------------------
@@ -351,17 +353,21 @@ def numeric_agreement(a: mx.Expr, b: mx.Expr, *,
             return False, "sin valor definido", "no se pudo evaluar"
         return (_close(va, vb, max(_magnitude(va), _magnitude(vb))),
                 "valor numérico", f"{va} frente a {vb}")
-    tested = agreed = 0
-    worst = 0.0
+    pares = []
     for env in sampled_points(names, seed, samples):
         va, vb = mx.evaluate(a, env), mx.evaluate(b, env)
         if va is None or vb is None:
             continue
-        scale = max(_magnitude(va), _magnitude(vb))
-        if scale < ZERO_GUARD:
-            continue  # a removable pole, not evidence either way
+        pares.append((va, vb, max(_magnitude(va), _magnitude(vb))))
+    tested = agreed = 0
+    worst = 0.0
+    escala = max((p[2] for p in pares), default=0.0)
+    for va, vb, scale in pares:
+        # un punto solo es «polo evitable» si es despreciable frente a la escala de la propia funcion (no frente a un 1e-12 absoluto)
+        if scale < ZERO_GUARD * min(1.0, escala) or scale == 0:
+            continue
         tested += 1
-        diff = _magnitude(va - vb) / max(1.0, scale)
+        diff = _magnitude(va - vb) / max(scale, escala)      # relativa a la escala de la funcion en la muestra (no a un 1.0 absoluto)
         worst = max(worst, diff)
         if diff <= float(TOLERANCE):
             agreed += 1

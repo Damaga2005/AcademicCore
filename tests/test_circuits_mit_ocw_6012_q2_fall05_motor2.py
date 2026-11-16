@@ -66,8 +66,8 @@ def test_p4_inversor_cmos_energia_y_potencia():
     assert 100e6 * 2 * ec == pytest.approx(0.25e-3, rel=1e-9)                                 # impreso 0,25 mW
 
 
-@pytest.mark.xfail(strict=True, reason="HALLAZGO DEL MOTOR: integrar(x/10^13, 0..5) devuelve 2,5e-12 (el doble) con sello 'verificado'; el valor correcto es 1,25e-12 (x/10^12 y x/10^14 salen bien)")
-def test_hallazgo_integrar_con_denominador_1e13():
+def test_regresion_integrar_con_denominador_1e13():
+    """HALLAZGO ARREGLADO: antes devolvia 2,5e-12 con sello verificado (tolerancia absoluta en la comprobacion). Ver tests/test_mathlab_escala_pequena.py."""
     r = ML.calcular(ML.Peticion("integrar", {"expr": "x/10000000000000", "var": "x", "a": "0", "b": "5"}))
     assert float(r.aproximado.real) == pytest.approx(1.25e-12, rel=1e-9)
 
