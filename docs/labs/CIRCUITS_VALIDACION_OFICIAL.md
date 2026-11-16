@@ -245,3 +245,15 @@ Reproducir: `PYTHONPATH=src python -m pytest -p no:pytest-qt tests/test_circuits
 Las cinco discrepancias vienen del libro, no del motor, y el motor **no** se ha tocado para que coincidan: (1) Ej. 17.6 imprime E°celda = 1,2247 V, pero sus datos dan 0,7996 − (−0,447) = 1,2466 V, y sus propios ΔG° y K usan 1,247 V. Por eso ΔG° coincide y K no: 1,4e42 frente a 1,3e42, porque el libro usa 0,0592 V. (2) CYL 17.6: el libro redondea E° = 0,2905 a 0,291 antes de calcular ΔG° (−56,1 frente a −56,2) y K (6,6e9 frente a 6,8e9). (3) Ej. 17.7: redondea E° = −0,167 a −0,17, lo que da −0,13 frente a −0,14.
 
 **Sin caso oficial**: el modelo de Thévenin R0 + R1‖C1 (`calc_bateria_thevenin`). En esta entrega no se encontró un problema resuelto publicado. Está contrastado solo con oráculos independientes (cerrada en mpmath, `solve_ivp` y el motor transitorio MNA), lo que no satisface la regla 11.
+
+## CI-AN-45: notch Fliege contra TI SLYT235 (2026-11-16)
+
+Fichero: `tests/test_circuits_ci_an45_fliege_slyt235_motor.py`. Fuente: B. Carter, «High-speed notch filters», *Analog Applications Journal* 1T 2006 (TI SLYT235): tabla 1 y los dos cálculos de f₀ del texto. Las ecuaciones de diseño están en TI SLOA096 §5.1, y el esquema se leyó de la figura 21 de SLOA096 en imagen. Coincide con la H(s) deducida aparte en sympy. El motor recibe la frecuencia objetivo, Q y el C₀ de la tabla (`calc_diseno_fliege`, serie E96), o R₀ y C₀ (`calc_fliege`). Tolerancia: igualdad exacta de los valores E96, y f₀ redondeada a las cifras impresas.
+
+Reproducir: `PYTHONPATH=src python -m pytest -p no:pytest-qt tests/test_circuits_ci_an45_fliege_slyt235_motor.py -q`
+
+| Cifras en alcance | Motor resuelve y coincide | Discrepancia | No soportado | Excluido |
+|---|---|---|---|---|
+| 20 (9 × R₀ y R_Q de la tabla 1, 2 × f₀ del texto) | 20 | 0 | 0 | 1 (el R_Q de 3 MΩ del laboratorio, que es un cambio de laboratorio y no un valor de diseño; las curvas medidas dependen del THS4032 real) |
+
+Límite: es una sola fuente y un ejemplo de diseño sencillo (dos fórmulas cerradas). La coincidencia valida estas cifras, no el comportamiento del Fliege con op-amps reales.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-16 (5) - Circuitos: notch Fliege (CI-AN-45)
+
+Estaba declarado «otros notch activos (Fliege, GIC, Sallen-Key notch) …: no implementados». El **Fliege queda implementado y probado** en los casos que se dicen aquí; GIC y Sallen-Key notch siguen sin implementar.
+
+- `diseno_banda.circuito_fliege`: el esquema de la figura 21 de TI SLOA096, leído de la imagen. Su H(s) se dedujo aparte en sympy y reproduce las ecuaciones (4) y (5) de TI.
+- `diseno_banda.calc_fliege`: análisis general desde componentes, también desapareados. ω₀² = R5/(C1C2R3R4R6), y el cero queda siempre en ω₀. Q general y profundidad |H(jω₀)| = |R1R5 − R2R6|/(R6(R1+R2)). Segundo camino: la H(s) exacta del circuito (`h_de_circuito`) y `solve_ac` en ω₀.
+- `diseno_banda.calc_diseno_fliege`: R₀ = 1/(2πf₀C₀) y R_Q = 2QR₀, con redondeo opcional a una serie E y f₀ y Q recalculados.
+- Oráculo independiente (`test_circuits_ci_an45_fliege.py`, 52 pruebas): nodal a mano en mpmath con 40 juegos de componentes desapareados (semilla fija), el Q medido en los bordes a −3 dB, la condición de notch perfecto y entradas inválidas.
+- Regla 11 (`test_circuits_ci_an45_fliege_slyt235_motor.py`): TI SLYT235, tabla 1 y f₀ del texto: 20 de 20 cifras coinciden; 1 excluida con su motivo.
+- Mutación manual de 4 líneas: las 4 detectadas.
+- No cubre: op-amps reales (GBW, slew), la tolerancia de los componentes ni ganancia distinta de 1.
+
 ## 2026-11-16 (4) - Circuitos: compensación de la curvatura del bandgap (CI-AN-48)
 
 Estaba declarado «la curvatura se evalúa con Shockley pero no se compensa». Queda **implementado y probado dentro del modelo y los supuestos que se dicen aquí**.
