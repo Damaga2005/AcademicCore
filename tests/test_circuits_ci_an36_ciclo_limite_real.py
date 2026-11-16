@@ -11,9 +11,9 @@ Oráculos independientes:
   v₋ y el nudo interior entre Rf1 y Rf2∥D), sin las reducciones del módulo. La saturación y la
   recuperación se integran por **segmentos con eventos** de ``solve_ivp`` (Radau, rtol 1e-10):
   lineal → saturado (|x| = Vsat) → recuperando (duración t_rec) → lineal. Se arranca un 5 % fuera
-  de la sección del motor y se integra hasta el régimen. Tolerancia fijada antes: 1e-4 relativa
-  en amplitud del fundamental y periodo (la del transitorio, cuyo resto depende del multiplicador
-  de Floquet que informa el módulo).
+  de la sección del motor y se integra hasta el régimen. Tolerancia: 1e-5 en la amplitud del
+  fundamental y 1e-6 en el periodo, fijada tras corregir un sesgo de ventana del oráculo
+  (antes 1e-4). Los Ro de prueba son grandes para que su efecto (+0,5 % y +0,3 %) la supere.
 * **Metamórficas**: f2 → ∞, Ro → 0, Rin → ∞ y t_rec → 0 recuperan el modelo sin el efecto; un
   t_rec mayor alarga el periodo.
 """
@@ -118,11 +118,14 @@ def oraculo(nudos, deriv, ix, y0, T, p, periodos, salida_k):
     c = np.where((vs[:-1] < 0) & (vs[1:] >= 0))[0]
     tc = ts[c] - vs[c] * (ts[c + 1] - ts[c]) / (vs[c + 1] - vs[c])
     Tm = (tc[-1] - tc[0]) / (len(tc) - 1)
-    k = (ts >= tc[0]) & (ts <= tc[-1])
-    ph = 2 * np.pi * (ts[k] - tc[0]) / Tm
-    L = ts[k][-1] - ts[k][0]
-    a = np.trapezoid(vs[k] * np.sin(ph), ts[k]) * 2 / L
-    b = np.trapezoid(vs[k] * np.cos(ph), ts[k]) * 2 / L
+    # ventana EXACTA entre cruces (interpolada): recortarla a las muestras sesga el fundamental
+    # en ~dt/L ≈ 3e-5, que es lo que se vio antes de esta corrección
+    tt = np.linspace(tc[0], tc[-1], 200001)
+    vv = np.interp(tt, ts, vs)
+    ph = 2 * np.pi * (tt - tc[0]) / Tm
+    L = tc[-1] - tc[0]
+    a = np.trapezoid(vv * np.sin(ph), tt) * 2 / L
+    b = np.trapezoid(vv * np.cos(ph), tt) * 2 / L
     return math.hypot(a, b), Tm
 
 
@@ -231,7 +234,7 @@ def test_sin_efectos_nuevos_coincide_con_la_ruta_anterior():
     assert abs(b["A_fund"] / a["A_fund"] - 1) < 1e-8 and abs(b["T"] / a["T"] - 1) < 1e-8
 
 
-WCASOS = [(W, dict(gbw="1e6", f2="3e6")), (W, dict(gbw="1e6", ro="2000")),
+WCASOS = [(W, dict(gbw="1e6", f2="3e6")), (W, dict(gbw="1e6", ro="10000")),
           (W, dict(gbw="1e6", rin="20000", rcm="1e6")), (WS, dict(gbw="1e6", vsat="3", t_rec="20e-6"))]
 
 
@@ -241,11 +244,11 @@ def test_wien_contra_oraculo_nodal(args, kw):
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
     y0 = [1.05 * v for v in r["estado_seccion"][:-1]]
     A, T = wien_oraculo(args, kw, y0)
-    assert abs(A / r["A_fund"] - 1) < 1e-4, (A, r["A_fund"])
-    assert abs(T / r["T"] - 1) < 1e-4, (T, r["T"])
+    assert abs(A / r["A_fund"] - 1) < 1e-5, (A, r["A_fund"])
+    assert abs(T / r["T"] - 1) < 1e-6, (T, r["T"])
 
 
-DCASOS = [(DF, dict(gbw="1e6", ro="500"), "alta_impedancia"),
+DCASOS = [(DF, dict(gbw="1e6", ro="5000"), "alta_impedancia"),
           (DG, dict(gbw="1e6", rin="50000", f2="2e6"), "rg_ultima_r")]
 
 
@@ -255,8 +258,8 @@ def test_desfase_contra_oraculo_nodal(args, kw, topo):
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
     y0 = [1.05 * v for v in r["estado_seccion"][:-1]]
     A, T = desfase_oraculo(args, kw, y0, topologia=topo)
-    assert abs(A / r["A_fund"] - 1) < 1e-4, (A, r["A_fund"])
-    assert abs(T / r["T"] - 1) < 1e-4, (T, r["T"])
+    assert abs(A / r["A_fund"] - 1) < 1e-5, (A, r["A_fund"])
+    assert abs(T / r["T"] - 1) < 1e-6, (T, r["T"])
 
 
 def test_limites_recuperan_el_modelo_sin_efecto():
