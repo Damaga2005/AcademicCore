@@ -22,6 +22,7 @@ import pytest
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits import convertidores as CV
 from academic_core.domain.circuits.circuits.fasores import solve_fasorial
+from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.units import parse_quantity as q
 
 INVENTARIO = {
@@ -31,28 +32,51 @@ INVENTARIO = {
 
 
 # ---------------- PS5: circuitos termicos ----------------
+def _kelvin_por_watio(ramas, n_disp=1, rsa=0.8):
+    """Analogia termoelectrica resuelta por el MOTOR (``resolver_dc``): 1 A = 1 W, 1 V = 1 K, ohm = K/W. Cada dispositivo inyecta 1 W en su union y la
+    suma de los n_disp watios cruza el disipador (RSA). Devuelve la temperatura (K) de la union sobre la ambiente por cada W de dispositivo."""
+    c = Circuit("termico")
+    for i in range(n_disp):
+        c.add(Component(f"I{i}", "I", q("1 A"), {"+": f"tj{i}", "-": "0"}))      # la fuente I del motor lleva la corriente de '-' a '+' (orientacion comprobada: V positiva en '+')
+        c.add(Component(f"R{i}", "R", q(f"{ramas} ohm"), {"1": f"tj{i}", "2": "sink"}))
+    c.add(Component("R90", "R", q(f"{rsa} ohm"), {"1": "sink", "2": "0"}))
+    inf = resolver_dc(c)
+    assert inf.sello.ok
+    return float(inf.solucion.tensiones["tj0"])
+
+
 @pytest.mark.parametrize("n_disp,pdev,ptotal", [(2, 36.67, 73.34), (1, 50.0, 50.0)])
 def test_ps5_1_potencia_maxima_con_disipador_compartido(n_disp, pdev, ptotal):
-    """Tj - TA = 110 K, RSA = 0,8, RjC + RCS = 1,4 (conjunto coherente con 36,67 W y 50 W impresos)."""
-    dt, rsa, rest = 110.0, 0.8, 1.4
-    p = dt / (n_disp * rsa + rest)                                                # RSA lo cruzan n_disp * Pdiss
+    """Tj - TA = 110 K; el motor resuelve la red termica (RjC + RCS = 1,4, RSA = 0,8: conjunto coherente con 36,67 W y 50 W impresos)."""
+    p = 110.0 / _kelvin_por_watio(1.4, n_disp)
     assert abs(p - pdev) < 0.005 and abs(p * n_disp - ptotal) < 0.01
 
 
 def test_ps5_2_a_resistencia_termica_vertical_del_fr4_y_de_una_via():
-    r_fr4 = 435 * 0.16 / 1.0                                                      # cm.K/W * cm / cm2
-    assert abs(r_fr4 - 69.6) < 0.05                                               # impreso 69,6
-    area = math.pi * ((152.4e-4) ** 2 - (152.4e-4 - 35e-4) ** 2)                  # cm2 (6 mil = 152,4 um, Cu 35 um)
-    r_via = 0.25 * 0.16 / area                                                    # rho_Cu = 0,25 cm.K/W
-    assert abs(r_via - 134.83) < 0.2                                              # impreso 134,83
+    """Dato impreso 69,6 y 134,83 K/W: la resistencia equivalente de cada capa la da el motor (resistencia de una barra rho*L/A como un resistor)."""
+    area_via = math.pi * ((152.4e-4) ** 2 - (152.4e-4 - 35e-4) ** 2)               # cm2 (6 mil = 152,4 um, Cu 35 um)
+    for nombre, rho_l_a, impreso, tol in (("fr4", 435 * 0.16 / 1.0, 69.6, 0.05), ("via", 0.25 * 0.16 / area_via, 134.83, 0.2)):
+        c = Circuit(nombre)
+        c.add(Component("I1", "I", q("1 A"), {"+": "a", "-": "0"}))
+        c.add(Component("R1", "R", q(f"{rho_l_a:.12g} ohm"), {"1": "a", "2": "0"}))
+        inf = resolver_dc(c)
+        assert inf.sello.ok and abs(float(inf.solucion.tensiones["a"]) - impreso) < tol
 
 
 def test_ps5_2_a_numero_de_vias_para_25_k_por_w():
-    r_via, r_fr4 = 134.83, 69.6
-    assert math.ceil(r_via / 25) == 6 and abs(r_via / 25 - 5.39) < 0.005          # sin FR4
-    n = (1 / 25 - 1 / r_fr4) * r_via
-    assert abs(n - 3.456) < 0.001 and math.ceil(n) == 4                            # con FR4 en paralelo
-    assert abs(n - 3.43) < 0.03                                                    # la solucion imprime 3,43 (diferencia de 0,026: redondeo suyo)
+    """El motor da la resistencia del paralelo FR4 || n vias; el menor n entero con R <= 25 K/W es el impreso (4); sin FR4 serian 6."""
+    def r_par(n, con_fr4):
+        c = Circuit("vias")
+        c.add(Component("I1", "I", q("1 A"), {"+": "a", "-": "0"}))
+        for i in range(n):
+            c.add(Component(f"R{i}", "R", q("134.83 ohm"), {"1": "a", "2": "0"}))
+        if con_fr4:
+            c.add(Component("R91", "R", q("69.6 ohm"), {"1": "a", "2": "0"}))
+        inf = resolver_dc(c)
+        assert inf.sello.ok
+        return float(inf.solucion.tensiones["a"])
+    assert min(n for n in range(1, 12) if r_par(n, False) <= 25.0) == 6               # sin FR4 (impreso 6)
+    assert min(n for n in range(1, 12) if r_par(n, True) <= 25.0) == 4                # con FR4 (impreso 4; la solucion imprime 3,43 sin redondear)
 
 
 def test_ps5_3_pulso_1_ms_con_zjc_025_corriente_pico_14_89_a():
