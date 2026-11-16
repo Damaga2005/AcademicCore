@@ -157,3 +157,15 @@ Orden del usuario: «migrarlos, que pasen por el motor». Ficheros nuevos, todos
 - Retiradas las pruebas heredadas equivalentes (sympy/numpy/aritmética propia) y las duplicadas con un gemelo `_motor` ya OK (6.012 exámenes S06/S08/F09).
 
 Recuento de la auditoría estática tras esta tanda: ver el comando al principio de la sección. **Sigue sin motor**: A3/A7/A8/A10 de 6.622; PWM/armónicos y magnéticos de 6.622 PS3/PS6/PS7/PS9/PS10; 6.013 PS3.1(c), PS3.2, PS3.3, PS3.4(c), Quiz1/2; 6.003 HW1 P3/P4(c), HW3 P2, HW12 P2, q1 P1, F09q3 P1, HW9 P5; 6.012 final fall05 y q2 (varios), 6.101 PS5, TU Delft ET4252/ET4119, UPC (boix_rull, mujal_marin, ac2). Que el Math Lab **no tenga** entrada para alguno de ellos no está comprobado: solo se probaron las operaciones citadas.
+
+### Tercera tanda (2026-11-16): 6.622 PS3/PS5/PS6/PS7/PS9/PS10, 6.012 final y quiz 2 de otoño 2005
+
+Ficheros nuevos (pasan en local desde la raíz: `python -m pytest -o addopts="" -q tests/<fichero>`): `test_circuits_mit_ocw_6622_mathlab2_motor.py` (PS3.2(b) con `magneticos.calc_inductor`; PS5.3, PS6.2/6.3/6.4, PS7.1/7.4, PS9.1, PS10.1/10.3(c) con Math Lab `integrar`, `resolver`, `fourier`, `extremos_absolutos`, `igualdad`), `test_circuits_mit_ocw_6012_final_fall05_motor2.py` (P2(d) con `calc_is_diodo`, P3 con `calc_mos_ps`, P4 con `edo`/`resolver`) y `test_circuits_mit_ocw_6012_q2_fall05_motor2.py` (P3 con `calc_is_diodo` + `calc_capacidad_difusion`, P4 con `integrar`). Retiradas las pruebas heredadas equivalentes; `test_circuits_mit_ocw_6012_q2_fall05.py` queda eliminado (sus pruebas pasaron al motor).
+
+Hallazgos del motor (xfail estricto, con su prueba):
+- 6.012 final otoño 2005 P3: la solución imprime gm8 = 40 µS; `calc_mos_ps` da 400 µS (= √(2·8·100µ·100µ)): DISCREPANCIA con el impreso, a favor del motor.
+- `integrar(x/10^13, 0..5)` devuelve 2,5e-12 con sello «verificado»; el correcto es 1,25e-12 (con 10^12 y 10^14 sale bien). La «cuadratura independiente» del sello no lo detecta.
+- La notación científica `1e-13` se lee como `e·(…)` (constante de Euler) y `integrar` devuelve un número sin sentido sellado «verificado» (no tiene prueba propia todavía).
+- `calc_is_diodo` fija kT/q según la temperatura (25,85 mV a 300 K); la solución usa 25 mV: para reproducir el 1,4e-7 A impreso se pasó T = 290,1 K (deducida de ese dato). Con 300 K el motor da ≈6,4e-8 A.
+
+Sin motor tras esta tanda (visto a ojo, no exhaustivo): 6.012 final otoño 2005 P2(f)(g) (`calc_umbral_mos` rechaza VSB < 0) y circuito CMOS de P3; 6.012 final primavera 2001 P1(b), P2, P5(d); quiz 2 primavera 2001 P1(b), P5 (p(xn), flujo); quiz 1 otoño 2005 P1(c)-(h); 6.622 PS3.1(e), PS3.2(c), PS6.4 mínima, A3/A7/A8/A10; y 6.013, 6.101, TU Delft y UPC como antes.
