@@ -37,3 +37,12 @@ def test_notacion_cientifica(texto, valor):
 @pytest.mark.parametrize("texto", ["2e^x", "2e", "e^2"])
 def test_la_constante_de_euler_sigue_siendo_e_sin_exponente_numerico(texto):
     assert mx.valor_real(mx.parse(texto), {"x": 1.0}) == pytest.approx({"2e^x": 2 * 2.718281828459045, "2e": 2 * 2.718281828459045, "e^2": 2.718281828459045 ** 2}[texto])
+
+
+@pytest.mark.parametrize("den", [10 ** 3, 10 ** 9, 10 ** 12, 10 ** 16])
+def test_extremos_absolutos_de_una_funcion_de_escala_diminuta(den):
+    """Con ``tol = 1e-12 * max(1.0, ...)`` una parabola de altura 1e-16 daba maximo = minimo = 0."""
+    r = ML.calcular(ML.Peticion("extremos_absolutos", {"expr": f"x*(2-x)/{den}", "var": "x", "a": "0", "b": "2"}))
+    texto = r.exacto
+    assert texto.startswith(f"máximo absoluto 1/{den} en x = 1")
+    assert "mínimo absoluto 0 en x = 0, 2" in texto
