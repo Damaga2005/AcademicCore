@@ -1,7 +1,7 @@
 # Design System 2026 — AcademicCore
 
-Estado: **especificación, sin implementación** (Prompt 3). Entradas: `UX-AUDIT-2026.md`, `INFORMATION-ARCHITECTURE-2026.md`.
-Sustituye a `DESIGN.md` («Apple workbench») cuando se implemente el Prompt 4; hasta entonces `DESIGN.md` describe el código actual.
+Estado: **especificación vigente, implementada en `ui/theme.py`, `ui/workspace.py`, `ui/lab_view.py`, `ui/shell.py` y `ui/motion.py`** (Prompt 3; verificado 2026-11-17). Entradas: `UX-AUDIT-2026.md`, `INFORMATION-ARCHITECTURE-2026.md`.
+Sustituye a `DESIGN.md` («Apple workbench»), que se conserva como histórico. Los valores de token de esta especificación son la intención de diseño; cuando difieran del código, prevalece `ui/theme.py` hasta que se registre una decisión de corrección.
 
 ## 0. Carácter
 
@@ -143,9 +143,9 @@ Conjunto único de **iconos lineales de 1.5 px** en rejilla 16 px (20 px en nave
 | `accent-text` | `#0A6A7C` | Texto/enlace en acento |
 | `accent-on` | `#FFFFFF` | Texto sobre relleno acento |
 | `accent-soft` | `#E1F1F4` | Fondo de selección |
-| `hover` | `rgba(17,17,17,0.05)` | Overlay hover |
-| `pressed` | `rgba(17,17,17,0.09)` | Overlay pressed |
-| `scrim` | `rgba(17,17,17,0.32)` | Velo de diálogo |
+| `hover` | `#EDEDEA` (opaco; spec original `rgba(17,17,17,0.05)`) | Hover (implementado en `theme.py:95`) |
+| `pressed` | `#E0E0DC` (opaco; spec original `rgba(17,17,17,0.09)`) | Pressed (implementado en `theme.py:96`) |
+| `scrim` | no implementado como token; spec original `rgba(17,17,17,0.32)`, `theme.py` sólo expone `shadow` `rgba(17,17,17,0.12)` | Velo de diálogo (gap registrado) |
 
 ### 3.3 Tema oscuro
 
@@ -165,8 +165,8 @@ Conjunto único de **iconos lineales de 1.5 px** en rejilla 16 px (20 px en nave
 | `accent` | `#4CC9E0` | Acento |
 | `accent-on` | `#0A1A1F` | Texto sobre relleno acento |
 | `accent-soft` | `rgba(76,201,224,0.16)` | Selección |
-| `hover` / `pressed` | `rgba(245,245,245,0.06)` / `0.10` | Overlays |
-| `scrim` | `rgba(0,0,0,0.55)` | Velo |
+| `hover` / `pressed` | `#2C2C2C` / `#363636` (opacos; spec original overlays `0.06` / `0.10`) | Hover / pressed (`theme.py:130–131`) |
+| `scrim` | no implementado como token; spec original `rgba(0,0,0,0.55)`; `shadow` oscuro sí usa `rgba(0,0,0,0.55)` | Velo (gap registrado) |
 
 ### 3.4 Semántica (cuarentena de estado)
 
@@ -338,8 +338,8 @@ Todo con `reduce-motion` → `instant`.
 
 ## 8. Implementación (contrato para el Prompt 4)
 
-- **Extender, no reemplazar, `theme.py`:** `Tokens` gana campos de tipografía, espaciado, radio, elevación y movimiento; se mantiene `apply_status_style` y el mecanismo de regenerar QSS.
-- Mapeo de tokens actuales → nuevos: `ground→bg`, `card→surface`, `field→elevated`, `sidebar→bg` (el rail usa `surface`), `hairline→divider`, `ink→text`, `secondary→text-secondary`, `accent_soft→accent-soft`, `*_bg/_ink` → semántica §3.4, `tertiary→text-disabled`.
+- **Extender, no reemplazar, `theme.py`:** a 2026-11-17 `Tokens` sigue siendo sólo de color; la escala de sizes/radios/paddings está como literal en QSS y los tiempos de movimiento viven en `ui/motion.py:18` (`100/140/180 ms`). Los campos de tipografía, espaciado, radio y movimiento dentro de `Tokens` siguen pendientes; se mantiene `apply_status_style` y el mecanismo de regenerar QSS.
+- Mapeo de tokens actuales → nuevos: `ground→bg`, `card→surface`, `field→elevated`, `sidebar→bg` (el rail usa `surface`), `hairline→divider`, `ink→text`, `secondary→text-secondary`, `accent_soft→accent-soft`, `selection→selection` (twin opaco de `accent_soft`, `theme.py:63`), `*_bg/_ink` → semántica §3.4, `tertiary→text-disabled`.
 - Componentes reutilizables nuevos (en `ui/`): `StatusPill`, `Section/Panel`, `ResultView`, `EmptyState`, `Notice`/`ContextDialog`, `CommandPalette`, `NavRail`, `Segmented`, `FocusRing`, `run_task()`.
 - Se elimina `* { font-size }`; los roles se asignan por propiedad `role` (`display|title|section|body|secondary|caption|numeric`).
 - Colores de datos y de `OrbitView`/`WaveformWidget` leen `current_tokens()`.

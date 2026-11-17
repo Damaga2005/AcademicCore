@@ -70,7 +70,7 @@ reason, normalized)`. Solo tipos D6. Razones cerradas en `REASONS`.
 
 - `multiple_choice`/`true_false`: comparación exacta de conjuntos/bool.
   Binario, sin parcial inventado.
-- `numeric`: aritmética `Decimal` exacta sobre `engineering.units`
+- `numeric`: aritmética `Decimal` exacta sobre `domain.circuits.units`
   (conversión + dimensiones). `tolerance`: `|dif| ≤ tol` en la unidad
   esperada (unidad ausente = asumida, documentado). `precision`: cifras
   significativas con `ROUND_HALF_UP`. Dimensión incompatible →

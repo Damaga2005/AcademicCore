@@ -6,7 +6,7 @@ Fecha: 2026-09-29 · Rama: `main` · Base previa al rediseño: `d5650c5` · Cier
 
 **UX 2026: CERTIFICADO CON LIMITACIONES DOCUMENTADAS.**
 
-- Suite completa: **4962 tests recogidos, 0 fallos de código** (5 fallos iniciales por paquete ausente en el entorno, ver §5). Más 8 tests del recorrido de certificación de este gate.
+- Suite completa (snapshot 2026-09-29, no recuento vigente): **4962 tests recogidos, 0 fallos de código** (5 fallos iniciales por paquete ausente en el entorno, ver §5). Más 8 tests del recorrido de certificación de este gate.
 - El core certificado no se ha tocado (§3). Hay dos matices que se declaran, no se ocultan: un arreglo de dos líneas en la capa de aplicación F10 y una capa de aplicación nueva (`practice.py`).
 - **No** se certifica lo que no se pudo ejecutar aquí: instalador, monitor físico a 125/150/200 %, lector de pantalla (§7).
 

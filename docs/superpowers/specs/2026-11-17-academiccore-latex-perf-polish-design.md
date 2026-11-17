@@ -9,7 +9,7 @@ Auditoría de solo lectura previa (evidencia en el informe de la sesión):
 
 - `Step` no tiene campo LaTeX (`domain/circuits/mathlab/trace.py:115-160`); los pasos son strings.
 - `mvexpr.latex()` existe (`mathlab/mvexpr.py:1889`) pero no se usa en ningún sitio; `paso_html` sólo escapa texto (`ui/math_lab.py:188-207`). No hay motor matemático en dependencias (sólo PySide6).
-- Borrar un proyecto no vacío muestra un mensaje de validación genérico: `IntegrityError` hereda de `ValueError` (`infrastructure/repositories.py:16`) y cae en la rama `ValueError` de `errors.py:199-201`.
+- Borrar un proyecto no vacío mostraba un mensaje de validación genérico: `IntegrityError` hereda de `ValueError` (`infrastructure/repositories.py:16`) y caía en la rama genérica de `ValueError` de `errors.py` (hoy corregido; ver Fase 1).
 - Arranque medido: ~15,9 s a primera ventana, ~18-24 s CPU, ~266 MB; doble `apply_saved_theme`; sonda HTTP `Stirling.detect()` con timeout 10 s; ~14 paneles eager; las calculadoras están diferidas (`_PaginaDiferida`), por lo que no explican el coste.
 - Presentación: tokens sólo de color; tamaños/radios en QSS literales; chevron del rail usa paleta Qt; splash con hex fijos; lista de recursos como texto plano.
 - Regla 11: existe catálogo y 39 ficheros `*_motor`, pero el propio catálogo registra unsupported, discrepancias, un fallo preexistente y sin CI remoto. No se afirma corrección general.
@@ -58,8 +58,8 @@ Decisiones confirmadas en Q&A:
 
 | Ítem | Implementación | Supuestos / dominio | Tests | Evidencia independiente | Estado |
 |:---|:---|:---|:---|:---|:---|
-| Medición arranque | `startup_profile.py` + checkpoints | Flag env; sin behaviour change | `test_startup_profile.py` | `perf_counter`, documentado en TEST-SUITE | Fase 0: en curso |
-| Mensaje borrado | `errors.py:to_ui_error` | `IntegrityError` = guard de contenido dependiente | `test_f15_app.py` | Traza `ui/circuits.py:660` → `infrastructure/circuits.py:95` → `errors.py` | Fase 1: en curso |
+| Medición arranque | `startup_profile.py` + checkpoints | Flag env; sin behaviour change | `test_startup_profile.py` (3 tests) | `perf_counter`, medición real documentada en TEST-SUITE §2; ventana visible a 41,98 s en una ejecución | Fase 0: implementada y medida |
+| Mensaje borrado | `errors.py:to_ui_error` | `IntegrityError` del repositorio = guard de contenido dependiente; `sqlite3.Error` = almacenamiento | `test_f15_app.py` (9 tests F15-014), `test_f15_error_dialog_ui.py` (1 test) | Traza `ui/circuits.py:660` → `infrastructure/circuits.py:95` → `errors.py`; diálogo real verificado con pytest-qt | Fase 1: implementada y verificada |
 | Pasos LaTeX | `trace.py`, convertidor, `latex_view.py`, KaTeX offline | Offline, sin eval, sin red | tests de Step/serialización y UI | `mvexpr.latex()` y catálogo 125 operaciones | Pendiente |
 | Presentación | `theme.py`, `shell.py`, `startup.py`, `main_window.py` | Tokens conservadores | suite UX existente | auditoría de gaps en `docs/ux/` | Pendiente |
 | Regla 11 | sin cambios de motor | — | `*_motor` | `CIRCUITS_VALIDACION_OFICIAL.md` | Pendiente de ejecutar |

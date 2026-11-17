@@ -15,6 +15,8 @@ import time
 from importlib import resources
 from pathlib import Path
 
+from academic_core import startup_profile as profile
+
 _MIGRATIONS = ("001_academic.sql", "002_grading.sql",
                "003_planning.sql", "004_study.sql",
                "005_resources.sql", "006_fts.sql",
@@ -146,6 +148,7 @@ class Database:
                         raise
                     else:
                         cx.execute("COMMIT")
+            profile.mark("bd:esquema_listo")
             _initialized = True
             return cx
         finally:

@@ -8,7 +8,7 @@ Windows 64-bit archive `ngspice-47_64.7z` in the SourceForge
 1. Download the official Windows archive from the ngspice project page.
 2. Extract it to a user-controlled directory.
 3. Configure `simulation.ngspice_path`, or put `ngspice.exe` on PATH.
-4. Inspect `RuntimeInfo` or the Engineering backend status.
+4. Inspect `RuntimeInfo` or the Circuits backend status (`CircuitsService.backend_status_lines`).
 
 F7-A validates the executable with `ngspice -v`, then runs a fixed batch
 health netlist in a private temporary workspace. It records version, path,

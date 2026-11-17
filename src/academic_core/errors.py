@@ -12,6 +12,7 @@ frozen ``UiError``). No widget invents its own mapping.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
 
 
@@ -181,23 +182,62 @@ def to_ui_error(exc: BaseException) -> UiError:
                            "Esta petición no se admite en la versión actual.",
                            "WARNING", "CONFIG_CHANGE",
                            "Cambia la petición a una configuración admitida.")
+        if code == "AC-SEC-002":
+            return UiError("AC-SEC-002",
+                           "Se rechazó la ruta: queda fuera de la carpeta permitida.",
+                           "ERROR", "NONE",
+                           "Elige una ruta dentro de la carpeta permitida.")
+        if code == "AC-APP-001" or name == "ApplicationError":
+            return UiError("AC-APP-001",
+                           "No se pudo completar la operación con los datos actuales.",
+                           "ERROR", "RECOVER",
+                           "Revisa los datos de la operación e inténtalo de nuevo.")
         return UiError(code, "El valor no es válido. Revisa el campo resaltado e inténtalo de nuevo.",
                        "WARNING", "RECOVER", "Corrige el valor resaltado y vuelve a intentarlo.")
     if name in ("SecurityError",) or "Security" in name:
         return UiError("AC-SEC-001", "Se rechazó la entrada. No se guardó nada.",
                        "ERROR", "NONE", "Usa otro archivo u otro valor.")
-    if name in ("ApplicationError",):
-        return UiError(code if code != "AC-APP-000" else "AC-APP-001",
-                       "No se pudo completar la operación.",
-                       "ERROR", "RECOVER", "Revisa los datos e inténtalo de nuevo.")
-    if name in ("AdapterError", "PDFError", "StirlingError"):
+    if name in ("AdapterError", "PDFError", "StirlingError", "RuntimeErrorF7A"):
         return UiError("AC-ADP-001", "Falló una herramienta externa. Los detalles quedaron registrados.",
                        "ERROR", "RETRY", "Inténtalo de nuevo; si persiste, revisa la herramienta externa.")
-    if name in ("InfrastructureError", "TooLarge", "BlobNotFound") or "sqlite3" in name.lower():
+    if (name in ("InfrastructureError", "TooLarge", "BlobNotFound", "CorruptBlob")
+            or isinstance(exc, sqlite3.Error)):
+        # Los errores de sqlite3 se identifican por tipo, no por nombre:
+        # `sqlite3.OperationalError` no contiene "sqlite3" en __name__.
         return UiError("AC-INF-001", "Falló el almacenamiento. Los detalles quedaron registrados.",
                        "ERROR", "RETRY", "Libera espacio en disco e inténtalo de nuevo.")
+    if name == "IntegrityError":
+        # Sólo el IntegrityError del repositorio es un guard de contenido
+        # dependiente (borrar un proyecto con circuitos/cálculos/adjuntos).
+        # sqlite3.IntegrityError ya se resolvió arriba como AC-INF-001.
+        from academic_core.infrastructure.repositories import IntegrityError as DomainIntegrityError
+        if isinstance(exc, DomainIntegrityError):
+            return UiError("AC-ACD-003",
+                           "No se puede eliminar: el elemento todavía tiene contenido dependiente.",
+                           "WARNING", "RECOVER",
+                           "Elimina primero ese contenido o usa un borrado recuperable.")
+    if name in ("SingularSystemError", "InconsistentSystemError"):
+        return UiError("AC-SIM-001",
+                       "El circuito no tiene una solución única en este análisis.",
+                       "ERROR", "RECOVER",
+                       "Revisa las fuentes y conexiones; la DRC propone arreglos.")
+    if name == "SignalsError":
+        value = getattr(getattr(exc, "status", None), "value", "")
+        if value in ("INVALID", "EMPTY", "DIMENSION_MISMATCH", "NOT_FOUND"):
+            return UiError("AC-VAL-001",
+                           "Los datos de la señal no son válidos para esta operación.",
+                           "WARNING", "RECOVER", "Revisa los parámetros de la señal.")
+        if value == "NON_CAUSAL":
+            return UiError("AC-UNS-001",
+                           "Esta operación no se admite para esa señal.",
+                           "WARNING", "CONFIG_CHANGE",
+                           "Prueba con una señal causal o cambia la operación.")
+        return UiError("AC-DOM-001",
+                       "La operación sobre la señal no llegó a un resultado válido.",
+                       "ERROR", "RECOVER", "Revisa los parámetros o usa otro método.")
     if isinstance(exc, (ValueError,)):
-        return UiError(code, "El valor no es válido. Revisa el campo resaltado e inténtalo de nuevo.",
+        return UiError(code if code != "AC-APP-000" else "AC-VAL-001",
+                       "El valor no es válido. Revisa el campo resaltado e inténtalo de nuevo.",
                        "WARNING", "RECOVER", "Corrige el valor resaltado y vuelve a intentarlo.")
     return _FALLBACK
 

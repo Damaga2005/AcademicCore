@@ -4,6 +4,8 @@ Fecha: 2026-10-31 · Rama `claude/cierre-ci0-ci5` · Spec `docs/labs/CIRCUITS_LA
 §8.1–§8.8, §8.11, §8.13–§8.16 (lo de §8.9 y §8.10 es de CI-7) · Gate previo
 `GATE-CIRCUITS-LAB-CI6.md` (núcleo, 2026-10-14).
 
+> **HISTÓRICO 2026-10-31:** §3 se conserva tal como quedó entonces; no es el inventario vigente. Ver `GATE-CIRCUITS-LAB-CI6-2.md`.
+>
 > **2026-11-12:** el inventario de §3 se revisó en `GATE-CIRCUITS-LAB-CI6-2.md`
 > (la mayoría de los «no hecho» de abajo están hechos allí, con sus pruebas);
 > esta tabla se conserva tal como quedó el 2026-10-31.

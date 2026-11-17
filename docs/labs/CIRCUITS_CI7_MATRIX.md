@@ -1,6 +1,6 @@
 # CI-7 — Matriz de inventario (gráficas e instrumentos)
 
-Fecha: 2026-11-13 (actualizada tras las olas 36–41) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
+Fecha: 2026-11-15 (actualizada tras la ola 43; el recuento vigente está en este documento, no en copias antiguas de este encabezado) · Spec `CIRCUITS_LAB.md` §8.9.1, §8.9.3, §8.10, §8.15, §8.16 (T8-8, T8-9, T8-11) y
 la fila de CI-7 de §21.2 · Gates `GATE-CIRCUITS-LAB-CI7-*.md`.
 
 ## Por qué existe esta matriz

@@ -5,6 +5,11 @@ tests were written, no engine was altered, no UI was built, no
 repository was fused. The only output of this phase is this file plus
 one local commit (no push).
 
+> **Nota 2026-11-17:** gate histórico de diseño (baseline `c79961b`). Las
+> referencias a `ui/engineering.py` y a `main_window.py:317` importando
+> `domain.results` describen ese baseline: el módulo ya no existe y
+> `main_window.py` ya no importa `domain.results`. No usar como mapa actual.
+
 ## 1. Baseline
 
 - Repository `Damaga2005/AcademicCore`, branch `main`, baseline **`c79961b`**
@@ -46,7 +51,7 @@ Verified by inspection at baseline (all paths under `src/academic_core/`):
 | Layer | Packages | Role (observed) |
 |:---|:---|:---|
 | entry | `app.py`, `__main__.py`, `__version__` | thin wiring: settings → facade → Qt window; no logic |
-| ui | `ui/{main_window,dialogs,engineering,authoring}.py` | Qt views; `authoring.py` imports `domain.authoring` + `documents.*` directly, and `engineering.py` lazily imports `domain.circuits.circuit` (`Circuit` :136, `COMPONENT_PINS` :156) + `domain.circuits.simulation` (:230) inside handlers; `main_window.py` imports `domain.results` (:317). All are UI→domain shortcuts routed via services in F15 (issues AI-001/AI-002, §10). `test_architecture.test_ui_consumes_only_application_and_domain` permits ui→domain but forbids ui→infrastructure — the D1 rule tightens this to ui→application only |
+| ui | `ui/{main_window,dialogs,circuits,authoring}.py` (histórico: `ui/engineering.py` ya no existe; ver nota 2026-11-17 abajo) | Qt views; `authoring.py` imports `domain.authoring` + `documents.*` directly, and `engineering.py` lazily imports `domain.circuits.circuit` (`Circuit` :136, `COMPONENT_PINS` :156) + `domain.circuits.simulation` (:230) inside handlers; `main_window.py` imports `domain.results` (:317). All are UI→domain shortcuts routed via services in F15 (issues AI-001/AI-002, §10). `test_architecture.test_ui_consumes_only_application_and_domain` permits ui→domain but forbids ui→infrastructure — the D1 rule tightens this to ui→application only |
 | application | `application/{facade,services,academic_io,assessment,authoring,backup,documents,engineering,ingest,queries,search,security}.py` | services over domain+repos; `AcademicApp` facade; `AcademicQueries`; no Qt (verified) |
 | domain | `domain/{academic,assessment,authoring,entities,grading,identity,ports,resources,results,schedule,status,conflicts,electronics,eo?,engineering,knowledge?}` + `documents/`, `engines/` | pure logic; `ports.py` ABCs (BlobStore/ResourceExtractor/ResourceIndexer/ResourceRecords); `resources/adapters.py` implements ports (LocalFileAdapter, kind/name/version) |
 | infrastructure | `infrastructure/{repositories,database,cas,assessment,authoring,engineering,ngspice,ngspice_parser,resources}.py` | SQLite repos, CAS store, ngspice backend (`shell=False`), FTS indexer |

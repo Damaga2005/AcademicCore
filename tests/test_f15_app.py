@@ -287,6 +287,91 @@ def test_f15_014_error_ui_safe():
     assert "idéntico" in ui3.safe_message.lower()
 
 
+def test_f15_014_integrity_guard_explica_borrado():
+    from academic_core.infrastructure.repositories import IntegrityError
+
+    ui = to_ui_error(IntegrityError(
+        "cannot delete project P: circuits(2) calculations(1) attachments(0)"))
+    assert ui.error_code == "AC-ACD-003"
+    assert "eliminar" in ui.safe_message.lower()
+    assert "dependiente" in ui.safe_message.lower()
+    assert "resaltado" not in ui.safe_message
+    assert "P" not in ui.safe_message
+    assert "circuits(2)" not in ui.safe_message
+
+
+def test_f15_014_sqlite_errors_no_son_borrado_si_almacenamiento():
+    import sqlite3
+
+    for exc in (sqlite3.IntegrityError("UNIQUE constraint failed"),
+                sqlite3.OperationalError("database is locked")):
+        ui = to_ui_error(exc)
+        assert ui.error_code == "AC-INF-001"
+        assert "almacenamiento" in ui.safe_message.lower()
+        assert "eliminar" not in ui.safe_message.lower()
+
+
+def test_f15_014_corrupt_blob_va_a_almacenamiento():
+    from academic_core.infrastructure.cas import CorruptBlob
+
+    ui = to_ui_error(CorruptBlob("hash mismatch"))
+    assert ui.error_code == "AC-INF-001"
+    assert "almacenamiento" in ui.safe_message.lower()
+
+
+def test_f15_014_valor_sin_codigo_usa_ac_val():
+    ui = to_ui_error(ValueError("entradaula whatever"))
+    assert ui.error_code == "AC-VAL-001"
+    assert "valor" in ui.safe_message.lower()
+
+
+def test_f15_014_runtime_de_ngspice_va_a_herramienta_externa():
+    from academic_core.infrastructure.ngspice import RuntimeErrorF7A
+
+    ui = to_ui_error(RuntimeErrorF7A("ngspice no verificado"))
+    assert ui.error_code == "AC-ADP-001"
+    assert "herramienta externa" in ui.safe_message.lower()
+
+
+def test_f15_014_application_error_no_pide_campo_resaltado():
+    from academic_core.application.services import ApplicationError
+
+    ui = to_ui_error(ApplicationError("unknown subject"))
+    assert ui.error_code == "AC-APP-001"
+    assert "operación" in ui.safe_message.lower()
+    assert "resaltado" not in ui.safe_message.lower()
+
+
+def test_f15_014_ruta_insegura_explica_el_rechazo():
+    from academic_core.infrastructure.legacy_gestion import UnsafePathError
+
+    ui = to_ui_error(UnsafePathError("ruta/secreta/fuera"))
+    assert ui.error_code == "AC-SEC-002"
+    assert "ruta" in ui.safe_message.lower()
+    assert "secreta" not in ui.safe_message
+
+
+def test_f15_014_signals_error_segun_estado():
+    from academic_core.domain.circuits.signals.errors import SignalsError, SignalsStatus
+
+    invalido = to_ui_error(SignalsError(SignalsStatus.INVALID, "muestra"))
+    assert invalido.error_code == "AC-VAL-001"
+    divergente = to_ui_error(SignalsError(SignalsStatus.DIVERGENT, "muestra"))
+    assert divergente.error_code == "AC-DOM-001"
+
+
+def test_f15_014_solver_singular_usa_ac_sim_001():
+    from academic_core.domain.circuits.mna.errors import (
+        InconsistentSystemError,
+        SingularSystemError,
+    )
+
+    for cls in (SingularSystemError, InconsistentSystemError):
+        ui = to_ui_error(cls("sin solucion"))
+        assert ui.error_code == "AC-SIM-001"
+        assert "solución" in ui.safe_message.lower()
+
+
 def test_f15_int_006_error_boundary(core):
     with pytest.raises(ValidationError):
         core.exercises.solve("ohm-v", {"I": "xx", "R": "1 ohm"})

@@ -28,7 +28,7 @@ data migration, `ICS` calendar interchange.
 | AC-OK-001 | operation completed | INFO | NONE | yes | F15 |
 | AC-ACD-001 | academic management operation refused | ERROR | RECOVER | yes | F4.1 |
 | AC-ACD-002 | unknown academic entity (subject, term, task, space...) | WARNING | RECOVER | yes | F4.1 |
-| AC-ACD-003 | academic integrity guard (duplicate / still referenced) | WARNING | RECOVER | yes | F4.1 |
+| AC-ACD-003 | integrity guard (duplicate / still referenced); also storage guards that refuse to delete an entity with dependent content (e.g. a Circuits project with circuits/calculations/attachments) | WARNING | RECOVER | yes | F4.1, F15 |
 | AC-ACD-004 | invalid academic value (state, category, weight, URL...) | WARNING | RECOVER | yes | F4.1 |
 | AC-MIG-001 | migration failed; target left unchanged (rolled back) | ERROR | RETRY | yes | F4.1 |
 | AC-MIG-002 | legacy source is not a valid/consistent SQLite database | ERROR | CONFIG_CHANGE | yes | F4.1 |

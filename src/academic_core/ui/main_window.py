@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core import __version__
+from academic_core import startup_profile as profile
 from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
 from academic_core.ui.errors import show_ui_error
@@ -162,6 +163,7 @@ class AcademicMainWindow(QMainWindow):
         self.tabs.addTab(self.simulation_panel, "Simulación")
         self.tabs.addTab(self.virtual_lab_panel, "Laboratorio virtual")
         self.tabs.addTab(self.logic_analyzer_panel, "Analizador lógico")
+        profile.mark("window:paneles")
 
         def _math_lab():
             from academic_core.ui.math_lab import MathLabPanel
@@ -329,6 +331,7 @@ class AcademicMainWindow(QMainWindow):
         # -- appearance (theme world; logic-free wiring) ---------------------------
         from PySide6.QtWidgets import QApplication as _QApplication
         self._tokens = apply_saved_theme(_QApplication.instance())
+        profile.mark("window:tema")
         view_menu = self.menuBar().addMenu("&Ver")
         appearance = view_menu.addMenu("&Apariencia")
         self._appearance_group = QActionGroup(self)
@@ -353,6 +356,7 @@ class AcademicMainWindow(QMainWindow):
 
         # -- wiring ---------------------------------------------------------------
         self.app.ensure_demo()
+        profile.mark("window:demo")
         self.tree.itemSelectionChanged.connect(self._refresh_detail)
         self.btn_add.clicked.connect(self._add_level)
         self.btn_del.clicked.connect(self._delete_level)
@@ -375,8 +379,11 @@ class AcademicMainWindow(QMainWindow):
         self._search_shortcut.activated.connect(self._open_search)
         self._build_go_menu()
         self._refresh_tree()
+        profile.mark("window:arbol")
         self._refresh_detail()
+        profile.mark("window:detalle")
         self._init_shell()
+        profile.mark("window:shell")
 
     # -- shell (UX IA 2026) -------------------------------------------------------
     def _init_shell(self) -> None:
@@ -603,6 +610,7 @@ class AcademicMainWindow(QMainWindow):
         self.about_list.set_rows([("Versión", f"v{_v}"), ("Licencia", "MIT")])
         try:
             state = self.app.stirling.detect()["state"]
+            profile.mark("config:stirling")
             pdf = {"NOT_INSTALLED": "no instalado", "INSTALLING": "instalándose", "READY": "listo",
                    "UNAVAILABLE": "no disponible", "INCOMPATIBLE": "incompatible", "ERROR": "con error",
                    "STOPPED": "detenido"}.get(state, state.replace("_", " ").lower())

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from academic_core import startup_profile as profile
 from academic_core.application.academic_io import AcademicIO
 from academic_core.application.assessment import AssessmentService
 from academic_core.application.authoring import AuthoringService
@@ -36,6 +37,7 @@ class AcademicApp:
         data = Path(settings.storage.location)
         self.db = Database(data / "academic.db")
         self.db.connect().close()
+        profile.mark("facade:bd")
         cas_root = Path(settings.ingest.cas_dir or data / "cas")
         self.blobs = FileBlobStore(cas_root)
         self.academic = AcademicRepository(self.db)
@@ -176,6 +178,7 @@ class AcademicApp:
             qbank=self.qbank, ingest=self.bank_ingest, assessments=self.assessment,
             correction=self.correction, mastery=self.mastery, adaptive=self.adaptive,
             tutor=self.tutor, personal=self.personal, academic=self.academic)
+        profile.mark("facade:servicios")
 
     def ensure_demo(self) -> None:
         """Generic, deletable demo hierarchy (never institution-specific)."""

@@ -11,9 +11,9 @@
   a row object. `test_persistence.py` proves create → close → reopen →
   identical recovery, including id counters.
 
-## Current state (2026-11-12)
+## Current state (2026-11-17)
 
-The list above describes Phase 1. `Database` now applies **26** forward-only migrations, in
+The list above describes Phase 1. `Database` now applies **31** forward-only migrations, in
 order (`infrastructure/database.py::_MIGRATIONS`), each one additive and tracked in
 `schema_version`. A migration that fails leaves no partial schema: it runs inside one
 explicit transaction.
@@ -48,6 +48,9 @@ explicit transaction.
 | 026 | `026_simulation_links.sql` | simulation reports linked to an exercise, topic and concepts (Circuits CI-6 §8.11). The key is the link digest, which `simulacion_maestria.enlaces` recomputes on read; a row that does not match is refused |
 | 027 | `027_circuit_exercises_delivered.sql` | generated circuit exercises delivered to a student (Circuits CI-13 §15.3.6). The key is (student, exercise digest); the generator reads the digests to avoid repeating one |
 | 028 | `028_circuit_exercise_attempts.sql` | corrected attempts of generated circuit exercises (Circuits CI-13 §15.3.5), read to pick the next exercise from recent failures |
+| 029 | `029_circuit_tutor.sql` | circuit tutor turns / evidence (Circuits CI-15) |
+| 030 | `030_circuit_results.sql` | stored circuit simulation results (Circuits CI-15) |
+| 031 | `031_circuit_project_lab.sql` | `engineering_projects.lab` + `circuit_project_items` attachments (Circuits CI-15 §18.1) |
 
 `tests/test_migration.py` checks the count, the order and that every file splits into
-statements; `tests/test_circuits_ci6_enlaces_bd.py` covers 026; `tests/test_circuits_ci13_servicio.py` and `tests/test_circuits_ci13_adaptativo.py` cover 027 and 028.
+statements; `tests/test_circuits_ci6_enlaces_bd.py` covers 026; `tests/test_circuits_ci13_servicio.py` and `tests/test_circuits_ci13_adaptativo.py` cover 027 and 028; CI-15 adds tests for the 029–031 schema.

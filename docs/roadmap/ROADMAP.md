@@ -192,7 +192,7 @@ F12       IA / Tutor Socrático con Guardrails            [CERTIFICADA]
    │
 F13       OneDrive / Cloud Sync completo                 [CERTIFICADA]
    │
-F16       Contenido Aeroespacial / Satélite              [CERTIFICADA — ÚLTIMA FASE, ROADMAP COMPLETADO]
+F16       Contenido Aeroespacial / Satélite              [CERTIFICADA - ÚLTIMA FASE DEL ROADMAP; no implica cerrar las fases de los labs CI-4/CI-6/…: ver docs/labs/README.md y CIRCUITS_VALIDACION_OFICIAL.md]
 ```
 
 ### 5.3 Plan de implementación por fase

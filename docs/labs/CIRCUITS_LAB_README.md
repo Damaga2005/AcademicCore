@@ -19,7 +19,7 @@
 > ancho de banda de osciloscopio y generador, Nichols con rejilla M/N, histograma y
 > dispersión de Monte Carlo y diagrama fasorial,
 > sin cierre formal: CI de GitHub no ejecutada; olas 29–35 el 2026-11-13: primer inventario completo de §8.9.1/§8.9.3/§8.10
-> en `CIRCUITS_CI7_MATRIX.md` (38 hechas, 4 parciales, 10 huecos, 3 fuera), cursores A/B, exportación desde la interfaz,
+> en `CIRCUITS_CI7_MATRIX.md` (tras la ola 43: 51 hechas, 1 parcial, 1 hueco, 3 fuera, 1 no verificable), cursores A/B, exportación desde la interfaz,
 > espectro dB/lineal/V/√Hz con THD, zoom vertical y por rectángulo, generador completo, prefijos SI y rótulos,
 > multímetro sin alimentar y adquisición del osciloscopio; 60 fps en régimen medidos sin pantalla),
 > CI-9 olas 1–36 hechas, con las once sub-olas (hipótesis, punto Q y pequeña señal, diodo y JFET, etapas y frecuencia,

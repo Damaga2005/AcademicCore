@@ -1,8 +1,8 @@
 # Manual Técnico y Guía de Auditoría: Laboratorio de Señales y Sistemas (SIGNALS_LAB)
 
-> **Estado**: IMPLEMENTADO, AUDITADO Y VERIFICADO AL 100% (SIS + TRS COMPLETO)  
-> **Rama oficial**: `claude/signals-lab`  
-> **Suite de pruebas**: 127/127 tests pasando (100%)  
+> **Estado**: IMPLEMENTADO; certificación pendiente de reconciliación (ver `SIGNALS_LAB.md` §Estado: 91/91 y 127/127 son snapshots históricos, no recuento vigente).  
+> **Rama oficial**: `main` (el desarrollo histórico ocurrió en `claude/signals-lab`; `docs/testing/CI.md` fija `main` como única línea canónica).  
+> **Suite de pruebas**: 186 pruebas en `tests/test_signals*.py` (14 ficheros) pasaron en local en 2026-10-23; sin CI remoto. No se publica un total vigente.  
 > **Referencia académica**: Asignaturas *Senyals i Sistemes* (230913), *Tractament del Senyal* (230918) y *Transmissió de Senyals (TRS)* (230914), Grado en Ingeniería Electrónica / Telecomunicaciones, Universitat Politècnica de Catalunya (UPC - ETSETB / EEBE).  
 > **Especificación maestra**: [`docs/labs/SIGNALS_LAB.md`](SIGNALS_LAB.md) (Decisiones D1 a D24 aprobadas).
 
@@ -20,7 +20,7 @@ Para auditar y revisar este laboratorio de forma rigurosa, se deben considerar l
 2. **Cero dependencias externas obligatorias (Pure Python con Numerical Backend Adapter):**
    - El entorno base no requiere NumPy ni SciPy para funcionar.
    - Toda la algoritmia matemática pesada (FFT Cooley-Tukey radix-2, IDFT, algoritmo de Durand-Kerner para raíces complejas en plano Z/S, convolución polinómica, ventanas con función Bessel modificada $I_0$, transformación bilineal con predistorsión $\Omega = \tan(\pi F)$, Media Aritmético-Geométrica (AGM) para integrales elípticas de filtros Cauer, algoritmo de Goertzel y promediado de Welch) está implementada en Python estándar puro en `domain/circuits/signals/`.
-   - Si NumPy está instalado en el entorno, `BackendAdapter` lo detecta de forma transparente para aceleración vectorial, pero el 100% de las 91 pruebas pasan limpiamente en pure-Python.
+   - Si NumPy está instalado en el entorno, `BackendAdapter` lo detecta de forma transparente para aceleración vectorial, pero las pruebas registradas en `SIGNALS_LAB.md` pasan en pure-Python en la medición local de 2026-10-23 (186 pruebas; el "100% de 91" es un snapshot de 2026-10-16, no un recuento vigente).
 
 3. **Aislamiento absoluto de ramas (`git worktree`):**
    - El desarrollo se realiza de forma estricta e independiente en la rama `claude/signals-lab`.

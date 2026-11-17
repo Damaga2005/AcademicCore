@@ -1,6 +1,6 @@
 # Migration matrix (Phase 0 audit → Academic Core destination)
 
-Status today: Academic Core is greenfield — everything is AUSENTE.
+Status at the Phase 0 audit (historical snapshot; NOT the current status — see `docs/gates/` and `docs/labs/` for the implemented state): Academic Core was greenfield — everything was AUSENTE.
 States: MIGRATE | REWRITE | ADAPT | REFERENCE | REJECT | INVESTIGATE.
 
 ## A. Conversor-HTML-A-MD → Academic Core

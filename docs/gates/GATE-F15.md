@@ -172,6 +172,19 @@ Autosave/versioning of authoring docs unchanged.
   dialogs in pre-F15 panels remain (grandfathered per D2 §14); the
   `except Exception: pass` in `ui/engineering.py` was removed
   (structural line now shows the `UiError` code).
+- Mantenimiento 2026-11-17 (no cambia la certificación): `to_ui_error`
+  distingue por **tipo** entre el `IntegrityError` del repositorio
+  (`AC-ACD-003`, guard de borrado con contenido dependiente) y cualquier
+  `sqlite3.Error` (`AC-INF-001`). Se añadieron `CorruptBlob` y
+  `RuntimeErrorF7A` a sus ramas de almacenamiento/herramienta externa;
+  un `ValueError` sin código usa `AC-VAL-001`; `ApplicationError`
+  (`AC-APP-001`) y `UnsafePathError` (`AC-SEC-002`) dejaron de caer en el
+  mensaje genérico de campo resaltado; `SignalsError` se mapea por
+  `status` (`AC-VAL-001`/`AC-UNS-001`/`AC-DOM-001`) y
+  `SingularSystemError`/`InconsistentSystemError` usan `AC-SIM-001`.
+  La rama muerta de `ApplicationError` se integró en la de
+  `AcademicCoreError`. No se crearon códigos nuevos. Cobertura aún
+  parcial: otros `ValueError` de solvers siguen sin mapeo específico.
 
 ## 13. D3 licensing implementation
 
@@ -230,7 +243,7 @@ Autosave/versioning of authoring docs unchanged.
 
 ## 17. Tests
 
-New: `tests/test_f15_app.py` (27 tests) implementing the F15 matrix:
+New: `tests/test_f15_app.py` (36 test functions; originally 27) implementing the F15 matrix:
 
 ```
 F15-001 startup · F15-002 dashboard · F15-003 navigation
@@ -250,6 +263,19 @@ UI tests use `QT_QPA_PLATFORM=offscreen`, behavior-first (no
 screenshots). Pre-existing tab-count assertions updated 7→12
 (`test_ui.py`, `test_ui_authoring.py`, `test_ui_engineering.py`) for
 the intended new tabs.
+
+Mantenimiento 2026-11-17: diez tests `F15-014_*` en `test_f15_app.py`
+cubren los mapeos de errores anteriores (sqlite3, `CorruptBlob`,
+`ValueError`, ngspice, `ApplicationError`, `UnsafePathError`,
+`SignalsError` por estado y solver singular). `tests/test_f15_error_dialog_ui.py`
+(1 test) verifica el diálogo real: crea un proyecto con un circuito,
+pulsa `Eliminar` y comprueba `message_label`/`action_label` de
+`MessageDialog` (patrón `DialogFrame.exec` sustituido, ya usado en
+`test_circuits_ci15_informe_ui.py`). `tests/test_startup_profile.py`
+(3 tests) cubre la instrumentación opt-in de arranque; su comando y una
+medición puntual están en `docs/testing/TEST-SUITE.md` §2. Estos tests
+son evidencia local de los mapeos instrumentados, no una repetición del
+gate completo F15 ni del CI remoto.
 
 ## 18. Regression
 

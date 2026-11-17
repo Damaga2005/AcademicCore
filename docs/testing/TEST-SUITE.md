@@ -27,6 +27,20 @@ integration con probe, persistencia, migraciones, arquitectura, perf,
 | Runtimes vivos (ngspice/Stirling/Java) | `pytest -m external -q` (requiere runtimes; nunca bloquea) |
 | Presupuesto temporal | `pytest -m perf -q` (umbrales NUNCA relajados para verdear) |
 | Un área | `pytest tests/test_f8b_mna_solver.py -q` |
+| Medición de arranque | `$env:ACORE_STARTUP_PROFILE='1'; python -m academic_core` (desglose por `stderr`; sin umbrales) |
+
+`ACORE_STARTUP_PROFILE` sólo instrumenta (`perf_counter`): con el flag
+desactivado `mark()` no hace nada y no se imprime nada. Es medición, no
+optimización ni gate; los tiempos son sensibles al equipo y no se usan para
+verdear ningún test.
+
+Medición observada el 2026-11-17 en este equipo (una sola ejecución, con
+otras apps abiertas): `ventana_visible` a 41,98 s. Mayores deltas:
+`window:tema` 13,37 s, `bd:esquema_listo` 7,63 s (una de ~30 reconexiones a
+la BD), 5,57 s entre el inicio del perfil y la entrada a `main()` (importes),
+`splash` 4,25 s y `config:stirling` 2,26 s. Es una medición puntual: no
+establece un presupuesto, no atribuye causalidad y la instrumentación no se
+ha usado para optimizar en esta fase.
 
 `pytest` a secas ejecuta también `external` (falla/skip sin runtimes);
 por eso la forma canónica siempre lleva `-m "not external"`.
@@ -125,11 +139,13 @@ No se ejecutaron las `slow`, las `perf`, las `external` (sin ngspice) ni la CI d
 
 **Actualización 2026-11-12 (local, no CI):** el árbol tiene 650 ficheros `tests/test_*.py`. La última ejecución completa sin `slow`, `perf` ni `external` se hizo en 4 grupos en paralelo, con `pytest -o addopts="" -q -p no:cacheprovider -m "not slow and not perf and not external"`. Resultado: **18 672 pasan**, 148 saltadas, 1 xfail y **6 fallos**, todos de la ola 15 de CI-7 (rama `claude/modest-faraday-mpfdtw`, `GATE-CIRCUITS-LAB-CI7-15.md`). Se corrigieron y sus ficheros pasan, pero la suite entera no se ha repetido después. La ejecución completa anterior, de CI-6, dio 18 611 pasan y 0 fallos (`GATE-CIRCUITS-LAB-CI6-6.md`). No se ejecutaron las `slow`, las `external` (sin ngspice) ni la CI de GitHub. La tabla de arriba es la línea base anterior a D5 y no se ha recontado por área.
 
-**Actualización UX 2026:** el árbol actual tiene 168 ficheros de test y 4962 tests (más 8 del recorrido de
+**Actualización UX 2026 (snapshot histórico 2026-09-29):** el árbol tenía entonces 168 ficheros de test y 4962 tests (más 8 del recorrido de
 certificación, `test_ux_certification.py`). El rediseño añadió 136 tests en 10 ficheros (`test_practice_service`,
 `test_ux_routes`, `test_ux_shell`, `test_ux_engineering`, `test_ux_practice`, `test_ux_dialogs`, `test_ux_motion`,
 `test_ux_windows`, `test_ux_polish`, `test_ux_certification`) y actualizó los que fijaban 13 páginas o el volcado de texto
 plano. Resultado y clasificación de fallos en `docs/gates/GATE-UX-2026-CERTIFICATION.md` §5.
+
+**Actualización 2026-11-17 (local, no CI):** se añadieron `tests/test_startup_profile.py` (3 tests) y `tests/test_f15_error_dialog_ui.py` (1 test) y se amplió `tests/test_f15_app.py` a 36 funciones de test. Resultados targeted observados: 5 tests de instrumentación/mensaje; 31 tests de UI/UX/contratos con `pytest -n 4`; 202 tests de errores/aplicación/F9/seguridad con 1 salto; 1 test UI end-to-end del diálogo de borrado. No se ha recontado el árbol ni repetido la suite completa: la tabla histórica sigue siendo la línea base pre-D5.
 
 Conversor §4 D5: headings/párrafos/listas (`TestHTML`, `test_headings_paragraphs_lists`),
 enlaces/imágenes (`test_links_exact_and_dangerous`, `test_images_become_cas_references`,

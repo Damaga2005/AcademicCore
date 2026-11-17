@@ -34,7 +34,7 @@ Verified by inspection at baseline (paths under `src/academic_core/`).
 
 | Class | Location | Base | Shape |
 |:---|:---|:---|:---|
-| `DomainError` | `domain/entities.py:43` | `ValueError` | plain message |
+| `DomainError` | `domain/entities.py:45` | `ValueError` | plain message |
 | `AuthoringError` | `domain/authoring.py:27` | `ValueError` | plain message |
 | `AstError` | `documents/ast.py:25` | `ValueError` | plain message |
 | `UnitError` / `CircuitError` / `EquationError` / `GeneralityError` | `domain/circuits/*` | `ValueError` | plain message |
@@ -42,9 +42,9 @@ Verified by inspection at baseline (paths under `src/academic_core/`).
 | `ControlError(status, msg)` / `ControlStatus` | `domain/circuits/control/errors.py:11-26` | `ValueError` | **typed status**: `INVALID/UNSUPPORTED/SINGULAR/DIVERGED/MAX_ITERATIONS/INCONSISTENT/COMPLETED` |
 | `MetrologyError` / `MetrologyStatus` | `domain/circuits/metrology/errors.py:15-30` | `ValueError` | typed status (`INCONSISTENT` = digest/chain/tamper) |
 | `LabConfigError`, `RunStatus`, `MeasurementStatus`, `InstrumentStatus`, `ReplayStatus`, `LoadStatus` | `domain/circuits/lab/model.py:103-218` | `ValueError` / `str,Enum` | replay constants below |
-| `ApplicationError` | `application/services.py:21` | `ValueError` | plain message |
-| `SecurityError` | `application/ingest.py:29` | `ValueError` | plain message |
-| `PDFError` / `StirlingError` | `pdf/engine.py:17`, `pdf/stirling.py:47` | `ValueError` | adapter errors |
+| `ApplicationError` | `application/services.py:22` | `ValueError` | plain message |
+| `SecurityError` | `application/ingest.py:30` | `ValueError` | plain message |
+| `PDFError` / `StirlingError` | `pdf/engine.py:17`, `pdf/stirling.py:46` | `ValueError` | adapter errors |
 | `TooLarge` / `BlobNotFound` | `infrastructure/cas.py` | (typed) | infrastructure errors |
 | Chaining precedent | `control/statespace.py:51`, `poly.py:63`, `margins.py:38` | — | `raise ControlError(STATUS, msg) from exc` |
 

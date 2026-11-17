@@ -1,6 +1,8 @@
 # GATE-CIRCUITS-LAB-CI4-16 — Word, PSpice, `TRADUCCION` fila a fila, parte dinámica importada y pantalla real
 
-Fecha: 2026-11-03. Sigue a `GATE-CIRCUITS-LAB-CI4-15.md` §6. Máquina del usuario: Windows 11 Pro
+> **HISTÓRICO:** `GATE-CIRCUITS-LAB-CI4-17.md:16` reclasifica este gate como histórico y sustituye su veredicto «falta §21.3(b)» por «n/a». No usar como estado vigente de CI-4.
+>
+> Fecha: 2026-11-03. Sigue a `GATE-CIRCUITS-LAB-CI4-15.md` §6. Máquina del usuario: Windows 11 Pro
 (10.0.26300), AMD Ryzen 5 2600, NVIDIA GeForce RTX 2060 (controlador 610.88), pantalla
 2560×1440 a 300 Hz; Python 3.14.6, PySide6 6.11.1. Programas: Microsoft Word 16 (Microsoft
 365), PSpice 16.6 Lite (Cadence SPB 16.6, `psp_cmd.exe`), LTspice 26.0.2, ngspice 47

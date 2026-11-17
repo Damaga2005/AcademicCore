@@ -9,15 +9,18 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
+from academic_core import startup_profile as profile
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
 from academic_core.ui.main_window import AcademicMainWindow
 
 
 def main(argv: list[str] | None = None) -> int:
+    profile.mark("main:inicio")
     argv = sys.argv[1:] if argv is None else argv
     config_path = next((a.split("=", 1)[1] for a in argv if a.startswith("--config=")), None)
     settings = Settings.load(config_path)
+    profile.mark("settings")
     from academic_core import runtime
     if runtime.is_frozen():
         # Installed product: user data under %LOCALAPPDATA%/AcademicCore
@@ -33,25 +36,34 @@ def main(argv: list[str] | None = None) -> int:
     windows.set_app_user_model_id()
     app = QApplication(argv)
     app.setApplicationName("Academic Core")
+    profile.mark("qapplication")
     instance = windows.SingleInstance()
     if not instance.claim():
         return 0  # already running: the first window was asked to come forward
+    profile.mark("single_instance")
     app.setOrganizationName("Academic Core")
     from academic_core.ui.startup import APP, ORG, FirstRunDialog, is_first_run, make_splash
     from PySide6.QtCore import QSettings
     splash = make_splash(app)
     splash.show()
     app.processEvents()
+    profile.mark("splash")
     settings.ensure_dirs()
     core = AcademicApp(settings)
+    profile.mark("facade")
     from academic_core.ui.theme import apply_saved_theme
     apply_saved_theme(app)
+    profile.mark("theme:app")
     win = AcademicMainWindow(core)
+    profile.mark("main_window")
     instance.activated.connect(lambda: windows.bring_to_front(win))
     if is_first_run(QSettings(ORG, APP)):
         FirstRunDialog(QSettings(ORG, APP), win).exec()
+        profile.mark("first_run")
     win.show()
     splash.finish(win)
+    profile.mark("ventana_visible")
+    profile.report()
     code = app.exec()
     instance.release()
     return code

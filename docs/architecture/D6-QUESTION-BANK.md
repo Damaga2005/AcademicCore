@@ -107,7 +107,7 @@ verbatim: la equivalencia numérica (`1.50 == 1.5`) la define F9, no D6.
 
 `unit` se valida estructuralmente (1..32 chars del alfabeto de símbolos).
 La resolución semántica es contrato de D7/F9 vía
-`engineering.units.parse_unit`; los tests D6 fijan que los símbolos de
+`domain.circuits.units.parse_unit`; los tests D6 fijan que los símbolos de
 ejemplo (`V, mV, kohm, Hz, A`) resuelven en el sistema existente.
 D6 no crea un segundo sistema de unidades.
 

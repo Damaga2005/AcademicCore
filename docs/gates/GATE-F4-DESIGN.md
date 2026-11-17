@@ -99,7 +99,7 @@ UI (PySide6)  →  Application (services/facade)  →  Domain + Ports (stdlib pu
 | Hallazgo | Evidencia | Acción F4 |
 |---|---|---|
 | `except: pass` catalogados | `application/assessment.py:332–334`, `documents/conversor_math.py:255–256,261–262`, `documents/encoding.py:25–26`, `infrastructure/assessment.py:147–148,153–154`, `infrastructure/ngspice.py:156–157,205–206,364–365`, `infrastructure/ngspice_parser.py:101,282,368,463,492,592,632,726,751,768`, `pdf/stirling.py:84,95,112,197` | cat. + warning/trace, no F4-imp |
-| Códigos AC-* sintéticos sin clase | `errors.py:122` (AC-SER-002), `:139` (AC-SEC-001), `:142` (AC-APP-001), `domain/circuits/digital/core.py:49` (AC-DOM-001) | registro central + test unicidad (ADR cand.) |
+| Códigos AC-* sintéticos sin clase | `errors.py:171` (AC-SER-002), `:198` (AC-SEC-001), `:191` (AC-APP-001), `domain/circuits/digital/core.py:49` (AC-DOM-001) | registro central + test unicidad (ADR cand.) |
 | `documents/security.py` sin SPDX | archivo 1–9 | añadir header (commit trivial, fuera de F4.0) |
 | Stirling license sin resolver | `pdf/stirling.py` (Apache-2.0 vs MIT-open-core) | D3 REQUIRES VERIFICATION |
 | `domain/authoring.py:13` importa `documents.ast` | domain→documents (fuera de lista prohibida de test) | F4: mantener o extraer contrato `DocumentRef` |
@@ -212,7 +212,7 @@ Browser/pywebview (templates/*.html + static/css+js + pdf.js)
 
 ## 13. D2 audit
 
-- `errors.py:18–68` raíz `AcademicCoreError(AC-APP-000)` + 8 subclases; `UiError` frozen `:80–86`; `to_ui_error:101–154`; `ui_error_for_code:157–168`.
+- `errors.py:19–29` raíz `AcademicCoreError(AC-APP-000)` + subclases; `UiError` frozen `:128–134`; `to_ui_error:150`; `ui_error_for_code:245` (verificado 2026-11-17; las referencias `:18–68 / :80–86 / :101–154 / :157–168` son de la auditoría original).
 - Logging `logging_config.py:1–101`: stdlib, domain prohibido, `event_code/component/operation/correlation_id`, redacción secretos/home.
 - `except Exception` pervasivo **con contexto** (`application/academic_io.py:84,114; ingest.py:123,165,200; resources/adapters.py:140,182; documents/batch.py:60; ui/*`).
 - `except: pass` reales: §7 (MEDIO) — catalogar/justificar.

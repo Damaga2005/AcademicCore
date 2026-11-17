@@ -69,8 +69,8 @@ certifica.
   valor exacto y el mismo sello. Un motor con caché que devuelve cosas distintas
   según cuándo se llama no es verificable, y aquí se nota.
 
-Medido sobre las 80 operaciones con su entrada canónica: **0 fuera del techo,
-0 no deterministas**. La operación más lenta se sitúa holgadamente por debajo
+Medido sobre las 125 operaciones con su entrada canónica: **0 fuera del techo,
+0 no deterministas** (el dato histórico de 80 operaciones queda recogido en el registro de versiones de este gate). La operación más lenta se sitúa holgadamente por debajo
 del techo de 10 s que fija §5.4.
 
 ## 4. Documentación (§8.1, §8.4)
@@ -83,6 +83,11 @@ lector de pantalla. Respeta los tres niveles de detalle (`resumen`, `paso`,
 `detallado`).
 
 ## 5. Los nueve criterios de §8.4, uno a uno
+
+> **Histórico 2026-10-09:** la tabla siguiente refleja la certificación de 80
+> operaciones. La certificación vigente es de **125 operaciones** (2026-10-23),
+> registrada en §1 y §9 de este mismo gate. No se reescriben las cifras
+> antiguas: son la evidencia de esa pasada, no un recuento actual.
 
 | # | Criterio | Cómo se comprueba | Resultado |
 |---|---|---|---|
@@ -113,7 +118,7 @@ exigía §8.4, no para dejar fuera a nadie.
 ## 6. Evidencia
 
 - `tests/test_mathlab_ml11.py`: 28 pruebas.
-- `test_la_certificacion_pasa` ejecuta `certifica()` sobre las 80 operaciones y
+- `test_la_certificacion_pasa` ejecuta `certifica()` sobre las 125 operaciones y
   exige 0 fallos: si el motor se rompe, **la batería lo nota**.
 - `test_todas_las_calculadoras_muestran_sus_pasos_y_el_por_que` ejecuta
   `audita_pasos()` sobre las 80 y exige lista vacía.

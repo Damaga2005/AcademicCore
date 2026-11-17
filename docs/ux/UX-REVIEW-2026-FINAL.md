@@ -64,7 +64,7 @@ Cada uno lleva pantalla, problema, evidencia, impacto y corrección concreta. Gr
 
 **F-01 · A · Learn › Summary, Activities, Grades, Planning**
 - *Problema:* muestran volcados de texto plano en una caja de solo lectura, con identificadores internos y códigos de estado.
-- *Evidencia:* Summary dice `subject: subject:c1` y `topics: 0 | refs: 0`; Activities `== assignments (0) ==`; Grades `grade=None evaluated=False state=sin_evaluar`; Planning `upcoming:` y `overdue:` vacíos. Código en `main_window.py` (líneas ~811–842: `setPlainText`). Las cuatro páginas tienen **0 widgets enfocables**.
+- *Evidencia:* Summary dice `subject: subject:c1` y `topics: 0 | refs: 0`; Activities `== assignments (0) ==`; Grades `grade=None evaluated=False state=sin_evaluar`; Planning `upcoming:` y `overdue:` vacíos. Código en `main_window.py` (referencia histórica ~811–842; esas vistas de texto plano están ahora en `ui/subject_views.py`). Las cuatro páginas tienen **0 widgets enfocables**.
 - *Impacto:* es la primera pantalla que ve quien abre una asignatura, y parece una salida de depuración. Rompe la coherencia con Home y Practice.
 - *Corrección:* reconstruir con el kit de workspace (`Panel`, `Metric`, `KeyValueList`, tabla) usando los mismos datos del servicio; estados vacíos con texto humano ("Sin actividades: crea la primera"); traducir códigos (`sin_evaluar` → "Sin evaluar"); la barra "New / Record grade" solo donde tenga sentido, no en Summary.
 
@@ -82,7 +82,7 @@ Cada uno lleva pantalla, problema, evidencia, impacto y corrección concreta. Gr
 
 **F-04 · A · Learn › Library**
 - *Problema:* muestra el estado de un servicio interno y deja áreas sin explicación.
-- *Evidencia:* `Stirling: NOT_INSTALLED (http://127.0.0.1:8080) · native PDF ready` (`main_window.py` ~865); la lista de resultados y la vista previa son cajas grandes vacías sin título ni estado vacío; 3 controles sin nombre (`QLineEdit`, `QListWidget`, `QTextEdit`).
+- *Evidencia:* `Stirling: NOT_INSTALLED (http://127.0.0.1:8080) · native PDF ready` (`main_window.py` ~865 en el momento de la revisión; hoy `stirling_label` está en `main_window.py:116`); la lista de resultados y la vista previa son cajas grandes vacías sin título ni estado vacío; 3 controles sin nombre (`QLineEdit`, `QListWidget`, `QTextEdit`).
 - *Impacto:* la persona usuaria ve una URL local y un estado técnico que no puede accionar; no sabe qué hace cada área.
 - *Corrección:* sustituir por "PDF: motor integrado"; el diagnóstico de Stirling a Settings › Diagnostics; `EmptyState` en resultados y vista previa; nombres accesibles.
 
