@@ -36,7 +36,7 @@ from academic_core.domain.circuits.circuits.ciclo_limite_real import (
     ciclo_limite_desfase_real, ciclo_limite_wien_real, deriva_termica_desfase_real, deriva_termica_wien_real,
     parametros_a_temperatura, ruido_fase_desfase_real, ruido_fase_wien_real)
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
-from academic_core.domain.circuits.circuits.wien_amplitud import amplitud_desfase_diodos, amplitud_wien_diodos
+from academic_core.domain.circuits.circuits.wien_amplitud import amplitud_wien_diodos
 
 IS, NVT = 1e-14, 0.025852
 W2 = ("10000", "16e-9", "10000", "15000", "30000")       # margen de ganancia para GBW bajo
@@ -522,11 +522,16 @@ def test_deriva_de_los_polos_es_el_ciclo_con_los_polos_escalados():
     assert d["ciclo"]["A_fund"] == b["A_fund"] and d["ciclo"]["T"] == b["T"]
 
 
-def test_deriva_desfase_escalado_y_contra_el_balance_armonico():
-    """Prueba propia de ``deriva_termica_desfase_real``: (1) a 320 K con tc de R, C, GBW y Vsat el
-    ciclo es el del motor con los parámetros escalados aquí; (2) dA/dT sin coeficientes del op-amp
-    contra la del balance armónico decimal del desfase (``amplitud_desfase_diodos``, op-amp ideal)
-    a T ± 1 K, tolerancia 5 %."""
+def test_deriva_desfase_escalado_y_contra_el_oraculo_nodal(monkeypatch):
+    """Prueba propia de ``deriva_termica_desfase_real``: (1) a 320 K con tc de R, C y GBW el ciclo
+    es el del motor con los parámetros escalados aquí; (2) dA/dT contra la del oráculo nodal
+    independiente (scipy con eventos, ``test_circuits_ci_an36_ciclo_limite_real``) evaluado a
+    T ± 1 K con I_s y V_T convertidos; tolerancia 2 % (el oráculo es < 1e-5 en A).
+
+    Una primera versión comparaba con el balance armónico de op-amp ideal y fallaba (−0,0168 frente
+    a −0,0214 V/K): en este desfase (Rf1/Rg = 25, cerca de 29) el GBW de 1 MHz ya baja la amplitud
+    un 25 % respecto del op-amp ideal, así que esa referencia no vale aquí."""
+    import test_circuits_ci_an36_ciclo_limite_real as orac
     DF = ("10000", "10e-9", "10000", "250000", "100000")
     d = deriva_termica_desfase_real(*DF, gbw="1e6", temperatura="320", tc_r="1e-4", tc_c="-5e-5",
                                     tc_gbw="-2e-3", tol="1e-6")
@@ -538,12 +543,15 @@ def test_deriva_desfase_escalado_y_contra_el_balance_armonico():
                                   vos="0.0", ib_mas="0.0", ib_menos="0.0", tol="1e-6")
     assert d["ciclo"]["A_fund"] == b["A_fund"] and d["ciclo"]["T"] == b["T"]
     e = deriva_termica_desfase_real(*DF, gbw="1e6", temperatura="320", tol="1e-6")
+    y0 = [1.02 * v for v in e["ciclo"]["estado_seccion"][:-1]]
 
-    def hb(T):
+    def a_oraculo(T):
         q = parametros_a_temperatura(repr(T), is_="1e-14")
-        return float(amplitud_desfase_diodos(*DF, is_=repr(q["is_"]), vt=repr(q["vt"]))["Vout_fundamental"])
-    ref = (hb(321.0) - hb(319.0)) / 2
-    assert e["dA_dT"] is not None and abs(e["dA_dT"] / ref - 1) < 0.05, (e["dA_dT"], ref)
+        monkeypatch.setattr(orac, "IS", q["is_"])
+        monkeypatch.setattr(orac, "NVT", q["vt"])
+        return orac.desfase_oraculo(DF, dict(gbw="1e6"), y0)[0]
+    ref = (a_oraculo(321.0) - a_oraculo(319.0)) / 2
+    assert e["dA_dT"] is not None and abs(e["dA_dT"] / ref - 1) < 0.02, (e["dA_dT"], ref)
 
 
 def test_deriva_entradas_invalidas():
