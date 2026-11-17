@@ -53,28 +53,40 @@ def _newton(G, dG, x):
     raise AssertionError("Newton del Monte Carlo")
 
 
-def _heun(der, estado, ruidos, T, M, K, pasos, ix, seed):
-    """Integra M trayectorias K periodos; devuelve los instantes de cruce ascendente de ``ix``."""
+def _heun(der, estado, ruidos, T, M, K, pasos, ix, seed, limite=None, pico=None):
+    """Integra M trayectorias K periodos; devuelve los instantes de cruce ascendente de ``ix`` y, con
+    ``pico``, el máximo de esa componente en cada vuelta. ``limite = (índice, V)``: integrador con
+    tope (la componente se recorta a ±V tras cada etapa: op-amp que satura)."""
     dt = T / pasos
     rng = np.random.default_rng(seed)
     y = [np.full(M, float(v)) for v in estado]
     aux = np.zeros(M)
     s = [math.sqrt(x * x / 2 / dt) for x in ruidos]
     cr, cnt, t = np.full((M, K), np.nan), np.zeros(M, int), 0.0
+    pk, mx = np.full((M, K), np.nan), np.full(M, -np.inf)
+
+    def recorta(z):
+        if limite is not None:
+            z[limite[0]] = np.clip(z[limite[0]], -limite[1], limite[1])
+        return z
     for _k in range(int(pasos * (K + 0.5))):
         eta = [sj * rng.standard_normal(M) if sj else 0.0 for sj in s]
         k1, aux = der(y, eta, aux)
-        k2, _ = der([a + dt * b for a, b in zip(y, k1)], eta, aux)
-        yn = [a + dt / 2 * (b + c) for a, b, c in zip(y, k1, k2)]
+        k2, _ = der(recorta([a + dt * b for a, b in zip(y, k1)]), eta, aux)
+        yn = recorta([a + dt / 2 * (b + c) for a, b, c in zip(y, k1, k2)])
+        if pico is not None:
+            mx = np.maximum(mx, yn[pico])
         x = (y[ix] < 0) & (yn[ix] >= 0)
         if x.any():
             i = np.where(x)[0]
             i = i[cnt[i] < K]
             cr[i, cnt[i]] = t + dt * (-y[ix][i]) / (yn[ix][i] - y[ix][i])
+            pk[i, cnt[i]] = mx[i]
+            mx[i] = -np.inf
             cnt[i] += 1
         y, t = yn, t + dt
     assert not np.isnan(cr).any()
-    return cr
+    return (cr, pk) if pico is not None else cr
 
 
 def _c_ventanas(cr, T, L, k0):
@@ -85,21 +97,27 @@ def _c_ventanas(cr, T, L, k0):
     return float(np.var(w, ddof=1) / (L * T)), M * nv
 
 
-def mc_wien(args, gbw, en, inp, inm, y0, T, M, K, pasos=3000, seed=1):
+def mc_wien(args, gbw, ruido, y0, T, M, K, pasos=3000, seed=1, vsat=None, pico=False):
+    """``ruido``: densidades unilaterales de en (V/√Hz), in+, in− y de las corrientes en paralelo con
+    R1 (serie), R2 (paralelo), Rg, Rf1 y Rf2 (A/√Hz)."""
     R, C, Rg, Rf1, Rf2 = map(float, args)
     wt = 2 * math.pi * float(gbw)
-    ifb = lambda d: d / Rf2 + 2 * IS * np.sinh(d / NVT)
+    claves = ("en", "in+", "in-", "R1", "R2", "Rg", "Rf1", "Rf2")
+    idio_ = lambda d: d / Rf2 + 2 * IS * np.sinh(d / NVT)
 
     def der(y, eta, vd):
         u1, vp, w = y
-        e, ip, im = eta
-        # v_o = w; KCL en v₋: ifb = v₋/Rg + i_n−; rama: v_o − v₋ = ifb·Rf1 + v_d
-        vd = _newton(lambda d: d + ifb(d) * (Rg + Rf1) - Rg * im - w,
-                     lambda d: 1 + (1 / Rf2 + 2 * IS * np.cosh(d / NVT) / NVT) * (Rg + Rf1), vd)
-        vm = Rg * (ifb(vd) - im)
-        ir1 = (w - u1 - vp) / R
-        return [ir1 / C, (ir1 - vp / R - ip) / C, wt * (vp - vm + e)], vd
-    return _heun(der, y0[:3], (en, inp, inm), T, M, K, pasos, 1, seed)
+        e, ip, im, n1, n2, ng, nf1, nf2 = eta
+        # v_o = w; rama: v_o − v₋ = (i_fb − n_Rf1)·Rf1 + v_d con i_fb = i_d(v_d) + n_Rf2;
+        # KCL en v₋: i_fb = v₋/Rg + n_Rg + i_n−
+        G = lambda d: d + (idio_(d) + nf2) * (Rg + Rf1) - Rg * (ng + im) - nf1 * Rf1 - w
+        dG = lambda d: 1 + (1 / Rf2 + 2 * IS * np.cosh(d / NVT) / NVT) * (Rg + Rf1)
+        vd = _newton(G, dG, vd)
+        vm = Rg * (idio_(vd) + nf2 - ng - im)
+        ir1 = (w - u1 - vp) / R + n1
+        return [ir1 / C, (ir1 - vp / R - n2 - ip) / C, wt * (vp - vm + e)], vd
+    return _heun(der, y0[:3], tuple(float(ruido.get(k, 0)) for k in claves), T, M, K, pasos, 1, seed,
+                 limite=None if vsat is None else (2, vsat), pico=1 if pico else None)
 
 
 def mc_desfase(args, gbw, en, inm, y0, T, M, K, pasos=3000, seed=1):
@@ -127,10 +145,12 @@ def mc_desfase(args, gbw, en, inm, y0, T, M, K, pasos=3000, seed=1):
 def test_wien_ruido_de_fase_contra_monte_carlo():
     r = ruido_fase_wien_real(*W2, gbw="3e4", en="1e-6", in_mas="1e-10", in_menos="1e-10")
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
-    cr = mc_wien(W2, "3e4", 1e-6, 1e-10, 1e-10, r["estado_seccion"], r["T"], M=4000, K=36)
+    cr, pk = mc_wien(W2, "3e4", {"en": 1e-6, "in+": 1e-10, "in-": 1e-10}, r["estado_seccion"], r["T"],
+                     M=4000, K=36, pico=True)
     c, n = _c_ventanas(cr, r["T"], L=10, k0=5)
     err = math.sqrt(2 / n)                             # error relativo de una varianza muestral
     assert abs(c / r["c"] - 1) < 4 * err + 0.01, (c, r["c"], err)
+    _amplitud(pk, r["sigma_pico"]["vmas"])
 
 
 def _c_pendiente(cr, k0):
@@ -152,6 +172,69 @@ def test_desfase_ruido_de_fase_contra_monte_carlo():
     assert abs(c / r["c"] - 1) < 0.15, (c, r["c"])
 
 
+def _amplitud(pk, sigma):
+    """Ruido de amplitud: en el máximo de v₊ el desplazamiento de fase no cambia el valor a primer
+    orden, así que la varianza de los picos es la de la desviación transversal en ese instante.
+    Picos de las vueltas 6..K (las consecutivas están correladas, μ ≈ 0,6: se toma la mitad de
+    muestras efectivas para el error estadístico)."""
+    x = pk[:, 6:]
+    v = float(np.mean(np.var(x, axis=0, ddof=1)))
+    err = math.sqrt(2 / (x.size / 2))
+    assert abs(math.sqrt(v) / sigma - 1) < 2 * err + 0.02, (math.sqrt(v), sigma, err)
+
+
+def test_wien_ruido_con_saturacion_contra_monte_carlo():
+    """Con Vsat = 3,6 V el ciclo entra y sale del raíl (4 eventos por vuelta): el PPV usa la matriz
+    de salto; el Monte Carlo modela el op-amp que satura como integrador con tope."""
+    r = ruido_fase_wien_real(*W2, gbw="3e4", vsat="3.6", en="1e-6")
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    assert r["eventos_por_vuelta"] == 4
+    cr, pk = mc_wien(W2, "3e4", {"en": 1e-6}, r["estado_seccion"], r["T"], M=4000, K=36, vsat=3.6,
+                     pico=True)
+    c, n = _c_ventanas(cr, r["T"], L=10, k0=5)
+    assert abs(c / r["c"] - 1) < 4 * math.sqrt(2 / n) + 0.01, (c, r["c"])
+    _amplitud(pk, r["sigma_pico"]["vmas"])
+
+
+def test_wien_ruido_de_resistencias_contra_monte_carlo():
+    """Solo ruido térmico de las cinco resistencias (4kT/R a 300 K); en el Monte Carlo cada una es
+    una corriente en paralelo de √(4kT/R)."""
+    r = ruido_fase_wien_real(*W2, gbw="3e4", ruido_resistencias=True)
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    kT4 = 4 * 1.380649e-23 * 300
+    R, _C, Rg, Rf1, Rf2 = map(float, W2)
+    dens = {"R1": math.sqrt(kT4 / R), "R2": math.sqrt(kT4 / R), "Rg": math.sqrt(kT4 / Rg),
+            "Rf1": math.sqrt(kT4 / Rf1), "Rf2": math.sqrt(kT4 / Rf2)}
+    cr = mc_wien(W2, "3e4", dens, r["estado_seccion"], r["T"], M=4000, K=36, seed=3)
+    c, n = _c_ventanas(cr, r["T"], L=10, k0=5)
+    assert abs(c / r["c"] - 1) < 4 * math.sqrt(2 / n) + 0.01, (c, r["c"])
+    assert set(r["c_por_fuente"]) == {"R1", "R2", "Rg", "Rf1", "Rf2"}
+
+
+def test_sensibilidad_media_es_la_de_la_frecuencia_al_offset():
+    """1/f lento: α' = Γ̄·η, así que una tensión CONSTANTE δ en la entrada cambia la frecuencia en
+    δf/f = Γ̄·δ. Se compara Γ̄ (PPV) con (f(V_os + δ) − f(V_os − δ))/(2δ·f) del disparo, que no usa
+    el PPV. Con V_os = 0 ambos son ≈ 0 por la simetría impar; se parte de V_os = 50 mV."""
+    r = ruido_fase_wien_real(*W2, gbw="3e4", vos="0.05", en="1e-6", in_menos="1e-10", fc_en="1000",
+                             fc_in="100")
+    d = 2e-3
+    fa = ciclo_limite_wien_real(*W2, gbw="3e4", vos=repr(0.05 + d), tol="1e-7")["f"]
+    fb = ciclo_limite_wien_real(*W2, gbw="3e4", vos=repr(0.05 - d), tol="1e-7")["f"]
+    f0 = ciclo_limite_wien_real(*W2, gbw="3e4", vos="0.05", tol="1e-7")["f"]
+    ref = (fa - fb) / (2 * d * f0)
+    assert abs(r["isf_media"]["en"] / ref - 1) < 0.01, (r["isf_media"]["en"], ref)
+    # Ib−: una corriente constante que sale de v₋
+    ga = ciclo_limite_wien_real(*W2, gbw="3e4", vos="0.05", ib_menos=repr(2e-7), tol="1e-7")["f"]
+    gb = ciclo_limite_wien_real(*W2, gbw="3e4", vos="0.05", ib_menos=repr(-2e-7), tol="1e-7")["f"]
+    ref_i = (ga - gb) / (4e-7 * f0)
+    assert abs(r["isf_media"]["in-"] / ref_i - 1) < 0.01, (r["isf_media"]["in-"], ref_i)
+    # y el 1/f entra en L: L_1f(Δf) = f0²·Σ Γ̄²·x²·fc/(2Δf³)
+    x, l1 = r["L_1f_dBc_Hz"][0]
+    esp = r["f0"] ** 2 * (r["isf_media"]["en"] ** 2 * 1e-12 * 1000 + r["isf_media"]["in-"] ** 2 * 1e-20 * 100) \
+        / (2 * x ** 3)
+    assert abs(l1 - 10 * math.log10(esp)) < 1e-9
+
+
 def test_c_escala_con_el_cuadrado_de_la_densidad():
     a = ruido_fase_wien_real(*W2, gbw="3e4", en="1e-6")
     b = ruido_fase_wien_real(*W2, gbw="3e4", en="3e-6")
@@ -161,11 +244,9 @@ def test_c_escala_con_el_cuadrado_de_la_densidad():
     assert abs(L - 10 * math.log10(a["f0"] ** 2 * a["c"] / x ** 2)) < 1e-6
 
 
-def test_ruido_falla_cerrado_si_el_ciclo_cambia_de_modo():
-    with pytest.raises(EntradaInvalida, match="cambia de modo"):
-        ruido_fase_wien_real("10000", "16e-9", "10000", "25000", "10000", gbw="1e6", vsat="3", en="1e-6")
-    with pytest.raises(EntradaInvalida, match="slew"):
-        ruido_fase_wien_real(*W2, gbw="3e4", sr="1e3", en="1e-6")
+def test_ruido_falla_cerrado_con_recuperacion_temporizada():
+    with pytest.raises(EntradaInvalida, match="t_rec > 0"):
+        ruido_fase_wien_real(*W2, gbw="3e4", vsat="3.6", t_rec="10e-6", en="1e-6")
     with pytest.raises(EntradaInvalida, match="al menos una"):
         ruido_fase_wien_real(*W2, gbw="3e4")
 
@@ -210,6 +291,24 @@ def test_deriva_de_la_amplitud_contra_el_balance_armonico():
         return float(amplitud_wien_diodos(*W, is_=repr(p["is_"]), vt=repr(p["vt"]))["Vout_fundamental"])
     ref = (hb(321.0) - hb(319.0)) / 2
     assert abs(d["dA_dT"] / ref - 1) < 0.05, (d["dA_dT"], ref)
+
+
+def test_deriva_del_opamp_es_el_ciclo_con_los_parametros_escalados():
+    """GBW, Vsat y Ro con coeficientes lineales: el ciclo a 320 K es el del motor con esos valores
+    (calculados aquí aparte) y los de R, C, V_T e I_s a 320 K."""
+    d = deriva_termica_wien_real(*W2, gbw="3e4", vsat="3.6", ro="100", temperatura="320", tc_gbw="-2e-3",
+                                 tc_vsat="-1e-3", tc_ro="3e-3", tol="1e-6")
+    dT = 20.0
+    esp = {"gbw": repr(30000.0 * (1 + -2e-3 * dT)), "vsat": repr(3.6 * (1 + -1e-3 * dT)),
+           "ro": repr(100.0 * (1 + 3e-3 * dT))}
+    assert d["parametros"]["opamp"] == esp
+    p = d["parametros"]
+    b = ciclo_limite_wien_real(*W2, is_=repr(p["is_"]), vt=repr(p["vt"]), vos="0.0", ib_mas="0.0",
+                               ib_menos="0.0", tol="1e-6", **esp)
+    assert d["ciclo"]["A_fund"] == b["A_fund"] and d["ciclo"]["T"] == b["T"]
+    # el raíl baja con T y la amplitud (limitada en parte por la saturación) lo sigue
+    s0 = deriva_termica_wien_real(*W2, gbw="3e4", vsat="3.6", ro="100", temperatura="320", tol="1e-6")
+    assert d["dA_dT"] < s0["dA_dT"] < 0
 
 
 def test_deriva_entradas_invalidas():

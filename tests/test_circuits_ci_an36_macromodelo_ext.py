@@ -67,6 +67,10 @@ def oraculo_wien(args, kw, y0, periodos=40):
     srp, srn = lado("sr")
     ibp, ibm, vos = float(kw.get("ib_mas", 0)), float(kw.get("ib_menos", 0)), float(kw.get("vos", 0))
     gp, gn = float(kw.get("dib_mas_dvcm", 0)), float(kw.get("dib_menos_dvcm", 0))
+    icm = 0.0 if kw.get("cmrr_db") is None else 10 ** (-float(kw["cmrr_db"]) / 20)
+    dcp, dcm = float(kw.get("ib_cruce_mas", 0)), float(kw.get("ib_cruce_menos", 0))
+    vx, vw = float(kw.get("vcm_cruce", 0)), float(kw.get("vcm_ancho_cruce", 1))
+    th = lambda vcm: math.tanh((vcm - vx) / vw)
     polos = [2 * math.pi * float(p) for p in kw.get("polos", ())]
     integ = kw.get("recuperacion") == "integrador"
     if integ:
@@ -89,7 +93,8 @@ def oraculo_wien(args, kw, y0, periodos=40):
             ifb = (vo - mm) / Rf1
             e0 = (va - vo) if ro == 0 else iout(vo) - ifb - (vo - u1 - vp) / R
             e1 = ifb - (mm - vm) / Rf2 - idio(mm - vm)
-            e2 = (mm - vm) / Rf2 + idio(mm - vm) - vm / Rg - ibm - gn * (vp + vm) / 2
+            e2 = (mm - vm) / Rf2 + idio(mm - vm) - vm / Rg - ibm - gn * (vp + vm) / 2 \
+                - dcm * th((vp + vm) / 2)
             return [e0, e1, e2]
 
         def J(z):
@@ -100,7 +105,8 @@ def oraculo_wien(args, kw, y0, periodos=40):
             else:
                 gi = 0.0 if (ilim is not None and abs((va - vo) / ro) >= ilim) else 1 / ro
                 j0 = [-gi - 1 / Rf1 - 1 / R, 0.0, 1 / Rf1]
-            return [j0, [1 / Rf1, gd, -1 / Rf1 - gd], [0.0, -gd - 1 / Rg - gn / 2, gd]]
+            sech2 = 1 - th((vp + vm) / 2) ** 2
+            return [j0, [1 / Rf1, gd, -1 / Rf1 - gd], [0.0, -gd - 1 / Rg - gn / 2 - dcm * sech2 / (2 * vw), gd]]
         z = newton3(F, J, prev[0])
         prev[0] = z
         return z
@@ -110,13 +116,14 @@ def oraculo_wien(args, kw, y0, periodos=40):
 
     def libre(y):
         vo, vm, _ = nudos(y[0], y[1], va_de(y))
-        return wt * (y[1] - vm + vos)
+        return wt * (y[1] - vm + vos + icm * (y[1] + vm) / 2)
 
     def deriv(y, modo):
         vo, vm, _ = nudos(y[0], y[1], va_de(y))
         ir1 = (vo - y[0] - y[1]) / R
-        ib1 = ibp + gp * (y[1] + vm) / 2
-        d = [ir1 / C, (ir1 - y[1] / R - ib1) / C, 0.0 if modo else rate(wt * (y[1] - vm + vos))]
+        vcm = (y[1] + vm) / 2
+        ib1 = ibp + gp * vcm + dcp * th(vcm)
+        d = [ir1 / C, (ir1 - y[1] / R - ib1) / C, 0.0 if modo else rate(wt * (y[1] - vm + vos + icm * vcm))]
         ent = xo(y[2])
         for k, w in enumerate(polos):
             d.append(w * (ent - y[3 + k]))
@@ -198,11 +205,14 @@ CASOS = [(W100, dict(gbw="5e6", polos=("10e6", "20e6"))),
          (W, dict(gbw="1e6", ib_mas="1e-6", dib_mas_dvcm="2e-6", dib_menos_dvcm="-1e-6")),
          # slew asimétrico que SÍ recorta en la parte lineal (pendiente A·ω ≈ 27 000 V/s); con
          # 0,6/0,9 V/µs no actúa y una mutación del lado de bajada sobrevivía
-         (W, dict(gbw="1e6", sr_mas="1.8e4", sr_menos="2.4e4"))]
+         (W, dict(gbw="1e6", sr_mas="1.8e4", sr_menos="2.4e4")),
+         # CMRR de 40 dB (v_cm ≈ 1,4 V ⇒ ~14 mV) y cruce no lineal de Ib en ambas entradas
+         (W, dict(gbw="1e6", cmrr_db="40", ib_mas="1e-6", ib_cruce_mas="2e-6", ib_cruce_menos="-1e-6",
+                  vcm_cruce="0.3", vcm_ancho_cruce="0.5"))]
 
 
 @pytest.mark.parametrize("args,kw", CASOS, ids=["polos", "ib_vos", "ilim", "integrador", "asimetrico",
-                                                 "ib_vcm", "slew_asimetrico"])
+                                                 "ib_vcm", "slew_asimetrico", "cmrr_cruce"])
 def test_contra_oraculo_nodal(args, kw):
     r = ciclo_limite_wien_real(*args, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
@@ -349,3 +359,31 @@ def test_desfase_ib_menos_de_modo_comun_es_una_conductancia():
 def test_ib_de_modo_comun_demasiado_negativa_falla():
     with pytest.raises(EntradaInvalida, match="dIb−/dVcm"):
         ciclo_limite_wien_real(*W, gbw="1e6", dib_menos_dvcm="-1")
+
+
+# ----------------------------------------------------------------- CMRR y cruce no lineal de Ib
+
+def test_desfase_cmrr_equivale_a_reescalar_gbw_y_vos():
+    """En el desfase v₊ = 0 y v_cm = v₋/2: ``ω_t·(−v₋ + V_os + v₋/(2·CMRR))`` es exactamente el
+    integrador con ``GBW·(1 − ε)`` y ``V_os/(1 − ε)``, ε = 1/(2·CMRR)."""
+    eps = 10 ** (-20 / 20) / 2
+    a = ciclo_limite_desfase_real(*DF, gbw="1e6", vos="1e-3", cmrr_db="20")
+    b = ciclo_limite_desfase_real(*DF, gbw=repr(1e6 * (1 - eps)), vos=repr(1e-3 / (1 - eps)))
+    assert abs(a["A_fund"] / b["A_fund"] - 1) < 1e-8 and abs(a["T"] / b["T"] - 1) < 1e-8
+    c = ciclo_limite_desfase_real(*DF, gbw="1e6", vos="1e-3")
+    assert abs(a["T"] / c["T"] - 1) > 1e-5                  # y el CMRR cuenta
+
+
+def test_cruce_de_ib_nulo_es_el_modelo_sin_cruce():
+    a = ciclo_limite_wien_real(*W, gbw="1e6", ib_mas="1e-6")
+    b = ciclo_limite_wien_real(*W, gbw="1e6", ib_mas="1e-6", ib_cruce_mas="0", vcm_cruce="0.3",
+                               vcm_ancho_cruce="0.5")
+    assert a["A_fund"] == b["A_fund"] and a["T"] == b["T"]
+
+
+@pytest.mark.parametrize("kw,msg", [(dict(ib_cruce_mas="1e-6"), "vcm_ancho_cruce"),
+                                    (dict(ib_cruce_menos="1e-6", vcm_ancho_cruce="0"), "vcm_ancho_cruce > 0"),
+                                    (dict(ib_cruce_menos="1", vcm_ancho_cruce="0.1"), "solución única")])
+def test_cruce_de_ib_entradas_invalidas(kw, msg):
+    with pytest.raises(EntradaInvalida, match=msg):
+        ciclo_limite_wien_real(*W, gbw="1e6", **kw)

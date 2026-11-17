@@ -68,6 +68,9 @@ def _p(kw):
     return dict(wt=2 * math.pi * float(kw["gbw"]), a0=g("a0"), sr=lado("sr"),
                 vsat=None if vs[0] is None else vs, trec=lado("t_rec", 0),
                 gn=float(kw.get("dib_menos_dvcm", 0)),
+                icm=0.0 if kw.get("cmrr_db") is None else 10 ** (-float(kw["cmrr_db"]) / 20),
+                dcm=float(kw.get("ib_cruce_menos", 0)), vx=float(kw.get("vcm_cruce", 0)),
+                vw=float(kw.get("vcm_ancho_cruce", 1)),
                 w2=None if kw.get("f2") is None else 2 * math.pi * float(kw["f2"]), ro=float(kw.get("ro", 0)),
                 gin=0.0 if kw.get("rin") is None else 1 / float(kw["rin"]),
                 gcm=0.0 if kw.get("rcm") is None else 1 / float(kw["rcm"]),
@@ -198,7 +201,7 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
             e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] + ifb - i1
             e1 = (vm - mm) / Rf2 + idio(vm - mm) - ifb
             e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"]) - p["ibm"] \
-                - p["gn"] * vm / 2                                   # Ib₋(v_cm), v_cm = v₋/2
+                - p["gn"] * vm / 2 - p["dcm"] * math.tanh((vm / 2 - p["vx"]) / p["vw"])   # Ib₋(v_cm)
             return [e0, e1, e2]
 
         def J(z):
@@ -211,7 +214,8 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
             else:
                 j0 = [-1 / p["ro"] - 1 / Rf1 - di1_dvo, -di1_dvm, 1 / Rf1]
             return [j0, [1 / Rf1, gd, -gd - 1 / Rf1],
-                    [1 / Rg, -1 / Rg - gd - (p["gin"] + p["gcm"]) - p["gn"] / 2, gd]]
+                    [1 / Rg, -1 / Rg - gd - (p["gin"] + p["gcm"]) - p["gn"] / 2
+                     - p["dcm"] * (1 - math.tanh((vm / 2 - p["vx"]) / p["vw"]) ** 2) / (2 * p["vw"]), gd]]
         z = newton3(F, J, prev[0])
         prev[0] = z
         return z
@@ -225,7 +229,7 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
         i3 = v3 / R if topologia == "alta_impedancia" else (v3 - vm) / Rg
         i2 = i3 + v2 / R
         i1 = i2 + v1 / R
-        d = [i1 / C, i2 / C, i3 / C, 0.0 if modo else _libre(p, -vm, x)]
+        d = [i1 / C, i2 / C, i3 / C, 0.0 if modo else _libre(p, -vm + p["icm"] * vm / 2, x)]
         if con2:
             d.append(p["w2"] * (x - va))
         return d
@@ -261,10 +265,12 @@ def test_wien_contra_oraculo_nodal(args, kw):
 
 DCASOS = [(DF, dict(gbw="1e6", ro="5000"), "alta_impedancia"),
           (DG, dict(gbw="1e6", rin="50000", f2="2e6"), "rg_ultima_r"),
-          (DF, dict(gbw="1e6", ib_menos="1e-6", dib_menos_dvcm="2e-6"), "alta_impedancia")]
+          (DF, dict(gbw="1e6", ib_menos="1e-6", dib_menos_dvcm="2e-6"), "alta_impedancia"),
+          (DG, dict(gbw="1e6", cmrr_db="30", vos="2e-3", ib_menos="1e-6", ib_cruce_menos="2e-6",
+                    vcm_cruce="0.002", vcm_ancho_cruce="0.005"), "rg_ultima_r")]
 
 
-@pytest.mark.parametrize("args,kw,topo", DCASOS, ids=["ro", "rg_rin_f2", "ib_vcm"])
+@pytest.mark.parametrize("args,kw,topo", DCASOS, ids=["ro", "rg_rin_f2", "ib_vcm", "cmrr_cruce"])
 def test_desfase_contra_oraculo_nodal(args, kw, topo):
     r = ciclo_limite_desfase_real(*args, topologia=topo, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]

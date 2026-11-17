@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-17 (14) - Circuitos: CMRR, Ib no lineal, ruido de resistencias, 1/f, de amplitud y con saturación, deriva del op-amp (CI-AN-36, CI-AN-37)
+
+- Macromodelo: `cmrr_db` (V_os efectiva = V_os + v_cm/CMRR) y cruce no lineal de Ib (`ib_cruce_mas`/`ib_cruce_menos`, `vcm_cruce`, `vcm_ancho_cruce`: ΔIb·tanh((v_cm − V_x)/V_w)); la KCL en v₋ se resuelve con Newton salvaguardado y falla cerrado si no es monótona.
+- `ruido_fase_*_real`: `ruido_resistencias` (4kT/R de cada resistencia, `temperatura_ruido`), 1/f de e_n e i_n (`fc_en`, `fc_in`; aproximación de ruido lento con la sensibilidad media Γ̄; `L_1f_dBc_Hz`, `L_total_dBc_Hz`, `isf_media`), ruido de amplitud (`sigma_vo_rms`, `sigma_vo_max`, `sigma_pico`) y saturación (matrices de salto en la entrada y salida del raíl). La recuperación temporizada (t_rec > 0) falla cerrado.
+- `deriva_termica_*_real`: `tc_gbw`, `tc_a0`, `tc_sr`, `tc_vsat`, `tc_ro` (lineales).
+- Evidencia: Monte Carlo independiente para la saturación (Vsat = 3,6 V, 4 eventos por vuelta), el ruido de resistencias y el de amplitud (varianza de los picos de v₊), dentro de su tolerancia estadística; Γ̄ contra ∂f/∂V_os y ∂f/∂Ib₋ del disparo < 1 % (con V_os = 50 mV: con V_os = 0 Γ̄ ≈ 1,8e-9/V por la simetría impar, el 1/f apenas se convierte); con saturación v₁·f = 1 se mantiene a través de los saltos (8,8e-9) y los multiplicadores coinciden con Floquet (9,4e-9); oráculos nodales con CMRR y cruce de Ib (Wien; desfase rg_ultima_r); CMRR en el desfase ≡ GBW·(1 − ε) y V_os/(1 − ε) (< 1e-8); deriva del op-amp = ciclo con los parámetros escalados aparte (igualdad exacta).
+- Pruebas: `test_circuits_ci_an36_ruido_deriva.py` 12 passed; `test_circuits_ci_an36_macromodelo_ext.py` 36 passed; `test_circuits_ci_an36_ciclo_limite_real.py` 17 passed (incluido el desfase rg_ultima_r con CMRR y cruce de Ib).
+- No probado: 1/f de resistencias y ruido de disparo de los diodos; ruido con t_rec > 0; el 1/f es una aproximación de ruido lento (Δf ≪ f0, fase pequeña), no contrastada con un Monte Carlo de 1/f; polos no dominantes sin deriva; `deriva_termica_desfase_real` y el ruido de resistencias del desfase sin prueba propia; suite completa de Circuitos y CI no ejecutadas; regla 11 sin caso oficial.
+
 ## 2026-11-17 (13) - Circuitos: asimetrías, Ib de modo común, ruido de fase y deriva térmica en el macromodelo (CI-AN-36, CI-AN-37)
 
 - `ciclo_limite_wien_real` / `ciclo_limite_desfase_real`: raíles (`vsat_mas`/`vsat_menos`), slew (`sr_mas`/`sr_menos`), retardo fijo (`t_rec_mas`/`t_rec_menos`) y sobreexcitación (`v_sobre_mas`/`v_sobre_menos`) asimétricos, con sobreexcitación y retardo por lado; `dib_mas_dvcm`/`dib_menos_dvcm` (Ib = Ib₀ + g·v_cm, v_cm = (v₊+v₋)/2); `media_vmenos` en el Wien. Los casos simétricos dan los mismos valores que antes (comparación bit a bit con la versión anterior en 3 casos del Wien; `retardo_recuperacion` pasa a ser el máximo de los dos lados, difiere en ~1e-17 s).
