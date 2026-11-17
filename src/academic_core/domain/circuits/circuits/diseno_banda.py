@@ -65,6 +65,16 @@ for _id, _t, _ent, _sal, _conv in (
     ("CI-CALC-diseno-notch-activo", "Diseño de un notch Twin-T activo (Q ajustable)",
      (("fn", "Hz"), ("Q", "1"), ("C", "F"), ("Ra", "ohm")), ("R", "C", "k", "Ra", "Rb", "Q"),
      "k = 1 − 1/(4Q) con Q ≥ 1/4; Rb = k·Ra/(1−k)"),
+    ("CI-CALC-fliege", "Notch Fliege (dos op-amps): f₀, Q y profundidad desde componentes",
+     (("R1", "ohm"), ("R2", "ohm"), ("R3", "ohm"), ("R4", "ohm"), ("R5", "ohm"), ("R6", "ohm"),
+      ("C1", "F"), ("C2", "F")), ("f0", "Q", "profundidad_dB"),
+     "H = (a₂s² − C2R3R4(R1R5 − R2R6)s + a₀)/(a₂s² + C2R3R4R6(R1+R2)s + a₀), a₂ = C1C2R1R2R3R4R6, "
+     "a₀ = R1R2R5: ω₀² = R5/(C1C2R3R4R6) (el cero está siempre en ω₀); con R1 = R2 = R_Q, R3 = R4 = R₀, "
+     "C1 = C2 = C₀ y R5 = R6: f₀ = 1/(2πR₀C₀), Q = R_Q/(2R₀)"),
+    ("CI-CALC-diseno-fliege", "Diseño de un notch Fliege desde f₀ y Q",
+     (("f0", "Hz"), ("Q", "1"), ("C", "F"), ("R5", "ohm"), ("serie", "E…")), ("R0", "RQ", "C0", "R5", "R6"),
+     "R₀ = 1/(2πf₀C₀), R_Q = 2Q·R₀ (TI SLOA096, ecs. 4 y 5); ganancia fija 1; con `serie`, R₀ y R_Q "
+     "redondeados y f₀, Q recalculados"),
 ):
     registra(Calculadora(
         _id, "filtros", _t, _ent, _sal, _conv,
@@ -328,8 +338,141 @@ def calc_diseno_notch_activo(fn: str, q: str, c: str, ra: str = "10 kohm"):
                            "Q ≥ 1/4", "valores ideales sin serie E"))
 
 
+# ---------------------------------------------------------------------------
+# Notch Fliege (dos op-amps)
+# ---------------------------------------------------------------------------
+
+
+def circuito_fliege(r1: Decimal, r2: Decimal, r3: Decimal, r4: Decimal, r5: Decimal, r6: Decimal,
+                    c1: Decimal, c2: Decimal) -> Circuit:
+    """El Fliege de la figura 21 de TI SLOA096 (y figura 4 de SLYT235).
+
+    ``C1`` y ``R1`` de la entrada al nudo ``a`` (entrada no inversora de U1), ``R2`` de ``a`` a
+    masa, ``R3`` de ``a`` a ``b`` (salida de U2), ``C2`` de ``b`` a ``d`` (las dos entradas
+    inversoras), ``R4`` de ``d`` a la salida (salida de U1), y el divisor ``R5`` (salida → ``e``) y
+    ``R6`` (``e`` → entrada) que lleva ``e`` a la entrada no inversora de U2. U1 y U2 son ``O1``
+    y ``O2`` (la referencia debe empezar por el tipo).
+    """
+    ci = Circuit("fliege")
+    uno = Quantity(Decimal(1), parse_unit("V"))
+    ci.add(Component("V1", "V", uno, {"+": "in", "-": "0"},
+                     parameters={"ac_mag": uno, "ac_phase": Decimal(0)}))
+    ci.add(Component("C1", "C", _cap(c1), {"1": "in", "2": "a"}))
+    ci.add(Component("R1", "R", _q_ohm(r1), {"1": "in", "2": "a"}))
+    ci.add(Component("R2", "R", _q_ohm(r2), {"1": "a", "2": "0"}))
+    ci.add(Component("R3", "R", _q_ohm(r3), {"1": "a", "2": "b"}))
+    ci.add(Component("C2", "C", _cap(c2), {"1": "b", "2": "d"}))
+    ci.add(Component("R4", "R", _q_ohm(r4), {"1": "d", "2": "out"}))
+    ci.add(Component("R5", "R", _q_ohm(r5), {"1": "out", "2": "e"}))
+    ci.add(Component("R6", "R", _q_ohm(r6), {"1": "e", "2": "in"}))
+    ci.add(Component("O1", "O", None, {"+": "a", "-": "d", "o": "out"}))
+    ci.add(Component("O2", "O", None, {"+": "e", "-": "d", "o": "b"}))
+    return ci
+
+
+def _fliege_coef(r1, r2, r3, r4, r5, r6, c1, c2) -> tuple:
+    a2 = c1 * c2 * r1 * r2 * r3 * r4 * r6
+    a0 = r1 * r2 * r5
+    return ((a2, -c2 * r3 * r4 * (r1 * r5 - r2 * r6), a0),
+            (a2, c2 * r3 * r4 * r6 * (r1 + r2), a0))
+
+
+def _verifica_fliege(vals: tuple, w0: Decimal, prof: Decimal) -> tuple:
+    """``H(s)`` exacta del circuito (coeficientes) y ``|H(jω₀)|`` del MNA de alterna."""
+    from academic_core.domain.circuits.ac import magnitude, solve_ac
+    from academic_core.domain.circuits.circuits.analisis_filtros import h_de_circuito
+    num_f, den_f = _fliege_coef(*vals)
+    try:
+        circ = circuito_fliege(*vals)
+        num, den = h_de_circuito(circ, "out")
+        dec = lambda f: Decimal(f.numerator) / Decimal(f.denominator)
+        num, den = [dec(x) for x in num], [dec(x) for x in den]
+        if len(den) != 3 or len(num) != 3:
+            return False, f"DIFIERE: H(s) no es de 2.º orden (num={num}, den={den})"
+        k = den[0] / den_f[0]                      # normaliza: mismo cociente en todos los coeficientes
+        ok_h = all(_cerca(den[i], k * den_f[i]) for i in range(3)) and all(
+            (num_f[i] == 0 and abs(num[i]) <= _TOL * abs(num[0]) * max(_UNO_, w0) ** (2 - i))
+            or (num_f[i] != 0 and _cerca(num[i], k * num_f[i])) for i in range(3))
+        m = magnitude(solve_ac(circ, Quantity(w0 / (2 * decimal_pi()), parse_unit("Hz"))).voltage_of("out"))
+        ok_ac = abs(m - prof) <= Decimal("1e-15") * max(_UNO_, prof)
+        det = f"H(s) exacta del circuito: num = {num}, den = {den}; solve_ac: |H(jω₀)| = {m} (fórmula {prof})"
+        return ok_h and ok_ac, det if ok_h and ok_ac else "DIFIERE: " + det
+    except Exception as exc:  # noqa: BLE001 — el motor explica su error
+        return False, f"el motor no resolvió el circuito: {exc}"
+
+
+_UNO_ = Decimal(1)
+
+
+def calc_fliege(r1: str, r2: str, r3: str, r4: str, c1: str, c2: str, r5: str = "1 kohm", r6: str = "1 kohm"):
+    """Análisis del Fliege desde componentes: ``f₀``, ``Q`` y la profundidad del notch."""
+    calc = CALC["CI-CALC-fliege"]
+    vals = tuple(_positivo(_q(x, u, n), n) for x, u, n in
+                 ((r1, "ohm", "R1"), (r2, "ohm", "R2"), (r3, "ohm", "R3"), (r4, "ohm", "R4"),
+                  (r5, "ohm", "R5"), (r6, "ohm", "R6"), (c1, "F", "C1"), (c2, "F", "C2")))
+    R1, R2, R3, R4, R5, R6, C1, C2 = vals
+    tr = Traza()
+    with con_precision():
+        from academic_core.domain.circuits.math.trig import decimal_sqrt
+        (_n2, n1, _n0), (a2, b1, a0) = _fliege_coef(*vals)
+        w0 = decimal_sqrt(a0 / a2)
+        q = decimal_sqrt(a0 * a2) / b1
+        prof = abs(R1 * R5 - R2 * R6) / (R6 * (R1 + R2))
+        prof_db = None if prof == 0 else 20 * prof.log10()
+        f0 = w0 / (2 * decimal_pi())
+        tr.anade("ω₀", "ω₀² = R5/(C1·C2·R3·R4·R6)", despues=f"f₀ = {f0} Hz",
+                 motivo="el cero y los polos tienen el mismo ω₀: el desapareamiento de R3, R4, C1, C2 "
+                        "mueve f₀ pero no la profundidad")
+        tr.anade("Q", "Q = √(a₀a₂)/(C2R3R4R6(R1+R2))", despues=f"Q = {q}",
+                 motivo="con R1 = R2 = R_Q y el resto iguales, Q = R_Q/(2R₀)")
+        tr.anade("profundidad", "|H(jω₀)| = |R1R5 − R2R6|/(R6(R1+R2))",
+                 despues=("notch perfecto (|H(jω₀)| = 0)" if prof == 0 else f"{prof_db} dB"),
+                 motivo="solo el desequilibrio R1R5 ≠ R2R6 deja un término en s en el numerador")
+        ok, det = _verifica_fliege(vals, w0, prof)
+    return _res(calc, "ω₀² = R5/(C1C2R3R4R6), Q = √(a₀a₂)/b₁", {
+        "f0": f0, "w0": w0, "Q": q, "H_w0": prof, "profundidad_dB": prof_db, "ganancia_dc": _UNO_,
+        "num": _fliege_coef(*vals)[0], "den": (a2, b1, a0)},
+        f"R1={r1}, R2={r2}, R3={r3}, R4={r4}, R5={r5}, R6={r6}, C1={c1}, C2={c2}", tr, ok, det, "Hz",
+        hipotesis=("op-amps ideales", "componentes exactos"))
+
+
+def calc_diseno_fliege(f0: str, q: str, c: str, r5: str = "1 kohm", serie: str | None = None):
+    """``R₀ = 1/(2πf₀C₀)`` y ``R_Q = 2Q·R₀`` (TI SLOA096 ecs. 4–5); con ``serie``, redondeados a la serie E."""
+    calc = CALC["CI-CALC-diseno-fliege"]
+    F0, Q, C, R5 = _q(f0, "Hz", "f0"), _num(q, "Q"), _q(c, "F", "C"), _q(r5, "ohm", "R5")
+    for v, n in ((F0, "f0"), (Q, "Q"), (C, "C"), (R5, "R5")):
+        _positivo(v, n)
+    tr = Traza()
+    with con_precision():
+        r0 = 1 / (_w(F0) * C)
+        rq = 2 * Q * r0
+        tr.anade("R₀", "f₀ = 1/(2πR₀C₀)", despues=f"R₀ = {r0} Ω", motivo="R3 = R4 = R₀ y C1 = C2 = C₀")
+        tr.anade("R_Q", "R_Q = 2Q·R₀", despues=f"R_Q = {rq} Ω", motivo="R1 = R2 = R_Q fijan el Q sin mover f₀")
+        if serie is not None:
+            from fractions import Fraction
+
+            from academic_core.domain.circuits.circuits.sintesis import valor_e
+            fr = lambda x: Decimal(x.numerator) / Decimal(x.denominator)
+            r0 = fr(valor_e(Fraction(r0), serie))
+            rq = fr(valor_e(Fraction(rq), serie))
+            tr.anade("serie", f"redondeo a {serie.upper()}", despues=f"R₀ = {r0} Ω, R_Q = {rq} Ω",
+                     motivo="f₀ y Q se recalculan con los valores redondeados")
+        a = calc_fliege(f"{rq} ohm", f"{rq} ohm", f"{r0} ohm", f"{r0} ohm", f"{C} F", f"{C} F",
+                        f"{R5} ohm", f"{R5} ohm")
+        v = a.valor
+        ok = a.sello.veredicto == "verificado" and (serie is not None or (_cerca(v["w0"], _w(F0)) and _cerca(v["Q"], Q)))
+        det = f"análisis del diseño: f₀ = {v['f0']} Hz, Q = {v['Q']}; {a.sello.detalle}"
+    return _res(calc, "R₀ = 1/(2πf₀C₀), R_Q = 2Q·R₀",
+                {"R0": r0, "RQ": rq, "C0": C, "R5": R5, "R6": R5, "f0": v["f0"], "Q": v["Q"], "analisis": v},
+                f"f0={f0}, Q={q}, C={c}", tr, ok, det, "Ω",
+                hipotesis=("op-amps ideales", "ganancia fija 1", "R5 = R6"))
+
+
 __all__ = [
+    "calc_diseno_fliege",
     "calc_diseno_mfb_pasabanda",
+    "calc_fliege",
+    "circuito_fliege",
     "calc_diseno_notch_activo",
     "calc_diseno_notch_twin_t",
     "calc_diseno_tow_thomas",

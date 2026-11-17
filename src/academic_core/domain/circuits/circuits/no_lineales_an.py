@@ -509,6 +509,100 @@ def calc_bandgap(vbe: str = "0.65 V", dvbe_dt: str = "-2 mV", t0: str = "300", n
 
 
 # ---------------------------------------------------------------------------
+# AN-48 (cont.): compensación de la curvatura de V_BE
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-bandgap-curvatura", "analogico", "Bandgap con compensación de la curvatura de V_BE (término V_T·ln T)",
+    (("Ic", "A"), ("Is0", "A"), ("T0", "K"), ("Eg", "eV"), ("XTI", "1"), ("alfa", "1"), ("t_min", "°C"), ("t_max", "°C")),
+    ("K", "lambda", "Vref", "excursion_sin_mV", "excursion_con_mV", "mejora"),
+    "V_BE(T) con I_C ∝ T^α: V_BE ≈ E_g − (E_g − V_BE0)·T/T₀ − (XTI − α)·V_T·ln(T/T₀); "
+    "V_BE(α) − V_BE(α = 0) = α·V_T·ln(T/T₀). V_ref = V_BE(α) + K·V_T + λ·[V_BE(α) − V_BE(0)] con "
+    "K = (E_g − V_BE0)/V_T0 y λ = (XTI − α)/α ⇒ V_ref = E_g (plana salvo el «+1» de Shockley)",
+    "modelo de Shockley con I_s ∝ T^XTI·e^{−E_g/(kT)} (E_g constante, sin estrechamiento de la banda ni "
+    "efecto Early); los dos transistores con el mismo I_s0 y la misma I_C en T₀; sumas ideales (resistencias "
+    "sin deriva, op-amp ideal)",
+    "ajuste por mínimos cuadrados de (K, λ) sobre V_BE(T) de Shockley en 41 temperaturas, frente a los valores "
+    "cerrados", "AN"))
+
+
+def calc_bandgap_curvatura(ic: str = "10 uA", is0: str = "1e-15 A", t0: str = "300", eg: str = "1.12",
+                           xti: str = "3", alfa: str = "1", t_min: str = "-40", t_max: str = "125"):
+    """Coeficientes ``K`` (PTAT) y ``λ`` (término ``V_T·ln T``) que compensan la deriva y la curvatura."""
+    calc = CALC["CI-CALC-bandgap-curvatura"]
+    Ic, Is0 = _q(ic, "A", "Ic"), _q(is0, "A", "Is0")
+    T0, Eg, XTI, AL = _num(t0, "T0"), _num(eg, "Eg"), _num(xti, "XTI"), _num(alfa, "α")
+    Tmin, Tmax = _num(t_min, "t_min") + Decimal("273.15"), _num(t_max, "t_max") + Decimal("273.15")
+    if min(Ic, Is0, T0, Eg) <= 0 or Ic <= Is0:
+        raise EntradaInvalida("I_C > I_s0 > 0, T0 > 0 y E_g > 0")
+    if AL <= 0:
+        raise EntradaInvalida("α > 0: la corrección necesita una corriente que dependa de T (con α = 0 no hay término)")
+    if XTI < 0 or not (0 < Tmin < Tmax):
+        raise EntradaInvalida("XTI ≥ 0 y 0 K < t_min < t_max")
+    tr = Traza()
+    with con_precision():
+        def vbe(T, a):
+            Is = Is0 * (T / T0) ** XTI * (-(Eg * Q_C / K_B) * (1 / T - 1 / T0)).exp()
+            return (K_B * T / Q_C) * (Ic * (T / T0) ** a / Is + 1).ln()
+        VT0 = K_B * T0 / Q_C
+        V0 = vbe(T0, AL)
+        K = (Eg - V0) / VT0
+        lam = (XTI - AL) / AL
+        vt = lambda T: K_B * T / Q_C
+        ts = [Tmin + (Tmax - Tmin) * Decimal(i) / 40 for i in range(41)]
+        # sin compensar la curvatura: el K que anula dV_ref/dT en T0 (primer orden clásico)
+        h = Decimal("0.01")
+        dvbe = (vbe(T0 + h, AL) - vbe(T0 - h, AL)) / (2 * h)
+        K1 = -dvbe / (K_B / Q_C)
+        sin = [vbe(T, AL) + K1 * vt(T) for T in ts]
+        con = [vbe(T, AL) + K * vt(T) + lam * (vbe(T, AL) - vbe(T, Decimal(0))) for T in ts]
+        exc_sin, exc_con = max(sin) - min(sin), max(con) - min(con)
+        vref = vbe(T0, AL) + K * VT0
+        tr.anade("K", "K = (E_g − V_BE0)/V_T0", despues=f"V_BE0 = {V0} V, K = {K}",
+                 motivo="el término PTAT lleva V_ref a la banda prohibida extrapolada y anula la pendiente lineal")
+        tr.anade("λ", "λ = (XTI − α)/α", despues=f"λ = {lam}",
+                 motivo="V_BE(α) − V_BE(0) = α·V_T·ln(T/T₀) cancela el término −(XTI − α)·V_T·ln(T/T₀)")
+        tr.anade("excursión", "máx − mín en [t_min, t_max]",
+                 despues=f"sin compensar {exc_sin * 1000} mV; compensada {exc_con * 1000} mV",
+                 motivo="la curvatura es la que queda tras la compensación de primer orden")
+        # segundo camino: mínimos cuadrados de V_ref(T) = V_BE + K·V_T + λ·Δ sobre la curva de Shockley
+        # (V_ref constante ⇒ regresión de −V_BE sobre [V_T, Δ, 1])
+        filas = [(vt(T), vbe(T, AL) - vbe(T, Decimal(0)), Decimal(1), -vbe(T, AL)) for T in ts]
+        n = 3
+        M = [[sum(f[i] * f[j] for f in filas) for j in range(n)] for i in range(n)]
+        b = [sum(f[i] * f[3] for f in filas) for i in range(n)]
+        for c in range(n):                       # Gauss con pivote parcial
+            p_ = max(range(c, n), key=lambda r: abs(M[r][c]))
+            M[c], M[p_], b[c], b[p_] = M[p_], M[c], b[p_], b[c]
+            for r in range(c + 1, n):
+                fct = M[r][c] / M[c][c]
+                M[r] = [M[r][j] - fct * M[c][j] for j in range(n)]
+                b[r] -= fct * b[c]
+        x = [Decimal(0)] * n
+        for r in range(n - 1, -1, -1):
+            x[r] = (b[r] - sum(M[r][j] * x[j] for j in range(r + 1, n))) / M[r][r]
+        K_ls, lam_ls, vref_ls = x[0], x[1], -x[2]
+        # la forma cerrada desprecia el «+1» de ln(I_C/I_s + 1): el resto es del orden de δ = máx I_s/I_C
+        # en el intervalo (en los dos transistores); tolerancia 10·δ relativa en K y λ y 10·δ·E_g en V_ref
+        def _isic(T, a):
+            Is = Is0 * (T / T0) ** XTI * (-(Eg * Q_C / K_B) * (1 / T - 1 / T0)).exp()
+            return Is / (Ic * (T / T0) ** a)
+        delta = max(_isic(T, a) for T in (Tmin, Tmax) for a in (AL, Decimal(0)))
+        tol = max(10 * delta, Decimal("1e-30"))
+        ok = (_cerca(K_ls, K, tol) and _cerca(lam_ls, lam, tol)
+              and abs(vref_ls - Eg) <= tol * Eg and exc_con < exc_sin)
+        det = (f"mínimos cuadrados sobre 41 temperaturas: K = {K_ls}, λ = {lam_ls}, V_ref = {vref_ls} V "
+               f"(tolerancia 10·δ = {tol}, δ = máx I_s/I_C)"
+               + ("" if ok else " DIFIERE de los valores cerrados o no mejora la excursión"))
+        out = {"K": K, "lambda": lam, "Vref": vref, "VBE0": V0, "K_primer_orden": K1,
+               "excursion_sin_mV": exc_sin * 1000, "excursion_con_mV": exc_con * 1000,
+               "mejora": exc_sin / exc_con if exc_con > 0 else None, "delta_Is_Ic": delta,
+               "curva_sin": tuple(zip(ts, sin)), "curva_con": tuple(zip(ts, con))}
+    return _res(calc, "V_ref = V_BE + K·V_T + λ·[V_BE(α) − V_BE(0)]", out, f"Ic={ic}, XTI={xti}, α={alfa}",
+                tr, ok, det, "V", hipotesis=("Shockley con E_g constante", "sumas ideales", "mismo I_s0"))
+
+
+# ---------------------------------------------------------------------------
 # AN-49: reguladores
 # ---------------------------------------------------------------------------
 
@@ -633,4 +727,5 @@ def calc_regulador(tipo: str, vin: str, io: str, vin2: str | None = None, io2: s
                 hipotesis=("modelo lineal", "tolerancias simétricas e independientes"))
 
 
-__all__ = ["calc_rectificador_precision", "calc_log_antilog", "calc_figura_ruido", "calc_bandgap", "calc_regulador"]
+__all__ = ["calc_rectificador_precision", "calc_log_antilog", "calc_figura_ruido", "calc_bandgap",
+           "calc_bandgap_curvatura", "calc_regulador"]

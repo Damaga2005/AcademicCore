@@ -20,7 +20,8 @@ quitan la fase.
 Segundo camino: el cruce por bisección de `|T(jω)| = 1` evaluando el
 producto de factores y la fase como suma de arcotangentes (no usa el motor
 de márgenes). Ola 40: `psrr_ldo` (PSRR en frecuencia) y
-`transitorio_carga_ldo` (escalón de carga); el ruido del LDO no está; el
+`transitorio_carga_ldo` (escalón de carga); `ruido_ldo` (ruido a la salida:
+referencia, amplificador de error, divisor, carga, ESR y canal del paso); el
 dropout y la disipación son de `calc_regulador_lineal`. Los valores por
 defecto (ESR = 0,1 Ω) dan un lazo **inestable** (MF ≈ −3°): son el ejemplo
 del borde de la ventana de ESR, y los cálculos de régimen lo dicen.
@@ -36,7 +37,7 @@ from academic_core.domain.circuits.control.tf import make_tf
 from academic_core.domain.circuits.math.trig import decimal_atan, decimal_pi
 
 __all__ = ["lazo_ldo", "compensacion_ldo", "circuito_ldo", "psrr_ldo",
-           "transitorio_carga_ldo"]
+           "transitorio_carga_ldo", "ruido_ldo", "circuito_ruido_ldo"]
 
 _UNO = Decimal(1)
 _CERO = Decimal(0)
@@ -403,4 +404,156 @@ def transitorio_carga_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl
                        "salida; F8-L "
                        f"trapezoidal con {por_paso} y {2 * por_paso} pasos; Talbot fijo con "
                        "M = 40"),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Ruido a la salida del LDO
+# ---------------------------------------------------------------------------
+
+def _transferencias_ruido(A, fa, g, rop, RL, C, E, R1, R2, f2, s) -> dict:
+    """Transferencias exactas de cada fuente de ruido a `v_o` (dos nudos, `o` y `fb`).
+
+    Con `H = A/((1 + s/ωa)(1 + s/ω2))`, `Y = 1/RL + 1/ro + 1/(ESR + 1/sC) + 1/(R1+R2)`
+    y `D = Y + gmp·H·β`:  `v_n` (en serie con la entrada del amplificador de error)
+    → `−gmp·H/D`; corriente inyectada en `o` → `1/D`; corriente inyectada en `fb` →
+    `(1/R1 − gmp·H)/((1/R1 + 1/R2)·D)`. `|v_o/v_n| → 1/β` dentro del ancho de banda.
+    """
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
+    dos_pi = 2 * decimal_pi()
+    uno = DC(_UNO, _CERO)
+    h = DC(A, _CERO) / (uno + s / DC(dos_pi * fa, _CERO)) / (uno + s / DC(dos_pi * f2, _CERO))
+    rama = DC(E, _CERO) + uno / (s * DC(C, _CERO))
+    y = DC(_UNO / RL + _UNO / rop + _UNO / (R1 + R2), _CERO) + uno / rama
+    g1, g2 = _UNO / R1, _UNO / R2
+    beta = R2 / (R1 + R2)
+    gh = DC(g, _CERO) * h
+    dd = y + gh * DC(beta, _CERO)
+    t_io = uno / dd
+    t_if = (DC(g1, _CERO) - gh) / (DC(g1 + g2, _CERO) * dd)
+    return {"vn": DC(_CERO, _CERO) - gh / dd, "io": t_io, "if": t_if,
+            "esr_norton": uno / rama}
+
+
+def circuito_ruido_ldo(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2):
+    """El circuito de `circuito_ldo` con dos seguidores ideales `O` entre `fb` y el
+    amplificador de error (sus `en` son el ruido de la referencia y el del amplificador
+    de error, en serie con su entrada). Devuelve `(circuito, refs)`."""
+    from academic_core.domain.circuits.circuit import Circuit
+    from . import _mnaut as m
+    A, fa, g, rop, RL, C, E, R1, R2, f2 = _datos(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2)
+    dos_pi = 2 * decimal_pi()
+    c = Circuit("ldo-ruido")
+    refs = {}
+    refs["vin"] = m.add(c, "V", "vin", 0, {"+": "vin", "-": "0"})
+    refs["gm"] = m.add(c, "G", "gm", g, {"+": "o", "-": "vin"}, cp="vin", cn="g")
+    refs["ro"] = m.add(c, "R", "ro", rop, {"1": "vin", "2": "o"})
+    refs["rl"] = m.add(c, "R", "rl", RL, {"1": "o", "2": "0"})
+    if E > 0:
+        refs["esr"] = m.add(c, "R", "esr", E, {"1": "o", "2": "k"})
+        m.add(c, "C", "co", C, {"1": "k", "2": "0"})
+    else:
+        m.add(c, "C", "co", C, {"1": "o", "2": "0"})
+    refs["r1"] = m.add(c, "R", "r1", R1, {"1": "o", "2": "fb"})
+    refs["r2"] = m.add(c, "R", "r2", R2, {"1": "fb", "2": "0"})
+    refs["ref"] = m.add(c, "O", "ref", None, {"+": "fb", "-": "f1", "o": "f1"})
+    refs["eain"] = m.add(c, "O", "eain", None, {"+": "f1", "-": "f2", "o": "f2"})
+    m.add(c, "E", "ea", A, {"+": "x", "-": "0"}, cp="f2", cn="0")
+    refs["ra"] = m.add(c, "R", "ra", Decimal(1000), {"1": "x", "2": "y"})
+    m.add(c, "C", "ca", _UNO / (dos_pi * fa * 1000), {"1": "y", "2": "0"})
+    m.add(c, "E", "bu", _UNO, {"+": "z", "-": "0"}, cp="y", cn="0")
+    refs["rg"] = m.add(c, "R", "rg", Decimal(1000), {"1": "z", "2": "g"})
+    m.add(c, "C", "cg", _UNO / (dos_pi * f2 * 1000), {"1": "g", "2": "0"})
+    return c, refs
+
+
+def ruido_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl="100",
+              cout="1e-6", esr="1", r1="10000", r2="10000", fp2="1e6", *,
+              e_ref="50e-9", fc_ref="0", e_ea="20e-9", gamma="0.6667", temperatura="300",
+              f_lo="10", f_hi="100e3", frecuencias=("10", "100", "1e3", "1e4", "1e5"),
+              por_decada: int = 8) -> dict:
+    """Ruido a la salida del LDO: densidad en `frecuencias` y tensión eficaz en `[f_lo, f_hi]`.
+
+    Fuentes (no correlacionadas): referencia `e_ref` (V/√Hz, esquina 1/f `fc_ref`) y
+    amplificador de error `e_ea` (V/√Hz, blanco), ambas en serie con la entrada del
+    amplificador de error; térmico `4kT/R` de R1, R2, RL y la ESR; térmico del canal del
+    paso `4kT·γ·gmp`. `ro_paso`, la resistencia y los polos internos del amplificador de error
+    son del modelo de pequeña señal y no aportan ruido. Camino 1: transferencias cerradas de
+    dos nudos e integral de Gauss-Legendre en `ln f`. Camino 2: `ruido_circuito.analiza_ruido`
+    (MNA en `s` del motor) sobre `circuito_ruido_ldo`.
+    """
+    from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
+    from .ruido_circuito import BOLTZMANN, _integra_ln, analiza_ruido
+    from academic_core.domain.circuits.math.trig import decimal_sqrt
+    with con_precision():
+        d = _datos(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2)
+        A, fa, g, rop, RL, C, E, R1, R2, f2 = d
+        er, fcr, ea, gam, T = (Decimal(str(x)) for x in (e_ref, fc_ref, e_ea, gamma, temperatura))
+        fl, fh = Decimal(str(f_lo)), Decimal(str(f_hi))
+        if min(er, fcr, ea, gam) < 0 or T <= 0 or not (0 < fl < fh):
+            raise EntradaInvalida("e_ref, fc_ref, e_ea y γ ≥ 0; T > 0; 0 < f_lo < f_hi")
+        if por_decada < 2:
+            raise EntradaInvalida("al menos dos paneles por década")
+        estable, re_max = _estable(d)
+        if not estable:
+            raise EntradaInvalida(f"el LDO es inestable en lazo cerrado (Re máx = {re_max} rad/s): "
+                                  "el ruido en régimen no existe")
+        kt4 = 4 * BOLTZMANN * T
+        dos_pi = 2 * decimal_pi()
+        nombres = ["referencia", "amplificador de error", "R1", "R2", "RL", "ESR", "canal del paso"]
+
+        def psd(f):
+            t = _transferencias_ruido(*d, DC(_CERO, dos_pi * f))
+            m2 = lambda z: z.re * z.re + z.im * z.im
+            tvn, tio, tif = m2(t["vn"]), m2(t["io"]), m2(t["if"])
+            r1t = t["if"] - t["io"]                 # 4kT/R1 de o a fb
+            return [er * er * (_UNO + (fcr / f if fcr > 0 else _CERO)) * tvn, ea * ea * tvn,
+                    kt4 / R1 * m2(r1t), kt4 / R2 * tif, kt4 / RL * tio,
+                    kt4 * E * m2(t["esr_norton"]) * tio if E > 0 else _CERO,
+                    kt4 * gam * g * tio]
+
+        def columnas(fs):
+            filas = [psd(f) for f in fs]
+            return [[fila[j] for fila in filas] for j in range(len(nombres))]
+        decadas = (fh / fl).log10()
+        paneles = max(2, int((decadas * por_decada).to_integral_value(rounding="ROUND_CEILING")))
+        integrales, _ = _integra_ln(columnas, fl, fh, paneles)
+        total2 = sum(integrales, _CERO)
+        total = decimal_sqrt(total2)
+        dens = tuple((Decimal(str(f)), decimal_sqrt(sum(psd(Decimal(str(f))), _CERO))) for f in frecuencias)
+        g_ruido = _UNO / ((R2 / (R1 + R2)))
+        # camino 2: el análisis de ruido del motor sobre el circuito
+        circ, refs = circuito_ruido_ldo(*d)
+        opamps = {}
+        if er > 0:
+            opamps[refs["ref"]] = {"en": er, "fc": fcr}
+        if ea > 0:
+            opamps[refs["eain"]] = {"en": ea}
+        sin = (refs["ro"], refs["ra"], refs["rg"])
+        trans = {refs["gm"]: {"tipo": "mos", "gm": g, "gamma": gam}} if gam > 0 else {}
+        try:
+            an = analiza_ruido(circ, "o", fl, fh, temperatura=T, opamps=opamps, por_decada=por_decada,
+                               transistores=trans, sin_termico=sin)
+            ok_mna = an.certificado and abs(an.total_rms - total) <= Decimal("1e-9") * total
+            det_mna = (f"analiza_ruido: {an.total_rms} V rms (fórmula {total} V rms; "
+                       f"cuadratura {an.error_cuadratura})")
+        except Exception as exc:  # noqa: BLE001 — el motor explica su error
+            ok_mna, det_mna = False, f"analiza_ruido no resolvió el circuito: {exc}"
+    contrib = tuple(sorted(((n, v2, v2 / total2 * 100) for n, v2 in zip(nombres, integrales)),
+                           key=lambda x: -x[1]))
+    return {
+        "total_rms": total,
+        "densidad": dens,
+        "contribuciones": contrib,
+        "ganancia_ruido_dc": g_ruido,
+        "verificacion": (
+            ("el lazo cerrado es estable (el ruido en régimen tiene sentido)", estable,
+             f"Re máx de los polos = {re_max} rad/s"),
+            ("el ruido de la fórmula de dos nudos es el del análisis de ruido del MNA", ok_mna, det_mna),
+        ),
+        "convencion": ("pequeña señal; fuentes no correlacionadas sumadas en potencia; referencia y "
+                       "amplificador de error en serie con la entrada del amplificador (|v_o/v_n| → "
+                       "1 + R1/R2 dentro del ancho de banda); térmico de R1, R2, RL y ESR; canal del "
+                       "paso 4kT·γ·gm; sin flicker del paso ni ruido de la fuente de entrada; sin "
+                       "condensador de reducción de ruido"),
     }

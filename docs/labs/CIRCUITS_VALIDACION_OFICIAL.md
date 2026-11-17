@@ -231,3 +231,47 @@ Releídos como imagen (soluciones manuscritas escaneadas, sin capa de texto) `mi
 Qué NO prueba: que V1 < 0 (A2, A4) o D > 0,5 (A4) sean inadmisibles; el motor solo dice que no converge, y eso no es la respuesta oficial. Los valores L, C, R, f y V1 los elegí yo (los enunciados no los dan); las tolerancias (1 % y 3 %) cubren Ron/caída del diodo, rizado y paso del trapecio, y están declaradas en cada fichero. La topología del A2 se reconstruyó de la figura (diodo con ánodo en Y: se comprobó ampliando) y la del A4 también; si la lectura de la figura fuese errónea, el acuerdo con la fórmula oficial sería casual (poco probable con 7 casos, pero no demostrado).
 
 Comandos y resultado local: `PYTHONPATH=src:. python -m pytest -o addopts="" tests/test_circuits_mit_ocw_6622_evaluaciones_motor.py tests/test_circuits_mit_ocw_6622_assess02_zeta_motor.py tests/test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py` → 21 passed, 3 xfailed; `tests/test_circuits_ocw_manifiesto.py` y `tests/test_circuits_matriz_trazable.py` → 15 passed. Auditoría estática: 5714 pruebas, 5590 con motor, 124 sin motor (las 2 nuevas son los tests de catálogo).
+
+## CI-PW-21: ecuación de Nernst contra OpenStax Chemistry 2e §17.4 (2026-11-16)
+
+Fichero: `tests/test_circuits_ci_pw21_nernst_openstax_motor.py` (catálogo por cifra dentro del test, contado por `test_catalogo_cuenta_honestamente`). Fuente: OpenStax, *Chemistry 2e*, §17.4, Ejemplos 17.6–17.8 y sus «Check Your Learning» (copia de LibreTexts 17.05) y el Apéndice L del mismo libro para los potenciales estándar; leídos en HTML el 16-11-2026. El motor (`calc_nernst`) recibe los potenciales del apéndice o del enunciado, `n` y las concentraciones del enunciado, **no** E°celda ni Q de la solución. Tolerancia fijada antes de comparar: el resultado del motor redondeado (ROUND_HALF_UP) a las cifras impresas debe ser igual a la cifra impresa.
+
+Reproducir: `PYTHONPATH=src python -m pytest -p no:pytest-qt tests/test_circuits_ci_pw21_nernst_openstax_motor.py -q`
+
+| Cifras en alcance | Motor resuelve y coincide | Discrepancia (`xfail` estricto) | No soportado |
+|---|---|---|---|
+| 13 | 6 (Ej. 17.6 ΔG°; CYL 17.6 E°; Ej. 17.7 Q; CYL 17.7 Q y E; Ej. 17.8 E) | 5 | 2 (CYL 17.8: equilibrio de la pila de concentración, que necesita un balance de materia) |
+
+Las cinco discrepancias vienen del libro, no del motor, y el motor **no** se ha tocado para que coincidan: (1) Ej. 17.6 imprime E°celda = 1,2247 V, pero sus datos dan 0,7996 − (−0,447) = 1,2466 V, y sus propios ΔG° y K usan 1,247 V. Por eso ΔG° coincide y K no: 1,4e42 frente a 1,3e42, porque el libro usa 0,0592 V. (2) CYL 17.6: el libro redondea E° = 0,2905 a 0,291 antes de calcular ΔG° (−56,1 frente a −56,2) y K (6,6e9 frente a 6,8e9). (3) Ej. 17.7: redondea E° = −0,167 a −0,17, lo que da −0,13 frente a −0,14.
+
+**Sin caso oficial**: el modelo de Thévenin R0 + R1‖C1 (`calc_bateria_thevenin`). En esta entrega no se encontró un problema resuelto publicado. Está contrastado solo con oráculos independientes (cerrada en mpmath, `solve_ivp` y el motor transitorio MNA), lo que no satisface la regla 11.
+
+## CI-AN-45: notch Fliege contra TI SLYT235 (2026-11-16)
+
+Fichero: `tests/test_circuits_ci_an45_fliege_slyt235_motor.py`. Fuente: B. Carter, «High-speed notch filters», *Analog Applications Journal* 1T 2006 (TI SLYT235): tabla 1 y los dos cálculos de f₀ del texto. Las ecuaciones de diseño están en TI SLOA096 §5.1, y el esquema se leyó de la figura 21 de SLOA096 en imagen. Coincide con la H(s) deducida aparte en sympy. El motor recibe la frecuencia objetivo, Q y el C₀ de la tabla (`calc_diseno_fliege`, serie E96), o R₀ y C₀ (`calc_fliege`). Tolerancia: igualdad exacta de los valores E96, y f₀ redondeada a las cifras impresas.
+
+Reproducir: `PYTHONPATH=src python -m pytest -p no:pytest-qt tests/test_circuits_ci_an45_fliege_slyt235_motor.py -q`
+
+| Cifras en alcance | Motor resuelve y coincide | Discrepancia | No soportado | Excluido |
+|---|---|---|---|---|
+| 20 (9 × R₀ y R_Q de la tabla 1, 2 × f₀ del texto) | 20 | 0 | 0 | 1 (el R_Q de 3 MΩ del laboratorio, que es un cambio de laboratorio y no un valor de diseño; las curvas medidas dependen del THS4032 real) |
+
+Límite: es una sola fuente y un ejemplo de diseño sencillo (dos fórmulas cerradas). La coincidencia valida estas cifras, no el comportamiento del Fliege con op-amps reales.
+
+## CI-AN-36/37: amplitud de osciladores (diodos, saturación, op-amp real, cuadratura) — sin caso oficial (2026-11-16)
+
+Búsqueda (web, 2026-11-16) de problemas resueltos con solución oficial para la **amplitud** de
+osciladores de Wien, desfase RC y cuadratura, con diodos, saturación, GBW o slew rate. Ninguno
+se puede pasar por el motor; se cuentan aparte y **no** se reformulan para que pasen:
+
+| Candidato | Lo que publica | Clasificación | Motivo |
+|---|---|---|---|
+| Roberge, *Operational Amplifiers: Theory and Practice*, §12.1, Fig. 12.3 (MIT OCW RES.6-010; LibreTexts) | Wien con limitador, Δ = 0,01, ω = 10⁴ rad/s, «approximately 20 V peak-to-peak» | no soportado | los valores del limitador solo están en la figura y la cifra es aproximada, sin cálculo; el limitador es de diodos con red resistiva (modelo lineal a tramos), que el motor no modela |
+| Georgia Tech ECE 4435 (Leach), Design Project I «A Wien-Bridge Oscillator» | estimación «≈ 1.4 V peak» con umbral de diodo 0,5 V | excluido | es un enunciado de diseño con una estimación de umbral, no una solución resuelta; el servidor devolvió 503 al consultarlo |
+| Junior Lab «Wien Bridge Oscillator» (epic.aps.org) | PDF | excluido | el texto no se pudo extraer (flujo comprimido); no se ha leído, así que no se cuenta como caso |
+| Hilos de foros (electro-tech-online, physicsforums) sobre GBW/slew en el desfase RC | estimaciones y medidas | excluido | no son soluciones oficiales |
+
+Cuenta: **en alcance 0 · coinciden 0 · discrepan 0 · no soportados 1 · excluidos 3.** La validación
+de estas funciones descansa en oráculos independientes (mpmath, Bessel, DF clásica de la
+saturación, simulación scipy con otras variables de estado), no en la regla 11, que sigue
+**pendiente** para estas magnitudes.

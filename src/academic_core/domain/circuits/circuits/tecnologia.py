@@ -140,6 +140,207 @@ def calc_bateria(puntos: list | None = None, k: str | None = None, c_h: str | No
 
 
 # ---------------------------------------------------------------------------
+# PW-21 (cont.): ecuación de Nernst y modelo de Thévenin R0 + R1‖C1
+# ---------------------------------------------------------------------------
+
+N_A = Decimal("6.02214076e23")            # Avogadro (exacta SI)
+R_GAS = N_A * K_B                         # 8.314462618… J/(mol·K), exacta por definición
+F_FARADAY = N_A * Q_C                     # 96485.33212… C/mol, exacta por definición
+
+registra(Calculadora(
+    "CI-CALC-nernst", "potencia", "Ecuación de Nernst: potencial de una celda fuera del estado estándar",
+    (("E0", "V"), ("n", "1"), ("T", "K"), ("Q", "1"), ("productos", "lista (a, ν)"), ("reactivos", "lista (a, ν)")),
+    ("E", "E0_celda", "Q", "pendiente_decada", "dG", "dG0", "K"),
+    "E°celda = E°cátodo − E°ánodo; E = E° − (R·T/(n·F))·ln Q, Q = Π a_prod^ν / Π a_reac^ν; "
+    "por década de Q: −R·T·ln10/(n·F); ΔG° = −n·F·E°, K = exp(n·F·E°/(R·T))",
+    "actividades dadas (sin coeficientes de actividad calculados); equilibrio en el electrodo; E° a la T dada",
+    "energía libre: ΔG = −n·F·E° + R·T·ln Q y E = −ΔG/(n·F)", "PW"))
+
+
+def calc_nernst(e0: str | None = None, n: str = "1", t: str = "298.15 K", q: str | None = None,
+                productos: list | None = None, reactivos: list | None = None,
+                e0_catodo: str | None = None, e0_anodo: str | None = None):
+    """Potencial de Nernst ``E = E° − (RT/nF)·ln Q`` con ``Q`` dado o desde actividades y coeficientes.
+
+    ``E°`` se da directamente o como ``E°cátodo − E°ánodo`` (potenciales estándar de reducción de las
+    dos semirreacciones). Devuelve también ``ΔG°``, ``ΔG`` y la constante de equilibrio ``K``.
+    """
+    calc = CALC["CI-CALC-nernst"]
+    if (e0 is None) == (e0_catodo is None or e0_anodo is None):
+        raise EntradaInvalida("da E0 o bien E0_catodo y E0_anodo (una de las dos formas)")
+    if e0 is not None and (e0_catodo is not None or e0_anodo is not None):
+        raise EntradaInvalida("da E0 o bien E0_catodo y E0_anodo, no ambas")
+    N, T = _num(n, "n"), _q(t, "K", "T")
+    if e0 is not None:
+        E0 = _q(e0, "V", "E0")
+    else:
+        E0 = _q(e0_catodo, "V", "E0_catodo") - _q(e0_anodo, "V", "E0_anodo")
+    if N <= 0 or N != N.to_integral_value():
+        raise EntradaInvalida("n (electrones intercambiados) debe ser un entero > 0")
+    if T <= 0:
+        raise EntradaInvalida("T debe ser > 0 K")
+    if q is not None and (productos is not None or reactivos is not None):
+        raise EntradaInvalida("da Q o bien las listas de productos/reactivos (a, ν), no ambas")
+    tr = Traza()
+    with con_precision():
+        if q is not None:
+            Q = _num(q, "Q")
+        elif productos is None and reactivos is None:
+            Q = Decimal(1)                          # estado estándar: E = E°
+        else:
+            Q = Decimal(1)
+            for lista, signo in ((productos or [], 1), (reactivos or [], -1)):
+                for par in lista:
+                    if len(par) != 2:
+                        raise EntradaInvalida("cada especie es (actividad, coeficiente ν)")
+                    a, nu = _num(str(par[0]), "a"), _num(str(par[1]), "ν")
+                    if a <= 0 or nu <= 0:
+                        raise EntradaInvalida("actividades y coeficientes deben ser > 0")
+                    Q = Q * a ** nu if signo > 0 else Q / a ** nu
+        if Q <= 0:
+            raise EntradaInvalida("el cociente de reacción Q debe ser > 0")
+        kt = R_GAS * T / (N * F_FARADAY)
+        E = E0 - kt * Q.ln()
+        pend = kt * Decimal(10).ln()
+        tr.anade("nernst", "E = E° − (RT/nF)·ln Q", despues=f"Q = {Q}, RT/nF = {kt} V, E = {E} V",
+                 motivo="las actividades distintas de 1 desplazan el potencial del valor estándar")
+        # segundo camino: energía libre de Gibbs
+        dG0 = -N * F_FARADAY * E0
+        dG = dG0 + R_GAS * T * Q.ln()
+        E_g = -dG / (N * F_FARADAY)
+        ok = _cerca(E_g, E, Decimal("1e-40"))
+        K = (E0 / kt).exp()                         # ΔG° = −RT·ln K
+        ok = ok and _cerca(-R_GAS * T * K.ln(), dG0, Decimal("1e-40"))
+        out = {"E": E, "E0_celda": E0, "Q": Q, "RT_nF": kt, "pendiente_decada": pend, "dG": dG, "dG0": dG0,
+               "K": K}
+    det = f"ΔG = ΔG° + RT·ln Q ⇒ E = −ΔG/(nF) = {E_g} V" + ("" if ok else " DIFIERE")
+    return _res(calc, "E = E° − (RT/nF)·ln Q", out, "Nernst", tr, ok, det, "V",
+                hipotesis=("actividades dadas", "E° a la temperatura dada"))
+
+
+registra(Calculadora(
+    "CI-CALC-bateria-thevenin", "potencia", "Batería: modelo de Thévenin R0 + R1‖C1 con V_oc(SOC)",
+    (("Q", "Ah"), ("R0", "ohm"), ("R1", "ohm"), ("C1", "F"), ("perfil", "lista (I, Δt en s)"), ("SOC0", "1"),
+     ("Voc_lleno", "V"), ("Voc_vacio", "V"), ("E0", "V"), ("n", "1"), ("T", "K"), ("celdas", "1"), ("V_RC0", "V")),
+    ("SOC_final", "V_RC_final", "Vterminal_final", "Vterminal_min", "tramos"),
+    "dSOC/dt = −I/(3600·Q); dV_RC/dt = I/C1 − V_RC/(R1·C1); V = V_oc(SOC) − I·R0 − V_RC. Con I constante en "
+    "cada tramo: SOC lineal y V_RC = I·R1 + (V_RC,k − I·R1)·e^{−Δt/τ}, τ = R1·C1. V_oc lineal en el SOC o de "
+    "Nernst: V_oc = celdas·[E° + (RT/nF)·ln(SOC/(1−SOC))]",
+    "I > 0 descarga; corriente constante a tramos; R0, R1, C1 y Q constantes (sin T, SOC ni envejecimiento); "
+    "sin histéresis ni autodescarga; la V_oc de Nernst solo existe con 0 < SOC < 1",
+    "integración RK4 del sistema [SOC, V_RC] en Decimal con paso h ≤ τ/20 (al menos 400 por tramo; sin concluir si Δt > 10⁴·τ)", "PW"))
+
+
+def _voc_bateria(soc: Decimal, modelo: tuple) -> Decimal:
+    if modelo[0] == "lineal":
+        _, v1, v0 = modelo
+        return v0 + (v1 - v0) * soc
+    _, e0, kt, celdas = modelo
+    return celdas * (e0 + kt * (soc / (1 - soc)).ln())
+
+
+def calc_bateria_thevenin(q: str, r0: str, r1: str, c1: str, perfil: list, soc0: str = "1",
+                          voc_lleno: str | None = None, voc_vacio: str | None = None,
+                          e0: str | None = None, n: str = "1", t: str = "298.15 K", celdas: str = "1",
+                          v_rc0: str = "0 V"):
+    """Tensión en bornes con el modelo de Thévenin de primer orden y un perfil de corriente a tramos."""
+    calc = CALC["CI-CALC-bateria-thevenin"]
+    Q, R0, R1, C1 = _num(q, "Q"), _q(r0, "ohm", "R0"), _q(r1, "ohm", "R1"), _q(c1, "F", "C1")
+    S0, VRC0 = _num(soc0, "SOC0"), _q(v_rc0, "V", "V_RC0")
+    if Q <= 0 or R0 < 0 or R1 <= 0 or C1 <= 0:
+        raise EntradaInvalida("Q, R1 y C1 deben ser > 0 y R0 ≥ 0")
+    if not (0 <= S0 <= 1):
+        raise EntradaInvalida("0 ≤ SOC0 ≤ 1")
+    lineal = voc_lleno is not None and voc_vacio is not None
+    if lineal == (e0 is not None):
+        raise EntradaInvalida("da V_oc lineal (Voc_lleno y Voc_vacio) o de Nernst (E0, n, T), una de las dos")
+    if not perfil:
+        raise EntradaInvalida("el perfil necesita al menos un tramo (I, Δt)")
+    pasos = []
+    for pr in perfil:
+        if len(pr) != 2:
+            raise EntradaInvalida("cada tramo es (I en A, Δt en s)")
+        pasos.append((_q(str(pr[0]), "A", "I"), _q(str(pr[1]), "s", "Δt")))
+    if any(dt <= 0 for _, dt in pasos):
+        raise EntradaInvalida("Δt > 0 en cada tramo")
+    tr = Traza()
+    ok, partes = True, []
+    with con_precision():
+        if lineal:
+            V1, V0 = _q(voc_lleno, "V", "Voc_lleno"), _q(voc_vacio, "V", "Voc_vacio")
+            if V1 <= V0:
+                raise EntradaInvalida("Voc_lleno debe ser mayor que Voc_vacio")
+            modelo = ("lineal", V1, V0)
+        else:
+            E0, N, T, NC = _q(e0, "V", "E0"), _num(n, "n"), _q(t, "K", "T"), _num(celdas, "celdas")
+            if N <= 0 or T <= 0 or NC <= 0 or NC != NC.to_integral_value():
+                raise EntradaInvalida("n > 0, T > 0 y celdas entero > 0")
+            modelo = ("nernst", E0, R_GAS * T / (N * F_FARADAY), NC)
+        tau = R1 * C1
+        qc = 3600 * Q                              # capacidad en culombios
+        soc, vrc = S0, VRC0
+        tramos = []
+        vmin = None
+        for k_, (I_, dt) in enumerate(pasos):
+            soc_f = soc - I_ * dt / qc
+            if modelo[0] == "nernst" and not (0 < soc < 1 and 0 < soc_f < 1):
+                raise EntradaInvalida(f"tramo {k_ + 1}: la V_oc de Nernst exige 0 < SOC < 1 "
+                                      f"(SOC {soc} → {soc_f}); fuera de ese intervalo diverge")
+            if not (0 <= soc_f <= 1):
+                ok = False
+                partes.append(f"FUERA DE RANGO: el tramo {k_ + 1} lleva el SOC a {soc_f}")
+            v_ini = _voc_bateria(soc, modelo) - I_ * R0 - vrc       # justo tras el escalón de corriente
+            vrc_f = I_ * R1 + (vrc - I_ * R1) * (-dt / tau).exp()
+            v_fin = _voc_bateria(soc_f, modelo) - I_ * R0 - vrc_f
+            # mínimo dentro del tramo: V(t) es monótona salvo que V_oc y V_RC tiren en sentidos opuestos;
+            # se toma el mínimo de los extremos y de una malla de 64 puntos (declarado como muestreo)
+            muestras = [v_ini, v_fin]
+            for j in range(1, 64):
+                tt = dt * j / 64
+                s_ = soc - I_ * tt / qc
+                vr = I_ * R1 + (vrc - I_ * R1) * (-tt / tau).exp()
+                muestras.append(_voc_bateria(s_, modelo) - I_ * R0 - vr)
+            vmin = min([vmin] + muestras if vmin is not None else muestras)
+            tramos.append({"I": I_, "dt": dt, "SOC": soc_f, "V_RC": vrc_f, "V_inicio": v_ini, "V_fin": v_fin})
+            soc, vrc = soc_f, vrc_f
+        out = {"SOC_final": soc, "V_RC_final": vrc, "Vterminal_final": tramos[-1]["V_fin"],
+               "Vterminal_min": vmin, "tau": tau, "tramos": tramos}
+        tr.anade("thevenin", "V = V_oc(SOC) − I·R0 − V_RC",
+                 despues=f"τ = {tau} s; SOC final = {soc}; V final = {tramos[-1]['V_fin']} V",
+                 motivo="R0 da la caída instantánea; R1‖C1 la relajación lenta de la polarización")
+        # segundo camino: RK4 del sistema acoplado
+        # paso h ≤ τ/20 (error global de RK4 ≲ (h/τ)⁴/120·e⁻¹ ≈ 2e-8 relativo a la escala) y al menos 400;
+        # un tramo que pida más de 200 000 pasos (Δt > 10⁴ τ) deja el segundo camino sin concluir
+        x_soc, x_vrc = S0, VRC0
+        concluyente = True
+        for I_, dt in pasos:
+            m = max(400, int((20 * dt / tau).to_integral_value(rounding="ROUND_CEILING")))
+            if m > 200_000:
+                concluyente = False
+                break
+            h_ = dt / m
+            fs = -I_ / qc
+            f_ = lambda vr: I_ / C1 - vr / tau
+            for _ in range(m):
+                k1 = f_(x_vrc); k2 = f_(x_vrc + h_ / 2 * k1); k3 = f_(x_vrc + h_ / 2 * k2); k4 = f_(x_vrc + h_ * k3)
+                x_vrc += h_ / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+                x_soc += h_ * fs
+        if not concluyente:
+            ok = False
+            partes.append("SIN VERIFICAR: un tramo dura más de 10⁴·τ y el RK4 de paso τ/20 no se ejecuta "
+                          "(trocea el perfil o comprueba a mano que V_RC = I·R1 en ese tramo)")
+        else:
+            escala = max(abs(VRC0), max(abs(I_ * R1) for I_, _ in pasos), Decimal(1))
+            bien = _cerca(x_vrc / escala, vrc / escala, Decimal("1e-7")) and _cerca(x_soc, soc, Decimal("1e-30"))
+            ok = ok and bien
+            partes.append(f"RK4 (h ≤ τ/20, ≥ 400 pasos por tramo): SOC = {x_soc}, V_RC = {x_vrc}"
+                          + ("" if bien else " DIFIERE"))
+    det = "; ".join(partes)
+    return _res(calc, "V = V_oc(SOC) − I·R0 − V_RC", out, "batería (Thévenin)", tr, ok, det, "V",
+                hipotesis=("parámetros constantes", "corriente constante a tramos", "sin histéresis"))
+
+
+# ---------------------------------------------------------------------------
 # PW-22: dB en EMC y blindaje
 # ---------------------------------------------------------------------------
 
@@ -714,5 +915,5 @@ def calc_filtro_modo_comun(l: str, k: str, cy: str, rs: str = "50 ohm", rl: str 
                 hipotesis=("excitación simétrica", "choke lineal sin capacidad entre devanados", "k constante"))
 
 
-__all__ = ["calc_bateria", "calc_emc_db", "calc_acoplamiento", "calc_filtro_emi", "calc_filtro_modo_comun",
+__all__ = ["calc_bateria", "calc_bateria_thevenin", "calc_nernst", "calc_emc_db", "calc_acoplamiento", "calc_filtro_emi", "calc_filtro_modo_comun",
            "calc_fiabilidad"]
