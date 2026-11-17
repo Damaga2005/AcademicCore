@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-17 (21) - Remate corto: Quickstart, gates históricos y segunda medición
+
+- README Quickstart: comando para `ACORE_STARTUP_PROFILE=1` (sólo mide, sin cambio de comportamiento).
+- GATE-F9/F10/F11: los resultados 98/117/96 passed se marcan como baseline histórico 2026-09-26, no recuento vigente. No se tocó GATE-F9-D: el presunto "27 passed" que señaló el triaje no aparece al verificar el fichero; no se inventa una corrección.
+- Segunda medición de arranque con flag activo: `ventana_visible` 31,16 s frente a 41,98 s de la primera; sonda de Stirling ~2,2 s y coste de importes previos a `main()` ~5,6 s repetibles; tema 7–13 s variable. Registro en `docs/testing/TEST-SUITE.md`. Sin optimización.
+- No quedan procesos de la app al terminar. Identidad de Git: no se configura ninguna inventada; pendiente de que el usuario proporcione nombre y email reales (se intentó con un placeholder y se revirtió).
+
 ## 2026-11-17 (20) - Auditoría documental: 403 ficheros inventariados, datos desactualizados corregidos
 
 - Inventario: 403 ficheros `.md` en `docs/` (281 gates, 24 labs, 24 ADR, 23 migration, 15 architecture, 13 phase-reports, resto). Escaneo SHA-256: **0 ficheros duplicados, 0 vacíos, 0 artifacts `.bak/.tmp`**. Triaje por grep sobre los 403 y lectura en profundidad de los candidatos de alta confianza; **no** lectura línea a línea de los 403.

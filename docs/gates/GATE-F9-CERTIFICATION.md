@@ -19,7 +19,7 @@ python -m pytest tests/test_d7_ingestion.py tests/test_d6_question_bank.py `
   tests/test_f9b_domain_assessment.py tests/test_f9c_assessment_orchestration.py -q
 ```
 
-- Resultado: **98 passed**, 0 failed.
+- Resultado: **98 passed**, 0 failed (baseline histórico 2026-09-26 de la ejecución documentada; no es un recuento vigente — ver `docs/testing/TEST-SUITE.md`).
 - D5, D6 y D7 verdes antes de empezar (requisito §2 del prompt F9).
 
 ## 2. Inspección obligatoria (§1 del prompt F9)

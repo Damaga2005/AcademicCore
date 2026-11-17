@@ -19,7 +19,7 @@ python -m pytest tests/test_f9_correction.py tests/test_f9b_domain_assessment.py
   tests/test_d4_pipeline.py tests/test_architecture.py tests/test_migration.py -q
 ```
 
-- Resultado: **117 passed**, 0 failed.
+- Resultado: **117 passed**, 0 failed (baseline histórico 2026-09-26 de la ejecución documentada; no es un recuento vigente — ver `docs/testing/TEST-SUITE.md`).
 - D5, D6, D7 y F9 verdes antes de empezar (requisito §2 del prompt F10).
 
 ## 2. Inspección obligatoria (§1 del prompt F10)

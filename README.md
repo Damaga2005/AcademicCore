@@ -574,6 +574,10 @@ install, open from the Start Menu. Data lives in `%LOCALAPPDATA%/AcademicCore`
 python -m academic_core
 # or, after `pip install .`:
 academic-core
+
+# Optional: print a wall-clock startup breakdown to stderr (no behaviour change)
+$env:ACORE_STARTUP_PROFILE='1'   # PowerShell; on POSIX: export ACORE_STARTUP_PROFILE=1
+python -m academic_core
 ```
 
 Product experience: see [Desktop Application (UX 2026)](#desktop-application-ux-2026).

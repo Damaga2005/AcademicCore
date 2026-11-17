@@ -34,13 +34,22 @@ desactivado `mark()` no hace nada y no se imprime nada. Es medición, no
 optimización ni gate; los tiempos son sensibles al equipo y no se usan para
 verdear ningún test.
 
-Medición observada el 2026-11-17 en este equipo (una sola ejecución, con
-otras apps abiertas): `ventana_visible` a 41,98 s. Mayores deltas:
-`window:tema` 13,37 s, `bd:esquema_listo` 7,63 s (una de ~30 reconexiones a
-la BD), 5,57 s entre el inicio del perfil y la entrada a `main()` (importes),
-`splash` 4,25 s y `config:stirling` 2,26 s. Es una medición puntual: no
-establece un presupuesto, no atribuye causalidad y la instrumentación no se
-ha usado para optimizar en esta fase.
+Mediciones observadas el 2026-11-17 en este equipo (dos ejecuciones con
+otras apps abiertas, flag activo):
+
+| Checkpoint | 1.ª ejecución | 2.ª ejecución |
+|:---|---:|---:|
+| entrada a `main()` (importes previos) | 5,57 s | 5,84 s |
+| `splash` (delta) | +4,25 s | +3,26 s |
+| `config:stirling` (delta) | +2,26 s | +2,21 s |
+| `window:tema` (delta) | +13,37 s | +7,30 s |
+| `ventana_visible` | 41,98 s | 31,16 s |
+
+La señal repetible es la sonda de Stirling (~2,2 s) y el coste de importes
+previos a `main()` (~5,6 s). El tema varía mucho entre ejecuciones (7–13 s),
+al igual que las reconexiones a la BD; no se ha aislado la causa. Son
+mediciones puntuales: no establecen un presupuesto, no atribuyen causalidad
+y la instrumentación no se ha usado para optimizar.
 
 `pytest` a secas ejecuta también `external` (falla/skip sin runtimes);
 por eso la forma canónica siempre lleva `-m "not external"`.
