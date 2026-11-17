@@ -30,11 +30,12 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from academic_core.domain.circuits.circuits.ciclo_limite_real import ciclo_limite_wien_real
+from academic_core.domain.circuits.circuits.ciclo_limite_real import ciclo_limite_desfase_real, ciclo_limite_wien_real
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 IS, NVT = 1e-14, 0.025852
 W = ("10000", "16e-9", "10000", "15000", "10000")
+DF = ("10000", "10e-9", "10000", "250000", "100000")
 WS = ("10000", "16e-9", "10000", "25000", "10000")
 idio = lambda v: 2 * IS * math.sinh(max(-700.0, min(700.0, v / NVT)))
 gdio = lambda v: 2 * IS * math.cosh(max(-700.0, min(700.0, v / NVT))) / NVT
@@ -59,14 +60,24 @@ def newton3(F, J, z0):
 def oraculo_wien(args, kw, y0, periodos=40):
     R, C, Rg, Rf1, Rf2 = map(float, args)
     g = lambda k: None if kw.get(k) is None else float(kw[k])
-    wt, vsat, ro, ilim = 2 * math.pi * float(kw["gbw"]), g("vsat"), float(kw.get("ro", 0)), g("ilim")
+    lado = lambda k: (g(k + "_mas") if kw.get(k + "_mas") is not None else g(k),
+                      g(k + "_menos") if kw.get(k + "_menos") is not None else g(k))
+    wt, ro, ilim = 2 * math.pi * float(kw["gbw"]), float(kw.get("ro", 0)), g("ilim")
+    vsp, vsn = lado("vsat")                       # raíles (módulos), posiblemente asimétricos
+    srp, srn = lado("sr")
     ibp, ibm, vos = float(kw.get("ib_mas", 0)), float(kw.get("ib_menos", 0)), float(kw.get("vos", 0))
+    gp, gn = float(kw.get("dib_mas_dvcm", 0)), float(kw.get("dib_menos_dvcm", 0))
     polos = [2 * math.pi * float(p) for p in kw.get("polos", ())]
     integ = kw.get("recuperacion") == "integrador"
-    tope = vsat + float(kw["v_sobre"]) if integ else vsat
+    if integ:
+        osp, osn = lado("v_sobre")
+        topes = (vsp + osp, vsn + osn)
+    else:
+        topes = None if vsp is None else (vsp, vsn)
     n = len(polos)
     prev = [np.zeros(3)]
-    xo = (lambda w: max(-vsat, min(vsat, w))) if integ else (lambda w: w)
+    xo = (lambda w: max(-vsn, min(vsp, w))) if integ else (lambda w: w)
+    rate = lambda r: r if srp is None else max(-srn, min(srp, r))
 
     def nudos(u1, vp, va):
         def iout(vo):
@@ -78,7 +89,7 @@ def oraculo_wien(args, kw, y0, periodos=40):
             ifb = (vo - mm) / Rf1
             e0 = (va - vo) if ro == 0 else iout(vo) - ifb - (vo - u1 - vp) / R
             e1 = ifb - (mm - vm) / Rf2 - idio(mm - vm)
-            e2 = (mm - vm) / Rf2 + idio(mm - vm) - vm / Rg - ibm
+            e2 = (mm - vm) / Rf2 + idio(mm - vm) - vm / Rg - ibm - gn * (vp + vm) / 2
             return [e0, e1, e2]
 
         def J(z):
@@ -89,7 +100,7 @@ def oraculo_wien(args, kw, y0, periodos=40):
             else:
                 gi = 0.0 if (ilim is not None and abs((va - vo) / ro) >= ilim) else 1 / ro
                 j0 = [-gi - 1 / Rf1 - 1 / R, 0.0, 1 / Rf1]
-            return [j0, [1 / Rf1, gd, -1 / Rf1 - gd], [0.0, -gd - 1 / Rg, gd]]
+            return [j0, [1 / Rf1, gd, -1 / Rf1 - gd], [0.0, -gd - 1 / Rg - gn / 2, gd]]
         z = newton3(F, J, prev[0])
         prev[0] = z
         return z
@@ -104,7 +115,8 @@ def oraculo_wien(args, kw, y0, periodos=40):
     def deriv(y, modo):
         vo, vm, _ = nudos(y[0], y[1], va_de(y))
         ir1 = (vo - y[0] - y[1]) / R
-        d = [ir1 / C, (ir1 - y[1] / R - ibp) / C, 0.0 if modo else wt * (y[1] - vm + vos)]
+        ib1 = ibp + gp * (y[1] + vm) / 2
+        d = [ir1 / C, (ir1 - y[1] / R - ib1) / C, 0.0 if modo else rate(wt * (y[1] - vm + vos))]
         ent = xo(y[2])
         for k, w in enumerate(polos):
             d.append(w * (ent - y[3 + k]))
@@ -115,17 +127,19 @@ def oraculo_wien(args, kw, y0, periodos=40):
     tfin = periodos * T
     t, y, modo = 0.0, np.array(y0, float), 0
     ts, vs = [], []
-    dir_codo = 0          # tras cruzar el codo, el siguiente cruce es en sentido contrario
+    dir_codo = {1: 0, -1: 0}   # tras cruzar un codo, el siguiente cruce de ese lado es al revés
     while t < tfin:
         evs = []
-        if modo == 0 and tope is not None:
-            e1 = lambda _t, z: abs(z[2]) - tope
-            e1.terminal, e1.direction = True, 1
-            evs.append(e1)
+        if modo == 0 and topes is not None:
+            for s, tp in ((1, topes[0]), (-1, topes[1])):
+                e1 = lambda _t, z, s=s, tp=tp: s * z[2] - tp
+                e1.terminal, e1.direction = True, 1
+                evs.append(e1)
             if integ:
-                e2 = lambda _t, z: abs(z[2]) - vsat      # codo: reinicia la integración
-                e2.terminal, e2.direction = True, -dir_codo
-                evs.append(e2)
+                for s, vc in ((1, vsp), (-1, vsn)):
+                    e2 = lambda _t, z, s=s, vc=vc: s * z[2] - vc     # codo: reinicia la integración
+                    e2.terminal, e2.direction = True, -dir_codo[s]
+                    evs.append(e2)
         elif modo != 0:
             e3 = lambda _t, z, s=modo: s * libre(z)
             e3.terminal, e3.direction = True, -1
@@ -141,12 +155,15 @@ def oraculo_wien(args, kw, y0, periodos=40):
             vs.extend(nudos(Y[0, j], Y[1, j], va_de(Y[:, j]))[0] for j in range(len(tt)))
         y, t_new = sol.y[:, -1].copy(), sol.t[-1]
         if sol.status == 1:
-            if modo == 0 and integ and abs(abs(y[2]) - vsat) < 1e-9 * vsat:
+            s = 1 if y[2] > 0 else -1
+            vc = vsp if s > 0 else vsn
+            if modo == 0 and integ and abs(s * y[2] - vc) < 1e-9 * vc:
                 dw = deriv(y, 0)[2]
-                dir_codo = 1 if math.copysign(1.0, y[2]) * dw > 0 else -1
-            if modo == 0 and abs(abs(y[2]) - tope) < 1e-9 * tope:
-                modo = 1 if y[2] > 0 else -1
-                y[2] = math.copysign(tope, y[2])
+                dir_codo[s] = 1 if s * dw > 0 else -1
+            tp = None if topes is None else (topes[0] if s > 0 else topes[1])
+            if modo == 0 and tp is not None and abs(s * y[2] - tp) < 1e-9 * tp:
+                modo = s
+                y[2] = s * tp
             elif modo != 0:
                 modo = 0
             if t_new <= t:                               # evento en el arranque del segmento
@@ -175,10 +192,14 @@ W100 = ("1000", "1.6e-9", "10000", "15000", "10000")
 CASOS = [(W100, dict(gbw="5e6", polos=("10e6", "20e6"))),
          (W, dict(gbw="1e6", ib_mas="1e-6", ib_menos="0.5e-6", vos="2e-3")),
          (W, dict(gbw="1e6", ro="100", ilim="0.25e-3")),
-         (WS, dict(gbw="1e6", vsat="3", recuperacion="integrador", v_sobre="0.5"))]
+         (WS, dict(gbw="1e6", vsat="3", recuperacion="integrador", v_sobre="0.5")),
+         (WS, dict(gbw="1e6", vsat_mas="2.6", vsat_menos="3.4", recuperacion="integrador",
+                   v_sobre_mas="0.3", v_sobre_menos="1.2", sr_mas="0.6e6", sr_menos="0.9e6")),
+         (W, dict(gbw="1e6", ib_mas="1e-6", dib_mas_dvcm="2e-6", dib_menos_dvcm="-1e-6"))]
 
 
-@pytest.mark.parametrize("args,kw", CASOS, ids=["polos", "ib_vos", "ilim", "integrador"])
+@pytest.mark.parametrize("args,kw", CASOS, ids=["polos", "ib_vos", "ilim", "integrador", "asimetrico",
+                                                 "ib_vcm"])
 def test_contra_oraculo_nodal(args, kw):
     r = ciclo_limite_wien_real(*args, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
@@ -235,3 +256,80 @@ def test_recuperacion_de_integrador_depende_de_la_sobreexcitacion():
 def test_entradas_invalidas(kw, msg):
     with pytest.raises(EntradaInvalida, match=msg):
         ciclo_limite_wien_real(*WS, **kw)
+
+
+# ----------------------------------------------------------------- raíles y recuperación asimétricos
+
+def test_lados_iguales_son_el_caso_simetrico():
+    """Dar los dos lados con el mismo valor es, bit a bit, el parámetro simétrico."""
+    a = ciclo_limite_wien_real(*WS, gbw="1e6", vsat="3", recuperacion="integrador", v_sobre="0.5", sr="0.7e6")
+    b = ciclo_limite_wien_real(*WS, gbw="1e6", vsat_mas="3", vsat_menos="3", recuperacion="integrador",
+                               v_sobre_mas="0.5", v_sobre_menos="0.5", sr_mas="0.7e6", sr_menos="0.7e6")
+    assert a["A_fund"] == b["A_fund"] and a["T"] == b["T"]
+
+
+ASIM = dict(gbw="1e6", vsat_mas="2.6", vsat_menos="3.4", t_rec_mas="5e-6", t_rec_menos="20e-6",
+            sr_mas="0.6e6", sr_menos="0.9e6", vos="1e-3")
+ESPEJO = dict(gbw="1e6", vsat_mas="3.4", vsat_menos="2.6", t_rec_mas="20e-6", t_rec_menos="5e-6",
+              sr_mas="0.9e6", sr_menos="0.6e6", vos="-1e-3")
+
+
+def test_espejo_de_la_asimetria():
+    """El circuito es impar (diodos iguales): intercambiar los lados de todo (raíles, retardo, slew)
+    y cambiar el signo de Vos da el ciclo reflejado: misma amplitud y periodo, continua opuesta."""
+    a = ciclo_limite_wien_real(*WS, **ASIM)
+    b = ciclo_limite_wien_real(*WS, **ESPEJO)
+    assert abs(a["A_fund"] / b["A_fund"] - 1) < 1e-6 and abs(a["T"] / b["T"] - 1) < 1e-6
+    assert abs(a["componente_continua_vo"] + b["componente_continua_vo"]) < 1e-6 * a["A_fund"]
+    # recorta más arriba (raíl + más bajo): la salida queda con continua negativa
+    assert a["componente_continua_vo"] < -1e-3
+
+
+def test_retardo_asimetrico_con_integrador():
+    """Con recuperación de integrador, cada lado tiene su sobreexcitación y su retardo; el de más
+    sobreexcitación tarda más en volver (retardo ∝ √v_sobre a ritmo constante)."""
+    r = ciclo_limite_wien_real(*WS, gbw="1e6", vsat="3", recuperacion="integrador",
+                               v_sobre_mas="0.5", v_sobre_menos="2")
+    assert abs(r["sobre_max_mas"] - 0.5) < 1e-9 and abs(r["sobre_max_menos"] - 2) < 1e-9
+    q = r["retardo_recuperacion_menos"] / r["retardo_recuperacion_mas"]
+    assert 1.8 < q < 2.2, q
+
+
+@pytest.mark.parametrize("kw,msg", [(dict(gbw="1e6", vsat_mas="3"), "los dos lados"),
+                                    (dict(gbw="1e6", vsat="3", sr_menos="1e6"), "los dos lados"),
+                                    (dict(gbw="1e6", vsat_mas="3", vsat_menos="-1"), "Vsat"),
+                                    (dict(gbw="1e6", vsat="3", t_rec_mas="1e-6", t_rec_menos="2e-4"), "T/8"),
+                                    (dict(gbw="1e6", vsat="3", recuperacion="integrador",
+                                          v_sobre_mas="1"), "los dos lados")])
+def test_entradas_invalidas_asimetricas(kw, msg):
+    with pytest.raises(EntradaInvalida, match=msg):
+        ciclo_limite_wien_real(*WS, **kw)
+
+
+# ----------------------------------------------------------------- Ib dependiente del modo común
+
+def test_ib_de_modo_comun_cumple_la_kcl_media_en_v_mas():
+    """Con Rin = Rcm = ∞, ⟨i_R1⟩ = 0 (C1 bloquea la continua) y la KCL media en v₊ es
+    ``⟨v₊⟩/R + Ib₊₀ + g₊·(⟨v₊⟩ + ⟨v₋⟩)/2 = 0`` exactamente."""
+    gp = 2e-6
+    r = ciclo_limite_wien_real(*W, gbw="1e6", ib_mas="1e-6", dib_mas_dvcm=repr(gp), dib_menos_dvcm="-1e-6")
+    kcl = r["media_vmas"] / 10000 + 1e-6 + gp * (r["media_vmas"] + r["media_vmenos"]) / 2
+    assert abs(kcl) < 1e-8 * 1e-6, kcl
+    # y el término de modo común cuenta: sin él, la media de v₊ es otra
+    s = ciclo_limite_wien_real(*W, gbw="1e6", ib_mas="1e-6")
+    assert abs(r["media_vmas"] - s["media_vmas"]) > 1e-4
+
+
+def test_desfase_ib_menos_de_modo_comun_es_una_conductancia():
+    """En el desfase v₊ = 0, así que ``Ib₋ = Ib₋₀ + g·v₋/2``: equivale exactamente a una Rcm de
+    2/g de v₋ a masa; y ``dib_mas_dvcm`` no actúa."""
+    a = ciclo_limite_desfase_real(*DF, gbw="1e6", ib_menos="1e-6", dib_menos_dvcm="2e-6")
+    b = ciclo_limite_desfase_real(*DF, gbw="1e6", ib_menos="1e-6", rcm="1e6")
+    assert abs(a["A_fund"] / b["A_fund"] - 1) < 1e-9 and abs(a["T"] / b["T"] - 1) < 1e-9
+    c = ciclo_limite_desfase_real(*DF, gbw="1e6", ib_menos="1e-6", dib_menos_dvcm="2e-6", dib_mas_dvcm="5e-6")
+    assert c["A_fund"] == a["A_fund"] and c["T"] == a["T"]
+
+
+def test_ib_de_modo_comun_demasiado_negativa_falla():
+    with pytest.raises(EntradaInvalida, match="dIb−/dVcm"):
+        ciclo_limite_wien_real(*W, gbw="1e6", dib_menos_dvcm="-1")

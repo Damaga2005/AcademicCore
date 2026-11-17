@@ -62,18 +62,23 @@ def gdio(v):
 
 def _p(kw):
     g = lambda k, d=None: None if kw.get(k, d) is None else float(kw.get(k, d))
-    return dict(wt=2 * math.pi * float(kw["gbw"]), a0=g("a0"), sr=g("sr"), vsat=g("vsat"),
+    lado = lambda k, d=None: (g(k + "_mas") if kw.get(k + "_mas") is not None else g(k, d),
+                              g(k + "_menos") if kw.get(k + "_menos") is not None else g(k, d))
+    vs = lado("vsat")
+    return dict(wt=2 * math.pi * float(kw["gbw"]), a0=g("a0"), sr=lado("sr"),
+                vsat=None if vs[0] is None else vs, trec=lado("t_rec", 0),
+                gn=float(kw.get("dib_menos_dvcm", 0)),
                 w2=None if kw.get("f2") is None else 2 * math.pi * float(kw["f2"]), ro=float(kw.get("ro", 0)),
                 gin=0.0 if kw.get("rin") is None else 1 / float(kw["rin"]),
-                gcm=0.0 if kw.get("rcm") is None else 1 / float(kw["rcm"]), trec=float(kw.get("t_rec", 0)),
+                gcm=0.0 if kw.get("rcm") is None else 1 / float(kw["rcm"]),
                 ibm=float(kw.get("ib_menos", 0)), vos=float(kw.get("vos", 0)))
 
 
 def _libre(p, vdif, x):
     vdif = vdif + p["vos"]
     r = p["wt"] * vdif if p["a0"] is None else p["wt"] / p["a0"] * (p["a0"] * vdif - x)
-    if p["sr"] is not None:
-        r = max(-p["sr"], min(p["sr"], r))
+    if p["sr"][0] is not None:
+        r = max(-p["sr"][1], min(p["sr"][0], r))
     return r
 
 
@@ -85,16 +90,17 @@ def oraculo(nudos, deriv, ix, y0, T, p, periodos, salida_k):
     while t < tfin:
         if modo == 0:
             evs = []
-            if p["vsat"] is not None:
-                e = lambda _t, z: abs(z[ix]) - p["vsat"]
-                e.terminal, e.direction = True, 1
-                evs.append(e)
+            if p["vsat"] is not None:                              # un evento por raíl
+                for sg, vl in ((1, p["vsat"][0]), (-1, p["vsat"][1])):
+                    e = lambda _t, z, sg=sg, vl=vl: sg * z[ix] - vl
+                    e.terminal, e.direction = True, 1
+                    evs.append(e)
         elif abs(modo) == 1:
             s = modo
             e = lambda _t, z, s=s: s * deriv(z, 0)[ix]                 # deja de empujar hacia fuera
             e.terminal, e.direction = True, -1
             evs = [e]
-        fin = min(tfin, t + p["trec"]) if abs(modo) == 2 else tfin
+        fin = min(tfin, t + p["trec"][0 if modo > 0 else 1]) if abs(modo) == 2 else tfin
         sol = solve_ivp(lambda _t, z: deriv(z, modo), (t, fin), y, method="Radau", rtol=1e-10,
                         atol=1e-12, max_step=T / 100, events=evs if abs(modo) != 2 else None,
                         dense_output=True)
@@ -109,9 +115,9 @@ def oraculo(nudos, deriv, ix, y0, T, p, periodos, salida_k):
             modo = 0
         elif modo == 0 and sol.status == 1:
             modo = 1 if y[ix] > 0 else -1
-            y[ix] = math.copysign(p["vsat"], y[ix])
+            y[ix] = p["vsat"][0] if modo > 0 else -p["vsat"][1]
         elif abs(modo) == 1 and sol.status == 1:
-            modo = 2 * modo if p["trec"] > 0 else 0
+            modo = 2 * modo if p["trec"][0 if modo > 0 else 1] > 0 else 0
     ts, vs = np.array(ts), np.array(vs)
     o = np.argsort(ts)
     ts, vs = ts[o], vs[o]
@@ -191,7 +197,8 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
             ifb = (mm - vo) / Rf1                                    # de mm a vo
             e0 = (va - vo) if p["ro"] == 0 else (va - vo) / p["ro"] + ifb - i1
             e1 = (vm - mm) / Rf2 + idio(vm - mm) - ifb
-            e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"]) - p["ibm"]
+            e2 = (v3 - vm) / Rg - (vm - mm) / Rf2 - idio(vm - mm) - vm * (p["gin"] + p["gcm"]) - p["ibm"] \
+                - p["gn"] * vm / 2                                   # Ib₋(v_cm), v_cm = v₋/2
             return [e0, e1, e2]
 
         def J(z):
@@ -204,7 +211,7 @@ def desfase_oraculo(args, kw, y0, topologia="alta_impedancia", periodos=80):
             else:
                 j0 = [-1 / p["ro"] - 1 / Rf1 - di1_dvo, -di1_dvm, 1 / Rf1]
             return [j0, [1 / Rf1, gd, -gd - 1 / Rf1],
-                    [1 / Rg, -1 / Rg - gd - (p["gin"] + p["gcm"]), gd]]
+                    [1 / Rg, -1 / Rg - gd - (p["gin"] + p["gcm"]) - p["gn"] / 2, gd]]
         z = newton3(F, J, prev[0])
         prev[0] = z
         return z
@@ -237,10 +244,12 @@ def test_sin_efectos_nuevos_coincide_con_la_ruta_anterior():
 
 
 WCASOS = [(W, dict(gbw="1e6", f2="3e6")), (W, dict(gbw="1e6", ro="10000")),
-          (W, dict(gbw="1e6", rin="20000", rcm="1e6")), (WS, dict(gbw="1e6", vsat="3", t_rec="20e-6"))]
+          (W, dict(gbw="1e6", rin="20000", rcm="1e6")), (WS, dict(gbw="1e6", vsat="3", t_rec="20e-6")),
+          (WS, dict(gbw="1e6", vsat_mas="2.7", vsat_menos="3.4", t_rec_mas="10e-6", t_rec_menos="25e-6",
+                    sr_mas="0.6e6", sr_menos="0.9e6"))]
 
 
-@pytest.mark.parametrize("args,kw", WCASOS, ids=["f2", "ro", "rin_rcm", "t_rec"])
+@pytest.mark.parametrize("args,kw", WCASOS, ids=["f2", "ro", "rin_rcm", "t_rec", "asimetrico"])
 def test_wien_contra_oraculo_nodal(args, kw):
     r = ciclo_limite_wien_real(*args, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
@@ -251,10 +260,11 @@ def test_wien_contra_oraculo_nodal(args, kw):
 
 
 DCASOS = [(DF, dict(gbw="1e6", ro="5000"), "alta_impedancia"),
-          (DG, dict(gbw="1e6", rin="50000", f2="2e6"), "rg_ultima_r")]
+          (DG, dict(gbw="1e6", rin="50000", f2="2e6"), "rg_ultima_r"),
+          (DF, dict(gbw="1e6", ib_menos="1e-6", dib_menos_dvcm="2e-6"), "alta_impedancia")]
 
 
-@pytest.mark.parametrize("args,kw,topo", DCASOS, ids=["ro", "rg_rin_f2"])
+@pytest.mark.parametrize("args,kw,topo", DCASOS, ids=["ro", "rg_rin_f2", "ib_vcm"])
 def test_desfase_contra_oraculo_nodal(args, kw, topo):
     r = ciclo_limite_desfase_real(*args, topologia=topo, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
