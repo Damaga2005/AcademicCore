@@ -46,14 +46,29 @@ Coeficiente de difusión de fase ``c`` por el vector de sensibilidad de fase (PP
 con el adjunto integrado hacia atrás y matrices de salto en la entrada y salida de la saturación y
 en el fin de la recuperación temporizada (el reloj entra en el estado; mapa de reinicio); 1/f por
 la sensibilidad media Γ̄ (ruido lento: α' ≈ Γ̄·η); **ruido de amplitud** por la covarianza periódica
-de la desviación transversal ``y' = Jy + (I − f v₁ᵀ)bξ``. La liberación de la saturación se decide
-con el estado, no con el ruido instantáneo (con ruido blanco no estaría definida).
+de la desviación transversal ``y' = Jy + (I − f v₁ᵀ)bξ``.
+
+**Ruido lento** (1/f): además del 1/f de e_n, i_n y del modelo de esquina común ``fc_resistencias``,
+el 1/f de **Hooge** de cada resistencia (``kf_resistencias``, un número o ``{resistencia: KF}``):
+fluctuación lenta de la resistencia ``S_{δR/R}(f) = KF/f``, que equivale a inyectar ``−x·i_R(t)``
+con la corriente **instantánea** de esa resistencia a lo largo del ciclo (continua y alterna), así
+que su efecto depende de la corriente de cada una. Para cada fuente lenta se dan Γ̄ (fase), la
+**deformación casi estática** del ciclo (``sensibilidad_amplitud`` = ∂A_fund/∂η,
+``sensibilidad_frecuencia`` = ∂f/∂η) y el ruido de amplitud 1/f ``L_AM_1f_dBc_Hz`` (solo hasta una
+décima del ancho de banda del lazo de amplitud). La **liberación de la saturación depende del ruido
+lento instantáneo**: la superficie ``libre(y, η) = 0`` se mueve con η y cada liberación añade un
+salto forzado ``(f⁺ − D_R f⁻)·(∂libre/∂η)/(n·f⁻)`` a Γ̄ y a la deformación. Sin t_rec ese salto es
+nulo (en la superficie ``libre = 0`` la etapa sale con ritmo 0: f⁺ = f⁻); con t_rec desplaza el
+arranque del reloj. Con ruido **blanco** el salto no entra en c: un comparador instantáneo con ruido
+blanco y el integrador con tope dan, en Monte Carlo, la misma c (dentro del error estadístico del
+4,5 %, con 1500, 3000 y 6000 pasos por periodo) porque una liberación espuria vuelve a saturar
+enseguida; en ese caso lo que decide es el estado.
 
 **Deriva térmica** (``deriva_termica_*_real``): R y C con coeficiente lineal, ``V_T = kT/q``,
 ``I_s(T)`` del modelo de diodo SPICE, ``V_os`` con dV_os/dT, ``I_b`` que se duplica cada
 ``ib_dobla_cada`` K y GBW, A0, SR, Vsat y Ro con coeficientes lineales ``tc_*``; ciclo a la
 temperatura dada y ``dA/dT``, ``df/dT`` por diferencias centrales con ΔT y ΔT/2 (sin verificar →
-None). Los polos no dominantes no derivan.
+None). Los polos no dominantes derivan con ``tc_polos``.
 
 Validez: ``t_rec`` < T/8 y la saturación no puede alcanzar la sección de Poincaré; si no, falla
 cerrado. No modela: polos/ceros en la realimentación interna.
@@ -449,6 +464,14 @@ def _wien(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852", **macro):
         vo, vm = nudos(y[0], y[1], va_de(y))
         return op.sin_recorte(y[1] - vm + ruido["en"], y[2], (y[1] + vm) / 2)
 
+    def corrientes(y):
+        """Corriente de cada resistencia en el sentido de su inyección de ruido (sin ruido): una
+        fluctuación relativa x de la resistencia equivale a inyectar −x·i (primer orden)."""
+        vo, vm = nudos(y[0], y[1], va_de(y))
+        vd = cache[0]
+        return {"R1": (vo - y[0] - y[1]) / R, "R2": y[1] / R, "Rg": vm / RG, "Rf1": i(vd),
+                "Rf2": vd / RF2}
+
     mod = _ModeloReal(f, 2, libre, op.tope, op.t_rec, op.vsat if op.integrador else None)
     salida = lambda y: nudos(y[0], y[1], va_de(y))[0]
     return SimpleNamespace(
@@ -457,7 +480,7 @@ def _wien(r, c, rg, rf1, rf2, *, is_="1e-14", n="1", vt="0.025852", **macro):
         fio=lambda z: op.i_out(va_de(z), salida(z)), va_de=va_de, nombres=["u1", "vmas", "w"],
         resistencias=[("R1", R), ("R2", R), ("Rg", RG), ("Rf1", RF1), ("Rf2", RF2)],
         vd_de=lambda z: (salida(z), cache[0])[1], is_=_f(is_, "Is"), nvt=_f(n, "n") * _f(vt, "VT"),
-        vmenos=lambda z: nudos(z[0], z[1], va_de(z))[1])
+        vmenos=lambda z: nudos(z[0], z[1], va_de(z))[1], corrientes=corrientes)
 
 
 def _desfase(r, c, rg, rf1, rf2, *, topologia="alta_impedancia", is_="1e-14", n="1", vt="0.025852",
@@ -564,6 +587,18 @@ def _desfase(r, c, rg, rf1, rf2, *, topologia="alta_impedancia", is_="1e-14", n=
         vo, vm = nudos(y[0], y[1], y[2], va_de(y))
         return op.sin_recorte(-vm + ruido["en"], y[3], vm / 2)
 
+    def corrientes(y):
+        """Corriente de cada resistencia en el sentido de su inyección de ruido (sin ruido)."""
+        vo, vm = nudos(y[0], y[1], y[2], va_de(y))
+        vd = cache[0]
+        v3, _i1, _i2, _i3 = escalera(vo, vm, y[0], y[1], y[2])
+        v2 = v3 + y[2]
+        v1 = v2 + y[1]
+        out = {"Rs1": v1 / R, "Rs2": v2 / R, "Rg": (v3 - vm) / RG, "Rf1": i(vd), "Rf2": vd / RF2}
+        if alta:
+            out["Rs3"] = v3 / R
+        return out
+
     mod = _ModeloReal(f, 3, libre, op.tope, op.t_rec, op.vsat if op.integrador else None)
     salida = lambda y: nudos(y[0], y[1], y[2], va_de(y))[0]
     res = [("Rs1", R), ("Rs2", R)] + ([("Rs3", R)] if alta else []) + [("Rg", RG), ("Rf1", RF1), ("Rf2", RF2)]
@@ -573,7 +608,7 @@ def _desfase(r, c, rg, rf1, rf2, *, topologia="alta_impedancia", is_="1e-14", n=
         fio=lambda z: op.i_out(va_de(z), salida(z)), va_de=va_de, necesaria=necesaria,
         nombres=["u1", "u2", "u3", "w"], resistencias=res,
         vd_de=lambda z: (salida(z), cache[0])[1], is_=_f(is_, "Is"), nvt=_f(n, "n") * _f(vt, "VT"),
-        vmenos=lambda z: nudos(z[0], z[1], z[2], va_de(z))[1])
+        vmenos=lambda z: nudos(z[0], z[1], z[2], va_de(z))[1], corrientes=corrientes)
 
 
 def _calc(m, h, medias=False):
@@ -660,12 +695,14 @@ def _grad(fun, z, est, esc):
     return g
 
 
-def _ppv(m, h, fuentes):
+def _ppv(m, h, fuentes, lentas=None):
     """Vector de sensibilidad de fase (PPV, Demir–Mehrotra–Roychowdhury 2000), difusión de fase,
     sensibilidad media (para 1/f) y covarianza de la desviación transversal (ruido de amplitud).
 
     ``fuentes``: ``{nombre: (clave de inyección, intensidad bilateral σ²)}``; σ² puede ser una
-    función ``(estado, modo)`` (ruido de disparo de los diodos).
+    función ``(estado, modo)`` (ruido de disparo de los diodos). ``lentas``: ``{nombre: (clave,
+    peso)}`` fuentes lentas (1/f) cuya inyección es ``peso(estado)·η`` (peso None ⇒ 1; fluctuación
+    de una resistencia: ``−i_R``); para ellas se calculan Γ̄ y la deformación casi estática.
 
     1. Ciclo por disparo y una vuelta exacta (pasos ≤ h hasta T), registrando los cambios de modo
        (entrada y salida de la saturación, fin de la recuperación temporizada). Con t_rec > 0 el
@@ -678,6 +715,13 @@ def _ppv(m, h, fuentes):
     3. ``c = (1/T)∫ Σ σ²_k (v₁·b_k)² dt``, ``Γ̄_k = (1/T)∫ v₁·b_k dt``, ``b_k = ∂f/∂η_k``.
     4. Desviación transversal ``y' = J y + P b ξ`` con ``P = I − f v₁ᵀ`` (Demir): su covarianza
        periódica ``K = P(ΦKΦᵀ + W)Pᵀ`` por duplicación, y K(t) a lo largo de la vuelta.
+    5. Fuentes lentas (η constante a escala del periodo): la superficie de liberación
+       ``libre(y, η) = 0`` depende de η, así que en cada liberación hay un salto forzado
+       ``(f⁺ − D_R f⁻)·(∂libre/∂η)/(n·f⁻)``. Γ̄ = (1/T)[∫v₁·b + Σ v₁⁺·salto]. Deformación: solución
+       periódica de ``y' = Jy + b`` con esos saltos, ``y(T) = Φy₀ + w``, ``y₀ = (I − P₀ΦP₀)⁻¹P₀w``;
+       ``δT = −v₁(0)·w`` y la deformación en tiempo normalizado ``d(t) = y(t) + f·(t/T)·δT``; de
+       ella ``∂A_fund/∂η`` (con el término directo ``∂v_o/∂η``). Se comprueba que v₁(0)·w/T
+       (integración hacia delante) coincide con Γ̄ (adjunto hacia atrás).
     """
     op = m.op
     y, T, _ts, _vs, _res, floq = _ciclo(m.mod, m.y0, m.idx, m.libres, m.T0, h, m.salida)
@@ -709,7 +753,7 @@ def _ppv(m, h, fuentes):
         JM.append(_jac(f_md, mid, est, esc))
         JB.append(_jac(f_md, yn, est, esc))
     # matrices de salto en los cambios de modo (frontera entre el paso k y el k+1)
-    salto = {}
+    salto, libera = {}, {}
     for k in range(N - 1):
         a_, b_ = pasos[k][1], pasos[k + 1][1]
         if a_ == b_:
@@ -731,6 +775,8 @@ def _ppv(m, h, fuentes):
             raise EntradaInvalida("PPV: evento tangente al flujo (salto no definido)")
         # S = DR + (f⁺ − DR·f⁻)·nᵀ/(n·f⁻)  (salto con reinicio; sin reinicio DR = I)
         salto[k] = DR + np.outer(fmas - DR @ fmen, nrm) / den
+        if abs(a_) == 1:                                # la liberación depende de η (fuentes lentas)
+            libera[k] = (fmas - DR @ fmen) / den
 
     def atras(V):
         """V(T) → (V al inicio de cada paso, V al final de cada paso)."""
@@ -762,26 +808,38 @@ def _ppv(m, h, fuentes):
     vf = max(max(abs(float(v @ fz) - 1) for v, fz in zip(VI, F_ini)),
              max(abs(float(v @ fz) - 1) for v, fz in zip(VF, F_fin)))
     dts = np.array([p[2] for p in pasos])
+    cache_b = {}
+
+    def deriva_ruido(clave, fun):
+        e = 1e-6 if clave == "en" else 1e-9
+        m.ruido[clave] = e
+        a1 = fun()
+        m.ruido[clave] = -e
+        a2 = fun()
+        m.ruido[clave] = 0.0
+        return (np.asarray(a1, float) - np.asarray(a2, float)) / (2 * e)
+
+    def b_de(clave):
+        """b = ∂f/∂η de la inyección ``clave`` al inicio y al final de cada paso."""
+        if clave not in cache_b:
+            bi, bf = [], []
+            for yk, md, _dt, yn, _mn in pasos:
+                for z, dest in ((yk, bi), (yn, bf)):
+                    d = deriva_ruido(clave, lambda z=z, md=md: fm(z, md))
+                    dest.append(np.array([d[i] for i in est]))
+            cache_b[clave] = (bi, bf)
+        return cache_b[clave]
+
     contrib, isf, B_ini, B_fin = {}, {}, {}, {}
     S_ini, S_fin = {}, {}
     for nombre, (clave, s2) in fuentes.items():
         # s2: intensidad bilateral constante o función del estado (ruido de disparo)
         si = np.array([s2(p[0], p[1]) if callable(s2) else s2 for p in pasos])
         sf = np.array([s2(p[3], p[1]) if callable(s2) else s2 for p in pasos])
-        e = 1e-6 if clave == "en" else 1e-9
-        bi, bf = [], []
-        for yk, md, _dt, yn, _mn in pasos:
-            for z, dest in ((yk, bi), (yn, bf)):
-                m.ruido[clave] = e
-                fp = fm(z, md)
-                m.ruido[clave] = -e
-                fq = fm(z, md)
-                m.ruido[clave] = 0.0
-                dest.append(np.array([(fp[i] - fq[i]) / (2 * e) for i in est]))
+        bi, bf = b_de(clave)
         gi = np.array([float(v @ b) for v, b in zip(VI, bi)])
         gf = np.array([float(v @ b) for v, b in zip(VF, bf)])
         contrib[nombre] = float(np.sum(dts * (si * gi * gi + sf * gf * gf) / 2)) / T
-        isf[nombre] = float(np.sum(dts * (gi + gf) / 2)) / T
         B_ini[nombre], B_fin[nombre] = bi, bf
         S_ini[nombre], S_fin[nombre] = si, sf
     # ---- desviación transversal (ruido de amplitud)
@@ -834,6 +892,74 @@ def _ppv(m, h, fuentes):
     var_vo = np.array([float(g @ K @ g) for g, K in zip(gs, Ks)])
     vo_t = np.array([m.salida(p[0]) for p in pasos])
     tiempos = np.concatenate([[0.0], np.cumsum(dts)[:-1]])
+    # ---- fuentes lentas: Γ̄ con el término de liberación y deformación casi estática
+    # Fourier por pasos con sus dos extremos (la deformación salta en los eventos: un solo valor
+    # por nudo daría un error O(h) en ∂A/∂η)
+    w0 = 2 * math.pi / T
+    t_fin = tiempos + dts
+    ci, si_, cf, sf_ = np.cos(w0 * tiempos), np.sin(w0 * tiempos), np.cos(w0 * t_fin), np.sin(w0 * t_fin)
+
+    def fourier(ui, uf):
+        return (2 / T * float(np.sum(dts * (ui * ci + uf * cf) / 2)),
+                2 / T * float(np.sum(dts * (ui * si_ + uf * sf_) / 2)))
+
+    vo_f = np.array([m.salida(p[3]) for p in pasos])
+    gs_f = [_grad(m.salida, p[3], est, esc) for p in pasos]
+    a_f, b_f = fourier(vo_t, vo_f)
+    A_f = math.hypot(a_f, b_f)
+    lento = {}
+    for nombre, (clave, peso) in (lentas or {}).items():
+        bi, bf = b_de(clave)
+        pi_ = np.array([1.0 if peso is None else peso(p[0]) for p in pasos])
+        pf_ = np.array([1.0 if peso is None else peso(p[3]) for p in pasos])
+        bi = [x * b for x, b in zip(pi_, bi)]
+        bf = [x * b for x, b in zip(pf_, bf)]
+        gi = np.array([float(v @ b) for v, b in zip(VI, bi)])
+        gf = np.array([float(v @ b) for v, b in zip(VF, bf)])
+        jumps = {}
+        for k, u in libera.items():
+            z = pasos[k][3]
+            dg = float(deriva_ruido(clave, lambda z=z: m.mod.libre(z)))
+            jumps[k] = u * (dg * (1.0 if peso is None else peso(z)))
+        g_adj = (float(np.sum(dts * (gi + gf) / 2)) + sum(float(VI[k + 1] @ j) for k, j in jumps.items())) / T
+
+        def forz(y0_, guarda=False):
+            yv, lista = np.array(y0_, float), []
+            for k in range(N):
+                dt = pasos[k][2]
+                bm = (bi[k] + bf[k]) / 2
+                y_ini = yv
+                K1 = JA[k] @ yv + bi[k]
+                K2 = JM[k] @ (yv + dt / 2 * K1) + bm
+                K3 = JM[k] @ (yv + dt / 2 * K2) + bm
+                K4 = JB[k] @ (yv + dt * K3) + bf[k]
+                yv = yv + dt / 6 * (K1 + 2 * K2 + 2 * K3 + K4)
+                if guarda:
+                    lista.append((y_ini, yv))             # extremos del paso (antes del salto)
+                if k in salto:
+                    yv = salto[k] @ yv
+                if k in jumps:
+                    yv = yv + jumps[k]
+            return yv, lista
+
+        wv = forz(np.zeros(n))[0]
+        g_fwd = float(VI[0] @ wv) / T
+        y0v = np.linalg.solve(np.eye(n) - P0 @ Phi @ P0, P0 @ wv)
+        _yT, ys = forz(y0v, guarda=True)
+        dT = -g_fwd * T
+        # δv_o = ∇v_o·d + peso·∂v_o/∂η, con d = y + f·(t/T)·δT (tiempo normalizado)
+        dvi = np.array([float(gs[k] @ (ys[k][0] + F_ini[k] * (tiempos[k] / T) * dT))
+                        + pi_[k] * float(deriva_ruido(clave, lambda z=pasos[k][0]: m.salida(z)))
+                        for k in range(N)])
+        dvf = np.array([float(gs_f[k] @ (ys[k][1] + F_fin[k] * (t_fin[k] / T) * dT))
+                        + pf_[k] * float(deriva_ruido(clave, lambda z=pasos[k][3]: m.salida(z)))
+                        for k in range(N)])
+        da_, db_ = fourier(dvi, dvf)
+        # escala natural (media cuadrática de v₁·b): Γ̄ y ∂A/∂η pueden ser ≈ 0 por simetría
+        rms = math.sqrt(float(np.sum(dts * (gi * gi + gf * gf) / 2)) / T)
+        lento[nombre] = {"isf": g_adj, "isf_adelante": g_fwd, "dA": (a_f * da_ + b_f * db_) / A_f,
+                         "liberaciones": len(jumps), "rms": rms}
+        isf[nombre] = g_adj
     pico = {"vo": float(math.sqrt(max(var_vo[int(np.argmax(vo_t))], 0.0)))}
     for j, nombre in enumerate(m.nombres):
         xs = np.array([p[0][est[j]] for p in pasos])
@@ -844,7 +970,7 @@ def _ppv(m, h, fuentes):
             "eventos": len(salto), "sigma_vo_rms": float(math.sqrt(np.sum(dts * var_vo) / T)),
             "sigma_vo_max": float(math.sqrt(max(var_vo.max(), 0.0))), "sigma_pico": pico,
             "dK": dK, "ppv_tiempo": tiempos.tolist(), "ppv": [v.tolist() for v in VI],
-            "estado_seccion": list(y)}
+            "estado_seccion": list(y), "lento": lento, "A_fund": A_f}
 
 
 _KB = 1.380649e-23                # J/K (SI 2019, exacta)
@@ -853,8 +979,24 @@ _KB = 1.380649e-23                # J/K (SI 2019, exacta)
 _Q_E = 1.602176634e-19            # C (SI 2019, exacta)
 
 
+def _kf(kf, nombres):
+    """``kf_resistencias``: un número (todas) o ``{resistencia: KF}``; S_{δR/R}(f) = KF/f."""
+    if isinstance(kf, dict):
+        malas = set(kf) - set(nombres)
+        if malas:
+            raise EntradaInvalida(f"kf_resistencias: resistencias desconocidas {sorted(malas)} "
+                                  f"(hay {list(nombres)})")
+        out = {k: _f(v, f"KF de {k}") for k, v in kf.items()}
+    else:
+        x = _f(kf, "kf_resistencias")
+        out = dict.fromkeys(nombres, x)
+    if any(v < 0 for v in out.values()):
+        raise EntradaInvalida("kf_resistencias ≥ 0")
+    return {k: v for k, v in out.items() if v > 0}
+
+
 def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, temperatura_ruido="300",
-           fc_en="0", fc_in="0", fc_resistencias="0", disparo_diodos=False):
+           fc_en="0", fc_in="0", fc_resistencias="0", disparo_diodos=False, kf_resistencias="0"):
     en, ip, im = _f(en, "en"), _f(in_mas, "in+"), _f(in_menos, "in−")
     TK, fce, fci = _f(temperatura_ruido, "temperatura de ruido"), _f(fc_en, "fc_en"), _f(fc_in, "fc_in")
     fcr = _f(fc_resistencias, "fc_resistencias")
@@ -866,10 +1008,18 @@ def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, te
     # densidad unilateral x (V/√Hz o A/√Hz) ⇒ ruido blanco de intensidad bilateral x²/2
     fuentes = {k: (k, x * x / 2) for k, x in (("en", en), ("in+", ip), ("in-", im)) if x > 0}
     s1f = {"en": en * en * fce, "in+": ip * ip * fci, "in-": im * im * fci}   # S(f) = x²·fc/f
+    reales = [(k, Rv) for k, Rv in m.resistencias if Rv > 0]     # Rf1 = 0: no hay resistencia
     if resistencias:                              # 4kT/R unilateral ⇒ 2kT/R bilateral
-        for k, Rv in m.resistencias:
+        for k, Rv in reales:
             fuentes[k] = (k, 2 * _KB * TK / Rv)
             s1f[k] = 4 * _KB * TK / Rv * fcr      # exceso 1/f con esquina común fc_resistencias
+    # 1/f de Hooge: fluctuación lenta de la resistencia, S_{δR/R} = KF/f; inyección −x·i_R(t), con
+    # la corriente instantánea de cada resistencia (continua + alterna) a lo largo del ciclo
+    kfs = _kf(kf_resistencias, [k for k, _ in reales])
+    lentas = {k: (fuentes[k][0], None) for k in fuentes}
+    for k, kf in kfs.items():
+        lentas["hooge_" + k] = (k, lambda z, k=k: -m.corrientes(z)[k])
+        s1f["hooge_" + k] = kf
     if disparo_diodos:
         # dos diodos en antiparalelo con tensión v_d: componentes I_s·e^{±u} e I_s (inversa) de
         # cada uno ⇒ unilateral 2q·I_s·(e^u + e^{−u} + 2), u = v_d/(nV_T); bilateral la mitad.
@@ -878,16 +1028,29 @@ def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, te
             u = max(-700.0, min(700.0, m.vd_de(z) / m.nvt))
             return _Q_E * m.is_ * (2 * math.cosh(u) + 2)
         fuentes["diodos"] = ("Rf2", s2_diodos)
-    if not fuentes:
-        raise EntradaInvalida("al menos una fuente de ruido (densidad positiva o ruido de resistencias)")
+    if disparo_diodos:
+        lentas["diodos"] = ("Rf2", None)
+    if not fuentes and not kfs:
+        raise EntradaInvalida("al menos una fuente de ruido (densidad positiva, ruido de resistencias "
+                              "o kf_resistencias)")
     pasos = max(4000.0, 2 * m.op.w_max() * m.T0)
-    a = _ppv(m, m.T0 / pasos, fuentes)
-    b = _ppv(m, m.T0 / (2 * pasos), fuentes)
-    dc = abs(b["c"] / a["c"] - 1)
+    a = _ppv(m, m.T0 / pasos, fuentes, lentas)
+    b = _ppv(m, m.T0 / (2 * pasos), fuentes, lentas)
+    dc = abs(b["c"] / a["c"] - 1) if a["c"] > 0 else 0.0
     da = abs(b["sigma_vo_rms"] / a["sigma_vo_rms"] - 1) if a["sigma_vo_rms"] > 0 else 0.0
     if dc > TOL or da > TOL:
         raise EntradaInvalida(f"sin verificar: con h/2 el coeficiente de difusión cambia {dc:.2e} y el "
                               f"ruido de amplitud {da:.2e} (tolerancia {TOL:.0e})")
+    # fuentes lentas: Γ̄ y ∂A/∂η con h y h/2, y Γ̄ por dos caminos (adjunto y hacia delante)
+    # escala de cada fuente: max(|valor|, media cuadrática de v₁·b) (y A·esa media para ∂A/∂η)
+    eg = {k: max(abs(v["isf"]), v["rms"], 1e-300) for k, v in b["lento"].items()}
+    ea = {k: max(abs(v["dA"]), b["A_fund"] * v["rms"], 1e-300) for k, v in b["lento"].items()}
+    dg = max([abs(b["lento"][k]["isf"] - a["lento"][k]["isf"]) / eg[k] for k in b["lento"]] + [0.0])
+    dda = max([abs(b["lento"][k]["dA"] - a["lento"][k]["dA"]) / ea[k] for k in b["lento"]] + [0.0])
+    dfw = max([abs(v["isf"] - v["isf_adelante"]) / eg[k] for k, v in b["lento"].items()] + [0.0])
+    if dg > TOL or dda > TOL:
+        raise EntradaInvalida(f"sin verificar: con h/2 la sensibilidad lenta cambia {dg:.2e} (fase) y "
+                              f"{dda:.2e} (amplitud) (tolerancia {TOL:.0e})")
     ok_l1 = abs(b["lam1"] - 1) <= 1e-6
     nf = min(len(b["lam_otros"]), len(b["floquet_seccion"]))
     df = float(np.max(np.abs(b["lam_otros"][:nf] - b["floquet_seccion"][:nf]))) if nf else 0.0
@@ -895,13 +1058,20 @@ def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, te
     ok_vf = b["vf"] <= 1e-6
     ok_ci = b["cierre"] <= 1e-6
     ok_k = b["dK"] <= 1e-6
-    if not (ok_l1 and ok_fl and ok_vf and ok_ci and ok_k):
+    ok_fw = dfw <= 1e-6
+    if not (ok_l1 and ok_fl and ok_vf and ok_ci and ok_k and ok_fw):
         raise EntradaInvalida(f"PPV sin verificar: λ₁ − 1 = {b['lam1'] - 1:.1e}, Floquet {df:.1e}, "
                               f"máx |v₁·f − 1| = {b['vf']:.1e}, cierre {b['cierre']:.1e}, "
-                              f"periodicidad de K {b['dK']:.1e}")
+                              f"periodicidad de K {b['dK']:.1e}, Γ̄ adjunto/adelante {dfw:.1e}")
     c, T = b["c"], b["T"]
     f0 = 1 / T
-    L, L1f, Lt = [], [], []
+    A = b["A_fund"]
+    # ancho de banda del lazo de amplitud: el multiplicador no trivial mayor, |λ₂| = e^{−σT}
+    lam2 = float(b["lam_otros"][0]) if len(b["lam_otros"]) else 0.0
+    B_am = -math.log(lam2) / (2 * math.pi * T) if 0 < lam2 < 1 else math.inf
+    lim_am = B_am / 10
+    sA = {k: v["dA"] for k, v in b["lento"].items()}
+    L, L1f, Lt, Lam = [], [], [], []
     for fm_ in desplazamientos:
         x = _f(fm_, "desplazamiento")
         if x <= 0:
@@ -909,13 +1079,20 @@ def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, te
         lw = f0 * f0 * c / (math.pi ** 2 * f0 ** 4 * c * c + x * x)
         # 1/f lenta: α' ≈ Γ̄·η  ⇒  S_φ = f0²·Γ̄²·S_η(f)/f²  y  L = S_φ/2
         l1 = sum(f0 * f0 * b["isf"][k] ** 2 * (s1f[k] / x) / (2 * x * x) for k in b["isf"] if k in s1f)
-        L.append((x, 10 * math.log10(lw)))
+        # AM casi estática: δA/A = Σ (∂A/∂η_k/A)·η_k  ⇒  S_a = Σ (∂A/∂η/A)²·S_η, M = S_a/2; solo
+        # para Δf ≤ B_am/10 (si no, None: la respuesta de amplitud ya no es la estática)
+        am = sum((sA[k] / A) ** 2 * (s1f[k] / x) / 2 for k in sA if k in s1f)
+        L.append((x, 10 * math.log10(lw) if lw > 0 else None))
         L1f.append((x, 10 * math.log10(l1) if l1 > 0 else None))
-        Lt.append((x, 10 * math.log10(lw + l1)))
+        Lt.append((x, 10 * math.log10(lw + l1) if lw + l1 > 0 else None))
+        Lam.append((x, 10 * math.log10(am) if am > 0 and x <= lim_am else None))
     return {
         "c": c, "c_por_fuente": b["c_fuentes"], "f0": f0, "T": T,
         "jitter_rms_un_periodo": math.sqrt(c * T), "anchura_lorentziana_Hz": math.pi * f0 * f0 * c,
         "L_dBc_Hz": L, "L_1f_dBc_Hz": L1f, "L_total_dBc_Hz": Lt, "isf_media": b["isf"],
+        "sensibilidad_frecuencia": {k: f0 * v for k, v in b["isf"].items()},
+        "sensibilidad_amplitud": sA, "A_fund": A, "L_AM_1f_dBc_Hz": Lam,
+        "ancho_banda_amplitud_Hz": B_am, "error_estimado_lento": (dg, dda),
         "sigma_vo_rms": b["sigma_vo_rms"], "sigma_vo_max": b["sigma_vo_max"],
         "sigma_pico": b["sigma_pico"], "eventos_por_vuelta": b["eventos"],
         "error_estimado_c": dc, "error_estimado_sigma": da, "ppv_tiempo": b["ppv_tiempo"], "ppv": b["ppv"],
@@ -929,6 +1106,10 @@ def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, te
              f"máx {b['vf']:.1e}"),
             ("la vuelta cierra", ok_ci, f"{b['cierre']:.1e}"),
             ("la covarianza transversal es periódica", ok_k, f"{b['dK']:.1e}"),
+            ("Γ̄ por el adjunto = Γ̄ por la integración hacia delante (con saltos de liberación)", ok_fw,
+             f"{dfw:.1e}"),
+            ("h y h/2 coinciden en Γ̄ y ∂A/∂η de las fuentes lentas", True,
+             f"{dg:.1e} y {dda:.1e} ≤ {TOL:.0e}"),
         ),
         "convencion": ("ruido gaussiano a primer orden; densidades unilaterales (V/√Hz, A/√Hz) ⇒ "
                        "intensidad bilateral x²/2; resistencias: 4kT/R a temperatura_ruido; c es el "
@@ -937,30 +1118,36 @@ def _ruido(m, en, in_mas, in_menos, desplazamientos, tol, resistencias=False, te
                        "aproximación de ruido lento α' ≈ Γ̄·η, válida para Δf ≪ f0 y fase pequeña; "
                        "σ_vo: desviación transversal (amplitud) de v_o; saturación y recuperación "
                        "temporizada con matrices de salto (con reinicio del reloj); 1/f de resistencias "
-                       "con esquina común fc_resistencias (4kT/R·fc/f); disparo de los diodos 2q·I "
-                       "de cada componente, dependiente del estado"),
+                       "con esquina común fc_resistencias (4kT/R·fc/f) o de Hooge kf_resistencias "
+                       "(S_δR/R = KF/f, inyección −x·i_R(t) con la corriente instantánea); disparo de "
+                       "los diodos 2q·I de cada componente, dependiente del estado; fuentes lentas: "
+                       "Γ̄ y ∂A/∂η con el salto de la liberación (la superficie depende de η); "
+                       "L_AM_1f = Σ(∂A/∂η/A)²·S_η/2 para Δf ≤ ancho_banda_amplitud/10 (None fuera)"),
     }
 
 
 def ruido_fase_wien_real(r, c, rg, rf1, rf2, *, en="0", in_mas="0", in_menos="0", ruido_resistencias=False,
                          temperatura_ruido="300", fc_en="0", fc_in="0",
-                         fc_resistencias="0", disparo_diodos=False, desplazamientos=("100", "1e3", "1e4"),
-                         tol="1e-3", **kw) -> dict:
+                         fc_resistencias="0", disparo_diodos=False, kf_resistencias="0",
+                         desplazamientos=("100", "1e3", "1e4"), tol="1e-3", **kw) -> dict:
     """Ruido de fase y de amplitud del Wien con el macromodelo: ``en`` (V/√Hz) a la entrada
     diferencial, ``in_mas``/``in_menos`` (A/√Hz) en cada entrada, ruido térmico de las cinco
-    resistencias (``ruido_resistencias``, con 1/f de esquina ``fc_resistencias``), ruido de disparo
-    de los diodos (``disparo_diodos``) y 1/f de e_n e i_n con esquinas ``fc_en``/``fc_in``."""
+    resistencias (``ruido_resistencias``, con 1/f de esquina ``fc_resistencias``), 1/f de Hooge de
+    cada resistencia (``kf_resistencias``: número o ``{"R1": …, "Rg": …}``), ruido de disparo de los
+    diodos (``disparo_diodos``) y 1/f de e_n e i_n con esquinas ``fc_en``/``fc_in``."""
     return _ruido(_wien(r, c, rg, rf1, rf2, **kw), en, in_mas, in_menos, desplazamientos, tol,
-                  ruido_resistencias, temperatura_ruido, fc_en, fc_in, fc_resistencias, disparo_diodos)
+                  ruido_resistencias, temperatura_ruido, fc_en, fc_in, fc_resistencias, disparo_diodos,
+                  kf_resistencias)
 
 
 def ruido_fase_desfase_real(r, c, rg, rf1, rf2, *, en="0", in_menos="0", ruido_resistencias=False,
                             temperatura_ruido="300", fc_en="0", fc_in="0",
-                            fc_resistencias="0", disparo_diodos=False,
+                            fc_resistencias="0", disparo_diodos=False, kf_resistencias="0",
                             desplazamientos=("100", "1e3", "1e4"), tol="1e-3", **kw) -> dict:
     """Ruido de fase y de amplitud del desfase RC (``in_mas`` no actúa: v₊ a masa)."""
     return _ruido(_desfase(r, c, rg, rf1, rf2, **kw), en, "0", in_menos, desplazamientos, tol,
-                  ruido_resistencias, temperatura_ruido, fc_en, fc_in, fc_resistencias, disparo_diodos)
+                  ruido_resistencias, temperatura_ruido, fc_en, fc_in, fc_resistencias, disparo_diodos,
+                  kf_resistencias)
 
 
 # --------------------------------------------------------------------------- deriva térmica

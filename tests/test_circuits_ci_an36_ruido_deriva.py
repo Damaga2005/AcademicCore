@@ -148,14 +148,21 @@ def mc_desfase(args, gbw, ruido, y0, T, M, K, pasos=3000, seed=1):
 
 
 def mc_wien_ext(args, gbw, y0, T, M, K, pasos=3000, seed=1, vos=0.0, vsat=None, t_rec=None, ou=(),
-                en=0.0, disparo=0.0, tono=None, multiseno=None):
+                en=0.0, disparo=0.0, tono=None, multiseno=None, liberacion_ruidosa=False, traza=False,
+                subpaso=False):
     """Monte Carlo del Wien con: ruido lento ``ou`` = ((σ, f_c), …) en la entrada (procesos de
     Ornstein-Uhlenbeck estacionarios, actualización exacta), e_n blanco, ruido de disparo de los
     diodos escalado por ``disparo`` (amplitud √(q·I_s·(2cosh u + 2)/dt), u = v_d/V_T, con la v_d del
     paso anterior) y saturación con recuperación temporizada ``t_rec`` (la etapa sigue congelada
     t_rec tras liberarse; la liberación la decide el ritmo sin ruido). ``multiseno = (a, freqs)``:
     ruido lento de banda limitada Σ a·sin(2πf_j·t + φ_j) con fases aleatorias por trayectoria (con
-    líneas espaciadas logarítmicamente y la misma amplitud, espectro ∝ 1/f)."""
+    líneas espaciadas logarítmicamente y la misma amplitud, espectro ∝ 1/f).
+    ``liberacion_ruidosa``: la etapa congelada se libera cuando cambia el signo de
+    ``v₊ − v₋ + V_os + η_lento`` (el ruido lento instantáneo decide; ``"todo"``: también e_n
+    blanco, comparador instantáneo). ``traza`` (M = 1): devuelve
+    también ``(t, v_o)`` de cada paso. ``subpaso``: el reloj de t_rec arranca en el instante de
+    liberación interpolado dentro del paso y la etapa integra la fracción de paso que sobra al
+    terminar (sin esto ambos instantes quedan cuantizados al paso)."""
     R, C, Rg, Rf1, Rf2 = map(float, args)
     wt = 2 * math.pi * float(gbw)
     qe = 1.602176634e-19
@@ -178,17 +185,21 @@ def mc_wien_ext(args, gbw, y0, T, M, K, pasos=3000, seed=1, vos=0.0, vsat=None, 
         ms = lambda tt: sum(multiseno[0] * np.sin(2 * math.pi * fj * tt + fases[j])
                             for j, fj in enumerate(multiseno[1]))
     lento = bool(ou) or multiseno is not None
-    sat, timer = np.zeros(M, int), np.full(M, -1.0)
+    sat, timer, qprev = np.zeros(M, int), np.full(M, -1.0), np.zeros(M)
     cr, cnt, t = np.full((M, K), np.nan), np.zeros(M, int), 0.0
     integ, eta_k, int_k = np.zeros(M), np.full((M, K), np.nan), np.full((M, K), np.nan)
     sw = math.sqrt(en * en / 2 / dt)
+    tr_t, tr_v = [], []
     for _k in range(int(pasos * (K + 0.5))):
+        if traza:
+            tr_t.append(t)
+            tr_v.append(float(w[0]))
         e = sum(eta_ou) if ou else np.zeros(M)
         if multiseno is not None:
             e = e + ms(t)
-        e_lento = e
         if tono is not None:                       # modulación determinista a·sin(2π·f·t)
             e = e + tono[0] * math.sin(2 * math.pi * tono[1] * t)
+        e_lento = e
         if sw:
             e = e + sw * rng.standard_normal(M)
         nf2 = 0.0
@@ -197,9 +208,17 @@ def mc_wien_ext(args, gbw, y0, T, M, K, pasos=3000, seed=1, vos=0.0, vsat=None, 
             nf2 = disparo * np.sqrt(qe * IS * (2 * np.cosh(u) + 2) / dt) * rng.standard_normal(M)
         a1, b1, vdif, e1, vd = der(u1, vp, w, e, nf2, vd)
         if vsat is not None:                       # liberación con el ritmo sin ruido
-            lib = (sat != 0) & (sat * vdif < 0)
+            eli = e if liberacion_ruidosa == "todo" else (e_lento if liberacion_ruidosa else 0.0)
+            q = vdif + eli
+            lib = (sat != 0) & (sat * q < 0)
             if t_rec:
-                timer = np.where(lib, 0.0, timer)
+                if subpaso:                        # cruce interpolado: ocurrió frac·dt antes
+                    qa, qb = sat * qprev, sat * q
+                    frac = np.where(lib, qb / np.where(lib, qb - qa, -1.0), 0.0)
+                    timer = np.where(lib, np.clip(frac, 0.0, 1.0) * dt, timer)
+                else:
+                    timer = np.where(lib, 0.0, timer)
+            qprev = q
             sat = np.where(lib, 0, sat)
         quieto = (sat != 0) | (timer >= 0)
         c1 = np.where(quieto, 0.0, wt * (vdif + e1))
@@ -212,6 +231,9 @@ def mc_wien_ext(args, gbw, y0, T, M, K, pasos=3000, seed=1, vos=0.0, vsat=None, 
             sat = np.where(arriba, 1, np.where(abajo, -1, sat))
             if t_rec:
                 timer = np.where(timer >= 0, timer + dt, timer)
+                if subpaso:                        # la etapa integra lo que sobra del paso
+                    fin = timer >= t_rec
+                    nw = np.where(fin, nw + (timer - t_rec) * wt * (vdif2 + e), nw)
                 timer = np.where(timer >= t_rec, -1.0, timer)
         if lento:
             integ = integ + dt * e_lento
@@ -229,6 +251,8 @@ def mc_wien_ext(args, gbw, y0, T, M, K, pasos=3000, seed=1, vos=0.0, vsat=None, 
             cnt[i] += 1
         u1, vp, w, t = nu1, nvp, nw, t + dt
     assert not np.isnan(cr).any()
+    if traza:
+        return cr, np.array(tr_t), np.array(tr_v)
     return (cr, eta_k, int_k) if lento else cr
 
 
@@ -396,15 +420,16 @@ def test_ruido_lento_tipo_1f_contra_monte_carlo():
     assert sig2 < 0.05 * float(np.var(d)), (sig2, np.var(d))     # el modelo explica la varianza
 
 
-def _gamma_tono(r, fm, a=5e-3, K=36, k0=8):
+def _gamma_tono(r, fm, a=5e-3, K=36, k0=8, ext=None):
     """Γ efectiva medida con una modulación determinista a·sin(2πf·t) en la entrada (una
     trayectoria, sin azar): δt_k = −Γ·a(1 − cos ωt)/ω + D·a·sin ωt + cte. Media de ±a (cancela el
     segundo orden)."""
-    base = mc_wien_ext(W2, "3e4", r["estado_seccion"], r["T"], M=1, K=K, vos=0.05)[0]
+    ext = ext or {"vos": 0.05}
+    base = mc_wien_ext(W2, "3e4", r["estado_seccion"], r["T"], M=1, K=K, **ext)[0]
     w = 2 * math.pi * fm
     out = []
     for sg in (1, -1):
-        cr = mc_wien_ext(W2, "3e4", r["estado_seccion"], r["T"], M=1, K=K, vos=0.05, tono=(sg * a, fm))[0]
+        cr = mc_wien_ext(W2, "3e4", r["estado_seccion"], r["T"], M=1, K=K, tono=(sg * a, fm), **ext)[0]
         t, d = base[k0:], (cr - base)[k0:]
         X = np.column_stack([-(1 - np.cos(w * t)) / w * sg * a, np.sin(w * t) * sg * a, np.ones(len(t))])
         out.append(np.linalg.lstsq(X, d, rcond=None)[0][0])
@@ -423,6 +448,53 @@ def test_respuesta_de_fase_a_un_tono_lento():
     assert 7 < d30 / d10 < 11, (d10, d30)
 
 
+def test_liberacion_con_ruido_lento_y_t_rec_contra_monte_carlo():
+    """Con t_rec la liberación (cambio de signo de v₊ − v₋ + V_os + η) arranca el reloj, así que un
+    η lento la adelanta o la retrasa: el motor lo incluye como salto forzado en la liberación.
+    Monte Carlo con tono de 0,3 Hz y el reloj interpolado dentro del paso:
+    * liberación decidida por el ruido lento instantáneo → Γ medida = 0,998·Γ̄ del motor;
+    * liberación decidida solo por el estado → 1,056·Γ̄, que es lo que da el motor sin ese salto
+      (1,057, medido quitándolo): el salto es exactamente la diferencia entre ambos modelos.
+    Sin ``subpaso`` (reloj cuantizado al paso) la primera daba 0,976."""
+    r = ruido_fase_wien_real(*W2, gbw="3e4", vos="0.05", vsat="3.6", t_rec="20e-6", en="1e-6")
+    g = r["isf_media"]["en"]
+    ext = dict(vos=0.05, vsat=3.6, t_rec=20e-6, subpaso=True)
+    con = _gamma_tono(r, 0.3, ext={**ext, "liberacion_ruidosa": True})
+    sin = _gamma_tono(r, 0.3, ext={**ext, "liberacion_ruidosa": False})
+    assert abs(con / g - 1) < 0.01, con / g
+    assert sin / g - 1 > 0.03, sin / g
+
+
+def test_modulacion_de_amplitud_casi_estatica_contra_monte_carlo():
+    """Tono de 5 Hz (B_am ≈ 192 Hz) en la entrada: amplitud de la fundamental de v_o en cada vuelta
+    del Monte Carlo (ventana entre cruces), ajustada a ``D·η + E·dη/dt``. La componente en fase D
+    es la deformación casi estática ∂A/∂η del motor (medido 0,3 %; el retraso real del lazo a 5 Hz
+    es 0,07 %); la de cuadratura (adelanto ≈ 12° a 5 Hz, 42° a 20 Hz, ∝ fm) viene del estimador:
+    la frecuencia cambia dentro de la ventana. Tolerancia 1 %."""
+    r = ruido_fase_wien_real(*W2, gbw="3e4", vos="0.05", en="1e-6")
+    dA = r["sensibilidad_amplitud"]["en"]
+    fm, a = 5.0, 5e-3
+    K = int(1.2 * r["f0"] / fm) + 10
+    amp = []
+    for sg in (1, -1):
+        cr, t, v = mc_wien_ext(W2, "3e4", r["estado_seccion"], r["T"], M=1, K=K, vos=0.05,
+                               tono=(sg * a, fm), traza=True)
+        cr = cr[0]
+        fila = []
+        for k in range(len(cr) - 1):
+            m = (t >= cr[k]) & (t < cr[k + 1])
+            Tk, tt, vv = cr[k + 1] - cr[k], t[m], v[m]
+            w0 = 2 * math.pi / Tk
+            fila.append(math.hypot(np.trapezoid(vv * np.cos(w0 * (tt - cr[k])), tt),
+                                   np.trapezoid(vv * np.sin(w0 * (tt - cr[k])), tt)) * 2 / Tk)
+        amp.append(((cr[:-1] + cr[1:]) / 2, np.array(fila)))
+    tc, d = amp[0][0][20:], (amp[0][1] - amp[1][1])[20:] / 2
+    w = 2 * math.pi * fm
+    c = np.linalg.lstsq(np.column_stack([np.sin(w * tc), np.cos(w * tc), np.ones(len(tc))]), d, rcond=None)[0]
+    assert abs(c[0] / a / dA - 1) < 0.01, (c[0] / a, dA)
+    assert r["ancho_banda_amplitud_Hz"] > 20 * fm
+
+
 def test_1f_de_resistencias_entra_en_L():
     r = ruido_fase_wien_real(*W2, gbw="3e4", vos="0.05", ruido_resistencias=True, fc_resistencias="100")
     x, l1 = r["L_1f_dBc_Hz"][0]
@@ -434,6 +506,99 @@ def test_1f_de_resistencias_entra_en_L():
     assert abs(l1 - 10 * math.log10(esp)) < 1e-9
     with pytest.raises(EntradaInvalida, match="fc_resistencias exige"):
         ruido_fase_wien_real(*W2, gbw="3e4", en="1e-6", fc_resistencias="100")
+
+
+def _fd_ciclo(fun, args, kw, cambio, d):
+    """(δf/f, δA_fund) por diferencias centrales del CICLO (disparo, sin PPV); ``cambio(args, kw, ±d)``
+    devuelve los argumentos perturbados."""
+    o = [fun(*a, tol="1e-7", **k) for a, k in (cambio(args, kw, d), cambio(args, kw, -d))]
+    f0 = fun(*args, tol="1e-7", **kw)["f"]
+    return (o[0]["f"] - o[1]["f"]) / (2 * d * f0), (o[0]["A_fund"] - o[1]["A_fund"]) / (2 * d)
+
+
+def _escala_r(i):
+    def cambio(args, kw, d):
+        a = list(args)
+        a[i] = repr(float(a[i]) * (1 + d))
+        return a, kw
+    return cambio
+
+
+def _suma(kw_key):
+    return lambda args, kw, d: (args, {**kw, kw_key: repr(float(kw.get(kw_key, "0")) + d)})
+
+
+@pytest.mark.parametrize("caso", [
+    {"gbw": "3e4", "vos": "0.05"},
+    {"gbw": "3e4", "vos": "0.05", "vsat": "3.6"},
+    {"gbw": "3e4", "vos": "0.05", "vsat": "3.6", "t_rec": "20e-6"},
+    {"gbw": "3e4", "vos": "0.05", "ro": "100"},
+], ids=["lineal", "saturacion", "t_rec", "salida_ro"])
+def test_sensibilidades_lentas_contra_el_disparo(caso):
+    """Deformación casi estática y Γ̄ de cada fuente lenta frente a diferencias finitas del ciclo
+    exacto (otro algoritmo: disparo no lineal, sin PPV ni variacional): e_n ≡ V_os, i_n− ≡ Ib−, y la
+    fluctuación de Hooge de cada resistencia ≡ R·(1 ± δ) (R1 y R2 son la misma R del puente: se
+    compara la suma). Con t_rec la liberación depende de η y su salto cambia Γ̄ un 5,7 % y ∂A/∂η un
+    2,7 % (medido quitándolo); sin t_rec ese salto es nulo (en la superficie libre = 0, f⁺ = f⁻).
+    Con Ro > 0 v_o depende directamente de las inyecciones (con Ro = 0 es el estado de la etapa y
+    el término directo ∂v_o/∂η es nulo: sin este caso quitarlo sobrevivía a las pruebas).
+    Tolerancia 1e-3 (medido ≤ 3e-5 con la diferencia finita a δ = 1e-3)."""
+    r = ruido_fase_wien_real(*W2, en="1e-6", in_menos="1e-10", kf_resistencias="1e-12", **caso)
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    fun = ciclo_limite_wien_real
+    casos = [(("en",), _suma("vos"), 1e-3), (("in-",), _suma("ib_menos"), 1e-7),
+             (("hooge_R1", "hooge_R2"), _escala_r(0), 1e-3), (("hooge_Rg",), _escala_r(2), 1e-3),
+             (("hooge_Rf1",), _escala_r(3), 1e-3), (("hooge_Rf2",), _escala_r(4), 1e-3)]
+    for claves, cambio, d in casos:
+        g, dA = _fd_ciclo(fun, W2, caso, cambio, d)
+        gm = sum(r["isf_media"][k] for k in claves)
+        am = sum(r["sensibilidad_amplitud"][k] for k in claves)
+        assert abs(gm / g - 1) < 1e-3, (claves, gm, g)
+        assert abs(am / dA - 1) < 1e-3, (claves, am, dA)
+        assert abs(sum(r["sensibilidad_frecuencia"][k] for k in claves) / (g * r["f0"]) - 1) < 1e-3
+
+
+def test_desfase_hooge_contra_el_disparo():
+    """Desfase con solo 1/f de Hooge (c = 0: L blanca None): Γ̄ y ∂A/∂η de cada resistencia frente al
+    ciclo con R·(1 ± δ); Rs1 + Rs2 + Rs3 son la R de la escalera."""
+    r = ruido_fase_desfase_real(*D3, gbw="1e5", kf_resistencias="1e-12")
+    assert all(v[1] for v in r["verificacion"]), r["verificacion"]
+    assert r["c"] == 0 and all(L is None for _x, L in r["L_dBc_Hz"])
+    fun = ciclo_limite_desfase_real
+    for claves, i in ((("hooge_Rs1", "hooge_Rs2", "hooge_Rs3"), 0), (("hooge_Rg",), 2), (("hooge_Rf1",), 3),
+                      (("hooge_Rf2",), 4)):
+        g, dA = _fd_ciclo(fun, D3, {"gbw": "1e5"}, _escala_r(i), 1e-3)
+        assert abs(sum(r["isf_media"][k] for k in claves) / g - 1) < 1e-3, (claves, g)
+        assert abs(sum(r["sensibilidad_amplitud"][k] for k in claves) / dA - 1) < 1e-3, (claves, dA)
+
+
+def test_hooge_y_am_en_L():
+    """L_1f de Hooge = f0²·ΣΓ̄²·KF/(2Δf³) (KF por resistencia) y L_AM = Σ(∂A/∂η/A)²·KF/(2Δf) hasta
+    B_am/10 (None más allá)."""
+    kf = {"Rg": "1e-12", "Rf1": "4e-12"}
+    r = ruido_fase_wien_real(*W2, gbw="3e4", vos="0.05", kf_resistencias=kf,
+                             desplazamientos=("1", "10", "50", "1e3"))
+    lim = r["ancho_banda_amplitud_Hz"] / 10
+    assert 10 < lim < 50 < 10 * lim < 1e3, lim          # 50 Hz cae entre B_am/10 y B_am
+    for (x, l1), (_x, lam) in zip(r["L_1f_dBc_Hz"], r["L_AM_1f_dBc_Hz"]):
+        esp = sum(r["isf_media"]["hooge_" + k] ** 2 * float(v) for k, v in kf.items()) * r["f0"] ** 2 / (2 * x ** 3)
+        assert abs(l1 - 10 * math.log10(esp)) < 1e-9
+        am = sum((r["sensibilidad_amplitud"]["hooge_" + k] / r["A_fund"]) ** 2 * float(v) for k, v in kf.items()) / (2 * x)
+        assert (lam is None) == (x > lim)
+        if lam is not None:
+            assert abs(lam - 10 * math.log10(am)) < 1e-9
+    assert set(k for k in r["isf_media"] if k.startswith("hooge_")) == {"hooge_Rg", "hooge_Rf1"}
+
+
+def test_hooge_entradas_y_rf1_nula():
+    with pytest.raises(EntradaInvalida, match="desconocidas"):
+        ruido_fase_wien_real(*W2, gbw="3e4", kf_resistencias={"Rx": "1e-12"})
+    with pytest.raises(EntradaInvalida, match="≥ 0"):
+        ruido_fase_wien_real(*W2, gbw="3e4", kf_resistencias="-1e-12")
+    # Rf1 = 0: no hay resistencia ni ruido suyo (antes: división por cero sin capturar)
+    r = ruido_fase_wien_real("10000", "16e-9", "10000", "0", "45000", gbw="3e4", ruido_resistencias=True,
+                             kf_resistencias="1e-12")
+    assert "Rf1" not in r["c_por_fuente"] and "hooge_Rf1" not in r["isf_media"]
 
 
 def test_c_escala_con_el_cuadrado_de_la_densidad():
