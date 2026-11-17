@@ -195,11 +195,14 @@ CASOS = [(W100, dict(gbw="5e6", polos=("10e6", "20e6"))),
          (WS, dict(gbw="1e6", vsat="3", recuperacion="integrador", v_sobre="0.5")),
          (WS, dict(gbw="1e6", vsat_mas="2.6", vsat_menos="3.4", recuperacion="integrador",
                    v_sobre_mas="0.3", v_sobre_menos="1.2", sr_mas="0.6e6", sr_menos="0.9e6")),
-         (W, dict(gbw="1e6", ib_mas="1e-6", dib_mas_dvcm="2e-6", dib_menos_dvcm="-1e-6"))]
+         (W, dict(gbw="1e6", ib_mas="1e-6", dib_mas_dvcm="2e-6", dib_menos_dvcm="-1e-6")),
+         # slew asimétrico que SÍ recorta en la parte lineal (pendiente A·ω ≈ 27 000 V/s); con
+         # 0,6/0,9 V/µs no actúa y una mutación del lado de bajada sobrevivía
+         (W, dict(gbw="1e6", sr_mas="1.8e4", sr_menos="2.4e4"))]
 
 
 @pytest.mark.parametrize("args,kw", CASOS, ids=["polos", "ib_vos", "ilim", "integrador", "asimetrico",
-                                                 "ib_vcm"])
+                                                 "ib_vcm", "slew_asimetrico"])
 def test_contra_oraculo_nodal(args, kw):
     r = ciclo_limite_wien_real(*args, **kw)
     assert all(v[1] for v in r["verificacion"]), r["verificacion"]
@@ -276,13 +279,26 @@ ESPEJO = dict(gbw="1e6", vsat_mas="3.4", vsat_menos="2.6", t_rec_mas="20e-6", t_
 
 def test_espejo_de_la_asimetria():
     """El circuito es impar (diodos iguales): intercambiar los lados de todo (raíles, retardo, slew)
-    y cambiar el signo de Vos da el ciclo reflejado: misma amplitud y periodo, continua opuesta."""
+    y cambiar el signo de Vos da el ciclo reflejado: misma amplitud y periodo, continua opuesta.
+    (Aquí el slew no llega a recortar en la parte lineal: lo prueba el caso slew_asimetrico.)"""
     a = ciclo_limite_wien_real(*WS, **ASIM)
     b = ciclo_limite_wien_real(*WS, **ESPEJO)
     assert abs(a["A_fund"] / b["A_fund"] - 1) < 1e-6 and abs(a["T"] / b["T"] - 1) < 1e-6
     assert abs(a["componente_continua_vo"] + b["componente_continua_vo"]) < 1e-6 * a["A_fund"]
     # recorta más arriba (raíl + más bajo): la salida queda con continua negativa
     assert a["componente_continua_vo"] < -1e-3
+
+
+def test_espejo_con_retardo_en_un_solo_lado():
+    """Retardo solo en un lado: el espejo exige que cada lado mire SU t_rec también al entrar en la
+    recuperación (con los dos lados > 0 una mutación que miraba siempre t_rec_mas sobrevivía)."""
+    a = ciclo_limite_wien_real(*WS, gbw="1e6", vsat_mas="2.6", vsat_menos="3.4", t_rec_mas="0",
+                               t_rec_menos="20e-6")
+    b = ciclo_limite_wien_real(*WS, gbw="1e6", vsat_mas="3.4", vsat_menos="2.6", t_rec_mas="20e-6",
+                               t_rec_menos="0")
+    assert abs(a["A_fund"] / b["A_fund"] - 1) < 1e-6 and abs(a["T"] / b["T"] - 1) < 1e-6
+    c = ciclo_limite_wien_real(*WS, gbw="1e6", vsat_mas="2.6", vsat_menos="3.4")
+    assert a["T"] > c["T"] * (1 + 1e-4)          # el retardo del lado − sí actúa
 
 
 def test_retardo_asimetrico_con_integrador():
