@@ -179,7 +179,7 @@ def test_ejemplo_2e6_rodadura_billar_sweet_spot():
     R = 0.05
     res_sweet = calcular({
         "operacion": "rodadura_billar",
-        "entrada": {"M": 0.20, "R": R, "h": 0.40 * R, "F": 15.0},
+        "entrada": {"M": 0.20, "R": R, "h": 0.40 * R, "F": 15.0, "mu": 0.2, "g": 9.81},
     })
     assert res_sweet.ok
     assert res_sweet.valores["es_punto_dulce"] is True

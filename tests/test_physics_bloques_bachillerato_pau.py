@@ -146,7 +146,11 @@ class TestCampGravitatori:
             "operacion": "calculadora_camp_gravitatori_newtonia",
             "entrada": {
                 "modo": "satelite_orbita",
-                "distancia_r_m": 6.371e6,  # Radio Tierra
+                "distancia_r_m": 6.371e6,
+                "G": 6.6743e-11,
+                "M_central_kg": 5.9722e+24,
+                "R_cuerpo_m": 6371000.0,
+                "m_satelite_kg": 1000.0,  # Radio Tierra
             },
         })
         assert res.ok is True
@@ -166,6 +170,9 @@ class TestCampGravitatori:
                 "modo": "satelite_orbita",
                 "altura_km": h_km,
                 "m_satelite_kg": m_sat,
+                "G": 6.6743e-11,
+                "M_central_kg": 5.9722e+24,
+                "R_cuerpo_m": 6371000.0,
             },
         })
         assert res.ok is True
@@ -187,6 +194,10 @@ class TestCampGravitatori:
             "entrada": {
                 "modo": "geoestacionario",
                 "m_satelite_kg": 2000.0,
+                "G": 6.6743e-11,
+                "M_central_kg": 5.9722e+24,
+                "R_cuerpo_m": 6371000.0,
+                "periodo_sideral_s": 86164.09,
             },
         })
         assert res.ok is True

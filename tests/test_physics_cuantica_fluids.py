@@ -100,6 +100,9 @@ def test_gravitacio_kepler_orbites_vis_viva():
             "r_periapsis_m": 6.8e6,
             "r_apoapsis_m": 7.2e6,
             "m_satelite_kg": 1000.0,
+            "masa_central_kg": 5.9722e+24,
+            "masa_satelite_kg": 1000.0,
+            "r_eval_m": 6800000.0,
         },
     })
     assert res.ok
@@ -121,6 +124,7 @@ def test_maniobres_hohmann_transfer():
         "entrada": {
             "r_inicial_m": 6.8e6,
             "r_final_m": 42.164e6,
+            "masa_central_kg": 5.9722e+24,
         },
     })
     assert res.ok
@@ -146,6 +150,8 @@ def test_hidrostatica_arquimedes_pascal():
             "area_embolo_1_m2": 0.02,
             "area_embolo_2_m2": 0.20,
             "fuerza_aplicada_f1_n": 100.0,
+            "presion_superficie_pa": 101325.0,
+            "gravedad_g_m_s2": 9.80665,
         },
     })
     assert res_flota.ok
@@ -170,6 +176,9 @@ def test_hidrodinamica_bernoulli_poiseuille_reynolds():
             "diametro_2_m": 0.05,
             "velocidad_1_m_s": 2.0,
             "presion_1_pa": 250000.0,
+            "gravedad_g_m_s2": 9.80665,
+            "altura_1_m": 0.0,
+            "altura_2_m": 0.0,
         },
     })
     assert res.ok

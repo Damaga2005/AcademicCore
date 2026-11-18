@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-18 (34) - Física, tanda D6: sólido rígido, partículas, colisiones, gravitación y fluidos sin valores por defecto
+
+- `solido_rigido`, `colisiones`, `sistema_particulas`, `gravitacio_i_fluids` y `camp_gravitatori` (24 operaciones) sin `.get(clave, valor)` (eran 149) y con 6 selectores cerrados. Nuevo `vector` en `physics/contrato.py`.
+- Ramas que fijaban un valor, ahora `MISSING_INPUT`: 300 rpm, LEO a 600 km, k = 1/L, θ = 0,35 rad. El momento de inercia solo pide las dimensiones de su geometría.
+- Ya no se inventan la prensa y el empuje en hidrostática, Torricelli y Poiseuille, ni `v_CM = 0` sin velocidades. Una masa en el punto de evaluación de la superposición gravitatoria ya no se salta: `PHYSICAL_LIMIT`.
+- Diferencial de todos los literales de test: 63 comparados, 3 diferencias intencionadas. Nuevo `tests/test_fisica_sin_defaults_mecanica2.py` (26 tests; 15/15 mutaciones). Quedan 68 defaults en 3 ficheros.
+
 ## 2026-11-18 (33) - Física, tanda D5: termodinámica, calor y física estadística sin valores por defecto
 
 - `termodinamica`, `transferencia_calor` y `estadistica_termica` (18 operaciones) sin `.get(clave, valor)` (eran 99), con 4 selectores cerrados y los booleanos (`en_kelvin`, `expansion_libre`) obligatorios y validados.

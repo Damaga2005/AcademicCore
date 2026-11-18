@@ -17,7 +17,13 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    num,
+    req,
+    unsupported,
+    vector,
+)
 
 
 def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -25,19 +31,21 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
 
     E_k,S = E_k,CM + E'_k = 0.5 * M_CM * V_CM^2 + sum(0.5 * m_i * u_i^2)
     """
-    particulas = entrada.get("particulas", [])
+    particulas = req(entrada, "particulas")
+    if not isinstance(particulas, (list, tuple)) or not all(isinstance(p, dict) for p in particulas):
+        raise error("BAD_INPUT", "'particulas' debe ser una lista de objetos con 'm' y 'v'")
     if not particulas:
         raise error("BAD_INPUT", "Se requiere lista de 'particulas' con 'm' y 'v'")
 
-    M_total = sum(float(p.get("m", 1.0)) for p in particulas)
+    M_total = sum(num(p, "m") for p in particulas)
     if M_total <= 0:
         raise error("BAD_MASS", "La masa total debe ser positiva")
 
     # Velocidad del CM
     v_cm = [0.0, 0.0, 0.0]
     for p in particulas:
-        m = float(p.get("m", 1.0))
-        v = [float(x) for x in p.get("v", [0.0, 0.0, 0.0])]
+        m = num(p, "m")
+        v = vector(p, "v")
         while len(v) < 3:
             v.append(0.0)
         for k in range(3):
@@ -50,8 +58,8 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     # 2. Energía cinética interna respecto al CM (SCM): E'_k = sum 0.5 * m_i * u_i^2
     Ek_interna = 0.0
     for p in particulas:
-        m = float(p.get("m", 1.0))
-        v = [float(x) for x in p.get("v", [0.0, 0.0, 0.0])]
+        m = num(p, "m")
+        v = vector(p, "v")
         while len(v) < 3:
             v.append(0.0)
         u_sq = sum((v[k] - v_cm[k]) ** 2 for k in range(3))
@@ -71,8 +79,8 @@ def teorema_konig_energia(entrada: dict[str, Any], traza: Trace) -> dict[str, An
     # Segundo camino independiente: suma directa de energías cinéticas de cada partícula en SLAB
     Ek_directa = 0.0
     for p in particulas:
-        m = float(p.get("m", 1.0))
-        v = [float(x) for x in p.get("v", [0.0, 0.0, 0.0])]
+        m = num(p, "m")
+        v = vector(p, "v")
         while len(v) < 3:
             v.append(0.0)
         Ek_directa += 0.5 * m * sum(c * c for c in v)
@@ -108,22 +116,16 @@ def energia_solido_rodante(entrada: dict[str, Any], traza: Trace) -> dict[str, A
       E_kT = (5/7) * m * g * h (cinética de traslación)
       E_kR = (2/7) * m * g * h (cinética de rotación)
     """
-    m = float(entrada.get("m", 1.0))
-    R = float(entrada.get("R", 0.10))
-    h = float(entrada.get("h", 1.0))
-    g = float(entrada.get("g", 9.81))
-    tipo_solido = entrada.get("tipo", "esfera_maciza")
-
-    if tipo_solido == "esfera_maciza":
-        c = 2.0 / 5.0
-    elif tipo_solido == "cilindro_macizo":
-        c = 0.50
-    elif tipo_solido in ("anillo", "corteza_cilindrica"):
-        c = 1.0
-    elif tipo_solido == "esfera_hueca":
-        c = 2.0 / 3.0
-    else:
-        c = 2.0 / 5.0
+    m = num(entrada, "m")
+    R = num(entrada, "R")
+    h = num(entrada, "h")
+    g = num(entrada, "g")
+    tipo_solido = str(req(entrada, "tipo")).lower()
+    coef = {"esfera_maciza": 2.0 / 5.0, "cilindro_macizo": 0.50, "anillo": 1.0, "corteza_cilindrica": 1.0,
+            "esfera_hueca": 2.0 / 3.0}
+    if tipo_solido not in coef:
+        raise unsupported(f"tipo de sólido «{tipo_solido}» no soportado (válidos: {', '.join(coef)})")
+    c = coef[tipo_solido]
 
     # m*g*h = 0.5*m*(1 + c)*v_CM^2 => v_CM = sqrt( 2*g*h / (1 + c) )
     v_cm = math.sqrt((2.0 * g * h) / (1.0 + c))
@@ -187,11 +189,11 @@ def colision_dos_cuerpos_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Pérdida de energía cinética:
       Delta(Ek) = -0.5 * (1 - e^2) * mu * (v1i - v2i)^2
     """
-    m1 = float(entrada.get("m1", 2.0))
-    m2 = float(entrada.get("m2", 1.0))
-    v1i = float(entrada.get("v1i", 1.0))
-    v2i = float(entrada.get("v2i", 0.0))
-    e = float(entrada.get("e", 1.0))  # 1.0 = elástica, 0.0 = totalmente inelástica
+    m1 = num(entrada, "m1")
+    m2 = num(entrada, "m2")
+    v1i = num(entrada, "v1i")
+    v2i = num(entrada, "v2i")
+    e = num(entrada, "e")  # 1.0 = elástica, 0.0 = totalmente inelástica
 
     if m1 <= 0 or m2 <= 0:
         raise error("BAD_MASS", "Las masas m1 y m2 deben ser estrictamente positivas")
@@ -277,10 +279,10 @@ def colision_masa_pesada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
       v_yf = v_yi
     Efecto rebote móvil / asistencia gravitatoria (slingshot).
     """
-    v_xi = float(entrada.get("v_xi", 10.0))
-    v_yi = float(entrada.get("v_yi", 5.0))
-    V0_x = float(entrada.get("V0_x", 0.0))  # velocidad de la pared/cuerpo masivo
-    e = float(entrada.get("e", 1.0))
+    v_xi = num(entrada, "v_xi")
+    v_yi = num(entrada, "v_yi")
+    V0_x = num(entrada, "V0_x")  # velocidad de la pared/cuerpo masivo
+    e = num(entrada, "e")
 
     # Velocidad final (Ec. B.3.30 con e=1: v_xf = -v_xi + 2*V0_x)
     v_xf = -e * v_xi + (1.0 + e) * V0_x
@@ -341,11 +343,11 @@ def choque_con_muelle_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         En SCM: u1f = -u1i, u2f = -u2i
         En SLAB: v1f = V_CM + u1f, v2f = V_CM + u2f
     """
-    m1 = float(entrada.get("m1", 2.0))
-    m2 = float(entrada.get("m2", 5.0))
-    v1i = float(entrada.get("v1i", 10.0))
-    v2i = float(entrada.get("v2i", 3.0))
-    k = float(entrada.get("k", 1120.0))
+    m1 = num(entrada, "m1")
+    m2 = num(entrada, "m2")
+    v1i = num(entrada, "v1i")
+    v2i = num(entrada, "v2i")
+    k = num(entrada, "k")
 
     if m1 <= 0 or m2 <= 0 or k <= 0:
         raise error("BAD_INPUT", "Las masas m1, m2 y la constante del muelle k deben ser positivas")

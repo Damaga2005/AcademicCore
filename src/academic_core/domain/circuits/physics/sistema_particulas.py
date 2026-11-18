@@ -17,7 +17,13 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    num,
+    req,
+    unsupported,
+    vector,
+)
 from academic_core.domain.circuits.physics.dinamica import G_GRAV
 
 
@@ -28,24 +34,33 @@ def centro_de_masas_discreto(entrada: dict[str, Any], traza: Trace) -> dict[str,
     V_CM = (sum m_i * v_i) / sum m_i
     P_CM = M_CM * V_CM = sum p_i
     """
-    particulas = entrada.get("particulas", [])
-    if not particulas:
+    particulas = req(entrada, "particulas")
+    if not isinstance(particulas, (list, tuple)) or not particulas or not all(isinstance(p, dict) for p in particulas):
         raise error("BAD_INPUT", "Se requiere lista de 'particulas' con masa y posicion")
+    # Las velocidades son opcionales, pero en todas las partículas o en ninguna (antes, v = 0 por defecto)
+    con_v = [p.get("v") is not None for p in particulas]
+    if any(con_v) and not all(con_v):
+        raise error("BAD_INPUT", "da la velocidad «v» de todas las partículas o de ninguna")
+    hay_v = all(con_v)
+
+    def _vel(p: dict[str, Any]) -> list[float]:
+        v = vector(p, "v") if hay_v else [0.0, 0.0, 0.0]  # sin velocidades: solo se usa para r_CM
+        while len(v) < 3:
+            v.append(0.0)
+        return v
 
     M_total = 0.0
     sum_mr = [0.0, 0.0, 0.0]
     sum_mv = [0.0, 0.0, 0.0]
 
     for p in particulas:
-        m = float(p.get("m", 1.0))
+        m = num(p, "m")
         if m <= 0:
             raise error("BAD_MASS", "Todas las masas de las partículas deben ser positivas")
-        r = [float(x) for x in p.get("r", [0.0, 0.0, 0.0])]
-        v = [float(x) for x in p.get("v", [0.0, 0.0, 0.0])]
+        r = vector(p, "r")
+        v = _vel(p)
         while len(r) < 3:
             r.append(0.0)
-        while len(v) < 3:
-            v.append(0.0)
 
         M_total += m
         for k in range(3):
@@ -61,7 +76,7 @@ def centro_de_masas_discreto(entrada: dict[str, Any], traza: Trace) -> dict[str,
         rule="sistemas.cm.discreto",
         label="Centro de masas de sistema discreto de partículas",
         before=f"N={len(particulas)} partículas, M_total={M_total:.4g} kg",
-        after=f"r_CM={r_cm}, V_CM={v_cm}, P_CM={p_cm}",
+        after=f"r_CM={r_cm}" + (f", V_CM={v_cm}, P_CM={p_cm}" if hay_v else ""),
         why="Definición baricéntrica r_CM = sum(m_i * r_i)/M y V_CM = sum(m_i * v_i)/M (Ecs. B.1.1 y B.1.3).",
     )
 
@@ -69,13 +84,11 @@ def centro_de_masas_discreto(entrada: dict[str, Any], traza: Trace) -> dict[str,
     sum_mr_prime = [0.0, 0.0, 0.0]
     sum_mu = [0.0, 0.0, 0.0]
     for p in particulas:
-        m = float(p.get("m", 1.0))
-        r = [float(x) for x in p.get("r", [0.0, 0.0, 0.0])]
-        v = [float(x) for x in p.get("v", [0.0, 0.0, 0.0])]
+        m = num(p, "m")
+        r = vector(p, "r")
+        v = _vel(p)
         while len(r) < 3:
             r.append(0.0)
-        while len(v) < 3:
-            v.append(0.0)
         for k in range(3):
             sum_mr_prime[k] += m * (r[k] - r_cm[k])
             sum_mu[k] += m * (v[k] - v_cm[k])
@@ -90,8 +103,7 @@ def centro_de_masas_discreto(entrada: dict[str, Any], traza: Trace) -> dict[str,
         "valores": {
             "masa_total_MCM": M_total,
             "r_CM": r_cm,
-            "v_CM": v_cm,
-            "P_CM": p_cm,
+            **({"v_CM": v_cm, "P_CM": p_cm} if hay_v else {}),
             "numero_particulas": len(particulas),
         },
         "unidades": {
@@ -117,10 +129,10 @@ def centro_de_masas_continuo(entrada: dict[str, Any], traza: Trace) -> dict[str,
       - placa_semicircular: r_CM = (0, 4*R/(3*pi), 0)
       - cono_solido: z_CM = h / 4 (desde la base)
     """
-    geometria = entrada.get("geometria", "alambre_semicircular")
+    geometria = req(entrada, "geometria")
 
     if geometria == "alambre_semicircular":
-        R = float(entrada.get("R", 1.0))
+        R = num(entrada, "R")
         if R <= 0:
             raise error("BAD_RADIUS", "El radio R debe ser estrictamente positivo")
         # Ejemplo 1.e2: alambre en semicircunferencia y >= 0: y_CM = 2*R / pi ≈ 0.6366 R
@@ -162,7 +174,7 @@ def centro_de_masas_continuo(entrada: dict[str, Any], traza: Trace) -> dict[str,
         }
 
     elif geometria == "placa_semicircular":
-        R = float(entrada.get("R", 1.0))
+        R = num(entrada, "R")
         y_cm = (4.0 * R) / (3.0 * math.pi)
         r_cm = [0.0, y_cm, 0.0]
 
@@ -194,11 +206,11 @@ def momento_cinetico_sistema(entrada: dict[str, Any], traza: Trace) -> dict[str,
     Si V_CM = 0  => L_total = L' (independiente del origen escogido).
     """
     # Ejemplo 2.e1: Dos masas m en extremos de barra 2R rotando a omega k con CM en r_CM y V_CM
-    m = float(entrada.get("m_particula", 1.0))
-    R = float(entrada.get("R", 1.0))
-    omega_z = float(entrada.get("omega_z", 2.0))
-    r_cm = [float(x) for x in entrada.get("r_CM", [0.0, R, 0.0])]
-    v_cm = [float(x) for x in entrada.get("v_CM", [R * omega_z, 0.0, 0.0])]
+    m = num(entrada, "m_particula")
+    R = num(entrada, "R")
+    omega_z = num(entrada, "omega_z")
+    r_cm = vector(entrada, "r_CM")
+    v_cm = vector(entrada, "v_CM")
 
     while len(r_cm) < 3:
         r_cm.append(0.0)
@@ -270,14 +282,14 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
       v1_max = (mu / m1) * v_rel_max
       v2_max = (mu / m2) * v_rel_max
     """
-    modo = entrada.get("modo", "resorte_acoplado")
+    modo = req(entrada, "modo")
 
     if modo == "resorte_acoplado":
         # Ejemplo 4.e2: m1 = m, m2 = 2m, resorte k, deformación delta
-        m1 = float(entrada.get("m1", 1.0))
-        m2 = float(entrada.get("m2", 2.0))
-        k = float(entrada.get("k", 300.0))
-        delta = float(entrada.get("delta", 0.05))
+        m1 = num(entrada, "m1")
+        m2 = num(entrada, "m2")
+        k = num(entrada, "k")
+        delta = num(entrada, "delta")
 
         if m1 <= 0 or m2 <= 0 or k <= 0:
             raise error("BAD_INPUT", "m1, m2 y k deben ser estrictamente positivos")
@@ -339,9 +351,9 @@ def masa_reducida_y_dos_cuerpos(entrada: dict[str, Any], traza: Trace) -> dict[s
 
     elif modo == "gravitatorio":
         # Ejemplo 4.e1: Tierra-Luna
-        m1 = float(entrada.get("M1", 5.97e24))
-        m2 = float(entrada.get("m2", 7.35e22))
-        R = float(entrada.get("R", 3.84e8))  # 384000 km en metros
+        m1 = num(entrada, "M1")
+        m2 = num(entrada, "m2")
+        R = num(entrada, "R")  # 384000 km en metros
 
         mu = (m1 * m2) / (m1 + m2)
         R_cm = (m2 * R) / (m1 + m2)
@@ -403,14 +415,9 @@ def centro_masas_barra_no_uniforme(entrada: dict[str, Any], traza: Trace) -> dic
       lambda_0 = 2*M / (3*L)
       x_CM = (5/9)*L ≈ 0.556*L
     """
-    L = float(entrada.get("L", 1.0))
-    M = float(entrada.get("M", 3.0))
-    k_in = entrada.get("k")
-    if k_in is not None:
-        k = float(k_in)
-    else:
-        # Por defecto UPC B.1.3: k = 1 / L
-        k = 1.0 / L
+    L = num(entrada, "L")
+    M = num(entrada, "M")
+    k = num(entrada, "k")
 
     if L <= 0 or M <= 0 or k < 0:
         raise error("BAD_INPUT", "L > 0, M > 0 y k >= 0 requeridos")

@@ -174,6 +174,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "tipo_rueda": "anillo",
     },
     "rodadura_billar": {
+        "g": 9.81,
         "M": 0.20,
         "R": 0.030,
         "h": 0.012,
@@ -181,6 +182,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "mu": 0.20,
     },
     "rodadura_plano_inclinado": {
+        "g": 9.81,
         "M": 1.0,
         "R": 0.20,
         "theta_grados": 20.0,
@@ -194,6 +196,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         ],
     },
     "energia_solido_rodante": {
+        "g": 9.81,
         "m": 1.0,
         "R": 0.10,
         "h": 1.0,
@@ -333,6 +336,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "R": 100.0,
     },
     "centro_masas_barra_no_uniforme": {
+        "k": 1.0,
         "L": 1.0,
         "M": 3.0,
     },
@@ -404,6 +408,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "v0": 0.0,
     },
     "atwood_con_inercia_polea": {
+        "g": 9.8,
         "m1": 1.0,
         "m2": 2.0,
         "M_polea": 4.0,
@@ -411,6 +416,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "h": 0.70,
     },
     "cilindro_deslizamiento_a_rodadura": {
+        "g": 9.8,
         "v0": 10.0,
         "mu": 0.30,
         "R": 0.20,
@@ -1266,21 +1272,29 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": {
+        "masa_central_kg": 5.9722e+24,
+        "masa_satelite_kg": 1000.0,
+        "r_eval_m": 6800000.0,
         "r_periapsis_m": 6.8e6,
         "r_apoapsis_m": 7.2e6,
-        "m_satelite_kg": 500.0,
     },
     "calculadora_maniobres_hohmann": {
+        "masa_central_kg": 5.9722e+24,
         "r_inicial_m": 6.8e6,
         "r_final_m": 42.164e6,
     },
     "calculadora_hidrostatica_arquimedes": {
+        "presion_superficie_pa": 101325.0,
+        "gravedad_g_m_s2": 9.80665,
         "densidad_fluido_kg_m3": 1000.0,
         "profundidad_h_m": 10.0,
         "volumen_cuerpo_m3": 0.02,
         "densidad_cuerpo_kg_m3": 800.0,
     },
     "calculadora_hidrodinamica_bernoulli_poiseuille": {
+        "gravedad_g_m_s2": 9.80665,
+        "altura_1_m": 0.0,
+        "altura_2_m": 0.0,
         "densidad_fluido_kg_m3": 1000.0,
         "viscosidad_dinamica_pa_s": 1.0e-3,
         "diametro_1_m": 0.08,
@@ -1340,6 +1354,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "t": 3.0,
     },
     "calculadora_camp_gravitatori_newtonia": {
+        "G": 6.6743e-11,
+        "M_central_kg": 5.9722e+24,
+        "R_cuerpo_m": 6371000.0,
         "modo": "satelite_orbita",
         "altura_km": 600.0,
         "m_satelite_kg": 1000.0,

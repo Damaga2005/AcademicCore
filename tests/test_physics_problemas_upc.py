@@ -110,6 +110,7 @@ def test_problema_B_1_3_barra_no_uniforme():
         "entrada": {
             "L": 2.0,
             "M": 6.0,
+            "k": 0.5,
         },
     })
     assert res.ok
@@ -364,6 +365,7 @@ def test_examen_cilindro_deslizamiento_a_rodadura():
             "M": 3.0,
             "tipo": "cilindro_macizo",
             "t": 1.0,
+            "g": 9.8,
         },
     })
     assert res.ok

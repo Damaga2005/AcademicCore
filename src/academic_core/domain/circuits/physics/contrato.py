@@ -16,8 +16,8 @@ from typing import Any
 
 from academic_core.domain.circuits.mathlab.contract import Graph
 from academic_core.domain.circuits.mathlab.trace import (
-    PASO,
     LEVELS,
+    PASO,
     Trace,
 )
 from academic_core.domain.circuits.mathlab.verify import (
@@ -123,6 +123,14 @@ class ResultadoFisica:
             lines.append("desarrollo analítico paso a paso:")
             lines.append(rendered)
         return "\n".join(lines)
+
+
+def vector(entrada: Any, *claves: str, dim: int = 3) -> list[float]:
+    """Vector obligatorio (``req``): lista de 1 a ``dim`` números finitos (las componentes que falten no se rellenan)."""
+    v = req(entrada, *claves)
+    if not isinstance(v, (list, tuple)) or not 1 <= len(v) <= dim:
+        raise error("BAD_INPUT", f"«{claves[0]}» debe ser una lista de 1 a {dim} números, llegó {v!r}")
+    return [num({"c": x}, "c") for x in v]
 
 
 def falta(*opciones: str) -> ValidationError:

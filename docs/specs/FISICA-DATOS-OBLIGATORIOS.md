@@ -42,9 +42,10 @@ Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/
 | Ondas electromagnéticas (31 operaciones) | `ones_electromagnetiques_motor`, `ones_electromagnetiques_pulsades`, `ones_electromagnetiques_cw`, `guies_dones_i_incidencia`, `medis_amb_perdues` | **Sin defaults** (D3): 0 `.get` con valor (eran 351); 16 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas.py`: puerta AST, ablación (también de las claves de los sub-dicts), modos desconocidos, ramas sin dato y regresiones |
 | Ondas mecánicas, acústica y óptica (11 operaciones) | `vibracions_ones_optica`, `optica_ondulatoria`, `acustica_ones`, `optica_geometrica_abcd` | **Sin defaults** (D4): 0 `.get` con valor (eran 147); 9 selectores cerrados (incluido el tipo de elemento ABCD); ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas_optica.py`: puerta AST, ablación de la muestra y de una variante por rama (también de las claves de los elementos de lista), modos desconocidos, ramas sin dato y regresiones |
 | Termodinámica, calor y física estadística (18 operaciones) | `termodinamica`, `transferencia_calor`, `estadistica_termica` | **Sin defaults** (D5): 0 `.get` con valor (eran 99); 4 selectores cerrados; 7 booleanos obligatorios y validados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_termo.py`: puerta AST, ablación (muestras, 18 variantes y elementos de lista), modos desconocidos, booleanos, ramas sin dato y regresiones |
-| Resto de Física | 8 ficheros: sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **217** `.get` con valor | — |
+| Sólido rígido, sistemas de partículas, colisiones, gravitación y fluidos (24 operaciones) | `solido_rigido`, `colisiones`, `sistema_particulas`, `gravitacio_i_fluids`, `camp_gravitatori` | **Sin defaults** (D6): 0 `.get` con valor (eran 149); 6 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT`; nuevo `vector` en `contrato.py` | `tests/test_fisica_sin_defaults_mecanica2.py`: puerta AST, ablación (muestras, 16 variantes y elementos de lista), modos desconocidos, ramas sin dato y regresiones |
+| Resto de Física | 3 ficheros: física moderna y errores | **Pendiente.** Quedan **68** `.get` con valor | — |
 
-Pendiente por fichero (`.get` con valor, conteo de D5): `solido_rigido` 48, `relativitat_nuclear_particules` 38, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
+Pendiente por fichero (`.get` con valor, conteo de D6): `relativitat_nuclear_particules` 38, `cuantica_estat_solid` 21, `errores` 9.
 
 **Corrección del conteo de D2.** El 814 de D2 contaba también las llamadas anidadas, aunque el texto decía lo contrario. Con el mismo método, D2 dejó 814 y D3 deja 463 (814 − 351). Sin contar las anidadas serían 707 y 396. El 1339 de D1 se midió de otra forma que no se ha reconstruido, así que no se compara con estos.
 
@@ -183,9 +184,33 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 | Mutaciones (15: aire por defecto, f = 5 con tipo desconocido, `en_kelvin` por defecto, madera, cuerpo humano, nombres repetidos, cilindro, Cv = 2,5R, N = N_A, U0 = 50 meV, eV por defecto, ΔE = 0,5 eV, N1 = 10¹⁰, intervalo a medias, Cp fijo) | **15/15 detectadas** (la de Cp fijo sobrevivió al primer intento; el test comprueba ahora que los tres caminos de la entropía coinciden) |
 | Ruff en los ficheros tocados | 6 → 5 avisos, ninguno nuevo (se va el `unsupported` sin uso de `transferencia_calor`) |
 
+## 3 sexies. Tanda D6: sólido rígido, sistemas de partículas, colisiones, gravitación y fluidos (local, 2026-11-18)
+
+**Qué cambió en el motor**
+
+- 149 llamadas `.get(clave, valor)` reescritas: las simples con el reescritor automático y las de elementos de lista (`particulas[i].m`, `.v`, `.r`, `masas[i].pos`) y las ramas a mano. Nuevo `vector(d, clave)` en `contrato.py`: lista obligatoria de 1 a 3 números finitos (las componentes que faltan las sigue completando cada función con 0, como antes; es una convención de dimensión, no un dato inventado).
+- Datos que antes ponía el motor: masas, radios, μ, g (9,8 o 9,81 según la función), `G`, la masa y el radio de la Tierra en el campo gravitatorio, la presión atmosférica y g = 9,80665 en hidrostática, las alturas de Bernoulli, etc.
+- Ramas que fijaban un valor: 300 rpm en el freno de zapata; satélite LEO a 600 km sin radio ni altura; k = 1/L en la barra no uniforme; θ = 0,35 rad en el plano inclinado; r_eval = r_periapsis en Kepler.
+- Selectores cerrados (6): geometría del momento de inercia (ahora solo pide sus dimensiones: antes leía R, L, a, b, R1 y R2 para cualquier forma, con 1 m por defecto), cuerpo de la rueda, del plano inclinado, del paso de deslizamiento a rodadura y de la energía del sólido rodante (antes un tipo desconocido era esfera o cilindro macizo), y el modo del campo gravitatorio (antes la presencia de `masas` forzaba la superposición).
+- Resultados que no se pueden calcular ya no salen inventados: la prensa hidráulica y el empuje de Arquímedes en hidrostática solo si se dan sus datos (antes, áreas, fuerza, volumen y densidad por defecto; con áreas ≤ 0, F2 = 0); Torricelli y Poiseuille solo si se dan la altura y la longitud; `v_CM`/`P_CM` del centro de masas discreto solo si hay velocidades (en todas las partículas o en ninguna).
+- Defectos corregidos: en la superposición gravitatoria, una masa en el punto de evaluación se saltaba en silencio (ahora `PHYSICAL_LIMIT`); la superposición exigía la masa y el radio de la Tierra aunque no los usa; Torricelli con h < 0 se recortaba a 0 (ahora `BAD_INPUT`); el reescritor automático dejaba dos alias (`h_altura_m`/`altura_km`, `r_orbita_destino_m`/`altura_destino_km`) evaluando el segundo antes de mirar el primero, corregido a mano.
+- **Clave ignorada en una muestra**: la muestra de Kepler llevaba `m_satelite_kg = 500`, que el motor nunca leyó (lee `masa_satelite_kg`, que valía 1000 por defecto). Se quita de la muestra; el resultado no cambia.
+
+**Opcionales declarados**: `t` del paso a rodadura (v y ω en ese instante), `h_torricelli_m`, `longitud_tuberia_m` y `altura_destino_km` (maniobra de cambio de órbita).
+
+| Comprobación | Resultado |
+|:---|:---|
+| Diferencial D6: todos los literales de los 4 ficheros de test que usan estas operaciones | **63 comparados, 3 diferentes**, intencionados: Torricelli y Poiseuille ya no salen con altura y longitud por defecto (1), y el centro de masas sin velocidades ya no devuelve `v_CM = P_CM = 0` (2) |
+| Muestras: motor anterior vs actual | 24 comparadas, 2 diferentes: solo faltan la prensa (hidrostática) y Torricelli/Poiseuille (Bernoulli), que salían de datos por defecto; el resto de valores, iguales |
+| Batería física | antes de D6: 2060 pasan (con D4 y D5); después: 2060 + **26 nuevos**, 0 fallos |
+| `tests/test_fisica_sin_defaults_mecanica2.py` | 26 tests; ablación de 24 muestras y 16 variantes: 0 supervivientes fuera de los 4 declarados |
+| Mutaciones (15: dimensiones a 1 m, caída de tipo, 300 rpm, θ = 0,35, coeficiente por defecto en colisiones, velocidades a medias, `v_CM` = 0, k = 1/L, prensa siempre, Torricelli recortado, r_eval por defecto, LEO a 600 km, masa en el punto saltada, caída de modo, superposición que pide M) | **15/15 detectadas** (un primer mutante era idéntico al original, error mío; se sustituyó) |
+| Ruff en los ficheros tocados | 7 → 5 avisos, ninguno nuevo |
+
 ## 4. Lo que no está probado
 
 - **El resto de Física** (§2) sigue con valores por defecto.
+- **Regla 11 en D6**: los valores rellenados en `test_physics_bloques_bachillerato_pau.py`, `test_physics_cuantica_fluids.py`, `test_physics_part2.py` y `test_physics_problemas_upc.py` (g, μ, presión atmosférica, constantes de la Tierra…) son los que ponía el motor, no se han cotejado con los enunciados.
 - **Regla 11 en D5**: los valores rellenados en `test_physics_problemas_upc.py` y `test_physics_part3.py` (grados de libertad = 5, `en_kelvin`, g = 9,81, propiedades del agua…) son los que ponía el motor, no se han cotejado con los enunciados UPC.
 - **Regla 11 en D4**: los valores rellenados en los tests de bachillerato/PAU (`fase_inicial_rad` = 0, `sentido` = «+x») son los que ponía el motor, no se han cotejado con los enunciados.
 - **Regla 11 en D3**: igual que en D2, los valores rellenados en tests de exámenes EAFO/UPC (`test_physics_examenes_*_eafo.py`, `test_physics_incidencia_guies_examenes.py`, `test_physics_medis_amb_perdues_examenes.py`, `test_physics_polaritzacio_examenes_upc.py`…) son los que ponía el motor (por ejemplo `c` = 3·10⁸ m/s), no se han cotejado con cada enunciado.

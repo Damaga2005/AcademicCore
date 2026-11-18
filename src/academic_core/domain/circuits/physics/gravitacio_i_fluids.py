@@ -27,6 +27,7 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
 )
 
 # Constantes físicas universales
@@ -40,11 +41,11 @@ RHO_AGUA_PURA = 1000.0          # kg / m^3
 
 def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para gravitación newtoniana, órbitas keplerianas y vis-viva."""
-    m_central_kg = float(entrada.get("masa_central_kg", M_TIERRA))
-    m_satelite_kg = float(entrada.get("masa_satelite_kg", 1000.0))
-    r_periapsis_m = float(entrada.get("r_periapsis_m", 7.0e6))   # ~630 km de altitud sobre la Tierra
-    r_apoapsis_m = float(entrada.get("r_apoapsis_m", 7.0e6))     # Por defecto circular si ra == rp
-    r_eval_m = float(entrada.get("r_eval_m", r_periapsis_m))
+    m_central_kg = num(entrada, "masa_central_kg")
+    m_satelite_kg = num(entrada, "masa_satelite_kg")
+    r_periapsis_m = num(entrada, "r_periapsis_m")   # ~630 km de altitud sobre la Tierra
+    r_apoapsis_m = num(entrada, "r_apoapsis_m")     # Por defecto circular si ra == rp
+    r_eval_m = num(entrada, "r_eval_m")
 
     if m_central_kg <= 0 or m_satelite_kg <= 0 or r_periapsis_m <= 0 or r_apoapsis_m <= 0 or r_eval_m <= 0:
         raise error("BAD_INPUT", "Masas y radios orbitales deben ser estrictamente positivos")
@@ -124,9 +125,9 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para maniobra de transferencia orbital de Hohmann coplanar."""
-    m_central_kg = float(entrada.get("masa_central_kg", M_TIERRA))
-    r_inicial_m = float(entrada.get("r_inicial_m", 6.8e6))   # ~430 km altitud (ej. ISS)
-    r_final_m = float(entrada.get("r_final_m", 42.164e6))    # Órbita geoestacionaria GEO
+    m_central_kg = num(entrada, "masa_central_kg")
+    r_inicial_m = num(entrada, "r_inicial_m")   # ~430 km altitud (ej. ISS)
+    r_final_m = num(entrada, "r_final_m")    # Órbita geoestacionaria GEO
 
     if m_central_kg <= 0 or r_inicial_m <= 0 or r_final_m <= 0:
         raise error("BAD_INPUT", "Masa central y radios orbitales deben ser positivos")
@@ -198,67 +199,83 @@ def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict
 
 def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para hidrostática (Pascal, presión en profundidad, empuje de Arquímedes y flotación)."""
-    densidad_fluido_kg_m3 = float(entrada.get("densidad_fluido_kg_m3", RHO_AGUA_PURA))
-    profundidad_h_m = float(entrada.get("profundidad_h_m", 5.0))
-    presion_superficie_pa = float(entrada.get("presion_superficie_pa", P_ATM_ESTANDAR))
-    g_local = float(entrada.get("gravedad_g_m_s2", G_ACCEL_TIERRA))
+    densidad_fluido_kg_m3 = num(entrada, "densidad_fluido_kg_m3")
+    profundidad_h_m = num(entrada, "profundidad_h_m")
+    presion_superficie_pa = num(entrada, "presion_superficie_pa")
+    g_local = num(entrada, "gravedad_g_m_s2")
 
-    volumen_cuerpo_m3 = float(entrada.get("volumen_cuerpo_m3", 0.05))
-    densidad_cuerpo_kg_m3 = float(entrada.get("densidad_cuerpo_kg_m3", 700.0))
+    if densidad_fluido_kg_m3 <= 0 or profundidad_h_m < 0 or g_local <= 0:
+        raise error("BAD_INPUT", "Densidad del fluido y g positivas, profundidad >= 0")
 
-    area_embolo_1_m2 = float(entrada.get("area_embolo_1_m2", 0.01))
-    area_embolo_2_m2 = float(entrada.get("area_embolo_2_m2", 0.10))
-    fuerza_aplicada_f1_n = float(entrada.get("fuerza_aplicada_f1_n", 50.0))
-
-    if densidad_fluido_kg_m3 <= 0 or profundidad_h_m < 0 or volumen_cuerpo_m3 <= 0 or densidad_cuerpo_kg_m3 <= 0:
-        raise error("BAD_INPUT", "Densidades y volúmenes deben ser positivos, profundidad >= 0")
-
-    # 1. Presión hidrostática
+    # 1. Presión hidrostática (siempre)
     presion_manometrica_pa = densidad_fluido_kg_m3 * g_local * profundidad_h_m
     presion_absoluta_pa = presion_superficie_pa + presion_manometrica_pa
+    valores_extra: dict[str, Any] = {}
+    verificado = math.isclose(presion_absoluta_pa - presion_superficie_pa,
+                              densidad_fluido_kg_m3 * g_local * profundidad_h_m, rel_tol=1e-9, abs_tol=1e-9)
 
-    # 2. Prensa hidráulica
-    if area_embolo_1_m2 > 0 and area_embolo_2_m2 > 0:
-        fuerza_resultante_f2_n = fuerza_aplicada_f1_n * (area_embolo_2_m2 / area_embolo_1_m2)
+    # 2. Prensa hidráulica: solo si se da (los tres datos juntos; antes, áreas <= 0 daban F2 = 0)
+    PRENSA = ("area_embolo_1_m2", "area_embolo_2_m2", "fuerza_aplicada_f1_n")
+    if any(entrada.get(k) is not None for k in PRENSA):
+        area_embolo_1_m2, area_embolo_2_m2, fuerza_aplicada_f1_n = (num(entrada, k) for k in PRENSA)
+        if area_embolo_1_m2 <= 0 or area_embolo_2_m2 <= 0:
+            raise error("BAD_INPUT", "Las áreas de los émbolos deben ser positivas")
         ventaja_mecanica = area_embolo_2_m2 / area_embolo_1_m2
-    else:
-        fuerza_resultante_f2_n = 0.0
-        ventaja_mecanica = 0.0
+        valores_extra["fuerza_prensa_f2_n"] = fuerza_aplicada_f1_n * ventaja_mecanica
+        valores_extra["ventaja_mecanica_prensa"] = ventaja_mecanica
 
-    # 3. Principio de Arquímedes
-    peso_real_cuerpo_n = densidad_cuerpo_kg_m3 * volumen_cuerpo_m3 * g_local
+    # 3. Principio de Arquímedes: solo si se da el cuerpo (volumen y densidad juntos)
+    estado_flotacion = "sin_cuerpo"
+    empuje_arquimedes_n = peso_aparente_n = None
+    if entrada.get("volumen_cuerpo_m3") is not None or entrada.get("densidad_cuerpo_kg_m3") is not None:
+        volumen_cuerpo_m3 = num(entrada, "volumen_cuerpo_m3")
+        densidad_cuerpo_kg_m3 = num(entrada, "densidad_cuerpo_kg_m3")
+        if volumen_cuerpo_m3 <= 0 or densidad_cuerpo_kg_m3 <= 0:
+            raise error("BAD_INPUT", "Volumen y densidad del cuerpo deben ser positivos")
+        peso_real_cuerpo_n = densidad_cuerpo_kg_m3 * volumen_cuerpo_m3 * g_local
 
-    if densidad_cuerpo_kg_m3 <= densidad_fluido_kg_m3:
-        fraccion_sumergida = densidad_cuerpo_kg_m3 / densidad_fluido_kg_m3
-        volumen_sumergido_m3 = fraccion_sumergida * volumen_cuerpo_m3
-        empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
-        peso_aparente_n = 0.0
-        estado_flotacion = "flotante_equilibrio"
-    else:
-        fraccion_sumergida = 1.0
-        volumen_sumergido_m3 = volumen_cuerpo_m3
-        empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
-        peso_aparente_n = peso_real_cuerpo_n - empuje_arquimedes_n
-        estado_flotacion = "hundido"
+        if densidad_cuerpo_kg_m3 <= densidad_fluido_kg_m3:
+            fraccion_sumergida = densidad_cuerpo_kg_m3 / densidad_fluido_kg_m3
+            volumen_sumergido_m3 = fraccion_sumergida * volumen_cuerpo_m3
+            empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
+            peso_aparente_n = 0.0
+            estado_flotacion = "flotante_equilibrio"
+        else:
+            fraccion_sumergida = 1.0
+            volumen_sumergido_m3 = volumen_cuerpo_m3
+            empuje_arquimedes_n = densidad_fluido_kg_m3 * g_local * volumen_sumergido_m3
+            peso_aparente_n = peso_real_cuerpo_n - empuje_arquimedes_n
+            estado_flotacion = "hundido"
 
-    # Doble vía de verificación:
-    if estado_flotacion == "flotante_equilibrio":
-        verificado = math.isclose(empuje_arquimedes_n, peso_real_cuerpo_n, rel_tol=1e-5)
-    else:
-        verificado = math.isclose(peso_aparente_n, peso_real_cuerpo_n - empuje_arquimedes_n, rel_tol=1e-5)
+        # Doble vía de verificación:
+        if estado_flotacion == "flotante_equilibrio":
+            verificado = verificado and math.isclose(empuje_arquimedes_n, peso_real_cuerpo_n, rel_tol=1e-5)
+        else:
+            verificado = verificado and math.isclose(peso_aparente_n, peso_real_cuerpo_n - empuje_arquimedes_n,
+                                                     rel_tol=1e-5)
+        valores_extra.update({
+            "peso_real_cuerpo_n": peso_real_cuerpo_n,
+            "empuje_arquimedes_n": empuje_arquimedes_n,
+            "peso_aparente_n": peso_aparente_n,
+            "volumen_sumergido_m3": volumen_sumergido_m3,
+            "fraccion_sumergida_pct": fraccion_sumergida * 100.0,
+        })
+
+    def _n(x: float | None) -> str:
+        return "—" if x is None else f"{x:.1f} N"
 
     sello = Seal(
         VERIFIED if verificado else DISCREPANT,
         "hidrostatica.arquimedes_pascal",
-        f"p={presion_absoluta_pa/1e3:.1f}kPa, Empuje={empuje_arquimedes_n:.1f}N, {estado_flotacion}",
+        f"p={presion_absoluta_pa/1e3:.1f}kPa, Empuje={_n(empuje_arquimedes_n)}, {estado_flotacion}",
     )
 
     traza.add(
         kind="metodo",
         rule="hidrostatica.llei_fonamental_arquimedes",
         label=f"Hidrostática, Pascal y Arquímedes (h={profundidad_h_m:.1f} m, rho={densidad_fluido_kg_m3:.0f} kg/m3)",
-        before=f"h={profundidad_h_m} m, rho_f={densidad_fluido_kg_m3} kg/m3, rho_s={densidad_cuerpo_kg_m3} kg/m3, V={volumen_cuerpo_m3} m3",
-        after=f"P_abs={presion_absoluta_pa/1e3:.2f} kPa, Empuje={empuje_arquimedes_n:.1f} N, W_aparente={peso_aparente_n:.1f} N, Estado={estado_flotacion}",
+        before=f"h={profundidad_h_m} m, rho_f={densidad_fluido_kg_m3} kg/m3",
+        after=f"P_abs={presion_absoluta_pa/1e3:.2f} kPa, Empuje={_n(empuje_arquimedes_n)}, W_aparente={_n(peso_aparente_n)}, Estado={estado_flotacion}",
         why="Principio fundamental de la hidrostática y balance de fuerzas de superficie e integración de presiones.",
     )
 
@@ -267,13 +284,7 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
             "profundidad_h_m": profundidad_h_m,
             "presion_manometrica_kpa": presion_manometrica_pa / 1e3,
             "presion_absoluta_kpa": presion_absoluta_pa / 1e3,
-            "fuerza_prensa_f2_n": fuerza_resultante_f2_n,
-            "ventaja_mecanica_prensa": ventaja_mecanica,
-            "peso_real_cuerpo_n": peso_real_cuerpo_n,
-            "empuje_arquimedes_n": empuje_arquimedes_n,
-            "peso_aparente_n": peso_aparente_n,
-            "volumen_sumergido_m3": volumen_sumergido_m3,
-            "fraccion_sumergida_pct": fraccion_sumergida * 100.0,
+            **valores_extra,
         },
         "unidades": {
             "profundidad_h_m": "m",
@@ -293,18 +304,19 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
 
 def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para hidrodinámica (continuidad, Bernoulli, Venturi, Torricelli, Poiseuille y Reynolds)."""
-    densidad_fluido_kg_m3 = float(entrada.get("densidad_fluido_kg_m3", RHO_AGUA_PURA))
-    viscosidad_dinamica_pa_s = float(entrada.get("viscosidad_dinamica_pa_s", 1.002e-3))
-    g_local = float(entrada.get("gravedad_g_m_s2", G_ACCEL_TIERRA))
+    densidad_fluido_kg_m3 = num(entrada, "densidad_fluido_kg_m3")
+    viscosidad_dinamica_pa_s = num(entrada, "viscosidad_dinamica_pa_s")
+    g_local = num(entrada, "gravedad_g_m_s2")
 
-    diametro_1_m = float(entrada.get("diametro_1_m", 0.10))
-    diametro_2_m = float(entrada.get("diametro_2_m", 0.05))
-    velocidad_1_m_s = float(entrada.get("velocidad_1_m_s", 2.0))
-    presion_1_pa = float(entrada.get("presion_1_pa", 200000.0))
-    h1_m = float(entrada.get("altura_1_m", 0.0))
-    h2_m = float(entrada.get("altura_2_m", 0.0))
+    diametro_1_m = num(entrada, "diametro_1_m")
+    diametro_2_m = num(entrada, "diametro_2_m")
+    velocidad_1_m_s = num(entrada, "velocidad_1_m_s")
+    presion_1_pa = num(entrada, "presion_1_pa")
+    h1_m = num(entrada, "altura_1_m")
+    h2_m = num(entrada, "altura_2_m")
 
-    longitud_tuberia_m = float(entrada.get("longitud_tuberia_m", 10.0))
+    # La longitud de tubería (Poiseuille) y la altura de Torricelli solo añaden su resultado
+    longitud_tuberia_m = num(entrada, "longitud_tuberia_m") if entrada.get("longitud_tuberia_m") is not None else None
 
     if densidad_fluido_kg_m3 <= 0 or viscosidad_dinamica_pa_s <= 0 or diametro_1_m <= 0 or diametro_2_m <= 0:
         raise error("BAD_INPUT", "Densidad, viscosidad y diámetros deben ser estrictamente positivos")
@@ -320,12 +332,20 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
     presion_2_pa = cabeza_total_1 - (0.5 * densidad_fluido_kg_m3 * (velocidad_2_m_s**2) + densidad_fluido_kg_m3 * g_local * h2_m)
     delta_p_venturi = presion_1_pa - presion_2_pa
 
-    h_torricelli_m = float(entrada.get("h_torricelli_m", 2.5))
-    v_torricelli = math.sqrt(2.0 * g_local * max(0.0, h_torricelli_m))
+    extra: dict[str, Any] = {}
+    if entrada.get("h_torricelli_m") is not None:
+        h_torricelli_m = num(entrada, "h_torricelli_m")
+        if h_torricelli_m < 0:
+            raise error("BAD_INPUT", "La altura de Torricelli debe ser >= 0")  # antes se recortaba a 0
+        extra["v_torricelli_m_s"] = math.sqrt(2.0 * g_local * h_torricelli_m)
 
     # 3. Poiseuille
-    radio_1 = diametro_1_m / 2.0
-    delta_p_poiseuille_pa = (8.0 * viscosidad_dinamica_pa_s * longitud_tuberia_m * caudal_q) / (math.pi * (radio_1**4))
+    if longitud_tuberia_m is not None:
+        if longitud_tuberia_m <= 0:
+            raise error("BAD_INPUT", "La longitud de la tubería debe ser positiva")
+        radio_1 = diametro_1_m / 2.0
+        delta_p = (8.0 * viscosidad_dinamica_pa_s * longitud_tuberia_m * caudal_q) / (math.pi * (radio_1**4))
+        extra["delta_p_poiseuille_kpa"] = delta_p / 1e3
 
     # 4. Reynolds
     reynolds_1 = (densidad_fluido_kg_m3 * velocidad_1_m_s * diametro_1_m) / viscosidad_dinamica_pa_s
@@ -364,8 +384,7 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
             "presion_1_kpa": presion_1_pa / 1e3,
             "presion_2_kpa": presion_2_pa / 1e3,
             "delta_p_venturi_kpa": delta_p_venturi / 1e3,
-            "v_torricelli_m_s": v_torricelli,
-            "delta_p_poiseuille_kpa": delta_p_poiseuille_pa / 1e3,
+            **extra,
             "numero_reynolds_1": reynolds_1,
         },
         "unidades": {
