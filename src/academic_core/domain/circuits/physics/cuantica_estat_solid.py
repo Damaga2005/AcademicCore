@@ -48,7 +48,7 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
     lambda_eval_m = float(entrada.get("lambda_eval_m", 500e-9))   # 500 nm
 
     if temperatura_k <= 0 or emisividad <= 0 or emisividad > 1.0 or area_m2 <= 0 or lambda_eval_m <= 0:
-        return error("BAD_INPUT", "Temperatura, área y longitud de onda deben ser positivas, emisividad en (0, 1]")
+        raise error("BAD_INPUT", "Temperatura, área y longitud de onda deben ser positivas, emisividad en (0, 1]")
 
     # 1. Ley de desplazamiento de Wien: lambda_max = b / T
     lambda_max = WIEN_B / temperatura_k
@@ -120,7 +120,7 @@ def calculadora_efecte_fotoelectric_compton(entrada: dict[str, Any], traza: Trac
     angulo_compton_deg = float(entrada.get("angulo_compton_deg", 90.0))
 
     if lambda_incidente_m <= 0 or trabajo_extraccion_ev <= 0:
-        return error("BAD_INPUT", "Longitud de onda y función de trabajo deben ser positivas")
+        raise error("BAD_INPUT", "Longitud de onda y función de trabajo deben ser positivas")
 
     # 1. Efecto fotoeléctrico:
     frecuencia_fot = C_LIGHT / lambda_incidente_m
@@ -223,7 +223,7 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
     ancho_barrera_nm = float(entrada.get("ancho_barrera_nm", 0.5))
 
     if ancho_pozo_nm <= 0 or masa_particula_kg <= 0 or nivel_n < 1:
-        return error("BAD_INPUT", "El ancho del pozo y la masa deben ser positivos, nivel cuántico n >= 1")
+        raise error("BAD_INPUT", "El ancho del pozo y la masa deben ser positivos, nivel cuántico n >= 1")
 
     # 1. Pozo cuántico infinito 1D:
     l_m = ancho_pozo_nm * 1e-9
@@ -314,7 +314,7 @@ def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: T
     mu_p_m2_vs = float(entrada.get("mu_p_movilidad", 0.045))      # m^2 / (V * s) huecos
 
     if temperatura_k <= 0 or bandgap_ev <= 0 or nc_m3 <= 0 or nv_m3 <= 0:
-        return error("BAD_INPUT", "Temperatura, bandgap y densidades de estados deben ser positivas")
+        raise error("BAD_INPUT", "Temperatura, bandgap y densidades de estados deben ser positivas")
 
     k_b_t_ev = (K_BOLTZMANN * temperatura_k) / Q_E
 

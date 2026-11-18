@@ -47,7 +47,7 @@ def calculadora_gravitacio_kepler_orbites(entrada: dict[str, Any], traza: Trace)
     r_eval_m = float(entrada.get("r_eval_m", r_periapsis_m))
 
     if m_central_kg <= 0 or m_satelite_kg <= 0 or r_periapsis_m <= 0 or r_apoapsis_m <= 0 or r_eval_m <= 0:
-        return error("BAD_INPUT", "Masas y radios orbitales deben ser estrictamente positivos")
+        raise error("BAD_INPUT", "Masas y radios orbitales deben ser estrictamente positivos")
 
     if r_apoapsis_m < r_periapsis_m:
         r_periapsis_m, r_apoapsis_m = r_apoapsis_m, r_periapsis_m
@@ -129,7 +129,7 @@ def calculadora_maniobres_hohmann(entrada: dict[str, Any], traza: Trace) -> dict
     r_final_m = float(entrada.get("r_final_m", 42.164e6))    # Órbita geoestacionaria GEO
 
     if m_central_kg <= 0 or r_inicial_m <= 0 or r_final_m <= 0:
-        return error("BAD_INPUT", "Masa central y radios orbitales deben ser positivos")
+        raise error("BAD_INPUT", "Masa central y radios orbitales deben ser positivos")
 
     mu_grav = G_GRAVITACIONAL * m_central_kg
 
@@ -211,7 +211,7 @@ def calculadora_hidrostatica_arquimedes(entrada: dict[str, Any], traza: Trace) -
     fuerza_aplicada_f1_n = float(entrada.get("fuerza_aplicada_f1_n", 50.0))
 
     if densidad_fluido_kg_m3 <= 0 or profundidad_h_m < 0 or volumen_cuerpo_m3 <= 0 or densidad_cuerpo_kg_m3 <= 0:
-        return error("BAD_INPUT", "Densidades y volúmenes deben ser positivos, profundidad >= 0")
+        raise error("BAD_INPUT", "Densidades y volúmenes deben ser positivos, profundidad >= 0")
 
     # 1. Presión hidrostática
     presion_manometrica_pa = densidad_fluido_kg_m3 * g_local * profundidad_h_m
@@ -307,7 +307,7 @@ def calculadora_hidrodinamica_bernoulli_poiseuille(entrada: dict[str, Any], traz
     longitud_tuberia_m = float(entrada.get("longitud_tuberia_m", 10.0))
 
     if densidad_fluido_kg_m3 <= 0 or viscosidad_dinamica_pa_s <= 0 or diametro_1_m <= 0 or diametro_2_m <= 0:
-        return error("BAD_INPUT", "Densidad, viscosidad y diámetros deben ser estrictamente positivos")
+        raise error("BAD_INPUT", "Densidad, viscosidad y diámetros deben ser estrictamente positivos")
 
     # 1. Continuidad
     area_1 = math.pi * ((diametro_1_m / 2.0)**2)

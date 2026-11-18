@@ -24,7 +24,12 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    num,
+    req,
+    unsupported,
+)
 
 
 def _norm(v: tuple[float, ...]) -> float:
@@ -51,8 +56,8 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
     Calcula velocidad media global, velocidades instantáneas promedio en intervalos,
     aceleraciones en intervalos y determina si el movimiento es acelerado.
     """
-    ts = [float(t) for t in entrada.get("t", [])]
-    xs = [float(x) for x in entrada.get("x", [])]
+    ts = [float(t) for t in req(entrada, "t")]
+    xs = [float(x) for x in req(entrada, "x")]
 
     if len(ts) != len(xs) or len(ts) < 2:
         raise error("BAD_INPUT", "Se requieren listas 't' y 'x' con al menos 2 mediciones del mismo tamaño")
@@ -156,11 +161,11 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     - a(t) = alpha * t (lineal en el tiempo)
     - a(t) = alpha * t^n
     """
-    tipo = entrada.get("tipo", "lineal")
-    alpha = float(entrada.get("alpha", 0.10))
-    v0 = float(entrada.get("v0", 0.0))
-    x0 = float(entrada.get("x0", 0.0))
-    t = float(entrada.get("t", 5.0))
+    tipo = req(entrada, "tipo")
+    alpha = num(entrada, "alpha")
+    v0 = num(entrada, "v0")
+    x0 = num(entrada, "x0")
+    t = num(entrada, "t")
 
     if tipo == "constante":
         # a = alpha
@@ -256,8 +261,8 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
       v: [vx, vy, vz] (o 2D)
       a: [ax, ay, az] (o 2D)
     """
-    v_raw = [float(x) for x in entrada.get("v", [1.0, 3.0, 0.0])]
-    a_raw = [float(x) for x in entrada.get("a", [-1.0, 1.0, 0.0])]
+    v_raw = [float(x) for x in req(entrada, "v")]
+    a_raw = [float(x) for x in req(entrada, "a")]
 
     while len(v_raw) < 3:
         v_raw.append(0.0)
@@ -379,15 +384,15 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
       a_cor = 2 * omega x v_rel  (o aceleración inercial -2*omega x v_rel)
       a_cen = omega x (omega x r')  (o inercial centrífuga -omega x (omega x r'))
     """
-    r_prime = tuple(float(x) for x in entrada.get("r_prime", [0.0, 0.0, 0.0]))
-    v_rel = tuple(float(x) for x in entrada.get("v_rel", [0.0, 0.0, 0.0]))
-    a_rel = tuple(float(x) for x in entrada.get("a_rel", [0.0, 0.0, 0.0]))
+    r_prime = tuple(float(x) for x in req(entrada, "r_prime"))
+    v_rel = tuple(float(x) for x in req(entrada, "v_rel"))
+    a_rel = tuple(float(x) for x in req(entrada, "a_rel"))
 
-    omega = tuple(float(x) for x in entrada.get("omega", [0.0, 0.0, 0.0]))
-    alpha = tuple(float(x) for x in entrada.get("alpha", [0.0, 0.0, 0.0]))
+    omega = tuple(float(x) for x in req(entrada, "omega"))
+    alpha = tuple(float(x) for x in req(entrada, "alpha"))
 
-    v_a = tuple(float(x) for x in entrada.get("v_a", [0.0, 0.0, 0.0]))
-    a_a = tuple(float(x) for x in entrada.get("a_a", [0.0, 0.0, 0.0]))
+    v_a = tuple(float(x) for x in req(entrada, "v_a"))
+    a_a = tuple(float(x) for x in req(entrada, "a_a"))
 
     # omega x r'
     w_x_r = _cross(omega, r_prime)
@@ -481,12 +486,12 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       d2r_dt2: aceleración radial d2r/dt2
       d2phi_dt2: aceleración angular alpha = d2phi/dt2
     """
-    r = float(entrada.get("r", 4.0))
-    phi = float(entrada.get("phi", math.pi / 2.0))
-    dr_dt = float(entrada.get("dr_dt", -6.0))
-    omega = float(entrada.get("dphi_dt", -2.0))
-    d2r_dt2 = float(entrada.get("d2r_dt2", 0.0))
-    alpha = float(entrada.get("d2phi_dt2", 0.0))
+    r = num(entrada, "r")
+    phi = num(entrada, "phi")
+    dr_dt = num(entrada, "dr_dt")
+    omega = num(entrada, "dphi_dt")
+    d2r_dt2 = num(entrada, "d2r_dt2")
+    alpha = num(entrada, "d2phi_dt2")
 
     if r <= 0:
         raise error("BAD_RADIUS", "El radio polar r debe ser estrictamente positivo")
@@ -613,10 +618,10 @@ def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
          Velocidad perpendicular efectiva: v_perp = sqrt(v_barca^2 - v_rio^2) = v_barca * cos(phi)
          t_2 = ancho / v_perp
     """
-    ancho = float(entrada.get("ancho", 300.0))  # metros
-    v_rio_in = float(entrada.get("v_rio", 2.8))   # km/h o m/s
-    v_barca_in = float(entrada.get("v_barca", 5.6))
-    en_kmh = bool(entrada.get("en_kmh", True))
+    ancho = num(entrada, "ancho")  # metros
+    v_rio_in = num(entrada, "v_rio")   # km/h o m/s
+    v_barca_in = num(entrada, "v_barca")
+    en_kmh = bool(req(entrada, "en_kmh"))
 
     if en_kmh:
         v_rio = v_rio_in / 3.6
@@ -656,7 +661,9 @@ def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         rule="cinematica.galileo.cruce_rio",
         label="Composición galileana de velocidades en el cruce de un río",
         before=f"ancho={ancho} m, v_rio={v_rio:.4g} m/s, v_barca={v_barca:.4g} m/s",
-        after=f"t_minimo={t1_min:.3g} min, t_enfrente={t2_min:.3g} min (phi={phi_rad:.3g} rad)",
+        after=(f"t_minimo={t1_min:.3g} min, t_enfrente={t2_min:.3g} min (phi={phi_rad:.3g} rad)"
+               if posible_enfrente else
+               f"t_minimo={t1_min:.3g} min; v_barca <= v_rio: no se puede llegar enfrente"),
         why="v_tierra = v_relativa + v_arrastre (Galileo) aplicado a los ejes longitudinal y transversal.",
         latex=_latex_rio(ancho, v_rio, v_barca, t1_s, desviacion_aguas_abajo, phi_grados, v_perp, t2_s),
     )

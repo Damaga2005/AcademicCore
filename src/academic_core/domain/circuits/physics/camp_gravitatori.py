@@ -43,7 +43,7 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
     R = float(entrada.get("R_cuerpo_m", entrada.get("R", R_TIERRA)))
 
     if M <= 0 or R <= 0 or G <= 0:
-        return error("BAD_INPUT", "Masa central, radio y constante G deben ser estrictamente positivos")
+        raise error("BAD_INPUT", "Masa central, radio y constante G deben ser estrictamente positivos")
 
     modo = str(entrada.get("modo", "satelite_orbita")).lower()
 
@@ -125,7 +125,7 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
         r_orb = R + h_orb
 
     if r_orb < R:
-        return error("BAD_INPUT", "El radio de la órbita no puede ser inferior al radio del cuerpo central")
+        raise error("BAD_INPUT", "El radio de la órbita no puede ser inferior al radio del cuerpo central")
 
     # 1. Gravedad en superficie g0 y gravedad a la altura h:
     g0 = (G * M) / (R**2)

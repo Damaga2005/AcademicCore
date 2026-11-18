@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Pasos en LaTeX: inventario y cobertura (catálogo canónico)
 
-Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda Física-B3). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
+Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda D1: defectos del motor y datos obligatorios). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
 
 Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasificar o sin test es un gap, no un éxito.
 
@@ -21,7 +21,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | # | Modelo | Definición | Productores (aprox.) | Vista(s) actual(es) | Adaptador al común | Estado LaTeX |
 |:-:|:---|:---|:---|:---|:---|:---|
 | 1 | `Step`/`Trace` | `mathlab/trace.py` | **1936 llamadas a la traza en 76 ficheros** de `mathlab/` (recuento corregido en MathLab-B: el «95 en 28 ficheros» de la tanda 1 era un error del grep) más 35 `PasoResolucion` en `limites_metodos.py`. Incluye pasos de prosa | `ui/math_lab.py` (`PasosPanel` → `LatexStepsView` desde MathLab-A) | — (es el común) | **64 puntos con `latex=`**: 6 en MathLab-A (`derivar`, `gradiente`) y 58 en MathLab-B (`integrar`, `primitiva`, `impropia`, `limite`; §6). El resto de operaciones, pendiente |
-| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/`. En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **136 de 266 llamadas con `latex=`**: mecánica de la partícula (§7) y electromagnetismo completo: electrostática, capacidad y corriente continua (§8), magnetismo e inducción (§9) y electromagnetismo canónico, motor general y medios (§10). El resto, pendiente |
+| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 268 llamadas en 37 ficheros de `physics/` (266 hasta Física-B3; D1 añade los pasos de RL y bimetálico). En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **138 de 268 llamadas con `latex=`**: mecánica de la partícula (§7) y electromagnetismo completo: electrostática, capacidad y corriente continua (§8), magnetismo e inducción (§9), electromagnetismo canónico, motor general y medios (§10) y los pasos nuevos de RL y bimetálico (§11). El resto, pendiente |
 | 3 | `symbolic.steps.Step`/`StepLog` | `symbolic/steps.py` (no editable) | 71 `add` en `symbolic/`; también lo usan `mathlab/{calculators,trig,impropia,derive_mv,multiple}.py`, `circuits/pasos.py`, `execution/{symbolic,uncertainty}.py` | a través de MathLab y otros | `desde_symbolic` (con LaTeX de `mathlab/latex_e01.py`) | `latex_e01` traduce las formas de texto de E0.1. **Verificado** para los pasos de derivación y de simplificación (corpus de 38 funciones más 3 gradientes). Los de integración y ecuaciones **no están verificados**. Las copias de pasos E0.1 en `calculators.py` (integrales) y en `trig`, `impropia` y `multiple` siguen sin `latex=` |
 | 4 | `Paso` (circuitos) | `circuits/circuits/pasos.py` | 20 construcciones `Paso(` en 7 ficheros | `TransformPage` (`ui/schematic.py`), `ui/circuits.py`, exportación `ui/exporta_pasos.py` | `desde_paso_circuito` | 0 migrados |
 | 5 | `PasoE` (tutor) | `circuits/tutor/explicable.py` | 4 construcciones en 2 ficheros | `ui/circuits_tutor.py` | `desde_paso_tutor` | 0 migrados |
@@ -49,7 +49,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 |:---|:---|
 | Modelos en alcance | 7 (filas 1-7) |
 | Modelos excluidos (confirmados, con motivo) | 2 (filas 8-9) |
-| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 136 de Física (mecánica y electromagnetismo) |
+| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 138 de Física (mecánica y electromagnetismo) |
 | Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 130 de Física y los demás modelos |
 | Vistas con LaTeX | 2 de 7 (pasos de MathLab y de Física) |
 | Empaquetado `.exe` con QWebEngine | no verificado (lo prueba el usuario en Windows) |
@@ -128,7 +128,7 @@ Evidencia (local, 2026-11-18):
 - **Fuera de esta tanda:** de `clasica_motor.py`, `colision.teorema_koenig`, `solido_rigido.rodadura_rampa` y `termodinamica.ciclo_carnot`.
 - **Pendiente:** las otras 228 llamadas de `physics/` (electromagnetismo, ondas, óptica, termodinámica, sólido rígido, colisiones, sistemas de partículas, física moderna…).
 
-**Defectos previos del motor vistos de paso, no corregidos (fuera del alcance de la Fase 2):**
+**Defectos previos del motor vistos de paso (fuera del alcance de la Fase 2). Los tres, corregidos en la tanda D1 (§11):**
 - `cruce_rio_relativo` con `v_barca ≤ v_río` lanza `TypeError`: el `after` formatea `t2_min` (que es `None`) con `:.3g`. El LaTeX de esa rama se prueba llamando a `_latex_rio` directamente.
 - `calculadora_moviment_circular_mcu_mcua` (radio ≤ 0) y `calculadora_dinamica_newton_general` (masa ≤ 0) hacen `return error(...)` en vez de `raise`: devuelven la excepción como si fuera el resultado.
 - `calculadora_energia_pozo_potencial_general` clasifica la «estabilidad» y calcula ω con `U''(x)` en el punto pedido, aunque ese punto no sea de equilibrio. El LaTeX escribe exactamente lo que hace el motor («U''(x) > 0 ⟹ estable»), sin corregirlo.
@@ -176,7 +176,7 @@ Evidencia (local, 2026-11-18):
 - **Pendiente de Física-B (bloque B3):** `electromagnetisme_canonico`, `electromagnetisme_motor` y `medis_dielectrics_magnetics`.
 - El paso de Meissner no tiene números: su LaTeX es la conclusión (χ_m = −1, K_m = 0, B = 0).
 
-**Defecto previo del motor visto de paso, no corregido:** `generador_corrent_altern_i_bobina_giratoria` en modo `bobina_giratoria` usa siempre A = π·0,03² e ignora el área de la entrada. El LaTeX escribe el área que usa el motor.
+**Defecto previo del motor visto de paso (corregido en D1, §11):** `generador_corrent_altern_i_bobina_giratoria` en modo `bobina_giratoria` usa siempre A = π·0,03² e ignora el área de la entrada. El LaTeX escribe el área que usa el motor.
 
 **Dos fallos más del oráculo común, encontrados en este bloque y corregidos (afectan a A y B1):**
 1. Un trozo con solo números que sympy no leía **se saltaba en silencio**. Ahora hace fallar el test (regla 6). Los tres bloques pasan con esta regla: ningún trozo numérico queda sin leer.
@@ -200,7 +200,7 @@ Evidencia (local, 2026-11-18):
 
 **Resultados por cuadratura:** en `electromagnetisme_motor.py` varios resultados salen de integración numérica (Simpson): V(r) y U en las distribuciones de Gauss, ΔV entre dos radios, la carga de la superficie cilíndrica comprobada por Simpson, el campo E del arco no uniforme y la superposición de varillas. Se escriben como **dato** («≈ valor», con «cuadratura» o «Simpson» en el símbolo), sin fórmula cerrada inventada, y el oráculo **no** los cuenta como comprobados. Las magnitudes con fórmula cerrada (Q, E(r) por Gauss, V_O del arco, el anillo…) sí llevan plantilla y se comprueban.
 
-**Defectos previos del motor vistos de paso, no corregidos:** varias funciones de `electromagnetisme_motor.py` y `electromagnetisme_canonico.py` hacen `return error(...)` en vez de `raise` (el mismo patrón visto en Física-A). Los modos RL y bimetálico de `electromagnetisme_motor.py` no emiten ningún paso (no hay nada que migrar).
+**Defectos previos del motor vistos de paso (corregidos en D1, §11):** varias funciones de `electromagnetisme_motor.py` y `electromagnetisme_canonico.py` hacen `return error(...)` en vez de `raise` (el mismo patrón visto en Física-A). Los modos RL y bimetálico de `electromagnetisme_motor.py` no emiten ningún paso (no hay nada que migrar).
 
 Evidencia (local, 2026-11-18):
 
@@ -212,3 +212,17 @@ Evidencia (local, 2026-11-18):
 | Mutaciones (solo LaTeX): 22 cambios | manual | **22/22 detectadas** |
 
 **Lo que no prueba:** que la ley escrita sea la adecuada ni que el motor acierte (regla 11, no auditada en este bloque). Tampoco el `.exe` en Windows.
+
+## 11. Tanda D1 (2026-11-18): defectos del motor anotados en §7-§10
+
+No es una tanda de LaTeX: corrige los defectos del motor que §7, §9 y §10 dejaron anotados. La política de datos obligatorios (sin valores por defecto) que empieza en esta tanda está en `docs/specs/FISICA-DATOS-OBLIGATORIOS.md`.
+
+- `return error(...)` / `return unsupported(...)` → `raise` en **todo** `physics/` (58 sitios en 14 ficheros, no solo los anotados). Antes, `calcular` recibía la excepción como resultado y fallaba con `AttributeError`. Un sitio llamaba a `error` con un solo argumento (`ones_electromagnetiques_cw.py`).
+- `cruce_rio_relativo` con `v_barca ≤ v_río`: el `after` ya no formatea `None` y dice que no se puede llegar enfrente.
+- `calculadora_energia_pozo_potencial_general`: la estabilidad y ω solo se dan si el punto pedido es de equilibrio (|F| ≤ 10⁻⁹ × los términos de U'); si no, `tipo_estabilidad = "no_es_equilibrio"` y el LaTeX escribe `F(x) ≠ 0 ⟹ x no es punto de equilibrio`. Nuevo valor `equilibrios`: las raíces reales de U'(x) = 0, cada una clasificada. La muestra canónica (x = 0,5 en U = 20x²) ahora dice «no es equilibrio» (antes «estable»).
+- `generador_corrent_altern_i_bobina_giratoria`, modo `bobina_giratoria`: usa el área de la entrada (`area` o `radi`, obligatoria) y ΔΦ = N·B·A·(1 − cos θ), suponiendo normal ∥ B al empezar (hipótesis declarada). Antes: A = π·0,03² fija y factor 2 a 180°, 1 a cualquier otro ángulo (mal, p. ej., a 60°).
+- `calculadora_induccio_i_acoblament_general`, modo RL: tiene nombre (`transitorio_rl`) y emite su paso con LaTeX (τ, I∞, I(t), V_L, V_R, U_L). Antes era la rama `else`: **cualquier tipo desconocido** calculaba un RL con datos inventados.
+- `calculadora_poynting_i_medis_general`, modo bimetálico: emite su paso con LaTeX (áreas, conductancias, R_eq, reparto de corriente, E, P) y valida 0 < R1 < R2.
+
+Evidencia (local): el corpus de B3 recorre las 2 reglas nuevas (`N_REGLAS` 26 → 28); oráculo de B3 **127 líneas comprobadas, 0 falsas**; B2 116 (por el caso de 60° de la bobina). Física-A **246 líneas**: la muestra del pozo ya no escribe ω y hay un caso nuevo con todos los coeficientes ≠ 0. Mutaciones de las plantillas y el código nuevos: **12/12**. Dos sobrevivían en el primer intento (el factor antiguo de la bobina, que coincide a 90° y 180°, y un signo de c₁ en el pozo, que en los casos solo valía 0): ahora cada uno tiene su caso. Tests de regresión en `tests/test_fisica_sin_defaults.py`.
+

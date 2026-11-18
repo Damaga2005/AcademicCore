@@ -45,20 +45,20 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         phi0 = float(entrada.get("fase_inicial_rad", math.radians(float(entrada.get("fase_inicial_deg", 0.0)))))
 
         if A <= 0:
-            return error("BAD_INPUT", "La amplitud del MAS debe ser estrictamente positiva")
+            raise error("BAD_INPUT", "La amplitud del MAS debe ser estrictamente positiva")
 
         # Frecuencia angular omega directa o calculada a partir de m y k (o L y g para péndulo):
         if ("constante_elastica_k_N_m" in entrada or "k_muelle_N_m" in entrada or "k" in entrada) and ("masa_m_kg" in entrada or "m" in entrada):
             k_val = float(entrada.get("constante_elastica_k_N_m", entrada.get("k_muelle_N_m", entrada.get("k", 10.0))))
             m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
             if k_val <= 0 or m_val <= 0:
-                return error("BAD_INPUT", "k y masa deben ser positivas")
+                raise error("BAD_INPUT", "k y masa deben ser positivas")
             omega = math.sqrt(k_val / m_val)
         elif "longitud_pendulo_L_m" in entrada or "L_pendulo_m" in entrada:
             L_val = float(entrada.get("longitud_pendulo_L_m", entrada.get("L_pendulo_m", 1.0)))
             g_val = float(entrada.get("g_m_s2", entrada.get("g", 9.81)))
             if L_val <= 0 or g_val <= 0:
-                return error("BAD_INPUT", "Longitud de péndulo y gravedad deben ser positivas")
+                raise error("BAD_INPUT", "Longitud de péndulo y gravedad deben ser positivas")
             omega = math.sqrt(g_val / L_val)
             m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
             k_val = m_val * (omega**2)

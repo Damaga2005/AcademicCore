@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-18 (29) - Física, tanda D1: defectos del motor y datos obligatorios en mecánica
+
+- `return error(...)`/`return unsupported(...)` → `raise` en todo `physics/` (58 sitios en 14 ficheros): antes `calcular` fallaba con `AttributeError`.
+- Corregidos: `cruce_rio_relativo` con v_barca ≤ v_río (TypeError); el pozo polinómico ya no clasifica la estabilidad fuera del equilibrio y lista los equilibrios reales; la bobina giratoria usa el área de la entrada y ΔΦ = NBA(1 − cos θ); los modos RL (ahora con nombre, `transitorio_rl`) y bimetálico emiten su paso con LaTeX.
+- Sin valores por defecto en mecánica (7 ficheros): un dato que falta da `MISSING_INPUT`; un modo o tipo desconocido da `BAD_INPUT` (antes caía en un modo por defecto). Nuevos `req`, `num`, `angulo_rad` y `falta` en `physics/contrato.py`. Las muestras escriben los datos que antes ponía el motor, con el mismo valor.
+- `docs/specs/FISICA-DATOS-OBLIGATORIOS.md`: política y matriz. Quedan 1339 defaults en otros 30 ficheros de Física.
+- Nuevo `tests/test_fisica_sin_defaults.py`: puerta AST, ablación de todas las claves del corpus de mecánica y regresiones.
+
 ## 2026-11-18 (28) - Fase 2 (pasos LaTeX), tanda Física-B3: electromagnetismo canónico, motor general y medios
 
 - `latex=` en 26 llamadas más: `electromagnetisme_canonico` (5), `electromagnetisme_motor` (13) y `medis_dielectrics_magnetics` (8). Física: 136 de 266 (mecánica y todo el electromagnetismo).

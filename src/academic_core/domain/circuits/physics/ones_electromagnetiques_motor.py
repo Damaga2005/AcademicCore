@@ -337,7 +337,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
     else:
         T_fwhm = float(entrada.get("T_fwhm_s", 1.0e-9))
         if T_fwhm <= 0:
-            return error("BAD_INPUT", "T_fwhm_s debe ser positivo")
+            raise error("BAD_INPUT", "T_fwhm_s debe ser positivo")
 
         # Relación entre FWHM y parámetro de escala T0
         if envolvente in ("gaussiana", "gaussian"):
@@ -769,7 +769,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
 
         norm_u_sq = sum(ui**2 for ui in u)
         if norm_u_sq == 0:
-            return error("BAD_INPUT", "El vector director u no puede ser nulo")
+            raise error("BAD_INPUT", "El vector director u no puede ser nulo")
 
         factor_proy = sum(vi * ui for vi, ui in zip(v, u)) / norm_u_sq
         p = [factor_proy * ui for ui in u]
@@ -823,7 +823,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
             y = s * math.sin(phi)
             z = r * math.cos(theta)
         else:
-            return error("BAD_INPUT", "Se requieren coordenadas válidas en 'posicio'")
+            raise error("BAD_INPUT", "Se requieren coordenadas válidas en 'posicio'")
 
         sin_phi, cos_phi = math.sin(phi), math.cos(phi)
         sin_theta, cos_theta = math.sin(theta), math.cos(theta)
@@ -866,7 +866,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
             res_camp = {"Ar": Ar, "Atheta": Atheta, "Aphi": Aphi}
             norm_dest = math.sqrt(Ar**2 + Atheta**2 + Aphi**2)
         else:
-            return error("BAD_INPUT", f"Destino no soportado: {desti}")
+            raise error("BAD_INPUT", f"Destino no soportado: {desti}")
 
         diff_norm = abs(norm_orig - norm_dest)
         verificado = diff_norm < 1e-6

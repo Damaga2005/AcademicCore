@@ -41,7 +41,7 @@ def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dic
     amplitud = float(entrada.get("amplitud_A_m", 0.02))
 
     if tension <= 0 or mu <= 0 or frecuencia <= 0 or amplitud <= 0:
-        return error("BAD_INPUT", "Tensión, densidad lineal, frecuencia y amplitud deben ser positivas")
+        raise error("BAD_INPUT", "Tensión, densidad lineal, frecuencia y amplitud deben ser positivas")
 
     # Velocidad de fase: v = sqrt(T / mu)
     v_fase = math.sqrt(tension / mu)
@@ -97,7 +97,7 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
     M_gas = float(entrada.get("masa_molar_kg_mol", M_AIR))
 
     if T_K <= 0 or gamma <= 1 or M_gas <= 0:
-        return error("BAD_INPUT", "Temperatura absoluta, gamma > 1 y masa molar deben ser positivas")
+        raise error("BAD_INPUT", "Temperatura absoluta, gamma > 1 y masa molar deben ser positivas")
 
     # Velocidad del sonido adiabática de Laplace: v = sqrt(gamma R T / M)
     v_sonido = math.sqrt(gamma * R_GAS * T_K / M_gas)
@@ -114,7 +114,7 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
         P_fuente = float(pot_in)
         distancia = float(dist_in)
         if distancia <= 0:
-            return error("BAD_INPUT", "La distancia debe ser positiva")
+            raise error("BAD_INPUT", "La distancia debe ser positiva")
         # Fuente isotrópica puntual: I = P / (4 pi r^2)
         intensidad_I = P_fuente / (4.0 * math.pi * (distancia**2))
     elif "intensidad_W_m2" in entrada:
@@ -183,7 +183,7 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
     n_armonico = int(entrada.get("armonico_n", 1))
 
     if L <= 0 or v <= 0 or n_armonico < 1:
-        return error("BAD_INPUT", "Longitud L, velocidad v y número de armónico n deben ser positivos")
+        raise error("BAD_INPUT", "Longitud L, velocidad v y número de armónico n deben ser positivos")
 
     if sistema in ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto"):
         # Ambos extremos con la misma condición de contorno (nodos en cuerda, vientres en tubo)
@@ -201,7 +201,7 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
         f_fundamental = v / (4.0 * L)
         tipo_armonicos = "solo_impares"
     else:
-        return error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
+        raise error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
 
     # Segundo camino de verificación: relación v = f * lambda
     v_calculada = frecuencia_n * longitud_onda_n
@@ -253,7 +253,7 @@ def calculadora_doppler_acustic(entrada: dict[str, Any], traza: Trace) -> dict[s
     signo_fuente = -1.0 if fuente_se_acerca else +1.0
 
     if v_fuente >= v_sonido and fuente_se_acerca:
-        return error("BAD_INPUT", "La fuente no puede igualar o superar la velocidad del sonido (onda de choque de Mach)")
+        raise error("BAD_INPUT", "La fuente no puede igualar o superar la velocidad del sonido (onda de choque de Mach)")
 
     # Fórmula general de Doppler acústico: f' = f0 * (v_sonido + signo_obs * v_obs) / (v_sonido + signo_fuente * v_fuente)
     numerador = v_sonido + signo_obs * abs(v_obs)

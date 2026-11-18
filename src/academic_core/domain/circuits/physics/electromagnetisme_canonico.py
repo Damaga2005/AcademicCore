@@ -153,7 +153,7 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
             delta_V = float(entrada.get("delta_V_acelerador_V", entrada.get("V_acelerador", 1000.0)))
             # q * Delta_V = (1/2)*m*v^2  =>  v = sqrt(2*q*Delta_V / m)
             if (q * delta_V / m) < 0:
-                return error("BAD_INPUT", "El potencial acelerador debe tener el mismo signo que la carga para acelerarla")
+                raise error("BAD_INPUT", "El potencial acelerador debe tener el mismo signo que la carga para acelerarla")
             v_particula = math.sqrt((2.0 * abs(q) * abs(delta_V)) / m)
             Ek_J = abs(q) * abs(delta_V)
         else:
@@ -244,7 +244,7 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         d = float(entrada.get("distancia_d_m", 0.05))  # 5 cm
 
         if d <= 0:
-            return error("BAD_INPUT", "La distancia debe ser estrictamente positiva")
+            raise error("BAD_INPUT", "La distancia debe ser estrictamente positiva")
 
         # Campo magnético creado por hilo rectilíneo indefinido:
         # B = mu0 * I / (2 * pi * d)

@@ -251,7 +251,7 @@ def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[s
 
     norm_dH = math.sqrt(sum(comp**2 for comp in dir_H))
     if norm_dH == 0:
-        return error("Dirección de campo magnético no puede ser nula.")
+        raise error("BAD_INPUT", "Dirección de campo magnético no puede ser nula.")
     u_H = [comp / norm_dH for comp in dir_H]
 
     v_fase = c / n
@@ -550,7 +550,7 @@ def ona_plana_triada_ortogonal_camp_i_propagacio(entrada: dict[str, Any], traza:
 
     dot_EH = sum(e * h for e, h in zip(dir_E, dir_H))
     if not math.isclose(dot_EH, 0.0, abs_tol=1e-7):
-        return error("BAD_INPUT", f"Las direcciones de E y H no son ortogonales: dot product = {dot_EH}")
+        raise error("BAD_INPUT", f"Las direcciones de E y H no son ortogonales: dot product = {dot_EH}")
 
     norm_E = math.sqrt(sum(e**2 for e in dir_E))
     norm_H = math.sqrt(sum(h**2 for h in dir_H))

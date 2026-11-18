@@ -23,6 +23,8 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -158,19 +160,23 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
     }
 
 
+def _area(entrada: dict[str, Any]) -> float:
+    """Área obligatoria: ``area`` (m²) o ``radi`` (m) de una espira circular."""
+    if entrada.get("area") is not None:
+        return num(entrada, "area")
+    if entrada.get("radi") is not None:
+        return math.pi * num(entrada, "radi") ** 2
+    raise error("MISSING_INPUT", "falta el dato «area» (o radi)")
+
+
 def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Generador elemental de CA y medida de campo magnético por bobina giratoria (Tipler §28.4)."""
-    mode = str(entrada.get("mode", "generador_ca")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "generador_ca":
-        N = float(entrada.get("N", 250.0))
-        B = float(entrada.get("B", 0.40))
-        if "area" in entrada:
-            A = float(entrada["area"])
-        elif "radi" in entrada:
-            A = math.pi * float(entrada["radi"])**2
-        else:
-            A = 3.0e-4
+        N = num(entrada, "N")
+        B = num(entrada, "B")
+        A = _area(entrada)
 
         if "frequencia_Hz" in entrada:
             f = float(entrada["frequencia_Hz"])
@@ -179,7 +185,7 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
             f = float(entrada["rev_s"])
             omega = 2.0 * math.pi * f
         else:
-            omega = float(entrada.get("omega", 2.0 * math.pi * 60.0))
+            omega = num(entrada, "omega", "frequencia_Hz", "rev_s")
             f = omega / (2.0 * math.pi)
 
         fem_max = N * B * A * omega
@@ -216,13 +222,15 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
         }
 
     elif mode == "bobina_giratoria":
-        N = float(entrada.get("N", 40.0))
-        R_circuit = float(entrada.get("R_circuit", 16.0))
-        angle_deg = float(entrada.get("angle_deg", 180.0))
-        A = math.pi * (0.03)**2
-
-        B = float(entrada.get("B", 0.50))
-        factor_angle = 2.0 if abs(angle_deg - 180.0) < 1e-3 else 1.0
+        N = num(entrada, "N")
+        R_circuit = num(entrada, "R_circuit")
+        angle_deg = num(entrada, "angle_deg")
+        A = _area(entrada)
+        B = num(entrada, "B")
+        if R_circuit <= 0:
+            raise error("BAD_INPUT", "La resistencia del circuito debe ser positiva")
+        # Parte de normal ∥ B (Φ = NBA) y gira θ: ΔΦ = NBA·(1 − cos θ) (90° → 1, 180° → 2)
+        factor_angle = 1.0 - math.cos(math.radians(angle_deg))
         delta_phi = factor_angle * N * B * A
         q_total = delta_phi / R_circuit
 
@@ -231,7 +239,8 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
             kind="metodo",
             rule="bobina.giratoria.flux",
             latex=LF.sistema(
-                LF.ec(r"\Delta\Phi", "«k»·«N»·«B»·«A»", {"k": (r"k_{\theta}", factor_angle), "N": ("N", N), "B": ("B", B), "A": ("A", A)},
+                LF.ec(r"\Delta\Phi", r"\left(1 - \cos«t»\right)·«N»·«B»·«A»",
+                      {"t": (r"\theta", angle_deg, "°"), "N": ("N", N), "B": ("B", B), "A": ("A", A)},
                       delta_phi, "Wb"),
                 LF.ec("Q", r"\frac{«dp»}{«R»}", {"dp": (r"\Delta\Phi", delta_phi), "R": ("R", R_circuit)}, q_total, "C")),
             label="Integración de flujo por bobina giratoria",
@@ -251,7 +260,8 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
                 "Delta_Phi_Wb": "Wb",
             },
             "sello": sello,
-            "hipotesis": (("resistencia_total_del_circuito_conocida", "cumplida"),),
+            "hipotesis": (("resistencia_total_del_circuito_conocida", "cumplida"),
+                          ("orientacion_inicial_normal_paralela_a_B", "supuesta")),
         }
     else:
         raise error("BAD_INPUT", f"Modo '{mode}' no soportado")

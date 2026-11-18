@@ -19,7 +19,14 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    angulo_rad,
+    error,
+    falta,
+    num,
+    req,
+    unsupported,
+)
 
 # Constantes físicas fundamentales (CODATA / UPC)
 G_GRAV = 6.67430e-11       # N m^2 / kg^2
@@ -37,7 +44,7 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       fuerzas: lista de vectores [[Fx, Fy, Fz], ...]
       aceleracion: (opcional) vector [ax, ay, az] para despejar fuerza
     """
-    m = float(entrada.get("m", 1.0))
+    m = num(entrada, "m")
     if m <= 0:
         raise error("BAD_MASS", "La masa inercial debe ser estrictamente positiva")
 
@@ -147,10 +154,10 @@ def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Fuerza exacta: g(h) = G * M_T / (R_T + h)^2
     Aproximación lineal de primer orden para h << R_T: g(h) ≈ g_0 * (1 - 2*h/R_T)
     """
-    h = float(entrada.get("h", 0.0))
-    g0 = float(entrada.get("g0", 9.81))
-    r_t = float(entrada.get("R_T", RADIO_TIERRA))
-    m = float(entrada.get("m", 1.0))
+    h = num(entrada, "h")
+    g0 = num(entrada, "g0")
+    r_t = num(entrada, "R_T")
+    m = num(entrada, "m")
 
     if h < -r_t:
         raise error("BAD_HEIGHT", "La altura no puede ser inferior a -R_T")
@@ -217,10 +224,9 @@ def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
       Vertical: N * cos(alpha) - m*g = 0  => N = m*g / cos(alpha)
       Horizontal: N * sin(alpha) = m * a   => a = g * tan(alpha)
     """
-    alpha_deg = entrada.get("alpha_grados")
-    alpha_rad = float(entrada.get("alpha", math.radians(float(alpha_deg))) if alpha_deg is not None else entrada.get("alpha", 0.5))
-    m = float(entrada.get("m", 1.0))
-    g = float(entrada.get("g", 9.81))
+    alpha_rad = angulo_rad(entrada, "alpha", "alpha_grados")
+    m = num(entrada, "m")
+    g = num(entrada, "g")
 
     if not (0 < alpha_rad < math.pi / 2.0):
         raise error("BAD_ANGLE", "El ángulo de la cuña debe estar en (0, pi/2) rad")
@@ -289,10 +295,10 @@ def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     Posición: x(t) = v0 * tau * (1 - exp(-t / tau))
     Distancia máxima de parada asintótica: x_max = v0 * tau
     """
-    m = float(entrada.get("m", 1.0))
-    b = float(entrada.get("b", 0.10))
-    v0 = float(entrada.get("v0", 10.0))
-    t = float(entrada.get("t", 10.0))
+    m = num(entrada, "m")
+    b = num(entrada, "b")
+    v0 = num(entrada, "v0")
+    t = num(entrada, "t")
 
     if m <= 0 or b <= 0:
         raise error("BAD_PARAMETERS", "La masa m y el coeficiente de rozamiento viscoso b deben ser estrictamente positivos")
@@ -362,10 +368,10 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
       v_final: [vx, vy, vz]
       delta_t: (opcional) tiempo de interacción en segundos
     """
-    m = float(entrada.get("m", 1.0))
-    v_i = tuple(float(x) for x in entrada.get("v_inicial", [0.0, 0.0, 0.0]))
-    v_f = tuple(float(x) for x in entrada.get("v_final", [0.0, 0.0, 0.0]))
-    delta_t = float(entrada.get("delta_t", 1.0))
+    m = num(entrada, "m")
+    v_i = tuple(float(x) for x in req(entrada, "v_inicial"))
+    v_f = tuple(float(x) for x in req(entrada, "v_final"))
+    delta_t = num(entrada, "delta_t")
 
     p_i = (m * v_i[0], m * v_i[1], m * v_i[2])
     p_f = (m * v_f[0], m * v_f[1], m * v_f[2])
@@ -455,14 +461,14 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
       - Cilindro vertical (theta = 90 deg, muro de la muerte):
           v_min = sqrt(g * R / mu_e)
     """
-    R = float(entrada.get("R", 4.0))  # radio en metros
-    mu_e = float(entrada.get("mu_e", 0.0))  # coeficiente estatico
-    g = float(entrada.get("g", 9.81))
+    R = num(entrada, "R")  # radio en metros
+    mu_e = num(entrada, "mu_e")  # coeficiente estatico
+    g = num(entrada, "g")
 
     if R <= 0 or mu_e < 0 or g <= 0:
         raise error("BAD_INPUT", "R > 0, mu_e >= 0 y g > 0 requeridos")
 
-    es_cilindro_vertical = bool(entrada.get("cilindro_vertical", False))
+    es_cilindro_vertical = bool(req(entrada, "cilindro_vertical"))
     if es_cilindro_vertical:
         theta_rad = math.pi / 2.0
         theta_grados = 90.0
@@ -482,8 +488,7 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
             theta_rad = float(entrada["theta_rad"])
             theta_grados = math.degrees(theta_rad)
         else:
-            theta_grados = 0.0
-            theta_rad = 0.0
+            raise falta("theta_grados", "theta_rad")
 
         tan_th = math.tan(theta_rad)
 
@@ -584,13 +589,13 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
       Sin carga sobre la escalera (Mp = 0):
         N2 = Mg / (2*tan(alpha)) => mu_min = 1 / (2*tan(alpha))
     """
-    L = float(entrada.get("L", 3.0))       # longitud de la escalera en m
-    M = float(entrada.get("M", 20.0))      # masa de la escalera en kg
-    alpha_deg = float(entrada.get("alpha_grados", 60.0))  # ángulo con el suelo
-    mu = float(entrada.get("mu", 0.30))    # coeficiente estático del suelo
-    g = float(entrada.get("g", 9.80))
-    Mp = float(entrada.get("M_persona", 0.0)) # masa de persona que sube (opcional)
-    Lp = float(entrada.get("L_persona", 0.0)) # distancia subida sobre la escalera (opcional)
+    L = num(entrada, "L")       # longitud de la escalera en m
+    M = num(entrada, "M")      # masa de la escalera en kg
+    alpha_deg = num(entrada, "alpha_grados")  # ángulo con el suelo
+    mu = num(entrada, "mu")    # coeficiente estático del suelo
+    g = num(entrada, "g")
+    Mp = num(entrada, "M_persona") # masa de persona que sube (opcional)
+    Lp = num(entrada, "L_persona") # distancia subida sobre la escalera (opcional)
 
     if L <= 0 or M <= 0 or not (0 < alpha_deg < 90) or g <= 0:
         raise error("BAD_INPUT", "L > 0, M > 0, 0 < alpha < 90 y g > 0 requeridos")

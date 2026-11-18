@@ -36,6 +36,7 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
 )
 
 EPSILON_0 = 8.8541878128e-12  # F / m
@@ -91,7 +92,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         R_cil = float(entrada.get("R", entrada.get("radio_m", 0.05)))
         H_cil = float(entrada.get("H", entrada.get("L", entrada.get("alcada_m", 0.20))))
         if R_cil <= 0 or H_cil <= 0:
-            return error("BAD_INPUT", "R > 0 y H > 0 requeridos para superficie cilíndrica")
+            raise error("BAD_INPUT", "R > 0 y H > 0 requeridos para superficie cilíndrica")
 
         n_z = float(entrada.get("n", 0.0))
         if "a" in entrada:
@@ -167,7 +168,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     R_ext = float(entrada.get("R2", entrada.get("radio_exterior_m", entrada.get("R", 0.1))))
     R_int = float(entrada.get("R1", entrada.get("radio_interior_m", 0.0)))
     if R_ext <= 0 or R_int < 0 or R_int >= R_ext:
-        return error("BAD_INPUT", "Se requiere 0 <= R_int < R_ext")
+        raise error("BAD_INPUT", "Se requiere 0 <= R_int < R_ext")
 
     perfil = entrada.get("perfil", {})
     tipo_perfil = str(perfil.get("tipo", "potencia")).lower()
@@ -603,7 +604,7 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
         radios = [float(r) for r in entrada.get("radios_m", [0.02, 0.05, 0.06])]
 
     if len(radios) < 2 or any(r <= 0 for r in radios) or any(radios[i] >= radios[i + 1] for i in range(len(radios) - 1)):
-        return error("BAD_INPUT", "Se requieren al menos dos radios concéntricos estrictamente crecientes: R1 < R2 < ...")
+        raise error("BAD_INPUT", "Se requieren al menos dos radios concéntricos estrictamente crecientes: R1 < R2 < ...")
 
     r1, r2, r3 = radios[0], radios[1], radios[2] if len(radios) >= 3 else radios[1] * 1.2
     q1 = float(entrada.get("Q1", entrada.get("carga_Q1_C", 10.0e-9)))
@@ -758,7 +759,7 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
         z = float(entrada.get("distancia_eje_z_m", 0.0))
 
         if n_costats < 3 or R <= 0 or I <= 0:
-            return error("BAD_INPUT", "n_lados >= 3, R > 0 e I > 0 requeridos")
+            raise error("BAD_INPUT", "n_lados >= 3, R > 0 e I > 0 requeridos")
 
         # Campo en el centro z=0: B = (mu0 n I / (2 pi R)) * tan(pi / n)
         # Apotema d = R * cos(pi / n), semilongitud lado L/2 = R * sin(pi / n)
@@ -841,7 +842,7 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
         I_esp = float(entrada.get("I2", entrada.get("I_espira_A", 1.0)))
 
         if d <= 0 or w <= 0 or h <= 0:
-            return error("BAD_INPUT", "d, w, h deben ser estrictamente positivos")
+            raise error("BAD_INPUT", "d, w, h deben ser estrictamente positivos")
 
         # Flujo a través de la espira: Phi = (mu0 I_fil h / 2 pi) * ln((d + w) / d)
         ln_ratio = math.log((d + w) / d)
@@ -944,7 +945,7 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
             alpha = 0.0
 
         if l_sol <= 0 or n_sol <= 0 or A_esp <= 0 or N_esp <= 0 or I_sol <= 0:
-            return error("BAD_INPUT", "Parámetros geométricos y corrientes deben ser > 0")
+            raise error("BAD_INPUT", "Parámetros geométricos y corrientes deben ser > 0")
 
         # Campo en el solenoide: B(t) = mu0 n I(t)
         B_sol = MU_0 * n_sol * I_sol
@@ -1032,16 +1033,16 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
             ),
         }
 
-    else:
+    elif tipo in ("transitorio_rl", "circuito_rl", "rl"):
         # Transitorio circuito RL
-        fem = float(entrada.get("fem_V", 12.0))
-        R = float(entrada.get("resistencia_Ohm", 6.0))
-        L = float(entrada.get("autoinductancia_H", 0.03))
-        t = float(entrada.get("tiempo_s", 0.01))
-        I0 = float(entrada.get("I_inicial_A", 0.0))
+        fem = num(entrada, "fem_V")
+        R = num(entrada, "resistencia_Ohm")
+        L = num(entrada, "autoinductancia_H")
+        t = num(entrada, "tiempo_s")
+        I0 = num(entrada, "I_inicial_A")
 
         if R <= 0 or L <= 0:
-            return error("BAD_INPUT", "R > 0 y L > 0 requeridos")
+            raise error("BAD_INPUT", "R > 0 y L > 0 requeridos")
 
         tau_RL = L / R
         I_inf = fem / R
@@ -1053,6 +1054,25 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
         balance_V = V_R + V_L
         verificado = math.isclose(fem, balance_V, rel_tol=1e-5)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "rl.kirchhoff_induccio", f"I(t)={I_t:.4f} A")
+        U_L = 0.5 * L * (I_t**2)
+        v = {"E": (r"\mathcal{E}", fem), "R": ("R", R), "L": ("L", L), "t": ("t", t), "I0": ("I_{0}", I0),
+             "tau": (r"\tau", tau_RL), "Iinf": (r"I_{\infty}", I_inf), "It": ("I(t)", I_t)}
+        traza.add(
+            kind="metodo",
+            rule="induccio.rl.transitorio",
+            label="Transitorio de un circuito RL serie",
+            before=f"fem={fem} V, R={R} Ohm, L={L} H, I0={I0} A, t={t} s",
+            after=f"tau={tau_RL:.4g} s, I(t)={I_t:.4g} A, V_L={V_L:.4g} V, U_L={U_L:.4g} J",
+            why="Kirchhoff en la malla: fem = R·I + L·dI/dt, con I(0) = I0.",
+            latex=LF.sistema(
+                LF.ec(r"\tau", r"\frac{«L»}{«R»}", v, tau_RL, "s"),
+                LF.ec(r"I_{\infty}", r"\frac{«E»}{«R»}", v, I_inf, "A"),
+                LF.ec("I(t)", r"«Iinf» + \left(«I0» - «Iinf»\right)·\mathrm{e}^{-«t»/«tau»}", v, I_t, "A"),
+                LF.ec("V_{L}", r"-\frac{«L»·\left(«I0» - «Iinf»\right)}{«tau»}·\mathrm{e}^{-«t»/«tau»}", v, V_L, "V"),
+                LF.ec("V_{R}", "«It»·«R»", v, V_R, "V"),
+                LF.ec("U_{L}", r"\frac{1}{2}·«L»·«It»^{2}", v, U_L, "J"),
+            ),
+        )
 
         return {
             "valores": {
@@ -1061,7 +1081,7 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
                 "corriente_instantanea_A": I_t,
                 "voltaje_inductor_V": V_L,
                 "voltaje_resistencia_V": V_R,
-                "energia_magnetica_J": 0.5 * L * (I_t**2),
+                "energia_magnetica_J": U_L,
             },
             "unidades": {
                 "constante_tiempo_tau_s": "s",
@@ -1072,6 +1092,10 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
             "sello": sello,
             "hipotesis": (("resistencia_e_inductancia_constantes", "cumplida"),),
         }
+
+    else:
+        raise error("BAD_INPUT", f"Tipo '{tipo}' no soportado en calculadora_induccio_i_acoblament_general"
+                                 " (espira_giratoria_solenoide, transitorio_rl)")
 
 
 # ===========================================================================
@@ -1091,7 +1115,7 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
         I = float(entrada.get("corriente_A", 10.0))
 
         if R_cond <= 0 or L_cond <= 0 or sigma <= 0 or I <= 0:
-            return error("BAD_INPUT", "Radio, longitud, conductividad y corriente deben ser positivos")
+            raise error("BAD_INPUT", "Radio, longitud, conductividad y corriente deben ser positivos")
 
         area_seccion = math.pi * (R_cond**2)
         J = I / area_seccion
@@ -1156,12 +1180,14 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
 
     elif tipo in ("conductor_bimetal_lic", "bimetal_lic", "bimetalico_paralelo", "bimetal"):
         # Conductor bimetálico coaxial (núcleo 1 y vaina 2 en paralelo)
-        R1 = float(entrada.get("R1_m", 0.002))
-        R2 = float(entrada.get("R2_m", 0.004))
-        sigma1 = float(entrada.get("sigma1_S_m", 5.8e7))
-        sigma2 = float(entrada.get("sigma2_S_m", 3.5e7))
-        L = float(entrada.get("longitud_m", 1.0))
-        I_tot = float(entrada.get("corriente_total_A", 100.0))
+        R1 = num(entrada, "R1_m")
+        R2 = num(entrada, "R2_m")
+        sigma1 = num(entrada, "sigma1_S_m")
+        sigma2 = num(entrada, "sigma2_S_m")
+        L = num(entrada, "longitud_m")
+        I_tot = num(entrada, "corriente_total_A")
+        if not (0 < R1 < R2) or sigma1 <= 0 or sigma2 <= 0 or L <= 0:
+            raise error("BAD_INPUT", "Se requiere 0 < R1 < R2, conductividades y longitud positivas")
 
         A1 = math.pi * (R1**2)
         A2 = math.pi * (R2**2 - R1**2)
@@ -1180,6 +1206,28 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
 
         verificado = math.isclose(P_joule_total, P_joule_eq, rel_tol=1e-5)
         sello = Seal(VERIFIED if verificado else DISCREPANT, "bimetalic.paral_lel", f"R_eq={R_eq:.4e} Ohm")
+        v = {"R1": ("R_{1}", R1), "R2": ("R_{2}", R2), "s1": (r"\sigma_{1}", sigma1), "s2": (r"\sigma_{2}", sigma2),
+             "L": ("L", L), "I": ("I", I_tot), "A1": ("A_{1}", A1), "A2": ("A_{2}", A2), "G1": ("G_{1}", G1),
+             "G2": ("G_{2}", G2), "G": ("G", G_eq), "Req": (r"R_{\mathrm{eq}}", R_eq)}
+        traza.add(
+            kind="metodo",
+            rule="poynting.bimetal.paralelo",
+            label="Conductor bimetálico coaxial: núcleo y vaina en paralelo",
+            before=f"R1={R1} m, R2={R2} m, sigma1={sigma1:.4g} S/m, sigma2={sigma2:.4g} S/m, L={L} m, I={I_tot} A",
+            after=f"R_eq={R_eq:.4e} Ohm, I1={I1:.4g} A, I2={I2:.4g} A, E={E_comun:.4g} V/m, P={P_joule_eq:.4g} W",
+            why="Mismo campo E axial en los dos metales: conductancias en paralelo, la corriente se reparte como G.",
+            latex=LF.sistema(
+                LF.ec("A_{1}", r"\pi·«R1»^{2}", v, A1, "m^{2}"),
+                LF.ec("A_{2}", r"\pi·\left(«R2»^{2} - «R1»^{2}\right)", v, A2, "m^{2}"),
+                LF.ec("G_{1}", r"\frac{«s1»·«A1»}{«L»}", v, G1, "S"),
+                LF.ec("G_{2}", r"\frac{«s2»·«A2»}{«L»}", v, G2, "S"),
+                LF.ec(r"R_{\mathrm{eq}}", r"\frac{1}{«G1» + «G2»}", v, R_eq, r"\Omega"),
+                LF.ec("I_{1}", r"«I»·\frac{«G1»}{«G»}", v, I1, "A"),
+                LF.ec("I_{2}", r"«I»·\frac{«G2»}{«G»}", v, I2, "A"),
+                LF.ec("E", r"\frac{«I»}{«G»·«L»}", v, E_comun, "V/m"),
+                LF.ec("P", r"«I»^{2}·«Req»", v, P_joule_eq, "W"),
+            ),
+        )
 
         return {
             "valores": {
@@ -1207,7 +1255,7 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
         mu_r = float(entrada.get("mu_r", 1.0))
 
         if b0 <= 0 or omega <= 0 or eps_r <= 0 or mu_r <= 0:
-            return error("BAD_INPUT", "Amplitud B0, frecuencia omega y constantes dieléctricas deben ser > 0")
+            raise error("BAD_INPUT", "Amplitud B0, frecuencia omega y constantes dieléctricas deben ser > 0")
 
         eps = eps_r * EPSILON_0
         mu = mu_r * MU_0
@@ -1291,7 +1339,7 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
         }
 
     else:
-        return error("BAD_INPUT", f"Tipo '{tipo}' no soportado en calculadora_poynting_i_medis_general")
+        raise error("BAD_INPUT", f"Tipo '{tipo}' no soportado en calculadora_poynting_i_medis_general")
 
 
 # ===========================================================================

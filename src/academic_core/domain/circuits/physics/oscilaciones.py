@@ -20,7 +20,12 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    falta,
+    num,
+    unsupported,
+)
 
 
 def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -39,7 +44,7 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
       E = 0.5 * k * A^2 = 0.5 * m * v0^2
       <Ek> = <U> = 0.5 * E = 0.25 * k * A^2
     """
-    m = float(entrada.get("m", 0.300))
+    m = num(entrada, "m")
     k = entrada.get("k")
     omega0_in = entrada.get("omega0")
     A_in = entrada.get("A")
@@ -64,8 +69,7 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
         k_val = m * (omega0 ** 2)
         A_in = v_max / omega0
     else:
-        k_val = 5.0
-        omega0 = math.sqrt(k_val / m)
+        raise falta("k", "omega0", "v0 y a0")
 
     # Amplitud
     if A_in is not None:
@@ -77,9 +81,7 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
         A = v_max / omega0
         a_max = omega0 * v_max
     else:
-        A = 0.10
-        v_max = omega0 * A
-        a_max = (omega0 ** 2) * A
+        raise falta("A", "v0")
 
     T0 = 2.0 * math.pi / omega0
     f0 = 1.0 / T0
@@ -193,10 +195,9 @@ def oscilador_amortiguado(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         decaimiento logarítmico delta = T' / (2*tau) = pi / sqrt(Q^2 - 1/4)
         pérdida relativa de energía por ciclo: -Delta(E)/E = 1 - exp(-T'/tau) ≈ 2*pi / Q
     """
-    m = float(entrada.get("m", 0.20))
-    k = float(entrada.get("k", 5.0))
-    b = float(entrada.get("b", 0.80))
-    A0 = float(entrada.get("A0", 0.10))
+    m = num(entrada, "m")
+    k = num(entrada, "k")
+    b = num(entrada, "b")
 
     if m <= 0 or k <= 0 or b <= 0:
         raise error("BAD_INPUT", "m, k y b deben ser estrictamente positivos")
@@ -310,11 +311,11 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
     Ancho de banda: Delta_omega = B = 1 / tau = b / m
     Relación de calidad: Q = omega0 / Delta_omega = omega0 * tau
     """
-    m = float(entrada.get("m", 1.0))
-    k = float(entrada.get("k", 169.0))
-    b = float(entrada.get("b", 1.0))
-    F0 = float(entrada.get("F0", 2.0))
-    omega = float(entrada.get("omega", 13.0))
+    m = num(entrada, "m")
+    k = num(entrada, "k")
+    b = num(entrada, "b")
+    F0 = num(entrada, "F0")
+    omega = num(entrada, "omega")
 
     if m <= 0 or k <= 0 or b <= 0 or F0 <= 0 or omega <= 0:
         raise error("BAD_INPUT", "m, k, b, F0 y omega deben ser estrictamente positivos")

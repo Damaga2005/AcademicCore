@@ -23,6 +23,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": [-1.0, 1.0, 0.0],
     },
     "movimiento_relativo_rotatorio": {
+        "v_a": [0.0, 0.0, 0.0],
+        "a_a": [0.0, 0.0, 0.0],
         "r_prime": [5.0, 0.0, 0.0],
         "v_rel": [0.0, 0.0, 0.0],
         "a_rel": [0.0, 0.0, 0.0],
@@ -30,6 +32,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "alpha": [0.0, 0.0, 0.0],
     },
     "cinematica_polar": {
+        "d2r_dt2": 0.0,
+        "d2phi_dt2": 0.0,
         "r": 4.0,
         "phi": math.pi / 2.0,
         "dr_dt": -6.0,
@@ -40,6 +44,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "fuerzas": [[10.0, 0.0, 0.0], [-2.0, 5.0, 0.0]],
     },
     "gravedad_efectiva": {
+        "R_T": 6371000.0,
+        "m": 1.0,
         "h": 10000.0,
         "g0": 9.81,
     },
@@ -302,17 +308,21 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "en_kmh": True,
     },
     "curva_peraltada_rozamiento": {
+        "g": 9.81,
+        "cilindro_vertical": False,
         "R": 100.0,
         "theta_grados": 20.0,
         "mu_e": 0.30,
     },
     "pendulo_vertical_huygens": {
+        "g": 9.81,
         "m": 1.0,
         "R": 1.0,
         "theta0_grados": 90.0,
         "modo": "suelta_con_angulo",
     },
     "despegue_cupula_esferica": {
+        "g": 9.81,
         "m": 80.0,
         "R": 100.0,
     },
@@ -359,6 +369,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "N1": 1.0e10,
     },
     "escalera_apoyada_estatica": {
+        "g": 9.8,
+        "M_persona": 0.0,
+        "L_persona": 0.0,
         "L": 3.0,
         "M": 20.0,
         "alpha_grados": 60.0,
@@ -372,6 +385,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "v": -2.0,
     },
     "talud_cilindrico_despegue": {
+        "g": 9.8,
         "r": 2.5,
         "m": 2.0,
         "v0": 0.0,
@@ -1045,12 +1059,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "corriente_A": 10.0,
     },
     "calculadora_cinematica_general_3d": {
+        "aceleracion_m_s2": [0.0, 0.0, -9.80665],
         "tipo": "tiro_parabolico",
         "posicion_inicial_m": [0.0, 0.0, 0.0],
         "velocidad_inicial_m_s": [10.0, 0.0, 20.0],
         "tiempo_s": 2.0,
     },
     "calculadora_dinamica_newton_general": {
+        "gravedad_m_s2": 9.80665,
         "masa_kg": 5.0,
         "angulo_plano_deg": 30.0,
         "coeficiente_rozamiento_estatico": 0.40,
@@ -1058,7 +1074,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "fuerza_externa_paralela_N": 0.0,
     },
     "calculadora_energia_pozo_potencial_general": {
-        "coeficientes_U": {"x2": 20.0, "c": 0.0},
+        "coeficientes_U": {"x4": 0.0, "x3": 0.0, "x2": 20.0, "x1": 0.0, "c": 0.0},
         "masa_kg": 1.0,
         "x_eval_m": 0.5,
         "energia_mecanica_E_J": 10.0,
@@ -1072,6 +1088,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "coeficiente_restitucion_e": 0.8,
     },
     "calculadora_solido_rigido_rodadura_general": {
+        "gravedad_m_s2": 9.80665,
         "geometria": "esfera_solida",
         "masa_kg": 2.0,
         "radio_m": 0.10,
@@ -1081,6 +1098,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "altura_descenso_m": 1.5,
     },
     "calculadora_termodinamica_processos_cicles_general": {
+        "tipo_gas": 'monoatomico',
         "tipo": "ciclo_carnot",
         "temperatura_alta_TH_K": 600.0,
         "temperatura_baja_TC_K": 300.0,
@@ -1229,6 +1247,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E0_incidente_V_m": 10.0,
     },
     "calculadora_cinematica_mru_mrua_parabolico": {
+        "x0": 0.0,
         "modo": "tiro_parabolico",
         "v0": 20.0,
         "angulo_deg": 45.0,
@@ -1237,6 +1256,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "t": 1.0,
     },
     "calculadora_moviment_circular_mcu_mcua": {
+        "theta0_deg": 0.0,
         "modo": "mcua",
         "radio_m": 0.5,
         "omega0_rad_s": 2.0,

@@ -31,7 +31,7 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
     theta1_deg = float(entrada.get("angulo_incidencia_deg", 30.0))
 
     if n1 <= 0 or n2 <= 0:
-        return error("BAD_INPUT", "Los índices de refracción deben ser positivos")
+        raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
 
     theta1_rad = math.radians(theta1_deg)
 
@@ -124,7 +124,7 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
             R1 = float(entrada.get("radio_curvatura_R1_m", 0.20))
             R2 = float(entrada.get("radio_curvatura_R2_m", -0.20))
             if R1 == 0 or R2 == 0:
-                return error("BAD_INPUT", "Los radios de curvatura no pueden ser nulos")
+                raise error("BAD_INPUT", "Los radios de curvatura no pueden ser nulos")
             # 1 / f' = (n_lente/n_medio - 1) * (1/R1 - 1/R2)
             inv_f = (n_vidrio / n_medio - 1.0) * (1.0 / R1 - 1.0 / R2)
             f_prima = 1.0 / inv_f if inv_f != 0 else float("inf")
@@ -132,7 +132,7 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
         # Posición del objeto s (convenio cartesiano: objeto a la izquierda s < 0)
         s = float(entrada.get("posicion_objeto_s_m", -0.30))
         if s == 0:
-            return error("BAD_INPUT", "La posición del objeto s no puede ser cero")
+            raise error("BAD_INPUT", "La posición del objeto s no puede ser cero")
 
         # Ecuación de Gauss de las lentes delgadas: 1/s' - 1/s = 1/f' => 1/s' = 1/f' + 1/s
         inv_s_prima = 1.0 / f_prima + 1.0 / s

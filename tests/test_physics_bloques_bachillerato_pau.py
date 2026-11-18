@@ -81,6 +81,7 @@ class TestCinematicaElemental:
                 "modo": "tiro_parabolico",
                 "v0": v0,
                 "angulo_deg": deg,
+                "x0": 0.0,
                 "y0": 0.0,
                 "g": g,
                 "t": t_vuelo_teorico / 2.0,
@@ -104,6 +105,7 @@ class TestCinematicaElemental:
                 "radio_m": 0.5,
                 "omega_rad_s": 10.0,
                 "t": 2.0,
+                "theta0_deg": 0.0,
             },
         })
         assert res_mcu.ok is True
@@ -123,6 +125,7 @@ class TestCinematicaElemental:
                 "omega0_rad_s": 2.0,
                 "alpha_rad_s2": 4.0,
                 "t": 3.0,
+                "theta0_deg": 0.0,
             },
         })
         assert res_mcua.ok is True

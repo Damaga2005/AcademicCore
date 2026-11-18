@@ -26,7 +26,11 @@ from academic_core.domain.circuits.physics.contrato import (
     VERIFIED,
     Seal,
     Trace,
+    angulo_rad,
     error,
+    falta,
+    num,
+    req,
 )
 
 G_STANDARD = 9.80665  # m/s^2
@@ -67,15 +71,15 @@ def _latex_parabolico(x0, y0, v0, ang, g, v0x, v0y, y_max, t_vuelo, alcance) -> 
 
 def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para cinemática 1D/2D (MRU, MRUA, caída libre y tiro parabólico)."""
-    modo = str(entrada.get("modo", "mrua")).lower()
+    modo = str(req(entrada, "modo")).lower()
 
     # -----------------------------------------------------------------------
     # MODO 1: MOVIMIENTO RECTILÍNEO UNIFORME (MRU)
     # -----------------------------------------------------------------------
     if modo == "mru":
-        x0 = float(entrada.get("x0", 0.0))
-        v = float(entrada.get("v", entrada.get("velocidad", 10.0)))
-        t = float(entrada.get("t", entrada.get("tiempo", 5.0)))
+        x0 = num(entrada, "x0")
+        v = num(entrada, "v", "velocidad")
+        t = num(entrada, "t", "tiempo")
 
         x_final = x0 + v * t
         distancia_recorrida = abs(v * t)
@@ -84,8 +88,8 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
         encuentro = None
         if "movil2" in entrada:
             m2 = entrada["movil2"]
-            x0_2 = float(m2.get("x0", 100.0))
-            v_2 = float(m2.get("v", -10.0))
+            x0_2 = num(m2, "x0")
+            v_2 = num(m2, "v")
             # x0 + v*t_enc = x0_2 + v_2*t_enc  =>  t_enc = (x0_2 - x0) / (v - v_2)
             denom = v - v_2
             if abs(denom) > 1e-9:
@@ -136,13 +140,13 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
     # MODO 2: CAÍDA LIBRE Y TIRO VERTICAL
     # -----------------------------------------------------------------------
     if modo in ("caida_libre", "tiro_vertical"):
-        y0 = float(entrada.get("y0", entrada.get("altura_inicial", 0.0)))
-        v0 = float(entrada.get("v0", entrada.get("velocidad_inicial", 0.0)))
-        g = float(entrada.get("g", G_STANDARD))
-        t = float(entrada.get("t", 1.0))
+        y0 = num(entrada, "y0", "altura_inicial")
+        v0 = num(entrada, "v0", "velocidad_inicial")
+        g = num(entrada, "g")
+        t = num(entrada, "t")
 
         if g <= 0:
-            return error("BAD_INPUT", "La aceleración gravitatoria g debe ser estrictamente positiva")
+            raise error("BAD_INPUT", "La aceleración gravitatoria g debe ser estrictamente positiva")
 
         # y(t) = y0 + v0*t - (1/2)*g*t^2
         # v(t) = v0 - g*t
@@ -219,15 +223,15 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
     # MODO 3: TIRO PARABÓLICO 2D (BALÍSTICA)
     # -----------------------------------------------------------------------
     if modo == "tiro_parabolico":
-        x0 = float(entrada.get("x0", 0.0))
-        y0 = float(entrada.get("y0", 0.0))
-        v0 = float(entrada.get("v0", 25.0))
-        angulo_deg = float(entrada.get("angulo_deg", entrada.get("theta_deg", 45.0)))
-        g = float(entrada.get("g", G_STANDARD))
-        t = float(entrada.get("t", 1.0))
+        x0 = num(entrada, "x0")
+        y0 = num(entrada, "y0")
+        v0 = num(entrada, "v0")
+        angulo_deg = num(entrada, "angulo_deg", "theta_deg")
+        g = num(entrada, "g")
+        t = num(entrada, "t")
 
         if g <= 0 or v0 < 0:
-            return error("BAD_INPUT", "Gravedad y velocidad inicial deben ser positivas")
+            raise error("BAD_INPUT", "Gravedad y velocidad inicial deben ser positivas")
 
         theta_rad = math.radians(angulo_deg)
         v0x = v0 * math.cos(theta_rad)
@@ -315,12 +319,14 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
         }
 
     # -----------------------------------------------------------------------
-    # MODO 4: MRUA GENERAL 1D (Por defecto)
+    # MODO 4: MRUA GENERAL 1D
     # -----------------------------------------------------------------------
-    x0 = float(entrada.get("x0", 0.0))
-    v0 = float(entrada.get("v0", 0.0))
-    a = float(entrada.get("a", entrada.get("aceleracion", 2.0)))
-    t = float(entrada.get("t", entrada.get("tiempo", 5.0)))
+    if modo != "mrua":
+        raise error("BAD_INPUT", f"modo «{modo}» no soportado (mru, mrua, caida_libre, tiro_vertical, tiro_parabolico)")
+    x0 = num(entrada, "x0")
+    v0 = num(entrada, "v0")
+    a = num(entrada, "a", "aceleracion")
+    t = num(entrada, "t", "tiempo")
 
     # v(t) = v0 + a*t
     # x(t) = x0 + v0*t + (1/2)*a*t^2
@@ -412,18 +418,18 @@ def _latex_mcu(entrada, R, t, omega, v, a_c, T, vueltas) -> str:
 
 def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para movimiento circular uniforme (MCU) y acelerado (MCUA)."""
-    modo = str(entrada.get("modo", "mcu")).lower()
-    r = float(entrada.get("radio_m", entrada.get("R", 1.0)))
+    modo = str(req(entrada, "modo")).lower()
+    r = num(entrada, "radio_m", "R")
 
     if r <= 0:
-        return error("BAD_INPUT", "El radio de la trayectoria circular debe ser estrictamente positivo")
+        raise error("BAD_INPUT", "El radio de la trayectoria circular debe ser estrictamente positivo")
 
     # -----------------------------------------------------------------------
     # MODO 1: MOVIMIENTO CIRCULAR UNIFORME (MCU)
     # -----------------------------------------------------------------------
     if modo == "mcu":
-        theta0_rad = float(entrada.get("theta0_rad", math.radians(float(entrada.get("theta0_deg", 0.0)))))
-        t = float(entrada.get("t", 1.0))
+        theta0_rad = angulo_rad(entrada, "theta0_rad", "theta0_deg")
+        t = num(entrada, "t")
 
         if "omega_rad_s" in entrada:
             omega = float(entrada["omega_rad_s"])
@@ -436,7 +442,7 @@ def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace
         elif "v_lineal_m_s" in entrada:
             omega = float(entrada["v_lineal_m_s"]) / r
         else:
-            omega = 2.0 * math.pi  # 1 Hz por defecto
+            raise falta("omega_rad_s", "rpm", "frecuencia_hz", "periodo_s", "v_lineal_m_s")
 
         theta_t_rad = theta0_rad + omega * t
         theta_t_deg = math.degrees(theta_t_rad)
@@ -504,10 +510,12 @@ def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace
     # -----------------------------------------------------------------------
     # MODO 2: MOVIMIENTO CIRCULAR UNIFORMEMENTE ACELERADO (MCUA)
     # -----------------------------------------------------------------------
-    theta0_rad = float(entrada.get("theta0_rad", math.radians(float(entrada.get("theta0_deg", 0.0)))))
-    omega0 = float(entrada.get("omega0_rad_s", 0.0))
-    alpha = float(entrada.get("alpha_rad_s2", entrada.get("aceleracion_angular", 1.0)))
-    t = float(entrada.get("t", 2.0))
+    if modo != "mcua":
+        raise error("BAD_INPUT", f"modo «{modo}» no soportado (mcu, mcua)")
+    theta0_rad = angulo_rad(entrada, "theta0_rad", "theta0_deg")
+    omega0 = num(entrada, "omega0_rad_s")
+    alpha = num(entrada, "alpha_rad_s2", "aceleracion_angular")
+    t = num(entrada, "t")
 
     omega_t = omega0 + alpha * t
     theta_t_rad = theta0_rad + omega0 * t + 0.5 * alpha * (t**2)

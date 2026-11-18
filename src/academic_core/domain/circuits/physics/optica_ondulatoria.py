@@ -30,7 +30,7 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
     longitud_onda = float(entrada.get("longitud_onda_m", entrada.get("lambda_m", 632.8e-9)))
 
     if longitud_onda <= 0:
-        return error("BAD_INPUT", "La longitud de onda debe ser estrictamente positiva")
+        raise error("BAD_INPUT", "La longitud de onda debe ser estrictamente positiva")
 
     if tipo in ("young_dos_rendijas", "doble_rendija"):
         # Experimento de Young
@@ -40,7 +40,7 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
         y_pos = float(entrada.get("posicion_y_pantalla_m", entrada.get("posicion_y_m", 0.0)))
 
         if d_separacion <= 0 or D_pantalla <= 0:
-            return error("BAD_INPUT", "Separación d y distancia a pantalla D deben ser positivas")
+            raise error("BAD_INPUT", "Separación d y distancia a pantalla D deben ser positivas")
 
         # Interfranja: Delta_y = lambda * D / d
         interfranja_Delta_y = (longitud_onda * D_pantalla) / d_separacion
@@ -133,7 +133,7 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
         I0 = float(entrada.get("intensidad_central_W_m2", 1.0))
 
         if ancho_a <= 0 or D_pantalla <= 0:
-            return error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
+            raise error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
 
         # Primer mínimo de difracción: a * sin(theta) = lambda => theta_1 = lambda / a
         theta_min_rad = longitud_onda / ancho_a
@@ -171,7 +171,7 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
         # Abertura circular: límite de difracción de Airy y criterio de Rayleigh
         diametro_D = float(entrada.get("diametro_apertura_D_m", 0.05))  # 5 cm (telescopio o pupila)
         if diametro_D <= 0:
-            return error("BAD_INPUT", "El diámetro debe ser positivo")
+            raise error("BAD_INPUT", "El diámetro debe ser positivo")
 
         # Ángulo del primer anillo oscuro de Airy: theta_Airy = 1.22 * lambda / D
         theta_airy_rad = 1.22 * (longitud_onda / diametro_D)
@@ -284,7 +284,7 @@ def calculadora_polaritzacio_malus_brewster(entrada: dict[str, Any], traza: Trac
         n1 = float(entrada.get("n1", 1.0))
         n2 = float(entrada.get("n2", 1.5))
         if n1 <= 0 or n2 <= 0:
-            return error("BAD_INPUT", "Índices deben ser positivos")
+            raise error("BAD_INPUT", "Índices deben ser positivos")
 
         theta_B_rad = math.atan(n2 / n1)
         theta_B_deg = math.degrees(theta_B_rad)

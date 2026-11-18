@@ -57,7 +57,7 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
     m0 = float(entrada.get("masa_en_reposo_kg", entrada.get("m0", M_ELECTRON_KG)))
 
     if m0 < 0:
-        return error("BAD_INPUT", "La masa en reposo debe ser no negativa")
+        raise error("BAD_INPUT", "La masa en reposo debe ser no negativa")
 
     # Obtención de la velocidad v o del parámetro beta = v/c:
     if "beta" in entrada:
@@ -69,7 +69,7 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
     elif "factor_gamma" in entrada:
         gamma_in = float(entrada["factor_gamma"])
         if gamma_in < 1.0:
-            return error("BAD_INPUT", "El factor gamma debe ser >= 1")
+            raise error("BAD_INPUT", "El factor gamma debe ser >= 1")
         beta = math.sqrt(1.0 - (1.0 / (gamma_in**2)))
         v = beta * C_LIGHT
     elif "energia_cinetica_J" in entrada or "energia_cinetica_eV" in entrada:
@@ -83,7 +83,7 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
         v = beta * C_LIGHT
 
     if abs(beta) >= 1.0:
-        return error("PHYSICAL_LIMIT", "Una partícula con masa en reposo no puede alcanzar o superar la velocidad de la luz c")
+        raise error("PHYSICAL_LIMIT", "Una partícula con masa en reposo no puede alcanzar o superar la velocidad de la luz c")
 
     # 1. Factor de Lorentz:
     gamma = 1.0 / math.sqrt(1.0 - beta**2)
@@ -186,7 +186,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
         n2 = max(n_a, n_b)
 
         if n1 <= 0 or n2 <= n1:
-            return error("BAD_INPUT", "Los niveles cuánticos deben ser enteros positivos con n2 > n1")
+            raise error("BAD_INPUT", "Los niveles cuánticos deben ser enteros positivos con n2 > n1")
 
         # Radios de órbitas de Bohr: rn = n^2 * a0
         r_n1 = (n1**2) * BOHR_RADIUS_A0

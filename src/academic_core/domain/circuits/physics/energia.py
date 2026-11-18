@@ -20,7 +20,13 @@ from academic_core.domain.circuits.mathlab.verify import (
     Seal,
 )
 from academic_core.domain.circuits.physics import latex_fisica as LF
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    falta,
+    num,
+    req,
+    unsupported,
+)
 
 
 def _latex_potencia(m, cx2, cx1, cy2, cy1, t1, t2, Fx, Fy, alpha_P, beta_P, W) -> str:
@@ -47,12 +53,12 @@ def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       v(t) = dr/dt, a(t) = dv/dt, F = m*a
       P(t) = F · v(t), W = int_t1^t2 P(t) dt
     """
-    modo = entrada.get("modo", "trayectoria_cuadratica")
+    modo = req(entrada, "modo")
 
     if modo == "fuerza_constante":
-        F = tuple(float(x) for x in entrada.get("F", [0.0, -9.81, 0.0]))
-        r_i = tuple(float(x) for x in entrada.get("r_inicial", [0.0, 0.0, 0.0]))
-        r_f = tuple(float(x) for x in entrada.get("r_final", [3.0, 4.0, 0.0]))
+        F = tuple(float(x) for x in req(entrada, "F"))
+        r_i = tuple(float(x) for x in req(entrada, "r_inicial"))
+        r_f = tuple(float(x) for x in req(entrada, "r_final"))
 
         delta_r = (r_f[0] - r_i[0], r_f[1] - r_i[1], r_f[2] - r_i[2])
         W = F[0] * delta_r[0] + F[1] * delta_r[1] + F[2] * delta_r[2]
@@ -99,13 +105,13 @@ def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     elif modo == "trayectoria_cuadratica":
         # r(t) = (cx2*t^2 + cx1*t, cy2*t^2 + cy1*t) (Ejemplo 3.e5: r(t) = (1.0*t^2 + 3.0*t) i + 2.0*t^2 j)
-        m = float(entrada.get("m", 0.50))
-        cx2 = float(entrada.get("cx2", 1.0))
-        cx1 = float(entrada.get("cx1", 3.0))
-        cy2 = float(entrada.get("cy2", 2.0))
-        cy1 = float(entrada.get("cy1", 0.0))
-        t1 = float(entrada.get("t1", 0.0))
-        t2 = float(entrada.get("t2", 2.0))
+        m = num(entrada, "m")
+        cx2 = num(entrada, "cx2")
+        cx1 = num(entrada, "cx1")
+        cy2 = num(entrada, "cy2")
+        cy1 = num(entrada, "cy1")
+        t1 = num(entrada, "t1")
+        t2 = num(entrada, "t2")
 
         # v(t) = (2*cx2*t + cx1, 2*cy2*t + cy1)
         # a(t) = (2*cx2, 2*cy2)
@@ -191,8 +197,8 @@ def trabajo_circulacion_poligonal(entrada: dict[str, Any], traza: Trace) -> dict
       W_DA = c * a^2
       W_total = 3 * c * a^2  != 0 => Fuerza no conservativa.
     """
-    c = float(entrada.get("c", 1.0))
-    a = float(entrada.get("a", 1.0))
+    c = num(entrada, "c")
+    a = num(entrada, "a")
 
     # Tramos del rectángulo [-a, 2a] x [0, a]
     w_ab = 0.0                           # y=0, dy=0
@@ -285,9 +291,9 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
     - racional: U(x) = -2*x / (x^2 + 1)
     - cuadrática / armónica: U(x) = 0.5 * k * (x - xe)^2 + U0
     """
-    tipo = entrada.get("tipo", "racional_upc")
-    m = float(entrada.get("m", 0.020))  # 20 g en el ejemplo 3.e6
-    E_total = float(entrada.get("E", -0.98))
+    tipo = req(entrada, "tipo")
+    m = num(entrada, "m")  # 20 g en el ejemplo 3.e6
+    E_total = num(entrada, "E")
 
     if tipo == "racional_upc":
         # U(x) = -2*x / (x^2 + 1) (Ejemplo 3.e6 de UPC)
@@ -383,10 +389,10 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
           Celeridad mínima en punto intermedio C (horizontal): v_C >= sqrt(3 * g * R)
           Celeridad mínima en cima: v_cima >= sqrt(g * R)
     """
-    m = float(entrada.get("m", 1.0))
-    R = float(entrada.get("R", 1.0))  # longitud de cuerda / radio
-    g = float(entrada.get("g", 9.81))
-    modo = entrada.get("modo", "suelta_con_angulo").lower()
+    m = num(entrada, "m")
+    R = num(entrada, "R")  # longitud de cuerda / radio
+    g = num(entrada, "g")
+    modo = req(entrada, "modo").lower()
 
     if m <= 0 or R <= 0 or g <= 0:
         raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")
@@ -399,8 +405,7 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
             th0_rad = float(entrada["theta0_rad"])
             th0_deg = math.degrees(th0_rad)
         else:
-            th0_deg = 90.0
-            th0_rad = math.radians(90.0)
+            raise falta("theta0_grados", "theta0_rad")
 
         # Evaluar en el punto más bajo (theta = 0)
         T_fondo = m * g * (3.0 - 2.0 * math.cos(th0_rad))
@@ -517,9 +522,9 @@ def despegue_cupula_esferica(entrada: dict[str, Any], traza: Trace) -> dict[str,
       Trabajo de fricción necesario para descender hasta la base (theta=pi/2) sin despegarse:
         W_r = -m * g * R
     """
-    m = float(entrada.get("m", 80.0))  # James Bond: 80 kg
-    R = float(entrada.get("R", 100.0)) # Radio: 100 m
-    g = float(entrada.get("g", 9.81))
+    m = num(entrada, "m")  # James Bond: 80 kg
+    R = num(entrada, "R") # Radio: 100 m
+    g = num(entrada, "g")
 
     if m <= 0 or R <= 0 or g <= 0:
         raise error("BAD_INPUT", "m, R y g deben ser estrictamente positivos")
@@ -609,11 +614,11 @@ def potencial_lennard_jones(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     Frecuencia armonica de oscilacion: omega_0 = sqrt(k / m) = (1 / x_0) * sqrt(72 * U_0 / m)
     Confinamiento: si E = 0.5*m*v^2 + U(x) < 0 la partícula está confinada; si E >= 0 escapa al infinito.
     """
-    U0 = float(entrada.get("U0", 1.0))  # Joules
-    x0 = float(entrada.get("x0", 1.0))  # metros
-    m = float(entrada.get("m", 2.0))    # kg
-    x_eval = float(entrada.get("x", 1.4))
-    v_eval = float(entrada.get("v", -2.0))
+    U0 = num(entrada, "U0")  # Joules
+    x0 = num(entrada, "x0")  # metros
+    m = num(entrada, "m")    # kg
+    x_eval = num(entrada, "x")
+    v_eval = num(entrada, "v")
 
     if U0 <= 0 or x0 <= 0 or m <= 0 or x_eval <= 0:
         raise error("BAD_INPUT", "U0 > 0, x0 > 0, m > 0 y x > 0 requeridos")
@@ -733,10 +738,10 @@ def talud_cilindrico_despegue(entrada: dict[str, Any], traza: Trace) -> dict[str
       v_Dy = -sqrt((vc * cos(phi_c))^2 + 2 * g * r * sin(phi_c))
       v_D = sqrt(vc^2 + 2 * g * r * sin(phi_c))
     """
-    r = float(entrada.get("r", 2.5))     # radio del talud en m
-    m = float(entrada.get("m", 2.0))     # masa en kg
-    v0 = float(entrada.get("v0", 0.0))   # velocidad inicial en la cúspide
-    g = float(entrada.get("g", 9.80))
+    r = num(entrada, "r")     # radio del talud en m
+    m = num(entrada, "m")     # masa en kg
+    v0 = num(entrada, "v0")   # velocidad inicial en la cúspide
+    g = num(entrada, "g")
     phi_c_custom = entrada.get("phi_c_grados")
     vc_custom = entrada.get("vc")
 

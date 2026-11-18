@@ -28,7 +28,7 @@ from tests.fisica_latex_comun import corpus, oraculo, reglas_de_fuente
 from tests.test_mathlab_latex_expr import katex_errores
 
 FICHEROS = ("electromagnetisme_canonico.py", "electromagnetisme_motor.py", "medis_dielectrics_magnetics.py")
-N_REGLAS = 26
+N_REGLAS = 28
 
 OPERACIONES = tuple(op for op, fn in C.OPERACIONES.items()
                     if fn.__module__.rsplit(".", 1)[-1] in {f[:-3] for f in FICHEROS})
@@ -66,6 +66,11 @@ EXTRA: list[tuple[str, dict]] = [
                                                    "I_solenoide_A": 2.0, "dI_dt_A_s": 3.0, "area_espira_m2": 0.01,
                                                    "N_vueltas_espira": 5, "alpha_deg": 30.0}),
     ("calculadora_poynting_i_medis_general", {"tipo": "onda_plana", "B0": 1e-6, "eps_r": 2.0, "mu_r": 1.0}),
+    # RL y bimetálico: emiten paso desde la tanda D1 (antes no emitían ninguno)
+    ("calculadora_induccio_i_acoblament_general", {"tipo": "transitorio_rl", "fem_V": 12.0, "resistencia_Ohm": 6.0,
+                                                   "autoinductancia_H": 0.03, "tiempo_s": 0.004, "I_inicial_A": 0.5}),
+    ("calculadora_poynting_i_medis_general", {"tipo": "bimetal", "R1_m": 0.002, "R2_m": 0.004, "sigma1_S_m": 5.8e7,
+                                              "sigma2_S_m": 3.5e7, "longitud_m": 2.0, "corriente_total_A": 100.0}),
     ("calculadora_poynting_i_medis_general", {"tipo": "onda_plana", "B0": 1e-6, "E0": 250.0}),
     ("calculadora_distribucio_lineal_general", {"mode": "varetes_u", "l": 0.1, "Q": 1e-7}),
     ("calculadora_distribucio_lineal_general", {"mode": "anell_eix", "R": 0.05, "x": 0.02, "Q": 2e-9}),
