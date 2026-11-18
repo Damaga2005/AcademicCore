@@ -21,6 +21,7 @@ def test_parcial_2019_p1_varetes_en_u():
             "mode": "varetes_u",
             "l": 0.10,
             "Q": 1.0e-7,
+            "carga_prueba_q": 0.0,
         },
     })
     assert res.ok
@@ -41,6 +42,7 @@ def test_parcial_2019_p2_esfera_rho_ar2():
             "a": 5.0,
             "R1": 0.0,
             "R2": 0.08,
+            "r_eval_m": 0.04,
         },
     })
     assert res.ok
@@ -92,6 +94,9 @@ def test_parcial_2020_p2_cilindre_potencial_delta_v():
             "rho_0": rho,
             "R2": R,
             "delta_v_punts": [R / 2.0, 2.0 * R],
+            "R1": 0.0,
+            "longitud_L_m": 1.0,
+            "r_eval_m": 0.02,
         },
     })
     assert res.ok
@@ -149,6 +154,8 @@ def test_parcial_2022_p2_anella_sin_theta_2():
             "mode": "arc_sin_theta_2",
             "R": 0.05,
             "a": 2.0e-6,
+            "theta_1": 0.0,
+            "theta_2": 2.0 * math.pi,
         },
     })
     assert res.ok
@@ -168,6 +175,9 @@ def test_parcial_2022_p3_potencial_polinomic_cub():
             "beta": 1.0,
             "gamma": 0.0,
             "a": 0.10,
+            "coeficientes": {"y3": 0.0, "z3": 0.0, "x2": 0.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0,
+                             "x": 0.0, "y": 0.0, "c": 0.0},
+            "punto_evaluacion": [0.0, 0.0, 0.0],
         },
     })
     assert res.ok
@@ -235,6 +245,8 @@ def test_parcial_2025_p1_segment_semicircular_sin_theta_4():
             "mode": "arc_sin_theta_4",
             "R": 0.05,
             "a": 1.0e-6,
+            "theta_1": 0.0,
+            "theta_2": 3.141592653589793,
         },
     })
     assert res.ok
@@ -259,6 +271,7 @@ def test_parcial_2025_p3_placa_conductora_intermitja():
             "t": 0.001,
             "V0": 100.0,
             "mode": "desconnectat",
+            "x": 0.1,
         },
     })
     assert res_aillat.ok
@@ -275,6 +288,7 @@ def test_parcial_2025_p3_placa_conductora_intermitja():
             "t": 0.001,
             "V0": 100.0,
             "mode": "connectat",
+            "x": 0.1,
         },
     })
     assert res_conn.ok
@@ -316,7 +330,8 @@ def test_parcial_2025_p2_potencial_cub_gauss():
     res = calcular({
         "operacion": "potencial_polinomic_i_flux_cub",
         "entrada": {
-            "coeficientes": {"x3": -3.0, "y": -2.0, "z": -2.0},
+            "coeficientes": {"x3": -3.0, "y3": 0.0, "z3": 0.0, "x2": 0.0, "y2": 0.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0, "x": 0.0, "y": -2.0, "z": -2.0, "c": 0.0},
+            "punto_evaluacion": [0.0, 0.0, 0.0],
             "a": a,
         },
     })
@@ -338,7 +353,8 @@ def test_final_2021_p1_semicercle_uniforme():
             "mode": "arc_uniform",
             "R": R,
             "Q": Q,
-            "angle_total_rad": math.pi,
+            "theta_1": -math.pi / 2.0,
+            "theta_2": math.pi / 2.0,
         },
     })
     assert res.ok
@@ -391,6 +407,8 @@ def test_final_2021_p4_solenoide_bobina_mutua():
             "I0": 2.0,
             "omega": 100.0,
             "alpha_deg": 0.0,
+            "dI_dt_A_s": 0.0,
+            "resistencia_espira_Ohm": 5.0,
         },
     })
     assert res.ok
@@ -426,6 +444,7 @@ def test_final_2021_p5_fil_espira_quadrada_forca():
             "a": 0.02,
             "b": 0.04,
             "c": 0.04,
+            "dI_dt_A_s": 0.0,
         },
     })
     assert res.ok
@@ -533,6 +552,7 @@ def test_final_2023_p1_escorca_esferica_rho_ar():
             "a": 3.0e-3,
             "R1": 0.03,
             "R2": 0.06,
+            "r_eval_m": 0.045,
         },
     })
     assert res.ok
@@ -554,6 +574,7 @@ def test_final_2023_p2_espira_hexagonal_biot_savart():
             "n": 6,
             "R": 0.10,
             "I": 10.0,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res.ok
@@ -594,6 +615,7 @@ def test_final_2023_p4_fil_espira_rectangular_mutua():
             "a": 0.02,
             "b": 0.04,
             "c": 0.03,
+            "dI_dt_A_s": 0.0,
         },
     })
     assert res.ok
@@ -609,6 +631,8 @@ def test_final_2023_p5_ona_electromagnetica_dispersio():
         "entrada": {
             "B0": 2.0e-6,
             "omega": 1.0e8,
+            "eps_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -675,6 +699,8 @@ def test_final_2024_p4_solenoide_espira_giratoria():
             "I0": 4.0,
             "omega": 50.0,
             "alpha_deg": 45.0,
+            "dI_dt_A_s": 0.0,
+            "resistencia_espira_Ohm": 5.0,
         },
     })
     assert res.ok
@@ -693,6 +719,7 @@ def test_m_net_cap6_p1_condensador_dielectric():
             "kappa": 4.0,
             "V0": 6.0,
             "regimen": "bateria_connectada",
+            "d_m": 0.001,
         },
     })
     assert res.ok

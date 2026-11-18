@@ -67,6 +67,7 @@ def test_auditoria_traza_pasos_densitat_radial_gauss():
             "a": 5.0,
             "R1": 0.0,
             "R2": 0.08,
+            "r_eval_m": 0.04,
         },
     })
     assert res.ok
@@ -156,6 +157,7 @@ def test_anti_overfitting_distribucion_radial_consistencia_exponente(n_pot):
             "a": a,
             "R1": 0.0,
             "R2": R,
+            "r_eval_m": 0.025,
         },
     })
     assert res.ok
@@ -251,6 +253,8 @@ def test_doble_camino_induccio_solenoide_espira():
             "I0": 5.0,
             "omega": 50.0,
             "alpha_deg": 30.0,
+            "dI_dt_A_s": 0.0,
+            "resistencia_espira_Ohm": 5.0,
         },
     })
     assert res.ok
@@ -275,6 +279,7 @@ def test_doble_camino_biot_savart_poligono_vs_lhopital_continuo():
             "n": 6,
             "R": R,
             "I": I,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res.ok
@@ -310,6 +315,9 @@ def test_doble_camino_poisson_caja_3d_divergencia_exacta():
                 "y": -2.0,
                 "z": 1.0,
                 "c": 5.0,
+                "xy": 0.0,
+                "yz": 0.0,
+                "xz": 0.0,
             },
             "caja_gaussiana": {
                 "x": [-0.10, 0.20],
@@ -354,6 +362,7 @@ def test_stress_poligonos_biot_savart_convergencia_monotona(n_lados):
             "n": n_lados,
             "R": R,
             "I": I,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res.ok
@@ -399,6 +408,7 @@ def test_doble_camino_arcos_densidad_trigonometrica_compuesta(th1, th2, omega_va
             "theta_2": th2,
             "omega": omega_val,
             "phi_0": phi_val,
+            "mode": "arc",
         },
     })
     assert res.ok
@@ -435,7 +445,9 @@ def test_doble_camino_faraday_balance_potencias_rotacion_solenoide(omega_rot, R_
             "N2": 2.0,
             "omega": omega_rot,
             "resistencia_espira_Ohm": R_res,
-            "alpha_deg": 45.0,  # Momento torsor máximo no nulo sin(45°) != 0
+            "alpha_deg": 45.0,
+            "L": 1.0,
+            "dI_dt_A_s": 0.0,  # Momento torsor máximo no nulo sin(45°) != 0
         },
     })
     assert res.ok
@@ -512,6 +524,7 @@ def test_stress_bobines_helmholtz_homogeneitat_i_escala(R_val, I_val, N_val):
             "I": I_val,
             "N": N_val,
             "helmholtz": True,
+            "z": 0.0,
         },
     })
     assert res.ok
@@ -548,6 +561,10 @@ def test_stress_resistencia_radial_invariancia_escala(k_scale):
             "R2": R2_base * k_scale,
             "h": h_base,
             "sigma": sigma_val,
+            "T": 20.0,
+            "T0": 20.0,
+            "alpha": 0.00393,
+            "I": 0.0,
         },
     })
     assert res.ok

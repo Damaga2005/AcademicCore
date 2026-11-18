@@ -36,8 +36,12 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
     num,
+    num_en,
+    req,
 )
+from academic_core.errors import ValidationError
 
 EPSILON_0 = 8.8541878128e-12  # F / m
 MU_0 = 4.0 * math.pi * 1e-7   # H / m
@@ -63,12 +67,12 @@ def _latex_gauss(simetria, entrada, R_int, R_ext, n, rho_0, Q, r_eval, q_enc, E_
                             val, Q, "C"))
         lineas.append(LF.ec(r"E(r)", r"\frac{«k»·«q»}{«r»^{2}}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
     elif simetria == "cilindrica":
-        val["L"] = ("L", float(entrada.get("longitud_L_m", 1.0)))
+        val["L"] = ("L", num(entrada, "longitud_L_m"))
         lineas.append(LF.ec("Q", r"\frac{2\pi·«L»·«r0»}{\left(«n» + 2\right)·«R»^{«n»}}·\left(«R»^{«n» + 2} - «Ri»^{«n» + 2}\right)",
                             val, Q, "C"))
         lineas.append(LF.ec(r"E(r)", r"\frac{«q»}{2\pi·«e0»·«r»·«L»}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
     else:
-        val["A"] = ("A", float(entrada.get("area_m2", 1.0)))
+        val["A"] = ("A", num(entrada, "area_m2"))
         lineas.append(LF.ec("Q", r"\frac{2·«A»·«r0»}{\left(«n» + 1\right)·«R»^{«n»}}·«R»^{«n» + 1}", val, Q, "C"))
         lineas.append(LF.ec(r"E", r"\frac{«q»}{2·«e0»·«A»}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
     lineas += [LF.dato(r"Q_{\mathrm{enc}}(r)", q_enc, "C"),
@@ -85,16 +89,16 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     - rho(r) = a * r + b          (lineal)
     - rho(r) = rho_0              (uniforme, n=0)
     """
-    sim = str(entrada.get("geometria", entrada.get("simetria", "esferica"))).lower()
+    sim = str(req(entrada, "geometria", "simetria")).lower()
 
     if "superfici" in sim or entrada.get("tipus") in ("superficial", "superficie"):
         # Distribución de carga en superficie cilíndrica lateral (M. Net Cap. 1 P4)
-        R_cil = float(entrada.get("R", entrada.get("radio_m", 0.05)))
-        H_cil = float(entrada.get("H", entrada.get("L", entrada.get("alcada_m", 0.20))))
+        R_cil = num(entrada, "R", "radio_m")
+        H_cil = num(entrada, "H", "L", "alcada_m")
         if R_cil <= 0 or H_cil <= 0:
             raise error("BAD_INPUT", "R > 0 y H > 0 requeridos para superficie cilíndrica")
 
-        n_z = float(entrada.get("n", 0.0))
+        n_z = num(entrada, "n")
         if "a" in entrada:
             a_z = float(entrada["a"])
             sigma_0 = a_z * (H_cil**n_z)
@@ -105,7 +109,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             def sigma_func(z_eval: float) -> float:
                 return a_z * (z_eval**n_z)
         else:
-            sigma_0 = float(entrada.get("sigma_0", entrada.get("sigma", 1.0e-6)))
+            sigma_0 = num(entrada, "sigma_0", "sigma")
             a_z = sigma_0
             Q_total_an = sigma_0 * 2.0 * math.pi * R_cil * H_cil
 
@@ -162,26 +166,34 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         simetria = "esferica"
     elif "cilind" in sim:
         simetria = "cilindrica"
-    else:
+    elif "plan" in sim:
         simetria = "plana"
+    else:
+        raise error("BAD_INPUT", f"geometria «{sim}» no soportada (esferica, cilindrica, plana, superficial)")
 
-    R_ext = float(entrada.get("R2", entrada.get("radio_exterior_m", entrada.get("R", 0.1))))
-    R_int = float(entrada.get("R1", entrada.get("radio_interior_m", 0.0)))
+    R_ext = num(entrada, "R2", "radio_exterior_m", "R")
+    R_int = num(entrada, "R1", "radio_interior_m")
     if R_ext <= 0 or R_int < 0 or R_int >= R_ext:
         raise error("BAD_INPUT", "Se requiere 0 <= R_int < R_ext")
 
-    perfil = entrada.get("perfil", {})
-    tipo_perfil = str(perfil.get("tipo", "potencia")).lower()
-    n_exp = float(entrada.get("n", perfil.get("n", 0.0)))
-    if "a" in entrada:
-        a_coef = float(entrada["a"])
+    perfil = entrada.get("perfil") or {}  # contenedor opcional de n y rho_0 (no aporta valores)
+    n_exp = num_en((entrada, "n"), (perfil, "n"))
+    # La densidad sale de la carga total Q (esférica/cilíndrica), de «a» o de «rho_0»: una es obligatoria.
+    usa_Q = "carga_total_Q" in entrada and simetria in ("esferica", "cilindrica")
+    if usa_Q:
+        rho_0 = a_coef = 0.0  # se fijan abajo a partir de Q
+    elif "a" in entrada:
+        a_coef = num(entrada, "a")
         rho_0 = a_coef * (R_ext**n_exp)
     else:
-        rho_0 = float(entrada.get("rho_0", perfil.get("rho_0", 1.0e-6)))  # C/m3
+        try:
+            rho_0 = num_en((entrada, "rho_0"), (perfil, "rho_0"))  # C/m3
+        except ValidationError:
+            raise falta("rho_0", "a", "carga_total_Q") from None
         a_coef = rho_0 / (R_ext**n_exp) if R_ext > 0 else 0.0
 
     # Si se proporcionó la carga total Q en lugar de rho_0, se deduce rho_0
-    if "carga_total_Q" in entrada:
+    if usa_Q:
         Q_target = float(entrada["carga_total_Q"])
         if simetria == "esferica":
             # Q = integral_Rint^Rext 4 pi r^2 rho_0 (r/R_ext)^n dr = 4 pi rho_0 / R_ext^n * [r^(n+3)/(n+3)]
@@ -189,7 +201,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             rho_0 = Q_target / factor_geom if factor_geom != 0 else 0.0
             a_coef = rho_0 / (R_ext**n_exp) if R_ext > 0 else 0.0
         elif simetria == "cilindrica":
-            L_cil = float(entrada.get("longitud_L_m", 1.0))
+            L_cil = num(entrada, "longitud_L_m")
             # Q = integral 2 pi r L rho_0 (r/R_ext)^n dr = 2 pi L rho_0 / R_ext^n * [r^(n+2)/(n+2)]
             factor_geom = (2.0 * math.pi * L_cil / (n_exp + 2.0)) * ((R_ext**(n_exp + 2.0) - R_int**(n_exp + 2.0)) / (R_ext**n_exp))
             rho_0 = Q_target / factor_geom if factor_geom != 0 else 0.0
@@ -203,11 +215,11 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         if simetria == "esferica":
             return (4.0 * math.pi * rho_0 / ((n_exp + 3.0) * (R_ext**n_exp))) * (r_tope**(n_exp + 3.0) - R_int**(n_exp + 3.0))
         elif simetria == "cilindrica":
-            L_cil = float(entrada.get("longitud_L_m", 1.0))
+            L_cil = num(entrada, "longitud_L_m")
             return (2.0 * math.pi * L_cil * rho_0 / ((n_exp + 2.0) * (R_ext**n_exp))) * (r_tope**(n_exp + 2.0) - R_int**(n_exp + 2.0))
         else:
             # Simetría plana (placa de grosor 2 R_ext centrada en 0)
-            area = float(entrada.get("area_m2", 1.0))
+            area = num(entrada, "area_m2")
             return 2.0 * area * (rho_0 / ((n_exp + 1.0) * (R_ext**n_exp))) * (r_tope**(n_exp + 1.0))
 
     Q_total = q_encerrada(R_ext)
@@ -220,16 +232,16 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         if simetria == "esferica":
             return K_COULOMB * q_enc / (r**2)
         elif simetria == "cilindrica":
-            L_cil = float(entrada.get("longitud_L_m", 1.0))
+            L_cil = num(entrada, "longitud_L_m")
             return q_enc / (2.0 * math.pi * EPSILON_0 * r * L_cil)
         else:
-            area = float(entrada.get("area_m2", 1.0))
+            area = num(entrada, "area_m2")
             return q_enc / (2.0 * EPSILON_0 * area)
 
     # Potencial electrostático V(r) por integración analítica / numérica
     # Para esferas: V(inf) = 0 => V(R_ext) = k Q_tot / R_ext
     # V(r) = V(R_ext) + integral_r^Rext E(r') dr'
-    r_eval = float(entrada.get("r_eval_m", (R_int + R_ext) / 2.0 if R_int > 0 else R_ext / 2.0))
+    r_eval = num(entrada, "r_eval_m")
     E_eval = campo_E(r_eval)
     E_superficie = campo_E(R_ext)
 
@@ -258,7 +270,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         V_superficie = 0.0
         V_R1 = 0.0
         if r_eval >= R_ext:
-            L_cil = float(entrada.get("longitud_L_m", 1.0))
+            L_cil = num(entrada, "longitud_L_m")
             V_eval = -(Q_total / (2.0 * math.pi * EPSILON_0 * L_cil)) * math.log(r_eval / R_ext)
         else:
             pasos = 200
@@ -289,7 +301,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         U_total_b = U_total_num
     else:
         dr_int = (R_ext - R_int) / pasos_U
-        L_cil = float(entrada.get("longitud_L_m", 1.0))
+        L_cil = num(entrada, "longitud_L_m")
         u_interior = sum(
             0.5 * EPSILON_0 * (campo_E(R_int + (i + 0.5) * dr_int)**2) * (2.0 * math.pi * (R_int + (i + 0.5) * dr_int) * L_cil) * dr_int
             for i in range(pasos_U)
@@ -300,7 +312,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     # Cálculo de diferencia de potencial Delta_V = V(r_fin) - V(r_ini) si se solicita
     delta_v_val = None
     if "delta_v_punts" in entrada or "puntos_delta_v" in entrada or "punts_delta_v" in entrada:
-        pts_dv = entrada.get("delta_v_punts", entrada.get("puntos_delta_v", entrada.get("punts_delta_v")))
+        pts_dv = req(entrada, "delta_v_punts", "puntos_delta_v", "punts_delta_v")
         if pts_dv and len(pts_dv) == 2:
             r_ini = float(pts_dv[0])
             r_fin = float(pts_dv[1])
@@ -417,29 +429,31 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
     Soporta potenciales polinómicos generales hasta grado 3:
     V(x, y, z) = Cx3*x^3 + Cy3*y^3 + Cz3*z^3 + Ax^2 + By^2 + Cz^2 + Dxy + Eyz + Fxz + Gx + Hy + Iz + J
     """
-    coefs = entrada.get("coeficientes", {})
+    # Los 13 coeficientes son obligatorios (un término ausente se escribe con 0); x3, y2, z y c
+    # admiten además los alias de nivel superior alpha, beta, gamma y C.
+    coefs = entrada.get("coeficientes") or {}
     # Términos cúbicos (incluyendo alias alpha)
-    Cx3 = float(coefs.get("x3", entrada.get("alpha", 0.0)))
-    Cy3 = float(coefs.get("y3", 0.0))
-    Cz3 = float(coefs.get("z3", 0.0))
+    Cx3 = num_en((coefs, "x3"), (entrada, "alpha"))
+    Cy3 = num(coefs, "y3")
+    Cz3 = num(coefs, "z3")
 
     # Términos cuadráticos (incluyendo alias beta)
-    A = float(coefs.get("x2", 0.0))
-    B = float(coefs.get("y2", entrada.get("beta", 0.0)))
-    C = float(coefs.get("z2", 0.0))
+    A = num(coefs, "x2")
+    B = num_en((coefs, "y2"), (entrada, "beta"))
+    C = num(coefs, "z2")
 
     # Términos cruzados
-    D = float(coefs.get("xy", 0.0))
-    E_yz = float(coefs.get("yz", 0.0))
-    F_xz = float(coefs.get("xz", 0.0))
+    D = num(coefs, "xy")
+    E_yz = num(coefs, "yz")
+    F_xz = num(coefs, "xz")
 
     # Términos lineales (incluyendo alias gamma)
-    G = float(coefs.get("x", 0.0))
-    H = float(coefs.get("y", 0.0))
-    I_z = float(coefs.get("z", entrada.get("gamma", 0.0)))
-    J = float(coefs.get("c", entrada.get("C", 0.0)))
+    G = num(coefs, "x")
+    H = num(coefs, "y")
+    I_z = num_en((coefs, "z"), (entrada, "gamma"))
+    J = num_en((coefs, "c"), (entrada, "C"))
 
-    r0 = entrada.get("punto_evaluacion", [0.0, 0.0, 0.0])
+    r0 = req(entrada, "punto_evaluacion")
     x0, y0, z0 = float(r0[0]), float(r0[1]), float(r0[2])
 
     # Potencial exacto en r0
@@ -473,7 +487,7 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
         y1, y2 = 0.0, a_cub
         z1, z2 = 0.0, a_cub
     else:
-        caja = entrada.get("caja_gaussiana", {"x": [-0.5, 0.5], "y": [-0.5, 0.5], "z": [-0.5, 0.5]})
+        caja = req(entrada, "caja_gaussiana")
         x1, x2 = float(caja["x"][0]), float(caja["x"][1])
         y1, y2 = float(caja["y"][0]), float(caja["y"][1])
         z1, z2 = float(caja["z"][0]), float(caja["z"][1])
@@ -598,18 +612,18 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
     if "R1" in entrada and "R2" in entrada:
         r1 = float(entrada["R1"])
         r2 = float(entrada["R2"])
-        r3 = float(entrada.get("R3", r2 * 1.2))
+        r3 = num(entrada, "R3")
         radios = [r1, r2, r3]
     else:
-        radios = [float(r) for r in entrada.get("radios_m", [0.02, 0.05, 0.06])]
+        radios = [float(r) for r in req(entrada, "radios_m")]
 
     if len(radios) < 2 or any(r <= 0 for r in radios) or any(radios[i] >= radios[i + 1] for i in range(len(radios) - 1)):
         raise error("BAD_INPUT", "Se requieren al menos dos radios concéntricos estrictamente crecientes: R1 < R2 < ...")
 
     r1, r2, r3 = radios[0], radios[1], radios[2] if len(radios) >= 3 else radios[1] * 1.2
-    q1 = float(entrada.get("Q1", entrada.get("carga_Q1_C", 10.0e-9)))
-    q2 = float(entrada.get("Q2", entrada.get("carga_Q2_C", 30.0e-9)))
-    accion = str(entrada.get("accio", entrada.get("accion_tierra", "aislados"))).lower()
+    q1 = num(entrada, "Q1", "carga_Q1_C")
+    q2 = num(entrada, "Q2", "carga_Q2_C")
+    accion = str(req(entrada, "accio", "accion_tierra")).lower()
 
     # Estado aislado (sin tierra):
     # Conductor interior (radio r1): Q1
@@ -640,12 +654,14 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
         v3_final = 0.0
         # Carga en superficie exterior r3 es 0 por estar a potencial cero (r3 -> inf)
         q2_final = -q1  # La carga neta de la corteza pasa a ser -Q1 para cancelar el campo exterior
-    else:
+    elif accion in ("aislados", "aillats", "aislado", "cap", "ninguna"):
         q1_final = q1
         q2_final = q2
         v1_final = v1_aislado
         v2_final = v2_aislado
         v3_final = v3_aislado
+    else:
+        raise error("BAD_INPUT", f"accio «{accion}» no soportada (tierra_interior, tierra_exterior, aislados)")
 
     # Energía electrostática del estado final
     # Camino A: 1/2 sum_i Q_i V_i
@@ -749,14 +765,14 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
 
 def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para fuentes magnéticas, espiras regulares, hilos rectilíneos y fuerzas de Lorentz."""
-    tipo = str(entrada.get("tipo", "espira_poligonal_regular")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
 
     if tipo in ("espira_poligonal_regular", "poligon", "poligonal"):
         # Espira regular de n lados inscrita en circunferencia de radio R, corriente I
-        n_costats = int(entrada.get("n", entrada.get("n_lados", 4)))
-        R = float(entrada.get("R", entrada.get("radio_circunscrito_m", 0.1)))
-        I = float(entrada.get("I", entrada.get("corriente_I_A", 1.0)))
-        z = float(entrada.get("distancia_eje_z_m", 0.0))
+        n_costats = int(req(entrada, "n", "n_lados"))
+        R = num(entrada, "R", "radio_circunscrito_m")
+        I = num(entrada, "I", "corriente_I_A")
+        z = num(entrada, "distancia_eje_z_m")
 
         if n_costats < 3 or R <= 0 or I <= 0:
             raise error("BAD_INPUT", "n_lados >= 3, R > 0 e I > 0 requeridos")
@@ -832,14 +848,14 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
             ),
         }
 
-    else:
+    elif tipo in ("hilo_espira_rectangular", "hilo_espira", "fil_indefinit_espira_rectangular", "fil_espira"):
         # Hilo infinito y espira rectangular coplanar (Final 2021/2023)
-        I_fil = float(entrada.get("I1", entrada.get("I_hilo_A", 10.0)))
-        dI_dt = float(entrada.get("dI_dt_A_s", 0.0))
-        d = float(entrada.get("a", entrada.get("distancia_d_m", 0.02)))
-        w = float(entrada.get("b", entrada.get("ancho_w_m", 0.05)))
-        h = float(entrada.get("c", entrada.get("longitud_h_m", 0.10)))
-        I_esp = float(entrada.get("I2", entrada.get("I_espira_A", 1.0)))
+        I_fil = num(entrada, "I1", "I_hilo_A")
+        dI_dt = num(entrada, "dI_dt_A_s")
+        d = num(entrada, "a", "distancia_d_m")
+        w = num(entrada, "b", "ancho_w_m")
+        h = num(entrada, "c", "longitud_h_m")
+        I_esp = num(entrada, "I2", "I_espira_A")
 
         if d <= 0 or w <= 0 or h <= 0:
             raise error("BAD_INPUT", "d, w, h deben ser estrictamente positivos")
@@ -912,6 +928,7 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
                 ("geometria_coplanar_rectilinea", "cumplida"),
             ),
         }
+    raise error("BAD_INPUT", f"tipo «{tipo}» no soportado (espira_poligonal_regular, hilo_espira_rectangular)")
 
 
 # ===========================================================================
@@ -920,29 +937,29 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
 
 def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para inducción electromagnética de Faraday, espiras giratorias y circuitos RL."""
-    tipo = str(entrada.get("tipo", "espira_giratoria_solenoide")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
 
     if tipo in ("espira_giratoria_solenoide", "solenoide_espira_giratoria", "solenoide_bobina"):
         # Solenoide con espira interior giratoria (Final UPC 2021, 2022, 2024)
-        l_sol = float(entrada.get("L", entrada.get("longitud_solenoide_m", 1.0)))
+        l_sol = num(entrada, "L", "longitud_solenoide_m")
         if "N1" in entrada and l_sol > 0:
             n_sol = float(entrada["N1"]) / l_sol
         else:
-            n_sol = float(entrada.get("n_espiras_por_metro", 1000.0))
+            n_sol = num(entrada, "n_espiras_por_metro")
 
-        I_sol = float(entrada.get("I0", entrada.get("I_solenoide_A", 2.0)))
-        dI_sol_dt = float(entrada.get("dI_dt_A_s", 0.0))
-        A_esp = float(entrada.get("A", entrada.get("area_espira_m2", 0.01)))
-        N_esp = float(entrada.get("N2", entrada.get("N_vueltas_espira", 1)))
-        omega = float(entrada.get("omega", entrada.get("velocidad_angular_rad_s", 100.0 * math.pi)))
-        R_esp = float(entrada.get("resistencia_espira_Ohm", 5.0))
+        I_sol = num(entrada, "I0", "I_solenoide_A")
+        dI_sol_dt = num(entrada, "dI_dt_A_s")
+        A_esp = num(entrada, "A", "area_espira_m2")
+        N_esp = num(entrada, "N2", "N_vueltas_espira")
+        omega = num(entrada, "omega", "velocidad_angular_rad_s")
+        R_esp = num(entrada, "resistencia_espira_Ohm")
 
         if "alpha_deg" in entrada:
             alpha = math.radians(float(entrada["alpha_deg"]))
         elif "tiempo_s" in entrada:
             alpha = omega * float(entrada["tiempo_s"])
         else:
-            alpha = 0.0
+            raise falta("alpha_deg", "tiempo_s")
 
         if l_sol <= 0 or n_sol <= 0 or A_esp <= 0 or N_esp <= 0 or I_sol <= 0:
             raise error("BAD_INPUT", "Parámetros geométricos y corrientes deben ser > 0")
@@ -1104,15 +1121,15 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
 
 def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para balances de energía electromagnética de Poynting y conductores bimetálicos coaxiales."""
-    tipo = str(entrada.get("tipo", "conductor_cilindrico_poynting")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
 
     if tipo == "conductor_cilindrico_poynting":
         # Conductor cilíndrico homogéneo con corriente DC I
         # Demostración del Teorema de Poynting: el flujo que entra por la superficie = disipación Joule I^2 R
-        R_cond = float(entrada.get("radio_m", 0.001))      # 1 mm
-        L_cond = float(entrada.get("longitud_m", 1.0))     # 1 m
-        sigma = float(entrada.get("conductividad_S_m", 5.8e7))  # Cobre ~ 5.8e7 S/m
-        I = float(entrada.get("corriente_A", 10.0))
+        R_cond = num(entrada, "radio_m")      # 1 mm
+        L_cond = num(entrada, "longitud_m")     # 1 m
+        sigma = num(entrada, "conductividad_S_m")  # Cobre ~ 5.8e7 S/m
+        I = num(entrada, "corriente_A")
 
         if R_cond <= 0 or L_cond <= 0 or sigma <= 0 or I <= 0:
             raise error("BAD_INPUT", "Radio, longitud, conductividad y corriente deben ser positivos")
@@ -1249,10 +1266,10 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
         }
 
     elif tipo in ("onda_electromagnetica_plana", "ona_plana", "onda_plana", "maxwell_onda"):
-        b0 = float(entrada.get("B0", entrada.get("amplitud_B0_T", 1.0e-6)))
-        omega = float(entrada.get("omega", entrada.get("frecuencia_angular_rad_s", 2.0 * math.pi * 1.0e7)))
-        eps_r = float(entrada.get("eps_r", 1.0))
-        mu_r = float(entrada.get("mu_r", 1.0))
+        b0 = num(entrada, "B0", "amplitud_B0_T")
+        omega = num(entrada, "omega", "frecuencia_angular_rad_s")
+        eps_r = num(entrada, "eps_r")
+        mu_r = num(entrada, "mu_r")
 
         if b0 <= 0 or omega <= 0 or eps_r <= 0 or mu_r <= 0:
             raise error("BAD_INPUT", "Amplitud B0, frecuencia omega y constantes dieléctricas deben ser > 0")
@@ -1361,12 +1378,12 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
        - Superposición vectorial neta E = sum E_i y potencial escalar V = sum V_i.
        - Contraprueba por segundo camino: integración numérica directa a lo largo de cada segmento por cuadratura de Gauss/Simpson.
     """
-    modo = str(entrada.get("mode", entrada.get("tipo", "arc"))).lower()
+    modo = str(req(entrada, "mode", "tipo")).lower()
 
     if "segmentos" in entrada or modo in ("varetes_u", "segments", "varetes"):
         if modo == "varetes_u":
-            l_vareta = float(entrada.get("l", 0.10))
-            q_val = float(entrada.get("Q", 1.0e-7))
+            l_vareta = num(entrada, "l")
+            q_val = num(entrada, "Q")
             p_eval = [0.0, 0.0, 0.0]
             # Tres varillas formando una U:
             # Varilla 1 (inferior, horizontal): de (-l/2, -l/2, 0) a (l/2, -l/2, 0) con +Q
@@ -1378,8 +1395,8 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
                 {"p1": [-l_vareta / 2.0, l_vareta / 2.0, 0.0], "p2": [l_vareta / 2.0, l_vareta / 2.0, 0.0], "Q": -q_val},   # Rama horizontal superior en y = +l/2 (-Q) -> E_base * j
             ]
         else:
-            segs = entrada.get("segmentos", [])
-            p_eval = [float(x) for x in entrada.get("punto_evaluacion", [0.0, 0.0, 0.0])]
+            segs = req(entrada, "segmentos")
+            p_eval = [float(x) for x in req(entrada, "punto_evaluacion")]
 
         E_total_an = [0.0, 0.0, 0.0]
         E_total_num = [0.0, 0.0, 0.0]
@@ -1401,7 +1418,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
                 q_seg = float(seg["Q"])
                 lam_seg = q_seg / L
             else:
-                lam_seg = float(seg.get("lambda", 1.0e-6))
+                lam_seg = num(seg, "lambda")
                 q_seg = lam_seg * L
 
             Q_total += q_seg
@@ -1469,7 +1486,7 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
         )
 
         # Fuerza electrostática sobre carga de prueba si se proporciona
-        q_test_val = float(entrada.get("carga_prueba_q", entrada.get("q_test", entrada.get("q_prova", 0.0))))
+        q_test_val = num(entrada, "carga_prueba_q", "q_test", "q_prova")
         Fx = q_test_val * E_total_an[0]
         Fy = q_test_val * E_total_an[1]
         Fz = q_test_val * E_total_an[2]
@@ -1514,13 +1531,13 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
 
     elif modo in ("anell_eix", "anell_carregat_eix", "anillo_eje"):
         # Anillo de radio R sobre plano yz, punto x sobre el eje de simetría
-        R_ring = float(entrada.get("R", entrada.get("radio_m", 0.05)))
-        x_dist = float(entrada.get("x", entrada.get("distancia_m", 0.02)))
+        R_ring = num(entrada, "R", "radio_m")
+        x_dist = num(entrada, "x", "distancia_m")
         if "Q" in entrada:
             Q_ring = float(entrada["Q"])
             lam_ring = Q_ring / (2.0 * math.pi * R_ring)
         else:
-            lam_ring = float(entrada.get("lambda_val", entrada.get("lambda", 1.0e-6)))
+            lam_ring = num(entrada, "lambda_val", "lambda")
             Q_ring = lam_ring * 2.0 * math.pi * R_ring
 
         den = (x_dist**2 + R_ring**2)**1.5
@@ -1583,41 +1600,43 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
             "hipotesis": (("anell_circular_filiforme", "cumplida"),),
         }
 
-    else:
+    elif "arc" in modo:
         # Geometría de arco circular
-        r_arc = float(entrada.get("R", entrada.get("radio_m", 0.05)))
-        a_coef = float(entrada.get("a", entrada.get("lambda_0", entrada.get("lambda_val", 1.0e-6))))
+        r_arc = num(entrada, "R", "radio_m")
+        # La amplitud a sale de la entrada (a, lambda_0, lambda_val) o, si falta, de la carga total Q.
+        hay_a = any(entrada.get(k) is not None for k in ("a", "lambda_0", "lambda_val"))
+        a_coef = num(entrada, "a", "lambda_0", "lambda_val") if hay_a else None
+        hay_Q = any(entrada.get(k) is not None for k in ("Q", "carrega_total_Q"))
+        th1 = num(entrada, "theta_1", "theta_inici_rad")
+        th2 = num(entrada, "theta_2", "theta_final_rad")
 
         if "sin_theta_4" in modo:
-            th1 = float(entrada.get("theta_1", 0.0))
-            th2 = float(entrada.get("theta_2", math.pi))
             omega = 0.25
             phi0 = 0.0
         elif "sin_theta_2" in modo:
-            th1 = float(entrada.get("theta_1", 0.0))
-            th2 = float(entrada.get("theta_2", 2.0 * math.pi))
             omega = 0.5
             phi0 = 0.0
         elif "uniform" in modo:
-            angle_tot = float(entrada.get("angle_total_rad", entrada.get("angulo_total_rad", math.pi)))
-            th1 = float(entrada.get("theta_1", -angle_tot / 2.0))
-            th2 = float(entrada.get("theta_2", angle_tot / 2.0))
             omega = 0.0
             phi0 = math.pi / 2.0
-            if "Q" in entrada or "carrega_total_Q" in entrada:
-                q_in = float(entrada.get("Q", entrada.get("carrega_total_Q", 0.0)))
-                a_coef = q_in / (r_arc * (th2 - th1))
-        else:
-            th1 = float(entrada.get("theta_1", entrada.get("theta_inici_rad", 0.0)))
-            th2 = float(entrada.get("theta_2", entrada.get("theta_final_rad", math.pi)))
-            omega = float(entrada.get("omega", 1.0))
-            phi0 = float(entrada.get("phi_0", 0.0))
-            if ("Q" in entrada or "carrega_total_Q" in entrada) and "a" not in entrada and "lambda_val" not in entrada:
-                q_in = float(entrada.get("Q", entrada.get("carrega_total_Q", 0.0)))
+            if hay_Q:
+                q_in = num(entrada, "Q", "carrega_total_Q")
+                a_coef = q_in / (r_arc * (th2 - th1)) if th2 != th1 else 0.0
+        elif modo in ("arco", "arc", "arc_general", "arco_general"):
+            omega = num(entrada, "omega")
+            phi0 = num(entrada, "phi_0")
+            if a_coef is None and hay_Q and omega != 0:
+                q_in = num(entrada, "Q", "carrega_total_Q")
                 # Factor analítico para deducir a_coef
-                if omega != 0:
-                    denom_th = (r_arc / omega) * (math.cos(omega * th1 + phi0) - math.cos(omega * th2 + phi0))
-                    a_coef = q_in / denom_th if denom_th != 0 else a_coef
+                denom_th = (r_arc / omega) * (math.cos(omega * th1 + phi0) - math.cos(omega * th2 + phi0))
+                if denom_th == 0:
+                    raise error("BAD_INPUT", "con esos θ₁, θ₂, ω y φ₀ la carga total no determina a (factor nulo)")
+                a_coef = q_in / denom_th
+        else:
+            raise error("BAD_INPUT", f"modo «{modo}» no soportado (arco, arc_uniform, arc_sin_theta_2, arc_sin_theta_4, "
+                                     "anell_eix, varetes_u, segments)")
+        if a_coef is None:
+            raise falta("a", "lambda_0", "lambda_val", "Q")
 
         if r_arc <= 0 or a_coef == 0 or th2 <= th1:
             raise error("BAD_INPUT", "R > 0, a != 0 y theta_2 > theta_1 requeridos")
@@ -1698,3 +1717,5 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
             "sello": sello,
             "hipotesis": (("origen_potencial_infinito", "cumplida"),),
         }
+    raise error("BAD_INPUT", f"modo «{modo}» no soportado (arco, arc_uniform, arc_sin_theta_2, arc_sin_theta_4, "
+                             "anell_eix, varetes_u, segments)")

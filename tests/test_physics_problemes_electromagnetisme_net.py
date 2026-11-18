@@ -40,6 +40,7 @@ def test_m_net_cap1_p04_distribucio_carrega_cilindre():
             "R": R,
             "H": H,
             "sigma_0": sigma_0,
+            "n": 0.0,
         },
     })
     assert res_a.ok
@@ -76,6 +77,7 @@ def test_m_net_cap1_p05_distribucio_esferica_rho():
             "rho_0": rho_0,
             "R1": 0.0,
             "R2": R,
+            "r_eval_m": 0.05,
         },
     })
     assert res_a.ok
@@ -91,6 +93,7 @@ def test_m_net_cap1_p05_distribucio_esferica_rho():
             "a": 2.5e-3,
             "R1": 0.0,
             "R2": R,
+            "r_eval_m": 0.05,
         },
     })
     assert res_b.ok
@@ -148,7 +151,8 @@ def test_m_net_cap1_p14_semicercle_carregat():
             "mode": "arc_uniform",
             "R": b,
             "lambda_val": lam,
-            "angle_total_rad": math.pi,
+            "theta_1": -math.pi / 2.0,
+            "theta_2": math.pi / 2.0,
         },
     })
     assert res.ok
@@ -169,6 +173,8 @@ def test_m_net_cap1_p25_cilindre_gauss():
             "rho_0": rho_0,
             "R": R,
             "r_eval_m": 0.015,
+            "R1": 0.0,
+            "longitud_L_m": 1.0,
         },
     })
     assert res_int.ok
@@ -183,6 +189,8 @@ def test_m_net_cap1_p25_cilindre_gauss():
             "rho_0": rho_0,
             "R": R,
             "r_eval_m": 0.06,
+            "R1": 0.0,
+            "longitud_L_m": 1.0,
         },
     })
     assert res_ext.ok
@@ -207,6 +215,7 @@ def test_m_net_cap1_p42_esfera_rho_lineal_energia():
             "a": alpha,
             "R1": 0.0,
             "R2": R,
+            "r_eval_m": 0.025,
         },
     })
     assert res.ok
@@ -224,6 +233,7 @@ def test_m_net_cap1_p48_condensador_placa_intermitja():
             "t": 0.001,  # t = d/3
             "V0": 120.0,
             "mode": "desconnectat",
+            "x": 0.1,
         },
     })
     assert res_aillat.ok
@@ -250,6 +260,7 @@ def test_m_net_cap2_p01_densitat_corrent_i_deriva():
             "radi": 0.25e-3,  # d = 0.5 mm -> r = 0.25 mm
             "n": 8.5e28,
             "q": 1.602176634e-19,
+            "L": 1.0,
         },
     })
     assert res.ok
@@ -289,6 +300,10 @@ def test_m_net_cap2_p07_resistencia_coaxial_radial():
             "R2": 0.04,
             "h": 0.50,
             "sigma": 1.0e3,
+            "T": 20.0,
+            "T0": 20.0,
+            "alpha": 0.00393,
+            "I": 0.0,
         },
     })
     assert res.ok
@@ -349,6 +364,7 @@ def test_m_net_cap3_p19_espira_i_semicercle_biot_savart():
             "I": I,
             "N": 0.5,
             "z": 0.0,
+            "helmholtz": False,
         },
     })
     assert res.ok
@@ -390,6 +406,7 @@ def test_m_net_cap4_p10_fil_indefinit_espira_rectangular():
             "a": 0.02,
             "b": 0.04,
             "c": 0.05,
+            "dI_dt_A_s": 0.0,
         },
     })
     assert res.ok
@@ -485,6 +502,8 @@ def test_m_net_cap5_p06_camps_conservatius_i_solenoidals():
         "operacion": "operadors_diferencials_maxwell",
         "entrada": {
             "camp": ["2*x*y", "x^2", "0"],
+            "a": 1.0,
+            "c": 1.0,
         },
     })
     assert res1.ok
@@ -498,6 +517,8 @@ def test_m_net_cap5_p06_camps_conservatius_i_solenoidals():
         "operacion": "operadors_diferencials_maxwell",
         "entrada": {
             "camp": ["-y", "x", "0"],
+            "a": 1.0,
+            "c": 1.0,
         },
     })
     assert res2.ok
@@ -513,6 +534,8 @@ def test_m_net_cap5_p08_ona_plana_dispersio():
         "entrada": {
             "B0": 1.0e-6,
             "omega": 3.0e8,
+            "eps_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -527,6 +550,8 @@ def test_m_net_cap5_p10_ona_plana_numero_ona():
         "operacion": "ona_electromagnetica_plana_relacions",
         "entrada": {
             "frequencia_Hz": 1.0e7,
+            "polaritzacio": "lineal",
+            "E0": 18.0,
         },
     })
     assert res.ok
@@ -549,6 +574,8 @@ def test_m_net_cap6_p01_condensador_dielectric_oficial():
             "kappa": 4.0,
             "V0": 6.0,
             "regimen": "bateria_connectada",
+            "C0_pF": 88.5,
+            "d_m": 0.001,
         },
     })
     assert res.ok
@@ -668,6 +695,10 @@ def test_m_net_cap2_p08_resistencia_esferica():
             "R1": R1,
             "R2": R2,
             "sigma": sigma,
+            "T": 20.0,
+            "T0": 20.0,
+            "alpha": 0.00393,
+            "I": 0.0,
         },
     })
     assert res.ok
@@ -688,6 +719,8 @@ def test_m_net_cap3_p04_selector_velocitats_wien():
         "entrada": {
             "E": E_val,
             "B": B_val,
+            "v_particula": 100000.0,
+            "q": 1.602176634e-19,
         },
     })
     assert res.ok
@@ -736,6 +769,7 @@ def test_m_net_cap3_p16_espira_poligonal_biot_savart():
             "n_lados": 6,
             "R": R,
             "I": I,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res.ok
@@ -762,6 +796,7 @@ def test_m_net_cap3_p26_solenoide_camp_extrems():
             "L": L_sol,
             "I": I_sol,
             "R": R_sol,
+            "z": 0.0,
         },
     })
     assert res.ok
@@ -902,6 +937,8 @@ def test_m_net_cap6_p10_vector_imantacio_i_material_magnetic():
             "mode": "curie_paramagnetisme",
             "T": T_kelvin,
             "B_app": B_aplicat,
+            "mu_atom": 9.2740100783e-24,
+            "n_atom": 6.02e+28,
         },
     })
     assert res.ok

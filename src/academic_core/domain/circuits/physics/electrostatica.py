@@ -25,6 +25,8 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
 
 # Constantes físicas CODATA
@@ -100,10 +102,10 @@ def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) ->
       ]
       T_esf^-1 = T_esf^T
     """
-    sistema_origen = str(entrada.get("sistema_origen", "cartesiana")).lower()
-    sistema_destino = str(entrada.get("sistema_destino", "esferica")).lower()
-    vector = [float(x) for x in entrada.get("vector", [1.0, 0.0, 0.0])]
-    posicion = [float(x) for x in entrada.get("posicion", [1.0, 1.0, 1.0])]
+    sistema_origen = str(req(entrada, "sistema_origen")).lower()
+    sistema_destino = str(req(entrada, "sistema_destino")).lower()
+    vector = [float(x) for x in req(entrada, "vector")]
+    posicion = [float(x) for x in req(entrada, "posicion")]
 
     if len(vector) != 3 or len(posicion) != 3:
         raise error("BAD_INPUT", "vector y posicion deben ser listas de 3 componentes")
@@ -240,9 +242,9 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         Etheta = (1 / 4 pi eps0) * (p sin theta) / r^3
         Ephi = 0
     """
-    Q = float(entrada.get("Q", 1.0e-9))    # Carga positiva en C
-    a = float(entrada.get("a", 0.05))     # Semidistancia en m
-    punto = [float(x) for x in entrada.get("punto", [0.0, 0.0, 0.50])]
+    Q = num(entrada, "Q")    # Carga positiva en C
+    a = num(entrada, "a")     # Semidistancia en m
+    punto = [float(x) for x in req(entrada, "punto")]
 
     if Q <= 0 or a <= 0:
         raise error("BAD_INPUT", "Q > 0 y a > 0 requeridos para el dipolo canónico")
@@ -373,11 +375,8 @@ def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) 
     V(P) = sum_i (k * q_i / r_i)
     E(P) = sum_i (k * q_i / r_i^2 * u_i)
     """
-    cargas = entrada.get("cargas", [
-        {"q": 5.0e-9, "pos": [0.0, 0.0, 0.0]},
-        {"q": 5.0e-9, "pos": [0.08, 0.0, 0.0]},
-    ])
-    punto = [float(x) for x in entrada.get("punto", [0.04, 0.0, 0.0])]
+    cargas = req(entrada, "cargas")
+    punto = [float(x) for x in req(entrada, "punto")]
 
     if not cargas:
         raise error("BAD_INPUT", "Debe proporcionarse al menos una carga")
@@ -471,12 +470,7 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
 
     U = 1/2 * sum_i (q_i * V_i) = sum_{i < j} (k * q_i * q_j / r_ij)
     """
-    cargas = entrada.get("cargas", [
-        {"q": 2.0e-6, "pos": [0.0, 0.0, 0.0]},
-        {"q": 2.0e-6, "pos": [4.0, 0.0, 0.0]},
-        {"q": 2.0e-6, "pos": [4.0, 4.0, 0.0]},
-        {"q": 2.0e-6, "pos": [0.0, 4.0, 0.0]},
-    ])
+    cargas = req(entrada, "cargas")
 
     n = len(cargas)
     if n < 2:
@@ -544,11 +538,11 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
 def _latex_distribucion(geo, entrada, d, V, E) -> str:
     val = {"k": _K, "d": ("z", d), "ad": ("|z|", abs(d)), "r": ("r", abs(d)), "x": ("|x|", abs(d))}
     if geo == "anell":
-        val |= {"Q": ("Q", float(entrada.get("Q", 8.0e-9))), "a": ("a", float(entrada.get("radio", 0.04)))}
+        val |= {"Q": ("Q", num(entrada, "Q")), "a": ("a", num(entrada, "radio"))}
         return LF.sistema(LF.ec("V(z)", r"\frac{«k»·«Q»}{\sqrt{«d»^{2} + «a»^{2}}}", val, V, "V"),
                           LF.ec("E_{z}", r"\frac{«k»·«Q»·«d»}{\left(«d»^{2} + «a»^{2}\right)^{3/2}}", val, E, "N/C"))
     if geo == "disc":
-        R, Q = float(entrada.get("radio", 0.10)), float(entrada.get("Q", 1.0e-8))
+        R, Q = num(entrada, "radio"), num(entrada, "Q")
         s = Q / (math.pi * R ** 2)
         val |= {"Q": ("Q", Q), "R": ("R", R), "s": (r"\sigma", s)}
         lineas = [LF.ec(r"\sigma", r"\frac{«Q»}{\pi·«R»^{2}}", val, s, "C/m^{2}")]
@@ -562,12 +556,12 @@ def _latex_distribucion(geo, entrada, d, V, E) -> str:
             lineas += [LF.ec("V(0)", r"2\pi·«k»·«s»·«R»", val, V, "V"), r"E_{z}(0) = 0"]
         return LF.sistema(*lineas)
     if geo == "pla_infinit":
-        val |= {"s": (r"\sigma", float(entrada.get("sigma", 1.0e-8))), "V0": ("V_{0}", float(entrada.get("V0", 0.0)))}
+        val |= {"s": (r"\sigma", num(entrada, "sigma")), "V0": ("V_{0}", num(entrada, "V0"))}
         sg = "" if d > 0 else "-"
         return LF.sistema(LF.ec("V(x)", r"«V0» - 2\pi·«k»·«s»·«x»", val, V, "V"),
                           LF.ec("E_{x}", sg + r"2\pi·«k»·«s»", val, E, "N/C") if d != 0 else r"E_{x}(0) = 0")
     if geo in ("escorca_esferica", "esfera_uniforme"):
-        R, Q = float(entrada.get("radio", 0.10)), float(entrada.get("Q", 6.0e-6))
+        R, Q = num(entrada, "radio"), num(entrada, "Q")
         val |= {"Q": ("Q", Q), "R": ("R", R)}
         if abs(d) >= R:
             return LF.sistema(r"r \ge R", LF.ec("V", r"\frac{«k»·«Q»}{«r»}", val, V, "V"),
@@ -576,7 +570,7 @@ def _latex_distribucion(geo, entrada, d, V, E) -> str:
             return LF.sistema(r"r < R", LF.ec("V", r"\frac{«k»·«Q»}{«R»}", val, V, "V"), r"E = 0")
         return LF.sistema(r"r < R", LF.ec("V", r"\frac{«k»·«Q»}{2·«R»}·\left(3 - \frac{«r»^{2}}{«R»^{2}}\right)", val, V, "V"),
                           LF.ec("E", r"\frac{«k»·«Q»}{«R»^{3}}·«r»", val, E, "N/C"))
-    val |= {"l": (r"\lambda", float(entrada.get("lambda", 1.5e-6))), "Rr": (r"R_{\mathrm{ref}}", float(entrada.get("R_ref", 2.50)))}
+    val |= {"l": (r"\lambda", num(entrada, "lambda")), "Rr": (r"R_{\mathrm{ref}}", num(entrada, "R_ref"))}
     return LF.sistema(LF.ec("V(r)", r"2·«k»·«l»·\ln\frac{«Rr»}{«r»}", val, V, "V"),
                       LF.ec("E_{r}", r"\frac{2·«k»·«l»}{«r»}", val, E, "N/C"))
 
@@ -604,12 +598,12 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
        V(r) = 2 * k * lambda * ln(R_ref / r)
        E_r = 2 * k * lambda / r
     """
-    geometria = str(entrada.get("geometria", "anell")).lower()
-    distancia = float(entrada.get("distancia", 0.03))  # Coordenada evaluada (z, r o x) en m
+    geometria = str(req(entrada, "geometria")).lower()
+    distancia = num(entrada, "distancia")  # Coordenada evaluada (z, r o x) en m
 
     if geometria == "anell":
-        a_radio = float(entrada.get("radio", 0.04))
-        Q = float(entrada.get("Q", 8.0e-9))
+        a_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         z = distancia
         v_eval = K_COULOMB * Q / math.sqrt(z ** 2 + a_radio ** 2)
         e_eval = K_COULOMB * Q * z / ((z ** 2 + a_radio ** 2) ** 1.5)
@@ -619,8 +613,8 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         v_m = K_COULOMB * Q / math.sqrt((z - hz) ** 2 + a_radio ** 2)
         e_num = -(v_p - v_m) / (2.0 * hz)
     elif geometria == "disc":
-        R_radio = float(entrada.get("radio", 0.10))
-        Q = float(entrada.get("Q", 1.0e-8))
+        R_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         sigma = Q / (math.pi * R_radio ** 2)
         z = distancia
         abs_z = abs(z)
@@ -635,16 +629,16 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         v_lejos = K_COULOMB * Q / max(abs_z, 1e-6)
         e_num = e_eval
     elif geometria == "pla_infinit":
-        sigma = float(entrada.get("sigma", 1.0e-8))
-        V0 = float(entrada.get("V0", 0.0))
+        sigma = num(entrada, "sigma")
+        V0 = num(entrada, "V0")
         x = distancia
         v_eval = V0 - 2.0 * math.pi * K_COULOMB * sigma * abs(x)
         sign_x = 1.0 if x > 0 else (-1.0 if x < 0 else 0.0)
         e_eval = 2.0 * math.pi * K_COULOMB * sigma * sign_x
         e_num = sigma / (2.0 * EPSILON_0) * sign_x
     elif geometria == "escorca_esferica":
-        R_radio = float(entrada.get("radio", 0.10))
-        Q = float(entrada.get("Q", 6.0e-6))
+        R_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         r = abs(distancia)
         if r >= R_radio:
             v_eval = K_COULOMB * Q / r
@@ -654,8 +648,8 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
             e_eval = 0.0
         e_num = e_eval
     elif geometria == "esfera_uniforme":
-        R_radio = float(entrada.get("radio", 0.10))
-        Q = float(entrada.get("Q", 6.0e-6))
+        R_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         r = abs(distancia)
         if r >= R_radio:
             v_eval = K_COULOMB * Q / r
@@ -672,8 +666,8 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         else:
             e_num = e_eval
     elif geometria == "linia_infinita":
-        lamb = float(entrada.get("lambda", 1.5e-6))
-        R_ref = float(entrada.get("R_ref", 2.50))
+        lamb = num(entrada, "lambda")
+        R_ref = num(entrada, "R_ref")
         r = abs(distancia)
         if r <= 0:
             raise error("SINGULARITY", "r=0 sobre la línea infinita cargada")
@@ -732,9 +726,9 @@ def equilibri_conductors_esferics_connectats(entrada: dict[str, Any], traza: Tra
       Campos en superficie: E1 = k Q1 / R1^2, E2 = k Q2 / R2^2
       Relación de campos: E1 / E2 = sigma1 / sigma2 = R2 / R1 (efecto de las puntas)
     """
-    R1 = float(entrada.get("R1", 0.06))  # 6 cm
-    R2 = float(entrada.get("R2", 0.02))  # 2 cm
-    Q_total = float(entrada.get("Q_total", 8.0e-8))  # 80 nC
+    R1 = num(entrada, "R1")  # 6 cm
+    R2 = num(entrada, "R2")  # 2 cm
+    Q_total = num(entrada, "Q_total")  # 80 nC
 
     if R1 <= 0 or R2 <= 0:
         raise error("BAD_INPUT", "Los radios R1 y R2 deben ser estrictamente positivos")
@@ -812,8 +806,8 @@ def ruptura_dielectrica_van_der_graaff(entrada: dict[str, Any], traza: Trace) ->
     Q_max = R^2 * E_max / k = 4 * pi * eps0 * R^2 * E_max
     V_max = k * Q_max / R = R * E_max
     """
-    R = float(entrada.get("R", 0.30))  # Radio de la esfera en m (30 cm)
-    E_max = float(entrada.get("E_max", 3.0e6))  # Rigidez dieléctrica en V/m
+    R = num(entrada, "R")  # Radio de la esfera en m (30 cm)
+    E_max = num(entrada, "E_max")  # Rigidez dieléctrica en V/m
 
     if R <= 0 or E_max <= 0:
         raise error("BAD_INPUT", "El radio R y la rigidez E_max deben ser positivos")

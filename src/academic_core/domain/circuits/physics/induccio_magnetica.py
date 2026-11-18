@@ -23,6 +23,7 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
     num,
     req,
 )
@@ -39,10 +40,10 @@ _MU = (r"\mu_{0}", MU_0)
 
 def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Ley de Faraday-Lenz y campo eléctrico inducido no conservativo (Tipler §§28.2, 28.3)."""
-    R_regio = float(entrada.get("R_regio", 0.04))
-    db_dt = float(entrada.get("dB_dt", 85.0))
-    r = float(entrada.get("r", 0.02))
-    N = float(entrada.get("N", 1.0))
+    R_regio = num(entrada, "R_regio")
+    db_dt = num(entrada, "dB_dt")
+    r = num(entrada, "r")
+    N = num(entrada, "N")
 
     if R_regio <= 0 or r < 0 or N <= 0:
         raise error("BAD_INPUT", "R_regio > 0, r >= 0 y N > 0 requeridos")
@@ -98,11 +99,11 @@ def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trac
 
 def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """FEM de movimiento sobre varilla deslizante, fuerza magnética y frenado exponencial (Tipler §28.4)."""
-    B = float(entrada.get("B", 0.60))
-    l_dist = float(entrada.get("l", 0.15))
-    v = float(entrada.get("v", 8.0))
-    R = float(entrada.get("R", 25.0))
-    m = float(entrada.get("m", 0.05))
+    B = num(entrada, "B")
+    l_dist = num(entrada, "l")
+    v = num(entrada, "v")
+    R = num(entrada, "R")
+    m = num(entrada, "m")
 
     if B <= 0 or l_dist <= 0 or R <= 0 or v < 0:
         raise error("BAD_INPUT", "B, l y R deben ser > 0, v >= 0")
@@ -185,7 +186,9 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
             f = float(entrada["rev_s"])
             omega = 2.0 * math.pi * f
         else:
-            omega = num(entrada, "omega", "frequencia_Hz", "rev_s")
+            if entrada.get("omega") is None:
+                raise falta("frequencia_Hz", "rev_s", "omega")
+            omega = num(entrada, "omega")
             f = omega / (2.0 * math.pi)
 
         fem_max = N * B * A * omega
@@ -269,19 +272,19 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
 
 def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Autoinducción L de geometrías canónicas de inductores (Tipler §28.6)."""
-    tipo = str(entrada.get("tipo", "solenoide")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
 
     if tipo == "solenoide":
-        N = float(entrada.get("N", 100.0))
-        l_longitud = float(entrada.get("l", 0.10))
+        N = num(entrada, "N")
+        l_longitud = num(entrada, "l")
         if "area" in entrada:
             A = float(entrada["area"])
         elif "radi" in entrada:
             A = math.pi * float(entrada["radi"])**2
         else:
-            A = 5.0e-4
+            raise falta("area", "radi")
 
-        km = float(entrada.get("Km", 1.0))
+        km = num(entrada, "Km")
         mu_efectiva = km * MU_0
         n = N / l_longitud
         L_ind = mu_efectiva * (n**2) * A * l_longitud
@@ -315,10 +318,10 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
         }
 
     elif tipo == "toroide_rectangular":
-        N = float(entrada.get("N", 500.0))
-        a = float(entrada.get("a", 0.02))
-        b = float(entrada.get("b", 0.05))
-        H = float(entrada.get("H", 0.02))
+        N = num(entrada, "N")
+        a = num(entrada, "a")
+        b = num(entrada, "b")
+        H = num(entrada, "H")
 
         if a <= 0 or b <= a or H <= 0 or N <= 0:
             raise error("BAD_INPUT", "0 < a < b, H > 0 y N > 0 requeridos")
@@ -350,8 +353,8 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
         }
 
     elif tipo == "cable_coaxial":
-        r1 = float(entrada.get("r1", 0.001))
-        r2 = float(entrada.get("r2", 0.003))
+        r1 = num(entrada, "r1")
+        r2 = num(entrada, "r2")
         if r1 <= 0 or r2 <= r1:
             raise error("BAD_INPUT", "0 < r1 < r2 requeridos para cable coaxial")
 
@@ -386,11 +389,11 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
 
 def inductancia_mutua_solenoides(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Inductancia mutua entre solenoides coaxiales concéntricos (Tipler §28.6)."""
-    l_long = float(entrada.get("l", 0.25))
-    N1 = float(entrada.get("N1", 300.0))
-    r1 = float(entrada.get("r1", 0.02))
-    N2 = float(entrada.get("N2", 1000.0))
-    r2 = float(entrada.get("r2", 0.05))
+    l_long = num(entrada, "l")
+    N1 = num(entrada, "N1")
+    r1 = num(entrada, "r1")
+    N2 = num(entrada, "N2")
+    r2 = num(entrada, "r2")
 
     if l_long <= 0 or N1 <= 0 or N2 <= 0 or r1 <= 0 or r2 <= r1:
         raise error("BAD_INPUT", "0 < r1 < r2, l > 0, N1, N2 > 0 requeridos")
@@ -468,9 +471,9 @@ def energia_densitat_magnetica_inductor(entrada: dict[str, Any], traza: Trace) -
             "hipotesis": (("inductor_lineal_sin_saturacion", "cumplida"),),
         }
     else:
-        B = float(entrada.get("B", 0.02))
-        E = float(entrada.get("E", 2.5e6))
-        volum = float(entrada.get("volum", 0.12**3))
+        B = num(entrada, "B")
+        E = num(entrada, "E")
+        volum = num(entrada, "volum")
 
         um = (B**2) / (2.0 * MU_0)
         ue = 0.5 * EPSILON_0 * (E**2)
@@ -510,21 +513,23 @@ def energia_densitat_magnetica_inductor(entrada: dict[str, Any], traza: Trace) -
 
 def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Transitorios en circuitos RL y cuantización de flujo magnético en superconductores (Tipler §§28.8, 28.9)."""
-    mode = str(entrada.get("mode", "transitori_rl")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "transitori_rl":
-        tipus = str(entrada.get("tipus", "establiment")).lower()
-        L = float(entrada.get("L", 0.005))
-        R = float(entrada.get("R", 15.0))
-        t = float(entrada.get("t", 0.000333))
+        tipus = str(req(entrada, "tipus")).lower()
+        L = num(entrada, "L")
+        R = num(entrada, "R")
+        t = num(entrada, "t")
 
         if L <= 0 or R <= 0 or t < 0:
             raise error("BAD_INPUT", "L y R deben ser > 0, t >= 0")
 
         tau = L / R
 
+        if tipus not in ("establiment", "extincio", "descarrega", "desconnexio"):
+            raise error("BAD_INPUT", f"tipus «{tipus}» no soportado (establiment, extincio)")
         if tipus == "establiment":
-            fem = float(entrada.get("fem", 12.0))
+            fem = num(entrada, "fem")
             i_final = fem / R
             exp_f = math.exp(-t / tau)
             i_t = i_final * (1.0 - exp_f)
@@ -569,8 +574,8 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
                 "sello": sello,
                 "hipotesis": (("resistencia_e_inductancia_lineales", "cumplida"),),
             }
-        else:
-            i0 = float(entrada.get("I0", 2.0))
+        elif tipus in ("extincio", "descarrega", "desconnexio"):
+            i0 = num(entrada, "I0")
             exp_f = math.exp(-t / tau)
             i_t = i0 * exp_f
             u_inicial = 0.5 * L * i0**2
@@ -609,7 +614,7 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
             }
 
     elif mode == "fluxo_superconductor":
-        n_quants = int(entrada.get("n", 1))
+        n_quants = int(req(entrada, "n"))
         phi_total = n_quants * FLUXON_0
         sello = Seal(VERIFIED, "superconductor.fluxo", f"Phi={phi_total:.4e} Wb")
 

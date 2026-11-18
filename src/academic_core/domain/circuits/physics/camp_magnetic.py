@@ -24,6 +24,9 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 E_CHARGE = 1.602176634e-19       # C
@@ -34,10 +37,10 @@ R_VON_KLITZING_90 = 25812.8076   # Ohm (patrón convencional exacto de resistenc
 
 def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Fuerza magnética de Lorentz sobre carga libre o sobre conductor rectilíneo (Tipler §26.1)."""
-    mode = str(entrada.get("mode", "particula")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "particula":
-        q = float(entrada.get("q", E_CHARGE))
+        q = num(entrada, "q")
         if "v_vec" in entrada and "B_vec" in entrada:
             vx, vy, vz = [float(x) for x in entrada["v_vec"]]
             bx, by, bz = [float(x) for x in entrada["B_vec"]]
@@ -95,9 +98,9 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
                 "hipotesis": (("trabajo_magnetico_nulo", "cumplida"),),
             }
         else:
-            v_mod = float(entrada.get("v", 1.0e7))
-            b_mod = float(entrada.get("B", 0.04))
-            theta_deg = float(entrada.get("theta_deg", 90.0))
+            v_mod = num(entrada, "v")
+            b_mod = num(entrada, "B")
+            theta_deg = num(entrada, "theta_deg")
             theta_rad = math.radians(theta_deg)
             f_mod = abs(q) * v_mod * b_mod * math.sin(theta_rad)
 
@@ -120,7 +123,7 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
             }
 
     elif mode == "fil":
-        corrent = float(entrada.get("I", 3.0))
+        corrent = num(entrada, "I")
         if "L_vec" in entrada and "B_vec" in entrada:
             lx, ly, lz = [float(x) for x in entrada["L_vec"]]
             bx, by, bz = [float(x) for x in entrada["B_vec"]]
@@ -161,9 +164,9 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
                 "hipotesis": (("conductor_rectilineo_rigido", "cumplida"),),
             }
         else:
-            L_mod = float(entrada.get("L", 0.003))
-            b_mod = float(entrada.get("B", 0.02))
-            theta_deg = float(entrada.get("theta_deg", 30.0))
+            L_mod = num(entrada, "L")
+            b_mod = num(entrada, "B")
+            theta_deg = num(entrada, "theta_deg")
             theta_rad = math.radians(theta_deg)
             f_mod = abs(corrent) * L_mod * b_mod * math.sin(theta_rad)
             sello = Seal(VERIFIED, "lorentz.fil.escalar", f"F={f_mod:.4e}")
@@ -189,11 +192,11 @@ def forca_lorentz_particula_i_fil(entrada: dict[str, Any], traza: Trace) -> dict
 
 def moviment_carrega_camp_magnetic(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Movimiento de una carga puntual en campo magnético uniforme (Tipler §26.2)."""
-    m = float(entrada.get("m", M_PROTON))
-    q = float(entrada.get("q", E_CHARGE))
-    B = float(entrada.get("B", 0.4))
-    v_total = float(entrada.get("v", 8.05e6))
-    theta_deg = float(entrada.get("theta_deg", 90.0))
+    m = num(entrada, "m")
+    q = num(entrada, "q")
+    B = num(entrada, "B")
+    v_total = num(entrada, "v")
+    theta_deg = num(entrada, "theta_deg")
 
     if m <= 0 or q == 0 or B <= 0:
         raise error("BAD_INPUT", "Masa y B deben ser mayores que cero, q != 0")
@@ -262,15 +265,15 @@ def moviment_carrega_camp_magnetic(entrada: dict[str, Any], traza: Trace) -> dic
 
 def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Selector de velocidades de Wien en campos cruzados E y B (Tipler §26.2)."""
-    E = float(entrada.get("E", 2.0e5))
-    B = float(entrada.get("B", 0.3))
+    E = num(entrada, "E")
+    B = num(entrada, "B")
 
     if E <= 0 or B <= 0:
         raise error("BAD_INPUT", "Los campos E y B deben ser mayores que cero")
 
     v_sel = E / B
-    v_particula = float(entrada.get("v_particula", v_sel))
-    q = float(entrada.get("q", E_CHARGE))
+    v_particula = num(entrada, "v_particula")
+    q = num(entrada, "q")
 
     f_elec = q * E
     f_magn = q * v_particula * B
@@ -317,10 +320,10 @@ def selector_velocitats_wien(entrada: dict[str, Any], traza: Trace) -> dict[str,
 
 def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Experimento de Thomson para la determinación de la relación q/m del electrón (Tipler §26.2)."""
-    E = float(entrada.get("E", 3000.0))
-    B = float(entrada.get("B", 1.4e-4))
-    x1 = float(entrada.get("x1", 0.04))
-    x2 = float(entrada.get("x2", 0.30))
+    E = num(entrada, "E")
+    B = num(entrada, "B")
+    x1 = num(entrada, "x1")
+    x2 = num(entrada, "x2")
 
     if E <= 0 or B <= 0 or x1 <= 0 or x2 <= 0:
         raise error("BAD_INPUT", "E, B, x1 y x2 deben ser mayores que cero")
@@ -363,7 +366,12 @@ def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict
             "hipotesis": (("trayectoria_parabolica_placas", "cumplida"),),
         }
     else:
-        qm_teorico = E_CHARGE / M_ELECTRON
+        # Predicción sin Δy medido: la carga y la masa de la partícula son datos (antes se suponía un electrón).
+        q_part = num(entrada, "q")
+        m_part = num(entrada, "m")
+        if m_part <= 0:
+            raise error("BAD_INPUT", "la masa «m» debe ser > 0")
+        qm_teorico = abs(q_part) / m_part
         dy1 = 0.5 * qm_teorico * (E / v0**2) * (x1**2)
         dy2 = qm_teorico * (E / v0**2) * x1 * x2
         dy_total = dy1 + dy2
@@ -375,9 +383,9 @@ def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict
             latex=LF.sistema(
                 LF.ec("v_{0}", r"\frac{«E»}{«B»}", {"E": ("E", E), "B": ("B", B)}, v0, "m/s"),
                 LF.ec(r"\Delta y_{1}", r"\frac{1}{2}·«qm»·\frac{«E»}{«v0»^{2}}·«x1»^{2}",
-                      {"qm": (r"\frac{e}{m_{e}}", qm_teorico), "E": ("E", E), "v0": ("v_{0}", v0), "x1": ("x_{1}", x1)}, dy1, "m"),
+                      {"qm": (r"\frac{|q|}{m}", qm_teorico), "E": ("E", E), "v0": ("v_{0}", v0), "x1": ("x_{1}", x1)}, dy1, "m"),
                 LF.ec(r"\Delta y_{2}", r"«qm»·\frac{«E»}{«v0»^{2}}·«x1»·«x2»",
-                      {"qm": (r"\frac{e}{m_{e}}", qm_teorico), "E": ("E", E), "v0": ("v_{0}", v0), "x1": ("x_{1}", x1),
+                      {"qm": (r"\frac{|q|}{m}", qm_teorico), "E": ("E", E), "v0": ("v_{0}", v0), "x1": ("x_{1}", x1),
                        "x2": ("x_{2}", x2)}, dy2, "m"),
                 LF.ec(r"\Delta y", "«a» + «b»", {"a": (r"\Delta y_{1}", dy1), "b": (r"\Delta y_{2}", dy2)}, dy_total, "m")),
             label="Desviación del haz en el experimento de Thomson",
@@ -407,11 +415,11 @@ def experiment_thomson_relacio_qm(entrada: dict[str, Any], traza: Trace) -> dict
 
 def espectrometre_masses_separacio_isotops(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Espectrómetro de masas y resolución de separación isotópica (Tipler §26.2)."""
-    delta_v = float(entrada.get("Delta_V", 3000.0))
-    B = float(entrada.get("B", 0.12))
-    q = float(entrada.get("q", E_CHARGE))
-    m1 = float(entrada.get("m1", 9.62e-26))
-    m2 = float(entrada.get("m2", 9.62e-26 * (60.0 / 58.0)))
+    delta_v = num(entrada, "Delta_V")
+    B = num(entrada, "B")
+    q = num(entrada, "q")
+    m1 = num(entrada, "m1")
+    m2 = num(entrada, "m2")
 
     if delta_v <= 0 or B <= 0 or q <= 0 or m1 <= 0 or m2 <= 0:
         raise error("BAD_INPUT", "Delta_V, B, q y masas deben ser mayores que cero")
@@ -461,11 +469,11 @@ def espectrometre_masses_separacio_isotops(entrada: dict[str, Any], traza: Trace
 
 def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Acelerador de partículas tipo ciclotrón de Lawrence (Tipler §26.2)."""
-    m = float(entrada.get("m", M_PROTON))
-    q = float(entrada.get("q", E_CHARGE))
-    B = float(entrada.get("B", 0.15))
-    R = float(entrada.get("R", 0.50))
-    delta_v_gap = float(entrada.get("Delta_V_gap", 50000.0))
+    m = num(entrada, "m")
+    q = num(entrada, "q")
+    B = num(entrada, "B")
+    R = num(entrada, "R")
+    delta_v_gap = num(entrada, "Delta_V_gap")
 
     if m <= 0 or q <= 0 or B <= 0 or R <= 0:
         raise error("BAD_INPUT", "Masa, carga, B y radio R deben ser mayores que cero")
@@ -537,11 +545,11 @@ def ciclotro_energia_i_frequencia(entrada: dict[str, Any], traza: Trace) -> dict
 
 def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Momento dipolar magnético de espiras / bobinas y Efecto Hall de conductores (Tipler §§26.3, 26.4)."""
-    mode = str(entrada.get("mode", "dipol_espira")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "dipol_espira":
-        N = float(entrada.get("N", 10.0))
-        I = float(entrada.get("I", 3.0))
+        N = num(entrada, "N")
+        I = num(entrada, "I")
         if "area" in entrada:
             A = float(entrada["area"])
         elif "radi" in entrada:
@@ -551,12 +559,11 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
             c = float(entrada["costat"])
             A = c**2
         else:
-            r = 0.02
-            A = math.pi * r**2
+            raise falta("area", "radi", "costat")
 
         mu = N * I * A
-        B = float(entrada.get("B", 0.8))
-        theta_deg = float(entrada.get("theta_deg", 30.0))
+        B = num(entrada, "B")
+        theta_deg = num(entrada, "theta_deg")
         theta_rad = math.radians(theta_deg)
 
         tau = mu * B * math.sin(theta_rad)
@@ -592,11 +599,11 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
         }
 
     elif mode == "efecte_hall":
-        t = float(entrada.get("gruix_t", 0.001))
-        w = float(entrada.get("amplada_w", 0.015))
-        I = float(entrada.get("I", 2.5))
-        B = float(entrada.get("B", 1.25))
-        q = float(entrada.get("q", E_CHARGE))
+        t = num(entrada, "gruix_t")
+        w = num(entrada, "amplada_w")
+        I = num(entrada, "I")
+        B = num(entrada, "B")
+        q = num(entrada, "q")
 
         if "VH" in entrada:
             vh = float(entrada["VH"])
@@ -633,7 +640,7 @@ def moment_dipolar_magnetic_i_efecte_hall(entrada: dict[str, Any], traza: Trace)
                 "hipotesis": (("equilibrio_estacionario_hall", "cumplida"),),
             }
         else:
-            n = float(entrada.get("n", 5.85e28))
+            n = num(entrada, "n")
             vh = (abs(I) * B) / (n * q * t)
             vd = vh / (B * w)
             rh = 1.0 / (n * q)

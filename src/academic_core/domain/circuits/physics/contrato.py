@@ -137,3 +137,14 @@ def angulo_rad(entrada: Any, clave_rad: str, clave_grados: str) -> float:
     if isinstance(entrada, dict) and entrada.get(clave_grados) is not None:
         return math.radians(num(entrada, clave_grados))
     raise falta(clave_rad, clave_grados)
+
+
+def num_en(*pares: tuple[Any, str]) -> float:
+    """Dato numérico obligatorio que puede venir en varios dicts: ``num_en((entrada, "n"), (perfil, "n"))``.
+
+    Devuelve el primero presente; si no hay ninguno, ``MISSING_INPUT`` con todas las opciones.
+    """
+    for d, k in pares:
+        if isinstance(d, dict) and d.get(k) is not None:
+            return num(d, k)
+    raise falta(*(k for _, k in pares))

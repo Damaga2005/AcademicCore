@@ -101,7 +101,7 @@ ERRORES = [
     ("calculadora_cinematica_general_3d", M.MUESTRAS["calculadora_cinematica_general_3d"] | {"tiempo_s": -1.0},
      "no puede ser negativo"),
     ("calculadora_poynting_i_medis_general", {"tipo": "no_existe"}, "no soportado"),
-    ("calculadora_magnetostatica_corrents_general", {"tipo": "espira_poligonal_regular", "n": 2, "R": 0.1, "I": 1.0},
+    ("calculadora_magnetostatica_corrents_general", M.MUESTRAS["calculadora_magnetostatica_corrents_general"] | {"n_lados": 2},
      "n_lados >= 3"),
     ("calculadora_conductors_i_capacitat_general", {"radios_m": [0.05, 0.02]}, "estrictamente crecientes"),
 ]

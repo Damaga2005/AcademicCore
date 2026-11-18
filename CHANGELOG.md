@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-18 (30) - Física, tanda D2: electromagnetismo sin valores por defecto
+
+- 10 ficheros de electromagnetismo (72 operaciones) sin `.get(clave, valor)`, sin ramas `else` que fijen un valor y con 11 selectores cerrados. Constantes de la partícula (`q`, `m`) y `Ke` obligatorias. Nuevo `num_en` en `physics/contrato.py`.
+- Defaults escondidos que encontró la ablación: Q = 1 nC en el condensador multicapa; electrón supuesto en la predicción de Thomson; conductividad del cobre si `sigma ≤ 0`.
+- La reescritura introdujo una variable local `req` que rompía la asociación de resistencias: corregido, con puerta AST.
+- Herramienta de relleno corregida (tomaba el primer default cuando dependía de la rama; repetía claves en dicts multilínea). Comprobación diferencial motor anterior/actual: 89 literales de test, 33 entradas de oráculo y 72 muestras, 0 diferencias. D1 repetido: solo el pozo (intencionado).
+- Defecto hallado, sin corregir: la simetría plana de la distribución radial usa fórmulas del cilindro.
+- Nuevo `tests/test_fisica_sin_defaults_em.py` (34 tests; 13/13 mutaciones). Quedan 814 defaults en 20 ficheros.
+
 ## 2026-11-18 (29) - Física, tanda D1: defectos del motor y datos obligatorios en mecánica
 
 - `return error(...)`/`return unsupported(...)` → `raise` en todo `physics/` (58 sitios en 14 ficheros): antes `calcular` fallaba con `AttributeError`.

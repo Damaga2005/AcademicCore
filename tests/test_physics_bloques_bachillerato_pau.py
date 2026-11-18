@@ -213,6 +213,7 @@ class TestElectromagnetismoCanonico:
                 "punto_evaluacion": [0.05, 0.0, 0.0],  # Punto medio
                 "carga_test_q0_C": 1.0e-6,
                 "punto_B": [0.05, 0.1, 0.0],
+                "Ke": 8987551792.3,
             },
         })
         assert res.ok is True

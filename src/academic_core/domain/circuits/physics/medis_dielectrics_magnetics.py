@@ -24,6 +24,9 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 EPSILON_0 = 8.8541878128e-12  # F/m
@@ -50,16 +53,16 @@ def _latex_multicapa(area, capes, C, q, dv, U, q_dado) -> str:
 
 def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Condensador plano-paralelo con múltiples capas dieléctricas (Final 29/05/2024 P2)."""
-    area = float(entrada.get("A", 1.0e-2))
+    area = num(entrada, "A")
     capes_in = entrada.get("capes")
 
     if capes_in and isinstance(capes_in, list):
         capes = [{"d": float(c["d"]), "eps_r": float(c["eps_r"])} for c in capes_in]
     else:
-        d1 = float(entrada.get("d1", 1.0e-3))
-        d2 = float(entrada.get("d2", 2.0e-3))
-        eps_r1 = float(entrada.get("eps_r1", 2.0))
-        eps_r2 = float(entrada.get("eps_r2", 5.0))
+        d1 = num(entrada, "d1")
+        d2 = num(entrada, "d2")
+        eps_r1 = num(entrada, "eps_r1")
+        eps_r2 = num(entrada, "eps_r2")
         capes = [{"d": d1, "eps_r": eps_r1}, {"d": d2, "eps_r": eps_r2}]
 
     if area <= 0 or any(c["d"] <= 0 or c["eps_r"] < 1.0 for c in capes):
@@ -80,8 +83,7 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
         delta_v = float(v_val)
         q_lliure = capacitat * delta_v
     else:
-        q_lliure = 1.0e-9
-        delta_v = q_lliure / capacitat
+        raise falta("Q", "V")
 
     densitat_lliure = q_lliure / area
     d_modul = densitat_lliure  # D = sigma_f uniforme
@@ -189,10 +191,10 @@ def _vesc(k, q, r1, r2, er, v2):
 
 def escorca_dielectrica_carrega_puntual(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Escorça o esfera dielèctrica concèntrica amb càrrega puntual (Final 13/06/2023 P6)."""
-    r1 = float(entrada.get("R1", 0.04))
-    r2 = float(entrada.get("R2", 0.06))
-    eps_r = float(entrada.get("eps_r", 3.0))
-    q = float(entrada.get("Q", 50.0e-9))
+    r1 = num(entrada, "R1")
+    r2 = num(entrada, "R2")
+    eps_r = num(entrada, "eps_r")
+    q = num(entrada, "Q")
 
     if r1 <= 0 or r2 <= r1 or eps_r < 1.0 or q == 0:
         raise error("BAD_INPUT", "R1 > 0, R2 > R1, eps_r >= 1.0 y Q != 0 requeridos")
@@ -287,11 +289,11 @@ def escorca_dielectrica_carrega_puntual(entrada: dict[str, Any], traza: Trace) -
 
 def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Placa conductora intermedia introducida en condensador plano (Parcial 09/04/2025 P3)."""
-    lado = float(entrada.get("L", 0.10))
-    d = float(entrada.get("d", 1.0e-3))
-    t = float(entrada.get("t", d / 2.0))
-    modo = str(entrada.get("mode", "desconnectat")).lower()
-    x_pen = float(entrada.get("x", lado))  # penetración parcial
+    lado = num(entrada, "L")
+    d = num(entrada, "d")
+    t = num(entrada, "t")
+    modo = str(req(entrada, "mode")).lower()
+    x_pen = num(entrada, "x")  # penetración parcial
 
     if lado <= 0 or d <= 0 or t <= 0 or t >= d or x_pen < 0 or x_pen > lado:
         raise error("BAD_INPUT", "L > 0, d > t > 0, 0 <= x <= L requeridos")
@@ -299,7 +301,7 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
     area = lado**2
     c0 = (EPSILON_0 * area) / d
 
-    v0 = float(entrada.get("V0", 100.0))
+    v0 = num(entrada, "V0")
     q0 = c0 * v0
 
     # Capacidad totalmente introducida
@@ -310,7 +312,9 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
     c_x = (EPSILON_0 * lado / d) * (lado + (t / (d - t)) * x_pen)
     fuerza_x = 0.5 * (v0**2) * (EPSILON_0 * lado * t) / (d * (d - t))
 
-    if modo == "desconnectat":
+    if modo not in ("desconnectat", "desconectado", "aillat", "connectat", "connectado", "bateria"):
+        raise error("BAD_INPUT", f"mode «{modo}» no soportado (desconnectat, connectat)")
+    if modo == "desconnectat" or modo in ("desconectado", "aillat"):
         # Q = Q0 constante
         q_final = q0
         v_final = q0 / c_tot
@@ -320,7 +324,7 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
         # Camino 2: delta_u = - 1/2 Q0 V0 (t/d)
         delta_u_camino2 = -0.5 * q0 * v0 * (t / d)
         sello = Seal(VERIFIED if abs(delta_u - delta_u_camino2) < 1e-9 else DISCREPANT, "placa.conductora.aillat", f"U_fin={u_final:.4e}")
-    else:
+    elif modo in ("connectat", "connectado", "bateria"):
         # V = V0 constante
         v_final = v0
         q_final = c_tot * v0
@@ -393,17 +397,17 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
 
 def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Conductor bimetálico coaxial o en serie (Final 03/06/2022 P2, Parcial 15/04/2020 P4)."""
-    modo = str(entrada.get("mode", "paral_lel")).lower()
+    modo = str(req(entrada, "mode")).lower()
 
     if modo == "paral_lel":
         # Final 2022 P2: Ni (núcleo) + Cu (recubrimiento), L=1m, Delta_V=10V
-        l_cable = float(entrada.get("L", 1.0))
-        r1 = float(entrada.get("R1", 0.1e-3))  # 0.2 mm diametro -> 0.1 mm radio
-        gruix = float(entrada.get("gruix", 0.05e-3))
+        l_cable = num(entrada, "L")
+        r1 = num(entrada, "R1")  # 0.2 mm diametro -> 0.1 mm radio
+        gruix = num(entrada, "gruix")
         r2 = r1 + gruix  # radio exterior
-        sigma1 = float(entrada.get("sigma1", 1.46e7))  # Ni
-        sigma2 = float(entrada.get("sigma2", 5.98e7))  # Cu
-        delta_v = float(entrada.get("Delta_V", 10.0))
+        sigma1 = num(entrada, "sigma1")  # Ni
+        sigma2 = num(entrada, "sigma2")  # Cu
+        delta_v = num(entrada, "Delta_V")
 
         if l_cable <= 0 or r1 <= 0 or gruix <= 0 or delta_v <= 0:
             raise error("BAD_INPUT", "Parámetros geométricos y tensión deben ser > 0")
@@ -465,13 +469,13 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
             "sello": sello,
             "hipotesis": (("regimen_estacionario", "cumplida"), ("campo_longitudinal_homogeneo", "cumplida")),
         }
-    else:
+    elif modo == "serie":
         # Parcial 2020 P4: dos barretes en serie con I=1A, R1=0.3mm, R2=0.2mm, L1=L2=2m, V(unión)=0
-        l_tram = float(entrada.get("l", 2.0))
-        r1 = float(entrada.get("R1", 0.30e-3))
-        r2 = float(entrada.get("R2", 0.20e-3))
-        sigma = float(entrada.get("sigma", 6.0e7))
-        corrent = float(entrada.get("I", 1.0))
+        l_tram = num(entrada, "l")
+        r1 = num(entrada, "R1")
+        r2 = num(entrada, "R2")
+        sigma = num(entrada, "sigma")
+        corrent = num(entrada, "I")
 
         a1 = math.pi * r1**2
         a2 = math.pi * r2**2
@@ -532,15 +536,16 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
             "sello": sello,
             "hipotesis": (("corriente_estacionaria_unidimensional", "cumplida"),),
         }
+    raise error("BAD_INPUT", f"mode «{modo}» no soportado (paral_lel, serie)")
 
 
 def cable_coaxial_energia_magnetica_densitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Energía magnética, densidad volumétrica y autoinducción en cable coaxial (Final 03/06/2022 P4)."""
-    a = float(entrada.get("a", 0.01))
-    b = float(entrada.get("b", 0.03))
-    i_val = float(entrada.get("I", 10.0))
-    l_val = float(entrada.get("L", 1.0))
-    tipo_interior = str(entrada.get("tipus_interior", "massis")).lower()
+    a = num(entrada, "a")
+    b = num(entrada, "b")
+    i_val = num(entrada, "I")
+    l_val = num(entrada, "L")
+    tipo_interior = str(req(entrada, "tipus_interior")).lower()
 
     if a <= 0 or b <= a or i_val <= 0 or l_val <= 0:
         raise error("BAD_INPUT", "a > 0, b > a, I > 0 y L > 0 requeridos")
@@ -627,11 +632,11 @@ def cable_coaxial_energia_magnetica_densitat(entrada: dict[str, Any], traza: Tra
 
 def cable_coaxial_poynting_dissipacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Tubo cilíndrico conductor exterior con flujo de Poynting y balance Joule (Final 29/05/2024 P3)."""
-    a = float(entrada.get("a", 0.02))
-    b = float(entrada.get("b", 0.04))
-    sigma = float(entrada.get("sigma", 5.0e6))
-    i_val = float(entrada.get("I", 50.0))
-    l_val = float(entrada.get("L", 1.0))
+    a = num(entrada, "a")
+    b = num(entrada, "b")
+    sigma = num(entrada, "sigma")
+    i_val = num(entrada, "I")
+    l_val = num(entrada, "L")
 
     if a <= 0 or b <= a or sigma <= 0 or i_val <= 0 or l_val <= 0:
         raise error("BAD_INPUT", "a > 0, b > a, sigma > 0, I > 0 y L > 0 requeridos")
@@ -710,10 +715,10 @@ def cable_coaxial_poynting_dissipacio(entrada: dict[str, Any], traza: Trace) -> 
 
 def cilindre_corrent_azimutal_faraday_poynting(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cilindro con corriente azimutal variable, inducción de Faraday y Poynting (Final 13/06/2023 P3)."""
-    r_val = float(entrada.get("R", 0.05))
-    l_val = float(entrada.get("L", 1.0))
-    a_coef = float(entrada.get("a", 10.0))  # js(t) = a * t en A/(m s)
-    t_val = float(entrada.get("t", 2.0))
+    r_val = num(entrada, "R")
+    l_val = num(entrada, "L")
+    a_coef = num(entrada, "a")  # js(t) = a * t en A/(m s)
+    t_val = num(entrada, "t")
 
     if r_val <= 0 or l_val <= 0 or a_coef <= 0 or t_val <= 0:
         raise error("BAD_INPUT", "R > 0, L > 0, a > 0 y t > 0 requeridos")

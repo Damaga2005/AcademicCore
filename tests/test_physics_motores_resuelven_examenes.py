@@ -133,6 +133,7 @@ def test_examen_espira_hexagonal_con_motor_general():
             "n_lados": 6,
             "radio_circunscrito_m": 0.10,
             "corriente_I_A": 10.0,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res.ok
@@ -166,6 +167,7 @@ def test_examen_hilo_espira_rectangular_con_motor_general():
             "ancho_w_m": 0.04,
             "longitud_h_m": 0.03,
             "I_espira_A": 1.0,
+            "dI_dt_A_s": 0.0,
         },
     })
     assert res.ok
@@ -200,7 +202,8 @@ def test_examen_solenoide_espira_giratoria_con_motor_general():
             "N_vueltas_espira": 1,
             "velocidad_angular_rad_s": 100.0 * math.pi,
             "resistencia_espira_Ohm": 5.0,
-            "tiempo_s": 0.005,  # sin(omega t) = 1
+            "tiempo_s": 0.005,
+            "L": 1.0,  # sin(omega t) = 1
         },
     })
     assert res.ok
@@ -255,7 +258,7 @@ def test_examen_potencial_3d_caja_con_motor_general():
     res = calcular({
         "operacion": "calculadora_potencial_camp_3d_poisson",
         "entrada": {
-            "coeficientes": {"x2": 1.0, "y2": 1.0, "z2": 0.0},
+            "coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 1.0, "y2": 1.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0, "x": 0.0, "y": 0.0, "z": 0.0, "c": 0.0},
             "punto_evaluacion": [0.0, 0.0, 0.0],
             "caja_gaussiana": {"x": [0.0, 0.10], "y": [0.0, 0.10], "z": [0.0, 0.10]},
         },

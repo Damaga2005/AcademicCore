@@ -455,6 +455,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "d": 0.001,
     },
     "energia_densitat_i_forca_condensador": {
+        "regimen": 'desconnectat',
         "area": 0.0196,
         "d0": 0.002,
         "v0": 12.0,
@@ -488,12 +489,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     # Part 5: Corriente Continua y Circuitos (Tipler Cap. 25)
     "velocitat_deriva_densitat_corrent": {
+        "q": 1.602176634e-19,
         "I": 1.0,
         "radi": 0.815e-3,
         "n": 8.47e28,
         "L": 1.0,
     },
     "resistencia_geometria_temperatura": {
+        "geometria": 'fil_longitudinal',
         "L": 1.0,
         "area": 2.08e-6,
         "rho0": 1.7e-8,
@@ -557,12 +560,15 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E": 2.0e5,
         "B": 0.30,
         "q": 1.602176634e-19,
+        "v_particula": 2.0e5 / 0.30,
     },
     "experiment_thomson_relacio_qm": {
         "E": 3000.0,
         "B": 1.4e-4,
         "x1": 0.04,
         "x2": 0.30,
+        "q": -1.602176634e-19,
+        "m": 9.1093837015e-31,
     },
     "espectrometre_masses_separacio_isotops": {
         "Delta_V": 3000.0,
@@ -655,6 +661,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "frequencia_Hz": 60.0,
     },
     "autoinduccio_geometries_canoniques": {
+        "Km": 1.0,
         "tipo": "solenoide",
         "N": 100.0,
         "l": 0.10,
@@ -688,6 +695,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     },
     "equacions_maxwell_sistema_integral": {},
     "ona_electromagnetica_plana_relacions": {
+        "polaritzacio": 'lineal',
         "E0": 18.0,
         "frequencia_Hz": 1.0e8,
     },
@@ -707,6 +715,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "frequencia_Hz": 6.0e5,
     },
     "operadors_diferencials_maxwell": {
+        "c": 1.0,
         "camp": ["3*x^2", "0", "0"],
         "a": 2.0,
     },
@@ -732,6 +741,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "t": 0.0005,
         "V0": 100.0,
         "mode": "desconnectat",
+        "x": 0.10,
     },
     "conductor_bimetal_lic_coaxial_paral_lel": {
         "L": 1.0,
@@ -778,8 +788,11 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": 1.0,
         "R1": 0.0,
         "R2": 0.10,
+        "r_eval_m": 0.05,
     },
     "distribucio_lineal_no_uniforme_arc_varetes": {
+        "theta_1": 0.0,
+        "theta_2": 3.141592653589793,
         "mode": "arc_sin_theta_4",
         "R": 0.05,
         "a": 1.0e-6,
@@ -789,8 +802,12 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "beta": 0.0,
         "gamma": -2.0,
         "a": 0.10,
+        "coeficientes": {"y3": 0.0, "z3": 0.0, "x2": 0.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0,
+                         "x": 0.0, "y": 0.0, "c": 0.0},
+        "punto_evaluacion": [0.0, 0.0, 0.0],
     },
     "fil_indefinit_espira_rectangular_forca_i_fem": {
+        "dI_dt_A_s": 0.0,
         "I1": 10.0,
         "I2": 2.0,
         "a": 0.02,
@@ -798,7 +815,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "c": 0.04,
     },
     "solenoide_amb_espira_giratoria_acoblament": {
-        "R": 0.05,
+        "dI_dt_A_s": 0.0,
+        "resistencia_espira_Ohm": 5.0,
         "L": 1.0,
         "N1": 1000.0,
         "N2": 100.0,
@@ -808,11 +826,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "alpha_deg": 0.0,
     },
     "espira_poligonal_regular_biot_savart": {
+        "distancia_eje_z_m": 0.0,
         "n": 6,
         "R": 0.10,
         "I": 5.0,
     },
     "ona_electromagnetica_propagacio_arbitraria": {
+        "eps_r": 1.0,
+        "mu_r": 1.0,
         "B0": 1.0e-6,
         "E0": 300.0,
         "omega": 2.0 * math.pi * 1.0e7,
@@ -1012,10 +1033,11 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "simetria": "esferica",
         "radio_exterior_m": 0.1,
         "radio_interior_m": 0.0,
-        "perfil": {"tipo": "potencia", "n": 2.0, "rho_0": 1.0e-5},
+        "perfil": {"n": 2.0, "rho_0": 1.0e-5},
         "r_eval_m": 0.05,
     },
     "calculadora_distribucio_lineal_general": {
+        "phi_0": 0.0,
         "tipo": "arco",
         "R": 0.05,
         "a": 1.0e-6,
@@ -1024,7 +1046,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta_2": math.pi,
     },
     "calculadora_potencial_camp_3d_poisson": {
-        "coeficientes": {"x2": 2.0, "y2": -3.0, "z2": 1.0, "xy": 0.5, "x": 10.0},
+        "coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 2.0, "y2": -3.0, "z2": 1.0,
+                         "xy": 0.5, "yz": 0.0, "xz": 0.0, "x": 10.0, "y": 0.0, "z": 0.0, "c": 0.0},
         "punto_evaluacion": [1.0, 2.0, -1.0],
         "caja_gaussiana": {"x": [0.0, 1.0], "y": [0.0, 1.0], "z": [0.0, 1.0]},
     },
@@ -1035,12 +1058,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "accion_tierra": "tierra_interior",
     },
     "calculadora_magnetostatica_corrents_general": {
+        "distancia_eje_z_m": 0.0,
         "tipo": "espira_poligonal_regular",
         "n_lados": 6,
         "radio_circunscrito_m": 0.05,
         "corriente_I_A": 2.0,
     },
     "calculadora_induccio_i_acoblament_general": {
+        "L": 1.0,
         "tipo": "espira_giratoria_solenoide",
         "n_espiras_por_metro": 1000.0,
         "I_solenoide_A": 2.0,

@@ -32,7 +32,7 @@ E, ME, MU0 = 1.6e-19, 9.1e-31, 1.26e-6                      # constantes redonde
 def test_ps3_1_a_fuerza_entre_placas():
     A, d, V, eps0 = 1e-4, 1e-3, 10.0, 8.854187812800001e-12
     r = calcular({"operacion": "energia_densitat_i_forca_condensador",
-                  "entrada": {"area": A, "d0": d, "v0": V, "regimen": "conectat"}})
+                  "entrada": {"area": A, "d0": d, "v0": V, "regimen": "conectat", "d_final": 0.0035}})
     esperado = V ** 2 * eps0 * A / (2 * d ** 2)             # oficial: f = V^2 eps0 b L / (2 d^2), con b L = A
     assert r.valores["fuerza_atraccion_N"] == pytest.approx(esperado, rel=1e-9)
 
