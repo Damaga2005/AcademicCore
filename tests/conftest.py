@@ -25,6 +25,14 @@ import tempfile
 
 import pytest
 
+# Fase 2 (pasos LaTeX): QtWebEngine pide AA_ShareOpenGLContexts antes de crear la
+# QApplication de pytest-qt. No importa QtWebEngine ni cambia nada más.
+try:
+    from academic_core.ui.latex_view import prepara_aplicacion as _prepara_latex
+    _prepara_latex()
+except ImportError:  # sin PySide6 instalado: los tests de UI ya fallan por su cuenta
+    pass
+
 CP1252_NODE = "tests/test_f3_golden.py::TestGolden::test_html_corpus"
 SYMLINK_NODE = "tests/test_f4_security.py::test_document_symlink_escape_refused"
 
