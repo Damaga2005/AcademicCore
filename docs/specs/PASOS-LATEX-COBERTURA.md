@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Pasos en LaTeX: inventario y cobertura (catálogo canónico)
 
-Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda MathLab-B). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
+Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda Física-A). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
 
 Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasificar o sin test es un gap, no un éxito.
 
@@ -21,7 +21,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | # | Modelo | Definición | Productores (aprox.) | Vista(s) actual(es) | Adaptador al común | Estado LaTeX |
 |:-:|:---|:---|:---|:---|:---|:---|
 | 1 | `Step`/`Trace` | `mathlab/trace.py` | **1936 llamadas a la traza en 76 ficheros** de `mathlab/` (recuento corregido en MathLab-B: el «95 en 28 ficheros» de la tanda 1 era un error del grep) más 35 `PasoResolucion` en `limites_metodos.py`. Incluye pasos de prosa | `ui/math_lab.py` (`PasosPanel` → `LatexStepsView` desde MathLab-A) | — (es el común) | **64 puntos con `latex=`**: 6 en MathLab-A (`derivar`, `gradiente`) y 58 en MathLab-B (`integrar`, `primitiva`, `impropia`, `limite`; §6). El resto de operaciones, pendiente |
-| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/` | `ui/physics_lab.py` (`VisorTrazaFisica`, `paso_html` propio) | — (es el común) | 0 migrados |
+| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/`. En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **38 de 266 llamadas con `latex=`**: la mecánica de la partícula (§7). El resto, pendiente |
 | 3 | `symbolic.steps.Step`/`StepLog` | `symbolic/steps.py` (no editable) | 71 `add` en `symbolic/`; también lo usan `mathlab/{calculators,trig,impropia,derive_mv,multiple}.py`, `circuits/pasos.py`, `execution/{symbolic,uncertainty}.py` | a través de MathLab y otros | `desde_symbolic` (con LaTeX de `mathlab/latex_e01.py`) | `latex_e01` traduce las formas de texto de E0.1. **Verificado** para los pasos de derivación y de simplificación (corpus de 38 funciones más 3 gradientes). Los de integración y ecuaciones **no están verificados**. Las copias de pasos E0.1 en `calculators.py` (integrales) y en `trig`, `impropia` y `multiple` siguen sin `latex=` |
 | 4 | `Paso` (circuitos) | `circuits/circuits/pasos.py` | 20 construcciones `Paso(` en 7 ficheros | `TransformPage` (`ui/schematic.py`), `ui/circuits.py`, exportación `ui/exporta_pasos.py` | `desde_paso_circuito` | 0 migrados |
 | 5 | `PasoE` (tutor) | `circuits/tutor/explicable.py` | 4 construcciones en 2 ficheros | `ui/circuits_tutor.py` | `desde_paso_tutor` | 0 migrados |
@@ -35,7 +35,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | Vista | Fichero | Tecnología actual | LaTeX |
 |:---|:---|:---|:---|
 | Pasos MathLab | `ui/math_lab.py:PasosPanel` | `LatexStepsView` perezosa (desde MathLab-A) | **Conectada**. Casilla «Fórmulas» para pasar a texto. En modo texto se resalta el trozo afectado y se muestra la fuente LaTeX. La vista web se crea con el primer paso, no al abrir el panel |
-| Pasos Física | `ui/physics_lab.py:VisorTrazaFisica` | HTML | Pendiente |
+| Pasos Física | `ui/physics_lab.py:VisorTrazaFisica` | `LatexStepsView` perezosa con `con_datos` (desde Física-A) | **Conectada**. Casilla «Fórmulas». Junto a la fórmula siguen los datos y resultados en texto. `paso_html` se conserva como función pública |
 | Transformaciones de circuito | `ui/schematic.py:TransformPage` | lienzo Qt | Pendiente |
 | Exportación SVG/PDF/GIF/MP4 | `ui/exporta_pasos.py` | lienzo Qt, sin navegador | Pendiente: necesita rasterizar KaTeX fuera de pantalla o un camino propio |
 | Lugar de las raíces | `ui/control.py:panel_pasos` | `QTextEdit` mono | Pendiente |
@@ -49,9 +49,9 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 |:---|:---|
 | Modelos en alcance | 7 (filas 1-7) |
 | Modelos excluidos (confirmados, con motivo) | 2 (filas 8-9) |
-| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1 |
-| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 266 de Física y los demás modelos |
-| Vistas con LaTeX | 1 de 7 (pasos de MathLab) |
+| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 38 de Física (mecánica) |
+| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 228 de Física y los demás modelos |
+| Vistas con LaTeX | 2 de 7 (pasos de MathLab y de Física) |
 | Empaquetado `.exe` con QWebEngine | no verificado (lo prueba el usuario en Windows) |
 
 ## 5. Tanda MathLab-A (2026-11-18): qué incluye y qué no
@@ -118,3 +118,31 @@ Evidencia (local, 2026-11-18):
 
 **Defectos de los propios oráculos corregidos al construirlos:** sympy lee `F(1)` como función sin definir y `[F]_a^b` mal; un trozo `k·∫f du` no tiene valor; la variable ligada de `\lim` no se puede sustituir antes de calcularlo; la normalización ponía `\cdot` tras `\lim_{…}`. En todos los casos el test falló de forma visible (ninguno se saltó en silencio) y se corrigió el oráculo, no el motor.
 
+
+## 7. Tanda Física-A (2026-11-18): mecánica de la partícula
+
+**Forma de un paso de Física.** Cada operación emite un solo paso «método»: la ley (en `label`), los datos (`before`) y los resultados (`after`). Su LaTeX es una ecuación por línea (`gathered`): **símbolo = fórmula = fórmula con los números ≈ resultado unidad**. La forma simbólica y la sustituida salen de **una sola plantilla** (`physics/latex_fisica.py`, función `ec`), así que no pueden contradecirse. Los números van a 4 cifras significativas; si el resultado o un dato sustituido está redondeado, se escribe `\approx` y no `=`. Las ramas sin fórmula (p. ej. «la escalera desliza», «región prohibida») se escriben como conclusión con `\Longrightarrow` y `\text{…}`.
+
+**Alcance (38 llamadas `traza.add`, 31 operaciones):** `cinematica.py` (6), `dinamica.py` (8), `momento_cinetico.py` (3), `energia.py` (8 de 9), `oscilaciones.py` (3), `cinematica_elemental.py` (6) y 3 de `clasica_motor.py` (cinemática 3D, rampa con rozamiento, pozo polinómico).
+- **Fuera de esta tanda:** `energia.inductor.corrent` (es electromagnetismo, va con Física-B) y, de `clasica_motor.py`, `colision.teorema_koenig`, `solido_rigido.rodadura_rampa` y `termodinamica.ciclo_carnot`.
+- **Pendiente:** las otras 228 llamadas de `physics/` (electromagnetismo, ondas, óptica, termodinámica, sólido rígido, colisiones, sistemas de partículas, física moderna…).
+
+**Defectos previos del motor vistos de paso, no corregidos (fuera del alcance de la Fase 2):**
+- `cruce_rio_relativo` con `v_barca ≤ v_río` lanza `TypeError`: el `after` formatea `t2_min` (que es `None`) con `:.3g`. El LaTeX de esa rama se prueba llamando a `_latex_rio` directamente.
+- `calculadora_moviment_circular_mcu_mcua` (radio ≤ 0) y `calculadora_dinamica_newton_general` (masa ≤ 0) hacen `return error(...)` en vez de `raise`: devuelven la excepción como si fuera el resultado.
+- `calculadora_energia_pozo_potencial_general` clasifica la «estabilidad» y calcula ω con `U''(x)` en el punto pedido, aunque ese punto no sea de equilibrio. El LaTeX escribe exactamente lo que hace el motor («U''(x) > 0 ⟹ estable»), sin corregirlo.
+
+Evidencia (local, 2026-11-18):
+
+| Evidencia | Test | Resultado |
+|:---|:---|:---|
+| Inventario cerrado: las 38 reglas se leen del código fuente (AST) y el corpus (31 muestras canónicas más 36 entradas de ramas) las emite **todas**. Todo paso con esas reglas lleva LaTeX | `tests/test_fisica_latex_pasos_mecanica.py` (6) | pasan |
+| KaTeX real (node, con las opciones de `render.js`) acepta todos los LaTeX | ídem | 0 errores |
+| Oráculo independiente: en cada línea, sympy (`parse_latex`) evalúa la fórmula con los números escritos y la compara con el resultado del motor. Tolerancia relativa 3·10⁻³ (redondeo a 4 cifras). Si hay cancelación (resultado pequeño frente a los datos), la tolerancia se toma sobre la escala de los datos y el oráculo es más débil. Un error de evaluación hace fallar | ídem | 0 falsas; **239 líneas comprobadas** (30 trozos con tolerancia de cancelación, sobre todo componentes nulas de vectores) |
+| Rama «no se puede llegar enfrente» del río (el motor falla antes, ver arriba) | ídem | pasa |
+| Mutaciones (solo LaTeX): 23 cambios en plantillas (coeficientes, signos, funciones, exponentes, producto vectorial, formato de números) | manual | **23/23 detectadas** (tras los dos arreglos de abajo) |
+| Visor: sin QtWebEngine cae a texto con la fuente y los datos; perezoso; `con_datos` no cambia MathLab; con Chromium real, 1 fórmula y 0 errores y la casilla «Fórmulas» funciona | `tests/test_fisica_latex_visor.py` (4) | pasan (Chromium real, sin saltos) |
+
+**Defectos del propio oráculo corregidos al construirlo:** (1) la energía `E` se leía como el número e; (2) la escala de los datos para la tolerancia de cancelación tomaba «7778» de «0.7778» dentro de `\frac{…}`, lo que aflojaba la tolerancia: la mutación arcsen→arccos sobrevivía y así se descubrió; (3) la muestra del oscilador forzado está en resonancia (φ_Z = 0): una mutación de signo en φ_Z sobrevivía, así que se añadió un caso fuera de resonancia. En todos los casos se corrigió el oráculo o el corpus, no el motor.
+
+**Lo que no prueba:** que la ley escrita sea la adecuada al problema ni que el motor acierte (eso es la regla 11). De las 31 operaciones, 9 aparecen por nombre en los tests de exámenes y problemas de Física del repositorio (`grep` en `test_physics_problemas_upc.py`, `test_physics_examenes_*.py`, `test_physics_motores_resuelven_examenes.py` y `test_physics_bloques_bachillerato_pau.py`); en esta tanda **no se ha auditado** la trazabilidad de esas fuentes. Tampoco se ha verificado el `.exe` en Windows.

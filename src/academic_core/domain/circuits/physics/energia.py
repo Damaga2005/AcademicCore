@@ -19,7 +19,23 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import error, unsupported
+
+
+def _latex_potencia(m, cx2, cx1, cy2, cy1, t1, t2, Fx, Fy, alpha_P, beta_P, W) -> str:
+    val = {"m": ("m", m), "cx2": ("c_{x2}", cx2), "cx1": ("c_{x1}", cx1), "cy2": ("c_{y2}", cy2),
+           "cy1": ("c_{y1}", cy1), "t1": ("t_{1}", t1), "t2": ("t_{2}", t2), "Fx": ("F_{x}", Fx),
+           "Fy": ("F_{y}", Fy), "al": (r"\alpha", alpha_P), "be": (r"\beta", beta_P)}
+    return LF.sistema(
+        LF.ec_vector(r"\vec{F}", r"m\,\ddot{\vec{r}}", ["2·«m»·«cx2»", "2·«m»·«cy2»"], val, (Fx, Fy), "N"),
+        r"P(t) = \vec{F}\cdot\vec{v}(t) = \alpha\,t + \beta",
+        LF.ec(r"\alpha", r"2·\left(«Fx»·«cx2» + «Fy»·«cy2»\right)", val, alpha_P, "W/s"),
+        LF.ec(r"\beta", r"«Fx»·«cx1» + «Fy»·«cy1»", val, beta_P, "W"),
+        LF.ec(r"W", r"\int_{t_{1}}^{t_{2}} P\,\mathrm{d}t\;=\;"
+                    r"\frac{«al»}{2}·\left(«t2»^{2} - «t1»^{2}\right) + «be»·\left(«t2» - «t1»\right)",
+              val, W, "J"),
+    )
 
 
 def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -48,6 +64,14 @@ def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             before=f"F={F} N, r_i={r_i} m, r_f={r_f} m",
             after=f"W={W:.4g} J",
             why="Para una fuerza constante, W = F · (r_f - r_i) = F · Δr (Ecs. 3.7 y 3.9).",
+            latex=LF.sistema(
+                LF.ec_vector(r"\Delta\vec{r}", r"\vec{r}_{f} - \vec{r}_{i}",
+                             [f"«f{c}» - «i{c}»" for c in "xyz"],
+                             LF.componentes("f", "r_{f}", r_f) | LF.componentes("i", "r_{i}", r_i),
+                             delta_r, "m"),
+                LF.ec("W", r"\vec{F}\cdot\Delta\vec{r}\;=\;«Fx»·«dx» + «Fy»·«dy» + «Fz»·«dz»",
+                      LF.componentes("F", "F", F) | LF.componentes("d", r"\Delta r", delta_r), W, "J"),
+            ),
         )
 
         # Segundo camino: W = |F| * |Delta_r| * cos(alpha)
@@ -119,6 +143,7 @@ def trabajo_y_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             before=f"m={m} kg, r(t)=({cx2}t^2+{cx1}t, {cy2}t^2+{cy1}t), t in [{t1}, {t2}] s",
             after=f"F=({Fx}, {Fy}) N, P(t)={alpha_P}*t + {beta_P} W, W={W:.4g} J",
             why="La potencia instantánea P = F · v. El trabajo es W = int P dt = Delta(Ek) (Ecs. 3.14 y 3.20).",
+            latex=_latex_potencia(m, cx2, cx1, cy2, cy1, t1, t2, Fx, Fy, alpha_P, beta_P, W),
         )
 
         sello = Seal(VERIFIED if disc < 1e-9 else DISCREPANT, "teorema_trabajo_energia_cinetica", f"|W - Delta_Ek|={disc:.2e}")
@@ -185,6 +210,18 @@ def trabajo_circulacion_poligonal(entrada: dict[str, Any], traza: Trace) -> dict
         before=f"F(x, y) = {c}*x*j, rectangulo [-{a}, {2*a}]x[0, {a}]",
         after=f"W_BC={w_bc:.4g} J, W_DA={w_da:.4g} J, W_total={w_total:.4g} J, conservativa={es_conservativa}",
         why="Un campo de fuerzas es conservativo si y solo si su circulación cerrada se anula para todo camino cerrado (Ec. 3.23).",
+        latex=LF.sistema(
+            r"W_{AB} = W_{CD} = 0 \quad (\mathrm{d}y = 0)",
+            LF.ec(r"W_{BC}", r"\int_{0}^{a} c\,(2a)\,\mathrm{d}y\;=\;2·«c»·«a»^{2}", {"c": ("c", c), "a": ("a", a)},
+                  w_bc, "J"),
+            LF.ec(r"W_{DA}", r"\int_{a}^{0} c\,(-a)\,\mathrm{d}y\;=\;«c»·«a»^{2}", {"c": ("c", c), "a": ("a", a)},
+                  w_da, "J"),
+            LF.ec(r"\oint \vec{F}\cdot\mathrm{d}\vec{r}", r"«bc» + «da»",
+                  {"bc": ("W_{BC}", w_bc), "da": ("W_{DA}", w_da)}, w_total, "J"),
+            (r"\oint \vec{F}\cdot\mathrm{d}\vec{r} = 0 \;\Longrightarrow\; \text{compatible con conservativa}"
+             if es_conservativa else
+             r"\oint \vec{F}\cdot\mathrm{d}\vec{r} \ne 0 \;\Longrightarrow\; \text{no conservativa}"),
+        ),
     )
 
     # Segundo camino independiente: Teorema de Stokes / Green
@@ -222,6 +259,23 @@ def trabajo_circulacion_poligonal(entrada: dict[str, Any], traza: Trace) -> dict
             ("fuerza_conservativa", "refutada_W_no_nulo" if not es_conservativa else "confirmada"),
         ),
     }
+
+
+def _latex_pozo_racional(m, E, xe, U_min, k, omega0, v_max, retorno) -> str:
+    val = {"m": ("m", m), "E": ("E", E), "xe": ("x_{e}", xe), "Um": (r"U_{\min}", U_min), "k": ("k", k)}
+    lineas = [
+        (r"U(x) = -\frac{2x}{x^{2} + 1},\quad U'(x) = \frac{2\left(x^{2} - 1\right)}{\left(x^{2} + 1\right)^{2}}"
+         r" = 0 \;\Longrightarrow\; x_{e} = 1\,\mathrm{m}"),
+        LF.ec(r"U_{\min} = U(x_{e})", r"-\frac{2·«xe»}{«xe»^{2} + 1}", val, U_min, "J"),
+        LF.dato(r"k = U''(x_{e})", k, "N/m"),
+        LF.ec(r"\omega_{0}", r"\sqrt{\frac{«k»}{«m»}}", val, omega0, "rad/s"),
+        LF.ec(r"v_{\max}", r"\sqrt{\frac{2·\left(«E» - «Um»\right)}{«m»}}", val, v_max, "m/s"),
+    ]
+    if retorno:
+        signos = ("+", "-")
+        for i, (s, x) in enumerate(zip(signos, retorno)):
+            lineas.append(LF.ec(f"x_{{{i + 1}}}", rf"\frac{{-2 {s} \sqrt{{4 - 4·«E»^{{2}}}}}}{{2·«E»}}", val, x, "m"))
+    return LF.sistema(*lineas)
 
 
 def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -271,6 +325,8 @@ def analisis_pozo_potencial_1d(entrada: dict[str, Any], traza: Trace) -> dict[st
             before=f"U(x) = -2x/(x^2+1), m={m} kg, E={E_total} J",
             after=f"xe={x_min} m, U_min={U_min} J, k={k_aprox} N/m, v_max={v_max:.4g} m/s, x_retorno={puntos_retorno}",
             why="Condición de equilibrio dU/dx = 0, estabilidad d2U/dx2 > 0 y puntos de retorno en E = U(x) (Ecs. 3.44 y 3.47).",
+            latex=_latex_pozo_racional(m, E_total, x_min, U_min, k_aprox, omega0, v_max,
+                                       (x_retorno_1, x_retorno_2) if puntos_retorno else ()),
         )
 
         # Segundo camino: aproximación armónica de segundo orden U(x) ≈ U(1) + 0.5*k*(x-1)^2
@@ -362,6 +418,14 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
             before=f"m={m} kg, R={R} m, theta_0={th0_deg:.3g}°",
             after=f"T_fondo={T_fondo:.4g} N ({razon_tension:.3g} mg), v_fondo={v_fondo:.3g} m/s",
             why="Conservación de energía mecánica 0.5*m*v^2 = mgR(cos theta - cos theta_0) acoplada a T - mg*cos theta = m*v^2/R.",
+            latex=LF.sistema(
+                LF.ec(r"v_{\mathrm{fondo}}", r"\sqrt{2·«g»·«R»·\left(1 - \cos «th»\right)}",
+                      {"g": ("g", g), "R": ("R", R), "th": (r"\theta_{0}", th0_deg, "°")}, v_fondo, "m/s"),
+                LF.ec(r"T_{\mathrm{fondo}}", r"«m»·«g»·\left(3 - 2·\cos «th»\right)",
+                      {"m": ("m", m), "g": ("g", g), "th": (r"\theta_{0}", th0_deg, "°")}, T_fondo, "N"),
+                LF.ec(r"\frac{T_{\mathrm{fondo}}}{m g}", r"3 - 2·\cos «th»",
+                      {"th": (r"\theta_{0}", th0_deg, "°")}, razon_tension),
+            ),
         )
 
         # Segundo camino: comprobar que para theta_0=90°, T_fondo / (mg) == 3.0 idéntico
@@ -406,6 +470,13 @@ def pendulo_vertical_huygens(entrada: dict[str, Any], traza: Trace) -> dict[str,
             before=f"m={m} kg, R={R} m, g={g} m/s^2",
             after=f"T_B - T_A = 6*m*g = {diff_tension:.4g} N, v_intermedio_min={v_intermedio_min:.3g} m/s",
             why="Teorema general: en cualquier trayectoria circular vertical completa T_fondo - T_cima = 6mg (UPC P.3).",
+            latex=LF.sistema(
+                LF.ec(r"T_{B} - T_{A}", "6·«m»·«g»", {"m": ("m", m), "g": ("g", g)}, diff_tension, "N"),
+                LF.ec(r"v_{A,\min}", r"\sqrt{«g»·«R»}", {"g": ("g", g), "R": ("R", R)}, v_cima_min, "m/s"),
+                LF.ec(r"v_{C,\min}", r"\sqrt{3·«g»·«R»}", {"g": ("g", g), "R": ("R", R)}, v_intermedio_min,
+                      "m/s"),
+                LF.ec(r"v_{B,\min}", r"\sqrt{5·«g»·«R»}", {"g": ("g", g), "R": ("R", R)}, v_fondo_min, "m/s"),
+            ),
         )
 
         disc = abs(diff_tension - 6.0 * m * g)
@@ -473,6 +544,13 @@ def despegue_cupula_esferica(entrada: dict[str, Any], traza: Trace) -> dict[str,
         before=f"m={m} kg, R={R} m, partida desde reposo en la cúspide",
         after=f"theta_despegue={th0_rad:.4g} rad ({th0_deg:.3g}°), v_despegue={v_despegue:.3g} m/s, W_friccion={W_friccion/1000:.3g} kJ",
         why="La normal se anula cuando N = mg(3 cos theta - 2) = 0 => cos theta_0 = 2/3 (UPC P.17).",
+        latex=LF.sistema(
+            r"N(\theta) = m g\left(3\cos\theta - 2\right) = 0 \;\Longrightarrow\; \cos\theta_{0} = \frac{2}{3}",
+            LF.ec(r"\theta_{0}", r"\arccos\frac{2}{3}", {}, th0_deg, "°"),
+            LF.ec(r"v_{0}", r"\sqrt{2·«g»·«R»·\left(1 - \frac{2}{3}\right)}", {"g": ("g", g), "R": ("R", R)},
+                  v_despegue, "m/s"),
+            LF.ec(r"W_{r}", r"-«m»·«g»·«R»", {"m": ("m", m), "g": ("g", g), "R": ("R", R)}, W_friccion, "J"),
+        ),
     )
 
     # Segundo camino: equilibrio de aceleración centrípeta g * cos(theta_0) == v^2 / R
@@ -503,6 +581,22 @@ def despegue_cupula_esferica(entrada: dict[str, Any], traza: Trace) -> dict[str,
             ("perfil_esferico_ideal", "cumplida"),
         ),
     }
+
+
+def _latex_lj(U0, x0, m, x, v, u_x, f_x, E, k, omega_0, confinada) -> str:
+    val = {"U0": ("U_{0}", U0), "x0": ("x_{0}", x0), "m": ("m", m), "x": ("x", x), "v": ("v", v),
+           "U": ("U(x)", u_x), "k": ("k", k)}
+    return LF.sistema(
+        LF.ec("U(x)", r"«U0»·\left[\left(\frac{«x0»}{«x»}\right)^{12} - 2·\left(\frac{«x0»}{«x»}\right)^{6}\right]",
+              val, u_x, "J"),
+        LF.ec("F(x)", r"\frac{12·«U0»}{«x0»}·\left[\left(\frac{«x0»}{«x»}\right)^{13}"
+                      r" - \left(\frac{«x0»}{«x»}\right)^{7}\right]", val, f_x, "N"),
+        LF.ec("E", r"\frac{1}{2}·«m»·«v»^{2} + «U»", val, E, "J"),
+        LF.ec("k", r"\frac{72·«U0»}{«x0»^{2}}", val, k, "N/m"),
+        LF.ec(r"\omega_{0}", r"\sqrt{\frac{«k»}{«m»}}", val, omega_0, "rad/s"),
+        r"E < 0 \;\Longrightarrow\; \text{partícula confinada}" if confinada
+        else r"E \ge 0 \;\Longrightarrow\; \text{la partícula escapa}",
+    )
 
 
 def potencial_lennard_jones(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -553,6 +647,7 @@ def potencial_lennard_jones(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         before=f"U0={U0} J, x0={x0} m, m={m} kg, v={v_eval} m/s",
         after=f"F(x)={f_x:.4g} N, U(x)={u_x:.4g} J, E={E_mecanica:.4g} J, omega_0={omega_0:.4g} rad/s, confinada={confinada}",
         why="Gradiente F = -dU/dx y desarrollo de Taylor en el mínimo x0 con d^2U/dx^2 = 72*U0/x0^2 (UPC 17/01/2022).",
+        latex=_latex_lj(U0, x0, m, x_eval, v_eval, u_x, f_x, E_mecanica, k_armonico, omega_0, confinada),
     )
 
     # Segundo camino: derivada segunda numérica centrada
@@ -593,6 +688,32 @@ def potencial_lennard_jones(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ("aproximacion_armonica_en_el_minimo", "cumplida"),
         ),
     }
+
+
+def _latex_talud(r, g, v0, phi_c_custom, vc_custom, sin_teo, phic_deg, vc, vDx, vDy, vD) -> str:
+    val = {"r": ("r", r), "g": ("g", g), "v0": ("v_{0}", v0), "s": (r"\operatorname{sen}\varphi_{c}", sin_teo),
+           "ph": (r"\varphi_{c}", phic_deg, "°"), "vc": ("v_{c}", vc), "vx": ("v_{Dx}", vDx), "vy": ("v_{Dy}", vDy)}
+    lineas = []
+    if phi_c_custom is not None:
+        lineas.append(LF.dato(r"\varphi_{c}", phic_deg, "°"))
+        lineas.append(LF.dato("v_{c}", vc, "m/s") if vc_custom is not None else
+                      LF.ec("v_{c}", r"\sqrt{«r»·«g»·\operatorname{sen} «ph»}", val, vc, "m/s"))
+    elif sin_teo <= 1.0:
+        lineas += [
+            LF.ec(r"\operatorname{sen}\varphi_{c}", r"\frac{2}{3} + \frac{«v0»^{2}}{3·«g»·«r»}", val, sin_teo),
+            LF.ec(r"\varphi_{c}", r"\operatorname{arcsen} «s»", val, phic_deg, "°"),
+            LF.ec("v_{c}", r"\sqrt{«v0»^{2} + 2·«g»·«r»·\left(1 - «s»\right)}", val, vc, "m/s"),
+        ]
+    else:
+        lineas.append(r"\operatorname{sen}\varphi_{c} > 1 \;\Longrightarrow\; \text{despega en la cúspide: }"
+                      r"\varphi_{c} = 90^{\circ},\ v_{c} = v_{0}")
+    lineas += [
+        LF.ec("v_{Dx}", r"«vc»·\operatorname{sen} «ph»", val, vDx, "m/s"),
+        LF.ec("v_{Dy}", r"-\sqrt{\left(«vc»·\cos «ph»\right)^{2} + 2·«g»·«r»·\operatorname{sen} «ph»}", val, vDy,
+              "m/s"),
+        LF.ec("|v_{D}|", r"\sqrt{«vx»^{2} + «vy»^{2}}", val, vD, "m/s"),
+    ]
+    return LF.sistema(*lineas)
 
 
 def talud_cilindrico_despegue(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -659,6 +780,7 @@ def talud_cilindrico_despegue(entrada: dict[str, Any], traza: Trace) -> dict[str
         before=f"r={r} m, m={m} kg, v0={v0} m/s",
         after=f"phi_c={phic_deg:.3g}°, vc={vc:.3g} m/s, v_impacto=({vDx:.3g}, {vDy:.3g}) m/s (modulo={vD_total:.3g} m/s)",
         why="Anulación de la fuerza normal N(phi) = 0 y conservación de energía hasta el suelo (UPC Examen 14/01/2024).",
+        latex=_latex_talud(r, g, v0, phi_c_custom, vc_custom, sin_phic_teorico, phic_deg, vc, vDx, vDy, vD_total),
     )
 
     # Segundo camino de verificación: E_mec en C + Trabajo gravedad = E_mec en D

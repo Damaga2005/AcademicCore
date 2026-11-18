@@ -91,7 +91,7 @@ def _marca(texto: str, pieza: str) -> str:
     return t
 
 
-def _paso_html(paso, con_tex: bool) -> str:
+def _paso_html(paso, con_tex: bool, con_datos: bool = False) -> str:
     filas = [f"<div class='paso' data-index='{paso.index}'>",
              f"<p class='label'><b>{_esc(paso.label)}</b></p>"]
     if paso.latex and con_tex:
@@ -103,11 +103,11 @@ def _paso_html(paso, con_tex: bool) -> str:
             filas.append(f"<p class='tex-fuente'><code>{_esc(paso.latex)}</code></p>")
         elif paso.piece and not paso.before:
             filas.append(f"<p>trozo: {_esc(paso.piece)}</p>")
-        if not paso.latex or not con_tex:
-            if paso.before:
-                filas.append(f"<p>antes: {_marca(paso.before, paso.piece)}</p>")
-            if paso.after:
-                filas.append(f"<p>después: {_esc(paso.after)}</p>")
+    if not paso.latex or not con_tex or con_datos:
+        if paso.before:
+            filas.append(f"<p>antes: {_marca(paso.before, paso.piece)}</p>")
+        if paso.after:
+            filas.append(f"<p>después: {_esc(paso.after)}</p>")
     for c in paso.conditions:
         filas.append(f"<p class='cond'>{_esc(c)}</p>")
     if paso.why:
@@ -129,14 +129,16 @@ def _estilo(tokens) -> str:
             f".tex-error-msg{{font-size:11px}}")
 
 
-def pasos_html(pasos, *, con_tex: bool = True, tokens=None) -> str:
+def pasos_html(pasos, *, con_tex: bool = True, tokens=None, con_datos: bool = False) -> str:
     """Documento HTML completo de los pasos.
 
     ``con_tex=True``: documento para QWebEngine (KaTeX, CSP, rutas relativas a
     ``dir_recursos()``). ``con_tex=False``: HTML simple para ``QTextBrowser``.
+    ``con_datos=True``: el «antes/después» se muestra también junto a la fórmula
+    (Física: el paso resume datos y resultados que no todos caben en la fórmula).
     """
     comunes = a_comunes(pasos)
-    cuerpo = "".join(_paso_html(p, con_tex) for p in comunes)
+    cuerpo = "".join(_paso_html(p, con_tex, con_datos) for p in comunes)
     if not con_tex:
         return f"<html><head><style>{_estilo(tokens)}</style></head><body>{cuerpo}</body></html>"
     return (
@@ -216,14 +218,18 @@ class LatexStepsView(QWidget):
 
     renderizado = Signal(int, int)
 
-    def __init__(self, parent=None, *, modo: str = MODO_LATEX, perezosa: bool = False):
+    def __init__(self, parent=None, *, modo: str = MODO_LATEX, perezosa: bool = False,
+                 con_datos: bool = False):
         """``perezosa=True``: la vista web no se crea hasta el primer ``set_pasos``.
 
         Para paneles que existen aunque nadie pida pasos (MathLab tiene una vista por
         calculadora): así QtWebEngine y Chromium no se cargan al abrir el panel.
+
+        ``con_datos=True``: el «antes/después» se ve también junto a la fórmula.
         """
         super().__init__(parent)
         self._perezosa = perezosa
+        self.con_datos = con_datos
         self.modo_pedido = modo
         self.setAccessibleName("Pasos")
         self._pasos: list = []
@@ -339,7 +345,7 @@ class LatexStepsView(QWidget):
         except Exception:  # pragma: no cover - sin tema cargado
             tokens = None
         if self.modo == MODO_LATEX:
-            doc = pasos_html(comunes, con_tex=True, tokens=tokens)
+            doc = pasos_html(comunes, con_tex=True, tokens=tokens, con_datos=self.con_datos)
             if len(doc.encode("utf-8")) > MAX_HTML_WEBENGINE:
                 self._cae_a_texto(f"los pasos ocupan más de {MAX_HTML_WEBENGINE // 1000} kB")
                 return
@@ -347,7 +353,7 @@ class LatexStepsView(QWidget):
             self.resultado = (0, 0)
             self._web.setHtml(doc, QUrl.fromLocalFile(str(dir_recursos()) + os.sep))
         else:
-            doc = pasos_html(comunes, con_tex=False, tokens=tokens)
+            doc = pasos_html(comunes, con_tex=False, tokens=tokens, con_datos=self.con_datos)
             self.ultimo_html = doc
             self.texto.setHtml(doc)
             self.resultado = (0, 0)

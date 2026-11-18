@@ -20,6 +20,7 @@ from typing import Any
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QCompleter,
     QGroupBox,
@@ -37,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.domain.circuits.mathlab.verify import DISCREPANT, VERIFIED
 from academic_core.ui import theme
+from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.domain.circuits.physics import calculadoras, muestras
 from academic_core.domain.circuits.physics.contrato import ResultadoFisica
 
@@ -153,17 +155,33 @@ def paso_html(paso) -> str:
     return "".join(filas)
 
 
+#: texto del visor cuando aún no hay pasos
+SIN_PASOS_HTML = "<p>Selecciona una operación y calcula para ver el desarrollo paso a paso.</p>"
+
+
 class VisorTrazaFisica(QWidget):
-    """Panel de navegación secuencial e interactivo de pasos de resolución analítica."""
+    """Panel de navegación secuencial e interactivo de pasos de resolución analítica.
+
+    Fase 2 (tanda Física-A): el paso actual se muestra en ``LatexStepsView``. Con
+    «Fórmulas» marcado (por defecto) un paso con ``latex`` se tipografía con KaTeX y,
+    debajo, se mantienen los datos y resultados en texto (``con_datos``); sin marcar,
+    o sin QtWebEngine, todo en texto. La vista web se crea con el primer paso.
+    ``paso_html`` se conserva como función pública (HTML del paso sin fórmula).
+    """
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.pasos: list[Any] = []
         self.lista = QListWidget()
         self.lista.setAccessibleName("Lista de pasos analíticos de física")
-        self.detalle = QTextBrowser()
-        self.detalle.setOpenExternalLinks(False)
+        self.detalle = LatexStepsView(perezosa=True, con_datos=True)
         self.detalle.setAccessibleName("Detalle de la justificación física del paso")
+        self.formulas = QCheckBox("&Fórmulas")
+        self.formulas.setChecked(True)
+        self.formulas.setAccessibleName("Mostrar las fórmulas tipografiadas")
+        self.formulas.setToolTip("Tipografía LaTeX (KaTeX); sin marcar, los pasos en texto")
+        self.formulas.toggled.connect(
+            lambda si: self.detalle.set_modo(MODO_LATEX if si else MODO_TEXTO))
 
         self.btn_ant = QPushButton("◀ Anterior")
         self.btn_sig = QPushButton("Siguiente ▶")
@@ -176,6 +194,7 @@ class VisorTrazaFisica(QWidget):
         barra.addWidget(self.btn_reprod)
         barra.addWidget(self.posicion)
         barra.addStretch(1)
+        barra.addWidget(self.formulas)
 
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(self.lista)
@@ -230,7 +249,9 @@ class VisorTrazaFisica(QWidget):
 
     def _mostrar(self, i: int) -> None:
         hay = 0 <= i < len(self.pasos)
-        self.detalle.setHtml(paso_html(self.pasos[i]) if hay else "<p>Selecciona una operación y calcula para ver el desarrollo paso a paso.</p>")
+        self.detalle.set_pasos([self.pasos[i]] if hay else [])
+        if not hay:
+            self.detalle.texto.setHtml(SIN_PASOS_HTML)
         self.posicion.setText(f"Paso {i + 1} de {len(self.pasos)}" if hay else "Sin pasos")
         self.btn_ant.setEnabled(hay and i > 0)
         self.btn_sig.setEnabled(hay and i < len(self.pasos) - 1)

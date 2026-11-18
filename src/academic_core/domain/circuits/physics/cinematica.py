@@ -23,6 +23,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import error, unsupported
 
 
@@ -63,6 +64,15 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
         before=f"N={len(ts)} muestras en t=[{ts[0]}, {ts[-1]}] s",
         after=f"Δt={ts[-1]-ts[0]} s, Δx={xs[-1]-xs[0]} m",
         why="La velocidad media en un intervalo es el cociente entre el desplazamiento y el tiempo transcurrido (Ec. 1.1)",
+        latex=LF.sistema(
+            LF.ec(r"\Delta t", r"«tf» - «t0»", {"tf": ("t_{f}", ts[-1]), "t0": ("t_{0}", ts[0])},
+                  ts[-1] - ts[0], "s"),
+            LF.ec(r"\Delta x", r"«xf» - «x0»", {"xf": ("x_{f}", xs[-1]), "x0": ("x_{0}", xs[0])},
+                  xs[-1] - xs[0], "m"),
+            LF.ec(r"\bar{v}", r"\frac{«dx»}{«dt»}",
+                  {"dx": (r"\Delta x", xs[-1] - xs[0]), "dt": (r"\Delta t", ts[-1] - ts[0])},
+                  (xs[-1] - xs[0]) / (ts[-1] - ts[0]), "m/s") if ts[-1] != ts[0] else "",
+        ),
     )
 
     delta_t_total = ts[-1] - ts[0]
@@ -123,6 +133,21 @@ def analisis_datos_discretos_1d(entrada: dict[str, Any], traza: Trace) -> dict[s
     }
 
 
+def _latex_integracion(tipo: str, alpha: float, v0: float, x0: float, t: float,
+                       v: float, x: float) -> str:
+    val = {"a": (r"\alpha", alpha), "v0": ("v_{0}", v0), "x0": ("x_{0}", x0), "t": ("t", t)}
+    if tipo == "constante":
+        return LF.sistema(
+            LF.ec("v(t)", "«v0» + «a»·«t»", val, v, "m/s"),
+            LF.ec("x(t)", r"«x0» + «v0»·«t» + \frac{1}{2}·«a»·«t»^{2}", val, x, "m"),
+        )
+    return LF.sistema(
+        r"a(t) = \alpha\,t",
+        LF.ec("v(t)", r"«v0» + \frac{«a»}{2}·«t»^{2}", val, v, "m/s"),
+        LF.ec("x(t)", r"«x0» + «v0»·«t» + \frac{«a»}{6}·«t»^{3}", val, x, "m"),
+    )
+
+
 def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Integra a(t) analíticamente para obtener v(t) y x(t) (UPC Ejemplo 1.e2).
 
@@ -161,6 +186,7 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         before=f"a(t) con alpha={alpha}, v(0)={v0}, x(0)={x0}",
         after=f"{exp_v}; {exp_x}",
         why="Integración de las ecuaciones diferenciales dv/dt = a(t) y dx/dt = v(t) (Ecs. 1.7 y 1.8)",
+        latex=_latex_integracion(tipo, alpha, v0, x0, t, v, x),
     )
 
     # Segundo camino: diferenciación numérica centrada
@@ -204,6 +230,23 @@ def integrar_aceleracion_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ("condiciones_iniciales_exactas", "cumplida"),
         ),
     }
+
+
+def _latex_intrinsecas(v_vec, a_vec, v_mod: float, a_t: float, a_n: float, rho: float) -> str:
+    val = {f"v{c}": (f"v_{{{c}}}", v_vec[i]) for i, c in enumerate("xyz")}
+    val |= {f"a{c}": (f"a_{{{c}}}", a_vec[i]) for i, c in enumerate("xyz")}
+    val |= {"v": (r"|\vec{v}|", v_mod), "at": ("a_{t}", a_t), "an": ("a_{n}", a_n)}
+    cruz = _norm(_cross(v_vec, a_vec))
+    val["c"] = (r"|\vec{v}\times\vec{a}|", cruz)
+    return LF.sistema(
+        LF.ec(r"|\vec{v}|", r"\sqrt{«vx»^{2} + «vy»^{2} + «vz»^{2}}", val, v_mod, "m/s"),
+        LF.ec(r"a_{t}\;=\;\frac{\vec{a}\cdot\vec{v}}{|\vec{v}|}",
+              r"\frac{«ax»·«vx» + «ay»·«vy» + «az»·«vz»}{«v»}", val, a_t, "m/s^{2}"),
+        LF.dato(r"|\vec{v}\times\vec{a}|", cruz, "m^{2}/s^{3}"),
+        LF.ec("a_{n}", r"\frac{«c»}{«v»}", val, a_n, "m/s^{2}"),
+        LF.ec(r"\rho", r"\frac{«v»^{2}}{«an»}", val, rho, "m") if math.isfinite(rho) else
+        r"a_{n} = 0 \;\Longrightarrow\; \rho = \infty",
+    )
 
 
 def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -256,6 +299,7 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         before=f"v={v_vec}, a={a_vec}",
         after=f"e_t={e_t}, at={a_t:.4g} m/s^2, an={a_n:.4g} m/s^2, rho={rho:.4g} m",
         why="El vector velocidad fija la dirección tangente e_t. La aceleración se proyecta en e_t (a_t=dv/dt) y su ortogonal es a_n=v^2/rho (Ec. 1.21).",
+        latex=_latex_intrinsecas(v_vec, a_vec, v_mod, a_t, a_n, rho),
     )
 
     # Segundo camino independiente: fórmula del producto vectorial para an y rho
@@ -298,6 +342,32 @@ def componentes_intrinsecas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
             ("curvatura_finita", "cumplida" if math.isfinite(rho) else "rectilinea_radio_infinito"),
         ),
     }
+
+
+def _latex_rotatorio(omega, alpha, r_prime, v_rel, a_rel, v_a, a_a, w_x_r, v_abs,
+                     a_cor, a_cen, alpha_x_r, a_abs) -> str:
+    val = LF.componentes("w", r"\omega", omega) | LF.componentes("al", r"\alpha", alpha)
+    val |= LF.componentes("r", "r'", r_prime) | LF.componentes("vr", r"v_{\mathrm{rel}}", v_rel)
+    val |= LF.componentes("ar", r"a_{\mathrm{rel}}", a_rel) | LF.componentes("va", "v_{O'}", v_a)
+    val |= LF.componentes("aa", "a_{O'}", a_a) | LF.componentes("u", "u", w_x_r)
+    val |= LF.componentes("ac", r"a_{\mathrm{cor}}", a_cor) | LF.componentes("ae", r"a_{\mathrm{cen}}", a_cen)
+    val |= LF.componentes("aw", r"(\alpha\times r')", alpha_x_r)
+    cor = [f"2·({p})" for p in LF.plantillas_cruz("w", "vr")]
+    return LF.sistema(
+        LF.ec_vector(r"\vec{u}", r"\vec{\omega}\times\vec{r}'", LF.plantillas_cruz("w", "r"), val,
+                     w_x_r, "m/s"),
+        LF.ec_vector(r"\vec{v}", r"\vec{v}_{\mathrm{rel}} + \vec{v}_{O'} + \vec{u}",
+                     LF.plantillas_suma("vr", "va", "u"), val, v_abs, "m/s"),
+        LF.ec_vector(r"\vec{a}_{\mathrm{cor}}", r"2\,\vec{\omega}\times\vec{v}_{\mathrm{rel}}", cor,
+                     val, a_cor, "m/s^{2}"),
+        LF.ec_vector(r"\vec{a}_{\mathrm{cen}}", r"\vec{\omega}\times\vec{u}",
+                     LF.plantillas_cruz("w", "u"), val, a_cen, "m/s^{2}"),
+        LF.ec_vector(r"\vec{\alpha}\times\vec{r}'", "", LF.plantillas_cruz("al", "r"), val,
+                     alpha_x_r, "m/s^{2}"),
+        LF.ec_vector(r"\vec{a}", r"\vec{a}_{\mathrm{rel}} + \vec{a}_{O'} + \vec{a}_{\mathrm{cor}}"
+                     r" + \vec{a}_{\mathrm{cen}} + \vec{\alpha}\times\vec{r}'",
+                     LF.plantillas_suma("ar", "aa", "ac", "ae", "aw"), val, a_abs, "m/s^{2}"),
+    )
 
 
 def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -356,6 +426,8 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
         before=f"omega={omega}, r'={r_prime}, v_rel={v_rel}",
         after=f"v_abs={v_abs}, a_abs={a_abs}, a_cor={a_coriolis}, a_cen={a_cen_inercial}",
         why="Teorema de Coriolis y arrastre para sistemas de referencia móviles rotatorios (Ec. 1.30 y 1.31)",
+        latex=_latex_rotatorio(omega, alpha, r_prime, v_rel, a_rel, v_a, a_a, w_x_r, v_abs,
+                               a_coriolis, a_centripeta, alpha_x_r, a_abs),
     )
 
     # Segundo camino: comprobación de consistencia vectorial inversa
@@ -391,6 +463,11 @@ def movimiento_relativo_rotatorio(entrada: dict[str, Any], traza: Trace) -> dict
             ("solido_rotante_rigido", "cumplida"),
         ),
     }
+
+
+def _val_polar(r, dr_dt, omega, d2r_dt2, alpha):
+    return {"r": ("r", r), "rp": (r"\dot{r}", dr_dt), "w": (r"\dot{\varphi}", omega),
+            "rpp": (r"\ddot{r}", d2r_dt2), "al": (r"\ddot{\varphi}", alpha)}
 
 
 def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -444,6 +521,14 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         label="Velocidad y aceleración en base polar",
         before=f"r={r}, phi={phi:.4g} rad, dr/dt={dr_dt}, omega={omega}",
         after=f"v_r={v_r:.4g}, v_phi={v_phi:.4g}, a_r={a_r:.4g}, a_phi={a_phi:.4g}",
+        latex=LF.sistema(
+            LF.ec(r"v_{r}", r"\dot{r}", {}, v_r, "m/s"),
+            LF.ec(r"v_{\varphi}", r"«r»·«w»", _val_polar(r, dr_dt, omega, d2r_dt2, alpha), v_phi, "m/s"),
+            LF.ec(r"a_{r}", r"«rpp» - «r»·«w»^{2}", _val_polar(r, dr_dt, omega, d2r_dt2, alpha),
+                  a_r, "m/s^{2}"),
+            LF.ec(r"a_{\varphi}", r"2·«rp»·«w» + «r»·«al»",
+                  _val_polar(r, dr_dt, omega, d2r_dt2, alpha), a_phi, "m/s^{2}"),
+        ),
         why="Descomposición en base polar móvil e_r, e_phi (Ecs. 2.8 y 2.9).",
     )
 
@@ -494,6 +579,25 @@ def cinematica_polar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             ("origen_coincidente", "cumplida"),
         ),
     }
+
+
+def _latex_rio(ancho, v_rio, v_barca, t1, desv, phi_grados, v_perp, t2) -> str:
+    val = {"d": ("d", ancho), "vr": (r"v_{\mathrm{río}}", v_rio), "vb": (r"v_{\mathrm{barca}}", v_barca),
+           "t1": ("t_{1}", t1), "vp": (r"v_{\perp}", v_perp or 0.0)}
+    lineas = [
+        LF.ec("t_{1}", r"\frac{«d»}{«vb»}", val, t1, "s"),
+        LF.ec(r"\Delta x", r"«vr»·«t1»", val, desv, "m"),
+    ]
+    if v_perp is None:
+        lineas.append(r"v_{\mathrm{barca}} \le v_{\mathrm{río}} \;\Longrightarrow\; "
+                      r"\text{no se puede llegar enfrente}")
+    else:
+        lineas += [
+            LF.ec(r"\varphi", r"\operatorname{arcsen}\frac{«vr»}{«vb»}", val, phi_grados, "°"),
+            LF.ec(r"v_{\perp}", r"\sqrt{«vb»^{2} - «vr»^{2}}", val, v_perp, "m/s"),
+            LF.ec("t_{2}", r"\frac{«d»}{«vp»}", val, t2, "s"),
+        ]
+    return LF.sistema(*lineas)
 
 
 def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -554,6 +658,7 @@ def cruce_rio_relativo(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         before=f"ancho={ancho} m, v_rio={v_rio:.4g} m/s, v_barca={v_barca:.4g} m/s",
         after=f"t_minimo={t1_min:.3g} min, t_enfrente={t2_min:.3g} min (phi={phi_rad:.3g} rad)",
         why="v_tierra = v_relativa + v_arrastre (Galileo) aplicado a los ejes longitudinal y transversal.",
+        latex=_latex_rio(ancho, v_rio, v_barca, t1_s, desviacion_aguas_abajo, phi_grados, v_perp, t2_s),
     )
 
     # Segundo camino: teorema de Pitágoras vs producto trigonométrico

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-18 (25) - Fase 2 (pasos LaTeX), tanda Física-A: mecánica de la partícula
+
+- Nuevo `physics/latex_fisica.py`: cada paso de Física se escribe como «símbolo = fórmula = fórmula con números ≈ resultado unidad», con la forma simbólica y la sustituida sacadas de una sola plantilla; 4 cifras significativas y `\approx` cuando hay redondeo.
+- `latex=` en 38 llamadas de mecánica (31 operaciones): `cinematica`, `dinamica`, `momento_cinetico`, `energia` (salvo el inductor), `oscilaciones`, `cinematica_elemental` y tres de `clasica_motor`.
+- `VisorTrazaFisica` muestra el paso con `LatexStepsView` (perezosa, casilla «Fórmulas»). Nueva opción `con_datos` de la vista: junto a la fórmula siguen los datos y resultados en texto. MathLab no cambia.
+- Tests: `tests/test_fisica_latex_pasos_mecanica.py` (inventario leído del código, KaTeX real, oráculo sympy con 239 líneas comprobadas y 0 falsas) y `tests/test_fisica_latex_visor.py` (4, uno con Chromium real). 23/23 mutaciones del LaTeX detectadas (manual).
+- Defectos previos del motor anotados en el catálogo, sin corregir: `cruce_rio_relativo` falla con `v_barca ≤ v_río`, dos `return error(...)` en lugar de `raise` y el pozo polinómico clasifica la estabilidad en un punto que puede no ser de equilibrio.
+- No es validación del motor contra soluciones oficiales (regla 11). Detalle en `docs/specs/PASOS-LATEX-COBERTURA.md` §7.
+
 ## 2026-11-18 (24) - Fase 2 (pasos LaTeX), tanda MathLab-B: integrales y límites
 
 - Exclusiones confirmadas por el usuario: `AnalysisStep` (son dos clases, en `electronics/procedures` y `circuits/structural/planning`, y ninguna vista de `ui/` las usa) y las trazas de simulación (`ExecutionTrace`, `DigitalTrace`, `SweepTrace`).

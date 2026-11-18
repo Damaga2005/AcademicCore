@@ -28,6 +28,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -43,6 +44,57 @@ R_GAS = 8.314462618   # J / (mol K)
 # ===========================================================================
 # MOTOR 1: CINEMÁTICA GENERAL 3D Y COMPONENTES INTRÍNSECAS
 # ===========================================================================
+
+def _latex_cinematica_3d(entrada, tipo, t, r0, v0, r, v, a, v_mod, a_t, a_n, rho) -> str:
+    val = (LF.componentes("r0", "r_{0}", r0) | LF.componentes("v0", "v_{0}", v0) | LF.componentes("a", "a", a)
+           | LF.componentes("v", "v", v) | {"t": ("t", t), "vm": (r"|\vec{v}|", v_mod), "an": ("a_{n}", a_n)})
+    if tipo in ("mrua_3d", "tiro_parabolico"):
+        lineas = [
+            LF.ec_vector(r"\vec{v}", r"\vec{v}_{0} + \vec{a}\,t", [f"«v0{c}» + «a{c}»·«t»" for c in "xyz"], val,
+                         v, "m/s"),
+            LF.ec_vector(r"\vec{r}", r"\vec{r}_{0} + \vec{v}_{0}\,t + \frac{1}{2}\,\vec{a}\,t^{2}",
+                         [rf"«r0{c}» + «v0{c}»·«t» + \frac{{1}}{{2}}·«a{c}»·«t»^{{2}}" for c in "xyz"], val, r, "m"),
+        ]
+    elif tipo == "aceleracion_potencial":
+        al = [float(x) for x in entrada.get("alpha", [1.0, 0.0, 0.0])] + [0.0, 0.0]
+        n = float(entrada.get("exponente_n", 1.0))
+        val |= LF.componentes("al", r"\alpha", al[:3]) | {"n": ("n", n)}
+        lineas = [
+            LF.ec_vector(r"\vec{v}", r"\vec{v}_{0} + \frac{\vec{\alpha}}{n + 1}\,t^{n + 1}",
+                         [rf"«v0{c}» + \frac{{«al{c}»}}{{«n» + 1}}·«t»^{{«n» + 1}}" for c in "xyz"], val, v, "m/s"),
+            LF.ec_vector(r"\vec{r}", r"\vec{r}_{0} + \vec{v}_{0}\,t + \frac{\vec{\alpha}}{(n + 1)(n + 2)}\,t^{n + 2}",
+                         [rf"«r0{c}» + «v0{c}»·«t» + \frac{{«al{c}»}}{{\left(«n» + 1\right)·\left(«n» + 2\right)}}"
+                          rf"·«t»^{{«n» + 2}}" for c in "xyz"], val, r, "m"),
+        ]
+    else:  # armonica
+        val |= {"A": ("A", float(entrada.get("amplitud_m", 5.0))), "w": (r"\omega", float(entrada.get("omega_rad_s", 2.0)))}
+        lineas = [
+            LF.ec_vector(r"\vec{r}", r"\left(A\cos\omega t,\ A\operatorname{sen}\omega t,\ v_{0z}\,t\right)",
+                         [r"«A»·\cos\left(«w»·«t»\right)", r"«A»·\operatorname{sen}\left(«w»·«t»\right)", "«v0z»·«t»"],
+                         val, r, "m"),
+            LF.ec_vector(r"\vec{v}", r"\left(-A\omega\operatorname{sen}\omega t,\ A\omega\cos\omega t,\ v_{0z}\right)",
+                         [r"-«A»·«w»·\operatorname{sen}\left(«w»·«t»\right)", r"«A»·«w»·\cos\left(«w»·«t»\right)",
+                          "«v0z»"], val, v, "m/s"),
+            LF.ec_vector(r"\vec{a}", r"\left(-A\omega^{2}\cos\omega t,\ -A\omega^{2}\operatorname{sen}\omega t,\ 0\right)",
+                         [r"-«A»·«w»^{2}·\cos\left(«w»·«t»\right)", r"-«A»·«w»^{2}·\operatorname{sen}\left(«w»·«t»\right)",
+                          "0"], val, a, "m/s^{2}"),
+        ]
+    if v_mod > 1e-9:
+        cruz = math.sqrt((v[1] * a[2] - v[2] * a[1]) ** 2 + (v[2] * a[0] - v[0] * a[2]) ** 2
+                         + (v[0] * a[1] - v[1] * a[0]) ** 2)
+        val["c"] = (r"|\vec{v}\times\vec{a}|", cruz)
+        lineas += [
+            LF.ec(r"|\vec{v}|", r"\sqrt{«vx»^{2} + «vy»^{2} + «vz»^{2}}", val, v_mod, "m/s"),
+            LF.ec(r"a_{t}\;=\;\frac{\vec{a}\cdot\vec{v}}{|\vec{v}|}", r"\frac{«ax»·«vx» + «ay»·«vy» + «az»·«vz»}{«vm»}",
+                  val, a_t, "m/s^{2}"),
+            LF.ec(r"a_{n}\;=\;\frac{|\vec{v}\times\vec{a}|}{|\vec{v}|}", r"\frac{«c»}{«vm»}", val, a_n, "m/s^{2}"),
+            LF.ec(r"\rho", r"\frac{«vm»^{2}}{«an»}", val, rho, "m") if math.isfinite(rho)
+            else r"a_{n} = 0 \;\Longrightarrow\; \rho = \infty",
+        ]
+    else:
+        lineas.append(r"\vec{v} = \vec{0} \;\Longrightarrow\; a_{t} = |\vec{a}|,\ a_{n} = 0")
+    return LF.sistema(*lineas)
+
 
 def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para cinemática 1D/2D/3D con aceleraciones funcionales y componentes intrínsecas."""
@@ -139,6 +191,7 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
         before=f"r0={r0}, v0={v0}",
         after=f"r={r}, v={v}, a_t={a_t:.3f} m/s2, a_n={a_n:.3f} m/s2, rho={radio_curvatura:.2f} m",
         why="Integración de ecuaciones diferenciales cinemáticas y descomposición intrínseca de Frenet-Serret.",
+        latex=_latex_cinematica_3d(entrada, tipo, t, r0, v0, r, v, a, v_mod, a_t, a_n, radio_curvatura),
     )
 
     return {
@@ -169,6 +222,26 @@ def calculadora_cinematica_general_3d(entrada: dict[str, Any], traza: Trace) -> 
 # ===========================================================================
 # MOTOR 2: DINÁMICA DE NEWTON, PLANOS INCLINADOS Y ROZAMIENTO
 # ===========================================================================
+
+def _latex_rampa(m, g, th, mu_s, mu_k, F_ext, P_par, N, Fs_max, sentido, f_roz, a) -> str:
+    val = {"m": ("m", m), "g": ("g", g), "th": (r"\theta", th, "°"), "ms": (r"\mu_{s}", mu_s),
+           "mk": (r"\mu_{k}", mu_k), "F": (r"F_{\mathrm{ext}}", F_ext), "P": (r"P_{\parallel}", P_par), "N": ("N", N)}
+    lineas = [
+        LF.ec(r"P_{\parallel}", r"«m»·«g»·\operatorname{sen} «th»", val, P_par, "N"),
+        LF.ec("N", r"«m»·«g»·\cos «th»", val, N, "N"),
+        LF.ec(r"F_{s,\max}", r"«ms»·«N»", val, Fs_max, "N"),
+    ]
+    if sentido == "estatico":
+        lineas += [r"\left|P_{\parallel} - F_{\mathrm{ext}}\right| \le F_{s,\max} \;\Longrightarrow\; \text{reposo},\ a = 0",
+                   LF.ec(r"f_{r}", r"«P» - «F»", val, f_roz, "N")]
+    elif sentido == "rampa_abajo":
+        lineas += [r"P_{\parallel} - F_{\mathrm{ext}} > F_{s,\max} \;\Longrightarrow\; \text{desliza hacia abajo}",
+                   LF.ec("a", r"\frac{«P» - «F» - «mk»·«N»}{«m»}", val, a, "m/s^{2}")]
+    else:
+        lineas += [r"F_{\mathrm{ext}} - P_{\parallel} > F_{s,\max} \;\Longrightarrow\; \text{desliza hacia arriba}",
+                   LF.ec("a", r"\frac{«P» - «F» + «mk»·«N»}{«m»}", val, a, "m/s^{2}")]
+    return LF.sistema(*lineas)
+
 
 def calculadora_dinamica_newton_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para dinámica de Newton con rozamiento estático/cinético y planos inclinados."""
@@ -235,6 +308,8 @@ def calculadora_dinamica_newton_general(entrada: dict[str, Any], traza: Trace) -
         before=f"P_par={P_par:.2f} N, N={N:.2f} N, Fs_max={Fs_max:.2f} N, F_ext={F_ext:.2f} N",
         after=f"Estado={sentido_movimiento}, f_roz={f_rozamiento:.2f} N, a={aceleracion:.3f} m/s2",
         why="Leyes de Newton con criterio de umbral estático de Coulomb Fs <= mu_s N.",
+        latex=_latex_rampa(m, g, theta_deg, mu_s, mu_k, F_ext, P_par, N, Fs_max, sentido_movimiento,
+                           f_rozamiento, aceleracion),
     )
 
     return {
@@ -262,6 +337,25 @@ def calculadora_dinamica_newton_general(entrada: dict[str, Any], traza: Trace) -
 # ===========================================================================
 # MOTOR 3: ENERGÍA, POZOS DE POTENCIAL Y ESTABILIDAD
 # ===========================================================================
+
+def _latex_pozo_polinomico(c4, c3, c2, c1, c0, m, x, E, U, Fx, d2U, estab, omega, permitida, v) -> str:
+    val = {"c4": ("c_{4}", c4), "c3": ("c_{3}", c3), "c2": ("c_{2}", c2), "c1": ("c_{1}", c1), "c0": ("c_{0}", c0),
+           "x": ("x", x), "m": ("m", m), "E": ("E", E), "U": ("U(x)", U), "d2": ("U''(x)", d2U)}
+    lineas = [
+        LF.ec("U(x)", r"«c4»·«x»^{4} + «c3»·«x»^{3} + «c2»·«x»^{2} + «c1»·«x» + «c0»", val, U, "J"),
+        LF.ec(r"F(x) = -U'(x)", r"-\left(4·«c4»·«x»^{3} + 3·«c3»·«x»^{2} + 2·«c2»·«x» + «c1»\right)", val, Fx, "N"),
+        LF.ec("U''(x)", r"12·«c4»·«x»^{2} + 6·«c3»·«x» + 2·«c2»", val, d2U, "J/m^{2}"),
+    ]
+    if estab == "estable":
+        lineas += [r"U''(x) > 0 \;\Longrightarrow\; \text{estable}",
+                   LF.ec(r"\omega", r"\sqrt{\frac{«d2»}{«m»}}", val, omega, "rad/s")]
+    else:
+        lineas.append(r"U''(x) < 0 \;\Longrightarrow\; \text{inestable}" if estab == "inestable"
+                      else r"U''(x) = 0 \;\Longrightarrow\; \text{indiferente}")
+    lineas.append(LF.ec("v(x)", r"\sqrt{\frac{2·\left(«E» - «U»\right)}{«m»}}", val, v, "m/s") if permitida
+                  else r"E < U(x) \;\Longrightarrow\; \text{región prohibida}")
+    return LF.sistema(*lineas)
+
 
 def calculadora_energia_pozo_potencial_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para curvas de energía potencial U(x), puntos de equilibrio y oscilaciones."""
@@ -336,6 +430,8 @@ def calculadora_energia_pozo_potencial_general(entrada: dict[str, Any], traza: T
         before=f"U(x)={U_val:.3f} J, F(x)={F_val:.3f} N, d2U/dx2={d2U:.3f}",
         after=f"Estabilidad={tipo_estabilidad}, omega={omega_pequenas_osc:.3f} rad/s, v(x)={v_test:.3f} m/s",
         why="Conservación de energía mecánica y desarrollo de Taylor en torno al mínimo de potencial.",
+        latex=_latex_pozo_polinomico(c4, c3, c2, c1, c0, masa, x_test, energia_total_E, U_val, F_val, d2U,
+                                     tipo_estabilidad, omega_pequenas_osc, region_permitida, v_test),
     )
 
     return {

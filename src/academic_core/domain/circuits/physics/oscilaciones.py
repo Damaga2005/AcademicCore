@@ -19,6 +19,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import error, unsupported
 
 
@@ -102,6 +103,12 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
         before=f"m={m} kg, k={k_val:.4g} N/m, A={A:.4g} m",
         after=f"omega0={omega0:.4g} rad/s, T0={T0:.4g} s, v_max={v_max:.4g} m/s, E={E_total:.4g} J",
         why="Ecuación del MAS d2x/dt2 + (k/m)x = 0 con leyes de conservación de energía mecánica (Ecs. 3.51 y 3.61).",
+        latex=LF.sistema(
+            LF.ec(r"\omega_{0}", r"\sqrt{\frac{«k»}{«m»}}", {"k": ("k", k_val), "m": ("m", m)}, omega0, "rad/s"),
+            LF.ec("T_{0}", r"\frac{2\pi}{«w»}", {"w": (r"\omega_{0}", omega0)}, T0, "s"),
+            LF.ec(r"v_{\max}", r"«w»·«A»", {"w": (r"\omega_{0}", omega0), "A": ("A", A)}, v_max, "m/s"),
+            LF.ec("E", r"\frac{1}{2}·«k»·«A»^{2}", {"k": ("k", k_val), "A": ("A", A)}, E_total, "J"),
+        ),
     )
 
     # Segundo camino: coherencia por velocidad máxima E = 0.5 * m * v_max^2
@@ -146,6 +153,26 @@ def oscilador_armonico_simple(entrada: dict[str, Any], traza: Trace) -> dict[str
             ("aproximacion_pequenas_oscilaciones", "cumplida"),
         ),
     }
+
+
+def _latex_amortiguado(m, k, b, omega0, tau, Q, b_crit, regimen, beta, omega_prime) -> str:
+    val = {"m": ("m", m), "k": ("k", k), "b": ("b", b), "w": (r"\omega_{0}", omega0), "tau": (r"\tau", tau),
+           "Q": ("Q", Q)}
+    lineas = [
+        LF.ec(r"\omega_{0}", r"\sqrt{\frac{«k»}{«m»}}", val, omega0, "rad/s"),
+        LF.ec(r"\tau", r"\frac{«m»}{«b»}", val, tau, "s"),
+        LF.ec("Q", r"«w»·«tau»", val, Q),
+        LF.ec(r"b_{c}", r"2·«m»·«w»", val, b_crit, "kg/s"),
+    ]
+    if regimen == "infraamortiguado":
+        lineas += [r"Q > \frac{1}{2} \;\Longrightarrow\; \text{infraamortiguado}",
+                   LF.ec(r"\omega'", r"«w»·\sqrt{1 - \frac{1}{4·«Q»^{2}}}", val, omega_prime, "rad/s")]
+    elif regimen == "sobreamortiguado":
+        lineas += [r"Q < \frac{1}{2} \;\Longrightarrow\; \text{sobreamortiguado}",
+                   LF.ec(r"\beta", r"\sqrt{\frac{1}{4·«tau»^{2}} - «w»^{2}}", val, beta, "s^{-1}")]
+    else:
+        lineas.append(r"Q = \frac{1}{2} \;\Longrightarrow\; \text{amortiguamiento crítico}")
+    return LF.sistema(*lineas)
 
 
 def oscilador_amortiguado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -214,6 +241,7 @@ def oscilador_amortiguado(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         before=f"m={m} kg, k={k} N/m, b={b} kg/s",
         after=f"omega0={omega0:.4g} rad/s, tau={tau:.4g} s, Q={Q:.4g}, b_crit={b_crit:.4g} kg/s, omega'={omega_prime:.4g} rad/s",
         why="Raíces de la ecuación característica alpha^2 + (1/tau)*alpha + omega0^2 = 0 clasificadas por el factor de calidad Q = omega0*tau (Ecs. 3.66 y 3.67).",
+        latex=_latex_amortiguado(m, k, b, omega0, tau, Q, b_crit, regimen, beta, omega_prime),
     )
 
     # Segundo camino independiente: comprobación de consistencia del decaimiento logarítmico
@@ -252,6 +280,19 @@ def oscilador_amortiguado(entrada: dict[str, Any], traza: Trace) -> dict[str, An
             ("aproximacion_alta_Q", "valida" if Q > 4.0 else "usar_formulas_exactas"),
         ),
     }
+
+
+def _latex_forzado(m, k, b, F0, omega, Z0, phi_Z, v0, A, P) -> str:
+    val = {"m": ("m", m), "k": ("k", k), "b": ("b", b), "F0": ("F_{0}", F0), "w": (r"\omega", omega),
+           "Z": ("|Z|", Z0), "v0": ("v_{0}", v0)}
+    return LF.sistema(
+        r"Z(\omega) = b + \mathrm{j}\left(m\omega - \frac{k}{\omega}\right)",
+        LF.ec("|Z|", r"\sqrt{«b»^{2} + \left(«m»·«w» - \frac{«k»}{«w»}\right)^{2}}", val, Z0, r"N\cdot s/m"),
+        LF.ec(r"\varphi_{Z}", r"\arctan\frac{«m»·«w» - \frac{«k»}{«w»}}{«b»}", val, phi_Z, "rad"),
+        LF.ec("v_{0}", r"\frac{«F0»}{«Z»}", val, v0, "m/s"),
+        LF.ec("A", r"\frac{«v0»}{«w»}", val, A, "m"),
+        LF.ec(r"\langle P\rangle", r"\frac{1}{2}·\frac{«F0»^{2}}{«Z»^{2}}·«b»", val, P, "W"),
+    )
 
 
 def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -324,6 +365,7 @@ def oscilador_forzado_estacionario(entrada: dict[str, Any], traza: Trace) -> dic
         before=f"m={m} kg, k={k} N/m, b={b} kg/s, F0={F0} N, omega={omega} rad/s",
         after=f"Z0={Z0:.4g} Ns/m, phi_Z={phi_Z:.4g} rad, v0={v0:.4g} m/s, A={A:.4g} m, <P>={P_media:.4g} W",
         why="En régimen permanente sinusoidal, la fuerza compleja F0*e^(jwt) y la velocidad v0*e^(jwt) se relacionan mediante Z = b + j(m*omega - k/omega) (Ecs. 3.98 y 3.100).",
+        latex=_latex_forzado(m, k, b, F0, omega, Z0, phi_Z, v0, A, P_media),
     )
 
     # Segundo camino independiente: comprobar que en las frecuencias de corte <P> == 0.5 * P_max_res

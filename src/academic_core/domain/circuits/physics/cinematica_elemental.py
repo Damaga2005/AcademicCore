@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -29,6 +30,39 @@ from academic_core.domain.circuits.physics.contrato import (
 )
 
 G_STANDARD = 9.80665  # m/s^2
+
+
+def _latex_vertical(y0, v0, g, t, y_t, v_t, t_subida, y_max) -> str:
+    val = {"y0": ("y_{0}", y0), "v0": ("v_{0}", v0), "g": ("g", g), "t": ("t", t)}
+    lineas = [
+        LF.ec("y(t)", r"«y0» + «v0»·«t» - \frac{1}{2}·«g»·«t»^{2}", val, y_t, "m"),
+        LF.ec("v(t)", "«v0» - «g»·«t»", val, v_t, "m/s"),
+    ]
+    if v0 > 0:
+        lineas += [LF.ec(r"t_{\mathrm{sub}}", r"\frac{«v0»}{«g»}", val, t_subida, "s"),
+                   LF.ec(r"y_{\max}", r"«y0» + \frac{«v0»^{2}}{2·«g»}", val, y_max, "m")]
+    else:
+        lineas.append(r"v_{0} \le 0 \;\Longrightarrow\; y_{\max} = y_{0},\ t_{\mathrm{sub}} = 0")
+    return LF.sistema(*lineas)
+
+
+def _latex_parabolico(x0, y0, v0, ang, g, v0x, v0y, y_max, t_vuelo, alcance) -> str:
+    val = {"x0": ("x_{0}", x0), "y0": ("y_{0}", y0), "v0": ("v_{0}", v0), "th": (r"\theta", ang, "°"),
+           "g": ("g", g), "vx": ("v_{0x}", v0x), "vy": ("v_{0y}", v0y), "tv": (r"t_{v}", t_vuelo)}
+    lineas = [
+        LF.ec("v_{0x}", r"«v0»·\cos «th»", val, v0x, "m/s"),
+        LF.ec("v_{0y}", r"«v0»·\operatorname{sen} «th»", val, v0y, "m/s"),
+        LF.ec(r"y_{\max}", r"«y0» + \frac{«vy»^{2}}{2·«g»}", val, y_max, "m") if v0y > 0
+        else r"v_{0y} \le 0 \;\Longrightarrow\; y_{\max} = y_{0}",
+    ]
+    if math.isfinite(t_vuelo):
+        lineas += [
+            LF.ec(r"t_{v}", r"\frac{«vy» + \sqrt{«vy»^{2} + 2·«g»·«y0»}}{«g»}", val, t_vuelo, "s"),
+            LF.ec(r"x_{\max}", r"«x0» + «vx»·«tv»", val, alcance, "m"),
+        ]
+    else:
+        lineas.append(r"v_{0y}^{2} + 2 g y_{0} < 0 \;\Longrightarrow\; \text{no llega al suelo}")
+    return LF.sistema(*lineas)
 
 
 def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -71,6 +105,7 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
             before=f"x0={x0} m, v={v} m/s, t={t} s",
             after=f"x={x_final:.3f} m, Delta_x={x_final - x0:.3f} m",
             why="Velocidad vectorial constante con aceleración nula.",
+            latex=LF.ec("x(t)", "«x0» + «v»·«t»", {"x0": ("x_{0}", x0), "v": ("v", v), "t": ("t", t)}, x_final, "m"),
         )
 
         valores: dict[str, Any] = {
@@ -147,6 +182,7 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
             before=f"y0={y0} m, v0={v0} m/s, g={g} m/s^2, t={t} s",
             after=f"y={y_t:.3f} m, v={v_t:.3f} m/s, y_max={y_max:.3f} m, t_subida={t_subida:.3f} s",
             why="Conservación de energía mecánica y aceleración de la gravedad constante.",
+            latex=_latex_vertical(y0, v0, g, t, y_t, v_t, t_subida, y_max),
         )
 
         return {
@@ -238,6 +274,7 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
             before=f"v0={v0} m/s, angulo={angulo_deg}°, y0={y0} m, g={g} m/s^2",
             after=f"X_max={alcance_max:.2f} m, Y_max={y_max:.2f} m, t_vuelo={t_vuelo:.2f} s",
             why="Composición de MRU horizontal y MRUA vertical bajo campo gravitatorio constante.",
+            latex=_latex_parabolico(x0, y0, v0, angulo_deg, g, v0x, v0y, y_max, t_vuelo, alcance_max),
         )
 
         return {
@@ -310,6 +347,13 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
         before=f"x0={x0} m, v0={v0} m/s, a={a} m/s^2, t={t} s",
         after=f"x={x_final:.3f} m, v={v_final:.3f} m/s, Torricelli={torricelli_lhs:.3f}==(2*a*dx)={torricelli_rhs:.3f}",
         why="Integración de aceleración constante e identidad de Torricelli.",
+        latex=LF.sistema(
+            LF.ec("v(t)", "«v0» + «a»·«t»", {"v0": ("v_{0}", v0), "a": ("a", a), "t": ("t", t)}, v_final, "m/s"),
+            LF.ec("x(t)", r"«x0» + «v0»·«t» + \frac{1}{2}·«a»·«t»^{2}",
+                  {"x0": ("x_{0}", x0), "v0": ("v_{0}", v0), "a": ("a", a), "t": ("t", t)}, x_final, "m"),
+            LF.ec(r"v^{2} - v_{0}^{2}", r"2\,a\,\Delta x\;=\;2·«a»·«dx»", {"a": ("a", a), "dx": (r"\Delta x", delta_x)},
+                  torricelli_rhs, "m^{2}/s^{2}"),
+        ),
     )
 
     return {
@@ -336,6 +380,34 @@ def calculadora_cinematica_mru_mrua_parabolico(entrada: dict[str, Any], traza: T
         "sello": sello,
         "hipotesis": (("aceleracion_constante", "cumplida"), ("trayectoria_rectilinea", "cumplida")),
     }
+
+
+def _val_mcua(w0, al, t, R, w):
+    return {"w0": (r"\omega_{0}", w0), "al": (r"\alpha", al), "t": ("t", t), "R": ("R", R), "w": (r"\omega", w)}
+
+
+def _latex_mcu(entrada, R, t, omega, v, a_c, T, vueltas) -> str:
+    val = {"R": ("R", R), "t": ("t", t), "w": (r"\omega", omega)}
+    if "omega_rad_s" in entrada:
+        lw = LF.dato(r"\omega", omega, "rad/s")
+    elif "rpm" in entrada:
+        lw = LF.ec(r"\omega", r"\frac{2\pi·«n»}{60}", {"n": ("n", float(entrada["rpm"]))}, omega, "rad/s")
+    elif "frecuencia_hz" in entrada:
+        lw = LF.ec(r"\omega", r"2\pi·«f»", {"f": ("f", float(entrada["frecuencia_hz"]))}, omega, "rad/s")
+    elif "periodo_s" in entrada:
+        lw = LF.ec(r"\omega", r"\frac{2\pi}{«T»}", {"T": ("T", float(entrada["periodo_s"]))}, omega, "rad/s")
+    elif "v_lineal_m_s" in entrada:
+        lw = LF.ec(r"\omega", r"\frac{«v»}{«R»}", {"v": ("v", float(entrada["v_lineal_m_s"])), "R": ("R", R)},
+                   omega, "rad/s")
+    else:
+        lw = LF.dato(r"\omega", omega, "rad/s")
+    return LF.sistema(
+        lw,
+        LF.ec("v", "«w»·«R»", val, v, "m/s"),
+        LF.ec(r"a_{c}", "«w»^{2}·«R»", val, a_c, "m/s^{2}"),
+        LF.ec("T", r"\frac{2\pi}{«w»}", val, T, "s") if omega else "",
+        LF.ec("N", r"\frac{«w»·«t»}{2\pi}", val, vueltas),
+    )
 
 
 def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -395,6 +467,7 @@ def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace
             before=f"R={r} m, omega={omega:.3f} rad/s, t={t} s",
             after=f"v={v_lineal:.3f} m/s, ac={a_centripeta:.3f} m/s^2, vueltas={vueltas:.2f}, T={periodo:.3f} s",
             why="Velocidad angular constante con aceleración normal exclusivamente centrípeta.",
+            latex=_latex_mcu(entrada, r, t, omega, v_lineal, a_centripeta, periodo, vueltas),
         )
 
         valores: dict[str, Any] = {
@@ -462,6 +535,13 @@ def calculadora_moviment_circular_mcu_mcua(entrada: dict[str, Any], traza: Trace
         before=f"omega0={omega0} rad/s, alpha={alpha} rad/s^2, R={r} m, t={t} s",
         after=f"omega={omega_t:.3f} rad/s, a_t={a_tangencial:.3f} m/s^2, a_n={a_normal:.3f} m/s^2, a_tot={a_total:.3f} m/s^2",
         why="Integración angular de aceleración constante y descomposición intrínseca tangencial-normal.",
+        latex=LF.sistema(
+            LF.ec(r"\omega(t)", "«w0» + «al»·«t»", _val_mcua(omega0, alpha, t, r, omega_t), omega_t, "rad/s"),
+            LF.ec(r"a_{t}", "«al»·«R»", _val_mcua(omega0, alpha, t, r, omega_t), a_tangencial, "m/s^{2}"),
+            LF.ec(r"a_{n}", "«w»^{2}·«R»", _val_mcua(omega0, alpha, t, r, omega_t), a_normal, "m/s^{2}"),
+            LF.ec("|a|", r"\sqrt{a_{t}^{2} + a_{n}^{2}}\;=\;\sqrt{«at»^{2} + «an»^{2}}",
+                  {"at": ("a_{t}", a_tangencial), "an": ("a_{n}", a_normal)}, a_total, "m/s^{2}"),
+        ),
     )
 
     return {
