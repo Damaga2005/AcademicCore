@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-18 (23) - Fase 2 (pasos LaTeX), tanda MathLab-A: generador LaTeX, derivadas y panel de pasos
+
+- `mathlab/latex_expr.py`: generador de LaTeX para KaTeX con la notación castellana de la app (sen, cotg, arcsen…), `\frac` y paréntesis solo donde hacen falta. `mvexpr.latex` delega en él. El estilo antiguo no tenía llamadores y generaba LaTeX inválido para KaTeX (`\arcsen`, `\lfloor(x)` sin cerrar).
+- `mathlab/latex_e01.py`: LaTeX de los pasos de E0.1 a partir de su texto (no se puede editar `symbolic/`). Convierte nodo a nodo **sin plegar**, así que `2 x^{2 - 1}` se ve como lo escribió la regla. Las plantillas de regla van en una tabla escrita a mano y lo que no reconoce queda sin LaTeX. `pasos_comunes.desde_symbolic` lo usa también.
+- Productores con `latex=` explícito: `derive_mv` (`_translate`, `derivada.constante`, `derivada.reglas_propias`, `derivada.producto_cadena`, `gradiente.por_variable`) y `calculators._presentable`. Son las operaciones `derivar` y `gradiente`. El resto de MathLab sigue en texto.
+- `PasosPanel` muestra el paso con `LatexStepsView` en modo perezoso: la vista web se crea con el primer paso, no al abrir MathLab. La casilla «Fórmulas» pasa a texto, y en texto se mantiene el trozo resaltado (`<mark>`), ahora también en la vista común.
+- Tests: `test_mathlab_latex_expr.py` (45: casos fijos, oráculo `sympy.parsing.latex` con equivalencia numérica en 396 de 400 árboles aleatorios, KaTeX real en node), `test_mathlab_latex_pasos_derivada.py` (5: 380 pasos de 38 derivadas y 3 gradientes; los 263 de fórmula con LaTeX y las 210 igualdades comprobables, ciertas al derivar con sympy) y `test_mathlab_latex_panel.py` (4, uno con Chromium real). Mutaciones: 7/7 en el generador y 5/5 en los pasos.
+- Defecto encontrado en el propio test: los oráculos convertían en «sin puntos» los errores de sympy. Como `parse_latex` lee `\pi` como un símbolo, 37 árboles se saltaban en silencio. Ahora fallan (regla 6).
+- `requirements-test-oracles.txt` añade `antlr4-python3-runtime==4.11.1`, que necesita el parser de LaTeX de sympy. `tests/conftest.py` desactiva el sandbox de Chromium solo cuando los tests corren como root.
+- **No hecho o no verificado:** validación contra soluciones oficiales (regla 11): no hay ejercicios de derivadas con fuente trazable en el repositorio. ≈ 89 de 95 puntos de MathLab sin LaTeX, Física y el resto de labs, la exportación y el `.exe` en Windows. CI remoto no ejecutado.
+
 ## 2026-11-18 (22) - Fase 2 (pasos LaTeX), tanda 1: modelo común, traza 1.2 y vista KaTeX offline
 
 - `mathlab.trace.Step` gana `latex` (`""` = no migrado) y `Trace.add(latex=)` con chequeo de tipo y el mismo techo `MAX_FIELD`. `TRACE_VERSION` 1.1 → **1.2**: la clave `latex` solo se escribe si no está vacía, así que un paso sin LaTeX se serializa igual que en 1.1. La compatibilidad en los dos sentidos se comprueba con una copia congelada del lector 1.1 (`tests/fixtures/pasos_latex/`).

@@ -33,6 +33,13 @@ try:
 except ImportError:  # sin PySide6 instalado: los tests de UI ya fallan por su cuenta
     pass
 
+# Chromium (QtWebEngine) no arranca como root sin desactivar su sandbox. Solo en
+# tests y solo como root (el contenedor de CI o de desarrollo); la app no lo hace.
+# Desde la tanda MathLab-A los tests de la interfaz de MathLab también abren la
+# vista de pasos con KaTeX.
+if hasattr(os, "geteuid") and os.geteuid() == 0:
+    os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+
 CP1252_NODE = "tests/test_f3_golden.py::TestGolden::test_html_corpus"
 SYMLINK_NODE = "tests/test_f4_security.py::test_document_symlink_escape_refused"
 

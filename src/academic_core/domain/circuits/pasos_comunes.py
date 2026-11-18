@@ -54,7 +54,13 @@ def desde_symbolic(paso, index: int | None = None) -> Step:
     ``regla(f"e01.{rule}", explanation or rule, before, after, piece=substitution,
     uses)``. Aquí se hace lo mismo para que ambos caminos den el mismo paso, y la
     ``operation`` se guarda en ``conditions`` para no perderla.
+
+    Desde la tanda MathLab-A, el LaTeX sale de ``mathlab.latex_e01.paso``, el mismo
+    que usa ``derive_mv._translate``. Traduce las formas de texto conocidas de E0.1
+    y deja ``""`` en las demás: no inventa fórmulas.
     """
+    from academic_core.domain.circuits.mathlab import latex_e01
+
     return Step(
         index=paso.index if index is None else index,
         kind=REGLA,
@@ -65,6 +71,7 @@ def desde_symbolic(paso, index: int | None = None) -> Step:
         piece=paso.substitution,
         conditions=(f"operación: {paso.operation}",) if paso.operation else (),
         uses=tuple(paso.uses),
+        latex=latex_e01.paso(paso),
     )
 
 

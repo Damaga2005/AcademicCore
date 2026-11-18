@@ -35,6 +35,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.mathlab import continuidad as K
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import (
@@ -402,7 +403,8 @@ def _presentable(e: mx.Expr, trace: Trace, profunda: bool = False) -> mx.Expr:
     trace.cambio("presentacion.simplificada", "se presenta la forma simplificada",
                  before=mx.text(e), after=mx.text(plegada),
                  why=("los pasos conservan la forma en que la regla la escribe; el "
-                      "resultado se da plegado, comprobado igual en puntos sembrados"))
+                      "resultado se da plegado, comprobado igual en puntos sembrados"),
+                 latex=LX.paso(e, plegada, relacion=LX.IGUAL))
     return plegada
 
 

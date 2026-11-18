@@ -28,6 +28,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import latex_e01 as E01
+from academic_core.domain.circuits.mathlab import latex_expr as L
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -93,6 +95,7 @@ def _translate(e01_steps: list, trace: Trace) -> None:
             after=step.after,
             piece=step.substitution,
             uses=step.uses,
+            latex=E01.paso(step),
         )
 
 
@@ -112,6 +115,7 @@ def differentiate(expr: mx.Expr, var: str, trace: Trace | None = None) -> mx.Exp
             before=mx.text(expr), after="0",
             why=f"«{var}» no aparece en la expresión, y la tasa de cambio respecto a "
                 f"una variable ausente es cero",
+            latex=L.paso(mx.Derivative(expr, var), mx.ZERO, relacion=L.IGUAL),
         )
         return mx.ZERO
     if not _expressible(expr):
@@ -129,9 +133,11 @@ def differentiate(expr: mx.Expr, var: str, trace: Trace | None = None) -> mx.Exp
         d = derivada_directa(expr, var)
         trace.regla("derivada.reglas_propias", f"d/d{var}[{mx.text(expr)}] = {mx.text(d)}",
                     why="regla de la cadena con la tabla ampliada (W, erf, Si, Ci, Ei, "
-                        "Fresnel) y f^g = e^(g·ln f) para base y exponente variables")
+                        "Fresnel) y f^g = e^(g·ln f) para base y exponente variables",
+                    latex=L.paso(mx.Derivative(expr, var), d, relacion=L.IGUAL))
         return d
     _translate(log.steps, trace)
+    derivada = mx.from_symbolic(result)
     # The method step goes *after* the rules it chose: it explains the sequence
     # the student is looking at, and a step whose "after" is empty teaches
     # nothing.
@@ -149,10 +155,11 @@ def differentiate(expr: mx.Expr, var: str, trace: Trace | None = None) -> mx.Exp
              "perdería la forma exacta y los pasos"),
         ),
         before=mx.text(expr),
-        after=mx.text(mx.from_symbolic(result)),
+        after=mx.text(derivada),
         uses=tuple(range(len(log.steps))),
+        latex=L.paso(mx.Derivative(expr, var), derivada, relacion=L.IGUAL),
     )
-    return mx.from_symbolic(result)
+    return derivada
 
 
 def derivada_directa(e: mx.Expr, v: str) -> mx.Expr:
@@ -299,8 +306,18 @@ def gradient(expr: mx.Expr, trace: Trace | None = None) -> dict[str, mx.Expr]:
         why=(f"«{mx.pretty(expr)}» depende de {', '.join(names)}, y el gradiente se "
              "define como el vector de derivadas parciales, una por cada variable"),
         before=mx.text(expr),
+        latex=_latex_gradiente(expr, names, out),
     )
     return out
+
+
+def _latex_gradiente(expr: mx.Expr, names: list[str], out: dict[str, mx.Expr]) -> str:
+    """∇f = (∂f/∂x, …) con los valores calculados, o "" si algo no se puede escribir."""
+    f = L.latex_o_vacio(expr)
+    comps = [L.latex_o_vacio(out[n]) for n in names]
+    if not f or not all(comps) or not names:
+        return ""
+    return rf"\nabla\left({f}\right) = \left({', '.join(comps)}\right)"
 
 
 # ---------------------------------------------------------------------------

@@ -171,8 +171,13 @@ def _textos_del_comun(s: TR.Step) -> str:
     return "\n".join(partes)
 
 
-def _sin_perdida(origen, comun: TR.Step, ignorar=()):
-    """Cada campo de texto con contenido del origen aparece en el paso común."""
+def _sin_perdida(origen, comun: TR.Step, ignorar=(), latex=""):
+    """Cada campo de texto con contenido del origen aparece en el paso común.
+
+    ``latex``: el único LaTeX admitido. Es ``""`` para todos los adaptadores salvo el
+    de E0.1, que desde la tanda MathLab-A traduce el texto del propio paso con
+    ``latex_e01.paso`` (una tabla fija, no una invención).
+    """
     todo = _textos_del_comun(comun)
     for f in dataclasses.fields(origen):
         if f.name in ignorar:
@@ -180,7 +185,7 @@ def _sin_perdida(origen, comun: TR.Step, ignorar=()):
         v = getattr(origen, f.name)
         if isinstance(v, str) and v:
             assert v in todo, f"se pierde {f.name}={v!r}"
-    assert comun.latex == "", "un adaptador no inventa LaTeX"
+    assert comun.latex == latex, "un adaptador no inventa LaTeX"
 
 
 def test_desde_symbolic_con_una_derivada_real():
@@ -192,8 +197,10 @@ def test_desde_symbolic_con_una_derivada_real():
     SD.differentiate(SP.parse("x^2*sin(x)"), "x", log)
     assert log.steps, "la derivada tiene que dejar pasos"
     comunes = [PC.desde_symbolic(s) for s in log.steps]
+    from academic_core.domain.circuits.mathlab import latex_e01
+
     for s, c in zip(log.steps, comunes):
-        _sin_perdida(s, c)
+        _sin_perdida(s, c, latex=latex_e01.paso(s))
         assert c.index == s.index and c.uses == s.uses
         assert c.rule == f"e01.{s.rule}"
 

@@ -82,11 +82,22 @@ def _esc(texto: str) -> str:
     return html.escape(texto, quote=True)
 
 
+def _marca(texto: str, pieza: str) -> str:
+    """El texto escapado con la primera aparición del trozo afectado en <mark>."""
+    t = _esc(texto)
+    if pieza and pieza in texto:
+        p = _esc(pieza)
+        t = t.replace(p, f"<mark>{p}</mark>", 1)
+    return t
+
+
 def _paso_html(paso, con_tex: bool) -> str:
     filas = [f"<div class='paso' data-index='{paso.index}'>",
              f"<p class='label'><b>{_esc(paso.label)}</b></p>"]
     if paso.latex and con_tex:
         filas.append(f"<div class='tex' data-tex=\"{_esc(paso.latex)}\"></div>")
+        if paso.piece:
+            filas.append(f"<p class='pieza'>trozo: {_esc(paso.piece)}</p>")
     else:
         if paso.latex:  # modo texto: se enseña la fuente, no se interpreta
             filas.append(f"<p class='tex-fuente'><code>{_esc(paso.latex)}</code></p>")
@@ -94,7 +105,7 @@ def _paso_html(paso, con_tex: bool) -> str:
             filas.append(f"<p>trozo: {_esc(paso.piece)}</p>")
         if not paso.latex or not con_tex:
             if paso.before:
-                filas.append(f"<p>antes: {_esc(paso.before)}</p>")
+                filas.append(f"<p>antes: {_marca(paso.before, paso.piece)}</p>")
             if paso.after:
                 filas.append(f"<p>después: {_esc(paso.after)}</p>")
     for c in paso.conditions:
@@ -205,8 +216,15 @@ class LatexStepsView(QWidget):
 
     renderizado = Signal(int, int)
 
-    def __init__(self, parent=None, *, modo: str = MODO_LATEX):
+    def __init__(self, parent=None, *, modo: str = MODO_LATEX, perezosa: bool = False):
+        """``perezosa=True``: la vista web no se crea hasta el primer ``set_pasos``.
+
+        Para paneles que existen aunque nadie pida pasos (MathLab tiene una vista por
+        calculadora): así QtWebEngine y Chromium no se cargan al abrir el panel.
+        """
         super().__init__(parent)
+        self._perezosa = perezosa
+        self.modo_pedido = modo
         self.setAccessibleName("Pasos")
         self._pasos: list = []
         self.motivo_texto = ""      # por qué no hay LaTeX, si no lo hay
@@ -241,7 +259,9 @@ class LatexStepsView(QWidget):
     def set_modo(self, modo: str) -> None:
         if modo not in (MODO_LATEX, MODO_TEXTO):
             raise ValueError(f"modo de vista desconocido: {modo!r}")
-        if modo == MODO_LATEX and self._web is None and not self.motivo_texto:
+        self.modo_pedido = modo
+        if modo == MODO_LATEX and self._web is None and not self.motivo_texto \
+                and (not self._perezosa or self._pasos):
             self._crea_web()
         if modo == MODO_LATEX and self._web is None:
             modo = MODO_TEXTO  # respaldo: el motivo queda en motivo_texto y en el aviso
@@ -303,6 +323,13 @@ class LatexStepsView(QWidget):
     # -- contenido -------------------------------------------------------------
 
     def set_pasos(self, pasos) -> None:
+        pasos = list(pasos)
+        if self._perezosa and pasos and self.modo_pedido == MODO_LATEX and self._web is None \
+                and not self.motivo_texto:
+            self._crea_web()
+            self.modo = MODO_LATEX if self._web is not None else MODO_TEXTO
+            self._pila.setCurrentWidget(self._web if self._web is not None else self.texto)
+            self._actualiza_aviso()
         comunes = a_comunes(pasos)
         self._pasos = comunes
         self.sin_latex = sum(1 for p in comunes if not p.latex)

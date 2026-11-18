@@ -1887,10 +1887,14 @@ def pretty(e: Expr) -> str:
 
 
 def latex(e: Expr) -> str:
-    out = _print(e, "^", "latex")
-    if len(out) > MAX_TEXT:
-        raise invalid("EXPRESSION_LIMIT", f"la expresión crece a más de {MAX_TEXT} caracteres")
-    return out
+    """LaTeX para KaTeX: delega en ``latex_expr`` (Fase 2, tanda MathLab-A).
+
+    El estilo ``"latex"`` de ``_print`` se conserva solo por compatibilidad interna;
+    producía LaTeX que KaTeX rechaza (``\\arcsen``) y no tenía llamadores.
+    """
+    from academic_core.domain.circuits.mathlab import latex_expr
+
+    return latex_expr.latex(e)
 
 
 def preview(source: str) -> str:
