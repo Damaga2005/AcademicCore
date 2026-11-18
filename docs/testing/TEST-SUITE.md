@@ -69,6 +69,27 @@ LaTeX (`tools/medir_vista_latex.py`, 3 ejecuciones, 50 fórmulas): crear la vist
 proceso de 70 a 257 MB, más 3 procesos de Chromium con ~240 MB de RSS sumado
 (la suma cuenta doble las páginas compartidas).
 
+Suite amplia del 2026-11-18 tras la tanda 1, en el mismo contenedor y en local
+(no es CI). Comando: `pytest -n 8 -m "not slow and not external" --timeout=900`.
+La ejecución completa se cortó al 97 % por el límite total de 7100 s. Los 17
+ficheros sin ejecutar se completaron en otra ejecución con el mismo comando.
+Además se excluyó `test_circuits_ci_an36_ciclo_limite_real.py`, que ya había
+tenido timeouts, y **3 de sus tests quedaron sin resultado**: 2 no empezaron y
+1 se cortó a medias. Resultado sumado por test, sin contar dos veces y con el
+último resultado: de 23 671 recogidos, 23 298 pasados, 352 omitidos o xfail,
+18 fallos y 3 sin resultado:
+
+- 12 timeouts del `--timeout=900` impuesto, en `ci2_diodos_sin_limites`,
+  `ci_an36_*` y `laplace_tramos_ondas`. No se han atribuido. Esos ficheros no
+  importan `mathlab.trace`, `pasos_comunes` ni `latex_view` al cargarse.
+- 4 de rendimiento bajo carga con 8 workers (`ci6_perf` ×3, `ci7_ola31` ×1).
+  Pasan en serie tanto en la rama como en la base `70cc56f`.
+- `test_math_trig_family::test_ningun_modulo_define_el_mismo_nombre_dos_veces`
+  ya fallaba en la base `70cc56f`.
+- `test_circuits_matriz_trazable::test_el_documento_generado_esta_al_dia`
+  falló por la tanda 1, porque `docs/labs/CIRCUITS_MATRIX.md` no estaba
+  regenerado. Se arregló regenerándolo y sus 10 tests pasan.
+
 `pytest` a secas ejecuta también `external` (falla/skip sin runtimes);
 por eso la forma canónica siempre lleva `-m "not external"`.
 
