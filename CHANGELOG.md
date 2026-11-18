@@ -1,9 +1,17 @@
 # Changelog
 
+## 2026-11-18 (26) - Fase 2 (pasos LaTeX), tanda Física-B1: electrostática, capacidad y corriente continua
+
+- `latex=` en 29 llamadas más de Física: `electrostatica` (7), `capacitat` (6) y `corrent_continu` (16). Total de Física: 67 de 266.
+- `latex_fisica`: el argumento numérico de una función va entre paréntesis (`\cos\left(0.4\right)`); sin ellos la fórmula era ambigua (lo detectó el oráculo). Afecta también a Física-A.
+- Oráculo común en `tests/fisica_latex_comun.py` con tolerancia por cota de error de redondeo; la de Física-A no comprobaba casi nada en líneas con constantes grandes (k ≈ 9·10⁹). Física-A: 244 líneas comprobadas y 23/23 mutaciones con el oráculo nuevo.
+- Nuevo `tests/test_fisica_latex_pasos_electricidad.py`: 195 líneas comprobadas, 0 falsas; 18/18 mutaciones (tras añadir un caso).
+- Corrección de la entrada (25): `energia.py` quedó migrado entero (9); la energía del inductor está en `induccio_magnetica.py` (va con Física-B2).
+
 ## 2026-11-18 (25) - Fase 2 (pasos LaTeX), tanda Física-A: mecánica de la partícula
 
 - Nuevo `physics/latex_fisica.py`: cada paso de Física se escribe como «símbolo = fórmula = fórmula con números ≈ resultado unidad», con la forma simbólica y la sustituida sacadas de una sola plantilla; 4 cifras significativas y `\approx` cuando hay redondeo.
-- `latex=` en 38 llamadas de mecánica (31 operaciones): `cinematica`, `dinamica`, `momento_cinetico`, `energia` (salvo el inductor), `oscilaciones`, `cinematica_elemental` y tres de `clasica_motor`.
+- `latex=` en 38 llamadas de mecánica (31 operaciones): `cinematica`, `dinamica`, `momento_cinetico`, `energia`, `oscilaciones`, `cinematica_elemental` y tres de `clasica_motor`.
 - `VisorTrazaFisica` muestra el paso con `LatexStepsView` (perezosa, casilla «Fórmulas»). Nueva opción `con_datos` de la vista: junto a la fórmula siguen los datos y resultados en texto. MathLab no cambia.
 - Tests: `tests/test_fisica_latex_pasos_mecanica.py` (inventario leído del código, KaTeX real, oráculo sympy con 239 líneas comprobadas y 0 falsas) y `tests/test_fisica_latex_visor.py` (4, uno con Chromium real). 23/23 mutaciones del LaTeX detectadas (manual).
 - Defectos previos del motor anotados en el catálogo, sin corregir: `cruce_rio_relativo` falla con `v_barca ≤ v_río`, dos `return error(...)` en lugar de `raise` y el pozo polinómico clasifica la estabilidad en un punto que puede no ser de equilibrio.

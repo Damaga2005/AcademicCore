@@ -11,7 +11,8 @@ Plantilla: LaTeX con marcadores ``«nombre»`` y el producto ``·``:
 
 - ``«m»`` se escribe como el símbolo (``valores["m"][0]``) en la forma simbólica y
   como el número (``valores["m"][1]``) en la sustituida (entre paréntesis si es
-  negativo o va en notación científica);
+  negativo, va en notación científica o es el argumento de una función:
+  ``\\cos «t»`` → ``\\cos\\left(1.1\\right)``);
 - un valor ``(símbolo, número, "°")`` es un ángulo en grados: se sustituye
   con ``^{\\circ}``;
 - ``·`` es un producto: yuxtaposición (``\\,``) en la simbólica y ``\\cdot`` en
@@ -35,6 +36,9 @@ APROX = r"\;\approx\;"
 CIFRAS = 4
 
 _MARCA = re.compile(r"«([A-Za-z_][A-Za-z0-9_]*)»")
+#: una función aplicada sin paréntesis justo antes de un marcador
+_ANTES_DE_ARGUMENTO = re.compile(r"(\\(?:sin|cos|tan|ln|log|exp|arcsin|arccos|arctan)|\\operatorname\{[A-Za-z]+\})\s+(?=«)")
+_FUNCION = re.compile(r"(\\(?:sin|cos|tan|ln|log|exp|arcsin|arccos|arctan)|\\operatorname\{[A-Za-z]+\})\s*$")
 
 
 def num(x: float, cifras: int = CIFRAS) -> str:
@@ -86,10 +90,14 @@ def _sustituye(plantilla: str, valores: Mapping[str, tuple[str, float]], numeric
         t = num(valor)
         if resto and resto[0] == "°":
             t += r"^{\circ}"
-        if float(valor) < 0 or r"\times" in t:
+        # argumento de una función («\cos «t»»): entre paréntesis, para que
+        # «\cos 1.1 \cdot 2» no se lea como cos(1.1·2)
+        if float(valor) < 0 or r"\times" in t or _FUNCION.search(plantilla[:m.start()]):
             return rf"\left({t}\right)"
         return t
 
+    if numerica:  # «\cos «t»» → «\cos«t»»: el número irá como «\cos\left(1.1\right)»
+        plantilla = _ANTES_DE_ARGUMENTO.sub(r"\1", plantilla)
     texto = _MARCA.sub(cambia, plantilla)
     return texto.replace("·", r" \cdot " if numerica else r"\,")
 

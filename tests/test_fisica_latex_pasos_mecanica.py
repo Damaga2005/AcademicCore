@@ -9,15 +9,10 @@ mecánica más entradas que recorren las demás ramas (``EXTRA``).
    regla en ``REGLAS``, y el corpus emite **todas** (si una rama no se recorre,
    falla). Todo paso con esas reglas lleva ``latex``.
 2. **KaTeX real** (node) acepta todos los LaTeX.
-3. **Oráculo independiente** (``sympy.parsing.latex``): en cada línea
-   ``A = B = … ≈ valor unidad``, todo trozo que sympy lee como un número (sin
-   símbolos libres; tuplas componente a componente) tiene que dar el valor del
-   motor escrito al final. Tolerancia relativa ``TOL`` = 3·10⁻³: los datos y el
-   resultado van redondeados a 4 cifras significativas (error relativo ≤ 5·10⁻⁴
-   cada uno) y una fórmula combina unos pocos. Si el resultado es pequeño frente
-   a los datos (cancelación), la tolerancia se toma sobre la escala de los datos
-   (:func:`_tolerancia`): ahí el oráculo es más débil. Un error de evaluación en algo que
-   sympy leyó hace fallar. Se exige un mínimo de líneas comprobadas.
+3. **Oráculo independiente** (``tests/fisica_latex_comun.py``): sympy
+   (``parse_latex``) evalúa cada fórmula con los números escritos y la compara con
+   el resultado del motor, con una tolerancia sacada de la cota de error por
+   redondeo de esos números. Se exige un mínimo de líneas comprobadas.
 
    Comprueba que la fórmula escrita, con los números escritos, da el número que
    escribió el motor. No comprueba que la ley sea la adecuada al problema ni
@@ -27,24 +22,17 @@ mecánica más entradas que recorren las demás ramas (``EXTRA``).
 
 from __future__ import annotations
 
-import ast
-import re
-from pathlib import Path
-
 import pytest
 
-from academic_core.domain.circuits.physics import calculadoras as C
 from academic_core.domain.circuits.physics import muestras as M
-from tests.test_mathlab_latex_expr import _normaliza, katex_errores
+from tests.fisica_latex_comun import corpus, cota_redondeo, oraculo, reglas_de_fuente
+from tests.test_mathlab_latex_expr import katex_errores
 
-FIS = Path(__file__).resolve().parents[1] / "src/academic_core/domain/circuits/physics"
 FICHEROS = ("cinematica.py", "dinamica.py", "momento_cinetico.py", "energia.py",
             "oscilaciones.py", "cinematica_elemental.py")
 #: de clasica_motor.py solo entran sus tres operaciones de mecánica de la partícula
 CLASICA = ("cinematica.analisis_3d", "newton.dinamica_rozamiento", "energia.pozo_potencial")
-#: energia.py: la energía del inductor es electromagnetismo (tanda Física-B)
-FUERA = ("energia.inductor.corrent",)
-TOL = 3e-3
+FUERA: tuple[str, ...] = ()
 
 OPERACIONES = (
     "analisis_datos_discretos_1d", "integrar_aceleracion_1d", "componentes_intrinsecas",
@@ -125,25 +113,11 @@ EXTRA: list[tuple[str, dict]] = [
 
 
 def _reglas_de_fuente() -> set[str]:
-    reglas: set[str] = set()
-    for f in FICHEROS + ("clasica_motor.py",):
-        arbol = ast.parse((FIS / f).read_text(encoding="utf-8"))
-        for nodo in ast.walk(arbol):
-            if isinstance(nodo, ast.Call) and getattr(nodo.func, "attr", "") == "add":
-                for k in nodo.keywords:
-                    if (k.arg == "rule" and isinstance(k.value, ast.Constant)
-                            and (f != "clasica_motor.py" or k.value.value in CLASICA)):
-                        reglas.add(k.value.value)
-    return reglas - set(FUERA)
+    return reglas_de_fuente(FICHEROS + ("clasica_motor.py",), solo={"clasica_motor.py": CLASICA}, fuera=FUERA)
 
 
 def _corpus():
-    casos = [(op, M.MUESTRAS[op]) for op in OPERACIONES] + EXTRA
-    out = []
-    for op, entrada in casos:
-        r = C.calcular({"operacion": op, "entrada": entrada})
-        out += [(op, r, p) for p in r.traza.steps]
-    return out
+    return corpus([(op, M.MUESTRAS[op]) for op in OPERACIONES] + EXTRA)
 
 
 @pytest.fixture(scope="module")
@@ -178,128 +152,10 @@ def test_katex_acepta_los_latex(pasos):
 # Oráculo
 # --------------------------------------------------------------------------
 
-_UNIDAD = re.compile(r"\\,\\mathrm\{(?:[^{}]|\{[^{}]*\})*\}\s*$")
-_GRADOS = re.compile(r"(\d+(?:\.\d+)?)\^\{\\circ\}")
-_SEP = re.compile(r"\\;=\\;|\\;\\approx\\;")
-
-
-_CIENTIFICO = re.compile(r"(\d+(?:\.\d+)?) \\times 10\^\{(-?\d+)\}")
-#: un número escrito (no un subíndice «_{0}» ni un exponente «^{2}», ni un trozo
-#: de otro número)
-_LITERAL = re.compile(r"(?<![\w.])(?<!_\{)(?<!\^\{)\d+(?:\.\d+)?")
-
-
-def _escala(trozo: str) -> float:
-    """El mayor valor absoluto de los números escritos en el trozo."""
-    vals = [float(m) * 10.0 ** int(e) for m, e in _CIENTIFICO.findall(trozo)]
-    resto = _CIENTIFICO.sub(" ", trozo)
-    vals += [float(x) for x in _LITERAL.findall(resto)]
-    return max(vals or [0.0])
-
-
-def _tolerancia(valor: complex, escala: float) -> float:
-    """Relativa al valor; si el valor es pequeño frente a los datos (cancelación,
-    p. ej. a_t ≈ 0 como suma de productos), sobre la escala de los datos: L², con
-    L el mayor número escrito en el trozo. Así el redondeo a 4 cifras de datos que
-    se cancelan no se toma por un error de la fórmula."""
-    if abs(valor) < TOL * escala:
-        return TOL * max(escala * escala, 1.0)
-    return TOL * abs(valor) + 1e-9
-
-
-def _lineas(tex: str) -> list[str]:
-    t = tex.removeprefix(r"\begin{gathered}").removesuffix(r"\end{gathered}")
-    return [x.strip() for x in t.split(r" \\ ")]
-
-
-def _componentes(trozo: str) -> list[str]:
-    """``\\left(a,\\ b\\right)`` → [a, b] (comas de nivel superior); otro → [trozo]."""
-    t = trozo.strip()
-    if not (t.startswith(r"\left(") and t.endswith(r"\right)")):
-        return [t]
-    dentro = t[len(r"\left("):-len(r"\right)")]
-    partes, nivel, actual = [], 0, ""
-    i = 0
-    while i < len(dentro):
-        if dentro.startswith(r"\left", i):
-            nivel += 1
-        elif dentro.startswith(r"\right", i):
-            nivel -= 1
-        c = dentro[i]
-        if c in "{":
-            nivel += 1
-        elif c in "}":
-            nivel -= 1
-        if c == "," and nivel == 0:
-            partes.append(actual)
-            actual = ""
-            i += 1
-            continue
-        actual += c
-        i += 1
-    partes.append(actual)
-    if len(partes) == 1:
-        return [t]
-    return [p.replace(r"\ ", " ").strip() for p in partes]
-
-
 def test_oraculo_sustitucion_numerica(pasos):
-    sympy = pytest.importorskip("sympy")
-    pytest.importorskip("antlr4")
-    from sympy.parsing.latex import parse_latex
-
-    def numero(trozo: str):
-        # «E» es la energía en Física: el número e (\mathrm{e}) se lee aparte
-        t = trozo.replace(r"\mathrm{e}", r"\exp(1)")
-        t = _normaliza(t.replace(r"\times", r"\cdot"))
-        # grados → radianes después de normalizar (paréntesis simples: «\tan (…)»)
-        t = _GRADOS.sub(r"{(\1 \\cdot \\frac{\\pi}{180})}", t)
-        try:
-            s = parse_latex(t)
-        except Exception:  # noqa: BLE001 - lo que sympy no lee no se comprueba (se cuenta aparte)
-            return None
-        if not isinstance(s, sympy.Expr):
-            return None
-        s = s.subs({sympy.Symbol("pi"): sympy.pi})
-        if s.free_symbols:
-            return None
-        return complex(s.evalf(30))
-
-    comprobadas, cancelacion, falsos = 0, 0, []
-    for op, _, p in pasos:
-        for linea in _lineas(p.latex or ""):
-            if r"\text{" in linea or r"\Longrightarrow" in linea:
-                continue
-            trozos = _SEP.split(linea)
-            if len(trozos) < 3:
-                continue
-            final = _UNIDAD.sub("", trozos[-1]).strip()
-            grados = final.endswith(r"^{\circ}")
-            final = final.removesuffix(r"^{\circ}")
-            esperado = _componentes(final)
-            vals = [numero(c) for c in esperado]
-            if grados and all(v is not None for v in vals):
-                # un ángulo en grados: los trozos (arcsen…) lo dan en radianes
-                vals = [v * 3.141592653589793 / 180 for v in vals]
-            if any(v is None for v in vals):
-                falsos.append(f"{op}: el valor final no se lee: {linea}")
-                continue
-            hubo = False
-            for trozo in trozos[1:-1]:
-                comps = _componentes(trozo)
-                if len(comps) != len(vals):
-                    continue
-                leidos = [numero(c) for c in comps]
-                if any(v is None for v in leidos):
-                    continue
-                hubo = True
-                escala = _escala(trozo)
-                cancelacion += any(abs(b) < TOL * escala for b in vals)
-                if any(abs(a - b) > _tolerancia(b, escala) for a, b in zip(leidos, vals)):
-                    falsos.append(f"{op}: {p.rule}: {linea}  ({leidos} ≠ {vals})")
-            comprobadas += hubo
+    comprobadas, cancelacion, falsos = oraculo(pasos)
     print(f"oráculo Física-A: {comprobadas} líneas comprobadas"
-          f" ({cancelacion} trozos con tolerancia de cancelación)")
+          f" ({cancelacion} trozos sensibles al redondeo)")
     assert not falsos, "\n".join(falsos[:15])
     assert comprobadas >= 60, comprobadas
 
@@ -315,7 +171,11 @@ def test_rio_imposible_tiene_latex_aunque_el_motor_falle():
     assert katex_errores([tex]) == []
 
 
-def test_escala_de_los_datos():
-    assert _escala(r"\arccos\frac{0.7778}{1.556}") == 1.556
-    assert _escala(r"\sqrt{v_{0}^{2}} + 3.5^{2} \cdot 2") == 3.5
-    assert _escala(r"9.81 \cdot \left(\frac{6.371 \times 10^{6}}{2}\right)") == 6.371e6
+def test_cota_de_redondeo():
+    sympy = pytest.importorskip("sympy")
+    # sin cancelación: la cota es del orden de 5·10⁻⁴ relativo por número
+    producto = sympy.Mul(sympy.Float(3), sympy.Float(4), evaluate=False)
+    assert cota_redondeo(producto) == pytest.approx(2 * 12 * 5e-4, rel=1e-6)
+    # con cancelación (1000 - 999.9): la cota es grande frente al resultado
+    c = cota_redondeo(sympy.Add(sympy.Float(1000), -sympy.Float("999.9"), evaluate=False))
+    assert c > 0.9 and abs(1000 - 999.9) < c

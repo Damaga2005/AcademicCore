@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Pasos en LaTeX: inventario y cobertura (catálogo canónico)
 
-Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda Física-A). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
+Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda Física-B1). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
 
 Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasificar o sin test es un gap, no un éxito.
 
@@ -21,7 +21,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | # | Modelo | Definición | Productores (aprox.) | Vista(s) actual(es) | Adaptador al común | Estado LaTeX |
 |:-:|:---|:---|:---|:---|:---|:---|
 | 1 | `Step`/`Trace` | `mathlab/trace.py` | **1936 llamadas a la traza en 76 ficheros** de `mathlab/` (recuento corregido en MathLab-B: el «95 en 28 ficheros» de la tanda 1 era un error del grep) más 35 `PasoResolucion` en `limites_metodos.py`. Incluye pasos de prosa | `ui/math_lab.py` (`PasosPanel` → `LatexStepsView` desde MathLab-A) | — (es el común) | **64 puntos con `latex=`**: 6 en MathLab-A (`derivar`, `gradiente`) y 58 en MathLab-B (`integrar`, `primitiva`, `impropia`, `limite`; §6). El resto de operaciones, pendiente |
-| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/`. En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **38 de 266 llamadas con `latex=`**: la mecánica de la partícula (§7). El resto, pendiente |
+| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/`. En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **67 de 266 llamadas con `latex=`**: la mecánica de la partícula (§7) y electrostática, capacidad y corriente continua (§8). El resto, pendiente |
 | 3 | `symbolic.steps.Step`/`StepLog` | `symbolic/steps.py` (no editable) | 71 `add` en `symbolic/`; también lo usan `mathlab/{calculators,trig,impropia,derive_mv,multiple}.py`, `circuits/pasos.py`, `execution/{symbolic,uncertainty}.py` | a través de MathLab y otros | `desde_symbolic` (con LaTeX de `mathlab/latex_e01.py`) | `latex_e01` traduce las formas de texto de E0.1. **Verificado** para los pasos de derivación y de simplificación (corpus de 38 funciones más 3 gradientes). Los de integración y ecuaciones **no están verificados**. Las copias de pasos E0.1 en `calculators.py` (integrales) y en `trig`, `impropia` y `multiple` siguen sin `latex=` |
 | 4 | `Paso` (circuitos) | `circuits/circuits/pasos.py` | 20 construcciones `Paso(` en 7 ficheros | `TransformPage` (`ui/schematic.py`), `ui/circuits.py`, exportación `ui/exporta_pasos.py` | `desde_paso_circuito` | 0 migrados |
 | 5 | `PasoE` (tutor) | `circuits/tutor/explicable.py` | 4 construcciones en 2 ficheros | `ui/circuits_tutor.py` | `desde_paso_tutor` | 0 migrados |
@@ -49,8 +49,8 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 |:---|:---|
 | Modelos en alcance | 7 (filas 1-7) |
 | Modelos excluidos (confirmados, con motivo) | 2 (filas 8-9) |
-| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 38 de Física (mecánica) |
-| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 228 de Física y los demás modelos |
+| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 67 de Física (mecánica, electrostática, capacidad y corriente continua) |
+| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 199 de Física y los demás modelos |
 | Vistas con LaTeX | 2 de 7 (pasos de MathLab y de Física) |
 | Empaquetado `.exe` con QWebEngine | no verificado (lo prueba el usuario en Windows) |
 
@@ -123,8 +123,9 @@ Evidencia (local, 2026-11-18):
 
 **Forma de un paso de Física.** Cada operación emite un solo paso «método»: la ley (en `label`), los datos (`before`) y los resultados (`after`). Su LaTeX es una ecuación por línea (`gathered`): **símbolo = fórmula = fórmula con los números ≈ resultado unidad**. La forma simbólica y la sustituida salen de **una sola plantilla** (`physics/latex_fisica.py`, función `ec`), así que no pueden contradecirse. Los números van a 4 cifras significativas; si el resultado o un dato sustituido está redondeado, se escribe `\approx` y no `=`. Las ramas sin fórmula (p. ej. «la escalera desliza», «región prohibida») se escriben como conclusión con `\Longrightarrow` y `\text{…}`.
 
-**Alcance (38 llamadas `traza.add`, 31 operaciones):** `cinematica.py` (6), `dinamica.py` (8), `momento_cinetico.py` (3), `energia.py` (8 de 9), `oscilaciones.py` (3), `cinematica_elemental.py` (6) y 3 de `clasica_motor.py` (cinemática 3D, rampa con rozamiento, pozo polinómico).
-- **Fuera de esta tanda:** `energia.inductor.corrent` (es electromagnetismo, va con Física-B) y, de `clasica_motor.py`, `colision.teorema_koenig`, `solido_rigido.rodadura_rampa` y `termodinamica.ciclo_carnot`.
+**Alcance (38 llamadas `traza.add`, 31 operaciones):** `cinematica.py` (6), `dinamica.py` (8), `momento_cinetico.py` (3), `energia.py` (9), `oscilaciones.py` (3), `cinematica_elemental.py` (6) y 3 de `clasica_motor.py` (cinemática 3D, rampa con rozamiento, pozo polinómico).
+- *Corrección (Física-B1):* esta sección decía «`energia.py` (8 de 9)» y dejaba fuera `energia.inductor.corrent`; esa regla está en `induccio_magnetica.py`, no en `energia.py`. `energia.py` quedó migrado entero (9) y el total de 38 era correcto.
+- **Fuera de esta tanda:** de `clasica_motor.py`, `colision.teorema_koenig`, `solido_rigido.rodadura_rampa` y `termodinamica.ciclo_carnot`.
 - **Pendiente:** las otras 228 llamadas de `physics/` (electromagnetismo, ondas, óptica, termodinámica, sólido rígido, colisiones, sistemas de partículas, física moderna…).
 
 **Defectos previos del motor vistos de paso, no corregidos (fuera del alcance de la Fase 2):**
@@ -138,11 +139,33 @@ Evidencia (local, 2026-11-18):
 |:---|:---|:---|
 | Inventario cerrado: las 38 reglas se leen del código fuente (AST) y el corpus (31 muestras canónicas más 36 entradas de ramas) las emite **todas**. Todo paso con esas reglas lleva LaTeX | `tests/test_fisica_latex_pasos_mecanica.py` (6) | pasan |
 | KaTeX real (node, con las opciones de `render.js`) acepta todos los LaTeX | ídem | 0 errores |
-| Oráculo independiente: en cada línea, sympy (`parse_latex`) evalúa la fórmula con los números escritos y la compara con el resultado del motor. Tolerancia relativa 3·10⁻³ (redondeo a 4 cifras). Si hay cancelación (resultado pequeño frente a los datos), la tolerancia se toma sobre la escala de los datos y el oráculo es más débil. Un error de evaluación hace fallar | ídem | 0 falsas; **239 líneas comprobadas** (30 trozos con tolerancia de cancelación, sobre todo componentes nulas de vectores) |
+| Oráculo independiente: en cada línea, sympy (`parse_latex`) evalúa la fórmula con los números escritos y la compara con el resultado del motor. Tolerancia relativa 3·10⁻³ (redondeo a 4 cifras). Si hay cancelación (resultado pequeño frente a los datos), la tolerancia se toma sobre la escala de los datos y el oráculo es más débil. Un error de evaluación hace fallar | ídem | 0 falsas; **239 líneas comprobadas** con el oráculo de entonces. Con el oráculo revisado en Física-B1 (abajo): **244 líneas, 3 trozos sensibles al redondeo** |
 | Rama «no se puede llegar enfrente» del río (el motor falla antes, ver arriba) | ídem | pasa |
-| Mutaciones (solo LaTeX): 23 cambios en plantillas (coeficientes, signos, funciones, exponentes, producto vectorial, formato de números) | manual | **23/23 detectadas** (tras los dos arreglos de abajo) |
+| Mutaciones (solo LaTeX): 23 cambios en plantillas (coeficientes, signos, funciones, exponentes, producto vectorial, formato de números) | manual | **23/23 detectadas** (tras los dos arreglos de abajo); repetidas con el oráculo revisado en Física-B1: **23/23** |
 | Visor: sin QtWebEngine cae a texto con la fuente y los datos; perezoso; `con_datos` no cambia MathLab; con Chromium real, 1 fórmula y 0 errores y la casilla «Fórmulas» funciona | `tests/test_fisica_latex_visor.py` (4) | pasan (Chromium real, sin saltos) |
 
 **Defectos del propio oráculo corregidos al construirlo:** (1) la energía `E` se leía como el número e; (2) la escala de los datos para la tolerancia de cancelación tomaba «7778» de «0.7778» dentro de `\frac{…}`, lo que aflojaba la tolerancia: la mutación arcsen→arccos sobrevivía y así se descubrió; (3) la muestra del oscilador forzado está en resonancia (φ_Z = 0): una mutación de signo en φ_Z sobrevivía, así que se añadió un caso fuera de resonancia. En todos los casos se corrigió el oráculo o el corpus, no el motor.
 
 **Lo que no prueba:** que la ley escrita sea la adecuada al problema ni que el motor acierte (eso es la regla 11). De las 31 operaciones, 9 aparecen por nombre en los tests de exámenes y problemas de Física del repositorio (`grep` en `test_physics_problemas_upc.py`, `test_physics_examenes_*.py`, `test_physics_motores_resuelven_examenes.py` y `test_physics_bloques_bachillerato_pau.py`); en esta tanda **no se ha auditado** la trazabilidad de esas fuentes. Tampoco se ha verificado el `.exe` en Windows.
+
+## 8. Tanda Física-B1 (2026-11-18): electrostática, capacidad y corriente continua
+
+**Alcance (29 llamadas `traza.add`, 21 operaciones):** `electrostatica.py` (7: cambio de base, dipolo, superposición de cargas, energía de ensamblado, distribuciones canónicas, conductores conectados, ruptura dieléctrica), `capacitat.py` (6) y `corrent_continu.py` (16: deriva, tres resistencias, batería real, máxima potencia, serie, paralelo, dos divisores, escalera infinita, Kirchhoff, carga y descarga RC, amperímetro y voltímetro).
+- **Pendiente de Física-B:** `camp_magnetic`, `fonts_camp_magnetic`, `induccio_magnetica` (que incluye `energia.inductor.corrent`), `electromagnetisme_canonico`, `electromagnetisme_motor` y `medis_dielectrics_magnetics`.
+
+**Cambios en el generador (`latex_fisica.py`), que afectan también a Física-A:** el argumento numérico de una función va entre paréntesis y pegado a ella (`\cos\left(0.4\right)`). Sin ellos, `\operatorname{sen} 1.1 \cdot \cos 0.4` es ambiguo: sympy lo leía como sen(1.1·cos 0.4), y un lector humano también puede dudar. Lo detectó el oráculo en el cambio de base.
+
+**Oráculo revisado (`tests/fisica_latex_comun.py`, común a todos los bloques de Física).** La tolerancia de Física-A (3·10⁻³ relativo, y con «cancelación» la escala del mayor número escrito) fallaba con constantes grandes: con k ≈ 9·10⁹ casi todas las líneas de electrostática caían en la tolerancia de cancelación, que entonces no comprobaba casi nada (90 trozos). La nueva tolerancia sale de una **cota del error de redondeo**: cada número escrito (no los exponentes ni los ±1 de las restas) se perturba en 5·10⁻⁴ relativo, de uno en uno, y se suman los cambios del resultado; se admite el doble de esa cota más el redondeo del valor final. Una cancelación solo agranda la tolerancia donde de verdad la hay. «Sensible al redondeo» = tolerancia admitida por encima del 5 % del valor.
+
+**Defectos previos del motor vistos de paso, no corregidos:** ninguno nuevo en este bloque.
+
+Evidencia (local, 2026-11-18):
+
+| Evidencia | Test | Resultado |
+|:---|:---|:---|
+| Inventario cerrado: las 29 reglas se leen del código (AST); el corpus (21 muestras canónicas más 42 entradas de ramas: las 9 combinaciones del cambio de base, las regiones del dipolo, las 6 geometrías de distribución con sus casos, las 4 de condensador, los modos de resistencias, RC e instrumentos) las emite todas, y todas llevan LaTeX | `tests/test_fisica_latex_pasos_electricidad.py` (4) | pasan |
+| KaTeX real (node) acepta todos los LaTeX | ídem | 0 errores |
+| Oráculo independiente (sympy, tolerancia por cota de redondeo) | ídem | 0 falsas; **195 líneas comprobadas**, 7 trozos sensibles al redondeo (p. ej. el potencial del dipolo en su plano de simetría, que vale 0) |
+| Mutaciones (solo LaTeX): 18 cambios en plantillas (coeficientes, signos, exponentes, funciones, fórmulas de dos ramas) | manual | **18/18 detectadas** tras añadir un caso: quitar «− I_g» en el shunt sobrevivía con la muestra (I_g = 50 µA frente a I_max = 0,1 A pesa un 0,05 %); con I_max = 200 µA se detecta |
+
+**Lo que no prueba:** que la ley escrita sea la adecuada ni que el motor acierte (regla 11, no auditada en este bloque). Tampoco el `.exe` en Windows.
