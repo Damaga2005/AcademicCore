@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Sequence
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -316,7 +317,8 @@ def primitiva(f: mx.Expr, var: str, trace: Trace | None = None, profundidad: int
                 for paso in t:
                     trace.steps.append(paso)
                 trace.regla("integral.comprobada", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
-                            why="comprobada derivando: F′ = f")
+                            why="comprobada derivando: F′ = f",
+                            latex=LX.integral_igual(f, var, F))
                 return F
     raise _no(f"sin primitiva de {mx.text(f)} en d{var}")
 
@@ -389,7 +391,8 @@ def _partes(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
         nuevo = _limpio(mx.Mul(v, du))
         trace.regla("integral.partes", f"u = {mx.text(u)}, dv = {mx.text(dv)} d{var}: "
                     f"du = {mx.text(du)} d{var}, v = {mx.text(v)}",
-                    why="LIATE: u es el factor que más se simplifica al derivar")
+                    why="LIATE: u es el factor que más se simplifica al derivar",
+                    latex=_tex_partes(u, dv, du, v, var))
         # ¿cíclica? ∫ v du = c·∫ f
         c = _proporcion(nuevo, f, var)
         if c is not None and c != 1:
@@ -580,9 +583,35 @@ def _cambio(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
             continue
         trace.regla("integral.cambio", f"u = {mx.text(g)}, du = {mx.text(dg)} d{var}: "
                     f"∫ {mx.text(H)} du = {mx.text(FU)}",
-                    why="la expresión es H(g(x))·g′(x): se integra en u y se deshace")
+                    why="la expresión es H(g(x))·g′(x): se integra en u y se deshace",
+                    latex=_tex_cambio(g, dg, var, H, U, FU))
         return F
     return None
+
+
+def _d_tex(var: str) -> str:
+    return r"\,\mathrm{d}" + LX.latex_o_vacio(mx.Sym(var))
+
+
+def _tex_partes(u, dv, du, v, var: str) -> str:
+    """``u = …, dv = … dx \\Rightarrow du = … dx, v = …`` (todo o nada)."""
+    t = [LX.latex_o_vacio(x) for x in (u, dv, du, v)]
+    if not all(t):
+        return ""
+    d = _d_tex(var)
+    return (rf"u = {t[0]},\quad \mathrm{{d}}v = {t[1]}{d}\;\Longrightarrow\;"
+            rf"\mathrm{{d}}u = {t[2]}{d},\quad v = {t[3]}")
+
+
+def _tex_cambio(g, dg, var: str, H, U: str, FU) -> str:
+    """``u = g, du = g' dx: ∫ H du = F(u)`` (todo o nada)."""
+    t = [LX.latex_o_vacio(x) for x in (g, dg)]
+    integral = LX.integral_igual(H, U, FU)
+    if not all(t) or not integral:
+        return ""
+    u = LX.latex_o_vacio(mx.Sym(U))
+    return (rf"{u} = {t[0]},\quad \mathrm{{d}}{u} = {t[1]}{_d_tex(var)}\;:\;\;"
+            + integral)
 
 
 def _raices_positivas(e: mx.Expr, U: str) -> mx.Expr:
@@ -933,7 +962,8 @@ def _especial(f: mx.Expr, var: str, trace: Trace, prof: int) -> mx.Expr | None:
         if comprueba(F, f, var):
             trace.regla("integral.especial", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
                         why="no tiene primitiva elemental: se expresa con la función "
-                            "especial cuya derivada es el integrando")
+                            "especial cuya derivada es el integrando",
+                        latex=LX.integral_igual(f, var, F))
             return F
     _ = P
     return None

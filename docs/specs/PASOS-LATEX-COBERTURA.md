@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Pasos en LaTeX: inventario y cobertura (catálogo canónico)
 
-Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda MathLab-A). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
+Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda MathLab-B). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
 
 Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasificar o sin test es un gap, no un éxito.
 
@@ -20,7 +20,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 
 | # | Modelo | Definición | Productores (aprox.) | Vista(s) actual(es) | Adaptador al común | Estado LaTeX |
 |:-:|:---|:---|:---|:---|:---|:---|
-| 1 | `Step`/`Trace` | `mathlab/trace.py` | 95 llamadas `.add(`/atajos en 28 ficheros de `mathlab/` | `ui/math_lab.py` (`PasosPanel` → `LatexStepsView` desde MathLab-A) | — (es el común) | **6 puntos migrados** (tanda MathLab-A): `derive_mv._translate`, `derivada.constante`, `derivada.reglas_propias`, `derivada.producto_cadena`, `gradiente.por_variable` y `calculators._presentable`. Es decir, las operaciones `derivar` y `gradiente`. El resto, pendiente (§5) |
+| 1 | `Step`/`Trace` | `mathlab/trace.py` | **1936 llamadas a la traza en 76 ficheros** de `mathlab/` (recuento corregido en MathLab-B: el «95 en 28 ficheros» de la tanda 1 era un error del grep) más 35 `PasoResolucion` en `limites_metodos.py`. Incluye pasos de prosa | `ui/math_lab.py` (`PasosPanel` → `LatexStepsView` desde MathLab-A) | — (es el común) | **64 puntos con `latex=`**: 6 en MathLab-A (`derivar`, `gradiente`) y 58 en MathLab-B (`integrar`, `primitiva`, `impropia`, `limite`; §6). El resto de operaciones, pendiente |
 | 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/` | `ui/physics_lab.py` (`VisorTrazaFisica`, `paso_html` propio) | — (es el común) | 0 migrados |
 | 3 | `symbolic.steps.Step`/`StepLog` | `symbolic/steps.py` (no editable) | 71 `add` en `symbolic/`; también lo usan `mathlab/{calculators,trig,impropia,derive_mv,multiple}.py`, `circuits/pasos.py`, `execution/{symbolic,uncertainty}.py` | a través de MathLab y otros | `desde_symbolic` (con LaTeX de `mathlab/latex_e01.py`) | `latex_e01` traduce las formas de texto de E0.1. **Verificado** para los pasos de derivación y de simplificación (corpus de 38 funciones más 3 gradientes). Los de integración y ecuaciones **no están verificados**. Las copias de pasos E0.1 en `calculators.py` (integrales) y en `trig`, `impropia` y `multiple` siguen sin `latex=` |
 | 4 | `Paso` (circuitos) | `circuits/circuits/pasos.py` | 20 construcciones `Paso(` en 7 ficheros | `TransformPage` (`ui/schematic.py`), `ui/circuits.py`, exportación `ui/exporta_pasos.py` | `desde_paso_circuito` | 0 migrados |
@@ -49,8 +49,8 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 |:---|:---|
 | Modelos en alcance | 7 (filas 1-7) |
 | Modelos excluidos (confirmados, con motivo) | 2 (filas 8-9) |
-| Productores con `latex=` explícito | 6 puntos de MathLab (`derivar`, `gradiente`) más el adaptador de E0.1 |
-| Productores en respaldo de texto | el resto (≈ 485 puntos sintácticos, aproximado) |
+| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1 |
+| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 266 de Física y los demás modelos |
 | Vistas con LaTeX | 1 de 7 (pasos de MathLab) |
 | Empaquetado `.exe` con QWebEngine | no verificado (lo prueba el usuario en Windows) |
 
@@ -82,4 +82,39 @@ Evidencia (los tests y sus límites están en la cabecera de cada fichero):
 - El oráculo no lee W, erf, Si, Ci, Ei, Fresnel, la delta ni las plantillas con u', v'. Para esos solo hay casos fijos y KaTeX, sin comprobación semántica independiente.
 - El modo texto del panel muestra la fuente LaTeX junto al antes/después; no hay conversión a texto legible.
 - `antlr4-python3-runtime==4.11.1` se añade a `requirements-test-oracles.txt` (lo instala la CI). Sin él, las pruebas de oráculo se saltan con `importorskip`, igual que el resto de oráculos de MathLab. **CI remoto no ejecutado.**
+
+## 6. Tanda MathLab-B (2026-11-18): integrales y límites
+
+**Operaciones:** `integrar` (indefinidas, definidas, paramétricas, a trozos y con valor absoluto), `primitiva` (fracciones simples, cambio de variable), `impropia` y `limite`.
+
+**Productores con `latex=` (58 puntos):** `calculators.py` (7: método de integración, las dos copias de pasos E0.1, comprobación derivando, Barrow paramétrico y cuadratura), `impropia.py` (2), `integracion.py` (4: comprobada, partes, cambio, especial), `multiple.py` (4: primitiva, Barrow ×2, trozos), `primitivas.py` (15: división, factorización, descomposición y primitiva de las fracciones simples), `limite.py` (2) y `limites_metodos.py` (24). `latex_e01` lee además los textos de integración de E0.1: `∫… dx`, linealidad, cambio de variable, partes y Barrow `F(b) − F(a)`.
+
+**Clasificación por regla** (cerrada en los tests: una regla nueva sin clasificar falla):
+
+- *Fórmula* (con LaTeX): las de arriba.
+- *Prosa* (sin LaTeX por diseño): sellos de verificación, cuadraturas, nombres de método, objetivos, «sin exacta», el sistema de coeficientes, la clasificación de la indeterminación y, en límites, los pasos de **plantilla** (abajo).
+- *Pendiente* (fórmula sin LaTeX, gap declarado): `fracciones.factorizacion_extension` y `fracciones.descomposicion_extension` (coeficientes en una extensión algebraica), `taylor.desarrollos`, `limite.principal` (formato interno del término principal) y las reescrituras del núcleo de límites que el corpus no ejercita: `limite.potencias`, `por_ln`, `signo_fijo`, `junta_ln`, `reescritura`, `puiseux`, `caso`, `logaritmo`, `dominio`, `moivre`, `stirling`, `stirling_resto` y `lgamma`.
+
+**Hallazgo previo, no corregido (fuera del alcance de la Fase 2):** varios pasos pedagógicos de límites son **plantillas genéricas** y no el cálculo del motor:
+- `conjugado.*` escribe «(√A − B)(√A + B) = A − B²», «[expr] · (Conjugado / Conjugado)» y «Límite tras cancelar el factor común»;
+- `taylor.simplificacion` pone siempre «o(x³)»;
+- `acotada.*` usa una cota «M» genérica.
+
+El valor es correcto (lo da el motor exacto y el método solo se muestra si coincide), pero esos pasos no enseñan el desarrollo real. Se han dejado como prosa, **sin LaTeX**, para no darles apariencia de cálculo. Corregirlos es trabajo del contenido de MathLab, no de esta fase.
+
+**Otro defecto previo visto de paso:** `primitivas.py`, el «por qué» de `fracciones.primitiva` en `_fracciones_extension_externa`, contiene una palabra en coreano («그대로»). No se ha tocado.
+
+Evidencia (local, 2026-11-18):
+
+| Evidencia | Test | Resultado |
+|:---|:---|:---|
+| Integrales: 33 indefinidas, 12 definidas, 7 impropias y 7 primitivas por método. Todas las reglas clasificadas; las de fórmula con LaTeX y las de prosa sin él | `tests/test_mathlab_latex_pasos_integral.py` (10) | pasan |
+| Oráculo de integrales: `∫f = F` derivando `F` con sympy; definidas con la cuadratura de sympy; `[F]_a^b` calculado por sympy; límites de Barrow impropio con la primitiva del paso anterior | ídem | 0 falsas; 183 pares comprobados y 32 no comprobables (dos integrales a la vez, `F(…)`, asignaciones, funciones especiales) |
+| Plantillas de E0.1 (`u'·v + u·v'`, …, `u·v − ∫v du`), escritas a mano en el test | ídem | pasan |
+| Límites: 28 casos, con lados (`0⁺`, `0⁻`), ±∞, factorización, grados, infinitésimos, número e, L'Hôpital, Taylor y respaldo | `tests/test_mathlab_latex_pasos_limite.py` (7) | pasan |
+| Oráculo de límites: cada `\lim` recalculado por sympy; `A ∼ B` con `lim A/B = 1`; `→ 0/0` con los límites de numerador y denominador | ídem | 0 falsos; 53 comprobados y 2 no comprobables |
+| El lado del límite: bilateral sin superíndice y lateral con el suyo (también llamando a un método sin el orquestador) | ídem | pasan |
+| Mutaciones (solo LaTeX): 9/9 en integrales y 10/10 en límites | manual | detectadas |
+
+**Defectos de los propios oráculos corregidos al construirlos:** sympy lee `F(1)` como función sin definir y `[F]_a^b` mal; un trozo `k·∫f du` no tiene valor; la variable ligada de `\lim` no se puede sustituir antes de calcularlo; la normalización ponía `\cdot` tras `\lim_{…}`. En todos los casos el test falló de forma visible (ninguno se saltó en silencio) y se corrigió el oráculo, no el motor.
 

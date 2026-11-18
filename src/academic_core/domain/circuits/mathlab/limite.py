@@ -40,6 +40,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -1959,7 +1960,8 @@ def _limite_externo(expresion: mx.Expr, var: str, punto: str, lado: str = "",
             tipo0 = _tipo(expresion, var, punto, 1 if lado != "-" else -1)
             trace.regla("limite.exp_ln", f"f^g = e^(g·ln f): {mx.text(nueva)}",
                         why="base y exponente variables: el exponente g·ln f se desarrolla "
-                            "exacto (ln de productos y potencias) antes de buscar órdenes")
+                            "exacto (ln de productos y potencias) antes de buscar órdenes",
+                        latex=LX.paso(expresion, nueva, relacion=LX.IGUAL))
             for paso in t2:
                 trace.steps.append(paso)
             return Limite(r.valor, r.expr, r.laterales, tipo0 or r.indeterminacion,
@@ -2149,7 +2151,8 @@ def _limite(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace) -
                 proc_metodo = p_res.metodo
                 for paso in p_res.pasos:
                     trace.regla(paso.regla or f"limite.{proc_metodo}", paso.titulo,
-                                before=paso.antes, after=paso.despues, why=paso.justificacion)
+                                before=paso.antes, after=paso.despues, why=paso.justificacion,
+                                latex=paso.latex)
     except Exception:
         pass
     return Limite(texto, valor, (), tipo, proc_pasos, proc_metodo)

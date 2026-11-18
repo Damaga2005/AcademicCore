@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-18 (24) - Fase 2 (pasos LaTeX), tanda MathLab-B: integrales y límites
+
+- Exclusiones confirmadas por el usuario: `AnalysisStep` (son dos clases, en `electronics/procedures` y `circuits/structural/planning`, y ninguna vista de `ui/` las usa) y las trazas de simulación (`ExecutionTrace`, `DigitalTrace`, `SweepTrace`).
+- `latex=` en 58 puntos más:
+  - `integrar`, `primitiva` e `impropia`: `calculators`, `impropia`, `integracion`, `multiple` y `primitivas`;
+  - `limite`: `limite` y `limites_metodos`. `PasoResolucion` gana un campo `latex`, y el lado del límite pasa por una `ContextVar` para no confundir el bilateral con «por la derecha».
+- `latex_e01` lee los textos de integración de E0.1: `∫… dx`, linealidad, cambio de variable, partes y Barrow.
+- Pasos de límites que son plantillas genéricas (`conjugado.*`, `taylor.simplificacion` con «o(x³)» fijo, `acotada.*` con cota «M»): se dejan **sin LaTeX** para no darles apariencia de cálculo. Es un defecto previo del contenido, anotado en el catálogo y no corregido.
+- Recuento corregido: MathLab tiene 1936 llamadas a la traza en 76 ficheros, no 95 (el grep de la tanda 1 contaba mal). Física se confirma en 266.
+- Tests: `test_mathlab_latex_pasos_integral.py` (10) y `test_mathlab_latex_pasos_limite.py` (7).
+  - El oráculo de sympy deriva `F` en `∫f = F`, integra numéricamente las definidas, recalcula `[F]_a^b` y los límites de Barrow impropio, recalcula cada `\lim`, comprueba las equivalencias con `lim A/B = 1` y las indeterminaciones con los límites de numerador y denominador.
+  - Resultado: 0 falsas, con 183 y 53 comprobaciones.
+  - Mutaciones solo de LaTeX: 9/9 y 10/10.
+- Defectos previos vistos y no tocados: una palabra en coreano en un «por qué» de `primitivas.py`.
+- **No hecho o no verificado:** regla 11 (sin ejercicios oficiales trazables). Pendientes declarados: dos reglas de fracciones sobre una extensión algebraica, `taylor.desarrollos`, `limite.principal` y 13 reescrituras del núcleo de límites. Integrales múltiples y de contorno como operación (`multiple`, `integral_contorno`), el resto de MathLab, Física y demás. CI remoto no ejecutado.
+
 ## 2026-11-18 (23) - Fase 2 (pasos LaTeX), tanda MathLab-A: generador LaTeX, derivadas y panel de pasos
 
 - `mathlab/latex_expr.py`: generador de LaTeX para KaTeX con la notación castellana de la app (sen, cotg, arcsen…), `\frac` y paréntesis solo donde hacen falta. `mvexpr.latex` delega en él. El estilo antiguo no tenía llamadores y generaba LaTeX inválido para KaTeX (`\arcsen`, `\lfloor(x)` sin cerrar).

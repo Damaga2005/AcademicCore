@@ -35,6 +35,7 @@ from fractions import Fraction
 from academic_core.domain.circuits.mathlab import continuidad as K
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import derive_mv as D
+from academic_core.domain.circuits.mathlab import latex_e01 as E01
 from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
@@ -5284,7 +5285,10 @@ def _integral_parametrica(peticion: C.Peticion, integral: mx.Integral,
                 f"∫[{mx.text(a)}, {mx.text(b)}] {mx.text(f)} d{var} = F({mx.text(b)}) − "
                 f"F({mx.text(a)}) = {mx.text(valor)}",
                 why=f"{', '.join(parametros)} no depende de {var}: es una constante para la "
-                    "integral y la regla de Barrow se aplica igual")
+                    "integral y la regla de Barrow se aplica igual",
+                latex=LX.une(LX.latex_o_vacio(mx.Integral(f, var, a, b)),
+                             r"F\left(" + LX.latex_o_vacio(b) + r"\right) - F\left("
+                             + LX.latex_o_vacio(a) + r"\right)", LX.latex_o_vacio(valor)))
     pruebas = (Fraction(7, 10), Fraction(13, 10), Fraction(23, 10))
     comprobadas = 0
     for q in pruebas:
@@ -5353,7 +5357,8 @@ def _primitiva_racional(integrando: mx.Expr, var: str, trace: Trace):
                  why="el integrando es racional: toda función racional tiene primitiva "
                      "elemental, y los factores cúbicos se integran con su raíz de Cardano")
     trace.extend(t2)
-    trace.verificacion("integral.por_derivacion", detalle)
+    trace.verificacion("integral.por_derivacion", detalle,
+                       latex=LX.paso(mx.Derivative(F, var), integrando, relacion=LX.IGUAL))
     return F, V.Seal(V.VERIFIED, "derivando la primitiva", detalle)
 
 
@@ -5372,6 +5377,7 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
              "daría un número sin la expresión que se enseña"),
         ),
         before=mx.text(integrando),
+        latex=LX.latex_o_vacio(mx.Integral(integrando, var)),
     )
     try:
         log = _e01_steps.StepLog()
@@ -5386,7 +5392,7 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
     for step in log.steps:
         trace.regla(f"e01.{step.rule}", step.explanation or step.rule,
                     before=step.before, after=step.after, piece=step.substitution,
-                    uses=step.uses)
+                    uses=step.uses, latex=E01.paso(step))
     primitiva = mx.from_symbolic(resultado)
     sello = V.verify_by_derivative(primitiva, integrando, var, D.differentiate)
     if sello.verdict != V.VERIFIED:
@@ -5407,6 +5413,7 @@ def _primitiva(integrando: mx.Expr, var: str, trace: Trace,
         before=mx.text(primitiva), after=mx.text(integrando),
         why=("es el segundo camino independiente de §5.3: derivar lo resuelto y "
              "recuperar el integrando no puede salir bien por casualidad"),
+        latex=LX.paso(mx.Derivative(primitiva, var), integrando, relacion=LX.IGUAL),
     )
     trace.metodo(
         "integral.verificacion.metodo",
@@ -5966,6 +5973,10 @@ def _simpson(integrando: mx.Expr, var: str, a, b, trace: Trace) -> tuple[float, 
         ),
         before=f"∫[{lo}, {hi}] {mx.text(integrando)} d{var}",
         after=f"{valor:.12g} con error {error:.3g}",
+        latex=LX.une(
+            (rf"\int_{{{lo:g}}}^{{{hi:g}}} {LX.latex_o_vacio(integrando)}\,\mathrm{{d}}"
+             rf"{LX.latex_o_vacio(mx.Sym(var))}") if LX.latex_o_vacio(integrando) else "",
+            rf"{valor:.12g} \pm {error:.3g}", sep=r"\;\approx\;"),
     )
     trace.hipotesis("simpson.continuidad",
                     "el integrando es continuo en el intervalo de integración, salvo "
@@ -6023,7 +6034,7 @@ def _barrow(integrando: mx.Expr, var: str, a, b, trace: Trace,
     for step in log.steps:
         trace.regla(f"e01.{step.rule}", step.explanation or step.rule,
                     before=step.before, after=step.after, piece=step.substitution,
-                    uses=step.uses)
+                    uses=step.uses, latex=E01.paso(step))
     # `definite` returns a Fraction when both endpoints are exact and a Decimal
     # otherwise; the branch decides the seal, so it is read here and not
     # pretended to be an expression.

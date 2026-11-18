@@ -313,6 +313,18 @@ def de_texto(texto: str) -> str:
         return ""
 
 
+def une(*partes: str, sep: str = r"\;=\;") -> str:
+    """Une trozos de LaTeX con ``sep``; ``""`` si alguno está vacío (no se muestra media fórmula)."""
+    return sep.join(partes) if partes and all(partes) else ""
+
+
+def integral_igual(f, var: str, F, *, mas_c: bool = False) -> str:
+    """``∫ f dvar = F`` (indefinida); ``+ C`` si ``mas_c``. ``""`` si algo falla."""
+    izq = latex_o_vacio(mx.Integral(f, var))
+    der = latex_o_vacio(F)
+    return une(izq, der + " + C" if (der and mas_c) else der)
+
+
 #: relación entre el «antes» y el «después» de un paso
 TRANSFORMA = r"\;\longrightarrow\;"
 IGUAL = r"\;=\;"

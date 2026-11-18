@@ -34,6 +34,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import limite as LM
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
@@ -561,11 +562,14 @@ def _valor(f: mx.Expr, var: str, a: str, b: str, singulares, trace: Trace) -> mx
         trace.aviso("impropia.sin_primitiva", "converge, pero no hay primitiva elemental "
                                               "con la que calcular su valor exacto")
         return None
-    trace.regla("impropia.primitiva", f"F({var}) = {mx.text(F)}")
+    trace.regla("impropia.primitiva", f"F({var}) = {mx.text(F)}",
+                latex=LX.une(rf"F\left({LX.latex_o_vacio(mx.Sym(var))}\right)",
+                             LX.latex_o_vacio(F)))
     # cut [a, b] at the interior singular points; each piece is lim F(right) − lim F(left)
     cortes = [a] + [p for p, l in singulares if l == "+" and p not in (a,)] + [b]
     cortes = list(dict.fromkeys(cortes))
     total: mx.Expr = mx.Num(Fraction(0))
+    trozos_tex: list[str] = []
     for izq, der in zip(cortes, cortes[1:]):
         try:
             Fd = _extremo(F, var, der, "-")
@@ -575,9 +579,13 @@ def _valor(f: mx.Expr, var: str, a: str, b: str, singulares, trace: Trace) -> mx
         if Fd is None or Fi is None:
             return None
         total = mx.Add(total, mx.Sub(Fd, Fi))
+        trozos_tex.append(_lim_tex(var, der, "-") + " - " + _lim_tex(var, izq, "+"))
     valor = LM._limpio(_ceros_especiales(total))
     trace.regla("impropia.valor", f"lím F − lím F = {mx.text(valor)}",
-                why="Barrow con límites en los puntos donde la integral es impropia")
+                why="Barrow con límites en los puntos donde la integral es impropia",
+                latex=LX.une(" + ".join(f"\\left({t}\\right)" if len(trozos_tex) > 1 else t
+                                        for t in trozos_tex) if all(trozos_tex) else "",
+                             LX.latex_o_vacio(valor)))
     return valor
 
 
@@ -600,6 +608,19 @@ def _ceros_especiales(e: mx.Expr) -> mx.Expr:
     if isinstance(e, mx.Pow):
         return mx.Pow(_ceros_especiales(e.base), _ceros_especiales(e.exponent))
     return e
+
+
+def _lim_tex(var: str, punto: str, lado: str) -> str:
+    """``\\lim_{x \\to p^{±}} F(x)`` para el LaTeX de Barrow impropio; ``""`` si no se escribe."""
+    v = LX.latex_o_vacio(mx.Sym(var))
+    if _es_inf(punto):
+        p, lado = (r"-\infty" if punto.strip().startswith("-") else r"\infty"), ""
+    else:
+        p = LX.de_texto(punto)
+    if not p or not v:
+        return ""
+    sup = {"+": "^{+}", "-": "^{-}"}.get(lado, "")
+    return rf"\lim_{{{v} \to {p}{sup}}} F\left({v}\right)"
 
 
 def _extremo(F: mx.Expr, var: str, punto: str, lado: str) -> mx.Expr | None:

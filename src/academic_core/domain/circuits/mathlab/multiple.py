@@ -23,6 +23,7 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
@@ -31,6 +32,27 @@ NOMBRES = frozenset({"rho", "phi", "theta"})
 GL_PUNTOS = 24
 MAX_DIM = 3
 
+
+
+def _tex_barrow(F, v: str, lo, hi, arriba, abajo, exacto) -> str:
+    """``[F]_{v=lo}^{v=hi} = (F(hi)) − (F(lo)) = valor`` (todo o nada)."""
+    t = [LX.latex_o_vacio(x) for x in (F, lo, hi, arriba, abajo, exacto)]
+    if not all(t):
+        return ""
+    var = LX.latex_o_vacio(mx.Sym(v))
+    return LX.une(rf"\left[{t[0]}\right]_{{{var}={t[1]}}}^{{{var}={t[2]}}}",
+                  rf"\left({t[3]}\right) - \left({t[4]}\right)", t[5])
+
+
+def _tex_trozos(trozos) -> str:
+    """``[a, b]: g;  [b, c]: h`` de la partición por el valor absoluto (todo o nada)."""
+    partes = []
+    for g, a_, b_ in trozos:
+        t = [LX.latex_o_vacio(x) for x in (a_, b_, g)]
+        if not all(t):
+            return ""
+        partes.append(rf"\left[{t[0]}, {t[1]}\right]:\ {t[2]}")
+    return r";\quad ".join(partes)
 
 def _error(codigo: str, mensaje: str) -> ValidationError:
     return ValidationError(f"{codigo}: {mensaje}")
@@ -681,7 +703,8 @@ def primitiva(f: mx.Expr, var: str, trace: Trace) -> mx.Expr:
         raise _no(f"la primitiva de {mx.text(f)} en d{var} no se verifica derivando")
     F = _limpio(F)
     trace.regla("multiple.primitiva", f"∫ {mx.text(f)} d{var} = {mx.text(F)}",
-                why="las demás variables son constantes en esta integración (Fubini)")
+                why="las demás variables son constantes en esta integración (Fubini)",
+                latex=LX.integral_igual(f, var, F))
     return F
 
 
@@ -1159,7 +1182,8 @@ def iterada(f, limites, trace: Trace | None = None) -> Resultado:
                 trace.regla("multiple.barrow",
                             f"[{mx.text(F)}] de {v} = {mx.text(lo)} a {v} = {mx.text(hi)}: "
                             f"({mx.text(arriba)}) − ({mx.text(abajo)}) = {mx.text(exacto)}",
-                            why="regla de Barrow: F(límite superior) − F(límite inferior)")
+                            why="regla de Barrow: F(límite superior) − F(límite inferior)",
+                            latex=_tex_barrow(F, v, lo, hi, arriba, abajo, exacto))
             else:
                 exacto = _barrow_impropio(F, v, lo, hi, nivel, L, k, trace)
                 if exacto is None:
@@ -1277,7 +1301,8 @@ def _trocea_abs(f: mx.Expr, var: str, lo: mx.Expr, hi: mx.Expr, trace: Trace):
     trace.regla("multiple.trozos_abs", "se parte en " + ", ".join(mx.text(e) for _, e in cortes) +
                 ": " + "; ".join(f"[{mx.text(a_)}, {mx.text(b_)}]: {mx.text(g)}"
                                  for g, a_, b_ in trozos),
-                why="|u| = u donde u ≥ 0 y −u donde u < 0")
+                why="|u| = u donde u ≥ 0 y −u donde u < 0",
+                latex=_tex_trozos(trozos))
     return trozos
 
 
@@ -1314,7 +1339,8 @@ def _otro_orden(f: mx.Expr, L, trace: Trace) -> mx.Expr | None:
             trace.regla("multiple.barrow",
                         f"[{mx.text(F)}] de {v} = {mx.text(lo)} a {v} = {mx.text(hi)}: "
                         f"({mx.text(arriba)}) − ({mx.text(abajo)}) = {mx.text(exacto)}",
-                        why="regla de Barrow: F(límite superior) − F(límite inferior)")
+                        why="regla de Barrow: F(límite superior) − F(límite inferior)",
+                        latex=_tex_barrow(F, v, lo, hi, arriba, abajo, exacto))
         return exacto
     return None
 

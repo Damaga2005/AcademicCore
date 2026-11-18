@@ -21,9 +21,10 @@ Lo que no encaja en ninguna forma devuelve ``""``: el paso queda **no migrado**
 y se ve en texto. No se adivina.
 
 Cobertura: escrito y probado para los pasos de **derivación** y de
-**simplificación** de E0.1 (``tests/test_mathlab_latex_pasos_derivada.py``). Los
-pasos de integración y de ecuaciones de E0.1 pueden caer en las formas
-genéricas o quedarse sin LaTeX; no están verificados en esta tanda.
+**simplificación** (``tests/test_mathlab_latex_pasos_derivada.py``) y, desde la
+tanda MathLab-B, de **integración** (``∫… dx``, linealidad, cambio de variable,
+partes, Barrow; ``tests/test_mathlab_latex_pasos_integral.py``). Los pasos de
+ecuaciones de E0.1 no están verificados.
 """
 
 from __future__ import annotations
@@ -40,6 +41,8 @@ _PLANTILLAS = {
     "(u'·v - u·v')/v^2": r"\frac{u' v - u v'}{v^{2}}",
     "a^u·log(a)·u'": r"a^{u} \ln\left(a\right) u'",
     "f'(u)·u'": r"f'\left(u\right) u'",
+    # symbolic/integrate.py (tanda MathLab-B)
+    "u·v - ∫v du": r"u v - \int v\,\mathrm{d}u",
 }
 
 _DERIVADA = re.compile(r"^d/d([A-Za-z][A-Za-z0-9_]*)\[(.*)\]$", re.S)
@@ -47,6 +50,15 @@ _EXTERIOR = re.compile(r"^exterior: (.*); interior: ([A-Za-z][A-Za-z0-9_]*) = (.
 _ASIGNA = re.compile(r"^([A-Za-z][A-Za-z0-9_]*'?) = (.*)$", re.S)
 #: separa «u = …, v = …» solo en las comas seguidas de «nombre =»
 _SEPARA = re.compile(r", (?=[A-Za-z][A-Za-z0-9_]*'? = )")
+#: «∫cuerpo dx» de ``integrate._integral``
+_INTEGRAL = re.compile(r"^∫(.+) d([A-Za-z][A-Za-z0-9_]*)$", re.S)
+#: un valor que termina en diferencial: «1/(2*sqrt(x)) dx»
+_CON_DIFERENCIAL = re.compile(r"^(.+) d([A-Za-z][A-Za-z0-9_]*)$", re.S)
+#: Barrow: «F(1)» y «F(1) - F(0)»
+_F_DE = re.compile(r"^F\(([^()]*)\)$")
+_F_RESTA = re.compile(r"^F\(([^()]*)\) - F\(([^()]*)\)$")
+#: suma o resta de trozos donde alguno es una integral: «∫a dx + ∫b dx», «w - ∫v dx»
+_ANTES_DE_INTEGRAL = re.compile(r" ([+-]) (?=∫)")
 
 
 def _literal(e) -> mx.Expr:
@@ -81,9 +93,37 @@ def expr(texto: str) -> str:
 
 
 def _nombre(n: str) -> str:
+    if re.fullmatch(r"d[A-Za-z]", n):          # du, dv: diferenciales
+        return rf"\mathrm{{d}}{n[1]}"
     prima = n.endswith("'")
     base = L.latex(mx.Sym(n.rstrip("'")))
     return base + ("'" if prima else "")
+
+
+def _integral(t: str) -> str:
+    m = _INTEGRAL.match(t)
+    if not m:
+        return ""
+    cuerpo = expr(m.group(1))
+    if not cuerpo:
+        return ""
+    try:
+        return L.latex(mx.Integral(_literal(sx.parse(m.group(1))), m.group(2)))
+    except Exception:  # noqa: BLE001 - el cuerpo se leyó con mvexpr: se escribe a mano
+        return rf"\int {cuerpo}\,\mathrm{{d}}{_nombre(m.group(2))}"
+
+
+def _valor(t: str) -> str:
+    """El valor de una asignación, con su diferencial si lo lleva («… dx»)."""
+    m = _CON_DIFERENCIAL.match(t)
+    if m and not _INTEGRAL.match(t):
+        v = expr(m.group(1))
+        return rf"{v}\,\mathrm{{d}}{m.group(2)}" if v else ""
+    return lado(t)
+
+
+def _es_asignacion(t: str) -> bool:
+    return bool(t) and all(_ASIGNA.match(p) for p in _SEPARA.split(t))
 
 
 def lado(texto: str) -> str:
@@ -102,6 +142,16 @@ def lado(texto: str) -> str:
                 return L.latex(mx.Derivative(mx.parse(m.group(2)), m.group(1)))
             except Exception:  # noqa: BLE001
                 return ""
+    m = _F_RESTA.match(t)
+    if m:
+        a, b = expr(m.group(1)), expr(m.group(2))
+        return rf"F\left({a}\right) - F\left({b}\right)" if a and b else ""
+    m = _F_DE.match(t)
+    if m:
+        a = expr(m.group(1))
+        return rf"F\left({a}\right)" if a else ""
+    if "∫" in t:
+        return _con_integrales(t)
     m = _EXTERIOR.match(t)
     if m:
         f, v, g = lado(m.group(1)), m.group(2), expr(m.group(3))
@@ -113,12 +163,40 @@ def lado(texto: str) -> str:
         trozos = []
         for p in partes:
             n, e = _ASIGNA.match(p).groups()
-            le = expr(e)
+            le = _valor(e)
             if not le:
                 return ""
             trozos.append(f"{_nombre(n)} = {le}")
         return r",\quad ".join(trozos)
+    if " ; " in t:      # «linealidad: sumar las primitivas»: F₁ ; F₂
+        trozos = [expr(x) for x in t.split(" ; ")]
+        return r";\quad ".join(trozos) if all(trozos) else ""
+    if " · " in t:      # producto escrito a mano («ángulo medio»)
+        trozos = [expr(x) for x in t.split(" · ")]
+        return r" \cdot ".join(trozos) if all(trozos) else ""
     return expr(t)
+
+
+def _con_integrales(t: str) -> str:
+    """Texto con alguna «∫… dx»: una integral, k·∫…, o sumas y restas de trozos."""
+    m = _INTEGRAL.match(t)
+    if m and "∫" not in m.group(1) and not _ANTES_DE_INTEGRAL.search(t):
+        return _integral(t)
+    if "·∫" in t and not _ANTES_DE_INTEGRAL.search(t):
+        k, resto = t.split("·∫", 1)
+        lk, li = expr(k), _integral("∫" + resto)
+        return f"{lk} {li}" if lk and li else ""
+    trozos = _ANTES_DE_INTEGRAL.split(t)       # [a, signo, b, signo, c…]
+    salida = []
+    for i, trozo in enumerate(trozos):
+        if i % 2:
+            salida.append(f" {trozo} ")
+            continue
+        lt = _integral(trozo) if trozo.startswith("∫") else expr(trozo)
+        if not lt:
+            return ""
+        salida.append(lt)
+    return "".join(salida)
 
 
 def paso(step) -> str:
@@ -127,6 +205,8 @@ def paso(step) -> str:
     - antes ``d/dV[…]`` → ``\\frac{d}{dV}(…) = después``;
     - «derivar la exterior» (antes ``f(u)``) → ``\\frac{d}{du} f(u) = después``;
     - identificación («u = …», «exterior: …») → ``antes : después``;
+    - antes ``∫… dx`` o ``F(b)`` (Barrow) → ``antes = después``;
+    - asignación → asignación (``u = g`` → ``du = g' dx``) → ``antes ⟹ después``;
     - plantilla de sustitución o simplificación → ``antes = después``;
     - en otro caso → ``antes ⟶ después``.
     """
@@ -139,9 +219,12 @@ def paso(step) -> str:
         return ""
     if not la or not ld:
         return la or ld
-    if _DERIVADA.match(antes) or antes in _PLANTILLAS:
+    if _DERIVADA.match(antes) or antes in _PLANTILLAS or _F_DE.match(antes) \
+            or _F_RESTA.match(antes) or (antes.startswith("∫") and not _es_asignacion(despues)):
         rel = L.IGUAL
-    elif _EXTERIOR.match(despues) or all(_ASIGNA.match(p) for p in _SEPARA.split(despues)):
+    elif _es_asignacion(antes) and _es_asignacion(despues):
+        rel = r"\;\Longrightarrow\;"
+    elif _EXTERIOR.match(despues) or _es_asignacion(despues):
         rel = r"\;:\;\;"
     elif getattr(step, "operation", "") == "simplificación":
         rel = L.IGUAL
