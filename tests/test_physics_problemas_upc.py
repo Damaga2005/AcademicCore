@@ -170,6 +170,7 @@ def test_problema_C4_11_ciclo_otto():
             "Ta": 293.0,
             "r": 8.0,
             "Tc": 1023.0,
+            "grados_libertad": 5,
         },
     })
     assert res.ok
@@ -191,6 +192,8 @@ def test_problema_C_P3_4_oscilaciones_piston():
             "h": 3.0,
             "g": 9.81,
             "gamma": 1.40,
+            "m": 10.0,
+            "A": 0.0002,
         },
     })
     assert res.ok
@@ -208,6 +211,8 @@ def test_problema_C7_3_2_atmosfera_barometrica():
             "rho_0": 1.30,
             "T": 27.0,
             "en_kelvin": False,
+            "M_mol": 0.028,
+            "g": 9.81,
         },
     })
     assert res.ok
@@ -223,6 +228,9 @@ def test_problemas_C7_1_y_C7_3_poblacion_boltzmann():
             "delta_E_eV": 0.50,
             "T": 350.0,
             "N1": 1.0e10,
+            "en_kelvin": True,
+            "g1": 1.0,
+            "g2": 1.0,
         },
     })
     assert res_laser.ok
@@ -236,6 +244,8 @@ def test_problemas_C7_1_y_C7_3_poblacion_boltzmann():
             "T": 20.0,
             "en_kelvin": False,
             "N_total": 1.0e12,
+            "g1": 1.0,
+            "g2": 1.0,
         },
     })
     assert res_semi.ok

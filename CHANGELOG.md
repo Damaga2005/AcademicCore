@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-18 (33) - Física, tanda D5: termodinámica, calor y física estadística sin valores por defecto
+
+- `termodinamica`, `transferencia_calor` y `estadistica_termica` (18 operaciones) sin `.get(clave, valor)` (eran 99), con 4 selectores cerrados y los booleanos (`en_kelvin`, `expansion_libre`) obligatorios y validados.
+- Ramas que fijaban un valor, ahora `MISSING_INPUT`: Wien con el cuerpo humano, conducción con madera de 30 cm, radiación con un cilindro de 20×40 cm, U0 = 50 meV, ΔE = 0,5 eV, N = 1 mol. Ya no se inventan la densidad del gas ideal (aire) ni las poblaciones absolutas (N1 = 10¹⁰).
+- Diferencial de todos los literales de test: 53 comparados, 1 diferencia intencionada. Nuevo `tests/test_fisica_sin_defaults_termo.py` (29 tests; 15/15 mutaciones). Quedan 217 defaults en 8 ficheros.
+
 ## 2026-11-18 (32) - Física, tanda D4: ondas mecánicas, acústica y óptica sin valores por defecto
 
 - 4 ficheros (11 operaciones: vibraciones/ondas/óptica de bachillerato, óptica ondulatoria, acústica, óptica geométrica y ABCD) sin `.get(clave, valor)` (eran 147) y con 9 selectores cerrados. Las constantes del aire en acústica son obligatorias.

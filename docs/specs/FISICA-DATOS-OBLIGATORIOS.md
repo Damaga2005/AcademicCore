@@ -41,9 +41,10 @@ Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/
 | Electromagnetismo (72 operaciones: 64 propias + 8 de `examens_upc_electromagnetisme` que solo delegan) | `electrostatica`, `capacitat`, `corrent_continu`, `camp_magnetic`, `fonts_camp_magnetic`, `induccio_magnetica`, `electromagnetisme_canonico`, `electromagnetisme_motor`, `medis_dielectrics_magnetics`, `maxwell_ones` | **Sin defaults** (D2): 0 `.get` con valor; 11 selectores cerrados; 11 ramas `else` (y un `.get(k)` + `else`) que fijaban un valor, sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_em.py`: puertas AST, ablación, modos desconocidos, ramas sin dato y regresiones |
 | Ondas electromagnéticas (31 operaciones) | `ones_electromagnetiques_motor`, `ones_electromagnetiques_pulsades`, `ones_electromagnetiques_cw`, `guies_dones_i_incidencia`, `medis_amb_perdues` | **Sin defaults** (D3): 0 `.get` con valor (eran 351); 16 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas.py`: puerta AST, ablación (también de las claves de los sub-dicts), modos desconocidos, ramas sin dato y regresiones |
 | Ondas mecánicas, acústica y óptica (11 operaciones) | `vibracions_ones_optica`, `optica_ondulatoria`, `acustica_ones`, `optica_geometrica_abcd` | **Sin defaults** (D4): 0 `.get` con valor (eran 147); 9 selectores cerrados (incluido el tipo de elemento ABCD); ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas_optica.py`: puerta AST, ablación de la muestra y de una variante por rama (también de las claves de los elementos de lista), modos desconocidos, ramas sin dato y regresiones |
-| Resto de Física | 11 ficheros: termodinámica, sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **316** `.get` con valor | — |
+| Termodinámica, calor y física estadística (18 operaciones) | `termodinamica`, `transferencia_calor`, `estadistica_termica` | **Sin defaults** (D5): 0 `.get` con valor (eran 99); 4 selectores cerrados; 7 booleanos obligatorios y validados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_termo.py`: puerta AST, ablación (muestras, 18 variantes y elementos de lista), modos desconocidos, booleanos, ramas sin dato y regresiones |
+| Resto de Física | 8 ficheros: sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **217** `.get` con valor | — |
 
-Pendiente por fichero (`.get` con valor, conteo de D4): `solido_rigido` 48, `relativitat_nuclear_particules` 38, `transferencia_calor` 35, `termodinamica` 32, `estadistica_termica` 32, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
+Pendiente por fichero (`.get` con valor, conteo de D5): `solido_rigido` 48, `relativitat_nuclear_particules` 38, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
 
 **Corrección del conteo de D2.** El 814 de D2 contaba también las llamadas anidadas, aunque el texto decía lo contrario. Con el mismo método, D2 dejó 814 y D3 deja 463 (814 − 351). Sin contar las anidadas serían 707 y 396. El 1339 de D1 se midió de otra forma que no se ha reconstruido, así que no se compara con estos.
 
@@ -159,9 +160,33 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 | Batería física (72 ficheros de test, con los de D1, D2 y D3, más el nuevo) | antes de D4: 1999 pasan; después: **2031 pasan** (+32 nuevos), 31 omitidos, 14 xfail, 0 fallos |
 | Ruff en los ficheros tocados | 2 → 2 avisos (los mismos, anteriores) |
 
+## 3 quinquies. Tanda D5: termodinámica, calor y física estadística (local, 2026-11-18)
+
+**Qué cambió en el motor**
+
+- Las 99 llamadas `.get(clave, valor)` reescritas a mano como `num`/`req`. Datos que antes ponía el motor y ahora hay que dar: grados de libertad (antes 5, gas diatómico), n = 1 mol, estados de los procesos (p2 = 1,5·p1, V2 = 2·V1…), índice politrópico 1,3, temperaturas de los ciclos, las propiedades del agua en la conducción cilíndrica (1000 kg/m³ y 4185,6 J/(kg·K)), la masa molar (O2 en Maxwell, N2 en la atmósfera), g = 9,81, degeneraciones g1 = g2 = 1, etc.
+- Ramas que fijaban un valor: Wien sin T ni λ calculaba el cuerpo humano (36,5 °C); conducción sin capas usaba madera de 30 cm; radiación sin área usaba un cilindro de r = 20 cm y l = 40 cm; energías de Maxwell sin barrera usaban U0 = 50 meV; dos niveles sin ΔE usaban 0,5 eV; entropía de Boltzmann sin N usaba 1 mol; partición en dos mitades sin n1 usaba N/2.
+- Selectores cerrados (4): tipo de gas en la equipartición (antes cualquier texto tomaba 5 grados de libertad, o los dados), proceso, modo de entropía de Boltzmann y `unidades_energia` (antes cualquier texto distinto de «j» era eV; ahora solo eV o J, y obligatorio con `U0`).
+- Booleanos obligatorios y validados (7 usos: `en_kelvin` en 6 funciones, `expansion_libre`): antes `bool("no")` era `True`.
+- Resultados que no se pueden calcular ya no salen inventados: la densidad del gas ideal sin masa molar (antes aire seco); las poblaciones absolutas de dos niveles sin N1 ni N_total (antes N1 = 10¹⁰).
+- Deducciones que se mantienen (no son defaults): Cp = Cv + R (Mayer) si no se da Cp; Cv = f·R/2 si se dan los grados de libertad; N = n·N_A; la etiqueta de un cuerpo en el equilibrio (`cuerpo_i`), que ahora rechaza nombres repetidos (antes se pisaban en el resultado).
+- Ahora se rechazan: la fracción de Maxwell con solo uno de los límites del intervalo (antes se ignoraba en silencio); `razon_expansion` ≤ 1 en Carnot; n, p1, V1 ≤ 0 en los procesos.
+
+**Opcionales declarados**: `M_mol` del gas ideal (densidad), `v` de Maxwell (f(v) en ese punto), `N1`/`N_total` (poblaciones absolutas) y el `nombre` de un cuerpo.
+
+| Comprobación | Resultado |
+|:---|:---|
+| Diferencial D5: todos los literales de los 4 ficheros de test que usan estas operaciones | **53 comparados, 1 diferente**, intencionado: el gas ideal ya no devuelve la densidad del aire sin masa molar |
+| Muestras: motor anterior vs actual | 18 comparadas, 1 diferente (la misma densidad) |
+| Batería física | antes de D5: 2031 pasan; después: 2031 + **29 nuevos** de `test_fisica_sin_defaults_termo.py`, 0 fallos |
+| `tests/test_fisica_sin_defaults_termo.py` | 29 tests; ablación de 18 muestras y 18 variantes: 0 supervivientes fuera de los 5 declarados |
+| Mutaciones (15: aire por defecto, f = 5 con tipo desconocido, `en_kelvin` por defecto, madera, cuerpo humano, nombres repetidos, cilindro, Cv = 2,5R, N = N_A, U0 = 50 meV, eV por defecto, ΔE = 0,5 eV, N1 = 10¹⁰, intervalo a medias, Cp fijo) | **15/15 detectadas** (la de Cp fijo sobrevivió al primer intento; el test comprueba ahora que los tres caminos de la entropía coinciden) |
+| Ruff en los ficheros tocados | 6 → 5 avisos, ninguno nuevo (se va el `unsupported` sin uso de `transferencia_calor`) |
+
 ## 4. Lo que no está probado
 
 - **El resto de Física** (§2) sigue con valores por defecto.
+- **Regla 11 en D5**: los valores rellenados en `test_physics_problemas_upc.py` y `test_physics_part3.py` (grados de libertad = 5, `en_kelvin`, g = 9,81, propiedades del agua…) son los que ponía el motor, no se han cotejado con los enunciados UPC.
 - **Regla 11 en D4**: los valores rellenados en los tests de bachillerato/PAU (`fase_inicial_rad` = 0, `sentido` = «+x») son los que ponía el motor, no se han cotejado con los enunciados.
 - **Regla 11 en D3**: igual que en D2, los valores rellenados en tests de exámenes EAFO/UPC (`test_physics_examenes_*_eafo.py`, `test_physics_incidencia_guies_examenes.py`, `test_physics_medis_amb_perdues_examenes.py`, `test_physics_polaritzacio_examenes_upc.py`…) son los que ponía el motor (por ejemplo `c` = 3·10⁸ m/s), no se han cotejado con cada enunciado.
 - **Regla 11 en D2**: los valores rellenados en tests de exámenes UPC y problemas (`test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_bloques_bachillerato_pau.py`…) son los que ponía el motor; el diferencial prueba que el motor da lo mismo que antes, **no** que esos valores sean los del enunciado.

@@ -19,7 +19,13 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    falta,
+    num,
+    req,
+    unsupported,
+)
 
 #: Constante universal de los gases ideales (J / (mol K))
 R_GAS = 8.31446261815324
@@ -29,6 +35,24 @@ K_B = 1.380649e-23
 N_A = 6.02214076e23
 #: Carga elemental (C) o factor eV a J
 EV_A_JOULE = 1.602176634e-19
+
+
+def _hay(entrada: dict[str, Any], *claves: str) -> bool:
+    return any(entrada.get(c) is not None for c in claves)
+
+
+def _booleano(entrada: dict[str, Any], clave: str) -> bool:
+    v = req(entrada, clave)
+    if not isinstance(v, bool):
+        raise error("BAD_INPUT", f"«{clave}» debe ser true o false, llegó {v!r}")
+    return v
+
+
+def _entero(entrada: dict[str, Any], clave: str) -> int:
+    x = num(entrada, clave)
+    if x != int(x):
+        raise error("BAD_INPUT", f"«{clave}» debe ser entero, llegó {x}")
+    return int(x)
 
 
 def variacion_entropia_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -47,10 +71,9 @@ def variacion_entropia_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[
       - Expansión libre irreversible (Joule): Delta(S_gas) = n * R * ln(V2 / V1) > 0,
         Delta(S_entorno) = 0 => Delta(S_universo) > 0 (Segundo Principio).
     """
-    n = float(entrada.get("n", 1.0))
-    f = int(entrada.get("grados_libertad", 5))
-    Cv = float(entrada.get("Cv", (float(f) / 2.0) * R_GAS))
-    Cp = float(entrada.get("Cp", Cv + R_GAS))
+    n = num(entrada, "n")
+    if n <= 0:
+        raise error("BAD_VALUES", "n debe ser positivo")
 
     # Lectura de estados (1 y 2)
     T1 = entrada.get("T1")
@@ -61,10 +84,10 @@ def variacion_entropia_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[
     p2 = entrada.get("p2")
 
     # Si se proporciona expansión libre irreversible
-    es_expansion_libre = bool(entrada.get("expansion_libre", False))
+    es_expansion_libre = _booleano(entrada, "expansion_libre")
     if es_expansion_libre:
-        v1_val = float(entrada.get("V1", 1.0))
-        v2_val = float(entrada.get("V2", 2.0))
+        v1_val = num(entrada, "V1")
+        v2_val = num(entrada, "V2")
         if v2_val <= v1_val or v1_val <= 0:
             raise error("BAD_EXPANSION", "En expansión libre se requiere V2 > V1 > 0")
         delta_S = n * R_GAS * math.log(v2_val / v1_val)
@@ -99,6 +122,18 @@ def variacion_entropia_gas_ideal(entrada: dict[str, Any], traza: Trace) -> dict[
                 ("expansion_irreversible_vacio", "cumplida"),
             ),
         }
+
+    # Capacidades molares: Cv dada o de los grados de libertad (Cv = f R / 2); Cp dada o por Mayer (Cp = Cv + R)
+    if _hay(entrada, "Cv"):
+        Cv = num(entrada, "Cv")
+    elif _hay(entrada, "grados_libertad"):
+        f = num(entrada, "grados_libertad")
+        if f < 1 or f != int(f):
+            raise error("BAD_INPUT", f"«grados_libertad» debe ser un entero positivo, llegó {f}")
+        Cv = (f / 2.0) * R_GAS
+    else:
+        raise falta("Cv", "grados_libertad")
+    Cp = num(entrada, "Cp") if _hay(entrada, "Cp") else Cv + R_GAS
 
     # Completar variables faltantes si se dispone de al menos 2 por estado
     if T1 is not None and V1 is not None and p1 is None:
@@ -185,13 +220,18 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       - "microestados": dados directamente Omega1 y Omega2 (o solo Omega).
       - "particion_dos_estados": N partículas entre dos mitades de recipiente con multiplicidad binomial.
     """
-    modo = entrada.get("modo", "expansion_volumen").lower()
+    modo = str(req(entrada, "modo")).lower()
 
     if modo == "expansion_volumen":
-        n = float(entrada.get("n", 1.0))
-        N = float(entrada.get("N", n * N_A))
-        V1 = float(entrada.get("V1", 0.010))
-        V2 = float(entrada.get("V2", 0.020))
+        # N moléculas, o n moles (N = n N_A)
+        if _hay(entrada, "N"):
+            N = num(entrada, "N")
+        elif _hay(entrada, "n"):
+            N = num(entrada, "n") * N_A
+        else:
+            raise falta("N", "n")
+        V1 = num(entrada, "V1")
+        V2 = num(entrada, "V2")
         if V2 <= 0 or V1 <= 0 or N <= 0:
             raise error("BAD_INPUT", "V1, V2 y N deben ser estrictamente positivos")
 
@@ -234,7 +274,7 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         }
 
     elif modo == "microestados":
-        omega = float(entrada.get("Omega", 1.0e20))
+        omega = num(entrada, "Omega")
         if omega <= 0:
             raise error("BAD_OMEGA", "El número de microestados Omega debe ser > 0")
         S = K_B * math.log(omega)
@@ -261,8 +301,10 @@ def entropia_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         }
 
     elif modo == "particion_dos_estados":
-        N = int(entrada.get("N", 100))
-        n1 = int(entrada.get("n1", N // 2))
+        N = _entero(entrada, "N")
+        n1 = _entero(entrada, "n1")
+        if N < 1:
+            raise error("BAD_N", "N >= 1 requerido")
         if not (0 <= n1 <= N):
             raise error("BAD_N", "0 <= n1 <= N requerido")
         n2 = N - n1
@@ -321,10 +363,10 @@ def distribucion_maxwell_boltzmann_velocidades(entrada: dict[str, Any], traza: T
       - O2 (M = 32 g/mol = 0.032 kg/mol) -> v_RMS ≈ 478 m/s
       - N2 (M = 28 g/mol = 0.028 kg/mol) -> v_RMS ≈ 511 m/s
     """
-    T_in = float(entrada.get("T", 293.15))
-    es_kelvin = entrada.get("en_kelvin", True)
+    T_in = num(entrada, "T")
+    es_kelvin = _booleano(entrada, "en_kelvin")
     T = T_in if es_kelvin else T_in + 273.15
-    M_mol = float(entrada.get("M_mol", 0.032))  # kg/mol (por defecto O2 = 0.032)
+    M_mol = num(entrada, "M_mol")  # kg/mol
 
     if T <= 0 or M_mol <= 0:
         raise error("BAD_INPUT", "Temperatura absoluta T > 0 y masa molar M_mol > 0 requeridos")
@@ -338,7 +380,7 @@ def distribucion_maxwell_boltzmann_velocidades(entrada: dict[str, Any], traza: T
     v_eval = entrada.get("v")
     f_v = None
     if v_eval is not None:
-        v_val = float(v_eval)
+        v_val = num(entrada, "v")
         cte = 4.0 * math.pi * ((M_mol / (2.0 * math.pi * R_GAS * T)) ** 1.5)
         f_v = cte * (v_val ** 2) * math.exp(-M_mol * (v_val ** 2) / (2.0 * R_GAS * T))
 
@@ -346,9 +388,11 @@ def distribucion_maxwell_boltzmann_velocidades(entrada: dict[str, Any], traza: T
     v_min = entrada.get("v_min")
     v_max = entrada.get("v_max")
     fraccion_intervalo = None
+    if (v_min is None) != (v_max is None):
+        raise falta("v_min y v_max (los dos, para la fracción en el intervalo)")
     if v_min is not None and v_max is not None:
-        vmin_f = max(0.0, float(v_min))
-        vmax_f = float(v_max)
+        vmin_f = max(0.0, num(entrada, "v_min"))
+        vmax_f = num(entrada, "v_max")
         if vmax_f > vmin_f:
             steps = 200
             h = (vmax_f - vmin_f) / steps
@@ -430,7 +474,7 @@ def distribucion_maxwell_boltzmann_energias(entrada: dict[str, Any], traza: Trac
       Para x >> 1, la aproximación asintótica habitual es:
         P_aprox ≈ (2 / sqrt(pi)) * sqrt(x) * exp(-x)
     """
-    T = float(entrada.get("T", 300.0))  # Kelvin
+    T = num(entrada, "T")  # Kelvin
     if T <= 0:
         raise error("BAD_TEMPERATURE", "La temperatura absoluta debe ser positiva")
 
@@ -439,21 +483,26 @@ def distribucion_maxwell_boltzmann_energias(entrada: dict[str, Any], traza: Trac
     kBT_eV = kBT_J / EV_A_JOULE
 
     # Barrera U0 dada en eV o en Joules
-    unidades_energia = entrada.get("unidades_energia", "eV").lower()
-    if "U0_eV" in entrada:
-        U0_eV = float(entrada["U0_eV"])
+    if _hay(entrada, "U0_eV"):
+        U0_eV = num(entrada, "U0_eV")
         U0_J = U0_eV * EV_A_JOULE
-    elif "U0_J" in entrada:
-        U0_J = float(entrada["U0_J"])
+    elif _hay(entrada, "U0_J"):
+        U0_J = num(entrada, "U0_J")
         U0_eV = U0_J / EV_A_JOULE
-    else:
-        # Por defecto Ejemplo 6.e1: U0 = 50 meV = 0.050 eV
-        U0_eV = float(entrada.get("U0", 0.050))
+    elif _hay(entrada, "U0"):
+        # U0 genérico: las unidades son obligatorias (antes se suponían eV)
+        U0 = num(entrada, "U0")
+        unidades_energia = str(req(entrada, "unidades_energia")).lower()
         if unidades_energia == "j":
-            U0_J = U0_eV
+            U0_J = U0
             U0_eV = U0_J / EV_A_JOULE
-        else:
+        elif unidades_energia == "ev":
+            U0_eV = U0
             U0_J = U0_eV * EV_A_JOULE
+        else:
+            raise error("BAD_INPUT", f"unidades_energia no soportadas: {unidades_energia} (eV o J)")
+    else:
+        raise falta("U0_eV", "U0_J", "U0 con unidades_energia")
 
     if U0_J < 0:
         raise error("BAD_BARRIER", "La barrera de potencial U0 debe ser >= 0")
@@ -540,13 +589,13 @@ def atmosfera_barometrica_distribucion(entrada: dict[str, Any], traza: Trace) ->
     donde la altura de escala atmosférica es:
       H = (R * T) / (M * g)
     """
-    z = float(entrada.get("z", 10000.0))       # altura en metros (10 km)
-    rho_0 = float(entrada.get("rho_0", 1.30))  # kg/m^3 al nivel del mar
-    T_in = float(entrada.get("T", 27.0))
-    en_kelvin = bool(entrada.get("en_kelvin", False))
+    z = num(entrada, "z")          # altura en metros
+    rho_0 = num(entrada, "rho_0")  # kg/m^3 al nivel del mar
+    T_in = num(entrada, "T")
+    en_kelvin = _booleano(entrada, "en_kelvin")
     T = T_in if en_kelvin else T_in + 273.15
-    M_mol = float(entrada.get("M_mol", 0.028)) # N2 puro: 28 g/mol = 0.028 kg/mol
-    g = float(entrada.get("g", 9.81))
+    M_mol = num(entrada, "M_mol")  # kg/mol
+    g = num(entrada, "g")
 
     if rho_0 <= 0 or T <= 0 or M_mol <= 0 or g <= 0 or z < 0:
         raise error("BAD_INPUT", "rho_0 > 0, T > 0, M_mol > 0, g > 0 y z >= 0 requeridos")
@@ -610,23 +659,22 @@ def niveles_poblacion_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[s
       - Láser (C7.7.1): N_1 = 10^10 electrones, Delta(E) = 0.50 eV, T = 350 K => N_2 ≈ 641
       - Semiconductor (C7.3.3): población total N_tot = 10^12 electrones, Delta(E) = 0.2 eV o 0.6 eV
     """
-    T_in = float(entrada.get("T", 350.0))
-    en_kelvin = bool(entrada.get("en_kelvin", True))
+    T_in = num(entrada, "T")
+    en_kelvin = _booleano(entrada, "en_kelvin")
     T = T_in if en_kelvin else T_in + 273.15
 
-    # Delta E dado en eV o en Joules
-    if "delta_E_eV" in entrada:
-        dE_eV = float(entrada["delta_E_eV"])
+    # Delta E dado en eV o en Joules («delta_E» sin sufijo: eV, como siempre)
+    if _hay(entrada, "delta_E_eV", "delta_E"):
+        dE_eV = num(entrada, "delta_E_eV", "delta_E")
         dE_J = dE_eV * EV_A_JOULE
-    elif "delta_E_J" in entrada:
-        dE_J = float(entrada["delta_E_J"])
+    elif _hay(entrada, "delta_E_J"):
+        dE_J = num(entrada, "delta_E_J")
         dE_eV = dE_J / EV_A_JOULE
     else:
-        dE_eV = float(entrada.get("delta_E", 0.50))
-        dE_J = dE_eV * EV_A_JOULE
+        raise falta("delta_E_eV", "delta_E_J")
 
-    g1 = float(entrada.get("g1", 1.0))
-    g2 = float(entrada.get("g2", 1.0))
+    g1 = num(entrada, "g1")
+    g2 = num(entrada, "g2")
 
     if T <= 0 or dE_J < 0 or g1 <= 0 or g2 <= 0:
         raise error("BAD_INPUT", "T > 0, delta_E >= 0 y degeneraciones g1, g2 > 0 requeridos")
@@ -637,27 +685,25 @@ def niveles_poblacion_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[s
     razon_poblaciones = (g2 / g1) * factor_boltzmann
 
     # Cálculo según datos proporcionados (N1 o N_total)
-    if "N1" in entrada:
-        N1 = float(entrada["N1"])
+    # Poblaciones absolutas solo si se da N1 o N_total (antes N1 = 1e10 por defecto)
+    N1 = N2 = N_tot = None
+    if _hay(entrada, "N1"):
+        N1 = num(entrada, "N1")
         N2 = N1 * razon_poblaciones
         N_tot = N1 + N2
-    elif "N_total" in entrada:
-        N_tot = float(entrada["N_total"])
+    elif _hay(entrada, "N_total"):
+        N_tot = num(entrada, "N_total")
         # N1 + N2 = N_tot con N2 = N1 * razon => N1 * (1 + razon) = N_tot
         N1 = N_tot / (1.0 + razon_poblaciones)
         N2 = N_tot - N1
-    else:
-        # Por defecto problema C7.7.1: N1 = 1e10
-        N1 = 1.0e10
-        N2 = N1 * razon_poblaciones
-        N_tot = N1 + N2
 
     traza.add(
         kind="metodo",
         rule="estadistica.boltzmann.dos_niveles",
         label="Ocupación térmica de estados de energía (Factor de Boltzmann)",
-        before=f"Delta_E={dE_eV:.3g} eV, T={T:.1f} K, N1={N1:.3e}",
-        after=f"x=dE/(kT)={x:.4g}, N2={N2:.4g} electrones ({N2:.0f}), razon N2/N1={razon_poblaciones:.3e}",
+        before=f"Delta_E={dE_eV:.3g} eV, T={T:.1f} K" + (f", N1={N1:.3e}" if N1 is not None else ""),
+        after=f"x=dE/(kT)={x:.4g}" + (f", N2={N2:.4g} electrones ({N2:.0f})" if N2 is not None else "")
+        + f", razon N2/N1={razon_poblaciones:.3e}",
         why="Distribución canónica clásica para niveles discretos N_2/N_1 = (g2/g1)*exp(-Delta E / kT) (UPC C7.1 y C7.3).",
     )
 
@@ -675,10 +721,16 @@ def niveles_poblacion_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[s
             "factor_adimensional_x": x,
             "factor_boltzmann": factor_boltzmann,
             "razon_poblaciones_N2_N1": razon_poblaciones,
-            "poblacion_inferior_N1": N1,
-            "poblacion_superior_N2": N2,
-            "poblacion_superior_entera": round(N2),
-            "poblacion_total": N_tot,
+            **(
+                {
+                    "poblacion_inferior_N1": N1,
+                    "poblacion_superior_N2": N2,
+                    "poblacion_superior_entera": round(N2),
+                    "poblacion_total": N_tot,
+                }
+                if N1 is not None
+                else {}
+            ),
         },
         "unidades": {
             "temperatura_K": "K",

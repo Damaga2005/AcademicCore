@@ -228,6 +228,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "conductividad": 0.13,
     },
     "conduccion_cilindrica_transitorio": {
+        "densidad_fluido": 1000.0,
+        "calor_especifico_fluido": 4185.6,
         "R1": 0.040,
         "R2": 0.042,
         "L": 0.150,
@@ -263,6 +265,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "T": 293.15,
     },
     "proceso_termodinamico": {
+        "grados_libertad": 5,
         "proceso": "isotermo",
         "n": 1.0,
         "p1": 100000.0,
@@ -270,12 +273,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "V2": 0.048,
     },
     "ciclo_carnot": {
+        "en_kelvin": True,
         "T_H": 600.0,
         "T_C": 300.0,
         "n": 1.0,
         "razon_expansion": 2.0,
     },
     "variacion_entropia_gas_ideal": {
+        "expansion_libre": False,
         "n": 1.0,
         "T1": 300.0,
         "V1": 0.010,
@@ -290,6 +295,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "V2": 0.020,
     },
     "distribucion_maxwell_boltzmann_velocidades": {
+        "en_kelvin": True,
         "T": 293.15,
         "M_mol": 0.032,
         "v": 478.0,
@@ -345,6 +351,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "k": 1120.0,
     },
     "ciclo_otto": {
+        "grados_libertad": 5,
         "Va": 5.0e-4,
         "Pa": 100000.0,
         "Ta": 293.15,
@@ -352,18 +359,24 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "Tc": 1023.15,
     },
     "oscilaciones_piston_gas": {
+        "g": 9.81,
         "h": 3.0,
         "A": 2.0e-4,
         "m": 10.0,
         "gamma": 1.40,
     },
     "atmosfera_barometrica_distribucion": {
+        "M_mol": 0.028,
+        "g": 9.81,
         "z": 10000.0,
         "rho_0": 1.30,
         "T": 27.0,
         "en_kelvin": False,
     },
     "niveles_poblacion_boltzmann": {
+        "en_kelvin": True,
+        "g1": 1.0,
+        "g2": 1.0,
         "delta_E_eV": 0.50,
         "T": 350.0,
         "N1": 1.0e10,

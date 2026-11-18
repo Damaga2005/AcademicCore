@@ -18,12 +18,26 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import error, falta, num, req
 
 #: Constante de Stefan-Boltzmann (SI: W / (m^2 K^4))
 SIGMA_STEFAN = 5.670374419e-8
 #: Constante de desplazamiento de Wien (m * K)
 CONSTANTE_WIEN = 2.897771955e-3
+
+
+def _booleano(entrada: dict[str, Any], clave: str) -> bool:
+    v = req(entrada, clave)
+    if not isinstance(v, bool):
+        raise error("BAD_INPUT", f"«{clave}» debe ser true o false, llegó {v!r}")
+    return v
+
+
+def _lista_de_objetos(entrada: dict[str, Any], clave: str) -> list[dict[str, Any]]:
+    v = entrada[clave]
+    if not isinstance(v, (list, tuple)) or not v or not all(isinstance(x, dict) for x in v):
+        raise error("BAD_INPUT", f"«{clave}» debe ser una lista no vacía de objetos")
+    return list(v)
 
 
 def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -33,14 +47,15 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     Temperatura de equilibrio: T_eq = Sum(C_i * T_i) / Sum(C_i)
     Variación de entropía del universo: Delta(S_U) = Sum(C_i * ln(T_eq / T_i)) >= 0
     """
-    cuerpos = entrada.get("cuerpos", [])
-    if not cuerpos:
-        # Fallback a formato simple de 2 cuerpos
-        Ca = float(entrada.get("C_A", 350.0))
-        Cb = float(entrada.get("C_B", 50.0))
-        Ta = float(entrada.get("T_A", 27.0))  # °C o K
-        Tb = float(entrada.get("T_B", 83.0))
-        es_kelvin = entrada.get("en_kelvin", False)
+    if entrada.get("cuerpos") is not None:
+        cuerpos = _lista_de_objetos(entrada, "cuerpos")  # temperaturas en K
+    else:
+        # Formato simple de 2 cuerpos
+        Ca = num(entrada, "C_A")
+        Cb = num(entrada, "C_B")
+        Ta = num(entrada, "T_A")  # °C o K
+        Tb = num(entrada, "T_B")
+        es_kelvin = _booleano(entrada, "en_kelvin")
         if not es_kelvin:
             Ta_k = Ta + 273.15
             Tb_k = Tb + 273.15
@@ -55,8 +70,8 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     sum_ct = 0.0
     sum_c = 0.0
     for c in cuerpos:
-        cap = float(c.get("C", 100.0))
-        temp = float(c.get("T", 300.0))
+        cap = num(c, "C")
+        temp = num(c, "T")
         if cap <= 0:
             raise error("BAD_CAPACITY", "La capacidad calorífica C debe ser estrictamente positiva")
         if temp <= 0:
@@ -69,10 +84,12 @@ def equilibrio_termico_contacto(entrada: dict[str, Any], traza: Trace) -> dict[s
     # Calores transferidos y variación de entropía
     calores = {}
     delta_S_total = 0.0
-    for c in cuerpos:
-        nombre = c.get("nombre", "cuerpo")
-        cap = float(c.get("C", 100.0))
-        temp = float(c.get("T", 300.0))
+    for i, c in enumerate(cuerpos, 1):
+        nombre = str(c["nombre"]) if c.get("nombre") is not None else f"cuerpo_{i}"  # etiqueta, no un dato
+        if nombre in calores:
+            raise error("BAD_INPUT", f"nombre de cuerpo repetido: {nombre}")
+        cap = num(c, "C")
+        temp = num(c, "T")
         Q_i = cap * (T_eq - temp)
         calores[nombre] = Q_i
         delta_S_total += cap * math.log(T_eq / temp)
@@ -121,24 +138,25 @@ def conduccion_termica_fourier(entrada: dict[str, Any], traza: Trace) -> dict[st
     Resistencia térmica total en serie: R_total = Sum(R_i)
     Corriente térmica (potencia calorífica): I = Delta(T) / R_total = Q_punto
     """
-    S = float(entrada.get("S", 18.0))  # Área en m^2 (Ejemplo 2.e2: 3m x 6m = 18 m^2)
-    delta_T = float(entrada.get("delta_T", 23.0))  # 25°C - 2°C = 23 K
-    capas = entrada.get("capas")
+    S = num(entrada, "S")  # Área en m^2
+    delta_T = num(entrada, "delta_T")  # K
 
     if S <= 0 or delta_T < 0:
         raise error("BAD_INPUT", "Área S > 0 y salto térmico delta_T >= 0 requeridos")
 
-    if capas is None:
-        # Capa simple por defecto: madera (e = 0.30 m, kappa = 0.13 W/(m K))
-        e = float(entrada.get("espesor", 0.30))
-        kappa = float(entrada.get("conductividad", 0.13))
-        capas = [{"nombre": "madera", "espesor": e, "conductividad": kappa}]
+    if entrada.get("capas") is not None:
+        capas = _lista_de_objetos(entrada, "capas")
+    elif entrada.get("espesor") is not None or entrada.get("conductividad") is not None:
+        # Capa simple
+        capas = [{"espesor": num(entrada, "espesor"), "conductividad": num(entrada, "conductividad")}]
+    else:
+        raise falta("capas", "espesor y conductividad")
 
     r_total = 0.0
     resistencias_capas = []
     for c in capas:
-        e_i = float(c.get("espesor", 0.10))
-        k_i = float(c.get("conductividad", 0.10))
+        e_i = num(c, "espesor")
+        k_i = num(c, "conductividad")
         if e_i <= 0 or k_i <= 0:
             raise error("BAD_LAYER", "El espesor y la conductividad térmica deben ser positivos")
         r_i = e_i / (k_i * S)
@@ -146,8 +164,8 @@ def conduccion_termica_fourier(entrada: dict[str, Any], traza: Trace) -> dict[st
         r_total += r_i
 
     # Corriente térmica I = Delta(T) / R_total
-    I = delta_T / r_total if r_total > 0 else float("inf")
-    conductancia_total = 1.0 / r_total if r_total > 0 else 0.0
+    I = delta_T / r_total  # r_total > 0: cada capa tiene e > 0 y kappa > 0
+    conductancia_total = 1.0 / r_total
 
     traza.add(
         kind="metodo",
@@ -194,14 +212,16 @@ def conduccion_cilindrica_transitorio(entrada: dict[str, Any], traza: Trace) -> 
     Constante de tiempo de enfriamiento/calentamiento: tau = R_term * C_fluido
     Evolución temporal: T(t) = T_ext - (T_ext - T_inicial) * exp(-t / tau)
     """
-    R1 = float(entrada.get("R1", 0.040))  # Radio interior: 40 mm
-    R2 = float(entrada.get("R2", 0.042))  # Radio exterior: 42 mm
-    L = float(entrada.get("L", 0.150))    # Longitud: 150 mm
-    kappa = float(entrada.get("conductividad", 0.70))  # Vidrio: 0.7 W/(m K)
-    T_int = float(entrada.get("T_inicial", 5.0))       # 5°C
-    T_ext = float(entrada.get("T_exterior", 25.0))     # 25°C
-    densidad = float(entrada.get("densidad_fluido", 1000.0))  # Agua: 1000 kg/m^3
-    ce = float(entrada.get("calor_especifico_fluido", 4185.6)) # J / (kg K)
+    R1 = num(entrada, "R1")  # Radio interior (m)
+    R2 = num(entrada, "R2")  # Radio exterior (m)
+    L = num(entrada, "L")    # Longitud (m)
+    kappa = num(entrada, "conductividad")  # W/(m K)
+    T_int = num(entrada, "T_inicial")
+    T_ext = num(entrada, "T_exterior")
+    densidad = num(entrada, "densidad_fluido")  # kg/m^3
+    ce = num(entrada, "calor_especifico_fluido")  # J / (kg K)
+    if densidad <= 0 or ce <= 0:
+        raise error("BAD_INPUT", "La densidad y el calor específico del fluido deben ser positivos")
 
     if R2 <= R1 or R1 <= 0 or L <= 0 or kappa <= 0:
         raise error("BAD_GEOMETRY", "R2 > R1 > 0 y L, kappa > 0 requeridos")
@@ -267,21 +287,23 @@ def radiacion_stefan_boltzmann(entrada: dict[str, Any], traza: Trace) -> dict[st
     Potencia neta radiada hacia un entorno a temperatura T_C:
       Q_punto_neto = A * alfa * sigma * (T_H^4 - T_C^4)
     """
-    T_H_in = float(entrada.get("T_H", 200.0))  # °C o K
-    T_C_in = float(entrada.get("T_C", 25.0))
-    es_kelvin = entrada.get("en_kelvin", False)
+    T_H_in = num(entrada, "T_H")  # °C o K
+    T_C_in = num(entrada, "T_C")
+    es_kelvin = _booleano(entrada, "en_kelvin")
 
     T_H = T_H_in if es_kelvin else T_H_in + 273.15
     T_C = T_C_in if es_kelvin else T_C_in + 273.15
-    alfa = float(entrada.get("emisividad", 0.90))
+    alfa = num(entrada, "emisividad")
 
     # Superficie: dada directamente o por dimensiones cilíndricas (Ejemplo 2.e4)
-    if "A" in entrada:
-        A = float(entrada["A"])
-    else:
-        r = float(entrada.get("r", 0.20))
-        l = float(entrada.get("l", 0.40))
+    if entrada.get("A") is not None:
+        A = num(entrada, "A")
+    elif entrada.get("r") is not None or entrada.get("l") is not None:
+        r = num(entrada, "r")
+        l = num(entrada, "l")
         A = 2.0 * math.pi * r * l + 2.0 * math.pi * (r ** 2)
+    else:
+        raise falta("A", "r y l (cilindro)")
 
     if A <= 0 or not (0 < alfa <= 1.0) or T_H <= 0 or T_C <= 0:
         raise error("BAD_INPUT", "A > 0, 0 < emisividad <= 1 y temperaturas absolutas > 0 requeridos")
@@ -340,22 +362,19 @@ def ley_desplazamiento_wien(entrada: dict[str, Any], traza: Trace) -> dict[str, 
     lambda_in = entrada.get("lambda_max")
 
     if T_in is not None:
-        T = float(T_in)
+        T = num(entrada, "T")
         if T <= 0:
             raise error("BAD_TEMPERATURE", "La temperatura absoluta debe ser positiva")
         lambda_max = CONSTANTE_WIEN / T
         frecuencia_pico = 299792458.0 / lambda_max
     elif lambda_in is not None:
-        lambda_max = float(lambda_in)
+        lambda_max = num(entrada, "lambda_max")
         if lambda_max <= 0:
             raise error("BAD_WAVELENGTH", "La longitud de onda debe ser estrictamente positiva")
         T = CONSTANTE_WIEN / lambda_max
         frecuencia_pico = 299792458.0 / lambda_max
     else:
-        # Por defecto cuerpo humano a 36.5°C = 309.65 K (en los apuntes p. 223)
-        T = 36.5 + 273.15
-        lambda_max = CONSTANTE_WIEN / T
-        frecuencia_pico = 299792458.0 / lambda_max
+        raise falta("T", "lambda_max")
 
     traza.add(
         kind="metodo",
@@ -396,10 +415,10 @@ def conveccion_termica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     Q_punto = h * S * (T_H - T_0)
     """
-    h = float(entrada.get("h", 10.0))  # W / (m^2 K)
-    S = float(entrada.get("S", 2.0))   # m^2
-    T_H = float(entrada.get("T_H", 60.0))
-    T_0 = float(entrada.get("T_0", 20.0))
+    h = num(entrada, "h")  # W / (m^2 K)
+    S = num(entrada, "S")  # m^2
+    T_H = num(entrada, "T_H")
+    T_0 = num(entrada, "T_0")
 
     if h <= 0 or S <= 0:
         raise error("BAD_INPUT", "El coeficiente h y el área S deben ser positivos")
