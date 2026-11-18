@@ -43,9 +43,9 @@ Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/
 | Ondas mecánicas, acústica y óptica (11 operaciones) | `vibracions_ones_optica`, `optica_ondulatoria`, `acustica_ones`, `optica_geometrica_abcd` | **Sin defaults** (D4): 0 `.get` con valor (eran 147); 9 selectores cerrados (incluido el tipo de elemento ABCD); ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas_optica.py`: puerta AST, ablación de la muestra y de una variante por rama (también de las claves de los elementos de lista), modos desconocidos, ramas sin dato y regresiones |
 | Termodinámica, calor y física estadística (18 operaciones) | `termodinamica`, `transferencia_calor`, `estadistica_termica` | **Sin defaults** (D5): 0 `.get` con valor (eran 99); 4 selectores cerrados; 7 booleanos obligatorios y validados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_termo.py`: puerta AST, ablación (muestras, 18 variantes y elementos de lista), modos desconocidos, booleanos, ramas sin dato y regresiones |
 | Sólido rígido, sistemas de partículas, colisiones, gravitación y fluidos (24 operaciones) | `solido_rigido`, `colisiones`, `sistema_particulas`, `gravitacio_i_fluids`, `camp_gravitatori` | **Sin defaults** (D6): 0 `.get` con valor (eran 149); 6 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT`; nuevo `vector` en `contrato.py` | `tests/test_fisica_sin_defaults_mecanica2.py`: puerta AST, ablación (muestras, 16 variantes y elementos de lista), modos desconocidos, ramas sin dato y regresiones |
-| Resto de Física | 3 ficheros: física moderna y errores | **Pendiente.** Quedan **68** `.get` con valor | — |
+| Física moderna y errores (8 operaciones) | `relativitat_nuclear_particules`, `cuantica_estat_solid`, `errores` | **Sin defaults** (D7): 0 `.get` con valor (eran 68); 2 selectores cerrados (modo nuclear, proceso de partículas); el modo de partículas, que no comprobaba nada, ahora comprueba la conservación | `tests/test_fisica_sin_defaults_moderna.py`: puerta AST por fichero y **puerta global de todo `physics/`**, ablación, modos desconocidos, ramas sin dato y regresiones |
 
-Pendiente por fichero (`.get` con valor, conteo de D6): `relativitat_nuclear_particules` 38, `cuantica_estat_solid` 21, `errores` 9.
+**Estado global tras D7**: 0 `.get(clave, valor)` en `physics/` salvo las 8 lecturas del sobre en `calculadoras.py` (§1). Lo comprueba `test_puerta_global_ningun_fichero_de_fisica_tiene_get_con_valor`. Esto cubre la forma `.get` con valor; otras formas de default (ramas `else` que fijan un número, caídas de selector) se han buscado fichero a fichero en D1–D7, sin una puerta automática que las detecte todas (§4).
 
 **Corrección del conteo de D2.** El 814 de D2 contaba también las llamadas anidadas, aunque el texto decía lo contrario. Con el mismo método, D2 dejó 814 y D3 deja 463 (814 − 351). Sin contar las anidadas serían 707 y 396. El 1339 de D1 se midió de otra forma que no se ha reconstruido, así que no se compara con estos.
 
@@ -207,9 +207,34 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 | Mutaciones (15: dimensiones a 1 m, caída de tipo, 300 rpm, θ = 0,35, coeficiente por defecto en colisiones, velocidades a medias, `v_CM` = 0, k = 1/L, prensa siempre, Torricelli recortado, r_eval por defecto, LEO a 600 km, masa en el punto saltada, caída de modo, superposición que pide M) | **15/15 detectadas** (un primer mutante era idéntico al original, error mío; se sustituyó) |
 | Ruff en los ficheros tocados | 7 → 5 avisos, ninguno nuevo |
 
+## 3 septies. Tanda D7: física moderna y errores (local, 2026-11-18)
+
+**Qué cambió en el motor**
+
+- 68 llamadas `.get(clave, valor)` reescritas. Datos que antes ponía el motor: masa del electrón como masa en reposo, la carga del electrón para la partícula acelerada de De Broglie, el Sol (5800 K) en Planck, sodio (2,3 eV) y 250 nm en el fotoeléctrico, 90° en Compton, el electrón y 1 nm en el pozo, el silicio (Eg, Nc, Nv, movilidades, Nd = 10²² m⁻³) en semiconductores, Z = 2 y A = 4, la reacción D + T, N0 = 10²⁰, y a = b = 1 ± 0,01 en la propagación de errores.
+- Ramas que fijaban un valor: 0,8 c sin velocidad; helio-4 (4,001506 u) sin masa del núcleo; T½ = 60 s sin periodo; proceso «beta menos» sin proceso.
+- Selectores cerrados: `modo` nuclear (antes cualquier texto desconocido era radiactividad) y `proceso` de partículas.
+- **Defecto corregido (cálculo que no se hacía)**: el modo de partículas devolvía «reacción permitida» y conservación de Q, B y L `True`, con sello verificado, **para cualquier proceso**, sin comprobar nada. Ahora suma Q, B, L_e y L_μ de reactivos y productos (catálogo explícito: leptones, neutrinos, fotón, protón, neutrón, piones; procesos con nombre: beta menos y más, muón, pion+), y verifica de forma independiente que la carga de cada hadrón sumada desde sus quarks coincide con el catálogo. Solo mira números cuánticos, no el balance de energía (lo dice la hipótesis del resultado): la beta más de un protón libre sale permitida por números cuánticos aunque esté prohibida por energía.
+- **Defecto corregido**: la barrera de potencial con E ≥ V0 daba T = 1 y R = 0; ahora usa T = 1/(1 + V0² sin²(k₂a)/(4E(E−V0))) y, para E = V0, T = 1/(1 + m a² V0/(2ħ²)). E ≤ 0 es `BAD_INPUT`.
+- **Defecto corregido**: en la propagación de errores, con a = 0 (o b = 0) el error relativo se tomaba 0 y el resultado salía más exacto de lo que es; ahora se usan derivadas parciales absolutas (|b|Δa + |a|Δb en el producto, Δa/|b| + |a|Δb/b² en el cociente, |n·a^(n−1)|Δa en la potencia), que coinciden con la suma de errores relativos cuando a, b ≠ 0 (segundo camino del sello). El error relativo no se devuelve si c = 0 (antes 0 %). a^n con a < 0 y n no entero, o a = 0 y n < 1, es `BAD_INPUT`.
+- Resultados que no se pueden calcular ya no salen inventados: tiempo dilatado y longitud contraída sin t0/L0; potencia y densidad espectral de Planck sin área ni λ; el efecto túnel sin barrera (bloque opcional, con sus tres datos); λ y f de la transición desde n = 1 (antes 0).
+- El reescritor automático habría evaluado `energia_cinetica_eV` antes de mirar `energia_cinetica_J`; se reescribió a mano.
+
+**Opcionales declarados**: `area_m2` y `lambda_eval_m` (Planck), `tiempo_propio_s` y `longitud_propia_m`, `particula_m_kg` y `particula_V_acelerador` (De Broglie, que exige además `particula_q_C`); la barrera como bloque (quitar uno solo de sus tres datos falla, lo comprueba su propio test).
+
+| Comprobación | Resultado |
+|:---|:---|
+| Diferencial D7: todos los literales de los 3 ficheros de test que usan estas operaciones | **52 comparados, 1 diferente**, intencionado: el modo de partículas ya no devuelve el catálogo ni las composiciones fijas; las banderas de conservación del test (beta menos) siguen `True`, ahora calculadas |
+| Muestras: motor anterior vs actual | **8/8 iguales** |
+| Batería física | antes de D7: 2086 pasan (con D4–D6); después: 2086 + **27 nuevos**, 0 fallos |
+| `tests/test_fisica_sin_defaults_moderna.py` | 27 tests; ablación de 8 muestras y 15 variantes: 0 supervivientes fuera de los 6 declarados; puerta global de `physics/` |
+| Mutaciones (15: 0,8 c, helio-4, 60 s, caída a radiactividad, «permitida» siempre, conservación siempre, beta menos por defecto, t0 = 1 µs, carga del electrón, barrera por defecto, T = 1 con E > V0, λ = 0 en n = 1, área de 1 m², error de a nulo, 0 % con c = 0) | **15/15 detectadas** (la del área sobrevivió al primer intento; se añadió su test) |
+| Ruff en los ficheros tocados | 1 → 0 (un `SIM401` nuevo que pide `.get` con valor se silencia con su motivo) |
+
 ## 4. Lo que no está probado
 
-- **El resto de Física** (§2) sigue con valores por defecto.
+- **Otras formas de default**: la puerta global solo mira `.get(clave, valor)`. Ramas `else` que fijan un número y caídas de selector se buscaron a mano en cada tanda; puede quedar alguna que no se vio.
+- **Regla 11 en D7**: los valores rellenados en `test_physics_cuantica_fluids.py` (masa del electrón, parámetros del silicio) son los que ponía el motor, no se han cotejado con los enunciados.
 - **Regla 11 en D6**: los valores rellenados en `test_physics_bloques_bachillerato_pau.py`, `test_physics_cuantica_fluids.py`, `test_physics_part2.py` y `test_physics_problemas_upc.py` (g, μ, presión atmosférica, constantes de la Tierra…) son los que ponía el motor, no se han cotejado con los enunciados.
 - **Regla 11 en D5**: los valores rellenados en `test_physics_problemas_upc.py` y `test_physics_part3.py` (grados de libertad = 5, `en_kelvin`, g = 9,81, propiedades del agua…) son los que ponía el motor, no se han cotejado con los enunciados UPC.
 - **Regla 11 en D4**: los valores rellenados en los tests de bachillerato/PAU (`fase_inicial_rad` = 0, `sentido` = «+x») son los que ponía el motor, no se han cotejado con los enunciados.

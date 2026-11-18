@@ -61,6 +61,7 @@ def test_schrodinger_pozo_i_tunel():
             "v0_barrera_ev": 5.0,
             "e_particula_ev": 2.0,
             "ancho_barrera_nm": 0.5,
+            "masa_particula_kg": 9.1093837015e-31,
         },
     })
     assert res.ok
@@ -80,6 +81,10 @@ def test_semiconductores_fermi_i_dopatge():
             "bandgap_ev": 1.12,
             "nd_donantes_m3": 1.0e22,
             "na_aceptores_m3": 0.0,
+            "nc_efectivo_m3": 2.8e+25,
+            "nv_efectivo_m3": 1.04e+25,
+            "mu_n_movilidad": 0.14,
+            "mu_p_movilidad": 0.045,
         },
     })
     assert res.ok

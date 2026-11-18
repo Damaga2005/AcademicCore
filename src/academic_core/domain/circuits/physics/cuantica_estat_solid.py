@@ -26,6 +26,7 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
 )
 
 # Constantes físicas universales (CODATA / SI)
@@ -40,14 +41,21 @@ WIEN_B = 2.897771955e-3         # m * K
 LAMBDA_COMPTON = 2.42631023867e-12  # m (h / (m_e * c))
 
 
+def _hay(entrada: dict[str, Any], *claves: str) -> bool:
+    return any(entrada.get(c) is not None for c in claves)
+
+
 def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general de radiación de cuerpo negro (Planck, Wien, Stefan-Boltzmann)."""
-    temperatura_k = float(entrada.get("temperatura_k", 5800.0))  # Sol por defecto
-    emisividad = float(entrada.get("emisividad", 1.0))
-    area_m2 = float(entrada.get("area_m2", 1.0))
-    lambda_eval_m = float(entrada.get("lambda_eval_m", 500e-9))   # 500 nm
+    temperatura_k = num(entrada, "temperatura_k")
+    emisividad = num(entrada, "emisividad")
+    # El área y la longitud de onda de evaluación solo añaden la potencia y la densidad espectral
+    # (antes 1 m² y 500 nm por defecto)
+    area_m2 = num(entrada, "area_m2") if _hay(entrada, "area_m2") else None
+    lambda_eval_m = num(entrada, "lambda_eval_m") if _hay(entrada, "lambda_eval_m") else None
 
-    if temperatura_k <= 0 or emisividad <= 0 or emisividad > 1.0 or area_m2 <= 0 or lambda_eval_m <= 0:
+    if temperatura_k <= 0 or emisividad <= 0 or emisividad > 1.0 or (area_m2 is not None and area_m2 <= 0) \
+            or (lambda_eval_m is not None and lambda_eval_m <= 0):
         raise error("BAD_INPUT", "Temperatura, área y longitud de onda deben ser positivas, emisividad en (0, 1]")
 
     # 1. Ley de desplazamiento de Wien: lambda_max = b / T
@@ -56,12 +64,13 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
 
     # 2. Ley de Stefan-Boltzmann: I = eps * sigma * T^4, Potencia = I * Area
     intensidad_total = emisividad * SIGMA_SB * (temperatura_k**4)
-    potencia_total = intensidad_total * area_m2
+    potencia_total = intensidad_total * area_m2 if area_m2 is not None else None
 
     # 3. Distribución espectral de Planck:
-    exponente = (H_PLANCK * C_LIGHT) / (lambda_eval_m * K_BOLTZMANN * temperatura_k)
-    if exponente > 700:
-        u_planck = 0.0
+    if lambda_eval_m is None:
+        u_planck = radianza_espectral = None
+    elif (exponente := (H_PLANCK * C_LIGHT) / (lambda_eval_m * K_BOLTZMANN * temperatura_k)) > 700:
+        u_planck = 0.0  # exp(-700) ~ 1e-304: por debajo de la precisión doble, no un default
         radianza_espectral = 0.0
     else:
         denom = math.exp(exponente) - 1.0
@@ -79,8 +88,9 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
         kind="metodo",
         rule="radiacio.cos_negre_planck",
         label=f"Radiación de Planck y Cuerpo Negro (T={temperatura_k:.1f} K)",
-        before=f"T={temperatura_k} K, eps={emisividad}, Area={area_m2} m2, lambda_eval={lambda_eval_m*1e9:.1f} nm",
-        after=f"lambda_max={lambda_max*1e9:.2f} nm, I_total={intensidad_total:.2e} W/m2, P_total={potencia_total:.2e} W",
+        before=f"T={temperatura_k} K, eps={emisividad}",
+        after=f"lambda_max={lambda_max*1e9:.2f} nm, I_total={intensidad_total:.2e} W/m2"
+        + (f", P_total={potencia_total:.2e} W" if potencia_total is not None else ""),
         why="Postulado cuántico de Planck e integración analítica sobre el espectro electromagnético completo.",
     )
 
@@ -88,14 +98,13 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
         "valores": {
             "temperatura_k": temperatura_k,
             "emisividad": emisividad,
-            "area_m2": area_m2,
             "lambda_max_m": lambda_max,
             "lambda_max_nm": lambda_max * 1e9,
             "frecuencia_pico_hz": frecuencia_pico,
             "intensidad_total_w_m2": intensidad_total,
-            "potencia_total_w": potencia_total,
-            "u_planck_j_m4": u_planck,
-            "radianza_espectral_w_m3": radianza_espectral,
+            **({"area_m2": area_m2, "potencia_total_w": potencia_total} if area_m2 is not None else {}),
+            **({"u_planck_j_m4": u_planck, "radianza_espectral_w_m3": radianza_espectral}
+               if lambda_eval_m is not None else {}),
         },
         "unidades": {
             "temperatura_k": "K",
@@ -115,9 +124,9 @@ def calculadora_radiacio_cos_negre_planck(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_efecte_fotoelectric_compton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para efecto fotoeléctrico, longitud de onda De Broglie y dispersión Compton."""
-    lambda_incidente_m = float(entrada.get("lambda_incidente_m", 250e-9))  # 250 nm UV
-    trabajo_extraccion_ev = float(entrada.get("trabajo_extraccion_ev", 2.3))  # e.g., Sodio ~2.3 eV
-    angulo_compton_deg = float(entrada.get("angulo_compton_deg", 90.0))
+    lambda_incidente_m = num(entrada, "lambda_incidente_m")
+    trabajo_extraccion_ev = num(entrada, "trabajo_extraccion_ev")
+    angulo_compton_deg = num(entrada, "angulo_compton_deg")
 
     if lambda_incidente_m <= 0 or trabajo_extraccion_ev <= 0:
         raise error("BAD_INPUT", "Longitud de onda y función de trabajo deben ser positivas")
@@ -213,14 +222,20 @@ def calculadora_efecte_fotoelectric_compton(entrada: dict[str, Any], traza: Trac
 
 def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para pozo infinito 1D y efecto túnel a través de barrera de potencial."""
-    ancho_pozo_nm = float(entrada.get("ancho_pozo_nm", 1.0))
-    masa_particula_kg = float(entrada.get("masa_particula_kg", M_ELECTRON))
-    nivel_n = int(entrada.get("nivel_n", 1))
+    ancho_pozo_nm = num(entrada, "ancho_pozo_nm")
+    masa_particula_kg = num(entrada, "masa_particula_kg")
+    n_in = num(entrada, "nivel_n")
+    if n_in != int(n_in):
+        raise error("BAD_INPUT", f"«nivel_n» debe ser entero, llegó {n_in}")
+    nivel_n = int(n_in)
 
-    # Parámetros para efecto túnel
-    v0_barrera_ev = float(entrada.get("v0_barrera_ev", 5.0))
-    e_particula_ev = float(entrada.get("e_particula_ev", 2.0))
-    ancho_barrera_nm = float(entrada.get("ancho_barrera_nm", 0.5))
+    # Barrera (efecto túnel): opcional, pero con sus tres datos (antes 5 eV, 2 eV y 0,5 nm por defecto)
+    TUNEL = ("v0_barrera_ev", "e_particula_ev", "ancho_barrera_nm")
+    hay_tunel = _hay(entrada, *TUNEL)
+    if hay_tunel:
+        v0_barrera_ev, e_particula_ev, ancho_barrera_nm = (num(entrada, k) for k in TUNEL)
+        if e_particula_ev <= 0 or v0_barrera_ev < 0 or ancho_barrera_nm <= 0:
+            raise error("BAD_INPUT", "Barrera: E > 0, V0 >= 0 y ancho > 0 requeridos")
 
     if ancho_pozo_nm <= 0 or masa_particula_kg <= 0 or nivel_n < 1:
         raise error("BAD_INPUT", "El ancho del pozo y la masa deben ser positivos, nivel cuántico n >= 1")
@@ -241,38 +256,45 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
         lambda_fot_m = 0.0
         frecuencia_transicion = 0.0
 
-    # 2. Efecto túnel a través de barrera rectangular finita (E < V0):
-    a_m = ancho_barrera_nm * 1e-9
-    v0_j = v0_barrera_ev * Q_E
-    e_j = e_particula_ev * Q_E
-
-    if e_particula_ev < v0_barrera_ev and e_particula_ev > 0:
-        kappa = math.sqrt(2.0 * masa_particula_kg * (v0_j - e_j)) / H_BAR
-        sinh_val = math.sinh(min(kappa * a_m, 100.0))
-        factor_denom = (v0_j**2) / (4.0 * e_j * (v0_j - e_j))
-        t_tunel = 1.0 / (1.0 + factor_denom * (sinh_val**2))
-        r_reflexion = 1.0 - t_tunel
-        if kappa * a_m > 1.0:
-            t_aprox = 16.0 * (e_j / v0_j) * (1.0 - e_j / v0_j) * math.exp(-2.0 * kappa * a_m)
+    # 2. Barrera rectangular finita: E < V0 (túnel), E = V0 y E > V0 (antes: T = 1 y R = 0 si E >= V0)
+    tunel: dict[str, Any] = {}
+    t_tunel = None
+    if hay_tunel:
+        a_m = ancho_barrera_nm * 1e-9
+        v0_j = v0_barrera_ev * Q_E
+        e_j = e_particula_ev * Q_E
+        if e_j < v0_j:
+            kappa = math.sqrt(2.0 * masa_particula_kg * (v0_j - e_j)) / H_BAR
+            sinh_val = math.sinh(min(kappa * a_m, 100.0))
+            factor_denom = (v0_j**2) / (4.0 * e_j * (v0_j - e_j))
+            t_tunel = 1.0 / (1.0 + factor_denom * (sinh_val**2))
+            if kappa * a_m > 1.0:
+                t_aprox = 16.0 * (e_j / v0_j) * (1.0 - e_j / v0_j) * math.exp(-2.0 * kappa * a_m)
+            else:
+                t_aprox = t_tunel
+            tunel["kappa_atenuacion_m_inv"] = kappa
+            tunel["coeficiente_transmision_aprox"] = t_aprox
+        elif e_j == v0_j:
+            t_tunel = 1.0 / (1.0 + masa_particula_kg * (a_m**2) * v0_j / (2.0 * H_BAR**2))
         else:
-            t_aprox = t_tunel
-    else:
-        kappa = 0.0
-        t_tunel = 1.0
-        r_reflexion = 0.0
-        t_aprox = 1.0
+            k2 = math.sqrt(2.0 * masa_particula_kg * (e_j - v0_j)) / H_BAR
+            t_tunel = 1.0 / (1.0 + (v0_j**2) * (math.sin(k2 * a_m) ** 2) / (4.0 * e_j * (e_j - v0_j)))
+        tunel["coeficiente_transmision_tunel"] = t_tunel
+        tunel["coeficiente_reflexion"] = 1.0 - t_tunel
 
     # Doble vía de verificación:
     e_n_b = ((nivel_n**2) * (math.pi**2) * (H_BAR**2)) / (2.0 * masa_particula_kg * (l_m**2))
     verificado = math.isclose(e_n_j, e_n_b, rel_tol=1e-5)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "schrodinger.pozo_tunel", f"E{nivel_n}={e_n_ev:.4f}eV, T={t_tunel:.3e}")
+    texto_t = f", T={t_tunel:.3e}" if t_tunel is not None else ""
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "schrodinger.pozo_tunel", f"E{nivel_n}={e_n_ev:.4f}eV{texto_t}")
 
     traza.add(
         kind="metodo",
         rule="cuantica.schrodinger_pozo_tunel",
-        label=f"Ecuación de Schrödinger 1D (Pozo L={ancho_pozo_nm} nm, Barrera V0={v0_barrera_ev} eV)",
-        before=f"Pozo n={nivel_n}, Barrera E={e_particula_ev} eV, V0={v0_barrera_ev} eV, a={ancho_barrera_nm} nm",
-        after=f"E_n={e_n_ev:.4f} eV, T_tunel={t_tunel:.3e}, R_reflexion={r_reflexion:.4f}, kappa={kappa:.2e} m^-1",
+        label=f"Ecuación de Schrödinger 1D (Pozo L={ancho_pozo_nm} nm)",
+        before=f"Pozo n={nivel_n}" + (f", Barrera E={e_particula_ev} eV, V0={v0_barrera_ev} eV, a={ancho_barrera_nm} nm"
+                                     if hay_tunel else ""),
+        after=f"E_n={e_n_ev:.4f} eV" + (f", T={t_tunel:.3e}, R={1.0 - t_tunel:.4f}" if hay_tunel else ""),
         why="Solución analítica exacta de la ecuación de Schrödinger estacionaria unidimensional.",
     )
 
@@ -282,12 +304,10 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
             "nivel_n": nivel_n,
             "energia_nivel_ev": e_n_ev,
             "delta_e_n_a_1_ev": delta_e_j / Q_E,
-            "lambda_fot_transicion_nm": lambda_fot_m * 1e9 if nivel_n > 1 else 0.0,
-            "frecuencia_transicion_hz": frecuencia_transicion,
-            "coeficiente_transmision_tunel": t_tunel,
-            "coeficiente_reflexion": r_reflexion,
-            "coeficiente_transmision_aprox": t_aprox,
-            "kappa_atenuacion_m_inv": kappa,
+            # sin transición desde n = 1: no hay fotón (antes λ = 0 y f = 0)
+            **({"lambda_fot_transicion_nm": lambda_fot_m * 1e9, "frecuencia_transicion_hz": frecuencia_transicion}
+               if nivel_n > 1 else {}),
+            **tunel,
         },
         "unidades": {
             "ancho_pozo_nm": "nm",
@@ -304,14 +324,16 @@ def calculadora_schrodinger_pou_i_tunel(entrada: dict[str, Any], traza: Trace) -
 
 def calculadora_semiconductors_fermi_i_dopatge(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para semiconductores (distribución de Fermi, concentración de portadores y dopaje)."""
-    temperatura_k = float(entrada.get("temperatura_k", 300.0))   # Temperatura ambiente 300 K
-    bandgap_ev = float(entrada.get("bandgap_ev", 1.12))          # Silicio ~1.12 eV
-    nc_m3 = float(entrada.get("nc_efectivo_m3", 2.8e25))         # Densidad efectiva estados BC Si
-    nv_m3 = float(entrada.get("nv_efectivo_m3", 1.04e25))        # Densidad efectiva estados BV Si
-    nd_donantes_m3 = float(entrada.get("nd_donantes_m3", 1e22))  # Dopaje tipo n
-    na_aceptores_m3 = float(entrada.get("na_aceptores_m3", 0.0)) # Dopaje tipo p
-    mu_n_m2_vs = float(entrada.get("mu_n_movilidad", 0.14))       # m^2 / (V * s) electrones
-    mu_p_m2_vs = float(entrada.get("mu_p_movilidad", 0.045))      # m^2 / (V * s) huecos
+    temperatura_k = num(entrada, "temperatura_k")
+    bandgap_ev = num(entrada, "bandgap_ev")
+    nc_m3 = num(entrada, "nc_efectivo_m3")       # densidad efectiva de estados de la BC
+    nv_m3 = num(entrada, "nv_efectivo_m3")       # densidad efectiva de estados de la BV
+    nd_donantes_m3 = num(entrada, "nd_donantes_m3")
+    na_aceptores_m3 = num(entrada, "na_aceptores_m3")
+    mu_n_m2_vs = num(entrada, "mu_n_movilidad")  # m^2 / (V * s) electrones
+    mu_p_m2_vs = num(entrada, "mu_p_movilidad")  # m^2 / (V * s) huecos
+    if nd_donantes_m3 < 0 or na_aceptores_m3 < 0:
+        raise error("BAD_INPUT", "Las concentraciones de dopantes deben ser >= 0")
 
     if temperatura_k <= 0 or bandgap_ev <= 0 or nc_m3 <= 0 or nv_m3 <= 0:
         raise error("BAD_INPUT", "Temperatura, bandgap y densidades de estados deben ser positivas")

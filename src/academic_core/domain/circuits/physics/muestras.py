@@ -1257,6 +1257,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "angulo_compton_deg": 60.0,
     },
     "calculadora_schrodinger_pou_i_tunel": {
+        "masa_particula_kg": 9.1093837015e-31,
         "ancho_pozo_nm": 1.0,
         "nivel_n": 2,
         "v0_barrera_ev": 4.0,
@@ -1264,6 +1265,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "ancho_barrera_nm": 0.3,
     },
     "calculadora_semiconductors_fermi_i_dopatge": {
+        "nc_efectivo_m3": 2.8e+25,
+        "nv_efectivo_m3": 1.04e+25,
+        "mu_n_movilidad": 0.14,
+        "mu_p_movilidad": 0.045,
         "temperatura_k": 300.0,
         "bandgap_ev": 1.12,
         "nd_donantes_m3": 1e22,

@@ -18,7 +18,12 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    num,
+    req,
+    unsupported,
+)
 
 
 def contar_cifras_significativas(valor_str: str) -> int:
@@ -69,16 +74,16 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
       - cociente: c = a / b, Delta(c)/|c| = Delta(a)/|a| + Delta(b)/|b|
       - potencia: c = a^n, Delta(c)/|c| = |n| * Delta(a)/|a|
     """
-    op = entrada.get("operacion", "suma").lower()
-    a = float(entrada.get("a", 1.0))
-    da = float(entrada.get("delta_a", 0.01))
+    op = str(req(entrada, "operacion")).lower()
+    a = num(entrada, "a")
+    da = num(entrada, "delta_a")
 
     if da < 0:
         raise error("NEGATIVE_ERROR", "La incertidumbre delta_a debe ser no negativa")
 
     if op in ("suma", "resta"):
-        b = float(entrada.get("b", 1.0))
-        db = float(entrada.get("delta_b", 0.01))
+        b = num(entrada, "b")
+        db = num(entrada, "delta_b")
         if db < 0:
             raise error("NEGATIVE_ERROR", "La incertidumbre delta_b debe ser no negativa")
 
@@ -103,7 +108,8 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
                 "resultado": c,
                 "incertidumbre_absoluta": dc,
                 "incertidumbre_gaussiana": dc_gauss,
-                "error_relativo_porcentaje": (dc / abs(c) * 100.0) if c != 0 else 0.0,
+                # con c = 0 el error relativo no existe (antes salía 0 %)
+                **({"error_relativo_porcentaje": dc / abs(c) * 100.0} if c != 0 else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
             "unidades": {},
@@ -115,55 +121,68 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
         }
 
     elif op in ("producto", "cociente"):
-        b = float(entrada.get("b", 1.0))
-        db = float(entrada.get("delta_b", 0.01))
+        b = num(entrada, "b")
+        db = num(entrada, "delta_b")
         if db < 0:
             raise error("NEGATIVE_ERROR", "La incertidumbre delta_b debe ser no negativa")
         if op == "cociente" and b == 0:
             raise error("ZERO_DIVISION", "División por cero en propagación de errores")
 
         c = a * b if op == "producto" else a / b
-        # Error relativo total (Ec. 6.13): Delta(c)/c = Delta(a)/a + Delta(b)/b
-        err_rel_a = da / abs(a) if a != 0 else 0.0
-        err_rel_b = db / abs(b) if b != 0 else 0.0
-        err_rel_c = err_rel_a + err_rel_b
-        dc = err_rel_c * abs(c)
-        # Cuadratura gaussiana relativa
-        err_rel_gauss = math.hypot(err_rel_a, err_rel_b)
-        dc_gauss = err_rel_gauss * abs(c)
+        # Derivadas parciales (equivale a sumar errores relativos, Ec. 6.13, cuando a y b no son 0;
+        # antes, con a = 0 o b = 0, ese error relativo se tomaba 0 y el resultado parecía exacto)
+        if op == "producto":
+            ta, tb = abs(b) * da, abs(a) * db
+        else:
+            ta, tb = da / abs(b), abs(a) * db / (b**2)
+        dc = ta + tb
+        dc_gauss = math.hypot(ta, tb)
+        err_rel_c = dc / abs(c) if c != 0 else None
 
         traza.add(
             kind="metodo",
             rule=f"errores.propagacion.{op}",
             label=f"Propagación de incertidumbre en {op}",
             before=f"a = {a} ± {da}, b = {b} ± {db}",
-            after=f"c = {c:.4g} ± {dc:.4g} (err_rel={err_rel_c*100:.3g}%)",
+            after=f"c = {c:.4g} ± {dc:.4g}" + (f" (err_rel={err_rel_c*100:.3g}%)" if err_rel_c is not None else ""),
             why="Para producto y cociente, los errores relativos se suman en el caso más desfavorable (Ec. 6.13).",
         )
 
-        sello = Seal(VERIFIED, "diferenciacion_logaritmica_y_gauss", f"err_rel={err_rel_c*100:.2f}%")
+        # Segundo camino (si a, b != 0): suma de errores relativos (diferenciación logarítmica)
+        if a != 0 and b != 0:
+            dc_log = (da / abs(a) + db / abs(b)) * abs(c)
+            verificado = math.isclose(dc, dc_log, rel_tol=1e-9, abs_tol=1e-300)
+            sello = Seal(VERIFIED if verificado else DISCREPANT, "diferenciacion_logaritmica_y_gauss",
+                         f"dc={dc:.4g}, dc_log={dc_log:.4g}")
+        else:
+            sello = Seal(NUMERIC_ONLY, "derivadas_parciales", "a o b = 0: sin camino logarítmico independiente")
         return {
             "valores": {
                 "resultado": c,
                 "incertidumbre_absoluta": dc,
                 "incertidumbre_gaussiana": dc_gauss,
-                "error_relativo_porcentaje": err_rel_c * 100.0,
+                **({"error_relativo_porcentaje": err_rel_c * 100.0} if err_rel_c is not None else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
             "unidades": {},
             "sello": sello,
             "hipotesis": (
                 ("variables_independientes", "cumplida"),
-                ("pequenas_desviaciones_relativas", "cumplida" if err_rel_c < 0.20 else "aproximacion_al_limite"),
+                ("pequenas_desviaciones_relativas",
+                 "cumplida" if err_rel_c is not None and err_rel_c < 0.20 else "aproximacion_al_limite"),
             ),
         }
 
     elif op == "potencia":
-        n = float(entrada.get("n", 2.0))
+        n = num(entrada, "n")
+        if a < 0 and n != int(n):
+            raise error("BAD_INPUT", "a^n con a < 0 y n no entero no es real")
+        if a == 0 and n < 1:
+            raise error("BAD_INPUT", "a^n con a = 0 y n < 1: la derivada no existe")
         c = a ** n
-        err_rel_a = da / abs(a) if a != 0 else 0.0
-        err_rel_c = abs(n) * err_rel_a
-        dc = err_rel_c * abs(c)
+        # dc = |n a^(n-1)| da (equivale a |n| Delta(a)/|a| relativo si a != 0; antes con a = 0 daba 0)
+        dc = abs(n * a ** (n - 1)) * da if n != 0 else 0.0
+        err_rel_c = dc / abs(c) if c != 0 else None
 
         traza.add(
             kind="metodo",
@@ -179,7 +198,7 @@ def propagacion_errores(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
             "valores": {
                 "resultado": c,
                 "incertidumbre_absoluta": dc,
-                "error_relativo_porcentaje": err_rel_c * 100.0,
+                **({"error_relativo_porcentaje": err_rel_c * 100.0} if err_rel_c is not None else {}),
                 "texto_acotado": formatear_cifra_error(c, dc),
             },
             "unidades": {},
@@ -200,7 +219,7 @@ def estadistica_experimental(entrada: dict[str, Any], traza: Trace) -> dict[str,
       - Error estándar de la media: s_m = s / sqrt(N)
       - Expresión acotada: bar(v) +- s
     """
-    muestras = [float(x) for x in entrada.get("muestras", [])]
+    muestras = [float(x) for x in req(entrada, "muestras")]
     N = len(muestras)
 
     if N < 2:

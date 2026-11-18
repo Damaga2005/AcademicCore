@@ -34,6 +34,9 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 # Constantes físicas universales (CODATA / SI)
@@ -54,7 +57,7 @@ BOHR_RADIUS_A0 = 5.29177210903e-11 # m
 
 def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para cinemática y dinámica de la Relatividad Especial de Einstein."""
-    m0 = float(entrada.get("masa_en_reposo_kg", entrada.get("m0", M_ELECTRON_KG)))
+    m0 = num(entrada, "masa_en_reposo_kg", "m0")
 
     if m0 < 0:
         raise error("BAD_INPUT", "La masa en reposo debe ser no negativa")
@@ -64,7 +67,7 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
         beta = float(entrada["beta"])
         v = beta * C_LIGHT
     elif "velocidad_m_s" in entrada or "v" in entrada:
-        v = float(entrada.get("velocidad_m_s", entrada.get("v", 0.8 * C_LIGHT)))
+        v = num(entrada, "velocidad_m_s", "v")
         beta = v / C_LIGHT
     elif "factor_gamma" in entrada:
         gamma_in = float(entrada["factor_gamma"])
@@ -72,15 +75,19 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
             raise error("BAD_INPUT", "El factor gamma debe ser >= 1")
         beta = math.sqrt(1.0 - (1.0 / (gamma_in**2)))
         v = beta * C_LIGHT
-    elif "energia_cinetica_J" in entrada or "energia_cinetica_eV" in entrada:
-        Ek_in = float(entrada.get("energia_cinetica_J", float(entrada.get("energia_cinetica_eV", 1.0e6)) * Q_E))
+    elif entrada.get("energia_cinetica_J") is not None or entrada.get("energia_cinetica_eV") is not None:
+        if entrada.get("energia_cinetica_J") is not None:
+            Ek_in = num(entrada, "energia_cinetica_J")
+        else:
+            Ek_in = num(entrada, "energia_cinetica_eV") * Q_E
         E0 = m0 * (C_LIGHT**2)
-        gamma_in = 1.0 + (Ek_in / E0) if E0 > 0 else 1.0
+        if E0 <= 0:
+            raise error("BAD_INPUT", "con energía cinética hace falta una masa en reposo positiva")
+        gamma_in = 1.0 + (Ek_in / E0)
         beta = math.sqrt(1.0 - (1.0 / (gamma_in**2)))
         v = beta * C_LIGHT
     else:
-        beta = 0.8  # 0.8 c por defecto
-        v = beta * C_LIGHT
+        raise falta("beta", "velocidad_m_s", "factor_gamma", "energia_cinetica_J", "energia_cinetica_eV")
 
     if abs(beta) >= 1.0:
         raise error("PHYSICAL_LIMIT", "Una partícula con masa en reposo no puede alcanzar o superar la velocidad de la luz c")
@@ -89,12 +96,13 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
     gamma = 1.0 / math.sqrt(1.0 - beta**2)
 
     # 2. Dilatación del tiempo propio: Delta_t = gamma * Delta_t0
-    t0 = float(entrada.get("tiempo_propio_s", entrada.get("t0", 1.0e-6)))
-    t_dilatado = gamma * t0
+    # (el tiempo y la longitud propios solo añaden su resultado: antes 1 µs y 100 m por defecto)
+    t0 = num(entrada, "tiempo_propio_s", "t0") if _hay(entrada, "tiempo_propio_s", "t0") else None
+    t_dilatado = gamma * t0 if t0 is not None else None
 
     # 3. Contracción de la longitud propia: L = L0 / gamma
-    L0 = float(entrada.get("longitud_propia_m", entrada.get("L0", 100.0)))
-    L_contraida = L0 / gamma
+    L0 = num(entrada, "longitud_propia_m", "L0") if _hay(entrada, "longitud_propia_m", "L0") else None
+    L_contraida = L0 / gamma if L0 is not None else None
 
     # 4. Masa relativista y momento lineal relativista:
     m_relativista = gamma * m0
@@ -130,7 +138,10 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
         rule="relatividad.lorentz_einstein",
         label=f"Relatividad Especial de Einstein (v={beta:.3f} c)",
         before=f"m0={m0:.2e} kg, v={v:.2e} m/s, beta={beta:.4f}",
-        after=f"gamma={gamma:.4f}, Delta_t={t_dilatado*1e6:.2f} µs, L={L_contraida:.2f} m, Ek={E_cinetica_MeV:.3f} MeV",
+        after=f"gamma={gamma:.4f}"
+        + (f", Delta_t={t_dilatado*1e6:.2f} µs" if t_dilatado is not None else "")
+        + (f", L={L_contraida:.2f} m" if L_contraida is not None else "")
+        + f", Ek={E_cinetica_MeV:.3f} MeV",
         why="Invarianza de la velocidad de la luz en todos los sistemas inerciales y cuadrivector momento-energía.",
     )
 
@@ -139,10 +150,8 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
             "velocidad_m_s": v,
             "velocidad_fraccion_c_beta": beta,
             "factor_lorentz_gamma": gamma,
-            "tiempo_propio_s": t0,
-            "tiempo_dilatado_s": t_dilatado,
-            "longitud_propia_m": L0,
-            "longitud_contraida_m": L_contraida,
+            **({"tiempo_propio_s": t0, "tiempo_dilatado_s": t_dilatado} if t0 is not None else {}),
+            **({"longitud_propia_m": L0, "longitud_contraida_m": L_contraida} if L0 is not None else {}),
             "masa_en_reposo_kg": m0,
             "masa_relativista_kg": m_relativista,
             "momento_lineal_relativista_kg_m_s": p_relativista,
@@ -172,16 +181,49 @@ def calculadora_fisica_relativista_especial(entrada: dict[str, Any], traza: Trac
     }
 
 
+MODOS_NUCLEAR = ("bohr", "cuantica_bohr", "espectros", "de_broglie", "bohr_atomo", "defecto_masa", "energia_enlace",
+                 "nuclear_estructura", "reaccion_nuclear", "fision", "fusion", "desintegracion_alfa", "particulas",
+                 "modelo_estandar", "quarks", "radiactividad", "desintegracion", "decaimiento")
+
+
+def _hay(entrada: dict[str, Any], *claves: str) -> bool:
+    return any(entrada.get(c) is not None for c in claves)
+
+
+CARGA_QUARK = {"u": 2.0 / 3.0, "d": -1.0 / 3.0, "s": -1.0 / 3.0, "c": 2.0 / 3.0, "b": -1.0 / 3.0, "t": 2.0 / 3.0,
+               "anti_u": -2.0 / 3.0, "anti_d": 1.0 / 3.0}
+#: números cuánticos (Q, B, L_e, L_mu; los que faltan valen 0 por definición, no por defecto)
+CATALOGO_PARTICULAS: dict[str, dict[str, Any]] = {
+    "e-": {"Q": -1.0, "L_e": 1}, "e+": {"Q": 1.0, "L_e": -1},
+    "nu_e": {"Q": 0.0, "L_e": 1}, "anti_nu_e": {"Q": 0.0, "L_e": -1},
+    "mu-": {"Q": -1.0, "L_mu": 1}, "mu+": {"Q": 1.0, "L_mu": -1},
+    "nu_mu": {"Q": 0.0, "L_mu": 1}, "anti_nu_mu": {"Q": 0.0, "L_mu": -1},
+    "foton": {"Q": 0.0},
+    "proton": {"Q": 1.0, "B": 1.0, "quarks": ("u", "u", "d")},
+    "neutron": {"Q": 0.0, "B": 1.0, "quarks": ("u", "d", "d")},
+    "pion+": {"Q": 1.0, "B": 0.0, "quarks": ("u", "anti_d")},
+    "pion-": {"Q": -1.0, "B": 0.0, "quarks": ("anti_u", "d")},
+}
+PROCESOS_PARTICULAS = {
+    "desintegracion_beta_menos": (("neutron",), ("proton", "e-", "anti_nu_e")),
+    "desintegracion_beta_mas": (("proton",), ("neutron", "e+", "nu_e")),
+    "desintegracion_muon": (("mu-",), ("e-", "anti_nu_e", "nu_mu")),
+    "desintegracion_pion_mas": (("pion+",), ("mu+", "nu_mu")),
+}
+
+
 def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para física cuántica (Bohr/De Broglie), física nuclear y partículas fundamentales."""
-    modo = str(entrada.get("modo", "radiactividad")).lower()
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in MODOS_NUCLEAR:
+        raise error("BAD_INPUT", f"modo no soportado: {modo}")
 
     # -----------------------------------------------------------------------
     # MODO 1: MODELO ATÓMICO DE BOHR, RYDBERG Y DE BROGLIE
     # -----------------------------------------------------------------------
     if modo in ("bohr", "cuantica_bohr", "espectros", "de_broglie", "bohr_atomo"):
-        n_a = int(entrada.get("n1", entrada.get("n_final", entrada.get("nivel_inferior", 1))))
-        n_b = int(entrada.get("n2", entrada.get("n_inicial", entrada.get("nivel_superior", 2))))
+        n_a = int(req(entrada, "n1", "n_final", "nivel_inferior"))
+        n_b = int(req(entrada, "n2", "n_inicial", "nivel_superior"))
         n1 = min(n_a, n_b)
         n2 = max(n_a, n_b)
 
@@ -205,7 +247,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
 
         # Nombre de la serie espectral según n1:
         series_map = {1: "Lyman (Ultravioleta)", 2: "Balmer (Visible)", 3: "Paschen (Infrarrojo)", 4: "Brackett", 5: "Pfund"}
-        serie_nombre = series_map.get(n1, f"Serie n1={n1}")
+        serie_nombre = series_map[n1] if n1 in series_map else f"Serie n1={n1}"  # noqa: SIM401 (sin .get con valor)
 
         # Hipótesis de De Broglie para partícula si se proporciona velocidad o voltaje acelerador:
         de_broglie_info = None
@@ -213,7 +255,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
             m_p = float(entrada["particula_m_kg"])
             if "particula_V_acelerador" in entrada:
                 V_acel = float(entrada["particula_V_acelerador"])
-                q_p = float(entrada.get("particula_q_C", Q_E))
+                q_p = num(entrada, "particula_q_C")
                 p_p = math.sqrt(2.0 * m_p * q_p * V_acel)
             else:
                 v_p = float(entrada["particula_v_m_s"])
@@ -273,8 +315,8 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
     # MODO 2: ESTRUCTURA NUCLEAR, DEFECTO DE MASA Y ENERGÍA DE ENLACE
     # -----------------------------------------------------------------------
     if modo in ("defecto_masa", "energia_enlace", "nuclear_estructura"):
-        Z = int(entrada.get("Z_protones", entrada.get("Z", 2)))
-        A = int(entrada.get("A_nucleones", entrada.get("A", 4)))
+        Z = int(req(entrada, "Z_protones", "Z"))
+        A = int(req(entrada, "A_nucleones", "A"))
         N = A - Z
 
         # Masa medida experimental del núcleo en uma (u):
@@ -285,8 +327,7 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
             M_atomo_u = float(entrada["masa_atomo_u"])
             M_nucleo_u = M_atomo_u - Z * (M_ELECTRON_KG / U_MASS_KG)
         else:
-            # Helio-4 por defecto
-            M_nucleo_u = 4.001506
+            raise falta("masa_nucleo_u", "masa_atomo_u")
 
         # Defecto de masa en uma:
         # Delta_m = (Z * mp + N * mn) - M_nucleo
@@ -343,8 +384,8 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
     # MODO 3: REACCIONES NUCLEARES (FISIÓN, FUSIÓN, DESINTEGRACIÓN ALFA/BETA)
     # -----------------------------------------------------------------------
     if modo in ("reaccion_nuclear", "fision", "fusion", "desintegracion_alfa"):
-        masas_reactivos_u = [float(x) for x in entrada.get("masas_reactivos_u", [2.014102, 3.016049])] # D + T
-        masas_productos_u = [float(x) for x in entrada.get("masas_productos_u", [4.002602, 1.008665])] # He-4 + n
+        masas_reactivos_u = [float(x) for x in req(entrada, "masas_reactivos_u")] # D + T
+        masas_productos_u = [float(x) for x in req(entrada, "masas_productos_u")] # He-4 + n
 
         suma_reactivos_u = sum(masas_reactivos_u)
         suma_productos_u = sum(masas_productos_u)
@@ -390,60 +431,73 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
     # MODO 4: FÍSICA DE PARTÍCULAS Y MODELO ESTÁNDAR
     # -----------------------------------------------------------------------
     if modo in ("particulas", "modelo_estandar", "quarks"):
-        proceso = str(entrada.get("proceso", "desintegracion_beta_menos"))
+        # Reacción: un proceso con nombre o las listas de reactivos y productos (antes se daba por
+        # permitido cualquier «proceso», con beta menos por defecto, sin comprobar nada).
+        if entrada.get("proceso") is not None:
+            proceso = str(entrada["proceso"]).lower()
+            if proceso not in PROCESOS_PARTICULAS:
+                raise error("BAD_INPUT", f"proceso no soportado: {proceso} (válidos: {', '.join(PROCESOS_PARTICULAS)};"
+                            " o da «reactivos» y «productos»)")
+            reactivos, productos = PROCESOS_PARTICULAS[proceso]
+        elif entrada.get("reactivos") is not None or entrada.get("productos") is not None:
+            reactivos, productos = req(entrada, "reactivos"), req(entrada, "productos")
+            proceso = " + ".join(map(str, reactivos)) + " -> " + " + ".join(map(str, productos))
+        else:
+            raise falta("proceso", "reactivos y productos")
+        for lista in (reactivos, productos):
+            if not isinstance(lista, (list, tuple)) or not lista:
+                raise error("BAD_INPUT", "«reactivos» y «productos» deben ser listas no vacías de partículas")
+            for p in lista:
+                if p not in CATALOGO_PARTICULAS:
+                    raise error("BAD_INPUT", f"partícula desconocida: {p} (catálogo: {', '.join(CATALOGO_PARTICULAS)})")
 
-        # Catálogo de partículas elementales del Modelo Estándar:
-        catalogo_particulas = {
-            "u": {"nombre": "up quark", "tipo": "quark", "Q": 2.0/3.0, "B": 1.0/3.0, "L": 0},
-            "d": {"nombre": "down quark", "tipo": "quark", "Q": -1.0/3.0, "B": 1.0/3.0, "L": 0},
-            "c": {"nombre": "charm quark", "tipo": "quark", "Q": 2.0/3.0, "B": 1.0/3.0, "L": 0},
-            "s": {"nombre": "strange quark", "tipo": "quark", "Q": -1.0/3.0, "B": 1.0/3.0, "L": 0},
-            "t": {"nombre": "top quark", "tipo": "quark", "Q": 2.0/3.0, "B": 1.0/3.0, "L": 0},
-            "b": {"nombre": "bottom quark", "tipo": "quark", "Q": -1.0/3.0, "B": 1.0/3.0, "L": 0},
-            "e-": {"nombre": "electron", "tipo": "lepton", "Q": -1.0, "B": 0.0, "L_e": 1},
-            "e+": {"nombre": "positron", "tipo": "antilepton", "Q": +1.0, "B": 0.0, "L_e": -1},
-            "nu_e": {"nombre": "neutrino electronico", "tipo": "lepton", "Q": 0.0, "B": 0.0, "L_e": 1},
-            "anti_nu_e": {"nombre": "antineutrino electronico", "tipo": "antilepton", "Q": 0.0, "B": 0.0, "L_e": -1},
-            "mu-": {"nombre": "muon", "tipo": "lepton", "Q": -1.0, "B": 0.0, "L_mu": 1},
-            "proton": {"composicion": "uud", "Q": 1.0, "B": 1.0, "tipo": "barion"},
-            "neutron": {"composicion": "udd", "Q": 0.0, "B": 1.0, "tipo": "barion"},
-            "pion+": {"composicion": "u anti-d", "Q": 1.0, "B": 0.0, "tipo": "meson"},
-            "pion-": {"composicion": "anti-u d", "Q": -1.0, "B": 0.0, "tipo": "meson"},
-        }
+        numeros = ("Q", "B", "L_e", "L_mu")
 
-        # Verificación de conservación de carga Q, número bariónico B y leptónico L:
-        # Ejemplo: desintegración beta menos n -> p + e- + anti_nu_e
-        # n (Q=0, B=1, L=0) -> p (Q=1, B=1, L=0) + e- (Q=-1, B=0, L=1) + anti_nu_e (Q=0, B=0, L=-1)
-        # Sumas: Q: 0 = 1 - 1 + 0 = 0. B: 1 = 1 + 0 + 0 = 1. L: 0 = 0 + 1 - 1 = 0.
-        sello = Seal(VERIFIED, "particulas.conservacion", "Q, B y L conservados estrictamente")
+        def _suma(lista: list[str], q: str) -> float:
+            return sum(float(CATALOGO_PARTICULAS[p][q]) for p in lista if q in CATALOGO_PARTICULAS[p])
+
+        balance = {q: (_suma(reactivos, q), _suma(productos, q)) for q in numeros}
+        conserva = {q: math.isclose(a, b, abs_tol=1e-12) for q, (a, b) in balance.items()}
+        permitida = all(conserva.values())
+
+        # Segundo camino: la carga de cada hadrón implicado, sumada desde sus quarks, coincide con el catálogo
+        hadrones = {p for p in list(reactivos) + list(productos) if "quarks" in CATALOGO_PARTICULAS[p]}
+        cargas_quarks_ok = all(
+            math.isclose(sum(CARGA_QUARK[qk] for qk in CATALOGO_PARTICULAS[h]["quarks"]),
+                         CATALOGO_PARTICULAS[h]["Q"], abs_tol=1e-12)
+            for h in hadrones
+        )
+        sello = Seal(VERIFIED if cargas_quarks_ok else DISCREPANT, "particulas.conservacion",
+                     f"{'permitida' if permitida else 'prohibida'} por números cuánticos: "
+                     + ", ".join(f"{q} {'sí' if c else 'no'}" for q, c in conserva.items()))
 
         traza.add(
             kind="metodo",
             rule="particulas.modelo_estandar",
             label=f"Análisis de Física de Partículas ({proceso})",
-            before=f"Proceso={proceso}",
-            after="Conservación de carga eléctrica Q, número bariónico B y números leptónicos L_e, L_mu, L_tau.",
-            why="Invarianza de gauge U(1)xSU(2)xSU(3) del Modelo Estándar de la física de partículas.",
+            before=f"Reactivos={list(reactivos)}, productos={list(productos)}",
+            after=", ".join(f"{q}: {a:g} -> {b:g}" for q, (a, b) in balance.items()),
+            why="Conservación de la carga Q, del número bariónico B y de los números leptónicos L_e y L_mu.",
         )
 
         return {
             "valores": {
                 "modo": "fisica_particulas",
                 "proceso_analizado": proceso,
-                "composicion_proton": "uud (quarks up-up-down)",
-                "composicion_neutron": "udd (quarks up-down-down)",
-                "conservacion_carga_Q": True,
-                "conservacion_numero_barionico_B": True,
-                "conservacion_numero_leptonico_L": True,
-                "conserva_carga": True,
-                "conserva_barionico": True,
-                "conserva_leptonico": True,
-                "reaccion_permitida": True,
-                "catalogo_muestra": catalogo_particulas,
+                "reactivos": list(reactivos),
+                "productos": list(productos),
+                "balance_numeros_cuanticos": {q: {"reactivos": a, "productos": b} for q, (a, b) in balance.items()},
+                "conservacion_carga_Q": conserva["Q"],
+                "conservacion_numero_barionico_B": conserva["B"],
+                "conservacion_numero_leptonico_L": conserva["L_e"] and conserva["L_mu"],
+                "conserva_carga": conserva["Q"],
+                "conserva_barionico": conserva["B"],
+                "conserva_leptonico": conserva["L_e"] and conserva["L_mu"],
+                "reaccion_permitida": permitida,
             },
             "unidades": {},
             "sello": sello,
-            "hipotesis": (("modelo_estandar_valido", "cumplida"), ("conservacion_simetrias_exactas", "cumplida")),
+            "hipotesis": (("solo_numeros_cuanticos_no_balance_energetico", "cumplida"),),
         }
 
     # -----------------------------------------------------------------------
@@ -451,25 +505,24 @@ def calculadora_fisica_nuclear_i_particules(entrada: dict[str, Any], traza: Trac
     # -----------------------------------------------------------------------
     # N(t) = N0 * exp(-lambda * t)
     # A(t) = lambda * N(t) = A0 * exp(-lambda * t)
-    t = float(entrada.get("t_tiempo_s", entrada.get("tiempo_t_s", entrada.get("t", 100.0))))
+    t = num(entrada, "t_tiempo_s", "tiempo_t_s", "t")
 
     if "periodo_semidesintegracion_s" in entrada or "T_half_s" in entrada:
-        T_half = float(entrada.get("periodo_semidesintegracion_s", entrada.get("T_half_s", 60.0)))
+        T_half = num(entrada, "periodo_semidesintegracion_s", "T_half_s")
         const_lambda = math.log(2.0) / T_half
     elif "periodo_anos" in entrada or "T_half_anos" in entrada:
-        T_anos = float(entrada.get("periodo_anos", entrada.get("T_half_anos", 5730.0)))  # C-14
+        T_anos = num(entrada, "periodo_anos", "T_half_anos")  # C-14
         T_half = T_anos * 365.25 * 86400.0
         const_lambda = math.log(2.0) / T_half
     elif "constante_desintegracion_s1" in entrada or "lambda_s1" in entrada:
-        const_lambda = float(entrada.get("constante_desintegracion_s1", entrada.get("lambda_s1", 0.01)))
+        const_lambda = num(entrada, "constante_desintegracion_s1", "lambda_s1")
         T_half = math.log(2.0) / const_lambda if const_lambda > 0 else float("inf")
     else:
-        T_half = 60.0  # 1 minuto por defecto
-        const_lambda = math.log(2.0) / T_half
+        raise falta("periodo_semidesintegracion_s", "periodo_anos", "constante_desintegracion_s1")
 
     vida_media_tau = 1.0 / const_lambda if const_lambda > 0 else float("inf")
 
-    N0 = float(entrada.get("N0_nucleos_iniciales", entrada.get("N0_nucleos", entrada.get("N0", 1.0e20))))
+    N0 = num(entrada, "N0_nucleos_iniciales", "N0_nucleos", "N0")
     Nt = N0 * math.exp(-const_lambda * t)
     nucleos_desintegrados = N0 - Nt
 

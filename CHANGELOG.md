@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-18 (35) - Física, tanda D7: física moderna y errores sin valores por defecto (cierre del barrido)
+
+- `relativitat_nuclear_particules`, `cuantica_estat_solid` y `errores` (8 operaciones) sin `.get(clave, valor)` (eran 68). Con esto, 0 en todo `physics/` salvo el sobre de `calculadoras.py`; nueva puerta global.
+- Defectos corregidos: el modo de partículas daba «reacción permitida» para cualquier proceso sin comprobar nada (ahora suma Q, B, L_e y L_μ); la barrera con E ≥ V0 daba T = 1; la propagación de errores con a = 0 tomaba su error relativo como 0.
+- Ramas que fijaban un valor, ahora `MISSING_INPUT`: 0,8 c, helio-4, T½ = 60 s, proceso beta menos.
+- Diferencial de todos los literales de test: 52 comparados, 1 diferencia intencionada; 8/8 muestras iguales. Nuevo `tests/test_fisica_sin_defaults_moderna.py` (27 tests; 15/15 mutaciones).
+
 ## 2026-11-18 (34) - Física, tanda D6: sólido rígido, partículas, colisiones, gravitación y fluidos sin valores por defecto
 
 - `solido_rigido`, `colisiones`, `sistema_particulas`, `gravitacio_i_fluids` y `camp_gravitatori` (24 operaciones) sin `.get(clave, valor)` (eran 149) y con 6 selectores cerrados. Nuevo `vector` en `physics/contrato.py`.
