@@ -27,8 +27,8 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | 5 | `PasoE` (tutor) | `circuits/tutor/explicable.py` | 4 construcciones en 2 ficheros | `ui/circuits_tutor.py` | `desde_paso_tutor` | 0 migrados |
 | 6 | `LocusStep` | `circuits/control/locus.py` | 12 construcciones | `ui/control.py` (`panel_pasos`, texto mono) | `desde_locus` | 0 migrados |
 | 7 | Listas de `str` (`pasos=`) | varios | 25 en `circuits/`, 10 en `mathlab/`, 2 en `exercises/`, 1 en `control/`, 1 en `tutor/` | p. ej. `ui/ci9_lab.py` (texto plano) | `desde_textos` | 0 migrados |
-| 8 | `AnalysisStep` | `electronics/procedures/` | 28 en 2 ficheros | por localizar | — | **Propuesto excluir**: describe un procedimiento (qué ecuación aplicar), no un paso calculado con antes/después. Pendiente de confirmar por el usuario |
-| 9 | `ExecutionTrace`, `DigitalTrace`, `SweepTrace` | `execution/model.py`, `digital/trace.py`, `lab/model.py` | — | `ui/virtual_lab.py` y otros | — | **Propuesto excluir**: son trazas de ejecución o simulación, no desarrollos paso a paso. Pendiente de confirmar |
+| 8 | `AnalysisStep` (**dos clases** con el mismo nombre) | `electronics/procedures/__init__.py` y `circuits/structural/planning.py` | 28 en 2 ficheros | ninguna en `ui/` (comprobado con grep, 2026-11-18) | — | **Excluido** (confirmado por el usuario el 2026-11-18). Las dos describen un procedimiento o plan: una descripción y un **identificador** de ecuación o ley (`equation`, `law`, `equation_reference`), sin antes/después calculado que tipografiar. Si algún día una vista muestra la ecuación referenciada, será una mejora de presentación aparte, no un productor de pasos |
+| 9 | `ExecutionTrace`, `DigitalTrace`, `SweepTrace` | `execution/model.py`, `digital/trace.py`, `lab/model.py` | — | `ui/virtual_lab.py` y otros | — | **Excluido** (confirmado por el usuario el 2026-11-18): son registros de ejecución o simulación (valores por instante, señal o punto de barrido), que se muestran como tablas o gráficas, no desarrollos paso a paso |
 
 ## 3. Vistas y exportaciones
 
@@ -48,7 +48,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | Concepto | Valor |
 |:---|:---|
 | Modelos en alcance | 7 (filas 1-7) |
-| Modelos excluidos (propuestos, pendientes de confirmar) | 2 (filas 8-9) |
+| Modelos excluidos (confirmados, con motivo) | 2 (filas 8-9) |
 | Productores con `latex=` explícito | 6 puntos de MathLab (`derivar`, `gradiente`) más el adaptador de E0.1 |
 | Productores en respaldo de texto | el resto (≈ 485 puntos sintácticos, aproximado) |
 | Vistas con LaTeX | 1 de 7 (pasos de MathLab) |
