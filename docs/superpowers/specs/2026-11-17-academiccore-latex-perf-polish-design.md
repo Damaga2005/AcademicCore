@@ -59,6 +59,32 @@ Revisión del diseño contra el código; ninguno de estos puntos está resuelto 
 8. **Serialización.** `Step.from_pairs` ignora claves desconocidas (`trace.py:180`) y `from_text` sólo exige versión mayor igual, así que subir `TRACE_VERSION` a `1.2` es compatible. Añadir tests de ida y vuelta 1.1→1.2 y de lectura de trazas 1.2 por el lector 1.1.
 9. **Coste de arranque y memoria.** Medir con `ACORE_STARTUP_PROFILE` antes y después; cargar QWebEngine de forma diferida (al abrir el primer panel de pasos) y reportar el delta de tiempo y RSS sin relajar umbrales.
 
+#### Fase 2 — Decisiones del usuario (2026-11-18)
+
+Respuestas a las preguntas de continuación; sustituyen a lo que contradigan más arriba:
+
+- **Alcance:** LaTeX en **todos los labs que muestran pasos y en las exportaciones** (SVG/PDF/GIF/MP4), no sólo en `PasosPanel` de MathLab.
+- **Fidelidad:** `latex=` **explícito en todos los productores**. El convertidor automático queda sólo como red de seguridad para pasos aún no migrados, contado como gap.
+- **Empaquetado:** se actualiza `academicore.spec` y la guía; el usuario genera y prueba el `.exe` en Windows. Hasta recibir su resultado, el empaquetado queda **no verificado**.
+- **Ritmo:** tandas pequeñas, con informe y visto bueno entre tandas.
+
+#### Fase 2 — Inventario inicial de modelos de paso (grep, 2026-11-18; aproximado, a confirmar en la tanda 1)
+
+No hay un único modelo de paso: hay al menos seis, y el «125 productores» de arriba sólo describía MathLab.
+
+| Modelo | Fichero | Productores (aprox.) | Vista(s) |
+|:---|:---|:---|:---|
+| `Step`/`Trace` | `mathlab/trace.py` | ~96 llamadas `add()` en `mathlab/` | `ui/math_lab.py` (`PasosPanel`) |
+| `Step`/`Trace` (física) | usa `mathlab/trace.py` | ~266 llamadas `add()` en `physics/` (42 ficheros) | `ui/physics_lab.py` |
+| `Step`/`StepLog` | `symbolic/steps.py` | por inventariar | por inventariar |
+| `LocusStep` | `control/locus.py` | por inventariar | `ui/control.py` (`panel_pasos`, texto mono) |
+| `Paso` | `circuits/pasos.py` | por inventariar | `TransformPage` (`ui/schematic.py`), exportación `ui/exporta_pasos.py` |
+| `PasoE` | `tutor/explicable.py` | por inventariar | `ui/circuits_tutor.py` |
+| `AnalysisStep` | `electronics/procedures/` | por inventariar | por inventariar |
+| `pasos` como `str` sueltos | p. ej. CI-9 | ~54 `pasos=` fuera de MathLab | `ui/ci9_lab.py` (texto plano) |
+
+Implicación: el alcance elegido supone del orden de **cientos de puntos de emisión** y varias vistas con tecnologías distintas (QTextEdit, lienzo Qt, exportadores). No se afirmará cobertura total hasta que el inventario de la tanda 1 esté cerrado y cada punto tenga clasificación y test.
+
 ### Fase 3 — Presentación conservadora (pendiente)
 
 - Tokens de spacing/tipografía en `theme.py`; chevron del rail y splash usando tokens; lista de recursos con `Panel`/`Metric`. Sin cambios de layout ni nuevos iconos.
