@@ -34,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
         })
     from academic_core.ui import windows
     windows.set_app_user_model_id()
+    # Fase 2: QtWebEngine (vista de pasos LaTeX, cargada tarde) pide contextos GL
+    # compartidos antes de crear la QApplication. No importa QtWebEngine.
+    from academic_core.ui.latex_view import prepara_aplicacion
+    prepara_aplicacion()
     app = QApplication(argv)
     app.setApplicationName("Academic Core")
     profile.mark("qapplication")

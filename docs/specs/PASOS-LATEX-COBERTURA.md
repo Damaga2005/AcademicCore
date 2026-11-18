@@ -9,7 +9,7 @@ Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasi
 
 El modelo común es `academic_core.domain.circuits.mathlab.trace.Step`, que ya comparten MathLab y Física. En la tanda 1 gana el campo `latex: str = ""`: la fórmula del paso escrita por el productor, en LaTeX para KaTeX.
 
-- `latex` vacío significa **«no migrado»**. La vista usa entonces el respaldo de texto (`latex_de_respaldo`, que envuelve el texto en `\text{}`, sin tipografía matemática) y el paso cuenta como gap.
+- `latex` vacío significa **«no migrado»**. La vista muestra entonces el «antes/después» en texto plano (sin convertidor automático) y el paso cuenta como gap (`LatexStepsView.sin_latex`).
 - El resto de modelos se convierte al común con adaptadores de `domain/circuits/pasos_comunes.py`. Los adaptadores no inventan LaTeX: dejan `latex=""` salvo que el modelo de origen ya lo traiga.
 
 **Restricción de arquitectura:** `tests/test_mathlab_arch.py::test_el_motor_e01_se_amplia_pero_no_se_reescribe` prohíbe editar `domain/circuits/symbolic/`. Por eso los productores de `symbolic.steps.Step` no pueden emitir el modelo común directamente. Para ellos el adaptador es **permanente**, y su LaTeX solo puede añadirse fuera de `symbolic/`, en el adaptador o en el llamador. Esto limita la decisión «unificar en un modelo»: la unificación es completa en la vista y en la serialización, pero no en el origen de esos pasos.

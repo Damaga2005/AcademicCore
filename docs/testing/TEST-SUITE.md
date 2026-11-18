@@ -28,6 +28,7 @@ integration con probe, persistencia, migraciones, arquitectura, perf,
 | Presupuesto temporal | `pytest -m perf -q` (umbrales NUNCA relajados para verdear) |
 | Un área | `pytest tests/test_f8b_mna_solver.py -q` |
 | Medición de arranque | `$env:ACORE_STARTUP_PROFILE='1'; python -m academic_core` (desglose por `stderr`; sin umbrales) |
+| Pasos LaTeX (Fase 2) | `pytest tests/test_pasos_latex_modelo.py tests/test_latex_view.py`; como root (contenedor) el propio test pone `QTWEBENGINE_DISABLE_SANDBOX=1`; `ACORE_NO_WEBENGINE=1` fuerza el respaldo a texto |
 
 `ACORE_STARTUP_PROFILE` sólo instrumenta (`perf_counter`): con el flag
 desactivado `mark()` no hace nada y no se imprime nada. Es medición, no
@@ -50,6 +51,23 @@ previos a `main()` (~5,6 s). El tema varía mucho entre ejecuciones (7–13 s),
 al igual que las reconexiones a la BD; no se ha aislado la causa. Son
 mediciones puntuales: no establecen un presupuesto, no atribuyen causalidad
 y la instrumentación no se ha usado para optimizar.
+
+Mediciones del 2026-11-18 (Fase 2, tanda 1) en el **contenedor Linux de la
+sesión, offscreen**: no son comparables con las de Windows de arriba. Se usó
+un HOME aislado con la bienvenida ya vista.
+
+| Medida | Sin `prepara_aplicacion` en `app.py` | Con él |
+|:---|---:|---:|
+| `ventana_visible` (6 ejecuciones, 3 alternadas) | 5,66–6,28 s | 6,05–6,40 s |
+| `window:tema` (delta) | 2,07–2,24 s | 2,23–2,64 s |
+| RSS a `ventana_visible` | ~200,6 MB | ~200,8 MB |
+
+Los rangos se solapan y no se concluye que haya coste ni que no lo haya.
+QtWebEngine no se carga en el arranque. Coste diferido de la primera vista
+LaTeX (`tools/medir_vista_latex.py`, 3 ejecuciones, 50 fórmulas): crear la vista
+75–108 ms, primer render 219–261 ms y segundo render 149–175 ms. RSS del
+proceso de 70 a 257 MB, más 3 procesos de Chromium con ~240 MB de RSS sumado
+(la suma cuenta doble las páginas compartidas).
 
 `pytest` a secas ejecuta también `external` (falla/skip sin runtimes);
 por eso la forma canónica siempre lleva `-m "not external"`.

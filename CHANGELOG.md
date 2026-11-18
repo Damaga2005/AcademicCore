@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-18 (22) - Fase 2 (pasos LaTeX), tanda 1: modelo común, traza 1.2 y vista KaTeX offline
+
+- `mathlab.trace.Step` gana `latex` (`""` = no migrado) y `Trace.add(latex=)` con chequeo de tipo y el mismo techo `MAX_FIELD`. `TRACE_VERSION` 1.1 → **1.2**: la clave `latex` solo se escribe si no está vacía, así que un paso sin LaTeX se serializa igual que en 1.1. La compatibilidad en los dos sentidos se comprueba con una copia congelada del lector 1.1 (`tests/fixtures/pasos_latex/`).
+- `domain/circuits/pasos_comunes.py`: adaptadores de `symbolic.Step`, `Paso`, `PasoE`, `LocusStep` y listas de `str` al paso común, sin perder campos y sin inventar LaTeX. `symbolic/` no se toca (lo prohíbe `test_mathlab_arch.py`): para esos pasos el adaptador es permanente.
+- `ui/latex_view.py` + KaTeX 0.16.11 vendido en `resources/katex` (MIT; integridad sha512 del tarball comprobada contra el registro npm; `SHA256SUMS`). QtWebEngine se importa al crear la primera vista; el perfil es off-the-record, un interceptor solo deja pasar `file:`/`data:` y la CSP del documento no permite nada remoto. Cae a texto con aviso visible si falta QtWebEngine, con `ACORE_NO_WEBENGINE=1`, si faltan ficheros, si el documento pasa de 1,5 MB, si KaTeX no corre o si muere el proceso de render. Las fórmulas inválidas se muestran con su error; `trust:false` no deja crear enlaces ni imágenes.
+- Defecto encontrado al probar con Chromium real: PySide 6.12 devuelve `''` para un array JS en `runJavaScript`. Se usa JSON.
+- `app.py` llama a `prepara_aplicacion()` (`AA_ShareOpenGLContexts`) antes de crear la `QApplication`; no importa QtWebEngine.
+- Inventario canónico nuevo: `docs/specs/PASOS-LATEX-COBERTURA.md`. Hay 7 modelos de paso en alcance y 2 propuestos para excluir, pendientes de confirmar. Productores con `latex=` explícito: **0**. Vistas conectadas: **0 de 7**.
+- Licencias: KaTeX en `THIRD_PARTY_NOTICES.md` y `sbom.json`. `academicore.spec` incluye los assets y los `hiddenimports` de QtWebEngine: **no verificado en Windows**.
+- Medición (contenedor Linux, offscreen, no Windows): arranque a `ventana_visible` 5,66–6,28 s sin el cambio de `app.py` y 6,05–6,40 s con él (6 ejecuciones de cada, 3 alternadas). Los rangos se solapan y no se concluye que haya coste. Primera vista LaTeX: 75–108 ms en crearla y 219–261 ms en el primer render de 50 fórmulas. RSS del proceso de 70 a 257 MB, más 3 procesos de Chromium con ~240 MB de RSS sumado (cuenta doble las páginas compartidas).
+- Tests: `tests/test_pasos_latex_modelo.py` (20) y `tests/test_latex_view.py` (21, de ellos 9 con Chromium real; se omiten con motivo si no hay QtWebEngine). Mutaciones: 9/9 en el modelo y 7/7 en la vista; la séptima sobrevivía y se añadió su test.
+
 ## 2026-11-17 (21) - Remate corto: Quickstart, gates históricos y segunda medición
 
 - README Quickstart: comando para `ACORE_STARTUP_PROFILE=1` (sólo mide, sin cambio de comportamiento).

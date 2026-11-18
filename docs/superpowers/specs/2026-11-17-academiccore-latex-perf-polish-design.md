@@ -70,6 +70,20 @@ Respuestas a las preguntas de continuación; sustituyen a lo que contradigan má
 - **Modelo:** **unificar** los modelos de paso en un único `Step` común con `latex`, en lugar de añadir el campo a cada uno. Riesgo asumido: toca dominio y serialización de varios labs; cada migración debe mantener verdes los tests existentes y la validación de regla 11 del lab afectado, y conservar la lectura de trazas antiguas.
 - **Orden:** tanda 1 = infraestructura (modelo común, vista KaTeX offline, fallback, serialización); después **MathLab → Física → resto** (simbólico, lugar de las raíces, transformaciones/exportación, tutor, electrónica, listas de texto).
 
+#### Fase 2 — Estado de los 9 gaps tras la tanda 1 (2026-11-18)
+
+| Gap | Estado |
+|:---|:---|
+| 1. Prosa y fórmula mezcladas | Pendiente: lo resuelve el `latex=` explícito por productor (tandas MathLab, Física…). El respaldo es texto plano, no un convertidor. |
+| 2. Inventario por productor | Hecho a nivel de modelo (`docs/specs/PASOS-LATEX-COBERTURA.md`). Falta el test que falle ante un productor sin clasificar: llega con la primera tanda de migración. |
+| 3. PhysicsLab y exportación | En alcance por decisión del usuario; pendientes. La exportación necesita un camino sin navegador o rasterizar KaTeX. |
+| 4. Empaquetado Windows | `academicore.spec` actualizado; **no verificado** (lo prueba el usuario o el job `release` de CI). |
+| 5. Licencias y SBOM | Hecho. |
+| 6. Respaldo sin QWebEngine | Hecho y probado (6 caminos de caída a texto). |
+| 7. Casos límite del render | Hecho: inválido, `% # _ & { }`, `trust:false`, HTML en el texto, documento grande. |
+| 8. Serialización | Hecho: 1.2, ida y vuelta, y compatibilidad 1.1↔1.2 contra el lector 1.1 congelado. |
+| 9. Coste de arranque y memoria | Medido (ver `docs/testing/TEST-SUITE.md`): sin efecto concluyente en el arranque; la primera vista LaTeX suma ~190 MB al proceso más los procesos Chromium. |
+
 #### Fase 2 — Inventario inicial de modelos de paso (grep, 2026-11-18; aproximado, a confirmar en la tanda 1)
 
 No hay un único modelo de paso: hay al menos seis, y el «125 productores» de arriba sólo describía MathLab.
@@ -102,7 +116,7 @@ Implicación: el alcance elegido supone del orden de **cientos de puntos de emis
 |:---|:---|:---|:---|:---|:---|
 | Medición arranque | `startup_profile.py` + checkpoints | Flag env; sin behaviour change | `test_startup_profile.py` (3 tests) | `perf_counter`, medición real documentada en TEST-SUITE §2; ventana visible a 41,98 s en una ejecución | Fase 0: implementada y medida |
 | Mensaje borrado | `errors.py:to_ui_error` | `IntegrityError` del repositorio = guard de contenido dependiente; `sqlite3.Error` = almacenamiento | `test_f15_app.py` (9 tests F15-014), `test_f15_error_dialog_ui.py` (1 test) | Traza `ui/circuits.py:660` → `infrastructure/circuits.py:95` → `errors.py`; diálogo real verificado con pytest-qt | Fase 1: implementada y verificada |
-| Pasos LaTeX | `trace.py`, convertidor, `latex_view.py`, KaTeX offline | Offline, sin eval, sin red | tests de Step/serialización y UI | `mvexpr.latex()` y catálogo 125 operaciones | Pendiente; 9 gaps abiertos (ver Fase 2, revisión 2026-11-18) |
+| Pasos LaTeX | `trace.py`, convertidor, `latex_view.py`, KaTeX offline | Offline, sin eval, sin red | `test_pasos_latex_modelo.py` (20), `test_latex_view.py` (21) | lector 1.1 congelado; KaTeX real en Chromium; mutaciones 9/9 y 7/7 | Tanda 1 hecha (infraestructura). Productores migrados 0, vistas conectadas 0 de 7. Ver `docs/specs/PASOS-LATEX-COBERTURA.md` |
 | Presentación | `theme.py`, `shell.py`, `startup.py`, `main_window.py` | Tokens conservadores | suite UX existente | auditoría de gaps en `docs/ux/` | Pendiente |
 | Regla 11 | sin cambios de motor | — | `*_motor` | `CIRCUITS_VALIDACION_OFICIAL.md` | Pendiente de ejecutar |
 
