@@ -24,6 +24,9 @@ field                  meaning
 ``alternatives``       methods considered and why they were not chosen
 ``detail``             ``resumen`` | ``paso`` | ``detallado``
 ``uses``               indices of earlier steps this one consumes
+``latex``              the step's formula in LaTeX (KaTeX subset),
+                       written by the producer; ``""`` = not migrated,
+                       the view falls back to plain text (Fase 2)
 =====================  ===========================================
 
 Three levels of detail (§5.2, §8.1):
@@ -54,7 +57,9 @@ from typing import Iterable
 from academic_core.errors import ValidationError
 
 #: contract version of §5.9; a consumer declares the one it was built against
-TRACE_VERSION = "1.1"   # 1.1: values escaped (\\, \n, \r, \p for |, \e for =)
+TRACE_VERSION = "1.2"   # 1.1: values escaped (\\, \n, \r, \p for |, \e for =)
+#                        1.2: optional ``latex`` key (written only when non-empty);
+#                        a 1.1 reader ignores it, a 1.2 reader reads 1.1 traces as latex=""
 
 #: detail levels, coarse to fine (§5.2)
 RESUMEN = "resumen"
@@ -128,6 +133,7 @@ class Step:
     alternatives: tuple[tuple[str, str], ...] = ()  # (method, why not)
     detail: str = PASO
     uses: tuple[int, ...] = ()
+    latex: str = ""
 
     def at_level(self, level: str) -> bool:
         """Should this step be shown at ``level``? Detail is cumulative."""
@@ -174,6 +180,9 @@ class Step:
             ("detail", self.detail),
             ("uses", ",".join(str(u) for u in self.uses)),
         ]
+        if self.latex:
+            # optional since 1.2: an unmigrated step serialises exactly as in 1.1
+            pairs.append(("latex", _esc(self.latex)))
         return pairs
 
     @classmethod
@@ -197,6 +206,7 @@ class Step:
                 alternatives=alternatives,
                 detail=data.get("detail", PASO),
                 uses=tuple(int(u) for u in data.get("uses", "").split(",") if u),
+                latex=_unesc(data.get("latex", "")),
             )
         except (ValueError, IndexError) as exc:
             raise _invalid("TRACE_CORRUPT", f"paso ilegible: {exc}") from exc
@@ -242,6 +252,7 @@ class Trace:
         alternatives: Iterable[tuple[str, str]] = (),
         detail: str = PASO,
         uses: Iterable[int] = (),
+        latex: str = "",
     ) -> int:
         if kind not in KINDS:
             raise _invalid("BAD_STEP", f"tipo de paso desconocido: {kind!r}")
@@ -256,10 +267,13 @@ class Trace:
                 "NO_WHY",
                 "un paso de método necesita «por qué este método» (§5.5b)",
             )
+        if not isinstance(latex, str):
+            raise _invalid("BAD_STEP", "el LaTeX de un paso tiene que ser texto")
         if len(self.steps) >= MAX_STEPS:
             raise _invalid("EXPRESSION_LIMIT", f"más de {MAX_STEPS} pasos")
         for name, value in (("rule", rule), ("label", label), ("before", before),
-                            ("after", after), ("piece", piece), ("why", why)):
+                            ("after", after), ("piece", piece), ("why", why),
+                            ("latex", latex)):
             if len(value) > MAX_FIELD:
                 raise _invalid("EXPRESSION_LIMIT", f"campo «{name}» de más de {MAX_FIELD} caracteres")
         step = Step(
@@ -275,6 +289,7 @@ class Trace:
             alternatives=tuple(alternatives),
             detail=detail,
             uses=tuple(u for u in uses if isinstance(u, int) and u >= 0),
+            latex=latex,
         )
         self.steps.append(step)
         return step.index
