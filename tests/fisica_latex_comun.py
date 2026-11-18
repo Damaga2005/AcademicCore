@@ -98,6 +98,41 @@ def _componentes(trozo: str) -> list[str]:
     return [p.replace(r"\ ", " ").strip() for p in partes]
 
 
+_NO_SIMBOLOS = ("frac", "sqrt", "left", "right", "cdot", "times", "pi", "sin", "cos", "tan", "ln", "log",
+                "exp", "arcsin", "arccos", "arctan", "circ", "infty")
+
+
+def _solo_numeros(trozo: str) -> bool:
+    """¿El trozo no tiene símbolos (solo números, operadores y funciones)?
+
+    Se quitan los comandos que no son símbolos (``_NO_SIMBOLOS``, ``\\operatorname{…}``
+    y ``\\mathrm{e}``); si queda alguna letra o comando (``\\omega``…), hay símbolos.
+    """
+    t = re.sub(r"\\operatorname\{[A-Za-z]+\}|\\mathrm\{e\}", " ", trozo)
+    t = re.sub(r"\\(" + "|".join(_NO_SIMBOLOS) + r")(?![A-Za-z])", " ", t)
+    return not re.search(r"[A-Za-z]", t)
+
+
+_CIENTIFICO = re.compile(r"(\d+(?:\.\d+)?) \\times 10\^\{(-?\d+)\}")
+_LITERAL = re.compile(r"(?<![\w.])(?<!_\{)(?<!\^\{)\d+(?:\.\d+)?")
+
+
+def _escala(trozo: str) -> float:
+    """El mayor valor absoluto de los números escritos en el trozo."""
+    vals = [float(m) * 10.0 ** int(e) for m, e in _CIENTIFICO.findall(trozo)]
+    vals += [float(x) for x in _LITERAL.findall(_CIENTIFICO.sub(" ", trozo))]
+    return max(vals or [0.0])
+
+
+def _ruido_de_cero(a: complex, b: complex, trozo: str) -> bool:
+    """La fórmula vale exactamente 0 y el motor escribió ruido de coma flotante.
+
+    Ej.: ``v·cos 90°·T``: sympy da 0 y el motor, 6·10⁻¹⁷·v·T. Se acepta solo si
+    ``|b| ≤ 10⁻¹² ×`` el mayor número escrito en el trozo.
+    """
+    return a == 0 and abs(b) <= 1e-12 * _escala(trozo)
+
+
 def cota_redondeo(expr) -> float:
     """Cuánto puede cambiar ``expr`` si cada número escrito lleva su error de redondeo.
 
@@ -136,7 +171,9 @@ def cota_redondeo(expr) -> float:
 
 def tolerancia(valor: complex, cota: float) -> float:
     """El doble de la cota de redondeo de la fórmula más el redondeo del valor final."""
-    return 2.0 * cota + 1.2 * REDONDEO * abs(valor) + 1e-12 * max(1.0, abs(valor))
+    # sin suelo absoluto: en Física hay valores de 1e-15 (Wb) o 1e-10 (F), y un suelo
+    # fijo los dejaría sin comprobar (pasó con 1e-12; lo destapó una mutación)
+    return 2.0 * cota + 1.2 * REDONDEO * abs(valor) + 1e-300
 
 
 def oraculo(pasos):
@@ -193,11 +230,16 @@ def oraculo(pasos):
                     continue
                 leidos = [numero(c) for c in comps]
                 if any(v is None for v in leidos):
+                    # solo números y no se lee: fallo del oráculo o del LaTeX, no un hueco
+                    # que se pueda saltar en silencio (regla 6)
+                    if all(_solo_numeros(c) for c in comps):
+                        falsos.append(f"{op}: {p.rule}: trozo numérico que sympy no lee: {trozo}")
                     continue
                 hubo = True
                 tols = [tolerancia(b, cota) for (_, cota), b in zip(leidos, vals)]
-                cancelacion += any(t > SENSIBLE * abs(b) + 1e-12 for t, b in zip(tols, vals))
-                if any(abs(a - b) > t for (a, _), b, t in zip(leidos, vals, tols)):
+                cancelacion += any(b != 0 and t > SENSIBLE * abs(b) for t, b in zip(tols, vals))
+                if any(abs(a - b) > t and not _ruido_de_cero(a, b, trozo)
+                       for (a, _), b, t in zip(leidos, vals, tols)):
                     falsos.append(f"{op}: {p.rule}: {linea}  ({[a for a, _ in leidos]} ≠ {vals})")
             comprobadas += hubo
     return comprobadas, cancelacion, falsos

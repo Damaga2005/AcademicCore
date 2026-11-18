@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-18 (27) - Fase 2 (pasos LaTeX), tanda Física-B2: campo magnético, sus fuentes e inducción
+
+- `latex=` en 43 llamadas más: `camp_magnetic` (13), `fonts_camp_magnetic` (17) e `induccio_magnetica` (13, con la energía del inductor). Total de Física: 110 de 266.
+- Oráculo común corregido (afecta a A y B1): un trozo numérico que sympy no lee ya no se salta en silencio, falla; y se quita el suelo absoluto de 10⁻¹² de la tolerancia, que dejaba sin comprobar valores como 6·10⁻¹⁵ Wb (regla estrecha para el ruido de coma flotante frente a un 0 exacto).
+- Mutaciones repetidas con el oráculo corregido: A 23/23, B1 18/18, B2 21/21.
+- Defecto previo anotado sin corregir: la bobina giratoria ignora el área de la entrada.
+
 ## 2026-11-18 (26) - Fase 2 (pasos LaTeX), tanda Física-B1: electrostática, capacidad y corriente continua
 
 - `latex=` en 29 llamadas más de Física: `electrostatica` (7), `capacitat` (6) y `corrent_continu` (16). Total de Física: 67 de 266.

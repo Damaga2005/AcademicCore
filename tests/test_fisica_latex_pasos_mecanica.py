@@ -179,3 +179,22 @@ def test_cota_de_redondeo():
     # con cancelación (1000 - 999.9): la cota es grande frente al resultado
     c = cota_redondeo(sympy.Add(sympy.Float(1000), -sympy.Float("999.9"), evaluate=False))
     assert c > 0.9 and abs(1000 - 999.9) < c
+
+
+def test_trozo_solo_numeros():
+    from tests.fisica_latex_comun import _solo_numeros
+
+    assert _solo_numeros(r"\frac{2\pi}{8.082}")
+    assert _solo_numeros(r"3 \cdot \operatorname{sen}\left(1.1\right) \cdot \mathrm{e}^{-1}")
+    assert not _solo_numeros(r"\frac{2\pi}{\omega_{0}}")
+    assert not _solo_numeros(r"3 - 2\,\cos \theta_{0}")
+    assert not _solo_numeros(r"m\,g")
+
+
+def test_ruido_de_cero():
+    from tests.fisica_latex_comun import _escala, _ruido_de_cero
+
+    assert _escala(r"\left(8.05 \times 10^{6}\right) \cdot \cos\left(90^{\circ}\right)") == pytest.approx(8.05e6)
+    assert _ruido_de_cero(0j, 8e-17, r"\left(8.05 \times 10^{6}\right) \cdot 1.64")
+    assert not _ruido_de_cero(0j, 1e-3, r"\left(8.05 \times 10^{6}\right) \cdot 1.64")
+    assert not _ruido_de_cero(1e-20 + 0j, 8e-17, r"8.05")

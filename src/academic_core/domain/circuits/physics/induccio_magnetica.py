@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -29,6 +30,9 @@ EPSILON_0 = 8.8541878128e-12         # F / m
 PLANCK_H = 6.62607015e-34            # J * s
 E_CHARGE = 1.602176634e-19           # C
 FLUXON_0 = PLANCK_H / (2.0 * E_CHARGE)  # ~2.067833848e-15 Wb
+
+
+_MU = (r"\mu_{0}", MU_0)
 
 
 def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -60,6 +64,13 @@ def llei_faraday_camp_induit_no_conservatiu(entrada: dict[str, Any], traza: Trac
     traza.add(
         kind="metodo",
         rule="faraday.induccion.no_conservativo",
+        latex=LF.sistema(
+            LF.ec(r"E_{nc}", r"\frac{«r»}{2}·|«db»|", {"r": ("r", r), "db": (r"\frac{\mathrm{d}B}{\mathrm{d}t}", db_dt)}, e_nc, "V/m")
+            if r <= R_regio else
+            LF.ec(r"E_{nc}", r"\frac{«R»^{2}}{2·«r»}·|«db»|", {"R": ("R", R_regio), "r": ("r", r),
+                  "db": (r"\frac{\mathrm{d}B}{\mathrm{d}t}", db_dt)}, e_nc, "V/m"),
+            LF.ec(r"|\mathcal{E}|", r"«N»·\pi·«r»^{2}·|«db»|", {"N": ("N", N), "r": (r"\min(r, R)", min(r, R_regio)),
+                  "db": (r"\frac{\mathrm{d}B}{\mathrm{d}t}", db_dt)}, fem_mod, "V")),
         label=f"Campo eléctrico inducido ({ubicacio})",
         before=f"R_regio={R_regio*1e2} cm, dB/dt={db_dt} T/s, r={r*1e2} cm",
         after=f"E_nc={e_nc:.4e} V/m, FEM={fem_mod:.4e} V",
@@ -103,6 +114,12 @@ def fem_moviment_vareta_rails_frenat(entrada: dict[str, Any], traza: Trace) -> d
     traza.add(
         kind="metodo",
         rule="fem.moviment.vareta",
+        latex=LF.sistema(
+            LF.ec(r"\mathcal{E}", "«B»·«l»·«v»", {"B": ("B", B), "l": ("l", l_dist), "v": ("v", v)}, fem, "V"),
+            LF.ec("I", r"\frac{«e»}{«R»}", {"e": (r"\mathcal{E}", fem), "R": ("R", R)}, corrent, "A"),
+            LF.ec("F", r"\frac{«B»^{2}·«l»^{2}·«v»}{«R»}", {"B": ("B", B), "l": ("l", l_dist), "v": ("v", v), "R": ("R", R)},
+                  fuerza_freno, "N"),
+            LF.ec("P", r"«I»^{2}·«R»", {"I": ("I", corrent), "R": ("R", R)}, potencia_joule, "W")),
         label="FEM de movimiento y transducción de potencia",
         before=f"B={B} T, l={l_dist} m, v={v} m/s, R={R} Ohm",
         after=f"fem={fem:.4f} V, I={corrent*1e3:.2f} mA, F_freno={fuerza_freno:.4e} N, P={potencia_joule:.4e} W",
@@ -172,6 +189,10 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
         traza.add(
             kind="metodo",
             rule="generador.ca.rotacio",
+            latex=LF.sistema(
+                LF.ec(r"\mathcal{E}_{\max}", "«N»·«B»·«A»·«w»", {"N": ("N", N), "B": ("B", B), "A": ("A", A), "w": (r"\omega", omega)},
+                      fem_max, "V"),
+                LF.ec(r"\mathcal{E}_{\mathrm{ef}}", r"\frac{«e»}{\sqrt{2}}", {"e": (r"\mathcal{E}_{\max}", fem_max)}, fem_rms, "V")),
             label="Generador de CA sinusoidal",
             before=f"N={N}, B={B} T, A={A:.4e} m2, f={f:.1f} Hz",
             after=f"fem_max={fem_max:.4f} V, fem_rms={fem_rms:.4f} V",
@@ -209,6 +230,10 @@ def generador_corrent_altern_i_bobina_giratoria(entrada: dict[str, Any], traza: 
         traza.add(
             kind="metodo",
             rule="bobina.giratoria.flux",
+            latex=LF.sistema(
+                LF.ec(r"\Delta\Phi", "«k»·«N»·«B»·«A»", {"k": (r"k_{\theta}", factor_angle), "N": ("N", N), "B": ("B", B), "A": ("A", A)},
+                      delta_phi, "Wb"),
+                LF.ec("Q", r"\frac{«dp»}{«R»}", {"dp": (r"\Delta\Phi", delta_phi), "R": ("R", R_circuit)}, q_total, "C")),
             label="Integración de flujo por bobina giratoria",
             before=f"N={N}, B={B} T, A={A:.4e} m2, R={R_circuit} Ohm, giro={angle_deg}°",
             after=f"Delta_Phi={delta_phi:.4e} Wb, Q={q_total*1e6:.2f} microC",
@@ -255,6 +280,10 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="inductancia.solenoide.geometria",
+            latex=LF.sistema(
+                LF.ec("n", r"\frac{«N»}{«l»}", {"N": ("N", N), "l": ("l", l_longitud)}, n, "m^{-1}"),
+                LF.ec("L", "«K»·«mu»·«n»^{2}·«A»·«l»", {"K": ("K_{m}", km), "mu": _MU, "n": ("n", n), "A": ("A", A), "l": ("l", l_longitud)},
+                      L_ind, "H")),
             label="Autoinducción de solenoide compacto",
             before=f"N={N}, l={l_longitud} m, A={A:.4e} m2, Km={km}",
             after=f"L={L_ind*1e3:.4f} mH ({L_ind:.6e} H)",
@@ -290,6 +319,8 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="inductancia.toroide.rectangular",
+            latex=LF.ec("L", r"\frac{«mu»·«N»^{2}·«H»}{2\pi}·\ln\frac{«b»}{«a»}",
+                  {"mu": _MU, "N": ("N", N), "H": ("H", H), "a": ("a", a), "b": ("b", b)}, L_ind, "H"),
             label="Autoinducción de toroide rectangular",
             before=f"N={N}, a={a*1e2} cm, b={b*1e2} cm, H={H*1e2} cm",
             after=f"L={L_ind*1e3:.4f} mH",
@@ -320,6 +351,8 @@ def autoinduccio_geometries_canoniques(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="inductancia.coaxial.longitud",
+            latex=LF.ec(r"\frac{L}{l}", r"\frac{«mu»}{2\pi}·\ln\frac{«b»}{«a»}", {"mu": _MU, "a": ("r_{1}", r1), "b": ("r_{2}", r2)},
+                  l_per_metre, "H/m"),
             label="Autoinducción por unidad de longitud en cable coaxial",
             before=f"r1={r1*1e3} mm, r2={r2*1e3} mm",
             after=f"L/l = {l_per_metre*1e6:.4f} microH/m",
@@ -367,6 +400,14 @@ def inductancia_mutua_solenoides(entrada: dict[str, Any], traza: Trace) -> dict[
     traza.add(
         kind="metodo",
         rule="inductancia.mutua.solenoides",
+        latex=LF.sistema(
+            LF.ec("M", r"«mu»·\frac{«N1»}{«l»}·\frac{«N2»}{«l»}·\pi·«r1»^{2}·«l»",
+                  {"mu": _MU, "N1": ("N_{1}", N1), "N2": ("N_{2}", N2), "l": ("l", l_long), "r1": ("r_{1}", r1)}, M_mutua, "H"),
+            LF.ec("L_{1}", r"«mu»·\left(\frac{«N1»}{«l»}\right)^{2}·\pi·«r1»^{2}·«l»",
+                  {"mu": _MU, "N1": ("N_{1}", N1), "l": ("l", l_long), "r1": ("r_{1}", r1)}, L1, "H"),
+            LF.ec("L_{2}", r"«mu»·\left(\frac{«N2»}{«l»}\right)^{2}·\pi·«r2»^{2}·«l»",
+                  {"mu": _MU, "N2": ("N_{2}", N2), "l": ("l", l_long), "r2": ("r_{2}", r2)}, L2, "H"),
+            LF.ec("k", r"\frac{«M»}{\sqrt{«L1»·«L2»}}", {"M": ("M", M_mutua), "L1": ("L_{1}", L1), "L2": ("L_{2}", L2)}, k_acoblament)),
         label="Inductancia mutua entre solenoides coaxiales",
         before=f"l={l_long} m, N1={N1}, r1={r1*1e2} cm, N2={N2}, r2={r2*1e2} cm",
         after=f"M={M_mutua*1e3:.4f} mH, k={k_acoblament:.4f}",
@@ -404,6 +445,7 @@ def energia_densitat_magnetica_inductor(entrada: dict[str, Any], traza: Trace) -
         traza.add(
             kind="metodo",
             rule="energia.inductor.corrent",
+            latex=LF.ec("U_{m}", r"\frac{1}{2}·«L»·«I»^{2}", {"L": ("L", L), "I": ("I", I)}, um_energia, "J"),
             label="Energía magnética almacenada en inductor",
             before=f"L={L} H, I={I} A",
             after=f"Um = (1/2)*L*I² = {um_energia:.6e} J",
@@ -429,6 +471,10 @@ def energia_densitat_magnetica_inductor(entrada: dict[str, Any], traza: Trace) -
         traza.add(
             kind="metodo",
             rule="densitat.electromagnetica.combinada",
+            latex=LF.sistema(
+                LF.ec("u_{e}", r"\frac{1}{2}·«e0»·«E»^{2}", {"e0": (r"\varepsilon_{0}", EPSILON_0), "E": ("E", E)}, ue, "J/m^{3}"),
+                LF.ec("u_{m}", r"\frac{«B»^{2}}{2·«mu»}", {"B": ("B", B), "mu": _MU}, um, "J/m^{3}"),
+                LF.ec("U", r"\left(«ue» + «um»\right)·«V»", {"ue": ("u_{e}", ue), "um": ("u_{m}", um), "V": ("V", volum)}, energia_total, "J")),
             label="Densidad de energía electromagnética",
             before=f"E={E:.2e} V/m, B={B} T, Volum={volum*1e3:.2f} L",
             after=f"ue={ue:.2f} J/m³, um={um:.2f} J/m³ => u_tot={u_tot:.2f} J/m³, U_tot={energia_total:.4f} J",
@@ -480,6 +526,12 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
             traza.add(
                 kind="metodo",
                 rule="circuit.rl.establiment",
+                latex=LF.sistema(
+                    LF.ec(r"\tau", r"\frac{«L»}{«R»}", {"L": ("L", L), "R": ("R", R)}, tau, "s"),
+                    LF.ec("I(t)", r"\frac{«e»}{«R»}·\left(1 - \mathrm{e}^{-«t»/«tau»}\right)",
+                          {"e": (r"\mathcal{E}", fem), "R": ("R", R), "t": ("t", t), "tau": (r"\tau", tau)}, i_t, "A"),
+                    LF.ec("V_{L}", r"«e»·\mathrm{e}^{-«t»/«tau»}", {"e": (r"\mathcal{E}", fem), "t": ("t", t), "tau": (r"\tau", tau)}, v_l, "V"),
+                    LF.ec("V_{R}", "«I»·«R»", {"I": ("I(t)", i_t), "R": ("R", R)}, v_r, "V")),
                 label="Establecimiento de corriente en circuito RL",
                 before=f"L={L*1e3} mH, R={R} Ohm, fem={fem} V, t={t*1e3:.4f} ms",
                 after=f"tau={tau*1e6:.1f} us, I(t)={i_t:.4f} A, VL={v_l:.4f} V, VR={v_r:.4f} V",
@@ -519,6 +571,11 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
             traza.add(
                 kind="metodo",
                 rule="circuit.rl.extincio",
+                latex=LF.sistema(
+                    LF.ec(r"\tau", r"\frac{«L»}{«R»}", {"L": ("L", L), "R": ("R", R)}, tau, "s"),
+                    LF.ec("I(t)", r"«I0»·\mathrm{e}^{-«t»/«tau»}", {"I0": ("I_{0}", i0), "t": ("t", t), "tau": (r"\tau", tau)}, i_t, "A"),
+                    LF.ec(r"W_{\mathrm{dis}}", r"\frac{1}{2}·«L»·\left(«I0»^{2} - «I»^{2}\right)", {"L": ("L", L), "I0": ("I_{0}", i0),
+                          "I": ("I(t)", i_t)}, w_dissipada, "J")),
                 label="Extinción de corriente RL y disipación",
                 before=f"L={L*1e3} mH, R={R} Ohm, I0={i0} A, t={t*1e3:.4f} ms",
                 after=f"I(t)={i_t:.4f} A, W_dissipada={w_dissipada:.4e} J",
@@ -549,6 +606,8 @@ def transitori_circuit_rl_i_superconductivitat(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="superconductor.quantitzacio_flux",
+            latex=LF.ec(r"\Phi", r"«n»·\frac{«h»}{2·«e»}", {"n": ("n", n_quants), "h": ("h", PLANCK_H), "e": ("e", E_CHARGE)},
+                  phi_total, "Wb"),
             label="Cuantización de flujo en superconductor",
             before=f"n={n_quants} cuantos",
             after=f"Phi = n * (h/2e) = {phi_total:.6e} Wb (Phi0={FLUXON_0:.6e} Wb)",

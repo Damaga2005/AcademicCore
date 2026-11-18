@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Pasos en LaTeX: inventario y cobertura (catálogo canónico)
 
-Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda Física-B1). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
+Fecha de creación: 2026-11-18 (Fase 2, tanda 1). Última actualización: 2026-11-18 (tanda Física-B2). Diseño: `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
 
 Este fichero es la fuente de verdad del alcance de la Fase 2. Un ítem sin clasificar o sin test es un gap, no un éxito.
 
@@ -21,7 +21,7 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 | # | Modelo | Definición | Productores (aprox.) | Vista(s) actual(es) | Adaptador al común | Estado LaTeX |
 |:-:|:---|:---|:---|:---|:---|:---|
 | 1 | `Step`/`Trace` | `mathlab/trace.py` | **1936 llamadas a la traza en 76 ficheros** de `mathlab/` (recuento corregido en MathLab-B: el «95 en 28 ficheros» de la tanda 1 era un error del grep) más 35 `PasoResolucion` en `limites_metodos.py`. Incluye pasos de prosa | `ui/math_lab.py` (`PasosPanel` → `LatexStepsView` desde MathLab-A) | — (es el común) | **64 puntos con `latex=`**: 6 en MathLab-A (`derivar`, `gradiente`) y 58 en MathLab-B (`integrar`, `primitiva`, `impropia`, `limite`; §6). El resto de operaciones, pendiente |
-| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/`. En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **67 de 266 llamadas con `latex=`**: la mecánica de la partícula (§7) y electrostática, capacidad y corriente continua (§8). El resto, pendiente |
+| 2 | `Step`/`Trace` (física) | `mathlab/trace.py` | 266 llamadas en 37 ficheros de `physics/`. En ejecución (Física-A): las 198 operaciones del catálogo, con su muestra canónica, emiten **194 pasos, todos de tipo «método»** (uno por operación; 4 no emiten ninguno) | `ui/physics_lab.py` (`VisorTrazaFisica` → `LatexStepsView` desde Física-A) | — (es el común) | **110 de 266 llamadas con `latex=`**: la mecánica de la partícula (§7), electrostática, capacidad y corriente continua (§8) y campo magnético, sus fuentes e inducción (§9). El resto, pendiente |
 | 3 | `symbolic.steps.Step`/`StepLog` | `symbolic/steps.py` (no editable) | 71 `add` en `symbolic/`; también lo usan `mathlab/{calculators,trig,impropia,derive_mv,multiple}.py`, `circuits/pasos.py`, `execution/{symbolic,uncertainty}.py` | a través de MathLab y otros | `desde_symbolic` (con LaTeX de `mathlab/latex_e01.py`) | `latex_e01` traduce las formas de texto de E0.1. **Verificado** para los pasos de derivación y de simplificación (corpus de 38 funciones más 3 gradientes). Los de integración y ecuaciones **no están verificados**. Las copias de pasos E0.1 en `calculators.py` (integrales) y en `trig`, `impropia` y `multiple` siguen sin `latex=` |
 | 4 | `Paso` (circuitos) | `circuits/circuits/pasos.py` | 20 construcciones `Paso(` en 7 ficheros | `TransformPage` (`ui/schematic.py`), `ui/circuits.py`, exportación `ui/exporta_pasos.py` | `desde_paso_circuito` | 0 migrados |
 | 5 | `PasoE` (tutor) | `circuits/tutor/explicable.py` | 4 construcciones en 2 ficheros | `ui/circuits_tutor.py` | `desde_paso_tutor` | 0 migrados |
@@ -49,8 +49,8 @@ Conteos por `grep` del 2026-11-18. Son aproximados (cuentan llamadas sintáctica
 |:---|:---|
 | Modelos en alcance | 7 (filas 1-7) |
 | Modelos excluidos (confirmados, con motivo) | 2 (filas 8-9) |
-| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 67 de Física (mecánica, electrostática, capacidad y corriente continua) |
-| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 199 de Física y los demás modelos |
+| Productores con `latex=` explícito | 64 puntos de MathLab (`derivar`, `gradiente`, `integrar`, `primitiva`, `impropia`, `limite`) más el adaptador de E0.1; 110 de Física (mecánica, electrostática, capacidad, corriente continua, magnetismo e inducción) |
+| Productores en respaldo de texto | el resto: ≈ 1870 llamadas de MathLab (muchas de prosa, sin clasificar todavía), 156 de Física y los demás modelos |
 | Vistas con LaTeX | 2 de 7 (pasos de MathLab y de Física) |
 | Empaquetado `.exe` con QWebEngine | no verificado (lo prueba el usuario en Windows) |
 
@@ -167,5 +167,29 @@ Evidencia (local, 2026-11-18):
 | KaTeX real (node) acepta todos los LaTeX | ídem | 0 errores |
 | Oráculo independiente (sympy, tolerancia por cota de redondeo) | ídem | 0 falsas; **195 líneas comprobadas**, 7 trozos sensibles al redondeo (p. ej. el potencial del dipolo en su plano de simetría, que vale 0) |
 | Mutaciones (solo LaTeX): 18 cambios en plantillas (coeficientes, signos, exponentes, funciones, fórmulas de dos ramas) | manual | **18/18 detectadas** tras añadir un caso: quitar «− I_g» en el shunt sobrevivía con la muestra (I_g = 50 µA frente a I_max = 0,1 A pesa un 0,05 %); con I_max = 200 µA se detecta |
+
+**Lo que no prueba:** que la ley escrita sea la adecuada ni que el motor acierte (regla 11, no auditada en este bloque). Tampoco el `.exe` en Windows.
+
+## 9. Tanda Física-B2 (2026-11-18): campo magnético, sus fuentes e inducción
+
+**Alcance (43 llamadas `traza.add`, 21 operaciones):** `camp_magnetic.py` (13: Lorentz vectorial y escalar sobre carga e hilo, órbita de ciclotrón, selector de Wien, Thomson ×2, espectrómetro, ciclotrón, dipolo magnético, Hall ×2), `fonts_camp_magnetic.py` (17: Biot-Savart ×2, espira, Helmholtz, segmento, hilo infinito, espira cuadrada, polígono, fuerza entre hilos, balanza, Ampère ×3, solenoide, Curie, ferromagnetismo, Meissner) e `induccio_magnetica.py` (13: Faraday, varilla, generador, bobina giratoria, tres autoinducciones, inductancia mutua, energía del inductor, densidad de energía, RL ×2, cuanto de flujo).
+- **Pendiente de Física-B (bloque B3):** `electromagnetisme_canonico`, `electromagnetisme_motor` y `medis_dielectrics_magnetics`.
+- El paso de Meissner no tiene números: su LaTeX es la conclusión (χ_m = −1, K_m = 0, B = 0).
+
+**Defecto previo del motor visto de paso, no corregido:** `generador_corrent_altern_i_bobina_giratoria` en modo `bobina_giratoria` usa siempre A = π·0,03² e ignora el área de la entrada. El LaTeX escribe el área que usa el motor.
+
+**Dos fallos más del oráculo común, encontrados en este bloque y corregidos (afectan a A y B1):**
+1. Un trozo con solo números que sympy no leía **se saltaba en silencio**. Ahora hace fallar el test (regla 6). Los tres bloques pasan con esta regla: ningún trozo numérico queda sin leer.
+2. La tolerancia tenía un **suelo absoluto de 10⁻¹²**, enorme frente a valores de Física como 6·10⁻¹⁵ Wb o 10⁻¹⁰ F: esas líneas no se comprobaban de verdad. Lo destapó una mutación (h/2e → h/e sobrevivía). Se quitó el suelo. A cambio, una regla estrecha: si la fórmula vale exactamente 0 y el motor escribió ruido de coma flotante (p. ej. v·cos 90°·T = 8·10⁻¹⁷ m), se acepta solo si |valor| ≤ 10⁻¹² × el mayor número escrito.
+Con el oráculo así corregido se repitieron **todas** las mutaciones: Física-A 23/23, Física-B1 18/18 y Física-B2 21/21. Las cifras de B1 escritas en §8 (195 líneas, 18/18) se obtuvieron antes de estos arreglos; con el oráculo actual son **197 líneas** (por el caso añadido del shunt) y **18/18**.
+
+Evidencia (local, 2026-11-18):
+
+| Evidencia | Test | Resultado |
+|:---|:---|:---|
+| Inventario cerrado: las 43 reglas se leen del código (AST); el corpus (21 muestras canónicas más 32 entradas de ramas) las emite todas, y todas llevan LaTeX | `tests/test_fisica_latex_pasos_magnetismo.py` (4) | pasan |
+| KaTeX real (node) acepta todos los LaTeX | ídem | 0 errores |
+| Oráculo independiente (sympy, tolerancia por cota de redondeo, sin suelo absoluto) | ídem | 0 falsas; **≥ 112 líneas comprobadas**, 5 trozos sensibles al redondeo |
+| Mutaciones (solo LaTeX): 21 cambios | manual | **21/21** tras añadir un solenoide corto (R ≈ L): con la muestra (R ≪ L) quitar el 4 de «L² + 4R²» cambia el campo un 0,7 % y no se distinguía; la otra superviviente (h/e) destapó el suelo de 10⁻¹² |
 
 **Lo que no prueba:** que la ley escrita sea la adecuada ni que el motor acierte (regla 11, no auditada en este bloque). Tampoco el `.exe` en Windows.
