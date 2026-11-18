@@ -67,6 +67,8 @@ Respuestas a las preguntas de continuación; sustituyen a lo que contradigan má
 - **Fidelidad:** `latex=` **explícito en todos los productores**. El convertidor automático queda sólo como red de seguridad para pasos aún no migrados, contado como gap.
 - **Empaquetado:** se actualiza `academicore.spec` y la guía; el usuario genera y prueba el `.exe` en Windows. Hasta recibir su resultado, el empaquetado queda **no verificado**.
 - **Ritmo:** tandas pequeñas, con informe y visto bueno entre tandas.
+- **Modelo:** **unificar** los modelos de paso en un único `Step` común con `latex`, en lugar de añadir el campo a cada uno. Riesgo asumido: toca dominio y serialización de varios labs; cada migración debe mantener verdes los tests existentes y la validación de regla 11 del lab afectado, y conservar la lectura de trazas antiguas.
+- **Orden:** tanda 1 = infraestructura (modelo común, vista KaTeX offline, fallback, serialización); después **MathLab → Física → resto** (simbólico, lugar de las raíces, transformaciones/exportación, tutor, electrónica, listas de texto).
 
 #### Fase 2 — Inventario inicial de modelos de paso (grep, 2026-11-18; aproximado, a confirmar en la tanda 1)
 
