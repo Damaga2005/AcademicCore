@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-18 (28) - Fase 2 (pasos LaTeX), tanda Física-B3: electromagnetismo canónico, motor general y medios
+
+- `latex=` en 26 llamadas más: `electromagnetisme_canonico` (5), `electromagnetisme_motor` (13) y `medis_dielectrics_magnetics` (8). Física: 136 de 266 (mecánica y todo el electromagnetismo).
+- Los resultados que el motor obtiene por cuadratura se escriben como dato, sin fórmula cerrada, y no cuentan como comprobados.
+- Nuevo `tests/test_fisica_latex_pasos_em_general.py`: 112 líneas comprobadas, 0 falsas; 22/22 mutaciones.
+
 ## 2026-11-18 (27) - Fase 2 (pasos LaTeX), tanda Física-B2: campo magnético, sus fuentes e inducción
 
 - `latex=` en 43 llamadas más: `camp_magnetic` (13), `fonts_camp_magnetic` (17) e `induccio_magnetica` (13, con la energía del inductor). Total de Física: 110 de 266.

@@ -29,6 +29,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.contract import Graph, Serie
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -46,6 +47,34 @@ K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)  # ~8.98755e9 N m^2 / C^2
 # ===========================================================================
 # MOTOR 1: ELECTROSTÁTICA CONTINUA Y SIMETRÍAS (GAUSS, E, V, Ue)
 # ===========================================================================
+
+_MU = (r"\mu_{0}", MU_0)
+_E0 = (r"\varepsilon_{0}", EPSILON_0)
+_K = ("k", K_COULOMB)
+
+
+def _latex_gauss(simetria, entrada, R_int, R_ext, n, rho_0, Q, r_eval, q_enc, E_eval, V_eval, U) -> str:
+    val = {"r0": (r"\rho_{0}", rho_0), "n": ("n", n), "Ri": (r"R_{1}", R_int), "R": (r"R_{2}", R_ext), "k": _K,
+           "e0": _E0, "Q": ("Q", Q), "q": (r"Q_{\mathrm{enc}}", q_enc), "r": ("r", r_eval)}
+    lineas = [r"\rho(r) = \rho_{0}\left(\frac{r}{R_{2}}\right)^{n}"]
+    if simetria == "esferica":
+        lineas.append(LF.ec("Q", r"\frac{4\pi·«r0»}{\left(«n» + 3\right)·«R»^{«n»}}·\left(«R»^{«n» + 3} - «Ri»^{«n» + 3}\right)",
+                            val, Q, "C"))
+        lineas.append(LF.ec(r"E(r)", r"\frac{«k»·«q»}{«r»^{2}}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
+    elif simetria == "cilindrica":
+        val["L"] = ("L", float(entrada.get("longitud_L_m", 1.0)))
+        lineas.append(LF.ec("Q", r"\frac{2\pi·«L»·«r0»}{\left(«n» + 2\right)·«R»^{«n»}}·\left(«R»^{«n» + 2} - «Ri»^{«n» + 2}\right)",
+                            val, Q, "C"))
+        lineas.append(LF.ec(r"E(r)", r"\frac{«q»}{2\pi·«e0»·«r»·«L»}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
+    else:
+        val["A"] = ("A", float(entrada.get("area_m2", 1.0)))
+        lineas.append(LF.ec("Q", r"\frac{2·«A»·«r0»}{\left(«n» + 1\right)·«R»^{«n»}}·«R»^{«n» + 1}", val, Q, "C"))
+        lineas.append(LF.ec(r"E", r"\frac{«q»}{2·«e0»·«A»}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
+    lineas += [LF.dato(r"Q_{\mathrm{enc}}(r)", q_enc, "C"),
+               LF.dato(r"V(r)\ (\text{integrando } E)", V_eval, "V"),
+               LF.dato(r"U = \int \tfrac{1}{2}\varepsilon_{0}E^{2}\,\mathrm{d}V\ (\text{cuadratura})", U, "J")]
+    return LF.sistema(*lineas)
+
 
 def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para distribuciones continuas de carga con simetría esférica, cilíndrica o plana.
@@ -93,6 +122,11 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         traza.add(
             kind="metodo",
             rule="electrostatica.distribucio_superficial_cilindre",
+            latex=LF.sistema(
+                LF.ec("Q", r"\frac{2\pi·«R»·«a»·«H»^{«n» + 1}}{«n» + 1}", {"R": ("R", R_cil), "a": ("a", a_z), "H": ("H", H_cil), "n": ("n", n_z)},
+                      Q_total_an, "C") if "a" in entrada else
+                LF.ec("Q", r"«s»·2\pi·«R»·«H»", {"s": (r"\sigma_{0}", sigma_0), "R": ("R", R_cil), "H": ("H", H_cil)}, Q_total_an, "C"),
+                LF.dato(r"Q_{\mathrm{Simpson}}", q_num, "C")),
             label=f"Superficie Cilíndrica Cargada (R={R_cil*1e2:.1f} cm, H={H_cil*1e2:.1f} cm)",
             before=f"R={R_cil} m, H={H_cil} m, n={n_z}, sigma_0={sigma_0:.3e} C/m2",
             after=f"Q_total={Q_total_an:.6e} C, Q_Simpson={q_num:.6e} C, disc={disc:.2e}",
@@ -277,6 +311,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             traza.add(
                 kind="metodo",
                 rule="electrostatica.delta_v_integral",
+                latex=LF.dato(r"\Delta V = -\int_{r_{1}}^{r_{2}} E\,\mathrm{d}r\ (\text{Simpson})", delta_v_val, "V"),
                 label=f"Diferencia de Potencial Delta_V entre r={r_ini} m y r={r_fin} m",
                 before=f"r_ini={r_ini} m, r_fin={r_fin} m",
                 after=f"Delta_V={delta_v_val:.4f} V",
@@ -289,6 +324,8 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
     traza.add(
         kind="metodo",
         rule="electrostatica.gauss_simetries",
+        latex=_latex_gauss(simetria, entrada, R_int, R_ext, n_exp, rho_0, Q_total, r_eval, q_encerrada(r_eval), E_eval, V_eval,
+                     U_total_a),
         label=f"Distribución Continua ({simetria.upper()}, n={n_exp:.1f})",
         before=f"R_int={R_int:.3f} m, R_ext={R_ext:.3f} m, rho0={rho_0:.4e} C/m3",
         after=f"Q_tot={Q_total:.4e} C, E(r={r_eval:.3f})={E_eval:.4e} V/m, V(r)={V_eval:.4e} V, U={U_total_a:.4e} J",
@@ -363,6 +400,15 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
 # ===========================================================================
 # MOTOR 2: POTENCIAL ESCALAR 3D, POISSON Y DIVERGENCIA DE GAUSS
 # ===========================================================================
+
+def _vp(v):
+    """Valores de las plantillas del potencial polinómico (de las variables locales)."""
+    return {"a3": ("C_{x3}", v["Cx3"]), "b3": ("C_{y3}", v["Cy3"]), "c3": ("C_{z3}", v["Cz3"]), "A": ("A", v["A"]),
+            "B": ("B", v["B"]), "C": ("C", v["C"]), "D": ("D", v["D"]), "E": ("E", v["E_yz"]), "F": ("F", v["F_xz"]),
+            "G": ("G", v["G"]), "H": ("H", v["H"]), "I": ("I", v["I_z"]), "x": ("x", v["x0"]), "y": ("y", v["y0"]),
+            "z": ("z", v["z0"]), "xm": (r"\bar{x}", v["x_med"]), "ym": (r"\bar{y}", v["y_med"]), "zm": (r"\bar{z}", v["z_med"]),
+            "Vc": (r"V_{\mathrm{caja}}", v["volumen_caja"]), "e0": _E0, "Qe": (r"Q_{\mathrm{enc}}", v["Q_encerrada"])}
+
 
 def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para campos de potencial escalar 3D V(x, y, z), Poisson y flujo de Gauss.
@@ -474,6 +520,13 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
     traza.add(
         kind="metodo",
         rule="poisson.camp_i_flux",
+        latex=LF.sistema(
+            LF.ec("E_{x}", r"-\left(3·«a3»·«x»^{2} + 2·«A»·«x» + «D»·«y» + «F»·«z» + «G»\right)", _vp(locals()), Ex0, "V/m"),
+            LF.ec("E_{y}", r"-\left(3·«b3»·«y»^{2} + 2·«B»·«y» + «D»·«x» + «E»·«z» + «H»\right)", _vp(locals()), Ey0, "V/m"),
+            LF.ec("E_{z}", r"-\left(3·«c3»·«z»^{2} + 2·«C»·«z» + «E»·«y» + «F»·«x» + «I»\right)", _vp(locals()), Ez0, "V/m"),
+            LF.ec(r"Q_{\mathrm{enc}}", r"-«e0»·\left(6·«a3»·«xm» + 6·«b3»·«ym» + 6·«c3»·«zm» + 2·\left(«A» + «B» + «C»\right)\right)·«Vc»",
+                  _vp(locals()), Q_encerrada, "C"),
+            LF.ec(r"\Phi_{E}", r"\frac{«Qe»}{«e0»}", _vp(locals()), flujo_por_gauss, r"V\cdot m")),
         label=f"Potencial 3D V(x,y,z) y Teorema de la Divergencia de Gauss",
         before=f"Punto: ({x0}, {y0}, {z0}), Caja: [{x1},{x2}]x[{y1},{y2}]x[{z1},{z2}]",
         after=f"E=({Ex0:.2f}, {Ey0:.2f}, {Ez0:.2f}) V/m, Q_enc={Q_encerrada:.4e} C, Flujo={flujo_total_superficial:.4e} V·m",
@@ -520,6 +573,23 @@ def calculadora_potencial_camp_3d_poisson(entrada: dict[str, Any], traza: Trace)
 # ===========================================================================
 # MOTOR 3: CONDUCTORES, CONDENSADORES Y CONEXIONES A TIERRA
 # ===========================================================================
+
+def _latex_conductores(accion, r1, r2, r3, q1, q2, q1f, q2f, v1, v2, U) -> str:
+    val = {"k": _K, "r1": ("R_{1}", r1), "r2": ("R_{2}", r2), "r3": ("R_{3}", r3), "q1": ("Q_{1}", q1), "q2": ("Q_{2}", q2),
+           "Q1": ("Q_{1}'", q1f), "Q2": ("Q_{2}'", q2f), "V1": ("V_{1}", v1), "V2": ("V_{2}", v2)}
+    if accion in ("tierra_interior", "terra_interior"):
+        lineas = [r"V_{1} = 0",
+                  LF.ec("Q_{1}'", r"-\frac{«q2»}{«r3»·\left(\frac{1}{«r3»} + \frac{1}{«r1»} - \frac{1}{«r2»}\right)}", val, q1f, "C"),
+                  LF.ec("V_{2}", r"\frac{«k»·\left(«Q1» + «Q2»\right)}{«r3»}", val, v2, "V")]
+    elif accion in ("tierra_exterior", "terra_exterior"):
+        lineas = [r"V_{2} = V_{3} = 0,\quad Q_{2}' = -Q_{1}",
+                  LF.ec("V_{1}", r"«k»·«q1»·\left(\frac{1}{«r1»} - \frac{1}{«r2»}\right)", val, v1, "V")]
+    else:
+        lineas = [LF.ec("V_{2}", r"\frac{«k»·\left(«q1» + «q2»\right)}{«r3»}", val, v2, "V"),
+                  LF.ec("V_{1}", r"«V2» + «k»·«q1»·\left(\frac{1}{«r1»} - \frac{1}{«r2»}\right)", val, v1, "V")]
+    lineas.append(LF.ec("U", r"\frac{1}{2}·\left(«V1»·«Q1» + «V2»·«Q2»\right)", val, U, "J"))
+    return LF.sistema(*lineas)
+
 
 def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para sistemas de conductores concéntricos con corteza y conexiones a tierra."""
@@ -594,6 +664,7 @@ def calculadora_conductors_i_capacitat_general(entrada: dict[str, Any], traza: T
     traza.add(
         kind="metodo",
         rule="conductores.esferas_terra",
+        latex=_latex_conductores(accion, r1, r2, r3, q1, q2, q1_final, q2_final, v1_final, v2_final, u_final_a),
         label=f"Conductores Concéntricos con Conexión a Tierra ({accion})",
         before=f"R=[{r1}, {r2}, {r3}] m, Q_in=[{q1*1e9:.1f}, {q2*1e9:.1f}] nC",
         after=f"Q_fin=[{q1_final*1e9:.2f}, {q2_final*1e9:.2f}] nC, V_fin=[{v1_final:.1f}, {v2_final:.1f}] V, U={u_final_a:.4e} J",
@@ -705,6 +776,10 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
         traza.add(
             kind="metodo",
             rule="biot_savart.poligono_regular",
+            latex=LF.sistema(
+                LF.ec(r"B_{\mathrm{centro}}", r"\frac{«mu»·«N»·«I»}{2\pi·«R»}·\tan\frac{\pi}{«N»}", {"mu": _MU, "N": ("N", n_costats), "I": ("I", I),
+                      "R": ("R", R)}, B_centro_exacto, "T"),
+                LF.ec(r"B_{N\to\infty}", r"\frac{«mu»·«I»}{2·«R»}", {"mu": _MU, "I": ("I", I), "R": ("R", R)}, B_circular_limite, "T")),
             label=f"Espira Poligonal Regular (N={n_costats}, R={R*1e2:.1f} cm, I={I:.2f} A)",
             before=f"N={n_costats}, R={R} m, I={I} A",
             after=f"B_centro={B_centro_exacto:.4e} T, B_limite_circ={B_circular_limite:.4e} T",
@@ -792,6 +867,12 @@ def calculadora_magnetostatica_corrents_general(entrada: dict[str, Any], traza: 
         traza.add(
             kind="metodo",
             rule="magnetostatica.hilo_espira",
+            latex=LF.sistema(
+                LF.ec("M", r"\frac{«mu»·«h»}{2\pi}·\ln\frac{«d» + «w»}{«d»}", {"mu": _MU, "h": ("h", h), "d": ("d", d), "w": ("w", w)}, M_mutua, "H"),
+                LF.ec(r"\Phi", "«M»·«I»", {"M": ("M", M_mutua), "I": ("I_{1}", I_fil)}, flujo_B, "Wb"),
+                LF.ec(r"\mathcal{E}", "-«M»·«dI»", {"M": ("M", M_mutua), "dI": (r"\frac{\mathrm{d}I_{1}}{\mathrm{d}t}", dI_dt)}, fem_inducida, "V"),
+                LF.ec("F", r"\frac{«mu»·«I1»·«I2»·«h»}{2\pi}·\left(\frac{1}{«d»} - \frac{1}{«d» + «w»}\right)",
+                      {"mu": _MU, "I1": ("I_{1}", I_fil), "I2": ("I_{2}", I_esp), "h": ("h", h), "d": ("d", d), "w": ("w", w)}, F_net, "N")),
             label=f"Hilo Infinito y Espira Rectangular (d={d*1e2:.1f} cm, w={w*1e2:.1f} cm)",
             before=f"I_fil={I_fil:.1f} A, dI/dt={dI_dt:.1f} A/s, I_esp={I_esp:.1f} A",
             after=f"M={M_mutua:.4e} H, Phi={flujo_B:.4e} Wb, fem={fem_inducida:.4e} V, F_net={F_net:.4e} N",
@@ -903,6 +984,14 @@ def calculadora_induccio_i_acoblament_general(entrada: dict[str, Any], traza: Tr
         traza.add(
             kind="metodo",
             rule="faraday.espira_rotatoria",
+            latex=LF.sistema(
+                LF.ec("B", "«mu»·«n»·«I»", {"mu": _MU, "n": ("n", n_sol), "I": ("I", I_sol)}, B_sol, "T"),
+                LF.ec("M_{0}", "«mu»·«n»·«N»·«A»", {"mu": _MU, "n": ("n", n_sol), "N": ("N", N_esp), "A": ("A", A_esp)}, M_0, "H"),
+                LF.ec(r"M(\alpha)", r"«M0»·\cos «al»", {"M0": ("M_{0}", M_0), "al": (r"\alpha", alpha)}, M_alpha, "H"),
+                LF.ec(r"\mathcal{E}_{\max}", "«w»·«M0»·«I»", {"w": (r"\omega", omega), "M0": ("M_{0}", M_0), "I": ("I", I_sol)}, fem_max_rotacio, "V"),
+                LF.ec(r"\mathcal{E}", r"«w»·«M0»·«I»·\operatorname{sen} «al» - «Ma»·«dI»",
+                      {"w": (r"\omega", omega), "M0": ("M_{0}", M_0), "I": ("I", I_sol), "al": (r"\alpha", alpha),
+                       "Ma": (r"M(\alpha)", M_alpha), "dI": (r"\frac{\mathrm{d}I}{\mathrm{d}t}", dI_sol_dt)}, fem_total, "V")),
             label=f"Espira Giratoria en Solenoide (omega={omega:.1f} rad/s, B={B_sol*1e3:.2f} mT)",
             before=f"n={n_sol}/m, I={I_sol} A, A_esp={A_esp} m2, alpha={math.degrees(alpha):.1f}°",
             after=f"M_max={M_0:.4e} H, M(alpha)={M_alpha:.4e} H, fem_max={fem_max_rotacio:.4e} V, fem_tot={fem_total:.4e} V",
@@ -1028,6 +1117,14 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
         traza.add(
             kind="metodo",
             rule="poynting.conductor_cilindric",
+            latex=LF.sistema(
+                LF.ec("E", r"\frac{«I»}{\pi·«R»^{2}·«s»}", {"I": ("I", I), "R": ("R", R_cond), "s": (r"\sigma", sigma)}, E, "V/m"),
+                LF.ec("B", r"\frac{«mu»·«I»}{2\pi·«R»}", {"mu": _MU, "I": ("I", I), "R": ("R", R_cond)}, B_superficie, "T"),
+                LF.ec("S", r"\frac{«E»·«B»}{«mu»}", {"E": ("E", E), "B": ("B", B_superficie), "mu": _MU}, S_radial_entrante, "W/m^{2}"),
+                LF.ec("P", r"«S»·2\pi·«R»·«L»", {"S": ("S", S_radial_entrante), "R": ("R", R_cond), "L": ("L", L_cond)},
+                      potencia_poynting_entrante, "W"),
+                LF.ec("P_{J}", r"«I»^{2}·\frac{«L»}{«s»·\pi·«R»^{2}}", {"I": ("I", I), "L": ("L", L_cond), "s": (r"\sigma", sigma),
+                      "R": ("R", R_cond)}, potencia_joule_disipada, "W")),
             label=f"Teorema de Poynting en Conductor Cilíndrico (R={R_cond*1e3:.2f} mm, I={I:.1f} A)",
             before=f"R={R_cond} m, L={L_cond} m, sigma={sigma:.2e} S/m, I={I} A",
             after=f"S={S_radial_entrante:.4e} W/m2, P_in={potencia_poynting_entrante:.4e} W, P_joule={potencia_joule_disipada:.4e} W",
@@ -1147,6 +1244,15 @@ def calculadora_poynting_i_medis_general(entrada: dict[str, Any], traza: Trace) 
         traza.add(
             kind="metodo",
             rule="maxwell.relacions_ona_plana",
+            latex=LF.sistema(
+                LF.ec("c", r"\frac{1}{\sqrt{«er»·«e0»·«mr»·«mu»}}", {"er": (r"\varepsilon_{r}", eps_r), "e0": _E0, "mr": (r"\mu_{r}", mu_r),
+                      "mu": _MU}, c_medio, "m/s"),
+                LF.dato("E_{0}", e0, "V/m") if "E0" in entrada else
+                LF.ec("E_{0}", "«c»·«B»", {"c": ("c", c_medio), "B": ("B_{0}", b0)}, e0, "V/m"),
+                LF.ec(r"\eta", r"\sqrt{\frac{«mr»·«mu»}{«er»·«e0»}}", {"er": (r"\varepsilon_{r}", eps_r), "e0": _E0, "mr": (r"\mu_{r}", mu_r),
+                      "mu": _MU}, eta, r"\Omega"),
+                LF.ec(r"S_{\max}", r"\frac{«E»·«B»}{«mr»·«mu»}", {"E": ("E_{0}", e0), "B": ("B_{0}", b0), "mr": (r"\mu_{r}", mu_r), "mu": _MU},
+                      s_max, "W/m^{2}")),
             label="Propagación de Onda Plana y Vector de Poynting",
             before=f"B0={b0:.2e} T, omega={omega:.2e} rad/s, eps_r={eps_r}, mu_r={mu_r}",
             after=f"c={c_medio:.4e} m/s, E0={e0:.4f} V/m, S_max={s_max:.4e} W/m2, eta={eta:.2f} Ohm",
@@ -1303,6 +1409,11 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
         traza.add(
             kind="metodo",
             rule="electrostatica.varetes_coulomb_vectorial",
+            latex=LF.sistema(
+                r"E_{\perp} = \frac{k\lambda}{d}\left(\frac{u_{2}}{r_{2}} - \frac{u_{1}}{r_{1}}\right),\quad"
+                r" E_{\parallel} = k\lambda\left(\frac{1}{r_{2}} - \frac{1}{r_{1}}\right)\ \text{(cada varilla)}",
+                r"\vec{E} = \sum_{i}\vec{E}_{i} = " + LF.vector(E_total_an, "V/m"),
+                LF.dato("V", V_total_an, "V")),
             label="Superposición de Varillas Rectilíneas en 2D/3D",
             before=f"Num_varillas={len(segs)}, punto={p_eval}",
             after=f"E=({E_total_an[0]:.2f}, {E_total_an[1]:.2f}, {E_total_an[2]:.2f}) V/m, |E|={mod_E_an:.2f} V/m, V={V_total_an:.2f} V",
@@ -1389,6 +1500,12 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
         traza.add(
             kind="metodo",
             rule="electrostatica.anell_eix",
+            latex=LF.sistema(
+                LF.ec("E_{x}", r"\frac{«k»·«Q»·«x»}{\left(«x»^{2} + «R»^{2}\right)^{3/2}}", {"k": _K, "Q": ("Q", Q_ring), "x": ("x", x_dist),
+                      "R": ("R", R_ring)}, Ex_an, "V/m"),
+                LF.ec("V", r"\frac{«k»·«Q»}{\sqrt{«x»^{2} + «R»^{2}}}", {"k": _K, "Q": ("Q", Q_ring), "x": ("x", x_dist), "R": ("R", R_ring)},
+                      V_an, "V"),
+                LF.ec(r"x_{\max}", r"\frac{«R»}{\sqrt{2}}", {"R": ("R", R_ring)}, R_ring / math.sqrt(2), "m")),
             label="Anillo Circular Cargado en el Eje",
             before=f"R={R_ring} m, Q={Q_ring:.3e} C, x={x_dist} m",
             after=f"Ex={Ex_an:.3e} V/m, V={V_an:.3e} V, x_max={R_ring / math.sqrt(2):.4f} m",
@@ -1494,6 +1611,17 @@ def calculadora_distribucio_lineal_general(entrada: dict[str, Any], traza: Trace
         traza.add(
             kind="metodo",
             rule="electrostatica.arc_no_uniforme",
+            latex=LF.sistema(
+                r"\lambda(\theta) = a\,\operatorname{sen}\left(\omega\theta + \varphi_{0}\right)",
+                LF.ec("Q", r"\frac{«a»·«R»}{«w»}·\left(\cos\left(«w»·«t1» + «p»\right) - \cos\left(«w»·«t2» + «p»\right)\right)",
+                      {"a": ("a", a_coef), "R": ("R", r_arc), "w": (r"\omega", omega), "t1": (r"\theta_{1}", th1), "t2": (r"\theta_{2}", th2),
+                       "p": (r"\varphi_{0}", phi0)}, q_arc, "C") if omega != 0 else
+                LF.ec("Q", r"«a»·\operatorname{sen}\left(«p»\right)·«R»·\left(«t2» - «t1»\right)",
+                      {"a": ("a", a_coef), "R": ("R", r_arc), "t1": (r"\theta_{1}", th1), "t2": (r"\theta_{2}", th2), "p": (r"\varphi_{0}", phi0)},
+                      q_arc, "C"),
+                LF.ec("V_{O}", r"\frac{«k»·«Q»}{«R»}", {"k": _K, "Q": ("Q", q_arc), "R": ("R", r_arc)}, v_o, "V"),
+                LF.dato(r"E_{x}\ (\text{Simpson})", ex, "N/C"),
+                LF.dato(r"E_{y}\ (\text{Simpson})", ey, "N/C")),
             label="Arco Circular con Densidad Angular lambda(theta)",
             before=f"R={r_arc} m, theta in [{th1:.2f}, {th2:.2f}], a={a_coef} C/m, omega={omega}",
             after=f"Q={q_arc:.4e} C, Vo={v_o:.2f} V, Ex={ex:.2f} N/C, Ey={ey:.2f} N/C, |E|={modul_E:.2f} N/C",

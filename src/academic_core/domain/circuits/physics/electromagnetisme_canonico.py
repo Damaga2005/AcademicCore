@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -34,6 +35,33 @@ MU_0 = 4.0 * math.pi * 1e-7      # H / m
 Q_E = 1.602176634e-19           # C (carga elemental)
 M_ELECTRON = 9.1093837015e-31   # kg
 M_PROTON = 1.67262192369e-27    # kg
+
+
+def _latex_cargas(cargas, punto, Ke, E_vec, V) -> str:
+    """V y E por superposición, con las cargas que el motor cuenta (las que no coinciden con el punto)."""
+    validas = []
+    for c in cargas:
+        q = float(c.get("q_C", c.get("q", 1.0e-6)))
+        pos = [float(x) for x in c.get("pos", [0.0, 0.0, 0.0])]
+        diff = [p - x for p, x in zip(punto, pos)]
+        d = math.sqrt(sum(t * t for t in diff))
+        if d >= 1e-9:
+            validas.append((q, diff, d))
+    if not validas or len(validas) > 6:
+        return LF.sistema(r"V = k\sum_{i} \frac{q_{i}}{d_{i}}", LF.dato("V", V, "V"), r"\vec{E} = " + LF.vector(E_vec, "V/m"))
+    val = {"k": ("k", Ke)}
+    tv, te = [], {c: [] for c in "xyz"}
+    for i, (q, diff, d) in enumerate(validas, 1):
+        val |= {f"q{i}": (f"q_{{{i}}}", q), f"d{i}": (f"d_{{{i}}}", d)} | LF.componentes(f"u{i}", rf"\Delta^{{({i})}}", diff)
+        tv.append(rf"\frac{{«q{i}»}}{{«d{i}»}}")
+        for c in "xyz":
+            te[c].append(rf"\frac{{«q{i}»·«u{i}{c}»}}{{«d{i}»^{{3}}}}")
+    return LF.sistema(
+        *[LF.dato(f"d_{{{i}}}", d, "m") for i, (_, _, d) in enumerate(validas, 1)],
+        LF.ec("V", "«k»·\\left(" + " + ".join(tv) + "\\right)", val, V, "V"),
+        LF.ec_vector(r"\vec{E}", r"k\sum_{i} \frac{q_{i}\,\vec{\Delta}^{(i)}}{d_{i}^{3}}",
+                     ["«k»·\\left(" + " + ".join(te[c]) + "\\right)" for c in "xyz"], val, E_vec, "V/m"),
+    )
 
 
 def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -88,6 +116,7 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="electrostatica.coulomb_superposicion",
+            latex=_latex_cargas(cargas, punto_eval, Ke, E_vec, V_total),
             label="Campo y Potencial Electrostático de Cargas Puntuales",
             before=f"Num_cargas={len(cargas)}, punto={punto_eval}",
             after=f"E=({E_vec[0]:.2e}, {E_vec[1]:.2e}, {E_vec[2]:.2e}) V/m, V={V_total:.2e} V",
@@ -163,6 +192,14 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="electromagnetismo.lorentz_ciclotron",
+            latex=LF.sistema(
+                LF.ec("v", r"\sqrt{\frac{2·|«q»|·|«V»|}{«m»}}", {"q": ("q", q), "V": (r"\Delta V", delta_V), "m": ("m", m)}, v_particula, "m/s")
+                if ("delta_V_acelerador_V" in entrada or "V_acelerador" in entrada) else LF.dato("v", v_particula, "m/s"),
+                LF.ec("F", "|«q»|·«v»·«B»", {"q": ("q", q), "v": ("v", v_particula), "B": ("B", B)}, fuerza_lorentz, "N"),
+                LF.ec("R", r"\frac{«m»·«v»}{|«q»|·«B»}", {"q": ("q", q), "v": ("v", v_particula), "B": ("B", B), "m": ("m", m)},
+                      radio_ciclotron_m, "m") if abs(q * B) > 1e-35 else r"qB = 0 \;\Longrightarrow\; R = \infty",
+                LF.ec("T", r"\frac{2\pi·«m»}{|«q»|·«B»}", {"q": ("q", q), "B": ("B", B), "m": ("m", m)}, periodo_ciclotron_s, "s")
+                if abs(q * B) > 1e-35 else ""),
             label="Movimiento de Partícula Cargada en Campos E y B",
             before=f"q={q:.2e} C, m={m:.2e} kg, B={B} T, v={v_particula:.2e} m/s",
             after=f"F_Lorentz={fuerza_lorentz:.2e} N, R_giro={radio_ciclotron_m*100:.3f} cm, T_ciclotron={periodo_ciclotron_s*1e9:.2f} ns",
@@ -226,6 +263,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="magnetismo.biot_savart_ampere",
+            latex=LF.sistema(
+                LF.ec("B", r"\frac{«mu»·«I1»}{2\pi·«d»}", {"mu": (r"\mu_{0}", MU_0), "I1": ("I_{1}", I1), "d": ("d", d)}, B_hilo, "T"),
+                LF.ec(r"\frac{F}{L}", r"\frac{«mu»·«I1»·«I2»}{2\pi·«d»}", {"mu": (r"\mu_{0}", MU_0), "I1": ("I_{1}", I1), "I2": ("I_{2}", I2),
+                      "d": ("d", d)}, f_por_longitud, "N/m")),
             label="Campo de Hilo Indefinido y Fuerza entre Corrientes",
             before=f"I1={I1} A, I2={I2} A, d={d*100} cm, mismo_sentido={mismo_sentido}",
             after=f"B={B_hilo*1e6:.2f} µT, F/L={f_por_longitud*1e6:.2f} µN/m ({tipo_fuerza})",
@@ -281,6 +322,11 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="induccion.faraday_cinetica",
+            latex=LF.sistema(
+                LF.ec(r"\mathcal{E}", "«B»·«L»·«v»", {"B": ("B", B), "L": ("L", L), "v": ("v", v)}, fem, "V"),
+                LF.ec("I", r"\frac{«e»}{«R»}", {"e": (r"\mathcal{E}", fem), "R": ("R", R_res)}, corriente_inducida, "A"),
+                LF.ec("F", "«I»·«L»·«B»", {"I": ("I", corriente_inducida), "L": ("L", L), "B": ("B", B)}, fuerza_frenado, "N"),
+                LF.ec("P", r"«I»^{2}·«R»", {"I": ("I", corriente_inducida), "R": ("R", R_res)}, potencia_joule, "W")),
             label="Inducción Electromagnética en Barra Conductora Móvil",
             before=f"B={B} T, L={L*100} cm, v={v} m/s, R={R_res} Ω",
             after=f"fem={fem:.3f} V, I={corriente_inducida:.3f} A, F_freno={fuerza_frenado:.3f} N, P_mec=P_joule={potencia_joule:.3f} W",
@@ -329,6 +375,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="induccion.espira_giratoria",
+            latex=LF.sistema(
+                LF.ec(r"\Phi_{\max}", "«N»·«B»·«S»", {"N": ("N", N), "B": ("B", B), "S": ("S", S)}, phi_max, "Wb"),
+                LF.ec(r"\mathcal{E}_{\max}", r"«p»·«w»", {"p": (r"\Phi_{\max}", phi_max), "w": (r"\omega", omega)}, fem_pico, "V"),
+                LF.ec(r"\mathcal{E}_{\mathrm{ef}}", r"\frac{«e»}{\sqrt{2}}", {"e": (r"\mathcal{E}_{\max}", fem_pico)}, fem_eficaz, "V")),
             label="Alternador y Espira Giratoria (Ley de Faraday)",
             before=f"N={N}, B={B} T, S={S*1e4} cm^2, omega={omega:.1f} rad/s",
             after=f"Phi_max={phi_max*1e3:.2f} mWb, fem_pico={fem_pico:.2f} V, fem_rms={fem_eficaz:.2f} V",

@@ -17,6 +17,7 @@ import math
 from typing import Any
 
 from academic_core.domain.circuits.mathlab.contract import Graph, Serie
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
@@ -28,6 +29,23 @@ from academic_core.domain.circuits.physics.contrato import (
 EPSILON_0 = 8.8541878128e-12  # F/m
 MU_0 = 4.0 * math.pi * 1e-7   # H/m
 K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)  # ~8.98755e9 N m^2 / C^2
+
+
+_MU = (r"\mu_{0}", MU_0)
+_E0 = (r"\varepsilon_{0}", EPSILON_0)
+
+
+def _latex_multicapa(area, capes, C, q, dv, U, q_dado) -> str:
+    val = {"e0": _E0, "A": ("A", area), "C": ("C", C), "Q": ("Q", q), "V": (r"\Delta V", dv)}
+    terminos = []
+    for i, c in enumerate(capes, 1):
+        val |= {f"d{i}": (f"d_{{{i}}}", c["d"]), f"k{i}": (rf"\varepsilon_{{r{i}}}", c["eps_r"])}
+        terminos.append(rf"\frac{{«d{i}»}}{{«k{i}»}}")
+    return LF.sistema(
+        LF.ec("C", r"\frac{«e0»·«A»}{" + " + ".join(terminos) + "}", val, C, "F"),
+        LF.ec(r"\Delta V", r"\frac{«Q»}{«C»}", val, dv, "V") if q_dado else LF.ec("Q", "«C»·«V»", val, q, "C"),
+        LF.ec("U", r"\frac{1}{2}·«Q»·«V»", val, U, "J"),
+    )
 
 
 def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -104,6 +122,7 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
     traza.add(
         kind="metodo",
         rule="dielectrics.condensador_multicapa",
+        latex=_latex_multicapa(area, capes, capacitat, q_lliure, delta_v, energia, q_val is not None or v_val is None),
         label="Condensador plano-paralelo con dieléctricos múltiples",
         before=f"A={area} m^2, capes={capes}, Q={q_lliure:.3e} C",
         after=f"C={capacitat:.4e} F, Delta_V={delta_v:.4f} V, U={energia:.4e} J",
@@ -163,6 +182,11 @@ def condensador_multicapa_dielectrics(entrada: dict[str, Any], traza: Trace) -> 
     }
 
 
+def _vesc(k, q, r1, r2, er, v2):
+    return {"k": ("k", k), "Q": ("Q", q), "R1": ("R_{1}", r1), "R2": ("R_{2}", r2), "er": (r"\varepsilon_{r}", er),
+            "V2": (r"V(R_{2})", v2), "e0": _E0}
+
+
 def escorca_dielectrica_carrega_puntual(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Escorça o esfera dielèctrica concèntrica amb càrrega puntual (Final 13/06/2023 P6)."""
     r1 = float(entrada.get("R1", 0.04))
@@ -203,6 +227,11 @@ def escorca_dielectrica_carrega_puntual(entrada: dict[str, Any], traza: Trace) -
     traza.add(
         kind="metodo",
         rule="dielectric.escorca_esferica.gauss",
+        latex=LF.sistema(
+            LF.ec(r"V(R_{2})", r"\frac{«k»·«Q»}{«R2»}", _vesc(k, q, r1, r2, eps_r, v_r2), v_r2, "V"),
+            LF.ec(r"V(R_{1})", r"«V2» + \frac{«k»·«Q»}{«er»}·\left(\frac{1}{«R1»} - \frac{1}{«R2»}\right)", _vesc(k, q, r1, r2, eps_r, v_r2),
+                  v_r1, "V"),
+            LF.ec("C", r"\frac{4\pi·«e0»·«er»·«R1»·«R2»}{«R2» - «R1»}", _vesc(k, q, r1, r2, eps_r, v_r2), c_esf, "F")),
         label="Corteza dieléctrica con carga central",
         before=f"R1={r1} m, R2={r2} m, eps_r={eps_r}, Q={q:.3e} C",
         after=f"V(R2)={v_r2:.2f} V, V(R1)={v_r1:.2f} V, C={c_esf:.4e} F",
@@ -305,6 +334,11 @@ def condensador_amb_placa_conductora_intermitja(entrada: dict[str, Any], traza: 
     traza.add(
         kind="metodo",
         rule="condensador.placa_conductora.intermitja",
+        latex=LF.sistema(
+            LF.ec("C_{0}", r"\frac{«e0»·«L»^{2}}{«d»}", {"e0": _E0, "L": ("L", lado), "d": ("d", d)}, c0, "F"),
+            LF.ec("C", r"\frac{«e0»·«L»^{2}}{«d» - «t»}", {"e0": _E0, "L": ("L", lado), "d": ("d", d), "t": ("t", t)}, c_tot, "F"),
+            LF.ec("V", r"\frac{«Q0»}{«C»}", {"Q0": ("Q_{0}", q0), "C": ("C", c_tot)}, v_final, "V") if modo == "desconnectat"
+            else LF.ec("Q", "«C»·«V0»", {"C": ("C", c_tot), "V0": ("V_{0}", v0)}, q_final, "C")),
         label=f"Placa conductora en condensador ({modo})",
         before=f"C0={c0:.3e} F, V0={v0} V, Q0={q0:.3e} C, t={t} m",
         after=f"C={c_tot:.3e} F (x{factor_c:.2f}), V_fin={v_final:.2f} V, Q_fin={q_final:.3e} C",
@@ -396,6 +430,13 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         traza.add(
             kind="metodo",
             rule="conduccio.bimetal_lic_paral_lel",
+            latex=LF.sistema(
+                LF.ec("E", r"\frac{«V»}{«L»}", {"V": (r"\Delta V", delta_v), "L": ("L", l_cable)}, campo_e, "V/m"),
+                LF.ec("I_{1}", r"«s1»·«E»·\pi·«R1»^{2}", {"s1": (r"\sigma_{1}", sigma1), "E": ("E", campo_e), "R1": ("R_{1}", r1)}, i1, "A"),
+                LF.ec("I_{2}", r"«s2»·«E»·\pi·\left(«R2»^{2} - «R1»^{2}\right)", {"s2": (r"\sigma_{2}", sigma2), "E": ("E", campo_e),
+                      "R1": ("R_{1}", r1), "R2": ("R_{2}", r2)}, i2, "A"),
+                LF.ec(r"R_{\mathrm{eq}}", r"\frac{«V»}{«I1» + «I2»}", {"V": (r"\Delta V", delta_v), "I1": ("I_{1}", i1), "I2": ("I_{2}", i2)},
+                      r_eq, r"\Omega")),
             label="Conductor bimetálico en paralelo",
             before=f"L={l_cable} m, R1={r1*1e3:.2f} mm, R2={r2*1e3:.2f} mm, V={delta_v} V",
             after=f"I1={i1:.3f} A, I2={i2:.3f} A, Itot={i_tot:.3f} A, Req={r_eq:.4f} Ohm",
@@ -447,6 +488,11 @@ def conductor_bimetal_lic_coaxial_paral_lel(entrada: dict[str, Any], traza: Trac
         traza.add(
             kind="metodo",
             rule="conduccio.serie_seccio_variable",
+            latex=LF.sistema(
+                LF.ec("E_{1}", r"\frac{«I»}{«s»·\pi·«R1»^{2}}", {"I": ("I", corrent), "s": (r"\sigma", sigma), "R1": ("R_{1}", r1)}, e1, "V/m"),
+                LF.ec("E_{2}", r"\frac{«I»}{«s»·\pi·«R2»^{2}}", {"I": ("I", corrent), "s": (r"\sigma", sigma), "R2": ("R_{2}", r2)}, e2, "V/m"),
+                LF.ec(r"\Delta V", r"\left(«E1» + «E2»\right)·«l»", {"E1": ("E_{1}", e1), "E2": ("E_{2}", e2), "l": ("l", l_tram)},
+                      delta_v_total, "V")),
             label="Barritas conductoras en serie de distinta sección",
             before=f"I={corrent} A, R1={r1*1e3:.2f} mm, R2={r2*1e3:.2f} mm, l={l_tram} m",
             after=f"E1={e1:.4f} V/m, E2={e2:.4f} V/m, V_esq={v_extremo_izq:.4f} V, V_dreta={v_extremo_der:.4f} V",
@@ -523,6 +569,12 @@ def cable_coaxial_energia_magnetica_densitat(entrada: dict[str, Any], traza: Tra
     traza.add(
         kind="metodo",
         rule="magnetisme.coaxial.densitat_energia",
+        latex=LF.sistema(
+            LF.ec(r"\frac{U_{\mathrm{int}}}{L}", r"\frac{«mu»·«I»^{2}}{16\pi}", {"mu": _MU, "I": ("I", i_val)}, u_int_per_l, "J/m")
+            if tipo_interior == "massis" else r"\text{interior hueco: } U_{\mathrm{int}} = 0",
+            LF.ec(r"\frac{U_{\mathrm{gap}}}{L}", r"\frac{«mu»·«I»^{2}}{4\pi}·\ln\frac{«b»}{«a»}", {"mu": _MU, "I": ("I", i_val), "a": ("a", a),
+                  "b": ("b", b)}, u_gap_per_l, "J/m"),
+            LF.ec(r"\frac{L'}{l}", r"\frac{2·«u»}{«I»^{2}}", {"u": (r"\frac{U}{L}", u_tot_per_l), "I": ("I", i_val)}, autoinduccio_per_l, "H/m")),
         label="Densidad de energía magnética y autoinducción en cable coaxial",
         before=f"a={a} m, b={b} m, I={i_val} A, L={l_val} m, tipus={tipo_interior}",
         after=f"Um/L={u_tot_per_l:.4e} J/m, L'/l={autoinduccio_per_l:.4e} H/m",
@@ -611,6 +663,14 @@ def cable_coaxial_poynting_dissipacio(entrada: dict[str, Any], traza: Trace) -> 
     traza.add(
         kind="metodo",
         rule="electromagnetisme.poynting.tub_conductor",
+        latex=LF.sistema(
+            LF.ec("E", r"\frac{«I»}{«s»·\pi·\left(«b»^{2} - «a»^{2}\right)}", {"I": ("I", i_val), "s": (r"\sigma", sigma), "a": ("a", a),
+                  "b": ("b", b)}, e_long, "V/m"),
+            LF.ec("B(a)", r"\frac{«mu»·«I»}{2\pi·«a»}", {"mu": _MU, "I": ("I", i_val), "a": ("a", a)}, b_a, "T"),
+            LF.ec("S(a)", r"\frac{«E»·«B»}{«mu»}", {"E": ("E", e_long), "B": ("B(a)", b_a), "mu": _MU}, s_a, "W/m^{2}"),
+            LF.ec("P", r"«S»·2\pi·«a»·«L»", {"S": ("S(a)", s_a), "a": ("a", a), "L": ("L", l_val)}, potencia_poynting, "W"),
+            LF.ec("P_{J}", r"«I»^{2}·\frac{«L»}{«s»·\pi·\left(«b»^{2} - «a»^{2}\right)}", {"I": ("I", i_val), "L": ("L", l_val),
+                  "s": (r"\sigma", sigma), "a": ("a", a), "b": ("b", b)}, potencia_joule, "W")),
         label="Flujo de Poynting y conservación de energía en conductor óhmico",
         before=f"a={a} m, b={b} m, sigma={sigma} S/m, I={i_val} A",
         after=f"S(a)={s_a:.4e} W/m^2, Pot_Poynting={potencia_poynting:.4e} W, Pot_Joule={potencia_joule:.4e} W",
@@ -684,6 +744,12 @@ def cilindre_corrent_azimutal_faraday_poynting(entrada: dict[str, Any], traza: T
     traza.add(
         kind="metodo",
         rule="electromagnetisme.faraday_poynting_cilindre",
+        latex=LF.sistema(
+            LF.ec("B", "«mu»·«a»·«t»", {"mu": _MU, "a": ("a", a_coef), "t": ("t", t_val)}, b_in, "T"),
+            LF.ec("E(R)", r"\frac{«mu»·«a»·«R»}{2}", {"mu": _MU, "a": ("a", a_coef), "R": ("R", r_val)}, e_r, "V/m"),
+            LF.ec("S(R)", r"\frac{1}{2}·«mu»·«a»^{2}·«R»·«t»", {"mu": _MU, "a": ("a", a_coef), "R": ("R", r_val), "t": ("t", t_val)},
+                  s_r, "W/m^{2}"),
+            LF.ec("P", r"«S»·2\pi·«R»·«L»", {"S": ("S(R)", s_r), "R": ("R", r_val), "L": ("L", l_val)}, potencia_poynting_in, "W")),
         label="Inducción de Faraday y flujo de Poynting en cilindro azimutal",
         before=f"R={r_val} m, L={l_val} m, js(t)={a_coef}*t, t={t_val} s",
         after=f"B_in={b_in:.4e} T, E(R)={e_r:.4e} V/m, S(R)={s_r:.4e} W/m^2, Pot_in={potencia_poynting_in:.4e} W",
