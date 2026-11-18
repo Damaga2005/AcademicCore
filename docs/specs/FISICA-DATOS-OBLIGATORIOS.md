@@ -249,7 +249,7 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 |:---|:---|
 | `tests/test_fisica_defectos_triangulacion_placa.py` | 9 tests (examen oficial, rechazo del resultado como dato, dependencia de ΔT y de n, geometrías imposibles; potencial exterior lineal, interior y energía de la placa, placa hueca) |
 | Mutaciones (7: H_A fijo, c en vez de v, aceptar el resultado como dato, logaritmo fuera de la placa, R1 ignorado, energía de media placa, sin fórmula cerrada) | **7/7 detectadas** |
-| Batería física completa (77 ficheros de test, con todos los de D1–D7) | primer pase: 2121 pasan y 1 falla (la ablación de D2, por la clave sobrante); tras quitarla: **2122 pasan**, 31 omitidos, 14 xfail, 0 fallos |
+| Batería física completa (76 ficheros de test, con todos los de D1–D7) | primer pase: 2121 pasan y 1 falla (la ablación de D2, por la clave sobrante); tras quitarla: **2122 pasan**, 31 omitidos, 14 xfail, 0 fallos |
 | Ruff | 5 → 5 avisos (los mismos, anteriores) |
 
 ## 4. Lo que no está probado
