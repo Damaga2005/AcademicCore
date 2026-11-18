@@ -45,6 +45,20 @@ Decisiones confirmadas en Q&A:
 - UI: assets KaTeX vendeados offline y `ui/latex_view.py` con `QWebEngineView` renderizando `$…$` sin red; `PasosPanel` usa esta vista con conmutador texto/LaTeX. El resultado usa `mx.latex()` cuando haya expresión disponible.
 - Cobertura honesta: los 125 productores seguirán emitiendo strings; el convertidor por defecto cubre todos con fidelidad parcial. Se reportará qué operaciones quedan en fallback. **No se afirmará que las 125 están perfectamente tipografiadas.**
 
+#### Fase 2 — Gaps detectados en la revisión del 2026-11-18 (sólo lectura, sin ejecutar código)
+
+Revisión del diseño contra el código; ninguno de estos puntos está resuelto todavía.
+
+1. **Prosa y fórmula mezcladas en `before`/`after`.** Ejemplos: `mathlab/bases.py:83` (`f"dígito {DIGITOS[r]}, sigue {cociente}"`), `bases.py:206` (`f"2^{32 - prefijo} direcciones"`). Un convertidor heurístico no separa ambas de forma fiable. Requisito: el convertidor por defecto envuelve en `\text{}` todo lo que no reconozca como expresión, y la alta fidelidad exige `latex=` explícito del productor, priorizando los que tienen `Expr` de `mvexpr` disponible (usar `mx.latex()`, `mvexpr.py:1889`).
+2. **Inventario por productor.** Catálogo que clasifique cada productor como `latex-explicito` / `convertido` / `fallback-texto`, con un test que falle si aparece un productor sin clasificar (regla 3 y 7 de `AGENTS.md`). Recuentos separados en el informe.
+3. **Vistas de pasos fuera del alcance actual.** `ui/physics_lab.py:140` (`paso_html` propio, sólo escapa texto) y `ui/exporta_pasos.py` (SVG/PDF/GIF/MP4 dibujados con el lienzo Qt, no QWebEngine). Decidir si entran en la Fase 2; si no, documentarlas explícitamente como pendientes.
+4. **Empaquetado Windows.** `packaging/windows/academicore.spec` no contempla QWebEngine: incluir `QtWebEngineProcess`, recursos/locales de WebEngine y los assets KaTeX (JS, CSS, fuentes), y verificar el `.exe` y el instalador, no sólo el entorno de desarrollo.
+5. **Licencias y SBOM.** Añadir KaTeX (MIT) y sus fuentes a `THIRD_PARTY_NOTICES.md` y `sbom.json`.
+6. **Fallback sin QWebEngine.** Si el módulo no está disponible o el proceso falla (headless, CI, sandbox de Chromium, sin GPU), `PasosPanel` debe degradar a la vista de texto actual con aviso, no romperse. Tests de ese camino.
+7. **Casos límite del render.** Tests con LaTeX inválido (KaTeX con `throwOnError: false`: se muestra el error, no se oculta), caracteres especiales (`%`, `#`, `_`, `&`, `{`, `}`, `\`), cadenas cerca de `MAX_TEXT` y pasos vacíos. Escapado correcto al inyectar en el HTML (sin inyección de script).
+8. **Serialización.** `Step.from_pairs` ignora claves desconocidas (`trace.py:180`) y `from_text` sólo exige versión mayor igual, así que subir `TRACE_VERSION` a `1.2` es compatible. Añadir tests de ida y vuelta 1.1→1.2 y de lectura de trazas 1.2 por el lector 1.1.
+9. **Coste de arranque y memoria.** Medir con `ACORE_STARTUP_PROFILE` antes y después; cargar QWebEngine de forma diferida (al abrir el primer panel de pasos) y reportar el delta de tiempo y RSS sin relajar umbrales.
+
 ### Fase 3 — Presentación conservadora (pendiente)
 
 - Tokens de spacing/tipografía en `theme.py`; chevron del rail y splash usando tokens; lista de recursos con `Panel`/`Metric`. Sin cambios de layout ni nuevos iconos.
@@ -60,7 +74,7 @@ Decisiones confirmadas en Q&A:
 |:---|:---|:---|:---|:---|:---|
 | Medición arranque | `startup_profile.py` + checkpoints | Flag env; sin behaviour change | `test_startup_profile.py` (3 tests) | `perf_counter`, medición real documentada en TEST-SUITE §2; ventana visible a 41,98 s en una ejecución | Fase 0: implementada y medida |
 | Mensaje borrado | `errors.py:to_ui_error` | `IntegrityError` del repositorio = guard de contenido dependiente; `sqlite3.Error` = almacenamiento | `test_f15_app.py` (9 tests F15-014), `test_f15_error_dialog_ui.py` (1 test) | Traza `ui/circuits.py:660` → `infrastructure/circuits.py:95` → `errors.py`; diálogo real verificado con pytest-qt | Fase 1: implementada y verificada |
-| Pasos LaTeX | `trace.py`, convertidor, `latex_view.py`, KaTeX offline | Offline, sin eval, sin red | tests de Step/serialización y UI | `mvexpr.latex()` y catálogo 125 operaciones | Pendiente |
+| Pasos LaTeX | `trace.py`, convertidor, `latex_view.py`, KaTeX offline | Offline, sin eval, sin red | tests de Step/serialización y UI | `mvexpr.latex()` y catálogo 125 operaciones | Pendiente; 9 gaps abiertos (ver Fase 2, revisión 2026-11-18) |
 | Presentación | `theme.py`, `shell.py`, `startup.py`, `main_window.py` | Tokens conservadores | suite UX existente | auditoría de gaps en `docs/ux/` | Pendiente |
 | Regla 11 | sin cambios de motor | — | `*_motor` | `CIRCUITS_VALIDACION_OFICIAL.md` | Pendiente de ejecutar |
 
