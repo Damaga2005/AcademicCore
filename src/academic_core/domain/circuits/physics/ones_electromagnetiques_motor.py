@@ -755,32 +755,40 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
         }
 
     else:
-        # Triangulación multicamino (rayo directo + rayo reflejado en suelo plano por Fermat)
-        # H_radar, Delta_T medido entre eco directo y reflejado
+        # Triangulación multicamino (rayo directo + rayo reflejado en el suelo, imagen especular).
+        # Antes este modo devolvía como resultado la altura y la distancia del avión que recibía como
+        # datos (H_avion_estimada_m, L_avion_estimada_m) y no calculaba nada.
+        for k in ("H_avion_estimada_m", "L_avion_estimada_m"):
+            if entrada.get(k) is not None:
+                raise error("BAD_INPUT", f"«{k}» es el resultado de la triangulación, no un dato")
         H_R = num(entrada, "H_radar_m")
         delta_T = num(entrada, "delta_T_s")
-        theta1_deg = num(entrada, "theta1_deg")
-        theta2_deg = num(entrada, "theta2_deg")
+        theta1_deg = num(entrada, "theta1_deg")  # elevación del rayo directo, en (0°, 90°)
+        theta2_deg = num(entrada, "theta2_deg")  # dirección del rayo reflejado, en (90°, 180°)
+        if H_R <= 0 or delta_T <= 0:
+            raise error("BAD_INPUT", "La altura del radar y el retardo deben ser positivos")
+        ang1 = math.radians(theta1_deg)
+        ang2 = math.radians(theta2_deg - 90.0)  # el rayo reflejado forma theta2 - 90° con la horizontal
+        if not (0.0 < ang1 < math.pi / 2 and 0.0 < ang2 < math.pi / 2):
+            raise error("BAD_INPUT", "theta1 debe estar en (0°, 90°) y theta2 en (90°, 180°)")
 
-        # Reconstrucción geométrica por leyes de Fermat e imagen especular
-        # d2 - d1 = c * delta_T
+        # d_reflejado - d_directo = v·Delta_T, con d_directo = (H_A - H_R)/sin(a1) y
+        # d_reflejado = (H_A + H_R)/sin(a2)  =>  H_A (1/s2 - 1/s1) = v·Delta_T - H_R (1/s2 + 1/s1)
         c_delta_T = v * delta_T
+        s1, s2 = math.sin(ang1), math.sin(ang2)
+        den = 1.0 / s2 - 1.0 / s1
+        if den == 0:
+            raise error("PHYSICAL_LIMIT", "con theta2 - 90° = theta1 los dos rayos son paralelos: no hay corte")
+        H_A = (c_delta_T - H_R * (1.0 / s2 + 1.0 / s1)) / den
+        if H_A <= H_R:
+            raise error("PHYSICAL_LIMIT", f"la solución (H_A = {H_A:.3g} m) no está por encima del radar")
+        L_A = (H_A - H_R) / math.tan(ang1)
+        d_directo = (H_A - H_R) / s1
+        d_reflejado = (H_A + H_R) / s2
 
-        # Para un sistema con dos fuentes o ángulos de elevación
-        # d2^2 - d1^2 = 4 H_A H_R => (d2 - d1)(d2 + d1) = c Delta_T (2 d1 + c Delta_T) = 4 H_A H_R
-        # Si se dan los ángulos de las torres:
-        th1 = math.radians(theta1_deg)
-        th2 = math.radians(theta2_deg)
-
-        # Sistema de triangulación
-        L_TA = (c_delta_T / 2.0) / (math.sin(th1) * math.sin(th2) if math.sin(th1) > 0 else 1.0)
-        # Altura e impacto
-        H_A = num(entrada, "H_avion_estimada_m")
-        L_A = num(entrada, "L_avion_estimada_m")
-
-        camino_a = H_A
-        camino_b = (2.0 * L_TA * c_delta_T + c_delta_T**2) / (4.0 * H_R) if H_R > 0 else H_A
-        verificado = math.isclose(camino_a, camino_b, rel_tol=1e-2)
+        # Comprobación de la inversión (no es un camino independiente: usa la misma geometría):
+        # las longitudes recalculadas desde H_A deben reproducir la diferencia de caminos medida
+        verificado = math.isclose(d_reflejado - d_directo, c_delta_T, rel_tol=1e-9)
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "radar.triangulacio_fermat", f"H_A={H_A:.2f} m")
 
@@ -788,20 +796,24 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
             kind="metodo",
             rule="triangulacio.multicami",
             label=f"Triangulación Multicamino por Fermat (Delta_T={delta_T*1e9:.1f} ns)",
-            before=f"H_radar={H_R:.1f} m, Delta_T={delta_T*1e9:.1f} ns",
-            after=f"H_avion={H_A:.1f} m, L_avion={L_A:.1f} m",
-            why="Desacoplamiento geométrico entre trayectoria directa y reflejada en el suelo.",
+            before=f"H_radar={H_R:.1f} m, Delta_T={delta_T*1e9:.1f} ns, theta1={theta1_deg}°, theta2={theta2_deg}°",
+            after=f"H_avion={H_A:.3f} m, L_avion={L_A:.3f} m, d_dir={d_directo:.2f} m, d_ref={d_reflejado:.2f} m",
+            why="Diferencia de caminos entre el rayo directo y el reflejado en el suelo (imagen especular).",
         )
 
         return {
             "valores": {
                 "H_aeronave_m": H_A,
                 "L_horizontal_m": L_A,
+                "longitud_rayo_directo_m": d_directo,
+                "longitud_rayo_reflejado_m": d_reflejado,
                 "diferencia_caminos_m": c_delta_T,
             },
             "unidades": {
                 "H_aeronave_m": "m",
                 "L_horizontal_m": "m",
+                "longitud_rayo_directo_m": "m",
+                "longitud_rayo_reflejado_m": "m",
                 "diferencia_caminos_m": "m",
             },
             "sello": sello,

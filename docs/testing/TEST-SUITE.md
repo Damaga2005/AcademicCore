@@ -36,6 +36,7 @@ integration con probe, persistencia, migraciones, arquitectura, perf,
 | Física sin valores por defecto (D5, termodinámica, calor y estadística) | `pytest tests/test_fisica_sin_defaults_termo.py` (puerta AST en 3 ficheros; muestras de 18 operaciones y 18 variantes; ablación, también de elementos de lista; selectores cerrados; booleanos obligatorios; ramas sin dato; regresiones con fórmulas cerradas) | 29 tests |
 | Física sin valores por defecto (D6, sólido rígido, partículas, colisiones, gravitación y fluidos) | `pytest tests/test_fisica_sin_defaults_mecanica2.py` (puerta AST en 5 ficheros; muestras de 24 operaciones y 16 variantes; ablación, también de elementos de lista; selectores cerrados; ramas sin dato; regresiones con fórmulas cerradas) | 26 tests |
 | Física sin valores por defecto (D7, física moderna y errores; puerta global) | `pytest tests/test_fisica_sin_defaults_moderna.py` (puerta AST en 3 ficheros y en todo `physics/` salvo el sobre de `calculadoras.py`; muestras de 8 operaciones y 15 variantes; ablación; conservación real en el modo de partículas; barrera con E ≥ V0; errores con a = 0) | 27 tests |
+| Física: defectos corregidos tras el barrido (triangulación multicamino, simetría plana) | `pytest tests/test_fisica_defectos_triangulacion_placa.py` (examen EAFO 19-01-2026 P2 por el motor; fórmulas cerradas de la placa) | 9 tests |
 
 `ACORE_STARTUP_PROFILE` sólo instrumenta (`perf_counter`): con el flag
 desactivado `mark()` no hace nada y no se imprime nada. Es medición, no

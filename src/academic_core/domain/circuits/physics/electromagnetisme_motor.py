@@ -73,7 +73,8 @@ def _latex_gauss(simetria, entrada, R_int, R_ext, n, rho_0, Q, r_eval, q_enc, E_
         lineas.append(LF.ec(r"E(r)", r"\frac{«q»}{2\pi·«e0»·«r»·«L»}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
     else:
         val["A"] = ("A", num(entrada, "area_m2"))
-        lineas.append(LF.ec("Q", r"\frac{2·«A»·«r0»}{\left(«n» + 1\right)·«R»^{«n»}}·«R»^{«n» + 1}", val, Q, "C"))
+        lineas.append(LF.ec("Q", r"\frac{2·«A»·«r0»}{\left(«n» + 1\right)·«R»^{«n»}}·\left(«R»^{«n» + 1} - «Ri»^{«n» + 1}\right)",
+                            val, Q, "C"))
         lineas.append(LF.ec(r"E", r"\frac{«q»}{2·«e0»·«A»}", val, E_eval, "V/m") if r_eval > 0 else r"E(0) = 0")
     lineas += [LF.dato(r"Q_{\mathrm{enc}}(r)", q_enc, "C"),
                LF.dato(r"V(r)\ (\text{integrando } E)", V_eval, "V"),
@@ -218,9 +219,10 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             L_cil = num(entrada, "longitud_L_m")
             return (2.0 * math.pi * L_cil * rho_0 / ((n_exp + 2.0) * (R_ext**n_exp))) * (r_tope**(n_exp + 2.0) - R_int**(n_exp + 2.0))
         else:
-            # Simetría plana (placa de grosor 2 R_ext centrada en 0)
+            # Simetría plana: placa de área A con carga en R_int <= |x| <= R_ext (simétrica respecto a x = 0);
+            # caja de Gauss de -x a x (antes se ignoraba R_int y se integraba desde 0)
             area = num(entrada, "area_m2")
-            return 2.0 * area * (rho_0 / ((n_exp + 1.0) * (R_ext**n_exp))) * (r_tope**(n_exp + 1.0))
+            return 2.0 * area * (rho_0 / ((n_exp + 1.0) * (R_ext**n_exp))) * (r_tope**(n_exp + 1.0) - R_int**(n_exp + 1.0))
 
     Q_total = q_encerrada(R_ext)
 
@@ -266,12 +268,15 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
             V_eval = V_superficie + c1 * term_pot_r
 
     else:
-        # Para cilindro, fijamos V(R_ext) = 0 como referencia
+        # Cilindro y placa: V(R_ext) = 0 como referencia (no hay V(∞) = 0 para distribuciones indefinidas)
         V_superficie = 0.0
         V_R1 = 0.0
-        if r_eval >= R_ext:
+        if r_eval >= R_ext and simetria == "cilindrica":
             L_cil = num(entrada, "longitud_L_m")
             V_eval = -(Q_total / (2.0 * math.pi * EPSILON_0 * L_cil)) * math.log(r_eval / R_ext)
+        elif r_eval >= R_ext:
+            # placa: fuera el campo es uniforme, E = Q/(2 ε0 A) -> V lineal (antes usaba el logaritmo del cilindro)
+            V_eval = -E_superficie * (r_eval - R_ext)
         else:
             pasos = 200
             dr = (R_ext - r_eval) / pasos
@@ -299,7 +304,7 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
 
         U_total_a = U_total_an
         U_total_b = U_total_num
-    else:
+    elif simetria == "cilindrica":
         dr_int = (R_ext - R_int) / pasos_U
         L_cil = num(entrada, "longitud_L_m")
         u_interior = sum(
@@ -308,6 +313,20 @@ def calculadora_electrostatica_continua_simetries(entrada: dict[str, Any], traza
         )
         U_total_a = u_interior
         U_total_b = u_interior
+    else:
+        # Placa: energía dentro de la placa (fuera, con campo uniforme e indefinido, no es finita).
+        # Antes se integraba con el elemento de volumen del cilindro y pedía longitud_L_m.
+        area = num(entrada, "area_m2")
+        dr_int = (R_ext - R_int) / pasos_U
+        u_interior = 2.0 * sum(
+            0.5 * EPSILON_0 * (campo_E(R_int + (i + 0.5) * dr_int)**2) * area * dr_int for i in range(pasos_U)
+        )
+        U_total_b = u_interior
+        if R_int == 0.0:
+            # E(x) = rho0 x^(n+1) / (eps0 (n+1) R^n)  =>  U = A rho0^2 R^3 / (eps0 (n+1)^2 (2n+3))
+            U_total_a = area * rho_0**2 * R_ext**3 / (EPSILON_0 * (n_exp + 1.0)**2 * (2.0 * n_exp + 3.0))
+        else:
+            U_total_a = u_interior
 
     # Cálculo de diferencia de potencial Delta_V = V(r_fin) - V(r_ini) si se solicita
     delta_v_val = None

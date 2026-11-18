@@ -92,7 +92,7 @@ Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/
 | Mutaciones (reintroducir 13 defaults/caídas: Q = 1 nC, E0 = 18, electrón supuesto, σ del cobre, `.get("radio", 0.04)`, caídas de magnetostática y bimetálico, ω = 2π·50, a = 1 µC/m, `req` local, α = 0, A = 5 cm², Q0 fijo) | **13/13 detectadas** |
 | Ruff en los ficheros tocados | 33 → 31 avisos, ninguno nuevo |
 
-**Defecto hallado, sin corregir**: en `calculadora_electrostatica_continua_simetries` con simetría **plana**, el potencial y la energía se calculan con las fórmulas del cilindro (rama `else` común) y exigen `longitud_L_m`. Antes lo tapaba el default L = 1 m. No es un default; es física equivocada en esa rama, y queda para una tanda de corrección.
+**Defecto hallado, sin corregir**: en `calculadora_electrostatica_continua_simetries` con simetría **plana**, el potencial y la energía se calculan con las fórmulas del cilindro (rama `else` común) y exigen `longitud_L_m`. Antes lo tapaba el default L = 1 m. No es un default; es física equivocada en esa rama. **Corregido después** (§3 octies).
 
 ## 3 ter. Tanda D3: ondas electromagnéticas (local, 2026-11-18)
 
@@ -131,7 +131,7 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 | Mutaciones (reintroducir 14 defaults/caídas: dirección +z, 1 mJ, pulso rectangular como gaussiano, P verificada sin comprobar, desfase de 90°, caída de modo de sensores, `frecuencia_hz` ignorada, ceros sin energía, campos a 0 sin área, `c` por defecto, 1 W/m², `ne` inventado, «TE» = TE10, caída de modo de medios) | **13/14 detectadas**; la viva es equivalente (el `else 1` es inalcanzable porque la validación del formato va antes) |
 | Ruff en los ficheros tocados | 44 → 41 avisos, ninguno nuevo |
 
-**Defecto hallado, sin corregir**: el modo `triangulacio_multicami` de `calculadora_sensors_triangulacio_multicami` **devuelve como resultado la altura y la distancia del avión que recibe como datos** (`H_avion_estimada_m`, `L_avion_estimada_m`; antes, 252 m y 184,5 m por defecto, que son la solución de un examen), y su «verificación» compara la entrada con una fórmula aproximada. No es un default; es un cálculo que no se hace. La operación `triangulacio_radar_directe_i_reflexio_terra` sí resuelve el problema. Queda para una tanda de corrección.
+**Defecto hallado, sin corregir**: el modo `triangulacio_multicami` de `calculadora_sensors_triangulacio_multicami` **devuelve como resultado la altura y la distancia del avión que recibe como datos** (`H_avion_estimada_m`, `L_avion_estimada_m`; antes, 252 m y 184,5 m por defecto, que son la solución de un examen), y su «verificación» compara la entrada con una fórmula aproximada. No es un default; es un cálculo que no se hace. La operación `triangulacio_radar_directe_i_reflexio_terra` sí resuelve el problema. **Corregido después** (§3 octies).
 
 **Otra limitación vista**: `escalfament_termic_pols_electromagnetic` tiene fija en el código la densidad del agua (1000 kg/m³). No es un `.get`; la función está escrita para agua.
 
@@ -230,6 +230,27 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 | `tests/test_fisica_sin_defaults_moderna.py` | 27 tests; ablación de 8 muestras y 15 variantes: 0 supervivientes fuera de los 6 declarados; puerta global de `physics/` |
 | Mutaciones (15: 0,8 c, helio-4, 60 s, caída a radiactividad, «permitida» siempre, conservación siempre, beta menos por defecto, t0 = 1 µs, carga del electrón, barrera por defecto, T = 1 con E > V0, λ = 0 en n = 1, área de 1 m², error de a nulo, 0 % con c = 0) | **15/15 detectadas** (la del área sobrevivió al primer intento; se añadió su test) |
 | Ruff en los ficheros tocados | 1 → 0 (un `SIM401` nuevo que pide `.get` con valor se silencia con su motivo) |
+
+## 3 octies. Corrección de los defectos anotados en D2 y D3 (local, 2026-11-18)
+
+**Triangulación multicamino** (`calculadora_sensors_triangulacio_multicami`, modo `triangulacio_multicami`). Ahora resuelve la geometría del rayo directo y el reflejado en el suelo con la velocidad del medio v = c/n: d_ref − d_dir = v·ΔT, con d_dir = (H_A − H_R)/sin θ1 y d_ref = (H_A + H_R)/sin(θ2 − 90°), de donde sale H_A (lineal) y L_A = (H_A − H_R)/tan θ1. Mismo convenio de ángulos que `triangulacio_radar_directe_i_reflexio_terra`. `H_avion_estimada_m` y `L_avion_estimada_m` se rechazan como datos (son el resultado). Ángulos fuera de rango, rayos paralelos y una solución por debajo del radar dan error. El sello comprueba que las longitudes recalculadas reproducen v·ΔT: es una comprobación de la inversión, **no** un camino independiente (lo dice el código).
+
+- Contraste con un examen (regla 11): Final EAFO 19-01-2026 P2 (H_T = 67,5 m, ΔT = 360 ns, θ1 = 45°, θ2 = 150°). Solución oficial H_A = 252,017 m y L_A = 184,5 m, **tomada del test existente** `test_final_2026_01_19_p2_radar_aeropuerto_sonda_pista` (no se ha releído el PDF del examen). Con c = 3·10⁸ m/s el motor da H_A = 252,01703 m (tolerancia 10⁻⁵) y L_A = 184,517 m (10⁻³: la oficial está redondeada).
+- **Observación, sin cambiar**: la operación de referencia `triangulacio_radar_directe_i_reflexio_terra` usa c = 299 792 458 m/s fija y da H_A = 252,305 m; su test la compara con 252,017 con una tolerancia del 1 %, que tapa la diferencia (0,11 %). La solución oficial corresponde a c = 3·10⁸.
+
+**Simetría plana** (`calculadora_electrostatica_continua_simetries`). Placa de área A con carga en R1 ≤ |x| ≤ R2:
+
+- la carga encerrada ahora descuenta R1 (antes se integraba desde 0);
+- fuera de la placa el potencial es lineal, V = −E·(x − R2), y no el logaritmo del cilindro;
+- la energía se integra con el elemento de volumen de la placa (2·A·dx) y es la energía **dentro** de la placa (fuera, con campo uniforme e indefinido, no es finita); con R1 = 0 se compara con la fórmula cerrada U = A·ρ0²·R2³/(ε0·(n+1)²·(2n+3)), que es una comprobación independiente de la cuadratura;
+- ya no exige `longitud_L_m`. Se quitó de la entrada de placa del test de LaTeX de Física-B3, donde ahora sobraba (la ablación de D2 lo detectó).
+
+| Comprobación | Resultado |
+|:---|:---|
+| `tests/test_fisica_defectos_triangulacion_placa.py` | 9 tests (examen oficial, rechazo del resultado como dato, dependencia de ΔT y de n, geometrías imposibles; potencial exterior lineal, interior y energía de la placa, placa hueca) |
+| Mutaciones (7: H_A fijo, c en vez de v, aceptar el resultado como dato, logaritmo fuera de la placa, R1 ignorado, energía de media placa, sin fórmula cerrada) | **7/7 detectadas** |
+| Batería física completa (77 ficheros de test, con todos los de D1–D7) | primer pase: 2121 pasan y 1 falla (la ablación de D2, por la clave sobrante); tras quitarla: **2122 pasan**, 31 omitidos, 14 xfail, 0 fallos |
+| Ruff | 5 → 5 avisos (los mismos, anteriores) |
 
 ## 4. Lo que no está probado
 

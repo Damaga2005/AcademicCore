@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-18 (36) - Física: corregidos la triangulación multicamino y la simetría plana
+
+- `calculadora_sensors_triangulacio_multicami` (modo `triangulacio_multicami`) devolvía como resultado los datos de entrada del avión; ahora resuelve el rayo directo y el reflejado con v = c/n y reproduce el examen EAFO 19-01-2026 P2 (H_A = 252,017 m).
+- `calculadora_electrostatica_continua_simetries` con simetría plana: potencial exterior lineal (antes, logaritmo del cilindro), energía con el volumen de la placa y comparada con la fórmula cerrada, carga encerrada que descuenta R1; ya no pide `longitud_L_m`.
+- Observación sin cambiar: `triangulacio_radar_directe_i_reflexio_terra` usa c exacta y su test tolera un 1 %, que tapa la diferencia con la solución oficial (c = 3·10⁸).
+- Nuevo `tests/test_fisica_defectos_triangulacion_placa.py` (9 tests; 7/7 mutaciones).
+
 ## 2026-11-18 (35) - Física, tanda D7: física moderna y errores sin valores por defecto (cierre del barrido)
 
 - `relativitat_nuclear_particules`, `cuantica_estat_solid` y `errores` (8 operaciones) sin `.get(clave, valor)` (eran 68). Con esto, 0 en todo `physics/` salvo el sobre de `calculadoras.py`; nueva puerta global.
