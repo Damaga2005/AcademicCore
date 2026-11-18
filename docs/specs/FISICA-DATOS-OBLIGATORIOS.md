@@ -40,9 +40,10 @@ Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/
 | Funciones sueltas tocadas por los defectos | `induccio_magnetica.generador_corrent_altern_i_bobina_giratoria`; `electromagnetisme_motor`: modos RL y bimetálico | **Sin defaults** (D1) | ídem (tests de regresión) |
 | Electromagnetismo (72 operaciones: 64 propias + 8 de `examens_upc_electromagnetisme` que solo delegan) | `electrostatica`, `capacitat`, `corrent_continu`, `camp_magnetic`, `fonts_camp_magnetic`, `induccio_magnetica`, `electromagnetisme_canonico`, `electromagnetisme_motor`, `medis_dielectrics_magnetics`, `maxwell_ones` | **Sin defaults** (D2): 0 `.get` con valor; 11 selectores cerrados; 11 ramas `else` (y un `.get(k)` + `else`) que fijaban un valor, sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_em.py`: puertas AST, ablación, modos desconocidos, ramas sin dato y regresiones |
 | Ondas electromagnéticas (31 operaciones) | `ones_electromagnetiques_motor`, `ones_electromagnetiques_pulsades`, `ones_electromagnetiques_cw`, `guies_dones_i_incidencia`, `medis_amb_perdues` | **Sin defaults** (D3): 0 `.get` con valor (eran 351); 16 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas.py`: puerta AST, ablación (también de las claves de los sub-dicts), modos desconocidos, ramas sin dato y regresiones |
-| Resto de Física | 15 ficheros: ondas y óptica, termodinámica, sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **463** `.get` con valor. El barrido de caídas encuentra **8** cadenas de selector que caen a un modo por defecto y **20** ramas `else` de selector por revisar (el barrido tiene falsos positivos) | — |
+| Ondas mecánicas, acústica y óptica (11 operaciones) | `vibracions_ones_optica`, `optica_ondulatoria`, `acustica_ones`, `optica_geometrica_abcd` | **Sin defaults** (D4): 0 `.get` con valor (eran 147); 9 selectores cerrados (incluido el tipo de elemento ABCD); ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas_optica.py`: puerta AST, ablación de la muestra y de una variante por rama (también de las claves de los elementos de lista), modos desconocidos, ramas sin dato y regresiones |
+| Resto de Física | 11 ficheros: termodinámica, sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **316** `.get` con valor | — |
 
-Pendiente por fichero (`.get` con valor, conteo de D3): `vibracions_ones_optica` 70, `solido_rigido` 48, `relativitat_nuclear_particules` 38, `transferencia_calor` 35, `termodinamica` 32, `optica_ondulatoria` 32, `estadistica_termica` 32, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `acustica_ones` 24, `optica_geometrica_abcd` 21, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
+Pendiente por fichero (`.get` con valor, conteo de D4): `solido_rigido` 48, `relativitat_nuclear_particules` 38, `transferencia_calor` 35, `termodinamica` 32, `estadistica_termica` 32, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
 
 **Corrección del conteo de D2.** El 814 de D2 contaba también las llamadas anidadas, aunque el texto decía lo contrario. Con el mismo método, D2 dejó 814 y D3 deja 463 (814 − 351). Sin contar las anidadas serían 707 y 396. El 1339 de D1 se midió de otra forma que no se ha reconstruido, así que no se compara con estos.
 
@@ -132,9 +133,36 @@ La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el 
 
 **Otra limitación vista**: `escalfament_termic_pols_electromagnetic` tiene fija en el código la densidad del agua (1000 kg/m³). No es un `.get`; la función está escrita para agua.
 
+## 3 quater. Tanda D4: ondas mecánicas, acústica y óptica (local, 2026-11-18)
+
+**Qué cambió en el motor**
+
+- Las 147 llamadas `.get(clave, valor)` reescritas a mano como `num`/`req`, con las cadenas de selección de rama (`if "k" in entrada … else: valor`) sustituidas por `MISSING_INPUT`, que nombra las formas de dar el dato.
+- Ramas que fijaban un valor: ω = 2π rad/s (1 Hz) en el MAS; f = 100 Hz y v = 340 m/s en la onda armónica; focal de −15 cm en el espejo y de 20 cm en la lente; 60 dB (I = 10⁻⁶ W/m²) en acústica si no llegaba nada; lente con n = 1,5 y radios ±20 cm sin focal; la cascada ABCD de ejemplo si faltaban los elementos; y en acústica las constantes del aire (γ = 1,4, M = 0,02897 kg/mol, 101325 Pa), ahora obligatorias.
+- Selectores cerrados (9): `modo` del motor de bachillerato (cualquier texto distinto de MAS u onda era óptica) y su `submodo` (lente por defecto); `sentido` de la onda (todo lo que no fuera «+x»/«derecha» era −x); tipo de interferencia (película por defecto), de difracción (red por defecto), de polarización (Brewster por defecto), de lente/dioptrio (dioptrio por defecto); el elemento ABCD desconocido, que se tomaba como la identidad; y el sistema de tubos (ya cerrado, ahora sin default).
+- Resultados que no se pueden calcular ya no salen inventados: las energías del MAS sin masa (antes m = 1 kg); la intensidad de Young sin posición o sin I0 (antes y = 0 e I0 = 1 W/m²); la altura de la imagen sin altura del objeto; la desviación mínima del prisma sin vértice (antes 0); el poder de resolución de la red sin número de líneas (antes N = 1000); la distancia en acústica cuando no se da.
+- Defectos corregidos al quitar los defaults:
+  - la cascada ABCD exigía det(M) = 1, así que cualquier sistema con una interfaz entre medios distintos salía DISCREPANT aunque la matriz era correcta; ahora el determinante esperado es el producto de n1/n2 de las interfaces, y el dioptrio plano tiene su propio tipo (`dioptrio_plano`) en vez de un R = ∞ por defecto;
+  - en acústica, I = 0 daba 0 dB (log10(0) no existe): ahora `BAD_INPUT`;
+  - lente sin potencia (1/f' = 0) o dioptrio con el objeto en el foco daban infinitos: ahora `PHYSICAL_LIMIT`;
+  - en Doppler, el sentido del movimiento solo se pide si esa velocidad no es nula.
+- Booleanos obligatorios y validados (`true`/`false`): `haz_inicial_no_polarizado` (Malus) y los sentidos de Doppler.
+
+**Opcionales declarados** (`OPCIONALES` del test): `y_objeto_m` (altura de la imagen), `posicion_y_m` de Young (desfase e intensidad en ese punto), `numero_lineas_iluminadas` (poder de resolución), `angulo_vertice_prisma_deg` (desviación mínima) y `altura_objeto_y_m` de `calculadora_lents_primes_i_dioptres`, que el motor **no usa** (no calcula la altura de la imagen; tampoco antes).
+
+| Comprobación | Resultado |
+|:---|:---|
+| Diferencial D4: **todos** los literales de los 3 ficheros de test que usan estas operaciones (no solo los modificados) | **37 comparados, 3 diferentes**, intencionados: 2 de Snell ya no devuelven `desviacion_minima_prisma_deg = 0` sin prisma, y 1 de Young ya no devuelve intensidad ni desfase calculados con y = 0 e I0 = 1 inventados |
+| Muestras: motor anterior vs actual | 11 comparadas, 2 diferentes por lo mismo (Snell sin prisma; Young sin I0) |
+| `tests/test_fisica_sin_defaults_ondas_optica.py` | 32 tests; ablación de las 11 muestras y de 16 variantes (una por rama no recorrida): 0 supervivientes fuera de los 5 declarados |
+| Mutaciones (17: modo por defecto, caída a óptica, ω = 2π, m = 1 kg, sentido por defecto, focal −15 cm, I0 = 1, caída de tipo, N = 1000, booleano por defecto, 60 dB, I = 0 admitido, sentido del observador en reposo, elemento identidad, det = 1, desviación 0, caída a dioptrio) | **16/17 detectadas**; la viva es equivalente (el sentido de un observador en reposo no influye) |
+| Batería física (72 ficheros de test, con los de D1, D2 y D3, más el nuevo) | antes de D4: 1999 pasan; después: **2031 pasan** (+32 nuevos), 31 omitidos, 14 xfail, 0 fallos |
+| Ruff en los ficheros tocados | 2 → 2 avisos (los mismos, anteriores) |
+
 ## 4. Lo que no está probado
 
 - **El resto de Física** (§2) sigue con valores por defecto.
+- **Regla 11 en D4**: los valores rellenados en los tests de bachillerato/PAU (`fase_inicial_rad` = 0, `sentido` = «+x») son los que ponía el motor, no se han cotejado con los enunciados.
 - **Regla 11 en D3**: igual que en D2, los valores rellenados en tests de exámenes EAFO/UPC (`test_physics_examenes_*_eafo.py`, `test_physics_incidencia_guies_examenes.py`, `test_physics_medis_amb_perdues_examenes.py`, `test_physics_polaritzacio_examenes_upc.py`…) son los que ponía el motor (por ejemplo `c` = 3·10⁸ m/s), no se han cotejado con cada enunciado.
 - **Regla 11 en D2**: los valores rellenados en tests de exámenes UPC y problemas (`test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_bloques_bachillerato_pau.py`…) son los que ponía el motor; el diferencial prueba que el motor da lo mismo que antes, **no** que esos valores sean los del enunciado.
 - **La ablación** solo recorre las entradas del corpus. Una rama que ninguna entrada visita no está probada. La puerta estática (0 `.get` con valor) sí cubre todo el código de mecánica, pero no detecta otras formas de default: las ramas `else` y las caídas se buscaron con barridos AST que pueden no verlo todo.

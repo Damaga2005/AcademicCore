@@ -311,6 +311,7 @@ class TestVibracionsOnesIOptica:
                 "masa_m_kg": m,
                 "k_muelle_N_m": k,
                 "t": 0.0,
+                "fase_inicial_rad": 0.0,
             },
         })
         assert res.ok is True
@@ -333,6 +334,8 @@ class TestVibracionsOnesIOptica:
                 "velocidad_propagacion_v_m_s": 200.0,
                 "x_eval_m": 1.0,
                 "t_eval_s": 0.01,
+                "fase_inicial_rad": 0.0,
+                "sentido": "+x",
             },
         })
         assert res.ok is True

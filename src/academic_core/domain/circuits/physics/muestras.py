@@ -1162,6 +1162,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "amplitud_A_m": 0.015,
     },
     "calculadora_acustica_i_decibels": {
+        "coeficiente_adiabatico_gamma": 1.4,
+        "masa_molar_kg_mol": 0.02897,
+        "presion_estatica_Pa": 101325.0,
         "temperatura_K": 293.15,
         "distancia_m": 15.0,
         "potencia_acustica_W": 0.5,

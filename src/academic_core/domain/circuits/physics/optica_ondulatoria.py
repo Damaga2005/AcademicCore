@@ -21,23 +21,47 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
+
+TIPOS_YOUNG = ("young_dos_rendijas", "doble_rendija")
+TIPOS_PELICULA = ("pelicula_delgada", "pelicula", "antirreflectante")
+TIPOS_RENDIJA = ("rendija_simple",)
+TIPOS_CIRCULAR = ("abertura_circular", "disco_airy")
+TIPOS_RED = ("red_difraccion", "red", "xarxa")
+TIPOS_MALUS = ("ley_malus", "malus")
+TIPOS_BREWSTER = ("brewster", "angulo_brewster")
+
+
+def _hay(entrada: dict[str, Any], *claves: str) -> bool:
+    return any(entrada.get(c) is not None for c in claves)
+
+
+def _tipo(entrada: dict[str, Any], validos: tuple[str, ...]) -> str:
+    tipo = str(req(entrada, "tipo", "modo")).lower()
+    if tipo not in validos:
+        raise error("BAD_INPUT", f"tipo no soportado: {tipo} (válidos: {', '.join(validos)})")
+    return tipo
 
 
 def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para interferencia de Young de doble rendija e interferencia en películas delgadas."""
-    tipo = str(entrada.get("tipo", entrada.get("modo", "young_dos_rendijas"))).lower()
-    longitud_onda = float(entrada.get("longitud_onda_m", entrada.get("lambda_m", 632.8e-9)))
+    tipo = _tipo(entrada, TIPOS_YOUNG + TIPOS_PELICULA)
+    longitud_onda = num(entrada, "longitud_onda_m", "lambda_m")
 
     if longitud_onda <= 0:
         raise error("BAD_INPUT", "La longitud de onda debe ser estrictamente positiva")
 
     if tipo in ("young_dos_rendijas", "doble_rendija"):
         # Experimento de Young
-        d_separacion = float(entrada.get("separacion_rendijas_d_m", entrada.get("separacion_rendijas_m", 0.00025)))  # 0.25 mm
-        D_pantalla = float(entrada.get("distancia_pantalla_D_m", entrada.get("distancia_pantalla_m", 1.5)))        # 1.5 m
-        I0 = float(entrada.get("intensidad_una_rendija_W_m2", 1.0))
-        y_pos = float(entrada.get("posicion_y_pantalla_m", entrada.get("posicion_y_m", 0.0)))
+        d_separacion = num(entrada, "separacion_rendijas_d_m", "separacion_rendijas_m")
+        D_pantalla = num(entrada, "distancia_pantalla_D_m", "distancia_pantalla_m")
+        # La posición en la pantalla y la intensidad de una rendija solo añaden la intensidad I(y):
+        # sin ellas se omite (no se inventan y = 0 ni I0 = 1 W/m²).
+        I0 = num(entrada, "intensidad_una_rendija_W_m2") if _hay(entrada, "intensidad_una_rendija_W_m2") else None
+        y_dada = _hay(entrada, "posicion_y_pantalla_m", "posicion_y_m")
+        y_pos = num(entrada, "posicion_y_pantalla_m", "posicion_y_m") if y_dada else None
 
         if d_separacion <= 0 or D_pantalla <= 0:
             raise error("BAD_INPUT", "Separación d y distancia a pantalla D deben ser positivas")
@@ -46,14 +70,19 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
         interfranja_Delta_y = (longitud_onda * D_pantalla) / d_separacion
 
         # Desfase en la posición y: delta_phi = (2 pi / lambda) * d * sin(theta) ~ (2 pi d y) / (lambda D)
-        delta_phi = (2.0 * math.pi * d_separacion * y_pos) / (longitud_onda * D_pantalla)
-        # Intensidad: I(y) = 4 I0 cos^2(delta_phi / 2)
-        I_y = 4.0 * I0 * (math.cos(0.5 * delta_phi)**2)
+        # (sin y dada se evalúa en y = Delta_y, el primer máximo, solo para la verificación)
+        y_ver = y_pos if y_pos is not None else interfranja_Delta_y
+        delta_phi = (2.0 * math.pi * d_separacion * y_ver) / (longitud_onda * D_pantalla)
+        # Intensidad relativa: I(y)/I0 = 4 cos^2(delta_phi / 2)
+        rel_y = 4.0 * (math.cos(0.5 * delta_phi)**2)
 
         # Segundo camino de verificación: suma fasorial de dos ondas coherentes
         # E_tot = E0 + E0 e^{j delta_phi} => |E_tot|^2 = E0^2 |1 + cos phi + j sin phi|^2 = 2 E0^2 (1 + cos phi) = 4 E0^2 cos^2(phi/2)
-        I_fasores = 2.0 * I0 * (1.0 + math.cos(delta_phi))
-        verificado = math.isclose(I_y, I_fasores, rel_tol=1e-5)
+        rel_fasores = 2.0 * (1.0 + math.cos(delta_phi))
+        verificado = math.isclose(rel_y, rel_fasores, rel_tol=1e-5)
+        if y_pos is None:
+            verificado = verificado and math.isclose(rel_y, 4.0, rel_tol=1e-9)  # máximo en y = Delta_y
+        I_y = rel_y * I0 if (I0 is not None and y_pos is not None) else None
         sello = Seal(VERIFIED if verificado else DISCREPANT, "young.interfranja_i_fasores", f"Delta_y={interfranja_Delta_y*1e3:.2f} mm")
 
         traza.add(
@@ -61,16 +90,17 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
             rule="interferencia.doble_rendija_young",
             label=f"Doble Rendija de Young (d={d_separacion*1e3:.2f} mm, lambda={longitud_onda*1e9:.1f} nm)",
             before=f"d={d_separacion} m, D={D_pantalla} m, lambda={longitud_onda} m",
-            after=f"Interfranja={interfranja_Delta_y*1e3:.3f} mm, I(y={y_pos*1e3:.1f}mm)={I_y:.3f} W/m2",
+            after=f"Interfranja={interfranja_Delta_y*1e3:.3f} mm"
+            + (f", I(y={y_pos*1e3:.1f}mm)={I_y:.3f} W/m2" if I_y is not None else ""),
             why="Interferencia coherente de dos fuentes secundarias de Huygens en aproximación paraxial.",
         )
 
         return {
             "valores": {
                 "interfranja_Delta_y_m": interfranja_Delta_y,
-                "intensidad_y_W_m2": I_y,
-                "desfase_rad": delta_phi,
-                "intensidad_maxima_central_W_m2": 4.0 * I0,
+                **({"desfase_rad": delta_phi} if y_pos is not None else {}),
+                **({"intensidad_y_W_m2": I_y} if I_y is not None else {}),
+                **({"intensidad_maxima_central_W_m2": 4.0 * I0} if I0 is not None else {}),
             },
             "unidades": {
                 "interfranja_Delta_y_m": "m",
@@ -83,9 +113,11 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
 
     else:
         # Película delgada / Recubrimiento antirreflectante
-        n_aire = float(entrada.get("n_medio_exterior", 1.0))
-        n_film = float(entrada.get("n_pelicula", 1.38))  # Ej: MgF2
-        n_substrato = float(entrada.get("n_substrato", 1.52))  # Ej: Vidrio
+        n_aire = num(entrada, "n_medio_exterior")
+        n_film = num(entrada, "n_pelicula")
+        n_substrato = num(entrada, "n_substrato")
+        if n_aire <= 0 or n_film <= 0 or n_substrato <= 0:
+            raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
 
         # Condición de recubrimiento antirreflectante ideal (destructive interference for reflection):
         # n_film_optimo = sqrt(n_aire * n_substrato)
@@ -124,13 +156,14 @@ def calculadora_interferencia_young_films(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para difracción de Fraunhofer por rendija simple, abertura circular y redes de difracción."""
-    tipo = str(entrada.get("tipo", "rendija_simple")).lower()
-    longitud_onda = float(entrada.get("longitud_onda_m", 532.0e-9))  # Láser verde
+    tipo = _tipo(entrada, TIPOS_RENDIJA + TIPOS_CIRCULAR + TIPOS_RED)
+    longitud_onda = num(entrada, "longitud_onda_m")
+    if longitud_onda <= 0:
+        raise error("BAD_INPUT", "La longitud de onda debe ser estrictamente positiva")
 
-    if tipo == "rendija_simple":
-        ancho_a = float(entrada.get("ancho_rendija_a_m", 0.0001))  # 0.1 mm
-        D_pantalla = float(entrada.get("distancia_pantalla_D_m", 2.0))
-        I0 = float(entrada.get("intensidad_central_W_m2", 1.0))
+    if tipo in TIPOS_RENDIJA:
+        ancho_a = num(entrada, "ancho_rendija_a_m")
+        D_pantalla = num(entrada, "distancia_pantalla_D_m")
 
         if ancho_a <= 0 or D_pantalla <= 0:
             raise error("BAD_INPUT", "Ancho de rendija a y distancia D deben ser positivos")
@@ -141,12 +174,16 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
         ancho_lineal_central_m = 2.0 * D_pantalla * math.tan(theta_min_rad)
 
         # Intensidad en ángulo theta: I(theta) = I0 * (sin(beta) / beta)^2, con beta = pi a sin(theta) / lambda
-        theta_test_rad = math.radians(float(entrada.get("angulo_eval_deg", 0.0)))
-        if abs(theta_test_rad) > 1e-9:
-            beta = (math.pi * ancho_a * math.sin(theta_test_rad)) / longitud_onda
-            intensidad_theta = I0 * ((math.sin(beta) / beta)**2)
-        else:
-            intensidad_theta = I0
+        # (solo si se piden: ángulo de evaluación e intensidad central van juntos)
+        intensidad_theta = None
+        if _hay(entrada, "angulo_eval_deg", "intensidad_central_W_m2"):
+            theta_test_rad = math.radians(num(entrada, "angulo_eval_deg"))
+            I0 = num(entrada, "intensidad_central_W_m2")
+            if abs(theta_test_rad) > 1e-9:
+                beta = (math.pi * ancho_a * math.sin(theta_test_rad)) / longitud_onda
+                intensidad_theta = I0 * ((math.sin(beta) / beta)**2) if beta != 0 else I0
+            else:
+                intensidad_theta = I0
 
         sello = Seal(VERIFIED, "fraunhofer.rendija_simple", f"W_central={ancho_lineal_central_m*1e3:.2f} mm")
 
@@ -155,7 +192,7 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
                 "ancho_angular_central_rad": ancho_angular_central_rad,
                 "ancho_lineal_central_m": ancho_lineal_central_m,
                 "angulo_primer_minimo_rad": theta_min_rad,
-                "intensidad_eval_W_m2": intensidad_theta,
+                **({"intensidad_eval_W_m2": intensidad_theta} if intensidad_theta is not None else {}),
             },
             "unidades": {
                 "ancho_angular_central_rad": "rad",
@@ -167,9 +204,9 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
             "hipotesis": (("difraccion_fraunhofer_campo_lejano", "cumplida"),),
         }
 
-    elif tipo in ("abertura_circular", "disco_airy"):
+    elif tipo in TIPOS_CIRCULAR:
         # Abertura circular: límite de difracción de Airy y criterio de Rayleigh
-        diametro_D = float(entrada.get("diametro_apertura_D_m", 0.05))  # 5 cm (telescopio o pupila)
+        diametro_D = num(entrada, "diametro_apertura_D_m")
         if diametro_D <= 0:
             raise error("BAD_INPUT", "El diámetro debe ser positivo")
 
@@ -193,10 +230,21 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
 
     else:
         # Red de difracción
-        lineas_por_mm = float(entrada.get("lineas_por_mm", entrada.get("densidad_lineas_por_mm", 600.0)))
+        lineas_por_mm = num(entrada, "lineas_por_mm", "densidad_lineas_por_mm")
+        if lineas_por_mm <= 0:
+            raise error("BAD_INPUT", "La densidad de líneas de la red debe ser positiva")
         d_red = 1.0e-3 / lineas_por_mm
-        orden_m = int(entrada.get("orden_m", 1))
-        N_lineas_totales = int(entrada.get("numero_lineas_iluminadas", 1000))
+        orden = num(entrada, "orden_m")
+        if orden != int(orden):
+            raise error("BAD_INPUT", f"el orden de difracción debe ser entero, llegó {orden}")
+        orden_m = int(orden)
+        # El número de líneas iluminadas solo añade el poder de resolución: sin él se omite.
+        N_lineas_totales = None
+        if _hay(entrada, "numero_lineas_iluminadas"):
+            n_lin = num(entrada, "numero_lineas_iluminadas")
+            if n_lin <= 0 or n_lin != int(n_lin):
+                raise error("BAD_INPUT", "el número de líneas iluminadas debe ser un entero positivo")
+            N_lineas_totales = int(n_lin)
 
         # Ecuación de la red: d * sin(theta) = m * lambda
         sin_theta_m = (orden_m * longitud_onda) / d_red
@@ -208,19 +256,25 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
             orden_posible = False
 
         # Poder de resolución cromática: R = lambda / Delta_lambda = m * N
-        poder_resolucion_R = abs(orden_m) * N_lineas_totales
-        delta_lambda_minimo = longitud_onda / poder_resolucion_R if poder_resolucion_R > 0 else 0.0
+        resolucion = {}
+        if N_lineas_totales is not None:
+            poder_resolucion_R = abs(orden_m) * N_lineas_totales
+            resolucion = {
+                "poder_resolucion_R": poder_resolucion_R,
+                "poder_resolucion_cromatica_R": poder_resolucion_R,
+            }
+            if poder_resolucion_R > 0:  # orden 0: sin dispersión, no hay resolución cromática
+                resolucion["resolucion_longitud_onda_minima_m"] = longitud_onda / poder_resolucion_R
 
-        sello = Seal(VERIFIED, "xarxa.resolucio_cromatica", f"R={poder_resolucion_R}")
+        texto_R = f"R={resolucion['poder_resolucion_R']}" if resolucion else "R sin calcular (falta N)"
+        sello = Seal(VERIFIED, "xarxa.resolucio_cromatica", texto_R)
         return {
             "valores": {
                 "espaciado_red_d_m": d_red,
                 "angulo_orden_m_deg": theta_m_deg,
                 "angulo_difraccion_deg": theta_m_deg,
                 "orden_difraccion_visible": orden_posible,
-                "poder_resolucion_R": poder_resolucion_R,
-                "poder_resolucion_cromatica_R": poder_resolucion_R,
-                "resolucion_longitud_onda_minima_m": delta_lambda_minimo,
+                **resolucion,
             },
             "unidades": {
                 "espaciado_red_d_m": "m",
@@ -235,25 +289,33 @@ def calculadora_difraccio_fraunhofer_i_xarxes(entrada: dict[str, Any], traza: Tr
 
 def calculadora_polaritzacio_malus_brewster(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para polarización de la luz: Ley de Malus, ángulo de Brewster y retardadores."""
-    tipo = str(entrada.get("tipo", entrada.get("modo", "ley_malus"))).lower()
+    tipo = _tipo(entrada, TIPOS_MALUS + TIPOS_BREWSTER)
 
-    if tipo in ("ley_malus", "malus"):
-        I0 = float(entrada.get("intensidad_incidente_W_m2", 100.0))
-        angulos_deg = [float(a) for a in entrada.get("angulos_polarizadores_deg", [0.0, 45.0, 90.0])]
+    if tipo in TIPOS_MALUS:
+        I0 = num(entrada, "intensidad_incidente_W_m2")
+        if I0 <= 0:
+            raise error("BAD_INPUT", "La intensidad incidente debe ser positiva")
+        lista = req(entrada, "angulos_polarizadores_deg")
+        if not isinstance(lista, (list, tuple)) or not lista:
+            raise error("BAD_INPUT", "angulos_polarizadores_deg debe ser una lista no vacía de ángulos")
+        angulos_deg = [num({"angulo": a}, "angulo") for a in lista]
 
         I_actual = I0
         trazado_intensidades = [I0]
 
         # Si el haz inicial no está polarizado y pasa por el primer polarizador: I1 = I0 / 2
-        haz_inicial_no_polarizado = bool(entrada.get("haz_inicial_no_polarizado", False))
-        if haz_inicial_no_polarizado and len(angulos_deg) > 0:
+        no_pol = req(entrada, "haz_inicial_no_polarizado")
+        if not isinstance(no_pol, bool):
+            raise error("BAD_INPUT", f"haz_inicial_no_polarizado debe ser true o false, llegó {no_pol!r}")
+        haz_inicial_no_polarizado = no_pol
+        if haz_inicial_no_polarizado:
             I_actual = 0.5 * I0
             trazado_intensidades = [I_actual]
             angulos_relativos = angulos_deg[1:]
             theta_prev = angulos_deg[0]
         else:
             angulos_relativos = angulos_deg[1:]
-            theta_prev = angulos_deg[0] if len(angulos_deg) > 0 else 0.0
+            theta_prev = angulos_deg[0]
 
         for theta in angulos_relativos:
             delta_theta = math.radians(theta - theta_prev)
@@ -268,7 +330,7 @@ def calculadora_polaritzacio_malus_brewster(entrada: dict[str, Any], traza: Trac
             "valores": {
                 "intensidad_inicial_W_m2": I0,
                 "intensidad_transmitida_final_W_m2": I_actual,
-                "transmitancia_total": I_actual / I0 if I0 > 0 else 0.0,
+                "transmitancia_total": I_actual / I0,
                 "trazado_intensidades_etapas": trazado_intensidades,
             },
             "unidades": {
@@ -281,8 +343,8 @@ def calculadora_polaritzacio_malus_brewster(entrada: dict[str, Any], traza: Trac
 
     else:
         # Ángulo de Brewster: tan(theta_B) = n2 / n1
-        n1 = float(entrada.get("n1", 1.0))
-        n2 = float(entrada.get("n2", 1.5))
+        n1 = num(entrada, "n1")
+        n2 = num(entrada, "n2")
         if n1 <= 0 or n2 <= 0:
             raise error("BAD_INPUT", "Índices deben ser positivos")
 

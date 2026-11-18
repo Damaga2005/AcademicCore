@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-18 (32) - Física, tanda D4: ondas mecánicas, acústica y óptica sin valores por defecto
+
+- 4 ficheros (11 operaciones: vibraciones/ondas/óptica de bachillerato, óptica ondulatoria, acústica, óptica geométrica y ABCD) sin `.get(clave, valor)` (eran 147) y con 9 selectores cerrados. Las constantes del aire en acústica son obligatorias.
+- Ya no se inventan resultados: energías del MAS sin masa, intensidad de Young sin posición o I0, desviación del prisma sin vértice (antes 0), resolución de la red sin N.
+- Defectos corregidos: la cascada ABCD exigía det = 1 y daba DISCREPANT con cualquier interfaz (ahora det = ∏ n1/n2); un elemento desconocido era la identidad; I = 0 daba 0 dB; lente sin potencia daba infinitos (ahora `PHYSICAL_LIMIT`).
+- Diferencial de todos los literales de test: 37 comparados, 3 diferencias intencionadas. Nuevo `tests/test_fisica_sin_defaults_ondas_optica.py` (32 tests; 16/17 mutaciones, la viva es equivalente). Quedan 316 defaults en 11 ficheros.
+
 ## 2026-11-18 (31) - Física, tanda D3: ondas electromagnéticas sin valores por defecto
 
 - 5 ficheros de ondas EM (31 operaciones: motor de ondas, pulsadas, CW, guías e incidencia, medios con pérdidas) sin `.get(clave, valor)` (eran 351, también en los sub-dicts), sin ramas `else` que fijen un valor y con 16 selectores cerrados. `c` obligatoria donde se usa.
