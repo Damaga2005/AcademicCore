@@ -37,7 +37,7 @@ def test_pset02_p3_onda_plana():
     omega, k = 1e7 * math.pi, 0.2                                   # de H = x sin(1e7 pi t - 0,2 z) + ...: dato impreso
     c = 3e8
     res = calcular({"operacion": "ona_plana_1d_harmonico_medi",
-                    "entrada": {"frecuencia": omega / (2 * math.pi), "n": c * k / omega, "H0": 1.0, "c": c}})
+                    "entrada": {"frecuencia": omega / (2 * math.pi), "n": c * k / omega, "H0": 1.0, "c": c, "direccion": "+z", "dir_H": [1.0, 1.0, 0.0]}})
     v = res.valores
     assert v["longitud_onda_m"] == pytest.approx(31.42, abs=0.005)                # oficial: 10 pi = 31,42 m
     assert v["velocidad_fase_m_s"] == pytest.approx(1.571e8, rel=1e-3)           # oficial: pi/2 1e8
@@ -46,7 +46,7 @@ def test_pset02_p3_onda_plana():
 
 def test_pset05_51c_reflexion_normal():
     v = calcular({"operacion": "incidencia_normal_dielectric_reflexio_transmissio",
-                  "entrada": {"n1": 1.0, "n2": 2.0}}).valores                      # eps_t/eps_0 = 4 (de r = (1-2)/(1+2))
+                  "entrada": {"n1": 1.0, "n2": 2.0, "E_inc_pic": 1.0, "z_interficie_m": 0.0, "z_sensor_m": -0.15}}).valores                      # eps_t/eps_0 = 4 (de r = (1-2)/(1+2))
     assert v["rho_reflexio"] == pytest.approx(-1 / 3, abs=1e-6)                    # oficial: r = -1/3
     assert v["reflectancia_R"] == pytest.approx(1 / 9, abs=1e-6)                   # oficial: Fr = 1/9
 
@@ -59,7 +59,7 @@ def test_pset05_51d_brewster():
 
 def _guia(f):
     return calcular({"operacion": "calculadora_guia_ones_rectangular_i_slab",
-                     "entrada": {"tipo_guia": "rectangular_metalica", "a_m": 12.0, "b_m": 7.0, "frecuencia_hz": f, "c": 3e8}}).valores
+                     "entrada": {"tipo_guia": "rectangular_metalica", "a_m": 12.0, "b_m": 7.0, "frecuencia_hz": f, "c": 3e8, "epsilon_r": 1.0, "mu_r": 1.0, "modo_operacion": "TE10", "potencia_W": 0.001}}).valores
 
 
 def test_pset09_corte_y_longitud_de_onda_guiada():

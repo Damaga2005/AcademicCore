@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-18 (31) - Física, tanda D3: ondas electromagnéticas sin valores por defecto
+
+- 5 ficheros de ondas EM (31 operaciones: motor de ondas, pulsadas, CW, guías e incidencia, medios con pérdidas) sin `.get(clave, valor)` (eran 351, también en los sub-dicts), sin ramas `else` que fijen un valor y con 16 selectores cerrados. `c` obligatoria donde se usa.
+- Defectos corregidos al quitar los defaults: pulso rectangular dado por `t0_s` calculado como gaussiano; inversión térmica que mezclaba la energía invertida con 1 mJ por defecto; `frecuencia_hz` ignorada en la onda plana; polarización P dada por verificada sin comprobar k·E = 0; resultados no calculables (potencia media, campos, fluencia) devueltos como 0; `ne` inventado en una guía sin modos; «TE» tomado como TE10.
+- Comprobación diferencial: 103 literales de test (3 diferencias, intencionadas) y 31 muestras (0 diferencias).
+- Defecto hallado, sin corregir: el modo `triangulacio_multicami` devuelve como resultado los datos de entrada del avión.
+- Nuevo `tests/test_fisica_sin_defaults_ondas.py` (45 tests; 13/14 mutaciones, la viva es equivalente). Quedan 463 defaults en 15 ficheros (corregida la descripción del conteo de D2).
+
 ## 2026-11-18 (30) - Física, tanda D2: electromagnetismo sin valores por defecto
 
 - 10 ficheros de electromagnetismo (72 operaciones) sin `.get(clave, valor)`, sin ramas `else` que fijen un valor y con 11 selectores cerrados. Constantes de la partícula (`q`, `m`) y `Ke` obligatorias. Nuevo `num_en` en `physics/contrato.py`.

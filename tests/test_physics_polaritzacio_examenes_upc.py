@@ -102,6 +102,7 @@ def test_p1_3_6_imposibilidad_polarizador_un_cuarto_potencia():
                 {"tipo": "polarizador", "angulo_deg": 45.0},
                 {"tipo": "polarizador", "angulo_deg": 90.0},
             ],
+            "impedancia_intrinseca_ohm": 376.99111843077515,
         },
     })
     assert res.ok
@@ -132,6 +133,7 @@ def test_p1_3_7_eliptica_oblicua_axial_ratio():
                 "E1": {"re": Emin, "im": 0.0},
                 "E2": {"re": 0.0, "im": -Emax},  # derechas
             },
+            "impedancia_intrinseca_ohm": 376.99111843077515,
         },
     })
     assert res.ok
@@ -152,6 +154,8 @@ def test_p1_3_8_laser_polarizador_i_retardadors():
             "elementos_opticos": [
                 {"tipo": "retardador", "eje_rapido_deg": 45.0, "retardo": "lambda/4"},
             ],
+            "impedancia_intrinseca_ohm": 376.99111843077515,
+            "k_vec": [0.0, 0.0, 1.0],
         },
     })
     assert res_d1.ok
@@ -167,6 +171,8 @@ def test_p1_3_8_laser_polarizador_i_retardadors():
             "elementos_opticos": [
                 {"tipo": "retardador", "eje_rapido_deg": 30.0, "retardo": "lambda/4"},
             ],
+            "impedancia_intrinseca_ohm": 376.99111843077515,
+            "k_vec": [0.0, 0.0, 1.0],
         },
     })
     assert res_d2.ok
@@ -182,6 +188,8 @@ def test_p1_3_8_laser_polarizador_i_retardadors():
             "elementos_opticos": [
                 {"tipo": "retardador", "eje_rapido_deg": 45.0, "retardo": "lambda/2"},
             ],
+            "impedancia_intrinseca_ohm": 376.99111843077515,
+            "k_vec": [0.0, 0.0, 1.0],
         },
     })
     assert res_e1.ok
@@ -203,6 +211,8 @@ def test_p1_3_25_inversio_reconstruccio_tres_polaritzadors():
                 "P_90deg": 0.5,
                 "P_45deg": 0.147,
             },
+            "impedancia_intrinseca_ohm": 376.99111843077515,
+            "k_vec": [0.0, 0.0, 1.0],
         },
     })
     assert res.ok
@@ -227,6 +237,8 @@ def test_p1_3_28_examen_reevaluacion_2026_laser_retardador():
             "elementos_opticos": [
                 {"tipo": "retardador", "eje_rapido_deg": 0.0, "longitud_efectiva_m": 155e-9},
             ],
+            "impedancia_intrinseca_ohm": 376.99111843077515,
+            "k_vec": [0.0, 0.0, 1.0],
         },
     })
     assert res.ok

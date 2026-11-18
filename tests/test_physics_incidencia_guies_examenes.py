@@ -47,6 +47,8 @@ def test_examen_enero_2020_incidencia_brewster_polarizacion():
             "angulo_incidencia_deg": 45.0,
             "alpha_i_deg": 45.0,
             "potencia_incidente_W_m2": 4.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
         },
     })
     assert res.ok
@@ -67,6 +69,8 @@ def test_examen_enero_2020_incidencia_brewster_polarizacion():
             "angulo_incidencia_deg": theta_B,
             "alpha_i_deg": 45.0,
             "potencia_incidente_W_m2": 4.0,
+            "c": 3.0e8,
+            "tipo_medio_2": "dielectrico",
         },
     })
     assert res_B.ok
@@ -88,6 +92,8 @@ def test_examen_parcial_2022_inversion_conductor_sensor():
             "sensor_Lz_m": 0.08,
             "sigma_f_nula": True,
             "tipo_medio_2": "conductor_perfecte",
+            "c": 300000000.0,
+            "n1": 1.0,
         },
     })
     assert res.ok
@@ -122,6 +128,8 @@ def test_problema_4_reflexio_total_i_ona_evanescent():
             "n2": 1.0,
             "ratio_potencia_evanescente": 0.01,
             "distancia_z_m": 1.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
         },
     })
     assert res.ok
@@ -149,6 +157,11 @@ def test_problema_1_guia_rectangular_monomodo():
             "a_m": 0.02,
             "b_m": 0.01,
             "frecuencia_hz": 10.0e9,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "modo_operacion": "TE10",
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -170,6 +183,9 @@ def test_problema_4_guia_rectangular_potencia_i_camp_pic():
             "frecuencia_hz": 10.0e9,
             "modo_operacion": "TE10",
             "potencia_W": 2.0e-3,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -191,6 +207,9 @@ def test_examen_final_enero_2020_identificacion_guia_dos_longitudes():
             "lambda_gA_m": 0.0333,
             "lambda_gB_m": 0.0557,
             "num_modos_propagandose": 3,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -224,6 +243,10 @@ def test_examen_final_enero_2023_fc_TM_y_corrientes():
             "lambda_g_TE10_m": 0.09,
             "frecuencia_operacion_hz": 6.0e9,
             "frecuencia_test_hz": 12.0e9,
+            "c": 300000000.0,
+            "frecuencia_hz": 10000000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -260,6 +283,7 @@ def test_examen_final_enero_2022_inversion_slab_sonda():
             "sonda_Ey2_V_m": 3.52,
             "sonda_L1_m": 0.004,
             "sonda_L2_m": 0.010,
+            "polarizacion_modo": "TE",
         },
     })
     assert res.ok
@@ -295,6 +319,8 @@ def test_examen_final_enero_2024_detector_flujo_evanescente_slab():
                 "y_max_m": 0.02,
                 "E0_cubierta_V_m": 520.0,
             },
+            "c": 300000000.0,
+            "polarizacion_modo": "TE",
         },
     })
     assert res.ok
@@ -324,6 +350,11 @@ def test_examen_reava_junio_2020_monomodo_i_modos():
             "a_m": a,
             "b_m": b,
             "frecuencia_hz": 4.6e9,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "modo_operacion": "TE10",
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -348,6 +379,10 @@ def test_examen_reava_junio_2022_guia_5x2_campo_magnetico():
             "b_m": 0.02,
             "frecuencia_hz": 5.0e9,
             "modo_operacion": "TE10",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -371,6 +406,10 @@ def test_examen_reava_2025_modo_tm11_dimensiones():
             "b_m": 0.0183,
             "frecuencia_hz": 10.0e9,
             "modo_operacion": "TM11",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -394,7 +433,10 @@ def test_examen_final_enero_2021_slab_modo_tm():
             "ns": 1.5,
             "nc": 1.0,
             "d_m": 1.2e-6,
-            "lambda_g_medida_m": 462.1e-9,  # lambda_g = 462.1 nm
+            "lambda_g_medida_m": 462.1e-9,
+            "c": 300000000.0,
+            "polarizacion_modo": "TE",
+            "detector_apertura": {"x_min_m": 0.0152, "x_max_m": 0.0212, "y_min_m": -0.02, "y_max_m": 0.02, "E0_cubierta_V_m": 520.0},  # lambda_g = 462.1 nm
         },
     })
     assert res.ok

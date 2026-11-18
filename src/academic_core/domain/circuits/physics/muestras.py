@@ -866,10 +866,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "sensors_pos": [[0.0, 0.0, 0.0], [2.5, 0.0, 0.0], [0.0, 2.5, 0.0], [2.5, 2.5, 0.0]],
     },
     "lamina_corrent_emissio_ones_hertz": {
+        "T0_s": 1e-09,
         "costat_lamina_m": 0.40,
         "resistencia_generador_Ohm": 50.0,
         "V_pic_V": 12.0,
-        "T_fwhm_s": 2.62e-9,
         "T_rep_s": 16e-9,
         "z_sensor2_m": 3.0,
         "z_sensor3_m": -1.8,
@@ -890,6 +890,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E_in_V": 2.3,
     },
     "radar_pulsat_abast_atenuacio_i_ambiguitat": {
+        "c_m_s": 300000000.0,
+        "fwhm_en_camp": True,
         "n": 4.0,
         "alpha_Np_m": 0.16,
         "area_rx_m2": 0.056,
@@ -899,6 +901,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "rho_target": 1.0,
     },
     "escalfament_termic_pols_electromagnetic": {
+        "calor_especific_J_kg_K": 4184.0,
         "radi_cilindre_m": 1.5e-3,
         "altura_H_m": 3e-3,
         "delta_T_K": 1.0,
@@ -915,7 +918,6 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     # Part 23: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC Tema 2)
     "conversio_temporal_fasorial_i_poynting": {
         "modo": "fasor_a_temporal",
-        "frecuencia": 1.0e8,
         "Ex_re": 2.0,
         "Ex_im": 1.0,
         "Ey_re": 0.0,
@@ -924,10 +926,13 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "Ez_im": 0.0,
     },
     "espectre_freq_i_propagacio_medi": {
+        "mu_r": 1.0,
+        "c": 300000000.0,
         "frecuencia": 440.0e6,
         "epsilon_r": 9.0,
     },
     "ona_plana_1d_harmonico_medi": {
+        "c": 300000000.0,
         "direccion": "+z",
         "frecuencia": 100.0e6,
         "H0": 1.0 / math.pi,
@@ -935,6 +940,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "n": 1.0,
     },
     "ona_plana_3d_complexa_transversalitat": {
+        "c": 300000000.0,
         "n": 3.0,
         "k_vec": [2.0 * math.pi, math.sqrt(3.0) * math.pi, math.sqrt(2.0) * math.pi],
         "Ey_re": math.sqrt(6.0),
@@ -943,20 +949,24 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "Ez_im": -1.0,
     },
     "inversio_parametres_ona_plana_i_potencia": {
+        "c": 300000000.0,
         "frecuencia": 600.0e6,
         "potencia_media": 6.0e-3,
     },
     "ona_plana_medi_permetivitat_i_potencia_ajustada": {
+        "c": 300000000.0,
         "epsilon_r": 4.0,
         "k_y": 3.0 * math.pi,
     },
     "ona_plana_triada_ortogonal_camp_i_propagacio": {
+        "c": 300000000.0,
         "dir_H": [1.0, 3.0, 0.0],
         "dir_E": [3.0, -1.0, math.sqrt(6.0)],
         "H0": 0.13,
         "frecuencia": 15.0e6,
     },
     "flux_potencia_superficie_finita_apertura": {
+        "c": 300000000.0,
         "kx": -2.0 * math.sqrt(2.0) * math.pi,
         "ky": 2.0 * math.sqrt(2.0) * math.pi,
         "kz": 0.0,
@@ -965,22 +975,26 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "normal_superficie": [-1.0, 0.0, 0.0],
     },
     "reconstruccio_ona_restriccions_geometriches": {
+        "c": 300000000.0,
         "frecuencia": 450.0e6,
         "potencia_media": 1.0,
         "angulo_y_rad": math.pi / 3.0,
     },
     "ona_plana_condicions_contorn_fase_i_polaritzacio": {
+        "c": 300000000.0,
         "n": 3.0,
         "frecuencia": 300.0e6,
         "E0": 30.0 * math.pi,
         "potencia_media": 60.0 * math.pi,
     },
     "difraccio_obertura_i_criteri_ona_plana": {
+        "c": 300000000.0,
         "frecuencia": 1.0e9,
         "diametro_apertura": 1.0,
         "distancia_L": 2.0,
     },
     "calculadora_ona_plana_general": {
+        "c": 300000000.0,
         "frecuencia": 1.0e8,
         "epsilon_r": 1.0,
         "mu_r": 1.0,
@@ -989,6 +1003,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "superficie_flujo": {"area_m2": 2.0, "normal": [0.0, 0.0, 1.0]},
     },
     "calculadora_polsos_electromagnetics": {
+        "c": 300000000.0,
+        "n": 1.0,
         "envolvente": "gaussiana",
         "T_fwhm_s": 10.0e-9,
         "energia_pulso_J": 1.0e-3,
@@ -996,6 +1012,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "area_m2": 1e-4,
     },
     "calculadora_medis_estratificats_slabs": {
+        "c": 300000000.0,
         "n0": 1.0,
         "n1": 1.5,
         "n2": 1.0,
@@ -1003,11 +1020,15 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E_incidente_V": 10.0,
     },
     "calculadora_emissio_superficial_corrent": {
+        "c": 300000000.0,
+        "n": 1.0,
         "K0_A_m": 2.5,
         "direccion_corriente": [0.0, 1.0, 0.0],
         "posiciones_sensores_z_m": [0.5, -0.5],
     },
     "calculadora_sensors_triangulacio_multicami": {
+        "c": 300000000.0,
+        "n": 1.0,
         "modo": "matriz_sensores",
         "direccion_onda": [0.0, 0.0, 1.0],
         "sensores_posiciones": [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
@@ -1018,6 +1039,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "u": [1.0, 0.0, 0.0],
     },
     "calculadora_polaritzacio_i_cascada_retardadors": {
+        "impedancia_intrinseca_ohm": 376.99111843077515,
         "k_vec": [0.0, 0.0, 1.0],
         "campo_E": {
             "Ex": {"re": 1.0, "im": 0.0},
@@ -1251,6 +1273,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "presion_1_pa": 150000.0,
     },
     "calculadora_incidencia_oblicua_i_conductors": {
+        "c": 300000000.0,
+        "tipo_medio_2": 'dielectrico',
+        "alpha_i_deg": 45.0,
         "frecuencia_hz": 1.5e9,
         "n1": 1.0,
         "n2": 1.41421356,
@@ -1258,6 +1283,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "potencia_incidente_W_m2": 4.0,
     },
     "calculadora_guia_ones_rectangular_i_slab": {
+        "c": 300000000.0,
+        "epsilon_r": 1.0,
+        "mu_r": 1.0,
+        "modo_operacion": 'TE10',
         "tipo_guia": "rectangular_metalica",
         "a_m": 0.05,
         "b_m": 0.02,
@@ -1265,6 +1294,12 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "potencia_W": 1.0e-3,
     },
     "calculadora_medis_amb_perdues_general": {
+        "c": 300000000.0,
+        "modo": 'general',
+        "mu_r": 1.0,
+        "n1": 1.0,
+        "distancia_evaluacion_m": 0.01,
+        "distancia_sensor_m": 0.05,
         "frecuencia_hz": 1.0e9,
         "epsilon_r": 4.0,
         "tan_delta": 0.05,

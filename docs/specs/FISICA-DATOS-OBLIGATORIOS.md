@@ -1,6 +1,6 @@
 # Física: datos obligatorios, sin valores por defecto
 
-Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D2, electromagnetismo).
+Fecha de creación: 2026-11-18 (tanda D1). Última actualización: 2026-11-18 (tanda D3, ondas electromagnéticas).
 
 ## 1. Política
 
@@ -32,16 +32,19 @@ Herramientas (`physics/contrato.py`):
 
 ## 2. Matriz de avance
 
-Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/`, fuera de `contrato.py`, `latex_fisica.py` y `muestras.py`. En D1 se hizo además un barrido de cadenas `if/elif` sobre `modo`/`tipo` que caen a un modo por defecto.
+Conteo con AST de las llamadas `.get(clave, valor)` en cada fichero de `physics/`, fuera de `contrato.py`, `latex_fisica.py`, `muestras.py` y `calculadoras.py` (sus 8 `.get` son el sobre de la petición y la lectura del resultado, §1). Se cuentan **todas** las llamadas, también las anidadas de una cadena de alias (`e.get("a", e.get("b", 1))` cuenta 2). En D1 se hizo además un barrido de cadenas `if/elif` sobre `modo`/`tipo` que caen a un modo por defecto.
 
 | Ámbito | Ficheros | Estado | Evidencia |
 |:---|:---|:---|:---|
 | Mecánica (31 operaciones de Física-A + 3 más de `clasica_motor.py`) | `cinematica`, `dinamica`, `momento_cinetico`, `energia`, `oscilaciones`, `cinematica_elemental`, `clasica_motor` | **Sin defaults** (D1): 0 `.get` con valor; 0 caídas a modo por defecto; ramas `else` con valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults.py`: puerta AST, ablación y modos desconocidos |
 | Funciones sueltas tocadas por los defectos | `induccio_magnetica.generador_corrent_altern_i_bobina_giratoria`; `electromagnetisme_motor`: modos RL y bimetálico | **Sin defaults** (D1) | ídem (tests de regresión) |
 | Electromagnetismo (72 operaciones: 64 propias + 8 de `examens_upc_electromagnetisme` que solo delegan) | `electrostatica`, `capacitat`, `corrent_continu`, `camp_magnetic`, `fonts_camp_magnetic`, `induccio_magnetica`, `electromagnetisme_canonico`, `electromagnetisme_motor`, `medis_dielectrics_magnetics`, `maxwell_ones` | **Sin defaults** (D2): 0 `.get` con valor; 11 selectores cerrados; 11 ramas `else` (y un `.get(k)` + `else`) que fijaban un valor, sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_em.py`: puertas AST, ablación, modos desconocidos, ramas sin dato y regresiones |
-| Resto de Física | 20 ficheros: ondas EM (CW, pulsadas, guías, medios con pérdidas, motor de ondas), ondas y óptica, termodinámica, sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **814** `.get` con valor (conteo AST sin contar las anidadas; el conteo de D1, 1339 en 30 ficheros, sí contaba cada `.get` de una cadena de alias). El barrido de caídas encuentra **11** cadenas de selector que caen a un modo por defecto y **23** ramas `else` de selector por revisar (el barrido tiene falsos positivos) | — |
+| Ondas electromagnéticas (31 operaciones) | `ones_electromagnetiques_motor`, `ones_electromagnetiques_pulsades`, `ones_electromagnetiques_cw`, `guies_dones_i_incidencia`, `medis_amb_perdues` | **Sin defaults** (D3): 0 `.get` con valor (eran 351); 16 selectores cerrados; ramas que fijaban un valor sustituidas por `MISSING_INPUT` | `tests/test_fisica_sin_defaults_ondas.py`: puerta AST, ablación (también de las claves de los sub-dicts), modos desconocidos, ramas sin dato y regresiones |
+| Resto de Física | 15 ficheros: ondas y óptica, termodinámica, sólido rígido, colisiones, gravitación, física moderna, errores | **Pendiente.** Quedan **463** `.get` con valor. El barrido de caídas encuentra **8** cadenas de selector que caen a un modo por defecto y **20** ramas `else` de selector por revisar (el barrido tiene falsos positivos) | — |
 
-Pendiente por fichero (`.get` con valor, conteo de D2): `ones_electromagnetiques_motor` 115, `ones_electromagnetiques_pulsades` 81, `vibracions_ones_optica` 70, `ones_electromagnetiques_cw` 62, `guies_dones_i_incidencia` 52, `solido_rigido` 48, `medis_amb_perdues` 41, `relativitat_nuclear_particules` 38, `transferencia_calor` 35, `termodinamica` 32, `optica_ondulatoria` 32, `estadistica_termica` 32, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `acustica_ones` 24, `optica_geometrica_abcd` 21, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
+Pendiente por fichero (`.get` con valor, conteo de D3): `vibracions_ones_optica` 70, `solido_rigido` 48, `relativitat_nuclear_particules` 38, `transferencia_calor` 35, `termodinamica` 32, `optica_ondulatoria` 32, `estadistica_termica` 32, `gravitacio_i_fluids` 28, `colisiones` 27, `sistema_particulas` 25, `acustica_ones` 24, `optica_geometrica_abcd` 21, `cuantica_estat_solid` 21, `camp_gravitatori` 21, `errores` 9.
+
+**Corrección del conteo de D2.** El 814 de D2 contaba también las llamadas anidadas, aunque el texto decía lo contrario. Con el mismo método, D2 dejó 814 y D3 deja 463 (814 − 351). Sin contar las anidadas serían 707 y 396. El 1339 de D1 se midió de otra forma que no se ha reconstruido, así que no se compara con estos.
 
 ## 3. Evidencia de D1 (local, 2026-11-18)
 
@@ -88,9 +91,51 @@ Pendiente por fichero (`.get` con valor, conteo de D2): `ones_electromagnetiques
 
 **Defecto hallado, sin corregir**: en `calculadora_electrostatica_continua_simetries` con simetría **plana**, el potencial y la energía se calculan con las fórmulas del cilindro (rama `else` común) y exigen `longitud_L_m`. Antes lo tapaba el default L = 1 m. No es un default; es física equivocada en esa rama, y queda para una tanda de corrección.
 
+## 3 ter. Tanda D3: ondas electromagnéticas (local, 2026-11-18)
+
+**Qué cambió en el motor**
+
+- 310 cadenas `.get(clave, valor)` (351 llamadas contando las anidadas) reescritas como `num`/`req`, incluidas los de los sub-dicts (`campo_E`, `campo_H`, `camp`, `posicio`, `superficie_flujo`, `detector_apertura`, componentes complejas `re`/`im`…). `c` (la velocidad de la luz, que antes era 3·10⁸ m/s «convenio docente» sin decirlo) es obligatoria donde se usa.
+- Ramas que fijaban un valor: dirección de propagación +z y campo nulo en la onda plana general; Ex = 1 en el análisis de polarización; energía de pulso de 1 mJ, área de 1 m² y FWHM de 1 ns en el motor de pulsos; K0 = 1 A/m en la lámina de corriente; desfase de 90° en un retardador sin datos; 1 W/m² incidente; 1 mW en la guía; `ne = (nf + max(ns, nc))/2` cuando la guía dieléctrica no tenía ningún modo guiado (ahora `PHYSICAL_LIMIT`); y en `ona_pulsada_parametres_i_fwhm`, sin ninguna energía todo salía 0 y verificado (ahora `MISSING_INPUT`).
+- Selectores cerrados (16): envolvente del pulso (cualquier texto era gaussiano), modos de sensores, de coordenadas curvilíneas (y el origen), `direccion_k`, `despejar_componente_E`, tipo de elemento óptico (antes se saltaba en silencio) y `retardo`, modo fasor/temporal, `direccion` de la onda 1D, `tipo_guia`, `polarizacion_modo`, `modo_operacion` (antes «TE» valía TE10 y TM10/TE00 se calculaban sin existir), `tipo_medio_2`, `modo` de la incidencia y `modo` de los medios con pérdidas.
+- Defectos corregidos al quitar los defaults:
+  - el pulso **rectangular** dado por `t0_s`/`z0_m` se calculaba con las fórmulas gaussianas;
+  - con `delta_T_K` y `volumen_m3` (inversión térmica), la fluencia y la potencia media salían de la energía por defecto (1 mJ), no de la invertida; ahora la inversión fija la energía, y dar además una fuente de energía es `BAD_INPUT`;
+  - `frecuencia_hz` se ignoraba en la onda plana general (se calculaba con 100 MHz);
+  - con `vector_polarizacion_P` y sin dirección, la onda se daba por **verificada** sin comprobar k·E = 0 (la dirección era la +z inventada). Ahora se comprueba siempre. Un test de examen (13-10-2020) daba P = [−2, 1, −3] sin dirección. El enunciado no la da en ese apartado, que solo pide E = P/(8ε0), así que se le pone una dirección transversal a P, con la nota en el propio test;
+  - resultados que no se pueden calcular ya no se devuelven como 0: la potencia media sin frecuencia de repetición (motor de pulsos y `ona_pulsada_parametres_i_fwhm`), y la fluencia y los campos sin área;
+  - `base_polarizacion.e1` paralelo a k, vectores nulos (k, normal, dirección de corriente, `dir_H`) y componentes complejas no reconocidas daban un vector por defecto o 0. Ahora dan `BAD_INPUT`.
+- Datos que se pedían y no se usaban, retirados: `T_fwhm_s` en la lámina de Hertz; `frecuencia` en la conversión fasor/temporal; frecuencia y λ en el análisis de polarización (solo se piden si un retardador da su longitud efectiva).
+- `ones_electromagnetiques_pulsades`: la variable local `num` (que habría tapado el ayudante) se llama ahora `numerador`.
+
+**Opcionales declarados** (`OPCIONALES` de `tests/test_fisica_sin_defaults_ondas.py`):
+
+- `frecuencia` de la onda plana general: sale de |k_vec|.
+- Solo añaden un resultado: `superficie_flujo` (el flujo), `f_rep_hz` (la potencia media), y `posiciones_sensores_z_m` / `sensors_pos` (los retardos de los sensores).
+- `elementos_opticos`: sin ellos no hay cascada.
+- `diametre_mm` de `ona_pulsada_parametres_i_fwhm`: sin área no se devuelven ni la fluencia ni los campos.
+
+La potencia incidente de los medios con pérdidas sale de E0 si no se da. En el radar de esos medios, la atenuación se puede dar directamente o calcular con `alpha_incluye_k0`, que ahora es obligatorio si falta la atenuación.
+
+**Herramienta de relleno.** Se amplió para los sub-dicts y para los defaults que dependían de la rama (por ejemplo `tan_delta`: 0,08 en el radar y 0 en el resto; o `E0_incidente_V_m`). Las 6 entradas que no se podían rellenar solas (sub-dicts ya presentes, entradas construidas en el test) se rellenaron a mano.
+
+| Comprobación | Resultado |
+|:---|:---|
+| Diferencial D3: literales de test (11 ficheros) | **103 comparados, 3 diferentes**, los 3 intencionados: la dirección transversal del test de P, y `potencia_media_W` que ya no sale como 0 en 2 tests de pulsos sin frecuencia de repetición (ninguno la comprueba) |
+| Muestras: motor anterior vs actual | **31/31 iguales** |
+| Batería física (70 ficheros de test, `test_fisica_sin_defaults_em.py` aparte) | antes de D3: 1920 pasan, 31 omitidos, 14 xfail; después: **1965 pasan** (+45 nuevos), 31 omitidos, 14 xfail; `test_fisica_sin_defaults.py` + `_em.py`: 59 pasan |
+| `tests/test_fisica_sin_defaults_ondas.py` | 45 tests; ablación de 188 supresiones (claves y sub-claves de las 31 muestras): 0 supervivientes fuera de los 7 declarados |
+| Mutaciones (reintroducir 14 defaults/caídas: dirección +z, 1 mJ, pulso rectangular como gaussiano, P verificada sin comprobar, desfase de 90°, caída de modo de sensores, `frecuencia_hz` ignorada, ceros sin energía, campos a 0 sin área, `c` por defecto, 1 W/m², `ne` inventado, «TE» = TE10, caída de modo de medios) | **13/14 detectadas**; la viva es equivalente (el `else 1` es inalcanzable porque la validación del formato va antes) |
+| Ruff en los ficheros tocados | 44 → 41 avisos, ninguno nuevo |
+
+**Defecto hallado, sin corregir**: el modo `triangulacio_multicami` de `calculadora_sensors_triangulacio_multicami` **devuelve como resultado la altura y la distancia del avión que recibe como datos** (`H_avion_estimada_m`, `L_avion_estimada_m`; antes, 252 m y 184,5 m por defecto, que son la solución de un examen), y su «verificación» compara la entrada con una fórmula aproximada. No es un default; es un cálculo que no se hace. La operación `triangulacio_radar_directe_i_reflexio_terra` sí resuelve el problema. Queda para una tanda de corrección.
+
+**Otra limitación vista**: `escalfament_termic_pols_electromagnetic` tiene fija en el código la densidad del agua (1000 kg/m³). No es un `.get`; la función está escrita para agua.
+
 ## 4. Lo que no está probado
 
 - **El resto de Física** (§2) sigue con valores por defecto.
+- **Regla 11 en D3**: igual que en D2, los valores rellenados en tests de exámenes EAFO/UPC (`test_physics_examenes_*_eafo.py`, `test_physics_incidencia_guies_examenes.py`, `test_physics_medis_amb_perdues_examenes.py`, `test_physics_polaritzacio_examenes_upc.py`…) son los que ponía el motor (por ejemplo `c` = 3·10⁸ m/s), no se han cotejado con cada enunciado.
 - **Regla 11 en D2**: los valores rellenados en tests de exámenes UPC y problemas (`test_physics_examens_upc_emg.py`, `test_physics_problemes_electromagnetisme_net.py`, `test_physics_bloques_bachillerato_pau.py`…) son los que ponía el motor; el diferencial prueba que el motor da lo mismo que antes, **no** que esos valores sean los del enunciado.
 - **La ablación** solo recorre las entradas del corpus. Una rama que ninguna entrada visita no está probada. La puerta estática (0 `.get` con valor) sí cubre todo el código de mecánica, pero no detecta otras formas de default: las ramas `else` y las caídas se buscaron con barridos AST que pueden no verlo todo.
 - **CI no se ha ejecutado**; todo lo anterior es local. Tampoco se ha verificado el `.exe` en Windows.

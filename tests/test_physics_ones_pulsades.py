@@ -112,6 +112,7 @@ def test_problema_1_1_1_lamina_corrent_hertz():
             "z_sensor2_m": 3.0,
             "z_sensor3_m": -1.8,
             "area_sensor_m2": 4e-6,
+            "T0_s": 1e-09,
         },
     })
     assert res.ok
@@ -144,6 +145,8 @@ def test_problema_1_1_2_radar_submari_atenuacio():
             "E_pk_V_m": 9500.0,
             "T_fwhm_s": 12e-9,
             "rho_target": 1.0,
+            "c_m_s": 300000000.0,
+            "fwhm_en_camp": True,
         },
     })
     assert res.ok
@@ -166,6 +169,7 @@ def test_problema_1_1_4_escalfament_cilindre_aigua():
             "delta_T_K": 1.0,
             "alpha_espacial_m1": 180.0,
             "fraccio_absorbida": 0.85,
+            "calor_especific_J_kg_K": 4184.0,
         },
     })
     assert res.ok
@@ -263,6 +267,7 @@ def test_problema_1_1_11_matriu_sensors_retards():
                 [0.0, 2.5, 0.0],
                 [2.5, 2.5, 0.0],
             ],
+            "n": 1.0,
         },
     })
     assert res_h.ok
@@ -305,5 +310,5 @@ def test_triangulacio_radar_respeta_los_angulos_de_entrada():
     with pytest.raises(ValidationError, match="theta2"):
         calcular({
             "operacion": "triangulacio_radar_directe_i_reflexio_terra",
-            "entrada": {"theta2_deg": 60.0},
+            "entrada": {"theta2_deg": 60.0, "H_torre_m": 67.5, "theta1_deg": 45.0, "delta_T_s": 3.6e-07},
         })

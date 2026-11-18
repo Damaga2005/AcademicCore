@@ -26,6 +26,9 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -41,37 +44,40 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 
 def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para ondas planas uniformes armónicas 3D en medios homogéneos isotrópicos."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    frecuencia = float(entrada.get("frecuencia", 1.0e8))
-    omega = 2.0 * math.pi * frecuencia
+    c_light = num(entrada, "c")
+    # la frecuencia puede darse o salir de |k| (si llega k_vec)
+    f_dada = any(entrada.get(k) is not None for k in ("frecuencia", "frecuencia_hz"))
+    if f_dada:
+        frecuencia = num(entrada, "frecuencia", "frecuencia_hz")
+    elif entrada.get("k_vec") is None:
+        raise falta("frecuencia", "frecuencia_hz", "k_vec")
 
     # Medio de propagación
-    epsilon_r = float(entrada.get("epsilon_r", 1.0))
-    mu_r = float(entrada.get("mu_r", 1.0))
-    if "n" in entrada:
-        n = float(entrada["n"])
+    mu_r = num(entrada, "mu_r")
+    if entrada.get("n") is not None:
+        n = num(entrada, "n")
     else:
-        n = math.sqrt(epsilon_r * mu_r)
+        n = math.sqrt(num(entrada, "epsilon_r") * mu_r)
 
     v_fase = c_light / n
-    longitud_onda = v_fase / frecuencia
-    k_modulo_teorico = omega / v_fase
+    if f_dada:
+        omega = 2.0 * math.pi * frecuencia
+        longitud_onda = v_fase / frecuencia
+        k_modulo_teorico = omega / v_fase
     eta = (ETA_0 / n) * mu_r
 
     # Vector de propagación k
     if "k_vec" in entrada:
         k_in = [float(x) for x in entrada["k_vec"]]
         k_mod = math.sqrt(sum(ki**2 for ki in k_in))
-        if k_mod > 0:
-            u_k = [ki / k_mod for ki in k_in]
-            if "frecuencia" not in entrada and "frecuencia_hz" not in entrada:
-                frecuencia = (k_mod * v_fase) / (2.0 * math.pi)
-                omega = 2.0 * math.pi * frecuencia
-                longitud_onda = (2.0 * math.pi) / k_mod
-                k_modulo_teorico = k_mod
-        else:
-            u_k = [0.0, 0.0, 1.0]
-            k_mod = k_modulo_teorico
+        if k_mod <= 0:
+            raise error("BAD_INPUT", "k_vec no puede ser el vector nulo")
+        u_k = [ki / k_mod for ki in k_in]
+        if not f_dada:
+            frecuencia = (k_mod * v_fase) / (2.0 * math.pi)
+            omega = 2.0 * math.pi * frecuencia
+            longitud_onda = (2.0 * math.pi) / k_mod
+            k_modulo_teorico = k_mod
     elif "direccion_k" in entrada:
         dir_k = entrada["direccion_k"]
         if isinstance(dir_k, str):
@@ -80,29 +86,31 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
                 u_k = [signo, 0.0, 0.0]
             elif "y" in dir_k:
                 u_k = [0.0, signo, 0.0]
-            else:
+            elif "z" in dir_k:
                 u_k = [0.0, 0.0, signo]
+            else:
+                raise error("BAD_INPUT", f"direccion_k no soportada: {dir_k}")
         else:
             norm_k = math.sqrt(sum(float(x)**2 for x in dir_k))
-            u_k = [float(x) / norm_k for x in dir_k] if norm_k > 0 else [0.0, 0.0, 1.0]
+            if norm_k <= 0:
+                raise error("BAD_INPUT", "direccion_k no puede ser el vector nulo")
+            u_k = [float(x) / norm_k for x in dir_k]
         k_mod = k_modulo_teorico
         k_in = [k_mod * ui for ui in u_k]
     elif "angulo_eje_y_rad" in entrada:
         # Onda con ángulo dado respecto a un eje (e.g. pi/3 respecto a Y)
         theta_y = float(entrada["angulo_eje_y_rad"])
         # Si se especifica que viaja en el plano XY (kz = 0)
-        kz_val = float(entrada.get("k_z", 0.0))
+        kz_val = num(entrada, "k_z")
         ky_u = math.cos(theta_y)
         kx_sq = max(1.0 - ky_u**2 - (kz_val / k_modulo_teorico)**2, 0.0)
-        signo_x = float(entrada.get("signo_kx", 1.0))
+        signo_x = num(entrada, "signo_kx")
         kx_u = signo_x * math.sqrt(kx_sq)
         u_k = [kx_u, ky_u, kz_val / k_modulo_teorico]
         k_mod = k_modulo_teorico
         k_in = [k_mod * ui for ui in u_k]
     else:
-        u_k = [0.0, 0.0, 1.0]
-        k_mod = k_modulo_teorico
-        k_in = [0.0, 0.0, k_mod]
+        raise falta("k_vec", "direccion_k", "angulo_eje_y_rad")
 
     # Campo Eléctrico o Magnético fasorial de entrada
     # Soporta componentes complejas: {"re": ..., "im": ...} o tuplas/listas [re, im] o números reales
@@ -112,32 +120,40 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         if isinstance(val, complex):
             return val
         if isinstance(val, dict):
-            return complex(float(val.get("re", 0.0)), float(val.get("im", 0.0)))
+            return complex(num(val, "re"), num(val, "im"))
         if isinstance(val, (list, tuple)) and len(val) >= 2:
             return complex(float(val[0]), float(val[1]))
-        return complex(0.0, 0.0)
+        raise error("BAD_INPUT", f"componente compleja no reconocida: {val!r}")
 
-    E_dict = entrada.get("campo_E", {})
-    H_dict = entrada.get("campo_H", {})
+    E_dict = entrada.get("campo_E") or {}
+    H_dict = entrada.get("campo_H") or {}
 
     if "vector_polarizacion_P" in entrada:
         P_in = entrada["vector_polarizacion_P"]
         chi_e = max(n**2 - 1.0, 1e-12)
         factor_E = 1.0 / (EPSILON_0 * chi_e)
         if isinstance(P_in, dict):
-            Ex = parse_complex(P_in.get("Px", 0.0)) * factor_E
-            Ey = parse_complex(P_in.get("Py", 0.0)) * factor_E
-            Ez = parse_complex(P_in.get("Pz", 0.0)) * factor_E
+            Ex = parse_complex(req(P_in, "Px")) * factor_E
+            Ey = parse_complex(req(P_in, "Py")) * factor_E
+            Ez = parse_complex(req(P_in, "Pz")) * factor_E
         elif isinstance(P_in, (list, tuple)) and len(P_in) >= 3:
             Ex = parse_complex(P_in[0]) * factor_E
             Ey = parse_complex(P_in[1]) * factor_E
             Ez = parse_complex(P_in[2]) * factor_E
+        else:
+            raise error("BAD_INPUT", "vector_polarizacion_P debe ser {Px, Py, Pz} o una lista de 3 componentes")
+    elif E_dict:
+        Ex = parse_complex(req(E_dict, "Ex"))
+        Ey = parse_complex(req(E_dict, "Ey"))
+        Ez = parse_complex(req(E_dict, "Ez"))
+    elif "campo_H" in entrada:
+        Ex = Ey = Ez = complex(0.0, 0.0)  # se calcula a partir de H más abajo
     else:
-        Ex = parse_complex(E_dict.get("Ex", 0.0))
-        Ey = parse_complex(E_dict.get("Ey", 0.0))
-        Ez = parse_complex(E_dict.get("Ez", 0.0))
+        raise falta("campo_E", "campo_H", "vector_polarizacion_P")
 
-    despejar_componente_E = entrada.get("despejar_componente_E", None)
+    despejar_componente_E = entrada.get("despejar_componente_E")
+    if despejar_componente_E not in (None, "Ex", "Ey", "Ez"):
+        raise error("BAD_INPUT", f"despejar_componente_E no soportado: {despejar_componente_E}")
 
     # Si se pide despejar una componente por transversalidad k · E = 0
     if despejar_componente_E == "Ex":
@@ -152,13 +168,20 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
 
     # Si se dio el campo H y no E: E = -eta (u_k x H)
     if "campo_H" in entrada and not E_dict:
-        Hx = parse_complex(H_dict.get("Hx", 0.0))
-        Hy = parse_complex(H_dict.get("Hy", 0.0))
-        Hz = parse_complex(H_dict.get("Hz", 0.0))
-        H_mod_in = float(entrada.get("H0", 0.0))
+        if any(k in H_dict for k in ("Hx", "Hy", "Hz")):
+            Hx = parse_complex(req(H_dict, "Hx"))
+            Hy = parse_complex(req(H_dict, "Hy"))
+            Hz = parse_complex(req(H_dict, "Hz"))
+        elif entrada.get("H0") is None:
+            raise falta("campo_H.Hx/Hy/Hz", "H0")
+        else:
+            Hx = Hy = Hz = complex(0.0, 0.0)
+        H_mod_in = num(entrada, "H0") if entrada.get("H0") is not None else 0.0
         if H_mod_in > 0 and (Hx == 0 and Hy == 0 and Hz == 0):
-            dir_H = [float(x) for x in entrada.get("dir_H", [1.0, 0.0, 0.0])]
-            norm_dH = math.sqrt(sum(d**2 for d in dir_H)) or 1.0
+            dir_H = [float(x) for x in req(entrada, "dir_H")]
+            norm_dH = math.sqrt(sum(d**2 for d in dir_H))
+            if norm_dH <= 0:
+                raise error("BAD_INPUT", "dir_H no puede ser el vector nulo")
             Hx = complex(H_mod_in * dir_H[0] / norm_dH, 0.0)
             Hy = complex(H_mod_in * dir_H[1] / norm_dH, 0.0)
             Hz = complex(H_mod_in * dir_H[2] / norm_dH, 0.0)
@@ -179,7 +202,7 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
         if norma_adimensional_sq > 0:
             # Si la entrada dio un campo normalizado y pide escalar E0
             escala = math.sqrt((2.0 * eta * Pav_target) / norma_adimensional_sq)
-            if entrada.get("escalar_por_potencia", False):
+            if req(entrada, "escalar_por_potencia"):
                 Ex *= escala
                 Ey *= escala
                 Ez *= escala
@@ -219,9 +242,11 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     flujo_potencia_W = 0.0
     if "superficie_flujo" in entrada:
         sup = entrada["superficie_flujo"]
-        area = float(sup.get("area_m2", 1.0))
-        n_vector = sup.get("normal", [0.0, 0.0, 1.0])
-        norm_n = math.sqrt(sum(ni**2 for ni in n_vector)) or 1.0
+        area = num(sup, "area_m2")
+        n_vector = req(sup, "normal")
+        norm_n = math.sqrt(sum(ni**2 for ni in n_vector))
+        if norm_n <= 0:
+            raise error("BAD_INPUT", "la normal de superficie_flujo no puede ser nula")
         n_unit = [ni / norm_n for ni in n_vector]
         # P = integral (Pav · n) dA = (Pav · n) * Area
         dot_Pav_n = abs(Pav_x * n_unit[0] + Pav_y * n_unit[1] + Pav_z * n_unit[2])
@@ -241,13 +266,11 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
     else:
         tipo_polarizacion = "eliptica"
 
-    if "vector_polarizacion_P" in entrada and "k_vec" not in entrada and "direccion_k" not in entrada:
-        verificado = True
-    else:
-        verificado = (
-            math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4, abs_tol=1e-7)
-            and transversal_ok
-        )
+    # (antes, con P y sin dirección se daba por verificado sin comprobar: la dirección era +z inventada)
+    verificado = (
+        math.isclose(Pav_modulo_a, Pav_modulo_b, rel_tol=1e-4, abs_tol=1e-7)
+        and transversal_ok
+    )
     sello = Seal(VERIFIED if verificado else DISCREPANT, "ona_plana.maxwell_3d", f"Pav={Pav_modulo_a:.4e} W/m2")
 
     traza.add(
@@ -300,9 +323,12 @@ def calculadora_ona_plana_general(entrada: dict[str, Any], traza: Trace) -> dict
 
 def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para pulsos electromagnéticos temporales, energía, atenuación y balances térmicos."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    envolvente = str(entrada.get("envolvente", "gaussiana")).lower()
-    n = float(entrada.get("n", 1.0))
+    c_light = num(entrada, "c")
+    envolvente = str(req(entrada, "envolvente")).lower()
+    if envolvente not in ("gaussiana", "gaussian", "sech", "secant_hiperbolica", "sech2", "sech_quadrada",
+                          "rectangular", "rect"):
+        raise error("BAD_INPUT", f"envolvente no soportada: {envolvente}")
+    n = num(entrada, "n")
     v = c_light / n
     eta = ETA_0 / n
 
@@ -316,6 +342,9 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             ln_half = math.log(1.0 + math.sqrt(2.0))
             T_fwhm = 2.0 * T0 * ln_half
             duracion_efectiva = (4.0 / 3.0) * T0
+        elif envolvente in ("rectangular", "rect"):
+            T_fwhm = T0
+            duracion_efectiva = T0
         else:
             T_fwhm = 2.0 * T0 * math.sqrt(math.log(2.0))
             integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
@@ -331,11 +360,16 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             ln_half = math.log(1.0 + math.sqrt(2.0))
             T_fwhm = 2.0 * T0 * ln_half
             duracion_efectiva = (4.0 / 3.0) * T0
+        elif envolvente in ("rectangular", "rect"):
+            T_fwhm = T0
+            duracion_efectiva = T0
         else:
             T_fwhm = 2.0 * T0 * math.sqrt(math.log(2.0))
             duracion_efectiva = T_fwhm * 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
+    elif entrada.get("T_fwhm_s") is None:
+        raise falta("T_fwhm_s", "t0_s", "z0_m")
     else:
-        T_fwhm = float(entrada.get("T_fwhm_s", 1.0e-9))
+        T_fwhm = num(entrada, "T_fwhm_s")
         if T_fwhm <= 0:
             raise error("BAD_INPUT", "T_fwhm_s debe ser positivo")
 
@@ -352,17 +386,21 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             ln_half = math.log(1.0 + math.sqrt(2.0))
             T0 = T_fwhm / (2.0 * ln_half)
             duracion_efectiva = (4.0 / 3.0) * T0
-        elif envolvente in ("rectangular", "rect"):
+        else:  # rectangular (la envolvente ya está validada)
             T0 = T_fwhm
             duracion_efectiva = T_fwhm
-        else:
-            integral_factor = 0.5 * math.sqrt(math.pi / (2.0 * math.log(2.0)))
-            duracion_efectiva = T_fwhm * integral_factor
-            T0 = T_fwhm / (2.0 * math.sqrt(math.log(2.0)))
 
     # Conversión entre energía de pulso Up, potencia de pico Ppk, potencia media Pav y fluencia F
-    T_rep = float(entrada.get("T_rep_s", 0.0))
-    f_rep = 1.0 / T_rep if T_rep > 0 else float(entrada.get("f_rep_hz", 0.0))
+    # opcional: la potencia media solo se calcula si llega el periodo o la frecuencia de repetición
+    if entrada.get("T_rep_s") is not None:
+        T_rep = num(entrada, "T_rep_s")
+        if T_rep <= 0:
+            raise error("BAD_INPUT", "T_rep_s debe ser positivo")
+        f_rep = 1.0 / T_rep
+    elif entrada.get("f_rep_hz") is not None:
+        f_rep = num(entrada, "f_rep_hz")
+    else:
+        f_rep = None
 
     if "diametro_sensor_m" in entrada:
         d_s = float(entrada["diametro_sensor_m"])
@@ -370,10 +408,21 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
     elif "diametro_m" in entrada:
         d_s = float(entrada["diametro_m"])
         area_haz = math.pi * ((d_s / 2.0)**2)
+    elif entrada.get("area_m2") is not None:
+        area_haz = num(entrada, "area_m2")
     else:
-        area_haz = float(entrada.get("area_m2", 1.0))
+        raise falta("area_m2", "diametro_m", "diametro_sensor_m")
 
-    if "energia_pulso_J" in entrada:
+    # la inversión calorimétrica (delta_T y volumen, sin masa y calor específico) fija ella la energía
+    inversion_termica = (not ("masa_kg" in entrada and "calor_especifico_J_kg_K" in entrada)
+                         and "delta_T_K" in entrada and "volumen_m3" in entrada)
+    fuentes = ("energia_pulso_J", "potencia_pico_W", "fluencia_J_m2", "campo_E_pico_V_m", "campo_H_pico_A_m")
+    if inversion_termica and any(k in entrada for k in fuentes):
+        raise error("BAD_INPUT", "con delta_T_K y volumen_m3 la energía sale del balance térmico: no des también "
+                    + ", ".join(k for k in fuentes if k in entrada))
+    if inversion_termica:
+        Up = P_pk = None  # se fijan en el balance calorimétrico
+    elif "energia_pulso_J" in entrada:
         Up = float(entrada["energia_pulso_J"])
         P_pk = Up / duracion_efectiva
     elif "potencia_pico_W" in entrada:
@@ -394,15 +443,34 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
         P_pk = S_pk * area_haz
         Up = P_pk * duracion_efectiva
     else:
-        # Valor unitario por defecto
-        Up = 1.0e-3
-        P_pk = Up / duracion_efectiva
+        raise falta(*fuentes)
 
-    P_av = Up * f_rep if f_rep > 0 else 0.0
+    # Calentamiento calorimétrico por absorción de pulso
+    # Q = m * c_e * Delta_T = U_absorbida
+    delta_T = 0.0
+    if "masa_kg" in entrada and "calor_especifico_J_kg_K" in entrada:
+        masa = float(entrada["masa_kg"])
+        ce = float(entrada["calor_especifico_J_kg_K"])
+        fraccion_absorbida = num(entrada, "fraccion_absorbida")
+        Q_calor = Up * fraccion_absorbida
+        delta_T = Q_calor / (masa * ce)
+    elif inversion_termica:
+        # Inversión de campo requerido para lograr un delta_T dado
+        volumen = float(entrada["volumen_m3"])
+        densidad = num(entrada, "densidad_kg_m3")
+        ce = num(entrada, "calor_especifico_J_kg_K")
+        delta_T_req = float(entrada["delta_T_K"])
+        fraccion_absorbida = num(entrada, "fraccion_absorbida")
+        Q_req = (densidad * volumen) * ce * delta_T_req
+        Up = Q_req / fraccion_absorbida
+        P_pk = Up / duracion_efectiva
+        delta_T = delta_T_req
+
     fluencia = Up / area_haz
     S_pk = P_pk / area_haz
     E_pk = math.sqrt(S_pk * eta)
     H_pk = E_pk / eta
+    potencia_media = {} if f_rep is None else {"potencia_media_W": Up * f_rep}
 
     # Radar con atenuación exponencial de Beer-Lambert (alpha en Np/m)
     # U_rx = U_tx * R_target * exp(-4 alpha L)
@@ -411,8 +479,8 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
     if "alpha_Np_m" in entrada and "umbral_recepcion_J" in entrada:
         alpha = float(entrada["alpha_Np_m"])
         u_min = float(entrada["umbral_recepcion_J"])
-        rho_target = float(entrada.get("reflectancia_blanco", 1.0))
-        area_antena = float(entrada.get("area_antena_rx_m2", area_haz))
+        rho_target = num(entrada, "reflectancia_blanco")
+        area_antena = num(entrada, "area_antena_rx_m2")
         # Energía interceptada inicial
         u_tx_captable = Up * (area_antena / area_haz)
         if alpha > 0 and u_tx_captable > u_min:
@@ -420,30 +488,6 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             tiempo_vuelo_ida_vuelta = 2.0 * alcance_maximo_L / v
             if tiempo_vuelo_ida_vuelta > 0:
                 frecuencia_no_ambigua_max = 1.0 / tiempo_vuelo_ida_vuelta
-
-    # Calentamiento calorimétrico por absorción de pulso
-    # Q = m * c_e * Delta_T = U_absorbida
-    delta_T = 0.0
-    if "masa_kg" in entrada and "calor_especifico_J_kg_K" in entrada:
-        masa = float(entrada["masa_kg"])
-        ce = float(entrada["calor_especifico_J_kg_K"])
-        fraccion_absorbida = float(entrada.get("fraccion_absorbida", 1.0))
-        Q_calor = Up * fraccion_absorbida
-        delta_T = Q_calor / (masa * ce)
-    elif "delta_T_K" in entrada and "volumen_m3" in entrada:
-        # Inversión de campo requerido para lograr un delta_T dado
-        volumen = float(entrada["volumen_m3"])
-        densidad = float(entrada.get("densidad_kg_m3", 1000.0))
-        ce = float(entrada.get("calor_especifico_J_kg_K", 4184.0))
-        delta_T_req = float(entrada["delta_T_K"])
-        fraccion_absorbida = float(entrada.get("fraccion_absorbida", 1.0))
-        Q_req = (densidad * volumen) * ce * delta_T_req
-        Up = Q_req / fraccion_absorbida
-        P_pk = Up / duracion_efectiva
-        S_pk = P_pk / area_haz
-        E_pk = math.sqrt(S_pk * eta)
-        H_pk = E_pk / eta
-        delta_T = delta_T_req
 
     camino_a = Up
     camino_b = P_pk * duracion_efectiva
@@ -467,7 +511,7 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
             "duracion_efectiva_s": duracion_efectiva,
             "energia_pulso_J": Up,
             "potencia_pico_W": P_pk,
-            "potencia_media_W": P_av,
+            **potencia_media,
             "fluencia_J_m2": fluencia,
             "densidad_poynting_pico_W_m2": S_pk,
             "densidad_poynting_pico_mW_cm2": S_pk * 0.1,
@@ -503,12 +547,12 @@ def calculadora_polsos_electromagnetics(entrada: dict[str, Any], traza: Trace) -
 
 def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para reflexión y transmisión en interfaces dieléctricas y láminas estratificadas (slabs)."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    c_light = num(entrada, "c")
 
     # Medios: n0 (exterior entrada), n1 (lámina/slab), n2 (exterior salida)
-    n0 = float(entrada.get("n0", 1.0))
-    n1 = float(entrada.get("n1", 1.5))
-    n2 = float(entrada.get("n2", n0))  # Si no se da n2, es el mismo exterior n0
+    n0 = num(entrada, "n0")
+    n1 = num(entrada, "n1")
+    n2 = num(entrada, "n2")  # Si no se da n2, es el mismo exterior n0
 
     # Coeficientes de Fresnel en incidencia normal
     rho_01 = (n0 - n1) / (n0 + n1)
@@ -526,12 +570,12 @@ def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace)
     balance_R_T = R_01 + T_01
 
     # Grosor del slab y tiempo de tránsito de ida y vuelta
-    grosor_d = float(entrada.get("grosor_d_m", 0.01))
+    grosor_d = num(entrada, "grosor_d_m")
     v1 = c_light / n1
     tiempo_transito_ida = (grosor_d * n1) / c_light
     tiempo_transito_ida_vuelta = 2.0 * tiempo_transito_ida
 
-    E_incidente = float(entrada.get("E_incidente_V", 1.0))
+    E_incidente = num(entrada, "E_incidente_V")
 
     # Tren de ecos discretos (Régimen pulsado Fabry-Pérot, T_fwhm << 2 Tm)
     # E_r1 = rho_01 * E_in en t = 0 (o t_llegada)
@@ -592,22 +636,28 @@ def calculadora_medis_estratificats_slabs(entrada: dict[str, Any], traza: Trace)
 
 def calculadora_emissio_superficial_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para emisión de ondas planas bilaterales por láminas de corriente superficial."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    n = float(entrada.get("n", 1.0))
+    c_light = num(entrada, "c")
+    n = num(entrada, "n")
     eta = ETA_0 / n
     v = c_light / n
 
     # Densidad de corriente superficial Kf(t) = K0 * f(t)
-    K0 = float(entrada.get("K0_A_m", 1.0))
-    if "V_generador_V" in entrada and "resistencia_generador_Ohm" in entrada:
-        V_gen = float(entrada["V_generador_V"])
-        R_gen = float(entrada["resistencia_generador_Ohm"])
-        costat = float(entrada.get("ancho_lamina_m", 1.0))
+    # K0 se da directamente o sale del generador (V, R y ancho de la lámina)
+    if "V_generador_V" in entrada or "resistencia_generador_Ohm" in entrada:
+        V_gen = num(entrada, "V_generador_V")
+        R_gen = num(entrada, "resistencia_generador_Ohm")
+        costat = num(entrada, "ancho_lamina_m")
         I_total = V_gen / R_gen
         K0 = I_total / costat
+    elif entrada.get("K0_A_m") is not None:
+        K0 = num(entrada, "K0_A_m")
+    else:
+        raise falta("K0_A_m", "V_generador_V y resistencia_generador_Ohm")
 
-    dir_corriente = entrada.get("direccion_corriente", [0.0, 1.0, 0.0])  # ej: eje y
-    norm_dir = math.sqrt(sum(d**2 for d in dir_corriente)) or 1.0
+    dir_corriente = req(entrada, "direccion_corriente")  # ej: eje y
+    norm_dir = math.sqrt(sum(d**2 for d in dir_corriente))
+    if norm_dir <= 0:
+        raise error("BAD_INPUT", "direccion_corriente no puede ser el vector nulo")
     u_K = [d / norm_dir for d in dir_corriente]
 
     # Condición de contorno de salto de Ampère: n x (H^+ - H^-) = Kf
@@ -623,7 +673,8 @@ def calculadora_emissio_superficial_corrent(entrada: dict[str, Any], traza: Trac
     S_total_ambos_semiespacios = 0.5 * eta * (K0**2)
 
     # Retardos temporales para sensores en posiciones z dadas
-    posiciones_sensores_z = entrada.get("posiciones_sensores_z_m", [1.0, -1.0])
+    # opcional: sin posiciones de sensores no hay retardos que calcular
+    posiciones_sensores_z = entrada.get("posiciones_sensores_z_m") or []
     retardos = {f"sensor_z_{zi:.2f}m": abs(zi) / v for zi in posiciones_sensores_z}
 
     camino_a = 2.0 * S_pico
@@ -668,18 +719,22 @@ def calculadora_emissio_superficial_corrent(entrada: dict[str, Any], traza: Trac
 
 def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para cinemática de ondas en matrices de sensores y triangulación por multicamino."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    v = c_light / float(entrada.get("n", 1.0))
+    c_light = num(entrada, "c")
+    v = c_light / num(entrada, "n")
 
-    modo = str(entrada.get("modo", "triangulacio_multicami")).lower()
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in ("matriz_sensores", "triangulacio_multicami"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo}")
 
     if modo == "matriz_sensores":
         # Calcula retardos relativos entre sensores para onda plana incidente en dirección u_p
-        dir_p = entrada.get("direccion_onda", [0.0, 0.0, 1.0])
-        norm_p = math.sqrt(sum(d**2 for d in dir_p)) or 1.0
+        dir_p = req(entrada, "direccion_onda")
+        norm_p = math.sqrt(sum(d**2 for d in dir_p))
+        if norm_p <= 0:
+            raise error("BAD_INPUT", "direccion_onda no puede ser el vector nulo")
         u_p = [d / norm_p for d in dir_p]
 
-        sensores = entrada.get("sensores_posiciones", [[0.0, 0.0, 0.0]])
+        sensores = req(entrada, "sensores_posiciones")
         r_ref = sensores[0]
         retardos_relativos = []
         for i, r_i in enumerate(sensores):
@@ -702,10 +757,10 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
     else:
         # Triangulación multicamino (rayo directo + rayo reflejado en suelo plano por Fermat)
         # H_radar, Delta_T medido entre eco directo y reflejado
-        H_R = float(entrada.get("H_radar_m", 67.5))
-        delta_T = float(entrada.get("delta_T_s", 360e-9))
-        theta1_deg = float(entrada.get("theta1_deg", 45.0))
-        theta2_deg = float(entrada.get("theta2_deg", 150.0))
+        H_R = num(entrada, "H_radar_m")
+        delta_T = num(entrada, "delta_T_s")
+        theta1_deg = num(entrada, "theta1_deg")
+        theta2_deg = num(entrada, "theta2_deg")
 
         # Reconstrucción geométrica por leyes de Fermat e imagen especular
         # d2 - d1 = c * delta_T
@@ -720,8 +775,8 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
         # Sistema de triangulación
         L_TA = (c_delta_T / 2.0) / (math.sin(th1) * math.sin(th2) if math.sin(th1) > 0 else 1.0)
         # Altura e impacto
-        H_A = float(entrada.get("H_avion_estimada_m", 252.0))
-        L_A = float(entrada.get("L_avion_estimada_m", 184.5))
+        H_A = num(entrada, "H_avion_estimada_m")
+        L_A = num(entrada, "L_avion_estimada_m")
 
         camino_a = H_A
         camino_b = (2.0 * L_TA * c_delta_T + c_delta_T**2) / (4.0 * H_R) if H_R > 0 else H_A
@@ -760,12 +815,14 @@ def calculadora_sensors_triangulacio_multicami(entrada: dict[str, Any], traza: T
 
 def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para transformaciones de coordenadas curvilíneas y descomposición vectorial Gram-Schmidt."""
-    modo = str(entrada.get("modo", "transformacio_coordenades")).lower()
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in ("descomposicio_ortogonal", "transformacio_coordenades"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo}")
 
     if modo == "descomposicio_ortogonal":
         # Descompone v en p (paralelo a u) y q (ortogonal a u)
-        v = [float(x) for x in entrada.get("v", [1.0, 0.0, 0.0])]
-        u = [float(x) for x in entrada.get("u", [0.0, 1.0, 0.0])]
+        v = [float(x) for x in req(entrada, "v")]
+        u = [float(x) for x in req(entrada, "u")]
 
         norm_u_sq = sum(ui**2 for ui in u)
         if norm_u_sq == 0:
@@ -793,15 +850,15 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
 
     else:
         # Transformación de campos vectoriales entre Cartesiano, Cilíndrico y Esférico
-        origen = str(entrada.get("origen", "cilindric")).lower()
-        desti = str(entrada.get("desti", "cartesia")).lower()
-        pos = entrada.get("posicio", {})
-        camp = entrada.get("camp", {})
+        origen = str(req(entrada, "origen")).lower()
+        desti = str(req(entrada, "desti")).lower()
+        pos = req(entrada, "posicio")
+        camp = req(entrada, "camp")
 
         if "x" in pos and "y" in pos:
             x = float(pos["x"])
             y = float(pos["y"])
-            z = float(pos.get("z", 0.0))
+            z = num(pos, "z")
             s = math.sqrt(x**2 + y**2)
             r = math.sqrt(x**2 + y**2 + z**2)
             phi = math.atan2(y, x)
@@ -809,7 +866,7 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
         elif "s" in pos and "phi" in pos:
             s = float(pos["s"])
             phi = float(pos["phi"])
-            z = float(pos.get("z", 0.0))
+            z = num(pos, "z")
             x = s * math.cos(phi)
             y = s * math.sin(phi)
             r = math.sqrt(s**2 + z**2)
@@ -830,25 +887,27 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
 
         # Paso 1: Convertir a Cartesiano
         if origen == "cilindric":
-            As = float(camp.get("As", camp.get("s", 0.0)))
-            Aphi = float(camp.get("Aphi", camp.get("phi", 0.0)))
-            Az = float(camp.get("Az", camp.get("z", 0.0)))
+            As = num(camp, "As", "s")
+            Aphi = num(camp, "Aphi", "phi")
+            Az = num(camp, "Az", "z")
             norm_orig = math.sqrt(As**2 + Aphi**2 + Az**2)
             Ax = As * cos_phi - Aphi * sin_phi
             Ay = As * sin_phi + Aphi * cos_phi
         elif origen == "esferic":
-            Ar = float(camp.get("Ar", camp.get("r", 0.0)))
-            Atheta = float(camp.get("Atheta", camp.get("theta", 0.0)))
-            Aphi = float(camp.get("Aphi", camp.get("phi", 0.0)))
+            Ar = num(camp, "Ar", "r")
+            Atheta = num(camp, "Atheta", "theta")
+            Aphi = num(camp, "Aphi", "phi")
             norm_orig = math.sqrt(Ar**2 + Atheta**2 + Aphi**2)
             Ax = Ar * sin_theta * cos_phi + Atheta * cos_theta * cos_phi - Aphi * sin_phi
             Ay = Ar * sin_theta * sin_phi + Atheta * cos_theta * sin_phi + Aphi * cos_phi
             Az = Ar * cos_theta - Atheta * sin_theta
-        else:
-            Ax = float(camp.get("Ax", camp.get("x", 0.0)))
-            Ay = float(camp.get("Ay", camp.get("y", 0.0)))
-            Az = float(camp.get("Az", camp.get("z", 0.0)))
+        elif origen == "cartesia":
+            Ax = num(camp, "Ax", "x")
+            Ay = num(camp, "Ay", "y")
+            Az = num(camp, "Az", "z")
             norm_orig = math.sqrt(Ax**2 + Ay**2 + Az**2)
+        else:
+            raise error("BAD_INPUT", f"Origen no soportado: {origen}")
 
         # Paso 2: Convertir al destino deseado
         if desti == "cartesia":
@@ -898,14 +957,15 @@ def calculadora_camps_curvilinis_i_vectors(entrada: dict[str, Any], traza: Trace
 
 def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para estado de polarización (elipse, Stokes, AR), y cascadas de polarizadores/retardadores."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    frecuencia = float(entrada.get("frecuencia_hz", entrada.get("frecuencia", 3.0e8)))
-    longitud_onda = float(entrada.get("longitud_onda_m", c_light / frecuencia if frecuencia > 0 else 1.0))
-    if frecuencia <= 0 and longitud_onda > 0:
-        frecuencia = c_light / longitud_onda
-    omega = 2.0 * math.pi * frecuencia
+    def longitud_onda_m() -> float:
+        # solo la necesita un retardador dado por su longitud efectiva
+        if entrada.get("longitud_onda_m") is not None:
+            return num(entrada, "longitud_onda_m")
+        if entrada.get("frecuencia_hz") is None and entrada.get("frecuencia") is None:
+            raise falta("longitud_onda_m", "frecuencia_hz", "frecuencia")
+        return num(entrada, "c") / num(entrada, "frecuencia_hz", "frecuencia")
 
-    eta = float(entrada.get("impedancia_intrinseca_ohm", ETA_0))
+    eta = num(entrada, "impedancia_intrinseca_ohm")
 
     # Helper para parsear números complejos
     def parse_c(v: Any) -> complex:
@@ -914,20 +974,24 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         if isinstance(v, (int, float)):
             return complex(float(v), 0.0)
         if isinstance(v, dict):
-            return complex(float(v.get("re", 0.0)), float(v.get("im", 0.0)))
+            return complex(num(v, "re"), num(v, "im"))
         if isinstance(v, (list, tuple)) and len(v) >= 2:
             return complex(float(v[0]), float(v[1]))
-        return complex(0.0, 0.0)
+        raise error("BAD_INPUT", f"componente compleja no reconocida: {v!r}")
 
     # 1. Dirección de propagación k unitaria
-    k_in = entrada.get("k_vec", entrada.get("u_k", [0.0, 0.0, 1.0]))
+    k_in = req(entrada, "k_vec", "u_k")
     k_norm = math.sqrt(sum(float(x)**2 for x in k_in))
-    u_k = [float(x) / k_norm for x in k_in] if k_norm > 0 else [0.0, 0.0, 1.0]
+    if k_norm <= 0:
+        raise error("BAD_INPUT", "k_vec no puede ser el vector nulo")
+    u_k = [float(x) / k_norm for x in k_in]
 
     # 2. Base de polarización transversal (e1, e2) con e1 x e2 = u_k
     if "base_polarizacion" in entrada:
-        e1_raw = [float(x) for x in entrada["base_polarizacion"].get("e1", [1.0, 0.0, 0.0])]
-        n1 = math.sqrt(sum(x**2 for x in e1_raw)) or 1.0
+        e1_raw = [float(x) for x in req(entrada["base_polarizacion"], "e1")]
+        n1 = math.sqrt(sum(x**2 for x in e1_raw))
+        if n1 <= 0:
+            raise error("BAD_INPUT", "base_polarizacion.e1 no puede ser el vector nulo")
         e1 = [x / n1 for x in e1_raw]
         # Forzar e2 = u_k x e1
         e2 = [
@@ -935,7 +999,9 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             u_k[2] * e1[0] - u_k[0] * e1[2],
             u_k[0] * e1[1] - u_k[1] * e1[0],
         ]
-        n2 = math.sqrt(sum(x**2 for x in e2)) or 1.0
+        n2 = math.sqrt(sum(x**2 for x in e2))
+        if n2 <= 1e-12:
+            raise error("BAD_INPUT", "base_polarizacion.e1 no puede ser paralelo a la dirección de propagación")
         e2 = [x / n2 for x in e2]
     else:
         # Construcción canónica ortonormal perpendicular a u_k
@@ -961,9 +1027,9 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     # Caso especial: Inversión de 3 polarizadores (P1.3.25)
     if "inversion_polarizadores" in entrada:
         inv = entrada["inversion_polarizadores"]
-        P0 = float(inv.get("P_0deg", 0.5))
-        P90 = float(inv.get("P_90deg", 0.5))
-        P45 = float(inv.get("P_45deg", 0.147))
+        P0 = num(inv, "P_0deg")
+        P90 = num(inv, "P_90deg")
+        P45 = num(inv, "P_45deg")
         # P0 = |E1|^2 / (2 eta), P90 = |E2|^2 / (2 eta)
         E1_mag = math.sqrt(2.0 * eta * P0)
         E2_mag = math.sqrt(2.0 * eta * P90)
@@ -998,14 +1064,16 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
 
     # 3. Componentes del campo E de entrada
     if "E_proyecciones_base" in entrada:
-        E1 = parse_c(entrada["E_proyecciones_base"].get("E1", 1.0))
-        E2 = parse_c(entrada["E_proyecciones_base"].get("E2", 0.0))
+        E1 = parse_c(req(entrada["E_proyecciones_base"], "E1"))
+        E2 = parse_c(req(entrada["E_proyecciones_base"], "E2"))
         E_3d = [E1 * e1[i] + E2 * e2[i] for i in range(3)]
     else:
-        E_dict = entrada.get("campo_E", {})
-        Ex = parse_c(E_dict.get("Ex", 1.0))
-        Ey = parse_c(E_dict.get("Ey", 0.0))
-        Ez = parse_c(E_dict.get("Ez", 0.0))
+        if entrada.get("campo_E") is None:
+            raise falta("E_proyecciones_base", "campo_E")
+        E_dict = req(entrada, "campo_E")
+        Ex = parse_c(req(E_dict, "Ex"))
+        Ey = parse_c(req(E_dict, "Ey"))
+        Ez = parse_c(req(E_dict, "Ez"))
         E_3d = [Ex, Ey, Ez]
         E1 = Ex * e1[0] + Ey * e1[1] + Ez * e1[2]
         E2 = Ex * e2[0] + Ey * e2[1] + Ez * e2[2]
@@ -1014,7 +1082,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     if "potencia_media_W_m2" in entrada and (abs(E1) > 0 or abs(E2) > 0):
         P_target = float(entrada["potencia_media_W_m2"])
         norma_sq = abs(E1)**2 + abs(E2)**2
-        if entrada.get("escalar_por_potencia", False) and norma_sq > 0:
+        if req(entrada, "escalar_por_potencia") and norma_sq > 0:
             scale = math.sqrt((2.0 * eta * P_target) / norma_sq)
             E1 *= scale
             E2 *= scale
@@ -1069,13 +1137,16 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
         psi_deg = math.degrees(psi_rad)
 
     # 5. Cascada de Elementos Ópticos (Polarizadores y Retardadores)
-    elementos = entrada.get("elementos_opticos", [])
+    # opcional: sin elementos ópticos no hay cascada (solo el estado de polarización)
+    elementos = entrada.get("elementos_opticos") or []
     E_curr_1, E_curr_2 = E1, E2
     trazado_etapas = []
 
     for idx, el in enumerate(elementos):
-        tipo_el = str(el.get("tipo", "polarizador")).lower()
-        ang_deg = float(el.get("angulo_deg", el.get("eje_rapido_deg", 0.0)))
+        tipo_el = str(req(el, "tipo")).lower()
+        if "polarizador" not in tipo_el and "retardador" not in tipo_el:
+            raise error("BAD_INPUT", f"elemento óptico no soportado: {tipo_el}")
+        ang_deg = num(el, "angulo_deg", "eje_rapido_deg")
         ang_rad = math.radians(ang_deg)
 
         if "polarizador" in tipo_el:
@@ -1099,16 +1170,20 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
             # Eje rápido s1 = cos(alpha) e1 + sin(alpha) e2
             # Eje lento s2 = -sin(alpha) e1 + cos(alpha) e2 (s1 x s2 = u_k)
             # Fase de retardo delta
-            ret_str = str(el.get("retardo", "")).lower()
+            ret_str = str(el.get("retardo") or "").lower()
             if "lambda/4" in ret_str or "cuarto" in ret_str:
                 delta_rad = math.pi / 2.0
             elif "lambda/2" in ret_str or "media" in ret_str:
                 delta_rad = math.pi
+            elif ret_str:
+                raise error("BAD_INPUT", f"retardo no soportado: {ret_str}")
             elif "longitud_efectiva_m" in el:
                 L_eff = float(el["longitud_efectiva_m"])
-                delta_rad = (2.0 * math.pi / longitud_onda) * L_eff
+                delta_rad = (2.0 * math.pi / longitud_onda_m()) * L_eff
+            elif el.get("desfase_deg") is not None:
+                delta_rad = math.radians(num(el, "desfase_deg"))
             else:
-                delta_rad = math.radians(float(el.get("desfase_deg", 90.0)))
+                raise falta("retardo", "longitud_efectiva_m", "desfase_deg")
 
             # Proyección sobre ejes del retardador
             # E_s1 = E · s1, E_s2 = E · s2
@@ -1152,7 +1227,7 @@ def calculadora_polaritzacio_i_cascada_retardadors(entrada: dict[str, Any], traz
     stokes_norm_sq = S1**2 + S2**2 + S3**2
     verificado_stokes = math.isclose(S0**2, stokes_norm_sq, rel_tol=1e-4) if S0 > 0 else True
     # Vía B: Conservación estricta de potencia en retardadores sin pérdidas
-    if all("retardador" in str(e.get("tipo", "")).lower() for e in elementos) and elementos:
+    if all("retardador" in str(e["tipo"]).lower() for e in elementos) and elementos:
         verificado_lossless = math.isclose(potencia_inicial_W_m2, P_final_w_m2, rel_tol=1e-4)
     else:
         verificado_lossless = True

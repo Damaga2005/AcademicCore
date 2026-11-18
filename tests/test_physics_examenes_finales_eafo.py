@@ -61,6 +61,8 @@ def test_final_2020_01_17_p1_incidencia_oblicua_n_sqrt2_lineal_eliptica():
             "angulo_incidencia_deg": 45.0,
             "alpha_i_deg": 45.0,
             "potencia_incidente_W_m2": 4.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
         },
     })
     assert res.ok
@@ -77,6 +79,9 @@ def test_final_2020_01_17_p1_incidencia_oblicua_n_sqrt2_lineal_eliptica():
             "n2": math.sqrt(2.0),
             "angulo_incidencia_deg": theta_B,
             "alpha_i_deg": 45.0,
+            "c": 3.0e8,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res_B.ok
@@ -95,6 +100,9 @@ def test_final_2020_01_17_p2_guia_15ghz_tres_modos():
             "lambda_gA_m": 0.0333,
             "lambda_gB_m": 0.0557,
             "num_modos_propagandose": 3,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -117,6 +125,12 @@ def test_final_2020_01_17_p3_helicoptero_mar_submarino_penetracion():
             "epsilon_r": 81.0,
             "conductividad_S_m": 4.0,
             "E0_incidente_V_m": 79.0,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res.ok
@@ -139,6 +153,9 @@ def test_final_2020_01_17_p4_slab_dielectrico_3capas_te():
             "ns": 1.48,
             "nc": 1.00,
             "lambda_g_medida_m": 395.9e-9,
+            "c": 300000000.0,
+            "polarizacion_modo": "TE",
+            "detector_apertura": {"x_min_m": 0.0152, "x_max_m": 0.0212, "y_min_m": -0.02, "y_max_m": 0.02, "E0_cubierta_V_m": 520.0},
         },
     })
     assert res.ok
@@ -167,6 +184,8 @@ def test_final_2021_01_18_p1_incidencia_9ghz_n_346_polarizaciones():
             "angulo_incidencia_deg": 45.0,
             "alpha_i_deg": 60.0,
             "potencia_incidente_W_m2": 5.85,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
         },
     })
     assert res.ok
@@ -189,6 +208,9 @@ def test_final_2021_01_18_p2_slab_asimetrico_tm_salto_campo():
             "nc": 1.0,
             "d_m": 1.2e-6,
             "lambda_g_medida_m": 462.1e-9,
+            "c": 300000000.0,
+            "polarizacion_modo": "TE",
+            "detector_apertura": {"x_min_m": 0.0152, "x_max_m": 0.0212, "y_min_m": -0.02, "y_max_m": 0.02, "E0_cubierta_V_m": 520.0},
         },
     })
     assert res.ok
@@ -212,6 +234,8 @@ def test_final_2021_01_18_p3_radar_agua_dulce_roca_estacionaria():
             "tau_FWHM_s": 12.0e-9,
             "area_captacion_m2": 0.056,
             "energia_minima_pulso_J": 1.2e-9,
+            "c": 300000000.0,
+            "alpha_incluye_k0": False,
         },
     })
     assert res.ok
@@ -237,6 +261,9 @@ def test_final_2022_01_25_p1_prisma_isosceles_30deg_n_sqrt3():
             "n2": 1.0,
             "angulo_incidencia_deg": 30.0,
             "alpha_i_deg": 45.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res.ok
@@ -258,6 +285,7 @@ def test_final_2022_01_25_p2_avalancha_tunel_roca_nieve_wifi():
             "roe_nieve": 2.519,
             "roe_roca": 12.0,
             "frecuencia_wifi_hz": 2.4e9,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -284,6 +312,7 @@ def test_final_2022_01_25_p3_slab_simetrico_sondas_campo_evanescente():
             "sonda_Ey2_V_m": 3.52,
             "sonda_L1_m": 0.004,
             "sonda_L2_m": 0.010,
+            "polarizacion_modo": "TE",
         },
     })
     assert res.ok
@@ -318,6 +347,8 @@ def test_final_2022_01_19_p1_1_panel_4sensores_helicoptero_barco():
                 [0.0, 0.0, 0.0],
                 [0.0, 0.0, 2.5],
             ],
+            "c": 300000000.0,
+            "n": 1.0,
         },
     })
     assert res_sensores.ok
@@ -337,6 +368,9 @@ def test_final_2022_01_19_p1_2_sonda_costera_alfa60_nc3():
             "n2": 3.0,
             "angulo_incidencia_deg": 60.0,
             "alpha_i_deg": 45.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res.ok
@@ -367,6 +401,10 @@ def test_final_2022_01_19_p2_guia_rectangular_ftm9_lambda_g9():
             "lambda_g_TE10_m": 0.09,
             "frecuencia_operacion_hz": 6.0e9,
             "frecuencia_test_hz": 12.0e9,
+            "c": 300000000.0,
+            "frecuencia_hz": 10000000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -416,6 +454,13 @@ def test_final_2024_01_10_p2_bloque_perdidas_n15_sondas_amplitud():
             "frecuencia_hz": 1.2e9,
             "epsilon_r": 1.5**2,
             "tan_delta": 0.2,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res.ok
@@ -446,6 +491,8 @@ def test_final_2024_01_10_p3_slab_asimetrico_12ghz_sensor_apertura():
                 "y_max_m": 0.02,
                 "E0_cubierta_V_m": 520.0,
             },
+            "c": 300000000.0,
+            "polarizacion_modo": "TE",
         },
     })
     assert res.ok
@@ -473,6 +520,8 @@ def test_final_2025_01_07_p1_tanque_4tests_pulsos_conductor_dielectrico():
             "delta_atenuacion_dB": 31.0,
             "longitud_electrodos_m": 0.02,
             "ancho_electrodos_m": 0.005,
+            "c": 300000000.0,
+            "mu_r": 1.0,
         },
     })
     assert res_cond.ok
@@ -494,6 +543,9 @@ def test_final_2025_01_07_p2_slab_asimetrico_tm2_potencia_apertura():
             "nc": 1.0,
             "d_m": 1.2e-6,
             "lambda_g_medida_m": 0.5366e-6,
+            "c": 300000000.0,
+            "polarizacion_modo": "TE",
+            "detector_apertura": {"x_min_m": 0.0152, "x_max_m": 0.0212, "y_min_m": -0.02, "y_max_m": 0.02, "E0_cubierta_V_m": 520.0},
         },
     })
     assert res.ok
@@ -541,6 +593,9 @@ def test_final_2026_01_19_p1_incidencia_supercritica_y_slab():
             "n2": 1.0,
             "angulo_incidencia_deg": 30.0,
             "alpha_i_deg": 45.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res_sub.ok
@@ -557,6 +612,9 @@ def test_final_2026_01_19_p1_incidencia_supercritica_y_slab():
             "n2": 1.0,
             "angulo_incidencia_deg": 60.0,
             "alpha_i_deg": 45.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res_sup.ok

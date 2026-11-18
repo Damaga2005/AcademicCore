@@ -291,6 +291,8 @@ def test_examen_lamina_corrent_con_motor_general():
             "ancho_lamina_m": 0.10,
             "n": 1.0,
             "posiciones_sensores_z_m": [1.5],
+            "c": 300000000.0,
+            "direccion_corriente": [0.0, 1.0, 0.0],
         },
     })
     assert res.ok
@@ -324,6 +326,7 @@ def test_examen_multiples_reflexions_slab_con_motor_general():
             "n2": 1.0,
             "grosor_d_m": 0.02,
             "E_incidente_V": 10.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -350,10 +353,13 @@ def test_examen_ona_plana_3d_con_motor_general():
     res = calcular({
         "operacion": "calculadora_ona_plana_general",
         "entrada": {
+            "c": 3.0e8,
             "frecuencia": 1.0e8,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
             "k_vec": [-2.0 * math.sqrt(2.0) * math.pi, 2.0 * math.sqrt(2.0) * math.pi, 0.0],
             "potencia_media_W_m2": 23.4e-3,
-            "campo_E": {"Ez": 1.0},  # perpendicular al plano kx-ky
+            "campo_E": {"Ex": 0.0, "Ey": 0.0, "Ez": 1.0},  # perpendicular al plano kx-ky
             "escalar_por_potencia": True,
             "superficie_flujo": {
                 "area_m2": 0.5,

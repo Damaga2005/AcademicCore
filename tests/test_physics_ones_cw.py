@@ -74,7 +74,7 @@ def test_p2_2_espectre_freq_i_bandes():
     for f, lambda_esp, k_esp in casos:
         res = calcular({
             "operacion": "espectre_freq_i_propagacio_medi",
-            "entrada": {"frecuencia": f, "epsilon_r": 1.0},
+            "entrada": {"frecuencia": f, "epsilon_r": 1.0, "mu_r": 1.0, "c": 3.0e8},
         })
         assert res.ok
         assert math.isclose(res.valores["lambda_0_m"], lambda_esp, rel_tol=1e-2)
@@ -83,7 +83,7 @@ def test_p2_2_espectre_freq_i_bandes():
     # Caso en dieléctrico eps_r = 9 => n = 3
     res_diel = calcular({
         "operacion": "espectre_freq_i_propagacio_medi",
-        "entrada": {"frecuencia": 440.0e6, "epsilon_r": 9.0},
+        "entrada": {"frecuencia": 440.0e6, "epsilon_r": 9.0, "mu_r": 1.0, "c": 300000000.0},
     })
     assert res_diel.ok
     assert math.isclose(res_diel.valores["indice_refraccion"], 3.0, rel_tol=1e-5)
@@ -101,6 +101,7 @@ def test_p2_3_ona_plana_aire_100mhz():
             "H0": 1.0 / math.pi,
             "dir_H": [1.0, 1.0, 0.0],
             "n": 1.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -120,6 +121,7 @@ def test_p2_4_examen_evaluacion_continua_dielectrico():
             "H0": 12.5e-3,
             "dir_H": [1.0, 1.0, 0.0],
             "n": 1.54,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -142,6 +144,7 @@ def test_p2_5_ona_3d_complexa_transversalitat():
             "Ey_im": math.sqrt(6.0),
             "Ez_re": -3.0,
             "Ez_im": -1.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -167,6 +170,7 @@ def test_p2_6_inversio_parametres_potencia():
         "entrada": {
             "frecuencia": 600.0e6,
             "potencia_media": 6.0e-3,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -184,6 +188,7 @@ def test_p2_9_ona_plana_ajust_impedancia():
         "entrada": {
             "epsilon_r": 4.0,
             "k_y": 3.0 * math.pi,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -204,6 +209,7 @@ def test_p2_10_triada_ortogonal():
             "dir_E": [3.0, -1.0, math.sqrt(6.0)],
             "H0": 0.13,
             "frecuencia": 15.0e6,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -224,6 +230,7 @@ def test_p2_11_flux_potencia_apertura():
             "potencia_total_W": 11.7e-3,
             "area_m2": 0.5,
             "normal_superficie": [-1.0, 0.0, 0.0],
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -242,6 +249,7 @@ def test_p2_12_reconstruccio_polaritzacio_angles():
             "frecuencia": 450.0e6,
             "potencia_media": 1.0,
             "angulo_y_rad": math.pi / 3.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -263,6 +271,7 @@ def test_p2_13_condicions_contorn_fase_polaritzacio():
             "frecuencia": 300.0e6,
             "E0": 30.0 * math.pi,
             "potencia_media": 60.0 * math.pi,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -279,6 +288,7 @@ def test_difraccio_criteri_ona_plana():
             "frecuencia": 1.0e9,
             "diametro_apertura": 1.0,
             "distancia_L": 2.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
