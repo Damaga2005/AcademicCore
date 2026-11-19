@@ -46,7 +46,7 @@ def test_phi_ln_gamma():
     l = ln_bounds(F(2), 10)
     assert l.lo < (l.lo + l.hi) / 2 < l.hi
     assert abs(float((l.lo + l.hi) / 2) - 0.6931471805599453) < 1e-12
-    assert GAMMA.lo < F(577216, 10**6) < GAMMA.hi
+    assert GAMMA.lo < F(57721566495, 10**11) < GAMMA.hi
 
 
 def test_comparacion_y_parser():

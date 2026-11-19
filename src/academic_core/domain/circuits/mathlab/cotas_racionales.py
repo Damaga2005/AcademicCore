@@ -123,7 +123,7 @@ def ln_bounds(q: F, orden: int = 6) -> Enclosure:
 
 
 #: Cota de literatura, NO derivada por el motor. ``cotas`` lo declara en un aviso.
-GAMMA = Enclosure(F(5772156649, 10**10), F(577215665, 10**8))
+GAMMA = Enclosure(F(5772156649, 10**10), F(577215665, 10**9))
 
 
 def compara(a: Enclosure, b: Enclosure, op: str) -> bool | None:
