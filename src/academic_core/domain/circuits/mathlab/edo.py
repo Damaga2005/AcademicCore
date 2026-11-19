@@ -285,10 +285,46 @@ def base_homogenea(p: list[Fraction], trace: Trace, simb: list | None = None,
                         "; ".join(f"{n} = {mx.text(e)}" for n, e in defs),
                         why="x = y − a/3 deja y³ + py + q; Δ = (q/2)² + (p/3)³ decide la fórmula")
             continue
+        elif len(q) - 1 >= 5:
+            # Abel–Ruffini prohíbe la fórmula por radicales, no la raíz exacta:
+            # «la k-ésima raíz real de q» (mx.RealRoot, índice certificado por Sturm).
+            from academic_core.domain.circuits.mathlab import raices as RZ
+
+            VAR = "x"
+            grado = len(q) - 1
+            ceros = RZ.raices_polinomio(q, var=VAR)
+            if len(ceros.raices) != grado or any(not isinstance(r.valor, mx.RealRoot)
+                                                 for r in ceros.raices):
+                raise _no(f"el factor irreducible {_texto_poli(q)} de grado {grado} tiene raíces "
+                          "complejas: el motor no las representa como raíces reales exactas")
+            # oráculo independiente: las raíces numéricas del camino anterior
+            viejas = AL._raices_complejas([c / p[-1] for c in p])
+            for r in ceros.raices:
+                if not any(abs(complex(r.x) - z) < 1e-7 * max(1.0, abs(z)) for z in viejas):
+                    raise _no(f"la raíz exacta {mx.text(r.valor)} no concuerda con las raíces "
+                              "numéricas del polinomio característico")
+            nombres = []
+            for r in ceros.raices:
+                nombre = f"r{1 + sum(1 for d in defs if d[0].startswith('r'))}"
+                nombres.append(nombre)
+                defs.append((nombre, r.valor))
+                raices.append(f"λ = {nombre} (raíz {r.valor.indice} de {_texto_poli(q)}, "
+                              f"≈ {r.x:.6g})" + (f" (multiplicidad {m})" if m > 1 else ""))
+                for j in range(m):
+                    modos.append(Q.Termino(uno, j, r.valor, "1", cero))
+                    simb.append(Q.Termino(uno, j, mx.Sym(nombre), "1", cero))
+            trace.regla("edo.abel", f"{_texto_poli(q)} = 0 es irreducible de grado {grado}: "
+                        "no hay fórmula por radicales (Abel–Ruffini), pero sus raíces reales "
+                        "son exactas como «k-ésima raíz de q», con índice certificado por Sturm: " +
+                        "; ".join(f"{n} = {mx.text(e)}" for n, e in defs[-len(nombres):]),
+                        why="la raíz exacta es el propio polinomio más su índice; se comprueba "
+                            "que cada raíz certificada coincide con una raíz numérica de p y que "
+                            "todas las raíces de q son reales (las complejas no caben en RealRoot)")
+            continue
         else:
             raise _no(f"el polinomio característico tiene el factor irreducible "
-                      f"{_texto_poli(q)} de grado ≥ 5: no hay fórmula general por radicales "
-                      "(Abel-Ruffini); raíces numéricas (grado ≥ 3)")
+                      f"{_texto_poli(q)} sin representación exacta: no se devuelve un resultado "
+                      "numérico etiquetado como exacto")
     if defs and len(simb) < len(modos):
         # los modos de factores lineales y cuadráticos son iguales en las dos listas
         simb[:] = _alinea(modos, simb)
@@ -934,12 +970,18 @@ def inversa_fracciones(fracs: list, t: str, trace: Trace):
                     key=lambda g: float(mx.valor_real(g[0], {})))
     inv = LP.Inversa(piezas, t, aproximada=aproximada)
     if definiciones:
-        trace.regla("edo.cardano", "raíces exactas de la cúbica irreducible: " + "; ".join(
-            f"{n} = {mx.text(e)}" for n, e in definiciones),
-            why="Cardano o forma trigonométrica; residuos A = N(r)/P′(r)")
+        if any(isinstance(e, mx.RealRoot) for _, e in definiciones):
+            trace.regla("edo.abel", "raíces reales exactas del factor irreducible de grado ≥ 5: " +
+                        "; ".join(f"{n} = {mx.text(e)}" for n, e in definiciones),
+                        why="el polinomio y el índice certificados por Sturm definen la raíz; "
+                            "residuos A = N(r)/P′(r) calculados en ℚ[r]/(P)")
+        else:
+            trace.regla("edo.cardano", "raíces exactas de la cúbica irreducible: " + "; ".join(
+                f"{n} = {mx.text(e)}" for n, e in definiciones),
+                why="Cardano o forma trigonométrica; residuos A = N(r)/P′(r)")
     if aproximada:
-        trace.aviso("edo.numerica", "un factor irreducible de grado ≥ 4: residuos en raíces "
-                    "numéricas (coeficientes decimales)")
+        trace.aviso("edo.numerica", "un factor irreducible sin raíces reales exactas: residuos "
+                    "en raíces numéricas (coeficientes decimales)")
     trace.regla("edo.inversa", inv.texto().replace("f(t)", "y(t)"),
                 why="fracciones simples de cada término e^(−as)·R(s) y la tabla inversa")
     return inv
@@ -989,8 +1031,8 @@ def _verifica_pvi(ec, p, y0, inv, senal, trace) -> None:
                     f_tramo = Q.suma(f_tramo, Q.leer(tr.expr, ec.t))
         dif = Q.normaliza(Q.suma(lhs, Q.escala(f_tramo, mx.Num(Fraction(-1)))))
         if dif and (inv.aproximada or any(_es_cardano(x) or any(
-                isinstance(n, mx.Root) and n.degree == 3 or isinstance(n, mx.Call) and
-                n.name == "acos" for n in _nodos(x.coef)) for x in dif)):
+                isinstance(n, mx.RealRoot) or isinstance(n, mx.Root) and n.degree == 3 or
+                isinstance(n, mx.Call) and n.name == "acos" for n in _nodos(x.coef)) for x in dif)):
             vals = [mx.valor_real(Q.a_expr(dif, ec.t), {ec.t: medio + d}) for d in (0, 0.1, 0.2)]
             if all(v is not None and abs(v) < 1e-7 for v in vals):
                 dif = []
@@ -1292,8 +1334,11 @@ def primer_orden(texto: str, t: str = "t", y: str = "y", inicial: tuple | None =
         try:
             r = clairaut(texto, t, y, trace)
         except UnsupportedError:
-            raise _no("la ecuación no es lineal en y′ ni de Clairaut: sin método exacto (usa "
-                      "los métodos numéricos)") from None
+            try:
+                r = _lagrange(ec, t, y, trace)
+            except UnsupportedError:
+                raise _no("la ecuación no es lineal en y′ ni de Clairaut: sin método exacto (usa "
+                          "los métodos numéricos)") from None
         return r
     M = limpio(mx.substitute(ec.E, Y1, mx.Num(Fraction(0))))
     Ys = mx.Sym(y)
@@ -2685,3 +2730,72 @@ def clairaut(texto: str, t: str = "t", y: str = "y", trace: Trace | None = None)
                 why="derivando: (t + g′(p))·p′ = 0")
     pasos = [f"solución singular (envolvente): t = {mx.text(tsing)}, y = {mx.text(ysing)}"]
     return PrimerOrden("Clairaut", f"y = {mx.text(general)}", general, None, pasos)
+
+
+def _lagrange(ec: Ecuacion, t: str = "t", y: str = "y", trace: Trace | None = None) -> PrimerOrden:
+    """Familia de Lagrange/d'Alembert acotada: y = (2/3)·t·p + (λ/6)·p², p = y′, λ ∈ ℚ∖{0}.
+
+    Hipótesis exacta (se comprueba, no se supone): la ecuación dada es un múltiplo
+    no nulo de esa forma, con λ racional no nulo y sin términos en y, t o p que
+    no estén en ella. Se decide por derivación simbólica: ∂²(E/c)/∂p² = λ/3 y
+    E/c − (y − (2/3)t·p + (λ/6)p²) ≡ 0 (identidad demostrada por ``_eq0``).
+
+    Derivando y = (2/3)t·p + (λ/6)p² se obtiene p = (2t − λp)·p′, es decir
+    dt/dp − (2/p)·t = −λ; el factor integrante p⁻² da t = C·p² + λ·p. De ahí
+    p = (−λ + √(λ² + 4Ct))/(2C) (rama regular, p ≠ 0) y la solución explícita
+
+        y = (u − λ)²·(2u + λ)/(24·C²),  u = √(λ² + 4Ct),  C ≠ 0.
+
+    p = 0 es el punto singular donde se dividió por p: da la solución aparte y = 0.
+    Si la ecuación no cae en la hipótesis, o la sustitución no cierra exactamente,
+    se falla cerrado con UnsupportedError / ValidationError: nunca se inventa una
+    solución para una familia no reconocida.
+    """
+    trace = trace if trace is not None else Trace()
+    Y0, Y1 = _simbolo(0), _simbolo(1)
+    c = _d(ec.E, Y0)
+    if mx.variables(c) or Q.es_cero(c) or mx.exact_value(c) is None:
+        raise _no("Lagrange: y no aparece con coeficiente racional no nulo")
+    E0 = limpio(mx.Div(ec.E, c))
+    segundo = mx.exact_value(_d(_d(E0, Y1), Y1))
+    if segundo is None:
+        raise _no("Lagrange: el coeficiente de (y′)² no es racional")
+    lam = Fraction(segundo) * 3
+    if lam == 0:
+        raise _no("Lagrange: λ = 0 degenera en una ecuación lineal en y′, fuera de la familia")
+    T, P = mx.Sym(t), mx.Sym(Y1)
+    candidato = mx.Sub(mx.Sym(Y0), mx.Sub(
+        mx.Mul(mx.num(Fraction(2, 3)), mx.Mul(T, P)),
+        mx.Mul(mx.num(lam), mx.Div(mx.Pow(P, mx.Num(2)), mx.Num(6)))))
+    if not _eq0(limpio(mx.Sub(E0, candidato))):
+        raise _no("Lagrange: la ecuación no es exactamente y = (2/3)t·y′ + (λ/6)(y′)²")
+    trace.regla("edo1.lagrange.hipotesis",
+                f"y = (2/3)·t·p + ({lam}/6)·p² con p = y′: la ecuación coincide exactamente "
+                f"con esa forma (λ = {lam} racional no nulo, sin términos extraños)",
+                why="se normaliza E/c y se exige ∂²(E/c)/∂p² = λ/3 y E/c − (y − (2/3)t·p + "
+                    "(λ/6)p²) ≡ 0, demostrado por el verificador simbólico")
+    trace.regla("edo1.lagrange.derivada",
+                "derivando: p = (2/3)p + ((2/3)t − (λ/3)p)·p′ ⇒ dt/dp − (2/p)t = −λ; "
+                "μ = p⁻² ⇒ t = C·p² + λ·p",
+                why="la familia es de Lagrange/d'Alembert: al derivar aparece p′ y el cambio "
+                    "p → t(p) la vuelve lineal; se divide por p ≠ 0")
+    trace.regla("edo1.lagrange.singular",
+                "p = 0 es singular (se dividió por p): la solución aparte es y = 0; "
+                "la familia general se da para C ≠ 0",
+                why="p = 0 satisfacía (2/3)t·p + (λ/6)p² = 0 solo con y = 0")
+
+    C = mx.Sym("C")
+    u = mx.Root(2, mx.Add(mx.num(lam ** 2), mx.Mul(mx.Mul(mx.Num(4), C), T)))
+    sol = _bonito(mx.Div(
+        mx.Mul(mx.Pow(mx.Sub(u, mx.num(lam)), mx.Num(2)),
+               mx.Add(mx.Mul(mx.Num(2), u), mx.num(lam))),
+        mx.Mul(mx.Num(24), mx.Pow(C, mx.Num(2)))))
+    residuo = mx.substitute(mx.substitute(ec.E, Y0, sol), Y1, _d(sol, t))
+    if not _eq0(residuo):
+        raise _error("DISCREPANT", "Lagrange: la solución propuesta no verifica la ecuación")
+    trace.verificacion("edo1.lagrange.sustitucion",
+                       "y′ − [(2/3)t·y′ + (λ/6)(y′)²] = 0 tras sustituir la solución",
+                       why="sustitución exacta en la ecuación original, sin muestreo")
+    pasos = [f"familia: y = (2/3)·t·y′ + ({lam}/6)·(y′)²; auxiliar t = C·p² + {lam}·p",
+             "solución singular descartada por el cambio: y = 0 (p = 0)"]
+    return PrimerOrden("Lagrange (d'Alembert)", f"y = {mx.text(sol)}", sol, None, pasos)

@@ -95,6 +95,46 @@ Reglas implementadas (re-derivación exacta en cada una)
                     un término simbólico o >8 cadenas se rechazan. NO es refutación
                     general de teoremas: sólo orden racional cerrado.
 
+``recurrencia_lineal``  re-deriva una recurrencia lineal de orden 1 con
+                    coeficientes racionales exactos. ``antes`` = {var, inicio,
+                    recurrencia, cerrada}: la recurrencia se escribe
+                    ``a(n+1) = r*a(n) + s`` (r, s racionales literales; el signo
+                    de ``s`` puede ir separado, p. ej. ``3*a(n) - 1``), ``inicio``
+                    es un dict índice→valor racional (1..8 entradas, índices
+                    enteros en 0..64) y ``cerrada`` ``a(n) = <expr>``. Se (1)
+                    sustituye cada índice inicial en la forma cerrada y se
+                    compara con el valor declarado por ruta exacta, y (2) se
+                    re-deriva el paso ``F(n+1) = r*F(n)+s``: primero con el
+                    comparador exacto ``check_equivalence`` y, si éste no tiene
+                    forma normal común (caso típico de ``2^n``), con una forma
+                    normal ACOTADA de sumas ``c·b^n·n^k`` (b racional positivo,
+                    k ≤ 8) sobre coeficientes ``Fraction`` y expansión binomial.
+                    Sólo si ambas cosas pasan se deriva «verdadero». Esta regla
+                    verifica que la forma cerrada SATISFACE la recurrencia y la
+                    condición inicial; NO prueba unicidad para funciones
+                    arbitrarias (no hay cuantificador sobre funciones).
+``raiz_exacta``     re-deriva una igualdad de raíz cuadrada ``sqrt(E) = R`` (o
+                    ``E^(1/2) = R``). Recalcula ``R²`` y lo compara CON ``E`` por
+                    ruta exacta (mismo comparador que ``induccion_polinomica``,
+                    con decididor auxiliar de diferencia polinómica), y además
+                    decide el signo de ``R`` de forma exacta: racional no negativo
+                    o raíz principal cerrada de radicando ≥ 0 da «verdadero»;
+                    racional negativo da «falso»; signo indecidible se rechaza
+                    (fail closed). ``E`` y ``R`` son polinomios/racionales con
+                    ≤ 1 variable, sin nodos de cálculo, grado ≤ 8; en ``R`` se
+                    admite como átomo una única raíz cuadrada cerrada exacta
+                    (p. ej. ``sqrt(2)``), nunca raíces anidadas ni símbolos.
+                    Caso especial acotado: si ``R`` es EXACTAMENTE ``abs(S)``
+                    (un único nodo abs, sin envoltorios) y ``abs(S)² ≡ E`` se
+                    re-deriva por la misma ruta exacta, se acepta la identidad
+                    clásica ``sqrt(S²) = |S|`` sin decidir el signo de ``S``.
+                    La no negatividad de ``|S|`` NO se calcula: es una REGLA
+                    SEMÁNTICA DECLARADA del kernel (el nodo abs significa valor
+                    absoluto, ≥ 0 por definición), anotada también en la traza.
+                    ``S`` queda bajo el MISMO dominio acotado (≤ 1 variable,
+                    grado ≤ 8, sin funciones, cálculo ni raíces anidadas);
+                    cualquier otra forma con abs o signo ambiguo se rechaza.
+
 Los enunciados finitos ``Pert``/``ParaTodo``, las cadenas de desigualdad y las
 congruencias son azúcar sintáctico con semántica deliberadamente acotada: NO
 son lógica de predicados general, no se pueden anidar, y sus valores son
@@ -106,7 +146,15 @@ arbitraria (incluida la exhaustividad de un ``por_casos`` fuera de su lista
 declarada o la corrección de una identidad polinómica cualquiera), ni que valide
 las 6 trazas axiomáticas de ``teoremas_calculo.py`` (son texto de manual: véase
 :func:`clasifica_traza`). Cada regla acotada sólo re-deriva la forma descrita
-arriba; las cinco últimas no son probadores generales.
+arriba; las siete últimas no son probadores generales. En particular
+``raiz_exacta`` NO resuelve raíces simbólicas en general: acepta la identidad
+clásica ``sqrt(S²)=|S|`` SÓLO en la forma acotada declarada arriba (abs único
+como lado derecho, ``S`` polinómico acotado, no negatividad de ``|S|``
+declarada por la semántica del nodo, NO calculada); cualquier otra forma con
+abs o cualquier signo simbólico se rechaza (fail closed). Tampoco se afirma
+que ``recurrencia_lineal`` pruebe unicidad ni que cubra recurrencias de orden
+superior, coeficientes simbólicos ni formas cerradas fuera del dominio
+``c·b^n·n^k`` acotado.
 """
 
 from __future__ import annotations
@@ -114,6 +162,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from fractions import Fraction
+from math import comb
 
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
@@ -125,6 +174,7 @@ REGLAS = (
     "pertenencia_finita", "cuantificador_finito",
     "desigualdad_cadena", "congruencia", "por_casos",
     "induccion_polinomica", "absurdo",
+    "recurrencia_lineal", "raiz_exacta",
 )
 
 #: topes duros del dominio de cada regla (no prueban corrección por sí solos).
@@ -142,6 +192,18 @@ LIMITE_BASES = 4
 LIMITE_BASE_VALOR = 8
 #: absurdo: 2..8 cadenas racionales (cada una con ≤ LIMITE_CADENA términos).
 LIMITE_ABSURDO = 8
+#: recurrencia_lineal: 1..8 condiciones iniciales, índices enteros en 0..64,
+#: forma cerrada ``c·b^n·n^k`` con b racional positivo, k ≤ LIMITE_GRADO y
+#: coeficientes/base con ≤ 256 bits (cota de tamaño, no de corrección).
+LIMITE_INICIO = 8
+LIMITE_INDICE_INICIO = 64
+LIMITE_BITS_EXP = 256
+LIMITE_TERMINOS_EXP = 64
+#: raiz_exacta: misma cota de grado que induccion_polinomica (≤ 8); en el lado
+#: derecho se admite una única raíz cuadrada cerrada como átomo. El caso
+#: acotado ``sqrt(S²)=|S|`` usa un único nodo abs como lado derecho y sujetaba
+#: ``S`` a esta misma cota de grado (sin contar el abs como raíz ni como átomo).
+LIMITE_RAIZ_ATOMOS = 1
 
 #: sellos de un ResultadoTeorema que NO pueden servir de justificación.
 _SELLOS_RECHAZADOS = ("invalido", "no_aplicable", "solo_numerico")
@@ -225,6 +287,38 @@ class _Absurdo:
 
     restricciones: tuple[tuple[Fraction, str, Fraction], ...]
     hip_igualdades: tuple[tuple[mx.Expr, mx.Expr], ...]
+
+
+@dataclass(frozen=True)
+class _Recurrencia:
+    """Forma cerrada re-derivada por ``recurrencia_lineal``.
+
+    Guarda la forma cerrada ``F`` y el lado izquierdo declarado ``a(n)`` para
+    que la tesis pueda ser la igualdad ``a(n) = F`` o el booleano «verdadero».
+    NO afirma unicidad: sólo que ``F`` satisface la recurrencia y el inicio.
+    """
+
+    var: str
+    F: mx.Expr
+    cerrada_izq: mx.Expr
+    r: Fraction
+    s: Fraction
+    inicial: tuple[tuple[int, Fraction], ...]
+
+
+@dataclass(frozen=True)
+class _Raiz:
+    """Igualdad de raíz re-derivada por ``raiz_exacta``.
+
+    ``lhs`` es el nodo ``Root(2, E)`` leído de ``sqrt(E)`` / ``E^(1/2)``;
+    ``R`` es el lado derecho; ``valor`` es el valor lógico re-derivado para la
+    igualdad ``lhs = R`` (nunca se toma del certificado).
+    """
+
+    lhs: mx.Expr
+    E: mx.Expr
+    R: mx.Expr
+    valor: bool
 
 
 def _rechazar(motivo: str) -> None:
@@ -550,6 +644,437 @@ def _induccion_rederivada(antes, *, que: str) -> _Induccion:
     return _Induccion(L, R, var)
 
 
+# --- helpers de recurrencia_lineal y raiz_exacta -----------------------------
+
+def _equiv_triestado(a: mx.Expr, b: mx.Expr, motivo: str) -> bool:
+    """Igualdad decidida por ``check_equivalence`` (mismo helper exacto).
+
+    ``True``: el comparador encontró una ruta exacta. ``False``: no encontró
+    forma normal común (NO es una desigualdad probada; quien llama debe decidir
+    por otra ruta exacta). Un método numérico se rechaza SIEMPRE, aunque el
+    comparador diga que coinciden: aquí nunca se acepta un muestreo.
+    """
+    try:
+        igual, metodo, _detalle = V.check_equivalence(a, b)
+    except Exception as exc:  # noqa: BLE001 - un comparador que revienta no prueba
+        _rechazar(f"{motivo}: el comparador exacto falló ({exc})")
+    if any(k in metodo for k in ("numér", "puntos", "muestre")):
+        _rechazar(f"{motivo}: el método no es exacto ({metodo}); se rechaza")
+    return bool(igual)
+
+
+def _exacto_seguro(e: mx.Expr) -> Fraction | None:
+    """``mx.exact_value`` sin lanzar: cualquier duda se convierte en ``None``."""
+    try:
+        return mx.exact_value(e)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+# -- recurrencia_lineal: sintaxis y forma normal acotada c·b^n·n^k -----------
+
+#: sintaxis literal y explícita de la recurrencia y de la forma cerrada. El
+#: función es siempre ``a``, el desplazamiento siempre +1 y la variable debe
+#: coincidir con el campo ``var``; ``s`` puede escribirse con signo separado.
+_REC_RE = re.compile(
+    r"^\s*a\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\+\s*1\s*\)\s*=\s*"
+    r"(.+?)\s*\*\s*a\(\s*\1\s*\)\s*([+-])\s*(.+?)\s*$"
+)
+_CERRADA_RE = re.compile(
+    r"^\s*a\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*=\s*(.+?)\s*$"
+)
+
+#: término ``(base, k)`` de la forma normal: coeficiente · base^n · n^k.
+#: ``base = 1`` es la parte polinómica (1^n = 1). Todo coeficiente es Fraction.
+_Termino = tuple[Fraction, int]
+
+
+def _bits_acotados(v: Fraction) -> bool:
+    return (v.numerator.bit_length() <= LIMITE_BITS_EXP and
+            v.denominator.bit_length() <= LIMITE_BITS_EXP)
+
+
+def _canon_limpio(out: dict[_Termino, Fraction], que: str) -> dict[_Termino, Fraction] | None:
+    limpio = {k: v for k, v in out.items() if v != 0}
+    if len(limpio) > LIMITE_TERMINOS_EXP or any(not _bits_acotados(v) for v in limpio.values()):
+        return None
+    return limpio
+
+
+def _canon_mul(a: dict[_Termino, Fraction] | None,
+               b: dict[_Termino, Fraction] | None,
+               que: str) -> dict[_Termino, Fraction] | None:
+    if a is None or b is None:
+        return None
+    out: dict[_Termino, Fraction] = {}
+    for (base1, k1), c1 in a.items():
+        for (base2, k2), c2 in b.items():
+            k = k1 + k2
+            if k > LIMITE_GRADO:
+                return None
+            base = base1 * base2
+            if base <= 0 or not _bits_acotados(base):
+                return None
+            out[(base, k)] = out.get((base, k), Fraction(0)) + c1 * c2
+    return _canon_limpio(out, que)
+
+
+def _canon_exp(e: mx.Expr, var: str, que: str, presupuesto: list[int]
+               ) -> dict[_Termino, Fraction] | None:
+    """Normaliza ``Σ c·b^n·n^k`` con Fraction, o ``None`` si sale del dominio.
+
+    Es una forma normal ACOTADA, no un probador general: b racional positivo,
+    exponente entero de n acotado, k ≤ LIMITE_GRADO y presupuesto de nodos.
+    Ninguna ruta usa números de coma flotante.
+    """
+    presupuesto[0] -= 1
+    if presupuesto[0] < 0:
+        return None
+    if isinstance(e, mx.Num):
+        return {(Fraction(1), 0): e.value} if _bits_acotados(e.value) else None
+    if isinstance(e, mx.Sym):
+        return {(Fraction(1), 1): Fraction(1)} if e.name == var else None
+    if isinstance(e, mx.Neg):
+        hijo = _canon_exp(e.arg, var, que, presupuesto)
+        return None if hijo is None else {k: -v for k, v in hijo.items()}
+    if isinstance(e, (mx.Add, mx.Sub)):
+        izq = _canon_exp(e.left, var, que, presupuesto)
+        der = _canon_exp(e.right, var, que, presupuesto)
+        if izq is None or der is None:
+            return None
+        signo = Fraction(1) if isinstance(e, mx.Add) else Fraction(-1)
+        out = dict(izq)
+        for k, v in der.items():
+            out[k] = out.get(k, Fraction(0)) + signo * v
+        return _canon_limpio(out, que)
+    if isinstance(e, mx.Mul):
+        return _canon_mul(_canon_exp(e.left, var, que, presupuesto),
+                          _canon_exp(e.right, var, que, presupuesto), que)
+    if isinstance(e, mx.Div):
+        denominador = _exacto_seguro(e.right)
+        if denominador is None or denominador == 0 or not _bits_acotados(denominador):
+            return None
+        hijo = _canon_exp(e.left, var, que, presupuesto)
+        if hijo is None:
+            return None
+        return _canon_limpio({k: v / denominador for k, v in hijo.items()}, que)
+    if isinstance(e, mx.Pow):
+        exp = e.exponent
+        if isinstance(exp, mx.Num):
+            m = exp.value
+            if m.denominator != 1 or not 0 <= m <= LIMITE_GRADO:
+                return None
+            base = _canon_exp(e.base, var, que, presupuesto)
+            if base is None:
+                return None
+            out: dict[_Termino, Fraction] = {(Fraction(1), 0): Fraction(1)}
+            for _ in range(int(m)):
+                out = _canon_mul(out, base, que)
+                if out is None:
+                    return None
+            return out
+        if isinstance(exp, mx.Sym) and exp.name == var:
+            base = _exacto_seguro(e.base)
+            if base is None or base <= 0 or not _bits_acotados(base):
+                return None
+            return {(base, 0): Fraction(1)}
+        if isinstance(exp, mx.Add):
+            if isinstance(exp.left, mx.Sym) and exp.left.name == var and \
+                    isinstance(exp.right, mx.Num):
+                m = exp.right.value
+            elif isinstance(exp.right, mx.Sym) and exp.right.name == var and \
+                    isinstance(exp.left, mx.Num):
+                m = exp.left.value
+            else:
+                return None
+        elif isinstance(exp, mx.Sub) and isinstance(exp.left, mx.Sym) and \
+                exp.left.name == var and isinstance(exp.right, mx.Num):
+            m = -exp.right.value
+        else:
+            return None
+        if m.denominator != 1 or abs(m) > LIMITE_GRADO:
+            return None
+        base = _exacto_seguro(e.base)
+        if base is None or base <= 0 or not _bits_acotados(base):
+            return None
+        return {(base, 0): base ** int(m)}
+    return None
+
+
+def _canon_sucede(canon: dict[_Termino, Fraction], que: str
+                  ) -> dict[_Termino, Fraction] | None:
+    """C(n) → C(n+1): bⁿ·nᵏ ↦ b·bⁿ·Σⱼ C(k,j)·nʲ (binomial exacto)."""
+    out: dict[_Termino, Fraction] = {}
+    for (base, k), coef in canon.items():
+        for j in range(k + 1):
+            out[(base, j)] = out.get((base, j), Fraction(0)) + coef * base * comb(k, j)
+    return _canon_limpio(out, que)
+
+
+def _canon_afin(canon: dict[_Termino, Fraction], r: Fraction, s: Fraction, que: str
+                ) -> dict[_Termino, Fraction] | None:
+    """C(n) → r·C(n) + s en la misma forma normal acotada."""
+    out: dict[_Termino, Fraction] = {k: v * r for k, v in canon.items()}
+    out[(Fraction(1), 0)] = out.get((Fraction(1), 0), Fraction(0)) + s
+    return _canon_limpio(out, que)
+
+
+def _cerrada_acotada(texto, var: str, *, que: str) -> mx.Expr:
+    """Lee la forma cerrada y exige que entre en el dominio ``c·b^n·n^k``."""
+    if not isinstance(texto, str) or not texto.strip():
+        _rechazar(f"{que}: la forma cerrada debe ser texto «a({var}) = <expr>»")
+    try:
+        e = mx.parse(texto)
+    except Exception as exc:  # noqa: BLE001
+        _rechazar(f"{que}: «{texto}» no se lee como expresión ({exc})")
+    libres = mx.variables(e)
+    if libres - {var}:
+        _rechazar(f"{que}: la forma cerrada usa variables distintas de «{var}»")
+    if mx.constants(e):
+        _rechazar(f"{que}: la forma cerrada contiene constantes libres (π, e, i)")
+    if _canon_exp(e, var, que, [LIMITE_TERMINOS_EXP * 4]) is None:
+        _rechazar(f"{que}: forma cerrada fuera del dominio acotado c·b^n·n^k "
+                  f"(b racional positivo, grado ≤ {LIMITE_GRADO}, sin raíces ni funciones)")
+    return e
+
+
+def _recurrencia_rederivada(antes, *, que: str) -> _Recurrencia:
+    """Re-deriva la condición inicial y el paso n→n+1; nunca lee ``despues``.
+
+    NOTA de honestidad: verifica que la forma cerrada SATISFACE la recurrencia
+    y los datos iniciales. NO prueba unicidad para funciones arbitrarias: no
+    hay cuantificador sobre funciones en este certificado.
+    """
+    if not isinstance(antes, dict):
+        _rechazar(f"{que}: «antes» debe ser un dict {{var, inicio, recurrencia, cerrada}}")
+    if set(antes) != {"var", "inicio", "recurrencia", "cerrada"}:
+        _rechazar(f"{que}: «antes» debe tener exactamente var, inicio, recurrencia y "
+                  f"cerrada (sin campos anidados)")
+    var = antes.get("var")
+    if not isinstance(var, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", var):
+        _rechazar(f"{que}: «{var!r}» no es un nombre de variable válido")
+    if var in ("pi", "e", "i", "j", "gamma"):
+        _rechazar(f"{que}: «{var}» es un nombre reservado, no una variable")
+
+    rec_texto = antes.get("recurrencia")
+    if not isinstance(rec_texto, str):
+        _rechazar(f"{que}: «recurrencia» debe ser texto «a(n+1) = r*a(n) + s»")
+    m = _REC_RE.fullmatch(rec_texto)
+    if not m:
+        _rechazar(f"{que}: la recurrencia debe escribirse literalmente "
+                  f"«a({var}+1) = r*a({var}) + s» (r, s racionales exactos)")
+    if m.group(1) != var:
+        _rechazar(f"{que}: la variable de la recurrencia es «{m.group(1)}», no «{var}»")
+    r = _racional_literal(m.group(2), que=f"{que} (r)")
+    s = _racional_literal(m.group(4), que=f"{que} (s)")
+    if m.group(3) == "-":
+        s = -s
+
+    crudo = antes.get("inicio")
+    if not isinstance(crudo, dict) or not 1 <= len(crudo) <= LIMITE_INICIO:
+        _rechazar(f"{que}: «inicio» debe tener entre 1 y {LIMITE_INICIO} entradas")
+    inicial: list[tuple[int, Fraction]] = []
+    for clave, valor in crudo.items():
+        if not isinstance(clave, str) or not re.fullmatch(r"[0-9]+", clave.strip()):
+            _rechazar(f"{que}: el índice inicial «{clave!r}» debe ser un entero literal")
+        indice = int(clave.strip())
+        if indice > LIMITE_INDICE_INICIO:
+            _rechazar(f"{que}: el índice inicial {indice} supera {LIMITE_INDICE_INICIO}")
+        inicial.append((indice, _racional_python(valor, que=f"{que} (inicio)")))
+    if len({i for i, _ in inicial}) != len(inicial):
+        _rechazar(f"{que}: hay índices iniciales duplicados")
+    inicial.sort()
+
+    mc = _CERRADA_RE.fullmatch(antes.get("cerrada") if isinstance(antes.get("cerrada"), str) else "")
+    if not mc:
+        _rechazar(f"{que}: «cerrada» debe ser texto «a({var}) = <expr>»")
+    if mc.group(1) != var:
+        _rechazar(f"{que}: la variable de la cerrada es «{mc.group(1)}», no «{var}»")
+    F = _cerrada_acotada(mc.group(2), var, que=f"{que} (cerrada)")
+
+    # (1) condición(es) inicial(es): sustituir y comparar por ruta exacta.
+    for indice, valor in inicial:
+        sustituida = mx.substitute(F, var, mx.Num(Fraction(indice)))
+        _exactos(sustituida, mx.Num(valor), f"{que}: condición inicial n={indice}")
+
+    # (2) paso simbólico n→n+1. Primero el mismo comparador exacto que usa
+    # induccion_polinomica; cuando no hay forma normal común (2^n) se decide con
+    # la forma normal acotada de arriba, también sin ningún método numérico.
+    n_mas_uno = mx.Add(mx.Sym(var), mx.Num(Fraction(1)))
+    paso_F = mx.substitute(F, var, n_mas_uno)
+    objetivo = mx.Add(mx.Mul(mx.Num(r), F), mx.Num(s))
+    if not _equiv_triestado(paso_F, objetivo, f"{que}: paso n→n+1"):
+        canon = _canon_exp(F, var, que, [LIMITE_TERMINOS_EXP * 4])
+        derivado = _canon_sucede(canon, que) if canon is not None else None
+        declarado = _canon_afin(canon, r, s, que) if canon is not None else None
+        if canon is None or derivado is None or declarado is None or derivado != declarado:
+            _rechazar(f"{que}: el paso n→n+1 no satisface la recurrencia declarada")
+    return _Recurrencia(var, F, mx.Call("a", (mx.Sym(var),)), r, s, tuple(inicial))
+
+
+# -- raiz_exacta: dominio acotado, signo decidible y cuadrado exacto ----------
+
+def _estructura_raiz(e: mx.Expr, *, permitir_raiz: bool,
+                     contador: list[int] | None = None) -> bool:
+    """Aritmética exacta; como mucho una sqrt cerrada como átomo en ``R``."""
+    if isinstance(e, (mx.Num, mx.Sym)):
+        return True
+    if isinstance(e, mx.Neg):
+        return _estructura_raiz(e.arg, permitir_raiz=permitir_raiz, contador=contador)
+    if isinstance(e, mx.Pow):
+        return (_estructura_raiz(e.base, permitir_raiz=permitir_raiz, contador=contador) and
+                _estructura_raiz(e.exponent, permitir_raiz=permitir_raiz, contador=contador))
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return (_estructura_raiz(e.left, permitir_raiz=permitir_raiz, contador=contador) and
+                _estructura_raiz(e.right, permitir_raiz=permitir_raiz, contador=contador))
+    if permitir_raiz and isinstance(e, mx.Root):
+        if contador is not None:
+            contador[0] += 1
+            if contador[0] > LIMITE_RAIZ_ATOMOS:
+                return False
+        return e.degree == 2 and isinstance(e.radicand, mx.Num)
+    return False
+
+
+def _tiene_raiz(e: mx.Expr) -> bool:
+    return any(isinstance(n, mx.Root) for n in mx._walk(e))
+
+
+def _raiz_bloque(e: mx.Expr, var: str | None, *, permitir_raiz: bool, que: str) -> None:
+    """Acota E/R a polinomios de grado ≤ 8 en ≤ 1 variable, sin cálculo."""
+    if mx.constants(e):
+        _rechazar(f"{que}: contiene constantes libres (π, e, i)")
+    if not _estructura_raiz(e, permitir_raiz=permitir_raiz, contador=[0]):
+        _rechazar(f"{que}: sólo aritmética exacta; se rechazan funciones (abs, ln, ...), "
+                  f"constantes, nodos de cálculo, raíces no cerradas y más de "
+                  f"{LIMITE_RAIZ_ATOMOS} raíz en R")
+    libres = mx.variables(e)
+    if var is None and libres:
+        _rechazar(f"{que}: aparece una variable fuera del dominio cerrado")
+    if var is not None and libres - {var}:
+        _rechazar(f"{que}: usa variables distintas de «{var}»")
+    if libres and _tiene_raiz(e):
+        _rechazar(f"{que}: raíz con variable: el signo y el grado no son acotables")
+    if libres:
+        try:
+            grado = _grado_polinomio(e, var)
+        except Exception as exc:  # noqa: BLE001
+            _rechazar(f"{que}: no se puede acotar el grado ({exc})")
+        if grado is None or grado > LIMITE_GRADO:
+            _rechazar(f"{que}: no es un polinomio de grado ≤ {LIMITE_GRADO} en «{var}» "
+                      f"(o usa división por la variable)")
+
+
+def _signo_raiz(R: mx.Expr, *, que: str) -> bool | None:
+    """True = ≥ 0 decidido, False = < 0 decidido, None = indecidible.
+
+    La raíz principal de radicando no negativo es no negativa (raíz par); un
+    número exacto se decide por ``Fraction``. Todo lo demás fail closed.
+    """
+    valor = _exacto_seguro(R)
+    if valor is not None:
+        return valor >= 0
+    if isinstance(R, mx.Root) and R.degree % 2 == 0:
+        radicando = _exacto_seguro(R.radicand)
+        if radicando is not None and radicando >= 0:
+            return True
+    return None
+
+
+def _diferencia_exacta(a: mx.Expr, b: mx.Expr, var: str | None, que: str
+                       ) -> bool | None:
+    """True = igual, False = distinto, None = indecidible, por forma normal."""
+    diff = mx.Sub(a, b)
+    if var is None:
+        valor = _exacto_seguro(diff)
+        if valor is not None:
+            return valor == 0
+        return None
+    try:
+        coefs = mx._coeficientes(diff, var)
+    except Exception:  # noqa: BLE001
+        return None
+    if coefs is None:
+        return None
+    return all(c == 0 for c in coefs)
+
+
+def _raiz_rederivada(antes, *, que: str) -> _Raiz:
+    """Re-deriva ``sqrt(E) = R``; devuelve su valor lógico, nunca lo lee.
+
+    No hay invocación anidada de reglas: ``antes`` es una sola igualdad y sus
+    lados son expresiones ``mx``. Las raíces anidadas se rechazan por la cota
+    estructural (una raíz cerrada como átomo en R, ninguna en E).
+
+    Dos rutas, ambas sin métodos numéricos:
+
+    1. la general, que exige decidir el signo de ``R`` por ruta exacta;
+    2. el caso acotado ``sqrt(S²) = |S|``, en el que el signo de ``S`` es
+       indecidible pero el de ``|S|`` NO necesita decidirse: es una REGLA
+       SEMÁNTICA DECLARADA del kernel (el nodo ``abs`` denota el valor absoluto,
+       que es ≥ 0 por definición). No es un cómputo ni un muestreo; se anota
+       también en la traza de la calculadora.
+    """
+    stmt = _term(antes, que=que)
+    if not isinstance(stmt, tuple):
+        _rechazar(f"{que}: se esperaba una igualdad «sqrt(E) = R» en «antes»")
+    lhs, R = stmt
+    if not isinstance(lhs, mx.Root) or lhs.degree != 2:
+        _rechazar(f"{que}: el lado izquierdo debe ser sqrt(E) o E^(1/2)")
+    E = lhs.radicand
+    libres = mx.variables(E) | mx.variables(R)
+    if len(libres) > 1:
+        _rechazar(f"{que}: E y R pueden usar a lo sumo una variable")
+    var = next(iter(libres)) if libres else None
+
+    # --- caso acotado sqrt(S²) = |S| ----------------------------------------
+    # Sólo si el lado derecho es EXACTAMENTE el nodo abs de un único argumento:
+    # un envoltorio (Neg(abs(...)), abs(...)+1, ...) NO activa la excepción y
+    # cae en la ruta general, que rechaza el nodo abs (fail closed). Lo mismo
+    # vale para un abs con aridad distinta de 1.
+    es_abs = isinstance(R, mx.Call) and R.name == "abs" and len(R.args) == 1
+    if es_abs:
+        S = R.args[0]
+        # S queda sujeta al MISMO dominio acotado que E/R en la regla general:
+        # ≤ 1 variable (ya comprobada arriba), grado ≤ 8, sin nodos de cálculo,
+        # sin funciones (en particular, sin abs anidado) y sin raíces (ni
+        # siquiera una cerrada: |sqrt(2)| no es una forma admitida aquí).
+        # El orden S → E sólo hace más claro el motivo de rechazo para el
+        # caso «abs de grado > 8»; ambas deben pasar.
+        _raiz_bloque(S, var, permitir_raiz=False, que=f"{que} (S en abs)")
+        _raiz_bloque(E, var, permitir_raiz=False, que=f"{que} (E)")
+        cuadrado = mx.Pow(R, mx.Num(Fraction(2)))
+        # |S|² ≡ S² se RE-DERIVA con el comparador exacto (mismo helper que el
+        # resto del kernel); se rechaza cualquier método numérico. Como E debe
+        # equivaler a |S|², esto fuerza E ≡ S² (cubre «S·S» y «S^2» y descarta
+        # cualquier otro radicando por ruta exacta).
+        if not _equiv_triestado(cuadrado, E, f"{que}: cuadrado del valor absoluto"):
+            _rechazar(f"{que}: |S|² no coincide con E por ruta exacta; fail closed")
+        # Declaración semántica, NO cómputo: por definición del nodo abs del
+        # kernel, |S| ≥ 0 para todo S real. Es el mismo tipo de regla declarada
+        # que «raíz principal de radicando ≥ 0 es no negativa» en _signo_raiz.
+        # No se decide el signo de S y no se evalúa numéricamente ningún punto.
+        return _Raiz(lhs, E, R, True)
+
+    # --- ruta general: signo decidible por ruta exacta ----------------------
+    _raiz_bloque(E, var, permitir_raiz=False, que=f"{que} (E)")
+    _raiz_bloque(R, var, permitir_raiz=True, que=f"{que} (R)")
+
+    cuadrado = mx.Pow(R, mx.Num(Fraction(2)))
+    if not _equiv_triestado(cuadrado, E, f"{que}: cuadrado de la raíz"):
+        decidido = _diferencia_exacta(cuadrado, E, var, que)
+        if decidido is None:
+            _rechazar(f"{que}: no se puede decidir por ruta exacta si R² coincide con E")
+        if decidido is False:
+            # Si sqrt(E) = R entonces R² = E; como R² ≠ E, la igualdad es falsa.
+            return _Raiz(lhs, E, R, False)
+
+    signo = _signo_raiz(R, que=que)
+    if signo is None:
+        _rechazar(f"{que}: el signo de R no es decidible exactamente; fail closed")
+    return _Raiz(lhs, E, R, bool(signo))
+
+
 # --- helpers de absurdo -----------------------------------------------------
 
 def _cadena_a_restricciones(texto, *, que: str):
@@ -693,12 +1218,27 @@ def _term(texto: object, *, que: str):
     trozos = texto.split("=")
     if len(trozos) > 2:
         return _parse_desigualdad(texto, que=que)
+    if len(trozos) == 2:
+        # `a(n)` es el símbolo fijo de recurrencia_lineal, no una función
+        # registrada en mx: se lee como una llamada simple, y nada más (nunca
+        # una función desconocida cualquiera, para no relajar el parser).
+        izq = _simbolo_a(trozos[0])
+        if izq is not None:
+            return izq, mx.parse(trozos[1])
     try:
         if len(trozos) == 2:
             return mx.parse(trozos[0]), mx.parse(trozos[1])
         return mx.parse(texto.strip())
     except Exception as exc:  # noqa: BLE001 - parser ajeno: no decidimos
         _rechazar(f"no se lee {que} «{texto}»: {exc}")
+
+
+def _simbolo_a(texto: str) -> mx.Call | None:
+    """Lee exactamente ``a(var)`` como ``mx.Call``; si no encaja, devuelve None."""
+    m = re.fullmatch(r"\s*a\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*", texto)
+    if m is None:
+        return None
+    return mx.Call("a", (mx.Sym(m.group(1)),))
 
 
 def _exactos(a: mx.Expr, b: mx.Expr, motivo: str) -> bool:
@@ -1087,6 +1627,43 @@ def verifica(certificado: object) -> dict:
             hip_igualdades = tuple(h for h in hipotesis if isinstance(h, tuple))
             conclusiones.append(_Absurdo(tuple(restricciones), hip_igualdades))
 
+        elif regla == "recurrencia_lineal":
+            # Todo se re-deriva en _recurrencia_rederivada: ni el «despues» ni
+            # la tesis se creen. Sólo se acepta «verdadero» o la igualdad cerrada.
+            rec = _recurrencia_rederivada(
+                antes, que=f"paso {k} (recurrencia_lineal)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if isinstance(d, _Booleano):
+                if d.valor is not True:
+                    _rechazar(f"paso {k}: la recurrencia re-derivada satisface la "
+                              f"condición inicial y el paso; el «despues» declarado no "
+                              f"coincide y no se acepta como prueba")
+            elif isinstance(d, tuple):
+                _exactos(d[0], rec.cerrada_izq, f"paso {k} (despues, lado izquierdo)")
+                _exactos(d[1], rec.F, f"paso {k} (despues, forma cerrada)")
+            else:
+                _rechazar(f"paso {k}: el «despues» de recurrencia_lineal debe ser "
+                          f"«verdadero»/True o la igualdad a(n) = F re-derivada")
+            conclusiones.append(rec)
+
+        elif regla == "raiz_exacta":
+            rz = _raiz_rederivada(antes, que=f"paso {k} (raiz_exacta)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if isinstance(d, _Booleano):
+                if d.valor != rz.valor:
+                    _rechazar(f"paso {k}: el valor de la raíz re-derivado es {rz.valor}, "
+                              f"declarado {d.valor}; el «despues» no se acepta como prueba")
+            elif isinstance(d, tuple):
+                if rz.valor is not True:
+                    _rechazar(f"paso {k}: la igualdad de la raíz re-derivada es falsa; "
+                              f"no se puede declarar como conclusión")
+                _exactos(d[0], rz.lhs, f"paso {k} (despues, lado izquierdo)")
+                _exactos(d[1], rz.R, f"paso {k} (despues, lado derecho)")
+            else:
+                _rechazar(f"paso {k}: el «despues» de raiz_exacta debe ser "
+                          f"«verdadero»/«falso», un booleano o la igualdad re-derivada")
+            conclusiones.append(rz)
+
         else:  # regla == "teorema": el llamador suministra el dato comprobado
             ref = paso.get("referencia", paso.get("teorema"))
             if not isinstance(ref, str) or ref not in teoremas:
@@ -1147,6 +1724,30 @@ def verifica(certificado: object) -> dict:
                        for h in final.hip_igualdades):
                 _rechazar("la cadena no alcanza la tesis "
                           "(la igualdad no es una hipótesis declarada)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _Recurrencia):
+        if isinstance(tesis, _Booleano):
+            if tesis.valor is not True:
+                _rechazar("la cadena no alcanza la tesis "
+                          "(recurrencia: se esperaba «verdadero»)")
+        elif isinstance(tesis, tuple):
+            _exactos(final.cerrada_izq, tesis[0],
+                     "la cadena no alcanza la tesis (recurrencia, lado izquierdo)")
+            _exactos(final.F, tesis[1],
+                     "la cadena no alcanza la tesis (recurrencia, forma cerrada)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _Raiz):
+        if isinstance(tesis, _Booleano):
+            if tesis.valor != final.valor:
+                _rechazar("la cadena no alcanza la tesis (raíz: valor lógico distinto)")
+        elif isinstance(tesis, tuple):
+            if final.valor is not True:
+                _rechazar("la cadena no alcanza la tesis "
+                          "(raíz: la igualdad re-derivada es falsa)")
+            _exactos(final.lhs, tesis[0], "la cadena no alcanza la tesis (raíz, lado izquierdo)")
+            _exactos(final.R, tesis[1], "la cadena no alcanza la tesis (raíz, lado derecho)")
         else:
             _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
     elif isinstance(tesis, tuple):

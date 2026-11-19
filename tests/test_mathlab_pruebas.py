@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 """ML-29 (HUECO #6): kernel de certificados y clasificación honesta de trazas.
 
-Los tests positivos ejercitan las 10 reglas con re-derivación real (las siete
-originales y las tres acotadas nuevas: ``desigualdad_cadena``, ``congruencia``
-y ``por_casos``); los negativos comprueban que un certificado manipulado se
+Los tests positivos ejercitan las 14 reglas con re-derivación real (las siete
+originales y las siete acotadas: ``desigualdad_cadena``, ``congruencia``,
+``por_casos``, ``induccion_polinomica``, ``absurdo``, ``recurrencia_lineal``
+y ``raiz_exacta``); los negativos comprueban que un certificado manipulado se
 rechaza con ``DISCREPANT`` (dominio) o con un sello ``discrepa`` (calculadora).
 Todos pasan por la calculadora: exigen ``C.validar_forma(r) == []`` y el sello
 ``VERIFIED`` si se acepta o ``DISCREPANT`` si se rechaza.
@@ -785,3 +786,282 @@ def test_induccion_campos_extra_se_rechazan():
     cert = cert_ind(base=(0,))
     cert["pasos"][0]["antes"]["anidada"] = {"regla": "induccion_polinomica"}
     assert_rechazado({"certificado": cert}, "exactamente var, base, L y R")
+
+
+# ---------------------------------------------------------------------------
+# dos reglas acotadas más: recurrencia lineal y raíz cuadrada exacta
+# ---------------------------------------------------------------------------
+
+
+def cert_rec(inicio=None, recurrencia="a(n+1) = 2*a(n) + 0",
+             cerrada="a(n) = 2^n", despues="verdadero", tesis=None,
+             campos=None):
+    antes = {"var": "n",
+             "inicio": {"0": "1"} if inicio is None else inicio,
+             "recurrencia": recurrencia,
+             "cerrada": cerrada}
+    return {
+        "tesis": cerrada if tesis is None else tesis,
+        "hipotesis": [],
+        "pasos": [{
+            "regla": "recurrencia_lineal",
+            "antes": antes if campos is None else campos,
+            "despues": despues,
+            "justificacion": "condición inicial y paso n→n+1 re-derivados por el kernel",
+        }],
+    }
+
+
+def cert_raiz(antes, despues="verdadero", tesis=None):
+    return {
+        "tesis": antes if tesis is None else tesis,
+        "hipotesis": [],
+        "pasos": [{
+            "regla": "raiz_exacta",
+            "antes": antes,
+            "despues": despues,
+            "justificacion": "R² se re-compara con E y el signo se decide por ruta exacta",
+        }],
+    }
+
+
+# --- recurrencia_lineal: positivos (VERIFIED) --------------------------------
+
+
+def assert_verificado_req(req):
+    """Igual que ``assert_verificado`` pero con la petición ya envuelta."""
+    return assert_verificado(req["certificado"])
+
+
+def test_recurrencia_geometrica_verificada():
+    r = assert_verificado_req({"certificado": cert_rec()})
+    assert r.exacto["pasos_verificados"] == 1
+    assert r.exacto["tesis"] == "a(n) = 2^n"
+
+
+def test_recurrencia_afin_verificada():
+    assert_verificado_req({"certificado": cert_rec(
+        inicio={"0": "0"}, recurrencia="a(n+1) = 3*a(n) + 2",
+        cerrada="a(n) = 3^n - 1")})
+
+
+def test_recurrencia_constante_verificada():
+    assert_verificado_req({"certificado": cert_rec(
+        inicio={"0": "5"}, recurrencia="a(n+1) = 1*a(n) + 0",
+        cerrada="a(n) = 5")})
+
+
+def test_recurrencia_condicion_inicial_en_uno_verificada():
+    assert_verificado_req({"certificado": cert_rec(inicio={"1": "2"})})
+
+
+def test_recurrencia_polinomica_con_tesis_booleana():
+    assert_verificado_req({"certificado": cert_rec(
+        inicio={"0": "0"}, recurrencia="a(n+1) = 1*a(n) + 1",
+        cerrada="a(n) = n", despues=True, tesis="verdadero")})
+
+
+def test_recurrencia_despues_puede_ser_la_igualdad_cerrada():
+    assert_verificado_req({"certificado": cert_rec(despues="a(n) = 2^n")})
+
+
+# --- recurrencia_lineal: negativos (DISCREPANT) ------------------------------
+
+
+def test_recurrencia_paso_n_mas_uno_errado_rechazado():
+    # La inicial coincide (1), pero F(n+1) ≠ 2·F(n) para F = 2^n + n.
+    assert_rechazado({"certificado": cert_rec(
+        cerrada="a(n) = 2^n + n")}, "paso n→n+1")
+
+
+def test_recurrencia_condicion_inicial_errada_rechazada():
+    assert_rechazado({"certificado": cert_rec(inicio={"0": "2"})},
+                     "condición inicial")
+
+
+def test_recurrencia_coeficiente_no_racional_rechazado():
+    assert_rechazado({"certificado": cert_rec(
+        recurrencia="a(n+1) = pi*a(n) + 0")}, "no es un racional exacto")
+
+
+def test_recurrencia_grado_mayor_que_8_rechazado():
+    assert_rechazado({"certificado": cert_rec(
+        inicio={"0": "0"}, cerrada="a(n) = n^9")}, "grado ≤ 8")
+
+
+def test_recurrencia_campo_faltante_rechazado():
+    campos = {"var": "n", "inicio": {"0": "1"},
+              "recurrencia": "a(n+1) = 2*a(n) + 0"}
+    assert_rechazado({"certificado": cert_rec(campos=campos)}, "exactamente")
+
+
+def test_recurrencia_despues_falso_rechazado():
+    assert_rechazado({"certificado": cert_rec(despues="falso")}, "no coincide")
+
+
+def test_recurrencia_variable_extra_rechazada():
+    assert_rechazado({"certificado": cert_rec(cerrada="a(n) = 2^m")},
+                     "variables distintas")
+
+
+# --- raiz_exacta: positivos (VERIFIED) ---------------------------------------
+
+
+def test_raiz_racional_cuadrada_verificada():
+    r = assert_verificado_req({"certificado": cert_raiz("sqrt(4) = 2")})
+    assert r.exacto["pasos_verificados"] == 1
+    assert r.exacto["tesis"] == "sqrt(4) = 2"
+
+
+def test_raiz_irracional_raiz_principal_positiva_verificada():
+    # sqrt(2) no es racional, pero es una raíz principal cerrada y no negativa.
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(2) = sqrt(2)", despues="verdadero", tesis="verdadero")})
+
+
+def test_raiz_racional_negativa_da_falso():
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(4) = -2", despues="falso", tesis="falso")})
+
+
+def test_raiz_cuadrado_errado_da_falso():
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(4) = 3", despues="falso", tesis="falso")})
+
+
+def test_raiz_exponente_fraccionario_verificada():
+    assert_verificado_req({"certificado": cert_raiz("9^(1/2) = 3")})
+
+
+def test_raiz_racional_no_entera_verificada():
+    assert_verificado_req({"certificado": cert_raiz("sqrt(4/9) = 2/3")})
+
+
+# --- raiz_exacta: negativos (DISCREPANT) -------------------------------------
+
+
+def test_raiz_signo_simbolico_indecidible_rechazado():
+    # R² = E es cierto, pero el signo de x no se decide: fail closed.
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = x")},
+                     "signo de R no es decidible")
+
+
+def test_raiz_metodo_no_exacto_rechazado(monkeypatch):
+    # Ni siquiera un comparador fraudulento con método numérico abre la puerta.
+    monkeypatch.setattr(PR.V, "check_equivalence",
+                        lambda a, b: (True, "comparación numérica", "puntos"))
+    assert_rechazado({"certificado": cert_raiz(
+        "sqrt(2) = 3", despues="falso", tesis="falso")}, "método no es exacto")
+
+
+def test_raiz_raices_anidadas_rechazadas():
+    assert_rechazado({"certificado": cert_raiz("sqrt(sqrt(16)) = 2")},
+                     "raíces no cerradas")
+
+
+def test_raiz_tesis_no_alcanzada_rechazada():
+    assert_rechazado({"certificado": cert_raiz(
+        "sqrt(4) = 2", despues="verdadero", tesis="sqrt(9) = 3")},
+        "no alcanza la tesis")
+
+
+def test_raiz_grado_mayor_que_8_rechazado():
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^9) = x")}, "grado ≤ 8")
+
+
+def test_raiz_abs_no_soportada_rechazada():
+    # La excepción acotada es SÓLO el nodo abs desnudo como lado derecho: con
+    # un envoltorio aritmético el nodo abs sigue sin aceptarse (fail closed).
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = abs(x) + 1")}, "funciones")
+
+
+def test_raiz_constante_libre_rechazada():
+    assert_rechazado({"certificado": cert_raiz("sqrt(pi) = 2")}, "constantes libres")
+
+
+def test_raiz_varias_raices_cerradas_rechazada():
+    # Dos átomos de raíz en R superan la cota documentada (1), aunque el
+    # producto tenga un valor exacto: el kernel no decide el signo ahí.
+    assert_rechazado({"certificado": cert_raiz("sqrt(8) = sqrt(2)*sqrt(4)")},
+                     "más de 1 raíz en R")
+
+
+# ---------------------------------------------------------------------------
+# raiz_exacta: caso acotado sqrt(S²) = |S| (identidad clásica)
+# ---------------------------------------------------------------------------
+
+
+def test_raiz_abs_identidad_clasica_verificada():
+    # sqrt(x²) = |x|: |S|² ≡ S² se re-deriva por ruta exacta y |S| ≥ 0 se
+    # declara por semántica del nodo abs (no se decide el signo de x).
+    r = assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(x^2) = |x|", despues="verdadero", tesis="sqrt(x^2) = |x|")})
+    assert r.exacto["pasos_verificados"] == 1
+    assert r.exacto["tesis"] == "sqrt(x^2) = |x|"
+
+
+def test_raiz_abs_binomial_verificada():
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt((x+1)^2) = |x+1|", despues="verdadero", tesis="sqrt((x+1)^2) = |x+1|")})
+
+
+def test_raiz_abs_instancia_numerica_verificada():
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(4) = |-2|", despues="verdadero", tesis="sqrt(4) = |-2|")})
+
+
+def test_raiz_abs_despues_puede_ser_la_igualdad_rederivada():
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(x^2) = |x|", despues="sqrt(x^2) = |x|", tesis="verdadero")})
+
+
+def test_raiz_abs_tesis_booleana_verificada():
+    r = assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(x^2) = |x|", despues="verdadero", tesis="verdadero")})
+    assert r.exacto["veredicto"] == "probada"
+
+
+def test_raiz_abs_grado_dentro_de_la_cota_verificada():
+    # S = x^4 (grado 4), E = x^8 (grado 8): ambos dentro de LIMITE_GRADO.
+    assert_verificado_req({"certificado": cert_raiz(
+        "sqrt(x^8) = |x^4|", despues="verdadero", tesis="sqrt(x^8) = |x^4|")})
+
+
+def test_raiz_abs_no_acepta_signo_simbolico_sin_abs():
+    # Regresión: la excepción no abre la puerta a sqrt(x²)=x; el signo de x
+    # sigue siendo indecidible y el kernel falla cerrado.
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = x")},
+                     "signo de R no es decidible")
+
+
+def test_raiz_abs_negada_rechazada():
+    # -|x| tiene envoltorio Neg: no activa el caso abs y el nodo abs se rechaza.
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = -|x|")}, "funciones")
+
+
+def test_raiz_abs_anidada_rechazada():
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = abs(abs(x))")}, "funciones")
+
+
+def test_raiz_abs_de_raiz_rechazada():
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = abs(sqrt(x))")}, "funciones")
+
+
+def test_raiz_abs_grado_mayor_que_8_rechazada():
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^18) = abs(x^9)")}, "grado ≤ 8")
+
+
+def test_raiz_abs_variable_extra_rechazada():
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2) = abs(x*y)")},
+                     "a lo sumo una variable")
+
+
+def test_raiz_abs_radicando_no_es_cuadrado_de_S_rechazado():
+    # |x|² ≡ x², no ≡ x²+1: el cuadrado no coincide por ruta exacta.
+    assert_rechazado({"certificado": cert_raiz("sqrt(x^2+1) = |x|")},
+                     "|S|² no coincide con E por ruta exacta")
+
+
+def test_raiz_abs_constante_libre_en_S_rechazada():
+    assert_rechazado({"certificado": cert_raiz("sqrt(pi^2) = |pi|")},
+                     "constantes libres")

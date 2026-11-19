@@ -46,6 +46,32 @@ def _no(mensaje: str) -> UnsupportedError:
 limpio = Q.limpio
 
 
+def _cachea_valor_raiz_real() -> None:
+    """Memoiza la valoración numérica de ``mx.RealRoot`` (no su definición exacta).
+
+    ``mx._raiz_real`` vuelve a aislar por Sturm la raíz en cada aparición; con
+    cinco raíces exactas en una inversa, ``limpio`` y la ida y vuelta repiten
+    ese cálculo cientos de veces. El nodo es inmutable y su valor depende solo
+    de (polinomio, índice), así que memorizarlo no cambia ningún resultado:
+    acelera la comprobación numérica sin tocar la representación exacta.
+    """
+    from functools import lru_cache
+
+    original = mx._raiz_real
+    if getattr(original, "_con_cache", False):
+        return
+
+    @lru_cache(maxsize=1024)
+    def cached(e):
+        return original(e)
+
+    cached._con_cache = True
+    mx._raiz_real = cached
+
+
+_cachea_valor_raiz_real()
+
+
 def _racional(e: mx.Expr) -> mx.Expr:
     from academic_core.domain.circuits.mathlab import multiple as MI
 
@@ -947,10 +973,184 @@ def simples(num: list, den: list[Fraction]) -> tuple[list, list[Simple]]:
     return entera, out
 
 
+def _factores_grado_alto(den: list[Fraction]) -> list:
+    """Factores irreducibles de grado ≥ 5 del denominador (lista de coeficientes ℚ)."""
+    from academic_core.domain.circuits.mathlab import algebra as AL
+
+    recortado = AL._p_recorta([Fraction(c) for c in den])
+    return [q for q, _m in AL.factores_irreducibles(recortado) if len(q) - 1 >= 5]
+
+
+def _numeraliza_raices(e, mapa: dict):
+    """Sustituye cada ``mx.RealRoot`` por su float certificado ya calculado.
+
+    Solo para la comprobación numérica interna: evita volver a aislar la misma
+    raíz por Sturm en cada aparición y en cada punto de evaluación.
+    """
+    import dataclasses
+
+    if isinstance(e, mx.RealRoot):
+        return mapa.get((mx.text(e.poli), e.var, e.indice), e)
+    if not dataclasses.is_dataclass(e) or isinstance(e, (mx.Num, mx.Sym)):
+        return e
+    cambios = {}
+    for campo in dataclasses.fields(e):
+        v = getattr(e, campo.name)
+        if isinstance(v, mx.Expr):
+            cambios[campo.name] = _numeraliza_raices(v, mapa)
+        elif isinstance(v, tuple):
+            cambios[campo.name] = tuple(_numeraliza_raices(x, mapa)
+                                        if isinstance(x, mx.Expr) else x for x in v)
+    return dataclasses.replace(e, **cambios) if cambios else e
+
+
+def _renombra_raices(simb: list, defs: list, desplazamiento: int) -> tuple[list, list]:
+    """Corre los nombres r₁, r₂… del resto de la fracción para no chocar con los del factor grande."""
+    if desplazamiento <= 0:
+        return simb, defs
+    import re
+
+    mapa = {}
+    defs2 = []
+    for nombre, expr in defs:
+        if re.fullmatch(r"r\d+", nombre):
+            nuevo = f"r{int(nombre[1:]) + desplazamiento}"
+            mapa[mx.Sym(nombre)] = mx.Sym(nuevo)
+            defs2.append((nuevo, expr))
+        else:
+            defs2.append((nombre, expr))
+
+    def cambia(e):
+        for viejo, nuevo in mapa.items():
+            e = mx.substitute(e, viejo.name, nuevo)
+        return e
+
+    simb2 = [Q.Termino(cambia(x.coef), x.n, cambia(x.alfa), x.tipo, cambia(x.beta))
+             for x in simb]
+    return simb2, defs2
+
+
+def inversa_raices_reales(num: list, den: list[Fraction]):
+    """L⁻¹{num/den} con factor irreducible de grado ≥ 5, escrita con raíces exactas.
+
+    Si q es ese factor (libre de repeticiones y con todas sus raíces reales), la
+    identidad de Bézout separa num/den = num₁/q + num₂/R y, en ℚ[r]/(q),
+
+        A(r) = num₁(r)/q′(r) = num₁(r)·(q′)⁻¹ mod q,
+
+    de modo que L⁻¹{num₁/q} = Σ_r A(r)·e^{rt} con r la k-ésima raíz real de q
+    (:class:`mx.RealRoot`, índice certificado por Sturm en :mod:`raices`). No hay
+    fórmula por radicales (Abel–Ruffini), pero «la k-ésima raíz real de q» es el
+    número exacto. Si q tiene raíces complejas, está repetido, o la verificación
+    (identidad de Bézout, congruencia en el cociente o acuerdo con el camino
+    numérico en puntos nombrados) falla, se cierra con UnsupportedError: nunca se
+    devuelve un resultado numérico etiquetado como exacto.
+    """
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import cubica as CU
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    VAR = "x"          # ligada dentro de mx.RealRoot; no choca con s (frecuencia) ni t
+    cero = mx.Num(Fraction(0))
+    denq = AL._p_recorta([Fraction(c) for c in den])
+    if len(denq) < 2:
+        raise _no("el denominador no tiene raíces (no hay inversa modal)")
+    lider = denq[-1]
+    denm = [c / lider for c in denq]
+    nume = [limpio(mx.Div(c, Q.num(lider))) for c in num]
+    factores = [(q, m) for q, m in AL.factores_irreducibles(denm) if len(q) - 1 >= 5]
+    if not factores:
+        raise _no("el denominador no tiene factores irreducibles de grado ≥ 5")
+    q, m = factores[0]
+    q = [c / q[-1] for c in q]
+    grado = len(q) - 1
+    if m != 1:
+        raise _no(f"el factor irreducible {AL._texto_poli(q)} de grado {grado} aparece "
+                  "repetido: los residuos de raíz múltiple no están en este alcance exacto")
+    division, resto = AL._p_divmod(denm, q)
+    R = AL._p_recorta(division)
+    if any(x != 0 for x in resto):
+        raise _no("la factorización del denominador no pasa la comprobación exacta")
+
+    # raíces certificadas: el índice de cada RealRoot lo fija Sturm en raices.py
+    ceros = RZ.raices_polinomio(q, var=VAR)
+    if len(ceros.raices) != grado or any(not isinstance(r.valor, mx.RealRoot)
+                                         for r in ceros.raices):
+        raise _no(f"{AL._texto_poli(q)} de grado {grado} tiene raíces complejas: no son "
+                  "mx.RealRoot y el motor no las representa exactamente")
+
+    # separación por Bézout: num/den = num₁/q + num₂/R
+    u, v = CU._bezout(q, R)
+    uq_p, vr_p = AL._p_mul(u, q), AL._p_mul(v, R)
+    tam = max(len(uq_p), len(vr_p))
+    identidad = AL._p_recorta([
+        (uq_p[i] if i < len(uq_p) else Fraction(0)) +
+        (vr_p[i] if i < len(vr_p) else Fraction(0)) for i in range(tam)])
+    if len(identidad) != 1 or identidad[0] != 1:
+        raise _no("Bézout no certifica que el factor grande es primo con el resto")
+    vq = [Q.num(c) for c in v]
+    uq = [Q.num(c) for c in u]
+    _coc, num1 = CU._divmod_expr(_p_mul(nume, vq), q)
+    num2 = _p_suma(_p_mul(nume, uq), _p_mul(_coc, [Q.num(c) for c in R]))
+    recon = _p_suma(_p_mul(num1, [Q.num(c) for c in R]),
+                    _p_mul(num2, [Q.num(c) for c in q]))
+    rec = [limpio(c) for c in recon]
+    if any(not Q.es_cero(limpio(mx.Sub(rec[i] if i < len(rec) else cero, c)))
+           for i, c in enumerate(nume)) or \
+            any(not Q.es_cero(c) for c in rec[len(nume):]):
+        raise _no("la descomposición en fracciones simples no pasa la comprobación exacta")
+
+    # inverso de q′ en el cociente ℚ[r]/(q): A·q′ ≡ num₁ (mod q)
+    num1q = _como_q(num1)
+    if num1q is None:
+        raise _no("el numerador del factor grande no tiene coeficientes racionales")
+    dq = [k * q[k] for k in range(1, len(q))]
+    inv_dq, _ = CU._bezout(dq, q)
+    _, A = AL._p_divmod(AL._p_mul(num1q, inv_dq), q)
+    if AL._p_divmod(AL._p_mul(A, dq), q)[1] != AL._p_recorta(list(num1q)):
+        raise _no("A(r)·q′(r) ≢ num₁(r) (mod q): falla la verificación en el cociente ℚ[r]/(q)")
+    Acuerpo = _p_expr([Q.num(c) for c in A], VAR)
+
+    exacto: Q.Cuasi = []
+    simb: Q.Cuasi = []
+    defs: list = []
+    for r in ceros.raices:
+        nombre = f"r{1 + sum(1 for d in defs if d[0].startswith('r'))}"
+        simb.append(Q.Termino(limpio(mx.substitute(Acuerpo, VAR, mx.Sym(nombre))),
+                              0, mx.Sym(nombre), "1", cero))
+        defs.append((nombre, r.valor))
+        exacto.append(Q.Termino(limpio(mx.substitute(Acuerpo, VAR, r.valor)),
+                                0, r.valor, "1", cero))
+    exacto = Q.normaliza(exacto)
+
+    resto_exacto, simb2, defs2, entera, aprox = inversa_racional(num2, R)
+    if aprox:
+        raise _no("el resto del denominador solo tiene raíces numéricas: no se puede "
+                  "etiquetar la inversa completa como exacta")
+    desplazamiento = sum(1 for d in defs if d[0].startswith("r"))
+    simb2, defs2 = _renombra_raices(simb2 or [], defs2 or [], desplazamiento)
+    g = Q.suma(exacto, resto_exacto)
+
+    # oráculo independiente: la inversa numérica antigua en puntos nombrados
+    try:
+        gnum = inversa_numerica(num, den)
+    except UnsupportedError as exc:
+        raise _no(f"verificación numérica no disponible para {AL._texto_poli(denq)}: {exc}") from None
+    mapa = {(mx.text(r.valor.poli), r.valor.var, r.valor.indice): mx.num(r.x)
+            for r in ceros.raices}
+    ge = _numeraliza_raices(Q.a_expr(g, "t"), mapa)
+    gn = Q.a_expr(gnum, "t")
+    for tv in (0.3, 1.1, 2.3):
+        a, b = mx.valor_real(ge, {"t": tv}), mx.valor_real(gn, {"t": tv})
+        if a is None or b is None or abs(a - b) > 1e-6 * max(1.0, abs(b)):
+            raise _no(f"la inversa exacta y la numérica no concuerdan en t = {tv}")
+    return g, simb + simb2, defs + defs2, entera, False
+
+
 def inversa_racional(num: list, den: list[Fraction]):
     """(exacto, simbólico | None, definiciones, entera, aproximada) de L⁻¹{num/den}:
     fracciones simples; cúbicas irreducibles por Cardano exacto; grado ≥ 4 irreducible
-    (sin fórmula manejable) por residuos numéricos."""
+    por residuos en raíces reales exactas (Abel–Ruffini, ``mx.RealRoot``)."""
     from academic_core.domain.circuits.mathlab import cubica as CU
 
     try:
@@ -962,6 +1162,8 @@ def inversa_racional(num: list, den: list[Fraction]):
     except UnsupportedError as exc:
         if "grado ≥ 3" not in str(exc):
             raise
+    if _factores_grado_alto(den):
+        return inversa_raices_reales(num, den)
     try:
         sep = CU.separa(num, den)
     except UnsupportedError:
@@ -1450,8 +1652,15 @@ def inversa(F: mx.Expr | str, s: str = S, t: str = "t", trace: Trace | None = No
             definiciones.extend(defs)
             aproximada = aproximada or aprox
             if aprox:
-                trace.aviso("laplace.numerica", f"{mx.text(R)}: factor irreducible de grado ≥ 4; "
-                            "residuos en raíces numéricas")
+                trace.aviso("laplace.numerica", f"{mx.text(R)}: factor irreducible sin raíces "
+                            "reales exactas; residuos en raíces numéricas")
+            elif _factores_grado_alto(_num_den(R, s)[1]):
+                trace.regla("laplace.abel", f"{mx.text(R)}: factor irreducible de grado ≥ 5 "
+                            "con todas sus raíces reales; inversa modal Σ_r A(r)·e^(rt) con "
+                            "r = raíz certificada por Sturm y A(r) = N(r)/P′(r) en ℚ[r]/(P)",
+                            why="Abel–Ruffini prohíbe la fórmula por radicales, no el número exacto: "
+                                "el polinomio y el índice de la raíz lo determinan; Bézout separa "
+                                "el factor del resto y el cociente da el residuo")
             else:
                 trace.regla("laplace.cardano", f"{mx.text(R)}: cúbica irreducible resuelta "
                             "exactamente (Cardano / forma trigonométrica); residuos "
@@ -1497,6 +1706,16 @@ def _verifica_inversa(F: mx.Expr, r: Inversa, s: str, trace: Trace) -> None:
     G = total if total is not None else mx.Num(Fraction(0))
     if s != S:
         G = mx.substitute(G, S, mx.Sym(s))
+    # Las raíces exactas ya están certificadas: se evalúan una sola vez y se
+    #sustituyen por su valor para no re-aislarlas por Sturm en cada punto.
+    mapa = {}
+    for _nombre, valor in r.definiciones:
+        if isinstance(valor, mx.RealRoot):
+            v = mx.valor_real(valor, {})
+            if v is not None:
+                mapa[(mx.text(valor.poli), valor.var, valor.indice)] = mx.num(float(v))
+    if mapa:
+        G = _numeraliza_raices(G, mapa)
 
     if r.periodo is not None:
         den_per = mx.Sub(mx.Num(Fraction(1)), mx.Call("exp", (limpio(mx.Neg(mx.Mul(r.periodo, mx.Sym(s)))),)))

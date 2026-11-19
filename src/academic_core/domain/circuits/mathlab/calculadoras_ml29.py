@@ -6,13 +6,17 @@ Operación registrada: ``verifica_demostracion``.
 * Con ``{"certificado": {...}}`` re-deriva cada paso en :mod:`pruebas` y, si
   todos pasan, devuelve un sello ``VERIFIED`` con el detalle del kernel.
   Un certificado rechazado se convierte en sello ``DISCREPANT`` (no se cae).
-  El kernel cubre doce reglas: ``identidad``, ``sustitucion``,
+  El kernel cubre catorce reglas: ``identidad``, ``sustitucion``,
   ``transitividad``, ``hipotesis``, ``teorema``, ``pertenencia_finita``,
   ``cuantificador_finito``, ``desigualdad_cadena`` (racionales, ≤16 términos),
   ``congruencia`` (enteros, 1 o 2 enunciados), ``por_casos`` (partición finita
-  declarada, ≤64 valores), ``induccion_polinomica`` (grado ≤8, 1..4 bases en 0..8)
-  y ``absurdo`` (2..8 cadenas racionales, ≤16 términos por cadena); las cotas se
-  anotan en la traza.
+  declarada, ≤64 valores), ``induccion_polinomica`` (grado ≤8, 1..4 bases en 0..8),
+  ``absurdo`` (2..8 cadenas racionales, ≤16 términos por cadena),
+  ``recurrencia_lineal`` (1..8 condiciones iniciales, forma cerrada c·b^n·n^k
+  con grado ≤8) y ``raiz_exacta`` (raíz cuadrada, ≤1 variable, grado ≤8; signo
+  decidible exactamente, más el caso acotado ``sqrt(S²)=|S|`` en el que la
+  no negatividad de ``|S|`` es una REGLA SEMÁNTICA DECLARADA del kernel, no un
+  cómputo); las cotas y esa declaración se anotan en la traza.
 * Con ``{"traza": "id"}`` devuelve la clasificación honesta de una de las 6
   trazas axiomáticas citadas de ``teoremas_calculo.py``. NO se afirma que esté
   verificada: el sello es ``NUMERIC_ONLY`` y el veredicto ``NO VERIFICADO``.
@@ -21,6 +25,7 @@ Operación registrada: ``verifica_demostracion``.
 from __future__ import annotations
 
 from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import pruebas as PR
 from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
 from academic_core.domain.circuits.mathlab import verify as V
@@ -34,7 +39,7 @@ _TOPES_REGLA = {
     "cuantificador_finito": PR.LIMITE_PARATODO,
 }
 
-#: las cinco reglas acotadas nuevas del kernel también dejan visible su cota (y
+#: las siete reglas acotadas nuevas del kernel también dejan visible su cota (y
 #: su limitación) en la traza, sin cambiar el texto de las dos reglas de arriba.
 _NOTAS_REGLA = {
     "desigualdad_cadena": f"cadena de racionales, ≤{PR.LIMITE_CADENA} términos",
@@ -47,7 +52,32 @@ _NOTAS_REGLA = {
     "absurdo": (
         f"contradicción de orden racional, 2..{PR.LIMITE_ABSURDO} cadenas, "
         f"≤{PR.LIMITE_CADENA} términos por cadena; no es refutación general"),
+    "recurrencia_lineal": (
+        f"recurrencia a(n+1)=r*a(n)+s, 1..{PR.LIMITE_INICIO} iniciales "
+        f"(índices ≤{PR.LIMITE_INDICE_INICIO}), forma cerrada c·b^n·n^k con "
+        f"grado ≤ {PR.LIMITE_GRADO}; no prueba unicidad"),
+    "raiz_exacta": (
+        f"raíz cuadrada sqrt(E)=R, ≤1 variable, grado ≤ {PR.LIMITE_GRADO}, "
+        "signo de R decidible exactamente; caso acotado sqrt(S²)=|S|: la "
+        "no negatividad de |S| es REGLA SEMÁNTICA DECLARADA del kernel, no un "
+        "cómputo; raíces simbólicas se rechazan"),
 }
+
+
+def _raiz_usa_abs(antes) -> bool:
+    """¿El «antes» de un paso raiz_exacta tiene como lado derecho un abs único?
+
+    Sólo sirve para anotar la traza; el kernel ya re-derivó el paso antes de
+    llegar aquí, así que un «antes» aceptado por esta ruta siempre encaja.
+    Cualquier duda de parseo devuelve False (no se afirma nada en la traza).
+    """
+    if not isinstance(antes, str) or "=" not in antes:
+        return False
+    try:
+        rhs = mx.parse(antes.split("=", 1)[1])
+    except Exception:  # noqa: BLE001 - la traza nunca inventa una justificación
+        return False
+    return isinstance(rhs, mx.Call) and rhs.name == "abs" and len(rhs.args) == 1
 
 
 @con_discrepancia
@@ -107,6 +137,14 @@ def _verifica_demostracion(peticion: C.Peticion) -> C.Resultado:
                     before=str(paso.get("antes", "")),
                     after=str(paso.get("despues", "")),
                     why=str(paso.get("justificacion", "")) or "sin justificación declarada")
+        if regla == "raiz_exacta" and _raiz_usa_abs(paso.get("antes")):
+            traza.metodo(
+                "pruebas.raiz_abs_semantica",
+                "no negatividad de |S| declarada por semántica del nodo abs",
+                why="el kernel declara que el nodo abs denota el valor absoluto "
+                    "(≥ 0 por definición): no se calcula ni se decide el signo "
+                    "de S; |S|² ≡ S² se re-derivió por ruta exacta",
+            )
     traza.verificacion("pruebas.veredicto", informe["detalle"],
                        after=str(informe["pasos_verificados"]))
     exacto = dict(informe)

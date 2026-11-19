@@ -766,7 +766,9 @@ def _s_compone(coefs_f: list[mx.Expr], t: _Serie | None, n: int) -> _Serie | Non
 def _s_pot(a: _Serie, q: Fraction, n: int) -> _Serie:
     """(c₀u^m(1 + t))^q, with c₀ > 0 unless q is an integer."""
     if (a.m * q).denominator != 1:
-        raise _no(f"orden {a.m}·{q} no entero: haría falta una serie de Puiseux")
+        # Señal de delegación, no un «no implementado»: el envoltorio _laurent
+        # rehace la serie con U = s^d (la misma sustitución de _puiseux).
+        raise _no(f"Puiseux: orden {a.m}·{q} no entero; rehacer con U = s^d")
     c0 = a.c[0]
     negativo = q.denominator != 1 and (mx.valor_real(c0, {}) or 0) < 0
     if q.denominator != 1 and (mx.valor_real(c0, {}) or 0) == 0:
@@ -875,25 +877,28 @@ def _taylor_funcion(nombre: str, a0: mx.Expr, n: int) -> list[mx.Expr]:
     return salida
 
 
-def _laurent(e: mx.Expr, n: int = TERMINOS) -> _Serie | None:
-    if not mx.depends(e, U):
+def _laurent_rec(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
+    """Serie de Laurent truncada de ``e`` alrededor de 0 en ``var`` (U por omisión).
+    Los coeficientes son exactos: v^m·(c₀+…+c_{n−1}v^{n−1}). Un orden no
+    entero levanta la señal «Puiseux» que atiende el envoltorio ``_laurent``."""
+    if not mx.depends(e, var):
         return None if _cero(e) else _constante(_s(e), n)
     if isinstance(e, mx.Sym):
         return _Serie(1, (mx.Num(Fraction(1)),) + (mx.Num(Fraction(0)),) * (n - 1))
     if isinstance(e, mx.Neg):
-        return _s_neg(_laurent(e.arg, n))
+        return _s_neg(_laurent_rec(e.arg, n, var))
     if isinstance(e, mx.Mul):
-        a, b = _laurent(e.left, n), _laurent(e.right, n)
+        a, b = _laurent_rec(e.left, n, var), _laurent_rec(e.right, n, var)
         return None if a is None or b is None else _s_mul(a, b)
     if isinstance(e, mx.Div):
-        a, b = _laurent(e.left, n), _laurent(e.right, n)
+        a, b = _laurent_rec(e.left, n, var), _laurent_rec(e.right, n, var)
         if b is None:
             raise _error("UNDEFINED", "división por algo idénticamente 0")
         return None if a is None else _s_mul(a, _s_inv(b))
     if isinstance(e, mx.Add):
-        return _s_add(_laurent(e.left, n), _laurent(e.right, n))
+        return _s_add(_laurent_rec(e.left, n, var), _laurent_rec(e.right, n, var))
     if isinstance(e, mx.Sub):
-        return _s_add(_laurent(e.left, n), _s_neg(_laurent(e.right, n)))
+        return _s_add(_laurent_rec(e.left, n, var), _s_neg(_laurent_rec(e.right, n, var)))
     if isinstance(e, (mx.Pow, mx.Root)) or (isinstance(e, mx.Call) and
                                             e.name in ("sqrt", "raiz", "raiz2")):
         if isinstance(e, mx.Pow):
@@ -902,10 +907,10 @@ def _laurent(e: mx.Expr, n: int = TERMINOS) -> _Serie | None:
             base, expo = e.radicand, mx.Num(Fraction(1, e.degree))
         else:
             base, expo = e.args[0], mx.Num(Fraction(1, 2))
-        if mx.depends(expo, U):
-            return _laurent(mx.Call("exp", (mx.Mul(expo, mx.Call("ln", (base,))),)), n)
+        if mx.depends(expo, var):
+            return _laurent_rec(mx.Call("exp", (mx.Mul(expo, mx.Call("ln", (base,))),)), n, var)
         q = mx.exact_value(expo)
-        a = _laurent(base, n)
+        a = _laurent_rec(base, n, var)
         if q is None:
             raise _no(f"exponente no racional en {mx.text(e)}")
         if a is None:
@@ -915,10 +920,10 @@ def _laurent(e: mx.Expr, n: int = TERMINOS) -> _Serie | None:
         return _s_pot(a, Fraction(q), n)
     if isinstance(e, mx.Call):
         if e.name in _REESCRITURAS:
-            return _laurent(_REESCRITURAS[e.name](e.args[0]), n)
+            return _laurent_rec(_REESCRITURAS[e.name](e.args[0]), n, var)
         if e.name in ("log",) or len(e.args) != 1:
             raise _no(f"no sé desarrollar {mx.text(e)}")
-        a = _laurent(e.args[0], n)
+        a = _laurent_rec(e.args[0], n, var)
         if a is not None and a.m < 0:
             raise _no(f"{e.name} de algo que tiende a infinito: fuera de las series")
         if a is None or a.m > 0:
@@ -934,6 +939,77 @@ def _laurent(e: mx.Expr, n: int = TERMINOS) -> _Serie | None:
         coefs = _taylor_funcion(e.name, a0, min(n, len(a.c) if a else n))
         return _s_compone(coefs, t, min(n, len(a.c) if a else n))
     raise _no(f"no sé desarrollar {mx.text(e)}")
+
+
+def _indices_puiseux(e: mx.Expr) -> set[int]:
+    """Denominadores de las potencias fraccionarias de ``e`` en U."""
+    indices: set[int] = set()
+
+    def busca(n):
+        if isinstance(n, mx.Pow):
+            q = mx.exact_value(n.exponent)
+            if q is not None and mx.depends(n.base, U):
+                qf = Fraction(q)
+                if qf.denominator > 1:
+                    indices.add(qf.denominator)
+        if isinstance(n, mx.Root) and mx.depends(n.radicand, U):
+            indices.add(n.degree)
+        if isinstance(n, mx.Call) and n.name in ("sqrt", "raiz", "raiz2") \
+                and len(n.args) == 1 and mx.depends(n.args[0], U):
+            indices.add(2)
+        for h in _hijos_l(n):
+            busca(h)
+
+    busca(e)
+    return indices
+
+
+def _laurent(e: mx.Expr, n: int = TERMINOS, var: str = U) -> _Serie | None:
+    """Envoltorio de ``_laurent_rec``: si una potencia fraccionaria produce un
+    orden no entero, rehace la serie con la misma sustitución v = s^d de
+    ``_puiseux`` (v = U^(1/d), d = mcm de los denominadores). El orden y el
+    coeficiente principal de la serie devuelta son exactos; solo se garantizan
+    los coeficientes alineados con la rejilla de U, que es lo que consume
+    ``_principal_laurent``. Ante una rama ambigua o un exponente no
+    simplificable, ``_laurent_rec`` vuelve a levantar la señal y se falla
+    cerrado."""
+    try:
+        return _laurent_rec(e, n, var)
+    except NoSe as exc:
+        if "Puiseux" not in str(exc):
+            raise
+        from academic_core.domain.circuits.mathlab import multiple as MI
+
+        try:
+            limpio = MI._limpio(e)     # p. ej. √(1+1/u−1) → √u, 1/(1/u) → u
+        except Exception:  # noqa: BLE001 - ante la duda, la forma original
+            limpio = e
+        indices = _indices_puiseux(limpio)
+        d = 1
+        for k in indices:
+            d = d * k // math.gcd(d, k)
+        if d == 1:
+            # la simplificación eliminó las potencias fraccionarias
+            # (p. ej. √u·√u → u): reintentar con la forma limpia
+            return _laurent_rec(limpio, n, var)
+        s = "_s"
+        nueva0 = mx.substitute(limpio, U, mx.Pow(mx.Sym(s), mx.Num(Fraction(d))))
+        try:
+            nueva0 = MI._limpio(nueva0)
+        except Exception:  # noqa: BLE001
+            pass
+        nueva = _potencia_entera(nueva0, s, d)
+        serie_s = _laurent_rec(nueva, n * d, var=s)
+        if serie_s is None:
+            return None
+        M = Fraction(serie_s.m)
+        if M.denominator != 1:
+            raise _no("Puiseux: orden no entero tras la sustitución (fail closed)")
+        m = M / d
+        coefs = tuple(serie_s.c[k * d] for k in range(n) if k * d < len(serie_s.c))
+        if len(coefs) < n:
+            raise _no("Puiseux: precisión insuficiente al volver a U (fail closed)")
+        return _Serie(m, coefs)
 
 
 def _principal_laurent(e: mx.Expr) -> Termino | None:
@@ -965,8 +1041,13 @@ _ANALITICAS = {"sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tan
                "asinh", "atanh", "exp", "cot", "sec", "csc"}
 
 
-def principal(e: mx.Expr) -> Termino | Acotada | None:
-    """Principal term of ``e(w)`` as w → +∞; None means identically 0 near ∞."""
+def principal(e: mx.Expr, trace=None) -> Termino | Acotada | None:
+    """Principal term of ``e(w)`` as w → +∞; None means identically 0 near ∞.
+
+    ``trace`` is optional: it is only used by :func:`_ln_suma_principal` to
+    record the one new rule (ln of a finite sum with a dominant term); every
+    other caller keeps the previous behaviour.
+    """
     if not mx.depends(e, W):
         if _cero(e):
             return None
@@ -974,23 +1055,23 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
     if isinstance(e, mx.Sym):
         return Termino(mx.Num(Fraction(1)), Fraction(1))
     if isinstance(e, mx.Neg):
-        a = principal(e.arg)
+        a = principal(e.arg, trace)
         if a is None or isinstance(a, (Acotada, _CeroAcotado)):
             return a
         return Termino(_limpio(mx.Neg(a.c)), a.p, a.q, a.r, a.sup, a.s)
     if isinstance(e, (mx.Add, mx.Sub)):
-        return _suma(e)
+        return _suma(e, trace)
     if isinstance(e, mx.Mul):
         combinada = _combina_exp(e)
         if combinada is not e:
-            return principal(combinada)
-        a, b = principal(e.left), principal(e.right)
+            return principal(combinada, trace)
+        a, b = principal(e.left, trace), principal(e.right, trace)
         return _producto(a, b, e)
     if isinstance(e, mx.Div):
         combinada = _combina_exp(e)
         if combinada is not e:
-            return principal(combinada)
-        a, b = principal(e.left), principal(e.right)
+            return principal(combinada, trace)
+        a, b = principal(e.left, trace), principal(e.right, trace)
         if b is None:
             raise _error("UNDEFINED", f"el denominador {mx.text(e.right)} es idénticamente 0")
         if isinstance(b, (Acotada, _CeroAcotado)):
@@ -1001,9 +1082,9 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
             (e.radicand, mx.Num(Fraction(1, e.degree)))
         if mx.depends(expo, W):
             # f^g = e^(g·ln f)
-            return principal(mx.Call("exp", (mx.Mul(expo, mx.Call("ln", (base,))),)))
+            return principal(mx.Call("exp", (mx.Mul(expo, mx.Call("ln", (base,))),)), trace)
         q = mx.exact_value(expo)
-        a = principal(base)
+        a = principal(base, trace)
         if a is None:
             if q is not None and q > 0:
                 return None
@@ -1038,7 +1119,7 @@ def principal(e: mx.Expr) -> Termino | Acotada | None:
         return Termino(c, a.p * q, a.q * q, a.r * q, (a.sup if q > 0 else -a.sup) if a.sup else 0,
                        a.s * q)
     if isinstance(e, mx.Call):
-        return _funcion(e)
+        return _funcion(e, trace)
     raise _no(f"no sé el comportamiento de {mx.text(e)}")
 
 
@@ -1099,9 +1180,9 @@ def _cero_acotado(t: Termino) -> "_CeroAcotado":
 _CERO_ACOTADO = _CeroAcotado(mx.Num(Fraction(1)), Fraction(-1), Fraction(0), Fraction(0))
 
 
-def _suma(e: mx.Expr) -> Termino | Acotada | None:
-    a = principal(e.left)
-    b = principal(e.right)
+def _suma(e: mx.Expr, trace=None) -> Termino | Acotada | None:
+    a = principal(e.left, trace)
+    b = principal(e.right, trace)
     if isinstance(e, mx.Sub) and isinstance(b, Termino) and not isinstance(b, _CeroAcotado):
         b = Termino(_limpio(mx.Neg(b.c)), b.p, b.q, b.r, b.sup, b.s)
     if a is None:
@@ -1136,7 +1217,7 @@ def _suma(e: mx.Expr) -> Termino | Acotada | None:
     # the series of the whole sum
     simple = _limpio(e)
     if simple != e and not isinstance(simple, (mx.Add, mx.Sub)):
-        return principal(simple)
+        return principal(simple, trace)
     lineal = _f_menos_valor(e)
     if lineal is not None:
         return lineal
@@ -1279,20 +1360,134 @@ def _punto_de_rama(nombre: str, u: mx.Expr, L: mx.Expr):
     return None
 
 
-def _funcion(e: mx.Call) -> Termino | Acotada | None:
+def _ln_suma_principal(arg: mx.Expr, e: mx.Call, trace) -> "Termino | None":
+    """Término principal de ``ln(f)`` cuando ``f`` es una suma finita con un
+    exponencial de crecimiento intermedio (p. ej. ``exp(√w)``), que no tiene
+    término principal en la escala de cuatro dimensiones.
+
+    Argumento acotado y exacto: se elige un sumando dominante ``g`` y se escribe
+    ``ln(f) = ln(g) + ln(1 + h/g)``. Para cada otro sumando se comprueba, por la
+    comparación exacta de escalas ya existente, que ``ln|hᵢ| − ln|g| → −∞``, es
+    decir ``hᵢ/g → 0``; entonces ``ln(1 + h/g) → 0`` y no altera el término
+    principal de ``ln(f)``. Sin dominante único, con signo no fijo o sin prueba
+    exacta de despreciabilidad, devuelve ``None`` (fail cerrado).
+    """
+    # ln|−u| = ln|u|: se quitan los signos y los abs antes de buscar la suma.
+    raiz = arg
+    while isinstance(raiz, mx.Neg) or (isinstance(raiz, mx.Call) and
+                                       raiz.name in ("abs", "valor_abs") and
+                                       len(raiz.args) == 1):
+        raiz = raiz.arg if isinstance(raiz, mx.Neg) else raiz.args[0]
+    if not isinstance(raiz, (mx.Add, mx.Sub)):
+        return None
+    terminos: list[tuple[mx.Expr, int]] = []
+
+    def aplana(t, signo):
+        if isinstance(t, mx.Add):
+            aplana(t.left, signo)
+            aplana(t.right, signo)
+        elif isinstance(t, mx.Sub):
+            aplana(t.left, signo)
+            aplana(t.right, -signo)
+        else:
+            terminos.append((t, signo))
+
+    aplana(raiz, 1)
+    if len(terminos) < 2:
+        return None
+
+    def signo_de(n):
+        """Signo de un factor constante; +1 para exp(…) y potencias positivas."""
+        if isinstance(n, mx.Neg):
+            return -signo_de(n.arg)
+        if isinstance(n, mx.Mul):
+            return signo_de(n.left) * signo_de(n.right)
+        if isinstance(n, mx.Div):
+            return signo_de(n.left) * signo_de(n.right)
+        if not mx.depends(n, W):
+            v = mx.valor_real(n, {})
+            return 1 if v is not None and v > 0 else -1 if v is not None and v < 0 else 0
+        return 1
+
+    def ritmo_de(t, signo):
+        base = t.arg if isinstance(t, mx.Neg) else t
+        sgn = signo * (-1 if isinstance(t, mx.Neg) else 1)
+        if sgn * signo_de(base) <= 0:
+            return None              # ln de algo negativo: fail cerrado
+        return _ln_suma(base)        # ln del módulo del sumando, como expresión
+
+    def decae(rj, rg):
+        """True si ln|tⱼ| − ln|g| → −∞ (tⱼ/g → 0); False si no se decide."""
+        try:
+            d = principal(mx.Sub(rj, rg), trace)
+            return isinstance(d, Termino) and d.tiende() == "-inf"
+        except (NoSe, UnsupportedError, ValidationError, RecursionError, NecesitaSigno):
+            return False
+
+    try:
+        ritmos = []
+        for t, signo in terminos:
+            r = ritmo_de(t, signo)
+            if r is None:
+                return None
+            ritmos.append(r)
+        dominante = next((k for k in range(len(ritmos))
+                          if all(j == k or decae(ritmos[j], ritmos[k])
+                                 for j in range(len(ritmos)))), None)
+        if dominante is None:
+            return None
+        ln_g = _limpio(ritmos[dominante])
+        t_principal = principal(ln_g, trace)
+        if not isinstance(t_principal, Termino):
+            return None
+        if trace is not None:
+            resto = None
+            for j, (t, signo) in enumerate(terminos):
+                if j == dominante:
+                    continue
+                tj = t if signo > 0 else mx.Neg(t)
+                resto = tj if resto is None else mx.Add(resto, tj)
+            trace.regla(
+                "limite.ln_suma_dominante",
+                f"ln de una suma: término dominante {mx.text(terminos[dominante][0])} "
+                f"(ln = {mx.text(ln_g)}); resto "
+                f"{mx.text(resto) if resto is not None else '0'} despreciable",
+                before=mx.text(e),
+                after=_texto_termino(t_principal, "x", "oo", 1),
+                why="se extrae el término dominante y se demuestra que el resto es "
+                    "despreciable por comparación exacta de escalas: ln(f) = ln(g) + "
+                    "ln(1 + h/g) con h/g → 0, luego ln(1 + h/g) → 0 y no cambia el "
+                    "término principal de ln(f)",
+            )
+        return t_principal
+    except (NoSe, UnsupportedError, ValidationError, RecursionError, NecesitaSigno):
+        return None
+
+
+def _funcion(e: mx.Call, trace=None) -> Termino | Acotada | None:
     nombre = e.name
     if nombre == "acosh":
         # en 1, acosh u ~ √(2(u − 1)): punto de rama, sin serie de Laurent
-        a = principal(e.args[0])
+        a = principal(e.args[0], trace)
         if isinstance(a, Termino) and a.escala == (0, 0, 0, 0) and mx.exact_value(a.c) == 1:
             return principal(mx.Root(2, mx.Mul(mx.Num(Fraction(2)),
-                                               mx.Sub(e.args[0], mx.Num(Fraction(1))))))
+                                               mx.Sub(e.args[0], mx.Num(Fraction(1))))), trace)
     if nombre in _REESCRITURAS:
         # tan = sin/cos: its poles become zeros of a denominator, which the
         # quotient handles; tan(π/2) is never «evaluated» to a huge float
-        return principal(_REESCRITURAS[nombre](e.args[0]))
+        return principal(_REESCRITURAS[nombre](e.args[0]), trace)
     if nombre in ("ln", "log") and len(e.args) == 1:
-        a = principal(e.args[0])
+        try:
+            a = principal(e.args[0], trace)
+        except NoSe:
+            # Suma con un exponencial de crecimiento intermedio (exp(√w)): el
+            # término principal de la suma no existe en la escala, pero ln de la
+            # suma sí se decide extrayendo el sumando dominante. Si no hay un
+            # dominante único o el resto no es despreciable, se propaga el NoSe.
+            suma = _ln_suma_principal(e.args[0], e, trace)
+            if suma is not None:
+                return suma
+            raise
         if a is None:
             raise _error("UNDEFINED", "ln de algo idénticamente 0")
         if isinstance(a, Acotada):
@@ -1302,7 +1497,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         if a.escala == (0, 0, 0, 0):
             if _cero(_limpio(mx.Sub(a.c, mx.Num(Fraction(1))))):
                 # ln(1 + v) ~ v
-                return principal(mx.Sub(e.args[0], mx.Num(Fraction(1))))
+                return principal(mx.Sub(e.args[0], mx.Num(Fraction(1))), trace)
             return Termino(_limpio(mx.Call("ln", (a.c,))))
         if a.q != 0:
             exacta = _tasa(a.q)
@@ -1329,11 +1524,11 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
             g = _ln_suma(e.args[0])
             if g is not None and not (isinstance(g, mx.Call) and g.name == "ln"
                                       and len(g.args) == 1 and g.args[0] == e.args[0]):
-                return principal(g)
+                return principal(g, trace)
         raise _no("ln(ln) no está implementado")
     if nombre == "exp":
         arg = e.args[0]
-        a = principal(arg)
+        a = principal(arg, trace)
         if a is None:
             return Termino(mx.Num(Fraction(1)))
         if isinstance(a, Acotada):
@@ -1349,7 +1544,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
                 # 2^x = e^(x·ln 2): an irrational rate, compared by its value
                 k = Fraction(a.valor_c)
                 _registra_tasa(k, a.c)
-            b = principal(resto)
+            b = principal(resto, trace)
             if b is None or b.escala < (0, 0, 0, 0):
                 return Termino(mx.Num(Fraction(1)), Fraction(0), Fraction(k))
             if b.escala == (0, 0, 0, 0):
@@ -1359,7 +1554,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
             # exp(k·ln w + resto) = w^k·e^resto
             resto = mx.Sub(arg, mx.Mul(a.c, mx.Call("ln", (mx.Sym(W),))))
             k = mx.exact_value(a.c)
-            b = principal(resto)
+            b = principal(resto, trace)
             if k is not None and (b is None or b.escala <= (0, 0, 0, 0)):
                 c = mx.Num(Fraction(1)) if b is None or b.escala < (0, 0, 0, 0) else \
                     _limpio(mx.Call("exp", (b.c,)))
@@ -1384,9 +1579,9 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         # Only its sign of growth matters for what it multiplies or is added to.
         return Termino(mx.Num(Fraction(1)), sup=1 if a.valor_c > 0 else -1)
     if nombre in ("sqrt", "raiz", "raiz2"):
-        return principal(mx.Pow(e.args[0], mx.Num(Fraction(1, 2))))
+        return principal(mx.Pow(e.args[0], mx.Num(Fraction(1, 2))), trace)
     if nombre in ("abs", "valor_abs"):
-        a = principal(e.args[0])
+        a = principal(e.args[0], trace)
         if a is None or isinstance(a, (Acotada, _CeroAcotado)):
             return a
         return Termino(_limpio(mx.Call("abs", (a.c,))), a.p, a.q, a.r, a.sup, a.s)
@@ -1395,7 +1590,7 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
     if nombre == "gamma":
         return _gamma_principal(e)
     if nombre in ("erf", "Si", "FresnelS", "FresnelC", "Ci", "Ei") and len(e.args) == 1:
-        a = principal(e.args[0])
+        a = principal(e.args[0], trace)
         if a is not None and not isinstance(a, Acotada) and a.escala > (0, 0, 0, 0):
             signo = 1 if a.valor_c > 0 else -1
             if nombre == "erf":
@@ -1409,10 +1604,10 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
                 return _CERO_ACOTADO          # Ci x ~ sin x/x → 0
             if nombre == "Ei":
                 # Ei x ~ eˣ/x hacia +∞; hacia −∞, Ei x ~ eˣ/x → 0
-                return principal(mx.Div(mx.Call("exp", (e.args[0],)), e.args[0]))
+                return principal(mx.Div(mx.Call("exp", (e.args[0],)), e.args[0]), trace)
     if nombre in _ANALITICAS or nombre in ("erf", "Si"):
         arg = e.args[0]
-        a = principal(arg)
+        a = principal(arg, trace)
         if isinstance(a, Acotada):
             raise _no(f"{nombre} de una función oscilante")
         if isinstance(a, _CeroAcotado):
@@ -1783,9 +1978,51 @@ def _ln_suma(e: mx.Expr) -> mx.Expr | None:
     return mx.Call("ln", (e,))
 
 
+def _ln_magnitud(e: mx.Expr, var: str, punto: str, lado: str) -> mx.Expr | None:
+    """ln|e| salvo los términos O(1) de los factores acotados sin límite
+    (sin x, cos x, 2+sin x, …). Esos factores no cambian si ln|e| tiende a −∞
+    (|e| → 0) o a +∞ (|e| → ∞); es la comparación asintótica exacta que decide
+    el caso de signo oscilante. Devuelve None si la estructura no se descompone."""
+    signo = -1 if punto.strip().startswith("-") else 1
+
+    def acotado(n):
+        if not mx.depends(n, var):
+            return False                       # una constante: su ln sí importa
+        try:
+            p = principal(_a_w(n, var, punto, signo))
+            return isinstance(p, Acotada)
+        except (NoSe, UnsupportedError, ValidationError, RecursionError, NecesitaSigno):
+            return False
+
+    def rec(n):
+        if isinstance(n, mx.Mul):
+            a, b = rec(n.left), rec(n.right)
+            return None if a is None or b is None else mx.Add(a, b)
+        if isinstance(n, mx.Div):
+            a, b = rec(n.left), rec(n.right)
+            return None if a is None or b is None else mx.Sub(a, b)
+        if isinstance(n, mx.Pow):
+            base = rec(n.base)
+            return None if base is None else mx.Mul(n.exponent, base)
+        if isinstance(n, mx.Root):
+            base = rec(n.radicand)
+            return None if base is None else mx.Div(base, mx.Num(Fraction(n.degree)))
+        if isinstance(n, mx.Call) and n.name == "exp" and len(n.args) == 1:
+            return n.args[0]                   # ln(exp g) = g
+        if isinstance(n, mx.Neg):
+            return rec(n.arg)                  # ln|−u| = ln|u|
+        if acotado(n):
+            return mx.Num(Fraction(0))         # ln|factor acotado| = O(1)
+        return mx.Call("ln", (mx.Call("abs", (n,)),))
+    return rec(e)
+
+
 def _por_logaritmo(expresion, var, punto, lado, trace) -> "Limite | None":
     """lím f = exp(lím ln f) para f > 0 cerca del punto (e^√x/x¹⁰⁰, x^(ln x)/eˣ): la
-    escala de órdenes no tiene sitio para e^g con ln w ≪ g ≪ w, pero ln f sí."""
+    escala de órdenes no tiene sitio para e^g con ln w ≪ g ≪ w, pero ln f sí.
+    Si f cambia de signo se trabaja con |f|: solo se acepta el límite cuando
+    |f| → 0 (entonces f → 0 con cualquier signo); si |f| no tiende a 0 y el
+    signo no está fijado, se falla cerrado."""
     infinito = punto.strip().lstrip("+-") in ("oo", "inf", "∞")
     if not infinito and not lado:
         return None
@@ -1797,36 +2034,56 @@ def _por_logaritmo(expresion, var, punto, lado, trace) -> "Limite | None":
                     for k in (3, 5, 8)]
     except Exception:  # noqa: BLE001
         return None
-    if any(v is None for v in muestras) or not (all(v > 0 for v in muestras)
-                                                or all(v < 0 for v in muestras)):
+    if any(v is None for v in muestras):
         return None
-    negativo = muestras[0] < 0
-    f = mx.Neg(expresion) if negativo else expresion
-    L = _ln_suma(f)
-    if L is None:
-        return None
-    L = _limpio(L)
-    try:
-        t2 = Trace()
-        r = _limite(L, var, punto, lado, t2)
-    except (NoSe, UnsupportedError, ValidationError):
-        return None
-    trace.regla("limite.por_ln", f"ln f = {mx.text(L)} → {r.valor}",
-                why="f > 0 cerca del punto: lím f = exp(lím ln f), y ln f convierte "
-                    "productos y potencias en sumas comparables")
-    trace.steps.extend(t2.steps)
-    if r.valor == "+∞":
-        valor, expr = ("−∞", None) if negativo else ("+∞", None)
-    elif r.valor == "−∞":
-        valor, expr = "0", mx.Num(Fraction(0))
-    elif r.expr is not None:
-        expr = _limpio(mx.Call("exp", (r.expr,)))
-        if negativo:
-            expr = _limpio(mx.Neg(expr))
-        valor = mx.text(expr)
-    else:
-        return None
-    return Limite(valor, expr, (), "")
+    positivo = all(v > 0 for v in muestras)
+    negativo = all(v < 0 for v in muestras)
+    mixto = not (positivo or negativo)
+
+    def resuelve(L, magnitud):
+        if L is None:
+            return None
+        L = _limpio(L)
+        try:
+            t2 = Trace()
+            r = _limite(L, var, punto, lado, t2)
+        except (NoSe, UnsupportedError, ValidationError):
+            return None
+        if magnitud:
+            # |f|: el signo oscila, así que solo 0 es límite inequívoco.
+            if r.valor != "−∞":
+                return None
+            valor, expr = "0", mx.Num(Fraction(0))
+            why = ("f cambia de signo, pero ln|f| → −∞: |f| → 0 y por tanto f → 0 "
+                   "cualquiera que sea su signo")
+        else:
+            if r.valor == "+∞":
+                valor, expr = ("−∞", None) if negativo else ("+∞", None)
+            elif r.valor == "−∞":
+                valor, expr = "0", mx.Num(Fraction(0))
+            elif r.expr is not None:
+                expr = _limpio(mx.Call("exp", (r.expr,)))
+                if negativo:
+                    expr = _limpio(mx.Neg(expr))
+                valor = mx.text(expr)
+            else:
+                return None
+            why = ("f > 0 cerca del punto: lím f = exp(lím ln f), y ln f convierte "
+                   "productos y potencias en sumas comparables")
+        trace.regla("limite.por_ln",
+                    f"ln{'|f|' if magnitud else 'f'} = {mx.text(L)} → {r.valor}", why=why)
+        trace.extend(t2)               # reindexa: extend() de lista dejaría índices duplicados
+        return Limite(valor, expr, (), "")
+
+    if not mixto:
+        # camino exacto preferente: ln f (o ln(−f)) con el signo fijado por muestreo
+        f = mx.Neg(expresion) if negativo else expresion
+        r = resuelve(_ln_suma(f), magnitud=False)
+        if r is not None:
+            return r
+    # signo oscilante, o ln f no construible (p. ej. ln de un factor acotado
+    # oscilante): si la magnitud todavía → 0, el límite es 0 sin ambigüedad.
+    return resuelve(_ln_magnitud(expresion, var, punto, lado), magnitud=True)
 
 
 def _quita_abs(e: mx.Expr, var: str, punto: str, lado: str) -> mx.Expr:
@@ -2353,7 +2610,7 @@ def _limite(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace) -
     for s in lados:
         w = _a_w(expresion, var, punto, s)
         w = _normaliza_antes(w, trace)
-        t = principal(w)
+        t = principal(w, trace)
         texto, valor = _valor(t)
         if isinstance(t, Termino) and not isinstance(t, _CeroAcotado):
             trace.regla("limite.principal",

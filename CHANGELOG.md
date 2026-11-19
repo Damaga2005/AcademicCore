@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-19 (56) - Últimos casos acotados de límites y verificador
+
+- `limite.py`: `ln` de sumas finitas por factorización del término dominante y negligibilidad exacta del resto; traza `limite.ln_suma_dominante`. Falla cerrado con dominantes comparables, signo no fijo o cancelación externa.
+- `pruebas.py`: `raiz_exacta` acepta `sqrt(S²)=|S|` en forma acotada, con `|S|≥0` por semántica declarada del nodo `abs` (no por cálculo de signo). 14 tests nuevos; `test_mathlab_pruebas.py` queda en 127 casos.
+- Bloques y regresión dirigida en verde (2 skips por dependencias ausentes); `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (55) - MathLab ML-36: últimos rechazos accionables y verificador a 14 reglas
+
+- `laplace.py`/`edo.py`: los factores irreducibles de grado ≥5 ya usan `RealRoot` certificados en vez del camino numérico; se verifican Bézout, congruencia y acuerdo numérico. Nueva familia EDO exacta Lagrange/d'Alembert acotada con hipótesis comprobada.
+- `limite.py`: el guardo de `:768` delega en `_puiseux` con series de orden fraccionario; `_por_logaritmo` maneja signo cambiante cuando `|f|→0` es decidible. Se mantiene fallo cerrado en ramas ambiguas.
+- `pruebas.py`: dos reglas nuevas (`recurrencia_lineal`, `raiz_exacta`), 14 en total, con oráculos propios y rechazo de certificados manipulados. 27 tests nuevos.
+- Tests nuevos: `test_mathlab_s4_abel_edo.py` (26), `test_mathlab_s4_escala.py` (36) y 27 de pruebas; todos los bloques y la regresión dirigida en verde (skips por `sympy`/`mpmath` ausentes); `pulido.certifica()` 131/0/0.
+- Quedan como límites permanentes o decisiones: fórmula de Abel-Ruffini, EDO general, Γ racional, δ·δ, `ln(ln(ln))`, fases no π/2 y demostrador general. Sin suite completa ni CI.
+
 ## 2026-11-19 (54) - Regla 11: dos casos oficiales de SVD
 
 - `tests/test_mathlab_validacion_oficial.py` añade un test que ejercita la entrada pública `C.calcular("algebra", {"calculo":"svd",...})` contra las respuestas oficiales impresas en `test_mathlab_algebra_certificacion_upc.py`: σ=(2,2,1)/rango 3 (examen 12-01-2021 P4c) y σ=(√5,2)/rango 2 (examen 09-01-2023 P4c). El catálogo pasa de 14 a 16 casos trazables; U,V no entran por no existir respuesta oficial impresa.

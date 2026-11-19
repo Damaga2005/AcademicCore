@@ -120,6 +120,18 @@ exacta de cadenas racionales). `pruebas` + `teoremas` 125/125; sin ids nuevos:
 `pulido.certifica()` 131/0/0, sin suite completa ni CI. Las 6 trazas citadas
 siguen sin verificación mecánica y el demostrador general sigue fuera de alcance.
 
+**Últimos rechazos accionables (ML-36, 2026-11-19):** factores de grado ≥5 con
+`RealRoot` en Laplace/EDO, familia Lagrange/d'Alembert, Puiseux de orden
+fraccionario, signo superexponencial decidible y verificador a 14 reglas. Sin ids
+nuevos: `pulido.certifica()` 131/0/0; bloques y regresión dirigida en verde (skips
+por dependencias ausentes), sin suite completa ni CI. Permanecen los límites
+matemáticos y de alcance declarados en §4.
+
+**Últimos casos acotados (ML-37, 2026-11-19):** `ln` de sumas con término
+dominante y `sqrt(S²)=|S|` en el verificador con semántica declarada de `abs`.
+48 tests nuevos, bloques y regresión dirigida en verde (2 skips), sin ids nuevos:
+`pulido.certifica()` 131/0/0, sin suite completa ni CI.
+
 Nada de lo anterior se afirma sin la evidencia de §5.
 
 ## 1. Qué es «certificar» aquí

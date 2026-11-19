@@ -86,6 +86,30 @@ oficial.
 No se ejecutó la suite completa ni CI remoto. No se afirma corrección general:
 los tests validan los casos nombrados y los puntos deterministas.
 
+## 8e. Últimos casos acotados (ML-37)
+
+- `ln` de sumas: se factoriza el término dominante y se prueba que el resto es
+  despreciable por comparación exacta de escalas; falla cerrado con dominantes
+  comparables, signo no fijo o cancelación con un término externo.
+- `raiz_exacta`: caso `sqrt(S²)=|S|` con `|S|≥0` por semántica **declarada** del
+  nodo `abs`, no por decisión de signo; cualquier otra forma con `abs` sigue
+  rechazada. 14 tests nuevos.
+
+## 8d. Últimos rechazos y verificador a 14 reglas (ML-36)
+
+- Abel-Ruffini: los llamadores de Laplace y EDO emiten `RealRoot` certificados
+  para factores de grado ≥5 en vez de degradar a numérico; se verifican Bézout,
+  congruencia y acuerdo numérico.
+- EDO: familia exacta Lagrange/d'Alembert acotada, con hipótesis comprobada.
+- Puiseux: el guardo de `limite.py:768` delega en `_puiseux` y devuelve series
+  de orden fraccionario; el superexponencial acepta signo cambiante cuando
+  `|f|→0` es decidible.
+- Verificador: `recurrencia_lineal` y `raiz_exacta` (14 reglas), con límites y
+  no-claims declarados (sin unicidad, sin raíces simbólicas).
+
+Lo imposible o por decisión se mantiene: Abel-Ruffini como fórmula, EDO general,
+Γ racional, δ·δ, `ln(ln(ln))`, fases no π/2, demostrador general.
+
 ## 8c. Verificador: inducción y absurdo (ML-34)
 
 Dos reglas acotadas más: `induccion_polinomica` (grado ≤8, 1–4 bases en 0..8;
