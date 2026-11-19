@@ -332,6 +332,9 @@ MUESTRAS: dict[str, object] = {
     "trayectorias": {"ecuacion": "x^2 + y^2 = 2*c*x"},
     "cotas": {"expr": "2*sqrt(2) < pi", "orden": 6},
     "sup_inf": {"valores": ["1/2", "sqrt(2)", "3"]},
+    "sustitucion_euler": {"f": "1/sqrt(x^2+1)"},
+    "grandes_numeros": {"ley": "bernoulli", "p": "1/2", "n": 20,
+                        "eps": "1/5", "muestras": 2000},
 }
 
 

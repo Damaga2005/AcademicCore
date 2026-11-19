@@ -268,7 +268,7 @@ Cada bloque lista el **tipo de ejercicio**, los **pasos con el porqué del méto
 | **Cadena de Markov**: matriz `P` por filas, `π·Pⁿ`, distribución estacionaria `π·P = π` con `Σπ = 1`, clasificación de estados, tiempo de absorción `N = (I−Q)⁻¹` | Construir `P` → resolver el sistema → comprobar. Absorción por `(I−Q)⁻¹` si hay estados absorbentes | `P` estocástica por filas; irreducible y aperiódica para estacionaria única y convergencia | `Pⁿ` converge a filas iguales a `π`; autovector izquierdo de autovalor 1; simulación sembrada | **Grafo de estados** con probabilidades | G (hueco conocido de Probabilidad) |
 | **MDP** `(S,A,P,R,γ)`: leer y definir; **evaluación de política** `v = (I−γP)⁻¹R`; **ecuación de optimalidad**; iteración de valor y de política | Una ecuación de Bellman por estado. Sistema lineal si hay política fija y `S` pequeño; iteración en otro caso (se justifica) | `γ < 1` o episodio finito (contracción, existencia y unicidad); modelo conocido | **Residuo de Bellman 0** al sustituir; iteración frente a solución directa; la mejora de política es monótona | Gridworld con política y valores | G (RL, tema 4) |
 | **Monte Carlo, TD(0), SARSA y Q-learning** a mano sobre un episodio dado | Retornos hacia atrás → actualizar la tabla → política ε-greedy; `Q ← Q + α[r + γ·max Q(s′,·) − Q]` frente a SARSA (acción realmente tomada) | `α ∈ (0,1]`; visitas infinitas para converger; off-policy frente a on-policy | Con `α = 1/N`, MC es la media muestral; Q-learning converge a la solución óptima de Bellman; simulación sembrada | Tabla `Q` | G |
-| **Bandidos**: estimación incremental `Qₙ₊₁ = Qₙ + (R−Qₙ)/n`, ε-greedy, UCB `Q + c·√(ln t/N)` | Tabla de `Q` y `N` por brazo → elegir → actualizar | Recompensas estacionarias (si no, `α` constante) | `Qₙ` es la media muestral; ley de los grandes números | Recompensa media frente al tiempo | G |
+| **Bandidos**: estimación incremental `Qₙ₊₁ = Qₙ + (R−Qₙ)/n`, ε-greedy, UCB `Q + c·√(ln t/N)` | Tabla de `Q` y `N` por brazo → elegir → actualizar | Recompensas estacionarias (si no, `α` constante) | `Qₙ` es la media muestral; ley de los grandes números (demostrada para Bernoulli iid por la operación `grandes_numeros`, 2026-11-19) | Recompensa media frente al tiempo | G |
 | Gradiente de política (REINFORCE) y actor-crítico | `∇log π = 1ₐ − π` (softmax) → multiplicar por `G − b` → ascender | El baseline no depende de la acción | Diferencias finitas de `J` en un MDP de un paso; media muestral | — | G, prioridad baja |
 
 ### 4.13 Optimización y aprendizaje automático
@@ -1194,7 +1194,7 @@ Visor 3D (D2, decidido): prototipo propio con Qt (malla, sombreado, ordenación 
 | **Estudio completo de una función** | Dominio, cortes, simetrías, asíntotas, crecimiento, extremos, concavidad, inflexión y **gráfica final** |
 | Extremos absolutos en un intervalo | Lista de candidatos y por qué se aplica Weierstrass |
 | **Polinomio de Taylor y resto** | Derivadas en el punto, resto de Lagrange con **cota del error**, gráfica función frente a Taylor |
-| **Integrales indefinidas (primitivas)** | Inmediatas, **por partes** (qué `u` y por qué), **por cambio de variable** (§5.6), **fracciones simples**, trigonométricas, irracionales, sustituciones de Euler y trigonométricas |
+| **Integrales indefinidas (primitivas)** | Inmediatas, **por partes** (qué `u` y por qué), **por cambio de variable** (§5.6), **fracciones simples**, trigonométricas, irracionales, sustituciones de Euler y trigonométricas. **Sustituciones de Euler implementadas** (2026-11-19): operación `sustitucion_euler`, tres formas sobre √cuadrática con coeficientes racionales |
 | **Integrales definidas** | Teorema fundamental del cálculo, áreas, áreas entre curvas |
 | **Integrales impropias** | De primera y segunda especie, criterios de convergencia, **con parámetro**, función gamma y beta |
 | Sumas de Riemann | Izquierda, derecha, punto medio, con animación |
@@ -1203,6 +1203,7 @@ Visor 3D (D2, decidido): prototipo propio con Qt (malla, sombreado, ordenación 
 | **Series de potencias** | **Radio e intervalo de convergencia**, extremos, derivación e integración término a término, desarrollo de funciones |
 | Sucesiones | Límite, monotonía, cotas, recurrentes |
 | Números reales | Supremo, ínfimo, máximo, mínimo |
+| **Sustituciones de Euler** (2026-11-19) | Forma 1 (`a>0`, √a racional), forma 2 (`c>0`, √c racional) y forma 3 (√D racional): muestra la racionalización `∫R(x,√Q)dx → ∫r(t)dt`, la primitiva en `t`, la vuelta a `x` y la derivación de comprobación |
 
 #### D. Álgebra lineal y complejos
 
@@ -1281,6 +1282,7 @@ Visor 3D (D2, decidido): prototipo propio con Qt (malla, sombreado, ordenación 
 | Simulación | Monte Carlo con semilla explícita para contrastar cualquier resultado |
 | Tablas estadísticas | Normal, t, chi-cuadrado y F **calculadas**, con el valor «de tabla» redondeado y el exacto |
 | **(v2, D12)** Comunicaciones | BER con `Q`, ALOHA, Rayleigh y Rice, eficiencia de ARQ con sus hipótesis |
+| **Ley de los grandes números** (2026-11-19) | Operación `grandes_numeros`: media `p`, varianza `p(1−p)`, `Var(X̄ₙ)=p(1−p)/n`, cota de Chebyshev `p(1−p)/(n·ε²)` y probabilidad exacta `P(\|X̄ₙ−p\|≥ε)` enumerada sobre la binomial; simulación sembrada cuando tiene potencia suficiente. Alcance: ley débil Bernoulli iid, `n ≤ 200` |
 
 #### H. Métodos numéricos
 

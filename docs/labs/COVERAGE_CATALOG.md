@@ -302,6 +302,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - fracciones simples;
 - integrales racionales;
 - radicales;
+- **sustituciones de Euler** (ML-25, 2026-11-19): tres formas racionalizantes sobre √cuadrática, con verificación por derivación; requieren √a, √c o √D racional;
 - trigonométricas;
 - integrales impropias;
 - integrales definidas;
@@ -465,7 +466,8 @@ Implementado analíticamente en `src/academic_core/domain/circuits/mathlab/` (`p
 - estadística descriptiva, propiedades muestrales y varianza insesgada $S^2$;
 - estimación puntual por Método de los Momentos (MM) y Máxima Verosimilitud (MV) con comparación de eficiencias asintóticas;
 - intervalos de confianza ($z$ y $t$ de Student) y contrastes de hipótesis gaussianos con p-valor;
-- simulación sembrada reproducible de Monte Carlo como segundo camino de verificación.
+- simulación sembrada reproducible de Monte Carlo como segundo camino de verificación;
+- **ley de los grandes números** (ML-25, 2026-11-19): ley débil para Bernoulli iid, con `P(|X̄ₙ−p|≥ε)` enumerada en `Fraction`, cota de Chebyshev como segundo camino y simulación sembrada solo cuando tiene potencia estadística. `n ≤ 200`; la ley fuerte no se afirma.
 
 Certificado formalmente mediante:
 - `tests/test_mathlab_examenes_upc_probabilitat_processos.py` (15 pruebas; el «49» histórico no era reproducible: `pytest --collect-only -q` cuenta 15 funciones de test y no hay `parametrize`).

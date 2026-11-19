@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-19 (43) - MathLab ML-25: sustituciones de Euler y ley de los grandes números (filas 3-4 del inventario cerradas)
+
+- Nuevas operaciones `sustitucion_euler` y `grandes_numeros` (`calculadoras_ml25.py`; módulos `euler.py` y `grandes_numeros.py`). Euler cubre tres formas racionalizantes sobre √cuadrática cuando √a, √c o √D es racional; integra la función racional resultante y devuelve la primitiva solo si derivarla reproduce la integranda en 16 puntos deterministas. La ley débil se demuestra para Bernoulli iid: probabilidad exacta enumerada con `Fraction`, cota de Chebyshev como segundo camino analítico y simulación sembrada solo cuando tiene potencia suficiente.
+- Cableado: `MUESTRAS` (2 entradas), bloques UI «2 · Cálculo» y «6 · Probabilidad», `MATH_LAB.md` §8.2 C/G y la fila de bandidos, `COVERAGE_CATALOG.md` M-03/M-08, gate (127 → 129), `MATHLAB-HUECOS-TEORICOS.md` (filas 3-4 cerradas) y `MATHLAB_VALIDACION_OFICIAL.md` (gap de regla 11 declarado).
+- Especificación y plan: `docs/superpowers/specs/2026-11-19-mathlab-euler-grandes-numeros-diseno.md` y `docs/superpowers/plans/2026-11-19-mathlab-euler-grandes-numeros.md`.
+- Verificación local: 19/19 tests nuevos, 197 tests de gates (`ml11`, `ml12`, `ui`, `arch`, `oraculo_calculadoras`) en verde; `pulido.certifica()` → **129 operaciones comprobadas, 0 fallos, 0 sin muestra**. No se ejecutó suite completa ni CI remoto.
+
 ## 2026-11-19 (42) - MathLab ML-24: supremo/ínfimo y cotas racionales (dos huecos del syllabus cerrados)
 
 - Nuevas operaciones `cotas` y `sup_inf` (`calculadoras_ml24.py`, módulos de dominio `cotas_racionales.py` y `sup_inf.py`). Enclosures exactos con `Fraction` para √q, π (Arquímedes/Machin), e (series con cola), φ, ln(q) y γ (cota de literatura **declarada** con aviso). `sup_inf` cubre finitos, intervalos, seminfinitos, sucesiones monótonas y uniones, con indicación de si el extremo se alcanza. Trazas con `latex=` y sello verificado por comparación de intervalos + comprobación numérica de segundo camino.

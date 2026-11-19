@@ -22,7 +22,8 @@ del valor intermedio está implementado como `bolzano`).
 
 ## 2. Lo que sí hay (contexto para no sobreclamar)
 
-125 operaciones registradas. Entre los teoremas/métodos implementados y con evidencia:
+129 operaciones registradas (`pulido.certifica()`, medido localmente el 2026-11-19;
+125 antes de ML-24 y 127 después). Entre los teoremas/métodos implementados y con evidencia:
 Rolle, Bolzano y valor medio (`calculo_extra.py`); función implícita e inversa, Weierstrass,
 Schwarz/Clairaut (`teoremas_calculo.py`); Cayley-Hamilton, rango-nulidad, Gershgorin y
 teorema espectral (`teoremas_lineales.py`); Green, Stokes, Gauss, Fubini y Leibniz; teorema
@@ -36,8 +37,8 @@ Bellman, Kraft y Huffman; Euler-Cauchy, Clairaut, Picard, Wronskian, splines, QR
 |:-:|---|---|---|---|
 | 1 | **Supremo e ínfimo** (T1, números reales) | `MATH_LAB.md:130`, `:1204` | 0 coincidencias de `supremo`/`ínfimo`/`infimo` en `src/` y tests | **Cerrado** (2026-11-19): operación `sup_inf`, commit `d2bea069` |
 | 2 | **Cotas racionales** (justificar `2√2 < π`, `e < 3` sin calculadora) | `MATH_LAB.md:1168` | 0 coincidencias de `cotas racionales` | **Cerrado** (2026-11-19): operación `cotas`, commit `04bb32e1` |
-| 3 | **Sustituciones de Euler** (integrales irracionales) | `MATH_LAB.md:1196` | 0 coincidencias de `sustitución de Euler`; el integrador usa completar cuadrados y sustituciones trig/hiperbólicas | Sin implementar como tal; cobertura parcial por otra vía |
-| 4 | **Ley de los grandes números** | `MATH_LAB.md:271` | Solo aparece como justificación; 0 coincidencias en código; sin operación ni test | Nombrada, no implementada |
+| 3 | **Sustituciones de Euler** (integrales irracionales) | `MATH_LAB.md:1196` (la fila de Euler está en `:1197`) | 0 coincidencias de `sustitución de Euler`; el integrador usa completar cuadrados y sustituciones trig/hiperbólicas | **Cerrado** (2026-11-19): operación `sustitucion_euler` (ML-25); tres formas sobre √cuadrática con √a, √c o √D racional, integración de la racional resultante y verificación por derivación. Sigue fuera lo que exige coeficientes irracionales |
+| 4 | **Ley de los grandes números** | `MATH_LAB.md:271` | Solo aparece como justificación; 0 coincidencias en código; sin operación ni test | **Cerrado** (2026-11-19): operación `grandes_numeros` (ML-25); ley débil para Bernoulli iid con probabilidad exacta enumerada y cota de Chebyshev como segundo camino. La ley fuerte sigue fuera de alcance |
 | 5 | **Teoría de grupos general** | `COVERAGE_CATALOG.md:525` («grupos/cuerpos cuando proceda») | Solo aritmética de cuerpos finitos y certificado de resolubilidad en `galois.py`; no hay motor de grupos | Parcial (cuerpos sí, grupos no) |
 | 6 | **Demostrador formal general** | `MATH_LAB.md:220`, `:1637` | Declarado ausente; `teoremas_calculo.py` tiene 6 trazas axiomáticas fijas y `demuestra.py` patrones concretos | Fuera / limitación declarada |
 

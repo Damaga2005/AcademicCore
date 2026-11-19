@@ -24,7 +24,7 @@ Reproducir:
 
 ```python
 from academic_core.domain.circuits.mathlab import pulido
-print(pulido.certifica().texto())      # 125 operaciones comprobadas (2026-10-23); 127 desde 2026-11-19
+print(pulido.certifica().texto())      # 125 (2026-10-23); 127 desde ML-24; 129 desde ML-25 (2026-11-19)
 print(pulido.audita_pasos())           # []
 print(pulido.audita_robustez())        # []
 ```
@@ -34,6 +34,14 @@ devuelve **127 operaciones comprobadas, 0 fallos, 0 sin muestra** (medido en est
 sesión, local, sin CI remoto). Las cifras de 125 se conservan como historia fechada.
 El diseño y la evidencia están en
 `docs/superpowers/specs/2026-11-19-mathlab-supremo-cotas-diseno.md`.
+
+**Actualización 2026-11-19 (ML-25):** se añaden `sustitucion_euler` y
+`grandes_numeros`, que cierran las filas 3 y 4 de `MATHLAB-HUECOS-TEORICOS.md`.
+`pulido.certifica()` devuelve **129 operaciones comprobadas, 0 fallos, 0 sin
+muestra** (medido localmente, sin CI remoto). Los 19 tests nuevos pasan y los
+gates `ml11`, `ml12`, `ui`, `arch` y `oraculo_calculadoras` siguen en verde.
+No se ejecutó la suite completa. Diseño:
+`docs/superpowers/specs/2026-11-19-mathlab-euler-grandes-numeros-diseno.md`.
 
 Nada de lo anterior se afirma sin la evidencia de §5.
 
