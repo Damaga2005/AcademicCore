@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from academic_core.domain.circuits.mathlab import algebra as AL
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import diferencial as DF
 from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import teoremas_calculo as TC
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOGO = ROOT / "docs/labs/MATHLAB_VALIDACION_OFICIAL.md"
@@ -37,7 +39,8 @@ def _llama_al_motor(func: ast.FunctionDef) -> bool:
         if isinstance(f, ast.Name) and f.id in ("_calc", "calc"):
             return True
         if isinstance(f, ast.Attribute) and (f.attr == "calcular" or
-                                             (isinstance(f.value, ast.Name) and f.value.id == "DF")):
+                                             (isinstance(f.value, ast.Name) and
+                                              f.value.id in ("DF", "TC", "AL", "MV", "VE"))):
             return True
     return False
 
@@ -47,6 +50,11 @@ def _llama_al_motor(func: ast.FunctionDef) -> bool:
     ("tests/test_mathlab_examenes_upc.py", "test_upc_2025_05_28_problema_1_circulacion_stokes"),
     ("tests/test_mathlab_problemes_calcul_vectorial.py",
      "test_seccio6_problema12_volum_elipsoide_canvi_variables"),
+    ("tests/test_mathlab_examenes_upc.py", "test_upc_2021_06_01_problema_1_inversa_local"),
+    ("tests/test_mathlab_examenes_upc.py", "test_upc_2023_06_12_problema_1_direccional"),
+    ("tests/test_mathlab_examenes_upc.py", "test_upc_2025_05_28_problema_3_gauss_cono"),
+    ("tests/test_mathlab_problemes_calcul_vectorial.py",
+     "test_seccio1_problema2_corbes_de_nivell"),
 ])
 def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
     """Si alguien vuelve a escribir la respuesta a mano, esto falla."""
@@ -56,8 +64,8 @@ def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
 def test_el_catalogo_esta_sincronizado() -> None:
     texto = CATALOGO.read_text(encoding="utf-8")
     assert "286 passed" in texto
-    assert "10 casos en alcance, 10 coinciden" in texto
-    assert texto.count("(reparado)") >= 3
+    assert "14 casos en alcance, 14 coinciden" in texto
+    assert texto.count("(reparado)") >= 7
     gate = (ROOT / "docs/gates/GATE-MATH-LAB-CERTIFICATION.md").read_text(encoding="utf-8")
     catalogo = (ROOT / "docs/labs/COVERAGE_CATALOG.md").read_text(encoding="utf-8")
     assert "MATHLAB_VALIDACION_OFICIAL.md" in gate
@@ -98,3 +106,46 @@ def test_angulo_tangentes_contra_oficial() -> None:
     producto = sum(x * y for x, y in zip(u, v))
     normas = math.sqrt(sum(x * x for x in u)) * math.sqrt(sum(y * y for y in v))
     assert abs(math.acos(max(-1.0, min(1.0, producto / normas))) - math.pi / 2) < 1e-12
+
+
+def test_inversa_local_contra_oficial() -> None:
+    """UPC 01-06-2021 P1: det J = -2, J^-1 = [[-1/2, 0], [0, 1]]."""
+    res = TC.teorema_funcion_inversa(["y*cos(x)", "y*sin(x)"], ("x", "y"),
+                                     {"x": math.pi / 2, "y": 2.0})
+    assert res.datos["determinante_jacobiano"] == -2.0
+    for fila, esperada in zip(res.datos["jacobiano_inverso"], [[-0.5, 0.0], [0.0, 1.0]]):
+        for valor, cifra in zip(fila, esperada):
+            assert abs(valor - cifra) < 1e-12
+
+
+def test_direccional_contra_oficial() -> None:
+    """UPC 12-06-2023 P1: D_v f(1,0) = sqrt(2)/4 (f no es diferenciable)."""
+    cociente = ("(((t/sqrt(2))^3 * (t/sqrt(2))^2) / "
+                "((t/sqrt(2))^4 + (t/sqrt(2))^4)) / t")
+    r = C.calcular(C.Peticion("limite", {"expr": cociente, "var": "t", "punto": "0"}))
+    assert r.ok and str(r.exacto) == "sqrt(2)/4"
+
+
+def test_gauss_cono_contra_oficial() -> None:
+    """UPC 28-05-2025 P3: integral 3pi/10 y flujo cónico -pi/10."""
+    campo = ["x^3", "y^3", "z^3"]
+    limites = [["r", 0, "z"], ["t", 0, "2*pi"], ["z", 0, 1]]
+    rf = C.calcular(C.Peticion("multiple", {"calculo": "coordenadas",
+                                            "expr": "x^2+y^2+z^2",
+                                            "sistema": "cilindricas",
+                                            "limites": limites}))
+    assert abs(rf.aproximado - 3 * math.pi / 10) < 1e-12
+    cono = {"r": ["u*cos(v)", "u*sin(v)", "u"], "u": "u", "v": "v",
+            "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": -1}
+    r = C.calcular(C.Peticion("vectorial", {"calculo": "flujo", "campo": campo,
+                                            "superficie": cono}))
+    assert r.ok and abs(r.aproximado - (-math.pi / 10)) < 1e-12
+
+
+def test_curvas_de_nivel_contra_oficial() -> None:
+    """Cuaderno CV §1 P2: centro (-1,2) y forma (x+1)^2+(y-2)^2-5."""
+    cir = AL.clasificar_conica(1, 0, 1, 1, -2, 0)
+    assert cir.tipo == "elipse" and [int(c) for c in cir.centro] == [-1, 2]
+    igual = C.calcular(C.Peticion("igualdad", {
+        "a": "(x+1)^2+(y-2)^2-5", "b": "x^2+y^2+2*x-4*y"}))
+    assert igual.ok and igual.exacto is True

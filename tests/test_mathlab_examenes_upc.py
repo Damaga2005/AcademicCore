@@ -222,9 +222,17 @@ def test_upc_2021_06_01_problema_1_inversa_local():
     """Problema 1: G(x,y) = (y*cos x, y*sin x).
     det DG = -y != 0 para y != 0.
     En P_0 = (pi/2, 2), DG(P0) = [[-2, 0], [0, 1]], (DG(P0))^-1 = [[-1/2, 0], [0, 1]]."""
-    y_val = 2.0
-    det_dg = -y_val
-    assert det_dg == -2.0
+    # Antes: `det_dg = -y_val; assert det_dg == -2.0`, aritmética del test sin
+    # motor (hallazgo 2, auditoría 2026-11-19). Ahora el teorema de la función
+    # inversa da el determinante y la inversa con el punto evaluado por el motor.
+    res = TC.teorema_funcion_inversa(["y*cos(x)", "y*sin(x)"], ("x", "y"),
+                                     {"x": math.pi / 2, "y": 2.0})
+    assert res.datos["determinante_jacobiano"] == -2.0
+    inverso = res.datos["jacobiano_inverso"]
+    oficial = [[-0.5, 0.0], [0.0, 1.0]]
+    for fila, esperada in zip(inverso, oficial):
+        for valor, cifra in zip(fila, esperada):
+            assert abs(valor - cifra) < 1e-12
 
 
 def test_upc_2021_06_01_problema_2_criticos():
@@ -261,13 +269,15 @@ def test_upc_2021_06_01_problema_3_conservativo_circulacion():
 def test_upc_2023_06_12_problema_1_direccional():
     """Problema 1: f(x,y) = (x-1)^3 * y^2 / ((x-1)^4 + y^4) con f(1,0)=0.
     Derivada direccional en (1,0) en direccion v = (1/sqrt(2), 1/sqrt(2)) da sqrt(2)/4."""
-    # (h/sqrt(2))^3 * (h/sqrt(2))^2 / [2 * (h/sqrt(2))^4] / h = (1/sqrt(2)) / 2 = sqrt(2)/4
-    val_teorico = math.sqrt(2) / 4.0
-    h = 1e-4
-    x = 1.0 + h / math.sqrt(2)
-    y = h / math.sqrt(2)
-    df_num = ((x - 1.0)**3 * y**2 / ((x - 1.0)**4 + y**4)) / h
-    assert abs(df_num - val_teorico) < 1e-7
+    # Antes se escribía la diferencia finita a mano sobre la fórmula del
+    # enunciado (hallazgo 2, auditoría 2026-11-19). Aquí f no es diferenciable
+    # (∇f = (0,0)) y la operación «direccional» por gradiente no aplica: se
+    # pasa al motor el cociente de diferencia sobre la recta (x,y)=(1,0)+t·v.
+    cociente = ("(((t/sqrt(2))^3 * (t/sqrt(2))^2) / "
+                "((t/sqrt(2))^4 + (t/sqrt(2))^4)) / t")
+    r = _calc("limite", {"expr": cociente, "var": "t", "punto": "0"})
+    assert r.ok
+    assert str(r.exacto) == "sqrt(2)/4"
 
 
 def test_upc_2023_06_12_problema_2_integral_cono_cilindro():
@@ -344,11 +354,25 @@ def test_upc_2025_05_28_problema_3_gauss_cono():
     Integral de f sobre el cono V (x^2+y^2 < z^2, 0 < z < 1):
     En cilíndricas: int_0^1 dz int_0^z dr (r^3 + r*z^2) * 2pi = 2pi * int_0^1 (z^4/4 + z^4/2) dz = 2pi * 3/4 * (1/5) = 3pi/10.
     Por Gauss: flujo por la superficie cónica S (exterior) = int_V 3f dV - int_Tapa F·dS = 3*(3pi/10) - pi = 9pi/10 - pi = -pi/10."""
-    int_f = 3.0 * math.pi / 10.0
-    int_div = 3.0 * int_f
-    flujo_tapa = math.pi  # F(x,y,1)·(0,0,1) = 1 sobre el disco de radio 1 -> área = pi
-    flujo_cono = int_div - flujo_tapa
-    assert abs(flujo_cono - (-math.pi / 10.0)) < 1e-9
+    # Antes todo esto era aritmética escrita en el test (hallazgo 2, auditoría
+    # 2026-11-19). El motor calcula la integral en cilíndricas, el flujo por la
+    # superficie cónica (respuesta oficial −pi/10) y comprueba Gauss.
+    campo = ["x^3", "y^3", "z^3"]
+    limites = [["r", 0, "z"], ["t", 0, "2*pi"], ["z", 0, 1]]
+    rf = _calc("multiple", {"calculo": "coordenadas", "expr": "x^2+y^2+z^2",
+                            "sistema": "cilindricas", "limites": limites})
+    assert rf.ok
+    assert abs(rf.aproximado - 3.0 * math.pi / 10.0) < 1e-12
+    cono = {"r": ["u*cos(v)", "u*sin(v)", "u"], "u": "u", "v": "v",
+            "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": -1}
+    r = _calc("vectorial", {"calculo": "flujo", "campo": campo, "superficie": cono})
+    assert r.ok
+    assert abs(r.aproximado - (-math.pi / 10.0)) < 1e-12
+    tapa = {"r": ["u*cos(v)", "u*sin(v)", "1"], "u": "u", "v": "v",
+            "limites": [["u", 0, 1], ["v", 0, "2*pi"]], "orientacion": 1}
+    rg = _calc("vectorial", {"calculo": "gauss", "campo": campo, "region": limites,
+                             "sistema": "cilindricas", "superficies": [cono, tapa]})
+    assert rg.ok
 
 
 # ===========================================================================

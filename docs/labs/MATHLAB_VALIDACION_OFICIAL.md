@@ -34,10 +34,10 @@ fuentes; la §2 inventaría los casos con comparación trazable y la §3 los exc
 
 ## 2. Casos con respuesta oficial trazable
 
-Tolerancia declarada: `1e-9` en integrales, `1e-12` en Stokes y en el ángulo, `1e-9` en el
-volumen. Las cifras del motor se obtuvieron ejecutando las entradas publicadas aquí, no
-copiando la respuesta. Los tres casos marcados **(reparado)** eran tautologías hasta el
-2026-11-19 y ahora ejercitan el motor.
+Tolerancia declarada: `1e-9` en integrales, `1e-12` en Stokes, el ángulo, la inversa y el
+flujo, `1e-9` en el volumen. Las cifras del motor se obtuvieron ejecutando las entradas
+publicadas aquí, no copiando la respuesta. Los siete casos marcados **(reparado)** eran
+tautologías hasta el 2026-11-19 y ahora ejercitan el motor.
 
 | Caso (fuente / ejercicio) | Oficial | Motor | Resultado | Entrada al motor |
 |---|---:|---:|:---:|---|
@@ -51,22 +51,26 @@ copiando la respuesta. Los tres casos marcados **(reparado)** eran tautologías 
 | UPC, final 20-06-2016, P2 **(reparado)** | π/2 = 1.5707963267948966 | 1.5707963267948966 | coincide | `DF.recta_tangente` + `DF.tangente_interseccion` |
 | UPC, final 28-05-2025, P1 **(reparado)** | −π = −3.1415926536 | −3.1415926536 (exacto `-pi`) | coincide | `C.calcular("vectorial", stokes)` |
 | Cuaderno Càlcul Vectorial, secció 6 P12 **(reparado)** | (4/3)π·2·3·4 = 100.5309649149 | 100.5309649149 | coincide | `C.calcular("multiple", iterada)` |
+| UPC, final 01-06-2021, P1 **(reparado)** | det J = −2; J⁻¹ = [[−1/2,0],[0,1]] | −2.0; [[−0.5,0],[0,1]] (±1e-16) | coincide | `TC.teorema_funcion_inversa` |
+| UPC, final 12-06-2023, P1 **(reparado)** | √2/4 = 0.3535533906 | `sqrt(2)/4` (exacto) | coincide | `C.calcular("limite", cociente)` |
+| UPC, final 28-05-2025, P3 **(reparado)** | ∭f = 3π/10; flujo cono = −π/10 | `3/10*pi`; `−1/10*pi`; Gauss `9/10*pi` | coincide | `C.calcular("multiple", coordenadas)` + `vectorial.flujo`/`gauss` |
+| Cuaderno Càlcul Vectorial, secció 1 P2 **(reparado)** | centro (−1,2), círculos radio √(k+5); elipses | centro [−1,2], `X²+Y²=k+5`, `igualdad=True`; elipse | coincide | `AL.clasificar_conica` + `C.calcular("igualdad")` |
 
-**Recuento de la §2:** 10 casos en alcance, 10 coinciden, 0 discrepancias, 0 no soportados,
+**Recuento de la §2:** 14 casos en alcance, 14 coinciden, 0 discrepancias, 0 no soportados,
 0 excluidos *de esta tabla*. No se afirma que sean todos los casos oficiales del repositorio.
 
 ## 3. Exclusiones y huecos declarados
 
-- **Tests que comprueban álgebra escrita en el test, sin llamar al motor.** Verificados por
-  lectura del cuerpo en `test_mathlab_examenes_upc.py`:
-  - `test_upc_2021_06_01_problema_1_inversa_local`: `det_dg = -y_val; assert det_dg == -2.0`.
-  - `test_upc_2023_06_12_problema_1_direccional`: diferencia finita escrita a mano sobre la
-    fórmula del enunciado, comparada con `sqrt(2)/4`.
-  - `test_upc_2025_05_28_problema_3_gauss_cono`: `int_div - flujo_tapa` calculado a mano.
-  - `test_mathlab_problemes_calcul_vectorial.py::test_seccio1_problema2_corbes_de_nivell`:
-    completa cuadrados en Python y compara identidad consigo mismo.
-  No cuentan como validación regla 11. Quedan como **gap pendiente de reparación**, no como
-  fallo: pasan, pero no dicen nada del motor.
+- **Los 7 tautologías detectadas ya están reparadas** y figuran en la §2: las cuatro que
+  quedaban pendientes (`inversa_local`, `direccional`, `gauss_cono` y `corbes_de_nivell`)
+  pasan ahora por `TC.teorema_funcion_inversa`, `C.calcular("limite")` sobre el cociente de
+  diferencia, `C.calcular("multiple"/"vectorial")` y `AL.clasificar_conica` + `igualdad`
+  respectivamente. `tests/test_mathlab_validacion_oficial.py` impide por AST que vuelvan a
+  escribir la respuesta a mano. No se afirma que no queden otras en los 286 tests.
+- **Hueco de motor encontrado al reparar:** `multivar` con `calculo="direccional"` calcula
+  `∇f·û` y **no aplica** cuando `f` no es diferenciable en el punto (aquí ∇f=(0,0) pero la
+  derivada direccional es √2/4): lanza `UnsupportedError`. La definición por límite sí la
+  resuelve. Es una limitación documentada de la operación, no un fallo del caso oficial.
 - **Sin trazabilidad de documento.** Ningún test de MathLab registra PDF, SHA ni página; como
   mucho, convocatoria + número de problema en la docstring. Circuitos sí lo hace en
   `CIRCUITS_VERIFICACION_PDF.md`. La procedencia de las cifras de la §2 es la que declara cada
@@ -88,5 +92,5 @@ copiando la respuesta. Los tres casos marcados **(reparado)** eran tautologías 
 
 Que los solvers sean correctos para toda entrada; que las 286 pruebas cubran todos los
 problemas de las fuentes citadas; que el renderizador KaTeX funcione en pantalla real o en el
-`.exe`; que la suite completa o el CI pasen. Los 10 casos de la §2 validan **solo esos 10
+`.exe`; que la suite completa o el CI pasen. Los 14 casos de la §2 validan **solo esos 14
 casos** (AGENTS.md, reglas 1-2 y 11).

@@ -28,6 +28,7 @@ import math
 from fractions import Fraction
 import pytest
 
+from academic_core.domain.circuits.mathlab import algebra as AL
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import diferencial as DF
 from academic_core.domain.circuits.mathlab import multiple as MI
@@ -68,16 +69,19 @@ def test_seccio1_problema2_corbes_de_nivell():
     (b) f(x, y) = 3x^2 + 2y^2 = k -> el·lipses per a k > 0, punt (0, 0) per a k = 0, buit per a k < 0.
     (d) f(x, y) = x^2 + y^2 + 2x - 4y = (x + 1)^2 + (y - 2)^2 - 5 = k
         -> circumferències de centre (-1, 2) i radi sqrt(k + 5) per a k >= -5."""
-    # (d) Forma canònica completant quadrats
-    # x^2 + 2x = (x + 1)^2 - 1, y^2 - 4y = (y - 2)^2 - 4 => suma = (x+1)^2 + (y-2)^2 - 5
-    x, y = 1.0, 3.0
-    val_original = x ** 2 + y ** 2 + 2 * x - 4 * y
-    val_canonica = (x + 1) ** 2 + (y - 2) ** 2 - 5
-    assert abs(val_original - val_canonica) < 1e-12
+    # Abans es completava el quadrat dins del test i es comparava amb si mateix
+    # (hallazgo 2, auditoria 2026-11-19). Ara el motor classifica la conica i
+    # certifica la forma canonica amb la seva igualtat exacta de polinomis.
+    cir = AL.clasificar_conica(1, 0, 1, 1, -2, 0)  # x^2+y^2+2x-4y = 0
+    assert cir.tipo == "elipse"
+    assert [int(c) for c in cir.centro] == [-1, 2]
+    igual = C.calcular(C.Peticion("igualdad", {
+        "a": "(x+1)^2+(y-2)^2-5", "b": "x^2+y^2+2*x-4*y"}))
+    assert igual.ok and igual.exacto is True
 
-    # El valor mínim absolut és k = -5 al centre (-1, 2)
-    val_min = (-1.0 + 1) ** 2 + (2.0 - 2) ** 2 - 5
-    assert abs(val_min - (-5.0)) < 1e-12
+    # 3x^2 + 2y^2 = k també és elipse (el motor ho classifica)
+    elip = AL.clasificar_conica(3, 0, 2, 0, 0, -4)
+    assert elip.tipo == "elipse" and [int(c) for c in elip.centro] == [0, 0]
 
 
 def test_seccio1_problema3_i_9_superficies_nivell_i_quadriques():
