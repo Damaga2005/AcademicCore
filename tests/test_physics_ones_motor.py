@@ -25,10 +25,13 @@ def test_motor_ona_plana_3d_polarizacion_y_flujo():
     res = calcular({
         "operacion": "calculadora_ona_plana_general",
         "entrada": {
+            "c": 3.0e8,
             "frecuencia": 2.0e8,  # 200 MHz
             "n": 1.5,
+            "mu_r": 1.0,
             "k_vec": [1.0, 2.0, 2.0],  # k_mod = 3 (se normaliza en el motor a omega/v)
             "campo_E": {
+                "Ex": 0.0,
                 "Ey": {"re": 10.0, "im": 0.0},
                 "Ez": {"re": 0.0, "im": 10.0},
             },
@@ -63,6 +66,8 @@ def test_motor_polsos_envolventes_y_balances():
             "masa_kg": 0.001,
             "calor_especifico_J_kg_K": 4184.0,
             "fraccion_absorbida": 0.8,
+            "c": 300000000.0,
+            "n": 1.0,
         },
     })
     assert res_sech2.ok
@@ -83,6 +88,7 @@ def test_motor_medis_estratificats_fresnel_y_ecos():
             "n2": 1.5,
             "grosor_d_m": 0.05,  # 5 cm
             "E_incidente_V": 100.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -105,6 +111,7 @@ def test_motor_emissio_superficial_corrent():
             "n": 1.0,
             "direccion_corriente": [0.0, 1.0, 0.0],
             "posiciones_sensores_z_m": [1.5, -3.0],
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -130,6 +137,8 @@ def test_motor_sensors_triangulacio():
                 [0.0, 0.0, 0.3],   # 30 cm en +z => delay = 0.3 / 3e8 = 1.0 ns
                 [0.0, 0.0, 0.6],   # 60 cm en +z => delay = 2.0 ns
             ],
+            "c": 300000000.0,
+            "n": 1.0,
         },
     })
     assert res.ok
@@ -165,6 +174,7 @@ def test_motor_camps_curvilinis_i_descomposicio():
             "desti": "cartesia",
             "posicio": {"x": 1.0, "y": 1.0, "z": math.sqrt(2.0)},
             "camp": {"Ar": 10.0, "Atheta": 0.0, "Aphi": 0.0},
+            "modo": "transformacio_coordenades",
         },
     })
     assert res_trans.ok
@@ -180,9 +190,12 @@ def test_ona_plana_rechaza_condicion_de_fase_no_soportada():
         calcular({
         "operacion": "calculadora_ona_plana_general",
         "entrada": {
+            "c": 3.0e8,
             "frecuencia": 2.0e8,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
             "k_vec": [0.0, 0.0, 1.0],
-            "campo_E": {"Ex": {"re": 1.0, "im": 0.0}},
+            "campo_E": {"Ex": {"re": 1.0, "im": 0.0}, "Ey": 0.0, "Ez": 0.0},
             "condicion_anulacion_instantanea": {"posicion": [0.0, 0.0, 0.0], "tiempo_s": 0.0},
         },
         })

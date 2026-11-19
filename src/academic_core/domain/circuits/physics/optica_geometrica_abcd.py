@@ -21,17 +21,29 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
+
+TIPOS_LENTE = ("lente_delgada",)
+TIPOS_DIOPTRIO = ("dioptrio", "dioptrio_esferico")
+#: elementos de la cascada ABCD y los datos que necesita cada uno
+ELEM_PROPAGACION = ("propagacion", "espacio_libre")
+ELEM_LENTE = ("lente", "lente_delgada")
+ELEM_ESPEJO = ("espejo", "espejo_curvo")
+ELEM_DIOPTRIO = ("dioptrio", "interfaz")
+ELEM_DIOPTRIO_PLANO = ("dioptrio_plano", "interfaz_plana")
 
 
 def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para refracción de Snell, reflexión total interna y prismas ópticos."""
-    n1 = float(entrada.get("n1", 1.50))  # Medio incidente
-    n2 = float(entrada.get("n2", 1.00))  # Medio transmitido
-    theta1_deg = float(entrada.get("angulo_incidencia_deg", 30.0))
+    n1 = num(entrada, "n1")  # Medio incidente
+    n2 = num(entrada, "n2")  # Medio transmitido
+    theta1_deg = num(entrada, "angulo_incidencia_deg")
 
     if n1 <= 0 or n2 <= 0:
-        return error("BAD_INPUT", "Los índices de refracción deben ser positivos")
+        raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
 
     theta1_rad = math.radians(theta1_deg)
 
@@ -63,9 +75,10 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
         coef_transmision_T = 1.0 - coef_reflexion_R
 
     # Desviación en prisma si se proporciona el ángulo del vértice A
-    desviacion_prisma_deg = 0.0
-    if "angulo_vertice_prisma_deg" in entrada and not reflexion_total:
-        A_deg = float(entrada["angulo_vertice_prisma_deg"])
+    # (sin vértice, con reflexión total o sin desviación mínima posible no se devuelve; antes salía 0)
+    desviacion_prisma_deg = None
+    if entrada.get("angulo_vertice_prisma_deg") is not None and not reflexion_total:
+        A_deg = num(entrada, "angulo_vertice_prisma_deg")
         A_rad = math.radians(A_deg)
         # Desviación mínima en prisma simétrico: sin((delta_min + A)/2) = n * sin(A/2)
         sin_min = (n1 / n2) * math.sin(0.5 * A_rad)
@@ -97,7 +110,7 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
             "reflexion_total_interna": reflexion_total,
             "reflectancia_R": coef_reflexion_R,
             "transmitancia_T": coef_transmision_T,
-            "desviacion_minima_prisma_deg": desviacion_prisma_deg,
+            **({"desviacion_minima_prisma_deg": desviacion_prisma_deg} if desviacion_prisma_deg is not None else {}),
         },
         "unidades": {
             "angulo_incidencia_deg": "°",
@@ -112,27 +125,37 @@ def calculadora_snell_reflexio_total(entrada: dict[str, Any], traza: Trace) -> d
 
 def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para lentes delgadas, dioptrios esféricos y ecuación de Gauss."""
-    tipo = str(entrada.get("tipo", "lente_delgada")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
+    if tipo not in TIPOS_LENTE + TIPOS_DIOPTRIO:
+        raise error("BAD_INPUT", f"tipo no soportado: {tipo} (lente_delgada o dioptrio)")
 
-    if tipo == "lente_delgada":
+    if tipo in TIPOS_LENTE:
         # Ecuación del fabricante de lentes (lensmaker) o distancia focal dada
-        if "distancia_focal_f_m" in entrada:
-            f_prima = float(entrada["distancia_focal_f_m"])
-        else:
-            n_vidrio = float(entrada.get("indice_lente", 1.50))
-            n_medio = float(entrada.get("indice_medio", 1.00))
-            R1 = float(entrada.get("radio_curvatura_R1_m", 0.20))
-            R2 = float(entrada.get("radio_curvatura_R2_m", -0.20))
+        if entrada.get("distancia_focal_f_m") is not None:
+            f_prima = num(entrada, "distancia_focal_f_m")
+            if f_prima == 0:
+                raise error("BAD_INPUT", "La distancia focal no puede ser cero")
+        elif any(entrada.get(k) is not None for k in ("indice_lente", "radio_curvatura_R1_m", "radio_curvatura_R2_m")):
+            n_vidrio = num(entrada, "indice_lente")
+            n_medio = num(entrada, "indice_medio")
+            R1 = num(entrada, "radio_curvatura_R1_m")
+            R2 = num(entrada, "radio_curvatura_R2_m")
             if R1 == 0 or R2 == 0:
-                return error("BAD_INPUT", "Los radios de curvatura no pueden ser nulos")
+                raise error("BAD_INPUT", "Los radios de curvatura no pueden ser nulos")
+            if n_vidrio <= 0 or n_medio <= 0:
+                raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
             # 1 / f' = (n_lente/n_medio - 1) * (1/R1 - 1/R2)
             inv_f = (n_vidrio / n_medio - 1.0) * (1.0 / R1 - 1.0 / R2)
-            f_prima = 1.0 / inv_f if inv_f != 0 else float("inf")
+            if inv_f == 0:
+                raise error("PHYSICAL_LIMIT", "lente sin potencia (1/f' = 0): no forma imagen a distancia finita")
+            f_prima = 1.0 / inv_f
+        else:
+            raise falta("distancia_focal_f_m", "indice_lente, indice_medio, radio_curvatura_R1_m y radio_curvatura_R2_m")
 
         # Posición del objeto s (convenio cartesiano: objeto a la izquierda s < 0)
-        s = float(entrada.get("posicion_objeto_s_m", -0.30))
+        s = num(entrada, "posicion_objeto_s_m")
         if s == 0:
-            return error("BAD_INPUT", "La posición del objeto s no puede ser cero")
+            raise error("BAD_INPUT", "La posición del objeto s no puede ser cero")
 
         # Ecuación de Gauss de las lentes delgadas: 1/s' - 1/s = 1/f' => 1/s' = 1/f' + 1/s
         inv_s_prima = 1.0 / f_prima + 1.0 / s
@@ -145,7 +168,7 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
 
         imagen_real = s_prima > 0
         imagen_derecha = aumento_lateral_m > 0
-        potencia_dioptrias = 1.0 / f_prima if f_prima != 0 else 0.0
+        potencia_dioptrias = 1.0 / f_prima
 
         # Segundo camino de verificación: fórmula de Newton (x * x' = f * f' = -f'^2)
         # x = s + f' (distancia al foco objeto), x' = s' - f' (distancia al foco imagen)
@@ -188,14 +211,20 @@ def calculadora_lents_primes_i_dioptres(entrada: dict[str, Any], traza: Trace) -
 
     else:
         # Dioptrio esférico individual
-        n1 = float(entrada.get("n1", 1.0))
-        n2 = float(entrada.get("n2", 1.5))
-        R = float(entrada.get("radio_curvatura_R_m", 0.10))
-        s = float(entrada.get("posicion_objeto_s_m", -0.40))
+        n1 = num(entrada, "n1")
+        n2 = num(entrada, "n2")
+        R = num(entrada, "radio_curvatura_R_m")
+        s = num(entrada, "posicion_objeto_s_m")
+        if n1 <= 0 or n2 <= 0:
+            raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
+        if R == 0 or s == 0:
+            raise error("BAD_INPUT", "El radio de curvatura y la posición del objeto no pueden ser cero")
 
         # Ecuación del dioptrio: n2 / s' - n1 / s = (n2 - n1) / R
         potencia_dioptrio = (n2 - n1) / R
         inv_n2_s_prime = potencia_dioptrio + n1 / s
+        if inv_n2_s_prime == 0:
+            raise error("PHYSICAL_LIMIT", "objeto en el foco del dioptrio: la imagen está en el infinito")
         s_prima = n2 / inv_n2_s_prime
         aumento_lateral_m = (n1 * s_prima) / (n2 * s)
 
@@ -216,11 +245,9 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
     """Motor general para trazado paraxial mediante matrices ABCD 2x2 y estabilidad de cavidades."""
     # Lista de elementos ópticos ordenados en sentido de propagación de la luz:
     # [{"tipo": "propagacion", "d": 0.10}, {"tipo": "lente", "f": 0.05}, ...]
-    elementos = entrada.get("elementos", [
-        {"tipo": "propagacion", "d": 0.10},
-        {"tipo": "lente", "f": 0.05},
-        {"tipo": "propagacion", "d": 0.10},
-    ])
+    elementos = req(entrada, "elementos")
+    if not isinstance(elementos, (list, tuple)) or not elementos or not all(isinstance(e, dict) for e in elementos):
+        raise error("BAD_INPUT", "«elementos» debe ser una lista no vacía de objetos {tipo, ...}")
 
     # Inicializar matriz identidad
     A, B, C, D = 1.0, 0.0, 0.0, 1.0
@@ -236,25 +263,39 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
             c2 * b1 + d2 * d1,
         )
 
-    for el in elementos:
-        t_elem = str(el.get("tipo", "propagacion")).lower()
-        if t_elem in ("propagacion", "espacio_libre"):
-            d = float(el.get("d", 0.10))
+    # det(M) esperado: 1 salvo en las interfaces, donde cada una aporta n1/n2 (det = n_inicial/n_final)
+    det_esperado = 1.0
+    for i, el in enumerate(elementos, 1):
+        t_elem = str(req(el, "tipo")).lower()
+        if t_elem in ELEM_PROPAGACION:
+            d = num(el, "d")
             M_el = (1.0, d, 0.0, 1.0)
-        elif t_elem in ("lente", "lente_delgada"):
-            f = float(el.get("f", 0.10))
+        elif t_elem in ELEM_LENTE:
+            f = num(el, "f")
+            if f == 0:
+                raise error("BAD_INPUT", f"elemento {i}: la focal de la lente no puede ser 0")
             M_el = (1.0, 0.0, -1.0 / f, 1.0)
-        elif t_elem in ("espejo", "espejo_curvo"):
-            R = float(el.get("R", 0.20))
+        elif t_elem in ELEM_ESPEJO:
+            R = num(el, "R")
+            if R == 0:
+                raise error("BAD_INPUT", f"elemento {i}: el radio del espejo no puede ser 0")
             M_el = (1.0, 0.0, -2.0 / R, 1.0)
-        elif t_elem in ("dioptrio", "interfaz"):
-            n1 = float(el.get("n1", 1.0))
-            n2 = float(el.get("n2", 1.5))
-            R = float(el.get("R", float("inf")))
-            c_term = -(n2 - n1) / (n2 * R) if not math.isinf(R) else 0.0
+        elif t_elem in ELEM_DIOPTRIO + ELEM_DIOPTRIO_PLANO:
+            n1 = num(el, "n1")
+            n2 = num(el, "n2")
+            if n1 <= 0 or n2 <= 0:
+                raise error("BAD_INPUT", f"elemento {i}: los índices deben ser positivos")
+            if t_elem in ELEM_DIOPTRIO_PLANO:
+                c_term = 0.0
+            else:
+                R = num(el, "R")
+                if R == 0:
+                    raise error("BAD_INPUT", f"elemento {i}: el radio del dioptrio no puede ser 0 (plano: dioptrio_plano)")
+                c_term = -(n2 - n1) / (n2 * R)
             M_el = (1.0, 0.0, c_term, n1 / n2)
+            det_esperado *= n1 / n2
         else:
-            M_el = (1.0, 0.0, 0.0, 1.0)
+            raise error("BAD_INPUT", f"elemento {i}: tipo no soportado «{t_elem}»")
 
         # Multiplicación por la izquierda: M_total = M_el * M_acumulado
         A, B, C, D = multiplicar_matrices(M_el, (A, B, C, D))
@@ -275,14 +316,14 @@ def calculadora_optica_matricial_abcd(entrada: dict[str, Any], traza: Trace) -> 
     factor_estabilidad = 0.5 * (A + D)
     cavidad_estable = abs(factor_estabilidad) <= 1.0
 
-    verificado = math.isclose(det_M, 1.0, rel_tol=1e-3)
-    sello = Seal(VERIFIED if verificado else DISCREPANT, "abcd.unimodularitat", f"det={det_M:.5f}")
+    verificado = math.isclose(det_M, det_esperado, rel_tol=1e-3)
+    sello = Seal(VERIFIED if verificado else DISCREPANT, "abcd.unimodularitat", f"det={det_M:.5f} (esperado {det_esperado:.5f})")
 
     traza.add(
         kind="metodo",
         rule="optica_matricial.abcd",
         label=f"Cascada Óptica Paraxial ABCD ({len(elementos)} elementos)",
-        before=f"Elementos: {[e.get('tipo') for e in elementos]}",
+        before=f"Elementos: {[e['tipo'] for e in elementos]}",
         after=f"M=[[{A:.3f}, {B:.3f}], [{C:.3f}, {D:.3f}]], f_eff={f_efectiva:.3f} m, Estable={cavidad_estable}",
         why="Formalismo matricial 2x2 para rayos paraxiales bajo aproximación trigonométrica linealizada.",
     )

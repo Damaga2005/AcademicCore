@@ -28,6 +28,15 @@ integration con probe, persistencia, migraciones, arquitectura, perf,
 | Presupuesto temporal | `pytest -m perf -q` (umbrales NUNCA relajados para verdear) |
 | Un área | `pytest tests/test_f8b_mna_solver.py -q` |
 | Medición de arranque | `$env:ACORE_STARTUP_PROFILE='1'; python -m academic_core` (desglose por `stderr`; sin umbrales) |
+| Pasos LaTeX (Fase 2) | `pytest tests/test_pasos_latex_modelo.py tests/test_latex_view.py tests/test_mathlab_latex_expr.py tests/test_mathlab_latex_pasos_derivada.py tests/test_mathlab_latex_pasos_integral.py tests/test_mathlab_latex_pasos_limite.py tests/test_mathlab_latex_panel.py tests/test_fisica_latex_pasos_mecanica.py tests/test_fisica_latex_pasos_electricidad.py tests/test_fisica_latex_pasos_magnetismo.py tests/test_fisica_latex_pasos_em_general.py tests/test_fisica_latex_visor.py` (los oráculos necesitan `requirements-test-oracles.txt`, que incluye `antlr4-python3-runtime`; las pruebas con KaTeX en node se saltan si no hay `node`); como root (contenedor) el propio test pone `QTWEBENGINE_DISABLE_SANDBOX=1`; `ACORE_NO_WEBENGINE=1` fuerza el respaldo a texto |
+| Física sin valores por defecto (D1) | `pytest tests/test_fisica_sin_defaults.py` (contrato `req`/`num`, puerta AST contra `return error` y contra `.get(clave, valor)` en mecánica, ablación de claves del corpus de mecánica, regresiones de los defectos corregidos) |
+| Física sin valores por defecto (D2, electromagnetismo) | `pytest tests/test_fisica_sin_defaults_em.py` (puerta AST contra `.get(clave, valor)` en 10 ficheros, contra variables que tapan los ayudantes de `contrato` y contra claves repetidas en literales; muestras completas de 72 operaciones; ablación de 787 supresiones; selectores cerrados; ramas sin dato; regresiones con fórmulas cerradas) | 34 tests |
+| Física sin valores por defecto (D3, ondas electromagnéticas) | `pytest tests/test_fisica_sin_defaults_ondas.py` (puerta AST contra `.get(clave, valor)` en 5 ficheros; muestras completas de 31 operaciones; ablación de 188 supresiones, también de sub-claves; 16 selectores cerrados; ramas sin dato; regresiones con fórmulas cerradas) | 45 tests |
+| Física sin valores por defecto (D4, ondas mecánicas, acústica y óptica) | `pytest tests/test_fisica_sin_defaults_ondas_optica.py` (puerta AST en 4 ficheros; muestras de 11 operaciones y 16 variantes por rama; ablación, también de claves de elementos de lista; 9 selectores cerrados; ramas sin dato; regresiones con fórmulas cerradas) | 32 tests |
+| Física sin valores por defecto (D5, termodinámica, calor y estadística) | `pytest tests/test_fisica_sin_defaults_termo.py` (puerta AST en 3 ficheros; muestras de 18 operaciones y 18 variantes; ablación, también de elementos de lista; selectores cerrados; booleanos obligatorios; ramas sin dato; regresiones con fórmulas cerradas) | 29 tests |
+| Física sin valores por defecto (D6, sólido rígido, partículas, colisiones, gravitación y fluidos) | `pytest tests/test_fisica_sin_defaults_mecanica2.py` (puerta AST en 5 ficheros; muestras de 24 operaciones y 16 variantes; ablación, también de elementos de lista; selectores cerrados; ramas sin dato; regresiones con fórmulas cerradas) | 26 tests |
+| Física sin valores por defecto (D7, física moderna y errores; puerta global) | `pytest tests/test_fisica_sin_defaults_moderna.py` (puerta AST en 3 ficheros y en todo `physics/` salvo el sobre de `calculadoras.py`; muestras de 8 operaciones y 15 variantes; ablación; conservación real en el modo de partículas; barrera con E ≥ V0; errores con a = 0) | 27 tests |
+| Física: defectos corregidos tras el barrido (triangulación multicamino, simetría plana) | `pytest tests/test_fisica_defectos_triangulacion_placa.py` (examen EAFO 19-01-2026 P2 por el motor; fórmulas cerradas de la placa) | 9 tests |
 
 `ACORE_STARTUP_PROFILE` sólo instrumenta (`perf_counter`): con el flag
 desactivado `mark()` no hace nada y no se imprime nada. Es medición, no
@@ -50,6 +59,44 @@ previos a `main()` (~5,6 s). El tema varía mucho entre ejecuciones (7–13 s),
 al igual que las reconexiones a la BD; no se ha aislado la causa. Son
 mediciones puntuales: no establecen un presupuesto, no atribuyen causalidad
 y la instrumentación no se ha usado para optimizar.
+
+Mediciones del 2026-11-18 (Fase 2, tanda 1) en el **contenedor Linux de la
+sesión, offscreen**: no son comparables con las de Windows de arriba. Se usó
+un HOME aislado con la bienvenida ya vista.
+
+| Medida | Sin `prepara_aplicacion` en `app.py` | Con él |
+|:---|---:|---:|
+| `ventana_visible` (6 ejecuciones, 3 alternadas) | 5,66–6,28 s | 6,05–6,40 s |
+| `window:tema` (delta) | 2,07–2,24 s | 2,23–2,64 s |
+| RSS a `ventana_visible` | ~200,6 MB | ~200,8 MB |
+
+Los rangos se solapan y no se concluye que haya coste ni que no lo haya.
+QtWebEngine no se carga en el arranque. Coste diferido de la primera vista
+LaTeX (`tools/medir_vista_latex.py`, 3 ejecuciones, 50 fórmulas): crear la vista
+75–108 ms, primer render 219–261 ms y segundo render 149–175 ms. RSS del
+proceso de 70 a 257 MB, más 3 procesos de Chromium con ~240 MB de RSS sumado
+(la suma cuenta doble las páginas compartidas).
+
+Suite amplia del 2026-11-18 tras la tanda 1, en el mismo contenedor y en local
+(no es CI). Comando: `pytest -n 8 -m "not slow and not external" --timeout=900`.
+La ejecución completa se cortó al 97 % por el límite total de 7100 s. Los 17
+ficheros sin ejecutar se completaron en otra ejecución con el mismo comando.
+Además se excluyó `test_circuits_ci_an36_ciclo_limite_real.py`, que ya había
+tenido timeouts, y **3 de sus tests quedaron sin resultado**: 2 no empezaron y
+1 se cortó a medias. Resultado sumado por test, sin contar dos veces y con el
+último resultado: de 23 671 recogidos, 23 298 pasados, 352 omitidos o xfail,
+18 fallos y 3 sin resultado:
+
+- 12 timeouts del `--timeout=900` impuesto, en `ci2_diodos_sin_limites`,
+  `ci_an36_*` y `laplace_tramos_ondas`. No se han atribuido. Esos ficheros no
+  importan `mathlab.trace`, `pasos_comunes` ni `latex_view` al cargarse.
+- 4 de rendimiento bajo carga con 8 workers (`ci6_perf` ×3, `ci7_ola31` ×1).
+  Pasan en serie tanto en la rama como en la base `70cc56f`.
+- `test_math_trig_family::test_ningun_modulo_define_el_mismo_nombre_dos_veces`
+  ya fallaba en la base `70cc56f`.
+- `test_circuits_matriz_trazable::test_el_documento_generado_esta_al_dia`
+  falló por la tanda 1, porque `docs/labs/CIRCUITS_MATRIX.md` no estaba
+  regenerado. Se arregló regenerándolo y sus 10 tests pasan.
 
 `pytest` a secas ejecuta también `external` (falla/skip sin runtimes);
 por eso la forma canónica siempre lleva `-m "not external"`.

@@ -25,8 +25,16 @@ a = Analysis(
          "academic_core/infrastructure/migrations"),
         (str(SRC / "academic_core" / "resources" / "academicore.ico"),
          "academic_core/resources"),
+        # Fase 2 (pasos LaTeX): KaTeX offline + script de render (ui/latex_view.py)
+        (str(SRC / "academic_core" / "resources" / "katex"),
+         "academic_core/resources/katex"),
+        (str(SRC / "academic_core" / "resources" / "latex"),
+         "academic_core/resources/latex"),
     ],
-    hiddenimports=[],
+    # QtWebEngine se importa dentro de una función (carga diferida): se declara
+    # para que el hook de PyInstaller copie QtWebEngineProcess.exe, resources/ y
+    # translations/qtwebengine_locales. NO VERIFICADO en Windows todavía.
+    hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

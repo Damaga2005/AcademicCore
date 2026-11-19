@@ -24,6 +24,9 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -38,16 +41,16 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 
 def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Transforma un campo vectorial entre sistemas Cartesiano, Cilíndrico y Esférico."""
-    origen = str(entrada.get("origen", "cilindric")).lower()
-    desti = str(entrada.get("desti", "cartesia")).lower()
-    pos = entrada.get("posicio", {})
-    camp = entrada.get("camp", {})
+    origen = str(req(entrada, "origen")).lower()
+    desti = str(req(entrada, "desti")).lower()
+    pos = req(entrada, "posicio")
+    camp = req(entrada, "camp")
 
     # Coordenadas cartesianas de referencia
     if "x" in pos and "y" in pos:
         x = float(pos["x"])
         y = float(pos["y"])
-        z = float(pos.get("z", 0.0))
+        z = num(pos, "z")
         s = math.sqrt(x**2 + y**2)
         r = math.sqrt(x**2 + y**2 + z**2)
         phi = math.atan2(y, x)
@@ -55,7 +58,7 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
     elif "s" in pos and "phi" in pos:
         s = float(pos["s"])
         phi = float(pos["phi"])
-        z = float(pos.get("z", 0.0))
+        z = num(pos, "z")
         x = s * math.cos(phi)
         y = s * math.sin(phi)
         r = math.sqrt(s**2 + z**2)
@@ -77,9 +80,9 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
     cos_theta = math.cos(theta)
 
     if origen == "cilindric":
-        A_s = float(camp.get("As", camp.get("s", 0.0)))
-        A_phi = float(camp.get("Aphi", camp.get("phi", 0.0)))
-        A_z = float(camp.get("Az", camp.get("z", 0.0)))
+        A_s = num(camp, "As", "s")
+        A_phi = num(camp, "Aphi", "phi")
+        A_z = num(camp, "Az", "z")
         norm_orig = math.sqrt(A_s**2 + A_phi**2 + A_z**2)
 
         # A cartesianas
@@ -87,9 +90,9 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
         Ay = A_s * sin_phi + A_phi * cos_phi
         Az = A_z
     elif origen == "esferic":
-        A_r = float(camp.get("Ar", camp.get("r", 0.0)))
-        A_theta = float(camp.get("Atheta", camp.get("theta", 0.0)))
-        A_phi = float(camp.get("Aphi", camp.get("phi", 0.0)))
+        A_r = num(camp, "Ar", "r")
+        A_theta = num(camp, "Atheta", "theta")
+        A_phi = num(camp, "Aphi", "phi")
         norm_orig = math.sqrt(A_r**2 + A_theta**2 + A_phi**2)
 
         # A cartesianas
@@ -97,9 +100,9 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
         Ay = A_r * sin_theta * sin_phi + A_theta * cos_theta * sin_phi + A_phi * cos_phi
         Az = A_r * cos_theta - A_theta * sin_theta
     elif origen == "cartesia":
-        Ax = float(camp.get("Ax", camp.get("x", 0.0)))
-        Ay = float(camp.get("Ay", camp.get("y", 0.0)))
-        Az = float(camp.get("Az", camp.get("z", 0.0)))
+        Ax = num(camp, "Ax", "x")
+        Ay = num(camp, "Ay", "y")
+        Az = num(camp, "Az", "z")
         norm_orig = math.sqrt(Ax**2 + Ay**2 + Az**2)
     else:
         raise error("BAD_INPUT", f"Sistema de origen no soportado: {origen}")
@@ -155,8 +158,8 @@ def transformacio_camps_coordenades_curvilinies(entrada: dict[str, Any], traza: 
 
 def descomposicio_vectorial_i_projeccio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Descompone un vector v en dos vectores ortogonales p (paralelo a u) y q (perpendicular a u)."""
-    v_in = entrada.get("v", [5.0, -1.0, 0.0])
-    u_in = entrada.get("u", [4.0, 2.0, 0.0])
+    v_in = req(entrada, "v")
+    u_in = req(entrada, "u")
 
     vx, vy = float(v_in[0]), float(v_in[1])
     vz = float(v_in[2]) if len(v_in) > 2 else 0.0
@@ -220,13 +223,20 @@ def descomposicio_vectorial_i_projeccio(entrada: dict[str, Any], traza: Trace) -
 
 def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo de parámetros de pulsos electromagnéticos (Gaussiano, Sech, Sech^2), FWHM y potencias."""
-    perfil = str(entrada.get("perfil", "gaussia")).lower()
-    t_fwhm = float(entrada.get("T_fwhm", 0.0))
-    t0 = float(entrada.get("T0", 0.0))
-    f_rep = float(entrada.get("f_rep", 50e6))        # Hz
-    area = float(entrada.get("area_m2", 0.0))        # m^2
-    diametro_mm = float(entrada.get("diametre_mm", 0.0))
-    n = float(entrada.get("n", 1.0))                 # índice de refracción
+    perfil = str(req(entrada, "perfil")).lower()
+    if perfil not in ("gaussia", "sech", "sech2"):
+        raise error("BAD_INPUT", f"Perfil no soportado: {perfil}")
+
+    def opcional(clave: str) -> float:
+        # datos alternativos: el que no llega cuenta como 0 («no dado») en la lógica de abajo
+        return num(entrada, clave) if entrada.get(clave) is not None else 0.0
+
+    t_fwhm = opcional("T_fwhm")
+    t0 = opcional("T0")
+    f_rep = opcional("f_rep")            # Hz (opcional: solo para la potencia media)
+    area = opcional("area_m2")           # m^2 (o diametre_mm)
+    diametro_mm = opcional("diametre_mm")
+    n = num(entrada, "n")                 # índice de refracción
 
     if area <= 0 and diametro_mm > 0:
         r_m = (diametro_mm * 1e-3) / 2.0
@@ -249,6 +259,8 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
             t0 = t_fwhm / 1.76
 
     if t_fwhm <= 0:
+        if entrada.get("T_fwhm") is None and entrada.get("T0") is None:
+            raise falta("T_fwhm", "T0")
         raise error("BAD_INPUT", "Se requiere T_fwhm > 0 o T0 > 0")
 
     v_prop = C_LIGHT / n
@@ -265,14 +277,13 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
         raise error("BAD_INPUT", f"Perfil no soportado: {perfil}")
 
     # Determinación de potencias y energía
-    u_pols = float(entrada.get("energia_pols_J", 0.0))
-    p_mitjana = float(entrada.get("potencia_mitjana_W", 0.0))
-    p_pic = float(entrada.get("potencia_pic_W", 0.0))
-    fluencia = float(entrada.get("fluencia_J_m2", 0.0))
-    p_dbm = float(entrada.get("potencia_mitjana_dBm", -999.0))
+    u_pols = opcional("energia_pols_J")
+    p_mitjana = opcional("potencia_mitjana_W")
+    p_pic = opcional("potencia_pic_W")
+    fluencia = opcional("fluencia_J_m2")
 
-    if p_dbm != -999.0:
-        p_mitjana = 1e-3 * (10.0 ** (p_dbm / 10.0))
+    if entrada.get("potencia_mitjana_dBm") is not None:
+        p_mitjana = 1e-3 * (10.0 ** (num(entrada, "potencia_mitjana_dBm") / 10.0))
 
     if u_pols > 0:
         p_pic = u_pols / factor_energia
@@ -290,6 +301,9 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
         p_pic = u_pols / factor_energia
         if f_rep > 0:
             p_mitjana = u_pols * f_rep
+    else:
+        raise falta("energia_pols_J", "potencia_pic_W", "potencia_mitjana_W (o _dBm) con f_rep",
+                    "fluencia_J_m2 con area_m2 o diametre_mm")
 
     # Densidades y campos
     if area > 0 and p_pic > 0:
@@ -298,9 +312,16 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
         h_pic = math.sqrt(poynting_pic / eta)
         fluencia = u_pols / area
     else:
-        poynting_pic = 0.0
-        e_pic = 0.0
-        h_pic = 0.0
+        poynting_pic = e_pic = h_pic = None  # sin área (ni diámetro) no se calculan los campos
+
+    # resultados que no se pueden calcular con los datos dados: no se devuelven (antes salían como 0)
+    no_calculables = set()
+    if e_pic is None:
+        no_calculables |= {"densitat_poynting_pic_W_m2", "E_pic_V_m", "H_pic_A_m"}
+    if f_rep <= 0 and entrada.get("potencia_mitjana_W") is None and entrada.get("potencia_mitjana_dBm") is None:
+        no_calculables.add("potencia_mitjana_W")
+    if area <= 0 and entrada.get("fluencia_J_m2") is None:
+        no_calculables.add("fluencia_J_m2")
 
     # Segundo camino de verificación: consistencia entre energía y potencia media
     if f_rep > 0 and u_pols > 0:
@@ -314,24 +335,26 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
         rule="optica_pulsada.fwhm_balanc",
         label=f"Análisis de pulso electromagnético ({perfil})",
         before=f"T_fwhm={t_fwhm*1e12:.2f} ps, f_rep={f_rep*1e-6:.2f} MHz, n={n}",
-        after=f"U_pols={u_pols*1e9:.3f} nJ, P_pk={p_pic:.3f} W, E_pk={e_pic*1e-3:.3f} kV/m",
+        after=f"U_pols={u_pols*1e9:.3f} nJ, P_pk={p_pic:.3f} W"
+              + (f", E_pk={e_pic*1e-3:.3f} kV/m" if e_pic is not None else ""),
         why="Integración temporal de pulso analítico y relación de impedancia intrínseca de onda plana.",
     )
 
+    valores = {
+        "T_fwhm_s": t_fwhm,
+        "T0_s": t0,
+        "energia_pols_J": u_pols,
+        "potencia_pic_W": p_pic,
+        "potencia_mitjana_W": p_mitjana,
+        "fluencia_J_m2": fluencia,
+        "densitat_poynting_pic_W_m2": poynting_pic,
+        "E_pic_V_m": e_pic,
+        "H_pic_A_m": h_pic,
+        "v_prop_m_s": v_prop,
+        "eta_Ohm": eta,
+    }
     return {
-        "valores": {
-            "T_fwhm_s": t_fwhm,
-            "T0_s": t0,
-            "energia_pols_J": u_pols,
-            "potencia_pic_W": p_pic,
-            "potencia_mitjana_W": p_mitjana,
-            "fluencia_J_m2": fluencia,
-            "densitat_poynting_pic_W_m2": poynting_pic,
-            "E_pic_V_m": e_pic,
-            "H_pic_A_m": h_pic,
-            "v_prop_m_s": v_prop,
-            "eta_Ohm": eta,
-        },
+        "valores": {k: v for k, v in valores.items() if k not in no_calculables},
         "unidades": {
             "T_fwhm_s": "s",
             "T0_s": "s",
@@ -356,14 +379,16 @@ def ona_pulsada_parametres_i_fwhm(entrada: dict[str, Any], traza: Trace) -> dict
 
 def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Onda plana en dirección 3D arbitraria, campos E y H, y retardos temporales en sensores."""
-    u_p_in = entrada.get("u_p", [0.0, 0.0, 1.0])
-    u_e_in = entrada.get("u_e", [1.0, 0.0, 0.0])
-    e0 = float(entrada.get("E0", 1.0))
-    n = float(entrada.get("n", 1.0))
-    sensores = entrada.get("sensors_pos", [])   # Lista de [x, y, z] en metros
+    u_p_in = req(entrada, "u_p")
+    u_e_in = req(entrada, "u_e")
+    e0 = num(entrada, "E0")
+    n = num(entrada, "n")
+    sensores = entrada.get("sensors_pos") or []   # opcional: lista de [x, y, z] en metros
 
     # Normalización de u_p
     up_norm = math.sqrt(u_p_in[0]**2 + u_p_in[1]**2 + u_p_in[2]**2)
+    if up_norm <= 0:
+        raise error("BAD_INPUT", "u_p no puede ser el vector nulo")
     up = [u_p_in[0] / up_norm, u_p_in[1] / up_norm, u_p_in[2] / up_norm]
 
     # Proyección ortogonal de u_e para asegurar u_e . u_p = 0
@@ -444,14 +469,13 @@ def ona_plana_direccio_arbitraria_i_retards(entrada: dict[str, Any], traza: Trac
 
 def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Generación de ondas por lámina de corriente superficial en z=0 y señales en osciloscopio."""
-    costat_m = float(entrada.get("costat_lamina_m", 0.4))
-    r_gen = float(entrada.get("resistencia_generador_Ohm", 50.0))
-    v_pic = float(entrada.get("V_pic_V", 12.0))
-    t_fwhm = float(entrada.get("T_fwhm_s", 2.62e-9))
-    t_rep = float(entrada.get("T_rep_s", 16e-9))
-    z_ch2 = float(entrada.get("z_sensor2_m", 3.0))
-    z_ch3 = float(entrada.get("z_sensor3_m", -1.8))
-    area_sensor_m2 = float(entrada.get("area_sensor_m2", 4e-6))     # 2mm x 2mm
+    costat_m = num(entrada, "costat_lamina_m")
+    r_gen = num(entrada, "resistencia_generador_Ohm")
+    v_pic = num(entrada, "V_pic_V")
+    t_rep = num(entrada, "T_rep_s")
+    z_ch2 = num(entrada, "z_sensor2_m")
+    z_ch3 = num(entrada, "z_sensor3_m")
+    area_sensor_m2 = num(entrada, "area_sensor_m2")     # 2mm x 2mm
 
     if costat_m <= 0 or r_gen <= 0:
         raise error("BAD_INPUT", "Dimensiones y resistencia deben ser positivas")
@@ -475,7 +499,7 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
     f_rep = 1.0 / t_rep if t_rep > 0 else 0.0
     # Para pulso sech(at): integral sech^2(at) dt = 2/a.
     # Si el pulso es sech(t / T0) con T0 = 1 ns (como en P1.1.1):
-    t0 = float(entrada.get("T0_s", 1e-9))
+    t0 = num(entrada, "T0_s")
     energia_pols_unitari = 2.0 * t0 * poynting_pic_0 * area_sensor_m2
     p_promig_sensor = energia_pols_unitari * f_rep
 
@@ -536,11 +560,11 @@ def lamina_corrent_emissio_ones_hertz(entrada: dict[str, Any], traza: Trace) -> 
 
 def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Incidencia normal en frontera plana entre dos dieléctricos, coeficientes Fresnel y retardos."""
-    n1 = float(entrada.get("n1", 1.0))
-    n2 = float(entrada.get("n2", 1.5))
-    e_inc_pic = float(entrada.get("E_inc_pic", 1.0))
-    z_interficie_m = float(entrada.get("z_interficie_m", 0.0))
-    z_sensor_m = float(entrada.get("z_sensor_m", -0.15))
+    n1 = num(entrada, "n1")
+    n2 = num(entrada, "n2")
+    e_inc_pic = num(entrada, "E_inc_pic")
+    z_interficie_m = num(entrada, "z_interficie_m")
+    z_sensor_m = num(entrada, "z_sensor_m")
 
     if n1 <= 0 or n2 <= 0:
         raise error("BAD_INPUT", "Los índices de refracción deben ser positivos")
@@ -609,11 +633,11 @@ def incidencia_normal_dielectric_reflexio_transmissio(entrada: dict[str, Any], t
 
 def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Tren de pulsos por múltiples reflexiones internas en una lámina dieléctrica de grosor d."""
-    n0 = float(entrada.get("n0", 1.0))
-    n1 = float(entrada.get("n1", 4.0))
-    d_m = float(entrada.get("grosor_d_m", 0.012))
-    l_antenas_m = float(entrada.get("distancia_antenas_m", 0.12))
-    e_in = float(entrada.get("E_in_V", 2.3))
+    n0 = num(entrada, "n0")
+    n1 = num(entrada, "n1")
+    d_m = num(entrada, "grosor_d_m")
+    l_antenas_m = num(entrada, "distancia_antenas_m")
+    e_in = num(entrada, "E_in_V")
 
     if d_m <= 0 or n1 <= 0 or n0 <= 0:
         raise error("BAD_INPUT", "Grosor e índices deben ser positivos")
@@ -695,21 +719,21 @@ def multiples_reflexions_slab_dielectric(entrada: dict[str, Any], traza: Trace) 
 
 def radar_pulsat_abast_atenuacio_i_ambiguitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Alcance máximo y frecuencia de repetición máxima no ambigua para radar pulsado con atenuación."""
-    n = float(entrada.get("n", 4.0))                  # Agua n=4
-    alpha_np_m = float(entrada.get("alpha_Np_m", 0.16))
-    area_rx_m2 = float(entrada.get("area_rx_m2", 0.056))  # 560 cm^2
-    u_min_j = float(entrada.get("u_min_J", 1.2e-9))   # 1.2 nJ
-    e_pk_v_m = float(entrada.get("E_pk_V_m", 9500.0)) # 95 V/cm = 9500 V/m
-    t_fwhm_s = float(entrada.get("T_fwhm_s", 12e-9))  # 12 ns
-    rho_target = float(entrada.get("rho_target", 1.0))
+    n = num(entrada, "n")                  # Agua n=4
+    alpha_np_m = num(entrada, "alpha_Np_m")
+    area_rx_m2 = num(entrada, "area_rx_m2")  # 560 cm^2
+    u_min_j = num(entrada, "u_min_J")   # 1.2 nJ
+    e_pk_v_m = num(entrada, "E_pk_V_m") # 95 V/cm = 9500 V/m
+    t_fwhm_s = num(entrada, "T_fwhm_s")  # 12 ns
+    rho_target = num(entrada, "rho_target")
 
     if alpha_np_m <= 0 or u_min_j <= 0 or e_pk_v_m <= 0:
         raise error("BAD_INPUT", "Atenuación, umbral y campo deben ser positivos")
 
-    c_val = float(entrada.get("c_m_s", 3.0e8))
+    c_val = num(entrada, "c_m_s")
     v_prop = c_val / n
     eta = ETA_0 / n
-    fwhm_en_camp = bool(entrada.get("fwhm_en_camp", True))
+    fwhm_en_camp = bool(req(entrada, "fwhm_en_camp"))
 
     # Fluencia incidente del pulso gaussiano emitido:
     # Si FWHM se refiere a la amplitud de campo E(t):
@@ -779,12 +803,12 @@ def radar_pulsat_abast_atenuacio_i_ambiguitat(entrada: dict[str, Any], traza: Tr
 
 def escalfament_termic_pols_electromagnetic(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo del calentamiento de un volumen por absorción de energía de pulso electromagnético."""
-    radi_cilindre_m = float(entrada.get("radi_cilindre_m", 1.5e-3))
-    altura_h_m = float(entrada.get("altura_H_m", 3e-3))
-    delta_t_k = float(entrada.get("delta_T_K", 1.0))
-    alpha_espacial_m1 = float(entrada.get("alpha_espacial_m1", 180.0)) # 1.8 cm^-1 = 180 m^-1
-    fraccio_absorbida = float(entrada.get("fraccio_absorbida", 0.85)) # 15% pérdidas = 85% absorbido
-    c_e_aigua = float(entrada.get("calor_especific_J_kg_K", 4184.0))  # 4184 J / (kg K)
+    radi_cilindre_m = num(entrada, "radi_cilindre_m")
+    altura_h_m = num(entrada, "altura_H_m")
+    delta_t_k = num(entrada, "delta_T_K")
+    alpha_espacial_m1 = num(entrada, "alpha_espacial_m1") # 1.8 cm^-1 = 180 m^-1
+    fraccio_absorbida = num(entrada, "fraccio_absorbida") # 15% pérdidas = 85% absorbido
+    c_e_aigua = num(entrada, "calor_especific_J_kg_K")  # 4184 J / (kg K)
     densitat_aigua = 1000.0                                          # kg / m^3
 
     volum_m3 = math.pi * (radi_cilindre_m**2) * altura_h_m
@@ -853,10 +877,10 @@ def escalfament_termic_pols_electromagnetic(entrada: dict[str, Any], traza: Trac
 
 def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Triangulación geométrica de aeronave mediante retardo entre rayo directo y rayo reflejado en suelo."""
-    h_torre_m = float(entrada.get("H_torre_m", 67.5))
-    theta1_deg = float(entrada.get("theta1_deg", 45.0))    # Ángulo antena T1
-    theta2_deg = float(entrada.get("theta2_deg", 150.0))   # Ángulo antena T2
-    dt_retard_s = float(entrada.get("delta_T_s", 360e-9))   # 360 ns
+    h_torre_m = num(entrada, "H_torre_m")
+    theta1_deg = num(entrada, "theta1_deg")    # Ángulo antena T1
+    theta2_deg = num(entrada, "theta2_deg")   # Ángulo antena T2
+    dt_retard_s = num(entrada, "delta_T_s")   # 360 ns
 
     if h_torre_m <= 0 or dt_retard_s <= 0:
         raise error("BAD_INPUT", "Altura de la torre y retardo deben ser positivos")
@@ -881,10 +905,10 @@ def triangulacio_radar_directe_i_reflexio_terra(entrada: dict[str, Any], traza: 
 
     # c * dt = H_A * (1/s2 - 1/s1) + H_T * (1/s2 + 1/s1)
     # H_A * (1/s2 - 1/s1) = c * dt - H_T * (1/s2 + 1/s1)
-    num = c_dt - h_torre_m * ((1.0 / s2) + (1.0 / s1))
+    numerador = c_dt - h_torre_m * ((1.0 / s2) + (1.0 / s1))
     den = (1.0 / s2) - (1.0 / s1)
 
-    h_a = num / den
+    h_a = numerador / den
     l_a = (h_a - h_torre_m) / math.tan(ang1_rad)
 
     # Segundo camino de verificación: recalcular c * Delta_T a partir de H_A y comprobar

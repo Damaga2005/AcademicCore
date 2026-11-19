@@ -49,7 +49,7 @@ def test_motor_potencial_3d_poisson_y_divergencia():
     res = calcular({
         "operacion": "calculadora_potencial_camp_3d_poisson",
         "entrada": {
-            "coeficientes": {"x2": 3.0, "y2": 4.0, "z2": 5.0},
+            "coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 3.0, "y2": 4.0, "z2": 5.0, "xy": 0.0, "yz": 0.0, "xz": 0.0, "x": 0.0, "y": 0.0, "z": 0.0, "c": 0.0},
             "punto_evaluacion": [1.0, 1.0, 1.0],
             "caja_gaussiana": {"x": [-0.5, 0.5], "y": [-0.5, 0.5], "z": [-0.5, 0.5]},
         },
@@ -99,6 +99,7 @@ def test_motor_magnetostatica_poligonal_y_limite_circular():
             "n_lados": 4,
             "radio_circunscrito_m": R,
             "corriente_I_A": I,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res_cuad.ok
@@ -114,6 +115,7 @@ def test_motor_magnetostatica_poligonal_y_limite_circular():
             "n_lados": 1000,
             "radio_circunscrito_m": R,
             "corriente_I_A": I,
+            "distancia_eje_z_m": 0.0,
         },
     })
     assert res_circ.ok
@@ -134,7 +136,8 @@ def test_motor_induccio_espira_giratoria_solenoide():
             "N_vueltas_espira": 5,
             "velocidad_angular_rad_s": 50.0 * math.pi,
             "resistencia_espira_Ohm": 2.0,
-            "tiempo_s": 0.005,  # sin(omega t) != 0
+            "tiempo_s": 0.005,
+            "L": 1.0,  # sin(omega t) != 0
         },
     })
     assert res.ok

@@ -52,6 +52,7 @@ def test_problema_1_24_y_1_27_curva_peraltada_y_muro_muerte():
             "theta_grados": 0.0,
             "mu_e": 0.40,
             "g": 9.81,
+            "cilindro_vertical": False,
         },
     })
     assert res_plana.ok
@@ -63,7 +64,7 @@ def test_problema_3_29_y_P3_P4_pendulo_huygens():
     # Huygens suelta a 90°
     res_90 = calcular({
         "operacion": "pendulo_vertical_huygens",
-        "entrada": {"m": 2.0, "R": 1.5, "theta0_grados": 90.0, "modo": "suelta_con_angulo"},
+        "entrada": {"m": 2.0, "R": 1.5, "theta0_grados": 90.0, "modo": "suelta_con_angulo", "g": 9.81},
     })
     assert res_90.ok
     assert math.isclose(res_90.valores["tension_fondo_en_mg"], 3.0, abs_tol=1e-5)
@@ -71,7 +72,7 @@ def test_problema_3_29_y_P3_P4_pendulo_huygens():
     # Suelta a 30°: T = 1.27 mg
     res_30 = calcular({
         "operacion": "pendulo_vertical_huygens",
-        "entrada": {"m": 1.0, "R": 1.0, "theta0_grados": 30.0, "modo": "suelta_con_angulo"},
+        "entrada": {"m": 1.0, "R": 1.0, "theta0_grados": 30.0, "modo": "suelta_con_angulo", "g": 9.81},
     })
     assert res_30.ok
     assert math.isclose(res_30.valores["tension_fondo_en_mg"], 1.268, rel_tol=0.01)
@@ -79,7 +80,7 @@ def test_problema_3_29_y_P3_P4_pendulo_huygens():
     # Vuelta completa: TB - TA = 6mg
     res_giro = calcular({
         "operacion": "pendulo_vertical_huygens",
-        "entrada": {"m": 3.0, "R": 2.0, "modo": "vuelta_completa"},
+        "entrada": {"m": 3.0, "R": 2.0, "modo": "vuelta_completa", "g": 9.81},
     })
     assert res_giro.ok
     assert math.isclose(res_giro.valores["diferencia_tension_en_mg"], 6.0, abs_tol=1e-5)
@@ -109,6 +110,7 @@ def test_problema_B_1_3_barra_no_uniforme():
         "entrada": {
             "L": 2.0,
             "M": 6.0,
+            "k": 0.5,
         },
     })
     assert res.ok
@@ -169,6 +171,7 @@ def test_problema_C4_11_ciclo_otto():
             "Ta": 293.0,
             "r": 8.0,
             "Tc": 1023.0,
+            "grados_libertad": 5,
         },
     })
     assert res.ok
@@ -190,6 +193,8 @@ def test_problema_C_P3_4_oscilaciones_piston():
             "h": 3.0,
             "g": 9.81,
             "gamma": 1.40,
+            "m": 10.0,
+            "A": 0.0002,
         },
     })
     assert res.ok
@@ -207,6 +212,8 @@ def test_problema_C7_3_2_atmosfera_barometrica():
             "rho_0": 1.30,
             "T": 27.0,
             "en_kelvin": False,
+            "M_mol": 0.028,
+            "g": 9.81,
         },
     })
     assert res.ok
@@ -222,6 +229,9 @@ def test_problemas_C7_1_y_C7_3_poblacion_boltzmann():
             "delta_E_eV": 0.50,
             "T": 350.0,
             "N1": 1.0e10,
+            "en_kelvin": True,
+            "g1": 1.0,
+            "g2": 1.0,
         },
     })
     assert res_laser.ok
@@ -235,6 +245,8 @@ def test_problemas_C7_1_y_C7_3_poblacion_boltzmann():
             "T": 20.0,
             "en_kelvin": False,
             "N_total": 1.0e12,
+            "g1": 1.0,
+            "g2": 1.0,
         },
     })
     assert res_semi.ok
@@ -311,6 +323,7 @@ def test_examen_talud_cilindrico_despegue():
             "phi_c_grados": 60.0,
             "vc": 4.6,
             "g": 9.80,
+            "v0": 0.0,
         },
     })
     assert res_e.ok
@@ -352,6 +365,7 @@ def test_examen_cilindro_deslizamiento_a_rodadura():
             "M": 3.0,
             "tipo": "cilindro_macizo",
             "t": 1.0,
+            "g": 9.8,
         },
     })
     assert res.ok

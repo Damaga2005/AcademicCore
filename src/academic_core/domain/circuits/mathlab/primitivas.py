@@ -36,12 +36,58 @@ import math
 from dataclasses import dataclass
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import limite as LM
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import raices as RZ
 from academic_core.domain.circuits.mathlab.trace import Trace
 from academic_core.errors import UnsupportedError, ValidationError
 
+
+
+def _integrando(entera, N, D, x: str) -> mx.Expr:
+    """``entera + N/D``: el integrando que las fracciones simples descomponen."""
+    f = mx.Div(_poly_expr(list(N), x), _poly_expr(list(D), x))
+    if entera is not None and any(entera):
+        f = mx.Add(_poly_expr(list(entera), x), f)
+    return f
+
+
+def _tex_frac(entera, N, D, x: str, primitiva) -> str:
+    """``∫ (entera + N/D) dx = F + C`` (todo o nada)."""
+    try:
+        f = _integrando(entera, N, D, x)
+    except Exception:  # noqa: BLE001 - coeficientes que no caben en una expresión
+        return ""
+    return LX.integral_igual(f, x, primitiva, mas_c=True)
+
+
+def _tex_desc(entera, N, D, x: str, desc: str) -> str:
+    """``entera + N/D = descomposición`` (todo o nada)."""
+    try:
+        f = LX.latex_o_vacio(_integrando(entera, N, D, x))
+    except Exception:  # noqa: BLE001
+        return ""
+    return LX.une(f, LX.de_texto(desc))
+
+
+def _tex_division(N0, D, entera, resto, x: str) -> str:
+    """``N/D = cociente + resto/D`` (todo o nada)."""
+    try:
+        izq = LX.latex_o_vacio(mx.Div(_poly_expr(list(N0), x), _poly_expr(list(D), x)))
+        der = LX.latex_o_vacio(_integrando(entera, resto, D, x))
+    except Exception:  # noqa: BLE001
+        return ""
+    return LX.une(izq, der)
+
+
+def _tex_fact(D, x: str, lider, texto_fact: str) -> str:
+    """``D(x) = líder·(factores)`` (todo o nada)."""
+    try:
+        d = LX.latex_o_vacio(_poly_expr(list(D), x))
+    except Exception:  # noqa: BLE001
+        return ""
+    return LX.une(d, LX.de_texto(f"{lider}*" + texto_fact.replace(" · ", "*")))
 
 def _no(m: str) -> UnsupportedError:
     return UnsupportedError(f"UNSUPPORTED: {m}")
@@ -108,6 +154,7 @@ def _fracciones_extension_externa(entera, N, D, x: str, trace) -> "Fracciones":
     frac = Fracciones(entera, [("ext", tuple(poli), tuple(num)) for poli, num in bloques],
                       primitiva)
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(entera, N, D, x, primitiva),
                 why="cada fracción tiene primitiva de tabla, con los coeficientes "
                     "algebraicos 그대로 sobre la torre")
     return frac
@@ -1405,9 +1452,11 @@ def _fracciones_cubico(entera, N, D, x: str, trace) -> "Fracciones":
                       mx.text(_poly_expr([a, Fraction(0), Fraction(0), Fraction(1)], x)) +
                       " no se deja reducir por Hermite")
         desc = f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})"
-        trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+        trace.regla("fracciones.descomposicion", f"integrando = {desc}",
+                    latex=_tex_desc(entera, N, D, x, desc))
         primitiva = _mas_entera(entera, primitiva, x)
         trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                    latex=_tex_frac(entera, N, D, x, primitiva),
                     why="una raíz cúbica exacta y la tabla del cuadrático que queda")
         return Fracciones(list(entera), [("cubico", list(D), list(N), m)], primitiva)
     if not _es_cubico(D):
@@ -1416,9 +1465,11 @@ def _fracciones_cubico(entera, N, D, x: str, trace) -> "Fracciones":
     if primitiva is None:
         return None
     desc = f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})"
-    trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+    trace.regla("fracciones.descomposicion", f"integrando = {desc}",
+                latex=_tex_desc(entera, N, D, x, desc))
     primitiva = _mas_entera(entera, primitiva, x)
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(entera, N, D, x, primitiva),
                 why="una raíz real exacta del cúbico y la tabla del cuadrático que queda")
     return Fracciones(list(entera), [("cubico", list(D), list(N), 1)], primitiva)
 
@@ -1502,6 +1553,7 @@ def _fracciones_mixtas(entera, N, D, x: str, trace) -> "Fracciones | None":
                     "(Bézout); cada pieza por su camino, el cúbico por Cardano")
     primitiva = _mas_entera(entera, primitiva, x)
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(entera, N, D, x, primitiva),
                 why="suma de las primitivas de cada factor")
     return Fracciones(list(entera), terminos, primitiva)
 
@@ -1517,9 +1569,11 @@ def _fracciones_raices(entera, N, D, x: str, trace) -> "Fracciones":
     """
     primitiva = _termino_raices(D, N, x, trace)
     desc = f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})"
-    trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+    trace.regla("fracciones.descomposicion", f"integrando = {desc}",
+                latex=_tex_desc(entera, N, D, x, desc))
     primitiva = _mas_entera(entera, primitiva, x)
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(entera, N, D, x, primitiva),
                 why="cada raíz aporta su residuo por su logaritmo, sin desarrollar")
     return Fracciones(list(entera), [("raices", list(D), 1, *N)], primitiva)
 
@@ -1565,6 +1619,7 @@ def _fracciones_hermite_extension(entera, N, D, x: str, trace) -> "Fracciones":
     frac = Fracciones(list(entera), [("hermite_ext", list(X), list(Ds), list(Y), list(Dr))],
                       primitiva)
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(entera, N, D, x, primitiva),
                 why="una derivada exacta más la parte libre de repeticiones")
     return frac
 
@@ -1654,8 +1709,10 @@ def _fracciones_cubico_puro(N, D, x: str, trace) -> "Fracciones":
                   mx.text(_poly_expr([a, Fraction(0), Fraction(0), Fraction(1)], x)) +
                   " no se deja reducir por Hermite")
     desc = (f"({mx.text(_poly_expr(N, x))})/({mx.text(_poly_expr(D, x))})")
-    trace.regla("fracciones.descomposicion", f"integrando = {desc}")
+    trace.regla("fracciones.descomposicion", f"integrando = {desc}",
+                latex=_tex_desc(None, N, D, x, desc))
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(None, N, D, x, primitiva),
                 why="una raíz cúbica exacta y la tabla del cuadrático que queda")
     return Fracciones([Fraction(0)], [("cubico", list(D), list(N), m)], primitiva)
 
@@ -1799,10 +1856,12 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
     N, D = RZ._recorta(list(N)), RZ._recorta(list(D))
     entera: list[Fraction] = [Fraction(0)]
     if len(N) >= len(D):
+        N_original = list(N)
         entera, N = RZ._divmod(N, D)
         trace.regla("fracciones.division", f"división: cociente {mx.text(_poly_expr(entera, x))}, "
                                            f"resto {mx.text(_poly_expr(N, x))}",
-                    why="el grado del numerador tiene que ser menor que el del denominador")
+                    why="el grado del numerador tiene que ser menor que el del denominador",
+                    latex=_tex_division(N_original, D, entera, N, x))
     try:
         lider, factores = factoriza(D)
     except UnsupportedError:
@@ -1828,6 +1887,7 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
         f"({mx.text(_poly_expr(list(f.poli), x))})" + (f"^{f.multiplicidad}" if f.multiplicidad > 1 else "")
         for f in factores)
     trace.regla("fracciones.factorizacion", f"denominador = {lider}·{texto_fact}",
+                latex=_tex_fact(D, x, lider, texto_fact),
                 why="raíces racionales con su multiplicidad; el resto, cuadráticos sin raíces reales")
     # unknowns
     incognitas = []      # (kind, factor, potencia j, índice del numerador k)
@@ -1887,8 +1947,10 @@ def fracciones_simples(N: list[Fraction], D: list[Fraction], x: str,
     terminos = [t for t in terminos if any(v != 0 for v in t[3:])]
     primitiva = _integra(entera, terminos, x, trace)
     frac = Fracciones(entera, terminos, primitiva)
-    trace.regla("fracciones.descomposicion", f"integrando = {frac.descomposicion(x)}")
+    trace.regla("fracciones.descomposicion", f"integrando = {frac.descomposicion(x)}",
+                latex=_tex_desc(entera, N, D, x, frac.descomposicion(x)))
     trace.regla("fracciones.primitiva", f"∫ = {mx.text(primitiva)} + C",
+                latex=_tex_frac(entera, N, D, x, primitiva),
                 why="cada fracción tiene primitiva de tabla: ln|x − r|, potencia, ln y arctan")
     return frac
 

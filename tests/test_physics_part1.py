@@ -96,6 +96,8 @@ def test_ejemplo_1e5_movimiento_relativo_tiovivo():
             "a_rel": [0.0, 0.0, 0.0],
             "omega": [0.0, 0.0, omega_z],
             "alpha": [0.0, 0.0, 0.0],
+            "v_a": [0.0, 0.0, 0.0],
+            "a_a": [0.0, 0.0, 0.0],
         },
     })
     assert res.ok
@@ -120,6 +122,8 @@ def test_ejemplo_2e1_cinematica_polar():
             "phi": math.pi / 2.0,
             "dr_dt": -6.0,
             "dphi_dt": -2.0,
+            "d2r_dt2": 0.0,
+            "d2phi_dt2": 0.0,
         },
     })
     assert res.ok
@@ -168,7 +172,7 @@ def test_gravedad_efectiva_altura():
     h = 10000.0  # 10 km
     res = calcular({
         "operacion": "gravedad_efectiva",
-        "entrada": {"h": h, "g0": 9.81},
+        "entrada": {"h": h, "g0": 9.81, "R_T": 6371000.0, "m": 1.0},
     })
     assert res.ok
     assert res.valores["g_aprox"] < 9.81

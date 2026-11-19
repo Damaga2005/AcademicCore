@@ -1,5 +1,138 @@
 # Changelog
 
+## 2026-11-19 (37) - Física: pendientes documentados antes de fusionar en main
+
+- `docs/specs/FISICA-DATOS-OBLIGATORIOS.md` §4 recoge los defectos abiertos: la tolerancia del 1 % de `triangulacio_radar_directe_i_reflexio_terra` (c exacta frente a c = 3·10⁸ del examen), la solución oficial de la triangulación tomada del test y no del PDF, y el alcance del modo de partículas (solo Q, B, L_e, L_μ).
+- La rama se fusiona en `main` sin esperar al CI, a petición del usuario; todas las comprobaciones de D1–D7 son locales.
+
+## 2026-11-18 (36) - Física: corregidos la triangulación multicamino y la simetría plana
+
+- `calculadora_sensors_triangulacio_multicami` (modo `triangulacio_multicami`) devolvía como resultado los datos de entrada del avión; ahora resuelve el rayo directo y el reflejado con v = c/n y reproduce el examen EAFO 19-01-2026 P2 (H_A = 252,017 m).
+- `calculadora_electrostatica_continua_simetries` con simetría plana: potencial exterior lineal (antes, logaritmo del cilindro), energía con el volumen de la placa y comparada con la fórmula cerrada, carga encerrada que descuenta R1; ya no pide `longitud_L_m`.
+- Observación sin cambiar: `triangulacio_radar_directe_i_reflexio_terra` usa c exacta y su test tolera un 1 %, que tapa la diferencia con la solución oficial (c = 3·10⁸).
+- Nuevo `tests/test_fisica_defectos_triangulacion_placa.py` (9 tests; 7/7 mutaciones).
+
+## 2026-11-18 (35) - Física, tanda D7: física moderna y errores sin valores por defecto (cierre del barrido)
+
+- `relativitat_nuclear_particules`, `cuantica_estat_solid` y `errores` (8 operaciones) sin `.get(clave, valor)` (eran 68). Con esto, 0 en todo `physics/` salvo el sobre de `calculadoras.py`; nueva puerta global.
+- Defectos corregidos: el modo de partículas daba «reacción permitida» para cualquier proceso sin comprobar nada (ahora suma Q, B, L_e y L_μ); la barrera con E ≥ V0 daba T = 1; la propagación de errores con a = 0 tomaba su error relativo como 0.
+- Ramas que fijaban un valor, ahora `MISSING_INPUT`: 0,8 c, helio-4, T½ = 60 s, proceso beta menos.
+- Diferencial de todos los literales de test: 52 comparados, 1 diferencia intencionada; 8/8 muestras iguales. Nuevo `tests/test_fisica_sin_defaults_moderna.py` (27 tests; 15/15 mutaciones).
+
+## 2026-11-18 (34) - Física, tanda D6: sólido rígido, partículas, colisiones, gravitación y fluidos sin valores por defecto
+
+- `solido_rigido`, `colisiones`, `sistema_particulas`, `gravitacio_i_fluids` y `camp_gravitatori` (24 operaciones) sin `.get(clave, valor)` (eran 149) y con 6 selectores cerrados. Nuevo `vector` en `physics/contrato.py`.
+- Ramas que fijaban un valor, ahora `MISSING_INPUT`: 300 rpm, LEO a 600 km, k = 1/L, θ = 0,35 rad. El momento de inercia solo pide las dimensiones de su geometría.
+- Ya no se inventan la prensa y el empuje en hidrostática, Torricelli y Poiseuille, ni `v_CM = 0` sin velocidades. Una masa en el punto de evaluación de la superposición gravitatoria ya no se salta: `PHYSICAL_LIMIT`.
+- Diferencial de todos los literales de test: 63 comparados, 3 diferencias intencionadas. Nuevo `tests/test_fisica_sin_defaults_mecanica2.py` (26 tests; 15/15 mutaciones). Quedan 68 defaults en 3 ficheros.
+
+## 2026-11-18 (33) - Física, tanda D5: termodinámica, calor y física estadística sin valores por defecto
+
+- `termodinamica`, `transferencia_calor` y `estadistica_termica` (18 operaciones) sin `.get(clave, valor)` (eran 99), con 4 selectores cerrados y los booleanos (`en_kelvin`, `expansion_libre`) obligatorios y validados.
+- Ramas que fijaban un valor, ahora `MISSING_INPUT`: Wien con el cuerpo humano, conducción con madera de 30 cm, radiación con un cilindro de 20×40 cm, U0 = 50 meV, ΔE = 0,5 eV, N = 1 mol. Ya no se inventan la densidad del gas ideal (aire) ni las poblaciones absolutas (N1 = 10¹⁰).
+- Diferencial de todos los literales de test: 53 comparados, 1 diferencia intencionada. Nuevo `tests/test_fisica_sin_defaults_termo.py` (29 tests; 15/15 mutaciones). Quedan 217 defaults en 8 ficheros.
+
+## 2026-11-18 (32) - Física, tanda D4: ondas mecánicas, acústica y óptica sin valores por defecto
+
+- 4 ficheros (11 operaciones: vibraciones/ondas/óptica de bachillerato, óptica ondulatoria, acústica, óptica geométrica y ABCD) sin `.get(clave, valor)` (eran 147) y con 9 selectores cerrados. Las constantes del aire en acústica son obligatorias.
+- Ya no se inventan resultados: energías del MAS sin masa, intensidad de Young sin posición o I0, desviación del prisma sin vértice (antes 0), resolución de la red sin N.
+- Defectos corregidos: la cascada ABCD exigía det = 1 y daba DISCREPANT con cualquier interfaz (ahora det = ∏ n1/n2); un elemento desconocido era la identidad; I = 0 daba 0 dB; lente sin potencia daba infinitos (ahora `PHYSICAL_LIMIT`).
+- Diferencial de todos los literales de test: 37 comparados, 3 diferencias intencionadas. Nuevo `tests/test_fisica_sin_defaults_ondas_optica.py` (32 tests; 16/17 mutaciones, la viva es equivalente). Quedan 316 defaults en 11 ficheros.
+
+## 2026-11-18 (31) - Física, tanda D3: ondas electromagnéticas sin valores por defecto
+
+- 5 ficheros de ondas EM (31 operaciones: motor de ondas, pulsadas, CW, guías e incidencia, medios con pérdidas) sin `.get(clave, valor)` (eran 351, también en los sub-dicts), sin ramas `else` que fijen un valor y con 16 selectores cerrados. `c` obligatoria donde se usa.
+- Defectos corregidos al quitar los defaults: pulso rectangular dado por `t0_s` calculado como gaussiano; inversión térmica que mezclaba la energía invertida con 1 mJ por defecto; `frecuencia_hz` ignorada en la onda plana; polarización P dada por verificada sin comprobar k·E = 0; resultados no calculables (potencia media, campos, fluencia) devueltos como 0; `ne` inventado en una guía sin modos; «TE» tomado como TE10.
+- Comprobación diferencial: 103 literales de test (3 diferencias, intencionadas) y 31 muestras (0 diferencias).
+- Defecto hallado, sin corregir: el modo `triangulacio_multicami` devuelve como resultado los datos de entrada del avión.
+- Nuevo `tests/test_fisica_sin_defaults_ondas.py` (45 tests; 13/14 mutaciones, la viva es equivalente). Quedan 463 defaults en 15 ficheros (corregida la descripción del conteo de D2).
+
+## 2026-11-18 (30) - Física, tanda D2: electromagnetismo sin valores por defecto
+
+- 10 ficheros de electromagnetismo (72 operaciones) sin `.get(clave, valor)`, sin ramas `else` que fijen un valor y con 11 selectores cerrados. Constantes de la partícula (`q`, `m`) y `Ke` obligatorias. Nuevo `num_en` en `physics/contrato.py`.
+- Defaults escondidos que encontró la ablación: Q = 1 nC en el condensador multicapa; electrón supuesto en la predicción de Thomson; conductividad del cobre si `sigma ≤ 0`.
+- La reescritura introdujo una variable local `req` que rompía la asociación de resistencias: corregido, con puerta AST.
+- Herramienta de relleno corregida (tomaba el primer default cuando dependía de la rama; repetía claves en dicts multilínea). Comprobación diferencial motor anterior/actual: 89 literales de test, 33 entradas de oráculo y 72 muestras, 0 diferencias. D1 repetido: solo el pozo (intencionado).
+- Defecto hallado, sin corregir: la simetría plana de la distribución radial usa fórmulas del cilindro.
+- Nuevo `tests/test_fisica_sin_defaults_em.py` (34 tests; 13/13 mutaciones). Quedan 814 defaults en 20 ficheros.
+
+## 2026-11-18 (29) - Física, tanda D1: defectos del motor y datos obligatorios en mecánica
+
+- `return error(...)`/`return unsupported(...)` → `raise` en todo `physics/` (58 sitios en 14 ficheros): antes `calcular` fallaba con `AttributeError`.
+- Corregidos: `cruce_rio_relativo` con v_barca ≤ v_río (TypeError); el pozo polinómico ya no clasifica la estabilidad fuera del equilibrio y lista los equilibrios reales; la bobina giratoria usa el área de la entrada y ΔΦ = NBA(1 − cos θ); los modos RL (ahora con nombre, `transitorio_rl`) y bimetálico emiten su paso con LaTeX.
+- Sin valores por defecto en mecánica (7 ficheros): un dato que falta da `MISSING_INPUT`; un modo o tipo desconocido da `BAD_INPUT` (antes caía en un modo por defecto). Nuevos `req`, `num`, `angulo_rad` y `falta` en `physics/contrato.py`. Las muestras escriben los datos que antes ponía el motor, con el mismo valor.
+- `docs/specs/FISICA-DATOS-OBLIGATORIOS.md`: política y matriz. Quedan 1339 defaults en otros 30 ficheros de Física.
+- Nuevo `tests/test_fisica_sin_defaults.py`: puerta AST, ablación de todas las claves del corpus de mecánica y regresiones.
+
+## 2026-11-18 (28) - Fase 2 (pasos LaTeX), tanda Física-B3: electromagnetismo canónico, motor general y medios
+
+- `latex=` en 26 llamadas más: `electromagnetisme_canonico` (5), `electromagnetisme_motor` (13) y `medis_dielectrics_magnetics` (8). Física: 136 de 266 (mecánica y todo el electromagnetismo).
+- Los resultados que el motor obtiene por cuadratura se escriben como dato, sin fórmula cerrada, y no cuentan como comprobados.
+- Nuevo `tests/test_fisica_latex_pasos_em_general.py`: 112 líneas comprobadas, 0 falsas; 22/22 mutaciones.
+
+## 2026-11-18 (27) - Fase 2 (pasos LaTeX), tanda Física-B2: campo magnético, sus fuentes e inducción
+
+- `latex=` en 43 llamadas más: `camp_magnetic` (13), `fonts_camp_magnetic` (17) e `induccio_magnetica` (13, con la energía del inductor). Total de Física: 110 de 266.
+- Oráculo común corregido (afecta a A y B1): un trozo numérico que sympy no lee ya no se salta en silencio, falla; y se quita el suelo absoluto de 10⁻¹² de la tolerancia, que dejaba sin comprobar valores como 6·10⁻¹⁵ Wb (regla estrecha para el ruido de coma flotante frente a un 0 exacto).
+- Mutaciones repetidas con el oráculo corregido: A 23/23, B1 18/18, B2 21/21.
+- Defecto previo anotado sin corregir: la bobina giratoria ignora el área de la entrada.
+
+## 2026-11-18 (26) - Fase 2 (pasos LaTeX), tanda Física-B1: electrostática, capacidad y corriente continua
+
+- `latex=` en 29 llamadas más de Física: `electrostatica` (7), `capacitat` (6) y `corrent_continu` (16). Total de Física: 67 de 266.
+- `latex_fisica`: el argumento numérico de una función va entre paréntesis (`\cos\left(0.4\right)`); sin ellos la fórmula era ambigua (lo detectó el oráculo). Afecta también a Física-A.
+- Oráculo común en `tests/fisica_latex_comun.py` con tolerancia por cota de error de redondeo; la de Física-A no comprobaba casi nada en líneas con constantes grandes (k ≈ 9·10⁹). Física-A: 244 líneas comprobadas y 23/23 mutaciones con el oráculo nuevo.
+- Nuevo `tests/test_fisica_latex_pasos_electricidad.py`: 195 líneas comprobadas, 0 falsas; 18/18 mutaciones (tras añadir un caso).
+- Corrección de la entrada (25): `energia.py` quedó migrado entero (9); la energía del inductor está en `induccio_magnetica.py` (va con Física-B2).
+
+## 2026-11-18 (25) - Fase 2 (pasos LaTeX), tanda Física-A: mecánica de la partícula
+
+- Nuevo `physics/latex_fisica.py`: cada paso de Física se escribe como «símbolo = fórmula = fórmula con números ≈ resultado unidad», con la forma simbólica y la sustituida sacadas de una sola plantilla; 4 cifras significativas y `\approx` cuando hay redondeo.
+- `latex=` en 38 llamadas de mecánica (31 operaciones): `cinematica`, `dinamica`, `momento_cinetico`, `energia`, `oscilaciones`, `cinematica_elemental` y tres de `clasica_motor`.
+- `VisorTrazaFisica` muestra el paso con `LatexStepsView` (perezosa, casilla «Fórmulas»). Nueva opción `con_datos` de la vista: junto a la fórmula siguen los datos y resultados en texto. MathLab no cambia.
+- Tests: `tests/test_fisica_latex_pasos_mecanica.py` (inventario leído del código, KaTeX real, oráculo sympy con 239 líneas comprobadas y 0 falsas) y `tests/test_fisica_latex_visor.py` (4, uno con Chromium real). 23/23 mutaciones del LaTeX detectadas (manual).
+- Defectos previos del motor anotados en el catálogo, sin corregir: `cruce_rio_relativo` falla con `v_barca ≤ v_río`, dos `return error(...)` en lugar de `raise` y el pozo polinómico clasifica la estabilidad en un punto que puede no ser de equilibrio.
+- No es validación del motor contra soluciones oficiales (regla 11). Detalle en `docs/specs/PASOS-LATEX-COBERTURA.md` §7.
+
+## 2026-11-18 (24) - Fase 2 (pasos LaTeX), tanda MathLab-B: integrales y límites
+
+- Exclusiones confirmadas por el usuario: `AnalysisStep` (son dos clases, en `electronics/procedures` y `circuits/structural/planning`, y ninguna vista de `ui/` las usa) y las trazas de simulación (`ExecutionTrace`, `DigitalTrace`, `SweepTrace`).
+- `latex=` en 58 puntos más:
+  - `integrar`, `primitiva` e `impropia`: `calculators`, `impropia`, `integracion`, `multiple` y `primitivas`;
+  - `limite`: `limite` y `limites_metodos`. `PasoResolucion` gana un campo `latex`, y el lado del límite pasa por una `ContextVar` para no confundir el bilateral con «por la derecha».
+- `latex_e01` lee los textos de integración de E0.1: `∫… dx`, linealidad, cambio de variable, partes y Barrow.
+- Pasos de límites que son plantillas genéricas (`conjugado.*`, `taylor.simplificacion` con «o(x³)» fijo, `acotada.*` con cota «M»): se dejan **sin LaTeX** para no darles apariencia de cálculo. Es un defecto previo del contenido, anotado en el catálogo y no corregido.
+- Recuento corregido: MathLab tiene 1936 llamadas a la traza en 76 ficheros, no 95 (el grep de la tanda 1 contaba mal). Física se confirma en 266.
+- Tests: `test_mathlab_latex_pasos_integral.py` (10) y `test_mathlab_latex_pasos_limite.py` (7).
+  - El oráculo de sympy deriva `F` en `∫f = F`, integra numéricamente las definidas, recalcula `[F]_a^b` y los límites de Barrow impropio, recalcula cada `\lim`, comprueba las equivalencias con `lim A/B = 1` y las indeterminaciones con los límites de numerador y denominador.
+  - Resultado: 0 falsas, con 183 y 53 comprobaciones.
+  - Mutaciones solo de LaTeX: 9/9 y 10/10.
+- Defectos previos vistos y no tocados: una palabra en coreano en un «por qué» de `primitivas.py`.
+- **No hecho o no verificado:** regla 11 (sin ejercicios oficiales trazables). Pendientes declarados: dos reglas de fracciones sobre una extensión algebraica, `taylor.desarrollos`, `limite.principal` y 13 reescrituras del núcleo de límites. Integrales múltiples y de contorno como operación (`multiple`, `integral_contorno`), el resto de MathLab, Física y demás. CI remoto no ejecutado.
+
+## 2026-11-18 (23) - Fase 2 (pasos LaTeX), tanda MathLab-A: generador LaTeX, derivadas y panel de pasos
+
+- `mathlab/latex_expr.py`: generador de LaTeX para KaTeX con la notación castellana de la app (sen, cotg, arcsen…), `\frac` y paréntesis solo donde hacen falta. `mvexpr.latex` delega en él. El estilo antiguo no tenía llamadores y generaba LaTeX inválido para KaTeX (`\arcsen`, `\lfloor(x)` sin cerrar).
+- `mathlab/latex_e01.py`: LaTeX de los pasos de E0.1 a partir de su texto (no se puede editar `symbolic/`). Convierte nodo a nodo **sin plegar**, así que `2 x^{2 - 1}` se ve como lo escribió la regla. Las plantillas de regla van en una tabla escrita a mano y lo que no reconoce queda sin LaTeX. `pasos_comunes.desde_symbolic` lo usa también.
+- Productores con `latex=` explícito: `derive_mv` (`_translate`, `derivada.constante`, `derivada.reglas_propias`, `derivada.producto_cadena`, `gradiente.por_variable`) y `calculators._presentable`. Son las operaciones `derivar` y `gradiente`. El resto de MathLab sigue en texto.
+- `PasosPanel` muestra el paso con `LatexStepsView` en modo perezoso: la vista web se crea con el primer paso, no al abrir MathLab. La casilla «Fórmulas» pasa a texto, y en texto se mantiene el trozo resaltado (`<mark>`), ahora también en la vista común.
+- Tests: `test_mathlab_latex_expr.py` (45: casos fijos, oráculo `sympy.parsing.latex` con equivalencia numérica en 396 de 400 árboles aleatorios, KaTeX real en node), `test_mathlab_latex_pasos_derivada.py` (5: 380 pasos de 38 derivadas y 3 gradientes; los 263 de fórmula con LaTeX y las 210 igualdades comprobables, ciertas al derivar con sympy) y `test_mathlab_latex_panel.py` (4, uno con Chromium real). Mutaciones: 7/7 en el generador y 5/5 en los pasos.
+- Defecto encontrado en el propio test: los oráculos convertían en «sin puntos» los errores de sympy. Como `parse_latex` lee `\pi` como un símbolo, 37 árboles se saltaban en silencio. Ahora fallan (regla 6).
+- `requirements-test-oracles.txt` añade `antlr4-python3-runtime==4.11.1`, que necesita el parser de LaTeX de sympy. `tests/conftest.py` desactiva el sandbox de Chromium solo cuando los tests corren como root.
+- **No hecho o no verificado:** validación contra soluciones oficiales (regla 11): no hay ejercicios de derivadas con fuente trazable en el repositorio. ≈ 89 de 95 puntos de MathLab sin LaTeX, Física y el resto de labs, la exportación y el `.exe` en Windows. CI remoto no ejecutado.
+
+## 2026-11-18 (22) - Fase 2 (pasos LaTeX), tanda 1: modelo común, traza 1.2 y vista KaTeX offline
+
+- `mathlab.trace.Step` gana `latex` (`""` = no migrado) y `Trace.add(latex=)` con chequeo de tipo y el mismo techo `MAX_FIELD`. `TRACE_VERSION` 1.1 → **1.2**: la clave `latex` solo se escribe si no está vacía, así que un paso sin LaTeX se serializa igual que en 1.1. La compatibilidad en los dos sentidos se comprueba con una copia congelada del lector 1.1 (`tests/fixtures/pasos_latex/`).
+- `domain/circuits/pasos_comunes.py`: adaptadores de `symbolic.Step`, `Paso`, `PasoE`, `LocusStep` y listas de `str` al paso común, sin perder campos y sin inventar LaTeX. `symbolic/` no se toca (lo prohíbe `test_mathlab_arch.py`): para esos pasos el adaptador es permanente.
+- `ui/latex_view.py` + KaTeX 0.16.11 vendido en `resources/katex` (MIT; integridad sha512 del tarball comprobada contra el registro npm; `SHA256SUMS`). QtWebEngine se importa al crear la primera vista; el perfil es off-the-record, un interceptor solo deja pasar `file:`/`data:` y la CSP del documento no permite nada remoto. Cae a texto con aviso visible si falta QtWebEngine, con `ACORE_NO_WEBENGINE=1`, si faltan ficheros, si el documento pasa de 1,5 MB, si KaTeX no corre o si muere el proceso de render. Las fórmulas inválidas se muestran con su error; `trust:false` no deja crear enlaces ni imágenes.
+- Defecto encontrado al probar con Chromium real: PySide 6.12 devuelve `''` para un array JS en `runJavaScript`. Se usa JSON.
+- `app.py` llama a `prepara_aplicacion()` (`AA_ShareOpenGLContexts`) antes de crear la `QApplication`; no importa QtWebEngine.
+- Inventario canónico nuevo: `docs/specs/PASOS-LATEX-COBERTURA.md`. Hay 7 modelos de paso en alcance y 2 propuestos para excluir, pendientes de confirmar. Productores con `latex=` explícito: **0**. Vistas conectadas: **0 de 7**.
+- Licencias: KaTeX en `THIRD_PARTY_NOTICES.md` y `sbom.json`. `academicore.spec` incluye los assets y los `hiddenimports` de QtWebEngine: **no verificado en Windows**.
+- Medición (contenedor Linux, offscreen, no Windows): arranque a `ventana_visible` 5,66–6,28 s sin el cambio de `app.py` y 6,05–6,40 s con él (6 ejecuciones de cada, 3 alternadas). Los rangos se solapan y no se concluye que haya coste. Primera vista LaTeX: 75–108 ms en crearla y 219–261 ms en el primer render de 50 fórmulas. RSS del proceso de 70 a 257 MB, más 3 procesos de Chromium con ~240 MB de RSS sumado (cuenta doble las páginas compartidas).
+- Tests: `tests/test_pasos_latex_modelo.py` (20) y `tests/test_latex_view.py` (21, de ellos 9 con Chromium real; se omiten con motivo si no hay QtWebEngine). Mutaciones: 9/9 en el modelo y 7/7 en la vista; la séptima sobrevivía y se añadió su test.
+
 ## 2026-11-17 (21) - Remate corto: Quickstart, gates históricos y segunda medición
 
 - README Quickstart: comando para `ACORE_STARTUP_PROFILE=1` (sólo mide, sin cambio de comportamiento).

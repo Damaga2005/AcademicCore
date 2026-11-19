@@ -28,53 +28,82 @@ from academic_core.domain.circuits.physics.contrato import (
     VERIFIED,
     Seal,
     Trace,
+    angulo_rad,
     error,
+    falta,
+    num,
+    req,
 )
+
+MODOS_MAS = ("mas", "armonico_simple", "oscilador")
+MODOS_ONDA = ("onda_armonica", "ondas", "interferencia")
+MODOS_OPTICA = ("optica_geometrica", "optica", "espejo", "lente")
+SENTIDOS_POSITIVOS = ("+x", "derecha")
+SENTIDOS_NEGATIVOS = ("-x", "izquierda")
+
+
+def _hay(entrada: dict[str, Any], *claves: str) -> bool:
+    return any(entrada.get(c) is not None for c in claves)
+
+
+def _opcional(entrada: dict[str, Any], *claves: str) -> float | None:
+    """Dato que solo añade resultados (p. ej. la altura del objeto): ``None`` si no se da."""
+    return num(entrada, *claves) if _hay(entrada, *claves) else None
+
+
+def _cm(v: float | None) -> str:
+    return "—" if v is None else f"{v*100:.2f} cm"
 
 
 def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para MAS, ondas armónicas, interferencia, espejos esféricos y lentes delgadas."""
-    modo = str(entrada.get("modo", "mas")).lower()
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in MODOS_MAS + MODOS_ONDA + MODOS_OPTICA:
+        raise error("BAD_INPUT", f"modo no soportado: {modo}")
 
     # -----------------------------------------------------------------------
     # MODO 1: MOVIMIENTO ARMÓNICO SIMPLE (MAS)
     # -----------------------------------------------------------------------
     if modo in ("mas", "armonico_simple", "oscilador"):
-        A = float(entrada.get("amplitud_m", entrada.get("amplitud_A_m", entrada.get("A", 0.05))))  # 5 cm
-        t = float(entrada.get("t_s", entrada.get("t", 0.0)))
-        phi0 = float(entrada.get("fase_inicial_rad", math.radians(float(entrada.get("fase_inicial_deg", 0.0)))))
+        A = num(entrada, "amplitud_m", "amplitud_A_m", "A")
+        t = num(entrada, "t_s", "t")
+        phi0 = angulo_rad(entrada, "fase_inicial_rad", "fase_inicial_deg")
 
         if A <= 0:
-            return error("BAD_INPUT", "La amplitud del MAS debe ser estrictamente positiva")
+            raise error("BAD_INPUT", "La amplitud del MAS debe ser estrictamente positiva")
 
+        # La masa solo hace falta para las energías (y k cuando no se da): sin ella se omiten.
+        m_val = _opcional(entrada, "masa_m_kg", "m")
+        if m_val is not None and m_val <= 0:
+            raise error("BAD_INPUT", "La masa debe ser positiva")
+        k_val = None
         # Frecuencia angular omega directa o calculada a partir de m y k (o L y g para péndulo):
-        if ("constante_elastica_k_N_m" in entrada or "k_muelle_N_m" in entrada or "k" in entrada) and ("masa_m_kg" in entrada or "m" in entrada):
-            k_val = float(entrada.get("constante_elastica_k_N_m", entrada.get("k_muelle_N_m", entrada.get("k", 10.0))))
-            m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
-            if k_val <= 0 or m_val <= 0:
-                return error("BAD_INPUT", "k y masa deben ser positivas")
+        if _hay(entrada, "constante_elastica_k_N_m", "k_muelle_N_m", "k") and m_val is not None:
+            k_val = num(entrada, "constante_elastica_k_N_m", "k_muelle_N_m", "k")
+            if k_val <= 0:
+                raise error("BAD_INPUT", "k y masa deben ser positivas")
             omega = math.sqrt(k_val / m_val)
-        elif "longitud_pendulo_L_m" in entrada or "L_pendulo_m" in entrada:
-            L_val = float(entrada.get("longitud_pendulo_L_m", entrada.get("L_pendulo_m", 1.0)))
-            g_val = float(entrada.get("g_m_s2", entrada.get("g", 9.81)))
+        elif _hay(entrada, "longitud_pendulo_L_m", "L_pendulo_m"):
+            L_val = num(entrada, "longitud_pendulo_L_m", "L_pendulo_m")
+            g_val = num(entrada, "g_m_s2", "g")
             if L_val <= 0 or g_val <= 0:
-                return error("BAD_INPUT", "Longitud de péndulo y gravedad deben ser positivas")
+                raise error("BAD_INPUT", "Longitud de péndulo y gravedad deben ser positivas")
             omega = math.sqrt(g_val / L_val)
-            m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
-            k_val = m_val * (omega**2)
-        elif "frecuencia_hz" in entrada or "f_hz" in entrada:
-            f_val = float(entrada.get("frecuencia_hz", entrada.get("f_hz", 1.0)))
-            omega = 2.0 * math.pi * f_val
-            m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
-            k_val = m_val * (omega**2)
-        elif "periodo_s" in entrada or "T_s" in entrada:
-            T_val = float(entrada.get("periodo_s", entrada.get("T_s", 1.0)))
+        elif _hay(entrada, "frecuencia_hz", "f_hz"):
+            omega = 2.0 * math.pi * num(entrada, "frecuencia_hz", "f_hz")
+        elif _hay(entrada, "periodo_s", "T_s"):
+            T_val = num(entrada, "periodo_s", "T_s")
+            if T_val <= 0:
+                raise error("BAD_INPUT", "El periodo debe ser positivo")
             omega = (2.0 * math.pi) / T_val
-            m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
-            k_val = m_val * (omega**2)
+        elif _hay(entrada, "omega_rad_s", "omega"):
+            omega = num(entrada, "omega_rad_s", "omega")
         else:
-            omega = float(entrada.get("omega_rad_s", entrada.get("omega", 2.0 * math.pi)))  # 1 Hz por defecto
-            m_val = float(entrada.get("masa_m_kg", entrada.get("m", 1.0)))
+            raise falta("constante_elastica_k_N_m (con masa_m_kg)", "longitud_pendulo_L_m", "frecuencia_hz",
+                        "periodo_s", "omega_rad_s")
+        if omega <= 0:
+            raise error("BAD_INPUT", "La frecuencia del MAS debe ser positiva")
+        if k_val is None and m_val is not None:
             k_val = m_val * (omega**2)
 
         # Cinemática del MAS: x(t) = A * cos(omega*t + phi0)
@@ -88,24 +117,30 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         periodo = (2.0 * math.pi) / omega
         frecuencia = omega / (2.0 * math.pi)
 
-        # Energías:
-        Ek_t = 0.5 * m_val * (v_t**2)
-        Ep_t = 0.5 * k_val * (x_t**2)
-        Em_total = 0.5 * k_val * (A**2)
+        # Doble vía de verificación: conservación de la energía mecánica, Ek(t) + Ep(t) == (1/2)*k*A^2.
+        # Sin masa se comprueba el invariante equivalente por unidad de k: x^2 + (v/omega)^2 == A^2.
+        if k_val is not None:
+            Ek_t = 0.5 * m_val * (v_t**2)
+            Ep_t = 0.5 * k_val * (x_t**2)
+            Em_total = 0.5 * k_val * (A**2)
+            suma_energias = Ek_t + Ep_t
+            verificado = math.isclose(suma_energias, Em_total, rel_tol=1e-5)
+            resumen = f"A={A*100:.1f} cm, T={periodo:.3f} s, Em={Em_total:.3e} J"
+            balance = f"Ek+Ep={suma_energias:.3e} J"
+        else:
+            invariante = x_t**2 + (v_t / omega) ** 2
+            verificado = math.isclose(invariante, A**2, rel_tol=1e-5)
+            resumen = f"A={A*100:.1f} cm, T={periodo:.3f} s (sin masa: sin energías)"
+            balance = f"x²+(v/ω)²={invariante:.3e} m²"
 
-        # Doble vía de verificación: Principio de conservación estricta de la energía mecánica
-        # Ek(t) + Ep(t) == (1/2)*k*A^2
-        suma_energias = Ek_t + Ep_t
-        verificado = math.isclose(suma_energias, Em_total, rel_tol=1e-5)
-
-        sello = Seal(VERIFIED if verificado else DISCREPANT, "vibraciones.mas", f"A={A*100:.1f} cm, T={periodo:.3f} s, Em={Em_total:.3e} J")
+        sello = Seal(VERIFIED if verificado else DISCREPANT, "vibraciones.mas", resumen)
 
         traza.add(
             kind="metodo",
             rule="vibraciones.armonico_simple",
             label="Movimiento Armónico Simple (MAS)",
             before=f"A={A*100} cm, omega={omega:.2f} rad/s, phi0={math.degrees(phi0):.1f}°, t={t} s",
-            after=f"x={x_t*100:.2f} cm, v={v_t:.3f} m/s, a={a_t:.3f} m/s^2, Ek+Ep={suma_energias:.3e} J",
+            after=f"x={x_t*100:.2f} cm, v={v_t:.3f} m/s, a={a_t:.3f} m/s^2, {balance}",
             why="Oscilación armónica lineal e invariancia de la energía mecánica total del sistema.",
         )
 
@@ -126,11 +161,17 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
                 "aceleracion_m_s2": a_t,
                 "velocidad_maxima_m_s": v_max,
                 "aceleracion_maxima_m_s2": a_max,
-                "energia_cinetica_J": Ek_t,
-                "energia_potencial_J": Ep_t,
-                "energia_mecanica_total_J": Em_total,
-                "constante_elastica_k_N_m": k_val,
-                "masa_kg": m_val,
+                **(
+                    {
+                        "energia_cinetica_J": Ek_t,
+                        "energia_potencial_J": Ep_t,
+                        "energia_mecanica_total_J": Em_total,
+                        "constante_elastica_k_N_m": k_val,
+                        "masa_kg": m_val,
+                    }
+                    if k_val is not None
+                    else {}
+                ),
             },
             "unidades": {
                 "amplitud_cm": "cm",
@@ -149,45 +190,44 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
     # MODO 2: ONDAS ARMÓNICAS 1D Y FENÓMENOS ONDULATORIOS
     # -----------------------------------------------------------------------
     if modo in ("onda_armonica", "ondas", "interferencia"):
-        A = float(entrada.get("amplitud_m", entrada.get("amplitud_A_m", entrada.get("A", 0.02))))
-        x = float(entrada.get("x_posicion_m", entrada.get("x_eval_m", entrada.get("x", 0.0))))
-        t = float(entrada.get("t_tiempo_s", entrada.get("t_eval_s", entrada.get("t", 0.0))))
-        phi0 = float(entrada.get("fase_inicial_rad", 0.0))
-        sentido_propagacion = str(entrada.get("sentido", "+x")).lower()
+        A = num(entrada, "amplitud_m", "amplitud_A_m", "A")
+        x = num(entrada, "x_posicion_m", "x_eval_m", "x")
+        t = num(entrada, "t_tiempo_s", "t_eval_s", "t")
+        phi0 = angulo_rad(entrada, "fase_inicial_rad", "fase_inicial_deg")
+        sentido_propagacion = str(req(entrada, "sentido")).lower()
+        if sentido_propagacion not in SENTIDOS_POSITIVOS + SENTIDOS_NEGATIVOS:
+            raise error("BAD_INPUT", f"sentido no soportado: {sentido_propagacion} (+x, -x, derecha o izquierda)")
 
         # Parámetros característicos de la onda:
-        if ("velocidad_propagacion_m_s" in entrada or "velocidad_propagacion_v_m_s" in entrada or "v" in entrada) and "longitud_onda_m" in entrada:
-            v_prop = float(entrada.get("velocidad_propagacion_m_s", entrada.get("velocidad_propagacion_v_m_s", entrada.get("v", 340.0))))
-            lambda_onda = float(entrada["longitud_onda_m"])
-            frecuencia = v_prop / lambda_onda
-            omega = 2.0 * math.pi * frecuencia
-            k = (2.0 * math.pi) / lambda_onda
-        elif ("frecuencia_hz" in entrada or "frecuencia_f_hz" in entrada or "f" in entrada) and "longitud_onda_m" in entrada:
-            frecuencia = float(entrada.get("frecuencia_hz", entrada.get("frecuencia_f_hz", entrada.get("f", 100.0))))
-            lambda_onda = float(entrada["longitud_onda_m"])
+        V = ("velocidad_propagacion_m_s", "velocidad_propagacion_v_m_s", "v")
+        F = ("frecuencia_hz", "frecuencia_f_hz", "f")
+        if _hay(entrada, *V) and _hay(entrada, "longitud_onda_m"):
+            v_prop = num(entrada, *V)
+            lambda_onda = num(entrada, "longitud_onda_m")
+            frecuencia = v_prop / lambda_onda if lambda_onda > 0 else 0.0
+        elif _hay(entrada, *F) and _hay(entrada, "longitud_onda_m"):
+            frecuencia = num(entrada, *F)
+            lambda_onda = num(entrada, "longitud_onda_m")
             v_prop = lambda_onda * frecuencia
-            omega = 2.0 * math.pi * frecuencia
-            k = (2.0 * math.pi) / lambda_onda
-        elif ("frecuencia_hz" in entrada or "frecuencia_f_hz" in entrada or "f" in entrada) and ("velocidad_propagacion_m_s" in entrada or "velocidad_propagacion_v_m_s" in entrada or "v" in entrada):
-            frecuencia = float(entrada.get("frecuencia_hz", entrada.get("frecuencia_f_hz", entrada.get("f", 100.0))))
-            v_prop = float(entrada.get("velocidad_propagacion_m_s", entrada.get("velocidad_propagacion_v_m_s", entrada.get("v", 340.0))))
-            lambda_onda = v_prop / frecuencia if frecuencia > 0 else float("inf")
-            omega = 2.0 * math.pi * frecuencia
-            k = (2.0 * math.pi) / lambda_onda if lambda_onda > 0 else 0.0
-        elif "omega_rad_s" in entrada and "k_rad_m" in entrada:
-            omega = float(entrada["omega_rad_s"])
-            k = float(entrada["k_rad_m"])
-            v_prop = omega / k if k > 0 else 0.0
-            lambda_onda = (2.0 * math.pi) / k if k > 0 else float("inf")
+        elif _hay(entrada, *F) and _hay(entrada, *V):
+            frecuencia = num(entrada, *F)
+            v_prop = num(entrada, *V)
+            lambda_onda = v_prop / frecuencia if frecuencia > 0 else 0.0
+        elif _hay(entrada, "omega_rad_s") and _hay(entrada, "k_rad_m"):
+            omega = num(entrada, "omega_rad_s")
+            k = num(entrada, "k_rad_m")
             frecuencia = omega / (2.0 * math.pi)
+            lambda_onda = (2.0 * math.pi) / k if k > 0 else 0.0
+            v_prop = omega / k if k > 0 else 0.0
         else:
-            frecuencia = float(entrada.get("frecuencia_hz", 100.0))
-            v_prop = float(entrada.get("velocidad_propagacion_m_s", 340.0))
-            lambda_onda = v_prop / frecuencia
-            omega = 2.0 * math.pi * frecuencia
-            k = (2.0 * math.pi) / lambda_onda
+            raise falta("dos de velocidad_propagacion_m_s, frecuencia_hz y longitud_onda_m",
+                        "omega_rad_s y k_rad_m")
+        if frecuencia <= 0 or lambda_onda <= 0 or v_prop <= 0:
+            raise error("BAD_INPUT", "frecuencia, longitud de onda y velocidad de la onda deben ser positivas")
+        omega = 2.0 * math.pi * frecuencia
+        k = (2.0 * math.pi) / lambda_onda
 
-        signo = -1.0 if "+x" in sentido_propagacion or "derecha" in sentido_propagacion else 1.0
+        signo = -1.0 if sentido_propagacion in SENTIDOS_POSITIVOS else 1.0
         fase_onda = omega * t + signo * k * x + phi0
 
         # Elongación, velocidad transversal y aceleración transversal:
@@ -218,7 +258,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
                 "amplitud_m": A,
                 "amplitud_mm": A * 1000.0,
                 "frecuencia_hz": frecuencia,
-                "periodo_s": 1.0 / frecuencia if frecuencia > 0 else float("inf"),
+                "periodo_s": 1.0 / frecuencia,
                 "frecuencia_angular_omega_rad_s": omega,
                 "numero_onda_k_rad_m": k,
                 "longitud_onda_m": lambda_onda,
@@ -242,22 +282,28 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
     # -----------------------------------------------------------------------
     # MODO 3: ÓPTICA GEOMÉTRICA DE ESPEJOS ESFÉRICOS Y LENTES DELGADAS
     # -----------------------------------------------------------------------
-    submodo = str(entrada.get("submodo", "lente")).lower()
+    submodo = modo if modo in ("espejo", "lente") else str(req(entrada, "submodo")).lower()
+    if "espejo" not in submodo and "lente" not in submodo:
+        raise error("BAD_INPUT", f"submodo no soportado: {submodo} (espejo o lente)")
 
-    if "espejo" in submodo or "espejo" in modo:
+    if "espejo" in submodo:
         # Convenio de signos DIN / ISO (luz viaja de izquierda a derecha):
         # s < 0 objeto a la izquierda, s' > 0 imagen virtual derecha, s' < 0 imagen real izquierda
         # Espejo cóncavo: centro a la izquierda R < 0, foco f = R/2 < 0
         # Espejo convexo: centro a la derecha R > 0, foco f = R/2 > 0
-        s = float(entrada.get("s_objeto_m", entrada.get("s", -0.30)))  # 30 cm delante del espejo
-        y_obj = float(entrada.get("y_objeto_m", entrada.get("y", 0.05)))  # 5 cm de altura
+        s = num(entrada, "s_objeto_m", "s")
+        y_obj = _opcional(entrada, "y_objeto_m", "y")  # solo para la altura de la imagen
 
-        if "radio_curvatura_R_m" in entrada:
-            R = float(entrada["radio_curvatura_R_m"])
+        if _hay(entrada, "radio_curvatura_R_m"):
+            R = num(entrada, "radio_curvatura_R_m")
             f = R / 2.0
-        else:
-            f = float(entrada.get("focal_f_m", -0.15))
+        elif _hay(entrada, "focal_f_m"):
+            f = num(entrada, "focal_f_m")
             R = 2.0 * f
+        else:
+            raise falta("radio_curvatura_R_m", "focal_f_m")
+        if f == 0 or s == 0:
+            raise error("BAD_INPUT", "la focal y la distancia objeto no pueden ser 0")
 
         tipo_espejo = "concavo" if f < 0 else "convexo"
 
@@ -266,11 +312,11 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         if abs(denom) > 1e-9:
             s_prime = 1.0 / denom
             aumento_m = -s_prime / s
-            y_prime = aumento_m * y_obj
+            y_prime = aumento_m * y_obj if y_obj is not None else None
         else:
             s_prime = float("inf")
             aumento_m = float("inf")
-            y_prime = float("inf")
+            y_prime = float("inf") if y_obj is not None else None
 
         naturaleza = "real" if s_prime < 0 else "virtual"
         orientacion = "invertida" if aumento_m < 0 else "derecha"
@@ -278,7 +324,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
 
         # Doble vía de verificación: Coherencia de la relación de Gauss
         lhs = (1.0 / s_prime) + (1.0 / s) if s_prime != float("inf") else 1.0 / f
-        verificado = math.isclose(lhs, 1.0 / f, rel_tol=1e-5) if f != 0 else True
+        verificado = math.isclose(lhs, 1.0 / f, rel_tol=1e-5)
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "optica.espejo_esferico", f"{tipo_espejo}, s'={s_prime*100:.1f} cm, m={aumento_m:.2f}")
 
@@ -286,8 +332,8 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
             kind="metodo",
             rule="optica.espejos_gauss",
             label=f"Espejo Esférico ({tipo_espejo})",
-            before=f"s={s*100:.1f} cm, y={y_obj*100:.1f} cm, f={f*100:.1f} cm, R={R*100:.1f} cm",
-            after=f"s'={s_prime*100:.2f} cm, aumento m={aumento_m:.2f}, y'={y_prime*100:.2f} cm ({naturaleza}, {orientacion}, {tamano})",
+            before=f"s={s*100:.1f} cm, y={_cm(y_obj)}, f={f*100:.1f} cm, R={R*100:.1f} cm",
+            after=f"s'={s_prime*100:.2f} cm, aumento m={aumento_m:.2f}, y'={_cm(y_prime)} ({naturaleza}, {orientacion}, {tamano})",
             why="Trazado paraxial gaussiano para reflexión en superficies esféricas.",
         )
 
@@ -303,8 +349,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
                 "distancia_imagen_s_prime_m": s_prime,
                 "distancia_imagen_s_prime_cm": s_prime * 100.0,
                 "aumento_lateral_m": aumento_m,
-                "altura_objeto_y_m": y_obj,
-                "altura_imagen_y_prime_m": y_prime,
+                **({"altura_objeto_y_m": y_obj, "altura_imagen_y_prime_m": y_prime} if y_obj is not None else {}),
                 "naturaleza_imagen": naturaleza,
                 "orientacion_imagen": orientacion,
                 "tamano_relativo": tamano,
@@ -323,15 +368,23 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         # LENTES DELGADAS (Convergentes f'>0 y Divergentes f'<0)
         # Convenio DIN/ISO: s < 0 objeto a la izquierda, s' > 0 imagen real a la derecha, s' < 0 imagen virtual
         # 1/s' - 1/s = 1/f'
-        s = float(entrada.get("s_objeto_m", entrada.get("s", -0.40)))  # 40 cm a la izquierda
-        y_obj = float(entrada.get("y_objeto_m", entrada.get("y", 0.04)))  # 4 cm
+        s = num(entrada, "s_objeto_m", "s")
+        y_obj = _opcional(entrada, "y_objeto_m", "y")  # solo para la altura de la imagen
 
-        if "potencia_dioptrias_D" in entrada or "P_dioptrias" in entrada:
-            P_dioptrias = float(entrada.get("potencia_dioptrias_D", entrada.get("P_dioptrias", 5.0)))
+        if _hay(entrada, "potencia_dioptrias_D", "P_dioptrias"):
+            P_dioptrias = num(entrada, "potencia_dioptrias_D", "P_dioptrias")
+            if P_dioptrias == 0:
+                raise error("BAD_INPUT", "la potencia de la lente no puede ser 0")
             f_prime = 1.0 / P_dioptrias
+        elif _hay(entrada, "focal_imagen_f_prime_m", "f_prime"):
+            f_prime = num(entrada, "focal_imagen_f_prime_m", "f_prime")
+            if f_prime == 0:
+                raise error("BAD_INPUT", "la focal de la lente no puede ser 0")
+            P_dioptrias = 1.0 / f_prime
         else:
-            f_prime = float(entrada.get("focal_imagen_f_prime_m", entrada.get("f_prime", 0.20)))  # 20 cm
-            P_dioptrias = 1.0 / f_prime if f_prime != 0 else float("inf")
+            raise falta("potencia_dioptrias_D", "focal_imagen_f_prime_m")
+        if s == 0:
+            raise error("BAD_INPUT", "la distancia objeto no puede ser 0")
 
         tipo_lente = "convergente" if f_prime > 0 else "divergente"
 
@@ -341,11 +394,11 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
         if abs(denom) > 1e-9:
             s_prime = 1.0 / denom
             aumento_m = s_prime / s
-            y_prime = aumento_m * y_obj
+            y_prime = aumento_m * y_obj if y_obj is not None else None
         else:
             s_prime = float("inf")
             aumento_m = float("inf")
-            y_prime = float("inf")
+            y_prime = float("inf") if y_obj is not None else None
 
         naturaleza = "real" if s_prime > 0 else "virtual"
         orientacion = "invertida" if aumento_m < 0 else "derecha"
@@ -353,7 +406,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
 
         # Doble vía de verificación:
         lhs = (1.0 / s_prime) - (1.0 / s) if s_prime != float("inf") else 1.0 / f_prime
-        verificado = math.isclose(lhs, 1.0 / f_prime, rel_tol=1e-5) if f_prime != 0 else True
+        verificado = math.isclose(lhs, 1.0 / f_prime, rel_tol=1e-5)
 
         sello = Seal(VERIFIED if verificado else DISCREPANT, "optica.lente_delgada", f"{tipo_lente}, s'={s_prime*100:.1f} cm, P={P_dioptrias:.1f} D")
 
@@ -361,8 +414,8 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
             kind="metodo",
             rule="optica.lentes_gauss",
             label=f"Lente Delgada ({tipo_lente})",
-            before=f"s={s*100:.1f} cm, y={y_obj*100:.1f} cm, f'={f_prime*100:.1f} cm, Potencia={P_dioptrias:.2f} D",
-            after=f"s'={s_prime*100:.2f} cm, aumento m={aumento_m:.2f}, y'={y_prime*100:.2f} cm ({naturaleza}, {orientacion}, {tamano})",
+            before=f"s={s*100:.1f} cm, y={_cm(y_obj)}, f'={f_prime*100:.1f} cm, Potencia={P_dioptrias:.2f} D",
+            after=f"s'={s_prime*100:.2f} cm, aumento m={aumento_m:.2f}, y'={_cm(y_prime)} ({naturaleza}, {orientacion}, {tamano})",
             why="Fórmula de Gauss para lentes delgadas en régimen paraxial.",
         )
 
@@ -378,8 +431,7 @@ def calculadora_vibracions_ones_harmonica_optica(entrada: dict[str, Any], traza:
                 "distancia_imagen_s_prime_m": s_prime,
                 "distancia_imagen_s_prime_cm": s_prime * 100.0,
                 "aumento_lateral_m": aumento_m,
-                "altura_objeto_y_m": y_obj,
-                "altura_imagen_y_prime_m": y_prime,
+                **({"altura_objeto_y_m": y_obj, "altura_imagen_y_prime_m": y_prime} if y_obj is not None else {}),
                 "naturaleza_imagen": naturaleza,
                 "orientacion_imagen": orientacion,
                 "tamano_relativo": tamano,

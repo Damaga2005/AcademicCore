@@ -24,24 +24,45 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 R_GAS = 8.314462618        # J / (mol K)
-GAMMA_AIR = 1.40           # Gas diatómico (aire)
-M_AIR = 0.02897            # kg / mol (masa molar media del aire)
 I_0_ACOUSTIC = 1.0e-12     # W / m^2 (umbral de audición humana a 1 kHz)
 P_0_ACOUSTIC = 20.0e-6     # Pa (20 microPa, umbral de presión acústica)
+SISTEMAS_AMBOS_IGUALES = ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto")
+SISTEMAS_ABIERTO_CERRADO = ("tub_obert_tancat", "abierto_cerrado", "semiabierto")
+
+
+def _hay(entrada: dict[str, Any], *claves: str) -> bool:
+    return any(entrada.get(c) is not None for c in claves)
+
+
+def _entero_positivo(entrada: dict[str, Any], clave: str) -> int:
+    x = num(entrada, clave)
+    if x < 1 or x != int(x):
+        raise error("BAD_INPUT", f"«{clave}» debe ser un entero positivo, llegó {x}")
+    return int(x)
+
+
+def _booleano(entrada: dict[str, Any], clave: str) -> bool:
+    v = req(entrada, clave)
+    if not isinstance(v, bool):
+        raise error("BAD_INPUT", f"«{clave}» debe ser true o false, llegó {v!r}")
+    return v
 
 
 def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para ondas armónicas progresivas en cuerdas elásticas tensas."""
-    tension = float(entrada.get("tension_T_N", 100.0))
-    mu = float(entrada.get("densidad_lineal_mu_kg_m", 0.01))
-    frecuencia = float(entrada.get("frecuencia_hz", 50.0))
-    amplitud = float(entrada.get("amplitud_A_m", 0.02))
+    tension = num(entrada, "tension_T_N")
+    mu = num(entrada, "densidad_lineal_mu_kg_m")
+    frecuencia = num(entrada, "frecuencia_hz")
+    amplitud = num(entrada, "amplitud_A_m")
 
     if tension <= 0 or mu <= 0 or frecuencia <= 0 or amplitud <= 0:
-        return error("BAD_INPUT", "Tensión, densidad lineal, frecuencia y amplitud deben ser positivas")
+        raise error("BAD_INPUT", "Tensión, densidad lineal, frecuencia y amplitud deben ser positivas")
 
     # Velocidad de fase: v = sqrt(T / mu)
     v_fase = math.sqrt(tension / mu)
@@ -92,52 +113,51 @@ def calculadora_ona_mecanica_corda(entrada: dict[str, Any], traza: Trace) -> dic
 
 def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para velocidad del sonido en gases, intensidad sonora y escala de decibelios."""
-    T_K = float(entrada.get("temperatura_K", 293.15))  # 20 °C por defecto
-    gamma = float(entrada.get("coeficiente_adiabatico_gamma", GAMMA_AIR))
-    M_gas = float(entrada.get("masa_molar_kg_mol", M_AIR))
+    T_K = num(entrada, "temperatura_K")
+    gamma = num(entrada, "coeficiente_adiabatico_gamma")
+    M_gas = num(entrada, "masa_molar_kg_mol")
 
     if T_K <= 0 or gamma <= 1 or M_gas <= 0:
-        return error("BAD_INPUT", "Temperatura absoluta, gamma > 1 y masa molar deben ser positivas")
+        raise error("BAD_INPUT", "Temperatura absoluta, gamma > 1 y masa molar deben ser positivas")
 
     # Velocidad del sonido adiabática de Laplace: v = sqrt(gamma R T / M)
     v_sonido = math.sqrt(gamma * R_GAS * T_K / M_gas)
 
     # Densidad del gas por ecuación de gas ideal: rho = P M / (R T)
-    P_atm = float(entrada.get("presion_estatica_Pa", 101325.0))
+    P_atm = num(entrada, "presion_estatica_Pa")
+    if P_atm <= 0:
+        raise error("BAD_INPUT", "La presión estática debe ser positiva")
     rho_gas = (P_atm * M_gas) / (R_GAS * T_K)
     impedancia_acustica_Z = rho_gas * v_sonido
 
     # Cálculo de intensidad I o potencia acústica P_fuente
-    pot_in = entrada.get("potencia_fuente_W", entrada.get("potencia_acustica_W"))
-    dist_in = entrada.get("distancia_r_m", entrada.get("distancia_m"))
-    if pot_in is not None and dist_in is not None:
-        P_fuente = float(pot_in)
-        distancia = float(dist_in)
+    # (con intensidad o presión dadas, la distancia es opcional y solo se devuelve si se da)
+    distancia = None
+    if _hay(entrada, "distancia_r_m", "distancia_m"):
+        distancia = num(entrada, "distancia_r_m", "distancia_m")
         if distancia <= 0:
-            return error("BAD_INPUT", "La distancia debe ser positiva")
+            raise error("BAD_INPUT", "La distancia debe ser positiva")
+    if _hay(entrada, "potencia_fuente_W", "potencia_acustica_W") and distancia is not None:
+        P_fuente = num(entrada, "potencia_fuente_W", "potencia_acustica_W")
         # Fuente isotrópica puntual: I = P / (4 pi r^2)
         intensidad_I = P_fuente / (4.0 * math.pi * (distancia**2))
-    elif "intensidad_W_m2" in entrada:
-        intensidad_I = float(entrada["intensidad_W_m2"])
-        distancia = float(entrada.get("distancia_r_m", entrada.get("distancia_m", 1.0)))
-    elif "presion_acustica_rms_Pa" in entrada:
-        p_rms = float(entrada["presion_acustica_rms_Pa"])
+    elif _hay(entrada, "intensidad_W_m2"):
+        intensidad_I = num(entrada, "intensidad_W_m2")
+    elif _hay(entrada, "presion_acustica_rms_Pa"):
+        p_rms = num(entrada, "presion_acustica_rms_Pa")
         # I = p_rms^2 / Z
         intensidad_I = (p_rms**2) / impedancia_acustica_Z
-        distancia = float(entrada.get("distancia_r_m", entrada.get("distancia_m", 1.0)))
     else:
-        intensidad_I = 1.0e-6  # 60 dB por defecto
-        distancia = 1.0
+        raise falta("potencia_fuente_W (con distancia_r_m)", "intensidad_W_m2", "presion_acustica_rms_Pa")
 
-    # Nivel de intensidad sonora en decibelios (dB)
-    if intensidad_I > 0:
-        nivel_dB = 10.0 * math.log10(intensidad_I / I_0_ACOUSTIC)
-    else:
-        nivel_dB = 0.0
+    # Nivel de intensidad sonora en decibelios (dB): log10 exige I > 0
+    if intensidad_I <= 0:
+        raise error("BAD_INPUT", "La intensidad sonora debe ser positiva para expresarla en dB")
+    nivel_dB = 10.0 * math.log10(intensidad_I / I_0_ACOUSTIC)
 
     # Presión acústica eficaz: p_rms = sqrt(I * Z)
     p_rms_calc = math.sqrt(intensidad_I * impedancia_acustica_Z)
-    nivel_presion_dBSPL = 20.0 * math.log10(p_rms_calc / P_0_ACOUSTIC) if p_rms_calc > 0 else 0.0
+    nivel_presion_dBSPL = 20.0 * math.log10(p_rms_calc / P_0_ACOUSTIC)
 
     # Doble vía de verificación: nivel_dB vs nivel_presion_dBSPL
     verificado = math.isclose(nivel_dB, nivel_presion_dBSPL, rel_tol=1e-2, abs_tol=1.0)
@@ -160,7 +180,7 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
             "intensidad_I_W_m2": intensidad_I,
             "presion_acustica_rms_Pa": p_rms_calc,
             "nivel_intensidad_dB": nivel_dB,
-            "distancia_m": distancia,
+            **({"distancia_m": distancia} if distancia is not None else {}),
         },
         "unidades": {
             "velocidad_sonido_m_s": "m/s",
@@ -177,22 +197,24 @@ def calculadora_acustica_i_decibels(entrada: dict[str, Any], traza: Trace) -> di
 
 def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para ondas estacionarias y armónicos en cuerdas y tubos sonoros."""
-    sistema = str(entrada.get("sistema", "tub_obert_obert")).lower()
-    L = float(entrada.get("longitud_L_m", 1.0))
-    v = float(entrada.get("velocidad_propagacion_m_s", 343.0))
-    n_armonico = int(entrada.get("armonico_n", 1))
+    sistema = str(req(entrada, "sistema")).lower()
+    if sistema not in SISTEMAS_AMBOS_IGUALES + SISTEMAS_ABIERTO_CERRADO:
+        raise error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
+    L = num(entrada, "longitud_L_m")
+    v = num(entrada, "velocidad_propagacion_m_s")
+    n_armonico = _entero_positivo(entrada, "armonico_n")
 
     if L <= 0 or v <= 0 or n_armonico < 1:
-        return error("BAD_INPUT", "Longitud L, velocidad v y número de armónico n deben ser positivos")
+        raise error("BAD_INPUT", "Longitud L, velocidad v y número de armónico n deben ser positivos")
 
-    if sistema in ("corda_fixa_fixa", "tub_obert_obert", "abierto_abierto"):
+    if sistema in SISTEMAS_AMBOS_IGUALES:
         # Ambos extremos con la misma condición de contorno (nodos en cuerda, vientres en tubo)
         # lambda_n = 2 L / n, f_n = n * v / (2 L)
         longitud_onda_n = (2.0 * L) / n_armonico
         frecuencia_n = n_armonico * (v / (2.0 * L))
         f_fundamental = v / (2.0 * L)
         tipo_armonicos = "todos_los_enteros"
-    elif sistema in ("tub_obert_tancat", "abierto_cerrado", "semiabierto"):
+    elif sistema in SISTEMAS_ABIERTO_CERRADO:
         # Extremo abierto (vientre) y extremo cerrado (nodo)
         # Solo armónicos impares: m = 2n - 1
         m_impar = 2 * n_armonico - 1
@@ -201,7 +223,7 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
         f_fundamental = v / (4.0 * L)
         tipo_armonicos = "solo_impares"
     else:
-        return error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
+        raise error("BAD_INPUT", f"Sistema de cavidad acústica no reconocido: {sistema}")
 
     # Segundo camino de verificación: relación v = f * lambda
     v_calculada = frecuencia_n * longitud_onda_n
@@ -239,21 +261,24 @@ def calculadora_ones_estacionaries_tubs(entrada: dict[str, Any], traza: Trace) -
 
 def calculadora_doppler_acustic(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor general para efecto Doppler acústico con emisor y receptor en movimiento relativo."""
-    v_sonido = float(entrada.get("velocidad_sonido_m_s", 343.0))
-    f_emisor = float(entrada.get("frecuencia_fuente_hz", 1000.0))
+    v_sonido = num(entrada, "velocidad_sonido_m_s")
+    f_emisor = num(entrada, "frecuencia_fuente_hz")
+    if v_sonido <= 0 or f_emisor <= 0:
+        raise error("BAD_INPUT", "La velocidad del sonido y la frecuencia de la fuente deben ser positivas")
 
     # Velocidades a lo largo de la línea que une fuente y observador:
     # Signos: v_obs positivo si se acerca a la fuente; v_fuente positivo si se acerca al observador
-    v_obs = float(entrada.get("velocidad_observador_m_s", 0.0))
-    v_fuente = float(entrada.get("velocidad_fuente_m_s", 0.0))
-    obs_se_acerca = bool(entrada.get("observador_se_acerca", True))
-    fuente_se_acerca = bool(entrada.get("fuente_se_acerca", True))
+    # (el sentido solo se pide si esa velocidad no es nula: en reposo no influye)
+    v_obs = num(entrada, "velocidad_observador_m_s")
+    v_fuente = num(entrada, "velocidad_fuente_m_s")
+    obs_se_acerca = _booleano(entrada, "observador_se_acerca") if v_obs != 0 else False
+    fuente_se_acerca = _booleano(entrada, "fuente_se_acerca") if v_fuente != 0 else False
 
     signo_obs = +1.0 if obs_se_acerca else -1.0
     signo_fuente = -1.0 if fuente_se_acerca else +1.0
 
     if v_fuente >= v_sonido and fuente_se_acerca:
-        return error("BAD_INPUT", "La fuente no puede igualar o superar la velocidad del sonido (onda de choque de Mach)")
+        raise error("BAD_INPUT", "La fuente no puede igualar o superar la velocidad del sonido (onda de choque de Mach)")
 
     # Fórmula general de Doppler acústico: f' = f0 * (v_sonido + signo_obs * v_obs) / (v_sonido + signo_fuente * v_fuente)
     numerador = v_sonido + signo_obs * abs(v_obs)

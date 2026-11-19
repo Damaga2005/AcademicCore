@@ -18,7 +18,7 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import error, num, req, unsupported
 
 #: Constante universal de los gases en el SI (J / (mol K))
 R_GAS = 8.31446261815324
@@ -26,6 +26,17 @@ R_GAS = 8.31446261815324
 K_B = 1.380649e-23
 #: Número de Avogadro (1 / mol)
 N_A = 6.02214076e23
+
+GASES_F = {"monoatómico": 3, "monoatomico": 3, "mono": 3, "diatómico": 5, "diatomico": 5, "dia": 5,
+           "poliatómico": 6, "poliatomico": 6, "poli": 6}
+TIPOS_F_LIBRE = ("general", "grados_libertad")
+
+
+def _grados_libertad(entrada: dict[str, Any]) -> int:
+    f = num(entrada, "grados_libertad")
+    if f < 1 or f != int(f):
+        raise error("BAD_INPUT", f"«grados_libertad» debe ser un entero positivo, llegó {f}")
+    return int(f)
 
 
 def gas_ideal_estado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -37,7 +48,10 @@ def gas_ideal_estado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     V = entrada.get("V")  # m^3
     n = entrada.get("n")  # mol
     T = entrada.get("T")  # K
-    M_mol = float(entrada.get("M_mol", 0.02897))  # kg/mol (por defecto aire seco)
+    # La masa molar solo añade la densidad (antes se suponía aire seco, 0.02897 kg/mol)
+    M_mol = num(entrada, "M_mol") if entrada.get("M_mol") is not None else None
+    if M_mol is not None and M_mol <= 0:
+        raise error("BAD_VALUE", "La masa molar debe ser positiva")
 
     variables_dadas = sum(x is not None for x in (p, V, n, T))
     if variables_dadas < 3:
@@ -69,14 +83,13 @@ def gas_ideal_estado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
 
     # Propiedades derivadas
     N_moleculas = n_val * N_A
-    masa_total = n_val * M_mol
-    densidad = masa_total / V_val
+    densidad = n_val * M_mol / V_val if M_mol is not None else None
 
     traza.add(
         kind="metodo",
         rule="gas_ideal.estado.clapeyron",
         label="Ecuación de estado de los gases ideales p*V = n*R*T",
-        before=f"dadas 3 variables de estado, M_mol={M_mol:.4g} kg/mol",
+        before="dadas 3 variables de estado" + (f", M_mol={M_mol:.4g} kg/mol" if M_mol is not None else ""),
         after=f"p={p_val:.4g} Pa, V={V_val:.4g} m^3, n={n_val:.4g} mol, T={T_val:.4g} K ({despejada})",
         why="Ecuación térmica de estado de Clapeyron-Kelvin para gases a baja presión (Ec. C.1.19).",
     )
@@ -99,7 +112,7 @@ def gas_ideal_estado(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             "temperatura_K": T_val,
             "temperatura_C": T_val - 273.15,
             "numero_moleculas_N": N_moleculas,
-            "densidad_kg_m3": densidad,
+            **({"densidad_kg_m3": densidad} if densidad is not None else {}),
         },
         "unidades": {
             "presion_Pa": "Pa",
@@ -126,18 +139,16 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
       - poliatómico: f = 6 => c_V = 3*R, c_p = 4*R, gamma = 4/3 ≈ 1.333
     Energía interna: U = (f/2) * n * R * T
     """
-    tipo_gas = entrada.get("tipo", "diatomico").lower()
-    n = float(entrada.get("n", 1.0))
-    T = float(entrada.get("T", 293.15))
+    tipo_gas = str(req(entrada, "tipo")).lower()
+    n = num(entrada, "n")
+    T = num(entrada, "T")
 
-    if tipo_gas in ("monoatómico", "monoatomico", "mono"):
-        f = 3
-    elif tipo_gas in ("diatómico", "diatomico", "dia"):
-        f = 5
-    elif tipo_gas in ("poliatómico", "poliatomico", "poli"):
-        f = 6
+    if tipo_gas in GASES_F:
+        f = GASES_F[tipo_gas]
+    elif tipo_gas in TIPOS_F_LIBRE:
+        f = _grados_libertad(entrada)
     else:
-        f = int(entrada.get("grados_libertad", 5))
+        raise error("BAD_INPUT", f"tipo de gas no soportado: {tipo_gas} (mono, dia, poli o general con grados_libertad)")
 
     cv_molar = (float(f) / 2.0) * R_GAS
     cp_molar = ((float(f) + 2.0) / 2.0) * R_GAS
@@ -184,6 +195,13 @@ def equiparticion_energia_gas(entrada: dict[str, Any], traza: Trace) -> dict[str
     }
 
 
+def _v2(entrada: dict[str, Any]) -> float:
+    V2 = num(entrada, "V2")
+    if V2 <= 0:
+        raise error("BAD_INPUT", "V2 debe ser positivo")
+    return V2
+
+
 def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo analítico completo de un proceso termodinámico cuasiestático en gas ideal (UPC Tema C.4).
 
@@ -197,11 +215,15 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
       - adiabatico: Q = 0 => W = Delta(U) = n * Cv * (Tf - Ti), p * V^gamma = cte
       - politropico: p * V^pol_n = cte => W = (pf*Vf - pi*Vi) / (pol_n - 1), Delta(U) = n*Cv*Delta(T), Q = Delta(U) - W
     """
-    proceso = entrada.get("proceso", "isotermo").lower()
-    n = float(entrada.get("n", 1.0))
-    p1 = float(entrada.get("p1", 100000.0))  # Pa
-    V1 = float(entrada.get("V1", 0.024))     # m^3
-    f = int(entrada.get("grados_libertad", 5))
+    proceso = str(req(entrada, "proceso")).lower()
+    if proceso not in ("isocoro", "isobaro", "isotermo", "adiabatico", "isoentropico", "politropico"):
+        raise unsupported(f"Proceso termodinámico «{proceso}» no soportado")
+    n = num(entrada, "n")
+    p1 = num(entrada, "p1")  # Pa
+    V1 = num(entrada, "V1")  # m^3
+    f = _grados_libertad(entrada)
+    if n <= 0 or p1 <= 0 or V1 <= 0:
+        raise error("BAD_INPUT", "n, p1 y V1 deben ser positivos")
 
     cv = (float(f) / 2.0) * R_GAS
     cp = ((float(f) + 2.0) / 2.0) * R_GAS
@@ -210,7 +232,9 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
 
     if proceso == "isocoro":
         V2 = V1
-        p2 = float(entrada.get("p2", p1 * 1.5))
+        p2 = num(entrada, "p2")
+        if p2 <= 0:
+            raise error("BAD_INPUT", "p2 debe ser positiva")
         T2 = (p2 * V2) / (n * R_GAS)
         W = 0.0
         delta_U = n * cv * (T2 - T1)
@@ -220,7 +244,7 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
 
     elif proceso == "isobaro":
         p2 = p1
-        V2 = float(entrada.get("V2", V1 * 1.5))
+        V2 = _v2(entrada)
         T2 = (p2 * V2) / (n * R_GAS)
         W = -p1 * (V2 - V1)
         delta_U = n * cv * (T2 - T1)
@@ -230,7 +254,7 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
 
     elif proceso == "isotermo":
         T2 = T1
-        V2 = float(entrada.get("V2", V1 * 2.0))
+        V2 = _v2(entrada)
         p2 = (n * R_GAS * T1) / V2
         delta_U = 0.0
         W = -n * R_GAS * T1 * math.log(V2 / V1)
@@ -239,7 +263,7 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         formula = "Delta(U)=0; W=-n*R*T*ln(Vf/Vi); Q=-W"
 
     elif proceso in ("adiabatico", "isoentropico"):
-        V2 = float(entrada.get("V2", V1 * 2.0))
+        V2 = _v2(entrada)
         p2 = p1 * ((V1 / V2) ** gamma)
         T2 = (p2 * V2) / (n * R_GAS)
         Q = 0.0
@@ -249,8 +273,8 @@ def proceso_termodinamico(entrada: dict[str, Any], traza: Trace) -> dict[str, An
         formula = "Q=0; p*V^gamma=cte; W=Delta(U)=n*Cv*Delta(T)"
 
     elif proceso == "politropico":
-        pol_n = float(entrada.get("indice_politropico", 1.30))
-        V2 = float(entrada.get("V2", V1 * 2.0))
+        pol_n = num(entrada, "indice_politropico")
+        V2 = _v2(entrada)
         p2 = p1 * ((V1 / V2) ** pol_n)
         T2 = (p2 * V2) / (n * R_GAS)
         if abs(pol_n - 1.0) < 1e-9:
@@ -319,17 +343,21 @@ def ciclo_carnot(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Coeficiente de operación refrigerador: COP_R = T_C / (T_H - T_C)
     Coeficiente de operación bomba de calor: COP_HP = T_H / (T_H - T_C) = COP_R + 1
     """
-    TH_in = float(entrada.get("T_H", 600.0))  # K o °C
-    TC_in = float(entrada.get("T_C", 300.0))
-    es_kelvin = entrada.get("en_kelvin", True)
+    TH_in = num(entrada, "T_H")  # K o °C
+    TC_in = num(entrada, "T_C")
+    es_kelvin = req(entrada, "en_kelvin")
+    if not isinstance(es_kelvin, bool):
+        raise error("BAD_INPUT", f"«en_kelvin» debe ser true o false, llegó {es_kelvin!r}")
     TH = TH_in if es_kelvin else TH_in + 273.15
     TC = TC_in if es_kelvin else TC_in + 273.15
 
     if TC >= TH or TC <= 0:
         raise error("BAD_TEMPERATURES", "Se requiere T_H > T_C > 0 K")
 
-    n = float(entrada.get("n", 1.0))
-    razon_expansion = float(entrada.get("razon_expansion", 2.0))  # V2 / V1
+    n = num(entrada, "n")
+    razon_expansion = num(entrada, "razon_expansion")  # V2 / V1
+    if n <= 0 or razon_expansion <= 1.0:
+        raise error("BAD_INPUT", "n > 0 y razon_expansion = V2/V1 > 1 requeridos")
 
     eta_carnot = 1.0 - (TC / TH)
     QH = n * R_GAS * TH * math.log(razon_expansion)
@@ -395,12 +423,12 @@ def ciclo_otto(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     Rendimiento térmico teórico:
       eta = 1 - (1 / r^(gamma - 1))
     """
-    Va = float(entrada.get("Va", 5.0e-4))    # m^3 (500 cm^3)
-    Pa = float(entrada.get("Pa", 100000.0))  # Pa (100 kPa)
-    Ta = float(entrada.get("Ta", 293.15))    # K
-    r = float(entrada.get("r", 8.0))         # relación de compresión
-    Tc = float(entrada.get("Tc", 1023.15))   # K tras la combustión
-    f = int(entrada.get("grados_libertad", 5))
+    Va = num(entrada, "Va")  # m^3
+    Pa = num(entrada, "Pa")  # Pa
+    Ta = num(entrada, "Ta")  # K
+    r = num(entrada, "r")    # relación de compresión
+    Tc = num(entrada, "Tc")  # K tras la combustión
+    f = _grados_libertad(entrada)
 
     if Va <= 0 or Pa <= 0 or Ta <= 0 or r <= 1.0 or Tc <= Ta:
         raise error("BAD_INPUT", "Va > 0, Pa > 0, Ta > 0, r > 1 y Tc > Ta requeridos")
@@ -513,14 +541,14 @@ def oscilaciones_piston_gas(entrada: dict[str, Any], traza: Trace) -> dict[str, 
       - Isotérmica:  omega_iso = sqrt(g / h)
       - Adiabática:  omega_adi = sqrt(gamma * g / h) = sqrt(gamma) * omega_iso
     """
-    h = float(entrada.get("h", 3.0))       # altura de equilibrio del gas en m
-    g = float(entrada.get("g", 9.81))
-    gamma = float(entrada.get("gamma", 1.40))  # gas diatómico por defecto
-    m = float(entrada.get("m", 10.0))
-    A = float(entrada.get("A", 2.0e-4))    # m^2
+    h = num(entrada, "h")  # altura de equilibrio del gas en m
+    g = num(entrada, "g")
+    gamma = num(entrada, "gamma")
+    m = num(entrada, "m")
+    A = num(entrada, "A")  # m^2
 
-    if h <= 0 or g <= 0 or gamma <= 1.0 or A <= 0:
-        raise error("BAD_INPUT", "h > 0, g > 0, gamma > 1 y A > 0 requeridos")
+    if h <= 0 or g <= 0 or gamma <= 1.0 or A <= 0 or m <= 0:
+        raise error("BAD_INPUT", "h > 0, g > 0, gamma > 1, m > 0 y A > 0 requeridos")
 
     p0 = (m * g) / A
 

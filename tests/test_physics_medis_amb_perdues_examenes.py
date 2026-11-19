@@ -33,6 +33,8 @@ def test_problema_1_tunel_montanya_espesor_maximo():
             "n_tilde": [2.0, -0.2],
             "E0_incidente_V_m": 0.1,
             "sensibilidad_Emin_V_m": 0.5e-6,
+            "c": 300000000.0,
+            "grosor_muro_m": 0.5,
         },
     })
     assert res.ok
@@ -53,6 +55,7 @@ def test_problema_2_muro_piedra_balance_potencias():
             "n_tilde": [1.7, -0.05],
             "grosor_muro_m": 0.5,
             "E0_incidente_V_m": 1.0,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -78,6 +81,11 @@ def test_problema_3_semiespacio_dielectrico_disipacion():
             "tan_delta": 0.3,
             "E0_incidente_V_m": 10.0,
             "distancia_evaluacion_m": 0.01,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res.ok
@@ -103,6 +111,13 @@ def test_problema_4_conductor_no_perfecto():
             "frecuencia_hz": 88.4e6,
             "epsilon_r": 1.0,
             "conductividad_S_m": 5.0e5,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_88m.ok
@@ -120,6 +135,13 @@ def test_problema_4_conductor_no_perfecto():
             "frecuencia_hz": 10e9,
             "epsilon_r": 1.0,
             "conductividad_S_m": 5.0e5,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_10g.ok
@@ -140,6 +162,12 @@ def test_problema_5_sensor_muro_perdues():
             "conductividad_S_m": 0.167,
             "potencia_incidente_W_m2": 1.92,
             "distancia_sensor_m": 0.05,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
         },
     })
     assert res.ok
@@ -164,6 +192,12 @@ def test_problema_6_helicoptero_y_mar():
             "epsilon_r": 81.0,
             "conductividad_S_m": 4.0,
             "E0_incidente_V_m": 79.0,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res.ok
@@ -188,6 +222,13 @@ def test_problema_7_radar_pulsat_antartida():
             "epsilon_r": 2.2**2,
             "tan_delta": 0.08,
             "potencia_incidente_W_m2": 21.75,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_nieve.ok
@@ -209,6 +250,13 @@ def test_problema_7_radar_pulsat_antartida():
             "frecuencia_hz": 100e6,
             "epsilon_r": 1.0,
             "conductividad_S_m": 100.0,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_roca.ok
@@ -230,6 +278,8 @@ def test_problema_8_radar_pulsat_aigua_dolca():
             "tau_FWHM_s": 12.0e-9,
             "area_captacion_m2": 0.056,
             "energia_minima_pulso_J": 1.2e-9,
+            "c": 300000000.0,
+            "alpha_incluye_k0": False,
         },
     })
     assert res.ok
@@ -253,6 +303,7 @@ def test_problema_9_inversion_avalancha_deshielo():
             "roe_nieve": 2.519,
             "roe_roca": 12.0,
             "frecuencia_wifi_hz": 2.4e9,
+            "c": 300000000.0,
         },
     })
     assert res.ok
@@ -279,6 +330,8 @@ def test_problema_10_inversion_diferencia_atenuacion_db():
             "delta_atenuacion_dB": 31.0,
             "longitud_electrodos_m": 0.02,
             "ancho_electrodos_m": 0.005,
+            "c": 300000000.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok

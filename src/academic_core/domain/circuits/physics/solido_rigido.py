@@ -18,7 +18,34 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics.contrato import (
+    angulo_rad,
+    error,
+    falta,
+    num,
+    req,
+    unsupported,
+)
+
+#: dimensiones que necesita cada geometría (antes se leían todas, con 1 m por defecto)
+DIMENSIONES = {
+    "barra_centro": ("L",), "barra_extremo": ("L",), "disco_eje": ("R",), "cilindro_macizo_eje": ("R",),
+    "disco_diametro": ("R",), "cilindro_macizo_transversal": ("R", "L"), "corteza_cilindrica": ("R",),
+    "cilindro_hueco": ("R1", "R2"), "esfera_maciza": ("R",), "esfera_hueca": ("R",), "lamina_delgada": ("a", "b"),
+    "cono_eje": ("R",),
+}
+#: I_CM = c·M·R² según el cuerpo que rueda
+C_RUEDA = {"cilindro_macizo": 0.5, "disco": 0.5, "anillo": 1.0}
+C_PLANO = {"esfera_maciza": 2.0 / 5.0, "cilindro_macizo": 0.5, "aro_o_corteza": 1.0, "esfera_hueca": 2.0 / 3.0}
+C_DESLIZA = {"cilindro": 0.5, "cilindro_macizo": 0.5, "disco": 0.5, "esfera": 2.0 / 5.0, "esfera_maciza": 2.0 / 5.0,
+             "bola_bolos": 2.0 / 5.0, "esfera_hueca": 2.0 / 3.0, "aro": 1.0, "anillo": 1.0, "corteza_cilindrica": 1.0}
+
+
+def _tipo(entrada: dict[str, Any], clave: str, validos: dict[str, Any]) -> str:
+    t = str(req(entrada, clave)).lower()
+    if t not in validos:
+        raise unsupported(f"{clave} «{t}» no soportado (válidos: {', '.join(validos)})")
+    return t
 
 
 def momento_inercia_geometrias(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -38,17 +65,16 @@ def momento_inercia_geometrias(entrada: dict[str, Any], traza: Trace) -> dict[st
       - lamina_delgada: (1/12) * M * (a^2 + b^2)
       - cono_eje: (3/10) * M * R^2
     """
-    tipo = entrada.get("tipo", "esfera_maciza")
-    M = float(entrada.get("M", 1.0))
+    tipo = _tipo(entrada, "tipo", DIMENSIONES)
+    M = num(entrada, "M")
     if M <= 0:
         raise error("BAD_MASS", "La masa M debe ser estrictamente positiva")
 
-    R = float(entrada.get("R", 1.0))
-    L = float(entrada.get("L", 1.0))
-    a = float(entrada.get("a", 1.0))
-    b = float(entrada.get("b", 1.0))
-    R1 = float(entrada.get("R1", 0.5))
-    R2 = float(entrada.get("R2", 1.0))
+    # Solo las dimensiones de esta geometría
+    dim = {k: num(entrada, k) for k in DIMENSIONES[tipo]}
+    if any(x <= 0 for x in dim.values()):
+        raise error("BAD_INPUT", "Las dimensiones deben ser positivas")
+    R, L, a, b, R1, R2 = (dim.get(k) for k in ("R", "L", "a", "b", "R1", "R2"))
 
     if tipo == "barra_centro":
         I = (1.0 / 12.0) * M * (L ** 2)
@@ -124,9 +150,9 @@ def teorema_steiner(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       M: masa total del sólido
       d: distancia perpendicular entre los dos ejes paralelos
     """
-    I_cm = float(entrada.get("I_CM", 1.0))
-    M = float(entrada.get("M", 2.0))
-    d = float(entrada.get("d", 0.5))
+    I_cm = num(entrada, "I_CM")
+    M = num(entrada, "M")
+    d = num(entrada, "d")
 
     if I_cm < 0 or M <= 0 or d < 0:
         raise error("BAD_INPUT", "I_CM >= 0, M > 0 y d >= 0 requeridos")
@@ -179,10 +205,13 @@ def momento_inercia_compuesto(entrada: dict[str, Any], traza: Trace) -> dict[str
     I_radio = (1/3) * M_R * R^2  (barra rotando por un extremo)
     I_total = (M_a + (N/3)*M_R) * R^2
     """
-    M_anillo = float(entrada.get("M_anillo", 2.0))
-    M_radio = float(entrada.get("M_radio", 0.5))
-    N_radios = int(entrada.get("N_radios", 4))
-    R = float(entrada.get("R", 1.0))
+    M_anillo = num(entrada, "M_anillo")
+    M_radio = num(entrada, "M_radio")
+    n_radios = num(entrada, "N_radios")
+    if n_radios < 0 or n_radios != int(n_radios):
+        raise error("BAD_INPUT", f"«N_radios» debe ser un entero >= 0, llegó {n_radios}")
+    N_radios = int(n_radios)
+    R = num(entrada, "R")
 
     if M_anillo < 0 or M_radio < 0 or N_radios < 0 or R <= 0:
         raise error("BAD_INPUT", "Masas >= 0, N_radios >= 0 y R > 0 requeridos")
@@ -241,16 +270,12 @@ def rodadura_rueda(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       F_r = (1 - M*R^2 / I_O) * F = (I_CM / I_O) * F
       Fuerza máxima sin deslizar: F_max = mu * M * g * (I_O / I_CM)
     """
-    M = float(entrada.get("M", 2.0))
-    R = float(entrada.get("R", 0.5))
-    mu = float(entrada.get("mu", 0.30))
-    g = float(entrada.get("g", 9.81))
-    tipo_rueda = entrada.get("tipo_rueda", "cilindro_macizo")  # "cilindro_macizo" o "anillo"
-
-    if tipo_rueda == "anillo":
-        I_cm = M * (R ** 2)
-    else:  # cilindro_macizo o disco
-        I_cm = 0.5 * M * (R ** 2)
+    M = num(entrada, "M")
+    R = num(entrada, "R")
+    mu = num(entrada, "mu")
+    g = num(entrada, "g")
+    tipo_rueda = _tipo(entrada, "tipo_rueda", C_RUEDA)
+    I_cm = C_RUEDA[tipo_rueda] * M * (R ** 2)
 
     I_o = I_cm + M * (R ** 2)
 
@@ -310,12 +335,12 @@ def rodadura_billar(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     - Si h < 2*R/5: F_r < 0.
     Fuerza máxima sin deslizar: F_max = (7*R / |5*h - 2*R|) * mu * M * g
     """
-    M = float(entrada.get("M", 0.20))
-    R = float(entrada.get("R", 0.030))  # 3 cm
-    h = float(entrada.get("h", 0.012))  # si h = 2R/5 = 0.4*0.03 = 0.012 m => Fr = 0
-    F = float(entrada.get("F", 10.0))
-    mu = float(entrada.get("mu", 0.20))
-    g = float(entrada.get("g", 9.81))
+    M = num(entrada, "M")
+    R = num(entrada, "R")
+    h = num(entrada, "h")  # si h = 2R/5 => Fr = 0
+    F = num(entrada, "F")
+    mu = num(entrada, "mu")
+    g = num(entrada, "g")
 
     if M <= 0 or R <= 0:
         raise error("BAD_INPUT", "M y R deben ser estrictamente positivos")
@@ -385,24 +410,13 @@ def rodadura_plano_inclinado(entrada: dict[str, Any], traza: Trace) -> dict[str,
       Condición de rodadura pura: tan(theta) <= mu * (I_CM + M*R^2) / I_CM
     Para esfera maciza: I_CM = (2/5)*M*R^2 => a_CM = (5/7)*g*sin(theta), F_r = (2/7)*M*g*sin(theta), tan(theta_max) = 3.5*mu
     """
-    M = float(entrada.get("M", 1.0))
-    R = float(entrada.get("R", 0.20))
-    theta_deg = entrada.get("theta_grados")
-    theta = math.radians(float(theta_deg)) if theta_deg is not None else float(entrada.get("theta", 0.35))
-    mu = float(entrada.get("mu", 0.25))
-    g = float(entrada.get("g", 9.81))
-    tipo_cuerpo = entrada.get("tipo", "esfera_maciza")
-
-    if tipo_cuerpo == "esfera_maciza":
-        c = 2.0 / 5.0  # I_CM = c * M * R^2
-    elif tipo_cuerpo == "cilindro_macizo":
-        c = 0.50
-    elif tipo_cuerpo == "aro_o_corteza":
-        c = 1.0
-    elif tipo_cuerpo == "esfera_hueca":
-        c = 2.0 / 3.0
-    else:
-        c = 2.0 / 5.0
+    M = num(entrada, "M")
+    R = num(entrada, "R")
+    theta = angulo_rad(entrada, "theta", "theta_grados")
+    mu = num(entrada, "mu")
+    g = num(entrada, "g")
+    tipo_cuerpo = _tipo(entrada, "tipo", C_PLANO)
+    c = C_PLANO[tipo_cuerpo]  # I_CM = c * M * R^2
 
     I_cm = c * M * (R ** 2)
     a_cm = (g * math.sin(theta)) / (1.0 + c)
@@ -461,21 +475,19 @@ def frenado_zapata_cilindro(entrada: dict[str, Any], traza: Trace) -> dict[str, 
       Tiempo de frenada: t = omega_0 / alpha = (omega_0 * M * R) / (2 * mu * F)
       Energia disipada: Delta(E_k) = 0.5 * I * omega_0^2
     """
-    M = float(entrada.get("M", 200.0))  # kg
-    R = float(entrada.get("R", 1.0))    # metros
-    mu = float(entrada.get("mu", 0.20))
-    F = float(entrada.get("F", 1000.0)) # Newtons
+    M = num(entrada, "M")  # kg
+    R = num(entrada, "R")    # metros
+    mu = num(entrada, "mu")
+    F = num(entrada, "F") # Newtons
 
-    if "omega0" in entrada:
-        omega_0 = float(entrada["omega0"])
+    if entrada.get("omega0") is not None:
+        omega_0 = num(entrada, "omega0")
         rpm = omega_0 * 60.0 / (2.0 * math.pi)
-    elif "rpm" in entrada:
-        rpm = float(entrada["rpm"])
+    elif entrada.get("rpm") is not None:
+        rpm = num(entrada, "rpm")
         omega_0 = rpm * 2.0 * math.pi / 60.0
     else:
-        # Por defecto UPC B.2.5: 300 rpm
-        rpm = 300.0
-        omega_0 = rpm * 2.0 * math.pi / 60.0
+        raise falta("omega0", "rpm")
 
     if M <= 0 or R <= 0 or mu <= 0 or F <= 0 or omega_0 <= 0:
         raise error("BAD_INPUT", "M, R, mu, F y omega_0 deben ser estrictamente positivos")
@@ -543,12 +555,12 @@ def atwood_con_inercia_polea(entrada: dict[str, Any], traza: Trace) -> dict[str,
       v(h) = sqrt(2 * a * h)
       omega(h) = v / R
     """
-    m1 = float(entrada.get("m1", 1.0))
-    m2 = float(entrada.get("m2", 2.0))
-    Mp = float(entrada.get("M_polea", 4.0))  # masa de la polea
-    R = float(entrada.get("R", 0.10))        # radio de la polea en m
-    g = float(entrada.get("g", 9.80))
-    h = float(entrada.get("h", 0.70))        # altura de descenso en m
+    m1 = num(entrada, "m1")
+    m2 = num(entrada, "m2")
+    Mp = num(entrada, "M_polea")  # masa de la polea
+    R = num(entrada, "R")        # radio de la polea en m
+    g = num(entrada, "g")
+    h = num(entrada, "h")        # altura de descenso en m
 
     if m1 < 0 or m2 < 0 or (m1 == 0 and m2 == 0) or Mp < 0 or R <= 0 or g <= 0 or h < 0:
         raise error("BAD_INPUT", "Masas no negativas, R > 0, g > 0 y h >= 0 requeridos")
@@ -621,27 +633,18 @@ def cilindro_deslizamiento_a_rodadura(entrada: dict[str, Any], traza: Trace) -> 
       Para cilindro macizo (c = 1/2): v_rod = (2/3)*v0, t_rod = v0 / (3*mu*g)
       Para esfera maciza (c = 2/5):   v_rod = (5/7)*v0, t_rod = (2*v0) / (7*mu*g)
     """
-    v0 = float(entrada.get("v0", 10.0))    # celeridad inicial en m/s
-    mu = float(entrada.get("mu", 0.30))    # coeficiente cinético
-    R = float(entrada.get("R", 0.20))      # radio en m
-    M = float(entrada.get("M", 2.0))       # masa en kg
-    g = float(entrada.get("g", 9.80))
-    tipo_cuerpo = entrada.get("tipo", "cilindro_macizo").lower()
+    v0 = num(entrada, "v0")    # celeridad inicial en m/s
+    mu = num(entrada, "mu")    # coeficiente cinético
+    R = num(entrada, "R")      # radio en m
+    M = num(entrada, "M")       # masa en kg
+    g = num(entrada, "g")
+    tipo_cuerpo = _tipo(entrada, "tipo", C_DESLIZA)
     t_eval = entrada.get("t")              # tiempo puntual para evaluar velocidad (opcional)
 
     if v0 <= 0 or mu <= 0 or R <= 0 or M <= 0 or g <= 0:
         raise error("BAD_INPUT", "v0 > 0, mu > 0, R > 0, M > 0 y g > 0 requeridos")
 
-    if tipo_cuerpo in ("cilindro", "cilindro_macizo", "disco"):
-        c = 0.5
-    elif tipo_cuerpo in ("esfera", "esfera_maciza", "bola_bolos"):
-        c = 2.0 / 5.0
-    elif tipo_cuerpo in ("esfera_hueca",):
-        c = 2.0 / 3.0
-    elif tipo_cuerpo in ("aro", "anillo", "corteza_cilindrica"):
-        c = 1.0
-    else:
-        c = 0.5
+    c = C_DESLIZA[tipo_cuerpo]
 
     # Tiempo de transición
     t_rod = (c / (1.0 + c)) * (v0 / (mu * g))
@@ -655,7 +658,7 @@ def cilindro_deslizamiento_a_rodadura(entrada: dict[str, Any], traza: Trace) -> 
     v_t = None
     omega_t = None
     if t_eval is not None:
-        t_f = float(t_eval)
+        t_f = num(entrada, "t")
         if t_f < t_rod:
             v_t = v0 - mu * g * t_f
             omega_t = (mu * g / (c * R)) * t_f

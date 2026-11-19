@@ -19,12 +19,16 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 # Constantes físicas universales
@@ -36,24 +40,51 @@ M_ELECTRON = 9.1093837015e-31   # kg
 M_PROTON = 1.67262192369e-27    # kg
 
 
+def _latex_cargas(cargas, punto, Ke, E_vec, V) -> str:
+    """V y E por superposición, con las cargas que el motor cuenta (las que no coinciden con el punto)."""
+    validas = []
+    for c in cargas:
+        q = num(c, "q_C", "q")
+        pos = [float(x) for x in req(c, "pos")]
+        diff = [p - x for p, x in zip(punto, pos)]
+        d = math.sqrt(sum(t * t for t in diff))
+        if d >= 1e-9:
+            validas.append((q, diff, d))
+    if not validas or len(validas) > 6:
+        return LF.sistema(r"V = k\sum_{i} \frac{q_{i}}{d_{i}}", LF.dato("V", V, "V"), r"\vec{E} = " + LF.vector(E_vec, "V/m"))
+    val = {"k": ("k", Ke)}
+    tv, te = [], {c: [] for c in "xyz"}
+    for i, (q, diff, d) in enumerate(validas, 1):
+        val |= {f"q{i}": (f"q_{{{i}}}", q), f"d{i}": (f"d_{{{i}}}", d)} | LF.componentes(f"u{i}", rf"\Delta^{{({i})}}", diff)
+        tv.append(rf"\frac{{«q{i}»}}{{«d{i}»}}")
+        for c in "xyz":
+            te[c].append(rf"\frac{{«q{i}»·«u{i}{c}»}}{{«d{i}»^{{3}}}}")
+    return LF.sistema(
+        *[LF.dato(f"d_{{{i}}}", d, "m") for i, (_, _, d) in enumerate(validas, 1)],
+        LF.ec("V", "«k»·\\left(" + " + ".join(tv) + "\\right)", val, V, "V"),
+        LF.ec_vector(r"\vec{E}", r"k\sum_{i} \frac{q_{i}\,\vec{\Delta}^{(i)}}{d_{i}^{3}}",
+                     ["«k»·\\left(" + " + ".join(te[c]) + "\\right)" for c in "xyz"], val, E_vec, "V/m"),
+    )
+
+
 def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico unificado para electromagnetismo canónico, electrostática, magnetismo e inducción."""
-    modo = str(entrada.get("modo", "particula_en_campos")).lower()
+    modo = str(req(entrada, "modo")).lower()
 
     # -----------------------------------------------------------------------
     # MODO 1: ELECTROSTÁTICA DE CARGAS DISCRETAS, CAMPO, POTENCIAL Y TRABAJO
     # -----------------------------------------------------------------------
     if modo in ("electrostatica", "cargas_puntuales"):
-        cargas = entrada.get("cargas", [])
-        punto_eval = [float(x) for x in entrada.get("punto_eval", entrada.get("punto_evaluacion", [0.0, 0.0, 0.0]))]
-        Ke = float(entrada.get("Ke", K_E_COULOMB))
+        cargas = req(entrada, "cargas")
+        punto_eval = [float(x) for x in req(entrada, "punto_eval", "punto_evaluacion")]
+        Ke = num(entrada, "Ke")
 
         E_vec = [0.0, 0.0, 0.0]
         V_total = 0.0
 
         for c in cargas:
-            q_val = float(c.get("q_C", c.get("q", 1.0e-6)))
-            pos = [float(x) for x in c.get("pos", [0.0, 0.0, 0.0])]
+            q_val = num(c, "q_C", "q")
+            pos = [float(x) for x in req(c, "pos")]
             diff = [p - q for p, q in zip(punto_eval, pos)]
             dist = math.sqrt(sum(d**2 for d in diff))
             if dist < 1e-9:
@@ -72,13 +103,13 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         # Trabajo para mover una carga testigo q0 desde infinito o entre dos puntos:
         trabajo_info = None
         if "carga_testigo_q0_C" in entrada or "carga_test_q0_C" in entrada:
-            q0 = float(entrada.get("carga_testigo_q0_C", entrada.get("carga_test_q0_C", 1.0e-6)))
+            q0 = num(entrada, "carga_testigo_q0_C", "carga_test_q0_C")
             Ep_testigo = q0 * V_total
             trabajo_info = {"energia_potencial_J": Ep_testigo}
             if "punto_B" in entrada:
                 # Calcular potencial en B y trabajo W_AB = q0*(VA - VB)
                 pB = [float(x) for x in entrada["punto_B"]]
-                VB = sum(Ke * float(c.get("q_C", c.get("q", 1.0e-6))) / max(1e-9, math.sqrt(sum((pb - q)**2 for pb, q in zip(pB, [float(x) for x in c.get("pos", [0.0,0.0,0.0])])))) for c in cargas)
+                VB = sum(Ke * num(c, "q_C", "q") / max(1e-9, math.sqrt(sum((pb - q)**2 for pb, q in zip(pB, [float(x) for x in req(c, "pos")])))) for c in cargas)
                 W_AB = q0 * (V_total - VB)
                 trabajo_info["potencial_B_V"] = VB
                 trabajo_info["trabajo_A_a_B_J"] = W_AB
@@ -88,6 +119,7 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="electrostatica.coulomb_superposicion",
+            latex=_latex_cargas(cargas, punto_eval, Ke, E_vec, V_total),
             label="Campo y Potencial Electrostático de Cargas Puntuales",
             before=f"Num_cargas={len(cargas)}, punto={punto_eval}",
             after=f"E=({E_vec[0]:.2e}, {E_vec[1]:.2e}, {E_vec[2]:.2e}) V/m, V={V_total:.2e} V",
@@ -115,20 +147,20 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
     # MODO 2: PARTÍCULAS EN CAMPOS E Y B (LORENTZ, ACELERACIÓN Y CICLOTRÓN)
     # -----------------------------------------------------------------------
     if modo in ("particula_en_campos", "lorentz", "ciclotron"):
-        q = float(entrada.get("q_C", entrada.get("q", Q_E)))
-        m = float(entrada.get("m_kg", entrada.get("m", M_ELECTRON)))
-        B = float(entrada.get("B_T", entrada.get("B", 0.1)))
+        q = num(entrada, "q_C", "q")
+        m = num(entrada, "m_kg", "m")
+        B = num(entrada, "B_T", "B")
 
         # Velocidad inicial directa o tras aceleración por diferencia de potencial Delta_V:
         if "delta_V_acelerador_V" in entrada or "V_acelerador" in entrada:
-            delta_V = float(entrada.get("delta_V_acelerador_V", entrada.get("V_acelerador", 1000.0)))
+            delta_V = num(entrada, "delta_V_acelerador_V", "V_acelerador")
             # q * Delta_V = (1/2)*m*v^2  =>  v = sqrt(2*q*Delta_V / m)
             if (q * delta_V / m) < 0:
-                return error("BAD_INPUT", "El potencial acelerador debe tener el mismo signo que la carga para acelerarla")
+                raise error("BAD_INPUT", "El potencial acelerador debe tener el mismo signo que la carga para acelerarla")
             v_particula = math.sqrt((2.0 * abs(q) * abs(delta_V)) / m)
             Ek_J = abs(q) * abs(delta_V)
         else:
-            v_particula = float(entrada.get("v_m_s", entrada.get("v", 1.0e6)))
+            v_particula = num(entrada, "v_m_s", "v")
             Ek_J = 0.5 * m * (v_particula**2)
 
         Ek_eV = Ek_J / Q_E
@@ -163,6 +195,14 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="electromagnetismo.lorentz_ciclotron",
+            latex=LF.sistema(
+                LF.ec("v", r"\sqrt{\frac{2·|«q»|·|«V»|}{«m»}}", {"q": ("q", q), "V": (r"\Delta V", delta_V), "m": ("m", m)}, v_particula, "m/s")
+                if ("delta_V_acelerador_V" in entrada or "V_acelerador" in entrada) else LF.dato("v", v_particula, "m/s"),
+                LF.ec("F", "|«q»|·«v»·«B»", {"q": ("q", q), "v": ("v", v_particula), "B": ("B", B)}, fuerza_lorentz, "N"),
+                LF.ec("R", r"\frac{«m»·«v»}{|«q»|·«B»}", {"q": ("q", q), "v": ("v", v_particula), "B": ("B", B), "m": ("m", m)},
+                      radio_ciclotron_m, "m") if abs(q * B) > 1e-35 else r"qB = 0 \;\Longrightarrow\; R = \infty",
+                LF.ec("T", r"\frac{2\pi·«m»}{|«q»|·«B»}", {"q": ("q", q), "B": ("B", B), "m": ("m", m)}, periodo_ciclotron_s, "s")
+                if abs(q * B) > 1e-35 else ""),
             label="Movimiento de Partícula Cargada en Campos E y B",
             before=f"q={q:.2e} C, m={m:.2e} kg, B={B} T, v={v_particula:.2e} m/s",
             after=f"F_Lorentz={fuerza_lorentz:.2e} N, R_giro={radio_ciclotron_m*100:.3f} cm, T_ciclotron={periodo_ciclotron_s*1e9:.2f} ns",
@@ -203,19 +243,19 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
     # MODO 3: FUENTES DE CAMPO MAGNÉTICO E INTERACCIÓN ENTRE CORRIENTES
     # -----------------------------------------------------------------------
     if modo in ("hilos_corrientes", "biot_savart", "fuentes_B"):
-        I1 = float(entrada.get("I1_A", entrada.get("I", 10.0)))
-        d = float(entrada.get("distancia_d_m", 0.05))  # 5 cm
+        I1 = num(entrada, "I1_A", "I")
+        d = num(entrada, "distancia_d_m")  # 5 cm
 
         if d <= 0:
-            return error("BAD_INPUT", "La distancia debe ser estrictamente positiva")
+            raise error("BAD_INPUT", "La distancia debe ser estrictamente positiva")
 
         # Campo magnético creado por hilo rectilíneo indefinido:
         # B = mu0 * I / (2 * pi * d)
         B_hilo = (MU_0 * I1) / (2.0 * math.pi * d)
 
         # Fuerza por unidad de longitud entre dos corrientes paralelas:
-        I2 = float(entrada.get("I2_A", I1))
-        mismo_sentido = bool(entrada.get("mismo_sentido", True))
+        I2 = num(entrada, "I2_A")
+        mismo_sentido = bool(req(entrada, "mismo_sentido"))
 
         # F / L = mu0 * I1 * I2 / (2 * pi * d)
         f_por_longitud = (MU_0 * I1 * I2) / (2.0 * math.pi * d)
@@ -226,6 +266,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="magnetismo.biot_savart_ampere",
+            latex=LF.sistema(
+                LF.ec("B", r"\frac{«mu»·«I1»}{2\pi·«d»}", {"mu": (r"\mu_{0}", MU_0), "I1": ("I_{1}", I1), "d": ("d", d)}, B_hilo, "T"),
+                LF.ec(r"\frac{F}{L}", r"\frac{«mu»·«I1»·«I2»}{2\pi·«d»}", {"mu": (r"\mu_{0}", MU_0), "I1": ("I_{1}", I1), "I2": ("I_{2}", I2),
+                      "d": ("d", d)}, f_por_longitud, "N/m")),
             label="Campo de Hilo Indefinido y Fuerza entre Corrientes",
             before=f"I1={I1} A, I2={I2} A, d={d*100} cm, mismo_sentido={mismo_sentido}",
             after=f"B={B_hilo*1e6:.2f} µT, F/L={f_por_longitud*1e6:.2f} µN/m ({tipo_fuerza})",
@@ -256,13 +300,16 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
     # MODO 4: INDUCCIÓN ELECTROMAGNÉTICA (FARADAY-LENZ, FEM CINÉTICA Y ALTERNADOR)
     # -----------------------------------------------------------------------
     # Barra móvil sobre raíles o espira giratoria:
-    submodo = str(entrada.get("submodo", "barra_movil")).lower()
+    if modo not in ("induccion_faraday", "induccion", "faraday"):
+        raise error("BAD_INPUT", f"modo «{modo}» no soportado (electrostatica, particula_en_campos, hilos_corrientes, "
+                                 "induccion_faraday)")
+    submodo = str(req(entrada, "submodo")).lower()
 
     if submodo in ("barra_movil", "fem_cinetica", "varilla_movil"):
-        B = float(entrada.get("B_T", entrada.get("campo_B_T", entrada.get("B", 0.5))))
-        L = float(entrada.get("longitud_barra_L_m", entrada.get("longitud_L_m", entrada.get("L_m", entrada.get("L", 0.2)))))
-        v = float(entrada.get("v_barra_m_s", entrada.get("velocidad_v_m_s", entrada.get("v_m_s", entrada.get("v", 5.0)))))
-        R_res = float(entrada.get("resistencia_ohm", entrada.get("resistencia_R_ohm", entrada.get("R_ohm", entrada.get("R", 2.0)))))
+        B = num(entrada, "B_T", "campo_B_T", "B")
+        L = num(entrada, "longitud_barra_L_m", "longitud_L_m", "L_m", "L")
+        v = num(entrada, "v_barra_m_s", "velocidad_v_m_s", "v_m_s", "v")
+        R_res = num(entrada, "resistencia_ohm", "resistencia_R_ohm", "R_ohm", "R")
 
         # FEM cinética: fem = B * L * v
         fem = B * L * v
@@ -281,6 +328,11 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="induccion.faraday_cinetica",
+            latex=LF.sistema(
+                LF.ec(r"\mathcal{E}", "«B»·«L»·«v»", {"B": ("B", B), "L": ("L", L), "v": ("v", v)}, fem, "V"),
+                LF.ec("I", r"\frac{«e»}{«R»}", {"e": (r"\mathcal{E}", fem), "R": ("R", R_res)}, corriente_inducida, "A"),
+                LF.ec("F", "«I»·«L»·«B»", {"I": ("I", corriente_inducida), "L": ("L", L), "B": ("B", B)}, fuerza_frenado, "N"),
+                LF.ec("P", r"«I»^{2}·«R»", {"I": ("I", corriente_inducida), "R": ("R", R_res)}, potencia_joule, "W")),
             label="Inducción Electromagnética en Barra Conductora Móvil",
             before=f"B={B} T, L={L*100} cm, v={v} m/s, R={R_res} Ω",
             after=f"fem={fem:.3f} V, I={corriente_inducida:.3f} A, F_freno={fuerza_frenado:.3f} N, P_mec=P_joule={potencia_joule:.3f} W",
@@ -311,12 +363,17 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
             "hipotesis": (("campo_B_homogeneo", "cumplida"), ("railes_conductores_ideales", "cumplida")),
         }
 
-    else:
+    elif submodo in ("alternador", "espira", "espira_giratoria", "generador"):
         # Alternador / Espira giratoria:
-        N = int(entrada.get("num_espiras_N", 100))
-        B = float(entrada.get("B_T", 0.2))
-        S = float(entrada.get("area_espira_S_m2", 0.01))  # 100 cm^2
-        omega = float(entrada.get("omega_rad_s", 2.0 * math.pi * float(entrada.get("frecuencia_hz", 50.0))))
+        N = int(req(entrada, "num_espiras_N"))
+        B = num(entrada, "B_T")
+        S = num(entrada, "area_espira_S_m2")  # 100 cm^2
+        if entrada.get("omega_rad_s") is not None:
+            omega = num(entrada, "omega_rad_s")
+        elif entrada.get("frecuencia_hz") is not None:
+            omega = 2.0 * math.pi * num(entrada, "frecuencia_hz")
+        else:
+            raise falta("omega_rad_s", "frecuencia_hz")
 
         # Flujo máximo: Phi_max = N * B * S
         phi_max = N * B * S
@@ -329,6 +386,10 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
         traza.add(
             kind="metodo",
             rule="induccion.espira_giratoria",
+            latex=LF.sistema(
+                LF.ec(r"\Phi_{\max}", "«N»·«B»·«S»", {"N": ("N", N), "B": ("B", B), "S": ("S", S)}, phi_max, "Wb"),
+                LF.ec(r"\mathcal{E}_{\max}", r"«p»·«w»", {"p": (r"\Phi_{\max}", phi_max), "w": (r"\omega", omega)}, fem_pico, "V"),
+                LF.ec(r"\mathcal{E}_{\mathrm{ef}}", r"\frac{«e»}{\sqrt{2}}", {"e": (r"\mathcal{E}_{\max}", fem_pico)}, fem_eficaz, "V")),
             label="Alternador y Espira Giratoria (Ley de Faraday)",
             before=f"N={N}, B={B} T, S={S*1e4} cm^2, omega={omega:.1f} rad/s",
             after=f"Phi_max={phi_max*1e3:.2f} mWb, fem_pico={fem_pico:.2f} V, fem_rms={fem_eficaz:.2f} V",
@@ -356,3 +417,4 @@ def calculadora_electromagnetisme_canonico_pau(entrada: dict[str, Any], traza: T
             "sello": sello,
             "hipotesis": (("rotacion_angular_constante", "cumplida"), ("campo_B_uniforme", "cumplida")),
         }
+    raise error("BAD_INPUT", f"submodo «{submodo}» no soportado (barra_movil, alternador)")

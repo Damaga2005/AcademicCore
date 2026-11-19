@@ -18,17 +18,69 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
 
 # Constantes físicas CODATA
 EPSILON_0 = 8.8541878128e-12  # F/m (C^2 / (N m^2))
 K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)  # ~8.98755e9 N m^2 / C^2
+
+
+def _latex_cambio_base(origen, destino, vector, posicion, xyz, vxyz, v_dest, pos_dest) -> str:
+    x, y, z = xyz
+    vx, vy, vz = vxyz
+    val = {"x": ("x", x), "y": ("y", y), "z": ("z", z), "vx": ("v_{x}", vx), "vy": ("v_{y}", vy), "vz": ("v_{z}", vz)}
+    lineas = []
+    if origen == "cilindrica":
+        val |= {"r": ("r", posicion[0]), "p": (r"\varphi", posicion[1]), "a": ("v_{r}", vector[0]),
+                "b": (r"v_{\varphi}", vector[1])}
+        lineas += [LF.ec("x", r"«r»·\cos «p»", val, x, "m"), LF.ec("y", r"«r»·\operatorname{sen} «p»", val, y, "m"),
+                   LF.ec("v_{x}", r"«a»·\cos «p» - «b»·\operatorname{sen} «p»", val, vx),
+                   LF.ec("v_{y}", r"«a»·\operatorname{sen} «p» + «b»·\cos «p»", val, vy)]
+    elif origen == "esferica":
+        val |= {"r": ("r", posicion[0]), "t": (r"\theta", posicion[1]), "p": (r"\varphi", posicion[2]),
+                "a": ("v_{r}", vector[0]), "b": (r"v_{\theta}", vector[1]), "c": (r"v_{\varphi}", vector[2])}
+        lineas += [
+            LF.ec("x", r"«r»·\operatorname{sen} «t»·\cos «p»", val, x, "m"),
+            LF.ec("y", r"«r»·\operatorname{sen} «t»·\operatorname{sen} «p»", val, y, "m"),
+            LF.ec("z", r"«r»·\cos «t»", val, z, "m"),
+            LF.ec("v_{x}", r"«a»·\operatorname{sen} «t»·\cos «p» + «b»·\cos «t»·\cos «p» - «c»·\operatorname{sen} «p»",
+                  val, vx),
+            LF.ec("v_{y}", r"«a»·\operatorname{sen} «t»·\operatorname{sen} «p» + «b»·\cos «t»·\operatorname{sen} «p»"
+                           r" + «c»·\cos «p»", val, vy),
+            LF.ec("v_{z}", r"«a»·\cos «t» - «b»·\operatorname{sen} «t»", val, vz),
+        ]
+    if destino == "cartesiana":
+        lineas.append(r"\vec{v} = " + LF.vector(v_dest) + r",\quad \vec{r} = " + LF.vector(pos_dest, "m"))
+    elif destino == "cilindrica":
+        val |= {"P": (r"\varphi", pos_dest[1])}
+        lineas += [
+            LF.ec("r", r"\sqrt{«x»^{2} + «y»^{2}}", val, pos_dest[0], "m"),
+            LF.dato(r"\varphi = \operatorname{atan2}(y, x)", pos_dest[1], "rad"),
+            LF.ec("v_{r}", r"«vx»·\cos «P» + «vy»·\operatorname{sen} «P»", val, v_dest[0]),
+            LF.ec(r"v_{\varphi}", r"-«vx»·\operatorname{sen} «P» + «vy»·\cos «P»", val, v_dest[1]),
+        ]
+    else:
+        val |= {"T": (r"\theta", pos_dest[1]), "P": (r"\varphi", pos_dest[2])}
+        lineas += [
+            LF.ec("r", r"\sqrt{«x»^{2} + «y»^{2} + «z»^{2}}", val, pos_dest[0], "m"),
+            LF.dato(r"\theta = \operatorname{atan2}\left(\sqrt{x^{2} + y^{2}}, z\right)", pos_dest[1], "rad"),
+            LF.dato(r"\varphi = \operatorname{atan2}(y, x)", pos_dest[2], "rad"),
+            LF.ec("v_{r}", r"«vx»·\operatorname{sen} «T»·\cos «P» + «vy»·\operatorname{sen} «T»·\operatorname{sen} «P»"
+                           r" + «vz»·\cos «T»", val, v_dest[0]),
+            LF.ec(r"v_{\theta}", r"«vx»·\cos «T»·\cos «P» + «vy»·\cos «T»·\operatorname{sen} «P»"
+                                 r" - «vz»·\operatorname{sen} «T»", val, v_dest[1]),
+            LF.ec(r"v_{\varphi}", r"-«vx»·\operatorname{sen} «P» + «vy»·\cos «P»", val, v_dest[2]),
+        ]
+    return LF.sistema(*lineas)
 
 
 def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -50,10 +102,10 @@ def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) ->
       ]
       T_esf^-1 = T_esf^T
     """
-    sistema_origen = str(entrada.get("sistema_origen", "cartesiana")).lower()
-    sistema_destino = str(entrada.get("sistema_destino", "esferica")).lower()
-    vector = [float(x) for x in entrada.get("vector", [1.0, 0.0, 0.0])]
-    posicion = [float(x) for x in entrada.get("posicion", [1.0, 1.0, 1.0])]
+    sistema_origen = str(req(entrada, "sistema_origen")).lower()
+    sistema_destino = str(req(entrada, "sistema_destino")).lower()
+    vector = [float(x) for x in req(entrada, "vector")]
+    posicion = [float(x) for x in req(entrada, "posicion")]
 
     if len(vector) != 3 or len(posicion) != 3:
         raise error("BAD_INPUT", "vector y posicion deben ser listas de 3 componentes")
@@ -119,6 +171,8 @@ def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) ->
         before=f"{sistema_origen}: vector={vector}, pos={posicion}",
         after=f"{sistema_destino}: vector={v_dest}, pos={pos_dest}",
         why="Transformación mediante matriz ortonormal T con T^-1 = T^T (Apuntes UPC).",
+        latex=_latex_cambio_base(sistema_origen, sistema_destino, vector, posicion, (x, y, z), (vx, vy, vz),
+                                 v_dest, pos_dest),
     )
 
     return {
@@ -140,6 +194,35 @@ def canvi_base_cilindriques_esferiques(entrada: dict[str, Any], traza: Trace) ->
     }
 
 
+_K = ("k", K_COULOMB)
+
+
+def _latex_dipolo(Q, a, punto, p, en_eje_z, en_eje_x, E, d1, d2, V) -> str:
+    px, py, pz = punto
+    val = {"k": _K, "Q": ("Q", Q), "a": ("a", a), "p": ("p", p), "z": ("z", pz), "x": ("x", px),
+           "az": ("|z|", abs(pz)), "d1": ("d_{+}", d1), "d2": ("d_{-}", d2)}
+    lineas = [LF.ec("p", "2·«a»·«Q»", val, p, r"C\cdot m")]
+    if en_eje_z and abs(pz) > a:
+        lineas.append(LF.ec("E_{z}", r"\frac{2·«k»·«az»·«p»}{\left(«z»^{2} - «a»^{2}\right)^{2}}", val, E[2], "N/C"))
+    elif en_eje_z:
+        lineas.append(LF.ec("E_{z}", r"-\frac{2·«k»·«Q»·\left(«z»^{2} + «a»^{2}\right)}{\left(«a»^{2} - «z»^{2}\right)^{2}}",
+                            val, E[2], "N/C"))
+    elif en_eje_x:
+        lineas.append(LF.ec("E_{z}", r"-\frac{«k»·«p»}{\left(«x»^{2} + «a»^{2}\right)^{3/2}}", val, E[2], "N/C"))
+    else:
+        r = math.sqrt(px ** 2 + py ** 2 + pz ** 2)
+        th = math.acos(pz / r) if r > 0 else 0.0
+        val |= {"r": ("r", r), "t": (r"\theta", th)}
+        Er = K_COULOMB * 2.0 * p * math.cos(th) / r ** 3
+        Et = K_COULOMB * p * math.sin(th) / r ** 3
+        lineas += [r"r \gg a:\ \text{aproximación dipolar}",
+                   LF.ec("E_{r}", r"\frac{2·«k»·«p»·\cos «t»}{«r»^{3}}", val, Er, "N/C"),
+                   LF.ec(r"E_{\theta}", r"\frac{«k»·«p»·\operatorname{sen} «t»}{«r»^{3}}", val, Et, "N/C"),
+                   r"\vec{E} = " + LF.vector(E, "N/C")]
+    lineas.append(LF.ec("V", r"«k»·«Q»·\left(\frac{1}{«d1»} - \frac{1}{«d2»}\right)", val, V, "V"))
+    return LF.sistema(*lineas)
+
+
 def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Campo eléctrico creado por un dipolo en los ejes cartesiano y espacio lejano (Arantxa Alonso & Oriol Batiste).
 
@@ -159,9 +242,9 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         Etheta = (1 / 4 pi eps0) * (p sin theta) / r^3
         Ephi = 0
     """
-    Q = float(entrada.get("Q", 1.0e-9))    # Carga positiva en C
-    a = float(entrada.get("a", 0.05))     # Semidistancia en m
-    punto = [float(x) for x in entrada.get("punto", [0.0, 0.0, 0.50])]
+    Q = num(entrada, "Q")    # Carga positiva en C
+    a = num(entrada, "a")     # Semidistancia en m
+    punto = [float(x) for x in req(entrada, "punto")]
 
     if Q <= 0 or a <= 0:
         raise error("BAD_INPUT", "Q > 0 y a > 0 requeridos para el dipolo canónico")
@@ -241,6 +324,7 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
         before=f"Q={Q} C, 2a={2*a} m, p={p_momento} C·m, punto={punto}",
         after=f"E={E_vector} N/C (mod={mod_formula:.4g} N/C), V={V_exacto:.4g} V",
         why="Superposición de campo coulombiano de par (+Q, -Q) y límite dipolar (Arantxa Alonso & Oriol Batiste).",
+        latex=_latex_dipolo(Q, a, punto, p_momento, en_eje_z, en_eje_x, E_vector, d1, d2, V_exacto),
     )
 
     return {
@@ -266,17 +350,33 @@ def dipol_electric_eixos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any
     }
 
 
+def _latex_superposicion(cargas, punto, V, E) -> str:
+    if len(cargas) > 6:
+        return LF.sistema(r"V = k\sum_{i} \frac{q_{i}}{d_{i}}", LF.dato("V", V, "V"), r"\vec{E} = " + LF.vector(E, "N/C"))
+    val = {"k": _K}
+    tv, te = [], {c: [] for c in "xyz"}
+    for i, c in enumerate(cargas, 1):
+        d = [punto[j] - float(c["pos"][j]) for j in range(3)]
+        val |= {f"q{i}": (f"q_{{{i}}}", float(c["q"])), f"d{i}": (f"d_{{{i}}}", math.sqrt(sum(t * t for t in d)))}
+        val |= LF.componentes(f"u{i}", rf"\Delta^{{({i})}}", d)
+        tv.append(rf"\frac{{«q{i}»}}{{«d{i}»}}")
+        for c2 in "xyz":
+            te[c2].append(rf"\frac{{«q{i}»·«u{i}{c2}»}}{{«d{i}»^{{3}}}}")
+    lineas = [LF.dato(f"d_{{{i}}}", val[f"d{i}"][1], "m") for i in range(1, len(cargas) + 1)]
+    lineas.append(LF.ec("V", "«k»·\\left(" + " + ".join(tv) + "\\right)", val, V, "V"))
+    lineas.append(LF.ec_vector(r"\vec{E}", r"k\sum_{i} \frac{q_{i}\,\vec{\Delta}^{(i)}}{d_{i}^{3}}",
+                               ["«k»·\\left(" + " + ".join(te[c]) + "\\right)" for c in "xyz"], val, E, "N/C"))
+    return LF.sistema(*lineas)
+
+
 def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Potencial y campo eléctrico creado por un sistema discreto de N cargas (Tipler & Mosca, Cap. 23.2).
 
     V(P) = sum_i (k * q_i / r_i)
     E(P) = sum_i (k * q_i / r_i^2 * u_i)
     """
-    cargas = entrada.get("cargas", [
-        {"q": 5.0e-9, "pos": [0.0, 0.0, 0.0]},
-        {"q": 5.0e-9, "pos": [0.08, 0.0, 0.0]},
-    ])
-    punto = [float(x) for x in entrada.get("punto", [0.04, 0.0, 0.0])]
+    cargas = req(entrada, "cargas")
+    punto = [float(x) for x in req(entrada, "punto")]
 
     if not cargas:
         raise error("BAD_INPUT", "Debe proporcionarse al menos una carga")
@@ -326,6 +426,7 @@ def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) 
         before=f"N={len(cargas)} cargas, P={punto}",
         after=f"V={v_total:.4g} V, E={e_total} N/C (mod={mod_analitico:.4g} N/C)",
         why="Principio de superposición lineal escalar y vectorial (Tipler & Mosca, Secc. 23.2).",
+        latex=_latex_superposicion(cargas, punto, v_total, e_total),
     )
 
     return {
@@ -348,17 +449,28 @@ def potencial_sistema_carregues_puntuals(entrada: dict[str, Any], traza: Trace) 
     }
 
 
+def _latex_ensamble(cargas, U) -> str:
+    n = len(cargas)
+    if n > 5:
+        return LF.sistema(r"U = k\sum_{i<j} \frac{q_{i}\,q_{j}}{r_{ij}}", LF.dato("U", U, "J"))
+    val = {"k": _K}
+    terminos = []
+    for i in range(n):
+        val[f"q{i}"] = (f"q_{{{i + 1}}}", float(cargas[i]["q"]))
+        for j in range(i + 1, n):
+            r = math.sqrt(sum((float(cargas[i]["pos"][t]) - float(cargas[j]["pos"][t])) ** 2 for t in range(3)))
+            val[f"r{i}{j}"] = (f"r_{{{i + 1}{j + 1}}}", r)
+            terminos.append(rf"\frac{{«q{i}»·«q{j}»}}{{«r{i}{j}»}}")
+    return LF.ec(r"U\;=\;k\sum_{i<j} \frac{q_{i}\,q_{j}}{r_{ij}}", "«k»·\\left(" + " + ".join(terminos) + "\\right)",
+                 val, U, "J")
+
+
 def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Energía potencial electrostática y trabajo de ensamblaje de N cargas (Tipler & Mosca, Cap. 23.6).
 
     U = 1/2 * sum_i (q_i * V_i) = sum_{i < j} (k * q_i * q_j / r_ij)
     """
-    cargas = entrada.get("cargas", [
-        {"q": 2.0e-6, "pos": [0.0, 0.0, 0.0]},
-        {"q": 2.0e-6, "pos": [4.0, 0.0, 0.0]},
-        {"q": 2.0e-6, "pos": [4.0, 4.0, 0.0]},
-        {"q": 2.0e-6, "pos": [0.0, 4.0, 0.0]},
-    ])
+    cargas = req(entrada, "cargas")
 
     n = len(cargas)
     if n < 2:
@@ -401,6 +513,7 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
         before=f"N={n} cargas puntuales",
         after=f"U_total={u_pares:.4g} J (W_ensamble={w_ensamble:.4g} J)",
         why="Equivalencia entre trabajo de ensamblado desde infinito y energía mutua de pares (Tipler Secc. 23.6).",
+        latex=_latex_ensamble(cargas, u_pares),
     )
 
     return {
@@ -420,6 +533,46 @@ def energia_electrostica_sistema_puntual(entrada: dict[str, Any], traza: Trace) 
             ("medio_vacio_sin_apantallamiento", "cumplida"),
         ),
     }
+
+
+def _latex_distribucion(geo, entrada, d, V, E) -> str:
+    val = {"k": _K, "d": ("z", d), "ad": ("|z|", abs(d)), "r": ("r", abs(d)), "x": ("|x|", abs(d))}
+    if geo == "anell":
+        val |= {"Q": ("Q", num(entrada, "Q")), "a": ("a", num(entrada, "radio"))}
+        return LF.sistema(LF.ec("V(z)", r"\frac{«k»·«Q»}{\sqrt{«d»^{2} + «a»^{2}}}", val, V, "V"),
+                          LF.ec("E_{z}", r"\frac{«k»·«Q»·«d»}{\left(«d»^{2} + «a»^{2}\right)^{3/2}}", val, E, "N/C"))
+    if geo == "disc":
+        R, Q = num(entrada, "radio"), num(entrada, "Q")
+        s = Q / (math.pi * R ** 2)
+        val |= {"Q": ("Q", Q), "R": ("R", R), "s": (r"\sigma", s)}
+        lineas = [LF.ec(r"\sigma", r"\frac{«Q»}{\pi·«R»^{2}}", val, s, "C/m^{2}")]
+        if d != 0:
+            sg = "" if d > 0 else "-"
+            lineas += [
+                LF.ec("V(z)", r"2\pi·«k»·«s»·«ad»·\left(\sqrt{1 + \frac{«R»^{2}}{«ad»^{2}}} - 1\right)", val, V, "V"),
+                LF.ec("E_{z}", sg + r"2\pi·«k»·«s»·\left(1 - \frac{«ad»}{\sqrt{«d»^{2} + «R»^{2}}}\right)", val, E, "N/C"),
+            ]
+        else:
+            lineas += [LF.ec("V(0)", r"2\pi·«k»·«s»·«R»", val, V, "V"), r"E_{z}(0) = 0"]
+        return LF.sistema(*lineas)
+    if geo == "pla_infinit":
+        val |= {"s": (r"\sigma", num(entrada, "sigma")), "V0": ("V_{0}", num(entrada, "V0"))}
+        sg = "" if d > 0 else "-"
+        return LF.sistema(LF.ec("V(x)", r"«V0» - 2\pi·«k»·«s»·«x»", val, V, "V"),
+                          LF.ec("E_{x}", sg + r"2\pi·«k»·«s»", val, E, "N/C") if d != 0 else r"E_{x}(0) = 0")
+    if geo in ("escorca_esferica", "esfera_uniforme"):
+        R, Q = num(entrada, "radio"), num(entrada, "Q")
+        val |= {"Q": ("Q", Q), "R": ("R", R)}
+        if abs(d) >= R:
+            return LF.sistema(r"r \ge R", LF.ec("V", r"\frac{«k»·«Q»}{«r»}", val, V, "V"),
+                              LF.ec("E", r"\frac{«k»·«Q»}{«r»^{2}}", val, E, "N/C"))
+        if geo == "escorca_esferica":
+            return LF.sistema(r"r < R", LF.ec("V", r"\frac{«k»·«Q»}{«R»}", val, V, "V"), r"E = 0")
+        return LF.sistema(r"r < R", LF.ec("V", r"\frac{«k»·«Q»}{2·«R»}·\left(3 - \frac{«r»^{2}}{«R»^{2}}\right)", val, V, "V"),
+                          LF.ec("E", r"\frac{«k»·«Q»}{«R»^{3}}·«r»", val, E, "N/C"))
+    val |= {"l": (r"\lambda", num(entrada, "lambda")), "Rr": (r"R_{\mathrm{ref}}", num(entrada, "R_ref"))}
+    return LF.sistema(LF.ec("V(r)", r"2·«k»·«l»·\ln\frac{«Rr»}{«r»}", val, V, "V"),
+                      LF.ec("E_{r}", r"\frac{2·«k»·«l»}{«r»}", val, E, "N/C"))
 
 
 def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -445,12 +598,12 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
        V(r) = 2 * k * lambda * ln(R_ref / r)
        E_r = 2 * k * lambda / r
     """
-    geometria = str(entrada.get("geometria", "anell")).lower()
-    distancia = float(entrada.get("distancia", 0.03))  # Coordenada evaluada (z, r o x) en m
+    geometria = str(req(entrada, "geometria")).lower()
+    distancia = num(entrada, "distancia")  # Coordenada evaluada (z, r o x) en m
 
     if geometria == "anell":
-        a_radio = float(entrada.get("radio", 0.04))
-        Q = float(entrada.get("Q", 8.0e-9))
+        a_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         z = distancia
         v_eval = K_COULOMB * Q / math.sqrt(z ** 2 + a_radio ** 2)
         e_eval = K_COULOMB * Q * z / ((z ** 2 + a_radio ** 2) ** 1.5)
@@ -460,8 +613,8 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         v_m = K_COULOMB * Q / math.sqrt((z - hz) ** 2 + a_radio ** 2)
         e_num = -(v_p - v_m) / (2.0 * hz)
     elif geometria == "disc":
-        R_radio = float(entrada.get("radio", 0.10))
-        Q = float(entrada.get("Q", 1.0e-8))
+        R_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         sigma = Q / (math.pi * R_radio ** 2)
         z = distancia
         abs_z = abs(z)
@@ -476,16 +629,16 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         v_lejos = K_COULOMB * Q / max(abs_z, 1e-6)
         e_num = e_eval
     elif geometria == "pla_infinit":
-        sigma = float(entrada.get("sigma", 1.0e-8))
-        V0 = float(entrada.get("V0", 0.0))
+        sigma = num(entrada, "sigma")
+        V0 = num(entrada, "V0")
         x = distancia
         v_eval = V0 - 2.0 * math.pi * K_COULOMB * sigma * abs(x)
         sign_x = 1.0 if x > 0 else (-1.0 if x < 0 else 0.0)
         e_eval = 2.0 * math.pi * K_COULOMB * sigma * sign_x
         e_num = sigma / (2.0 * EPSILON_0) * sign_x
     elif geometria == "escorca_esferica":
-        R_radio = float(entrada.get("radio", 0.10))
-        Q = float(entrada.get("Q", 6.0e-6))
+        R_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         r = abs(distancia)
         if r >= R_radio:
             v_eval = K_COULOMB * Q / r
@@ -495,8 +648,8 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
             e_eval = 0.0
         e_num = e_eval
     elif geometria == "esfera_uniforme":
-        R_radio = float(entrada.get("radio", 0.10))
-        Q = float(entrada.get("Q", 6.0e-6))
+        R_radio = num(entrada, "radio")
+        Q = num(entrada, "Q")
         r = abs(distancia)
         if r >= R_radio:
             v_eval = K_COULOMB * Q / r
@@ -513,8 +666,8 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         else:
             e_num = e_eval
     elif geometria == "linia_infinita":
-        lamb = float(entrada.get("lambda", 1.5e-6))
-        R_ref = float(entrada.get("R_ref", 2.50))
+        lamb = num(entrada, "lambda")
+        R_ref = num(entrada, "R_ref")
         r = abs(distancia)
         if r <= 0:
             raise error("SINGULARITY", "r=0 sobre la línea infinita cargada")
@@ -533,6 +686,7 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
         label=f"Potencial y campo de distribución: {geometria}",
         before=f"geometria={geometria}, distancia={distancia} m",
         after=f"V={v_eval:.4g} V, E={e_eval:.4g} N/C",
+        latex=_latex_distribucion(geometria, entrada, distancia, v_eval, e_eval),
         why="Soluciones cerradas integrales de la ley de Gauss y Poisson (Tipler Secc. 23.4).",
     )
 
@@ -557,6 +711,10 @@ def potencial_distribucions_continues_canoniques(entrada: dict[str, Any], traza:
     }
 
 
+def _val_esferas(Q, R1, R2, Q1, Q2):
+    return {"k": _K, "Q": ("Q", Q), "R1": ("R_{1}", R1), "R2": ("R_{2}", R2), "Q1": ("Q_{1}", Q1), "Q2": ("Q_{2}", Q2)}
+
+
 def equilibri_conductors_esferics_connectats(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Redistribución de carga entre esferas conductoras conectadas y efecto de puntas (Tipler, Exemple 23.15).
 
@@ -568,9 +726,9 @@ def equilibri_conductors_esferics_connectats(entrada: dict[str, Any], traza: Tra
       Campos en superficie: E1 = k Q1 / R1^2, E2 = k Q2 / R2^2
       Relación de campos: E1 / E2 = sigma1 / sigma2 = R2 / R1 (efecto de las puntas)
     """
-    R1 = float(entrada.get("R1", 0.06))  # 6 cm
-    R2 = float(entrada.get("R2", 0.02))  # 2 cm
-    Q_total = float(entrada.get("Q_total", 8.0e-8))  # 80 nC
+    R1 = num(entrada, "R1")  # 6 cm
+    R2 = num(entrada, "R2")  # 2 cm
+    Q_total = num(entrada, "Q_total")  # 80 nC
 
     if R1 <= 0 or R2 <= 0:
         raise error("BAD_INPUT", "Los radios R1 y R2 deben ser estrictamente positivos")
@@ -603,6 +761,14 @@ def equilibri_conductors_esferics_connectats(entrada: dict[str, Any], traza: Tra
         before=f"R1={R1} m, R2={R2} m, Q_total={Q_total} C",
         after=f"Q1={Q1:.4g} C, Q2={Q2:.4g} C, V={V_comun:.4g} V, E1={E1:.4g} N/C, E2={E2:.4g} N/C",
         why="Condición de equipotencialidad electrostática V1=V2 y efecto de puntas sigma2/sigma1 = R1/R2 (Tipler Exemple 23.15).",
+        latex=LF.sistema(
+            r"V_{1} = V_{2} \;\Longrightarrow\; \frac{Q_{1}}{R_{1}} = \frac{Q_{2}}{R_{2}}",
+            LF.ec("Q_{1}", r"\frac{«Q»·«R1»}{«R1» + «R2»}", _val_esferas(Q_total, R1, R2, Q1, Q2), Q1, "C"),
+            LF.ec("Q_{2}", r"\frac{«Q»·«R2»}{«R1» + «R2»}", _val_esferas(Q_total, R1, R2, Q1, Q2), Q2, "C"),
+            LF.ec("V", r"\frac{«k»·«Q1»}{«R1»}", _val_esferas(Q_total, R1, R2, Q1, Q2), V_comun, "V"),
+            LF.ec("E_{1}", r"\frac{«k»·«Q1»}{«R1»^{2}}", _val_esferas(Q_total, R1, R2, Q1, Q2), E1, "N/C"),
+            LF.ec("E_{2}", r"\frac{«k»·«Q2»}{«R2»^{2}}", _val_esferas(Q_total, R1, R2, Q1, Q2), E2, "N/C"),
+        ),
     )
 
     return {
@@ -640,8 +806,8 @@ def ruptura_dielectrica_van_der_graaff(entrada: dict[str, Any], traza: Trace) ->
     Q_max = R^2 * E_max / k = 4 * pi * eps0 * R^2 * E_max
     V_max = k * Q_max / R = R * E_max
     """
-    R = float(entrada.get("R", 0.30))  # Radio de la esfera en m (30 cm)
-    E_max = float(entrada.get("E_max", 3.0e6))  # Rigidez dieléctrica en V/m
+    R = num(entrada, "R")  # Radio de la esfera en m (30 cm)
+    E_max = num(entrada, "E_max")  # Rigidez dieléctrica en V/m
 
     if R <= 0 or E_max <= 0:
         raise error("BAD_INPUT", "El radio R y la rigidez E_max deben ser positivos")
@@ -662,6 +828,10 @@ def ruptura_dielectrica_van_der_graaff(entrada: dict[str, Any], traza: Trace) ->
         before=f"R={R} m, E_max={E_max} V/m",
         after=f"Q_max={Q_max:.4g} C ({Q_max*1e6:.4g} uC), V_max={V_max:.4g} V ({V_max*1e-3:.4g} kV)",
         why="Condición de ionización y descarga en corona del aire perimetral (Tipler Exemple 23.14).",
+        latex=LF.sistema(
+            LF.ec(r"Q_{\max}", r"\frac{«R»^{2}·«E»}{«k»}", {"R": ("R", R), "E": (r"E_{\max}", E_max), "k": _K}, Q_max, "C"),
+            LF.ec(r"V_{\max}", r"«R»·«E»", {"R": ("R", R), "E": (r"E_{\max}", E_max)}, V_max, "V"),
+        ),
     )
 
     return {

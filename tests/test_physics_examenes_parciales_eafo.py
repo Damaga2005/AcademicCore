@@ -43,6 +43,8 @@ def test_examen_2019_12_20_onda_plana_3d():
                 "Ey": {"re": -1.0, "im": -math.sqrt(3.0)},
                 "Ez": {"re": 1.0, "im": -math.sqrt(3.0)},
             },
+            "c": 300000000.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -161,6 +163,8 @@ def test_examen_2020_11_03_evaluacion_continua():
                 "Hy": 12.5e-3,
                 "Hz": 0.0,
             },
+            "c": 300000000.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -187,6 +191,12 @@ def test_examen_2020_10_13_polarizacion_y_pulso_sech2():
         "entrada": {
             "n": 3.0,
             "vector_polarizacion_P": [-2.0, 1.0, -3.0],
+            "c": 300000000.0,
+            "frecuencia": 100000000.0,
+            "mu_r": 1.0,
+            # el enunciado no da la dirección en este apartado (solo pide E = P/(8 eps0)); el motor la exige
+            # y comprueba k·E = 0: se usa una dirección transversal a P, que no cambia E
+            "k_vec": [1.0, 2.0, 0.0],
         },
     })
     assert res_p.ok
@@ -268,7 +278,8 @@ def test_examen_2023_10_16_pulso_sech_y_cilindro():
             "n": 3.0,
             "z0_m": 0.10,
             "campo_H_pico_A_m": 1.2,  # 12 mA/cm = 1.2 A/m
-            "diametro_sensor_m": 0.06,  # D = 6 cm
+            "diametro_sensor_m": 0.06,
+            "c": 300000000.0,  # D = 6 cm
         },
     })
     assert res_pulso.ok
@@ -299,6 +310,7 @@ def test_examen_2024_11_20_p1_lamina_y_osciloscopio():
             "z_sensor2_m": 3.0,
             "z_sensor3_m": -1.8,
             "area_sensor_m2": 4e-6,
+            "T0_s": 1e-09,
         },
     })
     assert res.ok

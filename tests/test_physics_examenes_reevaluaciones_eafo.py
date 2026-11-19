@@ -58,6 +58,8 @@ def test_reava_2020_p1_incidencia_oblicua_brewster():
             "angulo_incidencia_deg": 60.0,
             "alpha_i_deg": 45.0,  # componente incidente mixta
             "potencia_incidente_W_m2": 10.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
         },
     })
     assert res.ok
@@ -82,6 +84,12 @@ def test_reava_2020_p2_pared_perdidas_sensor():
             "conductividad_S_m": 0.167,
             "potencia_incidente_W_m2": 1.92,
             "distancia_sensor_m": 0.05,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
         },
     })
     assert res.ok
@@ -108,6 +116,10 @@ def test_reava_2020_p3_guia_rectangular_monomodo():
             "b_m": b,
             "frecuencia_hz": 2.6e9,
             "modo_operacion": "TE10",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -164,6 +176,11 @@ def test_reava_2021_p2_guia_dos_modos_potencia():
             "a_m": 0.05,
             "b_m": 0.03,
             "frecuencia_hz": 5.5e9,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "modo_operacion": "TE10",
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -189,6 +206,13 @@ def test_reava_2021_p3_helicoptero_antartida_nieve_roca():
             "epsilon_r": 2.2**2,
             "tan_delta": 0.08,
             "potencia_incidente_W_m2": 21.75,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_nieve.ok
@@ -219,6 +243,12 @@ def test_reava_2022_p1_caracterizacion_ecos_pulsados_y_continuo():
             "E_pk_V_m": 2.3,
             "n_medio": 1.0,
             "longitud_z_evaluacion_m": 0.12,
+            "c": 300000000.0,
+            "envolvente": "gaussiana",
+            "n": 1.0,
+            "T_fwhm_s": 1e-09,
+            "area_m2": 1.0,
+            "energia_pulso_J": 0.001,
         },
     })
     assert res_pulso.ok
@@ -232,6 +262,13 @@ def test_reava_2022_p1_caracterizacion_ecos_pulsados_y_continuo():
             "frecuencia_hz": 625e6,
             "epsilon_r": 16.0,
             "tan_delta": 0.18,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_diel.ok
@@ -251,6 +288,9 @@ def test_reava_2022_p2_onda_12ghz_oblicua_brewster():
             "n2": math.sqrt(3.0),
             "angulo_incidencia_deg": 60.0,
             "alpha_i_deg": 30.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res.ok
@@ -271,6 +311,10 @@ def test_reava_2022_p3_guia_5x2_campo_magnetico_te10():
             "b_m": 0.02,
             "frecuencia_hz": 5.0e9,
             "modo_operacion": "TE10",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -324,6 +368,9 @@ def test_reava_2023_p2_guia_5ghz_potencia_11mw_dimensiones():
             "frecuencia_hz": 5.0e9,
             "modo_operacion": "TE10",
             "potencia_W": 11.0e-3,
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
         },
     })
     assert res.ok
@@ -349,6 +396,13 @@ def test_reava_2023_p3_submarino_iceberg_suelo_aislante():
             "frecuencia_hz": 125e6,
             "epsilon_r": 1.0,
             "conductividad_S_m": 186.0,
+            "c": 300000000.0,
+            "tan_delta": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_suelo.ok
@@ -370,7 +424,10 @@ def test_reava_2024_p1_laser_brewster_retardador_onda_reflejada():
             "n1": 1.0,
             "n2": 4.23,
             "angulo_incidencia_deg": 45.0,
-            "alpha_i_deg": 0.0,  # perpendicular
+            "alpha_i_deg": 0.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,  # perpendicular
         },
     })
     assert res_fresnel.ok
@@ -391,6 +448,10 @@ def test_reava_2024_p2_guia_monomodo_hx_corrientes():
             "b_m": 0.01875,
             "frecuencia_hz": 7.75e9,
             "modo_operacion": "TE10",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -430,7 +491,13 @@ def test_reava_2025_p1_material_perdidas_sensores_ch1_ch2():
             "frecuencia_hz": 5.35e9,
             "epsilon_r": 1.4**2 - 0.8**2,
             "tan_delta": (2.0 * 1.4 * 0.8) / (1.4**2 - 0.8**2),
-            "E0_incidente_V_m": 3838.0,  # 38.38 V/cm
+            "E0_incidente_V_m": 3838.0,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,  # 38.38 V/cm
         },
     })
     assert res.ok
@@ -449,6 +516,10 @@ def test_reava_2025_p2_guia_modo_tm11_10ghz():
             "b_m": 0.0183,
             "frecuencia_hz": 10.0e9,
             "modo_operacion": "TM11",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok
@@ -468,6 +539,9 @@ def test_reava_2025_p3_prisma_triangular_brewster_retardadores():
             "n2": 1.0,
             "angulo_incidencia_deg": 30.0,  # ángulo interno
             "alpha_i_deg": 45.0,
+            "c": 300000000.0,
+            "tipo_medio_2": "dielectrico",
+            "potencia_incidente_W_m2": 1.0,
         },
     })
     assert res.ok
@@ -489,6 +563,13 @@ def test_reava_2026_p1_barco_fauna_tres_entornos_acuaticos():
             "frecuencia_hz": 100e6,
             "epsilon_r": 64.0,
             "tan_delta": 0.07,
+            "c": 300000000.0,
+            "conductividad_S_m": 0.0,
+            "mu_r": 1.0,
+            "n1": 1.0,
+            "E0_incidente_V_m": 10.0,
+            "distancia_evaluacion_m": 0.01,
+            "distancia_sensor_m": 0.05,
         },
     })
     assert res_e2.ok
@@ -536,6 +617,10 @@ def test_reava_2026_p3_guia_rectangular_campo_longitudinal():
             "b_m": 0.0125,
             "frecuencia_hz": 10.0e9,
             "modo_operacion": "TE10",
+            "c": 300000000.0,
+            "epsilon_r": 1.0,
+            "mu_r": 1.0,
+            "potencia_W": 0.001,
         },
     })
     assert res.ok

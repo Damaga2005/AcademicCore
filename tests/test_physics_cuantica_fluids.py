@@ -61,6 +61,7 @@ def test_schrodinger_pozo_i_tunel():
             "v0_barrera_ev": 5.0,
             "e_particula_ev": 2.0,
             "ancho_barrera_nm": 0.5,
+            "masa_particula_kg": 9.1093837015e-31,
         },
     })
     assert res.ok
@@ -80,6 +81,10 @@ def test_semiconductores_fermi_i_dopatge():
             "bandgap_ev": 1.12,
             "nd_donantes_m3": 1.0e22,
             "na_aceptores_m3": 0.0,
+            "nc_efectivo_m3": 2.8e+25,
+            "nv_efectivo_m3": 1.04e+25,
+            "mu_n_movilidad": 0.14,
+            "mu_p_movilidad": 0.045,
         },
     })
     assert res.ok
@@ -100,6 +105,9 @@ def test_gravitacio_kepler_orbites_vis_viva():
             "r_periapsis_m": 6.8e6,
             "r_apoapsis_m": 7.2e6,
             "m_satelite_kg": 1000.0,
+            "masa_central_kg": 5.9722e+24,
+            "masa_satelite_kg": 1000.0,
+            "r_eval_m": 6800000.0,
         },
     })
     assert res.ok
@@ -121,6 +129,7 @@ def test_maniobres_hohmann_transfer():
         "entrada": {
             "r_inicial_m": 6.8e6,
             "r_final_m": 42.164e6,
+            "masa_central_kg": 5.9722e+24,
         },
     })
     assert res.ok
@@ -146,6 +155,8 @@ def test_hidrostatica_arquimedes_pascal():
             "area_embolo_1_m2": 0.02,
             "area_embolo_2_m2": 0.20,
             "fuerza_aplicada_f1_n": 100.0,
+            "presion_superficie_pa": 101325.0,
+            "gravedad_g_m_s2": 9.80665,
         },
     })
     assert res_flota.ok
@@ -170,6 +181,9 @@ def test_hidrodinamica_bernoulli_poiseuille_reynolds():
             "diametro_2_m": 0.05,
             "velocidad_1_m_s": 2.0,
             "presion_1_pa": 250000.0,
+            "gravedad_g_m_s2": 9.80665,
+            "altura_1_m": 0.0,
+            "altura_2_m": 0.0,
         },
     })
     assert res.ok

@@ -66,6 +66,8 @@ def test_conduccion_cilindrica_transitorio_ejemplo_2_e3():
             "conductividad": 0.70,
             "T_inicial": 5.0,
             "T_exterior": 25.0,
+            "densidad_fluido": 1000.0,
+            "calor_especifico_fluido": 4185.6,
         },
     })
     assert res.ok
@@ -168,6 +170,7 @@ def test_proceso_termodinamico_isotermo_y_adiabatico():
             "p1": 100000.0,
             "V1": 0.020,
             "V2": 0.040,
+            "grados_libertad": 5,
         },
     })
     assert res_iso.ok
@@ -184,6 +187,7 @@ def test_proceso_termodinamico_isotermo_y_adiabatico():
             "p1": 100000.0,
             "V1": 0.020,
             "V2": 0.040,
+            "grados_libertad": 5,
         },
     })
     assert res_adi.ok
@@ -201,6 +205,7 @@ def test_ciclo_carnot():
             "T_C": 300.0,
             "n": 1.0,
             "razon_expansion": 2.0,
+            "en_kelvin": True,
         },
     })
     assert res.ok
@@ -222,6 +227,7 @@ def test_variacion_entropia_gas_ideal():
             "T2": 450.0,
             "V2": 0.030,
             "grados_libertad": 5,
+            "expansion_libre": False,
         },
     })
     assert res.ok
@@ -265,6 +271,7 @@ def test_maxwell_boltzmann_velocidades_ejemplo_1_e1():
         "entrada": {
             "T": 293.15,
             "M_mol": 0.032,
+            "en_kelvin": True,
         },
     })
     assert res_o2.ok
@@ -276,6 +283,7 @@ def test_maxwell_boltzmann_velocidades_ejemplo_1_e1():
         "entrada": {
             "T": 293.15,
             "M_mol": 0.028,
+            "en_kelvin": True,
         },
     })
     assert res_n2.ok

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import cmath
 import math
+import re
 from typing import Any
 
 from academic_core.domain.circuits.physics.contrato import (
@@ -39,6 +40,10 @@ from academic_core.domain.circuits.physics.contrato import (
     VERIFIED,
     Seal,
     Trace,
+    error,
+    falta,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -54,22 +59,26 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 
 def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para reflexión y refracción sobre interfaces dieléctricas y conductores."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    frecuencia = float(entrada.get("frecuencia_hz", entrada.get("frecuencia", 1.0e9)))
+    c_light = num(entrada, "c")
+    frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
     lambda0 = c_light / frecuencia
 
-    tipo_medio_2 = str(entrada.get("tipo_medio_2", "dielectrico")).lower()
-    n1 = float(entrada.get("n1", 1.0))
+    tipo_medio_2 = str(req(entrada, "tipo_medio_2")).lower()
+    if tipo_medio_2 not in ("dielectrico", "conductor_perfecte"):
+        raise error("BAD_INPUT", f"tipo_medio_2 no soportado: {tipo_medio_2}")
+    if entrada.get("modo") not in (None, "inversion_conductor_sensor", "inversion_evanescente_potencia"):
+        raise error("BAD_INPUT", f"modo no soportado: {entrada.get('modo')}")
+    n1 = num(entrada, "n1")
     k1 = n1 * k0
     eta1 = ETA_0 / n1
 
     # Modo inverso 1: Sensor mide sensor_Emax, sensor_Lz (distancia entre nulos), y sigma_f = 0 en conductor
     if entrada.get("modo") == "inversion_conductor_sensor" or ("sensor_Lz_m" in entrada and tipo_medio_2 == "conductor_perfecte"):
-        Lz = float(entrada.get("sensor_Lz_m", entrada.get("Lz", 0.08)))
-        Emax = float(entrada.get("sensor_Emax_V_m", entrada.get("Emax", 4.2)))
-        sigma_f_nula = bool(entrada.get("sigma_f_nula", True))
+        Lz = num(entrada, "sensor_Lz_m", "Lz")
+        Emax = num(entrada, "sensor_Emax_V_m", "Emax")
+        sigma_f_nula = bool(req(entrada, "sigma_f_nula"))
 
         k_1z = math.pi / Lz
         cos_theta = k_1z / k1
@@ -135,8 +144,8 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     # Modo inverso 2: Atenuación de onda evanescente (P(z)/P(0) = ratio a distancia z_m)
     if entrada.get("modo") == "inversion_evanescente_potencia" or "ratio_potencia_evanescente" in entrada:
         ratio_P = float(entrada["ratio_potencia_evanescente"])
-        distancia_z = float(entrada.get("distancia_z_m", 1.0))
-        n2 = float(entrada.get("n2", 1.0))
+        distancia_z = num(entrada, "distancia_z_m")
+        n2 = num(entrada, "n2")
 
         alpha2 = -math.log(ratio_P) / (2.0 * distancia_z)
         sin2_theta = ((alpha2 / k0)**2 + n2**2) / (n1**2)
@@ -178,7 +187,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         }
 
     # Caso directo general
-    theta_i_deg = float(entrada.get("angulo_incidencia_deg", entrada.get("theta_i_deg", 0.0)))
+    theta_i_deg = num(entrada, "angulo_incidencia_deg", "theta_i_deg")
     theta_i_rad = math.radians(theta_i_deg)
     sin_theta_i = math.sin(theta_i_rad)
     cos_theta_i = math.cos(theta_i_rad)
@@ -186,13 +195,17 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
     k1x = k1 * sin_theta_i
     k1z = k1 * cos_theta_i
 
-    potencia_incidente = float(entrada.get("potencia_incidente_W_m2", entrada.get("S_incidente", 1.0)))
-    E0i = math.sqrt(2.0 * eta1 * potencia_incidente)
+    # amplitud incidente: E0i o la densidad de potencia incidente
     if "E0i" in entrada:
         E0i = float(entrada["E0i"])
         potencia_incidente = (E0i**2) / (2.0 * eta1)
+    elif any(entrada.get(k) is not None for k in ("potencia_incidente_W_m2", "S_incidente")):
+        potencia_incidente = num(entrada, "potencia_incidente_W_m2", "S_incidente")
+        E0i = math.sqrt(2.0 * eta1 * potencia_incidente)
+    else:
+        raise falta("E0i", "potencia_incidente_W_m2", "S_incidente")
 
-    alpha_i_deg = float(entrada.get("alpha_i_deg", 45.0))
+    alpha_i_deg = num(entrada, "alpha_i_deg")
     alpha_i_rad = math.radians(alpha_i_deg)
     E0i_perp = E0i * math.cos(alpha_i_rad)
     E0i_par = E0i * math.sin(alpha_i_rad)
@@ -250,7 +263,7 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
         }
 
     # Interfaz entre dos dieléctricos
-    n2 = float(entrada.get("n2", 1.0))
+    n2 = num(entrada, "n2")
     k2 = n2 * k0
 
     es_reflexio_total = False
@@ -356,17 +369,20 @@ def calculadora_incidencia_oblicua_i_conductors(entrada: dict[str, Any], traza: 
 
 def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para guías rectangulares conductoras y guías dieléctricas planas."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    frecuencia = float(entrada.get("frecuencia_hz", entrada.get("frecuencia", 10.0e9)))
+    c_light = num(entrada, "c")
+    frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
     lambda0 = c_light / frecuencia
 
-    tipo_guia = str(entrada.get("tipo_guia", "rectangular_metalica")).lower()
+    tipo_guia = str(req(entrada, "tipo_guia")).lower()
+    es_rectangular = "rectangular" in tipo_guia or "metalica" in tipo_guia
+    if not es_rectangular and "slab" not in tipo_guia and "dielectric" not in tipo_guia:
+        raise error("BAD_INPUT", f"tipo_guia no soportado: {tipo_guia}")
 
-    if "rectangular" in tipo_guia or "metalica" in tipo_guia:
-        epsilon_r = float(entrada.get("epsilon_r", 1.0))
-        mu_r = float(entrada.get("mu_r", 1.0))
+    if es_rectangular:
+        epsilon_r = num(entrada, "epsilon_r")
+        mu_r = num(entrada, "mu_r")
         n = math.sqrt(epsilon_r * mu_r)
         v = c_light / n
         eta = (ETA_0 / n) * mu_r
@@ -386,7 +402,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             fc10_cand2 = f_high / 2.0
             fc11_cand2 = math.hypot(fc10_cand2, f_low)
 
-            num_modos_objetivo = int(entrada.get("num_modos_propagandose", 3))
+            num_modos_objetivo = int(req(entrada, "num_modos_propagandose"))
 
             if fc11_cand1 > frecuencia and num_modos_objetivo == 3:
                 fc10 = fc10_cand1
@@ -458,7 +474,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
         if "fc_TM_min_hz" in entrada and "lambda_g_TE10_m" in entrada:
             fc_TM = float(entrada["fc_TM_min_hz"])
             lg_TE10 = float(entrada["lambda_g_TE10_m"])
-            f_op = float(entrada.get("frecuencia_operacion_hz", 6.0e9))
+            f_op = num(entrada, "frecuencia_operacion_hz")
             l0_op = c_light / f_op
 
             fc10 = f_op * math.sqrt(max(0.0, 1.0 - (l0_op / lg_TE10)**2))
@@ -466,7 +482,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             fc01 = math.sqrt(max(0.0, fc_TM**2 - fc10**2))
             b = v / (2.0 * fc01)
 
-            f_test = float(entrada.get("frecuencia_test_hz", 12.0e9))
+            f_test = num(entrada, "frecuencia_test_hz")
             modos_test = []
             for m in range(0, 4):
                 for n_idx in range(0, 4):
@@ -513,8 +529,8 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             }
 
         # Modo directo general para guía rectangular
-        a = float(entrada.get("a_m", entrada.get("a", 0.05)))
-        b = float(entrada.get("b_m", entrada.get("b", 0.02)))
+        a = num(entrada, "a_m", "a")
+        b = num(entrada, "b_m", "b")
         if a < b:
             a, b = b, a
 
@@ -554,10 +570,14 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
         segundo_modo_nombre = "TE20" if fc20 < fc01 else "TE01"
         monomodo_BW = fc_segundo - fc10
 
-        modo_solicitado = str(entrada.get("modo_operacion", "TE10")).upper()
-        m_req = int(modo_solicitado[2]) if len(modo_solicitado) > 2 else 1
-        n_req = int(modo_solicitado[3]) if len(modo_solicitado) > 3 else 0
+        modo_solicitado = str(req(entrada, "modo_operacion")).upper()
+        if not re.fullmatch(r"(TE|TM)\d\d", modo_solicitado):
+            raise error("BAD_INPUT", f"modo_operacion debe ser TEmn o TMmn (p. ej. TE10): {modo_solicitado}")
+        m_req = int(modo_solicitado[2])
+        n_req = int(modo_solicitado[3])
         tipo_req = modo_solicitado[:2]
+        if (m_req, n_req) == (0, 0) or (tipo_req == "TM" and (m_req == 0 or n_req == 0)):
+            raise error("BAD_INPUT", f"modo_operacion no existe en guía rectangular: {modo_solicitado}")
 
         fc_req = (v / 2.0) * math.hypot(m_req / a, n_req / b)
         propaga_req = frecuencia > fc_req
@@ -580,11 +600,13 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             vg_req = 0.0
             Z_req = 0.0
 
-        potencia_W = float(entrada.get("potencia_W", entrada.get("potencia_transmesa_W", 1e-3)))
         if "E0_pico_V_m" in entrada:
             E0_pico = float(entrada["E0_pico_V_m"])
             potencia_W = (a * b * (E0_pico**2)) / (4.0 * Z_req) if Z_req > 0 else 0.0
         else:
+            if entrada.get("potencia_W") is None and entrada.get("potencia_transmesa_W") is None:
+                raise falta("E0_pico_V_m", "potencia_W", "potencia_transmesa_W")
+            potencia_W = num(entrada, "potencia_W", "potencia_transmesa_W")
             E0_pico = math.sqrt(4.0 * potencia_W * Z_req / (a * b)) if Z_req > 0 else 0.0
 
         mu_val = mu_r * MU_0
@@ -654,19 +676,21 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
     # SUBTIPO B: GUÍA DIELÉCTRICA PLANA (SLAB WAVEGUIDE)
     # -----------------------------------------------------------------------
     else:
-        nf = float(entrada.get("nf", entrada.get("n2", 2.2)))
-        ns = float(entrada.get("ns", entrada.get("n1", 1.5)))
-        nc = float(entrada.get("nc", entrada.get("n3", 1.0)))
-        d = float(entrada.get("d_m", entrada.get("d", 1.2e-6)))
+        nf = num(entrada, "nf", "n2")
+        ns = num(entrada, "ns", "n1")
+        nc = num(entrada, "nc", "n3")
+        d = num(entrada, "d_m", "d")
 
-        modo_tipo = str(entrada.get("polarizacion_modo", "TE")).upper()
+        modo_tipo = str(req(entrada, "polarizacion_modo")).upper()
+        if modo_tipo not in ("TE", "TM"):
+            raise error("BAD_INPUT", f"polarizacion_modo no soportado: {modo_tipo}")
 
         # Modo inverso B1: Sonda de campo mide atenuación exponencial a dos distancias L1, L2
         if "sonda_Ey1_V_m" in entrada and "sonda_Ey2_V_m" in entrada:
             Ey1 = float(entrada["sonda_Ey1_V_m"])
             Ey2 = float(entrada["sonda_Ey2_V_m"])
-            L1 = float(entrada.get("sonda_L1_m", 0.004))
-            L2 = float(entrada.get("sonda_L2_m", 0.010))
+            L1 = num(entrada, "sonda_L1_m")
+            L2 = num(entrada, "sonda_L2_m")
 
             alpha_c = math.log(Ey1 / Ey2) / (L2 - L1)
             A_const = Ey1 * math.exp(alpha_c * (d / 2.0 + L1))
@@ -717,7 +741,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
 
         # Modo inverso B2: Medida de detector de potencia sobre apertura finita en cubierta
         if "detector_apertura" in entrada or "lambda_g_medida_m" in entrada:
-            lg_med = float(entrada.get("lambda_g_medida_m", 0.0139))
+            lg_med = num(entrada, "lambda_g_medida_m")
             ne = lambda0 / lg_med
             beta = ne * k0
 
@@ -725,12 +749,12 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             alpha_s = k0 * math.sqrt(max(0.0, ne**2 - ns**2))
             kf = k0 * math.sqrt(max(0.0, nf**2 - ne**2))
 
-            detector = entrada.get("detector_apertura", {})
-            x_min = float(detector.get("x_min_m", 0.0152))
-            x_max = float(detector.get("x_max_m", 0.0212))
-            y_min = float(detector.get("y_min_m", -0.02))
-            y_max = float(detector.get("y_max_m", 0.02))
-            E0_c = float(detector.get("E0_cubierta_V_m", 520.0))
+            detector = req(entrada, "detector_apertura")
+            x_min = num(detector, "x_min_m")
+            x_max = num(detector, "x_max_m")
+            y_min = num(detector, "y_min_m")
+            y_max = num(detector, "y_max_m")
+            E0_c = num(detector, "E0_cubierta_V_m")
 
             delta_y = y_max - y_min
             coef_Sz = (beta * (E0_c**2)) / (2.0 * omega * MU_0)
@@ -826,10 +850,7 @@ def calculadora_guia_ones_rectangular_i_slab(entrada: dict[str, Any], traza: Tra
             alpha_s_calc = modos_encontrados[0]["alpha_s_rad_m"]
             alpha_c_calc = modos_encontrados[0]["alpha_c_rad_m"]
         else:
-            ne_calc = (nf + max(ns, nc)) / 2.0
-            k2x_calc = k0 * math.sqrt(max(0.0, nf**2 - ne_calc**2))
-            alpha_s_calc = k0 * math.sqrt(max(0.0, ne_calc**2 - ns**2))
-            alpha_c_calc = k0 * math.sqrt(max(0.0, ne_calc**2 - nc**2))
+            raise error("PHYSICAL_LIMIT", "la guía no tiene modos guiados a esta frecuencia (o da ne_manual)")
 
         valores = {
             "subtipo": "slab_dielectrico_planar",

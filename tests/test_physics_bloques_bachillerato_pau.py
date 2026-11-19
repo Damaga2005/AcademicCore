@@ -81,6 +81,7 @@ class TestCinematicaElemental:
                 "modo": "tiro_parabolico",
                 "v0": v0,
                 "angulo_deg": deg,
+                "x0": 0.0,
                 "y0": 0.0,
                 "g": g,
                 "t": t_vuelo_teorico / 2.0,
@@ -104,6 +105,7 @@ class TestCinematicaElemental:
                 "radio_m": 0.5,
                 "omega_rad_s": 10.0,
                 "t": 2.0,
+                "theta0_deg": 0.0,
             },
         })
         assert res_mcu.ok is True
@@ -123,6 +125,7 @@ class TestCinematicaElemental:
                 "omega0_rad_s": 2.0,
                 "alpha_rad_s2": 4.0,
                 "t": 3.0,
+                "theta0_deg": 0.0,
             },
         })
         assert res_mcua.ok is True
@@ -143,7 +146,11 @@ class TestCampGravitatori:
             "operacion": "calculadora_camp_gravitatori_newtonia",
             "entrada": {
                 "modo": "satelite_orbita",
-                "distancia_r_m": 6.371e6,  # Radio Tierra
+                "distancia_r_m": 6.371e6,
+                "G": 6.6743e-11,
+                "M_central_kg": 5.9722e+24,
+                "R_cuerpo_m": 6371000.0,
+                "m_satelite_kg": 1000.0,  # Radio Tierra
             },
         })
         assert res.ok is True
@@ -163,6 +170,9 @@ class TestCampGravitatori:
                 "modo": "satelite_orbita",
                 "altura_km": h_km,
                 "m_satelite_kg": m_sat,
+                "G": 6.6743e-11,
+                "M_central_kg": 5.9722e+24,
+                "R_cuerpo_m": 6371000.0,
             },
         })
         assert res.ok is True
@@ -184,6 +194,10 @@ class TestCampGravitatori:
             "entrada": {
                 "modo": "geoestacionario",
                 "m_satelite_kg": 2000.0,
+                "G": 6.6743e-11,
+                "M_central_kg": 5.9722e+24,
+                "R_cuerpo_m": 6371000.0,
+                "periodo_sideral_s": 86164.09,
             },
         })
         assert res.ok is True
@@ -210,6 +224,7 @@ class TestElectromagnetismoCanonico:
                 "punto_evaluacion": [0.05, 0.0, 0.0],  # Punto medio
                 "carga_test_q0_C": 1.0e-6,
                 "punto_B": [0.05, 0.1, 0.0],
+                "Ke": 8987551792.3,
             },
         })
         assert res.ok is True
@@ -307,6 +322,7 @@ class TestVibracionsOnesIOptica:
                 "masa_m_kg": m,
                 "k_muelle_N_m": k,
                 "t": 0.0,
+                "fase_inicial_rad": 0.0,
             },
         })
         assert res.ok is True
@@ -329,6 +345,8 @@ class TestVibracionsOnesIOptica:
                 "velocidad_propagacion_v_m_s": 200.0,
                 "x_eval_m": 1.0,
                 "t_eval_s": 0.01,
+                "fase_inicial_rad": 0.0,
+                "sentido": "+x",
             },
         })
         assert res.ok is True

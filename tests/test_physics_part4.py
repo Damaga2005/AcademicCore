@@ -215,6 +215,7 @@ def test_energia_densitat_i_forca_condensador():
             "d0": 0.002,
             "v0": 12.0,
             "d_final": 0.0035,
+            "regimen": "desconnectat",
         },
     })
     assert res.ok

@@ -32,8 +32,8 @@ import re
 from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-    QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout,
+    QCheckBox, QComboBox, QCompleter, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QListWidget, QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout,
     QWidget,
 )
 
@@ -41,6 +41,7 @@ from academic_core.domain.circuits import mathlab as _ml
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.ui.lab_view import PlotView, PlotView3D
+from academic_core.ui.latex_view import MODO_LATEX, MODO_TEXTO, LatexStepsView
 from academic_core.ui.workers import ServiceWorker
 
 #: §9: bloques 0 a 7 y los cuatro grupos de v2; cada operación en su bloque
@@ -186,7 +187,11 @@ def vista_previa(texto: str) -> str:
 
 
 def paso_html(paso) -> str:
-    """El paso con su trozo afectado resaltado dentro del «antes» (§9)."""
+    """El paso con su trozo afectado resaltado dentro del «antes» (§9).
+
+    Desde la tanda MathLab-A, ``PasosPanel`` muestra el paso con ``LatexStepsView``,
+    que resalta el trozo igual en modo texto. Se conserva como función pública.
+    """
     def marca(texto: str) -> str:
         t = html.escape(texto)
         if paso.piece and paso.piece in texto:
@@ -282,7 +287,13 @@ def texto_resultado(r: C.Resultado) -> str:
 
 
 class PasosPanel(QWidget):
-    """Pasos navegables: anterior, siguiente y reproducir, con el trozo resaltado."""
+    """Pasos navegables: anterior, siguiente y reproducir, con el trozo resaltado.
+
+    Fase 2 (tanda MathLab-A): el paso actual se muestra en ``LatexStepsView``. Con
+    «Fórmulas» marcado (por defecto) un paso con ``latex`` se tipografía con KaTeX;
+    sin marcar, o si QtWebEngine no está, se ve en texto con el trozo resaltado. La
+    vista web se crea al mostrar el primer paso, no al abrir el panel.
+    """
 
     INTERVALO_MS = 1200
 
@@ -292,8 +303,14 @@ class PasosPanel(QWidget):
         self.lista = QListWidget()
         self.lista.setAccessibleName("Pasos")
         self.lista.setWordWrap(True)
-        self.detalle = QTextBrowser()
+        self.detalle = LatexStepsView(perezosa=True)
         self.detalle.setAccessibleName("Paso actual")
+        self.formulas = QCheckBox("&Fórmulas")
+        self.formulas.setChecked(True)
+        self.formulas.setAccessibleName("Mostrar las fórmulas tipografiadas")
+        self.formulas.setToolTip("Tipografía LaTeX (KaTeX); sin marcar, los pasos en texto")
+        self.formulas.toggled.connect(
+            lambda si: self.detalle.set_modo(MODO_LATEX if si else MODO_TEXTO))
         self.btn_anterior = QPushButton("◀ &Anterior")
         self.btn_siguiente = QPushButton("&Siguiente ▶")
         self.btn_reproducir = QPushButton("&Reproducir")
@@ -305,6 +322,7 @@ class PasosPanel(QWidget):
         for w in (self.btn_anterior, self.btn_siguiente, self.btn_reproducir, self.posicion):
             barra.addWidget(w)
         barra.addStretch(1)
+        barra.addWidget(self.formulas)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addLayout(barra)
@@ -354,7 +372,7 @@ class PasosPanel(QWidget):
 
     def _mostrar(self, i: int) -> None:
         hay = 0 <= i < len(self.pasos)
-        self.detalle.setHtml(paso_html(self.pasos[i]) if hay else "")
+        self.detalle.set_pasos([self.pasos[i]] if hay else [])
         self.posicion.setText(f"paso {i + 1} de {len(self.pasos)}" if hay else "sin pasos")
         self.btn_anterior.setEnabled(hay and i > 0)
         self.btn_siguiente.setEnabled(hay and i < len(self.pasos) - 1)

@@ -39,6 +39,9 @@ def test_acustica_velocitat_i_decibels():
             "temperatura_K": 293.15,
             "potencia_acustica_W": 1.0,
             "distancia_m": 10.0,
+            "coeficiente_adiabatico_gamma": 1.4,
+            "masa_molar_kg_mol": 0.02897,
+            "presion_estatica_Pa": 101325.0,
         },
     })
     assert res.ok

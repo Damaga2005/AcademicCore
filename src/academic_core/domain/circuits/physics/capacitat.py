@@ -15,16 +15,38 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
 
 EPSILON_0 = 8.8541878128e-12  # F/m
 K_COULOMB = 1.0 / (4.0 * math.pi * EPSILON_0)
+
+
+_E0 = (r"\varepsilon_{0}", EPSILON_0)
+
+
+def _latex_geometria(tipo, entrada, c) -> str:
+    v = {"e0": _E0}
+    if tipo == "plaques_paraleles":
+        v |= {"A": ("A", num(entrada, "area")), "d": ("d", num(entrada, "d"))}
+        return LF.ec("C", r"\frac{«e0»·«A»}{«d»}", v, c, "F")
+    if tipo == "cilindric":
+        v |= {"L": ("L", num(entrada, "L")), "a": ("R_{1}", num(entrada, "R1")),
+              "b": ("R_{2}", num(entrada, "R2"))}
+        return LF.ec("C", r"\frac{2\pi·«e0»·«L»}{\ln\left(\frac{«b»}{«a»}\right)}", v, c, "F")
+    if tipo == "esferic":
+        v |= {"a": ("R_{1}", num(entrada, "R1")), "b": ("R_{2}", num(entrada, "R2"))}
+        return LF.ec("C", r"\frac{4\pi·«e0»·«a»·«b»}{«b» - «a»}", v, c, "F")
+    v |= {"R": ("R", num(entrada, "R"))}
+    return LF.ec("C", r"4\pi·«e0»·«R»", v, c, "F")
 
 
 def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
@@ -36,11 +58,11 @@ def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> d
     3. 'esferic': C = 4 * pi * eps0 * R1 * R2 / (R2 - R1)
     4. 'esfera_aillada': C = 4 * pi * eps0 * R = R / k
     """
-    tipo = str(entrada.get("tipo", "plaques_paraleles")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
 
     if tipo == "plaques_paraleles":
-        area = float(entrada.get("area", 0.01))  # 10x10 cm = 0.01 m2
-        d = float(entrada.get("d", 0.001))       # 1 mm
+        area = num(entrada, "area")  # 10x10 cm = 0.01 m2
+        d = num(entrada, "d")       # 1 mm
         if area <= 0 or d <= 0:
             raise error("BAD_INPUT", "Área y separación d deben ser mayores que cero")
         c_val = EPSILON_0 * area / d
@@ -51,9 +73,9 @@ def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> d
         c_camino2 = q_test / v_test
 
     elif tipo == "cilindric":
-        L = float(entrada.get("L", 1.0))         # Longitud en m
-        R1 = float(entrada.get("R1", 0.002))     # Radio interno en m
-        R2 = float(entrada.get("R2", 0.005))     # Radio externo en m
+        L = num(entrada, "L")         # Longitud en m
+        R1 = num(entrada, "R1")     # Radio interno en m
+        R2 = num(entrada, "R2")     # Radio externo en m
         if L <= 0 or R1 <= 0 or R2 <= R1:
             raise error("BAD_INPUT", "L > 0 y R2 > R1 > 0 requeridos para condensador cilíndrico")
         c_val = 2.0 * math.pi * EPSILON_0 * L / math.log(R2 / R1)
@@ -63,8 +85,8 @@ def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> d
         c_camino2 = q_test / v_test
 
     elif tipo == "esferic":
-        R1 = float(entrada.get("R1", 0.10))      # Radio interno en m
-        R2 = float(entrada.get("R2", 0.105))     # Radio externo en m
+        R1 = num(entrada, "R1")      # Radio interno en m
+        R2 = num(entrada, "R2")     # Radio externo en m
         if R1 <= 0 or R2 <= R1:
             raise error("BAD_INPUT", "R2 > R1 > 0 requeridos para condensador esférico")
         c_val = 4.0 * math.pi * EPSILON_0 * R1 * R2 / (R2 - R1)
@@ -74,7 +96,7 @@ def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> d
         c_camino2 = q_test / v_test
 
     elif tipo == "esfera_aillada":
-        R = float(entrada.get("R", 0.10))        # Radio de la esfera en m
+        R = num(entrada, "R")        # Radio de la esfera en m
         if R <= 0:
             raise error("BAD_INPUT", "El radio R debe ser estrictamente positivo")
         c_val = 4.0 * math.pi * EPSILON_0 * R
@@ -89,6 +111,7 @@ def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> d
     traza.add(
         kind="metodo",
         rule="capacitat.geometria.canonicos",
+        latex=_latex_geometria(tipo, entrada, c_val),
         label=f"Capacidad de condensador: {tipo}",
         before=f"tipo={tipo}, params={entrada}",
         after=f"C={c_val:.4g} F ({c_val*1e12:.4g} pF)",
@@ -116,6 +139,20 @@ def capacitat_geometries_fonamentals(entrada: dict[str, Any], traza: Trace) -> d
     }
 
 
+def _latex_energia_cond(A, d0, V0, d1, c0, q, u0, c1, u1, du, connectat) -> str:
+    v = {"e0": _E0, "A": ("A", A), "d0": ("d_{0}", d0), "d1": ("d_{f}", d1), "V": ("V_{0}", V0), "C0": ("C_{0}", c0),
+         "C1": ("C_{f}", c1), "Q": ("Q", q), "u0": ("U_{0}", u0), "u1": ("U_{f}", u1)}
+    return LF.sistema(
+        LF.ec("C_{0}", r"\frac{«e0»·«A»}{«d0»}", v, c0, "F"),
+        LF.ec("Q", "«C0»·«V»", v, q, "C"),
+        LF.ec("U_{0}", r"\frac{1}{2}·«C0»·«V»^{2}", v, u0, "J"),
+        LF.ec("C_{f}", r"\frac{«e0»·«A»}{«d1»}", v, c1, "F"),
+        LF.ec("U_{f}", r"\frac{1}{2}·«C1»·«V»^{2}", v, u1, "J") if connectat
+        else LF.ec("U_{f}", r"\frac{«Q»^{2}}{2·«C1»}", v, u1, "J"),
+        LF.ec(r"\Delta U", "«u1» - «u0»", v, du, "J"),
+    )
+
+
 def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Energía electrostática almacenada, densidad u_e y fuerza de atracción entre placas (Tipler, Cap. 24.2).
 
@@ -126,10 +163,10 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     Trabajo necesario para separar placas de d1 a d2 a carga Q constante:
       W = F * (d2 - d1) = U_final - U_inicial = Delta_U
     """
-    area = float(entrada.get("area", 0.0196))   # 14x14 cm = 0.0196 m2 (Exemple 24.3)
-    d0 = float(entrada.get("d0", 0.002))       # 2.0 mm
-    v0 = float(entrada.get("v0", 12.0))        # 12 V
-    d_final = float(entrada.get("d_final", 0.0035))  # 3.5 mm (opcional)
+    area = num(entrada, "area")   # 14x14 cm = 0.0196 m2 (Exemple 24.3)
+    d0 = num(entrada, "d0")       # 2.0 mm
+    v0 = num(entrada, "v0")        # 12 V
+    d_final = num(entrada, "d_final")  # 3.5 mm (opcional)
 
     if area <= 0 or d0 <= 0 or v0 < 0:
         raise error("BAD_INPUT", "area > 0, d0 > 0 y v0 >= 0 requeridos")
@@ -144,7 +181,7 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     # Fuerza de atracción entre las placas F = 1/2 * Q * E
     fuerza_atraccion = 0.5 * q * e0
 
-    regimen = str(entrada.get("regimen", entrada.get("mode", "desconnectat"))).lower()
+    regimen = str(req(entrada, "regimen", "mode")).lower()
     es_desconnectat = "desconnect" in regimen or "desconect" in regimen or "aislat" in regimen or "aislado" in regimen
     es_connectat = not es_desconnectat and ("connect" in regimen or "conect" in regimen or "constant_v" in regimen)
 
@@ -181,6 +218,7 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
         before=f"A={area} m2, d0={d0} m, V0={v0} V, d_fin={d_final} m",
         after=f"C0={c0*1e12:.3g} pF, Q={q*1e9:.3g} nC, U0={u0*1e9:.3g} nJ, Delta_U={delta_u*1e9:.3g} nJ, ratio={delta_u_ratio:.4f}",
         why="Densidad volumétrica u_e = 1/2 eps0 E^2 y balance termodinámico de trabajo y energía con batería (Tipler Secc. 24.2).",
+        latex=_latex_energia_cond(area, d0, v0, d_final, c0, q, u0, c_final, u_final, delta_u, es_connectat),
     )
 
     return {
@@ -226,6 +264,16 @@ def energia_densitat_i_forca_condensador(entrada: dict[str, Any], traza: Trace) 
     }
 
 
+def _latex_asociacion_c(tipo, cs, V, c_eq, q) -> str:
+    v = {f"c{i}": (f"C_{{{i + 1}}}", c) for i, c in enumerate(cs)} | {"V": ("V", V), "Ce": (r"C_{\mathrm{eq}}", c_eq)}
+    if tipo in ("paral-lel", "paralelo", "parallel"):
+        lc = LF.ec(r"C_{\mathrm{eq}}", " + ".join(f"«c{i}»" for i in range(len(cs))), v, c_eq, r"\mu F")
+    else:
+        lc = LF.ec(r"C_{\mathrm{eq}}", r"\frac{1}{" + " + ".join(rf"\frac{{1}}{{«c{i}»}}" for i in range(len(cs))) + "}",
+                   v, c_eq, r"\mu F")
+    return LF.sistema(lc, LF.ec("Q", "«Ce»·«V»", v, q, r"\mu C"))
+
+
 def associacio_condensadors_circuits(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Cálculo de redes de condensadores en serie, paralelo y mixtas (Tipler & Mosca, Cap. 24.3).
 
@@ -240,9 +288,9 @@ def associacio_condensadors_circuits(entrada: dict[str, Any], traza: Trace) -> d
       V_i = Q_tot / C_i
       V_tot = sum(V_i)
     """
-    tipo_conexion = str(entrada.get("conexion", "paral-lel")).lower()
-    capacidades = [float(c) for c in entrada.get("capacidades_uF", [6.0, 12.0])]
-    v_total = float(entrada.get("V_total", 12.0))
+    tipo_conexion = str(req(entrada, "conexion")).lower()
+    capacidades = [float(c) for c in req(entrada, "capacidades_uF")]
+    v_total = num(entrada, "V_total")
 
     if not capacidades or any(c <= 0 for c in capacidades) or v_total < 0:
         raise error("BAD_INPUT", "Capacidades > 0 y V_total >= 0 requeridos")
@@ -275,6 +323,7 @@ def associacio_condensadors_circuits(entrada: dict[str, Any], traza: Trace) -> d
         before=f"C={capacidades} uF, V={v_total} V",
         after=f"C_eq={c_eq:.4g} uF, Q_tot={q_total:.4g} uC, V_indiv={v_individuales} V",
         why="Conservación de carga en nodos y ley de mallas de Kirchhoff (Tipler Secc. 24.3).",
+        latex=_latex_asociacion_c(tipo_conexion, capacidades, v_total, c_eq, q_total),
     )
 
     return {
@@ -301,6 +350,20 @@ def associacio_condensadors_circuits(entrada: dict[str, Any], traza: Trace) -> d
     }
 
 
+def _latex_reconexion(C1, C2, Q1, Q2, inv, Qn, Vf, Q1f, Q2f, Ui, Uf, Ud) -> str:
+    v = {"C1": ("C_{1}", C1), "C2": ("C_{2}", C2), "Q1": ("Q_{1}", Q1), "Q2": ("Q_{2}", Q2), "Qn": ("Q", Qn),
+         "Vf": ("V_{f}", Vf), "Ui": ("U_{i}", Ui), "Uf": ("U_{f}", Uf)}
+    return LF.sistema(
+        LF.ec("Q", r"\left|«Q1» - «Q2»\right|" if inv else "«Q1» + «Q2»", v, Qn, r"\mu C"),
+        LF.ec("V_{f}", r"\frac{«Qn»}{«C1» + «C2»}", v, Vf, "V"),
+        LF.ec("Q_{1}'", "«C1»·«Vf»", v, Q1f, r"\mu C"),
+        LF.ec("Q_{2}'", "«C2»·«Vf»", v, Q2f, r"\mu C"),
+        LF.ec("U_{i}", r"\frac{«Q1»^{2}}{2·«C1»} + \frac{«Q2»^{2}}{2·«C2»}", v, Ui, r"\mu J"),
+        LF.ec("U_{f}", r"\frac{1}{2}·\left(«C1» + «C2»\right)·«Vf»^{2}", v, Uf, r"\mu J"),
+        LF.ec(r"U_{\mathrm{dis}}", "«Ui» - «Uf»", v, Ud, r"\mu J"),
+    )
+
+
 def reconnexio_condensadors_dissipacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Reconexión de condensadores cargados con disipación energética irreversible (Tipler, Exemple 24.8).
 
@@ -321,11 +384,11 @@ def reconnexio_condensadors_dissipacio(entrada: dict[str, Any], traza: Trace) ->
       Energía disipada (Joule / radiación):
         Delta_U_disipada = U_i - U_f >= 0
     """
-    C1 = float(entrada.get("C1_uF", 6.0))   # uF
-    C2 = float(entrada.get("C2_uF", 12.0))  # uF
-    Q1 = float(entrada.get("Q1_uC", 48.0))  # uC
-    Q2 = float(entrada.get("Q2_uC", 48.0))  # uC
-    polaridad_invertida = bool(entrada.get("polaridad_invertida", False))
+    C1 = num(entrada, "C1_uF")   # uF
+    C2 = num(entrada, "C2_uF")  # uF
+    Q1 = num(entrada, "Q1_uC")  # uC
+    Q2 = num(entrada, "Q2_uC")  # uC
+    polaridad_invertida = bool(req(entrada, "polaridad_invertida"))
 
     if C1 <= 0 or C2 <= 0:
         raise error("BAD_INPUT", "Las capacidades C1 y C2 deben ser positivas")
@@ -359,6 +422,8 @@ def reconnexio_condensadors_dissipacio(entrada: dict[str, Any], traza: Trace) ->
         before=f"C1={C1} uF, C2={C2} uF, Q1={Q1} uC, Q2={Q2} uC",
         after=f"V_final={V_final:.3g} V, Q1'={Q1_final:.3g} uC, Q2'={Q2_final:.3g} uC, U_disipada={U_disipada:.3g} uJ",
         why="Conservación de carga eléctrica total y pérdida energética en cables y radiación (Tipler Exemple 24.8).",
+        latex=_latex_reconexion(C1, C2, Q1, Q2, polaridad_invertida, Q_neto, V_final, Q1_final, Q2_final,
+                                U_inicial, U_final, U_disipada),
     )
 
     return {
@@ -387,6 +452,20 @@ def reconnexio_condensadors_dissipacio(entrada: dict[str, Any], traza: Trace) ->
     }
 
 
+def _latex_dielectrico(c0, V0, k, A, c, q0, q, V, sf, sb, aislado) -> str:
+    v = {"c0": ("C_{0}", c0), "k": (r"\kappa", k), "V0": ("V_{0}", V0), "A": ("A", A), "q0": ("Q_{0}", q0),
+         "q": ("Q", q), "sf": (r"\sigma_{f}", sf)}
+    lineas = [LF.ec("C", "«k»·«c0»", v, c, "pF"),
+              LF.ec("Q_{0}", r"«c0»·10^{-12}·«V0»", v, q0, "C")]
+    if aislado:
+        lineas += [r"Q = Q_{0}", LF.ec("V", r"\frac{«V0»}{«k»}", v, V, "V")]
+    else:
+        lineas += [r"V = V_{0}", LF.ec("Q", "«k»·«q0»", v, q, "C")]
+    lineas += [LF.ec(r"\sigma_{f}", r"\frac{«q»}{«A»}", v, sf, "C/m^{2}"),
+               LF.ec(r"\sigma_{b}", r"\left(1 - \frac{1}{«k»}\right)·«sf»", v, sb, "C/m^{2}")]
+    return LF.sistema(*lineas)
+
+
 def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Efecto de la inserción de dieléctrico y cargas ligadas de polarización (Tipler, Cap. 24.4 y 24.5).
 
@@ -407,18 +486,18 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
       sigma_b = (1 - 1/kappa) * sigma_f
       Campo de polarización opuesto: E_b = sigma_b / eps0
     """
-    regimen = str(entrada.get("regimen", "bateria_desconnectada")).lower()
-    c0 = float(entrada.get("C0_pF", 88.5))      # pF (Exemple 24.1)
-    v0 = float(entrada.get("V0", 12.0))         # V
-    area = float(entrada.get("area_m2", 0.01))  # 10x10 cm
-    d = float(entrada.get("d_m", 0.001))        # 1 mm
-    kappa = float(entrada.get("kappa", 2.0))    # constante dieléctrica
+    regimen = str(req(entrada, "regimen")).lower()
+    c0 = num(entrada, "C0_pF")      # pF (Exemple 24.1)
+    v0 = num(entrada, "V0")         # V
+    area = num(entrada, "area_m2")  # 10x10 cm
+    d = num(entrada, "d_m")        # 1 mm
+    kappa = num(entrada, "kappa")    # constante dieléctrica
     if c0 <= 0 or v0 <= 0 or kappa < 1.0 or area <= 0:
         raise error("BAD_INPUT", "Parámetros físicos positivos y kappa >= 1 requeridos")
 
     # Determinación de capacidad y separación geométrica d
     if "C_F" in entrada or "C" in entrada or "C_final_F" in entrada:
-        c_final_val = float(entrada.get("C_F", entrada.get("C", entrada.get("C_final_F", 1.0e-9))))
+        c_final_val = num(entrada, "C_F", "C", "C_final_F")
         c_final = c_final_val * 1.0e12
         c0 = c_final / kappa
         d = (EPSILON_0 * kappa * area) / c_final_val
@@ -432,7 +511,7 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
         d = EPSILON_0 * area / (c0 * 1.0e-12)
         c_final = kappa * c0
     else:
-        d = float(entrada.get("d_m", 0.001))
+        d = num(entrada, "d_m")
         c0 = (EPSILON_0 * area / d) * 1.0e12
         c_final = kappa * c0
 
@@ -474,6 +553,8 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
         before=f"C0={c0} pF, V0={v0} V, kappa={kappa}",
         after=f"C={c_final:.3g} pF, V={v_final:.3g} V, Q={q_final*1e9:.3g} nC, sigma_b={sigma_b*1e9:.3g} nC/m2",
         why="Atenuación del campo por polarización molecular y cargas ligadas sigma_b (Tipler Secc. 24.4-24.5).",
+        latex=_latex_dielectrico(c0, v0, kappa, area, c_final, q0, q_final, v_final, sigma_f, sigma_b,
+                                 "desconnect" in regimen or "desconect" in regimen or "aislado" in regimen),
     )
 
     return {
@@ -516,6 +597,10 @@ def condensador_amb_dielectric_polaritzacio(entrada: dict[str, Any], traza: Trac
     }
 
 
+def _val_comb(k, C, Cm, C0):
+    return {"k": (r"\kappa", k), "C": ("C", C), "Cm": (r"C_{1/2}", Cm), "C0": ("C_{0}", C0)}
+
+
 def indicador_capacitiu_combustible(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Medida capacitiva del nivel de combustible en depósito de avión (Tipler, Exemple 24.13).
 
@@ -527,9 +612,9 @@ def indicador_capacitiu_combustible(entrada: dict[str, Any], traza: Trace) -> di
       C_mitad = C0 * [1 + (kappa - 1)/2] => C0 = C_mitad / [1 + (kappa - 1)/2]
       Fracción de combustible: h/H = (C / C0 - 1) / (kappa - 1)
     """
-    kappa = float(entrada.get("kappa", 2.0))         # Gasolina kappa = 2.0
-    c_medida_pF = float(entrada.get("C_medida_pF", 60.0))
-    c_mitad_pF = float(entrada.get("C_mitad_pF", 75.0))  # Medida cuando estaba medio lleno
+    kappa = num(entrada, "kappa")         # Gasolina kappa = 2.0
+    c_medida_pF = num(entrada, "C_medida_pF")
+    c_mitad_pF = num(entrada, "C_mitad_pF")  # Medida cuando estaba medio lleno
 
     if kappa <= 1.0 or c_medida_pF <= 0 or c_mitad_pF <= 0:
         raise error("BAD_INPUT", "kappa > 1 y capacidades positivas requeridas")
@@ -553,6 +638,15 @@ def indicador_capacitiu_combustible(entrada: dict[str, Any], traza: Trace) -> di
         before=f"C_leida={c_medida_pF} pF, C_mitad={c_mitad_pF} pF, kappa={kappa}",
         after=f"fraccion_h_H={fraccion_acotada:.3f} ({fraccion_acotada*100:.1f}%), C0={c0_pF:.3f} pF",
         why="Modelado de dos condensadores en paralelo sumergido/emergido (Tipler Exemple 24.13).",
+        latex=LF.sistema(
+            r"C = C_{0}\left[1 + (\kappa - 1)\frac{h}{H}\right]",
+            LF.ec("C_{0}", r"\frac{«Cm»}{1 + \frac{«k» - 1}{2}}", _val_comb(kappa, c_medida_pF, c_mitad_pF, c0_pF),
+                  c0_pF, "pF"),
+            LF.ec(r"\frac{h}{H}", r"\frac{\frac{«C»}{«C0»} - 1}{«k» - 1}", _val_comb(kappa, c_medida_pF, c_mitad_pF, c0_pF),
+                  fraccion_combustible),
+            r"\text{acotada a } [0, 1]:\ " + LF.dato(r"\frac{h}{H}", fraccion_acotada)
+            if fraccion_acotada != fraccion_combustible else "",
+        ),
     )
 
     return {

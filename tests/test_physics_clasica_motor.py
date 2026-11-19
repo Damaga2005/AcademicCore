@@ -55,6 +55,8 @@ def test_motor_dinamica_newton_rampa_con_friccion():
             "angulo_plano_deg": 15.0,
             "coeficiente_rozamiento_estatico": 0.50,
             "coeficiente_rozamiento_cinetico": 0.40,
+            "gravedad_m_s2": 9.80665,
+            "fuerza_externa_paralela_N": 0.0,
         },
     })
     assert res_estatico.ok
@@ -70,6 +72,8 @@ def test_motor_dinamica_newton_rampa_con_friccion():
             "angulo_plano_deg": 45.0,
             "coeficiente_rozamiento_estatico": 0.20,
             "coeficiente_rozamiento_cinetico": 0.15,
+            "gravedad_m_s2": 9.80665,
+            "fuerza_externa_paralela_N": 0.0,
         },
     })
     assert res_mov.ok
@@ -87,7 +91,7 @@ def test_motor_energia_pozo_potencial_y_oscilaciones():
     res = calcular({
         "operacion": "calculadora_energia_pozo_potencial_general",
         "entrada": {
-            "coeficientes_U": {"x2": 20.0, "c": 0.0},
+            "coeficientes_U": {"x4": 0.0, "x3": 0.0, "x2": 20.0, "x1": 0.0, "c": 0.0},
             "masa_kg": 2.0,
             "x_eval_m": 0.0,  # En el fondo del pozo
             "energia_mecanica_E_J": 10.0,
@@ -156,6 +160,8 @@ def test_motor_solido_rigido_rodadura_esfera_vs_cilindro():
             "angulo_plano_deg": 30.0,
             "coeficiente_rozamiento_estatico": 0.50,
             "altura_descenso_m": 2.0,
+            "coeficiente_rozamiento_cinetico": 0.3,
+            "gravedad_m_s2": 9.80665,
         },
     })
     assert res_esfera.ok
@@ -181,6 +187,7 @@ def test_motor_termodinamica_ciclo_carnot():
             "volumen_V1_m3": 0.01,
             "volumen_V2_m3": 0.03,
             "moles_n": 2.0,
+            "tipo_gas": "monoatomico",
         },
     })
     assert res.ok

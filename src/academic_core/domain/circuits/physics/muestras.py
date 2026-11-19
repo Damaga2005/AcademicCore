@@ -23,6 +23,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": [-1.0, 1.0, 0.0],
     },
     "movimiento_relativo_rotatorio": {
+        "v_a": [0.0, 0.0, 0.0],
+        "a_a": [0.0, 0.0, 0.0],
         "r_prime": [5.0, 0.0, 0.0],
         "v_rel": [0.0, 0.0, 0.0],
         "a_rel": [0.0, 0.0, 0.0],
@@ -30,6 +32,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "alpha": [0.0, 0.0, 0.0],
     },
     "cinematica_polar": {
+        "d2r_dt2": 0.0,
+        "d2phi_dt2": 0.0,
         "r": 4.0,
         "phi": math.pi / 2.0,
         "dr_dt": -6.0,
@@ -40,6 +44,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "fuerzas": [[10.0, 0.0, 0.0], [-2.0, 5.0, 0.0]],
     },
     "gravedad_efectiva": {
+        "R_T": 6371000.0,
+        "m": 1.0,
         "h": 10000.0,
         "g0": 9.81,
     },
@@ -168,6 +174,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "tipo_rueda": "anillo",
     },
     "rodadura_billar": {
+        "g": 9.81,
         "M": 0.20,
         "R": 0.030,
         "h": 0.012,
@@ -175,6 +182,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "mu": 0.20,
     },
     "rodadura_plano_inclinado": {
+        "g": 9.81,
         "M": 1.0,
         "R": 0.20,
         "theta_grados": 20.0,
@@ -188,6 +196,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         ],
     },
     "energia_solido_rodante": {
+        "g": 9.81,
         "m": 1.0,
         "R": 0.10,
         "h": 1.0,
@@ -222,6 +231,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "conductividad": 0.13,
     },
     "conduccion_cilindrica_transitorio": {
+        "densidad_fluido": 1000.0,
+        "calor_especifico_fluido": 4185.6,
         "R1": 0.040,
         "R2": 0.042,
         "L": 0.150,
@@ -257,6 +268,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "T": 293.15,
     },
     "proceso_termodinamico": {
+        "grados_libertad": 5,
         "proceso": "isotermo",
         "n": 1.0,
         "p1": 100000.0,
@@ -264,12 +276,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "V2": 0.048,
     },
     "ciclo_carnot": {
+        "en_kelvin": True,
         "T_H": 600.0,
         "T_C": 300.0,
         "n": 1.0,
         "razon_expansion": 2.0,
     },
     "variacion_entropia_gas_ideal": {
+        "expansion_libre": False,
         "n": 1.0,
         "T1": 300.0,
         "V1": 0.010,
@@ -284,6 +298,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "V2": 0.020,
     },
     "distribucion_maxwell_boltzmann_velocidades": {
+        "en_kelvin": True,
         "T": 293.15,
         "M_mol": 0.032,
         "v": 478.0,
@@ -302,21 +317,26 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "en_kmh": True,
     },
     "curva_peraltada_rozamiento": {
+        "g": 9.81,
+        "cilindro_vertical": False,
         "R": 100.0,
         "theta_grados": 20.0,
         "mu_e": 0.30,
     },
     "pendulo_vertical_huygens": {
+        "g": 9.81,
         "m": 1.0,
         "R": 1.0,
         "theta0_grados": 90.0,
         "modo": "suelta_con_angulo",
     },
     "despegue_cupula_esferica": {
+        "g": 9.81,
         "m": 80.0,
         "R": 100.0,
     },
     "centro_masas_barra_no_uniforme": {
+        "k": 1.0,
         "L": 1.0,
         "M": 3.0,
     },
@@ -335,6 +355,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "k": 1120.0,
     },
     "ciclo_otto": {
+        "grados_libertad": 5,
         "Va": 5.0e-4,
         "Pa": 100000.0,
         "Ta": 293.15,
@@ -342,23 +363,32 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "Tc": 1023.15,
     },
     "oscilaciones_piston_gas": {
+        "g": 9.81,
         "h": 3.0,
         "A": 2.0e-4,
         "m": 10.0,
         "gamma": 1.40,
     },
     "atmosfera_barometrica_distribucion": {
+        "M_mol": 0.028,
+        "g": 9.81,
         "z": 10000.0,
         "rho_0": 1.30,
         "T": 27.0,
         "en_kelvin": False,
     },
     "niveles_poblacion_boltzmann": {
+        "en_kelvin": True,
+        "g1": 1.0,
+        "g2": 1.0,
         "delta_E_eV": 0.50,
         "T": 350.0,
         "N1": 1.0e10,
     },
     "escalera_apoyada_estatica": {
+        "g": 9.8,
+        "M_persona": 0.0,
+        "L_persona": 0.0,
         "L": 3.0,
         "M": 20.0,
         "alpha_grados": 60.0,
@@ -372,11 +402,13 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "v": -2.0,
     },
     "talud_cilindrico_despegue": {
+        "g": 9.8,
         "r": 2.5,
         "m": 2.0,
         "v0": 0.0,
     },
     "atwood_con_inercia_polea": {
+        "g": 9.8,
         "m1": 1.0,
         "m2": 2.0,
         "M_polea": 4.0,
@@ -384,6 +416,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "h": 0.70,
     },
     "cilindro_deslizamiento_a_rodadura": {
+        "g": 9.8,
         "v0": 10.0,
         "mu": 0.30,
         "R": 0.20,
@@ -441,6 +474,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "d": 0.001,
     },
     "energia_densitat_i_forca_condensador": {
+        "regimen": 'desconnectat',
         "area": 0.0196,
         "d0": 0.002,
         "v0": 12.0,
@@ -474,12 +508,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     # Part 5: Corriente Continua y Circuitos (Tipler Cap. 25)
     "velocitat_deriva_densitat_corrent": {
+        "q": 1.602176634e-19,
         "I": 1.0,
         "radi": 0.815e-3,
         "n": 8.47e28,
         "L": 1.0,
     },
     "resistencia_geometria_temperatura": {
+        "geometria": 'fil_longitudinal',
         "L": 1.0,
         "area": 2.08e-6,
         "rho0": 1.7e-8,
@@ -543,12 +579,15 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E": 2.0e5,
         "B": 0.30,
         "q": 1.602176634e-19,
+        "v_particula": 2.0e5 / 0.30,
     },
     "experiment_thomson_relacio_qm": {
         "E": 3000.0,
         "B": 1.4e-4,
         "x1": 0.04,
         "x2": 0.30,
+        "q": -1.602176634e-19,
+        "m": 9.1093837015e-31,
     },
     "espectrometre_masses_separacio_isotops": {
         "Delta_V": 3000.0,
@@ -641,6 +680,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "frequencia_Hz": 60.0,
     },
     "autoinduccio_geometries_canoniques": {
+        "Km": 1.0,
         "tipo": "solenoide",
         "N": 100.0,
         "l": 0.10,
@@ -674,6 +714,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     },
     "equacions_maxwell_sistema_integral": {},
     "ona_electromagnetica_plana_relacions": {
+        "polaritzacio": 'lineal',
         "E0": 18.0,
         "frequencia_Hz": 1.0e8,
     },
@@ -693,6 +734,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "frequencia_Hz": 6.0e5,
     },
     "operadors_diferencials_maxwell": {
+        "c": 1.0,
         "camp": ["3*x^2", "0", "0"],
         "a": 2.0,
     },
@@ -718,6 +760,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "t": 0.0005,
         "V0": 100.0,
         "mode": "desconnectat",
+        "x": 0.10,
     },
     "conductor_bimetal_lic_coaxial_paral_lel": {
         "L": 1.0,
@@ -764,8 +807,11 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "a": 1.0,
         "R1": 0.0,
         "R2": 0.10,
+        "r_eval_m": 0.05,
     },
     "distribucio_lineal_no_uniforme_arc_varetes": {
+        "theta_1": 0.0,
+        "theta_2": 3.141592653589793,
         "mode": "arc_sin_theta_4",
         "R": 0.05,
         "a": 1.0e-6,
@@ -775,8 +821,12 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "beta": 0.0,
         "gamma": -2.0,
         "a": 0.10,
+        "coeficientes": {"y3": 0.0, "z3": 0.0, "x2": 0.0, "z2": 0.0, "xy": 0.0, "yz": 0.0, "xz": 0.0,
+                         "x": 0.0, "y": 0.0, "c": 0.0},
+        "punto_evaluacion": [0.0, 0.0, 0.0],
     },
     "fil_indefinit_espira_rectangular_forca_i_fem": {
+        "dI_dt_A_s": 0.0,
         "I1": 10.0,
         "I2": 2.0,
         "a": 0.02,
@@ -784,7 +834,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "c": 0.04,
     },
     "solenoide_amb_espira_giratoria_acoblament": {
-        "R": 0.05,
+        "dI_dt_A_s": 0.0,
+        "resistencia_espira_Ohm": 5.0,
         "L": 1.0,
         "N1": 1000.0,
         "N2": 100.0,
@@ -794,11 +845,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "alpha_deg": 0.0,
     },
     "espira_poligonal_regular_biot_savart": {
+        "distancia_eje_z_m": 0.0,
         "n": 6,
         "R": 0.10,
         "I": 5.0,
     },
     "ona_electromagnetica_propagacio_arbitraria": {
+        "eps_r": 1.0,
+        "mu_r": 1.0,
         "B0": 1.0e-6,
         "E0": 300.0,
         "omega": 2.0 * math.pi * 1.0e7,
@@ -831,10 +885,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "sensors_pos": [[0.0, 0.0, 0.0], [2.5, 0.0, 0.0], [0.0, 2.5, 0.0], [2.5, 2.5, 0.0]],
     },
     "lamina_corrent_emissio_ones_hertz": {
+        "T0_s": 1e-09,
         "costat_lamina_m": 0.40,
         "resistencia_generador_Ohm": 50.0,
         "V_pic_V": 12.0,
-        "T_fwhm_s": 2.62e-9,
         "T_rep_s": 16e-9,
         "z_sensor2_m": 3.0,
         "z_sensor3_m": -1.8,
@@ -855,6 +909,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E_in_V": 2.3,
     },
     "radar_pulsat_abast_atenuacio_i_ambiguitat": {
+        "c_m_s": 300000000.0,
+        "fwhm_en_camp": True,
         "n": 4.0,
         "alpha_Np_m": 0.16,
         "area_rx_m2": 0.056,
@@ -864,6 +920,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "rho_target": 1.0,
     },
     "escalfament_termic_pols_electromagnetic": {
+        "calor_especific_J_kg_K": 4184.0,
         "radi_cilindre_m": 1.5e-3,
         "altura_H_m": 3e-3,
         "delta_T_K": 1.0,
@@ -880,7 +937,6 @@ MUESTRAS: dict[str, dict[str, Any]] = {
     # Part 23: Análisis Espectral de Ondas Planas y Régimen Continuo CW (ETSETB - UPC Tema 2)
     "conversio_temporal_fasorial_i_poynting": {
         "modo": "fasor_a_temporal",
-        "frecuencia": 1.0e8,
         "Ex_re": 2.0,
         "Ex_im": 1.0,
         "Ey_re": 0.0,
@@ -889,10 +945,13 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "Ez_im": 0.0,
     },
     "espectre_freq_i_propagacio_medi": {
+        "mu_r": 1.0,
+        "c": 300000000.0,
         "frecuencia": 440.0e6,
         "epsilon_r": 9.0,
     },
     "ona_plana_1d_harmonico_medi": {
+        "c": 300000000.0,
         "direccion": "+z",
         "frecuencia": 100.0e6,
         "H0": 1.0 / math.pi,
@@ -900,6 +959,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "n": 1.0,
     },
     "ona_plana_3d_complexa_transversalitat": {
+        "c": 300000000.0,
         "n": 3.0,
         "k_vec": [2.0 * math.pi, math.sqrt(3.0) * math.pi, math.sqrt(2.0) * math.pi],
         "Ey_re": math.sqrt(6.0),
@@ -908,20 +968,24 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "Ez_im": -1.0,
     },
     "inversio_parametres_ona_plana_i_potencia": {
+        "c": 300000000.0,
         "frecuencia": 600.0e6,
         "potencia_media": 6.0e-3,
     },
     "ona_plana_medi_permetivitat_i_potencia_ajustada": {
+        "c": 300000000.0,
         "epsilon_r": 4.0,
         "k_y": 3.0 * math.pi,
     },
     "ona_plana_triada_ortogonal_camp_i_propagacio": {
+        "c": 300000000.0,
         "dir_H": [1.0, 3.0, 0.0],
         "dir_E": [3.0, -1.0, math.sqrt(6.0)],
         "H0": 0.13,
         "frecuencia": 15.0e6,
     },
     "flux_potencia_superficie_finita_apertura": {
+        "c": 300000000.0,
         "kx": -2.0 * math.sqrt(2.0) * math.pi,
         "ky": 2.0 * math.sqrt(2.0) * math.pi,
         "kz": 0.0,
@@ -930,22 +994,26 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "normal_superficie": [-1.0, 0.0, 0.0],
     },
     "reconstruccio_ona_restriccions_geometriches": {
+        "c": 300000000.0,
         "frecuencia": 450.0e6,
         "potencia_media": 1.0,
         "angulo_y_rad": math.pi / 3.0,
     },
     "ona_plana_condicions_contorn_fase_i_polaritzacio": {
+        "c": 300000000.0,
         "n": 3.0,
         "frecuencia": 300.0e6,
         "E0": 30.0 * math.pi,
         "potencia_media": 60.0 * math.pi,
     },
     "difraccio_obertura_i_criteri_ona_plana": {
+        "c": 300000000.0,
         "frecuencia": 1.0e9,
         "diametro_apertura": 1.0,
         "distancia_L": 2.0,
     },
     "calculadora_ona_plana_general": {
+        "c": 300000000.0,
         "frecuencia": 1.0e8,
         "epsilon_r": 1.0,
         "mu_r": 1.0,
@@ -954,6 +1022,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "superficie_flujo": {"area_m2": 2.0, "normal": [0.0, 0.0, 1.0]},
     },
     "calculadora_polsos_electromagnetics": {
+        "c": 300000000.0,
+        "n": 1.0,
         "envolvente": "gaussiana",
         "T_fwhm_s": 10.0e-9,
         "energia_pulso_J": 1.0e-3,
@@ -961,6 +1031,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "area_m2": 1e-4,
     },
     "calculadora_medis_estratificats_slabs": {
+        "c": 300000000.0,
         "n0": 1.0,
         "n1": 1.5,
         "n2": 1.0,
@@ -968,11 +1039,15 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E_incidente_V": 10.0,
     },
     "calculadora_emissio_superficial_corrent": {
+        "c": 300000000.0,
+        "n": 1.0,
         "K0_A_m": 2.5,
         "direccion_corriente": [0.0, 1.0, 0.0],
         "posiciones_sensores_z_m": [0.5, -0.5],
     },
     "calculadora_sensors_triangulacio_multicami": {
+        "c": 300000000.0,
+        "n": 1.0,
         "modo": "matriz_sensores",
         "direccion_onda": [0.0, 0.0, 1.0],
         "sensores_posiciones": [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
@@ -983,6 +1058,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "u": [1.0, 0.0, 0.0],
     },
     "calculadora_polaritzacio_i_cascada_retardadors": {
+        "impedancia_intrinseca_ohm": 376.99111843077515,
         "k_vec": [0.0, 0.0, 1.0],
         "campo_E": {
             "Ex": {"re": 1.0, "im": 0.0},
@@ -998,10 +1074,11 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "simetria": "esferica",
         "radio_exterior_m": 0.1,
         "radio_interior_m": 0.0,
-        "perfil": {"tipo": "potencia", "n": 2.0, "rho_0": 1.0e-5},
+        "perfil": {"n": 2.0, "rho_0": 1.0e-5},
         "r_eval_m": 0.05,
     },
     "calculadora_distribucio_lineal_general": {
+        "phi_0": 0.0,
         "tipo": "arco",
         "R": 0.05,
         "a": 1.0e-6,
@@ -1010,7 +1087,8 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "theta_2": math.pi,
     },
     "calculadora_potencial_camp_3d_poisson": {
-        "coeficientes": {"x2": 2.0, "y2": -3.0, "z2": 1.0, "xy": 0.5, "x": 10.0},
+        "coeficientes": {"x3": 0.0, "y3": 0.0, "z3": 0.0, "x2": 2.0, "y2": -3.0, "z2": 1.0,
+                         "xy": 0.5, "yz": 0.0, "xz": 0.0, "x": 10.0, "y": 0.0, "z": 0.0, "c": 0.0},
         "punto_evaluacion": [1.0, 2.0, -1.0],
         "caja_gaussiana": {"x": [0.0, 1.0], "y": [0.0, 1.0], "z": [0.0, 1.0]},
     },
@@ -1021,12 +1099,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "accion_tierra": "tierra_interior",
     },
     "calculadora_magnetostatica_corrents_general": {
+        "distancia_eje_z_m": 0.0,
         "tipo": "espira_poligonal_regular",
         "n_lados": 6,
         "radio_circunscrito_m": 0.05,
         "corriente_I_A": 2.0,
     },
     "calculadora_induccio_i_acoblament_general": {
+        "L": 1.0,
         "tipo": "espira_giratoria_solenoide",
         "n_espiras_por_metro": 1000.0,
         "I_solenoide_A": 2.0,
@@ -1045,12 +1125,14 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "corriente_A": 10.0,
     },
     "calculadora_cinematica_general_3d": {
+        "aceleracion_m_s2": [0.0, 0.0, -9.80665],
         "tipo": "tiro_parabolico",
         "posicion_inicial_m": [0.0, 0.0, 0.0],
         "velocidad_inicial_m_s": [10.0, 0.0, 20.0],
         "tiempo_s": 2.0,
     },
     "calculadora_dinamica_newton_general": {
+        "gravedad_m_s2": 9.80665,
         "masa_kg": 5.0,
         "angulo_plano_deg": 30.0,
         "coeficiente_rozamiento_estatico": 0.40,
@@ -1058,7 +1140,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "fuerza_externa_paralela_N": 0.0,
     },
     "calculadora_energia_pozo_potencial_general": {
-        "coeficientes_U": {"x2": 20.0, "c": 0.0},
+        "coeficientes_U": {"x4": 0.0, "x3": 0.0, "x2": 20.0, "x1": 0.0, "c": 0.0},
         "masa_kg": 1.0,
         "x_eval_m": 0.5,
         "energia_mecanica_E_J": 10.0,
@@ -1072,6 +1154,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "coeficiente_restitucion_e": 0.8,
     },
     "calculadora_solido_rigido_rodadura_general": {
+        "gravedad_m_s2": 9.80665,
         "geometria": "esfera_solida",
         "masa_kg": 2.0,
         "radio_m": 0.10,
@@ -1081,6 +1164,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "altura_descenso_m": 1.5,
     },
     "calculadora_termodinamica_processos_cicles_general": {
+        "tipo_gas": 'monoatomico',
         "tipo": "ciclo_carnot",
         "temperatura_alta_TH_K": 600.0,
         "temperatura_baja_TC_K": 300.0,
@@ -1097,6 +1181,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "amplitud_A_m": 0.015,
     },
     "calculadora_acustica_i_decibels": {
+        "coeficiente_adiabatico_gamma": 1.4,
+        "masa_molar_kg_mol": 0.02897,
+        "presion_estatica_Pa": 101325.0,
         "temperatura_K": 293.15,
         "distancia_m": 15.0,
         "potencia_acustica_W": 0.5,
@@ -1170,6 +1257,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "angulo_compton_deg": 60.0,
     },
     "calculadora_schrodinger_pou_i_tunel": {
+        "masa_particula_kg": 9.1093837015e-31,
         "ancho_pozo_nm": 1.0,
         "nivel_n": 2,
         "v0_barrera_ev": 4.0,
@@ -1177,6 +1265,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "ancho_barrera_nm": 0.3,
     },
     "calculadora_semiconductors_fermi_i_dopatge": {
+        "nc_efectivo_m3": 2.8e+25,
+        "nv_efectivo_m3": 1.04e+25,
+        "mu_n_movilidad": 0.14,
+        "mu_p_movilidad": 0.045,
         "temperatura_k": 300.0,
         "bandgap_ev": 1.12,
         "nd_donantes_m3": 1e22,
@@ -1185,21 +1277,29 @@ MUESTRAS: dict[str, dict[str, Any]] = {
 
     # 31. Gravitación, Mecánica Orbital y Mecánica de Fluidos
     "calculadora_gravitacio_kepler_orbites": {
+        "masa_central_kg": 5.9722e+24,
+        "masa_satelite_kg": 1000.0,
+        "r_eval_m": 6800000.0,
         "r_periapsis_m": 6.8e6,
         "r_apoapsis_m": 7.2e6,
-        "m_satelite_kg": 500.0,
     },
     "calculadora_maniobres_hohmann": {
+        "masa_central_kg": 5.9722e+24,
         "r_inicial_m": 6.8e6,
         "r_final_m": 42.164e6,
     },
     "calculadora_hidrostatica_arquimedes": {
+        "presion_superficie_pa": 101325.0,
+        "gravedad_g_m_s2": 9.80665,
         "densidad_fluido_kg_m3": 1000.0,
         "profundidad_h_m": 10.0,
         "volumen_cuerpo_m3": 0.02,
         "densidad_cuerpo_kg_m3": 800.0,
     },
     "calculadora_hidrodinamica_bernoulli_poiseuille": {
+        "gravedad_g_m_s2": 9.80665,
+        "altura_1_m": 0.0,
+        "altura_2_m": 0.0,
         "densidad_fluido_kg_m3": 1000.0,
         "viscosidad_dinamica_pa_s": 1.0e-3,
         "diametro_1_m": 0.08,
@@ -1208,6 +1308,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "presion_1_pa": 150000.0,
     },
     "calculadora_incidencia_oblicua_i_conductors": {
+        "c": 300000000.0,
+        "tipo_medio_2": 'dielectrico',
+        "alpha_i_deg": 45.0,
         "frecuencia_hz": 1.5e9,
         "n1": 1.0,
         "n2": 1.41421356,
@@ -1215,6 +1318,10 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "potencia_incidente_W_m2": 4.0,
     },
     "calculadora_guia_ones_rectangular_i_slab": {
+        "c": 300000000.0,
+        "epsilon_r": 1.0,
+        "mu_r": 1.0,
+        "modo_operacion": 'TE10',
         "tipo_guia": "rectangular_metalica",
         "a_m": 0.05,
         "b_m": 0.02,
@@ -1222,6 +1329,12 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "potencia_W": 1.0e-3,
     },
     "calculadora_medis_amb_perdues_general": {
+        "c": 300000000.0,
+        "modo": 'general',
+        "mu_r": 1.0,
+        "n1": 1.0,
+        "distancia_evaluacion_m": 0.01,
+        "distancia_sensor_m": 0.05,
         "frecuencia_hz": 1.0e9,
         "epsilon_r": 4.0,
         "tan_delta": 0.05,
@@ -1229,6 +1342,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "E0_incidente_V_m": 10.0,
     },
     "calculadora_cinematica_mru_mrua_parabolico": {
+        "x0": 0.0,
         "modo": "tiro_parabolico",
         "v0": 20.0,
         "angulo_deg": 45.0,
@@ -1237,6 +1351,7 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "t": 1.0,
     },
     "calculadora_moviment_circular_mcu_mcua": {
+        "theta0_deg": 0.0,
         "modo": "mcua",
         "radio_m": 0.5,
         "omega0_rad_s": 2.0,
@@ -1244,6 +1359,9 @@ MUESTRAS: dict[str, dict[str, Any]] = {
         "t": 3.0,
     },
     "calculadora_camp_gravitatori_newtonia": {
+        "G": 6.6743e-11,
+        "M_central_kg": 5.9722e+24,
+        "R_cuerpo_m": 6371000.0,
         "modo": "satelite_orbita",
         "altura_km": 600.0,
         "m_satelite_kg": 1000.0,

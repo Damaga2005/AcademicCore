@@ -16,35 +16,57 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 E_CHARGE = 1.602176634e-19  # C (valor exacto SI 2019)
 
 
+def _v(**valores):
+    """Valores de una plantilla de ``latex_fisica``: nombre → (símbolo, número)."""
+    return valores
+
+
+def _vr(resistencias):
+    return {f"r{i}": (f"R_{{{i + 1}}}", r) for i, r in enumerate(resistencias)}
+
+
+def _vk(e1, e2, e3, r1, r2, r3, vb):
+    return _v(E1=("E_{1}", e1), E2=("E_{2}", e2), E3=("E_{3}", e3), R1=("R_{1}", r1), R2=("R_{2}", r2),
+              R3=("R_{3}", r3), Vb=("V_{b}", vb))
+
+
+def _linea_rho(rho0, alpha, T, T0, rho_T) -> str:
+    return LF.ec(r"\rho(T)", r"«r0»·\left[1 + «al»·\left(«T» - «T0»\right)\right]",
+                 _v(r0=(r"\rho_{0}", rho0), al=(r"\alpha", alpha), T=("T", T), T0=("T_{0}", T0)), rho_T, r"\Omega\cdot m")
+
+
 def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Velocidad de desplazamiento y densidad de corriente en un conductor (Tipler & Mosca §25.1)."""
-    corrent = float(entrada.get("I", 1.0))  # A
+    corrent = num(entrada, "I")  # A
     if "area" in entrada:
         area = float(entrada["area"])
     elif "radi" in entrada:
         r = float(entrada["radi"])
         area = math.pi * r**2
     else:
-        r = 0.815e-3
-        area = math.pi * r**2
+        raise falta("area", "radi")
 
     if area <= 0:
         raise error("BAD_INPUT", "El área de la sección transversal debe ser mayor que cero")
 
-    n = float(entrada.get("n", 8.47e28))
-    q = float(entrada.get("q", E_CHARGE))
-    L = float(entrada.get("L", 1.0))
+    n = num(entrada, "n")
+    q = num(entrada, "q")
+    L = num(entrada, "L")
 
     if n <= 0 or q <= 0:
         raise error("BAD_INPUT", "La densidad n y la carga q deben ser positivas")
@@ -65,6 +87,10 @@ def velocitat_deriva_densitat_corrent(entrada: dict[str, Any], traza: Trace) -> 
     traza.add(
         kind="metodo",
         rule="corrent.microscopic.deriva",
+        latex=LF.sistema(
+            LF.ec("v_{d}", r"\frac{«I»}{«n»·«q»·«A»}", _v(I=("|I|", abs(corrent)), n=("n", n), q=("q", q), A=("A", area)), vd, "m/s"),
+            LF.ec("J", r"\frac{«I»}{«A»}", _v(I=("|I|", abs(corrent)), A=("A", area)), J, "A/m^{2}"),
+            LF.ec(r"\frac{Q}{L}", "«n»·«q»·«A»", _v(n=("n", n), q=("q", q), A=("A", area)), carga_per_metre, "C/m")),
         label="Velocidad de deriva y transporte de carga",
         before=f"I={corrent} A, area={area:.4e} m2, n={n:.2e} m^-3",
         after=f"vd={vd:.4e} m/s, J={J:.4e} A/m2, Q/L={carga_per_metre:.4e} C/m",
@@ -102,29 +128,31 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     2. 'cilindrica_radial': R = rho * ln(R2 / R1) / (2 * pi * h) (M. Net Cap. 2 P7)
     3. 'esferica_radial': R = rho * (1/R1 - 1/R2) / (4 * pi)
     """
-    geom = str(entrada.get("geometria", "fil_longitudinal")).lower()
-    T = float(entrada.get("T", 20.0))
-    T0 = float(entrada.get("T0", 20.0))
-    alpha = float(entrada.get("alpha", 3.93e-3))
+    geom = str(req(entrada, "geometria")).lower()
+    T = num(entrada, "T")
+    T0 = num(entrada, "T0")
+    alpha = num(entrada, "alpha")
     delta_T = T - T0
 
     if "sigma" in entrada or "conductivitat" in entrada:
-        sigma_in = float(entrada.get("sigma", entrada.get("conductivitat", 5.8e7)))
-        rho0 = 1.0 / sigma_in if sigma_in > 0 else 1.7e-8
+        sigma_in = num(entrada, "sigma", "conductivitat")
+        if sigma_in <= 0:
+            raise error("BAD_INPUT", "la conductividad «sigma» debe ser > 0")
+        rho0 = 1.0 / sigma_in
     else:
-        rho0 = float(entrada.get("rho0", entrada.get("resistivitat", 1.7e-8)))
+        rho0 = num(entrada, "rho0", "resistivitat")
 
     if rho0 <= 0:
         raise error("BAD_INPUT", "Resistividad rho0 debe ser mayor que cero")
 
     rho_T = rho0 * (1.0 + alpha * delta_T)
     conductivitat = 1.0 / rho_T if rho_T > 0 else float("inf")
-    corrent = float(entrada.get("I", 0.0))
+    corrent = num(entrada, "I")
 
     if "esfer" in geom:
         # Resistencia radial entre esferas concéntricas R1 y R2 (M. Net Cap. 2 P8)
-        r1 = float(entrada.get("R1", 0.01))
-        r2 = float(entrada.get("R2", 0.04))
+        r1 = num(entrada, "R1")
+        r2 = num(entrada, "R2")
         if r1 <= 0 or r2 <= r1:
             raise error("BAD_INPUT", "0 < R1 < R2 requeridos para conducción radial esférica")
 
@@ -139,6 +167,10 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
         traza.add(
             kind="metodo",
             rule="resistencia.esferica_radial",
+        latex=LF.sistema(
+            _linea_rho(rho0, alpha, T, T0, rho_T),
+            LF.ec("R", r"\frac{«rho»}{4\pi}·\left(\frac{1}{«a»} - \frac{1}{«b»}\right)",
+                  _v(rho=(r"\rho", rho_T), a=("R_{1}", r1), b=("R_{2}", r2)), R_T, r"\Omega")),
             label="Conducción Radial entre Esferas Concéntricas",
             before=f"R1={r1} m, R2={r2} m, rho={rho_T:.4e} Ohm*m",
             after=f"R={R_T:.6e} Ohm, Delta_V=I*R={corrent*R_T:.4e} V",
@@ -163,9 +195,9 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
 
     if "cilind" in geom or "radial" in geom:
         # Resistencia radial entre cilindros coaxiales R1 y R2
-        r1 = float(entrada.get("R1", 0.01))
-        r2 = float(entrada.get("R2", 0.04))
-        h_cil = float(entrada.get("h", entrada.get("L", 1.0)))
+        r1 = num(entrada, "R1")
+        r2 = num(entrada, "R2")
+        h_cil = num(entrada, "h", "L")
         if r1 <= 0 or r2 <= r1 or h_cil <= 0:
             raise error("BAD_INPUT", "0 < R1 < R2 y h > 0 requeridos para conducción radial cilíndrica")
 
@@ -181,6 +213,10 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
         traza.add(
             kind="metodo",
             rule="resistencia.cilindrica_radial",
+        latex=LF.sistema(
+            _linea_rho(rho0, alpha, T, T0, rho_T),
+            LF.ec("R", r"\frac{«rho»}{2\pi·«h»}·\ln\frac{«b»}{«a»}",
+                  _v(rho=(r"\rho", rho_T), a=("R_{1}", r1), b=("R_{2}", r2), h=("h", h_cil)), R_T, r"\Omega")),
             label="Conducción Radial entre Cilindros Coaxiales",
             before=f"R1={r1} m, R2={r2} m, h={h_cil} m, rho={rho_T:.4e} Ohm*m",
             after=f"R={R_T:.6e} Ohm, Delta_V=I*R={corrent*R_T:.4e} V",
@@ -204,7 +240,7 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
             "hipotesis": (("conduccion_radial_estacionaria", "cumplida"),),
         }
 
-    L = float(entrada.get("L", 1.0))
+    L = num(entrada, "L")
     if "area" in entrada:
         area = float(entrada["area"])
     elif "radi" in entrada:
@@ -214,7 +250,7 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
         d = float(entrada["diametre"])
         area = math.pi * (d / 2.0)**2
     else:
-        area = 2.08e-6
+        raise falta("area", "radi", "diametre")
 
     if L <= 0 or area <= 0:
         raise error("BAD_INPUT", "L y área deben ser mayores que cero")
@@ -231,6 +267,9 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
     traza.add(
         kind="metodo",
         rule="resistencia.ohm.temperatura",
+        latex=LF.sistema(
+            _linea_rho(rho0, alpha, T, T0, rho_T),
+            LF.ec("R", r"\frac{«rho»·«L»}{«A»}", _v(rho=(r"\rho", rho_T), L=("L", L), A=("A", area)), R_T, r"\Omega")),
         label="Resistencia geométrica y efecto térmico",
         before=f"L={L} m, area={area:.4e} m2, rho0={rho0:.2e}, T={T}°C",
         after=f"R={R_T:.6e} Ohm, rho(T)={rho_T:.4e} Ohm*m",
@@ -274,10 +313,10 @@ def resistencia_geometria_temperatura(entrada: dict[str, Any], traza: Trace) -> 
 
 def balanc_potencia_fem_bateria(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Balance de potencia en circuito con fuente de FEM real y resistencia interna (Tipler & Mosca §25.3)."""
-    fem = float(entrada.get("fem", 12.0))
-    r_int = float(entrada.get("r_int", 0.1))
-    R_carrega = float(entrada.get("R_carrega", 11.9))
-    capacitat_Ah = float(entrada.get("capacitat_Ah", 0.0))
+    fem = num(entrada, "fem")
+    r_int = num(entrada, "r_int")
+    R_carrega = num(entrada, "R_carrega")
+    capacitat_Ah = num(entrada, "capacitat_Ah")
 
     if fem <= 0 or r_int < 0 or R_carrega <= 0:
         raise error("BAD_INPUT", "fem y R_carrega deben ser > 0, r_int >= 0")
@@ -302,6 +341,10 @@ def balanc_potencia_fem_bateria(entrada: dict[str, Any], traza: Trace) -> dict[s
     traza.add(
         kind="metodo",
         rule="circuit.fem.bateria_real",
+        latex=LF.sistema(
+            LF.ec("I", r"\frac{«e»}{«R» + «r»}", _v(e=(r"\mathcal{E}", fem), R=("R", R_carrega), r=("r", r_int)), I, "A"),
+            LF.ec("V_{ab}", r"«e» - «I»·«r»", _v(e=(r"\mathcal{E}", fem), I=("I", I), r=("r", r_int)), v_borns, "V"),
+            LF.ec(r"P_{\mathcal{E}}", r"«e»·«I»", _v(e=(r"\mathcal{E}", fem), I=("I", I)), p_quimica, "W")),
         label="Circuito con batería real y resistencia interna",
         before=f"fem={fem} V, r={r_int} Ohm, R={R_carrega} Ohm",
         after=f"I={I:.4f} A, V_borns={v_borns:.4f} V, P_quimica={p_quimica:.4f} W",
@@ -351,8 +394,8 @@ def balanc_potencia_fem_bateria(entrada: dict[str, Any], traza: Trace) -> dict[s
 
 def maxima_transferencia_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Teorema de máxima transferencia de potencia y adaptación de impedancias (Tipler Exemple 25.7)."""
-    fem = float(entrada.get("fem", 12.0))
-    r_int = float(entrada.get("r_int", 2.0))
+    fem = num(entrada, "fem")
+    r_int = num(entrada, "r_int")
 
     if fem <= 0 or r_int <= 0:
         raise error("BAD_INPUT", "fem y r_int deben ser mayores que cero")
@@ -375,6 +418,9 @@ def maxima_transferencia_potencia(entrada: dict[str, Any], traza: Trace) -> dict
     traza.add(
         kind="metodo",
         rule="adaptacio.impedancies.maxima_potencia",
+        latex=LF.sistema(
+            r"\frac{\mathrm{d}P}{\mathrm{d}R} = 0 \;\Longrightarrow\; R = r",
+            LF.ec(r"P_{\max}", r"\frac{«e»^{2}}{4·«r»}", _v(e=(r"\mathcal{E}", fem), r=("r", r_opt)), p_max, "W")),
         label="Adaptación de impedancias",
         before=f"fem={fem} V, r_int={r_int} Ohm",
         after=f"R_opt={r_opt} Ohm, P_max={p_max:.4f} W (rendiment=50%)",
@@ -405,30 +451,33 @@ def maxima_transferencia_potencia(entrada: dict[str, Any], traza: Trace) -> dict
 
 def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Asociación de resistencias en serie, paralelo, divisores y redes infinitas (Tipler §25.4)."""
-    mode = str(entrada.get("mode", "serie")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "serie":
-        resistencies = [float(x) for x in entrada.get("resistencies", [4.0, 6.0])]
+        resistencies = [float(x) for x in req(entrada, "resistencies")]
         if any(r <= 0 for r in resistencies):
             raise error("BAD_INPUT", "Todas las resistencias deben ser positivas")
-        req = sum(resistencies)
-        v_total = float(entrada.get("V", 12.0))
-        i_total = v_total / req
+        r_eq = sum(resistencies)
+        v_total = num(entrada, "V")
+        i_total = v_total / r_eq
         caigudes = [i_total * r for r in resistencies]
         potencies = [i_total**2 * r for r in resistencies]
-        sello = Seal(VERIFIED if abs(sum(caigudes) - v_total) < 1e-9 else DISCREPANT, "associacio.serie", f"Req={req:.4f}")
+        sello = Seal(VERIFIED if abs(sum(caigudes) - v_total) < 1e-9 else DISCREPANT, "associacio.serie", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
             rule="resistencies.associacio.serie",
+        latex=LF.sistema(
+            LF.ec(r"R_{\mathrm{eq}}", " + ".join(f"«r{i}»" for i in range(len(resistencies))), _vr(resistencies), r_eq, r"\Omega"),
+            LF.ec("I", r"\frac{«V»}{«Re»}", _v(V=("V", v_total), Re=(r"R_{\mathrm{eq}}", r_eq)), i_total, "A")),
             label="Asociación serie",
             before=f"R={resistencies}, V={v_total} V",
-            after=f"Req={req:.4f} Ohm, I={i_total:.4f} A",
+            after=f"Req={r_eq:.4f} Ohm, I={i_total:.4f} A",
             why="Conservación de corriente y aditividad de caídas de potencial (Tipler Ec. 25.20).",
         )
         return {
             "valores": {
-                "Req_Ohm": req,
+                "Req_Ohm": r_eq,
                 "corrent_total_A": i_total,
                 "caigudes_tensio_V": caigudes,
                 "potencies_W": potencies,
@@ -444,28 +493,32 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
         }
 
     elif mode == "paral_lel":
-        resistencies = [float(x) for x in entrada.get("resistencies", [4.0, 6.0])]
+        resistencies = [float(x) for x in req(entrada, "resistencies")]
         if any(r <= 0 for r in resistencies):
             raise error("BAD_INPUT", "Todas las resistencias deben ser positivas")
         conductancies = [1.0 / r for r in resistencies]
-        req = 1.0 / sum(conductancies)
-        v_total = float(entrada.get("V", 12.0))
+        r_eq = 1.0 / sum(conductancies)
+        v_total = num(entrada, "V")
         corrents = [v_total / r for r in resistencies]
         i_total = sum(corrents)
-        i_total_camino2 = v_total / req
-        sello = Seal(VERIFIED if abs(i_total - i_total_camino2) < 1e-9 else DISCREPANT, "associacio.paral_lel", f"Req={req:.4f}")
+        i_total_camino2 = v_total / r_eq
+        sello = Seal(VERIFIED if abs(i_total - i_total_camino2) < 1e-9 else DISCREPANT, "associacio.paral_lel", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
             rule="resistencies.associacio.paral_lel",
+        latex=LF.sistema(
+            LF.ec(r"R_{\mathrm{eq}}", r"\frac{1}{" + " + ".join(rf"\frac{{1}}{{«r{i}»}}" for i in range(len(resistencies))) + "}",
+                  _vr(resistencies), r_eq, r"\Omega"),
+            LF.ec("I", r"\frac{«V»}{«Re»}", _v(V=("V", v_total), Re=(r"R_{\mathrm{eq}}", r_eq)), i_total, "A")),
             label="Asociación paralelo",
             before=f"R={resistencies}, V={v_total} V",
-            after=f"Req={req:.4f} Ohm, I_tot={i_total:.4f} A",
+            after=f"Req={r_eq:.4f} Ohm, I_tot={i_total:.4f} A",
             why="Tensión idéntica y suma de corrientes de rama (Tipler Ec. 25.25).",
         )
         return {
             "valores": {
-                "Req_Ohm": req,
+                "Req_Ohm": r_eq,
                 "corrent_total_A": i_total,
                 "corrents_branques_A": corrents,
                 "potencies_W": [v_total * i for i in corrents],
@@ -481,9 +534,9 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
         }
 
     elif mode == "divisor_tensio":
-        vin = float(entrada.get("Vin", 12.0))
-        r1 = float(entrada.get("R1", 10000.0))
-        r2 = float(entrada.get("R2", 10000.0))
+        vin = num(entrada, "Vin")
+        r1 = num(entrada, "R1")
+        r2 = num(entrada, "R2")
         rl = entrada.get("RL")
 
         vout_buit = vin * r2 / (r1 + r2)
@@ -500,6 +553,12 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
             traza.add(
                 kind="metodo",
                 rule="divisor.tensio.efecte_carrega",
+        latex=LF.sistema(
+            LF.ec(r"V_{\mathrm{vacío}}", r"\frac{«Vi»·«R2»}{«R1» + «R2»}", _v(Vi=(r"V_{\mathrm{in}}", vin), R1=("R_{1}", r1), R2=("R_{2}", r2)),
+                  vout_buit, "V"),
+            LF.ec(r"R_{2} \parallel R_{L}", r"\frac{«R2»·«RL»}{«R2» + «RL»}", _v(R2=("R_{2}", r2), RL=("R_{L}", rl_val)), r2_par, r"\Omega"),
+            LF.ec(r"V_{\mathrm{carga}}", r"\frac{«Vi»·«Rp»}{«R1» + «Rp»}",
+                  _v(Vi=(r"V_{\mathrm{in}}", vin), R1=("R_{1}", r1), Rp=(r"R_{2} \parallel R_{L}", r2_par)), vout_carrega, "V")),
                 label="Divisor de tensión con carga",
                 before=f"Vin={vin} V, R1={r1}, R2={r2}, RL={rl_val}",
                 after=f"Vout_buit={vout_buit:.4f} V, Vout_carrega={vout_carrega:.4f} V (-{caiguda_pct:.2f}%)",
@@ -526,6 +585,8 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
             traza.add(
                 kind="metodo",
                 rule="divisor.tensio.ideal",
+        latex=LF.ec(r"V_{\mathrm{out}}", r"\frac{«Vi»·«R2»}{«R1» + «R2»}",
+                  _v(Vi=(r"V_{\mathrm{in}}", vin), R1=("R_{1}", r1), R2=("R_{2}", r2)), vout_buit, "V"),
                 label="Divisor de tensión en vacío",
                 before=f"Vin={vin} V, R1={r1}, R2={r2}",
                 after=f"Vout={vout_buit:.4f} V",
@@ -539,24 +600,28 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
             }
 
     elif mode == "escala_infinita":
-        r1 = float(entrada.get("R1", 10.0))
-        r2 = float(entrada.get("R2", 10.0))
+        r1 = num(entrada, "R1")
+        r2 = num(entrada, "R2")
         disc = r1**2 + 4.0 * r1 * r2
-        req = (r1 + math.sqrt(disc)) / 2.0
-        req_camino2 = r1 + (r2 * req) / (r2 + req)
-        sello = Seal(VERIFIED if abs(req - req_camino2) < 1e-9 else DISCREPANT, "escala.infinita.auto_similar", f"Req={req:.4f}")
+        r_eq = (r1 + math.sqrt(disc)) / 2.0
+        req_camino2 = r1 + (r2 * r_eq) / (r2 + r_eq)
+        sello = Seal(VERIFIED if abs(r_eq - req_camino2) < 1e-9 else DISCREPANT, "escala.infinita.auto_similar", f"Req={r_eq:.4f}")
 
         traza.add(
             kind="metodo",
             rule="xarxa.escala.infinita",
+        latex=LF.sistema(
+            r"R_{\mathrm{eq}} = R_{1} + \frac{R_{2}\,R_{\mathrm{eq}}}{R_{2} + R_{\mathrm{eq}}}",
+            LF.ec(r"R_{\mathrm{eq}}", r"\frac{«R1» + \sqrt{«R1»^{2} + 4·«R1»·«R2»}}{2}", _v(R1=("R_{1}", r1), R2=("R_{2}", r2)),
+                  r_eq, r"\Omega")),
             label="Red infinita en escalera",
             before=f"R1={r1} Ohm, R2={r2} Ohm",
-            after=f"Req={req:.6f} Ohm",
+            after=f"Req={r_eq:.6f} Ohm",
             why="Propiedad de autosimilitud de redes infinitas (Tipler Problema 119).",
         )
         return {
             "valores": {
-                "Req_Ohm": req,
+                "Req_Ohm": r_eq,
                 "raonament_aureo": abs(r1 - r2) < 1e-12,
             },
             "unidades": {"Req_Ohm": "Ohm"},
@@ -569,12 +634,12 @@ def associacio_resistencies_xarxes(entrada: dict[str, Any], traza: Trace) -> dic
 
 def lleis_kirchhoff_malles_nusos(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Resolución sistemática de circuitos de múltiples mallas por Leyes de Kirchhoff (Tipler §25.5)."""
-    e1 = float(entrada.get("E1", 12.0))
-    r1 = float(entrada.get("R1", 3.0))
-    e2 = float(entrada.get("E2", 0.0))
-    r2 = float(entrada.get("R2", 4.0))
-    e3 = float(entrada.get("E3", 5.0))
-    r3 = float(entrada.get("R3", 2.0))
+    e1 = num(entrada, "E1")
+    r1 = num(entrada, "R1")
+    e2 = num(entrada, "E2")
+    r2 = num(entrada, "R2")
+    e3 = num(entrada, "E3")
+    r3 = num(entrada, "R3")
 
     if r1 <= 0 or r2 <= 0 or r3 <= 0:
         raise error("BAD_INPUT", "Las resistencias de todas las ramas deben ser estrictamente positivas")
@@ -609,6 +674,13 @@ def lleis_kirchhoff_malles_nusos(entrada: dict[str, Any], traza: Trace) -> dict[
     traza.add(
         kind="metodo",
         rule="kirchhoff.kcl.kvl.completo",
+        latex=LF.sistema(
+            r"I_{1} + I_{2} + I_{3} = 0,\quad I_{k} = \frac{E_{k} - V_{b}}{R_{k}}",
+            LF.ec("V_{b}", r"\frac{\frac{«E1»}{«R1»} + \frac{«E2»}{«R2»} + \frac{«E3»}{«R3»}}{\frac{1}{«R1»} + \frac{1}{«R2»} + \frac{1}{«R3»}}",
+                  _vk(e1, e2, e3, r1, r2, r3, vb), vb, "V"),
+            LF.ec("I_{1}", r"\frac{«E1» - «Vb»}{«R1»}", _vk(e1, e2, e3, r1, r2, r3, vb), i1, "A"),
+            LF.ec("I_{2}", r"\frac{«E2» - «Vb»}{«R2»}", _vk(e1, e2, e3, r1, r2, r3, vb), i2, "A"),
+            LF.ec("I_{3}", r"\frac{«E3» - «Vb»}{«R3»}", _vk(e1, e2, e3, r1, r2, r3, vb), i3, "A")),
         label="Resolución de red multirrama",
         before=f"E=[{e1}, {e2}, {e3}], R=[{r1}, {r2}, {r3}]",
         after=f"Vb={vb:.4f} V, I1={i1:.4f} A, I2={i2:.4f} A, I3={i3:.4f} A",
@@ -642,10 +714,10 @@ def lleis_kirchhoff_malles_nusos(entrada: dict[str, Any], traza: Trace) -> dict[
 
 def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Transitorio de carga y descarga de un circuito RC con balance energético (Tipler §25.6)."""
-    mode = str(entrada.get("mode", "carrega")).lower()
-    r_val = float(entrada.get("R", 100.0))
-    c_val = float(entrada.get("C", 2.0e-6))
-    t = float(entrada.get("t", 0.00046))
+    mode = str(req(entrada, "mode")).lower()
+    r_val = num(entrada, "R")
+    c_val = num(entrada, "C")
+    t = num(entrada, "t")
 
     if r_val <= 0 or c_val <= 0 or t < 0:
         raise error("BAD_INPUT", "R y C deben ser mayores que cero, t >= 0")
@@ -653,7 +725,7 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
     tau = r_val * c_val
 
     if mode == "carrega":
-        fem = float(entrada.get("fem", 6.0))
+        fem = num(entrada, "fem")
         q_final = c_val * fem
         i0 = fem / r_val
 
@@ -686,6 +758,14 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
         traza.add(
             kind="metodo",
             rule="circuit.rc.carrega",
+        latex=LF.sistema(
+            LF.ec(r"\tau", "«R»·«C»", _v(R=("R", r_val), C=("C", c_val)), tau, "s"),
+            LF.ec("Q(t)", r"«C»·«e»·\left(1 - \mathrm{e}^{-«t»/«tau»}\right)",
+                  _v(C=("C", c_val), e=(r"\mathcal{E}", fem), t=("t", t), tau=(r"\tau", tau)), q_t, "C"),
+            LF.ec("I(t)", r"\frac{«e»}{«R»}·\mathrm{e}^{-«t»/«tau»}",
+                  _v(R=("R", r_val), e=(r"\mathcal{E}", fem), t=("t", t), tau=(r"\tau", tau)), i_t, "A"),
+            LF.ec("V_{C}", r"«e»·\left(1 - \mathrm{e}^{-«t»/«tau»}\right)",
+                  _v(e=(r"\mathcal{E}", fem), t=("t", t), tau=(r"\tau", tau)), v_c, "V")),
             label="Carga de condensador RC",
             before=f"R={r_val} Ohm, C={c_val:.2e} F, fem={fem} V, t={t:.4e} s",
             after=f"tau={tau:.4e} s, Q(t)={q_t:.4e} C, I(t)={i_t:.4e} A, V_C={v_c:.4f} V",
@@ -723,8 +803,9 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
         }
 
     elif mode == "descarrega":
-        v0 = float(entrada.get("V0", 24.0))
-        q0 = float(entrada.get("Q0", c_val * v0))
+        v0 = num(entrada, "V0")
+        # Q0 opcional: si falta se deduce de la física (Q0 = C·V0), no es un número inventado.
+        q0 = num(entrada, "Q0") if entrada.get("Q0") is not None else c_val * v0
         i0 = v0 / r_val
 
         exp_factor = math.exp(-t / tau)
@@ -742,6 +823,12 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
         traza.add(
             kind="metodo",
             rule="circuit.rc.descarrega",
+        latex=LF.sistema(
+            LF.ec(r"\tau", "«R»·«C»", _v(R=("R", r_val), C=("C", c_val)), tau, "s"),
+            LF.ec("Q(t)", r"«Q0»·\mathrm{e}^{-«t»/«tau»}", _v(Q0=("Q_{0}", q0), t=("t", t), tau=(r"\tau", tau)), q_t, "C"),
+            LF.ec("V_{C}", r"\frac{«Q»}{«C»}", _v(Q=("Q(t)", q_t), C=("C", c_val)), v_c, "V"),
+            LF.ec(r"W_{\mathrm{dis}}", r"\frac{«Q0»^{2} - «Q»^{2}}{2·«C»}", _v(Q0=("Q_{0}", q0), Q=("Q(t)", q_t), C=("C", c_val)),
+                  w_dissipada, "J")),
             label="Descarga de condensador RC",
             before=f"R={r_val} Ohm, C={c_val:.2e} F, V0={v0} V, t={t:.4e} s",
             after=f"Q(t)={q_t:.4e} C, V_C={v_c:.4f} V, W_dissipada={w_dissipada:.4e} J",
@@ -774,9 +861,9 @@ def transitori_circuit_rc_carrega_descarrega(entrada: dict[str, Any], traza: Tra
 
 def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Conversión de galvanómetro a amperímetro (shunt) y voltímetro (multiplicador) (Tipler §25.5)."""
-    rg = float(entrada.get("Rg", 50.0))
-    ifs = float(entrada.get("Ifs", 50.0e-6))
-    tipus = str(entrada.get("tipus", "amperimetre")).lower()
+    rg = num(entrada, "Rg")
+    ifs = num(entrada, "Ifs")
+    tipus = str(req(entrada, "tipus")).lower()
 
     if rg <= 0 or ifs <= 0:
         raise error("BAD_INPUT", "Rg e Ifs deben ser mayores que cero")
@@ -784,7 +871,7 @@ def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza
     v_fs = ifs * rg
 
     if tipus == "amperimetre":
-        i_max = float(entrada.get("escala_max", 0.1))
+        i_max = num(entrada, "escala_max")
         if i_max <= ifs:
             raise error("BAD_INPUT", f"escala_max ({i_max} A) debe ser mayor que el fondo de escala ({ifs} A)")
 
@@ -798,6 +885,9 @@ def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza
         traza.add(
             kind="metodo",
             rule="instrument.amperimetre.shunt",
+        latex=LF.sistema(
+            LF.ec(r"R_{p}", r"\frac{«Ig»·«Rg»}{«Im» - «Ig»}", _v(Ig=("I_{g}", ifs), Rg=("R_{g}", rg), Im=(r"I_{\max}", i_max)), rp, r"\Omega"),
+            LF.ec(r"R_{A}", r"\frac{«Rg»·«Rp»}{«Rg» + «Rp»}", _v(Rg=("R_{g}", rg), Rp=("R_{p}", rp)), ra, r"\Omega")),
             label="Amperímetro con shunt",
             before=f"Rg={rg} Ohm, Ifs={ifs*1e6:.1f} uA, Imax={i_max} A",
             after=f"Rp={rp:.6e} Ohm, Ra={ra:.6e} Ohm",
@@ -820,7 +910,7 @@ def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza
         }
 
     elif tipus == "voltimetre":
-        v_max = float(entrada.get("escala_max", 10.0))
+        v_max = num(entrada, "escala_max")
         if v_max <= v_fs:
             raise error("BAD_INPUT", f"escala_max ({v_max} V) debe ser mayor que Vfs ({v_fs} V)")
 
@@ -834,6 +924,9 @@ def adaptacio_galvanometre_amperimetre_voltimetre(entrada: dict[str, Any], traza
         traza.add(
             kind="metodo",
             rule="instrument.voltimetre.serie",
+        latex=LF.sistema(
+            LF.ec(r"R_{s}", r"\frac{«Vm» - «Ig»·«Rg»}{«Ig»}", _v(Ig=("I_{g}", ifs), Rg=("R_{g}", rg), Vm=(r"V_{\max}", v_max)), rs, r"\Omega"),
+            LF.ec(r"R_{V}", "«Rg» + «Rs»", _v(Rg=("R_{g}", rg), Rs=("R_{s}", rs)), rv, r"\Omega")),
             label="Voltímetro con resistencia serie",
             before=f"Rg={rg} Ohm, Ifs={ifs*1e6:.1f} uA, Vmax={v_max} V",
             after=f"Rs={rs:.2f} Ohm, Rv={rv:.2f} Ohm, Sensibilitat={sensibilitat:.1f} Ohm/V",

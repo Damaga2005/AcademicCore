@@ -27,6 +27,10 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
+    vector,
 )
 
 # Constantes físicas universales
@@ -38,33 +42,35 @@ T_SIDERAL_TIERRA = 86164.09  # s (~23h 56m 4s)
 
 def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para campo gravitatorio newtoniano, satélites, energía y potencial."""
-    G = float(entrada.get("G", G_CONST))
-    M = float(entrada.get("M_central_kg", entrada.get("M", M_TIERRA)))
-    R = float(entrada.get("R_cuerpo_m", entrada.get("R", R_TIERRA)))
+    G = num(entrada, "G")
+    if G <= 0:
+        raise error("BAD_INPUT", "La constante G debe ser estrictamente positiva")
 
-    if M <= 0 or R <= 0 or G <= 0:
-        return error("BAD_INPUT", "Masa central, radio y constante G deben ser estrictamente positivos")
-
-    modo = str(entrada.get("modo", "satelite_orbita")).lower()
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in ("superposicion_masas", "satelite_orbita", "geoestacionario"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo} (superposicion_masas, satelite_orbita, geoestacionario)")
 
     # -----------------------------------------------------------------------
     # MODO 1: SUPERPOSICIÓN DE MASAS DISCRETAS (PUNTOS DE CAMPO Y POTENCIAL)
     # -----------------------------------------------------------------------
-    if modo == "superposicion_masas" or "masas" in entrada:
-        masas = entrada.get("masas", [])
-        punto_eval = [float(x) for x in entrada.get("punto_eval", [0.0, 0.0, 0.0])]
+    if modo == "superposicion_masas":
+        masas = req(entrada, "masas")
+        if not isinstance(masas, (list, tuple)) or not masas or not all(isinstance(m, dict) for m in masas):
+            raise error("BAD_INPUT", "«masas» debe ser una lista no vacía de objetos {m_kg, pos}")
+        punto_eval = vector(entrada, "punto_eval")
 
         g_vec = [0.0, 0.0, 0.0]
         v_total = 0.0
 
         for mi in masas:
-            m_val = float(mi.get("m_kg", mi.get("m", 1.0)))
-            pos = [float(x) for x in mi.get("pos", [0.0, 0.0, 0.0])]
+            m_val = num(mi, "m_kg", "m")
+            pos = vector(mi, "pos")
             # Vector desde masa a punto: r_vec = punto - pos
             diff = [p - q for p, q in zip(punto_eval, pos)]
             dist = math.sqrt(sum(d**2 for d in diff))
             if dist < 1e-9:
-                continue
+                # antes se saltaba la masa en silencio: el campo de una masa puntual en su posición no existe
+                raise error("PHYSICAL_LIMIT", "el punto de evaluación coincide con una masa puntual")
 
             # Campo gravitatorio g_i = -G * m / dist^2 * (diff / dist)
             factor_g = -G * m_val / (dist**3)
@@ -105,27 +111,32 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
     # -----------------------------------------------------------------------
     # MODO 2: SATÉLITES, ÓRBITAS CIRCULARES, ESCAPE Y ENERGÍA (Por defecto)
     # -----------------------------------------------------------------------
-    m_sat = float(entrada.get("m_satelite_kg", entrada.get("m", 1000.0)))
+    M = num(entrada, "M_central_kg", "M")
+    R = num(entrada, "R_cuerpo_m", "R")
+    if M <= 0 or R <= 0:
+        raise error("BAD_INPUT", "Masa central y radio deben ser estrictamente positivos")
+    m_sat = num(entrada, "m_satelite_kg", "m")
 
     # Radio de la órbita (directo r o a partir de altura h sobre la superficie)
-    if "r_orbita_m" in entrada or "distancia_r_m" in entrada or "r_m" in entrada:
-        r_orb = float(entrada.get("r_orbita_m", entrada.get("distancia_r_m", entrada.get("r_m", R))))
+    if any(entrada.get(k) is not None for k in ("r_orbita_m", "distancia_r_m", "r_m")):
+        r_orb = num(entrada, "r_orbita_m", "distancia_r_m", "r_m")
         h_orb = r_orb - R
-    elif "h_altura_m" in entrada or "altura_km" in entrada:
-        h_orb = float(entrada.get("h_altura_m", float(entrada.get("altura_km", 600.0)) * 1000.0))
+    elif entrada.get("h_altura_m") is not None:
+        h_orb = num(entrada, "h_altura_m")
+        r_orb = R + h_orb
+    elif entrada.get("altura_km") is not None:
+        h_orb = num(entrada, "altura_km") * 1000.0
         r_orb = R + h_orb
     elif modo == "geoestacionario":
         # Periodo sideral
-        T_geo = float(entrada.get("periodo_sideral_s", T_SIDERAL_TIERRA))
+        T_geo = num(entrada, "periodo_sideral_s")
         r_orb = ((G * M * (T_geo**2)) / (4.0 * (math.pi**2))) ** (1.0 / 3.0)
         h_orb = r_orb - R
     else:
-        # Altura típica de satélite LEO por defecto (h = 600 km)
-        h_orb = 600.0e3
-        r_orb = R + h_orb
+        raise falta("r_orbita_m", "h_altura_m", "altura_km", "periodo_sideral_s (modo geoestacionario)")
 
     if r_orb < R:
-        return error("BAD_INPUT", "El radio de la órbita no puede ser inferior al radio del cuerpo central")
+        raise error("BAD_INPUT", "El radio de la órbita no puede ser inferior al radio del cuerpo central")
 
     # 1. Gravedad en superficie g0 y gravedad a la altura h:
     g0 = (G * M) / (R**2)
@@ -163,8 +174,11 @@ def calculadora_camp_gravitatori_newtonia(entrada: dict[str, Any], traza: Trace)
 
     # 7. Maniobra de cambio de órbita (si se proporciona r2 o h2):
     cambio_orbita = None
-    if "r_orbita_destino_m" in entrada or "altura_destino_km" in entrada:
-        r_dest = float(entrada.get("r_orbita_destino_m", R + float(entrada.get("altura_destino_km", 1000.0)) * 1000.0))
+    if entrada.get("r_orbita_destino_m") is not None or entrada.get("altura_destino_km") is not None:
+        if entrada.get("r_orbita_destino_m") is not None:
+            r_dest = num(entrada, "r_orbita_destino_m")
+        else:
+            r_dest = R + num(entrada, "altura_destino_km") * 1000.0
         E_m_dest = -(G * M * m_sat) / (2.0 * r_dest)
         delta_E_maniobra = E_m_dest - E_mecanica_orb
         v_orb_dest = math.sqrt((G * M) / r_dest)

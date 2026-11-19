@@ -28,6 +28,7 @@ def test_velocitat_deriva_densitat_corrent():
             "radi": 0.815e-3,
             "n": 8.47e28,
             "L": 1.0,
+            "q": 1.602176634e-19,
         },
     })
     assert res.ok
@@ -50,6 +51,7 @@ def test_resistencia_geometria_temperatura():
             "T": 40.0,
             "T0": 20.0,
             "I": 1.3,
+            "geometria": "fil_longitudinal",
         },
     })
     assert res.ok
@@ -250,6 +252,8 @@ def test_selector_velocitats_wien():
         "entrada": {
             "E": 2.0e5,
             "B": 0.30,
+            "v_particula": 666666.6666666667,
+            "q": 1.602176634e-19,
         },
     })
     assert res.ok
@@ -266,6 +270,8 @@ def test_experiment_thomson_relacio_qm():
             "B": 1.4e-4,
             "x1": 0.04,
             "x2": 0.30,
+            "q": -1.602176634e-19,
+            "m": 9.1093837015e-31,
         },
     })
     assert res.ok
@@ -338,6 +344,7 @@ def test_moment_dipolar_magnetic_i_efecte_hall():
             "I": 2.5,
             "B": 1.25,
             "n": 5.85e28,
+            "q": 1.602176634e-19,
         },
     })
     assert res_hall.ok
@@ -418,6 +425,7 @@ def test_forca_entre_fils_paral_lels_i_balanca_corrent():
             "I": 15.0,
             "distancia": 0.0015,
             "L": 0.50,
+            "g": 9.80665,
         },
     })
     assert res.ok
@@ -545,6 +553,7 @@ def test_autoinduccio_geometries_canoniques():
             "N": 100.0,
             "l": 0.10,
             "area": 5.0e-4,
+            "Km": 1.0,
         },
     })
     assert res.ok
@@ -648,6 +657,7 @@ def test_ona_electromagnetica_plana_relacions():
         "entrada": {
             "E0": 18.0,
             "frequencia_Hz": 1.0e8,
+            "polaritzacio": "lineal",
         },
     })
     assert res.ok

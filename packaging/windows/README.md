@@ -61,3 +61,22 @@ Remove-Item -Recurse -Force dist, build
   instancia única, icono como recurso, AppUserModelID.
 - NOT VERIFIED (sin admin ni 2ª máquina): Start Menu, ejecución del
   uninstall, clean machine, monitor físico a 125/150/200 % y DPI mixto.
+
+## Fase 2: QtWebEngine y KaTeX (añadido 2026-11-18, NO VERIFICADO en Windows)
+
+`academicore.spec` incluye ahora `resources/katex` y `resources/latex`, y declara
+`PySide6.QtWebEngineCore` y `PySide6.QtWebEngineWidgets` como `hiddenimports`
+(la vista de pasos los importa de forma diferida). Nadie ha generado ni probado
+todavía el `.exe` con estos cambios. Comprobación pendiente en Windows:
+
+1. Construir con los comandos de arriba y anotar el tamaño de `dist/AcademicCore/`
+   (antes: ~180 MB) y el del instalador (antes: ~72 MB).
+2. Verificar que existen `dist/AcademicCore/_internal/PySide6/QtWebEngineProcess.exe`,
+   `.../PySide6/resources/qtwebengine_*.pak` y
+   `.../academic_core/resources/katex/katex.min.js`.
+3. Abrir la vista de pasos LaTeX (cuando esté conectada a un panel) y confirmar que
+   las fórmulas se tipografían sin red. Para probarla antes, desde el `.exe` no hay
+   atajo: hace falta la tanda de MathLab.
+4. Con `ACORE_NO_WEBENGINE=1`, confirmar que la vista cae a texto con su aviso.
+
+Hasta tener ese resultado, el empaquetado con QtWebEngine cuenta como **no verificado**.

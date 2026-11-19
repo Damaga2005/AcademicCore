@@ -27,6 +27,8 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -42,17 +44,17 @@ ETA_0 = 120.0 * math.pi              # Ohm (~376.9911 Ohm)
 
 def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Transforma entre dominio temporal y dominio fasorial y calcula el vector de Poynting promedio."""
-    modo = str(entrada.get("modo", "fasor_a_temporal")).lower()
-    frecuencia = float(entrada.get("frecuencia", 1.0e8))
-    omega = 2.0 * math.pi * frecuencia
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in ("fasor_a_temporal", "temporal_a_fasor"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo}")
 
     if modo == "fasor_a_temporal":
-        ex_re = float(entrada.get("Ex_re", 0.0))
-        ex_im = float(entrada.get("Ex_im", 0.0))
-        ey_re = float(entrada.get("Ey_re", 0.0))
-        ey_im = float(entrada.get("Ey_im", 0.0))
-        ez_re = float(entrada.get("Ez_re", 0.0))
-        ez_im = float(entrada.get("Ez_im", 0.0))
+        ex_re = num(entrada, "Ex_re")
+        ex_im = num(entrada, "Ex_im")
+        ey_re = num(entrada, "Ey_re")
+        ey_im = num(entrada, "Ey_im")
+        ez_re = num(entrada, "Ez_re")
+        ez_im = num(entrada, "Ez_im")
 
         Ex_complex = complex(ex_re, ex_im)
         Ey_complex = complex(ey_re, ey_im)
@@ -102,13 +104,13 @@ def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace
             "hipotesis": (("regim_cw_monocromatic", "cumplida"),),
         }
     else:
-        terminos = entrada.get("terminos", [])
+        terminos = req(entrada, "terminos")
         fasor_total = complex(0.0, 0.0)
 
         for t in terminos:
-            amp = float(t.get("amplitud", 1.0))
-            fase = float(t.get("fase", 0.0))
-            es_seno = bool(t.get("es_seno", False))
+            amp = num(t, "amplitud")
+            fase = num(t, "fase")
+            es_seno = bool(req(t, "es_seno"))
             if es_seno:
                 fasor_total += amp * complex(0.0, -1.0) * cmath.exp(1j * fase)
             else:
@@ -153,10 +155,10 @@ def conversio_temporal_fasorial_i_poynting(entrada: dict[str, Any], traza: Trace
 
 def espectre_freq_i_propagacio_medi(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Calcula la longitud de onda y número de onda en el vacío y medios dieléctricos según la frecuencia."""
-    f = float(entrada.get("frecuencia", 1.0e8))
-    epsilon_r = float(entrada.get("epsilon_r", 1.0))
-    mu_r = float(entrada.get("mu_r", 1.0))
-    c = float(entrada.get("c", C_LIGHT_EXAM))
+    f = num(entrada, "frecuencia")
+    epsilon_r = num(entrada, "epsilon_r")
+    mu_r = num(entrada, "mu_r")
+    c = num(entrada, "c")
 
     n = math.sqrt(epsilon_r * mu_r)
     v_fase = c / n
@@ -234,24 +236,26 @@ def espectre_freq_i_propagacio_medi(entrada: dict[str, Any], traza: Trace) -> di
 
 def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Resuelve ondas planas 1D en medios simples, fasores de E y H y vector de Poynting."""
-    direccion = str(entrada.get("direccion", "+z")).lower()
-    f = float(entrada.get("frecuencia", 1.0e8))
-    H0 = float(entrada.get("H0", 1.0 / math.pi))
-    dir_H = entrada.get("dir_H", [1.0, 1.0, 0.0])
-    n = float(entrada.get("n", 1.0))
-    c = float(entrada.get("c", C_LIGHT_EXAM))
+    direccion = str(req(entrada, "direccion")).lower()
+    f = num(entrada, "frecuencia")
+    H0 = num(entrada, "H0")
+    dir_H = req(entrada, "dir_H")
+    n = num(entrada, "n")
+    c = num(entrada, "c")
 
     signo_k = -1.0 if "-" in direccion else 1.0
     if "x" in direccion:
         u_k = [signo_k, 0.0, 0.0]
     elif "y" in direccion:
         u_k = [0.0, signo_k, 0.0]
-    else:
+    elif "z" in direccion:
         u_k = [0.0, 0.0, signo_k]
+    else:
+        raise error("BAD_INPUT", f"direccion no soportada: {direccion}")
 
     norm_dH = math.sqrt(sum(comp**2 for comp in dir_H))
     if norm_dH == 0:
-        return error("Dirección de campo magnético no puede ser nula.")
+        raise error("BAD_INPUT", "Dirección de campo magnético no puede ser nula.")
     u_H = [comp / norm_dH for comp in dir_H]
 
     v_fase = c / n
@@ -328,20 +332,22 @@ def ona_plana_1d_harmonico_medi(entrada: dict[str, Any], traza: Trace) -> dict[s
 
 def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Resuelve ondas planas 3D en medios dieléctricos con componentes complejas y transversales."""
-    n = float(entrada.get("n", 3.0))
-    c = float(entrada.get("c", C_LIGHT_EXAM))
-    k_vec = entrada.get("k_vec", [2.0 * math.pi, math.sqrt(3.0) * math.pi, math.sqrt(2.0) * math.pi])
+    n = num(entrada, "n")
+    c = num(entrada, "c")
+    k_vec = req(entrada, "k_vec")
 
-    Ey_re = float(entrada.get("Ey_re", math.sqrt(6.0)))
-    Ey_im = float(entrada.get("Ey_im", math.sqrt(6.0)))
-    Ez_re = float(entrada.get("Ez_re", -3.0))
-    Ez_im = float(entrada.get("Ez_im", -1.0))
+    Ey_re = num(entrada, "Ey_re")
+    Ey_im = num(entrada, "Ey_im")
+    Ez_re = num(entrada, "Ez_re")
+    Ez_im = num(entrada, "Ez_im")
 
     Ey = complex(Ey_re, Ey_im)
     Ez = complex(Ez_re, Ez_im)
 
     kx, ky, kz = float(k_vec[0]), float(k_vec[1]), float(k_vec[2])
     k_mod = math.sqrt(kx**2 + ky**2 + kz**2)
+    if k_mod <= 0:
+        raise error("BAD_INPUT", "k_vec no puede ser el vector nulo")
     u_k = [kx / k_mod, ky / k_mod, kz / k_mod]
 
     v_fase = c / n
@@ -353,7 +359,7 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
     if abs(kx) > 1e-12:
         D_complex = -(ky * Ey + kz * Ez) / kx
     else:
-        D_complex = complex(float(entrada.get("D_re", 0.0)), float(entrada.get("D_im", 0.0)))
+        D_complex = complex(num(entrada, "D_re"), num(entrada, "D_im"))
 
     Ex = D_complex
 
@@ -427,9 +433,9 @@ def ona_plana_3d_complexa_transversalitat(entrada: dict[str, Any], traza: Trace)
 
 def inversio_parametres_ona_plana_i_potencia(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Invierten parámetros reales (a, b, c) y amplitud E0 a partir de transversales y potencia."""
-    f = float(entrada.get("frecuencia", 600.0e6))
-    Pav_mod = float(entrada.get("potencia_media", 6.0e-3))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    f = num(entrada, "frecuencia")
+    Pav_mod = num(entrada, "potencia_media")
+    c_light = num(entrada, "c")
 
     eta = ETA_0
     k_teorico = 2.0 * math.pi * f / c_light
@@ -488,9 +494,9 @@ def inversio_parametres_ona_plana_i_potencia(entrada: dict[str, Any], traza: Tra
 
 def ona_plana_medi_permetivitat_i_potencia_ajustada(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Calcula frecuencia, campo y amplitud E0 en medio dielectrico con densidad de potencia proporcional a eta."""
-    epsilon_r = float(entrada.get("epsilon_r", 4.0))
-    k_y = float(entrada.get("k_y", 3.0 * math.pi))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    epsilon_r = num(entrada, "epsilon_r")
+    k_y = num(entrada, "k_y")
+    c_light = num(entrada, "c")
 
     n = math.sqrt(epsilon_r)
     eta = ETA_0 / n
@@ -542,15 +548,15 @@ def ona_plana_medi_permetivitat_i_potencia_ajustada(entrada: dict[str, Any], tra
 
 def ona_plana_triada_ortogonal_camp_i_propagacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Determina la dirección de propagación u_k y campo complementario a partir de direcciones de E y H."""
-    dir_H = entrada.get("dir_H", [1.0, 3.0, 0.0])
-    dir_E = entrada.get("dir_E", [3.0, -1.0, math.sqrt(6.0)])
-    H0 = float(entrada.get("H0", 0.13))
-    f = float(entrada.get("frecuencia", 15.0e6))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    dir_H = req(entrada, "dir_H")
+    dir_E = req(entrada, "dir_E")
+    H0 = num(entrada, "H0")
+    f = num(entrada, "frecuencia")
+    c_light = num(entrada, "c")
 
     dot_EH = sum(e * h for e, h in zip(dir_E, dir_H))
     if not math.isclose(dot_EH, 0.0, abs_tol=1e-7):
-        return error("BAD_INPUT", f"Las direcciones de E y H no son ortogonales: dot product = {dot_EH}")
+        raise error("BAD_INPUT", f"Las direcciones de E y H no son ortogonales: dot product = {dot_EH}")
 
     norm_E = math.sqrt(sum(e**2 for e in dir_E))
     norm_H = math.sqrt(sum(h**2 for h in dir_H))
@@ -611,19 +617,19 @@ def ona_plana_triada_ortogonal_camp_i_propagacio(entrada: dict[str, Any], traza:
 
 def flux_potencia_superficie_finita_apertura(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Integra el flujo del vector de Poynting a través de una apertura plana rectangular."""
-    kx = float(entrada.get("kx", -2.0 * math.sqrt(2.0) * math.pi))
-    ky = float(entrada.get("ky", 2.0 * math.sqrt(2.0) * math.pi))
-    kz = float(entrada.get("kz", 0.0))
-    potencia_total_W = float(entrada.get("potencia_total_W", 11.7e-3))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    kx = num(entrada, "kx")
+    ky = num(entrada, "ky")
+    kz = num(entrada, "kz")
+    potencia_total_W = num(entrada, "potencia_total_W")
+    c_light = num(entrada, "c")
 
     k_mod = math.sqrt(kx**2 + ky**2 + kz**2)
     f = k_mod * c_light / (2.0 * math.pi)
     longitud_onda = c_light / f
     u_k = [kx / k_mod, ky / k_mod, kz / k_mod]
 
-    n_sup = entrada.get("normal_superficie", [-1.0, 0.0, 0.0])
-    area = entrada.get("area_m2", 2.0 * (longitud_onda**2))
+    n_sup = req(entrada, "normal_superficie")
+    area = req(entrada, "area_m2")
 
     dot_kn = abs(sum(u * n for u, n in zip(u_k, n_sup)))
 
@@ -675,10 +681,10 @@ def flux_potencia_superficie_finita_apertura(entrada: dict[str, Any], traza: Tra
 
 def reconstruccio_ona_restriccions_geometriches(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Resuelve la dirección y fasores de onda bajo ligaduras de ángulo y componentes nulas."""
-    f = float(entrada.get("frecuencia", 450.0e6))
-    Pav_mod = float(entrada.get("potencia_media", 1.0))
-    angulo_y_rad = float(entrada.get("angulo_y_rad", math.pi / 3.0))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    f = num(entrada, "frecuencia")
+    Pav_mod = num(entrada, "potencia_media")
+    angulo_y_rad = num(entrada, "angulo_y_rad")
+    c_light = num(entrada, "c")
 
     eta = ETA_0
     k0 = 2.0 * math.pi * f / c_light
@@ -738,11 +744,11 @@ def reconstruccio_ona_restriccions_geometriches(entrada: dict[str, Any], traza: 
 
 def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Extrae el parámetro complejo de polarización A a partir de potencia y anulación instantánea."""
-    n = float(entrada.get("n", 3.0))
-    f = float(entrada.get("frecuencia", 300.0e6))
-    E0 = float(entrada.get("E0", 30.0 * math.pi))
-    Pav_mod = float(entrada.get("potencia_media", 60.0 * math.pi))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    n = num(entrada, "n")
+    f = num(entrada, "frecuencia")
+    E0 = num(entrada, "E0")
+    Pav_mod = num(entrada, "potencia_media")
+    c_light = num(entrada, "c")
 
     eta = ETA_0 / n
     k_mod = 2.0 * math.pi * f * n / c_light
@@ -811,10 +817,10 @@ def ona_plana_condicions_contorn_fase_i_polaritzacio(entrada: dict[str, Any], tr
 
 def difraccio_obertura_i_criteri_ona_plana(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Evalúa la validez de la aproximación de onda plana frente a la difracción por apertura."""
-    f = float(entrada.get("frecuencia", 1.0e9))
-    diametro_apertura = float(entrada.get("diametro_apertura", 1.0))
-    distancia_L = float(entrada.get("distancia_L", 5.0))
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
+    f = num(entrada, "frecuencia")
+    diametro_apertura = num(entrada, "diametro_apertura")
+    distancia_L = num(entrada, "distancia_L")
+    c_light = num(entrada, "c")
 
     longitud_onda = c_light / f
     radio_w0 = diametro_apertura / 2.0

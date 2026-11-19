@@ -18,7 +18,15 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contrato import (
+    angulo_rad,
+    error,
+    falta,
+    num,
+    req,
+    unsupported,
+)
 
 # Constantes físicas fundamentales (CODATA / UPC)
 G_GRAV = 6.67430e-11       # N m^2 / kg^2
@@ -36,7 +44,7 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
       fuerzas: lista de vectores [[Fx, Fy, Fz], ...]
       aceleracion: (opcional) vector [ax, ay, az] para despejar fuerza
     """
-    m = float(entrada.get("m", 1.0))
+    m = num(entrada, "m")
     if m <= 0:
         raise error("BAD_MASS", "La masa inercial debe ser estrictamente positiva")
 
@@ -57,6 +65,16 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             before=f"m={m} kg, N_fuerzas={len(fuerzas)}",
             after=f"F_R={f_res} N, a={a_calc} m/s^2",
             why="Principio de superposición de fuerzas vectoriales e inercia newtoniana (Ecs. 1.40 y 1.44)",
+            latex=LF.sistema(
+                LF.ec_vector(r"\vec{F}_{R}", r"\sum_{i} \vec{F}_{i}",
+                             [" + ".join(f"«f{i}{c}»" for i in range(len(fuerzas))) for c in "xyz"],
+                             {k: v for i, f in enumerate(fuerzas)
+                              for k, v in LF.componentes(f"f{i}", f"F_{{{i + 1}}}", f).items()},
+                             f_res, "N"),
+                LF.ec_vector(r"\vec{a}", r"\frac{\vec{F}_{R}}{m}",
+                             [rf"\frac{{«F{c}»}}{{«m»}}" for c in "xyz"],
+                             LF.componentes("F", "F_{R}", f_res) | {"m": ("m", m)}, a_calc, "m/s^{2}"),
+            ),
         )
 
         # Segundo camino: equilibrio dinámico de d'Alembert Sum(F) - m*a = 0
@@ -98,6 +116,8 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             before=f"m={m} kg, a={(ax, ay, az)} m/s^2",
             after=f"F={f_res} N",
             why="Despeje directo de la segunda ley de Newton.",
+            latex=LF.ec_vector(r"\vec{F}", r"m\,\vec{a}", [f"«m»·«a{c}»" for c in "xyz"],
+                               LF.componentes("a", "a", (ax, ay, az)) | {"m": ("m", m)}, f_res, "N"),
         )
 
         sello = Seal(VERIFIED, "consistencia_dimensional", "F = m*a verificado")
@@ -124,16 +144,20 @@ def leyes_newton(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         raise error("BAD_INPUT", "Se requiere lista de 'fuerzas' o vector de 'aceleracion'")
 
 
+def _val_g(g0, r_t, h):
+    return {"g0": ("g_{0}", g0), "R": ("R_{T}", r_t), "h": ("h", h)}
+
+
 def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Calcula la gravedad efectiva a una altura h sobre la superficie terrestre (UPC Ec. 1.46 y 1.47).
 
     Fuerza exacta: g(h) = G * M_T / (R_T + h)^2
     Aproximación lineal de primer orden para h << R_T: g(h) ≈ g_0 * (1 - 2*h/R_T)
     """
-    h = float(entrada.get("h", 0.0))
-    g0 = float(entrada.get("g0", 9.81))
-    r_t = float(entrada.get("R_T", RADIO_TIERRA))
-    m = float(entrada.get("m", 1.0))
+    h = num(entrada, "h")
+    g0 = num(entrada, "g0")
+    r_t = num(entrada, "R_T")
+    m = num(entrada, "m")
 
     if h < -r_t:
         raise error("BAD_HEIGHT", "La altura no puede ser inferior a -R_T")
@@ -154,6 +178,12 @@ def gravedad_efectiva(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
         before=f"h={h} m, g0={g0} m/s^2, R_T={r_t} m",
         after=f"g_exacta={g_exacto:.5g} m/s^2, g_aprox={g_aprox:.5g} m/s^2, error_rel={err_rel*100:.3g}%",
         why="Desarrollo en serie de Taylor de (1 + h/R_T)^(-2) ≈ 1 - 2h/R_T para h << R_T (Ec. 1.47).",
+        latex=LF.sistema(
+            LF.ec(r"g(h)", r"«g0»·\left(\frac{«R»}{«R» + «h»}\right)^{2}", _val_g(g0, r_t, h), g_exacto,
+                  "m/s^{2}"),
+            LF.ec(r"g(h)", r"«g0»·\left(1 - \frac{2·«h»}{«R»}\right)", _val_g(g0, r_t, h), g_aprox,
+                  "m/s^{2}").replace(r"g(h)\;=\;", r"g(h)\;\approx\;", 1),
+        ),
     )
 
     sello = Seal(
@@ -194,10 +224,9 @@ def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
       Vertical: N * cos(alpha) - m*g = 0  => N = m*g / cos(alpha)
       Horizontal: N * sin(alpha) = m * a   => a = g * tan(alpha)
     """
-    alpha_deg = entrada.get("alpha_grados")
-    alpha_rad = float(entrada.get("alpha", math.radians(float(alpha_deg))) if alpha_deg is not None else entrada.get("alpha", 0.5))
-    m = float(entrada.get("m", 1.0))
-    g = float(entrada.get("g", 9.81))
+    alpha_rad = angulo_rad(entrada, "alpha", "alpha_grados")
+    m = num(entrada, "m")
+    g = num(entrada, "g")
 
     if not (0 < alpha_rad < math.pi / 2.0):
         raise error("BAD_ANGLE", "El ángulo de la cuña debe estar en (0, pi/2) rad")
@@ -214,6 +243,13 @@ def cuna_sin_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
         before=f"alpha={math.degrees(alpha_rad):.3g}°, m={m} kg, g={g} m/s^2",
         after=f"a={a_req:.4g} m/s^2, N={N:.4g} N",
         why="Condición de aceleración vertical nula y reposo relativo sobre la cuña (Ecs. Ejemplo 1.e6).",
+        latex=LF.sistema(
+            LF.ec("a", r"«g»·\tan «al»", {"g": ("g", g), "al": (r"\alpha", math.degrees(alpha_rad), "°")},
+                  a_req, "m/s^{2}"),
+            LF.ec("N", r"\frac{«m»·«g»}{\cos «al»}",
+                  {"m": ("m", m), "g": ("g", g), "al": (r"\alpha", math.degrees(alpha_rad), "°")},
+                  N, "N"),
+        ),
     )
 
     # Segundo camino: sistema de referencia móvil no inercial solidario a la cuña
@@ -259,10 +295,10 @@ def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
     Posición: x(t) = v0 * tau * (1 - exp(-t / tau))
     Distancia máxima de parada asintótica: x_max = v0 * tau
     """
-    m = float(entrada.get("m", 1.0))
-    b = float(entrada.get("b", 0.10))
-    v0 = float(entrada.get("v0", 10.0))
-    t = float(entrada.get("t", 10.0))
+    m = num(entrada, "m")
+    b = num(entrada, "b")
+    v0 = num(entrada, "v0")
+    t = num(entrada, "t")
 
     if m <= 0 or b <= 0:
         raise error("BAD_PARAMETERS", "La masa m y el coeficiente de rozamiento viscoso b deben ser estrictamente positivos")
@@ -280,6 +316,14 @@ def friccion_viscosa_1d(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]
         before=f"m={m} kg, b={b} Ns/m, v0={v0} m/s, t={t} s",
         after=f"tau={tau:.4g} s, v(t)={v_t:.4g} m/s, x(t)={x_t:.4g} m, x_max={x_max:.4g} m",
         why="Segunda ley de Newton con fuerza disipativa lineal m*dv/dt = -b*v (Ecs. 1.50 y 1.54).",
+        latex=LF.sistema(
+            LF.ec(r"\tau", r"\frac{«m»}{«b»}", {"m": ("m", m), "b": ("b", b)}, tau, "s"),
+            LF.ec("v(t)", r"«v0»·\mathrm{e}^{-«t»/«tau»}",
+                  {"v0": ("v_{0}", v0), "t": ("t", t), "tau": (r"\tau", tau)}, v_t, "m/s"),
+            LF.ec("x(t)", r"«v0»·«tau»·\left(1 - \mathrm{e}^{-«t»/«tau»}\right)",
+                  {"v0": ("v_{0}", v0), "t": ("t", t), "tau": (r"\tau", tau)}, x_t, "m"),
+            LF.ec(r"x_{\max}", r"«v0»·«tau»", {"v0": ("v_{0}", v0), "tau": (r"\tau", tau)}, x_max, "m"),
+        ),
     )
 
     # Segundo camino independiente: balance de trabajo y energía cinética
@@ -324,10 +368,10 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
       v_final: [vx, vy, vz]
       delta_t: (opcional) tiempo de interacción en segundos
     """
-    m = float(entrada.get("m", 1.0))
-    v_i = tuple(float(x) for x in entrada.get("v_inicial", [0.0, 0.0, 0.0]))
-    v_f = tuple(float(x) for x in entrada.get("v_final", [0.0, 0.0, 0.0]))
-    delta_t = float(entrada.get("delta_t", 1.0))
+    m = num(entrada, "m")
+    v_i = tuple(float(x) for x in req(entrada, "v_inicial"))
+    v_f = tuple(float(x) for x in req(entrada, "v_final"))
+    delta_t = num(entrada, "delta_t")
 
     p_i = (m * v_i[0], m * v_i[1], m * v_i[2])
     p_f = (m * v_f[0], m * v_f[1], m * v_f[2])
@@ -343,6 +387,16 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
         before=f"m={m} kg, v_i={v_i}, v_f={v_f}, delta_t={delta_t} s",
         after=f"I={impulso} N·s, F_media={f_media} N",
         why="El impulso total de la fuerza resultante es igual al incremento del vector momento lineal (Ecs. 1.37 y 1.39).",
+        latex=LF.sistema(
+            LF.ec_vector(r"\vec{I}", r"m\left(\vec{v}_{f} - \vec{v}_{i}\right)",
+                         [f"«m»·(«f{c}» - «i{c}»)" for c in "xyz"],
+                         LF.componentes("f", "v_{f}", v_f) | LF.componentes("i", "v_{i}", v_i)
+                         | {"m": ("m", m)}, impulso, r"N\cdot s"),
+            LF.ec_vector(r"\vec{F}_{m}", r"\frac{\vec{I}}{\Delta t}",
+                         [rf"\frac{{«I{c}»}}{{«dt»}}" for c in "xyz"],
+                         LF.componentes("I", "I", impulso) | {"dt": (r"\Delta t", delta_t)},
+                         f_media, "N") if delta_t > 0 else "",
+        ),
     )
 
     # Segundo camino: F_media * delta_t == m * (v_f - v_i)
@@ -375,6 +429,24 @@ def impulso_y_momento_lineal(entrada: dict[str, Any], traza: Trace) -> dict[str,
     }
 
 
+def _latex_peralte(cilindro: bool, g, R, mu, th, v_opt, v_min, v_max) -> str:
+    val = {"g": ("g", g), "R": ("R", R), "mu": (r"\mu_{e}", mu), "th": (r"\theta", th, "°")}
+    if cilindro:
+        return LF.ec(r"v_{\min}", r"\sqrt{\frac{«g»·«R»}{«mu»}}", val, v_min, "m/s")
+    lineas = [LF.ec(r"v_{\mathrm{ópt}}", r"\sqrt{«g»·«R»·\tan «th»}", val, v_opt, "m/s")]
+    if math.isfinite(v_max):
+        lineas.append(LF.ec(r"v_{\max}", r"\sqrt{«g»·«R»·\frac{\tan «th» + «mu»}{1 - «mu»·\tan «th»}}",
+                            val, v_max, "m/s"))
+    else:
+        lineas.append(r"1 - \mu_{e}\tan\theta \le 0 \;\Longrightarrow\; v_{\max} = \infty")
+    if v_min > 0:
+        lineas.append(LF.ec(r"v_{\min}", r"\sqrt{«g»·«R»·\frac{\tan «th» - «mu»}{1 + «mu»·\tan «th»}}",
+                            val, v_min, "m/s"))
+    else:
+        lineas.append(r"\tan\theta \le \mu_{e} \;\Longrightarrow\; v_{\min} = 0")
+    return LF.sistema(*lineas)
+
+
 def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Dinámica de giro en curvas peraltadas y cilindros verticales con rozamiento (UPC 1.24, 1.27, P-1.2).
 
@@ -389,14 +461,14 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
       - Cilindro vertical (theta = 90 deg, muro de la muerte):
           v_min = sqrt(g * R / mu_e)
     """
-    R = float(entrada.get("R", 4.0))  # radio en metros
-    mu_e = float(entrada.get("mu_e", 0.0))  # coeficiente estatico
-    g = float(entrada.get("g", 9.81))
+    R = num(entrada, "R")  # radio en metros
+    mu_e = num(entrada, "mu_e")  # coeficiente estatico
+    g = num(entrada, "g")
 
     if R <= 0 or mu_e < 0 or g <= 0:
         raise error("BAD_INPUT", "R > 0, mu_e >= 0 y g > 0 requeridos")
 
-    es_cilindro_vertical = bool(entrada.get("cilindro_vertical", False))
+    es_cilindro_vertical = bool(req(entrada, "cilindro_vertical"))
     if es_cilindro_vertical:
         theta_rad = math.pi / 2.0
         theta_grados = 90.0
@@ -416,8 +488,7 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
             theta_rad = float(entrada["theta_rad"])
             theta_grados = math.degrees(theta_rad)
         else:
-            theta_grados = 0.0
-            theta_rad = 0.0
+            raise falta("theta_grados", "theta_rad")
 
         tan_th = math.tan(theta_rad)
 
@@ -452,6 +523,7 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
         before=f"R={R} m, theta={theta_grados:.3g}°, mu_e={mu_e}",
         after=f"v_optima={v_optima:.3g} m/s, intervalo=[{v_min:.3g}, {v_max:.3g}] m/s",
         why="Equilibrio de fuerzas normales, gravitatorias y de rozamiento con aceleración centrípeta a_c = v^2/R.",
+        latex=_latex_peralte(es_cilindro_vertical, g, R, mu_e, theta_grados, v_optima, v_min, v_max),
     )
 
     # Segundo camino: equilibrio de d'Alembert con fuerza centrífuga F_c = m*v^2/R
@@ -491,6 +563,20 @@ def curva_peraltada_rozamiento(entrada: dict[str, Any], traza: Trace) -> dict[st
     }
 
 
+def _latex_escalera(L, M, Mp, Lp, g, alpha_deg, mu, N1, N2, mu_min, estable) -> str:
+    val = {"L": ("L", L), "M": ("M", M), "Mp": ("M_{p}", Mp), "Lp": ("L_{p}", Lp), "g": ("g", g),
+           "al": (r"\alpha", alpha_deg, "°"), "N1": ("N_{1}", N1), "N2": ("N_{2}", N2)}
+    concl = (r"\mu_{\min} \le \mu \;\Longrightarrow\; \text{equilibrio estable}" if estable
+             else r"\mu_{\min} > \mu \;\Longrightarrow\; \text{la escalera desliza}")
+    return LF.sistema(
+        LF.ec("N_{1}", r"\left(«M» + «Mp»\right)·«g»", val, N1, "N"),
+        LF.ec(r"N_{2} = F_{r}", r"\frac{«g»·\left(\frac{«M»}{2} + «Mp»·\frac{«Lp»}{«L»}\right)}{\tan «al»}",
+              val, N2, "N"),
+        LF.ec(r"\mu_{\min}", r"\frac{«N2»}{«N1»}", val, mu_min),
+        concl,
+    )
+
+
 def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Equilibrio estático de escalera apoyada sobre pared vertical y suelo con rozamiento (UPC Examen 15/01/2021).
 
@@ -503,13 +589,13 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
       Sin carga sobre la escalera (Mp = 0):
         N2 = Mg / (2*tan(alpha)) => mu_min = 1 / (2*tan(alpha))
     """
-    L = float(entrada.get("L", 3.0))       # longitud de la escalera en m
-    M = float(entrada.get("M", 20.0))      # masa de la escalera en kg
-    alpha_deg = float(entrada.get("alpha_grados", 60.0))  # ángulo con el suelo
-    mu = float(entrada.get("mu", 0.30))    # coeficiente estático del suelo
-    g = float(entrada.get("g", 9.80))
-    Mp = float(entrada.get("M_persona", 0.0)) # masa de persona que sube (opcional)
-    Lp = float(entrada.get("L_persona", 0.0)) # distancia subida sobre la escalera (opcional)
+    L = num(entrada, "L")       # longitud de la escalera en m
+    M = num(entrada, "M")      # masa de la escalera en kg
+    alpha_deg = num(entrada, "alpha_grados")  # ángulo con el suelo
+    mu = num(entrada, "mu")    # coeficiente estático del suelo
+    g = num(entrada, "g")
+    Mp = num(entrada, "M_persona") # masa de persona que sube (opcional)
+    Lp = num(entrada, "L_persona") # distancia subida sobre la escalera (opcional)
 
     if L <= 0 or M <= 0 or not (0 < alpha_deg < 90) or g <= 0:
         raise error("BAD_INPUT", "L > 0, M > 0, 0 < alpha < 90 y g > 0 requeridos")
@@ -547,6 +633,7 @@ def escalera_apoyada_estatica(entrada: dict[str, Any], traza: Trace) -> dict[str
         before=f"L={L} m, M={M} kg, alpha={alpha_deg}°, mu={mu}, Mp={Mp} kg",
         after=f"N1={N1:.4g} N, N2=Fr={Fr:.4g} N, mu_min={mu_min:.4g}, estable={estable}",
         why="Condiciones de equilibrio estático de cuerpo rígido sum(F) = 0 y sum(M_O) = 0 (UPC Examen 15/01/2021).",
+        latex=_latex_escalera(L, M, Mp, Lp, g, alpha_deg, mu, N1, N2, mu_min, estable),
     )
 
     # Segundo camino: equilibrio de momentos respecto al extremo superior en la pared O'

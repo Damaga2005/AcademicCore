@@ -39,6 +39,9 @@ from academic_core.domain.circuits.physics.contrato import (
     VERIFIED,
     Seal,
     Trace,
+    error,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m
@@ -51,21 +54,24 @@ LOG10_E = math.log10(math.e)         # ~0.43429448
 
 def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Motor físico universal para medios disipativos, atenuación y reflexión con pérdidas."""
-    c_light = float(entrada.get("c", C_LIGHT_EXAM))
-    frecuencia = float(entrada.get("frecuencia_hz", entrada.get("frecuencia", 1.0e9)))
+    c_light = num(entrada, "c")
+    frecuencia = num(entrada, "frecuencia_hz", "frecuencia")
     omega = 2.0 * math.pi * frecuencia
     k0 = omega / c_light
     lambda0 = c_light / frecuencia
 
-    modo = str(entrada.get("modo", "general")).lower()
+    modo = str(req(entrada, "modo")).lower()
+    if modo not in ("general", "general_semiespacio", "inversion_diferencia_db", "inversion_avalancha_deshielo",
+                    "radar_pulsat", "muro_estratificado_d"):
+        raise error("BAD_INPUT", f"modo no soportado: {modo}")
 
     # -----------------------------------------------------------------------
     # MODO 1: INVERSIÓN POR DIFERENCIA DE ATENUACIÓN EN dB (Problema 10 Test 3)
     # -----------------------------------------------------------------------
     if modo == "inversion_diferencia_db" or "delta_atenuacion_dB" in entrada:
-        d_thick = float(entrada.get("grosor_grueso_m", 500e-6))
-        d_thin = float(entrada.get("grosor_fino_m", 250e-6))
-        delta_dB = float(entrada.get("delta_atenuacion_dB", 31.0))
+        d_thick = num(entrada, "grosor_grueso_m")
+        d_thin = num(entrada, "grosor_fino_m")
+        delta_dB = num(entrada, "delta_atenuacion_dB")
 
         # 10 * log10(exp(2 * delta_d / delta)) = delta_dB
         # 2 * delta_d / delta = ln(10^(delta_dB / 10)) = (delta_dB / 10) * ln(10)
@@ -73,13 +79,13 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         skin_depth = (2.0 * delta_d) / ((delta_dB / 10.0) * math.log(10.0))
 
         # delta = 1 / sqrt(pi * f * mu0 * g) -> g = 1 / (pi * f * mu0 * delta^2)
-        mu_val = float(entrada.get("mu_r", 1.0)) * MU_0
+        mu_val = num(entrada, "mu_r") * MU_0
         g_conductividad = 1.0 / (math.pi * frecuencia * mu_val * (skin_depth**2))
         Rs = 1.0 / (g_conductividad * skin_depth)
 
         # Resistencia eléctrica entre electrodos de ancho w y separación L: R = Rs * (L / w)
-        L_elec = float(entrada.get("longitud_electrodos_m", 0.02))
-        w_elec = float(entrada.get("ancho_electrodos_m", 0.005))
+        L_elec = num(entrada, "longitud_electrodos_m")
+        w_elec = num(entrada, "ancho_electrodos_m")
         R_ohm = Rs * (L_elec / w_elec)
 
         valores = {
@@ -118,7 +124,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     if modo == "inversion_avalancha_deshielo" or ("distancia_nodos_deshielo_m" in entrada and "roe_nieve" in entrada):
         dist_nodos = float(entrada["distancia_nodos_deshielo_m"])
         roe_nieve = float(entrada["roe_nieve"])
-        roe_roca = float(entrada.get("roe_roca", 12.0))
+        roe_roca = num(entrada, "roe_roca")
 
         # En la nieve sobre carretera conductora: d = lambda_0 / (2 * n_nieve)
         # n_nieve = lambda_0 / (2 * d)
@@ -150,7 +156,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         g_roca = ((2.0 * gamma_r)**2) * math.pi * frecuencia * EPSILON_0
 
         # Atenuación de WiFi a f_wifi (ej 2.4 GHz) a través de paredes
-        f_wifi = float(entrada.get("frecuencia_wifi_hz", 2.4e9))
+        f_wifi = num(entrada, "frecuencia_wifi_hz")
         k0_wifi = (2.0 * math.pi * f_wifi) / c_light
         alpha_nieve_wifi = (n_nieve * tan_delta_nieve / 2.0) * k0_wifi
         # Para roca a f_wifi: gamma_r_wifi = gamma_r * sqrt(f/f_wifi)?
@@ -203,21 +209,24 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     # MODO 3: RADAR PULSADO EN MEDIOS CON PÉRDIDAS (Problema 8 y 7)
     # -----------------------------------------------------------------------
     if modo == "radar_pulsat" or "energia_minima_pulso_J" in entrada or "tau_FWHM_s" in entrada:
-        n_medio = float(entrada.get("n", entrada.get("n_r", 4.0)))
-        tan_delta = float(entrada.get("tan_delta", 0.08))
-        Epk = float(entrada.get("E_pico_V_m", 9500.0))
-        tau_fwhm = float(entrada.get("tau_FWHM_s", 12.0e-9))
-        A_rx = float(entrada.get("area_captacion_m2", 0.056))
-        U_min = float(entrada.get("energia_minima_pulso_J", 1.2e-9))
+        n_medio = num(entrada, "n", "n_r")
+        # tan(δ) solo hace falta si la atenuación no se da directamente
+        tan_delta = num(entrada, "tan_delta") if entrada.get("tan_delta") is not None else None
+        Epk = num(entrada, "E_pico_V_m")
+        tau_fwhm = num(entrada, "tau_FWHM_s")
+        A_rx = num(entrada, "area_captacion_m2")
+        U_min = num(entrada, "energia_minima_pulso_J")
 
         # alpha = (n * tan_delta / 2) * k0 (o convenio UPC alpha_a = n * tan_delta / 2)
         if "alpha_atenuacion_Np_m" in entrada:
             alpha = float(entrada["alpha_atenuacion_Np_m"])
-        elif entrada.get("alpha_incluye_k0", False):
-            alpha = (n_medio * tan_delta / 2.0) * k0
+        elif req(entrada, "alpha_incluye_k0"):
+            alpha = (n_medio * num(entrada, "tan_delta") / 2.0) * k0
+        elif entrada.get("alpha") is not None:
+            alpha = num(entrada, "alpha")
         else:
             # Convenio oficial UPC en exámenes de radar pulsado: alpha = n * tan_delta / 2
-            alpha = float(entrada.get("alpha", n_medio * tan_delta / 2.0))
+            alpha = n_medio * num(entrada, "tan_delta") / 2.0
 
         # Energía del pulso recibido a distancia L_R (ida y vuelta: factor 4 * alpha * L_R en potencia):
         # U_rx = (Epk^2 * A_rx * exp(-4 * alpha * L_R) / (60 * sqrt(2 * pi * ln(2)))) * tau_fwhm
@@ -269,21 +278,21 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     # MODO 4: LÁMINA / MURO CON PÉRDIDAS DE GROSOR d (Problema 1 y 2)
     # -----------------------------------------------------------------------
     if modo == "muro_estratificado_d" or "grosor_muro_m" in entrada or "grosor_maximo" in entrada:
-        d_muro = float(entrada.get("grosor_muro_m", entrada.get("d_m", 0.5)))
-        E0i = float(entrada.get("E0_incidente_V_m", 0.1))
+        d_muro = num(entrada, "grosor_muro_m", "d_m")
+        E0i = num(entrada, "E0_incidente_V_m")
 
         if "n_tilde" in entrada:
             n_in = entrada["n_tilde"]
             if isinstance(n_in, (list, tuple)):
                 n_tilde = complex(n_in[0], n_in[1])
             elif isinstance(n_in, dict):
-                n_tilde = complex(n_in.get("re", 1.0), n_in.get("im", 0.0))
+                n_tilde = complex(req(n_in, "re"), req(n_in, "im"))
             else:
                 n_tilde = complex(n_in)
         else:
-            eps_r = float(entrada.get("epsilon_r", 2.25))
-            tan_delta = float(entrada.get("tan_delta", 0.0))
-            g_sigma = float(entrada.get("conductividad_S_m", 0.0))
+            eps_r = num(entrada, "epsilon_r")
+            tan_delta = num(entrada, "tan_delta")
+            g_sigma = num(entrada, "conductividad_S_m")
             eps_im = (eps_r * tan_delta) + (g_sigma / (omega * EPSILON_0)) if omega > 0 else 0.0
             n_tilde = cmath.sqrt(complex(eps_r, -eps_im))
 
@@ -355,10 +364,10 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     # -----------------------------------------------------------------------
     # MODO 5: SEMIESPACIO Y PARÁMETROS GENERALES (Problemas 3, 4, 5, 6)
     # -----------------------------------------------------------------------
-    eps_r = float(entrada.get("epsilon_r", entrada.get("eps_r", 1.0)))
-    tan_delta = float(entrada.get("tan_delta", 0.0))
-    g_conductividad = float(entrada.get("conductividad_S_m", entrada.get("g", 0.0)))
-    mu_r = float(entrada.get("mu_r", 1.0))
+    eps_r = num(entrada, "epsilon_r", "eps_r")
+    tan_delta = num(entrada, "tan_delta")
+    g_conductividad = num(entrada, "conductividad_S_m", "g")
+    mu_r = num(entrada, "mu_r")
     mu_val = mu_r * MU_0
 
     # Pérdida dieléctrica pura más conducción óhmica:
@@ -401,7 +410,7 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
     eta_tilde = (ETA_0 / n_tilde) * mu_r
 
     # Incidencia normal desde medio 1 (por defecto aire n1 = 1)
-    n1 = float(entrada.get("n1", 1.0))
+    n1 = num(entrada, "n1")
     rho = (n1 - n_tilde) / (n1 + n_tilde)
     tau = (2.0 * n1) / (n1 + n_tilde)
     mod_rho = abs(rho)
@@ -414,19 +423,23 @@ def calculadora_medis_amb_perdues_general(entrada: dict[str, Any], traza: Trace)
         roe = float("inf")
 
     # Amplitud de onda incidente
-    E0i = float(entrada.get("E0_incidente_V_m", entrada.get("E0", 10.0)))
-    potencia_incidente_W_m2 = float(entrada.get("potencia_incidente_W_m2", (E0i**2) / (2.0 * ETA_0)))
+    E0i = num(entrada, "E0_incidente_V_m", "E0")
+    # opcional: si no se da, sale de E0 (onda plana en el aire)
+    if entrada.get("potencia_incidente_W_m2") is not None:
+        potencia_incidente_W_m2 = num(entrada, "potencia_incidente_W_m2")
+    else:
+        potencia_incidente_W_m2 = (E0i**2) / (2.0 * ETA_0)
 
     # Potencia transmitida media en z = 0
     # P_trans = (1/2) * Re(E_t * H_t*) = |tau|^2 * |E0i|^2 * nr / (2 * eta0)
     P_trans_0 = (abs(tau)**2) * (E0i**2) * nr / (2.0 * ETA_0)
 
     # Potencia absorbida en espesor z: P_abs = P_trans_0 * (1 - exp(-2 * alpha * z))
-    z_eval = float(entrada.get("distancia_evaluacion_m", 0.01))  # ej 1 cm
+    z_eval = num(entrada, "distancia_evaluacion_m")  # ej 1 cm
     P_abs_z = P_trans_0 * (1.0 - math.exp(-2.0 * alpha * z_eval))
 
     # Sensor a distancia L en el medio disipativo (Problema 5 y 6)
-    L_sensor = float(entrada.get("distancia_sensor_m", 0.05))
+    L_sensor = num(entrada, "distancia_sensor_m")
     P_sensor_densidad = P_trans_0 * math.exp(-2.0 * alpha * L_sensor)
 
     valores = {

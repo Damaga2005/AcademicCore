@@ -21,6 +21,9 @@ from academic_core.domain.circuits.physics.contrato import (
     Seal,
     Trace,
     error,
+    falta,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # H / m (permeabilitat del buit)
@@ -30,9 +33,9 @@ C_LIGHT = 2.99792458e8               # m / s (velocitat exacta de la llum)
 
 def corrent_desplacament_camp_induit_condensador(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Corriente de desplazamiento de Maxwell y campo magnético inducido entre placas circulares (Tipler §30.1)."""
-    R_placa = float(entrada.get("R_placa", 0.03))
-    corrent_I = float(entrada.get("I", 2.5))
-    r = float(entrada.get("r", 0.02))
+    R_placa = num(entrada, "R_placa")
+    corrent_I = num(entrada, "I")
+    r = num(entrada, "r")
 
     if R_placa <= 0 or r < 0:
         raise error("BAD_INPUT", "El radio R_placa > 0 y r >= 0 son requeridos")
@@ -118,7 +121,7 @@ def equacions_maxwell_sistema_integral(entrada: dict[str, Any], traza: Trace) ->
 
 def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Relaciones cinemáticas y dinámicas de ondas electromagnéticas planas (Tipler §30.3)."""
-    mode_pol = str(entrada.get("polaritzacio", "lineal")).lower()
+    mode_pol = str(req(entrada, "polaritzacio")).lower()
 
     if "E0" in entrada:
         e0 = float(entrada["E0"])
@@ -135,8 +138,7 @@ def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) 
         b0 = b_rms * math.sqrt(2.0)
         e0 = b0 * C_LIGHT
     else:
-        e0 = 18.0
-        b0 = e0 / C_LIGHT
+        raise falta("E0", "E_rms", "B0", "B_rms")
 
     if "frequencia_Hz" in entrada:
         f = float(entrada["frequencia_Hz"])
@@ -145,8 +147,7 @@ def ona_electromagnetica_plana_relacions(entrada: dict[str, Any], traza: Trace) 
         long_ona = float(entrada["longitud_ona_m"])
         f = C_LIGHT / long_ona
     else:
-        f = 1.0e8
-        long_ona = C_LIGHT / f
+        raise falta("frequencia_Hz", "longitud_ona_m")
 
     k_ona = 2.0 * math.pi / long_ona
     omega = 2.0 * math.pi * f
@@ -200,7 +201,7 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
         b_rms = e_rms / C_LIGHT
         b0 = e0 / C_LIGHT
     else:
-        e0 = float(entrada.get("E0", 400.0))
+        e0 = num(entrada, "E0")
         e_rms = e0 / math.sqrt(2.0)
         b0 = e0 / C_LIGHT
         b_rms = e_rms / C_LIGHT
@@ -248,8 +249,10 @@ def vector_poynting_i_intensitat(entrada: dict[str, Any], traza: Trace) -> dict[
 
 def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Presión de radiación electromagnética y propulsión fotónica (Tipler §30.4)."""
-    mode_superficie = str(entrada.get("superficie", "absorbent")).lower()
+    mode_superficie = str(req(entrada, "superficie")).lower()
     es_reflector = ("reflect" in mode_superficie)
+    if not es_reflector and "absorb" not in mode_superficie:
+        raise error("BAD_INPUT", f"superficie «{mode_superficie}» no soportada (reflectora, absorbente)")
     factor_refl = 2.0 if es_reflector else 1.0
 
     if "potencia_W" in entrada and "massa_kg" in entrada and "distancia_m" in entrada:
@@ -297,7 +300,7 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
             r_dist = float(entrada["distancia_m"])
             intensitat = p_em / (4.0 * math.pi * r_dist**2)
         else:
-            intensitat = 100.0
+            raise falta("I", "potencia_emisor_W y distancia_m")
 
         pr = factor_refl * intensitat / C_LIGHT
         u_av = intensitat / C_LIGHT
@@ -329,12 +332,12 @@ def pressio_radiacio_i_propulsio_fotonica(entrada: dict[str, Any], traza: Trace)
 
 def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Radiación de antena dipolo, patrón angular y detección por antena de espira (Tipler §30.4)."""
-    mode = str(entrada.get("mode", "deteccio_espira")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "deteccio_espira":
-        r_espira = float(entrada.get("radi_espira_m", 0.10))
-        e_rms = float(entrada.get("E_rms", 0.150))
-        f = float(entrada.get("frequencia_Hz", 6.0e5))
+        r_espira = num(entrada, "radi_espira_m")
+        e_rms = num(entrada, "E_rms")
+        f = num(entrada, "frequencia_Hz")
 
         omega = 2.0 * math.pi * f
         b_rms = e_rms / C_LIGHT
@@ -368,9 +371,9 @@ def antena_dipol_radiacio_i_espectre(entrada: dict[str, Any], traza: Trace) -> d
         }
 
     elif mode == "patro_angular_dipol":
-        theta_deg = float(entrada.get("theta_deg", 90.0))
-        r_dist = float(entrada.get("distancia_m", 10.0))
-        i_max_1m = float(entrada.get("I_max_1m", 1.0))
+        theta_deg = num(entrada, "theta_deg")
+        r_dist = num(entrada, "distancia_m")
+        i_max_1m = num(entrada, "I_max_1m")
 
         theta_rad = math.radians(theta_deg)
         intensitat = i_max_1m * (math.sin(theta_rad)**2) / (r_dist**2)
@@ -410,11 +413,11 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
     - Densidad de carga asociada de Gauss: rho = eps0 * div(E)
     - Flujo sobre cubo [0, a]^3: Phi = int div(A) dV
     """
-    from academic_core.domain.circuits.mathlab import vectorial as VEC
     from academic_core.domain.circuits.mathlab import multiple as MI
     from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import vectorial as VEC
 
-    camp = [str(x) for x in entrada.get("camp", ["0", "0", "0"])]
+    camp = [str(x) for x in req(entrada, "camp")]
     while len(camp) < 3:
         camp.append("0")
 
@@ -436,8 +439,8 @@ def operadors_diferencials_maxwell(entrada: dict[str, Any], traza: Trace) -> dic
         except Exception:
             pot_txt = None
 
-    lado_a = float(entrada.get("a", entrada.get("costat_a_m", 1.0)))
-    c_val = float(entrada.get("c", 1.0))
+    lado_a = num(entrada, "a", "costat_a_m")
+    c_val = num(entrada, "c")
 
     # Teorema de Gauss en el cubo [0, a]^3: Flujo de superficie == Integral de volumen de divergencia
     flux_vol = 0.0

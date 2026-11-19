@@ -15,9 +15,11 @@ Proporciona resolución pedagógica explícita con demostración paso a paso:
 
 from __future__ import annotations
 
+import contextvars
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from academic_core.domain.circuits.mathlab import latex_expr as LX
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab.trace import Trace
 
@@ -31,6 +33,9 @@ class PasoResolucion:
     despues: str = ""
     justificacion: str = ""
     regla: str = ""
+    #: Fase 2 (tanda MathLab-B): la fórmula del paso, hecha con las expresiones del
+    #: método. ``""`` en los pasos de prosa o de plantilla (ver ``_latex_*``)
+    latex: str = ""
 
     def render(self) -> str:
         partes = [f"• {self.titulo}"]
@@ -120,7 +125,60 @@ class ProcedimientoLimite:
                 before=p.antes,
                 after=p.despues,
                 why=p.justificacion,
+                latex=p.latex,
             )
+
+
+#: el lado pedido («+», «-» o «» bilateral) mientras resuelve ``resolver_limite_completo``.
+#: Los métodos reciben solo ±1 y no distinguen «bilateral» de «por la derecha».
+_LADO_TEXTO: contextvars.ContextVar[str | None] = contextvars.ContextVar("lado_limite", default=None)
+
+
+def _punto_expr(punto: str) -> mx.Expr | None:
+    p = punto.strip()
+    if p.lstrip("+") in ("oo", "inf", "∞"):
+        return mx.Const("oo")
+    if p.startswith("-") and p[1:].strip() in ("oo", "inf", "∞"):
+        return mx.Neg(mx.Const("oo"))
+    try:
+        return mx.parse(p)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _lim(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> str:
+    """``\\lim_{var \\to punto^{±}} expr``; ``""`` si no se puede escribir."""
+    pe = _punto_expr(punto)
+    if pe is None:
+        return ""
+    texto = _LADO_TEXTO.get()
+    if texto is None:            # llamado sin el orquestador: solo se sabe el izquierdo
+        texto = "-" if lado < 0 else ""
+    if punto.strip().lstrip("+-") in ("oo", "inf", "∞"):
+        texto = ""
+    return LX.latex_o_vacio(mx.Limit(expr, var, pe, texto))
+
+
+def _valor_tex(valor: str) -> str:
+    """El valor textual de un límite («1/2», «+∞», «e») en LaTeX; ``""`` si no se lee."""
+    v = (valor or "").strip()
+    if v in ("+∞", "∞", "inf", "+inf", "oo"):
+        return r"+\infty"
+    if v in ("−∞", "-∞", "-inf", "-oo"):
+        return r"-\infty"
+    if not v or v.startswith("no existe"):
+        return ""
+    return LX.de_texto(v)
+
+
+def _tiende(expr: mx.Expr, var: str, punto: str, forma: str) -> str:
+    """``expr \\xrightarrow{x \\to a} 0/0``: la indeterminación como fórmula."""
+    e, pe = LX.latex_o_vacio(expr), _punto_expr(punto)
+    formas = {"0/0": r"\frac{0}{0}", "∞/∞": r"\frac{\infty}{\infty}"}
+    if not e or pe is None or forma not in formas:
+        return ""
+    v, p = LX.latex_o_vacio(mx.Sym(var)), LX.latex_o_vacio(pe)
+    return rf"{e}\;\xrightarrow{{{v} \to {p}}}\;{formas[forma]}"
 
 
 def clasificar_indeterminacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> tuple[str, str]:
@@ -184,6 +242,7 @@ def reducir_indeterminacion(expr: mx.Expr, var: str, punto: str, tipo: str) -> t
                 despues=f"exp({mx.text(exp)} · ({mx.text(base)} - 1))",
                 justificacion="Para indeterminaciones de tipo 1^∞, se cumple lim f(x)^g(x) = exp(lim g(x)·(f(x) - 1)).",
                 regla="indeterminacion.numero_e",
+                latex=LX.paso(expr, nueva),
             ))
             return nueva, pasos
     elif tipo == "0·∞":
@@ -200,6 +259,7 @@ def reducir_indeterminacion(expr: mx.Expr, var: str, punto: str, tipo: str) -> t
                 despues=mx.text(nueva),
                 justificacion="Reescritura algebraica a·b = b / (1/a) para convertir la indeterminación 0·∞ en 0/0 o ∞/∞ apta para L'Hôpital.",
                 regla="indeterminacion.cero_por_infinito",
+                latex=LX.paso(expr, nueva, relacion=LX.IGUAL),
             ))
             return nueva, pasos
     elif tipo in ("0^0", "∞^0"):
@@ -213,6 +273,7 @@ def reducir_indeterminacion(expr: mx.Expr, var: str, punto: str, tipo: str) -> t
                 despues=f"exp({mx.text(exp)} · ln({mx.text(base)}))",
                 justificacion=f"Se aplica la identidad f^g = exp(g · ln(f)) para transformar la indeterminación {tipo} en un producto en el exponente.",
                 regla="indeterminacion.exponencial",
+                latex=LX.paso(expr, nueva, relacion=LX.IGUAL),
             ))
             return nueva, pasos
     elif tipo == "∞ - ∞":
@@ -228,6 +289,7 @@ def reducir_indeterminacion(expr: mx.Expr, var: str, punto: str, tipo: str) -> t
                 despues=mx.text(nueva),
                 justificacion="Se reducen las fracciones a común denominador A/B - C/D = (A·D - B·C)/(B·D) transformando ∞ - ∞ en 0/0.",
                 regla="indeterminacion.comun_denominador",
+                latex=LX.paso(expr, nueva, relacion=LX.IGUAL),
             ))
             return nueva, pasos
 
@@ -317,6 +379,7 @@ def resolver_cero_por_acotada(expr: mx.Expr, var: str, punto: str, lado: int = 1
             despues="0",
             justificacion="El límite es idénticamente 0.",
             regla="acotada.resultado",
+            latex=LX.une(_lim(expr, var, punto, lado), "0"),
         ),
     )
     return ProcedimientoLimite(
@@ -367,6 +430,13 @@ def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
     poly_n_factorizado = f"{raiz_factor} · ({P.representar(coc_n, var)})"
     poly_d_factorizado = f"{raiz_factor} · ({P.representar(coc_d, var)})"
     simplificado = f"({P.representar(coc_n, var)}) / ({P.representar(coc_d, var)})"
+    try:
+        e_raiz = mx.parse(raiz_factor)
+        e_cn, e_cd = mx.parse(P.representar(coc_n, var)), mx.parse(P.representar(coc_d, var))
+        e_fact = mx.Div(mx.Mul(e_raiz, e_cn), mx.Mul(e_raiz, e_cd))
+        e_simple = mx.Div(e_cn, e_cd)
+    except Exception:  # noqa: BLE001 - sin expresiones, los pasos se quedan sin LaTeX
+        e_fact = e_simple = None
 
     pasos = (
         PasoResolucion(
@@ -375,6 +445,7 @@ def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues="0/0",
             justificacion=f"Al sustituir {var} = {punto}, tanto el numerador como el denominador se anulan simultáneamente.",
             regla="factorizacion.indeterminacion",
+            latex=_tiende(expr, var, punto, "0/0"),
         ),
         PasoResolucion(
             titulo=f"Factorización por el factor común {raiz_factor}",
@@ -382,6 +453,7 @@ def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues=f"{poly_n_factorizado} / [{poly_d_factorizado}]",
             justificacion=f"Por el Teorema del Resto, {var} = {punto} es raíz de ambos polinomios, por lo que ambos son divisibles por {raiz_factor}.",
             regla="factorizacion.descomposicion",
+            latex=LX.paso(expr, e_fact, relacion=LX.IGUAL) if e_fact is not None else "",
         ),
         PasoResolucion(
             titulo=f"Simplificación del factor común {raiz_factor}",
@@ -389,6 +461,7 @@ def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues=simplificado,
             justificacion=f"Dado que {var} -> {punto} pero {var} != {punto}, se puede cancelar el factor {raiz_factor} que causaba la indeterminación.",
             regla="factorizacion.cancelacion",
+            latex=LX.paso(e_fact, e_simple, relacion=LX.IGUAL) if e_fact is not None else "",
         ),
         PasoResolucion(
             titulo=f"Evaluación del cociente simplificado en {var} = {punto}",
@@ -396,6 +469,8 @@ def resolver_factorizacion(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues=texto_res,
             justificacion=f"Sustituyendo {var} = {punto} en el cociente reducido se obtiene {val_n} / {val_d} = {texto_res}.",
             regla="factorizacion.evaluacion",
+            latex=LX.une(_lim(e_simple, var, punto, lado), _valor_tex(texto_res))
+            if e_simple is not None else "",
         ),
     )
     return ProcedimientoLimite(
@@ -515,6 +590,7 @@ def resolver_grados_infinito(expr: mx.Expr, var: str, punto: str, lado: int = 1)
             despues=valor,
             justificacion=just_comp,
             regla="grados.comparacion",
+            latex=_latex_grados(lead_n, deg_n, lead_d, deg_d, var, punto, valor),
         ),
     )
     return ProcedimientoLimite(
@@ -526,11 +602,19 @@ def resolver_grados_infinito(expr: mx.Expr, var: str, punto: str, lado: int = 1)
     )
 
 
+def _latex_grados(lead_n, deg_n, lead_d, deg_d, var: str, punto: str, valor: str) -> str:
+    x = mx.Sym(var)
+    termino = lambda c, g: mx.Mul(mx.Num(Fraction(c)), mx.Pow(x, mx.num(g)))  # noqa: E731
+    return LX.une(_lim(mx.Div(termino(lead_n, deg_n), termino(lead_d, deg_d)), var, punto),
+                  _valor_tex(valor))
+
+
 def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> ProcedimientoLimite | None:
     """Resuelve límites aplicando la tabla de infinitésimos equivalentes en factores de productos y cocientes."""
     from academic_core.domain.circuits.mathlab import limite as LM_core
 
     equiv_usados: list[str] = []
+    equiv_tex: list[str] = []      # las mismas equivalencias, en LaTeX
 
     def _tiende_a_cero(e: mx.Expr) -> bool:
         try:
@@ -544,17 +628,21 @@ def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             u = node.args[0]
             if _tiende_a_cero(u):
                 equiv_usados.append(f"{node.name}({mx.text(u)}) ~ {mx.text(u)}")
+                equiv_tex.append(LX.paso(node, u, relacion=r"\;\sim\;"))
                 return u
         if isinstance(node, mx.Sub):
             if isinstance(node.left, mx.Num) and node.left.value == 1 and isinstance(node.right, mx.Call) and node.right.name == "cos":
                 u = node.right.args[0]
                 if _tiende_a_cero(u):
                     equiv_usados.append(f"1 - cos({mx.text(u)}) ~ ({mx.text(u)})²/2")
-                    return mx.Div(mx.Pow(u, mx.Num(Fraction(2))), mx.Num(Fraction(2)))
+                    eq = mx.Div(mx.Pow(u, mx.Num(Fraction(2))), mx.Num(Fraction(2)))
+                    equiv_tex.append(LX.paso(node, eq, relacion=r"\;\sim\;"))
+                    return eq
             if isinstance(node.left, mx.Call) and node.left.name == "exp" and isinstance(node.right, mx.Num) and node.right.value == 1:
                 u = node.left.args[0]
                 if _tiende_a_cero(u):
                     equiv_usados.append(f"exp({mx.text(u)}) - 1 ~ {mx.text(u)}")
+                    equiv_tex.append(LX.paso(node, u, relacion=r"\;\sim\;"))
                     return u
         if isinstance(node, mx.Call) and node.name == "ln" and len(node.args) == 1:
             arg = node.args[0]
@@ -563,11 +651,13 @@ def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
                     u = arg.right
                     if _tiende_a_cero(u):
                         equiv_usados.append(f"ln(1 + {mx.text(u)}) ~ {mx.text(u)}")
+                        equiv_tex.append(LX.paso(node, u, relacion=r"\;\sim\;"))
                         return u
                 elif isinstance(arg.right, mx.Num) and arg.right.value == 1:
                     u = arg.left
                     if _tiende_a_cero(u):
                         equiv_usados.append(f"ln(1 + {mx.text(u)}) ~ {mx.text(u)}")
+                        equiv_tex.append(LX.paso(node, u, relacion=r"\;\sim\;"))
                         return u
 
         if isinstance(node, mx.Mul):
@@ -597,6 +687,7 @@ def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues="; ".join(equiv_usados),
             justificacion=f"Cuando {var} -> {punto}, los argumentos de las funciones trascendentes tienden a 0, permitiendo sustituir por sus infinitésimos equivalentes canónicos.",
             regla="infinitesimos.identificacion",
+            latex=r";\quad ".join(equiv_tex) if equiv_tex and all(equiv_tex) else "",
         ),
         PasoResolucion(
             titulo="Sustitución en la expresión",
@@ -604,6 +695,7 @@ def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues=mx.text(nueva),
             justificacion="Principio de sustitución de infinitésimos: en factores que multiplican o dividen a toda la expresión, reemplazar una función por su infinitésimo equivalente preserva exactamente el límite.",
             regla="infinitesimos.sustitucion",
+            latex=LX.une(_lim(expr, var, punto, lado), _lim(nueva, var, punto, lado)),
         ),
         PasoResolucion(
             titulo="Simplificación y cálculo del límite",
@@ -611,6 +703,7 @@ def resolver_infinitesimos(expr: mx.Expr, var: str, punto: str, lado: int = 1) -
             despues=r_exact.valor,
             justificacion=f"Tras simplificar algebraicamente los factores comunes, el límite evaluado resulta {r_exact.valor}.",
             regla="infinitesimos.resultado",
+            latex=LX.une(_lim(nueva, var, punto, lado), _valor_tex(r_exact.valor)),
         ),
     )
     return ProcedimientoLimite(
@@ -669,6 +762,9 @@ def resolver_numero_e(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pro
             despues=f"exp(lim [{mx.text(exp)}] · [{mx.text(base)} - 1])",
             justificacion="Para cualquier límite de la forma 1^∞, se cumple lim f(x)^g(x) = exp(lim g(x)·(f(x) - 1)).",
             regla="numero_e.formula",
+            latex=LX.une(_lim(expr, var, punto, lado),
+                         r"\mathrm{e}^{" + _lim(prod_exp, var, punto, lado) + "}"
+                         if _lim(prod_exp, var, punto, lado) else ""),
         ),
         PasoResolucion(
             titulo="Cálculo del límite en el exponente",
@@ -676,6 +772,7 @@ def resolver_numero_e(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pro
             despues=L_val,
             justificacion=f"El límite del exponente evaluado da {L_val}.",
             regla="numero_e.limite_exponente",
+            latex=LX.une(_lim(prod_exp, var, punto, lado), _valor_tex(L_val)),
         ),
         PasoResolucion(
             titulo="Recomposición del resultado final",
@@ -683,6 +780,8 @@ def resolver_numero_e(expr: mx.Expr, var: str, punto: str, lado: int = 1) -> Pro
             despues=val_final,
             justificacion=f"Elevando la base natural e al límite del exponente ({L_val}) se obtiene {val_final}.",
             regla="numero_e.resultado",
+            latex=LX.une(r"\mathrm{e}^{" + _valor_tex(L_val) + "}" if _valor_tex(L_val) else "",
+                         _valor_tex(val_final)),
         ),
     )
     return ProcedimientoLimite(
@@ -714,6 +813,7 @@ def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_it
             justificacion=f"Numerador f({var}) y denominador g({var}) tienden a 0 (o a infinito) cuando {var} -> {punto}, "
                           f"ambos son funciones derivables en un entorno reducido y g'({var}) != 0.",
             regla="lhopital.hipotesis",
+            latex=_tiende(expr, var, punto, tipo),
         )
     ]
 
@@ -739,6 +839,8 @@ def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_it
             despues=f"[{mx.text(df_clean)}] / [{mx.text(dg_clean)}]",
             justificacion="Por la regla de L'Hôpital, lim (f/g) = lim (f'/g'). Se derivan numerador y denominador por separado.",
             regla=f"lhopital.iteracion_{it}",
+            latex=LX.une(_lim(mx.Div(f_act, g_act), var, punto, lado),
+                         _lim(nuevo_cociente, var, punto, lado)),
         ))
 
         try:
@@ -753,6 +855,7 @@ def resolver_lhopital(expr: mx.Expr, var: str, punto: str, lado: int = 1, max_it
                     despues=val_final,
                     justificacion=f"El nuevo cociente ya no es indeterminado y converge a {val_final}.",
                     regla="lhopital.evaluacion",
+                    latex=LX.une(_lim(nuevo_cociente, var, punto, lado), _valor_tex(val_final)),
                 ))
                 break
         except Exception:
@@ -839,6 +942,7 @@ def resolver_taylor(expr: mx.Expr, var: str, punto: str, lado: int = 1, orden_ma
             despues=r_exact.valor,
             justificacion=f"El cociente de los términos principales converge exactamente a {r_exact.valor}.",
             regla="taylor.resultado",
+            latex=LX.une(_lim(expr, var, punto, lado), _valor_tex(r_exact.valor)),
         ),
     )
     return ProcedimientoLimite(
@@ -888,6 +992,7 @@ def resolver_limite_completo(
     if _RESOLVIENDO:
         return None
     _RESOLVIENDO = True
+    ficha_lado = _LADO_TEXTO.set(lado)
     try:
         s = 1 if lado != "-" else -1
         try:
@@ -960,7 +1065,8 @@ def resolver_limite_completo(
         if trace is not None:
             trace.regla("limite.ordenes", f"lim {mx.text(expr)} cuando {var} → {punto}",
                         after=r_core.texto(),
-                        why="motor exacto de órdenes y laterales")
+                        why="motor exacto de órdenes y laterales",
+                        latex=LX.une(_lim(expr, var, punto, s), _valor_tex(r_core.valor)))
         tipo_indet, expl_indet = clasificar_indeterminacion(expr, var, punto, s)
 
         pasos = [
@@ -978,6 +1084,7 @@ def resolver_limite_completo(
                 justificacion="Se calcula mediante la jerarquía de órdenes (potencia · exponencial · logaritmo) "
                               "y series de Laurent exactas en caso de cancelaciones.",
                 regla="limite.ordenes",
+                latex=LX.une(_lim(expr, var, punto, s), _valor_tex(r_core.valor)),
             ),
         ]
         proc = ProcedimientoLimite(
@@ -991,6 +1098,7 @@ def resolver_limite_completo(
         )
         return proc
     finally:
+        _LADO_TEXTO.reset(ficha_lado)
         _RESOLVIENDO = False
 
 
@@ -1022,6 +1130,7 @@ def resolver_limite_camino(
                       f"se aproxima a través de la curva {camino_nombre}. Si dos caminos distintos "
                       f"arrojan valores diferentes, el límite multivariable NO existe.",
         regla="multivariable.camino",
+        latex=_latex_camino(f, vars, expr_camino, var_camino),
     )
     nuevos_pasos = (paso_camino,) + proc_1v.pasos
 
@@ -1036,6 +1145,12 @@ def resolver_limite_camino(
     )
 
 
-
-
+def _latex_camino(f: mx.Expr, vars: tuple[str, ...], expr_camino: mx.Expr, var: str) -> str:
+    """``f(x, y) = … ⟹ f(x) = …`` a lo largo del camino (todo o nada)."""
+    lf, lc = LX.latex_o_vacio(f), LX.latex_o_vacio(expr_camino)
+    nombres = [LX.latex_o_vacio(mx.Sym(v)) for v in (*vars, var)]
+    if not lf or not lc or not all(nombres):
+        return ""
+    return (rf"f\left({', '.join(nombres[:-1])}\right) = {lf}\;\Longrightarrow\;"
+            rf"f\left({nombres[-1]}\right) = {lc}")
 

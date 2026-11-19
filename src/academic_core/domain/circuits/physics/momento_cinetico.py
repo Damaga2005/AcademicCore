@@ -17,7 +17,13 @@ from academic_core.domain.circuits.mathlab.verify import (
     VERIFIED,
     Seal,
 )
-from academic_core.domain.circuits.physics.contrato import error, unsupported
+from academic_core.domain.circuits.physics import latex_fisica as LF
+from academic_core.domain.circuits.physics.contrato import (
+    error,
+    num,
+    req,
+    unsupported,
+)
 
 
 def _cross(u: tuple[float, float, float], v: tuple[float, float, float]) -> tuple[float, float, float]:
@@ -40,12 +46,12 @@ def momento_cinetico_particula(entrada: dict[str, Any], traza: Trace) -> dict[st
       r: vector posición [x, y, z] o [x, y]
       v: vector velocidad [vx, vy, vz] o [vx, vy]
     """
-    m = float(entrada.get("m", 1.0))
+    m = num(entrada, "m")
     if m <= 0:
         raise error("BAD_MASS", "La masa debe ser estrictamente positiva")
 
-    r_raw = [float(x) for x in entrada.get("r", [0.0, 0.0, 0.0])]
-    v_raw = [float(x) for x in entrada.get("v", [0.0, 0.0, 0.0])]
+    r_raw = [float(x) for x in req(entrada, "r")]
+    v_raw = [float(x) for x in req(entrada, "v")]
 
     while len(r_raw) < 3:
         r_raw.append(0.0)
@@ -73,6 +79,15 @@ def momento_cinetico_particula(entrada: dict[str, Any], traza: Trace) -> dict[st
         before=f"m={m} kg, r={r_vec} m, v={v_vec} m/s",
         after=f"L={L_vec} kg*m^2/s, I={I_origen:.4g} kg*m^2",
         why="El momento cinético mide la cantidad de movimiento de rotación respecto a un punto de referencia (Ec. 2.17).",
+        latex=LF.sistema(
+            LF.ec_vector(r"\vec{p}", r"m\,\vec{v}", [f"«m»·«v{c}»" for c in "xyz"],
+                         LF.componentes("v", "v", v_vec) | {"m": ("m", m)}, p_vec, r"kg\cdot m/s"),
+            LF.ec_vector(r"\vec{L}", r"\vec{r}\times\vec{p}", LF.plantillas_cruz("r", "p"),
+                         LF.componentes("r", "r", r_vec) | LF.componentes("p", "p", p_vec), L_vec,
+                         r"kg\cdot m^{2}/s"),
+            LF.ec("I_{O}", r"«m»·«r»^{2}", {"m": ("m", m), "r": (r"|\vec{r}|", dist_r)}, I_origen,
+                  r"kg\cdot m^{2}"),
+        ),
     )
 
     # Segundo camino independiente: determinante 3x3 y relación Lz = I_xy * omega_z en el plano xy
@@ -111,10 +126,10 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     Si F = F(r) * e_r  =>  M = 0  =>  L = constante (Segunda Ley de Kepler).
     Velocidad areolar: v_A = dA/dt = L / (2*m) = (r * v * sin(alpha)) / 2
     """
-    m = float(entrada.get("m", 1.0))
-    r_raw = [float(x) for x in entrada.get("r", [1.0, 0.0, 0.0])]
-    v_raw = [float(x) for x in entrada.get("v", [0.0, 1.0, 0.0])]
-    F_raw = [float(x) for x in entrada.get("F", [-10.0, 0.0, 0.0])]
+    m = num(entrada, "m")
+    r_raw = [float(x) for x in req(entrada, "r")]
+    v_raw = [float(x) for x in req(entrada, "v")]
+    F_raw = [float(x) for x in req(entrada, "F")]
 
     while len(r_raw) < 3:
         r_raw.append(0.0)
@@ -144,6 +159,15 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
         before=f"r={r_vec}, F={F_vec}, v={v_vec}",
         after=f"M={M_vec} N*m, es_central={es_central}, v_A={velocidad_areolar:.4g} m^2/s",
         why="dL/dt = M = r x F. En fuerzas centrales r || F, luego M = 0 y el momento angular es invariante (Ecs. 2.24 y 2.29).",
+        latex=LF.sistema(
+            LF.ec_vector(r"\vec{M}", r"\vec{r}\times\vec{F}", LF.plantillas_cruz("r", "F"),
+                         LF.componentes("r", "r", r_vec) | LF.componentes("F", "F", F_vec), M_vec,
+                         r"N\cdot m"),
+            (r"\vec{M} = \vec{0} \;\Longrightarrow\; \text{fuerza central: } \vec{L} = \text{cte}"
+             if es_central else r"\vec{M} \ne \vec{0} \;\Longrightarrow\; \text{fuerza no central}"),
+            LF.ec(r"v_{A}", r"\frac{«L»}{2·«m»}", {"L": (r"|\vec{L}|", L_mod), "m": ("m", m)},
+                  velocidad_areolar, "m^{2}/s") if m > 0 else "",
+        ),
     )
 
     # Segundo camino: cálculo directo del área barrida dA = 0.5 * |r x v| dt
@@ -176,6 +200,11 @@ def momento_fuerza_y_fuerzas_centrales(entrada: dict[str, Any], traza: Trace) ->
     }
 
 
+def _val_rv(m, R1, R2, w1, w2):
+    return {"m": ("m", m), "R1": ("R_{1}", R1), "R2": ("R_{2}", R2), "w1": (r"\omega_{1}", w1),
+            "w2": (r"\omega_{2}", w2)}
+
+
 def rotacion_radio_variable(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Partícula en mesa horizontal con cuerda pasante por orificio central (UPC Ejemplo 2.e5 y 2.e6).
 
@@ -186,14 +215,14 @@ def rotacion_radio_variable(entrada: dict[str, Any], traza: Trace) -> dict[str, 
       - Energías cinéticas: E_k1 = 0.5 * m * (omega1 * R1)^2, E_k2 = 0.5 * m * (omega2 * R2)^2.
       - Variación de energía cinética: Delta(Ek) = W_tension = int_{R1}^{R2} -T(r) dr.
     """
-    m = float(entrada.get("m", 3.0))
-    R1 = float(entrada.get("R1", 1.0))
-    R2 = float(entrada.get("R2", 0.5))
+    m = num(entrada, "m")
+    R1 = num(entrada, "R1")
+    R2 = num(entrada, "R2")
     omega1_rpm = entrada.get("omega1_rpm")
     if omega1_rpm is not None:
         omega1 = float(omega1_rpm) * (2.0 * math.pi / 60.0)
     else:
-        omega1 = float(entrada.get("omega1", math.pi))
+        omega1 = num(entrada, "omega1")
 
     if m <= 0 or R1 <= 0 or R2 <= 0:
         raise error("BAD_INPUT", "m, R1 y R2 deben ser estrictamente positivos")
@@ -224,6 +253,15 @@ def rotacion_radio_variable(entrada: dict[str, Any], traza: Trace) -> dict[str, 
         before=f"m={m} kg, R1={R1} m, omega1={omega1:.4g} rad/s, R2={R2} m",
         after=f"omega2={omega2:.4g} rad/s, T1={T1:.4g} N, T2={T2:.4g} N, Delta_Ek={delta_Ek:.4g} J",
         why="La fuerza de tensión apunta siempre al orificio central (fuerza central => M=0 => L=cte).",
+        latex=LF.sistema(
+            r"m R_{1}^{2}\,\omega_{1} = m R_{2}^{2}\,\omega_{2}",
+            LF.ec(r"\omega_{2}", r"«w1»·\left(\frac{«R1»}{«R2»}\right)^{2}", _val_rv(m, R1, R2, omega1, omega2),
+                  omega2, "rad/s"),
+            LF.ec("T_{1}", r"«m»·«w1»^{2}·«R1»", _val_rv(m, R1, R2, omega1, omega2), T1, "N"),
+            LF.ec("T_{2}", r"«m»·«w2»^{2}·«R2»", _val_rv(m, R1, R2, omega1, omega2), T2, "N"),
+            LF.ec(r"\Delta E_{k}", r"\frac{1}{2}·«m»·\left(«w2»^{2}·«R2»^{2} - «w1»^{2}·«R1»^{2}\right)",
+                  _val_rv(m, R1, R2, omega1, omega2), delta_Ek, "J"),
+        ),
     )
 
     # Segundo camino independiente: cálculo del trabajo de la tensión integrando T(r) dr

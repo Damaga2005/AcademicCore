@@ -16,12 +16,15 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from academic_core.domain.circuits.physics import latex_fisica as LF
 from academic_core.domain.circuits.physics.contrato import (
     DISCREPANT,
     VERIFIED,
     Seal,
     Trace,
     error,
+    num,
+    req,
 )
 
 MU_0 = 4.0 * math.pi * 1e-7          # T * m / A = N / A^2 (permeabilitat del buit)
@@ -29,14 +32,31 @@ BOHR_MAGNETON = 9.2740100783e-24      # A * m^2 (J / T)
 K_BOLTZMANN = 1.380649e-23           # J / K
 
 
+_MU = (r"\mu_{0}", MU_0)
+
+
+def _latex_biot_savart(fuente, simbolo, vec, r_pos, r_mod, B) -> str:
+    """dB = (mu0/4pi) fuente (vec x r_hat) / r^2, componente a componente."""
+    rh = [c / r_mod for c in r_pos]
+    val = LF.componentes("l", simbolo, vec) | LF.componentes("u", r"\hat{r}", rh)
+    val |= {"mu": _MU, "f": fuente, "r": ("r", r_mod)}
+    pl = [rf"\frac{{«mu»}}{{4\pi}}·\frac{{«f»}}{{«r»^{{2}}}}·({p})" for p in LF.plantillas_cruz("l", "u")]
+    return LF.sistema(
+        LF.ec("r", r"\sqrt{«x»^{2} + «y»^{2} + «z»^{2}}", {"x": ("x", r_pos[0]), "y": ("y", r_pos[1]), "z": ("z", r_pos[2])},
+              r_mod, "m"),
+        LF.ec_vector(r"\vec{B}", rf"\frac{{\mu_{{0}}}}{{4\pi}}\,\frac{{{fuente[0]}\,\vec{{{simbolo}}}\times\hat{{r}}}}{{r^{{2}}}}",
+                     pl, val, B, "T"),
+    )
+
+
 def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Ley de Biot-Savart para carga móvil puntual o elemento de corriente (Tipler §§27.1, 27.2)."""
-    mode = str(entrada.get("mode", "element_corrent")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "element_corrent":
-        corrent = float(entrada.get("I", 2.0))
-        dl_vec = [float(x) for x in entrada.get("dl_vec", [0.0, 0.0, 0.002])]
-        r_pos = [float(x) for x in entrada.get("r_vec", [3.0, 0.0, 0.0])]
+        corrent = num(entrada, "I")
+        dl_vec = [float(x) for x in req(entrada, "dl_vec")]
+        r_pos = [float(x) for x in req(entrada, "r_vec")]
 
         rx, ry, rz = r_pos
         r_mod = math.sqrt(rx**2 + ry**2 + rz**2)
@@ -69,6 +89,7 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
         traza.add(
             kind="metodo",
             rule="biot_savart.element.corrent",
+            latex=_latex_biot_savart(("I", corrent), r"\mathrm{d}l", (lx, ly, lz), r_pos, r_mod, (bx, by, bz)),
             label="Biot-Savart diferencial",
             before=f"I={corrent} A, dl=[{lx}, {ly}, {lz}], r=[{rx}, {ry}, {rz}]",
             after=f"dB=[{bx:.4e}, {by:.4e}, {bz:.4e}] T (|dB|={b_mod:.4e} T)",
@@ -92,9 +113,9 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
         }
 
     elif mode == "carrega_mobil":
-        q = float(entrada.get("q", 4.5e-6))
-        v_vec = [float(x) for x in entrada.get("v_vec", [3.0e3, 0.0, 0.0])]
-        r_pos = [float(x) for x in entrada.get("r_vec", [4.0, 3.0, 0.0])]
+        q = num(entrada, "q")
+        v_vec = [float(x) for x in req(entrada, "v_vec")]
+        r_pos = [float(x) for x in req(entrada, "r_vec")]
 
         rx, ry, rz = r_pos
         r_mod = math.sqrt(rx**2 + ry**2 + rz**2)
@@ -118,6 +139,7 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
         traza.add(
             kind="metodo",
             rule="biot_savart.carrega.mobil",
+            latex=_latex_biot_savart(("q", q), "v", (vx, vy, vz), r_pos, r_mod, (bx, by, bz)),
             label="Campo magnético de carga móvil",
             before=f"q={q:.2e} C, v=[{vx:.2e}, {vy:.2e}, {vz:.2e}], r=[{rx}, {ry}, {rz}]",
             after=f"B=[{bx:.4e}, {by:.4e}, {bz:.4e}] T (|B|={b_mod:.4e} T)",
@@ -140,11 +162,11 @@ def biot_savart_carrega_i_element_corrent(entrada: dict[str, Any], traza: Trace)
 
 def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Campo magnético sobre el eje de espira circular y configuración de Helmholtz (Tipler §27.2)."""
-    R = float(entrada.get("R", 0.05))
-    I = float(entrada.get("I", 4.0))
-    N = float(entrada.get("N", 12.0))
-    z = float(entrada.get("z", 0.0))
-    es_helmholtz = bool(entrada.get("helmholtz", False))
+    R = num(entrada, "R")
+    I = num(entrada, "I")
+    N = num(entrada, "N")
+    z = num(entrada, "z")
+    es_helmholtz = bool(req(entrada, "helmholtz"))
 
     if R <= 0 or I == 0 or N <= 0:
         raise error("BAD_INPUT", "Radio R y espiras N deben ser > 0, corriente I != 0")
@@ -158,6 +180,11 @@ def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="espira.circular.biot_savart",
+            latex=LF.sistema(
+                LF.ec("B(0)", r"\frac{«mu»·«N»·«I»}{2·«R»}", {"mu": _MU, "N": ("N", N), "I": ("I", I), "R": ("R", R)}, b_centro, "T"),
+                LF.ec("B_{z}", r"\frac{«mu»·«N»·«I»·«R»^{2}}{2·\left(«z»^{2} + «R»^{2}\right)^{3/2}}",
+                      {"mu": _MU, "N": ("N", N), "I": ("I", I), "R": ("R", R), "z": ("z", z)}, b_eix, "T"),
+                LF.ec(r"\mu", r"«N»·«I»·\pi·«R»^{2}", {"N": ("N", N), "I": ("I", I), "R": ("R", R)}, mu_dipol, r"A\cdot m^{2}")),
             label="Campo magnético axial de espira/bobina",
             before=f"R={R} m, I={I} A, N={N}, z={z} m",
             after=f"Bz={b_eix:.6e} T, B(0)={b_centro:.6e} T, mu={mu_dipol:.4e} A*m2",
@@ -197,6 +224,11 @@ def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="bobines.helmholtz.geometria",
+            latex=LF.sistema(
+                LF.ec(r"B_{\mathrm{centro}}", r"\left(\frac{4}{5}\right)^{3/2}·\frac{«mu»·«N»·«I»}{«R»}",
+                      {"mu": _MU, "N": ("N", N), "I": ("I", I), "R": ("R", R)}, b_h_centro, "T"),
+                r"\left.\frac{\mathrm{d}B}{\mathrm{d}z}\right|_{0} = \left.\frac{\mathrm{d}^{2}B}{\mathrm{d}z^{2}}\right|_{0} = 0"
+                r" \quad (\text{separación} = R)"),
             label="Bobinas de Helmholtz",
             before=f"R={R} m, I={I} A, N={N}, separacio=R",
             after=f"B_centre={b_h_centro:.6e} T, factor=(4/5)^(3/2)={factor_h:.6f}, d2B/dz2={d2b_dz2:.2e}",
@@ -226,13 +258,13 @@ def espira_circular_i_bobina_helmholtz(entrada: dict[str, Any], traza: Trace) ->
 
 def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Campo magnético de segmento rectilíneo, hilo infinito y espiras poligonales regulares (Tipler §27.2)."""
-    mode = str(entrada.get("mode", "fil_infinit")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "segment":
-        I = float(entrada.get("I", 5.0))
-        R = float(entrada.get("R", 0.05))
-        theta1_deg = float(entrada.get("theta1_deg", -45.0))
-        theta2_deg = float(entrada.get("theta2_deg", 45.0))
+        I = num(entrada, "I")
+        R = num(entrada, "R")
+        theta1_deg = num(entrada, "theta1_deg")
+        theta2_deg = num(entrada, "theta2_deg")
 
         if R <= 0 or I == 0:
             raise error("BAD_INPUT", "R > 0 y corriente I != 0 requeridos")
@@ -245,6 +277,9 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         traza.add(
             kind="metodo",
             rule="segment.rectilini.angles",
+            latex=LF.ec("B", r"\frac{«mu»·«I»}{4\pi·«R»}·\left(\operatorname{sen} «t2» - \operatorname{sen} «t1»\right)",
+                  {"mu": _MU, "I": ("I", I), "R": ("R", R), "t1": (r"\theta_{1}", theta1_deg, "°"), "t2": (r"\theta_{2}", theta2_deg, "°")},
+                  b_val, "T"),
             label="Segmento rectilíneo finito",
             before=f"I={I} A, R={R} m, theta1={theta1_deg}°, theta2={theta2_deg}°",
             after=f"B={b_val:.6e} T",
@@ -258,8 +293,8 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         }
 
     elif mode == "fil_infinit":
-        I = float(entrada.get("I", 10.0))
-        R = float(entrada.get("R", 0.05))
+        I = num(entrada, "I")
+        R = num(entrada, "R")
         if R <= 0 or I == 0:
             raise error("BAD_INPUT", "R > 0 y corriente I != 0")
 
@@ -269,6 +304,7 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         traza.add(
             kind="metodo",
             rule="fil.infinit.ampere",
+            latex=LF.ec("B", r"\frac{«mu»·|«I»|}{2\pi·«R»}", {"mu": _MU, "I": ("I", I), "R": ("R", R)}, b_val, "T"),
             label="Hilo rectilíneo infinito",
             before=f"I={I} A, R={R} m",
             after=f"B = mu0*I / (2pi*R) = {b_val:.6e} T",
@@ -282,8 +318,8 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         }
 
     elif mode == "espira_quadrada":
-        I = float(entrada.get("I", 1.5))
-        L = float(entrada.get("L", 0.50))
+        I = num(entrada, "I")
+        L = num(entrada, "L")
         if L <= 0 or I == 0:
             raise error("BAD_INPUT", "Lado L > 0 y corriente I != 0")
 
@@ -295,6 +331,10 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         traza.add(
             kind="metodo",
             rule="espira.quadrada.simetria",
+            latex=LF.sistema(
+                LF.ec(r"B_{\mathrm{lado}}", r"\frac{«mu»·«I»}{4\pi·\frac{«L»}{2}}·2·\operatorname{sen} 45^{\circ}",
+                      {"mu": _MU, "I": ("I", I), "L": ("L", L)}, b_costat, "T"),
+                LF.ec("B", r"4·«b»", {"b": (r"B_{\mathrm{lado}}", b_costat)}, b_total, "T")),
             label="Centro de espira cuadrada",
             before=f"I={I} A, L={L} m",
             after=f"B_total = 4 * B_lado = {b_total:.6e} T",
@@ -311,9 +351,9 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         }
 
     elif mode == "poligon_regular":
-        N = int(entrada.get("N", 6))
-        R_apo = float(entrada.get("R", 0.05))
-        I = float(entrada.get("I", 1.0))
+        N = int(req(entrada, "N"))
+        R_apo = num(entrada, "R")
+        I = num(entrada, "I")
 
         if N < 3 or R_apo <= 0 or I == 0:
             raise error("BAD_INPUT", "N >= 3, R > 0 y I != 0")
@@ -325,6 +365,10 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
         traza.add(
             kind="metodo",
             rule="poligon.regular.biot_savart",
+            latex=LF.sistema(
+                LF.ec("B", r"«N»·\frac{«mu»·«I»}{2\pi·«R»}·\operatorname{sen}\frac{\pi}{«N»}",
+                      {"N": ("N", N), "mu": _MU, "I": ("I", I), "R": ("R", R_apo)}, b_poligon, "T"),
+                LF.ec(r"B_{N\to\infty}", r"\frac{«mu»·«I»}{2·«R»}", {"mu": _MU, "I": ("I", I), "R": ("R", R_apo)}, b_limit_cercle, "T")),
             label=f"Polígono regular de N = {N} lados",
             before=f"N={N}, R_apo={R_apo} m, I={I} A",
             after=f"B={b_poligon:.6e} T (límite círculo: {b_limit_cercle:.6e} T)",
@@ -350,13 +394,13 @@ def camp_fil_rectilini_i_espira_poligonal(entrada: dict[str, Any], traza: Trace)
 
 def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Fuerza magnética entre conductores paralelos y balanza de corriente (Tipler §27.2)."""
-    mode = str(entrada.get("mode", "dos_fils")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "dos_fils":
-        i1 = float(entrada.get("I1", 15.0))
-        i2 = float(entrada.get("I2", 15.0))
-        d = float(entrada.get("distancia", 0.0015))
-        L = float(entrada.get("L", 0.50))
+        i1 = num(entrada, "I1")
+        i2 = num(entrada, "I2")
+        d = num(entrada, "distancia")
+        L = num(entrada, "L")
 
         if d <= 0:
             raise error("BAD_INPUT", "La distancia debe ser > 0")
@@ -372,6 +416,10 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
         traza.add(
             kind="metodo",
             rule="forca.fils.ampere",
+            latex=LF.sistema(
+                LF.ec(r"\frac{\mathrm{d}F}{\mathrm{d}l}", r"\frac{«mu»}{2\pi}·\frac{|«I1»·«I2»|}{«d»}",
+                      {"mu": _MU, "I1": ("I_{1}", i1), "I2": ("I_{2}", i2), "d": ("d", d)}, df_dl, "N/m"),
+                LF.ec("F", r"«f»·«L»", {"f": (r"\frac{\mathrm{d}F}{\mathrm{d}l}", df_dl), "L": ("L", L)}, f_total, "N")),
             label="Fuerza entre conductores paralelos",
             before=f"I1={i1} A, I2={i2} A, d={d*1e3} mm, L={L} m",
             after=f"dF/dl={df_dl:.6e} N/m ({tipo_fuerza}), F_tot={f_total:.6e} N",
@@ -392,10 +440,10 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
         }
 
     elif mode == "balanca_corrent":
-        I = float(entrada.get("I", 15.0))
-        d = float(entrada.get("distancia", 0.0015))
-        L = float(entrada.get("L", 0.50))
-        g = float(entrada.get("g", 9.80665))
+        I = num(entrada, "I")
+        d = num(entrada, "distancia")
+        L = num(entrada, "L")
+        g = num(entrada, "g")
 
         f_repulsio = (MU_0 / (2.0 * math.pi)) * (I**2 / d) * L
         massa_kg = f_repulsio / g
@@ -405,6 +453,10 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
         traza.add(
             kind="metodo",
             rule="balanca.corrent.calibracio",
+            latex=LF.sistema(
+                LF.ec("F", r"\frac{«mu»}{2\pi}·\frac{«I»^{2}}{«d»}·«L»", {"mu": _MU, "I": ("I", I), "d": ("d", d), "L": ("L", L)},
+                      f_repulsio, "N"),
+                LF.ec("m", r"\frac{«F»}{«g»}", {"F": ("F", f_repulsio), "g": ("g", g)}, massa_kg, "kg")),
             label="Balanza de corriente en equilibrio",
             before=f"I={I} A, d={d*1e3} mm, L={L} m",
             after=f"F_mag={f_repulsio:.6e} N => m_equilibrio={massa_g:.4f} g",
@@ -430,12 +482,12 @@ def forca_entre_fils_paral_lels_i_balanca_corrent(entrada: dict[str, Any], traza
 
 def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Aplicación de la Ley de Ampère a geometrías con simetría canónica (Tipler §27.4)."""
-    tipo = str(entrada.get("tipo", "fil_cilindric")).lower()
+    tipo = str(req(entrada, "tipo")).lower()
 
     if tipo == "fil_cilindric":
-        I = float(entrada.get("I", 10.0))
-        R = float(entrada.get("R", 0.02))
-        r = float(entrada.get("r", 0.01))
+        I = num(entrada, "I")
+        R = num(entrada, "R")
+        r = num(entrada, "r")
 
         if R <= 0 or r < 0:
             raise error("BAD_INPUT", "R > 0 y r >= 0 requeridos")
@@ -453,6 +505,11 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="ampere.cilindre.uniform",
+            latex=LF.sistema(
+                LF.ec(r"I_{\mathrm{enc}}", r"«I»·\frac{«r»^{2}}{«R»^{2}}", {"I": ("I", I), "r": ("r", r), "R": ("R", R)}, i_enc, "A")
+                if r <= R else r"r > R \;\Longrightarrow\; I_{\mathrm{enc}} = I",
+                LF.ec("B", r"\frac{«mu»·«I»·«r»}{2\pi·«R»^{2}}", {"mu": _MU, "I": ("I", I), "r": ("r", r), "R": ("R", R)}, b_val, "T")
+                if r <= R else LF.ec("B", r"\frac{«mu»·«I»}{2\pi·«r»}", {"mu": _MU, "I": ("I", I), "r": ("r", r)}, b_val, "T")),
             label=f"Ley de Ampère en hilo cilíndrico ({ubicacio})",
             before=f"I={I} A, R={R*1e2} cm, r={r*1e2} cm",
             after=f"I_enc={i_enc:.4f} A, B={b_val:.6e} T",
@@ -470,11 +527,11 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
         }
 
     elif tipo == "toroide":
-        N = float(entrada.get("N", 1000.0))
-        I = float(entrada.get("I", 1.5))
-        a = float(entrada.get("a", 0.01))
-        b = float(entrada.get("b", 0.02))
-        r = float(entrada.get("r", 0.015))
+        N = num(entrada, "N")
+        I = num(entrada, "I")
+        a = num(entrada, "a")
+        b = num(entrada, "b")
+        r = num(entrada, "r")
 
         if a <= 0 or b <= a or r < 0:
             raise error("BAD_INPUT", "0 < a < b y r >= 0 requeridos para toroide")
@@ -490,6 +547,8 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
         traza.add(
             kind="metodo",
             rule="ampere.toroide.circular",
+            latex=LF.ec("B", r"\frac{«mu»·«N»·«I»}{2\pi·«r»}", {"mu": _MU, "N": ("N", N), "I": ("I", I), "r": ("r", r)}, b_val, "T")
+            if a < r < b else r"r \notin (a, b) \;\Longrightarrow\; B = 0",
             label=f"Bobina toroidal compacta ({ubicacio})",
             before=f"N={N}, I={I} A, a={a*1e2} cm, b={b*1e2} cm, r={r*1e2} cm",
             after=f"B = {b_val:.6e} T",
@@ -506,13 +565,14 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
         }
 
     elif tipo == "lamina_plana":
-        js = float(entrada.get("js", 1000.0))
+        js = num(entrada, "js")
         b_val = 0.5 * MU_0 * abs(js)
         sello = Seal(VERIFIED, "ampere.lamina_plana", f"B={b_val:.4e} T")
 
         traza.add(
             kind="metodo",
             rule="ampere.lamina.corrent",
+            latex=LF.ec("B", r"\frac{1}{2}·«mu»·|«js»|", {"mu": _MU, "js": ("j_{s}", js)}, b_val, "T"),
             label="Lámina plana infinita de corriente",
             before=f"js = {js} A/m",
             after=f"B = (1/2)*mu0*js = {b_val:.6e} T",
@@ -530,11 +590,11 @@ def llei_ampere_geometries_simetriques(entrada: dict[str, Any], traza: Trace) ->
 
 def solenoide_camp_interior_i_extrems(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Campo magnético en solenoide finito e infinito sobre el eje (Tipler §27.2)."""
-    N = float(entrada.get("N", 600.0))
-    L = float(entrada.get("L", 0.20))
-    R = float(entrada.get("R", 0.014))
-    I = float(entrada.get("I", 4.0))
-    z = float(entrada.get("z", 0.0))
+    N = num(entrada, "N")
+    L = num(entrada, "L")
+    R = num(entrada, "R")
+    I = num(entrada, "I")
+    z = num(entrada, "z")
 
     if N <= 0 or L <= 0 or R <= 0 or I == 0:
         raise error("BAD_INPUT", "N, L, R > 0 y corriente I != 0 requeridos")
@@ -555,6 +615,16 @@ def solenoide_camp_interior_i_extrems(entrada: dict[str, Any], traza: Trace) -> 
     traza.add(
         kind="metodo",
         rule="solenoide.eix.analitic",
+        latex=LF.sistema(
+            LF.ec("n", r"\frac{«N»}{«L»}", {"N": ("N", N), "L": ("L", L)}, n, "m^{-1}"),
+            LF.ec("B_{z}", r"\frac{«mu»·«n»·«I»}{2}·\left(\frac{«z» - «z1»}{\sqrt{\left(«z» - «z1»\right)^{2} + «R»^{2}}}"
+                           r" - \frac{«z» - «z2»}{\sqrt{\left(«z» - «z2»\right)^{2} + «R»^{2}}}\right)",
+                  {"mu": _MU, "n": ("n", n), "I": ("I", I), "z": ("z", z), "z1": ("z_{1}", z1), "z2": ("z_{2}", z2), "R": ("R", R)},
+                  b_z, "T"),
+            LF.ec(r"B_{\mathrm{centro}}", r"«mu»·«n»·«I»·\frac{«L»}{\sqrt{«L»^{2} + 4·«R»^{2}}}",
+                  {"mu": _MU, "n": ("n", n), "I": ("I", I), "L": ("L", L), "R": ("R", R)}, b_centro_analitico, "T"),
+            LF.ec(r"B_{\mathrm{extremo}}", r"\frac{«mu»·«n»·«I»}{2}·\frac{«L»}{\sqrt{«L»^{2} + «R»^{2}}}",
+                  {"mu": _MU, "n": ("n", n), "I": ("I", I), "L": ("L", L), "R": ("R", R)}, b_extremo_analitico, "T")),
         label="Solenoide sobre el eje",
         before=f"N={N}, L={L} m, R={R} m, I={I} A, z={z} m",
         after=f"Bz={b_z:.6e} T, B_centro={b_centro_analitico:.6e} T, B_extremo={b_extremo_analitico:.6e} T",
@@ -585,13 +655,13 @@ def solenoide_camp_interior_i_extrems(entrada: dict[str, Any], traza: Trace) -> 
 
 def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
     """Magnetización, susceptibilidad, ley de Curie y materiales ferromagnéticos (Tipler §27.5)."""
-    mode = str(entrada.get("mode", "curie_paramagnetisme")).lower()
+    mode = str(req(entrada, "mode")).lower()
 
     if mode == "curie_paramagnetisme":
-        T = float(entrada.get("T", 300.0))
-        b_app = float(entrada.get("B_app", 1.0))
-        mu_atom = float(entrada.get("mu_atom", BOHR_MAGNETON))
-        n_atom = float(entrada.get("n_atom", 6.02e28))
+        T = num(entrada, "T")
+        b_app = num(entrada, "B_app")
+        mu_atom = num(entrada, "mu_atom")
+        n_atom = num(entrada, "n_atom")
 
         ms = n_atom * mu_atom
         fraccio_alineats = (1.0 / 3.0) * (mu_atom * b_app) / (K_BOLTZMANN * T)
@@ -602,6 +672,11 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         traza.add(
             kind="metodo",
             rule="curie.paramagnetisme.temperatura",
+            latex=LF.sistema(
+                LF.ec("M", r"\frac{1}{3}·\frac{«mu»·«B»}{«k»·«T»}·«n»·«mu»",
+                      {"mu": (r"\mu", mu_atom), "B": ("B", b_app), "k": ("k_{B}", K_BOLTZMANN), "T": ("T", T), "n": ("n", n_atom)},
+                      m_val, "A/m"),
+                LF.ec(r"\chi_{m}", r"\frac{«mu0»·«M»}{«B»}", {"mu0": _MU, "M": ("M", m_val), "B": ("B", b_app)}, chi_m)),
             label="Paramagnetismo y Ley de Curie",
             before=f"T={T} K, B_app={b_app} T, mu_atom={mu_atom:.2e} A*m2",
             after=f"M={m_val:.4e} A/m, chi_m={chi_m:.4e}, Km={1.0+chi_m:.6f}",
@@ -627,9 +702,9 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         }
 
     elif mode == "solenoide_nucli_ferro":
-        n = float(entrada.get("n", 1200.0))
-        I = float(entrada.get("I", 0.50))
-        b_total = float(entrada.get("B_total", 1.36))
+        n = num(entrada, "n")
+        I = num(entrada, "I")
+        b_total = num(entrada, "B_total")
 
         b_app = MU_0 * n * I
         km = b_total / b_app
@@ -640,6 +715,10 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         traza.add(
             kind="metodo",
             rule="ferromagnetisme.amplificacio",
+            latex=LF.sistema(
+                LF.ec(r"B_{\mathrm{app}}", r"«mu»·«n»·«I»", {"mu": _MU, "n": ("n", n), "I": ("I", I)}, b_app, "T"),
+                LF.ec(r"K_{m}", r"\frac{«B»}{«Ba»}", {"B": ("B", b_total), "Ba": (r"B_{\mathrm{app}}", b_app)}, km),
+                LF.ec("M", r"\frac{«B» - «Ba»}{«mu»}", {"B": ("B", b_total), "Ba": (r"B_{\mathrm{app}}", b_app), "mu": _MU}, m_val, "A/m")),
             label="Núcleo ferromagnético en solenoide",
             before=f"n={n} m^-1, I={I} A, B_total={b_total} T",
             after=f"B_app={b_app:.4e} T, Km={km:.1f}, M={m_val:.4e} A/m",
@@ -669,6 +748,7 @@ def magnetisme_materia_susceptibilitat_curie(entrada: dict[str, Any], traza: Tra
         traza.add(
             kind="metodo",
             rule="superconductor.meissner.perfecte",
+            latex=r"T < T_{c} \;\Longrightarrow\; \chi_{m} = -1,\ K_{m} = 0,\ B_{\mathrm{interior}} = 0",
             label="Efecto Meissner en superconductor",
             before="Estado superconductor por debajo de Tc",
             after="chi_m = -1, Km = 0 => B_interior = 0",
