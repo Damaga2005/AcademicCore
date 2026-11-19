@@ -213,6 +213,15 @@ not hidden debt. MC-vs-analytic 5 % is a diagnostic band, not a proof.
 Pole FD (O-011) is tagged NUMERICAL and propagates honestly — consumers
 must inspect budget contributions near singularities.
 
+The wrapped-float boundary above (D-R2) is now documented as a standing control
+in `docs/gates/POLICY-GUM-FLOAT-BOUNDARY.md`: it enumerates the six float kernel
+families inside `gum.py`, fixes the decision rule for any future replacement
+(stay inside `gum.py`, re-validate against F7-B7 Table G.2 and closed-form W-S,
+preserve `inf`→`"inf"` and 6-dp `k`, re-baseline pins only as a declared precision
+upgrade), and classifies this slice as SMALL. This cross-reference is additive;
+no kernel, pin, tolerance, or verdict in this gate is changed. Timing figures in
+§Performance are diagnostics under `docs/gates/POLICY-PRECISION-BENCHMARK.md`.
+
 ## Deviations
 
 - **D-R4 (test over design)**: the gate allowed a `metrology → lab`

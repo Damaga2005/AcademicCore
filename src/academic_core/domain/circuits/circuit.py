@@ -33,6 +33,12 @@ CIRCUIT_VERSION = "engcircuit/6.0"
 #: escribe como `engcircuit/7.0`; los demás conservan `6.0` y su huella. El
 #: lector acepta las dos (la versión va en un comentario de la cabecera).
 CIRCUIT_VERSION_7 = "engcircuit/7.0"
+#: Opt-in netlist mode (``to_netlist(include_parameters=True)``): the same
+#: readable deck plus the ``*@`` envelopes that ``to_storage`` already emits,
+#: so the control data of E/G/H/F (and any other model parameter) survives a
+#: plain-netlist roundtrip. *Opt-in only*: the default netlist and its digest
+#: stay byte-identical (H3 in CIRCUITS_LAB.md) and ``version_de`` is untouched.
+CIRCUIT_VERSION_8 = "engcircuit/8.0"
 #: tipos que solo existen desde `engcircuit/7.0` (CI-6: la línea ideal `Z`)
 TIPOS_7 = frozenset({"Z"})
 
@@ -215,8 +221,22 @@ class Circuit:
                 issues.append(f"floating pin: {pins[0]} (net {net})")
         return issues
 
-    def to_netlist(self) -> str:
-        lines = [f"* {self.name} [{version_de(self.components)}]"]
+    def to_netlist(self, include_parameters: bool = False) -> str:
+        """Readable SPICE-like deck, deterministically sorted by reference.
+
+        By default (``include_parameters=False``) the bytes are exactly the
+        historical format consumed by ``circuit_digest`` and the golden
+        tests: no ``*@`` lines and a header from :func:`version_de` (6.0/7.0).
+        With ``include_parameters=True`` the header becomes
+        ``engcircuit/8.0`` and the same ``*@`` envelopes produced by
+        :meth:`to_storage` are appended, so a plain-netlist roundtrip keeps
+        every component's ``parameters`` / ``metadata`` (and the global
+        ``parametros``). Envelope generation is shared with storage so the
+        two writers cannot drift.
+        """
+        header_version = CIRCUIT_VERSION_8 if include_parameters \
+            else version_de(self.components)
+        lines = [f"* {self.name} [{header_version}]"]
         for c in sorted(self.components, key=lambda c: c.ref.upper()):
             if c.type.upper() == BLOCK:
                 # A block's pins are instance-declared, so they are written as
@@ -229,16 +249,27 @@ class Circuit:
             value = c.value.compact() if c.value else c.type.upper()
             lines.append(f"{c.ref.upper()} {pins} {value}")
         lines.append(".end")
-        return "\n".join(lines) + "\n"
+        text = "\n".join(lines) + "\n"
+        if include_parameters:
+            extra = self._storage_extras()
+            if extra:
+                text = text.removesuffix(".end\n") + "\n".join(extra) + "\n.end\n"
+        return text
 
     # -- storage: the netlist plus each component's model data ----------------------------------
-    # ``to_netlist`` is the readable SPICE-like text and stays exactly as it is (digests and golden
+    # ``to_netlist`` (default) is the readable SPICE-like text and stays exactly as it is (digests and golden
     # tests read it). It has no room for ``parameters`` / ``metadata`` (diode and transistor models,
     # controlled-source data, source waveforms), so storage appends them as ``*@`` comment lines:
-    # any reader of the old format simply skips them.
-    def to_storage(self) -> str:
+    # any reader of the old format simply skips them. The opt-in 8.0 netlist mode reuses the very
+    # same envelope lines (see ``_storage_extras``); only the header version differs.
+    def _storage_extras(self) -> list[str]:
+        """The ``*@`` / ``*@param`` comment lines that carry model data.
+
+        Single source of truth for :meth:`to_storage` and for
+        ``to_netlist(include_parameters=True)``; both call it, so their
+        envelope bytes cannot drift.
+        """
         import json
-        text = self.to_netlist()
         extra = []
         for c in sorted(self.components, key=lambda c: c.ref.upper()):
             if c.parameters or c.metadata:
@@ -250,6 +281,11 @@ class Circuit:
             extra.insert(0, "*@param " + json.dumps(
                 {str(k): str(v) for k, v in self.parametros.items()},
                 ensure_ascii=False, separators=(',', ':')))
+        return extra
+
+    def to_storage(self) -> str:
+        text = self.to_netlist()  # default: no envelopes, version_de() header
+        extra = self._storage_extras()
         if not extra:
             return text
         return text.removesuffix(".end\n") + "\n".join(extra) + "\n.end\n"
@@ -283,10 +319,53 @@ class Circuit:
 
     @classmethod
     def from_netlist(cls, text: str, name: str = "imported") -> "Circuit":
+        import json
+        # Capture the version token that used to be discarded (the bracket of
+        # the ``* name [engcircuit/X.0]`` header). Missing tag = legacy 6.0.
+        version = None
         for header in text.splitlines():
             if header.startswith("* "):
-                name = header[2:].split(" [", 1)[0].strip() or name
+                rest = header[2:].strip()
+                name = rest.split(" [", 1)[0].strip() or name
+                mver = re.search(r"\[([^\]]*)\]", rest)
+                if mver:
+                    version = mver.group(1).strip()
                 break
+        if version not in (None, CIRCUIT_VERSION, CIRCUIT_VERSION_7,
+                           CIRCUIT_VERSION_8):
+            raise CircuitError(f"unknown circuit version: {version!r}")
+        # Only the opt-in 8.0 deck carries envelopes we must honour. For a
+        # legacy 6.0/7.0 deck (including an old ``to_storage`` text handed
+        # straight to from_netlist) every ``*`` line is skipped exactly as
+        # before: from_storage remains the decoder for that format, and
+        # test_f8e_netlist_limitation.py keeps describing it truthfully.
+        strict = version == CIRCUIT_VERSION_8
+        blobs: dict[str, dict] = {}
+        parametros: dict = {}
+        if strict:
+            for line in text.splitlines():
+                if line.startswith("*@ "):
+                    _, ref, payload = line.split(" ", 2)
+                    ref_u = ref.upper()
+                    if ref_u in blobs:
+                        raise CircuitError(f"duplicate `*@` envelope for {ref}")
+                    try:
+                        blob = json.loads(payload)
+                    except (TypeError, ValueError) as exc:
+                        raise CircuitError(
+                            f"malformed `*@` envelope for {ref}: {exc}") from None
+                    if not isinstance(blob, dict) or "p" not in blob or "m" not in blob:
+                        raise CircuitError(f"malformed `*@` envelope for {ref}")
+                    blobs[ref_u] = blob
+                elif line.startswith("*@param "):
+                    try:
+                        crudo = json.loads(line[len("*@param "):])
+                    except (TypeError, ValueError) as exc:
+                        raise CircuitError(f"malformed `*@param`: {exc}") from None
+                    if not isinstance(crudo, dict):
+                        raise CircuitError("*@param no es un objeto nombre→expresión")
+                    parametros = {str(k): str(v) for k, v in crudo.items()}
+
         circuit = cls(name)
         for lineno, line in enumerate(text.splitlines(), 1):
             line = line.strip()
@@ -300,16 +379,23 @@ class Circuit:
             if not m:
                 raise CircuitError(f"line {lineno}: bad ref {ref!r}")
             ctype = m.group(1).upper()
+            ref_u = ref.upper()
+            blob = blobs.get(ref_u)
+            parameters = _dec(blob["p"]) if blob else {}
+            metadata = _dec(blob["m"]) if blob else {}
             if ctype == BLOCK:
                 pins = {}
                 for tok in nets:
-                    name, sep, net = tok.partition("=")
-                    if not sep or not name or not net:
+                    pin_name, sep, net = tok.partition("=")
+                    if not sep or not pin_name or not net:
                         raise CircuitError(
                             f"line {lineno}: pin de bloque sin name=net: {tok!r}")
-                    pins[name] = net
-                circuit.add(Component(ref.upper(), BLOCK, None, pins,
-                                      {"sheet": value_s}))
+                    pins[pin_name] = net
+                # The line is authoritative for the sheet; an envelope may
+                # still carry the declared interface (`pins` with its sides).
+                bparams = dict(parameters)
+                bparams["sheet"] = value_s
+                circuit.add(Component(ref_u, BLOCK, None, pins, bparams, metadata))
                 continue
             want = COMPONENT_PINS.get(ctype)
             if want is None or len(nets) != len(want):
@@ -320,8 +406,34 @@ class Circuit:
                 value = None
                 if value_s != ctype:
                     raise CircuitError(f"line {lineno}: bad value {value_s!r}")
-            circuit.add(Component(ref.upper(), ctype, value,
-                                  dict(zip(want, nets))))
+            circuit.add(Component(ref_u, ctype, value, dict(zip(want, nets)),
+                                  parameters, metadata))
+
+        if strict:
+            known = {c.ref.upper() for c in circuit.components}
+            unknown = sorted(set(blobs) - known)
+            if unknown:
+                raise CircuitError(
+                    f"`*@` envelope names unknown ref(s): {', '.join(unknown)}")
+            for c in circuit.components:
+                if c.ref.upper() in blobs and not (
+                        isinstance(c.parameters, dict)
+                        and isinstance(c.metadata, dict)):
+                    raise CircuitError(
+                        f"{c.ref}: malformed `*@` envelope (p/m must be objects)")
+                t = c.type.upper()
+                p = c.parameters
+                if t in ("E", "G"):
+                    for key in ("cp", "cn"):
+                        if not isinstance(p.get(key), str) or not p[key].strip():
+                            raise CircuitError(
+                                f"{c.ref}: {t} netlist needs string {key!r} control net")
+                elif t in ("H", "F"):
+                    if not isinstance(p.get("control_ref"), str) \
+                            or not p["control_ref"].strip():
+                        raise CircuitError(
+                            f"{c.ref}: {t} netlist needs string 'control_ref'")
+            circuit.parametros = parametros
         return circuit
 
 

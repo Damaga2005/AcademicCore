@@ -696,6 +696,7 @@ def test_immutability_and_idempotence():
     assert c.to_netlist() == before
 
 
+@pytest.mark.perf
 def test_performance_split_scales():
     import time as _time
 

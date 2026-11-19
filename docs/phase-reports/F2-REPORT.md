@@ -27,6 +27,10 @@ Date: 2026-09-12 · Base: F1 `1e08109` (41 tests, all kept green)
 ## Boundaries / debt
 - `engines/resource.py` (F0) kept intact but SUPERSEDED by the ports path;
   removal is a F5+ cleanup, not F2 scope.
+  **Status 2026-11-19: removed in the approved F5+ cleanup** ("Los 5 puntos
+  concretos") — file deleted and its names dropped from `engines/__init__.py`;
+  the F2 ports path (`domain/ports.py`, `application/ingest.py`) is the
+  surviving implementation. Historical text above preserved.
 - ZIP extraction, Stirling, Ollama, OneDrive, RAG/vectors, Document AST,
   Knowledge/SdM migration: explicitly out (interfaces only where needed).
 - PDF without pypdf → `deferred` (visible, not silent). Block `%` of scheme

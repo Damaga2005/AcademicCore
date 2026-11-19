@@ -497,6 +497,15 @@ its control parameters, this gate does not define behavior for that
 path (no inference, no silent acceptance) — that remains a documented
 gap for whichever future gate adds dependent-source netlist support.
 
+**Cierre posterior (2026-11-19, decisión explícita de cambio):** el modo
+opcional `Circuit.to_netlist(include_parameters=True)` escribe
+`[engcircuit/8.0]` con los mismos envoltorios `*@` de `to_storage()`, y
+`from_netlist()` los decodifica solo en 8.0, fallando cerrado si falta el
+control de E/G/H/F. El netlist por defecto sigue siendo byte-idéntico
+(6.0/7.0); la limitación de este gate sigue siendo cierta para ese formato
+por defecto y la prueba `test_f8e_netlist_limitation.py` no se ha tocado.
+Detalle y evidencia: `GATE-F8-NETLIST-PARAMETERS.md`.
+
 ## 27. Compatibility
 
 D1-D8 test suites (`test_f8d1_complex.py`..`test_f8d8_ac_resonance.py`,
@@ -709,6 +718,15 @@ No D1-D8 file has a net change in the final diff.
   circuit in the F8-E test suite (D7's own test suite covers R/L/C
   cases); this is a coverage gap worth closing in a follow-up, not a
   known defect.
+  **Cierre posterior (2026-11-19, sin cambio de motor):** seis tests nuevos en
+  `tests/test_f8e_dependent_sources.py` cubren `verify_with_load` con VCVS (E)
+  y VCCS (G), dos cargas, el caso dependiente sin fuente independiente y las
+  rutas de error tipadas. Vth, Zth, Vport e Iload se derivan a mano con
+  Fractions exactas, nunca desde la salida del motor. Verificación local:
+  `python -m pytest tests/test_f8e_dependent_sources.py -q -p no:cacheprovider`
+  → **103 passed**, 0 failed (1 kHz, modo EXACT). Siguen sin cubrirse CCVS (H),
+  CCCS (F) y la ruta de alta precisión con L/C en el equivalente; la
+  certificación de este gate no se reabre ni se Amplía.
 - Performance at very large N (beyond 64) was not measured; §33 only
   required measurement through N=64.
 

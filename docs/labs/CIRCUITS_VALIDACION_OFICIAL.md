@@ -275,3 +275,34 @@ Cuenta: **en alcance 0 · coinciden 0 · discrepan 0 · no soportados 1 · exclu
 de estas funciones descansa en oráculos independientes (mpmath, Bessel, DF clásica de la
 saturación, simulación scipy con otras variables de estado), no en la regla 11, que sigue
 **pendiente** para estas magnitudes.
+
+## Verificador F9 opt-in: MIT 6.003 HW4 P6(a)(b) contra solución oficial (2026-11-19)
+
+Aditivo: se valida el **verificador exacto de DC lineal** de F9
+(`domain/circuit_verification.py`, `verify_circuit_answer`), no el motor de
+corrección general. Es una sola cifra impresa; no se afirma corrección general.
+
+| Fuente (solución oficial) | Ejercicio | Respuesta oficial impresa | Respuesta del verificador | Resultado |
+|---|---|---|---|---|
+| MIT OCW 6.003 *Signals and Systems*, otoño 2011, HW4 P6(a)(b), solución `sol04.pdf` (transcrita en `tests/test_circuits_mit_ocw_6003_motor.py`, CATALOGO `HW4 P6(a)(b)`; cotejada con el texto impreso el 15-11-2026) | Divisor resistivo: `V1 a 0 = 10 V`, `R1 a o = 4 Ω`, `R2 o 0 = 12 Ω`, `R3 o 0 = 6 Ω` | `vo = vi·R2·R3/(R1·R2 + R1·R3 + R2·R3)` y, para esos valores, `vo = vi/2 = 5 V` | `V(o) = 5` (Fraction exacta `5/1`); `SimulationOutcome(verdict="match", expected=(("vout","V(o)","5","5",True),))`; en corrección, `is_correct=True`, razón `simulation_match`, motor `f9-correct-sim/1` | **coincide** |
+
+- **Cómo se alimentó al verificador (por sus entry points públicos):** netlist
+  `V1 a 0 DC 10\nR1 a o 4\nR2 o 0 12\nR3 o 0 6\n.end\n`, extensión
+  `{"v":1,"analysis":"dc_op","map":"vout=V(o)"}` (`map` plano:
+  `name=label`, pares separados por `|`), respuesta
+  `{"vout":{"value":"5","unit":"V"}}`, `unit_of=parse_unit`. El esperado `5 V`
+  viene del enunciado/solución impresa; **no** se obtiene del motor ni se copia
+  en el verificador.
+- **Oráculo independiente (cálculo a mano, no el solver):** `R2‖R3 = 72/18 = 4 Ω`;
+  `vo = 10·4/(4+4) = 5 V`. Coincide con el impreso y con el verificador.
+- **Tolerancia:** igualdad exacta de `Fraction`, sin tolerencia (el impreso `5 V`
+  es exacto para estos valores enteros; no hay redondeo que declarar).
+- **Trazabilidad:** `tests/test_f9_circuit_simulation.py::
+  test_official_mit_6_003_hw4_p6_divider_through_verifier`. Reproducir:
+  `PYTHONPATH=src python -m pytest tests/test_f9_circuit_simulation.py -q -p no:cacheprovider -o addopts=''`.
+- **Cuenta:** en alcance 1 · coincide 1 · discrepa 0 · no soportado 0 · excluido 0.
+- **Límites:** un único ejercicio de nodo DC con cifra impresa; cubre solo el
+  dominio DC lineal plano R/V/I del verificador. No valida AC, transitorio,
+  no lineales, fuentes dependientes, jerarquía ni corrección general; la traza
+  no se persiste en esta entrega. Otros apartados de 6.003/Anexo B.6 ya
+  catalogados arriba siguen con su estado previo (no se han recontado aquí).

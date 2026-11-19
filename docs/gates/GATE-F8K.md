@@ -227,7 +227,9 @@ Rs deferred (implicit equation, design-mandated); no gate-junction forward
 diode in JFET/MOS (IG = 0 by scope); no junction capacitances/transient/noise/
 temperature/BSIM; Gamma carried dimensionless (√V magnitude); netlist
 `engcircuit/6.0` still carries connectivity only (parameters via
-`Component.parameters`, F8-H Q3 precedent); PMOS/PCHAN via sign-mirror of the
+`Component.parameters`, F8-H Q3 precedent; the optional `engcircuit/8.0`
+mode added on 2026-11-19 preserves them, see `GATE-F8-NETLIST-PARAMETERS.md`);
+PMOS/PCHAN via sign-mirror of the
 same scalars (tested exact).
 
 ## 14. Findings
@@ -237,9 +239,13 @@ same scalars (tested exact).
 - MEDIUM: Newton iteration count grows with N on multi-region ladders
   (bounded, converges; diagnostic only).
 - LOW: `test_f8j` J19 rewritten for the supported-`M` premise (design-mandated).
-- INFO: pre-existing F8-D4 trig asserts (1E-28) and load-flaky perf thresholds
-  reproduced on the clean tree; untouched by F8-K, reported for a future
-  precision/benchmark policy pass.
+- INFO (historical finding, preserved; now closed): pre-existing F8-D4 trig
+  asserts (1E-28) and load-flaky perf thresholds were reproduced on the clean
+  tree and left untouched by F8-K. Follow-up outside this gate (F8-K verdict
+  unchanged): the F8-D4 asserts were fixed upstream (`GATE-F8L.md:169-170`,
+  now `1E-40`/`1E-45`); the timing thresholds are diagnostics, not gates, under
+  `docs/gates/POLICY-PRECISION-BENCHMARK.md`, and the last two unmarked timed
+  tests are now `perf`-marked. See `docs/gates/POLICY-PRECISION-BENCHMARK.md`.
 
 ## 15. Definition of Done
 

@@ -5,6 +5,16 @@ tests were written, no engine was altered, D1 was not touched, no UI
 was built, no repository was fused. The only output of this phase is
 this file plus one local commit (no push).
 
+> **Note 2026-11-19:** approved cleanup ("Los 5 puntos concretos") removed the
+> F0 interface stubs `engines/pdf.py` and `engines/resource.py`, together with
+> their exports from `engines/__init__.py`. The `engines/pdf.py:42` reference
+> in §3.2 (disabled-provider guard) describes the historical baseline and is
+> preserved verbatim. `engines/pdf.py` never carried an explicit "superseded"
+> declaration: this change records, as part of the approved cleanup, that the
+> F3 implementation (`PDFEngine`/`StirlingPDFBackend` in `pdf/engine.py`,
+> `pdf/stirling.py`) supersedes it, and that the F2 ports path supersedes
+> `engines/resource.py`. This gate's historical verdict is unchanged.
+
 ## 1. Baseline
 
 - Repository `Damaga2005/AcademicCore`, branch `main`.

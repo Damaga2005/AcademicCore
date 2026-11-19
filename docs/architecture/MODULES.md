@@ -7,7 +7,6 @@
 | domain/circuits/mathlab | `domain/circuits/mathlab/` | symbolic, stdlib | Qt, I/O, dsp, rf, comms, satcom, mna, ac, digital, lab |
 | config | `config/` | stdlib | PySide6, app |
 | storage | `storage/` | stdlib (sqlite3) | PySide6, app |
-| engines/resource | `engines/resource.py` | storage, domain | PySide6, app |
 | documents/ast | `documents/ast.py` | stdlib only | everything (Qt, SQLite, bs4, parsers) |
 | documents/parsers | `documents/*parser*, conversor_*` | ast, bs4/lxml | Qt, Tk, markdownify |
 | documents/renderers | `documents/render_*` | ast | Qt, raw HTML injection |
@@ -22,10 +21,20 @@
 Note: domain→documents.ast is a value-object dependency (stdlib-only nodes),
 not a layer inversion; parsers/backends stay outside domain.
 | engines/document | `engines/document_ast.py` | domain | PySide6, app |
-| engines/pdf | `engines/pdf.py` | — (interface) | Stirling impl details |
 | engines/ai | `engines/ai.py` | stdlib urllib | whole KB, app |
 | engines/providers | `engines/providers.py` | pathlib | tokens in code |
 | ui/app | `app.py` | config, PySide6 | engines internals beyond interfaces |
 
 Split points (future, no rewrite needed): SPICE/LaTeX/Stirling/Ollama already
 external processes; index builder → background QThread → optional service.
+
+## Removed modules (2026-11-19)
+
+The F0 interface stubs `engines/resource.py` (`ResourceEngine`, `IngestResult`,
+`ResourceAdapter`, `SUPPORTED_KINDS`) and `engines/pdf.py` (`PDFService`,
+`StirlingAdapter`, `PDFResult`) were removed in an approved cleanup slice
+("Los 5 puntos concretos"). They are superseded by the F2 ports path
+(`domain/ports.py`, `application/ingest.py`) and by the F3
+`PDFEngine`/`StirlingPDFBackend` implementation (`pdf/engine.py`,
+`pdf/stirling.py`), respectively. Their names are no longer exported from
+`engines/__init__.py`; `AIRouter` and the remaining engines are unchanged.

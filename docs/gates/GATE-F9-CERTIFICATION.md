@@ -102,3 +102,51 @@ productor); sin simulación como corrección (documentada futura);
 fresca del proveedor (run `36244520858`, commit `ef1976c`; run de
 certificación `36248720654` también verde 5/5). Roadmap:
 `F9 → CERTIFICADA`, `F10 → SIGUIENTE`.
+
+## 7. Nota aditiva post-certificación — verificador OPT-IN de circuitos (2026-11-19)
+
+El veredicto de certificación de las secciones 1–6 **no se altera**. Se registra
+un cambio aditivo y opt-in posterior, fuera del alcance certificado original.
+
+- **Alcance:** levantar la diferida de `docs/architecture/F9-ASSESSMENT.md`
+  (§5 / antes §14) mediante un verificador exacto de DC lineal plano R/V/I,
+  activado solo por la extensión D6 `x-f9-sim-verify`. Sin extensión, la ruta
+  certificada `needs_review` queda byte-idéntica (comportamiento verificado:
+  `test_f9_correction.py` y `test_no_extension_keeps_certified_needs_review`).
+- **Contrato del `map` (ajuste posterior):** de dict anidado a **cadena plana**
+  `name=label|name=label` (p. ej. `"vout=V(o)|i=I(V1)"`), con gramática cerrada:
+  identificadores D6, etiquetas exactas `V(<nudo>)`/`I(<ref>)`, sin espacios
+  estructurales, duplicados o pares mal formados → `simulation_unsupported`.
+  Así la extensión queda en profundidad 6 y `dumps_bank()` → `parse_bank()`
+  la conserva (regresión dedicada). El `v:1`, `analysis:"dc_op"`, la igualdad
+  exacta de `Fraction`, la traza determinista y las rutas fail-closed no cambian.
+- **Ficheros:** `domain/circuit_verification.py` (nuevo, puro),
+  `domain/correction.py` (aditivo: `CORRECTION_ENGINE_SIM`, 3 razones, rama
+  condicionada), `tests/test_f9_circuit_simulation.py` (nuevo), notas en
+  `F9-ASSESSMENT.md`, este gate y `CIRCUITS_VALIDACION_OFICIAL.md`.
+  No se tocaron `domain/circuits/`, migraciones ni otros módulos/docs.
+- **Comando y resultado exactos (local, win, PYTHONPATH=src, offscreen);
+  verificación dirigida de este ajuste:**
+
+  ```powershell
+  python -m pytest tests/test_f9_circuit_simulation.py tests/test_f9_correction.py `
+    tests/test_d6_question_bank.py tests/test_d7_ingestion.py `
+    tests/test_architecture.py -q -p no:cacheprovider -o addopts=''
+  ```
+  → **107 passed**, 0 failed (40 del fichero nuevo; el fichero nuevo en
+  solitario: **40 passed**). Ejecución anterior más amplia (8 ficheros,
+  antes del ajuste de gramática): 158 passed; no se ha repetido esa
+  combinación completa tras el ajuste, solo el conjunto dirigido de arriba.
+
+- **Regla 11:** un caso oficial (MIT 6.003 HW4 P6(a)(b), `vo = vi/2 = 5 V`)
+  pasa por el verificador; registrado en `CIRCUITS_VALIDACION_OFICIAL.md`.
+  Valida ese ejercicio, no corrección general.
+- **Gaps / no probado:** AC, transitorio, no lineales, fuentes dependientes,
+  jerarquía (`.subckt`/`X`), tolerancias, persistencia de la traza y corrección
+  general quedan **no soportados / no demostrados**. El gap de profundidad
+  atribuido al `map` anidado **desaparece** con el `map` plano (roundtrip
+  verificado). Queda un límite distinto y preexistente de D6: un
+  `answer_spec` de circuito con `quantities` (lista de dicts) sitúa sus valores
+  en profundidad 7 y `dumps_bank()` sigue rechazando ese banco; por eso la
+  prueba de propagación usa envolvente dict vía `parse_bank`/`plan_bank`. No se
+  ha ejecutado la suite completa ni CI remoto (solo el conjunto dirigido).

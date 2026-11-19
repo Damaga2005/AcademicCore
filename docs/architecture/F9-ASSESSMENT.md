@@ -92,6 +92,61 @@ reason, normalized)`. Solo tipos D6. Razones cerradas en `REASONS`.
 
 `needs_review` puntúa como omitido (`None,None` → 0 vía `GradingPolicy`).
 
+## 5b. Verificación de circuitos por simulación — aditivo, OPT-IN (post-certificación)
+
+Nota de alcance añadida después de la certificación F9; no modifica el motor
+`f9-correct/1` certificado ni los veredictos históricos.
+
+- Solo se activa si la pregunta D6 (congelada en el snapshot) trae la
+  extensión con espacio de nombres `x-f9-sim-verify` =
+  `{"v":1,"analysis":"dc_op","map":"vout=V(o)|i=I(V1)"}`. El `map` es una
+  **cadena plana** con gramática cerrada: uno o más pares `nombre=etiqueta`
+  separados por `|`; cada par tiene exactamente un `=`; el nombre sigue la
+  forma de identificador de D6 (`[A-Za-z][A-Za-z0-9_]{0,63}`); la etiqueta es
+  exactamente `V(<nudo>)` o `I(<ref>)`; sin espacios estructurales (solo se
+  admiten dentro de la etiqueta, como parte de ella); nombres duplicados o
+  pares mal formados → `simulation_unsupported`. Sin esa extensión,
+  `structured`/`circuit` siguen exactamente en `needs_review` (§5). No hay
+  bump de esquema D6, nueva migración ni nuevas claves en `answer_spec` (que
+  sigue cerrado a `netlist_ref` + `quantities`).
+- `domain/circuit_verification.py` (puro): `verify_circuit_answer(...)` →
+  `SimulationOutcome`. Analiza con `spice.parse_spice` (preponiendo
+  `"* title\n"` para que no se trague la primera línea) y resuelve con
+  `solve_linear_dc` vía API pública + observador de `Fraction` exactas.
+  Dominio declarado: **DC lineal plano R/V/I**. Todo lo demás (AC,
+  transitorio, C/L en DC, fuentes dependientes, diodos, `.subckt`/`X`,
+  `.include`/`.lib`/`.control`, nudos ignorados, sin nudo `0`, sistema
+  singular/inconsistente, extensión mal formada, cantidad no mapeada,
+  dimensión incompatible o cualquier excepción interna) **falla cerrado** a
+  `verdict="unsupported"`; nunca se inventa una respuesta correcta.
+- Comparación: igualdad exacta de `Fraction`, sin tolerencia ni redondeo.
+  Los nombres de cantidad de D6 son etiquetas opacas: el `map` plano de la
+  extensión los traduce a etiquetas del solver (`V(nudo)`, `I(ref)`), no a
+  nudos.
+- Trazas deterministas (sin reloj/aleatorio/red/ficheros/ejecución dinámica):
+  `netlist_digest, parse, mna_system, solve, quantity, verdict`. La marca de
+  tiempo interna del solver no se consume. Esta entrega **no persiste** la
+  traza.
+- `correction.py` añade `CORRECTION_ENGINE_SIM = "f9-correct-sim/1"` y tres
+  razones cerradas: `simulation_match` (True), `simulation_mismatch` (False),
+  `simulation_unsupported` (None → puntúa como omitido vía `GradingPolicy`,
+  igual que `needs_review`). Motor y razón llegan a la fila de evidencia y al
+  DTO `ItemEvidence` sin tocar `application/correction.py` (ya lee
+  `verdict.engine`/`verdict.reason`).
+- Serialización: con el `map` plano la extensión queda en profundidad 6
+  (`envolvente 0 → bank 1 → questions 2 → q 3 → extensions 4 → x-f9-sim-verify
+  5 → map 6`), dentro de `MAX_DEPTH=6`. `dumps_bank(bank)` → `parse_bank(text)`
+  conserva la extensión y el verificador llega a `simulation_match` desde la
+  pregunta reconstruida (regresión en `test_flat_map_survives_dumps_bank_parse_bank_roundtrip`).
+- Límite **distinto y preexistente** (no causado por esta extensión): un
+  `answer_spec` de circuito con `quantities` (lista de dicts) sitúa los valores
+  de cada cantidad en profundidad 7, así que `dumps_bank()` sigue rechazando
+  ese banco; la ruta de ingesta con envolvente dict vía `parse_bank`/`plan_bank`
+  no tiene ese problema. No se ha tocado `question_bank.py`.
+- No es evidencia de corrección general: valida únicamente el caso oficial
+  registrado en `docs/labs/CIRCUITS_VALIDACION_OFICIAL.md` y los casos
+  sintéticos de `tests/test_f9_circuit_simulation.py`.
+
 ## 6. Scoring
 
 `GradingPolicy` sin cambios: `score/max/percentage`, suma exacta,
@@ -167,3 +222,9 @@ F10–F12, F13-cloud, F16; segundo Knowledge Core/unidades/provenance/
 solver/CI/suite; LLM como autoridad; ejecución de fórmulas/respuestas;
 tipos/scoring/tolerancias inventados; simulación de circuitos como
 corrección; tocar D6/D7 o fases certificadas por comodidad.
+
+**Marca de alcance (añadida):** el no-objetivo «simulación de circuitos como
+corrección» sigue vigente para la corrección general. Queda **limitado y
+marcado** por el slice aditivo §5b: un verificador OPT-IN, fail-closed y de
+DC lineal plano que no sustituye al motor certificado ni afirma corrección
+general. No se ha tocado D6/D7 (sin bump de esquema ni migración).

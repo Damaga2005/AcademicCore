@@ -3,6 +3,18 @@
 > Fase F4.0: SOLO auditoría + diseño. No implementé código, tests ni configuración.
 > Único archivo creado/alterado: este gate.
 > Baselines: AcademicCore `34629a5` (local, +7 sobre `origin/main 3642ca5`); Gestion-Academica `187a614` (`master`).
+>
+> **Nota 2026-11-19 (posterior a la certificación):** cleanup aprobado
+> ("Los 5 puntos concretos"): se eliminaron los stubs de interfaz F0
+> `engines/pdf.py` (`PDFService`/`StirlingAdapter`) y `engines/resource.py`
+> (`ResourceEngine`/`IngestResult`/`ResourceAdapter`/`SUPPORTED_KINDS`), y sus
+> nombres se retiraron de `engines/__init__.py`. El inventario §4
+> (`storage/, resources/, engines/, pdf/`), §11/§14 y §30 describen el
+> baseline histórico y se conservan: `engines/` sigue con `ai`, `document_ast`
+> y `providers`. `pdf.py` no tenía declaración explícita de "superseded"; este
+> cambio registra que `PDFEngine`/`StirlingPDFBackend` (F3, `pdf/engine.py`,
+> `pdf/stirling.py`) lo sustituye, y que el camino de ports F2 sustituye a
+> `engines/resource.py`. El veredicto histórico F4 no se modifica.
 
 ---
 

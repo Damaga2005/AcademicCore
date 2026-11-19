@@ -39,7 +39,7 @@ From `docs/gates/GATE-F8H-DESIGN.md` §23:
 - **Q2: Linear solve authority in Newton iteration**
   - *Decision*: Fully delegated to `academic_core.domain.circuits.math.linsolve.solve` using `ComplexLinearProblem.from_sequences` with `NumericMode.HIGH_PRECISION`. Real Decimals are mapped with zero imaginary parts, ensuring exact rank classification, pivot floors, and condition diagnostics without floating-point contamination.
 - **Q3: Netlist serialization of diode parameters**
-  - *Decision*: Documented as an honest limitation following the precedent established in AUDIT-002 for dependent source parameters (E/G/H/F). The netlist format `engcircuit/6.0` accepts diode connectivity, while model parameters are maintained through the `Component.parameters` dictionary.
+  - *Decision*: Documented as an honest limitation following the precedent established in AUDIT-002 for dependent source parameters (E/G/H/F). The netlist format `engcircuit/6.0` accepts diode connectivity, while model parameters are maintained through the `Component.parameters` dictionary. *Actualización 2026-11-19*: el modo opcional `engcircuit/8.0` (`to_netlist(include_parameters=True)`) ya serializa estos parámetros; el formato por defecto 6.0 y este gate no cambian. Ver `GATE-F8-NETLIST-PARAMETERS.md`.
 - **Q4: Damping and backtracking policy**
   - *Decision*: Geometric bisection backtracking ($\alpha_{k, m} = 2^{-m}$ for $m=0, \dots, 10$). Step acceptance is based on norm reduction $\|F(x + \alpha \Delta x)\| < \|F(x)\|$ or step convergence $\|\alpha \Delta x\| < \text{stol} \cdot (1 + \|x\|)$.
 - **Q5: Scale-dependent norms and tolerances**

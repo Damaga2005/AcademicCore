@@ -683,6 +683,7 @@ def test_sweep_port_and_branch_admittance():
         assert p.value.category == ImpedanceCategory.FINITE
 
 
+@pytest.mark.perf
 def test_sweep_n_scales():
     import time as _time
 

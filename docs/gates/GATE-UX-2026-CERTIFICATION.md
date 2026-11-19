@@ -153,3 +153,20 @@ QT_QPA_PLATFORM=offscreen python -m pytest tests -p no:cacheprovider
 ## 9. Cierre
 
 El commit que añade este documento y `tests/test_ux_certification.py` cierra el Prompt 13. La verificación final antes de commitear fue el recorrido de certificación completo (8 tests) más `test_ux_polish` y `test_ux_motion`.
+
+## 10. Nota posterior a la certificación (2026-11-19)
+
+Tras la certificación de este gate se aplicó, con aprobación expresa
+("Los 5 puntos concretos"), un diff deliberado en `engines/`: se eliminaron
+los stubs de interfaz F0 `engines/pdf.py` (`PDFService`/`StirlingAdapter`) y
+`engines/resource.py` (`ResourceEngine`/`IngestResult`/`ResourceAdapter`/
+`SUPPORTED_KINDS`), y se retiraron sus exportaciones de
+`engines/__init__.py` (`AIRouter` y los demás motores permanecen). El stub PDF
+no tenía declaración explícita de "superseded": se registra aquí que la
+implementación F3 `PDFEngine`/`StirlingPDFBackend` (`pdf/engine.py`,
+`pdf/stirling.py`) lo sustituye — decisión documentada, no reescritura
+silenciosa —; el stub de resource queda sustituido por el camino de ports F2
+(`domain/ports.py`, `application/ingest.py`). La aserción de
+`tests/test_architecture.py` se limitó a `AIRouter`. Esta nota es **aditiva**:
+el veredicto, la evidencia y las limitaciones de §§1–9 no se modifican y
+describen el estado en la fecha del gate (2026-09-29).

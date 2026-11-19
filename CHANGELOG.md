@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-11-19 (58) - F0–F9: cinco puntos concretos aprobados
+
+Decisión explícita del usuario: ejecutar los cinco puntos enumerados como deuda
+concreta. Ninguno modifica tolerancias de precisión ni abre una nueva
+certificación de fase; los gates históricos se conservan con notas aditivas.
+
+1. **Retirada de stubs F0** (`engines/resource.py`, `engines/pdf.py`): sin
+   consumidores en `src`/tests; `engines/__init__.py` y la aserción de
+   `test_architecture.py` ajustados; ADR-0005/0006, reportes F2/F3/F5 y gates
+   de diseño/UX actualizados. Auditoría en `docs/gates/GATE-F0.md`.
+2. **F9 `netlist_ref`**: verificación opt-in, exacta y fail-closed para
+   divisor lineal DC R/V/I mediante `x-f9-sim-verify` en `extensions` (mapa
+   plano para respetar `MAX_DEPTH=6`); 40 tests nuevos. Caso regla 11:
+   MIT OCW 6.003 HW4 P6(a)(b), `sol04.pdf`, 5 V, coincide exactamente.
+   Sin AC, transitorio, no lineales, tolerancias ni traza persistida.
+3. **Netlist con parámetros E/G/H/F**: modo opt-in
+   `to_netlist(include_parameters=True)` → `[engcircuit/8.0]`, con los mismos
+   envoltorios `*@` de `to_storage()`; lector estricto en 8.0 y legacy
+   intacto en 6.0/7.0. 30 tests nuevos; ningún dorado por defecto cambió.
+4. **Política de precisión y benchmarks**: wall-clock como diagnóstico, nunca
+   gate; dos tests marcados `perf` sin tocar sus asserts; inventario de los
+   seis núcleos `float` de GUM con regla de re-baselineo. Sin cambio en
+   `gum.py`/`metrology/` ni en tolerancias.
+5. **`GATE-F0.md`** creado como auditoría posterior, sin nueva certificación.
+
+Evidencia local: regresión conjunta de 28 ficheros → **799 passed, 2 skipped,
+2 deseleccionados** (`-m 'not perf'`); ficheros individuales: F8-E dependientes
+103/103, F9 simulación 107/107 en su bloque, netlist 8.0 359/359 con sus
+regresiones. Sin suite completa ni CI.
+
+## 2026-11-19 (57) - F0–F9: deuda documental y laguna de test F8-E
+
+- `tests/test_f8e_dependent_sources.py`: seis tests nuevos cubren `verify_with_load`/`LoadCheck` con fuentes dependientes E y G, dos cargas, caso sin fuente independiente y rutas de error tipadas; Vth/Zth/Vport/Iload derivados a mano con `Fraction`, nunca desde el motor. El fichero pasa 103/103 en local; sin cambios de motor.
+- `docs/gates/GATE-F8E.md`: se registra el cierre de la laguna declarada en §32, sin reabrir ni ampliar la certificación; quedan sin cubrir H/F y la ruta de alta precisión con L/C.
+- `docs/architecture/D6-QUESTION-BANK.md`: se corrige el estado obsoleto «pendiente de gate/CI» a CERTIFICADA con la evidencia del run `36236406471`; no se ejecuta CI nueva. Sin suite completa.
+
 ## 2026-11-19 (56) - Últimos casos acotados de límites y verificador
 
 - `limite.py`: `ln` de sumas finitas por factorización del término dominante y negligibilidad exacta del resto; traza `limite.ln_suma_dominante`. Falla cerrado con dominantes comparables, signo no fijo o cancelación externa.

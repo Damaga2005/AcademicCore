@@ -259,7 +259,7 @@ Sin valores mágicos por defecto. Validación estricta con `extract_bjt_params`.
 
 - Formato canónico `engcircuit/6.0`: `Q<ref> <node_C> <node_B> <node_E>`.
 - Preserva determinismo de ordenación y roundtrip estructural.
-- Parámetros avanzados no serializados en texto plano `.cir` (limitación documentada AUDIT-002).
+- Parámetros avanzados no serializados en texto plano `.cir` (limitación documentada AUDIT-002). *Actualización 2026-11-19*: existe el modo opcional `engcircuit/8.0` que los conserva; el formato por defecto y este diseño no cambian (`GATE-F8-NETLIST-PARAMETERS.md`).
 
 ---
 

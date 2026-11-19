@@ -37,3 +37,5 @@ header/row structure (spans structural).
 ## Debt
 F3 markdown subset unchanged (footnotes/definitions out, documented);
 `engines/resource.py` still superseded (F5+ cleanup); tree() N+1 unchanged.
+**Status 2026-11-19: removed in the approved F5+ cleanup** ("Los 5 puntos
+concretos"); the F5+ cleanup is now done. Historical text preserved.

@@ -1,7 +1,10 @@
 # D6 — Esquema neutro y versionado para bancos de preguntas
 
 > **Fase:** D6 — contrato neutro de banco de preguntas.
-> **Estado:** implementada en `main`, pendiente de gate/CI para certificar.
+> **Estado:** CERTIFICADA (`GATE-D6-CERTIFICATION.md` §6; CI real verde en el
+> run `36236406471`, commit `86f105d`, 4/4 celdas + package; `ROADMAP.md` §5.2
+> la marca `[CERTIFICADA]`). La nota anterior «pendiente de gate/CI» quedó
+> obsoleta tras esa certificación; no implica nueva ejecución de CI hoy.
 > **No implementa:** D7 (ingesta), F9 (evaluación), F10/F11/F12.
 
 ## 1. Qué es D6

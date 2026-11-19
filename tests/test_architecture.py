@@ -110,7 +110,7 @@ def test_domain_knows_no_backends():
 
 def test_engines_do_not_import_each_other_circularly():
     import academic_core.engines as e
-    assert hasattr(e, "PDFService") and hasattr(e, "AIRouter")
+    assert hasattr(e, "AIRouter")
 
 
 def test_ast_is_stdlib_only():

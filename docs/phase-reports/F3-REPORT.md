@@ -54,3 +54,9 @@ Date: 2026-09-12 · Base: F2 `d645c16` (81 tests, all kept green → 123 total)
 - `engines/resource.py` (F0) sigue superseded (cleanup F5+). PDF text de
   escaneados = deferred. Endpoint map Stirling sujeto a confirmación live
   (auto-detección lo absorbe). reportlab ausente → 2 skips honestos.
+- **Estado 2026-11-19:** `engines/resource.py` **removed in approved F5+
+  cleanup** ("Los 5 puntos concretos"). Además, el stub F0 `engines/pdf.py`
+  (`PDFService`/`StirlingAdapter`) fue eliminado en esa misma limpieza: no
+  tenía declaración explícita de "superseded" en F3, y este cambio registra
+  que `PDFEngine`/`StirlingPDFBackend` (§F3-B) lo sustituye — decisión
+  documentada, no reescritura silenciosa. Texto histórico conservado.

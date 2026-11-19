@@ -37,6 +37,9 @@ from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
 
 CORRECTION_ENGINE = "f9-correct/1"
+# Opt-in exact linear-DC circuit verification (f9-sim-verify/1). Additive:
+# only circuit questions carrying x-f9-sim-verify use these reasons/engine.
+CORRECTION_ENGINE_SIM = "f9-correct-sim/1"
 
 REASONS = (
     "selected_match", "selected_mismatch",
@@ -48,6 +51,7 @@ REASONS = (
     "text_match", "text_mismatch", "needs_review",
     "field_ratio", "field_set_mismatch",
     "quantity_match", "quantity_mismatch", "quantity_set_mismatch",
+    "simulation_match", "simulation_mismatch", "simulation_unsupported",
 )
 
 _NUM_POINTS = (Decimal("0.7"), Decimal("1.3"), Decimal("2.9"))
@@ -397,5 +401,29 @@ def _correct_circuit(q: QB.Question, quantities: dict) -> Verdict:
                                "quantity_mismatch",
                                QB.dumps_canonical({"at": name}))
         norm[name] = {"value": str(value), "unit": unit}
+    # Opt-in only: a namespaced D6 extension turns this into exact linear-DC
+    # verification. Without it the certified needs_review path is unchanged.
+    verification_ext = q.extensions.get("x-f9-sim-verify")
+    if verification_ext is not None:
+        from academic_core.domain.circuit_verification import (
+            verify_circuit_answer,
+        )
+        outcome = verify_circuit_answer(
+            netlist_ref=q.answer_spec["netlist_ref"],
+            quantities_spec=q.answer_spec.get("quantities", []),
+            answer_quantities=quantities,
+            verification_ext=verification_ext,
+            unit_of=lambda symbol: _unit_of(symbol, "circuit verification"),
+        )
+        if outcome.verdict == "match":
+            ok, reason = True, "simulation_match"
+        elif outcome.verdict == "mismatch":
+            ok, reason = False, "simulation_mismatch"
+        else:
+            # Unsupported / verifier failure never becomes a correct answer.
+            ok, reason = None, "simulation_unsupported"
+        return Verdict(q.question_id, q.qtype, ok, None, reason,
+                       QB.dumps_canonical({"quantities": norm}),
+                       engine=CORRECTION_ENGINE_SIM)
     return Verdict(q.question_id, q.qtype, None, None, "needs_review",
                    QB.dumps_canonical({"quantities": norm}))

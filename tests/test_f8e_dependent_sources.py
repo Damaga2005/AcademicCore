@@ -1436,3 +1436,192 @@ def test_audit_ac_c_controlled_f():
     ref = (complex(0, w * 1e-6) * 10.0) * 1000.0
     got = next(n.phasor for n in r.node_voltages if n.node == "f")
     assert abs(complex(float(got.re), float(got.im)) - ref) / abs(ref) <= 1e-9
+
+
+# -- F8-E coverage closure: verify_with_load on dependent-bearing circuits -------
+# GATE-F8E §32 (docs/gates/GATE-F8E.md:707-711) declares verify_with_load /
+# LoadCheck unexercised with a dependent-source-bearing circuit (D7's own
+# suite covers R/L/C). TEST ONLY — no product defect is claimed here.
+# Every expected number below is a BY-HAND derivation in the adjacent
+# comment. The engine's own Thevenin output is never used as an oracle.
+
+
+def _assert_exact_phasor(ph, re, im=Fraction(0)):
+    # All the cells below are R-only + real-gain E/G, i.e. EXACT eligible,
+    # so phasors must be RationalComplex with exact Fraction components.
+    assert isinstance(ph, RationalComplex), type(ph)
+    assert ph.re == Fraction(re), (ph.re, re)
+    assert ph.im == Fraction(im), (ph.im, im)
+
+
+def _vcvs_boost_circuit():
+    # Vs=10 V in->0; R1=1 kOhm in->a; E1 gain 2, '+' at out, '-' at x,
+    # control a->0; R2=1 kOhm x->0; port out->0.
+    #
+    # Hand derivation of the OUTPUT polarity (from the GATE's own numbers,
+    # not from the engine): "E1 gain 2 from x to out" must mean
+    #     V(out) - V(x) = 2*V(a,0),
+    # because the gate's open-circuit state is Va=10, Vx=0, Vout=20 and
+    # 20 - 0 = +20 = 2*10. Hence E_("E1","2","out","x","a","0").
+    #
+    # OPEN CIRCUIT: the control senses V(a,0) with zero current, so no
+    #   current flows in R1 -> Va = Vin = 10. Node 'out' touches only E1's
+    #   '+' terminal (port open), so E1's output current is zero; KCL at x
+    #   is then Vx/R2 = 0 -> Vx = 0. E constraint gives Vout=Vx+2*Va=20.
+    #   ==> Vth = V(out,0) = 20 V.
+    # Zth (Vs shorted): in->0 short -> Va=0 (R1 to ground, control draws
+    #   no current); E enforces Vout=Vx (a 0 V source). Test current into
+    #   out passes E then R2 to ground; R1 only ties the control node a to
+    #   ground and carries no port current. ==> Zth = R2 = 1000 ohm.
+    return ckt(
+        "veboost",
+        V_("V1", "10 V", "in", "0"),
+        R_("R1", "1 kOhm", "in", "a"),
+        E_("E1", "2", "out", "x", "a", "0"),
+        R_("R2", "1 kOhm", "x", "0"),
+    )
+
+
+def test_verify_load_dependent_vcvs_rl_2k():
+    from academic_core.domain.circuits.ac import verify_with_load
+
+    c = _vcvs_boost_circuit()
+    equiv = analyze_ac_thevenin(c, PortDefinition("out", "0"), "1 kHz")
+    assert equiv.status == ACStatus.SOLVED, equiv.diagnostics
+    # Hand: Vth=20 V, Zth=1000 ohm (see _vcvs_boost_circuit).
+    _assert_exact_phasor(equiv.vth, Fraction(20))
+    assert equiv.zth.category == ImpedanceCategory.FINITE
+    _assert_exact_phasor(equiv.zth.value, Fraction(1000))
+
+    # RL = 2 kOhm: Vport = Vth*ZL/(Zth+ZL) = 20*2000/3000 = 40/3 V;
+    #              Iload = Vport/ZL = (40/3)/2000 = 1/150 A.
+    # Independent full-solve cross-check (hand nodal, not engine-reused):
+    #   Va=10; E: Vout-Vx=20; KCL x: Vx/1k + Vout/2k = 0 -> Vx=-Vout/2;
+    #   (3/2)*Vout=20 -> Vout=40/3, Iload=(40/3)/2000=1/150.
+    lc = verify_with_load(equiv, c, "1 kHz", "2 kOhm", Decimal("1E-18"))
+    assert lc.passed is True, lc.diagnostic
+    assert isinstance(lc.diagnostic, str) and "|dV|=" in lc.diagnostic
+    assert "tol=" in lc.diagnostic
+    assert lc.load == "2 kOhm"
+    assert lc.ref not in {x.ref for x in c.components}  # fresh load branch
+    _assert_exact_phasor(lc.v_predicted, Fraction(40, 3))
+    _assert_exact_phasor(lc.i_predicted, Fraction(1, 150))
+    _assert_exact_phasor(lc.v_measured, Fraction(40, 3))
+    _assert_exact_phasor(lc.i_measured, Fraction(1, 150))
+
+
+def test_verify_load_dependent_vcvs_rl_1k():
+    from academic_core.domain.circuits.ac import verify_with_load
+
+    c = _vcvs_boost_circuit()
+    equiv = analyze_ac_thevenin(c, PortDefinition("out", "0"), "1 kHz")
+    assert equiv.status == ACStatus.SOLVED, equiv.diagnostics
+    # Second load value on the same hand-derived cell: Vth=20, Zth=1000.
+    # RL=1 kOhm -> Vport=20*1000/2000=10 V; Iload=10/1000=1/100 A.
+    # Hand nodal: Vx=-Vout -> Vout-Vx=2*Vout=20 -> Vout=10.
+    lc = verify_with_load(equiv, c, "1 kHz", "1 kOhm", Decimal("1E-18"))
+    assert lc.passed is True, lc.diagnostic
+    assert isinstance(lc.diagnostic, str) and "|dV|=" in lc.diagnostic
+    _assert_exact_phasor(lc.v_predicted, Fraction(10))
+    _assert_exact_phasor(lc.i_predicted, Fraction(1, 100))
+    _assert_exact_phasor(lc.v_measured, Fraction(10))
+    _assert_exact_phasor(lc.i_measured, Fraction(1, 100))
+
+
+def test_verify_load_dependent_vccs_rl_3k():
+    from academic_core.domain.circuits.ac import verify_with_load
+
+    # V1=6 V in->0; R1=1 kOhm in->a; G1 gm=1 mS, output a->0, control
+    # in->0; port a->0. G delivers J=gm*Vin=6 mA INTO '+' (node a), so
+    # current leaving a through G is -6 mA.
+    # OPEN: KCL a: (Va-6)/1k - 6 mA = 0 -> Va = 12 V ==> Vth = 12 V.
+    # Zth: Vs shorted -> control in->0 = 0 -> J=0 (G is open); port a
+    #      sees R1 to ground ==> Zth = 1000 ohm.
+    # RL=3 kOhm: Vport=12*3000/4000=9 V; Iload=9/3000=3/1000 A.
+    # Independent full nodal with load: (Va-6)/1k + Va/3k - 6 mA = 0
+    #   -> 3Va-18 + Va-18 = 0 -> Va=9 (agrees with the divider).
+    c = ckt("veg", V_("V1", "6 V", "in", "0"),
+            R_("R1", "1 kOhm", "in", "a"),
+            G_("G1", "1 mS", "a", "0", "in", "0"))
+    equiv = analyze_ac_thevenin(c, PortDefinition("a", "0"), "1 kHz")
+    assert equiv.status == ACStatus.SOLVED, equiv.diagnostics
+    _assert_exact_phasor(equiv.vth, Fraction(12))
+    assert equiv.zth.category == ImpedanceCategory.FINITE
+    _assert_exact_phasor(equiv.zth.value, Fraction(1000))
+    lc = verify_with_load(equiv, c, "1 kHz", "3 kOhm", Decimal("1E-18"))
+    assert lc.passed is True, lc.diagnostic
+    assert isinstance(lc.diagnostic, str) and "|dV|=" in lc.diagnostic
+    _assert_exact_phasor(lc.v_predicted, Fraction(9))
+    _assert_exact_phasor(lc.i_predicted, Fraction(3, 1000))
+    _assert_exact_phasor(lc.v_measured, Fraction(9))
+    _assert_exact_phasor(lc.i_measured, Fraction(3, 1000))
+
+
+def test_verify_load_dependent_only_zero_vth():
+    from academic_core.domain.circuits.ac import verify_with_load
+
+    # Edge case: DEPENDENT-ONLY circuit (no independent source at all).
+    # R1 p->x 1 kOhm; E1 '+' at x, '-' at 0, gain 2, control p->0
+    # (so Vx = 2*Vp); port p->0.
+    # OPEN: KCL p: (Vp-Vx)/1k = 0 -> Vp=Vx; Vx=2*Vp -> Vp=0 uniquely
+    #       (det[[1,-1],[-2,1]] = -1 != 0). ==> Vth = 0 V.
+    # Zth: nothing to deactivate; inject 1 A into p:
+    #       (Vp-Vx)/1k - 1 = 0 and Vx=2*Vp -> -Vp=1000 -> Vp=-1000 V.
+    #       ==> Zth = -1000 ohm (active negative R, still finite).
+    # RL=2 kOhm (Zth+ZL=+1000 != 0): Vport=0*2000/1000=0 V; Iload=0 A.
+    # Full loaded solve is also homogeneous and unique:
+    #       (Vp-Vx)/1k + Vp/2k = 0, Vx=2*Vp -> -Vp/2k=0 -> Vp=0.
+    c = ckt("vedep", R_("R1", "1 kOhm", "p", "x"),
+            E_("E1", "2", "x", "0", "p", "0"))
+    equiv = analyze_ac_thevenin(c, PortDefinition("p", "0"), "1 kHz")
+    assert equiv.status == ACStatus.SOLVED, equiv.diagnostics
+    _assert_exact_phasor(equiv.vth, Fraction(0))
+    assert equiv.zth.category == ImpedanceCategory.FINITE
+    _assert_exact_phasor(equiv.zth.value, Fraction(-1000))
+    lc = verify_with_load(equiv, c, "1 kHz", "2 kOhm", Decimal("1E-18"))
+    assert lc.passed is True, lc.diagnostic
+    assert isinstance(lc.diagnostic, str) and "|dV|=" in lc.diagnostic
+    _assert_exact_phasor(lc.v_predicted, Fraction(0))
+    _assert_exact_phasor(lc.i_predicted, Fraction(0))
+    _assert_exact_phasor(lc.v_measured, Fraction(0))
+    _assert_exact_phasor(lc.i_measured, Fraction(0))
+
+
+def test_verify_load_typed_rejects_tol_and_status():
+    from academic_core.domain.circuits.ac import verify_with_load
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
+
+    c = _vcvs_boost_circuit()
+    equiv = analyze_ac_thevenin(c, PortDefinition("out", "0"), "1 kHz")
+    assert equiv.status == ACStatus.SOLVED, equiv.diagnostics
+
+    # tol must be an explicit non-negative Decimal: typed ImpedanceError,
+    # not an in-band LoadCheck failure.
+    for bad_tol in (Decimal("-1"), 1e-18, True, "1E-18"):
+        with pytest.raises(ImpedanceError, match="tol must be an explicit"):
+            verify_with_load(equiv, c, "1 kHz", "2 kOhm", bad_tol)
+
+    # A non-SOLVED equivalent is rejected before any load work. Hand:
+    # V1 forces V(a)=5 while E1 forces V(a)=2*V(a)=0 -> inconsistent.
+    bad = ckt("vebad", V_("V1", "5 V", "a", "0"),
+              E_("E1", "2", "a", "0", "a", "0"))
+    u = analyze_ac_thevenin(bad, PortDefinition("a", "0"), "1 kHz")
+    assert u.status != ACStatus.SOLVED
+    with pytest.raises(ImpedanceError, match="needs a SOLVED equivalent"):
+        verify_with_load(u, c, "1 kHz", "2 kOhm", Decimal("1E-18"))
+
+
+def test_verify_load_typed_rejects_bad_load():
+    from academic_core.domain.circuits.ac import verify_with_load
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
+
+    c = _vcvs_boost_circuit()
+    equiv = analyze_ac_thevenin(c, PortDefinition("out", "0"), "1 kHz")
+    assert equiv.status == ACStatus.SOLVED, equiv.diagnostics
+
+    # Load must be a positive resistance Quantity: typed ImpedanceError.
+    # "0 ohm"/"-1 kOhm" -> R <= 0; "1 uF" -> wrong dimension;
+    # 1000 (int) -> not a Quantity at all.
+    for bad_load in ("0 ohm", "-1 kOhm", "1 uF", 1000):
+        with pytest.raises(ImpedanceError, match="verify load must be"):
+            verify_with_load(equiv, c, "1 kHz", bad_load, Decimal("1E-18"))

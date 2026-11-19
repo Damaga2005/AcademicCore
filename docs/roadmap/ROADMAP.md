@@ -124,6 +124,14 @@ Las fases ya certificadas o cerradas se conservan como historial y como base té
 > **F16 — Contenido Aeroespacial/Satélite se conserva como fase final del roadmap.**
 >
 > Las subdivisiones históricas **PRE-F0.x** se conservan como referencia del proyecto, pero sus nombres exactos no están formalizados actualmente en este repositorio.
+>
+> **Cambio aprobado 2026-11-19:** el usuario autorizó explícitamente los cinco
+> puntos de deuda concreta de F0–F9 (retirada de los stubs F0, verificación
+> F9 `netlist_ref` opt-in, netlist `engcircuit/8.0`, política de
+> precisión/benchmarks y GUM, y creación de `GATE-F0.md`). Se ejecutaron con
+> regresiones dirigidas y notas aditivas en los gates; no se han reabierto
+> certificaciones ni ejecutado CI. Detalle en `CHANGELOG.md` (entrada 58),
+> `docs/gates/GATE-F0.md` y `docs/gates/GATE-F8-NETLIST-PARAMETERS.md`.
 
 ### 5.2 Orden normativo de implementación
 

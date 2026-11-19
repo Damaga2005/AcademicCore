@@ -9,6 +9,18 @@ one local commit (no push).
 > referencias a `ui/engineering.py` y a `main_window.py:317` importando
 > `domain.results` describen ese baseline: el módulo ya no existe y
 > `main_window.py` ya no importa `domain.results`. No usar como mapa actual.
+>
+> **Nota 2026-11-19:** cleanup aprobado ("Los 5 puntos concretos"): los stubs
+> de interfaz F0 `engines/pdf.py` (`PDFService`/`StirlingAdapter`) y
+> `engines/resource.py` (`ResourceEngine`/`IngestResult`/`ResourceAdapter`/
+> `SUPPORTED_KINDS`) fueron eliminados y sus nombres retirados de
+> `engines/__init__.py`. La fila `engines/pdf` de §4 (`engines/*`,
+> `pdf/{engine,stirling}.py`) describe el baseline histórico y se conserva:
+> `engines/` sigue con `ai`, `document_ast` y `providers`. La implementación F3
+> `PDFEngine`/`StirlingPDFBackend` (`pdf/engine.py`, `pdf/stirling.py`)
+> sustituye al stub PDF (que no tenía declaración explícita de "superseded"),
+> y el camino de ports F2 sustituye a `engines/resource.py`. Veredicto
+> histórico sin cambios; no usar como mapa actual.
 
 ## 1. Baseline
 
