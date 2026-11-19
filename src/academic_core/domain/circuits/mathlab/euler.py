@@ -22,6 +22,7 @@ from math import isqrt
 from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.domain.circuits.mathlab import verify as V
+from academic_core.errors import UnsupportedError
 from academic_core.domain.circuits.symbolic import derive as SD
 from academic_core.domain.circuits.symbolic import expr as sx
 from academic_core.domain.circuits.symbolic import integrate as SI
@@ -52,6 +53,15 @@ def _walk(e: mx.Expr):
                 for elemento in valor:
                     if isinstance(elemento, mx.Expr):
                         yield from _walk(elemento)
+
+
+def _contiene(e: mx.Expr, objetivo: mx.Expr) -> bool:
+    return any(nodo == objetivo for nodo in _walk(e))
+
+
+def _deriva(e: mx.Expr, var: str) -> mx.Expr:
+    d, _ = SD.differentiate(mx.to_symbolic(e), var, SI.StepLog())
+    return mx.from_symbolic(d)
 
 
 def _map_expr(e: mx.Expr, fn) -> mx.Expr:
@@ -175,7 +185,15 @@ def integra(fuente: str, var: str = "x") -> dict:
     """Resuelve ``∫f dvar`` por una sustitución de Euler; devuelve la traza de datos."""
     f = mx.parse(fuente)
     q, a, b, c = _forma(f, var)
-    tipo, X, S, T, desc = _sustitucion(q, a, b, c, var)
+    try:
+        tipo, X, S, T, desc = _sustitucion(q, a, b, c, var)
+    except UnsupportedError as exc:
+        # Si a > 0, la forma 1 sigue siendo válida aunque √a sea irracional:
+        # sus coeficientes viven en ℚ(√a) y se integran en euler_torres.
+        if "ninguna de las tres" in str(exc) and a > 0:
+            from academic_core.domain.circuits.mathlab import euler_torres
+            return euler_torres.integra_irracional(f, var, a, b, c, q)
+        raise
 
     def cambiar(nodo: mx.Expr):
         if isinstance(nodo, mx.Root) and nodo.degree == 2 and nodo.radicand == q:
@@ -197,7 +215,7 @@ def integra(fuente: str, var: str = "x") -> dict:
         derivada, _ = SD.differentiate(vuelta, var, SI.StepLog())
         d_mx = mx.from_symbolic(derivada)
         f_mx = mx.from_symbolic(mx.to_symbolic(f))
-    except C.unsupported:
+    except UnsupportedError:
         raise
     except Exception as exc:  # noqa: BLE001
         raise C.unsupported(f"la sustitución de Euler no cerró: {type(exc).__name__}: {exc}") from exc

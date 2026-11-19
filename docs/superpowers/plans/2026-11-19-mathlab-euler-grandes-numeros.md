@@ -19,10 +19,11 @@ muestras, UI y docs.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `tests/test_mathlab_euler.py` | 10 tests: tres formas, cuatro `R(x,√Q)`, dos fallos cerrados, forma inválida |
-| `tests/test_mathlab_grandes_numeros.py` | 9 tests: cota, enumeración independiente, decrecimiento, semilla, rechazos |
-| `src/.../mathlab/euler.py` | álgebra de Euler + integración + verificación |
-| `src/.../mathlab/grandes_numeros.py` | ley débil Bernoulli + Chebyshev + simulación |
+| `tests/test_mathlab_euler.py` | 14 tests: tres formas, cuatro `R(x,√Q)`, cuatro con √a irracional, dos fallos cerrados, forma inválida |
+| `tests/test_mathlab_grandes_numeros.py` | 17 tests: cota, enumeración independiente, decrecimiento, uniforme/binomial, semilla de petición, n=1000, rechazos |
+| `src/.../mathlab/euler.py` | álgebra de Euler + integración + verificación + derivación a ℚ(√a) |
+| `src/.../mathlab/euler_torres.py` | forma 1 irracional sobre ℚ(√a) (ML-26) |
+| `src/.../mathlab/grandes_numeros.py` | ley débil iid + Chebyshev + recurrencia/convolución + presupuesto (ML-26) |
 | `src/.../mathlab/calculadoras_ml25.py` | registro, trazas y sellos |
 | `src/.../mathlab/__init__.py`, `pulido.py` | import y muestras |
 | `src/.../ui/math_lab.py` | bloques «2 · Cálculo» y «6 · Probabilidad» |
@@ -47,6 +48,14 @@ muestras, UI y docs.
 - [ ] `calculadoras_ml25.py`: `C.registrar` para ambos ids, `Trace` y `V.Seal`.
 - [ ] Import en `__init__.py`, muestras en `pulido.py`, ids en `BLOQUES`.
 
+### Task 4b: ampliación ML-26
+
+- [ ] `euler_torres.py`: forma 1 con √a irracional sobre ℚ(√a); integrar el
+  denominador lineal elevado a potencias y verificar derivando.
+- [ ] `euler.py`: derivar a `euler_torres` cuando no hay forma racional y `a>0`.
+- [ ] `grandes_numeros.py`: binomial/uniforme discreta, recurrencia hasta
+  `n=2000`, presupuesto, semilla de `Peticion`, `con_discrepancia`.
+
 ### Task 4: docs y verificación
 
 - [ ] Cerrar filas 3-4 del inventario; sincronizar §8.2, catálogo, gate,
@@ -61,7 +70,7 @@ python -m pytest tests/test_mathlab_docs_contra_motor.py -q -p no:cacheprovider
 python -c "from academic_core.domain.circuits.mathlab import pulido; a=pulido.certifica(); print(a.comprobadas, len(a.fallos), a.sin_muestra)"
 ```
 
-- [ ] Resultado esperado: 19/19, 197 gates, docs en verde y `129 0 ()`.
+- [ ] Resultado esperado (ML-26): 31/31 tests nuevos, 197 gates + 8 docs, `129 0 ()`.
 
 ## Self-review
 

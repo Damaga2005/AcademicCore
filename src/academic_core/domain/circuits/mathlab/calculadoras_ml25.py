@@ -6,7 +6,7 @@ from academic_core.domain.circuits.mathlab import contract as C
 from academic_core.domain.circuits.mathlab import euler as EU
 from academic_core.domain.circuits.mathlab import grandes_numeros as GN
 from academic_core.domain.circuits.mathlab import verify as V
-from academic_core.domain.circuits.mathlab.calculators import _finalizar
+from academic_core.domain.circuits.mathlab.calculators import _finalizar, con_discrepancia
 from academic_core.domain.circuits.mathlab.trace import Trace
 
 
@@ -30,8 +30,9 @@ def _sustitucion_euler(peticion: C.Peticion) -> C.Resultado:
                                    datos["comprobacion"]))
 
 
+@con_discrepancia
 def _grandes_numeros(peticion: C.Peticion) -> C.Resultado:
-    datos = GN.analiza(peticion.entrada)
+    datos = GN.analiza(peticion.entrada, semilla_peticion=peticion.semilla)
     traza = Trace()
     traza.hipotesis("gn.iid", "n ensayos de Bernoulli independientes y con la misma p",
                     "se asume; es la condición de la ley débil")

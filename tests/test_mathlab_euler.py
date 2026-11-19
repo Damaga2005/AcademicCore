@@ -39,10 +39,24 @@ def test_integranda_racional_en_x_y_raiz(f):
     assert "puntos coinciden" in r.exacto["comprobacion"]
 
 
-def test_sin_forma_racional_falla_cerrado():
-    # a=2 y c=3 no son cuadrados y el discriminante −15 no da raíces racionales
+@pytest.mark.parametrize("f", [
+    "1/sqrt(2*x^2+3*x+3)",
+    "sqrt(2*x^2+3*x+3)",
+    "(x+1)/sqrt(2*x^2+3*x+3)",
+    "2/sqrt(3*x^2+5*x+7)",
+])
+def test_forma_1_con_raiz_irracional(f):
+    r = calc({"f": f})
+    assert r.ok, r.como_texto()
+    assert r.exacto["tipo"] == 1
+    assert "puntos coinciden" in r.exacto["comprobacion"]
+    assert "\u221a2" in r.exacto["primitiva"] or "\u221a3" in r.exacto["primitiva"]
+
+
+def test_sin_forma_cualquiera_falla_cerrado():
+    # a = −2 < 0, c = 3 no es cuadrado y D = 33 no da raíces racionales
     with pytest.raises(Exception):
-        calc({"f": "1/sqrt(2*x^2+3*x+3)"})
+        calc({"f": "1/sqrt(-2*x^2+3*x+3)"})
 
 
 def test_radical_no_cuadratico_falla_cerrado():

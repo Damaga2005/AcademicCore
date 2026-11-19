@@ -43,6 +43,16 @@ gates `ml11`, `ml12`, `ui`, `arch` y `oraculo_calculadoras` siguen en verde.
 No se ejecutó la suite completa. Diseño:
 `docs/superpowers/specs/2026-11-19-mathlab-euler-grandes-numeros-diseno.md`.
 
+**Ampliación 2026-11-19 (ML-26):** `sustitucion_euler` ya integra la forma 1 con
+`√a` irracional sobre ℚ(√a) (`euler_torres.py`) para integrandas
+`P(x)(√Q)^±1` con `P` polinómico racional; `grandes_numeros` cubre también
+binomial y uniforme discreta iid, usa recurrencia exacta hasta `n = 2000` y
+declara presupuesto `n·muestras ≤ 2·10⁶`. Se corrigen además el manejo de
+`DISCREPANT` (ahora `con_discrepancia`), la semilla de la petición y el rechazo
+limpio de `n > 2000`. El número de operaciones sigue siendo **129** (no hay ids
+nuevos): `pulido.certifica()` → 129/0/0, 236 tests dirigidos en verde sin suite
+completa ni CI. Sigue fuera de alcance la ley fuerte y la corrección general.
+
 Nada de lo anterior se afirma sin la evidencia de §5.
 
 ## 1. Qué es «certificar» aquí

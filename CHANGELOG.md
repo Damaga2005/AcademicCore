@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-19 (44) - MathLab ML-26: se amplían los dos huecos cerrados por ML-25
+
+- Euler: la forma 1 ya acepta `√a` irracional. Nuevo `euler_torres.py` integra el racional en `t` sobre ℚ(√a) con `algebraico.Elem` (división polinómica, desplazamiento `w = t − r₀` y `ln`/potencias), para integrandas `P(x)(√Q)^±1` con `P` polinómico racional. Sigue fallando cerrado si hay otros radicales o `P` no es polinómica.
+- Grandes números: Bernoulli, binomial (`ensayos` por extracción) y uniforme discreta iid; cola exacta por recurrencia binomial o convolución `Fraction` hasta `n = 2000`; presupuesto `n·muestras ≤ 2·10⁶`; `DISCREPANT` pasa por `con_discrepancia`; la semilla por defecto es la de `Peticion`; `n > 2000` se rechaza con motivo en vez de `TypeError`.
+- Verificación local: 14 tests de Euler + 17 de grandes números + 197 de gates + 8 de docs = **236 passed**; `pulido.certifica()` 129/0/0; auditorías de pasos y robustez vacías. Sin suite completa ni CI.
+
 ## 2026-11-19 (43) - MathLab ML-25: sustituciones de Euler y ley de los grandes números (filas 3-4 del inventario cerradas)
 
 - Nuevas operaciones `sustitucion_euler` y `grandes_numeros` (`calculadoras_ml25.py`; módulos `euler.py` y `grandes_numeros.py`). Euler cubre tres formas racionalizantes sobre √cuadrática cuando √a, √c o √D es racional; integra la función racional resultante y devuelve la primitiva solo si derivarla reproduce la integranda en 16 puntos deterministas. La ley débil se demuestra para Bernoulli iid: probabilidad exacta enumerada con `Fraction`, cota de Chebyshev como segundo camino analítico y simulación sembrada solo cuando tiene potencia suficiente.

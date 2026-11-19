@@ -1203,7 +1203,7 @@ Visor 3D (D2, decidido): prototipo propio con Qt (malla, sombreado, ordenación 
 | **Series de potencias** | **Radio e intervalo de convergencia**, extremos, derivación e integración término a término, desarrollo de funciones |
 | Sucesiones | Límite, monotonía, cotas, recurrentes |
 | Números reales | Supremo, ínfimo, máximo, mínimo |
-| **Sustituciones de Euler** (2026-11-19) | Forma 1 (`a>0`, √a racional), forma 2 (`c>0`, √c racional) y forma 3 (√D racional): muestra la racionalización `∫R(x,√Q)dx → ∫r(t)dt`, la primitiva en `t`, la vuelta a `x` y la derivación de comprobación |
+| **Sustituciones de Euler** (2026-11-19, ampliado 2026-11-19) | Forma 1 (`a>0`, con √a racional o irracional integrado sobre ℚ(√a)), forma 2 (`c>0`, √c racional) y forma 3 (√D racional): muestra la racionalización `∫P(x)(√Q)^±1dx → ∫r(t)dt`, la primitiva en `t`, la vuelta a `x` y la derivación de comprobación |
 
 #### D. Álgebra lineal y complejos
 
@@ -1282,7 +1282,7 @@ Visor 3D (D2, decidido): prototipo propio con Qt (malla, sombreado, ordenación 
 | Simulación | Monte Carlo con semilla explícita para contrastar cualquier resultado |
 | Tablas estadísticas | Normal, t, chi-cuadrado y F **calculadas**, con el valor «de tabla» redondeado y el exacto |
 | **(v2, D12)** Comunicaciones | BER con `Q`, ALOHA, Rayleigh y Rice, eficiencia de ARQ con sus hipótesis |
-| **Ley de los grandes números** (2026-11-19) | Operación `grandes_numeros`: media `p`, varianza `p(1−p)`, `Var(X̄ₙ)=p(1−p)/n`, cota de Chebyshev `p(1−p)/(n·ε²)` y probabilidad exacta `P(\|X̄ₙ−p\|≥ε)` enumerada sobre la binomial; simulación sembrada cuando tiene potencia suficiente. Alcance: ley débil Bernoulli iid, `n ≤ 200` |
+| **Ley de los grandes números** (2026-11-19, ampliado 2026-11-19) | Operación `grandes_numeros`: `Var(X̄ₙ)=Var(X)/n`, cota de Chebyshev `Var(X)/(n·ε²)` y probabilidad exacta enumerada (recurrencia binomial o convolución de `Fraction`) para Bernoulli, binomial y uniforme discreta iid; simulación sembrada cuando tiene potencia suficiente y presupuesto `n·muestras ≤ 2·10⁶`. Alcance: ley débil, `n ≤ 2000`; no se afirma la ley fuerte |
 
 #### H. Métodos numéricos
 
