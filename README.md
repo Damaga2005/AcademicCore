@@ -37,15 +37,14 @@
 ---
 
 > [!IMPORTANT]
-> **Current verification scope (2026-11-17):** the last *full* suite run recorded in
-> `docs/testing/TEST-SUITE.md` is local and non-CI (18,959 passed, 148 skipped,
-> 1 xfail; 2026-11-13). This branch adds opt-in startup profiling, precise UI
-> error messages, a UI regression test for the delete-project dialog, and a
-> documentation reconciliation; those changes were verified with targeted
-> runs (error/error-dialog/startup/UI-UX/architecture files), **not** with a
-> new full-suite run or remote CI. See `CHANGELOG.md` entries (17)–(20) and
-> `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
-> MathLab step rendering as LaTeX and the visual polish are still pending.
+> **Verification scope:** the last *full* suite run recorded in
+> `docs/testing/TEST-SUITE.md` is local and non-CI. Phases 0–2 were verified with
+> targeted runs (errors, UI/UX, architecture, LaTeX renderers); **no new full-suite
+> run or remote CI** is claimed for them. See `CHANGELOG.md` and the phase design
+> in `docs/superpowers/specs/2026-11-17-academiccore-latex-perf-polish-design.md`.
+> **LaTeX step rendering is partially implemented** (see the capability below and
+> `docs/specs/PASOS-LATEX-COBERTURA.md`): 2 of 7 step models are connected to the
+> KaTeX view. Visual polish and rule-11 validation remain pending.
 
 ---
 
@@ -86,6 +85,7 @@
 - **Academic Management & Knowledge Hierarchy**: 7-tier academic curriculum tree (University $\to$ Degree $\to$ Academic Year $\to$ Term $\to$ Subject $\to$ Topic $\to$ Section) with prerequisite DAG validation and weighted gradebooks.
 - **Document & Authoring Engine**: Canonical Document AST with LaTeX math formulas, bidirectional Markdown/HTML roundtrip, native PDF generation, Content-Addressable Storage (CAS SHA-256), and transactional undo/redo commands.
 - **Exact Math Laboratory (MathLab)**: 125 calculators over a pure exact CAS (no NumPy, no `eval`), each result with its steps, the reason for the chosen method and an independent second-path seal (`verificado` / `solo_numerico` / `discrepa`). Rational primitives also over ℚ(√k) (x⁴+1, x⁶+1), series without closed form summed with a bounded tail, and a desktop page (*Learn › Math*) with per-block tabs, live formula preview, navigable steps and linked graphs. An oracle test file cross-checks every sub-calculation against NumPy/SymPy or code written in the test.
+- **LaTeX step rendering (partially implemented)**: a shared `Step.latex` model and an offline KaTeX 0.16.11 view (`ui/latex_view.py`, QWebEngine) typeset step formulas in **MathLab and Physics**, with a text fallback. Coverage is intentionally partial — 64 MathLab producers (derivative/gradient/integral/primitive/improper/limit) and 138 Physics producers emit LaTeX; 2 of 7 step models are connected, the rest remain on text. The canonical inventory, exclusions and remaining gaps are in [`PASOS-LATEX-COBERTURA.md`](docs/specs/PASOS-LATEX-COBERTURA.md); the Windows `.exe` with QWebEngine is not yet verified.
 - **Zero Dynamic Code Execution**: Zero usage of `eval`, `exec`, `compile`, or uncontrolled subprocess calls.
 
 ---
