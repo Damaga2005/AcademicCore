@@ -98,9 +98,11 @@ def test_svd_exacta():
     assert "rango 1" in r.exacto
 
 
-def test_svd_con_espectro_irracional_se_declina():
-    with pytest.raises(Exception, match="irracionales"):
-        _calc("algebra", {"calculo": "svd", "matriz": [[1, 2], [3, 4]]})
+def test_svd_con_espectro_irracional_ya_se_resuelve():
+    r = _calc("algebra", {"calculo": "svd", "matriz": [[1, 2], [3, 4]]})
+    assert r.ok
+    assert "Σ = diag(" in r.exacto
+    assert "sqrt(" in r.exacto
 
 
 # -- calculadoras elementales ---------------------------------------------------

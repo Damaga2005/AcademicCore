@@ -1,5 +1,73 @@
 # Changelog
 
+## 2026-11-19 (54) - Regla 11: dos casos oficiales de SVD
+
+- `tests/test_mathlab_validacion_oficial.py` añade un test que ejercita la entrada pública `C.calcular("algebra", {"calculo":"svd",...})` contra las respuestas oficiales impresas en `test_mathlab_algebra_certificacion_upc.py`: σ=(2,2,1)/rango 3 (examen 12-01-2021 P4c) y σ=(√5,2)/rango 2 (examen 09-01-2023 P4c). El catálogo pasa de 14 a 16 casos trazables; U,V no entran por no existir respuesta oficial impresa.
+- La §3 declara el resto de capacidades nuevas como gap de regla 11, con dos hallazgos: los ejercicios oficiales de rango paramétrico son `UNSUPPORTED` (raíces ±√2 y ±j) y se cuentan como hueco; los de guía de ondas están en PhysicsLab con otro motor y se excluyen con motivo.
+- Verificación: 16/16 tests del catálogo en verde, `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (53) - Cierre de redacción y renderizado
+
+- `calculators.py`: `diagonalizar` usa `AL.texto_autovalor` en lugar de `str()` sobre nodos `mx`, así que D y P muestran `(3±√5)/2` con su valor aproximado en vez del `repr` del dataclass.
+- `MATH_LAB.md`: se aclara que el IEEE 754 profundo y la ejecución real de MATLAB quedan fuera por D11, mientras que el inspector somero y el transpilador sintáctico sí existen en alcance acotado (§17); `DIGITAL_DESIGN_LAB.md` usa la misma distinción en su tabla de reparto.
+- Verificación: 146 tests dirigidos en verde (1 skip), `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (52) - MathLab ML-34: inducción polinómica y reducción al absurdo en el verificador
+
+- `pruebas.py` añade `induccion_polinomica` (grado ≤8, 1–4 bases en 0..8; el paso se re-deriva como identidad polinómica global en `n+1`) y `absurdo` (2–8 cadenas racionales, contradicción por clases de igualdad y cierre transitivo de órdenes). El `despues` nunca se acepta como prueba; cualquier fallo es `DISCREPANT`.
+- 25 tests nuevos en `test_mathlab_pruebas.py` (61 → 86 casos), con casos aceptados y manipulados. `pruebas` + `teoremas`: 125/125; 8 ficheros dirigidos en verde; `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+- Sigue fuera de alcance: demostrador general, cuantificadores infinitos, inducción anidada, refutación simbólica general y verificación mecánica de las 6 trazas citadas.
+
+## 2026-11-19 (51) - MathLab ML-33: el verificador de demostraciones pasa a 10 reglas
+
+- `pruebas.py` añade `desigualdad_cadena` (2–16 literales racionales, dirección monótona, comparación `Fraction` eslabón a eslabón), `congruencia` (enteros acotados, decisión exacta y transitividad con módulo común) y `por_casos` (1–64 valores racionales explícitos, cada conclusión re-comparada con un paso ya verificado). El `despues` nunca se acepta como prueba; todo fallo es `DISCREPANT`.
+- La calculadora `verifica_demostracion` muestra las nuevas reglas y sus límites en la traza. 27 tests nuevos: el fichero pasa de 34 a 61 casos, todos con `validar_forma == []`, sello `verificado` para certificados aceptados y `discrepa` para manipulados.
+- Sin ids nuevos: `pulido.certifica()` 131/0/0. Las 6 trazas de manual siguen sin verificación mecánica; fuera de alcance siguen los cuantificadores infinitos, la lógica de predicados y el demostrador general. Sin suite completa ni CI.
+
+## 2026-11-19 (50) - MathLab ML-32: se cierran los cuatro rechazos restantes de §4
+
+- `algebra.py`: SVD exacta U,V cuando AᵀA tiene espectro cuadrático, reutilizando las torres de `diagonalizar`; verificación `AᵀA·V=VΣ²`, `UᵀU=I`, `VᵀV=I` y `UΣVᵀ=A`. Grado ≥3 y complejo siguen rechazados. Se actualizó el test de auditoría que esperaba el rechazo.
+- `espacios.py`: `rango_parametrico` por interpolación de menores y gcd del lugar excepcional, cableado en la calculadora `espacios` (`calculo: "rango_parametrico"`). Raíces irracionales o dos parámetros fallan cerrado.
+- `distribuciones.py`: `convolucion_distribuciones` para soporte compacto y δ⁽ⁿ⁾, con identidades de masa, soporte y cuadratura; trenes infinitos, `u∗u` e integrales indecidibles siguen rechazados.
+- `senales.py`: corrección de `_producto_txt` y colas exponenciales exactas con `lim_{t→∞}` calculado por el motor; sello `verificado` cuando todas las piezas son exactas, con aviso explícito en el fallback numérico.
+- Verificación local: los nuevos bloques y la regresión dirigida pasan (1 skip por NumPy ausente); `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (49) - MathLab ML-31: cuatro rechazos de §4 cerrados
+
+- `algebra.py`: `diagonalizar` calcula autovectores irracionales de espectro cuadrático sobre ℚ(√d), convierte a `mx.Root` y verifica `A·P = P·D` exactamente. Espectros cúbicos, complejos o anidados siguen fallando cerrado, sin fallback numérico.
+- `campos.py`: modo evanescente de la guía rectangular bajo corte (β = iα, e^{−αz}, ⟨Sz⟩ = 0), verificado por dispersión β²+kc²=(ω/c)², Helmholtz y continuidad hacia ωc; la rama propagante no cambia.
+- `fisica.py`: cuando no hay retroceso y U∞ es finita y verificada, se devuelve un resultado `tipo="escape"` con `periodo=None`, motivo explícito y v∞ = √(2(E−U∞)/m) comprobada por conservación de energía. Potenciales sin límite o con convergencia dudosa siguen rechazándose.
+- `limite.py`: `_puiseux` ampliado a puntos finitos y laterales (`x = p ± sᵈ`), con control de rama, identidad de racionalización y oráculo `decimal` a 60 cifras; los lados opuestos solo se aceptan si coinciden. Sin tocar `ln(ln(ln))` ni la escala superexponencial.
+- Verificación local: los cuatro bloques de tests pasan (2 skips por dependencias ausentes: `sympy`/`mpmath`), 435 tests de regresión dirigida en verde y `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (48) - MathLab: reconciliación documental de estados de familia y alcance
+
+- `COVERAGE_CATALOG.md`: las 17 familias con etiqueta PENDIENTE/PARCIAL pasan a `IMPLEMENTADO_SIN_CERTIFICAR` o `IMPLEMENTADO_PARCIAL`, con evidencia de operaciones registradas y probadas. M-06 y M-08 quedan como `CERTIFICADO EN ALCANCE ACOTADO` (muestras canónicas y pruebas nombradas; sin corrección general ni CI). M-01 deja de decir «COMPLETADA» sin respaldo de familia.
+- `MATH_LAB.md`: D11 se conserva como decisión histórica con re-visión de alcance acotado; el §17 ya no afirma «completamente implementados, certificados y verificados» sino implementación en alcance acotado, con los límites residuales (compleja general, Laplace 3D, GCN, tablero, ejecución real de MATLAB) declarados.
+- `MATHLAB-HUECOS-TEORICOS.md`: §5 se reescribe como reconciliación con estados honestos; §6 corrige la cita de D6 (`:1655`) a D11 (`:1660`) y aclara que «fuera de alcance» significa ejecución real de MATLAB, no el transpilador.
+- Recuentos vigentes a 131 con fecha en `README.md`, `docs/labs/README.md`, `MATH_LAB.md`, `COVERAGE_CATALOG.md`, `ROADMAP.md` y el gate; los valores 80/121/125/127/129 se conservan como históricos. Sin tocar los strings fijados por `test_mathlab_validacion_oficial.py` ni por `test_mathlab_docs_contra_motor.py`.
+- Verificación local: 70 tests de documentación/validación en verde y 365 tests de operaciones y gates en verde (dos ejecuciones dirigidas); `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (47) - MathLab ML-30: secciones §3 y §4 del inventario
+
+- Fila 6: `pruebas.py` pasa a 7 reglas con `pertenencia_finita` (≤64) y `cuantificador_finito` (≤500, racionales, sin anidamiento), rederivando cada instancia con el kernel exacto. Se corrige el sello falso de `calculators.py:3526`: las 6 trazas de manual se declaran `solo_numerico` / "no verificada mecánicamente" en **ambos** caminos (`teorema` y `verifica_demostracion`).
+- §4: derivada direccional en puntos no diferenciables por la definición con `C.calcular("limite")` (caso oficial √2/4); cambio directo entre sistemas curvilíneos por composición con cartesianas; `ln` de términos superexponenciales por extracción del exponente. Se mantiene el fallo cerrado en `ln(ln(ln))`, δ·δ, Abel-Ruffini y energía no confinada.
+- §4 se reclasifica con evidencia: resuelto / imposible o indefinido / decisión de alcance / factible acotado. El caso Risch de `MATH_LAB.md:438` ya estaba resuelto con la serie Ei y Puiseux ya funcionaba por `_puiseux`: el inventario estaba obsoleto en esas filas.
+- Verificación local: 373 tests dirigidos en verde; `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (46) - MathLab ML-28/29: huecos 5 y 6 (grupos finitos y verificación de demostraciones)
+
+- Nueva operación `grupos` (`grupos.py`): ℤₙ, ℤₙ*, Sₙ (n≤7), Dₙ, Aₙ y productos ciclicos, con tabla Cayley, orden de elemento, subgenerado, generadores, ciclos/signo, clases laterales, normalidad y cociente. Todo grupo/subgrupo/cociente se verifica por cierre, inversos, asociatividad y Lagrange; presupuesto 5040 elementos. Infinitos, presentaciones, palabra e isomorfismo general fallan cerrado.
+- Nueva operación `verifica_demostracion` (`pruebas.py`): verificador de certificados con 5 reglas (identidad, sustitución, transitividad, hipótesis, teorema) que rederiva cada paso con kernel exacto; pasos falsos o tautológicos se rechazan con sello `discrepa`. Las 6 demostraciones de manual se clasifican como trazas **no verificadas mecánicamente** y se devuelven con sello `solo_numerico`, sin afirmar un demostrador general.
+- Cableado: import en `__init__.py`, dos muestras en `pulido.py`, bloque «0 · Aritmética y álgebra» y documentación del inventario (filas 5 y 6), catálogo M-11, gate, TEST-SUITE y regla 11.
+- Verificación local: 21 tests de grupos + 22 de pruebas + los de Euler y grandes números + 205 de gates y docs = **307 passed**; `pulido.certifica()` 131/0/0. Sin suite completa ni CI.
+
+## 2026-11-19 (45) - MathLab ML-27: todos los métodos de Euler y de la ley de los grandes números
+
+- Euler: las tres formas clásicas funcionan ya con √a, √c o √D racional o irracional. `euler_torres.py` añade el integrador de denominador cuadrático elevado a potencias sobre torres (sistema lineal sobre `Elem` y factores `t±√a`), verificando siempre por derivación. La calculadora acepta `forma: 1|2|3` para pedir una variante concreta.
+- Grandes números: colas exactas para Bernoulli, binomial, uniforme discreta, geométrica y binomial negativa (identidad de cola, sin resto truncado); Poisson queda como resultado parcial declarado con sello `solo_numerico`; cotas de Markov, Chebyshev, Cantelli, Hoeffding y Chernoff, con las dos últimas etiquetadas como numéricas. Se corrige el sello del caso parcial y el texto de la traza, que ya no supone Bernoulli.
+- Verificación local: 25 tests de Euler + 32 de grandes números + 197 de gates + 8 de docs = **262 passed**; `pulido.certifica()` 129/0/0. Sin suite completa ni CI.
+
 ## 2026-11-19 (44) - MathLab ML-26: se amplían los dos huecos cerrados por ML-25
 
 - Euler: la forma 1 ya acepta `√a` irracional. Nuevo `euler_torres.py` integra el racional en `t` sobre ℚ(√a) con `algebraico.Elem` (división polinómica, desplazamiento `w = t − r₀` y `ln`/potencias), para integrandas `P(x)(√Q)^±1` con `P` polinómico racional. Sigue fallando cerrado si hay otros radicales o `P` no es polinómica.

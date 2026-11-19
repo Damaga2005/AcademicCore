@@ -720,7 +720,7 @@ def discusion_parametro(matriz, parametro: str, trace: Trace | None = None, cuer
     coefs = RZ._polinomio_de(det_poli, "x")
     if coefs is None or all(c == 0 for c in RZ._recorta(coefs) or [Fraction(0)]):
         raise _no("determinante idénticamente nulo: el rango se discute por menores "
-                  "(no implementado)")
+                  "con el cálculo «rango_parametrico» de esta calculadora")
 
     p_det = RZ._recorta([Fraction(c) for c in coefs])
     racionales, resto = AL._quitar_racionales(p_det)
@@ -778,6 +778,256 @@ def discusion_parametro(matriz, parametro: str, trace: Trace | None = None, cuer
 
     trace.verificacion("espacios.det_ceros", "discusión paramétrica clasificada con exactitud")
     return casos
+
+
+# ---------------------------------------------------------------------------
+# rango paramétrico por menores (§4, M-05)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PuntoExcepcional:
+    """Un valor racional exacto del parámetro donde el rango baja."""
+
+    parametro: str
+    valor: Fraction
+    rango: int
+
+    @property
+    def texto(self) -> str:
+        return f"{self.parametro} = {self.valor}"
+
+
+@dataclass(frozen=True)
+class RangoParametrico:
+    """Rango de M(t) sobre ℚ: genérico más el lugar donde cae.
+
+    ``rango_en`` mapea cada valor racional excepcional a su rango especializado;
+    ``puntos_excepcionales`` conserva texto y parámetro para la traza. Las raíces
+    irracionales del lugar excepcional se rechazan (no se puede certificar el
+    rango por sustitución exacta sobre ℚ).
+    """
+
+    parametro: str
+    rango_generico: int
+    puntos_excepcionales: tuple[PuntoExcepcional, ...]
+    rango_en: dict[Fraction, int]
+
+    def rango_para(self, t) -> int:
+        """Rango en cualquier t racional (genérico salvo en los excepcionales)."""
+        ft = Fraction(t)
+        return self.rango_en.get(ft, self.rango_generico)
+
+    def como_dict(self) -> dict:
+        """Vista serializable para la calculadora (los valores son Fraction)."""
+        return {
+            "parametro": self.parametro,
+            "rango_generico": self.rango_generico,
+            "puntos_excepcionales": [
+                {"valor": p.valor, "texto": p.texto, "rango": p.rango}
+                for p in self.puntos_excepcionales
+            ],
+            "rango_en": dict(self.rango_en),
+        }
+
+
+def _interpolar_polinomio(puntos):
+    """Interpolación exacta de Lagrange sobre ℚ -> coeficientes [c₀, c₁, …]."""
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    coefs = [Fraction(0)] * len(puntos)
+    for i, (xi, yi) in enumerate(puntos):
+        base = [Fraction(1)]                       # Π_{j≠i} (x − xj)
+        den = Fraction(1)
+        for j, (xj, _) in enumerate(puntos):
+            if j == i:
+                continue
+            nuevo = [Fraction(0)] * (len(base) + 1)
+            for d, c in enumerate(base):
+                nuevo[d + 1] += c
+                nuevo[d] -= xj * c
+            base = nuevo
+            den *= (xi - xj)
+        escalar = yi / den
+        for d, c in enumerate(base):
+            coefs[d] += escalar * c
+    return RZ._recorta(coefs)
+
+
+def rango_parametrico(matriz, parametro: str, trace: Trace | None = None) -> RangoParametrico:
+    """Rango exacto sobre ℚ de una matriz con UN parámetro, por menores.
+
+    Para k = 1..min(filas, columnas) se interpola exactamente cada menor k×k como
+    polinomio en t (mismo truco que :func:`discusion_parametro`, pero con
+    interpolación racional en vez de float). El rango genérico es el mayor k con
+    algún menor no idénticamente nulo. El lugar excepcional son las raíces del gcd
+    de todos los menores de orden r (donde se anulan a la vez); cada raíz racional
+    se sustituye y se discute con Gauss exacto. Raíces irracionales y matrices con
+    más de un parámetro se rechazan con su motivo (§5.4).
+
+    Camino de verificación: en enteros no excepcionales el rango por Gauss debe ser
+    el genérico; en cada excepcional debe bajar estrictamente; todo menor de orden
+    > r debe anularse idénticamente. Cualquier fallo es ``DISCREPANT``.
+    """
+    from academic_core.domain.circuits.mathlab import algebra as AL
+    from academic_core.domain.circuits.mathlab import lineal as L
+    from academic_core.domain.circuits.mathlab import raices as RZ
+    import itertools
+
+    trace = trace if trace is not None else Trace()
+    if not isinstance(parametro, str) or not parametro:
+        raise _error("BAD_INPUT", "el parámetro debe ser un nombre no vacío")
+    filas = len(matriz)
+    if filas == 0 or not all(isinstance(f, (list, tuple)) and f for f in matriz):
+        raise _error("BAD_INPUT", "matriz no vacía, con filas no vacías")
+    cols = len(matriz[0])
+    if any(len(f) != cols for f in matriz):
+        raise _error("BAD_INPUT", "todas las filas con la misma longitud")
+
+    nombres = {parametro}
+    polys: list[list[list[Fraction]]] = []
+    for fila in matriz:
+        prow = []
+        for e in fila:
+            expr = mx.parse(str(e), nombres=nombres)
+            otros = mx.variables(expr) - nombres
+            if otros:
+                raise _no("más de un parámetro: se hallaron " +
+                          ", ".join(sorted(otros)) + f" además de {parametro}")
+            p = RZ._polinomio_de(expr, parametro)
+            if p is None:
+                raise _no(f"«{e}» no es polinómica en {parametro}")
+            prow.append([Fraction(c) for c in p])
+        polys.append(prow)
+
+    orden = min(filas, cols)
+    grado = max((len(p) - 1 for fila in polys for p in fila), default=0)
+    dmax = orden * max(grado, 1)
+    total_menores = sum(math.comb(filas, k) * math.comb(cols, k)
+                        for k in range(1, orden + 1))
+    if orden > 5 or total_menores * (dmax + 3) > 20000:
+        raise _no(f"matriz {filas}×{cols}: demasiados menores para interpolar con exactitud")
+    trace.regla("espacios.rango_param_grado",
+                f"entradas de grado ≤ {grado}; menor de orden k, grado ≤ "
+                f"{orden * max(grado, 1)}",
+                why="un determinante de orden k es suma de productos de k entradas")
+
+    puntos_x = [Fraction(i) for i in range(dmax + 1)]
+    chequeo_x = [Fraction(dmax + 1), Fraction(dmax + 2)]
+
+    def numerica(t: Fraction) -> list[list[Fraction]]:
+        return [[sum(c * t ** k for k, c in enumerate(p)) for p in fila] for fila in polys]
+
+    def det_sub(Mt, I, J) -> Fraction:
+        sub = [[Mt[i][j] for j in J] for i in I]
+        return Fraction(L.determinante(_a_matriz(sub), _K()))
+
+    Ms = [numerica(t) for t in puntos_x]
+    Mc = [numerica(t) for t in chequeo_x]
+    menores: dict[int, list[tuple[tuple[int, ...], tuple[int, ...], list[Fraction]]]] = {}
+    for k in range(1, orden + 1):
+        lista = []
+        for I in itertools.combinations(range(filas), k):
+            for J in itertools.combinations(range(cols), k):
+                pol = _interpolar_polinomio([(t, det_sub(Mt, I, J))
+                                             for t, Mt in zip(puntos_x, Ms)])
+                for t, Mt in zip(chequeo_x, Mc):
+                    if RZ._eval(pol, t) != det_sub(Mt, I, J):
+                        raise _no("un menor no es el polinomio interpolado: "
+                                  "grado mayor del previsto")
+                lista.append((I, J, pol))
+        menores[k] = lista
+        trace.regla("espacios.rango_param_menores",
+                    f"menores {k}×{k}: "
+                    f"{sum(1 for _, _, p in lista if RZ._recorta(p))} no nulos de {len(lista)}",
+                    why="interpolación exacta de Lagrange del determinante de cada submatriz")
+
+    no_nulo = {k: any(RZ._recorta(p) for _, _, p in menores[k])
+               for k in range(1, orden + 1)}
+    r = max((k for k in range(1, orden + 1) if no_nulo[k]), default=0)
+    trace.regla("espacios.rango_param_generico", f"rango genérico = {r}",
+                why="r = mayor k con algún menor k×k no idénticamente nulo")
+
+    if r < orden and any(no_nulo[k] for k in range(r + 1, orden + 1)):
+        raise _error("DISCREPANT", "algún menor de orden superior al rango genérico no es nulo")
+    trace.verificacion("espacios.rango_param_orden_sup",
+                       (f"todos los menores de orden > {r} se anulan idénticamente"
+                        if r < orden else
+                        f"r = {orden} es el orden máximo: no hay menores superiores"))
+
+    puntos: list[Fraction] = []
+    if r >= 1:
+        g: list[Fraction] = []
+        for _, _, pol in menores[r]:
+            g = RZ._mcd(g, pol)
+        g = RZ._recorta(g)
+        if g:
+            g = [c / g[-1] for c in g]
+        racionales, resto = AL._quitar_racionales(list(g)) if g else ([], [])
+        if len(RZ._recorta(resto)) > 1:
+            raise _no("el lugar excepcional tiene raíces irracionales: "
+                      "el rango no se puede certificar por sustitución exacta sobre ℚ")
+        puntos = sorted(set(racionales))
+        trace.regla("espacios.rango_param_lugar",
+                    f"gcd de los menores {r}×{r} = "
+                    f"{_poly_texto(g)}; raíces: " +
+                    (", ".join(str(p) for p in puntos) if puntos else "ninguna"),
+                    why="el rango cae donde se anulan a la vez TODOS los menores r×r")
+
+    especiales: list[PuntoExcepcional] = []
+    rango_en: dict[Fraction, int] = {}
+    for t0 in puntos:
+        r0 = rango_de(numerica(t0))
+        if r0 >= r:
+            raise _error("DISCREPANT",
+                         f"en {parametro} = {t0} el rango {r0} no baja del genérico {r}")
+        especiales.append(PuntoExcepcional(parametro, t0, r0))
+        rango_en[t0] = r0
+        trace.regla("espacios.rango_param_caso", f"{parametro} = {t0}: rango {r0}",
+                    why="sustitución exacta del valor racional y Gauss exacto")
+    if not puntos:
+        trace.regla("espacios.rango_param_sin_excepciones",
+                    f"el rango es {r} para todo {parametro} racional",
+                    why="el gcd de los menores r×r es constante: nunca se anulan a la vez")
+
+    muestreo = list(range(-6, 0)) + list(range(0, 12))
+    for t in muestreo:
+        ft = Fraction(t)
+        if ft in rango_en:
+            continue
+        rk = rango_de(numerica(ft))
+        if rk != r:
+            raise _error("DISCREPANT",
+                         f"en {parametro} = {ft} el rango muestreado {rk} ≠ el genérico {r}")
+    trace.verificacion("espacios.rango_param_muestreo",
+                       f"rango por Gauss en {len(muestreo)} enteros no excepcionales = {r}")
+
+    trace.verificacion("espacios.rango_param_ok",
+                       "rango genérico, lugar excepcional y rango especializado certificados")
+    return RangoParametrico(parametro, r, tuple(especiales), rango_en)
+
+
+def _poly_texto(p: list[Fraction], var: str = "t") -> str:
+    """Texto legible de un polinomio sobre ℚ (coeficiente por grado)."""
+    from academic_core.domain.circuits.mathlab import raices as RZ
+
+    p = RZ._recorta(p)
+    if not p:
+        return "0"
+    # forma simple y sin ambigüedades para la traza
+    piezas = []
+    for k in range(len(p) - 1, -1, -1):
+        c = p[k]
+        if c == 0:
+            continue
+        if k == 0:
+            piezas.append(str(c))
+        elif k == 1:
+            piezas.append(var if c == 1 else (f"-{var}" if c == -1 else f"{c}*{var}"))
+        else:
+            piezas.append((var if c == 1 else (f"-{var}" if c == -1 else f"{c}*{var}")) +
+                          f"^{k}")
+    return " + ".join(piezas).replace("+ -", "- ")
 
 
 def valores_singulares(A, trace: Trace | None = None) -> list[mx.Expr]:

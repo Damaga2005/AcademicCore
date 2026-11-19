@@ -367,32 +367,98 @@ def cambio_base(F, de: str, a: str, punto: dict | None = None,
     cart = [MI._limpio(_suma([mx.Mul(F[i], B[i][j]) for i in range(3)])) for j in range(3)]
     if a == "cartesianas":
         out = cart
+    elif de != "cartesianas" and a != de:
+        # Dos sistemas curvilíneos distintos: B_a·B_deᵀ compuesto por cartesianas.
+        # El resultado queda escrito en las coordenadas del sistema destino ``a``.
+        out = _cambio_curvilineo_directo(cart, de, a)
+        trace.regla("op.cambio_base.curvilineo",
+                    f"de {de} a {a}: B_a·B_{de}ᵀ compuesto por cartesianas → {_txt(out)}",
+                    why="los unitarios de cada base se escriben en cartesianas y se "
+                        "reexpresan en las coordenadas del sistema destino")
     else:
         # de cartesianas a ``a``: F_a = B_a·F_cart, con B_a escrita en las coordenadas
         # de ``de`` (se pasa por x, y, z)
         Ba = [[leer(c) for c in fila] for fila in BASE[a]]
-        xyz = [leer(e) for e in A_CARTESIANAS[de]]
-        if de != "cartesianas" and a != de:
-            raise _no("pasa primero a cartesianas: cambio directo entre dos sistemas "
-                      "curvilíneos distintos no implementado")
         out = [_suma([mx.Mul(Ba[i][j], cart[j]) for j in range(3)]) for i in range(3)]
         # las componentes cartesianas se escriben en las coordenadas nuevas
         nuevas = [leer(e) for e in A_CARTESIANAS[a]]
         out = [MI._limpio(_sustituye_xyz(c, nuevas)) for c in out]
-        _ = xyz
     trace.regla("op.cambio_base", f"R = matriz con los unitarios de {de} en filas; "
                 f"F_{a} = {_txt(out)}", why="la base es ortonormal: R⁻¹ = Rᵀ")
     _comprueba_base(de, trace)
     if punto is not None:
-        env = {k: leer(v, de) for k, v in punto.items()}
+        base = {k: leer(v, de) for k, v in punto.items()}
+        if de != a and de != "cartesianas" and a != "cartesianas":
+            # ``punto`` viene en coordenadas de ``de``, pero ``out`` está en
+            # coordenadas de ``a``: se convierte el punto antes de evaluar.
+            env = {n: _sustituye(e, base) for n, e in _mapa_a_en_de(de, a).items()}
+        else:
+            env = base
         out = [MI._limpio(_sustituye(c, env)) for c in out]
-        modulo_antes = math.sqrt(sum(float(mx.valor_real(_sustituye(c, env), {})) ** 2
+        modulo_antes = math.sqrt(sum(float(mx.valor_real(_sustituye(c, base), {})) ** 2
                                      for c in F))
         modulo = math.sqrt(sum(float(mx.valor_real(c, {})) ** 2 for c in out))
         if abs(modulo - modulo_antes) > 1e-9 * max(1.0, modulo):
             raise _error("INTERNAL", "el módulo no se conserva")
         trace.verificacion("op.modulo", f"|F| = {modulo:.10g} en las dos bases")
     return out
+
+
+def _mapa_de_en_a(de: str, a: str, tmp: list) -> dict:
+    """Coordenadas de ``de`` en función de las de ``a`` (renombradas a ``tmp``).
+
+    Solo para los dos sistemas curvilíneos; ``r`` y ``phi`` son compartidos,
+    por eso las coordenadas de ``a`` llegan renombradas para no colisionar.
+    """
+    if de == "cilindricas" and a == "esfericas":
+        r, theta, phi = tmp
+        return {"r": mx.Mul(r, mx.Call("sin", (theta,))),
+                "phi": phi,
+                "z": mx.Mul(r, mx.Call("cos", (theta,)))}
+    if de == "esfericas" and a == "cilindricas":
+        r, phi, z = tmp
+        radio = mx.Root(2, mx.Add(mx.Pow(r, mx.Num(2)), mx.Pow(z, mx.Num(2))))
+        return {"r": radio,
+                "theta": mx.Call("acos", (mx.Div(z, radio),)),
+                "phi": phi}
+    raise _no(f"cambio directo {de} -> {a} no implementado")
+
+
+def _mapa_a_en_de(de: str, a: str) -> dict:
+    """Coordenadas de ``a`` en función de las de ``de`` (para evaluar ``punto``)."""
+    if de == "cilindricas" and a == "esfericas":
+        r, z = mx.Sym("r"), mx.Sym("z")
+        radio = mx.Root(2, mx.Add(mx.Pow(r, mx.Num(2)), mx.Pow(z, mx.Num(2))))
+        return {"r": radio,
+                "theta": mx.Call("acos", (mx.Div(z, radio),)),
+                "phi": mx.Sym("phi")}
+    if de == "esfericas" and a == "cilindricas":
+        r, theta = mx.Sym("r"), mx.Sym("theta")
+        return {"r": mx.Mul(r, mx.Call("sin", (theta,))),
+                "phi": mx.Sym("phi"),
+                "z": mx.Mul(r, mx.Call("cos", (theta,)))}
+    raise _no(f"cambio directo {de} -> {a} no implementado")
+
+
+def _cambio_curvilineo_directo(cart: list, de: str, a: str) -> list[mx.Expr]:
+    """F_a = B_a·B_deᵀ·F_de compuesto por cartesianas, en coordenadas de ``a``.
+
+    ``cart`` son las componentes cartesianas de F escritas en coordenadas de
+    ``de``. Se reescriben en coordenadas de ``a`` con el mapa directo entre los
+    dos sistemas (sin pasar por x,y,z, lo que evitaría funciones inversas), se
+    aplica B_a y se devuelve todo ya con los nombres de coordenadas de ``a``.
+    """
+    ucoord = list(SISTEMAS[a][0])
+    tmp_nombres = [f"__a{i}" for i in range(3)]
+    tmp = [mx.Sym(n) for n in tmp_nombres]
+    ren = dict(zip(ucoord, tmp))
+    mapa = _mapa_de_en_a(de, a, tmp)
+    cart_en_a = [_sustituye(c, mapa) for c in cart]
+    Ba = [[_sustituye(leer(c), ren) for c in fila] for fila in BASE[a]]
+    out = [MI._limpio(_suma([mx.Mul(Ba[i][j], cart_en_a[j]) for j in range(3)]))
+           for i in range(3)]
+    devuelta = dict(zip(tmp_nombres, [mx.Sym(n) for n in ucoord]))
+    return [_sustituye(c, devuelta) for c in out]
 
 
 def _sustituye_xyz(e: mx.Expr, nuevas: list[mx.Expr]) -> mx.Expr:

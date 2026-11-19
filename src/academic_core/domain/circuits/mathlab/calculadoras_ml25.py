@@ -14,7 +14,13 @@ def _sustitucion_euler(peticion: C.Peticion) -> C.Resultado:
     e = peticion.entrada
     if not isinstance(e, dict) or "f" not in e:
         raise C.error("BAD_INPUT", "sustitucion_euler espera {'f': '1/sqrt(x^2+1)'}")
-    datos = EU.integra(str(e["f"]), str(e.get("var", "x")))
+    forma = e.get("forma")
+    if forma is not None:
+        try:
+            forma = int(forma)
+        except (TypeError, ValueError):
+            raise C.error("BAD_INPUT", "forma tiene que ser 1, 2 o 3") from None
+    datos = EU.integra(str(e["f"]), str(e.get("var", "x")), forma=forma)
     traza = Trace()
     traza.metodo("euler.forma", f"forma {datos['tipo']}: {datos['sustitucion']}",
                  why="una sustitución de Euler convierte √Q en una función racional del parámetro")
@@ -34,17 +40,26 @@ def _sustitucion_euler(peticion: C.Peticion) -> C.Resultado:
 def _grandes_numeros(peticion: C.Peticion) -> C.Resultado:
     datos = GN.analiza(peticion.entrada, semilla_peticion=peticion.semilla)
     traza = Trace()
-    traza.hipotesis("gn.iid", "n ensayos de Bernoulli independientes y con la misma p",
+    traza.hipotesis("gn.iid", f"{datos['ley']}: n extracciones independientes con la misma ley",
                     "se asume; es la condición de la ley débil")
-    traza.metodo("gn.chebyshev", f"P(|X̄ₙ − p| ≥ ε) ≤ {datos['cota']}",
-                 why="Var(X̄ₙ) = p(1−p)/n y Chebyshev no depende de la forma de la ley")
+    traza.metodo("gn.chebyshev", f"P(|X̄ₙ − μ| ≥ ε) ≤ {datos['cota']}",
+                 why="Var(X̄ₙ) = Var(X)/n y Chebyshev no depende de la forma de la ley")
+    exacta = datos["probabilidad_exacta"]
     traza.regla("gn.enumeracion",
-                f"P exacta = {datos['probabilidad_exacta']} sobre la binomial de n = {datos['n']}",
-                latex=f"P\\left(\\left|\\bar X_{{{datos['n']}}}-p\\right|\\geq"
-                      f"{datos['eps']}\\right)={datos['probabilidad_exacta']}")
+                f"P exacta = {exacta if exacta is not None else 'no disponible'} "
+                f"(n = {datos['n']}, ε = {datos['eps']})",
+                latex=f"P\\left(\\left|\\bar X_{{{datos['n']}}}-\\mu\\right|\\geq"
+                      f"{datos['eps']}\\right)={exacta}")
     traza.verificacion("gn.dos_caminos", datos["detalle"], after=datos["detalle"])
+    if not datos.get("probabilidad_exacta_disponible", True):
+        avisos = tuple(datos.get("avisos", ()))
+        for aviso in avisos:
+            traza.aviso("gn.sin_cola_exacta", aviso)
+        return _finalizar(peticion, traza, datos,
+                          sello=V.Seal(V.NUMERIC_ONLY, "solo cota de Chebyshev, sin cola exacta",
+                                       datos["detalle"]), avisos=avisos)
     return _finalizar(peticion, traza, datos,
-                      sello=V.Seal(V.VERIFIED, "enumeración exacta + cota + simulación",
+                      sello=V.Seal(V.VERIFIED, "enumeración exacta + cotas + simulación",
                                    datos["detalle"]))
 
 

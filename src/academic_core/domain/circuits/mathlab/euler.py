@@ -2,12 +2,16 @@
 """Sustituciones de Euler para integrales irracionales (ML-25).
 
 Cubre integrandas ``R(x, √Q(x))`` con ``Q = a·x² + b·x + c`` de coeficientes
-racionales, siempre que la sustitución que aplica tenga coeficientes racionales.
-Las tres formas clásicas rationalizan el integrando:
+racionales. Las tres formas clásicas racionalizan el integrando:
 
 1. ``a > 0`` y ``√a`` racional: ``√Q = t − √a·x``;
 2. ``c > 0`` y ``√c`` racional: ``√Q = t·x + √c``;
 3. discriminante ``> 0`` y ``√D`` racional: ``√Q = t·(x − α)``.
+
+Si ninguna de las tres da coeficientes racionales, se intentan las mismas formas
+con el radical irracional: los coeficientes viven en una torre cuadrática y se
+integran con aritmética exacta en ``euler_torres`` (para integrandas
+``P(x)·(√Q)^±1`` con ``P`` polinómico; las formas 2 y 3 exigen además ``a > 0``).
 
 Se integra la función racional resultante con el motor simbólico y se vuelve a
 la variable original. El resultado solo se entrega si derivarlo reproduce la
@@ -181,18 +185,51 @@ def _sustitucion(q: mx.Expr, a: Fraction, b: Fraction, c: Fraction, var: str):
     raise C.unsupported("ninguna de las tres sustituciones de Euler da coeficientes racionales")
 
 
-def integra(fuente: str, var: str = "x") -> dict:
-    """Resuelve ``∫f dvar`` por una sustitución de Euler; devuelve la traza de datos."""
+def integra(fuente: str, var: str = "x", *, forma: int | None = None) -> dict:
+    """Resuelve ``∫f dvar`` por una sustitución de Euler; devuelve la traza de datos.
+
+    ``forma`` (1, 2 o 3) fuerza una forma concreta, aunque otra sea aplicable;
+    es cómo se hace reachable públicamente cualquiera de las tres variantes.
+    """
     f = mx.parse(fuente)
     q, a, b, c = _forma(f, var)
+    if forma is not None:
+        if forma not in (1, 2, 3):
+            raise C.error("BAD_INPUT", "forma tiene que ser 1, 2 o 3")
+        d = b * b - 4 * a * c
+        aplicable = (a > 0 if forma == 1 else c > 0 if forma == 2 else d > 0)
+        if not aplicable:
+            raise C.unsupported(f"la forma {forma} no es aplicable a esta cuadrática")
+        from academic_core.domain.circuits.mathlab import euler_torres
+        return euler_torres.integra_irracional(f, var, a, b, c, q, forma=forma)
     try:
         tipo, X, S, T, desc = _sustitucion(q, a, b, c, var)
     except UnsupportedError as exc:
-        # Si a > 0, la forma 1 sigue siendo válida aunque √a sea irracional:
-        # sus coeficientes viven en ℚ(√a) y se integran en euler_torres.
-        if "ninguna de las tres" in str(exc) and a > 0:
+        # Ninguna forma da coeficientes racionales: se intenta la vía irracional,
+        # con los coeficientes en la torre cuadrática que toque. Prioridad:
+        # forma 1 si a > 0, después forma 2 si c > 0, después forma 3 si D > 0.
+        if "ninguna de las tres" in str(exc):
+            d = b * b - 4 * a * c
+            candidatas = []
+            if a > 0:
+                candidatas.append(1)
+            if c > 0:
+                candidatas.append(2)
+            if d > 0:
+                candidatas.append(3)
+            if not candidatas:
+                raise
             from academic_core.domain.circuits.mathlab import euler_torres
-            return euler_torres.integra_irracional(f, var, a, b, c, q)
+            ultimo = None
+            for forma in candidatas:
+                try:
+                    return euler_torres.integra_irracional(f, var, a, b, c, q, forma=forma)
+                except UnsupportedError as fallo:
+                    # cada forma se verifica por separado: probar otra no puede
+                    # colar una primitiva sin comprobar. Si ninguna cierra, se
+                    # falla cerrado con el último motivo.
+                    ultimo = fallo
+            raise ultimo
         raise
 
     def cambiar(nodo: mx.Expr):

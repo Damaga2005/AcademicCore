@@ -168,8 +168,12 @@ def test_ml3_autovalores_irracionales_reales():
     flot = sorted(float(mx.valor_real(v, {})) for v in vals)
     assert abs(flot[0] - (3 - 5 ** 0.5) / 2) < 1e-12
     assert abs(flot[1] - (3 + 5 ** 0.5) / 2) < 1e-12
-    with pytest.raises(Exception, match="no racional"):
-        AL.diagonalizar([[Fraction(2), Fraction(1)], [Fraction(1), Fraction(1)]])
+    # ML-3 (2026-11-19): el espectro cuadrático ya se diagonaliza con radicales
+    P, D = AL.diagonalizar([[Fraction(2), Fraction(1)], [Fraction(1), Fraction(1)]])
+    assert len(P) == 2 and len(D) == 2
+    flot_d = sorted(float(mx.valor_real(v, {})) for v in D)
+    assert abs(flot_d[0] - (3 - 5 ** 0.5) / 2) < 1e-12
+    assert abs(flot_d[1] - (3 + 5 ** 0.5) / 2) < 1e-12
 
 
 def test_ml3_gram_schmidt():

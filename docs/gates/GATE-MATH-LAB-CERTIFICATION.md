@@ -4,7 +4,7 @@ Fecha: 2026-10-19, vuelto a ejecutar el 2026-10-23 · Rama: `main` · Fases: ML-
 
 ## Veredicto
 
-**MATH LAB: CERTIFICADO POR EL CERTIFICADOR DE DOMINIO (`pulido`) SOBRE LAS 125 OPERACIONES REGISTRADAS EL 2026-10-23, CON LIMITACIONES DOCUMENTADAS.** El certificador comprueba cada operación con su muestra canónica; no demuestra que cada calculadora sea correcta para toda entrada (`AGENTS.md`, regla 1).
+**MATH LAB: CERTIFICADO POR EL CERTIFICADOR DE DOMINIO (`pulido`) SOBRE LAS 131 OPERACIONES REGISTRADAS AL 2026-11-19 (ML-30), CON LIMITACIONES DOCUMENTADAS.** El veredicto de 125 operaciones del 2026-10-23 queda como evidencia fechada. El certificador comprueba cada operación con su muestra canónica; no demuestra que cada calculadora sea correcta para toda entrada (`AGENTS.md`, regla 1).
 
 Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**, no afirmaciones. Y desde la revisión del 2026-10-09 hay dos más, pedidas por el usuario: **todas las calculadoras muestran sus pasos y el porqué**, y **ninguna revienta con una petición mala**.
 
@@ -18,13 +18,13 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
 | **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Implementada**, con 4 pruebas (`tests/test_mathlab_mastery_bridge.py`) |
-| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
+| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0); el catálogo registra 16 casos trazables (14 originales + 2 de SVD). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
 
 Reproducir:
 
 ```python
 from academic_core.domain.circuits.mathlab import pulido
-print(pulido.certifica().texto())      # 125 (2026-10-23); 127 desde ML-24; 129 desde ML-25 (2026-11-19)
+print(pulido.certifica().texto())      # 125 (2026-10-23); 127 ML-24; 129 ML-25; 131 desde ML-28/29 (2026-11-19)
 print(pulido.audita_pasos())           # []
 print(pulido.audita_robustez())        # []
 ```
@@ -51,7 +51,74 @@ declara presupuesto `n·muestras ≤ 2·10⁶`. Se corrigen además el manejo de
 `DISCREPANT` (ahora `con_discrepancia`), la semilla de la petición y el rechazo
 limpio de `n > 2000`. El número de operaciones sigue siendo **129** (no hay ids
 nuevos): `pulido.certifica()` → 129/0/0, 236 tests dirigidos en verde sin suite
-completa ni CI. Sigue fuera de alcance la ley fuerte y la corrección general.
+completa ni CI. **Ampliación 2026-11-19 (ML-27, "todos los métodos"):** las tres formas de Euler
+aceptan ahora √a, √c y √D racionales o irracionales, y cualquiera se puede pedir
+con `forma: 1|2|3`. La ley débil cubre cinco leyes iid con cola exacta (Poisson
+parcial declarado, sello `solo_numerico`) y cinco cotas: Markov, Chebyshev,
+Cantelli, Hoeffding y Chernoff; las dos últimas son numéricas y se entregan con
+su limitación declarada, no como valores exactos. `pulido.certifica()` sigue en 129/0/0
+y los 262 tests dirigidos pasan sin suite completa ni CI. Sigue fuera de alcance
+la ley fuerte y la corrección general.
+
+**Ampliación 2026-11-19 (ML-28/29, huecos 5 y 6):** se añaden `grupos` (motor de
+grupos finitos con verificación de cierre, asociatividad y Lagrange; presupuesto
+5040 elementos) y `verifica_demostracion` (verificador de certificados de 5 reglas
+con kernel exacto; los certificados falsos se rechazan con sello `discrepa`). Las
+6 demostraciones de `teoremas_calculo` siguen siendo **trazas citadas no
+verificadas mecánicamente**, etiquetadas como tales con sello `solo_numerico`.
+`pulido.certifica()` → **131/0/0** y 307 tests dirigidos en verde, sin suite
+completa ni CI. No se afirma un demostrador general: solo un verificador de
+certificados en un lenguaje finito.
+
+**Revisión 2026-11-19 (ML-30, secciones §3 y §4):** el verificador de certificados
+tiene 7 reglas e incluye cuantificación finita, y el camino heredado
+`teorema`+`demostracion` ya no afirma que las 6 trazas citadas sean demostraciones
+formales verificadas: ambos caminos usan un sello no probatorio. De los rechazos
+de §4, tres se resolvieron en esta sesión (derivada direccional, cambio
+curvilíneo, `ln` superexponencial), dos ya estaban resueltos (serie Ei, `_puiseux`)
+y el resto se clasifica como límite permanente o mejora acotada; la sección lo
+declara en vez de presentarlo todo como deuda. `pulido.certifica()` 131/0/0 y
+373 tests dirigidos en verde, sin suite completa ni CI.
+
+**Reconciliación documental 2026-11-19:** los estados de familia de
+`COVERAGE_CATALOG.md` ya no dicen PENDIENTE donde hay operaciones registradas y
+probadas: pasan a `IMPLEMENTADO_SIN_CERTIFICAR` / `IMPLEMENTADO_PARCIAL`, con
+M-06 y M-08 como únicos `CERTIFICADO EN ALCANCE ACOTADO`. D11 y §17 de
+`MATH_LAB.md` se leen como alcance acotado, no como certificación general. La
+cifra vigente es 131; 80/121/125/127/129 son cortes históricos. Verificación:
+70 tests de documentación/validación y 365 de operaciones y gates en verde;
+`pulido.certifica()` 131/0/0, sin suite completa ni CI.
+
+**Cuatro rechazos de §4 cerrados (ML-31, 2026-11-19):** autovectores irracionales
+de espectro cuadrático, modo evanescente bajo corte en guía rectangular, resultado
+de escape con v∞ verificada y Puiseux en puntos finitos y laterales. No hay ids
+nuevos: `pulido.certifica()` sigue en 131/0/0; los tests de los cuatro bloques y
+la regresión dirigida pasan (2 skips por dependencias ausentes). Los límites
+permanentes y las decisiones de alcance de §4 se mantienen. Sin suite completa
+ni CI.
+
+**Últimos cuatro rechazos de §4 cerrados (ML-32, 2026-11-19):** SVD exacta U,V
+de espectro cuadrático, rango paramétrico por menores (nuevo cálculo en
+`espacios`), convolución de distribuciones con soporte compacto y colas
+exponenciales exactas en señales. Siguen siendo límites permanentes o decisiones
+de alcance los que §4 marca como tales (Abel-Ruffini, EDO general, δ·δ, Γ racional,
+energía no confinada, fasores, `ln(ln(ln))`). Sin ids nuevos: `pulido.certifica()`
+131/0/0; bloques y regresión dirigida en verde (1 skip por NumPy ausente), sin
+suite completa ni CI.
+
+**Verificador ampliado (ML-33, 2026-11-19):** `verifica_demostracion` tiene 10
+reglas: las 7 anteriores más cadenas de desigualdades racionales, congruencias
+enteras y análisis finito por casos, todas re-derivadas por el kernel con límites
+declarados y rechazo de certificados falsos. No cambia el estado de la fila 6:
+sigue siendo un verificador de certificados acotado, no un demostrador general.
+Sin ids nuevos: `pulido.certifica()` 131/0/0 y 100 tests dirigidos de pruebas y
+teoremas en verde; sin suite completa ni CI.
+
+**Inducción y absurdo (ML-34, 2026-11-19):** el verificador tiene 12 reglas con
+`induccion_polinomica` (grado ≤8, bases acotadas) y `absurdo` (contradicción
+exacta de cadenas racionales). `pruebas` + `teoremas` 125/125; sin ids nuevos:
+`pulido.certifica()` 131/0/0, sin suite completa ni CI. Las 6 trazas citadas
+siguen sin verificación mecánica y el demostrador general sigue fuera de alcance.
 
 Nada de lo anterior se afirma sin la evidencia de §5.
 

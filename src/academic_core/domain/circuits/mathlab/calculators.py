@@ -1622,6 +1622,12 @@ def _espacios(peticion: C.Peticion) -> C.Resultado:
         par = str(e.get("parametro", "a"))
         casos = EV.discusion_parametro(M, par, trace)
         texto = "; ".join(f"{cond}: rango {r}" for cond, r in casos)
+    elif calculo == "rango_parametrico":
+        M = _vecs("matriz")
+        par = str(e.get("parametro", "a"))
+        res = EV.rango_parametrico(M, par, trace)
+        casos = ", ".join(p.texto for p in res.puntos_excepcionales) or "sin puntos excepcionales"
+        texto = f"rango genérico {res.rango_generico}; {casos}"
     elif calculo == "singulares":
         A = _vecs("matriz")
         sigmas = EV.valores_singulares(A, trace)
@@ -1699,8 +1705,8 @@ def _algebra(peticion: C.Peticion) -> C.Resultado:
     elif calculo == "diagonalizar":
         try:
             P, D = AL.diagonalizar(A, trace)
-            texto = (f"D = diag({', '.join(str(v) for v in D)}); P = [" + " | ".join(
-                "(" + ", ".join(str(P[i][j]) for i in range(len(P))) + ")"
+            texto = (f"D = diag({', '.join(_txt(v) for v in D)}); P = [" + " | ".join(
+                "(" + ", ".join(_txt(P[i][j]) for i in range(len(P))) + ")"
                 for j in range(len(P))) + "]")
         except (UnsupportedError, ValidationError) as exc:
             if "no racional" not in str(exc) and "DEFECTIVE" not in str(exc):
@@ -3523,7 +3529,16 @@ def _teorema(peticion: C.Peticion) -> C.Resultado:
                      why=dem.referencia)
         for paso in dem.pasos:
             trace.regla("teorema.paso", paso)
-        sello = V.Seal(V.VERIFIED, f"demostració formal canònica ({dem.referencia})", dem.conclusion)
+        # Estas 6 trazas son prosa de manual citada, no pasos re-derivados por el
+        # motor: el sello no puede decir «verificado». Se comparte el veredicto
+        # con la rama «traza» de calculadoras_ml29 mediante clasifica_traza.
+        from academic_core.domain.circuits.mathlab import pruebas as PR
+        info = PR.clasifica_traza(dem)
+        sello = V.Seal(
+            V.NUMERIC_ONLY,
+            "traza axiomática citada de manual; no verificada mecánicamente",
+            f"{dem.conclusion} — {info['motivo']}",
+        )
         return _finalizar(peticion, trace, dem.texto(), aproximado=None, sello=sello)
 
     if nombre == "bolzano":

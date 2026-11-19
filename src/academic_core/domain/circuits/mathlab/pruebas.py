@@ -1,0 +1,1193 @@
+# SPDX-License-Identifier: MIT
+"""ML-29: comprobador de CERTIFICADOS, no demostrador automático (HUECO #6).
+
+Este módulo NO es un demostrador de teoremas general. Es un *kernel* pequeño y
+honesto: recibe un certificado ya escrito y **vuelve a derivar cada paso** con
+las reglas del motor. No acepta nunca el ``despues`` que trae el certificado
+como prueba: lo recalcula y compara por una ruta exacta. Si cualquier paso no
+se puede re-derivar, se rechaza con ``DISCREPANT`` (fail closed).
+
+Lenguaje de certificados
+------------------------
+Un certificado es un dict::
+
+    {
+      "tesis": "(x+1)^2 = x^2+2*x+1",
+      "hipotesis": ["a = b", "b = c"],
+      "pasos": [
+        {"regla": "identidad", "antes": "(x+1)^2", "despues": "x^2+2*x+1",
+         "justificacion": "binomio del cuadrado"},
+        ...
+      ],
+      "teoremas": {"t": <ResultadoTeorema ya comprobado>},   # opcional
+    }
+
+Cada ``antes`` / ``despues`` / hipótesis / tesis puede ser:
+
+* una **expresión** suelta (``"x^2+2*x+1"``), o
+* una **igualdad** con un solo ``=`` (``"a = b"``), o
+* un booleano (``"verdadero"``/``"falso"`` o ``True``/``False``) y los
+  enunciados finitos ``Pert(...)`` / ``ParaTodo(...)`` de las dos reglas nuevas.
+
+Un paso produce una *conclusión*: ``(lhs, rhs)`` para las reglas algebraicas, o
+un valor lógico para las dos reglas finitas. El certificado sólo se acepta si
+la conclusión del último paso coincide con la tesis (por ruta exacta en el
+caso algebraico, y con el enunciado re-derivado en el finito). No hay
+auto-tautologías: un paso que repite ``antes`` como ``despues`` se rechaza, una
+lista vacía en el cuantificador también, y una regla desconocida o ausente
+también.
+
+Reglas implementadas (re-derivación exacta en cada una)
+-------------------------------------------------------
+``identidad``      re-comprueba ``antes ≡ despues`` con ``check_equivalence``
+                   (forma normal exacta; si el método no es exacto, falla);
+``sustitucion``    aplica ``mx.substitute(antes, var, valor)`` y compara;
+``transitividad``  toma dos conclusiones anteriores A=B y B=C y rederive A=C;
+``hipotesis``      ``despues`` debe coincidir con una hipótesis declarada;
+``teorema``        invoca un ``ResultadoTeorema`` **suministrado por quien
+                   llama**, verificando que su sello sea ``verificado``;
+``pertenencia_finita``   re-deriva ``Pert(x, [v1, ...])`` sobre una lista
+                   explícita de racionales (≤64) y compara con el booleano
+                   declarado;
+``cuantificador_finito`` re-deriva ``ParaTodo(var, [v1, ...], L, R)``
+                   instancia a instancia (≤500), con igualdad exacta en cada
+                   una; una lista vacía se rechaza (sin auto-tautologías).
+``desigualdad_cadena`` re-deriva cada eslabón de una cadena de racionales
+                   exactos (``1/2 < 2/3 <= 3/4``): 2..16 términos, relaciones
+                   ``< <= > >= =``, dirección MONÓTONA obligatoria, y concluye
+                   la relación entre el primero y el último (estricta si hay
+                   algún eslabón estricto, ``=`` si todos lo son, ``<=``/``>=``
+                   en caso contrario). Sólo racionales: π, raíces y símbolos se
+                   rechazan. Una dirección no monótona (``<`` seguido de ``>``)
+                   se rechaza aunque pudiera ser válida: es un límite del
+                   kernel, documentado aquí, no un teorema falso.
+``congruencia``    decide ``a ≡ b (mod n)`` (o ``a = b (mod n)``) con enteros
+                   exactos, ``n ≥ 2``, ``|a|,|b|,n ≤ 10**12``. Con un enunciado
+                   re-deriva ``(a-b) % n == 0``; con DOS enunciados del MISMO
+                   módulo re-deriva la transitividad ``a ≡ b, b ≡ c ⇒ a ≡ c``.
+                   Cadenas de longitud distinta de 1 o 2 se rechazan: no hay
+                   álgebra de anillos cociente más allá de esas dos formas.
+``por_casos``      conclusión ya verificada en cada caso de una partición FINITA
+                   declarada: 1..64 valores racionales exactos distintos, una
+                   referencia por caso a pasos ANTERIORES, y un ``dominio``
+                   explícito que debe ser exactamente ``valores``. Comprueba
+                   que TODAS las conclusiones previas coinciden con ``despues``
+                   por ruta exacta. NO prueba exhaustividad sobre ℝ ni sobre un
+                   dominio infinito: sólo reutiliza casos cerrados.
+``induccion_polinomica``  re-deriva una identidad polinómica acotada ``L(n)=R(n)``:
+                    ``antes`` = {var, base, L, R}; 1..4 bases enteras distintas en
+                    0..8 comprobadas con sustitución y comparación exacta, más el
+                    PASO simbólico ``L(n+1)=R(n+1)`` como identidad polinómica.
+                    Sólo polinomios en ``var``, sin constantes libres (π,e,i) ni
+                    nodos Root/Call, de grado ≤ 8. El paso es MÁS FUERTE que la
+                    hipótesis inductiva usual (prueba la identidad desplazada por
+                    separado), y ``despues`` nunca se toma como prueba: se exige
+                    «verdadero» o la propia igualdad re-derivada. No hay inducción
+                    anidada ni cuantificadores infinitos.
+``absurdo``        re-deriva una contradicción de ORDEN RACIONAL EXACTO: ``antes``
+                    es una lista de 2..8 cadenas con la sintaxis de
+                    ``desigualdad_cadena`` (racionales exactos, 2..16 términos),
+                    leídas como HIPÓTESIS (no se exige que cada eslabón sea cierto).
+                    Se construyen las restricciones ``< <= =`` entre literales y
+                    se detecta inconsistencia por comparación exacta de extremos
+                    (ciclo estricto, ``a=b`` con ``a<b``, ...). Sólo si el conjunto
+                    es inconsistente se deriva «falso»; un conjunto consistente,
+                    un término simbólico o >8 cadenas se rechazan. NO es refutación
+                    general de teoremas: sólo orden racional cerrado.
+
+Los enunciados finitos ``Pert``/``ParaTodo``, las cadenas de desigualdad y las
+congruencias son azúcar sintáctico con semántica deliberadamente acotada: NO
+son lógica de predicados general, no se pueden anidar, y sus valores son
+literales exactos (racionales o enteros, según la regla).
+
+Lo que NO se afirma: que esto sea un probador automático, que cubra lógica de
+predicados, cuantificadores infinitos, razonamiento libre o refutación simbólica
+arbitraria (incluida la exhaustividad de un ``por_casos`` fuera de su lista
+declarada o la corrección de una identidad polinómica cualquiera), ni que valide
+las 6 trazas axiomáticas de ``teoremas_calculo.py`` (son texto de manual: véase
+:func:`clasifica_traza`). Cada regla acotada sólo re-deriva la forma descrita
+arriba; las cinco últimas no son probadores generales.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from fractions import Fraction
+
+from academic_core.domain.circuits.mathlab import contract as C
+from academic_core.domain.circuits.mathlab import mvexpr as mx
+from academic_core.domain.circuits.mathlab import verify as V
+
+#: reglas que el kernel sabe re-derivar. Nada más es aceptado.
+REGLAS = (
+    "identidad", "sustitucion", "transitividad", "hipotesis", "teorema",
+    "pertenencia_finita", "cuantificador_finito",
+    "desigualdad_cadena", "congruencia", "por_casos",
+    "induccion_polinomica", "absurdo",
+)
+
+#: topes duros del dominio de cada regla (no prueban corrección por sí solos).
+LIMITE_PERT = 64
+LIMITE_PARATODO = 500
+#: desigualdad_cadena: 2..16 términos racionales por cadena.
+LIMITE_CADENA = 16
+#: congruencia: |a|, |b| y n como máximo 10**12; n ≥ 2; 1 o 2 enunciados.
+LIMITE_CONG = 10 ** 12
+#: por_casos: 1..64 valores en la partición finita declarada.
+LIMITE_CASOS = 64
+#: induccion_polinomica: grado ≤ 8 en la variable; 1..4 bases en 0..8.
+LIMITE_GRADO = 8
+LIMITE_BASES = 4
+LIMITE_BASE_VALOR = 8
+#: absurdo: 2..8 cadenas racionales (cada una con ≤ LIMITE_CADENA términos).
+LIMITE_ABSURDO = 8
+
+#: sellos de un ResultadoTeorema que NO pueden servir de justificación.
+_SELLOS_RECHAZADOS = ("invalido", "no_aplicable", "solo_numerico")
+
+
+@dataclass(frozen=True)
+class PertStmt:
+    """``Pert(x, [v1, ...])`` ya re-leído: valor y lista exactos."""
+
+    x: Fraction
+    valores: tuple[Fraction, ...]
+
+
+@dataclass(frozen=True)
+class ParaTodoStmt:
+    """``ParaTodo(var, [v1, ...], L, R)`` ya re-leído; el cuerpo es ``L = R``."""
+
+    var: str
+    valores: tuple[Fraction, ...]
+    L: mx.Expr
+    R: mx.Expr
+
+
+@dataclass(frozen=True)
+class _Booleano:
+    """Conclusión lógica de una regla finita.
+
+    ``enunciado`` guarda la regla re-derivada (``PertStmt``/``ParaTodoStmt``/
+    ``CongStmt``) para que la tesis pueda ser el propio enunciado re-derivado.
+    Un literal ``verdadero``/``falso`` usado como tesis lo tiene a ``None``.
+    """
+
+    valor: bool
+    enunciado: object = None
+
+
+@dataclass(frozen=True)
+class _Desigualdad:
+    """Relación re-derivada entre el primero y el último término de una cadena.
+
+    ``lhs``/``rhs`` son ``Fraction`` exactos y ``relacion`` uno de
+    ``< <= > >= =``. Es el tipo de conclusión de ``desigualdad_cadena`` y también
+    el de su tesis (se escribe como ``"1/2 < 3/4"``).
+    """
+
+    lhs: Fraction
+    relacion: str
+    rhs: Fraction
+
+
+@dataclass(frozen=True)
+class CongStmt:
+    """``a ≡ b (mod n)`` ya re-leída: a, b, n enteros exactos con n ≥ 2."""
+
+    a: int
+    b: int
+    n: int
+
+
+@dataclass(frozen=True)
+class _Induccion:
+    """Identidad polinómica re-derivada por ``induccion_polinomica``.
+
+    Guarda los ``L``/``R`` exactos ya validados para que la tesis pueda ser la
+    igualdad ``L = R`` (se comparan lado a lado por ruta exacta) o un booleano.
+    """
+
+    L: mx.Expr
+    R: mx.Expr
+    var: str
+
+
+@dataclass(frozen=True)
+class _Absurdo:
+    """Contradicción de orden racional re-derivada por ``absurdo``.
+
+    ``restricciones`` son los eslabones exactos leídos de las cadenas y
+    ``hip_igualdades`` las igualdades declaradas como hipótesis: por ``ex falso``
+    acotado la tesis puede ser «falso» o una de esas igualdades, nunca otra.
+    """
+
+    restricciones: tuple[tuple[Fraction, str, Fraction], ...]
+    hip_igualdades: tuple[tuple[mx.Expr, mx.Expr], ...]
+
+
+def _rechazar(motivo: str) -> None:
+    """Todo fallo de un paso se reporta como DISCREPANT (nunca como éxito)."""
+    raise C.error("DISCREPANT", motivo)
+
+
+def _divide_args(cuerpo: str) -> list[str]:
+    """Divide por comas de nivel 0 respetando paréntesis Y corchetes.
+
+    No se usa ``mx.parse`` para los enunciados finitos: ``normaliza_entrada``
+    convertiría los ``[]`` en ``()`` y ``Pert``/``ParaTodo`` no son funciones
+    registradas. Aquí se leen como lo que son: enunciados del kernel.
+    """
+    out: list[str] = []
+    nivel, inicio = 0, 0
+    for i, ch in enumerate(cuerpo):
+        if ch in "([":
+            nivel += 1
+        elif ch in ")]":
+            nivel -= 1
+            if nivel < 0:
+                _rechazar("paréntesis o corchetes desbalanceados en el enunciado")
+        elif ch == "," and nivel == 0:
+            out.append(cuerpo[inicio:i].strip())
+            inicio = i + 1
+    out.append(cuerpo[inicio:].strip())
+    if nivel != 0:
+        _rechazar("paréntesis o corchetes sin cerrar en el enunciado")
+    return out
+
+
+def _lista_racional(texto: str, *, tope: int, que: str) -> tuple[Fraction, ...]:
+    """Lista explícita ``[v1, ...]`` de racionales exactos, con tope duro."""
+    t = texto.strip()
+    if not (t.startswith("[") and t.endswith("]")):
+        _rechazar(f"{que}: la lista debe ir entre corchetes [v1, v2, ...] («{texto}»)")
+    cuerpo = t[1:-1].strip()
+    items = [] if not cuerpo else _divide_args(cuerpo)
+    if len(items) > tope:
+        _rechazar(f"{que}: lista de {len(items)} valores supera el tope de {tope}")
+    valores: list[Fraction] = []
+    for item in items:
+        try:
+            expr = mx.parse(item)
+            valor = mx.exact_value(expr)
+        except Exception as exc:  # noqa: BLE001 - un valor ilegible nunca prueba nada
+            _rechazar(f"{que}: no se lee el valor «{item}» ({exc})")
+        if valor is None:
+            _rechazar(f"{que}: «{item}» no es un racional exacto")
+        valores.append(valor)
+    return tuple(valores)
+
+
+def _parse_pert(texto: str, *, que: str) -> PertStmt:
+    """``Pert(x, [v1, ...])``: x y la lista se re-leen de forma exacta."""
+    cuerpo = texto[len("Pert("):-1]
+    args = _divide_args(cuerpo)
+    if len(args) != 2:
+        _rechazar(f"{que}: Pert(x, [v1, ...]) necesita 2 argumentos; llegaron {len(args)}")
+    try:
+        valor = mx.exact_value(mx.parse(args[0]))
+    except Exception as exc:  # noqa: BLE001
+        _rechazar(f"{que}: no se lee x «{args[0]}» ({exc})")
+    if valor is None:
+        _rechazar(f"{que}: x «{args[0]}» debe ser un racional exacto")
+    return PertStmt(valor, _lista_racional(args[1], tope=LIMITE_PERT, que=que))
+
+
+def _parse_paratodo(texto: str, *, que: str) -> ParaTodoStmt:
+    """``ParaTodo(var, [v1, ...], L, R)``: cuerpo = una sola igualdad ``L = R``."""
+    cuerpo = texto[len("ParaTodo("):-1]
+    args = _divide_args(cuerpo)
+    if len(args) != 4:
+        _rechazar(f"{que}: ParaTodo(var, [v1, ...], L, R) necesita 4 argumentos; "
+                  f"llegaron {len(args)}")
+    var = args[0].strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", var):
+        _rechazar(f"{que}: «{var}» no es un nombre de variable válido")
+    valores = _lista_racional(args[1], tope=LIMITE_PARATODO, que=que)
+    if not valores:
+        _rechazar(f"{que}: lista vacía (cuantificador de 0 instancias) — "
+                  "sin instancias no hay nada re-derivado")
+    try:
+        # mx.parse rechaza '=' y también Pert/ParaTodo anidados: el cuerpo queda
+        # forzado a ser una única igualdad entre dos expresiones.
+        izq, der = mx.parse(args[2]), mx.parse(args[3])
+    except Exception as exc:  # noqa: BLE001
+        _rechazar(f"{que}: el cuerpo L = R no se lee ({exc})")
+    return ParaTodoStmt(var, valores, izq, der)
+
+
+# --- helpers de las tres reglas nuevas -------------------------------------
+
+def _racional_literal(texto: str, *, que: str) -> Fraction:
+    """Lee un literal racional exacto. π, raíces y símbolos se rechazan (fail closed)."""
+    t = texto.strip()
+    if not t:
+        _rechazar(f"{que}: falta un literal racional")
+    try:
+        valor = mx.exact_value(mx.parse(t))
+    except Exception as exc:  # noqa: BLE001 - un literal ilegible nunca prueba nada
+        _rechazar(f"{que}: «{t}» no es un racional exacto legible ({exc})")
+    if valor is None:
+        _rechazar(f"{que}: «{t}» no es un racional exacto")
+    return valor
+
+
+def _racional_python(valor: object, *, que: str) -> Fraction:
+    """Lee un racional que llega ya como objeto Python (str/int/Fraction)."""
+    if isinstance(valor, bool) or not isinstance(valor, (str, int, Fraction)):
+        _rechazar(f"{que}: «{valor!r}» no es un literal racional")
+    try:
+        expr = mx.parse(valor) if isinstance(valor, str) else mx.Num(valor)
+        exacto = mx.exact_value(expr)
+    except Exception as exc:  # noqa: BLE001
+        _rechazar(f"{que}: «{valor!r}» no se lee como racional exacto ({exc})")
+    if exacto is None:
+        _rechazar(f"{que}: «{valor!r}» no es un racional exacto")
+    return exacto
+
+
+#: los operadores de relación se parten en orden: «<=» antes que «<», etc.
+_RELOP_TOKEN = re.compile(r"(<=|>=|<|>|=)")
+_RELOPS_ORDEN = ("<", "<=", ">", ">=", "=")
+
+
+def _cumple_rel(izq: Fraction, der: Fraction, relacion: str) -> bool:
+    """Comprueba un eslabón con comparación exacta de ``Fraction``."""
+    if relacion == "<":
+        return izq < der
+    if relacion == "<=":
+        return izq <= der
+    if relacion == ">":
+        return izq > der
+    if relacion == ">=":
+        return izq >= der
+    return izq == der  # «=»
+
+
+def _texto_desig(d: _Desigualdad) -> str:
+    return f"{d.lhs} {d.relacion} {d.rhs}"
+
+
+def _parse_desigualdad(texto: object, *, que: str) -> _Desigualdad:
+    """Parte y RE-DERIVA una cadena de racionales; devuelve su conclusión.
+
+    2..16 términos, relaciones ``< <= > >= =``, dirección monótona (todas
+    no-decrecientes o todas no-crecientes) y cada eslabón verificado con
+    ``Fraction``. La conclusión es la relación entre el primero y el último:
+    estricta si aparece algún eslabón estricto, ``=`` si todos son ``=``, y
+    ``<=``/``>=`` en el resto de los casos.
+    """
+    if not isinstance(texto, str) or not texto.strip():
+        _rechazar(f"{que}: la cadena de desigualdades debe ser texto no vacío")
+    partes = _RELOP_TOKEN.split(texto.strip())
+    terminos, rels = partes[0::2], partes[1::2]
+    if len(terminos) < 2:
+        _rechazar(f"{que}: la cadena necesita al menos 2 términos (llegaron {len(terminos)})")
+    if len(terminos) > LIMITE_CADENA:
+        _rechazar(f"{que}: cadena de {len(terminos)} términos supera el tope de "
+                  f"{LIMITE_CADENA}")
+    if len(rels) != len(terminos) - 1 or any(r not in _RELOPS_ORDEN for r in rels):
+        _rechazar(f"{que}: la cadena de relaciones está mal formada")
+    valores = tuple(_racional_literal(t, que=que) for t in terminos)
+    for idx, (a, b, rel) in enumerate(zip(valores, valores[1:], rels), start=1):
+        if not _cumple_rel(a, b, rel):
+            _rechazar(f"{que}: el eslabón {idx} ({a} {rel} {b}) no se cumple")
+    creciente = all(r in ("<", "<=", "=") for r in rels)
+    decreciente = all(r in (">", ">=", "=") for r in rels)
+    if not creciente and not decreciente:
+        _rechazar(f"{que}: dirección no monótona en {list(rels)}; el kernel sólo "
+                  f"encadena una dirección (documentado en el docstring)")
+    if all(r == "=" for r in rels):
+        relacion = "="
+    elif creciente:
+        relacion = "<" if "<" in rels else "<="
+    else:
+        relacion = ">" if ">" in rels else ">="
+    return _Desigualdad(valores[0], relacion, valores[-1])
+
+
+#: «a ≡ b (mod n)», también «a = b (mod n)». Los grupos 1 y 3 no llevan
+#: paréntesis, ≡ ni =; el módulo va entre paréntesis detrás de «mod».
+_CONG_RE = re.compile(
+    r"^\s*([^()≡=]+?)\s*(≡|=)\s*([^()≡=]+?)\s*\(\s*mod\s+([^()]+?)\s*\)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _entero_acotado(texto: str, *, que: str, nombre: str) -> int:
+    """Lee un entero exacto y comprueba el tope duro |valor| ≤ 10**12."""
+    valor = _racional_literal(texto, que=f"{que} ({nombre})")
+    if valor.denominator != 1:
+        _rechazar(f"{que}: {nombre} debe ser un entero exacto (llegó {valor})")
+    entero = int(valor)
+    if abs(entero) > LIMITE_CONG:
+        _rechazar(f"{que}: |{nombre}| supera el tope de {LIMITE_CONG}")
+    return entero
+
+
+def _parse_cong(texto: object, *, que: str) -> CongStmt:
+    """Lee y acota ``a ≡ b (mod n)``; rechaza no enteros, módulos y sintaxis malos."""
+    if not isinstance(texto, str):
+        _rechazar(f"{que}: el enunciado de congruencia debe ser texto")
+    m = _CONG_RE.fullmatch(texto.strip())
+    if not m:
+        _rechazar(f"{que}: se esperaba «a ≡ b (mod n)» o «a = b (mod n)»; "
+                  f"llegó «{texto}»")
+    a = _entero_acotado(m.group(1), que=que, nombre="a")
+    b = _entero_acotado(m.group(3), que=que, nombre="b")
+    n = _entero_acotado(m.group(4), que=que, nombre="n")
+    if n < 2:
+        _rechazar(f"{que}: el módulo n debe ser ≥ 2 (llegó {n})")
+    return CongStmt(a, b, n)
+
+
+# --- helpers de induccion_polinomica ----------------------------------------
+
+#: nodos permitidos en un polinomio acotado: aritmética exacta de mx, sin
+#: constantes ni llamadas (Root/Call y objetos de cálculo se rechazan).
+_NODOS_POLI = (mx.Num, mx.Sym, mx.Add, mx.Sub, mx.Mul, mx.Div, mx.Pow, mx.Neg)
+
+
+def _estructura_polinomio(e: mx.Expr) -> bool:
+    """Sólo átomos y aritmética; rechaza Root, Call, Const y objetos de cálculo."""
+    if isinstance(e, (mx.Num, mx.Sym)):
+        return True
+    if isinstance(e, mx.Neg):
+        return _estructura_polinomio(e.arg)
+    if isinstance(e, mx.Pow):
+        return _estructura_polinomio(e.base) and _estructura_polinomio(e.exponent)
+    if isinstance(e, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+        return _estructura_polinomio(e.left) and _estructura_polinomio(e.right)
+    return False
+
+
+def _grado_polinomio(e: mx.Expr, var: str) -> int | None:
+    """Grado exacto con los coeficientes racionales del motor; None si no lo es."""
+    coefs = mx._coeficientes(e, var)
+    if coefs is None:
+        return None
+    while len(coefs) > 1 and coefs[-1] == 0:
+        coefs.pop()
+    return len(coefs) - 1
+
+
+def _expr_polinomica(texto, var: str, *, que: str) -> mx.Expr:
+    """Lee y acota una expresión polinómica en la única variable ``var``."""
+    if not isinstance(texto, str) or not texto.strip():
+        _rechazar(f"{que}: L y R deben ser expresiones textuales")
+    try:
+        e = mx.parse(texto)
+    except Exception as exc:  # noqa: BLE001 - un parseo ajeno no prueba nada
+        _rechazar(f"{que}: «{texto}» no se lee como expresión ({exc})")
+    try:
+        libres = mx.variables(e)
+        constantes = mx.constants(e)
+        estructura_ok = _estructura_polinomio(e)
+        grado = _grado_polinomio(e, var)
+    except Exception as exc:  # noqa: BLE001 - cualquier duda se rechaza (fail closed)
+        _rechazar(f"{que}: no se puede acotar «{texto}» como polinomio ({exc})")
+    if libres - {var}:
+        _rechazar(f"{que}: «{texto}» usa variables distintas de «{var}»")
+    if constantes:
+        _rechazar(f"{que}: «{texto}» contiene constantes libres (π, e, i); fail closed")
+    if not estructura_ok:
+        _rechazar(f"{que}: «{texto}» contiene nodos no aritméticos (raíz, función, cálculo)")
+    if grado is None or grado > LIMITE_GRADO:
+        _rechazar(f"{que}: «{texto}» no es un polinomio en «{var}» de grado ≤ "
+                  f"{LIMITE_GRADO}")
+    return e
+
+
+def _bases_induccion(crudos, *, que: str) -> tuple[int, ...]:
+    """1..4 bases enteras exactas, distintas y en 0..8."""
+    if not isinstance(crudos, (list, tuple)) or not (1 <= len(crudos) <= LIMITE_BASES):
+        _rechazar(f"{que}: «base» debe tener entre 1 y {LIMITE_BASES} valores")
+    bases = []
+    for crudo in crudos:
+        valor = _racional_python(crudo, que=que)
+        if valor.denominator != 1:
+            _rechazar(f"{que}: cada base debe ser un entero literal (llegó {valor})")
+        entero = int(valor)
+        if not 0 <= entero <= LIMITE_BASE_VALOR:
+            _rechazar(f"{que}: la base {entero} está fuera de 0..{LIMITE_BASE_VALOR}")
+        bases.append(entero)
+    if len(set(bases)) != len(bases):
+        _rechazar(f"{que}: hay bases duplicadas")
+    return tuple(bases)
+
+
+def _induccion_rederivada(antes, *, que: str) -> _Induccion:
+    """Re-deriva L(n)=R(n): bases exactas y paso simbólico n→n+1.
+
+    Nunca lee ``despues``: el resultado se calcula aquí. El paso prueba
+    ``L(n+1)=R(n+1)`` como identidad polinómica INDEPENDIENTEMENTE (más fuerte
+    que usar ``L(n)=R(n)`` como hipótesis inductiva: es una identidad global que
+    también fuerza L≡R; se documenta, no se oculta).
+    """
+    if not isinstance(antes, dict):
+        _rechazar(f"{que}: «antes» debe ser un dict {{var, base, L, R}}")
+    if set(antes) != {"var", "base", "L", "R"}:
+        _rechazar(f"{que}: «antes» debe tener exactamente var, base, L y R "
+                  "(sin campos anidados: no hay inducción anidada)")
+    var = antes.get("var")
+    if not isinstance(var, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", var):
+        _rechazar(f"{que}: «{var!r}» no es un nombre de variable válido")
+    if var in ("pi", "e", "i", "j", "gamma"):
+        _rechazar(f"{que}: «{var}» es un nombre reservado, no una variable")
+    L = _expr_polinomica(antes.get("L"), var, que=f"{que} (L)")
+    R = _expr_polinomica(antes.get("R"), var, que=f"{que} (R)")
+    bases = _bases_induccion(antes.get("base"), que=f"{que} (base)")
+    for base in bases:
+        literal = mx.Num(Fraction(base))
+        li = mx.substitute(L, var, literal)
+        ri = mx.substitute(R, var, literal)
+        _exactos(li, ri, f"{que}: base n={base}")
+    n_mas_uno = mx.Add(mx.Sym(var), mx.Num(Fraction(1)))
+    paso_L = mx.substitute(L, var, n_mas_uno)
+    paso_R = mx.substitute(R, var, n_mas_uno)
+    _exactos(paso_L, paso_R, f"{que}: paso n→n+1")
+    return _Induccion(L, R, var)
+
+
+# --- helpers de absurdo -----------------------------------------------------
+
+def _cadena_a_restricciones(texto, *, que: str):
+    """Lee una cadena como HIPÓTESIS: eslabones exactos, sin exigir que se cumplan.
+
+    Reutiliza el mismo partidor de relaciones y el mismo lector de racionales que
+    ``desigualdad_cadena`` (no duplica la lógica ``Fraction``), pero NO valida
+    cada eslabón ni la monotonía: aquí la cadena es una hipótesis, no un hecho
+    ya verificado. Devuelve ``(a, '<'|'<=|'=', b)`` con a, b ``Fraction`` exactos.
+    """
+    if not isinstance(texto, str) or not texto.strip():
+        _rechazar(f"{que}: cada cadena debe ser texto no vacío")
+    partes = _RELOP_TOKEN.split(texto.strip())
+    terminos, rels = partes[0::2], partes[1::2]
+    if len(terminos) < 2:
+        _rechazar(f"{que}: la cadena necesita al menos 2 términos (llegaron {len(terminos)})")
+    if len(terminos) > LIMITE_CADENA:
+        _rechazar(f"{que}: cadena de {len(terminos)} términos supera el tope de "
+                  f"{LIMITE_CADENA}")
+    if len(rels) != len(terminos) - 1 or any(r not in _RELOPS_ORDEN for r in rels):
+        _rechazar(f"{que}: la cadena de relaciones está mal formada")
+    valores = tuple(_racional_literal(t, que=que) for t in terminos)
+    salida = []
+    for a, b, rel in zip(valores, valores[1:], rels):
+        if rel == ">":
+            a, b, rel = b, a, "<"
+        elif rel == ">=":
+            a, b, rel = b, a, "<="
+        salida.append((a, rel, b))
+    return salida
+
+
+def _contradiccion_racional(restricciones) -> bool:
+    """Inconsistencia de ORDEN sobre racionales exactos (no refutación general).
+
+    Construye clases de igualdad (unión por aristas ``=``) y el cierre transitivo
+    de las relaciones ``<``/``<=``; cada relación implicada se compara con el
+    valor ``Fraction`` exacto de sus extremos. Si alguna falla, el conjunto es
+    inconsistente (ciclo estricto, ``a=b`` con ``a<b``, extremos invertidos, ...).
+    """
+    nodos = sorted({x for a, _, b in restricciones for x in (a, b)})
+    idx = {valor: i for i, valor in enumerate(nodos)}
+    n = len(nodos)
+    parent = list(range(n))
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    # «a = b» con valores exactos distintos contradice ya el orden de ℚ.
+    for a, rel, b in restricciones:
+        if rel == "=":
+            if a != b:
+                return True
+            union(idx[a], idx[b])
+    raices = sorted({find(i) for i in range(n)})
+    rpos = {raiz: i for i, raiz in enumerate(raices)}
+    vals = [nodos[raiz] for raiz in raices]
+    m = len(raices)
+    NONE, LE, LT = 0, 1, 2
+
+    def compose(x: int, y: int) -> int:
+        if x == NONE or y == NONE:
+            return NONE
+        return LT if x == LT or y == LT else LE
+
+    R = [[LE if i == j else NONE for j in range(m)] for i in range(m)]
+    for a, rel, b in restricciones:
+        if rel == "=":
+            continue
+        i, j = rpos[find(idx[a])], rpos[find(idx[b])]
+        if i == j and rel == "<":
+            return True  # a < a: ciclo estricto de longitud 1
+        R[i][j] = max(R[i][j], LT if rel == "<" else LE)
+    for k in range(m):
+        for i in range(m):
+            for j in range(m):
+                R[i][j] = max(R[i][j], compose(R[i][k], R[k][j]))
+    for i in range(m):
+        for j in range(m):
+            if R[i][j] == NONE:
+                continue
+            # MISMA comparación exacta de Fraction que desigualdad_cadena.
+            relacion = "<" if R[i][j] == LT else "<="
+            if not _cumple_rel(vals[i], vals[j], relacion):
+                return True
+    return False
+
+
+def _misma_conclusion(obtenida, esperada, motivo: str) -> None:
+    """Compara una conclusión previa con la declarada, por ruta exacta."""
+    if isinstance(esperada, _Booleano):
+        if not isinstance(obtenida, _Booleano) or obtenida.valor != esperada.valor:
+            _rechazar(f"{motivo}: la conclusión lógica no coincide con la declarada")
+        # Un «verdadero»/«falso» literal declara sólo el valor: no exige el mismo
+        # enunciado (pueden ser Pert/ParaTodo distintos, todos ya verificados).
+        if esperada.enunciado is not None and obtenida.enunciado != esperada.enunciado:
+            _rechazar(f"{motivo}: el enunciado re-derivado no coincide con el declarado")
+        return
+    if isinstance(esperada, tuple):
+        if not isinstance(obtenida, tuple):
+            _rechazar(f"{motivo}: formas de conclusión distintas")
+        _exactos(obtenida[0], esperada[0], motivo + " (lado izquierdo)")
+        _exactos(obtenida[1], esperada[1], motivo + " (lado derecho)")
+        return
+    _rechazar(f"{motivo}: conclusión inutilizable")
+
+
+def _term(texto: object, *, que: str):
+    """Parsea un enunciado: Expr, igualdad, booleano o enunciado del kernel.
+
+    Además de ``Pert(...)``/``ParaTodo(...)`` y de los literales lógicos, aquí
+    se leen las cadenas de desigualdad (contienen ``<`` o ``>``, o más de un
+    ``=``) y las congruencias ``a ≡ b (mod n)``. Van antes que ``mx.parse`` para
+    que ``(mod n)`` y los operadores de orden no se confundan con expresiones.
+    Un ``=`` suelto sigue siendo la igualdad de siempre; dos o más son una
+    cadena con todas las relaciones ``=``.
+    """
+    if isinstance(texto, bool):
+        return _Booleano(texto)
+    if not isinstance(texto, str) or not texto.strip():
+        _rechazar(f"{que} vacío o no textual")
+    t = texto.strip()
+    if _CONG_RE.fullmatch(t):
+        return _parse_cong(t, que=que)
+    if t.startswith("Pert(") and t.endswith(")"):
+        return _parse_pert(t, que=que)
+    if t.startswith("ParaTodo(") and t.endswith(")"):
+        return _parse_paratodo(t, que=que)
+    if "<" in t or ">" in t:
+        return _parse_desigualdad(t, que=que)
+    if t.lower() in ("verdadero", "falso"):
+        return _Booleano(t.lower() == "verdadero")
+    trozos = texto.split("=")
+    if len(trozos) > 2:
+        return _parse_desigualdad(texto, que=que)
+    try:
+        if len(trozos) == 2:
+            return mx.parse(trozos[0]), mx.parse(trozos[1])
+        return mx.parse(texto.strip())
+    except Exception as exc:  # noqa: BLE001 - parser ajeno: no decidimos
+        _rechazar(f"no se lee {que} «{texto}»: {exc}")
+
+
+def _exactos(a: mx.Expr, b: mx.Expr, motivo: str) -> bool:
+    """Igualdad por ruta EXACTA. Nunca usa muestreo numérico (fail closed)."""
+    try:
+        igual, metodo, detalle = V.check_equivalence(a, b)
+    except Exception as exc:  # noqa: BLE001 - un checker que revienta no prueba
+        _rechazar(f"{motivo}: el comparador exacto falló ({exc})")
+    if not igual:
+        _rechazar(f"{motivo}: «{mx.text(a)}» y «{mx.text(b)}» no son iguales "
+                  f"({detalle})")
+    if any(k in metodo for k in ("numér", "puntos", "muestre")):
+        _rechazar(f"{motivo}: el método no es exacto ({metodo})")
+    return True
+
+
+def _equiv(a: mx.Expr, b: mx.Expr) -> bool:
+    """Igualdad exacta sin lanzar (para probar varias hipótesis candidatas)."""
+    try:
+        igual, metodo, _ = V.check_equivalence(a, b)
+        if not igual or any(k in metodo for k in ("numér", "puntos", "muestre")):
+            return False
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _mismo_termino(obtenido, esperado, motivo: str) -> None:
+    """Compara un término re-derivado con el declarado, componente a componente."""
+    if isinstance(esperado, tuple) and isinstance(obtenido, tuple):
+        _exactos(obtenido[0], esperado[0], motivo + " (lado izquierdo)")
+        _exactos(obtenido[1], esperado[1], motivo + " (lado derecho)")
+        return
+    if isinstance(esperado, mx.Expr) and isinstance(obtenido, mx.Expr):
+        _exactos(obtenido, esperado, motivo)
+        return
+    _rechazar(f"{motivo}: formas distintas (igualdad frente a expresión)")
+
+
+def _conclusion_de_paso(antes, despues, motivo: str) -> tuple[mx.Expr, mx.Expr]:
+    """Conclusión de un paso que transforma ``antes`` en ``despues``.
+
+    Con expresiones sueltas la conclusión es la igualdad ``antes = despues``
+    (no un par reflexivo); con igualdades, es la igualdad declarada en
+    ``despues``, ya re-derivada por la regla correspondiente.
+    """
+    if isinstance(antes, mx.Expr) and isinstance(despues, mx.Expr):
+        return antes, despues
+    return _conclusion(despues, motivo=motivo)
+
+
+def _conclusion(termino, *, motivo: str) -> tuple[mx.Expr, mx.Expr]:
+    """Conclusión ``(lhs, rhs)`` atribuida a un enunciado."""
+    if isinstance(termino, tuple):
+        return termino
+    if isinstance(termino, mx.Expr):
+        return termino, termino
+    _rechazar(f"{motivo}: enunciado inutilizable")
+
+
+def _no_es_repeticion(antes, despues, motivo: str) -> None:
+    """Anti-tautología: rechaza el paso que sólo repite su punto de partida."""
+    if isinstance(antes, tuple) and isinstance(despues, tuple):
+        repetido = mx.text(antes[0]) == mx.text(despues[0]) and \
+            mx.text(antes[1]) == mx.text(despues[1])
+    elif isinstance(antes, mx.Expr) and isinstance(despues, mx.Expr):
+        repetido = mx.text(antes) == mx.text(despues)
+    else:
+        repetido = False
+    if repetido:
+        _rechazar(f"{motivo}: el paso repite «antes» como «despues» (tautología)")
+
+
+def _sello_de(teorema) -> str:
+    """Lee el sello de un ResultadoTeorema (dataclass o dict comprobado)."""
+    if isinstance(teorema, dict):
+        return str(teorema.get("sello", ""))
+    return str(getattr(teorema, "sello", ""))
+
+
+def _tesis_de(teorema) -> object:
+    if isinstance(teorema, dict):
+        return teorema.get("tesis")
+    return getattr(teorema, "tesis", None)
+
+
+def verifica(certificado: object) -> dict:
+    """Re-deriva cada paso del certificado y comprueba que alcance la tesis.
+
+    Devuelve ``{"verdict": "probada", "pasos_verificados": n, "detalle": str}``.
+    Cualquier fallo lanza ``C.error("DISCREPANT", "paso k: motivo")``.
+    """
+    if not isinstance(certificado, dict):
+        _rechazar("el certificado debe ser un diccionario")
+    tesis_texto = certificado.get("tesis")
+    tesis = _term(tesis_texto, que="la tesis")
+    hip_textos = certificado.get("hipotesis", [])
+    if not isinstance(hip_textos, (list, tuple)):
+        _rechazar("«hipotesis» debe ser una lista de enunciados")
+    hipotesis = [_term(h, que=f"la hipótesis {i + 1}")
+                 for i, h in enumerate(hip_textos)]
+    pasos = certificado.get("pasos")
+    if not isinstance(pasos, (list, tuple)):
+        _rechazar("«pasos» debe ser una lista")
+    if not pasos:
+        _rechazar("el certificado no tiene pasos: no hay nada que verificar")
+    teoremas = certificado.get("teoremas") or {}
+
+    conclusiones: list[tuple[mx.Expr, mx.Expr]] = []
+    for k, paso in enumerate(pasos, start=1):
+        if not isinstance(paso, dict):
+            _rechazar(f"paso {k}: no es un diccionario")
+        regla = paso.get("regla")
+        if regla not in REGLAS:
+            _rechazar(f"paso {k}: regla desconocida o ausente {regla!r}")
+        antes = paso.get("antes")
+        despues = paso.get("despues")
+        if despues is None:
+            _rechazar(f"paso {k}: falta «despues»")
+
+        if regla == "identidad":
+            if antes is None:
+                _rechazar(f"paso {k}: falta «antes»")
+            a, d = _term(antes, que=f"el «antes» del paso {k}"), \
+                _term(despues, que=f"el «despues» del paso {k}")
+            _no_es_repeticion(a, d, f"paso {k} (identidad)")
+            if isinstance(a, tuple) or isinstance(d, tuple):
+                if not (isinstance(a, tuple) and isinstance(d, tuple)):
+                    _rechazar(f"paso {k}: «antes» y «despues» deben tener la misma forma")
+            _mismo_termino(a, d, f"paso {k} (identidad)")
+            conclusiones.append(_conclusion_de_paso(a, d, f"paso {k}"))
+
+        elif regla == "sustitucion":
+            if antes is None:
+                _rechazar(f"paso {k}: falta «antes»")
+            var, valor = paso.get("var"), paso.get("valor")
+            if not isinstance(var, str) or not var.strip():
+                _rechazar(f"paso {k}: la sustitución necesita «var»")
+            if valor is None:
+                _rechazar(f"paso {k}: la sustitución necesita «valor»")
+            a = _term(antes, que=f"el «antes» del paso {k}")
+            d = _term(despues, que=f"el «despues» del paso {k}")
+            valor_expr = mx.parse(valor) if isinstance(valor, str) else valor
+            if not isinstance(valor_expr, mx.Expr):
+                _rechazar(f"paso {k}: «valor» no es una expresión")
+            if isinstance(a, tuple):
+                derivado = (mx.substitute(a[0], var, valor_expr),
+                            mx.substitute(a[1], var, valor_expr))
+            else:
+                derivado = mx.substitute(a, var, valor_expr)
+            _no_es_repeticion(a, d, f"paso {k} (sustitución)")
+            _mismo_termino(derivado, d, f"paso {k} (sustitución)")
+            if isinstance(a, tuple):
+                conclusiones.append(_conclusion(d, motivo=f"paso {k}"))
+            else:
+                conclusiones.append((derivado, d))
+
+        elif regla == "transitividad":
+            refs = antes
+            if not isinstance(refs, (list, tuple)) or len(refs) != 2 or \
+                    any(not isinstance(i, int) for i in refs):
+                _rechazar(f"paso {k}: «antes» debe ser [i, j] con dos índices de pasos")
+            i, j = refs
+            if i < 0 or j < 0 or i >= k - 1 or j >= k - 1:
+                _rechazar(f"paso {k}: los índices {refs} no son pasos anteriores")
+            a_concl, b_concl = conclusiones[i], conclusiones[j]
+            _exactos(a_concl[1], b_concl[0],
+                     f"paso {k} (transitividad): el término medio no coincide")
+            derivado = (a_concl[0], b_concl[1])
+            d = _term(despues, que=f"el «despues» del paso {k}")
+            _mismo_termino(derivado, d, f"paso {k} (transitividad)")
+            conclusiones.append(derivado)
+
+        elif regla == "hipotesis":
+            if not hipotesis:
+                _rechazar(f"paso {k}: no hay hipótesis declaradas")
+            d = _term(despues, que=f"el «despues» del paso {k}")
+            encontro = False
+            for h in hipotesis:
+                if isinstance(h, tuple) and isinstance(d, tuple):
+                    if _equiv(h[0], d[0]) and _equiv(h[1], d[1]):
+                        encontro = True
+                        break
+                elif isinstance(h, mx.Expr) and isinstance(d, mx.Expr):
+                    if _equiv(h, d):
+                        encontro = True
+                        break
+            if not encontro:
+                _rechazar(f"paso {k}: «{despues}» no es una hipótesis declarada")
+            conclusiones.append(_conclusion(d, motivo=f"paso {k}"))
+
+        elif regla == "pertenencia_finita":
+            if antes is None:
+                _rechazar(f"paso {k}: pertenencia_finita necesita un «antes» Pert(...)")
+            stmt = _term(antes, que=f"el «antes» del paso {k}")
+            if not isinstance(stmt, PertStmt):
+                _rechazar(f"paso {k}: pertenencia_finita necesita un enunciado "
+                          f"Pert(x, [v1, ...]) en «antes»")
+            derivado = stmt.x in stmt.valores
+            d = _term(despues, que=f"el «despues» del paso {k}")
+            if not isinstance(d, _Booleano):
+                _rechazar(f"paso {k}: el «despues» de pertenencia_finita debe ser "
+                          f"«verdadero», «falso» o True/False")
+            if d.valor != derivado:
+                _rechazar(f"paso {k}: pertenencia re-derivada {derivado}, declarada "
+                          f"{d.valor}; el «despues» no se acepta como prueba")
+            conclusiones.append(_Booleano(derivado, stmt))
+
+        elif regla == "cuantificador_finito":
+            if antes is None:
+                _rechazar(f"paso {k}: cuantificador_finito necesita un «antes» ParaTodo(...)")
+            stmt = _term(antes, que=f"el «antes» del paso {k}")
+            if not isinstance(stmt, ParaTodoStmt):
+                _rechazar(f"paso {k}: cuantificador_finito necesita un enunciado "
+                          f"ParaTodo(var, [v1, ...], L, R) en «antes»")
+            # Instancia a instancia: se sustituye y se re-comprueba con la misma
+            # ruta exacta que cualquier otra igualdad del kernel. Nunca se
+            # acepta un muestreo ni el «despues» declarado como atajo.
+            for idx, valor in enumerate(stmt.valores, start=1):
+                literal = mx.Num(valor)
+                li = mx.substitute(stmt.L, stmt.var, literal)
+                ri = mx.substitute(stmt.R, stmt.var, literal)
+                try:
+                    igual, metodo, detalle = V.check_equivalence(li, ri)
+                except Exception as exc:  # noqa: BLE001
+                    _rechazar(f"paso {k}: instancia {idx} ({stmt.var} = {valor}): "
+                              f"el comparador exacto falló ({exc})")
+                if not igual:
+                    _rechazar(f"paso {k}: instancia {idx} ({stmt.var} = {valor}) no "
+                              f"satisface L = R ({detalle})")
+                if any(m in metodo for m in ("numér", "puntos", "muestre")):
+                    _rechazar(f"paso {k}: instancia {idx} ({stmt.var} = {valor}) sólo "
+                              f"comprobada por muestreo ({metodo}); no es prueba")
+            d = _term(despues, que=f"el «despues» del paso {k}")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de un cuantificador finito "
+                          f"verificado debe ser «verdadero»")
+            conclusiones.append(_Booleano(True, stmt))
+
+        elif regla == "desigualdad_cadena":
+            if antes is None:
+                _rechazar(f"paso {k}: desigualdad_cadena necesita una cadena en «antes»")
+            # La cadena se re-derivaba completa en _parse_desigualdad: cada eslabón
+            # se compara con Fraction y la relación final se calcula, nunca se lee
+            # del certificado. El «despues» se re-deriva como cadena de 2 términos.
+            derivada = _parse_desigualdad(antes, que=f"paso {k} (antes)")
+            declarada = _parse_desigualdad(despues, que=f"paso {k} (despues)")
+            if derivada != declarada:
+                _rechazar(f"paso {k}: la relación declarada «{_texto_desig(declarada)}» no "
+                          f"coincide con la re-derivada «{_texto_desig(derivada)}»")
+            conclusiones.append(derivada)
+
+        elif regla == "congruencia":
+            if antes is None:
+                _rechazar(f"paso {k}: congruencia necesita un enunciado en «antes»")
+            if isinstance(antes, (list, tuple)):
+                if len(antes) > LIMITE_CADENA:
+                    _rechazar(f"paso {k}: cadena de {len(antes)} congruencias supera el "
+                              f"tope de {LIMITE_CADENA}")
+                if len(antes) not in (1, 2):
+                    _rechazar(f"paso {k}: sólo se admiten una o dos congruencias; no hay "
+                              f"álgebra de anillos cociente más allá de esas dos formas")
+                stmts = [_parse_cong(x, que=f"paso {k} (antes[{i}])")
+                         for i, x in enumerate(antes)]
+            else:
+                stmts = [_parse_cong(antes, que=f"paso {k} (antes)")]
+            d = _term(despues, que=f"paso {k} (despues)")
+            if len(stmts) == 1:
+                stmt = stmts[0]
+                cumple = (stmt.a - stmt.b) % stmt.n == 0
+                if isinstance(d, _Booleano):
+                    if d.valor != cumple:
+                        _rechazar(f"paso {k}: congruencia re-derivada {cumple}, declarada "
+                                  f"{d.valor}; el «despues» no se acepta como prueba")
+                    conclusiones.append(_Booleano(cumple, stmt))
+                elif isinstance(d, CongStmt):
+                    if not cumple or d != stmt:
+                        _rechazar(f"paso {k}: la congruencia declarada no coincide con la "
+                                  f"re-derivada (o ésta no se cumple)")
+                    conclusiones.append(stmt)
+                else:
+                    _rechazar(f"paso {k}: el «despues» de congruencia debe ser un enunciado "
+                              f"CongStmt o un booleano")
+            else:
+                s1, s2 = stmts
+                if s1.n != s2.n:
+                    _rechazar(f"paso {k}: los módulos no coinciden ({s1.n} frente a {s2.n})")
+                if s1.b != s2.a:
+                    _rechazar(f"paso {k}: las congruencias no encadenan ({s1.b} frente a "
+                              f"{s2.a}); falta el término medio")
+                if (s1.a - s1.b) % s1.n or (s2.a - s2.b) % s2.n:
+                    _rechazar(f"paso {k}: alguna congruencia premisa no se cumple")
+                derivada = CongStmt(s1.a, s2.b, s1.n)
+                if (derivada.a - derivada.b) % derivada.n:
+                    _rechazar(f"paso {k}: la conclusión por transitividad no se cumple")
+                if not isinstance(d, CongStmt) or d != derivada:
+                    _rechazar(f"paso {k}: la congruencia declarada no coincide con la "
+                              f"derivada por transitividad")
+                conclusiones.append(derivada)
+
+        elif regla == "por_casos":
+            if not isinstance(antes, dict):
+                _rechazar(f"paso {k}: «antes» de por_casos debe ser un diccionario "
+                          f"{{var, valores, referencias, dominio}}")
+            var = antes.get("var")
+            if not isinstance(var, str) or not re.fullmatch(
+                    r"[A-Za-z_][A-Za-z0-9_]*", var.strip()):
+                _rechazar(f"paso {k}: por_casos necesita «var» con un nombre válido")
+            crudos, refs = antes.get("valores"), antes.get("referencias")
+            dominio = antes.get("dominio", paso.get("dominio"))
+            if not isinstance(crudos, (list, tuple)) or not isinstance(refs, (list, tuple)):
+                _rechazar(f"paso {k}: «valores» y «referencias» deben ser listas")
+            if not (1 <= len(crudos) <= LIMITE_CASOS):
+                _rechazar(f"paso {k}: el número de casos debe estar entre 1 y {LIMITE_CASOS}")
+            if len(refs) < 1 or len(refs) != len(crudos):
+                _rechazar(f"paso {k}: hace falta una referencia por caso (al menos 1)")
+            if dominio is None:
+                _rechazar(f"paso {k}: falta declarar «dominio»: una partición finita no "
+                          f"afirma exhaustividad sobre ℝ")
+            if not isinstance(dominio, (list, tuple)) or len(dominio) != len(crudos):
+                _rechazar(f"paso {k}: «dominio» no coincide en longitud con «valores»")
+            valores = tuple(_racional_python(v, que=f"paso {k} (valores)") for v in crudos)
+            dominio_vals = tuple(_racional_python(v, que=f"paso {k} (dominio)")
+                                 for v in dominio)
+            if dominio_vals != valores:
+                _rechazar(f"paso {k}: el «dominio» declarado no es exactamente «valores»")
+            if len(set(valores)) != len(valores):
+                _rechazar(f"paso {k}: hay valores duplicados en la partición de casos")
+            d = _term(despues, que=f"paso {k} (despues)")
+            objetivo = d if isinstance(d, _Booleano) else _conclusion(
+                d, motivo=f"paso {k} (despues)")
+            representante = None
+            for idx, (valor, ref) in enumerate(zip(valores, refs)):
+                if isinstance(ref, bool) or not isinstance(ref, int) or \
+                        ref < 0 or ref >= k - 1:
+                    _rechazar(f"paso {k}: la referencia {ref!r} está fuera de rango "
+                              f"(pasos anteriores: 0..{k - 2})")
+                previa = conclusiones[ref]
+                _misma_conclusion(previa, objetivo,
+                                  f"paso {k}: caso {idx + 1} (x = {valor})")
+                if representante is None and isinstance(previa, _Booleano):
+                    representante = previa
+            # Para una conclusión lógica se conserva el enunciado re-derivado de
+            # uno de los casos: la tesis booleana no se acepta sin él.
+            conclusiones.append(representante if isinstance(objetivo, _Booleano)
+                                and representante is not None else objetivo)
+
+        elif regla == "induccion_polinomica":
+            # Todo se re-deriva en _induccion_rederivada: ni el «despues» ni la
+            # tesis se creen. Sólo se acepta «verdadero» o la propia igualdad.
+            induccion = _induccion_rederivada(
+                antes, que=f"paso {k} (induccion_polinomica)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if isinstance(d, _Booleano):
+                if d.valor is not True:
+                    _rechazar(f"paso {k}: la inducción re-derivada es verdadera; el "
+                              f"«despues» declarado no coincide y no se acepta como prueba")
+            elif isinstance(d, tuple):
+                _exactos(d[0], induccion.L, f"paso {k} (despues, lado izquierdo)")
+                _exactos(d[1], induccion.R, f"paso {k} (despues, lado derecho)")
+            else:
+                _rechazar(f"paso {k}: el «despues» de induccion_polinomica debe ser "
+                          f"«verdadero»/True o la igualdad L = R re-derivada")
+            conclusiones.append(induccion)
+
+        elif regla == "absurdo":
+            if not isinstance(antes, (list, tuple)):
+                _rechazar(f"paso {k}: absurdo necesita una lista de 2.."
+                          f"{LIMITE_ABSURDO} cadenas en «antes»")
+            if not 2 <= len(antes) <= LIMITE_ABSURDO:
+                _rechazar(f"paso {k}: absurdo necesita entre 2 y {LIMITE_ABSURDO} "
+                          f"cadenas (llegaron {len(antes)})")
+            restricciones = []
+            for idx, cadena in enumerate(antes):
+                restricciones.extend(_cadena_a_restricciones(
+                    cadena, que=f"paso {k} (absurdo, cadena {idx + 1})"))
+            if not _contradiccion_racional(restricciones):
+                _rechazar(f"paso {k}: el conjunto de cadenas es consistente; no se "
+                          f"deriva «falso» (sólo orden racional cerrado)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not False:
+                _rechazar(f"paso {k}: el «despues» de absurdo debe ser «falso»/False; "
+                          f"el «despues» no se acepta como prueba")
+            # ex falso acotado: la tesis puede ser «falso» o una igualdad ya
+            # declarada como hipótesis, nunca una igualdad cualquiera.
+            hip_igualdades = tuple(h for h in hipotesis if isinstance(h, tuple))
+            conclusiones.append(_Absurdo(tuple(restricciones), hip_igualdades))
+
+        else:  # regla == "teorema": el llamador suministra el dato comprobado
+            ref = paso.get("referencia", paso.get("teorema"))
+            if not isinstance(ref, str) or ref not in teoremas:
+                _rechazar(f"paso {k}: no se suministró el resultado del teorema «{ref}»")
+            res = teoremas[ref]
+            sello = _sello_de(res)
+            if sello in _SELLOS_RECHAZADOS or sello != "verificado":
+                _rechazar(f"paso {k}: el sello del teorema es {sello!r}: no sirve "
+                          f"como justificación de una prueba")
+            tesis_t = _term(_tesis_de(res), que=f"la tesis del teorema «{ref}»")
+            d = _term(despues, que=f"el «despues» del paso {k}")
+            _mismo_termino(tesis_t, d, f"paso {k} (teorema)")
+            conclusiones.append(_conclusion(d, motivo=f"paso {k}"))
+
+    # La cadena debe terminar EN la tesis. No basta con que un paso cualquiera
+    # la haya mencionado: el último eslabón es el que cuenta.
+    final = conclusiones[-1]
+    if isinstance(final, _Booleano):
+        if isinstance(tesis, _Booleano):
+            if final.enunciado is None or final.valor != tesis.valor:
+                _rechazar("la cadena no alcanza la tesis (valor lógico)")
+        elif isinstance(tesis, (PertStmt, ParaTodoStmt, CongStmt)):
+            if final.valor is not True or final.enunciado != tesis:
+                _rechazar("la cadena no alcanza la tesis (enunciado finito)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _Desigualdad):
+        if isinstance(tesis, _Desigualdad):
+            if final != tesis:
+                _rechazar("la cadena no alcanza la tesis (relación de desigualdad)")
+        elif isinstance(tesis, tuple) and final.relacion == "=":
+            # conclusión «=» de una cadena toda de igualdades frente a una tesis
+            # escrita como igualdad suelta: se comparan los racionales exactos.
+            _exactos(mx.Num(final.lhs), tesis[0],
+                     "la cadena no alcanza la tesis (lado izquierdo)")
+            _exactos(mx.Num(final.rhs), tesis[1],
+                     "la cadena no alcanza la tesis (lado derecho)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, CongStmt):
+        if not isinstance(tesis, CongStmt) or final != tesis:
+            _rechazar("la cadena no alcanza la tesis (congruencia)")
+    elif isinstance(final, _Induccion):
+        if isinstance(tesis, _Booleano):
+            if tesis.valor is not True:
+                _rechazar("la cadena no alcanza la tesis (inducción: se esperaba «verdadero»)")
+        elif isinstance(tesis, tuple):
+            _exactos(final.L, tesis[0], "la cadena no alcanza la tesis (L, lado izquierdo)")
+            _exactos(final.R, tesis[1], "la cadena no alcanza la tesis (R, lado derecho)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _Absurdo):
+        if isinstance(tesis, _Booleano):
+            if tesis.valor is not False:
+                _rechazar("la cadena no alcanza la tesis (absurdo: se esperaba «falso»)")
+        elif isinstance(tesis, tuple):
+            if not any(_equiv(h[0], tesis[0]) and _equiv(h[1], tesis[1])
+                       for h in final.hip_igualdades):
+                _rechazar("la cadena no alcanza la tesis "
+                          "(la igualdad no es una hipótesis declarada)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(tesis, tuple):
+        _exactos(final[0], tesis[0], "la cadena no alcanza la tesis (lado izquierdo)")
+        _exactos(final[1], tesis[1], "la cadena no alcanza la tesis (lado derecho)")
+    elif isinstance(tesis, mx.Expr):
+        _exactos(final[0], tesis, "la cadena no alcanza la tesis")
+        _exactos(final[1], tesis, "la cadena no alcanza la tesis")
+    else:
+        _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+
+    n = len(conclusiones)
+    return {
+        "verdict": "probada",
+        "pasos_verificados": n,
+        "detalle": (f"{n} paso(s) re-derivados por el kernel; la conclusión final "
+                    f"coincide con la tesis por ruta exacta"),
+    }
+
+
+def clasifica_traza(obj: object) -> dict:
+    """Clasifica una traza axiomática citada con honestidad.
+
+    Las 6 trazas de ``teoremas_calculo.py`` son texto de manual: el motor no
+    comprueba sus pasos. Nunca se etiqueta como verificada mecánicamente.
+    """
+    comun = {
+        "tipo": "traza_citada",
+        "verificada_mecanicamente": False,
+        "motivo": "texto de manual; el motor no comprueba los pasos",
+        "veredicto": "NO VERIFICADO",
+        "sello": V.NUMERIC_ONLY,
+    }
+    if obj is None:
+        return dict(comun, id_teorema="", nombre="", referencia="", num_pasos=0,
+                    conclusion="")
+    return dict(
+        comun,
+        id_teorema=str(getattr(obj, "id_teorema", "")),
+        nombre=str(getattr(obj, "nombre", "")),
+        referencia=str(getattr(obj, "referencia", "")),
+        num_pasos=len(getattr(obj, "pasos", ()) or ()),
+        conclusion=str(getattr(obj, "conclusion", "")),
+    )

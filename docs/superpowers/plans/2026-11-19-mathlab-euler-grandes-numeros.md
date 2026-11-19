@@ -19,8 +19,8 @@ muestras, UI y docs.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `tests/test_mathlab_euler.py` | 14 tests: tres formas, cuatro `R(x,√Q)`, cuatro con √a irracional, dos fallos cerrados, forma inválida |
-| `tests/test_mathlab_grandes_numeros.py` | 17 tests: cota, enumeración independiente, decrecimiento, uniforme/binomial, semilla de petición, n=1000, rechazos |
+| `tests/test_mathlab_euler.py` | 25 tests: tres formas racionales/irracionales, `R(x,√Q)`, formas forzadas desde la calculadora, fallos cerrados |
+| `tests/test_mathlab_grandes_numeros.py` | 32 tests: cinco leyes, cinco cotas, enumeración independiente, semilla, presupuesto, Poisson parcial, rechazos |
 | `src/.../mathlab/euler.py` | álgebra de Euler + integración + verificación + derivación a ℚ(√a) |
 | `src/.../mathlab/euler_torres.py` | forma 1 irracional sobre ℚ(√a) (ML-26) |
 | `src/.../mathlab/grandes_numeros.py` | ley débil iid + Chebyshev + recurrencia/convolución + presupuesto (ML-26) |
@@ -56,6 +56,14 @@ muestras, UI y docs.
 - [ ] `grandes_numeros.py`: binomial/uniforme discreta, recurrencia hasta
   `n=2000`, presupuesto, semilla de `Peticion`, `con_discrepancia`.
 
+### Task 4c: todos los métodos (ML-27)
+
+- [ ] Formas 2 y 3 con √c/√D irracionales sobre torres; parámetro `forma` en la
+  calculadora para hacer seleccionable cualquier variante.
+- [ ] Grandes números: cotas Markov/Chebyshev/Cantelli/Hoeffding/Chernoff,
+  leyes geométrica y binomial negativa con cola exacta, Poisson parcial con
+  sello `solo_numerico` y avisos en `Resultado`.
+
 ### Task 4: docs y verificación
 
 - [ ] Cerrar filas 3-4 del inventario; sincronizar §8.2, catálogo, gate,
@@ -70,7 +78,7 @@ python -m pytest tests/test_mathlab_docs_contra_motor.py -q -p no:cacheprovider
 python -c "from academic_core.domain.circuits.mathlab import pulido; a=pulido.certifica(); print(a.comprobadas, len(a.fallos), a.sin_muestra)"
 ```
 
-- [ ] Resultado esperado (ML-26): 31/31 tests nuevos, 197 gates + 8 docs, `129 0 ()`.
+- [ ] Resultado esperado (ML-27): 57/57 tests nuevos, 197 gates + 8 docs, `129 0 ()`.
 
 ## Self-review
 

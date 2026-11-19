@@ -1,6 +1,6 @@
 # MathLab: sustituciones de Euler y ley de los grandes números — diseño
 
-Estado: **aprobado por el usuario** (2026-11-19), **ampliado ML-26** (2026-11-19).
+Estado: **aprobado por el usuario** (2026-11-19), **ampliado ML-26/ML-27** (2026-11-19).
 Inventario de origen: `docs/labs/MATHLAB-HUECOS-TEORICOS.md` §3, filas 3-4.
 
 ## 1. Objetivo y alcance
@@ -10,23 +10,24 @@ Inventario de origen: `docs/labs/MATHLAB-HUECOS-TEORICOS.md` §3, filas 3-4.
 2. **Ley de los grandes números** (`grandes_numeros`): ley débil iid, la que nombra
    `MATH_LAB.md:271` en el bloque de bandidos.
 
-**En alcance (ML-26):** forma 1 con `a>0` y √a racional (motor simbólico) o
-irracional (torre ℚ(√a)); forma 2 con √c racional; forma 3 con √D racional;
-integrandas `P(x)(√Q)^±1` con `P` polinómico racional. Ley débil para Bernoulli,
-binomial y uniforme discreta iid, cola exacta por recurrencia/convolución sobre
-`Fraction`, `1 ≤ n ≤ 2000`, presupuesto `n·muestras ≤ 2·10⁶`, verificación derivando
+**En alcance (ML-27):** las tres formas de Euler con √a, √c o √D racional o
+irracional (torres sobre ℚ(√·)); `forma: 1|2|3` fuerza la variante; integrandas
+`P(x)(√Q)^±1` con `P` polinómico racional. Ley débil iid para Bernoulli, binomial,
+uniforme discreta, geométrica y binomial negativa (colas exactas `Fraction`);
+Poisson parcial declarado; cotas Markov, Chebyshev, Cantelli, Hoeffding y
+Chernoff; `1 ≤ n ≤ 2000`, presupuesto `n·muestras ≤ 2·10⁶`, verificación derivando
 y semilla de `Peticion`.
 
 **Fuera de alcance:** otros radicales, `P(x)` no polinómica, factorización general
-sobre torres, leyes con soporte infinito o no iid, ley fuerte, corrección general,
-cambios en `symbolic/`. No se inventan ejercicios oficiales.
+sobre torres, leyes no iid, ley fuerte, corrección general, cambios en `symbolic/`.
+No se inventan ejercicios oficiales.
 
 ## 2. Arquitectura y archivos
 
 | Archivo | Responsabilidad |
 |---|---|
 | `src/.../mathlab/euler.py` | Extracción de `Q`, elección de forma, `X(t)`, `S(t)`, `T(x)`, integración, derivación de comprobación |
-| `src/.../mathlab/euler_torres.py` (ML-26) | Forma 1 con √a irracional: división polinómica sobre ℚ(√a), desplazamiento `w=t−r₀`, `ln`/potencias |
+| `src/.../mathlab/euler_torres.py` (ML-26/27) | Tres formas con √ irracional: denominadores lineales y cuadráticos elevados a potencias sobre torres, con verificación por derivación |
 | `src/.../mathlab/grandes_numeros.py` | Enumeración binomial exacta, Chebyshev, simulación sembrada |
 | `src/.../mathlab/calculadoras_ml25.py` | Registro de ambos ids, trazas y sellos |
 | `src/.../mathlab/__init__.py` | Import de efectos secundarios |
@@ -77,10 +78,39 @@ oficial.
 
 | Elemento | Test | Evidencia | Estado |
 |---|---|---|---|
-| Formas 1/2/3, `R(x,√Q)` y √a irracional | `tests/test_mathlab_euler.py` (14) | derivación de la primitiva en 16 puntos | Verde |
-| Ley débil (3 leyes, n≤2000) | `tests/test_mathlab_grandes_numeros.py` (17) | enumeración independiente + Chebyshev + semilla reproducible | Verde |
+| Tres formas con √ racional/irracional y `forma` forzable | `tests/test_mathlab_euler.py` (25) | derivación de la primitiva en hasta 16 puntos | Verde |
+| Ley débil (5 leyes, 5 cotas, n≤2000) | `tests/test_mathlab_grandes_numeros.py` (32) | enumeración independiente + cotas + semilla reproducible | Verde |
 | Contrato/UI/arquitectura/docs | gates ML-11, ML-12, UI, ARCH, oráculo, docs | 205 tests | Verde |
 | Muestras | `pulido.certifica()` | 129 operaciones, 0 fallos, 0 sin muestra | Verde |
 
 No se ejecutó la suite completa ni CI remoto. No se afirma corrección general:
 los tests validan los casos nombrados y los puntos deterministas.
+
+## 8c. Verificador: inducción y absurdo (ML-34)
+
+Dos reglas acotadas más: `induccion_polinomica` (grado ≤8, 1–4 bases en 0..8;
+el paso se comprueba como identidad polinómica global en n+1, por lo que exige
+más que la hipótesis inductiva) y `absurdo` (2–8 cadenas racionales; clases de
+igualdad y cierre transitivo de órdenes para detectar contradicción exacta).
+25 tests nuevos. No se afirma refutación simbólica general ni se verifican las
+6 trazas citadas.
+
+## 8b. Ampliación del verificador (ML-33)
+
+Tres reglas nuevas, todas con re-derivación exacta y límites declarados:
+`desigualdad_cadena` (cadenas racionales de 2–16 términos con dirección
+monótona), `congruencia` (enteros acotados; decisión y transitividad con el
+mismo módulo) y `por_casos` (1–64 valores racionales explícitos; cada conclusión
+debe coincidir con un paso ya verificado). No se afirma exhaustividad fuera del
+dominio finito declarado. 27 tests nuevos; las 6 trazas citadas siguen sin
+verificación mecánica.
+
+## 8. Triaje posterior de §3 y §4 (ML-30)
+
+La fila 6 del inventario se amplió con dos reglas finitas y se corrigió un sello
+falso en el camino heredado de demostraciones. La sección §4 se reclasificó con
+evidencia en cuatro clases: resuelto en esta sesión, resuelto antes (inventario
+obsoleto), imposible/decisión de alcance y factible acotado. Tres rechazos se
+corrigieron: derivada direccional por definición, cambio directo curvilíneo y
+`ln` de términos superexponenciales. Ninguna clase se afirma comprobada más allá
+de los casos nombrados y los 373 tests dirigidos.

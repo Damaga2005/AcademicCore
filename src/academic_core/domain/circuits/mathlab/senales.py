@@ -522,6 +522,15 @@ def convolucion(x: list[Segmento], h: list[Segmento],
                             "en cada intervalo: Σ ∫ x(u)·h(t−u) du con los límites del solape",
                             why="dentro de un intervalo entre rupturas los límites no cambian "
                                 "de fórmula: la integral es elemental y sale exacta")
+                cola = next((t for t in tramos if t["b"] is None), None)
+                if cola is not None:
+                    trace.regla("sen.conv_cola_exacta",
+                                f"cola desde t = {cola['a']}: integrar hasta t da "
+                                f"{cola['expr']}; límite t→∞ = {cola['limite']}",
+                                why="la cola se integra simbólicamente desde el último punto "
+                                    "de ruptura y su límite analítico se calcula con el motor "
+                                    "de límites; con todas las piezas exactas el sello sube "
+                                    "a «verificado»")
             else:
                 for i in range(len(rupturas) - 1):
                     a, b = rupturas[i], rupturas[i + 1]
@@ -563,7 +572,15 @@ def convolucion(x: list[Segmento], h: list[Segmento],
                        * float(esc) for k in range(n_cola)) * ancho / n_cola
             tramos.append({"a": max(rupturas), "b": None,
                            "expr": f"cola exponencial (T = {T_cola:.4g})",
-                           "ya": None, "yb": None, "ym": None})
+                           "ya": None, "yb": None, "ym": None, "exacto": False})
+            motivo = ("exponencial de tasa no decreciente" if any(
+                s.r is not None and s.r >= 0 for s in colas)
+                else "integración simbólica de la cola no decidida por el motor")
+            trace.aviso("sen.conv_cola_numerica",
+                        f"cola exponencial: {motivo}; tramo dejado como solo numérico "
+                        "(cuadratura), sin afirmar exactitud",
+                        why="ante una cola no integrable o indecidible el motor falla "
+                            "cerrado: no etiqueta como verificado lo que no puede probar")
         if abs(num - float(int_y)) > 2e-3 * max(1.0, abs(float(int_y))):
             raise _error("DISCREPANT",
                          f"∫y numérica {num:.6g} frente a ∫x·∫h = {float(int_y):.6g}")
@@ -595,26 +612,86 @@ def _seg_txt(sg: "Segmento", var: str) -> str:
 
 def _producto_txt(s1: "Segmento", s2: "Segmento") -> str:
     """x(u)·h(t−u) con UNA sola exponencial: e^{r₁(u−o₁)}·e^{r₂(t−u−o₂)} se escribe
-    e^{(r₁−r₂)u + r₂t − r₁o₁ − r₂o₂}, que el integrador sí sabe integrar en u."""
+    e^{(r₁−r₂)u + r₂t − r₁o₁ − r₂o₂}, que el integrador sí sabe integrar en u.
+
+    Los términos de coeficiente cero se omiten: antes ``(c0 + 0·((t−u)−o))``
+    dejaba un factor ``0·(t−u)`` que el integrador no reducía y degradaba la
+    convolución a «solo numérico» (p. ej. Λ ∗ e^{−t}). Suprimirlos es una
+    simplificación algebraica: el valor del integrando no cambia.
+    """
     def pol(sg, var):
         o = sg.origen if (sg.r not in (None, 0) and sg.origen is not None) else Fraction(0)
-        if sg.r not in (None, 0):
-            return f"({_q_txt(sg.c0)} + {_q_txt(sg.c1)}*(({var}) - {_q_txt(o)}))"
-        return f"({_q_txt(sg.c0)} + {_q_txt(sg.c1)}*({var}))"
+        if sg.c1 == 0:
+            return _q_txt(sg.c0)
+        if o == 0:
+            term = f"{_q_txt(sg.c1)}*({var})"
+        else:
+            term = f"{_q_txt(sg.c1)}*(({var}) - {_q_txt(o)})"
+        if sg.c0 == 0:
+            return term
+        return f"{_q_txt(sg.c0)} + {term}"
     r1 = s1.r if s1.r not in (None, 0) else Fraction(0)
     r2 = s2.r if s2.r not in (None, 0) else Fraction(0)
     o1 = s1.origen if (r1 and s1.origen is not None) else Fraction(0)
     o2 = s2.origen if (r2 and s2.origen is not None) else Fraction(0)
-    base = f"{pol(s1, 'u')}*{pol(s2, 't - u')}"
+    base = f"({pol(s1, 'u')})*({pol(s2, 't - u')})"
     if r1 == 0 and r2 == 0:
         return base
-    return (f"{base}*exp({_q_txt(r1 - r2)}*u + {_q_txt(r2)}*t + "
-            f"{_q_txt(-r1 * o1 - r2 * o2)})")
+    terminos = []
+    if r1 - r2 != 0:
+        terminos.append(f"{_q_txt(r1 - r2)}*u")
+    if r2 != 0:
+        terminos.append(f"{_q_txt(r2)}*t")
+    k = -r1 * o1 - r2 * o2
+    if k != 0:
+        terminos.append(_q_txt(k))
+    return f"{base}*exp({' + '.join(terminos)})" if terminos else base
+
+
+def _verifica_forma_cerrada_cola(expr, mx_, base_x, base_h, des, esc):
+    """Oráculo independiente para la cola de dos exponenciales causales.
+
+    Si x = A₁e^{−a₁t}u(t−t₁) y h = A₂e^{−a₂t}u(t−t₂) con a₁ ≠ a₂ > 0 y arranques
+    en el origen de cada exponencial, el resultado cerrado es
+    ``A₁A₂·(e^{−a₂τ} − e^{−a₁τ})/(a₁ − a₂)`` con ``τ = t − t₁ − t₂ − des``.
+    Se contrasta en puntos nombrados; cualquier discrepancia se lanza como
+    DISCREPANT en vez de ocultarse con una tolerancia más ancha.
+    """
+    if len(base_x) != 1 or len(base_h) != 1:
+        return
+    s1, s2 = base_x[0], base_h[0]
+    if any(s.b is not None for s in (s1, s2)):
+        return
+    if any(s.r is None or s.r >= 0 or s.c1 != 0 for s in (s1, s2)):
+        return
+    if any(s.origen is not None and s.origen != s.a for s in (s1, s2)):
+        return
+    a1, a2 = -s1.r, -s2.r
+    if a1 == a2:
+        return                      # caso t·e^{−at}, se comprueba por cuadratura
+    t0 = float(s1.a) + float(s2.a)
+    A = float(s1.c0) * float(s2.c0) * float(esc)
+    a1f, a2f = float(a1), float(a2)
+    for d in (0.05, 0.4, 1.0, 3.0):
+        esperado = A * (math.exp(-a2f * d) - math.exp(-a1f * d)) / (a1f - a2f)
+        try:
+            obtenido = complex(mx_.evaluate(expr, {"t": t0 + d + float(des)}))
+        except Exception:
+            continue
+        if abs(obtenido - esperado) > 1e-8 * max(1.0, abs(esperado)):
+            raise _error("DISCREPANT",
+                         f"cola exponencial: forma cerrada {esperado:.9g} ≠ expresión "
+                         f"{obtenido:.9g} en τ = {d:g}")
 
 
 def _conv_exacta(base_x, base_h, rupturas, des, esc):
     """Tramos exactos de x ∗ h: en cada intervalo, Σ ∫ x(u)·h(t−u) du con límites
-    constantes o t − c (fijos dentro del intervalo). None si algo no se integra."""
+    constantes o t − c (fijos dentro del intervalo). None si algo no se integra.
+
+    En la cola (b = None) se guarda además la expresión simbólica en ``ya``/``ym``
+    y el límite analítico t → ∞ en ``yb``; si el límite no es finito o el oráculo
+    de forma cerrada discrepa, se devuelve None y el caller degrada a numérico.
+    """
     import importlib
     C_ = importlib.import_module("academic_core.domain.circuits.mathlab.contract")
     mx_ = importlib.import_module("academic_core.domain.circuits.mathlab.mvexpr")
@@ -667,13 +744,38 @@ def _conv_exacta(base_x, base_h, rupturas, des, esc):
             expr = mx_.Mul(mx_.Num(esc), expr)
         if des != 0:
             expr = mx_.substitute(expr, "t", mx_.parse(f"t - {_q_txt(des)}"))
+        # cola: expresión exacta en t desde el último punto de ruptura hasta t,
+        # y límite analítico t → ∞. Si el límite no es finito, no se certifica.
+        ya, yb, ym, limite = None, None, None, None
+        if b is None:
+            try:
+                LM_ = importlib.import_module(
+                    "academic_core.domain.circuits.mathlab.limite")
+                rl = LM_.limite(expr, "t", "oo")
+                if rl.expr is None or rl.valor in ("+∞", "−∞", "no existe"):
+                    return None
+                limite = rl.expr
+                yb = limite                     # límite analítico t → ∞
+                _verifica_forma_cerrada_cola(expr, mx_, base_x, base_h, des, esc)
+            except ValidationError:
+                raise
+            except Exception:
+                return None
         try:
             from academic_core.domain.circuits.mathlab.calculators import _presentable
             expr = _presentable(expr, Trace(), profunda=True)
         except Exception:
             pass
-        tramos.append({"a": a, "b": b, "expr": mx_.pretty(expr), "_expr": expr,
-                       "ya": None, "yb": None, "ym": None, "exacto": True})
+        if b is None:
+            # la forma presentada es la que se comprueba en los 3 puntos; se
+            # guarda también en los campos exactos de la cola
+            ya = mx_.substitute(expr, "t", mx_.Num(a))
+            ym = expr                           # función exacta E(t) de la cola
+        tramo = {"a": a, "b": b, "expr": mx_.pretty(expr), "_expr": expr,
+                 "ya": ya, "yb": yb, "ym": ym, "exacto": True}
+        if b is None:
+            tramo["limite"] = mx_.pretty(limite)
+        tramos.append(tramo)
     # segundo camino: la evaluadora numérica independiente en 3 puntos por tramo
     for tr in tramos:
         a, b = float(tr["a"]), (float(tr["b"]) if tr["b"] is not None else float(tr["a"]) + 5)

@@ -498,7 +498,88 @@ def _camino(F: mx.Expr, ux: str, uy: str, nombre: str) -> mx.Expr:
 
 
 def derivada_direccional(f: mx.Expr, vars: list[str], punto: dict, direccion: list,
-                         trace: Trace | None = None):
+                          trace: Trace | None = None):
+    """Direccional: ∇f·û si el punto es diferenciable; si no, la definición.
+
+    El camino rápido ∇f·û (comprobado por diferencias finitas) queda intacto en
+    los puntos diferenciables. Cuando una parcial no es exacta en el punto o
+    las diferencias finitas discrepan, se calcula D_û f(p) = lím
+    [f(p+t·û) − f(p)]/t con sustitución exacta. Si el motor de límites tampoco
+    da un valor, se rechaza con ambos motivos (fail closed).
+    """
+    trace = trace if trace is not None else Trace()
+    try:
+        return _derivada_direccional_grad(f, vars, punto, direccion, trace)
+    except (UnsupportedError, ValidationError) as exc:
+        if isinstance(exc, ValidationError) and str(exc).startswith("BAD_INPUT:"):
+            raise
+        if not vars:
+            raise
+        pesos = [_a_frac(d, "la dirección") for d in direccion]
+        if len(pesos) != len(vars):
+            raise _error("BAD_INPUT", "la dirección tiene que tener tantas componentes "
+                                      f"como variables ({len(vars)})")
+        n2 = sum(d * d for d in pesos)
+        if n2 <= 0:
+            raise _error("BAD_INPUT", "la dirección no puede ser el vector nulo")
+        import math as _math
+
+        num_ok = _math.isqrt(n2.numerator) ** 2 == n2.numerator
+        den_ok = _math.isqrt(n2.denominator) ** 2 == n2.denominator
+        if num_ok and den_ok:
+            inv_norma: mx.Expr = _num(Fraction(1, Fraction(
+                _math.isqrt(n2.numerator), _math.isqrt(n2.denominator))))
+        else:
+            inv_norma = mx.Div(mx.Num(Fraction(1)), mx.Root(2, _num(n2)))
+        motivo = f"{type(exc).__name__}: {exc}"
+        return _direccional_por_definicion(f, vars, punto, pesos, inv_norma, trace, motivo)
+
+
+def _direccional_por_definicion(f: mx.Expr, vars: list[str], punto: dict,
+                                pesos: list, inv_norma: mx.Expr, trace: Trace,
+                                motivo: str):
+    """D_û f = lím [f(p+t·û) − f(p)]/t con û = pesos/|pesos| y sustitución exacta."""
+    from academic_core.domain.circuits.mathlab import contract as C
+
+    t = mx.Sym("t")
+    fptu = f
+    for v, d in zip(vars, pesos):
+        u = mx.Mul(_num(Fraction(d)), inv_norma)
+        argumento = mx.Add(_a_num(punto[v]), mx.Mul(t, u))
+        fptu = mx.substitute(fptu, v, argumento)
+    fp = _eval_exacta(f, {v: punto[v] for v in vars})
+    # Si f(p) no es exacta (p. ej. 0/0), se usa su extensión continua: cuando
+    # el límite de la definición existe, fija él el valor de f(p) que restar.
+    numerador = mx.Sub(fptu, fp) if fp is not None else fptu
+    expr_txt = mx.text(mx.Div(numerador, t))
+    trace.regla("mv.direccional_definicion",
+                "∇f·û no disponible: D_û f = lím [f(p+t·û) − f(p)]/t = "
+                f"lím ({expr_txt})",
+                why=f"el camino ∇f·û falló ({motivo}); se aplica la definición por límite")
+    try:
+        r = C.calcular(C.Peticion("limite", {"expr": expr_txt, "var": "t", "punto": "0"}))
+    except (UnsupportedError, ValidationError) as exc:
+        raise _no("ni ∇f·û ni la definición por límite dan la derivada direccional: "
+                  f"{motivo}; el límite también falló: {exc}") from exc
+    val = r.exacto
+    if (not r.ok or val is None or (isinstance(val, str) and
+            (val.startswith("no existe") or val in ("+∞", "−∞", "inf", "-inf")))):
+        raise _no("ni ∇f·û ni la definición por límite dan la derivada direccional: "
+                  f"{motivo}; el límite dio {val!r}")
+    try:
+        e = mx.parse(str(val)) if isinstance(val, str) else _a_num(val)
+    except Exception as exc:  # noqa: BLE001 - un texto no numérico se rechaza, no se parsea
+        raise _no("ni ∇f·û ni la definición por límite dan la derivada direccional: "
+                  f"{motivo}; el límite dio {val!r} sin forma exacta: {exc}") from exc
+    ev = mx.exact_value(e)
+    out = Fraction(ev) if ev is not None else e
+    trace.verificacion("mv.direccional_definicion", f"límite por definición = {mx.text(out)}",
+                       after=str(val))
+    return out
+
+
+def _derivada_direccional_grad(f: mx.Expr, vars: list[str], punto: dict, direccion: list,
+                               trace: Trace | None = None):
     """∇f(p)·û con û unitario exacto; comprobada por diferencias finitas."""
     from academic_core.domain.circuits.mathlab import limite as LM
 

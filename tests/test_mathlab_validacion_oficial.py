@@ -64,7 +64,7 @@ def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
 def test_el_catalogo_esta_sincronizado() -> None:
     texto = CATALOGO.read_text(encoding="utf-8")
     assert "286 passed" in texto
-    assert "14 casos en alcance, 14 coinciden" in texto
+    assert "16 casos en alcance, 16 coinciden" in texto
     assert texto.count("(reparado)") >= 7
     gate = (ROOT / "docs/gates/GATE-MATH-LAB-CERTIFICATION.md").read_text(encoding="utf-8")
     catalogo = (ROOT / "docs/labs/COVERAGE_CATALOG.md").read_text(encoding="utf-8")
@@ -93,6 +93,27 @@ def test_volumen_elipsoide_contra_oficial() -> None:
     }))
     assert r.ok
     assert abs(r.aproximado - (4 / 3) * math.pi * a * b * c) < 1e-9
+
+
+def test_svd_valores_singulares_contra_oficial() -> None:
+    """UPC Álgebra, exámenes 12/01/2021 P4c y 09/01/2023 P4c (regla 11).
+
+    Solución oficial impresa en `tests/test_mathlab_algebra_certificacion_upc.py`:
+    σ = (2, 2, 1) con rango 3 para la primera matriz; σ = (√5, 2) con rango 2
+    para la segunda. Se comprueba el valor que DEVUELVE el motor por su entrada
+    pública; los vectores U,V no tienen respuesta oficial impresa (solo identidades
+    internas), así que no se cuentan como validados oficialmente.
+    """
+    casos = [
+        ([[1, 1, -1], [1, 1, 1], [-1, 1, 1], [0, 0, 0]], "2, 2, 1", 3),
+        ([[2, 0], [0, 2], [1, 0]], "sqrt(5), 2", 2),
+    ]
+    for matriz, sigma_oficial, rango_oficial in casos:
+        r = C.calcular(C.Peticion("algebra", {"calculo": "svd", "matriz": matriz}))
+        assert r.ok
+        assert C.validar_forma(r) == []
+        assert f"Σ = diag({sigma_oficial})" in r.exacto, (sigma_oficial, r.exacto)
+        assert f"rango {rango_oficial}" in r.exacto, (rango_oficial, r.exacto)
 
 
 def test_angulo_tangentes_contra_oficial() -> None:

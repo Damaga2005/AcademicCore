@@ -38,6 +38,7 @@ from __future__ import annotations
 import cmath
 import math
 from dataclasses import dataclass
+from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import latex_expr as LX
@@ -1318,6 +1319,17 @@ def _funcion(e: mx.Call) -> Termino | Acotada | None:
         if a.s != 0:
             # ln((ln ln w)^s) ~ s·ln ln ln w: fuera de la escala, se rechaza
             raise _no("ln(ln(ln)) no está implementado")
+        if a.sup != 0:
+            # Escala superexponencial: ln(e^g) = g. Hay argumentos (p. ej.
+            # ln(exp(−w²))) que no se pliegan antes de llegar aquí y antes se
+            # rechazaban como «ln(ln)»; extraer el exponente con _ln_suma los
+            # devuelve a la escala de potencias, donde sí tienen término
+            # principal. Si la extracción no da una forma distinta del ln
+            # original (p. ej. ln(Γ(w))), se sigue rechazando: fail closed.
+            g = _ln_suma(e.args[0])
+            if g is not None and not (isinstance(g, mx.Call) and g.name == "ln"
+                                      and len(g.args) == 1 and g.args[0] == e.args[0]):
+                return principal(g)
         raise _no("ln(ln) no está implementado")
     if nombre == "exp":
         arg = e.args[0]
@@ -2021,8 +2033,9 @@ def _limite_externo(expresion: mx.Expr, var: str, punto: str, lado: str = "",
 
 
 def _puiseux(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace):
-    """x = sᵈ (d = mcm de los índices de las raíces): las potencias fraccionarias
-    pasan a enteras y vuelven a valer Taylor/Laurent (series de Puiseux en x)."""
+    """x = sᵈ (d = mcm de los índices de las raíces) en 0/±∞; x = p ± sᵈ en un
+    punto finito p con lado elegido. Las potencias fraccionarias pasan a enteras y
+    vuelven a valer Taylor/Laurent (series de Puiseux en x)."""
     indices: set[int] = set()
 
     def busca(n):
@@ -2044,37 +2057,255 @@ def _puiseux(expresion: mx.Expr, var: str, punto: str, lado: str, trace: Trace):
         return None
     if p in ("-oo", "-inf", "-∞") and d % 2 == 0:
         return None
-    if p.lstrip("+") in ("oo", "inf", "∞", "-oo", "-inf", "-∞"):
-        nuevo_punto = p
-    elif p in ("0", "0+") and lado in ("+", "") and p != "0-":
-        nuevo_punto, lado = "0", "+"
-    else:
-        return None
     s = "_s" if var != "_s" else "_r"
-    nueva = _potencia_entera(mx.substitute(expresion, var, mx.Pow(mx.Sym(s), mx.Num(Fraction(d)))),
-                             s, d)
+    nueva0 = mx.substitute(expresion, var, mx.Pow(mx.Sym(s), mx.Num(Fraction(d))))
+
+    # Los caminos de 0 y ±∞ quedan exactamente como estaban (sin verificación
+    # nueva): no se cambia el comportamiento ya cubierto.
+    if p.lstrip("+") in ("oo", "inf", "∞", "-oo", "-inf", "-∞"):
+        return _puiseux_calcula(_potencia_entera(nueva0, s, d), s, d, var, p, lado, trace,
+                                f"{var} = {s}^{d}")
+    if p in ("0", "0+") and lado in ("+", "") and p != "0-":
+        return _puiseux_calcula(_potencia_entera(nueva0, s, d), s, d, var, "0", "+", trace,
+                                f"{var} = {s}^{d}")
+    if p == "0-":
+        return None                      # comportamiento previo: sin rama para 0⁻
+
+    # Punto finito: sustitución x = p ± sᵈ, con verificación fail-closed.
+    q = mx.exact_value(mx.parse(p))
+    if q is None or mx.variables(expresion) - {var}:
+        return None                      # punto no exacto o parámetros: fail closed
+    a = mx.Num(Fraction(q))
+    if lado in ("+", "-"):
+        return _puiseux_finito(expresion, var, a, 1 if lado == "+" else -1, d, s, trace)
+    if lado == "":
+        t_plus, t_menos = Trace(), Trace()
+        try:
+            rp = _puiseux_finito(expresion, var, a, 1, d, s, t_plus)
+            rm = _puiseux_finito(expresion, var, a, -1, d, s, t_menos)
+        except (NoSe, UnsupportedError, ValidationError):
+            return None
+        if rp is None or rm is None or not _iguales(
+                (0, rp.texto(), rp.expr), (0, rm.texto(), rm.expr)):
+            return None                  # lados distintos o rama ambigua: fail closed
+        trace.regla("limite.puiseux",
+                    f"{var} = {mx.text(a)} ± {s}^{d}: ambos lados dan {rp.texto()}",
+                    why="en el punto de rama se calculan las dos sustituciones x = p ± sᵈ; "
+                        "solo se acepta el límite si coinciden")
+        trace.extend(t_plus)
+        trace.extend(t_menos)
+        return rp
+    return None
+
+
+def _puiseux_calcula(nueva: mx.Expr, s: str, d: int, var: str, nuevo_punto: str, lado: str,
+                     trace: Trace, sust_txt: str):
+    """Parte común: resolver el límite en la variable auxiliar y volcar la traza."""
     t2 = Trace()
     r = _limite(nueva, s, nuevo_punto, lado, t2)
-    trace.regla("limite.puiseux", f"{var} = {s}^{d}: {mx.text(nueva)}",
+    trace.regla("limite.puiseux", f"{sust_txt}: {mx.text(nueva)}",
                 why="las potencias de exponente fraccionario se vuelven enteras y el "
                     "desarrollo en serie vuelve a ser de Taylor/Laurent")
-    for paso in t2:
-        trace.steps.append(paso)
+    trace.extend(t2)
     return r
 
 
+def _sustituye_finito(expresion: mx.Expr, var: str, a: mx.Expr, signo: int, d: int,
+                      s: str) -> mx.Expr:
+    """x = a ± sᵈ: x − a = signo·sᵈ y a − x = −signo·sᵈ se reescriben como
+    monomiales de s antes de aplicar _potencia_entera. Así ᵏ√(p − x) en p⁻ usa
+    la rama positiva (radicando sᵈ > 0), mientras que ᵏ√(x − p) en p⁻ queda como
+    raíz de −sᵈ y _potencia_entera la rechaza si la rama es ambigua."""
+    sd = mx.Pow(mx.Sym(s), mx.Num(Fraction(d)))
+    x = mx.Sym(var)
+    x_sust = mx.Add(a, sd) if signo > 0 else mx.Sub(a, sd)
+    x_menos_a = sd if signo > 0 else mx.Neg(sd)
+    a_menos_x = mx.Neg(sd) if signo > 0 else sd
+
+    def es_punto(n):
+        v = mx.exact_value(n)
+        return v is not None and Fraction(v) == Fraction(a.value)
+
+    def rec(n):
+        if isinstance(n, mx.Sym) and n.name == var:
+            return x_sust
+        if isinstance(n, mx.Sub) and n.left == x and es_punto(n.right):
+            return x_menos_a
+        if isinstance(n, mx.Sub) and es_punto(n.left) and n.right == x:
+            return a_menos_x
+        if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
+            return type(n)(rec(n.left), rec(n.right))
+        if isinstance(n, mx.Neg):
+            return mx.Neg(rec(n.arg))
+        if isinstance(n, mx.Pow):
+            return mx.Pow(rec(n.base), rec(n.exponent))
+        if isinstance(n, mx.Root):
+            return mx.Root(n.degree, rec(n.radicand))
+        if isinstance(n, mx.Call):
+            return mx.Call(n.name, tuple(rec(z) for z in n.args))
+        return n
+
+    return _potencia_entera(rec(expresion), s, d)
+
+
+def _puiseux_finito(expresion, var, a, signo, d, s, trace):
+    nueva = _sustituye_finito(expresion, var, a, signo, d, s)
+    r = _puiseux_calcula(nueva, s, d, var, "0", "+", trace,
+                         f"{var} = {mx.text(a)} {'+' if signo > 0 else '−'} {s}^{d}")
+    ident = _identidad_raices(expresion, var, a, signo, d, s, r)
+    if ident is False:
+        raise _no("Puiseux: la identidad exacta (√A−√B) contradice el límite calculado")
+    if _verifica_puiseux_finito(expresion, var, a, signo, r) is not True:
+        raise _no("Puiseux: verificación numérica de alta precisión no concluyente "
+                  "(fail closed)")
+    return r
+
+
+def _identidad_raices(expresion, var, a, signo, d, s, resultado):
+    """(√A − √B) = (A − B)/(√A + √B): forma algebraica independiente de la serie.
+    None si el patrón no aplica; True si coincide con el límite; False si lo contradice."""
+    if not (isinstance(expresion, mx.Sub)
+            and isinstance(expresion.left, mx.Root) and expresion.left.degree == 2
+            and isinstance(expresion.right, mx.Root) and expresion.right.degree == 2):
+        return None
+    A, B = expresion.left.radicand, expresion.right.radicand
+    racional = mx.Div(mx.Sub(A, B), mx.Add(mx.Root(2, A), mx.Root(2, B)))
+    nueva = _sustituye_finito(racional, var, a, signo, d, s)
+    t = Trace()
+    try:
+        r2 = _limite(nueva, s, "0", "+", t)
+    except (NoSe, UnsupportedError, ValidationError):
+        return None
+    return _iguales((0, r2.texto(), r2.expr), (0, resultado.texto(), resultado.expr))
+
+
+def _eval_dec(e: mx.Expr, env: dict, ctx):
+    """Evaluación con ``decimal`` de alta precisión del subconjunto de expresiones
+    que aparecen en los límites con radicales; lo demás se rechaza como no
+    concluyente. Es un oráculo independiente del motor de series."""
+    if isinstance(e, mx.Num):
+        return ctx.create_decimal(e.value.numerator) / ctx.create_decimal(e.value.denominator)
+    if isinstance(e, mx.Sym):
+        return env[e.name]
+    if isinstance(e, mx.Const):
+        if e.name == "pi":
+            return ctx.create_decimal("3.14159265358979323846264338327950288419716939937510")
+        if e.name == "e":
+            return ctx.create_decimal("2.71828182845904523536028747135266249775724709369995")
+        raise ValueError("constante no evaluable en alta precisión")
+    if isinstance(e, mx.Neg):
+        return -_eval_dec(e.arg, env, ctx)
+    if isinstance(e, mx.Add):
+        return _eval_dec(e.left, env, ctx) + _eval_dec(e.right, env, ctx)
+    if isinstance(e, mx.Sub):
+        return _eval_dec(e.left, env, ctx) - _eval_dec(e.right, env, ctx)
+    if isinstance(e, mx.Mul):
+        return _eval_dec(e.left, env, ctx) * _eval_dec(e.right, env, ctx)
+    if isinstance(e, mx.Div):
+        return _eval_dec(e.left, env, ctx) / _eval_dec(e.right, env, ctx)
+    if isinstance(e, mx.Pow):
+        base = _eval_dec(e.base, env, ctx)
+        q = mx.exact_value(e.exponent)
+        if q is not None:
+            q = Fraction(q)
+            valor = ctx.power(abs(base),
+                              ctx.create_decimal(q.numerator) / ctx.create_decimal(q.denominator))
+            if base < 0:
+                if q.denominator % 2 == 0:
+                    raise ValueError("potencia par de un negativo")
+                return -valor if q.numerator % 2 else valor
+            return valor
+        return ctx.power(base, _eval_dec(e.exponent, env, ctx))
+    if isinstance(e, mx.Root):
+        rad = _eval_dec(e.radicand, env, ctx)
+        if rad < 0:
+            if e.degree % 2 == 0:
+                raise ValueError("raíz par de un negativo")
+            return -(ctx.power(abs(rad), ctx.create_decimal(1) / ctx.create_decimal(e.degree)))
+        return ctx.power(rad, ctx.create_decimal(1) / ctx.create_decimal(e.degree))
+    if isinstance(e, mx.Call):
+        args = tuple(_eval_dec(z, env, ctx) for z in e.args)
+        if e.name == "ln":
+            return args[0].ln()
+        if e.name == "exp":
+            return args[0].exp()
+        if e.name == "sqrt":
+            return args[0].sqrt()
+        if e.name == "abs":
+            return args[0].copy_abs()
+        raise ValueError(f"función no evaluable en alta precisión: {e.name}")
+    raise ValueError(f"nodo no evaluable en alta precisión: {type(e).__name__}")
+
+
+def _verifica_puiseux_finito(expresion, var, a, signo, resultado):
+    """Oráculo independiente: evalúa la expresión ORIGINAL con ``decimal`` a 60
+    cifras acercándose a p por el lado pedido. True si confirma, False si
+    contradice, None si no concluye (en cuyo caso el llamador falla cerrado)."""
+    try:
+        with localcontext() as ctx:
+            ctx.prec = 60
+            punto = ctx.create_decimal(a.value.numerator) / ctx.create_decimal(a.value.denominator)
+            inf_signo = 0
+            if resultado.expr is not None and not mx.variables(resultado.expr):
+                objetivo = _eval_dec(resultado.expr, {}, ctx)
+            elif resultado.valor == "+∞":
+                objetivo, inf_signo = None, 1
+            elif resultado.valor == "−∞":
+                objetivo, inf_signo = None, -1
+            else:
+                return None
+            muestras = []
+            for k in (4, 8, 12, 20, 32, 48):
+                h = ctx.power(ctx.create_decimal(10), -k)
+                muestras.append(_eval_dec(expresion, {var: punto + signo * h}, ctx))
+            if inf_signo:
+                finitos = [v for v in muestras if v.is_finite()]
+                if len(finitos) < 4:
+                    return None
+                positivo = inf_signo > 0
+                crece = abs(finitos[-1]) > abs(finitos[0]) and \
+                    all((v > 0) == positivo for v in finitos[-3:])
+                return True if crece else False
+            if any(not v.is_finite() for v in muestras):
+                return None
+            errores = [abs(v - objetivo) for v in muestras]
+            tol = ctx.create_decimal("1e-12") * max(Decimal(1), abs(objetivo))
+            if errores[-1] >= tol:
+                return None
+            return True if all(b <= a for a, b in zip(errores, errores[1:])) else None
+    except Exception:  # noqa: BLE001 - cualquier duda es no concluyente
+        return None
+
+
 def _potencia_entera(e: mx.Expr, s: str, d: int) -> mx.Expr:
-    """(sᵈ)^q → s^(d·q) and ᵏ√(sᵈ) → s^(d/k) when the result is an integer power
-    (real odd roots; even roots only arise for s > 0)."""
+    """(sᵈ)^q → s^(d·q) and ᵏ√(sᵈ) → s^(d/k) when the result is an integer power.
+    En el camino finito por la izquierda aparece −sᵈ: una raíz par o una potencia
+    de denominador par cambiaría de rama y se rechaza (fail closed); la raíz impar
+    de −sᵈ sí es real y se escribe con su signo."""
     base = mx.Pow(mx.Sym(s), mx.Num(Fraction(d)))
+    base_neg = mx.Neg(base)
 
     def r(n):
-        if isinstance(n, mx.Pow) and n.base == base:
+        if isinstance(n, mx.Pow):
             q = mx.exact_value(n.exponent)
-            if q is not None and (Fraction(q) * d).denominator == 1:
-                return mx.Pow(mx.Sym(s), mx.Num(Fraction(q) * d))
-        if isinstance(n, mx.Root) and n.radicand == base and d % n.degree == 0:
-            return mx.Pow(mx.Sym(s), mx.Num(Fraction(d // n.degree)))
+            if q is not None:
+                q = Fraction(q)
+                if n.base == base and (q * d).denominator == 1:
+                    return mx.Pow(mx.Sym(s), mx.Num(q * d))
+                if n.base == base_neg:
+                    if q.denominator % 2 == 0:
+                        raise _no(f"Puiseux: potencia de signo ambiguo ({mx.text(n)})")
+                    if (q * d).denominator == 1:
+                        pot = mx.Pow(mx.Sym(s), mx.Num(q * d))
+                        return mx.Neg(pot) if q.numerator % 2 else pot
+        if isinstance(n, mx.Root):
+            if n.radicand == base and d % n.degree == 0:
+                return mx.Pow(mx.Sym(s), mx.Num(Fraction(d // n.degree)))
+            if n.radicand == base_neg:
+                if n.degree % 2 == 0:
+                    raise _no(f"Puiseux: raíz par de −{s}^{d} (signo ambiguo)")
+                if d % n.degree == 0:
+                    return mx.Neg(mx.Pow(mx.Sym(s), mx.Num(Fraction(d // n.degree))))
         if isinstance(n, (mx.Add, mx.Sub, mx.Mul, mx.Div)):
             return type(n)(r(n.left), r(n.right))
         if isinstance(n, mx.Neg):

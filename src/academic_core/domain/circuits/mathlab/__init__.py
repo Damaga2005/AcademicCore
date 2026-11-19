@@ -66,6 +66,8 @@ from academic_core.domain.circuits.mathlab import calculadoras_ml10  # noqa: F40
 from academic_core.domain.circuits.mathlab import calculadoras_ml11  # noqa: F401  ML-11
 from academic_core.domain.circuits.mathlab import calculadoras_ml24  # noqa: F401  ML-24
 from academic_core.domain.circuits.mathlab import calculadoras_ml25  # noqa: F401  ML-25
+from academic_core.domain.circuits.mathlab import calculadoras_ml28  # noqa: F401  ML-28  grupos
+from academic_core.domain.circuits.mathlab import calculadoras_ml29  # noqa: F401  ML-29  pruebas
 from academic_core.domain.circuits.mathlab import derive_mv
 from academic_core.domain.circuits.mathlab import mvexpr
 from academic_core.domain.circuits.mathlab import poly

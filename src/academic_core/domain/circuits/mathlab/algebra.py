@@ -340,6 +340,220 @@ def autovectores(A, lam, trace: Trace | None = None) -> list[list[Fraction]]:
     return [[Fraction(x) for x in v] for v in base]
 
 
+# ---------------------------------------------------------------------------
+# autovectores exactos sobre una extensión cuadrática ℚ(√d)
+# ---------------------------------------------------------------------------
+# Los autovalores irracionales de grado 2 que devuelve ``autovalores`` salen de
+# ``raices._mas_raiz``: un racional más/minus un múltiplo racional de √r. Eso se
+# puede leer de vuelta en una torre ℚ(√d) de ``algebraico`` y resolver
+# ker(A − λI) con la inversa exacta de ``Elem``; los vectores se convierten a
+# mx.Expr con ``primitivas._raiz_a_mx``. Cualquier otra forma (complejos,
+# Cardano, Ferrari, raíces anidadas) NO se intenta: cierra en UNSUPPORTED.
+
+
+def _num_mx(e):
+    """El Fraction de un mx.Num (o de su Neg), o None si no es un racional escrito."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    if isinstance(e, mx.Num):
+        return e.value
+    if isinstance(e, mx.Neg) and isinstance(e.arg, mx.Num):
+        return -e.arg.value
+    return None
+
+
+def _raiz_mx(e):
+    """(coef, d) si e = coef·√d con coef ∈ ℚ y d ∈ ℚ⁺; si no, None."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    signo = Fraction(1)
+    while isinstance(e, mx.Neg):
+        signo = -signo
+        e = e.arg
+    if isinstance(e, mx.Root) and e.degree == 2:
+        d = _num_mx(e.radicand)
+        return None if d is None or d <= 0 else (signo, d)
+    if isinstance(e, mx.Mul):
+        a, b = _num_mx(e.left), _num_mx(e.right)
+        if a is not None and b is None:
+            r, escalar = _raiz_mx(e.right), a
+        elif b is not None and a is None:
+            r, escalar = _raiz_mx(e.left), b
+        else:
+            return None
+        return None if r is None else (signo * escalar * r[0], r[1])
+    return None
+
+
+def _cuad_mx(v):
+    """(p, q, d) con v = p + q·√d y d entero positivo; None si no es de esa forma."""
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+
+    if isinstance(v, (mx.Add, mx.Sub)):
+        p = _num_mx(v.left)
+        r = _raiz_mx(v.right) if p is not None else None
+        if r is None:
+            return None
+        coef, d = (-r[0] if isinstance(v, mx.Sub) else r[0]), r[1]
+    else:
+        p = Fraction(0)
+        r = _raiz_mx(v)
+        if r is None:
+            return None
+        coef, d = r
+    if d.denominator != 1:
+        # √(a/b) = √(a·b)/b: el radicando de la torre se deja como entero
+        coef, d = coef / d.denominator, d.numerator * d.denominator
+    return (p, coef, d)
+
+
+def _nucleo_torre(M, K) -> list[list]:
+    """Base de ker(M) por eliminación gaussiana exacta sobre la torre K (Elem)."""
+    from academic_core.domain.circuits.mathlab import algebraico as ALG
+
+    n = len(M)
+    A = [list(fila) for fila in M]
+    cero = ALG.Elem.racional(K, 0)
+    pivotes, fila = [], 0
+    for col in range(n):
+        piv = next((r for r in range(fila, n) if bool(A[r][col])), None)
+        if piv is None:
+            continue
+        A[fila], A[piv] = A[piv], A[fila]
+        inv = A[fila][col].inversa()
+        A[fila] = [x * inv for x in A[fila]]
+        for r in range(n):
+            if r != fila and bool(A[r][col]):
+                f = A[r][col]
+                A[r] = [x - f * y for x, y in zip(A[r], A[fila])]
+        pivotes.append(col)
+        fila += 1
+    base = []
+    for libre in (j for j in range(n) if j not in pivotes):
+        v = [cero] * n
+        v[libre] = ALG.Elem.racional(K, 1)
+        for k, c in enumerate(pivotes):
+            v[c] = -A[k][libre]
+        base.append(v)
+    for v in base:
+        for f in M:
+            s = cero
+            for a, b in zip(f, v):
+                s = s + a * b
+            if bool(s):
+                raise _error("INTERNAL", "un vector del núcleo no se anula en la torre")
+    return base
+
+
+def _verifica_col(A, v, lam, K, j) -> None:
+    """A·v = λ·v exacto: sobre ℚ si K es None, sobre la torre si no.
+
+    Como D es diagonal, verificar columna a columna equivale a A·P = P·D y no
+    exige meter raíces de extensiones distintas en una sola torre.
+    """
+    from academic_core.domain.circuits.mathlab import algebraico as ALG
+
+    n = len(A)
+    if K is None:
+        for i in range(n):
+            if sum(A[i][k] * v[k] for k in range(n)) != lam * v[i]:
+                raise _error("DISCREPANT", f"A·P ≠ P·D en la columna {j + 1} sobre ℚ")
+        return
+    cero = ALG.Elem.racional(K, 0)
+    for i in range(n):
+        Av = cero
+        for k in range(n):
+            Av = Av + ALG.Elem.racional(K, A[i][k]) * v[k]
+        if Av != lam * v[i]:
+            raise _error("DISCREPANT", f"A·P ≠ P·D en la columna {j + 1} sobre {K}")
+
+
+def _diagonalizar_cuadratica(A, vals, trace) -> tuple:
+    """(P, D) exactos cuando el espectro vive en ℚ y/o extensiones cuadráticas.
+
+    Cada autoespacio se calcula como ker(A − λI) con Gauss exacto sobre la torre
+    de su λ, se convierte a mx.Expr con raíces y se comprueba A·v = λ·v antes de
+    devolverlo. Los espectros de grado ≥ 3 y los complejos se rechazan: no se
+    inventa una forma «exacta» que no esté implementada.
+    """
+    from academic_core.domain.circuits.mathlab import algebraico as ALG
+    from academic_core.domain.circuits.mathlab import primitivas as PR
+
+    n = len(A)
+    claves, datos, campos = [], {}, []
+    for v in vals:
+        rac = v if isinstance(v, Fraction) else _num_mx(v)
+        if rac is not None:
+            clave = ("Q", rac)
+            if clave not in datos:
+                datos[clave] = {"tipo": "Q", "valor": rac}
+        else:
+            if isinstance(v, tuple):
+                raise _no("espectro complejo: los autovectores exactos sobre ℚ(√d) "
+                          "no están implementados; fuera del alcance cuadrático real")
+            c = _cuad_mx(v)
+            if c is None:
+                raise _no("espectro de grado superior (cúbico/cuártico o raíces "
+                          "anidadas): los autovectores exactos solo están "
+                          "implementados sobre una extensión cuadrática ℚ(√d)")
+            p, q, d = c
+            if q == 0:
+                clave = ("Q", p)
+                if clave not in datos:
+                    datos[clave] = {"tipo": "Q", "valor": p}
+            else:
+                K, campo = ALG.Torre(d), f"ℚ(√{d})"
+                clave = ("K", p, q, d)
+                if clave not in datos:
+                    datos[clave] = {"tipo": "K", "valor": v, "K": K,
+                                    "lam": ALG.Elem(K, p, q), "campo": campo}
+                    if campo not in campos:
+                        campos.append(campo)
+        claves.append(clave)
+
+    if campos:
+        trace.regla("algebra.extension_cuadratica",
+                    "autovectores exactos sobre " + ", ".join(campos),
+                    why="cada λ irracional de grado 2 genera su torre ℚ(√d); el núcleo "
+                        "de (A − λI) se resuelve por Gauss exacto con la inversa de Elem, "
+                        "sin pasar por coma flotante")
+
+    for clave, m in {c: claves.count(c) for c in set(claves)}.items():
+        d0 = datos[clave]
+        if d0["tipo"] == "Q":
+            lam, K = d0["valor"], None
+            base = autovectores(A, lam, trace)
+        else:
+            K, lam = d0["K"], d0["lam"]
+            M = [[ALG.Elem.racional(K, A[i][j]) - (lam if i == j else 0)
+                  for j in range(n)] for i in range(n)]
+            base = _nucleo_torre(M, K)
+        if len(base) < m:
+            raise _error("DEFECTIVE", f"λ = {texto_autovalor(d0['valor'])}: mult. "
+                         f"geométrica {len(base)} < algebraica {m}: no diagonaliza")
+        d0["base"], d0["cuerpo"] = base, K
+
+    P_cols, D = [], []
+    usados = dict.fromkeys(datos, 0)
+    for j, clave in enumerate(claves):
+        d0 = datos[clave]
+        v = d0["base"][usados[clave]]
+        usados[clave] += 1
+        _verifica_col(A, v, d0["lam"] if d0["tipo"] == "K" else d0["valor"],
+                      d0["cuerpo"], j)
+        P_cols.append([PR._raiz_a_mx(x, d0["K"]) for x in v] if d0["tipo"] == "K"
+                      else [Fraction(x) for x in v])
+        D.append(d0["valor"])
+    P = [[P_cols[j][i] for j in range(n)] for i in range(n)]
+    trace.regla("algebra.diagonalizar",
+                "D = diag(" + ", ".join(texto_autovalor(x) for x in D) + ")",
+                why="P por columnas de autovectores; A·v = λ·v en cada cuerpo implica "
+                    "A·P = P·D término a término")
+    trace.verificacion("algebra.diag_sub",
+                       "A·P = P·D comprobado exactamente en ℚ y en cada ℚ(√d)")
+    return P, D
+
+
 def diagonalizar(A, trace: Trace | None = None) -> tuple:
     """(P, D): A·P = P·D comprobado; si no hay base de autovectores, con su motivo."""
     trace = trace if trace is not None else Trace()
@@ -347,8 +561,7 @@ def diagonalizar(A, trace: Trace | None = None) -> tuple:
     n = _cuadrada(A)
     vals = autovalores(A, trace)
     if any(not isinstance(v, Fraction) for v in vals):
-        raise _no("espectro no racional (complejo o irracional): los autovectores "
-                  "exactos viven sobre ℚ y aquí no existen")
+        return _diagonalizar_cuadratica(A, vals, trace)
     if len(set(vals)) != n and any(vals.count(v) > 1 for v in set(vals)):
         mults = {v: vals.count(v) for v in set(vals)}
         total = 0
@@ -742,8 +955,7 @@ def svd(A, trace: Trace | None = None) -> dict:
     B = _prod(_t(A), A)
     vals = autovalores(B, trace)
     if any(not isinstance(v, Fraction) for v in vals):
-        raise _no("AᵀA con autovalores irracionales: la SVD exacta con U y V no se "
-                  "escribe aquí; los valores singulares sí (espacios, «singulares»)")
+        return _svd_cuadratica(A, B, vals, trace)
     distintos = sorted({v for v in vals if v > 0}, reverse=True)
     trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(map(str, sorted(vals, reverse=True))),
                 why="los valores singulares son las raíces de los autovalores de AᵀA")
@@ -778,6 +990,225 @@ def svd(A, trace: Trace | None = None) -> dict:
                     raise _error("INTERNAL", "U o V no tienen columnas ortonormales")
     trace.verificacion("algebra.svd_ok", f"U·Σ·Vᵀ = A, UᵀU = VᵀV = I (r = {r})")
     return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
+
+
+def _svd_cuadratica(A, B, vals, trace) -> dict:
+    """SVD reducida exacta cuando AᵀA tiene espectro real de grado ≤ 2.
+
+    Cada λ = p + q√d abre su torre ℚ(√d): el autoespacio se resuelve con
+    ``_nucleo_torre``, se ortonormaliza por Gram-Schmidt exacto y se normaliza
+    con ``primitivas._radical`` —la raíz de vᵀv puede salir de ℚ(√d) y esa
+    extensión es la que se escribe. σ = √λ se toma en su propia torre y
+    u = A·v/(‖v‖·σ) se deja como producto de expresiones de grado ≤ 4 (el
+    producto de las dos raíces viviría en una torre de grado 8, que
+    ``primitivas._raiz_a_mx`` no sabe imprimir). Antes de devolver se comprueban
+    AᵀA·V = V·Σ², ‖v‖² = vᵀv, σ² = λ y UᵀU = I exactamente en la torre común,
+    además del oráculo numérico de :func:`svd`. Espectro complejo o de grado
+    superior: UNSUPPORTED, nunca un U,V numérico disfrazado de exacto.
+    """
+    from academic_core.domain.circuits.mathlab import algebraico as ALG
+    from academic_core.domain.circuits.mathlab import multiple as MI
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    from academic_core.domain.circuits.mathlab import primitivas as PR
+
+    m, n = len(A), len(B)
+
+    def dot(v, w, K):
+        """Producto escalar exacto: sobre ℚ con Fractions, sobre ℚ(√d) con Elem."""
+        if K is None:
+            return sum(a * b for a, b in zip(v, w))
+        s = ALG.Elem.racional(K, 0)
+        for a, b in zip(v, w):
+            s = s + a * b
+        return s
+
+    def orto(base, K):
+        """Gram-Schmidt exacto dentro de un mismo autoespacio."""
+        salida = []
+        for v in base:
+            u = list(v)
+            for w in salida:
+                den = dot(w, w, K)
+                if not bool(den):
+                    raise _error("DISCREPANT", "norma cero al ortonormalizar V en la torre")
+                f = dot(v, w, K) / den
+                u = [x - f * y for x, y in zip(u, w)]
+            nulo = all((not bool(x)) if K is not None else x == 0 for x in u)
+            if nulo:
+                raise _error("DEFECTIVE", "autovectores ligados al ortonormalizar V")
+            for w in salida:
+                if bool(dot(u, w, K)):
+                    raise _error("DISCREPANT", "V no es ortogonal dentro del autoespacio")
+            salida.append(u)
+        return salida
+
+    def num_ex(e):
+        val = mx.valor_real(e, {})
+        if val is None:
+            raise _error("DISCREPANT", "expresión exacta de la SVD no evaluable")
+        return float(val)
+
+    # -- clasificar el espectro, cerrando en UNSUPPORTED lo que no es grado 2 --
+    datos, orden = {}, []
+    for v in vals:
+        rac = v if isinstance(v, Fraction) else _num_mx(v)
+        if rac is not None:
+            clave = ("Q", rac)
+            if clave not in datos:
+                datos[clave] = {"tipo": "Q", "valor": rac, "mult": 0, "campo": "ℚ"}
+        else:
+            if isinstance(v, tuple):
+                raise _no("SVD exacta: AᵀA tiene espectro complejo; U y V exactos "
+                          "solo están implementados sobre ℚ(√d) real")
+            c = _cuad_mx(v)
+            if c is None:
+                raise _no("SVD exacta: AᵀA tiene espectro de grado superior (cúbico, "
+                          "cuártico o raíces anidadas); solo se implementa el grado 2")
+            p, q, d = c
+            K = ALG.Torre(d)
+            lam = ALG.Elem(K, p, q)
+            clave = ("K", p, q, d)
+            if clave not in datos:
+                datos[clave] = {"tipo": "K", "valor": v, "K": K, "lam": lam,
+                                "mult": 0, "campo": f"ℚ(√{d})"}
+        datos[clave]["mult"] += 1
+        if clave not in orden:
+            orden.append(clave)
+
+    orden.sort(key=lambda k: _float(datos[k]["valor"]), reverse=True)
+    campos = []
+    for k in orden:
+        if datos[k]["campo"] not in campos:
+            campos.append(datos[k]["campo"])
+    trace.regla("algebra.svd_torre", "V y U exactos sobre " + ", ".join(campos),
+                why="cada λ irracional de AᵀA genera su torre ℚ(√d); V se ortonormaliza "
+                    "con Gauss y Gram-Schmidt exactos y ‖v‖ se toma en la extensión "
+                    "cuadrática que haga falta, sin pasar por coma flotante")
+    trace.regla("algebra.svd_ata", f"AᵀA = {B}; λ = " + ", ".join(
+        texto_autovalor(datos[k]["valor"]) for k in orden),
+        why="los valores singulares son las raíces de los autovalores de AᵀA")
+
+    sig, Vt, Ut = [], [], []            # textos exactos
+    sig_n, V_n, U_n = [], [], []        # oráculo numérico
+    for j, clave in enumerate(orden):
+        d0 = datos[clave]
+        tipo, mult = d0["tipo"], d0["mult"]
+        lam = d0["lam"] if tipo == "K" else d0["valor"]
+        K = d0["K"] if tipo == "K" else None
+        if tipo == "Q":
+            if lam <= 0:
+                continue                # SVD reducida: se descartan los λ = 0
+        elif not PR._positivo(lam):
+            raise _error("DISCREPANT", "AᵀA semidefinida positiva con autovalor no positivo")
+
+        if tipo == "Q":
+            base = autovectores(B, lam, trace)
+        else:
+            M = [[ALG.Elem.racional(K, B[i][k]) - (lam if i == k else 0)
+                  for k in range(n)] for i in range(n)]
+            base = _nucleo_torre(M, K)
+        if len(base) < mult:
+            raise _error("DEFECTIVE", f"λ = {texto_autovalor(d0['valor'])}: mult. "
+                         f"geométrica {len(base)} < algebraica {mult}: no diagonaliza")
+        base = orto(base[:mult], K)
+        for v in base:
+            if tipo == "Q":
+                _verifica_col(B, v, lam, None, j)
+                nv = sum(x * x for x in v)
+                Av = [sum(A[i][k] * v[k] for k in range(n)) for i in range(m)]
+                if sum(x * x for x in Av) != nv * lam:
+                    raise _error("DISCREPANT", "‖A·v‖² ≠ ‖v‖²·λ sobre ℚ")
+                sig.append(mx.text(MI._limpio(MI.leer(_raiz_txt(lam)))))
+                Vt.append([mx.text(MI._limpio(MI.leer(f"({x})/({_raiz_txt(nv)})"))) for x in v])
+                Ut.append([mx.text(MI._limpio(MI.leer(f"({x})/({_raiz_txt(nv * lam)})")))
+                           for x in Av])
+                sig_n.append(float(lam) ** 0.5)
+                V_n.append([float(x) / float(nv) ** 0.5 for x in v])
+                U_n.append([float(x) / float(nv * lam) ** 0.5 for x in Av])
+                continue
+
+            # -- torre: AᵀA·v = λv, ortonormalidad y raíces exactas ------------
+            _verifica_col(B, v, lam, K, j)
+            nv = dot(v, v, K)
+            if not bool(nv) or not PR._positivo(nv):
+                raise _error("DISCREPANT", "‖v‖² no es positivo en la torre")
+            s, K2 = PR._radical(nv, K)
+            ss, Ksig = PR._radical(lam, K)
+            if s is None or ss is None or K2.grado > 4 or Ksig.grado > 4:
+                raise _error("DISCREPANT", "raíz exacta de ‖v‖² o de λ fuera de alcance")
+            s_txt = mx.valor_real(PR._raiz_a_mx(s, K2), {})
+            ss_val = mx.valor_real(PR._raiz_a_mx(ss, Ksig), {})
+            if s_txt is None or ss_val is None:
+                raise _error("DISCREPANT", "raíz exacta de la SVD no evaluable")
+            if s_txt < 0:
+                s = -s                  # ‖v‖ > 0: fija el signo de la columna V
+            if ss_val < 0:
+                ss = -ss                # σ > 0: los u cambian con él, UΣVᵀ no
+                ss_val = -ss_val
+            s_ex = PR._raiz_a_mx(s, K2)
+            ss_ex = PR._raiz_a_mx(ss, Ksig)
+
+            # Verificación exacta en la torre común de v, ‖v‖ y σ (grado ≤ 8).
+            nv_square, lam_square = (K2 == K), (Ksig == K)
+            if not nv_square and not lam_square:
+                Kc = ALG.Torre(d, nv.p, nv.q, (lam.p, lam.q, 0, 0))
+                s_c = ALG.Elem(Kc, *(list(s.v) + [Fraction(0)] * 4))
+                # ℚ(√d, √λ) se encaja en {1, √d, √nv, √d√nv, √λ, …}: el √λ
+                # de Ksig es el TERCER generador de Kc, no el segundo
+                ss_c = ALG.Elem(Kc, ss.p, ss.q, 0, 0, ss.r, ss.s, 0, 0)
+                v_c = [PR._traslada(x, Kc) for x in v]
+            elif not nv_square:
+                Kc = K2
+                s_c = s
+                ss_c = PR._traslada(ss, Kc)
+                v_c = [PR._traslada(x, Kc) for x in v]
+            elif not lam_square:
+                Kc = Ksig
+                s_c = PR._traslada(s, Kc)
+                ss_c = ss
+                v_c = [PR._traslada(x, Kc) for x in v]
+            else:
+                Kc, s_c, ss_c, v_c = K, s, ss, v
+            if s_c * s_c != PR._traslada(nv, Kc) or ss_c * ss_c != PR._traslada(lam, Kc):
+                raise _error("DISCREPANT", "‖v‖² o σ² no cuadran en la torre")
+            Av_c = [sum(ALG.Elem.racional(Kc, A[i][k]) * v_c[k] for k in range(n))
+                    for i in range(m)]
+            if dot(Av_c, Av_c, Kc) != (ss_c * ss_c) * (s_c * s_c):
+                raise _error("DISCREPANT", "‖A·v‖² ≠ ‖v‖²·λ en la torre")
+            u_c = [Av_c[i] / (s_c * ss_c) for i in range(m)]
+            if dot(u_c, u_c, Kc) != ALG.Elem.racional(Kc, 1):
+                raise _error("DISCREPANT", "UᵀU ≠ I en la torre")
+
+            # -- salida: cada raíz se imprime en su torre de grado ≤ 4 ---------
+            AvK = [sum(ALG.Elem.racional(K, A[i][k]) * v[k] for k in range(n))
+                   for i in range(m)]
+            v_ex = [PR._raiz_a_mx(PR._traslada(v[i], K2) / s, K2) for i in range(n)]
+            u_ex = [(mx.Num(Fraction(0)) if not bool(AvK[i]) else
+                     mx.Div(PR._raiz_a_mx(AvK[i], K), mx.Mul(s_ex, ss_ex)))
+                    for i in range(m)]
+            sig.append(mx.text(ss_ex))
+            Vt.append([mx.text(x) for x in v_ex])
+            Ut.append([mx.text(x) for x in u_ex])
+            sig_n.append(ss_val)
+            V_n.append([num_ex(x) for x in v_ex])
+            U_n.append([num_ex(x) for x in u_ex])
+
+    r = len(sig)
+    for i in range(m):
+        for k in range(n):
+            val = sum(U_n[t][i] * sig_n[t] * V_n[t][k] for t in range(r))
+            if abs(val - float(A[i][k])) > 1e-9:
+                raise _error("DISCREPANT", "U·Σ·Vᵀ ≠ A")
+    for X in (U_n, V_n):
+        for a in range(r):
+            for b in range(r):
+                if abs(sum(x * y for x, y in zip(X[a], X[b])) - (1.0 if a == b else 0.0)) > 1e-9:
+                    raise _error("DISCREPANT", "U o V no tienen columnas ortonormales")
+    trace.verificacion("algebra.svd_sub",
+                       f"AᵀA·V = V·Σ² y UᵀU = VᵀV = I exactos en la torre; "
+                       f"U·Σ·Vᵀ = A numérico (r = {r})")
+    return {"sigma": sig, "U": Ut, "V": Vt, "rango": r}
+
 
 def matriz_proyeccion_columnas(M, trace: Trace | None = None) -> list[list[Fraction]]:
     """Matriz de proyección ortogonal sobre Col(M) mediante pseudoinversa: P = M · M⁺.

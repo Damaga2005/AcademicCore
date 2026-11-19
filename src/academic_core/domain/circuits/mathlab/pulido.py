@@ -335,6 +335,12 @@ MUESTRAS: dict[str, object] = {
     "sustitucion_euler": {"f": "1/sqrt(x^2+1)"},
     "grandes_numeros": {"ley": "bernoulli", "p": "1/2", "n": 20,
                         "eps": "1/5", "muestras": 2000},
+    "grupos": {"tipo": "simetrico", "n": 3, "calculo": "tabla"},
+    "verifica_demostracion": {"certificado": {
+        "tesis": "(x+1)^2 = x^2+2*x+1",
+        "hipotesis": [],
+        "pasos": [{"regla": "identidad", "antes": "(x+1)^2",
+                   "despues": "x^2+2*x+1", "justificacion": "forma normal exacta"}]}},
 }
 
 

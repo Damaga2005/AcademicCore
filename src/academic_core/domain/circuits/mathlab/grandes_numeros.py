@@ -2,14 +2,28 @@
 """Ley de los grandes números: media muestral iid (ML-25, ampliada ML-26).
 
 La ley débil se demuestra en los casos con probabilidad exacta racional:
-Bernoulli/binomial (suma cerrada) y uniforme discreta (convolución exacta).
-La cota de Chebyshev ``Var(X)/n·ε²`` es el segundo camino analítico,
-independiente de la enumeración y válido para cualquier ley iid con varianza
-exacta. La simulación con semilla es un tercer camino y solo se usa como puerta
-cuando tiene potencia estadística.
+Bernoulli/binomial (suma cerrada), uniforme discreta (convolución exacta) y
+las leyes de conteo geometrica / binomial negativa (cola de una binomial
+negativa en forma cerrada, sin resto sin acotar). Poisson se acepta solo de
+forma *parcial y declarada*: su pmf es simbólica (``exp``), así que se da la
+cota de Chebyshev pero NO se finge una probabilidad exacta.
+
+Caminos de comprobación (cada uno con su dominio de validez):
+
+- enumeración exacta sobre ``Fraction`` de la cola y de sus dos extremos;
+- cotas analíticas: Chebyshev (siempre), Markov y Cantelli (momentos exactos),
+  Hoeffding (solo soporte acotado) y Chernoff (solo sumas de Bernoulli);
+- simulación sembrada, que solo se usa como puerta cuando tiene potencia.
+
+Las cotas ``exp`` se calculan en coma flotante y se entregan en
+``cotas_numericas`` como valores **numéricos con tolerancia declarada**: no son
+valores racionales exactos y nunca se presentan como tales. Las cotas racionales
+se contrastan con la cola exacta y cualquier violación se devuelve como
+``DISCREPANT`` (el calculador lo convierte en sello).
 """
 from __future__ import annotations
 
+import math
 from fractions import Fraction
 
 from academic_core.domain.circuits.mathlab import contract as C
@@ -18,28 +32,102 @@ from academic_core.domain.circuits.mathlab import probabilidad as P
 N_MAX = 2000
 MUESTRAS_MAX = 20000
 PRESUPUESTO = 2_000_000
+COSTE_MAX = 20_000_000        # coste total de simulación (n·muestras·coste por muestra)
 ESTADOS_MAX = 2000
-LEYES = ("bernoulli", "binomial", "uniforme_discreta")
+BINOM_N_MAX = 20000           # tope de ensayos de la suma binomial exacta
+TOL_REL = 1e-12               # tolerancia relativa declarada para las cotas numéricas
+
+LEYES = ("bernoulli", "binomial", "uniforme_discreta",
+         "geometrica", "binomial_negativa", "poisson")
+
+_NOTA_NUMERICAS = ("Cotas analíticas calculadas con math.exp: valores NUMÉRICOS "
+                   "aproximados, NO probabilidades racionales exactas. Se contrastan "
+                   "con la cola exacta con la tolerancia declarada.")
 
 
-def _cola_binomial(total: int, p: Fraction, media: Fraction,
-                   eps: Fraction, n: int) -> Fraction:
-    """P(|S/total · ensayos − μ| ≥ ε) con S ~ Bin(total, p), por recurrencia exacta."""
+def _exacta(valor: Fraction, formula: str, suceso: str, **extra) -> dict:
+    """Cota racional exacta, con su precisión y su suceso declarados."""
+    return {"disponible": True, "valor": str(valor), "precision": "exacta (Fraction)",
+            "formula": formula, "suceso": suceso, **extra}
+
+
+def _no_disponible(motivo: str, **extra) -> dict:
+    """Cota que no se afirma: se dice por qué, nunca se rellena con un número."""
+    return {"disponible": False, "motivo": motivo, **extra}
+
+
+def _numerica(valor: float, formula: str, suceso: str, **extra) -> dict:
+    """Cota numérica: queda explícito que no es un valor racional exacto."""
+    v = float(valor)
+    if not math.isfinite(v):
+        raise C.unsupported("una cota analítica dio un valor no finito")
+    return {"disponible": True, "valor": v, "precision": "numerica (math.exp)",
+            "tolerancia_relativa": TOL_REL, "formula": formula, "suceso": suceso, **extra}
+
+
+def _binom_cdf_le(N: int, p: Fraction, c: int) -> Fraction:
+    """``P(Bin(N, p) ≤ c)`` por recurrencia exacta sobre ``Fraction``.
+
+    Solo se recorren ``c + 1`` términos (aunque ``N`` sea grande), partiendo de
+    ``q**N``. ``N`` se acota: por encima la fracción crece sin límite y no se
+    afirmaría exactitud, así que se falla cerrado con ``C.unsupported``.
+    """
+    if c < 0:
+        return Fraction(0)
+    if c >= N:
+        return Fraction(1)
+    if N > BINOM_N_MAX:
+        raise C.unsupported(
+            f"la cola exacta necesita Bin({N}, {p}): más de {BINOM_N_MAX} ensayos, "
+            "no se afirma un valor racional")
+    q = 1 - p
+    termino = q ** N
+    total = termino
+    for j in range(c):
+        termino *= Fraction(N - j, j + 1) * p / q
+        total += termino
+    return total
+
+
+def _nb_ge(k: int, alpha: int, p: Fraction) -> Fraction:
+    """``P(M ≥ k)`` con ``M ~ BinNeg(alpha, p)`` = fallos antes del éxito ``alpha``.
+
+    Identidad cerrada: ``P(M ≥ k) = P(Bin(k + alpha − 1, p) ≤ alpha − 1)``.
+    Es una fracción exacta: no hay truncamiento ni resto sin acotar.
+    """
+    if k <= 0:
+        return Fraction(1)
+    return _binom_cdf_le(k + alpha - 1, p, alpha - 1)
+
+
+def _nb_le(m: int, alpha: int, p: Fraction) -> Fraction:
+    """``P(M ≤ m) = 1 − P(Bin(m + alpha, p) ≤ alpha − 1)``, exacta."""
+    if m < 0:
+        return Fraction(0)
+    return Fraction(1) - _binom_cdf_le(m + alpha, p, alpha - 1)
+
+
+def _colas_binomial(total: int, p: Fraction, media: Fraction,
+                    eps: Fraction, n: int) -> tuple[Fraction, Fraction]:
+    """``(cola_inferior, cola_superior)`` de ``|S/n − μ| ≥ ε``, S ~ Bin(total, p)."""
     objetivo, umbral = n * media, n * eps
     actual = (1 - p) ** total
-    cola = Fraction(0)
     ratio = p / (1 - p)
+    inf = sup = Fraction(0)
     for k in range(total + 1):
-        if abs(Fraction(k) - objetivo) >= umbral:
-            cola += actual
+        desviacion = Fraction(k) - objetivo
+        if desviacion >= umbral:
+            sup += actual
+        if desviacion <= -umbral:
+            inf += actual
         if k < total:
             actual *= Fraction(total - k, k + 1) * ratio
-    return cola
+    return inf, sup
 
 
-def _cola_uniforme(a: int, b: int, n: int, media: Fraction,
-                   eps: Fraction) -> Fraction:
-    """Convolución n-ésima exacta de U{a,…,b} sobre Fraction."""
+def _colas_uniforme(a: int, b: int, n: int, media: Fraction,
+                    eps: Fraction) -> tuple[Fraction, Fraction]:
+    """Convolución n-ésima exacta de U{a,…,b}; devuelve (inf, sup)."""
     m = b - a + 1
     dist = {0: Fraction(1)}
     for _ in range(n):
@@ -48,8 +136,60 @@ def _cola_uniforme(a: int, b: int, n: int, media: Fraction,
             for k in range(a, b + 1):
                 nuevo[s + k] = nuevo.get(s + k, Fraction(0)) + prob / m
         dist = nuevo
-    return sum((prob for s, prob in dist.items()
-                if abs(Fraction(s, n) - media) >= eps), Fraction(0))
+    inf = sup = Fraction(0)
+    for s, prob in dist.items():
+        desviacion = Fraction(s, n) - media
+        if desviacion >= eps:
+            sup += prob
+        if desviacion <= -eps:
+            inf += prob
+    return inf, sup
+
+
+def _colas_negbin(shift: int, alpha: int, p: Fraction, media: Fraction,
+                  eps: Fraction, n: int) -> tuple[Fraction, Fraction]:
+    """Colas de ``S = shift + M``, M ~ BinNeg(alpha, p), con comparación en ``Fraction``.
+
+    ``S ≥ n(μ+ε)`` equivale a ``S ≥ ceil(n(μ+ε))`` (S es entera); análogamente
+    ``S ≤ floor(n(μ−ε))``. La cola de M se evalúa en forma cerrada, así que el
+    resultado es exacto: no hay resto truncado que justificar.
+    """
+    umbral = n * eps
+    centro = n * media
+    U = math.ceil(centro + umbral)
+    L = math.floor(centro - umbral)
+    sup = Fraction(1) if U - shift <= 0 else _nb_ge(U - shift, alpha, p)
+    inf = Fraction(0) if L - shift < 0 else _nb_le(L - shift, alpha, p)
+    return inf, sup
+
+
+def _media_abs_X(ley: str, mu: Fraction, params: dict) -> Fraction | None:
+    """E|X| exacto, o ``None`` si la ley no lo da como fracción.
+
+    Para las leyes de conteo con pmf racional (no negativas) E|X| = E[X] = μ.
+    Para la uniforme discreta se suma |k| sobre su soporte finito. Poisson se
+    declara no disponible: su pmf es simbólica (exp), no una fracción. Se usa
+    que E|X̄ₙ| ≤ E|X|.
+    """
+    if not isinstance(mu, Fraction) or ley == "poisson":
+        return None
+    if ley in ("bernoulli", "binomial", "geometrica", "binomial_negativa"):
+        return mu                      # X ≥ 0 ⇒ E|X| = E[X], pmf fraccionaria
+    if ley == "uniforme_discreta":
+        a, b = params["a"], params["b"]
+        m = b - a + 1
+        return sum((abs(k) for k in range(a, b + 1)), Fraction(0)) / m
+    return None
+
+
+def _bajo_cota_exacta(valor: Fraction, cota: Fraction) -> bool:
+    """Comparación exacta; la tolerancia no entra en las cotas racionales."""
+    return valor <= cota
+
+
+def _bajo_cota_numerica(valor: Fraction, cota: float) -> bool:
+    """La cola exacta (Fraction) frente a una cota numérica, con tolerancia declarada."""
+    return float(valor) <= cota + TOL_REL * max(1.0, abs(cota))
 
 
 def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
@@ -79,6 +219,14 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
         raise C.error("BAD_INPUT", "semilla tiene que ser un entero")
     semilla = int(semilla)
 
+    d = None
+    descripcion = ""
+    parametros: dict = {}
+    acotada: tuple[int, int] | None = None      # [a,b] para Hoeffding
+    n_bernoulli: int | None = None              # ensayos de Bernoulli para Chernoff
+    colas: tuple[Fraction, Fraction] | None = None
+    avisos: list[str] = []
+
     if ley in ("bernoulli", "binomial"):
         p = P.fraccion(entrada.get("p"), "p")
         if not 0 < p < 1:
@@ -93,10 +241,13 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
                           f"n·ensayos = {total} supera {N_MAX}; la cola exacta no se afirma")
         d = P.distribucion(ley, {"p": p} if ley == "bernoulli" else
                            {"p": p, "n": ensayos})
-        cola = _cola_binomial(total, p, d.media_f(), eps, n)
-        descripcion = (f"Bernoulli iid" if ley == "bernoulli" else
+        colas = _colas_binomial(total, p, d.media_f(), eps, n)
+        acotada = (0, ensayos)
+        n_bernoulli = total
+        descripcion = ("Bernoulli iid" if ley == "bernoulli" else
                        f"Bin({ensayos}, {p}) iid, suma Bin({total}, {p})")
-    else:
+
+    elif ley == "uniforme_discreta":
         a = P.fraccion(entrada.get("a"), "a")
         b = P.fraccion(entrada.get("b"), "b")
         if a.denominator != 1 or b.denominator != 1 or b <= a:
@@ -106,33 +257,202 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
             raise C.error("BAD_INPUT",
                           f"la convolución tiene {n * (b - a) + 1} estados, límite {ESTADOS_MAX}")
         d = P.distribucion("uniforme_discreta", {"a": a, "b": b})
-        cola = _cola_uniforme(a, b, n, d.media_f(), eps)
+        colas = _colas_uniforme(a, b, n, d.media_f(), eps)
+        parametros = {"a": a, "b": b}
+        acotada = (a, b)
         descripcion = f"U{{{a}…{b}}} iid, convolución de {n} leyes"
+
+    elif ley in ("geometrica", "binomial_negativa"):
+        p = P.fraccion(entrada.get("p"), "p")
+        if not 0 < p < 1:
+            raise C.error("BAD_INPUT", f"p = {p} no es una probabilidad estricta (0 < p < 1)")
+        if ley == "geometrica":
+            desde = P.fraccion(entrada.get("desde", 1), "desde")
+            if desde.denominator != 1 or int(desde) not in (0, 1):
+                raise C.error("BAD_INPUT", "desde tiene que ser 0 (fracasos) o 1 (ensayos)")
+            desde = int(desde)
+            d = P.distribucion("geometrica", {"p": p, "desde": desde})
+            shift, alpha = n * desde, n
+            descripcion = (f"Geom(p={p}, desde={desde}) iid; "
+                           f"S − {shift} ~ BinNeg({alpha}, {p})")
+        else:
+            r = P.fraccion(entrada.get("r"), "r")
+            if r.denominator != 1 or r < 1:
+                raise C.error("BAD_INPUT", "r tiene que ser un entero ≥ 1")
+            r = int(r)
+            d = P.distribucion("binomial_negativa", {"r": r, "p": p})
+            shift = alpha = n * r
+            descripcion = (f"BinNeg(r={r}, p={p}) iid; "
+                           f"S − {shift} ~ BinNeg({alpha}, {p})")
+        if alpha > N_MAX:
+            raise C.unsupported(
+                f"el parámetro de la binomial negativa de la suma es {alpha} > {N_MAX}; "
+                "no se afirma la cola exacta")
+        colas = _colas_negbin(shift, alpha, p, d.media_f(), eps, n)
+        avisos.append("cola de infinito soporte en forma cerrada: P(M≥k) = "
+                      "P(Bin(k+α−1,p) ≤ α−1); es exacta, no hay resto truncado")
+
+    else:  # poisson: contribución honesta y parcial
+        lam = P.fraccion(entrada.get("lambda", entrada.get("λ", entrada.get("media"))), "lambda")
+        if lam <= 0:
+            raise C.error("BAD_INPUT", f"lambda = {lam} tiene que ser positiva")
+        d = P.distribucion("poisson", {"lambda": lam})
+        colas = None
+        parametros = {"lambda": lam}
+        descripcion = f"Poisson(λ={lam}) iid"
+        avisos.append(C.NO_EXACT +
+                      ": la pmf de Poisson es una expresión simbólica con exp, "
+                      "no una fracción; se da la cota de Chebyshev pero NO una "
+                      "probabilidad exacta")
 
     mu, var = d.media_f(), d.varianza_f()
     if not isinstance(mu, Fraction) or not isinstance(var, Fraction):
         raise C.unsupported("la ley no da media y varianza exactas")
+
+    inf, sup = colas if colas is not None else (None, None)
+    cola = None if inf is None else inf + sup
     varianza_media = var / n
     cota = varianza_media / (eps * eps)
-    if cola > cota:
+
+    # Chebyshev: se comprueba solo cuando hay cola exacta.
+    if cola is not None and not _bajo_cota_exacta(cola, cota):
         raise C.error("DISCREPANT",
                       f"la enumeración {cola} supera la cota de Chebyshev {cota}")
 
+    # Coste de la simulación: las leyes de conteo pueden costar 1/p draws por muestra.
+    if n * muestras * float(d.coste) > COSTE_MAX:
+        raise C.error("BAD_INPUT",
+                      f"coste de simulación excedido: n·muestras·coste = "
+                      f"{n * muestras * float(d.coste):.3g} > {COSTE_MAX}")
+
+    # --- Markov: P(|X̄ₙ| ≥ ε) ≤ E|X̄ₙ|/ε ≤ E|X|/ε (suceso DISTINTO al de Chebyshev) ---
+    E_abs = _media_abs_X(ley, mu, parametros)
+    if E_abs is None:
+        cota_markov = _no_disponible(
+            "E|X| no se obtiene como fracción a partir de la pmf de esta ley")
+    else:
+        cota_markov_val = E_abs / eps
+        cota_markov = _exacta(
+            cota_markov_val,
+            "P(|X̄ₙ| ≥ ε) ≤ E|X̄ₙ|/ε ≤ E|X|/ε; E|X̄ₙ| ≤ E|X| por desigualdad triangular",
+            "|X̄ₙ| ≥ ε (NO es |X̄ₙ − μ| ≥ ε)",
+            E_abs_X=str(E_abs),
+            nota="cota del evento |X̄ₙ| ≥ ε; no se compara con la cola centrada")
+        # Se contrasta con SU propio suceso (|X̄ₙ| ≥ ε), nunca con la cola centrada.
+        # La cola del suceso |X̄ₙ| ≥ ε se obtiene reutilizando los enumeradores con μ = 0.
+        if colas is not None:
+            if ley in ("bernoulli", "binomial"):
+                p_abs = mu if ley == "bernoulli" else mu / (n_bernoulli // n)
+                abs_inf, abs_sup = _colas_binomial(n_bernoulli, p_abs, Fraction(0), eps, n)
+            elif ley == "uniforme_discreta":
+                abs_inf, abs_sup = _colas_uniforme(parametros["a"], parametros["b"], n,
+                                                   Fraction(0), eps)
+            else:  # geometrica / binomial_negativa
+                abs_inf, abs_sup = _colas_negbin(shift, alpha, p, Fraction(0), eps, n)
+            cola_abs = abs_inf + abs_sup
+            if not _bajo_cota_exacta(cola_abs, cota_markov_val):
+                raise C.error("DISCREPANT",
+                              f"P(|X̄ₙ| ≥ ε) = {cola_abs} supera la cota de Markov {cota_markov_val}")
+
+    # --- Cantelli (Chebyshev unilateral): P(X̄ₙ − μ ≥ ε) ≤ Var(X)/(Var(X)+n·ε²) ---
+    if sup is None:
+        cota_cantelli = _no_disponible(
+            "sin cola unilateral exacta no se puede afirmar ni contrastar la cota")
+    else:
+        cota_cantelli_val = var / (var + n * eps * eps)
+        cota_cantelli = _exacta(
+            cota_cantelli_val,
+            "P(X̄ₙ − μ ≥ ε) ≤ (Var X/n)/((Var X/n)+ε²) = Var X/(Var X+n·ε²)",
+            "X̄ₙ − μ ≥ ε (unilateral derecha)")
+        if not _bajo_cota_exacta(sup, cota_cantelli_val):
+            raise C.error("DISCREPANT",
+                          f"la cola derecha {sup} supera la cota de Cantelli {cota_cantelli_val}")
+
+    # --- Cotas numéricas (exp): nunca se presentan como racionales exactas ---
+    numericas: dict = {"nota": _NOTA_NUMERICAS}
+
+    if acotada is None:
+        numericas["hoeffding"] = _no_disponible(
+            "Hoeffding exige soporte acotado [a,b] conocido; esta ley no es de soporte finito")
+    else:
+        a, b = acotada
+        ancho = b - a
+        expo = -2.0 * n * float(eps) ** 2 / float(ancho) ** 2
+        valor = 2.0 * math.exp(expo)
+        numericas["hoeffding"] = _numerica(
+            valor,
+            f"P(|X̄ₙ−μ| ≥ ε) ≤ 2·exp(−2n·ε²/(b−a)²), [a,b]=[{a},{b}]",
+            "|X̄ₙ − μ| ≥ ε",
+            intervalo=[a, b],
+            contraste="cola exacta (dos lados)")
+        if cola is not None and not _bajo_cota_numerica(cola, valor):
+            raise C.error("DISCREPANT",
+                          f"la cola exacta {cola} supera la cota de Hoeffding {valor:.6g}")
+
+    if n_bernoulli is None:
+        numericas["chernoff_inferior"] = _no_disponible(
+            "Chernoff aquí se afirma para sumas de Bernoulli (Bernoulli/binomial)")
+        numericas["chernoff_superior"] = _no_disponible(
+            "Chernoff aquí se afirma para sumas de Bernoulli (Bernoulli/binomial)")
+    else:
+        media_X = mu
+        delta = eps / media_X if media_X > 0 else None
+        if delta is None or delta >= 1:
+            motivo = ("se necesita δ = ε/μ con 0 < δ < 1 (ε < μ); "
+                      f"μ = {media_X}, ε = {eps}")
+            numericas["chernoff_inferior"] = _no_disponible(motivo)
+            numericas["chernoff_superior"] = _no_disponible(motivo)
+        else:
+            # μ de la suma de Bernoulli = n_bernoulli · p; se recupera de la media de X:
+            # para Bernoulli p = μ, para Bin(m,p) μ = m·p ⇒ p = μ/(n_bernoulli/n).
+            p_bern = mu / (n_bernoulli // n)
+            mu_sum = n_bernoulli * p_bern
+            d2 = float(delta) ** 2
+            val_inf = math.exp(-d2 * float(mu_sum) / 2.0)
+            val_sup = math.exp(-d2 * float(mu_sum) / (2.0 + float(delta)))
+            numericas["chernoff_inferior"] = _numerica(
+                val_inf,
+                f"P(X̄ₙ ≤ (1−δ)μ) ≤ exp(−δ²·n_Bern·p/2), δ=ε/μ={delta}",
+                "X̄ₙ − μ ≤ −ε (unilateral izquierda)",
+                delta=str(delta))
+            numericas["chernoff_superior"] = _numerica(
+                val_sup,
+                f"P(X̄ₙ ≥ (1+δ)μ) ≤ exp(−δ²·n_Bern·p/(2+δ)), δ=ε/μ={delta}",
+                "X̄ₙ − μ ≥ ε (unilateral derecha)",
+                delta=str(delta))
+            if inf is not None and not _bajo_cota_numerica(inf, val_inf):
+                raise C.error("DISCREPANT",
+                              f"la cola izquierda {inf} supera la cota de Chernoff {val_inf:.6g}")
+            if sup is not None and not _bajo_cota_numerica(sup, val_sup):
+                raise C.error("DISCREPANT",
+                              f"la cola derecha {sup} supera la cota de Chernoff {val_sup:.6g}")
+
+    # --- simulación (sembrada, con el mecanismo constructivo de la ley) ---
     def indicador(g):
         media_muestral = sum(d.muestra(g) for _ in range(n)) / n
         # Tolerancia solo en la simulación: el cálculo exacto de la cola usa Fraction.
         return 1.0 if abs(media_muestral - float(mu)) >= float(eps) - 1e-12 else 0.0
 
     sim = P.simula(indicador, muestras, semilla)
-    # Con pocos éxitos esperados la simulación no tiene potencia: cero eventos no
-    # contradice una probabilidad pequeña, y su error muestral es 0.
-    informativa = muestras * float(cola) >= 20
-    if informativa and not sim.dentro(float(cola), 5.0):
-        raise C.error("DISCREPANT",
-                      f"la simulación {sim.texto()} no coincide con la enumeración {float(cola):.6g}")
+    informativa = cola is not None and muestras * float(cola) >= 20
+    if informativa:
+        p_exacta = float(cola)
+        # Si todos los éxitos (o ninguno) dan varianza muestral 0, el error
+        # estimado es 0 y una comparación puntual daría un DISCREPANT falso.
+        # Se usa como suelo la desviación típica teórica de una Bernoulli.
+        se = max(sim.error_tipico, math.sqrt(p_exacta * (1 - p_exacta) / muestras))
+        if abs(sim.valor - p_exacta) > 5.0 * se + 1e-12:
+            raise C.error("DISCREPANT",
+                          f"la simulación {sim.texto()} no coincide con la enumeración {p_exacta:.6g}")
     simulacion = (sim.texto() if informativa else
-                  f"simulación no informativa ({muestras} muestras, "
-                  f"éxitos esperados {muestras * float(cola):.3g})")
+                  ("simulación ilustrativa (sin cola exacta que contrastar)" if cola is None else
+                   f"simulación no informativa ({muestras} muestras, "
+                   f"éxitos esperados {muestras * float(cola):.3g})"))
+
+    detalle = (f"cola = {cola if cola is not None else 'NO DISPONIBLE'}; Chebyshev ≤ {cota}; "
+               f"Markov ≤ {cota_markov.get('valor', 'no disponible')}; "
+               f"Cantelli ≤ {cota_cantelli.get('valor', 'no disponible')}; "
+               f"cotas numéricas (exp, no exactas) verificadas; {simulacion}")
 
     return {
         "ley": descripcion,
@@ -142,9 +462,16 @@ def analiza(entrada: object, semilla_peticion: int | None = None) -> dict:
         "eps": str(eps),
         "varianza_media": str(varianza_media),
         "cota": str(cota),
-        "probabilidad_exacta": str(cola),
+        "cota_markov": cota_markov,
+        "cota_cantelli": cota_cantelli,
+        "cotas_numericas": numericas,
+        "probabilidad_exacta": None if cola is None else str(cola),
+        "probabilidad_exacta_disponible": cola is not None,
+        "cola_inferior": None if inf is None else str(inf),
+        "cola_superior": None if sup is None else str(sup),
         "probabilidad_simulada": f"{sim.valor:.9f}",
         "muestras": muestras,
         "semilla": semilla,
-        "detalle": f"enumeración {cola} ≤ cota {cota}; {simulacion}",
+        "avisos": avisos,
+        "detalle": detalle,
     }

@@ -49,7 +49,7 @@ BLOQUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("0 · Aritmética y álgebra", ("simplificar", "evaluar", "racional", "factorizar",
                                   "polinomios", "resolver",
                                   "resolver_inequidad", "igualdad", "transformar", "dimensional",
-                                  "quintica", "porcentajes", "impuestos", "cotas", "sup_inf")),
+                                  "quintica", "porcentajes", "impuestos", "cotas", "sup_inf", "grupos", "verifica_demostracion")),
     ("1 · Funciones", ("ramas", "caracteristicas", "estudio", "soluciones", "transformacion_grafica",
                        "triangulo")),
     ("2 · Cálculo", ("derivar", "limite", "taylor", "integrar", "primitiva", "riemann", "impropia",

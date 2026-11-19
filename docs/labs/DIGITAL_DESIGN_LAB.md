@@ -1371,7 +1371,7 @@ Regla de `MATH_LAB.md` §16 y `SIGNALS_LAB.md` §3.1: lo que es **fórmula cerra
 | Álgebra de Boole, tabla de verdad, Karnaugh, QM, BDD/SAT, síntesis, `BoolExpr` | **Digital** | Todo (§4, §5). Se registra como segundo camino de la lógica proposicional de `MATH_LAB` §4.8 |
 | Lógica proposicional con cuantificadores, conjuntos, inducción | `MATH_LAB` §4.8 | Nada |
 | Conversión de bases 2–36, aritmética por columnas, máscaras, IPv4 | `MATH_LAB` §4.0 | Presenta en bits y agrupa en 3/4; no reimplementa |
-| Complemento a 1/2, exceso K, banderas C/V/N/Z, Gray, BCD, Booth, coma fija, **IEEE 754**, ASCII, códigos de línea | **Digital** (§10) | Todo. `MATH_LAB` §17 deja el IEEE 754 fuera |
+| Complemento a 1/2, exceso K, banderas C/V/N/Z, Gray, BCD, Booth, coma fija, **IEEE 754**, ASCII, códigos de línea | **Digital** (§10) | Todo en nivel profundo. `MATH_LAB` D11 deja fuera el IEEE 754 profundo; el inspector somero de `ieee754.py` existe allí en alcance acotado (§17) |
 | GF(2), GF(2ᵐ), códigos lineales, CRC, Hamming, paridad 2D, checksum, Shamir | `MATH_LAB` §4.9, §4.10 (ML-17) | Solo la **realización hardware** y el segundo camino cruzado (§22.7) |
 | Simulación lógica, formas de onda lógicas, analizador lógico, riesgos, camino crítico, setup/hold | **Digital** (§7) | Todo |
 | Familias lógicas, VTC, márgenes de ruido, potencia, colector abierto | **Digital** (§22.3 E) | Tabla de familias y ejercicios; el MOSFET como circuito es de `CIRCUITS_LAB` §9 |

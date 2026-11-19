@@ -520,9 +520,15 @@ def test_demostraciones_capitol_9_seis_teoremas():
 
 def test_calculador_demostracion():
     from academic_core.domain.circuits.mathlab import contract as C
+    from academic_core.domain.circuits.mathlab import verify as V
     peticion = C.Peticion(operacion="teorema", entrada={"calculo": "demostracion", "teorema": "lagrange"})
     res = C.calcular(peticion)
     assert res.ok
     assert "Multiplicadors de Lagrange" in res.exacto
-    assert res.sello.verdict == "verificado"
+    # Es prosa de manual citada, no un paso re-derivado: nunca «verificado».
+    assert res.sello.verdict == V.NUMERIC_ONLY
+    assert res.sello.verdict != V.VERIFIED
+    texto_sello = f"{res.sello.method} {res.sello.detail}"
+    assert "no verificada" in texto_sello
+    assert "traza axiomática citada de manual" in texto_sello
 

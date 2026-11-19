@@ -1,11 +1,25 @@
 # SPDX-License-Identifier: MIT
-"""Forma 1 de Euler con √a irracional (ML-26).
+"""Sustituciones de Euler con coeficientes irracionales (ML-26/ML-27).
 
-Cuando `a > 0` pero `√a ∉ ℚ`, la forma 1 `√Q = t − √a·x` todavía es válida:
-sus coeficientes viven en la torre ℚ(√a). Para integrandas `P(x)·(√Q)^±1` con
-`P` polinómico racional, el integrando en `t` tiene como denominador una potencia
-del único factor lineal `D = b + 2√a·t`. Se integra sobre la torre con aritmética
-exacta de `algebraico.Elem` y se verifica derivando al final.
+Cuando la raíz que pide una sustitución de Euler no es racional, los coeficientes
+viven en una torre de extensiones cuadráticas y se integran con aritmética exacta
+de ``algebraico.Elem`` (nunca ``float``). Se cubren las tres formas para
+integrandas ``P(x)·(√Q)^±1`` con ``P`` polinómico racional:
+
+1. ``a > 0``, ``√a ∉ ℚ``: `√Q = t − √a·x`. El denominador en `t` es la potencia
+   de un lineal `D = b + 2√a·t`; se integra desplazando `t` a la raíz de `D`.
+2. ``a > 0``, ``c > 0``, ``√c ∉ ℚ``: `√Q = t·x + √c`. El denominador es una
+   potencia del único cuadrático `Δ = t² − a = (t−e)(t+e)`, con `e = √a` en la
+   torre. Se descompone en fracciones simples sobre la torre.
+3. ``a > 0``, ``D > 0``, ``√D ∉ ℚ``: `√Q = t·(x − α)`. El denominador vuelve a
+   ser una potencia de `t² − a`; el generador de la torre es `√D`.
+
+En las formas 2 y 3 hace falta `a > 0` para poder factorizar `t² − a` en factores
+lineales reales dentro de la torre; si `a ≤ 0` se falla cerrado (el radicando
+`√a` no existe en ℝ y el método de fracciones simples de aquí no se aplica).
+
+Toda primitiva se verifica derivándola y comparando en puntos deterministas;
+si la verificación no cierra, se falla cerrado con ``C.unsupported``.
 """
 from __future__ import annotations
 
@@ -23,6 +37,12 @@ UNO = F(1)
 
 def _elem(torre, valor) -> AL.Elem:
     return AL.Elem(torre, F(valor))
+
+
+# ---------------------------------------------------------------------------
+# polinomios con coeficientes en ℚ o en una torre (los coeficientes se promueven
+# solos gracias a Elem._promueve)
+# ---------------------------------------------------------------------------
 
 
 def _p_recorta(p: list) -> list:
@@ -75,7 +95,7 @@ def _p_divmod(num: list, den: list):
     num, den = list(num), list(den)
     gra = len(den) - 1
     if gra < 1 or all(c == 0 for c in den):
-        raise C.unsupported("el denominador de la forma 1 no es lineal")
+        raise C.unsupported("el denominador de la sustitución de Euler no es válido")
     esc = den[gra]
     coc = [CERO] * max(1, len(num) - gra)
     while len(num) - 1 >= gra and not all(c == 0 for c in num):
@@ -92,7 +112,7 @@ def _p_divmod(num: list, den: list):
 
 
 def _p_a_mx(p: list, u_mx: mx.Expr) -> mx.Expr:
-    """Elem ∈ ℚ(√a) → mx.Expr con `Root(2, a)`."""
+    """Coeficientes de ℚ(√a) → mx.Expr con `Root(2, a)` (forma 1)."""
     def uno(c):
         if c.q == 0:
             return mx.Num(F(c.p))
@@ -106,6 +126,19 @@ def _p_a_mx(p: list, u_mx: mx.Expr) -> mx.Expr:
         if i:
             term = mx.Mul(term, mx.Pow(mx.Sym("t"), mx.Num(F(i))))
         out = mx.Add(out, term)
+    return out
+
+
+def _elem_a_mx(elem: AL.Elem, bases: list) -> mx.Expr:
+    """Elem de una torre → mx.Expr; `bases[i]` es el i-ésimo elemento de la base."""
+    out = mx.Num(F(0))
+    for i, coef in enumerate(elem.v):
+        if coef == 0:
+            continue
+        termino = mx.Num(F(coef))
+        if i:
+            termino = mx.Mul(termino, bases[i])
+        out = mx.Add(out, termino)
     return out
 
 
@@ -124,8 +157,29 @@ def _parte(f: mx.Expr, radicando: mx.Expr):
     return None
 
 
-def integra_irracional(f: mx.Expr, var: str, a: F, b: F, c: F,
-                       radicando: mx.Expr) -> dict:
+def _raiz_de_a(r1: F, a: F, torre1, g1):
+    """`√a` en una torre que ya contiene `√r1`; devuelve `(e, torre)`.
+
+    Primero se mira si `a` ya es cuadrado en la torre (racional, o múltiplo
+    racional de `r1`, para no construir una extensión degenerada); si no, se
+    añade un segundo generador con `con_segundo`.
+    """
+    ra = EU._raiz_racional(a)
+    if ra is not None:
+        return AL.Elem(torre1, ra), torre1
+    rr = EU._raiz_racional(a / r1)
+    if rr is not None:
+        return rr * g1, torre1
+    torre2 = AL.con_segundo(r1, a, 0)
+    return AL.Elem(torre2, 0, 0, 1, 0), torre2
+
+
+# ---------------------------------------------------------------------------
+# forma 1: denominador lineal en t
+# ---------------------------------------------------------------------------
+
+
+def _integra_forma1(f, var, a, b, c, radicando) -> dict:
     pareja = _parte(f, radicando)
     if pareja is None:
         raise C.unsupported("la forma 1 irracional solo cubre P(x)·(√Q)^±1 con P polinómico")
@@ -199,3 +253,151 @@ def integra_irracional(f: mx.Expr, var: str, a: F, b: F, c: F,
         "primitiva": mx.pretty(vuelta),
         "comprobacion": detalle,
     }
+
+
+# ---------------------------------------------------------------------------
+# formas 2 y 3: denominador (t² − a)^k, fracciones simples sobre la torre
+# ---------------------------------------------------------------------------
+
+
+def _integra_forma23(f, var, a, b, c, radicando, forma: int) -> dict:
+    from academic_core.domain.circuits.mathlab import primitivas as PR
+
+    if a <= 0:
+        raise C.unsupported(
+            f"la forma {forma} irracional necesita a > 0 para factorizar t² − a en la torre")
+    d = b * b - 4 * a * c
+    if forma == 2:
+        if c <= 0:
+            raise C.unsupported("la forma 2 irracional necesita c > 0")
+        r1 = c                                   # generador: √c
+    elif forma == 3:
+        if d <= 0:
+            raise C.unsupported("la forma 3 irracional necesita D > 0")
+        r1 = d                                   # generador: √D
+    else:
+        raise C.unsupported(f"forma de Euler desconocida: {forma}")
+
+    pareja = _parte(f, radicando)
+    if pareja is None:
+        raise C.unsupported(
+            f"la forma {forma} irracional solo cubre P(x)·(√Q)^±1 con P polinómico")
+    P, signo = pareja
+    coefs = EU._coefs(P, var)
+    if any(k > 12 for k in coefs):
+        raise C.unsupported("el polinomio P(x) es demasiado grado para la forma irracional")
+    m = max(coefs, default=0)
+
+    # torre: ℚ(√r1) y, si hace falta, √a como segundo generador
+    torre1 = AL.base(r1)
+    g1 = AL.Elem(torre1, 0, 1)
+    e, torre = _raiz_de_a(r1, a, torre1, g1)
+    profunda = torre.profundidad == 2
+    u1 = AL.Elem(torre, 0, 1, 0, 0) if profunda else AL.Elem(torre, 0, 1)
+    bases = [mx.Num(F(1)), mx.Root(2, mx.Num(F(r1)))]
+    if profunda:
+        bases.append(mx.Root(2, mx.Num(F(a))))
+        bases.append(mx.Mul(bases[1], bases[2]))
+
+    ar = AL.Elem.racional(torre, a)
+    Delta = [-ar, CERO, UNO]                      # t² − a
+    if forma == 2:
+        v = u1                                    # √c
+        N = [AL.Elem.racional(torre, b), -2 * v]  # b − 2√c·t  (numerador de X)
+        A = [v * a, AL.Elem.racional(torre, -b), v]  # √c·t² − b·t + √c·a
+        factor_s2 = _p_mul(A, A)                  # (√c·t² − b·t + √c·a)²
+    else:
+        s = u1                                    # √D
+        al = (AL.Elem.racional(torre, -b) + s) / (2 * a)
+        be = (AL.Elem.racional(torre, -b) - s) / (2 * a)
+        N = [be * (-a), CERO, al]                 # α·t² − a·β
+        factor_s2 = [CERO, CERO, AL.Elem.racional(torre, d)]  # s²·t² = D·t²
+        al_mx = mx.Div(mx.Add(mx.Num(F(-b)), mx.Root(2, mx.Num(F(d)))),
+                       mx.Num(F(2 * a)))
+
+    # P(X) = [Σ coefs[i]·N^i·Δ^(m−i)] / Δ^m ; integrando = −2·(factor)·P(X)/Δ^k
+    pnum = [CERO]
+    for i in range(m + 1):
+        termino = _p_mul(_p_potencia(N, i), _p_potencia(Delta, m - i))
+        termino = [coefs.get(i, CERO) * x for x in termino]
+        pnum = _p_suma(pnum, termino)
+    k = m + 1 if signo == -1 else m + 3
+    if signo == 1:
+        pnum = _p_mul(pnum, factor_s2)
+    num = [F(-2) * x for x in pnum]
+    den = _p_potencia(Delta, k)
+
+    coc, resto = _p_divmod(num, den)
+    prim = mx.Num(F(0))
+    for i, coef in enumerate(coc):
+        if coef == 0:
+            continue
+        exp = i + 1
+        prim = mx.Add(prim, mx.Mul(_elem_a_mx(coef / exp, bases),
+                                   mx.Pow(mx.Sym("t"), mx.Num(F(exp)))))
+
+    # resto/[(t−e)^k (t+e)^k] = Σ A_j/(t−e)^j + Σ B_j/(t+e)^j
+    tmenos, tmas = [-e, UNO], [e, UNO]
+    cols = []
+    for j in range(1, k + 1):
+        cols.append(_p_mul(_p_potencia(tmenos, k - j), _p_potencia(tmas, k)))
+    for j in range(1, k + 1):
+        cols.append(_p_mul(_p_potencia(tmas, k - j), _p_potencia(tmenos, k)))
+    n = 2 * k
+    filas = [[cols[columna][fila] if fila < len(cols[columna]) else CERO
+              for columna in range(n)] for fila in range(n)]
+    objetivo = [resto[fila] if fila < len(resto) else CERO for fila in range(n)]
+    sol = PR._resuelve_campo(filas, objetivo, torre)
+    if sol is None:
+        raise C.unsupported(f"la descomposición en fracciones simples de la forma {forma} no cerró")
+
+    e_mx = _elem_a_mx(e, bases)
+    base_menos = mx.Sub(mx.Sym("t"), e_mx)
+    base_mas = mx.Add(mx.Sym("t"), e_mx)
+    for j in range(1, k + 1):
+        for coef, base in ((sol[j - 1], base_menos), (sol[k + j - 1], base_mas)):
+            if coef == 0:
+                continue
+            if j == 1:
+                termino = mx.Mul(_elem_a_mx(coef, bases),
+                                 mx.Call("ln", (mx.Call("abs", (base,)),)))
+            else:
+                exp = 1 - j
+                termino = mx.Mul(_elem_a_mx(coef / exp, bases),
+                                 mx.Pow(base, mx.Num(F(exp))))
+            prim = mx.Add(prim, termino)
+
+    rq = mx.Root(2, radicando)
+    if forma == 2:
+        v_mx = mx.Root(2, mx.Num(F(c)))
+        T = mx.Div(mx.Sub(rq, v_mx), mx.Sym(var))
+        desc = f"√Q = t·{var} + √{c} (coeficientes en ℚ(√{c}, √{a}))"
+    else:
+        T = mx.Div(rq, mx.Sub(mx.Sym(var), al_mx))
+        desc = f"√Q = t·({var} − α), α = (−{b}+√{d})/({2*a}) (coeficientes en ℚ(√{d}, √{a}))"
+
+    vuelta = mx.substitute(prim, "t", T)
+    try:
+        derivada = EU._deriva(vuelta, var)
+        ok, _metodo, detalle = V.numeric_agreement(derivada, f, samples=16)
+    except Exception as exc:  # noqa: BLE001
+        raise C.unsupported(f"la forma {forma} irracional no se pudo verificar: {exc}") from exc
+    if not ok:
+        raise C.unsupported(f"la primitiva de la forma {forma} irracional no se verifica: {detalle}")
+    return {
+        "tipo": forma,
+        "sustitucion": desc,
+        "integrando": f"racional sobre la torre con √{r1} y √{a}",
+        "primitiva": mx.pretty(vuelta),
+        "comprobacion": detalle,
+    }
+
+
+def integra_irracional(f: mx.Expr, var: str, a: F, b: F, c: F,
+                       radicando: mx.Expr, forma: int = 1) -> dict:
+    """Integra `f` por la forma de Euler irracional indicada (1 por omisión)."""
+    if forma == 1:
+        return _integra_forma1(f, var, a, b, c, radicando)
+    if forma in (2, 3):
+        return _integra_forma23(f, var, a, b, c, radicando, forma)
+    raise C.unsupported(f"forma de Euler desconocida: {forma}")

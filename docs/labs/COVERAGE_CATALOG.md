@@ -76,7 +76,7 @@ Una familia no puede declararse **CERTIFICADA** si falta cualquiera de los punto
 - **supremo e ínfimo** (ML-24, 2026-11-19): finitos, intervalos, seminfinitos, sucesiones y uniones, con indicación de alcance.
 
 ## M-01 Funciones y trigonometría
-**Estado: COMPLETADA. T-01 a T-24 COMPLETADAS, sin parciales.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): T-01 a T-24 implementadas y probadas; la etiqueta histórica «COMPLETADA» no implica certificación de familia.**
 
 Las dos parciales que quedaban están cerradas y las dos tenían la misma forma: un límite declarado, no un hueco del método. **T-18 cerró el 2026-10-04 sus tres límites declarados**: el discriminante negativo (faltaba el nombre `arctg`, no la función), la cuadrática irreducible al cuadrado (faltaba la descomposición squarefree) y el cuartico sin raíz racional (un biquadrático se parte sin aritmética de cuerpos). **T-19 cerró el 2026-10-05 el suyo**, que era la cota de error cuando no hay cota sobre la derivada omitida: las siete series conocidas llevan ahora cota, mayorizada sobre su propia cola por una progresión geométrica, y cada cota viaja con su dominio. Al cerrarlo se vio que la regla anterior —primer término omitido como cota— no acotaba en `x < 0` para `ln` ni para argumento grande en `sin`/`cos`, así que la alarma que vigilaba la ausencia de cota se reemplazó por otra que mide el error real contra la cota declarada. Una alarma que nadie puede ver cerrarse acaba mintiendo otra vez; una que sólo comprueba que un número existe no habría visto ninguna de las dos.
 
@@ -271,7 +271,7 @@ El hueco **removible** que quedaba de T-23 también está cerrado: `inequaciones
 Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótica y estaba fuera de alcance. No era cosmético, porque `ceros` le pide al solucionador los ceros de un denominador. Arreglarlo destapó tres bugs de fondo —`0·pi` y `0` como dos puntos distintos, la regla de fusión de intervalos al revés, y un extremo infinito que nunca ganaba en una fusión— y uno de ellos, `x^2 = 0`, respondía «no hay soluciones» teniendo la solución `x = 0`.
 
 ## M-02 Cálculo diferencial
-**Estado: PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): amplia operación registrada y probada en casos nombrados; alcance acotado, sin certificación de familia.**
 
 - definición y propiedades de límite;
 - continuidad;
@@ -294,7 +294,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - **supremo e ínfimo** (ML-24): apoyo a la monotonicidad, extremos y optimización; ver M-00.
 
 ## M-03 Cálculo integral
-**Estado: PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): amplia operación registrada y probada en casos nombrados; alcance acotado, sin certificación de familia.**
 
 - primitivas básicas;
 - sustitución;
@@ -302,7 +302,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - fracciones simples;
 - integrales racionales;
 - radicales;
-- **sustituciones de Euler** (ML-25, ampliado ML-26, 2026-11-19): tres formas racionalizantes sobre √cuadrática, con verificación por derivación; √a irracional se integra sobre ℚ(√a); alcance `P(x)·(√Q)^±1` con `P` polinómico racional;
+- **sustituciones de Euler** (ML-25, ampliado ML-26/ML-27, 2026-11-19): las tres formas racionalizantes sobre √cuadrática, con √a/√c/√D racional o irracional sobre torres ℚ(√·) y verificación por derivación; `forma: 1|2|3` las hace seleccionables; alcance `P(x)·(√Q)^±1` con `P` polinómico racional;
 - trigonométricas;
 - integrales impropias;
 - integrales definidas;
@@ -316,9 +316,10 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - métodos numéricos y error.
 
 ## M-04 Límites y series
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - límites laterales;
+- **Puiseux en puntos finitos** (ML-31, 2026-11-19): sustitución `x = p ± sᵈ` con verificación de rama y oráculo `decimal` a 60 cifras; dos lados solo se aceptan si coinciden;
 - infinitos;
 - indeterminaciones;
 - equivalencias;
@@ -332,10 +333,13 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - aproximaciones asintóticas.
 
 ## M-05 Álgebra lineal
-**Estado: PENDIENTE/PARCIAL.**
+**Estado: IMPLEMENTADO_PARCIAL (reconciliado 2026-11-19): operaciones registradas y probadas; quedan límites declarados en `MATHLAB-HUECOS-TEORICOS.md`.**
 
 - vectores;
 - matrices;
+- **autovectores irracionales** (ML-31, 2026-11-19): `diagonalizar` sobre ℚ(√d) para espectro cuadrático con verificación exacta `A·P=P·D`; falla cerrado en espectros cúbicos, complejos o con radicales anidados;
+- **SVD exacta U,V** (ML-32, 2026-11-19): misma torre para AᵀA de espectro cuadrático, con `AᵀA·V=VΣ²`, `UᵀU=I`, `VᵀV=I` y `UΣVᵀ=A` verificados; grados superiores siguen rechazados;
+- **rango paramétrico** (ML-32, 2026-11-19): menores interpolados en `t`, rango genérico y lugar excepcional por gcd; cálculo `rango_parametrico` de `espacios`; raíces irracionales y dos parámetros fallan cerrado;
 - operaciones;
 - determinantes;
 - rango;
@@ -358,7 +362,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - condiciones y estabilidad numérica.
 
 ## M-06 Cálculo vectorial
-**Estado: CERTIFICADO AL 100% (auditado y certificado el 2026-10-14).**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (auditoría de 2026-10-14): muestras canónicas y 101+41 pruebas; no implica corrección para toda entrada ni CI ejecutado.**
 
 El «PENDIENTE» que figuraba aquí era falso en el otro sentido: desde ML-5/6/7/13 hay
 código para casi todo el temario (`varias.py`, `multiple.py`, `vectorial.py`,
@@ -422,7 +426,7 @@ prueba** con su ausencia.
 **Estado global del bloque M-06:** **CERTIFICADO AL 100%**.
 
 ## M-07 Ecuaciones diferenciales y transformadas
-**Estado: PENDIENTE/PARCIAL.**
+**Estado: IMPLEMENTADO_PARCIAL (reconciliado 2026-11-19): operaciones registradas y probadas; quedan límites declarados en `MATHLAB-HUECOS-TEORICOS.md`.**
 
 - EDO de primer orden;
 - separables;
@@ -449,7 +453,7 @@ prueba** con su ausencia.
 - verificación sustituyendo en la ecuación.
 
 ## M-08 Probabilidad y estadística
-**Estado: CERTIFICADO.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (reconciliado 2026-11-19): 15+22 pruebas con soluciones oficiales nombradas; no cubre la colección entera ni CI.**
 
 Implementado analíticamente en `src/academic_core/domain/circuits/mathlab/` (`prob_basica.py`, `probabilidad.py`, `va_continua.py`, `procesos.py`, `estadistica.py`) con trazabilidad paso a paso (`Trace`) y verificación cruzada de doble camino (`Seal(VERIFIED)`):
 - combinatoria formal (permutaciones, variaciones, combinaciones, desarranjaments);
@@ -467,14 +471,14 @@ Implementado analíticamente en `src/academic_core/domain/circuits/mathlab/` (`p
 - estimación puntual por Método de los Momentos (MM) y Máxima Verosimilitud (MV) con comparación de eficiencias asintóticas;
 - intervalos de confianza ($z$ y $t$ de Student) y contrastes de hipótesis gaussianos con p-valor;
 - simulación sembrada reproducible de Monte Carlo como segundo camino de verificación;
-- **ley de los grandes números** (ML-25, ampliado ML-26, 2026-11-19): ley débil iid para Bernoulli, binomial y uniforme discreta, con `P(|X̄ₙ−μ|≥ε)` enumerada en `Fraction` (recurrencia o convolución), cota de Chebyshev como segundo camino y simulación sembrada solo cuando tiene potencia estadística. `n ≤ 2000` y presupuesto `n·muestras ≤ 2·10⁶`; la ley fuerte no se afirma.
+- **ley de los grandes números** (ML-25, ampliado ML-26/ML-27, 2026-11-19): ley débil iid para Bernoulli, binomial, uniforme discreta, geométrica y binomial negativa con colas exactas en `Fraction` (recurrencia, convolución o identidad de cola, sin resto truncado); Poisson parcial declarado; cotas de Markov, Chebyshev, Cantelli, Hoeffding y Chernoff (estas dos numéricas y declaradas). `n ≤ 2000`, presupuesto `n·muestras ≤ 2·10⁶`; la ley fuerte no se afirma.
 
 Certificado formalmente mediante:
 - `tests/test_mathlab_examenes_upc_probabilitat_processos.py` (15 pruebas; el «49» histórico no era reproducible: `pytest --collect-only -q` cuenta 15 funciones de test y no hay `parametrize`).
 - `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` (22 pruebas de oráculo sobre los 5 cuadernos temáticos de la UPC, 189 páginas).
 
 ## M-09 Métodos numéricos
-**Estado: PARCIAL.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): amplia operación registrada y probada en casos nombrados; alcance acotado, sin certificación de familia.**
 
 - raíces;
 - bisección;
@@ -498,7 +502,7 @@ Certificado formalmente mediante:
 - parada reproducible.
 
 ## M-10 Matemática discreta
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - lógica proposicional;
 - predicados;
@@ -519,7 +523,7 @@ Certificado formalmente mediante:
 - aritmética discreta.
 
 ## M-11 Modular y cuerpos finitos
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - congruencias;
 - inversos;
@@ -527,7 +531,7 @@ Certificado formalmente mediante:
 - CRT;
 - potencias;
 - orden;
-- grupos/cuerpos cuando proceda;
+- grupos/cuerpos cuando proceda (ML-28, 2026-11-19): motor de **grupos finitos** — ℤₙ, ℤₙ*, Sₙ (n≤7), Dₙ, Aₙ y productos ciclicos, con orden, inversos, subgenerado, clases, normalidad, cociente y verificación interna; fuera infinitos, presentaciones y palabras);
 - GF(p);
 - GF(2);
 - GF(2^m);
@@ -535,7 +539,7 @@ Certificado formalmente mediante:
 - Gauss parametrizado por cuerpo.
 
 ## M-12 Códigos y criptografía
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - códigos lineales;
 - matrices generadora/paridad;
@@ -552,7 +556,7 @@ Certificado formalmente mediante:
 - privacidad diferencial/k-anonimato/microagregación cuando aplique.
 
 ## M-13 Teoría de la información
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - entropía;
 - entropía conjunta/condicional;
@@ -567,7 +571,7 @@ Certificado formalmente mediante:
 - límites de Shannon.
 
 ## M-14 Markov, MDP y aprendizaje por refuerzo
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - cadenas;
 - matriz de transición;
@@ -584,7 +588,7 @@ Certificado formalmente mediante:
 - simulación sembrada.
 
 ## M-15 Optimización y ML
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - optimización sin restricciones;
 - restricciones;
@@ -604,7 +608,7 @@ Certificado formalmente mediante:
 - convergencia.
 
 ## M-16 Matemáticas financieras
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 Nota 2026-10-13 (TIR): sin cambio de signo en los flujos la TIR **no existe** y se
 niega con ese motivo (VAN(r) conserva el signo para todo r > −1): es un rechazo
@@ -627,11 +631,13 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - convenciones financieras.
 
 ## M-17 Señales matemáticas
-**Estado: PARCIAL / frontera con SIGNALS_LAB.**
+**Estado: IMPLEMENTADO_PARCIAL / frontera con SIGNALS_LAB (reconciliado 2026-11-19).**
 
 - señales deterministas;
 - energía/potencia;
 - convolución;
+- **convolución de distribuciones con soporte compacto** (ML-32, 2026-11-19): δ⁽ⁿ⁾ por bilinealidad e integración exacta por tramos, con ∫(f∗g)=∫f·∫g y cuadratura; trenes infinitos y soporte no compacto fallan cerrado;
+- **colas exponenciales exactas** (ML-32, 2026-11-19): integración simbólica hasta `t` y límite `t→∞`, con sello `verificado` cuando todas las piezas son exactas; la cola indecidible sigue `solo_numerico` y la no integrable se rechaza;
 - correlación;
 - series de Fourier;
 - DTFT;
@@ -642,7 +648,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - verificación.
 
 ## M-18 Detección y estimación
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - MAP;
 - ML;
@@ -658,9 +664,11 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - simulación Monte Carlo y comparación teoría/experimento.
 
 ## M-19 Fasores, polarización, campos y ondas
-**Estado: PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
 
 - fasores;
+- **modo evanescente en guía** (ML-31, 2026-11-19): β = iα bajo corte con ⟨Sz⟩ = 0, verificado por dispersión y Helmholtz; rama propagante intacta;
+- **resultado de escape** (ML-31, 2026-11-19): cuando no hay órbita cerrada se declara `tipo="escape"` con v∞ verificada por energía, en vez de un rechazo sin información; la rama confinada no cambia;
 - polar;
 - exponencial compleja;
 - onda plana;
@@ -1333,7 +1341,7 @@ Encontró dos bugs reales que ninguna otra prueba veía:
 
 ## 6. Revisión documental del 2026-10-18
 
-La revisión detectó documentación de estado que debe reconciliarse con la evidencia ejecutable: MathLab enumera 121 calculadoras, mientras el gate fechado el 2026-10-09 certifica 80 operaciones registradas en aquella ejecución; SignalsLab conserva un recuento de 91 tests fechado el 2026-10-16 pese a los cambios/integración registrados el 2026-10-17. Estos números son históricos, no resultados de CI actuales. Antes de elevar un bloque a **CERTIFICADO**, repetir las suites y gates sobre el commit que se pretende certificar y actualizar aquí el recuento, fecha y alcance exactos. Esta revisión no modifica el estado de Circuitos. **Actualización 2026-10-23**: el gate se ha vuelto a ejecutar sobre `main` (con los PR #7, #8 y #10): `pulido.certifica()` da 125 operaciones comprobadas, 0 fallos y 0 sin muestra; pasos y robustez sin fallos; accesibilidad 125/125 (`docs/gates/GATE-MATH-LAB-CERTIFICATION.md`). Es la certificación del certificador de dominio con sus muestras canónicas, no una prueba de corrección para toda entrada; CI no ha corrido.
+La revisión detectó documentación de estado que debe reconciliarse con la evidencia ejecutable: MathLab enumera 121 calculadoras, mientras el gate fechado el 2026-10-09 certifica 80 operaciones registradas en aquella ejecución; SignalsLab conserva un recuento de 91 tests fechado el 2026-10-16 pese a los cambios/integración registrados el 2026-10-17. Estos números son históricos, no resultados de CI actuales. Antes de elevar un bloque a **CERTIFICADO**, repetir las suites y gates sobre el commit que se pretende certificar y actualizar aquí el recuento, fecha y alcance exactos. Esta revisión no modifica el estado de Circuitos. **Actualización 2026-10-23**: el gate se ha vuelto a ejecutar sobre `main` (con los PR #7, #8 y #10): `pulido.certifica()` da 125 operaciones comprobadas, 0 fallos y 0 sin muestra; pasos y robustez sin fallos; accesibilidad 125/125 (`docs/gates/GATE-MATH-LAB-CERTIFICATION.md`). Es la certificación del certificador de dominio con sus muestras canónicas, no una prueba de corrección para toda entrada; CI no ha corrido. **Estado vigente 2026-11-19**: 131 operaciones registradas y comprobadas (`pulido.certifica()` 131/0/0); los estados de familia de este catálogo se reconciliaron en la misma fecha como `IMPLEMENTADO_SIN_CERTIFICAR` / `IMPLEMENTADO_PARCIAL`, salvo M-06 y M-08, certificados en alcance acotado.
 
 ## Auditoría de Electromagnetismo y Sistemas Físicos (Anti-Overfitting y Segundo Camino)
 

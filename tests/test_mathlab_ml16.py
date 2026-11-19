@@ -139,8 +139,10 @@ def test_maxwell_plana_falsa_discrepa():
 def test_guia_dispersion_y_corte():
     r = F.maxwell_guia(1, "0.1", "2e10")
     assert r["beta"] == pytest.approx(58.85, rel=1e-3)
-    with pytest.raises(Exception):
-        F.maxwell_guia(1, "0.1", "1e9")  # en corte: se dice, no se inventa
+    c = F.maxwell_guia(1, "0.1", "1e9")  # por debajo de corte: modo evanescente
+    assert c["modo"] == "evanescente"
+    assert abs(c["beta"] - 1j * c["alpha"]) < 1e-12
+    assert c["Sz_prom"] == 0.0 and c["P"] == 0.0
 
 
 def test_completar_By():

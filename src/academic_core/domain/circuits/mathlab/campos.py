@@ -428,7 +428,9 @@ def maxwell_plana(E0, B0, k, omega, trace: Trace | None = None) -> dict:
 def maxwell_guia(E0, a, omega, trace: Trace | None = None) -> dict:
     """Modo TE E = E₀·sen(πx/a)·cos(ωt−βz)·ŷ: β, H, potencia y energía.
 
-    Dispersión β² = ω²/c² − (π/a)²; si ω < πc/a el modo no propaga (se dice).
+    Dispersión β² + (π/a)² = (ω/c)². Si ω > πc/a propaga (β real); si
+    ω ≤ πc/a el modo es evanescente: β = iα con α = √((πc/a)²−ω²)/c ≥ 0,
+    campo ∝ e^(−αz) y ⟨Sz⟩ = 0 (no transporta potencia media en z).
     """
     trace = trace if trace is not None else Trace()
     trace.metodo("sen.maxwell_guia",
@@ -440,11 +442,57 @@ def maxwell_guia(E0, a, omega, trace: Trace | None = None) -> dict:
     if not (a > 0 and w > 0):
         raise _error("BAD_INPUT", "a, ω > 0")
     kc = math.pi / a
-    beta2 = (w / C0) ** 2 - kc ** 2
-    if beta2 <= 0:
+    k0_2 = (w / C0) ** 2
+    beta2 = k0_2 - kc ** 2
+    # Borde ω = ωc: tolerancia para que el redondeo en coma flotante no saque
+    # el caso exacto del régimen evanescente (donde α = 0 y β = 0).
+    borde = 1e-12 * max(k0_2, kc ** 2, 1.0)
+    if beta2 <= borde:
+        # Modo evanescente: β² = −α² < 0, β = iα con α ≥ 0. Con el fasor
+        # decreciente E = E₀sen(πx/a)e^{+iβz}e^{−iωt} ŷ el campo va como e^{−αz};
+        # E ∝ cos(ωt) y H ∝ sen(ωt) están en cuadratura ⇒ ⟨Sz⟩ = −⟨Ey·Hx⟩ = 0.
+        alpha = math.sqrt(max(0.0, kc ** 2 - k0_2))
+        beta = 1j * alpha
+        Hx_amp = -alpha * E0 / (MU0 * w)
+        Hz_amp = -E0 * kc / (MU0 * w)
+        Sz_prom = 0.0
+        P = 0.0
+        L = math.inf if alpha == 0.0 else 1.0 / alpha
         trace.aviso("sen.guia_corte",
-                    f"ω = {w:.4g} < πc/a = {C0 * kc:.4g}: modo en corte (evanescente)")
-        raise _no("modo en corte: β imaginaria, sin propagación (se dice, no se inventa)")
+                    f"ω = {w:.4g} ≤ πc/a = {C0 * kc:.4g}: modo evanescente "
+                    f"(β = iα, α = {alpha:.6g} rad/m)")
+        # control 1 (exacto): la identidad de dispersión sobrevive al corte
+        dispersion = beta ** 2 + kc ** 2
+        if abs(dispersion - k0_2) > borde:
+            raise _error("DISCREPANT", f"β² + kc² = {dispersion} ≠ (ω/c)² = {k0_2}")
+        # control 2 (numérico): Helmholtz en el fasor decreciente ψ = sen(kcx)e^{−αz}
+        x0 = a / 3
+        z0 = 0.29 / alpha if alpha > 0.0 else 0.29 * a
+        ex = a * 1e-5
+        ez = 1e-5 / alpha if alpha > 0.0 else a * 1e-5
+        psi = lambda x, z: E0 * math.sin(kc * x) * math.exp(-alpha * z)
+        d2x = (psi(x0 + ex, z0) - 2 * psi(x0, z0) + psi(x0 - ex, z0)) / ex ** 2
+        d2z = (psi(x0, z0 + ez) - 2 * psi(x0, z0) + psi(x0, z0 - ez)) / ez ** 2
+        res = d2x + d2z + k0_2 * psi(x0, z0)
+        if abs(res) > 1e-3 * abs(psi(x0, z0)) * (kc ** 2 + alpha ** 2):
+            raise _error("DISCREPANT", "el modo evanescente no cumple Helmholtz")
+        # control 3: ⟨Sz⟩ = −⟨Ey·Hx⟩ = 0 por cuadratura en un período
+        n = 512
+        media = sum(-(E0 * math.sin(kc * x0) * math.exp(-alpha * z0)
+                      * math.cos(2 * math.pi * i / n))
+                    * (Hx_amp * math.sin(kc * x0) * math.exp(-alpha * z0)
+                       * math.sin(2 * math.pi * i / n)) for i in range(n)) / n
+        if abs(media) > 1e-12 * (1.0 + abs(E0 * Hx_amp)):
+            raise _error("DISCREPANT", f"⟨Sz⟩ = {media} ≠ 0 en el modo evanescente")
+        trace.verificacion("sen.guia_dispersion",
+                           f"β = iα con α = {alpha:.6g} rad/m: β² + kc² = (ω/c)²; "
+                           f"longitud de decaimiento 1/α = {L:.6g} m")
+        trace.aviso("sen.guia_sin_potencia",
+                    "modo evanescente: campo ∝ e^(−αz), ⟨Sz⟩ = 0, "
+                    "no transporta potencia media a lo largo de z")
+        return {"beta": beta, "Hx_amp": Hx_amp, "Hz_amp": Hz_amp, "P": P,
+                "alpha": alpha, "L_decay": L, "Sz_prom": Sz_prom,
+                "modo": "evanescente", "omega_c": C0 * kc, "en_corte": alpha == 0.0}
     beta = math.sqrt(beta2)
     # H de Faraday: Hx = −βE₀sen(πx/a)cos(ωt−βz)/μω, Hz = −E₀(π/a)cos(πx/a)sen(ωt−βz)/μω
     Hx_amp = -beta * E0 / (MU0 * w)

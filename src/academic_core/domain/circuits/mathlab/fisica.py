@@ -36,6 +36,19 @@ def _no(mensaje: str) -> UnsupportedError:
     return UnsupportedError(f"UNSUPPORTED: {mensaje}")
 
 
+class _SinRetroceso(Exception):
+    """Señal interna: el barrido no alcanzó U ≥ E en una dirección.
+
+    No es un error de usuario: ``oscilacion`` decide si esa ausencia de
+    retroceso permite un resultado de escape declarado o si debe seguir
+    fallando cerrado con el ``UnsupportedError`` de siempre.
+    """
+
+    def __init__(self, dx: float) -> None:
+        super().__init__(f"sin retroceso en dirección {dx:+g}")
+        self.dx = dx
+
+
 def _Q(x) -> Fraction:
     if isinstance(x, Fraction):
         return x
@@ -232,6 +245,129 @@ def equilibrios(d: dict, x0=-10.0, x1=10.0, trace: Trace | None = None) -> dict:
     return {"equilibrios": eqs, "descripcion": txt}
 
 
+def _asintota_escape(U, direcciones, declarada):
+    """U∞ finita y verificada en las direcciones sin retroceso.
+
+    Devuelve ``(U∞, origen)`` o ``None`` cuando no puede afirmarse: la U sigue
+    creciendo, no converge (oscila) o la declaración del llamador no se sostiene
+    con los muestreos. Nunca se inventa un valor (§5.4, fail closed).
+    """
+    escalas = (1e6, 1e7, 1e8, 1e9)
+    # fracciones inexactas: rompen la fase de un coseno, que de otro modo
+    # parecería converger si solo se muestrearan enteros
+    fracciones = (0.137, 0.618, 0.314, 0.927)
+    tol = 1e-8
+
+    def muestras(signo):
+        vals = []
+        for R in escalas:
+            for fr in fracciones:
+                try:
+                    v = U(signo * (R + fr))
+                except (ValidationError, UnsupportedError, OverflowError,
+                        ZeroDivisionError, ValueError):
+                    return None
+                if isinstance(v, complex):
+                    if abs(v.imag) > 1e-12 * max(1.0, abs(v.real)):
+                        return None
+                    v = v.real
+                if v is None or not math.isfinite(v):
+                    return None
+                vals.append(float(v))
+        return vals
+
+    barrido = [muestras(dx) for dx in direcciones]
+    if any(v is None for v in barrido):
+        return None
+    if declarada is not None:
+        escala = max(1.0, abs(declarada))
+        for vals in barrido:
+            if max(abs(v - declarada) for v in vals) > tol * escala:
+                return None
+        return declarada, "declarada y verificada por muestreo"
+    comun, escala_comun = None, 1.0
+    for vals in barrido:
+        lo, hi = min(vals), max(vals)
+        escala = max(1.0, abs(lo), abs(hi))
+        if hi - lo > tol * escala:
+            return None
+        if comun is None:
+            comun, escala_comun = vals[-1], escala
+        elif abs(vals[-1] - comun) > tol * max(escala, escala_comun):
+            return None
+        else:
+            escala_comun = max(escala_comun, escala)
+    return comun, "inferida por convergencia numérica verificada"
+
+
+def _resultado_escape(d, U, E, m, q0, vmax, w, trace, direcciones):
+    """Escape explícito cuando E > U∞: T no está definida, pero v∞ sí."""
+    declarada = d.get("U_inf")
+    U_declarada = None
+    if declarada is not None:
+        U_declarada = _f(declarada)
+        if not math.isfinite(U_declarada):
+            raise _no("sin retroceso: E escapa (no hay confinamiento); U∞ no finita")
+    asintota = _asintota_escape(U, direcciones, U_declarada)
+    if asintota is None:
+        raise _no("sin retroceso: E escapa (no hay confinamiento)")
+    Uinf, origen = asintota
+    # E exactamente en U∞ (o dentro del ruido del muestreo) no da v∞: se dice.
+    margen = 0.0 if U_declarada is not None else 1e-9 * max(1.0, abs(E), abs(Uinf))
+    if not E - Uinf > margen:
+        raise _no("sin retroceso: E escapa (no hay confinamiento)")
+    vinf = math.sqrt(2 * (E - Uinf) / m)
+    # guarda interno (§5.3): la energía que pidió el usuario debe cerrar
+    _coinciden("energía de escape E = U∞ + ½mv∞²", E,
+               Uinf + 0.5 * m * vinf * vinf, 1e-9)
+    try:
+        rad = Fraction(2) * (_Q(E) - _Q(Uinf)) / _Q(m)
+        if rad > 0 and len(str(rad)) <= 80:
+            rn, rd = math.isqrt(rad.numerator), math.isqrt(rad.denominator)
+            vinf_exacto = (str(Fraction(rn, rd))
+                           if rn * rn == rad.numerator and rd * rd == rad.denominator
+                           else f"sqrt({rad})")
+        else:
+            vinf_exacto = None
+    except (ValueError, ZeroDivisionError):
+        vinf_exacto = None
+    precision = (f"v∞ = {vinf:.12g} m/s (float, ~15 cifras); U∞ {origen}; "
+                 "muestreo verificado a 1e−8 relativo")
+    trace.aviso(
+        "sen.osc_escape",
+        "no hay órbita cerrada: E > U∞; el periodo no está definido (T = ∞) "
+        "y este resultado es de escape, no de oscilación",
+        after=f"U∞ = {Uinf:.6g}; v∞ = {vinf:.6g} m/s; "
+              f"v∞² = 2(E−U∞)/m con m = {m:.6g}",
+        why="sin retroceso la trayectoria es abierta: pedir T no tiene sentido; "
+            "se declara el resultado de escape con v∞ y se comprueba "
+            "E = U∞ + ½mv∞²",
+    )
+    return {
+        "tipo": "escape",
+        "confinado": False,
+        "periodo": None,
+        "motivo_periodo": "no hay órbita cerrada (E > U∞): T = ∞; no es una oscilación",
+        "U_inf": Uinf,
+        "v_inf": vinf,
+        "v_inf2": 2 * (E - Uinf) / m,
+        "v_inf_exacto": vinf_exacto,
+        "precision": precision,
+        "origen_U_inf": origen,
+        "E": E,
+        "m": m,
+        "direcciones_sin_retroceso": direcciones,
+        # cantidades locales junto al mínimo: siguen siendo válidas, pero no
+        # describen la órbita abierta. Se conservan para la calculadora §8.2.
+        "omega": w,
+        "v_max": vmax,
+        "T": math.inf,
+        "T_armonico": 2 * math.pi / w,
+        "x_eq": q0["x"],
+        "Umin": q0["U"],
+    }
+
+
 def oscilacion(d: dict, E, x_eq=None, trace: Trace | None = None) -> dict:
     """Desde un mínimo: v_max, ω armónica, rango de E y periodo exacto.
 
@@ -273,7 +409,7 @@ def oscilacion(d: dict, E, x_eq=None, trace: Trace | None = None) -> dict:
                 break
             b += paso
         else:
-            raise _no("sin retroceso: E escapa (no hay confinamiento)")
+            raise _SinRetroceso(dx)
         for _ in range(80):
             m_ = (a + b) / 2
             if U(m_) <= E:
@@ -281,7 +417,17 @@ def oscilacion(d: dict, E, x_eq=None, trace: Trace | None = None) -> dict:
             else:
                 b = m_
         return (a + b) / 2
-    x1, x2 = retroceso(q0["x"], -1.0), retroceso(q0["x"], 1.0)
+    _retrocesos = {}
+    for _dx in (-1.0, 1.0):
+        try:
+            _retrocesos[_dx] = retroceso(q0["x"], _dx)
+        except _SinRetroceso:
+            _retrocesos[_dx] = None
+    if any(v is None for v in _retrocesos.values()):
+        return _resultado_escape(
+            d, U, E, m, q0, vmax, w, trace,
+            [dx for dx in (-1.0, 1.0) if _retrocesos[dx] is None])
+    x1, x2 = _retrocesos[-1.0], _retrocesos[1.0]
     # barrera interior a la altura de E (homoclínica): T infinito, se dice.
     # Se busca un máximo interior (U′ de + a −), no la subida en los retrocesos.
     _nbar, _prev, _hay_max = 2000, None, False
