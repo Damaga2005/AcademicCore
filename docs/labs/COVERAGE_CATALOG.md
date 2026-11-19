@@ -71,7 +71,9 @@ Una familia no puede declararse **CERTIFICADA** si falta cualquiera de los punto
 - logaritmos y exponenciales;
 - números complejos;
 - intervalos y desigualdades;
-- dominio y restricciones.
+- dominio y restricciones;
+- **cotas racionales** (ML-24, 2026-11-19): enclosures exactos de √q, π, e, φ, ln(q) y γ (esta última declarada de literatura);
+- **supremo e ínfimo** (ML-24, 2026-11-19): finitos, intervalos, seminfinitos, sucesiones y uniones, con indicación de alcance.
 
 ## M-01 Funciones y trigonometría
 **Estado: COMPLETADA. T-01 a T-24 COMPLETADAS, sin parciales.**
@@ -288,7 +290,8 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - Taylor;
 - optimización;
 - análisis completo de funciones;
-- diferenciación numérica y control de error.
+- diferenciación numérica y control de error;
+- **supremo e ínfimo** (ML-24): apoyo a la monotonicidad, extremos y optimización; ver M-00.
 
 ## M-03 Cálculo integral
 **Estado: PARCIAL.**

@@ -1165,7 +1165,8 @@ Visor 3D (D2, decidido): prototipo propio con Qt (malla, sombreado, ordenación 
 | Combinatoria | Factoriales, permutaciones, variaciones, combinaciones, con y sin repetición |
 | Progresiones y sumatorios | Fórmula cerrada y demostración por pasos |
 | Desigualdades y valor absoluto | Solución sobre la recta real |
-| Cotas racionales | Justifica desigualdades como `2√2 < π` o `e < 3` sin calculadora |
+| Cotas racionales | Justifica desigualdades como `2√2 < π` o `e < 3` sin calculadora. **Implementada** (2026-11-19): enclosures exactos para √q, π, e, φ, ln(q) y γ (cota de literatura declarada) |
+| Supremo e ínfimo | **Implementada** (2026-11-19): conjuntos finitos, intervalos abiertos/cerrados, seminfinitos, sucesiones monótonas y uniones; indica si el extremo se alcanza |
 | **(v2)** Binomio, Pascal y números combinatorios | Término general, coeficiente de `xᵏ`, identidades, con evaluación en un punto como comprobación |
 | **(v2)** Divisibilidad ampliada | σ(n), números perfectos, criba de Eratóstenes, primalidad hasta √n con el número de operaciones contado, dígitos y letra del DNI |
 | **(v2)** Impuestos por tramos y cambio de monedas | Función a trozos con tramos **marginales** (no confundir con tipo único); voraz frente a programación dinámica |

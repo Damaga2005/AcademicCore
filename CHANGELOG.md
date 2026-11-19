@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-19 (42) - MathLab ML-24: supremo/ínfimo y cotas racionales (dos huecos del syllabus cerrados)
+
+- Nuevas operaciones `cotas` y `sup_inf` (`calculadoras_ml24.py`, módulos de dominio `cotas_racionales.py` y `sup_inf.py`). Enclosures exactos con `Fraction` para √q, π (Arquímedes/Machin), e (series con cola), φ, ln(q) y γ (cota de literatura **declarada** con aviso). `sup_inf` cubre finitos, intervalos, seminfinitos, sucesiones monótonas y uniones, con indicación de si el extremo se alcanza. Trazas con `latex=` y sello verificado por comparación de intervalos + comprobación numérica de segundo camino.
+- Cableado completo: `MUESTRAS` (2 entradas canónicas), bloque UI «0 · Aritmética y álgebra», `MATH_LAB.md` §8.2, `COVERAGE_CATALOG.md` M-00/M-02, gate (125 → 127), `MATHLAB-HUECOS-TEORICOS.md` (filas 1-2 cerradas), `MATHLAB_VALIDACION_OFICIAL.md` (gap de regla 11 declarado para los dos ids).
+- Especificación y plan: `docs/superpowers/specs/2026-11-19-mathlab-supremo-cotas-diseno.md` y `docs/superpowers/plans/2026-11-19-mathlab-supremo-cotas.md`.
+- Verificación local: 6 tests de enclosures, 4 de `cotas`, 6 de `sup_inf`; gates `ml11`, `ml12`, `ui`, `arch`, `docs_contra_motor` y `oraculo_calculadoras` en verde; `pulido.certifica()` → **127 operaciones comprobadas, 0 fallos, 0 sin muestra**. No se ejecutó suite completa ni CI remoto.
+
 ## 2026-11-19 (41) - MathLab: se cierran los 4 tests a mano que quedaban como exclusiones
 
 - Reparados los 4 casos pendientes del catálogo: `test_upc_2021_06_01_problema_1_inversa_local` (`TC.teorema_funcion_inversa` → det −2, inversa [[−1/2,0],[0,1]]), `test_upc_2023_06_12_problema_1_direccional` (`C.calcular("limite")` del cociente → `sqrt(2)/4`), `test_upc_2025_05_28_problema_3_gauss_cono` (`multiple.coordenadas` → 3π/10, `vectorial.flujo` → −π/10, `gauss` → 9π/10) y `test_seccio1_problema2_corbes_de_nivell` (`AL.clasificar_conica` → centro (−1,2), `igualdad` → forma completada; `elipse` para 3x²+2y²).

@@ -86,6 +86,7 @@ tautologías hasta el 2026-11-19 y ahora ejercitan el motor.
   ficheros»; el recuento actual es 286 en 11 (§1). `COVERAGE_CATALOG.md:468` dice «49 pruebas»
   para `test_mathlab_examenes_upc_probabilitat_processos.py`, que define 15 y no tiene
   `parametrize`. Ambas cifras se corrigen en esta revisión.
+- **Operaciones nuevas sin ejercicio oficial (2026-11-19):** `cotas` y `sup_inf` (ML-24) no tienen problemas con solución oficial trazable en el repositorio. Se registran como **gap de regla 11 declarado**, no como evidencia: sus 16 tests propios validan lemmas y casos nombrados contra oráculos locales, no contra fuentes oficiales.
 - **CI remoto no ejecutado** para esta revisión; la ejecución de 286 tests es local.
 
 ## 4. Lo que NO prueba

@@ -24,10 +24,16 @@ Reproducir:
 
 ```python
 from academic_core.domain.circuits.mathlab import pulido
-print(pulido.certifica().texto())      # 125 operaciones comprobadas (2026-10-23)
+print(pulido.certifica().texto())      # 125 operaciones comprobadas (2026-10-23); 127 desde 2026-11-19
 print(pulido.audita_pasos())           # []
 print(pulido.audita_robustez())        # []
 ```
+
+**Actualización 2026-11-19:** ML-24 añade `cotas` y `sup_inf`; `pulido.certifica()`
+devuelve **127 operaciones comprobadas, 0 fallos, 0 sin muestra** (medido en esta
+sesión, local, sin CI remoto). Las cifras de 125 se conservan como historia fechada.
+El diseño y la evidencia están en
+`docs/superpowers/specs/2026-11-19-mathlab-supremo-cotas-diseno.md`.
 
 Nada de lo anterior se afirma sin la evidencia de §5.
 

@@ -34,8 +34,8 @@ Bellman, Kraft y Huffman; Euler-Cauchy, Clairaut, Picard, Wronskian, splines, QR
 
 | # | Hueco | Fuente (línea) | Evidencia de ausencia | Estado |
 |:-:|---|---|---|---|
-| 1 | **Supremo e ínfimo** (T1, números reales) | `MATH_LAB.md:130`, `:1204` | 0 coincidencias de `supremo`/`ínfimo`/`infimo` en `src/` y tests | Sin implementar (2026-11-19) |
-| 2 | **Cotas racionales** (justificar `2√2 < π`, `e < 3` sin calculadora) | `MATH_LAB.md:1168` | 0 coincidencias de `cotas racionales` | Sin implementar (2026-11-19) |
+| 1 | **Supremo e ínfimo** (T1, números reales) | `MATH_LAB.md:130`, `:1204` | 0 coincidencias de `supremo`/`ínfimo`/`infimo` en `src/` y tests | **Cerrado** (2026-11-19): operación `sup_inf`, commit `d2bea069` |
+| 2 | **Cotas racionales** (justificar `2√2 < π`, `e < 3` sin calculadora) | `MATH_LAB.md:1168` | 0 coincidencias de `cotas racionales` | **Cerrado** (2026-11-19): operación `cotas`, commit `04bb32e1` |
 | 3 | **Sustituciones de Euler** (integrales irracionales) | `MATH_LAB.md:1196` | 0 coincidencias de `sustitución de Euler`; el integrador usa completar cuadrados y sustituciones trig/hiperbólicas | Sin implementar como tal; cobertura parcial por otra vía |
 | 4 | **Ley de los grandes números** | `MATH_LAB.md:271` | Solo aparece como justificación; 0 coincidencias en código; sin operación ni test | Nombrada, no implementada |
 | 5 | **Teoría de grupos general** | `COVERAGE_CATALOG.md:525` («grupos/cuerpos cuando proceda») | Solo aritmética de cuerpos finitos y certificado de resolubilidad en `galois.py`; no hay motor de grupos | Parcial (cuerpos sí, grupos no) |

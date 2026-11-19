@@ -330,6 +330,8 @@ MUESTRAS: dict[str, object] = {
     "proyeccion_l2": {"f": "exp(x)", "a": 0, "b": 1, "grado": 2},
     "trayectorias_ortogonales": {"ecuacion": "x^2 + y^2 = 2*c*x"},
     "trayectorias": {"ecuacion": "x^2 + y^2 = 2*c*x"},
+    "cotas": {"expr": "2*sqrt(2) < pi", "orden": 6},
+    "sup_inf": {"valores": ["1/2", "sqrt(2)", "3"]},
 }
 
 
