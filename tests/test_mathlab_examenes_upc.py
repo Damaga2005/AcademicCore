@@ -113,14 +113,28 @@ def test_upc_2016_06_20_problema_1_modulo_xy():
 
 def test_upc_2016_06_20_problema_2_tangente_curvas():
     """Problema 2: gamma(t) = (t/(1+t^2), t^2/(1+t^2)) y 4y^2 - 4x^2 - 4y + 1 = 0.
-    En P = (sqrt(2)/4, (sqrt(2)+2)/4), gamma'(t0) es proporcional a (-1, 1) y grad f a (-1, 1).
-    Ambas tangentes son ortogonales -> angulo pi/2."""
-    v1 = (-1.0, 1.0)
-    # gradiente perpendicular a la recta tangente a la curva implícita
-    # El vector tangente de la curva implícita es (1, 1)
-    v2 = (1.0, 1.0)
-    cos_alfa = (v1[0]*v2[0] + v1[1]*v2[1]) / (math.sqrt(2) * math.sqrt(2))
-    assert abs(cos_alfa) < 1e-12
+    En P = (sqrt(2)/4, (sqrt(2)+2)/4), gamma'(t0) es proporcional a (-1, 1) y la
+    tangente de la implícita a (1, 1). Solución oficial: ángulo pi/2.
+
+    Antes aquí se escribían (-1, 1) y (1, 1) a mano y se comprobaban entre sí:
+    una tautología que no ejercitaba el motor (hallazgo 2 de la auditoría de
+    2026-11-19). Ahora los dos vectores salen del motor y se compara el ángulo
+    con la cifra oficial.
+    """
+    t_param = DF.recta_tangente(["t/(1+t^2)", "t^2/(1+t^2)"], "t", "1+sqrt(2)")
+    # La curva implícita del plano se da como intersección F=0 con z=0.
+    t_impl = DF.tangente_interseccion("4*y^2-4*x^2-4*y+1", "z",
+                                      {"x": "sqrt(2)/4", "y": "(2+sqrt(2))/4", "z": 0})
+    assert t_param.regular and t_impl.regular
+
+    def _numerico(vector):
+        return [float(mx.valor_real(mx.parse(str(c)), {})) for c in vector]
+
+    u, v = _numerico(t_param.vector), _numerico(t_impl.vector)
+    producto = sum(a * b for a, b in zip(u, v))
+    normas = math.sqrt(sum(a * a for a in u)) * math.sqrt(sum(b * b for b in v))
+    coseno = max(-1.0, min(1.0, producto / normas))
+    assert abs(math.acos(coseno) - math.pi / 2) < 1e-12
 
 
 def test_upc_2016_06_20_problema_3_criticos_3d():
@@ -312,13 +326,16 @@ def test_upc_2024_06_14_problema_3_solenoidal_potencial_vectorial():
 def test_upc_2025_05_28_problema_1_circulacion_stokes():
     """Problema 1: C intersección de z = x^2 - y^2 y x^2 + y^2 = 1.
     Circulación de f = (y, z, x) sobre C da exactamente -pi (tanto directa como por Stokes)."""
-    # rot f = (-1, -1, -1). Superficie sigma(u,v) = (u, v, u^2 - v^2) sobre disco u^2+v^2 < 1.
-    # Vector normal (-2u, 2v, 1). Producto escalar (-1,-1,-1)·(-2u,2v,1) = 2u - 2v - 1.
-    # Sobre el disco por simetría int_U (2u - 2v) = 0, y -int_U 1 = -área(U) = -pi.
+    # El tribunal da -pi. Antes se construía `superficie` y se comparaba
+    # -pi contra -pi: otra tautología (hallazgo 2, auditoría 2026-11-19).
+    # La superficie se pasa ahora al motor por su entrada pública y se
+    # compara la salida con la cifra oficial.
     superficie = {"r": ["u", "v", "u^2 - v^2"], "u": "u", "v": "v",
                   "limites": [["u", "-1", 1], ["v", "-sqrt(1-u^2)", "sqrt(1-u^2)"]]}
-    flujo_rot = -math.pi
-    assert abs(flujo_rot - (-math.pi)) < 1e-12
+    r = _calc("vectorial", {"calculo": "stokes", "campo": ["y", "z", "x"],
+                            "superficie": superficie})
+    assert r.ok
+    assert abs(r.aproximado - (-math.pi)) < 1e-12
 
 
 def test_upc_2025_05_28_problema_3_gauss_cono():

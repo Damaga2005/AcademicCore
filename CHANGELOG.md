@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-19 (40) - MathLab: catálogo de validación oficial, tests tautológicos reparados y cifras corregidas
+
+- Hallazgo 2 de la auditoría de MathLab: no existía un catálogo de soluciones oficiales equivalente a `CIRCUITS_VALIDACION_OFICIAL.md`. Nuevo `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`: 11 ficheros fuente / 286 tests medidos, 10 casos con respuesta oficial trazable (10 coinciden, 0 discrepancias, 0 no soportados) y exclusiones documentadas (tests que comparten álgebra escrita a mano, sin PDF/página/SHA, colecciones no recorridas enteras, CI no ejecutado).
+- Reparados 3 tests que comparaban una cifra escrita a mano contra sí misma sin llamar al motor: `test_upc_2016_06_20_problema_2_tangente_curvas` (ahora `DF.recta_tangente` + `DF.tangente_interseccion` → π/2), `test_upc_2025_05_28_problema_1_circulacion_stokes` (ahora `C.calcular("vectorial", stokes)` → −π) y `test_seccio6_problema12_volum_elipsoide_canvi_variables` (ahora `C.calcular("multiple", iterada)` → 100.5309649149). Se documentan otros 4 casos a mano como exclusiones pendientes, no como fallos.
+- Cifras corregidas: gate «240 pruebas en 8 ficheros» → «286 en 11» (medido con `pytest --collect-only -q` y reejecutado); `COVERAGE_CATALOG.md` «49 pruebas» en `test_mathlab_examenes_upc_probabilitat_processos.py` → 15 (15 funciones, sin `parametrize`).
+- Regresión nueva `tests/test_mathlab_validacion_oficial.py` (7 tests): impide que los 3 casos vuelvan a ser tautologías (AST) y ejecuta las 3 cifras oficiales por el motor. Verificación: 7/7; 71 tests en los dos ficheros modificados + docs/regresión (26+26+12+7); 286/286 en las 11 suites oficiales, exit 0. No se ejecutó la suite completa ni CI.
+
 ## 2026-11-19 (39) - Fase 4: validación contra soluciones oficiales (regla 11)
 
 - Comando canónico de `docs/labs/CIRCUITS_VALIDACION_OFICIAL.md` (3 ficheros: MIT 6.012 Q1 spr01/fall05 + dispositivos): **39 passed, 2 xfailed estrictos** (P2b oficial −0,15 V frente a motor −0,173 V, documentado), exit 0.

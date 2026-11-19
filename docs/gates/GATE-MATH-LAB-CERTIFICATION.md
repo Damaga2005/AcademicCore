@@ -18,7 +18,7 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
 | **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Implementada**, con 4 pruebas (`tests/test_mathlab_mastery_bridge.py`) |
-| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **240 pruebas en 8 ficheros**, en verde el 2026-10-23 (recuento medido; el 2026-10-19 se anotaron 224). Contrastan casos concretos de esas colecciones, no la colección entera |
+| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
 
 Reproducir:
 
@@ -439,7 +439,7 @@ Las 23 fases (ML-0 … ML-22) están implementadas. El motor cuenta con 125 oper
 comprobadas por `pulido.certifica()` sobre su muestra canónica (2026-10-23). Es puro
 (sin NumPy, sin `eval`/`exec`, sin dependencias nuevas en el dominio). Cada resultado
 lleva segundo camino y sello. El puente con el banco D6 y la maestría F10 existe y
-tiene 4 pruebas. Los oráculos UPC contrastan 240 pruebas en 8 ficheros, que son casos
+tiene 4 pruebas. Los oráculos UPC contrastan 286 pruebas en 11 ficheros (reejecutado el 2026-11-19), que son casos
 concretos de esas colecciones, no la colección entera. Lo no certificado está en §7.
 
 ## Reejecución del 2026-10-23

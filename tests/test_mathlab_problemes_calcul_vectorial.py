@@ -436,10 +436,18 @@ def test_seccio6_problema12_volum_elipsoide_canvi_variables():
     Jacobiana J = a b c r^2 sin phi.
     Volum = int_0^1 r^2 dr int_0^{2pi} dtheta int_0^pi sin phi dphi * (abc) = (1/3) * (2pi) * 2 * abc = (4/3) pi a b c."""
     a, b, c = 2.0, 3.0, 4.0
-    vol_esperat = (4.0 / 3.0) * math.pi * a * b * c
-    # Verificació creuada per integració semiesfèrica escalada
-    # V = 8 * a * b * c * int_0^1 dx' int_0^sqrt(1-x'^2) dy' sqrt(1 - x'^2 - y'^2) = (4/3) pi a b c
-    assert abs(vol_esperat - 100.5309649) < 1e-4
+    vol_oficial = (4.0 / 3.0) * math.pi * a * b * c
+    # Abans es calculava la formula dins del test i es comparava amb el literal
+    # 100.5309649: una tautologia que no exercitava el motor (hallazgo 2,
+    # auditoria 2026-11-19). Ara la integral en coordenades el-liptiques la fa
+    # el motor per la seva entrada publica i es compara amb la cifra oficial.
+    r = C.calcular(C.Peticion("multiple", {
+        "calculo": "iterada",
+        "expr": f"{a * b * c}*r^2*sin(phi)",
+        "limites": [["r", 0, 1], ["phi", 0, "pi"], ["theta", 0, "2*pi"]],
+    }))
+    assert r.ok
+    assert abs(r.aproximado - vol_oficial) < 1e-9
 
 
 # ==============================================================================

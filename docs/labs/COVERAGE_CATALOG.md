@@ -465,7 +465,7 @@ Implementado analíticamente en `src/academic_core/domain/circuits/mathlab/` (`p
 - simulación sembrada reproducible de Monte Carlo como segundo camino de verificación.
 
 Certificado formalmente mediante:
-- `tests/test_mathlab_examenes_upc_probabilitat_processos.py` (49 pruebas de oráculo universitarias).
+- `tests/test_mathlab_examenes_upc_probabilitat_processos.py` (15 pruebas; el «49» histórico no era reproducible: `pytest --collect-only -q` cuenta 15 funciones de test y no hay `parametrize`).
 - `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` (22 pruebas de oráculo sobre los 5 cuadernos temáticos de la UPC, 189 páginas).
 
 ## M-09 Métodos numéricos
