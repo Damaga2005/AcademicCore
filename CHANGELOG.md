@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-19 (39) - Fase 4: validación contra soluciones oficiales (regla 11)
+
+- Comando canónico de `docs/labs/CIRCUITS_VALIDACION_OFICIAL.md` (3 ficheros: MIT 6.012 Q1 spr01/fall05 + dispositivos): **39 passed, 2 xfailed estrictos** (P2b oficial −0,15 V frente a motor −0,173 V, documentado), exit 0.
+- Los 37 ficheros `test_circuits_*_motor.py`: **363 passed, 22 xfailed estrictos**, exit 0, 0 failed. Los xfails son las discrepancias documentadas en el catálogo (factor (1+λ·VDS) omitido por soluciones oficiales, etc.).
+- Veredicto acotado: valida los apartados con solución oficial ejecutados por el motor a través de sus entry points públicos. **No** prueba corrección general: el catálogo sigue con 19 no soportados, 4 discrepancias en el cuadro de exámenes, 1 fallo preexistente (`ci9_ola37_osciladores_reales`) y CI remoto no ejecutado. No se ejecutó la suite completa. Registro en `docs/testing/TEST-SUITE.md`.
+
 ## 2026-11-19 (38) - Verificación LaTeX, regresión UX documentada y Fase 3 (pulido visual)
 
 - Verificación de la Fase 2 traída por el remoto (PR #57): 12 ficheros `test_*latex*.py` con `QT_QPA_PLATFORM=offscreen` y `pytest -n 4` → **121 passed, 10 skipped** (skips de la vista QWebEngine bajo offscreen). No se afirma renderización en pantalla real ni `.exe` con WebEngine. Registrado en `docs/testing/TEST-SUITE.md`.
