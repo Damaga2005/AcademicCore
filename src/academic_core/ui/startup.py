@@ -61,12 +61,19 @@ class FirstRunDialog(QDialog):
 
 
 def make_splash(app) -> QSplashScreen:
-    """Splash pixmap with product name + version (font-safe: app exists)."""
+    """Splash pixmap with product name + version (font-safe: app exists).
+
+    Uses the saved theme tokens so the splash follows light/dark instead of
+    hardcoded brand hex values (UX-AUDIT V-05).
+    """
     from PySide6.QtGui import QColor, QPainter, QPixmap
+    from academic_core.ui.theme import current_tokens
+
+    t = current_tokens()
     px = QPixmap(520, 300)
-    px.fill(QColor("#1D1D1F"))
+    px.fill(QColor(t.sidebar))
     painter = QPainter(px)
-    painter.setPen(QColor("#F5F5F7"))
+    painter.setPen(QColor(t.ink))
     font = painter.font()
     font.setPointSize(28)
     font.setBold(True)
@@ -76,14 +83,14 @@ def make_splash(app) -> QSplashScreen:
     font.setPointSize(11)
     font.setBold(False)
     painter.setFont(font)
-    painter.setPen(QColor("#AEAEB2"))
+    painter.setPen(QColor(t.secondary))
     painter.drawText(px.rect().adjusted(34, 0, 0, -32), Qt.AlignLeft | Qt.AlignBottom,
                      f"Your academic workspace · v{__version__}")
-    painter.setPen(QColor("#007AFF"))
+    painter.setPen(QColor(t.accent))
     painter.drawRect(32, 210, 120, 6)
-    painter.fillRect(32, 210, 120, 6, QColor("#007AFF"))
+    painter.fillRect(32, 210, 120, 6, QColor(t.accent))
     painter.end()
     splash = QSplashScreen(px)
     splash.showMessage(f"v{__version__}", Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom,
-                       QColor("#AEAEB2"))
+                       QColor(t.secondary))
     return splash

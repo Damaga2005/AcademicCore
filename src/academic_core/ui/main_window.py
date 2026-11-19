@@ -126,9 +126,8 @@ class AcademicMainWindow(QMainWindow):
         list_panel.add(self.res_list, 1)
         list_panel.add(self.res_empty, 1)
         detail_panel = Panel("Detalles")
-        self.res_detail = QTextEdit(readOnly=True)
+        self.res_detail = KeyValueList()
         self.res_detail.setAccessibleName("Detalles del recurso")
-        self.res_detail.setPlaceholderText("Elige un recurso para ver de dónde viene.")
         detail_panel.add(self.res_detail, 1)
         res_body.addWidget(list_panel, 1)
         res_body.addWidget(detail_panel, 1)
@@ -992,13 +991,13 @@ class AcademicMainWindow(QMainWindow):
             return
         cur = res.current()
         p = cur.provenance
-        lines = [f"id: {res.stable_id}", f"tipo: {res.kind}", f"título: {res.title}",
-                 f"versión: {cur.version} (de {len(res.versions)})",
-                 f"hash: {cur.content_hash}", f"tamaño: {cur.size} bytes",
-                 f"origen: {p.origin}", f"fuente: {p.source}",
-                 f"adaptador: {p.adapter} v{p.adapter_version}",
-                 f"importado: {p.imported_at}", f"extracción: {p.extraction_status}"]
-        self.res_detail.setPlainText("\n".join(lines))
+        rows = [("id", res.stable_id), ("tipo", res.kind), ("título", res.title),
+                ("versión", f"{cur.version} (de {len(res.versions)})"),
+                ("hash", cur.content_hash), ("tamaño", f"{cur.size} bytes"),
+                ("origen", p.origin), ("fuente", p.source),
+                ("adaptador", f"{p.adapter} v{p.adapter_version}"),
+                ("importado", p.imported_at), ("extracción", p.extraction_status)]
+        self.res_detail.set_rows(rows)
 
     def _import_resource(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Importar recurso")

@@ -87,6 +87,7 @@ class NavRail(QFrame):
         self.setAccessibleName("Navegación principal")
         self._collapsed = False
         self._anim: QVariantAnimation | None = None
+        self._tokens = None  # últimos tokens aplicados; refresh_icons los fija
         self.setFixedWidth(RAIL_EXPANDED)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 12, 8, 12)
@@ -141,6 +142,7 @@ class NavRail(QFrame):
     def refresh_icons(self, tokens) -> None:
         from academic_core.ui.theme import LIGHT
         tokens = tokens or LIGHT
+        self._tokens = tokens
         normal, active = tokens.secondary, tokens.accent_text
         for area, btn in self.buttons.items():
             btn.setIcon(make_icon(_AREA_ICON[area], normal, active))
@@ -157,9 +159,12 @@ class NavRail(QFrame):
         self.brand.setVisible(not collapsed)
         self.toggle.setToolTip("Expandir navegación" if collapsed else "Contraer navegación")
         self.toggle.setAccessibleName(self.toggle.toolTip())
+        # Misma fuente de color que el resto del rail: tokens del tema, no la
+        # paleta Qt (que no sigue el modo claro/oscuro de la app).
+        chevron_color = (self._tokens.secondary if self._tokens is not None
+                         else self.toggle.palette().buttonText().color().name())
         self.toggle.setIcon(make_icon(
-            "chevron-right" if collapsed else "chevron-left",
-            self.toggle.palette().buttonText().color().name()))
+            "chevron-right" if collapsed else "chevron-left", chevron_color))
         target = RAIL_COLLAPSED if collapsed else RAIL_EXPANDED
         ms = motion.duration(motion.SLOW) if animate else 0
         if self._anim is not None:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-19 (38) - Verificación LaTeX, regresión UX documentada y Fase 3 (pulido visual)
+
+- Verificación de la Fase 2 traída por el remoto (PR #57): 12 ficheros `test_*latex*.py` con `QT_QPA_PLATFORM=offscreen` y `pytest -n 4` → **121 passed, 10 skipped** (skips de la vista QWebEngine bajo offscreen). No se afirma renderización en pantalla real ni `.exe` con WebEngine. Registrado en `docs/testing/TEST-SUITE.md`.
+- Regresión UX/UI amplia documentada: 13 ficheros `test_ux*.py` + `test_ui*.py`, todos pasan en grupos; en serie `test_ux_certification` (~17 s/test) y `test_ux_shell` son lentos de forma preexistente.
+- Fase 3, pulido conservador: el chevron del rail usa los tokens del tema en vez de la paleta Qt (`shell.py` guarda los tokens de `refresh_icons`); el splash usa `current_tokens()` en vez de hex fijos (`startup.py`, UX-AUDIT V-05); los detalles del recurso en Biblioteca pasan de `QTextEdit` con texto `clave: valor` a `KeyValueList` estructurada (`main_window.py`), conservando las mismas claves. El test "no stray hex" de `test_ux_shell.py` ya no exceptúa `startup.py`.
+- README: "Verification scope" y la nueva capability de LaTeX reflejan que la Fase 2 está **parcialmente implementada** (2 de 7 modelos, 64 productores MathLab y 138 de Física; catálogo en `docs/specs/PASOS-LATEX-COBERTURA.md`).
+- Verificación local de la Fase 3: `test_ui_academic`+`test_ui` (4), `test_ux_shell` (13, `-n 3`), `test_ux_polish` (10, `-n 3`) en verde. No se ejecutó la suite completa ni el CI remoto.
+
 ## 2026-11-19 (37) - Física: pendientes documentados antes de fusionar en main
 
 - `docs/specs/FISICA-DATOS-OBLIGATORIOS.md` §4 recoge los defectos abiertos: la tolerancia del 1 % de `triangulacio_radar_directe_i_reflexio_terra` (c exacta frente a c = 3·10⁸ del examen), la solución oficial de la triangulación tomada del test y no del PDF, y el alcance del modo de partículas (solo Q, B, L_e, L_μ).

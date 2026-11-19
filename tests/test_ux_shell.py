@@ -206,7 +206,9 @@ def test_theme_pairs_meet_contrast_and_no_stray_hex():
                 assert ratio(fg, bg) >= 4.5, (t.mode, fg, bg)
         assert ratio(t.border_control, t.card) >= 3.0, t.mode  # WCAG 1.4.11
     ui = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "ui"
+    # Desde el pulido de 2026-11-19 el splash usa tokens del tema (V-05), así
+    # que ningún fichero de ui/ debe tener hex fijos salvo theme.py (fuente).
     stray = [f.name for f in ui.glob("*.py")
-             if f.name not in ("theme.py", "startup.py")  # splash is brand art, fixed on purpose
+             if f.name != "theme.py"
              and re.search(r"#[0-9A-Fa-f]{6}\b", f.read_text(encoding="utf-8"))]
     assert not stray, stray

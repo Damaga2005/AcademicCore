@@ -203,6 +203,10 @@ plano. Resultado y clasificación de fallos en `docs/gates/GATE-UX-2026-CERTIFIC
 
 **Actualización 2026-11-17 (local, no CI):** se añadieron `tests/test_startup_profile.py` (3 tests) y `tests/test_f15_error_dialog_ui.py` (1 test) y se amplió `tests/test_f15_app.py` a 36 funciones de test. Resultados targeted observados: 5 tests de instrumentación/mensaje; 31 tests de UI/UX/contratos con `pytest -n 4`; 202 tests de errores/aplicación/F9/seguridad con 1 salto; 1 test UI end-to-end del diálogo de borrado. No se ha recontado el árbol ni repetido la suite completa: la tabla histórica sigue siendo la línea base pre-D5.
 
+**Actualización 2026-11-19 (local, no CI, tras el merge del PR #57):**
+- Regresión UX/UI amplia: 13 ficheros `test_ux*.py` + `test_ui*.py`, **todos pasan** (en grupos: `test_ux_certification` 8, `test_ux_routes` 9, los otros 11 ficheros en verde con `-n`). En serie `test_ux_certification` tarda ~17 s por test y `test_ux_shell` es lento de forma preexistente: la pasada conjunta superó 15 min y se dividió; no es un fallo.
+- Fase 2 (LaTeX, traída por el remoto): 12 ficheros `test_*latex*.py` con `QT_QPA_PLATFORM=offscreen` y `-n 4` → **121 passed, 10 skipped**. Los skips son de la vista QWebEngine bajo `offscreen`; no se afirma la renderización en pantalla real ni el `.exe` con WebEngine (pendiente de verificación en Windows). No se ejecutó la suite completa ni el CI remoto.
+
 Conversor §4 D5: headings/párrafos/listas (`TestHTML`, `test_headings_paragraphs_lists`),
 enlaces/imágenes (`test_links_exact_and_dangerous`, `test_images_become_cas_references`,
 `test_data_uri_and_remote`), tablas (`test_table_grid_equivalence`, `TestTabular`,
