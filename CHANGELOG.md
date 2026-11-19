@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-19 (37) - Física: pendientes documentados antes de fusionar en main
+
+- `docs/specs/FISICA-DATOS-OBLIGATORIOS.md` §4 recoge los defectos abiertos: la tolerancia del 1 % de `triangulacio_radar_directe_i_reflexio_terra` (c exacta frente a c = 3·10⁸ del examen), la solución oficial de la triangulación tomada del test y no del PDF, y el alcance del modo de partículas (solo Q, B, L_e, L_μ).
+- La rama se fusiona en `main` sin esperar al CI, a petición del usuario; todas las comprobaciones de D1–D7 son locales.
+
 ## 2026-11-18 (36) - Física: corregidos la triangulación multicamino y la simetría plana
 
 - `calculadora_sensors_triangulacio_multicami` (modo `triangulacio_multicami`) devolvía como resultado los datos de entrada del avión; ahora resuelve el rayo directo y el reflejado con v = c/n y reproduce el examen EAFO 19-01-2026 P2 (H_A = 252,017 m).
