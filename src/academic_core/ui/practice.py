@@ -19,7 +19,7 @@ from decimal import Decimal
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSpinBox,
+    QLineEdit, QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSpinBox, QSplitter,
     QHeaderView, QStackedWidget, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -326,9 +326,8 @@ class PracticePanel(QWidget):
         self.notice = Notice("")
         root.addWidget(self.notice)
 
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        root.addLayout(body, 1)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(splitter)
 
         left = Panel("Preguntas")
         self.bank_box = QComboBox()
@@ -343,12 +342,14 @@ class PracticePanel(QWidget):
         self.selection_note.setObjectName("CardStatus")
         self.selection_note.setWordWrap(True)
         left.add(self.selection_note)
-        left.setFixedWidth(340)
-        body.addWidget(left)
+        left.setMinimumWidth(230)
+        splitter.addWidget(left)
 
-        right = QVBoxLayout()
+        right_w = QWidget()
+        right = QVBoxLayout(right_w)
         right.setSpacing(16)
-        body.addLayout(right, 1)
+        splitter.addWidget(right_w)
+        splitter.setStretchFactor(1, 1)
 
         self.question_panel = Panel("Pregunta")
         self.question_stack = QStackedWidget()
@@ -704,6 +705,8 @@ class PracticePanel(QWidget):
         root = QHBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(splitter)
         left = Panel("Plan")
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
@@ -726,8 +729,8 @@ class PracticePanel(QWidget):
         left.add(self.plan_snapshot)
         self.plan_snapshot.set_rows([("—", "Crea un plan para ver el dominio en que se basa.")])
         left.body.addStretch(1)
-        left.setFixedWidth(340)
-        root.addWidget(left)
+        left.setMinimumWidth(230)
+        splitter.addWidget(left)
 
         right = Panel("Recomendado a continuación")
         self.btn_practice_plan = QPushButton("Practicar estas")
@@ -744,7 +747,8 @@ class PracticePanel(QWidget):
         self.plan_note.setObjectName("CardStatus")
         self.plan_note.setWordWrap(True)
         right.add(self.plan_note)
-        root.addWidget(right, 1)
+        splitter.addWidget(right)
+        splitter.setStretchFactor(1, 1)
         self._plan_ids: list[str] = []
         self.btn_plan.clicked.connect(self._build_plan_now)
         self.btn_practice_plan.clicked.connect(lambda: self.start_with(self._plan_ids))
@@ -794,6 +798,8 @@ class PracticePanel(QWidget):
         root = QHBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(splitter)
         left = Panel("Dominio")
         self.mastery_subject = QComboBox()
         self.mastery_subject.setAccessibleName("Asignatura")
@@ -808,8 +814,8 @@ class PracticePanel(QWidget):
         self.mastery_note.setWordWrap(True)
         left.add(self.mastery_note)
         left.body.addStretch(1)
-        left.setFixedWidth(340)
-        root.addWidget(left)
+        left.setMinimumWidth(230)
+        splitter.addWidget(left)
 
         right = Panel("Conceptos")
         self.concept_table = QTableWidget(0, 3)
@@ -831,7 +837,8 @@ class PracticePanel(QWidget):
         self.concept_stack.addWidget(self.mastery_empty)
         self.concept_stack.addWidget(self.concept_table)
         right.add(self.concept_stack, 1)
-        root.addWidget(right, 1)
+        splitter.addWidget(right)
+        splitter.setStretchFactor(1, 1)
         self.mastery_subject.currentIndexChanged.connect(lambda _i: self._fill_mastery())
         self.btn_rebuild.clicked.connect(self._rebuild)
 

@@ -16,7 +16,7 @@ from decimal import Decimal
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QTableWidget,
+    QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QSplitter, QTableWidget,
     QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -24,7 +24,7 @@ from academic_core.ui.workspace import (
     EmptyState, KeyValueList, Metric, Notice, Panel, VerificationCard,
 )
 
-LEFT_WIDTH = 340
+LEFT_WIDTH = 230  # sidebar minimum width within the resizable splitter (was a fixed 340)
 
 
 def fmt(value, sig: int = 6) -> str:
@@ -716,9 +716,8 @@ class LabKit:
         root.addLayout(self.toolbar)
         self.notice = Notice("")
         root.addWidget(self.notice)
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        root.addLayout(body, 1)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(splitter)
 
         left = QVBoxLayout()
         left.setSpacing(16)
@@ -729,10 +728,11 @@ class LabKit:
         left.addStretch(1)
         left_w = QWidget()
         left_w.setLayout(left)
-        left_w.setFixedWidth(LEFT_WIDTH)
-        body.addWidget(left_w)
+        left_w.setMinimumWidth(LEFT_WIDTH)
+        splitter.addWidget(left_w)
 
-        right = QVBoxLayout()
+        right_w = QWidget()
+        right = QVBoxLayout(right_w)
         right.setSpacing(16)
         self.viz = Panel("Visualización")
         right.addWidget(self.viz, 3)
@@ -743,7 +743,8 @@ class LabKit:
         lower.addWidget(self.instruments, 3)
         lower.addWidget(self.results, 2)
         right.addLayout(lower, 2)
-        body.addLayout(right, 1)
+        splitter.addWidget(right_w)
+        splitter.setStretchFactor(1, 1)
 
         self.verification = VerificationCard()
         self.results.add(self.verification)

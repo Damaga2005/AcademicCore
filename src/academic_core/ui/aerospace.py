@@ -16,7 +16,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QPushButton, QVBoxLayout, QWidget,
+    QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.circuits.orbital import (
@@ -124,6 +124,8 @@ class OrbitPanel(QWidget):
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(splitter)
 
         # -- left: context, inputs + tool, runs ----------------------------------
         left = QVBoxLayout()
@@ -215,11 +217,12 @@ class OrbitPanel(QWidget):
         left.addStretch(1)
         left_w = QWidget()
         left_w.setLayout(left)
-        left_w.setFixedWidth(320)
-        root.addWidget(left_w)
+        left_w.setMinimumWidth(220)
+        splitter.addWidget(left_w)
 
         # -- right: visualization + results --------------------------------------
-        right = QVBoxLayout()
+        right_w = QWidget()
+        right = QVBoxLayout(right_w)
         right.setSpacing(16)
         view_panel = Panel("Vista de la órbita")
         self.orbit_view = OrbitView()
@@ -252,7 +255,8 @@ class OrbitPanel(QWidget):
         self.result_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         results.add(self.result_label)
         right.addWidget(results)
-        root.addLayout(right, 1)
+        splitter.addWidget(right_w)
+        splitter.setStretchFactor(1, 1)
 
     # -- computation (certified engine only) ---------------------------------------
     @staticmethod

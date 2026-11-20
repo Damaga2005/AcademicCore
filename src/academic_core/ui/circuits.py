@@ -20,7 +20,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QHBoxLayout, QHeaderView, QLabel,
-    QListWidgetItem, QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem,
+    QListWidgetItem, QPushButton, QSplitter, QStackedWidget, QTableWidget, QTableWidgetItem,
     QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -378,9 +378,8 @@ class EngineeringPanel(QWidget):
         edit.addStretch(1)
         root.addLayout(edit)
 
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        root.addLayout(body, 1)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(splitter, 1)
 
         # Context: projects and circuits ---------------------------------------------------
         explorer = QVBoxLayout()
@@ -400,10 +399,13 @@ class EngineeringPanel(QWidget):
         explorer.addWidget(ckt, 1)
         explorer_w = QWidget()
         explorer_w.setLayout(explorer)
-        explorer_w.setFixedWidth(260)
-        body.addWidget(explorer_w)
+        explorer_w.setMinimumWidth(180)
+        splitter.addWidget(explorer_w)
 
         # Visualization: components / netlist --------------------------------------------
+        right_w = QWidget()
+        right_layout = QHBoxLayout(right_w)
+        right_layout.setSpacing(16)
         view = Panel("Circuito")
         self.view_group = QButtonGroup(self)
         self.btn_view_schematic = QPushButton("Esquema")
@@ -445,7 +447,7 @@ class EngineeringPanel(QWidget):
                   self.transform, self.control):
             self.view_stack.addWidget(w)
         view.add(self.view_stack, 1)
-        body.addWidget(view, 5)
+        right_layout.addWidget(view, 5)
 
         # Results: topology, calculations, backends ----------------------------------------
         results = Panel("Resultados")
@@ -474,7 +476,9 @@ class EngineeringPanel(QWidget):
         self.backend_label.setObjectName("CardStatus")
         self.backend_label.setWordWrap(True)
         results.add(self.backend_label)
-        body.addWidget(results, 2)
+        right_layout.addWidget(results, 2)
+        splitter.addWidget(right_w)
+        splitter.setStretchFactor(1, 1)
 
         self.btn_new_proj.clicked.connect(self._new_project)
         self.btn_del_proj.clicked.connect(self._del_project)

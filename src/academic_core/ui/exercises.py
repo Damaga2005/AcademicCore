@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QThreadPool, Qt
 from PySide6.QtWidgets import (
-    QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextEdit, QVBoxLayout,
-    QWidget,
+    QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSplitter, QTextEdit,
+    QVBoxLayout, QWidget,
 )
 
 from academic_core.ui.errors import show_ui_error
@@ -35,7 +35,7 @@ class ExercisePanel(QWidget):
         self.pool = QThreadPool(self)
         self._auto_hint = ""
 
-        from academic_core.ui.workspace import Panel
+        from academic_core.ui.workspace import KeyValueList, Metric, Panel
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(12)
@@ -60,9 +60,14 @@ class ExercisePanel(QWidget):
         tools.addWidget(self.status)
         root.addLayout(tools)
 
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        root.addLayout(body, 1)
+        # U-10: a splitter replaces the fixed-width columns. Inputs have a sensible
+        # minimum (not a fixed 400 px) and the result side takes the extra space, so
+        # both stay usable in small windows and at higher DPI without horizontal
+        # clipping. No state is saved to QSettings: nothing is remembered persistently.
+        self.body_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.body_splitter.setChildrenCollapsible(False)
+        self.body_splitter.setHandleWidth(16)  # replaces the old layout's 16 px spacing
+        root.addWidget(self.body_splitter, 1)
 
         # -- the problem and the student's work ------------------------------------------------
         left = QVBoxLayout()
@@ -142,18 +147,27 @@ class ExercisePanel(QWidget):
         left.addStretch(1)
         left_w = QWidget()
         left_w.setLayout(left)
-        left_w.setFixedWidth(400)
-        body.addWidget(left_w)
+        left_w.setMinimumWidth(300)  # U-10: minimum, not a fixed 400 px
+        self.body_splitter.addWidget(left_w)
 
         # -- feedback and result ---------------------------------------------------------------
         result = Panel("Resultado")
+        # U-04: a structured summary sits ABOVE the certified plain-text output. The text
+        # widget keeps its objectName/accessibleName/placeholder and its exact strings, so
+        # every existing reader of ``panel.output.toPlainText()`` is unaffected.
+        self.result_metric = Metric("Resultado")
+        result.add(self.result_metric)
+        self.result_facts = KeyValueList()
+        self.result_facts.setAccessibleName("Resumen del resultado")
+        result.add(self.result_facts)
         self.output = QTextEdit(readOnly=True)
         self.output.setObjectName("Output")
         self.output.setToolTip("Resultado o error seguro para la interfaz")
         self.output.setAccessibleName("Resultado")
         self.output.setPlaceholderText("Resuelve, explica o recorre el ejercicio paso a paso para ver aquí el resultado.")
         result.add(self.output, 1)
-        body.addWidget(result, 1)
+        self.body_splitter.addWidget(result)
+        self.body_splitter.setStretchFactor(1, 1)  # the result side absorbs extra width
 
         self.btn_refresh.clicked.connect(self.refresh_library)
         self.selector.currentTextChanged.connect(self._show_selected)
@@ -165,6 +179,32 @@ class ExercisePanel(QWidget):
         self.btn_solve_eq.clicked.connect(lambda: self._math("linear-equation"))
         self.btn_simplify.clicked.connect(lambda: self._math("simplify"))
         self.refresh_library()
+        self._reset_structured()
+
+    # -- structured result summary (U-04) --------------------------------
+    def _reset_structured(self) -> None:
+        """Neutral summary before any run: no claimed value, state or code."""
+        self.result_metric.clear()
+        self.result_facts.set_rows([
+            ("Digest", "—"),
+            ("Estado", "Sin ejecución"),
+            ("Código", "—"),
+        ])
+
+    @staticmethod
+    def _short(value, limit: int = 48) -> str:
+        text = " ".join(str(value or "").split())
+        if not text:
+            return "—"
+        return text if len(text) <= limit else text[:limit - 1] + "…"
+
+    def _show_structured(self, *, value, estado: str, digest: str, codigo: str) -> None:
+        self.result_metric.set_value(self._short(value))
+        self.result_facts.set_rows([
+            ("Digest", self._short(digest)),
+            ("Estado", self._short(estado)),
+            ("Código", self._short(codigo)),
+        ])
 
     # -- data (plain values from the service; never domain objects) ----
     def refresh_library(self) -> None:
@@ -268,16 +308,26 @@ class ExercisePanel(QWidget):
         self.output.setPlainText(self.app.explain.text(view))
         self._set_state(UiState.SUCCESS if view.outcome == "SUCCESS" else UiState.WARNING,
                         f"{view.outcome} · verificación {view.verification}")
+        outcome = str(getattr(view, "outcome", "") or "")
+        verification = str(getattr(view, "verification", "") or "")
+        estado = (f"{outcome} · verificación {verification}" if outcome and verification
+                  else outcome or verification or "—")
+        self._show_structured(value=outcome, estado=estado,
+                              digest=str(getattr(view, "digest", "") or ""), codigo="")
 
     def _on_result(self, result) -> None:
         self.output.setPlainText(f"{result.text}\ndigest {result.digest[:16]}")
         self._set_state(UiState.SUCCESS, "ÉXITO")
+        self._show_structured(value=str(getattr(result, "text", "") or ""), estado="ÉXITO",
+                              digest=str(getattr(result, "digest", "") or ""), codigo="")
 
     def _on_error(self, exc) -> None:
         ui = show_ui_error(self, exc, "Resolver")
         body = "\n\n".join(t for t in (ui.safe_message, ui.user_action) if t)
         self.output.setPlainText(f"{body}\n\n(código {ui.error_code})")
         self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+        code = str(getattr(ui, "error_code", "") or "")
+        self._show_structured(value=code, estado="ERROR", digest="", codigo=code)
 
     def _set_state(self, state: UiState, text: str) -> None:
         self.state = state

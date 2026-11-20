@@ -22,9 +22,18 @@ Base: `main` @ `d5650c5`, árbol limpio. Ningún archivo de código, test ni ram
 > incompatibles del laboratorio virtual; **S-05** corregida con sintaxis
 > visible en Ejercicios; **H-06** cerrada del todo al quitar el fallback al
 > primer resultado en `SearchDialog.chosen()`. Siguen abiertos, y requieren
-> decisión o verificación real: **U-04** (vista de resultados de Ejercicios),
-> **U-10** (anchos fijos), **S-01** (vocabulario de estados) y **S-08** (DPI a
-> 125/150/200 %). No se ha ejecutado la suite completa ni CI.
+> decisión o verificación real: **S-01** (solo se mitigó el desbordamiento de la
+> pill con tooltip y ancho acotado; el vocabulario de estados sigue igual y la
+> propuesta de §8 sigue sin implementarse) y **S-08** (DPI real a 125/150/200 %
+> no verificado; hay diagnósticos offscreen a 900×600 y con `QT_SCALE_FACTOR`
+> 1.0/1.25/1.5/2.0 que son escalado simulado, no pantalla física). **U-04** quedó cubierto con un
+> resumen estructurado (`Metric` + `KeyValueList`) sobre el texto detallado,
+> que se conserva para compatibilidad. **U-10** se ha tratado en Ejercicios,
+> Aeroespacial, Circuitos (cuerpo principal), las tres áreas de Práctica y
+> Laboratorio virtual mediante `QSplitter`; siguen fijos el rail y el panel de
+> contexto de `main_window.py`/`shell.py` (el ancho del rail forma parte de su
+> animación) y el cuadro de Apariencia, fijado por un test. No se ha ejecutado
+> la suite completa ni CI.
 
 ## 0. Método y límites
 
@@ -206,4 +215,33 @@ La base técnica es sólida (workers, estados, errores, tokens, frontera de capa
 Prioridad sugerida para los siguientes prompts: IA (P2) → tokens de escala/espaciado/materialidad (P3) → shell sobre el `QTabWidget` existente (P4) → resto.
 
 ---
-`UX AUDIT COMPLETE — NO CODE CHANGED`
+`UX AUDIT COMPLETE — NO CODE CHANGED` (afirmación válida solo para la
+instantánea original; las actualizaciones posteriores de 2026-11-20 están
+registradas al principio de este fichero).
+
+## 8. Propuesta pendiente para S-01 (requiere decisión de producto)
+
+`state.py` mantiene cinco estados (`IDLE/RUNNING/SUCCESS/WARNING/ERROR`) y varios
+panelitos escriben texto libre en la pill (`"LISTO — sesión abierta"`,
+`"ERROR AC-ACD-003"`, `"CALCULANDO…"`). Acortar ese texto globally rompería
+tests que comprueban códigos y mensajes concretos y, sobre todo, es una decisión
+de producto: qué estados existen y cuál es su semántica visible.
+
+Propuesta concreta, **no implementada**:
+
+| Estado actual | Propuesta | Regla de visualización |
+|---|---|---|
+| `IDLE` | `IDLE` | texto corto fijo; el detalle va en `toolTip` |
+| `RUNNING` | `COMPUTING` | reemplaza a `"CALCULANDO…"` en la pill |
+| `SUCCESS` | `SUCCESS` | el detalle (p. ej. `ÉXITO`) va en tooltip |
+| `WARNING` | `NEEDS REVIEW` | cuando el resultado no es verificable |
+| `ERROR` | `ERROR` + código en tooltip | `AC-ACD-003` deja de desbordar la pill |
+| nuevo | `PAUSED` | solo si se introduce alguna acción de pausa real |
+| nuevo | `OFFLINE` | solo si el producto decide exponer el modo sin conexión |
+
+No se añadirá `PAUSED`/`OFFLINE` mientras no existan interacciones reales que
+las produzcan: un estado sin productor es exactamente el tipo de control
+decorativo que la auditoría ya marcó como H-01. Para cerrar S-01 hace falta una
+decisión explícita sobre este vocabulario y una pasada coordinada sobre los
+textos de `exercises.py`, `simulation.py` y `virtual_lab.py` con sus tests.
+

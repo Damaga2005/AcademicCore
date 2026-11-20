@@ -1,5 +1,54 @@
 # Changelog
 
+## 2026-11-20 (65) - Pill de estado y diagnóstico de escalado
+
+- `theme.py`: `apply_status_style` acota el ancho de la pill cuando el texto es
+  largo y expone el mensaje completo en `toolTip` si no había uno. El texto y
+  la enum `UiState` quedan intactos: es solo la parte no semántica de S-01.
+- `test_status_pill_overflow.py` (9 tests): texto exacto conservado, tooltip,
+  ancho acotado, tooltip propio preservado, estados sin cambios. Verificación:
+  19 passed con `test_ux_polish.py` y 36 passed con `test_f15_app.py`.
+- Diagnóstico de escalado simulado (`QT_SCALE_FACTOR` 1.0/1.25/1.5/2.0,
+  offscreen con fuentes de Windows): 17 pestañas y 1000×700 lógicos en los
+  cuatro casos; mínimo 800×600 → 400×400; capturas en `%TEMP%\opencode\acore-qa`.
+  No es DPI físico. Sin suite completa ni CI.
+
+## 2026-11-20 (64) - U-10 en el resto de paneles
+
+- `aerospace.py`, `circuits.py` (solo el cuerpo principal), `practice.py` (las
+  tres áreas) y `lab_view.py`: las barras laterales fijas pasan a `QSplitter`
+  horizontal con ancho mínimo reducido y lado derecho extensible. Sin
+  persistencia del estado del splitter; textos y widgets intactos.
+- `test_ui_resizable_panels.py` (12 tests, seis de ellos diagnósticos
+  **offscreen** a 900×600). Bloque de los seis paneles → **108 passed**;
+  fichero nuevo solo → **12 passed**. DPI real a 125/150/200 % **no verificado**.
+  Sin suite completa ni CI.
+
+## 2026-11-20 (63) - Lo declarado: layout, extras y propuesta de estados
+
+- `exercises.py`: el cuerpo usa un `QSplitter` horizontal en vez de un ancho
+  fijo de 400 px; el lado de entradas tiene mínimo 300 y el de resultados es
+  extensible. Se conservan la vista estructurada (U-04) y el texto heredado.
+- `test_ui_exercises_layout.py` (5 tests) incluye un diagnóstico **offscreen**
+  a 900×600: ambas columnas y el resultado siguen visibles. **No** es
+  verificación de DPI real a 125/150/200 %.
+- `pyproject.toml`: extra opcional `reports` (`python-docx` + `pillow`) para
+  poder ejecutar los tests de informe/DOCX que hoy fallan por entorno.
+- `UX-AUDIT-2026.md`: propuesta concreta para S-01, marcada como no implementada
+  a la espera de decisión de producto; no se inventan estados sin productor.
+- Verificación: 129 passed en el bloque de layout/resultados/E01; 5 passed en
+  el fichero nuevo. Sin suite completa ni CI.
+
+## 2026-11-20 (62) - UX: resultados estructurados en Ejercicios
+
+- `exercises.py`: el panel «Resultado» muestra ahora un `Metric` y un
+  `KeyValueList` con digest/estado/código encima del texto detallado. El texto
+  heredado (`panel.output.toPlainText()`) queda byte-idéntico para no romper
+  las pruebas existentes; el estado vacío es neutral y los campos ausentes se
+  leen con `getattr` para no fallar.
+- Tests nuevos: `test_ui_exercises_structured_result.py` (11). Regresión
+  dirigida conjunta: **265 passed**. Sin suite completa ni CI.
+
 ## 2026-11-20 (61) - UX: confirmaciones, mensajes de error y laboratorio virtual
 
 - Confirmación de borrado sin `stable_id` crudo, con nombre visible, contexto y

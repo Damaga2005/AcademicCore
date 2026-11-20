@@ -142,6 +142,16 @@ _STATE_BG = {
     "ERROR": ("error_bg", "error_ink"),
 }
 
+# Status-pill overflow mitigation (UX audit S-01, non-semantic part only).
+# These are layout tokens derived from the 12px pill font in ``stylesheet``:
+# a single generous cap that still fits a "short" label but bounds long free
+# text, plus the character threshold beyond which the full text moves to a
+# hover tooltip. No text is elided or rewritten and no state is invented.
+_PILL_TOOLTIP_THRESHOLD = 24       # chars; the longest normal status string is below this
+_PILL_CHAR_PX = 12                 # generous per-char allowance at the 12px pill font
+_PILL_PADDING_PX = 32              # QSS pill padding (3px 10px) plus rounding slack
+_PILL_MAX_WIDTH = _PILL_TOOLTIP_THRESHOLD * _PILL_CHAR_PX + _PILL_PADDING_PX  # 320px
+
 
 def resolve_mode(saved: str) -> str:
     """Map a saved appearance choice to a concrete mode."""
@@ -185,8 +195,10 @@ def status_colors(state: str, tokens: Tokens) -> tuple[str, str]:
 def apply_status_style(label, state) -> None:
     """Dress a status QLabel as a pill for ``state`` (UiState or name).
 
-    Additive: keeps text and objectName, only sets dynamic properties and
-    repolishes so the ``[state=...]`` QSS selectors apply.
+    Additive: keeps text and objectName byte-for-byte, only sets dynamic
+    properties and repolishes so the ``[state=...]`` QSS selectors apply.
+    Long free text is bounded with a token-derived ``maximumWidth`` and, when
+    no tooltip is already present, exposed in full via a hover tooltip.
     """
     from PySide6.QtWidgets import QWidget
 
@@ -195,6 +207,14 @@ def apply_status_style(label, state) -> None:
     label.setProperty("role", "pill")
     label.setProperty("state", name.upper())
     if isinstance(label, QWidget):
+        # For long free text only: bound the pill's footprint and expose the
+        # full message on hover. Short labels stay byte-for-byte untouched,
+        # and a pre-existing (more informative) tooltip is never replaced.
+        text = label.text()
+        if len(text) > _PILL_TOOLTIP_THRESHOLD:
+            label.setMaximumWidth(_PILL_MAX_WIDTH)
+            if not label.toolTip():
+                label.setToolTip(text)
         label.style().unpolish(label)
         label.style().polish(label)
         label.update()
