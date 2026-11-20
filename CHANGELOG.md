@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026-11-20 (60) - UX: preview, jerga, estado vacío y paleta
+
+- `math_lab.py`: la vista previa ya no muestra `PARSE_ERROR` para desigualdades
+  válidas (`<`, `>`, `<=`, `>=`, `!=`); `==` conserva la pista que sugiere usar
+  la calculadora de ecuaciones. Reproducido en vivo con el ejemplo de `cotas`.
+- `main_window.py`, `circuits.py`, `virtual_lab.py`: retirados los códigos de
+  fase visibles en Ajustes y tooltips («f8n-lab/1», «F8-C», «F8-N»), con texto
+  honesto y sin jerga. El estado vacío sin asignatura ofrece ahora
+  «Crear asignatura…» y la persistencia de la última ruta (`shell/route`) queda
+  fijada con un test.
+- `search.py`: pista en español y mensaje «Sin resultados…» dentro de la
+  paleta; se conservan ↑↓, selección y el aviso de la ventana principal.
+- Verificación dirigida: `test_mathlab_ui.py` + `test_ui_search.py` → 44 passed;
+  los cuatro ficheros de UI → 9 passed; los dos tests que fijan el texto de
+  GREELEC → 2 passed. La ejecución conjunta de `test_f15_app.py` y
+  `test_ux_polish.py` se interrumpió y no se cuenta como evidencia. Nota aditiva
+  en `UX-AUDIT-2026.md`. Sin suite completa ni CI.
+
+## 2026-11-19 (59) - Referencia OCR (solo documentación)
+
+- `docs/reference/OCR-DOCUMENT-PARSING.md`: catálogo de tres modelos candidatos
+  para el OCR hoy diferido en F3 — Unlimited OCR 2 (Baidu), PaddleOCR-VL-1.6 y
+  olmOCR 2 (Ai2) — con licencia, tamaño, métricas declaradas por sus autores,
+  requisitos y bloqueos concretos para AcademicCore. No se descargó, ejecutó
+  ni integró ninguno; F3 sigue con OCR `UNSUPPORTED`. Puntero añadido en
+  `GATE-F3-CERTIFICATION.md`. Sin tests ni CI.
+
 ## 2026-11-19 (58) - F0–F9: cinco puntos concretos aprobados
 
 Decisión explícita del usuario: ejecutar los cinco puntos enumerados como deuda

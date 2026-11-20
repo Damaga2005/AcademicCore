@@ -31,7 +31,14 @@ class SearchDialog(QDialog):
         self.result_list.setObjectName("PaletteList")
         self.result_list.setAccessibleName("Resultados")
         layout.addWidget(self.result_list)
-        hint = QLabel("↑↓ select · Enter opens · Esc closes")
+        self.no_results = QLabel(
+            "Sin resultados. Prueba con otro término o usa «Ir a…»."
+        )
+        self.no_results.setObjectName("NoResults")
+        self.no_results.setAccessibleName("Sin resultados")
+        self.no_results.setWordWrap(True)
+        layout.addWidget(self.no_results)
+        hint = QLabel("↑↓ elegir · Enter abrir · Esc cerrar")
         hint.setObjectName("Caption")
         layout.addWidget(hint)
         self.search_box.installEventFilter(self)
@@ -75,6 +82,7 @@ class SearchDialog(QDialog):
             title = hit.title if len(hit.title) <= 90 else hit.title[:87] + "…"
             self._rows.append(("hit", hit))
             self.result_list.addItem(f"{hit.kind}: {title}")
+        self.no_results.setVisible(self.result_list.count() == 0)
         if self.result_list.count():
             self.result_list.setCurrentRow(0)
 

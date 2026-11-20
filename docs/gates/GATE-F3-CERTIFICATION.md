@@ -45,7 +45,7 @@ Modificados (4): `documents/{ast,html_parser,__init__}.py`,
 - REJECTED: fuzzy FS resolver, `extract_figs_from_scripts` (exige JS del
   curso), `problem_generator`, 37 solvers, UPCEngine, guías UPC, GUI Tk,
   lab HTML, `generate_q*`, SPICE/VHDL/C como artefactos F3.
-- DEFERRED: OCR (UNSUPPORTED honesto), PDF tablas/imágenes avanzadas
+- DEFERRED: OCR (UNSUPPORTED honesto), PDF tablas/imágenes avanzadas. Catálogo de referencia de modelos candidatos (no integrados ni evaluados aquí): `docs/reference/OCR-DOCUMENT-PARSING.md`
   (sin gap probado vs pypdf nativo), Anki pleno (solo exporter futuro).
 
 ## 9. Nuevos hallazgos (F3.1, ninguno oculto)

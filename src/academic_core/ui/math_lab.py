@@ -168,20 +168,47 @@ def llevar_al_error(editor: QPlainTextEdit, posicion: tuple[int, int] | None) ->
     return True
 
 
+#: Desigualdades que el motor acepta pero el lexer de la vista previa no lee;
+#: con una de estas en la fuente, la vista muestra el texto tal cual. ``==``
+#: queda fuera a propósito: su PARSE_ERROR incluye una pista útil ("usa la
+#: calculadora de ecuaciones") que no queremos tapar.
+_COMPARACION = ("<", ">", "<=", ">=", "!=")
+
+
+def _previa_formula(fuente: str) -> str:
+    """Previsualiza una fórmula, con respaldo para las desigualdades.
+
+    El motor sí entiende ``<``, ``>``, ``<=``, ``>=`` y ``!=`` (cotas,
+    resolver_inequidad…), pero ``mvexpr.preview`` solo lexea expresiones y
+    devuelve un PARSE_ERROR. Si eso pasa y la fuente trae una desigualdad, se
+    enseña la fuente recortada en vez del error: así la vista no contradice a
+    un cálculo que sí es válido. ``==`` conserva la pista del lexer. Nunca lanza.
+    """
+    try:
+        visto = mx.preview(fuente)
+    except Exception:  # noqa: BLE001 — la vista previa nunca debe lanzar
+        if any(op in fuente for op in _COMPARACION):
+            return fuente.strip()
+        return "⚠ vista previa no disponible"
+    if "PARSE_ERROR" in visto and any(op in fuente for op in _COMPARACION):
+        return fuente.strip()
+    return visto
+
+
 def vista_previa(texto: str) -> str:
     """Lo que se ve bajo el editor mientras se escribe; nunca lanza."""
     t = texto.strip()
     if not t:
         return ""
     if t[:1] not in "{[":
-        return mx.preview(t)
+        return _previa_formula(t)
     try:
         e = json.loads(t)
     except json.JSONDecodeError as exc:
         return f"⚠ JSON incompleto (línea {exc.lineno}, columna {exc.colno})"
     if not isinstance(e, dict):
         return "entrada estructurada (lista)"
-    partes = [f"{k} = {mx.preview(str(e[k]))}" for k in _FORMULAS
+    partes = [f"{k} = {_previa_formula(str(e[k]))}" for k in _FORMULAS
               if isinstance(e.get(k), str) and e[k].strip()]
     return "; ".join(partes) or f"entrada estructurada: {', '.join(map(str, e))}"
 

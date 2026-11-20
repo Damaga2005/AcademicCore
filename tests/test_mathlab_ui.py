@@ -63,6 +63,40 @@ def test_vista_previa_en_vivo(panel):
     assert v.previa.text() == "expr = sen(x)²"
 
 
+def test_vista_previa_desigualdad_cruda():
+    # el lexer de mvexpr no lee «<», pero el motor sí: la vista muestra la fuente
+    assert M.vista_previa("2*sqrt(2) < pi") == "2*sqrt(2) < pi"
+
+
+def test_vista_previa_cotas_json_y_en_vivo(panel):
+    entrada = '{"expr": "2*sqrt(2) < pi", "orden": 6}'
+    esperado = "expr = 2*sqrt(2) < pi"
+    assert M.vista_previa(entrada) == esperado
+    v = panel.calculadoras["0 · Aritmética y álgebra"]   # bloque donde está «cotas»
+    v.editor.setPlainText(entrada)
+    assert v.previa.text() == esperado
+
+
+@pytest.mark.parametrize("fuente", [
+    "2*sqrt(2) <= pi",
+    "2*sqrt(2) >= pi",
+    "a != b",
+])
+def test_vista_previa_otros_operadores_de_comparacion(fuente):
+    assert M.vista_previa(fuente) == fuente
+
+
+def test_vista_previa_igualdad_conserva_la_pista_del_lexer():
+    # '==' no es una desigualdad: el PARSE_ERROR dice al usuario qué calculadora usar.
+    assert "calculadora de ecuaciones" in M.vista_previa("a == b")
+
+
+def test_vista_previa_regresiones_sin_comparacion():
+    assert M.vista_previa("x^2*sqrt(x)") == "x²·√x"
+    assert M.vista_previa("x^2*(").startswith("⚠")
+    assert M.vista_previa('{"expr": "sin(x)^2", "a": "0"}') == "expr = sen(x)²"
+
+
 def test_calcular_da_resultado_pasos_y_grafica(qtbot, panel):
     v = panel.calculadoras["2 · Cálculo"]
     _calcula(qtbot, v, "derivar", "x^3+2*x")

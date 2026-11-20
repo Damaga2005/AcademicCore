@@ -127,7 +127,7 @@ class EngineeringPanel(QWidget):
         self.btn_new_ckt = QPushButton("Nuevo circuito")
         self.btn_add_comp = QPushButton("Añadir componente")
         self.btn_equiv = QPushButton("Thévenin/Norton…")
-        self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (motor F8-C, exacto)")
+        self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (cálculo exacto)")
         self.btn_laplace = QPushButton("Laplace…")
         self.btn_laplace.setToolTip("La tensión de un nudo en el tiempo: V(s) exacta, los polos y "
                                     "x(t) con la tabla, más los teoremas de valor inicial y final (§4.8)")

@@ -71,8 +71,12 @@ class AcademicMainWindow(QMainWindow):
         row = QHBoxLayout()
         self.btn_add = QPushButton("Añadir…")
         self.btn_del = QPushButton("Eliminar")
+        self.btn_create_subject = QPushButton("Crear asignatura…")
+        self.btn_create_subject.setAccessibleName("Crear asignatura")
+        self.btn_create_subject.setProperty("class", "primary")
         row.addWidget(self.btn_add)
         row.addWidget(self.btn_del)
+        row.addWidget(self.btn_create_subject)
         left.addLayout(row)
         left_w = QWidget()
         left_w.setObjectName("Sidebar")
@@ -359,6 +363,7 @@ class AcademicMainWindow(QMainWindow):
         self.tree.itemSelectionChanged.connect(self._refresh_detail)
         self.btn_add.clicked.connect(self._add_level)
         self.btn_del.clicked.connect(self._delete_level)
+        self.btn_create_subject.clicked.connect(self._create_subject)
         self.btn_topic.triggered.connect(self._add_topic)
         self.btn_assignment.triggered.connect(self._add_assignment)
         self.btn_task.triggered.connect(self._add_task)
@@ -617,9 +622,9 @@ class AcademicMainWindow(QMainWindow):
             pdf = "desconocido"
         self.config_label.setText(
             "Componentes opcionales y límites conocidos.\n"
-            f"Esquema del laboratorio: f8n-lab/1\n"
+            "Esquema del laboratorio: circuitos\n"
             f"Motor PDF: integrado. Stirling PDF (opcional, externo): {pdf}.\n"
-            f"GREELEC: sin integración (DESCONOCIDO / REQUIERE DATOS)")
+            "GREELEC: no conectado (este equipo funciona sin ese servicio)")
         if hasattr(self, "data_label"):
             self.data_label.setText(str(settings.storage.location))
 
@@ -731,6 +736,39 @@ class AcademicMainWindow(QMainWindow):
                 self.tree.expandItem(item)
                 return True
         return False
+
+    def _first_term(self):
+        """First term node in the tree, or None when there is no term yet."""
+        def walk(item):
+            if self._index.get(id(item), (None, None))[0] == "term":
+                return item
+            for i in range(item.childCount()):
+                found = walk(item.child(i))
+                if found is not None:
+                    return found
+            return None
+        for i in range(self.tree.topLevelItemCount()):
+            found = walk(self.tree.topLevelItem(i))
+            if found is not None:
+                return found
+        return None
+
+    def _create_subject(self) -> None:
+        """Empty-state next action: open the subject form with a term preselected.
+
+        Reuses the existing ``_add_level`` flow; no new persistence path.
+        """
+        term = self._first_term()
+        if term is None:
+            dialogs.information(
+                self, "Crear asignatura",
+                "Todavía no hay ningún cuatrimestre. Crea primero una universidad, "
+                "un grado, un curso y un cuatrimestre; selecciona el cuatrimestre "
+                "en el árbol y usa «Añadir…» para crear la asignatura.")
+            return
+        self.tree.setCurrentItem(term)
+        self.tree.scrollToItem(term)
+        self._add_level()  # a selected term opens the existing subject form
 
     def _add_level(self) -> None:
         level, sid = self._selection()
@@ -904,12 +942,29 @@ class AcademicMainWindow(QMainWindow):
         self._refresh_tree()
 
     # -- detail ------------------------------------------------------------------------
+    def _show_overview_empty(self) -> None:
+        """Overview empty state names the real next step (UX AUDIT S-07).
+
+        ``subject_views`` is not owned by this change, so both the visible
+        EmptyState and its plain-text mirror are updated here.
+        """
+        self.tab_overview.show_none()
+        self.tab_overview._text = (
+            "Elige una asignatura en el árbol o pulsa «Crear asignatura…» "
+            "en el panel de la izquierda para crear una.")
+        body = self.tab_overview.widget()
+        item = body.layout().itemAt(0) if body is not None else None
+        empty = item.widget() if item is not None else None
+        if empty is not None and hasattr(empty, "set"):
+            empty.set("Elige una asignatura",
+                      "Selecciónala en el árbol o pulsa «Crear asignatura…» a la izquierda.")
+
     def _refresh_detail(self) -> None:
         sid = self._subject_id()
         if not sid:
-            for tab in (self.tab_overview, self.tab_activities,
-                        self.tab_grades, self.tab_planning):
+            for tab in (self.tab_activities, self.tab_grades, self.tab_planning):
                 tab.show_none()
+            self._show_overview_empty()
             self._refresh_resources()
             return
         acts = self.app.queries.activities_by_subject(sid)

@@ -3,6 +3,19 @@
 Estado: **auditoría sin cambios de código** (Prompt 1 de `PROMPTS_ACADEMICCORE_UX_2026.md`).
 Base: `main` @ `d5650c5`, árbol limpio. Ningún archivo de código, test ni rama fue tocado.
 
+> **Actualización posterior (2026-11-20, tras QA en vivo):** el cuerpo de esta
+> auditoría se conserva como instantánea. Se han cerrado o matizado estos
+> puntos, con tests dirigidos: **U-08** (jerga de fase en Ajustes y tooltips
+> visibles, retirada; los identificadores de esquema siguen en código/docs),
+> **S-07** (estado vacío sin asignatura ahora ofrece «Crear asignatura…»),
+> **H-06** (la paleta ya tenía ↑↓ y aviso; se añadió pista en español y mensaje
+> de «sin resultados» dentro del diálogo) y un defecto nuevo detectado en la
+> prueba real: la vista previa de MathLab mostraba `PARSE_ERROR` para
+> desigualdades válidas (`cotas`), ya corregido. **S-06** ya estaba resuelto
+> antes de este lote (`shell/geometry`, `shell/route`, `shell/subject`) y ahora
+> tiene regresión que lo fija. El resto de hallazgos siguen como estaban; no
+> se ha ejecutado la suite completa ni CI.
+
 ## 0. Método y límites
 
 - Evidencia: lectura completa de los 19 módulos de `src/academic_core/ui/` (3 951 líneas), `app.py`, `DESIGN.md`, `PRODUCT.md`, tests que fijan la UI y greps de verificación. Las referencias `archivo:línea` apuntan a `HEAD`.
