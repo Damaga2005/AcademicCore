@@ -1,165 +1,830 @@
-# Diseño: sistema visual y shell de AcademicCore (subproyecto A)
+# Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
-> **Fecha:** 2026-11-20. **Estado:** DISEÑADO / PENDIENTE DE IMPLEMENTAR.
-> **Decisión del usuario:** adoptar `docs/ux/DESIGN-SYSTEM-2026.md` como diseño
-> de la app. Este spec cubre solo el **subproyecto A**; el workspace de
-> Virtual Lab (B) y el calendario/planificación (C) tendrán specs propios y
-> heredarán este sistema.
+> **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
+> PENDIENTE DE IMPLEMENTAR (no iniciado). Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
+> sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
+> **Regla de lectura:** cada valor de este documento es normativo. Si un valor
+> no está aquí, **no se inventa**: se añade antes a este spec con su motivo.
+> Las desviaciones respecto a la maqueta están todas en §3.3, cada una con su
+> causa.
 >
-> **No es una réplica pixel-a-pixel** de las cinco capturas aportadas. Es la
-> traducción de su sistema visual a Qt/PySide6 y a los hechos reales del motor.
+> Evidencia: `docs/ux/AUDITORIA-FIDELIDAD-MAQUETAS-2026-11-20.md` (rasgos
+> M1–M20, defectos D1–D17).
 
-## 1. Contexto y evidencia
+## 1. Alcance
 
-- `docs/ux/DESIGN-SYSTEM-2026.md` sustituye al antiguo `DESIGN.md` («Apple
-  workbench») y define neutros cálidos (`#F7F7F5`, `#111111`), un único acento
-  cian profundo, sombras solo en popovers/paleta, movimiento funcional de
-  100–180 ms y contraste WCAG verificado por pares (§3.5).
-- `src/academic_core/ui/theme.py` ya migró parcialmente: `Tokens` y los pares
-  `LIGHT`/`DARK` usan los nombres nuevos (`ground`, `card`, `field`, `ink`,
-  `accent_soft`, `series`…), `FONT_STACK` es Segoe UI Variable y el QSS ya
-  define roles tipográficos. **Queda promover tamaños, radios, espaciado y
-  duraciones a `Tokens`** y eliminar los literales dispersos en QSS.
-- La auditoría `docs/ux/UX-AUDIT-2026.md` y sus actualizaciones de 2026-11-20
-  cerraron U-02/U-04/U-05/U-06/U-07/U-09, H-01…H-07, S-01…S-07 y casi todo
-  U-10. El shell ya tiene rail, `Ctrl+K`, breadcrumb y acción «Crear
-  asignatura…»; este trabajo los reestiliza sin cambiar rutas.
-- Las capturas aportadas contienen datos de maqueta (`DETERMINISTIC CORE
-  VERIFIED`, códigos de “Recipe”, fechas y estados `SUCCESS`). Copiarlos sería
-  reintroducir el fallo H-01 (control decorativo). Por tanto, **ningún texto de
-  estado se inventará**: saldrá de sellos y resultados reales.
+**Dentro:** tokens, QSS, iconos, componentes compartidos, shell (rail,
+top bar, cabecera de página), maquetación de las 20 rutas y corrección de
+D1–D17.
 
-## 2. Principios
+**Fuera:**
+- Subproyecto B: lienzo de esquema, Bode de doble eje, paneles «Recipe».
+- Subproyecto C: calendario mensual/semanal y planificación visual.
+- Motores, dominio, rutas nuevas, migraciones, contratos D6/F8/F9.
+- DPI físico (S-08).
 
-1. **Fidelidad sistémica, no pixel**: jerarquía, color, densidad y componentes;
-   no se persigue el desenfoque ni la tipografía de macOS.
-2. **Honestidad**: todo pill, métrica o aviso deriva de un sello/resultado del
-   motor. Si no hay resultado, se muestra `EmptyState` con acción siguiente.
-3. **Un solo sistema**: los componentes compartidos sustituyen a los QLabel,
-   QFrame y diálogos ad hoc repartidos por `ui/`.
-4. **Sin regresión funcional**: 17 pestañas, rutas, `Ctrl+K`, tema
-   claro/oscuro/sistema y `reduce motion` siguen iguales.
+**Invariantes**, que ningún paso puede romper:
+1. `routes.ROUTES` no cambia: 20 rutas, mismos `id`, `label` y `target`.
+2. Atajos: `Ctrl+K`, `Ctrl+1…5`, `Alt+←`, `Alt+→`, `Ctrl+,`, `F11`.
+3. Mapa S-01 de `apply_status_style` (`COMPUTING`, `NEEDS REVIEW`, `ERROR` +
+   tooltip) y el enum `UiState`, sin cambios.
+4. Ningún texto, número, insignia ni estado que no venga de un servicio o de
+   un resultado del motor. Nada de `DETERMINISTIC CORE VERIFIED`, «Recipe»,
+   fechas, valores ni `SUCCESS` de las maquetas.
+5. **Una página propia por ruta** (§8.0): las 20 rutas resuelven a 20 widgets
+   de página distintos. Ningún módulo comparte contenedor con otro.
+6. Todas las acciones que existen hoy siguen siendo alcanzables (§8.3 reparte
+   las 70 de Circuitos; §6.6, las del menú nativo).
 
-## 3. Alcance
+## 2. Variante canónica
 
-### Dentro
+Las maquetas se contradicen. Manda esta tabla:
 
-- Extender `Tokens` con tipografía, espaciado, radios y movimiento.
-- Generador de QSS a partir de esos tokens; sustituir literales de tamaño.
-- Unificar `Panel`, `Metric`, `KeyValueList`, `StatusPill`, `EmptyState`,
-  `Notice`, `CommandPalette`, `FocusRing`.
-- Reestilizar `NavRail`, `TopBar`, `SectionBar` y breadcrumb.
-- Colores de datos (`OrbitView`, `WaveformWidget`) desde `current_tokens()`.
-- Tests de contraste, ausencia de hex fuera de `theme.py` y regresión UI.
-
-### Fuera
-
-- Subproyecto B (Virtual Lab workspace con esquema/Bode/recetas).
-- Subproyecto C (calendario mensual/semanal y planificación).
-- Motores, dominio, rutas nuevas, migraciones y contratos D6/F8/F9.
-- Ancho del rail (U-10 residual) y DPI físico (S-08).
-- Avatar de usuario: la app no tiene cuentas. Campana solo si F4.2 tiene avisos
-  reales; si no, no se muestra.
-
-## 4. Arquitectura y componentes
-
-### 4.1 Tokens
-
-`Tokens` gana campos agrupados, todos con valor por defecto en `LIGHT`/`DARK`:
-
-- `font_display/title/section/body/caption/numeric` (familia, px, peso).
-- `space_1..space_6`, `radius_sm/md/lg`, `motion_fast/base/slow` (ms).
-- Mantener los nombres de color actuales y el mapa de `DESIGN-SYSTEM-2026` §8.
-
-El generador `build_qss(t)` sustituye los literales actuales por estos campos.
-Se elimina cualquier regla global `* { font-size }` residual; hoy ya no existe,
-pero se fija con test para que no reaparezca.
-
-### 4.2 Componentes compartidos
-
-| Componente | Ubicación actual | Contrato previsto |
+| Aspecto | Maquetas | Canónico |
 |---|---|---|
-| `Panel` | `ui/workspace.py` | `title`, `objectName="PanelTitle"`, superficie `surface`, borde `divider` |
-| `Metric` | `ui/workspace.py` | etiqueta + valor con `role="numeric"` + unidad |
-| `KeyValueList` | `ui/workspace.py` | filas clave/valor alineadas |
-| `StatusPill` | QLabel con `role="pill"` en varios módulos | aplica mapa S-01 aprobado; texto corto, detalle en tooltip; estado de sello real |
-| `EmptyState` | mensajes ad hoc | mensaje + acción siguiente obligatoria |
-| `Notice` / `ContextDialog` | `ui/dialogs.py` | único camino desde `show_ui_error`/D2; sin `QMessageBox` directo |
-| `CommandPalette` | `ui/search.py` | ↑↓, Enter, mensaje de sin resultados; solo reestilo |
-| `FocusRing` | reglas `:focus` en QSS | una sola regla derivada de tokens para botones, listas y rail |
+| Selección en el rail | Clara `≈#DAE3EC` (1, 3, 4) / pizarra oscura `≈#6C6E83` (2, 5) | **Clara**: `accent_soft` + texto `ink` 600 |
+| Iconos en subítems del rail | Sí en Activities…Plan; no en Summary ni en Engineering | **Sin icono** en subítems; guía vertical + marcador del activo (Engineering de la maqueta 1) |
+| Idioma | Inglés | Español, en mayúscula de frase («Analizar muestreo y aliasing») |
+| Prefijo de la pill | «Status: …» | Etiqueta `Estado` (Secondary 12) **a la izquierda** de la pill; el texto de la pill no cambia (S-01) |
+| Campana y avatar | Presentes | **No**: la app no tiene cuentas |
 
-### 4.3 Shell
+## 3. Medidas
 
-- `NavRail` (`ui/shell.py`): mismos anchos 216/64 y animación; nuevo estilo.
-- `TopBar`: buscador `Ctrl+K`, breadcrumb, pills de estado; sin avatar.
-- `SectionBar`: pestañas del área con indicador activo; sin cambiar `routes`.
-- Panel de contexto: árbol académico y «Crear asignatura…» con nuevo lenguaje.
+### 3.1 Método
 
-### 4.4 Flujo de datos visuales
+- Maqueta 1 (`1.jpg`, 1024×559). Pantalla de la maqueta: x 115–922,
+  y 38–507 (**807×469 px**), localizada por perfil de luminancia.
+- **Escala k = 1,225 px lógicos por px de maqueta**: la mayúscula de las
+  etiquetas del rail mide 8,0 px de maqueta, y una fuente de 14 px tiene una
+  mayúscula de ≈ 9,8 px (0,7 em). La maqueta equivale a una ventana de
+  ≈ 989×575 px lógicos con cuerpo de 14 px.
+- Las medidas se tomaron con zoom ×3 y perfiles de píxel. Error estimado
+  ±1 px de maqueta (±1,2 px lógicos) por la compresión JPEG.
+
+### 3.2 Tabla de medidas
+
+| Elemento | Maqueta (px) | × k | **Spec (px lógicos)** |
+|---|---|---|---|
+| Ancho del rail | 130,5 | 160 | **224** (D-1) |
+| Alto de la top bar | 32 | 39 | **48** (D-2) |
+| Campo de búsqueda (ancho × alto) | 262 × 20,7 | 321 × 25 | **320 × 32** |
+| Alto de ítem de grupo del rail | 20 | 24,5 | **32** (D-3) |
+| Paso entre subítems del rail | 18,7 | 23 | **28** (D-3) |
+| Hueco extra antes de cada grupo | 6,3 | 7,7 | **8** |
+| Mayúscula de las etiquetas del rail | 8,0 | 9,8 | **14 px** de fuente |
+| Mayúscula del título de página | 12,3 | 15,1 | **22 px**, 600 |
+| Mayúscula del título de panel | 8,3 | 10,2 | **14 px**, 400 |
+| Mayúscula del texto clave-valor | 7,3 | 8,9 | **13 px** |
+| Mayúscula del texto de la pill | 6,7 | 8,2 | **12 px**, 600 |
+| Mayúscula del texto de las pestañas | 8,7 | 10,7 | **14 px** (D-4) |
+| De la top bar a la mayúscula de la miga | 12,3 | 15 | Padding superior de `PageHeader` **12** |
+| De la mayúscula de la miga a la del título | 19,4 | 24 | Línea de miga 20 + línea de título 30, hueco 0 |
+| Del pie del título al primer panel | 10,3 | 12,6 | **12** |
+| Del rail al primer panel / margen derecho | 9,5 / 8,7 | 11,6 / 10,7 | **12 / 12** |
+| Hueco entre paneles | 8,3 | 10,2 | **8** |
+| Alto de botón | 17,7 | 21,6 | **32** (D-3) |
+| Radio de botón y de panel | ≈4 | ≈5 | **6** |
+| Alto de cabecera de panel | 21,7 | 26,5 | **32** (D-3) |
+| Alto de pestaña | 18 | 22 | **32** (D-3) |
+| Paso de fila clave-valor | 13 | 16 | **22** (D-3) |
+| Alto de la pill de estado | 14 | 17 | **24** (D-5) |
+| Alto de insignia del rail | 13,3 | 16 | **20** |
+
+### 3.3 Desviaciones justificadas
+
+| ID | Desviación | Motivo |
+|---|---|---|
+| D-1 | Rail de 224 en lugar de 160 | «Circuitos electrónicos» mide **136 px** a 14/600 en Segoe UI (medido con `QFontMetrics`). 8+8+16+8+136+8+16+8+8 = 216, redondeado a la rejilla de 4 → 224 |
+| D-2 | Top bar de 48 en lugar de 39 | Campo de 32 (objetivo mínimo de puntero, DS §7.2) + 8 + 8 |
+| D-3 | Controles de 28–32 en lugar de 22–25 | DS §7.2: objetivo de puntero ≥ 32 (28 en Compact). La maqueta queda por debajo |
+| D-4 | Pestañas de 14 en lugar de 15 | Un solo tamaño de cuerpo; la diferencia queda dentro del error de medida |
+| D-5 | Pill de 24 en lugar de 17 | Qt deja de redondear si el radio supera la mitad del alto (comprobado: 18 y 22 px salen rectas, 24 y 28 redondas) |
+| D-6 | Título de panel en 400 | La maqueta no usa negrita en las cabeceras; DS limita a dos pesos (400/600), y la cabecera ya se distingue por su fondo |
+
+## 4. Tokens
+
+### 4.1 Color
+
+Muestras de la maqueta (media de 3×3 px; aproximadas por el JPEG): fondo
+`#F9F9F9`, cabecera de panel `#F5F6F8`, bloque clave-valor `#EEEFF3`, botón
+secundario `#DBDEE8`, campo de búsqueda `#E6E8EE`, selección del rail
+`#DAE3EC`, fondo de la pill verde `#ECF3ED`, borde de panel `#E6E8E5`,
+primario `#578ABF`–`#5990CA`.
+
+Tabla normativa. Las columnas «Nuevo» marcan los tokens que no existen hoy en
+`Tokens`.
+
+| Token | Nuevo | Claro | Oscuro | Uso |
+|---|---|---|---|---|
+| `ground` | | `#F8F9FA` | `#111111` | Fondo de app, rail y top bar |
+| `sidebar` | | `#F8F9FA` | `#111111` | = `ground` |
+| `card` | | `#FFFFFF` | `#1A1A1A` | Cuerpo de panel |
+| `card_header` | ✔ | `#F4F5F7` | `#202020` | Cabecera de panel |
+| `inset` | ✔ | `#F1F2F5` | `#1E1F22` | Bloque clave-valor, `Metric` |
+| `control` | ✔ | `#E3E6EC` | `#2A2D32` | Botón secundario, chip |
+| `control_hover` | ✔ | `#D8DCE4` | `#33373D` | |
+| `control_pressed` | ✔ | `#CDD2DB` | `#34373D` | |
+| `field` | | `#F4F5F7` | `#202020` | Fondo de campos (con borde) |
+| `hover` | | `#EDEFF2` | `#26282C` | Hover de filas, rail, IconButton |
+| `pressed` | | `#E0E3E8` | `#303338` | |
+| `hairline` | | `#E3E5E8` | `#2E2E2E` | Borde de panel, divisores, guía del rail |
+| `ink` | | `#111111` | `#F5F5F5` | Texto |
+| `secondary` | | `#54585D` | `#A0A0A0` | Texto secundario e iconos en reposo |
+| `tertiary` | | `#A3A3A0` | `#5A5A5A` | Solo deshabilitado |
+| `border_control` | | `#84888D` | `#6A6A6A` | Borde de campos |
+| `accent` | | `#3F72A7` | `#82A8CF` | Relleno primario, subrayado de pestaña, foco, marcador del rail |
+| `accent_hover` | | `#2F5A88` | `#9DBBDA` | |
+| `accent_ink` | | `#FFFFFF` | `#0A1A1F` | Texto sobre `accent` |
+| `accent_text` | | `#2F5A88` | `#9DBBDA` | Enlaces, pestaña activa, botón subtle |
+| `accent_soft` | | `#E1E8F1` | `#1E2A36` | Selección del rail y de listas |
+| `selection` | | `#E1E8F1` | `#1E2A36` | = `accent_soft` (opaco) |
+| `badge_bg` | ✔ | `#DDE3EA` | `#2A2D32` | Insignia neutra del rail |
+| `info_bg` / `info_ink` | | `#E1E8F1` / `#2F5A88` | `#1E2A36` / `#9DBBDA` | Pill RUNNING |
+| `success_*`, `warning_*`, `error_*`, `idle_*` | | Sin cambios (`theme.py:82-91`, `117-126`) | Sin cambios | |
+| `disabled_bg` | | `#ECEDEF` | `#1E1E1E` | |
+| `popover` | | `#FFFFFF` | `#262626` | |
+| `shadow` | | `rgba(17,17,17,0.12)` | `rgba(0,0,0,0.55)` | Solo popovers y paleta |
+| `series` | | `#3F72A7`, `#B45309`, `#6D4AAE`, `#B4234A`, `#2F7D32`, `#52616B` | `#82A8CF`, `#F2A03D`, `#B79CF0`, `#F27A9A`, `#6FD08C`, `#9FB0BA` | La serie 1 = `accent` |
+
+**Contraste:** 80 pares calculados con la fórmula WCAG 2.x, **0 fallos**
+(tabla completa en el Anexo A). Reglas que salen del cálculo:
+- `accent` sobre `accent_soft` da 4,38:1 en claro (no pasa): **el texto
+  seleccionado nunca va en `accent`**, sino en `ink` 600 o en `accent_text`.
+- `secondary` se oscureció de `#6B6B6B` a `#54585D` y `border_control` de
+  `#949490` a `#84888D` para pasar sobre los nuevos fondos fríos.
+
+### 4.2 Tipografía
+
+Familia: `FONT_STACK` actual. En la máquina de medida, `QFontInfo` resolvió
+«Segoe UI», no «Segoe UI Variable Text»; los anchos de §3.3 están medidos con
+la fuente resuelta.
+
+| Token | px | Peso | Interlineado | Uso |
+|---|---|---|---|---|
+| `font_display` | 28 | 600 | 36 | Saludo de Inicio |
+| `font_title` | 22 | 600 | 30 | Título de página |
+| `font_section` | 16 | 600 | 24 | Título de estado vacío, grupos de Ajustes, marca |
+| `font_body` | 14 | 400 | 20 | Rail, botones, pestañas, campos, título de panel |
+| `font_body_strong` | 14 | 600 | 20 | Ítem activo, botón primario |
+| `font_secondary` | 13 | 400 | 18 | Clave-valor, etiquetas de campo, tablas |
+| `font_caption` | 12 | 400/600 | 16 | Miga, pill (600), insignia (600), leyenda |
+| `font_numeric` | 13/18 | 600 | — | Valor clave-valor (13) y `Metric` (18), con `tnum` |
+| `font_mono` | 13 | 400 | 18 | `MONO_STACK`, solo netlist, digest y código |
+
+Ningún texto por debajo de 12 px.
+
+### 4.3 Espacio, radio, movimiento y densidad
+
+- `space_1…space_9` = 4, 8, 12, 16, 24, 32, 48, 64, 80.
+- `radius_sm` 4 (checkbox, insignia de atajo), `radius_md` 6 (botón, campo,
+  panel, pestaña de contenido), `radius_lg` 8 (pill de selección del rail,
+  popover), `radius_xl` 12 (diálogo, paleta), `radius_full` 999 (pill,
+  insignia).
+- `motion_fast` 100, `motion_base` 140, `motion_slow` 180 ms (= `motion.py`).
+- Densidad por página (propiedad `density` del contenedor):
+  - **Compact:** Circuitos, Análisis, Laboratorio, Lógica digital,
+    Aeroespacial, Señales, Ejercicios, Sesiones, Plan, Dominio, Matemáticas
+    y Física. Controles de 28, filas de tabla de 28, hueco entre paneles 8.
+  - **Standard:** Inicio, las 4 páginas de asignatura, Biblioteca, Documentos
+    y Ajustes. Controles de 32, filas de 36, hueco 16.
+  - `PageHeader`, top bar y rail son iguales en las dos densidades.
+
+## 5. Iconos
+
+- Conjunto: **Lucide** (licencia ISC), SVG en
+  `src/academic_core/resources/icons/lucide/<nombre>.svg`. La versión exacta
+  se fija en el plan y se anota en `THIRD_PARTY_NOTICES.md`.
+- Pintado: `QSvgRenderer` → `QPixmap` a `devicePixelRatio` 2, sustituyendo el
+  `stroke="currentColor"` por el token; trazo de 1,5 px; tamaños 16 (botones,
+  paneles) y 18 (rail). Caché por (nombre, color, tamaño).
+- `make_icon(name, normal, active)` mantiene su firma y pasa a leer el SVG;
+  los dibujos a mano de `shell.py:_path_for` se eliminan.
+- Test: falla si falta algún SVG de la tabla.
+- **Los nombres son de Lucide y hay que comprobarlos contra la versión
+  fijada** (Lucide ha renombrado iconos, p. ej. `more-horizontal` → `ellipsis`).
+
+| Uso | Icono |
+|---|---|
+| Inicio / Aprender / Practicar / Circuitos electrónicos | `house` / `graduation-cap` / `clipboard-check` / `circuit-board` |
+| Ajustes / Apariencia / Datos / Acerca de | `settings` / `palette` / `database` / `info` |
+| Grupo plegado / desplegado; plegar / expandir el rail | `chevron-right` / `chevron-down`; `panel-left-close` / `panel-left-open` |
+| Búsqueda | `search` |
+| Nuevo / Importar / Cargar / Guardar / Exportar | `plus` / `download` / `folder-open` / `save` / `upload` |
+| Ejecutar o calcular / Repetir / Detener / Audio | `play` / `rotate-ccw` / `square` / `volume-2` |
+| Deshacer / Rehacer / Copiar / Cortar / Pegar / Eliminar | `undo-2` / `redo-2` / `copy` / `scissors` / `clipboard-paste` / `trash-2` |
+| Menú de panel / Plegar panel / Maximizar / Restaurar | `ellipsis` / `chevron-down` / `maximize-2` / `minimize-2` |
+| Paso anterior / siguiente | `chevron-left` / `chevron-right` |
+
+## 6. Shell
+
+### 6.1 Estructura
 
 ```text
-sello/resultado del motor -> StatusPill / Metric / KeyValueList
-sin resultado             -> EmptyState con acción
-error D2                  -> show_ui_error -> Notice/ContextDialog
-tema guardado (QSettings) -> Tokens -> QSS + current_tokens()
+QMainWindow
+└─ central: QVBoxLayout(0 márgenes, 0 hueco)
+   ├─ TopBar (alto 48, ancho completo)
+   │   ├─ BrandSlot (ancho = rail: 224 o 64): isotipo 20 + «AcademicCore» 16/600
+   │   ├─ stretch
+   │   ├─ SearchField (320×32, centrado en la ventana)
+   │   ├─ stretch
+   │   └─ ContextChip (alto 32) + 12 de margen derecho
+   └─ QHBoxLayout
+       ├─ NavTree (224 / 64)
+       └─ PageStack (QStackedWidget): cada página = PageHeader + cuerpo
 ```
 
-## 5. Fases de implementación
+- La top bar abarca también la columna del rail, como en la maqueta: un
+  divisor `hairline` de 1 px a todo el ancho bajo la top bar, y otro vertical
+  a la derecha del rail, que empieza bajo la top bar.
+- `SectionBar` se elimina del layout (`shell.py:186-231`; la clase se borra
+  cuando ningún test la importe).
+- El menú nativo y la barra de estado se ocultan (§6.6).
 
-1. **Tokens y QSS**: extender `Tokens`, mapear nombres, sustituir literales.
-2. **Componentes**: migrar los ocho componentes listados al nuevo sistema.
-3. **Shell**: reestilizar rail/topbar/section bar/breadcrumb sin tocar rutas.
-4. **Datos**: `OrbitView` y `WaveformWidget` leen `current_tokens()`.
-5. **Verificación**: contraste, hex, componentes y regresión UI con capturas.
+### 6.2 TopBar
 
-Cada fase se commitea por separado con `[skip ci]` y regresión dirigida.
+| Parte | Especificación |
+|---|---|
+| Fondo / borde | `ground`; borde inferior 1 px `hairline` |
+| Isotipo | 20×20: «A» geométrica de dos trazos en `accent`, dibujada como SVG propio en `resources/icons/brand.svg` (sin marca de terceros). Margen izquierdo 16 |
+| Marca | «AcademicCore», `font_section` (16/600), `ink`, 8 tras el isotipo. Oculta con el rail plegado |
+| SearchField | `QPushButton` `objectName="SearchButton"` (el contrato actual se mantiene), 320×32, fondo `field`, borde 1 px `hairline`, `radius_md`; icono `search` 16 `secondary` a 10 px; texto «Buscar asignaturas, circuitos…» 14 `secondary`; a la derecha, insignia «Ctrl K» (12/600 `secondary` sobre `control`, `radius_sm`, padding 2×6). Hover: borde `border_control`. Foco: borde 2 px `accent` |
+| Centrado | Centro de SearchField = centro de la ventana (no del área de contenido). Si no cabe (ventana < 900 px), se alinea a la izquierda tras la marca con 24 de hueco |
+| ContextChip | `objectName="ContextChip"`, alto 32, fondo `control`, `radius_md`, padding 0×12, texto 14 `ink`, prefijo de icono `graduation-cap` 16 |
 
-## 6. Criterios de aceptación
+### 6.3 NavTree (sustituye a `NavRail`)
 
-1. Todo color visible sale de `Tokens`; no hay hex literal fuera de `theme.py`
-   salvo excepciones documentadas en el propio test.
-2. Cada par de la tabla WCAG §3.5 del spec de diseño pasa AA.
-3. `StatusPill` usa el mapa S-01 (`COMPUTING`, `NEEDS REVIEW`, `ERROR` +
-   tooltip) y nunca muestra un sello que el motor no produjo.
-4. Siguen funcionando las 17 pestañas, el rail, `Ctrl+K`, el breadcrumb y
-   «Crear asignatura…».
-5. Claro/oscuro/sistema y `reduce motion` siguen operativos.
-6. Tests dirigidos de UI/UX/producto en verde; capturas offscreen a escala 1.0
-   guardadas como evidencia.
-7. No se afirma DPI físico, suite completa ni CI.
+Implementación: un `QWidget` con `QVBoxLayout` de botones, sin `QTreeView`:
+pocos ítems y control total del pintado y del foco.
 
-## 7. Verificación prevista
+| Parte | Especificación |
+|---|---|
+| Contenedor | Ancho 224 (expandido) / 64 (plegado); fondo `ground`; borde derecho 1 px `hairline`; márgenes 8 izq./der., 12 arriba, 8 abajo; desplazable en vertical si no cabe |
+| Grupo (Inicio, Aprender, Practicar, Circuitos electrónicos) | `QToolButton` `role="nav-group"`, alto 32, `radius_lg`, padding izq. 8; icono 18 `secondary`; texto 14/400 `ink`, a 8 del icono (empieza en x = 40 del rail); chevron 16 `secondary` a 8 del borde derecho, solo si el grupo tiene subítems. Inicio no tiene chevron |
+| Hueco entre grupos | 8 extra antes de cada grupo salvo el primero |
+| Subítem | `QToolButton` `role="nav-item"`, alto 28, `radius_lg`; texto 14/400 `ink` en x = 40; sin icono |
+| Guía | Línea vertical 1 px `hairline` en x = 25 (centro del icono del grupo), desde el primer subítem hasta el último |
+| Activo (grupo sin subítems o subítem) | Pastilla a todo el ancho interior (208 px), fondo `accent_soft`, texto 600 `ink`; en subítems, marcador de 2×16 px en `accent` sobre la guía (x = 24–26), centrado en vertical |
+| Grupo que contiene el activo | Texto 600; icono en `accent_text` |
+| Hover | Fondo `hover` |
+| Foco | Borde 2 px `accent` (FocusRing), radio `radius_lg` |
+| Plegado / desplegado | Clic en el grupo: si está plegado, despliega y navega a la última sección visitada del área (`_open_area`, sin cambios); si está desplegado y es el área actual, pliega. El estado de cada grupo se guarda en `QSettings` `shell/nav_expanded/<area>`; por defecto, todos desplegados |
+| Insignias (`NavBadge`) | Píldora de 20 de alto, padding 0×8, 12/600; neutra (`badge_bg` / `secondary`) o de acento (`accent` / `accent_ink`). **Solo dos fuentes permitidas en esta fase:** Inicio → número de elementos que lista hoy la sección «Próximamente» de Inicio (mismo servicio y misma ventana de fechas; no se define una ventana nueva); Sesiones → nada (en la maqueta pone «Badges», que es texto de relleno). Valor 0 o sin dato: no se pinta |
+| Bloque inferior | Divisor 1 px `hairline` con 8 de margen vertical; ítems (alto 32, icono 18): Ajustes (`settings`), Apariencia (`palette`), Datos (`database`), Acerca de (`info`). Los tres últimos navegan a `settings` y llaman a `SettingsPanel.focus_section("appearance" \| "data" \| "about")`, un método nuevo que desplaza la vista y da el foco al primer control de esa sección (las secciones ya existen: Apariencia, Datos, Acerca de, Diagnóstico) |
+| Plegar el rail | Último ítem del bloque inferior: icono `panel-left-close` / `panel-left-open`, texto «Contraer». Animación `motion_slow` `OutCubic` (sin cambios) |
+| Plegado (64) | Solo iconos de grupo y del bloque inferior, centrados (pastilla de 48×32); los subítems se ocultan; tooltip con la etiqueta; con `Ctrl+N` se mantiene la navegación |
+| Señales públicas | `route_requested(str)` (id de área **o** id de ruta), `collapsed_changed(bool)`, `set_area(area)` y nuevo `set_route(route_id)` |
+| Accesibilidad | `accessibleName` = etiqueta; los grupos exponen «expandido» o «contraído» en `accessibleDescription`; `Tab` recorre los ítems visibles; `←` pliega y `→` despliega el grupo con foco |
 
-- `test_theme_contrast.py` (nuevo): pares WCAG desde `Tokens`.
-- `test_theme_no_hex.py` (nuevo): escaneo de `src/academic_core/ui/**/*.py`
-  buscando literales hexadecimales fuera de `theme.py`.
-- Tests de componentes: `test_ui_components.py` (nuevo).
-- Regresión: `tests/test_ui*.py`, `tests/test_ux*.py`, `tests/test_product_*.py`,
-  `tests/test_f15*.py`.
-- Comandos exactos se registrarán en el plan de implementación.
+Corrige D2: todos los ítems llevan `QSizePolicy.Expanding` en horizontal; el
+`setSizePolicy` sin efecto de `shell.py:111` desaparece.
 
-## 8. Matriz de trazabilidad
+### 6.4 PageHeader (nuevo, `ui/workspace.py`)
 
-| Ítem | Implementación prevista | Supuesto | Test | Estado |
-|---|---|---|---|---|
-| Tokens ampliados | `theme.py` | Qt acepta px y ms como enteros/strings | `test_theme_*` | DISEÑADO |
-| QSS sin literales | `theme.py::build_qss` | roles ya presentes en widgets | `test_theme_no_hex` | DISEÑADO |
-| Componentes unificados | `workspace.py`, `dialogs.py`, `search.py` | sin cambiar señales públicas | `test_ui_components` | DISEÑADO |
-| Shell reestilizado | `shell.py`, `main_window.py` | 17 rutas inmutables | `test_ui*`, `test_ux*` | DISEÑADO |
-| Datos desde tokens | `orbit_view.py`, `waveform.py` | `current_tokens()` disponible | regresión visual offscreen | DISEÑADO |
-| Honestidad de estados | `StatusPill` + S-01 | sellos reales disponibles | `test_status_vocabulary` | YA IMPLEMENTADO, se reutiliza |
+```python
+class PageHeader(QFrame):          # objectName="PageHeader"
+    crumb_clicked = Signal(str)
+    def __init__(self, title: str, parent=None): ...
+    def set_crumbs(self, trail: list[tuple[str, str | None]]) -> None: ...  # = TopBar.set_crumbs hoy
+    def set_title(self, text: str) -> None: ...
+    def set_subtitle(self, text: str) -> None: ...   # opcional; vacío = oculto
+    def set_primary(self, button: QPushButton | None) -> None: ...
+    def add_secondary(self, button: QPushButton) -> None: ...
+    def add_overflow(self, action: QAction) -> None: ...   # menú «…»
+    def set_status(self, label: QLabel | None) -> None: ...  # la pill existente de la página
+```
 
-## 9. Riesgos y límites
+| Parte | Especificación |
+|---|---|
+| Márgenes | 12 arriba, 12 izq./der., 12 abajo (hasta el primer panel) |
+| Fila 1 (alto 20) | Miga 12/400 `secondary`; tramos clicables con hover `ink` y subrayado; separador «›» `secondary` con 6 a cada lado; último tramo `ink`. A la derecha: `Estado` 12/400 `secondary` + 8 + pill |
+| Fila 2 (alto 32) | Título 22/600 `ink`, con elipsis si no cabe (tooltip con el texto completo). A la derecha, de izquierda a derecha: secundarias → «…» → primaria, con 8 de hueco |
+| Subtítulo | 13/400 `secondary` bajo el título, 4 de hueco. Solo en Señales («Laboratorio de Señales y Sistemas (ETSETB / UPC)») |
+| Botón secundario | 32 de alto, fondo `control`, `radius_md`, padding 0×12, icono 16 `ink` + 6 + texto 14/400 `ink`; hover `control_hover`; pressed `control_pressed`; deshabilitado `disabled_bg` + `tertiary` |
+| Botón primario | Igual, con fondo `accent` y texto/icono `accent_ink` 600; hover y pressed `accent_hover`; foco 2 px `ink` |
+| Menú «…» | `IconButton` (`ellipsis`) 32×32; `QMenu` con las acciones de `add_overflow` |
+| Desbordamiento | Si las secundarias no caben, las últimas pasan al «…» en orden inverso. La primaria y la pill nunca se ocultan |
+| Regla de una primaria | `set_primary` admite como mucho un botón. Un test recorre las 20 rutas y falla si hay más de un `class="primary"` **visible** por página (D16) |
+| EmptyState frente a primaria | El botón de un `EmptyState` lleva `class="primary"` solo si la página no tiene primaria o si está deshabilitada; si no, `class` vacío (secundario) |
 
-- Qt no reproduce desenfoque/tipografía de las maquetas; se acepta fidelidad
-  sistémica.
-- Las capturas contienen datos falsos; no se copian.
-- U-10 residual y S-08 quedan fuera de alcance y siguen declarados.
-- Este spec no autoriza tocar motores ni datos; cualquier desviación requiere
-  una decisión nueva.
+La miga sale de la `TopBar` (`TopBar.set_crumbs` pasa a `PageHeader`), con
+los mismos textos que hoy (`crumb_texts`).
 
-## 10. Cierre
+### 6.5 ContextChip y panel de contexto (Aprender)
 
-Una vez aprobado este spec por el usuario, se invoca `writing-plans` para
-generar el plan de implementación por fases. No se ha escrito código de este
-subproyecto en este documento.
+El árbol académico de las páginas de asignatura pasa a ser un `Panel` titulado
+«Árbol académico», de 248 de ancho, cuya cabecera lleva `IconButton` `plus`
+(«Añadir nivel…», hoy `btn_add`) y `trash-2` («Eliminar», hoy `btn_del`).
+«Crear asignatura…» (hoy `btn_create_subject`) pasa a ser la **primaria** del
+`PageHeader` de Resumen, Actividades, Notas y Planificación (D3).
+
+### 6.6 Menú nativo y barra de estado (D7)
+
+Inventario actual (`main_window.py:338-356`, `640-666`) y acceso alternativo:
+
+| Acción | Acceso tras el cambio |
+|---|---|
+| Ver › Apariencia (sistema/claro/oscuro) | Ajustes › Apariencia (ya existe) + rail › Apariencia |
+| Ver › Pantalla completa (`F11`) | `fullscreen_action` se añade a la ventana con `self.addAction(...)` para conservar `F11` + comando de paleta «Pantalla completa» |
+| Ver › Información de la sesión (`session_dock`) | Comando de paleta «Información de la sesión» + botón en Ajustes › Diagnóstico |
+| Ir › (11 destinos) | Rail + paleta (los destinos ya están en la paleta) |
+| Ir › Circuitos electrónicos: Módulos… | Comando de paleta «Módulos de circuitos…» + entrada en el «…» de Circuitos |
+
+Implementación: `self.menuBar().setVisible(False)`. Los objetos `QMenu` y
+`go_menu` **se conservan**: `test_product_navigation.py:26,35` y
+`test_product_windows.py:54` los recorren y siguen siendo válidos.
+`statusBar().hide()`; la ruta de la BD ya se ve en Ajustes › Datos.
+
+`SearchDialog` gana un tercer tipo de fila, `("command", callable)`, con las
+etiquetas «Pantalla completa», «Información de la sesión» y «Módulos de
+circuitos…», que se filtran por texto como las rutas.
+
+## 7. Componentes del cuerpo
+
+### 7.1 Panel y PanelHeader (`ui/workspace.py:Panel`)
+
+| Parte | Especificación |
+|---|---|
+| Marco | `QFrame#Panel`: fondo `card`, borde 1 px `hairline`, `radius_md` |
+| Cabecera | Alto 32, fondo `card_header`, divisor inferior 1 px `hairline`, esquinas superiores `radius_md`; padding 0×12; título 14/400 `ink` (`PanelTitle`); a la derecha, `actions` (`QHBoxLayout`, hueco 4) |
+| Cuerpo | Padding 12 (Compact) / 16 (Standard); hueco 8 / 12 |
+| Acciones de cabecera | Solo `IconButton` o botón subtle con manejador real. **Prohibido** poner iconos sin acción para imitar la maqueta (⛶ ⧉ 🗑 ⤢) |
+| Plegable | `Panel(title, collapsible=True)`: chevron `chevron-down` / `chevron-right` como última acción; plegado = solo cabecera; estado en `QSettings` `panel/<page>/<title>` |
+| Maximizable | `Panel(title, maximizable=True)`: `maximize-2` oculta los otros paneles de la página y `minimize-2` los restaura. Solo en «Circuito» (Circuitos) y «Visualización» (Análisis, Laboratorio) |
+
+### 7.2 IconButton (nuevo)
+
+28×28 (Compact) o 32×32 (Standard), icono 16 `secondary`; hover fondo
+`hover` e icono `ink`; pressed `pressed`; `radius_md`; `accessibleName` y
+tooltip **obligatorios**: el constructor exige `name: str` y falla con
+`ValueError` si recibe una cadena vacía.
+
+### 7.3 Tabs (nuevo; sustituye al estilo actual de `QTabBar` dentro de paneles)
+
+`QTabBar` con `role="content-tabs"`: alto 32, padding 0×12, texto 14/400
+`secondary`; activo 14/600 `accent_text` con subrayado de 2 px `accent` a
+todo el ancho de la pestaña; hover texto `ink`; divisor inferior 1 px
+`hairline` a todo el ancho del panel. Sin fondo de pastilla. Aplica a:
+Captura | Editor de circuito (Lógica), Pasos | Gráfica | Gráfica 3D
+(Matemáticas), Magnitudes… (Física), Muestras x[n] | Espectro… (Señales) y
+Esquema | Componentes | Netlist | Transformar | Control (Circuitos).
+
+### 7.4 Listas de temas (D10, D15)
+
+Las 14 pestañas de Matemáticas y las 12 prácticas de Señales pasan a un
+`Panel` izquierdo «Temas» / «Prácticas» de 240 de ancho, con un
+`QListWidget` de filas de 28, texto 14 y selección `accent_soft` + 600. Las
+etiquetas no cambian.
+
+### 7.5 KeyValueGrid (evolución de `KeyValueList`)
+
+Bloque con fondo `inset`, borde 1 px `hairline`, `radius_md` y padding 8×12.
+Fila de cabecera opcional (clave 13/400 `ink` + valor a la derecha) con
+divisor inferior. Filas de 22: clave 13/400 `secondary` a la izquierda, valor
+13/600 `ink` con `tnum` a la derecha. El valor se colorea (`success_ink`,
+`error_ink`…) **solo** si se pasa un `UiState` real. Dos bloques en paralelo
+con 8 de hueco cuando el panel mide ≥ 480 px.
+
+### 7.6 Metric
+
+Fondo `inset`, borde 1 px `hairline`, `radius_md`, padding 8×12; etiqueta
+12 `secondary`, valor 18/600 `tnum`, unidad 13 `secondary`.
+
+### 7.7 StatusPill
+
+QSS `QLabel[role="pill"]`: `min-height: 24px; max-height: 24px;
+border-radius: 12px; padding: 0 10px; font-size: 12px; font-weight: 600;`.
+Política de tamaño `Fixed` en vertical y `Maximum` en horizontal, para que no
+se estire (D1, D6). Colores por estado: sin cambios.
+
+### 7.8 EmptyState
+
+Icono 24 `secondary` (opcional), título 16/600 `ink`, texto 13 `secondary`,
+`wordWrap` en ambos (D12), ancho máximo 360 centrado, botón según §6.4.
+Padding vertical 32.
+
+### 7.9 Campos
+
+Alto 32 (Standard) / 28 (Compact); fondo `field`; borde 1 px
+`border_control`; `radius_md`; padding 0×10; foco con borde 2 px `accent` y
+padding 0×9. Selectores QSS: `QLineEdit, QTextEdit, QPlainTextEdit,
+QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit` (añade `QDoubleSpinBox` y
+`QPlainTextEdit`, D5). Etiqueta **encima** del campo, 13 `secondary`, con 4
+de hueco (D8).
+
+### 7.10 Tablas
+
+Cabecera `card_header`, 12/600 `secondary`, alto 28; filas 28 (Compact) /
+36 (Standard); sin cebra; selección `accent_soft`; borde exterior 1 px
+`hairline`, `radius_md`.
+
+### 7.11 Gráficas (base para B)
+
+`PlotView` y las vistas de `signals_plots.py`: fondo `card`; rejilla 1 px
+`hairline`; ejes y etiquetas 12 `secondary`; leyenda arriba a la derecha
+dentro del área de dibujo (muestra de trazo de 16×2 + 6 + nombre 12
+`secondary`, 12 de hueco entre entradas); series de `Tokens.series`. Ningún
+`QColor(r, g, b)` literal (D11).
+
+## 8. Maquetación por ruta
+
+Notación: **P** = primaria, S = secundarias (en orden), «…» = desbordamiento,
+Pill = la que hay hoy en la página. Los textos son los actuales salvo los
+marcados con ✎.
+
+### 8.0 Una página propia por módulo (decisión del usuario)
+
+#### 8.0.1 Laboratorios
+
+**Hoy:** Aeroespacial no tiene página propia. `OrbitPanel` vive dentro del
+`QStackedWidget` de `EngineeringPanel` (`circuits.py:107-114`), las dos rutas
+apuntan al mismo objeto (`main_window.py:408`: `"aerospace":
+self.engineering_panel`) y se alterna con `set_workspace`
+(`main_window.py:489-490`, `circuits.py:571-573`). Consecuencia medida: como
+un `QStackedWidget` toma el mínimo del hijo más grande, Aeroespacial hereda los
+**5424 px** de ancho mínimo de Circuitos, aunque `OrbitPanel` solo pide
+**645 px**.
+
+**Regla:** cada módulo de laboratorio es un widget de página propio, de primer
+nivel en `self.tabs` y sin contenedores compartidos:
+
+| Ruta | Widget de página | Hoy |
+|---|---|---|
+| `engineering/circuits` | `EngineeringPanel` (solo circuitos) | Comparte con Aeroespacial |
+| `engineering/analysis` | `SimulationPanel` | Propio |
+| `engineering/lab` | `VirtualLabPanel` | Propio |
+| `engineering/digital-logic` | `LogicAnalyzerPanel` | Propio |
+| `engineering/aerospace` | **`OrbitPanel`**, como `self.aerospace_panel` | Dentro de `EngineeringPanel` |
+| `engineering/signals` | Página diferida de Señales | Propio |
+
+**Cambios exactos:**
+1. `circuits.py`: `EngineeringPanel` deja de crear `OrbitPanel` y pierde
+   `workspaces`, `circuits_workspace` como contenedor intermedio y
+   `set_workspace`. El layout de circuitos cuelga directamente del panel.
+2. `main_window.py`: crea `self.aerospace_panel = OrbitPanel(app)`, lo añade a
+   `self.tabs` como el resto de páginas y pone
+   `_pages["aerospace"] = self.aerospace_panel`; se borra la rama
+   `if route.target in ("circuits", "aerospace")` (`:489-490`), y `:516` pasa a
+   `self.aerospace_panel.altitude_km.setFocus()`.
+3. **Sin alias** `EngineeringPanel.orbit_panel`: mantenerlo ocultaría que la
+   página ya no está dentro de Circuitos. Los tests se actualizan a la nueva
+   intención:
+   - `tests/test_ux_certification.py:95`: `win.engineering_panel.orbit_panel`
+     → `win.aerospace_panel`.
+   - `tests/test_ux_engineering.py:335-337`: en lugar de comprobar
+     `engineering_panel.workspaces.currentWidget()`, comprueba
+     `win.tabs.currentWidget() is win.aerospace_panel` (y
+     `is win.engineering_panel` al volver a Circuitos).
+   - `tests/test_product_aerospace.py` crea `OrbitPanel` directamente y no
+     cambia.
+4. Lo comprueba `test_one_page_per_route.py` (§8.0.3).
+
+#### 8.0.2 Sesiones, Plan y Dominio
+
+**Hoy:** las tres rutas apuntan al mismo `PracticePanel`
+(`main_window.py:164-165`, `:403-404`), que alterna tres vistas con un
+`QStackedWidget` (`practice.py:286-301`) mediante `set_workspace`
+(`main_window.py:491-492`). Las tres heredan el mismo ancho mínimo (624 px)
+y comparten estado.
+
+**Acoplamientos que hay que conservar** (leídos en el código):
+
+| Acoplamiento | Dónde | Cómo queda |
+|---|---|---|
+| «Practicar estas» del plan arranca un intento en Sesiones | `start_with` llama a `set_workspace("sessions")` (`practice.py:535-545`) | `PlanPanel.practice_requested = Signal(list)` emite `_plan_ids`; la ventana hace `navigate_to("practice/sessions")` y después `sessions_panel.start_with(ids)`. `start_with` ya no cambia de vista |
+| Entregar un intento refresca dominio y plan | `practice.py:669-670` | `SessionsPanel.attempt_submitted = Signal()`; la ventana llama a `mastery_panel.refresh()` y a `plan_panel.refresh()` |
+| `set_workspace` refrescaba todo al cambiar de vista | `practice.py:298-301`, `437-450` | `_show_route` llama a `page.refresh()` si la página es una de las tres; cada `refresh()` refresca **solo** su propia vista |
+| Ayudantes comunes | `_short` (`:479`), `_subjects` | `_short` pasa a función de módulo `short_text(text, n=44)`; `_subjects` a `subjects(app)` |
+
+**Cambios exactos:**
+1. `practice.py`: `PracticePanel` se sustituye por tres clases de página.
+   Cada una recibe `app`, usa `app.practice` y **conserva los nombres de
+   atributo actuales**, para no tocar más tests de los necesarios:
+   - `SessionsPanel`: `bank_box`, `question_list`, `question_panel`,
+     `result_panel`, `answer_form`, `tutor_panel`, `btn_import`, `btn_sample`,
+     `btn_start`, `btn_submit`, `hint_note`, `hint_status`, `verdict_list`,
+     `notice`, `status`, `state`, `attempt`, `result`, `_order`, `_start()`,
+     `start_with()`.
+   - `PlanPanel`: `plan_subject`, `plan_count`, `btn_plan`, `plan_list`,
+     `plan_note`, `plan_snapshot`, `btn_practice_plan`, `_plan_ids`.
+   - `MasteryPanel`: `mastery_subject`, `subject_metric`, `btn_rebuild`,
+     `concept_table`, `concept_stack`, `mastery_note`.
+   - Desaparecen `workspaces`, `sessions_workspace`, `plan_workspace`,
+     `mastery_workspace` y `set_workspace`. El layout de cada vista
+     (`_build_sessions`, `_build_plan`, `_build_mastery`) se monta
+     directamente en su página, sin cambios de estructura en esta fase.
+   - `MasteryBarDelegate` sigue en `practice.py` y lo usa `MasteryPanel`.
+2. `main_window.py`: crea `self.sessions_panel`, `self.plan_panel` y
+   `self.mastery_panel`; los añade a `self.tabs` con los títulos «Sesiones»,
+   «Plan» y «Dominio»; pone `_pages["sessions"|"plan"|"mastery"]` a cada uno;
+   borra la rama `elif route.target in ("sessions", "plan", "mastery")`
+   (`:491-492`); conecta las dos señales de la tabla.
+3. **Sin alias** `win.practice_panel`. Tests que se actualizan a la nueva
+   intención:
+   - `tests/test_ui_resizable_panels.py:130-212`: la fixture
+     `_practice_panel` pasa a tres fixtures (`_sessions_panel`,
+     `_plan_panel`, `_mastery_panel`); `host = panel.<x>_workspace` →
+     `host = panel`; se quitan las llamadas a `set_workspace`.
+   - `tests/test_ux_practice.py:359-375` (plan → práctica): se monta la
+     ventana (`_win`); tras `plan_panel.btn_practice_plan.click()`, se
+     comprueba `win.tabs.currentWidget() is win.sessions_panel`,
+     `win.sessions_panel._order == planned` y estado `RUNNING`.
+   - `tests/test_ux_practice.py:376-401`: `set_workspace("plan" |
+     "mastery")` → se usa `plan_panel` o `mastery_panel` de la misma ventana,
+     después de `sessions_panel.btn_submit.click()`.
+   - `tests/test_ux_practice.py:409-416`: el par (ruta, vista) pasa a
+     (ruta, página): `win.tabs.currentWidget() is win.<x>_panel`.
+   - `tests/test_ux_certification.py:105`: `win.practice_panel` →
+     `win.sessions_panel`.
+   - `tests/test_ux_polish.py:107`: → `win.plan_panel.plan_snapshot`;
+     `:144-146`: `question_list` en `win.sessions_panel`, `concept_table` en
+     `win.mastery_panel`.
+
+#### 8.0.3 Test de la regla
+
+`test_one_page_per_route.py`:
+- Las 20 rutas de `ROUTES` resuelven, vía `_pages[route.target]`, a **20
+  objetos distintos**.
+- Ninguna página contiene un `QStackedWidget` cuyos hijos sean páginas de
+  otras rutas.
+- `aerospace_panel.minimumSizeHint().width()` ≤ 700.
+- Las páginas de Sesiones, Plan y Dominio no comparten ningún widget.
+
+Todo §8.0 va en la **fase 0**.
+
+**Comprobado en el código:** las demás rutas ya tienen página propia
+(`main_window.py:398-408`).
+
+**Pendiente de comprobar al implementar:** que `refresh()` por separado no
+cambie lo que muestran Plan y Dominio tras una entrega. Lo cubren los tests
+de `test_ux_practice.py` citados arriba.
+
+### 8.1 Inicio y Aprender
+
+| Ruta | Densidad | PageHeader | Cuerpo |
+|---|---|---|---|
+| `home` | Standard | **Sin `PageHeader`** (la maqueta no muestra Inicio; se conserva la composición editorial) | Sin cambios salvo tokens; «Añadir una asignatura» sigue siendo la única primaria |
+| `learn/subject/summary`, `…/activities`, `…/grades`, `…/planning` | Standard | P «Crear asignatura…»; S «Nuevo ▾» (Tema, Entrega, Tarea, Examen), «Registrar nota» | Panel «Árbol académico» (248) + contenido |
+| `learn/mastery` | Compact (página propia `MasteryPanel`) | Sin P; S «Recalcular desde la evidencia» | Paneles «Dominio» y «Conceptos» |
+| `learn/library` | Standard | P «Importar archivo…»; S «Reindexar»; «…»: Generar documento, Exportar MD, Exportar HTML | El botón del `EmptyState` pasa a secundario |
+| `learn/documents` | Standard | P «Guardar (nueva versión)»; S «Nuevo…», «Abrir»; «…»: Validar, Vincular…, Ciclo de vida…, Exportar MD, Exportar HTML | Cabecera del panel «Editor de bloques»: `IconButton` `undo-2` / `redo-2`. Cuerpo: «Aplicar bloque», «Eliminar bloque», «Insertar párrafo después» y «Fijar título» como secundarios Compact (D13) |
+| `learn/math` | Compact | P «Calcular»; S «Ejemplo», «Copiar»; «…»: Exportar PNG, Enviar a…; «Cancelar» visible solo durante un cálculo | Panel «Temas» (§7.4) + panel de trabajo; navegación de pasos (`chevron-left`, `chevron-right`, `play`) en la cabecera del panel «Pasos» |
+| `learn/physics` | Compact | P ✎ «Calcular» (sin «⚡»; el atajo `Ctrl+Intro` va al tooltip); S «Cargar muestra»; Pill: la actual «Estado: Listo para calcular» ✎ sin el prefijo, que pasa a la etiqueta `Estado` | Panel «Configuración» con Dominio y Operación **apilados** (D15) |
+
+### 8.2 Practicar
+
+| Ruta | Densidad | PageHeader | Cuerpo |
+|---|---|---|---|
+| `practice/exercises` | Compact | P «Resolver»; S «Explicar», «Paso a paso»; Pill LISTO | Sin cambios de estructura |
+| `practice/sessions` | Compact (página propia `SessionsPanel`, §8.0.2) | P «Empezar intento»; S «Entregar intento», «Importar banco…», «Cargar ejemplo»; Pill LISTO | El botón del `EmptyState` («Cargar banco de ejemplo») es primario solo mientras «Empezar intento» esté deshabilitado |
+| `practice/plan` | Compact (página propia `PlanPanel`) | P «Crear plan» (sale del panel izquierdo); S «Practicar estas» | — |
+
+### 8.3 Circuitos electrónicos
+
+| Ruta | Densidad | PageHeader | Cuerpo |
+|---|---|---|---|
+| `engineering/circuits` | Compact (página propia, §8.0) | P «Calcular…»; S «Nuevo circuito», «Añadir componente», **«Análisis ▾»**, **«Dispositivos ▾»**, **«Importar ▾»**; «…»: Ejercicios…, Estado de los motores, Módulos de circuitos… | Panel «Proyectos» (cabecera: `plus` = «Nuevo proyecto», `trash-2` = «Eliminar»); panel «Circuitos»; panel «Circuito» maximizable con `Tabs` Esquema \| Componentes \| Netlist \| Transformar \| Control y, en la cabecera: `undo-2`, `redo-2`, `copy`, `scissors`, `clipboard-paste` y menús «Editar ▾», «Biblioteca ▾», «Versiones ▾» |
+| `engineering/analysis` | Compact | P «Ejecutar»; S «Encolar»; «…»: Cancelar, Reanudar, Arreglar (con su estado de habilitación actual); Pill LISTO | El `EmptyState` «Ejecutar análisis» pasa a secundario. «Registro de la ejecución» en la cabecera de «Resultados» |
+| `engineering/lab` | Compact | P «Añadir y ejecutar»; S «Nueva sesión», «Cargar…», «Guardar…», «Repetir el último»; Pill LISTO | `LabKit` sin fila de toolbar (las acciones pasan al `PageHeader`): corrige D1 de raíz; además, `root.addWidget(splitter, 1)` |
+| `engineering/digital-logic` | Compact | P «Capturar»; S «Verificar repetición», «Repetir traza»; «…»: Guardar traza…, Cargar traza…; Pill EN ESPERA | El selector «Circuito» y su descripción pasan al panel «Configuración»; `Tabs` Captura \| Editor de circuito |
+| `engineering/aerospace` | Compact | P «Calcular órbita»; S «Repetir»; Pill EN ESPERA | Página propia `OrbitPanel` (§8.0). LEO/MEO/GEO siguen como subtle en «Órbita»; `EmptyState` en «Vista de la órbita» (D14) |
+| `engineering/signals` | Compact | P ✎ «Analizar muestreo y aliasing»; S ✎ «Escuchar tono» (`volume-2`), ✎ «Detener audio» (`square`); subtítulo ETSETB/UPC | Panel «Prácticas» (§7.4); sin `setStyleSheet` local (`signals_lab.py:164`); `color:red` (`:499`, `:531`) → `error_ink` |
+
+**Reparto de las acciones de Circuitos** (71 botones visibles hoy, 70 textos
+únicos: «Nuevo proyecto» aparece dos veces). Es una **propuesta de
+agrupación**. Criterio de aceptación: el test
+`test_circuits_actions_reachable` enumera los 70 textos actuales y falla si
+alguno no es alcanzable desde un botón visible, un menú o la paleta.
+
+- **Análisis ▾:** Thévenin/Norton…, Laplace…, H(s)…, H(jω)…, Barrido…,
+  Salidas…, Incertidumbre (GUM)…, Punto de trabajo…, Regla de Mason…,
+  Hipótesis…, Explicar….
+- **Dispositivos ▾:** Curva I-V…, Carta de Smith…, Punto Q…, Etapa…,
+  Parámetros S…, Conmutación…, Conmutación BJT…, Trazador de curvas…,
+  Heterounión…, Realimentación…, Estabilidad…, Compensación…, Filtros…,
+  Osciladores…, Dispositivos y analógico…, Ruido del circuito…, LED…,
+  Fotodetector…, Célula solar…, Láser….
+- **Importar ▾:** Importar SPICE…, Importar KiCad…, Importar LTspice…,
+  Importar Falstad….
+- **Editar ▾** (cabecera de «Circuito»): Pegar en sitio, Duplicar, Agrupar,
+  Desagrupar, Entrar, Salir, Traer, Compartir.
+- **Biblioteca ▾:** Biblioteca…, Parámetros…, Bloques de serie…,
+  Componentes…, Importar componentes…, Importar .lib…, Nuevo componente….
+- **Versiones ▾:** Guardar versión, Versiones…, Exportar esquema….
+- Los `IconButton` y los botones descritos en la tabla cubren el resto.
+- Cada entrada de menú conserva su estado de habilitación actual.
+
+### 8.4 Ajustes
+
+| Ruta | Densidad | PageHeader | Cuerpo |
+|---|---|---|---|
+| `settings` | Standard | Título «Ajustes», sin acciones | Cuatro paneles (Apariencia, Datos, Acerca de, Diagnóstico), ancho máximo 720; Diagnóstico gana el botón «Información de la sesión»; nuevo `focus_section(name)` |
+
+## 9. QSS: reglas que cambian
+
+Fragmento normativo. `t` = `Tokens` y `s` = escala; ningún número fuera de
+`Tokens`.
+
+```css
+QWidget { font-family: FONT_STACK; font-size: {t.font_body.px}px; }
+QFrame#TopBar { background: {t.ground}; border-bottom: 1px solid {t.hairline}; }
+QFrame#NavTree { background: {t.ground}; border-right: 1px solid {t.hairline}; }
+QToolButton[role="nav-group"], QToolButton[role="nav-item"] {
+  background: transparent; border: 2px solid transparent; border-radius: {t.radius_lg}px;
+  color: {t.ink}; text-align: left; }
+QToolButton[role="nav-group"] { min-height: 32px; padding-left: 6px; }
+QToolButton[role="nav-item"]  { min-height: 28px; padding-left: 38px; }
+QToolButton[role^="nav"]:hover   { background: {t.hover}; }
+QToolButton[role^="nav"]:checked { background: {t.accent_soft}; font-weight: 600; }
+QToolButton[role^="nav"]:focus   { border-color: {t.accent}; }
+QFrame#PageHeader { background: transparent; }
+QLabel#PageTitle { font-size: 22px; font-weight: 600; color: {t.ink}; }
+QFrame#Panel { background: {t.card}; border: 1px solid {t.hairline}; border-radius: {t.radius_md}px; }
+QFrame#PanelHeader { background: {t.card_header}; border-bottom: 1px solid {t.hairline};
+  border-top-left-radius: {t.radius_md}px; border-top-right-radius: {t.radius_md}px; min-height: 32px; }
+QLabel#PanelTitle { font-size: 14px; font-weight: 400; color: {t.ink}; }
+QPushButton { background: {t.control}; color: {t.ink}; border: 2px solid transparent;
+  border-radius: {t.radius_md}px; padding: 0 12px; min-height: 28px; }
+QPushButton:hover { background: {t.control_hover}; }  QPushButton:pressed { background: {t.control_pressed}; }
+QWidget[density="standard"] QPushButton { min-height: 32px; }
+QTabBar[role="content-tabs"]::tab { background: transparent; color: {t.secondary};
+  padding: 0 12px; min-height: 32px; border-bottom: 2px solid transparent; }
+QTabBar[role="content-tabs"]::tab:selected { color: {t.accent_text}; font-weight: 600;
+  border-bottom: 2px solid {t.accent}; }
+QLabel[role="pill"] { min-height: 24px; max-height: 24px; border-radius: 12px; padding: 0 10px; }
+```
+
+Notas: `padding-left` del subítem (38) + borde (2) = texto en x = 40 del
+interior del ítem; el pintado de la guía y del marcador lo hace `NavTree`
+en su `paintEvent`, no el QSS.
+
+## 10. Fases (un commit `[skip ci]` por fase, cada una con sus tests)
+
+| Fase | Contenido | Termina cuando |
+|---|---|---|
+| 0 | Una página por ruta: Aeroespacial, Sesiones, Plan y Dominio (§8.0); D1 (`lab_view.py:720` con stretch 1; pill `Fixed` en vertical), D2, D5, D6 y D12 | `test_one_page_per_route.py` y `test_layout_defects.py` en verde |
+| 1 | Tokens §4 + QSS §9 + Anexo A como test | `test_theme_contrast.py`, `test_theme_no_hex.py` |
+| 2 | Iconos §5 | `test_icons_present.py` |
+| 3 | `IconButton`, `Panel`/`PanelHeader`, `Tabs`, `KeyValueGrid`, `Metric`, `EmptyState`, `PageHeader` | `test_ui_components.py` |
+| 4 | Shell: `TopBar`, `NavTree`, fuera `SectionBar`, menú y barra de estado ocultos, comandos de paleta | `test_shell_navtree.py`, `test_ux*`, `test_product_*` |
+| 5a | Páginas que salen en las maquetas: Laboratorio, Análisis, Lógica digital | Capturas claro/oscuro + `test_single_primary` en esas rutas |
+| 5b | Circuitos (D4, D15, 70 acciones) y maquetación de Aeroespacial | `test_circuits_actions_reachable`, sin scroll horizontal |
+| 5c | Señales, Matemáticas, Física (D10, D11, D17) | Sin scroll horizontal; capturas en oscuro |
+| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16) | `test_single_primary` en las 20 rutas |
+| 6 | Actualizar `DESIGN-SYSTEM-2026.md` (acento, radios, tipografía, bordes, navegación) y `DESIGN.md` como puntero | Revisión |
+| 7 | Verificación final §11 | Checklist M1–M20 clasificado |
+
+## 11. Verificación
+
+### 11.1 Tests nuevos (aserciones exactas)
+
+| Test | Comprueba |
+|---|---|
+| `test_layout_defects.py` | Lab y Sesiones a 1440×900: alto de la pill = 24 y alto de la fila del `PageHeader` ≤ 80. Pill a 18 px de contenido → alto 24. `QDoubleSpinBox` y `QSpinBox` con el mismo `sizeHint().height()` |
+| `test_theme_contrast.py` | Los 80 pares del Anexo A, con su umbral, para `LIGHT` y `DARK` |
+| `test_theme_no_hex.py` | En `ui/**/*.py` salvo `theme.py`: sin `#[0-9A-Fa-f]{3,8}`, sin `QColor(<int>, …)`, sin `color:\s*(red\|white\|black\|blue\|green)`; excepciones listadas en el propio test con su motivo |
+| `test_icons_present.py` | Existe cada SVG de §5 y `make_icon` devuelve un `QIcon` no nulo |
+| `test_ui_components.py` | `IconButton("")` lanza `ValueError`; `PageHeader.set_primary` con un segundo botón sustituye al primero; el «…» recoge las secundarias que no caben a 900 px; `Panel(collapsible=True)` pliega a 32 de alto |
+| `test_shell_navtree.py` | Las 20 rutas son alcanzables desde el rail; los ítems activos miden todos 208 de ancho expandidos; plegado a 64, los subítems no se ven; `Ctrl+1…5` siguen navegando; F11 sigue con el menú oculto |
+| `test_single_primary.py` | Ninguna de las 20 rutas tiene más de un `QPushButton[class="primary"]` visible y habilitado |
+| `test_no_horizontal_overflow.py` | A 1440×900, `page.minimumSizeHint().width()` ≤ ancho disponible en las 20 rutas (1176 px hoy con rail de 216; 1168 con el rail de 224). Medido con `QT_QPA_FONTDIR`: hoy fallan Circuitos 5424, Aeroespacial 5424 (heredado, §8.0), Matemáticas 1224 y Física 1180; Lógica 1115 cabe en 1168 por 53 px |
+| `test_circuits_actions_reachable.py` | Los 70 textos de acción de §8.3 |
+
+### 11.2 Regresión
+
+```text
+python -m pytest tests/test_ui*.py tests/test_ux*.py tests/test_product_*.py tests/test_f15*.py -q
+```
+
+Los tests que hoy dependen de `SectionBar` o de la miga en la `TopBar` se
+**actualizan a la nueva intención** (rail o `PageHeader`), cada cambio
+justificado en su commit. Nunca se borra un test para que pase.
+
+### 11.3 Capturas
+
+```text
+QT_QPA_PLATFORM=offscreen  QT_QPA_FONTDIR=C:/Windows/Fonts  ACORE_DATA_DIR=<temporal>
+QSettings.setDefaultFormat(IniFormat); QSettings.setPath(IniFormat, UserScope, <temporal>)
+theme.save_mode("light" | "dark")      # apply_theme por sí solo no basta
+ventana 1440×900; navigate_to(clave); esperar ≥ 0,6 s; win.grab()
+```
+
+20 rutas × 2 temas. Además, Laboratorio, Análisis y Lógica a 989×575 (el
+tamaño equivalente de la maqueta) para compararlos lado a lado con las
+maquetas 1, 3 y 4.
+
+### 11.4 Checklist de fidelidad
+
+Cada M1–M20 de la auditoría queda en **cumple** / **desviación §3.3** /
+**fuera (B/C)**, con la captura que lo demuestra. Si alguno queda sin
+clasificar, la fase 7 no se cierra.
+
+### 11.5 Qué no se afirmará
+
+DPI físico, render en ventana real (solo *offscreen*), suite completa o CI si
+no se han ejecutado, ni «idéntico a la maqueta»: la fidelidad es la de las
+tablas de este spec.
+
+## 12. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Separar páginas compartidas rompe tests que usan `practice_panel`, `orbit_panel` o `set_workspace` | Lista cerrada de tests y de su nueva aserción en §8.0; fase 0 aislada |
+| Quitar la `SectionBar` rompe tests de navegación | Fase 4 aislada; tests actualizados a la intención |
+| La agrupación de las 70 acciones no encaja con el dueño del módulo | Es propuesta; el test garantiza que no se pierde ninguna |
+| Nombres de Lucide renombrados entre versiones | Fijar la versión y `test_icons_present` |
+| DS-2026 desfasado | Fase 6 obligatoria |
+| La maqueta es más densa de lo accesible | Desviaciones D-1…D-6 documentadas |
+| `QFontInfo` resuelve «Segoe UI» y no «Variable» en algunas máquinas | Anchos medidos con la fuente resuelta; holgura de 8 px en el rail |
+
+## 13. Cierre
+
+Al aprobarse, se invoca `writing-plans` con las fases de §10. Este documento
+no contiene código de producción; los fragmentos de §6.4 y §9 son contratos.
+
+## Anexo A. Pares de contraste (calculados, WCAG 2.x)
+
+Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la fase 1 lo sustituye.
+
+| Tema | Texto/elemento | Fondo | Ratio | Umbral | Resultado |
+|---|---|---|---|---|---|
+| Claro | `ink` #111111 | `ground` #F8F9FA | 17.91 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `card` #FFFFFF | 18.88 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `card_header` #F4F5F7 | 17.31 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `control` #E3E6EC | 15.10 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `control_hover` #D8DCE4 | 13.74 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `control_pressed` #CDD2DB | 12.44 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `inset` #F1F2F5 | 16.87 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `field` #F4F5F7 | 17.31 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `accent_soft` #E1E8F1 | 15.30 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `hover` #EDEFF2 | 16.39 | 4.5 | Pasa |
+| Claro | `ink` #111111 | `badge_bg` #DDE3EA | 14.61 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `ground` #F8F9FA | 6.80 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `card` #FFFFFF | 7.16 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `card_header` #F4F5F7 | 6.57 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `control` #E3E6EC | 5.73 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `control_hover` #D8DCE4 | 5.21 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `control_pressed` #CDD2DB | 4.72 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `inset` #F1F2F5 | 6.40 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `field` #F4F5F7 | 6.57 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `accent_soft` #E1E8F1 | 5.81 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `hover` #EDEFF2 | 6.22 | 4.5 | Pasa |
+| Claro | `secondary` #54585D | `badge_bg` #DDE3EA | 5.54 | 4.5 | Pasa |
+| Claro | `accent_text` #2F5A88 | `card` #FFFFFF | 7.15 | 4.5 | Pasa |
+| Claro | `accent_text` #2F5A88 | `ground` #F8F9FA | 6.78 | 4.5 | Pasa |
+| Claro | `accent_text` #2F5A88 | `accent_soft` #E1E8F1 | 5.79 | 4.5 | Pasa |
+| Claro | `accent_text` #2F5A88 | `card_header` #F4F5F7 | 6.55 | 4.5 | Pasa |
+| Claro | `accent_text` #2F5A88 | `inset` #F1F2F5 | 6.38 | 4.5 | Pasa |
+| Claro | `accent_ink` #FFFFFF | `accent` #3F72A7 | 5.03 | 4.5 | Pasa |
+| Claro | `accent_ink` #FFFFFF | `accent_hover` #2F5A88 | 7.15 | 4.5 | Pasa |
+| Claro | `accent` #3F72A7 | `card` #FFFFFF | 5.03 | 3.0 | Pasa |
+| Claro | `accent` #3F72A7 | `ground` #F8F9FA | 4.77 | 3.0 | Pasa |
+| Claro | `accent` #3F72A7 | `card_header` #F4F5F7 | 4.61 | 3.0 | Pasa |
+| Claro | `border_control` #84888D | `card` #FFFFFF | 3.57 | 3.0 | Pasa |
+| Claro | `border_control` #84888D | `field` #F4F5F7 | 3.27 | 3.0 | Pasa |
+| Claro | `border_control` #84888D | `ground` #F8F9FA | 3.38 | 3.0 | Pasa |
+| Claro | `success_ink` #166534 | `success_bg` #E6F4EA | 6.28 | 4.5 | Pasa |
+| Claro | `warning_ink` #8A5300 | `warning_bg` #FFF1D6 | 5.67 | 4.5 | Pasa |
+| Claro | `error_ink` #B42318 | `error_bg` #FDE8E6 | 5.59 | 4.5 | Pasa |
+| Claro | `info_ink` #2F5A88 | `info_bg` #E1E8F1 | 5.79 | 4.5 | Pasa |
+| Claro | `idle_ink` #5C5C5A | `idle_bg` #ECECE9 | 5.66 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `ground` #111111 | 17.32 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `card` #1A1A1A | 15.96 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `card_header` #202020 | 14.94 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `control` #2A2D32 | 12.67 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `control_hover` #33373D | 10.98 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `control_pressed` #34373D | 10.95 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `inset` #1E1F22 | 15.12 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `field` #202020 | 14.94 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `accent_soft` #1E2A36 | 13.38 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `hover` #26282C | 13.54 | 4.5 | Pasa |
+| Oscuro | `ink` #F5F5F5 | `badge_bg` #2A2D32 | 12.67 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `ground` #111111 | 7.22 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `card` #1A1A1A | 6.66 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `card_header` #202020 | 6.23 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `control` #2A2D32 | 5.28 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `control_hover` #33373D | 4.58 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `control_pressed` #34373D | 4.56 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `inset` #1E1F22 | 6.30 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `field` #202020 | 6.23 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `accent_soft` #1E2A36 | 5.58 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `hover` #26282C | 5.65 | 4.5 | Pasa |
+| Oscuro | `secondary` #A0A0A0 | `badge_bg` #2A2D32 | 5.28 | 4.5 | Pasa |
+| Oscuro | `accent_text` #9DBBDA | `card` #1A1A1A | 8.75 | 4.5 | Pasa |
+| Oscuro | `accent_text` #9DBBDA | `ground` #111111 | 9.49 | 4.5 | Pasa |
+| Oscuro | `accent_text` #9DBBDA | `accent_soft` #1E2A36 | 7.33 | 4.5 | Pasa |
+| Oscuro | `accent_text` #9DBBDA | `card_header` #202020 | 8.19 | 4.5 | Pasa |
+| Oscuro | `accent_text` #9DBBDA | `inset` #1E1F22 | 8.28 | 4.5 | Pasa |
+| Oscuro | `accent_ink` #0A1A1F | `accent` #82A8CF | 7.16 | 4.5 | Pasa |
+| Oscuro | `accent_ink` #0A1A1F | `accent_hover` #9DBBDA | 8.94 | 4.5 | Pasa |
+| Oscuro | `accent` #82A8CF | `card` #1A1A1A | 7.00 | 3.0 | Pasa |
+| Oscuro | `accent` #82A8CF | `ground` #111111 | 7.60 | 3.0 | Pasa |
+| Oscuro | `accent` #82A8CF | `card_header` #202020 | 6.56 | 3.0 | Pasa |
+| Oscuro | `border_control` #6A6A6A | `card` #1A1A1A | 3.22 | 3.0 | Pasa |
+| Oscuro | `border_control` #6A6A6A | `field` #202020 | 3.01 | 3.0 | Pasa |
+| Oscuro | `border_control` #6A6A6A | `ground` #111111 | 3.49 | 3.0 | Pasa |
+| Oscuro | `success_ink` #6FD08C | `success_bg` #17301F | 7.49 | 4.5 | Pasa |
+| Oscuro | `warning_ink` #F2B84B | `warning_bg` #3A2A0B | 7.74 | 4.5 | Pasa |
+| Oscuro | `error_ink` #FF8A80 | `error_bg` #3D1917 | 6.81 | 4.5 | Pasa |
+| Oscuro | `info_ink` #9DBBDA | `info_bg` #1E2A36 | 7.33 | 4.5 | Pasa |
+| Oscuro | `idle_ink` #A0A0A0 | `idle_bg` #262626 | 5.79 | 4.5 | Pasa |
