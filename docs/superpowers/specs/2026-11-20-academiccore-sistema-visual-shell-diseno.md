@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–2 hechas (ver «Registro de implementación» al final); fases 3–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–3 hechas (ver «Registro de implementación» al final); fases 4–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -892,3 +892,41 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 - `tests/test_icons_present.py`: existencia de los 32 SVG, sumas, `QIcon` no nulo,
   que el pintado usa el token (±1 por canal donde se solapan trazos) y el estado
   activo. Lo visual (aspecto a 16/18 px) no se ha comprobado a ojo.
+
+### Fase 3 (2026-11-20)
+
+- En `ui/workspace.py`:
+  - **Nuevos:** `IconButton(name, icon)`, `Tabs`, `PageHeader` y `density_of`.
+  - **Reescritos con la misma API:** `Panel`, `Metric`, `KeyValueList` y `EmptyState`.
+    `KeyValueGrid` es otro nombre de `KeyValueList`.
+  - **Uso en páginas:** ninguna página usa todavía `PageHeader` ni `Tabs`; llegan en las
+    fases 4 y 5. `Panel`, `Metric`, `KeyValueList` y `EmptyState` sí cambian de aspecto
+    en todas las páginas desde ya.
+- Decisiones y desviaciones:
+  - **Orden de argumentos de `IconButton`:** va el nombre primero para que
+    `IconButton("")` lance `ValueError`, como pide §11.1. Si falta el icono, también
+    lanza `ValueError`.
+  - **Alto del panel plegado:** mide **34 px**, que son la cabecera de 32 más el borde
+    de 1 px arriba y abajo. `PanelHeader` no lleva `min-height` en el QSS, porque Qt lo
+    suma al divisor y salían 33 px. El alto lo fija `Panel`.
+  - **Estado de plegado:** se guarda en `QSettings` `panel/<page>/<title>` solo si se
+    pasa `page=`.
+  - **Paneles sin título:** un panel sin título ni acciones no muestra la banda de
+    cabecera (hay 25 `Panel()` sin título).
+  - **Bloque clave-valor vacío:** `KeyValueList` sin filas se oculta, para que no quede
+    una caja gris vacía. Para colorear un valor hace falta un `UiState` real; cualquier
+    otra cosa da `TypeError`.
+  - **Desbordamiento del `PageHeader`:** el título se queda con al menos
+    min(su ancho, 240) px. Las secundarias que no caben pasan al «…» empezando por la
+    última, y el título se recorta con su texto completo en el tooltip.
+  - **Botón del `EmptyState`:** es primario solo si el `PageHeader` de su página no
+    tiene una primaria habilitada.
+- **No hecho en esta fase:**
+  - los dos bloques clave-valor en paralelo a partir de 480 px (§7.5);
+  - campos (§7.9) y tablas (§7.10).
+
+  Quedan para cuando cada página los use (fase 5).
+- El cuerpo de `Panel` sigue siendo un layout del propio panel (el contenido es hijo
+  directo, como esperan `test_ui_exercises_*` y `test_ui_resizable_panels`); plegar
+  oculta los hijos visibles y desplegar muestra exactamente esos.
+- `tests/test_ui_components.py`: 17 tests.

@@ -8,10 +8,11 @@ with their units, ``KeyValueList`` for facts. Presentation only.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt, Signal
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QMenu, QPushButton, QSizePolicy,
+    QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 
@@ -26,16 +27,106 @@ def tabular(label: QLabel) -> QLabel:
     return label
 
 
-class Panel(QFrame):
-    """A titled zone of a workspace. Add content through ``body``/``add``."""
+def density_of(widget: QWidget | None) -> str:
+    """``standard`` or ``compact``: the ``density`` property of the nearest page (spec §4.3)."""
+    w = widget
+    while w is not None:
+        d = w.property("density")
+        if d:
+            return str(d)
+        w = w.parentWidget()
+    return "compact"
 
-    def __init__(self, title: str = "", parent=None):
+
+def _page_of(widget: QWidget) -> QWidget | None:
+    w = widget.parentWidget()
+    while w is not None:
+        if w.property("density"):
+            return w
+        w = w.parentWidget()
+    return None
+
+
+def _repolish(w: QWidget) -> None:
+    w.style().unpolish(w)
+    w.style().polish(w)
+
+
+class IconButton(QToolButton):
+    """An icon-only button (spec §7.2). ``name`` is its accessible name and tooltip, so it is
+    required: an icon nobody can name is an icon nobody can use with a screen reader."""
+
+    def __init__(self, name: str, icon: str | None = None, parent=None):
+        if not (name or "").strip():
+            raise ValueError("IconButton needs a non-empty accessible name")
+        if not icon:
+            raise ValueError("IconButton needs an icon name")
+        super().__init__(parent)
+        self.setProperty("role", "icon")
+        self.setAutoRaise(True)
+        self.setIconSize(QSize(16, 16))
+        self.setFixedSize(28, 28)
+        self._icon = icon
+        self.set_name(name)
+        self._paint()
+
+    def set_name(self, name: str) -> None:
+        self.setAccessibleName(name)
+        self.setToolTip(name)
+
+    def set_icon(self, icon: str, name: str | None = None) -> None:
+        self._icon = icon
+        if name:
+            self.set_name(name)
+        self._paint()
+
+    def _paint(self) -> None:
+        from academic_core.ui.icons import icon_pixmap
+        pal = self.palette()
+        role = QPalette.ColorRole
+        ico = QIcon()
+        # Mid is ``secondary`` and WindowText ``ink`` in theme.build_palette.
+        ico.addPixmap(icon_pixmap(self._icon, pal.color(role.Mid).name()), QIcon.Mode.Normal)
+        ico.addPixmap(icon_pixmap(self._icon, pal.color(role.WindowText).name()), QIcon.Mode.Active)
+        disabled = pal.color(QPalette.ColorGroup.Disabled, role.WindowText).name()
+        ico.addPixmap(icon_pixmap(self._icon, disabled), QIcon.Mode.Disabled)
+        self.setIcon(ico)
+
+    def changeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange:
+            self._paint()  # the theme changed
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if self.property("fixed_side") is None:
+            side = 32 if density_of(self) == "standard" else 28
+            self.setFixedSize(side, side)
+        super().showEvent(event)
+
+
+HEADER_PX = 32  # panel header and page-header title row (spec §6.4, §7.1)
+
+
+class Panel(QFrame):
+    """A titled zone of a workspace (spec §7.1). Add content through ``body``/``add``.
+
+    The header band is ``PanelHeader``; its ``actions`` take only controls with a real
+    handler. ``collapsible`` adds a chevron (state kept in QSettings when ``page`` is
+    given); ``maximizable`` hides the page's other panels until restored.
+    """
+
+    def __init__(self, title: str = "", parent=None, *, collapsible: bool = False,
+                 maximizable: bool = False, page: str = ""):
         super().__init__(parent)
         self.setObjectName("Panel")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(16, 14, 16, 16)
-        outer.setSpacing(10)
-        head = QHBoxLayout()
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.header = QFrame()
+        self.header.setObjectName("PanelHeader")
+        self.header.setFixedHeight(HEADER_PX)
+        head = QHBoxLayout(self.header)
+        head.setContentsMargins(12, 0, 8, 0)
         head.setSpacing(8)
         self.title_label = QLabel(title)
         self.title_label.setObjectName("PanelTitle")
@@ -43,21 +134,107 @@ class Panel(QFrame):
         head.addWidget(self.title_label)
         head.addStretch(1)
         self.actions = QHBoxLayout()  # controls that belong to the panel header
-        self.actions.setSpacing(6)
+        self.actions.setSpacing(4)
         head.addLayout(self.actions)
-        outer.addLayout(head)
+        outer.addWidget(self.header)
+        # The body is a layout on the panel itself, so content stays a direct child of it.
         self.body = QVBoxLayout()
+        self.body.setContentsMargins(12, 12, 12, 12)
         self.body.setSpacing(8)
         outer.addLayout(self.body, 1)
         self.setAccessibleName(title)
+        self._collapsible, self._maximizable = collapsible, maximizable
+        self._collapsed = self._maximized = False
+        self._hidden_by_me: list[QWidget] = []
+        self._folded: list[QWidget] = []
+        self._key = f"panel/{page}/{title}" if page and title else ""
+        self.max_button = self.collapse_button = None
+        if maximizable:
+            self.max_button = IconButton("Maximizar panel", "maximize-2")
+            self.max_button.clicked.connect(lambda _c=False: self.set_maximized(not self._maximized))
+            head.addWidget(self.max_button)
+        if collapsible:  # the chevron is always the last action
+            self.collapse_button = IconButton("Plegar panel", "chevron-down")
+            self.collapse_button.clicked.connect(lambda _c=False: self.set_collapsed(not self._collapsed))
+            head.addWidget(self.collapse_button)
+            if self._key:
+                from academic_core.ui.theme import APP, ORG
+                saved = QSettings(ORG, APP).value(self._key, False)
+                self.set_collapsed(saved in (True, "true"), persist=False)
 
     def add(self, widget: QWidget, stretch: int = 0) -> QWidget:
         self.body.addWidget(widget, stretch)
         return widget
 
+    @property
+    def collapsed(self) -> bool:
+        return self._collapsed
+
+    def set_collapsed(self, collapsed: bool, persist: bool = True) -> None:
+        if not self._collapsible:
+            return
+        if collapsed == self._collapsed:
+            return
+        self._collapsed = collapsed
+        if collapsed:  # hide what is shown now, and bring back exactly that
+            self._folded = [c for c in self.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
+                            if c is not self.header and not c.isHidden()]
+            for c in self._folded:
+                c.hide()
+        else:
+            for c in self._folded:
+                c.show()
+            self._folded = []
+        self.collapse_button.set_icon("chevron-right" if collapsed else "chevron-down",
+                                      "Expandir panel" if collapsed else "Plegar panel")
+        # Header (32) plus the 1 px frame top and bottom.
+        self.setMaximumHeight(HEADER_PX + 2 if collapsed else 16777215)
+        if persist and self._key:
+            from academic_core.ui.theme import APP, ORG
+            QSettings(ORG, APP).setValue(self._key, collapsed)
+
+    def set_maximized(self, maximized: bool) -> None:
+        if not self._maximizable or maximized == self._maximized:
+            return
+        self._maximized = maximized
+        if maximized:
+            scope = _page_of(self) or self.window()
+            self._hidden_by_me = [p for p in scope.findChildren(Panel)
+                                  if p is not self and p.isVisible()
+                                  and not p.isAncestorOf(self) and not self.isAncestorOf(p)]
+            for p in self._hidden_by_me:
+                p.hide()
+        else:
+            for p in self._hidden_by_me:
+                p.show()
+            self._hidden_by_me = []
+        self.max_button.set_icon("minimize-2" if maximized else "maximize-2",
+                                 "Restaurar paneles" if maximized else "Maximizar panel")
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        standard = density_of(self) == "standard"
+        m = 16 if standard else 12
+        self.body.setContentsMargins(m, m, m, m)
+        self.body.setSpacing(12 if standard else 8)
+        # An untitled panel with nothing in its header shows no empty band.
+        self.header.setVisible(bool(self.title_label.text()) or self.actions.count() > 0
+                               or self._collapsible or self._maximizable)
+        super().showEvent(event)
+
+
+class Tabs(QTabWidget):
+    """Content tabs inside a panel (spec §7.3): underline, no pill background."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setDocumentMode(True)
+        self.setProperty("role", "content-tabs")
+        self.tabBar().setProperty("role", "content-tabs")
+        self.tabBar().setDrawBase(False)
+
 
 class Metric(QFrame):
-    """One measured value with its unit: label above, figure + unit below."""
+    """One measured value with its unit: label above, figure + unit below (spec §7.6)."""
 
     EMPTY = "—"
 
@@ -66,7 +243,7 @@ class Metric(QFrame):
         self.setObjectName("Metric")
         self._label_text, self._unit = label, unit
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 12)
+        lay.setContentsMargins(12, 8, 12, 8)
         lay.setSpacing(2)
         self.label = QLabel(label)
         self.label.setProperty("role", "metric-label")
@@ -103,19 +280,29 @@ class Metric(QFrame):
                                if shown != self.EMPTY else f"{self._label_text}: sin valor")
 
 
-class KeyValueList(QWidget):
-    """Facts as aligned ``key  value`` rows."""
+class KeyValueList(QFrame):
+    """Facts as ``key ... value`` rows on an inset block (spec §7.5, ``KeyValueGrid``).
+
+    A row is ``(key, value)`` or ``(key, value, UiState)``; the value is coloured only for a
+    real ``UiState``. ``header`` is an optional first row with a divider under it. The block
+    hides itself while it has no rows, so an empty result is not a grey box.
+    """
+
+    ROW_PX = 22
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setObjectName("KeyValueGrid")
         self._grid = QGridLayout(self)
-        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setContentsMargins(12, 8, 12, 8)
         self._grid.setHorizontalSpacing(16)
-        self._grid.setVerticalSpacing(6)
+        self._grid.setVerticalSpacing(0)
         self._grid.setColumnStretch(1, 1)
-        self.rows: list[tuple[str, str]] = []
+        self.rows: list[tuple] = []
+        self._auto_hidden = False
 
-    def set_rows(self, rows: list[tuple[str, str]]) -> None:
+    def set_rows(self, rows: list[tuple], header: tuple[str, str] | None = None) -> None:
+        from academic_core.ui.state import UiState
         while self._grid.count():
             item = self._grid.takeAt(0)
             w = item.widget()
@@ -124,35 +311,78 @@ class KeyValueList(QWidget):
                 w.setParent(None)
                 w.deleteLater()
         self.rows = list(rows)
-        for i, (key, value) in enumerate(rows):
+        r = 0
+        if header is not None:
+            k, v = QLabel(header[0]), QLabel(header[1])
+            k.setProperty("role", "kv-head")
+            v.setProperty("role", "kv-head")
+            self._place(r, k, v)
+            line = QFrame()
+            line.setObjectName("KeyValueDivider")
+            line.setFixedHeight(1)
+            self._grid.addWidget(line, r + 1, 0, 1, 2)
+            r += 2
+        for row in rows:
+            key, value, *rest = row
             k = QLabel(key)
             k.setProperty("role", "key")
             v = tabular(QLabel(value))
             v.setProperty("role", "value")
             v.setWordWrap(True)
             v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            self._grid.addWidget(k, i, 0, Qt.AlignmentFlag.AlignTop)
-            self._grid.addWidget(v, i, 1)
+            if rest:
+                if not isinstance(rest[0], UiState):
+                    raise TypeError("a key-value row is coloured only by a real UiState")
+                v.setProperty("state", rest[0].value)
+            self._place(r, k, v)
+            r += 1
+        empty = not rows and header is None
+        if empty and not self.isHidden():
+            self._auto_hidden = True
+            self.hide()
+        elif not empty and self._auto_hidden and self.parentWidget() is not None:
+            self._auto_hidden = False
+            self.show()
+
+    def _place(self, r: int, k: QLabel, v: QLabel) -> None:
+        for w in (k, v):
+            w.setMinimumHeight(self.ROW_PX)
+        v.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._grid.addWidget(k, r, 0, Qt.AlignmentFlag.AlignTop)
+        self._grid.addWidget(v, r, 1)
+
+
+KeyValueGrid = KeyValueList  # spec §7.5 name
 
 
 class EmptyState(QFrame):
-    """Honest empty state: what is missing and the one next step."""
+    """Honest empty state: what is missing and the one next step (spec §7.8)."""
 
-    def __init__(self, title: str, text: str = "", parent=None):
+    MAX_TEXT_PX = 360
+
+    def __init__(self, title: str, text: str = "", parent=None, *, icon: str | None = None):
         super().__init__(parent)
         self.setObjectName("EmptyState")
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(24, 20, 24, 20)
+        lay.setContentsMargins(24, 32, 24, 32)
         lay.setSpacing(8)
         lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.icon = None
+        if icon:
+            from academic_core.ui.icons import icon_pixmap
+            self.icon = QLabel()
+            self.icon.setPixmap(icon_pixmap(icon, self.palette().color(QPalette.ColorRole.Mid).name(), 24))
+            lay.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignHCenter)
         self.title = QLabel(title)
-        self.title.setObjectName("SectionTitle")
+        self.title.setObjectName("EmptyTitle")
         self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.title.setWordWrap(True)
         self.text = QLabel(text)
         self.text.setObjectName("CardStatus")
         self.text.setWordWrap(True)
         self.text.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+        for label in (self.title, self.text):
+            label.setMaximumWidth(self.MAX_TEXT_PX)
         # Word-wrapped text needs its height reserved: a scroll area or panel does not ask for
         # height-for-width, and the last line would be cut (audit F-05).
         self.text.setMinimumHeight(self.text.fontMetrics().height() * 3)
@@ -161,9 +391,9 @@ class EmptyState(QFrame):
         # The one next step lives inside the empty state, not in a toolbar the user must find.
         self._action_connected = False
         self.action = QPushButton()
-        self.action.setProperty("class", "primary")
         self.action.hide()
         lay.addWidget(self.action, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._sync_action_class()
 
     def set(self, title: str, text: str = "") -> None:
         self.title.setText(title)
@@ -174,16 +404,31 @@ class EmptyState(QFrame):
         super().resizeEvent(event)
         self._reserve_wrapped_height()
 
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self._sync_action_class()
+        super().showEvent(event)
+
     def _reserve_wrapped_height(self) -> None:
         # D12: a wrapped title must reserve its second line, or it overlaps the text below.
-        w = self.contentsRect().width() - 48  # the layout's 24 px side margins
+        w = min(self.contentsRect().width() - 48, self.MAX_TEXT_PX)  # 24 px side margins
         if w > 0:
             self.title.setMinimumHeight(self.title.heightForWidth(w))
             self.text.setMinimumHeight(max(self.text.fontMetrics().height() * 3,
                                            self.text.heightForWidth(w)))
 
+    def _sync_action_class(self) -> None:
+        # Spec §6.4: the empty-state button is primary only when the page has no enabled
+        # primary of its own; otherwise it is a secondary, so a page never shows two.
+        page = _page_of(self)
+        header = page.findChild(PageHeader) if page is not None else None
+        taken = header is not None and header.primary is not None and header.primary.isEnabled()
+        want = "" if taken else "primary"
+        if self.action.property("class") != want:
+            self.action.setProperty("class", want)
+            _repolish(self.action)
+
     def set_action(self, label: str = "", callback=None) -> None:
-        """Show a primary button that performs the next step; an empty label hides it."""
+        """Show a button that performs the next step; an empty label hides it."""
         if self._action_connected:
             self.action.clicked.disconnect()
             self._action_connected = False
@@ -192,6 +437,200 @@ class EmptyState(QFrame):
         if label and callback:
             self.action.clicked.connect(lambda _=False: callback())
             self._action_connected = True
+        self._sync_action_class()
+
+
+class PageHeader(QFrame):
+    """Crumbs, title, status pill and the page's actions (spec §6.4).
+
+    Row 1: crumbs, then ``Estado`` + pill on the right. Row 2: the title (elided, full text
+    in the tooltip), then secondaries -> «…» -> the one primary. Secondaries that do not fit
+    move into «…», the last one first; the primary and the pill never hide.
+    """
+
+    crumb_clicked = Signal(str)
+    TITLE_RESERVE_PX = 240  # the title keeps at least this much before secondaries move to «…»
+    GAP = 8
+
+    def __init__(self, title: str = "", parent=None):
+        super().__init__(parent)
+        self.setObjectName("PageHeader")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(4)
+        self._row1 = QWidget()
+        self._row1.setFixedHeight(20)
+        row1 = QHBoxLayout(self._row1)
+        row1.setContentsMargins(0, 0, 0, 0)
+        row1.setSpacing(0)
+        self._crumbs = QHBoxLayout()
+        self._crumbs.setSpacing(0)
+        row1.addLayout(self._crumbs)
+        row1.addStretch(1)
+        self.status_caption = QLabel("Estado")
+        self.status_caption.setObjectName("StatusCaption")
+        self.status_caption.hide()
+        row1.addWidget(self.status_caption)
+        row1.addSpacing(self.GAP)
+        self._status_slot = QHBoxLayout()
+        row1.addLayout(self._status_slot)
+        root.addWidget(self._row1)
+        self._row2 = QWidget()
+        self._row2.setFixedHeight(HEADER_PX)
+        row2 = QHBoxLayout(self._row2)
+        row2.setContentsMargins(0, 0, 0, 0)
+        row2.setSpacing(self.GAP)
+        self.title = QLabel()
+        self.title.setObjectName("PageTitle")
+        self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        row2.addWidget(self.title, 1)
+        self._secondary_row = QHBoxLayout()
+        self._secondary_row.setSpacing(self.GAP)
+        row2.addLayout(self._secondary_row)
+        self.overflow_menu = QMenu(self)
+        self.overflow_button = IconButton("Más acciones", "ellipsis")
+        self.overflow_button.setProperty("fixed_side", HEADER_PX)
+        self.overflow_button.setFixedSize(HEADER_PX, HEADER_PX)
+        self.overflow_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.overflow_button.setMenu(self.overflow_menu)
+        self.overflow_button.hide()
+        row2.addWidget(self.overflow_button)
+        self._primary_slot = QHBoxLayout()
+        row2.addLayout(self._primary_slot)
+        root.addWidget(self._row2)
+        self.subtitle = QLabel()
+        self.subtitle.setObjectName("PageSubtitle")
+        self.subtitle.hide()
+        root.addWidget(self.subtitle)
+        self.crumb_texts: list[str] = []
+        self.primary: QPushButton | None = None
+        self.status: QLabel | None = None
+        self.secondaries: list[QPushButton] = []
+        self._overflow_actions: list[QAction] = []
+        self._title_text = ""
+        self.set_title(title)
+
+    # -- content ----------------------------------------------------------------------------
+    def set_crumbs(self, trail: list[tuple[str, str | None]]) -> None:
+        while self._crumbs.count():
+            item = self._crumbs.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.hide()
+                w.setParent(None)
+                w.deleteLater()
+        self.crumb_texts = [text for text, _ in trail]
+        for i, (text, route_id) in enumerate(trail):
+            last = i == len(trail) - 1
+            if route_id is None or last:
+                w: QWidget = QLabel(text)
+                w.setProperty("role", "page-crumb-current" if last else "page-crumb-sep")
+                if last:
+                    w.setAccessibleName(f"Actual: {text}")
+            else:
+                w = QPushButton(text)
+                w.setProperty("role", "page-crumb")
+                w.setFlat(True)
+                w.setCursor(Qt.CursorShape.PointingHandCursor)
+                w.clicked.connect(lambda _c=False, rid=route_id: self.crumb_clicked.emit(rid))
+            self._crumbs.addWidget(w)
+            if not last:
+                sep = QLabel("›")
+                sep.setProperty("role", "page-crumb-sep")
+                sep.setContentsMargins(6, 0, 6, 0)
+                self._crumbs.addWidget(sep)
+
+    def set_title(self, text: str) -> None:
+        self._title_text = text
+        self.title.setAccessibleName(text)
+        self._reflow()
+
+    def set_subtitle(self, text: str) -> None:
+        self.subtitle.setText(text)
+        self.subtitle.setVisible(bool(text))
+
+    def set_primary(self, button: QPushButton | None) -> None:
+        """At most one primary: a second call replaces the first (D16)."""
+        if self.primary is not None and self.primary is not button:
+            self._primary_slot.removeWidget(self.primary)
+            self.primary.hide()
+            self.primary.setParent(None)
+        self.primary = button
+        if button is not None:
+            button.setProperty("class", "primary")
+            _repolish(button)
+            self._primary_slot.addWidget(button)
+            button.setVisible(True)
+        self._reflow()
+
+    def add_secondary(self, button: QPushButton) -> None:
+        if button.property("class") == "primary":
+            button.setProperty("class", "")
+            _repolish(button)
+        self.secondaries.append(button)
+        self._secondary_row.addWidget(button)
+        self._reflow()
+
+    def add_overflow(self, action: QAction) -> None:
+        self._overflow_actions.append(action)
+        self._reflow()
+
+    def set_status(self, label: QLabel | None) -> None:
+        if self.status is not None and self.status is not label:
+            self._status_slot.removeWidget(self.status)
+        self.status = label
+        if label is not None:
+            self._status_slot.addWidget(label)
+        self.status_caption.setVisible(label is not None)
+
+    # -- layout -----------------------------------------------------------------------------
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._reflow()
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().showEvent(event)
+        self._reflow()
+
+    def hidden_secondaries(self) -> list[QPushButton]:
+        return [b for b in self.secondaries if b.property("overflowed")]
+
+    def _reflow(self) -> None:
+        avail = self.width() - 24  # 12 px side margins
+        fm = self.title.fontMetrics()
+        title_need = min(fm.horizontalAdvance(self._title_text), self.TITLE_RESERVE_PX)
+        primary_w = self.primary.sizeHint().width() + self.GAP if self.primary is not None else 0
+        widths = [b.sizeHint().width() + self.GAP for b in self.secondaries]
+        menu_w = HEADER_PX + self.GAP
+
+        def needed(keep: int) -> int:
+            menu = bool(self._overflow_actions) or keep < len(widths)
+            return title_need + primary_w + sum(widths[:keep]) + (menu_w if menu else 0)
+
+        keep = len(widths)
+        while keep > 0 and needed(keep) > avail:
+            keep -= 1  # the last secondary goes to «…» first
+        for i, b in enumerate(self.secondaries):
+            b.setProperty("overflowed", i >= keep)
+            b.setVisible(i < keep)
+        self.overflow_menu.clear()
+        hidden = self.secondaries[keep:]
+        for b in hidden:
+            act = self.overflow_menu.addAction(b.text())
+            act.setEnabled(b.isEnabled())
+            act.triggered.connect(lambda _c=False, btn=b: btn.click())
+        if hidden and self._overflow_actions:
+            self.overflow_menu.addSeparator()
+        for act in self._overflow_actions:
+            self.overflow_menu.addAction(act)
+        has_menu = bool(hidden or self._overflow_actions)
+        self.overflow_button.setVisible(has_menu)
+        # Elide the title into whatever the actions leave.
+        room = avail - (needed(keep) - title_need)
+        shown = (fm.elidedText(self._title_text, Qt.TextElideMode.ElideRight, room)
+                 if 0 < room < fm.horizontalAdvance(self._title_text) else self._title_text)
+        self.title.setText(shown)
+        self.title.setToolTip(self._title_text if shown != self._title_text else "")
 
 
 class VerificationCard(QFrame):

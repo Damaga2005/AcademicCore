@@ -550,15 +550,43 @@ QFrame[objectName="Panel"] {{
 QFrame[objectName="PanelHeader"] {{
     background: {t.card_header}; border-bottom: 1px solid {t.hairline};
     border-top-left-radius: {t.radius_md}px; border-top-right-radius: {t.radius_md}px;
-    min-height: {t.control_standard}px;
-}}
+}}  /* height: Panel fixes it at 32; a QSS min-height would add the 1 px divider (33) */
 QLabel[objectName="PanelTitle"] {{ color: {t.ink}; font-size: {t.font_body}px; font-weight: 400; }}
-QFrame[objectName="Metric"] {{ background: {t.inset}; border-radius: {t.radius_md}px; }}
+QFrame[objectName="Metric"] {{
+    background: {t.inset}; border: 1px solid {t.hairline}; border-radius: {t.radius_md}px;
+}}
+QFrame[objectName="KeyValueGrid"] {{
+    background: {t.inset}; border: 1px solid {t.hairline}; border-radius: {t.radius_md}px;
+}}
+QFrame[objectName="KeyValueDivider"] {{ background: {t.hairline}; border: 0; }}
+QLabel[role="kv-head"] {{ color: {t.ink}; font-size: {t.font_secondary}px; }}
+QToolButton[role="icon"] {{
+    background: transparent; border: 2px solid transparent; border-radius: {t.radius_md}px;
+}}
+QToolButton[role="icon"]:hover {{ background: {t.hover}; }}
+QToolButton[role="icon"]:pressed {{ background: {t.pressed}; }}
+QToolButton[role="icon"]:focus {{ border-color: {t.accent}; }}
+QToolButton[role="icon"]::menu-indicator {{ image: none; width: 0; }}
+QLabel[objectName="EmptyTitle"] {{ color: {t.ink}; font-size: {t.font_section}px; font-weight: 600; }}
+QLabel[objectName="PageSubtitle"] {{ color: {t.secondary}; font-size: {t.font_secondary}px; }}
+QLabel[objectName="StatusCaption"] {{ color: {t.secondary}; font-size: {t.font_caption}px; }}
+QPushButton[role="page-crumb"] {{
+    background: transparent; border: 0; padding: 0; min-height: 0;
+    color: {t.secondary}; font-size: {t.font_caption}px;
+}}
+QPushButton[role="page-crumb"]:hover {{ color: {t.ink}; text-decoration: underline; }}
+QLabel[role="page-crumb-sep"] {{ color: {t.secondary}; font-size: {t.font_caption}px; }}
+QLabel[role="page-crumb-current"] {{ color: {t.ink}; font-size: {t.font_caption}px; }}
+QFrame[objectName="PageHeader"] QPushButton {{ min-height: {t.control_standard}px; }}
 QLabel[role="metric-label"] {{ color: {t.secondary}; font-size: 12px; }}
 QLabel[role="metric-value"] {{ color: {t.ink}; font-size: {t.font_metric}px; font-weight: 600; }}
 QLabel[role="metric-unit"] {{ color: {t.secondary}; font-size: 13px; }}
 QLabel[role="key"] {{ color: {t.secondary}; font-size: 13px; }}
-QLabel[role="value"] {{ color: {t.ink}; }}
+QLabel[role="value"] {{ color: {t.ink}; font-size: {t.font_secondary}px; font-weight: 600; }}
+QLabel[role="value"][state="SUCCESS"] {{ color: {t.success_ink}; }}
+QLabel[role="value"][state="WARNING"] {{ color: {t.warning_ink}; }}
+QLabel[role="value"][state="ERROR"] {{ color: {t.error_ink}; }}
+QLabel[role="value"][state="RUNNING"] {{ color: {t.info_ink}; }}
 QFrame[objectName="EmptyState"] {{ background: transparent; }}
 QSplitter::handle {{ background: transparent; }}
 QSplitter::handle:hover {{ background: {t.hover}; }}
@@ -568,6 +596,8 @@ QTabBar[role="content-tabs"]::tab {{
     background: transparent; color: {t.secondary}; padding: 0 12px; margin: 0; border-radius: 0;
     min-height: {t.control_standard}px; border-bottom: 2px solid transparent;
 }}
+QTabWidget[role="content-tabs"]::pane {{ border: 0; border-top: 1px solid {t.hairline}; }}
+QTabBar[role="content-tabs"]::tab:hover {{ color: {t.ink}; background: transparent; }}
 QTabBar[role="content-tabs"]::tab:selected {{
     color: {t.accent_text}; font-weight: 600; border-bottom: 2px solid {t.accent};
 }}
