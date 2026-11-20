@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fase 0 hecha (ver «Registro de implementación» al final); fases 1–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0 y 1 hechas (ver «Registro de implementación» al final); fases 2–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -852,3 +852,25 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   ≤ 700` solo se cumple con `QT_QPA_FONTDIR` (las fuentes reales). Con la
   fuente de reserva *offscreen* mide **978 px**; el test exige ≤ 700 con
   `QT_QPA_FONTDIR` y, sin él, < ancho de Circuitos y ≤ 1000.
+
+### Fase 1 (2026-11-20)
+
+- Tokens §4.1 en `theme.py` (`LIGHT`/`DARK`): valores nuevos de la tabla y los
+  seis tokens nuevos (`card_header`, `inset`, `control`, `control_hover`,
+  `control_pressed`, `badge_bg`); `accent_soft` oscuro pasa de `rgba` a opaco.
+  Tokens no cromáticos de §4.2–4.3 como campos con valor por defecto
+  (`font_*`, `radius_*`, `space`, `control_compact`/`control_standard`, `motion_*`).
+- QSS §9 aplicado. Las reglas de `NavTree`, `nav-group`/`nav-item`,
+  `PageHeader`, `PanelHeader` y `content-tabs` aún no tienen widget (fases 3–4).
+  Además, por uso de token de §4: `Metric` sobre `inset` con valor de 18 px,
+  `ContextChip` sobre `control` y campos con `radius_md`.
+- Densidad §4.3: `main_window` pone `density` = `standard` en Inicio, las 4
+  páginas de asignatura, Biblioteca, Documentos y Ajustes, y `compact` en el resto.
+- **Alcance no cubierto:** los `font-size` del QSS que no tienen token (20, 18, 24,
+  40 px: `CardTitle`, `SectionTitle`, `DialogTitle`, `Display`) siguen literales
+  hasta las fases 3–5, donde cambian los widgets que los usan.
+- Anexo A como `tests/test_theme_contrast.py` (80 pares, la fórmula se calcula
+  sobre los `Tokens` vivos). `tests/test_theme_no_hex.py` con tres excepciones
+  listadas: `signals_plots.py` y `signals_lab.py` (D11, fase 5c) y
+  `exporta_pasos.py` (la exportación es papel blanco a propósito); el test falla
+  si una excepción deja de hacer falta.

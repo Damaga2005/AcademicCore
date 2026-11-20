@@ -418,6 +418,10 @@ class AcademicMainWindow(QMainWindow):
             "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
             "aerospace": self.aerospace_panel, "settings": self.settings_panel,
         }
+        standard = {"dashboard", "overview", "activities", "grades", "planning", "library",
+                    "documents", "settings"}  # spec §4.3; every other page is compact
+        for key, page in self._pages.items():
+            page.setProperty("density", "standard" if key in standard else "compact")
         self._restoring = True
         self.dashboard_panel.open_subject.connect(self._open_subject)
         for page in set(self._pages.values()):

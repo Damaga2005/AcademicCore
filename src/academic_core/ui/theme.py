@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """AcademicCore visual system (DESIGN.md tokens, Qt binding).
 
-DESIGN-SYSTEM-2026: warm neutrals + one cyan accent, Segoe UI Variable,
+Visual-shell spec §4: cool neutrals + one blue accent, Segoe UI Variable,
 mono quarantined to netlists/digests/code, 100-180ms functional motion.
 
 Only PySide6 here — no domain, no infrastructure (architecture boundary).
@@ -61,42 +61,73 @@ class Tokens:
     accent_hover: str
     popover: str
     selection: str  # opaque twin of accent_soft: a translucent fill doubles up where two parts overlap
+    card_header: str  # panel header band
+    inset: str  # key-value block, Metric
+    control: str  # secondary button, chip
+    control_hover: str
+    control_pressed: str
+    badge_bg: str  # neutral rail badge
     series: tuple  # categorical data colours (DESIGN-SYSTEM-2026 3.6)
+    # Non-colour tokens (spec §4.2-4.3), the same in both modes.
+    font_display: int = 28
+    font_title: int = 22
+    font_section: int = 16
+    font_body: int = 14
+    font_secondary: int = 13
+    font_caption: int = 12
+    font_metric: int = 18
+    radius_sm: int = 4
+    radius_md: int = 6
+    radius_lg: int = 8
+    radius_xl: int = 12
+    radius_full: int = 999
+    space: tuple = (4, 8, 12, 16, 24, 32, 48, 64, 80)  # space_1 ... space_9
+    control_compact: int = 28
+    control_standard: int = 32
+    motion_fast: int = 100
+    motion_base: int = 140
+    motion_slow: int = 180
 
 
 LIGHT = Tokens(
     mode="light",
-    sidebar="#F7F7F5",
-    ground="#F7F7F5",
+    sidebar="#F8F9FA",
+    ground="#F8F9FA",
     card="#FFFFFF",
-    hairline="#E6E6E3",
+    hairline="#E3E5E8",
     ink="#111111",
-    secondary="#6B6B6B",
+    secondary="#54585D",
     tertiary="#A3A3A0",
-    accent="#0A6A7C",
+    accent="#3F72A7",
     accent_ink="#FFFFFF",
-    accent_soft="#E1F1F4",
-    selection="#E1F1F4",
-    accent_text="#0A6A7C",
-    field="#F2F2F0",
+    accent_soft="#E1E8F1",
+    selection="#E1E8F1",
+    accent_text="#2F5A88",
+    field="#F4F5F7",
     success_bg="#E6F4EA",
     success_ink="#166534",
     warning_bg="#FFF1D6",
     warning_ink="#8A5300",
     error_bg="#FDE8E6",
     error_ink="#B42318",
-    info_bg="#E3F3F7",
-    info_ink="#0B6478",
+    info_bg="#E1E8F1",
+    info_ink="#2F5A88",
     idle_bg="#ECECE9",
     idle_ink="#5C5C5A",
     shadow="rgba(17, 17, 17, 0.12)",
-    border_control="#949490",
-    disabled_bg="#ECECE9",
-    hover="#EDEDEA",
-    pressed="#E0E0DC",
-    accent_hover="#085A69",
+    border_control="#84888D",
+    disabled_bg="#ECEDEF",
+    hover="#EDEFF2",
+    pressed="#E0E3E8",
+    accent_hover="#2F5A88",
     popover="#FFFFFF",
-    series=("#0A6A7C", "#B45309", "#6D4AAE", "#B4234A", "#2F7D32", "#52616B"),
+    card_header="#F4F5F7",
+    inset="#F1F2F5",
+    control="#E3E6EC",
+    control_hover="#D8DCE4",
+    control_pressed="#CDD2DB",
+    badge_bg="#DDE3EA",
+    series=("#3F72A7", "#B45309", "#6D4AAE", "#B4234A", "#2F7D32", "#52616B"),
 )
 
 DARK = Tokens(
@@ -108,11 +139,11 @@ DARK = Tokens(
     ink="#F5F5F5",
     secondary="#A0A0A0",
     tertiary="#5A5A5A",
-    accent="#4CC9E0",
+    accent="#82A8CF",
     accent_ink="#0A1A1F",
-    accent_soft="rgba(76, 201, 224, 0.16)",
-    selection="#1B2F32",
-    accent_text="#4CC9E0",
+    accent_soft="#1E2A36",
+    selection="#1E2A36",
+    accent_text="#9DBBDA",
     field="#202020",
     success_bg="#17301F",
     success_ink="#6FD08C",
@@ -120,18 +151,24 @@ DARK = Tokens(
     warning_ink="#F2B84B",
     error_bg="#3D1917",
     error_ink="#FF8A80",
-    info_bg="#0F2E36",
-    info_ink="#5CCFE6",
+    info_bg="#1E2A36",
+    info_ink="#9DBBDA",
     idle_bg="#262626",
     idle_ink="#A0A0A0",
     shadow="rgba(0, 0, 0, 0.55)",
     border_control="#6A6A6A",
     disabled_bg="#1E1E1E",
-    hover="#2C2C2C",
-    pressed="#363636",
-    accent_hover="#6ED6EA",
+    hover="#26282C",
+    pressed="#303338",
+    accent_hover="#9DBBDA",
     popover="#262626",
-    series=("#4CC9E0", "#F2A03D", "#B79CF0", "#F27A9A", "#6FD08C", "#9FB0BA"),
+    card_header="#202020",
+    inset="#1E1F22",
+    control="#2A2D32",
+    control_hover="#33373D",
+    control_pressed="#34373D",
+    badge_bg="#2A2D32",
+    series=("#82A8CF", "#F2A03D", "#B79CF0", "#F27A9A", "#6FD08C", "#9FB0BA"),
 )
 
 _STATE_BG = {
@@ -322,7 +359,7 @@ def stylesheet(tokens: Tokens) -> str:
     g = _glyph_urls(t)
     down, up, tick = (f"image: {g[k]};" if k in g else "" for k in ("down", "up", "check"))
     return f"""
-QWidget {{ font-family: {FONT_STACK}; font-size: 14px; }}
+QWidget {{ font-family: {FONT_STACK}; font-size: {t.font_body}px; }}
 QMainWindow, QDialog {{ background: {t.ground}; }}
 QWidget[objectName="Sidebar"] {{ background: {t.ground}; }}
 QLabel[objectName="SidebarHeader"] {{ color: {t.secondary}; font-size: 12px; font-weight: 600; }}
@@ -379,7 +416,7 @@ QTreeWidget, QTableWidget, QTextEdit[objectName="Output"] {{
     color: {t.ink}; selection-background-color: {t.accent_soft}; selection-color: {t.ink};
 }}
 QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit {{
-    background: {t.field}; border: 1px solid {t.border_control}; border-radius: 8px;
+    background: {t.field}; border: 1px solid {t.border_control}; border-radius: {t.radius_md}px;
     padding: 7px 11px; color: {t.ink}; selection-background-color: {t.accent};
     selection-color: {t.accent_ink}; min-height: 20px;
 }}
@@ -392,11 +429,12 @@ QSpinBox:disabled, QDoubleSpinBox:disabled {{
     color: {t.tertiary}; background: {t.disabled_bg}; border-color: {t.hairline};
 }}
 QPushButton {{
-    background: {t.field}; border: 2px solid transparent; border-radius: 8px;
-    padding: 6px 14px; color: {t.ink}; min-height: 20px;
+    background: {t.control}; border: 2px solid transparent; border-radius: {t.radius_md}px;
+    padding: 0 12px; color: {t.ink}; min-height: {t.control_compact}px;
 }}
-QPushButton:hover {{ background: {t.hover}; }}
-QPushButton:pressed {{ background: {t.pressed}; }}
+QPushButton:hover {{ background: {t.control_hover}; }}
+QPushButton:pressed {{ background: {t.control_pressed}; }}
+QWidget[density="standard"] QPushButton {{ min-height: {t.control_standard}px; }}
 QPushButton:focus {{ border: 2px solid {t.accent}; }}
 QPushButton:disabled {{ color: {t.tertiary}; background: {t.disabled_bg}; }}
 QPushButton[class="primary"] {{
@@ -473,14 +511,28 @@ QToolButton[role="nav"] {{
 QToolButton[role="nav"]:hover {{ background: {t.hover}; color: {t.ink}; }}
 QToolButton[role="nav"]:checked {{ background: {t.accent_soft}; color: {t.accent_text}; }}
 QToolButton[role="nav"]:focus {{ border: 2px solid {t.accent}; }}
-QFrame[objectName="TopBar"] {{ background: {t.card}; border-bottom: 1px solid {t.hairline}; }}
+QFrame[objectName="TopBar"] {{ background: {t.ground}; border-bottom: 1px solid {t.hairline}; }}
+QFrame[objectName="NavTree"] {{ background: {t.ground}; border-right: 1px solid {t.hairline}; }}
+QToolButton[role="nav-group"], QToolButton[role="nav-item"] {{
+    background: transparent; border: 2px solid transparent; border-radius: {t.radius_lg}px;
+    color: {t.ink}; text-align: left;
+}}
+QToolButton[role="nav-group"] {{ min-height: {t.control_standard}px; padding-left: 6px; }}
+QToolButton[role="nav-item"] {{ min-height: {t.control_compact}px; padding-left: 38px; }}
+QToolButton[role="nav-group"]:hover, QToolButton[role="nav-item"]:hover {{ background: {t.hover}; }}
+QToolButton[role="nav-group"]:checked, QToolButton[role="nav-item"]:checked {{
+    background: {t.accent_soft}; font-weight: 600;
+}}
+QToolButton[role="nav-group"]:focus, QToolButton[role="nav-item"]:focus {{ border-color: {t.accent}; }}
+QFrame[objectName="PageHeader"] {{ background: transparent; }}
+QLabel[objectName="PageTitle"] {{ color: {t.ink}; font-size: {t.font_title}px; font-weight: 600; }}
 QPushButton[role="crumb"] {{
     background: transparent; color: {t.secondary}; padding: 4px 6px; border-radius: 6px;
 }}
 QPushButton[role="crumb"]:hover {{ background: {t.hover}; color: {t.ink}; }}
 QLabel[role="crumb-current"] {{ color: {t.ink}; font-weight: 600; font-size: 16px; padding: 4px 6px; }}
 QLabel[role="crumb-sep"] {{ color: {t.secondary}; }}
-QPushButton[objectName="ContextChip"] {{ background: {t.field}; color: {t.ink}; padding: 6px 12px; }}
+QPushButton[objectName="ContextChip"] {{ background: {t.control}; color: {t.ink}; padding: 6px 12px; }}
 QPushButton[objectName="SearchButton"] {{
     background: {t.field}; color: {t.secondary}; padding: 6px 12px; text-align: left; min-width: 220px;
 }}
@@ -492,11 +544,18 @@ QPushButton[role="section"]:hover {{ background: {t.hover}; color: {t.ink}; }}
 QPushButton[role="section"]:checked {{ background: {t.accent_soft}; color: {t.accent_text}; }}
 QScrollArea[objectName="PageScroll"], QScrollArea[objectName="PageScroll"] > QWidget > QWidget {{ background: transparent; }}
 /* -- engineering workspace kit (DESIGN-SYSTEM-2026 section 4.4) ---------- */
-QFrame[objectName="Panel"] {{ background: {t.card}; border-radius: 12px; }}
-QLabel[objectName="PanelTitle"] {{ color: {t.ink}; font-size: 14px; font-weight: 600; }}
-QFrame[objectName="Metric"] {{ background: {t.field}; border-radius: 8px; }}
+QFrame[objectName="Panel"] {{
+    background: {t.card}; border: 1px solid {t.hairline}; border-radius: {t.radius_md}px;
+}}
+QFrame[objectName="PanelHeader"] {{
+    background: {t.card_header}; border-bottom: 1px solid {t.hairline};
+    border-top-left-radius: {t.radius_md}px; border-top-right-radius: {t.radius_md}px;
+    min-height: {t.control_standard}px;
+}}
+QLabel[objectName="PanelTitle"] {{ color: {t.ink}; font-size: {t.font_body}px; font-weight: 400; }}
+QFrame[objectName="Metric"] {{ background: {t.inset}; border-radius: {t.radius_md}px; }}
 QLabel[role="metric-label"] {{ color: {t.secondary}; font-size: 12px; }}
-QLabel[role="metric-value"] {{ color: {t.ink}; font-size: 24px; font-weight: 600; }}
+QLabel[role="metric-value"] {{ color: {t.ink}; font-size: {t.font_metric}px; font-weight: 600; }}
 QLabel[role="metric-unit"] {{ color: {t.secondary}; font-size: 13px; }}
 QLabel[role="key"] {{ color: {t.secondary}; font-size: 13px; }}
 QLabel[role="value"] {{ color: {t.ink}; }}
@@ -505,6 +564,13 @@ QSplitter::handle {{ background: transparent; }}
 QSplitter::handle:hover {{ background: {t.hover}; }}
 QTextEdit[objectName="Mono"], QTextEdit[role="mono"] {{ font-family: {MONO_STACK}; font-size: 13px; }}
 QListWidget[objectName="PaletteList"]::item {{ padding: 8px 12px; }}
+QTabBar[role="content-tabs"]::tab {{
+    background: transparent; color: {t.secondary}; padding: 0 12px; margin: 0; border-radius: 0;
+    min-height: {t.control_standard}px; border-bottom: 2px solid transparent;
+}}
+QTabBar[role="content-tabs"]::tab:selected {{
+    color: {t.accent_text}; font-weight: 600; border-bottom: 2px solid {t.accent};
+}}
 """
 
 
