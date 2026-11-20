@@ -24,7 +24,8 @@ from academic_core.ui import motion, routes
 from academic_core.ui import dialogs
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.dialogs import confirm, prompt_form
-from academic_core.ui.shell import NavRail, SectionBar, TopBar
+from academic_core.ui.shell import NavTree, TopBar
+from academic_core.ui.workspace import PageHeader
 from academic_core.ui.state_store import push_recent_route, shell_settings  # noqa: F401 (re-export)
 from academic_core.ui.theme import apply_saved_theme, apply_theme, save_mode
 
@@ -244,6 +245,12 @@ class AcademicMainWindow(QMainWindow):
         self.btn_open_data.clicked.connect(self._open_data_folder)
         for panel in (look_panel, self._data_panel, about_panel, diag_panel):
             config_layout.addWidget(panel)
+        about_panel.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        diag_panel.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self._settings_sections = {"appearance": (look_panel, self.appearance_box),
+                                   "data": (self._data_panel, self.btn_open_data),
+                                   "about": (about_panel, None), "diagnostics": (diag_panel, None)}
+        config_tab.focus_section = self.focus_settings_section  # spec §6.3 SettingsPanel.focus_section
         self.tabs.addTab(config_tab, "Ajustes")
         self.settings_panel = config_tab
         self._refresh_config()
@@ -283,7 +290,7 @@ class AcademicMainWindow(QMainWindow):
         self.actions_bar.setLayout(actions)
         actions.setContentsMargins(0, 0, 0, 0)
         right = QVBoxLayout()
-        right.setContentsMargins(24, 12, 24, 16)
+        right.setContentsMargins(12, 0, 12, 12)
         right.setSpacing(12)
         right.addWidget(self.actions_bar)
         # Pages keep their natural minimum size; a short window scrolls
@@ -307,9 +314,9 @@ class AcademicMainWindow(QMainWindow):
         left_w.setFixedWidth(280)
         self.context_panel = left_w
 
-        self.rail = NavRail()
+        self.rail = NavTree(shell_settings())
         self.topbar = TopBar()
-        self.section_bar = SectionBar()
+        self.page_header = PageHeader()  # crumbs + title of the current route (spec §6.4)
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
@@ -320,14 +327,18 @@ class AcademicMainWindow(QMainWindow):
         column = QVBoxLayout()
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        column.addWidget(self.topbar)
-        column.addWidget(self.section_bar)
+        column.addWidget(self.page_header)
         column.addWidget(body_w, 1)
-        root = QHBoxLayout()
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.rail)
+        row.addLayout(column, 1)
+        root = QVBoxLayout()
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        root.addWidget(self.rail)
-        root.addLayout(column, 1)
+        root.addWidget(self.topbar)
+        root.addLayout(row, 1)
         central = QWidget()
         central.setLayout(root)
         self.setCentralWidget(central)
@@ -365,6 +376,12 @@ class AcademicMainWindow(QMainWindow):
             lambda on: self.showFullScreen() if on else self.showNormal())
         view_menu.addAction(self.fullscreen_action)
         view_menu.addAction(self.session_dock.toggleViewAction())
+        # Spec §6.6: the native menu and status bar are hidden. The menus stay (the palette and
+        # the rail reach every action); F11 lives on the window so it still fires.
+        self.addAction(self.fullscreen_action)
+        self.menuBar().setVisible(False)
+        self.statusBar().hide()
+        self.statusBar().messageChanged.connect(lambda text: self.topbar.set_notice(text))
         self.statusBar().showMessage(
             f"Academic Core v{__version__} · sin conexión · {app.db.path}")
 
@@ -426,13 +443,16 @@ class AcademicMainWindow(QMainWindow):
         self.dashboard_panel.open_subject.connect(self._open_subject)
         for page in set(self._pages.values()):
             page.installEventFilter(self)
-        self.rail.route_requested.connect(self._open_area)
-        self.section_bar.section_selected.connect(self.navigate_to)
-        self.topbar.crumb_clicked.connect(self.navigate_to)
+        self.rail.route_requested.connect(self._on_rail)
+        self.rail.settings_section_requested.connect(self.focus_settings_section)
+        self.rail.width_changed.connect(self.topbar.set_brand_width)
+        self.page_header.crumb_clicked.connect(self.navigate_to)
         self.topbar.search_clicked.connect(self._open_search)
         self.topbar.context_clicked.connect(self._focus_context)
         self.tree.itemSelectionChanged.connect(self._sync_context)
         self.rail.refresh_icons(self._tokens)
+        self.topbar.refresh_icons(self._tokens)
+        self.dashboard_panel.deadlines_counted.connect(lambda n: self.rail.set_badge("home", n))
         for i, (area, _label) in enumerate(routes.AREAS, start=1):
             sc = QShortcut(QKeySequence(f"Ctrl+{i}"), self)
             sc.setContext(Qt.ShortcutContext.ApplicationShortcut)
@@ -498,7 +518,8 @@ class AcademicMainWindow(QMainWindow):
             b.setEnabled(bool(sid))
             b.setToolTip("" if sid else "Elige primero una asignatura")
         if hasattr(self, "_route"):
-            self.topbar.set_crumbs(routes.crumbs(self._route, name or None))
+            self.page_header.set_crumbs(routes.crumbs(self._route, name or None))
+            self.page_header.set_title(self._route.label)
 
     def _show_route(self, route: routes.Route, record: bool = True) -> None:
         page = self._pages[route.target]
@@ -524,8 +545,7 @@ class AcademicMainWindow(QMainWindow):
         elif record and not self._restoring and route.area != "settings":
             push_recent_route(route.id, f"{routes.area_label(route.area)} › {route.label}",
                               settings=shell_settings())
-        self.rail.set_area(route.area)
-        self.section_bar.set_sections(route.area, routes.sections(route.area), route.id)
+        self.rail.set_route(route.id)
         # The subject tree is context for subject work and the library; Mastery has its own filter.
         self.context_panel.setVisible(route.area == "learn" and route.target != "mastery")
         self.actions_bar.setVisible(route.needs_subject and route.target != "overview")  # nothing to add from a summary
@@ -614,6 +634,7 @@ class AcademicMainWindow(QMainWindow):
         self._tokens = apply_theme(_QApplication.instance(), mode)
         if hasattr(self, "rail"):
             self.rail.refresh_icons(self._tokens)
+            self.topbar.refresh_icons(self._tokens)
         if hasattr(self, "appearance_box"):
             self.appearance_box.blockSignals(True)
             self.appearance_box.setCurrentText(
@@ -656,6 +677,23 @@ class AcademicMainWindow(QMainWindow):
         if route is not None:
             self._show_route(route)
 
+    def _on_rail(self, key: str) -> None:
+        """The rail sends an area (a group: its last section) or a route id (an item)."""
+        if key in dict(routes.AREAS):
+            self._open_area(key)
+        else:
+            self.navigate_to(key)
+
+    def focus_settings_section(self, name: str) -> None:
+        """Open Settings scrolled to ``name`` (appearance|data|about|diagnostics), focus its
+        first control (spec §6.3, rail bottom block)."""
+        panel, control = self._settings_sections.get(name, (None, None))
+        self.navigate_to("settings")
+        if panel is None:
+            return
+        self.page_scroll.ensureWidgetVisible(panel, 0, 12)
+        (control or panel).setFocus(Qt.FocusReason.OtherFocusReason)
+
     def _open_area(self, area: str) -> None:
         """Rail/Ctrl+N: land on the area's last visited section."""
         self._show_route(routes.area_default(area, self._last_section.get(area)))
@@ -689,7 +727,7 @@ class AcademicMainWindow(QMainWindow):
 
     def _open_search(self) -> None:
         from academic_core.ui.search import SearchDialog, kind_label
-        dlg = SearchDialog(self.app, self, goto=routes.goto_entries())
+        dlg = SearchDialog(self.app, self, goto=routes.goto_entries(), commands=self._palette_commands())
         if not dlg.exec():
             return
         picked = dlg.selection()
@@ -698,11 +736,19 @@ class AcademicMainWindow(QMainWindow):
         kind, value = picked
         if kind == "route":
             self.navigate_to(value)
+        elif kind == "command":
+            value()
         elif value.ref and self._select_subject(value.ref):
             self.navigate_to("learn/subject/summary")
         else:
             self.statusBar().showMessage(
                 f"Aún no hay destino para resultados de tipo {kind_label(value.kind)}", 4000)
+
+    def _palette_commands(self) -> list:
+        """Actions of the hidden native menu that have no other home (spec §6.6)."""
+        return [("Pantalla completa", self.fullscreen_action.toggle),
+                ("Información de la sesión", lambda: self.session_dock.setVisible(True)),
+                ("Módulos de circuitos…", self._open_modules)]
 
     def _refresh_tree(self) -> None:
         self.tree.clear()

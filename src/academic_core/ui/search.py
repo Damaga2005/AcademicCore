@@ -35,10 +35,11 @@ def kind_label(kind: str) -> str:
 class SearchDialog(QDialog):
     """Ctrl+K palette: type to search or jump, Enter opens the selection."""
 
-    def __init__(self, core, parent=None, goto=None):
+    def __init__(self, core, parent=None, goto=None, commands=None):
         super().__init__(parent)
         self.core = core
         self._goto = list(goto or [])  # [(label, route_id)]
+        self._commands = list(commands or [])  # [(label, callable)], spec §6.6
         self.setWindowTitle("Buscar en AcademicCore")
         self.setMinimumWidth(560)
         layout = QVBoxLayout(self)
@@ -66,7 +67,7 @@ class SearchDialog(QDialog):
         self.search_box.returnPressed.connect(self.accept)
         self.result_list.itemActivated.connect(lambda _i: self.accept())
         self._hits: list = []
-        self._rows: list[tuple] = []  # ("route", route_id) | ("hit", hit)
+        self._rows: list[tuple] = []  # ("route", route_id) | ("command", fn) | ("hit", hit)
         self.search_box.setFocus()
         self.refresh()
 
@@ -98,6 +99,10 @@ class SearchDialog(QDialog):
             if not needle or needle in label.lower():
                 self._rows.append(("route", route_id))
                 self.result_list.addItem(label)
+        for label, fn in self._commands:
+            if not needle or needle in label.lower():
+                self._rows.append(("command", fn))
+                self.result_list.addItem(label)
         for hit in self.run_search(self.search_box.text()):
             title = hit.title if len(hit.title) <= 90 else hit.title[:87] + "…"
             self._rows.append(("hit", hit))
@@ -112,7 +117,7 @@ class SearchDialog(QDialog):
         super().accept()
 
     def selection(self):
-        """Selected row as ``("route", id)`` or ``("hit", hit)``; None when empty."""
+        """Selected row as ``("route", id)``, ``("command", fn)`` or ``("hit", hit)``; None when empty."""
         row = self.result_list.currentRow()
         return self._rows[row] if 0 <= row < len(self._rows) else None
 

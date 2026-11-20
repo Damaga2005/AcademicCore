@@ -501,42 +501,44 @@ QDateEdit::down-arrow {{ {down} width: 12px; height: 12px; }}
 QGroupBox {{ color: {t.ink}; border: 1px solid {t.hairline}; border-radius: 12px; margin-top: 14px; padding-top: 6px; }}
 QGroupBox::title {{ subcontrol-origin: margin; left: 12px; color: {t.secondary}; font-weight: 600; }}
 
-/* -- product shell (UX IA 2026 section 4) ------------------------------ */
-QFrame[objectName="NavRail"] {{ background: {t.card}; border-right: 1px solid {t.hairline}; }}
-QLabel[objectName="RailBrand"] {{ color: {t.ink}; font-size: 16px; font-weight: 600; padding: 4px 12px; }}
-QToolButton[role="nav"] {{
-    background: transparent; border: 2px solid transparent; border-radius: 8px;
-    padding: 8px 12px; color: {t.secondary}; font-weight: 600; text-align: left;
-}}
-QToolButton[role="nav"]:hover {{ background: {t.hover}; color: {t.ink}; }}
-QToolButton[role="nav"]:checked {{ background: {t.accent_soft}; color: {t.accent_text}; }}
-QToolButton[role="nav"]:focus {{ border: 2px solid {t.accent}; }}
+/* -- product shell (spec visual-shell section 6) ------------------------ */
 QFrame[objectName="TopBar"] {{ background: {t.ground}; border-bottom: 1px solid {t.hairline}; }}
+QLabel[objectName="BrandName"] {{ color: {t.ink}; font-size: {t.font_section}px; font-weight: 600; }}
+QLabel[objectName="TopNotice"] {{ color: {t.secondary}; font-size: {t.font_caption}px; }}
+QPushButton[objectName="SearchButton"] {{
+    background: {t.field}; color: {t.secondary}; border: 1px solid {t.hairline};
+    border-radius: {t.radius_md}px; padding: 0 0 0 10px; text-align: left; min-height: 0;
+}}
+QPushButton[objectName="SearchButton"]:hover {{ background: {t.field}; border-color: {t.border_control}; }}
+QPushButton[objectName="SearchButton"]:focus {{ border: 2px solid {t.accent}; padding-left: 9px; }}
+QLabel[objectName="ShortcutBadge"] {{
+    color: {t.secondary}; background: {t.control}; border-radius: {t.radius_sm}px;
+    padding: 2px 6px; font-size: {t.font_caption}px; font-weight: 600;
+}}
+QPushButton[objectName="ContextChip"] {{
+    background: {t.control}; color: {t.ink}; padding: 0 12px; min-height: {t.control_standard}px;
+}}
 QFrame[objectName="NavTree"] {{ background: {t.ground}; border-right: 1px solid {t.hairline}; }}
+QScrollArea[objectName="NavScroll"], QWidget[objectName="NavContent"] {{ background: transparent; }}
+QFrame[objectName="NavDivider"] {{ background: {t.hairline}; border: 0; }}
+QScrollArea[objectName="NavScroll"] QScrollBar:vertical {{ width: 8px; margin: 0; }}
 QToolButton[role="nav-group"], QToolButton[role="nav-item"] {{
     background: transparent; border: 2px solid transparent; border-radius: {t.radius_lg}px;
     color: {t.ink}; text-align: left;
 }}
-QToolButton[role="nav-group"] {{ min-height: {t.control_standard}px; padding-left: 6px; }}
-QToolButton[role="nav-item"] {{ min-height: {t.control_compact}px; padding-left: 38px; }}
+/* heights (32 / 28) are fixed in shell.py: a QSS min-height would add the 2 px border */
+QToolButton[role="nav-group"] {{ padding-left: 6px; }}
+QToolButton[role="nav-item"] {{ padding-left: 38px; }}
 QToolButton[role="nav-group"]:hover, QToolButton[role="nav-item"]:hover {{ background: {t.hover}; }}
 QToolButton[role="nav-group"]:checked, QToolButton[role="nav-item"]:checked {{
     background: {t.accent_soft}; font-weight: 600;
 }}
+QToolButton[role="nav-group"][holdsActive="true"] {{ font-weight: 600; }}
 QToolButton[role="nav-group"]:focus, QToolButton[role="nav-item"]:focus {{ border-color: {t.accent}; }}
 QFrame[objectName="PageHeader"] {{ background: transparent; }}
 QLabel[objectName="PageTitle"] {{ color: {t.ink}; font-size: {t.font_title}px; font-weight: 600; }}
-QPushButton[role="crumb"] {{
-    background: transparent; color: {t.secondary}; padding: 4px 6px; border-radius: 6px;
-}}
-QPushButton[role="crumb"]:hover {{ background: {t.hover}; color: {t.ink}; }}
+/* still used inside Circuits and the schematic until phase 5 */
 QLabel[role="crumb-current"] {{ color: {t.ink}; font-weight: 600; font-size: 16px; padding: 4px 6px; }}
-QLabel[role="crumb-sep"] {{ color: {t.secondary}; }}
-QPushButton[objectName="ContextChip"] {{ background: {t.control}; color: {t.ink}; padding: 6px 12px; }}
-QPushButton[objectName="SearchButton"] {{
-    background: {t.field}; color: {t.secondary}; padding: 6px 12px; text-align: left; min-width: 220px;
-}}
-QFrame[objectName="SectionBar"] {{ background: {t.ground}; }}
 QPushButton[role="section"] {{
     background: transparent; color: {t.secondary}; font-weight: 600; padding: 6px 14px;
 }}

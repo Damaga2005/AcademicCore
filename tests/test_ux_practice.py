@@ -425,7 +425,8 @@ def test_routes_open_the_right_practice_page(qtbot, core):
                         ("learn/mastery", "mastery_panel")):
         win.navigate_to(route)
         assert win.tabs.currentWidget() is getattr(win, page), route
-    assert win.rail.buttons["learn"].isChecked()  # Mastery lives under Learn
+    # Mastery lives under Learn: its rail row is active and Learn holds it (spec §6.3).
+    assert win.rail.items["learn/mastery"].isChecked() and win.rail.area == "learn"
 
 
 def test_learn_summary_shows_real_mastery_progress(qtbot, core):

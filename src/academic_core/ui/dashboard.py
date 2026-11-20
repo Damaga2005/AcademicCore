@@ -127,6 +127,7 @@ class DashboardPanel(QWidget):
     ``open_subject(stable_id)`` for a subject."""
 
     navigate = Signal(str)
+    deadlines_counted = Signal(int)  # shown on the rail as the Home badge
     open_subject = Signal(str)
 
     def __init__(self, app, parent=None, now=None):
@@ -324,6 +325,7 @@ class DashboardPanel(QWidget):
         overdue = _safe(lambda: list(q.overdue_deadlines(today, 2)), [])
         upcoming = _safe(lambda: list(q.upcoming_deadlines(today, DEADLINES_SHOWN)), [])
         shown = (overdue + upcoming)[:DEADLINES_SHOWN]
+        self.deadlines_counted.emit(len(shown))  # the rail's Home badge (spec §6.3)
         for d in shown:
             self.deadlines_box.addWidget(self._deadline_row(d, today))
         if shown:

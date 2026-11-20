@@ -16,6 +16,7 @@ from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 ICON_DIR = Path(__file__).resolve().parents[1] / "resources" / "icons" / "lucide"
+BRAND_SVG = ICON_DIR.parent / "brand.svg"  # the app's own isotype (spec §6.2), not Lucide
 STROKE_PX = 1.5
 SCALE = 2
 
@@ -34,7 +35,8 @@ ICON_NAMES = (
 @lru_cache(maxsize=None)
 def icon_pixmap(name: str, color: str, px: int = 16) -> QPixmap:
     """``name`` painted in ``color`` at ``px`` logical pixels. Cached per (name, color, px)."""
-    svg = (ICON_DIR / f"{name}.svg").read_text(encoding="utf-8")
+    path = BRAND_SVG if name == "brand" else ICON_DIR / f"{name}.svg"
+    svg = path.read_text(encoding="utf-8")
     svg = svg.replace("currentColor", color).replace(
         'stroke-width="2"', f'stroke-width="{STROKE_PX * 24 / px:g}"')
     renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))

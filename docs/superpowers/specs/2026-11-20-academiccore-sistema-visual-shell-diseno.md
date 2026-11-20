@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–3 hechas (ver «Registro de implementación» al final); fases 4–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas (ver «Registro de implementación» al final); fases 5–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -930,3 +930,49 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   directo, como esperan `test_ui_exercises_*` y `test_ui_resizable_panels`); plegar
   oculta los hijos visibles y desplegar muestra exactamente esos.
 - `tests/test_ui_components.py`: 17 tests.
+
+### Fase 4 (2026-11-20)
+
+- `ui/shell.py`:
+  - `NavTree` sustituye a `NavRail`, que se conserva como alias.
+    - Medidas: 224 de ancho desplegado y 64 plegado.
+    - Estructura: grupos con sus secciones como subítems, y Ajustes con los atajos
+      Apariencia, Datos y Acerca de en el bloque inferior.
+    - Dibujo: guía vertical y marcador del activo, chevron e insignia.
+    - Estado: el plegado de cada grupo se guarda en `shell/nav_expanded/<area>`.
+    - Teclado: `←` pliega y `→` despliega el grupo con foco.
+    - API: `items` (las 20 rutas), `subitems`, `set_route`, `set_badge`,
+      `width_changed` y `settings_section_requested`.
+  - `TopBar` de 48 px a todo el ancho: isotipo propio (`resources/icons/brand.svg`) y
+    marca, búsqueda de 320×32 centrada en la ventana, y chip con icono.
+  - `SectionBar` se borra.
+- `main_window`:
+  - Estructura de §6.1: barra superior, y debajo el rail junto a `page_header` + cuerpo.
+  - Menú nativo y barra de estado ocultos. `F11` se queda en la ventana.
+  - Paleta: tres comandos (`("command", fn)` en `SearchDialog`).
+  - `focus_settings_section` responde a los atajos del rail.
+  - Insignia de Inicio = número de plazos que lista Inicio (`deadlines_counted`).
+- **Desviaciones y decisiones:**
+  - **Un solo `PageHeader` del shell** (`win.page_header`, encima del panel de
+    contexto y de la página), no uno dentro de cada página. Así `_pages[target]` sigue
+    siendo la página (invariante 5 y tests de §8.0). En esta fase lleva miga y título;
+    la primaria y la pill de cada ruta se conectan en la fase 5.
+  - **Mensajes de la barra de estado:** siguen existiendo (`statusBar().showMessage`) y
+    se ven en la barra superior (`topbar.notice`), para que no se pierdan con la barra
+    oculta.
+  - **Grupo que contiene el activo:** no se marca como pulsado. Lleva
+    `holdsActive=true` (texto 600 e icono `accent_text`), y la pastilla es solo del
+    ítem activo. Si se navega a una ruta de un grupo plegado, el grupo se despliega.
+  - **Alturas de las filas del rail:** las fija el código y no el QSS, porque Qt suma
+    el borde de 2 px al `min-height` de §9 y las filas medían 32 en lugar de 28.
+  - **Rail a 900 px de alto:** no cabe entero (909 px), así que hace scroll. La barra
+    de 8 px ocupa el margen derecho y el ítem activo conserva sus 208 px.
+- Tests actualizados a la nueva intención:
+  - `test_ux_shell.py`: activo por ruta; secciones en el rail en lugar de la
+    `SectionBar`; miga en `page_header`; ventana de 1440 px en el test de secciones,
+    porque a 800 px el rail se pliega solo.
+  - `test_ux_practice.py`: Dominio activo bajo Aprender.
+- `tests/test_shell_navtree.py`: 13 tests.
+- **Nota de tiempos:** cada test que muestra la ventana tarda unos 14 s offscreen
+  (`setStyleSheet` sobre la ventana visible tarda unos 6 s, igual que en el commit
+  anterior). Un `faulthandler_timeout` de 40 s lo confunde con un cuelgue.
