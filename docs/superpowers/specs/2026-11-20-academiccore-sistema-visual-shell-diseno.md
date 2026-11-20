@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0 y 1 hechas (ver «Registro de implementación» al final); fases 2–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–2 hechas (ver «Registro de implementación» al final); fases 3–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -874,3 +874,21 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   listadas: `signals_plots.py` y `signals_lab.py` (D11, fase 5c) y
   `exporta_pasos.py` (la exportación es papel blanco a propósito); el test falla
   si una excepción deja de hacer falta.
+
+### Fase 2 (2026-11-20)
+
+- Versión fijada: `lucide-static` **1.69.0** (2026-11-05; la más reciente con
+  más de dos semanas). Tarball de npm con integridad sha512 comprobada contra el
+  registro. Los 32 nombres de la tabla de §5 existen en esa versión, `ellipsis`
+  incluido.
+- Copiados sin cambios a `resources/icons/lucide/` con `LICENSE` (ISC), `README.md`
+  y `SHA256SUMS`; anotado en `THIRD_PARTY_NOTICES.md` y en `datas` de
+  `packaging/windows/academicore.spec` (el empaquetado no se ha probado).
+- `ui/icons.py`: `make_icon(name, normal, active, px=16)` y `icon_pixmap` con caché
+  por (nombre, color, tamaño), DPR 2 y trazo de 1,5 px a tamaño final.
+  `shell.make_icon` conserva su firma y pinta a 18 px; `_path_for` eliminado. El
+  rail usa `house`, `graduation-cap`, `clipboard-check`, `circuit-board` y
+  `settings`, y `panel-left-close`/`panel-left-open` para plegar.
+- `tests/test_icons_present.py`: existencia de los 32 SVG, sumas, `QIcon` no nulo,
+  que el pintado usa el token (±1 por canal donde se solapan trazos) y el estado
+  activo. Lo visual (aspecto a 16/18 px) no se ha comprobado a ojo.

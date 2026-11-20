@@ -11,9 +11,10 @@ distributed), PySide6 (LGPL, dynamic link), beautifulsoup4 (MIT),
 lxml (BSD-3-Clause, wheels bundle libxml2 — see note), pypdf
 (BSD-3-Clause, License-Expression), markdownify (MIT, classifier),
 mathml2latex (MIT), genanki (MIT), KaTeX 0.16.11 (MIT, vendored
-JS/CSS/fonts since Fase 2; the only vendored third-party files). Dev/test-only (never shipped in
+JS/CSS/fonts since Fase 2), Lucide icons 1.69.0 (ISC, 32 vendored SVGs since visual-shell
+phase 2). These two are the only vendored third-party files. Dev/test-only (never shipped in
 runtime distribution): pytest (MIT, License-Expression), pytest-qt
-(MIT). No wheels, jars, exes, or DLLs are vendored in the repo (KaTeX is
+(MIT). No wheels, jars, exes, or DLLs are vendored in the repo (KaTeX and Lucide are
 vendored as web assets, not binaries).
 
 | Component | Version (pinned at F15) | Source | License (evidence) | Bundled? | Notice |
@@ -29,6 +30,7 @@ vendored as web assets, not binaries).
 | pytest | 9.1.1 | installed metadata | MIT (`License-Expression: MIT` in installed `pytest` METADATA) — VERIFIED at F15, was D3 UNKNOWN; TEST-ONLY, never shipped | no (dev-only) | no |
 | pytest-qt | 4.5.0 | `pip show pytest-qt` | MIT (`pip show` License field); TEST-ONLY, never shipped | no (dev-only) | no |
 | KaTeX | 0.16.11 | npm tarball `katex-0.16.11.tgz`, sha512 integrity checked against the registry (2026-11-18) | MIT (`LICENSE` copied verbatim from the package to `src/academic_core/resources/katex/LICENSE`) | YES — vendored JS/CSS + 20 woff2 fonts (Fase 2, offline, no CDN); file sums in `resources/katex/SHA256SUMS` | YES — MIT notice ships with the files |
+| Lucide (`lucide-static`) | 1.69.0 | npm tarball `lucide-static-1.69.0.tgz`, sha512 integrity checked against the registry (2026-11-20) | ISC (`LICENSE` copied verbatim from the package to `src/academic_core/resources/icons/lucide/LICENSE`) | YES — 32 SVG icons unchanged (spec visual-shell §5); file sums in `resources/icons/lucide/SHA256SUMS` | YES — ISC notice ships with the files |
 | ngspice 47 | external exe | PATH / user-archive probe | own upstream license (NOT bundled, NOT linked; spawned as separate process via `infrastructure/ngspice.py`, `shell=False`) | NO | mention in docs only |
 | Stirling-PDF | optional local Java / HTTP | `pdf/stirling.py` | REVIEW REQUIRED: ADR-0006 says Apache-2.0 (verify pinned release) vs STIRLING doc MIT-open-core — UNRESOLVED pin; NOT bundled, user-supplied jar path only | NO | pin + verify before any distribution that touches it |
 

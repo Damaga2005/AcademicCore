@@ -7,73 +7,27 @@ window owns routing and maps route targets onto the pinned pages.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtCore import QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QToolButton, QVBoxLayout,
     QWidget,
 )
 
 from academic_core.ui import motion
+from academic_core.ui.icons import make_icon as _make_icon
 from academic_core.ui.routes import AREAS, area_default, area_label
 
 RAIL_EXPANDED, RAIL_COLLAPSED = 216, 64
-ICON_PX = 20
+ICON_PX = 18
 
-_AREA_ICON = {"home": "home", "learn": "book", "practice": "check",
-              "engineering": "wave", "settings": "sliders"}
-
-
-def _path_for(name: str) -> QPainterPath:
-    """Line icons on a 20 px grid (1.6 px strokes)."""
-    p = QPainterPath()
-    if name == "home":
-        p.moveTo(3, 10); p.lineTo(10, 3.5); p.lineTo(17, 10)
-        p.moveTo(5, 8.5); p.lineTo(5, 16.5); p.lineTo(15, 16.5); p.lineTo(15, 8.5)
-        p.moveTo(8.5, 16.5); p.lineTo(8.5, 12); p.lineTo(11.5, 12); p.lineTo(11.5, 16.5)
-    elif name == "book":
-        p.moveTo(10, 5); p.lineTo(10, 16)
-        p.moveTo(10, 5); p.cubicTo(8, 3.5, 5, 3.5, 3, 4.5); p.lineTo(3, 15.5)
-        p.cubicTo(5, 14.5, 8, 14.5, 10, 16)
-        p.moveTo(10, 5); p.cubicTo(12, 3.5, 15, 3.5, 17, 4.5); p.lineTo(17, 15.5)
-        p.cubicTo(15, 14.5, 12, 14.5, 10, 16)
-    elif name == "check":
-        p.addEllipse(QRectF(3, 3, 14, 14))
-        p.moveTo(6.8, 10.3); p.lineTo(9, 12.5); p.lineTo(13.3, 7.8)
-    elif name == "wave":
-        p.moveTo(2.5, 10); p.cubicTo(4.5, 3.5, 7, 3.5, 10, 10)
-        p.cubicTo(13, 16.5, 15.5, 16.5, 17.5, 10)
-    elif name == "sliders":
-        for y, x in ((5, 7), (10, 13), (15, 9)):
-            p.moveTo(3, y); p.lineTo(17, y)
-            p.addEllipse(QPointF(x, y), 2, 2)
-    elif name == "search":
-        p.addEllipse(QRectF(3.5, 3.5, 9, 9)); p.moveTo(11.5, 11.5); p.lineTo(16.5, 16.5)
-    elif name == "chevron-left":
-        p.moveTo(12, 5); p.lineTo(7, 10); p.lineTo(12, 15)
-    elif name == "chevron-right":
-        p.moveTo(8, 5); p.lineTo(13, 10); p.lineTo(8, 15)
-    return p
+_AREA_ICON = {"home": "house", "learn": "graduation-cap", "practice": "clipboard-check",
+              "engineering": "circuit-board", "settings": "settings"}  # spec §5
 
 
 def make_icon(name: str, normal: str, active: str | None = None) -> QIcon:
-    """Icon drawn from ``name``; ``active`` colours the checked state."""
-    icon = QIcon()
-    for color, state in ((normal, QIcon.State.Off), (active or normal, QIcon.State.On)):
-        scale = 2
-        pm = QPixmap(ICON_PX * scale, ICON_PX * scale)
-        pm.setDevicePixelRatio(scale)
-        pm.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pm)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        pen = QPen(QColor(color), 1.6)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
-        painter.drawPath(_path_for(name))
-        painter.end()
-        icon.addPixmap(pm, QIcon.Mode.Normal, state)
-    return icon
+    """Lucide icon at the rail size (18 px, spec §5)."""
+    return _make_icon(name, normal, active, px=ICON_PX)
 
 
 class NavRail(QFrame):
@@ -147,7 +101,7 @@ class NavRail(QFrame):
         normal, active = tokens.secondary, tokens.accent_text
         for area, btn in self.buttons.items():
             btn.setIcon(make_icon(_AREA_ICON[area], normal, active))
-        self.toggle.setIcon(make_icon("chevron-right" if self._collapsed else "chevron-left", normal))
+        self.toggle.setIcon(make_icon("panel-left-open" if self._collapsed else "panel-left-close", normal))
 
     def set_collapsed(self, collapsed: bool, animate: bool = True) -> None:
         if collapsed == self._collapsed and self.width() == (RAIL_COLLAPSED if collapsed else RAIL_EXPANDED):
@@ -165,7 +119,7 @@ class NavRail(QFrame):
         chevron_color = (self._tokens.secondary if self._tokens is not None
                          else self.toggle.palette().buttonText().color().name())
         self.toggle.setIcon(make_icon(
-            "chevron-right" if collapsed else "chevron-left", chevron_color))
+            "panel-left-open" if collapsed else "panel-left-close", chevron_color))
         target = RAIL_COLLAPSED if collapsed else RAIL_EXPANDED
         ms = motion.duration(motion.SLOW) if animate else 0
         if self._anim is not None:
