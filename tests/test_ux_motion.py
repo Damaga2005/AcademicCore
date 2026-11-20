@@ -72,6 +72,7 @@ def test_a_run_cannot_be_started_twice(qtbot, tmp_path, monkeypatch):
     panel = ExercisePanel(core)
     qtbot.addWidget(panel)
     panel._set_state(UiState.RUNNING, "CALCULANDO…")
+    assert panel.status.text() == "COMPUTING" and panel.status.toolTip() == "CALCULANDO…"
     assert not panel.btn_run.isEnabled() and not panel.btn_explain.isEnabled()
     panel._set_state(UiState.SUCCESS, "ÉXITO")
     assert panel.btn_run.isEnabled() and panel.btn_explain.isEnabled()

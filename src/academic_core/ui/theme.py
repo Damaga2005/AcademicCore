@@ -142,15 +142,54 @@ _STATE_BG = {
     "ERROR": ("error_bg", "error_ink"),
 }
 
-# Status-pill overflow mitigation (UX audit S-01, non-semantic part only).
-# These are layout tokens derived from the 12px pill font in ``stylesheet``:
-# a single generous cap that still fits a "short" label but bounds long free
-# text, plus the character threshold beyond which the full text moves to a
-# hover tooltip. No text is elided or rewritten and no state is invented.
+# Status-pill layout tokens (UX audit S-01, non-semantic part only).
+# Derived from the 12px pill font in ``stylesheet``: a generous cap that still
+# fits a "short" label but bounds long free text, plus the character threshold
+# beyond which the full text moves to a hover tooltip. These tokens never
+# rewrite text or invent states; the visible-vocabulary mapping lives in
+# ``apply_status_style`` below (UX-AUDIT-2026 §8, approved S-01).
 _PILL_TOOLTIP_THRESHOLD = 24       # chars; the longest normal status string is below this
 _PILL_CHAR_PX = 12                 # generous per-char allowance at the 12px pill font
 _PILL_PADDING_PX = 32              # QSS pill padding (3px 10px) plus rounding slack
 _PILL_MAX_WIDTH = _PILL_TOOLTIP_THRESHOLD * _PILL_CHAR_PX + _PILL_PADDING_PX  # 320px
+
+# Approved visible vocabulary for the status pill (UX-AUDIT-2026 §8). The F15
+# enum in state.py is deliberately untouched -- neither member names nor the
+# ``.value`` strings change. Only the pill's *visible* text is normalised here;
+# the caller's original free text is preserved in the hover tooltip whenever
+# there is no (more informative) tooltip already present. No PAUSED/OFFLINE
+# state is introduced: neither has a real producer in the product.
+_PILL_SHORT_TEXT = {
+    "RUNNING": "COMPUTING",
+    "WARNING": "NEEDS REVIEW",
+}
+_ERROR_PREFIX = "ERROR "
+_ERROR_SHORT_TEXT = "ERROR"
+
+
+def _short_pill_text(name: str, text: str) -> str | None:
+    """Short visible text for a state name/caller text; ``None`` means keep verbatim.
+
+    ``IDLE``/``SUCCESS`` and an ``ERROR`` message without the canonical
+    ``"ERROR "`` prefix (e.g. a bare ``"REJECTED"`` hint) are shown unchanged.
+    """
+    if name == "ERROR":
+        return _ERROR_SHORT_TEXT if text.startswith(_ERROR_PREFIX) else None
+    return _PILL_SHORT_TEXT.get(name)
+
+
+# Tracks the hover text *we* generated so a later status can refresh it, while
+# a tooltip set by the caller (anything that is not our last value) is kept.
+_STATUS_TIP_PROP = "acoreStatusTip"
+
+
+def _set_status_tooltip(label, text: str) -> None:
+    """Expose ``text`` on hover unless a caller-provided tooltip is present."""
+    current = label.toolTip()
+    if current and current != label.property(_STATUS_TIP_PROP):
+        return  # a pre-existing, more informative tooltip wins
+    label.setToolTip(text)
+    label.setProperty(_STATUS_TIP_PROP, text)
 
 
 def resolve_mode(saved: str) -> str:
@@ -195,26 +234,39 @@ def status_colors(state: str, tokens: Tokens) -> tuple[str, str]:
 def apply_status_style(label, state) -> None:
     """Dress a status QLabel as a pill for ``state`` (UiState or name).
 
-    Additive: keeps text and objectName byte-for-byte, only sets dynamic
-    properties and repolishes so the ``[state=...]`` QSS selectors apply.
-    Long free text is bounded with a token-derived ``maximumWidth`` and, when
-    no tooltip is already present, exposed in full via a hover tooltip.
+    Additive: keeps ``role``/``state`` dynamic properties and repolishes so the
+    ``[state=...]`` QSS selectors apply; the enum name (not the visible text)
+    stays the ``state`` property. Applies the approved S-01 visible vocabulary:
+    RUNNING reads ``COMPUTING``, WARNING reads ``NEEDS REVIEW`` and an
+    ``ERROR ...`` message reads ``ERROR``, with the caller's original text moved
+    to the hover tooltip when none is already present. IDLE/SUCCESS text is
+    left byte-for-byte intact. Remaining long free text is bounded with a
+    token-derived ``maximumWidth`` and exposed on hover. Repeated calls are
+    idempotent and a pre-existing (more informative) tooltip is never replaced.
     """
     from PySide6.QtWidgets import QWidget
 
-    name = state.value if hasattr(state, "value") else str(state)
-    changed = label.property("state") not in (None, name.upper())
+    name = (state.value if hasattr(state, "value") else str(state)).upper()
+    changed = label.property("state") not in (None, name)
     label.setProperty("role", "pill")
-    label.setProperty("state", name.upper())
+    label.setProperty("state", name)
     if isinstance(label, QWidget):
-        # For long free text only: bound the pill's footprint and expose the
-        # full message on hover. Short labels stay byte-for-byte untouched,
-        # and a pre-existing (more informative) tooltip is never replaced.
+        original = label.text()
+        short = _short_pill_text(name, original)
+        if short is not None:
+            # Move the original free text to the tooltip only when it actually
+            # carried extra detail. If ``original`` already equals ``short``
+            # this is a repeated call, so the tooltip is left untouched
+            # (idempotence). A caller-provided tooltip is never replaced.
+            if original != short:
+                _set_status_tooltip(label, original)
+            label.setText(short)
+        # For long free text that the vocabulary leaves untouched: bound the
+        # pill's footprint and expose the full message on hover.
         text = label.text()
         if len(text) > _PILL_TOOLTIP_THRESHOLD:
             label.setMaximumWidth(_PILL_MAX_WIDTH)
-            if not label.toolTip():
-                label.setToolTip(text)
+            _set_status_tooltip(label, text)
         label.style().unpolish(label)
         label.style().polish(label)
         label.update()

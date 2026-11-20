@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: MIT
+"""S-01 visible status vocabulary (UX-AUDIT-2026 §8, approved proposal).
+
+The F15 enum in state.py is intentionally fixed; only the pill's *visible*
+text is normalised by ``apply_status_style``. RUNNING -> "COMPUTING", WARNING
+-> "NEEDS REVIEW" and an "ERROR ..." message -> "ERROR", with the caller's
+original text moved to the hover tooltip when no tooltip is already present.
+IDLE/SUCCESS text is untouched, no state is invented, and repeated calls must
+not replace a useful tooltip with the already-shortened text.
+"""
+
+from __future__ import annotations
+
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+from PySide6.QtWidgets import QLabel
+
+from academic_core.ui import theme
+from academic_core.ui.state import UiState
+from academic_core.ui.theme import apply_status_style
+
+_EXPECTED_STATES = {"IDLE", "RUNNING", "SUCCESS", "WARNING", "ERROR"}
+
+
+@pytest.fixture(autouse=True)
+def _no_motion(monkeypatch):
+    monkeypatch.setenv("ACORE_REDUCE_MOTION", "1")
+
+
+@pytest.mark.parametrize("original", ["CALCULANDO…", "EN CURSO", "EJECUTANDO…", "EJECUTANDO — capturando…"])
+def test_running_reads_computing_and_keeps_original_in_tooltip(qtbot, original):
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, UiState.RUNNING)
+
+    assert lab.text() == "COMPUTING"
+    assert lab.toolTip() == original
+    assert lab.property("state") == "RUNNING"  # the enum name, not the visible text
+
+
+@pytest.mark.parametrize("original", ["WARNING · verificación parcial", "UNVERIFIED", "AVISO"])
+def test_warning_reads_needs_review_and_keeps_original_in_tooltip(qtbot, original):
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, UiState.WARNING)
+
+    assert lab.text() == "NEEDS REVIEW"
+    assert lab.toolTip() == original
+    assert lab.property("state") == "WARNING"
+
+
+@pytest.mark.parametrize("original", [
+    "ERROR E-TEST",
+    "ERROR E-BANK",
+    "ERROR AC-ACD-003 — operación no disponible: dependencias pendientes (circuits×2)",
+])
+def test_error_with_prefix_reads_error_and_keeps_full_message(qtbot, original):
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, UiState.ERROR)
+
+    assert lab.text() == "ERROR"
+    assert lab.toolTip() == original
+    assert lab.property("state") == "ERROR"
+
+
+@pytest.mark.parametrize("original", ["ERROR", "REJECTED", "CONFIGURACIÓN NO VÁLIDA"])
+def test_error_without_prefix_is_shown_verbatim(qtbot, original):
+    """Only the canonical 'ERROR ' prefix triggers the mapping (e.g. a bare hint)."""
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, UiState.ERROR)
+
+    assert lab.text() == original
+    assert lab.toolTip() == ""
+    assert lab.property("state") == "ERROR"
+
+
+@pytest.mark.parametrize("state, original", [
+    (UiState.IDLE, "LISTO"),
+    (UiState.IDLE, "LISTO — sesión abierta"),
+    (UiState.SUCCESS, "ÉXITO"),
+    (UiState.SUCCESS, "CORREGIDO"),
+    (UiState.SUCCESS, "SUCCESS · verificación ok"),
+])
+def test_idle_and_success_keep_their_text_verbatim(qtbot, state, original):
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, state)
+
+    assert lab.text() == original
+    # Long IDLE/SUCCESS text keeps the original overflow-tooltip behaviour;
+    # short text gets no tooltip.
+    assert lab.toolTip() == (original if len(original) > theme._PILL_TOOLTIP_THRESHOLD else "")
+    assert lab.property("state") == state.value.upper()
+
+
+@pytest.mark.parametrize("state, original", [
+    (UiState.RUNNING, "CALCULANDO…"),
+    (UiState.WARNING, "UNVERIFIED"),
+    (UiState.ERROR, "ERROR E-TEST"),
+])
+def test_preexisting_tooltip_is_never_overwritten(qtbot, state, original):
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+    lab.setToolTip("A more informative, caller-provided explanation")
+
+    apply_status_style(lab, state)
+
+    assert lab.toolTip() == "A more informative, caller-provided explanation"
+    assert lab.text() == {"RUNNING": "COMPUTING", "WARNING": "NEEDS REVIEW", "ERROR": "ERROR"}[state.value]
+
+
+@pytest.mark.parametrize("state, original, expected", [
+    (UiState.RUNNING, "CALCULANDO…", "COMPUTING"),
+    (UiState.WARNING, "UNVERIFIED", "NEEDS REVIEW"),
+    (UiState.ERROR, "ERROR E-TEST", "ERROR"),
+])
+def test_repeated_calls_do_not_overwrite_the_tooltip(qtbot, state, original, expected):
+    """A second/third call sees the shortened text and must keep the original tooltip."""
+    lab = QLabel(original)
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, state)
+    apply_status_style(lab, state)  # caller did not reset the text
+    apply_status_style(lab, state)
+
+    assert lab.text() == expected
+    assert lab.toolTip() == original  # never replaced with the short text
+
+
+def test_status_tooltip_tracks_the_latest_original_but_not_a_custom_one(qtbot):
+    """A tooltip generated by a previous status refreshes; a caller tooltip does not."""
+    lab = QLabel("EJECUTANDO…")
+    qtbot.addWidget(lab)
+
+    apply_status_style(lab, UiState.RUNNING)
+    assert lab.text() == "COMPUTING" and lab.toolTip() == "EJECUTANDO…"
+
+    lab.setText("ERROR E-TEST")
+    apply_status_style(lab, UiState.ERROR)
+    assert lab.text() == "ERROR" and lab.toolTip() == "ERROR E-TEST"
+
+    lab.setToolTip("Caller's explanatory note")
+    lab.setText("CALCULANDO…")
+    apply_status_style(lab, UiState.RUNNING)
+    assert lab.text() == "COMPUTING" and lab.toolTip() == "Caller's explanatory note"
+
+
+def test_state_property_is_always_the_enum_name_and_role_is_pill(qtbot):
+    for state, original in ((UiState.IDLE, "LISTO"), (UiState.RUNNING, "CALCULANDO…"),
+                            (UiState.SUCCESS, "ÉXITO"), (UiState.WARNING, "UNVERIFIED"),
+                            (UiState.ERROR, "ERROR E-TEST")):
+        lab = QLabel(original)
+        qtbot.addWidget(lab)
+        apply_status_style(lab, state)
+        assert lab.property("role") == "pill"
+        assert lab.property("state") == state.value.upper()
+
+
+def test_enum_members_and_values_unchanged_and_no_new_states():
+    assert set(UiState.__members__) == _EXPECTED_STATES
+    assert {s.value for s in UiState} == _EXPECTED_STATES
+    assert "PAUSED" not in UiState.__members__ and "OFFLINE" not in UiState.__members__
+    # The visible-text mapping introduces no state beyond the canonical five.
+    assert set(theme._PILL_SHORT_TEXT) <= _EXPECTED_STATES
+    assert "PAUSED" not in theme._PILL_SHORT_TEXT and "OFFLINE" not in theme._PILL_SHORT_TEXT

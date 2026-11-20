@@ -123,7 +123,7 @@ class ExercisePanel(QWidget):
         self.math_upper.setPlaceholderText("b")
         self.math_upper.setToolTip("Límite superior (integral definida; vacío = indefinida)")
         self.math_upper.setAccessibleName("Límite superior")
-        for label, w in (("var", self.math_var), ("from", self.math_lower), ("to", self.math_upper)):
+        for label, w in (("Variable", self.math_var), ("Desde", self.math_lower), ("Hasta", self.math_upper)):
             cap = QLabel(label)
             cap.setProperty("role", "key")
             limits.addWidget(cap)

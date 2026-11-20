@@ -287,7 +287,8 @@ def test_laplace_error_goes_through_the_single_converter(qtbot, tmp_path, monkey
                         lambda parent, exc, title="Error": shown.append(title) or type(
                             "U", (), {"error_code": "E-TEST"})())
     panel._laplace()
-    assert shown == ["Laplace"] and panel.pill.text() == "ERROR E-TEST"
+    assert shown == ["Laplace"] and panel.pill.text() == "ERROR"
+    assert panel.pill.toolTip() == "ERROR E-TEST"
 
 
 def test_calculation_lands_in_results_not_a_popup(qtbot, tmp_path, monkeypatch):
@@ -313,7 +314,8 @@ def test_calculation_error_goes_through_the_single_converter(qtbot, tmp_path, mo
                         lambda parent, exc, title="Error": shown.append(title) or type(
                             "U", (), {"error_code": "E-TEST"})())
     panel._calculate()
-    assert shown == ["Calcular"] and panel.pill.text() == "ERROR E-TEST"
+    assert shown == ["Calcular"] and panel.pill.text() == "ERROR"
+    assert panel.pill.toolTip() == "ERROR E-TEST"
 
 
 def test_backend_status_is_shown_in_results(qtbot, tmp_path):
@@ -492,8 +494,9 @@ def test_explain_shows_computing_and_reveals_the_log(qtbot, tmp_path):
     panel._add_run()
     qtbot.waitUntil(lambda: panel.state != UiState.RUNNING, timeout=60000)
     panel._explain()
-    assert panel.status.text() == "CALCULANDO…"  # re-deriving the trace, not running an experiment
-    qtbot.waitUntil(lambda: panel.status.text() != "CALCULANDO…", timeout=60000)
+    assert panel.status.text() == "COMPUTING"  # re-deriving the trace, not running an experiment
+    assert panel.status.toolTip() == "CALCULANDO…"
+    qtbot.waitUntil(lambda: panel.status.text() != "COMPUTING", timeout=60000)
     assert not panel.output.isHidden() and panel.output.toPlainText()
 
 

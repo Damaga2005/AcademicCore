@@ -174,10 +174,16 @@ class WaveformWidget(QWidget):
         g = self._geometry()
         if g.message:
             return g.message
-        text = f"{len(g.lanes)} canales, {g.transitions_total} transiciones"
+        canales = "canal" if len(g.lanes) == 1 else "canales"
+        transiciones = "transición" if g.transitions_total == 1 else "transiciones"
+        text = f"{len(g.lanes)} {canales}, {g.transitions_total} {transiciones}"
         if g.merged_columns:
-            text += (f"; {g.merged_columns} columna(s) de pantalla agrupan varias transiciones "
-                     "(todas figuran en la tabla)")
+            if g.merged_columns == 1:
+                text += ("; 1 columna de pantalla agrupa varias transiciones "
+                         "(todas figuran en la tabla)")
+            else:
+                text += (f"; {g.merged_columns} columnas de pantalla agrupan varias transiciones "
+                         "(todas figuran en la tabla)")
         return text
 
     def _geometry(self) -> WaveformGeometry:

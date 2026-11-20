@@ -279,7 +279,7 @@ class ArchivosMenu:
             def __init__(self, parent):
                 super().__init__(parent, "Resultados importados",
                                  context=f"{g.nombre}: {g.puntos} puntos, {len(g.variables) - 1} "
-                                         f"variables ({len(graficos)} gráfico(s) en el fichero). "
+                                         f"variables ({len(graficos)} {'gráfico' if len(graficos) == 1 else 'gráficos'} en el fichero). "
                                          "Datos de ngspice: sin segundo camino.",
                                  primary="Cerrar", secondary=None, min_width=760)
                 self.plot = PlotWidget()

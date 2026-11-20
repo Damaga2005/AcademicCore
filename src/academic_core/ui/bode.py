@@ -55,6 +55,11 @@ class BodePlot(QWidget):
         self.importar.setAccessibleName("Importar medidas reales")
         self.importar.setToolTip("CSV de dos columnas f[Hz],H[dB] (o x,curva,y)")
         self.importar.clicked.connect(self._elige_csv)
+        # El orden de columnas es requisito esencial: debe verse, no solo estar en el tooltip.
+        self.ayuda_csv = QLabel("Formato CSV: dos columnas f[Hz],H[dB] (o x,curva,y).")
+        self.ayuda_csv.setObjectName("AyudaImportarCSV")
+        self.ayuda_csv.setAccessibleName("Formato del CSV de medidas")
+        self.ayuda_csv.setWordWrap(True)
         self.etiqueta_medidas = QLabel("")
         self.etiqueta_medidas.setWordWrap(True)
         self.etiqueta_medidas.setAccessibleName("Comparación con las medidas")
@@ -95,6 +100,7 @@ class BodePlot(QWidget):
         forma.addRow(self.es_lazo)
         forma.addRow(self.etiqueta_marcas)
         forma.addRow(self.importar)
+        forma.addRow(self.ayuda_csv)
         forma.addRow(self.etiqueta_medidas)
         fila_cursores = QHBoxLayout()
         for w in (QLabel("A:"), self.cursor_a, QLabel("B:"), self.cursor_b):

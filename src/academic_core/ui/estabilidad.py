@@ -95,7 +95,8 @@ class EstabilidadPanel(QWidget):
                              for s, k in getattr(vista, "rupturas", ()))
         routh = getattr(vista, "routh_veredicto", "")
         if getattr(vista, "routh_cambios", None) is not None:
-            routh += f" ({vista.routh_cambios} cambio(s) de signo)"
+            routh += (f" ({vista.routh_cambios} "
+                      f"{'cambio' if vista.routh_cambios == 1 else 'cambios'} de signo)")
         gm = _texto(vista.margen_ganancia)
         if vista.margen_ganancia_db is not None:
             gm += f" ({vista.margen_ganancia_db} dB)"

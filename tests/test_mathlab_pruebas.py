@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 """ML-29 (HUECO #6): kernel de certificados y clasificación honesta de trazas.
 
-Los tests positivos ejercitan las 14 reglas con re-derivación real (las siete
-originales y las siete acotadas: ``desigualdad_cadena``, ``congruencia``,
-``por_casos``, ``induccion_polinomica``, ``absurdo``, ``recurrencia_lineal``
-y ``raiz_exacta``); los negativos comprueban que un certificado manipulado se
+Los tests positivos ejercitan las 15 reglas con re-derivación real (las siete
+originales y las ocho acotadas: ``desigualdad_cadena``, ``congruencia``,
+``por_casos``, ``induccion_polinomica``, ``absurdo``, ``recurrencia_lineal``,
+``raiz_exacta`` y ``division_polinomica``); los negativos comprueban que un certificado manipulado se
 rechaza con ``DISCREPANT`` (dominio) o con un sello ``discrepa`` (calculadora).
 Todos pasan por la calculadora: exigen ``C.validar_forma(r) == []`` y el sello
 ``VERIFIED`` si se acepta o ``DISCREPANT`` si se rechaza.
@@ -1065,3 +1065,94 @@ def test_raiz_abs_radicando_no_es_cuadrado_de_S_rechazado():
 def test_raiz_abs_constante_libre_en_S_rechazada():
     assert_rechazado({"certificado": cert_raiz("sqrt(pi^2) = |pi|")},
                      "constantes libres")
+
+
+# ---------------------------------------------------------------------------
+# division_polinomica: división euclídea acotada por identidad exacta
+# ---------------------------------------------------------------------------
+
+
+def cert_div(A="x^2-1", B="x-1", Q="x+1", R="0", var="x",
+             despues="verdadero", tesis=None, campos=None):
+    antes = {"var": var, "A": A, "B": B, "Q": Q, "R": R}
+    return {
+        "tesis": (f"({A}) = ({B})*({Q}) + ({R})" if tesis is None else tesis),
+        "hipotesis": [],
+        "pasos": [{
+            "regla": "division_polinomica",
+            "antes": antes if campos is None else campos,
+            "despues": despues,
+            "justificacion": "A = B·Q + R y deg(R) < deg(B) re-derivados por el kernel",
+        }],
+    }
+
+
+# --- positivos: VERIFIED ----------------------------------------------------
+
+
+def test_division_coeficientes_racionales_verificada():
+    # (x²+1)(x+1/2) + 1/2 = x³ + (1/2)x² + x + 1; deg(R)=0 < deg(B)=2.
+    r = assert_verificado(cert_div(
+        A="x^3 + (1/2)*x^2 + x + 1", B="x^2 + 1", Q="x + 1/2", R="1/2"))
+    assert r.exacto["pasos_verificados"] == 1
+
+
+def test_division_divisor_constante_verificada():
+    # B = 2 (grado 0) exige resto nulo: deg(0) = -1 < 0.
+    assert_verificado(cert_div(
+        A="2*x + 4", B="2", Q="x + 2", R="0"))
+
+
+def test_division_resto_cero_verificada():
+    assert_verificado(cert_div(
+        A="x^2-1", B="x-1", Q="x+1", R="0"))
+
+
+def test_division_despues_puede_ser_la_identidad_rederivada():
+    assert_verificado(cert_div(
+        despues="x^2-1 = (x-1)*(x+1) + 0", tesis="verdadero"))
+
+
+# --- negativos: DISCREPANT --------------------------------------------------
+
+
+def test_division_cociente_errado_rechazada():
+    # (x-1)(x+2) ≠ x²−1: la identidad no se re-deriva por ruta exacta.
+    assert_rechazado({"certificado": cert_div(Q="x+2")}, "no son iguales")
+
+
+def test_division_grado_del_resto_violado_rechazada():
+    # deg(R)=1 no es menor que deg(B)=1.
+    assert_rechazado({"certificado": cert_div(R="x")}, "grado menor que el divisor")
+
+
+def test_division_coeficiente_no_racional_rechazada():
+    assert_rechazado({"certificado": cert_div(
+        A="pi*x^2 + 1", B="x", Q="pi*x", R="1")}, "constantes libres")
+
+
+def test_division_grado_mayor_que_8_rechazada():
+    assert_rechazado({"certificado": cert_div(
+        A="x^9", B="x", Q="x^8", R="0")}, "grado ≤ 8")
+
+
+def test_division_campo_faltante_rechazada():
+    campos = {"var": "x", "A": "x^2-1", "B": "x-1", "Q": "x+1"}
+    assert_rechazado({"certificado": cert_div(campos=campos)},
+                     "exactamente var, A, B, Q y R")
+
+
+def test_division_tesis_no_alcanzada_rechazada():
+    assert_rechazado({"certificado": cert_div(
+        tesis="x^2-1 = (x-1)*(x+2)")}, "no alcanza la tesis")
+
+
+def test_division_divisor_cero_rechazada():
+    assert_rechazado({"certificado": cert_div(B="0")},
+                     "no puede ser el polinomio cero")
+
+
+def test_division_metodo_no_exacto_rechazado(monkeypatch):
+    monkeypatch.setattr(PR.V, "check_equivalence",
+                        lambda a, b: (True, "comparación numérica", "puntos"))
+    assert_rechazado({"certificado": cert_div()}, "método no es exacto")

@@ -194,7 +194,10 @@ class EjerciciosPanel(QWidget):
             r = self.svc.importa(texto)
         except AcademicCoreError as e:
             return self._error(e)
-        self.estado.setText(f"Importados {len(r)} ejercicio(s); se muestra el primero.")
+        n = len(r)
+        self.estado.setText(
+            f"Importado {n} ejercicio; se muestra el primero." if n == 1
+            else f"Importados {n} ejercicios; se muestra el primero.")
         self.carga(r[0]["ejercicio"])
 
     def carga(self, crudo: dict) -> None:

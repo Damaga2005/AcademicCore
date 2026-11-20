@@ -22,6 +22,10 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLa
 from academic_core.ui.plot import COLORES, Curva, Marcador
 
 
+def _plural(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
 class PanelEspecificacion(QWidget):
     """Tipo (≥ / ≤), nivel y tramo de una línea de especificación."""
 
@@ -117,13 +121,15 @@ class PanelEspecificacion(QWidget):
                                    + "; ".join(res.avisos))
             return (linea,), ()
         p = res.peor
+        n_incumplen = sum(r.violaciones for _n, r in res.por_curva)
+        n_comprobadas = len(res.por_curva) - len(res.sin_comprobar)
         partes = [f"especificación y {signo} {nivel.normalize():f}{u}: {res.veredicto}",
                   f"peor punto en «{res.peor_curva}»: x = {float(p.peor_x):.6g}, "
                   f"y = {float(p.peor_y):.6g}{u}",
                   f"margen {float(p.margen):+.4g}{u}",
-                  f"{sum(r.violaciones for _n, r in res.por_curva)} muestra(s) que incumplen "
-                  f"en {len(res.por_curva) - len(res.sin_comprobar)} de "
-                  f"{len(res.por_curva)} curva(s)"]
+                  f"{_plural(n_incumplen, 'muestra que incumple', 'muestras que incumplen')} "
+                  f"en {_plural(n_comprobadas, 'curva', 'curvas')} de "
+                  f"{_plural(len(res.por_curva), 'curva', 'curvas')}"]
         partes.extend(res.avisos)
         self.resultado.setText(" · ".join(partes))
         return (linea,), (Marcador(p.peor_x, p.peor_y, "peor punto"),)
@@ -166,6 +172,7 @@ class PanelEspecificacion(QWidget):
         self.resultado.setText(
             f"especificación y {signo} {nivel.normalize():f}{u}: {veredicto} · peor punto "
             f"x = {float(res.peor_x):.6g}, y = {float(res.peor_y):.6g}{u} · margen "
-            f"{float(res.margen):+.4g}{u} · {res.violaciones} muestra(s) que incumplen")
+            f"{float(res.margen):+.4g}{u} · "
+            f"{_plural(res.violaciones, 'muestra que incumple', 'muestras que incumplen')}")
         marca = Marcador(res.peor_x, res.peor_y, "peor punto")
         return (linea,), (marca,)

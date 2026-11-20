@@ -64,7 +64,7 @@ def test_el_caso_reparado_ejerce_el_motor(fichero: str, nombre: str) -> None:
 def test_el_catalogo_esta_sincronizado() -> None:
     texto = CATALOGO.read_text(encoding="utf-8")
     assert "286 passed" in texto
-    assert "16 casos en alcance, 16 coinciden" in texto
+    assert "19 casos en alcance, 19 coinciden" in texto
     assert texto.count("(reparado)") >= 7
     gate = (ROOT / "docs/gates/GATE-MATH-LAB-CERTIFICATION.md").read_text(encoding="utf-8")
     catalogo = (ROOT / "docs/labs/COVERAGE_CATALOG.md").read_text(encoding="utf-8")

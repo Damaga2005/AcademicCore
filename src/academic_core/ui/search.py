@@ -11,6 +11,26 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QDialog, QLabel, QLineEdit, QListWidget, QVBoxLayout
 
+#: Spanish labels for the internal result kinds returned by UnifiedSearchService.
+#: Never show the raw code in the palette or in status messages.
+KIND_LABEL = {
+    "subject": "asignatura",
+    "professor": "profesor",
+    "task": "tarea",
+    "assignment": "entrega",
+    "project": "proyecto",
+    "milestone": "hito",
+    "note": "nota",
+    "link": "recurso",
+    "resource": "recurso",
+    "document": "documento",
+}
+
+
+def kind_label(kind: str) -> str:
+    """Human-readable Spanish label for a search result kind (unknown -> neutral)."""
+    return KIND_LABEL.get(str(kind), "elemento")
+
 
 class SearchDialog(QDialog):
     """Ctrl+K palette: type to search or jump, Enter opens the selection."""
@@ -81,7 +101,7 @@ class SearchDialog(QDialog):
         for hit in self.run_search(self.search_box.text()):
             title = hit.title if len(hit.title) <= 90 else hit.title[:87] + "…"
             self._rows.append(("hit", hit))
-            self.result_list.addItem(f"{hit.kind}: {title}")
+            self.result_list.addItem(f"{kind_label(hit.kind)}: {title}")
         self.no_results.setVisible(self.result_list.count() == 0)
         if self.result_list.count():
             self.result_list.setCurrentRow(0)

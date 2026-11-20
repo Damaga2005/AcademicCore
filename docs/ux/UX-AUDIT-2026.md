@@ -22,9 +22,7 @@ Base: `main` @ `d5650c5`, árbol limpio. Ningún archivo de código, test ni ram
 > incompatibles del laboratorio virtual; **S-05** corregida con sintaxis
 > visible en Ejercicios; **H-06** cerrada del todo al quitar el fallback al
 > primer resultado en `SearchDialog.chosen()`. Siguen abiertos, y requieren
-> decisión o verificación real: **S-01** (solo se mitigó el desbordamiento de la
-> pill con tooltip y ancho acotado; el vocabulario de estados sigue igual y la
-> propuesta de §8 sigue sin implementarse) y **S-08** (DPI real a 125/150/200 %
+> decisión o verificación real: **S-08** (DPI real a 125/150/200 %
 > no verificado; hay diagnósticos offscreen a 900×600 y con `QT_SCALE_FACTOR`
 > 1.0/1.25/1.5/2.0 que son escalado simulado, no pantalla física). **U-04** quedó cubierto con un
 > resumen estructurado (`Metric` + `KeyValueList`) sobre el texto detallado,
@@ -219,7 +217,33 @@ Prioridad sugerida para los siguientes prompts: IA (P2) → tokens de escala/esp
 instantánea original; las actualizaciones posteriores de 2026-11-20 están
 registradas al principio de este fichero).
 
-## 8. Propuesta pendiente para S-01 (requiere decisión de producto)
+### Tercera tanda de copia (2026-11-20)
+
+Pasada fresca sobre el código actual, no incluida en la auditoría original:
+se eliminaron los 14 marcadores de plural `(s)` en textos de usuario, los
+placeholders `value`/`unit` y los tipos D6 crudos en Práctica, `var/from/to`
+en Ejercicios, `(none)` en fechas, `Assignments`/`Exams` en Actividades, los
+prefijos de tipo interno en Ctrl+K y el nombre de función `corre` en un
+tooltip. Home ya no usa `strftime` dependiente de locale para las fechas, Bode
+muestra la sintaxis CSV como texto visible y el dock «Registro de sesión» se
+llama ahora «Información de la sesión» porque solo contiene datos estáticos.
+Ninguno de estos puntos requirió decisión de producto.
+
+## 8. S-01 — resuelto por decisión explícita del usuario (2026-11-20)
+
+El usuario aceptó el mapa de esta sección. **No se renombraron los miembros ni
+los `.value` de `UiState`**: el cambio es solo de texto visible y tooltip,
+centralizado en `apply_status_style` (`ui/theme.py`). `RUNNING` se muestra como
+`COMPUTING`, `WARNING` como `NEEDS REVIEW`, y `ERROR …` se muestra como `ERROR`
+con el mensaje completo en tooltip. `IDLE` y `SUCCESS` conservan su texto; no
+se crearon `PAUSED`/`OFFLINE` porque no hay interacciones que los produzcan.
+Los tests que fijaban los textos antiguos se actualizaron deliberadamente
+(`test_status_vocabulary.py`, `test_status_pill_overflow.py`,
+`test_ux_engineering.py`, `test_ux_motion.py`, `test_ux_practice.py`,
+`test_f8q6_f15_logic_analyzer.py`).
+
+Propuesta original, conservada como decisión:
+
 
 `state.py` mantiene cinco estados (`IDLE/RUNNING/SUCCESS/WARNING/ERROR`) y varios
 panelitos escriben texto libre en la pill (`"LISTO — sesión abierta"`,

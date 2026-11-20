@@ -23,6 +23,11 @@ STACK_BELOW = 860  # px: columns stack vertically under this width
 RECENT_SHOWN = 5
 DEADLINES_SHOWN = 5
 
+# Fixed Spanish abbreviations: strftime's %a/%b follow the process locale, so
+# Home used to show "Mon 14 Oct" under an English locale.
+_WEEKDAY_ES = ("Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do")
+_MONTH_ES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
 
 def _safe(fn, fallback):
     try:
@@ -338,7 +343,7 @@ class DashboardPanel(QWidget):
             due = date.fromisoformat(d.due[:10])
         except ValueError:
             due = today
-        date_label = QLabel(due.strftime("%a %d %b"))
+        date_label = QLabel(f"{_WEEKDAY_ES[due.weekday()]} {due.day:02d} {_MONTH_ES[due.month - 1]}")
         date_label.setProperty("role", "date")
         date_label.setMinimumWidth(96)
         try:
@@ -387,7 +392,8 @@ class DashboardPanel(QWidget):
         banks = _safe(lambda: self.app.practice.banks(), [])
         if not banks:
             return "Importar un banco de preguntas"
-        return f"{sum(b['question_count'] for b in banks)} preguntas en {len(banks)} banco(s)"
+        n = len(banks)
+        return f"{sum(b['question_count'] for b in banks)} preguntas en {n} {'banco' if n == 1 else 'bancos'}"
 
     def _render_tools(self) -> None:
         _clear(self.tools_box)

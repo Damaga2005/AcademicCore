@@ -73,7 +73,7 @@ class PanelCola(QWidget):
         self.tipo.setAccessibleName("Análisis de la cola")
         self.params = QLineEdit()
         self.params.setAccessibleName("Parámetros (JSON)")
-        self.params.setToolTip("Parámetros del análisis de corre, como objeto JSON")
+        self.params.setToolTip("Parámetros del análisis de colas, como objeto JSON")
         form.addRow("Análisis", self.tipo)
         form.addRow("Parámetros (JSON)", self.params)
         raiz.addLayout(form)

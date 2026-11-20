@@ -141,7 +141,7 @@ class ActivitiesView(SubjectView):
             rows = groups.get(kind, [])
             if not rows:
                 continue
-            panel = Panel(kind.capitalize())
+            panel = Panel(self.LABEL[kind])
             kv = KeyValueList()
             kv.set_rows([(title, human(state)) for title, state in rows])
             panel.add(kv)

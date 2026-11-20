@@ -15,17 +15,17 @@ from academic_core.domain.planning import StudyConcept
 from academic_core.infrastructure.llm import LLMResponse, ProviderMetadata
 
 
-def _q(n, qtype, spec, concept, difficulty="easy"):
-    return QB.Question(question_id=f"question:demo:q:{n:05d}", statement=f"Statement {n}?", qtype=qtype,
-                       answer_spec=spec, owner_slug="demo", concepts=[concept], difficulty=difficulty)
+def _q(n, qtype, spec, concept, difficulty="easy", slug="demo"):
+    return QB.Question(question_id=f"question:{slug}:q:{n:05d}", statement=f"Statement {n}?", qtype=qtype,
+                       answer_spec=spec, owner_slug=slug, concepts=[concept], difficulty=difficulty)
 
 
-def _bank(extra=()):
-    return QB.dumps_bank(QB.Bank(bank_id="bank:demo", title="Demo bank", content_version=1, questions=(
-        _q(1, "multiple_choice", {"options": ["3", "4"], "correct": [1]}, "concept:al:c:00001"),
-        _q(2, "true_false", {"answer": True}, "concept:al:c:00001", "medium"),
-        _q(3, "numeric", {"value": "4.0", "unit": "V", "tolerance": "0.1"}, "concept:al:c:00002"),
-        _q(4, "short_text", {"expected": "Paris"}, "concept:al:c:00002", "medium"), *extra)))
+def _bank(extra=(), slug="demo"):
+    return QB.dumps_bank(QB.Bank(bank_id=f"bank:{slug}", title="Demo bank", content_version=1, questions=(
+        _q(1, "multiple_choice", {"options": ["3", "4"], "correct": [1]}, "concept:al:c:00001", slug=slug),
+        _q(2, "true_false", {"answer": True}, "concept:al:c:00001", "medium", slug=slug),
+        _q(3, "numeric", {"value": "4.0", "unit": "V", "tolerance": "0.1"}, "concept:al:c:00002", slug=slug),
+        _q(4, "short_text", {"expected": "Paris"}, "concept:al:c:00002", "medium", slug=slug), *extra)))
 
 
 @pytest.fixture()
@@ -94,7 +94,8 @@ def test_invalid_bank_goes_through_the_single_error_converter(qtbot, core, tmp_p
     bad.write_text('{"schema": "nope"}', encoding="utf-8")
     panel = _panel(qtbot, core, bank=False)
     panel.import_path(str(bad))
-    assert shown == ["Importar banco"] and panel.status.text() == "ERROR E-BANK"
+    assert shown == ["Importar banco"] and panel.status.text() == "ERROR"
+    assert panel.status.toolTip() == "ERROR E-BANK"
 
 
 def test_unticking_questions_narrows_the_attempt(qtbot, core):
@@ -140,6 +141,18 @@ def test_answer_forms_build_f9_payloads_for_every_type(qtbot):
     assert form.payload() == {"text": "Paris"}
 
 
+def test_numeric_answer_form_uses_spanish_placeholders(qtbot):
+    from academic_core.ui.practice import AnswerForm
+    form = AnswerForm()
+    qtbot.addWidget(form)
+    form.set_question(_view("numeric", unit="V"))
+    assert form._widgets["value"].placeholderText() == "Valor"
+    assert form._widgets["unit"].placeholderText() == "Unidad"
+    # The accessible names were already Spanish and must not change.
+    assert form._widgets["value"].accessibleName() == "Valor"
+    assert form._widgets["unit"].accessibleName() == "Unidad"
+
+
 def test_structured_and_circuit_forms_need_every_field(qtbot):
     from academic_core.ui.practice import AnswerForm
     form = AnswerForm()
@@ -157,6 +170,40 @@ def test_structured_and_circuit_forms_need_every_field(qtbot):
     form._widgets["quantities"]["I1"][0].setText("0.005")
     assert form.payload() == {"quantities": {"V1": {"value": "5", "unit": "V"},
                                              "I1": {"value": "0.005", "unit": "A"}}}
+
+
+def test_structured_answer_form_maps_d6_kinds_to_spanish_placeholders(qtbot):
+    from PySide6.QtWidgets import QCheckBox
+    from academic_core.ui.practice import AnswerForm
+    form = AnswerForm()
+    qtbot.addWidget(form)
+    form.set_question(_view("structured", fields=(("note", "text"), ("n", "integer"),
+                                                   ("gain", "decimal"), ("ok", "boolean"))))
+    fields = form._widgets["fields"]
+    prompts = {name: widget.placeholderText() for name, (_kind, widget) in fields.items()
+               if not isinstance(widget, QCheckBox)}
+    assert prompts == {"note": "Escribe la respuesta", "n": "Número entero",
+                       "gain": "Número decimal"}
+    assert isinstance(fields["ok"][1], QCheckBox)
+    # No raw D6 kind may reach the user as a placeholder.
+    raw_kinds = {"text", "integer", "decimal", "boolean"}
+    assert not any(getattr(widget, "placeholderText", lambda: "")() in raw_kinds
+                   for _kind, widget in fields.values())
+    # Accessible names come from the question's field names and stay intact.
+    assert fields["n"][1].accessibleName() == "n"
+
+
+def test_circuit_answer_form_uses_spanish_placeholders(qtbot):
+    from academic_core.ui.practice import AnswerForm
+    form = AnswerForm()
+    qtbot.addWidget(form)
+    form.set_question(_view("circuit", fields=(("V1", "V"), ("I1", "A"))))
+    for name in ("V1", "I1"):
+        value, unit = form._widgets["quantities"][name]
+        assert value.placeholderText() == "Valor"
+        assert unit.placeholderText() == "Unidad"
+        assert value.accessibleName() == f"{name} valor"
+        assert unit.accessibleName() == f"{name} unidad"
 
 
 def test_saved_answers_are_restored_when_returning_to_a_question(qtbot):
@@ -177,7 +224,8 @@ def test_saved_answers_are_restored_when_returning_to_a_question(qtbot):
 def test_starting_an_attempt_shows_the_first_question(qtbot, core):
     panel = _panel(qtbot, core)
     panel._start()
-    assert panel.state.value == "RUNNING" and panel.status.text() == "EN CURSO"
+    assert panel.state.value == "RUNNING" and panel.status.text() == "COMPUTING"
+    assert panel.status.toolTip() == "EN CURSO"
     assert panel.question_stack.currentWidget() is panel.question_page
     assert panel.statement_label.text() == "Statement 1?" and "Opción múltiple" in panel.meta_label.text()
     assert [b.text() for b in panel.answer_form._widgets["options"]] == ["3", "4"]
@@ -242,7 +290,7 @@ def test_answer_types_that_cannot_be_graded_say_needs_review(qtbot, core):
     panel.answer_form._widgets["fields"]["note"][1].setText("my reasoning")
     panel.btn_submit.click()
     assert panel.verdict_list.item(4).text().startswith("5. Requiere revisión")
-    assert "1 respuesta(s) necesitan revisión manual y no cuentan como erróneas" in panel.result_note.text()
+    assert "1 respuesta necesita revisión manual y no cuenta como errónea" in panel.result_note.text()
     assert "perfil de dominio no cambió" in panel.result_note.text()  # nothing scorable in this attempt
 
 
@@ -288,7 +336,9 @@ def test_a_rejected_llm_reply_is_never_shown_as_content(qtbot, core):
     panel = _corrected(qtbot, core)
     panel.verdict_list.setCurrentRow(0)
     panel.btn_hint.click()
+    # "REJECTED" carries no "ERROR " prefix, so the S-01 ERROR mapping leaves it verbatim.
     assert panel.hint_status.text() == "REJECTED" and panel.hint_status.property("state") == "ERROR"
+    assert panel.hint_status.toolTip() == ""
     assert "no se muestra nada de ella" in panel.hint_message.text()
     assert "INVALID_LLM_OUTPUT" not in panel.hint_message.text()
     assert "modelo de lenguaje propuso" in panel.hint_note.text() and "nunca califica" in panel.hint_note.text()
@@ -394,7 +444,39 @@ def test_home_lists_sessions_with_the_real_question_count(qtbot, core):
     assert dash._cards["sessions"].caption_label.text() == "Importar un banco de preguntas"
     core.practice.import_bank(_bank())
     dash.refresh_state()
-    assert dash._cards["sessions"].caption_label.text() == "4 preguntas en 1 banco(s)"
+    assert dash._cards["sessions"].caption_label.text() == "4 preguntas en 1 banco"
+
+
+def test_home_sessions_caption_pluralizes_bancos(qtbot, core):
+    from academic_core.ui.dashboard import DashboardPanel
+    dash = DashboardPanel(core)
+    qtbot.addWidget(dash)
+    core.practice.import_bank(_bank())
+    core.practice.import_bank(_bank(slug="demo2"))
+    dash.refresh_state()
+    assert dash._cards["sessions"].caption_label.text() == "8 preguntas en 2 bancos"
+
+
+def test_home_deadline_date_label_is_always_spanish(qtbot, core):
+    from datetime import date
+    from PySide6.QtWidgets import QLabel
+    from academic_core.ui.dashboard import DashboardPanel
+
+    class _Deadline:
+        def __init__(self, iso, title):
+            self.due, self.title = iso, title
+            self.subject_id, self.kind = "subject:missing", "entrega"
+
+    dash = DashboardPanel(core)
+    qtbot.addWidget(dash)
+    # 2026-10-14 is a Wednesday, 2026-01-05 a Monday: weekday and month names
+    # must come from fixed Spanish abbreviations, never from the process locale.
+    for iso, today, expected in (("2026-10-14", date(2026, 10, 14), "Mi 14 oct"),
+                                 ("2026-01-05", date(2026, 1, 5), "Lu 05 ene")):
+        row = dash._deadline_row(_Deadline(iso, "Entrega"), today)
+        date_labels = [lbl for lbl in row.findChildren(QLabel) if lbl.property("role") == "date"]
+        assert len(date_labels) == 1 and date_labels[0].text() == expected
+        assert all(lbl.text() != "Mon 14 Oct" for lbl in date_labels)
 
 
 def test_load_sample_button_makes_practice_usable_from_empty(qtbot, core):

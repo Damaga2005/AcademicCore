@@ -108,7 +108,7 @@ def test_digital_superpuesto_va_en_el_eje_derecho_fijo(w):
     assert flancos[:6] == pytest.approx([0.0005 * k for k in range(1, 7)], abs=2e-5)
     tipos = [t for x, t in w.digital_ab.flancos if x > D("1e-5")]
     assert tipos[:4] == ["baja", "sube", "baja", "sube"]
-    assert "flanco(s)" in w.etiqueta_carriles.text()
+    assert " flancos" in w.etiqueta_carriles.text()
 
 
 def test_digital_con_umbral_e_histeresis_a_mano(w):
@@ -177,7 +177,7 @@ def test_log_filtra_lo_no_positivo_y_lo_dice(w):
     assert w.grafica.ejes.y_log
     for c in w.grafica.curvas:
         assert all(y > 0 for _, y in c.puntos) and 0 < len(c.puntos) < 801
-    assert "punto(s) ≤ 0" in w.etiqueta_carriles.text()
+    assert "puntos ≤ 0" in w.etiqueta_carriles.text()
     # la geometría pura no aplasta nada contra el borde: todo lo pintado es > 0
     tr = w.grafica.trazo()
     assert not tr.vacio and tr.eje_izq[0] > 0

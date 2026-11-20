@@ -182,7 +182,7 @@ def prompt_form(parent, title: str, fields: list, *, context: str = "", primary:
         elif kind == "date":
             w = QDateEdit()
             w.setCalendarPopup(True)
-            w.setSpecialValueText("(none)")
+            w.setSpecialValueText("Sin fecha")
             if default:
                 w.setDate(QDate(default.year, default.month, default.day))
             else:

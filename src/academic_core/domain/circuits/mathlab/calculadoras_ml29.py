@@ -6,17 +6,20 @@ Operación registrada: ``verifica_demostracion``.
 * Con ``{"certificado": {...}}`` re-deriva cada paso en :mod:`pruebas` y, si
   todos pasan, devuelve un sello ``VERIFIED`` con el detalle del kernel.
   Un certificado rechazado se convierte en sello ``DISCREPANT`` (no se cae).
-  El kernel cubre catorce reglas: ``identidad``, ``sustitucion``,
+  El kernel cubre quince reglas: ``identidad``, ``sustitucion``,
   ``transitividad``, ``hipotesis``, ``teorema``, ``pertenencia_finita``,
   ``cuantificador_finito``, ``desigualdad_cadena`` (racionales, ≤16 términos),
   ``congruencia`` (enteros, 1 o 2 enunciados), ``por_casos`` (partición finita
   declarada, ≤64 valores), ``induccion_polinomica`` (grado ≤8, 1..4 bases en 0..8),
   ``absurdo`` (2..8 cadenas racionales, ≤16 términos por cadena),
   ``recurrencia_lineal`` (1..8 condiciones iniciales, forma cerrada c·b^n·n^k
-  con grado ≤8) y ``raiz_exacta`` (raíz cuadrada, ≤1 variable, grado ≤8; signo
+  con grado ≤8), ``raiz_exacta`` (raíz cuadrada, ≤1 variable, grado ≤8; signo
   decidible exactamente, más el caso acotado ``sqrt(S²)=|S|`` en el que la
   no negatividad de ``|S|`` es una REGLA SEMÁNTICA DECLARADA del kernel, no un
-  cómputo); las cotas y esa declaración se anotan en la traza.
+  cómputo) y ``division_polinomica`` (A = B·Q + R con B ≠ 0 y deg(R) < deg(B),
+  deg(0) = -1; una variable, coeficientes racionales, grado ≤8; identidad
+  re-derivada por ruta exacta, sin ejecutar el algoritmo de división ni afirmar
+  unicidad); las cotas y esa declaración se anotan en la traza.
 * Con ``{"traza": "id"}`` devuelve la clasificación honesta de una de las 6
   trazas axiomáticas citadas de ``teoremas_calculo.py``. NO se afirma que esté
   verificada: el sello es ``NUMERIC_ONLY`` y el veredicto ``NO VERIFICADO``.
@@ -39,7 +42,7 @@ _TOPES_REGLA = {
     "cuantificador_finito": PR.LIMITE_PARATODO,
 }
 
-#: las siete reglas acotadas nuevas del kernel también dejan visible su cota (y
+#: las ocho reglas acotadas nuevas del kernel también dejan visible su cota (y
 #: su limitación) en la traza, sin cambiar el texto de las dos reglas de arriba.
 _NOTAS_REGLA = {
     "desigualdad_cadena": f"cadena de racionales, ≤{PR.LIMITE_CADENA} términos",
@@ -61,6 +64,11 @@ _NOTAS_REGLA = {
         "signo de R decidible exactamente; caso acotado sqrt(S²)=|S|: la "
         "no negatividad de |S| es REGLA SEMÁNTICA DECLARADA del kernel, no un "
         "cómputo; raíces simbólicas se rechazan"),
+    "division_polinomica": (
+        f"A = B·Q + R, B ≠ 0, deg(R) < deg(B) (deg(0) = -1), una variable, "
+        f"coeficientes racionales, grado ≤ {PR.LIMITE_GRADO}; identidad "
+        "re-derivada por ruta exacta, sin ejecutar el algoritmo de división "
+        "ni afirmar unicidad"),
 }
 
 

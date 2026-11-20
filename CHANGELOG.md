@@ -1,5 +1,62 @@
 # Changelog
 
+## 2026-11-20 (69) - S-01 resuelto: vocabulario visible de estados
+
+- Decisión explícita del usuario aplicada. `apply_status_style` muestra
+  `COMPUTING` para RUNNING, `NEEDS REVIEW` para WARNING y `ERROR` (con el
+  mensaje completo en tooltip) para los errores con prefijo; IDLE y SUCCESS
+  conservan su texto. La enum `UiState` y sus `.value` no cambian; no se añaden
+  `PAUSED`/`OFFLINE` sin productores reales.
+- Tests actualizados deliberadamente en seis ficheros, más
+  `test_status_vocabulary.py` (10 funciones). Verificación: **106 passed** en
+  el bloque de estados y **37 passed** en el analizador lógico. Se corrigió
+  además el plural de `canales`/`transiciones` en `waveform.py`.
+- Sin suite completa ni CI.
+
+## 2026-11-20 (68) - UI: copia en español y consistencia
+
+- Nueve módulos de UI dejan de mostrar el marcador de plural `(s)` (14
+  puntos); se usan singular/plural reales. Práctica usa placeholders en
+  español para `value`, `unit` y los tipos D6; las fechas de Home ya no
+  dependen de la locale del proceso.
+- Actividades usa el mapa `LABEL` existente («Entregas», «Exámenes»…) en vez
+  de `kind.capitalize()`; los campos `var/from/to` de Ejercicios y los tipos de
+  resultados de Ctrl+K son texto en español; el cuarto de fecha dice
+  «Sin fecha», el dock «Registro de sesión» pasa a «Información de la sesión»,
+  Bode muestra la sintaxis CSV como texto visible y se retira el nombre
+  interno `corre` de un tooltip.
+- Tests: 13 nuevos de copia, 5 de Práctica; se actualizan 4 aserciones que
+  fijaban textos antiguos. Verificación: 25 + 15 + 29 passed en bloques
+  dirigidos; el bloque de Práctica/Dashboard/CI-13 del agente → 66 passed.
+  Sin suite completa ni CI.
+
+## 2026-11-20 (67) - Regla nueva del verificador de demostraciones
+
+- `pruebas.py`: decimoquinta regla `division_polinomica`. El certificado da
+  `A, B, Q, R`; el kernel rederiva `A ≡ B·Q + R` por identidad exacta y comprueba
+  `B ≠ 0`, `grado(R) < grado(B)`, un sola variable, coeficientes racionales y
+  grados ≤ 8. No ejecuta Euclides ni prueba unicidad; no es regla 11.
+- `calculadoras_ml29.py` y `test_mathlab_pruebas.py` sincronizados (15 reglas,
+  12 tests nuevos). Verificación dirigida: **178 passed**. Documentación de
+  inventario y gate actualizada al recuento de 15. Sin suite completa ni CI.
+
+## 2026-11-20 (66) - Punto 5: extras, regla 11 y catálogo
+
+- Instalado el extra `reports` (`python-docx` 1.2.0, `pillow` 13.0.0). Los
+  cuatro tests de `test_circuits_ci15_informe_ui.py` que fallaban por entorno
+  pasan: fichero completo **50 passed, 5 skipped**.
+- Búsqueda exhaustiva de ejercicios oficiales para los huecos de regla 11: no
+  hay fuente en el repo para `cotas`, `sup_inf`, Euler, LLN, reglas nuevas del
+  verificador, autovectores irracionales, Puiseux, convolución de
+  distribuciones ni colas exponenciales. Sí hay tres casos trazables que
+  validan **otras** operaciones: dos de discusión paramétrica UPC
+  (`EV.discusion_parametro`) y Tema 4 P3 de densidad (`VC.convolucion`). Se
+  añaden a la §2 del catálogo con el aviso de que no validan las operaciones
+  huecas; el recuento pasa de 16 a **19 casos**, con 19 coincidencias.
+- `test_mathlab_validacion_oficial.py` y el gate de certificación se
+  sincronizan con el nuevo recuento. Regresión: **71 passed** en los tres
+  ficheros de regla 11 / casos oficiales. Sin suite completa ni CI.
+
 ## 2026-11-20 (65) - Pill de estado y diagnóstico de escalado
 
 - `theme.py`: `apply_status_style` acota el ancho de la pill cuando el texto es

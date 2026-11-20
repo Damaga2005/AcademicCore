@@ -18,7 +18,7 @@ Las cuatro cosas que ML-11 debía cerrar son **comprobaciones que se ejecutan**,
 | **Robustez** | `audita_robustez`: basura a todas y rechazo con motivo | **0 errores internos hallados** (2026-10-23) |
 | Certificación (§8.4) | `certifica` sobre **todas** las operaciones registradas | **125 comprobadas, 0 fallos, 0 sin muestra** (2026-10-23, con la regla del PR #7: no certifica si hay operaciones sin muestra) |
 | **Banco D6 y Maestría F10 (§7)** | `mathlab_bridge` + `MasteryService.apply_evidence` | **Implementada**, con 4 pruebas (`tests/test_mathlab_mastery_bridge.py`) |
-| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0); el catálogo registra 16 casos trazables (14 originales + 2 de SVD). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
+| **Oráculos UPC (ETSETB)** | Exámenes + Cuadernos Temáticos (Càlcul Vectorial, Electromagnetisme M. Net, Probabilitat i Processos) | **286 pruebas en 11 ficheros**, medidas con `pytest --collect-only -q` y reejecutadas el 2026-11-19 (286 passed, exit 0); el catálogo registra 19 casos trazables (14 originales + 2 de SVD + 3 añadidos el 2026-11-20: dos de discusión paramétrica resueltos por `EV.discusion_parametro` y uno de densidad por `VC.convolucion`; ninguno valida la operación hueca correspondiente). La cifra histórica de 240 en 8 ficheros no era reproducible desde el gate: el desglose y las exclusiones están en `docs/labs/MATHLAB_VALIDACION_OFICIAL.md`. Contrastan casos concretos de esas colecciones, no la colección entera |
 
 Reproducir:
 
@@ -122,7 +122,7 @@ siguen sin verificación mecánica y el demostrador general sigue fuera de alcan
 
 **Últimos rechazos accionables (ML-36, 2026-11-19):** factores de grado ≥5 con
 `RealRoot` en Laplace/EDO, familia Lagrange/d'Alembert, Puiseux de orden
-fraccionario, signo superexponencial decidible y verificador a 14 reglas. Sin ids
+fraccionario, signo superexponencial decidible y verificador a 14 reglas; el 2026-11-20 se añadió `division_polinomica` (15). Sin ids
 nuevos: `pulido.certifica()` 131/0/0; bloques y regresión dirigida en verde (skips
 por dependencias ausentes), sin suite completa ni CI. Permanecen los límites
 matemáticos y de alcance declarados en §4.

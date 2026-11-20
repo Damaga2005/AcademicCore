@@ -135,6 +135,19 @@ Reglas implementadas (re-derivación exacta en cada una)
                     grado ≤ 8, sin funciones, cálculo ni raíces anidadas);
                     cualquier otra forma con abs o signo ambiguo se rechaza.
 
+``division_polinomica``  re-deriva una división euclídea acotada ``A = B·Q + R``.
+                    ``antes`` = {var, A, B, Q, R}: los cuatro son polinomios en la
+                    única variable ``var``, con coeficientes racionales exactos,
+                    sin constantes libres (π, e, i) ni nodos de cálculo/Root/Call,
+                    de grado ≤ 8. El kernel exige que ``B`` no sea el polinomio
+                    cero, que ``deg(R) < deg(B)`` (con la convención ``deg(0) = -1``,
+                    de modo que un divisor constante exige resto nulo) y re-deriva
+                    la identidad ``A ≡ B·Q + R`` con el MISMO comparador exacto que
+                    ``induccion_polinomica`` (cualquier método numérico se rechaza).
+                    Nunca lee el cociente o el resto declarados como prueba: todo
+                    se calcula aquí. No ejecuta el algoritmo de división ni afirma
+                    unicidad: sólo comprueba la identidad y la cota de grado.
+
 Los enunciados finitos ``Pert``/``ParaTodo``, las cadenas de desigualdad y las
 congruencias son azúcar sintáctico con semántica deliberadamente acotada: NO
 son lógica de predicados general, no se pueden anidar, y sus valores son
@@ -146,7 +159,7 @@ arbitraria (incluida la exhaustividad de un ``por_casos`` fuera de su lista
 declarada o la corrección de una identidad polinómica cualquiera), ni que valide
 las 6 trazas axiomáticas de ``teoremas_calculo.py`` (son texto de manual: véase
 :func:`clasifica_traza`). Cada regla acotada sólo re-deriva la forma descrita
-arriba; las siete últimas no son probadores generales. En particular
+arriba; las ocho últimas no son probadores generales. En particular
 ``raiz_exacta`` NO resuelve raíces simbólicas en general: acepta la identidad
 clásica ``sqrt(S²)=|S|`` SÓLO en la forma acotada declarada arriba (abs único
 como lado derecho, ``S`` polinómico acotado, no negatividad de ``|S|``
@@ -154,7 +167,10 @@ declarada por la semántica del nodo, NO calculada); cualquier otra forma con
 abs o cualquier signo simbólico se rechaza (fail closed). Tampoco se afirma
 que ``recurrencia_lineal`` pruebe unicidad ni que cubra recurrencias de orden
 superior, coeficientes simbólicos ni formas cerradas fuera del dominio
-``c·b^n·n^k`` acotado.
+``c·b^n·n^k`` acotado. Tampoco se afirma que ``division_polinomica`` ejecute la
+división euclídea ni que pruebe unicidad del cociente y el resto: sólo re-deriva
+la identidad ``A = B·Q + R`` y la cota ``deg(R) < deg(B)`` bajo el dominio
+polinómico acotado declarado (una variable, coeficientes racionales, grado ≤ 8).
 """
 
 from __future__ import annotations
@@ -174,7 +190,7 @@ REGLAS = (
     "pertenencia_finita", "cuantificador_finito",
     "desigualdad_cadena", "congruencia", "por_casos",
     "induccion_polinomica", "absurdo",
-    "recurrencia_lineal", "raiz_exacta",
+    "recurrencia_lineal", "raiz_exacta", "division_polinomica",
 )
 
 #: topes duros del dominio de cada regla (no prueban corrección por sí solos).
@@ -204,6 +220,9 @@ LIMITE_TERMINOS_EXP = 64
 #: acotado ``sqrt(S²)=|S|`` usa un único nodo abs como lado derecho y sujetaba
 #: ``S`` a esta misma cota de grado (sin contar el abs como raíz ni como átomo).
 LIMITE_RAIZ_ATOMOS = 1
+#: division_polinomica: A, B, Q y R comparten la cota de grado de
+#: induccion_polinomica (≤ 8) en una sola variable; B ≠ 0 y deg(R) < deg(B)
+#: (con deg(0) = -1). No hay cota nueva: se reutiliza LIMITE_GRADO.
 
 #: sellos de un ResultadoTeorema que NO pueden servir de justificación.
 _SELLOS_RECHAZADOS = ("invalido", "no_aplicable", "solo_numerico")
@@ -319,6 +338,25 @@ class _Raiz:
     E: mx.Expr
     R: mx.Expr
     valor: bool
+
+
+@dataclass(frozen=True)
+class _Division:
+    """División euclídea re-derivada por ``division_polinomica``.
+
+    Guarda los cuatro polinomios exactos ya validados y ``identidad`` (el lado
+    derecho ``B·Q + R`` construido por el kernel) para que la tesis pueda ser la
+    igualdad ``A = B·Q + R``, comparada lado a lado por ruta exacta, o un
+    booleano. NO afirma unicidad ni ejecuta el algoritmo de división: sólo que
+    la identidad se re-deriva y que ``deg(R) < deg(B)`` con ``B ≠ 0``.
+    """
+
+    A: mx.Expr
+    B: mx.Expr
+    Q: mx.Expr
+    R: mx.Expr
+    var: str
+    identidad: mx.Expr
 
 
 def _rechazar(motivo: str) -> None:
@@ -642,6 +680,74 @@ def _induccion_rederivada(antes, *, que: str) -> _Induccion:
     paso_R = mx.substitute(R, var, n_mas_uno)
     _exactos(paso_L, paso_R, f"{que}: paso n→n+1")
     return _Induccion(L, R, var)
+
+
+# --- helpers de division_polinomica -----------------------------------------
+
+def _poli_div(texto, var: str, *, que: str) -> mx.Expr:
+    """Lee uno de A/B/Q/R bajo el MISMO dominio que ``induccion_polinomica``.
+
+    Reutiliza ``_expr_polinomica`` (una variable, racionales, sin constantes ni
+    nodos de cálculo/Root/Call, grado ≤ LIMITE_GRADO); sólo cambia el mensaje de
+    error para que nombre el campo leído en lugar de «L y R».
+    """
+    if not isinstance(texto, str) or not texto.strip():
+        _rechazar(f"{que}: debe ser una expresión polinómica textual")
+    return _expr_polinomica(texto, var, que=que)
+
+
+def _coefs_normalizados(e: mx.Expr, var: str, *, que: str) -> list[Fraction]:
+    """Coeficientes exactos ascendentes, recortando los ceros de más a la derecha."""
+    try:
+        coefs = mx._coeficientes(e, var)
+    except Exception as exc:  # noqa: BLE001 - cualquier duda se rechaza (fail closed)
+        _rechazar(f"{que}: no se pueden leer los coeficientes ({exc})")
+    if coefs is None:
+        _rechazar(f"{que}: no es un polinomio en «{var}»")
+    while len(coefs) > 1 and coefs[-1] == 0:
+        coefs.pop()
+    return coefs
+
+
+def _grado_div(coefs: list[Fraction]) -> int:
+    """Grado con la convención ``deg(0) = -1`` (necesaria para divisor const.)."""
+    return -1 if (len(coefs) == 1 and coefs[0] == 0) else len(coefs) - 1
+
+
+def _division_rederivada(antes, *, que: str) -> _Division:
+    """Re-deriva ``A = B·Q + R`` con ``B ≠ 0`` y ``deg(R) < deg(B)``.
+
+    Nunca lee el cociente o el resto declarados como prueba: construye ``B·Q+R``
+    y lo compara con ``A`` por la ruta exacta de ``_exactos`` (mismo helper que
+    ``induccion_polinomica``, que rechaza métodos numéricos). Los grados se leen
+    de los coeficientes exactos de ``mx``, no de una evaluación en puntos.
+    """
+    if not isinstance(antes, dict):
+        _rechazar(f"{que}: «antes» debe ser un dict {{var, A, B, Q, R}}")
+    if set(antes) != {"var", "A", "B", "Q", "R"}:
+        _rechazar(f"{que}: «antes» debe tener exactamente var, A, B, Q y R "
+                  "(sin campos anidados)")
+    var = antes.get("var")
+    if not isinstance(var, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", var):
+        _rechazar(f"{que}: «{var!r}» no es un nombre de variable válido")
+    if var in ("pi", "e", "i", "j", "gamma"):
+        _rechazar(f"{que}: «{var}» es un nombre reservado, no una variable")
+    A = _poli_div(antes.get("A"), var, que=f"{que} (A)")
+    B = _poli_div(antes.get("B"), var, que=f"{que} (B)")
+    Q = _poli_div(antes.get("Q"), var, que=f"{que} (Q)")
+    R = _poli_div(antes.get("R"), var, que=f"{que} (R)")
+
+    grado_B = _grado_div(_coefs_normalizados(B, var, que=f"{que} (B)"))
+    if grado_B < 0:
+        _rechazar(f"{que}: el divisor B no puede ser el polinomio cero")
+    grado_R = _grado_div(_coefs_normalizados(R, var, que=f"{que} (R)"))
+    if grado_R >= grado_B:
+        _rechazar(f"{que}: el resto debe tener grado menor que el divisor "
+                  f"(grado R = {grado_R}, grado B = {grado_B})")
+
+    identidad = mx.Add(mx.Mul(B, Q), R)
+    _exactos(A, identidad, f"{que}: A = B*Q + R por ruta exacta")
+    return _Division(A, B, Q, R, var, identidad)
 
 
 # --- helpers de recurrencia_lineal y raiz_exacta -----------------------------
@@ -1664,6 +1770,25 @@ def verifica(certificado: object) -> dict:
                           f"«verdadero»/«falso», un booleano o la igualdad re-derivada")
             conclusiones.append(rz)
 
+        elif regla == "division_polinomica":
+            # Todo se re-deriva en _division_rederivada: ni el «despues» ni el
+            # cociente/resto declarados se creen. Sólo se acepta «verdadero» o
+            # la propia identidad A = B·Q + R re-derivada.
+            div = _division_rederivada(
+                antes, que=f"paso {k} (division_polinomica)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if isinstance(d, _Booleano):
+                if d.valor is not True:
+                    _rechazar(f"paso {k}: la división re-derivada es verdadera; el "
+                              f"«despues» declarado no coincide y no se acepta como prueba")
+            elif isinstance(d, tuple):
+                _exactos(d[0], div.A, f"paso {k} (despues, lado izquierdo)")
+                _exactos(d[1], div.identidad, f"paso {k} (despues, lado derecho)")
+            else:
+                _rechazar(f"paso {k}: el «despues» de division_polinomica debe ser "
+                          f"«verdadero»/True o la igualdad A = B·Q + R re-derivada")
+            conclusiones.append(div)
+
         else:  # regla == "teorema": el llamador suministra el dato comprobado
             ref = paso.get("referencia", paso.get("teorema"))
             if not isinstance(ref, str) or ref not in teoremas:
@@ -1748,6 +1873,18 @@ def verifica(certificado: object) -> dict:
                           "(raíz: la igualdad re-derivada es falsa)")
             _exactos(final.lhs, tesis[0], "la cadena no alcanza la tesis (raíz, lado izquierdo)")
             _exactos(final.R, tesis[1], "la cadena no alcanza la tesis (raíz, lado derecho)")
+        else:
+            _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
+    elif isinstance(final, _Division):
+        if isinstance(tesis, _Booleano):
+            if tesis.valor is not True:
+                _rechazar("la cadena no alcanza la tesis "
+                          "(división: se esperaba «verdadero»)")
+        elif isinstance(tesis, tuple):
+            _exactos(final.A, tesis[0],
+                     "la cadena no alcanza la tesis (división, lado izquierdo)")
+            _exactos(final.identidad, tesis[1],
+                     "la cadena no alcanza la tesis (división, lado derecho)")
         else:
             _rechazar("la cadena no alcanza la tesis (forma de enunciado distinta)")
     elif isinstance(tesis, tuple):

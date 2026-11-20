@@ -28,6 +28,10 @@ from academic_core.ui.plot import COLORES, Curva, Cursor, Ejes, Marcador, PlotWi
 MAX_EVENTOS = 200
 
 
+def _plural(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
 class ScopePlot(QWidget):
     """El osciloscopio: los canales, los cursores y las medidas ✓."""
 
@@ -387,7 +391,8 @@ class ScopePlot(QWidget):
                                     estilo="punteada", color=COLORES[k % len(COLORES)]))
             n_trans = len(lg.transiciones)
             n_x = sum(1 for t in lg.tramos if t[2] == "X")
-            partes.append(f"{nombre}: {n_trans} cambio(s), {n_x} tramo(s) X")
+            partes.append(f"{nombre}: {_plural(n_trans, 'cambio', 'cambios')}, "
+                          f"{_plural(n_x, 'tramo', 'tramos')} X")
         base_bus = self.base_bus.currentData()
         n_carriles = len(self.logicos)
         if base_bus is not None and self.logicos:
@@ -401,7 +406,7 @@ class ScopePlot(QWidget):
                 marcadores.append(Marcador((tr.t_ini + tr.t_fin) / 2, y,
                                            formatea(tr, base_bus)))
             partes.append(f"{nombre_bus} ({self.logicos[0][0]} es el bit 0): "
-                          f"{len(self.tramos_bus)} tramo(s)"
+                          f"{_plural(len(self.tramos_bus), 'tramo', 'tramos')}"
                           + (", se rotulan los 200 primeros" if len(self.tramos_bus) > 200
                              else ""))
             n_carriles += 1
@@ -604,7 +609,8 @@ class ScopePlot(QWidget):
             return valores
         self.etiqueta_adquisicion.setText(
             f"adquisición: {config.bits or '∞'} bits sobre 8 div de {float(vdiv):.4g} V/div, "
-            f"ruido σ = {float(config.sigma):.3g} V, {config.promedios} promedio(s)")
+            f"ruido σ = {float(config.sigma):.3g} V, "
+            f"{_plural(config.promedios, 'promedio', 'promedios')}")
         return adquiere(valores, vdiv, config, offset_del_canal(canal, vdiv))
 
     def adquisicion(self):
@@ -749,8 +755,12 @@ class ScopePlot(QWidget):
     def _avisa_log(self, omitidos: int, ejes) -> None:
         partes = []
         if ejes.x_log or ejes.y_log:
-            partes.append(f"escala logarítmica: {omitidos} punto(s) ≤ 0 no se pintan "
-                          "(la tabla de datos y los cursores los conservan)")
+            if omitidos == 1:
+                partes.append("escala logarítmica: 1 punto ≤ 0 no se pinta "
+                              "(la tabla de datos y los cursores lo conservan)")
+            else:
+                partes.append(f"escala logarítmica: {_plural(omitidos, 'punto', 'puntos')} ≤ 0 no se pintan "
+                              "(la tabla de datos y los cursores los conservan)")
         self._aviso_log = " · ".join(partes)
         self._actualiza_texto_carriles()
 
@@ -801,7 +811,8 @@ class ScopePlot(QWidget):
         self.digital_ab = res
         self._texto_digital = (
             f"digital: umbral alto {float(res.alto):.4g}, bajo {float(res.bajo):.4g}, "
-            f"estado inicial {res.estado_inicial}, {len(res.flancos)} flanco(s)")
+            f"estado inicial {res.estado_inicial}, "
+            f"{_plural(len(res.flancos), 'flanco', 'flancos')}")
         return Curva(nombre="digital", puntos=res.puntos, eje="izq",
                      estilo="continua", color=COLORES[4])
 

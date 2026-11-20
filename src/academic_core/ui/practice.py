@@ -55,6 +55,9 @@ REJECTED_TEXT = {
 QTYPE_LABEL = {"multiple_choice": "Opción múltiple", "true_false": "Verdadero / falso", "numeric": "Numérica",
                "symbolic": "Simbólica", "short_text": "Texto corto", "structured": "Estructurada",
                "circuit": "Magnitudes del circuito"}
+# D6 structured-field kinds are internal identifiers; show Spanish prompts.
+FIELD_PLACEHOLDER = {"text": "Escribe la respuesta", "integer": "Número entero",
+                     "decimal": "Número decimal", "boolean": "Verdadero o falso"}
 HINT_STATE = {"verified": UiState.SUCCESS, "unverified": UiState.WARNING, "rejected": UiState.ERROR}
 
 
@@ -119,8 +122,8 @@ class AnswerForm(QWidget):
             self._layout.addWidget(w["false"])
         elif t == "numeric":
             row = QHBoxLayout()
-            w["value"] = self._line("value", "Valor")
-            w["unit"] = self._line("unit", "Unidad")
+            w["value"] = self._line("Valor", "Valor")
+            w["unit"] = self._line("Unidad", "Unidad")
             w["unit"].setText(q.unit)
             w["unit"].setMaximumWidth(110)
             row.addWidget(w["value"], 1)
@@ -139,7 +142,7 @@ class AnswerForm(QWidget):
                 if kind == "boolean":
                     w["fields"][name] = (kind, QCheckBox())
                 else:
-                    edit = self._line(kind, name)
+                    edit = self._line(FIELD_PLACEHOLDER.get(kind, "Escribe la respuesta"), name)
                     w["fields"][name] = (kind, edit)
                 form.addRow(name, w["fields"][name][1])
             self._layout.addLayout(form)
@@ -148,7 +151,7 @@ class AnswerForm(QWidget):
             w["quantities"] = {}
             for name, unit in q.fields:
                 row = QHBoxLayout()
-                value, u = self._line("value", f"{name} valor"), self._line("unit", f"{name} unidad")
+                value, u = self._line("Valor", f"{name} valor"), self._line("Unidad", f"{name} unidad")
                 u.setText(unit)
                 u.setMaximumWidth(90)
                 row.addWidget(value, 1)
@@ -640,12 +643,17 @@ class PracticePanel(QWidget):
             row.setData(Qt.ItemDataRole.UserRole, item.question_id)
             self.verdict_list.addItem(row)
         review = sum(1 for i in r.items if i.is_correct is None and i.reason != "omitted")
+        review_note = (
+            " 1 respuesta necesita revisión manual y no cuenta como errónea."
+            if review == 1 else
+            f" {review} respuestas necesitan revisión manual y no cuentan como erróneas."
+        ) if review else ""
         self.result_note.setText(
             ("Corregido con el corrector certificado; tu perfil de dominio se actualizó."
              if r.mastery_updated else
              "Corregido con el corrector certificado. Nada aquí se pudo puntuar automáticamente, así que tu "
              "perfil de dominio no cambió.")
-            + (f" {review} respuesta(s) necesitan revisión manual y no cuentan como erróneas." if review else ""))
+            + review_note)
         self._set_state(UiState.SUCCESS, "CORREGIDO")
         self.answer_form.set_editable(False)
         self.attempt_done = self.attempt

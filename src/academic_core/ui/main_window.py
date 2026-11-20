@@ -325,7 +325,7 @@ class AcademicMainWindow(QMainWindow):
         log.setObjectName("Output")
         log.setPlainText(f"Academic Core v{__version__}\n"
                          f"db: {app.db.path}\nStirling opcional; PDF nativo por defecto.")
-        self.session_dock = QDockWidget("Registro de sesión")
+        self.session_dock = QDockWidget("Información de la sesión")
         self.session_dock.setObjectName("SessionDock")
         self.session_dock.setWidget(log)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.session_dock)
@@ -670,7 +670,7 @@ class AcademicMainWindow(QMainWindow):
         ModulesDialog(self.app, self.navigate_to, self).exec()
 
     def _open_search(self) -> None:
-        from academic_core.ui.search import SearchDialog
+        from academic_core.ui.search import SearchDialog, kind_label
         dlg = SearchDialog(self.app, self, goto=routes.goto_entries())
         if not dlg.exec():
             return
@@ -683,7 +683,8 @@ class AcademicMainWindow(QMainWindow):
         elif value.ref and self._select_subject(value.ref):
             self.navigate_to("learn/subject/summary")
         else:
-            self.statusBar().showMessage(f"Aún no hay destino para resultados de tipo {value.kind}", 4000)
+            self.statusBar().showMessage(
+                f"Aún no hay destino para resultados de tipo {kind_label(value.kind)}", 4000)
 
     def _refresh_tree(self) -> None:
         self.tree.clear()

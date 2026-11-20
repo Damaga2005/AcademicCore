@@ -295,7 +295,9 @@ def test_q6_u05_not_triggered_is_explicit(qtbot, panel, dialogs):
     panel.start_capture()
     _wait(qtbot, panel)
     assert panel.state.value == "WARNING" and dialogs == []  # a result, not an error
-    assert "NOT_TRIGGERED" in panel.status.text() and "no se capturó nada" in panel.status.text()
+    assert panel.status.text() == "NEEDS REVIEW"
+    assert "NOT_TRIGGERED" in panel.status.toolTip()
+    assert "no se capturó nada" in panel.status.toolTip()
     assert panel.table.rowCount() == 0
     assert "NOT_TRIGGERED" in panel.waveform.summary()
 
@@ -303,7 +305,8 @@ def test_q6_u05_not_triggered_is_explicit(qtbot, panel, dialogs):
 def test_q6_u06_invalid_input_goes_through_d2_dialog(qtbot, panel, dialogs):
     panel.start.setText("1e3")
     panel.start_capture()
-    assert panel.state.value == "ERROR" and "AC-VAL-001" in panel.status.text()
+    assert panel.state.value == "ERROR" and panel.status.text() == "ERROR"
+    assert "AC-VAL-001" in panel.status.toolTip()
     assert dialogs and dialogs[-1][0] == "warning" and "1e3" not in dialogs[-1][2]
     panel.start.setText("0")
     panel.set_channels([])
@@ -329,7 +332,7 @@ def test_q6_u07_same_timestamp_rows_and_inspection(qtbot, panel):
     lane = panel.waveform.geometry_cache.lanes[0]
     assert len(lane.edges) == 1 and lane.edges[0].count == 3  # one column, three transitions, flagged
     assert panel.waveform.geometry_cache.merged_columns == 1
-    assert "agrupan varias transiciones" in panel.waveform.summary()
+    assert "agrupa varias transiciones" in panel.waveform.summary()
 
 
 def test_q6_u08_load_and_replay_in_ui(qtbot, panel):
