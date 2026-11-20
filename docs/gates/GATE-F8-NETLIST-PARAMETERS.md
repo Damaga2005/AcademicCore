@@ -14,9 +14,12 @@
 - **Explicitly out of scope / untouched**: `GATE-F8E.md`, other gates, other
   source files, other tests, `CHANGELOG`, git history. `test_f8e_netlist_limitation.py`
   stays true and unmodified.
-- **Status**: VERIFIED locally on the targeted suites below; NOT committed,
-  NOT pushed. The full suite was intentionally not run (per the change-slice
-  mandate).
+- **Status**: VERIFIED locally on the targeted suites below. Committed in
+  `5924a1d2` and pushed; the full suite was intentionally not run.
+- **Post-commit fix (2026-11-20)**: the version token is now the **last**
+  bracket of the header, not the first. A circuit named `a[1]]b` previously
+  made `from_netlist()` read `1` as a version and fail closed; regression
+  pinned in `test_f8e_netlist_parameters.py`. No default-format bytes changed.
 
 ---
 

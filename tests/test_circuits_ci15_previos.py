@@ -346,7 +346,7 @@ def test_importar_lib_y_ejercicios_tambien_rehusan_ficheros_enormes(qtbot, tmp_p
     ep = CE.EjerciciosPanel(app.circuit_exercises)
     qtbot.addWidget(ep)
     ep.importar_fichero()
-    assert "No se pudo leer el fichero: ValueError" in ep.estado.text()
+    assert "No se pudo leer el fichero: demasiado grande o no es texto UTF-8" in ep.estado.text()
     assert str(tmp_path) not in ep.estado.text()
     ok = tmp_path / "ok.json"
     ok.write_text("[]", encoding="utf-8")

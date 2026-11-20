@@ -320,14 +320,17 @@ class Circuit:
     @classmethod
     def from_netlist(cls, text: str, name: str = "imported") -> "Circuit":
         import json
-        # Capture the version token that used to be discarded (the bracket of
-        # the ``* name [engcircuit/X.0]`` header). Missing tag = legacy 6.0.
+        # Capture the trailing version token that used to be discarded (the
+        # last bracket of ``* name [engcircuit/X.0]``). It must be the LAST
+        # bracket: a circuit name may itself contain brackets (e.g. ``a[1]]b``)
+        # and taking the first one would read ``1`` as a version. Missing tag
+        # = legacy 6.0.
         version = None
         for header in text.splitlines():
             if header.startswith("* "):
                 rest = header[2:].strip()
                 name = rest.split(" [", 1)[0].strip() or name
-                mver = re.search(r"\[([^\]]*)\]", rest)
+                mver = re.search(r"\[([^\]]*)\]\s*$", rest)
                 if mver:
                     version = mver.group(1).strip()
                 break

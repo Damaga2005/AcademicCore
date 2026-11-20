@@ -171,8 +171,9 @@ def _carga_webengine():
         return _WEB
     try:
         from PySide6 import QtWebEngineCore, QtWebEngineWidgets
-    except Exception as exc:  # ImportError, o una librería del sistema que falta
-        _WEB = (None, f"QtWebEngine no disponible ({type(exc).__name__}: {exc})")
+    except Exception:  # ImportError, o una librería del sistema que falta
+        _WEB = (None, "QtWebEngine no disponible: falta el módulo o una librería del sistema "
+                      "(p. ej. libEGL)")
         return _WEB
     _WEB = ((QtWebEngineCore, QtWebEngineWidgets), None)
     return _WEB
@@ -301,8 +302,8 @@ class LatexStepsView(QWidget):
             web.setAccessibleName("Pasos con fórmulas")
             web.loadFinished.connect(self._cargado)
             pagina.renderProcessTerminated.connect(self._proceso_terminado)
-        except Exception as exc:  # pragma: no cover - depende del sistema
-            self.motivo_texto = f"no se pudo crear la vista web ({type(exc).__name__}: {exc})"
+        except Exception:  # pragma: no cover - depende del sistema
+            self.motivo_texto = "no se pudo crear la vista web en este equipo"
             return
         self._web, self._pagina = web, pagina
         self._pila.addWidget(web)

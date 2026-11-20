@@ -184,8 +184,10 @@ class EjerciciosPanel(QWidget):
         try:
             from academic_core.application.circuits_archivos import lee_fichero_acotado
             self.importar_texto(lee_fichero_acotado(ruta).decode("utf-8"))
-        except (OSError, ValueError) as e:       # ValueError: demasiado grande o no es UTF-8
-            self.estado.setText(f"No se pudo leer el fichero: {type(e).__name__}")
+        except OSError:                          # no existe, no se puede abrir
+            self.estado.setText("No se pudo leer el fichero: no existe o no se puede abrir.")
+        except ValueError:                       # demasiado grande o no es UTF-8
+            self.estado.setText("No se pudo leer el fichero: demasiado grande o no es texto UTF-8.")
 
     def importar_texto(self, texto: str) -> None:
         try:

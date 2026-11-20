@@ -128,7 +128,7 @@ def test_chosen_returns_selected_hit(make_dialog):
     assert dlg.chosen() is second
 
 
-def test_chosen_falls_back_to_first_hit_when_route_selected(make_dialog):
+def test_chosen_does_not_fall_back_when_route_selected(make_dialog):
     first = FakeHit("Derivada de x^2")
     dlg = make_dialog(
         hits=[first, FakeHit("Otra derivada")],
@@ -138,7 +138,7 @@ def test_chosen_falls_back_to_first_hit_when_route_selected(make_dialog):
     assert [row[0] for row in dlg._rows] == ["route", "hit", "hit"]
     dlg.result_list.setCurrentRow(0)  # fila "Ir a Derivadas"
     assert dlg._rows[0][0] == "route"
-    assert dlg.chosen() is first
+    assert dlg.chosen() is None
 
 
 def test_chosen_none_when_no_hits(make_dialog):

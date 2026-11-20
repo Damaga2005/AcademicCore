@@ -97,8 +97,10 @@ class SearchDialog(QDialog):
         return self._rows[row] if 0 <= row < len(self._rows) else None
 
     def chosen(self):
-        """Selected content hit, else the first hit; None when empty."""
+        """Selected content hit, or None when a route/row is selected.
+
+        No fallback to the first hit: callers must act on the row the user
+        actually chose (UX audit H-06).
+        """
         sel = self.selection()
-        if sel is not None and sel[0] == "hit":
-            return sel[1]
-        return self._hits[0] if self._hits else None
+        return sel[1] if sel is not None and sel[0] == "hit" else None

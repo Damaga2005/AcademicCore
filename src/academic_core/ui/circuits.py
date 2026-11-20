@@ -706,8 +706,8 @@ class EngineeringPanel(QWidget):
         try:
             r = self.eng.abre_proyecto(self.project)
             texto = r["texto"]
-        except Exception as e:  # noqa: BLE001 — no se verificó: se dice, sin rutas ni trazas
-            texto = f"⚠ No se pudo verificar el proyecto ({type(e).__name__})."
+        except Exception:  # noqa: BLE001 — no se verificó: se dice, sin rutas ni trazas
+            texto = "⚠ No se pudo verificar el proyecto en este momento."
         self.verificacion_apertura = texto
         self.verif.setText(texto)
         self.verif.setToolTip(texto)

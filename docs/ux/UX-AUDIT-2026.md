@@ -13,8 +13,18 @@ Base: `main` @ `d5650c5`, árbol limpio. Ningún archivo de código, test ni ram
 > prueba real: la vista previa de MathLab mostraba `PARSE_ERROR` para
 > desigualdades válidas (`cotas`), ya corregido. **S-06** ya estaba resuelto
 > antes de este lote (`shell/geometry`, `shell/route`, `shell/subject`) y ahora
-> tiene regresión que lo fija. El resto de hallazgos siguen como estaban; no
-> se ha ejecutado la suite completa ni CI.
+> tiene regresión que lo fija.
+>
+> **Segunda tanda (misma fecha):** **U-05** residual (confirmación de borrado
+> con `stable_id` crudo) corregida con nombre visible, contexto y botón seguro;
+> **U-06** residual (cuatro mensajes con `type(e).__name__`) corregida con
+> guarda AST; **H-07** corregida haciendo no seleccionables los análisis
+> incompatibles del laboratorio virtual; **S-05** corregida con sintaxis
+> visible en Ejercicios; **H-06** cerrada del todo al quitar el fallback al
+> primer resultado en `SearchDialog.chosen()`. Siguen abiertos, y requieren
+> decisión o verificación real: **U-04** (vista de resultados de Ejercicios),
+> **U-10** (anchos fijos), **S-01** (vocabulario de estados) y **S-08** (DPI a
+> 125/150/200 %). No se ha ejecutado la suite completa ni CI.
 
 ## 0. Método y límites
 

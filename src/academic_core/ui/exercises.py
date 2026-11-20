@@ -102,6 +102,10 @@ class ExercisePanel(QWidget):
                                   "Productos explícitos: 2*x. Funciones: sin, cos, tan, exp, log, sqrt, abs.")
         self.math_expr.setAccessibleName("Expresión")
         maths.add(self.math_expr)
+        math_syntax = QLabel("Productos explícitos: 2*x. Funciones: sin, cos, tan, exp, log, sqrt, abs.")
+        math_syntax.setObjectName("CardStatus")  # same visible-caption style as the data hint
+        math_syntax.setWordWrap(True)
+        maths.add(math_syntax)
         limits = QHBoxLayout()
         self.math_var = QLineEdit("x")
         self.math_var.setToolTip("Variable")

@@ -819,8 +819,18 @@ class AcademicMainWindow(QMainWindow):
         level, sid = self._selection()
         name = {"university": "universidad", "degree": "grado", "year": "curso", "term": "cuatrimestre",
                 "subject": "asignatura"}.get(level, level)
-        if not sid or not confirm(self, f"¿Eliminar {name} {sid}? También se elimina todo lo que contiene.",
-                                     title=f"Eliminar {name}", confirm_text="Eliminar", destructive=True):
+        if not sid:
+            return
+        # Name the entity the way the user sees it in the tree, never the raw stable id.
+        items = self.tree.selectedItems()
+        display_name = items[0].text(0).strip() if items else ""
+        subject = display_name or name
+        article = {"university": "la", "degree": "el", "year": "el", "term": "el",
+                   "subject": "la"}.get(level, "la")
+        if not confirm(self, f"¿Eliminar {article} {name} «{subject}»?",
+                       title=f"Eliminar {name}",
+                       context="Esta acción elimina también todo su contenido y no se puede deshacer.",
+                       confirm_text="Eliminar", destructive=True):
             return
         fn = {"university": self.app.svc.delete_university,
               "degree": self.app.svc.delete_degree,

@@ -175,6 +175,13 @@ def test_no_tag_is_legacy_6_and_header_name_is_preserved():
     assert _comp(back, "E1").parameters == {}
 
 
+def test_name_with_brackets_does_not_confuse_version_detection():
+    # A circuit name may contain brackets; the version is the LAST bracket.
+    txt = "* a[1]]b [engcircuit/6.0]\nR1 in 0 1kohm\nV1 in 0 5V\n.end\n"
+    back = Circuit.from_netlist(txt, name="fallback")
+    assert back.name == "a[1]]b"
+
+
 # --------------------------------------------------------------------------- fail-closed ---
 
 def test_missing_envelope_rejected():

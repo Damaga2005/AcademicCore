@@ -72,6 +72,7 @@ class VirtualLabPanel(QWidget):
         form.addRow(self._source_label, self.source)
         self._circuits: list[tuple[str, str]] = []
         self.circuit.currentIndexChanged.connect(self._sync_project)
+        self.circuit.currentIndexChanged.connect(self._sync_analysis)
         self.kit.experiment.body.addLayout(form)
 
         # -- Setup: analysis and stimuli ------------------------------------------------------
@@ -81,7 +82,7 @@ class VirtualLabPanel(QWidget):
         self.analysis = QComboBox()
         self.analysis.setToolTip("Tipo de análisis disponible")
         self.analysis.setAccessibleName("Análisis")
-        self.analysis.addItems(["OP", "TRANSIENT", "AC_POINT", "AC_SWEEP", "DC_SWEEP"])
+        self.analysis.addItems(self.ANALYSES)
         self.dc_value = QLineEdit("5 V")
         self.dc_value.setToolTip("Estímulo DC para V1, p. ej. '5 V' (solo OP/DC). Vacío = valor del circuito")
         self.dc_value.setAccessibleName("V1 DC (vacío = valor por defecto)")
@@ -143,6 +144,15 @@ class VirtualLabPanel(QWidget):
 
     # -- project circuits ---------------------------------------------------------------
     DEMOS = 3
+    DEMO_CIRCUITS = ("divider", "rc-step", "rc-ac")
+    ANALYSES = ("OP", "TRANSIENT", "AC_POINT", "AC_SWEEP", "DC_SWEEP")
+    # analysis -> demo circuits that support it.  Reused by the UI to filter out
+    # incompatible entries and by _build_definition as a defensive invariant.
+    ANALYSIS_COMPAT = {
+        "OP": ("divider",), "DC_SWEEP": ("divider",),
+        "TRANSIENT": ("rc-step",), "AC_POINT": ("rc-ac",),
+        "AC_SWEEP": ("rc-ac",),
+    }
 
     def refresh_circuits(self) -> None:
         repo = self.app.engineering.repo
@@ -155,6 +165,7 @@ class VirtualLabPanel(QWidget):
         self.circuit.setCurrentIndex(max(self.circuit.findText(keep), 0))
         self.circuit.blockSignals(False)
         self._sync_project()
+        self._sync_analysis()
 
     def _sync_project(self, *_args) -> None:
         mine = self.circuit.currentIndex() >= self.DEMOS
@@ -169,6 +180,34 @@ class VirtualLabPanel(QWidget):
             self.node.setCurrentIndex(len(nets) - 1)
         self.source.clear()
         self.source.addItems(sources)
+
+    def _sync_analysis(self, *_args) -> None:
+        """H-07: make incompatible analyses unselectable for the chosen circuit.
+
+        The certified demos only support the analyses listed in ``ANALYSIS_COMPAT``;
+        student circuits (index >= DEMOS) accept every analysis.  Incompatible
+        entries are removed from the selectable set, and an out-of-date current
+        selection is moved to a still-valid entry, so the run-time guard in
+        ``_build_definition`` cannot be reached through the UI.  (This PySide6
+        build does not expose ``QComboBox.setItemEnabled``; rebuilding the items
+        achieves the same "unselectable" outcome.)
+        """
+        cidx = self.circuit.currentIndex()
+        if 0 <= cidx < self.DEMOS:
+            circuit_kind = self.DEMO_CIRCUITS[cidx]
+            allowed = [name for name in self.ANALYSES
+                       if circuit_kind in self.ANALYSIS_COMPAT[name]]
+        else:
+            allowed = list(self.ANALYSES)  # project circuits accept every analysis
+        current = self.analysis.currentText()
+        self.analysis.blockSignals(True)
+        try:
+            self.analysis.clear()
+            self.analysis.addItems(allowed)
+            if current in allowed:
+                self.analysis.setCurrentIndex(allowed.index(current))
+        finally:
+            self.analysis.blockSignals(False)
 
     def showEvent(self, event) -> None:  # noqa: N802 — Qt override
         super().showEvent(event)
@@ -225,10 +264,8 @@ class VirtualLabPanel(QWidget):
         if cidx >= self.DEMOS:
             return self._build_project_definition(kind), kind
         net = self._probe_net(cidx)
-        circuit_kind = ["divider", "rc-step", "rc-ac"][cidx]
-        compat = {"OP": ("divider",), "DC_SWEEP": ("divider",),
-                  "TRANSIENT": ("rc-step",), "AC_POINT": ("rc-ac",),
-                  "AC_SWEEP": ("rc-ac",)}
+        circuit_kind = self.DEMO_CIRCUITS[cidx]
+        compat = self.ANALYSIS_COMPAT  # defensive invariant; UI makes this unreachable
         if circuit_kind not in compat[kind]:
             raise ValueError(
                 f"{kind} necesita el circuito {compat[kind][0]} "

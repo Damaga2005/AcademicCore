@@ -567,7 +567,7 @@ def test_la_verificacion_solo_ocurre_al_cambiar_de_proyecto_y_un_fallo_se_dice(
     assert llamadas == ["P"]
     monkeypatch.setattr(svc, "abre_proyecto", lambda p: (_ for _ in ()).throw(OSError("x")))
     panel.projects.setCurrentRow(panel._pnames.index("Q"))
-    assert panel.verificacion_apertura == "⚠ No se pudo verificar el proyecto (OSError)."
+    assert panel.verificacion_apertura == "⚠ No se pudo verificar el proyecto en este momento."
     assert "/" not in panel.verif.text() and panel.verif.text() == panel.verificacion_apertura
 
 

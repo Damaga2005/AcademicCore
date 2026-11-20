@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-20 (61) - UX: confirmaciones, mensajes de error y laboratorio virtual
+
+- Confirmación de borrado sin `stable_id` crudo, con nombre visible, contexto y
+  botón seguro por defecto (U-05). Cuatro mensajes de UI dejan de filtrar
+  `type(e).__name__` (U-06), con guarda AST sobre `src/academic_core/ui/`.
+- Laboratorio virtual: las opciones de análisis incompatibles dejan de poder
+  seleccionarse; el `ValueError` queda solo como invariante defensivo (H-07).
+  Ejercicios muestra visiblemente la sintaxis que antes solo estaba en tooltip
+  (S-05). `SearchDialog.chosen()` ya no cae al primer resultado (H-06).
+- Regresión corregida: `from_netlist()` tomaba el primer corchete del nombre
+  (`a[1]]b`) como versión; ahora ancla la versión al final de la cabecera.
+  Test añadido en `test_f8e_netlist_parameters.py`.
+- Verificación: 67 passed (UI errores/latex/búsqueda/CI15 previos), 14 passed
+  (confirmación, laboratorio virtual, UI), 76 passed + 6 skipped en el bloque
+  netlist/CI15 informe. Cuatro tests siguen fallando por falta de los extras
+  opcionales `python-docx`/`pillow` en este entorno, no por el código. Sin suite
+  completa ni CI.
+
 ## 2026-11-20 (60) - UX: preview, jerga, estado vacío y paleta
 
 - `math_lab.py`: la vista previa ya no muestra `PARSE_ERROR` para desigualdades

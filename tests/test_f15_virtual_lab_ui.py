@@ -17,6 +17,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtWidgets import QLabel
 
 from academic_core.application import AcademicApp
 from academic_core.config import Settings
@@ -56,10 +57,52 @@ def test_f15_vl_add_run_button_end_to_end(qtbot, panel, circuit, kind):
     assert f"repetición {panel.last_run_id}: EQUIVALENT" in panel.output.toPlainText()
 
 
-def test_f15_vl_incompatible_analysis_is_a_d2_dialog_not_a_crash(qtbot, panel):
+def test_f15_vl_incompatible_analysis_is_unselectable(qtbot, panel):
+    """H-07: incompatible analyses are absent and circuit changes update availability."""
+    def names():
+        return [panel.analysis.itemText(i) for i in range(panel.analysis.count())]
+
+    panel.circuit.setCurrentIndex(0)  # divider -> only OP / DC_SWEEP are selectable
+    assert names() == ["OP", "DC_SWEEP"]
+    assert panel.analysis.currentText() == "OP"
+
+    # Changing the circuit updates the selectable set and moves an out-of-date
+    # selection to a valid entry, rather than producing an error dialog.
+    panel.circuit.setCurrentIndex(1)  # rc-step -> only TRANSIENT
+    assert names() == ["TRANSIENT"]
+    assert panel.analysis.currentText() == "TRANSIENT"
+
+    panel.circuit.setCurrentIndex(2)  # rc-ac -> AC_POINT / AC_SWEEP
+    assert names() == ["AC_POINT", "AC_SWEEP"]
+    assert panel.analysis.currentText() == "AC_POINT"
+
+    panel.circuit.setCurrentIndex(0)  # back to divider -> OP again
+    assert names() == ["OP", "DC_SWEEP"]
+    assert panel.analysis.currentText() == "OP"
+    assert panel.dialogs == []  # no error dialog on any of these selections
+
+
+def test_f15_vl_defensive_valueerror_survives_for_programmatic_calls(qtbot, panel):
+    """H-07: the run-time guard stays as a defensive invariant for non-UI callers."""
     panel.circuit.setCurrentIndex(0)  # divider
-    panel.btn_new.click()
-    panel.analysis.setCurrentText("TRANSIENT")  # needs rc-step
-    panel.btn_run.click()
-    assert panel.state.value == "IDLE" and panel.dialogs
-    assert panel.dialogs[-1][1] == "Experimento" and "NameError" not in panel.dialogs[-1][2]
+    panel.analysis.addItem("TRANSIENT")  # force a combination the UI never offers
+    panel.analysis.setCurrentText("TRANSIENT")
+    with pytest.raises(ValueError, match="necesita el circuito rc-step"):
+        panel._build_definition()
+
+
+def test_f15_exercise_math_syntax_caption_is_visible(qtbot, tmp_path, monkeypatch):
+    """S-05: the expression syntax is a visible caption, not only a tooltip."""
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "data"))
+    core = AcademicApp(Settings.load())
+    core.settings.ensure_dirs()
+    from academic_core.ui.exercises import ExercisePanel
+    panel = ExercisePanel(core)
+    qtbot.addWidget(panel)
+    captions = [w for w in panel.findChildren(QLabel)
+                if "Productos explícitos" in w.text()]
+    assert captions, "falta el rótulo visible con la sintaxis de expresiones"
+    text = captions[0].text()
+    assert "Productos explícitos: 2*x." in text
+    assert "Funciones: sin, cos, tan, exp, log, sqrt, abs." in text
+    assert captions[0].objectName() == "CardStatus"  # reuses the existing caption style
