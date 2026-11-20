@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> PENDIENTE DE IMPLEMENTAR (no iniciado). Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fase 0 hecha (ver «Registro de implementación» al final); fases 1–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -828,3 +828,27 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | Oscuro | `error_ink` #FF8A80 | `error_bg` #3D1917 | 6.81 | 4.5 | Pasa |
 | Oscuro | `info_ink` #9DBBDA | `info_bg` #1E2A36 | 7.33 | 4.5 | Pasa |
 | Oscuro | `idle_ink` #A0A0A0 | `idle_bg` #262626 | 5.79 | 4.5 | Pasa |
+
+## Registro de implementación
+
+### Fase 0 (2026-11-20)
+
+- §8.0.1 y §8.0.2 aplicados tal cual: `win.aerospace_panel` (`OrbitPanel`),
+  `win.sessions_panel` / `plan_panel` / `mastery_panel`; sin alias.
+  `PlanPanel.practice_requested` y `SessionsPanel.attempt_submitted` sustituyen
+  a los acoplamientos de la tabla de §8.0.2.
+- D1 (stretch 1 en `LabKit` y en Sesiones; pill `Fixed` en vertical), D2
+  (`Expanding` en el rail actual), D5 (`QDoubleSpinBox` y `QPlainTextEdit` en el
+  QSS), D6 (pill de 24 fijos, padding 0×10) y D12 (`EmptyState` reserva el alto
+  del título partido).
+- **Tests actualizados fuera de la lista cerrada de §8.0** (misma intención):
+  recuento de páginas 17 → 20 en `test_ui.py`, `test_ui_authoring.py`,
+  `test_ui_engineering.py`, `test_ux_shell.py` y `test_product_navigation.py`;
+  `test_ux_shell.py::test_aerospace_module_lands_on_orbit_not_simulation`;
+  `test_ux_practice.py::test_submit_grades_…` y el de estado vacío (dominio y
+  plan se leen de su página); `test_ui_resizable_panels.py` de circuitos
+  (`host = panel`).
+- **Desviación del umbral de §8.0.3:** `aerospace_panel.minimumSizeHint().width()
+  ≤ 700` solo se cumple con `QT_QPA_FONTDIR` (las fuentes reales). Con la
+  fuente de reserva *offscreen* mide **978 px**; el test exige ≤ 700 con
+  `QT_QPA_FONTDIR` y, sin él, < ancho de Circuitos y ≤ 1000.

@@ -150,7 +150,7 @@ _STATE_BG = {
 # ``apply_status_style`` below (UX-AUDIT-2026 §8, approved S-01).
 _PILL_TOOLTIP_THRESHOLD = 24       # chars; the longest normal status string is below this
 _PILL_CHAR_PX = 12                 # generous per-char allowance at the 12px pill font
-_PILL_PADDING_PX = 32              # QSS pill padding (3px 10px) plus rounding slack
+_PILL_PADDING_PX = 32              # QSS pill padding (0 10px) plus rounding slack
 _PILL_MAX_WIDTH = _PILL_TOOLTIP_THRESHOLD * _PILL_CHAR_PX + _PILL_PADDING_PX  # 320px
 
 # Approved visible vocabulary for the status pill (UX-AUDIT-2026 §8). The F15
@@ -251,6 +251,9 @@ def apply_status_style(label, state) -> None:
     label.setProperty("role", "pill")
     label.setProperty("state", name)
     if isinstance(label, QWidget):
+        from PySide6.QtWidgets import QSizePolicy
+        # D1/D6: a pill never stretches; the QSS pins it to 24 px so the 12 px radius rounds.
+        label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         original = label.text()
         short = _short_pill_text(name, original)
         if short is not None:
@@ -341,7 +344,8 @@ QLabel[objectName="Caption"] {{ color: {t.secondary}; font-size: 12px; }}
 QLabel[objectName="CardStatus"] {{ color: {t.secondary}; font-size: 13px; }}
 QLabel[objectName="Mono"] {{ font-family: {MONO_STACK}; }}
 QLabel[role="pill"] {{
-    border-radius: 12px; padding: 3px 10px; font-weight: 600; font-size: 12px;
+    min-height: 24px; max-height: 24px; border-radius: 12px; padding: 0 10px;
+    font-weight: 600; font-size: 12px;
     background: {t.idle_bg}; color: {t.idle_ink};
 }}
 QLabel[role="pill"][state="RUNNING"] {{ background: {t.info_bg}; color: {t.info_ink}; }}
@@ -374,15 +378,17 @@ QTreeWidget, QTableWidget, QTextEdit[objectName="Output"] {{
     background: {t.card}; border: 1px solid {t.hairline}; border-radius: 8px;
     color: {t.ink}; selection-background-color: {t.accent_soft}; selection-color: {t.ink};
 }}
-QLineEdit, QTextEdit, QComboBox, QSpinBox, QDateEdit {{
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit {{
     background: {t.field}; border: 1px solid {t.border_control}; border-radius: 8px;
     padding: 7px 11px; color: {t.ink}; selection-background-color: {t.accent};
     selection-color: {t.accent_ink}; min-height: 20px;
 }}
-QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus {{
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus,
+QDoubleSpinBox:focus, QDateEdit:focus {{
     border: 2px solid {t.accent}; padding: 6px 10px;
 }}
-QLineEdit:disabled, QTextEdit:disabled, QComboBox:disabled {{
+QLineEdit:disabled, QTextEdit:disabled, QPlainTextEdit:disabled, QComboBox:disabled,
+QSpinBox:disabled, QDoubleSpinBox:disabled {{
     color: {t.tertiary}; background: {t.disabled_bg}; border-color: {t.hairline};
 }}
 QPushButton {{
@@ -447,11 +453,11 @@ QComboBox QAbstractItemView {{
     background: {t.popover}; color: {t.ink}; border: 1px solid {t.hairline}; outline: 0;
     selection-background-color: {t.accent_soft}; selection-color: {t.ink};
 }}
-QSpinBox {{ padding-right: 28px; }}
-QSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: top right; width: 24px; border: 0; }}
-QSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: bottom right; width: 24px; border: 0; }}
-QSpinBox::up-arrow {{ {up} width: 10px; height: 10px; }}
-QSpinBox::down-arrow {{ {down} width: 10px; height: 10px; }}
+QSpinBox, QDoubleSpinBox {{ padding-right: 28px; }}
+QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: top right; width: 24px; border: 0; }}
+QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: bottom right; width: 24px; border: 0; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ {up} width: 10px; height: 10px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ {down} width: 10px; height: 10px; }}
 QDateEdit::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; width: 28px; border: 0; }}
 QDateEdit::down-arrow {{ {down} width: 12px; height: 12px; }}
 QGroupBox {{ color: {t.ink}; border: 1px solid {t.hairline}; border-radius: 12px; margin-top: 14px; padding-top: 6px; }}

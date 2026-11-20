@@ -15,7 +15,7 @@ def test_main_window_boots_with_real_domain(qtbot, tmp_path, monkeypatch):
     win = AcademicMainWindow(core)
     qtbot.addWidget(win)
     assert "Academic Core" in win.windowTitle()
-    assert win.tabs.count() == 17  # 17 pages: the 13 F15 pages + Practice (F9-F12) + Math lab (MATH_LAB §9) + Physics lab (PHYSICS_LAB) + Signals lab (SIGNALS_LAB)
+    assert win.tabs.count() == 20  # 20 pages, one per route (spec visual-shell §8.0): the 13 F15 pages + Aerospace + Sessions/Plan/Mastery + Math + Physics + Signals labs
     assert win.tabs.tabText(win.tabs.count() - 5) == "Analizador lógico"
     assert win.tabs.tabText(win.tabs.count() - 4) == "Matemáticas"
     assert win.tabs.tabText(win.tabs.count() - 3) == "Física"

@@ -389,7 +389,7 @@ Home usa solo datos reales: *Continue* = la actividad más reciente y resoluble 
 
 ### 14.2 Engineering y laboratorios (Prompts 6 y 7)
 
-`engineering/circuits` y `engineering/aerospace` son dos workspaces dentro de la misma página fijada (`EngineeringPanel.set_workspace`), de modo que el número de páginas sigue siendo 13. `engineering/analysis` (Simulation), `engineering/lab` (Virtual Lab) y `engineering/digital-logic` comparten el esqueleto de laboratorio (DESIGN-SYSTEM §11). Corregido en el camino: `SimulationPanel` llamaba a `self.decimal` (inexistente), por lo que el análisis transitorio con su parámetro por defecto siempre fallaba.
+`engineering/circuits` y `engineering/aerospace` eran dos workspaces dentro de la misma página fijada (`EngineeringPanel.set_workspace`). **Desde 2026-11-20** (spec visual-shell §8.0) cada ruta tiene su página propia: Aeroespacial es `OrbitPanel` y Sesiones, Plan y Dominio son `SessionsPanel`, `PlanPanel` y `MasteryPanel`; la ventana tiene 20 páginas. `engineering/analysis` (Simulation), `engineering/lab` (Virtual Lab) y `engineering/digital-logic` comparten el esqueleto de laboratorio (DESIGN-SYSTEM §11). Corregido en el camino: `SimulationPanel` llamaba a `self.decimal` (inexistente), por lo que el análisis transitorio con su parámetro por defecto siempre fallaba.
 
 ### 14.3 Learn, Practice y Tutor (Prompt 8)
 

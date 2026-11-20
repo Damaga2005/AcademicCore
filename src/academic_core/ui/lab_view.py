@@ -717,7 +717,7 @@ class LabKit:
         self.notice = Notice("")
         root.addWidget(self.notice)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
+        root.addWidget(splitter, 1)  # D1: the work area takes the spare height, not the toolbar
 
         left = QVBoxLayout()
         left.setSpacing(16)

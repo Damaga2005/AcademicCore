@@ -144,6 +144,9 @@ class AcademicMainWindow(QMainWindow):
         from academic_core.ui.circuits import EngineeringPanel
         self.engineering_panel = EngineeringPanel(app)
         self.tabs.addTab(self.engineering_panel, "Circuitos electrónicos")
+        from academic_core.ui.aerospace import OrbitPanel
+        self.aerospace_panel = OrbitPanel(app)  # its own page (spec visual-shell §8.0.1)
+        self.tabs.addTab(self.aerospace_panel, "Aeroespacial")
         # -- F15 tabs (dashboard first, then vertical slices) ---------------
         from academic_core.ui.dashboard import DashboardPanel
         from academic_core.ui.exercises import ExercisePanel
@@ -160,9 +163,17 @@ class AcademicMainWindow(QMainWindow):
         self.enlace_proyecto = EnlaceProyecto(self.simulation_panel, self.engineering_panel, self)
         self.tabs.insertTab(0, self.dashboard_panel, "Panel")
         self.tabs.addTab(self.exercise_panel, "Ejercicios")
-        from academic_core.ui.practice import PracticePanel
-        self.practice_panel = PracticePanel(app)  # F9-F12: sessions, plan, mastery, tutor
-        self.tabs.addTab(self.practice_panel, "Práctica")
+        from academic_core.ui.practice import MasteryPanel, PlanPanel, SessionsPanel
+        # F9-F12, one page per route (spec visual-shell §8.0.2)
+        self.sessions_panel = SessionsPanel(app)
+        self.plan_panel = PlanPanel(app)
+        self.mastery_panel = MasteryPanel(app)
+        self.tabs.addTab(self.sessions_panel, "Sesiones")
+        self.tabs.addTab(self.plan_panel, "Plan")
+        self.tabs.addTab(self.mastery_panel, "Dominio")
+        self.plan_panel.practice_requested.connect(self._practice_plan)
+        self.sessions_panel.attempt_submitted.connect(self.mastery_panel.refresh)
+        self.sessions_panel.attempt_submitted.connect(self.plan_panel.refresh)
         self.tabs.addTab(self.simulation_panel, "Simulación")
         self.tabs.addTab(self.virtual_lab_panel, "Laboratorio virtual")
         self.tabs.addTab(self.logic_analyzer_panel, "Analizador lógico")
@@ -400,12 +411,12 @@ class AcademicMainWindow(QMainWindow):
             "activities": self.tab_activities, "grades": self.tab_grades,
             "planning": self.tab_planning, "library": self.resources_panel,
             "documents": self.authoring_panel, "exercises": self.exercise_panel,
-            "sessions": self.practice_panel, "plan": self.practice_panel,
-            "mastery": self.practice_panel,
+            "sessions": self.sessions_panel, "plan": self.plan_panel,
+            "mastery": self.mastery_panel,
             "circuits": self.engineering_panel, "analysis": self.simulation_panel,
             "lab": self.virtual_lab_panel, "digital": self.logic_analyzer_panel,
             "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
-            "aerospace": self.engineering_panel, "settings": self.settings_panel,
+            "aerospace": self.aerospace_panel, "settings": self.settings_panel,
         }
         self._restoring = True
         self.dashboard_panel.open_subject.connect(self._open_subject)
@@ -447,6 +458,11 @@ class AcademicMainWindow(QMainWindow):
         self._show_route(start or routes.resolve("home"), record=True)
         self._restoring = False
 
+    def _practice_plan(self, ids: list) -> None:
+        """Plan › «Practicar estas»: open Sessions, then start the attempt there."""
+        self.navigate_to("practice/sessions")
+        self.sessions_panel.start_with(ids)
+
     def _record_subject(self, sid: str, name: str) -> None:
         try:
             self.app.search_history.record_recent("asignatura", sid, name, "learn/subject/summary")
@@ -486,10 +502,8 @@ class AcademicMainWindow(QMainWindow):
         self.tabs.setCurrentWidget(page)
         if changed_page and self.isVisible():
             motion.fade_in(page)  # the context changed: ease in, never snap
-        if route.target in ("circuits", "aerospace"):
-            self.engineering_panel.set_workspace(route.target)
-        elif route.target in ("sessions", "plan", "mastery"):
-            self.practice_panel.set_workspace(route.target)
+        if route.target in ("sessions", "plan", "mastery"):
+            page.refresh()
         self._fit_page(page)
         self._route = route
         if route.section:
@@ -513,7 +527,7 @@ class AcademicMainWindow(QMainWindow):
         self.actions_bar.setVisible(route.needs_subject and route.target != "overview")  # nothing to add from a summary
         self._sync_context()
         if route.target == "aerospace":
-            self.engineering_panel.orbit_panel.altitude_km.setFocus()
+            self.aerospace_panel.altitude_km.setFocus()
         try:
             st = shell_settings()
             st.setValue("shell/route", route.id)

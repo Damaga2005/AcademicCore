@@ -42,10 +42,10 @@ def core(tmp_path):
 
 
 def _panel(qtbot, core, bank=True, extra=()):
-    from academic_core.ui.practice import PracticePanel
+    from academic_core.ui.practice import SessionsPanel
     if bank:
         core.practice.import_bank(_bank(extra))
-    panel = PracticePanel(core)
+    panel = SessionsPanel(core)
     qtbot.addWidget(panel)
     return panel
 
@@ -69,8 +69,12 @@ def test_empty_state_says_what_to_do_and_disables_actions(qtbot, core):
     panel = _panel(qtbot, core, bank=False)
     assert panel.empty.title.text() == "Aún no hay bancos de preguntas" and "Importa" in panel.empty.text.text()
     assert not panel.btn_start.isEnabled() and not panel.btn_submit.isEnabled()
-    assert not panel.btn_plan.isEnabled() and "Ninguna asignatura tiene bancos de preguntas" in panel.plan_note.text()
-    assert panel.concept_stack.currentWidget() is panel.mastery_empty
+    from academic_core.ui.practice import MasteryPanel, PlanPanel
+    plan, mastery = PlanPanel(core), MasteryPanel(core)
+    qtbot.addWidget(plan)
+    qtbot.addWidget(mastery)
+    assert not plan.btn_plan.isEnabled() and "Ninguna asignatura tiene bancos de preguntas" in plan.plan_note.text()
+    assert mastery.concept_stack.currentWidget() is mastery.mastery_empty
 
 
 def test_import_shows_the_bank_and_selects_all_questions(qtbot, core, tmp_path):
@@ -258,7 +262,9 @@ def test_the_correct_answer_never_appears_in_the_interface(qtbot, core):
 
 
 def test_submit_grades_with_the_certified_checker_and_updates_mastery(qtbot, core):
-    panel = _panel(qtbot, core)
+    core.practice.import_bank(_bank())
+    win = _win(qtbot, core)
+    panel = win.sessions_panel
     panel._start()
     _answer_all(panel)
     panel.btn_submit.click()
@@ -269,7 +275,8 @@ def test_submit_grades_with_the_certified_checker_and_updates_mastery(qtbot, cor
     assert "tu perfil de dominio se actualizó" in panel.result_note.text()
     assert not panel.answer_form.isEnabled()  # the corrected work is read-only
     assert panel.attempt is None and panel.btn_start.isEnabled()  # ready for the next attempt
-    assert panel.concept_table.rowCount() == 2 and panel.concept_table.item(0, 2).text() == "2"
+    m = win.mastery_panel  # refreshed through SessionsPanel.attempt_submitted
+    assert m.concept_table.rowCount() == 2 and m.concept_table.item(0, 2).text() == "2"
 
 
 def test_wrong_and_blank_answers_are_reported_plainly(qtbot, core):
@@ -357,45 +364,51 @@ def test_a_valid_llm_hint_is_marked_as_checked(qtbot, core):
 
 # -- plan and mastery -------------------------------------------------------------------------------------
 def test_plan_lists_real_questions_with_reasons_and_starts_practice(qtbot, core):
-    panel = _panel(qtbot, core)
-    panel.set_workspace("plan")
-    assert panel.plan_subject.count() == 1 and panel.btn_plan.isEnabled()
-    panel.plan_count.setValue(3)
-    panel.btn_plan.click()
-    assert 1 <= panel.plan_list.count() <= 3 and "Determinista" in panel.plan_note.text()
-    assert "dificultad" in panel.plan_list.item(0).text() or "dominio" in panel.plan_list.item(0).text()
-    planned = list(panel._plan_ids)
-    assert panel.btn_practice_plan.isEnabled()
-    panel.btn_practice_plan.click()
-    assert panel.workspaces.currentWidget() is panel.sessions_workspace
-    assert panel._order == planned and panel.state.value == "RUNNING"
+    core.practice.import_bank(_bank())
+    win = _win(qtbot, core)
+    win.navigate_to("practice/plan")
+    plan = win.plan_panel
+    assert plan.plan_subject.count() == 1 and plan.btn_plan.isEnabled()
+    plan.plan_count.setValue(3)
+    plan.btn_plan.click()
+    assert 1 <= plan.plan_list.count() <= 3 and "Determinista" in plan.plan_note.text()
+    assert "dificultad" in plan.plan_list.item(0).text() or "dominio" in plan.plan_list.item(0).text()
+    planned = list(plan._plan_ids)
+    assert plan.btn_practice_plan.isEnabled()
+    plan.btn_practice_plan.click()
+    assert win.tabs.currentWidget() is win.sessions_panel
+    assert win.sessions_panel._order == planned and win.sessions_panel.state.value == "RUNNING"
 
 
 def test_plan_says_when_nothing_is_left(qtbot, core):
-    panel = _panel(qtbot, core)
+    core.practice.import_bank(_bank())
+    win = _win(qtbot, core)
+    panel = win.sessions_panel
     panel._start()
     _answer_all(panel)
     panel.btn_submit.click()
-    panel.set_workspace("plan")
-    panel.btn_plan.click()
-    assert panel.plan_list.count() == 0 and "ya hechas" in panel.plan_note.text()
-    assert not panel.btn_practice_plan.isEnabled()
+    plan = win.plan_panel
+    plan.btn_plan.click()
+    assert plan.plan_list.count() == 0 and "ya hechas" in plan.plan_note.text()
+    assert not plan.btn_practice_plan.isEnabled()
 
 
 def test_mastery_table_and_deterministic_recompute(qtbot, core):
-    panel = _panel(qtbot, core)
+    core.practice.import_bank(_bank())
+    win = _win(qtbot, core)
+    panel = win.sessions_panel
     panel._start()
     _answer_all(panel)
     panel.btn_submit.click()
-    panel.set_workspace("mastery")
-    assert panel.concept_stack.currentWidget() is panel.concept_table
-    names = {panel.concept_table.item(r, 0).text() for r in range(panel.concept_table.rowCount())}
+    m = win.mastery_panel  # refreshed by the attempt_submitted signal, not by navigation
+    assert m.concept_stack.currentWidget() is m.concept_table
+    names = {m.concept_table.item(r, 0).text() for r in range(m.concept_table.rowCount())}
     assert names == {"Derivadas", "Integrales"}
-    assert panel.concept_table.item(0, 1).text().endswith("%")
-    panel.mastery_subject.setCurrentIndex(panel.mastery_subject.findData("subject:al"))
-    assert panel.subject_metric.text().endswith("%") and "en 4 observaciones" in panel.subject_metric.unit.text()
-    panel.btn_rebuild.click()
-    assert "idéntico" in panel.mastery_note.text()
+    assert m.concept_table.item(0, 1).text().endswith("%")
+    m.mastery_subject.setCurrentIndex(m.mastery_subject.findData("subject:al"))
+    assert m.subject_metric.text().endswith("%") and "en 4 observaciones" in m.subject_metric.unit.text()
+    m.btn_rebuild.click()
+    assert "idéntico" in m.mastery_note.text()
 
 
 # -- shell integration ---------------------------------------------------------------------------------------
@@ -406,13 +419,12 @@ def _win(qtbot, core):
     return win
 
 
-def test_routes_open_the_right_workspace_of_the_practice_page(qtbot, core):
+def test_routes_open_the_right_practice_page(qtbot, core):
     win = _win(qtbot, core)
-    for route, ws in (("practice/sessions", "sessions_workspace"), ("practice/plan", "plan_workspace"),
-                      ("learn/mastery", "mastery_workspace")):
+    for route, page in (("practice/sessions", "sessions_panel"), ("practice/plan", "plan_panel"),
+                        ("learn/mastery", "mastery_panel")):
         win.navigate_to(route)
-        assert win.tabs.currentWidget() is win.practice_panel, route
-        assert win.practice_panel.workspaces.currentWidget() is getattr(win.practice_panel, ws), route
+        assert win.tabs.currentWidget() is getattr(win, page), route
     assert win.rail.buttons["learn"].isChecked()  # Mastery lives under Learn
 
 

@@ -92,7 +92,7 @@ def test_digital_logic_captures(product, qtbot):
 def test_aerospace_computes_a_real_orbit(product):
     win, _ = product
     win.navigate_to("engineering/aerospace")
-    orbit = win.engineering_panel.orbit_panel
+    orbit = win.aerospace_panel
     orbit.altitude_km.setText("35786")
     orbit.recompute()
     from decimal import Decimal
@@ -102,7 +102,7 @@ def test_aerospace_computes_a_real_orbit(product):
 def test_practice_loop_and_tutor_with_the_model_off(product):
     win, core = product
     win.navigate_to("practice/sessions")
-    panel = win.practice_panel
+    panel = win.sessions_panel
     panel.btn_sample.click()
     qs = core.practice.questions("bank:sample")
     assert len(qs) == 4 and not core.practice.llm_available()

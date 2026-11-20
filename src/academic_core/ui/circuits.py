@@ -1,13 +1,12 @@
-"""Engineering workspace: Circuits and Aerospace (UX 2026, prompt 6).
+"""Engineering workspace: Circuits (UX 2026, prompt 6).
 
 Context (project / circuit) -> Tools (toolbar) -> Visualization (components,
 netlist) -> Results (topology, calculations, backends). Structured views
 only: no schematic editor, no simulation runs. The service owns
 circuits/results; this panel reflects them.
 
-The panel is one page of the pinned 13 and hosts two workspaces:
-``circuits`` and ``aerospace`` (the routes ``engineering/circuits`` and
-``engineering/aerospace``), switched with :meth:`set_workspace`.
+The panel is the page of the route ``engineering/circuits`` only; Aerospace
+has its own page (``OrbitPanel``, spec visual-shell §8.0.1).
 """
 
 from __future__ import annotations
@@ -102,16 +101,7 @@ class EngineeringPanel(QWidget):
         self._bloques: dict = {}          # the block library of the open circuit (name -> SubSheet)
         self._ruta: list[str] = []        # sheets entered to edit; empty = the top circuit
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        self.workspaces = QStackedWidget()
-        outer.addWidget(self.workspaces)
-        self.circuits_workspace = QWidget()
-        self._build_circuits(self.circuits_workspace)
-        self.workspaces.addWidget(self.circuits_workspace)
-        from academic_core.ui.aerospace import OrbitPanel
-        self.orbit_panel = OrbitPanel(app)
-        self.workspaces.addWidget(self.orbit_panel)
+        self._build_circuits(self)
         self.refresh_projects()
 
     # -- layout --------------------------------------------------------------------------
@@ -567,11 +557,6 @@ class EngineeringPanel(QWidget):
             sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
             sc.activated.connect(slot)
             self._edit_shortcuts.append(sc)
-
-    def set_workspace(self, name: str) -> None:
-        """``circuits`` or ``aerospace`` (routes engineering/circuits|aerospace)."""
-        self.workspaces.setCurrentWidget(self.orbit_panel if name == "aerospace"
-                                         else self.circuits_workspace)
 
     # -- state -----------------------------------------------------------------------------
     def _set_state(self, state: UiState, text: str) -> None:

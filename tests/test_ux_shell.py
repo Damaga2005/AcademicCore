@@ -41,7 +41,7 @@ def _pick_subject(win):
 
 def test_pages_stay_pinned_and_tab_strip_is_hidden(qtbot, tmp_path):
     win = _win(qtbot, _core(tmp_path))
-    assert win.tabs.count() == 17
+    assert win.tabs.count() == 20  # one page per route (spec visual-shell §8.0)
     assert win.tabs.tabBar().isHidden()
     assert win.tabs.currentWidget() is win.dashboard_panel  # starts on Home
 
@@ -64,7 +64,7 @@ def test_aerospace_module_lands_on_orbit_not_simulation(qtbot, tmp_path):
     dlg = ModulesDialog(core, win.navigate_to)
     qtbot.addWidget(dlg)
     dlg.navigate("aerospace")
-    assert win.tabs.currentWidget() is win.engineering_panel
+    assert win.tabs.currentWidget() is win.aerospace_panel  # its own page (spec §8.0.1)
     assert win.tabs.currentWidget() is not win.simulation_panel
     assert win._route.id == "engineering/aerospace"
 

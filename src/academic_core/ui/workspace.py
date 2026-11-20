@@ -168,6 +168,19 @@ class EmptyState(QFrame):
     def set(self, title: str, text: str = "") -> None:
         self.title.setText(title)
         self.text.setText(text)
+        self._reserve_wrapped_height()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._reserve_wrapped_height()
+
+    def _reserve_wrapped_height(self) -> None:
+        # D12: a wrapped title must reserve its second line, or it overlaps the text below.
+        w = self.contentsRect().width() - 48  # the layout's 24 px side margins
+        if w > 0:
+            self.title.setMinimumHeight(self.title.heightForWidth(w))
+            self.text.setMinimumHeight(max(self.text.fontMetrics().height() * 3,
+                                           self.text.heightForWidth(w)))
 
     def set_action(self, label: str = "", callback=None) -> None:
         """Show a primary button that performs the next step; an empty label hides it."""

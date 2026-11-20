@@ -104,7 +104,7 @@ def test_empty_lists_and_tables_explain_themselves(qtbot, tmp_path, monkeypatch)
     eng = win.engineering_panel
     assert "Aún no hay proyectos" in eng.projects._hint and "proyecto" in eng.circuits._hint
     assert eng.calc_table.horizontalHeader().sectionResizeMode(0) == QHeaderView.ResizeMode.Stretch
-    assert win.practice_panel.plan_snapshot.rows[0][1].startswith("Crea un plan")
+    assert win.plan_panel.plan_snapshot.rows[0][1].startswith("Crea un plan")
 
 
 def test_lab_notice_takes_no_room_when_empty(qtbot, tmp_path, monkeypatch):
@@ -141,6 +141,5 @@ def test_theme_draws_its_own_arrows_and_tick_and_fixes_contrast(qtbot):
 
 def test_mastery_is_a_bar_and_the_sessions_list_elides(qtbot, tmp_path, monkeypatch):
     win, _ = _win(qtbot, tmp_path, monkeypatch, subject=False)
-    p = win.practice_panel
-    assert p.question_list.textElideMode() == Qt.TextElideMode.ElideRight
-    assert p.concept_table.itemDelegateForColumn(1).__class__.__name__ == "MasteryBarDelegate"
+    assert win.sessions_panel.question_list.textElideMode() == Qt.TextElideMode.ElideRight
+    assert win.mastery_panel.concept_table.itemDelegateForColumn(1).__class__.__name__ == "MasteryBarDelegate"
