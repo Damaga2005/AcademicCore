@@ -1220,7 +1220,24 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   - Las prácticas 8–10 de Señales no tienen acción primaria; no se ha inventado una.
   - El árbol de Aprender (fuera de la página) sigue con «Crear asignatura…» primario y
     cortado («asignat»): es de la fase 5d (§6.5).
-- Verificación: ver «Estado de las fases».
+- **Verificación (2026-11-21, contenedor Linux; no certificada):** mismo entorno que 5b.
+  `python -m pytest tests/test_signals*.py tests/test_mathlab*.py tests/test_fisica*.py
+  tests/test_theme*.py tests/test_ui_components.py tests/test_single_primary.py
+  tests/test_shell_navtree.py tests/test_one_page_per_route.py tests/test_layout_defects.py
+  tests/test_circuits_actions_reachable.py tests/test_icons_present.py
+  tests/test_visual_shell_5c.py tests/test_no_horizontal_overflow.py tests/test_ui*.py
+  tests/test_ux*.py tests/test_product_*.py tests/test_f15*.py -n 4 -o addopts="" -q -rfEs
+  --timeout=1800` (incluye la regresión §11.2) → **7201 pasan, 4 fallan, 9 omitidos**
+  (843,3 s). Omitidos: parámetros que el propio test excluye («got empty parameter set»,
+  «la forma de Chebyshev solo existe para el coseno»).
+  - Los 4 fallos son **previos a 5c y ajenos a la interfaz**: fallan igual, aislados, sobre
+    5b (`4b974bc`): `test_mathlab_oraculo_calculadoras.py::test_guia_bajo_corte_no_propaga`
+    (no lanza la excepción esperada), `test_mathlab_svd_exacta.py::test_numpy_si_disponible`
+    (numpy devuelve 3 valores singulares, uno 0, frente a 2), `test_mathlab_ml8.py::
+    test_laplace_inversa_grado_cinco_sigue_numerica` (`UnsupportedError` por λ^5 + λ + 3) y
+    `test_mathlab_puiseux_finito.py::test_contraste_secundario_con_mpmath` (error 3,7e-9 >
+    1e-20). Motor de matemáticas o versiones de numpy/mpmath del entorno; sin investigar.
+  - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3 en Windows.
 
 ### Estado de las fases (2026-11-21)
 
@@ -1233,7 +1250,7 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 4 | Shell: TopBar y NavTree | `a579e755` | Hecha; regresión de 518 tests pasada (1663 s). Dos defectos visuales (rail centrado, aviso sobre la búsqueda) se corrigen en 5a |
 | 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
 | 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
-| 5c | Señales, Matemáticas, Física (D10, D11, D17) | este commit | Implementada; verificación en Linux en el registro de 5c; sin Windows ni CI, no certificada |
+| 5c | Señales, Matemáticas, Física (D10, D11, D17) | `70327de` + este commit | Implementada; 7201 pasan y 4 fallan en Linux (los 4 previos a 5c, del motor de matemáticas); sin Windows ni CI, no certificada |
 | 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | — | Pendiente |
 | 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
 | 7 | Verificación final §11 (M1–M20) | — | Pendiente |
