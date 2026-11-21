@@ -53,6 +53,24 @@ from academic_core.ui.theme import current_tokens
 # Helper Utilities
 # ---------------------------------------------------------------------------
 
+def _tok(name: str, alpha: float | int | None = None) -> QColor:
+    """A colour from the live theme tokens (spec §7.11, D11), optionally translucent.
+
+    Read at draw time, so the plots follow the light/dark switch. ``name`` is a ``Tokens``
+    field or ``seriesN``; ``alpha`` is 0-255 and is clamped.
+    """
+    c = QColor(getattr(_C, name))
+    if alpha is not None:
+        c.setAlpha(max(0, min(255, int(alpha))))
+    return c
+
+
+def _rgba(name: str, alpha: float) -> str:
+    """CSS/SVG ``rgba(...)`` of a theme token with opacity ``alpha`` (0-1)."""
+    c = QColor(getattr(_C, name))
+    return f"rgba({c.red()},{c.green()},{c.blue()},{alpha:g})"
+
+
 def _colormap_inferno(val: float) -> QColor:
     """Perceptual thermal colormap (val in [0.0, 1.0])."""
     v = max(0.0, min(1.0, val))
@@ -296,9 +314,9 @@ class PoleZeroPlotWidget(QWidget):
                 path.addRect(QRectF(cx - outer_px, cy - outer_px, 2 * outer_px, 2 * outer_px))
                 inner = QPainterPath()
                 inner.addEllipse(QPointF(cx, cy), roc_px, roc_px)
-                p.fillPath(path.subtracted(inner), QBrush(QColor(24, 128, 56, 35)))
+                p.fillPath(path.subtracted(inner), QBrush(_tok("success_ink", 35)))
             elif self.roc_type == "anticausal" and self.roc_radius > 0:
-                p.setBrush(QBrush(QColor(24, 128, 56, 35)))
+                p.setBrush(QBrush(_tok("success_ink", 35)))
                 p.setPen(Qt.PenStyle.NoPen)
                 p.drawEllipse(QPointF(cx, cy), self.roc_radius * scale, self.roc_radius * scale)
             elif self.roc_type == "annular" and self.roc_radius > self.roc_inner > 0:
@@ -306,11 +324,11 @@ class PoleZeroPlotWidget(QWidget):
                 path.addEllipse(QPointF(cx, cy), self.roc_radius * scale, self.roc_radius * scale)
                 inner = QPainterPath()
                 inner.addEllipse(QPointF(cx, cy), self.roc_inner * scale, self.roc_inner * scale)
-                p.fillPath(path.subtracted(inner), QBrush(QColor(24, 128, 56, 35)))
+                p.fillPath(path.subtracted(inner), QBrush(_tok("success_ink", 35)))
         else:
             # Continuous s-plane right/left half plane
             x_sigma = cx + self.sigma_cut * scale
-            p.fillRect(QRectF(x_sigma, cy - side / 2.0, cx + side / 2.0 - x_sigma, side), QColor(24, 128, 56, 35))
+            p.fillRect(QRectF(x_sigma, cy - side / 2.0, cx + side / 2.0 - x_sigma, side), _tok("success_ink", 35))
 
         # Unit Circle |z| = 1.0
         if self.is_z_plane:
@@ -334,7 +352,7 @@ class PoleZeroPlotWidget(QWidget):
             key = (round(z.real, 3), round(z.imag, 3))
             zero_counts[key] = zero_counts.get(key, 0) + 1
 
-        zero_pen = QPen(QColor(26, 115, 232), 2.2)
+        zero_pen = QPen(_tok("series0"), 2.2)
         p.setPen(zero_pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
         for (zr, zi), mult in zero_counts.items():
@@ -350,7 +368,7 @@ class PoleZeroPlotWidget(QWidget):
             key = (round(pol.real, 3), round(pol.imag, 3))
             pole_counts[key] = pole_counts.get(key, 0) + 1
 
-        pole_pen = QPen(QColor(217, 48, 37), 2.5)
+        pole_pen = QPen(_tok("error_ink"), 2.5)
         p.setPen(pole_pen)
         for (pr, pi), mult in pole_counts.items():
             pt = to_screen(complex(pr, pi))
@@ -404,7 +422,7 @@ class StemPlotWidget(QWidget):
         envelope_curve: Optional[Tuple[List[float], List[float]]] = None,
     ) -> None:
         """Set primary discrete sequence with optional continuous envelope."""
-        c = color or QColor(26, 115, 232)
+        c = color or _tok("series0")
         self.series = [(name, list(n_indices), list(values), c)]
         self.envelope_curve = envelope_curve
         self.update()
@@ -417,7 +435,7 @@ class StemPlotWidget(QWidget):
         color: Optional[QColor] = None,
     ) -> None:
         """Add an additional discrete series for comparative visualization."""
-        c = color or QColor(15, 157, 88)
+        c = color or _tok("success_ink")
         self.series.append((name, list(n_indices), list(values), c))
         self.update()
 
@@ -486,7 +504,7 @@ class StemPlotWidget(QWidget):
         if self.envelope_curve:
             xs_env, ys_env = self.envelope_curve
             env_path = QPolygonF([QPointF(sx(x), sy(y)) for x, y in zip(xs_env, ys_env)])
-            p.setPen(QPen(QColor(234, 67, 53, 160), 1.5, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("error_ink", 160), 1.5, Qt.PenStyle.DashLine))
             p.drawPolyline(env_path)
 
         # Stems
@@ -590,24 +608,24 @@ class FrequencyResponsePlotWidget(QWidget):
         if self.template_bounds:
             Fp, Fa, ap, aa = self.template_bounds
             if self.filter_kind == "LOWPASS":
-                p.fillRect(QRectF(sx(0.0), sy(0.0), sx(Fp) - sx(0.0), sy(-ap) - sy(0.0)), QColor(24, 128, 56, 30))
-                p.fillRect(QRectF(sx(Fa), sy(-aa), sx(0.5) - sx(Fa), plot.bottom() - sy(-aa)), QColor(217, 48, 37, 30))
+                p.fillRect(QRectF(sx(0.0), sy(0.0), sx(Fp) - sx(0.0), sy(-ap) - sy(0.0)), _tok("success_ink", 30))
+                p.fillRect(QRectF(sx(Fa), sy(-aa), sx(0.5) - sx(Fa), plot.bottom() - sy(-aa)), _tok("error_ink", 30))
             elif self.filter_kind == "HIGHPASS":
-                p.fillRect(QRectF(sx(0.0), sy(-aa), sx(Fa) - sx(0.0), plot.bottom() - sy(-aa)), QColor(217, 48, 37, 30))
-                p.fillRect(QRectF(sx(Fp), sy(0.0), sx(0.5) - sx(Fp), sy(-ap) - sy(0.0)), QColor(24, 128, 56, 30))
-            p.setPen(QPen(QColor(24, 128, 56, 180), 1, Qt.PenStyle.DashLine))
+                p.fillRect(QRectF(sx(0.0), sy(-aa), sx(Fa) - sx(0.0), plot.bottom() - sy(-aa)), _tok("error_ink", 30))
+                p.fillRect(QRectF(sx(Fp), sy(0.0), sx(0.5) - sx(Fp), sy(-ap) - sy(0.0)), _tok("success_ink", 30))
+            p.setPen(QPen(_tok("success_ink", 180), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(sx(Fp), plot.top()), QPointF(sx(Fp), plot.bottom()))
-            p.setPen(QPen(QColor(217, 48, 37, 180), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("error_ink", 180), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(sx(Fa), plot.top()), QPointF(sx(Fa), plot.bottom()))
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-            p.setPen(QColor(24, 128, 56))
+            p.setPen(_tok("success_ink"))
             p.drawText(QPointF(sx(Fp) - 8, plot.top() + 12), "Fp")
-            p.setPen(QColor(217, 48, 37))
+            p.setPen(_tok("error_ink"))
             p.drawText(QPointF(sx(Fa) - 8, plot.top() + 12), "Fa")
 
         # Magnitude curve
         curve_pts = [QPointF(sx(f), sy(db)) for f, db in zip(self.freqs_F, self.mag_db)]
-        p.setPen(QPen(QColor(26, 115, 232), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setPen(QPen(_tok("series0"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.drawPolyline(QPolygonF(curve_pts))
 
         # Y-axis ticks in dB
@@ -705,11 +723,11 @@ class SamplingSpectrumPlotWidget(QWidget):
             tri = QPolygonF([pt_left, pt_top, pt_right])
 
             if k == 0:
-                p.setBrush(QBrush(QColor(26, 115, 232, 65)))  # Blue baseband
-                p.setPen(QPen(QColor(26, 115, 232), 2))
+                p.setBrush(QBrush(_tok("series0", 65)))  # Blue baseband
+                p.setPen(QPen(_tok("series0"), 2))
             else:
-                p.setBrush(QBrush(QColor(0, 150, 136, 45)))  # Teal replicas
-                p.setPen(QPen(QColor(0, 150, 136), 1.6, Qt.PenStyle.DashLine))
+                p.setBrush(QBrush(_tok("series5", 45)))  # Teal replicas
+                p.setPen(QPen(_tok("series5"), 1.6, Qt.PenStyle.DashLine))
             p.drawPolygon(tri)
 
         # Highlight Aliasing Overlap
@@ -719,24 +737,24 @@ class SamplingSpectrumPlotWidget(QWidget):
             if f_start < f_end:
                 x_a1 = sx(f_start)
                 x_a2 = sx(f_end)
-                p.fillRect(QRectF(x_a1, sy(0.85), x_a2 - x_a1, y_zero - sy(0.85)), QColor(217, 48, 37, 70))
+                p.fillRect(QRectF(x_a1, sy(0.85), x_a2 - x_a1, y_zero - sy(0.85)), _tok("error_ink", 70))
                 x_b1 = sx(-self.f_max)
                 x_b2 = sx(-self.fs + self.f_max)
-                p.fillRect(QRectF(x_b1, sy(0.85), x_b2 - x_b1, y_zero - sy(0.85)), QColor(217, 48, 37, 70))
+                p.fillRect(QRectF(x_b1, sy(0.85), x_b2 - x_b1, y_zero - sy(0.85)), _tok("error_ink", 70))
 
         # Reconstruction Filter Response
         if self.reconstructor == "ideal_sinc":
             fc_nyq = self.fs / 2.0
             rect_h = sy(1.05)
-            p.setPen(QPen(QColor(24, 128, 56), 2, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("success_ink"), 2, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(sx(-fc_nyq), y_zero), QPointF(sx(-fc_nyq), rect_h))
             p.drawLine(QPointF(sx(-fc_nyq), rect_h), QPointF(sx(fc_nyq), rect_h))
             p.drawLine(QPointF(sx(fc_nyq), rect_h), QPointF(sx(fc_nyq), y_zero))
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-            p.setPen(QColor(24, 128, 56))
+            p.setPen(_tok("success_ink"))
             p.drawText(QPointF(sx(fc_nyq) + 4, rect_h + 12), "H_r sinc")
         elif self.reconstructor == "zoh":
-            p.setPen(QPen(QColor(24, 128, 56), 2, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("success_ink"), 2, Qt.PenStyle.DashLine))
             zoh_pts = []
             for i in range(120):
                 f_eval = min_f + i * (max_f - min_f) / 119.0
@@ -745,7 +763,7 @@ class SamplingSpectrumPlotWidget(QWidget):
                 zoh_pts.append(QPointF(sx(f_eval), sy(sinc_val * 1.05)))
             p.drawPolyline(QPolygonF(zoh_pts))
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-            p.setPen(QColor(24, 128, 56))
+            p.setPen(_tok("success_ink"))
             p.drawText(QPointF(sx(self.fs / 2.0) + 4, sy(0.7)), "H_r ZOH")
 
         # Ticks on frequency axis
@@ -761,7 +779,7 @@ class SamplingSpectrumPlotWidget(QWidget):
         # Legend / Aliasing Warning (Pill Badge)
         badge_rect = QRectF(ml + 10, mt + 8, 270, 20)
         p.setPen(QPen(QColor(tk.hairline), 1))
-        badge_bg = QColor(217, 48, 37, 28) if has_aliasing else QColor(24, 128, 56, 28)
+        badge_bg = _tok("error_ink", 28) if has_aliasing else _tok("success_ink", 28)
         p.setBrush(QBrush(badge_bg))
         p.drawRoundedRect(badge_rect, 4, 4)
 
@@ -875,15 +893,15 @@ class BodePlotWidget(QWidget):
         # -3 dB cutoff guide
         y_3db = sy_mag(-3.0)
         if plot_mag.top() <= y_3db <= plot_mag.bottom():
-            p.setPen(QPen(QColor(234, 67, 53, 160), 1, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("error_ink", 160), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(plot_mag.left(), y_3db), QPointF(plot_mag.right(), y_3db))
             p.setFont(QFont(p.font().family(), 7))
-            p.setPen(QColor(234, 67, 53, 200))
+            p.setPen(_tok("error_ink", 200))
             p.drawText(QPointF(plot_mag.left() + 6, y_3db - 3), "-3 dB")
 
         # Mag curve
         mag_pts = [QPointF(sx(f), sy_mag(db)) for f, db in zip(self.freqs, self.mag_db)]
-        p.setPen(QPen(QColor(26, 115, 232), 2))
+        p.setPen(QPen(_tok("series0"), 2))
         p.drawPolyline(QPolygonF(mag_pts))
 
         # Mag Y-axis ticks
@@ -916,7 +934,7 @@ class BodePlotWidget(QWidget):
                 p.drawLine(QPointF(plot_pha.left(), y_zero_gd), QPointF(plot_pha.right(), y_zero_gd))
 
             gd_pts = [QPointF(sx(f), sy_gd(g)) for f, g in zip(self.freqs, self.group_delay_samples)]
-            p.setPen(QPen(QColor(15, 157, 88), 1.8))
+            p.setPen(QPen(_tok("success_ink"), 1.8))
             p.drawPolyline(QPolygonF(gd_pts))
 
             # Y-axis ticks in samples
@@ -951,7 +969,7 @@ class BodePlotWidget(QWidget):
 
             # Phase curve
             pha_pts = [QPointF(sx(f), sy_pha(d)) for f, d in zip(self.freqs, self.phase_deg)]
-            p.setPen(QPen(QColor(15, 157, 88), 1.8))
+            p.setPen(QPen(_tok("success_ink"), 1.8))
             p.drawPolyline(QPolygonF(pha_pts))
 
             # Phase Y-axis ticks
@@ -1102,38 +1120,38 @@ class WindowedSpectrumPlotWidget(QWidget):
 
         # Sidelobe attenuation level horizontal guide
         y_side = sy(self.sidelobe_db)
-        p.setPen(QPen(QColor(234, 67, 53, 200), 1.5, Qt.PenStyle.DashLine))
+        p.setPen(QPen(_tok("error_ink", 200), 1.5, Qt.PenStyle.DashLine))
         p.drawLine(QPointF(plot.left(), y_side), QPointF(plot.right(), y_side))
 
         # First null vertical guide
         x_null = sx(self.null_F)
         if plot.left() <= x_null <= plot.right():
-            p.setPen(QPen(QColor(244, 180, 0, 220), 1.5, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("warning_ink", 220), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(x_null, plot.top()), QPointF(x_null, plot.bottom()))
             # Null callout tag at top of null line
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-            p.setPen(QColor(244, 180, 0))
+            p.setPen(_tok("warning_ink"))
             p.drawText(QRectF(x_null + 4, plot.top() + 4, 75, 14), int(Qt.AlignmentFlag.AlignLeft), f"F_n={self.null_F:.3f}")
 
         # Fill under curve
         curve_pts = [QPointF(sx(f), sy(db)) for f, db in zip(self.freqs_F, self.mag_db)]
         fill_poly = [QPointF(plot.left(), plot.bottom())] + curve_pts + [QPointF(plot.right(), plot.bottom())]
-        p.setBrush(QBrush(QColor(26, 115, 232, 28)))
+        p.setBrush(QBrush(_tok("series0", 28)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(QPolygonF(fill_poly))
 
         # Spectrum contour line
-        p.setPen(QPen(QColor(26, 115, 232), 2))
+        p.setPen(QPen(_tok("series0"), 2))
         p.drawPolyline(QPolygonF(curve_pts))
 
         # Sidelobe level callout tag
         tag_w = 175.0
         tag_rect = QRectF(plot.right() - tag_w - 6, y_side - 18, tag_w, 16)
-        p.setBrush(QBrush(QColor(234, 67, 53, 220)))
+        p.setBrush(QBrush(_tok("error_ink", 220)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawRoundedRect(tag_rect, 3.0, 3.0)
         p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-        p.setPen(Qt.GlobalColor.white)
+        p.setPen(_tok("card"))
         p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"1er Lóbulo: {self.sidelobe_db:.1f} dB ({self.window_name})")
 
 
@@ -1256,7 +1274,7 @@ class QuantizationPlotWidget(QWidget):
             y_q = idx * delta
             pts_q.append(QPointF(sx(x_val), sy_q(y_q)))
 
-        p.setPen(QPen(QColor(26, 115, 232), 2))
+        p.setPen(QPen(_tok("series0"), 2))
         p.drawPolyline(QPolygonF(pts_q))
 
         # Y-axis ticks for plot_e (+Delta/2, 0, -Delta/2)
@@ -1278,7 +1296,7 @@ class QuantizationPlotWidget(QWidget):
             err = y_q - x_val
             pts_e.append(QPointF(sx(x_val), sy_e(err)))
 
-        p.setPen(QPen(QColor(234, 67, 53), 1.8))
+        p.setPen(QPen(_tok("error_ink"), 1.8))
         p.drawPolyline(QPolygonF(pts_e))
 
         # X-axis ticks below plot_e (-Vmax, -Vmax/2, 0, +Vmax/2, +Vmax)
@@ -1307,7 +1325,7 @@ class FDMSpectrumPlotWidget(QWidget):
 
     def set_channels(self, channels: Sequence[Tuple[str, float, float, Optional[QColor]]]) -> None:
         """Set list of channels: (name, fc, B, color)."""
-        colors = [QColor(26, 115, 232), QColor(15, 157, 88), QColor(244, 180, 0), QColor(171, 71, 188)]
+        colors = [_tok("series0"), _tok("success_ink"), _tok("warning_ink"), _tok("series2")]
         self.channels = [
             (name, float(fc), float(B), color or colors[i % len(colors)])
             for i, (name, fc, B, color) in enumerate(channels)
@@ -1379,8 +1397,8 @@ class FDMSpectrumPlotWidget(QWidget):
         for left_f, right_f, _, _ in overlap_regions:
             x1, x2 = sx(left_f), sx(right_f)
             ov_rect = QRectF(x1, plot.top(), x2 - x1, plot.height())
-            p.fillRect(ov_rect, QColor(234, 67, 53, 40))
-            p.setPen(QPen(QColor(234, 67, 53, 140), 1, Qt.PenStyle.DashLine))
+            p.fillRect(ov_rect, _tok("error_ink", 40))
+            p.setPen(QPen(_tok("error_ink", 140), 1, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(x1, plot.top()), QPointF(x1, plot.bottom()))
             p.drawLine(QPointF(x2, plot.top()), QPointF(x2, plot.bottom()))
 
@@ -1519,7 +1537,7 @@ class ConvolutionRegimesPlotWidget(QWidget):
             p.drawText(QRectF(xp - 20, plot.bottom() + 4, 40, 16), int(Qt.AlignmentFlag.AlignCenter), f"{t_tick:.2g}")
 
         # Shaded regime intervals with labels
-        reg_colors = [QColor(26, 115, 232, 30), QColor(15, 157, 88, 30), QColor(244, 180, 0, 30), QColor(171, 71, 188, 30)]
+        reg_colors = [_tok("series0", 30), _tok("success_ink", 30), _tok("warning_ink", 30), _tok("series2", 30)]
         for i, reg in enumerate(self.regimes):
             t_start = reg.get("start", min_t)
             t_end = reg.get("end", max_t)
@@ -1545,12 +1563,12 @@ class ConvolutionRegimesPlotWidget(QWidget):
         # Fill under convolution curve
         curve_pts = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_vals, self.y_vals)]
         fill_poly = [QPointF(plot.left(), sy(min_y))] + curve_pts + [QPointF(plot.right(), sy(min_y))]
-        p.setBrush(QBrush(QColor(26, 115, 232, 25)))
+        p.setBrush(QBrush(_tok("series0", 25)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(QPolygonF(fill_poly))
 
         # Convolution output curve
-        p.setPen(QPen(QColor(26, 115, 232), 2.2))
+        p.setPen(QPen(_tok("series0"), 2.2))
         p.drawPolyline(QPolygonF(curve_pts))
 
         # Peak indicator
@@ -1675,51 +1693,51 @@ class CorrelationRadarPlotWidget(QWidget):
         # Fill under correlation curve
         pts = [QPointF(sx(t), sy(c)) for t, c in zip(self.tau_samples, self.corr_values)]
         fill_poly = [QPointF(plot.left(), sy(min_c))] + pts + [QPointF(plot.right(), sy(min_c))]
-        p.setBrush(QBrush(QColor(15, 157, 88, 25)))
+        p.setBrush(QBrush(_tok("success_ink", 25)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(QPolygonF(fill_poly))
 
         # Correlation curve
-        p.setPen(QPen(QColor(15, 157, 88), 2.0))
+        p.setPen(QPen(_tok("success_ink"), 2.0))
         p.drawPolyline(QPolygonF(pts))
 
         # Detection Threshold Line with label
         if self.threshold is not None:
             y_th = sy(self.threshold)
-            p.setPen(QPen(QColor(244, 180, 0), 1.5, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("warning_ink"), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(plot.left(), y_th), QPointF(plot.right(), y_th))
 
             th_tag = QRectF(plot.right() - 110, y_th - 16, 105, 14)
             p.setBrush(QBrush(QColor(tk.card)))
-            p.setPen(QPen(QColor(244, 180, 0), 0.8))
+            p.setPen(QPen(_tok("warning_ink"), 0.8))
             p.drawRoundedRect(th_tag, 2.0, 2.0)
             p.setFont(QFont(p.font().family(), 6.5, QFont.Weight.Bold))
-            p.setPen(QColor(244, 180, 0))
+            p.setPen(_tok("warning_ink"))
             p.drawText(th_tag, int(Qt.AlignmentFlag.AlignCenter), f"Umbral = {self.threshold:.2f}")
 
         # Target Peak Pin with Halo Ring
         if self.peak_delay is not None and min_t <= self.peak_delay <= max_t:
             pt_peak = QPointF(sx(self.peak_delay), sy(peak_val))
 
-            p.setPen(QPen(QColor(217, 48, 37), 1.5, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("error_ink"), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(QPointF(pt_peak.x(), plot.bottom()), pt_peak)
 
             # Halo Ring
-            p.setBrush(QBrush(QColor(217, 48, 37, 45)))
-            p.setPen(QPen(QColor(217, 48, 37), 1.2))
+            p.setBrush(QBrush(_tok("error_ink", 45)))
+            p.setPen(QPen(_tok("error_ink"), 1.2))
             p.drawEllipse(pt_peak, 7.5, 7.5)
 
-            p.setBrush(QBrush(QColor(217, 48, 37)))
+            p.setBrush(QBrush(_tok("error_ink")))
             p.drawEllipse(pt_peak, 4.0, 4.0)
 
             tag_w = 140.0
             tag_x = min(plot.right() - tag_w, max(plot.left(), pt_peak.x() + 8))
             tag_rect = QRectF(tag_x, pt_peak.y() - 18, tag_w, 16)
-            p.setBrush(QBrush(QColor(217, 48, 37, 230)))
+            p.setBrush(QBrush(_tok("error_ink", 230)))
             p.setPen(Qt.PenStyle.NoPen)
             p.drawRoundedRect(tag_rect, 3.0, 3.0)
             p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
-            p.setPen(Qt.GlobalColor.white)
+            p.setPen(_tok("card"))
             p.drawText(tag_rect, int(Qt.AlignmentFlag.AlignCenter), f"Objetivo: τ = {self.peak_delay} (r={peak_val:.2f})")
 
 
@@ -1926,7 +1944,7 @@ def export_pole_zero_svg(
 
     if is_z_plane and roc_radius > 0:
         r_px = roc_radius * scale
-        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="rgba(24,128,56,0.18)"/>')
+        svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{side / 2.0:.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
         svg.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_px:.1f}f" fill="{_C.ground}"/>')
 
     if is_z_plane:
@@ -1960,7 +1978,7 @@ def export_stem_svg(
     ml, mr, mt, mb = 45, 20, 32, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not n_indices or not values:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_n, max_n = min(n_indices), max(n_indices)
     span_n = max(1, max_n - min_n)
@@ -1995,7 +2013,7 @@ def export_stem_svg(
     if envelope_curve:
         xs, ys = envelope_curve
         pts = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(xs, ys))
-        svg.append(f'<polyline points="{pts}" fill="none" stroke="rgba(234,67,53,0.7)" stroke-dasharray="3,3" stroke-width="1.5"/>')
+        svg.append(f'<polyline points="{pts}" fill="none" stroke="{_rgba("error_ink", 0.7)}" stroke-dasharray="3,3" stroke-width="1.5"/>')
 
     # Stems and points
     for n, y in zip(n_indices, values):
@@ -2020,7 +2038,7 @@ def export_frequency_response_svg(
     ml, mr, mt, mb = 52, 20, 32, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not freqs_F or not mag_db:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_F, max_F = min(freqs_F), max(freqs_F)
     min_db, max_db = max(-80.0, min(mag_db) - 5.0), max(5.0, max(mag_db) + 3.0)
@@ -2055,8 +2073,8 @@ def export_frequency_response_svg(
 
     if template_bounds:
         Fp, Fa, ap, aa = template_bounds
-        svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="rgba(24,128,56,0.18)"/>')
-        svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="rgba(217,48,37,0.18)"/>')
+        svg.append(f'<rect x="{sx(0.0):.1f}" y="{sy(0.0):.1f}" width="{sx(Fp) - sx(0.0):.1f}" height="{sy(-ap) - sy(0.0):.1f}" fill="{_rgba("success_ink", 0.18)}"/>')
+        svg.append(f'<rect x="{sx(Fa):.1f}" y="{sy(-aa):.1f}" width="{sx(0.5) - sx(Fa):.1f}" height="{(mt + ph) - sy(-aa):.1f}" fill="{_rgba("error_ink", 0.18)}"/>')
         svg.append(f'<text x="{sx(Fp):.1f}" y="{sy(0.0) - 4:.1f}f" fill="{_C.success_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fp={Fp:.2f}</text>')
         svg.append(f'<text x="{sx(Fa):.1f}" y="{sy(-aa) - 4:.1f}f" fill="{_C.error_ink}" font-size="8" font-weight="bold" text-anchor="middle">Fa={Fa:.2f}</text>')
 
@@ -2109,7 +2127,7 @@ def export_sampling_spectrum_svg(
         p1 = f"{sx(fc - f_max):.1f},{y0:.1f}"
         p2 = f"{sx(fc):.1f},{sy(1.0):.1f}"
         p3 = f"{sx(fc + f_max):.1f},{y0:.1f}"
-        fill_col = "rgba(26,115,232,0.3)" if k == 0 else "rgba(0,150,136,0.2)"
+        fill_col = _rgba("series0", 0.3) if k == 0 else _rgba("series5", 0.2)
         stroke_col = f"{_C.accent}" if k == 0 else f"{_C.series4}"
         svg.append(f'<polygon points="{p1} {p2} {p3}" fill="{fill_col}" stroke="{stroke_col}" stroke-width="1.6"/>')
 
@@ -2117,7 +2135,7 @@ def export_sampling_spectrum_svg(
         x_a1 = sx(fs - f_max)
         x_a2 = sx(f_max)
         if x_a1 < x_a2:
-            svg.append(f'<rect x="{x_a1:.1f}" y="{sy(0.85):.1f}" width="{x_a2 - x_a1:.1f}" height="{y0 - sy(0.85):.1f}" fill="rgba(217,48,37,0.35)"/>')
+            svg.append(f'<rect x="{x_a1:.1f}" y="{sy(0.85):.1f}" width="{x_a2 - x_a1:.1f}" height="{y0 - sy(0.85):.1f}" fill="{_rgba("error_ink", 0.35)}"/>')
 
     # Reconstruction Filter Response
     if reconstructor == "ideal_sinc":
@@ -2156,7 +2174,7 @@ def export_bode_svg(
     pw = width - ml - mr
     ph_sub = (height - mt - mb) / 2.0 - 6
     if not freqs or not mag_db:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_f, max_f = min(freqs), max(freqs)
     span_f = max(1e-6, max_f - min_f)
@@ -2232,7 +2250,7 @@ def export_radar_correlation_svg(
     ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not tau_samples or not corr_values:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_t, max_t = min(tau_samples), max(tau_samples)
     min_c, max_c = min(0.0, min(corr_values)), max(1e-6, max(corr_values) * 1.15)
@@ -2280,7 +2298,7 @@ def export_radar_correlation_svg(
     # Fill under curve
     pts_pairs = [f"{sx(t):.1f},{sy(c):.1f}" for t, c in zip(tau_samples, corr_values)]
     fill_pts = f"{ml:.1f},{sy(min_c):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_c):.1f}"
-    svg.append(f'<polygon points="{fill_pts}" fill="rgba(15,157,88,0.2)"/>')
+    svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("success_ink", 0.2)}"/>')
     svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.success_ink}" stroke-width="2"/>')
 
     if threshold is not None:
@@ -2292,10 +2310,10 @@ def export_radar_correlation_svg(
     if peak_delay is not None and min_t <= peak_delay <= max_t:
         px, py = sx(peak_delay), sy(peak_val)
         svg.append(f'<line x1="{px:.1f}" y1="{mt + ph}" x2="{px:.1f}" y2="{py:.1f}f" stroke="{_C.error_ink}" stroke-dasharray="3,3" stroke-width="1.5"/>')
-        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="7" fill="rgba(217,48,37,0.3)" stroke="{_C.error_ink}" stroke-width="1"/>')
+        svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="7" fill="{_rgba("error_ink", 0.3)}" stroke="{_C.error_ink}" stroke-width="1"/>')
         svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}f" r="4" fill="{_C.error_ink}"/>')
         tag_x = min(ml + pw - 135, max(ml, px + 8))
-        svg.append(f'<rect x="{tag_x:.1f}" y="{py - 18:.1f}" width="130" height="16" fill="rgba(217,48,37,0.9)" rx="3"/>')
+        svg.append(f'<rect x="{tag_x:.1f}" y="{py - 18:.1f}" width="130" height="16" fill="{_rgba("error_ink", 0.9)}" rx="3"/>')
         svg.append(f'<text x="{tag_x + 65:.1f}" y="{py - 6:.1f}f" fill="{_C.accent_ink}" font-size="8" font-weight="bold" text-anchor="middle">Objetivo: τ = {peak_delay} (r={peak_val:.2f})</text>')
 
     svg.append("</svg>")
@@ -2315,7 +2333,7 @@ def export_windowed_spectrum_svg(
     ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not freqs_F or not mag_db:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_F, max_F = min(freqs_F), max(freqs_F)
     min_db, max_db = -80.0, 5.0
@@ -2351,12 +2369,12 @@ def export_windowed_spectrum_svg(
 
     y_side = sy(sidelobe_db)
     svg.append(f'<line x1="{ml}" y1="{y_side:.1f}" x2="{ml + pw}" y2="{y_side:.1f}f" stroke="{_C.error_ink}" stroke-dasharray="4,4" stroke-width="1.5"/>')
-    svg.append(f'<rect x="{ml + pw - 175}" y="{y_side - 16:.1f}" width="170" height="15" fill="rgba(234,67,53,0.85)" rx="3"/>')
+    svg.append(f'<rect x="{ml + pw - 175}" y="{y_side - 16:.1f}" width="170" height="15" fill="{_rgba("error_ink", 0.85)}" rx="3"/>')
     svg.append(f'<text x="{ml + pw - 90}" y="{y_side - 5:.1f}f" fill="{_C.accent_ink}" font-size="7.5" font-weight="bold" text-anchor="middle">1er Lóbulo: {sidelobe_db:.1f} dB ({window_name})</text>')
 
     pts_pairs = [f"{sx(f):.1f},{sy(db):.1f}" for f, db in zip(freqs_F, mag_db)]
     fill_pts = f"{ml:.1f},{sy(min_db):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_db):.1f}"
-    svg.append(f'<polygon points="{fill_pts}" fill="rgba(26,115,232,0.18)"/>')
+    svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("series0", 0.18)}"/>')
     svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.accent}" stroke-width="2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2442,7 +2460,7 @@ def export_fdm_spectrum_svg(
     ml, mr, mt, mb = 45, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not channels:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_f = min(fc - B for _, fc, B in channels) * 0.85
     max_f = max(fc + B for _, fc, B in channels) * 1.15
@@ -2488,7 +2506,7 @@ def export_convolution_regimes_svg(
     ml, mr, mt, mb = 52, 20, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not t_vals or not y_vals:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     min_t, max_t = min(t_vals), max(t_vals)
     min_y, max_y = min(0.0, min(y_vals)), max(1e-6, max(y_vals) * 1.15)
@@ -2523,7 +2541,7 @@ def export_convolution_regimes_svg(
         svg.append(f'<line x1="{xp:.1f}" y1="{mt}" x2="{xp:.1f}" y2="{mt + ph}f" stroke="{_C.hairline}" stroke-dasharray="2,2" stroke-width="0.8"/>')
         svg.append(f'<text x="{xp:.1f}" y="{mt + ph + 15:.1f}f" fill="{_C.secondary}" font-size="8" text-anchor="middle">{t_val:.2g}</text>')
 
-    reg_colors = ["rgba(26,115,232,0.18)", "rgba(15,157,88,0.18)", "rgba(244,180,0,0.18)", "rgba(171,71,188,0.18)"]
+    reg_colors = [_rgba("series0", 0.18), _rgba("success_ink", 0.18), _rgba("warning_ink", 0.18), _rgba("series2", 0.18)]
     for i, reg in enumerate(regimes):
         t_start, t_end = reg.get("start", min_t), reg.get("end", max_t)
         rx, rw = sx(t_start), sx(t_end) - sx(t_start)
@@ -2534,7 +2552,7 @@ def export_convolution_regimes_svg(
 
     pts_pairs = [f"{sx(t):.1f},{sy(y):.1f}" for t, y in zip(t_vals, y_vals)]
     fill_pts = f"{ml:.1f},{sy(min_y):.1f} " + " ".join(pts_pairs) + f" {ml + pw:.1f},{sy(min_y):.1f}"
-    svg.append(f'<polygon points="{fill_pts}" fill="rgba(26,115,232,0.18)"/>')
+    svg.append(f'<polygon points="{fill_pts}" fill="{_rgba("series0", 0.18)}"/>')
     svg.append(f'<polyline points="{" ".join(pts_pairs)}f" fill="none" stroke="{_C.accent}" stroke-width="2.2"/>')
     svg.append("</svg>")
     return "\n".join(svg)
@@ -2552,7 +2570,7 @@ def export_spectrogram_svg(
     ml, mr, mt, mb = 56, 56, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not matrix_db or not times or not freqs:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     mat = [list(row) for row in matrix_db]
     if len(mat) == len(times) and len(mat[0]) == len(freqs):
@@ -2882,7 +2900,7 @@ class EyeDiagramPlotWidget(QWidget):
         if mode == "phosphor_green":
             # Classic CRT DSO: Dark green -> Bright neon -> White
             if v <= 0.05:
-                return QColor(10, 20, 12, int(v * 20.0 * 180))
+                return _tok("ink", int(v * 20.0 * 180))
             elif v <= 0.4:
                 frac = (v - 0.05) / 0.35
                 return QColor(int(10 + frac * 20), int(20 + frac * 160), int(12 + frac * 40))
@@ -2895,7 +2913,7 @@ class EyeDiagramPlotWidget(QWidget):
         else:
             # Phosphor Inferno (Heatmap): Navy -> Violet -> Crimson -> Orange -> Gold -> White
             if v <= 0.05:
-                return QColor(15, 12, 28, int(v * 20.0 * 200))
+                return _tok("ink", int(v * 20.0 * 200))
             elif v <= 0.25:
                 frac = (v - 0.05) / 0.2
                 return QColor(int(15 + frac * 50), int(12 + frac * 10), int(28 + frac * 90))
@@ -3033,12 +3051,12 @@ class EyeDiagramPlotWidget(QWidget):
         if self.mask_region is not None and self.show_mask:
             poly = self.mask_region.inner_polygon_normalized
             poly_pts = [QPointF(sx(tn), sy(vn)) for tn, vn in poly]
-            p.setBrush(QBrush(QColor(217, 48, 37, 45)))
-            p.setPen(QPen(QColor(217, 48, 37, 210), 1.4, Qt.PenStyle.DashLine))
+            p.setBrush(QBrush(_tok("error_ink", 45)))
+            p.setPen(QPen(_tok("error_ink", 210), 1.4, Qt.PenStyle.DashLine))
             p.drawPolygon(QPolygonF(poly_pts))
 
             # Upper and Lower boundaries
-            p.setPen(QPen(QColor(217, 48, 37, 180), 1.0, Qt.PenStyle.DotLine))
+            p.setPen(QPen(_tok("error_ink", 180), 1.0, Qt.PenStyle.DotLine))
             p.drawLine(QPointF(plot_rect.left(), sy(self.mask_region.upper_limit_v)), QPointF(plot_rect.right(), sy(self.mask_region.upper_limit_v)))
             p.drawLine(QPointF(plot_rect.left(), sy(self.mask_region.lower_limit_v)), QPointF(plot_rect.right(), sy(self.mask_region.lower_limit_v)))
 
@@ -4183,7 +4201,7 @@ class AudioOscilloscopeWidget(QWidget):
 
         # Draw original trace in translucent blue if processed trace exists
         if self.proc_samples and self.orig_samples:
-            p.setPen(QPen(QColor(138, 180, 248, 120), 1.2))
+            p.setPen(QPen(_tok("series0", 120), 1.2))
             pts_orig = []
             for i in range(0, min(len(self.orig_samples), disp_count * step), step):
                 x = ml + (i / float(n_pts)) * pw
@@ -4346,7 +4364,7 @@ class AudioSpectrumPlotWidget(QWidget):
         poly_pts.append(QPointF(ml + pw, mt + ph))
 
         # Area fill
-        p.setBrush(QBrush(QColor(138, 180, 248, 40)))
+        p.setBrush(QBrush(_tok("series0", 40)))
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(QPolygonF(poly_pts))
 
@@ -4586,7 +4604,7 @@ class GibbsOscilloscopeWidget(QWidget):
 
         # 1. Ideal waveform (translucent gray/white dashed)
         if self.y_ideal:
-            p.setPen(QPen(QColor(255, 255, 255, 90), 1.2, Qt.PenStyle.DashLine))
+            p.setPen(QPen(_tok("card", 90), 1.2, Qt.PenStyle.DashLine))
             pts_id = [QPointF(sx(t), sy(y)) for t, y in zip(self.t_points, self.y_ideal)]
             for k in range(len(pts_id) - 1):
                 p.drawLine(pts_id[k], pts_id[k + 1])
@@ -4722,7 +4740,7 @@ def export_eye_diagram_svg(
     ml, mr, mt, mb = 52, 25, 34, 28
     pw, ph = width - ml - mr, height - mt - mb
     if not traces or not t_trace:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin trazas</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin trazas</text></svg>'
 
     min_t, max_t = min(t_trace), max(t_trace)
     max_v = max(1.2, max(max(abs(v) for v in tr) for tr in traces) * 1.1)
@@ -4932,7 +4950,7 @@ def export_link_budget_svg(
     ml, mr, mt, mb = 56, 30, 34, 35
     pw, ph = width - ml - mr, height - mt - mb
     if not waterfall_levels:
-        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="#999">Sin datos</text></svg>'
+        return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><text x="20" y="30" fill="{_C.secondary}">Sin datos</text></svg>'
 
     vals = [v for _, v in waterfall_levels]
     noise_floor_dbm = -110.0

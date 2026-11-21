@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -37,6 +37,8 @@ class _PaginaDiferida(QWidget):
     """Construye la página la primera vez que se muestra: el motor de matemáticas
     tarda segundos en cargar y no tiene por qué pagarse al arrancar."""
 
+    construida = Signal(QWidget)  # la página recién creada
+
     def __init__(self, fabrica, parent=None):
         super().__init__(parent)
         self._fabrica = fabrica
@@ -48,7 +50,13 @@ class _PaginaDiferida(QWidget):
         if self.pagina is None:
             self.pagina = self._fabrica()
             self.layout().addWidget(self.pagina)
+            self.construida.emit(self.pagina)
         super().showEvent(event)
+
+    @property
+    def page_header(self):
+        """El ``PageHeader`` propio de la página, una vez construida (spec §6.4)."""
+        return getattr(self.pagina, "page_header", None)
 
 
 class AcademicMainWindow(QMainWindow):
@@ -450,6 +458,8 @@ class AcademicMainWindow(QMainWindow):
         for page in self._pages.values():  # pages with their own PageHeader (spec §8.3)
             if isinstance(getattr(page, "page_header", None), PageHeader):
                 page.page_header.crumb_clicked.connect(self.navigate_to)
+            elif isinstance(page, _PaginaDiferida):  # its header exists once it is built
+                page.construida.connect(self._hook_deferred_header)
         modules = QAction("Módulos de circuitos…", self)  # «…» of Circuitos (spec §8.3)
         modules.triggered.connect(self._open_modules)
         self.engineering_panel.page_header.add_overflow(modules)
@@ -509,6 +519,11 @@ class AcademicMainWindow(QMainWindow):
     def _focus_context(self) -> None:
         self.navigate_to("learn/subject/summary")
         self.tree.setFocus()
+
+    def _hook_deferred_header(self, pagina: QWidget) -> None:
+        header = getattr(pagina, "page_header", None)
+        if isinstance(header, PageHeader):
+            header.crumb_clicked.connect(self.navigate_to)
 
     def _sync_context(self) -> None:
         """Top-bar chip + subject-bound actions follow the tree selection."""

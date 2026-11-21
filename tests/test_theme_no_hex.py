@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """No literal colours outside ``theme.py`` (visual-shell spec §11.1).
 
-Colours come from ``Tokens``; a literal hex, ``QColor(<int>, ...)`` or a named CSS colour
+Colours come from ``Tokens``; a literal hex, ``QColor(<int>, ...)``, ``rgb(a)(<int>, ...)`` or a named CSS colour
 skips the light/dark switch. Each exception names its file and why; an exception whose
 file is already clean fails too, so the list cannot go stale.
 """
@@ -12,11 +12,9 @@ import re
 from pathlib import Path
 
 UI = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "ui"
-PATTERN = re.compile(r"#[0-9A-Fa-f]{3,8}\b|QColor\(\s*\d|color:\s*(red|white|black|blue|green)\b")
+PATTERN = re.compile(r"#[0-9A-Fa-f]{3,8}\b|QColor\(\s*\d|rgba?\(\s*\d|color:\s*(red|white|black|blue|green)\b")
 
 EXCEPTIONS = {
-    "signals_plots.py": "D11: the Signals plots keep their own palette until phase 5c (§7.11)",
-    "signals_lab.py": "D11: Signals constellation colours and 'color:red' messages, phase 5c",
     "exporta_pasos.py": "exported PNG/PDF pages are white paper in either theme, on purpose",
 }
 

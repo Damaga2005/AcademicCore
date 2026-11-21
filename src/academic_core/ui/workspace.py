@@ -11,8 +11,8 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QMenu, QPushButton, QSizePolicy,
-    QTabWidget, QToolButton, QVBoxLayout, QWidget,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
+    QSizePolicy, QStackedWidget, QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 
@@ -75,6 +75,20 @@ class _Follow(QObject):
         return False
 
 
+class _Reflow(QObject):
+    """Re-lays out ``header`` when ``source`` is enabled or disabled (transient secondaries)."""
+
+    def __init__(self, source: QWidget, header: "PageHeader"):
+        super().__init__(source)
+        self.header = header
+        source.installEventFilter(self)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
+        if event.type() == QEvent.Type.EnabledChange:
+            self.header._reflow()
+        return False
+
+
 def mirror_action(button: QPushButton, parent: QObject) -> QAction:
     """An action that clicks ``button`` and follows its enabled state and tooltip.
 
@@ -104,8 +118,49 @@ def menu_button(text: str, buttons, parent: QWidget | None = None) -> QPushButto
     return btn
 
 
+class _ButtonIcon(QObject):
+    """Paints a Lucide icon on a text button in its own palette, again on a theme change."""
+
+    def __init__(self, button: QPushButton, icon: str):
+        super().__init__(button)
+        self.icon = icon
+        button.installEventFilter(self)
+        self.paint(button)
+
+    def paint(self, button: QPushButton) -> None:
+        from academic_core.ui.icons import icon_pixmap
+        pal = button.palette()
+        role = QPalette.ColorRole
+        ico = QIcon()
+        ico.addPixmap(icon_pixmap(self.icon, pal.color(role.ButtonText).name()), QIcon.Mode.Normal)
+        disabled = pal.color(QPalette.ColorGroup.Disabled, role.ButtonText).name()
+        ico.addPixmap(icon_pixmap(self.icon, disabled), QIcon.Mode.Disabled)
+        button.setIcon(ico)
+        button.setIconSize(QSize(16, 16))
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
+        if event.type() == QEvent.Type.PaletteChange:
+            self.paint(obj)
+        return False
+
+
+def button_icon(button: QPushButton, icon: str) -> QPushButton:
+    """Give a text button a 16 px Lucide icon that follows the theme (spec §5, D17: no emoji)."""
+    old = button.findChild(_ButtonIcon, options=Qt.FindChildOption.FindDirectChildrenOnly)
+    if old is not None:
+        old.icon = icon
+        old.paint(button)
+    else:
+        _ButtonIcon(button, icon)
+    return button
+
+
 def icon_for(button: QPushButton, name: str, icon: str) -> "IconButton":
-    """An ``IconButton`` standing in for ``button`` (hidden): clicks it, follows its state."""
+    """An ``IconButton`` standing in for ``button`` (hidden): clicks it, follows its state.
+
+    Keep ``button`` in its page's layout (hidden): a parentless button would outlive the
+    page, and its slots, which hold the page, would keep the page's wrapper alive.
+    """
     button.hide()
     ib = IconButton(name, icon)
     ib.setProperty("button", button)
@@ -306,6 +361,49 @@ def fit_to_current(stack):
     stack.currentChanged.connect(apply)
     apply()
     return apply
+
+
+class ListStack(QStackedWidget):
+    """Pages picked from a side list instead of a tab bar (spec §7.4: «Temas», «Prácticas»).
+
+    It keeps the slice of the ``QTabWidget`` API the labs use (``addTab``, ``tabText``) so
+    their state and tests do not change. Rows are 28 px; only the shown page sets the
+    minimum width (``fit_to_current``).
+    """
+
+    ROW_PX = 28
+
+    def __init__(self, lista: QListWidget, parent=None):
+        super().__init__(parent)
+        self.lista = lista
+        self._names: list[str] = []
+        lista.setUniformItemSizes(True)
+        lista.currentRowChanged.connect(self._picked)
+        self.currentChanged.connect(self._shown)
+        self._fit = fit_to_current(self)
+
+    def addTab(self, widget: QWidget, name: str) -> int:  # noqa: N802 - QTabWidget API
+        i = self.addWidget(widget)
+        self._names.append(name)
+        item = QListWidgetItem(name)
+        item.setSizeHint(QSize(0, self.ROW_PX))
+        item.setToolTip(name)
+        self.lista.addItem(item)
+        if self.lista.currentRow() < 0:
+            self.lista.setCurrentRow(0)
+        self._fit()
+        return i
+
+    def tabText(self, i: int) -> str:  # noqa: N802 - QTabWidget API
+        return self._names[i]
+
+    def _picked(self, row: int) -> None:
+        if 0 <= row < self.count() and row != self.currentIndex():
+            self.setCurrentIndex(row)
+
+    def _shown(self, i: int) -> None:
+        if self.lista.currentRow() != i:
+            self.lista.setCurrentRow(i)
 
 
 class Tabs(QTabWidget):
@@ -599,6 +697,7 @@ class PageHeader(QFrame):
         self.primary: QPushButton | None = None
         self.status: QLabel | None = None
         self.secondaries: list[QPushButton] = []
+        self._transient: set[QPushButton] = set()
         self._overflow_actions: list[QAction] = []
         self.overflow_menu.aboutToShow.connect(self._sync_overflow)
         self._title_text = ""
@@ -665,6 +764,15 @@ class PageHeader(QFrame):
         self._secondary_row.addWidget(button)
         self._reflow()
 
+    def add_transient(self, button: QPushButton) -> None:
+        """A secondary shown only while it is enabled («Cancelar» during a calculation).
+
+        While disabled it takes no room and does not go into «…» (spec §8.1).
+        """
+        self._transient.add(button)
+        self.add_secondary(button)
+        _Reflow(button, self)
+
     def add_overflow(self, action: QAction) -> None:
         self._overflow_actions.append(action)
         self._reflow()
@@ -715,7 +823,12 @@ class PageHeader(QFrame):
         fm = self.title.fontMetrics()
         title_need = min(fm.horizontalAdvance(self._title_text), self.TITLE_RESERVE_PX)
         primary_w = self.primary.sizeHint().width() + self.GAP if self.primary is not None else 0
-        widths = [b.sizeHint().width() + self.GAP for b in self.secondaries]
+        idle = [b for b in self.secondaries if b in self._transient and not b.isEnabled()]
+        for b in idle:
+            b.setProperty("overflowed", False)
+            b.setVisible(False)
+        active = [b for b in self.secondaries if b not in idle]
+        widths = [b.sizeHint().width() + self.GAP for b in active]
         menu_w = HEADER_PX + self.GAP
 
         def needed(keep: int) -> int:
@@ -725,11 +838,11 @@ class PageHeader(QFrame):
         keep = len(widths)
         while keep > 0 and needed(keep) > avail:
             keep -= 1  # the last secondary goes to «…» first
-        for i, b in enumerate(self.secondaries):
+        for i, b in enumerate(active):
             b.setProperty("overflowed", i >= keep)
             b.setVisible(i < keep)
         self.overflow_menu.clear()
-        hidden = self.secondaries[keep:]
+        hidden = active[keep:]
         for b in hidden:
             act = self.overflow_menu.addAction(b.text().replace("&", ""))
             act.setProperty("button", b)

@@ -84,7 +84,8 @@ def test_no_horizontal_scroll_at_1440(win, qapp, route_id, view):
     p = win.engineering_panel
     {"Esquema": p.btn_view_schematic, "Componentes": p.btn_view_components,
      "Netlist": p.btn_view_netlist}[view].click()
-    qapp.processEvents()
+    for _ in range(6):  # chained LayoutRequests: one pass can leave the minimum one view behind
+        qapp.processEvents()
     page = win._pages[routes.resolve(route_id).target]
     assert page.minimumSizeHint().width() <= _available_width(page), (route_id, view)
     p.btn_view_schematic.click()

@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b implementada y verificada en Linux con sus tests y la regresión §11.2 (ver «Registro de implementación» al final); fases 5c–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b y 5c implementadas y verificadas en Linux con sus tests y la regresión §11.2 (ver «Registro de implementación» al final); fases 5d–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -103,6 +103,8 @@ Las maquetas se contradicen. Manda esta tabla:
 | D-6 | Título de panel en 400 | La maqueta no usa negrita en las cabeceras; DS limita a dos pesos (400/600), y la cabecera ya se distingue por su fondo |
 | D-7 | Circuitos: las cinco vistas del panel «Circuito» siguen siendo los botones de sección sobre un `QStackedWidget`, no `Tabs` (§8.3) | Nueve ficheros de test usan `view_stack` y siete los `btn_view_*`; el aspecto es el de pestañas. Se revisa con el subproyecto B (lienzo) |
 | D-8 | Circuitos: «Archivo ▾» (CI-15 §18) en la cabecera de «Circuito», junto a Editar, Biblioteca y Versiones | No está en la tabla de §8.3, pero sus 20 entradas deben seguir alcanzables (invariante 6) |
+| D-9 | Señales: el `PageHeader` lleva miga, título y subtítulo, sin primaria ni secundarias; cada práctica conserva su propia acción primaria (y sus «Escuchar…»/«Detener…») en su cuerpo | La primaria de §8.3 («Analizar muestreo y aliasing») solo existe en la práctica 1: en la cabecera estaría deshabilitada en 11 de las 12 prácticas. Con una práctica visible a la vez, la regla de una primaria se cumple (test por práctica) |
+| D-10 | Matemáticas: la navegación de pasos (`chevron-left`, `chevron-right`, `play`) va en la barra de la pestaña «Pasos», no en la cabecera de un panel «Pasos» | «Pasos» es una pestaña de `Tabs` (Pasos \| Gráfica \| Gráfica 3D), no un `Panel`; los iconos quedan junto a la posición y «Fórmulas» |
 
 ## 4. Tokens
 
@@ -1156,6 +1158,70 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     x = 9, la misma que se midió por alfa en 5a.
   - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3 de Circuitos y Aeroespacial.
 
+### Fase 5c (2026-11-21)
+
+- **Física** (§8.1, D15, D17): `PageHeader` propio con P «Calcular» (sin «⚡»; «Ctrl+Intro»
+  en el tooltip), S «Cargar muestra» y la pill «Listo para calcular» sin el prefijo «Estado:»
+  (lo pone la etiqueta de la cabecera). Panel «Configuración» con Dominio y Operación
+  apilados y la etiqueta encima; paneles «Parámetros de entrada (JSON)» y «Resultados»
+  (`Tabs`). El visor de pasos usa iconos `chevron-left`/`chevron-right`/`play`/`square` en
+  vez de «◀ ▶ ⏸». Ancho mínimo: 1247 → 396 px (disponible 912 con el árbol de Aprender).
+- **Matemáticas** (§7.4, §8.1, D10): las 14 pestañas pasan a un panel «Temas» de 240 con
+  filas de 28 (`workspace.ListStack`, que conserva `addTab`/`tabText` para el estado
+  guardado y los tests). `PageHeader`: P «Calcular»; S «Ejemplo», «Copiar»; «Cancelar»
+  solo mientras está habilitado (nuevo `PageHeader.add_transient`); «…»: Exportar PNG,
+  Enviar a…. Actúan sobre la calculadora visible y copian su habilitación; en
+  «Ejercicios» quedan deshabilitados. Los botones de cada calculadora siguen existiendo,
+  ocultos (atajos, slots y tests intactos). Pasos con iconos (D-10). «Ejercicios»: Tema,
+  Dificultad y Semilla con la etiqueta encima y el combo «Tema» acotado. Ancho mínimo:
+  1272 → como mucho 866 px en los 14 temas (disponible 912).
+- **Señales** (§8.3, D10, D11, D17): `PageHeader` con el subtítulo «Laboratorio de Señales
+  y Sistemas (ETSETB / UPC)», que sustituye al rótulo con `setStyleSheet` propio; sin
+  primaria en la cabecera (D-9). Las 12 prácticas en un panel «Prácticas» (`ListStack`,
+  mismas etiquetas). Subpestañas de gráficas como `Tabs`. Sin emoji en los botones
+  (🔊 → `volume-2`, ⏹ → `square`, 📁 → `folder-open`, 💾 → `save`, ▶ → `play`, con
+  `workspace.button_icon`, que repinta el icono al cambiar de tema) y textos en minúscula
+  de frase («Analizar muestreo y aliasing», «Calcular adaptación con stub», antes
+  «Adaptació»). `color:red` (8) → `error_ink`; 80 `QColor` RGB y 17 `rgba()` fijos de
+  `signals_plots.py`/`signals_lab.py` → tokens (`_tok`, `_rgba`; series, `error_ink`,
+  `success_ink`, `warning_ink`); el teclado DTMF y la etiqueta del WAV sin hoja local.
+  El mapa térmico del espectrograma (`_colormap_inferno`) sigue calculado: es una escala
+  secuencial de datos y el sistema no tiene token secuencial. Ancho mínimo: como mucho
+  933 px en las 12 prácticas (disponible 1192); ninguna práctica tiene más de una primaria
+  visible y habilitada (8, 9 y 10 no tienen ninguna).
+  - El **fondo blanco** de la gráfica de muestreo en oscuro que cita la auditoría **no se
+    reproduce** en este entorno ni antes ni después de 5c (captura de «Espectro Réplicas»
+    en oscuro sobre 5b y sobre 5c): no se puede afirmar que esté corregido.
+- `main_window._PaginaDiferida` expone el `page_header` de la página ya construida y
+  conecta su miga al construirse (Matemáticas, Física y Señales son diferidas).
+- Defecto encontrado y corregido durante la fase: con `icon_for`, un botón oculto fuera de
+  todo layout quedaba sin padre y sus slots mantenían vivo el `PasosPanel` destruido
+  (error en el teardown de `test_mathlab_latex_panel` y `test_fisica_latex_visor`). Los
+  botones ocultos quedan dentro de la barra; test de regresión con `weakref`.
+- Tests:
+  - Nuevo `tests/test_visual_shell_5c.py` (18): cabeceras de Física y Matemáticas, lista
+    «Temas»/«Prácticas», «Cancelar» transitorio, cabecera deshabilitada en «Ejercicios»,
+    iconos de pasos, liberación del `PasosPanel`, sin hoja local en Señales, una primaria
+    por práctica, sin pictogramas en botones de las tres rutas, colores de las gráficas
+    según el tema, y sin scroll horizontal en cada tema, cada práctica y Física.
+  - Nuevo `tests/test_no_horizontal_overflow.py` (§11.1): las 20 rutas a 1440×900 con su
+    vista inicial. Sobre 5b falla en Matemáticas y Física (2 de 20); sobre 5c pasan las 20.
+  - `test_theme_no_hex.py`: fuera las excepciones de `signals_plots.py` y `signals_lab.py`
+    (ya no tienen literales) y el patrón detecta también `rgb(a)(<int>…)`.
+  - `test_signals_biquad_sos.py`: el texto del conmutador pasa a «Ver fase ∠H(f)» (minúscula
+    de frase, D17); la aserción es ahora de igualdad exacta.
+  - Verificación del verificador: los tests de ancho leían el mínimo de la vista anterior
+    (un solo `processEvents`). Con una mutación (fila original de «Ejercicios» y combo sin
+    acotar, 1029 px) el test pasaba; con el layout asentado (6 pasadas) falla, como debe.
+    Se endureció igual `test_no_horizontal_scroll_at_1440` de 5b.
+- **Límites conocidos (no resueltos en 5c):**
+  - Los botones con icono y texto no tienen los 6 px entre icono y texto de §6.4 (estilo
+    Fusion). Capturas de §11.3 solo de estas tres rutas, en Linux.
+  - Las prácticas 8–10 de Señales no tienen acción primaria; no se ha inventado una.
+  - El árbol de Aprender (fuera de la página) sigue con «Crear asignatura…» primario y
+    cortado («asignat»): es de la fase 5d (§6.5).
+- Verificación: ver «Estado de las fases».
+
 ### Estado de las fases (2026-11-21)
 
 | Fase | Contenido | Commit | Estado |
@@ -1167,7 +1233,7 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 4 | Shell: TopBar y NavTree | `a579e755` | Hecha; regresión de 518 tests pasada (1663 s). Dos defectos visuales (rail centrado, aviso sobre la búsqueda) se corrigen en 5a |
 | 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
 | 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
-| 5c | Señales, Matemáticas, Física (D10, D11, D17) | — | Pendiente |
+| 5c | Señales, Matemáticas, Física (D10, D11, D17) | este commit | Implementada; verificación en Linux en el registro de 5c; sin Windows ni CI, no certificada |
 | 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | — | Pendiente |
 | 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
 | 7 | Verificación final §11 (M1–M20) | — | Pendiente |
