@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas (ver «Registro de implementación» al final); fases 5–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada con la regresión amplia sin terminar (ver «Registro de implementación» al final); fases 5b–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -976,3 +976,79 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 - **Nota de tiempos:** cada test que muestra la ventana tarda unos 14 s offscreen
   (`setStyleSheet` sobre la ventana visible tarda unos 6 s, igual que en el commit
   anterior). Un `faulthandler_timeout` de 40 s lo confunde con un cuelgue.
+
+### Fase 5a (2026-11-21)
+
+- **Laboratorio, Análisis y Lógica digital** llevan su propio `PageHeader` (§8.3); el
+  del shell se oculta en esas rutas y `_sync_context` pone miga y título en el de la
+  página (`page.page_header`). Sus migas también navegan.
+  - Laboratorio: P «Añadir y ejecutar»; S «Nueva sesión», «Cargar…», «Guardar…»,
+    «Repetir el último»; pill LISTO. «Explicar…» sigue en Resultados.
+  - Análisis: P «Ejecutar»; S «Encolar»; «…»: Cancelar, Reanudar, Arreglar; pill LISTO.
+    El `EmptyState` «Ejecutar análisis» queda secundario (regla de §6.4, ya en fase 3).
+  - Lógica digital: P «Capturar»; S «Verificar repetición», «Repetir traza»; «…»:
+    Guardar traza…, Cargar traza…; pill EN ESPERA. Selector «Circuito» y su descripción
+    dentro de «Configuración»; `Tabs` Captura | Editor de circuito.
+- `LabKit` sin fila de toolbar: `kit.page_header` ocupa su sitio (D1).
+- `PageHeader`:
+  - `add_overflow_button(btn)`: mueve un botón existente al «…»; la acción hace
+    `click()` y copia su habilitación cada vez que se abre el menú, así la cola de
+    simulaciones sigue decidiendo cuándo se puede Cancelar, Reanudar o Arreglar.
+  - `minimumSizeHint` ya no suma las secundarias (pasan al «…»), así que el header no
+    ensancha su página.
+  - Botones a 32 de alto fijados en `_reflow` (tras el pulido la QSS los dejaba en 36
+    y la fila de 32 los recortaba). Fila 1 de 24 (20 + el hueco de 4) para que la pill
+    de 24 no se recorte; el alto total sigue siendo 80.
+  - Dentro de una página el margen inferior es 0: el espaciado de 12 de la página es el
+    hueco hasta el primer panel.
+- `Tabs`: solo la pestaña visible fija el tamaño mínimo. Antes el «Editor de circuito»
+  (1187 px de mínimo) obligaba a Lógica digital a 1191 px y a scroll horizontal a
+  989 px; era previo a esta fase.
+- **Defectos de la fase 4 vistos en las capturas y corregidos aquí:**
+  - Rail: `QToolButton` centraba icono y texto en filas `Expanding`; los subítems
+    salían centrados y el icono pegado al texto. `_NavButton` pinta ahora icono (x 8)
+    y texto (x 34 en grupos, 40 en subítems) alineados a la izquierda.
+  - `topbar.notice` (p. ej. la ruta de la base de datos) se pintaba encima de la
+    búsqueda a 989 px. Ahora vive entre la búsqueda y el chip, elidido, con el texto
+    completo en el tooltip.
+- Tests:
+  - Nuevo `tests/test_single_primary.py` (6): una primaria visible y las acciones de
+    §8.3 en las tres rutas; el «…» sigue la habilitación de la cola; `EmptyState`
+    secundario; selector en Configuración y `Tabs`. **Solo cubre estas tres rutas:**
+    a 1440×900 otras rutas aún muestran dos primarias (Biblioteca, Documentos,
+    Circuitos, Sesiones, Plan); entran en las fases 5b–5d.
+  - `test_shell_navtree.py` (+2, 15): aviso largo nunca sobre la búsqueda (1440 y
+    989); filas del rail alineadas a la izquierda. Los dos fallan con el `shell.py`
+    de la fase 4 (`818 >= 879`, `96 <= 44`) y pasan con el nuevo.
+- Capturas (§11.3) de las tres rutas en claro y oscuro a 1440×900 y 989×575, comparadas
+  con las maquetas 3 y «digital logic». Diferencias que quedan, a propósito: la maqueta
+  pone el editor de esquema dentro de Laboratorio y el estado como texto verde; aquí se
+  conservan los paneles de `LabKit` y la pill de §6.4.
+- **Verificación de la fase 5a (incompleta, no certificada):**
+  - Pasan: `tests/test_single_primary.py` (6) y los 2 tests nuevos de
+    `test_shell_navtree.py` (filtrados con `-k`). Comando:
+    `QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:/Windows/Fonts python -m pytest <fichero> -q -p no:cacheprovider`.
+  - La regresión amplia (los ficheros de §11.2 más `test_circuits_ci*.py` y
+    `test_e0*.py`, 9989 tests, `-n 8`) **no terminó**. Una ejecución la cortó el
+    `timeout 3000` al 69 % sin resumen; hasta ahí mostraba 11 `F` y 8 `E` sin
+    identificar. Otra murió con `can't start new thread` (procesos de una ejecución
+    anterior). La última se detuvo a petición del usuario. **No se sabe** si esos
+    fallos son de esta fase o previos: hay que repetirla (≈75 min) y comparar cada
+    fallo con HEAD~1.
+  - CI no se ha ejecutado (commits `[skip ci]`).
+
+### Estado de las fases (2026-11-21)
+
+| Fase | Contenido | Commit | Estado |
+|---|---|---|---|
+| 0 | Una página por ruta | `75d60e14` | Hecha |
+| 1 | Tokens, QSS y contraste | `f6fa88a4` | Hecha |
+| 2 | Iconos Lucide | `11edbe6f` | Hecha |
+| 3 | Componentes compartidos | `3ae83622` | Hecha |
+| 4 | Shell: TopBar y NavTree | `a579e755` | Hecha; regresión de 518 tests pasada (1663 s). Dos defectos visuales (rail centrado, aviso sobre la búsqueda) se corrigen en 5a |
+| 5a | Laboratorio, Análisis, Lógica digital | este commit | Implementada; tests propios pasan; regresión amplia sin terminar (ver arriba) |
+| 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | — | Pendiente |
+| 5c | Señales, Matemáticas, Física (D10, D11, D17) | — | Pendiente |
+| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | — | Pendiente |
+| 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
+| 7 | Verificación final §11 (M1–M20) | — | Pendiente |

@@ -10,7 +10,8 @@ from __future__ import annotations
 from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QRect, QSize, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter
 from PySide6.QtWidgets import (
-    QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QToolButton,
+    QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStyle,
+    QStyleOptionToolButton, QStylePainter, QToolButton,
     QVBoxLayout, QWidget,
 )
 
@@ -60,14 +61,32 @@ class _NavButton(QToolButton):
         self.tokens = None
         self.icon_only = False
 
+    ICON_X, TEXT_X_GROUP, TEXT_X_ITEM = 8, 34, 40  # 2 border + padding; icon 18 + gap 8
+
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
-        super().paintEvent(event)
         if self.icon_only or self.tokens is None:
+            super().paintEvent(event)
             return
+        # QToolButton centres icon + text in an Expanding row; the rail reads left-aligned
+        # (spec §6.3), so the style draws only the panel and the row paints its content.
+        opt = QStyleOptionToolButton()
+        self.initStyleOption(opt)
+        icon = self.icon()
+        opt.text, opt.icon = "", QIcon()
+        p = QStylePainter(self)
+        p.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, opt)
         t = self.tokens
-        p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         right = self.width() - 8
+        group = self.property("role") == "nav-group"
+        x = self.TEXT_X_ITEM
+        if group and not icon.isNull():
+            state = QIcon.State.On if self.isChecked() else QIcon.State.Off
+            icon.paint(p, QRect(self.ICON_X, (self.height() - ICON_PX) // 2, ICON_PX, ICON_PX),
+                       Qt.AlignmentFlag.AlignCenter, QIcon.Mode.Normal, state)
+            x = self.TEXT_X_GROUP
+        elif group:
+            x = self.ICON_X
         if self.chevron:
             pm = icon_pixmap(self.chevron, t.secondary, 16)
             p.drawPixmap(right - 16, (self.height() - 16) // 2, pm)
@@ -85,6 +104,15 @@ class _NavButton(QToolButton):
             p.drawRoundedRect(rect, 10, 10)
             p.setPen(QColor(t.secondary))
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
+            right = rect.left() - 8
+        f = self.font()
+        bold = self.isChecked() or self.property("holdsActive") is True
+        f.setWeight(f.Weight.DemiBold if bold else f.Weight.Normal)
+        p.setFont(f)
+        p.setPen(QColor(t.ink if self.isEnabled() else t.tertiary))
+        box = QRect(x, 0, max(0, right - x), self.height())
+        shown = p.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, box.width())
+        p.drawText(box, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter), shown)
         p.end()
 
 
@@ -328,6 +356,10 @@ class NavTree(QFrame):
             holds = bool(group.property("holdsActive"))
             group.setIcon(make_icon(_AREA_ICON[area], tokens.accent_text if holds else tokens.secondary))
             group.tokens = tokens
+        for subs in self.subitems.values():
+            for b in subs:
+                b.tokens = tokens
+                b.update()
         for key, _label, icon in _SETTINGS_SHORTCUTS:
             self.shortcuts[key].setIcon(make_icon(icon, tokens.secondary))
             self.shortcuts[key].tokens = tokens
@@ -449,10 +481,23 @@ class TopBar(QFrame):
 
     def set_context(self, text: str) -> None:
         self.context_chip.setText(text or "Sin asignatura")
+        self._fit_notice()
 
     def set_notice(self, text: str) -> None:
-        self.notice.setText(text)
+        self._notice_text = text
         self.notice.setVisible(bool(text))
+        self._fit_notice()
+
+    def _fit_notice(self) -> None:
+        """The notice lives between the search field and the chip, elided; never over either."""
+        text = getattr(self, "_notice_text", "")
+        right = self.width() - 12 - self.context_chip.sizeHint().width() - 12
+        room = max(0, right - (self.search_button.x() + SEARCH_W + 12))
+        self.notice.setMaximumWidth(room)
+        fm = self.notice.fontMetrics()
+        shown = fm.elidedText(text, Qt.TextElideMode.ElideMiddle, room)
+        self.notice.setText(shown)
+        self.notice.setToolTip(text if shown != text else "")
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
@@ -472,6 +517,7 @@ class TopBar(QFrame):
         badge = self.shortcut_badge
         badge.adjustSize()
         badge.move(SEARCH_W - badge.width() - 8, (SEARCH_H - badge.height()) // 2)
+        self._fit_notice()
 
 
 __all__ = ["NavRail", "NavTree", "TopBar", "make_icon", "area_default", "area_label"]

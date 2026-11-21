@@ -108,9 +108,9 @@ class SimulationPanel(QWidget):
         self.btn_run.setToolTip("Ejecuta la simulación con el servicio de aplicación")
         self.status = QLabel("LISTO")
         apply_status_style(self.status, UiState.IDLE)
-        self.kit.toolbar.addWidget(self.btn_run)
-        self.kit.toolbar.addStretch(1)
-        self.kit.toolbar.addWidget(self.status)
+        self.page_header = self.kit.page_header  # spec §8.3; «Encolar» joins it with the queue
+        self.page_header.set_primary(self.btn_run)
+        self.page_header.set_status(self.status)
         self.btn_run.clicked.connect(self._run)
         self.kit.presenter.run_action = ("Ejecutar análisis", self._run)
         self.kit.presenter.clear()
@@ -205,6 +205,9 @@ class SimulationPanel(QWidget):
         caja = Panel("Cola de simulaciones")
         caja.body.addWidget(self.cola)
         self.kit.setup.body.addWidget(caja)
+        self.page_header.add_secondary(self.cola.btn_encolar)
+        for b in (self.cola.btn_cancelar, self.cola.btn_reanudar, self.cola.btn_arreglar):
+            self.page_header.add_overflow_button(b)  # the queue keeps enabling them
         from PySide6.QtWidgets import QApplication
         if QApplication.instance() is not None:
             QApplication.instance().aboutToQuit.connect(self.cola.cierra)

@@ -66,20 +66,16 @@ class LogicAnalyzerPanel(QWidget):
         self.state = UiState.IDLE
         self.pool = QThreadPool(self)
         from PySide6.QtWidgets import QSplitter
-        from academic_core.ui.workspace import Panel
+        from academic_core.ui.workspace import PageHeader, Panel
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        # -- tools: circuit + capture actions ----------------------------------------
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
-        tools.addWidget(QLabel("Circuito"))
+        # -- circuit selector (it lives in «Configuración», spec §8.3) ----------------
         self.demo = QComboBox()
         self.demo.setAccessibleName("Circuito")
         self.demo.setToolTip("Circuito digital de ejemplo (construido de nuevo por el servicio de aplicación)")
         self._fill_demos()
-        tools.addWidget(self.demo, 1)
         self.btn_run = QPushButton("&Capturar")
         self.btn_run.setProperty("class", "primary")
         self.btn_run.setToolTip("Ejecuta el circuito y captura (motor real)")
@@ -91,22 +87,29 @@ class LogicAnalyzerPanel(QWidget):
         self.btn_load.setToolTip("Abre un archivo digital-trace/1 (no se ejecuta ningún circuito)")
         self.btn_replay = QPushButton("&Repetir traza")
         self.btn_replay.setToolTip("Repite la traza mostrada y compara digests")
-        for b in (self.btn_run, self.btn_verify, self.btn_save, self.btn_load, self.btn_replay):
-            tools.addWidget(b)
-        layout.addLayout(tools)
-
         self.context_label = QLabel("")  # what the selected circuit is (from the service)
         self.context_label.setObjectName("CardStatus")
         self.context_label.setWordWrap(True)
-        layout.addWidget(self.context_label)
         self.status = QLabel("EN ESPERA")
         self.status.setAccessibleName("Estado de la captura")
         apply_status_style(self.status, UiState.IDLE)
-        self.status.setWordWrap(True)
-        layout.addWidget(self.status, 0, Qt.AlignmentFlag.AlignLeft)  # a pill like the other labs, not a full-width band
+        self.page_header = hdr = PageHeader()  # spec §8.3
+        hdr.set_primary(self.btn_run)
+        for b in (self.btn_verify, self.btn_replay):
+            hdr.add_secondary(b)
+        for b in (self.btn_save, self.btn_load):
+            hdr.add_overflow_button(b)
+        hdr.set_status(self.status)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's 12 spacing is the gap to the first panel
+        layout.addWidget(hdr)
 
-        # -- setup (inputs): channels, capture window, trigger --------------------------
+        # -- setup (inputs): circuit, channels, capture window, trigger -----------------
         setup = Panel("Configuración")
+        circuit_label = QLabel("Circuito")
+        circuit_label.setProperty("role", "key")
+        setup.add(circuit_label)
+        setup.add(self.demo)
+        setup.add(self.context_label)
         channels_label = QLabel("Canales (sonda → nodo, estado inicial)")
         channels_label.setProperty("role", "key")
         setup.add(channels_label)
@@ -199,11 +202,11 @@ class LogicAnalyzerPanel(QWidget):
         main.setSizes([340, 800])
         setup.setMinimumWidth(300)
         self.workspace = main
-        from PySide6.QtWidgets import QTabWidget
         from academic_core.ui.digital_editor import DigitalEditorPage
+        from academic_core.ui.workspace import Tabs
         self.editor = DigitalEditorPage(self.digital)
         self.editor.applied.connect(self._design_applied)
-        self.tabs = QTabWidget()
+        self.tabs = Tabs()
         self.tabs.addTab(main, "Captura")
         self.tabs.addTab(self.editor, "Editor de circuito")
         layout.addWidget(self.tabs, 1)

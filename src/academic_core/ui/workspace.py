@@ -231,6 +231,24 @@ class Tabs(QTabWidget):
         self.setProperty("role", "content-tabs")
         self.tabBar().setProperty("role", "content-tabs")
         self.tabBar().setDrawBase(False)
+        self._policies: dict[int, QSizePolicy] = {}
+        self.currentChanged.connect(self._size_from_current)
+
+    def _size_from_current(self, *_a) -> None:
+        # Only the shown tab sets the minimum size: a wide hidden tab (the circuit editor)
+        # must not force the page wider than the window (QStackedLayout takes the max).
+        for i in range(self.count()):
+            w = self.widget(i)
+            orig = self._policies.setdefault(id(w), QSizePolicy(w.sizePolicy()))
+            if i == self.currentIndex():
+                w.setSizePolicy(orig)
+            else:
+                w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+            w.updateGeometry()
+
+    def tabInserted(self, index: int) -> None:  # noqa: N802 - Qt override
+        super().tabInserted(index)
+        self._size_from_current()
 
 
 class Metric(QFrame):
@@ -457,9 +475,10 @@ class PageHeader(QFrame):
         self.setObjectName("PageHeader")
         root = QVBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)
-        root.setSpacing(4)
+        root.setSpacing(0)
         self._row1 = QWidget()
-        self._row1.setFixedHeight(20)
+        # 20 px of crumbs + the 4 px gap, as one row so the 24 px pill is not clipped
+        self._row1.setFixedHeight(24)
         row1 = QHBoxLayout(self._row1)
         row1.setContentsMargins(0, 0, 0, 0)
         row1.setSpacing(0)
@@ -501,12 +520,15 @@ class PageHeader(QFrame):
         self.subtitle = QLabel()
         self.subtitle.setObjectName("PageSubtitle")
         self.subtitle.hide()
+        self.subtitle.setContentsMargins(0, 4, 0, 0)  # 4 px under the title (spec §6.4)
         root.addWidget(self.subtitle)
         self.crumb_texts: list[str] = []
         self.primary: QPushButton | None = None
         self.status: QLabel | None = None
         self.secondaries: list[QPushButton] = []
         self._overflow_actions: list[QAction] = []
+        self._mirrored: list[tuple[QAction, QPushButton]] = []
+        self.overflow_menu.aboutToShow.connect(self._sync_overflow)
         self._title_text = ""
         self.set_title(title)
 
@@ -575,6 +597,29 @@ class PageHeader(QFrame):
         self._overflow_actions.append(action)
         self._reflow()
 
+    def add_overflow_button(self, button: QPushButton) -> QAction:
+        """Move an existing button into «…»: it is hidden and its action clicks it.
+
+        The action follows the button's enabled state each time the menu opens, so the
+        page's own enabling logic keeps working unchanged.
+        """
+        button.hide()
+        act = QAction(button.text().replace("&", ""), self)
+        act.setToolTip(button.toolTip())
+        act.triggered.connect(lambda _c=False, b=button: b.click())
+        self._mirrored.append((act, button))
+        act.setEnabled(button.isEnabled())
+        self.add_overflow(act)
+        return act
+
+    def _sync_overflow(self) -> None:
+        for act, b in self._mirrored:
+            act.setEnabled(b.isEnabled())
+        for act in self.overflow_menu.actions():
+            b = act.property("button")
+            if isinstance(b, QPushButton):
+                act.setEnabled(b.isEnabled())
+
     def set_status(self, label: QLabel | None) -> None:
         if self.status is not None and self.status is not label:
             self._status_slot.removeWidget(self.status)
@@ -592,10 +637,19 @@ class PageHeader(QFrame):
         super().showEvent(event)
         self._reflow()
 
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        # Secondaries fold into «…» and the title elides, so only the primary, the menu and a
+        # short title bound the width: the header never forces its page wider (spec §6.4).
+        primary = self.primary.sizeHint().width() + self.GAP if self.primary is not None else 0
+        return QSize(24 + 80 + primary + HEADER_PX + self.GAP, super().minimumSizeHint().height())
+
     def hidden_secondaries(self) -> list[QPushButton]:
         return [b for b in self.secondaries if b.property("overflowed")]
 
     def _reflow(self) -> None:
+        for b in [self.primary, *self.secondaries]:
+            if b is not None and b.height() != HEADER_PX:  # after polish: the QSS min-height adds borders
+                b.setFixedHeight(HEADER_PX)
         avail = self.width() - 24  # 12 px side margins
         fm = self.title.fontMetrics()
         title_need = min(fm.horizontalAdvance(self._title_text), self.TITLE_RESERVE_PX)
@@ -616,7 +670,8 @@ class PageHeader(QFrame):
         self.overflow_menu.clear()
         hidden = self.secondaries[keep:]
         for b in hidden:
-            act = self.overflow_menu.addAction(b.text())
+            act = self.overflow_menu.addAction(b.text().replace("&", ""))
+            act.setProperty("button", b)
             act.setEnabled(b.isEnabled())
             act.triggered.connect(lambda _c=False, btn=b: btn.click())
         if hidden and self._overflow_actions:

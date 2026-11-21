@@ -82,6 +82,18 @@ def test_status_messages_still_reach_the_user(win):
     assert not win.topbar.notice.isVisible()
 
 
+def test_long_notice_is_elided_and_never_covers_the_search_field(win, qtbot):
+    long = "Base de datos: C:\\Users\\alguien\\AppData\\Local\\Temp\\una\\ruta\\muy\\larga\\academic.db"
+    for width in (1440, 989):
+        win.resize(width, 700)
+        win.statusBar().showMessage(long)
+        qtbot.wait(5)
+        n, s = win.topbar.notice, win.topbar.search_button
+        assert n.geometry().left() >= s.geometry().right(), width
+        assert n.toolTip() == long or n.text() == long
+    win.statusBar().clearMessage()
+
+
 def test_top_bar_is_48_with_the_search_field_centred_on_the_window(win):
     assert win.topbar.height() == 48 and win.topbar.width() == win.width()
     s = win.topbar.search_button
@@ -147,3 +159,25 @@ def test_palette_lists_the_menu_commands(win, qtbot):
     dlg.selection()[1]()
     assert win.fullscreen_action.isChecked()
     win.fullscreen_action.setChecked(False)
+
+
+def _first_ink_column(widget):
+    img = widget.grab().toImage()
+    bg = img.pixelColor(img.width() // 2, 1)
+    for x in range(img.width()):
+        for y in range(img.height()):
+            c = img.pixelColor(x, y)
+            if abs(c.lightness() - bg.lightness()) > 60:
+                return x
+    return None
+
+
+def test_rail_rows_read_left_aligned(win, qtbot):
+    # Regression: QToolButton centred the text of the Expanding rows (spec §6.3).
+    win.navigate_to("home")
+    qtbot.wait(5)
+    item = win.rail.items["learn/subject/summary"]
+    x = _first_ink_column(item)
+    assert x is not None and 36 <= x <= 44, x  # text at 40 px, under the group text
+    group = win.rail.buttons["learn"]
+    assert 6 <= _first_ink_column(group) <= 10  # the 18 px icon at 8 px

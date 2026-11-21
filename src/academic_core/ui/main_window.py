@@ -447,6 +447,9 @@ class AcademicMainWindow(QMainWindow):
         self.rail.settings_section_requested.connect(self.focus_settings_section)
         self.rail.width_changed.connect(self.topbar.set_brand_width)
         self.page_header.crumb_clicked.connect(self.navigate_to)
+        for page in self._pages.values():  # pages with their own PageHeader (spec §8.3)
+            if isinstance(getattr(page, "page_header", None), PageHeader):
+                page.page_header.crumb_clicked.connect(self.navigate_to)
         self.topbar.search_clicked.connect(self._open_search)
         self.topbar.context_clicked.connect(self._focus_context)
         self.tree.itemSelectionChanged.connect(self._sync_context)
@@ -518,8 +521,11 @@ class AcademicMainWindow(QMainWindow):
             b.setEnabled(bool(sid))
             b.setToolTip("" if sid else "Elige primero una asignatura")
         if hasattr(self, "_route"):
-            self.page_header.set_crumbs(routes.crumbs(self._route, name or None))
-            self.page_header.set_title(self._route.label)
+            own = getattr(self._pages[self._route.target], "page_header", None)
+            header = own if isinstance(own, PageHeader) else self.page_header
+            self.page_header.setVisible(header is self.page_header)
+            header.set_crumbs(routes.crumbs(self._route, name or None))
+            header.set_title(self._route.label)
 
     def _show_route(self, route: routes.Route, record: bool = True) -> None:
         page = self._pages[route.target]
