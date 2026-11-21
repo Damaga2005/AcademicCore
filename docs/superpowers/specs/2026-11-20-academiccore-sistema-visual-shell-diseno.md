@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada con la regresión amplia sin terminar (ver «Registro de implementación» al final); fases 5b–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada; regresión amplia repetida en Linux sin fallos atribuidos a 5a pero con 4 tests sin terminar y fallos previos abiertos (ver «Registro de implementación» al final); fases 5b–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -1036,6 +1036,64 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     fallos son de esta fase o previos: hay que repetirla (≈75 min) y comparar cada
     fallo con HEAD~1.
   - CI no se ha ejecutado (commits `[skip ci]`).
+- **Repetición de la regresión amplia (2026-11-21, contenedor Linux; no certificada):**
+  - Entorno: Linux, Python 3.13.18, PySide6 6.11.1 (versiones de `requirements-lock.txt`
+    y `requirements-test-oracles.txt`), `pytest-xdist` y `pytest-timeout` añadidos,
+    `QT_QPA_PLATFORM=offscreen`, `QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu`, 4 núcleos.
+    Sin ngspice, LTspice, pdflatex, Word ni `skrf`. No es el entorno Windows de la fase.
+  - Alcance: 364 ficheros (`tests/test_ui*.py tests/test_ux*.py tests/test_product_*.py
+    tests/test_f15*.py tests/test_circuits_ci*.py tests/test_e0*.py`) sobre `df66849a`.
+    Una pasada única la cortó el límite de 2 h del entorno al 98 % sin resumen, así que
+    se repitió en tres tandas (reparto `split -n r/3` de la lista ordenada) con:
+    `python -m pytest <ficheros> -v -p no:cacheprovider -n 4 --timeout=1200 -rfEsx`.
+    El `--timeout=1200` lo puso esta repetición (no es del proyecto).
+  - Resultado:
+
+    | Tanda | Pasan | Fallan | Omitidos | xfail | Tiempo |
+    |---|---|---|---|---|---|
+    | 1 | 3219 | 4 | 104 | 5 | 5516 s |
+    | 2 | 2755 | 3 | 613 | 0 | 3498 s |
+    | 3 | 2992 | 14 | 62 | 0 | 6675 s |
+    | **Total** | **8966** | **21** | **779** | **5** | |
+
+    Total recogido 9771, no 9989 como se anotó arriba; la diferencia **no está explicada**
+    (posiblemente la recogida en este entorno), así que no se puede decir que se haya
+    cubierto todo lo que contaba la ejecución original. Sin errores (`E`).
+  - Contraste con la fase 4 (`a579e755`): la fase 5a solo cambia 7 ficheros de
+    `src/academic_core/ui/` y `test_shell_navtree.py`/`test_single_primary.py`; el
+    código de dominio y todos los ficheros de test que fallan son idénticos en ambos
+    commits (`git diff --quiet a579e755 df66849a -- …`). Clasificación de los 21:
+    - **Previos a 5a, deterministas (2):** `test_circuits_ci9_ola37_osciladores_reales.py`
+      `::test_pierce_crece_a_la_tasa_del_polo` y `::test_pierce_por_debajo_de_la_critica_decae`.
+      Fallan aislados en 5a y en `a579e755` (tasa medida 2948,26 1/s frente a 2927,14 1/s
+      trapezoidal; −1570,25 frente a −1556,29). Defecto o tolerancia abiertos, sin investigar.
+    - **Dependientes del orden (12):** `test_circuits_ci_an44_khn_nodal.py` (2, chebyshev2-pb
+      etapa 1 y 2), `test_circuits_ci_an45_fliege.py` (4), `test_circuits_ci_an48_bandgap_curvatura.py`
+      (5) y `test_circuits_ci_pw19_cauer.py` (2). Fallan en la regresión por residuos de
+      precisión por encima de su cota (p. ej. 4,15e-24 < 1e-25) y pasan con el fichero
+      aislado en 5a y en `a579e755` (23, 52, 24 y 44 pasan). Hipótesis no comprobada: un
+      test deja cambiada la precisión global de mpmath. Es un defecto de aislamiento previo.
+    - **Sensible a la carga (1):** `test_e01_explainable_expansion.py::test_e01_u03_logic_analyzer_transition_panel`
+      (`waitUntil` de 20 s agotado con la máquina cargada). Aislado pasa en 5a y en
+      `a579e755` (≈1,3 s). Toca `logic_analyzer.py`, que 5a cambia; no se reprodujo el fallo.
+    - **Cortados por el `--timeout=1200` de esta repetición (5):**
+      - `test_circuits_ci_an36_ciclo_limite_real.py::test_limites_recuperan_el_modelo_sin_efecto`:
+        sin límite pasa en 5a (1463 s) y en `a579e755` (1448 s).
+      - **Sin terminar, no verificados (4):** las tres `perf` de
+        `test_circuits_ci2_diodos_sin_limites.py` (`test_sffm_con_diodo_en_tramo_sin_final_contra_rk4`,
+        `test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4`,
+        `test_oscilador_forzado_sin_regimen_periodico_sigue_bajo_demanda_contra_rk4`; el
+        gate de circuitos registra 1716–3029 s cada una) y
+        `test_circuits_ci_an36_ruido_deriva.py::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`.
+  - Fuera de §11.2: `test_shell_navtree.py` da 14 de 15 en este entorno.
+    `test_rail_rows_read_left_aligned` falla porque el `grab()` offscreen de Linux sale con
+    fondo transparente (alfa 0, leído como negro) y la comparación de luminosidad no
+    detecta el texto; medido por alfa, la tinta empieza en x = 41, dentro de 36–44. Es un
+    defecto del oráculo del test en este entorno, no del rail; sin corregir.
+  - Conclusión acotada: ningún fallo de la regresión se ha atribuido a 5a, pero la fase
+    **no queda certificada**: 4 tests sin terminar, 12 dependientes del orden, 2 fallos
+    previos abiertos, recuento 9771 ≠ 9989, omitidos por herramientas ausentes, sin
+    Windows, sin CI (`[skip ci]`) y sin repetir las capturas de §11.3.
 
 ### Estado de las fases (2026-11-21)
 
@@ -1046,7 +1104,7 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 2 | Iconos Lucide | `11edbe6f` | Hecha |
 | 3 | Componentes compartidos | `3ae83622` | Hecha |
 | 4 | Shell: TopBar y NavTree | `a579e755` | Hecha; regresión de 518 tests pasada (1663 s). Dos defectos visuales (rail centrado, aviso sobre la búsqueda) se corrigen en 5a |
-| 5a | Laboratorio, Análisis, Lógica digital | este commit | Implementada; tests propios pasan; regresión amplia sin terminar (ver arriba) |
+| 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
 | 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | — | Pendiente |
 | 5c | Señales, Matemáticas, Física (D10, D11, D17) | — | Pendiente |
 | 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | — | Pendiente |
