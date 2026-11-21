@@ -1285,7 +1285,17 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     (ancho `CONTEXT_PX`) y `test_f15_error_dialog_ui.py` (pulsa el icono `icon_del`).
 - **Límites conocidos (no resueltos en 5d):** Inicio conserva su composición (sin
   `PageHeader`, §8.1); sin capturas de §11.3 de las 20 rutas en Windows.
-- Verificación: ver «Estado de las fases».
+- **Verificación (2026-11-21, contenedor Linux; no certificada):** mismo entorno que 5b.
+  Los ficheros que tocan las páginas de 5d (24, buscados por nombre de panel) + todo lo de
+  la verificación de 5c (incluye §11.2) + `tests/test_e0*.py`, con `-n 4 -o addopts=""
+  -q -rfEs --timeout=1800` → **7755 pasan, 4 fallan, 12 omitidos** (1742,3 s). Los 4 fallos
+  son los mismos 4 de `mathlab` registrados en 5c (previos, ajenos a la interfaz). Omitidos:
+  3 porque no está el commit certificado `0cf3554` en el clon y 9 parámetros excluidos por
+  el propio test.
+  - Duración: los tests de `test_ux_shell.py` tardan 25–64 s cada uno incluso solos; el
+    fichero tarda 249,8 s sobre 5b (`4b974bc`) y 262,8 s sobre 5d (una medida de cada uno):
+    la lentitud es previa. Sin investigar.
+  - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3.
 
 ### Estado de las fases (2026-11-21)
 
@@ -1299,6 +1309,6 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
 | 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
 | 5c | Señales, Matemáticas, Física (D10, D11, D17) | `70327de` + este commit | Implementada; 7201 pasan y 4 fallan en Linux (los 4 previos a 5c, del motor de matemáticas); sin Windows ni CI, no certificada |
-| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | este commit | Implementada; verificación en curso (ver el siguiente commit) |
+| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | `6142844` + este commit | Implementada; 7755 pasan y 4 fallan en Linux (los 4 previos de `mathlab`); sin Windows ni CI, no certificada |
 | 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
 | 7 | Verificación final §11 (M1–M20) | — | Pendiente |
