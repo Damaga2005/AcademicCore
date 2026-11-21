@@ -450,6 +450,9 @@ class AcademicMainWindow(QMainWindow):
         for page in self._pages.values():  # pages with their own PageHeader (spec §8.3)
             if isinstance(getattr(page, "page_header", None), PageHeader):
                 page.page_header.crumb_clicked.connect(self.navigate_to)
+        modules = QAction("Módulos de circuitos…", self)  # «…» of Circuitos (spec §8.3)
+        modules.triggered.connect(self._open_modules)
+        self.engineering_panel.page_header.add_overflow(modules)
         self.topbar.search_clicked.connect(self._open_search)
         self.topbar.context_clicked.connect(self._focus_context)
         self.tree.itemSelectionChanged.connect(self._sync_context)

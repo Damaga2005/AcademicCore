@@ -8,7 +8,7 @@ with their units, ``KeyValueList`` for facts. Presentation only.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QMenu, QPushButton, QSizePolicy,
@@ -50,6 +50,68 @@ def _page_of(widget: QWidget) -> QWidget | None:
 def _repolish(w: QWidget) -> None:
     w.style().unpolish(w)
     w.style().polish(w)
+
+
+class _Follow(QObject):
+    """Keeps ``target`` (an action or a widget) enabled and tooltipped like ``source``."""
+
+    def __init__(self, source: QWidget, target):
+        super().__init__(source)
+        self.target = target
+        source.installEventFilter(self)
+        self.sync(source)
+
+    def sync(self, source: QWidget) -> None:
+        self.target.setEnabled(source.isEnabled())
+        tip = source.toolTip()
+        if isinstance(self.target, QAction):
+            self.target.setToolTip(tip)
+        else:  # an IconButton falls back to its name when the source has no tooltip
+            self.target.setToolTip(tip or self.target.accessibleName())
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
+        if event.type() in (QEvent.Type.EnabledChange, QEvent.Type.ToolTipChange):
+            self.sync(obj)
+        return False
+
+
+def mirror_action(button: QPushButton, parent: QObject) -> QAction:
+    """An action that clicks ``button`` and follows its enabled state and tooltip.
+
+    The button is hidden: the page's own enabling logic keeps driving it, and every slot
+    and test that clicks it keeps working. ``action.property("button")`` is the button.
+    """
+    button.hide()
+    act = QAction(button.text().replace("&", ""), parent)
+    act.setProperty("button", button)
+    act.triggered.connect(lambda _c=False, b=button: b.click())
+    _Follow(button, act)
+    return act
+
+
+def menu_button(text: str, buttons, parent: QWidget | None = None) -> QPushButton:
+    """A «Text ▾» button whose menu holds ``buttons`` as mirrored actions (spec §8.3)."""
+    btn = QPushButton(text, parent)
+    menu = QMenu(btn)
+    menu.setToolTipsVisible(True)
+    for b in buttons:
+        if b is None:
+            menu.addSeparator()
+        else:
+            menu.addAction(mirror_action(b, menu))
+    btn.setMenu(menu)
+    btn.setAccessibleName(f"Menú {text}")
+    return btn
+
+
+def icon_for(button: QPushButton, name: str, icon: str) -> "IconButton":
+    """An ``IconButton`` standing in for ``button`` (hidden): clicks it, follows its state."""
+    button.hide()
+    ib = IconButton(name, icon)
+    ib.setProperty("button", button)
+    ib.clicked.connect(lambda _c=False, b=button: b.click())
+    _Follow(button, ib)
+    return ib
 
 
 class IconButton(QToolButton):
@@ -222,6 +284,30 @@ class Panel(QFrame):
         super().showEvent(event)
 
 
+def fit_to_current(stack):
+    """Only the shown page of ``stack`` (a QStackedWidget or QTabWidget) sets its minimum size.
+
+    QStackedLayout takes the largest page's minimum, so a wide hidden page (the circuit
+    editor, the transform view) would force the whole route wider than the window.
+    Returns the function that re-applies it (call it after adding pages).
+    """
+    policies: dict[int, QSizePolicy] = {}
+
+    def apply(*_a) -> None:
+        for i in range(stack.count()):
+            w = stack.widget(i)
+            orig = policies.setdefault(id(w), QSizePolicy(w.sizePolicy()))
+            if i == stack.currentIndex():
+                w.setSizePolicy(orig)
+            else:
+                w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+            w.updateGeometry()
+
+    stack.currentChanged.connect(apply)
+    apply()
+    return apply
+
+
 class Tabs(QTabWidget):
     """Content tabs inside a panel (spec §7.3): underline, no pill background."""
 
@@ -231,24 +317,11 @@ class Tabs(QTabWidget):
         self.setProperty("role", "content-tabs")
         self.tabBar().setProperty("role", "content-tabs")
         self.tabBar().setDrawBase(False)
-        self._policies: dict[int, QSizePolicy] = {}
-        self.currentChanged.connect(self._size_from_current)
-
-    def _size_from_current(self, *_a) -> None:
-        # Only the shown tab sets the minimum size: a wide hidden tab (the circuit editor)
-        # must not force the page wider than the window (QStackedLayout takes the max).
-        for i in range(self.count()):
-            w = self.widget(i)
-            orig = self._policies.setdefault(id(w), QSizePolicy(w.sizePolicy()))
-            if i == self.currentIndex():
-                w.setSizePolicy(orig)
-            else:
-                w.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-            w.updateGeometry()
+        self._fit = fit_to_current(self)
 
     def tabInserted(self, index: int) -> None:  # noqa: N802 - Qt override
         super().tabInserted(index)
-        self._size_from_current()
+        self._fit()
 
 
 class Metric(QFrame):
@@ -527,7 +600,6 @@ class PageHeader(QFrame):
         self.status: QLabel | None = None
         self.secondaries: list[QPushButton] = []
         self._overflow_actions: list[QAction] = []
-        self._mirrored: list[tuple[QAction, QPushButton]] = []
         self.overflow_menu.aboutToShow.connect(self._sync_overflow)
         self._title_text = ""
         self.set_title(title)
@@ -598,23 +670,12 @@ class PageHeader(QFrame):
         self._reflow()
 
     def add_overflow_button(self, button: QPushButton) -> QAction:
-        """Move an existing button into «…»: it is hidden and its action clicks it.
-
-        The action follows the button's enabled state each time the menu opens, so the
-        page's own enabling logic keeps working unchanged.
-        """
-        button.hide()
-        act = QAction(button.text().replace("&", ""), self)
-        act.setToolTip(button.toolTip())
-        act.triggered.connect(lambda _c=False, b=button: b.click())
-        self._mirrored.append((act, button))
-        act.setEnabled(button.isEnabled())
+        """Move an existing button into «…» (hidden; the action clicks it and follows it)."""
+        act = mirror_action(button, self)
         self.add_overflow(act)
         return act
 
     def _sync_overflow(self) -> None:
-        for act, b in self._mirrored:
-            act.setEnabled(b.isEnabled())
         for act in self.overflow_menu.actions():
             b = act.property("button")
             if isinstance(b, QPushButton):

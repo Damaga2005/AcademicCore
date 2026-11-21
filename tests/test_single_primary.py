@@ -18,6 +18,13 @@ PHASE_5A = {
     "engineering/analysis": ("Ejecutar", ["Encolar"], ["Cancelar", "Reanudar", "Arreglar"], "LISTO"),
     "engineering/digital-logic": ("Capturar", ["Verificar repetición", "Repetir traza"],
                                   ["Guardar traza…", "Cargar traza…"], "EN ESPERA"),
+    # phase 5b
+    "engineering/circuits": ("Calcular…",
+                             ["Nuevo circuito", "Añadir componente", "Análisis", "Dispositivos",
+                              "Importar"],
+                             ["Ejercicios…", "Estado de los motores", "Módulos de circuitos…"],
+                             "EN ESPERA"),
+    "engineering/aerospace": ("Calcular órbita", ["Repetir"], [], "EN ESPERA"),
 }
 
 

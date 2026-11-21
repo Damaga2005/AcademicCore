@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QFileDialog, QMenu, QToolButton
+from PySide6.QtWidgets import QFileDialog, QMenu, QPushButton
 
 from academic_core.application.circuits_archivos import escribe_fichero
 from academic_core.domain.circuits.circuits.formato import (
@@ -27,10 +27,8 @@ class ArchivosMenu:
     def __init__(self, panel, layout):
         self.panel = panel
         self.eng = panel.eng
-        self.boton = QToolButton()
-        self.boton.setText("Archivo")
+        self.boton = QPushButton("Archivo")  # like the other «▾» menus of the panel header
         self.boton.setProperty("class", "subtle")
-        self.boton.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.boton.setAccessibleName("Menú de archivos del circuito")
         self.boton.setToolTip("Exportar e importar circuitos, proyectos y parámetros S "
                               "(Touchstone); duplicar, renombrar y mover; recuperar borrados")

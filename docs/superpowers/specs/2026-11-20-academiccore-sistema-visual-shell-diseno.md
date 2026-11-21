@@ -101,6 +101,8 @@ Las maquetas se contradicen. Manda esta tabla:
 | D-4 | Pestañas de 14 en lugar de 15 | Un solo tamaño de cuerpo; la diferencia queda dentro del error de medida |
 | D-5 | Pill de 24 en lugar de 17 | Qt deja de redondear si el radio supera la mitad del alto (comprobado: 18 y 22 px salen rectas, 24 y 28 redondas) |
 | D-6 | Título de panel en 400 | La maqueta no usa negrita en las cabeceras; DS limita a dos pesos (400/600), y la cabecera ya se distingue por su fondo |
+| D-7 | Circuitos: las cinco vistas del panel «Circuito» siguen siendo los botones de sección sobre un `QStackedWidget`, no `Tabs` (§8.3) | Nueve ficheros de test usan `view_stack` y siete los `btn_view_*`; el aspecto es el de pestañas. Se revisa con el subproyecto B (lienzo) |
+| D-8 | Circuitos: «Archivo ▾» (CI-15 §18) en la cabecera de «Circuito», junto a Editar, Biblioteca y Versiones | No está en la tabla de §8.3, pero sus 20 entradas deben seguir alcanzables (invariante 6) |
 
 ## 4. Tokens
 
@@ -1094,6 +1096,44 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     **no queda certificada**: 4 tests sin terminar, 12 dependientes del orden, 2 fallos
     previos abiertos, recuento 9771 ≠ 9989, omitidos por herramientas ausentes, sin
     Windows, sin CI (`[skip ci]`) y sin repetir las capturas de §11.3.
+
+### Fase 5b (2026-11-21)
+
+- **Circuitos** (§8.3, D4, D15):
+  - `PageHeader` propio: P «Calcular…»; S «Nuevo circuito», «Añadir componente»,
+    «Análisis ▾» (11), «Dispositivos ▾» (20), «Importar ▾» (4); «…»: Ejercicios…,
+    Estado de los motores, Módulos de circuitos… (acción de la ventana); pill EN ESPERA.
+  - Sin las dos filas de botones. «Proyectos»: `plus` y `trash-2`. «Circuito»
+    (maximizable): `undo-2`, `redo-2`, `copy`, `scissors`, `clipboard-paste`, «Editar ▾»
+    (8), «Biblioteca ▾» (7), «Versiones ▾» (3), «Archivo ▾» (D-8). Las vistas, como
+    botones de sección dentro del panel (D-7). «Resultados» lleva en su cabecera el
+    estado del proyecto y la verificación de huellas.
+  - Los botones originales siguen existiendo, ocultos: menús e iconos los pulsan y
+    copian su habilitación y su tooltip (`workspace.mirror_action`, `menu_button`,
+    `icon_for`). Así no cambian los slots ni los tests que los pulsan.
+  - Ancho mínimo de la página: 5260 → 1141 px (disponible a 1440×900: 1192). La causa
+    restante eran las vistas ocultas Transformar (1963) y Control (1233):
+    `workspace.fit_to_current` (lo que ya hacía `Tabs`, ahora compartido) deja que solo la
+    vista visible fije el mínimo.
+  - Cabeceras de la tabla de cálculos elididas («Nom…») en vez de cortadas.
+- **Aeroespacial** (§8.3, D14): `PageHeader` con P «Calcular órbita», S «Repetir» (sale de
+  «Ejecuciones»), pill EN ESPERA; `EmptyState` en «Vista de la órbita» hasta el primer
+  cálculo; la lista de ejecuciones sin scroll horizontal (elide) y su aviso con ajuste
+  de línea (se cortaba).
+- Tests:
+  - Nuevo `tests/test_circuits_actions_reachable.py`: los 70 textos (los botones visibles
+    antes de esta fase, medidos a 1440×900) alcanzables desde un botón visible o un menú;
+    cada entrada reflejada apunta al botón con ese texto; la habilitación se copia;
+    cabecera de §8.3; sin scroll horizontal a 1440 en Circuitos y Aeroespacial con
+    Esquema, Componentes y Netlist. Con el código de 5a falla la prueba de cabecera y
+    ajuste; las de alcance pasan también en 5a, como debe ser (es una invariante).
+  - `test_single_primary.py`: + Circuitos y Aeroespacial (5 rutas).
+- **Límites conocidos (no resueltos en 5b):**
+  - Con Transformar o Control visibles, Circuitos vuelve a pedir 1963 / 1233 px y hay
+    scroll horizontal: es el contenido de esas páginas (subproyecto B).
+  - A 989×575 Circuitos pide 1141 px y hay scroll; §11.3 solo compara Laboratorio,
+    Análisis y Lógica a ese tamaño.
+- Verificación: ver «Estado de las fases».
 
 ### Estado de las fases (2026-11-21)
 
