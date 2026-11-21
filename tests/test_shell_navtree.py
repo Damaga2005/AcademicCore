@@ -162,7 +162,14 @@ def test_palette_lists_the_menu_commands(win, qtbot):
 
 
 def _first_ink_column(widget):
-    img = widget.grab().toImage()
+    # Grab the row's region from its window, not the row alone: a bare
+    # ``widget.grab()`` leaves the unpainted background transparent on some
+    # platforms (Qt offscreen on Linux), and the lightness check below ignores
+    # alpha, so the ink would never be found. The window grab composites the
+    # real parent background under the row, as it appears on screen.
+    from PySide6.QtCore import QPoint, QRect
+    top = widget.window()
+    img = top.grab(QRect(widget.mapTo(top, QPoint(0, 0)), widget.size())).toImage()
     bg = img.pixelColor(img.width() // 2, 1)
     for x in range(img.width()):
         for y in range(img.height()):

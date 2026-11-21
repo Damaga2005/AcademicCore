@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada; regresión amplia repetida en Linux sin fallos atribuidos a 5a pero con 4 tests sin terminar y fallos previos abiertos (ver «Registro de implementación» al final); fases 5b–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b implementada y verificada en Linux con sus tests y la regresión §11.2 (ver «Registro de implementación» al final); fases 5c–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -1133,7 +1133,28 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     scroll horizontal: es el contenido de esas páginas (subproyecto B).
   - A 989×575 Circuitos pide 1141 px y hay scroll; §11.3 solo compara Laboratorio,
     Análisis y Lógica a ese tamaño.
-- Verificación: ver «Estado de las fases».
+- **Verificación (2026-11-21, contenedor Linux; no certificada):**
+  - Entorno: Linux, Python 3.13.18, PySide6 6.11.1, `requirements-test-oracles.txt`,
+    `scikit-rf` y `ngspice` instalados, `QT_QPA_PLATFORM=offscreen`, 4 procesos (`-n 4`).
+    Sin pdflatex, sin la configuración regional `es_ES`, sin Windows.
+  - Tests de lo tocado: `python -m pytest tests/test_circuits_actions_reachable.py
+    tests/test_single_primary.py tests/test_product_aerospace.py tests/test_layout_defects.py
+    tests/test_one_page_per_route.py tests/test_shell_navtree.py tests/test_circuits_ci15*.py
+    -n 4 -o addopts="" -q -rfEs` → **1335 pasan, 0 fallan, 40 omitidos** (486,9 s). Omitidos:
+    3 por pdflatex, 1 por `es_ES`, y 36 parámetros que el propio test excluye con su motivo
+    (`touchstone_spec`: «la v1 solo admite una R»; `touchstone_yzhg`: «H y G solo con 2
+    puertas», «la red es singular en ese parámetro»).
+  - Regresión §11.2: `python -m pytest tests/test_ui*.py tests/test_ux*.py
+    tests/test_product_*.py tests/test_f15*.py -n 4 -o addopts="" -q -rfEsx --timeout=1800`
+    (con `QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu`) → **306 pasan, 0 fallan,
+    0 omitidos** (503,5 s). Es el alcance de §11.2 (33 ficheros), no los 364 de la
+    repetición de 5a ni la suite completa.
+  - Corregido el oráculo de `test_rail_rows_read_left_aligned` (abierto en el registro de
+    5a): `_first_ink_column` captura la región de la fila desde su ventana
+    (`window().grab(rect)`) en vez de `widget.grab()`, que en *offscreen* de Linux deja el
+    fondo transparente. Los umbrales (36–44 y 6–10) no cambian; la tinta medida es x = 41 y
+    x = 9, la misma que se midió por alfa en 5a.
+  - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3 de Circuitos y Aeroespacial.
 
 ### Estado de las fases (2026-11-21)
 
@@ -1145,7 +1166,7 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 3 | Componentes compartidos | `3ae83622` | Hecha |
 | 4 | Shell: TopBar y NavTree | `a579e755` | Hecha; regresión de 518 tests pasada (1663 s). Dos defectos visuales (rail centrado, aviso sobre la búsqueda) se corrigen en 5a |
 | 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
-| 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | — | Pendiente |
+| 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
 | 5c | Señales, Matemáticas, Física (D10, D11, D17) | — | Pendiente |
 | 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | — | Pendiente |
 | 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
