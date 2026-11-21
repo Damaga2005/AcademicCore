@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""AcademicCore visual system (DESIGN.md tokens, Qt binding).
+"""AcademicCore visual system (DESIGN-SYSTEM-2026 tokens, Qt binding).
 
 Visual-shell spec §4: cool neutrals + one blue accent, Segoe UI Variable,
 mono quarantined to netlists/digests/code, 100-180ms functional motion.

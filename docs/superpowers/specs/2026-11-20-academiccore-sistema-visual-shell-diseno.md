@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b, 5c y 5d implementadas y verificadas en Linux con sus tests y la regresión §11.2 (ver «Registro de implementación» al final); fases 6–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b, 5c y 5d implementadas y verificadas en Linux con sus tests y la regresión §11.2; fase 6 (documentación) hecha (ver «Registro de implementación» al final); fase 7 pendiente. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -1297,6 +1297,28 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     la lentitud es previa. Sin investigar.
   - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3.
 
+### Fase 6 (2026-11-21)
+
+- `docs/ux/DESIGN-SYSTEM-2026.md` revisado: acento azul acero, neutros fríos, tipografía
+  (`font_*` de §4.2), radios 4/6/8/12, densidad por página, hairline y banda de cabecera
+  en paneles, iconos Lucide (decisión cerrada), navegación (`NavTree`, top bar de 48,
+  `PageHeader`, sin barra de secciones, menú nativo oculto), botones, campos (etiqueta
+  encima), tablas, pill de 24, kit de workspace (`PageHeader`, `IconButton`, `Tabs`,
+  `ListStack`, `mirror_action`…). Los nombres de token pasan a ser los del código.
+  §4.9–4.10 y §4.12–4.15 conservan la intención anterior con los nombres nuevos y se
+  marcan como **no vueltos a medir**.
+- Contraste de §3.5 recalculado con los valores de `theme.py` (fórmula WCAG 2.x, script
+  propio): todos los pares listados pasan su umbral. La tabla completa sigue siendo el
+  Anexo A y `test_theme_contrast.py`.
+- Comprobación: un script compara los 37 pares token/valor de las tablas §3.2 y §3.3 del
+  documento con `LIGHT`/`DARK` de `theme.py`: 0 discrepancias. El resto del texto se
+  revisó a mano, sin comprobación automática.
+- `DESIGN.md` reescrito como puntero (con un frontmatter de 12 colores del tema claro,
+  comprobados contra `LIGHT`); docstring de `theme.py` actualizado.
+- Sin cambios de comportamiento: `python -m pytest tests/test_theme_contrast.py
+  tests/test_theme_no_hex.py tests/test_ux_shell.py::test_theme_pairs_meet_contrast_and_no_stray_hex`
+  → 85 pasan.
+
 ### Estado de las fases (2026-11-21)
 
 | Fase | Contenido | Commit | Estado |
@@ -1310,5 +1332,5 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
 | 5c | Señales, Matemáticas, Física (D10, D11, D17) | `70327de` + este commit | Implementada; 7201 pasan y 4 fallan en Linux (los 4 previos a 5c, del motor de matemáticas); sin Windows ni CI, no certificada |
 | 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | `6142844` + este commit | Implementada; 7755 pasan y 4 fallan en Linux (los 4 previos de `mathlab`); sin Windows ni CI, no certificada |
-| 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
+| 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | este commit | Hecha (documentación); valores de color comprobados contra `theme.py` por script |
 | 7 | Verificación final §11 (M1–M20) | — | Pendiente |
