@@ -75,14 +75,17 @@ def test_sections_context_panel_and_actions_follow_the_area(qtbot, tmp_path):
     win.resize(1440, 900)  # below 1100 px the rail folds itself and hides the rows
     win.show()
     win.navigate_to("home")
-    assert win.context_panel.isHidden() and win.actions_bar.isHidden()
+    assert win.context_panel.isHidden() and win.subject_header.isHidden()
     assert not win.rail.subitems["home"]  # Home has no sections
     win.navigate_to("learn/subject/grades")
     assert len(win.rail.subitems["learn"]) == 9 and win.rail.items["learn/subject/grades"].isChecked()
     assert all(b.isVisible() for b in win.rail.subitems["learn"])
-    assert win.context_panel.isVisible() and win.actions_bar.isVisible()
+    # the subject pages share a header with «Nuevo» and «Registrar nota» (visual-shell §6.5)
+    assert win.context_panel.isVisible() and win.subject_header.isVisible()
+    assert win.new_button.isVisible() and win.btn_grade.isVisible()
     win.navigate_to("learn/library")
-    assert win.context_panel.isVisible() and win.actions_bar.isHidden()
+    assert win.context_panel.isVisible() and win.subject_header.isHidden()
+    assert not win.new_button.isVisible()
     win.navigate_to("engineering/lab")
     assert len(win.rail.subitems["engineering"]) == 6 and win.context_panel.isHidden()
     win.navigate_to("practice/exercises")
@@ -120,7 +123,7 @@ def test_subject_context_chip_and_actions(qtbot, tmp_path):
     assert win.topbar.context_chip.text() == item.text(0)
     assert all(b.isEnabled() for b in win._subject_buttons)
     win.navigate_to("learn/subject/grades")
-    assert win.page_header.crumb_texts == ["Aprender", item.text(0), "Notas"]  # §6.4: crumbs left the top bar
+    assert win.subject_header.crumb_texts == ["Aprender", item.text(0), "Notas"]  # §6.4/§6.5: the subject header
 
 
 def test_keyboard_shortcuts_are_bound(qtbot, tmp_path):

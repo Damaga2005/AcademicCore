@@ -184,7 +184,9 @@ def test_practice_plan_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_path,
          panel.plan_list, panel.plan_note],
     )
     assert sidebar.minimumWidth() == 230
-    assert _is_descendant(panel.btn_plan, sidebar)
+    # visual-shell §8.2: «Crear plan» left the sidebar for the page header, as its primary
+    assert panel.page_header.primary is panel.btn_plan
+    assert _is_descendant(panel.btn_plan, panel.page_header)
     assert _is_descendant(panel.plan_list, sp.widget(1))
     assert _is_descendant(panel.plan_note, sp.widget(1))
 
@@ -209,7 +211,9 @@ def test_practice_mastery_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_pa
          panel.concept_table, panel.concept_stack],
     )
     assert sidebar.minimumWidth() == 230
-    assert _is_descendant(panel.btn_rebuild, sidebar)
+    # visual-shell §8.1: «Recalcular desde la evidencia» is the header's secondary
+    assert panel.btn_rebuild in panel.page_header.secondaries
+    assert _is_descendant(panel.btn_rebuild, panel.page_header)
     assert _is_descendant(panel.concept_table, sp.widget(1))
 
 

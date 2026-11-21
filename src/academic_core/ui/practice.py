@@ -300,8 +300,6 @@ class SessionsPanel(QWidget):
         root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(12)
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
         self.btn_import = QPushButton("Importar banco…")
         self.btn_import.setToolTip("Importa un banco de preguntas D6 (JSON). Se valida antes de guardar nada.")
         self.btn_sample = QPushButton("Cargar ejemplo")
@@ -312,11 +310,14 @@ class SessionsPanel(QWidget):
         self.btn_submit.setToolTip("Corrige cada respuesta con el corrector certificado")
         self.status = QLabel("LISTO")
         apply_status_style(self.status, UiState.IDLE)
-        for b in (self.btn_import, self.btn_sample, self.btn_start, self.btn_submit):
-            tools.addWidget(b)
-        tools.addStretch(1)
-        tools.addWidget(self.status)
-        root.addLayout(tools)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = hdr = PageHeader()  # spec §8.2
+        hdr.set_primary(self.btn_start)
+        for b in (self.btn_submit, self.btn_import, self.btn_sample):
+            hdr.add_secondary(b)
+        hdr.set_status(self.status)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(hdr)
         self.notice = Notice("")
         root.addWidget(self.notice)
 
@@ -707,11 +708,10 @@ class PlanPanel(QWidget):
 
     # ===================================================================== plan
     def _build_plan(self, host: QWidget) -> None:
-        root = QHBoxLayout(host)
+        root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(16)
+        root.setSpacing(12)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
         left = Panel("Plan")
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
@@ -724,9 +724,7 @@ class PlanPanel(QWidget):
         form.addRow("Asignatura", self.plan_subject)
         form.addRow("Ejercicios", self.plan_count)
         left.body.addLayout(form)
-        self.btn_plan = QPushButton("Crear plan")
-        self.btn_plan.setProperty("class", "primary")
-        left.add(self.btn_plan)
+        self.btn_plan = QPushButton("Crear plan")  # the page's primary (spec §8.2)
         self.plan_snapshot = KeyValueList()
         snap_title = QLabel("Dominio usado")
         snap_title.setObjectName("PanelTitle")
@@ -739,9 +737,7 @@ class PlanPanel(QWidget):
 
         right = Panel("Recomendado a continuación")
         self.btn_practice_plan = QPushButton("Practicar estas")
-        self.btn_practice_plan.setProperty("class", "primary")
         self.btn_practice_plan.setEnabled(False)
-        right.actions.addWidget(self.btn_practice_plan)
         self.plan_list = QListWidget()
         self.plan_list.setAccessibleName("Preguntas recomendadas")
         self.plan_list.setWordWrap(True)
@@ -754,6 +750,13 @@ class PlanPanel(QWidget):
         right.add(self.plan_note)
         splitter.addWidget(right)
         splitter.setStretchFactor(1, 1)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = hdr = PageHeader()  # P «Crear plan», S «Practicar estas» (spec §8.2)
+        hdr.set_primary(self.btn_plan)
+        hdr.add_secondary(self.btn_practice_plan)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(hdr)
+        root.addWidget(splitter, 1)
         self._plan_ids: list[str] = []
         self.btn_plan.clicked.connect(self._build_plan_now)
         self.btn_practice_plan.clicked.connect(lambda: self.practice_requested.emit(list(self._plan_ids)))
@@ -813,11 +816,15 @@ class MasteryPanel(QWidget):
 
     # ===================================================================== mastery
     def _build_mastery(self, host: QWidget) -> None:
-        root = QHBoxLayout(host)
+        root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(16)
+        root.setSpacing(12)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = PageHeader()  # sin primaria; S «Recalcular desde la evidencia» (spec §8.1)
+        self.page_header.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(self.page_header)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
+        root.addWidget(splitter, 1)
         left = Panel("Dominio")
         self.mastery_subject = QComboBox()
         self.mastery_subject.setAccessibleName("Asignatura")
@@ -826,7 +833,7 @@ class MasteryPanel(QWidget):
         left.add(self.subject_metric)
         self.btn_rebuild = QPushButton("Recalcular desde la evidencia")
         self.btn_rebuild.setToolTip("Reconstruye cada estado desde las observaciones guardadas y compara")
-        left.add(self.btn_rebuild)
+        self.page_header.add_secondary(self.btn_rebuild)
         self.mastery_note = QLabel("")
         self.mastery_note.setObjectName("CardStatus")
         self.mastery_note.setWordWrap(True)

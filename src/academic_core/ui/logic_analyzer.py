@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QThreadPool, Qt
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QAbstractItemView, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -125,24 +125,36 @@ class LogicAnalyzerPanel(QWidget):
         self.edge.addItems(EDGES)
         self.pre = QLineEdit("0.5")
         self.post = QLineEdit("1")
-        window_form, trigger_form = QFormLayout(), QFormLayout()
-        for f in (window_form, trigger_form):
-            f.setVerticalSpacing(8)
-        for form, widget, label, tip in (
-                (window_form, self.start, "Inicio / armar desde (s)", "Inicio de la ventana de captura o del armado del disparo"),
-                (window_form, self.end, "Fin / armar hasta (s)", "Fin de la ventana de captura o del armado del disparo"),
-                (trigger_form, self.trigger_channel, "Canal de disparo", "Canal cuyo flanco inicia la captura"),
-                (trigger_form, self.edge, "Flanco de disparo", "RISING = BAJO→ALTO, FALLING = ALTO→BAJO, BOTH = cualquiera"),
-                (trigger_form, self.pre, "Pre-disparo (s)", "Tiempo que se conserva antes del disparo"),
-                (trigger_form, self.post, "Post-disparo (s)", "Tiempo que se conserva después del disparo")):
+        # Label above each field (D8, §7.9), two per row so the channel list keeps its height.
+        from PySide6.QtWidgets import QGridLayout
+        window_grid, trigger_grid = QGridLayout(), QGridLayout()
+        for g in (window_grid, trigger_grid):
+            g.setHorizontalSpacing(8)
+            g.setVerticalSpacing(4)
+            g.setColumnStretch(0, 1)
+            g.setColumnStretch(1, 1)
+        cells = (
+            (window_grid, 0, self.start, "Inicio / armar desde (s)", "Inicio de la ventana de captura o del armado del disparo"),
+            (window_grid, 1, self.end, "Fin / armar hasta (s)", "Fin de la ventana de captura o del armado del disparo"),
+            (trigger_grid, 0, self.trigger_channel, "Canal de disparo", "Canal cuyo flanco inicia la captura"),
+            (trigger_grid, 2, self.edge, "Flanco de disparo", "RISING = BAJO→ALTO, FALLING = ALTO→BAJO, BOTH = cualquiera"),
+            (trigger_grid, 4, self.pre, "Pre-disparo (s)", "Tiempo que se conserva antes del disparo"),
+            (trigger_grid, 5, self.post, "Post-disparo (s)", "Tiempo que se conserva después del disparo"))
+        for grid, i, widget, label, tip in cells:
             widget.setToolTip(tip)
             widget.setAccessibleName(label)
-            form.addRow(SHORT_LABEL.get(label, label), widget)
-        for title, form in (("Ventana de captura", window_form), ("Disparo", trigger_form)):
+            caption = QLabel(SHORT_LABEL.get(label, label))
+            caption.setProperty("role", "key")
+            caption.setBuddy(widget)
+            row, col = (i // 2) * 2, i % 2
+            span = 2 if widget in (self.trigger_channel, self.edge) else 1  # long texts: full width
+            grid.addWidget(caption, row, col, 1, span)
+            grid.addWidget(widget, row + 1, col, 1, span)
+        for title, grid in (("Ventana de captura", window_grid), ("Disparo", trigger_grid)):
             head = QLabel(title)
             head.setObjectName("PanelTitle")
             setup.add(head)
-            setup.body.addLayout(form)
+            setup.body.addLayout(grid)
         setup.body.addStretch(1)
 
         # -- visualization + instruments: waveform and trigger readout ------------------

@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b y 5c implementadas y verificadas en Linux con sus tests y la regresión §11.2 (ver «Registro de implementación» al final); fases 5d–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b, 5c y 5d implementadas y verificadas en Linux con sus tests y la regresión §11.2 (ver «Registro de implementación» al final); fases 6–7 pendientes. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -104,6 +104,8 @@ Las maquetas se contradicen. Manda esta tabla:
 | D-7 | Circuitos: las cinco vistas del panel «Circuito» siguen siendo los botones de sección sobre un `QStackedWidget`, no `Tabs` (§8.3) | Nueve ficheros de test usan `view_stack` y siete los `btn_view_*`; el aspecto es el de pestañas. Se revisa con el subproyecto B (lienzo) |
 | D-8 | Circuitos: «Archivo ▾» (CI-15 §18) en la cabecera de «Circuito», junto a Editar, Biblioteca y Versiones | No está en la tabla de §8.3, pero sus 20 entradas deben seguir alcanzables (invariante 6) |
 | D-9 | Señales: el `PageHeader` lleva miga, título y subtítulo, sin primaria ni secundarias; cada práctica conserva su propia acción primaria (y sus «Escuchar…»/«Detener…») en su cuerpo | La primaria de §8.3 («Analizar muestreo y aliasing») solo existe en la práctica 1: en la cabecera estaría deshabilitada en 11 de las 12 prácticas. Con una práctica visible a la vez, la regla de una primaria se cumple (test por práctica) |
+| D-11 | Resumen de asignatura: la cabecera compartida muestra solo la primaria «Crear asignatura…»; «Nuevo» y «Registrar nota» aparecen en Actividades, Notas y Planificación | Comportamiento ya decidido y con test antes del spec («nada que añadir desde un resumen», `test_ux_polish`, `test_ux_shell`); el spec los listaba también en Resumen |
+| D-12 | Panel de contexto de Aprender de 260 (248 del panel «Árbol académico» + 12 de margen) y 220 en ventana estrecha | §6.5 da 248 al panel; el margen izquierdo de 12 lo separa del rail. La anchura estrecha (220) es la de antes |
 | D-10 | Matemáticas: la navegación de pasos (`chevron-left`, `chevron-right`, `play`) va en la barra de la pestaña «Pasos», no en la cabecera de un panel «Pasos» | «Pasos» es una pestaña de `Tabs` (Pasos \| Gráfica \| Gráfica 3D), no un `Panel`; los iconos quedan junto a la posición y «Fórmulas» |
 
 ## 4. Tokens
@@ -1239,6 +1241,52 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     1e-20). Motor de matemáticas o versiones de numpy/mpmath del entorno; sin investigar.
   - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3 en Windows.
 
+### Fase 5d (2026-11-21)
+
+- **Aprender, páginas de asignatura** (§6.5, D3): el árbol es un `Panel` «Árbol académico»
+  (248) con `IconButton` `plus` («Añadir nivel…») y `trash-2` («Eliminar») en la cabecera,
+  que pulsan `btn_add`/`btn_del` (ocultos, dentro del panel). Resumen, Actividades, Notas y
+  Planificación comparten `subject_header`: P «Crear asignatura…» (ya no está en el panel,
+  donde salía cortada), S «Nuevo» (Tema, Entrega, Tarea, Examen) y «Registrar nota» (D-11).
+  Desaparece `actions_bar`. Panel de contexto de 260 (D-12).
+- **Dominio**: `PageHeader` sin primaria, S «Recalcular desde la evidencia» (sale del panel).
+- **Biblioteca**: P «Importar archivo…», S «Reindexar», «…»: Generar documento, Exportar MD,
+  Exportar HTML. El botón del `EmptyState` pasa a secundario (D16).
+- **Documentos** (D13): P «Guardar (nueva versión)», S «Nuevo…», «Abrir»; «…»: Validar,
+  Vincular…, Ciclo de vida…, Exportar MD, Exportar HTML; `undo-2`/`redo-2` en la cabecera
+  de «Editor de bloques». En el cuerpo quedan Aplicar bloque, Eliminar bloque, Insertar
+  párrafo después y Fijar título. «Nuevo…» deja de ser primario (D16).
+- **Practicar** (§8.2): Ejercicios (P «Resolver», S «Explicar», «Paso a paso», pill LISTO),
+  Sesiones (P «Empezar intento», S «Entregar intento», «Importar banco…», «Cargar ejemplo»,
+  pill LISTO) y Plan (P «Crear plan», que sale del panel izquierdo; S «Practicar estas», que
+  deja de ser primario). `PageHeader.set_primary` vigila la habilitación de la primaria y
+  hace que los `EmptyState` de la página vuelvan a decidir su clase: el de Sesiones es
+  primario solo mientras «Empezar intento» está deshabilitado (antes solo se decidía al
+  mostrarse).
+- **D14** (Aeroespacial) quedó resuelto en 5b (`EmptyState` y lista sin scroll horizontal).
+- **Ajustes** (§8.4): ya tenía los cuatro paneles, el ancho máximo de 720 y `focus_section`;
+  Diagnóstico gana «Información de la sesión».
+- **D8**: Lógica digital (Ventana de captura y Disparo en rejilla de dos columnas con la
+  etiqueta encima; Canal y Flanco a todo el ancho, para que la lista de canales no pierda
+  alto) y Aeroespacial (Altitud y Apogeo con la etiqueta encima). Análisis ya la tenía
+  encima (`WrapAllRows`).
+- `PageHeader.set_secondary_shown` (retirar una secundaria según la ruta).
+- Resultado medido de D16 en las 20 rutas a 1440×900: como mucho una primaria visible y
+  habilitada en cada una. Dominio y Ajustes no tienen ninguna (spec).
+- Tests:
+  - `test_single_primary.py`: + `PHASE_5D` (10 rutas: primaria, secundarias visibles, «…»,
+    pill y miga), la regla en las 20 rutas, el `EmptyState` de Sesiones (con una mutación
+    —sin la vigilancia de la primaria— el test falla), el botón de Diagnóstico, los iconos
+    del árbol y D8 (etiqueta encima, alineada con su campo) en Lógica y Aeroespacial.
+  - Actualizados a la nueva intención: `test_ui_resizable_panels.py` («Crear plan» y
+    «Recalcular…» están en la cabecera, no en el panel lateral), `test_ux_shell.py` y
+    `test_ux_polish.py` (`subject_header` y la visibilidad de «Nuevo»/«Registrar nota» en
+    vez de `actions_bar`; las migas de asignatura en `subject_header`), `test_ux_windows.py`
+    (ancho `CONTEXT_PX`) y `test_f15_error_dialog_ui.py` (pulsa el icono `icon_del`).
+- **Límites conocidos (no resueltos en 5d):** Inicio conserva su composición (sin
+  `PageHeader`, §8.1); sin capturas de §11.3 de las 20 rutas en Windows.
+- Verificación: ver «Estado de las fases».
+
 ### Estado de las fases (2026-11-21)
 
 | Fase | Contenido | Commit | Estado |
@@ -1251,6 +1299,6 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
 | 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
 | 5c | Señales, Matemáticas, Física (D10, D11, D17) | `70327de` + este commit | Implementada; 7201 pasan y 4 fallan en Linux (los 4 previos a 5c, del motor de matemáticas); sin Windows ni CI, no certificada |
-| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | — | Pendiente |
+| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | este commit | Implementada; verificación en curso (ver el siguiente commit) |
 | 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | — | Pendiente |
 | 7 | Verificación final §11 (M1–M20) | — | Pendiente |

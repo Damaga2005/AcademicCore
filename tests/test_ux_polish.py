@@ -49,9 +49,10 @@ def test_subject_pages_are_structured_not_debug_dumps(qtbot, tmp_path, monkeypat
     assert "Sin evaluar" in win.tab_grades.toPlainText()  # the Spanish domain code, translated
     win.show()
     win.navigate_to("learn/subject/summary")
-    assert win.actions_bar.isHidden()  # nothing to add from a summary
+    assert not win.new_button.isVisible() and not win.btn_grade.isVisible()  # nothing to add from a summary
+    assert win.btn_create_subject.isVisible()  # the subject header stays, with its primary
     win.navigate_to("learn/subject/activities")
-    assert not win.actions_bar.isHidden()
+    assert win.new_button.isVisible() and win.btn_grade.isVisible()
 
 
 def test_no_subject_says_what_to_do(qtbot, tmp_path, monkeypatch):

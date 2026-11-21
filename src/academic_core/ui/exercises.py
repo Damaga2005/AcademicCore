@@ -40,9 +40,7 @@ class ExercisePanel(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(12)
 
-        # -- tools: run, explain, step by step ---------------------------------------------
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
+        # -- page header: run, explain, step by step (spec §8.2) -----------------------------
         self.btn_run = QPushButton("Resolver")
         self.btn_run.setProperty("class", "primary")
         self.btn_run.setToolTip("Ejecuta el ejercicio con el servicio de aplicación")
@@ -54,11 +52,14 @@ class ExercisePanel(QWidget):
                                   "desde la traza pedagógica real (E0.1)")
         self.status = QLabel("LISTO")
         apply_status_style(self.status, UiState.IDLE)
-        for b in (self.btn_run, self.btn_explain, self.btn_steps):
-            tools.addWidget(b)
-        tools.addStretch(1)
-        tools.addWidget(self.status)
-        root.addLayout(tools)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = hdr = PageHeader()
+        hdr.set_primary(self.btn_run)
+        hdr.add_secondary(self.btn_explain)
+        hdr.add_secondary(self.btn_steps)
+        hdr.set_status(self.status)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's 12 spacing is the gap to the first panel
+        root.addWidget(hdr)
 
         # U-10: a splitter replaces the fixed-width columns. Inputs have a sensible
         # minimum (not a fixed 400 px) and the result side takes the extra space, so

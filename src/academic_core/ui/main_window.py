@@ -60,6 +60,7 @@ class _PaginaDiferida(QWidget):
 
 
 class AcademicMainWindow(QMainWindow):
+    CONTEXT_PX = 260  # «Árbol académico» panel (248, spec §6.5) + its 12 px left margin
     def __init__(self, app):
         super().__init__()
         self.app = app  # AcademicApp facade
@@ -75,18 +76,27 @@ class AcademicMainWindow(QMainWindow):
         self.tree.setHeaderLabel("Árbol académico")
         self.tree.setObjectName("SidebarTree")
         self.tree.setAccessibleName("Árbol académico")
-        left = QVBoxLayout()
-        left.addWidget(self.tree)
-        row = QHBoxLayout()
+        self.tree.setHeaderHidden(True)  # the panel header carries the title (spec §6.5)
+        # D3 / spec §6.5: a «Árbol académico» panel whose header holds «Añadir nivel…» and
+        # «Eliminar» as icons; «Crear asignatura…» is the primary of the subject header.
+        from academic_core.ui.workspace import Panel as _Panel, icon_for
+        self.tree_panel = _Panel("Árbol académico")
         self.btn_add = QPushButton("Añadir…")
         self.btn_del = QPushButton("Eliminar")
+        hidden_row = QHBoxLayout()  # the original buttons, hidden: the icons click them
+        hidden_row.addWidget(self.btn_add)
+        hidden_row.addWidget(self.btn_del)
+        self.icon_add = icon_for(self.btn_add, "Añadir nivel…", "plus")
+        self.icon_del = icon_for(self.btn_del, "Eliminar", "trash-2")
+        self.tree_panel.actions.addWidget(self.icon_add)
+        self.tree_panel.actions.addWidget(self.icon_del)
+        self.tree_panel.add(self.tree, 1)
+        self.tree_panel.body.addLayout(hidden_row)
         self.btn_create_subject = QPushButton("Crear asignatura…")
         self.btn_create_subject.setAccessibleName("Crear asignatura")
         self.btn_create_subject.setProperty("class", "primary")
-        row.addWidget(self.btn_add)
-        row.addWidget(self.btn_del)
-        row.addWidget(self.btn_create_subject)
-        left.addLayout(row)
+        left = QVBoxLayout()
+        left.addWidget(self.tree_panel)
         left_w = QWidget()
         left_w.setObjectName("Sidebar")
         left_w.setLayout(left)
@@ -119,11 +129,16 @@ class AcademicMainWindow(QMainWindow):
         self.btn_res_build = QPushButton("Generar documento")
         self.btn_res_export_md = QPushButton("Exportar MD")
         self.btn_res_export_html = QPushButton("Exportar HTML")
-        self.btn_res_import.setProperty("class", "primary")
-        for b in (self.btn_res_import, self.btn_res_reindex, self.btn_res_build,
-                  self.btn_res_export_md, self.btn_res_export_html):
+        # PageHeader (spec §8.1): P «Importar archivo…», S «Reindexar»; «…»: Generar
+        # documento, Exportar MD, Exportar HTML (botones ocultos que las acciones pulsan).
+        res_header = PageHeader()
+        res_header.set_primary(self.btn_res_import)
+        res_header.add_secondary(self.btn_res_reindex)
+        for b in (self.btn_res_build, self.btn_res_export_md, self.btn_res_export_html):
             res_row.addWidget(b)
-        res_row.addStretch(1)
+            res_header.add_overflow_button(b)
+        res_header.layout().setContentsMargins(12, 12, 12, 0)
+        res_layout.addWidget(res_header)
         res_layout.addWidget(self.res_search)
         res_layout.addLayout(res_row)
         self.stirling_label = QLabel("Exportación a PDF: motor integrado")
@@ -147,6 +162,7 @@ class AcademicMainWindow(QMainWindow):
         res_layout.addLayout(res_body, 1)
         self.tabs.addTab(res_tab, "Recursos")
         self.resources_panel = res_tab
+        res_tab.page_header = res_header
         from academic_core.ui.authoring import AuthoringPanel
         self.authoring_panel = AuthoringPanel(app)
         self.tabs.addTab(self.authoring_panel, "Autoría")
@@ -228,6 +244,14 @@ class AcademicMainWindow(QMainWindow):
         about_panel.add(self.about_list)
         diag_panel = Panel("Diagnóstico")
         diag_panel.add(self.config_label)
+        # spec §6.6/§8.4: the session log, which left the hidden «Ver» menu, is reachable here too
+        self.btn_session_info = QPushButton("Información de la sesión")
+        self.btn_session_info.setToolTip("Muestra el registro de la sesión")
+        self.btn_session_info.clicked.connect(lambda: self.session_dock.setVisible(True))
+        diag_row = QHBoxLayout()
+        diag_row.addWidget(self.btn_session_info)
+        diag_row.addStretch(1)
+        diag_panel.body.addLayout(diag_row)
         self.appearance_box = QComboBox()
         self.appearance_box.setAccessibleName("Apariencia")
         self.appearance_box.setFixedWidth(220)
@@ -263,7 +287,6 @@ class AcademicMainWindow(QMainWindow):
         self.settings_panel = config_tab
         self._refresh_config()
 
-        actions = QHBoxLayout()
         # IA §5.3: one "New" menu + the primary grade action, instead of five
         # always-visible buttons. Actions keep the old attribute names.
         from PySide6.QtWidgets import QMenu
@@ -282,9 +305,6 @@ class AcademicMainWindow(QMainWindow):
         self.btn_import = QPushButton("Importar JSON")
         self._subject_buttons = (self.btn_topic, self.btn_assignment, self.btn_task,
                                  self.btn_exam, self.btn_grade, self.new_button)
-        actions.addWidget(self.new_button)
-        actions.addWidget(self.btn_grade)
-        actions.addStretch(1)
         # Data import/export lives in Settings (IA §5.3), not in a global bar.
         data_row = QHBoxLayout()
         data_row.addWidget(self.btn_export)
@@ -294,13 +314,16 @@ class AcademicMainWindow(QMainWindow):
         self._data_panel.body.addLayout(data_row)
 
         # -- product shell: rail | top bar / sections / page -------------------------
-        self.actions_bar = QWidget()
-        self.actions_bar.setLayout(actions)
-        actions.setContentsMargins(0, 0, 0, 0)
+        # The subject pages share one header (spec §6.5, §8.1): P «Crear asignatura…»,
+        # S «Nuevo» (Tema, Entrega, Tarea, Examen) and «Registrar nota».
+        self.subject_header = PageHeader()
+        self.subject_header.set_primary(self.btn_create_subject)
+        self.subject_header.add_secondary(self.new_button)
+        self.subject_header.add_secondary(self.btn_grade)
+        self.subject_header.hide()
         right = QVBoxLayout()
         right.setContentsMargins(12, 0, 12, 12)
         right.setSpacing(12)
-        right.addWidget(self.actions_bar)
         # Pages keep their natural minimum size; a short window scrolls
         # instead of squashing the controls (audit U-10).
         from PySide6.QtWidgets import QFrame, QScrollArea
@@ -318,8 +341,8 @@ class AcademicMainWindow(QMainWindow):
         # Routing owns navigation: the tab strip stays as the page stack
         # (13 pinned pages) but is never shown.
         self.tabs.tabBar().hide()
-        left.setContentsMargins(16, 16, 16, 16)
-        left_w.setFixedWidth(280)
+        left.setContentsMargins(12, 12, 0, 12)
+        left_w.setFixedWidth(self.CONTEXT_PX)
         self.context_panel = left_w
 
         self.rail = NavTree(shell_settings())
@@ -336,6 +359,7 @@ class AcademicMainWindow(QMainWindow):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
         column.addWidget(self.page_header)
+        column.addWidget(self.subject_header)
         column.addWidget(body_w, 1)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
@@ -455,6 +479,7 @@ class AcademicMainWindow(QMainWindow):
         self.rail.settings_section_requested.connect(self.focus_settings_section)
         self.rail.width_changed.connect(self.topbar.set_brand_width)
         self.page_header.crumb_clicked.connect(self.navigate_to)
+        self.subject_header.crumb_clicked.connect(self.navigate_to)
         for page in self._pages.values():  # pages with their own PageHeader (spec §8.3)
             if isinstance(getattr(page, "page_header", None), PageHeader):
                 page.page_header.crumb_clicked.connect(self.navigate_to)
@@ -540,8 +565,14 @@ class AcademicMainWindow(QMainWindow):
             b.setToolTip("" if sid else "Elige primero una asignatura")
         if hasattr(self, "_route"):
             own = getattr(self._pages[self._route.target], "page_header", None)
-            header = own if isinstance(own, PageHeader) else self.page_header
+            if isinstance(own, PageHeader):
+                header = own
+            elif self._route.needs_subject:
+                header = self.subject_header
+            else:
+                header = self.page_header
             self.page_header.setVisible(header is self.page_header)
+            self.subject_header.setVisible(header is self.subject_header)
             header.set_crumbs(routes.crumbs(self._route, name or None))
             header.set_title(self._route.label)
 
@@ -572,7 +603,8 @@ class AcademicMainWindow(QMainWindow):
         self.rail.set_route(route.id)
         # The subject tree is context for subject work and the library; Mastery has its own filter.
         self.context_panel.setVisible(route.area == "learn" and route.target != "mastery")
-        self.actions_bar.setVisible(route.needs_subject and route.target != "overview")  # nothing to add from a summary
+        for b in (self.new_button, self.btn_grade):  # nothing to add from a summary (D-11)
+            self.subject_header.set_secondary_shown(b, route.target != "overview")
         self._sync_context()
         if route.target == "aerospace":
             self.aerospace_panel.altitude_km.setFocus()
@@ -594,7 +626,7 @@ class AcademicMainWindow(QMainWindow):
         if narrow == self._narrow:
             return  # only act when crossing the threshold, so a manual toggle is never fought
         self._narrow = narrow
-        self.context_panel.setFixedWidth(220 if narrow else 280)
+        self.context_panel.setFixedWidth(220 if narrow else self.CONTEXT_PX)
         want = True if narrow else self._rail_pref
         if self.rail.collapsed != want:
             self._adapting_rail = True

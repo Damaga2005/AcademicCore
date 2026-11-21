@@ -12,7 +12,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import (
     QCheckBox, QHBoxLayout, QLabel, QLineEdit,
     QListWidgetItem, QPushButton, QTextEdit, QTreeWidget,
-    QTreeWidgetItem, QWidget,
+    QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from academic_core.ui import dialogs
@@ -31,13 +31,17 @@ class AuthoringPanel(QWidget):
 
         from PySide6.QtCore import Qt
         from PySide6.QtWidgets import QGridLayout, QSplitter
-        from academic_core.ui.workspace import HintList, Panel
-        layout = QHBoxLayout(self)
+        from academic_core.ui.workspace import HintList, PageHeader, Panel, icon_for
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        self.page_header = PageHeader()  # spec §8.1; its actions are added below
+        self.page_header.layout().setContentsMargins(12, 12, 12, 0)
+        layout.addWidget(self.page_header)
         split = QSplitter(Qt.Orientation.Horizontal)
         split.setChildrenCollapsible(False)
         split.setHandleWidth(12)
-        layout.addWidget(split)
+        layout.addWidget(split, 1)
 
         # -- browser ----------------------------------------------------------
         docs = Panel("Documentos")
@@ -45,13 +49,8 @@ class AuthoringPanel(QWidget):
         self.browser = HintList("Aún no hay documentos. Crea uno con Nuevo.")
         self.browser.setAccessibleName("Documentos")
         docs.add(self.browser, 1)
-        row = QHBoxLayout()
         self.btn_new = QPushButton("Nuevo…")
-        self.btn_new.setProperty("class", "primary")
         self.btn_open = QPushButton("Abrir")
-        row.addWidget(self.btn_new)
-        row.addWidget(self.btn_open)
-        docs.body.addLayout(row)
         split.addWidget(docs)
 
         # -- outline -------------------------------------------------------------
@@ -93,24 +92,29 @@ class AuthoringPanel(QWidget):
         meta_row.addWidget(self.btn_meta)
         editor.body.addLayout(meta_row)
         self.btn_save = QPushButton("Guardar (nueva versión)")
-        self.btn_save.setProperty("class", "primary")
         self.btn_undo = QPushButton("Deshacer")
         self.btn_redo = QPushButton("Rehacer")
         self.btn_validate = QPushButton("Validar")
         self.btn_link = QPushButton("Vincular…")
         self.btn_life = QPushButton("Ciclo de vida…")
-        act_grid = QGridLayout()
-        act_grid.setSpacing(6)
-        act_grid.addWidget(self.btn_save, 0, 0, 1, 2)
-        for i, b in enumerate((self.btn_undo, self.btn_redo, self.btn_validate, self.btn_link, self.btn_life)):
-            act_grid.addWidget(b, 1 + i // 2, i % 2)
-        editor.body.addLayout(act_grid)
         self.btn_exp_md = QPushButton("Exportar MD")
         self.btn_exp_html = QPushButton("Exportar HTML")
-        exp_row = QHBoxLayout()
-        exp_row.addWidget(self.btn_exp_md)
-        exp_row.addWidget(self.btn_exp_html)
-        editor.body.addLayout(exp_row)
+        # D13: one primary in the page header, the document commands in its «…», undo and
+        # redo as icons on the editor's header. The original buttons stay in a hidden row
+        # inside the panel: the actions and icons click them and follow their state.
+        hidden = QHBoxLayout()
+        for b in (self.btn_undo, self.btn_redo, self.btn_validate, self.btn_link, self.btn_life,
+                  self.btn_exp_md, self.btn_exp_html):
+            hidden.addWidget(b)
+        editor.body.addLayout(hidden)
+        editor.actions.addWidget(icon_for(self.btn_undo, "Deshacer", "undo-2"))
+        editor.actions.addWidget(icon_for(self.btn_redo, "Rehacer", "redo-2"))
+        hdr = self.page_header
+        hdr.set_primary(self.btn_save)
+        hdr.add_secondary(self.btn_new)
+        hdr.add_secondary(self.btn_open)
+        for b in (self.btn_validate, self.btn_link, self.btn_life, self.btn_exp_md, self.btn_exp_html):
+            hdr.add_overflow_button(b)
         self.status = QLabel("Ningún documento abierto")
         self.status.setObjectName("CardStatus")
         editor.add(self.status)

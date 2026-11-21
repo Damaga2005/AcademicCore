@@ -89,6 +89,23 @@ class _Reflow(QObject):
         return False
 
 
+class _PrimaryWatch(QObject):
+    """When the header's primary is enabled or disabled, the page's ``EmptyState`` buttons
+    re-decide whether they are primary (spec §6.4: never two primaries at once)."""
+
+    def __init__(self, button: QPushButton, header: "PageHeader"):
+        super().__init__(button)
+        self.header = header
+        button.installEventFilter(self)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
+        if event.type() == QEvent.Type.EnabledChange and obj is self.header.primary:
+            page = _page_of(self.header)
+            for es in (page.findChildren(EmptyState) if page is not None else []):
+                es._sync_action_class()
+        return False
+
+
 def mirror_action(button: QPushButton, parent: QObject) -> QAction:
     """An action that clicks ``button`` and follows its enabled state and tooltip.
 
@@ -698,6 +715,7 @@ class PageHeader(QFrame):
         self.status: QLabel | None = None
         self.secondaries: list[QPushButton] = []
         self._transient: set[QPushButton] = set()
+        self._suppressed: set[QPushButton] = set()
         self._overflow_actions: list[QAction] = []
         self.overflow_menu.aboutToShow.connect(self._sync_overflow)
         self._title_text = ""
@@ -752,6 +770,7 @@ class PageHeader(QFrame):
         if button is not None:
             button.setProperty("class", "primary")
             _repolish(button)
+            _PrimaryWatch(button, self)
             self._primary_slot.addWidget(button)
             button.setVisible(True)
         self._reflow()
@@ -772,6 +791,15 @@ class PageHeader(QFrame):
         self._transient.add(button)
         self.add_secondary(button)
         _Reflow(button, self)
+
+    def set_secondary_shown(self, button: QPushButton, shown: bool) -> None:
+        """Show or withdraw a secondary for the current route; withdrawn, it takes no room
+        and is not offered in «…» (e.g. nothing to add from a subject's summary)."""
+        if shown:
+            self._suppressed.discard(button)
+        else:
+            self._suppressed.add(button)
+        self._reflow()
 
     def add_overflow(self, action: QAction) -> None:
         self._overflow_actions.append(action)
@@ -823,7 +851,8 @@ class PageHeader(QFrame):
         fm = self.title.fontMetrics()
         title_need = min(fm.horizontalAdvance(self._title_text), self.TITLE_RESERVE_PX)
         primary_w = self.primary.sizeHint().width() + self.GAP if self.primary is not None else 0
-        idle = [b for b in self.secondaries if b in self._transient and not b.isEnabled()]
+        idle = [b for b in self.secondaries
+                if b in self._suppressed or (b in self._transient and not b.isEnabled())]
         for b in idle:
             b.setProperty("overflowed", False)
             b.setVisible(False)
