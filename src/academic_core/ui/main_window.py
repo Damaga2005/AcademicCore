@@ -571,7 +571,8 @@ class AcademicMainWindow(QMainWindow):
                 header = self.subject_header
             else:
                 header = self.page_header
-            self.page_header.setVisible(header is self.page_header)
+            # Inicio keeps its editorial composition, without a PageHeader (spec §8.1).
+            self.page_header.setVisible(header is self.page_header and self._route.id != "home")
             self.subject_header.setVisible(header is self.subject_header)
             header.set_crumbs(routes.crumbs(self._route, name or None))
             header.set_title(self._route.label)

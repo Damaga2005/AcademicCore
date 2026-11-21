@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b, 5c y 5d implementadas y verificadas en Linux con sus tests y la regresión §11.2; fase 6 (documentación) hecha (ver «Registro de implementación» al final); fase 7 pendiente. Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b, 5c y 5d implementadas y verificadas en Linux con sus tests y la regresión §11.2; fase 6 (documentación) hecha; fase 7 (verificación §11) hecha en Linux, **no certificada**: falta Windows, CI y la comparación lado a lado con las maquetas (ver «Registro de implementación» al final). Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -1319,6 +1319,65 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   tests/test_theme_no_hex.py tests/test_ux_shell.py::test_theme_pairs_meet_contrast_and_no_stray_hex`
   → 85 pasan.
 
+### Fase 7 (2026-11-21): verificación §11
+
+- **Defecto encontrado en las capturas y corregido:** Inicio mostraba la cabecera de la
+  shell (miga y título «Inicio»); §8.1 dice «sin `PageHeader`». `main_window` la oculta en
+  `home`; test `test_home_has_no_page_header` en `test_single_primary.py`.
+- **§11.1, tests de la tabla** (los 9, más `test_visual_shell_5c.py` y
+  `test_one_page_per_route.py`): `python -m pytest tests/test_layout_defects.py
+  tests/test_theme_contrast.py tests/test_theme_no_hex.py tests/test_icons_present.py
+  tests/test_ui_components.py tests/test_shell_navtree.py tests/test_single_primary.py
+  tests/test_no_horizontal_overflow.py tests/test_circuits_actions_reachable.py
+  tests/test_visual_shell_5c.py tests/test_one_page_per_route.py -n 4 -o addopts="" -q`
+  → **289 pasan**, 0 fallan (108,2 s). `test_no_horizontal_overflow.py` cubre las 20 rutas con
+  su vista inicial; las vistas Transformar y Control de Circuitos siguen fuera (1963 / 1233 px).
+- **§11.2, regresión:** la última ejecución amplia es la de 5d (7755 pasan, 4 fallan, los 4
+  previos de `mathlab`). Tras el cambio de Inicio se repitieron los ficheros que tocan la
+  shell y la navegación (`test_single_primary`, `test_shell_navtree`, `test_ux_shell`,
+  `test_product_dashboard`, `test_ux_polish`, `test_no_horizontal_overflow`,
+  `test_one_page_per_route`): 130 pasan. No se repitió la regresión entera.
+- **§11.3, capturas:** `tools/visual_shell_captures.py` (nuevo) hace las 20 rutas × 2 temas a
+  1440×900 y Laboratorio, Análisis y Lógica al tamaño de la maqueta, con QSettings y datos
+  temporales. Ejecutado en el contenedor Linux (offscreen, Qt 6.11.1, fuentes del sistema:
+  Inter, no Segoe UI): 43 capturas, **no incluidas en el repositorio** (se entregaron fuera).
+  El tamaño de la maqueta salió a **989×600, no 989×575**: la ventana tiene un alto mínimo de
+  600. Las maquetas no están en el repositorio, así que **no se han comparado lado a lado**;
+  la clasificación de abajo se apoya en las capturas, el código y los tests.
+- **§11.4, checklist M1–M20** (rasgos de `AUDITORIA-FIDELIDAD-MAQUETAS-2026-11-20.md`):
+
+  | Rasgo | Clasificación | Evidencia |
+  |---|---|---|
+  | M1 Isotipo + nombre | Cumple | `TopBar.logo` (icono `brand`) + «AcademicCore»; capturas |
+  | M2 Buscador centrado con «Ctrl K» | Cumple (320, §3.2) | `SEARCH_W` 320, centrado sobre la ventana (`shell.py`); capturas |
+  | M3 Campana/avatar | Cumple §2 (excluidos) | No existen |
+  | M4 Rail jerárquico | Cumple; subítems sin icono (§2) | `NavTree`; `test_shell_navtree.py` |
+  | M5 Grupo inferior | Cumple | Ajustes, Apariencia, Datos, Acerca de; capturas |
+  | M6 Selección a todo el ancho | Cumple | Ítems de 208 (`test_shell_navtree.py`) |
+  | M7 Contadores en el rail | Cumple (solo con dato real) | Insignia de Inicio = entregas contadas por el panel (`deadlines_counted`) |
+  | M8 Sin barra de secciones | Cumple | `SectionBar` eliminada (fase 4) |
+  | M9 Cabecera de página | Cumple en 19 rutas; Inicio sin cabecera por §8.1 | `PageHeader`; `test_single_primary.py` |
+  | M10 Panel con borde y cabecera | Cumple | QSS `Panel`/`PanelHeader`; `test_ui_components.py` |
+  | M11 Densidad y radio 6 | Cumple | `radius_md` 6, hueco 8 en Compact |
+  | M12 Pestañas subrayadas | Cumple; Circuitos con botones de sección (D-7) | `Tabs`; capturas |
+  | M13 Pestañas de calendario | Fuera (C) | — |
+  | M14 Bloques clave-valor | Cumple | `KeyValueGrid` (`inset`, borde, color solo con `UiState`) |
+  | M15 Iconos | Cumple según §5 (rail y botones listados; subítems sin icono, §2) | `test_icons_present.py`; D17 en `test_visual_shell_5c.py` |
+  | M16 Acento azul acero | Cumple, con el tono oscurecido para AA (§4.1) | `accent` `#3F72A7`; `test_theme_contrast.py` |
+  | M17 Fondo frío claro | Cumple | `ground` `#F8F9FA` |
+  | M18 Gráficas de doble eje/leyenda | Fuera (B) | — |
+  | M19 Pill de estado en la cabecera | Cumple (solo estados reales, S-01) | `PageHeader.set_status`; capturas |
+  | M20 Eventos de calendario | Fuera (C) | — |
+
+  Ningún rasgo queda sin clasificar: 16 cumplen (M1, M2, M4–M12, M14–M17, M19, con las
+  desviaciones citadas), 1 por decisión canónica (M3) y 3 fuera de alcance (M13, M18, M20);
+  16 + 1 + 3 = 20. Esta clasificación **no** equivale a «idéntico a la
+  maqueta» (§11.5).
+- **§11.5, lo que no se afirma:** DPI físico; render en ventana real (solo *offscreen*);
+  métricas de Segoe UI (las capturas usan Inter); Windows; CI (todos los commits llevan
+  `[skip ci]`); la suite completa del repositorio (solo los subconjuntos citados en cada
+  fase); comparación píxel a píxel con las maquetas.
+
 ### Estado de las fases (2026-11-21)
 
 | Fase | Contenido | Commit | Estado |
@@ -1333,4 +1392,4 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | 5c | Señales, Matemáticas, Física (D10, D11, D17) | `70327de` + este commit | Implementada; 7201 pasan y 4 fallan en Linux (los 4 previos a 5c, del motor de matemáticas); sin Windows ni CI, no certificada |
 | 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | `6142844` + este commit | Implementada; 7755 pasan y 4 fallan en Linux (los 4 previos de `mathlab`); sin Windows ni CI, no certificada |
 | 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | este commit | Hecha (documentación); valores de color comprobados contra `theme.py` por script |
-| 7 | Verificación final §11 (M1–M20) | — | Pendiente |
+| 7 | Verificación final §11 (M1–M20) | este commit | Hecha en Linux: §11.1 289 pasan, M1–M20 clasificados, 43 capturas; sin Windows, CI ni comparación con maquetas: **no certificada** |

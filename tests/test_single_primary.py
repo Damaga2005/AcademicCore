@@ -224,3 +224,16 @@ def test_labels_sit_above_their_fields(win, qapp, route_id, field):
     c = caption.mapTo(page, caption.rect().bottomLeft())
     f = w.mapTo(page, w.rect().topLeft())
     assert c.y() <= f.y() and c.x() == f.x(), (caption.text(), c, f)
+
+
+def test_home_has_no_page_header(win, qapp):
+    # spec §8.1: Inicio keeps its editorial composition; its only primary is its own.
+    win.navigate_to("home")
+    qapp.processEvents()
+    assert not win.page_header.isVisible() and not win.subject_header.isVisible()
+    win.navigate_to("settings")
+    qapp.processEvents()
+    assert win.page_header.isVisible() and win.page_header.crumb_texts[-1] == "Ajustes"
+    win.navigate_to("home")
+    qapp.processEvents()
+    assert not win.page_header.isVisible()
