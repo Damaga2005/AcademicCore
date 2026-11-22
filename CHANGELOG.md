@@ -20,7 +20,18 @@
   líneas de transmisión en el lazo o el corte.
 - Verificación local (Linux, sin CI): los 61 ficheros que usan el transitorio + el nuevo,
   `-m "not perf" -n 2 --timeout=3600` → **1544 passed, 1 skipped (ngspice ausente),
-  30 xfailed** en 4244 s. Suite de los ficheros con mpmath: en curso.
+  30 xfailed** en 4244 s.
+- Suite de los 122 ficheros que importan mpmath, con los dos arreglos (`-m "not perf" -n 4
+  --timeout=3600`): **4410 passed, 2 failed** en 11262 s. Ninguno de los dos viene de estos
+  arreglos:
+  - `test_math_trig_family::test_ningun_modulo_define_el_mismo_nombre_dos_veces`: el guardián
+    de nombres repetidos veía dos definiciones en `test_circuits_mit_ocw_6012_pdf_motor.py`
+    (el `xfail` estricto de S08 e1 P3a se aplicaba reasignando la función, desde `aeeac3c`).
+    Ahora es un decorador con el mismo `strict=True` y el mismo motivo: sigue XFAIL y el
+    guardián pasa.
+  - `test_circuits_ci_an36_ruido_deriva::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`:
+    cortado por el límite de 3600 s; ya figuraba «sin terminar» en el registro de la fase 5a.
+    Repetido solo y sin límite: en curso.
 
 ## 2026-11-22 - Matemáticas: cuatro tests en rojo revisados
 

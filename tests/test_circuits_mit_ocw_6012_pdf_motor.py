@@ -38,16 +38,13 @@ CATALOGO = {
 }
 
 
+# xfail estricto: el test mide la discrepancia; el motor da 1,02 V
+@pytest.mark.xfail(
+    strict=True, reason="DISCREPANCIA S08 e1 P3a: oficial 0,97 V (0,55 + 0,42); la regla de 60 mV/dec da 0,60 + 0,42 = 1,02 V")
 def test_s08_e1_p3a_potencial_total_n_mas_p():
     pn = P.calc_pn_potenciales("1e23", "1e26", ni="1e16", phi_decada="0.06 V")           # N_A3 = 1e17, N_D1 = 1e20 cm^-3
     total = abs(float(pn.valor["phi_p"])) + float(pn.valor["phi_n"])
     assert total == pytest.approx(0.97, abs=0.005)                                          # oficial: 0,55 + 0,42 = 0,97 V
-
-
-# xfail estricto: el test anterior mide la discrepancia; el motor da 1,02 V
-test_s08_e1_p3a_potencial_total_n_mas_p = pytest.mark.xfail(
-    strict=True, reason="DISCREPANCIA S08 e1 P3a: oficial 0,97 V (0,55 + 0,42); la regla de 60 mV/dec da 0,60 + 0,42 = 1,02 V")(
-    test_s08_e1_p3a_potencial_total_n_mas_p)
 
 
 def _bisect_lineal(f, lo, hi, objetivo, n=200):
