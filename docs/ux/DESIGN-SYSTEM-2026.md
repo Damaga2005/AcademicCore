@@ -235,7 +235,7 @@ Notación: alto · padding · radio · estados. Todos los estados existen en amb
 | **Subtle** | Sin fondo, texto `accent_text` 600; hover `accent_soft` | Baja jerarquía (preajustes, «Repetir») |
 | **Danger** | Relleno `error_ink`, texto `ground` | Destructivas, con confirmación |
 
-Alto 28 (Compact) / 32 (Standard y `PageHeader`); padding 0×12; radio `radius_md` 6; borde transparente de 2 px que pasa a `accent` con foco; deshabilitado `disabled_bg` + `tertiary`. Icono opcional de 16 a la izquierda (`button_icon`). El botón de un `EmptyState` es primario solo si la página no tiene una primaria habilitada; si no, secundario (y se recalcula cuando la primaria cambia de habilitación).
+Alto 28 (Compact) / 32 (Standard y `PageHeader`); padding 0×12; radio `radius_md` 6; borde transparente de 2 px que pasa a `accent` con foco; deshabilitado `disabled_bg` + `tertiary`. Icono opcional de 16 a la izquierda con 6 px hasta el texto (`button_icon`: 4 de Fusion + 2 de relleno en el lado del texto). El botón de un `EmptyState` es primario solo si la página no tiene una primaria habilitada; si no, secundario (y se recalcula cuando la primaria cambia de habilitación).
 
 ### 4.2 Icon buttons
 

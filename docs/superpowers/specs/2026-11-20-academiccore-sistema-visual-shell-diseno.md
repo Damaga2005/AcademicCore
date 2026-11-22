@@ -1217,8 +1217,12 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     acotar, 1029 px) el test pasaba; con el layout asentado (6 pasadas) falla, como debe.
     Se endureció igual `test_no_horizontal_scroll_at_1440` de 5b.
 - **Límites conocidos (no resueltos en 5c):**
-  - Los botones con icono y texto no tienen los 6 px entre icono y texto de §6.4 (estilo
-    Fusion). Capturas de §11.3 solo de estas tres rutas, en Linux.
+  - ~~Los botones con icono y texto no tienen los 6 px entre icono y texto de §6.4 (estilo
+    Fusion).~~ Resuelto el 2026-11-22: `button_icon` pinta el icono en un lienzo 2 px más
+    ancho (por el lado del texto, también con el icono a la derecha); Fusion deja 4, el
+    total es 6. Tests en `test_visual_shell_5c.py`: el icono sigue midiendo 16 y el hueco
+    crece exactamente 2 px respecto al mismo botón sin relleno (el 4 de Fusion se midió, no
+    se comprueba en el test). Capturas de §11.3 solo de estas tres rutas, en Linux.
   - Las prácticas 8–10 de Señales no tienen acción primaria; no se ha inventado una.
   - El árbol de Aprender (fuera de la página) sigue con «Crear asignatura…» primario y
     cortado («asignat»): es de la fase 5d (§6.5).

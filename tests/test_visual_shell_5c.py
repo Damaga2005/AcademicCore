@@ -263,3 +263,63 @@ def test_signals_every_practice_fits(win, qapp):
 def test_physics_fits(win, qapp):
     wrapper, _ = _page(win, qapp, "learn/physics")
     assert _min_width(wrapper, qapp) <= _viewport_width(wrapper)
+
+
+def _icon_text_gap(qapp, button):
+    """Pixels between the last red column of the icon and the first ink of the text."""
+    button.resize(button.sizeHint())
+    button.show()
+    qapp.processEvents()
+    img = button.grab().toImage()
+    y = img.height() // 2
+    red = [x for x in range(img.width())
+           if img.pixelColor(x, y).red() > 200 and img.pixelColor(x, y).green() < 60]
+    bg = img.pixelColor(red[-1] + 2, 3)
+    first = next(x for x in range(red[-1] + 1, img.width())
+                 if any(abs(img.pixelColor(x, yy).lightness() - bg.lightness()) > 60
+                        for yy in range(4, img.height() - 4)))
+    button.close()
+    return len(red), first - red[-1] - 1
+
+
+def test_button_icon_leaves_6_px_before_the_text(qapp, monkeypatch):
+    # spec §6.4: icon 16 + 6 + text. Fusion's own gap is 4; button_icon adds 2. Measured
+    # against the same button with a plain 16 px icon, so the font's bearing cancels out.
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QColor, QIcon, QPixmap
+    from PySide6.QtWidgets import QPushButton
+    import academic_core.ui.icons as icons
+    from academic_core.ui.workspace import button_icon
+
+    def solid(name, color, px=16):
+        pm = QPixmap(px, px)
+        pm.fill(QColor("red"))
+        return pm
+
+    monkeypatch.setattr(icons, "icon_pixmap", solid)
+    plain = QPushButton("Escuchar")
+    plain.setIcon(QIcon(solid("", "")))
+    plain.setIconSize(QSize(16, 16))
+    width_plain, gap_plain = _icon_text_gap(qapp, plain)
+    width, gap = _icon_text_gap(qapp, button_icon(QPushButton("Escuchar"), "play"))
+    assert width == width_plain == 16  # the icon itself keeps its 16 px
+    assert gap - gap_plain == 2
+
+
+def test_button_icon_padding_follows_a_right_side_icon(qapp):
+    # «Siguiente» in Física puts its chevron after the text (RightToLeft): the 2 px go on the
+    # icon's left, between text and icon, not on the outside.
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QPushButton
+    from academic_core.ui.workspace import button_icon
+    b = button_icon(QPushButton("Siguiente"), "chevron-right")
+    right_first = b.icon().pixmap(b.iconSize()).toImage()
+    b.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    left_first = b.icon().pixmap(b.iconSize()).toImage()
+
+    def first_opaque_column(img):
+        return next(x for x in range(img.width()) if any(img.pixelColor(x, y).alpha() > 0
+                                                         for y in range(img.height())))
+    dpr = right_first.devicePixelRatio()
+    shift = (first_opaque_column(left_first) - first_opaque_column(right_first)) / dpr
+    assert shift == 2

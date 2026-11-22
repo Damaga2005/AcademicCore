@@ -144,19 +144,36 @@ class _ButtonIcon(QObject):
         button.installEventFilter(self)
         self.paint(button)
 
+    PAD = 2  # Fusion leaves 4 px between icon and text; spec §6.4 asks for 6
+
     def paint(self, button: QPushButton) -> None:
         from academic_core.ui.icons import icon_pixmap
         pal = button.palette()
         role = QPalette.ColorRole
         ico = QIcon()
-        ico.addPixmap(icon_pixmap(self.icon, pal.color(role.ButtonText).name()), QIcon.Mode.Normal)
+        # The padding goes between icon and text: on the left when the icon sits on the right.
+        left = button.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        ico.addPixmap(self._padded(icon_pixmap(self.icon, pal.color(role.ButtonText).name()), left),
+                      QIcon.Mode.Normal)
         disabled = pal.color(QPalette.ColorGroup.Disabled, role.ButtonText).name()
-        ico.addPixmap(icon_pixmap(self.icon, disabled), QIcon.Mode.Disabled)
+        ico.addPixmap(self._padded(icon_pixmap(self.icon, disabled), left), QIcon.Mode.Disabled)
         button.setIcon(ico)
-        button.setIconSize(QSize(16, 16))
+        button.setIconSize(QSize(16 + self.PAD, 16))
+
+    def _padded(self, pm, left: bool = False):
+        """The 16 px icon on a canvas PAD px wider, transparent on the text's side."""
+        from PySide6.QtGui import QPixmap
+        dpr = pm.devicePixelRatio()
+        out = QPixmap(round((16 + self.PAD) * dpr), round(16 * dpr))
+        out.setDevicePixelRatio(dpr)
+        out.fill(Qt.GlobalColor.transparent)
+        p = QPainter(out)
+        p.drawPixmap(self.PAD if left else 0, 0, pm)
+        p.end()
+        return out
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
-        if event.type() == QEvent.Type.PaletteChange:
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.LayoutDirectionChange):
             self.paint(obj)
         return False
 
