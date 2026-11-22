@@ -1431,8 +1431,11 @@ Fuera del alcance visual, pero abiertos en este registro; ver CHANGELOG del 2026
   pasan.
 - **Sin terminar (4):** `test_circuits_ci_an36_ruido_deriva.py::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`
   pasa solo y sin límite (3663 s; ahora marcado `slow`). Las tres `perf` de
-  `test_circuits_ci2_diodos_sin_limites.py` siguen sin ejecutar hasta el final.
-- **Sensible a la carga (1):** no revisado en esta tanda.
+  `test_circuits_ci2_diodos_sin_limites.py`, en paralelo (`-n 3`) y sin límite: **3 passed**
+  (SFFM 1724 s, subarmónico de orden 3 2600 s, oscilador sin régimen periódico 4130 s).
+- **Sensible a la carga (1):** `test_e01_u03_logic_analyzer_transition_panel` pasa 3 de 3 con
+  tres núcleos ocupados (0,5–1 s); no se reprodujo el agotamiento del `waitUntil` de 20 s.
+  Sin cambios: queda como no reproducido, no como resuelto.
 - Verificación (Linux, sin CI): los 61 ficheros que usan el transitorio + el test nuevo,
   `-m "not perf"` → **1544 passed, 1 skipped (ngspice ausente), 30 xfailed** (4244 s).
 

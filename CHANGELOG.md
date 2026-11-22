@@ -33,6 +33,10 @@
     cortado por el límite de 3600 s; ya figuraba «sin terminar» en el registro de la fase 5a.
     Repetido solo y sin límite: **1 passed** en 3663 s; marcado `slow` (sigue en la batería
     por defecto).
+- Resto del registro de la fase 5a: las tres `perf` de `test_circuits_ci2_diodos_sin_limites.py`
+  pasan sin límite (**3 passed**, 1724 / 2600 / 4130 s); el test de UI sensible a la carga
+  (`test_e01_u03_logic_analyzer_transition_panel`) pasa 3 de 3 con la máquina cargada y no se
+  reprodujo su fallo (sin cambios, no reproducido).
 
 ## 2026-11-22 - Matemáticas: cuatro tests en rojo revisados
 
