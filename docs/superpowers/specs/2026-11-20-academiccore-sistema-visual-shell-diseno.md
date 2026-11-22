@@ -1413,6 +1413,26 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   65 omitidos** (2059,1 s). Omitidos por herramientas o corpus ausentes en el contenedor
   (kicad-cli, LTspice/circuitjs, GNU Octave, pdflatex, `es_ES`). Sin Windows ni CI.
 
+### Fallos previos del registro de 5a, revisados (2026-11-22)
+
+Fuera del alcance visual, pero abiertos en este registro; ver CHANGELOG del 2026-11-22.
+
+- **Dependientes del orden (12):** causa probada. Muchos ficheros fijan `mp.mp.dps` al
+  importarse; pytest importa todos al recoger y cada test corría con la precisión del último
+  módulo importado. Reproducido (`test_circuits_ci_an44_khn_nodal.py` +
+  `test_mathlab_oraculo_calculadoras.py`, que fija 30: 46 fallos). Arreglo en
+  `tests/conftest.py` (cada test arranca con la precisión que deja su módulo, como si se
+  ejecutara solo); el mismo par da 577 passed. No se toca ninguna cota.
+- **Pierce (2):** defecto del motor transitorio (D12), no de la tolerancia. Las corrientes de
+  arranque de la trapezoidal no cumplían KCL cuando un C sin IC cierra un lazo con C que sí la
+  tienen; la isla capacitiva del Pierce quedaba con una carga ∝ h y la tasa medida salía un
+  0,7 % alta. Arreglado en `mna/transient.py` (`_start_not_exact`), con
+  `test_circuits_tr_arranque_coherente.py` (falla sin el arreglo). Los dos tests del Pierce
+  pasan.
+- **Sensible a la carga (1)** y **sin terminar (4)**: no revisados en esta tanda.
+- Verificación (Linux, sin CI): los 61 ficheros que usan el transitorio + el test nuevo,
+  `-m "not perf"` → **1544 passed, 1 skipped (ngspice ausente), 30 xfailed** (4244 s).
+
 ### Estado de las fases (2026-11-21)
 
 | Fase | Contenido | Commit | Estado |

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-22 - Dos fallos previos de la regresión revisados: precisión de mpmath y arranque de la trapezoidal
+
+- **Tests dependientes del orden (12 en el registro de la fase 5a):** muchos ficheros fijan
+  `mp.mp.dps` al importarse y, al recoger varios a la vez, cada test heredaba la precisión del
+  último módulo importado. `tests/conftest.py` anota la precisión que deja cada módulo y la
+  aplica a sus tests (y la restaura después). Reproducido y corregido: `an44_khn_nodal` +
+  `mathlab_oraculo_calculadoras` pasa de 46 fallos a 577 passed. Ninguna cota cambiada.
+- **Motor transitorio, arranque de la trapezoidal (D12 bis):** con D12 la corriente de los C
+  con IC se tomaba exacta de la resolución en t = 0 aunque un C sin IC (abierto en esa
+  resolución) cerrara un lazo con ellos; mezclada con la de la sonda BE, no cumplía KCL y la
+  trapezoidal arrastraba el error (carga ∝ h en una isla capacitiva). Lo mismo, dual, para una
+  L con IC en un corte con una L sin IC. Esos elementos toman ahora la sonda
+  (`_start_not_exact`). Era la causa de los dos fallos del Pierce
+  (`test_circuits_ci9_ola37_osciladores_reales.py`), que pasan: tasa 2927,1296 1/s frente a
+  2927,1356 de la trapezoidal (antes 2948,26). Tests nuevos en
+  `test_circuits_tr_arranque_coherente.py` con oráculos físicos (carga de la isla, reparto de
+  tensión entre bobinas en serie); fallan sin el arreglo. No cubre transformadores ideales ni
+  líneas de transmisión en el lazo o el corte.
+- Verificación local (Linux, sin CI): los 61 ficheros que usan el transitorio + el nuevo,
+  `-m "not perf" -n 2 --timeout=3600` → **1544 passed, 1 skipped (ngspice ausente),
+  30 xfailed** en 4244 s. Suite de los ficheros con mpmath: en curso.
+
 ## 2026-11-22 - Matemáticas: cuatro tests en rojo revisados
 
 - `laplace.inversa_racional`: un factor irreducible de grado ≥5 con raíces complejas vuelve a
