@@ -326,16 +326,15 @@ def test_backend_status_is_shown_in_results(qtbot, tmp_path):
         assert line in panel.backend_label.text()
 
 
-def test_route_switches_workspace_inside_the_pinned_page(qtbot, tmp_path):
+def test_aerospace_and_circuits_are_separate_pages(qtbot, tmp_path):
     from academic_core.ui.main_window import AcademicMainWindow
     win = AcademicMainWindow(_core(tmp_path))
     qtbot.addWidget(win)
     win.navigate_to("engineering/aerospace")
-    assert win.tabs.currentWidget() is win.engineering_panel
-    assert win.engineering_panel.workspaces.currentWidget() is win.engineering_panel.orbit_panel
+    assert win.tabs.currentWidget() is win.aerospace_panel
     win.navigate_to("engineering/circuits")
-    assert win.engineering_panel.workspaces.currentWidget() is win.engineering_panel.circuits_workspace
-    assert win.tabs.count() == 17
+    assert win.tabs.currentWidget() is win.engineering_panel
+    assert win.tabs.count() == 20  # 17 + Aerospace + Sessions/Plan/Mastery split from Practice (§8.0)
 
 
 # -- digital logic ---------------------------------------------------------------------------------

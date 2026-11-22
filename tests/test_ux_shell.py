@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Product shell contracts (UX IA 2026): rail, top bar, sections, history, state."""
+"""Product shell contracts (spec visual-shell §6): rail tree, top bar, page header, history, state."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def _pick_subject(win):
 
 def test_pages_stay_pinned_and_tab_strip_is_hidden(qtbot, tmp_path):
     win = _win(qtbot, _core(tmp_path))
-    assert win.tabs.count() == 17
+    assert win.tabs.count() == 20  # one page per route (spec visual-shell §8.0)
     assert win.tabs.tabBar().isHidden()
     assert win.tabs.currentWidget() is win.dashboard_panel  # starts on Home
 
@@ -52,7 +52,7 @@ def test_every_route_shows_its_page(qtbot, tmp_path):
     for r in routes.ROUTES:
         win.navigate_to(r.id)
         assert win.tabs.currentWidget() is win._pages[r.target], r.id
-        assert win.rail.buttons[r.area].isChecked(), r.id
+        assert win.rail.items[r.id].isChecked() and win.rail.area == r.area, r.id
     win.navigate_to("does-not-exist")  # ignored, no crash
     assert win.tabs.currentWidget() is win.settings_panel
 
@@ -64,27 +64,34 @@ def test_aerospace_module_lands_on_orbit_not_simulation(qtbot, tmp_path):
     dlg = ModulesDialog(core, win.navigate_to)
     qtbot.addWidget(dlg)
     dlg.navigate("aerospace")
-    assert win.tabs.currentWidget() is win.engineering_panel
+    assert win.tabs.currentWidget() is win.aerospace_panel  # its own page (spec §8.0.1)
     assert win.tabs.currentWidget() is not win.simulation_panel
     assert win._route.id == "engineering/aerospace"
 
 
 def test_sections_context_panel_and_actions_follow_the_area(qtbot, tmp_path):
+    # The section bar is gone (spec §6.1): each area's sections are rows under its rail group.
     win = _win(qtbot, _core(tmp_path))
+    win.resize(1440, 900)  # below 1100 px the rail folds itself and hides the rows
     win.show()
     win.navigate_to("home")
-    assert win.section_bar.isHidden() and win.context_panel.isHidden() and win.actions_bar.isHidden()
+    assert win.context_panel.isHidden() and win.subject_header.isHidden()
+    assert not win.rail.subitems["home"]  # Home has no sections
     win.navigate_to("learn/subject/grades")
-    assert len(win.section_bar.buttons) == 9 and win.section_bar.buttons["learn/subject/grades"].isChecked()
-    assert win.context_panel.isVisible() and win.actions_bar.isVisible()
+    assert len(win.rail.subitems["learn"]) == 9 and win.rail.items["learn/subject/grades"].isChecked()
+    assert all(b.isVisible() for b in win.rail.subitems["learn"])
+    # the subject pages share a header with «Nuevo» and «Registrar nota» (visual-shell §6.5)
+    assert win.context_panel.isVisible() and win.subject_header.isVisible()
+    assert win.new_button.isVisible() and win.btn_grade.isVisible()
     win.navigate_to("learn/library")
-    assert win.context_panel.isVisible() and win.actions_bar.isHidden()
+    assert win.context_panel.isVisible() and win.subject_header.isHidden()
+    assert not win.new_button.isVisible()
     win.navigate_to("engineering/lab")
-    assert len(win.section_bar.buttons) == 6 and win.context_panel.isHidden()
+    assert len(win.rail.subitems["engineering"]) == 6 and win.context_panel.isHidden()
     win.navigate_to("practice/exercises")
-    assert len(win.section_bar.buttons) == 3 and not win.section_bar.isHidden()
+    assert len(win.rail.subitems["practice"]) == 3 and win.rail.items["practice/exercises"].isChecked()
     win.navigate_to("settings")
-    assert win.section_bar.isHidden()  # no sections: no bar
+    assert win.rail.items["settings"].isChecked() and not win.rail.subitems["settings"]
 
 
 def test_rail_returns_to_last_visited_section(qtbot, tmp_path):
@@ -116,7 +123,7 @@ def test_subject_context_chip_and_actions(qtbot, tmp_path):
     assert win.topbar.context_chip.text() == item.text(0)
     assert all(b.isEnabled() for b in win._subject_buttons)
     win.navigate_to("learn/subject/grades")
-    assert win.topbar.crumb_texts == ["Aprender", item.text(0), "Notas"]
+    assert win.subject_header.crumb_texts == ["Aprender", item.text(0), "Notas"]  # §6.4/§6.5: the subject header
 
 
 def test_keyboard_shortcuts_are_bound(qtbot, tmp_path):

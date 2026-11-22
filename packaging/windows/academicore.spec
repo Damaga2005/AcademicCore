@@ -30,6 +30,9 @@ a = Analysis(
          "academic_core/resources/katex"),
         (str(SRC / "academic_core" / "resources" / "latex"),
          "academic_core/resources/latex"),
+        # Spec visual-shell §5: iconos Lucide (ui/icons.py)
+        (str(SRC / "academic_core" / "resources" / "icons"),
+         "academic_core/resources/icons"),
     ],
     # QtWebEngine se importa dentro de una función (carga diferida): se declara
     # para que el hook de PyInstaller copie QtWebEngineProcess.exe, resources/ y

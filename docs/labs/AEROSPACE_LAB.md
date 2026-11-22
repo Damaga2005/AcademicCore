@@ -243,8 +243,8 @@ Tests: `tests\test_f8p5_satcom.py` (652 líneas, **44** tests) + el test de capa
 
 - `ui\aerospace.py` (379 líneas): `OrbitView` (pintor 2D `paintEvent` con perigeo y apogeo) y `OrbitPanel` (campos «Altitud» y «Apogeo» en km, preajustes, tarjetas de métricas `r`, `v`, `T`, `vesc`, histórico de ejecuciones con «replay», estado `EN ESPERA/ÉXITO/ERROR`). Solo la **Tierra**, solo **dos cuerpos** circular o elíptico por altitudes de perigeo y apogeo. Las cuentas están en `solve` y `solve_ellipse` (métodos estáticos, **dentro de la clase de UI**, aunque llaman a funciones certificadas: es la única lógica de aplicación que vive en la UI, H3).
 - Navegación (`ui\routes.py`): la ruta `engineering/aerospace` («Aeroespacial») es **hermana de «Circuitos», «Análisis», «Laboratorio», «Lógica digital»** dentro del área `engineering` («Circuitos electrónicos»). La clave heredada `aerospace` resuelve a `engineering/aerospace`.
-- `ui\engineering.py` (`EngineeringPanel`): contiene un `QStackedWidget` con dos espacios, `circuits_workspace` y `orbit_panel` (importado de `ui.aerospace`), y `set_workspace(name)` que elige entre `circuits` y `aerospace`. **Lo aeroespacial está acoplado a la página de circuitos** (L27).
-- `ui\main_window.py`: el mapa de páginas asigna `"aerospace": self.engineering_panel`; `_show_route` llama a `engineering_panel.set_workspace(route.target)` si el destino es `circuits` o `aerospace`, y enfoca `engineering_panel.orbit_panel.altitude_km` al llegar.
+- ~~`ui\engineering.py` (`EngineeringPanel`): contiene un `QStackedWidget` con dos espacios, `circuits_workspace` y `orbit_panel`, y `set_workspace(name)`.~~ **Desde 2026-11-20** (spec visual-shell §8.0.1, fase 0): `OrbitPanel` es una página propia (`win.aerospace_panel`) y `EngineeringPanel` solo aloja circuitos (L27 resuelto).
+- `ui\main_window.py`: el mapa de páginas asigna `"aerospace": self.aerospace_panel` y `_show_route` enfoca `aerospace_panel.altitude_km` al llegar.
 - `ui\modules.py` (`module_index`): entrada «Aeroespacial» con `EARTH.name` como única entrada; importa `domain.circuits.orbital.bodies.EARTH`.
 - `ui\dashboard.py`: tarjeta `("aerospace", "Aeroespacial", "Órbitas terrestres")`.
 - **No hay** vista de enlace, huella, 3D, ni diagrama; **no hay** servicio de aplicación aeroespacial: `AcademicApp` (facade) no expone nada de orbital ni de satcom.
@@ -311,7 +311,7 @@ Resultado: la fase AE-R **solo cambia cadenas** en cuatro ficheros de tests de U
 | L24 | No hay ganancia de codificación ni tasa de código en el balance (`E_b/N₀` requerido con código) | `BL-AE-14` |
 | L25 | No hay presupuesto de espacio profundo parametrizado (distancias 10⁸–10¹⁰ km, ganancia de DSN) | `BL-AE-11` |
 | L26 | No hay latencia de propagación ni retardo de ida y vuelta | `BL-AE-11` |
-| L27 | **La página aeroespacial cuelga de `EngineeringPanel`**: cambiar de módulo recrea el apilado de circuitos | §17.1, AE-R.5 |
+| L27 | ~~**La página aeroespacial cuelga de `EngineeringPanel`**~~ **Resuelto 2026-11-20**: página propia (`tests/test_one_page_per_route.py`) | §17.1, AE-R.5 |
 | L28 | No hay servicio de aplicación aeroespacial: la lógica `solve`/`solve_ellipse` vive en la UI | §3.4 |
 | L29 | No hay dibujo de diagramas de bloques de enlace ni de carga útil | §12 |
 | L30 | No hay catálogo de ejercicios aeroespaciales en Knowledge ni en `ExerciseService` | §13, §16 |

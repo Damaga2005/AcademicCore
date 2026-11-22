@@ -32,7 +32,7 @@ from academic_core.domain.circuits.orbital import (
 )
 from academic_core.ui.state import UiState
 from academic_core.ui.theme import apply_status_style
-from academic_core.ui.workspace import KeyValueList, Metric, Panel
+from academic_core.ui.workspace import EmptyState, KeyValueList, Metric, PageHeader, Panel
 
 BODY_ES = {"Earth": "Tierra"}  # the domain names the body in English; the screen speaks Spanish
 PRESETS = (("LEO 420", "420", "420 km: órbita terrestre baja (altitud de clase ISS)"),
@@ -121,11 +121,14 @@ class OrbitPanel(QWidget):
         self._runs: list[dict] = []
         self.state = UiState.IDLE
 
-        root = QHBoxLayout(self)
+        root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(16)
+        root.setSpacing(12)
+        self.page_header = PageHeader()  # spec §8.3: P «Calcular órbita», S «Repetir»
+        self.page_header.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(self.page_header)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
+        root.addWidget(splitter, 1)
 
         # -- left: context, inputs + tool, runs ----------------------------------
         left = QVBoxLayout()
@@ -154,7 +157,8 @@ class OrbitPanel(QWidget):
         self.altitude_km.returnPressed.connect(self.recompute)
         unit = QLabel("km")
         unit.setProperty("role", "metric-unit")
-        row.addWidget(label)
+        label.setBuddy(self.altitude_km)
+        inputs.add(label)  # label above the field (D8, §7.9)
         row.addWidget(self.altitude_km, 1)
         row.addWidget(unit)
         inputs.body.addLayout(row)
@@ -170,7 +174,8 @@ class OrbitPanel(QWidget):
         self.apogee_km.returnPressed.connect(self.recompute)
         unit2 = QLabel("km")
         unit2.setProperty("role", "metric-unit")
-        row2.addWidget(label2)
+        label2.setBuddy(self.apogee_km)
+        inputs.add(label2)
         row2.addWidget(self.apogee_km, 1)
         row2.addWidget(unit2)
         inputs.body.addLayout(row2)
@@ -186,16 +191,13 @@ class OrbitPanel(QWidget):
             presets.addWidget(b, i // 2, i % 2)
         presets.setColumnStretch(2, 1)
         inputs.body.addLayout(presets)
-        tool = QHBoxLayout()
         self.btn_compute = QPushButton("Calcular órbita")
-        self.btn_compute.setProperty("class", "primary")
         self.btn_compute.clicked.connect(self.recompute)
         self.status = QLabel("EN ESPERA")
+        self.status.setAccessibleName("Estado del cálculo")
         apply_status_style(self.status, UiState.IDLE)
-        tool.addWidget(self.btn_compute)
-        tool.addWidget(self.status)
-        tool.addStretch(1)
-        inputs.body.addLayout(tool)
+        self.page_header.set_primary(self.btn_compute)
+        self.page_header.set_status(self.status)
         left.addWidget(inputs)
 
         runs = Panel("Ejecuciones")
@@ -204,14 +206,18 @@ class OrbitPanel(QWidget):
         self.btn_replay.setToolTip("Recalcula la ejecución elegida y la compara con los valores guardados")
         self.btn_replay.setEnabled(False)
         self.btn_replay.clicked.connect(self.replay)
-        runs.actions.addWidget(self.btn_replay)
+        self.page_header.add_secondary(self.btn_replay)
         self.history_list = QListWidget()
+        # D14: a long run line elides instead of scrolling the panel sideways.
+        self.history_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.history_list.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.history_list.setAccessibleName("Ejecuciones de esta sesión")
         self.history_list.setMaximumHeight(140)
         self.history_list.currentRowChanged.connect(self._history_selected)
         runs.add(self.history_list)
         self.runs_hint = QLabel("Las ejecuciones de esta sesión aparecen aquí.")
         self.runs_hint.setObjectName("CardStatus")
+        self.runs_hint.setWordWrap(True)  # was clipped at the panel edge
         runs.add(self.runs_hint)
         left.addWidget(runs)
         left.addStretch(1)
@@ -226,6 +232,9 @@ class OrbitPanel(QWidget):
         right.setSpacing(16)
         view_panel = Panel("Vista de la órbita")
         self.orbit_view = OrbitView()
+        self.orbit_view.hide()  # until the first result (D14)
+        self.view_empty = EmptyState("Aún no hay órbita", "Escribe una altitud y pulsa Calcular órbita.")
+        view_panel.add(self.view_empty, 1)
         view_panel.add(self.orbit_view, 1)
         right.addWidget(view_panel, 1)
 
@@ -313,6 +322,8 @@ class OrbitPanel(QWidget):
     def _show(self, s: dict) -> None:
         elliptic = bool(s.get("elliptic"))
         self.orbit_view.set_orbit(s["r_m"], s["ra_m"] if elliptic else s["r_m"])
+        self.view_empty.hide()
+        self.orbit_view.show()
         km = Decimal(1000)
         labels = {"r": "Radio del perigeo", "h": "Altitud del perigeo", "v": "Velocidad en el perigeo",
                   "vesc": "Escape en el perigeo"}

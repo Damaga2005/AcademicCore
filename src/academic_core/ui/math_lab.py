@@ -29,12 +29,12 @@ import json
 import pkgutil
 import re
 
-from PySide6.QtCore import Qt, QThreadPool, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QThreadPool, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QCompleter, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QTabWidget, QTextBrowser, QVBoxLayout,
-    QWidget,
+    QListWidget, QPlainTextEdit, QPushButton, QSpinBox, QSplitter, QStackedWidget, QTextBrowser,
+    QVBoxLayout, QWidget,
 )
 
 from academic_core.domain.circuits import mathlab as _ml
@@ -338,15 +338,23 @@ class PasosPanel(QWidget):
         self.formulas.setToolTip("Tipografía LaTeX (KaTeX); sin marcar, los pasos en texto")
         self.formulas.toggled.connect(
             lambda si: self.detalle.set_modo(MODO_LATEX if si else MODO_TEXTO))
-        self.btn_anterior = QPushButton("◀ &Anterior")
-        self.btn_siguiente = QPushButton("&Siguiente ▶")
+        self.btn_anterior = QPushButton("&Anterior")
+        self.btn_siguiente = QPushButton("&Siguiente")
         self.btn_reproducir = QPushButton("&Reproducir")
         for b, nombre in ((self.btn_anterior, "Paso anterior"), (self.btn_siguiente, "Paso siguiente"),
                           (self.btn_reproducir, "Reproducir los pasos")):
             b.setAccessibleName(nombre)
         self.posicion = QLabel("sin pasos")
+        # Navegación con iconos (spec §8.1): los botones de texto quedan ocultos y los
+        # IconButton los pulsan y copian su habilitación (``workspace.icon_for``).
+        from academic_core.ui.workspace import icon_for
+        self.icono_anterior = icon_for(self.btn_anterior, "Paso anterior (Alt+←)", "chevron-left")
+        self.icono_siguiente = icon_for(self.btn_siguiente, "Paso siguiente (Alt+→)", "chevron-right")
+        self.icono_reproducir = icon_for(self.btn_reproducir, "Reproducir los pasos", "play")
         barra = QHBoxLayout()
-        for w in (self.btn_anterior, self.btn_siguiente, self.btn_reproducir, self.posicion):
+        barra.setSpacing(4)
+        for w in (self.icono_anterior, self.icono_siguiente, self.icono_reproducir, self.posicion,
+                  self.btn_anterior, self.btn_siguiente, self.btn_reproducir):  # estos, ocultos
             barra.addWidget(w)
         barra.addStretch(1)
         barra.addWidget(self.formulas)
@@ -370,6 +378,7 @@ class PasosPanel(QWidget):
     def poner(self, traza, nivel: str) -> None:
         self.timer.stop()
         self.btn_reproducir.setText("&Reproducir")
+        self.icono_reproducir.set_icon("play", "Reproducir los pasos")
         self.pasos = [p for p in (traza.steps if traza else ()) if p.at_level(nivel)]
         self.lista.clear()
         self.lista.addItems([f"{i + 1}. {p.label}" for i, p in enumerate(self.pasos)])
@@ -385,10 +394,12 @@ class PasosPanel(QWidget):
         if self.timer.isActive():
             self.timer.stop()
             self.btn_reproducir.setText("&Reproducir")
+            self.icono_reproducir.set_icon("play", "Reproducir los pasos")
             return
         if self.lista.currentRow() >= len(self.pasos) - 1:
             self.ir(0)
         self.btn_reproducir.setText("&Pausa")
+        self.icono_reproducir.set_icon("square", "Pausa")
         self.timer.start()
 
     def _avanza(self) -> None:
@@ -412,6 +423,9 @@ PLAZO_SEGUNDOS = 60.0
 
 class CalculadoraView(QWidget):
     """Una calculadora sobre ``ops``: editor, vista previa, resultado, pasos y gráfica."""
+
+    # Botones que el PageHeader refleja (spec §8.1), en el orden en que se reflejan.
+    ACCIONES = ("btn_calcular", "btn_cancelar", "btn_ejemplo", "btn_copiar", "btn_exportar", "btn_enviar")
 
     def __init__(self, ops: tuple[str, ...], parent=None):
         super().__init__(parent)
@@ -471,13 +485,18 @@ class CalculadoraView(QWidget):
                   self.btn_copiar, self.btn_exportar, self.btn_enviar):
             botones.addWidget(w)
         botones.addStretch(1)
+        # Las acciones las enseña el PageHeader de la página y pulsan estos botones (spec
+        # §8.1): aquí quedan ocultos, con su lógica de habilitación, atajos y slots intactos.
+        for b in self.ACCIONES:
+            getattr(self, b).hide()
         izquierda = QWidget()
         li = QVBoxLayout(izquierda)
         li.setContentsMargins(0, 0, 0, 0)
         li.addLayout(form)
         li.addLayout(botones)
         li.addWidget(self.salida, 1)
-        derecha = QTabWidget()
+        from academic_core.ui.workspace import Tabs
+        derecha = Tabs()  # spec §7.3
         derecha.addTab(self.pasos, "Pasos")
         figura = QWidget()
         lf = QVBoxLayout(figura)
@@ -650,6 +669,9 @@ class EjerciciosView(QWidget):
         self.tema = QComboBox()
         self.tema.setAccessibleName("Tema")
         self.tema.addItems(list(E.TEMAS))
+        # El ancho lo pone la página, no el tema más largo (D10: sin scroll horizontal).
+        self.tema.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.tema.setMinimumContentsLength(10)
         self.dificultad = QComboBox()
         self.dificultad.setAccessibleName("Dificultad")
         self.dificultad.addItems(["facil", "media", "dificil"])
@@ -677,12 +699,21 @@ class EjerciciosView(QWidget):
         self.salida = QTextBrowser()
         self.salida.setAccessibleName("Corrección, pistas y solución")
 
-        arriba = QHBoxLayout()
-        for etiqueta, w in (("Tema", self.tema), ("Dificultad", self.dificultad), ("Semilla", self.semilla)):
-            arriba.addWidget(QLabel(etiqueta))
-            arriba.addWidget(w)
-        arriba.addWidget(self.btn_generar)
-        arriba.addStretch(1)
+        # Etiqueta encima del campo (spec §7.9, D8): la fila cabe en la página (D10).
+        from PySide6.QtWidgets import QGridLayout
+        arriba = QGridLayout()
+        arriba.setHorizontalSpacing(8)
+        arriba.setVerticalSpacing(4)
+        for col, (etiqueta, w) in enumerate((("Tema", self.tema), ("Dificultad", self.dificultad),
+                                             ("Semilla", self.semilla))):
+            rotulo = QLabel(etiqueta)
+            rotulo.setProperty("role", "key")
+            rotulo.setBuddy(w)
+            arriba.addWidget(rotulo, 0, col)
+            arriba.addWidget(w, 1, col)
+        arriba.addWidget(self.btn_generar, 1, 3)
+        arriba.setColumnStretch(0, 1)
+        arriba.setColumnStretch(4, 1)
         acciones = QHBoxLayout()
         for w in (self.btn_corregir, self.btn_pista, self.btn_solucion):
             acciones.addWidget(w)
@@ -822,6 +853,48 @@ def enviar_a(panel, origen: CalculadoraView, op: str) -> bool:
     return True
 
 
+class _EspejoVista(QObject):
+    """Los botones del PageHeader pulsan los de la calculadora visible y siguen su estado."""
+
+    def __init__(self, pila: QStackedWidget, botones: dict[str, QPushButton]):
+        super().__init__(pila)
+        self.pila = pila
+        self.botones = botones
+        self.vista: CalculadoraView | None = None
+        for nombre, b in botones.items():
+            b.clicked.connect(lambda _c=False, n=nombre: self._pulsa(n))
+        pila.currentChanged.connect(self._enlaza)
+        self._enlaza()
+
+    def _fuentes(self):
+        return [getattr(self.vista, n) for n in self.botones] if self.vista is not None else []
+
+    def _enlaza(self, *_a) -> None:
+        for f in self._fuentes():
+            f.removeEventFilter(self)
+        v = self.pila.currentWidget()
+        self.vista = v if isinstance(v, CalculadoraView) else None
+        for f in self._fuentes():
+            f.installEventFilter(self)
+        self.sincroniza()
+
+    def _pulsa(self, nombre: str) -> None:
+        if self.vista is not None:
+            getattr(self.vista, nombre).click()
+
+    def sincroniza(self) -> None:
+        for nombre, b in self.botones.items():
+            fuente = getattr(self.vista, nombre) if self.vista is not None else None
+            b.setEnabled(fuente is not None and fuente.isEnabled())
+            b.setToolTip(fuente.accessibleName() if fuente is not None else
+                         "Elige una calculadora en «Temas»")
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
+        if event.type() == QEvent.Type.EnabledChange:
+            self.sincroniza()
+        return False
+
+
 class MathLabPanel(QWidget):
     """Laboratorio de Matemáticas (§9): bloques, Calculadoras y Ejercicios."""
 
@@ -830,7 +903,11 @@ class MathLabPanel(QWidget):
         self.app = app
         self._restaurando = True   # hasta cargar_estado: nada que guardar todavía
         todas = operaciones()
-        self.pestanas = QTabWidget()
+        from academic_core.ui.workspace import ListStack, PageHeader, Panel
+        # Los bloques se eligen en una lista «Temas», no en 14 pestañas (spec §7.4, D10).
+        self.lista_temas = QListWidget()
+        self.lista_temas.setAccessibleName("Temas del laboratorio de matemáticas")
+        self.pestanas = ListStack(self.lista_temas)
         self.pestanas.setAccessibleName("Bloques del laboratorio de matemáticas")
         self.calculadoras: dict[str, CalculadoraView] = {}
         for nombre, ops in BLOQUES:
@@ -841,9 +918,38 @@ class MathLabPanel(QWidget):
         self.pestanas.addTab(self.calculadoras["Calculadoras"], "Calculadoras")
         self.ejercicios = EjerciciosView()
         self.pestanas.addTab(self.ejercicios, "Ejercicios")
+        temas = Panel("Temas")
+        temas.add(self.lista_temas, 1)
+        temas.setFixedWidth(240)
+        trabajo = Panel("Trabajo")
+        trabajo.add(self.pestanas, 1)
+        cuerpo = QSplitter()
+        cuerpo.addWidget(temas)
+        cuerpo.addWidget(trabajo)
+        cuerpo.setStretchFactor(1, 1)
+        cuerpo.setChildrenCollapsible(False)
+
+        # PageHeader (spec §8.1): P «Calcular»; S «Ejemplo», «Copiar»; «Cancelar» solo
+        # durante un cálculo; «…»: Exportar PNG, Enviar a…. Actúan sobre la calculadora
+        # visible y copian su habilitación; en «Ejercicios» quedan deshabilitados.
+        textos = {"btn_calcular": "Calcular", "btn_cancelar": "Cancelar", "btn_ejemplo": "Ejemplo",
+                  "btn_copiar": "Copiar", "btn_exportar": "Exportar PNG", "btn_enviar": "Enviar a…"}
+        self.acciones = {n: QPushButton(t) for n, t in textos.items()}
+        self.page_header = hdr = PageHeader()
+        hdr.set_primary(self.acciones["btn_calcular"])
+        hdr.add_secondary(self.acciones["btn_ejemplo"])
+        hdr.add_secondary(self.acciones["btn_copiar"])
+        hdr.add_transient(self.acciones["btn_cancelar"])
+        hdr.add_overflow_button(self.acciones["btn_exportar"])
+        hdr.add_overflow_button(self.acciones["btn_enviar"])
+        hdr.layout().setContentsMargins(12, 12, 12, 0)
+        self._espejo = _EspejoVista(self.pestanas, self.acciones)
+
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(self.pestanas)
+        lay.setSpacing(12)
+        lay.addWidget(hdr)
+        lay.addWidget(cuerpo, 1)
         for vista in self.calculadoras.values():
             vista.operacion.currentIndexChanged.connect(lambda *_: self.guardar_estado())
             vista.editor.textChanged.connect(lambda *_: self.guardar_estado())

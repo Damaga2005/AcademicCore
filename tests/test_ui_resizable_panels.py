@@ -100,7 +100,7 @@ def test_circuits_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_path, monk
     from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(_core(tmp_path, monkeypatch))
     qtbot.addWidget(panel)
-    host = panel.circuits_workspace
+    host = panel
     sp = _horizontal_splitter(host)
     assert sp is not None
     sidebar = sp.widget(0)  # explorer_w
@@ -120,23 +120,35 @@ def test_circuits_offscreen_small_window_diagnostic(qapp, qtbot, tmp_path, monke
     """OFFSCREEN DIAGNOSTIC only: both sides visible in a 900x600 window."""
     from academic_core.ui.circuits import EngineeringPanel
     panel = EngineeringPanel(_core(tmp_path, monkeypatch))
-    host = panel.circuits_workspace
+    host = panel
     sp = _horizontal_splitter(host)
     assert sp is not None
     _offscreen_small_window_diagnostic(panel, sp, qtbot, qapp)
 
 
 # --------------------------------------------------------------------------- practice (three workspaces)
-def _practice_panel(qtbot, tmp_path, monkeypatch):
-    from academic_core.ui.practice import PracticePanel
-    panel = PracticePanel(_core(tmp_path, monkeypatch))
+def _page(cls_name, qtbot, tmp_path, monkeypatch):
+    from academic_core.ui import practice
+    panel = getattr(practice, cls_name)(_core(tmp_path, monkeypatch))
     qtbot.addWidget(panel)
     return panel
 
 
+def _sessions_panel(qtbot, tmp_path, monkeypatch):
+    return _page("SessionsPanel", qtbot, tmp_path, monkeypatch)
+
+
+def _plan_panel(qtbot, tmp_path, monkeypatch):
+    return _page("PlanPanel", qtbot, tmp_path, monkeypatch)
+
+
+def _mastery_panel(qtbot, tmp_path, monkeypatch):
+    return _page("MasteryPanel", qtbot, tmp_path, monkeypatch)
+
+
 def test_practice_sessions_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_path, monkeypatch):
-    panel = _practice_panel(qtbot, tmp_path, monkeypatch)
-    host = panel.sessions_workspace
+    panel = _sessions_panel(qtbot, tmp_path, monkeypatch)
+    host = panel
     sp = _horizontal_splitter(host)
     assert sp is not None
     sidebar = sp.widget(0)  # the "Preguntas" Panel
@@ -154,16 +166,15 @@ def test_practice_sessions_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_p
 
 def test_practice_sessions_offscreen_small_window_diagnostic(qapp, qtbot, tmp_path, monkeypatch):
     """OFFSCREEN DIAGNOSTIC only: both sides visible in a 900x600 window."""
-    panel = _practice_panel(qtbot, tmp_path, monkeypatch)
-    panel.set_workspace("sessions")
-    sp = _horizontal_splitter(panel.sessions_workspace)
+    panel = _sessions_panel(qtbot, tmp_path, monkeypatch)
+    sp = _horizontal_splitter(panel)
     assert sp is not None
     _offscreen_small_window_diagnostic(panel, sp, qtbot, qapp)
 
 
 def test_practice_plan_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_path, monkeypatch):
-    panel = _practice_panel(qtbot, tmp_path, monkeypatch)
-    host = panel.plan_workspace
+    panel = _plan_panel(qtbot, tmp_path, monkeypatch)
+    host = panel
     sp = _horizontal_splitter(host)
     assert sp is not None
     sidebar = sp.widget(0)  # the "Plan" Panel
@@ -173,23 +184,24 @@ def test_practice_plan_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_path,
          panel.plan_list, panel.plan_note],
     )
     assert sidebar.minimumWidth() == 230
-    assert _is_descendant(panel.btn_plan, sidebar)
+    # visual-shell §8.2: «Crear plan» left the sidebar for the page header, as its primary
+    assert panel.page_header.primary is panel.btn_plan
+    assert _is_descendant(panel.btn_plan, panel.page_header)
     assert _is_descendant(panel.plan_list, sp.widget(1))
     assert _is_descendant(panel.plan_note, sp.widget(1))
 
 
 def test_practice_plan_offscreen_small_window_diagnostic(qapp, qtbot, tmp_path, monkeypatch):
     """OFFSCREEN DIAGNOSTIC only: both sides visible in a 900x600 window."""
-    panel = _practice_panel(qtbot, tmp_path, monkeypatch)
-    panel.set_workspace("plan")
-    sp = _horizontal_splitter(panel.plan_workspace)
+    panel = _plan_panel(qtbot, tmp_path, monkeypatch)
+    sp = _horizontal_splitter(panel)
     assert sp is not None
     _offscreen_small_window_diagnostic(panel, sp, qtbot, qapp)
 
 
 def test_practice_mastery_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_path, monkeypatch):
-    panel = _practice_panel(qtbot, tmp_path, monkeypatch)
-    host = panel.mastery_workspace
+    panel = _mastery_panel(qtbot, tmp_path, monkeypatch)
+    host = panel
     sp = _horizontal_splitter(host)
     assert sp is not None
     sidebar = sp.widget(0)  # the "Dominio" Panel
@@ -199,15 +211,16 @@ def test_practice_mastery_has_resizable_splitter_and_keeps_widgets(qtbot, tmp_pa
          panel.concept_table, panel.concept_stack],
     )
     assert sidebar.minimumWidth() == 230
-    assert _is_descendant(panel.btn_rebuild, sidebar)
+    # visual-shell §8.1: «Recalcular desde la evidencia» is the header's secondary
+    assert panel.btn_rebuild in panel.page_header.secondaries
+    assert _is_descendant(panel.btn_rebuild, panel.page_header)
     assert _is_descendant(panel.concept_table, sp.widget(1))
 
 
 def test_practice_mastery_offscreen_small_window_diagnostic(qapp, qtbot, tmp_path, monkeypatch):
     """OFFSCREEN DIAGNOSTIC only: both sides visible in a 900x600 window."""
-    panel = _practice_panel(qtbot, tmp_path, monkeypatch)
-    panel.set_workspace("mastery")
-    sp = _horizontal_splitter(panel.mastery_workspace)
+    panel = _mastery_panel(qtbot, tmp_path, monkeypatch)
+    sp = _horizontal_splitter(panel)
     assert sp is not None
     _offscreen_small_window_diagnostic(panel, sp, qtbot, qapp)
 

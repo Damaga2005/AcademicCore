@@ -74,3 +74,50 @@ def pytest_collection_modifyitems(session, config, items):
                 strict=True, reason=LINUX_LIBXML_REASON))
         if item.nodeid.endswith(SYMLINK_NODE) and not _symlink_works():
             item.add_marker(pytest.mark.skip(reason=SYMLINK_REASON))
+
+
+# Precisión global de mpmath por módulo. Muchos ficheros fijan ``mp.mp.dps`` al
+# importarse (40, 50, 60…) y sus cotas (p. ej. 1e-25) dependen de ello. Pytest importa
+# todos los módulos durante la recogida, así que en una ejecución con varios ficheros
+# cada test corría con la precisión del ÚLTIMO módulo importado, no la del suyo: los
+# fallos «dependientes del orden» del registro de la fase 5a (KHN, Fliege, bandgap,
+# Cauer). Aquí se reproduce la semántica de ejecutar el fichero solo: antes de importar
+# cada módulo se vuelve a la precisión por defecto, se anota la que deja el módulo y
+# cada test arranca con ella (y la precisión se restaura al acabar). No se toca ninguna
+# cota.
+try:
+    import mpmath as _mpmath
+except ImportError:  # pragma: no cover - mpmath es dependencia del proyecto
+    _mpmath = None
+
+_MP_DEFAULT_PREC = _mpmath.mp.prec if _mpmath else None
+_MP_PREC_BY_MODULE: dict[str, int] = {}
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collectstart(collector):
+    if _mpmath is not None and isinstance(collector, pytest.Module):
+        _mpmath.mp.prec = _MP_DEFAULT_PREC
+
+
+def pytest_itemcollected(item):
+    if _mpmath is not None:
+        mod = getattr(item, "module", None)
+        if mod is not None:
+            _MP_PREC_BY_MODULE.setdefault(mod.__name__, _mpmath.mp.prec)
+
+
+@pytest.fixture(autouse=True)
+def _mpmath_precision_of_the_module(request):
+    if _mpmath is None:
+        yield
+        return
+    mod = getattr(request, "module", None)
+    prec = _MP_PREC_BY_MODULE.get(mod.__name__) if mod is not None else None
+    saved = _mpmath.mp.prec
+    if prec is not None:
+        _mpmath.mp.prec = prec
+    try:
+        yield
+    finally:
+        _mpmath.mp.prec = saved

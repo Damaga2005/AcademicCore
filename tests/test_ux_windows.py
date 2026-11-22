@@ -131,7 +131,7 @@ def test_narrow_window_collapses_the_rail_and_a_manual_choice_is_never_fought(qt
     assert win.context_panel.width() == 220
     win.NARROW_WIDTH = 100  # widened again: back to what the user had
     win._adapt_rail()
-    assert not win.rail.collapsed and win.context_panel.width() == 280
+    assert not win.rail.collapsed and win.context_panel.width() == win.CONTEXT_PX  # 248 panel + 12
     win.rail.set_collapsed(True, animate=False)  # the user collapses it on purpose
     assert win._rail_pref is True
     win._adapt_rail()  # same width class: nothing overrides them

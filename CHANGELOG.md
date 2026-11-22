@@ -1,5 +1,68 @@
 # Changelog
 
+## 2026-11-22 - Dos fallos previos de la regresión revisados: precisión de mpmath y arranque de la trapezoidal
+
+- **Tests dependientes del orden (12 en el registro de la fase 5a):** muchos ficheros fijan
+  `mp.mp.dps` al importarse y, al recoger varios a la vez, cada test heredaba la precisión del
+  último módulo importado. `tests/conftest.py` anota la precisión que deja cada módulo y la
+  aplica a sus tests (y la restaura después). Reproducido y corregido: `an44_khn_nodal` +
+  `mathlab_oraculo_calculadoras` pasa de 46 fallos a 577 passed. Ninguna cota cambiada.
+- **Motor transitorio, arranque de la trapezoidal (D12 bis):** con D12 la corriente de los C
+  con IC se tomaba exacta de la resolución en t = 0 aunque un C sin IC (abierto en esa
+  resolución) cerrara un lazo con ellos; mezclada con la de la sonda BE, no cumplía KCL y la
+  trapezoidal arrastraba el error (carga ∝ h en una isla capacitiva). Lo mismo, dual, para una
+  L con IC en un corte con una L sin IC. Esos elementos toman ahora la sonda
+  (`_start_not_exact`). Era la causa de los dos fallos del Pierce
+  (`test_circuits_ci9_ola37_osciladores_reales.py`), que pasan: tasa 2927,1296 1/s frente a
+  2927,1356 de la trapezoidal (antes 2948,26). Tests nuevos en
+  `test_circuits_tr_arranque_coherente.py` con oráculos físicos (carga de la isla, reparto de
+  tensión entre bobinas en serie); fallan sin el arreglo. No cubre transformadores ideales ni
+  líneas de transmisión en el lazo o el corte.
+- Verificación local (Linux, sin CI): los 61 ficheros que usan el transitorio + el nuevo,
+  `-m "not perf" -n 2 --timeout=3600` → **1544 passed, 1 skipped (ngspice ausente),
+  30 xfailed** en 4244 s.
+- Suite de los 122 ficheros que importan mpmath, con los dos arreglos (`-m "not perf" -n 4
+  --timeout=3600`): **4410 passed, 2 failed** en 11262 s. Ninguno de los dos viene de estos
+  arreglos:
+  - `test_math_trig_family::test_ningun_modulo_define_el_mismo_nombre_dos_veces`: el guardián
+    de nombres repetidos veía dos definiciones en `test_circuits_mit_ocw_6012_pdf_motor.py`
+    (el `xfail` estricto de S08 e1 P3a se aplicaba reasignando la función, desde `aeeac3c`).
+    Ahora es un decorador con el mismo `strict=True` y el mismo motivo: sigue XFAIL y el
+    guardián pasa.
+  - `test_circuits_ci_an36_ruido_deriva::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`:
+    cortado por el límite de 3600 s; ya figuraba «sin terminar» en el registro de la fase 5a.
+    Repetido solo y sin límite: **1 passed** en 3663 s; marcado `slow` (sigue en la batería
+    por defecto).
+- Resto del registro de la fase 5a: las tres `perf` de `test_circuits_ci2_diodos_sin_limites.py`
+  pasan sin límite (**3 passed**, 1724 / 2600 / 4130 s); el test de UI sensible a la carga
+  (`test_e01_u03_logic_analyzer_transition_panel`) pasa 3 de 3 con la máquina cargada y no se
+  reprodujo su fallo (sin cambios, no reproducido).
+
+## 2026-11-22 - Matemáticas: cuatro tests en rojo revisados
+
+- `laplace.inversa_racional`: un factor irreducible de grado ≥5 con raíces complejas vuelve a
+  dar la inversa por residuos numéricos **marcada como aproximada** (sello `solo_numerico`), en
+  vez del `UnsupportedError` que introdujo 9c36c7d. Decisión explícita del usuario. Las
+  quínticas de raíces todas reales siguen exactas (`RealRoot`); el factor repetido y los
+  fallos de verificación siguen fallando cerrado. Test actualizado en
+  `test_mathlab_s4_abel_edo.py` con oráculo propio (Durand–Kerner) en tres instantes;
+  `test_mathlab_ml8::test_laplace_inversa_grado_cinco_sigue_numerica` vuelve a pasar.
+- Tres tests corregidos sin tocar el motor (el motor hacía lo documentado):
+  - `test_guia_bajo_corte_no_propaga`: desde ML-31 (7b78b93) la guía bajo corte devuelve el
+    modo evanescente documentado (β = iα, P = 0) en vez de lanzar; el test exige ahora P = 0,
+    Re β = 0 y |β| = α calculada a mano.
+  - `test_numpy_si_disponible` (SVD): `AL.svd` es la SVD reducida (σ > 0) y NumPy devuelve
+    min(m, n) valores; se comparan los no nulos, su número con el rango y los descartados ≈ 0.
+  - `test_contraste_secundario_con_mpmath` (Puiseux, no llama al motor): la tolerancia fija
+    1e-20 era imposible (a h finito el error es 3h/8); se exige |v − ½| < h y (v − ½)/h → −3/8.
+- Suite ejecutada en local (Linux, offscreen, sin CI):
+  `pytest tests/test_mathlab*.py tests/test_circuits_laplace*.py -n 4 -o addopts="" --timeout=1800`
+  → **6516 passed, 9 skipped, 2 failed** en 3669 s. Los dos fallos son timeouts de 1800 s en
+  pruebas `perf` de `test_circuits_laplace_tramos_ondas.py` (subarmónico de orden 2, ~57 min
+  documentados; SFFM sobre el clamp, 2236 s documentados): el límite de esta pasada era menor
+  que su duración, así que **no se verificaron** en esa pasada. No usan `mathlab.laplace`.
+  Repetidas solas y sin límite (`-n 2 -p no:timeout`): **2 passed** en 8218 s.
+
 ## 2026-11-20 (69) - S-01 resuelto: vocabulario visible de estados
 
 - Decisión explícita del usuario aplicada. `apply_status_style` muestra

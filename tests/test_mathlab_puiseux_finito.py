@@ -214,7 +214,13 @@ def test_contraste_secundario_con_mpmath():
     mp = pytest.importorskip("mpmath")
     mp.mp.dps = 60
     # Valor exacto 1/2 de la forma racionalizada; mpmath solo confirma la tendencia.
+    # A h finito la expresión vale (1 − (1+h)^(−1/2))/h = 1/2 − 3h/8 + 5h²/16 − …, así que
+    # su distancia a 1/2 es ≈ 3h/8 y no puede bajar de un umbral fijo como 1e-20 (con
+    # h = 1e-8 es 3,75e-9: el test anterior no podía pasar). Se exige la convergencia
+    # de orden 1 y su coeficiente: |v − 1/2| < h y (v − 1/2)/h → −3/8.
     for k in (8, 16, 24):
         h = mp.mpf(10) ** (-k)
         valor = (1 / mp.sqrt(h) - 1 / mp.sqrt(h + h ** 2)) / mp.sqrt(h)
-        assert abs(valor - mp.mpf(1) / 2) < mp.mpf("1e-20"), (k, valor)
+        error = valor - mp.mpf(1) / 2
+        assert abs(error) < h, (k, valor)
+        assert abs(error / h + mp.mpf(3) / 8) < mp.mpf("1e-6"), (k, error / h)

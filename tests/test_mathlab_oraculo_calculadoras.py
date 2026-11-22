@@ -747,8 +747,19 @@ def test_guia_dispersion():
 
 
 def test_guia_bajo_corte_no_propaga():
-    with pytest.raises(Exception):
-        C.calcular(C.Peticion("campos", {"calculo": "guia", "a": "0.1", "omega": "1e9"}))
+    # Bajo corte (ω < πc/a) la guía no propaga. Hasta ML-31 (7b78b93, 2026-11-19) el motor lo
+    # rechazaba con una excepción; desde entonces devuelve el modo evanescente documentado
+    # (CHANGELOG, COVERAGE_CATALOG «modo evanescente en guía»): β = iα y potencia nula.
+    # Oráculo independiente: α = √((π/a)² − (ω/c)²) a mano, sin el β del motor.
+    a, w = 0.1, 1e9
+    assert w < math.pi * _C / a
+    alpha = math.sqrt((math.pi / a) ** 2 - (w / _C) ** 2)
+    r = C.calcular(C.Peticion("campos", {"calculo": "guia", "a": "0.1", "omega": "1e9"}))
+    texto = str(r.exacto)
+    assert "P = 0 W/m" in texto, texto  # no hay potencia que se propague
+    beta = complex(texto.split("β = ")[1].split(" rad/m")[0])
+    assert beta.real == pytest.approx(0.0, abs=1e-12)  # sin parte propagante
+    assert abs(beta.imag) == pytest.approx(alpha, rel=1e-4)
 
 
 def test_v_dado_da_la_carga_en_culombios():

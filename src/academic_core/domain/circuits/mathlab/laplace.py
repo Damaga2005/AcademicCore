@@ -1163,7 +1163,16 @@ def inversa_racional(num: list, den: list[Fraction]):
         if "grado ≥ 3" not in str(exc):
             raise
     if _factores_grado_alto(den):
-        return inversa_raices_reales(num, den)
+        try:
+            return inversa_raices_reales(num, den)
+        except UnsupportedError as exc:
+            # Raíces complejas: no hay forma exacta con mx.RealRoot, pero sí la inversa por
+            # residuos numéricos, marcada como aproximada (nunca como exacta). Decisión del
+            # usuario, 2026-11-22: se recupera el camino numérico que 9c36c7d había cerrado.
+            # Factores repetidos y fallos de verificación siguen fallando cerrado.
+            if "raíces complejas" not in str(exc) or len(num) >= len(den):
+                raise
+            return inversa_numerica(num, den), None, [], [], True
     try:
         sep = CU.separa(num, den)
     except UnsupportedError:

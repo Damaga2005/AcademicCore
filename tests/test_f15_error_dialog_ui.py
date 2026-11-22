@@ -97,7 +97,8 @@ def test_delete_subject_dialog_shows_display_name_not_raw_sid(qtbot, tmp_path, m
     vistos: list = []
     monkeypatch.setattr(dialogs.DialogFrame, "exec", lambda self: vistos.append(self) or 0)
 
-    qtbot.mouseClick(win.btn_del, Qt.MouseButton.LeftButton)
+    # «Eliminar» is the trash icon on the «Árbol académico» header (visual-shell §6.5)
+    qtbot.mouseClick(win.icon_del, Qt.MouseButton.LeftButton)
 
     assert len(vistos) == 1
     dlg = vistos[0]

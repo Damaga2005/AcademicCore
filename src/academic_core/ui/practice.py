@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""Practice page (UX 2026 prompt 8): sessions, plan and mastery in one flow.
+"""Practice pages (UX 2026 prompt 8): sessions, plan and mastery in one flow.
 
     Problem -> your work -> feedback -> result -> plan -> mastery
 
-The page hosts three workspaces (routes ``practice/sessions``,
-``practice/plan`` and ``learn/mastery``) over ``AcademicApp.practice``.
+Three pages, one per route (spec visual-shell §8.0.2): ``SessionsPanel``
+(``practice/sessions``), ``PlanPanel`` (``practice/plan``) and
+``MasteryPanel`` (``learn/mastery``), all over ``AcademicApp.practice``.
 Grading, mastery, planning and tutoring are the certified F9-F12 engines;
 this file only collects answers and shows results. The tutor is part of the
 question flow, not a chat: it answers about one corrected question and every
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QPushButton, QRadioButton, QSpinBox, QSplitter,
@@ -266,8 +267,19 @@ class MasteryBarDelegate(QStyledItemDelegate):
         painter.restore()
 
 
-class PracticePanel(QWidget):
-    """Sessions, adaptive plan and mastery over the certified F9-F12 loop."""
+def short_text(text: str, n: int = 44) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def subjects(app):
+    return list(app.academic.all_subjects())
+
+
+class SessionsPanel(QWidget):
+    """Route ``practice/sessions``: one attempt over the certified F9-F12 loop."""
+
+    attempt_submitted = Signal()  # mastery and plan refresh from the new evidence
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
@@ -280,37 +292,14 @@ class PracticePanel(QWidget):
         self._order: list[str] = []
         self._answers: dict = {}
         self._current = -1
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        self.workspaces = QStackedWidget()
-        outer.addWidget(self.workspaces)
-        self.sessions_workspace = QWidget()
-        self.plan_workspace = QWidget()
-        self.mastery_workspace = QWidget()
-        self._build_sessions(self.sessions_workspace)
-        self._build_plan(self.plan_workspace)
-        self._build_mastery(self.mastery_workspace)
-        for ws in (self.sessions_workspace, self.plan_workspace, self.mastery_workspace):
-            self.workspaces.addWidget(ws)
+        self._build_sessions(self)
         self.refresh()
-
-    def set_workspace(self, name: str) -> None:
-        """``sessions``, ``plan`` or ``mastery``."""
-        self.workspaces.setCurrentWidget({"plan": self.plan_workspace, "mastery": self.mastery_workspace}
-                                         .get(name, self.sessions_workspace))
-        self.refresh()
-
-    def _subjects(self):
-        return list(self.app.academic.all_subjects())
 
     # ===================================================================== sessions
     def _build_sessions(self, host: QWidget) -> None:
         root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(12)
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
         self.btn_import = QPushButton("Importar banco…")
         self.btn_import.setToolTip("Importa un banco de preguntas D6 (JSON). Se valida antes de guardar nada.")
         self.btn_sample = QPushButton("Cargar ejemplo")
@@ -321,16 +310,19 @@ class PracticePanel(QWidget):
         self.btn_submit.setToolTip("Corrige cada respuesta con el corrector certificado")
         self.status = QLabel("LISTO")
         apply_status_style(self.status, UiState.IDLE)
-        for b in (self.btn_import, self.btn_sample, self.btn_start, self.btn_submit):
-            tools.addWidget(b)
-        tools.addStretch(1)
-        tools.addWidget(self.status)
-        root.addLayout(tools)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = hdr = PageHeader()  # spec §8.2
+        hdr.set_primary(self.btn_start)
+        for b in (self.btn_submit, self.btn_import, self.btn_sample):
+            hdr.add_secondary(b)
+        hdr.set_status(self.status)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(hdr)
         self.notice = Notice("")
         root.addWidget(self.notice)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
+        root.addWidget(splitter, 1)  # D1
 
         left = Panel("Preguntas")
         self.bank_box = QComboBox()
@@ -446,8 +438,6 @@ class PracticePanel(QWidget):
                 self.bank_box.setCurrentIndex(i)
         self.bank_box.blockSignals(False)
         self._fill_questions()
-        self._refresh_plan_subjects()
-        self._refresh_mastery()
 
     def _fill_questions(self) -> None:
         if self.attempt is not None:
@@ -457,7 +447,7 @@ class PracticePanel(QWidget):
         self.question_list.blockSignals(True)
         self.question_list.clear()
         for n, q in enumerate(self._questions.values(), start=1):
-            item = QListWidgetItem(f"{n}. {self._short(q.statement)}")
+            item = QListWidgetItem(f"{n}. {short_text(q.statement)}")
             item.setData(Qt.ItemDataRole.UserRole, q.question_id)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked)
@@ -474,11 +464,6 @@ class PracticePanel(QWidget):
             self.empty.set_action()
             self.question_stack.setCurrentWidget(self.empty)
         self._sync_actions()
-
-    @staticmethod
-    def _short(text: str, n: int = 44) -> str:
-        text = " ".join(text.split())
-        return text if len(text) <= n else text[: n - 1] + "…"
 
     def selected_ids(self) -> list[str]:
         out = []
@@ -534,7 +519,6 @@ class PracticePanel(QWidget):
     # -- attempt -------------------------------------------------------------------------------------
     def start_with(self, question_ids) -> None:
         """Start an attempt over exactly these questions (used by the plan)."""
-        self.set_workspace("sessions")
         wanted = set(question_ids)
         self.bank_box.blockSignals(True)
         for i in range(self.bank_box.count()):
@@ -666,8 +650,7 @@ class PracticePanel(QWidget):
         self.question_list.blockSignals(False)
         self.verdict_list.setCurrentRow(0)
         self._sync_actions()
-        self._refresh_mastery()
-        self._refresh_plan_subjects()
+        self.attempt_submitted.emit()
 
     # -- tutor ---------------------------------------------------------------------------------------------
     def _reset_hint(self) -> None:
@@ -708,13 +691,27 @@ class PracticePanel(QWidget):
             self.hint_note.setText("Modelo del tutor: desactivado. Esta orientación se construye a partir de tu intento y sigue "
                                    "las mismas reglas; nada aquí se genera libremente.")
 
+class PlanPanel(QWidget):
+    """Route ``practice/plan``: the deterministic adaptive plan."""
+
+    practice_requested = Signal(list)  # question ids for an attempt in Sessions
+
+    def __init__(self, app, parent=None):
+        super().__init__(parent)
+        self.app = app
+        self.svc = app.practice
+        self._build_plan(self)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self._refresh_plan_subjects()
+
     # ===================================================================== plan
     def _build_plan(self, host: QWidget) -> None:
-        root = QHBoxLayout(host)
+        root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(16)
+        root.setSpacing(12)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
         left = Panel("Plan")
         form = QFormLayout()
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
@@ -727,9 +724,7 @@ class PracticePanel(QWidget):
         form.addRow("Asignatura", self.plan_subject)
         form.addRow("Ejercicios", self.plan_count)
         left.body.addLayout(form)
-        self.btn_plan = QPushButton("Crear plan")
-        self.btn_plan.setProperty("class", "primary")
-        left.add(self.btn_plan)
+        self.btn_plan = QPushButton("Crear plan")  # the page's primary (spec §8.2)
         self.plan_snapshot = KeyValueList()
         snap_title = QLabel("Dominio usado")
         snap_title.setObjectName("PanelTitle")
@@ -742,9 +737,7 @@ class PracticePanel(QWidget):
 
         right = Panel("Recomendado a continuación")
         self.btn_practice_plan = QPushButton("Practicar estas")
-        self.btn_practice_plan.setProperty("class", "primary")
         self.btn_practice_plan.setEnabled(False)
-        right.actions.addWidget(self.btn_practice_plan)
         self.plan_list = QListWidget()
         self.plan_list.setAccessibleName("Preguntas recomendadas")
         self.plan_list.setWordWrap(True)
@@ -757,15 +750,22 @@ class PracticePanel(QWidget):
         right.add(self.plan_note)
         splitter.addWidget(right)
         splitter.setStretchFactor(1, 1)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = hdr = PageHeader()  # P «Crear plan», S «Practicar estas» (spec §8.2)
+        hdr.set_primary(self.btn_plan)
+        hdr.add_secondary(self.btn_practice_plan)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(hdr)
+        root.addWidget(splitter, 1)
         self._plan_ids: list[str] = []
         self.btn_plan.clicked.connect(self._build_plan_now)
-        self.btn_practice_plan.clicked.connect(lambda: self.start_with(self._plan_ids))
+        self.btn_practice_plan.clicked.connect(lambda: self.practice_requested.emit(list(self._plan_ids)))
 
     def _refresh_plan_subjects(self) -> None:
         with_questions = {q.subject_id for q in self.svc.questions() if q.subject_id}
         current = self.plan_subject.currentData()
         self.plan_subject.clear()
-        for s in self._subjects():
+        for s in subjects(self.app):
             if s.stable_id in with_questions:
                 self.plan_subject.addItem(s.name, s.stable_id)
         i = self.plan_subject.findData(current) if current else -1
@@ -789,7 +789,7 @@ class PracticePanel(QWidget):
         self._plan_ids = [i.question_id for i in plan.items]
         for n, item in enumerate(plan.items, start=1):
             why = "; ".join(RATIONALE_TEXT.get(c, c) for c in item.rationale)
-            row = QListWidgetItem(f"{n}. {self._short(item.statement, 60)}\n    {item.difficulty} · {why}")
+            row = QListWidgetItem(f"{n}. {short_text(item.statement, 60)}\n    {item.difficulty} · {why}")
             row.setData(Qt.ItemDataRole.UserRole, item.question_id)
             self.plan_list.addItem(row)
         self.btn_practice_plan.setEnabled(bool(plan.items))
@@ -801,13 +801,30 @@ class PracticePanel(QWidget):
         self.plan_snapshot.set_rows([(ref.split(":")[-1], f"{p:.0%}") for ref, p in plan.mastery_snapshot]
                                     or [("—", "sin evidencia todavía")])
 
+class MasteryPanel(QWidget):
+    """Route ``learn/mastery``: the mastery profile rebuilt from saved evidence."""
+
+    def __init__(self, app, parent=None):
+        super().__init__(parent)
+        self.app = app
+        self.svc = app.practice
+        self._build_mastery(self)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self._refresh_mastery()
+
     # ===================================================================== mastery
     def _build_mastery(self, host: QWidget) -> None:
-        root = QHBoxLayout(host)
+        root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(16)
+        root.setSpacing(12)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = PageHeader()  # sin primaria; S «Recalcular desde la evidencia» (spec §8.1)
+        self.page_header.layout().setContentsMargins(12, 12, 12, 0)
+        root.addWidget(self.page_header)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
+        root.addWidget(splitter, 1)
         left = Panel("Dominio")
         self.mastery_subject = QComboBox()
         self.mastery_subject.setAccessibleName("Asignatura")
@@ -816,7 +833,7 @@ class PracticePanel(QWidget):
         left.add(self.subject_metric)
         self.btn_rebuild = QPushButton("Recalcular desde la evidencia")
         self.btn_rebuild.setToolTip("Reconstruye cada estado desde las observaciones guardadas y compara")
-        left.add(self.btn_rebuild)
+        self.page_header.add_secondary(self.btn_rebuild)
         self.mastery_note = QLabel("")
         self.mastery_note.setObjectName("CardStatus")
         self.mastery_note.setWordWrap(True)
@@ -855,7 +872,7 @@ class PracticePanel(QWidget):
         self.mastery_subject.blockSignals(True)
         self.mastery_subject.clear()
         self.mastery_subject.addItem("Todas las asignaturas", "")
-        for s in self._subjects():
+        for s in subjects(self.app):
             self.mastery_subject.addItem(s.name, s.stable_id)
         i = self.mastery_subject.findData(current) if current is not None else -1
         self.mastery_subject.setCurrentIndex(max(i, 0))

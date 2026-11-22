@@ -749,7 +749,13 @@ class ControlPage(QWidget):
         for nombre, num, den in ControlPage.PRESETS:
             self.presets.addItem(nombre, (num, den))
         fila.addWidget(self.presets)
+        fila.addStretch(1)
+        raiz.addLayout(fila)
 
+        # Second row: the gain, the step toggle and the verdict.
+        # One row of everything needed 1370 px and made Circuitos scroll sideways (D15).
+        fila = QHBoxLayout()
+        fila.setSpacing(8)
         fila.addWidget(QLabel("K"))
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setAccessibleName("Ganancia K (escala logarítmica)")
@@ -770,8 +776,10 @@ class ControlPage(QWidget):
         self.boton_pasos.setAccessibleName("Ver el paso")
         fila.addWidget(self.boton_pasos)
 
-        self.veredicto = QLabel("sin datos")
-        self.veredicto.setWordWrap(True)
+        # One elided line (full text in the tooltip): wrapped, it asked for ~450 px of width
+        # and, narrower, grew in height and squeezed the plots (D15).
+        from academic_core.ui.workspace import ElidedLabel
+        self.veredicto = ElidedLabel("sin datos")
         self.veredicto.setObjectName("CardStatus")
         self.veredicto.setAccessibleName("Veredicto del lazo")
         fila.addWidget(self.veredicto, 1)
@@ -806,7 +814,10 @@ class ControlPage(QWidget):
         # vista clásica) y las vistas de compensación/estado/dominio digital/
         # PID/identificación, que muestran los resultados del motor tal cual
         # (aquí no se recalcula nada).
-        self.tabs = QTabWidget()
+        # Tabs (spec §7.3): underline style, and only the shown view sets the minimum width,
+        # or the widest hidden one makes Circuitos scroll sideways (D15).
+        from academic_core.ui.workspace import Tabs
+        self.tabs = Tabs()
         self.tabs.setAccessibleName("Vistas de control")
         pagina_raices = QWidget()
         pagina_raices.setLayout(cuerpo)
@@ -836,14 +847,20 @@ class ControlPage(QWidget):
         caja.setContentsMargins(8, 8, 8, 8)
         caja.setSpacing(8)
 
-        fila = QHBoxLayout()
-        fila.addWidget(QLabel("Compensador"))
+        # Label above each field (D8, §7.9): one row of six label+field pairs made the
+        # Control view need 1227 px and Circuitos scroll sideways (D15).
+        fila = QGridLayout()
+        fila.setHorizontalSpacing(8)
+        fila.setVerticalSpacing(4)
+        comp_lab = QLabel("Compensador")
+        fila.addWidget(comp_lab, 0, 0)
         self.comp_metodo = QComboBox()
         self.comp_metodo.setAccessibleName("Tipo de compensador")
         self.comp_metodo.addItem("Adelanto", "lead")
         self.comp_metodo.addItem("Atraso", "lag")
         self.comp_metodo.addItem("Adelanto + atraso", "serie")
-        fila.addWidget(self.comp_metodo)
+        comp_lab.setBuddy(self.comp_metodo)
+        fila.addWidget(self.comp_metodo, 1, 0)
 
         self._campos_comp = {}
 
@@ -852,8 +869,10 @@ class ControlPage(QWidget):
             campo = QLineEdit(predeterminado)
             campo.setAccessibleName("Compensación " + etiqueta)
             campo.setMaximumWidth(ancho)
-            fila.addWidget(lab)
-            fila.addWidget(campo)
+            lab.setBuddy(campo)
+            col = len(self._campos_comp) + 1
+            fila.addWidget(lab, 0, col)
+            fila.addWidget(campo, 1, col)
             self._campos_comp[clave] = (lab, campo)
             return campo
 
@@ -862,7 +881,7 @@ class ControlPage(QWidget):
         self.comp_t_lead = _campo("t_lead", "T (adelanto)", "")
         self.comp_beta = _campo("beta", "β", "10")
         self.comp_t_lag = _campo("t_lag", "T (atraso)", "1")
-        fila.addStretch(1)
+        fila.setColumnStretch(len(self._campos_comp) + 1, 1)
         caja.addLayout(fila)
 
         self.lienzo_comp = Lienzo()

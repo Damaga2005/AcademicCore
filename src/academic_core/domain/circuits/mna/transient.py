@@ -1182,6 +1182,86 @@ def _fail(status: TransientStatus, diagnostics: tuple[str, ...],
                            stats=stats, diagnostics=diagnostics)
 
 
+def _start_not_exact(circuit: Circuit, subs: dict, ground: str) -> set:
+    """C-V / L-I refs whose t=0 aux values are NOT the t=0+ ones (D12 bis).
+
+    A C without IC is open in the t=0 solve. If its terminals are joined by a
+    loop of branches whose voltage is fixed at t=0 (V/E/H outputs, a nullator
+    pair, a C WITH an IC, an L without IC as its 0 V short) its current at
+    t=0+ is C dv/dt and generally non-zero, so the aux currents of the C-V
+    substitutes in that loop are not i_C(0+): the solve gave its share to them.
+    Mixing those currents with the probe's for the open C breaks KCL at t=0 and
+    TR carries the error forever (e.g. an island joined to the rest only by
+    capacitors keeps a wrong charge, a DC offset ∝ h). The dual: an L without
+    IC (a 0 V short) in a cutset made only of current-defined branches (I/G/F,
+    L WITH an IC) makes the terminal voltages of those L-I wrong. Those refs
+    are returned so the probe sets them too (consistent to O(delta)). Ideal
+    transformer and transmission-line legs are not modelled here.
+    """
+    def _uf():
+        parent: dict[str, str] = {}
+
+        def find(a: str) -> str:
+            parent.setdefault(a, a)
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        def union(a: str, b: str) -> None:
+            parent[find(a)] = find(b)
+        return find, union
+
+    out: set = set()
+    # Capacitor loops: union over the voltage-fixed branches at t=0.
+    find, union = _uf()
+    for c in circuit.components:
+        t, ref = c.type.upper(), c.ref.upper()
+        kind = subs.get(ref, (None, None))[0]
+        if t in ("V", "E", "H") or kind in ("C-V", "L-sh"):
+            a, b = (c.pins["+"], c.pins["-"]) if t in ("V", "E", "H") else (c.pins["1"], c.pins["2"])
+            union(a, b)
+        elif t == "O":
+            union(c.pins["+"], c.pins["-"])  # nullator: V(+) = V(-)
+    tainted = {find(c.pins["1"]) for c in circuit.components
+               if c.type.upper() == "C" and c.ref.upper() not in subs
+               and find(c.pins["1"]) == find(c.pins["2"])}
+    if tainted:
+        out |= {ref for ref, (kind, _s) in subs.items() if kind == "C-V"
+                and find(next(c.pins["1"] for c in circuit.components
+                              if c.ref.upper() == ref)) in tainted}
+    # Inductor cutsets: components joined by the non-current branches at t=0.
+    find, union = _uf()
+    current_like = []
+    for c in circuit.components:
+        t, ref = c.type.upper(), c.ref.upper()
+        kind = subs.get(ref, (None, None))[0]
+        if t in ("I", "G", "F") or kind in ("L-I", "L-sh"):
+            current_like.append((c, kind))
+            continue
+        if t == "C" and kind is None:
+            continue  # open at t=0
+        if t == "O":
+            union(c.pins["o"], ground)  # norator: free current into the output
+            continue
+        pins = list(c.pins.values())
+        for q in pins[1:]:
+            union(pins[0], q)
+    pin = lambda c, k: c.pins[k]
+    ends = {}
+    for c, kind in current_like:
+        a, b = (pin(c, "+"), pin(c, "-")) if c.type.upper() in ("I", "G", "F") else (pin(c, "1"), pin(c, "2"))
+        ends[c.ref.upper()] = (find(a), find(b), kind)
+    find2, union2 = _uf()
+    for fa, fb, _k in ends.values():
+        if fa != fb:
+            union2(fa, fb)
+    bad = {find2(fa) for fa, fb, k in ends.values() if k == "L-sh" and fa != fb}
+    out |= {ref for ref, (fa, fb, k) in ends.items()
+            if k == "L-I" and fa != fb and find2(fa) in bad}
+    return out
+
+
 def solve_transient(circuit: Circuit, config: TransientConfig,
                     observer=None, *, _probe: bool = False) -> TransientResult:
     """Time-domain transient analysis (F8-L) with implicit DAE integration.
@@ -1436,7 +1516,8 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     # C/L without an IC (or every one when the t=0 state is not unique).
     tr_be_start = False
     exactos = set() if nonunique else {
-        ref for ref, (kind, _sub) in subs.items() if kind in ("C-V", "L-I")}
+        ref for ref, (kind, _sub) in subs.items() if kind in ("C-V", "L-I")
+    } - _start_not_exact(circuit, subs, problem.ground)
     tr_probe = config.method == "TR" and any(
         c.ref.upper() not in exactos for c in (*system.cap_list, *system.ind_list))
     if not _probe and (tr_probe or nonunique):

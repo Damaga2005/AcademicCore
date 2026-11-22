@@ -1,13 +1,12 @@
-"""Engineering workspace: Circuits and Aerospace (UX 2026, prompt 6).
+"""Engineering workspace: Circuits (UX 2026, prompt 6).
 
 Context (project / circuit) -> Tools (toolbar) -> Visualization (components,
 netlist) -> Results (topology, calculations, backends). Structured views
 only: no schematic editor, no simulation runs. The service owns
 circuits/results; this panel reflects them.
 
-The panel is one page of the pinned 13 and hosts two workspaces:
-``circuits`` and ``aerospace`` (the routes ``engineering/circuits`` and
-``engineering/aerospace``), switched with :meth:`set_workspace`.
+The panel is the page of the route ``engineering/circuits`` only; Aerospace
+has its own page (``OrbitPanel``, spec visual-shell §8.0.1).
 """
 
 from __future__ import annotations
@@ -60,7 +59,9 @@ from academic_core.ui.state import UiState
 from academic_core.ui.state_store import schematic_style, set_schematic_style
 from academic_core.ui.theme import apply_status_style, current_tokens
 from academic_core.ui.versions import VersionsDialog
-from academic_core.ui.workspace import EmptyState, HintList, KeyValueList, Metric, Panel
+from academic_core.ui.workspace import (
+    EmptyState, HintList, KeyValueList, Metric, PageHeader, Panel, fit_to_current, icon_for, menu_button,
+)
 
 COMPONENT_COLUMNS = ("Ref", "Tipo", "Valor", "Pines")
 CALC_COLUMNS = ("Nombre", "Valor", "Unidad", "Digest")
@@ -75,6 +76,7 @@ def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
     t.verticalHeader().hide()
     t.verticalHeader().setDefaultSectionSize(32)
     t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    t.horizontalHeader().setTextElideMode(Qt.TextElideMode.ElideRight)  # narrow: «Nom…», not cut
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     t.setShowGrid(False)
     return t
@@ -102,27 +104,16 @@ class EngineeringPanel(QWidget):
         self._bloques: dict = {}          # the block library of the open circuit (name -> SubSheet)
         self._ruta: list[str] = []        # sheets entered to edit; empty = the top circuit
 
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        self.workspaces = QStackedWidget()
-        outer.addWidget(self.workspaces)
-        self.circuits_workspace = QWidget()
-        self._build_circuits(self.circuits_workspace)
-        self.workspaces.addWidget(self.circuits_workspace)
-        from academic_core.ui.aerospace import OrbitPanel
-        self.orbit_panel = OrbitPanel(app)
-        self.workspaces.addWidget(self.orbit_panel)
+        self._build_circuits(self)
         self.refresh_projects()
 
     # -- layout --------------------------------------------------------------------------
     def _build_circuits(self, host: QWidget) -> None:
         root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(16)
+        root.setSpacing(12)  # compact page: 12 between the header and the panels
 
-        # Tools ------------------------------------------------------------------------
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
+        # Tools: the page header and its menus (spec visual-shell §8.3) ---------------------
         self.btn_new_proj = QPushButton("Nuevo proyecto")
         self.btn_new_ckt = QPushButton("Nuevo circuito")
         self.btn_add_comp = QPushButton("Añadir componente")
@@ -266,27 +257,6 @@ class EngineeringPanel(QWidget):
         self.btn_calc = QPushButton("Calcular…")
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
-        for b in (self.btn_new_proj, self.btn_new_ckt, self.btn_add_comp, self.btn_equiv,
-                  self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
-                  self.btn_outputs, self.btn_gum, self.btn_iv, self.btn_smith, self.btn_ejercicios, self.btn_tutor,
-                  self.btn_mason, self.btn_hipotesis, self.btn_punto_q,
-                  self.btn_etapa, self.btn_sparams, self.btn_conmutacion,
-                  self.btn_conmutacion_bjt, self.btn_trazador, self.btn_heterounion,
-                  self.btn_realimentacion,
-                  self.btn_estabilidad,
-                  self.btn_compensacion,
-                  self.btn_filtros,
-                  self.btn_osciladores,
-                  self.btn_ci9, self.btn_ruido,
-                  self.btn_led, self.btn_fotodetector,
-                  self.btn_celula_solar, self.btn_laser,
-                  self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
-                  self.btn_import_falstad, self.btn_oracle):
-            tools.addWidget(b)
-        tools.addSpacing(8)
-        tools.addWidget(self.btn_calc)
-        tools.addWidget(self.btn_sim)
-        tools.addStretch(1)
         self.status = QLabel("Sin proyecto")
         self.status.setProperty("role", "crumb-current")
         self.pill = QLabel("EN ESPERA")
@@ -294,14 +264,8 @@ class EngineeringPanel(QWidget):
         self.verif = QLabel("")           # CI-15 §18.1: verificación de huellas al abrir
         self.verif.setProperty("role", "crumb-current")
         self.verif.setAccessibleName("Verificación del proyecto")
-        tools.addWidget(self.verif)
-        tools.addWidget(self.status)
-        tools.addWidget(self.pill)
-        root.addLayout(tools)
 
-        # Edit row: undo/redo and clipboard over the schematic selection ---------------------
-        edit = QHBoxLayout()
-        edit.setSpacing(8)
+        # Edit actions over the schematic selection: the «Circuito» panel header ------------
         self.btn_undo = QPushButton("Deshacer")
         self.btn_redo = QPushButton("Rehacer")
         self.btn_copy = QPushButton("Copiar")
@@ -319,8 +283,6 @@ class EngineeringPanel(QWidget):
                        (self.btn_dup, "Duplicar la selección desplazada, en un paso (Ctrl+D)")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
-            edit.addWidget(b)
-        edit.addSpacing(12)
         self.btn_group = QPushButton("Agrupar")
         self.btn_ungroup = QPushButton("Desagrupar")
         self.btn_enter = QPushButton("Entrar")
@@ -331,8 +293,6 @@ class EngineeringPanel(QWidget):
                        (self.btn_exit, "Volver al circuito de arriba")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
-            edit.addWidget(b)
-        edit.addSpacing(12)
         self.btn_share = QPushButton("Compartir")
         self.btn_pull = QPushButton("Traer")
         self.btn_library = QPushButton("Biblioteca…")
@@ -359,11 +319,8 @@ class EngineeringPanel(QWidget):
                                               "caracterización y guardarla")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
-            edit.addWidget(b)
         self.crumb = QLabel("")
         self.crumb.setProperty("role", "crumb-current")
-        edit.addWidget(self.crumb)
-        edit.addSpacing(12)
         self.btn_snapshot = QPushButton("Guardar versión")
         self.btn_versions = QPushButton("Versiones…")
         self.btn_export_img = QPushButton("Exportar esquema…")
@@ -372,11 +329,7 @@ class EngineeringPanel(QWidget):
                        (self.btn_export_img, "Guardar el esquema como imagen PNG o SVG")):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
-            edit.addWidget(b)
-        from academic_core.ui.circuits_archivos import ArchivosMenu
-        self.archivos = ArchivosMenu(self, edit)          # CI-15 §18: menú «Archivo»
-        edit.addStretch(1)
-        root.addLayout(edit)
+        self._build_header(root)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         root.addWidget(splitter, 1)
@@ -385,9 +338,10 @@ class EngineeringPanel(QWidget):
         explorer = QVBoxLayout()
         explorer.setSpacing(16)
         proj = Panel("Proyectos")
-        self.btn_del_proj = QPushButton("Eliminar")
-        self.btn_del_proj.setProperty("class", "subtle")
-        proj.actions.addWidget(self.btn_del_proj)
+        self.btn_del_proj = QPushButton("Eliminar", self)
+        for b, name, icon in ((self.btn_new_proj, "Nuevo proyecto", "plus"),
+                              (self.btn_del_proj, "Eliminar", "trash-2")):
+            proj.actions.addWidget(icon_for(b, name, icon))
         self.projects = HintList("Aún no hay proyectos. Usa Nuevo proyecto.")
         self.projects.setAccessibleName("Proyectos")
         proj.add(self.projects, 1)
@@ -406,7 +360,10 @@ class EngineeringPanel(QWidget):
         right_w = QWidget()
         right_layout = QHBoxLayout(right_w)
         right_layout.setSpacing(16)
-        view = Panel("Circuito")
+        view = Panel("Circuito", maximizable=True)
+        self._fill_view_header(view)
+        sections = QHBoxLayout()  # the five views (spec §8.3 asks for Tabs; see the registry)
+        sections.setSpacing(4)
         self.view_group = QButtonGroup(self)
         self.btn_view_schematic = QPushButton("Esquema")
         self.btn_view_components = QPushButton("Componentes")
@@ -421,7 +378,9 @@ class EngineeringPanel(QWidget):
             b.setProperty("role", "section")
             b.setCheckable(True)
             self.view_group.addButton(b, i)
-            view.actions.addWidget(b)
+            sections.addWidget(b)
+        sections.addStretch(1)
+        view.body.addLayout(sections)
         self.btn_view_schematic.setChecked(True)  # the drawing is the main way to work on a circuit
         self.view_stack = QStackedWidget()
         self.schematic = SchematicPage({t: n for t, n in self.eng.component_types()})
@@ -446,11 +405,14 @@ class EngineeringPanel(QWidget):
         for w in (self.empty, self.schematic, self.components_table, self.detail,
                   self.transform, self.control):
             self.view_stack.addWidget(w)
+        fit_to_current(self.view_stack)  # Transformar (1963) and Control (1233) hidden: no scroll
         view.add(self.view_stack, 1)
         right_layout.addWidget(view, 5)
 
         # Results: topology, calculations, backends ----------------------------------------
         results = Panel("Resultados")
+        results.actions.addWidget(self.verif)
+        results.actions.addWidget(self.status)
         self.facts = KeyValueList()
         results.add(self.facts)
         self.equiv = KeyValueList()  # Thevenin / Norton of the last port asked for
@@ -568,10 +530,74 @@ class EngineeringPanel(QWidget):
             sc.activated.connect(slot)
             self._edit_shortcuts.append(sc)
 
-    def set_workspace(self, name: str) -> None:
-        """``circuits`` or ``aerospace`` (routes engineering/circuits|aerospace)."""
-        self.workspaces.setCurrentWidget(self.orbit_panel if name == "aerospace"
-                                         else self.circuits_workspace)
+    def _build_header(self, root: QVBoxLayout) -> None:
+        """Page header of spec §8.3: one primary, five secondaries (three of them menus)."""
+        moved = (self.btn_new_proj, self.btn_equiv, self.btn_laplace, self.btn_hs, self.btn_jw,
+                 self.btn_barrido, self.btn_outputs, self.btn_gum, self.btn_oracle, self.btn_mason,
+                 self.btn_hipotesis, self.btn_tutor, self.btn_iv, self.btn_smith, self.btn_punto_q,
+                 self.btn_etapa, self.btn_sparams, self.btn_conmutacion, self.btn_conmutacion_bjt,
+                 self.btn_trazador, self.btn_heterounion, self.btn_realimentacion,
+                 self.btn_estabilidad, self.btn_compensacion, self.btn_filtros,
+                 self.btn_osciladores, self.btn_ci9, self.btn_ruido, self.btn_led,
+                 self.btn_fotodetector, self.btn_celula_solar, self.btn_laser,
+                 self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
+                 self.btn_import_falstad, self.btn_ejercicios, self.btn_sim,
+                 self.btn_undo, self.btn_redo, self.btn_copy, self.btn_cut, self.btn_paste,
+                 self.btn_paste_in, self.btn_dup, self.btn_group, self.btn_ungroup,
+                 self.btn_enter, self.btn_exit, self.btn_pull, self.btn_share,
+                 self.btn_library, self.btn_params, self.btn_serie, self.btn_piezas,
+                 self.btn_import_lib, self.btn_lib_fab, self.btn_nueva_pieza,
+                 self.btn_snapshot, self.btn_versions, self.btn_export_img)
+        for b in moved:  # parked on the page, hidden: menus and icons click them
+            b.setParent(self)
+            b.hide()
+        self.menu_analisis = menu_button("Análisis", (
+            self.btn_equiv, self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
+            self.btn_outputs, self.btn_gum, self.btn_oracle, self.btn_mason, self.btn_hipotesis,
+            self.btn_tutor))
+        self.menu_dispositivos = menu_button("Dispositivos", (
+            self.btn_iv, self.btn_smith, self.btn_punto_q, self.btn_etapa, self.btn_sparams,
+            self.btn_conmutacion, self.btn_conmutacion_bjt, self.btn_trazador,
+            self.btn_heterounion, self.btn_realimentacion, self.btn_estabilidad,
+            self.btn_compensacion, self.btn_filtros, self.btn_osciladores, self.btn_ci9,
+            self.btn_ruido, self.btn_led, self.btn_fotodetector, self.btn_celula_solar,
+            self.btn_laser))
+        self.menu_importar = menu_button("Importar", (
+            self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
+            self.btn_import_falstad))
+        self.page_header = hdr = PageHeader()
+        hdr.set_primary(self.btn_calc)
+        for b in (self.btn_new_ckt, self.btn_add_comp, self.menu_analisis,
+                  self.menu_dispositivos, self.menu_importar):
+            hdr.add_secondary(b)
+        for b in (self.btn_ejercicios, self.btn_sim):
+            hdr.add_overflow_button(b)
+        hdr.set_status(self.pill)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's spacing is the gap below
+        root.addWidget(hdr)
+
+    def _fill_view_header(self, view: Panel) -> None:
+        """«Circuito» header: clipboard icons, then Editar, Biblioteca, Versiones, Archivo."""
+        view.actions.addWidget(self.crumb)
+        for b, name, icon in ((self.btn_undo, "Deshacer", "undo-2"),
+                              (self.btn_redo, "Rehacer", "redo-2"),
+                              (self.btn_copy, "Copiar", "copy"),
+                              (self.btn_cut, "Cortar", "scissors"),
+                              (self.btn_paste, "Pegar", "clipboard-paste")):
+            view.actions.addWidget(icon_for(b, name, icon))
+        self.menu_editar = menu_button("Editar", (
+            self.btn_paste_in, self.btn_dup, self.btn_group, self.btn_ungroup, self.btn_enter,
+            self.btn_exit, self.btn_pull, self.btn_share))
+        self.menu_biblioteca = menu_button("Biblioteca", (
+            self.btn_library, self.btn_params, self.btn_serie, self.btn_piezas,
+            self.btn_import_lib, self.btn_lib_fab, self.btn_nueva_pieza))
+        self.menu_versiones = menu_button("Versiones", (
+            self.btn_snapshot, self.btn_versions, self.btn_export_img))
+        for m in (self.menu_editar, self.menu_biblioteca, self.menu_versiones):
+            m.setProperty("class", "subtle")
+            view.actions.addWidget(m)
+        from academic_core.ui.circuits_archivos import ArchivosMenu
+        self.archivos = ArchivosMenu(self, view.actions)  # CI-15 §18: menú «Archivo»
 
     # -- state -----------------------------------------------------------------------------
     def _set_state(self, state: UiState, text: str) -> None:

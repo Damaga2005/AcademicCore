@@ -705,19 +705,23 @@ class RunPresenter:
 
 
 class LabKit:
-    """Experiment / Setup / Visualization / Instruments / Results around a toolbar."""
+    """PageHeader, then Experiment / Setup / Visualization / Instruments / Results.
+
+    The page's actions live in ``page_header`` (spec §8.3): no toolbar row (D1).
+    """
 
     def __init__(self, host: QWidget, output: QTextEdit):
         root = QVBoxLayout(host)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(12)
-        self.toolbar = QHBoxLayout()
-        self.toolbar.setSpacing(8)
-        root.addLayout(self.toolbar)
+        from academic_core.ui.workspace import PageHeader
+        self.page_header = PageHeader()
+        self.page_header.layout().setContentsMargins(12, 12, 12, 0)  # the page's 12 spacing is the gap to the first panel
+        root.addWidget(self.page_header)
         self.notice = Notice("")
         root.addWidget(self.notice)
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        root.addWidget(splitter)
+        root.addWidget(splitter, 1)  # D1: the work area takes the spare height
 
         left = QVBoxLayout()
         left.setSpacing(16)

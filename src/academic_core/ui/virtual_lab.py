@@ -115,14 +115,11 @@ class VirtualLabPanel(QWidget):
             "integrador), observados al re-ejecutar el run (E0.3)")
         self.status = QLabel("LISTO")
         apply_status_style(self.status, UiState.IDLE)
-        tb = self.kit.toolbar
-        for b in (self.btn_new, self.btn_save, self.btn_load):
-            tb.addWidget(b)
-        tb.addSpacing(16)
-        for b in (self.btn_run, self.btn_replay):
-            tb.addWidget(b)
-        tb.addStretch(1)
-        tb.addWidget(self.status)
+        self.page_header = hdr = self.kit.page_header  # spec §8.3
+        hdr.set_primary(self.btn_run)
+        for b in (self.btn_new, self.btn_load, self.btn_save, self.btn_replay):
+            hdr.add_secondary(b)
+        hdr.set_status(self.status)
         explain_row = QHBoxLayout()  # they explain the last run, so they live with its result
         explain_row.setSpacing(6)
         for b in (self.btn_explain, self.btn_explain_detail):

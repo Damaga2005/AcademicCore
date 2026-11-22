@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
     QPushButton,
     QSpinBox,
     QSplitter,
@@ -43,6 +44,8 @@ from PySide6.QtWidgets import (
 )
 
 from academic_core.ui.theme import live as _C
+from academic_core.ui.signals_plots import _tok
+from academic_core.ui.workspace import Tabs, button_icon
 from academic_core.application.signals_service import SignalsService
 from academic_core.domain.circuits.signals.audio_lab import (
     AcousticAliasingEngine,
@@ -155,17 +158,24 @@ class SignalsLabPanel(QWidget):
         self._init_ui()
 
     def _init_ui(self) -> None:
+        from academic_core.ui.workspace import ListStack, PageHeader, Panel
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(12, 12, 12, 12)
-        main_layout.setSpacing(10)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(12)
 
-        # Header title
-        header = QLabel("Laboratorio de Señales y Sistemas (ETSETB / UPC)")
-        header.setStyleSheet(f"font-size: 16px; font-weight: bold; color: {_C.accent}; margin-bottom: 4px;")
-        main_layout.addWidget(header)
+        # Cabecera de la página (spec §6.4, §8.3): el título lo pone la ventana con la ruta;
+        # el subtítulo sustituye al rótulo con estilo propio (D11). Cada práctica conserva
+        # su propia acción primaria en su cuerpo (desviación D-9 del spec).
+        self.page_header = PageHeader()
+        self.page_header.set_subtitle("Laboratorio de Señales y Sistemas (ETSETB / UPC)")
+        self.page_header.layout().setContentsMargins(12, 12, 12, 0)
+        main_layout.addWidget(self.page_header)
 
-        # Tabs for laboratory experiments (11 comprehensive modules: 7 SIS + 3 TRS + 1 Audio/DTMF)
-        self.tabs = QTabWidget()
+        # Las 12 prácticas se eligen en el panel «Prácticas» (spec §7.4, D10); las
+        # etiquetas no cambian.
+        self.lista_practicas = QListWidget()
+        self.lista_practicas.setAccessibleName("Prácticas del laboratorio de señales")
+        self.tabs = ListStack(self.lista_practicas)
         self.tabs.addTab(self._create_sampling_tab(), "1. Muestreo y Aliasing")
         self.tabs.addTab(self._create_lti_zplane_tab(), "2. Sistemas LTI y Plano Z")
         self.tabs.addTab(self._create_convolution_tab(), "3. Convolución")
@@ -179,7 +189,17 @@ class SignalsLabPanel(QWidget):
         self.tabs.addTab(self._create_audio_lab_tab(), "11. Laboratorio Acústico y Audio Real")
         self.tabs.addTab(self._create_fourier_synth_tab(), "12. Síntesis de Fourier y Fenómeno de Gibbs")
 
-        main_layout.addWidget(self.tabs)
+        practicas = Panel("Prácticas")
+        practicas.add(self.lista_practicas, 1)
+        practicas.setFixedWidth(240)
+        trabajo = Panel()
+        trabajo.add(self.tabs, 1)
+        cuerpo = QSplitter(Qt.Orientation.Horizontal)
+        cuerpo.addWidget(practicas)
+        cuerpo.addWidget(trabajo)
+        cuerpo.setStretchFactor(1, 1)
+        cuerpo.setChildrenCollapsible(False)
+        main_layout.addWidget(cuerpo, 1)
 
         # Pre-populate all tabs with initial analytical curves
         self._run_sampling_analysis()
@@ -223,24 +243,24 @@ class SignalsLabPanel(QWidget):
         self.spin_fs.setValue(400.0)
         ctrl_lay.addWidget(self.spin_fs)
 
-        btn_eval_sampling = QPushButton("Analizar Muestreo y Aliasing")
+        btn_eval_sampling = QPushButton("Analizar muestreo y aliasing")
         btn_eval_sampling.setProperty("class", "primary")
         btn_eval_sampling.clicked.connect(self._run_sampling_analysis)
         ctrl_lay.addWidget(btn_eval_sampling)
 
-        btn_play_alias = QPushButton("🔊 Escuchar Tono (Aliasing Acústico)")
+        btn_play_alias = button_icon(QPushButton("Escuchar tono"), "volume-2")
         btn_play_alias.setToolTip("Sintetiza la señal analógica y la reproduce a través de la frecuencia de muestreo seleccionada para percibir auditivamente el plegamiento.")
         btn_play_alias.clicked.connect(self._play_sampling_audio)
         ctrl_lay.addWidget(btn_play_alias)
 
-        btn_stop_audio = QPushButton("⏹ Detener Audio")
+        btn_stop_audio = button_icon(QPushButton("Detener audio"), "square")
         btn_stop_audio.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop_audio)
         ctrl_lay.addStretch(1)
 
         # Right splitter: Graphic tabs on top, HTML report on bottom
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_sampling = QTabWidget()
+        self.graph_tabs_sampling = Tabs()
 
         self.plot_sampling = StemPlotWidget("Muestras Discretas x[n] y Envolvente Reconstruida x(t)")
         self.plot_sampling_spec = SamplingSpectrumPlotWidget("Réplicas Espectrales Xs(f) y Zona de Aliasing")
@@ -375,13 +395,13 @@ class SignalsLabPanel(QWidget):
         self.combo_qbits.setCurrentIndex(0)
         ctrl_lay.addWidget(self.combo_qbits)
 
-        btn_eval_lti = QPushButton("Analizar Polos, Ceros y Estabilidad")
+        btn_eval_lti = QPushButton("Analizar polos, ceros y estabilidad")
         btn_eval_lti.setProperty("class", "primary")
         btn_eval_lti.clicked.connect(self._run_lti_analysis)
         ctrl_lay.addWidget(btn_eval_lti)
 
         # Bode Group Delay toggle button
-        self.btn_toggle_gd = QPushButton("Ver Retardo de Grupo τ_g(f)")
+        self.btn_toggle_gd = QPushButton("Ver retardo de grupo τ_g(f)")
         self.btn_toggle_gd.clicked.connect(self._toggle_group_delay)
         ctrl_lay.addWidget(self.btn_toggle_gd)
 
@@ -408,7 +428,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_lti = QTabWidget()
+        self.graph_tabs_lti = Tabs()
 
         self.plot_lti_zplane = PoleZeroPlotWidget("Diagrama de Polos, Ceros y ROC (Plano Z - Interactivo)")
         self.plot_lti_zplane.pole_zero_changed.connect(self._on_pole_zero_interactively_moved)
@@ -434,7 +454,7 @@ class SignalsLabPanel(QWidget):
             new_mode = not self.plot_bode.show_group_delay
             self.plot_bode.set_group_delay_mode(new_mode)
             if hasattr(self, "btn_toggle_gd"):
-                txt = "Ver Fase ∠H(f)" if new_mode else "Ver Retardo de Grupo τ_g(f)"
+                txt = "Ver fase ∠H(f)" if new_mode else "Ver retardo de grupo τ_g(f)"
                 self.btn_toggle_gd.setText(txt)
 
     def _on_pole_zero_interactively_moved(self, poles: List[complex], zeros: List[complex]) -> None:
@@ -496,7 +516,7 @@ class SignalsLabPanel(QWidget):
             b_vals = [float(x.strip()) for x in self.edit_b.text().split(",") if x.strip()]
             a_vals = [float(x.strip()) for x in self.edit_a.text().split(",") if x.strip()]
         except ValueError:
-            self.txt_lti_res.setHtml("<p style='color:red;'>Error de formato en coeficientes para exportación.</p>")
+            self.txt_lti_res.setHtml(f"<p style='color:{_C.error_ink};'>Error de formato en coeficientes para exportación.</p>")
             return
 
         fs = self.spin_lti_fs.value() if self.spin_lti_fs.value() > 0 else None
@@ -528,7 +548,7 @@ class SignalsLabPanel(QWidget):
             b_vals = [float(x.strip()) for x in self.edit_b.text().split(",") if x.strip()]
             a_vals = [float(x.strip()) for x in self.edit_a.text().split(",") if x.strip()]
         except ValueError:
-            self.txt_lti_res.setHtml("<p style='color:red;'>Error de formato en coeficientes numéricos.</p>")
+            self.txt_lti_res.setHtml(f"<p style='color:{_C.error_ink};'>Error de formato en coeficientes numéricos.</p>")
             return
 
         fs = self.spin_lti_fs.value() if self.spin_lti_fs.value() > 0 else None
@@ -635,14 +655,14 @@ class SignalsLabPanel(QWidget):
         self.edit_conv_h = QLineEdit("0.5, 0.5")
         ctrl_lay.addWidget(self.edit_conv_h)
 
-        btn_conv = QPushButton("Calcular Convolución Lineal y Circular")
+        btn_conv = QPushButton("Calcular convolución lineal y circular")
         btn_conv.setProperty("class", "primary")
         btn_conv.clicked.connect(self._run_convolution)
         ctrl_lay.addWidget(btn_conv)
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_conv = QTabWidget()
+        self.graph_tabs_conv = Tabs()
 
         self.plot_conv = StemPlotWidget("Resultado de Convolución Discreta y[n] = (x * h)[n]")
         self.plot_conv_regimes = ConvolutionRegimesPlotWidget("Regímenes de Respuesta Temporal")
@@ -664,7 +684,7 @@ class SignalsLabPanel(QWidget):
             x_vals = [float(v.strip()) for v in self.edit_conv_x.text().split(",") if v.strip()]
             h_vals = [float(v.strip()) for v in self.edit_conv_h.text().split(",") if v.strip()]
         except ValueError:
-            self.txt_conv_res.setHtml("<p style='color:red;'>Error de formato en las muestras.</p>")
+            self.txt_conv_res.setHtml(f"<p style='color:{_C.error_ink};'>Error de formato en las muestras.</p>")
             return
 
         sig_x = Signal(
@@ -757,14 +777,14 @@ class SignalsLabPanel(QWidget):
         self.spin_aa.setValue(40.0)
         ctrl_lay.addWidget(self.spin_aa)
 
-        btn_design = QPushButton("Estimar Órdenes y Diseñar Filtro")
+        btn_design = QPushButton("Estimar órdenes y diseñar filtro")
         btn_design.setProperty("class", "primary")
         btn_design.clicked.connect(self._run_filter_design)
         ctrl_lay.addWidget(btn_design)
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_filter = QTabWidget()
+        self.graph_tabs_filter = Tabs()
 
         self.plot_filter = FrequencyResponsePlotWidget("Respuesta en Frecuencia |H(F)| y Plantilla de Tolerancia")
         self.plot_window_spec = WindowedSpectrumPlotWidget("Lectura Espectral de Ventana (Lóbulos y Atenuación)")
@@ -788,7 +808,7 @@ class SignalsLabPanel(QWidget):
         aa = self.spin_aa.value()
 
         if fa <= fp:
-            self.txt_filter_res.setHtml("<p style='color:red;'>Error: Fa debe ser mayor que Fp para paso bajo.</p>")
+            self.txt_filter_res.setHtml(f"<p style='color:{_C.error_ink};'>Error: Fa debe ser mayor que Fp para paso bajo.</p>")
             return
 
         try:
@@ -803,7 +823,7 @@ class SignalsLabPanel(QWidget):
             fir_res = self.svc.design_fir(tmpl, window_kind=WindowKind.HAMMING)
             iir_res = self.svc.design_iir_butterworth(tmpl)
         except SignalsError as err:
-            self.txt_filter_res.setHtml(f"<p style='color:red;'>Error al diseñar filtros: {err.message}</p>")
+            self.txt_filter_res.setHtml(f"<p style='color:{_C.error_ink};'>Error al diseñar filtros: {err.message}</p>")
             return
 
         html_out = [
@@ -889,14 +909,14 @@ class SignalsLabPanel(QWidget):
         self.spin_radar_fs.setValue(100.0)
         ctrl_lay.addWidget(self.spin_radar_fs)
 
-        btn_radar = QPushButton("Simular Eco y Detección de Retardo")
+        btn_radar = QPushButton("Simular eco y detección de retardo")
         btn_radar.setProperty("class", "primary")
         btn_radar.clicked.connect(self._run_radar_detection)
         ctrl_lay.addWidget(btn_radar)
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_radar = QTabWidget()
+        self.graph_tabs_radar = Tabs()
 
         self.plot_radar = CorrelationRadarPlotWidget("Correlación Cruzada Radar r_xy[τ] y Detección de Blanco")
         self.plot_spectrogram = SpectrogramPlotWidget("Espectrograma STFT del Eco Radar")
@@ -1012,7 +1032,7 @@ class SignalsLabPanel(QWidget):
         self.combo_q_type.addItems(["Mid-tread (cero en escalón)", "Mid-rise (cero en transición)"])
         ctrl_lay.addWidget(self.combo_q_type)
 
-        btn_eval_q = QPushButton("Analizar Cuantización y SQNR")
+        btn_eval_q = QPushButton("Analizar cuantización y SQNR")
         btn_eval_q.setProperty("class", "primary")
         btn_eval_q.clicked.connect(self._run_quantization)
         ctrl_lay.addWidget(btn_eval_q)
@@ -1022,12 +1042,12 @@ class SignalsLabPanel(QWidget):
         self.combo_q_dither.addItems(["Sin Dither (Truncado)", "Dither RPDF (Uniforme)", "Dither TPDF (Triangular)", "Noise Shaping (Orden 1)"])
         ctrl_lay.addWidget(self.combo_q_dither)
 
-        btn_play_q = QPushButton("🔊 Escuchar Audio Cuantizado")
+        btn_play_q = button_icon(QPushButton("Escuchar audio cuantizado"), "volume-2")
         btn_play_q.setToolTip("Escucha el efecto de reducir la resolución en bits y comprueba cómo el dither TPDF o noise shaping elimina la distorsión armónica.")
         btn_play_q.clicked.connect(self._play_quantization_audio)
         ctrl_lay.addWidget(btn_play_q)
 
-        btn_stop_q = QPushButton("⏹ Detener Audio")
+        btn_stop_q = button_icon(QPushButton("Detener audio"), "square")
         btn_stop_q.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop_q)
         ctrl_lay.addStretch(1)
@@ -1122,7 +1142,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addWidget(self.spin_fc3)
         ctrl_lay.addWidget(self.spin_b3)
 
-        btn_eval_fdm = QPushButton("Verificar Solapamiento y Espectro FDM")
+        btn_eval_fdm = QPushButton("Verificar solapamiento y espectro FDM")
         btn_eval_fdm.setProperty("class", "primary")
         btn_eval_fdm.clicked.connect(self._run_fdm)
         ctrl_lay.addWidget(btn_eval_fdm)
@@ -1243,7 +1263,7 @@ class SignalsLabPanel(QWidget):
         self.spin_trs_syms.valueChanged.connect(self._run_trs_constellation)
         ctrl_lay.addWidget(self.spin_trs_syms)
 
-        btn_eval = QPushButton("Simular Canal y Recalcular")
+        btn_eval = QPushButton("Simular canal y recalcular")
         btn_eval.clicked.connect(self._run_trs_constellation)
         ctrl_lay.addWidget(btn_eval)
 
@@ -1254,7 +1274,7 @@ class SignalsLabPanel(QWidget):
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        plot_tabs = QTabWidget()
+        plot_tabs = Tabs()
         self.plot_trs_constellation = ConstellationPlotWidget("Diagrama de Constelación I/Q")
         self.plot_trs_ber = BERWaterfallPlotWidget("Curvas de Cascada BER (Waterfall)")
         plot_tabs.addTab(self.plot_trs_constellation, "Constelación I/Q")
@@ -1356,11 +1376,11 @@ class SignalsLabPanel(QWidget):
         if hasattr(self, "plot_trs_ber"):
             eb_range = [-2.0 + 0.5 * k for k in range(37)]  # -2 to 16 dB
             colors = {
-                ModulationKind.BPSK: ("BPSK / QPSK", QColor(26, 115, 232)),
-                ModulationKind.PSK8: ("8-PSK", QColor(0, 180, 216)),
-                ModulationKind.QAM16: ("16-QAM", QColor(244, 180, 0)),
-                ModulationKind.QAM64: ("64-QAM", QColor(234, 67, 53)),
-                ModulationKind.BFSK: ("BFSK", QColor(15, 157, 88)),
+                ModulationKind.BPSK: ("BPSK / QPSK", _tok("series0")),
+                ModulationKind.PSK8: ("8-PSK", _tok("series2")),
+                ModulationKind.QAM16: ("16-QAM", _tok("warning_ink")),
+                ModulationKind.QAM64: ("64-QAM", _tok("error_ink")),
+                ModulationKind.BFSK: ("BFSK", _tok("success_ink")),
             }
             for m_k, (nm, col) in colors.items():
                 curve_ber = compute_ber_curve(m_k, eb_range)
@@ -1424,7 +1444,7 @@ class SignalsLabPanel(QWidget):
                 ci_low=max(1e-7, res.ber_ci_lower_95),
                 ci_high=max(1e-7, res.ber_ci_upper_95),
                 label=f"MC {mod_str}",
-                color=QColor(234, 67, 53),
+                color=_tok("error_ink"),
             )
 
         curr_html = self.txt_trs_const_res.toHtml()
@@ -1491,13 +1511,13 @@ class SignalsLabPanel(QWidget):
         self.spin_trs_rb.valueChanged.connect(self._run_trs_eye)
         ctrl_lay.addWidget(self.spin_trs_rb)
 
-        btn_eval = QPushButton("Generar y Capturar Ojo DSO")
+        btn_eval = QPushButton("Generar y capturar ojo DSO")
         btn_eval.clicked.connect(self._run_trs_eye)
         ctrl_lay.addWidget(btn_eval)
         ctrl_lay.addStretch(1)
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        plot_tabs = QTabWidget()
+        plot_tabs = Tabs()
         self.plot_trs_eye = EyeDiagramPlotWidget("Diagrama de Ojo DSO (Persistencia)")
         self.plot_trs_line_code = StemPlotWidget("Forma de Onda del Código de Línea x(t)")
         plot_tabs.addTab(self.plot_trs_eye, "Diagrama de Ojo DSO")
@@ -1578,7 +1598,7 @@ class SignalsLabPanel(QWidget):
                 name="x[n] Bits",
                 n_indices=indices,
                 values=sampled_vals,
-                color=QColor(26, 115, 232),
+                color=_tok("series0"),
                 envelope_curve=(t_vals[:len(test_bits) * 16], v_vals[:len(test_bits) * 16]),
             )
 
@@ -1613,7 +1633,7 @@ class SignalsLabPanel(QWidget):
         lay = QHBoxLayout(w)
 
         # Tabbed control box: Subtab 1 for Link & Noise, Subtab 2 for Stub Matching & RF
-        tab_ctrls = QTabWidget()
+        tab_ctrls = Tabs()
 
         # Page 1: Balanço d'Enllaç & Cascada de Friis
         page_link = QWidget()
@@ -1674,7 +1694,7 @@ class SignalsLabPanel(QWidget):
         self.spin_trs_bw.valueChanged.connect(self._run_trs_noise_link)
         ctrl_lay.addWidget(self.spin_trs_bw)
 
-        btn_eval = QPushButton("Recalcular Balance")
+        btn_eval = QPushButton("Recalcular balance")
         btn_eval.clicked.connect(self._run_trs_noise_link)
         ctrl_lay.addWidget(btn_eval)
         ctrl_lay.addStretch(1)
@@ -1745,11 +1765,11 @@ class SignalsLabPanel(QWidget):
         self.combo_trs_stub_term.currentIndexChanged.connect(self._run_trs_stub_matching)
         lay_stub.addWidget(self.combo_trs_stub_term)
 
-        btn_calc_stub = QPushButton("Calcular Adaptació Stub")
+        btn_calc_stub = QPushButton("Calcular adaptación con stub")
         btn_calc_stub.clicked.connect(self._run_trs_stub_matching)
         lay_stub.addWidget(btn_calc_stub)
 
-        btn_sim_sweep = QPushButton("Simular Banda S11/S21")
+        btn_sim_sweep = QPushButton("Simular banda S11/S21")
         btn_sim_sweep.clicked.connect(self._run_trs_stub_sweep)
         lay_stub.addWidget(btn_sim_sweep)
 
@@ -1766,7 +1786,7 @@ class SignalsLabPanel(QWidget):
         tab_ctrls.addTab(page_stub, "2. Adaptador Stub & .s2p")
 
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.plot_tabs_trs = QTabWidget()
+        self.plot_tabs_trs = Tabs()
         self.plot_trs_link_budget = LinkBudgetPlotWidget("Balanç d'Enllaç (Cascada de Potències)")
         self.plot_trs_smith = SmithChartPlotWidget("Carta de Smith (Adaptació d'Impedàncies)")
         self.plot_trs_sparam = SParameterPlotWidget("Paràmetres S (S11 Reflexió & S21 Transmissió)")
@@ -2174,11 +2194,8 @@ class SignalsLabPanel(QWidget):
         self._dtmf_buttons: Dict[str, QPushButton] = {}
         for r, row in enumerate(key_matrix):
             for c, key in enumerate(row):
-                btn = QPushButton(key)
-                btn.setStyleSheet(
-                    f"background-color: {_C.field}; color: {_C.accent_text}; font-weight: bold; font-size: 13px; "
-                    f"padding: 8px; border: 1px solid {_C.hairline}; border-radius: 4px;"
-                )
+                btn = QPushButton(key)  # estilo del tema, sin hoja local (D11)
+                btn.setAccessibleName(f"Tecla DTMF {key}")
                 btn.clicked.connect(lambda _checked=False, k=key: self._on_dtmf_key_clicked(k))
                 self._dtmf_buttons[key] = btn
                 grid_keys.addWidget(btn, r, c)
@@ -2212,7 +2229,7 @@ class SignalsLabPanel(QWidget):
         twist_hlay.addWidget(self.spin_dtmf_snr)
         lay_dtmf.addLayout(twist_hlay)
 
-        btn_dial_seq = QPushButton("▶ Marcar y Decodificar Cadena DTMF")
+        btn_dial_seq = button_icon(QPushButton("Marcar y decodificar cadena DTMF"), "play")
         btn_dial_seq.setProperty("class", "primary")
         btn_dial_seq.clicked.connect(self._run_dtmf_sequence_analysis)
         lay_dtmf.addWidget(btn_dial_seq)
@@ -2235,12 +2252,12 @@ class SignalsLabPanel(QWidget):
         self.spin_alias_fs.setValue(8000.0)
         lay_alias.addWidget(self.spin_alias_fs)
 
-        btn_play_orig_alias = QPushButton("🔊 Escuchar Tono Original (f0)")
+        btn_play_orig_alias = button_icon(QPushButton("Escuchar tono original (f0)"), "volume-2")
         btn_play_orig_alias.setProperty("class", "primary")
         btn_play_orig_alias.clicked.connect(lambda: self._run_aliasing_audio_analysis("original"))
         lay_alias.addWidget(btn_play_orig_alias)
 
-        btn_play_fold_alias = QPushButton("🔊 Escuchar Tono con Aliasing Muestreado")
+        btn_play_fold_alias = button_icon(QPushButton("Escuchar tono con aliasing muestreado"), "volume-2")
         btn_play_fold_alias.clicked.connect(lambda: self._run_aliasing_audio_analysis("aliased"))
         lay_alias.addWidget(btn_play_fold_alias)
         lay_alias.addStretch(1)
@@ -2271,16 +2288,16 @@ class SignalsLabPanel(QWidget):
         ])
         lay_dither.addWidget(self.combo_dither_mode)
 
-        btn_eval_dither = QPushButton("Analizar Espectro y SQNR")
+        btn_eval_dither = QPushButton("Analizar espectro y SQNR")
         btn_eval_dither.setProperty("class", "primary")
         btn_eval_dither.clicked.connect(lambda: self._run_dither_audio_analysis(play=False))
         lay_dither.addWidget(btn_eval_dither)
 
-        btn_play_dither = QPushButton("🔊 Reproducir Audio Cuantizado")
+        btn_play_dither = button_icon(QPushButton("Reproducir audio cuantizado"), "volume-2")
         btn_play_dither.clicked.connect(lambda: self._run_dither_audio_analysis(play=True))
         lay_dither.addWidget(btn_play_dither)
 
-        btn_play_orig_dither = QPushButton("🔊 Reproducir Audio Original")
+        btn_play_orig_dither = button_icon(QPushButton("Reproducir audio original"), "volume-2")
         btn_play_orig_dither.clicked.connect(self._play_dither_orig_audio)
         lay_dither.addWidget(btn_play_orig_dither)
         lay_dither.addStretch(1)
@@ -2312,16 +2329,16 @@ class SignalsLabPanel(QWidget):
         self.combo_filter_sig.addItems(["Barrido Chirp FM", "Ruido Blanco", "Tono Puro 1 kHz"])
         lay_filt.addWidget(self.combo_filter_sig)
 
-        btn_eval_filt = QPushButton("Analizar Filtro")
+        btn_eval_filt = QPushButton("Analizar filtro")
         btn_eval_filt.setProperty("class", "primary")
         btn_eval_filt.clicked.connect(lambda: self._run_filter_audio_analysis(play=False))
         lay_filt.addWidget(btn_eval_filt)
 
-        btn_play_filt = QPushButton("🔊 Escuchar Audio Filtrado")
+        btn_play_filt = button_icon(QPushButton("Escuchar audio filtrado"), "volume-2")
         btn_play_filt.clicked.connect(lambda: self._run_filter_audio_analysis(play=True))
         lay_filt.addWidget(btn_play_filt)
 
-        btn_play_orig_filt = QPushButton("🔊 Escuchar Original")
+        btn_play_orig_filt = button_icon(QPushButton("Escuchar original"), "volume-2")
         btn_play_orig_filt.clicked.connect(self._play_filter_orig_audio)
         lay_filt.addWidget(btn_play_orig_filt)
         lay_filt.addStretch(1)
@@ -2331,28 +2348,28 @@ class SignalsLabPanel(QWidget):
         page_wav = QWidget()
         lay_wav = QVBoxLayout(page_wav)
         lay_wav.setContentsMargins(0, 4, 0, 0)
-        btn_load_wav = QPushButton("📁 Cargar Archivo .WAV...")
+        btn_load_wav = button_icon(QPushButton("Cargar archivo .WAV…"), "folder-open")
         btn_load_wav.setProperty("class", "primary")
         btn_load_wav.clicked.connect(self._load_wav_file_dialog)
         lay_wav.addWidget(btn_load_wav)
 
-        btn_export_wav = QPushButton("💾 Exportar Buffer Actual a .WAV...")
+        btn_export_wav = button_icon(QPushButton("Exportar buffer actual a .WAV…"), "save")
         btn_export_wav.clicked.connect(self._export_wav_file_dialog)
         lay_wav.addWidget(btn_export_wav)
 
-        btn_play_buf = QPushButton("🔊 Reproducir Buffer de Audio Actual")
+        btn_play_buf = button_icon(QPushButton("Reproducir buffer de audio actual"), "volume-2")
         btn_play_buf.clicked.connect(self._play_current_buffer)
         lay_wav.addWidget(btn_play_buf)
 
         self.lbl_wav_info = QLabel("Buffer: vacío (genere o cargue audio)")
-        self.lbl_wav_info.setStyleSheet(f"color: {_C.secondary}; font-size: 11px;")
+        self.lbl_wav_info.setObjectName("CardStatus")  # texto secundario del tema (D11)
         lay_wav.addWidget(self.lbl_wav_info)
         lay_wav.addStretch(1)
         self.stack_audio_ctrls.addWidget(page_wav)
 
         ctrl_lay.addWidget(self.stack_audio_ctrls)
 
-        btn_stop = QPushButton("⏹ Detener Toda Reproducción")
+        btn_stop = button_icon(QPushButton("Detener toda reproducción"), "square")
         btn_stop.setProperty("class", "danger")
         btn_stop.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop)
@@ -2360,7 +2377,7 @@ class SignalsLabPanel(QWidget):
 
         # Right Splitter: Graphic tabs on top, HTML report on bottom
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_audio = QTabWidget()
+        self.graph_tabs_audio = Tabs()
 
         self.plot_audio_osc = AudioOscilloscopeWidget("Osciloscopio de Audio (Dominio Temporal)")
         self.plot_audio_spec = AudioSpectrumPlotWidget("Espectro de Frecuencia FFT (Magnitud en dBFS)")
@@ -2629,11 +2646,11 @@ class SignalsLabPanel(QWidget):
             self.plot_audio_spec.set_audio(samples, sample_rate=fs)
             self.txt_audio_res.setHtml(f"<h3>Archivo WAV Cargado con Éxito</h3><p>Ruta: <code>{path}</code><br>Frecuencia de muestreo: <b>{fs} Hz</b> | Duración: <b>{dur_s:.2f} s</b></p>")
         except Exception as e:
-            self.txt_audio_res.setHtml(f"<p style='color:red;'>Error al cargar archivo WAV: {e}</p>")
+            self.txt_audio_res.setHtml(f"<p style='color:{_C.error_ink};'>Error al cargar archivo WAV: {e}</p>")
 
     def _export_wav_file_dialog(self) -> None:
         if not self._current_audio_buffer:
-            self.txt_audio_res.setHtml("<p style='color:red;'>El buffer de audio está vacío. Genere o marque un tono primero.</p>")
+            self.txt_audio_res.setHtml(f"<p style='color:{_C.error_ink};'>El buffer de audio está vacío. Genere o marque un tono primero.</p>")
             return
         path, _ = QFileDialog.getSaveFileName(self, "Guardar Archivo WAV", "audio_export.wav", "Archivos WAV (*.wav)")
         if not path:
@@ -2642,7 +2659,7 @@ class SignalsLabPanel(QWidget):
             save_wav_file(path, self._current_audio_buffer, sample_rate=self._current_audio_fs)
             self.txt_audio_res.setHtml(f"<h3>Archivo WAV Exportado con Éxito</h3><p>Guardado en: <code>{path}</code></p>")
         except Exception as e:
-            self.txt_audio_res.setHtml(f"<p style='color:red;'>Error al exportar archivo WAV: {e}</p>")
+            self.txt_audio_res.setHtml(f"<p style='color:{_C.error_ink};'>Error al exportar archivo WAV: {e}</p>")
 
     def _play_current_buffer(self) -> None:
         if self._current_audio_buffer:
@@ -2714,29 +2731,29 @@ class SignalsLabPanel(QWidget):
         self.combo_fourier_smooth.currentIndexChanged.connect(lambda _: self._run_fourier_synth_analysis())
         ctrl_lay.addWidget(self.combo_fourier_smooth)
 
-        btn_eval_fourier = QPushButton("Sintetizar Serie de Fourier")
+        btn_eval_fourier = QPushButton("Sintetizar serie de Fourier")
         btn_eval_fourier.setProperty("class", "primary")
         btn_eval_fourier.clicked.connect(lambda: self._run_fourier_synth_analysis())
         ctrl_lay.addWidget(btn_eval_fourier)
 
-        btn_play_fourier = QPushButton("🔊 Escuchar Timbre Sintetizado")
+        btn_play_fourier = button_icon(QPushButton("Escuchar timbre sintetizado"), "volume-2")
         btn_play_fourier.setToolTip("Reproduce el audio del timbre armónico sintetizado con K armónicos.")
         btn_play_fourier.clicked.connect(lambda: self._play_fourier_audio(smoothed=False))
         ctrl_lay.addWidget(btn_play_fourier)
 
-        btn_play_smoothed = QPushButton("🔊 Escuchar con Filtro Lanczos")
+        btn_play_smoothed = button_icon(QPushButton("Escuchar con filtro Lanczos"), "volume-2")
         btn_play_smoothed.setToolTip("Reproduce el audio suavizado sin el rizado de alta frecuencia de Gibbs.")
         btn_play_smoothed.clicked.connect(lambda: self._play_fourier_audio(smoothed=True))
         ctrl_lay.addWidget(btn_play_smoothed)
 
-        btn_stop_fourier = QPushButton("⏹ Detener Audio")
+        btn_stop_fourier = button_icon(QPushButton("Detener audio"), "square")
         btn_stop_fourier.clicked.connect(AudioPlaybackService.stop)
         ctrl_lay.addWidget(btn_stop_fourier)
         ctrl_lay.addStretch(1)
 
         # Right Splitter: Graphic tabs on top, HTML report on bottom
         right_splitter = QSplitter(Qt.Orientation.Vertical)
-        self.graph_tabs_fourier = QTabWidget()
+        self.graph_tabs_fourier = Tabs()
 
         self.plot_fourier_gibbs = GibbsOscilloscopeWidget("Forma de Onda Reconstruida y Rizado de Gibbs")
         self.plot_fourier_bars = HarmonicBarPlotWidget("Espectro de Magnitud de Armónicos |c_k|")

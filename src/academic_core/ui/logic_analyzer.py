@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QThreadPool, Qt
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QAbstractItemView, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -66,20 +66,16 @@ class LogicAnalyzerPanel(QWidget):
         self.state = UiState.IDLE
         self.pool = QThreadPool(self)
         from PySide6.QtWidgets import QSplitter
-        from academic_core.ui.workspace import Panel
+        from academic_core.ui.workspace import PageHeader, Panel
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
-        # -- tools: circuit + capture actions ----------------------------------------
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
-        tools.addWidget(QLabel("Circuito"))
+        # -- circuit selector (it lives in «Configuración», spec §8.3) ----------------
         self.demo = QComboBox()
         self.demo.setAccessibleName("Circuito")
         self.demo.setToolTip("Circuito digital de ejemplo (construido de nuevo por el servicio de aplicación)")
         self._fill_demos()
-        tools.addWidget(self.demo, 1)
         self.btn_run = QPushButton("&Capturar")
         self.btn_run.setProperty("class", "primary")
         self.btn_run.setToolTip("Ejecuta el circuito y captura (motor real)")
@@ -91,22 +87,29 @@ class LogicAnalyzerPanel(QWidget):
         self.btn_load.setToolTip("Abre un archivo digital-trace/1 (no se ejecuta ningún circuito)")
         self.btn_replay = QPushButton("&Repetir traza")
         self.btn_replay.setToolTip("Repite la traza mostrada y compara digests")
-        for b in (self.btn_run, self.btn_verify, self.btn_save, self.btn_load, self.btn_replay):
-            tools.addWidget(b)
-        layout.addLayout(tools)
-
         self.context_label = QLabel("")  # what the selected circuit is (from the service)
         self.context_label.setObjectName("CardStatus")
         self.context_label.setWordWrap(True)
-        layout.addWidget(self.context_label)
         self.status = QLabel("EN ESPERA")
         self.status.setAccessibleName("Estado de la captura")
         apply_status_style(self.status, UiState.IDLE)
-        self.status.setWordWrap(True)
-        layout.addWidget(self.status, 0, Qt.AlignmentFlag.AlignLeft)  # a pill like the other labs, not a full-width band
+        self.page_header = hdr = PageHeader()  # spec §8.3
+        hdr.set_primary(self.btn_run)
+        for b in (self.btn_verify, self.btn_replay):
+            hdr.add_secondary(b)
+        for b in (self.btn_save, self.btn_load):
+            hdr.add_overflow_button(b)
+        hdr.set_status(self.status)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's 12 spacing is the gap to the first panel
+        layout.addWidget(hdr)
 
-        # -- setup (inputs): channels, capture window, trigger --------------------------
+        # -- setup (inputs): circuit, channels, capture window, trigger -----------------
         setup = Panel("Configuración")
+        circuit_label = QLabel("Circuito")
+        circuit_label.setProperty("role", "key")
+        setup.add(circuit_label)
+        setup.add(self.demo)
+        setup.add(self.context_label)
         channels_label = QLabel("Canales (sonda → nodo, estado inicial)")
         channels_label.setProperty("role", "key")
         setup.add(channels_label)
@@ -122,24 +125,36 @@ class LogicAnalyzerPanel(QWidget):
         self.edge.addItems(EDGES)
         self.pre = QLineEdit("0.5")
         self.post = QLineEdit("1")
-        window_form, trigger_form = QFormLayout(), QFormLayout()
-        for f in (window_form, trigger_form):
-            f.setVerticalSpacing(8)
-        for form, widget, label, tip in (
-                (window_form, self.start, "Inicio / armar desde (s)", "Inicio de la ventana de captura o del armado del disparo"),
-                (window_form, self.end, "Fin / armar hasta (s)", "Fin de la ventana de captura o del armado del disparo"),
-                (trigger_form, self.trigger_channel, "Canal de disparo", "Canal cuyo flanco inicia la captura"),
-                (trigger_form, self.edge, "Flanco de disparo", "RISING = BAJO→ALTO, FALLING = ALTO→BAJO, BOTH = cualquiera"),
-                (trigger_form, self.pre, "Pre-disparo (s)", "Tiempo que se conserva antes del disparo"),
-                (trigger_form, self.post, "Post-disparo (s)", "Tiempo que se conserva después del disparo")):
+        # Label above each field (D8, §7.9), two per row so the channel list keeps its height.
+        from PySide6.QtWidgets import QGridLayout
+        window_grid, trigger_grid = QGridLayout(), QGridLayout()
+        for g in (window_grid, trigger_grid):
+            g.setHorizontalSpacing(8)
+            g.setVerticalSpacing(4)
+            g.setColumnStretch(0, 1)
+            g.setColumnStretch(1, 1)
+        cells = (
+            (window_grid, 0, self.start, "Inicio / armar desde (s)", "Inicio de la ventana de captura o del armado del disparo"),
+            (window_grid, 1, self.end, "Fin / armar hasta (s)", "Fin de la ventana de captura o del armado del disparo"),
+            (trigger_grid, 0, self.trigger_channel, "Canal de disparo", "Canal cuyo flanco inicia la captura"),
+            (trigger_grid, 2, self.edge, "Flanco de disparo", "RISING = BAJO→ALTO, FALLING = ALTO→BAJO, BOTH = cualquiera"),
+            (trigger_grid, 4, self.pre, "Pre-disparo (s)", "Tiempo que se conserva antes del disparo"),
+            (trigger_grid, 5, self.post, "Post-disparo (s)", "Tiempo que se conserva después del disparo"))
+        for grid, i, widget, label, tip in cells:
             widget.setToolTip(tip)
             widget.setAccessibleName(label)
-            form.addRow(SHORT_LABEL.get(label, label), widget)
-        for title, form in (("Ventana de captura", window_form), ("Disparo", trigger_form)):
+            caption = QLabel(SHORT_LABEL.get(label, label))
+            caption.setProperty("role", "key")
+            caption.setBuddy(widget)
+            row, col = (i // 2) * 2, i % 2
+            span = 2 if widget in (self.trigger_channel, self.edge) else 1  # long texts: full width
+            grid.addWidget(caption, row, col, 1, span)
+            grid.addWidget(widget, row + 1, col, 1, span)
+        for title, grid in (("Ventana de captura", window_grid), ("Disparo", trigger_grid)):
             head = QLabel(title)
             head.setObjectName("PanelTitle")
             setup.add(head)
-            setup.body.addLayout(form)
+            setup.body.addLayout(grid)
         setup.body.addStretch(1)
 
         # -- visualization + instruments: waveform and trigger readout ------------------
@@ -199,11 +214,11 @@ class LogicAnalyzerPanel(QWidget):
         main.setSizes([340, 800])
         setup.setMinimumWidth(300)
         self.workspace = main
-        from PySide6.QtWidgets import QTabWidget
         from academic_core.ui.digital_editor import DigitalEditorPage
+        from academic_core.ui.workspace import Tabs
         self.editor = DigitalEditorPage(self.digital)
         self.editor.applied.connect(self._design_applied)
-        self.tabs = QTabWidget()
+        self.tabs = Tabs()
         self.tabs.addTab(main, "Captura")
         self.tabs.addTab(self.editor, "Editor de circuito")
         layout.addWidget(self.tabs, 1)

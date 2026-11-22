@@ -1,7 +1,7 @@
 # Diseño: sistema visual y shell de AcademicCore (subproyecto A) — v3
 
 > **Fecha:** 2026-11-20. **Estado:** APROBADO por el usuario (2026-11-20) /
-> PENDIENTE DE IMPLEMENTAR (no iniciado). Sustituye a v1 (`9aa96472`) y v2 (sin commit).
+> EN IMPLEMENTACIÓN: fases 0–4 hechas, 5a implementada (regresión amplia repetida en Linux sin fallos atribuidos a 5a, con 4 tests sin terminar y fallos previos abiertos), 5b, 5c y 5d implementadas y verificadas en Linux con sus tests y la regresión §11.2; fase 6 (documentación) hecha; fase 7 (verificación §11) hecha en Linux, **no certificada**: falta Windows, CI y la comparación lado a lado con las maquetas (ver «Registro de implementación» al final). Sustituye a v1 (`9aa96472`) y v2 (sin commit).
 > **Objetivo:** máxima fidelidad a las cinco maquetas aportadas por el usuario,
 > sin copiar datos inventados y sin bajar de los mínimos de accesibilidad.
 > **Regla de lectura:** cada valor de este documento es normativo. Si un valor
@@ -101,6 +101,12 @@ Las maquetas se contradicen. Manda esta tabla:
 | D-4 | Pestañas de 14 en lugar de 15 | Un solo tamaño de cuerpo; la diferencia queda dentro del error de medida |
 | D-5 | Pill de 24 en lugar de 17 | Qt deja de redondear si el radio supera la mitad del alto (comprobado: 18 y 22 px salen rectas, 24 y 28 redondas) |
 | D-6 | Título de panel en 400 | La maqueta no usa negrita en las cabeceras; DS limita a dos pesos (400/600), y la cabecera ya se distingue por su fondo |
+| D-7 | Circuitos: las cinco vistas del panel «Circuito» siguen siendo los botones de sección sobre un `QStackedWidget`, no `Tabs` (§8.3) | Nueve ficheros de test usan `view_stack` y siete los `btn_view_*`; el aspecto es el de pestañas. Se revisa con el subproyecto B (lienzo) |
+| D-8 | Circuitos: «Archivo ▾» (CI-15 §18) en la cabecera de «Circuito», junto a Editar, Biblioteca y Versiones | No está en la tabla de §8.3, pero sus 20 entradas deben seguir alcanzables (invariante 6) |
+| D-9 | Señales: el `PageHeader` lleva miga, título y subtítulo, sin primaria ni secundarias; cada práctica conserva su propia acción primaria (y sus «Escuchar…»/«Detener…») en su cuerpo | La primaria de §8.3 («Analizar muestreo y aliasing») solo existe en la práctica 1: en la cabecera estaría deshabilitada en 11 de las 12 prácticas. Con una práctica visible a la vez, la regla de una primaria se cumple (test por práctica) |
+| D-11 | Resumen de asignatura: la cabecera compartida muestra solo la primaria «Crear asignatura…»; «Nuevo» y «Registrar nota» aparecen en Actividades, Notas y Planificación | Comportamiento ya decidido y con test antes del spec («nada que añadir desde un resumen», `test_ux_polish`, `test_ux_shell`); el spec los listaba también en Resumen |
+| D-12 | Panel de contexto de Aprender de 260 (248 del panel «Árbol académico» + 12 de margen) y 220 en ventana estrecha | §6.5 da 248 al panel; el margen izquierdo de 12 lo separa del rail. La anchura estrecha (220) es la de antes |
+| D-10 | Matemáticas: la navegación de pasos (`chevron-left`, `chevron-right`, `play`) va en la barra de la pestaña «Pasos», no en la cabecera de un panel «Pasos» | «Pasos» es una pestaña de `Tabs` (Pasos \| Gráfica \| Gráfica 3D), no un `Panel`; los iconos quedan junto a la posición y «Fórmulas» |
 
 ## 4. Tokens
 
@@ -828,3 +834,623 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 | Oscuro | `error_ink` #FF8A80 | `error_bg` #3D1917 | 6.81 | 4.5 | Pasa |
 | Oscuro | `info_ink` #9DBBDA | `info_bg` #1E2A36 | 7.33 | 4.5 | Pasa |
 | Oscuro | `idle_ink` #A0A0A0 | `idle_bg` #262626 | 5.79 | 4.5 | Pasa |
+
+## Registro de implementación
+
+### Fase 0 (2026-11-20)
+
+- §8.0.1 y §8.0.2 aplicados tal cual: `win.aerospace_panel` (`OrbitPanel`),
+  `win.sessions_panel` / `plan_panel` / `mastery_panel`; sin alias.
+  `PlanPanel.practice_requested` y `SessionsPanel.attempt_submitted` sustituyen
+  a los acoplamientos de la tabla de §8.0.2.
+- D1 (stretch 1 en `LabKit` y en Sesiones; pill `Fixed` en vertical), D2
+  (`Expanding` en el rail actual), D5 (`QDoubleSpinBox` y `QPlainTextEdit` en el
+  QSS), D6 (pill de 24 fijos, padding 0×10) y D12 (`EmptyState` reserva el alto
+  del título partido).
+- **Tests actualizados fuera de la lista cerrada de §8.0** (misma intención):
+  recuento de páginas 17 → 20 en `test_ui.py`, `test_ui_authoring.py`,
+  `test_ui_engineering.py`, `test_ux_shell.py` y `test_product_navigation.py`;
+  `test_ux_shell.py::test_aerospace_module_lands_on_orbit_not_simulation`;
+  `test_ux_practice.py::test_submit_grades_…` y el de estado vacío (dominio y
+  plan se leen de su página); `test_ui_resizable_panels.py` de circuitos
+  (`host = panel`).
+- **Desviación del umbral de §8.0.3:** `aerospace_panel.minimumSizeHint().width()
+  ≤ 700` solo se cumple con `QT_QPA_FONTDIR` (las fuentes reales). Con la
+  fuente de reserva *offscreen* mide **978 px**; el test exige ≤ 700 con
+  `QT_QPA_FONTDIR` y, sin él, < ancho de Circuitos y ≤ 1000.
+
+### Fase 1 (2026-11-20)
+
+- Tokens §4.1 en `theme.py` (`LIGHT`/`DARK`): valores nuevos de la tabla y los
+  seis tokens nuevos (`card_header`, `inset`, `control`, `control_hover`,
+  `control_pressed`, `badge_bg`); `accent_soft` oscuro pasa de `rgba` a opaco.
+  Tokens no cromáticos de §4.2–4.3 como campos con valor por defecto
+  (`font_*`, `radius_*`, `space`, `control_compact`/`control_standard`, `motion_*`).
+- QSS §9 aplicado. Las reglas de `NavTree`, `nav-group`/`nav-item`,
+  `PageHeader`, `PanelHeader` y `content-tabs` aún no tienen widget (fases 3–4).
+  Además, por uso de token de §4: `Metric` sobre `inset` con valor de 18 px,
+  `ContextChip` sobre `control` y campos con `radius_md`.
+- Densidad §4.3: `main_window` pone `density` = `standard` en Inicio, las 4
+  páginas de asignatura, Biblioteca, Documentos y Ajustes, y `compact` en el resto.
+- **Alcance no cubierto:** los `font-size` del QSS que no tienen token (20, 18, 24,
+  40 px: `CardTitle`, `SectionTitle`, `DialogTitle`, `Display`) siguen literales
+  hasta las fases 3–5, donde cambian los widgets que los usan.
+- Anexo A como `tests/test_theme_contrast.py` (80 pares, la fórmula se calcula
+  sobre los `Tokens` vivos). `tests/test_theme_no_hex.py` con tres excepciones
+  listadas: `signals_plots.py` y `signals_lab.py` (D11, fase 5c) y
+  `exporta_pasos.py` (la exportación es papel blanco a propósito); el test falla
+  si una excepción deja de hacer falta.
+
+### Fase 2 (2026-11-20)
+
+- Versión fijada: `lucide-static` **1.69.0** (2026-11-05; la más reciente con
+  más de dos semanas). Tarball de npm con integridad sha512 comprobada contra el
+  registro. Los 32 nombres de la tabla de §5 existen en esa versión, `ellipsis`
+  incluido.
+- Copiados sin cambios a `resources/icons/lucide/` con `LICENSE` (ISC), `README.md`
+  y `SHA256SUMS`; anotado en `THIRD_PARTY_NOTICES.md` y en `datas` de
+  `packaging/windows/academicore.spec` (el empaquetado no se ha probado).
+- `ui/icons.py`: `make_icon(name, normal, active, px=16)` y `icon_pixmap` con caché
+  por (nombre, color, tamaño), DPR 2 y trazo de 1,5 px a tamaño final.
+  `shell.make_icon` conserva su firma y pinta a 18 px; `_path_for` eliminado. El
+  rail usa `house`, `graduation-cap`, `clipboard-check`, `circuit-board` y
+  `settings`, y `panel-left-close`/`panel-left-open` para plegar.
+- `tests/test_icons_present.py`: existencia de los 32 SVG, sumas, `QIcon` no nulo,
+  que el pintado usa el token (±1 por canal donde se solapan trazos) y el estado
+  activo. Lo visual (aspecto a 16/18 px) no se ha comprobado a ojo.
+
+### Fase 3 (2026-11-20)
+
+- En `ui/workspace.py`:
+  - **Nuevos:** `IconButton(name, icon)`, `Tabs`, `PageHeader` y `density_of`.
+  - **Reescritos con la misma API:** `Panel`, `Metric`, `KeyValueList` y `EmptyState`.
+    `KeyValueGrid` es otro nombre de `KeyValueList`.
+  - **Uso en páginas:** ninguna página usa todavía `PageHeader` ni `Tabs`; llegan en las
+    fases 4 y 5. `Panel`, `Metric`, `KeyValueList` y `EmptyState` sí cambian de aspecto
+    en todas las páginas desde ya.
+- Decisiones y desviaciones:
+  - **Orden de argumentos de `IconButton`:** va el nombre primero para que
+    `IconButton("")` lance `ValueError`, como pide §11.1. Si falta el icono, también
+    lanza `ValueError`.
+  - **Alto del panel plegado:** mide **34 px**, que son la cabecera de 32 más el borde
+    de 1 px arriba y abajo. `PanelHeader` no lleva `min-height` en el QSS, porque Qt lo
+    suma al divisor y salían 33 px. El alto lo fija `Panel`.
+  - **Estado de plegado:** se guarda en `QSettings` `panel/<page>/<title>` solo si se
+    pasa `page=`.
+  - **Paneles sin título:** un panel sin título ni acciones no muestra la banda de
+    cabecera (hay 25 `Panel()` sin título).
+  - **Bloque clave-valor vacío:** `KeyValueList` sin filas se oculta, para que no quede
+    una caja gris vacía. Para colorear un valor hace falta un `UiState` real; cualquier
+    otra cosa da `TypeError`.
+  - **Desbordamiento del `PageHeader`:** el título se queda con al menos
+    min(su ancho, 240) px. Las secundarias que no caben pasan al «…» empezando por la
+    última, y el título se recorta con su texto completo en el tooltip.
+  - **Botón del `EmptyState`:** es primario solo si el `PageHeader` de su página no
+    tiene una primaria habilitada.
+- **No hecho en esta fase:**
+  - los dos bloques clave-valor en paralelo a partir de 480 px (§7.5);
+  - campos (§7.9) y tablas (§7.10).
+
+  Quedan para cuando cada página los use (fase 5).
+- El cuerpo de `Panel` sigue siendo un layout del propio panel (el contenido es hijo
+  directo, como esperan `test_ui_exercises_*` y `test_ui_resizable_panels`); plegar
+  oculta los hijos visibles y desplegar muestra exactamente esos.
+- `tests/test_ui_components.py`: 17 tests.
+
+### Fase 4 (2026-11-20)
+
+- `ui/shell.py`:
+  - `NavTree` sustituye a `NavRail`, que se conserva como alias.
+    - Medidas: 224 de ancho desplegado y 64 plegado.
+    - Estructura: grupos con sus secciones como subítems, y Ajustes con los atajos
+      Apariencia, Datos y Acerca de en el bloque inferior.
+    - Dibujo: guía vertical y marcador del activo, chevron e insignia.
+    - Estado: el plegado de cada grupo se guarda en `shell/nav_expanded/<area>`.
+    - Teclado: `←` pliega y `→` despliega el grupo con foco.
+    - API: `items` (las 20 rutas), `subitems`, `set_route`, `set_badge`,
+      `width_changed` y `settings_section_requested`.
+  - `TopBar` de 48 px a todo el ancho: isotipo propio (`resources/icons/brand.svg`) y
+    marca, búsqueda de 320×32 centrada en la ventana, y chip con icono.
+  - `SectionBar` se borra.
+- `main_window`:
+  - Estructura de §6.1: barra superior, y debajo el rail junto a `page_header` + cuerpo.
+  - Menú nativo y barra de estado ocultos. `F11` se queda en la ventana.
+  - Paleta: tres comandos (`("command", fn)` en `SearchDialog`).
+  - `focus_settings_section` responde a los atajos del rail.
+  - Insignia de Inicio = número de plazos que lista Inicio (`deadlines_counted`).
+- **Desviaciones y decisiones:**
+  - **Un solo `PageHeader` del shell** (`win.page_header`, encima del panel de
+    contexto y de la página), no uno dentro de cada página. Así `_pages[target]` sigue
+    siendo la página (invariante 5 y tests de §8.0). En esta fase lleva miga y título;
+    la primaria y la pill de cada ruta se conectan en la fase 5.
+  - **Mensajes de la barra de estado:** siguen existiendo (`statusBar().showMessage`) y
+    se ven en la barra superior (`topbar.notice`), para que no se pierdan con la barra
+    oculta.
+  - **Grupo que contiene el activo:** no se marca como pulsado. Lleva
+    `holdsActive=true` (texto 600 e icono `accent_text`), y la pastilla es solo del
+    ítem activo. Si se navega a una ruta de un grupo plegado, el grupo se despliega.
+  - **Alturas de las filas del rail:** las fija el código y no el QSS, porque Qt suma
+    el borde de 2 px al `min-height` de §9 y las filas medían 32 en lugar de 28.
+  - **Rail a 900 px de alto:** no cabe entero (909 px), así que hace scroll. La barra
+    de 8 px ocupa el margen derecho y el ítem activo conserva sus 208 px.
+- Tests actualizados a la nueva intención:
+  - `test_ux_shell.py`: activo por ruta; secciones en el rail en lugar de la
+    `SectionBar`; miga en `page_header`; ventana de 1440 px en el test de secciones,
+    porque a 800 px el rail se pliega solo.
+  - `test_ux_practice.py`: Dominio activo bajo Aprender.
+- `tests/test_shell_navtree.py`: 13 tests.
+- **Nota de tiempos:** cada test que muestra la ventana tarda unos 14 s offscreen
+  (`setStyleSheet` sobre la ventana visible tarda unos 6 s, igual que en el commit
+  anterior). Un `faulthandler_timeout` de 40 s lo confunde con un cuelgue.
+
+### Fase 5a (2026-11-21)
+
+- **Laboratorio, Análisis y Lógica digital** llevan su propio `PageHeader` (§8.3); el
+  del shell se oculta en esas rutas y `_sync_context` pone miga y título en el de la
+  página (`page.page_header`). Sus migas también navegan.
+  - Laboratorio: P «Añadir y ejecutar»; S «Nueva sesión», «Cargar…», «Guardar…»,
+    «Repetir el último»; pill LISTO. «Explicar…» sigue en Resultados.
+  - Análisis: P «Ejecutar»; S «Encolar»; «…»: Cancelar, Reanudar, Arreglar; pill LISTO.
+    El `EmptyState` «Ejecutar análisis» queda secundario (regla de §6.4, ya en fase 3).
+  - Lógica digital: P «Capturar»; S «Verificar repetición», «Repetir traza»; «…»:
+    Guardar traza…, Cargar traza…; pill EN ESPERA. Selector «Circuito» y su descripción
+    dentro de «Configuración»; `Tabs` Captura | Editor de circuito.
+- `LabKit` sin fila de toolbar: `kit.page_header` ocupa su sitio (D1).
+- `PageHeader`:
+  - `add_overflow_button(btn)`: mueve un botón existente al «…»; la acción hace
+    `click()` y copia su habilitación cada vez que se abre el menú, así la cola de
+    simulaciones sigue decidiendo cuándo se puede Cancelar, Reanudar o Arreglar.
+  - `minimumSizeHint` ya no suma las secundarias (pasan al «…»), así que el header no
+    ensancha su página.
+  - Botones a 32 de alto fijados en `_reflow` (tras el pulido la QSS los dejaba en 36
+    y la fila de 32 los recortaba). Fila 1 de 24 (20 + el hueco de 4) para que la pill
+    de 24 no se recorte; el alto total sigue siendo 80.
+  - Dentro de una página el margen inferior es 0: el espaciado de 12 de la página es el
+    hueco hasta el primer panel.
+- `Tabs`: solo la pestaña visible fija el tamaño mínimo. Antes el «Editor de circuito»
+  (1187 px de mínimo) obligaba a Lógica digital a 1191 px y a scroll horizontal a
+  989 px; era previo a esta fase.
+- **Defectos de la fase 4 vistos en las capturas y corregidos aquí:**
+  - Rail: `QToolButton` centraba icono y texto en filas `Expanding`; los subítems
+    salían centrados y el icono pegado al texto. `_NavButton` pinta ahora icono (x 8)
+    y texto (x 34 en grupos, 40 en subítems) alineados a la izquierda.
+  - `topbar.notice` (p. ej. la ruta de la base de datos) se pintaba encima de la
+    búsqueda a 989 px. Ahora vive entre la búsqueda y el chip, elidido, con el texto
+    completo en el tooltip.
+- Tests:
+  - Nuevo `tests/test_single_primary.py` (6): una primaria visible y las acciones de
+    §8.3 en las tres rutas; el «…» sigue la habilitación de la cola; `EmptyState`
+    secundario; selector en Configuración y `Tabs`. **Solo cubre estas tres rutas:**
+    a 1440×900 otras rutas aún muestran dos primarias (Biblioteca, Documentos,
+    Circuitos, Sesiones, Plan); entran en las fases 5b–5d.
+  - `test_shell_navtree.py` (+2, 15): aviso largo nunca sobre la búsqueda (1440 y
+    989); filas del rail alineadas a la izquierda. Los dos fallan con el `shell.py`
+    de la fase 4 (`818 >= 879`, `96 <= 44`) y pasan con el nuevo.
+- Capturas (§11.3) de las tres rutas en claro y oscuro a 1440×900 y 989×575, comparadas
+  con las maquetas 3 y «digital logic». Diferencias que quedan, a propósito: la maqueta
+  pone el editor de esquema dentro de Laboratorio y el estado como texto verde; aquí se
+  conservan los paneles de `LabKit` y la pill de §6.4.
+- **Verificación de la fase 5a (incompleta, no certificada):**
+  - Pasan: `tests/test_single_primary.py` (6) y los 2 tests nuevos de
+    `test_shell_navtree.py` (filtrados con `-k`). Comando:
+    `QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:/Windows/Fonts python -m pytest <fichero> -q -p no:cacheprovider`.
+  - La regresión amplia (los ficheros de §11.2 más `test_circuits_ci*.py` y
+    `test_e0*.py`, 9989 tests, `-n 8`) **no terminó**. Una ejecución la cortó el
+    `timeout 3000` al 69 % sin resumen; hasta ahí mostraba 11 `F` y 8 `E` sin
+    identificar. Otra murió con `can't start new thread` (procesos de una ejecución
+    anterior). La última se detuvo a petición del usuario. **No se sabe** si esos
+    fallos son de esta fase o previos: hay que repetirla (≈75 min) y comparar cada
+    fallo con HEAD~1.
+  - CI no se ha ejecutado (commits `[skip ci]`).
+- **Repetición de la regresión amplia (2026-11-21, contenedor Linux; no certificada):**
+  - Entorno: Linux, Python 3.13.18, PySide6 6.11.1 (versiones de `requirements-lock.txt`
+    y `requirements-test-oracles.txt`), `pytest-xdist` y `pytest-timeout` añadidos,
+    `QT_QPA_PLATFORM=offscreen`, `QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu`, 4 núcleos.
+    Sin ngspice, LTspice, pdflatex, Word ni `skrf`. No es el entorno Windows de la fase.
+  - Alcance: 364 ficheros (`tests/test_ui*.py tests/test_ux*.py tests/test_product_*.py
+    tests/test_f15*.py tests/test_circuits_ci*.py tests/test_e0*.py`) sobre `df66849a`.
+    Una pasada única la cortó el límite de 2 h del entorno al 98 % sin resumen, así que
+    se repitió en tres tandas (reparto `split -n r/3` de la lista ordenada) con:
+    `python -m pytest <ficheros> -v -p no:cacheprovider -n 4 --timeout=1200 -rfEsx`.
+    El `--timeout=1200` lo puso esta repetición (no es del proyecto).
+  - Resultado:
+
+    | Tanda | Pasan | Fallan | Omitidos | xfail | Tiempo |
+    |---|---|---|---|---|---|
+    | 1 | 3219 | 4 | 104 | 5 | 5516 s |
+    | 2 | 2755 | 3 | 613 | 0 | 3498 s |
+    | 3 | 2992 | 14 | 62 | 0 | 6675 s |
+    | **Total** | **8966** | **21** | **779** | **5** | |
+
+    Total recogido 9771, no 9989 como se anotó arriba; la diferencia **no está explicada**
+    (posiblemente la recogida en este entorno), así que no se puede decir que se haya
+    cubierto todo lo que contaba la ejecución original. Sin errores (`E`).
+  - Contraste con la fase 4 (`a579e755`): la fase 5a solo cambia 7 ficheros de
+    `src/academic_core/ui/` y `test_shell_navtree.py`/`test_single_primary.py`; el
+    código de dominio y todos los ficheros de test que fallan son idénticos en ambos
+    commits (`git diff --quiet a579e755 df66849a -- …`). Clasificación de los 21:
+    - **Previos a 5a, deterministas (2):** `test_circuits_ci9_ola37_osciladores_reales.py`
+      `::test_pierce_crece_a_la_tasa_del_polo` y `::test_pierce_por_debajo_de_la_critica_decae`.
+      Fallan aislados en 5a y en `a579e755` (tasa medida 2948,26 1/s frente a 2927,14 1/s
+      trapezoidal; −1570,25 frente a −1556,29). Defecto o tolerancia abiertos, sin investigar.
+    - **Dependientes del orden (12):** `test_circuits_ci_an44_khn_nodal.py` (2, chebyshev2-pb
+      etapa 1 y 2), `test_circuits_ci_an45_fliege.py` (4), `test_circuits_ci_an48_bandgap_curvatura.py`
+      (5) y `test_circuits_ci_pw19_cauer.py` (2). Fallan en la regresión por residuos de
+      precisión por encima de su cota (p. ej. 4,15e-24 < 1e-25) y pasan con el fichero
+      aislado en 5a y en `a579e755` (23, 52, 24 y 44 pasan). Hipótesis no comprobada: un
+      test deja cambiada la precisión global de mpmath. Es un defecto de aislamiento previo.
+    - **Sensible a la carga (1):** `test_e01_explainable_expansion.py::test_e01_u03_logic_analyzer_transition_panel`
+      (`waitUntil` de 20 s agotado con la máquina cargada). Aislado pasa en 5a y en
+      `a579e755` (≈1,3 s). Toca `logic_analyzer.py`, que 5a cambia; no se reprodujo el fallo.
+    - **Cortados por el `--timeout=1200` de esta repetición (5):**
+      - `test_circuits_ci_an36_ciclo_limite_real.py::test_limites_recuperan_el_modelo_sin_efecto`:
+        sin límite pasa en 5a (1463 s) y en `a579e755` (1448 s).
+      - **Sin terminar, no verificados (4):** las tres `perf` de
+        `test_circuits_ci2_diodos_sin_limites.py` (`test_sffm_con_diodo_en_tramo_sin_final_contra_rk4`,
+        `test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4`,
+        `test_oscilador_forzado_sin_regimen_periodico_sigue_bajo_demanda_contra_rk4`; el
+        gate de circuitos registra 1716–3029 s cada una) y
+        `test_circuits_ci_an36_ruido_deriva.py::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`.
+  - Fuera de §11.2: `test_shell_navtree.py` da 14 de 15 en este entorno.
+    `test_rail_rows_read_left_aligned` falla porque el `grab()` offscreen de Linux sale con
+    fondo transparente (alfa 0, leído como negro) y la comparación de luminosidad no
+    detecta el texto; medido por alfa, la tinta empieza en x = 41, dentro de 36–44. Es un
+    defecto del oráculo del test en este entorno, no del rail; sin corregir.
+  - Conclusión acotada: ningún fallo de la regresión se ha atribuido a 5a, pero la fase
+    **no queda certificada**: 4 tests sin terminar, 12 dependientes del orden, 2 fallos
+    previos abiertos, recuento 9771 ≠ 9989, omitidos por herramientas ausentes, sin
+    Windows, sin CI (`[skip ci]`) y sin repetir las capturas de §11.3.
+
+### Fase 5b (2026-11-21)
+
+- **Circuitos** (§8.3, D4, D15):
+  - `PageHeader` propio: P «Calcular…»; S «Nuevo circuito», «Añadir componente»,
+    «Análisis ▾» (11), «Dispositivos ▾» (20), «Importar ▾» (4); «…»: Ejercicios…,
+    Estado de los motores, Módulos de circuitos… (acción de la ventana); pill EN ESPERA.
+  - Sin las dos filas de botones. «Proyectos»: `plus` y `trash-2`. «Circuito»
+    (maximizable): `undo-2`, `redo-2`, `copy`, `scissors`, `clipboard-paste`, «Editar ▾»
+    (8), «Biblioteca ▾» (7), «Versiones ▾» (3), «Archivo ▾» (D-8). Las vistas, como
+    botones de sección dentro del panel (D-7). «Resultados» lleva en su cabecera el
+    estado del proyecto y la verificación de huellas.
+  - Los botones originales siguen existiendo, ocultos: menús e iconos los pulsan y
+    copian su habilitación y su tooltip (`workspace.mirror_action`, `menu_button`,
+    `icon_for`). Así no cambian los slots ni los tests que los pulsan.
+  - Ancho mínimo de la página: 5260 → 1141 px (disponible a 1440×900: 1192). La causa
+    restante eran las vistas ocultas Transformar (1963) y Control (1233):
+    `workspace.fit_to_current` (lo que ya hacía `Tabs`, ahora compartido) deja que solo la
+    vista visible fije el mínimo.
+  - Cabeceras de la tabla de cálculos elididas («Nom…») en vez de cortadas.
+- **Aeroespacial** (§8.3, D14): `PageHeader` con P «Calcular órbita», S «Repetir» (sale de
+  «Ejecuciones»), pill EN ESPERA; `EmptyState` en «Vista de la órbita» hasta el primer
+  cálculo; la lista de ejecuciones sin scroll horizontal (elide) y su aviso con ajuste
+  de línea (se cortaba).
+- Tests:
+  - Nuevo `tests/test_circuits_actions_reachable.py`: los 70 textos (los botones visibles
+    antes de esta fase, medidos a 1440×900) alcanzables desde un botón visible o un menú;
+    cada entrada reflejada apunta al botón con ese texto; la habilitación se copia;
+    cabecera de §8.3; sin scroll horizontal a 1440 en Circuitos y Aeroespacial con
+    Esquema, Componentes y Netlist. Con el código de 5a falla la prueba de cabecera y
+    ajuste; las de alcance pasan también en 5a, como debe ser (es una invariante).
+  - `test_single_primary.py`: + Circuitos y Aeroespacial (5 rutas).
+- **Límites conocidos (no resueltos en 5b):**
+  - ~~Con Transformar o Control visibles, Circuitos vuelve a pedir 1963 / 1233 px y hay
+    scroll horizontal: es el contenido de esas páginas (subproyecto B).~~ Resuelto el
+    2026-11-22 (ver «Seguimiento tras la fase 7»).
+  - A 989×575 Circuitos pide 1141 px y hay scroll; §11.3 solo compara Laboratorio,
+    Análisis y Lógica a ese tamaño.
+- **Verificación (2026-11-21, contenedor Linux; no certificada):**
+  - Entorno: Linux, Python 3.13.18, PySide6 6.11.1, `requirements-test-oracles.txt`,
+    `scikit-rf` y `ngspice` instalados, `QT_QPA_PLATFORM=offscreen`, 4 procesos (`-n 4`).
+    Sin pdflatex, sin la configuración regional `es_ES`, sin Windows.
+  - Tests de lo tocado: `python -m pytest tests/test_circuits_actions_reachable.py
+    tests/test_single_primary.py tests/test_product_aerospace.py tests/test_layout_defects.py
+    tests/test_one_page_per_route.py tests/test_shell_navtree.py tests/test_circuits_ci15*.py
+    -n 4 -o addopts="" -q -rfEs` → **1335 pasan, 0 fallan, 40 omitidos** (486,9 s). Omitidos:
+    3 por pdflatex, 1 por `es_ES`, y 36 parámetros que el propio test excluye con su motivo
+    (`touchstone_spec`: «la v1 solo admite una R»; `touchstone_yzhg`: «H y G solo con 2
+    puertas», «la red es singular en ese parámetro»).
+  - Regresión §11.2: `python -m pytest tests/test_ui*.py tests/test_ux*.py
+    tests/test_product_*.py tests/test_f15*.py -n 4 -o addopts="" -q -rfEsx --timeout=1800`
+    (con `QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu`) → **306 pasan, 0 fallan,
+    0 omitidos** (503,5 s). Es el alcance de §11.2 (33 ficheros), no los 364 de la
+    repetición de 5a ni la suite completa.
+  - Corregido el oráculo de `test_rail_rows_read_left_aligned` (abierto en el registro de
+    5a): `_first_ink_column` captura la región de la fila desde su ventana
+    (`window().grab(rect)`) en vez de `widget.grab()`, que en *offscreen* de Linux deja el
+    fondo transparente. Los umbrales (36–44 y 6–10) no cambian; la tinta medida es x = 41 y
+    x = 9, la misma que se midió por alfa en 5a.
+  - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3 de Circuitos y Aeroespacial.
+
+### Fase 5c (2026-11-21)
+
+- **Física** (§8.1, D15, D17): `PageHeader` propio con P «Calcular» (sin «⚡»; «Ctrl+Intro»
+  en el tooltip), S «Cargar muestra» y la pill «Listo para calcular» sin el prefijo «Estado:»
+  (lo pone la etiqueta de la cabecera). Panel «Configuración» con Dominio y Operación
+  apilados y la etiqueta encima; paneles «Parámetros de entrada (JSON)» y «Resultados»
+  (`Tabs`). El visor de pasos usa iconos `chevron-left`/`chevron-right`/`play`/`square` en
+  vez de «◀ ▶ ⏸». Ancho mínimo: 1247 → 396 px (disponible 912 con el árbol de Aprender).
+- **Matemáticas** (§7.4, §8.1, D10): las 14 pestañas pasan a un panel «Temas» de 240 con
+  filas de 28 (`workspace.ListStack`, que conserva `addTab`/`tabText` para el estado
+  guardado y los tests). `PageHeader`: P «Calcular»; S «Ejemplo», «Copiar»; «Cancelar»
+  solo mientras está habilitado (nuevo `PageHeader.add_transient`); «…»: Exportar PNG,
+  Enviar a…. Actúan sobre la calculadora visible y copian su habilitación; en
+  «Ejercicios» quedan deshabilitados. Los botones de cada calculadora siguen existiendo,
+  ocultos (atajos, slots y tests intactos). Pasos con iconos (D-10). «Ejercicios»: Tema,
+  Dificultad y Semilla con la etiqueta encima y el combo «Tema» acotado. Ancho mínimo:
+  1272 → como mucho 866 px en los 14 temas (disponible 912).
+- **Señales** (§8.3, D10, D11, D17): `PageHeader` con el subtítulo «Laboratorio de Señales
+  y Sistemas (ETSETB / UPC)», que sustituye al rótulo con `setStyleSheet` propio; sin
+  primaria en la cabecera (D-9). Las 12 prácticas en un panel «Prácticas» (`ListStack`,
+  mismas etiquetas). Subpestañas de gráficas como `Tabs`. Sin emoji en los botones
+  (🔊 → `volume-2`, ⏹ → `square`, 📁 → `folder-open`, 💾 → `save`, ▶ → `play`, con
+  `workspace.button_icon`, que repinta el icono al cambiar de tema) y textos en minúscula
+  de frase («Analizar muestreo y aliasing», «Calcular adaptación con stub», antes
+  «Adaptació»). `color:red` (8) → `error_ink`; 80 `QColor` RGB y 17 `rgba()` fijos de
+  `signals_plots.py`/`signals_lab.py` → tokens (`_tok`, `_rgba`; series, `error_ink`,
+  `success_ink`, `warning_ink`); el teclado DTMF y la etiqueta del WAV sin hoja local.
+  El mapa térmico del espectrograma (`_colormap_inferno`) sigue calculado: es una escala
+  secuencial de datos y el sistema no tiene token secuencial. Ancho mínimo: como mucho
+  933 px en las 12 prácticas (disponible 1192); ninguna práctica tiene más de una primaria
+  visible y habilitada (8, 9 y 10 no tienen ninguna).
+  - El **fondo blanco** de la gráfica de muestreo en oscuro que cita la auditoría **no se
+    reproduce** en este entorno ni antes ni después de 5c (captura de «Espectro Réplicas»
+    en oscuro sobre 5b y sobre 5c): no se puede afirmar que esté corregido.
+- `main_window._PaginaDiferida` expone el `page_header` de la página ya construida y
+  conecta su miga al construirse (Matemáticas, Física y Señales son diferidas).
+- Defecto encontrado y corregido durante la fase: con `icon_for`, un botón oculto fuera de
+  todo layout quedaba sin padre y sus slots mantenían vivo el `PasosPanel` destruido
+  (error en el teardown de `test_mathlab_latex_panel` y `test_fisica_latex_visor`). Los
+  botones ocultos quedan dentro de la barra; test de regresión con `weakref`.
+- Tests:
+  - Nuevo `tests/test_visual_shell_5c.py` (18): cabeceras de Física y Matemáticas, lista
+    «Temas»/«Prácticas», «Cancelar» transitorio, cabecera deshabilitada en «Ejercicios»,
+    iconos de pasos, liberación del `PasosPanel`, sin hoja local en Señales, una primaria
+    por práctica, sin pictogramas en botones de las tres rutas, colores de las gráficas
+    según el tema, y sin scroll horizontal en cada tema, cada práctica y Física.
+  - Nuevo `tests/test_no_horizontal_overflow.py` (§11.1): las 20 rutas a 1440×900 con su
+    vista inicial. Sobre 5b falla en Matemáticas y Física (2 de 20); sobre 5c pasan las 20.
+  - `test_theme_no_hex.py`: fuera las excepciones de `signals_plots.py` y `signals_lab.py`
+    (ya no tienen literales) y el patrón detecta también `rgb(a)(<int>…)`.
+  - `test_signals_biquad_sos.py`: el texto del conmutador pasa a «Ver fase ∠H(f)» (minúscula
+    de frase, D17); la aserción es ahora de igualdad exacta.
+  - Verificación del verificador: los tests de ancho leían el mínimo de la vista anterior
+    (un solo `processEvents`). Con una mutación (fila original de «Ejercicios» y combo sin
+    acotar, 1029 px) el test pasaba; con el layout asentado (6 pasadas) falla, como debe.
+    Se endureció igual `test_no_horizontal_scroll_at_1440` de 5b.
+- **Límites conocidos (no resueltos en 5c):**
+  - ~~Los botones con icono y texto no tienen los 6 px entre icono y texto de §6.4 (estilo
+    Fusion).~~ Resuelto el 2026-11-22: `button_icon` pinta el icono en un lienzo 2 px más
+    ancho (por el lado del texto, también con el icono a la derecha); Fusion deja 4, el
+    total es 6. Tests en `test_visual_shell_5c.py`: el icono sigue midiendo 16 y el hueco
+    crece exactamente 2 px respecto al mismo botón sin relleno (el 4 de Fusion se midió, no
+    se comprueba en el test). Capturas de §11.3 solo de estas tres rutas, en Linux.
+  - Las prácticas 8–10 de Señales no tienen acción primaria; no se ha inventado una.
+  - El árbol de Aprender (fuera de la página) sigue con «Crear asignatura…» primario y
+    cortado («asignat»): es de la fase 5d (§6.5).
+- **Verificación (2026-11-21, contenedor Linux; no certificada):** mismo entorno que 5b.
+  `python -m pytest tests/test_signals*.py tests/test_mathlab*.py tests/test_fisica*.py
+  tests/test_theme*.py tests/test_ui_components.py tests/test_single_primary.py
+  tests/test_shell_navtree.py tests/test_one_page_per_route.py tests/test_layout_defects.py
+  tests/test_circuits_actions_reachable.py tests/test_icons_present.py
+  tests/test_visual_shell_5c.py tests/test_no_horizontal_overflow.py tests/test_ui*.py
+  tests/test_ux*.py tests/test_product_*.py tests/test_f15*.py -n 4 -o addopts="" -q -rfEs
+  --timeout=1800` (incluye la regresión §11.2) → **7201 pasan, 4 fallan, 9 omitidos**
+  (843,3 s). Omitidos: parámetros que el propio test excluye («got empty parameter set»,
+  «la forma de Chebyshev solo existe para el coseno»).
+  - Los 4 fallos son **previos a 5c y ajenos a la interfaz**: fallan igual, aislados, sobre
+    5b (`4b974bc`): `test_mathlab_oraculo_calculadoras.py::test_guia_bajo_corte_no_propaga`
+    (no lanza la excepción esperada), `test_mathlab_svd_exacta.py::test_numpy_si_disponible`
+    (numpy devuelve 3 valores singulares, uno 0, frente a 2), `test_mathlab_ml8.py::
+    test_laplace_inversa_grado_cinco_sigue_numerica` (`UnsupportedError` por λ^5 + λ + 3) y
+    `test_mathlab_puiseux_finito.py::test_contraste_secundario_con_mpmath` (error 3,7e-9 >
+    1e-20). Motor de matemáticas o versiones de numpy/mpmath del entorno; sin investigar.
+  - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3 en Windows.
+
+### Fase 5d (2026-11-21)
+
+- **Aprender, páginas de asignatura** (§6.5, D3): el árbol es un `Panel` «Árbol académico»
+  (248) con `IconButton` `plus` («Añadir nivel…») y `trash-2` («Eliminar») en la cabecera,
+  que pulsan `btn_add`/`btn_del` (ocultos, dentro del panel). Resumen, Actividades, Notas y
+  Planificación comparten `subject_header`: P «Crear asignatura…» (ya no está en el panel,
+  donde salía cortada), S «Nuevo» (Tema, Entrega, Tarea, Examen) y «Registrar nota» (D-11).
+  Desaparece `actions_bar`. Panel de contexto de 260 (D-12).
+- **Dominio**: `PageHeader` sin primaria, S «Recalcular desde la evidencia» (sale del panel).
+- **Biblioteca**: P «Importar archivo…», S «Reindexar», «…»: Generar documento, Exportar MD,
+  Exportar HTML. El botón del `EmptyState` pasa a secundario (D16).
+- **Documentos** (D13): P «Guardar (nueva versión)», S «Nuevo…», «Abrir»; «…»: Validar,
+  Vincular…, Ciclo de vida…, Exportar MD, Exportar HTML; `undo-2`/`redo-2` en la cabecera
+  de «Editor de bloques». En el cuerpo quedan Aplicar bloque, Eliminar bloque, Insertar
+  párrafo después y Fijar título. «Nuevo…» deja de ser primario (D16).
+- **Practicar** (§8.2): Ejercicios (P «Resolver», S «Explicar», «Paso a paso», pill LISTO),
+  Sesiones (P «Empezar intento», S «Entregar intento», «Importar banco…», «Cargar ejemplo»,
+  pill LISTO) y Plan (P «Crear plan», que sale del panel izquierdo; S «Practicar estas», que
+  deja de ser primario). `PageHeader.set_primary` vigila la habilitación de la primaria y
+  hace que los `EmptyState` de la página vuelvan a decidir su clase: el de Sesiones es
+  primario solo mientras «Empezar intento» está deshabilitado (antes solo se decidía al
+  mostrarse).
+- **D14** (Aeroespacial) quedó resuelto en 5b (`EmptyState` y lista sin scroll horizontal).
+- **Ajustes** (§8.4): ya tenía los cuatro paneles, el ancho máximo de 720 y `focus_section`;
+  Diagnóstico gana «Información de la sesión».
+- **D8**: Lógica digital (Ventana de captura y Disparo en rejilla de dos columnas con la
+  etiqueta encima; Canal y Flanco a todo el ancho, para que la lista de canales no pierda
+  alto) y Aeroespacial (Altitud y Apogeo con la etiqueta encima). Análisis ya la tenía
+  encima (`WrapAllRows`).
+- `PageHeader.set_secondary_shown` (retirar una secundaria según la ruta).
+- Resultado medido de D16 en las 20 rutas a 1440×900: como mucho una primaria visible y
+  habilitada en cada una. Dominio y Ajustes no tienen ninguna (spec).
+- Tests:
+  - `test_single_primary.py`: + `PHASE_5D` (10 rutas: primaria, secundarias visibles, «…»,
+    pill y miga), la regla en las 20 rutas, el `EmptyState` de Sesiones (con una mutación
+    —sin la vigilancia de la primaria— el test falla), el botón de Diagnóstico, los iconos
+    del árbol y D8 (etiqueta encima, alineada con su campo) en Lógica y Aeroespacial.
+  - Actualizados a la nueva intención: `test_ui_resizable_panels.py` («Crear plan» y
+    «Recalcular…» están en la cabecera, no en el panel lateral), `test_ux_shell.py` y
+    `test_ux_polish.py` (`subject_header` y la visibilidad de «Nuevo»/«Registrar nota» en
+    vez de `actions_bar`; las migas de asignatura en `subject_header`), `test_ux_windows.py`
+    (ancho `CONTEXT_PX`) y `test_f15_error_dialog_ui.py` (pulsa el icono `icon_del`).
+- **Límites conocidos (no resueltos en 5d):** Inicio conserva su composición (sin
+  `PageHeader`, §8.1); sin capturas de §11.3 de las 20 rutas en Windows.
+- **Verificación (2026-11-21, contenedor Linux; no certificada):** mismo entorno que 5b.
+  Los ficheros que tocan las páginas de 5d (24, buscados por nombre de panel) + todo lo de
+  la verificación de 5c (incluye §11.2) + `tests/test_e0*.py`, con `-n 4 -o addopts=""
+  -q -rfEs --timeout=1800` → **7755 pasan, 4 fallan, 12 omitidos** (1742,3 s). Los 4 fallos
+  son los mismos 4 de `mathlab` registrados en 5c (previos, ajenos a la interfaz). Omitidos:
+  3 porque no está el commit certificado `0cf3554` en el clon y 9 parámetros excluidos por
+  el propio test.
+  - Duración: los tests de `test_ux_shell.py` tardan 25–64 s cada uno incluso solos; el
+    fichero tarda 249,8 s sobre 5b (`4b974bc`) y 262,8 s sobre 5d (una medida de cada uno):
+    la lentitud es previa. Sin investigar.
+  - No verificado: Windows, CI (`[skip ci]`), capturas de §11.3.
+
+### Fase 6 (2026-11-21)
+
+- `docs/ux/DESIGN-SYSTEM-2026.md` revisado: acento azul acero, neutros fríos, tipografía
+  (`font_*` de §4.2), radios 4/6/8/12, densidad por página, hairline y banda de cabecera
+  en paneles, iconos Lucide (decisión cerrada), navegación (`NavTree`, top bar de 48,
+  `PageHeader`, sin barra de secciones, menú nativo oculto), botones, campos (etiqueta
+  encima), tablas, pill de 24, kit de workspace (`PageHeader`, `IconButton`, `Tabs`,
+  `ListStack`, `mirror_action`…). Los nombres de token pasan a ser los del código.
+  §4.9–4.10 y §4.12–4.15 conservan la intención anterior con los nombres nuevos y se
+  marcan como **no vueltos a medir**.
+- Contraste de §3.5 recalculado con los valores de `theme.py` (fórmula WCAG 2.x, script
+  propio): todos los pares listados pasan su umbral. La tabla completa sigue siendo el
+  Anexo A y `test_theme_contrast.py`.
+- Comprobación: un script compara los 37 pares token/valor de las tablas §3.2 y §3.3 del
+  documento con `LIGHT`/`DARK` de `theme.py`: 0 discrepancias. El resto del texto se
+  revisó a mano, sin comprobación automática.
+- `DESIGN.md` reescrito como puntero (con un frontmatter de 12 colores del tema claro,
+  comprobados contra `LIGHT`); docstring de `theme.py` actualizado.
+- Sin cambios de comportamiento: `python -m pytest tests/test_theme_contrast.py
+  tests/test_theme_no_hex.py tests/test_ux_shell.py::test_theme_pairs_meet_contrast_and_no_stray_hex`
+  → 85 pasan.
+
+### Fase 7 (2026-11-21): verificación §11
+
+- **Defecto encontrado en las capturas y corregido:** Inicio mostraba la cabecera de la
+  shell (miga y título «Inicio»); §8.1 dice «sin `PageHeader`». `main_window` la oculta en
+  `home`; test `test_home_has_no_page_header` en `test_single_primary.py`.
+- **§11.1, tests de la tabla** (los 9, más `test_visual_shell_5c.py` y
+  `test_one_page_per_route.py`): `python -m pytest tests/test_layout_defects.py
+  tests/test_theme_contrast.py tests/test_theme_no_hex.py tests/test_icons_present.py
+  tests/test_ui_components.py tests/test_shell_navtree.py tests/test_single_primary.py
+  tests/test_no_horizontal_overflow.py tests/test_circuits_actions_reachable.py
+  tests/test_visual_shell_5c.py tests/test_one_page_per_route.py -n 4 -o addopts="" -q`
+  → **289 pasan**, 0 fallan (108,2 s). `test_no_horizontal_overflow.py` cubre las 20 rutas con
+  su vista inicial; las vistas Transformar y Control de Circuitos siguen fuera (1963 / 1233 px).
+- **§11.2, regresión:** la última ejecución amplia es la de 5d (7755 pasan, 4 fallan, los 4
+  previos de `mathlab`). Tras el cambio de Inicio se repitieron los ficheros que tocan la
+  shell y la navegación (`test_single_primary`, `test_shell_navtree`, `test_ux_shell`,
+  `test_product_dashboard`, `test_ux_polish`, `test_no_horizontal_overflow`,
+  `test_one_page_per_route`): 130 pasan. No se repitió la regresión entera.
+- **§11.3, capturas:** `tools/visual_shell_captures.py` (nuevo) hace las 20 rutas × 2 temas a
+  1440×900 y Laboratorio, Análisis y Lógica al tamaño de la maqueta, con QSettings y datos
+  temporales. Ejecutado en el contenedor Linux (offscreen, Qt 6.11.1, fuentes del sistema:
+  Inter, no Segoe UI): 43 capturas, **no incluidas en el repositorio** (se entregaron fuera).
+  El tamaño de la maqueta salió a **989×600, no 989×575**: la ventana tiene un alto mínimo de
+  600. Las maquetas no están en el repositorio, así que **no se han comparado lado a lado**;
+  la clasificación de abajo se apoya en las capturas, el código y los tests.
+- **§11.4, checklist M1–M20** (rasgos de `AUDITORIA-FIDELIDAD-MAQUETAS-2026-11-20.md`):
+
+  | Rasgo | Clasificación | Evidencia |
+  |---|---|---|
+  | M1 Isotipo + nombre | Cumple | `TopBar.logo` (icono `brand`) + «AcademicCore»; capturas |
+  | M2 Buscador centrado con «Ctrl K» | Cumple (320, §3.2) | `SEARCH_W` 320, centrado sobre la ventana (`shell.py`); capturas |
+  | M3 Campana/avatar | Cumple §2 (excluidos) | No existen |
+  | M4 Rail jerárquico | Cumple; subítems sin icono (§2) | `NavTree`; `test_shell_navtree.py` |
+  | M5 Grupo inferior | Cumple | Ajustes, Apariencia, Datos, Acerca de; capturas |
+  | M6 Selección a todo el ancho | Cumple | Ítems de 208 (`test_shell_navtree.py`) |
+  | M7 Contadores en el rail | Cumple (solo con dato real) | Insignia de Inicio = entregas contadas por el panel (`deadlines_counted`) |
+  | M8 Sin barra de secciones | Cumple | `SectionBar` eliminada (fase 4) |
+  | M9 Cabecera de página | Cumple en 19 rutas; Inicio sin cabecera por §8.1 | `PageHeader`; `test_single_primary.py` |
+  | M10 Panel con borde y cabecera | Cumple | QSS `Panel`/`PanelHeader`; `test_ui_components.py` |
+  | M11 Densidad y radio 6 | Cumple | `radius_md` 6, hueco 8 en Compact |
+  | M12 Pestañas subrayadas | Cumple; Circuitos con botones de sección (D-7) | `Tabs`; capturas |
+  | M13 Pestañas de calendario | Fuera (C) | — |
+  | M14 Bloques clave-valor | Cumple | `KeyValueGrid` (`inset`, borde, color solo con `UiState`) |
+  | M15 Iconos | Cumple según §5 (rail y botones listados; subítems sin icono, §2) | `test_icons_present.py`; D17 en `test_visual_shell_5c.py` |
+  | M16 Acento azul acero | Cumple, con el tono oscurecido para AA (§4.1) | `accent` `#3F72A7`; `test_theme_contrast.py` |
+  | M17 Fondo frío claro | Cumple | `ground` `#F8F9FA` |
+  | M18 Gráficas de doble eje/leyenda | Fuera (B) | — |
+  | M19 Pill de estado en la cabecera | Cumple (solo estados reales, S-01) | `PageHeader.set_status`; capturas |
+  | M20 Eventos de calendario | Fuera (C) | — |
+
+  Ningún rasgo queda sin clasificar: 16 cumplen (M1, M2, M4–M12, M14–M17, M19, con las
+  desviaciones citadas), 1 por decisión canónica (M3) y 3 fuera de alcance (M13, M18, M20);
+  16 + 1 + 3 = 20. Esta clasificación **no** equivale a «idéntico a la
+  maqueta» (§11.5).
+- **§11.5, lo que no se afirma:** DPI físico; render en ventana real (solo *offscreen*);
+  métricas de Segoe UI (las capturas usan Inter); Windows; CI (todos los commits llevan
+  `[skip ci]`); la suite completa del repositorio (solo los subconjuntos citados en cada
+  fase); comparación píxel a píxel con las maquetas.
+
+### Seguimiento tras la fase 7 (2026-11-22)
+
+- **Hueco icono–texto (§6.4):** resuelto; ver el registro de 5c.
+- **D15 en Circuitos, vistas Transformar y Control:** medido de nuevo, Transformar ya cabía
+  (1170 px de 1192; el 1963 del registro de 5b se midió antes de los ajustes de 5b–5d).
+  Control pedía 1862 px por tres causas en `ui/control.py`, todas de maquetación:
+  1. la fila superior de `ControlPage` (numerador, denominador, ejemplos, K, «Ver el paso»
+     y el veredicto) iba en una sola línea: ahora son dos filas;
+  2. el veredicto, con ajuste de línea, pedía ≈ 450 px y, más estrecho, crecía en alto y
+     aplastaba las gráficas (lo detectó `test_circuits_ci12_ui_render::
+     test_los_controles_no_se_solapan`): ahora es un `ElidedLabel` nuevo de
+     `ui/workspace.py` (una línea con «…», texto completo en `text()` y en el tooltip);
+  3. «Vistas de control» era un `QTabWidget` que tomaba el mínimo de su pestaña oculta más
+     ancha; ahora es `Tabs` (`fit_to_current` y estilo de §7.3). La pestaña «Compensación»
+     pasa a rejilla con la etiqueta encima de cada campo (D8).
+  Resultado medido: Circuitos pide 1170 px con cualquiera de las 5 vistas y con cada una
+  de las 7 pestañas de Control. Un script recorre las 20 rutas, las 5 vistas de Circuitos
+  y todas las pestañas de los `QTabWidget` visibles: ninguna pide más que su ventana (no
+  entra en pestañas anidadas dentro de pestañas no visibles).
+- Tests: `test_no_horizontal_scroll_at_1440` incluye ahora Transformar y Control (antes los
+  excluía); nuevo `test_every_control_tab_fits_at_1440` (falló con «Compensación», 1227 px,
+  antes de arreglarla); nuevo `test_elided_label_keeps_the_text_and_tooltips_it_when_cut`.
+- **Verificación (Linux, offscreen; no certificada):** los 118 ficheros `test_circuits_*`
+  que crean widgets + `tests/test_ui*.py tests/test_ux*.py tests/test_product_*.py
+  tests/test_f15*.py` (§11.2) + `test_visual_shell_5c`, `test_no_horizontal_overflow`,
+  `test_single_primary`, `test_shell_navtree`, `test_theme*`, `test_signals*`,
+  `test_fisica*`, con `-n 4 -o addopts="" -q -rfEs --timeout=1800` → **3468 pasan, 0 fallan,
+  65 omitidos** (2059,1 s). Omitidos por herramientas o corpus ausentes en el contenedor
+  (kicad-cli, LTspice/circuitjs, GNU Octave, pdflatex, `es_ES`). Sin Windows ni CI.
+
+### Fallos previos del registro de 5a, revisados (2026-11-22)
+
+Fuera del alcance visual, pero abiertos en este registro; ver CHANGELOG del 2026-11-22.
+
+- **Dependientes del orden (12):** causa probada. Muchos ficheros fijan `mp.mp.dps` al
+  importarse; pytest importa todos al recoger y cada test corría con la precisión del último
+  módulo importado. Reproducido (`test_circuits_ci_an44_khn_nodal.py` +
+  `test_mathlab_oraculo_calculadoras.py`, que fija 30: 46 fallos). Arreglo en
+  `tests/conftest.py` (cada test arranca con la precisión que deja su módulo, como si se
+  ejecutara solo); el mismo par da 577 passed. No se toca ninguna cota.
+- **Pierce (2):** defecto del motor transitorio (D12), no de la tolerancia. Las corrientes de
+  arranque de la trapezoidal no cumplían KCL cuando un C sin IC cierra un lazo con C que sí la
+  tienen; la isla capacitiva del Pierce quedaba con una carga ∝ h y la tasa medida salía un
+  0,7 % alta. Arreglado en `mna/transient.py` (`_start_not_exact`), con
+  `test_circuits_tr_arranque_coherente.py` (falla sin el arreglo). Los dos tests del Pierce
+  pasan.
+- **Sin terminar (4):** `test_circuits_ci_an36_ruido_deriva.py::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`
+  pasa solo y sin límite (3663 s; ahora marcado `slow`). Las tres `perf` de
+  `test_circuits_ci2_diodos_sin_limites.py`, en paralelo (`-n 3`) y sin límite: **3 passed**
+  (SFFM 1724 s, subarmónico de orden 3 2600 s, oscilador sin régimen periódico 4130 s).
+- **Sensible a la carga (1):** `test_e01_u03_logic_analyzer_transition_panel` pasa 3 de 3 con
+  tres núcleos ocupados (0,5–1 s); no se reprodujo el agotamiento del `waitUntil` de 20 s.
+  Sin cambios: queda como no reproducido, no como resuelto.
+- Verificación (Linux, sin CI): los 61 ficheros que usan el transitorio + el test nuevo,
+  `-m "not perf"` → **1544 passed, 1 skipped (ngspice ausente), 30 xfailed** (4244 s).
+
+### Estado de las fases (2026-11-21)
+
+| Fase | Contenido | Commit | Estado |
+|---|---|---|---|
+| 0 | Una página por ruta | `75d60e14` | Hecha |
+| 1 | Tokens, QSS y contraste | `f6fa88a4` | Hecha |
+| 2 | Iconos Lucide | `11edbe6f` | Hecha |
+| 3 | Componentes compartidos | `3ae83622` | Hecha |
+| 4 | Shell: TopBar y NavTree | `a579e755` | Hecha; regresión de 518 tests pasada (1663 s). Dos defectos visuales (rail centrado, aviso sobre la búsqueda) se corrigen en 5a |
+| 5a | Laboratorio, Análisis, Lógica digital | `df66849a` | Implementada; tests propios pasan; regresión repetida en Linux: 8966 pasan, 21 fallan (ninguno atribuido a 5a; 4 sin terminar), no certificada (ver arriba) |
+| 5b | Circuitos (D4, D15, 70 acciones) y Aeroespacial | `8d47f84c` + este commit | Implementada; tests propios (1335) y regresión §11.2 (306) pasan en Linux; sin Windows ni CI, no certificada (ver arriba) |
+| 5c | Señales, Matemáticas, Física (D10, D11, D17) | `70327de` + este commit | Implementada; 7201 pasan y 4 fallan en Linux (los 4 previos a 5c, del motor de matemáticas); sin Windows ni CI, no certificada |
+| 5d | Aprender, Practicar, Ajustes (D3, D8, D13, D14, D16); `test_single_primary` en las 20 rutas | `6142844` + este commit | Implementada; 7755 pasan y 4 fallan en Linux (los 4 previos de `mathlab`); sin Windows ni CI, no certificada |
+| 6 | `DESIGN-SYSTEM-2026.md` y `DESIGN.md` | este commit | Hecha (documentación); valores de color comprobados contra `theme.py` por script |
+| 7 | Verificación final §11 (M1–M20) | este commit | Hecha en Linux: §11.1 289 pasan, M1–M20 clasificados, 43 capturas; sin Windows, CI ni comparación con maquetas: **no certificada** |

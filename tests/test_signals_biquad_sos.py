@@ -216,7 +216,7 @@ def test_signals_lab_panel_tab2_integration(qtbot):
     # Test toggling group delay
     panel._toggle_group_delay()
     assert panel.plot_bode.show_group_delay is True
-    assert "Fase" in panel.btn_toggle_gd.text()
+    assert panel.btn_toggle_gd.text() == "Ver fase ∠H(f)"  # sentence case since visual-shell 5c (D17)
 
     # Test interactive root move callback
     panel._on_pole_zero_interactively_moved([complex(0.3, 0.4), complex(0.3, -0.4)], [complex(0.0, 0.8)])

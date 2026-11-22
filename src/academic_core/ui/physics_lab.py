@@ -23,14 +23,12 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QCompleter,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
     QSplitter,
-    QTabWidget,
     QTextBrowser,
     QVBoxLayout,
     QWidget,
@@ -183,9 +181,12 @@ class VisorTrazaFisica(QWidget):
         self.formulas.toggled.connect(
             lambda si: self.detalle.set_modo(MODO_LATEX if si else MODO_TEXTO))
 
-        self.btn_ant = QPushButton("◀ Anterior")
-        self.btn_sig = QPushButton("Siguiente ▶")
-        self.btn_reprod = QPushButton("▶ Reproducir")
+        # Iconos Lucide en vez de símbolos (spec §5, D17).
+        from academic_core.ui.workspace import button_icon
+        self.btn_ant = button_icon(QPushButton("Anterior"), "chevron-left")
+        self.btn_sig = button_icon(QPushButton("Siguiente"), "chevron-right")
+        self.btn_sig.setLayoutDirection(Qt.LayoutDirection.RightToLeft)  # el icono, detrás
+        self.btn_reprod = button_icon(QPushButton("Reproducir"), "play")
         self.posicion = QLabel("Sin pasos")
 
         barra = QHBoxLayout()
@@ -216,9 +217,14 @@ class VisorTrazaFisica(QWidget):
         self.lista.currentRowChanged.connect(self._mostrar)
         self._mostrar(-1)
 
+    def _boton_reproducir(self, sonando: bool) -> None:
+        from academic_core.ui.workspace import button_icon
+        self.btn_reprod.setText("Pausa" if sonando else "Reproducir")
+        button_icon(self.btn_reprod, "square" if sonando else "play")
+
     def actualizar_traza(self, traza) -> None:
         self.timer.stop()
-        self.btn_reprod.setText("▶ Reproducir")
+        self._boton_reproducir(False)
         self.pasos = list(traza.steps) if traza else []
         self.lista.clear()
         for i, p in enumerate(self.pasos):
@@ -234,11 +240,11 @@ class VisorTrazaFisica(QWidget):
     def reproducir(self) -> None:
         if self.timer.isActive():
             self.timer.stop()
-            self.btn_reprod.setText("▶ Reproducir")
+            self._boton_reproducir(False)
             return
         if self.lista.currentRow() >= len(self.pasos) - 1:
             self.ir(0)
-        self.btn_reprod.setText("⏸ Pausa")
+        self._boton_reproducir(True)
         self.timer.start()
 
     def _avanza(self) -> None:
@@ -282,32 +288,38 @@ class PhysicsLabPanel(QWidget):
         self.btn_cargar_muestra = QPushButton("Cargar muestra")
         self.btn_cargar_muestra.setToolTip("Carga la muestra canónica y certificada de esta operación física")
 
-        self.btn_calcular = QPushButton("⚡ Calcular (Ctrl+Intro)")
+        # Sin emoji y con el atajo en el tooltip (spec §8.1, D17).
+        self.btn_calcular = QPushButton("Calcular")
         self.btn_calcular.setProperty("class", "primary")
+        self.btn_calcular.setToolTip("Calcula la operación con los parámetros de entrada (Ctrl+Intro)")
 
         # Atajo Ctrl+Intro para calcular
         self.shortcut_calc = QShortcut(QKeySequence("Ctrl+Return"), self)
         self.shortcut_calc.activated.connect(self.ejecutar_calculo)
 
-        barra_seleccion = QHBoxLayout()
-        barra_seleccion.addWidget(QLabel("Dominio:"))
-        barra_seleccion.addWidget(self.bloque_combo, 2)
-        barra_seleccion.addWidget(QLabel("Operación:"))
-        barra_seleccion.addWidget(self.op_combo, 3)
-        barra_seleccion.addWidget(self.btn_cargar_muestra)
-        barra_seleccion.addWidget(self.btn_calcular)
+        # -- Panel «Configuración»: Dominio y Operación apilados, etiqueta encima (spec §8.1, D15, D8) --
+        from academic_core.ui.workspace import PageHeader, Panel, Tabs
+        configuracion = Panel("Configuración")
+        for texto, combo in (("Dominio", self.bloque_combo), ("Operación", self.op_combo)):
+            etiqueta = QLabel(texto)
+            etiqueta.setProperty("role", "key")
+            etiqueta.setBuddy(combo)
+            configuracion.add(etiqueta)
+            configuracion.add(combo)
+            # El ancho lo pone el panel, no el texto más largo de la lista.
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(12)
 
-        # -- Panel Izquierdo: Editor de Parámetros JSON --
+        # -- Panel «Parámetros de entrada (JSON)» --
         self.editor_entrada = QPlainTextEdit()
         self.editor_entrada.setAccessibleName("Parámetros de entrada de la operación física en formato JSON")
         self.editor_entrada.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
 
-        grupo_entrada = QGroupBox("Parámetros de Entrada (JSON)")
-        layout_entrada = QVBoxLayout(grupo_entrada)
-        layout_entrada.addWidget(self.editor_entrada)
+        grupo_entrada = Panel("Parámetros de entrada (JSON)")
+        grupo_entrada.add(self.editor_entrada, 1)
 
-        # -- Panel Derecho: Pestañas de Resultados y Traza --
-        self.pestañas_resultados = QTabWidget()
+        # -- Panel «Resultados»: pestañas de resultados y traza (spec §7.3) --
+        self.pestañas_resultados = Tabs()
 
         # Pestaña 1: Resumen y Magnitudes
         self.texto_resumen = QTextBrowser()
@@ -324,28 +336,38 @@ class PhysicsLabPanel(QWidget):
         self.pestañas_resultados.addTab(self.visor_traza, "Desarrollo Paso a Paso")
         self.pestañas_resultados.addTab(self.texto_informe, "Informe Textual")
 
-        # Sello de verificación visual
-        self.lbl_sello = QLabel("Estado: Listo para calcular")
+        # Sello de verificación visual: la pill del PageHeader, sin el prefijo «Estado:»,
+        # que pasa a la etiqueta de la cabecera (spec §8.1).
+        self.lbl_sello = QLabel("Listo para calcular")
+        self.lbl_sello.setAccessibleName("Estado del cálculo")
         theme.apply_status_style(self.lbl_sello, "IDLE")
 
-        cabecera_resultados = QHBoxLayout()
-        cabecera_resultados.addWidget(self.lbl_sello)
-        cabecera_resultados.addStretch(1)
+        panel_derecho = Panel("Resultados")
+        panel_derecho.add(self.pestañas_resultados, 1)
 
-        panel_derecho = QWidget()
-        lay_der = QVBoxLayout(panel_derecho)
-        lay_der.setContentsMargins(0, 0, 0, 0)
-        lay_der.addLayout(cabecera_resultados)
-        lay_der.addWidget(self.pestañas_resultados, 1)
+        izquierda = QWidget()
+        lay_izq = QVBoxLayout(izquierda)
+        lay_izq.setContentsMargins(0, 0, 0, 0)
+        lay_izq.setSpacing(8)
+        lay_izq.addWidget(configuracion)
+        lay_izq.addWidget(grupo_entrada, 1)
 
         # Splitter principal
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(grupo_entrada)
+        splitter.addWidget(izquierda)
         splitter.addWidget(panel_derecho)
         splitter.setSizes([380, 520])
 
+        self.page_header = hdr = PageHeader()  # spec §8.1
+        hdr.set_primary(self.btn_calcular)
+        hdr.add_secondary(self.btn_cargar_muestra)
+        hdr.set_status(self.lbl_sello)
+        hdr.layout().setContentsMargins(12, 12, 12, 0)  # el espaciado de la página es el hueco al primer panel
+
         layout_principal = QVBoxLayout(self)
-        layout_principal.addLayout(barra_seleccion)
+        layout_principal.setContentsMargins(0, 0, 0, 0)
+        layout_principal.setSpacing(12)
+        layout_principal.addWidget(hdr)
         layout_principal.addWidget(splitter, 1)
 
         # Conexiones
