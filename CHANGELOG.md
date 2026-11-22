@@ -31,7 +31,8 @@
     guardián pasa.
   - `test_circuits_ci_an36_ruido_deriva::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`:
     cortado por el límite de 3600 s; ya figuraba «sin terminar» en el registro de la fase 5a.
-    Repetido solo y sin límite: en curso.
+    Repetido solo y sin límite: **1 passed** en 3663 s; marcado `slow` (sigue en la batería
+    por defecto).
 
 ## 2026-11-22 - Matemáticas: cuatro tests en rojo revisados
 

@@ -687,6 +687,7 @@ def test_deriva_de_los_polos_es_el_ciclo_con_los_polos_escalados():
     assert d["ciclo"]["A_fund"] == b["A_fund"] and d["ciclo"]["T"] == b["T"]
 
 
+@pytest.mark.slow  # 3663 s medidos en serie (Linux, 2026-11-22)
 def test_deriva_desfase_escalado_y_contra_el_oraculo_nodal(monkeypatch):
     """Prueba propia de ``deriva_termica_desfase_real``: (1) a 320 K con tc de R, C y GBW el ciclo
     es el del motor con los parámetros escalados aquí; (2) dA/dT contra la del oráculo nodal

@@ -1429,7 +1429,10 @@ Fuera del alcance visual, pero abiertos en este registro; ver CHANGELOG del 2026
   0,7 % alta. Arreglado en `mna/transient.py` (`_start_not_exact`), con
   `test_circuits_tr_arranque_coherente.py` (falla sin el arreglo). Los dos tests del Pierce
   pasan.
-- **Sensible a la carga (1)** y **sin terminar (4)**: no revisados en esta tanda.
+- **Sin terminar (4):** `test_circuits_ci_an36_ruido_deriva.py::test_deriva_desfase_escalado_y_contra_el_oraculo_nodal`
+  pasa solo y sin límite (3663 s; ahora marcado `slow`). Las tres `perf` de
+  `test_circuits_ci2_diodos_sin_limites.py` siguen sin ejecutar hasta el final.
+- **Sensible a la carga (1):** no revisado en esta tanda.
 - Verificación (Linux, sin CI): los 61 ficheros que usan el transitorio + el test nuevo,
   `-m "not perf"` → **1544 passed, 1 skipped (ngspice ausente), 30 xfailed** (4244 s).
 
