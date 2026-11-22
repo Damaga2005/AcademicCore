@@ -1405,7 +1405,13 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
 - Tests: `test_no_horizontal_scroll_at_1440` incluye ahora Transformar y Control (antes los
   excluía); nuevo `test_every_control_tab_fits_at_1440` (falló con «Compensación», 1227 px,
   antes de arreglarla); nuevo `test_elided_label_keeps_the_text_and_tooltips_it_when_cut`.
-- Verificación: ver el commit.
+- **Verificación (Linux, offscreen; no certificada):** los 118 ficheros `test_circuits_*`
+  que crean widgets + `tests/test_ui*.py tests/test_ux*.py tests/test_product_*.py
+  tests/test_f15*.py` (§11.2) + `test_visual_shell_5c`, `test_no_horizontal_overflow`,
+  `test_single_primary`, `test_shell_navtree`, `test_theme*`, `test_signals*`,
+  `test_fisica*`, con `-n 4 -o addopts="" -q -rfEs --timeout=1800` → **3468 pasan, 0 fallan,
+  65 omitidos** (2059,1 s). Omitidos por herramientas o corpus ausentes en el contenedor
+  (kicad-cli, LTspice/circuitjs, GNU Octave, pdflatex, `es_ES`). Sin Windows ni CI.
 
 ### Estado de las fases (2026-11-21)
 
