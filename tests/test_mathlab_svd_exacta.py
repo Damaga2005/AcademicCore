@@ -399,10 +399,13 @@ def test_numpy_si_disponible():
         pytest.skip("NumPy no instalado: el oráculo Decimal ya se ejecutó")
     for A in (NOMBRE, ANIDADO, MIXTO):
         r = AL.svd(A)
-        esperados = sorted(np.linalg.svd(np.array(A, float), compute_uv=False),
-                           reverse=True)
+        todos = sorted(np.linalg.svd(np.array(A, float), compute_uv=False), reverse=True)
+        # NumPy da min(m, n) valores con los nulos; AL.svd es la SVD *reducida* (r = rango,
+        # solo σ > 0). Se comparan los no nulos y se exige que los descartados sean ≈ 0.
+        esperados = [e for e in todos if e > 1e-12]
+        assert all(abs(e) <= 1e-12 for e in todos[len(esperados):]), todos
         obtenidos = [float(_num(E(s))) for s in r["sigma"]]
-        assert len(esperados) == len(obtenidos)
+        assert len(esperados) == len(obtenidos) == r["rango"], (todos, obtenidos)
         for e, o in zip(esperados, obtenidos):
             assert abs(e - o) < 1e-9, (e, o)
 

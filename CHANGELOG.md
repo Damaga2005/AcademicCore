@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-22 - Matemáticas: cuatro tests en rojo revisados
+
+- `laplace.inversa_racional`: un factor irreducible de grado ≥5 con raíces complejas vuelve a
+  dar la inversa por residuos numéricos **marcada como aproximada** (sello `solo_numerico`), en
+  vez del `UnsupportedError` que introdujo 9c36c7d. Decisión explícita del usuario. Las
+  quínticas de raíces todas reales siguen exactas (`RealRoot`); el factor repetido y los
+  fallos de verificación siguen fallando cerrado. Test actualizado en
+  `test_mathlab_s4_abel_edo.py` con oráculo propio (Durand–Kerner) en tres instantes;
+  `test_mathlab_ml8::test_laplace_inversa_grado_cinco_sigue_numerica` vuelve a pasar.
+- Tres tests corregidos sin tocar el motor (el motor hacía lo documentado):
+  - `test_guia_bajo_corte_no_propaga`: desde ML-31 (7b78b93) la guía bajo corte devuelve el
+    modo evanescente documentado (β = iα, P = 0) en vez de lanzar; el test exige ahora P = 0,
+    Re β = 0 y |β| = α calculada a mano.
+  - `test_numpy_si_disponible` (SVD): `AL.svd` es la SVD reducida (σ > 0) y NumPy devuelve
+    min(m, n) valores; se comparan los no nulos, su número con el rango y los descartados ≈ 0.
+  - `test_contraste_secundario_con_mpmath` (Puiseux, no llama al motor): la tolerancia fija
+    1e-20 era imposible (a h finito el error es 3h/8); se exige |v − ½| < h y (v − ½)/h → −3/8.
+
 ## 2026-11-20 (69) - S-01 resuelto: vocabulario visible de estados
 
 - Decisión explícita del usuario aplicada. `apply_status_style` muestra

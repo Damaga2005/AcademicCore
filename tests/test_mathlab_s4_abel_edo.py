@@ -176,11 +176,20 @@ def test_inversa_quintica_con_factor_racional():
         assert abs(mx.valor_real(expr, {"t": tv}) - esperado) <= 1e-6 * max(1, abs(esperado))
 
 
-def test_inversa_quintica_con_raices_complejas_falla_cerrado():
-    with pytest.raises(UnsupportedError, match="raíces complejas"):
-        LP.inversa("1/(s^5-s-1)", trace=Trace())
-    with pytest.raises(UnsupportedError):
-        _texto("1/(s^5-s-1)")
+def test_inversa_quintica_con_raices_complejas_es_numerica_y_aproximada():
+    # Decisión del usuario (2026-11-22): con raíces complejas no hay forma exacta con
+    # mx.RealRoot, pero se devuelve la inversa por residuos numéricos *marcada como
+    # aproximada*, nunca como exacta (hasta entonces este test exigía UnsupportedError).
+    # Oráculo independiente: Durand–Kerner y residuos escritos en este test.
+    for F, den in (("1/(s^5-s-1)", COMPLEJAS), ("1/(s^5+s+3)", [3, 1, 0, 0, 0, 1])):
+        r = LP.inversa(F, trace=Trace())
+        assert r.aproximada and not r.definiciones, F
+        assert not any(isinstance(v, mx.RealRoot) for _, v in r.definiciones)
+        for tv in PUNTOS:
+            esperado = _oracle_inversa([1], [Fraction(c) for c in den], tv)
+            assert abs(mx.valor_real(r.expr(), {"t": tv}) - esperado) < 1e-9, (F, tv)
+        res = _texto(F)
+        assert res.sello.verdict == "solo_numerico", res.sello  # no se sella como exacto
 
 
 def test_inversa_quintica_repetida_falla_cerrado():
