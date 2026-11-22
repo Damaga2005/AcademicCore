@@ -17,6 +17,12 @@
     min(m, n) valores; se comparan los no nulos, su número con el rango y los descartados ≈ 0.
   - `test_contraste_secundario_con_mpmath` (Puiseux, no llama al motor): la tolerancia fija
     1e-20 era imposible (a h finito el error es 3h/8); se exige |v − ½| < h y (v − ½)/h → −3/8.
+- Suite ejecutada en local (Linux, offscreen, sin CI):
+  `pytest tests/test_mathlab*.py tests/test_circuits_laplace*.py -n 4 -o addopts="" --timeout=1800`
+  → **6516 passed, 9 skipped, 2 failed** en 3669 s. Los dos fallos son timeouts de 1800 s en
+  pruebas `perf` de `test_circuits_laplace_tramos_ondas.py` (subarmónico de orden 2, ~57 min
+  documentados; SFFM sobre el clamp, 2236 s documentados): el límite de esta pasada era menor
+  que su duración, así que **no se verificaron**. No usan `mathlab.laplace`.
 
 ## 2026-11-20 (69) - S-01 resuelto: vocabulario visible de estados
 
