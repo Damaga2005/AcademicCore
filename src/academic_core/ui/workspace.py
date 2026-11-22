@@ -997,6 +997,47 @@ class HintList(QListWidget):
             p.end()
 
 
+class ElidedLabel(QLabel):
+    """One line of text that ends in «…» when it does not fit; the full text stays in
+    ``text()`` (accessible name, tests) and in the tooltip while it is cut.
+
+    Its minimum width is small and its height never grows with the text, so a long status
+    line cannot widen or squeeze its page (D15).
+    """
+
+    MIN_PX = 120
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self.setWordWrap(False)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return QSize(self.MIN_PX, super().minimumSizeHint().height())
+
+    def _shown(self) -> str:
+        return self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight,
+                                             self.contentsRect().width())
+
+    def _sync_tip(self) -> None:
+        self.setToolTip(self.text() if self._shown() != self.text() else "")
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt override
+        super().setText(text)
+        self._sync_tip()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._sync_tip()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        p.drawText(self.contentsRect(), int(self.alignment() | Qt.AlignmentFlag.AlignVCenter),
+                   self._shown())
+        p.end()
+
+
 class Notice(QLabel):
     """One-line status under a toolbar; takes no room while it is empty (audit F-13)."""
 

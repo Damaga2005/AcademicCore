@@ -75,15 +75,16 @@ def _available_width(page):
 
 
 @pytest.mark.parametrize("route_id", ["engineering/circuits", "engineering/aerospace"])
-@pytest.mark.parametrize("view", ["Esquema", "Componentes", "Netlist"])
+@pytest.mark.parametrize("view", ["Esquema", "Componentes", "Netlist", "Transformar", "Control"])
 def test_no_horizontal_scroll_at_1440(win, qapp, route_id, view):
-    # D15: the page minimum fits the window. Transformar and Control are left out on purpose:
-    # shown, they still need 1963 and 1233 px (registry, phase 5b).
+    # D15: the page minimum fits the window, with each of the five views shown (Transformar
+    # and Control joined on 2026-11-22, once ControlPage's top row was split in two).
     from academic_core.ui import routes
     win.navigate_to(route_id)
     p = win.engineering_panel
     {"Esquema": p.btn_view_schematic, "Componentes": p.btn_view_components,
-     "Netlist": p.btn_view_netlist}[view].click()
+     "Netlist": p.btn_view_netlist, "Transformar": p.btn_view_transform,
+     "Control": p.btn_view_control}[view].click()
     for _ in range(6):  # chained LayoutRequests: one pass can leave the minimum one view behind
         qapp.processEvents()
     page = win._pages[routes.resolve(route_id).target]
@@ -133,3 +134,25 @@ def test_circuits_page_has_no_toolbar_rows_and_fits(win):
     assert p.minimumSizeHint().width() <= _available_width(p)
     primaries = [b for b in p.findChildren(QPushButton) if b.isVisible() and b.property("class") == "primary"]
     assert primaries == [p.btn_calc]
+
+
+def test_every_control_tab_fits_at_1440(win, qapp):
+    # D15 inside the Control view: each of its 7 tabs, not only the first, fits the window.
+    win.navigate_to("engineering/circuits")
+    p = win.engineering_panel
+    p.btn_view_control.click()
+    page = win._pages["circuits"]
+    from academic_core.ui.control import ControlPage
+    control = p.findChild(ControlPage)
+    assert control is not None and control.tabs.count() == 7
+    over = []
+    for i in range(control.tabs.count()):
+        control.tabs.setCurrentIndex(i)
+        for _ in range(6):
+            qapp.processEvents()
+        need = page.minimumSizeHint().width()
+        if need > _available_width(page):
+            over.append((control.tabs.tabText(i), need))
+    control.tabs.setCurrentIndex(0)
+    p.btn_view_schematic.click()
+    assert over == []

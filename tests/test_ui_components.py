@@ -234,3 +234,19 @@ def test_content_tabs_carry_the_role(qtbot):
     qtbot.addWidget(t)
     t.addTab(QWidget(), "Esquema")
     assert t.tabBar().property("role") == "content-tabs" and t.documentMode()
+
+
+def test_elided_label_keeps_the_text_and_tooltips_it_when_cut(qtbot):
+    from academic_core.ui.workspace import ElidedLabel
+    long_text = "Lazo estable con margen de fase de 45° y margen de ganancia de 12 dB " * 3
+    lbl = ElidedLabel(long_text)
+    qtbot.addWidget(lbl)
+    assert lbl.minimumSizeHint().width() == ElidedLabel.MIN_PX  # never widens its page
+    lbl.resize(200, 24)
+    lbl.show()
+    assert lbl.text() == long_text and lbl.toolTip() == long_text  # cut: full text on hover
+    lbl.setText("corto")
+    assert lbl.toolTip() == ""  # fits: no tooltip
+    h = lbl.sizeHint().height()
+    lbl.setText(long_text)
+    assert lbl.sizeHint().height() == h  # one line: the height does not grow with the text

@@ -1133,8 +1133,9 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
     ajuste; las de alcance pasan también en 5a, como debe ser (es una invariante).
   - `test_single_primary.py`: + Circuitos y Aeroespacial (5 rutas).
 - **Límites conocidos (no resueltos en 5b):**
-  - Con Transformar o Control visibles, Circuitos vuelve a pedir 1963 / 1233 px y hay
-    scroll horizontal: es el contenido de esas páginas (subproyecto B).
+  - ~~Con Transformar o Control visibles, Circuitos vuelve a pedir 1963 / 1233 px y hay
+    scroll horizontal: es el contenido de esas páginas (subproyecto B).~~ Resuelto el
+    2026-11-22 (ver «Seguimiento tras la fase 7»).
   - A 989×575 Circuitos pide 1141 px y hay scroll; §11.3 solo compara Laboratorio,
     Análisis y Lógica a ese tamaño.
 - **Verificación (2026-11-21, contenedor Linux; no certificada):**
@@ -1381,6 +1382,30 @@ Script: `contrast.py` en el scratchpad de la sesión de diseño; el test de la f
   métricas de Segoe UI (las capturas usan Inter); Windows; CI (todos los commits llevan
   `[skip ci]`); la suite completa del repositorio (solo los subconjuntos citados en cada
   fase); comparación píxel a píxel con las maquetas.
+
+### Seguimiento tras la fase 7 (2026-11-22)
+
+- **Hueco icono–texto (§6.4):** resuelto; ver el registro de 5c.
+- **D15 en Circuitos, vistas Transformar y Control:** medido de nuevo, Transformar ya cabía
+  (1170 px de 1192; el 1963 del registro de 5b se midió antes de los ajustes de 5b–5d).
+  Control pedía 1862 px por tres causas en `ui/control.py`, todas de maquetación:
+  1. la fila superior de `ControlPage` (numerador, denominador, ejemplos, K, «Ver el paso»
+     y el veredicto) iba en una sola línea: ahora son dos filas;
+  2. el veredicto, con ajuste de línea, pedía ≈ 450 px y, más estrecho, crecía en alto y
+     aplastaba las gráficas (lo detectó `test_circuits_ci12_ui_render::
+     test_los_controles_no_se_solapan`): ahora es un `ElidedLabel` nuevo de
+     `ui/workspace.py` (una línea con «…», texto completo en `text()` y en el tooltip);
+  3. «Vistas de control» era un `QTabWidget` que tomaba el mínimo de su pestaña oculta más
+     ancha; ahora es `Tabs` (`fit_to_current` y estilo de §7.3). La pestaña «Compensación»
+     pasa a rejilla con la etiqueta encima de cada campo (D8).
+  Resultado medido: Circuitos pide 1170 px con cualquiera de las 5 vistas y con cada una
+  de las 7 pestañas de Control. Un script recorre las 20 rutas, las 5 vistas de Circuitos
+  y todas las pestañas de los `QTabWidget` visibles: ninguna pide más que su ventana (no
+  entra en pestañas anidadas dentro de pestañas no visibles).
+- Tests: `test_no_horizontal_scroll_at_1440` incluye ahora Transformar y Control (antes los
+  excluía); nuevo `test_every_control_tab_fits_at_1440` (falló con «Compensación», 1227 px,
+  antes de arreglarla); nuevo `test_elided_label_keeps_the_text_and_tooltips_it_when_cut`.
+- Verificación: ver el commit.
 
 ### Estado de las fases (2026-11-21)
 
