@@ -135,7 +135,10 @@ def _cadena_de_hojas(niveles: int):
 
 
 def test_bloques_del_editor_admiten_16_niveles_por_defecto_y_rechazan_17():
-    from academic_core.domain.circuits.circuits.bloques import LIMITE_PROFUNDIDAD, aplanar
+    from academic_core.domain.circuits.circuits.bloques import (
+        LIMITE_PROFUNDIDAD,
+        aplanar,
+    )
     assert LIMITE_PROFUNDIDAD == SP.MAX_PROFUNDIDAD_SUBCKT == 16
     top, bib = _cadena_de_hojas(16)
     plano = aplanar(top, bib)
@@ -203,8 +206,8 @@ def test_la_tuberia_con_pasos_admite_300_nudos_y_rechaza_301():
 
 
 def test_el_editor_guarda_5000_componentes_y_rechaza_5001_sin_escribir(tmp_path):
-    from academic_core.domain.circuits.circuits.formato import MAX_COMPONENTES_ESQUEMA
     from academic_core.application.circuits import CircuitsService
+    from academic_core.domain.circuits.circuits.formato import MAX_COMPONENTES_ESQUEMA
     from academic_core.infrastructure.circuits import EngineeringRepository
     from academic_core.infrastructure.database import Database
     assert MAX_COMPONENTES_ESQUEMA == 5000
@@ -290,7 +293,10 @@ def test_monte_carlo_admite_100000_iteraciones_y_rechaza_100001():
 # -- E3: puntos de un barrido AC (100 000) ----------------------------------------------------
 
 def _rc_ac():
-    from academic_core.domain.circuits.ac.response import ResponseDefinition, voltage_between
+    from academic_core.domain.circuits.ac.response import (
+        ResponseDefinition,
+        voltage_between,
+    )
     c, _ = SP.parse_spice("rc\nV1 a 0 DC 1\nR1 a b 1k\nC1 b 0 1u\n.end\n", "rc")
     return c, ResponseDefinition("transfer", (voltage_between("a", "0"),
                                               voltage_between("b", "0"), "V1"))
@@ -345,8 +351,8 @@ def test_un_iterable_sin_fin_se_para_en_el_tope():
 def test_en_el_tope_el_barrido_se_resuelve_entero(monkeypatch):
     """Frontera de extremo a extremo con el tope bajado a 5 (resolver 100 000 puntos son ~135 s)."""
     from academic_core.domain.circuits.ac import response as R
-    from academic_core.domain.circuits.ac.impedance import ImpedanceError
     from academic_core.domain.circuits.ac.bode import log_frequencies
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
     monkeypatch.setattr(R, "MAX_AC_SWEEP_POINTS", 5)
     c, d = _rc_ac()
     r = R.frequency_response(c, d, log_frequencies("10 Hz", 2, 5))
@@ -368,7 +374,9 @@ def test_la_rejilla_logaritmica_admite_100000_y_rechaza_100001():
 
 def test_el_laboratorio_rechaza_el_barrido_al_configurarlo():
     from academic_core.domain.circuits.lab.model import (
-        AnalysisKind, AnalysisSpec, LabConfigError,
+        AnalysisKind,
+        AnalysisSpec,
+        LabConfigError,
     )
 
     def spec(n):

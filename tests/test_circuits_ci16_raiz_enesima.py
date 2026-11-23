@@ -17,6 +17,7 @@ iteración de Newton.
 from __future__ import annotations
 
 from decimal import Decimal, localcontext
+from itertools import pairwise
 
 import pytest
 
@@ -53,4 +54,4 @@ def test_la_rejilla_log_con_muchos_puntos_por_decada_cierra_la_decada(ppd):
     fs = log_frequencies("1 Hz", ppd, ppd + 1)
     ultimo = fs[-1].to_base()
     assert abs(ultimo - 10) < Decimal("1e-20")
-    assert all(a.to_base() < b.to_base() for a, b in zip(fs, fs[1:]))
+    assert all(a.to_base() < b.to_base() for a, b in pairwise(fs))

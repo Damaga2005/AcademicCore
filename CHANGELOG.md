@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16 E10: tope de 60 s por operación, cancelable
+
+- `application/plazo.py`: `MAX_OPERACION_S = 60`, `ejecuta_con_plazo` y `Detenedor`. Un
+  temporizador o el botón «Cancelar» inyectan una excepción que hereda de `BaseException` en el
+  hilo del cálculo, como ya hace MathLab. Corta dentro del motor, también donde un
+  `except Exception` se traga los fallos. Sale como `SimulacionTiempoAgotado` (AC-SIM-003) o
+  `SimulacionCancelada` (AC-SIM-004), y `to_ui_error` da a cada uno su mensaje.
+- `ServiceWorker.limita(plazo_s, detenedor)`. Botón «Cancelar» y plazo en Análisis y en
+  Laboratorio (ejecutar y las dos explicaciones). La cola de CI-6 pasa de 120 a 60 s.
+- Pruebas: `test_circuits_ci16_plazo.py`, con un transitorio real de 1 000 000 de pasos detenido a
+  0,5 s, la caché de `hp_solve` intacta tras la detención y la mutación `_Detener(Exception)`
+  detectada; y `test_circuits_ci16_plazo_ui.py`, con las dos páginas.
+- **Parcial:** la página «Circuitos» corre sus acciones en el hilo de la interfaz, sin plazo ni
+  cancelación.
+
 ## 2026-11-23 - Circuitos, CI-16 E3: barrido AC de 100 000 puntos y raíz enésima con índices grandes
 
 - **Tope nuevo (E3):** `ac/response.MAX_AC_SWEEP_POINTS = 100 000` (antes no había tope). Se

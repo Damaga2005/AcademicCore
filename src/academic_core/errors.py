@@ -182,6 +182,13 @@ def to_ui_error(exc: BaseException) -> UiError:
                            "Esta petición no se admite en la versión actual.",
                            "WARNING", "CONFIG_CHANGE",
                            "Cambia la petición a una configuración admitida.")
+        if code == "AC-SIM-003":            # CI-16 E10: plazo agotado (§19.2, 60 s)
+            return UiError("AC-SIM-003", str(exc) or "La operación superó el tiempo máximo y se detuvo.",
+                           "WARNING", "CONFIG_CHANGE",
+                           "Reduce los puntos, los pasos, las muestras o el tamaño del circuito.")
+        if code == "AC-SIM-004":            # CI-16 E10: cancelada por el usuario
+            return UiError("AC-SIM-004", "Operación cancelada. No se ha entregado ningún resultado.",
+                           "INFO", "NONE", "")
         if code == "AC-SEC-002":
             return UiError("AC-SEC-002",
                            "Se rechazó la ruta: queda fuera de la carpeta permitida.",
