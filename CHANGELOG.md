@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-15: importador KiCad contra un nodal exacto, sin KiCad
+
+- `test_circuits_ci15_kicad_nodal.py`: 30 esquemas KiCad generados (giros, espejos, notaciones,
+  etiquetas, `power:GND`) se importan, se resuelven y se comparan con un nodal exacto de la red
+  planeada. Pasan las 32 pruebas.
+- La fila 2.10 de CI-15 sigue en «parcial»: las pruebas contra `kicad-cli` y los corpus de LTspice y
+  CircuitJS se saltan aquí (no se permitió instalar KiCad con apt y los corpus no están disponibles).
+
 ## 2026-11-23 - Circuitos, CI-15: exportación «por paso» reauditada, con tres defectos previos corregidos
 
 - `ui/exporta_pasos.py` (SVG por paso, PDF, GIF y MP4):

@@ -288,3 +288,19 @@ Pruebas:
 - Como root, los ficheros de solo lectura no se pueden probar aquí.
 - No se ha probado en Windows.
 
+## 8. Actualización del 2026-11-23: fila 2.10 (LTspice, KiCad y Falstad), sigue «parcial»
+
+- **Nuevo** `tests/test_circuits_ci15_kicad_nodal.py`: 32 pruebas, que pasan.
+  - Genera 30 esquemas KiCad con semilla, con el generador de la ola 46, que no comparte código con el importador. Llevan piezas en los cuatro giros y con espejo x/y, valores en notación de KiCad, redes por `label` y `global_label` y tierra por `power:GND`.
+  - Cada esquema se importa, se resuelve con `solve_nonlinear_dc` y se compara con un análisis nodal **exacto** (`Fraction`) de la red que el generador quiso dibujar, a 1e-25 relativo.
+  - Cubre conectividad, valores y resolución de principio a fin. La ola 46 solo compara la partición en redes.
+  - Una mutación de etiqueta se detecta en 15 de 20 casos. Las 5 restantes son equivalentes: la rama no llevaba corriente.
+- **Por qué no pasa a «hecho»:** en este contenedor se saltan las pruebas contra las herramientas reales.
+  - 43 de KiCad, porque no hay `kicad-cli`. Instalar KiCad 7 con apt no se permitió en la sesión.
+  - 11 de LTspice y 2 de Falstad, porque no hay corpus: están en repositorios fuera del alcance de la sesión.
+  - Resultado de `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci7_ola46_kicad.py tests/test_circuits_ci7_ola48_ltspice.py tests/test_circuits_ci7_ola49_falstad.py tests/test_circuits_ci15_previos.py -n 4`: 199 recogidas, 143 pasan, 0 fallos, 56 saltadas.
+- Para reejecutarlas hace falta:
+  - `kicad-cli` en el PATH;
+  - `ACORE_LTSPICE_CORPUS`, con una copia local de spicelib y PyLTSpice, en los commits que cita la ola 48;
+  - `ACORE_CIRCUITJS_CORPUS`, con una copia de `pfalstad/circuitjs1`.
+
