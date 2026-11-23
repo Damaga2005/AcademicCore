@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-15: exportación «por paso» reauditada, con tres defectos previos corregidos
+
+- `ui/exporta_pasos.py` (SVG por paso, PDF, GIF y MP4):
+  - SVG, PDF y GIF escribían **a través de un enlace simbólico**.
+  - La serie `x_00.svg…` **se pisaba sin confirmar**.
+  - Un fallo a mitad del dibujo dejaba un **PDF a medias** y una **serie SVG mezclada**.
+- Ahora se genera en memoria y se escribe con `escribe_fichero`. Se comprueba el destino antes de
+  dibujar y la página pregunta antes de pisar la serie.
+- Pruebas nuevas en `test_circuits_ci15_exporta_pasos_escritura.py`: 19. Matriz CI-15: la fila 2.7
+  pasa a «hecho» y queda 1 parcial (2.10). No se ha probado en Windows ni se ha ejecutado la CI.
+
 ## 2026-11-23 - Circuitos, CI-15: el importador SPICE, contrastado con ngspice por prueba diferencial
 
 - `tests/test_circuits_ci15_spice_diferencial.py` genera 24 netlists lineales con semilla: R, C, L, I,

@@ -27,6 +27,17 @@ activo: un fotograma es el **estado** del paso, sin el fundido intermedio.
   redondeada a ``1000/FPS_MP4`` ms. ``sin_perdida=True`` usa ``libx264rgb`` con
   ``-qp 0`` (sin pérdida, RGB): sirve para comprobar los píxeles, pero muchos
   reproductores no lo abren.
+
+Escritura (CI-15, reauditoría de la fila 2.7, 2026-11-23): todo se **genera en memoria** y
+después se escribe con ``escribe_fichero``. Esa función es atómica, no escribe a través de un
+enlace simbólico ni sobre una carpeta y no pisa un fichero sin ``sobrescribir=True``. Un fallo
+a mitad del dibujo no toca nada. Antes, el PDF anterior quedaba sustituido por uno a medias, la
+serie SVG quedaba mezclada (unos pasos nuevos y otros viejos) y SVG, PDF y GIF escribían a través
+de un enlace simbólico. La serie SVG no se escribe en ``ruta`` sino en ``x_00.svg``… El diálogo
+de guardar solo confirma ``x.svg``, así que si ya existe alguno de la serie se lanza
+``FileExistsError`` hasta que se confirme con ``sobrescribir=True``. Límite: si falla la
+**escritura** (disco lleno) a mitad de la serie, los ficheros ya escritos se quedan; cada uno
+está entero. Los ``x_NN.svg`` de una exportación anterior más larga no se borran.
 """
 
 from __future__ import annotations
@@ -86,8 +97,13 @@ def texto_del_paso(paso) -> list[str]:
 
 def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
                   velocidad: float = 1.0, ancho: int = ANCHO, alto: int = ALTO,
-                  sin_perdida: bool = False, saltos: bool = False) -> list[Path]:
-    """Escribe la serie de pasos según la extensión de ``ruta``; devuelve los ficheros."""
+                  sin_perdida: bool = False, saltos: bool = False,
+                  sobrescribir: bool = False) -> list[Path]:
+    """Escribe la serie de pasos según la extensión de ``ruta``; devuelve los ficheros.
+
+    ``FileExistsError`` si alguno de los ficheros de destino ya existe y no se ha
+    confirmado ``sobrescribir``; no escribe nada en ese caso.
+    """
     pasos = tuple(pasos or ())
     if not pasos:
         raise ValueError("no hay pasos que exportar: transforma primero")
@@ -102,15 +118,18 @@ def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
         if ffmpeg() is None:
             raise RuntimeError("el MP4 necesita el programa ffmpeg, que no está instalado "
                                "(o no está en el PATH); exporta en .gif o instala ffmpeg")
+    destinos = nombres_svg(ruta, len(pasos)) if ext == ".svg" else [Path(ruta)]
+    comprueba_destinos(destinos, sobrescribir)
     page = _pagina(pasos, capas, ancho, alto, saltos)
     try:
+        if ext == ".mp4":
+            return _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida)
         if ext == ".svg":
-            return _svg(page, pasos, ruta, ancho, alto)
-        if ext == ".pdf":
-            return _pdf(page, pasos, ruta)
-        if ext == ".gif":
-            return _gif(page, pasos, ruta, velocidad, ancho, alto)
-        return _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida)
+            datos = _svg(page, pasos, ancho, alto)
+        elif ext == ".pdf":
+            datos = [_pdf(page, pasos)]
+        else:
+            datos = [_gif(page, pasos, velocidad, ancho, alto)]
     finally:
         # borrado inmediato: ``deleteLater`` sin bucle de eventos no borra nada, y la
         # página quedaba suelta hasta el cierre de la aplicación, cuando Qt la
@@ -119,31 +138,67 @@ def exporta_pasos(pasos, ruta: str | Path, *, capas: dict | None = None,
         import shiboken6
         if shiboken6.isValid(page):
             shiboken6.delete(page)
+    from academic_core.application.circuits_archivos import escribe_fichero
+    for destino, contenido in zip(destinos, datos):
+        escribe_fichero(destino, contenido, sobrescribir=True)   # ya comprobado arriba
+    return destinos
 
 
-def _svg(page, pasos, ruta, ancho, alto) -> list[Path]:
+def comprueba_destinos(destinos: list[Path], sobrescribir: bool) -> None:
+    """Antes de dibujar: carpeta existente, sin enlaces ni carpetas, y nada que pisar sin confirmar."""
+    for d in destinos:
+        if not d.parent.is_dir():
+            raise FileNotFoundError("la carpeta de destino no existe")
+        if d.is_symlink():
+            raise OSError(f"no se escribe a través de un enlace simbólico: {d.name}")
+        if d.is_dir():
+            raise IsADirectoryError(f"el destino es una carpeta: {d.name}")
+    existentes = [d for d in destinos if d.exists()]
+    if existentes and not sobrescribir:
+        if len(destinos) == 1:
+            raise FileExistsError(f"ya existe {existentes[0].name}; confirma para sobrescribirlo")
+        raise FileExistsError(
+            f"ya existe{'n' if len(existentes) > 1 else ''} {len(existentes)} de los "
+            f"{len(destinos)} ficheros de la serie ({existentes[0].name}…); "
+            "confirma para sobrescribir")
+
+
+def _en_memoria():
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+    datos = QByteArray()
+    buf = QBuffer(datos)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    return datos, buf
+
+
+def _svg(page, pasos, ancho, alto) -> list[bytes]:
     from PySide6.QtCore import QRect, QSize
     from PySide6.QtSvg import QSvgGenerator
-    salida = nombres_svg(ruta, len(pasos))
-    for i, destino in enumerate(salida):
+    salida = []
+    for i in range(len(pasos)):
         page.go(i)
+        datos, buf = _en_memoria()
         gen = QSvgGenerator()
-        gen.setFileName(str(destino))
+        gen.setOutputDevice(buf)
         gen.setSize(QSize(ancho, alto))
         gen.setViewBox(QRect(0, 0, ancho, alto))
         gen.setTitle(f"{pasos[i].indice}. {pasos[i].titulo}")
         gen.setDescription(pasos[i].descripcion)
         page.canvas.render(gen)
-        if not destino.exists():
-            raise OSError(f"no se pudo escribir {destino}")
+        del gen                                   # cierra el SVG en el buffer
+        buf.close()
+        contenido = bytes(datos)
+        if not contenido:
+            raise OSError(f"no se pudo generar el SVG del paso {i}")
+        salida.append(contenido)
     return salida
 
 
-def _pdf(page, pasos, ruta) -> list[Path]:
+def _pdf(page, pasos) -> bytes:
     from PySide6.QtCore import QMarginsF, QPoint, QRectF, Qt
     from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPainter, QPdfWriter
-    destino = Path(ruta)
-    pdf = QPdfWriter(str(destino))
+    datos, buf = _en_memoria()
+    pdf = QPdfWriter(buf)
     pdf.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4),
                                   QPageLayout.Orientation.Landscape,
                                   QMarginsF(12, 12, 12, 12), QPageLayout.Unit.Millimeter))
@@ -151,7 +206,7 @@ def _pdf(page, pasos, ruta) -> list[Path]:
     pdf.setTitle("Serie de pasos")
     p = QPainter()
     if not p.begin(pdf):
-        raise OSError(f"no se pudo escribir {destino}")
+        raise OSError("no se pudo generar el PDF")
     try:
         area = QRectF(pdf.pageLayout().paintRectPixels(pdf.resolution()))
         area.moveTo(0, 0)
@@ -176,7 +231,12 @@ def _pdf(page, pasos, ruta) -> list[Path]:
             p.restore()
     finally:
         p.end()
-    return [destino]
+    del pdf
+    buf.close()
+    contenido = bytes(datos)
+    if not contenido.startswith(b"%PDF"):
+        raise OSError("no se pudo generar el PDF")
+    return contenido
 
 
 def _imagen(lienzo, ancho: int, alto: int):
@@ -218,7 +278,7 @@ def fotograma_rgb(lienzo, ancho: int, alto: int) -> list[tuple[int, int, int]]:
     return pix
 
 
-def _gif(page, pasos, ruta, velocidad, ancho, alto) -> list[Path]:
+def _gif(page, pasos, velocidad, ancho, alto) -> bytes:
     from academic_core.ui import gif_anim
     fotos = []
     for i in range(len(pasos)):
@@ -226,9 +286,7 @@ def _gif(page, pasos, ruta, velocidad, ancho, alto) -> list[Path]:
         fotos.append(fotograma_rgb(page.canvas, ancho, alto))
     paleta, indices, _exacta = gif_anim.cuantiza(fotos)
     duraciones = duraciones_ms(pasos, velocidad)
-    destino = Path(ruta)
-    destino.write_bytes(gif_anim.codifica(ancho, alto, paleta, indices, duraciones))
-    return [destino]
+    return gif_anim.codifica(ancho, alto, paleta, indices, duraciones)
 
 
 def duraciones_ms(pasos, velocidad: float) -> list[int]:
@@ -283,9 +341,13 @@ def _mp4(page, pasos, ruta, velocidad, ancho, alto, sin_perdida) -> list[Path]:
     if codigo != 0 or not temporal.exists() or temporal.stat().st_size == 0:
         temporal.unlink(missing_ok=True)
         raise OSError(f"ffmpeg no pudo escribir {destino} (código {codigo}): {error.strip()[:500]}")
-    temporal.replace(destino)
+    try:
+        temporal.replace(destino)
+    except OSError:
+        temporal.unlink(missing_ok=True)
+        raise
     return [destino]
 
 
-__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "nombres_svg", "texto_del_paso",
+__all__ = ["FORMATOS", "FPS_MP4", "exporta_pasos", "comprueba_destinos", "nombres_svg", "texto_del_paso",
            "fotograma_rgb", "fotograma_bytes", "duraciones_ms", "repeticiones_mp4", "ffmpeg"]

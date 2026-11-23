@@ -1,9 +1,9 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y quedan dos filas «parcial» (ver §5 y la matriz; la 2.2, SPICE, pasó a «hecho» el 2026-11-23, §6).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y queda una fila «parcial», la 2.10 (ver §5 y la matriz; la 2.2, SPICE, y la 2.7, exportación «por paso», pasaron a «hecho» el 2026-11-23, §6 y §7).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 60, parcial 2, no hecho 0, previo 0, n/a 2; actualizado el 2026-11-23).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 61, parcial 1, no hecho 0, previo 0, n/a 2; actualizado el 2026-11-23).
 
 Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
 verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;
@@ -190,7 +190,7 @@ por versión y conversión a S; informe con pasos y resultados reales y el esque
 1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
 2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
 3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
-4. **Filas «parcial»** (2; la de SPICE se cerró el 2026-11-23, §6): exportación «por paso» de esquemas sin reauditar, y LTspice/KiCad/Falstad (solo robustez).
+4. **Filas «parcial»** (1; la de SPICE y la de la exportación «por paso» se cerraron el 2026-11-23, §6 y §7): LTspice/KiCad/Falstad (solo robustez).
 5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
 ## 6. Comandos y resultados (local, no CI)
@@ -253,5 +253,38 @@ Local, Linux, Python 3.13, ngspice 42 en el PATH. **No es CI.**
   - SPICE en general;
   - LTspice y PSpice, que no hay en este contenedor.
 
-  Quedan dos filas «parcial»: 2.7 y 2.10.
+  Quedaban dos filas «parcial», 2.7 y 2.10; la 2.7 se cerró después (§7).
+
+## 7. Actualización del 2026-11-23: fila 2.7 (exportación «por paso») de «parcial» a «hecho»
+
+Local, Linux, Python 3.13, Qt sin pantalla, ffmpeg en el PATH. **No es CI.**
+
+Se reauditó `ui/exporta_pasos.py` (SVG por paso, PDF, GIF y MP4) con una sonda contra destinos problemáticos. Aparecieron **tres defectos previos**:
+
+1. SVG, PDF y GIF escribían **a través de un enlace simbólico** y pisaban el fichero al que apuntaba. El MP4 sustituía el enlace.
+2. La serie `x_00.svg`, `x_01.svg`… **se pisaba sin confirmar**. El diálogo del sistema confirma `x.svg`, que nunca se escribe.
+3. Un fallo a mitad del dibujo, sembrado en el último paso, dejaba un **PDF a medias** en lugar del anterior y una **serie SVG mezclada**, con dos pasos nuevos y uno viejo. El GIF ya quedaba intacto.
+
+El arreglo:
+- SVG, PDF y GIF se generan en memoria (`QBuffer`) y se escriben con `escribe_fichero`, que es atómico, no sigue enlaces y no pisa sin `sobrescribir=True`.
+- Antes de dibujar, `comprueba_destinos` rehúsa:
+  - una carpeta que no existe;
+  - un enlace simbólico;
+  - un destino que es una carpeta;
+  - un fichero existente sin confirmación. Esto vale también para el MP4.
+- La página pregunta (`confirma_sobrescribir`) cuando ya existe alguno de la serie. El fichero único que confirma el diálogo del sistema no se vuelve a preguntar.
+- Si falla el `replace` final del MP4, ya no queda el temporal.
+
+Pruebas:
+- Nuevas en `tests/test_circuits_ci15_exporta_pasos_escritura.py`: 19, que pasan.
+  - Con el código anterior fallan 17. Parte de esos fallos se deben solo al parámetro nuevo `sobrescribir`; los defectos en sí los mostró la sonda, sin ese parámetro.
+  - Las 2 que pasan con el código anterior son las de lectores ajenos y «no pregunta sin motivo».
+- `test_circuits_ci7_ola53_exporta_mp4.py::test_si_ya_habia_un_mp4_un_fallo_no_lo_rompe` pasa ahora `sobrescribir=True`. Así sigue probando el fallo de ffmpeg y no la comprobación de destino.
+- Comando: `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci15_exporta_pasos_escritura.py tests/test_circuits_ci7_ola51_exporta_pasos.py tests/test_circuits_ci7_ola53_exporta_mp4.py -n 4`: 76 pasan, 0 fallos.
+
+**Límites que quedan:**
+- Un fallo de **escritura** (disco lleno) a mitad de la serie SVG deja los ficheros ya escritos; cada uno está entero.
+- Los `x_NN.svg` sobrantes de una exportación anterior más larga no se borran.
+- Como root, los ficheros de solo lectura no se pueden probar aquí.
+- No se ha probado en Windows.
 
