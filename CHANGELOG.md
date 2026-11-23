@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16: límites de §19.2 decididos y motor optimizado
+
+Decisiones del usuario sobre los límites que no coincidían con el spec:
+- **Newton (E5):** `MAX_ITER` pasa de 50 a 200. Se añade un addendum a `GATE-F8H.md`. Las dos
+  pruebas del rescate fijan 50 para seguir ejercitándolo. Una prueba nueva comprueba que el diodo de
+  50 V / 10 mΩ converge sin rescate al valor de Lambert W.
+- **Topes de tamaño (E1, E2):**
+  - simulación: 2 000 componentes y 2 000 nudos;
+  - tubería con pasos: 300 nudos;
+  - editor: 5 000 componentes, comprobados al guardar.
+
+  Los mensajes dicen qué hacer, y hay pruebas de frontera.
+- **Transitorio (E4), punto intermedio:**
+  - Pasos: de 100 000 a 1 000 000, más un tope de memoria de 4 000 000 de muestras
+    (pasos × incógnitas, unos 2 GB medidos).
+  - Optimización 1: `hp_solve` reutiliza la eliminación de una matriz idéntica, con resultados
+    idénticos bit a bit. Hay una prueba diferencial de 124 casos que compara la representación de
+    cada campo. Esa prueba detectó que la clave por valor (`1.0 == 1.00`) no bastaba.
+  - Optimización 2: `DecimalComplex` tiene un constructor interno.
+  - Efecto: el transitorio baja de 0,37 a 0,25 ms por paso, y el OP de 100 nudos va unas 2 veces
+    más rápido.
+- **Monte Carlo (E6):** de 10 000 a 100 000 muestras (unos 0,9 ms y 3 KB por muestra medidos).
+- Se regenera `CIRCUITS_MATRIX.md`, porque los ficheros de prueba nuevos quedan enlazados.
+- **Batería:** 222 ficheros afectados por estos módulos, con 7 810 pruebas y 6 fallos.
+  - Dos ya fallaban antes y son del entorno: ngspice 42 en modo PSpice y una prueba que espera
+    ngspice 47.
+  - Tres son de rendimiento con 8 procesos a la vez. Solas pasan, también en el commit anterior.
+  - Uno es la matriz generada, ya regenerada.
+- Quedan pendientes el barrido de 100 000 puntos (E3) y el tope de 60 s (E10). No se ha ejecutado
+  la CI de GitHub.
+
 ## 2026-11-23 - Circuitos, CI-16: inventario de los límites de §19.2
 
 - E8 (profundidad de subcircuitos, 16): probada también en los bloques del editor con el límite por
