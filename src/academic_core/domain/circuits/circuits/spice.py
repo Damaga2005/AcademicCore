@@ -170,7 +170,7 @@ class _Subckt:
 
 
 #: §7.14/§19.2: tamaño máximo del texto importado y profundidad de subcircuitos
-MAX_BYTES = 20 * 1024 * 1024
+from academic_core.domain.circuits.circuits.formato import MAX_CIRCUIT_FILE_BYTES as MAX_BYTES  # noqa: E402
 MAX_PROFUNDIDAD_SUBCKT = 16
 
 

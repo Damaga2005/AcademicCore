@@ -28,8 +28,11 @@ from dataclasses import dataclass, field
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-#: Tope del texto de un fichero de circuitos/redes/proyectos (bytes UTF-8); §19.1.
-MAX_CIRCUIT_FILE_BYTES = 16 * 1024 * 1024
+#: Tope del texto de un fichero importado (bytes UTF-8); §19.1 y §19.2 («20 MB»).
+#: 20 MiB cumple el spec con cualquiera de las dos lecturas de «MB». Es el **único** tope de
+#: tamaño de fichero importado de Circuitos: SPICE, `.lib`, ejercicios B.2 y biblioteca de
+#: componentes lo leen de aquí (CI-16 E7, 2026-11-23; antes había 16 MiB, 20 MiB, 2 MiB y 1 MB).
+MAX_CIRCUIT_FILE_BYTES = 20 * 1024 * 1024
 MAX_PROFUNDIDAD_JSON = 64
 MAX_NOMBRE = 80
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16: los límites de §19.2 de fichero y de expresión, como dice el spec
+
+- Decisión del usuario (opción A): el código se ajusta al spec, no al revés.
+- **Fichero importado (20 MB):** había cinco topes distintos (16 MiB, 20 MiB, 2 MiB, 2 MiB y 1 MB).
+  Ahora hay uno, `formato.MAX_CIRCUIT_FILE_BYTES` = 20 MiB, para SPICE, `.lib`, ejercicios,
+  biblioteca de componentes, Touchstone, `.raw`, `circuits/1`, proyecto, KiCad, LTspice y Falstad.
+- **Expresión (4 096):** `spice_expr.MAX_LONGITUD` pasa de 2 000 a 4 096. Por ahí pasan `.param` y
+  los valores `{…}`. La matriz citaba mal el número, 4 000, que es el crecimiento interno del motor
+  simbólico, y queda corregida. El tope de 256 del motor simbólico no se toca, porque lo comparte
+  MathLab.
+- `test_circuits_ci16_limites.py`: 9 pruebas de frontera, de las que 8 fallan con los topes viejos.
+  No se ha medido el tiempo de importar 20 MiB.
+
 ## 2026-11-23 - Circuitos, CI-16 empezada: inventario y nombres accesibles
 
 - `docs/labs/CIRCUITS_CI16_MATRIX.md`: 62 puntos de §17.7, §17.8, §19.1–§19.3, §20.1 y §20.3, con

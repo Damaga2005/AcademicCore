@@ -80,9 +80,9 @@ Pruebas en local: Linux, Python 3.13, Qt sin pantalla. **La CI de GitHub no se h
 | E4 | Pasos de transitorio: 5 000 000 | — | no hecho | sin auditar |
 | E5 | Newton: 200 iteraciones por punto, con homotopía | CI-6 (`pnjlim`, gmin) | previo | sin auditar el tope |
 | E6 | Monte Carlo: 100 000 / 1 000 000 / 1 000 | — | no hecho | sin auditar |
-| E7 | Tamaño de fichero importado: 20 MB | `MAX_CIRCUIT_FILE_BYTES` = 16 MiB (CI-15 6.1) | parcial | el tope existe pero **no coincide** con el spec (16 MiB frente a 20 MB) |
+| E7 | Tamaño de fichero importado: 20 MB | **un solo tope**, `formato.MAX_CIRCUIT_FILE_BYTES` = 20 MiB, que usan SPICE, `.lib`, ejercicios B.2, biblioteca de componentes, Touchstone, `.raw`, `circuits/1`, proyecto, KiCad, LTspice y Falstad. Prueba: `tests/test_circuits_ci16_limites.py` (2026-11-23) | hecho | **decisión del 2026-11-23 (opción A, el código se ajusta al spec)**: antes había cinco topes (16 MiB, 20 MiB, 2 MiB, 2 MiB y 1 MB). Pruebas de frontera en tres importadores y en `lee_json_limitado`; 8 de las 9 pruebas fallan con los topes viejos. **No medido**: el tiempo y la memoria de importar un fichero de 20 MiB |
 | E8 | Profundidad de subcircuitos: 16 | — | no hecho | sin auditar |
-| E9 | Longitud de una expresión: 4 096 | `symbolic/expr.py` `MAX_TEXT = 4000` | parcial | el tope existe pero **no coincide** (4 000 frente a 4 096) y solo es el del motor simbólico |
+| E9 | Longitud de una expresión: 4 096 | `spice_expr.MAX_LONGITUD` = 4 096: todas las expresiones de usuario (`.param`, `{…}` del editor y de `.MODEL`) pasan por `spice_expr.evalua`. Prueba: `test_circuits_ci16_limites.py` (4 095 y 4 096 se evalúan, 4 097 se rechaza, 3 000 pasa por `parse_spice`) | parcial | **corrección de esta matriz**: la versión anterior citaba `symbolic/expr.py` `MAX_TEXT = 4000`, pero ese es el tope del **crecimiento interno** de una expresión, no de la entrada. El tope real de entrada era **2 000** y ahora es 4 096 (opción A). **Queda parcial**: el motor simbólico (`symbolic/expr.py`, `MAX_SOURCE = 256`) lo comparte MathLab y cambiarlo sería tocar otro laboratorio sin alcance. Las respuestas de ejercicios tienen sus propios topes (64 caracteres), que son respuestas, no expresiones |
 | E10 | Tiempo máximo de una operación: 60 s, cancelable | `ui/workers.py` | previo | sin auditar |
 | E11 | Mensaje claro al alcanzar un límite, sin congelarse ni dar excepción cruda | `to_ui_error` | previo | sin auditar por límite |
 
@@ -118,6 +118,6 @@ Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos med
 
 ## Recuento (2026-11-23)
 
-Hay **62** filas: hecho 3, parcial 2, no hecho 34, previo 23 y n/a 0 (contadas con un script sobre esta tabla).
+Hay **62** filas: hecho 4, parcial 1, no hecho 34, previo 23 y n/a 0 (contadas con un script sobre esta tabla).
 
-Las filas «hechas» son tres: la A4 (nombres accesibles en las tres páginas, en su estado inicial y con el registro abierto) y la C1 y la C2 (literales en inglés y «ingeniería»). Las parciales son la E7 y la E9: los topes existen, pero sus valores no coinciden con el spec. **CI-16 está empezada, no hecha.**
+Las filas «hechas» son cuatro: A4 (nombres accesibles en las tres páginas), C1 y C2 (literales) y E7 (un solo tope de fichero de 20 MiB). La parcial es E9: el tope de expresiones de usuario ya es de 4 096, pero el motor simbólico compartido con MathLab sigue en 256. **CI-16 está empezada, no hecha.**

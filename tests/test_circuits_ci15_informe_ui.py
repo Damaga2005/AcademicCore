@@ -585,7 +585,7 @@ def test_adjuntar_por_el_menu_valida_copia_y_quita(qtbot, core, svc, tmp_path):
     j = tmp_path / "j.json"; j.write_text("{no es json")
     with pytest.raises(EntradaInvalida):
         panel.archivos.adjuntar(j, "cuaderno")
-    grande = tmp_path / "g.md"; grande.write_bytes(b"x" * (16 * 1024 * 1024 + 1))
+    grande = tmp_path / "g.md"; grande.write_bytes(b"x" * (20 * 1024 * 1024 + 1))
     with pytest.raises(ValueError):
         panel.archivos.adjuntar(grande, "informe")
     assert len(svc.adjuntos("P")) == 1
