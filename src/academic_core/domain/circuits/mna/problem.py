@@ -67,6 +67,30 @@ from academic_core.domain.circuits.units import (
 
 SUPPORTED_TYPES = frozenset({"R", "V", "I", "E", "G", "H", "F", "O", "T"})
 
+#: CI-16 E1/E2 (`CIRCUITS_LAB.md` §19.2): the default resource limits of a simulation.
+#: Every analysis builds its MNA through ``_validate_components``, so they hold for all.
+MAX_COMPONENTS = 2000
+MAX_NODES = 2000
+#: the dense solver with explained steps (`circuits.solver.resolver_dc`), §19.2: 300 nodes
+MAX_NODES_STEPS = 300
+
+
+def check_size(circuit: Circuit, max_nodes: int | None = None) -> None:
+    """CI-16 E1/E2: refuse a circuit past the simulation limits with a clear message.
+
+    The node count includes the ground net. Raises ``InvalidCircuitError``.
+    """
+    tope_nodos = MAX_NODES if max_nodes is None else max_nodes
+    if len(circuit.components) > MAX_COMPONENTS:
+        raise InvalidCircuitError(
+            f"el circuito tiene {len(circuit.components)} componentes y el límite de la "
+            f"simulación es {MAX_COMPONENTS}: simula una parte (un bloque) o reduce el circuito")
+    nodos = {n for c in circuit.components for n in (c.pins or {}).values()}
+    if len(nodos) > tope_nodos:
+        raise InvalidCircuitError(
+            f"el circuito tiene {len(nodos)} nudos y el límite de la simulación es "
+            f"{tope_nodos}: simula una parte (un bloque) o reduce el circuito")
+
 _EXPECTED_DIMENSION = {
     "R": RESISTANCE, "V": VOLTAGE, "I": CURRENT,
     "E": DIMENSIONLESS, "G": ADMITTANCE, "H": RESISTANCE, "F": DIMENSIONLESS,
@@ -102,6 +126,7 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
                           allow_lines: bool = False) -> None:
     if not circuit.components:
         raise InvalidCircuitError(f"circuit {circuit.name!r} has no components")
+    check_size(circuit)
     seen_refs: set[str] = set()
     from academic_core.domain.circuits.mna.claves_fuente import comprueba_claves_fuente
     for c in circuit.components:

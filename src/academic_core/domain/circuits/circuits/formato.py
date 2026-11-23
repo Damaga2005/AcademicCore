@@ -34,6 +34,8 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 #: componentes lo leen de aquí (CI-16 E7, 2026-11-23; antes había 16 MiB, 20 MiB, 2 MiB y 1 MB).
 MAX_CIRCUIT_FILE_BYTES = 20 * 1024 * 1024
 MAX_PROFUNDIDAD_JSON = 64
+#: CI-16 E1 (§19.2): componentes de un esquema en el editor (lo comprueba el repositorio al guardar)
+MAX_COMPONENTES_ESQUEMA = 5000
 MAX_NOMBRE = 80
 
 

@@ -744,7 +744,8 @@ class TestUnitsAndAuditDecisions:
         assert RTOL == Decimal("1E-9")
         assert ATOL == Decimal("1E-12")
         assert STOL == Decimal("1E-12")
-        assert MAX_ITER == 50
+        # CI-16 E5 (2026-11-23): 50 → 200 por decisión del usuario (§19.2 de CIRCUITS_LAB.md)
+        assert MAX_ITER == 200
         assert MAX_BACKTRACK == 10
 
     def test_q2_adapter_decimal_complex(self):

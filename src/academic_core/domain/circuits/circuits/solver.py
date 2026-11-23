@@ -116,6 +116,9 @@ def _resolver_dc(circuito: Circuit, objetivo: str, puerto, metodo) -> InformeDC:
         )
         raise EntradaInvalida(
             f"objetivo {objetivo!r}; son {', '.join(OBJETIVOS)}")
+    # CI-16 E1/E2 (§19.2): esta tubería es la densa con pasos explicados (300 nudos)
+    from academic_core.domain.circuits.mna.problem import MAX_NODES_STEPS, check_size
+    check_size(circuito, MAX_NODES_STEPS)
     _valida_resistencias(circuito)
     traza = Traza()
     perfil = clasifica(circuito, objetivo, puerto)

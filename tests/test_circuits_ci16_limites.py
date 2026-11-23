@@ -144,3 +144,76 @@ def test_bloques_del_editor_admiten_16_niveles_por_defecto_y_rechazan_17():
     top, bib = _cadena_de_hojas(17)
     with pytest.raises(EntradaInvalida, match="profundidad"):
         aplanar(top, bib)
+
+
+# -- E1/E2: componentes y nudos (decisión del 2026-11-23: añadir los topes de tamaño) -------------
+
+def _escalera(n_resistencias: int, paralelo: bool = False):
+    """Fuente + `n_resistencias` R. En serie, cada R añade un nudo; en paralelo, ninguno."""
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
+    c = Circuit("escalera")
+    c.add(Component("V1", "V", q("1 V"), {"+": "n0", "-": "0"}))
+    for i in range(n_resistencias):
+        a, b = ("n0", "0") if paralelo else (f"n{i}", f"n{i + 1}" if i < n_resistencias - 1 else "0")
+        c.add(Component(f"R{i + 1}", "R", q("1 kohm"), {"1": a, "2": b}))
+    return c
+
+
+def test_la_simulacion_admite_2000_componentes_y_rechaza_2001():
+    from academic_core.domain.circuits.mna import problem as PR
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    assert PR.MAX_COMPONENTS == 2000 and PR.MAX_NODES == 2000
+    PR.build_mna_problem(_escalera(1999, paralelo=True))           # 2 000 componentes
+    with pytest.raises(InvalidCircuitError, match="2001 componentes.*límite de la simulación es 2000"):
+        PR.build_mna_problem(_escalera(2000, paralelo=True))
+
+
+def test_la_simulacion_admite_2000_nudos_y_rechaza_2001():
+    """El recuento incluye la tierra «0». Para no chocar antes con el tope de componentes, se sube temporalmente."""
+    from academic_core.domain.circuits.mna import problem as PR
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    viejo = PR.MAX_COMPONENTS
+    PR.MAX_COMPONENTS = 10_000
+    try:
+        PR.build_mna_problem(_escalera(1999))       # nudos n0..n1998 + «0» = 2 000
+        with pytest.raises(InvalidCircuitError, match="2001 nudos"):
+            PR.build_mna_problem(_escalera(2000))
+    finally:
+        PR.MAX_COMPONENTS = viejo
+
+
+def test_el_rechazo_llega_al_resolver_dc_con_su_mensaje():
+    """`resolver_dc` (tubería con pasos) no monta el MNA completo: tiene su propia comprobación."""
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    with pytest.raises(InvalidCircuitError, match="límite de la simulación es 2000"):
+        resolver_dc(_escalera(2000, paralelo=True))
+
+
+def test_la_tuberia_con_pasos_admite_300_nudos_y_rechaza_301():
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.mna import problem as PR
+    from academic_core.domain.circuits.mna.errors import InvalidCircuitError
+    assert PR.MAX_NODES_STEPS == 300
+    PR.check_size(_escalera(299), PR.MAX_NODES_STEPS)              # n0..n298 + «0» = 300
+    with pytest.raises(InvalidCircuitError, match="301 nudos.*es 300"):
+        resolver_dc(_escalera(300))
+    assert resolver_dc(_escalera(20)).sello.ok                    # lo pequeño sigue resolviéndose
+
+
+def test_el_editor_guarda_5000_componentes_y_rechaza_5001_sin_escribir(tmp_path):
+    from academic_core.domain.circuits.circuits.formato import MAX_COMPONENTES_ESQUEMA
+    from academic_core.application.circuits import CircuitsService
+    from academic_core.infrastructure.circuits import EngineeringRepository
+    from academic_core.infrastructure.database import Database
+    assert MAX_COMPONENTES_ESQUEMA == 5000
+    eng = CircuitsService(EngineeringRepository(Database(tmp_path / "c.db")), None)
+    eng.create_project("P")
+    repo = eng.repo
+    grande = _escalera(4999, paralelo=True)                        # 5 000
+    repo.save_circuit("P", grande)
+    assert len(repo.load_circuit("P", "escalera").components) == 5000
+    with pytest.raises(ValueError, match="5001 componentes.*límite del editor es 5000"):
+        repo.save_circuit("P", _escalera(5000, paralelo=True))
+    assert len(repo.load_circuit("P", "escalera").components) == 5000, "no se escribió nada"
