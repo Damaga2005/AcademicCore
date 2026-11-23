@@ -47,6 +47,7 @@ class SimulationPanel(QWidget):
         self.output = QTextEdit(readOnly=True)
         self.output.setObjectName("Output")
         self.output.setToolTip("Resultado de la simulación o error seguro para la interfaz")
+        self.output.setAccessibleName("Resultado de la simulación")      # CI-16 §17.7
         self.kit = LabKit(self, self.output)
 
         # -- Experiment: the circuit is a consequence of the analysis, shown, not chosen --

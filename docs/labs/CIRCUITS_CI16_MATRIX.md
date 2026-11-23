@@ -1,0 +1,123 @@
+# CI-16: matriz trazable de «Pulido y certificación» (empezada el 2026-11-23)
+
+Fuente: `CIRCUITS_LAB.md` §21.2 (fila CI-16), más los puntos que esa fila resume:
+- §17.7 Accesibilidad y §17.8 Localización;
+- §19.1 Seguridad, §19.2 Límites y §19.3 Rendimiento;
+- §20.1, filas Accesibilidad, Seguridad, Rendimiento y Literales;
+- §20.3, criterios globales de aceptación.
+
+Hay una fila por punto del spec y ninguno queda sin clasificar.
+
+Estados:
+- **hecho**: implementado y probado, en el alcance de la columna «Límite».
+- **parcial**.
+- **no hecho**.
+- **previo**: hay evidencia de otra fase, que se cita, pero **no se ha reauditado en CI-16**. No cuenta como hecho.
+- **n/a**.
+
+Pruebas en local: Linux, Python 3.13, Qt sin pantalla. **La CI de GitHub no se ha ejecutado** y no se ha usado ningún lector de pantalla real.
+
+## A. Accesibilidad (§17.7, §20.1, §20.3.11)
+
+| # | Punto | Implementación / evidencia | Estado | Límite / hueco |
+|---|---|---|---|---|
+| A1 | Todo el flujo principal solo con teclado | — | no hecho | no hay prueba que recorra el flujo enunciado → esquema → resolución con el teclado |
+| A2 | Lienzo con foco por elemento; Tab en orden topológico | — | no hecho | sin auditar |
+| A3 | Cableado por teclado (origen y destino por nombre) | — | no hecho | sin auditar |
+| A4 | **Todo control tiene nombre accesible** (prueba automática del árbol de Qt) | `tests/test_circuits_ci16_accesibilidad.py` (6 pruebas, 2026-11-23). Recorre todos los controles de `engineering/circuits`, `engineering/analysis` y `engineering/lab`, también los de pestañas no activas, y con el registro abierto. Usa el nombre **efectivo** de `QAccessibleInterface`. Tiene un contraejemplo que debe salir | hecho | **3 defectos hallados y corregidos**: el resultado de Simulación, el registro del Laboratorio y la tabla de informes enlazados no tenían nombre. **No cubre** los diálogos que se crean al pulsar, si el nombre es bueno ni los subcontroles internos de Qt |
+| A5 | Cada componente del lienzo con nombre y descripción («Resistencia R2, 4,7 kΩ, entre N2 y GND») | — | no hecho | sin auditar |
+| A6 | Descripción textual del esquema / netlist legible | vista «Netlist» de Salidas (CI-4) | previo | no se ha comprobado como texto para lector de pantalla |
+| A7 | Gráficas con tabla de datos y resumen verbal | tabla virtual (CI-7 ola 16), `test_circuits_ci7_ola16_tabla.py` | previo | el resumen verbal no se ha auditado; el gate CI-6 dejó «accesibilidad de gráficas» para esta fase |
+| A8 | Contraste WCAG AA (texto ≥ 4,5:1, gráficos ≥ 3:1) | — | no hecho | sin medir en Circuitos |
+| A9 | Nunca solo color: patrón de trazo, forma de marcador y etiquetas | §6 «colores semánticos con forma/trazo» | previo | sin auditar |
+| A10 | Modos de alto contraste y daltonismo (protanopía, deuteranopía, tritanopía) | — | no hecho | sin auditar |
+| A11 | Código de colores de resistencias siempre con el valor | — | no hecho | sin auditar |
+| A12 | Escalado hasta el 200 % sin pixelar | — | no hecho | sin auditar |
+| A13 | Movimiento reducido y botón de pausa | `TransformPage.reduced_motion`; la exportación usa los estados estáticos (ola 51) | previo | sin auditar el botón de pausa |
+| A14 | Fórmulas en texto navegable | — | no hecho | sin auditar |
+| A15 | Ninguna operación depende del tiempo de reacción | cronómetro del modo examen (ola 45), `test_circuits_ci7_ola45_cronometro.py` | previo | el spec lo da por hecho en la ola 45; aquí no se ha reauditado |
+| A16 | Revisión manual con un lector de pantalla antes de certificar | — | no hecho | no hay lector de pantalla en este entorno |
+
+## B. Localización (§17.8, §20.3.12)
+
+| # | Punto | Implementación / evidencia | Estado | Límite / hueco |
+|---|---|---|---|---|
+| B1 | Toda la UI en español, claves en un sitio y glosario consistente | — | no hecho | no hay prueba de glosario en Circuitos |
+| B2 | Términos dobles (ripple/rizado, drain/drenador…) indexados para la búsqueda | — | no hecho | sin auditar |
+| B3 | Números regionales solo en presentación, nunca en lo guardado | CI-15 fila 3.6 (`es_ES` contra `C`) | previo | probado en CI-15 para las salidas de fichero |
+| B4 | Alternativa ASCII (`ohm`, `u`, `deg`) en exportaciones según el formato | — | no hecho | sin auditar |
+
+## C. Literales (§20.1)
+
+| # | Punto | Implementación / evidencia | Estado | Límite / hueco |
+|---|---|---|---|---|
+| C1 | Búsqueda automática de literales en inglés en etiquetas visibles | `tests/test_ui_copy_polish.py` (de toda la aplicación) | previo | no es específica de Circuitos; sin auditar su alcance |
+| C2 | Ni «Ingeniería» ni «engineering» en etiquetas visibles | — | no hecho | la ruta interna sigue siendo `engineering/*` (no visible); sin prueba de las etiquetas |
+
+## D. Seguridad (§19.1, §20.1, §20.3.13)
+
+| # | Punto | Implementación / evidencia | Estado | Límite / hueco |
+|---|---|---|---|---|
+| D1 | Entrada no fiable validada con límites (longitud, profundidad, nodos, tamaño de número) | `test_eng_security.py`, CI-15 6.1/6.2/2.17 | previo | sin reauditar en conjunto |
+| D2 | Analizadores propios, nunca `eval`/`exec`; expresiones en un lenguaje cerrado | CI-15 6.6 (`…ci15_robustez.py`) | previo | |
+| D3 | Ficheros: tope de tamaño y rechazo de esquemas desconocidos con mensaje seguro | CI-15 6.1, 6.2 | previo | |
+| D4 | `.include`/`.lib` desactivados por defecto y restringidos a una carpeta | — | no hecho | sin auditar en CI-16; la matriz de CI-15 2.2 los da por no contrastados |
+| D5 | ngspice: lista blanca de argumentos, sin shell, tiempo máximo, directorio aislado | `infrastructure/ngspice.py` | previo | sin reauditar |
+| D6 | Exportación: nombres saneados, no pisar sin confirmar, sin rutas ni usuario | CI-15 6.3–6.5, 2.7 | previo | la exportación «por paso» se reauditó el 2026-11-23 (CI-15) |
+| D7 | Sin telemetría del contenido de los diseños | — | no hecho | sin auditar |
+| D8 | LLM: solo la traza, sin datos personales; por defecto sin LLM | CI-14 | previo | sin reauditar |
+| D9 | PDF de exámenes no incrustados; transcripciones `local-only` | — | no hecho | sin auditar el paquete de distribución |
+| D10 | Dependencias científicas solo como oráculos opcionales de prueba | — | no hecho | sin auditar las importaciones de `src` |
+| D11 | Netlists hostiles (`.include` del sistema, `.control shell`, recursión, números gigantes, GB, JSON profundo) | `test_eng_security.py`, `…ci15_previos.py` | previo | sin reauditar la lista completa de §20.1 |
+
+## E. Límites de recursos (§19.2)
+
+| # | Recurso (límite del spec) | Evidencia | Estado | Límite / hueco |
+|---|---|---|---|---|
+| E1 | Componentes por esquema: 5 000 (editor) y 2 000 (MNA) | — | no hecho | sin auditar |
+| E2 | Nodos en MNA: 2 000 (dispersa) y 300 (densa con pasos) | — | no hecho | sin auditar |
+| E3 | Puntos de un barrido AC: 100 000 | — | no hecho | sin auditar |
+| E4 | Pasos de transitorio: 5 000 000 | — | no hecho | sin auditar |
+| E5 | Newton: 200 iteraciones por punto, con homotopía | CI-6 (`pnjlim`, gmin) | previo | sin auditar el tope |
+| E6 | Monte Carlo: 100 000 / 1 000 000 / 1 000 | — | no hecho | sin auditar |
+| E7 | Tamaño de fichero importado: 20 MB | `MAX_CIRCUIT_FILE_BYTES` = 16 MiB (CI-15 6.1) | parcial | el tope existe pero **no coincide** con el spec (16 MiB frente a 20 MB) |
+| E8 | Profundidad de subcircuitos: 16 | — | no hecho | sin auditar |
+| E9 | Longitud de una expresión: 4 096 | `symbolic/expr.py` `MAX_TEXT = 4000` | parcial | el tope existe pero **no coincide** (4 000 frente a 4 096) y solo es el del motor simbólico |
+| E10 | Tiempo máximo de una operación: 60 s, cancelable | `ui/workers.py` | previo | sin auditar |
+| E11 | Mensaje claro al alcanzar un límite, sin congelarse ni dar excepción cruda | `to_ui_error` | previo | sin auditar por límite |
+
+## F. Rendimiento (§19.3, §20.3.14)
+
+Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos medidos cumplían; el OP sellado, 13–16 ms tras optimizar), CI-4 §7.12 (no cumplía, optimizado después sin medir en pantalla real) y CI-7 (60 fps en la mediana, no en el peor fotograma). Ninguna medida es del «equipo de referencia» del spec.
+
+| # | Operación (objetivo) | Evidencia | Estado |
+|---|---|---|---|
+| F1 | MNA DC, 200 nodos lineales (< 100 ms) | CI-6-3 | previo |
+| F2 | DC no lineal, 50 transistores (< 1 s) | CI-6-3 | previo |
+| F3 | AC de 1 000 puntos, 100 nodos (< 1 s) | CI-6-3 | previo |
+| F4 | Transitorio de 100 000 pasos, 30 nodos (< 3 s) | CI-6-3 | previo |
+| F5 | Monte Carlo de 1 000 muestras (< 5 s, con progreso) | CI-6-3 | previo |
+| F6 | Solver con pasos de 8 nodos (< 300 ms) | — | no hecho |
+| F7 | Traza y render de la explicación (< 500 ms) | — | no hecho |
+| F8 | Transformación de modo (< 200 ms por paso) | — | no hecho |
+| F9 | Lienzo con 5 000 elementos (≥ 30 fps) | CI-4 §7.12 (no cumplía; optimizado ×2,6–2,8 sin pantalla) | previo |
+| F10 | Gráfica de 1 000 000 de puntos (≥ 30 fps) | `test_circuits_ci7_ola31_espectro_zoom.py` | previo |
+| F11 | Smith con 10 000 puntos (< 100 ms) | — | no hecho |
+| F12 | Carga de un diseño de 5 000 elementos (< 1 s) | — | no hecho |
+| F13 | Calculadoras (< 50 ms) | — | no hecho |
+| F14 | Ejercicio generado con verificación (< 1 s) | — | no hecho |
+| F15 | Corrección de un esquema entregado (< 3 s) | — | no hecho |
+
+## G. Documentación, tutorial y certificación
+
+| # | Punto | Evidencia | Estado | Límite / hueco |
+|---|---|---|---|---|
+| G1 | Documentación de usuario de Circuitos | — | no hecho | `CIRCUITS_LAB_README.md` es documentación técnica, no de usuario |
+| G2 | Tutorial | — | no hecho | |
+| G3 | Certificación final: los 15 criterios de §20.3 con evidencia | — | no hecho | requiere el resto de la matriz, la CI de GitHub y el equipo de referencia; el criterio 6 (exámenes reales) está bloqueado en CI-13 |
+
+## Recuento (2026-11-23)
+
+Hay **62** filas: hecho 1, parcial 2, no hecho 35, previo 24 y n/a 0 (contadas con un script sobre esta tabla).
+
+La única fila «hecha» es la A4: nombres accesibles en las tres páginas de Circuitos, en su estado inicial y con el registro abierto. Las parciales son la E7 y la E9: los topes existen, pero sus valores no coinciden con el spec. **CI-16 está empezada, no hecha.**

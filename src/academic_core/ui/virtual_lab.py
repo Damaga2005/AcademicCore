@@ -46,6 +46,7 @@ class VirtualLabPanel(QWidget):
         self.output = QTextEdit(readOnly=True)
         self.output.setObjectName("Output")
         self.output.setToolTip("Ejecuciones, medidas, instrumentos, repetición")
+        self.output.setAccessibleName("Registro del laboratorio")        # CI-16 §17.7
         self.kit = LabKit(self, self.output)
 
         # -- Experiment: the session and the circuit under study --------------------------

@@ -310,6 +310,7 @@ class PanelEnlaces(QWidget):
         self.tabla = QTableWidget(0, len(COLUMNAS_ENLACES))
         self.tabla.setHorizontalHeaderLabels(list(COLUMNAS_ENLACES))
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tabla.setAccessibleName("Informes de simulación enlazados con un ejercicio")  # §17.7
         self.mensaje = QLabel("")
         self.mensaje.setWordWrap(True)
         lay.addWidget(self.tabla)

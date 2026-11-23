@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16 empezada: inventario y nombres accesibles
+
+- `docs/labs/CIRCUITS_CI16_MATRIX.md`: 62 puntos de §17.7, §17.8, §19.1–§19.3, §20.1 y §20.3, con
+  su estado (hecho 1, parcial 2, no hecho 35, previo sin reauditar 24).
+- `test_circuits_ci16_accesibilidad.py`: recorre el árbol de accesibilidad de Qt de las páginas
+  Circuitos, Análisis y Laboratorio y falla si un control no tiene nombre. Halló 3 controles sin
+  nombre, ya corregidos: el resultado de la simulación, el registro del laboratorio y la tabla de
+  informes enlazados. No cubre diálogos ni se ha probado con un lector de pantalla real.
+
 ## 2026-11-23 - Circuitos, CI-15: importador KiCad contra un nodal exacto, sin KiCad
 
 - `test_circuits_ci15_kicad_nodal.py`: 30 esquemas KiCad generados (giros, espejos, notaciones,
