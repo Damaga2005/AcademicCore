@@ -8,6 +8,8 @@
   Circuitos, Análisis y Laboratorio y falla si un control no tiene nombre. Halló 3 controles sin
   nombre, ya corregidos: el resultado de la simulación, el registro del laboratorio y la tabla de
   informes enlazados. No cubre diálogos ni se ha probado con un lector de pantalla real.
+- `test_circuits_ci16_literales.py`: ni «ingeniería»/«engineering» ni 70 palabras de interfaz en
+  inglés en los textos de las tres páginas (1 368 textos, sin hallazgos). Matriz: hecho 3 de 62.
 
 ## 2026-11-23 - Circuitos, CI-15: importador KiCad contra un nodal exacto, sin KiCad
 

@@ -51,8 +51,8 @@ Pruebas en local: Linux, Python 3.13, Qt sin pantalla. **La CI de GitHub no se h
 
 | # | Punto | Implementación / evidencia | Estado | Límite / hueco |
 |---|---|---|---|---|
-| C1 | Búsqueda automática de literales en inglés en etiquetas visibles | `tests/test_ui_copy_polish.py` (de toda la aplicación) | previo | no es específica de Circuitos; sin auditar su alcance |
-| C2 | Ni «Ingeniería» ni «engineering» en etiquetas visibles | — | no hecho | la ruta interna sigue siendo `engineering/*` (no visible); sin prueba de las etiquetas |
+| C1 | Búsqueda automática de literales en inglés en etiquetas visibles | `tests/test_circuits_ci16_literales.py` (2026-11-23): todos los textos de las tres páginas (también pestañas no activas, opciones de desplegables, menús de botón, avisos emergentes y nombres accesibles) y el título de la ventana, contra **70 palabras de interfaz en inglés**; contraejemplos que deben salir | hecho | **por lista**, no un detector de idioma; no cubre diálogos, el texto pintado en el lienzo ni los mensajes de error; admitido «Back-cálculo» (término técnico, §17.8); sin defectos hallados (1 368 textos) |
+| C2 | Ni «Ingeniería» ni «engineering» en etiquetas visibles | la misma prueba, más el nombre de la sección («Circuitos electrónicos») y de las rutas de Circuitos | hecho | la ruta interna `engineering/*` no se ve; los «ingeniería» de la portada y de «Módulos de ingeniería» son de otras partes de la aplicación, fuera de Circuitos, y no se han tocado |
 
 ## D. Seguridad (§19.1, §20.1, §20.3.13)
 
@@ -118,6 +118,6 @@ Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos med
 
 ## Recuento (2026-11-23)
 
-Hay **62** filas: hecho 1, parcial 2, no hecho 35, previo 24 y n/a 0 (contadas con un script sobre esta tabla).
+Hay **62** filas: hecho 3, parcial 2, no hecho 34, previo 23 y n/a 0 (contadas con un script sobre esta tabla).
 
-La única fila «hecha» es la A4: nombres accesibles en las tres páginas de Circuitos, en su estado inicial y con el registro abierto. Las parciales son la E7 y la E9: los topes existen, pero sus valores no coinciden con el spec. **CI-16 está empezada, no hecha.**
+Las filas «hechas» son tres: la A4 (nombres accesibles en las tres páginas, en su estado inicial y con el registro abierto) y la C1 y la C2 (literales en inglés y «ingeniería»). Las parciales son la E7 y la E9: los topes existen, pero sus valores no coinciden con el spec. **CI-16 está empezada, no hecha.**
