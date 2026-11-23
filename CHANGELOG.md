@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16 E10: la página «Circuitos» fuera del hilo de la interfaz
+
+- `ui/calculo_en_hilo.calcula(padre, título, fn, …)` corre el cálculo en un `ServiceWorker` con el
+  plazo de 60 s. Mientras tanto un bucle de eventos local mantiene viva la ventana y un diálogo modal
+  ofrece «Cancelar»; aparece si tarda más de 0,4 s. Devuelve el resultado o relanza la excepción,
+  como una llamada normal.
+- Lo usan 11 acciones: H(s), H(jω), Barrido, Laplace, Thévenin/Norton, Mason, parámetros S, curva
+  I-V, punto de trabajo con ngspice, Calcular y el banco de un componente nuevo.
+- **Defecto corregido:** Mason, parámetros S, Thévenin/Norton y curva I-V no capturaban los
+  errores del motor, que salían del slot sin mensaje.
+- Prueba: `test_circuits_ci16_plazo_circuitos.py`. Sus tres casos de error fallan con el código
+  anterior.
+- **Parcial:** los diálogos de calculadoras, la clasificación automática y las importaciones siguen
+  en el hilo de la interfaz.
+
 ## 2026-11-23 - Circuitos, CI-16 E10: tope de 60 s por operación, cancelable
 
 - `application/plazo.py`: `MAX_OPERACION_S = 60`, `ejecuta_con_plazo` y `Detenedor`. Un

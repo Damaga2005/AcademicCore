@@ -27,7 +27,7 @@ def _sin_fin(*_a, **_k):
         try:
             while True:
                 sum(range(1000))
-        except Exception:  # noqa: BLE001 — como un motor que se traga los fallos y sigue
+        except Exception:  # noqa: BLE001, S112 — como un motor que se traga los fallos y sigue
             continue
 
 

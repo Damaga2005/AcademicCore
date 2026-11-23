@@ -31,6 +31,7 @@ from academic_core.domain.circuits.circuits import editor as E
 from academic_core.domain.circuits.circuits.formato import nombre_fichero_seguro
 from academic_core.ui.biblioteca import BibliotecaDialog
 from academic_core.ui.canvas import Selection
+from academic_core.ui.calculo_en_hilo import calcula
 from academic_core.ui.control import ControlPage
 from academic_core.ui.dialogs import information, prompt_form
 def _complejo_ohm(texto: str):
@@ -1330,7 +1331,7 @@ class EngineeringPanel(QWidget):
                 parametros={k[2:]: v for k, v in paso2.items() if k.startswith("p:")},
                 limites={k[2:]: v for k, v in paso2.items() if k.startswith("l:")},
                 notas=paso2["notas"])
-            banco = self.eng.banco_componente(item)
+            banco = calcula(self, "Banco de caracterización", self.eng.banco_componente, item)
         except Exception as e:
             show_ui_error(self, e, "Nuevo componente")
             return []
@@ -2313,10 +2314,15 @@ class EngineeringPanel(QWidget):
                 self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        vista = self.eng.parametros_s(
-            project, nombre, (str(datos["p1a"]), str(datos["p1b"])),
-            (str(datos["p2a"]), str(datos["p2b"])), str(datos["f_inicio"]),
-            int(datos["ppd"]), int(datos["n"]), str(datos["z0"]))
+        try:
+            vista = calcula(
+                self, "Parámetros S", self.eng.parametros_s,
+                project, nombre, (str(datos["p1a"]), str(datos["p1b"])),
+                (str(datos["p2a"]), str(datos["p2b"])), str(datos["f_inicio"]),
+                int(datos["ppd"]), int(datos["n"]), str(datos["z0"]))
+        except Exception as e:  # noqa: BLE001 — CI-16 E10 / §19.2: nunca una excepción cruda
+            show_ui_error(self, e, "Parámetros S")
+            return
         _Panel(self, vista).exec()
 
     def _punto_de_trabajo(self) -> None:
@@ -2381,8 +2387,12 @@ class EngineeringPanel(QWidget):
             primary="Calcular")
         if datos is None:
             return
-        vista = self.eng.mason(project, nombre, str(datos["entrada"]),
-                               str(datos["salida"]))
+        try:
+            vista = calcula(self, "Regla de Mason", self.eng.mason, project, nombre,
+                            str(datos["entrada"]), str(datos["salida"]))
+        except Exception as e:  # noqa: BLE001 — CI-16 E10 / §19.2: nunca una excepción cruda
+            show_ui_error(self, e, "Mason")
+            return
         if vista.estado != "SOLVED":
             show_ui_error(self, ValueError(vista.motivo or vista.estado), "Mason")
             return
@@ -2624,10 +2634,15 @@ class EngineeringPanel(QWidget):
         if not valores:
             show_ui_error(self, ValueError("hace falta al menos un valor"), "Curva I-V")
             return
-        vista = self.eng.caracteristica_i_v(
-            project, nombre, str(datos["entrada"]), str(datos["salida"]),
-            tuple(valores), puerto=(str(datos["salida"]), "0"),
-            v_gamma=str(datos.get("vgamma", "0.7")))
+        try:
+            vista = calcula(
+                self, "Curva I-V", self.eng.caracteristica_i_v,
+                project, nombre, str(datos["entrada"]), str(datos["salida"]),
+                tuple(valores), puerto=(str(datos["salida"]), "0"),
+                v_gamma=str(datos.get("vgamma", "0.7")))
+        except Exception as e:  # noqa: BLE001 — CI-16 E10 / §19.2: nunca una excepción cruda
+            show_ui_error(self, e, "Curva I-V")
+            return
         if vista.estado != "SOLVED":
             show_ui_error(self, ValueError(vista.detalle), "Curva I-V")
             return
@@ -2768,7 +2783,8 @@ class EngineeringPanel(QWidget):
         if not (self.project and self.circuit_name):
             return
         try:
-            informe, veredicto = self.eng.contraste_ngspice(self.project, self.circuit_name)
+            informe, veredicto = calcula(self, "Punto de trabajo", self.eng.contraste_ngspice,
+                                         self.project, self.circuit_name)
         except Exception as e:
             show_ui_error(self, e, "Punto de trabajo")
             return
@@ -3263,9 +3279,15 @@ class EngineeringPanel(QWidget):
                         context="Nodos entre los que se ve el equivalente.", primary="Calcular")
         if not v:
             return
-        r = self.eng.one_port(circuit, v["pos"], v["neg"])
-        sim = self.eng.equivalente_simbolico(self.project, self.circuit_name,
-                                             v["pos"], v["neg"])
+        def ambos():
+            return (self.eng.one_port(circuit, v["pos"], v["neg"]),
+                    self.eng.equivalente_simbolico(self.project, self.circuit_name,
+                                                   v["pos"], v["neg"]))
+        try:
+            r, sim = calcula(self, "Thévenin/Norton", ambos)
+        except Exception as e:  # noqa: BLE001 — CI-16 E10 / §19.2: nunca una excepción cruda
+            show_ui_error(self, e, "Thévenin/Norton")
+            return
         head = f"Puerto {v['pos']} → {v['neg']}"
         if not r.ok:
             reason = r.diagnostics[0] if r.diagnostics else r.status
@@ -3322,9 +3344,9 @@ class EngineeringPanel(QWidget):
             return
         try:
             iniciales = self._condiciones(v["condiciones"], v["previo"] == "si")
-            r = self.eng.respuesta_laplace(self.project, self.circuit_name, v["nodo"],
-                                           condiciones=iniciales,
-                                           previo=(v["previo"] == "si"))
+            r = calcula(self, "Laplace", self.eng.respuesta_laplace, self.project,
+                        self.circuit_name, v["nodo"], condiciones=iniciales,
+                        previo=(v["previo"] == "si"))
         except Exception as e:
             ui = show_ui_error(self, e, "Laplace")
             self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
@@ -3383,8 +3405,8 @@ class EngineeringPanel(QWidget):
         if not v:
             return
         try:
-            sim = self.eng.funcion_transferencia(self.project, self.circuit_name,
-                                                 v["entrada"], v["salida"], v["comun"])
+            sim = calcula(self, "H(s)", self.eng.funcion_transferencia, self.project,
+                          self.circuit_name, v["entrada"], v["salida"], v["comun"])
         except Exception as e:
             ui = show_ui_error(self, e, "H(s)")
             self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
@@ -3430,9 +3452,9 @@ class EngineeringPanel(QWidget):
         if not v:
             return
         try:
-            sim = self.eng.contraste_frecuencia(self.project, self.circuit_name,
-                                                v["entrada"], v["salida"], v["comun"],
-                                                v["frecuencia"])
+            sim = calcula(self, "H(jω)", self.eng.contraste_frecuencia, self.project,
+                          self.circuit_name, v["entrada"], v["salida"], v["comun"],
+                          v["frecuencia"])
         except Exception as e:
             ui = show_ui_error(self, e, "H(jω)")
             self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
@@ -3480,9 +3502,9 @@ class EngineeringPanel(QWidget):
         if not v:
             return
         try:
-            sim = self.eng.barrido_frecuencia(self.project, self.circuit_name,
-                                              v["entrada"], v["salida"], v["comun"],
-                                              v["desde"], v["por_decada"], v["decadas"])
+            sim = calcula(self, "Barrido", self.eng.barrido_frecuencia, self.project,
+                          self.circuit_name, v["entrada"], v["salida"], v["comun"],
+                          v["desde"], v["por_decada"], v["decadas"])
         except Exception as e:
             ui = show_ui_error(self, e, "Barrido")
             self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
@@ -3630,9 +3652,8 @@ class EngineeringPanel(QWidget):
         try:
             inputs = dict(p.split("=", 1) for p in v["inputs"].split(";") if "=" in p)
             inputs = {k.strip(): val.strip() for k, val in inputs.items()}
-            result = self.eng.calculate(inputs, v["equation"],
-                                        project=self.project or "",
-                                        name=v["name"])
+            result = calcula(self, "Calcular", self.eng.calculate, inputs, v["equation"],
+                             project=self.project or "", name=v["name"])
         except Exception as e:
             ui = show_ui_error(self, e, "Calcular")
             self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
