@@ -189,6 +189,18 @@ def test_tripwires_raise_never_truncate():
     _log._MAX_NEWTON_ITERATIONS = 1
     _log._MAX_SERIES_TERMS = 1
     try:
+        # CI-16 (2026-11-23): decimal_nth_root retries from exp(ln(x)/n) when the decade
+        # start does not converge. With a budget of 1 the decade start must still trip...
+        g = _log.make_context(_log._GUARD_DIGITS)
+        assert _log._newton_root(Decimal(10), 10, Decimal(10), g, Decimal("1e-40"),
+                                 Decimal("1e-40")) is None
+        # ...and what the retry returns is gated, never a truncation: check the residual.
+        y = decimal_nth_root(Decimal(10), 10)
+        from decimal import localcontext
+        with localcontext() as c120:
+            c120.prec = 120
+            assert abs(y ** 10 - 10) < Decimal("1e-25")
+        _log._MAX_NEWTON_ITERATIONS = 0             # both starts starved -> must raise
         with pytest.raises(ArithmeticError):
             decimal_nth_root(Decimal(10), 10)
         with pytest.raises(ArithmeticError):

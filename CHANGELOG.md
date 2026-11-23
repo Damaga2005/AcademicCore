@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16 E3: barrido AC de 100 000 puntos y raíz enésima con índices grandes
+
+- **Tope nuevo (E3):** `ac/response.MAX_AC_SWEEP_POINTS = 100 000` (antes no había tope). Se
+  comprueba en `frequency_response` (también con un iterable sin fin), `linear_frequencies`,
+  `ac/bode.log_frequencies` y la configuración `AC_SWEEP` del laboratorio. Se rechaza antes de
+  resolver ningún punto, con el mensaje de §19.2. Medido en un RC: ~1,35 ms y ~4 KB por punto, así
+  que un barrido en el tope tarda ~135 s (más que los 60 s de E10, que sigue sin hacer).
+- **Defecto corregido:** `decimal_nth_root(10, n)` no convergía con `n` ≥ ~500, de modo que
+  `log_frequencies` con 500 o más puntos por década (y Bode y márgenes de control) lanzaba
+  `ArithmeticError` en bruto. Ahora, si el arranque por décadas no converge, se reintenta desde
+  `exp(ln x / n)` con las mismas compuertas de paso y residuo. Contra la versión anterior: 2 251
+  pares (x, n) con el mismo `repr`, 0 distintos, 29 que antes fallaban y ahora pasan el residuo a
+  120 dígitos. `test_tripwires_raise_never_truncate` (F8-D6) se adapta sin debilitarse: addendum en
+  `GATE-F8D6.md`.
+- Pruebas nuevas: `test_circuits_ci16_raiz_enesima.py` y 7 en `test_circuits_ci16_limites.py`.
+  El barrido DC y paramétrico (2 000) y los parámetros S (200) no se han cambiado: no son barridos
+  AC y el spec no les da cifra.
+
 ## 2026-11-23 - Circuitos, CI-16: límites de §19.2 decididos y motor optimizado
 
 Decisiones del usuario sobre los límites que no coincidían con el spec:

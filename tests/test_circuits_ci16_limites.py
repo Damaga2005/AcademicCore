@@ -285,3 +285,95 @@ def test_monte_carlo_admite_100000_iteraciones_y_rechaza_100001():
     obs = (A.ObservableSpec("node_voltage", "out"),)
     r = A.run_monte_carlo_native(c, A.MCConfig(100_001, dist, 7, obs))
     assert r.status != A.MCStatus.COMPLETED and "100000" in " ".join(map(str, r.diagnostics))
+
+
+# -- E3: puntos de un barrido AC (100 000) ----------------------------------------------------
+
+def _rc_ac():
+    from academic_core.domain.circuits.ac.response import ResponseDefinition, voltage_between
+    c, _ = SP.parse_spice("rc\nV1 a 0 DC 1\nR1 a b 1k\nC1 b 0 1u\n.end\n", "rc")
+    return c, ResponseDefinition("transfer", (voltage_between("a", "0"),
+                                              voltage_between("b", "0"), "V1"))
+
+
+def _hz(n):
+    from academic_core.domain.circuits.units import parse_quantity
+    uno = parse_quantity("1 kHz")
+    return [uno] * n
+
+
+def test_barrido_ac_tope_del_spec():
+    from academic_core.domain.circuits.ac import response as R
+    assert R.MAX_AC_SWEEP_POINTS == 100_000
+
+
+def test_la_lista_de_frecuencias_admite_100000_y_rechaza_100001():
+    from academic_core.domain.circuits.ac import response as R
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
+    assert len(R._normalize_frequencies(_hz(100_000))) == 100_000
+    with pytest.raises(ImpedanceError, match="el barrido supera 100\u00a0000 puntos"):
+        R._normalize_frequencies(_hz(100_001))
+
+
+def test_el_rechazo_llega_antes_de_resolver_ningun_punto():
+    """Sin truncar ni resolver: el observador no ve ninguna frecuencia."""
+    from academic_core.domain.circuits.ac import response as R
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
+
+    class Cuenta:
+        n = 0
+
+        def sweep_frequency(self, i, f):
+            Cuenta.n += 1
+
+    c, d = _rc_ac()
+    with pytest.raises(ImpedanceError, match="reduce la densidad"):
+        R.frequency_response(c, d, _hz(100_001), observer=Cuenta())
+    assert Cuenta.n == 0
+
+
+def test_un_iterable_sin_fin_se_para_en_el_tope():
+    import itertools
+
+    from academic_core.domain.circuits.ac import response as R
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
+    from academic_core.domain.circuits.units import parse_quantity
+    with pytest.raises(ImpedanceError, match="el barrido supera"):
+        R._normalize_frequencies(itertools.repeat(parse_quantity("1 kHz")))
+
+
+def test_en_el_tope_el_barrido_se_resuelve_entero(monkeypatch):
+    """Frontera de extremo a extremo con el tope bajado a 5 (resolver 100 000 puntos son ~135 s)."""
+    from academic_core.domain.circuits.ac import response as R
+    from academic_core.domain.circuits.ac.impedance import ImpedanceError
+    from academic_core.domain.circuits.ac.bode import log_frequencies
+    monkeypatch.setattr(R, "MAX_AC_SWEEP_POINTS", 5)
+    c, d = _rc_ac()
+    r = R.frequency_response(c, d, log_frequencies("10 Hz", 2, 5))
+    assert r.status == "completed" and len(r.points) == 5
+    with pytest.raises(ImpedanceError):
+        R.frequency_response(c, d, _hz(6))
+    with pytest.raises(ImpedanceError):
+        R.linear_frequencies("1 Hz", "6 Hz", 6)
+    assert len(R.linear_frequencies("1 Hz", "5 Hz", 5)) == 5
+
+
+def test_la_rejilla_logaritmica_admite_100000_y_rechaza_100001():
+    from academic_core.domain.circuits.ac.bode import BodeError, log_frequencies
+    fs = log_frequencies("1 mHz", 10_000, 100_000)
+    assert len(fs) == 100_000 and fs[-1].to_base() > fs[0].to_base()
+    with pytest.raises(BodeError, match="el barrido supera 100\u00a0000 puntos"):
+        log_frequencies("1 mHz", 10_000, 100_001)
+
+
+def test_el_laboratorio_rechaza_el_barrido_al_configurarlo():
+    from academic_core.domain.circuits.lab.model import (
+        AnalysisKind, AnalysisSpec, LabConfigError,
+    )
+
+    def spec(n):
+        return AnalysisSpec(AnalysisKind.AC_SWEEP.value, frequencies=tuple(_hz(n)),
+                            input_source="V1", output_p="b")
+    assert len(spec(100_000).frequencies) == 100_000
+    with pytest.raises(LabConfigError, match="el barrido supera 100\u00a0000 puntos"):
+        spec(100_001)

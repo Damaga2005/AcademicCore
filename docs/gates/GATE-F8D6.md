@@ -112,3 +112,19 @@ PASS — CERTIFIED
 Reconciliation (§50): baseline collected 1114 (1112 passed + 2 skipped);
 D6 delta collected 66 (66 passed + 0 skipped); final collected 1180
 (1178 passed + 2 pre-existing reportlab skips + 0 failed). Exact.
+
+## Addendum 2026-11-23 (CI-16 E3): `decimal_nth_root` with large indices
+
+`decimal_nth_root(10, n)` did not converge for `n` ≥ ~500: from the decade start `y0 = 10`, Newton
+shrinks the error only by about `(n-1)/n` per step while far from the root and ran out of its
+1 000 iterations. `log_frequencies` with 500 or more points per decade therefore raised a raw
+`ArithmeticError`.
+- **Fix:** when the decade start does not converge, retry from `exp(ln(x)/n)` (libmpdec,
+  deterministic) with the same step and residual gates. An input that converged before never
+  takes the retry, so its result is unchanged; checked against the previous version for 2 251
+  pairs `(x, n)` (same `repr`, 0 different).
+- **Test change:** `test_tripwires_raise_never_truncate` starved the Newton budget to 1 and expected
+  a raise; the retry converges in that single step. The test now checks that the decade start alone
+  still fails with a budget of 1, that the value returned passes a 120-digit residual check, and
+  that a budget of 0 raises. The tripwire is still exercised; the assertion is not removed.
+- New tests: `tests/test_circuits_ci16_raiz_enesima.py`.

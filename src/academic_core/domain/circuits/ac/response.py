@@ -41,6 +41,11 @@ from academic_core.domain.circuits.ac.impedance import (
 from academic_core.domain.circuits.ac.phasors import magnitude, phase, to_polar
 from academic_core.domain.circuits.ac.solution import ACStatus
 
+#: CI-16 E3 (2026-11-23, CIRCUITS_LAB.md §19.2): points of one AC sweep. Measured on an RC:
+#: ~1.35 ms and ~4 KB per point, i.e. ~135 s and ~400 MB at the bound. Over it the sweep is
+#: rejected before any point is solved (never truncated).
+MAX_AC_SWEEP_POINTS = 100_000
+
 BASIS_NETWORK_TRANSFER = "network-transfer"
 BASIS_OPERATING_POINT_RATIO = "operating-point-ratio"
 
@@ -356,6 +361,7 @@ def linear_frequencies(start, stop, n: int) -> list:
 
     if not isinstance(n, int) or isinstance(n, bool) or n < 1:
         raise ImpedanceError(f"sweep count must be a positive int, got {n!r}")
+    _check_sweep_size(n)
     a, b = _hz(start), _hz(stop)
     ctx = make_context()
     fa, fb = a.to_base(), b.to_base()
@@ -373,6 +379,13 @@ def linear_frequencies(start, stop, n: int) -> list:
             for i in range(n)]
 
 
+def _check_sweep_size(n: int) -> None:
+    if n > MAX_AC_SWEEP_POINTS:
+        raise ImpedanceError(
+            f"el barrido supera {MAX_AC_SWEEP_POINTS:_} puntos".replace("_", "\u00a0")
+            + "; reduce la densidad o el intervalo")
+
+
 def _normalize_frequencies(frequencies) -> list:
     from academic_core.domain.circuits.units import (
         FREQUENCY,
@@ -382,6 +395,7 @@ def _normalize_frequencies(frequencies) -> list:
 
     out = []
     for f in frequencies:
+        _check_sweep_size(len(out) + 1)          # also stops an endless iterable early
         q = parse_quantity(f) if isinstance(f, str) else f
         if not isinstance(q, Quantity) or q.dimension != FREQUENCY:
             raise ImpedanceError(f"sweep frequency must be Hz, got {f!r}")
