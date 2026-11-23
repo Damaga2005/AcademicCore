@@ -51,7 +51,8 @@ def test_rechazos(texto, motivo):
 
 def test_limite_de_tamano_y_tipo():
     with pytest.raises(IM.ImportacionInvalida, match="MB"):
-        IM.importa_json(json.dumps(_e(enunciado="x" * (2 * 1024 * 1024))))
+        # tope común de fichero importado (CI-16 E7: 20 MiB; antes 2 MiB)
+        IM.importa_json(json.dumps(_e(enunciado="x" * IM.MAX_BYTES)))
     with pytest.raises(IM.ImportacionInvalida, match="texto"):
         IM.importa_json(b"{}")
 
