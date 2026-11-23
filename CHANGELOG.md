@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16 D4 y D10: inyección de órdenes en ngspice y dependencias científicas
+
+- **Defecto de seguridad demostrado y corregido (D4):** un nombre de red o un título con saltos de
+  línea pasaba al netlist sin escaparse. Con ngspice 42 real, `.control … shell … .endc` ejecutó
+  una orden del sistema. Se arregla en dos capas:
+  - el modelo (`circuit.py`) no admite caracteres de control en el título, las redes ni la hoja de
+    un bloque;
+  - `NgSpiceBackend.run` rechaza los caracteres de control y las líneas `.control`, `.endc`,
+    `.include`, `.inc`, `.lib` y `.exec`.
+
+  La ejecución sin filtro queda en el método interno `_ejecuta`. Hay un addendum en `GATE-F7A.md`.
+  Prueba: `test_circuits_ci16_ngspice_inyeccion.py`, con el ataque real.
+- **D10:** con numpy, scipy, sympy y mpmath bloqueadas, los 900 módulos se importan salvo los dos
+  de ciclo límite (CI-AN-36), que nadie importa desde `src`.
+  - Defecto corregido: `laplace._parte_en_cuadraticas` rompía sin mpmath; ahora rehúsa con
+    `EntradaInvalida`.
+  - Prueba: `test_circuits_ci16_dependencias.py`.
+
 ## 2026-11-23 - Circuitos, CI-16 E10: la página «Circuitos» fuera del hilo de la interfaz
 
 - `ui/calculo_en_hilo.calcula(padre, título, fn, …)` corre el cálculo en un `ServiceWorker` con el
