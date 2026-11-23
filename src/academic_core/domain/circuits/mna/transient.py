@@ -111,7 +111,13 @@ ENGINE_VERSION = "f8l-transient/1.3"  # 1.3 (CI-6 D12): exact TR start for C/L w
 
 # Deterministic iteration budget for a whole transient run (analogous to
 # MAX_ITER per Newton solve; recorded in provenance).
-MAX_TRANSIENT_STEPS = 100000
+# CI-16 E4 (2026-11-23, decision of the user: an intermediate point between the old
+# 100 000 and the 5 000 000 of CIRCUITS_LAB.md §19.2, after optimising the engine): the
+# history is exact Decimal and costs ~450-480 bytes per step and unknown (measured), so the
+# real bound is memory. ``MAX_TRANSIENT_SAMPLES`` (steps × unknowns, ~2 GB) stops a large
+# circuit before it runs out of memory; a 3-node circuit reaches the full step budget.
+MAX_TRANSIENT_STEPS = 1_000_000
+MAX_TRANSIENT_SAMPLES = 4_000_000
 
 # LTE predictor/corrector normalisation constants per method (documented
 # engineering choice; adaptation behaviour is covered by tests, see
@@ -1663,11 +1669,20 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         except (Overflow, InvalidOperation, ValueError):
             return None
 
+    incognitas = max(1, len(x_hist[-1]))
     while t_hist[-1] < config.tstop:
         if len(t_hist) - 1 >= MAX_TRANSIENT_STEPS:
             return _fail(TransientStatus.MAX_STEPS,
                          tuple(diagnostics) + (
                              f"step budget exhausted ({MAX_TRANSIENT_STEPS})",),
+                         _prov(TransientStatus.MAX_STEPS, len(t_hist) - 1),
+                         stats)
+        if (len(t_hist) + 1) * incognitas > MAX_TRANSIENT_SAMPLES:   # with the step to come
+            return _fail(TransientStatus.MAX_STEPS,
+                         tuple(diagnostics) + (
+                             f"memory budget exhausted: {len(t_hist) - 1} steps × "
+                             f"{incognitas} unknowns exceed {MAX_TRANSIENT_SAMPLES} samples; "
+                             "shorten tstop, enlarge the step or simulate a smaller circuit",),
                          _prov(TransientStatus.MAX_STEPS, len(t_hist) - 1),
                          stats)
         t_n = t_hist[-1]

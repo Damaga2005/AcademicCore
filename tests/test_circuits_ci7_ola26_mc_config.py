@@ -43,7 +43,7 @@ def _f(x):
 
 @pytest.mark.parametrize("kwargs, mensaje", [
     (dict(iteraciones=0), "iteraciones"),
-    (dict(iteraciones=10001), "iteraciones"),
+    (dict(iteraciones=100_001), "iteraciones"),      # CI-16 E6: tope 100 000 (antes 10 000)
     (dict(iteraciones=True), "iteraciones"),
     (dict(iteraciones="5"), "iteraciones"),
     (dict(tolerancia_pct=0), "mayor que 0"),
@@ -64,6 +64,7 @@ def test_rechazos(kwargs, mensaje):
 
 def test_limites_validos():
     assert ConfigMC(1).iteraciones == 1 and ConfigMC(10000).iteraciones == 10000
+    assert ConfigMC(100_000).iteraciones == 100_000          # CI-16 E6: el tope nuevo, justo
     assert ConfigMC(tolerancia_pct="99.9").tolerancia_pct == D("99.9")
     assert ConfigMC(distribucion="normal", tolerancia_pct="49.99").distribucion == "normal"
     assert ConfigMC(semilla=0).semilla == 0

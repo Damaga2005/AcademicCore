@@ -217,3 +217,71 @@ def test_el_editor_guarda_5000_componentes_y_rechaza_5001_sin_escribir(tmp_path)
     with pytest.raises(ValueError, match="5001 componentes.*límite del editor es 5000"):
         repo.save_circuit("P", _escalera(5000, paralelo=True))
     assert len(repo.load_circuit("P", "escalera").components) == 5000, "no se escribió nada"
+
+
+# -- E4: pasos de transitorio (decisión del 2026-11-23: punto intermedio tras optimizar) ---------
+
+def _rc_transitorio(pasos: int):
+    from decimal import Decimal as D
+
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.mna import transient as T
+    from academic_core.domain.circuits.units import parse_quantity as q
+    c = Circuit("rc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "b", "2": "0"}))
+    h = D("1e-6")
+    cfg = T.TransientConfig(method="TR", tstop=h * pasos, h_init=h, h_min=h, h_max=h,
+                            reltol=D("1e-3"), abstol=D("1e-9"), adaptive=False)
+    return c, cfg
+
+
+def test_topes_del_transitorio():
+    from academic_core.domain.circuits.mna import transient as T
+    assert T.MAX_TRANSIENT_STEPS == 1_000_000 and T.MAX_TRANSIENT_SAMPLES == 4_000_000
+
+
+def test_el_tope_de_pasos_para_con_max_steps(monkeypatch):
+    from academic_core.domain.circuits.mna import transient as T
+    monkeypatch.setattr(T, "MAX_TRANSIENT_STEPS", 50)
+    c, cfg = _rc_transitorio(50)
+    assert T.solve_transient(c, cfg).status == T.TransientStatus.COMPLETED      # justo el tope
+    c, cfg = _rc_transitorio(51)
+    r = T.solve_transient(c, cfg)
+    assert r.status == T.TransientStatus.MAX_STEPS and "step budget" in " ".join(r.diagnostics)
+
+
+def test_el_tope_de_memoria_para_antes_de_quedarse_sin_ella(monkeypatch):
+    """Pasos × incógnitas: el RC tiene 3 incógnitas (a, b y la corriente de V1)."""
+    from academic_core.domain.circuits.mna import transient as T
+    c, cfg = _rc_transitorio(60)
+    referencia = T.solve_transient(c, cfg)
+    incognitas = 3
+    assert referencia.status == T.TransientStatus.COMPLETED
+    monkeypatch.setattr(T, "MAX_TRANSIENT_SAMPLES", 61 * incognitas)        # 61 instantes: cabe
+    assert T.solve_transient(c, cfg).status == T.TransientStatus.COMPLETED
+    monkeypatch.setattr(T, "MAX_TRANSIENT_SAMPLES", 61 * incognitas - 1)    # uno menos: no
+    r = T.solve_transient(c, cfg)
+    assert r.status == T.TransientStatus.MAX_STEPS
+    assert "memory budget" in " ".join(r.diagnostics)
+
+
+# -- E6: Monte Carlo (100 000 en OP/AC) -------------------------------------------------------
+
+def test_monte_carlo_admite_100000_iteraciones_y_rechaza_100001():
+    from decimal import Decimal as D
+
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.circuits.mc_config import MAX_ITERACIONES
+    from academic_core.domain.circuits.mna import analysis as A
+    from academic_core.domain.circuits.units import parse_quantity as q
+    assert A.MAX_MC_ITERATIONS == MAX_ITERACIONES == 100_000
+    c = Circuit("div")
+    c.add(Component("V1", "V", q("10 V"), {"+": "in", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "in", "2": "out"}))
+    c.add(Component("R2", "R", q("2 kohm"), {"1": "out", "2": "0"}))
+    dist = ((A.ParamAddress("R1", "value"), A.UniformDist(D(900), D(1100))),)
+    obs = (A.ObservableSpec("node_voltage", "out"),)
+    r = A.run_monte_carlo_native(c, A.MCConfig(100_001, dist, 7, obs))
+    assert r.status != A.MCStatus.COMPLETED and "100000" in " ".join(map(str, r.diagnostics))

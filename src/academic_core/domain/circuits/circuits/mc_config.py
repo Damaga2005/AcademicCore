@@ -26,7 +26,7 @@ from decimal import Decimal, InvalidOperation
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 DISTRIBUCIONES = ("uniforme", "normal")
-MAX_ITERACIONES = 10000          # el de mna.analysis.MAX_MC_ITERATIONS
+from academic_core.domain.circuits.mna.analysis import MAX_MC_ITERATIONS as MAX_ITERACIONES  # noqa: E402
 
 
 @dataclass(frozen=True)

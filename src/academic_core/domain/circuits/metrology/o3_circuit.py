@@ -255,7 +255,8 @@ def correlated_normal_samples(
     ``random.Random(seed)`` uniform stream (``getrandbits(53)/2^53`` exact
     fractions; ``u == 0`` resampled deterministically). No global random,
     no float, no timestamp. ``std = 0`` yields the constant mean while still
-    consuming the stream (position-stable). Bounds: ``1 <= n <= 10000``.
+    consuming the stream (position-stable). Bounds: ``1 <= n <= MAX_MC_ITERATIONS``
+    (100 000 since CI-16 E6; 10 000 before).
     """
     ordered = tuple(sorted(names))
     dim = len(ordered)
