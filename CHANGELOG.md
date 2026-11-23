@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-16: inventario de los límites de §19.2
+
+- E8 (profundidad de subcircuitos, 16): probada también en los bloques del editor con el límite por
+  defecto. 16 niveles se aplanan y 17 se rechazan.
+- Inventariados con su valor real, sin cambiarlos, los límites que no coinciden con el spec o no existen:
+  - componentes y nodos: no hay tope;
+  - barrido: 2 000 puntos, frente a 100 000;
+  - transitorio: 100 000 pasos, frente a 5 000 000;
+  - Newton: 50 iteraciones, frente a 200;
+  - Monte Carlo: 10 000 muestras, frente a 100 000;
+  - 60 s: no hay tope.
+
+  Están pendientes de decisión en `CIRCUITS_CI16_MATRIX.md`.
+
 ## 2026-11-23 - Circuitos, CI-16: los límites de §19.2 de fichero y de expresión, como dice el spec
 
 - Decisión del usuario (opción A): el código se ajusta al spec, no al revés.

@@ -74,16 +74,16 @@ Pruebas en local: Linux, Python 3.13, Qt sin pantalla. **La CI de GitHub no se h
 
 | # | Recurso (límite del spec) | Evidencia | Estado | Límite / hueco |
 |---|---|---|---|---|
-| E1 | Componentes por esquema: 5 000 (editor) y 2 000 (MNA) | — | no hecho | sin auditar |
-| E2 | Nodos en MNA: 2 000 (dispersa) y 300 (densa con pasos) | — | no hecho | sin auditar |
-| E3 | Puntos de un barrido AC: 100 000 | — | no hecho | sin auditar |
-| E4 | Pasos de transitorio: 5 000 000 | — | no hecho | sin auditar |
-| E5 | Newton: 200 iteraciones por punto, con homotopía | CI-6 (`pnjlim`, gmin) | previo | sin auditar el tope |
-| E6 | Monte Carlo: 100 000 / 1 000 000 / 1 000 | — | no hecho | sin auditar |
+| E1 | Componentes por esquema: 5 000 (editor) y 2 000 (MNA) | **ninguno**: no hay tope de número de componentes ni en el editor ni en el MNA (búsqueda del 2026-11-23) | no hecho | pendiente de decisión (ver «Decisión pendiente» al final) |
+| E2 | Nodos en MNA: 2 000 (dispersa) y 300 (densa con pasos) | **ninguno** | no hecho | pendiente de decisión |
+| E3 | Puntos de un barrido AC: 100 000 | `mna/analysis.py` `MAX_SWEEP_POINTS` = **2 000** (barridos de `analysis`); `ac/bode.log_frequencies` sin tope | no hecho | no coincide con el spec: pendiente de decisión |
+| E4 | Pasos de transitorio: 5 000 000 | `mna/transient.py` `MAX_TRANSIENT_STEPS` = **100 000** | no hecho | no coincide con el spec (50 veces menos): pendiente de decisión |
+| E5 | Newton: 200 iteraciones por punto, con homotopía | `mna/nonlinear.py` `MAX_ITER` = **50** (más `MAX_BACKTRACK` = 10); homotopía gmin/fuentes de CI-6 | no hecho | no coincide con el spec: pendiente de decisión |
+| E6 | Monte Carlo: 100 000 / 1 000 000 / 1 000 | `mna/analysis.py` `MAX_MC_ITERATIONS` = **10 000** (y `mc_config.MAX_ITERACIONES`, igual) | no hecho | no coincide con el spec: pendiente de decisión |
 | E7 | Tamaño de fichero importado: 20 MB | **un solo tope**, `formato.MAX_CIRCUIT_FILE_BYTES` = 20 MiB, que usan SPICE, `.lib`, ejercicios B.2, biblioteca de componentes, Touchstone, `.raw`, `circuits/1`, proyecto, KiCad, LTspice y Falstad. Prueba: `tests/test_circuits_ci16_limites.py` (2026-11-23) | hecho | **decisión del 2026-11-23 (opción A, el código se ajusta al spec)**: antes había cinco topes (16 MiB, 20 MiB, 2 MiB, 2 MiB y 1 MB). Pruebas de frontera en tres importadores y en `lee_json_limitado`; 8 de las 9 pruebas fallan con los topes viejos. Dos pruebas previas fijaban el tope viejo de 2 MiB con un número escrito a mano (`test_circuits_ci13_importa.py::test_limite_de_tamano_y_tipo` y `test_circuits_ci4_lib_asistente.py::test_lib_falla_cerrado[mas-del-tope]`). Se adaptaron al tope común y siguen comprobando el rechazo por tamaño. Batería de los 77 ficheros que usan estos módulos: 3 517 pruebas, 471 saltadas, y 3 fallos, que son esas dos (ya corregidas) y `test_circuits_ci5_variantes_ngspice.py::…[diodo-pspice]`. Ese último **ya fallaba antes** (comprobado sobre `014df55`): ngspice 42 en modo PSpice rechaza el `AREA` posicional del diodo, y no tiene que ver con este cambio. **No medido**: el tiempo y la memoria de importar un fichero de 20 MiB |
-| E8 | Profundidad de subcircuitos: 16 | — | no hecho | sin auditar |
+| E8 | Profundidad de subcircuitos: 16 | `spice.MAX_PROFUNDIDAD_SUBCKT` = 16 y `bloques.LIMITE_PROFUNDIDAD` = 16. Pruebas: `test_circuits_ci5_cierre.py` (SPICE: 16 niveles se expanden y 17 se rechazan) y `test_circuits_ci16_limites.py` (bloques del editor con el límite por defecto: 16 se aplanan y 17 se rechazan, 2026-11-23) | hecho | |
 | E9 | Longitud de una expresión: 4 096 | `spice_expr.MAX_LONGITUD` = 4 096: todas las expresiones de usuario (`.param`, `{…}` del editor y de `.MODEL`) pasan por `spice_expr.evalua`. Prueba: `test_circuits_ci16_limites.py` (4 095 y 4 096 se evalúan, 4 097 se rechaza, 3 000 pasa por `parse_spice`) | parcial | **corrección de esta matriz**: la versión anterior citaba `symbolic/expr.py` `MAX_TEXT = 4000`, pero ese es el tope del **crecimiento interno** de una expresión, no de la entrada. El tope real de entrada era **2 000** y ahora es 4 096 (opción A). **Queda parcial**: el motor simbólico (`symbolic/expr.py`, `MAX_SOURCE = 256`) lo comparte MathLab y cambiarlo sería tocar otro laboratorio sin alcance. Las respuestas de ejercicios tienen sus propios topes (64 caracteres), que son respuestas, no expresiones |
-| E10 | Tiempo máximo de una operación: 60 s, cancelable | `ui/workers.py` | previo | sin auditar |
+| E10 | Tiempo máximo de una operación: 60 s, cancelable | `ui/workers.py` (`ServiceWorker`) **no tiene tope de tiempo**; la cancelación cooperativa existe en algunos análisis (cola de CI-6) | no hecho | pendiente de decisión |
 | E11 | Mensaje claro al alcanzar un límite, sin congelarse ni dar excepción cruda | `to_ui_error` | previo | sin auditar por límite |
 
 ## F. Rendimiento (§19.3, §20.3.14)
@@ -118,6 +118,14 @@ Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos med
 
 ## Recuento (2026-11-23)
 
-Hay **62** filas: hecho 4, parcial 1, no hecho 34, previo 23 y n/a 0 (contadas con un script sobre esta tabla).
+Hay **62** filas: hecho 5, parcial 1, no hecho 35, previo 21 y n/a 0 (contadas con un script sobre esta tabla).
 
-Las filas «hechas» son cuatro: A4 (nombres accesibles en las tres páginas), C1 y C2 (literales) y E7 (un solo tope de fichero de 20 MiB). La parcial es E9: el tope de expresiones de usuario ya es de 4 096, pero el motor simbólico compartido con MathLab sigue en 256. **CI-16 está empezada, no hecha.**
+Las filas «hechas» son cinco: A4 (nombres accesibles en las tres páginas), C1 y C2 (literales), E7 (un solo tope de fichero de 20 MiB) y E8 (16 niveles de subcircuito). La parcial es E9: el tope de expresiones de usuario ya es de 4 096, pero el motor simbólico compartido con MathLab sigue en 256. **CI-16 está empezada, no hecha.**
+
+## Decisión pendiente (2026-11-23): límites de §19.2 que no coinciden con el spec
+
+E1–E6 y E10 no se cambian sin decisión. A diferencia de E7 y E9, cambiarlos **cambia lo que hace el motor**:
+- **E4 y E6** (transitorio de 5 000 000 de pasos y Monte Carlo de 100 000 muestras): el motor trabaja en `Decimal` exacto y guarda la historia entera. Con esos topes, una simulación puede quedarse sin memoria o tardar horas. No se ha medido.
+- **E5** (Newton de 200 iteraciones): más circuitos convergerían, pero tardarían más en fallar los que no convergen.
+- **E1, E2 y E10** (topes de componentes y nodos, 60 s): no existen. Añadirlos hace que se rechace lo que hoy se intenta.
+

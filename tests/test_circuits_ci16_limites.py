@@ -108,3 +108,39 @@ def test_el_tope_viejo_de_2000_ya_no_corta():
     c, inf = SP.parse_spice(f"t\n.param RA={{{texto}}}\nV1 a 0 1\nR1 a 0 {{RA}}\n.end\n")
     assert not inf.ignoradas, inf.ignoradas
     assert next(x for x in c.components if x.ref == "R1").value.to_base() == valor
+
+
+# -- E8: profundidad de subcircuitos (16) -----------------------------------------------------
+
+def _cadena_de_hojas(niveles: int):
+    """`niveles` hojas anidadas: top → h0 → h1 → … → h(n-1), que contiene la resistencia."""
+    from academic_core.domain.circuits.circuit import BLOCK, Circuit, Component
+    from academic_core.domain.circuits.circuits.bloques import SubSheet
+    from academic_core.domain.circuits.units import parse_quantity as q
+
+    def inst(nombre, a="l", b="r"):    # como `instancia()` de test_circuits_bloques.py
+        return Component("X1", BLOCK, None, {"l": a, "r": b},
+                         {"sheet": nombre, "pins": [["l", "l"], ["r", "r"]]}, {})
+    bib = {}
+    for i in range(niveles):
+        c = Circuit(f"h{i}")
+        if i == niveles - 1:
+            c.add(Component("R1", "R", q("1 kohm"), {"1": "l", "2": "r"}))
+        else:
+            c.add(inst(f"h{i + 1}"))
+        bib[f"h{i}"] = SubSheet(f"h{i}", (("l", "l"), ("r", "r")), c)
+    top = Circuit("top")
+    top.add(inst("h0", "a", "b"))
+    return top, bib
+
+
+def test_bloques_del_editor_admiten_16_niveles_por_defecto_y_rechazan_17():
+    from academic_core.domain.circuits.circuits.bloques import LIMITE_PROFUNDIDAD, aplanar
+    assert LIMITE_PROFUNDIDAD == SP.MAX_PROFUNDIDAD_SUBCKT == 16
+    top, bib = _cadena_de_hojas(16)
+    plano = aplanar(top, bib)
+    assert [c.ref for c in plano.components] == ["R1"]
+    assert plano.components[0].pins == {"1": "a", "2": "b"}      # la interfaz llega arriba
+    top, bib = _cadena_de_hojas(17)
+    with pytest.raises(EntradaInvalida, match="profundidad"):
+        aplanar(top, bib)
