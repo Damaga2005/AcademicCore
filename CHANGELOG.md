@@ -12,6 +12,11 @@
 
   La ejecución sin filtro queda en el método interno `_ejecuta`. Hay un addendum en `GATE-F7A.md`.
   Prueba: `test_circuits_ci16_ngspice_inyeccion.py`, con el ataque real.
+- Regresión de la capa del modelo, hallada en la suite completa y corregida:
+  `test_circuits_ci15_archivos.py::test_circuits1_acepta_crlf_y_rechaza_lo_malo` espera «vacío»
+  para un título que solo tiene un salto de línea. El circuito se construía antes de validar el
+  nombre, y salía el error del modelo. Ahora `importar_circuits1` valida el nombre primero. Sigue
+  rechazándose en los dos casos.
 - **D10:** con numpy, scipy, sympy y mpmath bloqueadas, los 900 módulos se importan salvo los dos
   de ciclo límite (CI-AN-36), que nadie importa desde `src`.
   - Defecto corregido: `laplace._parte_en_cuadraticas` rompía sin mpmath; ahora rehúsa con
