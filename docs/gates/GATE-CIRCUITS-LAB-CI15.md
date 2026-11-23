@@ -1,9 +1,9 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y quedan tres filas «parcial» (ver §5 y la matriz).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y quedan dos filas «parcial» (ver §5 y la matriz; la 2.2, SPICE, pasó a «hecho» el 2026-11-23, §6).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 59, parcial 3, no hecho 0, previo 0, n/a 2).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 60, parcial 2, no hecho 0, previo 0, n/a 2; actualizado el 2026-11-23).
 
 Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
 verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;
@@ -183,14 +183,14 @@ por versión y conversión a S; informe con pasos y resultados reales y el esque
 | Configuración regional `es_ES` sin probar | **hecho** (matriz 3.6), solo `es_ES` |
 | Migración con copia previa | **hecho en su sentido** (matriz 3.3): el origen no se toca; sin `schema` 2 real |
 | Nueve filas «previo» sin reauditar | **reauditadas ocho** (matriz 1.1, 1.11, 1.15, 2.3, 2.6, 2.8, 4.1, 4.3) con cuatro defectos previos hallados y corregidos (14–19 de §1); la novena, **2.7 (PNG/SVG de esquemas), queda «parcial»**: el esquema entero sí, la exportación «por paso» no |
-| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
+| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists; el 2026-11-23, prueba diferencial con 24 netlists generados en DC y AC, §6); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
 
 ### 5.2 Sigue abierto
 
 1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
 2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
 3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
-4. **Filas «parcial»** (3): SPICE (corrección solo en 4 netlists lineales en DC), exportación «por paso» de esquemas sin reauditar, y LTspice/KiCad/Falstad (solo robustez).
+4. **Filas «parcial»** (2; la de SPICE se cerró el 2026-11-23, §6): exportación «por paso» de esquemas sin reauditar, y LTspice/KiCad/Falstad (solo robustez).
 5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
 ## 6. Comandos y resultados (local, no CI)
@@ -227,3 +227,31 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -o
 
 Sin `scikit-rf` (medido simulando que `skrf` no se puede importar) las 248 pruebas de Touchstone se reparten así: 109 pasan, 67 se **saltan** y las 72 de los ficheros reales **ni se recogen** (la lista de
 ficheros sale del paquete): sin ese oráculo la evidencia de Touchstone es la de ida y vuelta, el lector de Señales y la cascada ABCD.
+
+## 6. Actualización del 2026-11-23: fila 2.2 (SPICE) de «parcial» a «hecho»
+
+Local, Linux, Python 3.13, ngspice 42 en el PATH. **No es CI.**
+
+- Nuevo `tests/test_circuits_ci15_spice_diferencial.py`, una prueba diferencial. Genera 24 netlists lineales con semilla fija: árbol de resistencias, R, C, L, I, E, G, F y H, `.param` global y `.subckt` con `params:`. ngspice lee el texto original. El laboratorio lo importa con `parse_spice` y lo resuelve con `resolver_dc` (DC) o `solve_ac` (AC a 100 Hz y 12 kHz).
+  - Se comparan todas las tensiones de nudo del nivel superior: 72 comparaciones.
+  - El peor error es 4,8e-13 relativo al mayor nudo; la tolerancia es 1e-10.
+  - Cuatro mutaciones del texto resuelto por el motor se detectan: polaridad de E, ganancia de F, `.param` global y `params:` de la instancia.
+  - Al escribirla aparecieron dos defectos **de la prueba**, no del motor:
+    - En el `.ac` de ngspice, una fuente sin `AC` vale 0, y el AC del motor toma la amplitud del valor DC. Ahora `I1` lleva los dos.
+    - Una transconductancia de 1 mS con una resistencia de 1 kΩ hacía singular un nudo. ngspice lo rechazó con razón. Ahora los valores no se cancelan.
+- Reejecutadas las pruebas previas contra ngspice que la matriz no citaba, en estos ficheros: `test_circuits_ci5_cierre_ngspice.py`, `test_circuits_ci4_param_modelo_ngspice.py`, `test_circuits_ci4_dinamica_real.py` y `test_circuits_ci15_previos2.py`.
+  - Cubren `.param` con `.subckt` anidados, `K` en AC, `.MODEL` de D/Q/M/J en el OP no lineal y el AC de pequeña señal con capacidades.
+  - Resultado: 241 recogidas, 198 pasan, 0 fallos y 43 saltadas. Las saltadas son 21 sin LTspice, 21 sin PSpice y 1 porque no está instalada la configuración `es_ES`.
+- Comandos:
+  - `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci15_spice_diferencial.py tests/test_circuits_ci15_previos2.py -n 4`: 234 recogidas, 233 pasan, 1 saltada (`es_ES`).
+  - La suite previa: `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci5_cierre_ngspice.py tests/test_circuits_ci4_param_modelo_ngspice.py tests/test_circuits_ci4_dinamica_real.py tests/test_circuits_ci15_previos2.py -n 4`.
+- **Sigue sin contrastar**:
+  - el transitorio de lo importado;
+  - `.include`/`.lib` por fichero;
+  - fuentes `B`;
+  - modelos fuera de B.6;
+  - SPICE en general;
+  - LTspice y PSpice, que no hay en este contenedor.
+
+  Quedan dos filas «parcial»: 2.7 y 2.10.
+

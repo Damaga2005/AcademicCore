@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-23 - Circuitos, CI-15: el importador SPICE, contrastado con ngspice por prueba diferencial
+
+- `tests/test_circuits_ci15_spice_diferencial.py` genera 24 netlists lineales con semilla: R, C, L, I,
+  E, G, F, H, `.param` y `.subckt` con `params:`. ngspice 42 lee el texto original y el laboratorio
+  lo importa con `parse_spice` y lo resuelve con `resolver_dc` (DC) o `solve_ac` (AC a 100 Hz y 12 kHz).
+  - Se comparan 72 pares de tensiones de nudo. El peor error es 4,8e-13 relativo, con tolerancia 1e-10.
+  - Se detectan cuatro mutaciones del texto.
+  - No se halló ningún defecto del motor. Los dos que aparecieron eran de la prueba (ver el gate).
+- Reejecutadas con ngspice 42 las pruebas previas de CI-4/CI-5 que cubren semiconductores, `.subckt`
+  y `.param`: 198 pasan, 0 fallos, 43 saltadas (LTspice, PSpice y `es_ES` no están aquí).
+- Matriz CI-15: la fila 2.2 pasa de «parcial» a «hecho» y quedan 60 hecho y 2 parcial (2.7 y 2.10).
+  CI-15 sigue sin cerrar. No se ha ejecutado la CI de GitHub ni se ha probado en Windows.
+  Siguen sin contrastar el transitorio de lo importado, `.include`/`.lib` y las fuentes `B`.
+
 ## 2026-11-22 - Dos fallos previos de la regresión revisados: precisión de mpmath y arranque de la trapezoidal
 
 - **Tests dependientes del orden (12 en el registro de la fase 5a):** muchos ficheros fijan
