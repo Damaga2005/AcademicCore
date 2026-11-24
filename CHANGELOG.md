@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 F11: la trayectoria de Smith de 10 000 puntos, en 27 ms
+
+- `trayectoria_smith` multiplicaba por un coseno y un seno en `Decimal` cada punto (~0,93 s con
+  10 000). Ahora multiplica por el giro de un paso y vuelve a la evaluación directa cada 256 puntos
+  y en el último; el primero, los resincronizados y el último son los mismos `Decimal` que antes, y
+  el resto difiere < 1,1e-23 en los casos medidos. 27 ms.
+- `comprueba_roe` compara |Γ|² (una raíz, no 10 000) y trata como empate lo que difiere en menos de
+  una parte en 10³⁰: con una línea sin pérdidas el «máximo» era un punto cualquiera de la
+  trayectoria (el 748 de 10 000); ahora es la carga.
+- F11 pasa a **hecho**: motor + `fijar` + pintado de 10 000 puntos en 72–81 ms en este contenedor.
+  Pruebas: `test_circuits_ci16_smith_trayectoria.py` (contra `cmath` y contra la evaluación directa).
+- Matriz CI-16: hecho 17, parcial 6, no hecho 18, previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 F: rendimiento de §19.3 y dos defectos de la carta de Smith
 
 Medido en el contenedor de esta sesión, no en el equipo de referencia; detalle y órdenes en

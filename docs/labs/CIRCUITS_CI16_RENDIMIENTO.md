@@ -14,7 +14,7 @@ Orden: `QT_QPA_PLATFORM=offscreen python -m pytest -m perf -s tests/test_circuit
 | F6 | `resolver_dc` (clasificar, elegir, ejecutar, segundo camino, sello) en una escalera y una rejilla de 8 nudos | < 300 ms | 1,1 ms y 2,8 ms |
 | F7 | resolver + `CircuitTutorService.explica` en los 5 niveles + Markdown en un `QTextBrowser`, rejilla de 8 nudos | < 500 ms | peor nivel («detallado») 14–22 ms |
 | F8 | `dibujo.pasos` en la rejilla de 8 nudos, modos `continua` y `thevenin` | < 200 ms por paso | 0,1 y 8,4 ms |
-| F11 | `SmithPlot.fijar` (con la comprobación de ROE) + pintado, 10 000 puntos | < 100 ms | 73–75 ms |
+| F11 | trayectoria del motor (`trayectoria_smith`) + `SmithPlot.fijar` (con la comprobación de ROE) + pintado, 10 000 puntos | < 100 ms | 72–81 ms (motor 26–27 ms; antes, solo el motor, ~0,93 s) |
 | F12 | abrir un diseño guardado de 5 000 elementos (`repo.load_circuit`) | < 1 s | **2 585 ms antes**, 232–236 ms después del arreglo |
 | F12 | importar un `circuits/1` de 5 000 elementos (0,8 MB), con la escritura en la base | < 1 s | **1 546 ms antes**, 306–318 ms después |
 | F12 | `SchematicView.set_circuit` + primer pintado, 5 000 elementos | < 1 s | 711–741 ms |
@@ -34,9 +34,15 @@ lanzaba siempre `TypeError` (`SmithDialog` no aceptaba `admisible`), y la carta 
 era idéntica a la «Z». Prueba: `test_circuits_ci16_smith_dialogo.py`.
 
 Límites:
-- F11: la trayectoria de 10 000 puntos **calculada por el motor** (`trayectoria_smith`, en
-  `Decimal`) tarda ~0,85 s; no entra en la cifra, porque la página pide 24 puntos. Una carta con
-  10 000 puntos del motor no cumple los 100 ms.
+- F11 (actualizado el 2026-11-24, después): la trayectoria del motor tardaba ~0,93 s con
+  10 000 puntos (un coseno y un seno en `Decimal` por punto). Ahora multiplica por el giro de un
+  paso y vuelve a la evaluación directa cada 256 puntos y en el último: 26–27 ms. Diferencia con
+  la evaluación directa < 1,1e-23 en los casos medidos (incluido βl = 10⁶ grados); contra
+  `cmath`, < 1e-12. Además, `comprueba_roe` compara |Γ|² (una raíz en vez de 10 000: de 38 a
+  ~10 ms) y trata como empate lo que difiere en menos de una parte en 10³⁰, así que en una
+  línea sin pérdidas el máximo es la carga y no un punto cualquiera (antes, el 748). Pruebas:
+  `test_circuits_ci16_smith_trayectoria.py`. La cifra es de este contenedor (pintado sin
+  pantalla), no del equipo de referencia.
 - F12: el pintado es sin pantalla; el de pantalla real lo mide `test_circuits_ci4_rendimiento.py`
   (marca `external`).
 - F6, F7 y F15 usan dos redes concretas, no «todo circuito de 8 nudos».

@@ -9,7 +9,7 @@ relajan para que salga en verde. Lo que se mide es la máquina donde se ejecuta,
 |---|---|---|---|
 | F6 | Solver con pasos explicados de 8 nodos | < 300 ms | `resolver_dc` (clasifica, elige, ejecuta, segundo camino, sello) en dos redes de 8 nudos |
 | F7 | Traza y render de la explicación | < 500 ms | resolver + `CircuitTutorService.explica` en cada nivel + el Markdown en un `QTextBrowser` |
-| F11 | Carta de Smith con 10 000 puntos | < 100 ms | `SmithPlot.fijar` (con la comprobación de ROE) + pintado; la trayectoria del motor se mide aparte |
+| F11 | Carta de Smith con 10 000 puntos | < 100 ms | trayectoria del motor (`trayectoria_smith`) + `SmithPlot.fijar` (con la comprobación de ROE) + pintado |
 | F12 | Carga de un diseño de 5 000 elementos | < 1 s | lectura de la base (`repo.load_circuit`), importación `circuits/1` y `SchematicView.set_circuit` |
 | F14 | Ejercicio generado con verificación | < 1 s | `templates.genera` en **todas** las plantillas, los 5 niveles y 3 semillas |
 | F15 | Corrección de un esquema entregado (OP+AC+tran) | < 3 s | `corrige` de una pregunta `circuito` con continua, 5 frecuencias y transitorio |
@@ -122,20 +122,22 @@ def _gamma():
 def test_f11_carta_de_smith_10000_puntos(qtbot):
     from academic_core.domain.circuits.circuits.smith import trayectoria_smith
     from academic_core.ui.smith import SmithPlot
-    t0 = time.perf_counter()
-    camino = trayectoria_smith(_gamma(), D(180), pasos=10_000)
-    t_motor = time.perf_counter() - t0
-    assert len(camino) == 10_000
     w = SmithPlot()
     qtbot.addWidget(w)
     w.resize(640, 640)
+    tiempos = {}
 
     def dibuja():
+        t0 = time.perf_counter()
+        camino = trayectoria_smith(_gamma(), D(180), pasos=10_000)
+        tiempos["motor"] = time.perf_counter() - t0
+        assert len(camino) == 10_000
         w.fijar(_gamma(), "carga", camino)
         w.grab()                               # pinta de verdad (paintEvent)
+    # Desde el 2026-11-24 (recurrencia del giro) el tiempo incluye la trayectoria del motor.
     t = _mejor(dibuja)
-    print(f"\nF11 Smith 10 000 puntos: fijar + pintar {t * 1000:.1f} ms (objetivo < 100 ms); "
-          f"la trayectoria del motor (Decimal) aparte: {t_motor * 1000:.0f} ms")
+    print(f"\nF11 Smith 10 000 puntos: motor + fijar + pintar {t * 1000:.1f} ms (objetivo "
+          f"< 100 ms); el motor, en la última vuelta: {tiempos['motor'] * 1000:.0f} ms")
     assert t < 0.100
 
 
