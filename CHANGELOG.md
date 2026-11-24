@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 F13: las calculadoras lentas, clasificadas por causa
+
+- Las 34 calculadoras que pasaban de 50 ms se volvieron a medir solas con su entrada de prueba
+  más lenta y se perfilaron (`cProfile`): 32 siguen por encima; 2 cumplen con esa entrada, pero
+  se siguen contando como no cumplidas porque la medida anterior fue con otra entrada.
+- El tiempo se va en bucles numéricos a 50 cifras (seno, coseno y exponencial en `Decimal`,
+  `Fraction`, simulaciones discretas, barridos con `DecimalComplex`); en las 3 leídas a fondo, en el
+  segundo camino de comprobación. Tabla en `docs/labs/CIRCUITS_CI16_RENDIMIENTO.md`.
+- **Sin optimizar**: no hay una causa común que se pueda quitar sin cambiar resultados, y
+  `math/trig.py` se comparte con otros laboratorios. F13 sigue **parcial**, pendiente de decidir
+  cómo comprobar.
+
 ## 2026-11-24 - Circuitos, CI-16 A2, A3 y A5: el lienzo con el teclado y el lector de pantalla
 
 - **A5**: `editor_ayudas.describe_componente` da el nombre y la descripción de cada pieza

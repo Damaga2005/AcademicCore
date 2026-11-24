@@ -112,3 +112,58 @@ cuando se abren desde un diálogo (E10).
 
 Solo una llamada (cifra en frío): 
 `amplificadores_an.calc_polos_inferiores` (136 ms), `calc_ac.calc_transformador` (3 ms), `calc_analogico.calc_espejo` (0 ms), `calc_analogico.calc_opamp_real` (0 ms), `calc_analogico.calc_realimentacion` (0 ms), `calc_analogico.calc_sallen_key` (0 ms), `calc_dc.calc_divisor_diseno` (45 ms), `calc_dc.calc_thevenin_carga` (0 ms), `calc_dispositivos.calc_rectificador` (0 ms), `calc_dispositivos_fisica.calc_barra` (0 ms), `calc_dispositivos_fisica.calc_campo_lineal` (0 ms), `calc_dispositivos_fisica.calc_mos_lineal` (0 ms), `calc_unidades.calc_cifras` (0 ms), `calc_unidades.calc_dimensional` (0 ms), `dispositivos_ext.calc_mos_ron` (0 ms), `dispositivos_ext.calc_umbral_mos` (1 ms), `magneticos.calc_perdidas_semiconductor` (1 ms), `polarizacion_bjt.calc_bjt_diseno` (13 ms), `rf_lineas.calc_linea_inversa` (1 ms), `rf_lineas.calc_pulso_linea` (0 ms), `sistemas_an.calc_interruptor_sh` (17 ms)
+
+### Clasificación por causa (2026-11-24, después)
+
+Cada una de las 34 se volvió a medir **sola**, en un proceso aparte, con la entrada de prueba
+que más tardó (registrada con un complemento de pytest durante las 85 pruebas), la mejor de 3
+llamadas en caliente. **32 siguen sin cumplir** con esa entrada. Las otras 2,
+`diseno_banda.calc_fliege` (20 ms) y `no_lineales_an.calc_bandgap_curvatura` (46 ms), cumplen
+con la entrada que esta vez fue la más lenta, pero la medida de arriba (166 y 51 ms) fue con
+otra entrada que no se registró: **siguen contadas como no cumplidas** hasta medir esa. Esta
+segunda pasada corrió con 4 procesos en paralelo, así que «la más lenta» puede no ser la misma
+que en un solo proceso. La causa es lo que más tiempo propio se lleva con `cProfile`.
+
+| Calculadora | En caliente (ms) | Dónde se va el tiempo |
+|---|---|---|
+| `calc_integrador.calc_derivador` | 25827 | seno, coseno y exponencial en `Decimal` (simulación híbrida con slew-rate: ~127 000 evaluaciones para buscar los cruces) |
+| `potencia_ac.calc_spwm` | 22192 | seno y coseno en `Decimal` (~620 000 llamadas) |
+| `sistemas_an.calc_pll` | 11256 | seno en `Decimal` (~384 000 llamadas, simulación del lazo) |
+| `calc_integrador.calc_integrador` | 2791 | exponencial en `Decimal` (~120 000, simulación por tramos) |
+| `fisica_semiconductores.calc_portadores_fd` | 1825 | exponencial en `Decimal` (~97 000, integral de Fermi-Dirac) |
+| `sistemas_an.calc_dac` | 1549 | aritmética de `Fraction` (~1,4 millones de operaciones) |
+| `convertidores.calc_aislado` | 1385 | simulación discreta en `control/discrete.py` (~490 000 accesos a matriz) |
+| `convertidores.calc_dcdc` | 1168 | simulación discreta en `control/discrete.py` (~400 000 accesos a matriz) |
+| `respuesta_general.calc_fourier_filtro` | 835 | bucles de Python de la simulación (`_simulacion`, 480 000 sumas) |
+| `potencia_ac.calc_potencia_armonicos` | 809 | seno en `Decimal` (~21 600) |
+| `magneticos.calc_perdidas_magneticos` | 599 | serie de Bessel (`_jn`) con complejos propios y raíces en `Decimal` |
+| `respuesta_general.calc_excitacion_general` | 445 | seno, coseno y exponencial en `Decimal` (~14 000) |
+| `amplificadores_an.calc_ota_cfa` | 324 | barrido en frecuencia: `DecimalComplex` y resolución lineal de alta precisión (122 sistemas) |
+| `tecnologia.calc_bateria_thevenin` | 278 | bucle de Python (400 000 evaluaciones de una lambda) |
+| `calc_tiempo.calc_valor_eficaz` | 226 | aritmética de `Fraction` (~200 000 comparaciones) |
+| `inversor_mos.calc_inversor_mos` | 213 | barrido de la característica (`_i_nmos`, ~195 000 llamadas) |
+| `calc_tiempo.calc_rc_tau` | 212 | transitorio del motor MNA (`solve_transient`) con `DecimalComplex` |
+| `polarizacion_bjt.calc_frecuencias_bjt` | 203 | aritmética de `Fraction` (~110 000 operaciones) |
+| `rf_lineas.calc_multiseccion` | 176 | seno y coseno en `Decimal` (~2 400) y complejos propios |
+| `amplificadores_an.calc_etapa_potencia` | 173 | seno en `Decimal` (5 000) en el **segundo camino** (integrales de Gauss del periodo) |
+| `amplificadores_an.calc_cascode` | 169 | barrido en frecuencia: `DecimalComplex` y resolución lineal (126 sistemas) |
+| `recortadores.calc_recortador` | 142 | seno en `Decimal` (2 000) en el **segundo camino** (fracción recortada por muestreo) |
+| `tecnologia.calc_fiabilidad` | 137 | exponencial en `Decimal` (~6 000) |
+| `fisica_semiconductores.calc_cristal` | 135 | aritmética de `Fraction` (~140 000 operaciones) |
+| `potencia_ac.calc_rectificador_3f` | 124 | seno en `Decimal` (~2 400, cuadraturas) |
+| `calc_dispositivos.calc_bjt_q` | 103 | logaritmo en `Decimal` (~2 000) |
+| `analisis_filtros.calc_twin_t` | 80 | arcotangente en `Decimal` (649 series) |
+| `analisis_filtros.calc_sallen_key_relacion` | 79 | `DecimalComplex` y resolución lineal (36 sistemas) |
+| `tecnologia.calc_filtro_emi` | 68 | bucle propio de la función (barrido de impedancia con complejos propios) |
+| `analisis_biquad.calc_biquad_estado` | 59 | `DecimalComplex` y resolución lineal (16 sistemas) |
+| `diseno_banda.calc_diseno_tow_thomas` | 58 | `DecimalComplex` y resolución lineal (16 sistemas) |
+| `recortadores.calc_sujetador` | 57 | seno en `Decimal` (1 200) en el **segundo camino** (simulación de la carga de C) |
+
+**No hay una causa común que se pueda quitar sin cambiar resultados.** Son bucles numéricos:
+simulaciones, cuadraturas, muestreos, barridos en frecuencia y aritmética de `Fraction`, a 50
+cifras. En las que se han leído a fondo (`calc_etapa_potencia`, `calc_recortador`,
+`calc_sujetador`) el coste es el **segundo camino** de comprobación, no el resultado. No se ha
+tocado el núcleo `math/trig.py` (`decimal_sin`, `decimal_cos`): lo comparten otros laboratorios,
+y otro algoritmo podría cambiar las últimas cifras y con ellas los digest de las trazas. Bajar
+de 50 ms pide decidir cómo comprobar (menos muestras, comprobación en coma flotante como oráculo
+independiente, o dar el resultado antes y la comprobación después en un hilo).
