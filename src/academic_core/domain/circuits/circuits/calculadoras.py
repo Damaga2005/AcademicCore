@@ -45,11 +45,15 @@ def registra(c: Calculadora) -> Calculadora:
 
 
 def busca(q: str) -> list[Calculadora]:
-    """Buscador §14.4: por id, magnitud, asignatura o palabra del título."""
-    t = q.lower()
+    """Buscador §14.4: por id, magnitud, asignatura o palabra del título.
+
+    Sin tildes ni mayúsculas, y con los términos dobles de §17.8 («ripple» encuentra
+    «rizado», `glosario.TERMINOS_DOBLES`)."""
+    from academic_core.domain.circuits.circuits.glosario import normaliza, variantes
+    ts = variantes(q)
     return [c for c in CALC.values()
-            if t in c.id.lower() or t in c.titulo.lower()
-            or t in c.asignatura.lower() or t in c.area.lower()]
+            if any(t in normaliza(campo) for t in ts
+                   for campo in (c.id, c.titulo, c.asignatura, c.area))]
 
 
 def _mag(texto, unidad: str, que: str):

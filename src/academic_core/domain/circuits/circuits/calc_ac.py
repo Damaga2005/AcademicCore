@@ -686,10 +686,11 @@ def calc_colores(bandas: str | None = None, valor: str | None = None,
         raise EntradaInvalida("valor positivo")
     nominal = Decimal(q)
     cols = _a_bandas(nominal, n)
-    t.anade("colores", "valor→bandas normalizadas",
-            despues=", ".join(cols),
-            motivo="mantisa de n−2 dígitos + multiplicador de década")
     num, _tol, _tmp = _de_bandas(cols, n)
+    # el código de colores nunca va solo: siempre con su valor (§17.7, CI-16 A11)
+    t.anade("colores", "valor→bandas normalizadas",
+            despues=f"{', '.join(cols)} = {num} Ω",
+            motivo="mantisa de n−2 dígitos + multiplicador de década")
     err = abs(num - nominal) / nominal
     # segundo camino: exhaustivo confirma que estas bandas son las más
     # cercanas al valor pedido (mismo patrón que la serie E)

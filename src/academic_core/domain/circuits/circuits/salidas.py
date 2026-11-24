@@ -19,6 +19,8 @@ hojas (`{nombre: SubSheet}`) entra como argumento.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 
 from academic_core.documents import ast as A
@@ -28,7 +30,7 @@ from academic_core.domain.circuits.circuits.bloques import (
 )
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-__all__ = ["BomRow", "bom", "bom_csv", "netlist_jerarquico",
+__all__ = ["BomRow", "a_ascii", "bom", "bom_csv", "netlist_jerarquico",
            "informe_practica", "render_informe"]
 
 
@@ -83,6 +85,45 @@ def bom_csv(filas: list[BomRow]) -> str:
                                (r.tipo, r.valor, r.unidad, str(r.cantidad),
                                 "; ".join(r.referencias))))
     return "\n".join(lineas) + "\n"
+
+
+# -- ASCII para los formatos que lo piden (§17.8, CI-16 B4) -----------------------------
+#: Los símbolos físicos con su alternativa ASCII del spec; el resto pierde el acento.
+_ASCII = {"µ": "u", "μ": "u", "Ω": "ohm", "Ω": "ohm", "°": "deg", "±": "+-", "§": "sec. ",
+          "×": "x", "−": "-", "–": "-", "—": "-", "·": "*", "√": "sqrt", "≈": "~",
+          "«": '"', "»": '"', "“": '"', "”": '"', "‘": "'", "’": "'", "…": "..."}
+
+
+def _translitera(texto: str, otro: str) -> str:
+    for k, v in _ASCII.items():
+        texto = texto.replace(k, v)
+    sin_marcas = "".join(ch for ch in unicodedata.normalize("NFKD", texto)
+                         if not unicodedata.combining(ch))
+    return "".join(ch if ord(ch) < 128 else otro for ch in sin_marcas)
+
+
+def a_ascii(texto: str) -> str:
+    """Un netlist (SPICE o el jerárquico) solo en ASCII, para LTspice, PSpice y compañía.
+
+    Los comentarios (`*`) se transliteran («traducción de §7.6.3» → «traduccion de
+    sec. 7.6.3»); en las demás líneas, cada nombre también, y si dos nombres distintos
+    quedan iguales («nudo_ñ» y «nudo_n») se rechaza: renombrar en silencio uniría dos
+    redes. Lo que no tiene equivalente pasa a «?» en un comentario y a «_» en un nombre.
+    """
+    vistos: dict[str, set] = {}
+    lineas = []
+    for linea in texto.split("\n"):
+        if linea.lstrip().startswith("*"):
+            lineas.append(_translitera(linea, "?"))
+            continue
+        for token in re.findall(r"[^\s=(),]+", linea):
+            vistos.setdefault(_translitera(token, "_"), set()).add(token)
+        lineas.append(_translitera(linea, "_"))
+    choques = sorted(sorted(v) for v in vistos.values() if len(v) > 1)
+    if choques:
+        raise EntradaInvalida("en ASCII se confunden " + "; ".join(" y ".join(c) for c in choques)
+                              + ": cambia uno de los nombres antes de exportar")
+    return "\n".join(lineas)
 
 
 # -- netlist con jerarquía -------------------------------------------------------------

@@ -266,7 +266,7 @@ def _marco(painter, rect, xmin, xmax, ymin, ymax, *, rejilla=True):
             fy = ymin + (ymax - ymin) * i / 5.0
             _, py = mapea(rect, xmin, xmax, ymin, ymax, xmin, fy)
             painter.drawLine(QPointF(rect.left(), py), QPointF(rect.right(), py))
-    painter.setPen(QPen(_tono("tertiary"), 1.2))
+    painter.setPen(QPen(_tono("secondary"), 1.2))  # ejes y círculo unidad: información, ≥ 3:1 (CI-16 A8)
     if xmin <= 0.0 <= xmax:
         px, _ = mapea(rect, xmin, xmax, ymin, ymax, 0.0, ymin)
         painter.drawLine(QPointF(px, rect.top()), QPointF(px, rect.bottom()))
@@ -409,7 +409,7 @@ def pinta_plano_z(painter, rect, *, polos=(), ceros=(), titulo="plano z"):
     ry = abs(borde_y[1] - centro[1])
     painter.save()
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QPen(_tono("tertiary"), 1.2))
+    painter.setPen(QPen(_tono("secondary"), 1.2))  # ejes y círculo unidad: información, ≥ 3:1 (CI-16 A8)
     painter.drawEllipse(QPointF(centro[0], centro[1]), rx, ry)
     painter.restore()
 
