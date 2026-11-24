@@ -401,6 +401,10 @@ class EngineeringPanel(QWidget):
         self.detail.setObjectName("Output")
         self.detail.setProperty("role", "mono")
         self.detail.setAccessibleName("Netlist")
+        # CI-16 A6/A14: un QTextEdit de solo lectura solo se selecciona con el ratón; con el
+        # cursor de teclado se recorre el netlist línea a línea (y lo sigue un lector de pantalla)
+        self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                            | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.control = ControlPage()
         self.control_page = self.control  # alias for callers that prefer the explicit name
         for w in (self.empty, self.schematic, self.components_table, self.detail,

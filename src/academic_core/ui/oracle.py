@@ -9,6 +9,7 @@ recibe el `InformeDC` y el `OracleView` ya hechos por el panel.
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QPushButton, QTextEdit,
 )
@@ -57,6 +58,9 @@ class OracleDialog(DialogFrame):
         self.text.setObjectName("Output")
         self.text.setProperty("role", "mono")
         self.text.setAccessibleName("Punto de trabajo")
+        # CI-16 A14: el resultado se recorre con el cursor de teclado, no solo con el ratón
+        self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                          | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.text.setPlainText(f"{informe.texto()}\n{linea_veredicto(veredicto)}")
         self.body.addWidget(self.text, 1)
         row = QHBoxLayout()

@@ -228,6 +228,61 @@ def describe_componente(comp) -> str:
     return ", ".join(partes)
 
 
+#: más piezas que esto y la descripción del esquema (A6) se queda en el resumen: leer miles de
+#: piezas de corrido no sirve a nadie; la lista entera está en la vista «Netlist»
+MAX_DESCRIPCION_PIEZAS = 60
+
+
+def _nombre_pin_leido(comp, pin: str) -> str:
+    nombres = NOMBRE_PIN.get(comp.type.upper(), {})
+    if pin in nombres:
+        return f"{comp.ref} {nombres[pin]}"
+    return f"{comp.ref}.{pin}"
+
+
+def describe_esquema(circuito: Circuit, maximo: int = MAX_DESCRIPCION_PIEZAS) -> str:
+    """Descripción textual del esquema para un lector de pantalla (§17.7, CI-16 A6).
+
+    Tres partes, en frases:
+
+    1. resumen: cuántos componentes y nodos, y qué nodos (GND primero);
+    2. componentes, en el orden de Tab del lienzo (`orden_topologico`), cada uno con
+       `describe_componente`;
+    3. conexiones: por cada nodo, qué pines llegan a él («out: R1 2, R2 1»); un nodo al que
+       solo llega un pin se dice («solo R3 2: conexión suelta»).
+
+    Con más de `maximo` componentes solo da el resumen y remite a la vista «Netlist». Un
+    esquema vacío lo dice. No inventa nada que no esté en el circuito.
+    """
+    comps = list(circuito.components)
+    if not comps:
+        return "Esquema vacío: no tiene componentes."
+    por_red: dict[str, list[str]] = {}
+    por_ref = {c.ref: c for c in comps}
+    for ref in orden_topologico(circuito):
+        c = por_ref[ref]
+        for pin, red in c.pins.items():
+            por_red.setdefault(str(red), []).append(_nombre_pin_leido(c, pin))
+    redes = sorted(por_red, key=lambda r: (r != "0", _clave_natural(r)))
+    n_c, n_r = len(comps), len(redes)
+    resumen = (f"Esquema con {n_c} componente{'s' if n_c != 1 else ''} y {n_r} "
+               f"nodo{'s' if n_r != 1 else ''}: " + ", ".join(nombre_red(r) for r in redes) + ".")
+    if n_c > maximo:
+        return (resumen + f" Son más de {maximo} componentes: la lista completa está en la "
+                "vista «Netlist».")
+    partes = [resumen, "Componentes: " + "; ".join(
+        describe_componente(por_ref[r]) for r in orden_topologico(circuito)) + "."]
+    conexiones = []
+    for r in redes:
+        pines = por_red[r]
+        if len(pines) == 1:
+            conexiones.append(f"{nombre_red(r)}: solo {pines[0]} (conexión suelta)")
+        else:
+            conexiones.append(f"{nombre_red(r)}: " + ", ".join(pines))
+    partes.append("Conexiones: " + "; ".join(conexiones) + ".")
+    return " ".join(partes)
+
+
 def _clave_natural(ref: str):
     import re
     m = re.match(r"([A-Za-z]+)(\d*)(.*)", ref)
@@ -337,5 +392,6 @@ def orden_conexion(circuito: Circuit, texto: str):
     return None
 
 
-__all__ = ["NOMBRE_PIN", "NOMBRE_TIPO", "Coincidencia", "arbol", "busca", "describe_componente",
+__all__ = ["MAX_DESCRIPCION_PIEZAS", "NOMBRE_PIN", "NOMBRE_TIPO", "Coincidencia", "arbol", "busca",
+           "describe_componente", "describe_esquema",
            "nombre_red", "orden_conexion", "orden_paleta", "orden_topologico", "sugerencias"]
