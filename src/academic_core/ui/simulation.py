@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from academic_core.ui.calculo_en_hilo import fila_de_cancelar
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState, set_busy
 from academic_core.ui.theme import apply_status_style
@@ -120,7 +121,9 @@ class SimulationPanel(QWidget):
         self.btn_cancelar.setToolTip("Detiene la simulación en curso (se detiene sola a los 60 s)")
         self.btn_cancelar.setEnabled(False)
         self.btn_cancelar.clicked.connect(self.cancelar)
-        self.page_header.add_secondary(self.btn_cancelar)
+        # fuera de la cabecera: sus acciones las fija §8.3; la fila solo se ve mientras corre
+        self.fila_cancelar = fila_de_cancelar(self.btn_cancelar)
+        self.kit.experiment.body.insertWidget(0, self.fila_cancelar)
         self._detenedor = None
         self.btn_run.clicked.connect(self._run)
         self.kit.presenter.run_action = ("Ejecutar análisis", self._run)
@@ -909,5 +912,6 @@ class SimulationPanel(QWidget):
         set_busy(state, self.btn_run)
         if hasattr(self, "btn_cancelar"):
             self.btn_cancelar.setEnabled(state == UiState.RUNNING)
+            self.fila_cancelar.setVisible(state == UiState.RUNNING)
             if state != UiState.RUNNING:
                 self._detenedor = None

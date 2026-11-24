@@ -158,3 +158,30 @@ def test_la_pagina_pregunta_antes_de_pisar_y_respeta_la_respuesta(page, tmp_path
 def test_la_pagina_no_pregunta_si_no_hay_nada_que_pisar(page, tmp_path):
     page.confirma_sobrescribir = lambda m: pytest.fail(f"preguntó sin motivo: {m}")
     assert page.exportar_pasos(str(tmp_path / "p.gif"))[0].exists()
+
+
+@pytest.mark.parametrize("tecla, esperado", [("escape", False), ("intro", True)])
+def test_la_pregunta_real_es_el_dialogo_de_la_app_y_empieza_en_cancelar(page, tecla, esperado):
+    """CI-16: `confirma_sobrescribir` sin sustituir (las pruebas de arriba la sustituyen).
+
+    Es el `confirm` destructivo de `ui/dialogs.py`, no un cuadro genérico de Qt: Escape responde que
+    no, y el botón de la acción («Sobrescribir») responde que sí.
+    """
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QPushButton
+
+    vistos = []
+
+    def responde():
+        dlg = QApplication.activeModalWidget()
+        vistos.append(dlg)
+        if tecla == "escape":
+            QTest.keyClick(dlg, Qt.Key.Key_Escape)
+        else:
+            boton = next(b for b in dlg.findChildren(QPushButton) if b.text() == "Sobrescribir")
+            boton.click()
+
+    QTimer.singleShot(50, responde)
+    assert page.confirma_sobrescribir("Ya existen 2 ficheros de la serie") is esperado
+    assert vistos and vistos[0] is not None and vistos[0].windowTitle() == "Exportar pasos"

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QTextEdit, QWidget,
 )
 
+from academic_core.ui.calculo_en_hilo import fila_de_cancelar
 from academic_core.ui.errors import show_ui_error, show_value
 from academic_core.ui.state import UiState, set_busy
 from academic_core.ui.theme import apply_status_style
@@ -126,7 +127,9 @@ class VirtualLabPanel(QWidget):
         self.btn_cancelar.setToolTip("Detiene la ejecución en curso (se detiene sola a los 60 s)")
         self.btn_cancelar.setEnabled(False)
         self.btn_cancelar.clicked.connect(self.cancelar)
-        hdr.add_secondary(self.btn_cancelar)
+        # fuera de la cabecera: sus acciones las fija §8.3; la fila solo se ve mientras corre
+        self.fila_cancelar = fila_de_cancelar(self.btn_cancelar)
+        self.kit.experiment.body.insertWidget(0, self.fila_cancelar)
         self._detenedor = None
         explain_row = QHBoxLayout()  # they explain the last run, so they live with its result
         explain_row.setSpacing(6)
@@ -561,5 +564,6 @@ class VirtualLabPanel(QWidget):
         set_busy(state, self.btn_new, self.btn_run, self.btn_explain, self.btn_explain_detail)
         if hasattr(self, "btn_cancelar"):
             self.btn_cancelar.setEnabled(state == UiState.RUNNING)
+            self.fila_cancelar.setVisible(state == UiState.RUNNING)
             if state != UiState.RUNNING:
                 self._detenedor = None

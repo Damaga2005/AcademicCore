@@ -70,3 +70,22 @@ def calcula(padre, titulo: str, fn, *args, **kwargs):
 
 
 calcula.ultimo_dialogo = None
+
+
+def fila_de_cancelar(boton):
+    """La fila «Calculando… [Cancelar]» de Análisis y Laboratorio (CI-16 E10).
+
+    Va en el cuerpo de la página, no en la cabecera: las acciones de la cabecera las fija §8.3
+    (`test_single_primary`). Empieza oculta; la página la muestra solo mientras ejecuta.
+    """
+    from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+    fila = QWidget()
+    caja = QHBoxLayout(fila)
+    caja.setContentsMargins(0, 0, 0, 0)
+    aviso = QLabel("Calculando… se detiene sola a los 60 s.")
+    aviso.setAccessibleName("Cálculo en curso")
+    caja.addWidget(aviso)
+    caja.addWidget(boton)
+    caja.addStretch(1)
+    fila.setVisible(False)
+    return fila

@@ -5,8 +5,11 @@ El cálculo se sustituye por un bucle de Python sin fin (`_execute`), para no de
 un motor en esta máquina; el mecanismo que lo detiene es el real (`ServiceWorker.limita` →
 `application/plazo.py`). El plazo de 60 s se baja a 0,3 s parcheando `MAX_OPERACION_S`.
 
-Qué **no** cubre: la página «Circuitos» (sus acciones corren en el hilo de la interfaz) y la cola de
-simulación de CI-6, que tiene su propio plazo cooperativo.
+«Cancelar» va en una fila del cuerpo de la página que solo se ve mientras ejecuta, no en la
+cabecera: las acciones de la cabecera las fija §8.3 y las comprueba `test_single_primary.py`.
+
+Qué **no** cubre: la página «Circuitos» (va en `test_circuits_ci16_plazo_circuitos.py`) y la cola
+de simulación de CI-6, que tiene su propio plazo cooperativo.
 """
 
 from __future__ import annotations
@@ -71,10 +74,12 @@ def test_cancelar_detiene_y_deja_la_pagina_lista(qtbot, app, monkeypatch, pagina
     ejecuta()
     qtbot.waitUntil(lambda: panel.state.value == "RUNNING", timeout=5000)
     assert panel.btn_cancelar.isEnabled() and not panel.btn_run.isEnabled()
+    assert panel.fila_cancelar.isVisibleTo(panel)
     panel.btn_cancelar.click()
     qtbot.waitUntil(lambda: panel.state.value != "RUNNING", timeout=5000)
     assert panel.status.text() == "CANCELADO", panel.status.text()
     assert panel.btn_run.isEnabled() and not panel.btn_cancelar.isEnabled()
+    assert not panel.fila_cancelar.isVisibleTo(panel)
     assert any("cancelada" in body for _l, body in app._dialogos)
 
 
@@ -93,3 +98,6 @@ def test_el_boton_cancelar_tiene_nombre_accesible(qtbot, app, monkeypatch):
     for fabrica in PAGINAS.values():
         panel, _ = fabrica(qtbot, app, monkeypatch)
         assert panel.btn_cancelar.text() == "Cancelar" and panel.btn_cancelar.toolTip()
+        # fuera de la cabecera (§8.3): no es una acción secundaria de la página
+        assert panel.btn_cancelar not in panel.page_header.secondaries
+        assert not panel.fila_cancelar.isVisibleTo(panel)

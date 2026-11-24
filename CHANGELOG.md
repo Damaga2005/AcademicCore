@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16: lo que halló la suite completa
+
+- **Regresión de E10, corregida.** El «Cancelar» de Análisis y Laboratorio estaba en la cabecera
+  de la página. Rompía `test_single_primary` en las dos rutas: §8.3 fija esas acciones, y en
+  Análisis el botón duplicaba el «Cancelar» de la cola.
+  - Ahora va en una fila del panel «Experimento», «Calculando… se detiene sola a los 60 s.
+    [Cancelar]», que solo se ve mientras ejecuta (`calculo_en_hilo.fila_de_cancelar`).
+  - `test_circuits_ci16_plazo_ui.py` comprueba que aparece y desaparece, y que no está en la
+    cabecera.
+- **Fallo previo de CI-15, corregido.** `ui/schematic.py` usaba `QMessageBox.question` para
+  preguntar antes de sobrescribir la exportación por pasos (commit `03fb6f2`), y
+  `test_ux_dialogs.py` lo prohíbe.
+  - Ahora usa el `confirm` destructivo de la aplicación, que empieza en «Cancelar», como antes
+    empezaba en «No».
+  - Prueba nueva, con el diálogo real: Escape responde no y «Sobrescribir» responde sí.
+- Fallos de la suite clasificados como **previos** (también fallan en `88e4f16`, antes de CI-16):
+  - las tres pruebas F7-A/F7-B1 que esperan ngspice 47 (está instalado el 42);
+  - `test_circuits_ci5_variantes_ngspice.py::…[diodo-pspice]`: ngspice 42 en modo PSpice da
+    «could not find a valid modelname».
+
 ## 2026-11-23 - Circuitos, CI-16 D4 y D10: inyección de órdenes en ngspice y dependencias científicas
 
 - **Defecto de seguridad demostrado y corregido (D4):** un nombre de red o un título con saltos de

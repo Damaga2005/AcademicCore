@@ -2657,11 +2657,11 @@ class TransformPage(QWidget):
 
     def confirma_sobrescribir(self, mensaje: str) -> bool:
         """Pregunta antes de pisar ficheros de la exportación (§19.1: nunca sin confirmar)."""
-        from PySide6.QtWidgets import QMessageBox
-        r = QMessageBox.question(self, "Exportar pasos", f"{mensaje}.\n\n¿Sobrescribirlos?",
-                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                 QMessageBox.StandardButton.No)
-        return r == QMessageBox.StandardButton.Yes
+        # el diálogo de la aplicación (test_ux_dialogs: nada de cuadros genéricos de Qt); destructivo:
+        # empieza en «Cancelar», como antes empezaba en «No»
+        from academic_core.ui import dialogs as ui_dialogs
+        return ui_dialogs.confirm(self, f"{mensaje}.\n\n¿Sobrescribirlos?", title="Exportar pasos",
+                                  confirm_text="Sobrescribir", destructive=True)
 
     def _lado_toggled(self, activo: bool) -> None:
         """Ola 50: muestra u oculta la comparación lado a lado M0 | Mx."""
