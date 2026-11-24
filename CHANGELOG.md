@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 F: rendimiento de §19.3 y dos defectos de la carta de Smith
+
+Medido en el contenedor de esta sesión, no en el equipo de referencia; detalle y órdenes en
+`docs/labs/CIRCUITS_CI16_RENDIMIENTO.md`.
+
+- **F12, carga cuadrática, corregida.** `Circuit.add` rehace el conjunto de referencias en cada
+  pieza, y los tres cargadores (`from_netlist`, `from_storage`, `SchematicDoc.to_circuit`) lo
+  llamaban por pieza. Abrir un diseño guardado de 5 000 elementos tardaba 2 585 ms e importarlo,
+  1 546 ms (objetivo < 1 s). Con `Circuit._add_en_bloque`, que hace la misma comprobación y da el
+  mismo mensaje, tardan 232 y 306 ms. `add` no cambia. Pruebas: `test_circuits_ci16_carga_en_bloque.py`.
+- **«Carta de Smith…», dos defectos corregidos.**
+  - El botón lanzaba siempre `TypeError`: `SmithDialog` no aceptaba `admisible`.
+  - La carta «Admitancia (Y)» dibujaba lo mismo que la «Z»: ahora el punto y la trayectoria van
+    en −Γ y la rejilla se rotula G/B.
+
+  Prueba con el botón real y un oráculo a mano: `test_circuits_ci16_smith_dialogo.py`.
+- **Pruebas `perf` nuevas** (`test_circuits_ci16_rendimiento.py`, 11): cumplen F6 (1–3 ms),
+  F7 (< 25 ms), F8, F11 (la carta, 75 ms), F12, F14 (las 240 combinaciones de plantilla, nivel y
+  semilla; la peor, 152 ms) y F15 (1,1 s).
+- **Herramientas de medida con las entradas de las pruebas**:
+  - `tools/ci16_mide_transformaciones.py` (F8): los 11 modos, por debajo de 13 ms por paso;
+  - `tools/ci16_mide_calculadoras.py` (F13): de 167 calculadoras medidas en caliente, **34 superan
+    los 50 ms** con alguna entrada; 21 solo tienen una medida en frío. Sin optimizar.
+- Quedan parciales F11 (la trayectoria de 10 000 puntos del motor tarda ~0,85 s) y F13.
+- Matriz CI-16: hecho 16, parcial 7, no hecho 18, previo 21. `CIRCUITS_MATRIX.md` regenerada.
+
 ## 2026-11-24 - Circuitos, CI-16: lo que halló la suite completa
 
 - **Regresión de E10, corregida.** El «Cancelar» de Análisis y Laboratorio estaba en la cabecera

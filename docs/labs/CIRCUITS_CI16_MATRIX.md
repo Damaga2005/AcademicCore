@@ -88,7 +88,7 @@ Pruebas en local: Linux, Python 3.13, Qt sin pantalla. **La CI de GitHub no se h
 
 ## F. Rendimiento (§19.3, §20.3.14)
 
-Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos medidos cumplían; el OP sellado, 13–16 ms tras optimizar), CI-4 §7.12 (no cumplía, optimizado después sin medir en pantalla real) y CI-7 (60 fps en la mediana, no en el peor fotograma). Ninguna medida es del «equipo de referencia» del spec.
+Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos medidos cumplían; el OP sellado, 13–16 ms tras optimizar), CI-4 §7.12 (no cumplía, optimizado después sin medir en pantalla real) y CI-7 (60 fps en la mediana, no en el peor fotograma). Ninguna medida es del «equipo de referencia» del spec. Las de F6–F8 y F11–F15 (2026-11-24) están en `CIRCUITS_CI16_RENDIMIENTO.md`, con las órdenes y los límites.
 
 | # | Operación (objetivo) | Evidencia | Estado |
 |---|---|---|---|
@@ -97,16 +97,16 @@ Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos med
 | F3 | AC de 1 000 puntos, 100 nodos (< 1 s) | CI-6-3 | previo |
 | F4 | Transitorio de 100 000 pasos, 30 nodos (< 3 s) | CI-6-3 | previo |
 | F5 | Monte Carlo de 1 000 muestras (< 5 s, con progreso) | CI-6-3 | previo |
-| F6 | Solver con pasos de 8 nodos (< 300 ms) | — | no hecho |
-| F7 | Traza y render de la explicación (< 500 ms) | — | no hecho |
-| F8 | Transformación de modo (< 200 ms por paso) | — | no hecho |
+| F6 | Solver con pasos de 8 nodos (< 300 ms) | **2026-11-24**, `test_circuits_ci16_rendimiento.py` (`perf`): `resolver_dc` en una escalera y una rejilla de 8 nudos, 1,1 y 2,8 ms (`CIRCUITS_CI16_RENDIMIENTO.md`). Dos redes concretas; no en el equipo de referencia | hecho |
+| F7 | Traza y render de la explicación (< 500 ms) | **2026-11-24**, misma prueba: resolver + `explica` en los 5 niveles + Markdown en un `QTextBrowser`, peor 14–22 ms. Una red; sin la vista del tutor completa | hecho |
+| F8 | Transformación de modo (< 200 ms por paso) | **2026-11-24**: `tools/ci16_mide_transformaciones.py` envuelve `dibujo.pasos` en 36 ficheros de pruebas: **los 11 modos** medidos, peor promedio por paso 12,7 ms (`pequena_senal`); más la rejilla de 8 nudos en la prueba `perf` (8,4 ms). Es el promedio de los pasos de una llamada, con circuitos pequeños | hecho |
 | F9 | Lienzo con 5 000 elementos (≥ 30 fps) | CI-4 §7.12 (no cumplía; optimizado ×2,6–2,8 sin pantalla) | previo |
 | F10 | Gráfica de 1 000 000 de puntos (≥ 30 fps) | `test_circuits_ci7_ola31_espectro_zoom.py` | previo |
-| F11 | Smith con 10 000 puntos (< 100 ms) | — | no hecho |
-| F12 | Carga de un diseño de 5 000 elementos (< 1 s) | — | no hecho |
-| F13 | Calculadoras (< 50 ms) | — | no hecho |
-| F14 | Ejercicio generado con verificación (< 1 s) | — | no hecho |
-| F15 | Corrección de un esquema entregado (< 3 s) | — | no hecho |
+| F11 | Smith con 10 000 puntos (< 100 ms) | **2026-11-24**, prueba `perf`: `SmithPlot.fijar` (con la ROE) + pintado de 10 000 puntos, 73–75 ms. **Pero** la trayectoria de 10 000 puntos calculada por el motor (`trayectoria_smith`, `Decimal`) tarda ~0,85 s (la página pide 24). Al medirla salieron **dos defectos, corregidos**: el botón «Carta de Smith…» lanzaba siempre `TypeError` y la carta Y era la Z (`test_circuits_ci16_smith_dialogo.py`) | parcial |
+| F12 | Carga de un diseño de 5 000 elementos (< 1 s) | **2026-11-24**, prueba `perf`: **no cumplía** (abrir uno guardado 2 585 ms, importar `circuits/1` 1 546 ms): la carga era cuadrática (`Circuit.add` por pieza). **Corregido** con `Circuit._add_en_bloque` en los tres cargadores: 232 ms y 306 ms; `set_circuit` + primer pintado 711–741 ms. Equivalencia: `test_circuits_ci16_carga_en_bloque.py` (9). Sin pantalla real | hecho |
+| F13 | Calculadoras (< 50 ms) | **2026-11-24**: `tools/ci16_mide_calculadoras.py` envuelve las 188 funciones `calc_*` (186 en `CALC`) en 85 ficheros de pruebas: de 167 medidas en caliente, **133 cumplen y 34 no** (peor `calc_derivador`, 27 s; lista en `CIRCUITS_CI16_RENDIMIENTO.md`); 21 solo en frío. Sin optimizar | parcial |
+| F14 | Ejercicio generado con verificación (< 1 s) | **2026-11-24**, prueba `perf`: `templates.genera` en **las 16 plantillas × 5 niveles × 3 semillas** (240): todas generadas, peor 152 ms | hecho |
+| F15 | Corrección de un esquema entregado (< 3 s) | **2026-11-24**, prueba `perf`: `corrige` de una pregunta `circuito` (RC de 7 secciones) con continua, 5 frecuencias y transitorio, 1,1–1,2 s. Una red; las no lineales quedan `no_verificado` y no se han medido | hecho |
 
 ## G. Documentación, tutorial y certificación
 
@@ -116,11 +116,11 @@ Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos med
 | G2 | Tutorial | — | no hecho | |
 | G3 | Certificación final: los 15 criterios de §20.3 con evidencia | — | no hecho | requiere el resto de la matriz, la CI de GitHub y el equipo de referencia; el criterio 6 (exámenes reales) está bloqueado en CI-13 |
 
-## Recuento (2026-11-23)
+## Recuento (2026-11-24)
 
-Hay **62** filas: hecho 10, parcial 5, no hecho 26, previo 21 y n/a 0 (contadas con un script sobre esta tabla).
+Hay **62** filas: hecho 16, parcial 7, no hecho 18, previo 21 y n/a 0 (contadas con un script sobre esta tabla).
 
-Las filas «hechas» son diez: A4 (nombres accesibles), C1 y C2 (literales), D4 (`.include`/`.lib` y órdenes de ngspice, con un defecto de inyección corregido), E1 y E2 (topes de componentes y nudos), E3 (barrido AC de 100 000 puntos), E5 (Newton de 200), E7 (fichero de 20 MiB) y E8 (16 niveles de subcircuito). Las parciales son cinco: D10 (numpy en los dos motores de ciclo límite), E4 (transitorio a 1 000 000 de pasos, no a 5 000 000), E6 (Monte Carlo de 100 000, sin auditar el GUM de 1 000 000), E9 (el motor simbólico de MathLab sigue en 256) y E10 (plazo de 60 s en Análisis, Laboratorio y las 11 acciones de cálculo de la página «Circuitos»; los diálogos de calculadoras siguen en el hilo de la interfaz). **CI-16 está empezada, no hecha.**
+Las filas «hechas» son dieciséis: A4 (nombres accesibles), C1 y C2 (literales), D4 (`.include`/`.lib` y órdenes de ngspice, con un defecto de inyección corregido), E1 y E2 (topes de componentes y nudos), E3 (barrido AC de 100 000 puntos), E5 (Newton de 200), E7 (fichero de 20 MiB), E8 (16 niveles de subcircuito) y, desde el 2026-11-24, F6, F7, F8, F12, F14 y F15 (rendimiento medido en esta máquina, no en el equipo de referencia; F12 cumple tras corregir una carga cuadrática). Las parciales son siete: D10 (numpy en los dos motores de ciclo límite), E4 (transitorio a 1 000 000 de pasos, no a 5 000 000), E6 (Monte Carlo de 100 000, sin auditar el GUM de 1 000 000), E9 (el motor simbólico de MathLab sigue en 256), E10 (plazo de 60 s en Análisis, Laboratorio y las 11 acciones de cálculo de la página «Circuitos»; los diálogos de calculadoras siguen en el hilo de la interfaz), F11 (la carta cumple; la trayectoria de 10 000 puntos del motor, no) y F13 (34 de 167 calculadoras superan los 50 ms con alguna entrada de prueba). **CI-16 está empezada, no hecha.**
 
 ## Decisiones del 2026-11-23 sobre los límites de §19.2
 
