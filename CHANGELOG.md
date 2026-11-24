@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 D7: sin telemetría del contenido de los diseños
+
+- Auditoría: en `src` solo hablan por red el cliente de Ollama (127.0.0.1 por defecto y sin
+  crear en la aplicación: el tutor de Circuitos usa `NullProvider`), Stirling PDF (localhost) y
+  la tubería local de instancia única. `gemini` está en los ajustes pero sin implementar.
+- `tests/test_circuits_ci16_sin_telemetria.py` (10): ningún módulo de Circuitos ni de `ui/`
+  importa red (con `ast` y contraejemplos), y con los sockets bloqueados la aplicación resuelve,
+  explica y contesta una pregunta sin intentar ninguna conexión.
+- No cubre ngspice ni kicad-cli (procesos locales) ni la sincronización de la carpeta de datos.
+  Matriz CI-16: hecho 23, parcial 6, no hecho 12, previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 A11: el código de colores, siempre con su valor
 
 - `calc_colores` (valor→bandas) daba en la traza solo los colores («amarillo, violeta, rojo»);
