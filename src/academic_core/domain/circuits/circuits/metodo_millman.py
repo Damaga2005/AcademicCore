@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""CI-1 (M-MIL): Millman entre dos nudos, uno de ellos la referencia.
+"""CI-1 (M-MIL): Millman entre dos nodos, uno de ellos la referencia.
 
 Todas las ramas cuelgan del mismo par (a, b) con b (o a) en referencia, y
-cada rama es R sola, I sola o V+R en serie con nudo medio de grado 2.
-KCL en el nudo libre da V en una línea:
+cada rama es R sola, I sola o V+R en serie con nodo medio de grado 2.
+KCL en el nodo libre da V en una línea:
 
     V·ΣG = Σ(caídas_V/R) + Σ(±Is)
 
@@ -66,7 +66,7 @@ def _ramas_del_par(circuito: Circuit, a: str, b: str):
         if c.ref.upper() in usadas:
             continue
         redes_v = [c.pins["+"], c.pins["-"]]
-        # su R en serie: comparte exactamente un nudo medio de grado 2
+        # su R en serie: comparte exactamente un nodo medio de grado 2
         for r in comp_r:
             if r.ref.upper() in usadas:
                 continue
@@ -92,7 +92,7 @@ def _ramas_del_par(circuito: Circuit, a: str, b: str):
             usadas.add(r.ref.upper())
             break
         else:
-            return None, (f"{c.ref} (tensión sin R en serie con nudo medio "
+            return None, (f"{c.ref} (tensión sin R en serie con nodo medio "
                           f"propio: conductancia infinita)")
     pendientes = [c.ref.upper() for c in circuito.components
                   if c.ref.upper() not in usadas]
@@ -105,7 +105,7 @@ def _ramas_del_par(circuito: Circuit, a: str, b: str):
 
 
 def _par_millman(circuito: Circuit, ref: str):
-    # candidatos: pares de nudos con ≥2 componentes tocándolos
+    # candidatos: pares de nodos con ≥2 componentes tocándolos
     toque: dict[tuple, int] = {}
     for c in circuito.components:
         redes = sorted(set(c.pins.values()))
@@ -165,7 +165,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                        else "") + (f" entra={fmt_frac(r.isrc, 'A')}"
                                    if r.kind == "I" else "")
                     for r in ramas),
-                motivo="todas las ramas comparten los dos nudos")
+                motivo="todas las ramas comparten los dos nodos")
     tensiones = {ref: Fraction(0)}
     if b == ref:
         tensiones[a] = vm
@@ -194,7 +194,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
             redes_r = [rcomp.pins["1"], rcomp.pins["2"]]
             rval = 1 / r.g
             i_ab = (vm - r.drop) / rval  # corriente a→b por la rama
-            # nudo medio por el lado que toque
+            # nodo medio por el lado que toque
             if a in redes_v:
                 medio = redes_v[1] if redes_v[0] == a else redes_v[0]
                 tensiones[medio] = tensiones[a] - r.drop

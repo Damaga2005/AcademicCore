@@ -82,7 +82,7 @@ _TOL = Decimal("1e-30")
 @dataclass
 class InformeAcoplado:
     omega: Decimal
-    tensiones: dict = field(default_factory=dict)    # nudo -> DecimalComplex (pico, convenio e^{+jωt})
+    tensiones: dict = field(default_factory=dict)    # nodo -> DecimalComplex (pico, convenio e^{+jωt})
     corrientes: dict = field(default_factory=dict)   # ref -> DecimalComplex, del pin 1 (o +) al 2 (o −)
     exacto: bool = False                             # ¿se resolvió también en EXACT y coincidió?
     residuo: Decimal = Decimal(0)
@@ -344,7 +344,7 @@ class EquivalenteAcoplado:
     """La red sin acoplos que se comporta igual en DC, alterna y transitorio.
 
     `L = Λ·D·Λᵀ` (exacta en Fraction): el modo j con `D_j > 0` es una bobina `D_j`
-    de un nudo propio a masa (`modos[j]`); cada bobina k es una V de 0 V
+    de un nodo propio a masa (`modos[j]`); cada bobina k es una V de 0 V
     (`amperimetros[k]`, mide su corriente del pin 1 al 2) en serie con los
     secundarios de transformadores ideales de razón `Λ_kj`. Entonces
     `v_k = Σ_j Λ_kj·D_j·m_j'` con `m = Λᵀ·i`: `v = L·i'`. Un modo con `D_j = 0`
@@ -356,7 +356,7 @@ class EquivalenteAcoplado:
     D: list
     modos: dict = field(default_factory=dict)          # j -> ref de la bobina de modo
     amperimetros: dict = field(default_factory=dict)   # bobina -> ref de la V de 0 V
-    internos: set = field(default_factory=set)         # nudos que añade el equivalente
+    internos: set = field(default_factory=set)         # nodos que añade el equivalente
     #: False si algún D_j o Λ_kj no es decimal finito (va redondeado a 50 cifras)
     exacto: bool = True
 
@@ -578,7 +578,7 @@ def _rps_por_modos(circuito: Circuit, om: Fraction, mutuas) -> InformeAcoplado:
 def solve_rps_acoplada_multi(circuito: Circuit, frecuencias: dict, mutuas,
                              amplitud: str = "pico"):
     """Varias frecuencias con acoplos: el equivalente por modos en
-    `fasores.solve_fasorial_multi` (superposición; 0 Hz es DC). Los nudos internos
+    `fasores.solve_fasorial_multi` (superposición; 0 Hz es DC). Los nodos internos
     del equivalente se quitan y la corriente de cada bobina acoplada es la de su
     amperímetro."""
     from academic_core.domain.circuits.circuits.fasores import solve_fasorial_multi
@@ -621,7 +621,7 @@ def solve_dc_acoplada(circuito: Circuit, mutuas):
 class TransitorioNumericoAcoplado:
     """(2026-11-09) `solve_transient` (numérico, BE/TR/BDF2) sobre el equivalente por
     modos: admite lo que admite ese motor, transistores (Q, M, J) y diodos de Shockley
-    incluidos. `tension(nudo)` quita los nudos internos; `corriente(bobina)` es
+    incluidos. `tension(nodo)` quita los nodos internos; `corriente(bobina)` es
     i = Λ⁻ᵀ·m con m las corrientes de las bobinas de modo (sin modos nulos)."""
 
     resultado: object
@@ -633,7 +633,7 @@ class TransitorioNumericoAcoplado:
 
     def tension(self, nudo: str):
         if nudo in self.equivalente.internos:
-            raise EntradaInvalida(f"{nudo} es un nudo interno del equivalente")
+            raise EntradaInvalida(f"{nudo} es un nodo interno del equivalente")
         return self.resultado.node_trajectory(nudo)
 
     def corriente(self, ref: str):
@@ -787,7 +787,7 @@ def resolver_laplace_acoplado(circuito: Circuit, nodo: str, mutuas, condiciones=
     mutuas = list(mutuas)
     eq = equivalente_acoplado(circuito, mutuas)
     if nodo in eq.internos:
-        raise EntradaInvalida(f"{nodo!r} es un nudo interno del equivalente por modos")
+        raise EntradaInvalida(f"{nodo!r} es un nodo interno del equivalente por modos")
     conds = {str(k).upper(): Fraction(v) for k, v in (condiciones or {}).items()}
     dadas = {b: conds.pop(b) for b in eq.bobinas if b in conds}
     choque = set(conds) & (set(eq.modos.values()) | set(eq.amperimetros.values()))
@@ -812,7 +812,7 @@ def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
     """i(t) de una bobina acoplada por el circuito transformado (decimotercera tanda),
     **también con |k| = 1** (modos nulos), donde no es una variable de estado y el
     transitorio por tramos la rehúsa: una H de 1 Ω controlada por la bobina lleva su
-    corriente a la tensión de un nudo nuevo y `resolver_laplace_acoplado` la
+    corriente a la tensión de un nodo nuevo y `resolver_laplace_acoplado` la
     resuelve (fuentes como escalón en t = 0, condiciones iniciales de las bobinas
     acopladas por m = Λᵀ·i). Devuelve el informe de Laplace: V(s) es I(s) en A.
 
@@ -833,7 +833,7 @@ def corriente_acoplada(circuito: Circuit, bobina: str, mutuas, condiciones=None,
 
 def _con_sonda(circuito: Circuit, b: str) -> tuple:
     """Copia del circuito con una H de 1 Ω controlada por la corriente de `b` (pin 1
-    → 2) que la lleva a la tensión de un nudo nuevo: (circuito, nudo)."""
+    → 2) que la lleva a la tensión de un nodo nuevo: (circuito, nodo)."""
     from academic_core.domain.circuits.circuit import Component
     from academic_core.domain.circuits.units import Quantity, parse_unit
     usados = {c.ref.upper() for c in circuito.components}

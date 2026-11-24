@@ -205,7 +205,7 @@ def _evalua(eq, env: dict, donde: str) -> Quantity:
 
 
 def _nets_del_esquema(e):
-    """Nombres de nudo del circuito adjunto (``None`` si no hay). Solo se llama con un esquema
+    """Nombres de nodo del circuito adjunto (``None`` si no hay). Solo se llama con un esquema
     que ya validó `_valida_esquema`."""
     if e is None:
         return None

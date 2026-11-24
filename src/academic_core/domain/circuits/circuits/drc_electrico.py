@@ -2,14 +2,14 @@
 """CI-4 §7.8: las reglas eléctricas del DRC que faltaban.
 
 `editor.drc` ya comprobaba tierra, fuente cortocircuitada, valor vacío,
-pines sin cablear, fuentes en paralelo, nudos colgando, solapes y buses.
+pines sin cablear, fuentes en paralelo, nodos colgando, solapes y buses.
 Aquí van las reglas de la tabla de §7.8 que no existían, como funciones
 puras sobre el `Circuit` canónico:
 
 | Código | Regla de §7.8 | Gravedad |
 |---|---|---|
-| `E-FLOTANTE` | nudo sin camino DC a tierra | error |
-| `E-CORTE-I` | nudo al que solo llegan fuentes de corriente | error |
+| `E-FLOTANTE` | nodo sin camino DC a tierra | error |
+| `E-CORTE-I` | nodo al que solo llegan fuentes de corriente | error |
 | `E-LAZO-V` | lazo de fuentes de tensión ideales (y bobinas, cortos en DC) | error |
 | `E-DOS-SALIDAS` | dos salidas ideales (V a tierra u op-amp) en la misma red | error |
 | `A-SIN-REALIM` | op-amp sin realimentación negativa (¿comparador?) | aviso |
@@ -113,7 +113,7 @@ def _aristas_dc(circuito: Circuit):
 
 
 def flotantes(circuito: Circuit) -> list:
-    """`E-FLOTANTE` / `E-CORTE-I`: grupos de nudos sin camino DC a tierra."""
+    """`E-FLOTANTE` / `E-CORTE-I`: grupos de nodos sin camino DC a tierra."""
     uf = _UF()
     redes = {_tierra(n) for n in circuito.nets}
     if "0" not in redes:
@@ -146,7 +146,7 @@ def flotantes(circuito: Circuit) -> list:
             out.append(_hallazgo(
                 "E-FLOTANTE", "error", min(nudos),
                 f"{lista} sin camino DC a tierra: {porque}; pon una R grande a "
-                "tierra o une el nudo"))
+                "tierra o une el nodo"))
     return out
 
 
@@ -300,7 +300,7 @@ def valores(circuito: Circuit) -> list:
             out.append(_hallazgo("E-VALOR", "error", c.ref, f"{t} con valor no finito"))
         elif t == "R" and v == 0:
             out.append(_hallazgo("E-VALOR", "error", c.ref,
-                                 "R = 0 es un cable: dibuja un cable o une los nudos"))
+                                 "R = 0 es un cable: dibuja un cable o une los nodos"))
         elif v <= 0:
             nombre = {"R": "resistencia", "C": "capacidad", "L": "inductancia"}[t]
             out.append(_hallazgo("E-VALOR", "error", c.ref,

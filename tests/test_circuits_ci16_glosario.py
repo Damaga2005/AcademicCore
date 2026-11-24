@@ -10,6 +10,9 @@ Qué comprueba:
 - el cableado por teclado sigue aceptando «fuente» (lo que se leía antes) para no romper la
   costumbre de quien ya cableaba así;
 - la gráfica I-V dice «punto de trabajo» (término de §17.8), no «punto de operación»;
+- «nodo», no «nudo» (2026-11-24, por decisión del usuario): ni en los textos visibles de las
+  páginas ni en ninguna cadena de texto o comentario del código de Circuitos (`ui`, `application`
+  y `domain/circuits/{circuits,mna,exercises,tutor,lab,ac}`); con el código anterior había 542;
 - en los textos visibles de las tres páginas de Circuitos (el mismo recorrido que la prueba de
   literales C1/C2) no aparece ninguno de los **sinónimos fuera del glosario** de una lista
   cerrada: «capacitor», «inductor», «punto de operación», «compuerta», «drenaje», «ábaco de
@@ -19,8 +22,11 @@ Qué **no** demuestra:
 - que no haya otros sinónimos: la lista es cerrada, no un analizador de vocabulario;
 - los diálogos que se abren al pulsar (salvo la gráfica I-V), el texto de los resultados de las
   calculadoras ni los mensajes de error;
-- **«nudo» frente a «nodo»**: el glosario dice «nodo», pero el código usa los dos casi a partes
-  iguales (946 y 804 apariciones en `src`); no se ha unificado y la prueba no lo mira;
+- en el código de Circuitos, «nudo» sigue en **identificadores** (`nudo`, `_resuelve_nudo`) y en
+  **claves** de datos (`"nudo"`, `"nudos"`: diccionarios de resultados, la columna x del CSV
+  guardado, que la verificación de §18.1 compara byte a byte); no se ven como texto, salvo la
+  cabecera de ese CSV;
+- el laboratorio de Física (`domain/circuits/physics`) queda fuera de esta prueba;
 - «claves en un único sitio» (§17.8): los textos siguen repartidos por los módulos.
 """
 
@@ -35,7 +41,7 @@ from academic_core.domain.circuits.circuits import editor_ayudas as EA
 from academic_core.domain.circuits.circuits.glosario import TERMINOS_DOBLES
 
 FUERA_DEL_GLOSARIO = ("capacitor", "inductor", "punto de operación", "punto de operacion",
-                      "compuerta", "drenaje", "ábaco de Smith", "anchura de banda")
+                      "compuerta", "drenaje", "ábaco de Smith", "anchura de banda", "nudo", "nudos")
 PATRON_FUERA = re.compile(r"(?i)(?<!\w)(" + "|".join(map(re.escape, FUERA_DEL_GLOSARIO)) + r")(?!\w)")
 
 
@@ -84,10 +90,11 @@ def test_el_error_de_pin_lista_surtidor():
 def test_la_busqueda_detecta_lo_que_dice_que_detecta():
     """Contraejemplos: la lista salta en las formas prohibidas y no en las del glosario."""
     malos = ["Capacitor C1", "el inductor L1", "Punto de operación", "punto de operacion",
-             "compuerta", "Drenaje", "ábaco de Smith", "Anchura de banda"]
+             "compuerta", "Drenaje", "ábaco de Smith", "Anchura de banda", "el Nudo 3",
+             "tres nudos"]
     assert all(PATRON_FUERA.search(t) for t in malos)
     buenos = ["Condensador C1", "Bobina L1", "inductancia", "Punto de trabajo", "puerta",
-              "drenador", "carta de Smith", "ancho de banda", "capacitancia"]
+              "drenador", "carta de Smith", "ancho de banda", "capacitancia", "nodo", "a menudo"]
     assert [t for t in buenos if PATRON_FUERA.search(t)] == []
 
 
@@ -139,3 +146,50 @@ def test_el_formulario_de_componente_dice_surtidor(tmp_path, monkeypatch):
         etiquetas = dict(app.engineering.component_spec(tipo).pins)
         assert etiquetas["S"] == "Surtidor"
         assert etiquetas["S"].lower() == EA.NOMBRE_PIN[tipo]["S"]
+
+
+RAICES_CIRCUITOS = ("ui", "application", "domain/circuits/circuits", "domain/circuits/mna",
+                    "domain/circuits/exercises", "domain/circuits/tutor", "domain/circuits/lab",
+                    "domain/circuits/ac")
+
+
+def _textos_con_nudo(fuente: str) -> list[str]:
+    """Cadenas (salvo claves de una palabra) y comentarios del código que dicen «nudo»."""
+    import ast
+    import io
+    import tokenize
+    patron = re.compile(r"(?i)\bnudos?\b")
+    malos = []
+    for t in tokenize.generate_tokens(io.StringIO(fuente).readline):
+        if t.type == tokenize.STRING:
+            try:
+                v = ast.literal_eval(t.string)
+            except (ValueError, SyntaxError):
+                v = None
+            if isinstance(v, str) and re.fullmatch(r"\w+", v):
+                continue                     # clave de datos: formato guardado, no texto
+        elif t.type not in (tokenize.COMMENT, getattr(tokenize, "FSTRING_MIDDLE", -1)):
+            continue
+        if patron.search(t.string):
+            malos.append(t.string[:80])
+    return malos
+
+
+def test_el_codigo_de_circuitos_dice_nodo():
+    from pathlib import Path
+
+    import academic_core
+    raiz = Path(academic_core.__file__).parent
+    malos = []
+    for sub in RAICES_CIRCUITOS:
+        for p in sorted((raiz / sub).rglob("*.py")):
+            malos += [f"{p.relative_to(raiz)}: {t}" for t in _textos_con_nudo(p.read_text(encoding="utf-8"))]
+    assert malos == []
+
+
+def test_la_busqueda_de_nudo_no_es_ciega():
+    fuente = ('x = "el nudo de salida"  # dos nudos\n'
+              'y = d["nudo"]\n'
+              'nudo = 1\n'
+              'z = f"en el nudo {nudo}"\n')
+    assert len(_textos_con_nudo(fuente)) == 3      # cadena, comentario y f-string; no la clave ni el nombre

@@ -24,7 +24,7 @@ resuelve el motor de siempre sobre una **copia** del circuito:
   (la que daría un C puro con esa reactancia). Si ``Im Z ≥ 0`` (inductivo o
   resistivo) no hay capacidad que leer y se dice.
 
-Lo que no converge, es singular (punta al aire en un nudo flotante, por
+Lo que no converge, es singular (punta al aire en un nodo flotante, por
 ejemplo) o no tiene sentido se devuelve con ``valor=None`` y el motivo: nunca
 un número inventado.
 """
@@ -81,9 +81,9 @@ def _con_prueba(circuito: Circuit, p: str, n: str, corriente: Decimal, ac: bool,
     nodos = _nodos(circuito)
     for punta, nombre in ((p, "roja"), (n, "negra")):
         if punta not in nodos and punta != "0":
-            raise EntradaInvalida(f"punta {nombre}: no hay nudo {punta!r} en el circuito")
+            raise EntradaInvalida(f"punta {nombre}: no hay nodo {punta!r} en el circuito")
     if p == n:
-        raise EntradaInvalida("las dos puntas en el mismo nudo")
+        raise EntradaInvalida("las dos puntas en el mismo nodo")
     usados = {c.ref.upper() for c in circuito.components}
     ref = next(f"I{k}" for k in range(9000, 10**6) if f"I{k}" not in usados)
     copia = apaga_fuentes(circuito)

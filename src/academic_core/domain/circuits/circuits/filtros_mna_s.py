@@ -8,7 +8,7 @@ naturales, las raíces de `det(G + s·C) = 0`. Aquí se monta la matriz
 `ac/problem.py` (una `G` inyecta `gm·(Vcp − Vcn)` en su pin `+`) y se
 resuelve en cualquier `s` complejo:
 
-- `resuelve(s, excitacion)`: tensiones de nudo con las fuentes dadas (las
+- `resuelve(s, excitacion)`: tensiones de nodo con las fuentes dadas (las
   demás anuladas). Sirve para el ruido, el offset (`s = 0`) y la excursión
   de cada op-amp.
 - `polos(escala)`: el determinante es un polinomio en `s` de grado ≤ número
@@ -50,7 +50,7 @@ _TIPOS = ("R", "L", "C", "V", "I", "E", "G", "O")
 
 
 class SistemaSingular(EntradaInvalida):
-    """La matriz del MNA es singular en ese `s` (p. ej. un nudo flotante en
+    """La matriz del MNA es singular en ese `s` (p. ej. un nodo flotante en
     continua)."""
 
 
@@ -223,7 +223,7 @@ class MnaS:
         `SistemaSingular` (el llamador puede probar otro radio).
         """
         if salida not in self.nudos:
-            raise EntradaInvalida(f"no hay nudo {salida} en el circuito")
+            raise EntradaInvalida(f"no hay nodo {salida} en el circuito")
         if fuente not in self.fuentes_v:
             raise EntradaInvalida(f"no hay fuente {fuente} en el circuito")
         if self.reactivos == 0:
@@ -290,7 +290,7 @@ class MnaS:
 
     def funciones_de_red(self, salidas: tuple, fuente: str = "V1",
                          escala: Decimal | tuple | None = None) -> dict:
-        """`{salida: (num, den)}` de `V(salida)/V(fuente)` para varios nudos.
+        """`{salida: (num, den)}` de `V(salida)/V(fuente)` para varios nodos.
 
         Lo mismo que `funcion_de_red`, pero con **una** eliminación por punto
         de la circunferencia: el numerador de Cramer de cada incógnita es
@@ -325,7 +325,7 @@ class MnaS:
         """
         for salida in salidas:
             if salida not in self.nudos:
-                raise EntradaInvalida(f"no hay nudo {salida} en el circuito")
+                raise EntradaInvalida(f"no hay nodo {salida} en el circuito")
         if fuente not in self.fuentes_v:
             raise EntradaInvalida(f"no hay fuente {fuente} en el circuito")
         if self.reactivos == 0:
@@ -395,7 +395,7 @@ class MnaS:
 
     def resuelve(self, s: DecimalComplex, fuentes_v: dict | None = None,
                  corrientes: tuple = ()) -> dict:
-        """Tensiones de nudo en `s`.
+        """Tensiones de nodo en `s`.
 
         `fuentes_v`: `{ref: valor}` de las fuentes `V` (las demás valen 0).
         `corrientes`: `(desde, hacia, valor)`, una corriente que sale de

@@ -53,7 +53,7 @@ def aplicable(circuito: Circuit, perfil, que: str = "THEVENIN"):
     if perfil.reactivos or perfil.nolineales:
         return False, "no es lineal DC"
     if perfil.puerto is None:
-        return False, f"{que} necesita el puerto (dos nudos)"
+        return False, f"{que} necesita el puerto (dos nodos)"
     return True, (f"bipolo entre {perfil.puerto[0]} y {perfil.puerto[1]}: "
                   f"una carga cualquiera se resuelve con un divisor")
 

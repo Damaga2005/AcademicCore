@@ -887,7 +887,7 @@ def contrasta_numerico(circuito: Circuit, t0, t1, estado: dict, ref: str,
 def _exps_gemelo(c, exps, t0, dur, gemelo, usados) -> tuple:
     """Cada `A·e^{−a(t − t₀)}` de un trozo, como una fuente `exp` nativa más.
 
-    Una V se parte en serie (nudos intermedios nuevos); una I, en paralelo. La
+    Una V se parte en serie (nodos intermedios nuevos); una I, en paralelo. La
     fuente `exp` de `solve_transient` con `v1 = A`, `v2 = 0`, `td1 = 0`, `τ1 = 1/a`
     y `td2` fuera del tramo vale `A·e^{−t/τ1}`: la evalúa él, no este trozo.
     """

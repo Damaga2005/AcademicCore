@@ -1452,7 +1452,7 @@ def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
                  gm: Decimal | None = None, bd: Decimal | None = None,
                  re_: Decimal | None = None, cristal: tuple | None = None,
                  rbb: Decimal | None = None) -> tuple:
-    """Red lineal del balance armónico y el nudo de emisor.
+    """Red lineal del balance armónico y el nodo de emisor.
 
     Colpitts: L del colector a la base (en serie con `cb` si la hay), C1, C2,
     R y `r_base` de la base a masa. Hartley: L2 de la base a la toma, L1 del
@@ -1460,7 +1460,7 @@ def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
     Cristal (Pierce con BJT): el resonador (C0 ∥ Ls–Rs–Cs) de la base al
     colector, `cristal = (C1, C2, Rs)` con C1 en la base (entrada) y C2 en el
     colector (salida), y R en el colector.
-    Con `ce` el emisor es un nudo con CE a masa. Los parásitos van referidos
+    Con `ce` el emisor es un nodo con CE a masa. Los parásitos van referidos
     al emisor. Con `gm`, la transconductancia lineal gm·vbe y la corriente de
     base gm·vbe/β (para la comprobación de polos).
     Con `rbb` (resistencia de base, gate CI9-52) el transistor ve la base
@@ -1523,7 +1523,7 @@ def _circuito_hb(osc: Oscilador, rd: Decimal, tr: Transistor, rbd, cb, ce,
 
 
 def _base(rbb) -> str:
-    """Nudo de la base que ve el transistor: `bi` con resistencia de base."""
+    """Nodo de la base que ve el transistor: `bi` con resistencia de base."""
     return "b" if rbb is None else "bi"
 
 

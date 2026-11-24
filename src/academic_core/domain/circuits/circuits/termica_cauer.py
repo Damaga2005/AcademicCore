@@ -3,7 +3,7 @@
 
 Convención (de la unión hacia el ambiente), ``n`` células ``(Rθ_k, Cθ_k)``::
 
-    P → nudo 1 ──Rθ1── nudo 2 ──Rθ2── … ── nudo n ──Rθn── ambiente
+    P → nodo 1 ──Rθ1── nodo 2 ──Rθ2── … ── nodo n ──Rθn── ambiente
           │              │                    │
          Cθ1            Cθ2                  Cθn      (cada Cθ a ambiente)
 
@@ -22,7 +22,7 @@ de la tridiagonal (cada uno con ~55 cifras) y el primer componente del autovecto
 por la recurrencia de tres términos.
 
 Alcance: hasta 12 células; solo la unión como punto motriz (la impedancia de
-transferencia a otros nudos no se calcula); potencia aplicada en el nudo 1.
+transferencia a otros nodos no se calcula); potencia aplicada en el nodo 1.
 """
 
 from __future__ import annotations
@@ -60,8 +60,8 @@ def z_cadena(s: Decimal, red: list) -> Decimal:
     """``Z(s)`` real por fracción continua: ``1/(sC1 + 1/(R1 + 1/(sC2 + … 1/(… + Rn))))``."""
     acum = None
     for r, c in reversed(red):
-        rama = r if acum is None else r + acum          # R_k + (resto visto desde el nudo k+1)
-        y = s * c + 1 / rama                            # admitancia del nudo k
+        rama = r if acum is None else r + acum          # R_k + (resto visto desde el nodo k+1)
+        y = s * c + 1 / rama                            # admitancia del nodo k
         acum = 1 / y
     return acum
 

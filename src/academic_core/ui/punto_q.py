@@ -2,7 +2,7 @@
 """CI-9: el punto de trabajo y la pequena senal de los transistores.
 
 Dos tablas ✓: los **dispositivos** con su zona de trabajo y sus parametros
-incrementales ✓, y las **tensiones de continua** de cada nudo ✓.
+incrementales ✓, y las **tensiones de continua** de cada nodo ✓.
 
 Los datos los da el motor certificado (`ac.small_signal` ✓); la vista solo los
 muestra ✓.
@@ -20,7 +20,7 @@ class PuntoQPanel(QWidget):
     """El punto Q del circuito y los modelos incrementales ✓."""
 
     COLUMNAS_DISP = ("Elemento", "Tipo", "Zona", "V", "V", "I", "gm", "r")
-    COLUMNAS_NODOS = ("Nudo", "V en continua")
+    COLUMNAS_NODOS = ("Nodo", "V en continua")
     COLUMNAS_ETAPA = ("Elemento", "Tipo", "r de entrada", "gm",
                       "r de salida")
 

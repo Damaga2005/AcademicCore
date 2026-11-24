@@ -201,8 +201,8 @@ class ArchivosMenu:
         nodos = [(n, n) for n in sorted(red.nets)]
         datos = prompt_form(
             p, "Exportar Touchstone",
-            [("p1a", "Puerta 1: nudo +", nodos, "combo"), ("p1b", "Puerta 1: nudo −", nodos, "combo"),
-             ("p2a", "Puerta 2: nudo +", nodos, "combo"), ("p2b", "Puerta 2: nudo −", nodos, "combo"),
+            [("p1a", "Puerta 1: nodo +", nodos, "combo"), ("p1b", "Puerta 1: nodo −", nodos, "combo"),
+             ("p2a", "Puerta 2: nodo +", nodos, "combo"), ("p2b", "Puerta 2: nodo −", nodos, "combo"),
              ("f_inicio", "Frecuencia inicial", "1 kHz", "text"),
              ("ppd", "Puntos por década", "10", "int"), ("n", "Número de puntos", "41", "int"),
              ("z0", "Impedancia de referencia Z0", "50 ohm", "text"),

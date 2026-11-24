@@ -144,7 +144,7 @@ def _equivalente(circuito: Circuit, modelos: dict[str, ModeloDiodo],
         v = _nuevo_ref(usados, "V")
         if mod.rs:
             # Vγ + Rs (o Vz + Rs, desde el 2026-11-08 también el Zener): la
-            # fuente y la resistencia en serie por un nudo intermedio nuevo
+            # fuente y la resistencia en serie por un nodo intermedio nuevo
             medio = _medio_libre(set(copia.nets) | {a, k}, c.ref.upper())
             copia.add(Component(v, "V", _qty(valor, "V"),
                                 {"+": positivo, "-": medio}))
@@ -162,7 +162,7 @@ def _vth_sin_diodo(circuito: Circuit, comp, quitar: set | None = None) -> Fracti
 
     ``quitar`` son las referencias que también se quitan: con todos los diodos
     apagados los demás están abiertos y el análisis de Thevenin no admite
-    diodos en el circuito. Quitar la rama puede dejar nudos flotando: entonces
+    diodos en el circuito. Quitar la rama puede dejar nodos flotando: entonces
     no hay Vth que mirar y el estado no se confirma por aquí.
     """
     fuera = {r.upper() for r in (quitar or ())} | {comp.ref.upper()}
@@ -273,7 +273,7 @@ def _comprueba_equiv(circuito: Circuit, modelos: dict[str, ModeloDiodo],
             if a not in inf.solucion.tensiones or \
                     k not in inf.solucion.tensiones:
                 return False, (f"{r} OFF sin tensión que mirar "
-                                f"(nudo flotante)")
+                                f"(nodo flotante)")
             v = inf.solucion.tensiones[a] - inf.solucion.tensiones[k]
             if v > vgamma:
                 return False, (f"{r} OFF con V(A)−V(K) = {v} > "
@@ -600,7 +600,7 @@ def _holguras(circuito: Circuit, modelos: dict, est: dict) -> list:
         else:
             a, k = comp.pins["A"], comp.pins["K"]
             if a not in sol.tensiones or k not in sol.tensiones:
-                raise _SinRecorrido(f"{r} OFF con un nudo flotante")
+                raise _SinRecorrido(f"{r} OFF con un nodo flotante")
             v = Fraction(sol.tensiones[a]) - Fraction(sol.tensiones[k])
             out.append((r, "ON", (Fraction(0) if mod.kind == "IDEAL" else mod.vgamma) - v))
             if mod.kind == "ZENER":
@@ -893,7 +893,7 @@ def _mapea_off(circuito: Circuit, modelos: dict[str, ModeloDiodo],
 def _mapea(circuito: Circuit, modelos: dict[str, ModeloDiodo],
            estado: dict[str, str], inf, sustitutas: dict) -> SolucionDC:
     """Solución con refs originales: D lleva su A→K, el resto igual, y los
-    artefactos del equivalente (sustitutas, nudos medios) no salen."""
+    artefactos del equivalente (sustitutas, nodos medios) no salen."""
     nets_orig = set(circuito.nets)
     tensiones = {k: v for k, v in inf.solucion.tensiones.items()
                  if k in nets_orig}

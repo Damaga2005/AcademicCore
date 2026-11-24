@@ -279,9 +279,9 @@ def _qdec(f: Fraction) -> Decimal:
 def _nudos_flotantes(comps: list[Component]) -> list[Component]:
     """Pega a «0» lo que quedó colgando al quitar dinámica/fuentes.
 
-    Si un C sale de media banda, sus nudos quedan con ese pin suelto:
+    Si un C sale de media banda, sus nodos quedan con ese pin suelto:
     en el dibujo eso es un cuelgue visible y en el solver un error. El
-    pin se suelta y el nudo que queda sin nada desaparece con el nudo.
+    pin se suelta y el nodo que queda sin nada desaparece con el nodo.
     """
     if not comps:
         return comps
@@ -412,7 +412,7 @@ def a_media_banda(circuito: Circuit, _col: "_Colector | None" = None
     for s in sust:
         comp = next(x for x in base.components if x.ref == s.ref)
         if s.despues == "cortocircuito":
-            # el hilo se hace fundiendo sus nudos; el componente se va
+            # el hilo se hace fundiendo sus nodos; el componente se va
             nets = list(comp.pins.values())
             base = _funde(base, nets[0], nets[1])
         base = _nuevo(base.name, [x for x in base.components
@@ -562,12 +562,12 @@ def _asocia_resistencias(original: Circuit, nuevos: list, base: list, fresca,
                          conserva, modelo: set, foto=None) -> list:
     """TR-SS-7 (ola 53): asociaciones serie/paralelo de R, una por paso, sobre las dos listas.
 
-    - **Paralelo**: dos R entre los mismos dos nudos. Un nudo a tierra de alterna
+    - **Paralelo**: dos R entre los mismos dos nodos. Un nodo a tierra de alterna
       (una fuente de tensión a 0 V sin ``ac_mag`` contra «0», lo que deja TR-SS-2)
       cuenta como «0»: así sale la ``R1 ∥ R2`` de la base.
-    - **Serie**: un nudo que tocan solo dos terminales, de dos R distintas. Solo
-      se quita un nudo que en el **original** no tocaba más que resistencias, ni
-      es nudo de control de una fuente dependiente, ni se pidió conservar.
+    - **Serie**: un nodo que tocan solo dos terminales, de dos R distintas. Solo
+      se quita un nodo que en el **original** no tocaba más que resistencias, ni
+      es nodo de control de una fuente dependiente, ni se pidió conservar.
 
     Las piezas del **modelo** de un dispositivo (``rπ``, ``ro``, ``rbb′``…: las
     que crea TR-SS-5) no se asocian: perderlas en una R equivalente borraría el
@@ -641,8 +641,8 @@ def _asocia_resistencias(original: Circuit, nuevos: list, base: list, fresca,
         j = min(i for i, c in enumerate(lista) if c is x or c is y)
         lista[:] = [c for c in lista if c is not x and c is not y]
         lista.insert(j, Component(ref_nuevo, "R", Quantity(valor, ohmios), pines))
-        # una fuente anulada (tierra de alterna) que se queda sola en su nudo ya no
-        # marca nada: se quita (si no, el nudo queda colgando de ella y el MNA de
+        # una fuente anulada (tierra de alterna) que se queda sola en su nodo ya no
+        # marca nada: se quita (si no, el nodo queda colgando de ella y el MNA de
         # alterna lo da por singular)
         for c in list(lista):
             if c.type.upper() == "V" and "ac_mag" not in (c.parameters or {}) and \
@@ -908,7 +908,7 @@ def a_pequena_senal(circuito: Circuit, f: str = "1 kHz",
         return Transformacion("pequena_senal", nuevo, tuple(sust), False,
                               "sin fuente de alterna que lo excite: marca "
                               "la fuente con su magnitud de fasor")
-    # Tierras virtuales: nudos (no tierra física ni rail de alimentación DC)
+    # Tierras virtuales: nodos (no tierra física ni rail de alimentación DC)
     # cuya tensión de alterna es ~0 (§6.4). Solo pequeña señal.
     comprobado = nuevo if not hay_extras else _nuevo(
         circuito.name + "_ps", _nudos_flotantes(base), circuito.notes)
@@ -1031,7 +1031,7 @@ def _ps_por_ac(original: Circuit, incremental: Circuit, f: str,
                     if nd_f == "?" or abs(dd) > peor_f:
                         peor_f, nd_f = abs(dd), ph.node
             if not vistos:
-                return False, "sin nudos que comparar"
+                return False, "sin nodos que comparar"
             if peor_m > Decimal("0.05"):
                 return False, (f"el incremental difiere en módulo en "
                                f"{nd_m} ({peor_m})")
@@ -1040,7 +1040,7 @@ def _ps_por_ac(original: Circuit, incremental: Circuit, f: str,
                                f"{nd_f} ({peor_f} rad)")
     except Exception as exc_:
         return False, f"AC no corre: {exc_}"
-    return True, (f"AC coincide ({len(vistos)} nudos; peor módulo "
+    return True, (f"AC coincide ({len(vistos)} nodos; peor módulo "
                   f"{peor_m} en {nd_m}, peor fase {peor_f} en {nd_f})")
 
 
@@ -1561,7 +1561,7 @@ def pasos(circuito: Circuit, modo: str, **kw) -> tuple:
                            capas={"hipotesis": [f"⚠ {tr.motivo_no}"]}))
     elif salida[-1].circuito.to_storage() != tr.circuito.to_storage():
         # el camino didáctico no llegó (p. ej. el resultado renombra o pega
-        # nudos flotantes): se cierra con el estado certificado
+        # nodos flotantes): se cierra con el estado certificado
         salida.append(Paso(len(salida), "Resultado", _REGLA.get(modo, ""),
                            tr.circuito, None,
                            "estado final verificado por el motor",

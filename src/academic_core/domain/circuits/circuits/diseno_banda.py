@@ -14,7 +14,7 @@ componentes.
 * ``calc_diseno_notch_twin_t``: Twin-T pasivo, ``R = 1/(ω_n C)``; su ``Q`` es
   siempre ``1/4`` (no es un parámetro de diseño).
 * ``calc_diseno_notch_activo``: Twin-T con realimentación positiva: las dos
-  ramas a masa (``2C`` y ``R/2``) vuelven a un nudo con tensión ``k·V_out`` (un
+  ramas a masa (``2C`` y ``R/2``) vuelven a un nodo con tensión ``k·V_out`` (un
   seguidor, un divisor ``Ra``–``Rb`` y otro seguidor). ``H = (s²+ω_n²)/(s² +
   4(1−k)·ω_n·s + ω_n²)``, así que ``Q = 1/(4(1−k))`` y ``k = 1 − 1/(4Q)``,
   ``Rb = k·Ra/(1−k)``. Realizable con ``Q ≥ 1/4`` (``k ≥ 0``); ``Q < 1/4`` pediría
@@ -209,7 +209,7 @@ def circuito_twin_t_activo(r: Decimal, c: Decimal, k: Decimal, ra: Decimal) -> C
     """Twin-T cuyas ramas a masa (2C y R/2) vuelven a ``k·V_out``.
 
     ``k = 0`` es el pasivo (sin divisor). Para ``0 < k < 1``: seguidor en la
-    salida del Twin-T (``out``), divisor ``Ra``–``Rb`` y seguidor hacia el nudo
+    salida del Twin-T (``out``), divisor ``Ra``–``Rb`` y seguidor hacia el nodo
     común ``x``; ``Rb = k·Ra/(1−k)``.
     """
     ci = Circuit("twin-t-activo")
@@ -347,7 +347,7 @@ def circuito_fliege(r1: Decimal, r2: Decimal, r3: Decimal, r4: Decimal, r5: Deci
                     c1: Decimal, c2: Decimal) -> Circuit:
     """El Fliege de la figura 21 de TI SLOA096 (y figura 4 de SLYT235).
 
-    ``C1`` y ``R1`` de la entrada al nudo ``a`` (entrada no inversora de U1), ``R2`` de ``a`` a
+    ``C1`` y ``R1`` de la entrada al nodo ``a`` (entrada no inversora de U1), ``R2`` de ``a`` a
     masa, ``R3`` de ``a`` a ``b`` (salida de U2), ``C2`` de ``b`` a ``d`` (las dos entradas
     inversoras), ``R4`` de ``d`` a la salida (salida de U1), y el divisor ``R5`` (salida → ``e``) y
     ``R6`` (``e`` → entrada) que lleva ``e`` a la entrada no inversora de U2. U1 y U2 son ``O1``

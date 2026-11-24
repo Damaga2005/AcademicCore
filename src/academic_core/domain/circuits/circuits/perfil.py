@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """CI-1 (§4.2, fase 1): clasificar el circuito antes de resolverlo.
 
-El perfil dice qué hay (nudos, ramas, fuentes, dependientes, reactivos),
+El perfil dice qué hay (nodos, ramas, fuentes, dependientes, reactivos),
 qué se pide y qué coste aproximado tiene cada familia de métodos. Es
 inmutable y no resuelve nada: solo mira.
 """
@@ -68,11 +68,11 @@ def clasifica(circuito: Circuit, objetivo: str = "DC_OP",
     if objetivo in ("THEVENIN", "NORTON"):
         if puerto is None or len(puerto) != 2:
             raise EntradaInvalida(
-                "Thevenin/Norton necesitan el puerto (dos nudos)")
+                "Thevenin/Norton necesitan el puerto (dos nodos)")
         for nudo in puerto:
             if nudo not in circuito.nets:
                 raise EntradaInvalida(
-                    f"el puerto pide el nudo {nudo!r}, que no existe")
+                    f"el puerto pide el nodo {nudo!r}, que no existe")
         if puerto[0] == puerto[1]:
             raise EntradaInvalida("el puerto tiene los dos terminales iguales")
     tipos: dict[str, list[str]] = {}

@@ -297,7 +297,7 @@ def test_valida_y_to_circuit_rechazan_bloques_mal_formados():
     descuadrado = SchematicDoc(componentes=[EsquemaEntry(
         id="X1", tipo="X", nodos=["a"], pines=[["p", "l"], ["q", "r"]],
         params={"sheet": "div"})])
-    assert any("nudos" in f for f in descuadrado.valida())
+    assert any("nodos" in f for f in descuadrado.valida())
 
 
 def test_un_bloque_con_nombre_de_hoja_repetido_se_rechaza():

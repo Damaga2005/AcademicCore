@@ -88,7 +88,7 @@ def check_size(circuit: Circuit, max_nodes: int | None = None) -> None:
     nodos = {n for c in circuit.components for n in (c.pins or {}).values()}
     if len(nodos) > tope_nodos:
         raise InvalidCircuitError(
-            f"el circuito tiene {len(nodos)} nudos y el límite de la simulación es "
+            f"el circuito tiene {len(nodos)} nodos y el límite de la simulación es "
             f"{tope_nodos}: simula una parte (un bloque) o reduce el circuito")
 
 _EXPECTED_DIMENSION = {

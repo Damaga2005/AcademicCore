@@ -228,7 +228,7 @@ registra(Calculadora(
     "CI-CALC-divisor", "dc", "Divisor con carga y error",
     (("Vin", "V"), ("R1", "ohm"), ("R2", "ohm"), ("RL", "ohm")),
     ("Vout", "error", "RL_min_1"), "divisor de tensión",
-    "carga declarada (si no, infinita)", "MNA de 2 nudos", "CCE"))
+    "carga declarada (si no, infinita)", "MNA de 2 nodos", "CCE"))
 
 
 def calc_divisor(vin: str, r1: str, r2: str, rl: str | None = None):
@@ -295,7 +295,7 @@ def _divisor_por_mna(Vi, R1, R2, RL):
 registra(Calculadora(
     "CI-CALC-delta-y", "dc", "Transformación Δ↔Y",
     (("valores", "ohm"), ("sentido", "1")), ("equivalente",),
-    "red pasiva de tres nudos", "tres nudos",
+    "red pasiva de tres nodos", "tres nodos",
     "resistencia entre terminales", "AC"))
 
 
@@ -314,7 +314,7 @@ def calc_delta_y(valores: str, sentido: str):
     if s.startswith("d"):
         a, b, c_ = vals
         den = a + b + c_
-        # Ra va con los dos deltas que tocan su nudo: Ra=Rab·Rca/Σ, etc.
+        # Ra va con los dos deltas que tocan su nodo: Ra=Rab·Rca/Σ, etc.
         out = (c_ * a / den, a * b / den, b * c_ / den)
         f = "Ra=Rb·Rc/Σ, ..."
         # vuelta exacta: Y→Δ de lo salido devuelve lo entrado
@@ -339,7 +339,7 @@ def calc_delta_y(valores: str, sentido: str):
     else:
         raise EntradaInvalida("sentido: delta o y")
     t.anade("kennelly", f, despues=", ".join(str(v) for v in out),
-            motivo="tres nudos, seis fórmulas")
+            motivo="tres nodos, seis fórmulas")
     return _res(calc, f, {"eq": out}, valores, t, ok, det, "ohm")
 
 
@@ -451,7 +451,7 @@ registra(Calculadora(
     "CI-CALC-millman", "dc", "Millman de N ramas",
     (("ramas", "1"),), ("Vm",),
     "ramas fuente+resistencia en paralelo",
-    "todas comparten los dos nudos", "MNA del nudo común", "AC"))
+    "todas comparten los dos nodos", "MNA del nodo común", "AC"))
 
 
 def calc_millman(ramas: str):
@@ -496,7 +496,7 @@ def calc_millman(ramas: str):
     vm = num / den
     t.anade("millman", "Vm = Σaportes/ΣG",
             despues=f"Vm = {float(vm):.6g} V",
-            motivo="KCL en el nudo común con todas las ramas")
+            motivo="KCL en el nodo común con todas las ramas")
     ok, det = _millman_por_mna(ramas)
     return _res(calc, "Vm = Σ(Vk/Rk+Ik)/Σ(1/Rk)", {"Vm": vm},
                 "; ".join(partes), t, ok, det, "V")

@@ -138,7 +138,7 @@ def _compara(hp, ex) -> str:
     if malos:
         raise InvarianteRota(
             f"EXACT discrepa de HIGH_PRECISION en {malos}")
-    return f"{len(hp.node_voltages)} nudos coinciden"
+    return f"{len(hp.node_voltages)} nodos coinciden"
 
 
 __all__ = ["InformeFasorial", "InformeMultifrecuencia", "solve_fasorial", "solve_fasorial_multi"]
@@ -542,7 +542,7 @@ def _contrasta_incremental(circuito: Circuit, frecuencia: str, res) -> str:
     """La red incremental montada a mano: fuentes con su `ac` (DC fuera), diodo →
     R = r_d (o nada si g_d = 0), transistor → una G por entrada no nula del
     jacobiano (corriente que entra en el terminal a = Σ_b J_ab·v_b). Se resuelve
-    con `solve_ac` y se compara nudo a nudo (1e-30 del módulo mayor)."""
+    con `solve_ac` y se compara nodo a nodo (1e-30 del módulo mayor)."""
     import dataclasses
     from decimal import Decimal
     from academic_core.domain.circuits.circuit import Component
@@ -599,7 +599,7 @@ def _contrasta_incremental(circuito: Circuit, frecuencia: str, res) -> str:
             for a, fila in zip(nudos, J):
                 for b, g in zip(nudos, fila):
                     if g != 0 and a != tierra:
-                        # entra en a (sale del nudo a): G con + en masa y − en a
+                        # entra en a (sale del nodo a): G con + en masa y − en a
                         inc.add(Component(libre("G"), "G", Quantity(g, us),
                                           {"+": tierra, "-": a}, {"cp": b, "cn": tierra}))
         else:
@@ -618,4 +618,4 @@ def _contrasta_incremental(circuito: Circuit, frecuencia: str, res) -> str:
                                           or abs(a[n].im - b[n].im) > tol)]
     if malos:
         raise InvarianteRota(f"pequeña señal: la red incremental aparte discrepa en {malos}")
-    return f"{len(a)} nudos coinciden (1e-30)"
+    return f"{len(a)} nodos coinciden (1e-30)"

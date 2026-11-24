@@ -83,7 +83,7 @@ def test_discrimina_algo_que_la_continua_sola_no_ve():
                  pequena_senal={"vin": "1 V", "frecuencias": ["10 kHz"]})
     r = _paso(con_ss, CLIP_C)
     assert r.estado == "incorrecto" and any("contraejemplo en pequeña señal" in n for n in r.notas)
-    assert any("10 kHz" in n and "nudo OUT" in n for n in r.notas)
+    assert any("10 kHz" in n and "nodo OUT" in n for n in r.notas)
 
 
 def test_esperado_y_mensaje_de_exito_la_nombran():

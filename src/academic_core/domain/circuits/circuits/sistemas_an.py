@@ -147,8 +147,8 @@ registra(Calculadora(
 def _escalera_pesos(N, R, desv):
     """Peso exacto de cada bit en la salida de la escalera R-2R en vacío (Fraction).
 
-    Nudos 0…N−1 (0 = LSB). Rama serie R entre k y k+1; pata 2R de cada nudo hasta el interruptor; terminación 2R
-    en el nudo 0 a masa. ``desv``: dict de desviaciones relativas por resistencia.
+    Nodos 0…N−1 (0 = LSB). Rama serie R entre k y k+1; pata 2R de cada nodo hasta el interruptor; terminación 2R
+    en el nodo 0 a masa. ``desv``: dict de desviaciones relativas por resistencia.
     """
     F = Fraction
     R = F(R)
@@ -256,19 +256,19 @@ def _verifica_escalera(N, R, desv, pesos):
     """Thévenin en cascada: para cada bit, la tensión en la salida por reducción de la escalera desde el LSB hasta el MSB."""
     F = Fraction
     for bit in range(N):
-        # equivalente Thévenin visto en el nudo k hacia el LSB (V_th, R_th)
+        # equivalente Thévenin visto en el nodo k hacia el LSB (V_th, R_th)
         vth, rth = F(0), None
         for k in range(N):
             rleg = 2 * F(R) * (1 + F(desv.get(("leg", k), 0)))
             vleg = F(1) if k == bit else F(0)
             if k == 0:
                 rt = 2 * F(R) * (1 + F(desv.get(("term", 0), 0)))
-                # nudo 0: terminación a masa en paralelo con la pata (V_leg, R_leg)
+                # nodo 0: terminación a masa en paralelo con la pata (V_leg, R_leg)
                 g1, g2 = 1 / rt, 1 / rleg
                 vth = (vleg * g2) / (g1 + g2)
                 rth = 1 / (g1 + g2)
             else:
-                # añade la serie R(k−1→k) al equivalente anterior y pone en paralelo la pata del nudo k
+                # añade la serie R(k−1→k) al equivalente anterior y pone en paralelo la pata del nodo k
                 rs = F(R) * (1 + F(desv.get(("ser", k - 1), 0)))
                 rprev = rth + rs
                 g1, g2 = 1 / rprev, 1 / rleg

@@ -5,7 +5,7 @@
   (y `fase` si el punto tiene tres componentes); los números se escriben con
   `str(Decimal)`, que es exacto y reversible.
 * `importa_csv(texto)`: devuelve `(tipo, etiqueta_x, etiqueta_y, puntos)` con
-  los mismos `Decimal` (la x puede ser un nombre de nudo en un OP).
+  los mismos `Decimal` (la x puede ser un nombre de nodo en un OP).
 * `curvas_de_csv(texto)`: lee el CSV de las gráficas (`ui/plot.py`,
   columnas `x,curva,y`) en `{curva: [(x, y)]}`.
 """
@@ -54,7 +54,7 @@ def _num(texto: str):
     try:
         return Decimal(texto)
     except InvalidOperation:
-        return texto          # p. ej. el nombre de un nudo
+        return texto          # p. ej. el nombre de un nodo
 
 
 def exporta_csv(resultado) -> str:
@@ -81,7 +81,7 @@ def importa_csv(texto: str) -> tuple:
     for i, f in enumerate(filas[2:], start=3):
         if len(f) != len(cab):
             raise EntradaInvalida(f"CSV de traza: la fila {i} no tiene {len(cab)} columnas")
-        x = celda_original(f[0]) if ex == "nudo" else _num(f[0])   # en un OP la x es el nudo
+        x = celda_original(f[0]) if ex == "nudo" else _num(f[0])   # en un OP la x es el nodo
         puntos.append((x,) + tuple(_num(v) for v in f[1:]))
     return celda_original(filas[0][1]), ex, cab[1][2:-1], puntos
 

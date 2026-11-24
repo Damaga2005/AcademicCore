@@ -2,7 +2,7 @@
 """CI-16 E10 (CIRCUITS_LAB.md §19.2): plazo de 60 s y cancelación de **cualquier** operación.
 
 `sim_control.punto` (CI-6) es cooperativo: corta **entre** pasos de la cola de simulación, pero no
-dentro de una llamada al motor (un OP de muchos nudos, un barrido o un transitorio de `mna`). Aquí
+dentro de una llamada al motor (un OP de muchos nodos, un barrido o un transitorio de `mna`). Aquí
 se corta desde fuera: un temporizador o el botón «Cancelar» inyectan `_Detener` en el hilo del
 cálculo (`PyThreadState_SetAsyncExc`), que llega en la siguiente instrucción de bytecode. Es el
 mecanismo que ya usa MathLab (`mathlab.contract.Cancelador`), escrito aparte para no depender de

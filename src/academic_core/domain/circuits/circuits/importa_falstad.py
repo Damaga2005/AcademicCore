@@ -16,8 +16,8 @@ gate):
   resistencia serie, bandera 4, se rehúsa); ``l`` bobina (``L``; corriente
   inicial ignorada con aviso; con saturación, ``isat ≠ 0``, se rehúsa); ``v`` fuente de
   tensión **continua** (forma 0: ``V = maxVoltage + bias``; las demás formas se
-  rehúsan); ``R`` raíl continuo (fuente de tensión del nudo a tierra); ``i``
-  fuente de corriente; ``d`` diodo; ``g`` tierra; ``207`` etiqueta de nudo.
+  rehúsan); ``R`` raíl continuo (fuente de tensión del nodo a tierra); ``i``
+  fuente de corriente; ``d`` diodo; ``g`` tierra; ``207`` etiqueta de nodo.
   ``O`` (salida) y ``p`` (sonda) son medidores sin efecto en el circuito: se
   ignoran con aviso. ``$`` (opciones), ``o`` (osciloscopios), ``h`` (pista),
   ``x`` (texto), ``b`` (recuadro), ``%``, ``?`` y ``B`` no son circuito.

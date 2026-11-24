@@ -35,7 +35,7 @@ class OracleView:
 
 @dataclass(frozen=True)
 class NodoVoltaje:
-    """Una tensión de nudo con su unidad, lo que `compare_op` sabe leer."""
+    """Una tensión de nodo con su unidad, lo que `compare_op` sabe leer."""
 
     node: str
     voltage: Quantity
@@ -59,7 +59,7 @@ def _dec(valor) -> Decimal:
 
 
 def nodos_de_solucion(solucion) -> list:
-    """Las tensiones de nudo de una `SolucionDC`, listas para `compare_op`."""
+    """Las tensiones de nodo de una `SolucionDC`, listas para `compare_op`."""
     return [NodoVoltaje(n, Quantity(_dec(v), _volt()))
             for n, v in sorted(solucion.tensiones.items())]
 

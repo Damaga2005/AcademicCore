@@ -434,7 +434,7 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
                 texto += " En el circuito: " + "; ".join(causas) + "."
         error = SimulacionSinSolucion(
             f"{analisis.tipo}: el circuito no tiene solución única. {texto} "
-            "Qué hacer: dar a cada nudo un camino en continua a tierra, quitar "
+            "Qué hacer: dar a cada nodo un camino en continua a tierra, quitar "
             "lazos de fuentes de tensión o bobinas y cortes de fuentes de corriente "
             "o condensadores (§7.8).")
         # §8.14 «arreglar»: lo que el DRC sabe arreglar (propuesto, no aplicado)
@@ -1036,7 +1036,7 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     if "medida" not in params and \
             elige_motor(circuito, params.get("motor", "auto"))[0] == "rapido":
         # §8.15: el MC nativo resuelve cada muestra por Newton en Decimal (0,8 s por
-        # muestra a 50 nudos); el ampliado admite el motor rápido por muestra
+        # muestra a 50 nodos); el ampliado admite el motor rápido por muestra
         return _mc_ampliado(circuito, params, traza)
     if params.get("lhs") or params.get("compara") or "medida" in params \
             or not leyes <= {"normal", "uniforme"} \
@@ -1149,7 +1149,7 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
 
 
 def _exacto(circuito: Circuit, nudo: str) -> Decimal:
-    """Tensión de `nudo` por la tubería sellada de CI-1 (fracciones exactas)."""
+    """Tensión de `nodo` por la tubería sellada de CI-1 (fracciones exactas)."""
     from academic_core.domain.circuits.circuits.solver import resolver_dc
     v = resolver_dc(circuito).solucion.tensiones[nudo]
     return Decimal(v.numerator) / Decimal(v.denominator)

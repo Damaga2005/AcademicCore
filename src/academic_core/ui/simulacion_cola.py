@@ -38,7 +38,7 @@ PLAZO_S = MAX_OPERACION_S
 
 
 def plantilla(tipo: str, circuito) -> dict:
-    """Parámetros de partida para `tipo` en este circuito (fuente y nudo de salida)."""
+    """Parámetros de partida para `tipo` en este circuito (fuente y nodo de salida)."""
     fuentes = [c.ref for c in circuito.components if c.type.upper() in ("V", "I")] \
         if circuito is not None else []
     redes = sorted(n for n in (circuito.nets if circuito is not None else ())

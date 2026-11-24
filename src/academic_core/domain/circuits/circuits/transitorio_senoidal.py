@@ -217,7 +217,7 @@ def _fasor_almacenador(circuito_ac: Circuit, freq: Decimal, tipo: str,
                 va = n.phasor
             if n.node == redes[1]:
                 vb = n.phasor
-        # el nudo de tierra no figura en la lista: vale 0
+        # el nodo de tierra no figura en la lista: vale 0
         ra = (_a_decimal(va.re), _a_decimal(va.im)) if va else (
             Decimal(0), Decimal(0))
         rb = (_a_decimal(vb.re), _a_decimal(vb.im)) if vb else (
@@ -340,7 +340,7 @@ def _mismo_previo(estado: EstadoInicial, ref: str, tipo: str, valor, redes
     if tp != tipo or vp != valor or rp != redes:
         raise EntradaInvalida(
             f"el circuito previo tiene {ref} en {rp} y el actual en {redes}: "
-            f"la continuidad exige el mismo almacenador en los mismos nudos")
+            f"la continuidad exige el mismo almacenador en los mismos nodos")
 
 
 def _verifica_numerico(circuito: Circuit, sol: SolucionSenoidal) -> None:

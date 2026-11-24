@@ -213,7 +213,7 @@ def _comprueba(circuito, p, tabla):
 
 
 def verifica_superposicion(circuito: Circuit, tolerancia: Decimal = Decimal("1e-15")) -> dict:
-    """Resuelve el circuito entero y fuente a fuente; compara tensiones de nudo."""
+    """Resuelve el circuito entero y fuente a fuente; compara tensiones de nodo."""
     from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
     from academic_core.domain.circuits.mna.solver import solve_linear_dc
 

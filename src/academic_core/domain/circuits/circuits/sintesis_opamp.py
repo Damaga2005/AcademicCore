@@ -8,8 +8,8 @@ ganancia-ancho de banda finito):
     A(s) = A0 / (1 + s/ωp),   ωp = GBW/A0   (GBW en rad/s)
 
 montado con elementos que el MNA en s ya estampa exacto: una E de ganancia A0
-controlada por (v+ − v−) hacia un nudo interno, una R de 1 Ω y una C = A0/GBW F a
-masa (el polo), y una E de ganancia 1 que copia ese nudo a la salida (salida de
+controlada por (v+ − v−) hacia un nodo interno, una R de 1 Ω y una C = A0/GBW F a
+masa (el polo), y una E de ganancia 1 que copia ese nodo a la salida (salida de
 impedancia nula). Sin `gbw`, solo la ganancia finita: una E de ganancia A0.
 
 * H(jω) del circuito real sale **exacta** (MNA en s de `laplace_circuito` con ω
@@ -168,7 +168,7 @@ def con_opamp_real(circuito, a0, gbw=None, *, polo2=None, rin=None, rout=None,
         g, celdas, resis, _ = params[ref]
         nudos = [f"{ref}_{x}" for x in ("a", "p", "q", "p2", "r")]
         if any(n in nets for n in nudos):
-            raise EntradaInvalida(f"los nudos internos {'/'.join(nudos)} ya existen en el circuito")
+            raise EntradaInvalida(f"los nodos internos {'/'.join(nudos)} ya existen en el circuito")
         if "rin" in resis:
             nuevo.add(Component(ref_nueva("R"), "R", Quantity(resis["rin"], ohm),
                                 {"1": mas, "2": menos}))
@@ -352,7 +352,7 @@ def offset_opamp(circuito, salida: str, vos=0, ib=0, ios=0, *, opamp=None,
         r = c.ref.upper()
         nudo = f"{r}_os"
         if nudo in nets:
-            raise EntradaInvalida(f"el nudo interno {nudo} ya existe en el circuito")
+            raise EntradaInvalida(f"el nodo interno {nudo} ya existe en el circuito")
         base.add(dc.replace(c, pins={**c.pins, "+": nudo}))
         fv, fp, fm = ref_nueva("V"), ref_nueva("I"), ref_nueva("I")
         fuentes[(r, "vos")] = fv
@@ -398,9 +398,9 @@ class ConLimites:
     circuito: object                # con cada O cambiado por el macromodelo con límites
     modelos: dict                   # ref de diodo → tramos.ModeloDiodo (IDEAL)
     polos: dict                     # ref del O → ref de la C de su polo (su salida = v_C)
-    salidas: dict                   # ref del O → nudo de su salida
+    salidas: dict                   # ref del O → nodo de su salida
     comprobaciones: list = field(default_factory=list)
-    #: ref del O → (nudo c, ref de la C sujeta | None, ((diodo, Vsat+), (diodo, Vsat−)))
+    #: ref del O → (nodo c, ref de la C sujeta | None, ((diodo, Vsat+), (diodo, Vsat−)))
     sujeciones: dict = field(default_factory=dict)
 
 
@@ -409,7 +409,7 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
     """Cada O como el macromodelo de un polo con **saturación** y **slew rate**
     (décima tanda), lineal a trozos con diodos ideales:
 
-    * E de ganancia A0 (de v+ − v−) → R 1 Ω → nudo b → R 1 Ω → nudo c, con
+    * E de ganancia A0 (de v+ − v−) → R 1 Ω → nodo b → R 1 Ω → nodo c, con
       C = A0/(2·GBW) de c a masa: sin límites, A(s) = A0/(1 + s·A0/GBW) igual que
       en `con_opamp_real` (la R del polo es 2 Ω); la salida copia c (E de ganancia
       1);
@@ -497,7 +497,7 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
         hi, lo, sh, sl, cc = f"{r}_hi", f"{r}_lo", f"{r}_sh", f"{r}_sl", f"{r}_cc"
         ro, q2, p2 = f"{r}_r", f"{r}_q", f"{r}_p2"
         if any(n in nets for n in (a, b, c, hi, lo, sh, sl, cc, ro, q2, p2)):
-            raise EntradaInvalida(f"los nudos internos de {r} ({a}, …) ya existen en el circuito")
+            raise EntradaInvalida(f"los nodos internos de {r} ({a}, …) ya existen en el circuito")
         if rin is not None:
             nuevo.add(Component(nueva("R"), "R", q(rin, ohm), {"1": mas, "2": menos}))
         nuevo.add(Component(nueva("E"), "E", q(a0, uno), {"+": a, "-": "0"},
@@ -607,7 +607,7 @@ class ConRecuperacion:
     """Transitorio con saturación y **tiempo de recuperación** (`t_rec`).
 
     `eventos`: `(t_salida, O, V_sujeta, t_suelta)` por cada vez que un O deja de
-    estar sobreexcitado; entre `t_salida` y `t_suelta` su nudo interno sigue
+    estar sobreexcitado; entre `t_salida` y `t_suelta` su nodo interno sigue
     sujeto a `V_sujeta`. `piezas`: ref → `[(t_ini, t_fin, solución | constante)]`."""
 
     modelo: ConLimites
@@ -635,7 +635,7 @@ class ConRecuperacion:
 
 
 def _en_espera(m: ConLimites, espera: dict):
-    """El macromodelo con los O de `espera` (ref → (t_suelta, V)) sujetos: su nudo
+    """El macromodelo con los O de `espera` (ref → (t_suelta, V)) sujetos: su nodo
     interno c atado a V por una fuente, sin sus dos diodos de saturación y sin la
     C de su primer polo (una C en paralelo con una fuente no tiene dinámica)."""
     from academic_core.domain.circuits.circuit import Circuit, Component
@@ -674,7 +674,7 @@ def transitorio_con_recuperacion(circuito, opamp: str, t_fin, a0, gbw, *, vsat, 
 
     Modelo (el de las hojas de datos, «overload recovery time»): cuando la
     excitación interna deja de empujar contra el límite (el diodo de sujeción
-    pasaría a OFF, en `t_salida`), el nudo interno **sigue sujeto** a ese Vsat
+    pasaría a OFF, en `t_salida`), el nodo interno **sigue sujeto** a ese Vsat
     durante `t_rec` segundos, haga lo que haga la entrada; después se suelta y
     sigue con el macromodelo de siempre desde v = Vsat. `t_rec` es un dato (el
     mismo para los dos límites y para todos los O): no se deduce de nada.

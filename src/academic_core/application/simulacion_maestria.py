@@ -4,7 +4,7 @@ maestría, por el **mismo mecanismo del corrector certificado**: la evidencia
 F9 (`ItemEvidence` / `AttemptEvidence`) que consume `MasteryService`.
 
 Uso típico (práctica de laboratorio): el estudiante **predice** una medida
-(la tensión de un nudo en el OP, la media de un Monte Carlo…) y la simulación
+(la tensión de un nodo en el OP, la media de un Monte Carlo…) y la simulación
 sellada es la referencia. `evidencia(...)` compara la predicción con el valor
 simulado con una tolerancia declarada y devuelve el `ItemEvidence`;
 `aplica(...)` lo empaqueta y lo pasa a `MasteryService.apply_evidence`
@@ -83,7 +83,7 @@ def enlaza(resultado, enlace: EnlaceEjercicio) -> InformeEnlazado:
 
 
 def valor_simulado(resultado, medida: str) -> Decimal:
-    """La medida pedida: un nudo del OP o una clave numérica de `medidas`."""
+    """La medida pedida: un nodo del OP o una clave numérica de `medidas`."""
     if resultado.tipo == "OP":
         puntos = dict(resultado.puntos)
         if medida in puntos:

@@ -128,7 +128,7 @@ def calc_elemento_superfluo(caso: str, fuente: str, r: str, rl: str, rs: str):
         con, sin = resuelve(True), resuelve(False)
         v_con, v_sin = con["o"], sin["o"]
         if cs == "serie_i":
-            # tensión en la fuente: I1 mira un nudo 'm' = o + I·Rs; la potencia que entrega crece con Rs
+            # tensión en la fuente: I1 mira un nodo 'm' = o + I·Rs; la potencia que entrega crece con Rs
             p_con, p_sin = X * con["m"], X * sin["m"]
             # I entra por '-' (m→0?) signo: potencia entregada = I·(V_m − 0) con convención de fuente
         else:
@@ -138,7 +138,7 @@ def calc_elemento_superfluo(caso: str, fuente: str, r: str, rl: str, rs: str):
         tr.anade("tension", "tensión de carga con y sin el elemento", despues=f"{v_con} V frente a {v_sin} V",
                  motivo=("una fuente ideal de corriente impone la corriente: la resistencia en serie no cambia "
                          "lo que llega a la carga" if cs == "serie_i" else
-                         "una fuente ideal de tensión impone la tensión del nudo: la resistencia en paralelo "
+                         "una fuente ideal de tensión impone la tensión del nodo: la resistencia en paralelo "
                          "solo le añade corriente"))
         tr.anade("potencia", "P de la fuente", despues=f"con: {p_con} W; sin: {p_sin} W",
                  motivo="el elemento es superfluo para la carga, NO para la potencia de la fuente: "

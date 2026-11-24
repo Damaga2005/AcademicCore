@@ -3,7 +3,7 @@
 
 `simbolico.py` reduce serie/paralelo y escribe `R1//R2+R3`; un **puente** no se
 reduce y se declaraba `UNSUPPORTED`. Aquí se resuelve **exactamente** con el
-método de los nudos (MNA) **simbólico**: cada elemento aporta su admitancia en
+método de los nodos (MNA) **simbólico**: cada elemento aporta su admitancia en
 `s` (`R → 1/R1`, `L → 1/(s*L1)`, `C → s*C1`), la matriz se arma con esas
 admitancias y el sistema se resuelve por la **regla de Cramer** sobre
 **polinomios de Laurent** en `s` y en los símbolos (sumas de monomios con
@@ -549,7 +549,7 @@ class _Fuera(Exception):
 
 
 def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None):
-    """Arma el MNA simbólico: nudos (menos la referencia) y una incógnita por rama.
+    """Arma el MNA simbólico: nodos (menos la referencia) y una incógnita por rama.
 
     Una «rama» es cada elemento de ``VOLTAGE_BRANCH_TYPES`` (V, E, H, O): la
     fuente independiente V, las dependientes de salida de tensión **E** (VCVS) y
@@ -562,7 +562,7 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
     corriente a abierto), salvo ``activa`` —la de entrada de `H(s)`—, que impone
     1 V. El control (``cp``/``cn`` o ``control_ref``) se copia del motor.
 
-    Devuelve ``(A, z, idx, kidx, nudos, ramas)``, o lanza :class:`_Fuera` si el
+    Devuelve ``(A, z, idx, kidx, nodos, ramas)``, o lanza :class:`_Fuera` si el
     caso (p. ej. un control por L, C, diodo o transformador) no entra.
     """
     nodos = [nn for nn in sorted(circuito.nets) if nn != ref]
@@ -594,7 +594,7 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
     resueltos: dict = {}
 
     def control(ref_up: str, activos: tuple = ()):
-        """Forma lineal de la corriente de rama controlada: ``({nudo: coef}, {rama: coef}, const)``."""
+        """Forma lineal de la corriente de rama controlada: ``({nodo: coef}, {rama: coef}, const)``."""
         if ref_up in resueltos:
             return resueltos[ref_up]
         if ref_up in activos:
@@ -755,7 +755,7 @@ def _valor_z(ast, circuito: Circuit, simbolos: dict) -> str:
 
 def equivalente_mna(circuito: Circuit, positivo: str, negativo: str,
                     simbolos: dict | None = None) -> InformeSimbolico | None:
-    """`Z(s)` entre dos nudos por MNA simbólico; ``None`` si está fuera de alcance.
+    """`Z(s)` entre dos nodos por MNA simbólico; ``None`` si está fuera de alcance.
 
     Fuente de prueba de 1 A entre ``positivo`` y ``negativo``, fuentes anuladas.
     El segundo camino (Thévenin exacto en `s` real) decide: sin coincidencia, se
@@ -784,7 +784,7 @@ def equivalente_mna(circuito: Circuit, positivo: str, negativo: str,
     num, den = _normaliza(nums[ia], den)
     ast = _ast_ratio(num, den)
     pasos = (Paso("MNA simbólico",
-                  f"{n} incógnitas ({nudos} nudos + {ramas} ramas), "
+                  f"{n} incógnitas ({nudos} nodos + {ramas} ramas), "
                   "admitancias en s"),
              Paso("Cramer", "determinantes sobre monomios en s y símbolos"))
     comprobacion = _comprueba_z(circuito, positivo, negativo, ast, simbolos)
@@ -861,7 +861,7 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
     ast = _ast_ratio(num, den)
     pasos = (Paso("MNA simbólico",
                   f"la entrada excita con 1 V; {n} incógnitas "
-                  f"({nudos} nudos + {ramas} ramas)"),
+                  f"({nudos} nodos + {ramas} ramas)"),
              Paso("Cramer", "determinantes sobre monomios en s y símbolos"))
     comprobacion = _comprueba_h(chk, entrada, salida, comun, ast, simbolos)
     if not comprobacion.startswith("coincide"):

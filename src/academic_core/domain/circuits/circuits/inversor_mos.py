@@ -287,7 +287,7 @@ def _barrido_motor(tipo, VDD, Kn, Vtn, RL, Kl, Vtl, Kp, Vtp, vo_de, vm, vil, vih
         else:
             c.add(mos("M2", "out", "in", "vdd", "vdd", "PMOS", Kp, Vtp))
         # El Newton de producción arranca en cero y no tiene homotopía gmin: con los dos
-        # transistores cortados el nudo de salida quedaría sin conductancia (Jacobiano
+        # transistores cortados el nodo de salida quedaría sin conductancia (Jacobiano
         # singular). Se añade una derivación de 1 GΩ y el modelo de referencia la incluye.
         c.add(Component("R9", "R", Quantity(R_GMIN, parse_unit("ohm")), {"1": "out", "2": "0"}))
         try:

@@ -637,7 +637,7 @@ def _barrido_view(r) -> BarridoView:
 class LaplaceView:
     """Respuesta temporal por Laplace (§4.8): cadenas planas, sin el racional."""
     estado: str              # SOLVED | UNSUPPORTED | LIMIT_EXCEEDED | INVALID_INPUT
-    nodo: str = ""           # el nudo cuya tensión se antitransforma
+    nodo: str = ""           # el nodo cuya tensión se antitransforma
     vs_texto: str = ""       # V_nodo(s) exacta
     polos: str = ""          # el denominador en factores
     xt_texto: str = ""       # x(t) por la tabla
@@ -946,7 +946,7 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
     def respuesta_laplace(self, project: str, circuit_name: str, nodo: str,
                           condiciones: dict | None = None,
                           previo: bool = False) -> LaplaceView:
-        """La tensión de un nudo en el tiempo, por Laplace (§4.8, ola 10).
+        """La tensión de un nodo en el tiempo, por Laplace (§4.8, ola 10).
 
         Resuelve el **circuito transformado** (`L → s·L`, `C → 1/(s·C)`, con las
         condiciones iniciales como fuentes), descompone `V_nodo(s)` en fracciones
@@ -1523,7 +1523,7 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         """``(pasos, resultados)`` de la resolución DC **real** del circuito, para el informe.
 
         ``pasos`` = una línea por paso de la traza; ``resultados`` = pares ``(magnitud, valor)``
-        de cada tensión de nudo y corriente de rama exactas. Si no se puede resolver, vacíos:
+        de cada tensión de nodo y corriente de rama exactas. Si no se puede resolver, vacíos:
         no se inventa nada.
         """
         from academic_core.domain.circuits.circuits.metodo_comun import fmt_frac

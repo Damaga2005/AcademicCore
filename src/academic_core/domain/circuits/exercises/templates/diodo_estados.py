@@ -4,8 +4,8 @@
 Tres topologías (el nivel elige cuál y lo cerca que está V del umbral):
 
 1. fuente – R – diodo a tierra: ON si V > Vγ;
-2. recortador: D1 y D2 antiparalelo en el nudo A: |V| > Vγ enciende uno;
-3. dos diodos en serie, siempre con V > 2·Vγ + 0,5 V (cortados, el nudo central flota y
+2. recortador: D1 y D2 antiparalelo en el nodo A: |V| > Vγ enciende uno;
+3. dos diodos en serie, siempre con V > 2·Vγ + 0,5 V (cortados, el nodo central flota y
    el estado no es único).
 
 La **clave de estados** sale de la regla a mano de cada topología (no del
@@ -53,7 +53,7 @@ def _genera(rng, nivel, trampas):
         estados = {"D1": "on" if v > VG else "off", "D2": "on" if v < -VG else "off"}
         formula = "I = (V-Vg)/R1" if v > VG else "I = (V+Vg)/R1" if v < -VG else None
     else:
-        # Con V < 2Vγ el nudo entre los dos diodos queda flotante y el motor ve más de un
+        # Con V < 2Vγ el nodo entre los dos diodos queda flotante y el motor ve más de un
         # estado consistente (ambigüedad real del modelo): solo se generan los casos en ON.
         v = 2 * VG + Fraction(rng.randint(5, 100), 10)
         net = (f"t\nV1 IN 0 {dec(v)}\nR1 IN A {dec(r)}\nD1 A B DM\nD2 B 0 DM\n"
@@ -64,7 +64,7 @@ def _genera(rng, nivel, trampas):
     disp = {k: {"clase": "diodo", "estado": e} for k, e in estados.items()}
     return {"enunciado": f"En el circuito (fuente de {texto(v, 'V')}, R1 = {texto(r, 'ohm')}, diodos con "
                          "Vγ = 0,7 V) indica el estado de cada diodo y la corriente por R1 "
-                         "(sentido de la fuente hacia el nudo A).",
+                         "(sentido de la fuente hacia el nodo A).",
             "datos": {"V": texto(v, "V"), "R1": texto(r, "ohm"), "Vg": "0.7 V"},
             "objetivos": [
                 {"id": "estados", "tipo": "region-de-trabajo", "puntos": 5, "dispositivos": disp,

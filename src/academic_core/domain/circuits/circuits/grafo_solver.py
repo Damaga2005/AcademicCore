@@ -65,7 +65,7 @@ def resuelve_dc(g: GrafoTransformado) -> ResultadoGrafoDC:
     """Resuelve el grafo en DC lineal (R, V, I). Devuelve tensiones de nodo."""
     ref = _referencia(g)
     if ref is None:
-        return ResultadoGrafoDC(False, "sin nudo de referencia (tierra)")
+        return ResultadoGrafoDC(False, "sin nodo de referencia (tierra)")
 
     net_of_node = {n.id: n.net for n in g.nodos}
     node_ids = [n.id for n in g.nodos if n.net != ref]

@@ -182,7 +182,7 @@ def test_abrir_el_circuito_adjunto_y_cargar_la_respuesta(lab):
     assert "Filtro RC" in lab.app.engineering.repo.circuits_of("P1")
     lab.campos["c"].setText("R1 IN OUT 2k\nC1 OUT 0 0.5u")
     lab.btn_resp.click()
-    assert "nudo OUT" in lab.estado.text() and "No se destaca" in lab.estado.text()
+    assert "nodo OUT" in lab.estado.text() and "No se destaca" in lab.estado.text()
     nombres = lab.app.engineering.repo.circuits_of("P1")
     assert any("(respuesta)" in n for n in nombres)
     c = lab.app.engineering.repo.load_circuit("P1", next(n for n in nombres if "(respuesta)" in n))

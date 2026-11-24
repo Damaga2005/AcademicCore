@@ -4,7 +4,7 @@
 El segundo camino nunca es el método principal: si resolvió NODAL,
 verifica MNA; si resolvió otro, verifica NODAL (formulación propia con
 Gauss propio) y cae a MNA si NODAL no aplica. Además KCL en todos los
-nudos, KVL en los lazos sin fuentes de corriente y Tellegen, todo por
+nodos, KVL en los lazos sin fuentes de corriente y Tellegen, todo por
 `invariantes` (las leyes no se reimplementan aquí).
 
 Si el segundo camino discrepa, no se muestra una demostración falsa: se
@@ -82,7 +82,7 @@ def _segundo_camino(circuito: Circuit, perfil, metodo: str,
 
 
 def _patas(c, sol):
-    """(pares (nudo, corriente_que_sale)) por componente, en convenio MNA:
+    """(pares (nodo, corriente_que_sale)) por componente, en convenio MNA:
     R 1→2; V/E/H/G/F/I +→− (valor ya informado); O solo pata de salida
     (las entradas no consumen); T por devanados T:1 (1→2) y T:2 (3→4)."""
     t = c.type.upper()
@@ -248,7 +248,7 @@ def _kvl_lazos(circuito: Circuit, sol: SolucionDC):
                 n, d = producto(s, i, a_fraccion(c.value, c.ref))
             elif c.type.upper() == "V":
                 n, d = producto(s, a_fraccion(c.value, c.ref))
-            else:  # E, H: caída por tensiones de nudo resueltas
+            else:  # E, H: caída por tensiones de nodo resueltas
                 va = sol.tensiones.get(redes[0], Fraction(0))
                 vb = sol.tensiones.get(redes[1], Fraction(0))
                 n, d = producto(s, va - vb)

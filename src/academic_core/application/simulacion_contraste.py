@@ -11,7 +11,7 @@ ngspice» (§8.13). `simula(circuito, analisis, backend=...)`:
   `match` / `differs` / `unavailable` / `unsupported` / `error`. Nunca se
   ajusta el resultado nativo al de ngspice.
 
-Qué se contrasta: **OP** (tensiones de nudo, `application/oracle.compare_op`),
+Qué se contrasta: **OP** (tensiones de nodo, `application/oracle.compare_op`),
 **AC** (|V(salida)| y fase en las frecuencias que ngspice elige, contra el
 barrido nativo evaluado en esas mismas frecuencias; la fuente de entrada se
 escribe con `AC 1`) y **TRAN** (`v(salida)` en la rejilla `.print` de ngspice

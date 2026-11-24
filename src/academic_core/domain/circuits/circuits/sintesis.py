@@ -155,7 +155,7 @@ def sketch_rc(h: HsCompatible, traza: Traza | None = None) -> list[str]:
 class Materializado:
     """El circuito de una `FormaBode`: etapas en cascada con op-amps ideales (O).
 
-    `entrada` lleva una V de 1 V (`V1`) a masa y `salida` es el nudo de la última
+    `entrada` lleva una V de 1 V (`V1`) a masa y `salida` es el nodo de la última
     etapa: `V(salida)/V(entrada) = H(s)`. `exacto` es False si algún valor no es
     decimal finito y va redondeado a 50 cifras."""
 

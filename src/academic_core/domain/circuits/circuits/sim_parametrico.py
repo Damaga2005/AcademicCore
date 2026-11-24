@@ -296,7 +296,7 @@ def familia(circuito: Circuit, analisis, pasos: list, combinacion: str = "produc
 # --------------------------------------------------- medida de un circuito ----
 
 def extrae(resultado, clave: str) -> Decimal:
-    """`V(nudo)` de un OP o una ruta con puntos en `medidas` (p. ej. `metricas.fc`)."""
+    """`V(nodo)` de un OP o una ruta con puntos en `medidas` (p. ej. `metricas.fc`)."""
     m = re.fullmatch(r"V\((.+)\)", clave)
     if m:
         d = dict(resultado.puntos)

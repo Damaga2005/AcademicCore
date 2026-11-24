@@ -142,7 +142,7 @@ def test_slew_rate_y_saturacion_insuficientes_se_declaran():
             "resto)") in fallos
     assert ("ninguna salida de op-amp pasa de Vsat (exacto en la salida de "
             "cada etapa cuando se certifica; muestreo en el resto y en los "
-            "nudos internos)") in fallos
+            "nodos internos)") in fallos
 
 
 def test_khn_registra_las_salidas_internas():

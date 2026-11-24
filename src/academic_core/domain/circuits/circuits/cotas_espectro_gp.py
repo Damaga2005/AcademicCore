@@ -10,7 +10,7 @@ para las matrices **tal como están guardadas**, con otro camino que el de
 `cotas_espectro` (el del Floquet de parásitos constantes), porque `P` del GP no
 es `det(𝒢 + λ𝒞)` de un pencil de esa forma:
 
-1. **`P` es un polinomio de grado ≤ D = n·L + g·L** (L = 2K + 1 armónicos, n nudos
+1. **`P` es un polinomio de grado ≤ D = n·L + g·L** (L = 2K + 1 armónicos, n nodos
    del MNA, g = 1 o 2 puertas). `I − M` es el complemento de Schur de
 
        Ĥ(λ) = [[A_blk(λ), E·J(λ)], [Pᵀ, I + V(λ)]]

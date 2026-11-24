@@ -492,7 +492,7 @@ def test_9_filtros_numericos():
 
 def _mna_mutuas_flotante(elems, w):
     """MNA complejo mínimo e INDEPENDIENTE del motor (para acoplos múltiples, que el
-    parser rechaza): R, L, C, V(fasor) y mutuas M entre bobinas (puntos en el primer nudo)."""
+    parser rechaza): R, L, C, V(fasor) y mutuas M entre bobinas (puntos en el primer nodo)."""
     nudos = sorted({n for e in elems if e[0] in "RLCV" for n in e[2:4]} - {"0"})
     ix = {n: i for i, n in enumerate(nudos)}
     ramas = [e[1] for e in elems if e[0] in "LV"]
@@ -774,7 +774,7 @@ def _a_spice(elems) -> str:
 @pytest.mark.parametrize("caso", ["10.17", "10.19", "10.20"])
 def test_tres_mutuas_por_spice_igual_que_el_oraculo_propio(caso):
     """Los problemas de tres mutuas que iban con oráculo propio, ahora también por
-    `parse_spice` + `solve_fasorial` (equivalente por modos): mismos nudos y corrientes
+    `parse_spice` + `solve_fasorial` (equivalente por modos): mismos nodos y corrientes
     que `_mna_mutuas` (módulo `acoplos` y MNA flotante propio) a 10⁻⁹."""
     elems = {
         "10.17": [("V", "V1", "TL", "0", 50 + 0j), ("C", "C1", "TL", "TR", 1 / 50),
@@ -1446,10 +1446,10 @@ def test_12_45_dos_bobinas_en_serie_y_cierre_de_k():
 
 def test_defecto_permanente_previo_en_otros_nudos():
     """Defecto hallado con 12.49 (2026-11-01): si el circuito previo tenía el almacenador en
-    otros nudos, el permanente previo se medía en los nudos del tramo 0 y la condición inicial
+    otros nodos, el permanente previo se medía en los nodos del tramo 0 y la condición inicial
     salía falsa sin aviso (11,37 V en vez de 36 V). Ahora falla cerrado."""
     from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
-    with pytest.raises(EntradaInvalida, match="mismos nudos"):
+    with pytest.raises(EntradaInvalida, match="mismos nodos"):
         _tr("I1 0 T 10\nR1 T 0 4\nC1 T 0 {1/45000}\nR2 T 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n",
             "I1 0 T 10\nR1 T 0 4\nC1 Q 0 {1/45000}\nR2 Q 0 36\nV1 P 0 24\nR3 P Q 20\nR4 Q 0 18\n", "C1")
 
@@ -1652,7 +1652,7 @@ def _z(n: int, a: str, b: str, z: complex) -> str:
 
 def _trifasica(vf, ang0, zl=0j, zy=None, zd=None, zn=None):
     """Fuente en estrella (secuencia directa, R a ang0), línea zl, carga zy en estrella (neutro N2,
-    unido a 0 por zn si se da) y/o zd en triángulo. Nudos de carga: Rp, Sp, Tp."""
+    unido a 0 por zn si se da) y/o zd en triángulo. Nodos de carga: Rp, Sp, Tp."""
     net = ""
     for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))):
         net += f"V{k + 1} {ph} 0 AC {vf} {ang0 + d}\n"
@@ -1720,7 +1720,7 @@ def test_14_1_a_14_5_equilibrados():
 
 def _trifasica_n(vf, ang0, etapas):
     """Fuente en estrella y etapas en cascada: cada etapa = (z_línea, z_estrella|None, z_triángulo|None,
-    caps_estrella|None). Nudos de la etapa k: Rk, Sk, Tk (k = 1, 2…); neutros Nk unidos a 0 por 1e12."""
+    caps_estrella|None). Nodos de la etapa k: Rk, Sk, Tk (k = 1, 2…); neutros Nk unidos a 0 por 1e12."""
     net, n = "", 100
     prev = {"R": "R", "S": "S", "T": "T"}
     for k, (ph, d) in enumerate((("R", 0), ("S", -120), ("T", 120))):
@@ -1897,7 +1897,7 @@ def _zy(p_in, fp, vf, capacitivo=False):
 
 
 def _aron(V, I, k=1, carga=False):
-    """Lecturas de Aron (W1: I_R y U_RT; W2: I_S y U_ST), en el origen o en la carga (nudos Xp)."""
+    """Lecturas de Aron (W1: I_R y U_RT; W2: I_S y U_ST), en el origen o en la carga (nodos Xp)."""
     r, s, t = ("Rp", "Sp", "Tp") if carga else ("R", "S", "T")
     ir, is_ = I["R60"] * k, I["R61"] * k
     return (((V[r] - V[t]) * k * ir.conjugate()).real, ((V[s] - V[t]) * k * is_.conjugate()).real)
@@ -2582,8 +2582,8 @@ _IEC = (1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400
 
 
 def _lineas(tramos, cargas, raiz="A"):
-    """Red resistiva: tramos (a, b, R) y cargas {nudo: corriente/potencia}. Devuelve (momento en cada
-    nudo = caída respecto a la raíz, corriente de cada tramo a→b)."""
+    """Red resistiva: tramos (a, b, R) y cargas {nodo: corriente/potencia}. Devuelve (momento en cada
+    nodo = caída respecto a la raíz, corriente de cada tramo a→b)."""
     e = 10 ** 9
     net = f"V1 {raiz} 0 AC {e} 0\n"
     net += "".join(f"R{i} {a} {b} {r}\n" for i, (a, b, r) in enumerate(tramos, 1))
@@ -2754,7 +2754,7 @@ def test_15_10_y_15_11_aluminio_en_haz():
 
 
 def _anillo(tramos, cargas, raiz="A"):
-    """Anillo: reparto por Kirchhoff en la red resistiva (R ∝ longitud) y nudo de mínima tensión."""
+    """Anillo: reparto por Kirchhoff en la red resistiva (R ∝ longitud) y nodo de mínima tensión."""
     m, it = _lineas(tramos, cargas, raiz)
     nudo = max(m, key=lambda n: m[n])
     return m, it, nudo
@@ -2791,7 +2791,7 @@ def test_15_12_a_15_16_anillos():
     s = m["D"] * _SQ3 * 0.8 / (56 * 12)
     DISCREPANCIAS["15.15"] = (f"71 kW a 400 V con cos φ = 0,8 son I_TOT = {tot:.2f} A (imprime 126,3), "
                               f"I_X = {it[('A', 'B')]:.2f} A (64,32), I_Y = {-it[('E', 'A')]:.2f} A (61,98) y "
-                              f"S_AD = {s:.2f} mm² (18,06); el nudo de igual caída sí es D")
+                              f"S_AD = {s:.2f} mm² (18,06); el nodo de igual caída sí es D")
     # 15.16: Cu, cos φ = 0,85; anillo 3,5 % (14 V); E–E₀ con el 5 % total y el anillo de 240 mm²
     ee0 = [i_p(p, .85) for p in (10e3, 15e3, 10e3)]
     c = {"B": i_p(40e3, .85), "C": i_p(30e3, .85), "D": i_p(20e3, .85), "E": sum(ee0), "F": i_p(15e3, .85)}

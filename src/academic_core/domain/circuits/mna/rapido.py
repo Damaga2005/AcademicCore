@@ -2,8 +2,8 @@
 """CI-6 §8.15: motor numérico rápido (coma flotante, LU dispersa, sin numpy).
 
 Los motores certificados trabajan en fracciones exactas o en `Decimal` de 50
-cifras con álgebra densa: un AC de 200 puntos sobre 100 nudos pasaba de
-900 s y un transitorio de 10⁴ pasos sobre 50 nudos también. Para circuitos
+cifras con álgebra densa: un AC de 200 puntos sobre 100 nodos pasaba de
+900 s y un transitorio de 10⁴ pasos sobre 50 nodos también. Para circuitos
 grandes este módulo resuelve lo mismo en `float`/`complex` (doble precisión
 IEEE, como SPICE) con una factorización LU dispersa propia.
 
@@ -70,25 +70,25 @@ class SingularRapido(Exception):
     """La matriz es singular o no se distingue de una singular en coma flotante."""
 
 
-#: desde cuántos nudos (sin la referencia) elige la simulación el motor rápido
+#: desde cuántos nodos (sin la referencia) elige la simulación el motor rápido
 UMBRAL_NUDOS = 40
 
 
 def conviene(circuito: Circuit) -> tuple:
     """(sí/no, motivo): la simulación usa el motor rápido con `motor="auto"`
-    cuando el circuito tiene al menos `UMBRAL_NUDOS` nudos y cae en el
+    cuando el circuito tiene al menos `UMBRAL_NUDOS` nodos y cae en el
     dominio de este motor. Por debajo, los motores exactos (los pasos y las
     fracciones de un ejercicio de clase) no se tocan."""
     nudos = len(circuito.nets) - 1
     if nudos < UMBRAL_NUDOS:
-        return False, f"{nudos} nudos < {UMBRAL_NUDOS}: motor exacto"
+        return False, f"{nudos} nodos < {UMBRAL_NUDOS}: motor exacto"
     try:
         ensambla(circuito)
     except NoSoportado as exc:
         return False, f"fuera del motor rápido ({exc}): motor exacto"
     except Exception as exc:          # inválido: que lo diga el motor exacto
         return False, f"el motor rápido no lo ensambla ({type(exc).__name__}): motor exacto"
-    return True, f"{nudos} nudos ≥ {UMBRAL_NUDOS} y lineal: motor rápido (coma flotante)"
+    return True, f"{nudos} nodos ≥ {UMBRAL_NUDOS} y lineal: motor rápido (coma flotante)"
 
 
 # --------------------------------------------------------------- LU dispersa --
@@ -642,7 +642,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
 
 
 class OpRepetido:
-    """Tensión de un nudo en el OP de muchas variantes del mismo circuito.
+    """Tensión de un nodo en el OP de muchas variantes del mismo circuito.
 
     La primera variante se ensambla entera y es la **base**. En las demás,
     las piezas que son el mismo objeto que en la base no han cambiado (las

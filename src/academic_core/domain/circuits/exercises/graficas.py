@@ -14,7 +14,7 @@
   poligonal) y se evalúa por interpolación lineal en ``Fraction`` en los
   instantes de control del ejercicio, incluidos el valor inicial y el final.
   Crédito por punto de control.
-- ``etiquetado-de-esquema``: elemento o nudo señalado, como referencia
+- ``etiquetado-de-esquema``: elemento o nodo señalado, como referencia
   (``R2``, ``N3``). Modo ``uno`` (cualquiera de los correctos) o ``todos``
   (aciertos menos fallos, sobre el total).
 

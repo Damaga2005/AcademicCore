@@ -248,7 +248,7 @@ registra(Calculadora(
     "CI-CALC-sallen-key", "analogico", "Sallen-Key paso bajo",
     (("fc", "Hz"), ("C", "F"), ("Q", "1")),
     ("R", "K", "fc_rec"),
-    "igual-R, KCL en el nudo (ampli no inversor)",
+    "igual-R, KCL en el nodo (ampli no inversor)",
     "op-amp ideal (GBW en CI-CALC-opamp-real)",
     "fc recompuesta + Q de Butterworth", "CA"))
 
@@ -437,7 +437,7 @@ registra(Calculadora(
     "inversor: R1 de V+ a Vref y R2 de la salida a V+ (la entrada en V−); "
     "no inversor: la entrada por R1 a V+, R2 de la salida a V+ y V− en Vref",
     "op-amp ideal sin retardo; salida ±Vsat",
-    "ecuación del nudo V+ evaluada en cada umbral y a ambos lados (cambio de signo)",
+    "ecuación del nodo V+ evaluada en cada umbral y a ambos lados (cambio de signo)",
     "CA"))
 
 
@@ -475,7 +475,7 @@ def calc_schmitt(r1: str, r2: str, vsat: str, vref: str = "0 V", tipo: str = "in
              motivo="la realimentación positiva mueve el umbral hacia el lado al que va la salida")
 
     def diferencia(vin, vo):
-        """V+ − V− por la KCL del nudo V+ (escrita aparte de las fórmulas)."""
+        """V+ − V− por la KCL del nodo V+ (escrita aparte de las fórmulas)."""
         if tp == "inversor":
             # R1 de V+ a Vref, R2 de V+ a la salida; la entrada en V−.
             v_mas = (Vref / R1 + vo / R2) / (1 / R1 + 1 / R2)
@@ -498,7 +498,7 @@ def calc_schmitt(r1: str, r2: str, vsat: str, vref: str = "0 V", tipo: str = "in
     return _res(calc, "divisor con memoria",
                 {"Vth": vth, "Vtl": vtl, "H": h, "tipo": tp},
                 f"R1={r1}, R2={r2}, Vsat={vsat}, {tp}", tr, ok,
-                "la KCL del nudo V+ se anula en los dos umbrales y cambia de signo"
+                "la KCL del nodo V+ se anula en los dos umbrales y cambia de signo"
                 if ok else "DIFIERE", "V")
 
 

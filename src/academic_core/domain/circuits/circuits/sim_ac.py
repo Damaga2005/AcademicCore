@@ -18,7 +18,7 @@
 * **Ganancia de lazo** con una **sonda de lazo** (fuente de tensión de 0 V
   insertada en el lazo, `+` hacia el lado que recibe la señal, B; `−` hacia
   el que la devuelve, A): inyección de tensión `Tv = −v_A/v_B`, de corriente
-  `Ti = i_A/i_B` (corrientes que salen del nudo de la sonda hacia cada lado)
+  `Ti = i_A/i_B` (corrientes que salen del nodo de la sonda hacia cada lado)
   y la combinación de **Tian/Middlebrook** `T = (Tv·Ti − 1)/(Tv + Ti + 2)`,
   exacta para un lazo unilateral aunque ningún lado tenga impedancia ideal.
 * **`.tf`**: ganancia, `Rin` y `Rout` en continua (exactas, `H(s)` y `Z(s)`
@@ -102,8 +102,8 @@ def _cerca_c(a, b, tol=TOL_FASOR) -> bool:
 
 def _con_prueba(circuito: Circuit, nudo: str, comun: str) -> tuple:
     """Fuentes independientes anuladas (V en corto, I abierta) y 1 A de prueba
-    entrando en `nudo`. (La «impedancia de puerto» del motor da la de la rama
-    cuando una sola rama une los dos nudos: no es la vista desde el puerto.)"""
+    entrando en `nodo`. (La «impedancia de puerto» del motor da la de la rama
+    cuando una sola rama une los dos nodos: no es la vista desde el puerto.)"""
     from academic_core.domain.circuits.ac.impedance import deactivate_sources
     from academic_core.domain.circuits.units import Quantity, parse_unit
     out = Circuit(f"{circuito.name}+prueba")
@@ -120,7 +120,7 @@ def _con_prueba(circuito: Circuit, nudo: str, comun: str) -> tuple:
 
 
 def impedancia(circuito: Circuit, nudo: str, comun: str, freqs, *, quita: str | None = None):
-    """Impedancia vista desde `(nudo, comun)` en cada frecuencia, con el segundo
+    """Impedancia vista desde `(nodo, comun)` en cada frecuencia, con el segundo
     camino simbólico. `quita`: fuente que se retira antes (Zin)."""
     from academic_core.domain.circuits.ac.response import Endpoint, ResponseDefinition
     from academic_core.domain.circuits.circuits.mna_simbolico import equivalente_mna
@@ -129,7 +129,7 @@ def impedancia(circuito: Circuit, nudo: str, comun: str, freqs, *, quita: str | 
     zs = _complejos(cp, ResponseDefinition("transfer", (Endpoint("current", branch=ref),
                                                         Endpoint("voltage", nudo, comun), ref)),
                     freqs)
-    # la corriente de la fuente de prueba va de + a − por dentro: −1 A entra en `nudo`
+    # la corriente de la fuente de prueba va de + a − por dentro: −1 A entra en `nodo`
     zs = [(f, -z) for f, z in zs]
     inf = equivalente_mna(c, nudo, comun, {})
     if inf is None or inf.estado != "SOLVED":
@@ -347,7 +347,7 @@ def ganancia_lazo(circuito: Circuit, sonda: str, freqs) -> list:
         # rv = v_A/v_B → Tv = −v_A/v_B. ri = i(sonda)/lectura(I_z); la lectura de
         # una fuente I es −(lo que entrega), así que i(sonda) por amperio inyectado
         # es r = −ri. i(sonda) va de + a − dentro de la sonda (de B hacia A):
-        # i_A (sale del nudo hacia A) = r; i_B (hacia B) = 1 − r. Ti = i_A/i_B
+        # i_A (sale del nodo hacia A) = r; i_B (hacia B) = 1 − r. Ti = i_A/i_B
         Tv = -rv
         r = -ri
         if (1 - r).modulus() == 0:

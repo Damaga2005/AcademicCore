@@ -121,7 +121,7 @@ class EngineeringPanel(QWidget):
         self.btn_equiv = QPushButton("Thévenin/Norton…")
         self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (cálculo exacto)")
         self.btn_laplace = QPushButton("Laplace…")
-        self.btn_laplace.setToolTip("La tensión de un nudo en el tiempo: V(s) exacta, los polos y "
+        self.btn_laplace.setToolTip("La tensión de un nodo en el tiempo: V(s) exacta, los polos y "
                                     "x(t) con la tabla, más los teoremas de valor inicial y final (§4.8)")
         self.btn_hs = QPushButton("H(s)…")
         self.btn_hs.setToolTip("La función de transferencia H(s) = V_salida/V_entrada de un "
@@ -2034,7 +2034,7 @@ class EngineeringPanel(QWidget):
 
         datos = prompt_form(
             self, "Ruido del circuito",
-            [("salida", "Nudo de salida", "out", "text"),
+            [("salida", "Nodo de salida", "out", "text"),
              ("f_lo", "Frecuencia mínima (Hz)", "10", "text"),
              ("f_hi", "Frecuencia máxima (Hz)", "100000", "text"),
              ("temperatura", "Temperatura (K)", "300", "text"),
@@ -2248,8 +2248,8 @@ class EngineeringPanel(QWidget):
             return
         datos = prompt_form(
             self, "Etapa con transistor",
-            [("entrada", "Nudo de entrada", nodos, "combo"),
-             ("salida", "Nudo de salida", nodos, "combo"),
+            [("entrada", "Nodo de entrada", nodos, "combo"),
+             ("salida", "Nodo de salida", nodos, "combo"),
              ("frecuencia", "Frecuencia", "1 kHz", "text")],
             context="La ganancia de la etapa alrededor del punto de trabajo, con "
                     "sus parámetros incrementales (§9.7).",
@@ -2289,10 +2289,10 @@ class EngineeringPanel(QWidget):
         nodos = [(n, n) for n in sorted(red.nets)]
         datos = prompt_form(
             self, "Parámetros S",
-            [("p1a", "Puerta 1: nudo +", nodos, "combo"),
-             ("p1b", "Puerta 1: nudo −", nodos, "combo"),
-             ("p2a", "Puerta 2: nudo +", nodos, "combo"),
-             ("p2b", "Puerta 2: nudo −", nodos, "combo"),
+            [("p1a", "Puerta 1: nodo +", nodos, "combo"),
+             ("p1b", "Puerta 1: nodo −", nodos, "combo"),
+             ("p2a", "Puerta 2: nodo +", nodos, "combo"),
+             ("p2b", "Puerta 2: nodo −", nodos, "combo"),
              ("f_inicio", "Frecuencia inicial", "1 kHz", "text"),
              ("ppd", "Puntos por década", "10", "int"),
              ("n", "Número de puntos", "41", "int"),
@@ -2338,7 +2338,7 @@ class EngineeringPanel(QWidget):
                     parent, "Punto de trabajo",
                     context="La zona de trabajo de cada transistor y sus "
                             "parámetros incrementales, con las tensiones de continua "
-                            "de cada nudo (§9.3).",
+                            "de cada nodo (§9.3).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = PuntoQPanel()
                 self.panel.fijar(servicio.punto_de_trabajo(proyecto, circuito))
@@ -2380,8 +2380,8 @@ class EngineeringPanel(QWidget):
         nodos = sorted(red.nets)
         datos = prompt_form(
             self, "Regla de Mason",
-            [("entrada", "Nudo de entrada", nodos, "combo"),
-             ("salida", "Nudo de salida", nodos, "combo")],
+            [("entrada", "Nodo de entrada", nodos, "combo"),
+             ("salida", "Nodo de salida", nodos, "combo")],
             context="Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del grafo de "
                     "flujo de señal del circuito (CI-CT-15).",
             primary="Calcular")
@@ -2438,7 +2438,7 @@ class EngineeringPanel(QWidget):
 
         self._dialogo_tutor = abre_dialogo(self, self.app, netlist, pinta, referencias, nudos)
 
-    # -- ejercicio abierto en el laboratorio: restricciones, cronómetro y nudo (CI-13, §15.5) ----
+    # -- ejercicio abierto en el laboratorio: restricciones, cronómetro y nodo (CI-13, §15.5) ----
     #: acción del ejercicio → botones del laboratorio que bloquea (nombres de atributo). El
     #: dominio solo conoce los nombres de acción; esto es la correspondencia con la interfaz.
     _GRUPOS_BLOQUEO = {
@@ -2474,7 +2474,7 @@ class EngineeringPanel(QWidget):
         self._tick_ejercicio()
         if sesion.destacar and self.schematic.canvas.circuit is not None:
             if not self.schematic.canvas.resalta_red(sesion.destacar):
-                self.status.setText(f"Ejercicio: el nudo {sesion.destacar} no está en el lienzo")
+                self.status.setText(f"Ejercicio: el nodo {sesion.destacar} no está en el lienzo")
 
     def _tick_ejercicio(self) -> None:
         s = self._sesion
@@ -3335,9 +3335,9 @@ class EngineeringPanel(QWidget):
         return filas
 
     def _laplace(self) -> None:
-        """La tensión de un nudo en el tiempo, del circuito transformado (§4.8).
+        """La tensión de un nodo en el tiempo, del circuito transformado (§4.8).
 
-        Pide el nudo y las condiciones iniciales (a mano o del régimen
+        Pide el nodo y las condiciones iniciales (a mano o del régimen
         permanente anterior) y muestra `V(s)`, los polos, `x(t)`, los teoremas
         de valor inicial/final, los pasos y el sello. El servicio declara lo que
         no cubre; la vista no inventa nada.
@@ -3352,12 +3352,12 @@ class EngineeringPanel(QWidget):
             return
         choices = [(n, n) for n in nets]
         v = prompt_form(self, "Laplace",
-                        [("nodo", "Nudo (su tensión)", choices, "combo"),
+                        [("nodo", "Nodo (su tensión)", choices, "combo"),
                          ("previo", "Condiciones iniciales",
                           [("Reposo: todas a cero", "no"),
                            ("Del régimen permanente anterior", "si")], "combo"),
                          ("condiciones", "A mano: C1=5; L1=3", "", "text")],
-                        context="La tensión del nudo en el tiempo: V(s), los polos y x(t). "
+                        context="La tensión del nodo en el tiempo: V(s), los polos y x(t). "
                                 "Lo que no se cubra se declara, no se aproxima.",
                         primary="Resolver")
         if not v:

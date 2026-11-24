@@ -35,9 +35,9 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
     n = len(problema.nodes)
     nvs = len(problema.vsource_refs)
     traza.anade("FORMULATE", metodo, "sistema MNA",
-                antes=f"{n} nudos + {nvs} corrientes de fuente V",
+                antes=f"{n} nodos + {nvs} corrientes de fuente V",
                 despues=f"matriz {n + nvs}×{n + nvs}",
-                sustitucion=f"nudos: {', '.join(problema.nodes)}"
+                sustitucion=f"nodos: {', '.join(problema.nodes)}"
                 + (f"; fuentes V: {', '.join(problema.vsource_refs)}"
                    if nvs else ""),
                 motivo="KCL + restricciones de fuente ideal")

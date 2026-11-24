@@ -265,7 +265,7 @@ def _ps_exacto(config, gm, rpi, rc, re, rs, rl, rb):
     f = Fraction
     g = lambda r: 0 if r is None else (1 / r if r else 10**18)       # 0 Ω = cortocircuito
     ys = 1 / rs if rs else 10**18
-    # nodos: 1 = nudo de la fuente tras R_s (entrada), b, e, c
+    # nodos: 1 = nodo de la fuente tras R_s (entrada), b, e, c
     def resuelve(excitacion):
         # índices: in, b, e, c
         A = [[f(0)] * 4 for _ in range(4)]
@@ -292,7 +292,7 @@ def _ps_exacto(config, gm, rpi, rc, re, rs, rl, rb):
             cond(1, 2, gpi)
             A[3][1] += gm; A[3][2] -= gm; A[2][1] -= gm; A[2][2] += gm
             ent = 2
-        # nudo 0 (fuente tras Rs) forzado por excitación: añade Rs entre 0 y ent
+        # nodo 0 (fuente tras Rs) forzado por excitación: añade Rs entre 0 y ent
         return A, z, ent, None
     # Para evitar ambigüedad se resuelve cada magnitud con su propio sistema 4×4 construido a mano:
     def sistema(modo):
@@ -300,7 +300,7 @@ def _ps_exacto(config, gm, rpi, rc, re, rs, rl, rb):
         # modo "rout": fuente de corriente 1 A en la salida con vs=0 (Rs a masa) y sin RL.
         A, z, ent, y = resuelve(modo)
         A = [fila[:] for fila in A]
-        # quita el término cond(0,1,0) espurio (cero) — el nudo 0 no se usa: se elimina la fila/columna 0
+        # quita el término cond(0,1,0) espurio (cero) — el nodo 0 no se usa: se elimina la fila/columna 0
         idx = [1, 2, 3]
         M = [[A[i][j] for j in idx] for i in idx]
         zz = [z[i] for i in idx]

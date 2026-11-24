@@ -31,7 +31,7 @@ from academic_core.domain.circuits.exercises.tipos import (
 #: Métodos reconocidos (id canónico → sinónimos ya normalizados por `_norm_texto`).
 METODOS = {
     "nodos": ("nodos", "nodal", "analisis nodal", "analisis de nodos", "metodo de nodos",
-              "metodo de los nodos", "tensiones de nodo", "tensiones de nudo",
+              "metodo de los nodos", "tensiones de nodo", "tensiones de nodo",
               "analisis nodal"),
     "mallas": ("mallas", "analisis de mallas", "metodo de mallas", "metodo de las mallas",
                "corrientes de malla"),

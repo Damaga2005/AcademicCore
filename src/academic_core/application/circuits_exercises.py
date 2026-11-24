@@ -249,7 +249,7 @@ class CircuitExercisesService:
 
     def sesion(self, crudo: dict, modo: str = "estudio", reloj=None):
         """La sesión de un ejercicio en el laboratorio (§15.5): acciones bloqueadas, cronómetro
-        y nudo a destacar (``exercises/restricciones.py``). En examen se bloquea siempre lo que
+        y nodo a destacar (``exercises/restricciones.py``). En examen se bloquea siempre lo que
         daría la solución."""
         ej = self.carga(crudo)
         try:
@@ -269,7 +269,7 @@ class CircuitExercisesService:
     def abre_respuesta(self, engineering, project: str, crudo: dict, objetivo: str,
                        respuesta: str) -> dict:
         """Carga la red que entregó el alumno en un objetivo ``circuito`` como circuito del
-        proyecto, con el estímulo del corrector (1 V entre la entrada y 0), y dice qué nudo mirar
+        proyecto, con el estímulo del corrector (1 V entre la entrada y 0), y dice qué nodo mirar
         (el de salida). **No** lo destaca en el lienzo."""
         ej = self.carga(crudo)
         try:

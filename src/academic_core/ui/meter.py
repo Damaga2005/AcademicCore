@@ -63,10 +63,10 @@ class MeterPanel(QWidget):
                              ("diodo", "Prueba de diodo"), ("C", "Capacidad (F)")):
             self.funcion.addItem(texto, clave)
         self.punta_roja = QLineEdit()
-        self.punta_roja.setAccessibleName("Punta roja (nudo)")
-        self.punta_roja.setPlaceholderText("nudo, p. ej. out")
+        self.punta_roja.setAccessibleName("Punta roja (nodo)")
+        self.punta_roja.setPlaceholderText("nodo, p. ej. out")
         self.punta_negra = QLineEdit("0")
-        self.punta_negra.setAccessibleName("Punta negra (nudo)")
+        self.punta_negra.setAccessibleName("Punta negra (nodo)")
         self.boton_medir = QPushButton("Medir sin alimentar")
         self.boton_medir.setAccessibleName("Medir con las fuentes apagadas")
         self.boton_medir.clicked.connect(self.medir_pasivo)
@@ -102,7 +102,7 @@ class MeterPanel(QWidget):
         roja = self.punta_roja.text().strip()
         negra = self.punta_negra.text().strip() or "0"
         if not roja:
-            self.lectura_pasiva.setText("pon la punta roja en un nudo")
+            self.lectura_pasiva.setText("pon la punta roja en un nodo")
             return
         lectura = FUNCIONES[self.funcion.currentData()](circuito, roja, negra)
         self.ultima_pasiva = lectura

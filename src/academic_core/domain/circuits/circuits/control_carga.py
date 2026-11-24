@@ -292,7 +292,7 @@ def _verifica_con_motor(conmutacion: Conmutacion, ctx) -> Verificacion:
     traj = resultado.node_trajectory("q")
     if not traj:
         return Verificacion("TR", Decimal(0), Decimal(0), Decimal(0), 0,
-                             estado="sin verificar: sin tension en el nudo")
+                             estado="sin verificar: sin tension en el nodo")
     # el cruce del cero, con los puntos del motor
     t_s = Decimal(0)
     anterior = None

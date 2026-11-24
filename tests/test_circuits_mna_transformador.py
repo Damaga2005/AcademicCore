@@ -101,7 +101,7 @@ def test_dos_devanados_son_dos_incognitas():
     detalle = r.pasos[0].detalle
     # 2 nudos (in, out) + 2 ramas del transformador = 4 incógnitas: el `T` no es
     # una sola rama como V/E/H/O.
-    assert "4 incógnitas" in detalle and "2 nudos + 2 ramas" in detalle
+    assert "4 incógnitas" in detalle and "2 nodos + 2 ramas" in detalle
     assert [p.regla for p in r.pasos] == ["MNA simbólico", "Cramer"]
 
 

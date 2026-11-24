@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 """TR-S-2 ola 5: render del diagrama de bloques / grafo de flujo de señal.
 
-La ola 1 derivó el grafo de flujo de señal (``diagrama_bloques.py``: nudos y
+La ola 1 derivó el grafo de flujo de señal (``diagrama_bloques.py``: nodos y
 ramas con su ganancia simbólica); la ola 2 resolvió la función de transferencia
 por Mason; la ola 3 simplificó el diagrama por reglas. Esta ola es **solo el
 dibujo**: cómo se pinta ese grafo en pantalla y cómo se integra con la vista
 del transformado (``ui/schematic.py``, ``TransformPage``).
 
-Todo lo que aquí se ve viene del dominio: la posición de los nudos la decide
+Todo lo que aquí se ve viene del dominio: la posición de los nodos la decide
 :func:`dispone_nodos` (una capa por nivel, calculado desde la entrada) y el
 texto de cada rama es la propia ``rama.ganancia`` (ya simbólica), nunca un
 valor recalculado en la UI.
@@ -96,10 +96,10 @@ def _rect_valores(rect) -> tuple[float, float, float, float]:
 # --------------------------------------------------------------------------- #
 
 def niveles_de(diagrama, entrada: str | None = None) -> dict[str, int]:
-    """Nivel (columna, de izquierda a derecha) de cada nudo del diagrama.
+    """Nivel (columna, de izquierda a derecha) de cada nodo del diagrama.
 
     El nivel se calcula con un recorrido en anchura desde la ``entrada``
-    siguiendo las ramas en su sentido (``origen`` -> ``destino``). Los nudos no
+    siguiendo las ramas en su sentido (``origen`` -> ``destino``). Los nodos no
     alcanzables se colocan a la izquierda de la ``salida`` (recorrido inverso)
     y, los que aún queden sueltos, a la derecha del máximo. El resultado depende
     solo del diagrama: es determinista.
@@ -154,11 +154,11 @@ def niveles_de(diagrama, entrada: str | None = None) -> dict[str, int]:
 
 
 def dispone_nodos(diagrama, rect) -> dict[str, tuple[float, float]]:
-    """Posición ``(x, y)`` en píxeles de cada nudo dentro de ``rect``.
+    """Posición ``(x, y)`` en píxeles de cada nodo dentro de ``rect``.
 
     ``rect`` puede ser un ``QRectF``/``QRect`` o una tupla ``(x, y, ancho, alto)``.
     Distribución por capas: una columna por nivel (de la entrada a la salida,
-    izquierda a derecha) y los nudos de cada columna repartidos en vertical.
+    izquierda a derecha) y los nodos de cada columna repartidos en vertical.
     Función pura y determinista (mismo diagrama + mismo rect => mismas
     posiciones), pensada para poder comprobarse sin pintar nada.
     """
@@ -221,13 +221,13 @@ def pinta_diagrama_bloques(painter: QPainter, diagrama, rect, *, escala=None,
                            resaltados=(), colores=None) -> None:
     """Pinta el grafo de flujo de señal de ``diagrama`` dentro de ``rect``.
 
-    Los nudos son círculos rellenos con su etiqueta al lado y las ramas son
+    Los nodos son círculos rellenos con su etiqueta al lado y las ramas son
     flechas dirigidas de ``origen`` a ``destino`` con el texto de su ganancia
     (``rama.ganancia``, ya simbólico) en medio. El reparto lo decide
     :func:`dispone_nodos`.
 
-    ``escala`` es el factor de escala del símbolo (radio del nudo y tamaño del
-    texto), 1.0 por defecto. ``resaltados`` es una colección de ids de nudo o
+    ``escala`` es el factor de escala del símbolo (radio del nodo y tamaño del
+    texto), 1.0 por defecto. ``resaltados`` es una colección de ids de nodo o
     claves de rama ``"origen->destino"`` que se pintan en otro color.
     ``colores`` permite sobrescribir la paleta (ver ``_COLORES``).
     """
@@ -256,7 +256,7 @@ def pinta_diagrama_bloques(painter: QPainter, diagrama, rect, *, escala=None,
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-    # --- Ramas primero, para que los nudos queden por encima ---
+    # --- Ramas primero, para que los nodos queden por encima ---
     vistos: dict[tuple[str, str], int] = {}
     for rama in diagrama.ramas:
         u, v = str(rama.origen).strip(), str(rama.destino).strip()
@@ -287,7 +287,7 @@ def pinta_diagrama_bloques(painter: QPainter, diagrama, rect, *, escala=None,
         trayectoria.quadTo(control, b)
         painter.drawPath(trayectoria)
 
-        # punta de flecha detenida en el borde del nudo de destino
+        # punta de flecha detenida en el borde del nodo de destino
         tx, ty = b.x() - control.x(), b.y() - control.y()
         angulo = math.atan2(ty, tx)
         punta = QPointF(b.x() - math.cos(angulo) * radio,
@@ -303,7 +303,7 @@ def pinta_diagrama_bloques(painter: QPainter, diagrama, rect, *, escala=None,
         _pinta_texto(painter, punto_texto, _texto_ganancia(rama.ganancia),
                      color, paleta, radio * factor)
 
-    # --- Nudos encima ---
+    # --- Nodos encima ---
     for i in ids:
         x, y = posiciones[i]
         centro = QPointF(x, y)

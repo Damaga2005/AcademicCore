@@ -18,7 +18,7 @@ Cada cálculo lleva un **segundo camino distinto** del primero:
 
 - portadores: el nivel de Fermi por **bisección** de la neutralidad con la
   estadística de Boltzmann, frente a la raíz cerrada de la cuadrática;
-- cristal: el **conteo** de los nudos de la red en una losa alrededor del
+- cristal: el **conteo** de los nodos de la red en una losa alrededor del
   plano, frente a la fórmula `σ = n·d`;
 - unión: la integral numérica (Gauss-Legendre) de **Poisson** sobre la
   densidad de carga, frente a la fórmula de ``W``;
@@ -499,7 +499,7 @@ registra(Calculadora(
     ("d_hkl", "densidad_superficial", "densidad_volumen", "atomos_celda"),
     "d = a/√(h²+k²+l²); σ = n·d_real (d_real = d/2 si la red centrada lo exige)",
     "red cúbica ideal; en el diamante, los átomos del plano de la familia que pasa por el origen",
-    "conteo de los nudos de la red dentro de una losa alrededor del plano", "DE"))
+    "conteo de los nodos de la red dentro de una losa alrededor del plano", "DE"))
 
 #: Base de cada red en coordenadas de la celda cúbica.
 _BASES = {
@@ -563,7 +563,7 @@ def _diamante_general(h: int, k: int, l: int) -> Decimal:
 
 def _cuenta_en_plano(red: str, h: int, k: int, l: int, a: Decimal,
                      radio: int = 6) -> Decimal:
-    """Densidad superficial contando nudos en el plano `hx+ky+lz = c`.
+    """Densidad superficial contando nodos en el plano `hx+ky+lz = c`.
 
     Se busca el plano de átomos más poblado de la familia que pasa por el
     origen y se cuentan los átomos de la base con `h·x + k·y + l·z = 0`
@@ -601,7 +601,7 @@ def _cuenta_en_plano(red: str, h: int, k: int, l: int, a: Decimal,
             u[0] * v[1] - u[1] * v[0])
     area2 = sum(c * c for c in cruz)
     area_uv = decimal_sqrt(Decimal(area2.numerator) / Decimal(area2.denominator))
-    # Átomos por celda del plano: cuántos nudos caen en el paralelogramo
+    # Átomos por celda del plano: cuántos nodos caen en el paralelogramo
     # semiabierto [0,1)·u + [0,1)·v.
     det_par = None
     cuenta = 0
@@ -658,7 +658,7 @@ def calc_cristal(red: str = "diamante", h: int = 1, k: int = 0, l: int = 0,
     with con_precision():
         contado = _cuenta_en_plano(red, hh, kk, ll, A)
         ok = _cerca(contado, sigma, Decimal("1e-30"))
-    det = ("el conteo de nudos de la red en el plano reproduce σ" if ok else
+    det = ("el conteo de nodos de la red en el plano reproduce σ" if ok else
            f"DIFIERE: conteo {contado} frente a {sigma}")
     return _res(calc, "σ = átomos/área del plano; n = átomos/a³",
                 {"d_hkl": d, "densidad_superficial": sigma,

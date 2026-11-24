@@ -188,7 +188,7 @@ ABS_CONTRASTE = Decimal("1e-12")
 
 
 def medida_nudo(nudo: str, motor: str = "auto"):
-    """Tensión de `nudo` en el OP de cada muestra.
+    """Tensión de `nodo` en el OP de cada muestra.
 
     `motor` (§8.15): "exacto" = Newton del motor (`solve_nonlinear_dc`, vale
     lineal y no lineal); "rapido" = `mna.rapido.OpRepetido` (coma flotante,
@@ -210,7 +210,7 @@ def medida_nudo(nudo: str, motor: str = "auto"):
         for nv in r.node_voltages:
             if nv.node == nudo:
                 return nv.voltage.to_base()
-        raise EntradaInvalida(f"sin nudo {nudo!r}")
+        raise EntradaInvalida(f"sin nodo {nudo!r}")
 
     def decide(c: Circuit) -> None:
         from academic_core.domain.circuits.mna import rapido as R
@@ -226,7 +226,7 @@ def medida_nudo(nudo: str, motor: str = "auto"):
             estado["motor"] = "exacto"
             return
         if nudo not in c.nets:
-            raise EntradaInvalida(f"sin nudo {nudo!r}")
+            raise EntradaInvalida(f"sin nodo {nudo!r}")
         rapida = R.OpRepetido(nudo)
         v = Decimal(repr(rapida(c)))
         from academic_core.domain.circuits.mna.solver import solve_linear_dc

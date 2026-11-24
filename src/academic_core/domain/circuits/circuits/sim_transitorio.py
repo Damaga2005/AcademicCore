@@ -29,7 +29,7 @@ fuera bueno. Ahora:
   faltaba.
 
 En un quiebro la traza guarda **una** muestra, la del límite por la
-izquierda (la del final del trozo previo): un nudo que salta con la fuente
+izquierda (la del final del trozo previo): un nodo que salta con la fuente
 (p. ej. la propia entrada) aparece con su valor anterior en el quiebro y el
 nuevo en el paso siguiente, así que un cruce interpolado sobre esa entrada
 lleva hasta h/2 de error.
@@ -319,7 +319,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             reltol: Decimal = Decimal("1e-3"), abstol: Decimal = Decimal("1e-12"),
             inicio: str = "reposo", ic: dict | None = None,
             checkpoints: int = 10, motor: str = "exacto") -> dict:
-    """Integra por trozos. Devuelve tiempos, trayectorias de nudos, corrientes
+    """Integra por trozos. Devuelve tiempos, trayectorias de nodos, corrientes
     de L, los límites de trozo y el estado al inicio de cada paso (para los
     cruces). `motor`: "exacto" (`mna.transient`, Decimal de 50 cifras) o
     "rapido" (`mna.rapido`, coma flotante; solo BE/TR de paso fijo)."""
@@ -468,7 +468,7 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
 class _Perezoso(dict):
     """Trayectorias del motor rápido: listas de float que pasan a Decimal
     (`Decimal(repr(x))`, exacto respecto al float) la primera vez que se
-    leen. Convertir los 50 nudos de 10⁴ pasos costaba más que integrarlos."""
+    leen. Convertir los 50 nodos de 10⁴ pasos costaba más que integrarlos."""
 
     def _dec(self, k):
         v = dict.__getitem__(self, k)
@@ -511,7 +511,7 @@ def compara(r1: dict, r2: dict, nudo: str) -> Decimal:
 
 def localiza_cruce(circuito: Circuit, r: dict, nudo: str, nivel: Decimal,
                    sentido: str = "ambos") -> list:
-    """Instantes en que `v(nudo)` cruza `nivel`, localizados por bisección del
+    """Instantes en que `v(nodo)` cruza `nivel`, localizados por bisección del
     paso del integrador (§8.5: «localización exacta del instante»)."""
     from academic_core.domain.circuits.mna.transient import (
         TransientStatus, solve_transient,
@@ -903,7 +903,7 @@ def onda_csv(texto: str, magnitud: str = "V", max_filas: int = MAX_FILAS_CSV) ->
 def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> tuple:
     """(motor, motivo) para `corre`: "exacto", "rapido" o "auto" (§8.15).
 
-    "auto" escoge el rápido si `mna.rapido.conviene` (≥ `UMBRAL_NUDOS` nudos y
+    "auto" escoge el rápido si `mna.rapido.conviene` (≥ `UMBRAL_NUDOS` nodos y
     lineal) y el análisis pedido lo admite; si se pide "rapido" y no cabe, se
     rehúsa (no se cambia de motor en silencio)."""
     from academic_core.domain.circuits.mna import rapido as R
