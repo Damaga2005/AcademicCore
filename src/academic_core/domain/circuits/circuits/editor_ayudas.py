@@ -156,4 +156,178 @@ def arbol(circuito: Circuit, biblioteca: dict | None = None, limite: int = 16) -
     return lineas
 
 
-__all__ = ["Coincidencia", "arbol", "busca", "orden_paleta", "sugerencias"]
+# ---------------------------------------------------------------------------------------
+# CI-16 A2, A3 y A5: el lienzo con el teclado y con un lector de pantalla
+# ---------------------------------------------------------------------------------------
+#: nombre que se lee de cada tipo (A5)
+NOMBRE_TIPO = {
+    "R": "Resistencia", "C": "Condensador", "L": "Bobina",
+    "V": "Fuente de tensión", "I": "Fuente de corriente",
+    "E": "Fuente de tensión controlada por tensión",
+    "G": "Fuente de corriente controlada por tensión",
+    "H": "Fuente de tensión controlada por corriente",
+    "F": "Fuente de corriente controlada por corriente",
+    "D": "Diodo", "Q": "Transistor BJT", "M": "Transistor MOSFET", "J": "Transistor JFET",
+    "O": "Amplificador operacional", "T": "Transformador", "Z": "Línea de transmisión",
+    "X": "Bloque",
+}
+
+#: nombre que se lee de cada pin (A5) y alias que acepta el cableado por teclado (A3)
+NOMBRE_PIN = {
+    "V": {"+": "positivo", "-": "negativo"}, "I": {"+": "positivo", "-": "negativo"},
+    "E": {"+": "positivo", "-": "negativo"}, "G": {"+": "positivo", "-": "negativo"},
+    "H": {"+": "positivo", "-": "negativo"}, "F": {"+": "positivo", "-": "negativo"},
+    "D": {"A": "ánodo", "K": "cátodo"},
+    "Q": {"C": "colector", "B": "base", "E": "emisor"},
+    "M": {"D": "drenador", "G": "puerta", "S": "fuente", "B": "sustrato"},
+    "J": {"D": "drenador", "G": "puerta", "S": "fuente"},
+    "O": {"+": "entrada no inversora", "-": "entrada inversora", "o": "salida"},
+    "T": {"1": "primario positivo", "2": "primario negativo",
+          "3": "secundario positivo", "4": "secundario negativo"},
+    "Z": {"1": "puerto 1 positivo", "2": "puerto 1 negativo",
+          "3": "puerto 2 positivo", "4": "puerto 2 negativo"},
+}
+
+
+def nombre_red(red: str) -> str:
+    """La red tal como se lee: el nodo de referencia ``0`` es «GND»."""
+    return "GND" if str(red) == "0" else str(red)
+
+
+def describe_componente(comp) -> str:
+    """Nombre y descripción para un lector de pantalla (§17.7, CI-16 A5).
+
+    Dos terminales sin polaridad: «Resistencia R2, 4,7 kΩ, entre N2 y GND».
+    Con polaridad o más terminales, cada pin con su nombre:
+    «Transistor BJT Q1, colector en VCC, base en N1, emisor en GND».
+    El valor sale de `prefijos_si.valor_ingenieria`, lo mismo que se dibuja.
+    """
+    from academic_core.domain.circuits.circuits.prefijos_si import valor_ingenieria
+    tipo = comp.type.upper()
+    partes = [f"{NOMBRE_TIPO.get(tipo, 'Componente')} {comp.ref}"]
+    params = comp.parameters or {}
+    if tipo == "X" and params.get("sheet"):
+        partes[0] += f" (hoja «{params['sheet']}»)"
+    if comp.value is not None:
+        partes.append(valor_ingenieria(comp.value))
+    elif params.get("model"):
+        partes.append(f"modelo {params['model']}")
+    pines = list(comp.pins.items())
+    nombres = NOMBRE_PIN.get(tipo, {})
+    if len(pines) == 2 and not nombres:
+        partes.append(f"entre {nombre_red(pines[0][1])} y {nombre_red(pines[1][1])}")
+    else:
+        partes.extend(f"{nombres.get(pin, 'pin ' + pin)} en {nombre_red(red)}"
+                      for pin, red in pines)
+    return ", ".join(partes)
+
+
+def _clave_natural(ref: str):
+    import re
+    m = re.match(r"([A-Za-z]+)(\d*)(.*)", ref)
+    if not m:
+        return (ref.upper(), 0, "")
+    return (m.group(1).upper(), int(m.group(2) or 0), m.group(3).upper())
+
+
+def orden_topologico(circuito: Circuit) -> list[str]:
+    """El orden de Tab en el lienzo (CI-16 A2): recorrido en anchura por las redes.
+
+    Empieza en la red de referencia ``0`` (o, si no hay, en la primera red por nombre)
+    y visita las piezas en el orden en que se llega a ellas por sus redes; entre piezas
+    a la misma distancia, por referencia natural (R2 antes que R10). Las piezas que no
+    se alcanzan (otro trozo del circuito) siguen, empezando cada trozo por su pieza de
+    menor referencia. Cada referencia sale una vez.
+    """
+    comps = sorted(circuito.components, key=lambda c: _clave_natural(c.ref))
+    por_red: dict[str, list] = {}
+    for c in comps:
+        for red in dict.fromkeys(c.pins.values()):
+            por_red.setdefault(red, []).append(c)
+    vistos: set[str] = set()
+    orden: list[str] = []
+
+    def recorre(redes_inicio):
+        cola, redes_vistas = list(redes_inicio), set(redes_inicio)
+        while cola:
+            red = cola.pop(0)
+            for c in por_red.get(red, ()):
+                if c.ref.upper() in vistos:
+                    continue
+                vistos.add(c.ref.upper())
+                orden.append(c.ref)
+                for otra in c.pins.values():
+                    if otra not in redes_vistas:
+                        redes_vistas.add(otra)
+                        cola.append(otra)
+
+    if "0" in por_red:
+        recorre(["0"])
+    elif por_red:
+        recorre([min(por_red)])
+    for c in comps:
+        if c.ref.upper() not in vistos:
+            if c.pins:
+                recorre(list(dict.fromkeys(c.pins.values())))
+            if c.ref.upper() not in vistos:          # pieza sin pines (no debería)
+                vistos.add(c.ref.upper())
+                orden.append(c.ref)
+    return orden
+
+
+def _pin_por_nombre(circuito: Circuit, texto: str):
+    """«R1.2», «q1.base», «U1.salida» → (ref tal como está, pin). Error claro si no."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    if "." not in texto:
+        raise EntradaInvalida(f"«{texto}»: escribe pieza.pin, por ejemplo R1.2 o Q1.base")
+    ref, pin = texto.rsplit(".", 1)
+    comp = next((c for c in circuito.components if c.ref.upper() == ref.strip().upper()), None)
+    if comp is None:
+        raise EntradaInvalida(f"no hay ninguna pieza «{ref.strip()}» en el esquema")
+    pin_t = pin.strip()
+    pines = list(comp.pins)
+    if pin_t in pines:
+        return comp.ref, pin_t
+    for p in pines:
+        if p.upper() == pin_t.upper():
+            return comp.ref, p
+    alias = {_sin_tildes(n): p for p, n in NOMBRE_PIN.get(comp.type.upper(), {}).items()}
+    if _sin_tildes(pin_t) in alias:
+        return comp.ref, alias[_sin_tildes(pin_t)]
+    leidos = NOMBRE_PIN.get(comp.type.upper(), {})
+    nombres = ", ".join(f"{p} ({leidos[p]})" if p in leidos else p for p in pines)
+    raise EntradaInvalida(f"{comp.ref} no tiene el pin «{pin_t}»; sus pines: {nombres}")
+
+
+def orden_conexion(circuito: Circuit, texto: str):
+    """Cableado por teclado (CI-16 A3), desde la paleta de órdenes.
+
+    * «conectar R1.2 R2.1» (también «cable R1.2 a R2.1», «unir R1.2 con R2.1»)
+      → ``("conectar", (ref, pin), (ref, pin))``;
+    * «tierra R2.2» (o «gnd R2.2») → ``("tierra", (ref, pin))``.
+
+    Devuelve `None` si el texto no es una orden de cableado (lo trata la paleta normal)
+    y lanza `EntradaInvalida` con el motivo si lo es pero la pieza o el pin no existen.
+    """
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    palabras = [w for w in texto.replace(",", " ").split() if w]
+    if not palabras:
+        return None
+    verbo = _sin_tildes(palabras[0])
+    resto = [w for w in palabras[1:] if _sin_tildes(w) not in ("a", "con", "y", "hasta")]
+    if verbo in ("conectar", "conecta", "cable", "unir", "une") and resto:
+        if len(resto) != 2:
+            raise EntradaInvalida("conectar: escribe dos pines, por ejemplo «conectar R1.2 R2.1»")
+        a, b = _pin_por_nombre(circuito, resto[0]), _pin_por_nombre(circuito, resto[1])
+        if a == b:
+            raise EntradaInvalida("conectar: los dos extremos son el mismo pin")
+        return ("conectar", a, b)
+    if verbo in ("tierra", "gnd") and resto:
+        if len(resto) != 1:
+            raise EntradaInvalida("tierra: escribe un pin, por ejemplo «tierra R2.2»")
+        return ("tierra", _pin_por_nombre(circuito, resto[0]))
+    return None
+
+
+__all__ = ["NOMBRE_PIN", "NOMBRE_TIPO", "Coincidencia", "arbol", "busca", "describe_componente",
+           "nombre_red", "orden_conexion", "orden_paleta", "orden_topologico", "sugerencias"]

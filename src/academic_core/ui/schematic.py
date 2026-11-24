@@ -413,9 +413,11 @@ class SchematicView(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(300, 280)
         self.setAccessibleName("Editor de esquemas")
-        self.setAccessibleDescription("Lienzo del esquema. Elige una herramienta en la paleta y haz clic; "
-                                      "Supr borra, R gira, E refleja, Esc vuelve a seleccionar. Mayús+clic "
-                                      "o arrastrar en vacío seleccionan varios.")
+        self._ayuda_accesible = ("Lienzo del esquema. Elige una herramienta en la paleta y haz clic; "
+                                 "Supr borra, R gira, E refleja, Esc vuelve a seleccionar. Mayús+clic "
+                                 "o arrastrar en vacío seleccionan varios. Tab y Mayús+Tab recorren "
+                                 "las piezas; «/» abre la paleta, donde «conectar R1.2 R2.1» cablea.")
+        self.setAccessibleDescription(self._ayuda_accesible)
 
     # -- data ------------------------------------------------------------------------------------
     def set_circuit(self, circuit, fit: bool = True) -> None:
@@ -434,6 +436,7 @@ class SchematicView(QWidget):
                 self._set_selection(Selection(frozenset(self.selection.ids & vivas)), notify=False)
         self._wire_from = None
         self._rebuild_index()
+        self._anuncia_seleccion()          # CI-16 A5: el valor o las redes pueden haber cambiado
         if fit:
             self._auto_fit = True
             self.fit()
@@ -704,7 +707,55 @@ class SchematicView(QWidget):
         self.selection = selection
         if notify:
             self.selection_changed.emit(frozenset(selection.ids))
+        self._anuncia_seleccion()
         self.update()
+
+    # -- CI-16 A2 y A5: recorrer las piezas con Tab y decir cuál está elegida ------------------
+    def descripcion_seleccion(self) -> str:
+        """Lo que lee un lector de pantalla de la selección (A5); vacío si no hay."""
+        from academic_core.domain.circuits.circuits.editor_ayudas import describe_componente
+        if self.circuit is None or not self.selection.ids:
+            return ""
+        por_ref = {c.ref.upper(): c for c in self.circuit.components}
+        elegidas = [por_ref[r.upper()] for r in sorted(self.selection.ids) if r.upper() in por_ref]
+        if len(elegidas) == 1:
+            return describe_componente(elegidas[0])
+        if not elegidas:
+            return ""
+        return f"{len(elegidas)} piezas seleccionadas: " + ", ".join(c.ref for c in elegidas)
+
+    def _anuncia_seleccion(self) -> None:
+        """La descripción accesible del lienzo pasa a ser la de la selección (y vuelve a la
+        ayuda sin selección); se avisa a la tecnología de apoyo del cambio."""
+        texto = self.descripcion_seleccion() or getattr(self, "_ayuda_accesible", "")
+        if texto == self.accessibleDescription():
+            return
+        self.setAccessibleDescription(texto)
+        from PySide6.QtGui import QAccessible, QAccessibleEvent
+        if QAccessible.isActive():
+            QAccessible.updateAccessibility(
+                QAccessibleEvent(self, QAccessible.Event.DescriptionChanged))
+
+    def focusNextPrevChild(self, siguiente: bool) -> bool:  # noqa: N802 - Qt override
+        """Tab / Mayús+Tab dentro del lienzo: la pieza siguiente en orden topológico
+        (`editor_ayudas.orden_topologico`). Pasada la última (o antes de la primera) el
+        foco sale del lienzo como siempre: el teclado no queda atrapado."""
+        if self.read_only or self.circuit is None or not self.circuit.components \
+                or not self.hasFocus():
+            return super().focusNextPrevChild(siguiente)
+        from academic_core.domain.circuits.circuits.editor_ayudas import orden_topologico
+        orden = [r.upper() for r in orden_topologico(self.circuit)]
+        actual = self.selected.upper() if self.selected else None
+        if actual not in orden:
+            i = 0 if siguiente else len(orden) - 1
+        else:
+            i = orden.index(actual) + (1 if siguiente else -1)
+        if 0 <= i < len(orden):
+            self.selected = orden[i]
+            self.hint.emit(self.descripcion_seleccion())
+            return True
+        self.selected = None
+        return super().focusNextPrevChild(siguiente)
 
     @property
     def selected(self) -> str | None:

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 A2, A3 y A5: el lienzo con el teclado y el lector de pantalla
+
+- **A5**: `editor_ayudas.describe_componente` da el nombre y la descripción de cada pieza
+  («Resistencia R2, 4,7 kΩ, entre n2 y GND»; con polaridad o más pines, cada pin por su nombre).
+  El lienzo la pone como descripción accesible al elegir la pieza y emite `DescriptionChanged`.
+- **A2**: Tab y Mayús+Tab recorren las piezas en orden topológico (en anchura desde GND,
+  `editor_ayudas.orden_topologico`); pasada la última, el foco sale del lienzo.
+- **A3**: la paleta «/» cablea por nombre: «conectar R1.2 R2.1», «tierra R2.2», con los pines por
+  su nombre leído («Q1.base»); mismo historial que el ratón, y los errores dicen la causa.
+- Prueba: `test_circuits_ci16_teclado_lienzo.py`. No probado con un lector de pantalla real (A16);
+  las piezas no son hijos del árbol de accesibilidad, se leen a través de la selección.
+- La fila F11 de la matriz tenía `|Γ|` sin escapar, que rompía la tabla; escapado.
+- Matriz CI-16: hecho 20, parcial 6, no hecho 15, previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 F11: la trayectoria de Smith de 10 000 puntos, en 27 ms
 
 - `trayectoria_smith` multiplicaba por un coseno y un seno en `Decimal` cada punto (~0,93 s con
