@@ -473,8 +473,27 @@ def test_el_pdf_lleva_la_imagen_del_esquema(qtbot, core, svc, tmp_path):
     panel = _panel(qtbot, core)
     ruta = panel.guardar_informe(str(tmp_path / "i.pdf"), "")
     lector = pypdf.PdfReader(str(ruta))
-    imagenes = [im for pagina in lector.pages for im in pagina.images]
-    assert len(imagenes) == 1 and imagenes[0].data.startswith((b"\x89PNG", b"\xff\xd8", b"\x00"))
+    # Sin Pillow: `pagina.images` lo exige para descodificar. Se recorren los XObject
+    # (también los de formularios anidados) y se cuentan los de /Subtype /Image.
+    imagenes = []
+
+    def recorre(recursos, vistos):
+        xobj = (recursos or {}).get("/XObject")
+        for ref in (xobj.get_object().values() if xobj is not None else ()):
+            o = ref.get_object()
+            if id(o) in vistos:
+                continue
+            vistos.add(id(o))
+            if o.get("/Subtype") == "/Image":
+                imagenes.append(o)
+            elif o.get("/Subtype") == "/Form":
+                recorre(o.get("/Resources"), vistos)
+
+    for pagina in lector.pages:
+        recorre(pagina.get("/Resources"), set())
+    assert len(imagenes) == 1, len(imagenes)
+    im = imagenes[0]
+    assert int(im["/Width"]) > 0 and int(im["/Height"]) > 0 and len(im.get_data()) > 0
 
 
 @pytest.mark.parametrize("nombre", ["a/b", "..\\x", "con", "t:u*v"])
@@ -669,8 +688,13 @@ def test_el_informe_con_pasos_y_resultados_los_lleva_y_sin_ellos_no(svc):
         assert "V(out)" in con
         sin = svc.informe_practica("P", "div", f)
         assert "Pasos de transformación" not in sin and "V(out)" not in sin
-    from docx import Document
+    import zipfile
     d = svc.informe_practica_docx("P", "div", pasos=pasos, resultados=res)
+    with zipfile.ZipFile(io.BytesIO(d)) as z:             # lector sin python-docx
+        xml = z.read("word/document.xml").decode("utf-8")
+    assert "Pasos de transformación" in xml and "V(out)" in xml
+    docx = pytest.importorskip("docx")                   # y, si está, también con python-docx
+    Document = docx.Document
     texto = "\n".join(p.text for p in Document(io.BytesIO(d)).paragraphs)
     celdas = "".join(c.text for t in Document(io.BytesIO(d)).tables for r in t.rows for c in r.cells)
     assert "Pasos de transformación" in texto and "V(out)" in celdas

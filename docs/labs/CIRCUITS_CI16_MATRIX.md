@@ -116,6 +116,15 @@ Medido antes en `GATE-CIRCUITS-LAB-CI6-3.md` y `-CI6-4.md` (4 de 5 objetivos med
 | G2 | Tutorial | — | no hecho | |
 | G3 | Certificación final: los 15 criterios de §20.3 con evidencia | — | no hecho | requiere el resto de la matriz, la CI de GitHub y el equipo de referencia; el criterio 6 (exámenes reales) está bloqueado en CI-13 |
 
+## Defectos hallados fuera de las filas (2026-11-24)
+
+Al ejecutar la batería entera (`pytest -m "not external and not perf"`) en este entorno, instalado con `requirements-lock.txt` + `requirements-dev.txt` (lo mismo que CI, más las herramientas de prueba), fallaron **6 pruebas** de `test_circuits_ci15_informe_ui.py` y `test_circuits_ci4_informe_docx_pdf.py`, todas por `python-docx` o Pillow, que solo están en el extra opcional `reports` de `pyproject.toml`:
+
+* **Defecto del producto, anterior a CI-16 (desde CI-15), corregido**: «Guardar informe» en DOCX desde la página «Circuitos» siempre lleva el esquema, y `_docx_con_esquema` importaba `python-docx`: sin el extra (CI y el ejecutable, que se construyen desde `requirements-lock.txt`), lanzaba `ModuleNotFoundError`. Ahora inserta la imagen con la biblioteca estándar sobre el paquete de `documents/render_docx` (determinista; 14 cm de ancho y la proporción de la cabecera IHDR; rechaza un PNG sin IHDR o de dimensiones nulas). Prueba: `test_circuits_ci16_informe_docx_sin_extra.py` (7, simulan la ausencia de `python-docx` y leen con `zipfile`/`xml.etree` y el adaptador DOCX del repositorio; 3 fallan con el código anterior). Con el extra instalado, la lectura con `python-docx` de `test_circuits_ci15_informe_ui.py` (ancho, blob, orden de encabezados) también pasa.
+* **Dependencia solo de la prueba**: `test_el_pdf_lleva_la_imagen_del_esquema` usaba `pagina.images` de `pypdf`, que exige Pillow para descodificar. Ahora cuenta los XObject `/Image` (también en formularios anidados) sin descodificarlos. `test_el_informe_con_pasos_y_resultados…` lee el DOCX con `zipfile` y, si está `python-docx`, también con él.
+* **Hueco que queda**: sin el extra `reports`, 4 lecturas con `python-docx` se saltan (`importorskip`), y en la CI de GitHub, que no instala el extra, **no se ejecutan**. Que Word o LibreOffice abran el DOCX con imagen **no está verificado** (no están en este entorno).
+* **Sin verificar**: la batería entera no termina en este contenedor dentro del tope de 2 h (tres ejecuciones cortadas al 94–96 %); el último ~5 % de las pruebas no se ha visto en esta sesión.
+
 ## Recuento (2026-11-24)
 
 Hay **62** filas: hecho 16, parcial 7, no hecho 18, previo 21 y n/a 0 (contadas con un script sobre esta tabla).

@@ -25,6 +25,11 @@ Medido en el contenedor de esta sesión, no en el equipo de referencia; detalle 
     los 50 ms** con alguna entrada; 21 solo tienen una medida en frío. Sin optimizar.
 - Quedan parciales F11 (la trayectoria de 10 000 puntos del motor tarda ~0,85 s) y F13.
 - Matriz CI-16: hecho 16, parcial 7, no hecho 18, previo 21. `CIRCUITS_MATRIX.md` regenerada.
+- **«Guardar informe» en DOCX fallaba sin el extra `reports`** (defecto de CI-15, hallado con la
+  suite completa): `_docx_con_esquema` importaba `python-docx`, que no está en
+  `requirements-lock.txt` (CI y el ejecutable). Ahora inserta el esquema con la biblioteca estándar.
+  Prueba: `test_circuits_ci16_informe_docx_sin_extra.py` (7). La prueba del PDF ya no necesita Pillow.
+  Sin el extra, 4 lecturas con `python-docx` se saltan; Word/LibreOffice, sin verificar.
 
 ## 2026-11-24 - Circuitos, CI-16: lo que halló la suite completa
 

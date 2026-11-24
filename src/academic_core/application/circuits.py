@@ -662,23 +662,81 @@ def _laplace_view(r) -> LaplaceView:
         pasos=tuple(p.linea() for p in r.traza.pasos))
 
 
+_DOCX_ANCHO_EMU = 14 * 360_000          # 14 cm (1 cm = 360 000 EMU)
+_DOCX_REL_ESQUEMA = "rIdEsquema"
+_DOCX_P_H2 = '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr>'
+
+
+def _docx_dibujo_png(ancho_px: int, alto_px: int) -> str:
+    """El párrafo con la imagen en línea (DrawingML), 14 cm de ancho y la proporción del PNG."""
+    cx = _DOCX_ANCHO_EMU
+    cy = max(1, round(cx * alto_px / ancho_px))
+    return (
+        '<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+        f'<wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="1" name="Esquema"/>'
+        '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+        '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="esquema.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+        f'<pic:blipFill><a:blip r:embed="{_DOCX_REL_ESQUEMA}"/><a:stretch><a:fillRect/></a:stretch>'
+        '</pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/>'
+        f'<a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        '</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
+
+
 def _docx_con_esquema(datos: bytes, png: bytes) -> bytes:
-    """Inserta «Esquema» + la imagen antes del primer encabezado de segundo nivel."""
+    """Inserta «Esquema» + la imagen antes del primer encabezado de segundo nivel.
+
+    Solo biblioteca estándar (CI-16): antes usaba `python-docx`, que es el extra opcional
+    ``reports`` y no está en ``requirements-lock.txt``; sin él, «Guardar informe» en DOCX
+    lanzaba `ModuleNotFoundError`. Trabaja sobre el paquete que escribe
+    `documents/render_docx` (sus partes y su párrafo ``Heading2``) y conserva su
+    determinismo: mismo orden de miembros y la misma fecha fija del ZIP.
+    """
     import io
-    import docx
+    import struct
+    import zipfile
     from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
-    if not bytes(png).startswith(b"\x89PNG\r\n\x1a\n"):
-        raise EntradaInvalida("el esquema no es un PNG")
-    d = docx.Document(io.BytesIO(datos))
-    ancla = next((p for p in d.paragraphs if p.style.name == "Heading 2"), None)
-    if ancla is None:
+    from academic_core.domain.circuits.circuits.salidas import _valida_png
+    png = bytes(png)
+    _valida_png(png)
+    if len(png) < 24 or png[12:16] != b"IHDR":
+        raise EntradaInvalida("el esquema no es un PNG (falta la cabecera IHDR)")
+    ancho_px, alto_px = struct.unpack(">II", png[16:24])
+    if ancho_px == 0 or alto_px == 0:
+        raise EntradaInvalida("el esquema no es un PNG (dimensiones nulas)")
+    with zipfile.ZipFile(io.BytesIO(datos)) as z:
+        miembros = [(i, z.read(i.filename)) for i in z.infolist()]
+    partes = {i.filename: b for i, b in miembros}
+    doc = partes["word/document.xml"].decode("utf-8")
+    pos = doc.find(_DOCX_P_H2)
+    if pos < 0:
         raise EntradaInvalida("el informe no tiene secciones donde situar el esquema")
-    titulo = ancla.insert_paragraph_before("Esquema", style="Heading 2")
-    foto = ancla.insert_paragraph_before("")
-    foto.add_run().add_picture(io.BytesIO(bytes(png)), width=docx.shared.Cm(14))
-    del titulo
+    titulo = _DOCX_P_H2 + '<w:r><w:t xml:space="preserve">Esquema</w:t></w:r></w:p>'
+    doc = doc[:pos] + titulo + _docx_dibujo_png(ancho_px, alto_px) + doc[pos:]
+    espacios = (' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+                ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+                ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+                ' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+    doc = doc.replace("<w:document ", "<w:document" + espacios + " ", 1)
+    rels = partes["word/_rels/document.xml.rels"].decode("utf-8").replace(
+        "</Relationships>",
+        f'<Relationship Id="{_DOCX_REL_ESQUEMA}" Type="http://schemas.openxmlformats.org/'
+        'officeDocument/2006/relationships/image" Target="media/esquema.png"/></Relationships>', 1)
+    tipos = partes["[Content_Types].xml"].decode("utf-8").replace(
+        "<Default Extension=\"xml\"",
+        '<Default Extension="png" ContentType="image/png"/><Default Extension="xml"', 1)
+    nuevos = {"word/document.xml": doc.encode("utf-8"),
+              "word/_rels/document.xml.rels": rels.encode("utf-8"),
+              "[Content_Types].xml": tipos.encode("utf-8")}
     out = io.BytesIO()
-    d.save(out)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for info, cuerpo in miembros:
+            nuevo = zipfile.ZipInfo(info.filename, info.date_time)
+            nuevo.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(nuevo, nuevos.get(info.filename, cuerpo))
+        foto = zipfile.ZipInfo("word/media/esquema.png", miembros[0][0].date_time)
+        foto.compress_type = zipfile.ZIP_STORED
+        z.writestr(foto, png)
     return out.getvalue()
 
 
