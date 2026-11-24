@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 A8: contraste de lo que pintan los lienzos
+
+- `tests/test_circuits_ci16_contraste.py` (82): los tokens que leen los 8 pintores de Circuitos,
+  cada uno con su papel (texto y series ≥ 4,5:1, trazo ≥ 3:1, `hairline` solo en 10 usos
+  decorativos contados, `tertiary` en ninguno), en claro y oscuro sobre `card` y `ground`.
+- Corregido: en Control los ejes y el círculo unidad iban en `tertiary` (2,5:1) y en Smith la
+  rejilla de r/x en `hairline` (1,26:1); ahora `secondary` y `border_control`.
+- El escáner lee el código, no los píxeles; sin pantalla real. Matriz CI-16: hecho 21, parcial 6,
+  no hecho 14, previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 F13: las calculadoras lentas, clasificadas por causa
 
 - Las 34 calculadoras que pasaban de 50 ms se volvieron a medir solas con su entrada de prueba

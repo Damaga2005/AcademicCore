@@ -222,7 +222,7 @@ class SmithPlot(QWidget):
             return
         pintor.fillRect(self.rect(), color_de("card"))
         # la rejilla en gris: el color nunca es la unica senal (17.7 ✓)
-        pintor.setPen(QPen(color_de("hairline"), 1))
+        pintor.setPen(QPen(color_de("border_control"), 1))  # se lee el valor en ella: ≥ 3:1 (CI-16 A8)
         for circulo in trazo.circulos:
             if circulo.completo:
                 pintor.drawEllipse(QPointF(circulo.cx, circulo.cy),
