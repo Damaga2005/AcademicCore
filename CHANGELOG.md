@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 A11: el código de colores, siempre con su valor
+
+- `calc_colores` (valor→bandas) daba en la traza solo los colores («amarillo, violeta, rojo»);
+  ahora «amarillo, violeta, rojo = 4700 Ω». El resultado ya llevaba el valor.
+- `tests/test_circuits_ci16_colores_valor.py` (8): E24 de 0,1 Ω a 9,1 MΩ con 4 y 5 cifras,
+  contra una tabla IEC 60062 escrita aparte; con 5 cifras, bajo 1 Ω se rechaza; inventario de
+  ficheros que nombran colores de bandas. Falla con el código anterior.
+- No hay dibujo de la resistencia con bandas. Matriz CI-16: hecho 22, parcial 6, no hecho 13,
+  previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 A8: contraste de lo que pintan los lienzos
 
 - `tests/test_circuits_ci16_contraste.py` (82): los tokens que leen los 8 pintores de Circuitos,
