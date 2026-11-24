@@ -1040,7 +1040,8 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
             # lo que el netlist no reproduce va en el propio fichero, visible
             cabecera, resto = texto.split("\n", 1)
             texto = "\n".join([cabecera] + [f"* AVISO: {a}" for a in avisos] + [resto])
-        return texto
+        from academic_core.domain.circuits.circuits.salidas import a_ascii
+        return a_ascii(texto)            # LTspice y PSpice no leen UTF-8 (CI-16 B4)
 
     def arbol_texto(self, project: str, circuit_name: str) -> str:
         """La jerarquía del circuito (piezas y hojas de cada bloque), §7.2."""
@@ -1468,9 +1469,9 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
 
     def netlist_jerarquico(self, project: str, circuit_name: str) -> str:
         """El netlist de arriba más un `.subckt` por cada hoja que alcanza."""
-        from academic_core.domain.circuits.circuits.salidas import netlist_jerarquico
+        from academic_core.domain.circuits.circuits.salidas import a_ascii, netlist_jerarquico
         circuito, biblioteca = self._circuito_y_biblioteca(project, circuit_name)
-        return netlist_jerarquico(circuito, biblioteca)
+        return a_ascii(netlist_jerarquico(circuito, biblioteca))   # .cir/.net: ASCII (B4)
 
     def sellos_del_circuito(self, project: str, circuit_name: str) -> list[tuple[str, str]]:
         """Los sellos del informe (§18.2): huella del contenido, huella del motor y, por cada

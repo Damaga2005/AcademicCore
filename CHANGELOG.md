@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 B4: netlists exportados en ASCII
+
+- Los netlists de LTspice y PSpice salían con «traducción de §7.6.3» en la cabecera, y todo
+  netlist exportado llevaba tal cual un nombre de circuito o de red con acentos.
+  `salidas.a_ascii` (µ→u, Ω→ohm, °→deg, sin acentos) se aplica al exportar el netlist SPICE y
+  el jerárquico; el contraste con ngspice no cambia. Si dos nombres distintos quedan iguales en
+  ASCII, la exportación se rechaza en vez de unir dos redes.
+- `tests/test_circuits_ci16_ascii_exportacion.py` (14).
+- La lista de materiales en CSV sigue en UTF-8 sin BOM, con `kΩ`: pendiente de decidir.
+  Matriz CI-16: hecho 24, parcial 6, no hecho 11, previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 D7: sin telemetría del contenido de los diseños
 
 - Auditoría: en `src` solo hablan por red el cliente de Ollama (127.0.0.1 por defecto y sin
