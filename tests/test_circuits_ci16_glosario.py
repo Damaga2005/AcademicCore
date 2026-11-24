@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: MIT
+"""CI-16 B1 (§17.8): el glosario de Circuitos, en lo que se lee y en lo que se ve.
+
+Qué comprueba:
+- el lector de pantalla (`editor_ayudas.describe_componente`, A5) lee el pin S de MOS y JFET
+  como «surtidor», el término de §17.8, y no «fuente», que es también la fuente de tensión o
+  de corriente (defecto hallado al hacer B2; con el código anterior fallan las dos primeras
+  pruebas);
+- los nombres de pin de los FET son la columna española de `glosario.TERMINOS_DOBLES`;
+- el cableado por teclado sigue aceptando «fuente» (lo que se leía antes) para no romper la
+  costumbre de quien ya cableaba así;
+- la gráfica I-V dice «punto de trabajo» (término de §17.8), no «punto de operación»;
+- en los textos visibles de las tres páginas de Circuitos (el mismo recorrido que la prueba de
+  literales C1/C2) no aparece ninguno de los **sinónimos fuera del glosario** de una lista
+  cerrada: «capacitor», «inductor», «punto de operación», «compuerta», «drenaje», «ábaco de
+  Smith», «anchura de banda».
+
+Qué **no** demuestra:
+- que no haya otros sinónimos: la lista es cerrada, no un analizador de vocabulario;
+- los diálogos que se abren al pulsar (salvo la gráfica I-V), el texto de los resultados de las
+  calculadoras ni los mensajes de error;
+- **«nudo» frente a «nodo»**: el glosario dice «nodo», pero el código usa los dos casi a partes
+  iguales (946 y 804 apariciones en `src`); no se ha unificado y la prueba no lo mira;
+- «claves en un único sitio» (§17.8): los textos siguen repartidos por los módulos.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import editor_ayudas as EA
+from academic_core.domain.circuits.circuits.glosario import TERMINOS_DOBLES
+
+FUERA_DEL_GLOSARIO = ("capacitor", "inductor", "punto de operación", "punto de operacion",
+                      "compuerta", "drenaje", "ábaco de Smith", "anchura de banda")
+PATRON_FUERA = re.compile(r"(?i)(?<!\w)(" + "|".join(map(re.escape, FUERA_DEL_GLOSARIO)) + r")(?!\w)")
+
+
+def _fet():
+    c = Circuit("fet")
+    c.add(Component("M1", "M", None, {"D": "n1", "G": "n2", "S": "0", "B": "0"}, {"model": "NM"}, {}))
+    c.add(Component("J1", "J", None, {"D": "n3", "G": "n2", "S": "n4"}, {"model": "NJ"}, {}))
+    return c
+
+
+def test_el_lector_de_pantalla_dice_surtidor():
+    d = {x.ref: EA.describe_componente(x) for x in _fet().components}
+    assert d["M1"] == ("Transistor MOSFET M1, modelo NM, drenador en n1, puerta en n2, "
+                       "surtidor en GND, sustrato en GND")
+    assert d["J1"] == "Transistor JFET J1, modelo NJ, drenador en n3, puerta en n2, surtidor en n4"
+    assert all("fuente" not in t for t in d.values())
+
+
+def test_los_pines_de_los_fet_son_los_del_glosario():
+    espanol = {fila[0] for fila in TERMINOS_DOBLES}
+    for tipo in ("M", "J"):
+        for pin in ("D", "G", "S"):
+            assert EA.NOMBRE_PIN[tipo][pin] in espanol, (tipo, pin)
+
+
+def test_ningun_nombre_leido_de_pin_o_tipo_esta_fuera_del_glosario():
+    leidos = list(EA.NOMBRE_TIPO.values())
+    leidos += [n for pines in EA.NOMBRE_PIN.values() for n in pines.values()]
+    assert [t for t in leidos if PATRON_FUERA.search(t)] == []
+    assert EA.NOMBRE_TIPO["C"] == "Condensador" and EA.NOMBRE_TIPO["L"] == "Bobina"
+
+
+@pytest.mark.parametrize("forma", ["S", "surtidor", "source", "fuente", "Surtidor"])
+def test_el_cableado_sigue_aceptando_fuente(forma):
+    c = _fet()
+    c.add(Component("R1", "R", None, {"1": "n1", "2": "n3"}, {}, {}))
+    assert EA.orden_conexion(c, f"conectar M1.{forma} R1.1") == ("conectar", ("M1", "S"), ("R1", "1"))
+
+
+def test_el_error_de_pin_lista_surtidor():
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    with pytest.raises(EntradaInvalida, match=r"S \(surtidor\)"):
+        EA.orden_conexion(_fet(), "conectar M1.colector J1.D")
+
+
+def test_la_busqueda_detecta_lo_que_dice_que_detecta():
+    """Contraejemplos: la lista salta en las formas prohibidas y no en las del glosario."""
+    malos = ["Capacitor C1", "el inductor L1", "Punto de operación", "punto de operacion",
+             "compuerta", "Drenaje", "ábaco de Smith", "Anchura de banda"]
+    assert all(PATRON_FUERA.search(t) for t in malos)
+    buenos = ["Condensador C1", "Bobina L1", "inductancia", "Punto de trabajo", "puerta",
+              "drenador", "carta de Smith", "ancho de banda", "capacitancia"]
+    assert [t for t in buenos if PATRON_FUERA.search(t)] == []
+
+
+def test_la_grafica_i_v_dice_punto_de_trabajo(qtbot):
+    from academic_core.domain.circuits.circuits.tramos import SolucionCaracteristica
+    from academic_core.ui.iv import IvPlot
+    w = IvPlot()
+    qtbot.addWidget(w)
+    w.fijar(SolucionCaracteristica("I1", "a", status="SOLVED"))
+    assert w.etiqueta_operacion.accessibleName() == "Punto de trabajo"
+    assert w.etiqueta_operacion.text().startswith("punto de trabajo")
+    assert not PATRON_FUERA.search(w.etiqueta_operacion.text())
+
+
+@pytest.fixture(scope="module")
+def win(qapp, tmp_path_factory):
+    import os
+    os.environ["ACORE_DATA_DIR"] = str(tmp_path_factory.mktemp("db"))
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    from academic_core.ui.main_window import AcademicMainWindow
+    core = AcademicApp(Settings.load())
+    core.settings.ensure_dirs()
+    w = AcademicMainWindow(core)
+    w.resize(1440, 900)
+    w.show()
+    yield w
+    w.close()
+
+
+@pytest.mark.parametrize("ruta", ["engineering/circuits", "engineering/analysis", "engineering/lab"])
+def test_las_paginas_no_usan_sinonimos_fuera_del_glosario(win, qapp, ruta):
+    pytest.importorskip("PySide6")
+    from tests.test_circuits_ci16_literales import _pagina, textos_de
+    win.navigate_to(ruta)
+    qapp.processEvents()
+    textos = textos_de(_pagina(win, ruta))
+    assert len(textos) > 50, "la página no se construyó: la prueba no miraría nada"
+    assert [t[:80] for t in textos if PATRON_FUERA.search(t)] == []
+
+
+def test_el_formulario_de_componente_dice_surtidor(tmp_path, monkeypatch):
+    """El formulario «Añadir componente» ya decía «Surtidor»: ahora lo leído coincide con él."""
+    monkeypatch.setenv("ACORE_DATA_DIR", str(tmp_path / "db"))
+    from academic_core.application import AcademicApp
+    from academic_core.config import Settings
+    app = AcademicApp(Settings.load())
+    for tipo in ("M", "J"):
+        etiquetas = dict(app.engineering.component_spec(tipo).pins)
+        assert etiquetas["S"] == "Surtidor"
+        assert etiquetas["S"].lower() == EA.NOMBRE_PIN[tipo]["S"]

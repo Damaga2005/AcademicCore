@@ -341,6 +341,10 @@ class AcademicMainWindow(QMainWindow):
         # Routing owns navigation: the tab strip stays as the page stack
         # (13 pinned pages) but is never shown.
         self.tabs.tabBar().hide()
+        # CI-16 A1: the hidden tab bar is the stack's focus proxy; left in the Tab chain it
+        # can never take focus, so Tab stuck on the page scroll area (a keyboard trap).
+        self.tabs.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.tabs.tabBar().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         left.setContentsMargins(12, 12, 0, 12)
         left_w.setFixedWidth(self.CONTEXT_PX)
         self.context_panel = left_w

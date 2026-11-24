@@ -235,7 +235,7 @@ class EngineeringPanel(QWidget):
                                       "(§4.6)")
         self.btn_iv = QPushButton("Curva I-V…")
         self.btn_iv.setToolTip("La caracteristica I-V del diodo con su recta de carga y "
-                               "el punto de operacion (§17.5)")
+                               "el punto de trabajo (§17.5)")
         self.btn_gum = QPushButton("Incertidumbre (GUM)…")
         self.btn_gum.setToolTip("El flujo de la GUM con pasos: modelo de medida, balance, "
                                 "resultado, verificación por Monte Carlo y la calculadora de "
@@ -2617,7 +2617,7 @@ class EngineeringPanel(QWidget):
              ("valores", "Valores de la fuente (separados por ;)", "0;0.001;0.002;0.003;0.004;0.005", "text"),
              ("vgamma", "Vγ del diodo (V)", "0.7", "text")],
             context="La caracteristica del diodo con la recta de carga de la red que lo "
-                    "rodea y el punto de operacion donde se cortan (§17.5).",
+                    "rodea y el punto de trabajo donde se cortan (§17.5).",
             primary="Calcular")
         if datos is None:
             return

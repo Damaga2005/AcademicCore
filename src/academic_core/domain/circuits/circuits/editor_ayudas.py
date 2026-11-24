@@ -179,8 +179,8 @@ NOMBRE_PIN = {
     "H": {"+": "positivo", "-": "negativo"}, "F": {"+": "positivo", "-": "negativo"},
     "D": {"A": "ánodo", "K": "cátodo"},
     "Q": {"C": "colector", "B": "base", "E": "emisor"},
-    "M": {"D": "drenador", "G": "puerta", "S": "fuente", "B": "sustrato"},
-    "J": {"D": "drenador", "G": "puerta", "S": "fuente"},
+    "M": {"D": "drenador", "G": "puerta", "S": "surtidor", "B": "sustrato"},
+    "J": {"D": "drenador", "G": "puerta", "S": "surtidor"},
     "O": {"+": "entrada no inversora", "-": "entrada inversora", "o": "salida"},
     "T": {"1": "primario positivo", "2": "primario negativo",
           "3": "secundario positivo", "4": "secundario negativo"},
@@ -189,8 +189,9 @@ NOMBRE_PIN = {
 }
 
 #: §17.8 (CI-16 B2): los otros nombres de los pines de MOS y JFET que se admiten al cablear
-#: (`glosario.TERMINOS_DOBLES`; el pin S se lee «fuente», el spec dice «surtidor»)
-_FET_DOBLE = {"D": ("drain",), "G": ("gate",), "S": ("surtidor", "source")}
+#: (`glosario.TERMINOS_DOBLES`). El pin S se lee «surtidor», como dice el glosario (CI-16 B1);
+#: «fuente», que se leía antes y choca con la fuente de tensión, se sigue admitiendo al cablear
+_FET_DOBLE = {"D": ("drain",), "G": ("gate",), "S": ("source", "fuente")}
 ALIAS_PIN_DOBLE = {"M": _FET_DOBLE, "J": _FET_DOBLE}
 
 
