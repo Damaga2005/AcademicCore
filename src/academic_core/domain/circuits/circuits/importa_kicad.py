@@ -26,10 +26,19 @@ Importar **nunca ejecuta nada**: se lee el texto (§19). Lo que se lee:
   extremo de cable en el **interior** de otro cable **no** se unen a él, y una
   ``junction`` sola no une dos cables que no estén partidos en ella (el editor
   de KiCad parte los cables al guardar, así que en un fichero suyo coinciden).
-  Etiquetas con el mismo texto son la misma red.
-* **Nombres de red**: ``GND``/``GNDA``/``GNDD``/``Earth``/``0`` → ``0``; si no, el
-  de la alimentación, el de la etiqueta global o el de la local (el menor en
-  orden alfabético si hay varios); una red sin nombre se llama ``N1``, ``N2``…
+  Etiquetas con el mismo texto (exacto) son la misma red. Un símbolo de
+  alimentación es el de ``power:…`` o cualquiera marcado ``(power)`` en
+  ``lib_symbols`` (p. ej. ``interf_u:GND`` con referencia ``#019``).
+* **Referencia**: la de ``instances`` para la ruta de la hoja raíz
+  (``/<uuid del fichero>``; KiCad 6: ``symbol_instances``); si no hay, la
+  ``property "Reference"``. Un fichero usado en varios proyectos trae una por
+  proyecto y la propiedad puede ser la de otro.
+* **Nombres de red**: una sola tierra es el ``0``: ``GND`` (o ``0``) si está; si
+  no, la primera en orden alfabético de ``GNDA``/``GNDD``/``GNDPWR``/``Earth``…
+  Las demás tierras de nombre distinto son **otras redes** (KiCad no las une),
+  con aviso. Si no, el de la alimentación, el de la etiqueta global o el de la
+  local (el menor en orden alfabético si hay varios); una red sin nombre se
+  llama ``N1``, ``N2``… (comprobado también con ``kicad-cli`` 10.0.8).
 
 **Falla cerrado**: un símbolo que no se sabe traducir, una hoja jerárquica, un
 símbolo de varias unidades o un valor que no se entiende hacen que la
@@ -346,10 +355,25 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
     problemas, avisos = [], []
     if _hijos(raiz, "sheet"):
         problemas.append("tiene hojas jerárquicas: solo se importa una hoja")
-    libs = {}
+    libs, de_potencia = {}, set()
     bloque = _hijo(raiz, "lib_symbols")
     for s in (_hijos(bloque, "symbol") if bloque else []):
         libs[str(s[1])] = _pines_lib(s)
+        if _hijo(s, "power") is not None:          # «(power)» o «(power local/global)»
+            de_potencia.add(str(s[1]))
+    # la referencia de cada símbolo en ESTA hoja raíz (un fichero compartido entre
+    # proyectos trae una por proyecto; la «property Reference» puede ser de otro)
+    uuid_raiz = _hijo(raiz, "uuid")
+    ruta_raiz = f"/{uuid_raiz[1]}" if uuid_raiz is not None and len(uuid_raiz) > 1 else None
+    instancias_v6 = {str(p[1]): p for p in _hijos(_hijo(raiz, "symbol_instances"), "path") if len(p) > 1}
+
+    def _instancia(s):
+        for proyecto in _hijos(_hijo(s, "instances"), "project"):
+            for p in _hijos(proyecto, "path"):
+                if len(p) > 1 and str(p[1]) == ruta_raiz:
+                    return p
+        u = _hijo(s, "uuid")
+        return instancias_v6.get(f"/{u[1]}") if u is not None and len(u) > 1 else None
 
     puntos = _Uniones()
     cables = []
@@ -377,7 +401,13 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
         at = _hijo(s, "at")
         esp = _hijo(s, "mirror")
         unidad = int(_num(_hijo(s, "unit")[1])) if _hijo(s, "unit") else 1
-        sim = _Simbolo(_propiedad(s, "Reference"), lib_id, _propiedad(s, "Value"),
+        inst = _instancia(s)
+        ref = _propiedad(s, "Reference")
+        if inst is not None and _hijo(inst, "reference") is not None:
+            ref = str(_hijo(inst, "reference")[1])
+            if _hijo(inst, "unit") is not None:
+                unidad = int(_num(_hijo(inst, "unit")[1]))
+        sim = _Simbolo(ref, lib_id, _propiedad(s, "Value"),
                        _xy(at), _num(at[3]) if len(at) > 3 else 0.0,
                        str(esp[1]) if esp else "", unidad)
         pines = libs.get(lib_id)
@@ -390,7 +420,8 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
             continue
         sim.pines = {num: (nom, posicion_pin(p, sim.en, sim.angulo, sim.espejo))
                      for num, (nom, p, _u) in pines.items()}
-        if lib_id.lower().startswith("power:") or sim.ref.startswith("#PWR") or sim.ref.startswith("#FLG"):
+        if (lib_id in de_potencia or lib_id.lower().startswith("power:")
+                or sim.ref.startswith("#PWR") or sim.ref.startswith("#FLG")):
             if sim.ref.startswith("#FLG") or "PWR_FLAG" in lib_id.upper():
                 continue                                    # bandera de ERC: no es una red
             for _num_, (_nom, p) in sim.pines.items():
@@ -404,11 +435,18 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
         for a, b in cables:
             if _sobre_segmento(p, a, b):
                 puntos.une(("p",) + _clave(p), ("p",) + _clave(a))
-    # etiquetas con el mismo texto: la misma red
+    # etiquetas con el mismo texto (exacto, como KiCad): la misma red. Tierras de
+    # nombre distinto («GND» y «GNDPWR») son redes distintas en KiCad: solo una es el 0.
     por_texto: dict = {}
     for p, lista in nombres_red.items():
         for _prio, t in lista:
-            por_texto.setdefault(t.upper() if t.upper() in TIERRAS else t, []).append(p)
+            por_texto.setdefault(t, []).append(p)
+    tierras = {t for t in por_texto if t.upper() in TIERRAS}
+    tierra = next((t for t in ("GND", "0") if t in tierras), min(tierras) if tierras else None)
+    if len(tierras) > 1:
+        avisos.append(f"tierras distintas en KiCad: «{tierra}» es el nodo 0; "
+                      + ", ".join(f"«{t}»" for t in sorted(tierras - {tierra}))
+                      + " quedan como redes propias (KiCad no las une)")
     for ps in por_texto.values():
         for p in ps[1:]:
             puntos.une(("p",) + ps[0], ("p",) + p)
@@ -420,11 +458,12 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
     nombre_de: dict = {}
     usados = set()
     for r, lista in candidatos.items():
-        if any(t.upper() in TIERRAS for _p, t in lista):
+        if any(t == tierra for _p, t in lista):
             nombre_de[r] = "0"
         else:
             prio = min(p for p, _t in lista)
-            nombre_de[r] = re.sub(r"\s+", "_", min(t for p, t in lista if p == prio))
+            n = re.sub(r"\s+", "_", min(t for p, t in lista if p == prio))
+            nombre_de[r] = n if n != "0" else "red_0"     # «0» sin ser la tierra elegida
         usados.add(nombre_de[r])
     contador = [0]
 

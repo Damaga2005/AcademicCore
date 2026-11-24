@@ -193,6 +193,26 @@ Decisiones del usuario sobre los límites que no coincidían con el spec:
   CI-15 sigue sin cerrar. No se ha ejecutado la CI de GitHub ni se ha probado en Windows.
   Siguen sin contrastar el transitorio de lo importado, `.include`/`.lib` y las fuentes `B`.
 
+## 2026-11-23 - Importador de KiCad comprobado con kicad-cli 10.0.8 y esquemas reales: tres fallos de conexión corregidos
+
+- Oráculo local: `kicad-cli` 10.0.8 (Windows; antes solo 7.0.11). Con él, los 48 tests de
+  `test_circuits_ci7_ola46_kicad.py` pasan sin saltos.
+- Se importaron los 116 `.kicad_sch` reales del PC (demos de KiCad 10 y un ejemplo de
+  ngspice) y, en los 22 de una hoja con algo importable, se comparó la partición de pines
+  (solo las piezas importadas) con la netlist de `kicad-cli`. **3 diferían**; causas y arreglo
+  en `importa_kicad.py`:
+  - `smps-com`: fichero de dos proyectos; la referencia buena está en `instances` para la ruta
+    de la hoja raíz, no en `property "Reference"` (siete «R2»). Se lee de ahí (y de
+    `symbol_instances` en KiCad 6).
+  - `interf_u`: símbolos de alimentación de otra biblioteca (`interf_u:GND`, `#019`) no se
+    reconocían; ahora vale la marca `(power)` de `lib_symbols`.
+  - `Q17ng`: `GND` y `GNDPWR` se unían en el nodo 0 y cortocircuitaban R32; KiCad las tiene
+    como redes distintas. Solo una tierra es el 0 (`GND`/`0` si está) y las demás quedan como
+    redes propias, con aviso. Las etiquetas se unen por texto exacto.
+- Tras el arreglo: 22 de 22 coinciden con KiCad; 0 excepciones no controladas en los 116.
+  Tres tests de regresión nuevos (fallan con el código anterior). Sin comparar: las 28 hojas
+  jerárquicas (no se importan) y 66 ficheros sin nada importable (falla cerrado).
+
 ## 2026-11-22 - Dos fallos previos de la regresión revisados: precisión de mpmath y arranque de la trapezoidal
 
 - **Tests dependientes del orden (12 en el registro de la fase 5a):** muchos ficheros fijan

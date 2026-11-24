@@ -40,6 +40,7 @@ LIBS = {
     "Simulation_SPICE:IDC": [("1", "~", 0, 5.08), ("2", "~", 0, -5.08)],
     "power:GND": [("1", "GND", 0, 0)],
     "power:VCC": [("1", "VCC", 0, 0)],
+    "power:GNDPWR": [("1", "GNDPWR", 0, 0)],
     "Amplifier_Operational:LM358": [("1", "~", 7.62, 0), ("2", "-", -7.62, -2.54), ("3", "+", -7.62, 2.54),
                                     ("5", "+", -7.62, 2.54)],
 }
@@ -245,6 +246,54 @@ def test_cables_en_t_cruce_sin_union_y_alimentacion(tmp_path):
     s[4] = ("power:VCC", "#PWR1", "VCC", 145, 80, 0, "", 1)
     s[5] = ("power:GND", "#PWR2", "GND", p[("R2", "2")][0], 140, 0, "", 1)
     _compara(_esquema(s, cables), tmp_path, {"R1", "R2", "R3", "R4"})
+
+
+# ── regresiones halladas con los esquemas reales de KiCad 10.0.8 (demos) ─────
+
+
+def _kicad_opcional(texto, tmp_path, refs):
+    return _compara(texto, tmp_path, refs) if KICAD else importa_kicad(texto, "e")
+
+
+def test_referencia_de_la_instancia_de_la_hoja_raiz(tmp_path):
+    """demos/.../boost/smps-com: un fichero de dos proyectos; la «property
+    Reference» es la del otro proyecto (siete «R2») y la buena está en ``instances``."""
+    texto = _divisor()
+    # la propiedad dice R1 en las dos resistencias; la instancia de otro proyecto
+    # (otra ruta) dice R9: solo vale la de la ruta de la hoja raíz
+    texto = texto.replace('(property "Reference" "R2"', '(property "Reference" "R1"')
+    texto = texto.replace('(instances (project "p"',
+                          '(instances (project "otro" (path "/00000000-0000-0000-0000-000000000000" '
+                          '(reference "R9") (unit 1))) (project "p"')
+    imp = _kicad_opcional(texto, tmp_path, {"V1", "R1", "R2"})
+    comp = {x.ref: x for x in imp.circuito.components}
+    assert set(comp) == {"V1", "R1", "R2"}
+    assert comp["R2"].pins["2"] == "0" and comp["R1"].pins["2"] == "out" == comp["R2"].pins["1"]
+
+
+def test_alimentacion_marcada_power_de_otra_biblioteca(tmp_path):
+    """demos/interf_u: «interf_u:GND» (con «(power)») y referencia «#019»."""
+    texto = _divisor().replace("power:GND", "interf_u:GND").replace('"#PWR01"', '"#019"')
+    assert "(power)" in texto
+    imp = _kicad_opcional(texto, tmp_path, {"V1", "R1", "R2"})
+    comp = {x.ref: x for x in imp.circuito.components}
+    assert comp["R2"].pins["2"] == "0" == comp["V1"].pins["-"]
+    assert not any("tierra" in a for a in imp.avisos)
+
+
+def test_tierras_de_nombre_distinto_no_se_unen(tmp_path):
+    """demos/simulation/q17: R32 entre GND y GNDPWR; unirlas la cortocircuitaba."""
+    a, b = _pin_xy("Device:R", "1", 76.2, 63.5, 0, ""), _pin_xy("Device:R", "2", 76.2, 63.5, 0, "")
+    s = [("Device:R", "R1", "1k", 76.2, 63.5, 0, "", 1),
+         ("power:GND", "#PWR1", "GND", *a, 0, "", 1), ("power:GNDPWR", "#PWR2", "GNDPWR", *b, 0, "", 1)]
+    imp = _kicad_opcional(_esquema(s), tmp_path, {"R1"})
+    r1 = imp.circuito.components[0]
+    assert r1.pins == {"1": "0", "2": "GNDPWR"}
+    assert any("GNDPWR" in a and "no las une" in a for a in imp.avisos)
+    # sin GND, la única tierra es el 0 (como antes)
+    s[1] = ("power:GNDPWR", "#PWR1", "GNDPWR", *a, 0, "", 1)
+    imp = importa_kicad(_esquema(s), "e")
+    assert imp.circuito.components[0].pins == {"1": "0", "2": "0"}
 
 
 @necesita_kicad
