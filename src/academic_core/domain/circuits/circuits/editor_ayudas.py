@@ -188,6 +188,11 @@ NOMBRE_PIN = {
           "3": "puerto 2 positivo", "4": "puerto 2 negativo"},
 }
 
+#: §17.8 (CI-16 B2): los otros nombres de los pines de MOS y JFET que se admiten al cablear
+#: (`glosario.TERMINOS_DOBLES`; el pin S se lee «fuente», el spec dice «surtidor»)
+_FET_DOBLE = {"D": ("drain",), "G": ("gate",), "S": ("surtidor", "source")}
+ALIAS_PIN_DOBLE = {"M": _FET_DOBLE, "J": _FET_DOBLE}
+
 
 def nombre_red(red: str) -> str:
     """La red tal como se lee: el nodo de referencia ``0`` es «GND»."""
@@ -292,6 +297,8 @@ def _pin_por_nombre(circuito: Circuit, texto: str):
         if p.upper() == pin_t.upper():
             return comp.ref, p
     alias = {_sin_tildes(n): p for p, n in NOMBRE_PIN.get(comp.type.upper(), {}).items()}
+    for p, nombres in ALIAS_PIN_DOBLE.get(comp.type.upper(), {}).items():
+        alias.update({_sin_tildes(n): p for n in nombres})
     if _sin_tildes(pin_t) in alias:
         return comp.ref, alias[_sin_tildes(pin_t)]
     leidos = NOMBRE_PIN.get(comp.type.upper(), {})

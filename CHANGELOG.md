@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 B2: términos dobles en la búsqueda
+
+- «ripple» no encontraba las calculadoras de «rizado», ni «slew rate» la de «slew», y la paleta
+  «/» no aceptaba «M1.drain» ni «M1.surtidor». Tabla única `glosario.TERMINOS_DOBLES` (los cinco
+  pares de §17.8); el buscador de calculadoras compara sin tildes con todas las formas y los
+  pines de MOS y JFET admiten drain, gate, surtidor y source.
+- `tests/test_circuits_ci16_terminos_dobles.py` (19); falla con el código anterior.
+- Sin hacer: la ayuda no muestra el inglés entre paréntesis. Para B1: el pin S se lee «fuente» y
+  el spec dice «surtidor». Matriz CI-16: hecho 25, parcial 6, no hecho 10, previo 21.
+
 ## 2026-11-24 - Circuitos, CI-16 B4: netlists exportados en ASCII
 
 - Los netlists de LTspice y PSpice salían con «traducción de §7.6.3» en la cabecera, y todo
