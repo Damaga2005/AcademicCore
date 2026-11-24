@@ -7,8 +7,9 @@
   `salidas.a_ascii` (µ→u, Ω→ohm, °→deg, sin acentos) se aplica al exportar el netlist SPICE y
   el jerárquico; el contraste con ngspice no cambia. Si dos nombres distintos quedan iguales en
   ASCII, la exportación se rechaza en vez de unir dos redes.
-- `tests/test_circuits_ci16_ascii_exportacion.py` (14).
-- La lista de materiales en CSV sigue en UTF-8 sin BOM, con `kΩ`: pendiente de decidir.
+- La lista de materiales en CSV conserva `kΩ` y, por decisión del usuario, se guarda en UTF-8
+  con BOM: sin ella Excel en Windows la leía en cp1252 («kÎ©»). Los netlists, sin BOM.
+- `tests/test_circuits_ci16_ascii_exportacion.py` (17), también por el botón de exportar.
   Matriz CI-16: hecho 24, parcial 6, no hecho 11, previo 21.
 
 ## 2026-11-24 - Circuitos, CI-16 D7: sin telemetría del contenido de los diseños

@@ -2903,7 +2903,9 @@ class EngineeringPanel(QWidget):
             if clave == "informe":
                 path = str(self.guardar_informe(path, elegido))
             else:
-                Path(path).write_text(texto, encoding="utf-8", newline="\n")
+                # la BOM lleva BOM: sin ella Excel lee «kΩ» como «kÎ©» (CI-16 B4)
+                Path(path).write_text(texto, encoding="utf-8-sig" if clave == "bom" else "utf-8",
+                                      newline="\n")
         except InterruptedError:
             return                       # el usuario no quiso sobrescribir
         except Exception as e:

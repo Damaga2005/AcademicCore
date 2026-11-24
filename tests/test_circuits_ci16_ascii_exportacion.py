@@ -7,7 +7,8 @@ y los demás diálogos) y qué codificación pide cada formato:
 * **ASCII**: netlist SPICE (`.cir`/`.sp`, ngspice, LTspice y PSpice) y netlist jerárquico
   (`.cir`/`.net`). LTspice y PSpice no leen UTF-8: antes salía «traducción de §7.6.3».
 * **UTF-8 a propósito**: Markdown, HTML, LaTeX, DOCX, PDF, SVG, JSON, `circuits/1` y la
-  lista de materiales en CSV (`kΩ`, fijado en `test_circuits_salidas.py`).
+  lista de materiales en CSV (`kΩ`, fijado en `test_circuits_salidas.py`), que al guardarse
+  lleva BOM para Excel (decisión del usuario, 2026-11-24).
 """
 
 from __future__ import annotations
@@ -83,3 +84,38 @@ def test_el_netlist_jerarquico_exportado_es_ascii(core):
 
 def test_la_lista_de_materiales_sigue_en_utf8(core):
     assert "kΩ" in core.engineering.bom_csv("P", "divisor_señal")
+
+
+@pytest.mark.parametrize("clave, bom_esperada", [("bom", True), ("netlist", False), ("spice", False)])
+def test_al_guardar_solo_la_lista_de_materiales_lleva_bom(qtbot, core, tmp_path, monkeypatch, clave,
+                                                         bom_esperada):
+    """La CSV de materiales en UTF-8 **con BOM** (decisión del usuario, 2026-11-24): sin ella
+    Excel en Windows la lee en cp1252 y «kΩ» sale como «kÎ©». Los netlists, sin BOM."""
+    pytest.importorskip("PySide6")
+    from PySide6 import QtWidgets
+    from academic_core.ui import circuits as C
+    from academic_core.ui.circuits import EngineeringPanel
+    panel = EngineeringPanel(core)
+    qtbot.addWidget(panel)
+    panel.refresh_projects()
+    panel.projects.setCurrentRow(panel._pnames.index("P"))
+    panel.circuits.setCurrentRow(0)
+    ruta = tmp_path / f"salida.{clave}"
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName",
+                        staticmethod(lambda *a, **k: (str(ruta), "")))
+    monkeypatch.setattr(QtWidgets.QInputDialog, "getItem",
+                        staticmethod(lambda *a, **k: (a[3][0] if len(a) > 3 else "ngspice", True)))
+    errores = []
+    monkeypatch.setattr(C, "show_ui_error", lambda *a, **k: errores.append(a))
+    monkeypatch.setattr(C, "information", lambda *a, **k: None)
+    textos = {"bom": core.engineering.bom_csv("P", "divisor_señal"),
+              "netlist": core.engineering.netlist_jerarquico("P", "divisor_señal"),
+              "spice": core.engineering.spice_netlist("P", "divisor_señal")}
+    panel._exportar_salida(clave, textos[clave])
+    assert errores == []
+    crudo = ruta.read_bytes()
+    assert crudo.startswith(b"\xef\xbb\xbf") is bom_esperada
+    if clave == "bom":
+        assert "kΩ" in crudo.decode("utf-8-sig") and "kΩ".encode("utf-8") in crudo
+    else:
+        assert all(b < 128 for b in crudo)
