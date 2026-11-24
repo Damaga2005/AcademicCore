@@ -106,6 +106,11 @@ def log_frequencies(start, ppd: int, n: int) -> list:
         raise BodeError(f"points-per-decade must be an integer >= 1, got {ppd!r}")
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
         raise BodeError(f"point count must be an integer >= 1, got {n!r}")
+    from academic_core.domain.circuits.ac.response import MAX_AC_SWEEP_POINTS
+    if n > MAX_AC_SWEEP_POINTS:                 # CI-16 E3: refused before building the grid
+        raise BodeError(
+            f"el barrido supera {MAX_AC_SWEEP_POINTS:_} puntos".replace("_", "\u00a0")
+            + "; reduce la densidad o el intervalo")
     ctx = make_context()
     g = make_context(_GUARD_DIGITS)
     start_base = _base_hz(q)

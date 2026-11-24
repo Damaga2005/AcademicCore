@@ -41,6 +41,7 @@ missing value.
 
 from __future__ import annotations
 
+import threading
 from decimal import Decimal
 
 from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
@@ -63,6 +64,23 @@ def _max_entry_sqmod(rows: tuple[tuple[DecimalComplex, ...], ...]) -> Decimal:
     return best
 
 
+# CI-16 E4 (§19.4 «reutilización de factorización»): the elimination of ``A`` (scales,
+# pivot order, multipliers) depends on ``A`` alone. When the same ``A`` comes back (a
+# fixed-step linear transient solves it once per step), the recorded operations are
+# **replayed on the new b in the same order**, so every result field is bit-identical to a
+# full solve. The residual, backward error and status are still computed per call on the
+# original system: the verification is not cached. One entry per thread, full rank only.
+# The key is the **representation** of every entry of ``A`` (``Decimal.as_tuple``: sign,
+# digits, exponent), not its value: ``Decimal("1.0") == Decimal("1.00")`` and ``-0 == 0``
+# are true, and reusing operations recorded for another representation could change the
+# exponent of a result. Plus the context's precision and rounding.
+_CACHE = threading.local()
+
+
+def _representation(A) -> tuple:
+    return tuple(tuple((e.re.as_tuple(), e.im.as_tuple()) for e in row) for row in A)
+
+
 def hp_solve(
     A: tuple[tuple[DecimalComplex, ...], ...],
     b: tuple[DecimalComplex, ...],
@@ -74,6 +92,47 @@ def hp_solve(
     growth_factor, scales, and notes. Inputs are never mutated.
     """
     ctx = make_context()
+    key = (ctx.prec, ctx.rounding, _representation(A))
+    rec = getattr(_CACHE, "entry", None)
+    if rec is not None and rec[0] == key:
+        return _replay(rec[1], A, b, ctx)
+    out, record = _hp_solve_full(A, b, ctx)
+    if record is not None:
+        _CACHE.entry = (key, record)
+    return out
+
+
+def _replay(rec: dict, A, b, ctx) -> dict:
+    """The recorded elimination of ``A`` applied to ``b``: same ops, same order, same values."""
+    n = len(A)
+    row_scale, col_scale = rec["row_scale"], rec["col_scale"]
+    bcol = [DecimalComplex(ctx.multiply(row_scale[i], b[i].re),
+                           ctx.multiply(row_scale[i], b[i].im)) for i in range(n)]
+    growth_sq = rec["growth_A_sq"]
+    for e in bcol:
+        m = e.squared_modulus()
+        if m > growth_sq:
+            growth_sq = m
+    for row, best, piv, factors in rec["ops"]:
+        bcol[row], bcol[best] = bcol[best], bcol[row]
+        bcol[row] = bcol[row] / piv
+        m = bcol[row].squared_modulus()
+        if m > growth_sq:
+            growth_sq = m
+        for r, factor in factors:
+            bcol[r] = bcol[r] - factor * bcol[row]
+            m = bcol[r].squared_modulus()
+            if m > growth_sq:
+                growth_sq = m
+    growth = ctx.sqrt(growth_sq) if growth_sq != 0 else Decimal(0)
+    x_prime = [DecimalComplex.zero()] * n
+    for col, r in rec["pivot_row_of_col"].items():
+        x_prime[col] = bcol[r]
+    return _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, rec["amax"],
+                           rec["pivot_sqmods"], [rec["note0"]], ctx)
+
+
+def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
     n = len(A)
     notes: list[str] = []
     a2, b2, row_scale, col_scale = equilibrate(A, b)
@@ -84,6 +143,8 @@ def hp_solve(
     aug: list[list[DecimalComplex]] = [list(a2[i]) + [b2[i]] for i in range(n)]
     initial_sq = _max_entry_sqmod(a2)
     growth_sq = initial_sq
+    growth_A_sq = initial_sq          # the same maximum over the A-part only (for replay)
+    ops: list = []
     for e in b2:
         m = e.squared_modulus()
         if m > growth_sq:
@@ -105,20 +166,27 @@ def hp_solve(
         aug[row], aug[best] = aug[best], aug[row]
         piv = aug[row][col]
         aug[row] = [v / piv for v in aug[row]]
-        for v in aug[row]:
+        for k, v in enumerate(aug[row]):
             m = v.squared_modulus()
             if m > growth_sq:
                 growth_sq = m
+            if k < n and m > growth_A_sq:
+                growth_A_sq = m
+        factors = []
         for r in range(n):
             if r == row:
                 continue
             factor = aug[r][col]
             if not factor.is_zero_exact():
+                factors.append((r, factor))
                 aug[r] = [aug[r][k] - factor * aug[row][k] for k in range(n + 1)]
-                for v in aug[r]:
+                for k, v in enumerate(aug[r]):
                     m = v.squared_modulus()
                     if m > growth_sq:
                         growth_sq = m
+                    if k < n and m > growth_A_sq:
+                        growth_A_sq = m
+        ops.append((row, best, piv, tuple(factors)))
         pivot_row_of_col[col] = row
         pivot_sqmods.append(bestm)
         row += 1
@@ -160,7 +228,7 @@ def hp_solve(
                 "nonzero right-hand side and no conflicting uncertainty evidence"
             )
             return _base(status=SolveStatus.INCONSISTENT, rank_A=rank_A,
-                         rank_augmented=rank_aug + 1, notes=tuple(notes))
+                         rank_augmented=rank_aug + 1, notes=tuple(notes)), None
         if inconsistent or uncertain_rows:
             notes.append(
                 "rank-deficient elimination with contradictory or "
@@ -169,15 +237,36 @@ def hp_solve(
             )
             return _base(status=SolveStatus.NUMERICALLY_UNCERTAIN, rank_A=rank_A,
                          rank_augmented=rank_aug + (1 if inconsistent else 0),
-                         notes=tuple(notes))
+                         notes=tuple(notes)), None
         notes.append("structural rank deficiency with consistent right-hand side")
         return _base(status=SolveStatus.SINGULAR, rank_A=rank_A,
-                     rank_augmented=rank_aug, notes=tuple(notes))
+                     rank_augmented=rank_aug, notes=tuple(notes)), None
 
     # Full rank: recover solution and check the evidence.
     x_prime = [DecimalComplex.zero()] * n
     for col, r in pivot_row_of_col.items():
         x_prime[col] = aug[r][n]
+    record = {"row_scale": row_scale, "col_scale": col_scale, "growth_A_sq": growth_A_sq,
+              "ops": tuple(ops), "pivot_row_of_col": dict(pivot_row_of_col),
+              "pivot_sqmods": tuple(pivot_sqmods), "amax": amax, "note0": notes[0]}
+    return _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, amax,
+                           list(pivot_sqmods), notes, ctx), record
+
+
+def _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, amax, pivot_sqmods,
+                    notes: list, ctx) -> dict:
+    """From the scaled solution to the verified result (shared by full solve and replay)."""
+    n = len(A)
+
+    def _base(**over):
+        out = dict(
+            rank_A=None, rank_augmented=None, solution=None, residual=None,
+            residual_norm=None, backward_error=None, growth_factor=growth,
+            row_scale=row_scale, col_scale=col_scale, notes=tuple(notes),
+        )
+        out.update(over)
+        return out
+
     x = unscale(tuple(x_prime), col_scale)
     residual = _residual(A, b, x)
     residual_norm = Decimal(0)

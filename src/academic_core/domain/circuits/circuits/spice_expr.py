@@ -29,8 +29,9 @@ FUNCIONES = {"sqrt": 1, "abs": 1, "exp": 1, "ln": 1, "log": 1, "log10": 1,
 CONSTANTES = {"pi": Decimal("3.1415926535897932384626433832795028841971693993751")}
 
 PRECISION = 50
-#: tope de la cadena de una expresión y de la profundidad de paréntesis
-MAX_LONGITUD = 2000
+#: tope de la cadena de una expresión (§19.2: 4 096 caracteres; antes 2 000, CI-16 E9,
+#: 2026-11-23) y de la profundidad de paréntesis
+MAX_LONGITUD = 4096
 MAX_PROFUNDIDAD = 64
 
 _SUF = (("MEG", Decimal(10) ** 6), ("MIL", Decimal("25.4e-6")),

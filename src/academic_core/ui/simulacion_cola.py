@@ -28,10 +28,13 @@ from PySide6.QtWidgets import (
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from academic_core.application.plazo import MAX_OPERACION_S
+
 TIPOS = ("OP", "DC", "TRAN", "MC")
 COLUMNAS = ("trabajo", "análisis", "estado", "progreso", "código")
-#: plazo por defecto de cada trabajo (s); se puede reanudar si se agota
-PLAZO_S = 120.0
+#: plazo por defecto de cada trabajo (s); se puede reanudar si se agota.
+#: CI-16 E10 (2026-11-23): 120 → 60, el tope de §19.2 (`application.plazo.MAX_OPERACION_S`)
+PLAZO_S = MAX_OPERACION_S
 
 
 def plantilla(tipo: str, circuito) -> dict:
@@ -310,6 +313,7 @@ class PanelEnlaces(QWidget):
         self.tabla = QTableWidget(0, len(COLUMNAS_ENLACES))
         self.tabla.setHorizontalHeaderLabels(list(COLUMNAS_ENLACES))
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tabla.setAccessibleName("Informes de simulación enlazados con un ejercicio")  # §17.7
         self.mensaje = QLabel("")
         self.mensaje.setWordWrap(True)
         lay.addWidget(self.tabla)

@@ -198,7 +198,7 @@ quit
 .endc
 .end
 """
-    res = b.run(loop_netlist, keep_workspace=False)
+    res = b._ejecuta(loop_netlist, keep_workspace=False)  # CI-16 D4: run() filtra .control
     assert res.status == "TIMEOUT"
     assert res.status != "COMPLETED"
     assert not Path(res.workspace).exists()
@@ -232,7 +232,7 @@ quit
 
     thread = threading.Thread(target=cancel_worker)
     thread.start()
-    res = b.run(loop_netlist, keep_workspace=False)
+    res = b._ejecuta(loop_netlist, keep_workspace=False)  # CI-16 D4: run() filtra .control
     thread.join()
 
     assert res.status == "CANCELLED"

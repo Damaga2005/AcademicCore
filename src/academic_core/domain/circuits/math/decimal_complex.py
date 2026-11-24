@@ -95,6 +95,19 @@ def decimal_modulus_of_fractions(re: Fraction, im: Fraction) -> Decimal:
     return ctx.sqrt(value)
 
 
+def _mk(re: Decimal, im: Decimal) -> "DecimalComplex":
+    """Internal constructor for results of ``decimal.Context`` operations.
+
+    CI-16 E4 (performance): those are ``Decimal`` by construction, so the public
+    validation of ``__post_init__`` (which would accept them unchanged) is skipped. Never
+    used with outside values.
+    """
+    z = object.__new__(DecimalComplex)
+    object.__setattr__(z, "re", re)
+    object.__setattr__(z, "im", im)
+    return z
+
+
 @dataclass(frozen=True)
 class DecimalComplex:
     re: Decimal
@@ -176,20 +189,25 @@ class DecimalComplex:
         return None
 
     def _binary(self, other: object, op: str):
-        coerced = self._as_complex(other)
-        if coerced is None:
-            return NotImplemented
-        rhs, _ = coerced
+        # CI-16 E4 (rendimiento): un DecimalComplex no necesita la coerción general;
+        # el resultado es el mismo (misma rama, mismas operaciones Decimal)
+        if type(other) is DecimalComplex:
+            rhs = other
+        else:
+            coerced = self._as_complex(other)
+            if coerced is None:
+                return NotImplemented
+            rhs, _ = coerced
         ctx = make_context()
         a, b, c, d = self.re, self.im, rhs.re, rhs.im
         if not b and not d:
             zero = Decimal(0)
             if op == "+":
-                return DecimalComplex(ctx.add(a, c), zero)
+                return _mk(ctx.add(a, c), zero)
             if op == "-":
-                return DecimalComplex(ctx.subtract(a, c), zero)
+                return _mk(ctx.subtract(a, c), zero)
             if op == "*":
-                return DecimalComplex(ctx.multiply(a, c), zero)
+                return _mk(ctx.multiply(a, c), zero)
             if op == "/":
                 if c == 0:
                     raise ZeroDivisionError(
@@ -197,15 +215,15 @@ class DecimalComplex:
                         "near-zero denominators are NOT collapsed to zero here "
                         "(singularity policy belongs to the solver layer)"
                     )
-                return DecimalComplex(ctx.divide(a, c), zero)
+                return _mk(ctx.divide(a, c), zero)
         if op == "+":
-            return DecimalComplex(ctx.add(a, c), ctx.add(b, d))
+            return _mk(ctx.add(a, c), ctx.add(b, d))
         if op == "-":
-            return DecimalComplex(ctx.subtract(a, c), ctx.subtract(b, d))
+            return _mk(ctx.subtract(a, c), ctx.subtract(b, d))
         if op == "*":
             re = ctx.subtract(ctx.multiply(a, c), ctx.multiply(b, d))
             im = ctx.add(ctx.multiply(a, d), ctx.multiply(b, c))
-            return DecimalComplex(re, im)
+            return _mk(re, im)
         if op == "/":
             denom = ctx.add(ctx.multiply(c, c), ctx.multiply(d, d))
             if denom == 0:
@@ -220,7 +238,7 @@ class DecimalComplex:
             im = ctx.divide(
                 ctx.subtract(ctx.multiply(b, c), ctx.multiply(a, d)), denom
             )
-            return DecimalComplex(re, im)
+            return _mk(re, im)
         raise AssertionError(f"unknown op {op}")  # pragma: no cover
 
     def _reflected(self, other: object, op: str):

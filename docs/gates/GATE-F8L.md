@@ -271,3 +271,16 @@ The verdict above is historical; these were not exercised by its tests.
   1 skipped.
 - Engine version bumped to `f8l-transient/1.2` (a run whose `tstop` was
   within `1E-12·h` of a step boundary has one fewer sample).
+
+## Addendum 2026-11-23 (CI-16 E4): step budget and memory budget
+
+By decision of the user, `MAX_TRANSIENT_STEPS` goes from 100 000 to 1 000 000. This is an
+intermediate point; the target of `CIRCUITS_LAB.md` §19.2 is 5 000 000.
+- **Memory budget:** a new `MAX_TRANSIENT_SAMPLES = 4 000 000` (steps × unknowns). The history
+  costs about 450–480 bytes per step and unknown (measured), so the budget is about 2 GB. Either
+  bound returns `MAX_STEPS` with its diagnostic.
+- **Shared change:** the linear solves of a fixed-step linear run reuse the elimination of the
+  identical matrix (`linsolve/high_precision.py`). Results are bit-identical; a differential
+  test compares the representation of every field.
+- **Speed:** about 0.37 → 0.25 ms per step on a 3-node RC. Neither measurement was taken on the
+  reference machine.

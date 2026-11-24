@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: MIT
+"""CI-16 D10 (§19.1): «numpy, scipy, sympy y mpmath solo como oráculos opcionales de pruebas».
+
+Método: en un subproceso se **bloquean** esas cuatro (como si no estuvieran instaladas) y se importan
+los 900 módulos de `academic_core` (`circuits_sin_cientificas.py`). Hallazgos del 2026-11-23:
+* solo dos módulos no se importan, `ciclo_limite_opamp` y `ciclo_limite_real` (CI-AN-36), que usan
+  numpy en todo su cálculo. **Ningún módulo de `src` los importa**: solo las pruebas. La aplicación
+  arranca y funciona sin numpy, pero esos dos motores no son usables sin él (hueco declarado);
+* `laplace._parte_en_cuadraticas` importaba mpmath al llamarse: sin él, «Laplace…» habría fallado
+  con `ModuleNotFoundError`. Ahora falla cerrado: el factor queda sin separar y se rehúsa con
+  `EntradaInvalida`, el mismo camino que cuando las raíces no salen.
+
+Qué **no** cubre: que cada función de `src` funcione sin ellas (solo la importación y el caso de
+Laplace); las importaciones de `signals/` y `physics/` son de otros laboratorios (`signals` ya tiene
+su respaldo sin numpy).
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+SRC = RAIZ / "src"
+AYUDANTE = Path(__file__).with_name("circuits_sin_cientificas.py")
+
+#: hueco declarado (matriz CI-16, D10): necesitan numpy y nadie en `src` los importa
+SOLO_CON_NUMPY = {"academic_core.domain.circuits.circuits.ciclo_limite_opamp",
+                  "academic_core.domain.circuits.circuits.ciclo_limite_real"}
+
+
+def _subproceso(*args, codigo: str | None = None) -> str:
+    entorno = {"PYTHONPATH": f"{SRC}:{AYUDANTE.parent}", "QT_QPA_PLATFORM": "offscreen",
+               "PATH": "/usr/bin:/bin"}
+    orden = [sys.executable, "-c", codigo] if codigo else [sys.executable, str(AYUDANTE), *args]
+    r = subprocess.run(orden, capture_output=True, text=True, timeout=600, env=entorno,
+                       cwd=RAIZ, check=False)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return r.stdout
+
+
+def test_sin_dependencias_cientificas_solo_fallan_los_dos_declarados():
+    salida = json.loads(_subproceso())
+    assert len(salida) > 800                      # recorrió el paquete, no un trozo
+    fallan = {m for m, e in salida.items() if e}
+    assert fallan == SOLO_CON_NUMPY, {m: salida[m] for m in fallan ^ SOLO_CON_NUMPY}
+
+
+def test_ningun_modulo_de_src_importa_los_que_necesitan_numpy():
+    cortos = {m.rsplit(".", 1)[1] for m in SOLO_CON_NUMPY}
+    usos = []
+    for f in SRC.rglob("*.py"):
+        mod = ".".join(f.relative_to(SRC).with_suffix("").parts)
+        if mod in SOLO_CON_NUMPY:
+            continue
+        for nodo in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            nombres = []
+            if isinstance(nodo, ast.ImportFrom):
+                nombres = [nodo.module or ""] + [a.name for a in nodo.names]
+            elif isinstance(nodo, ast.Import):
+                nombres = [a.name for a in nodo.names]
+            if any(n.rsplit(".", 1)[-1] in cortos for n in nombres):
+                usos.append((mod, nombres))
+    assert usos == []
+
+
+def test_las_dependencias_de_la_aplicacion_no_incluyen_las_cientificas():
+    proyecto = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    todas = proyecto["dependencies"] + [d for g in proyecto.get("optional-dependencies", {}).values()
+                                        for d in g]
+    nombres = {d.split(">")[0].split("=")[0].split("<")[0].strip().lower() for d in todas}
+    assert not nombres & {"numpy", "scipy", "sympy", "mpmath"}
+
+
+def test_laplace_sin_mpmath_rehusa_en_vez_de_romper():
+    codigo = """
+import circuits_sin_cientificas as B
+B.instala()
+from fractions import Fraction as F
+from academic_core.domain.circuits.circuits import laplace as L
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+P = lambda *c: tuple(F(x) for x in c)
+# (s+2)(s^2+1): racional + cuadrática sola, sin mpmath
+lin, cuads = L.factoriza_completa(P(1, 2, 1, 2))
+assert lin == [(F(-2), 1)] and len(cuads) == 1, (lin, cuads)
+# (s^2+1)(2s^2+s+5): cuártico con dos cuadráticas escondidas; separarlas pide mpmath
+try:
+    L.factoriza_completa(P(2, 1, 7, 1, 5))
+except EntradaInvalida as e:
+    print("rehusa:", e)
+else:
+    raise SystemExit("sin mpmath debía rehusar")
+"""
+    salida = _subproceso(codigo=codigo)
+    assert "rehusa: factor de grado 4" in salida, salida
+
+
+def test_con_mpmath_el_mismo_cuartico_se_separa():
+    """El contraste: el rechazo de arriba es por faltar mpmath, no por el polinomio."""
+    import pytest
+    pytest.importorskip("mpmath")
+    from fractions import Fraction as F
+
+    from academic_core.domain.circuits.circuits import laplace as L
+    lin, cuads = L.factoriza_completa(tuple(F(x) for x in (2, 1, 7, 1, 5)))
+    assert lin == [] and len(cuads) == 2

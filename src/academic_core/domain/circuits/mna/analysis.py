@@ -80,7 +80,9 @@ from academic_core.domain.circuits.units import (
 ENGINE_VERSION = "f8m-analysis/1.0"
 
 MAX_SWEEP_POINTS = 2000
-MAX_MC_ITERATIONS = 10000
+# CI-16 E6 (2026-11-23, CIRCUITS_LAB.md §19.2): 10 000 → 100 000 (OP/AC). Measured on a
+# divider: ~0.9 ms and ~3 KB per sample, i.e. ~90 s and ~300 MB at the bound.
+MAX_MC_ITERATIONS = 100_000
 MAX_WORST_PARAMS = 10
 
 CORNER_HONESTY = ("corner extremum over the enumerated 2^k corners only; "

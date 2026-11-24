@@ -1168,7 +1168,7 @@ class TestMonteCarlo:
         c = divider()
         d = ((addr("R1"), UniformDist(D(900), D(1100))),)
         obs = (obs_v("out"),)
-        assert MAX_MC_ITERATIONS == 10000
+        assert MAX_MC_ITERATIONS == 100_000      # CI-16 E6 (2026-11-23): antes 10 000
         cases = {
             "missing seed": MCConfig(5, d, None, obs),
             "negative seed": MCConfig(5, d, -1, obs),

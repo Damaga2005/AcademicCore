@@ -243,7 +243,8 @@ def test_si_ya_habia_un_mp4_un_fallo_no_lo_rompe(qapp, tmp_path, monkeypatch):
     destino.write_bytes(b"anterior")
     monkeypatch.setattr(E, "ffmpeg", lambda: shutil.which("false"))
     with pytest.raises(OSError):
-        E.exporta_pasos(B.pasos(rc(), "continua"), destino, ancho=160, alto=100)
+        E.exporta_pasos(B.pasos(rc(), "continua"), destino, ancho=160, alto=100,
+                        sobrescribir=True)      # que falle ffmpeg, no la comprobación de destino
     assert destino.read_bytes() == b"anterior"
 
 

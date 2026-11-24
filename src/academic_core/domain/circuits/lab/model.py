@@ -836,6 +836,12 @@ class AnalysisSpec:
         if kind == AnalysisKind.AC_SWEEP:
             if not self.frequencies or not all(isinstance(f, Quantity) for f in self.frequencies):
                 raise LabConfigError(INVALID_ANALYSIS, "AC_SWEEP needs a non-empty frequency tuple")
+            from academic_core.domain.circuits.ac.response import MAX_AC_SWEEP_POINTS
+            if len(self.frequencies) > MAX_AC_SWEEP_POINTS:   # CI-16 E3 (§19.2)
+                raise LabConfigError(
+                    INVALID_ANALYSIS,
+                    f"el barrido supera {MAX_AC_SWEEP_POINTS:_} puntos".replace("_", "\u00a0")
+                    + "; reduce la densidad o el intervalo")
             for f in self.frequencies:
                 if f.dimension != FREQUENCY or not f.to_base().is_finite() \
                         or not f.to_base() > 0:

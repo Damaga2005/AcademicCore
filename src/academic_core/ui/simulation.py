@@ -14,10 +14,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from academic_core.ui.calculo_en_hilo import fila_de_cancelar
 from academic_core.ui.errors import show_ui_error
 from academic_core.ui.state import UiState, set_busy
 from academic_core.ui.theme import apply_status_style
 from academic_core.ui.workers import ServiceWorker
+
+#: CI-16 E10: el estado que se muestra cuando la ejecución se detuvo
+_ESTADO_DETENIDO = {"AC-SIM-003": "TIEMPO AGOTADO", "AC-SIM-004": "CANCELADO"}
 
 
 SCENARIOS = (("ejemplo: divisor de tensión", "divider"), ("ejemplo: escalón RC", "rc-step"),
@@ -47,6 +51,7 @@ class SimulationPanel(QWidget):
         self.output = QTextEdit(readOnly=True)
         self.output.setObjectName("Output")
         self.output.setToolTip("Resultado de la simulación o error seguro para la interfaz")
+        self.output.setAccessibleName("Resultado de la simulación")      # CI-16 §17.7
         self.kit = LabKit(self, self.output)
 
         # -- Experiment: the circuit is a consequence of the analysis, shown, not chosen --
@@ -111,6 +116,15 @@ class SimulationPanel(QWidget):
         self.page_header = self.kit.page_header  # spec §8.3; «Encolar» joins it with the queue
         self.page_header.set_primary(self.btn_run)
         self.page_header.set_status(self.status)
+        # CI-16 E10 (§19.2): toda ejecución se detiene a los 60 s o al pulsar «Cancelar»
+        self.btn_cancelar = QPushButton("Cancelar")
+        self.btn_cancelar.setToolTip("Detiene la simulación en curso (se detiene sola a los 60 s)")
+        self.btn_cancelar.setEnabled(False)
+        self.btn_cancelar.clicked.connect(self.cancelar)
+        # fuera de la cabecera: sus acciones las fija §8.3; la fila solo se ve mientras corre
+        self.fila_cancelar = fila_de_cancelar(self.btn_cancelar)
+        self.kit.experiment.body.insertWidget(0, self.fila_cancelar)
+        self._detenedor = None
         self.btn_run.clicked.connect(self._run)
         self.kit.presenter.run_action = ("Ejecutar análisis", self._run)
         self.kit.presenter.clear()
@@ -300,8 +314,11 @@ class SimulationPanel(QWidget):
                                              self.source.currentText(), origen)
         realismo = (self.generador.rout(), self.multimetro.real.isChecked(),
                     self.scope.sonda_real(), self.generador.bw())
+        from academic_core.application.plazo import MAX_OPERACION_S, Detenedor
+        self._detenedor = Detenedor()
         worker = ServiceWorker(self._execute, kind,
-                               self.detail.toPlainText(), mine, realismo, mc)
+                               self.detail.toPlainText(), mine, realismo, mc
+                               ).limita(MAX_OPERACION_S, self._detenedor)
         worker.signals.finished.connect(self._on_result)
         worker.signals.failed.connect(self._on_error)
         self.pool.start(worker)
@@ -877,14 +894,24 @@ class SimulationPanel(QWidget):
         except Exception:  # noqa: BLE001 — sin medidas se muestran sin ellas
             return {}
 
+    def cancelar(self) -> None:
+        """CI-16 E10: detiene la ejecución en curso; llega como error AC-SIM-004."""
+        if self._detenedor is not None:
+            self._detenedor.cancelar()
+
     def _on_error(self, exc) -> None:
         ui = show_ui_error(self, exc, "Simulación")
         self.output.setPlainText(f"{ui.error_code}: {ui.safe_message}")
         self.kit.show_log()
-        self._set_state(UiState.ERROR, f"ERROR {ui.error_code}")
+        self._set_state(UiState.ERROR, _ESTADO_DETENIDO.get(ui.error_code, f"ERROR {ui.error_code}"))
 
     def _set_state(self, state: UiState, text: str) -> None:
         self.state = state
         self.status.setText(text)
         apply_status_style(self.status, state)
         set_busy(state, self.btn_run)
+        if hasattr(self, "btn_cancelar"):
+            self.btn_cancelar.setEnabled(state == UiState.RUNNING)
+            self.fila_cancelar.setVisible(state == UiState.RUNNING)
+            if state != UiState.RUNNING:
+                self._detenedor = None

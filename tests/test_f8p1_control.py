@@ -962,6 +962,7 @@ class TestRegressionPins:
         from academic_core.domain.circuits.mna import transient as TR
 
         assert TR.ENGINE_VERSION == "f8l-transient/1.3"  # 1.3 (CI-6 D12)
-        assert TR.MAX_TRANSIENT_STEPS == 100000
+        # CI-16 E4 (2026-11-23): 100 000 → 1 000 000, más el tope de memoria por muestras
+        assert TR.MAX_TRANSIENT_STEPS == 1_000_000 and TR.MAX_TRANSIENT_SAMPLES == 4_000_000
         h = TF_of((1,), (1, 1))
         assert h.evaluate(JC(0, 1)).re == D("0.5")

@@ -1,9 +1,9 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y quedan tres filas «parcial» (ver §5 y la matriz).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y queda una fila «parcial», la 2.10 (ver §5 y la matriz; la 2.2, SPICE, y la 2.7, exportación «por paso», pasaron a «hecho» el 2026-11-23, §6 y §7).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 59, parcial 3, no hecho 0, previo 0, n/a 2).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 61, parcial 1, no hecho 0, previo 0, n/a 2; actualizado el 2026-11-23).
 
 Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
 verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;
@@ -183,14 +183,14 @@ por versión y conversión a S; informe con pasos y resultados reales y el esque
 | Configuración regional `es_ES` sin probar | **hecho** (matriz 3.6), solo `es_ES` |
 | Migración con copia previa | **hecho en su sentido** (matriz 3.3): el origen no se toca; sin `schema` 2 real |
 | Nueve filas «previo» sin reauditar | **reauditadas ocho** (matriz 1.1, 1.11, 1.15, 2.3, 2.6, 2.8, 4.1, 4.3) con cuatro defectos previos hallados y corregidos (14–19 de §1); la novena, **2.7 (PNG/SVG de esquemas), queda «parcial»**: el esquema entero sí, la exportación «por paso» no |
-| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
+| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists; el 2026-11-23, prueba diferencial con 24 netlists generados en DC y AC, §6); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
 
 ### 5.2 Sigue abierto
 
 1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
 2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
 3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
-4. **Filas «parcial»** (3): SPICE (corrección solo en 4 netlists lineales en DC), exportación «por paso» de esquemas sin reauditar, y LTspice/KiCad/Falstad (solo robustez).
+4. **Filas «parcial»** (1; la de SPICE y la de la exportación «por paso» se cerraron el 2026-11-23, §6 y §7): LTspice/KiCad/Falstad (solo robustez).
 5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
 ## 6. Comandos y resultados (local, no CI)
@@ -227,3 +227,80 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -o
 
 Sin `scikit-rf` (medido simulando que `skrf` no se puede importar) las 248 pruebas de Touchstone se reparten así: 109 pasan, 67 se **saltan** y las 72 de los ficheros reales **ni se recogen** (la lista de
 ficheros sale del paquete): sin ese oráculo la evidencia de Touchstone es la de ida y vuelta, el lector de Señales y la cascada ABCD.
+
+## 6. Actualización del 2026-11-23: fila 2.2 (SPICE) de «parcial» a «hecho»
+
+Local, Linux, Python 3.13, ngspice 42 en el PATH. **No es CI.**
+
+- Nuevo `tests/test_circuits_ci15_spice_diferencial.py`, una prueba diferencial. Genera 24 netlists lineales con semilla fija: árbol de resistencias, R, C, L, I, E, G, F y H, `.param` global y `.subckt` con `params:`. ngspice lee el texto original. El laboratorio lo importa con `parse_spice` y lo resuelve con `resolver_dc` (DC) o `solve_ac` (AC a 100 Hz y 12 kHz).
+  - Se comparan todas las tensiones de nudo del nivel superior: 72 comparaciones.
+  - El peor error es 4,8e-13 relativo al mayor nudo; la tolerancia es 1e-10.
+  - Cuatro mutaciones del texto resuelto por el motor se detectan: polaridad de E, ganancia de F, `.param` global y `params:` de la instancia.
+  - Al escribirla aparecieron dos defectos **de la prueba**, no del motor:
+    - En el `.ac` de ngspice, una fuente sin `AC` vale 0, y el AC del motor toma la amplitud del valor DC. Ahora `I1` lleva los dos.
+    - Una transconductancia de 1 mS con una resistencia de 1 kΩ hacía singular un nudo. ngspice lo rechazó con razón. Ahora los valores no se cancelan.
+- Reejecutadas las pruebas previas contra ngspice que la matriz no citaba, en estos ficheros: `test_circuits_ci5_cierre_ngspice.py`, `test_circuits_ci4_param_modelo_ngspice.py`, `test_circuits_ci4_dinamica_real.py` y `test_circuits_ci15_previos2.py`.
+  - Cubren `.param` con `.subckt` anidados, `K` en AC, `.MODEL` de D/Q/M/J en el OP no lineal y el AC de pequeña señal con capacidades.
+  - Resultado: 241 recogidas, 198 pasan, 0 fallos y 43 saltadas. Las saltadas son 21 sin LTspice, 21 sin PSpice y 1 porque no está instalada la configuración `es_ES`.
+- Comandos:
+  - `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci15_spice_diferencial.py tests/test_circuits_ci15_previos2.py -n 4`: 234 recogidas, 233 pasan, 1 saltada (`es_ES`).
+  - La suite previa: `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci5_cierre_ngspice.py tests/test_circuits_ci4_param_modelo_ngspice.py tests/test_circuits_ci4_dinamica_real.py tests/test_circuits_ci15_previos2.py -n 4`.
+- **Sigue sin contrastar**:
+  - el transitorio de lo importado;
+  - `.include`/`.lib` por fichero;
+  - fuentes `B`;
+  - modelos fuera de B.6;
+  - SPICE en general;
+  - LTspice y PSpice, que no hay en este contenedor.
+
+  Quedaban dos filas «parcial», 2.7 y 2.10; la 2.7 se cerró después (§7).
+
+## 7. Actualización del 2026-11-23: fila 2.7 (exportación «por paso») de «parcial» a «hecho»
+
+Local, Linux, Python 3.13, Qt sin pantalla, ffmpeg en el PATH. **No es CI.**
+
+Se reauditó `ui/exporta_pasos.py` (SVG por paso, PDF, GIF y MP4) con una sonda contra destinos problemáticos. Aparecieron **tres defectos previos**:
+
+1. SVG, PDF y GIF escribían **a través de un enlace simbólico** y pisaban el fichero al que apuntaba. El MP4 sustituía el enlace.
+2. La serie `x_00.svg`, `x_01.svg`… **se pisaba sin confirmar**. El diálogo del sistema confirma `x.svg`, que nunca se escribe.
+3. Un fallo a mitad del dibujo, sembrado en el último paso, dejaba un **PDF a medias** en lugar del anterior y una **serie SVG mezclada**, con dos pasos nuevos y uno viejo. El GIF ya quedaba intacto.
+
+El arreglo:
+- SVG, PDF y GIF se generan en memoria (`QBuffer`) y se escriben con `escribe_fichero`, que es atómico, no sigue enlaces y no pisa sin `sobrescribir=True`.
+- Antes de dibujar, `comprueba_destinos` rehúsa:
+  - una carpeta que no existe;
+  - un enlace simbólico;
+  - un destino que es una carpeta;
+  - un fichero existente sin confirmación. Esto vale también para el MP4.
+- La página pregunta (`confirma_sobrescribir`) cuando ya existe alguno de la serie. El fichero único que confirma el diálogo del sistema no se vuelve a preguntar.
+- Si falla el `replace` final del MP4, ya no queda el temporal.
+
+Pruebas:
+- Nuevas en `tests/test_circuits_ci15_exporta_pasos_escritura.py`: 19, que pasan.
+  - Con el código anterior fallan 17. Parte de esos fallos se deben solo al parámetro nuevo `sobrescribir`; los defectos en sí los mostró la sonda, sin ese parámetro.
+  - Las 2 que pasan con el código anterior son las de lectores ajenos y «no pregunta sin motivo».
+- `test_circuits_ci7_ola53_exporta_mp4.py::test_si_ya_habia_un_mp4_un_fallo_no_lo_rompe` pasa ahora `sobrescribir=True`. Así sigue probando el fallo de ffmpeg y no la comprobación de destino.
+- Comando: `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci15_exporta_pasos_escritura.py tests/test_circuits_ci7_ola51_exporta_pasos.py tests/test_circuits_ci7_ola53_exporta_mp4.py -n 4`: 76 pasan, 0 fallos.
+
+**Límites que quedan:**
+- Un fallo de **escritura** (disco lleno) a mitad de la serie SVG deja los ficheros ya escritos; cada uno está entero.
+- Los `x_NN.svg` sobrantes de una exportación anterior más larga no se borran.
+- Como root, los ficheros de solo lectura no se pueden probar aquí.
+- No se ha probado en Windows.
+
+## 8. Actualización del 2026-11-23: fila 2.10 (LTspice, KiCad y Falstad), sigue «parcial»
+
+- **Nuevo** `tests/test_circuits_ci15_kicad_nodal.py`: 32 pruebas, que pasan.
+  - Genera 30 esquemas KiCad con semilla, con el generador de la ola 46, que no comparte código con el importador. Llevan piezas en los cuatro giros y con espejo x/y, valores en notación de KiCad, redes por `label` y `global_label` y tierra por `power:GND`.
+  - Cada esquema se importa, se resuelve con `solve_nonlinear_dc` y se compara con un análisis nodal **exacto** (`Fraction`) de la red que el generador quiso dibujar, a 1e-25 relativo.
+  - Cubre conectividad, valores y resolución de principio a fin. La ola 46 solo compara la partición en redes.
+  - Una mutación de etiqueta se detecta en 15 de 20 casos. Las 5 restantes son equivalentes: la rama no llevaba corriente.
+- **Por qué no pasa a «hecho»:** en este contenedor se saltan las pruebas contra las herramientas reales.
+  - 43 de KiCad, porque no hay `kicad-cli`. Instalar KiCad 7 con apt no se permitió en la sesión.
+  - 11 de LTspice y 2 de Falstad, porque no hay corpus: están en repositorios fuera del alcance de la sesión.
+  - Resultado de `python -m pytest -p no:cacheprovider -q tests/test_circuits_ci7_ola46_kicad.py tests/test_circuits_ci7_ola48_ltspice.py tests/test_circuits_ci7_ola49_falstad.py tests/test_circuits_ci15_previos.py -n 4`: 199 recogidas, 143 pasan, 0 fallos, 56 saltadas.
+- Para reejecutarlas hace falta:
+  - `kicad-cli` en el PATH;
+  - `ACORE_LTSPICE_CORPUS`, con una copia local de spicelib y PyLTSpice, en los commits que cita la ola 48;
+  - `ACORE_CIRCUITJS_CORPUS`, con una copia de `pfalstad/circuitjs1`.
+

@@ -37,6 +37,35 @@ quit
 """
 
 
+#: CI-16 D4 (§19.1): tarjetas que no llegan nunca a ngspice desde `run`. `.control` abre el
+#: intérprete de órdenes (`shell`, `source`, `write` a cualquier ruta); `.include`/`.inc`/`.lib`
+#: leen ficheros. Se compara la primera palabra de cada línea, sin mayúsculas.
+TARJETAS_PROHIBIDAS = (".control", ".endc", ".include", ".inc", ".lib", ".exec")
+
+
+def deck_prohibido(netlist: str) -> str:
+    """El motivo por el que `netlist` no puede pasar a ngspice, o "" si puede.
+
+    Defecto demostrado el 2026-11-23 (`tests/test_circuits_ci16_ngspice_inyeccion.py`): un nombre
+    de red con saltos de línea metía un bloque `.control … shell … .endc` en el netlist exportado y
+    ngspice ejecutaba la orden. Aquí se rechaza cualquier carácter de control salvo tabulador y fin
+    de línea, y toda línea cuya primera palabra sea una de `TARJETAS_PROHIBIDAS`. El netlist de
+    comprobación (`HEALTH_NETLIST`) es una constante del programa y se admite tal cual.
+    """
+    if netlist == HEALTH_NETLIST:
+        return ""
+    raros = sorted({f"U+{ord(ch):04X}" for ch in netlist
+                    if (ord(ch) < 32 and ch not in "\t\n\r") or 0x7F <= ord(ch) <= 0x9F
+                    or ch in "\u2028\u2029\x85"})
+    if raros:
+        return f"caracteres de control en el netlist ({', '.join(raros)})"
+    for n, linea in enumerate(netlist.replace("\r", "\n").split("\n"), 1):
+        palabra = linea.strip().split(maxsplit=1)[0].lower() if linea.strip() else ""
+        if palabra in TARJETAS_PROHIBIDAS:
+            return f"línea {n}: «{palabra}» no se pasa a ngspice (§19.1)"
+    return ""
+
+
 class RuntimeErrorF7A(RuntimeError):
     pass
 
@@ -325,6 +354,14 @@ class NgSpiceBackend(SimulationBackend):
             shutil.rmtree(path, ignore_errors=False)
 
     def run(self, netlist: str, keep_workspace: bool = False) -> SimulationExecution:
+        """Run a deck **filtered** for CIRCUITS_LAB.md §19.1 (CI-16 D4): see `deck_prohibido`."""
+        motivo = deck_prohibido(netlist)
+        if motivo:
+            raise ValueError(f"netlist rechazado por seguridad: {motivo}")
+        return self._ejecuta(netlist, keep_workspace)
+
+    def _ejecuta(self, netlist: str, keep_workspace: bool = False) -> SimulationExecution:
+        """Unfiltered run: only for fixed decks written by the program (health check, tests)."""
         issues = self.validate(netlist)
         if issues:
             raise ValueError("; ".join(issues))
@@ -383,7 +420,7 @@ class NgSpiceBackend(SimulationBackend):
                                     status == "CANCELLED", input_hash)
 
     def health_check(self, keep_workspace: bool = False) -> SimulationExecution:
-        return self.run(HEALTH_NETLIST, keep_workspace=keep_workspace)
+        return self._ejecuta(HEALTH_NETLIST, keep_workspace=keep_workspace)
 
     def simulate(self, netlist: str, analyses: tuple = ("op",), cas_store=None) -> SimulationResult:
         """Run scientific simulation (DC, Transient, AC, Noise, Sensitivity, Monte Carlo)."""

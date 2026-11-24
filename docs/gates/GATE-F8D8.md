@@ -280,3 +280,10 @@ invented frequencies, no invented Q, no false verdicts.
 ```
 F8-D8 PASS — CERTIFIED
 ```
+
+## Addendum 2026-11-23 (CI-16 E3): AC sweep point budget
+
+`frequency_response`, `linear_frequencies` and `ac/bode.log_frequencies` now refuse more than
+`MAX_AC_SWEEP_POINTS = 100 000` points (`CIRCUITS_LAB.md` §19.2) before any point is solved;
+there was no bound before. Sweeps within the bound are unchanged. Tests:
+`tests/test_circuits_ci16_limites.py`.

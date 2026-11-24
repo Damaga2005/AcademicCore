@@ -2620,6 +2620,7 @@ class TransformPage(QWidget):
         """
         if not self.pasos:
             return []
+        confirmado = False
         if ruta is None:
             from PySide6.QtWidgets import QFileDialog
             ruta, _ = QFileDialog.getSaveFileName(
@@ -2628,18 +2629,39 @@ class TransformPage(QWidget):
                 "GIF animado (*.gif);;Vídeo MP4, necesita ffmpeg (*.mp4)")
             if not ruta:
                 return []
+            # el diálogo del sistema confirma el fichero elegido; la serie SVG escribe
+            # otros (x_00.svg…) y se pregunta aparte
+            from pathlib import Path
+            confirmado = Path(ruta).suffix.lower() != ".svg"
         from academic_core.ui.exporta_pasos import exporta_pasos
-        try:
-            self.ultima_exportacion = exporta_pasos(
+
+        def corre(sobrescribir: bool):
+            return exporta_pasos(
                 self.pasos, ruta,
                 capas={k: cb.isChecked() for k, cb in self.layers.items()},
                 velocidad=float(self.speed.currentData() or 1.0),
-                saltos=self.chk_saltos.isChecked())
+                saltos=self.chk_saltos.isChecked(), sobrescribir=sobrescribir)
+        try:
+            try:
+                self.ultima_exportacion = corre(confirmado)
+            except FileExistsError as exc:
+                if not self.confirma_sobrescribir(str(exc)):
+                    self.ultima_exportacion = []
+                    return []
+                self.ultima_exportacion = corre(True)
         except (OSError, ValueError, RuntimeError) as exc:
             from academic_core.ui.errors import show_ui_error
             show_ui_error(self, exc, "Exportar pasos")
             self.ultima_exportacion = []
         return self.ultima_exportacion
+
+    def confirma_sobrescribir(self, mensaje: str) -> bool:
+        """Pregunta antes de pisar ficheros de la exportación (§19.1: nunca sin confirmar)."""
+        # el diálogo de la aplicación (test_ux_dialogs: nada de cuadros genéricos de Qt); destructivo:
+        # empieza en «Cancelar», como antes empezaba en «No»
+        from academic_core.ui import dialogs as ui_dialogs
+        return ui_dialogs.confirm(self, f"{mensaje}.\n\n¿Sobrescribirlos?", title="Exportar pasos",
+                                  confirm_text="Sobrescribir", destructive=True)
 
     def _lado_toggled(self, activo: bool) -> None:
         """Ola 50: muestra u oculta la comparación lado a lado M0 | Mx."""

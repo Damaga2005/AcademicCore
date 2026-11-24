@@ -1,5 +1,198 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16: lo que halló la suite completa
+
+- **Regresión de E10, corregida.** El «Cancelar» de Análisis y Laboratorio estaba en la cabecera
+  de la página. Rompía `test_single_primary` en las dos rutas: §8.3 fija esas acciones, y en
+  Análisis el botón duplicaba el «Cancelar» de la cola.
+  - Ahora va en una fila del panel «Experimento», «Calculando… se detiene sola a los 60 s.
+    [Cancelar]», que solo se ve mientras ejecuta (`calculo_en_hilo.fila_de_cancelar`).
+  - `test_circuits_ci16_plazo_ui.py` comprueba que aparece y desaparece, y que no está en la
+    cabecera.
+- **Fallo previo de CI-15, corregido.** `ui/schematic.py` usaba `QMessageBox.question` para
+  preguntar antes de sobrescribir la exportación por pasos (commit `03fb6f2`), y
+  `test_ux_dialogs.py` lo prohíbe.
+  - Ahora usa el `confirm` destructivo de la aplicación, que empieza en «Cancelar», como antes
+    empezaba en «No».
+  - Prueba nueva, con el diálogo real: Escape responde no y «Sobrescribir» responde sí.
+- Fallos de la suite clasificados como **previos** (también fallan en `88e4f16`, antes de CI-16):
+  - las tres pruebas F7-A/F7-B1 que esperan ngspice 47 (está instalado el 42);
+  - `test_circuits_ci5_variantes_ngspice.py::…[diodo-pspice]`: ngspice 42 en modo PSpice da
+    «could not find a valid modelname».
+
+## 2026-11-23 - Circuitos, CI-16 D4 y D10: inyección de órdenes en ngspice y dependencias científicas
+
+- **Defecto de seguridad demostrado y corregido (D4):** un nombre de red o un título con saltos de
+  línea pasaba al netlist sin escaparse. Con ngspice 42 real, `.control … shell … .endc` ejecutó
+  una orden del sistema. Se arregla en dos capas:
+  - el modelo (`circuit.py`) no admite caracteres de control en el título, las redes ni la hoja de
+    un bloque;
+  - `NgSpiceBackend.run` rechaza los caracteres de control y las líneas `.control`, `.endc`,
+    `.include`, `.inc`, `.lib` y `.exec`.
+
+  La ejecución sin filtro queda en el método interno `_ejecuta`. Hay un addendum en `GATE-F7A.md`.
+  Prueba: `test_circuits_ci16_ngspice_inyeccion.py`, con el ataque real.
+- Regresión de la capa del modelo, hallada en la suite completa y corregida:
+  `test_circuits_ci15_archivos.py::test_circuits1_acepta_crlf_y_rechaza_lo_malo` espera «vacío»
+  para un título que solo tiene un salto de línea. El circuito se construía antes de validar el
+  nombre, y salía el error del modelo. Ahora `importar_circuits1` valida el nombre primero. Sigue
+  rechazándose en los dos casos.
+- **D10:** con numpy, scipy, sympy y mpmath bloqueadas, los 900 módulos se importan salvo los dos
+  de ciclo límite (CI-AN-36), que nadie importa desde `src`.
+  - Defecto corregido: `laplace._parte_en_cuadraticas` rompía sin mpmath; ahora rehúsa con
+    `EntradaInvalida`.
+  - Prueba: `test_circuits_ci16_dependencias.py`.
+
+## 2026-11-23 - Circuitos, CI-16 E10: la página «Circuitos» fuera del hilo de la interfaz
+
+- `ui/calculo_en_hilo.calcula(padre, título, fn, …)` corre el cálculo en un `ServiceWorker` con el
+  plazo de 60 s. Mientras tanto un bucle de eventos local mantiene viva la ventana y un diálogo modal
+  ofrece «Cancelar»; aparece si tarda más de 0,4 s. Devuelve el resultado o relanza la excepción,
+  como una llamada normal.
+- Lo usan 11 acciones: H(s), H(jω), Barrido, Laplace, Thévenin/Norton, Mason, parámetros S, curva
+  I-V, punto de trabajo con ngspice, Calcular y el banco de un componente nuevo.
+- **Defecto corregido:** Mason, parámetros S, Thévenin/Norton y curva I-V no capturaban los
+  errores del motor, que salían del slot sin mensaje.
+- Prueba: `test_circuits_ci16_plazo_circuitos.py`. Sus tres casos de error fallan con el código
+  anterior.
+- **Parcial:** los diálogos de calculadoras, la clasificación automática y las importaciones siguen
+  en el hilo de la interfaz.
+
+## 2026-11-23 - Circuitos, CI-16 E10: tope de 60 s por operación, cancelable
+
+- `application/plazo.py`: `MAX_OPERACION_S = 60`, `ejecuta_con_plazo` y `Detenedor`. Un
+  temporizador o el botón «Cancelar» inyectan una excepción que hereda de `BaseException` en el
+  hilo del cálculo, como ya hace MathLab. Corta dentro del motor, también donde un
+  `except Exception` se traga los fallos. Sale como `SimulacionTiempoAgotado` (AC-SIM-003) o
+  `SimulacionCancelada` (AC-SIM-004), y `to_ui_error` da a cada uno su mensaje.
+- `ServiceWorker.limita(plazo_s, detenedor)`. Botón «Cancelar» y plazo en Análisis y en
+  Laboratorio (ejecutar y las dos explicaciones). La cola de CI-6 pasa de 120 a 60 s.
+- Pruebas: `test_circuits_ci16_plazo.py`, con un transitorio real de 1 000 000 de pasos detenido a
+  0,5 s, la caché de `hp_solve` intacta tras la detención y la mutación `_Detener(Exception)`
+  detectada; y `test_circuits_ci16_plazo_ui.py`, con las dos páginas.
+- **Parcial:** la página «Circuitos» corre sus acciones en el hilo de la interfaz, sin plazo ni
+  cancelación.
+
+## 2026-11-23 - Circuitos, CI-16 E3: barrido AC de 100 000 puntos y raíz enésima con índices grandes
+
+- **Tope nuevo (E3):** `ac/response.MAX_AC_SWEEP_POINTS = 100 000` (antes no había tope). Se
+  comprueba en `frequency_response` (también con un iterable sin fin), `linear_frequencies`,
+  `ac/bode.log_frequencies` y la configuración `AC_SWEEP` del laboratorio. Se rechaza antes de
+  resolver ningún punto, con el mensaje de §19.2. Medido en un RC: ~1,35 ms y ~4 KB por punto, así
+  que un barrido en el tope tarda ~135 s (más que los 60 s de E10, que sigue sin hacer).
+- **Defecto corregido:** `decimal_nth_root(10, n)` no convergía con `n` ≥ ~500, de modo que
+  `log_frequencies` con 500 o más puntos por década (y Bode y márgenes de control) lanzaba
+  `ArithmeticError` en bruto. Ahora, si el arranque por décadas no converge, se reintenta desde
+  `exp(ln x / n)` con las mismas compuertas de paso y residuo. Contra la versión anterior: 2 251
+  pares (x, n) con el mismo `repr`, 0 distintos, 29 que antes fallaban y ahora pasan el residuo a
+  120 dígitos. `test_tripwires_raise_never_truncate` (F8-D6) se adapta sin debilitarse: addendum en
+  `GATE-F8D6.md`.
+- Pruebas nuevas: `test_circuits_ci16_raiz_enesima.py` y 7 en `test_circuits_ci16_limites.py`.
+  El barrido DC y paramétrico (2 000) y los parámetros S (200) no se han cambiado: no son barridos
+  AC y el spec no les da cifra.
+
+## 2026-11-23 - Circuitos, CI-16: límites de §19.2 decididos y motor optimizado
+
+Decisiones del usuario sobre los límites que no coincidían con el spec:
+- **Newton (E5):** `MAX_ITER` pasa de 50 a 200. Se añade un addendum a `GATE-F8H.md`. Las dos
+  pruebas del rescate fijan 50 para seguir ejercitándolo. Una prueba nueva comprueba que el diodo de
+  50 V / 10 mΩ converge sin rescate al valor de Lambert W.
+- **Topes de tamaño (E1, E2):**
+  - simulación: 2 000 componentes y 2 000 nudos;
+  - tubería con pasos: 300 nudos;
+  - editor: 5 000 componentes, comprobados al guardar.
+
+  Los mensajes dicen qué hacer, y hay pruebas de frontera.
+- **Transitorio (E4), punto intermedio:**
+  - Pasos: de 100 000 a 1 000 000, más un tope de memoria de 4 000 000 de muestras
+    (pasos × incógnitas, unos 2 GB medidos).
+  - Optimización 1: `hp_solve` reutiliza la eliminación de una matriz idéntica, con resultados
+    idénticos bit a bit. Hay una prueba diferencial de 124 casos que compara la representación de
+    cada campo. Esa prueba detectó que la clave por valor (`1.0 == 1.00`) no bastaba.
+  - Optimización 2: `DecimalComplex` tiene un constructor interno.
+  - Efecto: el transitorio baja de 0,37 a 0,25 ms por paso, y el OP de 100 nudos va unas 2 veces
+    más rápido.
+- **Monte Carlo (E6):** de 10 000 a 100 000 muestras (unos 0,9 ms y 3 KB por muestra medidos).
+- Se regenera `CIRCUITS_MATRIX.md`, porque los ficheros de prueba nuevos quedan enlazados.
+- **Batería:** 222 ficheros afectados por estos módulos, con 7 810 pruebas y 6 fallos.
+  - Dos ya fallaban antes y son del entorno: ngspice 42 en modo PSpice y una prueba que espera
+    ngspice 47.
+  - Tres son de rendimiento con 8 procesos a la vez. Solas pasan, también en el commit anterior.
+  - Uno es la matriz generada, ya regenerada.
+- Quedan pendientes el barrido de 100 000 puntos (E3) y el tope de 60 s (E10). No se ha ejecutado
+  la CI de GitHub.
+
+## 2026-11-23 - Circuitos, CI-16: inventario de los límites de §19.2
+
+- E8 (profundidad de subcircuitos, 16): probada también en los bloques del editor con el límite por
+  defecto. 16 niveles se aplanan y 17 se rechazan.
+- Inventariados con su valor real, sin cambiarlos, los límites que no coinciden con el spec o no existen:
+  - componentes y nodos: no hay tope;
+  - barrido: 2 000 puntos, frente a 100 000;
+  - transitorio: 100 000 pasos, frente a 5 000 000;
+  - Newton: 50 iteraciones, frente a 200;
+  - Monte Carlo: 10 000 muestras, frente a 100 000;
+  - 60 s: no hay tope.
+
+  Están pendientes de decisión en `CIRCUITS_CI16_MATRIX.md`.
+
+## 2026-11-23 - Circuitos, CI-16: los límites de §19.2 de fichero y de expresión, como dice el spec
+
+- Decisión del usuario (opción A): el código se ajusta al spec, no al revés.
+- **Fichero importado (20 MB):** había cinco topes distintos (16 MiB, 20 MiB, 2 MiB, 2 MiB y 1 MB).
+  Ahora hay uno, `formato.MAX_CIRCUIT_FILE_BYTES` = 20 MiB, para SPICE, `.lib`, ejercicios,
+  biblioteca de componentes, Touchstone, `.raw`, `circuits/1`, proyecto, KiCad, LTspice y Falstad.
+- **Expresión (4 096):** `spice_expr.MAX_LONGITUD` pasa de 2 000 a 4 096. Por ahí pasan `.param` y
+  los valores `{…}`. La matriz citaba mal el número, 4 000, que es el crecimiento interno del motor
+  simbólico, y queda corregida. El tope de 256 del motor simbólico no se toca, porque lo comparte
+  MathLab.
+- `test_circuits_ci16_limites.py`: 9 pruebas de frontera, de las que 8 fallan con los topes viejos.
+  No se ha medido el tiempo de importar 20 MiB.
+
+## 2026-11-23 - Circuitos, CI-16 empezada: inventario y nombres accesibles
+
+- `docs/labs/CIRCUITS_CI16_MATRIX.md`: 62 puntos de §17.7, §17.8, §19.1–§19.3, §20.1 y §20.3, con
+  su estado (hecho 1, parcial 2, no hecho 35, previo sin reauditar 24).
+- `test_circuits_ci16_accesibilidad.py`: recorre el árbol de accesibilidad de Qt de las páginas
+  Circuitos, Análisis y Laboratorio y falla si un control no tiene nombre. Halló 3 controles sin
+  nombre, ya corregidos: el resultado de la simulación, el registro del laboratorio y la tabla de
+  informes enlazados. No cubre diálogos ni se ha probado con un lector de pantalla real.
+- `test_circuits_ci16_literales.py`: ni «ingeniería»/«engineering» ni 70 palabras de interfaz en
+  inglés en los textos de las tres páginas (1 368 textos, sin hallazgos). Matriz: hecho 3 de 62.
+
+## 2026-11-23 - Circuitos, CI-15: importador KiCad contra un nodal exacto, sin KiCad
+
+- `test_circuits_ci15_kicad_nodal.py`: 30 esquemas KiCad generados (giros, espejos, notaciones,
+  etiquetas, `power:GND`) se importan, se resuelven y se comparan con un nodal exacto de la red
+  planeada. Pasan las 32 pruebas.
+- La fila 2.10 de CI-15 sigue en «parcial»: las pruebas contra `kicad-cli` y los corpus de LTspice y
+  CircuitJS se saltan aquí (no se permitió instalar KiCad con apt y los corpus no están disponibles).
+
+## 2026-11-23 - Circuitos, CI-15: exportación «por paso» reauditada, con tres defectos previos corregidos
+
+- `ui/exporta_pasos.py` (SVG por paso, PDF, GIF y MP4):
+  - SVG, PDF y GIF escribían **a través de un enlace simbólico**.
+  - La serie `x_00.svg…` **se pisaba sin confirmar**.
+  - Un fallo a mitad del dibujo dejaba un **PDF a medias** y una **serie SVG mezclada**.
+- Ahora se genera en memoria y se escribe con `escribe_fichero`. Se comprueba el destino antes de
+  dibujar y la página pregunta antes de pisar la serie.
+- Pruebas nuevas en `test_circuits_ci15_exporta_pasos_escritura.py`: 19. Matriz CI-15: la fila 2.7
+  pasa a «hecho» y queda 1 parcial (2.10). No se ha probado en Windows ni se ha ejecutado la CI.
+
+## 2026-11-23 - Circuitos, CI-15: el importador SPICE, contrastado con ngspice por prueba diferencial
+
+- `tests/test_circuits_ci15_spice_diferencial.py` genera 24 netlists lineales con semilla: R, C, L, I,
+  E, G, F, H, `.param` y `.subckt` con `params:`. ngspice 42 lee el texto original y el laboratorio
+  lo importa con `parse_spice` y lo resuelve con `resolver_dc` (DC) o `solve_ac` (AC a 100 Hz y 12 kHz).
+  - Se comparan 72 pares de tensiones de nudo. El peor error es 4,8e-13 relativo, con tolerancia 1e-10.
+  - Se detectan cuatro mutaciones del texto.
+  - No se halló ningún defecto del motor. Los dos que aparecieron eran de la prueba (ver el gate).
+- Reejecutadas con ngspice 42 las pruebas previas de CI-4/CI-5 que cubren semiconductores, `.subckt`
+  y `.param`: 198 pasan, 0 fallos, 43 saltadas (LTspice, PSpice y `es_ES` no están aquí).
+- Matriz CI-15: la fila 2.2 pasa de «parcial» a «hecho» y quedan 60 hecho y 2 parcial (2.7 y 2.10).
+  CI-15 sigue sin cerrar. No se ha ejecutado la CI de GitHub ni se ha probado en Windows.
+  Siguen sin contrastar el transitorio de lo importado, `.include`/`.lib` y las fuentes `B`.
+
 ## 2026-11-23 - Importador de KiCad comprobado con kicad-cli 10.0.8 y esquemas reales: tres fallos de conexión corregidos
 
 - Oráculo local: `kicad-cli` 10.0.8 (Windows; antes solo 7.0.11). Con él, los 48 tests de

@@ -115,6 +115,28 @@ def decimal_nth_root(x: Decimal | int, n: int,
         raise ArithmeticError(
             f"decimal_nth_root could not bracket x={xv}, n={n}"
         )
+    root = _newton_root(xv, n, y, g, eps, tol)
+    if root is None:
+        # CI-16 (2026-11-23): from the decade start, Newton shrinks the error by only
+        # ~(n-1)/n per step while far from the root, so for large ``n`` (e.g. 10**(1/500),
+        # a log grid with 500 points per decade) it ran out of iterations. Retry from
+        # exp(ln(x)/n) (libmpdec, deterministic). Newton on the convex y**n - x lands above
+        # the root after one step from any y > 0 and then descends monotonically; the same
+        # step and residual gates decide. Inputs that converged before never reach this
+        # branch, so their results are unchanged bit for bit.
+        y0 = g.exp(g.divide(g.ln(xv), Decimal(n)))
+        root = _newton_root(xv, n, y0, g, eps, tol)
+    if root is not None:
+        return c.plus(root)
+    raise ArithmeticError(
+        f"decimal_nth_root failed to converge for x={xv}, n={n}; "
+        f"refusing silent truncation"
+    )
+
+
+def _newton_root(xv: Decimal, n: int, y: Decimal, g: Context, eps: Decimal,
+                 tol: Decimal) -> Decimal | None:
+    """Newton on ``y**n - x`` from ``y``; the root at guard precision, or None."""
     nn = Decimal(n)
     for _ in range(_MAX_NEWTON_ITERATIONS):
         y_pow = g.power(y, n - 1) if n > 1 else g.plus(Decimal(1))
@@ -128,12 +150,9 @@ def decimal_nth_root(x: Decimal | int, n: int,
         y = y_new
         if step < eps:
             if g.subtract(g.power(y, n), xv).copy_abs() <= tol:
-                return c.plus(y)
-            break
-    raise ArithmeticError(
-        f"decimal_nth_root failed to converge for x={xv}, n={n}; "
-        f"refusing silent truncation"
-    )
+                return y
+            return None
+    return None
 
 
 def _atanh_series(t: Decimal, ctx: Context) -> Decimal:

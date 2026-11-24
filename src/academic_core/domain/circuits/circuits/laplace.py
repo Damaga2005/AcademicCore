@@ -294,7 +294,10 @@ def _parte_en_cuadraticas(q: Poli) -> tuple[list[Poli], list[Poli]]:
     """
     if _grado(q) <= 2:
         return ([q] if _grado(q) == 2 else []), []
-    import mpmath as mp
+    try:
+        import mpmath as mp
+    except ImportError:   # CI-16 D10 (§19.1): mpmath es opcional; sin él se rehúsa, como sin raíces
+        return [], [q]
     ent = _primitivo_entero(q)
     lc = abs(ent[0])
     cota = 1 + max(abs(Fraction(c, ent[0])) for c in ent[1:])

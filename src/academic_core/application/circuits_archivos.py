@@ -104,9 +104,11 @@ class CircuitsArchivos:
         mig = F.migra(crudo, FORMATO, SCHEMA, migraciones)
         import json
         doc = SchematicDoc.from_json(json.dumps(mig.doc))
+        # el nombre se valida antes de construir el circuito: un título que solo tiene espacios o
+        # saltos de línea es «vacío», no un fallo de control del modelo (CI-16 D4)
+        base = F.valida_nombre(nombre or doc.titulo or "importado", "nombre del circuito")
         circuito = doc.to_circuit(con_layout=True)
         bibl = doc.biblioteca()
-        base = F.valida_nombre(nombre or doc.titulo or "importado", "nombre del circuito")
         existentes = set(self.repo.circuits_of(project))
         final, n = base, 2
         while final in existentes:

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from academic_core.domain.circuits.exercises.ejercicio import EjercicioInvalido, carga
 
-MAX_BYTES = 2 * 1024 * 1024
+from academic_core.domain.circuits.circuits.formato import MAX_CIRCUIT_FILE_BYTES as MAX_BYTES  # noqa: E402
 MAX_EJERCICIOS = 200
 
 

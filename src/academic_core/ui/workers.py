@@ -35,15 +35,30 @@ class ServiceWorker(QRunnable):
         self.args = args
         self.kwargs = kwargs
         self.signals = WorkerSignals()
+        self.plazo_s = None               # CI-16 E10: ver `limita`
+        self.detenedor = None
         # lo libera Python al acabar ``run`` (ver _VIVOS), no Qt por su cuenta
         self.setAutoDelete(False)
         with _CERROJO:
             _VIVOS.add(self)
 
+    def limita(self, plazo_s: float | None = None, detenedor=None) -> ServiceWorker:
+        """CI-16 E10 (§19.2): detener a los `plazo_s` o al cancelar `detenedor`
+        (`application.plazo`). Sin llamar a esto el worker se comporta como siempre."""
+        self.plazo_s, self.detenedor = plazo_s, detenedor
+        return self
+
+    def _llama(self):
+        if self.plazo_s is None and self.detenedor is None:
+            return self.fn(*self.args, **self.kwargs)
+        from academic_core.application.plazo import ejecuta_con_plazo
+        return ejecuta_con_plazo(self.fn, *self.args, plazo_s=self.plazo_s,
+                                 detenedor=self.detenedor, **self.kwargs)
+
     @Slot()
     def run(self) -> None:  # noqa: D102 — Qt slot, runs off the UI thread
         try:
-            self.signals.finished.emit(self.fn(*self.args, **self.kwargs))
+            self.signals.finished.emit(self._llama())
         except Exception as exc:  # D2 boundary: value crosses to UI thread
             exc._f15_trace = traceback.format_exc(limit=3)  # noqa: SLF001
             self.signals.failed.emit(exc)

@@ -36,7 +36,7 @@ from academic_core.domain.circuits.circuits.biblioteca_componentes import (
 )
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-MAX_BYTES = 2 * 1024 * 1024
+from academic_core.domain.circuits.circuits.formato import MAX_CIRCUIT_FILE_BYTES as MAX_BYTES  # noqa: E402
 #: datos de hoja de datos que algunas bibliotecas (LTspice) escriben en la tarjeta:
 #: clave → límite de §7.8 y su unidad. Se copian como límites de la pieza.
 _LIMITES_TARJETA = {"D": {"VPK": ("Vmax", "V"), "IAVE": ("Imax", "A")},

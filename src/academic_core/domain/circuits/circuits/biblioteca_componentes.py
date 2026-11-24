@@ -42,7 +42,7 @@ PROCEDENCIAS = ("modelo docente", "hoja de datos", "modelo de fabricante", "usua
 #: límites que se comprueban tras el punto de trabajo (§7.8) y su unidad base
 LIMITES = {"Vmax": "V", "Imax": "A", "Pmax": "W"}
 #: tamaño máximo de un JSON de biblioteca importado (§7.14: datos no confiables)
-MAX_BYTES = 1_000_000
+from academic_core.domain.circuits.circuits.formato import MAX_CIRCUIT_FILE_BYTES as MAX_BYTES  # noqa: E402
 MAX_ITEMS = 2000
 
 

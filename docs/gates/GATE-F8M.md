@@ -131,3 +131,12 @@ roadmap updated.
 ## Final Verdict
 
 `F8-M CERTIFIED`
+
+## Addendum 2026-11-23 (CI-16 E6): `MAX_MC_ITERATIONS` 10 000 → 100 000
+
+This is the value of `CIRCUITS_LAB.md` §19.2 for OP/AC.
+- **Measured** on a divider: about 0.9 ms and 3 KB per sample, i.e. about 90 s and 300 MB at the
+  bound.
+- **Shared with F8-O:** the F8-O copula bound reads the same constant. §19.2 allows 1 000 000
+  for uncertainty, so 100 000 is within it.
+- `test_m0xx` budget test asserts 100 000.

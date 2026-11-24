@@ -31,7 +31,8 @@ Frozen iteration policy (Q1), recorded in provenance:
   the residual AND the step small (a small step alone never
   certifies, and neither does a small initial residual: unless the start
   makes the residual exactly zero, at least one Newton step runs).
-* ``MAX_ITER = 50`` Newton iterations, ``MAX_BACKTRACK = 10``
+* ``MAX_ITER = 200`` Newton iterations (50 until 2026-11-23; raised to the 200 of
+  ``CIRCUITS_LAB.md`` §19.2 by decision of the user, CI-16 E5), ``MAX_BACKTRACK = 10``
   halvings (``a_min = 1/1024``). Strict decrease per accepted step
   makes oscillation impossible; stagnation (no improving ``a``)
   is ``DIVERGED``, not a silent value.
@@ -112,7 +113,7 @@ ENGINE_VERSION = "f8h-nonlinear/1.1"
 RTOL = Decimal("1E-9")
 ATOL = Decimal("1E-12")
 STOL = Decimal("1E-12")
-MAX_ITER = 50
+MAX_ITER = 200      # CI-16 E5 (§19.2): was 50; a converging solve is unchanged
 MAX_BACKTRACK = 10
 NON_UNIQUE_TAG = "NON_UNIQUE"
 

@@ -88,9 +88,11 @@ def test_diodo_contra_lambert():
 
 
 def test_source_stepping_rescata_un_diodo_de_kiloamperios():
-    # 50 V sobre 10 mΩ: Newton desde cero diverge; GMIN no ayuda (la R domina)
+    # 50 V sobre 10 mΩ: con 50 iteraciones Newton desde cero no llega; GMIN no ayuda (la R
+    # domina). CI-16 E5 subió el tope por defecto a 200, con el que ya converge solo (prueba de
+    # abajo); aquí se fija 50 para seguir ejercitando el rescate, que es lo que se prueba.
     c = serie_diodo("50 V", "10 mohm")
-    r = corre(c, Analisis("OP"))
+    r = corre(c, Analisis("OP", {"max_iter": 50}))
     assert r.medidas["rescate"] == "source stepping"
     _i, vd = lambert(50, "0.01", "1e-14", 1)
     assert abs(float(dict(r.puntos)["b"]) - float(vd)) < 1e-9
@@ -109,8 +111,19 @@ def test_gmin_stepping_cada_paso_en_caliente_llega_a_la_misma_solucion():
 def test_nodeset_rescata_antes_que_los_escalonados():
     c = serie_diodo("50 V", "10 mohm")
     _i, vd = lambert(50, "0.01", "1e-14", 1)
-    r = corre(c, Analisis("OP", {"nodeset": {"a": "50", "b": str(float(vd) + 0.001)}}))
+    r = corre(c, Analisis("OP", {"max_iter": 50,       # ver la prueba de arriba (CI-16 E5)
+                                 "nodeset": {"a": "50", "b": str(float(vd) + 0.001)}}))
     assert r.medidas["rescate"] == ".nodeset 1"
+
+
+def test_con_200_iteraciones_el_diodo_de_kiloamperios_converge_sin_rescate():
+    """CI-16 E5 (§19.2, 2026-11-23): el tope por defecto de Newton pasa de 50 a 200."""
+    from academic_core.domain.circuits.mna.nonlinear import MAX_ITER
+    assert MAX_ITER == 200
+    r = corre(serie_diodo("50 V", "10 mohm"), Analisis("OP"))
+    assert r.medidas["rescate"] == "Newton con pnjlim"
+    _i, vd = lambert(50, "0.01", "1e-14", 1)              # oráculo independiente (Lambert W)
+    assert abs(float(dict(r.puntos)["b"]) - float(vd)) < 1e-9
 
 
 def test_limite_declarado_kiloamperios_en_miliohmios_da_ac_sim_002():

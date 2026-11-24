@@ -94,6 +94,7 @@ from academic_core.domain.circuits.mna.nonlinear import (
     solve_nonlinear_dc,
 )
 from academic_core.domain.circuits.mna.transient import (
+    MAX_TRANSIENT_SAMPLES,
     MAX_TRANSIENT_STEPS,
     TransientConfig,
     TransientResult,
@@ -133,6 +134,7 @@ __all__ = [
     "TransientConfig",
     "TransientResult",
     "TransientStatus",
+    "MAX_TRANSIENT_SAMPLES",
     "MAX_TRANSIENT_STEPS",
     "NonlinearResult",
     "NonlinearStatus",

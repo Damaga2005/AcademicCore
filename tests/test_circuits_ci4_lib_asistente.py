@@ -36,6 +36,7 @@ from academic_core.domain.circuits.circuits.biblioteca_componentes import (
     componente_de,
 )
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.importa_lib import MAX_BYTES as MAX_BYTES_LIB
 from academic_core.domain.circuits.circuits.importa_lib import importa_lib
 
 _LIB = """* modelos de prueba (no son de ningún fabricante)
@@ -90,8 +91,8 @@ def test_lib_json_ida_y_vuelta_y_avisos():
     (".lib otro.lib tt\n", "o", "lee otros ficheros"),
     ("$CDNENCSTART\nxxxx\n$CDNENCFINISH\n", "o", "cifrado"),
     ("* Encrypted\n.model X D\n", "o", "cifrado"),
-    ("x" * (2 * 1024 * 1024 + 1), "o", "MB"),
-], ids=["sin-origen", "include", "lib", "cdn-cifrado", "encrypted", "mas-de-2MB"])
+    ("x" * (MAX_BYTES_LIB + 1), "o", "MB"),       # tope común (CI-16 E7: 20 MiB; antes 2 MiB)
+], ids=["sin-origen", "include", "lib", "cdn-cifrado", "encrypted", "mas-del-tope"])
 # ids explícitos: el texto de 2 MB como id pasa a PYTEST_CURRENT_TEST y Windows limita las
 # variables de entorno a 32 767 caracteres (la prueba daba error antes de ejecutarse).
 def test_lib_falla_cerrado(texto, origen, motivo):

@@ -126,6 +126,9 @@ class Component:
         for pin, net in self.pins.items():
             if not net or not str(net).strip():
                 raise CircuitError(f"{self.ref}.{pin}: empty net")
+            if _tiene_control(str(net)):
+                raise CircuitError(f"{self.ref}.{pin}: el nombre de red tiene caracteres de "
+                                   "control (saltos de línea…), no se admite (§19.1)")
         orden = COMPONENT_PINS[self.type.upper()]
         if list(self.pins) != list(orden):
             # 2026-11-14 (defecto demostrado, tests/test_circuits_orden_pines.py): varias
@@ -134,6 +137,13 @@ class Component:
             object.__setattr__(self, "pins", {p: self.pins[p] for p in orden})
         if self.value is not None and not isinstance(self.value, Quantity):
             raise CircuitError("value must be a Quantity")
+
+
+def _tiene_control(texto: str) -> bool:
+    """CI-16 D4 (§19.1): un salto de línea en un nombre que se escribe en el netlist es una
+    tarjeta nueva (`.control … shell …`, demostrado el 2026-11-23). Se rechaza en el modelo."""
+    return any(ord(ch) < 32 or 0x7F <= ord(ch) <= 0x9F or ch in "\u2028\u2029"
+               for ch in texto)
 
 
 def _valida_bloque(comp: "Component") -> None:
@@ -147,8 +157,13 @@ def _valida_bloque(comp: "Component") -> None:
             raise CircuitError(f"{comp.ref}.{pin}: nombre de pin de bloque inválido")
         if not net or not str(net).strip():
             raise CircuitError(f"{comp.ref}.{pin}: empty net")
+        if _tiene_control(str(net)):
+            raise CircuitError(f"{comp.ref}.{pin}: el nombre de red tiene caracteres de "
+                               "control (saltos de línea…), no se admite (§19.1)")
     if not str((comp.parameters or {}).get("sheet", "")).strip():
         raise CircuitError(f"{comp.ref}: bloque sin hoja (parameters['sheet'])")
+    if _tiene_control(str(comp.parameters["sheet"])):
+        raise CircuitError(f"{comp.ref}: el nombre de la hoja tiene caracteres de control (§19.1)")
     if {name for name, _ in block_interface(comp)} != set(comp.pins):
         raise CircuitError(f"{comp.ref}: la interfaz no casa con sus pines")
 
@@ -195,6 +210,11 @@ class Circuit:
     #: valor de una pieza puede ser una expresión sobre ellos
     #: (``metadata["expr"]``); ``circuits/parametros.py`` la evalúa.
     parametros: dict = field(default_factory=dict)
+
+    def __post_init__(self):
+        if _tiene_control(str(self.name)):
+            raise CircuitError("el nombre del circuito tiene caracteres de control "
+                               "(saltos de línea…), no se admite (§19.1)")
 
     def add(self, comp: Component) -> None:
         refs = {c.ref.upper() for c in self.components}

@@ -185,3 +185,14 @@ version bumped to `f8h-nonlinear/1.1`.
   is applied), which fixes stagnation at the rounding floor. `test_m055`
   (F8-M) now compares warm and cold starts to 1e-15 instead of bit for bit.
 
+## Addendum 2026-11-23 (CI-16 E5): Q1 `MAX_ITER` 50 → 200
+
+By decision of the user, `MAX_ITER` goes from 50 to the 200 of `CIRCUITS_LAB.md` §19.2. The
+rest of Q1 is unchanged: RTOL, ATOL, STOL, `MAX_BACKTRACK` and the convergence criterion.
+- A solve that converged within 50 iterations takes the same path and gives the same result.
+- What changes: circuits that needed 51–200 iterations now converge, and a non-converging
+  solve takes longer to report `DIVERGED`.
+- `test_q1_constants_frozen` now asserts 200.
+- Two tests of the CI-6 rescue chain (`test_circuits_ci6_op.py`) pin `max_iter=50` so that they
+  still exercise the rescue. A new one checks that the 50 V / 10 mΩ diode now converges without
+  rescue, to the Lambert-W value.
