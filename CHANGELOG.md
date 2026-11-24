@@ -1,5 +1,75 @@
 # Changelog
 
+## 2026-11-24 - Circuitos, CI-16 F13: las calculadoras lentas, clasificadas por causa
+
+- Las 34 calculadoras que pasaban de 50 ms se volvieron a medir solas con su entrada de prueba
+  más lenta y se perfilaron (`cProfile`): 32 siguen por encima; 2 cumplen con esa entrada, pero
+  se siguen contando como no cumplidas porque la medida anterior fue con otra entrada.
+- El tiempo se va en bucles numéricos a 50 cifras (seno, coseno y exponencial en `Decimal`,
+  `Fraction`, simulaciones discretas, barridos con `DecimalComplex`); en las 3 leídas a fondo, en el
+  segundo camino de comprobación. Tabla en `docs/labs/CIRCUITS_CI16_RENDIMIENTO.md`.
+- **Sin optimizar**: no hay una causa común que se pueda quitar sin cambiar resultados, y
+  `math/trig.py` se comparte con otros laboratorios. F13 sigue **parcial**, pendiente de decidir
+  cómo comprobar.
+
+## 2026-11-24 - Circuitos, CI-16 A2, A3 y A5: el lienzo con el teclado y el lector de pantalla
+
+- **A5**: `editor_ayudas.describe_componente` da el nombre y la descripción de cada pieza
+  («Resistencia R2, 4,7 kΩ, entre n2 y GND»; con polaridad o más pines, cada pin por su nombre).
+  El lienzo la pone como descripción accesible al elegir la pieza y emite `DescriptionChanged`.
+- **A2**: Tab y Mayús+Tab recorren las piezas en orden topológico (en anchura desde GND,
+  `editor_ayudas.orden_topologico`); pasada la última, el foco sale del lienzo.
+- **A3**: la paleta «/» cablea por nombre: «conectar R1.2 R2.1», «tierra R2.2», con los pines por
+  su nombre leído («Q1.base»); mismo historial que el ratón, y los errores dicen la causa.
+- Prueba: `test_circuits_ci16_teclado_lienzo.py`. No probado con un lector de pantalla real (A16);
+  las piezas no son hijos del árbol de accesibilidad, se leen a través de la selección.
+- La fila F11 de la matriz tenía `|Γ|` sin escapar, que rompía la tabla; escapado.
+- Matriz CI-16: hecho 20, parcial 6, no hecho 15, previo 21.
+
+## 2026-11-24 - Circuitos, CI-16 F11: la trayectoria de Smith de 10 000 puntos, en 27 ms
+
+- `trayectoria_smith` multiplicaba por un coseno y un seno en `Decimal` cada punto (~0,93 s con
+  10 000). Ahora multiplica por el giro de un paso y vuelve a la evaluación directa cada 256 puntos
+  y en el último; el primero, los resincronizados y el último son los mismos `Decimal` que antes, y
+  el resto difiere < 1,1e-23 en los casos medidos. 27 ms.
+- `comprueba_roe` compara |Γ|² (una raíz, no 10 000) y trata como empate lo que difiere en menos de
+  una parte en 10³⁰: con una línea sin pérdidas el «máximo» era un punto cualquiera de la
+  trayectoria (el 748 de 10 000); ahora es la carga.
+- F11 pasa a **hecho**: motor + `fijar` + pintado de 10 000 puntos en 72–81 ms en este contenedor.
+  Pruebas: `test_circuits_ci16_smith_trayectoria.py` (contra `cmath` y contra la evaluación directa).
+- Matriz CI-16: hecho 17, parcial 6, no hecho 18, previo 21.
+
+## 2026-11-24 - Circuitos, CI-16 F: rendimiento de §19.3 y dos defectos de la carta de Smith
+
+Medido en el contenedor de esta sesión, no en el equipo de referencia; detalle y órdenes en
+`docs/labs/CIRCUITS_CI16_RENDIMIENTO.md`.
+
+- **F12, carga cuadrática, corregida.** `Circuit.add` rehace el conjunto de referencias en cada
+  pieza, y los tres cargadores (`from_netlist`, `from_storage`, `SchematicDoc.to_circuit`) lo
+  llamaban por pieza. Abrir un diseño guardado de 5 000 elementos tardaba 2 585 ms e importarlo,
+  1 546 ms (objetivo < 1 s). Con `Circuit._add_en_bloque`, que hace la misma comprobación y da el
+  mismo mensaje, tardan 232 y 306 ms. `add` no cambia. Pruebas: `test_circuits_ci16_carga_en_bloque.py`.
+- **«Carta de Smith…», dos defectos corregidos.**
+  - El botón lanzaba siempre `TypeError`: `SmithDialog` no aceptaba `admisible`.
+  - La carta «Admitancia (Y)» dibujaba lo mismo que la «Z»: ahora el punto y la trayectoria van
+    en −Γ y la rejilla se rotula G/B.
+
+  Prueba con el botón real y un oráculo a mano: `test_circuits_ci16_smith_dialogo.py`.
+- **Pruebas `perf` nuevas** (`test_circuits_ci16_rendimiento.py`, 11): cumplen F6 (1–3 ms),
+  F7 (< 25 ms), F8, F11 (la carta, 75 ms), F12, F14 (las 240 combinaciones de plantilla, nivel y
+  semilla; la peor, 152 ms) y F15 (1,1 s).
+- **Herramientas de medida con las entradas de las pruebas**:
+  - `tools/ci16_mide_transformaciones.py` (F8): los 11 modos, por debajo de 13 ms por paso;
+  - `tools/ci16_mide_calculadoras.py` (F13): de 167 calculadoras medidas en caliente, **34 superan
+    los 50 ms** con alguna entrada; 21 solo tienen una medida en frío. Sin optimizar.
+- Quedan parciales F11 (la trayectoria de 10 000 puntos del motor tarda ~0,85 s) y F13.
+- Matriz CI-16: hecho 16, parcial 7, no hecho 18, previo 21. `CIRCUITS_MATRIX.md` regenerada.
+- **«Guardar informe» en DOCX fallaba sin el extra `reports`** (defecto de CI-15, hallado con la
+  suite completa): `_docx_con_esquema` importaba `python-docx`, que no está en
+  `requirements-lock.txt` (CI y el ejecutable). Ahora inserta el esquema con la biblioteca estándar.
+  Prueba: `test_circuits_ci16_informe_docx_sin_extra.py` (7). La prueba del PDF ya no necesita Pillow.
+  Sin el extra, 4 lecturas con `python-docx` se saltan; Word/LibreOffice, sin verificar.
+
 ## 2026-11-24 - Circuitos, CI-16: lo que halló la suite completa
 
 - **Regresión de E10, corregida.** El «Cancelar» de Análisis y Laboratorio estaba en la cabecera

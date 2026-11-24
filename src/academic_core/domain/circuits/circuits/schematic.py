@@ -340,6 +340,7 @@ class SchematicDoc:
         from academic_core.domain.circuits.units import Quantity
         c = Circuit(self.titulo or "esquema")
         c.parametros = dict(self.parametros)
+        refs: set = set()                 # ``Circuit._add_en_bloque``: sin coste cuadrático
         for e in self.componentes:
             t = e.tipo.upper()
             md: dict = {}
@@ -361,7 +362,7 @@ class SchematicDoc:
                     interfaz.append([pin, lado])
                 params = {"pins": interfaz}
                 params.update(e.params)
-                c.add(Component(e.id.upper(), BLOCK, None, pins, params, md))
+                c._add_en_bloque(Component(e.id.upper(), BLOCK, None, pins, params, md), refs)
                 continue
             pines = COMPONENT_PINS.get(t)
             if pines is None:
@@ -385,7 +386,7 @@ class SchematicDoc:
                 comp.metadata["spice_model_name"] = e.modelo
             comp.parameters.update(
                 {k: param_de_texto(t, k, v) for k, v in (e.params or {}).items()})
-            c.add(comp)
+            c._add_en_bloque(comp, refs)
         if c.parametros or any(e.expr or e.expr_params for e in self.componentes):
             # falla cerrado: el valor guardado se recalcula desde su expresión
             from academic_core.domain.circuits.circuits.parametros import reevalua

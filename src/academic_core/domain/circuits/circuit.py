@@ -223,6 +223,21 @@ class Circuit:
         self.components.append(comp)
         self.nets.update(comp.pins.values())
 
+    def _add_en_bloque(self, comp: Component, refs: set) -> None:
+        """``add`` para quien carga muchas piezas seguidas en un circuito **nuevo**.
+
+        ``refs`` es el conjunto de referencias en mayúsculas que ya están, y lo lleva quien
+        llama (empieza vacío con el circuito). La comprobación y el error son los de ``add``,
+        pero sin rehacer el conjunto en cada pieza: ``add`` es O(n) por pieza y cargar un
+        diseño de 5 000 elementos era cuadrático (CI-16 F12, 2026-11-24: 2,6 s abrirlo).
+        """
+        ref_u = comp.ref.upper()
+        if ref_u in refs:
+            raise CircuitError(f"duplicate reference: {comp.ref}")
+        self.components.append(comp)
+        refs.add(ref_u)
+        self.nets.update(comp.pins.values())
+
     def validate(self) -> list[str]:
         """Topology warnings (empty = clean). Errors raise at add-time;
         this reports detectable electrical issues."""
@@ -332,9 +347,11 @@ class Circuit:
         out = cls(base.name)
         out.notes = base.notes
         out.parametros = parametros
+        refs: set = set()
         for c in base.components:
             b = blobs.get(c.ref.upper())
-            out.add(replace(c, parameters=_dec(b["p"]), metadata=_dec(b["m"])) if b else c)
+            out._add_en_bloque(
+                replace(c, parameters=_dec(b["p"]), metadata=_dec(b["m"])) if b else c, refs)
         return out
 
     @classmethod
@@ -390,6 +407,7 @@ class Circuit:
                     parametros = {str(k): str(v) for k, v in crudo.items()}
 
         circuit = cls(name)
+        refs: set = set()
         for lineno, line in enumerate(text.splitlines(), 1):
             line = line.strip()
             if not line or line.startswith("*") or line == ".end":
@@ -418,7 +436,8 @@ class Circuit:
                 # still carry the declared interface (`pins` with its sides).
                 bparams = dict(parameters)
                 bparams["sheet"] = value_s
-                circuit.add(Component(ref_u, BLOCK, None, pins, bparams, metadata))
+                circuit._add_en_bloque(
+                    Component(ref_u, BLOCK, None, pins, bparams, metadata), refs)
                 continue
             want = COMPONENT_PINS.get(ctype)
             if want is None or len(nets) != len(want):
@@ -429,8 +448,8 @@ class Circuit:
                 value = None
                 if value_s != ctype:
                     raise CircuitError(f"line {lineno}: bad value {value_s!r}")
-            circuit.add(Component(ref_u, ctype, value, dict(zip(want, nets)),
-                                  parameters, metadata))
+            circuit._add_en_bloque(Component(ref_u, ctype, value, dict(zip(want, nets)),
+                                             parameters, metadata), refs)
 
         if strict:
             known = {c.ref.upper() for c in circuit.components}

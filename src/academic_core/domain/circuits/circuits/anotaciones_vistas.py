@@ -46,6 +46,7 @@ from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.cursores import _dec
 
 _PRECISION = 50
+_EMPATE_RELATIVO = Decimal("1e-30")   # |Γ|² iguales salvo redondeo (comprueba_roe)
 
 
 def _pares(puntos, nombre: str = "muestra") -> tuple:
@@ -262,14 +263,21 @@ def comprueba_roe(gammas, roe_max=None) -> ResultadoROE | None:
     mejor = None
     with localcontext() as ctx:
         ctx.prec = _PRECISION
+        # CI-16 F11: se compara |Γ|² y se saca la raíz una vez (√ es creciente); 10 000
+        # raíces en Decimal costaban ~25 ms. Un punto posterior solo gana si supera al
+        # mejor en más de una parte en 10³⁰: en una línea sin pérdidas todos los |Γ| son
+        # iguales salvo el redondeo, y antes salía como «máximo» un punto cualquiera de
+        # la trayectoria (el 748 de 10 000). Ahora sale el primero (la carga). El |Γ|
+        # devuelto es el de ese punto: dista del máximo exacto menos de esa parte.
         for i, g in enumerate(gammas):
             re, im = _re_im(g, i)
-            m = (re * re + im * im).sqrt()
-            if mejor is None or m > mejor[0]:
-                mejor = (m, i)
+            m2 = re * re + im * im
+            if mejor is None or m2 - mejor[0] > mejor[0] * _EMPATE_RELATIVO:
+                mejor = (m2, i)
         if mejor is None:
             return None
-        m, i = mejor
+        m2, i = mejor
+        m = m2.sqrt()
         roe = roe_de(m)
         avisos = []
         if roe is None:

@@ -42,17 +42,45 @@ def trayectoria_smith(gamma_carga, beta_l: Decimal, pasos: int = 24) -> tuple:
         raise ValueError("la trayectoria necesita al menos dos puntos")
     ctx = make_context()
     total = Decimal(str(beta_l))
-    # La linea es sin perdidas: su constante de propagacion es j*beta ✓, y el
-    # giro de Gamma es -2*beta*l ✓ (el motor lo hace con el mismo mapa ✓).
+    pi = Decimal("3.14159265358979323846264338327950288")
+
+    def fraccion_de(indice: int) -> Decimal:
+        return total * Decimal(indice) / Decimal(pasos - 1)
+
+    def directo(fraccion: Decimal) -> DecimalComplex:
+        # La linea es sin perdidas: su constante de propagacion es j*beta ✓, y el
+        # giro de Gamma es -2*beta*l ✓ (el motor lo hace con el mismo mapa ✓).
+        beta_i = fraccion * pi / Decimal(180)
+        return rotate_along_line(gamma_carga, DecimalComplex(Decimal(0), beta_i),
+                                 Decimal(1), ctx)
+
+    # CI-16 F11: evaluar `rotate_along_line` en cada punto cuesta un cos y un sin en
+    # Decimal (~85 µs): 10 000 puntos tardaban ~0,85 s. Entre dos puntos el giro es
+    # siempre el mismo, así que se multiplica por ese giro (una multiplicación compleja)
+    # y se vuelve a la evaluación directa cada `_RESINCRONIZA` puntos y en el último,
+    # para que el error de redondeo no se acumule. El primer punto, los resincronizados
+    # y el último son los mismos `Decimal` que antes; los demás difieren en las últimas
+    # cifras (medido el 2026-11-24 contra la evaluación directa: < 1,1e-23, también con
+    # βl = 10⁶ grados; pruebas en `test_circuits_ci16_smith_trayectoria.py`).
+    giro = rotate_along_line(DecimalComplex(Decimal(1), Decimal(0)),
+                             DecimalComplex(Decimal(0), fraccion_de(1) * pi / Decimal(180)),
+                             Decimal(1), ctx)
+    gr, gi = giro.re, giro.im
+    mul, suma, resta = ctx.multiply, ctx.add, ctx.subtract
     puntos = []
+    re = im = Decimal(0)
     for indice in range(pasos):
-        fraccion = total * Decimal(indice) / Decimal(pasos - 1)
-        beta_i = fraccion * Decimal("3.14159265358979323846264338327950288") / Decimal(180)
-        gamma = rotate_along_line(gamma_carga,
-                                  DecimalComplex(Decimal(0), beta_i),
-                                  Decimal(1), ctx)
-        puntos.append(PuntoTrayectoria(gamma.re, gamma.im, fraccion))
+        fraccion = fraccion_de(indice)
+        if indice % _RESINCRONIZA == 0 or indice == pasos - 1:
+            gamma = directo(fraccion)
+            re, im = gamma.re, gamma.im
+        else:
+            re, im = resta(mul(re, gr), mul(im, gi)), suma(mul(re, gi), mul(im, gr))
+        puntos.append(PuntoTrayectoria(re, im, fraccion))
     return tuple(puntos)
+
+
+_RESINCRONIZA = 256
 
 def gamma_admisible(z, z0):
     """El coeficiente de reflexion de **admitancia** (la carta en Y ✓).

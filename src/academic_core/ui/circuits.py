@@ -2808,8 +2808,26 @@ class EngineeringPanel(QWidget):
                                          EA.sugerencias(""), 0, True)
         if not ok or not texto.strip():
             return
-        orden = EA.orden_paleta(texto)
         canvas = self.schematic.canvas
+        # CI-16 A3: cableado por teclado («conectar R1.2 R2.1», «tierra R2.2»), por el
+        # mismo camino que el ratón (las señales del lienzo → `_edit`)
+        circuito = self._view_circuit()
+        if circuito is not None:
+            from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+            try:
+                cable = EA.orden_conexion(circuito, texto)
+            except EntradaInvalida as exc:
+                canvas.hint.emit(str(exc))
+                return
+            if cable is not None:
+                if cable[0] == "conectar":
+                    if self._edit(S.connect, cable[1], cable[2]):
+                        canvas.hint.emit(f"Conectado {cable[1][0]}.{cable[1][1]} con "
+                                         f"{cable[2][0]}.{cable[2][1]}")
+                elif self._edit(S.ground, *cable[1]):
+                    canvas.hint.emit(f"{cable[1][0]}.{cable[1][1]} conectado a GND")
+                return
+        orden = EA.orden_paleta(texto)
         if orden is None:
             canvas.hint.emit(f"«{texto}» no es una pieza ni una orden de la paleta")
         elif orden[0] == "colocar":

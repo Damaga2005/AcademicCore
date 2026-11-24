@@ -58,11 +58,21 @@ class TrazoSmith:
 
 def layout_smith(gamma, ancho: int = 480, alto: int = 480,
                  margenes: tuple = (30, 30, 30, 30),
-                 trayectoria: tuple = (), gamma_lim=None) -> TrazoSmith:
+                 trayectoria: tuple = (), gamma_lim=None,
+                 admisible: bool = False) -> TrazoSmith:
     """La geometría de la carta de Smith ✓: círculos, ejes y punto de carga ✓.
 
     ``gamma`` es el coeficiente de reflexión (complejo ✓) del punto de carga ✓.
+
+    ``admisible=True`` es la carta de **admitancia**: la rejilla de la Z girada 180°. Aquí
+    se dibuja la misma rejilla sin girar y el punto en **−Γ**, que es lo mismo; así la
+    circunferencia que pasa por el punto es la de conductancia g y el arco el de
+    susceptancia b (``y = g + jb``; −Γ = (y − 1)/(y + 1)). CI-16 (2026-11-24): antes este
+    modo se ignoraba y la carta «Y» era idéntica a la «Z» (``gamma_admisible`` da el mismo
+    Γ que la Z, porque Γ no depende de cómo se escriba la carga).
     """
+    signo_punto = -1.0 if admisible else 1.0
+    letra_r, letra_x = ("G", "B") if admisible else ("R", "X")
     from academic_core.domain.circuits.rf.smith import (
         reactance_circle,
         resistance_circle,
@@ -81,7 +91,7 @@ def layout_smith(gamma, ancho: int = 480, alto: int = 480,
             cx + float(circulo.center.re) * radio,
             cy - float(circulo.center.im) * radio,
             float(circulo.radius) * radio,
-            f"R={r}", completo=True))
+            f"{letra_r}={r}", completo=True))
     for x in REACTANCIAS:
         for signo in (1, -1):
             arco = reactance_circle(x * signo)
@@ -89,12 +99,12 @@ def layout_smith(gamma, ancho: int = 480, alto: int = 480,
                 cx + float(arco.center.re) * radio,
                 cy - float(arco.center.im) * radio,
                 float(arco.radius) * radio,
-                f"X={signo * x}", completo=False))
+                f"{letra_x}={signo * x}", completo=False))
 
     carga = None
     if gamma is not None:
-        gx = cx + float(gamma.re) * radio
-        gy = cy - float(gamma.im) * radio
+        gx = cx + signo_punto * float(gamma.re) * radio
+        gy = cy - signo_punto * float(gamma.im) * radio
         carga = (gx, gy, "carga")
         # El circulo de ROE (que es el de VSWR: 1/|Gamma|) pasa por la carga ✓.
         modulo = float(gamma.modulus())
@@ -102,7 +112,8 @@ def layout_smith(gamma, ancho: int = 480, alto: int = 480,
     else:
         roe = None
     puntos_trayectoria = tuple(
-        (cx + float(p.re) * radio, cy - float(p.im) * radio) for p in trayectoria)
+        (cx + signo_punto * float(p.re) * radio, cy - signo_punto * float(p.im) * radio)
+        for p in trayectoria)
     return TrazoSmith(
         circulos=tuple(circulos),
         eje_real=(cx - radio, cy, cx + radio, cy),
@@ -199,7 +210,8 @@ class SmithPlot(QWidget):
         if self.resultado_roe is not None and self.resultado_roe.gamma_lim is not None:
             lim = self.resultado_roe.gamma_lim
         return layout_smith(self.gamma, max(1, self.width()), max(1, self.height()),
-                            trayectoria=self.trayectoria, gamma_lim=lim)
+                            trayectoria=self.trayectoria, gamma_lim=lim,
+                            admisible=self.admisible)
 
     def paintEvent(self, event) -> None:  # noqa: N802 — Qt override
         pintor = QPainter(self)
@@ -254,7 +266,10 @@ class SmithPlot(QWidget):
 class SmithDialog(DialogFrame):
     """El diálogo de la carta de Smith ✓."""
 
-    def __init__(self, parent, gamma, etiqueta: str = "", trayectoria=()):
+    def __init__(self, parent, gamma, etiqueta: str = "", trayectoria=(),
+                 admisible: bool = False):
+        # CI-16 (2026-11-24): ``admisible`` faltaba aquí, y la página «Circuitos» lo pasa
+        # siempre: el botón «Carta de Smith…» acababa en ``TypeError`` en las dos cartas.
         super().__init__(
             parent, "Carta de Smith",
             context="La impedancia de carga sobre la carta, con la rejilla de "
@@ -262,7 +277,7 @@ class SmithDialog(DialogFrame):
                     "trayectoria si la carga se mueve por una línea sin pérdidas (§17.5).",
             primary="Cerrar", secondary=None, min_width=560)
         self.grafica = SmithPlot()
-        self.grafica.fijar(gamma, etiqueta, trayectoria)
+        self.grafica.fijar(gamma, etiqueta, trayectoria, admisible=admisible)
         self.body.addWidget(self.grafica)
         # CI-7 ola 40 (§8.9.3): especificación de ROE máxima.
         from PySide6.QtWidgets import QHBoxLayout, QLineEdit
