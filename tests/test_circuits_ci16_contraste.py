@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from academic_core.ui.theme import DARK, LIGHT, Tokens
+from academic_core.ui.theme import VARIANTES, Tokens
 from test_theme_contrast import ratio
 
 UI = Path(__file__).resolve().parents[1] / "src" / "academic_core" / "ui"
@@ -87,9 +87,10 @@ def test_hairline_solo_en_los_usos_decorativos_contados(modulo):
 
 
 _FONDOS = ("card", "ground")
-_CASOS = ([(t, f, b, 4.5) for t in (LIGHT, DARK) for f in sorted(TEXTO - {"series"}) for b in _FONDOS]
-          + [(t, f"series{i}", b, 4.5) for t in (LIGHT, DARK) for i in range(6) for b in _FONDOS]
-          + [(t, f, b, 3.0) for t in (LIGHT, DARK) for f in GRAFICO for b in _FONDOS])
+#: CI-16 A10: las ocho variantes (claro/oscuro × contraste normal/alto × visión normal/daltonismo)
+_CASOS = ([(t, f, b, 4.5) for t in VARIANTES for f in sorted(TEXTO - {"series"}) for b in _FONDOS]
+          + [(t, f"series{i}", b, 4.5) for t in VARIANTES for i in range(6) for b in _FONDOS]
+          + [(t, f, b, 3.0) for t in VARIANTES for f in GRAFICO for b in _FONDOS])
 
 
 def _color(t: Tokens, nombre: str) -> str:
@@ -99,7 +100,7 @@ def _color(t: Tokens, nombre: str) -> str:
 
 
 @pytest.mark.parametrize("t, fg, bg, umbral", _CASOS,
-                         ids=[f"{t.mode}-{f}-sobre-{b}" for t, f, b, _ in _CASOS])
+                         ids=[f"{t.mode}-{t.contrast}-{t.vision}-{f}-sobre-{b}" for t, f, b, _ in _CASOS])
 def test_contraste_del_papel(t, fg, bg, umbral):
     r = ratio(_color(t, fg), getattr(t, bg))
     assert r >= umbral, f"{t.mode}: {fg} sobre {bg} = {r:.2f} < {umbral}"
@@ -111,7 +112,7 @@ def test_los_roles_de_la_paleta_que_leen_los_pintores_son_tokens_de_texto():
     from PySide6.QtGui import QPalette
     from academic_core.ui.theme import build_palette
     R = QPalette.ColorRole
-    for t in (LIGHT, DARK):
+    for t in VARIANTES:
         pal = build_palette(t)
         for rol, token in ((R.Text, "ink"), (R.Mid, "secondary"), (R.Highlight, "accent"),
                            (R.Base, "card")):

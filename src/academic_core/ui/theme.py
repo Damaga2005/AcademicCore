@@ -9,7 +9,7 @@ Only PySide6 here — no domain, no infrastructure (architecture boundary).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QGuiApplication
@@ -17,6 +17,10 @@ from PySide6.QtGui import QGuiApplication
 ORG = "Academic Core"
 APP = "Academic Core"
 APPEARANCE_KEY = "appearance"  # system | light | dark
+CONTRAST_KEY = "appearance/contrast"  # normal | high (CI-16 A10)
+VISION_KEY = "appearance/vision"      # normal | daltonismo (CI-16 A10)
+CONTRASTES = ("normal", "high")
+VISIONES = ("normal", "daltonismo")
 
 FONT_STACK = '"Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", sans-serif'
 MONO_STACK = '"Cascadia Mono", Consolas, "Courier New", monospace'
@@ -87,6 +91,9 @@ class Tokens:
     motion_fast: int = 100
     motion_base: int = 140
     motion_slow: int = 180
+    # CI-16 A10: qué variante es (no cambia el estilo; lo lee quien quiera decirlo)
+    contrast: str = "normal"   # normal | high
+    vision: str = "normal"     # normal | daltonismo
 
 
 LIGHT = Tokens(
@@ -171,6 +178,71 @@ DARK = Tokens(
     series=("#82A8CF", "#F2A03D", "#B79CF0", "#F27A9A", "#6FD08C", "#9FB0BA"),
 )
 
+# -- CI-16 A10: alto contraste y paleta para daltonismo ------------------------------------
+# Alto contraste: fondo blanco o negro puros, texto y estados a ≥ 7:1 (WCAG AAA) sobre todos los
+# fondos, separadores y bordes visibles (≥ 3:1). Se aplica a toda la aplicación, como el modo
+# claro u oscuro; por defecto está apagado.
+HC_LIGHT = replace(
+    LIGHT, contrast="high",
+    sidebar="#FFFFFF", ground="#FFFFFF", card="#FFFFFF", field="#FFFFFF", popover="#FFFFFF",
+    hairline="#595959", ink="#000000", secondary="#1F1F1F", tertiary="#595959",
+    accent="#0B4F8A", accent_hover="#083B69", accent_ink="#FFFFFF", accent_soft="#EBF1F8",
+    selection="#EBF1F8", accent_text="#0B4F8A",
+    success_bg="#FFFFFF", success_ink="#0B4A1E", warning_bg="#FFFFFF", warning_ink="#5C3700",
+    error_bg="#FFFFFF", error_ink="#8A0F0A", info_bg="#FFFFFF", info_ink="#0B4F8A",
+    idle_bg="#FFFFFF", idle_ink="#2B2B2B", border_control="#000000", disabled_bg="#F2F2F2",
+    hover="#E8E8E8", pressed="#D9D9D9", card_header="#F2F2F2", inset="#F2F2F2",
+    control="#F2F2F2", control_hover="#E3E3E3", control_pressed="#D4D4D4", badge_bg="#E3E3E3",
+)
+HC_DARK = replace(
+    DARK, contrast="high",
+    sidebar="#000000", ground="#000000", card="#000000", field="#000000", popover="#000000",
+    hairline="#A6A6A6", ink="#FFFFFF", secondary="#E6E6E6", tertiary="#A6A6A6",
+    accent="#9CC7F2", accent_hover="#C2DDF7", accent_ink="#000000", accent_soft="#102A44",
+    selection="#102A44", accent_text="#9CC7F2",
+    success_bg="#000000", success_ink="#8BE3A6", warning_bg="#000000", warning_ink="#FFD27A",
+    error_bg="#000000", error_ink="#FFB3AD", info_bg="#000000", info_ink="#9CC7F2",
+    idle_bg="#000000", idle_ink="#E0E0E0", border_control="#FFFFFF", disabled_bg="#141414",
+    hover="#1F1F1F", pressed="#2E2E2E", card_header="#0D0D0D", inset="#0D0D0D",
+    control="#141414", control_hover="#1F1F1F", control_pressed="#2E2E2E", badge_bg="#1F1F1F",
+)
+
+#: series para daltonismo (CI-16 A10). Criterio fijado antes de elegirlas
+#: (`ui/vision_color.py`): entre cada par, ΔE76 ≥ 15 con visión normal y con protanopía,
+#: deuteranopía y tritanopía simuladas (Machado 2009, severidad 1); ≥ 20 frente al texto; y
+#: contraste ≥ 4,5:1 sobre `card` y `ground`. Claro: buscada por maximin con croma ≤ 60 y el
+#: acento como primera serie (mínimo 25,2). Oscuro: Okabe-Ito con el bermellón aclarado.
+SERIES_DALTONISMO = {
+    "light": ("#3F72A7", "#AB5112", "#48005A", "#3F4851", "#876C51", "#5A1B00"),
+    "dark": ("#56B4E9", "#E69F00", "#CC79A7", "#009E73", "#F0E442", "#E5703A"),
+}
+
+
+def tokens_de(modo: str, contraste: str = "normal", vision: str = "normal") -> Tokens:
+    """Los tokens de una variante: modo claro u oscuro, contraste y visión del color."""
+    base = {("light", "normal"): LIGHT, ("dark", "normal"): DARK,
+            ("light", "high"): HC_LIGHT, ("dark", "high"): HC_DARK}[
+        ("dark" if modo == "dark" else "light", "high" if contraste == "high" else "normal")]
+    if vision == "daltonismo":
+        return replace(base, vision="daltonismo", series=SERIES_DALTONISMO[base.mode])
+    return base
+
+
+#: las ocho variantes que puede pintar la aplicación (las pruebas de contraste las recorren)
+VARIANTES = tuple(tokens_de(m, c, v) for m in ("light", "dark") for c in CONTRASTES
+                  for v in VISIONES)
+
+
+def ajustes_guardados() -> tuple[str, str, str]:
+    """(modo, contraste, visión) guardados; un valor desconocido cuenta como «normal»."""
+    st = QSettings(ORG, APP)
+    contraste = str(st.value(CONTRAST_KEY, "normal"))
+    vision = str(st.value(VISION_KEY, "normal"))
+    return (str(st.value(APPEARANCE_KEY, "system")),
+            contraste if contraste in CONTRASTES else "normal",
+            vision if vision in VISIONES else "normal")
+
+
 _STATE_BG = {
     "IDLE": ("idle_bg", "idle_ink"),
     "RUNNING": ("info_bg", "info_ink"),
@@ -241,8 +313,8 @@ def resolve_mode(saved: str) -> str:
 
 
 def current_tokens() -> Tokens:
-    settings = QSettings(ORG, APP)
-    return DARK if resolve_mode(settings.value(APPEARANCE_KEY, "system")) == "dark" else LIGHT
+    modo, contraste, vision = ajustes_guardados()
+    return tokens_de(resolve_mode(modo), contraste, vision)
 
 
 class _LiveTokens:
@@ -625,12 +697,18 @@ def build_palette(t: Tokens):
     return pal
 
 
-def apply_theme(qapp, mode: str) -> Tokens:
-    """Apply Fusion + the world QSS for ``mode`` (light|dark|system)."""
+def apply_theme(qapp, mode: str, contraste: str | None = None,
+                vision: str | None = None) -> Tokens:
+    """Apply Fusion + the world QSS for ``mode`` (light|dark|system).
+
+    ``contraste`` (normal|high) and ``vision`` (normal|daltonismo), CI-16 A10, default to the
+    saved choice, which defaults to «normal»: without them nothing changes.
+    """
     from PySide6.QtWidgets import QApplication
 
     concrete = resolve_mode(mode) if mode in ("light", "dark", "system") else "light"
-    tokens = DARK if concrete == "dark" else LIGHT
+    _m, c_guardado, v_guardado = ajustes_guardados()
+    tokens = tokens_de(concrete, contraste or c_guardado, vision or v_guardado)
     if isinstance(qapp, QApplication):
         qapp.setStyle("Fusion")
         qapp.setPalette(build_palette(tokens))
@@ -646,3 +724,18 @@ def apply_saved_theme(qapp) -> Tokens:
 
 def save_mode(mode: str) -> None:
     QSettings(ORG, APP).setValue(APPEARANCE_KEY, mode)
+
+
+def save_contrast(contraste: str) -> None:
+    """CI-16 A10: «normal» o «high» (alto contraste)."""
+    if contraste not in CONTRASTES:
+        raise ValueError(f"contraste desconocido: {contraste!r}")
+    QSettings(ORG, APP).setValue(CONTRAST_KEY, contraste)
+
+
+def save_vision(vision: str) -> None:
+    """CI-16 A10: «normal» o «daltonismo» (series aptas para protanopía, deuteranopía y
+    tritanopía)."""
+    if vision not in VISIONES:
+        raise ValueError(f"visión del color desconocida: {vision!r}")
+    QSettings(ORG, APP).setValue(VISION_KEY, vision)
