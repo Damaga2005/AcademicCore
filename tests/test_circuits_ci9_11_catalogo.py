@@ -240,7 +240,7 @@ def test_los_57_items_ci_an_estan_enlazados_y_se_importan():
                 fichero = Path(__file__).parent / "oraculos" / (resto.replace(".", "/") + ".py")
                 assert fichero.is_file(), (item, s)
                 assert re.search(rf"^def {re.escape(nombre)}\(", fichero.read_text(encoding="utf-8"),
-                                 re.M), (item, s)
+                                 re.MULTILINE), (item, s)
                 continue
             en_dominio += 1                                    # CI-AN vive en el dominio
             modulo = ".".join(x for x in (base, ruta, resto) if x)
