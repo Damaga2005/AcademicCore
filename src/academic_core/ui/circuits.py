@@ -104,6 +104,7 @@ class EngineeringPanel(QWidget):
         self._clipboard: str = ""         # a `circuits/1` document copied from the schematic
         self._bloques: dict = {}          # the block library of the open circuit (name -> SubSheet)
         self._ruta: list[str] = []        # sheets entered to edit; empty = the top circuit
+        self.calculos_hechos: list[str] = []   # CI-16 G2: títulos de los cálculos acabados bien
 
         self._build_circuits(self)
         self.refresh_projects()
@@ -258,6 +259,9 @@ class EngineeringPanel(QWidget):
         self.btn_calc = QPushButton("Calcular…")
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
+        self.btn_tutorial = QPushButton("Tutorial")        # CI-16 G2 (§17.9)
+        self.btn_tutorial.setToolTip("Recorrido guiado: crear un circuito, colocar piezas, simular "
+                                     "y cambiar de vista")
         self.status = QLabel("Sin proyecto")
         self.status.setProperty("role", "crumb-current")
         self.pill = QLabel("EN ESPERA")
@@ -331,6 +335,9 @@ class EngineeringPanel(QWidget):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
         self._build_header(root)
+        from academic_core.ui.circuits_tutorial import TutorialPanel
+        self.tutorial = TutorialPanel(self)
+        root.addWidget(self.tutorial)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         root.addWidget(splitter, 1)
@@ -491,6 +498,7 @@ class EngineeringPanel(QWidget):
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
         self.btn_sim.clicked.connect(self._backend_status)
+        self.btn_tutorial.clicked.connect(lambda: self.tutorial.empieza())
         self.view_group.idClicked.connect(lambda _id: self._show_view())
         self.btn_undo.clicked.connect(self._undo)
         self.btn_redo.clicked.connect(self._redo)
@@ -546,7 +554,7 @@ class EngineeringPanel(QWidget):
                  self.btn_osciladores, self.btn_ci9, self.btn_ruido, self.btn_led,
                  self.btn_fotodetector, self.btn_celula_solar, self.btn_laser,
                  self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
-                 self.btn_import_falstad, self.btn_ejercicios, self.btn_sim,
+                 self.btn_import_falstad, self.btn_ejercicios, self.btn_sim, self.btn_tutorial,
                  self.btn_undo, self.btn_redo, self.btn_copy, self.btn_cut, self.btn_paste,
                  self.btn_paste_in, self.btn_dup, self.btn_group, self.btn_ungroup,
                  self.btn_enter, self.btn_exit, self.btn_pull, self.btn_share,
@@ -575,7 +583,7 @@ class EngineeringPanel(QWidget):
         for b in (self.btn_new_ckt, self.btn_add_comp, self.menu_analisis,
                   self.menu_dispositivos, self.menu_importar):
             hdr.add_secondary(b)
-        for b in (self.btn_ejercicios, self.btn_sim):
+        for b in (self.btn_ejercicios, self.btn_sim, self.btn_tutorial):
             hdr.add_overflow_button(b)
         hdr.set_status(self.pill)
         hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's spacing is the gap below

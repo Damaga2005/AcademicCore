@@ -22,7 +22,7 @@ PHASE_5A = {
     "engineering/circuits": ("Calcular…",
                              ["Nuevo circuito", "Añadir componente", "Análisis", "Dispositivos",
                               "Importar"],
-                             ["Ejercicios…", "Estado de los motores", "Módulos de circuitos…"],
+                             ["Ejercicios…", "Estado de los motores", "Tutorial", "Módulos de circuitos…"],
                              "EN ESPERA"),
     "engineering/aerospace": ("Calcular órbita", ["Repetir"], [], "EN ESPERA"),
 }
