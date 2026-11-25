@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any
+from typing import Any, ClassVar
 
 from academic_core.application.circuits_archivos import CircuitsArchivos
 from academic_core.application.circuits_persistence import CircuitsPersistence
@@ -1055,6 +1055,59 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         circuito, _biblioteca = self._circuito_y_biblioteca(project, circuit_name)
         return circuitikz(circuito, estilo)
 
+    #: formato de importación → (nombre por defecto, nota de la versión guardada)
+    _IMPORTADORES: ClassVar[dict[str, tuple[str, str]]] = {
+        "spice": ("importado", "Importado de SPICE"),
+        "kicad": ("kicad", "Importado de KiCad"),
+        "ltspice": ("ltspice", "Importado de LTspice"),
+        "falstad": ("falstad", "Importado de Falstad/CircuitJS"),
+    }
+
+    def analiza_importacion(self, formato: str, datos, nombre: str = "") -> tuple:
+        """CI-16 E10: la parte **sin escrituras** de una importación: el fichero traducido a
+        circuito. Devuelve ``(circuito, informe)``: el informe de SPICE o la lista de avisos de
+        los demás. No toca el proyecto, así que puede correr en otro hilo y cortarse (plazo o
+        «Cancelar») sin dejar nada a medias; lo guarda después `guarda_importado`."""
+        if formato not in self._IMPORTADORES:
+            raise ValueError(f"formato de importación desconocido: {formato}")
+        defecto = nombre or self._IMPORTADORES[formato][0]
+        if formato == "spice":
+            from academic_core.domain.circuits.circuits.spice import parse_spice
+            return parse_spice(datos, defecto)
+        if formato == "kicad":
+            from academic_core.domain.circuits.circuits.importa_kicad import (
+                importa_kicad,
+            )
+            imp = importa_kicad(datos, defecto)
+        elif formato == "ltspice":
+            from academic_core.domain.circuits.circuits.importa_ltspice import (
+                importa_ltspice,
+            )
+            imp = importa_ltspice(datos, defecto)
+        else:
+            from academic_core.domain.circuits.circuits.importa_falstad import (
+                importa_falstad,
+            )
+            imp = importa_falstad(datos, defecto)
+        return imp.circuito, imp.avisos
+
+    def guarda_importado(self, project: str, formato: str, circuito) -> str:
+        """Guarda como circuito **nuevo** un circuito importado: el nombre se desambigua con
+        ``(2)``, ``(3)``… si ya existe. Devuelve el nombre con el que quedó."""
+        base_defecto, notas = self._IMPORTADORES[formato]
+        existentes = set(self.repo.circuits_of(project))
+        base = (circuito.name or base_defecto).strip() or base_defecto
+        nombre_final, n = base, 2
+        while nombre_final in existentes:
+            nombre_final, n = f"{base} ({n})", n + 1
+        circuito.name = nombre_final
+        self.save_circuit(project, circuito, notes=notas)
+        return nombre_final
+
+    def _importa(self, formato: str, project: str, datos, nombre: str) -> tuple:
+        circuito, informe = self.analiza_importacion(formato, datos, nombre)
+        return self.guarda_importado(project, formato, circuito), informe
+
     def importar_spice(self, project: str, texto: str, nombre: str = "") -> tuple:
         """Trae un netlist SPICE como circuito **nuevo** del proyecto (§B.6).
 
@@ -1062,64 +1115,25 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         (el título del netlist o el que se pida, desambiguado con ``(2)``, ``(3)``…
         si ya existe) y el informe de lo que la importación no pudo traer.
         """
-        from academic_core.domain.circuits.circuits.spice import parse_spice
-        circuito, informe = parse_spice(texto, nombre or "importado")
-        existentes = set(self.repo.circuits_of(project))
-        base = (circuito.name or "importado").strip() or "importado"
-        nombre_final, n = base, 2
-        while nombre_final in existentes:
-            nombre_final, n = f"{base} ({n})", n + 1
-        circuito.name = nombre_final
-        self.save_circuit(project, circuito, notes="Importado de SPICE")
-        return nombre_final, informe
+        return self._importa("spice", project, texto, nombre)
 
     def importar_kicad(self, project: str, texto: str, nombre: str = "") -> tuple:
         """Trae un esquema de KiCad (``.kicad_sch``) como circuito **nuevo** del
         proyecto (ola 46, §18.2, D12). Falla cerrado (``EntradaInvalida``) si hay
         algo que no sabe traducir. Devuelve ``(nombre, avisos)``."""
-        from academic_core.domain.circuits.circuits.importa_kicad import importa_kicad
-        imp = importa_kicad(texto, nombre or "kicad")
-        circuito = imp.circuito
-        existentes = set(self.repo.circuits_of(project))
-        base = (circuito.name or "kicad").strip() or "kicad"
-        nombre_final, n = base, 2
-        while nombre_final in existentes:
-            nombre_final, n = f"{base} ({n})", n + 1
-        circuito.name = nombre_final
-        self.save_circuit(project, circuito, notes="Importado de KiCad")
-        return nombre_final, imp.avisos
+        return self._importa("kicad", project, texto, nombre)
 
     def importar_ltspice(self, project: str, datos, nombre: str = "") -> tuple:
         """Trae un esquema de LTspice (``.asc``, texto o bytes en UTF-16/Latin-1) como
         circuito **nuevo** del proyecto (ola 48, §18.2, D12). Falla cerrado
         (``EntradaInvalida``) con lo que no sabe traducir. Devuelve ``(nombre, avisos)``."""
-        from academic_core.domain.circuits.circuits.importa_ltspice import importa_ltspice
-        imp = importa_ltspice(datos, nombre or "ltspice")
-        circuito = imp.circuito
-        existentes = set(self.repo.circuits_of(project))
-        base = (circuito.name or "ltspice").strip() or "ltspice"
-        nombre_final, n = base, 2
-        while nombre_final in existentes:
-            nombre_final, n = f"{base} ({n})", n + 1
-        circuito.name = nombre_final
-        self.save_circuit(project, circuito, notes="Importado de LTspice")
-        return nombre_final, imp.avisos
+        return self._importa("ltspice", project, datos, nombre)
 
     def importar_falstad(self, project: str, datos, nombre: str = "") -> tuple:
         """Trae un circuito de Falstad/CircuitJS (formato de texto, «Export As Text»)
         como circuito **nuevo** del proyecto (ola 49, §18.2, D12). Falla cerrado
         (``EntradaInvalida``) con lo que no sabe traducir. Devuelve ``(nombre, avisos)``."""
-        from academic_core.domain.circuits.circuits.importa_falstad import importa_falstad
-        imp = importa_falstad(datos, nombre or "falstad")
-        circuito = imp.circuito
-        existentes = set(self.repo.circuits_of(project))
-        base = (circuito.name or "falstad").strip() or "falstad"
-        nombre_final, n = base, 2
-        while nombre_final in existentes:
-            nombre_final, n = f"{base} ({n})", n + 1
-        circuito.name = nombre_final
-        self.save_circuit(project, circuito, notes="Importado de Falstad/CircuitJS")
-        return nombre_final, imp.avisos
+        return self._importa("falstad", project, datos, nombre)
 
     # -- CI-9 (olas 32–36): dispositivos y analógico -----------------------------
     def calculo_ci9(self, clave: str, **campos: str):

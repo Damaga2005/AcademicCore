@@ -41,6 +41,7 @@ from academic_core.domain.circuits.metrology.o6_tolerances import (
     analizar_tolerancias,
 )
 from academic_core.domain.circuits.metrology.o7_montecarlo import (
+    MAX_MUESTRAS_GUM,
     ResultadoMonteCarlo,
     simular_gum,
 )
@@ -176,7 +177,7 @@ class MetrologyDialog(DialogFrame):
         self.edit_semilla = QLineEdit("20261020")
         self.edit_semilla.setAccessibleName("Semilla del Monte Carlo")
         self.caja_muestras = QSpinBox()
-        self.caja_muestras.setRange(2, 10000)
+        self.caja_muestras.setRange(2, MAX_MUESTRAS_GUM)   # CI-16 E6: el tope del dominio
         self.caja_muestras.setValue(10000)
         self.caja_muestras.setAccessibleName("Muestras del Monte Carlo")
         formulario.addRow("Semilla", self.edit_semilla)

@@ -1305,7 +1305,17 @@ class EngineeringPanel(QWidget):
         from pathlib import Path
         try:
             datos = lee_fichero_acotado(path)    # UTF-16 / Latin-1: lo decide `decodifica`
-            ids, informe = self.eng.importar_lib(self.project, datos, Path(path).name, origen)
+        except Exception as e:
+            show_ui_error(self, e, "Importar .lib")
+            return []
+        from academic_core.domain.circuits.circuits.importa_lib import importa_lib
+        # CI-16 E10: la traducción en otro hilo; la escritura, aquí y de una vez
+        analisis = self._calcula_panel("Importar .lib", importa_lib, datos, Path(path).name, origen)
+        if analisis is _FALLO:
+            return []
+        lib, informe = analisis
+        try:
+            ids = self.eng.importar_componentes(self.project, lib.to_json()) if lib.items else []
         except Exception as e:
             show_ui_error(self, e, "Importar .lib")
             return []
@@ -2743,6 +2753,21 @@ class EngineeringPanel(QWidget):
         from academic_core.ui.metrology import MetrologyDialog
         MetrologyDialog(self).exec()
 
+    def _importa_en_hilo(self, formato: str, titulo: str, datos, nombre: str):
+        """CI-16 E10: traduce el fichero en otro hilo (plazo y «Cancelar») y lo guarda aquí.
+
+        Solo la traducción, que no escribe nada, corre fuera: cortarla no deja el proyecto a
+        medias. Devuelve ``(nombre, informe)`` o `_FALLO` (ya avisado)."""
+        analisis = self._calcula_panel(titulo, self.eng.analiza_importacion, formato, datos, nombre)
+        if analisis is _FALLO:
+            return _FALLO
+        circuito, informe = analisis
+        try:
+            return self.eng.guarda_importado(self.project, formato, circuito), informe
+        except Exception as e:  # noqa: BLE001 — §19.2: nunca una excepción cruda
+            show_ui_error(self, e, titulo)
+            return _FALLO
+
     def _importar_spice(self) -> None:
         """Traer un netlist SPICE como circuito nuevo del proyecto (§B.6, CI-5)."""
         if not self.project:
@@ -2755,11 +2780,10 @@ class EngineeringPanel(QWidget):
         if not texto.strip():
             information(self, "SPICE", "No hay nada que importar: pega un netlist.")
             return
-        try:
-            nombre, informe = self.eng.importar_spice(self.project, texto, nombre)
-        except Exception as e:
-            show_ui_error(self, e, "Importar SPICE")
+        r = self._importa_en_hilo("spice", "Importar SPICE", texto, nombre)
+        if r is _FALLO:
             return
+        nombre, informe = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -2779,13 +2803,16 @@ class EngineeringPanel(QWidget):
                                                   "Esquema de KiCad (*.kicad_sch)")
             if not ruta:
                 return
+        from pathlib import Path
         try:
-            from pathlib import Path
             texto = lee_fichero_acotado(ruta).decode("utf-8")
-            nombre, avisos = self.eng.importar_kicad(self.project, texto, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar KiCad")
             return
+        r = self._importa_en_hilo("kicad", "Importar KiCad", texto, Path(ruta).stem)
+        if r is _FALLO:
+            return
+        nombre, avisos = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -2806,13 +2833,16 @@ class EngineeringPanel(QWidget):
                                                   "Esquema de LTspice (*.asc)")
             if not ruta:
                 return
+        from pathlib import Path
         try:
-            from pathlib import Path
             datos = lee_fichero_acotado(ruta)        # UTF-16 o Latin-1: lo decide el dominio
-            nombre, avisos = self.eng.importar_ltspice(self.project, datos, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar LTspice")
             return
+        r = self._importa_en_hilo("ltspice", "Importar LTspice", datos, Path(ruta).stem)
+        if r is _FALLO:
+            return
+        nombre, avisos = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -2833,13 +2863,16 @@ class EngineeringPanel(QWidget):
                                                   "", "Circuito de CircuitJS (*.txt *.circuitjs)")
             if not ruta:
                 return
+        from pathlib import Path
         try:
-            from pathlib import Path
             datos = lee_fichero_acotado(ruta)
-            nombre, avisos = self.eng.importar_falstad(self.project, datos, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar Falstad")
             return
+        r = self._importa_en_hilo("falstad", "Importar Falstad", datos, Path(ruta).stem)
+        if r is _FALLO:
+            return
+        nombre, avisos = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:

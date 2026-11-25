@@ -113,6 +113,13 @@ class ArchivosMenu:
         if circuito and circuito in p._cnames:
             p.circuits.setCurrentRow(p._cnames.index(circuito))
 
+    def _en_hilo(self, titulo: str, fn, *args, **kwargs):
+        """CI-16 E10: `fn` en otro hilo con el plazo y «Cancelar» (`calculo_en_hilo.calcula`).
+        Solo para lo que **no escribe**: generar lo que se exporta o leer un fichero de datos;
+        la escritura (`_escribe`, la base de datos) se queda en el hilo de la interfaz."""
+        from academic_core.ui.calculo_en_hilo import calcula
+        return calcula(self.panel, titulo, fn, *args, **kwargs)
+
     def _protegido(self, titulo: str, fn):
         try:
             return fn()
@@ -125,7 +132,9 @@ class ArchivosMenu:
     # -- circuits/1 ------------------------------------------------------------------------------
     def exportar_circuito(self, ruta) -> Path:
         p = self.panel
-        return self._escribe(ruta, self.eng.exportar_circuits1(p.project, p.circuit_name))
+        contenido = self._en_hilo("Exportar circuito", self.eng.exportar_circuits1, p.project,
+                                  p.circuit_name)
+        return self._escribe(ruta, contenido)
 
     def importar_circuito(self, ruta) -> str:
         nombre, avisos = self.eng.importar_circuits1(self.panel.project, self._lee(ruta))
@@ -149,7 +158,8 @@ class ArchivosMenu:
 
     # -- proyecto ------------------------------------------------------------------------------------
     def exportar_proyecto(self, ruta) -> Path:
-        return self._escribe(ruta, self.eng.exportar_proyecto(self.panel.project))
+        contenido = self._en_hilo("Exportar proyecto", self.eng.exportar_proyecto, self.panel.project)
+        return self._escribe(ruta, contenido)
 
     def importar_proyecto(self, ruta, nombre: str | None = None) -> dict:
         r = self.eng.importar_proyecto(self._lee(ruta), nombre)
@@ -187,8 +197,8 @@ class ArchivosMenu:
     # -- Touchstone --------------------------------------------------------------------------------------
     def exportar_touchstone(self, ruta, datos: dict) -> Path:
         p = self.panel
-        txt = self.eng.touchstone_de_circuito(
-            p.project, p.circuit_name, (datos["p1a"], datos["p1b"]), (datos["p2a"], datos["p2b"]),
+        txt = self._en_hilo(
+            "Exportar Touchstone", self.eng.touchstone_de_circuito, p.project, p.circuit_name, (datos["p1a"], datos["p1b"]), (datos["p2a"], datos["p2b"]),
             datos["f_inicio"], int(datos["ppd"]), int(datos["n"]), datos["z0"],
             unidad=datos.get("unidad", "GHz"), formato=datos.get("formato", "RI"))
         return self._escribe(ruta, txt)
@@ -222,9 +232,13 @@ class ArchivosMenu:
 
     def importar_touchstone(self, ruta):
         """La vista de S de un `.s2p` (otras puertas se leen pero no tienen vista)."""
-        red = self.eng.importar_touchstone(self._lee(ruta), Path(ruta).name)
-        return red, (self.eng.vista_de_touchstone(red)
-                     if red.puertos == 2 and red.parametro == "S" else None)
+        datos = self._lee(ruta)
+
+        def lee():
+            red = self.eng.importar_touchstone(datos, Path(ruta).name)
+            return red, (self.eng.vista_de_touchstone(red)
+                         if red.puertos == 2 and red.parametro == "S" else None)
+        return self._en_hilo("Importar Touchstone", lee)
 
     def importar_touchstone_dialogo(self) -> None:
         ruta = self._ruta_abrir("Importar Touchstone", "Touchstone (*.s1p *.s2p *.s3p *.s4p *.ts)")
@@ -255,7 +269,7 @@ class ArchivosMenu:
     # -- ngspice .raw -----------------------------------------------------------------------------------
     def importar_raw(self, ruta) -> tuple:
         """Los gráficos de un `.raw` (lectura de datos: no se ejecuta ni se resuelve nada)."""
-        return self.eng.importar_raw(self._lee(ruta))
+        return self._en_hilo("Importar .raw", self.eng.importar_raw, self._lee(ruta))
 
     def importar_raw_dialogo(self) -> None:
         ruta = self._ruta_abrir("Importar resultados de ngspice", "ngspice raw (*.raw)")

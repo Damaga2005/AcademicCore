@@ -63,6 +63,12 @@ from academic_core.domain.circuits.metrology.o3_circuit import (
 #: intervalo de cobertura se estabiliza al 1 %.
 MUESTRAS_POR_DEFECTO = 10000
 
+#: CI-16 E6 (§19.2): tope de muestras del GUM-S1 (1 000 000, el del spec para incertidumbre).
+#: Antes el muestreo independiente no tenía ninguno: cualquier número se aceptaba y la memoria
+#: crecía sin límite (~0,9 KB por muestra con dos entradas). Con el plazo de 60 s de
+#: `application.plazo`, en la práctica una simulación se corta mucho antes del tope.
+MAX_MUESTRAS_GUM = 1_000_000
+
 #: Tolerancia con la que se acepta que la simulación confirma el GUM.
 #: Con M = 10^4, el error de muestreo de la desviación típica es del orden
 #: 1/sqrt(2M) ~ 0,7 %, así que un 5 % es holgado y no hace pasar por bueno
@@ -187,8 +193,15 @@ def simular_gum(
         raise MetrologyError(
             MetrologyStatus.INVALID, "el Monte Carlo exige una semilla entera >= 0"
         )
+    if isinstance(muestras, bool) or not isinstance(muestras, int):
+        raise MetrologyError(MetrologyStatus.INVALID, "el número de muestras debe ser un entero")
     if muestras < 2:
         raise MetrologyError(MetrologyStatus.INVALID, "el Monte Carlo exige al menos 2 muestras")
+    if muestras > MAX_MUESTRAS_GUM:
+        raise MetrologyError(
+            MetrologyStatus.INVALID,
+            f"el Monte Carlo admite como mucho {MAX_MUESTRAS_GUM} muestras (pedidas {muestras})",
+        )
     if not inputs:
         raise MetrologyError(MetrologyStatus.INVALID, "hace falta al menos una entrada")
 
