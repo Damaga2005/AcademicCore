@@ -11,6 +11,7 @@ the strings this service produces). Testable without Qt.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.circuit import Circuit
@@ -59,6 +60,7 @@ class LabRunSummary:
     result_digest: str
     conservation: ConservationView | None = None
     oracle: object = None  # OracleView from an optional ngspice cross-check (OP only), else None
+    diagnostics: tuple = ()  # CI-16 E11: what the run and its engine said (verbatim strings)
 
 
 def _worst(values) -> str:
@@ -99,7 +101,64 @@ def _summarize(run) -> LabRunSummary:
         readings=tuple(run.readings),
         result_digest=run.result_digest,
         conservation=conservation_of(run.result),
+        diagnostics=_diagnosticos(run),
     )
+
+
+def _diagnosticos(run) -> tuple:
+    """The run's own diagnostics followed by the engine result's, without repeats."""
+    vistos: list[str] = []
+    for d in (*tuple(getattr(run, "diagnostics", ()) or ()),
+              *tuple(getattr(run.result, "diagnostics", ()) or ())):
+        if isinstance(d, str) and d not in vistos:
+            vistos.append(d)
+    return tuple(vistos)
+
+
+_PASOS = re.compile(r"step budget exhausted \((\d+)\)")
+_MEMORIA = re.compile(r"memory budget exhausted: (\d+) steps × (\d+) unknowns exceed (\d+) samples")
+_ITERACIONES = re.compile(r"iterations (\d+) > MAX_MC_ITERATIONS=(\d+)")
+_QUE_HACER_TRANSITORIO = ("acorta t_stop, aumenta el paso máximo o simula un circuito más "
+                          "pequeño y vuelve a intentarlo")
+
+
+def _miles(n: str) -> str:
+    return f"{int(n):,}".replace(",", "\u00a0")
+
+
+def aviso_de_ejecucion(summary) -> str | None:
+    """CI-16 E11: the Spanish notice for a run that did not complete, or ``None`` if it did.
+
+    A run that stops at a size limit is not an exception: it comes back with its status, and
+    this says which limit, its number and what to do. Any other unfinished run says so too
+    (never «ÉXITO»), with the run and engine status verbatim.
+    """
+    status = str(getattr(summary, "status", "") or "")
+    if status == "COMPLETED":
+        return None
+    diagnosticos = tuple(getattr(summary, "diagnostics", ()) or ())
+    for d in diagnosticos:
+        m = _PASOS.search(d)
+        if m:
+            return (f"Se alcanzó un límite: el transitorio se detuvo al llegar al tope de "
+                    f"{_miles(m.group(1))} pasos. Para no pasarlo, {_QUE_HACER_TRANSITORIO}.")
+        m = _MEMORIA.search(d)
+        if m:
+            return (f"Se alcanzó un límite: el transitorio se detuvo tras {_miles(m.group(1))} "
+                    f"pasos porque, con {_miles(m.group(2))} incógnitas, superaría el tope de "
+                    f"{_miles(m.group(3))} muestras en memoria. Para no pasarlo, "
+                    f"{_QUE_HACER_TRANSITORIO}.")
+        m = _ITERACIONES.search(d)
+        if m:
+            return (f"Se alcanzó un límite: el Monte Carlo admite hasta {_miles(m.group(2))} "
+                    f"iteraciones y se pidieron {_miles(m.group(1))}. Pide menos iteraciones "
+                    "y vuelve a intentarlo.")
+    motor = str(getattr(summary, "engine_status", "") or "—")
+    if status == "COMPLETED_WITH_FAILURES":
+        return (f"La ejecución terminó, pero con puntos fallidos (estado {status}, motor {motor}); "
+                "revisa las medidas marcadas.")
+    return (f"La ejecución no terminó (estado {status or '—'}, motor {motor}); "
+            "no hay un resultado completo que mostrar.")
 
 
 class LabService:

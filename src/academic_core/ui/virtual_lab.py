@@ -426,7 +426,15 @@ class VirtualLabPanel(QWidget):
         self.output.setPlainText("\n".join(lines))
         self.kit.notice.setText("")
         self.kit.presenter.show_run(summary)
-        self._set_state(UiState.SUCCESS, "ÉXITO")
+        from academic_core.application.lab_service import aviso_de_ejecucion
+        aviso = aviso_de_ejecucion(summary)      # CI-16 E11: un límite o un fallo no es «ÉXITO»
+        if aviso is None:
+            self._set_state(UiState.SUCCESS, "ÉXITO")
+            return
+        self.output.setPlainText(aviso + "\n\n" + self.output.toPlainText())
+        self.kit.notice.setText(aviso)
+        self._set_state(UiState.WARNING, "LÍMITE ALCANZADO" if aviso.startswith("Se alcanzó")
+                        else "SIN RESULTADO COMPLETO")
 
     @staticmethod
     def _reading_brief(reading) -> str:
