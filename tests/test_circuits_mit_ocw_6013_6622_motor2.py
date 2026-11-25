@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 PS4.3 (b)(c)(d) y 6.622 PS0.1: el MOTOR resuelve y se compara con la cifra impresa (regla 11).
 
 Esperados: cifras impresas de ``MIT6_013S09_sol_pset04.pdf`` (Vm = 909 V, rho_fm = 818,2 eps/d, Vm0 = 409,1 V, Vp = 285,1 V) y de

@@ -359,7 +359,9 @@ class TestDesacoplo:
 
 class TestClasificacion:
     @pytest.mark.parametrize("ent,sal,tipo,inv", [
-        ("puerta", "drenador", "fuente común", True),
+        ("puerta", "drenador", "surtidor común", True),   # CI-16 B1: antes «fuente común»
+        ("puerta", "surtidor", "drenador común (seguidor)", False),
+        ("surtidor", "drenador", "puerta común", False),
         ("puerta", "fuente", "drenador común (seguidor)", False),
         ("fuente", "drenador", "puerta común", False),
         ("base", "colector", "emisor común", True),

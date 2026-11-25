@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 Quiz 2 primavera 2001 (``q2_spr01_soln.pdf``) P1: el MOTOR (``solve_nonlinear_dc``, MOSFET nivel 1) resuelve y se compara con lo impreso (regla 11).
 
 Solucion escaneada leida como imagen en una sesion anterior (cifras impresas: Wp/Wn = 3,6, Wp = 5,4 um, Wn = 1,5 um, |Av(VM)| = 11,7, NML = NMH = 2,3 V); este

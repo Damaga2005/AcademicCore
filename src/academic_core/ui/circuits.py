@@ -438,12 +438,12 @@ class EngineeringPanel(QWidget):
         results = Panel("Resultados")
         results.actions.addWidget(self.verif)
         results.actions.addWidget(self.status)
-        self.facts = KeyValueList()
+        self.facts = KeyValueList(navegable=True)
         results.add(self.facts)
-        self.equiv = KeyValueList()  # Thevenin / Norton of the last port asked for
+        self.equiv = KeyValueList(navegable=True)  # Thevenin / Norton of the last port asked for
         self.equiv.hide()
         results.add(self.equiv)
-        self.en_s = KeyValueList()  # la vista en s: V(s)/x(t) o H(s) del último análisis (§4.8)
+        self.en_s = KeyValueList(navegable=True)  # la vista en s: V(s)/x(t) o H(s) del último análisis (§4.8)
         self.en_s.hide()
         results.add(self.en_s)
         self.last_calc = Metric("Último cálculo")

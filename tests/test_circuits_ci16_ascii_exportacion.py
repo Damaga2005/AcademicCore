@@ -15,6 +15,10 @@ from __future__ import annotations
 
 import os
 
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")   # también si se ejecuta sola
+
+import os
+
 import pytest
 
 from academic_core.domain.circuits.circuit import Circuit, Component

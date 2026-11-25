@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 examen final 2009 P4 (``MIT6_013S09_sol_exam.pdf``): el MOTOR (``rf.lines``) HALLA las distancias y se compara con lo impreso (regla 11).
 
 El PDF se leyo en texto el 2026-11-16 (P1-P7 de las 7 p. visibles; P8-P10 no se leyeron). P4: linea de 100 ohm sin perdidas, carga R = 100 ohm + C = 1e-10/(2 pi) F en serie, 100 MHz

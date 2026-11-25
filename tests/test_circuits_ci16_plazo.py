@@ -15,6 +15,10 @@ página «Circuitos», que corre en el hilo de la interfaz (matriz CI-16, E10).
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")   # también si se ejecuta sola
+
 import threading
 import time
 

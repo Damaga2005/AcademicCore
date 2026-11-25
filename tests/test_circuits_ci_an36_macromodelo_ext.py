@@ -30,7 +30,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from academic_core.domain.circuits.circuits.ciclo_limite_real import ciclo_limite_desfase_real, ciclo_limite_wien_real
+from oraculos.ciclo_limite_real import ciclo_limite_desfase_real, ciclo_limite_wien_real
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 IS, NVT = 1e-14, 0.025852

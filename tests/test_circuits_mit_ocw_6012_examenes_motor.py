@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012: diagnostico (F09), examen 1 S06, examenes S08/F09 y examen 2 S06, resueltos POR EL MOTOR y comparados con la
 solucion oficial (AGENTS.md, regla 11). Sustituye como validacion a ``test_circuits_mit_ocw_6012.py`` y
 ``test_circuits_mit_ocw_6012_examenes.py``, que usan aritmetica propia y siguen en el repositorio solo como historial.

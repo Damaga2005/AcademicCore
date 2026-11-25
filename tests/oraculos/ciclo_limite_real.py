@@ -81,8 +81,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .ciclo_limite_opamp import _biseca, _ciclo, _f, _fourier, _resultado, _rk4, _vuelta
-from .contrato import EntradaInvalida
+from oraculos.ciclo_limite_opamp import _biseca, _ciclo, _f, _fourier, _resultado, _rk4, _vuelta
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 __all__ = ["ciclo_limite_desfase_real", "ciclo_limite_wien_real", "deriva_termica_desfase_real",
            "deriva_termica_wien_real", "parametros_a_temperatura", "ruido_fase_desfase_real",

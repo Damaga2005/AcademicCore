@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 (otono 2011): deberes ``sol02..sol14`` y examenes ``q1/q2/q3``, ``F09q1/2/3``, ``S10q1/2`` (``_sol.pdf``): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 Los PDF se descargaron con ``tools/verify_ocw_manifest.py`` (SHA-256 comprobados) y se LEYERON en texto (``pdftotext``) el 2026-11-16.

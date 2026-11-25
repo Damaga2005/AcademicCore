@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.101 (primavera 2007) PS5: solucion oficial ``st07_ps5solution.pdf`` (CC BY-NC-SA 4.0).
 
 PDF no versionado: ver docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md (SHA-256 y descarga).

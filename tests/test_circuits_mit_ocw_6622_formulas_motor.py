@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023): PS0.1(c), PS3.1(e), PS3.2(b)(c), PS6.4, A3, A8 y A10 (analitica) resueltos por el MOTOR (``magneticos.calc_inductor``, Math Lab ``lineal``, ``edo``,
 ``extremos_absolutos``, ``complejo``) y comparados con lo impreso en las soluciones (regla 11; huellas en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md).
 

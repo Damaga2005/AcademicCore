@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023) PS2 (``mit6_622_s23_ps02_sol.pdf``): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 El PDF se leyo entero en texto el 2026-11-16. PS2.3 (KPVS 5.18, convertidor inversor tipo Cuk): Vo/Vg = -D/(1-D) (e) y |VC| = Vg/(1-D) (f).

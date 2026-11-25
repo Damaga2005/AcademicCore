@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023) PS4 (``mit6_622_s23_ps04_sol.pdf``): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 El PDF se leyo entero en texto el 2026-11-16. PS4.2(c) (KPVS 7.24): V1 = 12 V, V2 = 60 V; convertidor indirecto no aislado (SEPIC) con D = 5/6 y parametro de estres

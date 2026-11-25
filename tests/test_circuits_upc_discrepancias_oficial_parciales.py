@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Discrepancias motor-vs-oficial de ``test_circuits_parciales_ac_resueltos.py`` como ``xfail`` estricto (regla 11).
 
 El motor resuelve y se compara con la cifra IMPRESA en la resolucion; falla por su aproximacion/error (``DISCREPANCIAS`` del

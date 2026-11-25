@@ -25,7 +25,7 @@ import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
-from academic_core.domain.circuits.circuits.ciclo_limite_opamp import (
+from oraculos.ciclo_limite_opamp import (
     _i_limitador,
     ciclo_exacto_cuadratura,
     error_balance_cuadratura,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 (otono 2009 y examenes S06/S08/F09): apartados anadidos tras LEER los PDF oficiales (regla 11).
 
 Fuente: ``MIT6_012F09_exam1_s08_sol.pdf``, ``..._exam2_s08_sol.pdf``, ``..._exam2_sol.pdf`` (soluciones) y los enunciados

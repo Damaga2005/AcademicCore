@@ -32,7 +32,7 @@ import math
 
 import numpy as np
 
-from .contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 __all__ = ["ciclo_exacto_cuadratura", "ciclo_limite_desfase", "ciclo_limite_wien", "error_balance_cuadratura"]
 
@@ -419,7 +419,7 @@ def error_balance_cuadratura(r, c, rn, *, rd="0", is_="1e-14", n="1", vt="0.0258
     ``amplitud_cuadratura_limitador`` con el ciclo límite exacto del mismo modelo. El error que se
     informa es una diferencia medida (con el error numérico del ciclo exacto, ``≤ tol``, al lado),
     no una cota analítica válida para otros parámetros."""
-    from .cuadratura_amplitud import amplitud_cuadratura_limitador
+    from academic_core.domain.circuits.circuits.cuadratura_amplitud import amplitud_cuadratura_limitador
 
     hb = amplitud_cuadratura_limitador(r, c, rn, rd=rd, is_=is_, n=n, vt=vt)
     ex = ciclo_exacto_cuadratura(r, c, rn, rd=rd, is_=is_, n=n, vt=vt, tol=tol)

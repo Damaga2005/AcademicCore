@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023), Assessments A10 y A5: el MOTOR (``solve_ac``) resuelve el filtro y se compara con lo impreso (regla 11).
 
 Esperados (solucion manuscrita mit6_622_s23_assess10_sol.pdf y assess05_sol.pdf (Tj = 141,22 C, paginas 3-4), paginas 3-5, LEIDA como imagen el 2026-11-15: Hi, |Hi(jw0)| = sqrt(1+Q0^2), Q0 < 0,92, R=1, L=63,7 uH, C=15,91 uF, rE=-40, R||rE=1,02): |Hi(j w0)| = sqrt(1 + Q0^2); pico |Hi|max < sqrt(2) si Q0 < 0,92. La topologia

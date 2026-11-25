@@ -3,9 +3,10 @@
 
 Método: en un subproceso se **bloquean** esas cuatro (como si no estuvieran instaladas) y se importan
 los 900 módulos de `academic_core` (`circuits_sin_cientificas.py`). Hallazgos del 2026-11-23:
-* solo dos módulos no se importan, `ciclo_limite_opamp` y `ciclo_limite_real` (CI-AN-36), que usan
-  numpy en todo su cálculo. **Ningún módulo de `src` los importa**: solo las pruebas. La aplicación
-  arranca y funciona sin numpy, pero esos dos motores no son usables sin él (hueco declarado);
+* solo dos módulos no se importaban, `ciclo_limite_opamp` y `ciclo_limite_real` (CI-AN-36), que usan
+  numpy en todo su cálculo y que **ningún módulo de `src` importaba**: solo las pruebas. Por decisión
+  del usuario (2026-11-25) salen del producto a `tests/oraculos/`: ahora **todos** los módulos de
+  `src` se importan sin las cuatro, y una prueba impide que vuelvan a `src`;
 * `laplace._parte_en_cuadraticas` importaba mpmath al llamarse: sin él, «Laplace…» habría fallado
   con `ModuleNotFoundError`. Ahora falla cerrado: el factor queda sin separar y se rehúsa con
   `EntradaInvalida`, el mismo camino que cuando las raíces no salen.
@@ -28,9 +29,11 @@ RAIZ = Path(__file__).resolve().parents[1]
 SRC = RAIZ / "src"
 AYUDANTE = Path(__file__).with_name("circuits_sin_cientificas.py")
 
-#: hueco declarado (matriz CI-16, D10): necesitan numpy y nadie en `src` los importa
-SOLO_CON_NUMPY = {"academic_core.domain.circuits.circuits.ciclo_limite_opamp",
-                  "academic_core.domain.circuits.circuits.ciclo_limite_real"}
+#: módulos de `src` que no se importan sin numpy: ninguno (D10, 2026-11-25)
+SOLO_CON_NUMPY: set[str] = set()
+
+#: los que necesitan numpy y se sacaron del producto (no pueden volver a `src`)
+FUERA_DEL_PRODUCTO = ("ciclo_limite_opamp", "ciclo_limite_real")
 
 
 def _subproceso(*args, codigo: str | None = None) -> str:
@@ -43,15 +46,21 @@ def _subproceso(*args, codigo: str | None = None) -> str:
     return r.stdout
 
 
-def test_sin_dependencias_cientificas_solo_fallan_los_dos_declarados():
+def test_sin_dependencias_cientificas_se_importa_todo_src():
     salida = json.loads(_subproceso())
     assert len(salida) > 800                      # recorrió el paquete, no un trozo
     fallan = {m for m, e in salida.items() if e}
     assert fallan == SOLO_CON_NUMPY, {m: salida[m] for m in fallan ^ SOLO_CON_NUMPY}
 
 
+def test_los_motores_con_numpy_estan_fuera_del_producto():
+    for nombre in FUERA_DEL_PRODUCTO:
+        assert not list(SRC.rglob(f"{nombre}.py")), f"{nombre} ha vuelto a src"
+        assert (RAIZ / "tests" / "oraculos" / f"{nombre}.py").exists()
+
+
 def test_ningun_modulo_de_src_importa_los_que_necesitan_numpy():
-    cortos = {m.rsplit(".", 1)[1] for m in SOLO_CON_NUMPY}
+    cortos = set(FUERA_DEL_PRODUCTO)
     usos = []
     for f in SRC.rglob("*.py"):
         mod = ".".join(f.relative_to(SRC).with_suffix("").parts)

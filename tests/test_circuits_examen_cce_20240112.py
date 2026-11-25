@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Examen real: CCE, Examen Final, 12-01-2024 (tres problemas).
 
 Fuente: «Components i Circuits Electrònics — Examen Final — 12-01-2024», una

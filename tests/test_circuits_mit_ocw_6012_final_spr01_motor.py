@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 final primavera 2001 (``final_spr01_soln.pdf``) P3: el MOTOR (``solve_ac``) resuelve y se compara con lo impreso (regla 11).
 
 Leido en imagen el 2026-11-16 (pag. 7-11 del PDF escaneado): P3, amplificador de corriente de dos etapas (Q1 base comun con Rs = 2,5 k, Q2 emisor comun, RL = 2,5 k,

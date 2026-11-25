@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 Quiz 1 (otono 2005): el MOTOR resuelve y se compara con la solucion oficial (AGENTS.md, regla 11).
 
 Esperados: respuestas circuladas de la solucion manuscrita oficial ``q1_soln.pdf`` (leida como imagen; ver

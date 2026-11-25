@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 PS3 (``MIT6_013S09_sol_pset03.pdf``): el MOTOR DE FISICA resuelve y se compara con lo impreso (regla 11).
 
 El PDF se leyo entero en texto el 2026-11-16. Los tests antiguos de PS3 en ``test_circuits_mit_ocw_6013_ampliacion.py`` usan sympy/aritmetica propia, NO el

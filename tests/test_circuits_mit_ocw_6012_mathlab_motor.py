@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 examen 1 de otono 2009, P2(b)(c)(d): campo y salto de potencial de una densidad de carga lineal, resueltos por el MOTOR (Math Lab ``integrar``) y comparados con lo
 impreso en la solucion oficial (``MIT6_012F09_exam1_sol.pdf``; huella en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md). Datos: rho = 160 x C/cm^3 en |x| < 0,5 um, eps = 1e-12 F/cm.
 Esperados impresos: E(0) = -2e5 V/cm (pico), E = 0 en el borde, salto de potencial 13,3 V (2/3 del pico por la anchura). Tolerancias: 1e-9 relativa (integrales exactas del motor).

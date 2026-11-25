@@ -513,8 +513,13 @@ class KeyValueList(QFrame):
 
     ROW_PX = 22
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, navegable: bool = False):
+        """``navegable`` (CI-16 A14, solo lo activa Circuitos): cada fila toma el foco del
+        teclado y el lector de pantalla lee «clave: valor»; las flechas arriba y abajo pasan de
+        fila y Ctrl+C copia la fila. Apagado, la lista es como siempre (otros laboratorios)."""
         super().__init__(parent)
+        self.navegable = navegable
+        self._valores: list[QLabel] = []
         self.setObjectName("KeyValueGrid")
         self._grid = QGridLayout(self)
         self._grid.setContentsMargins(12, 8, 12, 8)
@@ -534,6 +539,7 @@ class KeyValueList(QFrame):
                 w.setParent(None)
                 w.deleteLater()
         self.rows = list(rows)
+        self._valores = []
         r = 0
         if header is not None:
             k, v = QLabel(header[0]), QLabel(header[1])
@@ -557,6 +563,11 @@ class KeyValueList(QFrame):
                 if not isinstance(rest[0], UiState):
                     raise TypeError("a key-value row is coloured only by a real UiState")
                 v.setProperty("state", rest[0].value)
+            if self.navegable:
+                v.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                v.setAccessibleName(f"{key}: {value}")
+                v.installEventFilter(self)
+                self._valores.append(v)
             self._place(r, k, v)
             r += 1
         empty = not rows and header is None
@@ -566,6 +577,21 @@ class KeyValueList(QFrame):
         elif not empty and self._auto_hidden and self.parentWidget() is not None:
             self._auto_hidden = False
             self.show()
+
+    def eventFilter(self, obj, event):  # noqa: N802 — Qt override
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QGuiApplication, QKeySequence
+        if (self.navegable and obj in self._valores and event.type() == QEvent.Type.KeyPress):
+            i = self._valores.index(obj)
+            if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up):
+                j = i + (1 if event.key() == Qt.Key.Key_Down else -1)
+                if 0 <= j < len(self._valores):
+                    self._valores[j].setFocus(Qt.FocusReason.OtherFocusReason)
+                return True
+            if event.matches(QKeySequence.StandardKey.Copy):
+                QGuiApplication.clipboard().setText(obj.accessibleName())
+                return True
+        return super().eventFilter(obj, event)
 
     def _place(self, r: int, k: QLabel, v: QLabel) -> None:
         for w in (k, v):

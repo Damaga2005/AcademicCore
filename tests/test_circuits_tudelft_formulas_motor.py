@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """TU Delft ET4252 (Q1 VCO, Q2(b) circuitos translineales, Q3 integradores DTL) y ET4119 (P1.3 condensador, THD) resueltos por el MOTOR (Math Lab ``complejo``/``resolver``) y comparados
 con las cifras impresas en las soluciones de los examenes (regla 11; fuentes en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md, seccion TU Delft).
 

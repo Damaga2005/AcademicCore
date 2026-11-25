@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 (primavera 2009): ampliacion con PS3, PS4-P3 y Quiz 1/2 (soluciones impresas).
 
 Fuente: https://ocw.mit.edu/courses/6-013-electromagnetics-and-applications-spring-2009/ (CC BY-NC-SA 4.0).

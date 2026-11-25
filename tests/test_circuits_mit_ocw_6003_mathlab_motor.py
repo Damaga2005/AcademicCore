@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 (otono 2011): apartados de transformadas resueltos por el motor del Math Lab (``mathlab.contract.calcular``) y comparados con lo impreso (regla 11).
 
 Fuentes: solucion de HW1 (``sol01``, P1 EDO con condiciones iniciales), HW3 (``sol03``, P3(a)(b) transformada Z) y quiz 3 (``q3_sol``, P1 Laplace); huellas en

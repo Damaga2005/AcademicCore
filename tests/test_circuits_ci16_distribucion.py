@@ -7,6 +7,9 @@ Qué comprueba, sobre los ficheros del repositorio y la configuración de empaqu
   `tests/`, no entran;
 - el ejecutable de Windows (`packaging/windows/academicore.spec`) no añade como datos nada de
   `tests/` ni ningún PDF, y excluye `pytest`;
+- cada transcripción de exámenes o problemas resueltos de Circuitos (`tests/test_circuits*.py`
+  que la regla `_es_transcripcion` reconoce) lleva la marca `local-only` de §19.1 (D17), y ningún
+  fichero sin esa regla la lleva; ningún fichero de `src/` lleva la marca;
 - ningún módulo de `src/` importa de `tests` (si lo hiciera, PyInstaller arrastraría las
   transcripciones al seguir las importaciones);
 - `circuits/examenes.py`, el único módulo de Circuitos en `src` con «examen» en el nombre, cita
@@ -15,8 +18,8 @@ Qué comprueba, sobre los ficheros del repositorio y la configuración de empaqu
 Qué **no** demuestra:
 - el contenido real del ejecutable de Windows: no se ha construido aquí (la rueda sí se construyó
   a mano el 2026-11-24 y tenía 908 ficheros, ningún PDF y nada de `tests/`; ver la matriz);
-- que las transcripciones lleven la marca `local-only` de §19.1: **no la llevan**; se excluyen
-  porque están en `tests/`, no por una marca;
+- que el inventario de transcripciones sea completo: es una regla (nombre del fichero o un examen
+  con año en el texto) revisada a mano el 2026-11-25; una transcripción que no la cumpla se escapa;
 - otros laboratorios: `domain/circuits/physics/examens_upc_electromagnetisme.py` (Física, fuera del
   alcance de Circuitos) sí está en `src` y entra en la rueda.
 """
@@ -73,6 +76,33 @@ def test_ningun_modulo_de_src_importa_de_tests():
     assert malos == []
 
 
+MARCA = "# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye"
+_NOMBRE_TRANSCRIPCION = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|cce_20")
+_EXAMEN_CON_ANO = re.compile(
+    r"(?i)\b(examen|exam|parcial|final|convocatoria|quiz)\b[^\n]{0,40}\b(19|20)[0-9]{2}\b")
+
+
+def _es_transcripcion(p: Path) -> bool:
+    texto = p.read_text(encoding="utf-8").replace(MARCA, "")
+    return bool(_NOMBRE_TRANSCRIPCION.search(p.name) or _EXAMEN_CON_ANO.search(texto))
+
+
+def test_las_transcripciones_llevan_la_marca_local_only():
+    ficheros = [p for p in sorted((RAIZ / "tests").glob("test_circuits*.py"))
+                if p.name != Path(__file__).name]
+    transcripciones = {p.name for p in ficheros if _es_transcripcion(p)}
+    marcadas = {p.name for p in ficheros
+                if MARCA in p.read_text(encoding="utf-8").splitlines()[:3]}
+    assert len(transcripciones) >= 60                       # el inventario del 2026-11-25: 65
+    assert sorted(transcripciones - marcadas) == [], "transcripción sin la marca local-only"
+    assert sorted(marcadas - transcripciones) == [], "marca local-only en algo que no es transcripción"
+
+
+def test_ningun_fichero_de_src_lleva_la_marca():
+    assert [str(p.relative_to(SRC)) for p in SRC.rglob("*.py")
+            if "local-only" in p.read_text(encoding="utf-8")] == []
+
+
 def test_los_casos_dorados_de_src_citan_el_spec_no_examenes():
     from academic_core.domain.circuits.circuits.examenes import CASOS
     assert len(CASOS) >= 20
@@ -90,3 +120,15 @@ def test_la_deteccion_no_es_ciega(tmp_path):
     examen = re.compile(r"(?i)\b(19|20)\d{2}\b|convocatoria|parcial|final\b|upc|etsetb")
     assert examen.search("Final 18-19 UPC") and examen.search("Parcial 2022")
     assert not examen.search("CIRCUITS_LAB §9.8 (ejemplo BJT por divisor)")
+
+
+def test_la_regla_de_transcripciones_no_es_ciega(tmp_path):
+    """Contraejemplos: reconoce un examen con año y no un identificador con un número."""
+    examen = tmp_path / "test_circuits_x.py"
+    examen.write_text('"""Examen final 2019, problema 3."""\n', encoding="utf-8")
+    por_nombre = tmp_path / "test_circuits_upc_y.py"
+    por_nombre.write_text("x = 1\n", encoding="utf-8")
+    codigo = tmp_path / "test_circuits_z.py"
+    codigo.write_text("def extremos_parciales(t, n=2048):\n    pass\n", encoding="utf-8")
+    assert _es_transcripcion(examen) and _es_transcripcion(por_nombre)
+    assert not _es_transcripcion(codigo)

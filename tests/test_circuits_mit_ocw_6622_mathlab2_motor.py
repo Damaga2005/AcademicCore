@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023) PS3, PS5, PS6, PS7, PS9 y PS10: apartados resueltos por el MOTOR (``magneticos.calc_inductor`` y Math Lab ``integrar``/``resolver``/
 ``extremos_absolutos``/``fourier``/``igualdad``) y comparados con las cifras impresas en las soluciones (regla 11; huellas en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md).
 

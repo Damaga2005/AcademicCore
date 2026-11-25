@@ -844,7 +844,7 @@ registra(Calculadora(
 
 def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
                 rd: str = "1k", rl: str | None = None):
-    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av de la fuente común."""
+    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av del surtidor común."""
     calc = CALC["CI-CALC-mos-ps"]
     ID = _q(id_, "A", "ID")
     from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac

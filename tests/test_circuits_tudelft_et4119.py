@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """TU Delft OCW, ET4119 Electronic Power Conversion (2009/2010): homework 2, problema 1 (boost en DCM, Prius).
 
 Fuente: https://ocw.tudelft.nl/course-exercises/electronic-power-conversion-exercises/ (CC BY-NC-SA 4.0; la plataforma

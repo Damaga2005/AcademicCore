@@ -32,7 +32,7 @@ import mpmath as mp
 import numpy as np
 import pytest
 
-from academic_core.domain.circuits.circuits.ciclo_limite_real import (
+from oraculos.ciclo_limite_real import (
     ciclo_limite_desfase_real, ciclo_limite_wien_real, deriva_termica_desfase_real, deriva_termica_wien_real,
     parametros_a_temperatura, ruido_fase_desfase_real, ruido_fase_wien_real)
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
