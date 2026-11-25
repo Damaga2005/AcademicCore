@@ -83,7 +83,14 @@ class HipotesisPanel(QWidget):
             return
         estado = {ref: ("OFF" if est == "ON" else "ON")
                   for ref, (est, _alt) in self._alternativas.items()}
-        vista = self._servicio.prueba_hipotesis(self._proyecto, self._circuito, estado)
+        from academic_core.ui.calculo_en_hilo import calcula
+        from academic_core.ui.errors import show_ui_error
+        try:   # CI-16 E10: fuera del hilo de la interfaz, con plazo
+            vista = calcula(self, "Probar la hipótesis contraria", self._servicio.prueba_hipotesis,
+                            self._proyecto, self._circuito, estado)
+        except Exception as e:  # noqa: BLE001 — §19.2: nunca una excepción cruda
+            show_ui_error(self, e, "Panel de hipótesis")
+            return
         lineas = getattr(vista, "lineas", ()) or ()
         self.tabla.setRowCount(len(lineas))
         for indice, (ref, est, veredicto, _alt) in enumerate(lineas):

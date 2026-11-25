@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
+from academic_core.ui.calculo_en_hilo import calcula
 from academic_core.domain.circuits.gum import (
     GUMResult,
     InputQuantity,
@@ -312,8 +313,8 @@ class MetrologyDialog(DialogFrame):
             return
         try:
             modelo = self._modelo(entradas, unidades)
-            resultado = evaluate_gum(
-                modelo, entradas,
+            resultado = calcula(   # CI-16 E10: fuera del hilo de la interfaz, con plazo
+                self, "Incertidumbre (GUM)", evaluate_gum, modelo, entradas,
                 coverage_probability=float(self.caja_cobertura.currentData()),
             )
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
@@ -378,8 +379,8 @@ class MetrologyDialog(DialogFrame):
         try:
             entradas, unidades = self._entradas()
             modelo = self._modelo(entradas, unidades)
-            montecarlo = simular_gum(
-                modelo, entradas, semilla=semilla,
+            montecarlo = calcula(
+                self, "Monte Carlo (GUM-S1)", simular_gum, modelo, entradas, semilla=semilla,
                 muestras=self.caja_muestras.value(), resultado=self.ultimo_resultado,
             )
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
@@ -433,7 +434,7 @@ class MetrologyDialog(DialogFrame):
                 self._error(f"el límite no es válido: {exc}")
                 return
         try:
-            resultado = analizar_tolerancias(entradas, limite=limite)
+            resultado = calcula(self, "Tolerancias", analizar_tolerancias, entradas, limite=limite)
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
             self._error(str(exc))
             return
