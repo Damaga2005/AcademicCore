@@ -45,6 +45,7 @@ class PuntoQPanel(QWidget):
     @staticmethod
     def _tabla(columnas, nombre) -> QTableWidget:
         tabla = QTableWidget(0, len(columnas))
+        tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         tabla.setHorizontalHeaderLabels(list(columnas))
         tabla.setAccessibleName(nombre)
         tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

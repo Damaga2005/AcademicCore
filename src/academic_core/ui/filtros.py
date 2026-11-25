@@ -29,6 +29,7 @@ class FiltroPanel(QWidget):
         self.setAccessibleName("Filtro activo")
 
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
         self.tabla.setAccessibleName("Filtro: diseño")
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -37,6 +38,7 @@ class FiltroPanel(QWidget):
             QHeaderView.ResizeMode.Stretch)
 
         self.bode = QTableWidget(0, len(self.BODE_COLUMNAS))
+        self.bode.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.bode.setHorizontalHeaderLabels(list(self.BODE_COLUMNAS))
         self.bode.setAccessibleName("Filtro: Bode")
         self.bode.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -50,6 +52,7 @@ class FiltroPanel(QWidget):
         self.pestanas.addTab(self.bode, "Bode y retardo")
 
         self.sensibilidad = QTableWidget(0, len(self.SENS_COLUMNAS))
+        self.sensibilidad.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.sensibilidad.setHorizontalHeaderLabels(list(self.SENS_COLUMNAS))
         self.sensibilidad.setAccessibleName("Filtro: sensibilidades")
         self.sensibilidad.setEditTriggers(

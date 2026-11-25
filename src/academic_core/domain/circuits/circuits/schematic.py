@@ -158,6 +158,8 @@ class SchematicDoc:
                 try:
                     magnitud(c.valor, c.unidad or "1", c.id)
                 except EntradaInvalida as exc:
+                    if getattr(exc, "mensaje_limite", None):
+                        raise                  # CI-16 E11: un límite se dice como límite
                     fallos.append(f"{c.id}: {exc}")
             if c.pos is not None and (
                     len(c.pos) != 2 or

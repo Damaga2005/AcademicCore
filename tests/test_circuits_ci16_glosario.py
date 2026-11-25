@@ -197,3 +197,71 @@ def test_la_busqueda_de_nudo_no_es_ciega():
               'nudo = 1\n'
               'z = f"en el nudo {nudo}"\n')
     assert len(_textos_con_nudo(fuente)) == 3      # cadena, comentario y f-string; no la clave ni el nombre
+
+
+# -- CI-16 B1 (2026-11-25): la lista cerrada en **todo** texto visible del código de Circuitos --
+# Diálogos, resultados de calculadoras, motivos de los pasos, enunciados y mensajes de error son
+# cadenas del código: se recorren todas (no los docstrings ni las claves de una palabra).
+#: fuera, con su motivo: mensajes internos en inglés que `to_ui_error` nunca enseña, y Física
+EXCLUIDOS_B1 = {
+    "domain/circuits/models.py": "mensajes internos en inglés (no se muestran: to_ui_error)",
+    "domain/circuits/lab/instruments.py": "mensajes internos en inglés",
+    "domain/circuits/mna": "motor MNA: mensajes internos en inglés",
+    "domain/circuits/physics": "Física: fuera del alcance de CI-16",
+}
+RAICES_B1 = ("domain/circuits", "application", "ui")
+PATRON_B1 = re.compile(r"(?i)(?<!\w)(capacitor(es)?|inductor(es)?|punto de operaci[oó]n|compuertas?|"
+                       r"drenajes?|[áa]baco de Smith|anchura de banda)(?!\w)")
+
+
+def _cadenas_visibles(fuente: str) -> list[tuple[int, str]]:
+    import ast
+    arbol = ast.parse(fuente)
+    docstrings = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) \
+                and nodo.body and isinstance(nodo.body[0], ast.Expr) \
+                and isinstance(nodo.body[0].value, ast.Constant):
+            docstrings.add(id(nodo.body[0].value))
+    salida = []
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Constant) and isinstance(nodo.value, str) \
+                and id(nodo) not in docstrings and " " in nodo.value.strip():
+            salida.append((nodo.lineno, nodo.value))
+    return salida
+
+
+def _fuera_del_glosario_en(raiz, rel_raices) -> list[str]:
+    malos = []
+    for sub in rel_raices:
+        for p in sorted((raiz / sub).rglob("*.py")):
+            rel = str(p.relative_to(raiz))
+            if sub == "application" and "circuits" not in rel and "simula" not in rel \
+                    and "lab_service" not in rel and "ci9" not in rel:
+                continue                           # en `ui` todo: hoy no aparece en ningún lab
+            if any(rel == e or rel.startswith(e + "/") for e in EXCLUIDOS_B1):
+                continue
+            for linea, texto in _cadenas_visibles(p.read_text(encoding="utf-8")):
+                m = PATRON_B1.search(texto)
+                if m:
+                    malos.append(f"{rel}:{linea}: «{m.group(0)}» en {texto[:60]!r}")
+    return malos
+
+
+def test_ningun_texto_visible_de_circuitos_sale_del_glosario():
+    from pathlib import Path
+
+    import academic_core
+    raiz = Path(academic_core.__file__).parent
+    assert _fuera_del_glosario_en(raiz, RAICES_B1) == []
+
+
+def test_la_busqueda_del_glosario_en_el_codigo_no_es_ciega(tmp_path):
+    (tmp_path / "domain" / "circuits").mkdir(parents=True)
+    (tmp_path / "domain" / "circuits" / "x.py").write_text(
+        '"""El inductor del docstring no cuenta."""\n'
+        'A = "la corriente del inductor"\n'
+        'B = "CI-CALC-inductor"\n'
+        'C = f"punto de operación {1}"\n', encoding="utf-8")
+    malos = _fuera_del_glosario_en(tmp_path, ("domain/circuits",))
+    assert len(malos) == 2, malos                  # A y C; no el docstring ni la clave

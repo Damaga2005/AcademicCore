@@ -670,6 +670,61 @@ def zoom_para(base_lo: float, base_hi: float, lo: float, hi: float,
     return zoom, desplazamiento
 
 
+def _cifra(v: float, unidad: str = "") -> str:
+    """Una cifra corta para leer en voz alta (4 significativas, coma decimal)."""
+    texto = f"{v:.4g}".replace("e+0", "e").replace("e+", "e").replace("e-0", "e-")
+    texto = texto.replace(".", ",").replace("-", "−")
+    return f"{texto} {unidad}".strip()
+
+
+def resumen_verbal(ejes, curvas, max_curvas: int = 6, piramides: dict | None = None) -> str:
+    """CI-16 A7: lo que dice la gráfica en una o dos frases, para el lector de pantalla.
+
+    Por curva: cuántos puntos, de dónde a dónde va x y entre qué valores se mueve y, con la
+    abscisa de su máximo. Una curva sin puntos o con valores no finitos lo dice. No sustituye a
+    la tabla de datos (que da todos los valores), la resume.
+    """
+    curvas = tuple(curvas)
+    eje_x = ejes.etiqueta_x or "x"
+    eje_y = ejes.etiqueta_izq or "y"
+    if not curvas:
+        return f"Gráfica de {eje_y} frente a {eje_x}, sin curvas."
+    plural = "s" if len(curvas) != 1 else ""
+    partes = [f"Gráfica de {eje_y} frente a {eje_x}: {len(curvas)} curva{plural}."]
+    for indice, curva in enumerate(curvas[:max_curvas]):
+        unidad_y = ejes.unidad_der if curva.eje == "der" else ejes.unidad_izq
+        piramide = (piramides or {}).get(indice)
+        if piramide is not None and all(map(math.isfinite, (min(piramide.ys), max(piramide.ys),
+                                                            piramide.xs[0], piramide.xs[-1]))):
+            xs, ys = piramide.xs, piramide.ys       # ya en float (diezmado): no se repite
+        else:
+            xs, ys = array("d"), array("d")
+            for x, y in curva.puntos:
+                try:
+                    fx, fy = float(x), float(y)
+                except (TypeError, ValueError, ArithmeticError):
+                    continue
+                if math.isfinite(fx) and math.isfinite(fy):
+                    xs.append(fx)
+                    ys.append(fy)
+        nombre = curva.nombre or "sin nombre"
+        if not xs:
+            partes.append(f"«{nombre}»: sin puntos que dibujar.")
+            continue
+        y_max = max(ys)
+        i_max = ys.index(y_max)
+        omitidos = len(curva.puntos) - len(xs)
+        partes.append(
+            f"«{nombre}»: {len(xs)} puntos, {eje_x} de {_cifra(min(xs), ejes.unidad_x)} a "
+            f"{_cifra(max(xs), ejes.unidad_x)}; valores entre {_cifra(min(ys), unidad_y)} y "
+            f"{_cifra(y_max, unidad_y)}, máximo en {eje_x} = "
+            f"{_cifra(xs[i_max], ejes.unidad_x)}" + (f"; {omitidos} puntos sin valor."
+                                                       if omitidos else "."))
+    if len(curvas) > max_curvas:
+        partes.append(f"Y {len(curvas) - max_curvas} curvas más (todas en la tabla de datos).")
+    return " ".join(partes)
+
+
 class PlotWidget(QWidget):
     """El widget del núcleo de gráficas: pinta, hace zoom/pan y cambia la escala."""
 
@@ -730,6 +785,9 @@ class PlotWidget(QWidget):
         self._cache_base_y = None
         self._prepara_diezmado()
         self._actualiza_lectura()
+        # CI-16 A7: además de la tabla de datos, un resumen que lee el lector de pantalla
+        self.setAccessibleDescription(resumen_verbal(self.ejes, self.curvas,
+                                                     piramides=self._piramides))
         self.update()
 
     def _prepara_diezmado(self) -> None:
@@ -1052,6 +1110,39 @@ class PlotWidget(QWidget):
             cambios[clave_lo], cambios[clave_hi] = Decimal(repr(lo)), Decimal(repr(hi))
         return _replace(ejes, **cambios)
 
+    def etiquetas_directas(self, trazo, x0, y0, x1, y1) -> list:
+        """CI-16 A9: [(nombre, (x, y), color)] de las curvas dibujadas, si hay más de una.
+
+        Cada nombre va a la izquierda del último punto visible de su curva, dentro del área
+        de dibujo; si dos se pisan en vertical, la siguiente baja una línea.
+        """
+        dibujadas = []
+        for indice, curva in enumerate(self.curvas):
+            trozos = trazo.tramos[indice] if indice < len(trazo.tramos) else ()
+            ultimo = next((t[-1] for t in reversed(trozos) if t), None)
+            if ultimo is None or not curva.nombre:
+                continue
+            if isinstance(ultimo[0], tuple):                 # «puntos»: ((x, y),)
+                ultimo = ultimo[0]
+            dibujadas.append((indice, curva, ultimo))
+        if len(dibujadas) < 2:
+            return []
+        alto_linea, ocupadas, salida = 13.0, [], []
+        for indice, curva, (px, py) in sorted(dibujadas, key=lambda d: d[2][1]):
+            texto = curva.nombre if len(curva.nombre) <= 28 else curva.nombre[:27] + "…"
+            ancho = 6.5 * len(texto)
+            x = min(max(x0 + 2, px - ancho - 4), x1 - ancho - 2)
+            base = min(max(y0 + alto_linea, py - 4), y1 - 2)
+            y = base
+            for k in range(1, 2 * len(dibujadas) + 2):     # el hueco libre más cercano
+                if not any(abs(y - o) < alto_linea for o in ocupadas):
+                    break
+                paso = alto_linea * ((k + 1) // 2) * (1 if k % 2 else -1)
+                y = min(max(y0 + alto_linea, base + paso), y1 - 2)
+            ocupadas.append(y)
+            salida.append((texto, (x, y), curva.color or COLORES[indice % len(COLORES)]))
+        return salida
+
     def trazo(self) -> Trazo:
         """La geometría actual (la misma que se pinta), con zoom, pan y diezmado."""
         ancho, alto = max(1, self.width()), max(1, self.height())
@@ -1140,6 +1231,11 @@ class PlotWidget(QWidget):
                     pintor.setRenderHint(QPainter.RenderHint.Antialiasing, True)
                 else:
                     pintor.drawPolyline(poligono)
+        # CI-16 A9: con más de una curva, cada una lleva su nombre junto a su último punto
+        # visible (etiqueta directa): el color y el trazo no son las únicas señales
+        for texto, (px, py), color in self.etiquetas_directas(trazo, x0, y0, x1, y1):
+            pintor.setPen(QPen(color_de(color), 1))
+            pintor.drawText(QPointF(px, py), texto)
         pintor.restore()
         # el rectángulo del zoom mientras se arrastra (Mayús + arrastre)
         if self._rectangulo is not None:
@@ -1502,6 +1598,7 @@ class TablaDatos(QTableView):
 
     def __init__(self, curvas, parent=None):
         super().__init__(parent)
+        self.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.modelo = ModeloDatos(curvas, self)
         self.setModel(self.modelo)
         self.setAccessibleName("Tabla de datos de la gráfica")

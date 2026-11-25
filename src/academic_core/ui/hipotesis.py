@@ -25,6 +25,7 @@ class HipotesisPanel(QWidget):
         self.setAccessibleName("Panel de hipótesis")
 
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
         self.tabla.setAccessibleName("Hipótesis del circuito")
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

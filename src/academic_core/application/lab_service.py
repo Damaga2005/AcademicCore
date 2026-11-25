@@ -11,7 +11,6 @@ the strings this service produces). Testable without Qt.
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import dataclass
 
 from academic_core.domain.circuits.circuit import Circuit
@@ -115,17 +114,6 @@ def _diagnosticos(run) -> tuple:
     return tuple(vistos)
 
 
-_PASOS = re.compile(r"step budget exhausted \((\d+)\)")
-_MEMORIA = re.compile(r"memory budget exhausted: (\d+) steps × (\d+) unknowns exceed (\d+) samples")
-_ITERACIONES = re.compile(r"iterations (\d+) > MAX_MC_ITERATIONS=(\d+)")
-_QUE_HACER_TRANSITORIO = ("acorta t_stop, aumenta el paso máximo o simula un circuito más "
-                          "pequeño y vuelve a intentarlo")
-
-
-def _miles(n: str) -> str:
-    return f"{int(n):,}".replace(",", "\u00a0")
-
-
 def aviso_de_ejecucion(summary) -> str | None:
     """CI-16 E11: the Spanish notice for a run that did not complete, or ``None`` if it did.
 
@@ -136,23 +124,10 @@ def aviso_de_ejecucion(summary) -> str | None:
     status = str(getattr(summary, "status", "") or "")
     if status == "COMPLETED":
         return None
-    diagnosticos = tuple(getattr(summary, "diagnostics", ()) or ())
-    for d in diagnosticos:
-        m = _PASOS.search(d)
-        if m:
-            return (f"Se alcanzó un límite: el transitorio se detuvo al llegar al tope de "
-                    f"{_miles(m.group(1))} pasos. Para no pasarlo, {_QUE_HACER_TRANSITORIO}.")
-        m = _MEMORIA.search(d)
-        if m:
-            return (f"Se alcanzó un límite: el transitorio se detuvo tras {_miles(m.group(1))} "
-                    f"pasos porque, con {_miles(m.group(2))} incógnitas, superaría el tope de "
-                    f"{_miles(m.group(3))} muestras en memoria. Para no pasarlo, "
-                    f"{_QUE_HACER_TRANSITORIO}.")
-        m = _ITERACIONES.search(d)
-        if m:
-            return (f"Se alcanzó un límite: el Monte Carlo admite hasta {_miles(m.group(2))} "
-                    f"iteraciones y se pidieron {_miles(m.group(1))}. Pide menos iteraciones "
-                    "y vuelve a intentarlo.")
+    from academic_core.domain.circuits.circuits.limites_texto import texto_de_limite
+    limite = texto_de_limite(getattr(summary, "diagnostics", ()))
+    if limite is not None:
+        return limite
     motor = str(getattr(summary, "engine_status", "") or "—")
     if status == "COMPLETED_WITH_FAILURES":
         return (f"La ejecución terminó, pero con puntos fallidos (estado {status}, motor {motor}); "

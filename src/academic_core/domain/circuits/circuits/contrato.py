@@ -173,6 +173,10 @@ def con_precision(prec: int = PRECISION):
 # ---------------------------------------------------------------------------
 
 
+#: CI-16 D11: longitud máxima del texto de una magnitud (un valor de verdad cabe de sobra)
+MAX_TEXTO_MAGNITUD = 256
+
+
 def magnitud(valor, unidad: str, que: str = "la magnitud",
              *, positiva: bool = False) -> Quantity:
     """Construye una `Quantity` validando **antes** de que exista.
@@ -194,10 +198,22 @@ def magnitud(valor, unidad: str, que: str = "la magnitud",
     if isinstance(valor, Quantity):
         q = valor
     else:
-        texto = _normaliza(str(valor))
+        crudo = str(valor)
+        if len(crudo) > MAX_TEXTO_MAGNITUD:
+            # CI-16 D11: «9» × 100 000 tardaba más de un minuto en leerse
+            from academic_core.errors import limite_superado
+            raise limite_superado(EntradaInvalida(
+                f"{que}: el valor escrito es demasiado largo (más de {MAX_TEXTO_MAGNITUD} "
+                "caracteres)"))
+        texto = _normaliza(crudo)
         if not texto:
             raise EntradaInvalida(f"{que} está vacío")
         q = _lee(texto, unidad, que)
+    try:
+        # CI-16 D11: «1e999999999 kΩ» se leía y reventaba al guardarse (`Overflow`)
+        q.to_base().normalize()
+    except ArithmeticError:
+        raise EntradaInvalida(f"{que}: el valor está fuera del rango representable") from None
     if positiva and q.to_base() < 0:
         raise EntradaInvalida(f"{que} no puede ser negativa ({q})")
     return q

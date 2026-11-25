@@ -45,6 +45,7 @@ class MasonPanel(QWidget):
     @staticmethod
     def _tabla(columnas) -> QTableWidget:
         tabla = QTableWidget(0, len(columnas))
+        tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         tabla.setHorizontalHeaderLabels(list(columnas))
         tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         tabla.verticalHeader().hide()

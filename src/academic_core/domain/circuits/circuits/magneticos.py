@@ -36,7 +36,7 @@ def _area(txt: str, que: str) -> Decimal:
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
-    "CI-CALC-inductor", "potencia", "Diseño de inductor con núcleo y entrehierro",
+    "CI-CALC-inductor", "potencia", "Diseño de bobina con núcleo y entrehierro",
     (("L", "H"), ("Ipk", "A"), ("Irms", "A"), ("Ae", "mm2"), ("Bsat", "T"), ("le", "mm"), ("mur", "1"),
      ("J", "A/mm2"), ("ku", "1"), ("margen", "1")),
     ("N", "lg", "Bmax", "energia", "AL", "WaAe_min"),

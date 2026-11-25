@@ -2388,7 +2388,10 @@ class TransformPage(QWidget):
         self._dibujo = D
         self.pasos: tuple = ()
         self.index = 0
-        self.reduced_motion = bool(os.environ.get("ACORE_REDUCED_MOTION"))
+        # CI-16 A13: el ajuste del sistema («animaciones desactivadas» en Windows o
+        # ACORE_REDUCE_MOTION=1, `ui.motion`) y, por compatibilidad, ACORE_REDUCED_MOTION
+        from academic_core.ui.motion import reduced_motion
+        self.reduced_motion = reduced_motion() or bool(os.environ.get("ACORE_REDUCED_MOTION"))
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)

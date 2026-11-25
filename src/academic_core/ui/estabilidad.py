@@ -47,6 +47,7 @@ class EstabilidadPanel(QWidget):
         super().__init__(parent)
         self.setAccessibleName("Estabilidad del lazo")
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
         self.tabla.setAccessibleName("Estabilidad: magnitudes")
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -54,6 +55,7 @@ class EstabilidadPanel(QWidget):
         self.tabla.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch)
         self.tabla_routh = QTableWidget(0, len(self.COLUMNAS_ROUTH))
+        self.tabla_routh.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_routh.setHorizontalHeaderLabels(list(self.COLUMNAS_ROUTH))
         self.tabla_routh.setAccessibleName("Estabilidad: tabla de Routh")
         self.tabla_routh.setEditTriggers(

@@ -24,6 +24,7 @@ class CompensacionPanel(QWidget):
         super().__init__(parent)
         self.setAccessibleName("Compensación del lazo")
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
         self.tabla.setAccessibleName("Compensación: magnitudes")
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

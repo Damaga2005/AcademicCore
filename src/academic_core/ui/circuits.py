@@ -83,6 +83,7 @@ CALC_COLUMNS = ("Nombre", "Valor", "Unidad", "Digest")
 
 def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
     t = QTableWidget(0, len(columns))
+    t.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
     t.setHorizontalHeaderLabels(columns)
     t.setAccessibleName(name)
     t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -98,6 +99,8 @@ def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
 
 #: Intervalo del autoguardado (instantánea de historial) del circuito abierto.
 AUTOGUARDADO_MS = 60_000
+#: CI-16 E10: plazo de la clasificación automática al elegir un circuito (hilo de la interfaz)
+PLAZO_CLASIFICACION_S = 0.5
 
 
 class EngineeringPanel(QWidget):
@@ -3716,12 +3719,22 @@ class EngineeringPanel(QWidget):
                 ("Componentes", str(len(circuit.components))),
                 ("Nodos", ", ".join(sorted(circuit.nets)) or "—"),
                 ("Topología", "; ".join(warnings) or "correcta")]
+        from academic_core.application.plazo import ejecuta_con_plazo
+        from academic_core.domain.circuits.circuits.sim_control import (
+            SimulacionTiempoAgotado as _TiempoAgotado,
+        )
         try:
-            plan = self.eng.analyze_circuit(circuit)
+            # CI-16 E10: corre en el hilo de la interfaz al elegir un circuito; con plazo para
+            # que una red patológica no la congele (lo que no llega se dice, no se espera)
+            plan = ejecuta_con_plazo(self.eng.analyze_circuit, circuit,
+                                     plazo_s=PLAZO_CLASIFICACION_S)
             topos = [t.topology.value for t in plan.recognized_topologies]
             rows += [("Estructura", plan.classification),
                      ("Reconocido", ", ".join(topos) or "none"),
                      ("Análisis principal", plan.primary_analysis.value if plan.primary_analysis else "none")]
+        except _TiempoAgotado:
+            rows.append(("Estructura", f"no disponible: la clasificación tardaba más de "
+                                       f"{PLAZO_CLASIFICACION_S:g} s".replace(".", ",")))
         except Exception as e:
             from academic_core.errors import to_ui_error
             rows.append(("Estructura", f"no disponible ({to_ui_error(e).error_code})"))

@@ -145,7 +145,7 @@ def linearize_expresion(expresiones: Sequence[str], x0: Sequence[object],
         filas_a.append(tuple(fila_a))
         filas_b.append(tuple(fila_b))
         numericos.append(tuple(_racional(mx.parse(v)) for v in fila_a + fila_b))
-    detalle = ("linealización simbólica exacta en el punto de operación; "
+    detalle = ("linealización simbólica exacta en el punto de trabajo; "
                "las expresiones no se redondean")
     return SymbolicLinearization(a=tuple(filas_a), b=tuple(filas_b),
                                  values=tuple(valores), numeric=tuple(numericos),

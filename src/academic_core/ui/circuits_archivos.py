@@ -9,15 +9,17 @@ fichero se sanean y los mensajes de error no llevan rutas ni trazas.
 
 from __future__ import annotations
 
-from academic_core.errors import limite_superado
-
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QMenu, QPushButton
 
-from academic_core.application.circuits_archivos import escribe_fichero
+from academic_core.application.circuits_archivos import (
+    escribe_fichero,
+    lee_fichero_acotado,
+)
 from academic_core.domain.circuits.circuits.formato import (
-    MAX_CIRCUIT_FILE_BYTES, nombre_fichero_seguro,
+    MAX_CIRCUIT_FILE_BYTES,
+    nombre_fichero_seguro,
 )
 from academic_core.ui.dialogs import confirm, information, prompt_form
 from academic_core.ui.errors import show_ui_error
@@ -84,10 +86,9 @@ class ArchivosMenu:
 
     # -- E/S con las reglas de §19.1 ---------------------------------------------------------
     def _lee(self, ruta) -> bytes:
-        ruta = Path(ruta)
-        if ruta.stat().st_size > MAX_CIRCUIT_FILE_BYTES:
-            raise limite_superado(ValueError(f"el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes"))
-        return ruta.read_bytes()
+        """CI-16 D3: con el tope comprobado antes **y** durante la lectura (si el fichero
+        crece entre el `stat` y la lectura, no se lee de más)."""
+        return lee_fichero_acotado(ruta, MAX_CIRCUIT_FILE_BYTES)
 
     def _escribe(self, ruta, contenido) -> Path:
         """Escribe; si existe pregunta antes de sobrescribir (falla cerrado si se niega)."""

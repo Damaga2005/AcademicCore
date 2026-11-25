@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 def _tabla(columnas: tuple, nombre: str) -> QTableWidget:
     t = QTableWidget(0, len(columnas))
+    t.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
     t.setHorizontalHeaderLabels(list(columnas))
     t.setAccessibleName(nombre)
     t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

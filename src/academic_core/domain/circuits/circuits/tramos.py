@@ -785,7 +785,7 @@ def caracteristica_i_v(
                 interseccion = (i_cruce, v_cruce)
                 break
         anterior = punto
-    detalle = ("el punto de operacion se busca por el cambio de signo y se "
+    detalle = ("el punto de trabajo se busca por el cambio de signo y se "
                "interpola linealmente dentro del tramo (la caracteristica a "
                "tramos es lineal a tramos)")
     return SolucionCaracteristica(

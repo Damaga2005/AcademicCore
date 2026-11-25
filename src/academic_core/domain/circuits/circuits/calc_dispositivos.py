@@ -821,7 +821,7 @@ def _mos_q_por_mna(Vcc, R1, R2, RD, K, Vth, idq, region) -> tuple:
             pt = mos_operating_point(vd, vg, Decimal(0), Decimal(0), p,
                                      make_context())
             if pt is None:
-                return False, "punto de operación no evalúa"
+                return False, "punto de trabajo no evalúa"
             reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
             ok = reg_e == region
             if idq > 0:
@@ -987,7 +987,7 @@ def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region,
             pt = jfet_operating_point(vd, vg, vs, p,
                                       make_context())
             if pt is None:
-                return False, "punto de operación no evalúa"
+                return False, "punto de trabajo no evalúa"
             reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
             ok = reg_e == region
             ok = ok and abs(idm - idq) <= max(abs(idq), Decimal(1)) \

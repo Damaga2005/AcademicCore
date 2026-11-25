@@ -116,6 +116,7 @@ class MetrologyDialog(DialogFrame):
         raiz.addLayout(formulario)
 
         self.tabla_entradas = QTableWidget(0, len(COLUMNAS_ENTRADA))
+        self.tabla_entradas.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_entradas.setHorizontalHeaderLabels(COLUMNAS_ENTRADA)
         self.tabla_entradas.setAccessibleName("Entradas del modelo de medida")
         self.tabla_entradas.verticalHeader().hide()
@@ -143,6 +144,7 @@ class MetrologyDialog(DialogFrame):
         raiz = QVBoxLayout(pagina)
         raiz.setContentsMargins(0, 0, 0, 0)
         self.tabla_balance = QTableWidget(0, len(COLUMNAS_BALANCE))
+        self.tabla_balance.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_balance.setHorizontalHeaderLabels(COLUMNAS_BALANCE)
         self.tabla_balance.setAccessibleName("Balance de incertidumbre")
         self.tabla_balance.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -205,6 +207,7 @@ class MetrologyDialog(DialogFrame):
         raiz.setContentsMargins(0, 0, 0, 0)
 
         self.tabla_tolerancias = QTableWidget(0, 5)
+        self.tabla_tolerancias.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_tolerancias.setHorizontalHeaderLabels(
             ("Magnitud", "Nominal", "Tolerancia ±", "Sensibilidad c", "Distribución"))
         self.tabla_tolerancias.setAccessibleName("Tolerancias")
