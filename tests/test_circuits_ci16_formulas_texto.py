@@ -10,16 +10,17 @@ Qué comprueba:
   textos de convención, validez y segundo camino) son texto lineal sin marcado LaTeX (`\\frac`,
   `$…$`);
 - **la pantalla**: en las tres páginas no hay ninguna vista web ni ninguna imagen sin nombre
-  accesible; las fórmulas de Laplace y de H(s) salen en etiquetas cuyo texto accesible es la
-  propia fórmula, y los pasos de Laplace son líneas de texto;
+  accesible; las fórmulas de Laplace y de H(s) salen en etiquetas cuyo texto accesible es
+  «clave: fórmula» (la fila navegable de A14, `test_circuits_ci16_filas_resultado.py`), y los
+  pasos de Laplace son líneas de texto;
 - el texto del «Punto de trabajo» se recorre con el **cursor de teclado** (antes solo con el
   ratón; con el código anterior falla `test_el_punto_de_trabajo_se_recorre_con_el_teclado`).
 
 Qué **no** demuestra:
 - que el texto lineal sea cómodo de oír con un lector de pantalla real (A16): `s²`, `‖` o `ω` se
   leen como los lea el lector;
-- las filas de resultado (`KeyValueList`, compartida con otros laboratorios) se leen, pero **no**
-  toman el foco ni se recorren con el cursor de teclado: es un hueco que queda;
+- las filas de resultado (`KeyValueList`) toman el foco y se recorren con las flechas solo en
+  Circuitos (`navegable=True`); en los demás laboratorios siguen sin hacerlo;
 - los diálogos de calculadoras uno por uno: se mira su ficha, no cada resultado;
 - el lienzo y las gráficas, que pintan con `QPainter` etiquetas y valores, no fórmulas.
 """
@@ -153,7 +154,7 @@ def test_laplace_y_hs_salen_como_texto_que_se_lee(qtbot, tmp_path, monkeypatch):
     vs = filas["V(out, s) y x(t)"]
     assert vs == "(10/3)/s"                       # a mano: 5 V · 2 kΩ / (1 kΩ + 2 kΩ) = 10/3 V, escalón 1/s
     (etiqueta,) = _etiqueta_con(panel, vs)
-    assert _accesible(etiqueta) == vs              # lo que lee la tecnología de apoyo
+    assert _accesible(etiqueta) == f"V(out, s) y x(t): {vs}"   # lo que lee la tecnología de apoyo
     assert len(filas["Pasos"].splitlines()) >= 2   # los pasos son líneas de texto
     assert [t for t in filas.values() if LATEX.search(t)] == []
     monkeypatch.setattr(circuits, "prompt_form", lambda *a, **k: {
@@ -162,7 +163,7 @@ def test_laplace_y_hs_salen_como_texto_que_se_lee(qtbot, tmp_path, monkeypatch):
     hs = dict(panel.en_s.rows)["H(s): in → out"]
     assert hs == "R2/(R1+R2)"
     (etiqueta,) = _etiqueta_con(panel, hs)
-    assert _accesible(etiqueta) == hs
+    assert _accesible(etiqueta) == f"H(s): in → out: {hs}"
 
 
 def test_el_punto_de_trabajo_se_recorre_con_el_teclado(qtbot, tmp_path):
