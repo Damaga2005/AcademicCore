@@ -1276,8 +1276,13 @@ class EngineeringPanel(QWidget):
                                 "rechaza la importación entera.", primary="Importar")
         if not v or not v["json"].strip():
             return
+        # CI-16 E10: leer y validar el JSON en otro hilo; guardar en el de la interfaz
+        nueva = self._calcula_panel("Importar componentes", self.eng.analiza_componentes,
+                                    v["json"])
+        if nueva is _FALLO:
+            return
         try:
-            ids = self.eng.importar_componentes(self.project, v["json"])
+            ids = self.eng.guarda_componentes(self.project, nueva)
         except Exception as e:
             show_ui_error(self, e, "Importar componentes")
             return

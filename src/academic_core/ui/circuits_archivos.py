@@ -137,7 +137,10 @@ class ArchivosMenu:
         return self._escribe(ruta, contenido)
 
     def importar_circuito(self, ruta) -> str:
-        nombre, avisos = self.eng.importar_circuits1(self.panel.project, self._lee(ruta))
+        # CI-16 E10: leer y validar en otro hilo; guardar en el de la interfaz
+        analizado = self._en_hilo("Importar circuito",
+                                  lambda: self.eng.analiza_circuits1(self._lee(ruta)))
+        nombre, _avisos = self.eng.guarda_circuits1(self.panel.project, analizado)
         self._recarga(nombre)
         return nombre
 
@@ -162,7 +165,10 @@ class ArchivosMenu:
         return self._escribe(ruta, contenido)
 
     def importar_proyecto(self, ruta, nombre: str | None = None) -> dict:
-        r = self.eng.importar_proyecto(self._lee(ruta), nombre)
+        # CI-16 E10: leer y validar (digest incluido) en otro hilo; escribir en el de la interfaz
+        leido = self._en_hilo("Importar proyecto",
+                              lambda: self.eng.lee_proyecto(self._lee(ruta), nombre))
+        r = self.eng.guarda_proyecto(leido)
         self.panel.refresh_projects()
         return r
 

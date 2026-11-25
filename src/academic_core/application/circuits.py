@@ -1411,10 +1411,23 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         choca con una pieza de serie o con una distinta que ya existe; una pieza
         idéntica a la que ya hay se ignora. Devuelve los ids añadidos.
         """
+        return self.guarda_componentes(project, self.analiza_componentes(texto))
+
+    @staticmethod
+    def analiza_componentes(texto: str):
+        """CI-16 E10: leer y validar la forma de un `circuit-library/1`, sin escribir."""
         from academic_core.domain.circuits.circuits.biblioteca_componentes import (
-            SERIE_AULA, ComponentLibrary,
+            ComponentLibrary,
         )
-        nueva = ComponentLibrary.from_json(texto)
+
+        return ComponentLibrary.from_json(texto)
+
+    def guarda_componentes(self, project: str, nueva) -> list[str]:
+        """Añade a la del proyecto las piezas ya leídas (`analiza_componentes`). Ids añadidos."""
+        from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+            SERIE_AULA,
+        )
+
         actual = self.biblioteca_componentes(project)
         de_serie = {i.id for i in SERIE_AULA.items}
         ya = {i.id: i for i in actual.items}

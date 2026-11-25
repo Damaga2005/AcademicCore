@@ -404,54 +404,28 @@ class CircuitGraph:
                 boundary_nodes.add(b.node1)
                 boundary_nodes.add(b.node2)
 
-        # Mutable multigraph of edges
-        edges = list(res_branches)
-
-        changed = True
-        while changed:
-            changed = False
-            # 1. Parallel reduction
-            pair_count: dict[tuple[str, str], list[str]] = defaultdict(list)
-            for u, v, ref in edges:
-                if u != v:
-                    pair_count[(min(u, v), max(u, v))].append(ref)
-
-            new_edges = []
-            for (u, v), refs in pair_count.items():
-                if len(refs) > 1:
-                    changed = True
-                    # Merge into a single equivalent edge
-                    new_edges.append((u, v, f"({'+'.join(sorted(refs))})"))
-                else:
-                    new_edges.append((u, v, refs[0]))
-            edges = new_edges
-
-            # 2. Series reduction: find internal nodes with degree 2 in this resistor graph
-            node_deg: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
-            for u, v, ref in edges:
-                node_deg[u].append((u, v, ref))
-                node_deg[v].append((u, v, ref))
-
-            # Find an internal degree-2 node (NOT a boundary terminal!)
-            elim_node = None
-            for n, inc_edges in sorted(node_deg.items()):
-                if n in boundary_nodes:
-                    continue
-                if len(inc_edges) == 2:
-                    e1, e2 = inc_edges[0], inc_edges[1]
-                    u1 = e1[0] if e1[1] == n else e1[1]
-                    u2 = e2[0] if e2[1] == n else e2[1]
-                    if u1 != u2:
-                        elim_node = (n, e1, e2, u1, u2)
-                        break
-
-            if elim_node is not None:
-                n, e1, e2, u1, u2 = elim_node
-                edges.remove(e1)
-                edges.remove(e2)
-                merged_ref = f"({e1[2]}+{e2[2]})"
-                edges.append((min(u1, u2), max(u1, u2), merged_ref))
-                changed = True
-
-        return len(edges) <= 1
+        # CI-16 E10: the same reduction on the **simple** graph with a worklist, O(n) instead of
+        # one full pass per eliminated node (21 s at 5 000 resistors, on every circuit
+        # selection). A parallel merge is exactly "keep one edge per node pair" and a self-loop
+        # is dropped (as before); a series step removes an internal node of degree 2 and joins
+        # its two neighbours, which may in turn become a parallel pair (collapsed at once).
+        adj: dict[str, set[str]] = defaultdict(set)
+        for u, v, _ref in res_branches:
+            if u != v:
+                adj[u].add(v)
+                adj[v].add(u)
+        pendientes = sorted(adj)
+        while pendientes:
+            n = pendientes.pop()
+            vecinos = adj.get(n)
+            if vecinos is None or n in boundary_nodes or len(vecinos) != 2:
+                continue
+            u1, u2 = vecinos
+            del adj[n]
+            adj[u1].discard(n)
+            adj[u2].discard(n)
+            adj[u1].add(u2)
+            adj[u2].add(u1)
+            pendientes += (u1, u2)
+        return sum(len(v) for v in adj.values()) // 2 <= 1
 
