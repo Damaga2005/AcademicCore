@@ -30,6 +30,8 @@ a transfer concept and is reported UNDEFINED for Z/Y with its reason).
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 import hashlib
 import json
 from dataclasses import dataclass
@@ -108,9 +110,9 @@ def log_frequencies(start, ppd: int, n: int) -> list:
         raise BodeError(f"point count must be an integer >= 1, got {n!r}")
     from academic_core.domain.circuits.ac.response import MAX_AC_SWEEP_POINTS
     if n > MAX_AC_SWEEP_POINTS:                 # CI-16 E3: refused before building the grid
-        raise BodeError(
+        raise limite_superado(BodeError(
             f"el barrido supera {MAX_AC_SWEEP_POINTS:_} puntos".replace("_", "\u00a0")
-            + "; reduce la densidad o el intervalo")
+            + "; reduce la densidad o el intervalo"))
     ctx = make_context()
     g = make_context(_GUARD_DIGITS)
     start_base = _base_hz(q)

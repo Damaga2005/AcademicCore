@@ -30,6 +30,7 @@ from decimal import Decimal
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.formato import MAX_CIRCUIT_FILE_BYTES
 from academic_core.domain.circuits.math import DecimalComplex
+from academic_core.errors import limite_superado
 
 MAX_VARIABLES = 2000
 MAX_PUNTOS = 2_000_000
@@ -119,7 +120,7 @@ def _cabecera(bloque: bytes, pos: int) -> tuple:
             continue
         campos[clave.strip()] = valor.strip()
         if len(campos) > 32:
-            raise EntradaInvalida(".raw: cabecera demasiado larga")
+            raise limite_superado(EntradaInvalida(".raw: cabecera demasiado larga (más de 32 campos)"))
 
 
 def lee_raw(contenido) -> tuple:
@@ -130,7 +131,7 @@ def lee_raw(contenido) -> tuple:
         raise EntradaInvalida(".raw: el contenido tiene que ser bytes o texto")
     datos = bytes(contenido)
     if len(datos) > MAX_CIRCUIT_FILE_BYTES:
-        raise EntradaInvalida(f".raw: el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes")
+        raise limite_superado(EntradaInvalida(f".raw: el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes"))
     if datos[:2] in (b"\xff\xfe", b"\xfe\xff") or datos[:1] == b"T" and datos[1:2] == b"\x00":
         raise EntradaInvalida(".raw: es un fichero de LTspice (UTF-16), no de ngspice")
     if not datos.lstrip().startswith(b"Title:"):

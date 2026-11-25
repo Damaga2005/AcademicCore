@@ -32,6 +32,8 @@ O-033/O-060): aquí no se importa ``math`` ni se recalcula estadística.
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
@@ -198,10 +200,8 @@ def simular_gum(
     if muestras < 2:
         raise MetrologyError(MetrologyStatus.INVALID, "el Monte Carlo exige al menos 2 muestras")
     if muestras > MAX_MUESTRAS_GUM:
-        raise MetrologyError(
-            MetrologyStatus.INVALID,
-            f"el Monte Carlo admite como mucho {MAX_MUESTRAS_GUM} muestras (pedidas {muestras})",
-        )
+        mensaje = f"el Monte Carlo admite como mucho {MAX_MUESTRAS_GUM} muestras (pedidas {muestras})"
+        raise limite_superado(MetrologyError(MetrologyStatus.INVALID, mensaje), mensaje)
     if not inputs:
         raise MetrologyError(MetrologyStatus.INVALID, "hace falta al menos una entrada")
 

@@ -9,6 +9,8 @@ fichero se sanean y los mensajes de error no llevan rutas ni trazas.
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QMenu, QPushButton
@@ -84,7 +86,7 @@ class ArchivosMenu:
     def _lee(self, ruta) -> bytes:
         ruta = Path(ruta)
         if ruta.stat().st_size > MAX_CIRCUIT_FILE_BYTES:
-            raise ValueError(f"el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes")
+            raise limite_superado(ValueError(f"el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes"))
         return ruta.read_bytes()
 
     def _escribe(self, ruta, contenido) -> Path:

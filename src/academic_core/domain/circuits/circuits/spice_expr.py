@@ -20,6 +20,7 @@ import re
 from decimal import Decimal, InvalidOperation, localcontext
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.errors import limite_superado
 
 #: funciones admitidas (nombre en minúsculas → aridad)
 FUNCIONES = {"sqrt": 1, "abs": 1, "exp": 1, "ln": 1, "log": 1, "log10": 1,
@@ -234,7 +235,8 @@ def evalua(texto: str, entorno: dict | None = None) -> Decimal:
     if not t:
         raise EntradaInvalida("expresión vacía")
     if len(t) > MAX_LONGITUD:
-        raise EntradaInvalida("expresión demasiado larga")
+        raise limite_superado(EntradaInvalida(
+            f"expresión demasiado larga (más de {MAX_LONGITUD} caracteres)"))
     with localcontext() as ctx:
         ctx.prec = PRECISION
         try:

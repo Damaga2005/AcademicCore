@@ -27,6 +27,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.errors import limite_superado
 
 #: Tope del texto de un fichero importado (bytes UTF-8); §19.1 y §19.2 («20 MB»).
 #: 20 MiB cumple el spec con cualquiera de las dos lecturas de «MB». Es el **único** tope de
@@ -93,7 +94,7 @@ def lee_json_limitado(texto, max_bytes: int = MAX_CIRCUIT_FILE_BYTES) -> dict:
     """El objeto JSON de ``texto`` (str o bytes UTF-8) con los límites de §19.1."""
     if isinstance(texto, (bytes, bytearray)):
         if len(texto) > max_bytes:
-            raise EntradaInvalida(f"el fichero supera {max_bytes} bytes")
+            raise limite_superado(EntradaInvalida(f"el fichero supera {max_bytes} bytes"))
         try:
             texto = bytes(texto).decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -101,20 +102,22 @@ def lee_json_limitado(texto, max_bytes: int = MAX_CIRCUIT_FILE_BYTES) -> dict:
     elif not isinstance(texto, str):
         raise EntradaInvalida("el contenido tiene que ser texto")
     elif len(texto.encode("utf-8", "replace")) > max_bytes:
-        raise EntradaInvalida(f"el fichero supera {max_bytes} bytes")
+        raise limite_superado(EntradaInvalida(f"el fichero supera {max_bytes} bytes"))
     texto = texto.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     try:
         doc = json.loads(texto, parse_constant=_constante_no_finita)
     except EntradaInvalida:
         raise
     except RecursionError:
-        raise EntradaInvalida("JSON demasiado anidado") from None
+        raise limite_superado(EntradaInvalida(
+            f"JSON demasiado anidado (más de {MAX_PROFUNDIDAD_JSON} niveles)")) from None
     except ValueError:
         raise EntradaInvalida("JSON roto") from None
     if not isinstance(doc, dict):
         raise EntradaInvalida("el documento tiene que ser un objeto JSON")
     if _profundidad(doc) > MAX_PROFUNDIDAD_JSON:
-        raise EntradaInvalida(f"JSON demasiado anidado (más de {MAX_PROFUNDIDAD_JSON} niveles)")
+        raise limite_superado(EntradaInvalida(
+            f"JSON demasiado anidado (más de {MAX_PROFUNDIDAD_JSON} niveles)"))
     return doc
 
 

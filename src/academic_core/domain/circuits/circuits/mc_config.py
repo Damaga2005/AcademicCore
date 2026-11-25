@@ -24,9 +24,12 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.errors import limite_superado
 
 DISTRIBUCIONES = ("uniforme", "normal")
-from academic_core.domain.circuits.mna.analysis import MAX_MC_ITERATIONS as MAX_ITERACIONES  # noqa: E402
+from academic_core.domain.circuits.mna.analysis import (
+    MAX_MC_ITERATIONS as MAX_ITERACIONES,  # noqa: E402
+)
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,7 @@ class ConfigMC:
     def __post_init__(self):
         if isinstance(self.iteraciones, bool) or not isinstance(self.iteraciones, int) \
                 or not 1 <= self.iteraciones <= MAX_ITERACIONES:
-            raise EntradaInvalida(f"iteraciones: un entero de 1 a {MAX_ITERACIONES}")
+            raise limite_superado(EntradaInvalida(f"iteraciones: un entero de 1 a {MAX_ITERACIONES}"))
         try:
             t = Decimal(self.tolerancia_pct)
         except (InvalidOperation, TypeError, ValueError):
@@ -60,7 +63,9 @@ class ConfigMC:
 def distribuciones(nominales, cfg: ConfigMC) -> tuple:
     """``((ParamAddress, distribución), ...)`` para cada ``(ref, valor nominal)``."""
     from academic_core.domain.circuits.mna.analysis import (
-        NormalDist, ParamAddress, UniformDist,
+        NormalDist,
+        ParamAddress,
+        UniformDist,
     )
     t = Decimal(cfg.tolerancia_pct) / 100
     out = []

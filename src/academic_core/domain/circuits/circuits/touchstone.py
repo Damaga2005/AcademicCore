@@ -47,6 +47,8 @@ Límites (no verificados)
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 import dataclasses
 import hashlib
 import re
@@ -202,7 +204,8 @@ def _lineas(texto: str) -> tuple:
     if not isinstance(texto, str):
         raise EntradaInvalida("Touchstone: el contenido tiene que ser texto")
     if len(texto.encode("utf-8", "replace")) > MAX_CIRCUIT_FILE_BYTES:
-        raise EntradaInvalida(f"Touchstone: el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes")
+        raise limite_superado(EntradaInvalida(
+            f"Touchstone: el fichero supera {MAX_CIRCUIT_FILE_BYTES} bytes"))
     texto = texto.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     if "\x00" in texto:
         raise EntradaInvalida("Touchstone: el texto tiene bytes nulos")

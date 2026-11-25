@@ -40,6 +40,7 @@ from academic_core.domain.circuits.ac.impedance import (
 )
 from academic_core.domain.circuits.ac.phasors import magnitude, phase, to_polar
 from academic_core.domain.circuits.ac.solution import ACStatus
+from academic_core.errors import limite_superado
 
 #: CI-16 E3 (2026-11-23, CIRCUITS_LAB.md §19.2): points of one AC sweep. Measured on an RC:
 #: ~1.35 ms and ~4 KB per point, i.e. ~135 s and ~400 MB at the bound. Over it the sweep is
@@ -381,9 +382,9 @@ def linear_frequencies(start, stop, n: int) -> list:
 
 def _check_sweep_size(n: int) -> None:
     if n > MAX_AC_SWEEP_POINTS:
-        raise ImpedanceError(
+        raise limite_superado(ImpedanceError(
             f"el barrido supera {MAX_AC_SWEEP_POINTS:_} puntos".replace("_", "\u00a0")
-            + "; reduce la densidad o el intervalo")
+            + "; reduce la densidad o el intervalo"))
 
 
 def _normalize_frequencies(frequencies) -> list:

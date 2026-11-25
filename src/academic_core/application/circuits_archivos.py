@@ -8,6 +8,8 @@ bytes; la interfaz decide dónde se guardan.
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 import os
 import tempfile
 from decimal import Decimal
@@ -65,11 +67,11 @@ def lee_fichero_acotado(ruta, max_bytes: int | None = None) -> bytes:
     tope = F.MAX_CIRCUIT_FILE_BYTES if max_bytes is None else max_bytes
     ruta = Path(ruta)
     if ruta.stat().st_size > tope:
-        raise ValueError(f"el fichero supera {tope} bytes")
+        raise limite_superado(ValueError(f"el fichero supera {tope} bytes"))
     with open(ruta, "rb") as fh:
         datos = fh.read(tope + 1)
     if len(datos) > tope:
-        raise ValueError(f"el fichero supera {tope} bytes")
+        raise limite_superado(ValueError(f"el fichero supera {tope} bytes"))
     return datos
 
 
@@ -90,7 +92,7 @@ class CircuitsArchivos:
         doc.bloques = [h.entrada() for h in biblioteca_de_json(fila["bloques"] or "[]").values()]
         texto = doc.to_json().replace("\r\n", "\n")
         if len(texto.encode("utf-8")) > F.MAX_CIRCUIT_FILE_BYTES:
-            raise ValueError(f"el circuito supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
+            raise limite_superado(ValueError(f"el circuito supera {F.MAX_CIRCUIT_FILE_BYTES} bytes"))
         return texto + "\n"
 
     def importar_circuits1(self, project: str, contenido, nombre: str = "",
@@ -160,7 +162,7 @@ class CircuitsArchivos:
             self.repo.calculations_of(project), self.repo.results_of(project),
             self.repo.items_of(project))
         if len(texto.encode("utf-8")) > F.MAX_CIRCUIT_FILE_BYTES:
-            raise ValueError(f"el proyecto supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
+            raise limite_superado(ValueError(f"el proyecto supera {F.MAX_CIRCUIT_FILE_BYTES} bytes"))
         return texto
 
     def importar_proyecto(self, contenido, nombre: str | None = None,
@@ -289,7 +291,7 @@ class CircuitsArchivos:
         """Lee un Touchstone (texto o bytes UTF-8); las puertas salen de la extensión en v1."""
         if isinstance(contenido, (bytes, bytearray)):
             if len(contenido) > F.MAX_CIRCUIT_FILE_BYTES:
-                raise EntradaInvalida(f"el fichero supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
+                raise limite_superado(EntradaInvalida(f"el fichero supera {F.MAX_CIRCUIT_FILE_BYTES} bytes"))
             try:
                 contenido = bytes(contenido).decode("utf-8-sig")
             except UnicodeDecodeError:
