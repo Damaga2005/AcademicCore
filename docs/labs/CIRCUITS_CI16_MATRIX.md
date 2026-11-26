@@ -136,6 +136,23 @@ Hay **62** filas: hecho 60 (de ellas 7 «hecho (decisión)»: E4, E6, E9, F13 y,
 
 **CI-16 no está certificada**: quedan A16 y G3.
 
+## Verificación final (2026-11-26, commit 4a209751)
+
+Ejecutada en este contenedor (Linux, Python 3.13, sin pantalla); la CI de GitHub **no** se ha ejecutado (los commits van con `[skip ci]`).
+
+| Ejecución | Pasan | Fallan | Saltadas | xfail |
+|---|---|---|---|---|
+| `-m "not slow and not perf"`, 4 procesos, sin los tres ficheros an36 | 25 676 | 0 | 1 035 | 89 |
+| `-m "perf and not slow"`, en serie (como la CI, que usa un proceso) | 42 | 0 | 4 | 3 (F1, F2, F4: excepciones por decisión) |
+| Los tres ficheros an36 (`ciclo_limite_real`, `macromodelo_ext`, `ruido_deriva`) | 82 | 0 | 0 | 0 |
+| `-m slow` | 31 | 0 | 3 (ngspice) | 0 |
+| Pruebas que usan pdflatex (instalado aquí) | 78 | 0 | 0 | 0 |
+| Pruebas que usan ngspice o scikit-rf, incluidas las `external` (ngspice **42** y scikit-rf 2.2.0 instalados aquí) | 3 588 | **4** | 442 | 0 |
+
+**Los 4 fallos dependen de la versión de ngspice del entorno, no del código** (con el código anterior a esta tanda, 5dc82c7c, fallan igual): el repositorio fija ngspice **47** y el paquete del sistema es el 42. Tres comprueban la versión 47 (`test_f7a_runtime.py`, 2; `test_f7b1_simulation.py`, 1) y uno es el modo de compatibilidad PSpice de ngspice 42, que da error con un netlist de diodo (`test_circuits_ci5_variantes_ngspice.py::…[diodo-pspice]`). Compilar ngspice 47 aquí fue denegado por el sistema de permisos; **decisión del usuario (2026-11-26)**: cerrar con estos 4 documentados, sin tocar las pruebas. Quedan por ejecutar con ngspice 47.
+
+Las 442 saltadas de la última fila son sobre todo LTspice/PSpice no configurados (`ACORE_LTSPICE`, `ACORE_PSPICE`) y casos que la propia prueba declara fuera de alcance.
+
 ## Decisiones del 2026-11-23 sobre los límites de §19.2
 
 - **Transitorio (E4):** buscar un punto intermedio y optimizar el motor. Hecho: 1 000 000 de pasos, más un tope de memoria; la reutilización de la factorización es idéntica bit a bit.
