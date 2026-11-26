@@ -41,7 +41,7 @@ def test_f1_escalera_de_200_nodos():
     assert t < 0.100
 
 
-@pytest.mark.xfail(strict=True, reason="medido 2026-11-25: ~530 ms por corre (sellado exacto "
+@pytest.mark.xfail(strict=True, reason="excepción documentada (decisión del usuario 2026-11-26); medido 2026-11-25: ~530 ms por corre (sellado exacto "
                    "de CI-1 en fracciones; ~210 ms solve_linear_dc): el relleno de la rejilla")
 def test_f1_rejilla_de_200_nodos():
     c = M.rejilla_r(10, 20)
@@ -51,7 +51,7 @@ def test_f1_rejilla_de_200_nodos():
     assert t < 0.100
 
 
-@pytest.mark.xfail(strict=True, reason="medido 2026-11-25: ~9,3 s (Newton exacto en Decimal; el "
+@pytest.mark.xfail(strict=True, reason="excepción documentada (decisión del usuario 2026-11-26); medido 2026-11-25: ~9,3 s (Newton exacto en Decimal; el "
                    "motor rápido no admite dispositivos no lineales)")
 def test_f2_cincuenta_transistores():
     c = M.etapas_bjt(50)
@@ -71,7 +71,7 @@ def test_f3_barrido_ac_de_1000_puntos_100_nodos():
     assert t < 1.0
 
 
-@pytest.mark.xfail(strict=True, reason="medido 2026-11-25: ~8,9 s con el motor rápido pedido "
+@pytest.mark.xfail(strict=True, reason="excepción documentada (decisión del usuario 2026-11-26); medido 2026-11-25: ~8,9 s con el motor rápido pedido "
                    "(dos tercios en el segundo camino con h/2); con «auto» a 30 nodos elige el "
                    "exacto: 1 000 pasos en ~55 s y el plazo de 60 s corta")
 def test_f4_transitorio_de_100000_pasos_30_nodos():
