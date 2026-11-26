@@ -20,6 +20,14 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
+@pytest.fixture(autouse=True)
+def _movimiento_sin_reducir(monkeypatch):
+    """Estas pruebas miran la animación: sin movimiento reducido aunque otra prueba de la
+    sesión haya dejado `ACORE_REDUCE_MOTION=1` (CI-16 A13: la página atiende a esa variable)."""
+    monkeypatch.delenv("ACORE_REDUCE_MOTION", raising=False)
+    monkeypatch.delenv("ACORE_REDUCED_MOTION", raising=False)
+
+
 # ---------------------------------------------------------------------------
 # Circuits for the examples
 # ---------------------------------------------------------------------------
