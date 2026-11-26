@@ -6,7 +6,7 @@ serializable y determinista. La ola 5 (:mod:`grafo_simbolico`) construyó solo
 el **grafo de valores** que la vista simbólica del modo M6 necesitaba; aquí se
 construye el grafo **completo** y **uniforme** para **todos** los modos:
 
-- ``nodos`` — cada nudo final, con los nudos que se **fusionaron** en él
+- ``nodos`` — cada nodo final, con los nodos que se **fusionaron** en él
   (``merged_from``) y su papel (``role``: normal, ground_ac, puerto…).
 - ``elementos`` — cada elemento final con su **procedencia** (``origin``: de
   qué ref nace, qué regla ``TR-xx`` lo produjo y en qué paso) y su ``style``.
@@ -22,8 +22,8 @@ construye el grafo **completo** y **uniforme** para **todos** los modos:
 certificada** (:func:`dibujo.pasos`), es decir, del mismo transformado que el
 motor ya resuelve y verifica —``pasos`` denuncia si el recorrido no termina en
 el resultado certificado—. Aquí solo se le da forma de grafo: se numeran nodos
-y elementos, se deduce qué nudos se **fusionaron** (un «cortocircuito» funde
-dos nudos: al comparar los pines entre estados consecutivos, el nudo que
+y elementos, se deduce qué nodos se **fusionaron** (un «cortocircuito» funde
+dos nodos: al comparar los pines entre estados consecutivos, el nodo que
 desaparece es el que se fue al que queda) y se traducen las ``Sustitucion`` a
 ``Equivalencia``. Si un modo colapsa sin pasos intermedios (thévenin, dos
 puertos), su única sustitución se cuelga del paso de resultado.
@@ -57,7 +57,7 @@ ROLES = ("normal", "ground_ac", "virtual_ground", "port+", "port-")
 #: modos de desaparición de un fantasma (§6.4)
 FANTASMAS = ("open", "short", "zeroed", "replaced")
 
-#: nudos que hacen de referencia
+#: nodos que hacen de referencia
 _TIERRA = ("0", "GND")
 
 
@@ -77,7 +77,7 @@ class Origen:
 
 @dataclass(frozen=True)
 class NodoGrafo:
-    """Un nudo del grafo final (§6.4, ``GNode``)."""
+    """Un nodo del grafo final (§6.4, ``GNode``)."""
 
     id: str
     net: str
@@ -272,10 +272,10 @@ def _ids_de_red(circuito: Circuit) -> dict:
 def _fusiones(pasos: tuple) -> dict:
     """``{net_final: (nets_fundidos,…)}`` a partir de los cortocircuitos.
 
-    Un ``cortocircuito`` funde dos nudos: el nudo de origen desaparece y todo
-    lo que iba a él pasa al nudo que queda. Se detecta comparando los pines de
+    Un ``cortocircuito`` funde dos nodos: el nodo de origen desaparece y todo
+    lo que iba a él pasa al nodo que queda. Se detecta comparando los pines de
     cada elemento entre estados consecutivos, pero **solo** en los pasos que
-    declaran un cortocircuito (los únicos que funden nudos); así no se confunde
+    declaran un cortocircuito (los únicos que funden nodos); así no se confunde
     con un simple recableado (thévenin, puertos).
     """
     padre: dict = {}

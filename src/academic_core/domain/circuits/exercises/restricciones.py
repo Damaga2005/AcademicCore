@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 """CI-13 (cierre): herramientas restringidas, bloqueo de «resolver», cronómetro y destacado
-de nudo al abrir un ejercicio en el laboratorio (§15.5).
+de nodo al abrir un ejercicio en el laboratorio (§15.5).
 
 Es **datos y reglas**, no interfaz: el ejercicio B.2 puede traer ``restricciones`` y la sesión
-dice qué acciones del laboratorio están bloqueadas, cuánto tiempo queda y qué nudo se destaca.
+dice qué acciones del laboratorio están bloqueadas, cuánto tiempo queda y qué nodo se destaca.
 La interfaz (``ui/circuits.py``) aplica el resultado; no decide nada.
 
 ``restricciones`` (todas opcionales)::
 
     {"bloquear": ["resolver", "analizar", ...],   # acciones de ACCIONES
      "cronometro_s": 3600,                        # 1..86400
-     "destacar": "OUT"}                           # un nudo del esquema adjunto
+     "destacar": "OUT"}                           # un nodo del esquema adjunto
 
 - **Modo examen** bloquea siempre ``resolver``, ``analizar``, ``calculadoras``, ``simular`` y
   ``pasos`` (todo lo que daría la solución), lo declare el ejercicio o no; el modo estudio solo
@@ -37,7 +37,7 @@ class RestriccionInvalida(ValueError):
 
 
 def valida(crudo, nets=None) -> dict:
-    """Normaliza ``restricciones`` o lanza ``RestriccionInvalida``. ``nets``: nombres de nudo
+    """Normaliza ``restricciones`` o lanza ``RestriccionInvalida``. ``nets``: nombres de nodo
     del esquema adjunto (``None`` si no hay esquema: entonces no se puede destacar)."""
     if not isinstance(crudo, dict):
         raise RestriccionInvalida("restricciones debe ser un objeto")
@@ -63,11 +63,11 @@ def valida(crudo, nets=None) -> dict:
     if "destacar" in crudo:
         d = crudo["destacar"]
         if not isinstance(d, str) or not d.strip():
-            raise RestriccionInvalida("destacar debe ser el nombre de un nudo")
+            raise RestriccionInvalida("destacar debe ser el nombre de un nodo")
         if nets is None:
             raise RestriccionInvalida("destacar necesita un circuito adjunto (esquema)")
         if d not in nets:
-            raise RestriccionInvalida(f"el nudo {d!r} no está en el esquema (hay {sorted(nets)[:8]})")
+            raise RestriccionInvalida(f"el nodo {d!r} no está en el esquema (hay {sorted(nets)[:8]})")
         out["destacar"] = d
     return out
 

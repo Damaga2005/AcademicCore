@@ -16,6 +16,8 @@ padre que las alimenta. Todo son funciones puras: nada de estado global.
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 import json
 import re
 from dataclasses import dataclass
@@ -155,9 +157,9 @@ def _aplana(destino: Circuit, circuito: Circuit, biblioteca: dict,
             raise EntradaInvalida(
                 f"{c.ref}: ciclo de bloques: {' -> '.join((*camino, nombre))}")
         if nivel + 1 > limite:
-            raise EntradaInvalida(
+            raise limite_superado(EntradaInvalida(
                 f"{c.ref}: anidamiento mayor que el límite de profundidad "
-                f"({limite}, §7.14)")
+                f"({limite}, §7.14)"))
         if set(hoja.interfaz) != set(pines):
             raise EntradaInvalida(
                 f"{c.ref}: la interfaz no casa con la hoja {nombre!r}")

@@ -66,7 +66,7 @@ def test_entradas_propias_y_veredictos():
 def test_contraejemplo_con_la_entrada_y_el_nudo():
     c = _ej(entradas=["2 V"])
     r = _paso(c, "R1 IN OUT 1k\nD1 0 OUT DM\n.MODEL DM D")
-    assert any("contraejemplo en Vin = 2 V, nudo OUT" in n for n in r.notas), r.notas
+    assert any("contraejemplo en Vin = 2 V, nodo OUT" in n for n in r.notas), r.notas
 
 
 def test_restricciones_con_dispositivos():
@@ -156,7 +156,7 @@ def test_esquema_con_fuente_o_sin_puertos_se_rehusa():
     r = _paso(_rc(), _esquema("V1 IN 0 5\nR1 IN OUT 1k\nC1 OUT 0 1u"))
     assert r.estado == "ilegible" and "fuentes independientes" in " ".join(r.notas)
     r = _paso(_rc(), _esquema("R1 A B 1k\nC1 B 0 1u"))
-    assert r.estado == "ilegible" and "falta el nudo" in " ".join(r.notas)
+    assert r.estado == "ilegible" and "falta el nodo" in " ".join(r.notas)
 
 
 def test_la_referencia_tambien_puede_ser_un_esquema():

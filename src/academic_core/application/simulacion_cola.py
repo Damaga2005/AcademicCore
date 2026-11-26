@@ -182,6 +182,9 @@ class ColaSimulacion:
                 fin = {"estado": "hecho", "resultado": r}
             except Exception as exc:            # frontera: código y mensaje, sin traza
                 codigo = getattr(exc, "code", None)
+                if getattr(exc, "mensaje_limite", None):
+                    from academic_core.errors import LIMITE_SUPERADO
+                    codigo = LIMITE_SUPERADO        # CI-16 E11: un límite, dicho como límite
                 fin = {"estado": "cancelado" if codigo == "AC-SIM-004" else "fallido",
                        "codigo": codigo or type(exc).__name__,
                        "mensaje": str(exc), "arreglos": []}

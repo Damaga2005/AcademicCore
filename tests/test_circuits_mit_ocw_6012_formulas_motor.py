@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 (varios examenes): apartados que son FORMULAS IMPRESAS con los datos del enunciado, evaluadas/resueltas por el MOTOR (Math Lab: ``complejo``, ``resolver``,
 ``derivar``; ayudas en ``tests/_ml_eval.py``) y comparadas con las cifras impresas en las soluciones oficiales (regla 11; huellas en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md).
 

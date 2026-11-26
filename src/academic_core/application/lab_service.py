@@ -59,6 +59,7 @@ class LabRunSummary:
     result_digest: str
     conservation: ConservationView | None = None
     oracle: object = None  # OracleView from an optional ngspice cross-check (OP only), else None
+    diagnostics: tuple = ()  # CI-16 E11: what the run and its engine said (verbatim strings)
 
 
 def _worst(values) -> str:
@@ -99,7 +100,40 @@ def _summarize(run) -> LabRunSummary:
         readings=tuple(run.readings),
         result_digest=run.result_digest,
         conservation=conservation_of(run.result),
+        diagnostics=_diagnosticos(run),
     )
+
+
+def _diagnosticos(run) -> tuple:
+    """The run's own diagnostics followed by the engine result's, without repeats."""
+    vistos: list[str] = []
+    for d in (*tuple(getattr(run, "diagnostics", ()) or ()),
+              *tuple(getattr(run.result, "diagnostics", ()) or ())):
+        if isinstance(d, str) and d not in vistos:
+            vistos.append(d)
+    return tuple(vistos)
+
+
+def aviso_de_ejecucion(summary) -> str | None:
+    """CI-16 E11: the Spanish notice for a run that did not complete, or ``None`` if it did.
+
+    A run that stops at a size limit is not an exception: it comes back with its status, and
+    this says which limit, its number and what to do. Any other unfinished run says so too
+    (never «ÉXITO»), with the run and engine status verbatim.
+    """
+    status = str(getattr(summary, "status", "") or "")
+    if status == "COMPLETED":
+        return None
+    from academic_core.domain.circuits.circuits.limites_texto import texto_de_limite
+    limite = texto_de_limite(getattr(summary, "diagnostics", ()))
+    if limite is not None:
+        return limite
+    motor = str(getattr(summary, "engine_status", "") or "—")
+    if status == "COMPLETED_WITH_FAILURES":
+        return (f"La ejecución terminó, pero con puntos fallidos (estado {status}, motor {motor}); "
+                "revisa las medidas marcadas.")
+    return (f"La ejecución no terminó (estado {status or '—'}, motor {motor}); "
+            "no hay un resultado completo que mostrar.")
 
 
 class LabService:

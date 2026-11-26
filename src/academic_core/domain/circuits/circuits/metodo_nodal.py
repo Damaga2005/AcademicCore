@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""CI-1 (M-NODAL): tensiones de nudo con KCL explícita y supernudos.
+"""CI-1 (M-NODAL): tensiones de nodo con KCL explícita y supernudos.
 
-Cada nudo no referencia aporta su KCL; una fuente de tensión entre dos
-nudos no referencia funde sus KCL en un supernudo más la restricción
+Cada nodo no referencia aporta su KCL; una fuente de tensión entre dos
+nodos no referencia funde sus KCL en un supernudo más la restricción
 Vp−Vm=Vs. Solo R, V, I: con dependientes u op-amp el método no aplica
 (eso es MNA). Se resuelve con el Gauss propio de CI-0, no con el MNA.
 """
@@ -21,10 +21,10 @@ from academic_core.domain.circuits.circuits.pasos import Traza
 def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:
     if perfil.dependientes or perfil.opamps or perfil.trafos:
         return (False, "con dependientes, op-amp o trafo las ecuaciones de "
-                       "nudos no salen directas; va por MNA")
+                       "nodos no salen directas; va por MNA")
     if perfil.reactivos or perfil.nolineales:
         return False, "no es lineal DC"
-    return True, "KCL directa en cada nudo"
+    return True, "KCL directa en cada nodo"
 
 
 def coste(perfil) -> int:
@@ -53,7 +53,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
             traza.anade("FORMULATE", metodo, f"{m} fijo por {r}",
                         despues=f"V({m}) = {fmt_frac(-vs, 'V')}",
                         motivo="fuente a referencia")
-    # 2. propaga por fuentes entre nudos: un extremo fijo fija el otro
+    # 2. propaga por fuentes entre nodos: un extremo fijo fija el otro
     internas = []
     for r in perfil.refs_v:
         c = comps[r]
@@ -108,7 +108,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
     por_red = _por_red(circuito)
     for g, miembros in sorted(grupos.items()):
         # solo las fuentes con los dos extremos libres: un extremo ya fijado por otra
-        # fuente (cadena masa → V → nudo → V → …) no está en `padre`
+        # fuente (cadena masa → V → nodo → V → …) no está en `padre`
         dentro = [(p, m, vs, r) for (p, m, vs, r) in internas
                   if p in padre and m in padre and raiz(p) == g]
         # KCL combinada en el primer miembro (las V interiores se cancelan;
@@ -136,12 +136,12 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                                 f"{fmt_frac(vs, 'V')} (supernudo)")
     if not all(usadas):
         faltan = [nodos[i] for i, u in enumerate(usadas) if not u]
-        raise _error_interno(f"nudos sin ecuación: {faltan}")
+        raise _error_interno(f"nodos sin ecuación: {faltan}")
     for i, f in enumerate(filas):
         if f:
             traza.anade("FORMULATE", metodo, f"ecuación {i + 1}",
-                        antes=f, motivo="KCL sale del nudo")
-    x = resuelve_sistema(a, b, "nudos")
+                        antes=f, motivo="KCL sale del nodo")
+    x = resuelve_sistema(a, b, "nodos")
     tensiones = {ref: Fraction(0)}
     for i, nudo in enumerate(nodos):
         tensiones[nudo] = x[i]
@@ -165,7 +165,7 @@ def _por_red(circuito: Circuit) -> dict:
     """Red -> sus componentes (R, I, V), en el orden del circuito y sin repetir.
 
     2026-11-12 (CI-6 §8.15): `_kcl_grupo` recorría todos los componentes por
-    cada nudo (O(nudos·componentes)); con este índice recorre solo los suyos,
+    cada nodo (O(nodos·componentes)); con este índice recorre solo los suyos,
     en el mismo orden, así que la ecuación y su texto no cambian."""
     out: dict[str, list] = {}
     for c in circuito.components:
@@ -214,13 +214,13 @@ def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
                     coef[idx[otro]] = coef.get(idx[otro], Fraction(0)) - g
                     partes.append(f"(V({nudo})−V({otro}))/{c.ref}")
                 else:
-                    raise _error_interno(f"nudo {otro!r} fuera del perfil")
+                    raise _error_interno(f"nodo {otro!r} fuera del perfil")
             elif t == "I":
                 redes = [c.pins["+"], c.pins["-"]]
                 if nudo not in redes:
                     continue
                 im = a_fraccion(c.value, c.ref)
-                # Is entra en +: sale del nudo −im si nudo es +
+                # Is entra en +: sale del nodo −im si nodo es +
                 sale = -im if redes[0] == nudo else im
                 rhs -= sale
                 # signo explícito sin depender de `f"{Fraction:+}"`, que Python 3.12
@@ -236,7 +236,7 @@ def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
                     continue  # interior: se cancela en la suma
                 if fuera == [ref] or set(fuera) <= fijos:
                     raise _error_interno(
-                        f"{c.ref} une el grupo con nudo fijo: la propagación "
+                        f"{c.ref} une el grupo con nodo fijo: la propagación "
                         f"debió fijarlo")
                 raise _error_interno(
                     f"{c.ref} cuelga del grupo {miembros} hacia {fuera}")
@@ -255,7 +255,7 @@ def _corrientes_rama(circuito: Circuit, tensiones: dict, traza: Traza,
         elif t == "I":
             corrientes[c.ref.upper()] = -a_fraccion(c.value, c.ref)
     # V por KCL en cualquiera de sus terminales, hasta punto fijo (dos V
-    # pueden compartir nudo: la que se despeja por el − libera a la otra)
+    # pueden compartir nodo: la que se despeja por el − libera a la otra)
     pendientes = [c for c in circuito.components if c.type.upper() == "V"]
     while pendientes:
         avanzo = False
@@ -272,9 +272,9 @@ def _corrientes_rama(circuito: Circuit, tensiones: dict, traza: Traza,
                     elif td in ("V", "I"):
                         rd = [d.pins["+"], d.pins["-"]]
                     else:  # pragma: no cover - nodal solo ve R, V, I
-                        continue  # no toca este nudo por KCL directa
+                        continue  # no toca este nodo por KCL directa
                     if p not in rd:
-                        continue  # no toca este nudo: no bloquea
+                        continue  # no toca este nodo: no bloquea
                     if d.ref.upper() not in corrientes:
                         completo = False
                         break

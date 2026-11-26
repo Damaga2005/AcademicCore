@@ -7,6 +7,7 @@ import threading
 from contextlib import contextmanager
 
 from academic_core.domain.circuits.circuit import Circuit, EngineeringProject
+from academic_core.errors import limite_superado
 from academic_core.infrastructure.repositories import IntegrityError
 
 
@@ -171,11 +172,13 @@ class EngineeringRepository:
         CI-16 E1 (§19.2): a schematic with more than ``MAX_COMPONENTES_ESQUEMA`` components is
         refused with a clear message, before anything is written.
         """
-        from academic_core.domain.circuits.circuits.formato import MAX_COMPONENTES_ESQUEMA
+        from academic_core.domain.circuits.circuits.formato import (
+            MAX_COMPONENTES_ESQUEMA,
+        )
         if len(circuit.components) > MAX_COMPONENTES_ESQUEMA:
-            raise ValueError(
+            raise limite_superado(ValueError(
                 f"el esquema tendría {len(circuit.components)} componentes y el límite del "
-                f"editor es {MAX_COMPONENTES_ESQUEMA}: divídelo en bloques (hojas) más pequeños")
+                f"editor es {MAX_COMPONENTES_ESQUEMA}: divídelo en bloques (hojas) más pequeños"))
         cx = self.db.connect()
         if bloques is None:
             cx.execute(

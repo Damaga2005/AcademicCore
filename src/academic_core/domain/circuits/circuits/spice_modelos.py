@@ -10,7 +10,7 @@ Qué se hace, dispositivo por dispositivo (convención y valores por defecto
 de **ngspice**, que es el oráculo del laboratorio):
 
 * **D** — `Is = IS·AREA`, `n = N`, `Vt = k·TNOM/q` con `TNOM = 27 °C`.
-  `RS` entra como resistencia en serie (`RS/AREA`) con un nudo interno.
+  `RS` entra como resistencia en serie (`RS/AREA`) con un nodo interno.
 * **Q** (`NPN`/`PNP`) — Ebers-Moll del motor: `Is = IS·AREA`, `Bf = BF`,
   `Br = BR`, `Nf = NF`, `Nr = NR`, `Vt` como arriba. `RB`, `RC`, `RE` en
   serie (divididas por `AREA`). Con `VAF`, `IKF`, `ISE`… fuera de sus

@@ -20,7 +20,7 @@ su incógnita libre es `w`; cada par inactivo es una fuente de corriente de valo
 inactivos) es `y = q + M·u`, con `q` y cada columna de `M` medidos con el DC
 exacto sellado (`resolver_dc`, `n + 1` resoluciones de la misma topología). Es
 un LCP en `(u, y)`, que se resuelve por **Lemke** con regla lexicográfica (no
-cicla). `S` se elige con un bosque de diodos ON que ata a masa los nudos que solo
+cicla). `S` se elige con un bosque de diodos ON que ata a masa los nodos que solo
 llegan a ella por diodos (si no, el circuito de `S` flota).
 
 **Segundo camino (falla cerrado).** El estado que sale de Lemke se **vuelve a
@@ -182,9 +182,9 @@ def _dependientes(circuito, modelos, activos, pares, u) -> list:
 def estado_base(circuito: Circuit, modelos: dict) -> dict:
     """ON los diodos de un bosque que ata a masa lo que solo llega por diodos.
 
-    Con todos los diodos como fuentes de corriente, un nudo que solo toca diodos
+    Con todos los diodos como fuentes de corriente, un nodo que solo toca diodos
     (o fuentes de corriente y condensadores) flota y el DC no resuelve. Se unen
-    los nudos por los elementos que conducen en DC y, en orden, se pone ON cada
+    los nodos por los elementos que conducen en DC y, en orden, se pone ON cada
     diodo que une dos componentes distintas (nunca cierra un lazo de fuentes).
     """
     padre: dict = {}

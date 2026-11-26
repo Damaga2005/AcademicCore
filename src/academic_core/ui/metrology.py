@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
 )
 
+from academic_core.ui.calculo_en_hilo import calcula
 from academic_core.domain.circuits.gum import (
     GUMResult,
     InputQuantity,
@@ -40,6 +41,7 @@ from academic_core.domain.circuits.metrology.o6_tolerances import (
     analizar_tolerancias,
 )
 from academic_core.domain.circuits.metrology.o7_montecarlo import (
+    MAX_MUESTRAS_GUM,
     ResultadoMonteCarlo,
     simular_gum,
 )
@@ -114,6 +116,7 @@ class MetrologyDialog(DialogFrame):
         raiz.addLayout(formulario)
 
         self.tabla_entradas = QTableWidget(0, len(COLUMNAS_ENTRADA))
+        self.tabla_entradas.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_entradas.setHorizontalHeaderLabels(COLUMNAS_ENTRADA)
         self.tabla_entradas.setAccessibleName("Entradas del modelo de medida")
         self.tabla_entradas.verticalHeader().hide()
@@ -141,6 +144,7 @@ class MetrologyDialog(DialogFrame):
         raiz = QVBoxLayout(pagina)
         raiz.setContentsMargins(0, 0, 0, 0)
         self.tabla_balance = QTableWidget(0, len(COLUMNAS_BALANCE))
+        self.tabla_balance.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_balance.setHorizontalHeaderLabels(COLUMNAS_BALANCE)
         self.tabla_balance.setAccessibleName("Balance de incertidumbre")
         self.tabla_balance.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -175,7 +179,7 @@ class MetrologyDialog(DialogFrame):
         self.edit_semilla = QLineEdit("20261020")
         self.edit_semilla.setAccessibleName("Semilla del Monte Carlo")
         self.caja_muestras = QSpinBox()
-        self.caja_muestras.setRange(2, 10000)
+        self.caja_muestras.setRange(2, MAX_MUESTRAS_GUM)   # CI-16 E6: el tope del dominio
         self.caja_muestras.setValue(10000)
         self.caja_muestras.setAccessibleName("Muestras del Monte Carlo")
         formulario.addRow("Semilla", self.edit_semilla)
@@ -203,6 +207,7 @@ class MetrologyDialog(DialogFrame):
         raiz.setContentsMargins(0, 0, 0, 0)
 
         self.tabla_tolerancias = QTableWidget(0, 5)
+        self.tabla_tolerancias.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla_tolerancias.setHorizontalHeaderLabels(
             ("Magnitud", "Nominal", "Tolerancia ±", "Sensibilidad c", "Distribución"))
         self.tabla_tolerancias.setAccessibleName("Tolerancias")
@@ -312,8 +317,8 @@ class MetrologyDialog(DialogFrame):
             return
         try:
             modelo = self._modelo(entradas, unidades)
-            resultado = evaluate_gum(
-                modelo, entradas,
+            resultado = calcula(   # CI-16 E10: fuera del hilo de la interfaz, con plazo
+                self, "Incertidumbre (GUM)", evaluate_gum, modelo, entradas,
                 coverage_probability=float(self.caja_cobertura.currentData()),
             )
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
@@ -378,8 +383,8 @@ class MetrologyDialog(DialogFrame):
         try:
             entradas, unidades = self._entradas()
             modelo = self._modelo(entradas, unidades)
-            montecarlo = simular_gum(
-                modelo, entradas, semilla=semilla,
+            montecarlo = calcula(
+                self, "Monte Carlo (GUM-S1)", simular_gum, modelo, entradas, semilla=semilla,
                 muestras=self.caja_muestras.value(), resultado=self.ultimo_resultado,
             )
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
@@ -433,7 +438,7 @@ class MetrologyDialog(DialogFrame):
                 self._error(f"el límite no es válido: {exc}")
                 return
         try:
-            resultado = analizar_tolerancias(entradas, limite=limite)
+            resultado = calcula(self, "Tolerancias", analizar_tolerancias, entradas, limite=limite)
         except Exception as exc:  # noqa: BLE001 — el motor explica su error
             self._error(str(exc))
             return

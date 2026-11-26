@@ -136,8 +136,8 @@ def test_capacidad():
 
 def test_errores_sin_reventar():
     c = _red()
-    assert "no hay nudo" in mide_resistencia(c, "zz").detalle
-    assert "mismo nudo" in mide_resistencia(c, "b", "b").detalle
+    assert "no hay nodo" in mide_resistencia(c, "zz").detalle
+    assert "mismo nodo" in mide_resistencia(c, "b", "b").detalle
     flotante = Circuit("f")
     _r(flotante, "R1", "a", "b", "1 kohm")
     lectura = mide_resistencia(flotante, "a", "0")

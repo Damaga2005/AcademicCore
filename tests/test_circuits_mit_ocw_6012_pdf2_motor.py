@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 Quiz 2 otono 2005 P3 (diodo, rd y Cd al cambiar area/espesor): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 Esperados LEIDOS en las imagenes de ``q2_soln.pdf`` y ``final_soln.pdf`` (P2d, P3c) (paginas de P3, 2026-11-15): rd = 25 ohm, Cd = 40 pF (base); (3a) misma corriente: 25 ohm, 40 pF;

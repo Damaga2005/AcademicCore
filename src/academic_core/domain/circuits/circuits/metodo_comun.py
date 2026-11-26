@@ -38,7 +38,7 @@ def halla_ref(circuito: Circuit) -> str:
         if str(net).strip().upper() in REFERENCIAS:
             return net
     raise MissingReferenceError(
-        "el circuito no tiene red de referencia: añade un nudo «0» o «GND»")
+        "el circuito no tiene red de referencia: añade un nodo «0» o «GND»")
 
 
 def a_fraccion(q: Quantity, que: str = "el valor") -> Fraction:
@@ -72,7 +72,7 @@ def ramas(circuito: Circuit):
 
 @dataclass
 class SolucionDC:
-    """Tensiones de nudo y corrientes de rama exactas (unidades base).
+    """Tensiones de nodo y corrientes de rama exactas (unidades base).
 
     Corrientes en convenio pin→pin (ver el módulo). Las fuentes de tensión
     ideales llevan su incógnita; las de corriente, −Is.
@@ -87,7 +87,7 @@ class SolucionDC:
             return self.tensiones[nodo]
         except KeyError:
             raise KeyError(
-                f"el nudo {nodo!r} no está en la solución "
+                f"el nodo {nodo!r} no está en la solución "
                 f"(hay {sorted(self.tensiones)})") from None
 
     def corriente(self, ref: str) -> Fraction:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 (2009-2011): quizzes y examenes finales con solucion oficial, solo los apartados autonomos y legibles.
 
 Fuente: https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/ (CC BY-NC-SA 4.0). PDF no versionados; huellas en

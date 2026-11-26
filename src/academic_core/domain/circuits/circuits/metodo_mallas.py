@@ -73,7 +73,7 @@ def _arbol_y_mallas(circuito: Circuit, ref: str):
     for nudo in adj:
         adj[nudo].sort()
     fuentes_i.sort()
-    padre: dict[str, tuple] = {ref: None}  # nudo -> (padre, ref_comp)
+    padre: dict[str, tuple] = {ref: None}  # nodo -> (padre, ref_comp)
     cola = [ref]
     en_arbol: set[str] = set()
     while True:
@@ -84,7 +84,7 @@ def _arbol_y_mallas(circuito: Circuit, ref: str):
                     padre[vec] = (nudo, r)
                     en_arbol.add(r)
                     cola.append(vec)
-        # las I solo entran en el árbol si conectan un nudo que R y V no
+        # las I solo entran en el árbol si conectan un nodo que R y V no
         # alcanzan (una I en un lazo es siempre cuerda)
         for r, a, b in fuentes_i:
             if (a in padre) != (b in padre):
@@ -127,7 +127,7 @@ def _arbol_y_mallas(circuito: Circuit, ref: str):
         ultimo = len(nodos) - 2
         for i, (x, y) in enumerate(zip(nodos, nodos[1:])):
             # Solo el último tramo es la cuerda. Si una rama del árbol une los
-            # mismos dos nudos (fuente con R en paralelo), comparar extremos
+            # mismos dos nodos (fuente con R en paralelo), comparar extremos
             # cogía la cuerda dos veces y la malla salía mal.
             if i == ultimo:
                 r = c.ref.upper()
@@ -236,7 +236,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                     total += d2 * x[j]
                     break
         corrientes[c.ref.upper()] = total
-    # a tensiones de nudo: integra desde ref por el árbol
+    # a tensiones de nodo: integra desde ref por el árbol
     tensiones = {ref: Fraction(0)}
     Pad = _padres(circuito, ref)
     orden = [ref]
@@ -248,7 +248,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
             c = por_ref[r]
             if c.type.upper() == "R":
                 v = a_fraccion(c.value, c.ref)
-                # nudo→vec en dirección d_pin (± pin-orden): cae d_pin·i·R
+                # nodo→vec en dirección d_pin (± pin-orden): cae d_pin·i·R
                 tensiones[vec] = tensiones[nudo] - d_pin * i * v
             elif c.type.upper() == "I":
                 tensiones[vec] = tensiones[nudo] - d_pin * w[r]
@@ -261,8 +261,8 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
 
 
 def _padres(circuito: Circuit, ref: str):
-    """Adyacencia con dirección pin-orden: nudo -> [(vecino, ref, d)] con
-    d=+1 si pin-orden va nudo→vecino."""
+    """Adyacencia con dirección pin-orden: nodo -> [(vecino, ref, d)] con
+    d=+1 si pin-orden va nodo→vecino."""
     adj: dict[str, list] = {}
     for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
         if c.type.upper() not in ("R", "V", "I"):

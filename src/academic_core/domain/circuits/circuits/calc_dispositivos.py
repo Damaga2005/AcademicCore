@@ -315,7 +315,7 @@ def calc_zener(vz: str, vi: str, rs: str, rl: str,
         reg_lin = Rs / (Rs + RL) * (Vz / Vi)
         reg_car = Rs * RL / (Rs + RL) ** 2 * (Vz / RL)
         en_rango = Izmn <= iz <= Izmx
-    tr.anade("zener", "nudo Vz: (Vi−Vz)/Rs = Vz/RL + Iz",
+    tr.anade("zener", "nodo Vz: (Vi−Vz)/Rs = Vz/RL + Iz",
              despues=f"Iz = {iz} A, Pz = {pz} W, "
                      f"{'en rango' if en_rango else 'FUERA DE RANGO'}",
              motivo="el zéner se come lo que la carga no pide")
@@ -821,7 +821,7 @@ def _mos_q_por_mna(Vcc, R1, R2, RD, K, Vth, idq, region) -> tuple:
             pt = mos_operating_point(vd, vg, Decimal(0), Decimal(0), p,
                                      make_context())
             if pt is None:
-                return False, "punto de operación no evalúa"
+                return False, "punto de trabajo no evalúa"
             reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
             ok = reg_e == region
             if idq > 0:
@@ -844,7 +844,7 @@ registra(Calculadora(
 
 def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
                 rd: str = "1k", rl: str | None = None):
-    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av de la fuente común."""
+    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av del surtidor común."""
     calc = CALC["CI-CALC-mos-ps"]
     ID = _q(id_, "A", "ID")
     from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac
@@ -987,7 +987,7 @@ def _jfet_por_mna(Idss, Vp, RS, RD, Vcc, idq, region,
             pt = jfet_operating_point(vd, vg, vs, p,
                                       make_context())
             if pt is None:
-                return False, "punto de operación no evalúa"
+                return False, "punto de trabajo no evalúa"
             reg_e, idm = _REGION_ES.get(pt[0], pt[0]), pt[1]
             ok = reg_e == region
             ok = ok and abs(idm - idq) <= max(abs(idq), Decimal(1)) \
@@ -1152,7 +1152,7 @@ def calc_gbw_etapa(gm: str, rpi: str, cpi: str, cmu: str, rs: str, rl: str):
         ok = abs(mag2 - a0 * a0 / 2) <= a0 * a0 * Decimal("1e-30")
     tr.anade("gbw", "H(s) exacta del híbrido-π: A0, b1, b2",
              despues=f"A0 = {a0}, b1 = {b1} s, b2 = {b2} s²",
-             motivo="las dos ecuaciones de nudo (base interna y colector)")
+             motivo="las dos ecuaciones de nodo (base interna y colector)")
     tr.anade("gbw", "|H(jω)| = |A0|/√2 ⇒ cuadrática en ω²",
              despues=f"fH = {fh} Hz, GBW = {gbw} Hz",
              motivo="el cero en +gm/Cμ entra en la ecuación: no se desprecia")
@@ -1193,7 +1193,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                      foster: list | None = None, tp: str | None = None,
                      periodo: str | None = None, tjmax: str | None = None,
                      cauer: list | None = None):
-    """Tj = Ta + P·ΣRθ con las temperaturas de cada nudo; con Foster,
+    """Tj = Ta + P·ΣRθ con las temperaturas de cada nodo; con Foster,
     Zθ(tp) = ΣRi(1 − e^(−tp/τi)) y el pico periódico exacto
     ΔTi = P·Ri(1 − e^(−tp/τi))/(1 − e^(−T/τi)).
 
@@ -1223,7 +1223,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                 rs_.append(R)
             rtot = sum(rs_, Decimal(0))
             tj = Ta + P * rtot
-            # temperaturas de nudo, de la unión hacia el ambiente
+            # temperaturas de nodo, de la unión hacia el ambiente
             temps, t_act = [], tj
             for nombre, R in zip(nombres, rs_):
                 t_act = t_act - P * R
@@ -1303,7 +1303,7 @@ def calc_red_termica(p: str, ta: str = "25", etapas: list | None = None,
                 out["margen_pulso"] = _num(tjmax, "Tjmax (°C)") - out.get(
                     "Tj_pico", out["Tj_pulso"])
     return _res(calc, "Tj = Ta + P·Zθ", out, f"P={p}, Ta={ta}", tr, ok,
-                "nudos y punto fijo periódico cuadran" if ok else "DIFIERE",
+                "nodos y punto fijo periódico cuadran" if ok else "DIFIERE",
                 "°C·K/W", validez="grados como números; Foster o Cauer unión→ambiente")
 
 

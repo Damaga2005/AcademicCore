@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Análisis de Circuitos II (UPC, EPSEVG): tres exámenes de teoría con solución manuscrita.
 
 Fuentes (UPCommons, descargadas el 2026-11-15 con sesión UPC; los PDF **no** están en el

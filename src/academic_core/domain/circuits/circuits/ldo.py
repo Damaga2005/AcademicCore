@@ -169,7 +169,7 @@ def circuito_ldo(aea, fea, gmp, ro_paso, rl, cout, esr, r1, r2, fp2, *,
                  rizado: bool = False, escalon=None):
     """Pequeña señal del LDO para el MNA (y para F8-L con `escalon`).
 
-    Nudos: `vin` (alimentación; fuente de 1 V de alterna con `rizado`, a
+    Nodos: `vin` (alimentación; fuente de 1 V de alterna con `rizado`, a
     masa si no), `o` (salida), `fb` (divisor), `g` (puerta). Paso PMOS:
     `gmp·(v_in − v_g)` de `vin` a `o` y `ro_paso` entre `vin` y `o`. El
     amplificador de error es `E` de ganancia `A_ea` sobre `v_fb`, un polo RC
@@ -412,7 +412,7 @@ def transitorio_carga_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl
 # ---------------------------------------------------------------------------
 
 def _transferencias_ruido(A, fa, g, rop, RL, C, E, R1, R2, f2, s) -> dict:
-    """Transferencias exactas de cada fuente de ruido a `v_o` (dos nudos, `o` y `fb`).
+    """Transferencias exactas de cada fuente de ruido a `v_o` (dos nodos, `o` y `fb`).
 
     Con `H = A/((1 + s/ωa)(1 + s/ω2))`, `Y = 1/RL + 1/ro + 1/(ESR + 1/sC) + 1/(R1+R2)`
     y `D = Y + gmp·H·β`:  `v_n` (en serie con la entrada del amplificador de error)
@@ -479,7 +479,7 @@ def ruido_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl="100",
     amplificador de error; térmico `4kT/R` de R1, R2, RL y la ESR; térmico del canal del
     paso `4kT·γ·gmp`. `ro_paso`, la resistencia y los polos internos del amplificador de error
     son del modelo de pequeña señal y no aportan ruido. Camino 1: transferencias cerradas de
-    dos nudos e integral de Gauss-Legendre en `ln f`. Camino 2: `ruido_circuito.analiza_ruido`
+    dos nodos e integral de Gauss-Legendre en `ln f`. Camino 2: `ruido_circuito.analiza_ruido`
     (MNA en `s` del motor) sobre `circuito_ruido_ldo`.
     """
     from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as DC
@@ -549,7 +549,7 @@ def ruido_ldo(aea="1000", fea="10e3", gmp="0.1", ro_paso="10000", rl="100",
         "verificacion": (
             ("el lazo cerrado es estable (el ruido en régimen tiene sentido)", estable,
              f"Re máx de los polos = {re_max} rad/s"),
-            ("el ruido de la fórmula de dos nudos es el del análisis de ruido del MNA", ok_mna, det_mna),
+            ("el ruido de la fórmula de dos nodos es el del análisis de ruido del MNA", ok_mna, det_mna),
         ),
         "convencion": ("pequeña señal; fuentes no correlacionadas sumadas en potencia; referencia y "
                        "amplificador de error en serie con la entrada del amplificador (|v_o/v_n| → "

@@ -1085,6 +1085,7 @@ def test_ciclo_limite_sin_residuo_aceptable_no_se_refina(monkeypatch):
 
 
 @pytest.mark.perf
+@pytest.mark.slow  # ~37 min: decisión del usuario 2026-11-26 (sale de -m "not slow")
 def test_sffm_lento_sobre_el_clamp_con_condensador():
     """Lenta (~78 min medidos de motor en la vigesimosexta tanda, 74 senoides de Bessel
     con la cola a 10⁻⁵⁵; con `suma_senos` por recurrencia, la prueba entera 2236 s). El SFFM de la media onda (fc = 50 Hz, fs = 10 Hz, mdi = 1, periodo

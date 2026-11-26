@@ -28,6 +28,7 @@ from academic_core.ui.shell import NavTree, TopBar
 from academic_core.ui.workspace import PageHeader
 from academic_core.ui.state_store import push_recent_route, shell_settings  # noqa: F401 (re-export)
 from academic_core.ui.theme import apply_saved_theme, apply_theme, save_mode
+from academic_core.ui import theme as _theme
 
 
 LEVELS = ("university", "degree", "year", "term", "subject")
@@ -264,6 +265,26 @@ class AcademicMainWindow(QMainWindow):
                 {"Seguir el sistema": "system", "Claro": "light"}.get(t, "dark")))
         look_row = QHBoxLayout()
         look_row.addWidget(self.appearance_box)
+        # CI-16 A10: alto contraste y colores de series aptos para daltonismo (apagados por defecto)
+        from PySide6.QtWidgets import QCheckBox
+        from academic_core.ui.theme import ajustes_guardados
+        _modo, contraste, vision = ajustes_guardados()
+        self.contrast_box = QCheckBox("Alto contraste")
+        self.contrast_box.setAccessibleName("Alto contraste")
+        self.contrast_box.setToolTip("Fondo blanco o negro puro, texto a 7:1 o más y bordes visibles")
+        self.contrast_box.setChecked(contraste == "high")
+        self.contrast_box.toggled.connect(lambda on: self._set_accessibility(contrast="high" if on else "normal"))
+        self.vision_box = QComboBox()
+        self.vision_box.setAccessibleName("Colores de las series")
+        self.vision_box.addItem("Colores estándar", "normal")
+        self.vision_box.addItem("Aptos para daltonismo", "daltonismo")
+        self.vision_box.setToolTip("Colores de gráficas que se distinguen con protanopía, "
+                                   "deuteranopía y tritanopía")
+        self.vision_box.setCurrentIndex(1 if vision == "daltonismo" else 0)
+        self.vision_box.currentIndexChanged.connect(
+            lambda _i: self._set_accessibility(vision=self.vision_box.currentData()))
+        look_row.addWidget(self.contrast_box)
+        look_row.addWidget(self.vision_box)
         look_row.addStretch(1)
         look_panel.body.addLayout(look_row)
         look_hint = QLabel("«Seguir el sistema» usa el ajuste claro u oscuro de Windows.")
@@ -341,6 +362,10 @@ class AcademicMainWindow(QMainWindow):
         # Routing owns navigation: the tab strip stays as the page stack
         # (13 pinned pages) but is never shown.
         self.tabs.tabBar().hide()
+        # CI-16 A1: the hidden tab bar is the stack's focus proxy; left in the Tab chain it
+        # can never take focus, so Tab stuck on the page scroll area (a keyboard trap).
+        self.tabs.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.tabs.tabBar().setFocusPolicy(Qt.FocusPolicy.NoFocus)
         left.setContentsMargins(12, 12, 0, 12)
         left_w.setFixedWidth(self.CONTEXT_PX)
         self.context_panel = left_w
@@ -394,7 +419,7 @@ class AcademicMainWindow(QMainWindow):
         self._appearance_group = QActionGroup(self)
         self._appearance_group.setExclusive(True)
         from PySide6.QtCore import QSettings as _QSettings
-        saved = _QSettings("Academic Core", "Academic Core").value("appearance", "system")
+        saved = _QSettings(_theme.ORG, _theme.APP).value(_theme.APPEARANCE_KEY, "system")
         for label, mode in (("Seguir el sistema", "system"), ("Claro", "light"), ("Oscuro", "dark")):
             action = QAction(label, self, checkable=True)
             action.setChecked(saved == mode)
@@ -677,7 +702,7 @@ class AcademicMainWindow(QMainWindow):
     @staticmethod
     def _appearance_mode() -> str:
         from PySide6.QtCore import QSettings as _QSettings
-        return str(_QSettings("Academic Core", "Academic Core").value("appearance", "system"))
+        return str(_QSettings(_theme.ORG, _theme.APP).value(_theme.APPEARANCE_KEY, "system"))
 
     def _open_data_folder(self) -> None:
         from PySide6.QtGui import QDesktopServices
@@ -699,6 +724,18 @@ class AcademicMainWindow(QMainWindow):
             self.appearance_box.blockSignals(False)
         self.statusBar().showMessage(
             f"Academic Core v{__version__} · sin conexión · {self.app.db.path}")
+
+    def _set_accessibility(self, contrast: str | None = None, vision: str | None = None) -> None:
+        """CI-16 A10: guarda el contraste o la visión del color y vuelve a aplicar el tema."""
+        from academic_core.ui.theme import save_contrast, save_vision
+        if contrast is not None:
+            save_contrast(contrast)
+        if vision is not None:
+            save_vision(vision)
+        self._set_appearance(self._appearance_mode())
+        for w in self.findChildren(QWidget):
+            if w.isVisible():
+                w.update()                 # los pintores leen los tokens al pintar
 
     def _navigate(self, key: str) -> None:
         """Dashboard/legacy navigation: same entry point as the shell."""

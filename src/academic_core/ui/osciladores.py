@@ -24,6 +24,7 @@ class OsciladorPanel(QWidget):
         self.setAccessibleName("Oscilador y temporizador")
 
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
         self.tabla.setAccessibleName("Oscilador: diseño")
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -32,6 +33,7 @@ class OsciladorPanel(QWidget):
             QHeaderView.ResizeMode.Stretch)
 
         self.armonicos = QTableWidget(0, len(self.ARMONICOS_COLUMNAS))
+        self.armonicos.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.armonicos.setHorizontalHeaderLabels(list(self.ARMONICOS_COLUMNAS))
         self.armonicos.setAccessibleName("Oscilador: armónicos")
         self.armonicos.setEditTriggers(
@@ -41,6 +43,7 @@ class OsciladorPanel(QWidget):
             QHeaderView.ResizeMode.Stretch)
 
         self.verif_tabla = QTableWidget(0, 2)
+        self.verif_tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.verif_tabla.setHorizontalHeaderLabels(["Magnitud", "Valor"])
         self.verif_tabla.setAccessibleName("Oscilador: verificación temporal")
         self.verif_tabla.setEditTriggers(
@@ -50,6 +53,7 @@ class OsciladorPanel(QWidget):
             QHeaderView.ResizeMode.Stretch)
 
         self.chequeos = QTableWidget(0, 3)
+        self.chequeos.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.chequeos.setHorizontalHeaderLabels(
             ["Prueba", "¿Cumple?", "Detalle"])
         self.chequeos.setAccessibleName("Oscilador: chequeos")
@@ -60,6 +64,7 @@ class OsciladorPanel(QWidget):
             QHeaderView.ResizeMode.Stretch)
 
         self.mc_tabla = QTableWidget(0, 2)
+        self.mc_tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.mc_tabla.setHorizontalHeaderLabels(["Centro del bin", "Cuentas"])
         self.mc_tabla.setAccessibleName("Oscilador: histograma Monte Carlo")
         self.mc_tabla.setEditTriggers(

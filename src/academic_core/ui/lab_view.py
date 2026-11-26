@@ -679,6 +679,7 @@ class RunPresenter:
         if not rows:
             return
         t = QTableWidget(len(rows), len(self.MEASURE_COLUMNS))
+        t.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         t.setHorizontalHeaderLabels(self.MEASURE_COLUMNS)
         t.setAccessibleName("Medidas")
         t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -752,7 +753,7 @@ class LabKit:
 
         self.verification = VerificationCard()
         self.results.add(self.verification)
-        self.header = KeyValueList()
+        self.header = KeyValueList(navegable=True)   # CI-16 A14
         self.header.set_rows([("Estado", "Aún sin ejecución. Los resultados aparecen aquí.")])  # F-09: never an empty box
         self.results.add(self.header)
         self.log_toggle = QPushButton("Registro de la ejecución")

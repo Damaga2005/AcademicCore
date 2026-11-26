@@ -12,6 +12,7 @@ frozen ``UiError``). No widget invents its own mapping.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass
 
@@ -147,6 +148,25 @@ def _code_of(exc: BaseException) -> str:
     return str(getattr(exc, "code", "") or getattr(type(exc), "code", "") or "")
 
 
+#: CI-16 E11 (§19.2): código de «se alcanzó un límite de tamaño» (componentes, nodos, puntos,
+#: muestras, bytes, profundidad…).
+LIMITE_SUPERADO = "AC-LIM-001"
+_RUTA = re.compile(r"(?:(?<=\s)|^)(?:[A-Za-z]:[\\/]|/|~[\\/])\S*")
+
+
+def limite_superado(exc: BaseException, mensaje: str | None = None) -> BaseException:
+    """Marca `exc` como un **límite alcanzado** y la devuelve (``raise limite_superado(E(...))``).
+
+    `to_ui_error` enseña entonces `mensaje` (por omisión, ``str(exc)``) en vez del aviso genérico
+    «el valor no es válido»: el usuario sabe qué límite tocó y qué hacer. Solo para mensajes que
+    escribe el propio programa (números y nombres de límites), nunca texto que venga de fuera;
+    aun así, `to_ui_error` quita lo que parezca una ruta y lo corta a 400 caracteres. No cambia
+    el tipo ni el `code` de la excepción: quien la captura por su tipo sigue igual.
+    """
+    exc.mensaje_limite = str(exc) if mensaje is None else str(mensaje)  # type: ignore[attr-defined]
+    return exc
+
+
 def to_ui_error(exc: BaseException) -> UiError:
     """Convert any exception/result into a UI-safe ``UiError``.
 
@@ -156,6 +176,13 @@ def to_ui_error(exc: BaseException) -> UiError:
     """
     name = type(exc).__name__
     code = _code_of(exc) or "AC-APP-000"
+
+    limite = getattr(exc, "mensaje_limite", None)
+    if isinstance(limite, str) and limite.strip():
+        texto = _RUTA.sub("…", re.sub(r"[ \t\r\n]+", " ", limite).strip())[:400]
+        return UiError(LIMITE_SUPERADO, f"Se alcanzó un límite: {texto}.".replace("..", "."),
+                       "WARNING", "CONFIG_CHANGE",
+                       "Reduce el tamaño de lo que pides o divídelo en partes y vuelve a intentarlo.")
 
     if isinstance(exc, AcademicCoreError) or name in (
         "DomainError", "AuthoringError", "AstError", "UnitError",

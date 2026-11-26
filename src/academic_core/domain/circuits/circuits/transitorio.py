@@ -224,7 +224,7 @@ def _permanente(circuito: Circuit, tipo: str, ref: str, redes: list,
                 traza: Traza, que: str) -> Fraction:
     """Régimen permanente DC por el puerto del almacenador: C abierto ve su
     Vth; L en corto ve su In de Norton. El circuito abierto flotaría en MNA
-    (nudo sin ramas: KCL 0=0), así que no se resuelve mutilado: se mide el
+    (nodo sin ramas: KCL 0=0), así que no se resuelve mutilado: se mide el
     puerto con Thevenin/Norton certificados."""
     from academic_core.domain.circuits.thevenin import (
         TheveninPort, analyze_norton, analyze_thevenin,
@@ -233,7 +233,7 @@ def _permanente(circuito: Circuit, tipo: str, ref: str, redes: list,
         EquivalentStatus,
     )
     base = _sin_elemento(circuito, ref)
-    base.nets.update(circuito.nets)  # los nudos del elemento siguen existiendo
+    base.nets.update(circuito.nets)  # los nodos del elemento siguen existiendo
     a, b = redes
     if tipo == "C":
         res = analyze_thevenin(base, TheveninPort(a, b))
@@ -285,8 +285,8 @@ def _rth_vista(circuito: Circuit, ref: str, redes: list, traza: Traza
 
 
 def _mismo_almacen_previo(estado, ref: str, tipo, redes, valor) -> None:
-    """El permanente previo se mide en los nudos del almacenador: si en el circuito
-    previo está en otros nudos (o es otro), se mediría en otro sitio y la
+    """El permanente previo se mide en los nodos del almacenador: si en el circuito
+    previo está en otros nodos (o es otro), se mediría en otro sitio y la
     continuidad sería falsa sin aviso. Falla cerrado (como entre tramos)."""
     if estado.kind != "permanente" or estado.circuito_previo is None:
         return
@@ -294,7 +294,7 @@ def _mismo_almacen_previo(estado, ref: str, tipo, redes, valor) -> None:
     if tipo_p != tipo or valor_p != valor or redes_p != redes:
         raise EntradaInvalida(
             f"el circuito previo tiene {ref} en {redes_p} y el tramo 0 en {redes}: "
-            f"la continuidad exige el mismo almacenador en los mismos nudos "
+            f"la continuidad exige el mismo almacenador en los mismos nodos "
             f"(lo que cambia es la red)")
 
 

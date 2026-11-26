@@ -724,10 +724,21 @@ class SchematicView(QWidget):
             return ""
         return f"{len(elegidas)} piezas seleccionadas: " + ", ".join(c.ref for c in elegidas)
 
+    def descripcion_esquema(self) -> str:
+        """Lo que lee un lector de pantalla del lienzo sin selección (CI-16 A6): componentes y
+        conexiones (`editor_ayudas.describe_esquema`) y, después, cómo se maneja."""
+        ayuda = getattr(self, "_ayuda_accesible", "")
+        if self.circuit is None:
+            return ayuda
+        from academic_core.domain.circuits.circuits.editor_ayudas import describe_esquema
+
+        return f"{describe_esquema(self.circuit)} {ayuda}".strip()
+
     def _anuncia_seleccion(self) -> None:
-        """La descripción accesible del lienzo pasa a ser la de la selección (y vuelve a la
-        ayuda sin selección); se avisa a la tecnología de apoyo del cambio."""
-        texto = self.descripcion_seleccion() or getattr(self, "_ayuda_accesible", "")
+        """La descripción accesible del lienzo pasa a ser la de la selección; sin selección, la
+        descripción del esquema entero (CI-16 A6) seguida de la ayuda. Se avisa a la
+        tecnología de apoyo del cambio."""
+        texto = self.descripcion_seleccion() or self.descripcion_esquema()
         if texto == self.accessibleDescription():
             return
         self.setAccessibleDescription(texto)
@@ -2377,7 +2388,10 @@ class TransformPage(QWidget):
         self._dibujo = D
         self.pasos: tuple = ()
         self.index = 0
-        self.reduced_motion = bool(os.environ.get("ACORE_REDUCED_MOTION"))
+        # CI-16 A13: el ajuste del sistema («animaciones desactivadas» en Windows o
+        # ACORE_REDUCE_MOTION=1, `ui.motion`) y, por compatibilidad, ACORE_REDUCED_MOTION
+        from academic_core.ui.motion import reduced_motion
+        self.reduced_motion = reduced_motion() or bool(os.environ.get("ACORE_REDUCED_MOTION"))
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)

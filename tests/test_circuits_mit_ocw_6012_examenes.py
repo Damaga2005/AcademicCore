@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 Microelectronic Devices and Circuits: examenes 1 y 2 de primavera 2008, 1 y 2 de otono 2009 y 2 de S06.
 
 Fuente: https://ocw.mit.edu/courses/6-012-microelectronic-devices-and-circuits-fall-2009/ (CC BY-NC-SA 4.0).

@@ -2,7 +2,7 @@
 """CI-1 (M-SP/M-DIV): reducción serie/paralelo con vuelta atrás.
 
 Solo redes de resistencias con UNA fuente (V o I): se combinan de dos en
-dos (serie en nudos interiores de grado 2, paralelo entre el mismo par)
+dos (serie en nodos interiores de grado 2, paralelo entre el mismo par)
 hasta una sola rama equivalente vista por la fuente, se resuelve el total
 y se deshace el camino repartiendo. Cada combinación y cada reparto es un
 paso; los paralelos se escriben con `//`, como en los exámenes.
@@ -10,7 +10,7 @@ paso; los paralelos se escriben con `//`, como en los exámenes.
 La vuelta atrás fija el borne − de la fuente a 0 al empezar y **desplaza
 todas las tensiones al final** para que la referencia quede a 0: con
 fracciones exactas el desplazamiento no pierde nada. Al cerrar, KCL exacta
-en todos los nudos; si no cuadra, se informa como error interno (nunca se
+en todos los nodos; si no cuadra, se informa como error interno (nunca se
 muestra una solución falsa).
 
 Si la red no reduce del todo, el método no aplica y lo dice: eso va por
@@ -38,7 +38,7 @@ class _Fusion:
     nuevo: str         # REQ<n>
     r1: str
     r2: str
-    medio: str         # nudo interior (serie) o "" (paralelo)
+    medio: str         # nodo interior (serie) o "" (paralelo)
     x: str             # un extremo
     y: str             # otro extremo
     valor: Fraction    # ohmios
@@ -96,7 +96,7 @@ def _calcula_plan(circuito: Circuit):
     # en vez de rehacerse en cada fusión (O(n²): 50 ms en 200 resistencias).
     # El orden es el mismo que al rehacerlos: cada lista sigue el orden de
     # `vivas` (lo que se borra conserva el orden relativo y lo nuevo va al
-    # final), y se escoge el menor nudo serie y, si no hay, el menor par.
+    # final), y se escoge el menor nodo serie y, si no hay, el menor par.
     adj: dict[str, list] = {}
     pares: dict[tuple, list] = {}
     for ref, (a, b, _v) in vivas.items():
@@ -215,7 +215,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                         antes=f"{f.r1} // {f.r2}",
                         despues=f"{f.nuevo} = {fmt_frac(f.valor, 'Ω')}",
                         motivo="misma tensión en ambas")
-    # el equivalente final cuelga de los terminales (si no, habría un nudo
+    # el equivalente final cuelga de los terminales (si no, habría un nodo
     # flotante y el circuito sería inválido mucho antes de llegar aquí)
     pines = [fuente.pins["+"], fuente.pins["-"]]
     ultima = fusiones[-1]
@@ -334,7 +334,7 @@ def _directa(circuito: Circuit, fuente, traza: Traza,
 
 
 def _kcl_en(circuito: Circuit, corrientes: dict, nudo: str) -> Fraction:
-    """Suma de corrientes que salen del nudo por resistencias conocidas."""
+    """Suma de corrientes que salen del nodo por resistencias conocidas."""
     total = Fraction(0)
     for c in circuito.components:
         if c.type.upper() != "R":
@@ -352,10 +352,10 @@ def _kcl_en(circuito: Circuit, corrientes: dict, nudo: str) -> Fraction:
 
 def _comprueba_kcl(circuito: Circuit, tensiones: dict, corrientes: dict,
                    ref: str) -> None:
-    """KCL exacta en cada nudo salvo la referencia.
+    """KCL exacta en cada nodo salvo la referencia.
 
     2026-11-12 (CI-6 §8.15): una sola pasada por los componentes (antes,
-    todos los componentes por cada nudo); con fracciones exactas el orden de
+    todos los componentes por cada nodo); con fracciones exactas el orden de
     la suma no cambia el residuo."""
     from academic_core.domain.circuits.circuits.invariantes import SumaExacta
     # sumas exactas por denominador (misma fracción que sumar en `Fraction`)

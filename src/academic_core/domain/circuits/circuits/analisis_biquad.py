@@ -2,7 +2,7 @@
 """CI-AN-44 y CI-AN-45: biquads con op-amp ideal analizados desde sus componentes.
 
 * ``calc_mfb_pasabanda``: paso banda de múltiple realimentación (MFB). Con
-  ``R1`` de la entrada al nudo A, ``C1`` de A al nudo inversor N, ``C2`` de A a
+  ``R1`` de la entrada al nodo A, ``C1`` de A al nodo inversor N, ``C2`` de A a
   la salida, ``R3`` de A a masa y ``R2`` de N a la salida:
   ``H(s) = −(s/(R1·C2)) / (s² + s·(C1+C2)/(R2·C1·C2) + (R1+R3)/(R1·R2·R3·C1·C2))``.
 * ``calc_biquad_estado``: Tow-Thomas (tres op-amp: integrador con pérdidas,
@@ -169,7 +169,7 @@ def calc_mfb_pasabanda(r1: str, r2: str, r3: str, c1: str, c2: str):
         }
         tr.anade("H", "H = −(s/(R1·C2)) / (s² + s·(C1+C2)/(R2·C1·C2) + (R1+R3)/(R1·R2·R3·C1·C2))",
                  despues=f"ω₀ = {w0} rad/s, Q = {q}",
-                 motivo="el nudo A suma tres caminos (R1, R3 y los dos condensadores) y N es tierra virtual")
+                 motivo="el nodo A suma tres caminos (R1, R3 y los dos condensadores) y N es tierra virtual")
         tr.anade("banda", "BW = ω₀/Q = (C1+C2)/(R2·C1·C2)", despues=f"BW = {bw} rad/s",
                  motivo="el ancho de banda a −3 dB solo depende de R2 y de la serie C1–C2")
         tr.anade("ganancia", "K(ω₀) = −R2·C1 / (R1·(C1+C2))", despues=f"K = {k}",

@@ -226,7 +226,7 @@ class CircuitTutorService:
                 "digest": p.explicable.digest}
 
     def elementos_citados(self, fuente, paso: int, referencias, nudos) -> dict:
-        """Componentes y nudos que cita el paso ``paso`` (1-based), para pintarlos en el esquema."""
+        """Componentes y nodos que cita el paso ``paso`` (1-based), para pintarlos en el esquema."""
         e = self.explicable(fuente)
         if isinstance(paso, bool) or not isinstance(paso, int) or not 1 <= paso <= len(e.pasos):
             raise ValidationError(f"paso entre 1 y {len(e.pasos)}")

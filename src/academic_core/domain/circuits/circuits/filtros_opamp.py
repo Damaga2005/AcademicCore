@@ -7,7 +7,7 @@ serie con la entrada `+` de cada op-amp (`componentes_netlist(fuentes=True)`):
 - **Excursión y slew rate**: el módulo de la tensión en la salida de cada
   op-amp (también los internos del KHN o del Tow-Thomas) para una entrada
   senoidal de amplitud `Vp`, multiplicado por lo que dan las etapas de
-  delante. Los nudos **internos** se muestrean en una rejilla logarítmica
+  delante. Los nodos **internos** se muestrean en una rejilla logarítmica
   (evidencia en esos puntos). La **salida de cada etapa** se calcula de
   forma **exacta** en toda la banda cuando la guarda lo certifica:
   `|H(jω)|² = A(ω²)/B(ω²)` es racional, y el máximo de `A/B` (excursión) o
@@ -37,7 +37,7 @@ serie con la entrada `+` de cada op-amp (`componentes_netlist(fuentes=True)`):
   polarización `Ib` (entrando por las dos entradas) por separado, pasado por
   la ganancia en continua de las etapas siguientes; peor caso = suma de
   valores absolutos. El FDNR lleva una resistencia de polarización (ola 27),
-  así que el nudo que antes quedaba flotante tiene camino de continua.
+  así que el nodo que antes quedaba flotante tiene camino de continua.
 - **Ruido**: densidad a la salida con la tensión de ruido `en` de cada
   op-amp (blanca), la **corriente de ruido `in`** de cada entrada (ola 27,
   fuentes independientes) y el ruido térmico `4kTR` de cada resistencia del
@@ -82,7 +82,7 @@ _UNO = Decimal(1)
 
 @dataclass(frozen=True)
 class AnalisisOpAmp:
-    excursion: tuple          # (etapa, nudo, amplitud máx V, frecuencia) muestreado
+    excursion: tuple          # (etapa, nodo, amplitud máx V, frecuencia) muestreado
     sr_necesario: Decimal     # máx de la excursión muestreada y la exacta
     offset: Decimal | None    # V a la salida, peor caso
     offset_detalle: tuple     # (etapa, contribución V)
@@ -708,7 +708,7 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
     # cascada se lee del netlist completo (`carga`), no del producto.
     carga = (opamp is not None and opamp.ro is not None and len(etapas) > 1)
     xs_cascada = None          # resolución del netlist completo por frecuencia
-    nombres_cascada = []       # por etapa: {nudo local: nudo en la cascada}
+    nombres_cascada = []       # por etapa: {nodo local: nodo en la cascada}
     if carga and circuito_cascada is None:
         real_motivo = ("con ro finita la etapa siguiente carga a la anterior y "
                        "no se dio el netlist de la cascada: la lectura real no "
@@ -826,15 +826,15 @@ def analiza_opamps(etapas: tuple, circuito_etapa, frecuencias: tuple, *,
         elif not exacto_motivo:
             exacto_motivo = (f"etapa {i + 1}: la excursión no se certificó "
                              "(se muestrea)")
-        # Excursión y slew rate muestreados (nudos internos y contraste).
+        # Excursión y slew rate muestreados (nodos internos y contraste).
         # El OTA registra un seguidor por etapa (`_ota_1`/`_ota_biquad`), así
-        # que `opamps` no está vacío y su salida es el nudo `out`.
+        # que `opamps` no está vacío y su salida es el nodo `out`.
         nudos = [out for _f, _m, _n, out in opamps]
         maximos = {out: (_CERO, _CERO) for out in nudos}
         for k, f in enumerate(frecuencias):
             s = _jw(f)
             if xs_cascada is not None:
-                # Cascada con carga: cada nudo se lee del netlist completo.
+                # Cascada con carga: cada nodo se lee del netlist completo.
                 x = xs_cascada[k]
                 for out in nudos:
                     amplitud = (x[nombres_cascada[i][out]].modulus()

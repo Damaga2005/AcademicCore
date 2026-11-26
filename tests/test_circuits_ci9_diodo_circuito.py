@@ -110,5 +110,5 @@ def test_la_vista_i_v_marca_el_punto_de_operacion(qtbot):
     vista.fijar(solucion)
     marcadores = vista.grafica.marcadores
     assert len(marcadores) == 1
-    assert marcadores[0].etiqueta == "operación"
+    assert marcadores[0].etiqueta == "punto de trabajo"
     assert marcadores[0].x == Decimal("0.0043")

@@ -43,7 +43,7 @@ def de_diodo(din: dict, vd: Decimal, gd: Decimal) -> list:
 def de_bjt(din: dict, vf: Decimal, vr: Decimal, vs: Decimal, gf: Decimal,
            gr: Decimal, sustrato: str = "C") -> list:
     """`vf`, `vr`, `vs`: tensiones directas de las uniones BE, BC y la del sustrato
-    (ya con la polaridad; el sustrato es la tierra, como en el SPICE de referencia sin cuarto nudo).
+    (ya con la polaridad; el sustrato es la tierra, como en el SPICE de referencia sin cuarto nodo).
     `sustrato`: el pin que da al sustrato, «C» (vertical) o «B» (lateral)."""
     fc = _d(din, "FC")
     cbe = union(_d(din, "CJE"), vf, _d(din, "VJE"), _d(din, "MJE"), fc) + _d(din, "TF") * gf

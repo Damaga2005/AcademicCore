@@ -600,6 +600,7 @@ class SimulationPanel(QWidget):
         for m in result.run.measurements:
             lines.append(f"• {m.key} [{m.status}] {m.value}")
         self.output.setPlainText("\n".join(lines))
+        self.kit.notice.setText("")
         self._muestra_esquema()
         self._pintar_osciloscopio(result)
         self._pintar_bode(result)
@@ -612,7 +613,15 @@ class SimulationPanel(QWidget):
         self._pintar_espectro(result)
         self._pintar_ojo(result)
         self.kit.presenter.show_run(result.run)
-        self._set_state(UiState.SUCCESS, "ÉXITO")
+        from academic_core.application.lab_service import aviso_de_ejecucion
+        aviso = aviso_de_ejecucion(result.run)   # CI-16 E11: un límite o un fallo no es «ÉXITO»
+        if aviso is None:
+            self._set_state(UiState.SUCCESS, "ÉXITO")
+            return
+        self.output.setPlainText(aviso + "\n\n" + self.output.toPlainText())
+        self.kit.notice.setText(aviso)
+        self._set_state(UiState.WARNING, "LÍMITE ALCANZADO" if aviso.startswith("Se alcanzó")
+                        else "SIN RESULTADO COMPLETO")
 
     def _muestra_esquema(self) -> None:
         """El esquema de la corrida, sin ninguna red marcada, y el enlace limpio."""

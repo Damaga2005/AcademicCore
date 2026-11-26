@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 PS10.1 (KPVS 26.1, filtro de entrada de un buck): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 Esperados LEIDOS en ``mit6_622_s23_ps09_sol.pdf`` (Mc > 368 kA/s) y ``mit6_622_s23_ps10_sol.pdf`` (texto, 2026-11-15): D in [0,4, 0,5] y IL in [5, 10] A (Vo = 10 V; Vin = 25 y 20 V; Po = 50 y 100 W).

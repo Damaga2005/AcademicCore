@@ -10,8 +10,8 @@
   0. **pnjlim** (2026-11-12): Newton desde cero con el paso limitado en las
      uniones de diodos y BJT por la regla de SPICE (`mna.pnjlim`, factor
      común del paso; mismo certificado de convergencia);
-  1. **`.nodeset`** (semillas dadas: tensión de nudo; el resto a 0);
-  2. **GMIN stepping**: una conductancia `g` de cada nudo a tierra,
+  1. **`.nodeset`** (semillas dadas: tensión de nodo; el resto a 0);
+  2. **GMIN stepping**: una conductancia `g` de cada nodo a tierra,
      `g = 10⁻²…10⁻¹²` por décadas, cada una arrancando de la anterior, y
      el circuito sin `g` arrancando de la última;
   3. **source stepping**: todas las fuentes independientes escaladas por
@@ -20,16 +20,16 @@
   Si nada converge: `SimulacionSinConvergencia` (**AC-SIM-002**) con lo
   que se intentó y qué hacer.
 * **Varias soluciones** (`buscar_soluciones=True`, biestables y Schmitt):
-  Newton desde la semilla cero, las `.nodeset` dadas y, con hasta 12 nudos,
-  una semilla por nudo «alto» (ese nudo a la tensión máxima de las fuentes,
+  Newton desde la semilla cero, las `.nodeset` dadas y, con hasta 12 nodos,
+  una semilla por nodo «alto» (ese nodo a la tensión máxima de las fuentes,
   el resto a 0) y otra con todos altos. Se dan **todas** las soluciones
-  distintas halladas (más de 10⁻⁶ V en algún nudo) y se avisa si hay más de
+  distintas halladas (más de 10⁻⁶ V en algún nodo) y se avisa si hay más de
   una. No es una búsqueda exhaustiva: puede haber soluciones que ninguna
   semilla alcance (se dice).
 * **OP por dispositivo**: diodo (Vd, Id, gd, rd, región), BJT (Ic, Ib, Ie,
   Vbe, Vce, gm, rπ, ro, región), MOSFET (Id, Vgs, Vds, Vth, Vov, gm, gds, ro,
   región), JFET (Id, Vgs, Vds, gm, gds, región) y su potencia disipada.
-* **Verificación no lineal**: KCL en cada nudo con un ensamblado **propio**
+* **Verificación no lineal**: KCL en cada nodo con un ensamblado **propio**
   (corrientes de R por sus tensiones, de los dispositivos por las funciones
   del modelo, de las fuentes por su incógnita), independiente del
   estampado MNA del motor, y balance de potencias Σ P = 0 con la misma
@@ -64,7 +64,7 @@ PASO_LAMBDA_MIN = Decimal(1) / 1024
 UMBRAL_UNION_BJT = Decimal("0.5")
 #: tolerancia de KCL y del balance de potencias en el camino no lineal
 TOL_KCL = Decimal("1e-9")
-#: dos soluciones son distintas si difieren en más de esto en algún nudo
+#: dos soluciones son distintas si difieren en más de esto en algún nodo
 TOL_DISTINTAS = Decimal("1e-6")
 MAX_NUDOS_SEMILLAS = 12
 
@@ -78,7 +78,7 @@ class SimulacionSinConvergencia(AcademicCoreError):
 
 @dataclass
 class SolucionOP:
-    tensiones: dict                       # nudo -> Decimal
+    tensiones: dict                       # nodo -> Decimal
     corrientes: dict                      # ref -> Decimal (convenio del motor)
     dispositivos: dict = field(default_factory=dict)
     potencias: dict = field(default_factory=dict)
@@ -401,8 +401,8 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
 
 
 def _corrientes_entrantes(circuito: Circuit, v: dict, ibr: dict, disp: dict) -> dict:
-    """Ensamblado propio: corriente que **sale** de cada nudo por cada
-    elemento (KCL: la suma por nudo debe ser 0)."""
+    """Ensamblado propio: corriente que **sale** de cada nodo por cada
+    elemento (KCL: la suma por nodo debe ser 0)."""
     sale: dict = {}
 
     def add(n, i):
@@ -536,7 +536,7 @@ def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
                 f"({len(nodesets)} dadas), GMIN stepping ({GMINS[0]}→{GMINS[-1]} S) ni "
                 "source stepping (λ de 0 a 1, paso mínimo 1/1024). Qué hacer: dar "
                 "semillas .nodeset cercanas a la solución, revisar valores extremos "
-                "(Is, n, fuentes) y que cada nudo tenga camino en continua.")
+                "(Is, n, fuentes) y que cada nodo tenga camino en continua.")
             # §8.14 «arreglar»: un Newton más largo y lo que el DRC sabe arreglar
             from academic_core.domain.circuits.circuits.sim_arreglos import (
                 FACTOR_MAX_ITER, para_drc,

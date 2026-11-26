@@ -295,7 +295,7 @@ NOMBRE_SR_OTA = ("el slew rate del OTA cubre el necesario (exacto en la "
                  "resto)")
 NOMBRE_VSAT_OTA = ("ninguna salida del OTA pasa de Vsat (exacto en la salida "
                    "de cada etapa cuando se certifica; muestreo en el resto y "
-                   "en los nudos internos)")
+                   "en los nodos internos)")
 
 
 def _ver(filtro) -> dict:

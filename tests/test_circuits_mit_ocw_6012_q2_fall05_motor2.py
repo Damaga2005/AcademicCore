@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 quiz 2 de otono 2005 (``q2_soln.pdf``; huella en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md): P3 (escalado de rd y Cd de un diodo de base corta) y P4 (energia de
 conmutacion del inversor CMOS) resueltos por el MOTOR (``calc_is_diodo``, ``calc_capacidad_difusion`` y Math Lab ``integrar``) y comparados con lo impreso (regla 11).
 

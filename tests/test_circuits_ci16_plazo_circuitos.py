@@ -14,9 +14,9 @@ Se comprueba:
 * «Cancelar» y el plazo, con un bucle de Python sin fin que se traga `except Exception`;
 * el camino real de una acción («H(s)…»), con el motor cambiado por ese bucle y el plazo bajado.
 
-Qué **no** cubre: los diálogos de calculadoras que llaman al dominio por su cuenta (Filtros,
-Osciladores, Conmutación, Smith, GUM…), ni la clasificación automática al elegir un circuito
-(`analyze_circuit`), que siguen en el hilo de la interfaz (matriz CI-16, E10).
+Qué **no** cubre: los diálogos de calculadoras (Filtros, Osciladores, Conmutación, Smith, GUM…),
+que tienen su prueba (`test_circuits_ci16_calculadoras_hilo.py`), ni la clasificación automática
+al elegir un circuito (`analyze_circuit`), que sigue en el hilo de la interfaz (matriz CI-16, E10).
 """
 
 from __future__ import annotations

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 Quiz 1 y Quiz 2 (``MIT6_013S09_sol_quiz01.pdf``, ``..._quiz02.pdf``): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 Los dos PDF (2 paginas cada uno) se leyeron enteros en texto el 2026-11-16.

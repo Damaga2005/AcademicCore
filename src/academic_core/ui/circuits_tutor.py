@@ -4,11 +4,11 @@
 Solo widgets: toda la explicación, la verificación de cifras, los modos y el cuaderno salen de
 ``CircuitTutorService``. Aquí hay: elección de nivel (recordada por usuario), explicación con el
 sello visible, paso a paso con **anterior/siguiente** y teclado (←/→) que le pide al lienzo pintar
-los componentes y nudos del paso, preguntas frecuentes, los modos (predice y corrige, «encuentra el
+los componentes y nodos del paso, preguntas frecuentes, los modos (predice y corrige, «encuentra el
 error», «qué pasaría si», comparación de métodos, cambiar un valor y ver qué se propaga) y el
 cuaderno (guardar y exportar). Sin LLM por defecto.
 
-No hace: pintar las sustituciones sobre el esquema como capas de dibujo (solo resalta nudo y
+No hace: pintar las sustituciones sobre el esquema como capas de dibujo (solo resalta nodo y
 selecciona componentes), el modo «asistido» (solo existe en el servicio) ni el PDF del cuaderno.
 """
 
@@ -31,8 +31,8 @@ NOMBRE_NIVEL = {"frase": "Una frase", "resumen": "Resumen", "pasos": "Pasos", "d
 
 class TutorPanel(QWidget):
     def __init__(self, servicio, netlist, parent=None, pinta=None, referencias=None, nudos=None):
-        """``netlist``: callable → texto del circuito abierto (o ``None``). ``pinta(refs, nudos)``:
-        el lienzo marca esos componentes y nudos (``None`` = no hay lienzo)."""
+        """``netlist``: callable → texto del circuito abierto (o ``None``). ``pinta(refs, nodos)``:
+        el lienzo marca esos componentes y nodos (``None`` = no hay lienzo)."""
         super().__init__(parent)
         self.svc = servicio
         self._netlist = netlist

@@ -5,7 +5,7 @@
   (1) se **comprueba** la realimentación negativa (que haya camino de la
   salida a la entrada inversora y que el lazo con un op-amp de un polo sea
   estable: la realimentación positiva da un polo en el semiplano derecho);
-  (2) cortocircuito virtual ``V+ = V−``; (3) KCL en el nudo inversor;
+  (2) cortocircuito virtual ``V+ = V−``; (3) KCL en el nodo inversor;
   (4) la ganancia; (5) la hipótesis ``|Vo| < Vsat`` (si no, ``Vo = ±Vsat`` y
   se dice). El **segundo camino** es el MNA de producción (`mna.solver`,
   que resuelve en racionales y entrega `Decimal` de 28 cifras) con el
@@ -146,7 +146,7 @@ class SolucionOpAmp:
 # ---------------------------------------------------------------------------
 
 def _netlist(montaje: str, r: dict, ent: dict, ganancia_op) -> tuple:
-    """`(circuito, nudo de salida, nudos inversores, salida es corriente)`.
+    """`(circuito, nodo de salida, nodos inversores, salida es corriente)`.
 
     `ganancia_op` es `None` (op-amp ideal `O`) o la `A` de una fuente `E`.
     """
@@ -222,7 +222,7 @@ def _netlist(montaje: str, r: dict, ent: dict, ganancia_op) -> tuple:
         opamp("p", "n", "o")
         inversores = ["na", "nb", "n"]
     elif montaje == "conversor_iv":
-        # La corriente Iin entra en el nudo inversor (fotodiodo, TIA).
+        # La corriente Iin entra en el nodo inversor (fotodiodo, TIA).
         c.add(Component(ref("I"), "I", _qty(ent["Iin"], "A"), {"+": "n", "-": "0"}))
         res(r["R"], "n", "o")
         opamp("0", "n", "o")
@@ -303,7 +303,7 @@ def _resuelve_mna(circuito: Circuit) -> dict:
 
 
 def _camino_realimentacion(circuito: Circuit, salida: str, inversor: str) -> bool:
-    """Hay un camino de componentes pasivos de la salida al nudo inversor.
+    """Hay un camino de componentes pasivos de la salida al nodo inversor.
 
     Sin pasar por masa (que no realimenta) ni por fuentes.
     """
@@ -430,12 +430,12 @@ def resuelve_opamp(montaje: str, resistencias: dict, entradas: dict, *,
     else:
         vo, g, ri, formula = _ideal(montaje, r, ent)
     pasos.append(("FORMULATE", "cortocircuito virtual", "V+ = V−, I+ = I− = 0",
-                  "el nudo inversor sigue al no inversor",
-                  "elimina la ecuación del op-amp: queda un nudo por entrada"))
-    pasos.append(("SOLVE", "KCL en el nudo inversor", formula, f"salida = {vo}",
+                  "el nodo inversor sigue al no inversor",
+                  "elimina la ecuación del op-amp: queda un nodo por entrada"))
+    pasos.append(("SOLVE", "KCL en el nodo inversor", formula, f"salida = {vo}",
                   "la corriente de la entrada solo puede ir por la realimentación"))
-    tr.anade("virtual", "V+ = V−; KCL en el nudo inversor", despues=formula,
-             motivo="el nudo inversor está a la tensión del no inversor y no entra corriente al op-amp")
+    tr.anade("virtual", "V+ = V−; KCL en el nodo inversor", despues=formula,
+             motivo="el nodo inversor está a la tensión del no inversor y no entra corriente al op-amp")
     # (5) saturación.
     vo_final = vo
     saturado = False
@@ -524,7 +524,7 @@ def _ganancia_de_ruido(montaje: str, r: dict) -> Fraction | None:
 
 
 def _howland_ideal(r: dict, ent: dict) -> tuple:
-    """Howland por nudos con V+ = V− = Vp.
+    """Howland por nodos con V+ = V− = Vp.
 
     No inversor: Vo = Vp·(1 + R2/R1). KCL en V+:
     (Vin − Vp)/R3 + (Vo − Vp)/R4 = Vp/RL ⇒ Vp ⇒ IL = Vp/RL. Con
@@ -744,7 +744,7 @@ def analiza_opamp_real(montaje: str = "no_inversor", r1: str = "1k", rf: str = "
 
 def _ganancia_con_ro(montaje: str, r1: Decimal, rf: Decimal, a0: Decimal,
                      ro: Decimal) -> Decimal:
-    """Ganancia en continua con A0 finita y Ro, por Cramer de dos nudos.
+    """Ganancia en continua con A0 finita y Ro, por Cramer de dos nodos.
 
     Incógnitas `vn` y `vo` con `Vin = 1`; la fuente interna `Vint` es
     `−A0·vn` (inversor) o `A0·(1 − vn)` (no inversor) y empuja por `Ro`:

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 (primavera 2009) pset03 P3.1(a)(b) y P3.4: fuerzas por derivacion de la energia, derivadas por el MOTOR (Math Lab ``derivar``) y comparadas con lo impreso (regla 11).
 
 Fuente: ``sol_pset03`` (huella en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md). Esperados: f_perp = V^2 eps b L/(2 d^2), f_par = V^2 eps L/(2 d) (P3.1); L = mu N^2 A/d,

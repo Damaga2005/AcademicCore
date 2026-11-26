@@ -100,7 +100,7 @@ def _integra_ln(valores_en, f_lo: Decimal, f_hi: Decimal, paneles: int) -> tuple
 def _con_fuentes_de_ruido(circuito: Circuit, opamps: dict) -> tuple:
     """Copia del circuito con una `V` de 0 V en serie con cada `+` de op-amp.
 
-    Devuelve `(circuito, {ref del op-amp: (ref de su V, nudo +, nudo −)})`.
+    Devuelve `(circuito, {ref del op-amp: (ref de su V, nodo +, nodo −)})`.
     """
     nuevo = Circuit(circuito.name + "-ruido")
     mapa = {}
@@ -214,7 +214,7 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
         circ, mapa = _con_fuentes_de_ruido(circuito, opamps)
         mna = MnaS(circ)
         if salida not in mna.nudos:
-            raise EntradaInvalida(f"no hay nudo {salida!r} en el circuito")
+            raise EntradaInvalida(f"no hay nodo {salida!r} en el circuito")
         fuentes = []                          # (nombre, tipo, datos)
         for comp in circ.components:
             if comp.type == "R" and comp.ref not in sin_termico:
@@ -232,7 +232,7 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
             if abs(rho) > 1:
                 raise EntradaInvalida(f"{ref}: |ρ| ≤ 1")
             if rho != 0 and (en == 0 or i_n == 0 or mas == "0"):
-                raise EntradaInvalida(f"{ref}: la correlación necesita en, in e in(+) en un nudo")
+                raise EntradaInvalida(f"{ref}: la correlación necesita en, in e in(+) en un nodo")
             if en > 0:
                 fuentes.append((f"{ref} en", "v", (vref, en * en, fc)))
             if i_n > 0:

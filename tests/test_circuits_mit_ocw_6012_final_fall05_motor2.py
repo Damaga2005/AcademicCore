@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012 final de otono 2005 (``final_soln.pdf``, solucion manuscrita escaneada; huella en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md): P2(d), P3 y P4 resueltos por el MOTOR
 (``dispositivos_ext.calc_is_diodo``, ``calc_dispositivos.calc_mos_ps`` y Math Lab ``edo``/``resolver``) y comparados con lo impreso (regla 11).
 

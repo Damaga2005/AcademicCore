@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 (otono 2011): HW1, HW3, HW5, HW6 y HW8 resueltos por el MOTOR (Math Lab ``mathlab.calcular`` y ``control.tf``) y comparados con lo impreso (regla 11).
 
 Sustituye a las pruebas heredadas con sympy/numpy/aritmetica propia de ``test_circuits_mit_ocw_6003_ampliacion.py``. Esperados: expresiones/cifras impresas en las soluciones

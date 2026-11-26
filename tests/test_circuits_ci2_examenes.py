@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """CI-2 ola 7 (§5, semilla): los exámenes corren en CI.
 
 Cada caso del registro dorado ejecuta su motor y cuadra con lo publicado;

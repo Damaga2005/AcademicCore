@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 (otono 2011: HW1 P3/P4(c), HW3 P2, HW12 P2, q1 P1, F09 q3 P1) y 6.101 ps5 (P2, P3, P4): apartados resueltos por el MOTOR (Math Lab ``taylor``, ``limite``, ``lineal``,
 ``resolver_inequidad``, ``complejo``) y comparados con lo impreso (regla 11; huellas en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md).
 

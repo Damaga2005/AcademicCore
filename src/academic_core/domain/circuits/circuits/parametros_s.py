@@ -131,7 +131,7 @@ def _modulo(c: DecimalComplex) -> Decimal:
 
 def parametros_s(circuito, puerta1: tuple, puerta2: tuple, frecuencias,
                  z0=Decimal(50)) -> ParametrosS:
-    """S(f) del circuito entre ``puerta1 = (nudo+, nudo−)`` y ``puerta2``."""
+    """S(f) del circuito entre ``puerta1 = (nodo+, nodo−)`` y ``puerta2``."""
     z0 = Decimal(str(z0)) if not isinstance(z0, Decimal) else z0
     if not z0.is_finite() or z0 <= 0:
         raise EntradaInvalida(f"Z0 tiene que ser real y positiva, y es {z0}")

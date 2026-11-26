@@ -8,7 +8,7 @@ Amplía ``ciclo_limite_opamp`` con:
   última es la salida interna ``v_a``;
 * **impedancia de entrada** diferencial ``rin`` (entre v₊ y v₋) y de modo común ``rcm`` (de cada
   entrada a masa);
-* **corrientes de polarización** ``ib_mas`` / ``ib_menos`` (salen del nudo hacia la entrada) y
+* **corrientes de polarización** ``ib_mas`` / ``ib_menos`` (salen del nodo hacia la entrada) y
   **tensión de offset** ``vos`` (se suma a ``v₊ − v₋``); en el desfase v₊ está a masa y ``ib_mas``
   no actúa;
 * **impedancia de salida** ``ro`` en serie con ``v_a`` y **límite de corriente de salida**
@@ -23,7 +23,7 @@ Etapa de ganancia (estado ``w``): ``dw/dt = ω_t·(v₊ − v₋ + V_os)`` (o ``
 ``A₀``), recortada a ``±SR``, con los cambios de modo (lineal, en el tope, recuperando) y el codo
 ``|w| = V_sat`` localizados por bisección dentro del paso.
 
-Las tensiones de nudo sin condensador son **algebraicas** y se resuelven en cada evaluación: en el
+Las tensiones de nodo sin condensador son **algebraicas** y se resuelven en cada evaluación: en el
 Wien, la tensión ``v_d`` de los diodos (Newton escalar con salvaguarda de bisección, monótono); en
 el desfase, ``v_d`` (y ``v_o`` si ``ro > 0``) con Newton 2×2 amortiguado. Ciclo límite por disparo
 y error estimado con ``h/2`` como en ``ciclo_limite_opamp``.
@@ -81,8 +81,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from .ciclo_limite_opamp import _biseca, _ciclo, _f, _fourier, _resultado, _rk4, _vuelta
-from .contrato import EntradaInvalida
+from oraculos.ciclo_limite_opamp import _biseca, _ciclo, _f, _fourier, _resultado, _rk4, _vuelta
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 __all__ = ["ciclo_limite_desfase_real", "ciclo_limite_wien_real", "deriva_termica_desfase_real",
            "deriva_termica_wien_real", "parametros_a_temperatura", "ruido_fase_desfase_real",
@@ -564,7 +564,7 @@ def _desfase(r, c, rg, rf1, rf2, *, topologia="alta_impedancia", is_="1e-14", n=
                     lam /= 2
                 vd, vo = vd + lam * dvd, vo + lam * dvo
             else:
-                raise EntradaInvalida("el nudo de salida no converge (Ro)")
+                raise EntradaInvalida("el nodo de salida no converge (Ro)")
             cache[0], cache[1] = vd, vo
         _r1, _r2, vm, _g = resid(vd, vo, u1, u2, u3, va)
         return vo, vm
@@ -894,7 +894,7 @@ def _ppv(m, h, fuentes, lentas=None):
     tiempos = np.concatenate([[0.0], np.cumsum(dts)[:-1]])
     # ---- fuentes lentas: Γ̄ con el término de liberación y deformación casi estática
     # Fourier por pasos con sus dos extremos (la deformación salta en los eventos: un solo valor
-    # por nudo daría un error O(h) en ∂A/∂η)
+    # por nodo daría un error O(h) en ∂A/∂η)
     w0 = 2 * math.pi / T
     t_fin = tiempos + dts
     ci, si_, cf, sf_ = np.cos(w0 * tiempos), np.sin(w0 * tiempos), np.cos(w0 * t_fin), np.sin(w0 * t_fin)

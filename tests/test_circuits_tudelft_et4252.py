@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """TU Delft OCW, ET4252 Analog Integrated Circuit Design (Serdijn): respuestas de 4 examenes (2007-08-30, 2008-01-23, 2008-08-28, 2009-01-21).
 
 Fuente: https://ocw.tudelft.nl/ (PDF ``Answers_Exam_ET4252_*.pdf``; CC BY-NC-SA 4.0; huellas en

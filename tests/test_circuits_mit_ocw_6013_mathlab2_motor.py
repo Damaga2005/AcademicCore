@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 (primavera 2009): PS3.1(c), PS3.3 relativista, PS3.4(c), PS6.1(a), Quiz 1 P4 (nucleo parcial) y Quiz 2 P2/P3, evaluados por el MOTOR y comparados con lo impreso (regla 11).
 
 Honestidad sobre el alcance: el motor NO tiene calculadora de dominio para estos apartados; las formulas impresas en las soluciones se evaluan con el evaluador complejo del Math Lab

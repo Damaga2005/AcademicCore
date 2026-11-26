@@ -374,7 +374,7 @@ registra(Calculadora(
     "CI-CALC-sallen-key", "filtros", "Sallen-Key paso bajo: tipo de respuesta",
     (("R1", "ohm"), ("R2", "ohm"), ("C1", "F"), ("C2", "F"), ("R3", "ohm"), ("R4", "ohm")),
     ("H(s)", "K", "w0", "Q", "polos", "estable", "tipo", "pico"),
-    "C1 de realimentación (nudo A a la salida), C2 a masa; K = 1 + R4/R3; op-amp ideal",
+    "C1 de realimentación (nodo A a la salida), C2 a masa; K = 1 + R4/R3; op-amp ideal",
     "op-amp ideal en zona lineal; sin saturación",
     "MNA en frecuencia del circuito con op-amp ideal (solve_ac) y Routh", "AC"))
 

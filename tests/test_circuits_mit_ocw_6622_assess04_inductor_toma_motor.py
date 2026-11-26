@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023) Assessment #4, P1 (convertidor con inductor con toma): el MOTOR resuelve el régimen permanente y se compara con lo oficial (regla 11).
 
 Fuente: ``mit6_622_s23_assess04_sol.pdf`` (manuscrita, páginas 3-4, leída como imagen el 2026-11-16) y ``mit6_622_s23_assessment04.pdf``.

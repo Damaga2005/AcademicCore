@@ -29,7 +29,7 @@ fuera bueno. Ahora:
   faltaba.
 
 En un quiebro la traza guarda **una** muestra, la del límite por la
-izquierda (la del final del trozo previo): un nudo que salta con la fuente
+izquierda (la del final del trozo previo): un nodo que salta con la fuente
 (p. ej. la propia entrada) aparece con su valor anterior en el quiebro y el
 nuevo en el paso siguiente, así que un cruce interpolado sobre esa entrada
 lleva hasta h/2 de error.
@@ -319,7 +319,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             reltol: Decimal = Decimal("1e-3"), abstol: Decimal = Decimal("1e-12"),
             inicio: str = "reposo", ic: dict | None = None,
             checkpoints: int = 10, motor: str = "exacto") -> dict:
-    """Integra por trozos. Devuelve tiempos, trayectorias de nudos, corrientes
+    """Integra por trozos. Devuelve tiempos, trayectorias de nodos, corrientes
     de L, los límites de trozo y el estado al inicio de cada paso (para los
     cruces). `motor`: "exacto" (`mna.transient`, Decimal de 50 cifras) o
     "rapido" (`mna.rapido`, coma flotante; solo BE/TR de paso fijo)."""
@@ -390,6 +390,8 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
                 f"({'; '.join(res.diagnostics[-2:])}). Qué hacer: Ron/Roff finitos en "
                 "los interruptores, un paso máximo (h) menor, o Gear (BDF2)/BE (§8.14)",
                 arreglos=[{"metodo": "BDF2"}, {"metodo": "BE"}, {"h": str(h / 10)}])
+        if res.status == TransientStatus.MAX_STEPS:
+            _limite_del_motor(res, metodo, a, b)
         if res.status != TransientStatus.COMPLETED:
             raise InvarianteRota(
                 f"transitorio {metodo} en el trozo [{a}, {b}] s: {res.status.value} "
@@ -468,7 +470,7 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
 class _Perezoso(dict):
     """Trayectorias del motor rápido: listas de float que pasan a Decimal
     (`Decimal(repr(x))`, exacto respecto al float) la primera vez que se
-    leen. Convertir los 50 nudos de 10⁴ pasos costaba más que integrarlos."""
+    leen. Convertir los 50 nodos de 10⁴ pasos costaba más que integrarlos."""
 
     def _dec(self, k):
         v = dict.__getitem__(self, k)
@@ -511,7 +513,7 @@ def compara(r1: dict, r2: dict, nudo: str) -> Decimal:
 
 def localiza_cruce(circuito: Circuit, r: dict, nudo: str, nivel: Decimal,
                    sentido: str = "ambos") -> list:
-    """Instantes en que `v(nudo)` cruza `nivel`, localizados por bisección del
+    """Instantes en que `v(nodo)` cruza `nivel`, localizados por bisección del
     paso del integrador (§8.5: «localización exacta del instante»)."""
     from academic_core.domain.circuits.mna.transient import (
         TransientStatus, solve_transient,
@@ -558,6 +560,8 @@ def localiza_cruce(circuito: Circuit, r: dict, nudo: str, nivel: Decimal,
             res = solve_transient(tramo, _config(r["metodo"], tau, tau, False,
                                                  Decimal("1e-3"), Decimal("1e-12"),
                                                  ts[i - 1]))
+            if res.status == TransientStatus.MAX_STEPS:
+                _limite_del_motor(res, r["metodo"], "bisección del cruce", "")
             if res.status != TransientStatus.COMPLETED:
                 raise InvarianteRota(f"cruce: el paso de bisección no se integra "
                                      f"({res.status.value})")
@@ -903,7 +907,7 @@ def onda_csv(texto: str, magnitud: str = "V", max_filas: int = MAX_FILAS_CSV) ->
 def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> tuple:
     """(motor, motivo) para `corre`: "exacto", "rapido" o "auto" (§8.15).
 
-    "auto" escoge el rápido si `mna.rapido.conviene` (≥ `UMBRAL_NUDOS` nudos y
+    "auto" escoge el rápido si `mna.rapido.conviene` (≥ `UMBRAL_NUDOS` nodos y
     lineal) y el análisis pedido lo admite; si se pide "rapido" y no cabe, se
     rehúsa (no se cambia de motor en silencio)."""
     from academic_core.domain.circuits.mna import rapido as R
@@ -942,3 +946,16 @@ def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> 
 __all__ = ["METODOS", "INICIOS", "quiebros", "integra", "estacionario", "comprueba_periodico", "compara", "localiza_cruce",
            "corre_tran", "elige_motor", "onda_csv", "oscilacion_numerica",
            "SimulacionPasoMinimo", "SimulacionOscilacion", "RACHA_OSCILACION"]
+
+
+def _limite_del_motor(res, metodo, a, b) -> None:
+    """CI-16 E11: el tope de pasos o de memoria del motor exacto, dicho como límite (AC-LIM-001)
+    en español con su número, en vez de un fallo interno con el diagnóstico en inglés."""
+    from academic_core.domain.circuits.circuits.limites_texto import texto_de_limite
+    from academic_core.errors import limite_superado
+    texto = texto_de_limite(res.diagnostics)
+    if texto is None:
+        return
+    detalle = texto.removeprefix("Se alcanzó un límite: ").rstrip(".")
+    donde = f"el trozo [{a}, {b}] s" if b != "" else str(a)
+    raise limite_superado(InvarianteRota(f"transitorio {metodo} en {donde}: {detalle}"), detalle)

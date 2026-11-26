@@ -274,7 +274,7 @@ def substitute(circuit: Circuit,
         by_ref.setdefault(addr.ref.upper(), {})[addr.field] = v
     out = Circuit(name=circuit.name, notes=circuit.notes)
     # 2026-11-12 (CI-6 §8.15): `Circuit.add` rehace el conjunto de refs en
-    # cada alta (copiar era O(n²): 2,5 s de 4 en un Monte Carlo de 50 nudos).
+    # cada alta (copiar era O(n²): 2,5 s de 4 en un Monte Carlo de 50 nodos).
     # Aquí se comprueba la unicidad una vez, con el mismo error, y se añade.
     vistas: set = set()
 

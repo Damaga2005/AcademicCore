@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 """CI-13 ola 3: pregunta ``circuito`` corregida por comportamiento (§15.4.3).
 
-El alumno entrega la **red** (líneas SPICE, sin título) entre un nudo de
+El alumno entrega la **red** (líneas SPICE, sin título) entre un nodo de
 entrada, uno de salida y la referencia ``0``. El corrector pone él mismo el
 estímulo (una fuente de 1 V de continua y 1∠0° de alterna entre la entrada y
 ``0``), así que el alumno no puede traer fuentes independientes, y compara la
 tensión de salida con la de la red de referencia:
 
 1. **Validez** (DRC): se lee sin dejar nada fuera (lo que el lector SPICE no
-   trae, rehúsa la respuesta), tiene los nudos de los puertos, no deja pines
+   trae, rehúsa la respuesta), tiene los nodos de los puertos, no deja pines
    colgando fuera de ellos y el motor la resuelve (sin lazos de fuentes de
-   tensión, sin nudos sin camino a tierra…).
+   tensión, sin nodos sin camino a tierra…).
 2. **Restricciones**: número máximo de componentes, tipos permitidos y serie
    E de R, L y C.
 3. **Equivalencia funcional**: en continua (C abierto, L corto) y en alterna
@@ -127,7 +127,7 @@ def lee_red(texto: str, entrada: str, salida: str, nolineal: bool = False) -> Re
                           for k, v in (x.parameters or {}).items() if k in ("cp", "cn")}
     for n in (entrada, salida, "0"):
         if n not in nets:
-            raise RespuestaIlegible(f"falta el nudo {n}")
+            raise RespuestaIlegible(f"falta el nodo {n}")
     comps = tuple((x.ref, x.type.upper(), x.value.to_base() if x.value is not None else None)
                   for x in c.components)
     if any(t in ("V", "I") for _r, t, _v in comps):
@@ -140,7 +140,7 @@ def lee_red(texto: str, entrada: str, salida: str, nolineal: bool = False) -> Re
 
 
 def colgantes(red: Red, puertos: tuple) -> list:
-    """Pines solos en su nudo, fuera de los puertos."""
+    """Pines solos en su nodo, fuera de los puertos."""
     uso: dict = {}
     for x in red.circuito.components:
         for pin, net in x.pins.items():
@@ -349,7 +349,7 @@ class ObjetivoCircuito:
                     f"{p.nombre}: tu circuito no tiene solución ({diag})",), esp)
             if not self._coincide(dado, p.referencia):
                 return Resultado("incorrecto", Fraction(0), tuple(notas) + (
-                    f"contraejemplo en {p.nombre}, nudo {self.salida}: se esperaba "
+                    f"contraejemplo en {p.nombre}, nodo {self.salida}: se esperaba "
                     f"{_polar(*p.referencia)} y tu circuito da {_polar(*dado)}",), esp)
         extra = ""
         if self.entradas is not None:
@@ -364,7 +364,7 @@ class ObjetivoCircuito:
                         f"Vin = {float(vin):g} V: tu circuito no tiene solución ({diag})",), esp)
                 if abs(v - r) > max(self.tol * abs(r), self.tol_abs):
                     return Resultado("incorrecto", Fraction(0), tuple(notas) + (
-                        f"contraejemplo en Vin = {float(vin):g} V, nudo {self.salida}: se esperaba "
+                        f"contraejemplo en Vin = {float(vin):g} V, nodo {self.salida}: se esperaba "
                         f"{float(r):.4g} V y tu circuito da {float(v):.4g} V",), esp)
             extra = f" y en las {len(self.entradas)} entradas de continua no lineal"
         if self.pequena_senal:
@@ -380,7 +380,7 @@ class ObjetivoCircuito:
                         f"pequeña señal en {p.nombre}: tu circuito no tiene solución ({diag})",), esp)
                 if not self._coincide(dado, p.referencia):
                     return Resultado("incorrecto", Fraction(0), tuple(notas) + (
-                        f"contraejemplo en pequeña señal (Vin = {float(vin):g} V, {p.nombre}), nudo "
+                        f"contraejemplo en pequeña señal (Vin = {float(vin):g} V, {p.nombre}), nodo "
                         f"{self.salida}: se esperaba {_polar(*p.referencia)} y tu circuito da "
                         f"{_polar(*dado)}",), esp)
             extra += f" y en las {len(pts)} frecuencias de pequeña señal alrededor del punto de trabajo"
@@ -397,7 +397,7 @@ class ObjetivoCircuito:
                 if abs(a - r) > max(self.tol * abs(r), self.tol_abs):
                     t = Fraction(tstop) * k / n
                     return Resultado("incorrecto", Fraction(0), tuple(notas) + (
-                        f"contraejemplo en t = {float(t):.4g} s, nudo {self.salida}: se esperaba "
+                        f"contraejemplo en t = {float(t):.4g} s, nodo {self.salida}: se esperaba "
                         f"{float(r):.4g} V y tu circuito da {float(a):.4g} V (escalón de 1 V, "
                         "condiciones iniciales nulas)",), esp)
             extra = f" y en los {n} instantes del transitorio"

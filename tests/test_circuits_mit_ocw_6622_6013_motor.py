@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (PS5 termico) y 6.013 (PS4.3 a): el MOTOR resuelve y se compara con la cifra impresa (regla 11).
 
 Esperados: cifras de ``mit6_622_s23_ps05_sol.pdf`` y ``MIT6_013S09_sol_pset04.pdf`` tal como las transcribieron

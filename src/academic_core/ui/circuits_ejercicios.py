@@ -7,7 +7,7 @@ Solo widgets: genera, importa, corrige y da pistas **a través de**
 es ``alumno`` (la aplicación es de una sola persona).
 
 Abrir el ejercicio en el laboratorio le pasa a la página la **sesión** (acciones bloqueadas,
-cronómetro y nudo a destacar, ``exercises/restricciones.py``); entregar la cierra. No hace: cargar el
+cronómetro y nodo a destacar, ``exercises/restricciones.py``); entregar la cierra. No hace: cargar el
 contraejemplo del corrector en el lienzo (§15.4.3.4).
 """
 
@@ -293,7 +293,7 @@ class EjerciciosPanel(QWidget):
             return self._error(e)
         self.refresca()
         self.estado.setText(f"Tu respuesta está en el circuito «{r['circuito']}» del proyecto {p}; "
-                            f"mira el nudo {r['nudo']} (entrada {r['entrada']}, 1 V). "
+                            f"mira el nodo {r['nudo']} (entrada {r['entrada']}, 1 V). "
                             "No se destaca en el lienzo.")
 
     def pista(self, nivel: int) -> None:

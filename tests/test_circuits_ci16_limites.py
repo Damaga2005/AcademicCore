@@ -152,7 +152,7 @@ def test_bloques_del_editor_admiten_16_niveles_por_defecto_y_rechazan_17():
 # -- E1/E2: componentes y nudos (decisión del 2026-11-23: añadir los topes de tamaño) -------------
 
 def _escalera(n_resistencias: int, paralelo: bool = False):
-    """Fuente + `n_resistencias` R. En serie, cada R añade un nudo; en paralelo, ninguno."""
+    """Fuente + `n_resistencias` R. En serie, cada R añade un nodo; en paralelo, ninguno."""
     from academic_core.domain.circuits.circuit import Circuit, Component
     from academic_core.domain.circuits.units import parse_quantity as q
     c = Circuit("escalera")
@@ -180,7 +180,7 @@ def test_la_simulacion_admite_2000_nudos_y_rechaza_2001():
     PR.MAX_COMPONENTS = 10_000
     try:
         PR.build_mna_problem(_escalera(1999))       # nudos n0..n1998 + «0» = 2 000
-        with pytest.raises(InvalidCircuitError, match="2001 nudos"):
+        with pytest.raises(InvalidCircuitError, match="2001 nodos"):
             PR.build_mna_problem(_escalera(2000))
     finally:
         PR.MAX_COMPONENTS = viejo
@@ -200,7 +200,7 @@ def test_la_tuberia_con_pasos_admite_300_nudos_y_rechaza_301():
     from academic_core.domain.circuits.mna.errors import InvalidCircuitError
     assert PR.MAX_NODES_STEPS == 300
     PR.check_size(_escalera(299), PR.MAX_NODES_STEPS)              # n0..n298 + «0» = 300
-    with pytest.raises(InvalidCircuitError, match="301 nudos.*es 300"):
+    with pytest.raises(InvalidCircuitError, match="301 nodos.*es 300"):
         resolver_dc(_escalera(300))
     assert resolver_dc(_escalera(20)).sello.ok                    # lo pequeño sigue resolviéndose
 

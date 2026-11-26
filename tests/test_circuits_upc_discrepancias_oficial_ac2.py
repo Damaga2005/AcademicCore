@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Discrepancias motor-vs-oficial de ``test_circuits_ac2_upc_garcia.py`` como ``xfail`` estricto (regla 11).
 
 Examen A, problema 2 (Bode de T(s) = (s+200)/(s^2+50 s+25e4)): se pasa por ``circuits.bode`` y se compara con lo impreso en la

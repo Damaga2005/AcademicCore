@@ -1151,7 +1151,7 @@ def calc_mos_gmb(kp: str, vgs: str, vsb: str, vt0: str, gamma: str, phi: str = "
         h = Decimal("1e-8")
         def idd(vg, vb):
             return mos_terminal_currents(Decimal(5) + Vsb, vg + Vsb, Vsb, vb, p, ctx)[0]
-        # nudo fuente en V_S = Vsb, sustrato a 0: V_SB = Vsb
+        # nodo fuente en V_S = Vsb, sustrato a 0: V_SB = Vsb
         gm_n = (idd(Vgs + h, Decimal(0)) - idd(Vgs - h, Decimal(0))) / (2 * h)
         def i_vb(vb):
             return mos_terminal_currents(Decimal(5) + Vsb, Vgs + Vsb, Vsb, vb, p, ctx)[0]

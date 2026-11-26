@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""CI-13 cierre: restricciones, bloqueo de «resolver», cronómetro y nudo destacado (§15.5)."""
+"""CI-13 cierre: restricciones, bloqueo de «resolver», cronómetro y nodo destacado (§15.5)."""
 
 from __future__ import annotations
 
@@ -52,8 +52,8 @@ def test_restricciones_validas_se_aceptan_y_cambian_el_digest():
     ({"cronometro_s": 1.5}, "cronometro_s"),
     ({"cronometro_s": "60"}, "cronometro_s"),
     ({"destacar": "NOPE"}, "no está en el esquema"),
-    ({"destacar": ""}, "nudo"),
-    ({"destacar": 3}, "nudo"),
+    ({"destacar": ""}, "nodo"),
+    ({"destacar": 3}, "nodo"),
     ({"extra": 1}, "desconocidos"),
 ])
 def test_restricciones_invalidas_se_rehusan(malo, fragmento):

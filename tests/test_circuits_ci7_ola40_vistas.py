@@ -121,7 +121,7 @@ def test_iv_especificacion(qtbot):
     w.especificacion.nivel.editingFinished.emit()
     res = w.especificacion.ultimo
     assert not res.cumple and res.peor_x == D("0.005") and res.margen == D("-0.05")
-    assert any(m.etiqueta == "operación" for m in w.grafica.marcadores)
+    assert any(m.etiqueta == "punto de trabajo" for m in w.grafica.marcadores)
     assert any(m.etiqueta == "peor punto" for m in w.grafica.marcadores)
 
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.101 Introductory Analog Electronics Laboratory (primavera 2007, R. Roscoe): problem sets 1-4 y soluciones oficiales.
 
 Fuente: https://ocw.mit.edu/courses/6-101-introductory-analog-electronics-laboratory-spring-2007/ (CC BY-NC-SA 4.0).

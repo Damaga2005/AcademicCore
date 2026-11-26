@@ -26,7 +26,7 @@ import pytest
 from scipy.integrate import solve_ivp
 from scipy.interpolate import PchipInterpolator
 
-from academic_core.domain.circuits.circuits.ciclo_limite_opamp import ciclo_limite_desfase, ciclo_limite_wien
+from oraculos.ciclo_limite_opamp import ciclo_limite_desfase, ciclo_limite_wien
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
 IS, NVT = 1e-14, 0.025852

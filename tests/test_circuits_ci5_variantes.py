@@ -113,7 +113,7 @@ def test_pspice_avisa_del_nudo_con_una_sola_conexion():
     c, _ = SP.parse_spice("t\nV1 1 0 DC 5\nR1 1 0 1k\nR2 1 colgado 1k\n.end\n")
     _, ps = SP.genera_spice_informe(c, "pspice")
     _, lt = SP.genera_spice_informe(c, "ltspice")
-    assert any("nudo colgado" in a and "Less than 2 connections" in a for a in ps)
+    assert any("nodo colgado" in a and "Less than 2 connections" in a for a in ps)
     assert not any("Less than 2" in a for a in lt)
 
 
@@ -137,7 +137,7 @@ def test_pspice_no_cuenta_las_conexiones_de_piezas_comentadas():
     c.add(Component("O1", "O", None, {"+": "in", "-": "0", "o": "x"}))
     c.add(Component("R3", "R", q("1 kohm"), {"1": "x", "2": "0"}))
     _, av = SP.genera_spice_informe(c, "pspice")
-    assert any("nudo x: una sola conexión" in a for a in av), av
+    assert any("nodo x: una sola conexión" in a for a in av), av
 
 
 @pytest.mark.parametrize("instancia,esperada", [

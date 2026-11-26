@@ -280,7 +280,7 @@ def pista(explicable, nivel: int) -> Pista:
     if nivel == 1:
         e = next((p for p in explicable.pasos if p.fase == "CHOOSE_METHOD"), None)
         t = (f"Mira cómo se elige el método: {e.motivo}." if e is not None and e.motivo
-             else "Clasifica el circuito (nudos, ramas, fuentes) antes de elegir método.")
+             else "Clasifica el circuito (nodos, ramas, fuentes) antes de elegir método.")
     elif nivel == 2:
         r = next((r for r in explicable.resultados if r.unidad in ("V", "A") and not r.nombre.endswith("(0)")), None)
         t = f"El primer valor intermedio es {r.nombre} = {r.mostrar}." if r else "No hay valor intermedio."

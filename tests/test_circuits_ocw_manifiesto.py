@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Coherencia interna del manifiesto de fuentes OCW (sin red, sin PDF).
 
 Evidencia: SOLO comprueba el formato y la coherencia del documento (82 filas, huellas bien formadas y unicas, estados

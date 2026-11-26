@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Parciales resueltos de Anàlisi de Circuits (ETSETB) y el Final 23-24 como oráculos.
 
 Material aportado por el usuario el 2026-11-01 (fuera del repositorio; se cita por

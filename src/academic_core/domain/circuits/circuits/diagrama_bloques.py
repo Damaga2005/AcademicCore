@@ -4,7 +4,7 @@ transformado en `s`.
 
 El modo `laplace_simbolico` (TR-S-1) da el transformado con etiquetas
 simbólicas (`s*L1`, `1/(s*C1)`, `V1/s`); esta vista lo reescribe como un
-**grafo de flujo de señal** (Coates) sobre los nudos del circuito, del que se
+**grafo de flujo de señal** (Coates) sobre los nodos del circuito, del que se
 obtiene la función de transferencia equivalente por la regla de Mason. Es el
 segundo camino del §4.12 para control (CT).
 
@@ -39,7 +39,7 @@ VERSION = "block-view/1"
 
 @dataclass(frozen=True)
 class NodoSFG:
-    """Un nudo del grafo de flujo de señal (una tensión de nodo)."""
+    """Un nodo del grafo de flujo de señal (una tensión de nodo)."""
     id: str
     etiqueta: str = ""
 
@@ -93,10 +93,10 @@ def construye_bloques(circuito, iniciales=None, escalon: bool = True,
     """Deriva el grafo de flujo de señal del transformado de Laplace.
 
     Construye el grafo simbólico (TR-S-1) y lo reescribe como un grafo de flujo
-    de señal (Coates): los **nudos** son las tensiones de nodo del circuito y las
+    de señal (Coates): los **nodos** son las tensiones de nodo del circuito y las
     **ramas** son las admitancias entre ellos (con su ganancia simbólica). La
-    entrada y la salida son nudos (por defecto, el nudo de la fuente y el nudo
-    de salida declarado, o el último nudo).
+    entrada y la salida son nodos (por defecto, el nodo de la fuente y el nodo
+    de salida declarado, o el último nodo).
 
     Elementos fuera de R/L/C/V/I se declaran (no se convierten).
     """
@@ -106,7 +106,7 @@ def construye_bloques(circuito, iniciales=None, escalon: bool = True,
         raise ValueError("transformado no soportado: " + str(res))
     grafo = res[0]
 
-    # nudos = todas las redes que aparecen en los pines
+    # nodos = todas las redes que aparecen en los pines
     nets = set()
     for e in grafo.elementos:
         for net in e.pines.values():
@@ -145,7 +145,7 @@ def construye_bloques(circuito, iniciales=None, escalon: bool = True,
             pass
 
     if entrada is None:
-        # nudo conectado a una fuente de tensión/corriente de entrada
+        # nodo conectado a una fuente de tensión/corriente de entrada
         src_nets = set()
         for e in grafo.elementos:
             if e.tipo.upper() in ("V", "I"):
@@ -341,7 +341,7 @@ class PasoSimplificacion:
     """Un paso de simplificacion del diagrama de bloques.
 
     ``antes``/``despues`` son los diagramas antes y despues del paso;
-    ``fusionados`` son las referencias (nudos/ramas) que se fusionaron;
+    ``fusionados`` son las referencias (nodos/ramas) que se fusionaron;
     ``ganancia`` es la ganancia equivalente del diagrama resultante;
     ``resaltados`` es la lista de elementos a resaltar.
     """
@@ -620,7 +620,7 @@ simplification_steps = simplifica_bloques
 # nodal (los caminos/lazos que salen no dan el cociente de Cramer). Por eso
 # :func:`mason_terminos` construye, a partir de esas admitancias, el **grafo de
 # flujo nodal en forma normal** ``M = I - A`` (``A`` = matriz nodal reducida al
-# eliminar el nudo de entrada, que pasa a ser la fuente), que SÍ es un grafo de
+# eliminar el nodo de entrada, que pasa a ser la fuente), que SÍ es un grafo de
 # señal de Mason: sus caminos directos, sus lazos y sus cofactores dan, al
 # aplicarlos literalmente, ``T = Σ P_k·Δ_k / Δ``, igual que la regla de Cramer
 # de la ola 2. El cap (:data:`LIMITE_CAMINOS`, :data:`LIMITE_LAZOS`) se declara:
@@ -659,7 +659,7 @@ def _neg(expr):
 
 
 def _nodos_y_admitancias(diagrama):
-    """``(nudos no referencia, índice, matriz nodal Y)`` del diagrama.
+    """``(nodos no referencia, índice, matriz nodal Y)`` del diagrama.
 
     Igual que la construcción de :func:`funcion_transferencia`: solo las ramas
     con ganancia negativa son las admitancias de los elementos.
@@ -704,9 +704,9 @@ def _nodos_y_admitancias(diagrama):
 def _grafo_mason(diagrama, entrada, salida):
     """Grafo de señal de Mason en forma normal ``M = I - A``.
 
-    Devuelve ``(nudos, ramas, adj)``. ``ramas`` es ``{nudo: [(destino, Expr)]}``
+    Devuelve ``(nodos, ramas, adj)``. ``ramas`` es ``{nodo: [(destino, Expr)]}``
     con los auto-lazos y las ramas cruzadas; ``adj`` añade la **fuente** (la
-    entrada eliminada) como nudo origen de las ramas ``b_a = -Y[a][entrada]``.
+    entrada eliminada) como nodo origen de las ramas ``b_a = -Y[a][entrada]``.
     """
     nodos, indice, Y = _nodos_y_admitancias(diagrama)
     if entrada not in indice and not _es_referencia(entrada):
@@ -737,7 +737,7 @@ def _grafo_mason(diagrama, entrada, salida):
 
 
 def _enumera_caminos(adj, inicio, fin):
-    """Caminos directos simples (sin repetir nudo) de ``inicio`` a ``fin``."""
+    """Caminos directos simples (sin repetir nodo) de ``inicio`` a ``fin``."""
     res = []
 
     def dfs(nodo, vistos, camino, gan):
@@ -802,7 +802,7 @@ def _delta_de(lazos, excluir):
 
 @dataclass(frozen=True)
 class CaminoMason:
-    """Un camino directo de Mason: sus nudos, su ganancia y su cofactor ``Δ_k``."""
+    """Un camino directo de Mason: sus nodos, su ganancia y su cofactor ``Δ_k``."""
     nodos: tuple
     ganancia: object
     cofactor: object = None
@@ -819,7 +819,7 @@ class CaminoMason:
 
 @dataclass(frozen=True)
 class LazoMason:
-    """Un lazo: sus nudos (secuencia que cierra) y su ganancia."""
+    """Un lazo: sus nodos (secuencia que cierra) y su ganancia."""
     nodos: tuple
     ganancia: object
 
@@ -997,7 +997,7 @@ class BloqueGanancia:
 
 @dataclass(frozen=True)
 class Sumador:
-    """Un sumador: un nudo cuya señal es la suma de sus ramas entrantes."""
+    """Un sumador: un nodo cuya señal es la suma de sus ramas entrantes."""
     id: str
     nodo: str
     entradas: tuple = ()
@@ -1010,7 +1010,7 @@ class Sumador:
 
 @dataclass(frozen=True)
 class Toma:
-    """Una toma de señal: un nudo cuya señal alimenta varias ramas salientes."""
+    """Una toma de señal: un nodo cuya señal alimenta varias ramas salientes."""
     id: str
     nodo: str
     salidas: tuple = ()
@@ -1023,7 +1023,7 @@ class Toma:
 
 @dataclass(frozen=True)
 class Fuente:
-    """La fuente: el nudo de entrada del diagrama."""
+    """La fuente: el nodo de entrada del diagrama."""
     id: str
     nodo: str
     tipo: str = "fuente"
@@ -1075,8 +1075,8 @@ class DiagramaClasico:
 def bloques_clasicos(diagrama, entrada=None, salida=None) -> DiagramaClasico:
     """Reescribe el SFG con **bloques clásicos** de diagrama de bloques.
 
-    Cada rama es un :class:`BloqueGanancia`; un nudo con 2+ ramas entrantes es
-    un :class:`Sumador` (su señal es la suma); un nudo cuya señal alimenta 2+
+    Cada rama es un :class:`BloqueGanancia`; un nodo con 2+ ramas entrantes es
+    un :class:`Sumador` (su señal es la suma); un nodo cuya señal alimenta 2+
     ramas salientes es una :class:`Toma`; la entrada es la :class:`Fuente`.
     ``entrada``/``salida`` son opcionales (por defecto, las del diagrama).
     """

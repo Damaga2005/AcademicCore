@@ -284,7 +284,7 @@ def doc_componente_a(e, ref: str, mapa: dict) -> Component:
     t = (e.tipo or "").upper()
     if t == BLOCK:
         if len(e.pines) != len(e.nodos):
-            raise EntradaInvalida(f"{e.id}: nudos y pines de bloque no casan")
+            raise EntradaInvalida(f"{e.id}: nodos y pines de bloque no casan")
         params = {"pins": [[str(p[0]), str(p[1])] for p in e.pines]}
         params.update(e.params or {})
         return Component(ref, BLOCK, None,
@@ -294,7 +294,7 @@ def doc_componente_a(e, ref: str, mapa: dict) -> Component:
     if pines is None:
         raise EntradaInvalida(f"tipo {e.tipo!r} sin pines")
     if len(e.nodos) != len(pines):
-        raise EntradaInvalida(f"{e.id}: nudos y pines no casan")
+        raise EntradaInvalida(f"{e.id}: nodos y pines no casan")
     valor = None
     if e.valor:
         q = magnitud(e.valor, e.unidad or "1", e.id)
@@ -352,7 +352,7 @@ def drc(circuito: Circuit, analisis=None) -> tuple[Hallazgo, ...]:
     uso = _uso(circuito)
     if not any(n.upper() in _REF_NETS for n in circuito.nets):
         out.append(Hallazgo("E-SIN-REF", "error", circuito.name,
-                            "sin nudo 0/GND no se puede resolver: "
+                            "sin nodo 0/GND no se puede resolver: "
                             "pon tierra con la herramienta de masa"))
     for c in circuito.components:
         nets = list(c.pins.values())
@@ -391,8 +391,8 @@ def drc(circuito: Circuit, analisis=None) -> tuple[Hallazgo, ...]:
         if net.upper() in _REF_NETS:
             continue
         if len(pins) == 1 and not _AUTO_NET.match(net or ""):
-            out.append(Hallazgo("A-NUDO-SOLO", "aviso", pins[0],
-                                f"nudo {net} con un solo pin: quedó "
+            out.append(Hallazgo("A-NODO-SOLO", "aviso", pins[0],
+                                f"nodo {net} con un solo pin: quedó "
                                 "colgando al borrar"))
     pos: dict[tuple, str] = {}
     for c in circuito.components:

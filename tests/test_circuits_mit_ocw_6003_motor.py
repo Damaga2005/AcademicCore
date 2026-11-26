@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 (otono 2011), problemas con circuito/lazo: el MOTOR resuelve y se compara con la solucion oficial (regla 11).
 
 Esperados: cifras y formulas impresas en ``*_sol07.pdf`` (HW7 P3) y ``*_sol04.pdf`` (HW4 P6), tal como las transcribio

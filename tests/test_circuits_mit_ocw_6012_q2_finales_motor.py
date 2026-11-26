@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.012: Quiz 2 (spr01, fall05) y finales (spr01, fall05) resueltos POR EL MOTOR y comparados con la solucion oficial
 (AGENTS.md, regla 11).
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023) Assessments A1, A2, A4, A5, A6 y A10(b): resueltos por el MOTOR (Math Lab ``integrar``/``resolver``/``fourier``/``derivar`` y ``resolver_dc``) y
 comparados con lo impreso en las soluciones (regla 11). Huellas en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md.
 

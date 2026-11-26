@@ -135,7 +135,7 @@ def test_f11_carta_de_smith_10000_puntos(qtbot):
         w.fijar(_gamma(), "carga", camino)
         w.grab()                               # pinta de verdad (paintEvent)
     # Desde el 2026-11-24 (recurrencia del giro) el tiempo incluye la trayectoria del motor.
-    t = _mejor(dibuja)
+    t = _mejor(dibuja, 10)     # el ruido solo suma: el mejor de 10 (con 3 fallaba al azar)
     print(f"\nF11 Smith 10 000 puntos: motor + fijar + pintar {t * 1000:.1f} ms (objetivo "
           f"< 100 ms); el motor, en la última vuelta: {tiempos['motor'] * 1000:.0f} ms")
     assert t < 0.100

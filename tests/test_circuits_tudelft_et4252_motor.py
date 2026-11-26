@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """TU Delft ET4252 (Serdijn), Q2(a): el MOTOR resuelve el puente de diodos y se compara con las corrientes impresas (regla 11).
 
 Esperados: corrientes (mA) impresas en ``Answers_Exam_ET4252_*.pdf`` tal como las transcribio ``test_circuits_tudelft_et4252.py``

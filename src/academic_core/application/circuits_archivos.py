@@ -8,6 +8,8 @@ bytes; la interfaz decide dónde se guardan.
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 import os
 import tempfile
 from decimal import Decimal
@@ -65,11 +67,11 @@ def lee_fichero_acotado(ruta, max_bytes: int | None = None) -> bytes:
     tope = F.MAX_CIRCUIT_FILE_BYTES if max_bytes is None else max_bytes
     ruta = Path(ruta)
     if ruta.stat().st_size > tope:
-        raise ValueError(f"el fichero supera {tope} bytes")
+        raise limite_superado(ValueError(f"el fichero supera {tope} bytes"))
     with open(ruta, "rb") as fh:
         datos = fh.read(tope + 1)
     if len(datos) > tope:
-        raise ValueError(f"el fichero supera {tope} bytes")
+        raise limite_superado(ValueError(f"el fichero supera {tope} bytes"))
     return datos
 
 
@@ -90,16 +92,22 @@ class CircuitsArchivos:
         doc.bloques = [h.entrada() for h in biblioteca_de_json(fila["bloques"] or "[]").values()]
         texto = doc.to_json().replace("\r\n", "\n")
         if len(texto.encode("utf-8")) > F.MAX_CIRCUIT_FILE_BYTES:
-            raise ValueError(f"el circuito supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
+            raise limite_superado(ValueError(f"el circuito supera {F.MAX_CIRCUIT_FILE_BYTES} bytes"))
         return texto + "\n"
 
     def importar_circuits1(self, project: str, contenido, nombre: str = "",
                            migraciones: dict | None = None) -> tuple:
         """Trae un `circuits/1` como circuito **nuevo** (desambigua el nombre). `(nombre, avisos)`."""
-        from academic_core.domain.circuits.circuits.bloques import biblioteca_a_json
-        from academic_core.domain.circuits.circuits.schematic import FORMATO, SCHEMA, SchematicDoc
         if self.repo.get_project(project) is None:
             raise ValueError(f"unknown project: {project}")
+        return self.guarda_circuits1(project, self.analiza_circuits1(contenido, nombre, migraciones))
+
+    @staticmethod
+    def analiza_circuits1(contenido, nombre: str = "", migraciones: dict | None = None) -> dict:
+        """CI-16 E10: la parte de `importar_circuits1` que **no escribe** (leer, migrar, validar
+        y construir el circuito); se puede correr en otro hilo. La guarda `guarda_circuits1`."""
+        from academic_core.domain.circuits.circuits.bloques import biblioteca_a_json
+        from academic_core.domain.circuits.circuits.schematic import FORMATO, SCHEMA, SchematicDoc
         crudo = F.lee_json_limitado(contenido)
         mig = F.migra(crudo, FORMATO, SCHEMA, migraciones)
         import json
@@ -109,15 +117,22 @@ class CircuitsArchivos:
         base = F.valida_nombre(nombre or doc.titulo or "importado", "nombre del circuito")
         circuito = doc.to_circuit(con_layout=True)
         bibl = doc.biblioteca()
+        return {"base": base, "circuito": circuito, "notas": doc.notas or "",
+                "bloques": biblioteca_a_json(bibl) if bibl else None,
+                "avisos": [f"migrado del schema {a} al {b}" for a, b in mig.pasos]}
+
+    def guarda_circuits1(self, project: str, analizado: dict) -> tuple:
+        """Guarda lo que dio `analiza_circuits1` como circuito nuevo. `(nombre, avisos)`."""
+        if self.repo.get_project(project) is None:
+            raise ValueError(f"unknown project: {project}")
+        base, circuito = analizado["base"], analizado["circuito"]
         existentes = set(self.repo.circuits_of(project))
         final, n = base, 2
         while final in existentes:
             final, n = f"{base} ({n})", n + 1
         circuito.name = final
-        self.save_circuit(project, circuito, notes=doc.notas or "",
-                          bloques=biblioteca_a_json(bibl) if bibl else None)
-        avisos = [f"migrado del schema {a} al {b}" for a, b in mig.pasos]
-        return final, avisos
+        self.save_circuit(project, circuito, notes=analizado["notas"], bloques=analizado["bloques"])
+        return final, list(analizado["avisos"])
 
     # -- proyecto -----------------------------------------------------------------------------
     def exportar_proyecto(self, project: str) -> str:
@@ -147,7 +162,7 @@ class CircuitsArchivos:
             self.repo.calculations_of(project), self.repo.results_of(project),
             self.repo.items_of(project))
         if len(texto.encode("utf-8")) > F.MAX_CIRCUIT_FILE_BYTES:
-            raise ValueError(f"el proyecto supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
+            raise limite_superado(ValueError(f"el proyecto supera {F.MAX_CIRCUIT_FILE_BYTES} bytes"))
         return texto
 
     def importar_proyecto(self, contenido, nombre: str | None = None,
@@ -157,9 +172,21 @@ class CircuitsArchivos:
         Devuelve el resumen: nombre, circuitos, versiones y cuántos cálculos y resultados
         entraron u omitieron (por digest ya existente).
         """
+        return self.guarda_proyecto(self.lee_proyecto(contenido, nombre, migraciones))
+
+    @staticmethod
+    def lee_proyecto(contenido, nombre: str | None = None,
+                     migraciones: dict | None = None) -> dict:
+        """CI-16 E10: la parte de `importar_proyecto` que **no escribe** (leer, migrar y validar
+        el `circuits-project/1` entero, digest incluido); se puede correr en otro hilo."""
         doc = PB.lee(contenido, migraciones, VALIDADORES_ADJUNTOS)
         destino = F.valida_nombre(nombre if nombre is not None else doc["project"]["name"],
                                   "nombre del proyecto")
+        return {"destino": destino, "doc": doc}
+
+    def guarda_proyecto(self, leido: dict) -> dict:
+        """Escribe lo que dio `lee_proyecto` como proyecto **nuevo**; todo o nada."""
+        destino, doc = leido["destino"], leido["doc"]
         if self.repo.get_project(destino) is not None:
             raise ValueError(f"project exists: {destino}")
         resumen = self.repo.write_project_bundle(
@@ -264,7 +291,7 @@ class CircuitsArchivos:
         """Lee un Touchstone (texto o bytes UTF-8); las puertas salen de la extensión en v1."""
         if isinstance(contenido, (bytes, bytearray)):
             if len(contenido) > F.MAX_CIRCUIT_FILE_BYTES:
-                raise EntradaInvalida(f"el fichero supera {F.MAX_CIRCUIT_FILE_BYTES} bytes")
+                raise limite_superado(EntradaInvalida(f"el fichero supera {F.MAX_CIRCUIT_FILE_BYTES} bytes"))
             try:
                 contenido = bytes(contenido).decode("utf-8-sig")
             except UnicodeDecodeError:

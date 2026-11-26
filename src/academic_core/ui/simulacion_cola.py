@@ -38,7 +38,7 @@ PLAZO_S = MAX_OPERACION_S
 
 
 def plantilla(tipo: str, circuito) -> dict:
-    """Parámetros de partida para `tipo` en este circuito (fuente y nudo de salida)."""
+    """Parámetros de partida para `tipo` en este circuito (fuente y nodo de salida)."""
     fuentes = [c.ref for c in circuito.components if c.type.upper() in ("V", "I")] \
         if circuito is not None else []
     redes = sorted(n for n in (circuito.nets if circuito is not None else ())
@@ -93,6 +93,7 @@ class PanelCola(QWidget):
         raiz.addLayout(botones)
 
         self.tabla = QTableWidget(0, len(COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(COLUMNAS)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -311,6 +312,7 @@ class PanelEnlaces(QWidget):
         self._repo = repo
         lay = QVBoxLayout(self)
         self.tabla = QTableWidget(0, len(COLUMNAS_ENLACES))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(COLUMNAS_ENLACES))
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabla.setAccessibleName("Informes de simulación enlazados con un ejercicio")  # §17.7

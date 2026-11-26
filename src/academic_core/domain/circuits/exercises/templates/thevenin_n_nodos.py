@@ -2,8 +2,8 @@
 """Plantilla ``thevenin-n-nodos``: V_th, R_th y P_max de una escalera (§15.3).
 
 Escalera de ``n`` secciones (R serie + R paralelo a tierra) alimentada por una
-fuente; el puerto es el último nudo. El nivel da ``n`` (1 a 5 secciones,
-es decir, de 1 a 5 nudos). La clave encadena el equivalente sección a sección
+fuente; el puerto es el último nodo. El nivel da ``n`` (1 a 5 secciones,
+es decir, de 1 a 5 nodos). La clave encadena el equivalente sección a sección
 (con arrastre). Segundo camino: el MNA exacto del laboratorio, con V_th como
 tensión en abierto y R_th con la fuente apagada y 1 A inyectada en el puerto.
 """
@@ -36,7 +36,7 @@ def _genera(rng, nivel, trampas):
         ultimo = j == n
         objetivos.append({"id": f"vt{j}", "magnitud": f"Vt{j}", "unidad": "V",
                           "puntos": 3 if ultimo else 1, "formula": fv, "arrastre": True,
-                          "pista": "Divisor con la resistencia equivalente vista desde el nudo."})
+                          "pista": "Divisor con la resistencia equivalente vista desde el nodo."})
         objetivos.append({"id": f"rt{j}", "magnitud": f"Rt{j}", "unidad": "ohm",
                           "puntos": 3 if ultimo else 1, "formula": fr, "arrastre": True,
                           "pista": "Apaga la fuente y reduce serie/paralelo desde el puerto."})
@@ -44,7 +44,7 @@ def _genera(rng, nivel, trampas):
                       "formula": f"Pmax = Vt{n}*Vt{n}/(4*Rt{n})",
                       "pista": "Máxima transferencia: R_L = R_th, P = V_th²/(4R_th)."})
     return {"enunciado": f"Escalera de {n} sección(es) R serie–R paralelo alimentada por Vs. Halla "
-                         "el equivalente Thevenin en el último nudo y la potencia máxima transferible.",
+                         "el equivalente Thevenin en el último nodo y la potencia máxima transferible.",
             "datos": datos, "objetivos": objetivos, "arrastre": True, "dificultad": nivel,
             "bloque": "CI-FE-THEV"}
 
@@ -69,4 +69,4 @@ def _verifica(ej, crudo):
 
 
 registra(Plantilla("thevenin-n-nodos", 1, (), _genera, _verifica,
-                   "número de secciones de la escalera (1 a 5, un nudo por sección)"))
+                   "número de secciones de la escalera (1 a 5, un nodo por sección)"))

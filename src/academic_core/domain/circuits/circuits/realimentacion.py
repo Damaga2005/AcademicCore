@@ -82,7 +82,7 @@ def clasificar_topologia(mezcla: str, muestreo: str) -> str:
 
     - **serie** en la entrada ✓ → la tension de la fuente y la de
       realimentacion se **oponen** en la malla de entrada ✓ (tension-tension ✓),
-    - **paralelo** en la entrada ✓ → las **corrientes** se restan en el nudo ✓,
+    - **paralelo** en la entrada ✓ → las **corrientes** se restan en el nodo ✓,
     - **tension** en la salida ✓ → se **abre** el puerto de muestreo ✓,
     - **corriente** en la salida ✓ → se **cortocircuita** ese puerto ✓.
     """

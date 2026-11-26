@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 (primavera 2023) PS3 y PS7 (``mit6_622_s23_ps03_sol.pdf``, ``mit6_622_s23_ps07_sol.pdf``): el MOTOR resuelve y se compara con lo impreso (regla 11).
 
 Leidos enteros en texto el 2026-11-16. PS3 3.2.A (KPVS 18.8, boost): Vin = 12 V, Vout = 36 V, L = 3 uH (se lee de la cuenta impresa

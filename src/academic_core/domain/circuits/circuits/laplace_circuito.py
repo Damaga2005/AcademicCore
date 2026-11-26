@@ -69,7 +69,7 @@ _CERO = Fraction(0)
 _UNO = Fraction(1)
 
 #: hasta aquí, Gauss-Jordan sobre funciones racionales (el camino de siempre,
-#: §4.15: traza explicada completa hasta 8 nudos)
+#: §4.15: traza explicada completa hasta 8 nodos)
 TOPE_GAUSS = 8
 #: por encima de `TOPE_GAUSS` se resuelve solo la incógnita pedida por Bareiss
 #: sin fracciones (`_resuelve_una`), sin tope de incógnitas ni de almacenadores
@@ -289,7 +289,7 @@ def normaliza_controles(circuito: Circuit) -> tuple[Circuit, list]:
     * **H/F controlada por un devanado de un T** (`control_ref` = ``"T1:1"``,
       corriente 1→2 del primario, o ``"T1:2"``, corriente 3→4 del secundario):
       se intercala un amperímetro (fuente V de 0 V) en serie con ese devanado,
-      por un nudo interno, y el control pasa al amperímetro. ``"T1"`` a secas es
+      por un nodo interno, y el control pasa al amperímetro. ``"T1"`` a secas es
       ambiguo (dos corrientes) y se rehúsa con la indicación.
     * **Control circular F → F → … → F.** La corriente de una F es solo
       `β·I_control`; si todo el ciclo son F, cada corriente es la siguiente por
@@ -585,7 +585,7 @@ def _estampa_dependientes(circuito, iniciales, escalon, matriz, rhs, indice, idx
     """E, G, H, F y O en `s`, copiando el estampado de `mna/problem.py`.
 
     La corriente de control de H y F es una forma lineal en las incógnitas
-    (`{nudo: coef}`, `{rama: coef}`, constante), ya en `s`: la de una L es
+    (`{nodo: coef}`, `{rama: coef}`, constante), ya en `s`: la de una L es
     `(V_a − V_b)/(s·L) + i₀/s`; la de un C, `s·C·(V_a − V_b) − C·v₀`; la de una
     fuente I, `−I(s)` (la que va de + a − por dentro). Orientación: la misma
     que reporta el motor de DC.
@@ -742,7 +742,7 @@ def _resuelve(matriz: list, rhs: list) -> list:
         if mejor is None:
             raise EntradaInvalida(
                 f"sistema singular en s en la columna {k}: revisa lazos de "
-                f"fuentes de tensión o nudos colgantes")
+                f"fuentes de tensión o nodos colgantes")
         i0 = mejor[1]
         a[k], a[i0] = a[i0], a[k]
         piv = a[k][k]
@@ -810,7 +810,7 @@ def _resuelve_una(matriz: list, rhs: list, k: int) -> Racional:
         if not candidatos:
             raise EntradaInvalida(
                 f"sistema singular en s en la columna {p}: revisa lazos de "
-                f"fuentes de tensión o nudos colgantes")
+                f"fuentes de tensión o nodos colgantes")
         i0 = min(candidatos)[2]
         a[p], a[i0] = a[i0], a[p]
         piv = a[p][p]
@@ -851,7 +851,7 @@ def tension_en_s(circuito: Circuit, nodo: str, condiciones=None,
         return Racional.const(0)
     if nodo not in indice or nodo not in nodos:
         raise EntradaInvalida(
-            f"el circuito {circuito.name!r} no tiene el nudo {nodo!r} "
+            f"el circuito {circuito.name!r} no tiene el nodo {nodo!r} "
             f"(hay {', '.join(sorted(circuito.nets))})")
     return _resuelve_nudo(matriz, rhs, indice[nodo])
 
@@ -1039,7 +1039,7 @@ def circuito_en_s(circuito: Circuit, s: Fraction, iniciales: dict,
     nets = set(circuito.nets)
 
     def pines(c):
-        """Los pines del almacenador; con amperímetro, el 1 pasa a un nudo medio."""
+        """Los pines del almacenador; con amperímetro, el 1 pasa a un nodo medio."""
         if c.ref.upper() not in amperimetro:
             return dict(c.pins)
         medio = f"{c.ref}_amp"
@@ -1208,15 +1208,15 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
     if nodo == ref:
         return InformeLaplace(
             "SOLVED", nodo, vs_texto="0", xt_texto="0",
-            motivo="el nudo es la referencia: su tensión es 0 por definición",
+            motivo="el nodo es la referencia: su tensión es 0 por definición",
             traza=traza)
     if nodo not in nodos:
         return InformeLaplace(
             "INVALID_INPUT", nodo,
-            motivo=f"el circuito no tiene el nudo {nodo!r}: hay "
+            motivo=f"el circuito no tiene el nodo {nodo!r}: hay "
                    f"{', '.join(sorted(circuito.nets))}", traza=traza)
     traza.anade("FORMULATE", "LAPLACE", "MNA en s",
-                antes=f"{len(nodos)} nudos + {len(fuentes_v)} corrientes de rama (V, E, H, O, T)",
+                antes=f"{len(nodos)} nodos + {len(fuentes_v)} corrientes de rama (V, E, H, O, T)",
                 despues=f"matriz {len(rhs)}×{len(rhs)} de funciones racionales",
                 sustitucion="fuentes DC como escalón (V₀/s, I₀/s)" if escalon
                 else "fuentes constantes (V₀)",
@@ -1235,9 +1235,9 @@ def resolver_laplace(circuito: Circuit, nodo: str, condiciones=None,
     polos = _polos_texto(v.den)
     if v.cero:
         traza.anade("RESULT", "LAPLACE", "respuesta nula",
-                    motivo="V(s) = 0: el nudo no ve señal")
+                    motivo="V(s) = 0: el nodo no ve señal")
         return InformeLaplace("SOLVED", nodo, "0", polos, (), "0", "0", "0",
-                              "V(s) = 0: el nudo no ve señal",
+                              "V(s) = 0: el nodo no ve señal",
                               sello=Sello("verificado", "V(s) = 0",
                                           "no hay nada que antitransformar"),
                               traza=traza)

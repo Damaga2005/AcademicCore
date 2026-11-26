@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.003 Final primavera 2010 (``MIT6_003F11_S10final_sol.pdf``), P2 y P4: el MOTOR (``control.tf``) resuelve y se compara con lo impreso (regla 11).
 
 Esperados LEIDOS en el texto del PDF (2026-11-15): P2: H(s) = 100 s/(s^2 + alpha s + 25), |H(j5)| = 50 -> alpha = 2, polos -1 +- j sqrt(24);

@@ -130,7 +130,7 @@ def test_circuits_page_has_no_toolbar_rows_and_fits(win):
         "Nuevo circuito", "Añadir componente", "Análisis", "Dispositivos", "Importar"]
     hdr._sync_overflow()
     assert [a.text() for a in hdr.overflow_menu.actions()] == [
-        "Ejercicios…", "Estado de los motores", "Módulos de circuitos…"]
+        "Ejercicios…", "Estado de los motores", "Tutorial", "Módulos de circuitos…"]
     assert p.minimumSizeHint().width() <= _available_width(p)
     primaries = [b for b in p.findChildren(QPushButton) if b.isVisible() and b.property("class") == "primary"]
     assert primaries == [p.btn_calc]

@@ -8,7 +8,7 @@ Areas: `VAL` validation, `DOM` domain, `CFG` configuration, `UNS`
 unsupported, `SER` serialization, `VER` version, `SEC` security, `APP`
 application, `ADP` adapter, `INF` infrastructure, `INT` integration,
 `OK` success milestones; F4.1: `ACD` academic management, `MIG` legacy
-data migration, `ICS` calendar interchange.
+data migration, `ICS` calendar interchange; CI-16: `LIM` size limits.
 
 | Code | Meaning | Severity | Recoverability | Public | Since |
 |:---|:---|:---:|:---:|:---:|:---:|
@@ -56,6 +56,7 @@ data migration, `ICS` calendar interchange.
 | AC-SIM-005 | transient minimum time step reached without meeting the tolerance (discontinuities, switches with Ron = 0); proposes Gear/BE or a smaller maximum step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
 | AC-SIM-006 | numerical (trapezoidal) oscillation in the transient: raised when the second path fails, otherwise returned as a warning in `medidas["avisos"]`; proposes BE/Gear or a smaller step (`arreglos`) | ERROR | RECOVER | yes | CI-6 |
 | AC-SIM-007 | electro-thermal coupling `Tj = Ta + Rθ·P` (OP `acoplo_termico`) has no reachable solution: with every relaxation ω the junction temperature exceeds `t_max` (possible thermal runaway or an operating point above the cap; neither is asserted, nor that no point exists), or no ω converges (model invalid on the path, OP not converging, iterations exhausted; no runaway claimed) | ERROR | RECOVER | yes | CI-7 |
+| AC-LIM-001 | a size limit was reached (components, nodes, sweep points, samples, iterations, file bytes, JSON or block depth, expression length); the message names the limit and what to do (only the program's own text, marked with `errors.limite_superado`; path-like tokens removed, 400 characters at most) | WARNING | CONFIG_CHANGE | yes | CI-16 |
 
 Engine status enums map to sub-codes: `AC-DOM-…` + `status.value`
 (e.g. `ControlStatus.DIVERGED`, `ACStatus.SINGULAR`, replay

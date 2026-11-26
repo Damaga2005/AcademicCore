@@ -33,6 +33,8 @@ Sign conventions (documented once, used consistently everywhere in F8-B):
 
 from __future__ import annotations
 
+from academic_core.errors import limite_superado
+
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -82,14 +84,14 @@ def check_size(circuit: Circuit, max_nodes: int | None = None) -> None:
     """
     tope_nodos = MAX_NODES if max_nodes is None else max_nodes
     if len(circuit.components) > MAX_COMPONENTS:
-        raise InvalidCircuitError(
+        raise limite_superado(InvalidCircuitError(
             f"el circuito tiene {len(circuit.components)} componentes y el límite de la "
-            f"simulación es {MAX_COMPONENTS}: simula una parte (un bloque) o reduce el circuito")
+            f"simulación es {MAX_COMPONENTS}: simula una parte (un bloque) o reduce el circuito"))
     nodos = {n for c in circuit.components for n in (c.pins or {}).values()}
     if len(nodos) > tope_nodos:
-        raise InvalidCircuitError(
-            f"el circuito tiene {len(nodos)} nudos y el límite de la simulación es "
-            f"{tope_nodos}: simula una parte (un bloque) o reduce el circuito")
+        raise limite_superado(InvalidCircuitError(
+            f"el circuito tiene {len(nodos)} nodos y el límite de la simulación es "
+            f"{tope_nodos}: simula una parte (un bloque) o reduce el circuito"))
 
 _EXPECTED_DIMENSION = {
     "R": RESISTANCE, "V": VOLTAGE, "I": CURRENT,

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Problemas resueltos de CCE (BJT, MOS, diodos) como oráculos con procedencia.
 
 Material aportado por el usuario el 2026-10-31 (no está en el repositorio; se

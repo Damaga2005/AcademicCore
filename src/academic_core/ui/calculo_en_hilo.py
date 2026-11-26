@@ -66,6 +66,9 @@ def calcula(padre, titulo: str, fn, *args, **kwargs):
         dialogo.deleteLater()
     if "error" in salida:
         raise salida["error"]
+    hechos = getattr(padre, "calculos_hechos", None)
+    if isinstance(hechos, list):              # CI-16 G2: el tutorial sabe que se ha simulado
+        hechos.append(titulo)
     return salida["valor"]
 
 

@@ -471,7 +471,7 @@ def calc_etapa_potencia(clase: str, vcc: str, rl: str, vp: str | None = None, iq
 
 registra(Calculadora(
     "CI-CALC-polos-inferiores", "analogico", "Corte inferior por constantes de tiempo de cortocircuito",
-    (("circuito", "Circuit"), ("entrada", "ref de la fuente"), ("salida", "nudo")),
+    (("circuito", "Circuit"), ("entrada", "ref de la fuente"), ("salida", "nodo")),
     ("polos", "fL_estimada", "fL_exacta", "dominante"),
     "ω_L ≈ Σ 1/(R_iC_i), con R_i la resistencia vista por cada C con los demás en cortocircuito y las fuentes anuladas",
     "polos reales y bien separados (la suma es una cota/estimación); los C se tratan uno a uno",
@@ -635,7 +635,7 @@ registra(Calculadora(
     (("R1", "ohm"), ("R2", "ohm"), ("R3", "ohm"), ("R4", "ohm"), ("Vin", "V"), ("RL", "ohm"), ("Vsat", "V")),
     ("Io", "condicion", "Rout", "RL_max"),
     "con R₂/R₁ = R₃/R₄: I_o = −V_in/R₄ independiente de R_L; en general I_L = V_x(R₂/(R₁R₃) − 1/R₄) − V_inR₂/(R₁R₃)",
-    "op-amp ideal; carga a tierra en el nudo no inversor; la compliance la fija ±V_sat",
+    "op-amp ideal; carga a tierra en el nodo no inversor; la compliance la fija ±V_sat",
     "MNA de producción con el op-amp ideal para varias cargas", "AN"))
 
 
@@ -787,7 +787,7 @@ def calc_ota_cfa(iabc: str | None = None, vd: str = "0 V", c: str | None = None,
                 M.add(cc, "R", "RI", ri_, {"1": "inv", "2": "inv"}) if False else None
                 M.add(cc, "R", "RF", Rf, {"1": "inv", "2": "out"})
                 M.add(cc, "R", "RG", Rg_, {"1": "inv", "2": "0"})
-                # espejo: i_err sale de VM hacia inv; Z = R_t‖C_t en el nudo z
+                # espejo: i_err sale de VM hacia inv; Z = R_t‖C_t en el nodo z
                 M.add(cc, "F", "FM", 1, {"+": "z", "-": "0"}, control_ref="VM")
                 M.add(cc, "R", "RT", Rt, {"1": "z", "2": "0"})
                 M.add(cc, "C", "CT", Ct, {"1": "z", "2": "0"})

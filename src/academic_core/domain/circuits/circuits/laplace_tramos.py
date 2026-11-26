@@ -61,7 +61,7 @@ Lo que **no** es:
   siempre que haya más de un trozo;
 * (hasta la decimonovena tanda: solo fuentes constantes. Desde la vigésima, con
   fuentes con onda cada trozo va por `transitorio_general.resuelve_tramo`, que
-  da los modos de Laplace y el régimen senoidal del nudo; ver
+  da los modos de Laplace y el régimen senoidal del nodo; ver
   `resolver_laplace_a_tramos`);
 * la transformada **entera** cuando el transitorio con diodos sigue **bajo
   demanda** (cambios sin fin que no se cierran en un ciclo): hay infinitos trozos
@@ -382,7 +382,7 @@ class TransformadaATramos:
         return tr, td
 
     def evalua(self, t) -> Decimal:
-        """v(t) del nudo, a 50 cifras (en un t_k, el valor por la derecha)."""
+        """v(t) del nodo, a 50 cifras (en un t_k, el valor por la derecha)."""
         with localcontext() as ctx:
             ctx.prec = PRECISION
             tr, td = self._trozo_de(_D(t))
@@ -575,7 +575,7 @@ _RELLENO = ("C9990", "R9990", "relleno_9990")
 
 def _con_relleno(circuito: Circuit) -> Circuit:
     """Una red sin almacenadores no tiene estado, pero el transitorio con diodos
-    pide una variable que seguir: se añade una C con una R en paralelo, de un nudo
+    pide una variable que seguir: se añade una C con una R en paralelo, de un nodo
     nuevo a masa, **sin conexión con el resto** (su tensión es 0 siempre). Solo da
     al motor algo que integrar; no cambia ninguna tensión de la red."""
     from academic_core.domain.circuits.circuit import Component
@@ -584,7 +584,7 @@ def _con_relleno(circuito: Circuit) -> Circuit:
     usados = {c.ref.upper() for c in circuito.components}
     nets = {n for c in circuito.components for n in c.pins.values()}
     if c_ref in usados or r_ref in usados or nudo in nets:
-        raise EntradaInvalida(f"{c_ref}, {r_ref} y el nudo {nudo} están reservados")
+        raise EntradaInvalida(f"{c_ref}, {r_ref} y el nodo {nudo} están reservados")
     out = Circuit(circuito.name)
     for c in circuito.components:
         out.add(c)
@@ -608,7 +608,7 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
     `pwl` y `exp`, las que admite el transitorio con diodos. Cada trozo (entre dos
     cambios de estado o dos quiebres de una onda) se resuelve con
     `transitorio_general.resuelve_tramo` sobre el equivalente del estado, que da
-    la tensión del nudo como modos de Laplace más el régimen senoidal; un régimen
+    la tensión del nodo como modos de Laplace más el régimen senoidal; un régimen
     periódico (`transitorio_periodico`: el estado y la secuencia de estados se
     repiten, también cada q periodos) entra con 1/(1 − e^{−s·qT}). Sin onda, cada
     trozo sigue yendo por `resolver_laplace` (V_k(s) racional exacta).
@@ -698,12 +698,12 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
             equiv.nets.update(red.nets)
             etiqueta = f"trozo {k} [{t0}, {'∞' if t1 is None else t1}) {estados}"
             if str(nodo) == "0":
-                raise EntradaInvalida("el nudo es la referencia: su tensión es 0")
+                raise EntradaInvalida("el nodo es la referencia: su tensión es 0")
             try:
                 _est, mon = resuelve_tramo(equiv, t0, {r: Fraction(v) for r, v in x0.items()},
                                            [("v", nodo, "0")], traza, etiqueta)
             except KeyError as exc:
-                raise EntradaInvalida(f"{etiqueta}: el nudo {nodo} no está en la red "
+                raise EntradaInvalida(f"{etiqueta}: el nodo {nodo} no está en la red "
                                       f"de ese estado ({exc})") from exc
             resp = mon[0]
             modos, impulsos = _modos_de_respuesta(resp, t0)

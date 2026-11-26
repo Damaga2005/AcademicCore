@@ -80,7 +80,7 @@ registra(Calculadora(
 
 
 def _nodal_ec(gm: Fraction, rpi: Fraction, re1: Fraction, rcl: Fraction) -> Fraction:
-    """Ganancia ``v_o/v_b`` resolviendo los nudos E y C del híbrido-π.
+    """Ganancia ``v_o/v_b`` resolviendo los nodos E y C del híbrido-π.
 
     E: ``v_e(1/re1 + 1/rπ + gm) − v_o·0 = v_b(1/rπ + gm)``; C: ``v_o/rcl + gm(v_b−v_e) = 0`` (la corriente controlada sale del colector).
     """
@@ -135,7 +135,7 @@ def calc_ec_re_parcial(beta: str, icq: str, rc: str, rl: str, re1: str,
         tr.anade("ganancia", "G_V = −β(R_C∥R_L)/(r_π+(β+1)R_E1)",
                  despues=f"G_V = {gv}, R_in = {rin} Ω",
                  motivo="la corriente de colector β·i_b circula por R_C∥R_L")
-    # segundo camino: nudos E y C del circuito equivalente con Fraction
+    # segundo camino: nodos E y C del circuito equivalente con Fraction
     with con_precision():
         alt = _dec(_nodal_ec(_frac(gm), _frac(rpi), _frac(RE1), _frac(rcl)))
         ok_g = _cerca(gv, alt)
@@ -386,13 +386,13 @@ registra(Calculadora(
     "CI-CALC-desacoplo-mos", "dispositivos", "Punto de conexión del condensador de desacoplo",
     (("gm", "S"), ("RD", "ohm"), ("RS1", "ohm"), ("RS2", "ohm")),
     ("Av0_A", "Av0_B", "gm_cambia", "Q_cambia"),
-    "fuente común, λ = 0, condensadores en cortocircuito en señal",
+    "surtidor común, λ = 0, condensadores en cortocircuito en señal",
     "gm depende solo de Q; los condensadores se abren en continua",
     "nodal Fraction de los dos circuitos equivalentes", "AC"))
 
 
 def _av0_cs(gm: Fraction, rd: Fraction, rs: Fraction) -> Fraction:
-    """Ganancia en abierto de la fuente común con ``rs`` sin desacoplar (nodal)."""
+    """Ganancia en abierto del surtidor común con ``rs`` sin desacoplar (nodal)."""
     if rs == 0:
         return -gm * rd
     # incógnitas (v_s, v_d); v_g = 1: S: v_s/rs − gm(1−v_s) = 0 ; D: v_d/rd + gm(1−v_s) = 0
@@ -429,7 +429,7 @@ def calc_efecto_desacoplo(gm: str, rd: str, rs1: str, rs2: str):
         alt_a = _dec(_av0_cs(_frac(G), _frac(RD), _frac(R1)))
         alt_b = _dec(_av0_cs(_frac(G), _frac(RD), Fraction(0)))
         ok = _cerca(av_a, alt_a) and _cerca(av_b, alt_b)
-    det = "los dos circuitos resueltos por nudos coinciden" if ok else "DIFIERE"
+    det = "los dos circuitos resueltos por nodos coinciden" if ok else "DIFIERE"
     return _res(calc, "A_v0,A = −g_mR_D/(1+g_mR_S1); A_v0,B = −g_mR_D",
                 {"Av0_A": av_a, "Av0_B": av_b, "cociente": av_a / av_b,
                  "gm_cambia": False, "Q_cambia": False,
@@ -445,7 +445,7 @@ def calc_efecto_desacoplo(gm: str, rd: str, rs1: str, rs2: str):
 # ---------------------------------------------------------------------------
 
 _ETAPAS = {
-    ("puerta", "drenador"): ("fuente común", True, "fuente"),
+    ("puerta", "drenador"): ("surtidor común", True, "fuente"),
     ("puerta", "fuente"): ("drenador común (seguidor)", False, "drenador"),
     ("fuente", "drenador"): ("puerta común", False, "puerta"),
     ("base", "colector"): ("emisor común", True, "emisor"),
@@ -454,13 +454,23 @@ _ETAPAS = {
 }
 
 
+#: CI-16 B1: el terminal S del MOS se llama «surtidor» (como el pin en el lector de pantalla);
+#: «fuente» y «source» se siguen aceptando al escribirlo. Internamente la clave es "fuente".
+_SINONIMOS_TERMINAL = {"surtidor": "fuente", "source": "fuente"}
+
+
+def _terminal(nombre: str) -> str:
+    t = nombre.strip().lower()
+    return _SINONIMOS_TERMINAL.get(t, t)
+
+
 def clasifica_etapa(entrada: str, salida: str) -> dict:
     """Terminal común y ¿hay inversión de fase? a partir de dónde entra y sale la señal."""
-    clave = (entrada.strip().lower(), salida.strip().lower())
+    clave = (_terminal(entrada), _terminal(salida))
     if clave not in _ETAPAS:
         raise EntradaInvalida(
-            f"combinación {clave} sin sentido: entradas posibles puerta/fuente/base/emisor y "
-            f"salidas drenador/fuente/colector/emisor, distintas entre sí")
+            f"combinación {clave} sin sentido: entradas posibles puerta/surtidor/base/emisor y "
+            f"salidas drenador/surtidor/colector/emisor, distintas entre sí")
     tipo, invierte, comun = _ETAPAS[clave]
     return {"tipo": tipo, "inversion_de_fase": invierte, "terminal_comun": comun}
 
@@ -481,7 +491,7 @@ def calc_etapa_mos(entrada: str, salida: str, gm: str, rd: str, rs: str,
     calc = CALC["CI-CALC-etapa-mos"]
     info = clasifica_etapa(entrada, salida)
     if info["tipo"].startswith(("emisor", "colector", "base")):
-        raise EntradaInvalida("esta calculadora es de MOS: puerta/fuente/drenador")
+        raise EntradaInvalida("esta calculadora es de MOS: puerta/surtidor/drenador")
     G = _q(gm, "S", "gm")
     RD = _q(rd, "ohm", "RD")
     RS = _q(rs, "ohm", "RS")
@@ -490,10 +500,10 @@ def calc_etapa_mos(entrada: str, salida: str, gm: str, rd: str, rs: str,
         raise EntradaInvalida("gm > 0, RD > 0, RS ≥ 0")
     clave = info["terminal_comun"]
     if clave == "drenador" and RS <= 0:
-        raise EntradaInvalida("el seguidor necesita R_S > 0: sin ella la salida es el propio nudo de masa")
+        raise EntradaInvalida("el seguidor necesita R_S > 0: sin ella la salida es el propio nodo de masa")
     tr = Traza()
     with con_precision():
-        if clave == "fuente":            # fuente común, con RS sin desacoplar
+        if clave == "fuente":            # surtidor común, con RS sin desacoplar
             av = -G * RD / (1 + G * RS)
             rin = RG if RG is not None else None
             rout = RD
@@ -517,7 +527,7 @@ def calc_etapa_mos(entrada: str, salida: str, gm: str, rd: str, rs: str,
         if clave == "fuente":
             alt = _dec(_av0_cs(gr, rdf, rsf))
         elif clave == "drenador":
-            # nudo S: v_s/rs = gm(1 − v_s)
+            # nodo S: v_s/rs = gm(1 − v_s)
             (vs,) = gauss([[Fraction(1) / rsf + gr]], [gr])
             alt = _dec(vs)
         else:
@@ -525,7 +535,7 @@ def calc_etapa_mos(entrada: str, salida: str, gm: str, rd: str, rs: str,
             (vd,) = gauss([[Fraction(1) / rdf]], [gr])
             alt = _dec(vd)
         ok = _cerca(av, alt)
-    det = "ganancia recalculada por nudos" if ok else "DIFIERE"
+    det = "ganancia recalculada por nodos" if ok else "DIFIERE"
     return _res(calc, "según terminal común", {**info, "Av0": av, "Rin": rin, "Rout": rout},
                 f"entrada={entrada}, salida={salida}, gm={gm}, RD={rd}, RS={rs}", tr, ok, det,
                 "S/Ω", hipotesis=("λ = 0", "g_mb = 0"))
@@ -631,7 +641,7 @@ def calc_bjt_modelos(ic: str, beta: str, vt: str | None = None, va: str | None =
     with con_precision():
         rc = Decimal(1000)
         f = Fraction
-        # híbrido-π: vb=1; nudo C: vo/rc + gm·1 = 0 → vo = −gm·rc ; i_b = 1/rπ → R_in = rπ
+        # híbrido-π: vb=1; nodo C: vo/rc + gm·1 = 0 → vo = −gm·rc ; i_b = 1/rπ → R_in = rπ
         vo_pi = -_frac(gm) * f(rc)
         rin_pi = _frac(rpi)
         # T: vb=1, vπ→ emisor: i_e = 1/re (e a masa por re); colector α·i_e entra por C: vo = −α·rc/re

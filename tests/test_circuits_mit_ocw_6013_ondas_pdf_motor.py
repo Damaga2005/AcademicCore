@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.013 (primavera 2009), soluciones ``sol_pset02/05/09/11/12``: el MOTOR DE FISICA (``physics.calculadoras.calcular``) resuelve y se compara con lo impreso (regla 11).
 
 Los PDF se leyeron el 2026-11-16 (``pdftotext``; en pset02 los problemas 1 y 5 tienen la tipografia del enunciado ilegible en texto y NO se leyeron).

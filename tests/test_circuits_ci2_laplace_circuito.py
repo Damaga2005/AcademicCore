@@ -53,7 +53,7 @@ def rl():
 
 
 def rlc(resistencia, valor_c="1 F"):
-    """RLC serie con escalón de 10 V; el nudo n3 es la tensión del condensador."""
+    """RLC serie con escalón de 10 V; el nodo n3 es la tensión del condensador."""
     c = Circuit("rlc")
     c.add(comp("V1", "V", "10 V", {"+": "n1", "-": "0"}))
     c.add(comp("R1", "R", resistencia, {"1": "n1", "2": "n2"}))
@@ -313,7 +313,7 @@ def test_sin_tope_de_incognitas_cadena_de_41_contra_el_divisor():
 
 def test_nudo_inexistente_y_nudo_de_referencia():
     r = LC.resolver_laplace(rc(), "no_existe")
-    assert r.estado == "INVALID_INPUT" and "no tiene el nudo" in r.motivo
+    assert r.estado == "INVALID_INPUT" and "no tiene el nodo" in r.motivo
     r = LC.resolver_laplace(rc(), "0")
     assert r.estado == "SOLVED" and r.vs_texto == "0" and r.xt_texto == "0"
 

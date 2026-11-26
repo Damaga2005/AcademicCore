@@ -82,7 +82,7 @@ class Explicable:
     validez: str = ""
     convenciones: tuple = ()        # ((clave, valor), …)
     digest: str = ""
-    componentes: tuple = ()         # referencias de componente/nudo citadas por el motor
+    componentes: tuple = ()         # referencias de componente/nodo citadas por el motor
 
     def __post_init__(self):
         if not self.pasos:
@@ -237,7 +237,7 @@ def desde_resultado(r) -> Explicable:
 # -- sobre el esquema (§16.3) -------------------------------------------------------------------
 
 def elementos_citados(p: PasoE, referencias, nudos) -> tuple:
-    """(referencias de componente, nudos) que el paso ``p`` nombra, para pintarlos en el esquema.
+    """(referencias de componente, nodos) que el paso ``p`` nombra, para pintarlos en el esquema.
     Solo coincidencias exactas de palabra (distingue mayúsculas): ``R1`` no encaja con ``R10``."""
     import re
     texto = " ".join((p.regla, p.antes, p.despues, p.sustitucion, p.motivo, p.comprobacion))

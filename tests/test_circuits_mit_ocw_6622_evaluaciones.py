@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """MIT OCW 6.622 Power Electronics (primavera 2023): evaluaciones 1-8 y 10 con la solucion manuscrita oficial.
 
 Fuente: https://ocw.mit.edu/courses/6-622-power-electronics-spring-2023/ (CC BY-NC-SA 4.0). PDF no versionados (huellas en

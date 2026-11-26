@@ -27,6 +27,7 @@ class RealimentacionPanel(QWidget):
         super().__init__(parent)
         self.setAccessibleName("Realimentación")
         self.tabla = QTableWidget(0, len(self.COLUMNAS))
+        self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
         self.tabla.setHorizontalHeaderLabels(list(self.COLUMNAS))
         self.tabla.setAccessibleName("Realimentación: magnitudes")
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

@@ -199,7 +199,7 @@ def _fdtd(Z0, Rg, RL, Vg, T, n_celdas, centros, S=Decimal("0.95"), semiancho=Dec
     ventanas = {t: [D0, D0, 0] for t in centros}
     if reactiva is not None:
         tipo_r, val_r = reactiva
-        c_medio = T / (2 * N * Z0)                    # C'Δx/2: media celda de la línea en el nudo de la carga
+        c_medio = T / (2 * N * Z0)                    # C'Δx/2: media celda de la línea en el nodo de la carga
         i_l = D0                                      # corriente de la bobina de carga
     tfin = max(centros) + semiancho * T
     pasos = int(tfin / dt) + 1

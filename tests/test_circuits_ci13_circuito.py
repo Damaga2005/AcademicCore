@@ -62,7 +62,7 @@ def test_redes_distintas_con_contraejemplo(red, donde):
     p = _paso(_ej(referencia=RC), red)
     assert p.estado == CO.INCORRECTO and p.puntos == 0
     assert p.notas[0].startswith("contraejemplo en") and donde in p.notas[0]
-    assert "nudo OUT" in p.notas[0]
+    assert "nodo OUT" in p.notas[0]
 
 
 def _h_rc(r, c, f):
@@ -128,11 +128,11 @@ def test_tolerancia_configurable():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("red, trozo", [
-    ("R1 IN OUT 2.2k\nC1 OUT X 47n", "falta el nudo 0"),
+    ("R1 IN OUT 2.2k\nC1 OUT X 47n", "falta el nodo 0"),
     ("R1 IN OUT 2.2k\nC1 OUT 0 47n\nR2 OUT Y 1k", "pines sin conectar: R2.2"),
     ("R1 IN OUT 2.2k\nV1 OUT 0 1", "fuentes independientes"),
     ("R1 IN OUT 2.2k\nI1 OUT 0 1m", "fuentes independientes"),
-    ("R1 IN X 2.2k\nC1 X 0 47n", "falta el nudo OUT"),
+    ("R1 IN X 2.2k\nC1 X 0 47n", "falta el nodo OUT"),
     ("basura", "no se pueden leer"),
 ])
 def test_validez(red, trozo):

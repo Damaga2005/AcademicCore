@@ -12,7 +12,7 @@ circuito transformado de Laplace** (`laplace_circuito`):
 2. el MNA en `s` del tramo lleva esas condiciones como fuentes y las fuentes DC
    como escalón (`V₀/s`), que es exacto para `t ≥ t_ini` porque el pasado entero
    cabe en el estado;
-3. de las tensiones de nudo en `s` sale cada estado: `v_C(s) = V_a − V_b` e
+3. de las tensiones de nodo en `s` sale cada estado: `v_C(s) = V_a − V_b` e
    `i_L(s) = (V_a − V_b)/(s·L) + i_L(0⁻)/s`;
 4. se antitransforma: exacto con la tabla si las raíces lo permiten; si no, por
    la vía numérica de Aberth (50 cifras, **rotulada** `exacto = False`);
@@ -23,7 +23,7 @@ La redistribución impulsiva (un C cargado que entra en paralelo con otro) sale
 sola: la transformada unilateral usa las condiciones en `0⁻` y la `v_C(0⁺)`
 resultante ya es la de después del salto.
 
-**Segundos caminos.** Por tramo, (a) las `V(s)` de los nudos de los almacenadores
+**Segundos caminos.** Por tramo, (a) las `V(s)` de los nodos de los almacenadores
 contra el MNA exacto en `s` real (`circuito_en_s` + `resolver_dc`, otro motor),
 (b) la recombinación exacta de cada descomposición (la numérica trae la suya), y
 (c) cuando el motor numérico lo admite, `x(t)` contra `solve_transient` (TR) con
@@ -71,9 +71,9 @@ def almacenadores(circuito: Circuit) -> dict:
 def permanente_de_todos(circuito: Circuit, traza: Traza) -> dict:
     """Régimen DC de cada almacenador: C abierto (`v_C`), L en corto (`i_L`).
 
-    Un solo DC sellado: los C se quitan (sus nudos siguen) y cada L se cambia por
+    Un solo DC sellado: los C se quitan (sus nodos siguen) y cada L se cambia por
     una fuente de 0 V con + en el pin 1, cuya corriente +→− es la de 1 a 2. Si un
-    nudo queda flotando (dos C en serie sin otra rama) la tensión de cada uno en DC
+    nodo queda flotando (dos C en serie sin otra rama) la tensión de cada uno en DC
     depende de la historia: el DC no la fija y se rehúsa en voz alta.
     """
     from academic_core.domain.circuits.circuits.solver import resolver_dc
@@ -124,7 +124,7 @@ def permanente_de_todos(circuito: Circuit, traza: Traza) -> dict:
 
 
 def _estados_en_s(circuito: Circuit, iniciales: dict, refs) -> tuple:
-    """`X(s)` de cada almacenador pedido y las `V(s)` de los nudos usados."""
+    """`X(s)` de cada almacenador pedido y las `V(s)` de los nodos usados."""
     _nodos, _f, matriz, rhs, indice, ref = LC._mna_en_s(circuito, iniciales, True)
     alm = almacenadores(circuito)
     vs: dict = {}
@@ -168,7 +168,7 @@ def _contrasta_en_s(circuito: Circuit, vs: dict, iniciales: dict) -> str:
         vistos += 1
     if vistos == 0:
         raise InvarianteRota("ningún punto de s real comparable: sin segundo camino")
-    return f"V(s) de {len(vs)} nudo(s) = MNA exacto en {vistos} punto(s) reales de s"
+    return f"V(s) de {len(vs)} nodo(s) = MNA exacto en {vistos} punto(s) reales de s"
 
 
 def _antitransforma(x: LC.Racional, traza: Traza, que: str) -> tuple:

@@ -11,7 +11,7 @@ la exponencial «puede» seguir sin desbordarse:
   ``vnew = vold + vt·ln(arg)``; si no, ``vnew = vcrit``;
 * si ``vold ≤ 0``: ``vnew = vt·ln(vnew/vt)``.
 
-En el MNA de este repo las incógnitas son tensiones de **nudo**, no de
+En el MNA de este repo las incógnitas son tensiones de **nodo**, no de
 unión: cambiar una unión sola rompería la dirección de Newton. Por eso
 `factor(x, dx, uniones)` convierte los límites en **un único factor**
 ``0 < a ≤ 1`` para todo el paso (el menor de los cocientes
@@ -72,7 +72,7 @@ def factor(x, dx, uniones) -> Decimal:
 
 
 def uniones_de(system, diodes: dict, bjts: dict) -> list:
-    """Las uniones a limitar, con los índices de nudo del sistema de Newton."""
+    """Las uniones a limitar, con los índices de nodo del sistema de Newton."""
     out = []
     for ref, p in sorted(diodes.items()):
         vt = p.n * p.Vt

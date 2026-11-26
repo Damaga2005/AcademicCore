@@ -6,9 +6,9 @@ exige **un** almacenador. Antes de esta pieza, cualquier segundo C o L en el
 circuito se rehusaba como «orden 2», aunque N condensadores en paralelo o en
 serie son, a todos los efectos, uno solo. Aquí se reduce, sin tope de N:
 
-* **paralelo**: dos grupos del mismo tipo entre el mismo par de nudos
+* **paralelo**: dos grupos del mismo tipo entre el mismo par de nodos
   (`C = C₁ + C₂`, `L = L₁·L₂/(L₁ + L₂)`);
-* **serie**: dos grupos del mismo tipo unidos por un nudo interno que **solo**
+* **serie**: dos grupos del mismo tipo unidos por un nodo interno que **solo**
   tocan ellos dos y que no es la referencia (`C = C₁·C₂/(C₁ + C₂)`,
   `L = L₁ + L₂`).
 
@@ -20,8 +20,8 @@ paralelo (una escalera RC, un C y un L, dos C separados por una resistencia)
 Convenios (declarados, no adivinados):
 
 * el equivalente se llama como el almacenador pedido (`ref`) y va entre los
-  nudos exteriores del grupo; la orientación es la del primer elemento;
-* `x(t)` es la del **equivalente**: tensión entre sus nudos (C) o corriente de
+  nodos exteriores del grupo; la orientación es la del primer elemento;
+* `x(t)` es la del **equivalente**: tensión entre sus nodos (C) o corriente de
   su pin 1 a su pin 2 (L). Coincide con la del elemento pedido en C en
   paralelo y L en serie (`x_es_de_ref = True`). En C en serie y L en paralelo
   el reparto entre elementos depende de sus condiciones iniciales
@@ -31,7 +31,7 @@ Convenios (declarados, no adivinados):
   queda suelto y la regla de un almacenador lo rehúsa.
 
 Aritmética exacta (`Fraction`). **Segundo camino** (`verifica_grupo`, falla
-cerrado): la impedancia entre los nudos exteriores del grupo **original**
+cerrado): la impedancia entre los nodos exteriores del grupo **original**
 (solo sus almacenadores, excitados con 1 A) se resuelve con el MNA de alterna
 (`solve_ac`, 50 cifras) en tres frecuencias, y su módulo tiene que coincidir
 con el del equivalente (`1/(ωC)` o `ωL`) a 10⁻³⁰ relativo. Eso comprueba la
@@ -41,7 +41,7 @@ cada `ic` en una fuente en t = 0, y C en paralelo (o L en serie) forman lazos
 de fuentes que su matriz no admite (singular).
 
 La dinámica del equivalente no depende del reparto de condiciones iniciales
-entre los elementos, porque el nudo interno de una serie no tiene otra
+entre los elementos, porque el nodo interno de una serie no tiene otra
 conexión (para C en serie, `d(v₁+v₂)/dt = i·(1/C₁ + 1/C₂)`).
 """
 
@@ -69,7 +69,7 @@ _TIPOS = ("C", "L")
 class Grupo:
     """Un almacenador (hoja) o la serie/paralelo de dos grupos del mismo tipo.
 
-    `a` y `b` son los nudos exteriores con la orientación del grupo (pin 1 = a).
+    `a` y `b` son los nodos exteriores con la orientación del grupo (pin 1 = a).
     En los nodos internos, `hijos` lleva cada hijo con su signo: +1 si la
     orientación a→b del hijo coincide con la del grupo, −1 si va al revés.
     """
@@ -138,7 +138,7 @@ def _serie(g1: Grupo, g2: Grupo, n: str) -> Grupo | None:
     a = g1.b if g1.a == n else g1.a
     b = g2.b if g2.a == n else g2.a
     if a == b:
-        return None  # los dos cierran un lazo sobre un solo nudo: no es una serie
+        return None  # los dos cierran un lazo sobre un solo nodo: no es una serie
     s1 = 1 if g1.a == a else -1     # g1 va a→n
     s2 = 1 if g2.b == b else -1     # g2 va n→b
     if g1.tipo == "C":
@@ -176,7 +176,7 @@ def reduce_almacenadores(circuito: Circuit, ref: str) -> Reduccion:
     cambio = True
     while cambio:
         cambio = False
-        # paralelo: mismo par de nudos, mismo tipo
+        # paralelo: mismo par de nodos, mismo tipo
         for i in range(len(grupos)):
             for j in range(i + 1, len(grupos)):
                 g1, g2 = grupos[i], grupos[j]
@@ -189,12 +189,12 @@ def reduce_almacenadores(circuito: Circuit, ref: str) -> Reduccion:
                 break
         if cambio:
             continue
-        # serie: nudo interno que solo tocan dos grupos del mismo tipo
+        # serie: nodo interno que solo tocan dos grupos del mismo tipo
         toques: dict[str, list] = {}
         for c in otros:
             for net in c.pins.values():
                 toques.setdefault(net, []).append(("otro", c))
-            for clave in ("cp", "cn"):  # nudos de control de E/G
+            for clave in ("cp", "cn"):  # nodos de control de E/G
                 net = (c.parameters or {}).get(clave)
                 if isinstance(net, str):
                     toques.setdefault(net, []).append(("otro", c))

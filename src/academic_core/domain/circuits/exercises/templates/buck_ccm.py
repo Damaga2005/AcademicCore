@@ -40,8 +40,8 @@ def _genera(rng, nivel, trampas):
     iout = Fraction(-((-objetivo_i * 100) // 1), 100)          # techo a centésimas de amperio
     assert iout > dil / 2
     return {"enunciado": "Un reductor (buck) ideal trabaja en conducción continua con la frecuencia "
-                         "de conmutación fs. Halla el ciclo de trabajo, el rizado de corriente del "
-                         "inductor y el rizado de tensión del condensador de salida.",
+                         "de conmutación fs. Halla el ciclo de trabajo, el rizado de corriente de la "
+                         "bobina y el rizado de tensión del condensador de salida.",
             "datos": {"Vin": texto(vin, "V"), "Vo": texto(vo, "V"), "fs": texto(fs, "Hz"),
                       "L": texto(l, "H"), "C": texto(c, "F"), "Io": texto(iout, "A")},
             "objetivos": [
@@ -51,8 +51,8 @@ def _genera(rng, nivel, trampas):
                  "formula": "dIL = Vo*(1-D)/(L*fs)", "pista": "Rampa de bajada: V_o/L durante (1−D)T."},
                 {"id": "ccm", "tipo": "verdadero-falso-justificado", "puntos": 2,
                  "afirmacion": "El convertidor está en conducción continua (CCM).", "verdadera": True,
-                 "razones": {"a": "I_o > ΔI_L/2: la corriente del inductor no llega a cero",
-                             "b": "I_o < ΔI_L/2: la corriente del inductor se anula",
+                 "razones": {"a": "I_o > ΔI_L/2: la corriente de la bobina no llega a cero",
+                             "b": "I_o < ΔI_L/2: la corriente de la bobina se anula",
                              "c": "un buck siempre está en CCM",
                              "d": "CCM depende solo de D"},
                  "validas": ["a"]},
@@ -69,7 +69,7 @@ def _verifica(ej, crudo):
     d = vo / vin
     pend_on, pend_off = (vin - vo) / l, -vo / l
     cierre = pend_on * d * t + pend_off * (1 - d) * t
-    assert cierre == 0, f"la corriente del inductor no cierra el periodo (Δ = {cierre})"
+    assert cierre == 0, f"la corriente de la bobina no cierra el periodo (Δ = {cierre})"
     assert cerca(ej.objetivo("d").referencia, d), "D"
     pico = pend_on * d * t                    # pico a pico de la rampa de subida
     assert cerca(ej.objetivo("dil").referencia, pico), "ΔI_L"

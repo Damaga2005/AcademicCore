@@ -100,11 +100,19 @@ def pytest_collectstart(collector):
         _mpmath.mp.prec = _MP_DEFAULT_PREC
 
 
-def pytest_itemcollected(item):
-    if _mpmath is not None:
-        mod = getattr(item, "module", None)
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(collector):
+    # La precisión se anota en cuanto el módulo se ha importado y recogido. Antes se anotaba
+    # al anunciar su primer test (`pytest_itemcollected`), pero con identificadores de nodo
+    # en la línea de órdenes pytest intercala la recogida: importa este módulo, empieza otro
+    # (que vuelve a la precisión por defecto) y solo después anuncia los tests del primero,
+    # que se quedaban con la precisión por defecto (CI-16, 2026-11-26).
+    informe = yield
+    if _mpmath is not None and isinstance(collector, pytest.Module):
+        mod = getattr(collector, "_obj", None)
         if mod is not None:
             _MP_PREC_BY_MODULE.setdefault(mod.__name__, _mpmath.mp.prec)
+    return informe
 
 
 @pytest.fixture(autouse=True)

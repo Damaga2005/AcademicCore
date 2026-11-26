@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Exámenes resueltos de Teoria de Circuits / Anàlisi de Circuits (ETSETB) como oráculos.
 
 Material aportado por el usuario el 2026-11-01 (no está en el repositorio; se cita

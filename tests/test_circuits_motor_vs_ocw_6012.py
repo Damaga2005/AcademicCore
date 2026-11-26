@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """El MOTOR (MNA no lineal + pequena senal AC) frente a problemas de MIT 6.012 con oraculos independientes.
 
 Diferencia con ``test_circuits_mit_ocw_6012_*.py``: aquellos prueban aritmetica y fisica propias; ESTE fichero llama al motor

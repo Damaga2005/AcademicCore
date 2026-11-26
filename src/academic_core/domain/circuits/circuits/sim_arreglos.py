@@ -11,8 +11,8 @@ Un arreglo es un dict de una de estas formas:
   número de muestras `n` del análisis;
 * **cambio del circuito** (`{"circuito": …}`), que sale del DRC de §7.8 al
   traducir un «sin solución» (`AC-SIM-001`):
-  - `"r_a_tierra"`: una R grande (1 GΩ) de un nudo a tierra (`E-FLOTANTE`,
-    `E-CORTE-I`: el nudo no tiene camino en continua);
+  - `"r_a_tierra"`: una R grande (1 GΩ) de un nodo a tierra (`E-FLOTANTE`,
+    `E-CORTE-I`: el nodo no tiene camino en continua);
   - `"r_en_serie"`: una R pequeña (1 mΩ) en serie con una pieza de un lazo
     de fuentes de tensión o bobinas (`E-LAZO-V`).
 
@@ -33,7 +33,7 @@ from decimal import Decimal
 from academic_core.domain.circuits.circuit import Circuit, Component
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-#: R que se pone a tierra en un nudo sin camino en continua
+#: R que se pone a tierra en un nodo sin camino en continua
 R_A_TIERRA = Decimal("1e9")
 #: R que se pone en serie en un lazo de fuentes de tensión
 R_EN_SERIE = Decimal("1e-3")
@@ -110,7 +110,7 @@ def _circuito(circuito: Circuit, a: dict) -> Circuit:
     if a["circuito"] == "r_a_tierra":
         nudo = a["nudo"]
         if nudo not in circuito.nets:
-            raise EntradaInvalida(f"arreglo: no hay nudo {nudo!r}")
+            raise EntradaInvalida(f"arreglo: no hay nodo {nudo!r}")
         for c in circuito.components:
             nuevo.add(c)
         nuevo.add(_r(_ref_libre(circuito), valor, nudo, "0"))

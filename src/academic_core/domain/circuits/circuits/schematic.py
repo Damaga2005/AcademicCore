@@ -153,11 +153,13 @@ class SchematicDoc:
             if not _REF_RE.match(c.id.upper()):
                 fallos.append(f"id {c.id!r} no es LETRA+dígitos")
             if not c.nodos:
-                fallos.append(f"{c.id} sin nudos")
+                fallos.append(f"{c.id} sin nodos")
             if c.valor:
                 try:
                     magnitud(c.valor, c.unidad or "1", c.id)
                 except EntradaInvalida as exc:
+                    if getattr(exc, "mensaje_limite", None):
+                        raise                  # CI-16 E11: un límite se dice como límite
                     fallos.append(f"{c.id}: {exc}")
             if c.pos is not None and (
                     len(c.pos) != 2 or
@@ -351,7 +353,7 @@ class SchematicDoc:
             if t == BLOCK:
                 if len(e.pines) != len(e.nodos):
                     raise EntradaInvalida(
-                        f"{e.id}: {len(e.nodos)} nudos para {len(e.pines)} pines de bloque")
+                        f"{e.id}: {len(e.nodos)} nodos para {len(e.pines)} pines de bloque")
                 if not str((e.params or {}).get("sheet", "")).strip():
                     raise EntradaInvalida(f"{e.id}: bloque sin hoja")
                 pins = {}
@@ -369,7 +371,7 @@ class SchematicDoc:
                 raise EntradaInvalida(f"tipo {e.tipo!r} sin pines")
             if len(e.nodos) != len(pines):
                 raise EntradaInvalida(
-                    f"{e.id}: {len(e.nodos)} nudos para {len(pines)} pines")
+                    f"{e.id}: {len(e.nodos)} nodos para {len(pines)} pines")
             valor = None
             if e.valor:
                 q = magnitud(e.valor, e.unidad or "1", e.id)
@@ -516,7 +518,7 @@ def _valida_bloque_entry(c: EsquemaEntry) -> list[str]:
         return fallos
     if len(c.pines) != len(c.nodos):
         fallos.append(
-            f"{c.id}: {len(c.nodos)} nudos para {len(c.pines)} pines de bloque")
+            f"{c.id}: {len(c.nodos)} nodos para {len(c.pines)} pines de bloque")
     for item in c.pines:
         if not (isinstance(item, (list, tuple)) and len(item) == 2
                 and str(item[0]).strip() and str(item[1]) in ("l", "r")):

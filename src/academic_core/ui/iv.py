@@ -57,7 +57,7 @@ class IvPlot(QWidget):
 
         self.etiqueta_operacion = QLabel("")
         self.etiqueta_operacion.setWordWrap(True)
-        self.etiqueta_operacion.setAccessibleName("Punto de operación")
+        self.etiqueta_operacion.setAccessibleName("Punto de trabajo")
 
         self.pestanas = QTabWidget()
         self.pestanas.setAccessibleName("I-V")
@@ -110,7 +110,7 @@ class IvPlot(QWidget):
         if interseccion:
             marcadores.append(Marcador(_dec(interseccion[0]),
                                        _dec(interseccion[1]),
-                                       "operación"))
+                                       "punto de trabajo"))
         # la especificación se comprueba sobre la característica (no la recta)
         lineas, marcas_spec = self.especificacion.evalua(puntos)
         curvas.extend(lineas)
@@ -119,10 +119,10 @@ class IvPlot(QWidget):
         if interseccion:
             i_op, v_op = (_dec(interseccion[0]), _dec(interseccion[1]))
             self.etiqueta_operacion.setText(
-                f"punto de operación: i = {_con_unidad(i_op, 'A')}, "
+                f"punto de trabajo: i = {_con_unidad(i_op, 'A')}, "
                 f"v = {_con_unidad(v_op, 'V')}")
         else:
-            self.etiqueta_operacion.setText("punto de operación: no hay corte")
+            self.etiqueta_operacion.setText("punto de trabajo: no hay corte")
         self.pestanas.setTabText(1, "Datos")
 
 
@@ -136,7 +136,7 @@ class IvDialog(DialogFrame):
         super().__init__(
             parent, "Curva I-V del diodo",
             context="La caracteristica del diodo con la recta de carga de la red que "
-                    "lo rodea y el punto de operacion donde se cortan (§17.5).",
+                    "lo rodea y el punto de trabajo donde se cortan (§17.5).",
             primary="Cerrar", secondary=None, min_width=720)
         self.vista = vista
         self.grafica = IvPlot()
@@ -160,7 +160,7 @@ class IvDialog(DialogFrame):
             etiqueta.setWordWrap(True)
             self.body.addWidget(etiqueta)
         if operacion:
-            etiqueta = QLabel(f"punto de operación: {operacion}")
+            etiqueta = QLabel(f"punto de trabajo: {operacion}")
             etiqueta.setWordWrap(True)
             self.body.addWidget(etiqueta)
 

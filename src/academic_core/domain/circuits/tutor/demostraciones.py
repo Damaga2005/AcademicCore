@@ -237,7 +237,7 @@ CATALOGO = (
         "dVbe/dIb numérico del modelo exponencial"),
     Demostracion(
         "buck", "Convertidor reductor en CCM: V_o = D·V_in (balance voltios-segundo)",
-        ("En régimen permanente el valor medio de la tensión del inductor es 0.",
+        ("En régimen permanente el valor medio de la tensión de la bobina es 0.",
          "ON (DT): vL = Vin − Vo; OFF ((1−D)T): vL = −Vo.", "(Vin − Vo)·D = Vo·(1 − D) ⇒ Vo = D·Vin."),
         lambda vin, d: vin * d, _o_buck, ("buck", "reductor", "convertidor", "voltios-segundo", "ccm"),
         "el valor medio de vL sobre un periodo"),

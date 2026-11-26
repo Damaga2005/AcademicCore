@@ -64,12 +64,26 @@ from academic_core.ui.workspace import (
     EmptyState, HintList, KeyValueList, Metric, PageHeader, Panel, fit_to_current, icon_for, menu_button,
 )
 
+def _opciones(nombres) -> list[tuple[str, str]]:
+    """Las opciones de un desplegable de `prompt_form`, que espera pares (texto, dato).
+
+    Una lista de nombres sueltos no vale: `prompt_form` desempaqueta cada uno, así que «0» o
+    «out» rompen el formulario y «in» se lee como el nodo «n» (defecto de «Etapa…», «Regla de
+    Mason…» y «Curva I-V…», corregido en CI-16).
+    """
+    return [(n, n) for n in nombres]
+
+
+#: lo que devuelve `EngineeringPanel._calcula_panel` cuando el cálculo no ha llegado a buen fin
+_FALLO = object()
+
 COMPONENT_COLUMNS = ("Ref", "Tipo", "Valor", "Pines")
 CALC_COLUMNS = ("Nombre", "Valor", "Unidad", "Digest")
 
 
 def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
     t = QTableWidget(0, len(columns))
+    t.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
     t.setHorizontalHeaderLabels(columns)
     t.setAccessibleName(name)
     t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -85,6 +99,8 @@ def _table(columns: tuple[str, ...], name: str) -> QTableWidget:
 
 #: Intervalo del autoguardado (instantánea de historial) del circuito abierto.
 AUTOGUARDADO_MS = 60_000
+#: CI-16 E10: plazo de la clasificación automática al elegir un circuito (hilo de la interfaz)
+PLAZO_CLASIFICACION_S = 0.5
 
 
 class EngineeringPanel(QWidget):
@@ -104,6 +120,7 @@ class EngineeringPanel(QWidget):
         self._clipboard: str = ""         # a `circuits/1` document copied from the schematic
         self._bloques: dict = {}          # the block library of the open circuit (name -> SubSheet)
         self._ruta: list[str] = []        # sheets entered to edit; empty = the top circuit
+        self.calculos_hechos: list[str] = []   # CI-16 G2: títulos de los cálculos acabados bien
 
         self._build_circuits(self)
         self.refresh_projects()
@@ -121,7 +138,7 @@ class EngineeringPanel(QWidget):
         self.btn_equiv = QPushButton("Thévenin/Norton…")
         self.btn_equiv.setToolTip("Equivalente visto desde dos nodos del circuito (cálculo exacto)")
         self.btn_laplace = QPushButton("Laplace…")
-        self.btn_laplace.setToolTip("La tensión de un nudo en el tiempo: V(s) exacta, los polos y "
+        self.btn_laplace.setToolTip("La tensión de un nodo en el tiempo: V(s) exacta, los polos y "
                                     "x(t) con la tabla, más los teoremas de valor inicial y final (§4.8)")
         self.btn_hs = QPushButton("H(s)…")
         self.btn_hs.setToolTip("La función de transferencia H(s) = V_salida/V_entrada de un "
@@ -235,7 +252,7 @@ class EngineeringPanel(QWidget):
                                       "(§4.6)")
         self.btn_iv = QPushButton("Curva I-V…")
         self.btn_iv.setToolTip("La caracteristica I-V del diodo con su recta de carga y "
-                               "el punto de operacion (§17.5)")
+                               "el punto de trabajo (§17.5)")
         self.btn_gum = QPushButton("Incertidumbre (GUM)…")
         self.btn_gum.setToolTip("El flujo de la GUM con pasos: modelo de medida, balance, "
                                 "resultado, verificación por Monte Carlo y la calculadora de "
@@ -258,6 +275,9 @@ class EngineeringPanel(QWidget):
         self.btn_calc = QPushButton("Calcular…")
         self.btn_calc.setProperty("class", "primary")
         self.btn_sim = QPushButton("Estado de los motores")
+        self.btn_tutorial = QPushButton("Tutorial")        # CI-16 G2 (§17.9)
+        self.btn_tutorial.setToolTip("Recorrido guiado: crear un circuito, colocar piezas, simular "
+                                     "y cambiar de vista")
         self.status = QLabel("Sin proyecto")
         self.status.setProperty("role", "crumb-current")
         self.pill = QLabel("EN ESPERA")
@@ -331,6 +351,9 @@ class EngineeringPanel(QWidget):
             b.setProperty("class", "subtle")
             b.setToolTip(tip)
         self._build_header(root)
+        from academic_core.ui.circuits_tutorial import TutorialPanel
+        self.tutorial = TutorialPanel(self)
+        root.addWidget(self.tutorial)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         root.addWidget(splitter, 1)
@@ -401,6 +424,10 @@ class EngineeringPanel(QWidget):
         self.detail.setObjectName("Output")
         self.detail.setProperty("role", "mono")
         self.detail.setAccessibleName("Netlist")
+        # CI-16 A6/A14: un QTextEdit de solo lectura solo se selecciona con el ratón; con el
+        # cursor de teclado se recorre el netlist línea a línea (y lo sigue un lector de pantalla)
+        self.detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                            | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         self.control = ControlPage()
         self.control_page = self.control  # alias for callers that prefer the explicit name
         for w in (self.empty, self.schematic, self.components_table, self.detail,
@@ -414,12 +441,12 @@ class EngineeringPanel(QWidget):
         results = Panel("Resultados")
         results.actions.addWidget(self.verif)
         results.actions.addWidget(self.status)
-        self.facts = KeyValueList()
+        self.facts = KeyValueList(navegable=True)
         results.add(self.facts)
-        self.equiv = KeyValueList()  # Thevenin / Norton of the last port asked for
+        self.equiv = KeyValueList(navegable=True)  # Thevenin / Norton of the last port asked for
         self.equiv.hide()
         results.add(self.equiv)
-        self.en_s = KeyValueList()  # la vista en s: V(s)/x(t) o H(s) del último análisis (§4.8)
+        self.en_s = KeyValueList(navegable=True)  # la vista en s: V(s)/x(t) o H(s) del último análisis (§4.8)
         self.en_s.hide()
         results.add(self.en_s)
         self.last_calc = Metric("Último cálculo")
@@ -487,6 +514,7 @@ class EngineeringPanel(QWidget):
         self.circuits.currentRowChanged.connect(lambda _i: self._select_circuit())
         self.btn_calc.clicked.connect(self._calculate)
         self.btn_sim.clicked.connect(self._backend_status)
+        self.btn_tutorial.clicked.connect(lambda: self.tutorial.empieza())
         self.view_group.idClicked.connect(lambda _id: self._show_view())
         self.btn_undo.clicked.connect(self._undo)
         self.btn_redo.clicked.connect(self._redo)
@@ -542,7 +570,7 @@ class EngineeringPanel(QWidget):
                  self.btn_osciladores, self.btn_ci9, self.btn_ruido, self.btn_led,
                  self.btn_fotodetector, self.btn_celula_solar, self.btn_laser,
                  self.btn_import_spice, self.btn_import_kicad, self.btn_import_ltspice,
-                 self.btn_import_falstad, self.btn_ejercicios, self.btn_sim,
+                 self.btn_import_falstad, self.btn_ejercicios, self.btn_sim, self.btn_tutorial,
                  self.btn_undo, self.btn_redo, self.btn_copy, self.btn_cut, self.btn_paste,
                  self.btn_paste_in, self.btn_dup, self.btn_group, self.btn_ungroup,
                  self.btn_enter, self.btn_exit, self.btn_pull, self.btn_share,
@@ -571,7 +599,7 @@ class EngineeringPanel(QWidget):
         for b in (self.btn_new_ckt, self.btn_add_comp, self.menu_analisis,
                   self.menu_dispositivos, self.menu_importar):
             hdr.add_secondary(b)
-        for b in (self.btn_ejercicios, self.btn_sim):
+        for b in (self.btn_ejercicios, self.btn_sim, self.btn_tutorial):
             hdr.add_overflow_button(b)
         hdr.set_status(self.pill)
         hdr.layout().setContentsMargins(12, 12, 12, 0)  # the page's spacing is the gap below
@@ -1251,8 +1279,13 @@ class EngineeringPanel(QWidget):
                                 "rechaza la importación entera.", primary="Importar")
         if not v or not v["json"].strip():
             return
+        # CI-16 E10: leer y validar el JSON en otro hilo; guardar en el de la interfaz
+        nueva = self._calcula_panel("Importar componentes", self.eng.analiza_componentes,
+                                    v["json"])
+        if nueva is _FALLO:
+            return
         try:
-            ids = self.eng.importar_componentes(self.project, v["json"])
+            ids = self.eng.guarda_componentes(self.project, nueva)
         except Exception as e:
             show_ui_error(self, e, "Importar componentes")
             return
@@ -1280,7 +1313,17 @@ class EngineeringPanel(QWidget):
         from pathlib import Path
         try:
             datos = lee_fichero_acotado(path)    # UTF-16 / Latin-1: lo decide `decodifica`
-            ids, informe = self.eng.importar_lib(self.project, datos, Path(path).name, origen)
+        except Exception as e:
+            show_ui_error(self, e, "Importar .lib")
+            return []
+        from academic_core.domain.circuits.circuits.importa_lib import importa_lib
+        # CI-16 E10: la traducción en otro hilo; la escritura, aquí y de una vez
+        analisis = self._calcula_panel("Importar .lib", importa_lib, datos, Path(path).name, origen)
+        if analisis is _FALLO:
+            return []
+        lib, informe = analisis
+        try:
+            ids = self.eng.importar_componentes(self.project, lib.to_json()) if lib.items else []
         except Exception as e:
             show_ui_error(self, e, "Importar .lib")
             return []
@@ -1410,6 +1453,19 @@ class EngineeringPanel(QWidget):
         dlg = OutputsDialog(self, textos, exportar=self._exportar_salida)
         dlg.exec()
 
+    def _calcula_panel(self, titulo: str, fn, *args, **kwargs):
+        """CI-16 E10: el cálculo de un diálogo de calculadora, fuera del hilo de la interfaz.
+
+        Corre `fn` con `calcula` (hilo aparte, plazo de 60 s, «Cancelar») **antes** de abrir el
+        diálogo, que solo pinta la vista ya hecha. Si falla, se detiene o se cancela, lo dice con
+        `show_ui_error` y devuelve `_FALLO`: el diálogo no se abre y nada escapa del slot.
+        """
+        try:
+            return calcula(self, titulo, fn, *args, **kwargs)
+        except Exception as e:  # noqa: BLE001 — §19.2: nunca una excepción cruda
+            show_ui_error(self, e, titulo)
+            return _FALLO
+
     def _conmutacion(self) -> None:
         """El apagado de un diodo por control de carga (§9.2.2)."""
         from academic_core.ui.conmutacion import ConmutacionPanel
@@ -1429,7 +1485,7 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Conmutación por control de carga",
                     context="Los dos tiempos del apagado del diodo y la "
@@ -1437,12 +1493,14 @@ class EngineeringPanel(QWidget):
                             "(§9.2.2).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = ConmutacionPanel()
-                self.panel.fijar(servicio.conmutacion(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         valores = tuple(str(datos[clave]) for clave in
                         ("i_f", "i_r", "tau_f", "r", "c_j"))
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Conmutación por control de carga", self.eng.conmutacion, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _heterounion(self) -> None:
         """Los saltos de banda y el potencial interno de una heterounión."""
@@ -1465,19 +1523,21 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Heterounión",
                     context="Los saltos de banda, la comprobación de rango y "
                             "el potencial interno de la unión (§9.7).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = HeterounionPanel()
-                self.panel.fijar(servicio.heterounion(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("eg1", "chi1", "eg2", "chi2", "delta1", "delta2")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Heterounión", self.eng.heterounion, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _led(self) -> None:
         """El LED: el color, las eficiencias, la potencia y la resistencia."""
@@ -1500,19 +1560,21 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "LED",
                     context="El color, las eficiencias, la potencia óptica y "
                             "la resistencia limitadora (§9.7).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = LedPanel()
-                self.panel.fijar(servicio.led(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("eg_ev", "tau_r", "tau_nr", "extraccion", "i_f", "v_f", "vs")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("LED", self.eng.led, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _laser(self) -> None:
         """Un láser: la cavidad, el umbral, la eficiencia y la L-I."""
@@ -1543,20 +1605,22 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Láser",
                     context="El modo de la cavidad, el umbral, la eficiencia "
                             "y la L-I del láser (§9.7).",
                     primary="Cerrar", secondary=None, min_width=780)
                 self.panel = LaserPanel()
-                self.panel.fijar(servicio.laser(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("n", "L_um", "m", "r1", "r2", "alpha_i", "gamma", "a", "n_tr",
                   "tau", "eta_i", "w", "d", "i")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Láser", self.eng.laser, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _realimentacion(self) -> None:
         """El lazo de realimentación: Af, el error, las impedancias y el BW."""
@@ -1584,19 +1648,21 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Realimentación",
                     context="El lazo en su forma de bloques: la topología, "
                             "las ganancias, el error y las impedancias (§10.7).",
                     primary="Cerrar", secondary=None, min_width=780)
                 self.panel = RealimentacionPanel()
-                self.panel.fijar(servicio.realimentacion(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("a", "beta", "mezcla", "muestreo", "ri", "ro", "bw")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Realimentación", self.eng.realimentacion, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _estabilidad(self) -> None:
         """La estabilidad del lazo: Routh, márgenes, LGR y escalón."""
@@ -1618,19 +1684,21 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Estabilidad del lazo",
                     context="El diagnóstico, Routh, los márgenes, el LGR y el "
                             "escalón del lazo realimentado (§10.8).",
                     primary="Cerrar", secondary=None, min_width=860)
                 self.panel = EstabilidadPanel()
-                self.panel.fijar(servicio.estabilidad(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("k", "polos", "ceros")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Estabilidad del lazo", self.eng.estabilidad, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _compensacion(self) -> None:
         """La compensación del lazo: seis diseños del §10.8."""
@@ -1699,17 +1767,19 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, tipo, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Compensación del lazo",
                     context="La red compensada, sus componentes y el margen "
                             "de fase verificado (§10.8).",
                     primary="Cerrar", secondary=None, min_width=900)
                 self.panel = CompensacionPanel()
-                self.panel.fijar(servicio.compensacion(tipo, **valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, tipo, dict(datos)).exec()
+        vista = self._calcula_panel("Compensación del lazo", self.eng.compensacion, tipo, **dict(datos))
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _filtros(self) -> None:
         """Filtros activos del §10.11: cinco aproximaciones y cinco respuestas."""
@@ -1860,7 +1930,7 @@ class EngineeringPanel(QWidget):
         valores["tecnologia"] = tecnologia
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, tipo, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Filtro activo",
                     context="El filtro, sus etapas, el Bode muestreado, las "
@@ -1868,10 +1938,12 @@ class EngineeringPanel(QWidget):
                             "de control y al MNA del circuito (§10.11).",
                     primary="Cerrar", secondary=None, min_width=980)
                 self.panel = FiltroPanel()
-                self.panel.fijar(servicio.filtro(tipo, **valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, tipo, valores).exec()
+        vista = self._calcula_panel("Filtro activo", self.eng.filtro, tipo, **valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _osciladores(self) -> None:
         """Osciladores y temporizadores: diez diseños del §10.10."""
@@ -1973,19 +2045,23 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, tipo, valores):
+            def __init__(self, parent, vista, verificacion):
                 super().__init__(
                     parent, "Osciladores y temporizadores",
                     context="El oscilador, sus componentes, su condición de "
                             "arranque y la verificación (§10.10).",
                     primary="Cerrar", secondary=None, min_width=900)
                 self.panel = OsciladorPanel()
-                self.panel.fijar(servicio.oscilador(tipo, **valores))
-                self.panel.fijar_verificacion(
-                    servicio.verifica_oscilador(tipo, **valores))
+                self.panel.fijar(vista)
+                self.panel.fijar_verificacion(verificacion)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, tipo, dict(datos)).exec()
+        valores = dict(datos)
+        vistas = self._calcula_panel(
+            "Osciladores y temporizadores",
+            lambda: (self.eng.oscilador(tipo, **valores), self.eng.verifica_oscilador(tipo, **valores)))
+        if vistas is not _FALLO:
+            _Panel(self, *vistas).exec()
 
     def _ci9(self) -> None:
         """Los cálculos de CI-9 (olas 32–36): elegir, rellenar y ver."""
@@ -2016,14 +2092,16 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, clave, valores, titulo):
+            def __init__(self, parent, vista, titulo):
                 super().__init__(parent, titulo, context="Resultado, comprobaciones y pasos.",
                                  primary="Cerrar", secondary=None, min_width=900)
                 self.panel = CalculoPanel()
-                self.panel.fijar(servicio.calculo_ci9(clave, **valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, clave, dict(datos), titulo).exec()
+        vista = self._calcula_panel(titulo, self.eng.calculo_ci9, clave, **dict(datos))
+        if vista is not _FALLO:
+            _Panel(self, vista, titulo).exec()
 
     def _ruido_circuito(self) -> None:
         """Análisis de ruido del circuito abierto (§10.12)."""
@@ -2034,7 +2112,7 @@ class EngineeringPanel(QWidget):
 
         datos = prompt_form(
             self, "Ruido del circuito",
-            [("salida", "Nudo de salida", "out", "text"),
+            [("salida", "Nodo de salida", "out", "text"),
              ("f_lo", "Frecuencia mínima (Hz)", "10", "text"),
              ("f_hi", "Frecuencia máxima (Hz)", "100000", "text"),
              ("temperatura", "Temperatura (K)", "300", "text"),
@@ -2049,15 +2127,18 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, proyecto, circuito, valores):
+            def __init__(self, parent, vista):
                 super().__init__(parent, "Ruido del circuito",
                                  context="Contribución de cada fuente y total (§10.12).",
                                  primary="Cerrar", secondary=None, min_width=820)
                 self.panel = CalculoPanel()
-                self.panel.fijar(servicio.ruido_de_circuito(proyecto, circuito, **valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, self.project, self.circuit_name, dict(datos)).exec()
+        vista = self._calcula_panel(
+            "Ruido del circuito", self.eng.ruido_de_circuito, self.project, self.circuit_name, **dict(datos))
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _fotodetector(self) -> None:
         """Un fotodiodo: la responsividad, ISC/VOC, el ruido y el NEP."""
@@ -2082,19 +2163,21 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Fotodetector",
                     context="La responsividad, las dos corrientes, el ruido y "
                             "el NEP (§9.7).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = FotodetectorPanel()
-                self.panel.fijar(servicio.fotodetector(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("eta", "lam", "p_opt", "i_s", "n", "t", "r_carga", "b")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Fotodetector", self.eng.fotodetector, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _celula_solar(self) -> None:
         """La célula solar: la I-V, el MPP, el factor de forma y el η."""
@@ -2116,19 +2199,21 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Célula solar",
                     context="La I-V, el MPP, el factor de forma y el "
                             "rendimiento (§9.7).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = CelulaSolarPanel()
-                self.panel.fijar(servicio.celula_solar(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("i_l", "i_s", "n", "area", "irradiancia")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Célula solar", self.eng.celula_solar, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _conmutacion_bjt(self) -> None:
         """El encendido y el apagado de un BJT por control de carga (§9.4.1)."""
@@ -2154,7 +2239,7 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, valores):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Conmutación del transistor bipolar",
                     context="Los cuatro tiempos del BJT y la carga de base de "
@@ -2162,13 +2247,15 @@ class EngineeringPanel(QWidget):
                             "(§9.4.1).",
                     primary="Cerrar", secondary=None, min_width=820)
                 self.panel = ConmutacionBJTPanel()
-                self.panel.fijar(servicio.conmutacion_bjt(*valores))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
         claves = ("v_i", "v_be_on", "r_b", "c_be", "i_b1", "i_b2", "i_cs",
                   "beta", "tau_f")
         valores = tuple(str(datos[clave]) for clave in claves)
-        _Panel(self, self.eng, valores).exec()
+        vista = self._calcula_panel("Conmutación del transistor bipolar", self.eng.conmutacion_bjt, *valores)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     #: Los campos del trazador por dispositivo: (clave, rótulo, valor por defecto).
     _CAMPOS_TRAZADOR = {
@@ -2219,18 +2306,20 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Trazador de curvas",
                     context="La familia de curvas, la hipérbola del límite de "
                             "potencia y la verificación por un segundo camino.",
                     primary="Cerrar", secondary=None, min_width=820)
                 self.panel = TrazadorPanel()
-                self.panel.fijar(servicio.trazador(
-                    dispositivo, {clave: str(datos[clave]) for clave, _, _ in campos}))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng).exec()
+        vista = self._calcula_panel("Trazador de curvas", self.eng.trazador, dispositivo,
+                                    {clave: str(datos[clave]) for clave, _, _ in campos})
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _etapa(self) -> None:
         """La respuesta en frecuencia de la etapa con transistores (§9.7)."""
@@ -2248,8 +2337,8 @@ class EngineeringPanel(QWidget):
             return
         datos = prompt_form(
             self, "Etapa con transistor",
-            [("entrada", "Nudo de entrada", nodos, "combo"),
-             ("salida", "Nudo de salida", nodos, "combo"),
+            [("entrada", "Nodo de entrada", _opciones(nodos), "combo"),
+             ("salida", "Nodo de salida", _opciones(nodos), "combo"),
              ("frecuencia", "Frecuencia", "1 kHz", "text")],
             context="La ganancia de la etapa alrededor del punto de trabajo, con "
                     "sus parámetros incrementales (§9.7).",
@@ -2258,8 +2347,7 @@ class EngineeringPanel(QWidget):
             return
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, proyecto, circuito, entrada, salida,
-                         frecuencia):
+            def __init__(self, parent, punto, etapa):
                 super().__init__(
                     parent, "Etapa con transistor",
                     context="La respuesta en frecuencia de la etapa: la ganancia, la "
@@ -2267,13 +2355,17 @@ class EngineeringPanel(QWidget):
                             "(§9.7).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = PuntoQPanel()
-                self.panel.fijar(servicio.punto_de_trabajo(proyecto, circuito),
-                                 servicio.etapa(proyecto, circuito, entrada, salida,
-                                                frecuencia))
+                self.panel.fijar(punto, etapa)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, project, nombre, str(datos["entrada"]),
-               str(datos["salida"]), str(datos["frecuencia"])).exec()
+        entrada, salida, frecuencia = (str(datos["entrada"]), str(datos["salida"]),
+                                       str(datos["frecuencia"]))
+        vistas = self._calcula_panel(
+            "Etapa con transistor",
+            lambda: (self.eng.punto_de_trabajo(project, nombre),
+                     self.eng.etapa(project, nombre, entrada, salida, frecuencia)))
+        if vistas is not _FALLO:
+            _Panel(self, *vistas).exec()
 
     def _parametros_s(self) -> None:
         """Los parámetros S del circuito actual entre dos puertas (§17.5)."""
@@ -2289,10 +2381,10 @@ class EngineeringPanel(QWidget):
         nodos = [(n, n) for n in sorted(red.nets)]
         datos = prompt_form(
             self, "Parámetros S",
-            [("p1a", "Puerta 1: nudo +", nodos, "combo"),
-             ("p1b", "Puerta 1: nudo −", nodos, "combo"),
-             ("p2a", "Puerta 2: nudo +", nodos, "combo"),
-             ("p2b", "Puerta 2: nudo −", nodos, "combo"),
+            [("p1a", "Puerta 1: nodo +", nodos, "combo"),
+             ("p1b", "Puerta 1: nodo −", nodos, "combo"),
+             ("p2a", "Puerta 2: nodo +", nodos, "combo"),
+             ("p2b", "Puerta 2: nodo −", nodos, "combo"),
              ("f_inicio", "Frecuencia inicial", "1 kHz", "text"),
              ("ppd", "Puntos por década", "10", "int"),
              ("n", "Número de puntos", "41", "int"),
@@ -2333,18 +2425,21 @@ class EngineeringPanel(QWidget):
         from academic_core.ui.punto_q import PuntoQPanel
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, proyecto, circuito):
+            def __init__(self, parent, vista):
                 super().__init__(
                     parent, "Punto de trabajo",
                     context="La zona de trabajo de cada transistor y sus "
                             "parámetros incrementales, con las tensiones de continua "
-                            "de cada nudo (§9.3).",
+                            "de cada nodo (§9.3).",
                     primary="Cerrar", secondary=None, min_width=760)
                 self.panel = PuntoQPanel()
-                self.panel.fijar(servicio.punto_de_trabajo(proyecto, circuito))
+                self.panel.fijar(vista)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, self.project, self.circuit_name).exec()
+        vista = self._calcula_panel(
+            "Punto Q", self.eng.punto_de_trabajo, self.project, self.circuit_name)
+        if vista is not _FALLO:
+            _Panel(self, vista).exec()
 
     def _panel_hipotesis(self) -> None:
         """El panel de hipotesis del circuito (el item del 4.6 del spec)."""
@@ -2354,18 +2449,20 @@ class EngineeringPanel(QWidget):
         from academic_core.ui.hipotesis import HipotesisPanel
 
         class _Panel(DialogFrame):
-            def __init__(self, parent, servicio, proyecto, circuito):
+            def __init__(self, parent, vista, servicio, proyecto, circuito):
                 super().__init__(
                     parent, "Panel de hipótesis",
                     context="El estado supuesto de cada diodo, lo que lo confirma o "
                             "refuta y el contraejemplo numérico (§4.6).",
                     primary="Cerrar", secondary=None, min_width=720)
                 self.panel = HipotesisPanel()
-                self.panel.fijar(servicio.panel_hipotesis(proyecto, circuito),
-                                  servicio, proyecto, circuito)
+                self.panel.fijar(vista, servicio, proyecto, circuito)
                 self.body.addWidget(self.panel)
 
-        _Panel(self, self.eng, self.project, self.circuit_name).exec()
+        proyecto, circuito = self.project, self.circuit_name
+        vista = self._calcula_panel("Panel de hipótesis", self.eng.panel_hipotesis, proyecto, circuito)
+        if vista is not _FALLO:
+            _Panel(self, vista, self.eng, proyecto, circuito).exec()
 
     def _mason(self) -> None:
         """Los terminos de la regla de Mason del circuito (CI-CT-15)."""
@@ -2380,8 +2477,8 @@ class EngineeringPanel(QWidget):
         nodos = sorted(red.nets)
         datos = prompt_form(
             self, "Regla de Mason",
-            [("entrada", "Nudo de entrada", nodos, "combo"),
-             ("salida", "Nudo de salida", nodos, "combo")],
+            [("entrada", "Nodo de entrada", _opciones(nodos), "combo"),
+             ("salida", "Nodo de salida", _opciones(nodos), "combo")],
             context="Los caminos directos, los lazos y T = Σ P_k·Δ_k / Δ del grafo de "
                     "flujo de señal del circuito (CI-CT-15).",
             primary="Calcular")
@@ -2438,7 +2535,7 @@ class EngineeringPanel(QWidget):
 
         self._dialogo_tutor = abre_dialogo(self, self.app, netlist, pinta, referencias, nudos)
 
-    # -- ejercicio abierto en el laboratorio: restricciones, cronómetro y nudo (CI-13, §15.5) ----
+    # -- ejercicio abierto en el laboratorio: restricciones, cronómetro y nodo (CI-13, §15.5) ----
     #: acción del ejercicio → botones del laboratorio que bloquea (nombres de atributo). El
     #: dominio solo conoce los nombres de acción; esto es la correspondencia con la interfaz.
     _GRUPOS_BLOQUEO = {
@@ -2474,7 +2571,7 @@ class EngineeringPanel(QWidget):
         self._tick_ejercicio()
         if sesion.destacar and self.schematic.canvas.circuit is not None:
             if not self.schematic.canvas.resalta_red(sesion.destacar):
-                self.status.setText(f"Ejercicio: el nudo {sesion.destacar} no está en el lienzo")
+                self.status.setText(f"Ejercicio: el nodo {sesion.destacar} no está en el lienzo")
 
     def _tick_ejercicio(self) -> None:
         s = self._sesion
@@ -2561,32 +2658,24 @@ class EngineeringPanel(QWidget):
             return
         admisible = str(datos.get("carta", "z")) == "y"
         try:
-            if admisible:
-                from academic_core.domain.circuits.circuits.smith import (
-                    gamma_admisible,
-                )
-                gamma = gamma_admisible(zl, z0)
-            else:
-                gamma = z_to_gamma_full(zl, z0)
-        except Exception as exc:  # noqa: BLE001 — el motor explica su error
-            show_ui_error(self, exc, "Carta de Smith")
-            return
-        trayectoria = ()
-        try:
             beta_l = Decimal(str(datos.get("beta_l", "0") or "0"))
         except Exception:
             show_ui_error(self, ValueError("la longitud electrica no es un numero"),
                           "Carta de Smith")
             return
-        if beta_l != 0:
-            from academic_core.domain.circuits.circuits.smith import (
-                trayectoria_smith,
-            )
-            try:
-                trayectoria = trayectoria_smith(gamma, beta_l)
-            except Exception as exc:  # noqa: BLE001 — el motor explica su error
-                show_ui_error(self, exc, "Carta de Smith")
-                return
+        from academic_core.domain.circuits.circuits.smith import (
+            gamma_admisible,
+            trayectoria_smith,
+        )
+
+        def carta():
+            gamma = gamma_admisible(zl, z0) if admisible else z_to_gamma_full(zl, z0)
+            return gamma, (trayectoria_smith(gamma, beta_l) if beta_l != 0 else ())
+
+        vistas = self._calcula_panel("Carta de Smith", carta)   # el motor explica su error
+        if vistas is _FALLO:
+            return
+        gamma, trayectoria = vistas
         SmithDialog(self, gamma, f"Z = {datos['zl']}, Z0 = {datos['z0']}",
                     trayectoria, admisible=admisible).exec()
 
@@ -2612,12 +2701,12 @@ class EngineeringPanel(QWidget):
             return
         datos = prompt_form(
             self, "Curva I-V",
-            [("entrada", "Fuente que se barre", fuentes, "combo"),
-             ("salida", "Nodo de salida", nodos, "combo"),
+            [("entrada", "Fuente que se barre", _opciones(fuentes), "combo"),
+             ("salida", "Nodo de salida", _opciones(nodos), "combo"),
              ("valores", "Valores de la fuente (separados por ;)", "0;0.001;0.002;0.003;0.004;0.005", "text"),
              ("vgamma", "Vγ del diodo (V)", "0.7", "text")],
             context="La caracteristica del diodo con la recta de carga de la red que lo "
-                    "rodea y el punto de operacion donde se cortan (§17.5).",
+                    "rodea y el punto de trabajo donde se cortan (§17.5).",
             primary="Calcular")
         if datos is None:
             return
@@ -2672,6 +2761,21 @@ class EngineeringPanel(QWidget):
         from academic_core.ui.metrology import MetrologyDialog
         MetrologyDialog(self).exec()
 
+    def _importa_en_hilo(self, formato: str, titulo: str, datos, nombre: str):
+        """CI-16 E10: traduce el fichero en otro hilo (plazo y «Cancelar») y lo guarda aquí.
+
+        Solo la traducción, que no escribe nada, corre fuera: cortarla no deja el proyecto a
+        medias. Devuelve ``(nombre, informe)`` o `_FALLO` (ya avisado)."""
+        analisis = self._calcula_panel(titulo, self.eng.analiza_importacion, formato, datos, nombre)
+        if analisis is _FALLO:
+            return _FALLO
+        circuito, informe = analisis
+        try:
+            return self.eng.guarda_importado(self.project, formato, circuito), informe
+        except Exception as e:  # noqa: BLE001 — §19.2: nunca una excepción cruda
+            show_ui_error(self, e, titulo)
+            return _FALLO
+
     def _importar_spice(self) -> None:
         """Traer un netlist SPICE como circuito nuevo del proyecto (§B.6, CI-5)."""
         if not self.project:
@@ -2684,11 +2788,10 @@ class EngineeringPanel(QWidget):
         if not texto.strip():
             information(self, "SPICE", "No hay nada que importar: pega un netlist.")
             return
-        try:
-            nombre, informe = self.eng.importar_spice(self.project, texto, nombre)
-        except Exception as e:
-            show_ui_error(self, e, "Importar SPICE")
+        r = self._importa_en_hilo("spice", "Importar SPICE", texto, nombre)
+        if r is _FALLO:
             return
+        nombre, informe = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -2708,13 +2811,16 @@ class EngineeringPanel(QWidget):
                                                   "Esquema de KiCad (*.kicad_sch)")
             if not ruta:
                 return
+        from pathlib import Path
         try:
-            from pathlib import Path
             texto = lee_fichero_acotado(ruta).decode("utf-8")
-            nombre, avisos = self.eng.importar_kicad(self.project, texto, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar KiCad")
             return
+        r = self._importa_en_hilo("kicad", "Importar KiCad", texto, Path(ruta).stem)
+        if r is _FALLO:
+            return
+        nombre, avisos = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -2735,13 +2841,16 @@ class EngineeringPanel(QWidget):
                                                   "Esquema de LTspice (*.asc)")
             if not ruta:
                 return
+        from pathlib import Path
         try:
-            from pathlib import Path
             datos = lee_fichero_acotado(ruta)        # UTF-16 o Latin-1: lo decide el dominio
-            nombre, avisos = self.eng.importar_ltspice(self.project, datos, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar LTspice")
             return
+        r = self._importa_en_hilo("ltspice", "Importar LTspice", datos, Path(ruta).stem)
+        if r is _FALLO:
+            return
+        nombre, avisos = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -2762,13 +2871,16 @@ class EngineeringPanel(QWidget):
                                                   "", "Circuito de CircuitJS (*.txt *.circuitjs)")
             if not ruta:
                 return
+        from pathlib import Path
         try:
-            from pathlib import Path
             datos = lee_fichero_acotado(ruta)
-            nombre, avisos = self.eng.importar_falstad(self.project, datos, Path(ruta).stem)
         except Exception as e:
             show_ui_error(self, e, "Importar Falstad")
             return
+        r = self._importa_en_hilo("falstad", "Importar Falstad", datos, Path(ruta).stem)
+        if r is _FALLO:
+            return
+        nombre, avisos = r
         self._invalidate_history()
         self._select_project()
         if nombre in self._cnames:
@@ -3335,9 +3447,9 @@ class EngineeringPanel(QWidget):
         return filas
 
     def _laplace(self) -> None:
-        """La tensión de un nudo en el tiempo, del circuito transformado (§4.8).
+        """La tensión de un nodo en el tiempo, del circuito transformado (§4.8).
 
-        Pide el nudo y las condiciones iniciales (a mano o del régimen
+        Pide el nodo y las condiciones iniciales (a mano o del régimen
         permanente anterior) y muestra `V(s)`, los polos, `x(t)`, los teoremas
         de valor inicial/final, los pasos y el sello. El servicio declara lo que
         no cubre; la vista no inventa nada.
@@ -3352,12 +3464,12 @@ class EngineeringPanel(QWidget):
             return
         choices = [(n, n) for n in nets]
         v = prompt_form(self, "Laplace",
-                        [("nodo", "Nudo (su tensión)", choices, "combo"),
+                        [("nodo", "Nodo (su tensión)", choices, "combo"),
                          ("previo", "Condiciones iniciales",
                           [("Reposo: todas a cero", "no"),
                            ("Del régimen permanente anterior", "si")], "combo"),
                          ("condiciones", "A mano: C1=5; L1=3", "", "text")],
-                        context="La tensión del nudo en el tiempo: V(s), los polos y x(t). "
+                        context="La tensión del nodo en el tiempo: V(s), los polos y x(t). "
                                 "Lo que no se cubra se declara, no se aproxima.",
                         primary="Resolver")
         if not v:
@@ -3607,12 +3719,22 @@ class EngineeringPanel(QWidget):
                 ("Componentes", str(len(circuit.components))),
                 ("Nodos", ", ".join(sorted(circuit.nets)) or "—"),
                 ("Topología", "; ".join(warnings) or "correcta")]
+        from academic_core.application.plazo import ejecuta_con_plazo
+        from academic_core.domain.circuits.circuits.sim_control import (
+            SimulacionTiempoAgotado as _TiempoAgotado,
+        )
         try:
-            plan = self.eng.analyze_circuit(circuit)
+            # CI-16 E10: corre en el hilo de la interfaz al elegir un circuito; con plazo para
+            # que una red patológica no la congele (lo que no llega se dice, no se espera)
+            plan = ejecuta_con_plazo(self.eng.analyze_circuit, circuit,
+                                     plazo_s=PLAZO_CLASIFICACION_S)
             topos = [t.topology.value for t in plan.recognized_topologies]
             rows += [("Estructura", plan.classification),
                      ("Reconocido", ", ".join(topos) or "none"),
                      ("Análisis principal", plan.primary_analysis.value if plan.primary_analysis else "none")]
+        except _TiempoAgotado:
+            rows.append(("Estructura", f"no disponible: la clasificación tardaba más de "
+                                       f"{PLAZO_CLASIFICACION_S:g} s".replace(".", ",")))
         except Exception as e:
             from academic_core.errors import to_ui_error
             rows.append(("Estructura", f"no disponible ({to_ui_error(e).error_code})"))

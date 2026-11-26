@@ -385,12 +385,12 @@ def _acopla_grupo(lineas: list, por_ref: dict, entorno: dict, inf, ya: dict) -> 
 
     Con la matriz de inductancias `L` (L_ii = L_i, L_ij = k_ij·√(L_i·L_j), 0 si no
     hay K) semidefinida positiva, `L = Λ·D·Λᵀ` (Λ triangular inferior con 1 en la
-    diagonal). Cada modo j con `D_j > 0` es una bobina `D_j` entre un nudo propio y
+    diagonal). Cada modo j con `D_j > 0` es una bobina `D_j` entre un nodo propio y
     masa; cada bobina k es la serie de los secundarios de transformadores ideales
     `T` de razón `Λ_kj` (j ≤ k) cuyos primarios están en paralelo con el modo j.
     Así `i_modo = Λᵀ·i` y `v = Λ·D·i_modo' = L·i'`, exacto en la forma (las raíces
     y la factorización a 50 cifras). El modo está aislado por los `T`: atarlo a masa
-    no cambia nada y evita el nudo flotante. Vale en DC, alterna y transitorio."""
+    no cambia nada y evita el nodo flotante. Vale en DC, alterna y transitorio."""
     from decimal import localcontext
     ks = []
     for s in lineas:
@@ -494,7 +494,7 @@ def _acopla_grupo(lineas: list, por_ref: dict, entorno: dict, inf, ya: dict) -> 
 def _acopla(c: Circuit, lineas: list, entorno: dict, inf: InformeSpice) -> Circuit:
     """`Kname L1 L2 k` → equivalente exacto con el transformador ideal `T`.
 
-    Bobinas acopladas (puntos en el primer nudo de cada L, como SPICE):
+    Bobinas acopladas (puntos en el primer nodo de cada L, como SPICE):
     `v1 = L1·i1' + M·i2'`, `v2 = M·i1' + L2·i2'`, `M = k·√(L1·L2)`. Se
     sustituyen por la fuga `(1 − k²)·L1` en serie, la magnetizante `k²·L1`
     en paralelo con el primario de un `T` ideal y el secundario del `T` en
@@ -668,7 +668,7 @@ def _sustituye(linea: str, entorno: dict) -> str:
 def _tierra_canonica(c: Circuit, inf: InformeSpice) -> Circuit:
     """`GND` (cualquier caja) → `0`, con aviso (§7.6.4).
 
-    ngspice y LTspice tratan `gnd` como el nudo 0; PSpice estricto no. El
+    ngspice y LTspice tratan `gnd` como el nodo 0; PSpice estricto no. El
     modelo canónico también lo trata como tierra, así que se unifica en `0`
     y se dice, para que el netlist exportado sea el mismo en los tres.
     """
@@ -690,7 +690,7 @@ def _tierra_canonica(c: Circuit, inf: InformeSpice) -> Circuit:
                 params[k] = m(params[k])
         nuevo.add(dataclasses.replace(
             comp, pins={p: m(n) for p, n in comp.pins.items()}, parameters=params))
-    inf.avisos.append(f"nudo {hay[0]} tratado como tierra 0 (como ngspice y LTspice; "
+    inf.avisos.append(f"nodo {hay[0]} tratado como tierra 0 (como ngspice y LTspice; "
                       "en PSpice estricto solo 0 es tierra)")
     return nuevo
 
@@ -728,7 +728,7 @@ def _linea_t(toks: list, c: Circuit, inf: InformeSpice) -> None:
     la de `F=`/`NL=` (longitud eléctrica) se rechaza, no se convierte."""
     import re
     if len(toks) < 5:
-        raise EntradaInvalida(f"{toks[0]}: línea T con menos de 4 nudos")
+        raise EntradaInvalida(f"{toks[0]}: línea T con menos de 4 nodos")
     resto = " ".join(toks[5:])
     pares = {k.upper(): v for k, v in re.findall(r"(\w+)\s*=\s*(\S+)", resto)}
     sobra = set(pares) - {"Z0", "TD"}
@@ -909,7 +909,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     La tarjeta `.MODEL` va a `metadata` (los motores no la leen; la
     exportación sí) y los parámetros del motor a `parameters`
     (`spice_modelos.aplica`). Las resistencias parásitas (`RS`, `RB`…) se
-    añaden como `R` en serie con un nudo interno y se marcan para no
+    añaden como `R` en serie con un nodo interno y se marcan para no
     duplicarlas al exportar (el `.MODEL` ya las lleva).
     """
     from academic_core.domain.circuits.circuits import spice_modelos as SM
@@ -923,7 +923,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
     resto = toks[n + 1:]
     if letra == "Q" and resto and resto[0].upper() not in inf.modelos \
             and len(resto) >= 2 and resto[1].upper() in inf.modelos:
-        inf.avisos.append(f"{ref}: nudo de sustrato {resto[0]} ignorado (el motor es de 3 pines)")
+        inf.avisos.append(f"{ref}: nodo de sustrato {resto[0]} ignorado (el motor es de 3 pines)")
         resto = resto[1:]
     nombre = resto[0].upper() if resto else ""
     instancia: dict[str, str] = {}
@@ -1014,7 +1014,7 @@ def _semi(toks: list, c: Circuit, inf: InformeSpice, original: str = "") -> None
             usados.add(f"R{k}")
             pines_dispositivo[pin] = interno
         inf.avisos.append(f"{ref}: resistencias parásitas en serie en "
-                          f"{', '.join(sorted(series))} (nudos internos {ref}_<pin>i)")
+                          f"{', '.join(sorted(series))} (nodos internos {ref}_<pin>i)")
     c.add(Component(ref, letra, None, pines_dispositivo, params, md))
 
 
@@ -1106,7 +1106,7 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
                subs: dict, entorno: dict, pila: tuple) -> None:
     """`Xnombre n1 … SUB`: expansión plana, recursiva y con prefijo.
 
-    Cada instancia tiene sus nudos internos (`X1_n`, `X1_X2_n` si está
+    Cada instancia tiene sus nodos internos (`X1_n`, `X1_X2_n` si está
     anidada) y sus refs canónicas nuevas. Un ciclo (`A` usa `B` que usa
     `A`) o más de `MAX_PROFUNDIDAD_SUBCKT` niveles se rechazan con motivo.
     """
@@ -1129,7 +1129,7 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
     sub = subs[nombre]
     if len(toks) - 2 != len(sub.pines):
         raise EntradaInvalida(
-            f"{toks[0]}: {len(toks) - 2} nudos para {len(sub.pines)} pines")
+            f"{toks[0]}: {len(toks) - 2} nodos para {len(sub.pines)} pines")
     entorno = _entorno_sub(toks[0], sub, inst_pares, entorno)
     mapa = dict(zip(sub.pines, toks[1:-1]))
     mapa["0"] = "0"
@@ -1147,7 +1147,7 @@ def _expande_x(toks: list, camino: str, c: Circuit, inf: InformeSpice,
             contador[0] += 1
         return refmap[ref_local]
 
-    # cada instancia tiene sus nudos internos: X1_n, X2_n (antes las dos
+    # cada instancia tiene sus nodos internos: X1_n, X2_n (antes las dos
     # instancias compartían `n` y el circuito importado era otro)
     prefijo = f"{camino}{toks[0].upper()}_"
     internos = {t for l in sub.lineas
@@ -1316,7 +1316,7 @@ def _avisos_de_destino(circuito: Circuit, variante: str) -> list[str]:
     # tensión que no sale del circuito
     if variante == "ltspice":
         cola = ("LTspice lo simula con aviso («Node … is floating») y una tensión "
-                "arbitraria para ese nudo")
+                "arbitraria para ese nodo")
     else:
         cola = f"{variante} no podrá resolverlo"
     avisos = [f"{h.ref or 'circuito'}: {h.motivo}; {cola}"
@@ -1332,7 +1332,7 @@ def _avisos_de_destino(circuito: Circuit, variante: str) -> list[str]:
                 conexiones[red] = conexiones.get(red, 0) + 1
         for red, n in sorted(conexiones.items()):
             if n < 2 and str(red).upper() not in ("0", "GND"):
-                avisos.append(f"nudo {red}: una sola conexión; PSpice lo rechaza "
+                avisos.append(f"nodo {red}: una sola conexión; PSpice lo rechaza "
                               "(«Less than 2 connections at node»)")
     return avisos
 
@@ -1468,10 +1468,10 @@ TRADUCCION = (
      "se copian tal cual; IC= en C/L se avisa como .OP distinto"),
     ("Línea larga", "sin límite", "sin límite", "error con más de 132 caracteres",
      "pspice: se corta con continuación `+`"),
-    ("Nudo con una sola conexión", "lo resuelve si hay camino DC",
+    ("Nodo con una sola conexión", "lo resuelve si hay camino DC",
      "lo resuelve si hay camino DC", "error «Less than 2 connections at node»",
      "pspice: se avisa (sin contar las piezas que salen como comentario)"),
-    ("Nudo sin camino DC a tierra", "aviso «singular matrix» (el valor no vale)",
+    ("Nodo sin camino DC a tierra", "aviso «singular matrix» (el valor no vale)",
      "aviso «Node … is floating» y simula (el valor no vale)",
      "error «Node … is floating»", "todas: se avisa"),
     ("Op-amp ideal O, transformador ideal T", "no existen", "no existen", "no existen",
@@ -1620,7 +1620,7 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
     concreto sigue sin contrastar, y su cabecera lo dice.
 
     `interfaces` (hoja → pines en orden) lo pasa `genera_spice_jerarquico`:
-    con él, un bloque `X` sale como instancia `X… nudos HOJA`; sin él, como
+    con él, un bloque `X` sale como instancia `X… nodos HOJA`; sin él, como
     comentario y aviso (no hay `.subckt` que lo defina). `prefijo_modelo`
     separa los `.MODEL` generados dentro de hojas distintas.
 
@@ -1860,7 +1860,7 @@ def genera_spice_jerarquico(circuito: Circuit, biblioteca: dict,
         return cuerpo
 
     def propios_de_la_hoja(a: str) -> bool:
-        # flotantes y nudos de una conexión solo tienen sentido en el circuito
+        # flotantes y nodos de una conexión solo tienen sentido en el circuito
         # entero: una hoja suelta tiene sus pines «colgando» por construcción
         return "no podrá resolverlo" not in a and "una sola conexión" not in a
 

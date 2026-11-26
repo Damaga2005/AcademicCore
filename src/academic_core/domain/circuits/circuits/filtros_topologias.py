@@ -33,7 +33,7 @@ segundo polo opcional `f2`), para ver el efecto del op-amp real en el
 circuito (olas 20 y 24). El OTA es una fuente de corriente controlada por
 tensión `G` ideal (resistencia de salida infinita, sin límite de
 excursión); el seguidor de salida evita que la etapa siguiente cargue su
-nudo de alta impedancia.
+nodo de alta impedancia.
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ class OtaReal:
     El OTA ideal es una fuente `G` de transconductancia `gm` con salida de
     impedancia infinita. Con `ro`, se añade una conductancia `1/ro` en
     paralelo con la salida; con `gbw`, una capacidad parásita
-    `Cp = gm/(2π·GBW)` en el mismo nudo. Juntas dan un transconductor de
+    `Cp = gm/(2π·GBW)` en el mismo nodo. Juntas dan un transconductor de
     ganancia en continua `gm·ro` y polo `1/(2π·ro·Cp)`.
     """
 
@@ -260,7 +260,7 @@ def tf_de_componentes(topologia: str, v: dict,
     raise EntradaInvalida(f"topología desconocida: {t!r}")
 
 
-#: Ramas conmutadas de las secciones SC: `(nombre, nudo fuente, integrador)`.
+#: Ramas conmutadas de las secciones SC: `(nombre, nodo fuente, integrador)`.
 #: `in` es la entrada, `v1`/`v2` las salidas de los integradores.
 RAMAS_SC = {
     "sc-1": (("Cs1", "in", 1), ("Csd", "v1", 1)),
@@ -510,7 +510,7 @@ def _signo_y_escala(numerador: tuple) -> tuple:
 
 
 def _ota_1(f0, c, numerador: tuple, forma: str):
-    """gm-C de primer orden (ola 21): nudo X con `Cb` desde la entrada, `Cg` a
+    """gm-C de primer orden (ola 21): nodo X con `Cb` desde la entrada, `Cg` a
     tierra, un OTA de amortiguamiento `Gd` y un OTA de entrada `Gi`.
 
     `H = (s·Cb + σ·Gi)/(s·(Cb + Cg) + Gd)`; con `Cb + Cg = C`, `Gd = ωc·C`,
@@ -538,15 +538,15 @@ def _ota_1(f0, c, numerador: tuple, forma: str):
         filas.append(("OTA 1.er orden · Gi", valores["Gi"], "S",
                       "|n0|·C" + (" (entradas cruzadas)" if extra["s4"] < 0 else "")))
     filas.append(("OTA 1.er orden · seguidor", "op-amp", "",
-                  "el nudo del OTA es de alta impedancia"))
+                  "el nodo del OTA es de alta impedancia"))
     return _etapa("ota-1", f0, None, valores, _UNID, filas, forma, extra=extra)
 
 
 def _ota_biquad(f0, q, c, numerador: tuple, forma: str, fz=None):
     """gm-C de dos integradores con entradas directas (ola 21).
 
-    Nudo 1: `C1` a tierra; OTA `G1` inyecta `−g1·V2` y `G4` inyecta
-    `σ4·g4·Vin`. Nudo 2 (salida, con seguidor): `C2` a tierra y `Cb` desde
+    Nodo 1: `C1` a tierra; OTA `G1` inyecta `−g1·V2` y `G4` inyecta
+    `σ4·g4·Vin`. Nodo 2 (salida, con seguidor): `C2` a tierra y `Cb` desde
     la entrada; `G2` inyecta `g2·V1`, `G3` amortigua (`−g3·V2`) y `G5`
     inyecta `σ5·g5·Vin`. Del análisis nodal:
 
@@ -586,7 +586,7 @@ def _ota_biquad(f0, q, c, numerador: tuple, forma: str, fz=None):
         filas.append(("OTA biquad · G5", valores["G5"], "S",
                       "|n1|·C" + (" (entradas cruzadas)" if extra["s5"] < 0 else "")))
     filas.append(("OTA biquad · seguidor", "op-amp", "",
-                  "el nudo del OTA es de alta impedancia"))
+                  "el nodo del OTA es de alta impedancia"))
     return _etapa("ota-biquad", f0, q, valores, _UNID, filas, forma, fz, extra)
 
 
@@ -611,7 +611,7 @@ def _gic(f0, q, c, forma: str, fz=None):
     - `gic-pb` (Bruton): `Vin–Ca–Rb–X`, en X un FDNR `Z = 1/(s²·D)`,
       `D = Cg1·Cg3·Rg2·Rg4/Rg5`: `H = 1/(s²·D·Rb + s·D/Ca + 1)`; con
       `Ca = Cg1 = Cg3 = C`: `Rb = Q/(ω0·C)`, `Rg2 = Rg5 = 1/(ω0·C)` y
-      `Rg4 = 1/(ω0·Q·C)`. En continua el nudo X queda flotante (un circuito
+      `Rg4 = 1/(ω0·Q·C)`. En continua el nodo X queda flotante (un circuito
       real necesita una resistencia de polarización en paralelo con `Ca`).
     """
     w0 = _w(f0)
@@ -619,7 +619,7 @@ def _gic(f0, q, c, forma: str, fz=None):
         rg = _UNO / (w0 * c)
         valores = {"Ca": c, "Rb": q / (w0 * c), "Cg1": c, "Rg2": rg,
                    "Cg3": c, "Rg4": _UNO / (w0 * q * c), "Rg5": rg}
-        # Polarización (ola 27): sin ella el nudo X queda flotante en
+        # Polarización (ola 27): sin ella el nodo X queda flotante en
         # continua. Va en paralelo con Ca y solo entra en el netlist «real»
         # (estabilidad y offset), no en la H(s) ideal de diseño.
         rg_bias = _RG_BIAS_FACTOR * rg
@@ -631,7 +631,7 @@ def _gic(f0, q, c, forma: str, fz=None):
                  ("GIC FDNR · Rg de polarización", rg_bias, "Ω",
                   f"{_RG_BIAS_FACTOR}/(2π·f0·C), en paralelo con Ca; fuera de "
                   "la H(s) ideal"),
-                 ("GIC FDNR · seguidor", "op-amp", "", "salida desde el nudo del FDNR"))
+                 ("GIC FDNR · seguidor", "op-amp", "", "salida desde el nodo del FDNR"))
         return _etapa("gic-pb", f0, q, valores, _UNID, filas, forma,
                       extra={"Rg": rg_bias})
     bobina = _gic_bobina(w0, c)
@@ -649,7 +649,7 @@ def _gic(f0, q, c, forma: str, fz=None):
              ("GIC · Rg1 = Rg3 = Rg4 = Rg5", rg, "Ω", "1/(2π·f0·C): L = C·Rg²"),
              ("GIC · Cg2", c, "F", "L = Cg2·Rg1·Rg3·Rg5/Rg4"),
              ("GIC · L simulada", c * rg * rg, "H", "1/((2π·f0)²·C)"),
-             ("GIC · seguidor", "op-amp", "", "salida desde el nudo de la bobina"))
+             ("GIC · seguidor", "op-amp", "", "salida desde el nodo de la bobina"))
     return _etapa(nombre, f0, q, valores, _UNID, filas, forma, fz)
 
 
@@ -896,7 +896,7 @@ def disena_etapa(forma: str, f0: Decimal, q: Decimal | None, c: Decimal, *,
                 abs(fz - f0) <= Decimal("1e-30") * f0:
             return _gic(f0, q, c, forma, fz)
         # El notch con ωz ≠ ω0 y el paso todo no tienen realización GIC de un
-        # solo nudo en esta implementación: van por KHN (se declara).
+        # solo nodo en esta implementación: van por KHN (se declara).
     if q is None:
         if forma == "pb":
             return _rc(f0, c, "pb")
@@ -933,13 +933,13 @@ def disena_etapa(forma: str, f0: Decimal, q: Decimal | None, c: Decimal, *,
 # ---------------------------------------------------------------------------
 
 #: Polaridad de las entradas `(+, −)` de los dos op-amps del GIC de
-#: Antoniou (nudos 1 a 5 de la cadena `Z1…Z5`; A1 sale en el 2 y A2 en el
+#: Antoniou (nodos 1 a 5 de la cadena `Z1…Z5`; A1 sale en el 2 y A2 en el
 #: 4). Con op-amp ideal la polaridad no cambia `Z`; con el macromodelo real
 #: decide la estabilidad. Se eligió midiendo las cuatro combinaciones con
 #: `MnaS.polos` (A0 = 1e5, GBW = 10 MHz, f0 = 1 kHz): como bobina (C en Z2)
 #: solo `A1(+1, −3)`, `A2(+3, −5)` deja los polos en el semiplano izquierdo;
 #: como FDNR (C en Z1 y Z3), solo `A1(+3, −1)`, `A2(+5, −3)`, con un polo en
-#: el origen que es el del nudo flotante en continua (no de la polaridad).
+#: el origen que es el del nodo flotante en continua (no de la polaridad).
 #: Las pruebas lo contrastan con los valores propios generalizados de scipy.
 GIC_POLARIDAD = {"bobina": (("1", "3"), ("3", "5")),
                  "fdnr": (("3", "1"), ("5", "3"))}
@@ -962,7 +962,7 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
     seguidor si hay segundo polo). Con `fuentes`, cada op-amp lleva una
     fuente `V` de 0 V en serie con su entrada `+` (para el offset y el ruido
     de entrada, ola 24). `registro` recibe, por op-amp, `(ref de la fuente o
-    None, nudo +, nudo −, nudo de salida)`.
+    None, nodo +, nodo −, nodo de salida)`.
 
     Ola 27: `opamp.ro` añade una resistencia en serie con la salida y
     `opamp.cmrr` el término de modo común; `ota_model` añade `ro` y
@@ -1177,7 +1177,7 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
         return lista + op(x2, salida, salida)
     if t in ("sc-1", "sc-biquad"):
         # Equivalente continuo: cada rama conmutada es una VCCS que inyecta
-        # G·(V_fuente − V_tierra virtual) en el nudo del integrador.
+        # G·(V_fuente − V_tierra virtual) en el nodo del integrador.
         g = conductancias_sc(t, valores, signos)
         nudo = {1: f"{p}n1", 2: f"{p}n2"}
         v1 = salida if t == "sc-1" else f"{p}v1"
@@ -1202,7 +1202,7 @@ def componentes_netlist(etapa_o_valores, topologia: str, entrada: str,
                  *gic(nb, ("Cg1", "Rg2", "Cg3", "Rg4", "Rg5"), "fdnr"),
                  *op(nb, salida, salida)]
         if bias and "Rg" in signos:
-            # Polarización en paralelo con Ca: da camino de continua al nudo
+            # Polarización en paralelo con Ca: da camino de continua al nodo
             # del FDNR. No forma parte de la H(s) ideal.
             lista.append(Component(ref("R"), "R",
                                    Quantity(signos["Rg"], unidades["R"]),

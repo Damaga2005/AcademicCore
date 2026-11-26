@@ -223,16 +223,29 @@ def test_los_57_items_ci_an_estan_enlazados_y_se_importan():
     enlaces = datos.ITEMS
     assert ids <= set(enlaces), sorted(ids - set(enlaces))
     base = "academic_core.domain.circuits"
+    # CI-16 D10: los motores numpy del ciclo límite salieron del producto a
+    # tests/oraculos; es la única excepción admitida y el ítem debe seguir
+    # teniendo al menos un símbolo en el dominio.
+    fuera_del_producto = {"or": "../../../../tests/oraculos"}
     for item in sorted(ids):
         simbolos, _limite = enlaces[item]
         assert simbolos, item
+        en_dominio = 0
         for s in simbolos:
             modulo, nombre = s.split(":")
             corto, _, resto = modulo.partition(".")
             ruta = datos.PREFIJOS[corto]
-            assert not ruta.startswith(".."), (item, s)        # CI-AN vive en el dominio
+            if ruta.startswith(".."):
+                assert fuera_del_producto.get(corto) == ruta, (item, s)
+                fichero = Path(__file__).parent / "oraculos" / (resto.replace(".", "/") + ".py")
+                assert fichero.is_file(), (item, s)
+                assert re.search(rf"^def {re.escape(nombre)}\(", fichero.read_text(encoding="utf-8"),
+                                 re.MULTILINE), (item, s)
+                continue
+            en_dominio += 1                                    # CI-AN vive en el dominio
             modulo = ".".join(x for x in (base, ruta, resto) if x)
             assert hasattr(importlib.import_module(modulo), nombre), (item, s)
+        assert en_dominio, item
 
 
 # ---------------------------------------------------------------------------

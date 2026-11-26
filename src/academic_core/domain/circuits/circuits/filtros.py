@@ -682,7 +682,7 @@ def frecuencias_naturales(etapa: Etapa, opamp: OpAmpReal | None = None,
 
 def _compara_naturales(etapa: Etapa, naturales) -> tuple:
     """`(coincide, error, en_origen)`: los polos de diseño frente a los del
-    circuito; los del origen se cuentan aparte (nudo flotante en continua)."""
+    circuito; los del origen se cuentan aparte (nodo flotante en continua)."""
     if naturales is None:
         return False, None, 0
     en_origen = sum(1 for p in naturales if p.modulus() == 0)
@@ -2101,7 +2101,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         if sin_gic:
             filas.append(_fila(
                 "Etapas sin realización GIC", ", ".join(map(str, sin_gic)), "",
-                "notch con ωz ≠ ω0 o paso todo: no hay GIC de un nudo para "
+                "notch con ωz ≠ ω0 o paso todo: no hay GIC de un nodo para "
                 "ese numerador; van por KHN"))
     if inversiones:
         filas.append(_fila("Etapas inversoras", inversiones, "",
@@ -2185,7 +2185,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         filas.append(_fila(
             f"{etiqueta_op} · slew rate necesario", op_info.sr_necesario, "V/s",
             "exacto en la salida de cada etapa cuando se certifica; muestreo "
-            "en el resto y en los nudos internos"
+            "en el resto y en los nodos internos"
             + (f"; real = {op_info.sr_real} V/s" if op_info.sr_real is not None
                else "")
             + (f" ({op_info.exacto_motivo})" if op_info.exacto_motivo else "")
@@ -2415,7 +2415,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             detalle_naturales.append(f"etapa {i}: {motivo_i or 'no coinciden'}")
         elif origen_i:
             detalle_naturales.append(
-                f"etapa {i}: más un polo en el origen (nudo sin camino de "
+                f"etapa {i}: más un polo en el origen (nodo sin camino de "
                 "continua del FDNR)")
     verificacion.append((
         "cada etapa: las frecuencias naturales de su circuito (MNA en s) son "
@@ -2582,7 +2582,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
                 estables = False
                 detalle_estab.append(
                     f"{nombre_g}: Re(p) máx = {re_max} rad/s"
-                    + (" (polo en el origen: nudo sin camino de continua)"
+                    + (" (polo en el origen: nodo sin camino de continua)"
                        if re_max == 0 else ""))
         verificacion.append((
             "con el modelo real (macromodelo del op-amp, OTA no ideal y "
@@ -2635,7 +2635,7 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
             verificacion.append((
                 f"ninguna salida {sujeto} pasa de Vsat (exacto en la salida de "
                 "cada etapa cuando se certifica; muestreo en el resto y en los "
-                "nudos internos)",
+                "nodos internos)",
                 mayor <= vsat_lim, f"máximo = {mayor} V; Vsat = {vsat_lim} V"))
 
     transformacion = {
@@ -2693,10 +2693,10 @@ def _disena_filtro(tipo: str, fp, ap_db, fs, as_db, n=None,
         "estabilidad por las frecuencias naturales; la excursión y el slew "
         "rate son exactos en la salida de cada etapa (raíces de la derivada "
         "de |H(jω)|²) cuando la guarda los certifica, y muestreados en el "
-        "resto y en los nudos internos. El offset (Vos, Ib) "
+        "resto y en los nodos internos. El offset (Vos, Ib) "
         "y el ruido (en, in, 4kTR) se calculan con op-amps ideales salvo la "
         "fuente estudiada; el ruido se integra por trapecios. La polarización "
-        "del FDNR da camino de continua al nudo que antes quedaba flotante. "
+        "del FDNR da camino de continua al nodo que antes quedaba flotante. "
         "Tecnologías: RC activo, OTA (gm-C) con seguidor y modelo opcional "
         "ro/GBW, GIC de Antoniou (el notch con ωz ≠ ω0 y el paso todo van por "
         "KHN) y condensadores conmutados (interruptores y op-amps ideales, "

@@ -26,7 +26,7 @@ ideal `T` (su ganancia o razón no depende de `s`: la etiqueta es su símbolo; e
 op-amp ideal no tiene valor que comprobar). Cuando `H` o `F` miden la corriente
 de una L o un C, el transformado lleva un amperímetro de 0 V atribuido a ese
 almacenador. Lo demás (diodos, transistores) se **declara** `UNSUPPORTED`
-(«eso es CI-9/CI-5»). El grafo completo de §6.4 (nudos fusionados,
+(«eso es CI-9/CI-5»). El grafo completo de §6.4 (nodos fusionados,
 `equivalences`, fantasma, contexto con punto Q) sigue siendo trabajo futuro: lo
 que aquí llega es el **grafo de valores**, que es lo que el dibujo simbólico
 pide. Sin Qt.

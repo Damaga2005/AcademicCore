@@ -8,8 +8,8 @@ interruptores y op-amps ideales y asentamiento completo en cada fase) sin
 usar el equivalente:
 
 1. **Red**: condensadores, interruptores de las fases φ1 y φ2 y op-amps
-   ideales. Cada rama conmutada tiene sus dos placas como nudos propios.
-2. **Una fase**: los interruptores cerrados juntan nudos en grupos. Cada
+   ideales. Cada rama conmutada tiene sus dos placas como nodos propios.
+2. **Una fase**: los interruptores cerrados juntan nodos en grupos. Cada
    grupo sin tierra, sin entrada y sin salida de op-amp **conserva su
    carga**; cada op-amp iguala sus dos entradas. Eso da un sistema lineal
    cuadrado y `x_nuevo = A_f·x_viejo + b_f·u`.
@@ -17,7 +17,7 @@ usar el equivalente:
    el periodo): `x[k] = A·x[k−1] + B·u[k]`, `A = A2·A1`, `B = A2·b1 + b2`;
    la salida se lee al final de φ2.
 4. **Respuesta**: `H(z) = c·A·(zI − A)⁻¹·B + c·B` en `z = e^{jωT}`, sobre el
-   estado reducido a los nudos que guardan memoria.
+   estado reducido a los nodos que guardan memoria.
 
 Lo que se declara: la entrada se muestrea y mantiene (S/H) a `fclk`; la
 respuesta es periódica en `fclk` y simétrica respecto de `fclk/2`, así que
@@ -81,7 +81,7 @@ _GUARDA = 15
 @dataclass(frozen=True)
 class RedSC:
     """Red conmutada: `condensadores (a, b, C)`, `interruptores (a, b, fase)`
-    y `opamps (+, −, salida)`; `entrada` es la fuente y `salida` el nudo que
+    y `opamps (+, −, salida)`; `entrada` es la fuente y `salida` el nodo que
     se lee."""
 
     condensadores: tuple
@@ -194,7 +194,7 @@ def _resuelve_real(m: list, rhs: list) -> list:
         piv = max(range(k, n), key=lambda i: abs(a[i][k]))
         if a[piv][k] == 0:
             raise EntradaInvalida("la red conmutada es singular en una fase "
-                                  "(un grupo de nudos sin condensadores)")
+                                  "(un grupo de nodos sin condensadores)")
         a[k], a[piv] = a[piv], a[k]
         b[k], b[piv] = b[piv], b[k]
         for i in range(k + 1, n):
@@ -222,7 +222,7 @@ def _mapa_fase(red: RedSC, fase: int) -> tuple:
     están **abiertos** en esta fase acaban de abrirse y dejan su carga en las
     dos placas, repartida `±q/2`. Va al lado derecho de la conservación de
     carga del grupo que la recibe; si el grupo es tierra, la entrada o la
-    salida de un op-amp, la absorbe el nudo impuesto y no aparece.
+    salida de un op-amp, la absorbe el nodo impuesto y no aparece.
     """
     nudos = red.nudos
     indice = {n: i for i, n in enumerate(nudos)}
@@ -249,7 +249,7 @@ def _mapa_fase(red: RedSC, fase: int) -> tuple:
         motores = [m for m in miembros if m in salidas]
         if len(fijos) + len(motores) > 1:
             raise EntradaInvalida(
-                f"fase {fase}: el grupo {sorted(miembros)} junta dos nudos "
+                f"fase {fase}: el grupo {sorted(miembros)} junta dos nodos "
                 "impuestos (tierra, entrada o salida de op-amp)")
         if "0" in miembros:
             tipo[g] = "tierra"
@@ -273,7 +273,7 @@ def _mapa_fase(red: RedSC, fase: int) -> tuple:
     incognitas = [g for g in grupos if tipo[g] in ("op-amp", "flotante")]
     col = {g: i for i, g in enumerate(incognitas)}
     filas_m = []
-    filas_r = []     # columnas: nudos viejos, u y la constante de inyección
+    filas_r = []     # columnas: nodos viejos, u y la constante de inyección
     ncol = len(nudos) + 2
 
     def termino(fila_m, fila_r, grupo, coef):
@@ -367,10 +367,10 @@ def _atenua(a: list, b: list, o: list, alfa: Decimal) -> tuple:
     """Un primer orden por fase sobre el estado que guarda memoria.
 
     `A ← (1−α)·I + α·A`, `b ← α·b`, `o ← α·o`. Se aplica al mapa ya
-    reducido: los nudos que cada fase fuerza a tierra, a la entrada o a la
+    reducido: los nodos que cada fase fuerza a tierra, a la entrada o a la
     salida de un op-amp no guardan estado —su constante de tiempo la fija el
     interruptor, no el op-amp— y por eso no se interpolan (si se hiciera, un
-    nudo a tierra «recordaría» su tensión anterior y aparecerían polos que
+    nodo a tierra «recordaría» su tensión anterior y aparecerían polos que
     no existen).
     """
     beta = _UNO - alfa
@@ -381,7 +381,7 @@ def _atenua(a: list, b: list, o: list, alfa: Decimal) -> tuple:
 
 
 def _periodo(red: RedSC) -> tuple:
-    """`(A, B, O, nudos)` del periodo completo (φ1 y después φ2)."""
+    """`(A, B, O, nodos)` del periodo completo (φ1 y después φ2)."""
     a1, b1, o1 = _mapa_fase(red, 1)
     a2, b2, o2 = _mapa_fase(red, 2)
     a = _producto(a2, a1)
@@ -395,9 +395,9 @@ def _periodo(red: RedSC) -> tuple:
 def _reducido(red: RedSC, fclk=None) -> tuple:
     a, b, o, nudos = _periodo(red)
     n = len(nudos)
-    # Estado mínimo: fuera los nudos que no guardan nada. Un nudo con la
+    # Estado mínimo: fuera los nodos que no guardan nada. Un nodo con la
     # columna nula no influye en nada (ni en la salida) y uno con la fila
-    # nula y sin entrada vale siempre 0: son nudos que cada fase fuerza a
+    # nula y sin entrada vale siempre 0: son nodos que cada fase fuerza a
     # tierra, a la entrada o a la salida de un op-amp. Quitarlos es exacto
     # (no cambia ni H(z) ni los polos) y evita que el modelo de GBW les
     # invente una memoria que no tienen.
@@ -519,7 +519,7 @@ def offset_sc(red: RedSC, fclk=None) -> tuple:
     if red.q_inyeccion is None:
         return _CERO, "sin inyección de carga (interruptores ideales)"
     if not any(x != 0 for x in o_r) and o_out == 0:
-        return _CERO, "la inyección no llega a ningún nudo que guarde memoria"
+        return _CERO, "la inyección no llega a ningún nodo que guarde memoria"
     n = len(a_rr)
     m = [[(_UNO if i == j else _CERO) - a_rr[i][j] for j in range(n)]
          for i in range(n)]

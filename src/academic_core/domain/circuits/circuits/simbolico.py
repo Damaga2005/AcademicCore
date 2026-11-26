@@ -682,7 +682,7 @@ def _excitado(circuito: Circuit, entrada: str, comun: str):
 
     Fuerza la fuente de tensión entre ``entrada`` y ``común`` a 1 V —el cociente
     no depende de la amplitud, pero así no hay fuente nula ni desfase que entren
-    en él— y garantiza un nudo de referencia ``0``. R, L y C se conservan tal
+    en él— y garantiza un nodo de referencia ``0``. R, L y C se conservan tal
     cual: el motor las lleva a `R`, `jωL` y `1/(jωC)` con su propio `ω`.
 
     Devuelve ``(circuito, ref_fuente)``; ``(None, None)`` si la rama de entrada
@@ -814,7 +814,7 @@ def _reduce(bordes: list, rp: str, rn: str, pasos: list):
         if len(bordes) <= 1:
             return bordes, pasos
         hecho = False
-        # 1) paralelo: dos ramas entre los mismos dos nudos
+        # 1) paralelo: dos ramas entre los mismos dos nodos
         for i in range(len(bordes)):
             for j in range(i + 1, len(bordes)):
                 if frozenset((bordes[i][0], bordes[i][1])) == \
@@ -830,7 +830,7 @@ def _reduce(bordes: list, rp: str, rn: str, pasos: list):
                 break
         if hecho:
             continue
-        # 2) serie: un nudo interior de grado 2 entre dos vecinos distintos
+        # 2) serie: un nodo interior de grado 2 entre dos vecinos distintos
         grado: dict = {}
         for u, v, _e in bordes:
             grado[u] = grado.get(u, 0) + 1

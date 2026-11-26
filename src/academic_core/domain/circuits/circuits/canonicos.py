@@ -58,7 +58,7 @@ def gauss(A: list[list[Fraction]], b: list[Fraction]) -> list[Fraction]:
     de sus no nulos y en cada paso se elimina la columna con **menos filas
     vivas** (empate: la de menor índice), con el pivote de **mayor módulo**
     en ella (empate: la fila de menor índice). Antes, columnas en orden y
-    O(n³) también sobre los ceros: 100 ms en una escalera de 100 nudos, cuyos
+    O(n³) también sobre los ceros: 100 ms en una escalera de 100 nodos, cuyos
     nombres en orden lexicográfico (n0, n1, n10, n100…) además rellenaban la
     matriz. Con fracciones exactas el orden no cambia la solución. Un sistema
     sin solución única da `ZeroDivisionError`, como antes. Es una
