@@ -69,7 +69,10 @@ def test_op_100_nodos_motor_lineal():
 def test_op_100_nodos_por_corre():
     from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     c = escalera(100)
-    t = _mide(lambda: corre(c, Analisis("OP")), 3)
+    # CI-16 (2026-11-26): el mejor de 15, no de 3. El ruido de la máquina solo suma; con 3
+    # vueltas el mínimo oscilaba 15–33 ms en el contenedor (13–16 ms el mejor de 30). El
+    # umbral de 20 ms no cambia.
+    t = _mide(lambda: corre(c, Analisis("OP")), 15)
     print(f"OP 100 nodos (corre, sellado CI-1): {t * 1000:.1f} ms")
     assert t < 0.020
 
