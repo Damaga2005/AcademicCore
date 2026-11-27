@@ -159,6 +159,11 @@ class DigitalDesign:
                     out.append(f"{gid}: pin {pin} sin conectar")
         return out
 
+    def drc(self, max_fanout: int = 8) -> tuple:
+        """DRC básico de DL-0 (``domain.digital.drc``): hallazgos ordenados, errores primero."""
+        from academic_core.domain.digital.drc import check_design
+        return check_design(self.elements, self.wires, max_fanout=max_fanout)
+
     def build(self) -> DigitalCircuit:
         problems = self.problems()
         if problems:

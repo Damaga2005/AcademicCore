@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-11-27 - Diseño Digital, DL-0 empezada (no cerrada): expresiones, tabla de verdad, canónicas y DRC
+
+- Primer código del laboratorio de Diseño Digital, en el paquete nuevo `domain/digital/` (D17).
+  El motor certificado F8-Q (`domain/circuits/digital`) no se toca; solo se importa.
+- `boolean/expr.py`: `BoolExpr` inmutable (Not, And, Or, Xor, Xnor, Nand, Nor, Implies, Iff);
+  And/Or/Xor aplanados y ordenados; topes de profundidad y tamaño.
+- `boolean/parse.py`: lector con las notaciones de §4.2 y errores en español con posición
+  (`BoolParseError`, `AC-VAL-001`); `parse_function` para `F(A,B,C)=…`, `Σm`, `ΠM`, `d(…)`.
+  `V/F/H/L` como constantes, solo con `letras_constantes=True`.
+- `boolean/truth.py`: tabla de verdad por máscaras de bits (hasta 20 variables), orden binario
+  y Gray, varias salidas, indiferentes, columnas intermedias, digest `dl-truth-table/1`.
+- `boolean/canonical.py`: minitérminos, maxitérminos, SOP/POS canónicas, Σm↔ΠM, pasos
+  «tabla → función» y expansión con `(X + X')`; cada paso se verifica o se lanza `AC-INT-001`.
+- `drc.py` + `DigitalDesign.drc()`: DRC básico (8 reglas de §6.4 y una extra; DRC-02 y DRC-08
+  no aplicables al formato `digital-design/1`).
+- Pruebas: `tests/test_dl0_boolean.py` (132) y `tests/test_dl0_drc.py` (22), 154 passed en
+  local. Oráculos: motor F8-Q simulando el circuito equivalente, `eval` de Python, evaluación
+  recursiva y definición aritmética. Dos mutaciones manuales detectadas. Regresión local
+  (F8-Q, editor digital con UI offscreen, arquitectura, E0, DL-0): 1124 passed, 3 skipped; las
+  3 omitidas (guardianes F8-Q frente a `0cf3554`) pasan tras traer el historial completo.
+  Suite completa y CI de GitHub: no ejecutadas.
+- Defectos encontrados y corregidos durante la fase: 200 paréntesis desbordaban la pila
+  (tope 100), `O·R` yuxtapuesto se imprimía como la palabra clave OR, y el DRC aceptaba
+  puertas de más de 8 entradas.
+- **Sin hacer**: validación contra soluciones oficiales (regla 11, 0 casos: el proxy bloquea
+  `ocw.mit.edu`), notación de origen del usuario, tabla desde circuito, exportación salvo
+  Markdown, CI remota. Matriz: `docs/labs/DIGITAL_DL0_MATRIX.md`.
+
 ## 2026-11-24 - Circuitos, CI-16 B2: términos dobles en la búsqueda
 
 - «ripple» no encontraba las calculadoras de «rizado», ni «slew rate» la de «slew», y la paleta

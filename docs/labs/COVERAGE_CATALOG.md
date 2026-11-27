@@ -1038,7 +1038,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 # 6. DIGITAL_DESIGN_LAB
 
 ## D-01 Álgebra de Boole
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_PARCIAL (2026-11-27, DL-0): variables y operadores AND/OR/NOT/NAND/NOR/XOR/XNOR/→/↔ con lector y tabla de verdad; leyes, De Morgan, absorción, consenso, dualidad y reescritura con traza siguen pendientes (DL-1). Ver `DIGITAL_DL0_MATRIX.md`.**
 
 - variables;
 - AND/OR/NOT;
@@ -1052,7 +1052,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - reescritura con traza.
 
 ## D-02 Representaciones
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla, minitérminos, maxitérminos, SOP/POS canónicas y don't-care implementados y probados en casos nombrados y expresiones generadas (oráculo F8-Q); 0 casos de regla 11; tabla desde circuito pendiente. Ver `DIGITAL_DL0_MATRIX.md`.**
 
 - expresión;
 - tabla;
