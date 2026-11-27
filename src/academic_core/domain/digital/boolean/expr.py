@@ -290,20 +290,88 @@ _PREC = {Const: 9, Var: 9, Not: 9, Nand: 9, Nor: 9, And: 5, Xor: 4, Xnor: 4,
          Or: 3, Implies: 2, Iff: 1}
 _STYLES = {
     "unicode": {"and": "·", "or": " + ", "xor": " ⊕ ", "xnor": " ⊙ ", "imp": " → ",
-                "iff": " ↔ ", "not": "'"},
+                "iff": " ↔ ", "not": "'", "juxt": True},
     "ascii": {"and": "*", "or": " + ", "xor": " ^ ", "xnor": " XNOR ", "imp": " -> ",
-              "iff": " <-> ", "not": "'"},
+              "iff": " <-> ", "not": "'", "juxt": True},
+}
+#: Símbolos admitidos por operador en una :class:`Notacion` (los mismos que lee el lector).
+NOT_POSTFIX = ("'", "’", "′", "\u0305")
+NOT_PREFIX = ("¬", "!", "~", "NOT", "not")
+SIMBOLOS = {
+    "not": NOT_POSTFIX + NOT_PREFIX,
+    "and": ("", "·", "⋅", "∙", "*", "&", "∧", "AND", "and"),
+    "or": ("+", "|", "∨", "OR", "or"),
+    "xor": ("⊕", "^", "XOR", "xor"),
+    "xnor": ("⊙", "XNOR", "xnor"),
+    "imp": ("→", "->", "=>", "⇒", "IMPLIES", "implies"),
+    "iff": ("↔", "<->", "<=>", "⇔", "IFF", "iff"),
 }
 
 
-def to_text(e: BoolExpr, style: str = "unicode", compact: bool = True) -> str:
+class Notacion:
+    """Símbolos que eligió el usuario para cada operador (§4.1, «notación de origen»).
+
+    ``and_ == ""`` significa yuxtaposición (``AB``). La barra combinada
+    (``"\u0305"``) solo puede ir sobre una letra o constante: sobre una
+    subexpresión se escribe ``(…)'``, porque en texto plano no hay barra larga.
+    El orden de los operandos sigue siendo el canónico del árbol.
+    """
+
+    __slots__ = ("and_", "iff", "imp", "not_", "or_", "xnor", "xor")
+
+    def __init__(self, not_: str = "'", and_: str = "", or_: str = "+", xor: str = "⊕",
+                 xnor: str = "⊙", imp: str = "→", iff: str = "↔"):
+        vals = {"not": not_, "and": and_, "or": or_, "xor": xor, "xnor": xnor,
+                "imp": imp, "iff": iff}
+        for k, v in vals.items():
+            if v not in SIMBOLOS[k]:
+                raise _bad(f"símbolo no admitido para {k.upper()}: {v!r}")
+        for name, v in zip(("not_", "and_", "or_", "xor", "xnor", "imp", "iff"), vals.values()):
+            object.__setattr__(self, name, v)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("Notacion es inmutable")
+
+    def __eq__(self, other):
+        return isinstance(other, Notacion) and self._t() == other._t()
+
+    def __hash__(self):
+        return hash(self._t())
+
+    def _t(self):
+        return (self.not_, self.and_, self.or_, self.xor, self.xnor, self.imp, self.iff)
+
+    def __repr__(self):
+        return "Notacion(" + ", ".join(repr(x) for x in self._t()) + ")"
+
+    def _style(self) -> dict:
+        def infix(sym: str) -> str:
+            return f" {sym} "
+        and_sym = self.and_
+        if and_sym.isalpha():
+            and_sym = f" {and_sym} "
+        return {"and": and_sym or "·", "or": infix(self.or_), "xor": infix(self.xor),
+                "xnor": infix(self.xnor), "imp": infix(self.imp), "iff": infix(self.iff),
+                "not": self.not_,
+                # «NOT» como prefijo no se puede yuxtaponer («ANOT B» serían letras).
+                "juxt": self.and_ == "" and self.not_ not in ("NOT", "not")}
+
+
+def to_text(e: BoolExpr, style: str = "unicode", compact: bool = True,
+            notacion: Notacion | None = None) -> str:
     """Texto que el lector vuelve a leer como la misma expresión (``parse(to_text(e)) == e``).
 
     ``compact`` escribe la yuxtaposición (``AB'C``) cuando todos los factores
     de un producto son literales; si no, usa el símbolo de AND. Los paréntesis
     se ponen cuando la precedencia lo exige y **siempre** entre operadores del
-    mismo nivel, para que nunca haya ambigüedad.
+    mismo nivel, para que nunca haya ambigüedad. Con ``notacion`` se usan los
+    símbolos del usuario (y ``style`` se ignora).
     """
+    if notacion is not None:
+        if not isinstance(notacion, Notacion):
+            raise _bad("notacion debe ser una Notacion")
+        st = notacion._style()
+        return _txt(e, st, compact and st["juxt"])
     if style not in _STYLES:
         raise _bad(f"estilo desconocido: {style!r}")
     return _txt(e, _STYLES[style], compact)
@@ -313,6 +381,25 @@ def _lit(e: BoolExpr) -> bool:
     return isinstance(e, Var) or (isinstance(e, Not) and isinstance(e.arg, Var))
 
 
+def _neg(inner_txt: str, arg: BoolExpr, sym: str) -> str:
+    atomic = _PREC[type(arg)] == 9
+    if sym in NOT_PREFIX:
+        body = inner_txt if atomic else f"({inner_txt})"
+        return f"{sym} {body}" if sym.isalpha() else f"{sym}{body}"
+    if sym == "\u0305":
+        if isinstance(arg, (Var, Const)) or (isinstance(arg, Not) and inner_txt.endswith("\u0305")
+                                             and isinstance(_base(arg), (Var, Const))):
+            return f"{inner_txt}\u0305"
+        sym = "'"
+    return f"{inner_txt}{sym}" if atomic else f"({inner_txt}){sym}"
+
+
+def _base(e: BoolExpr) -> BoolExpr:
+    while isinstance(e, Not):
+        e = e.arg
+    return e
+
+
 def _txt(e: BoolExpr, s: dict, compact: bool) -> str:
     t = type(e)
     if t is Const:
@@ -320,8 +407,7 @@ def _txt(e: BoolExpr, s: dict, compact: bool) -> str:
     if t is Var:
         return e.name
     if t is Not:
-        inner = _txt(e.arg, s, compact)
-        return f"{inner}{s['not']}" if _PREC[type(e.arg)] == 9 else f"({inner}){s['not']}"
+        return _neg(_txt(e.arg, s, compact), e.arg, s["not"])
     if t in (Nand, Nor) or (t is Xnor and len(e.args) > 2):
         return f"{t.__name__.upper()}({', '.join(_txt(a, s, compact) for a in e.args)})"
     p = _PREC[t]

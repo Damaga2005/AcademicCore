@@ -164,6 +164,15 @@ class DigitalDesign:
         from academic_core.domain.digital.drc import check_design
         return check_design(self.elements, self.wires, max_fanout=max_fanout)
 
+    def funcion(self):
+        """Expresión booleana de cada salida (DL-0): ``domain.digital.circuit_expr``."""
+        from academic_core.domain.digital.circuit_expr import design_to_exprs
+        return design_to_exprs(self.elements, self.wires)
+
+    def tabla_de_verdad(self):
+        """Tabla de verdad del circuito dibujado; falla si el DRC encuentra errores."""
+        return self.funcion().tabla()
+
     def build(self) -> DigitalCircuit:
         problems = self.problems()
         if problems:

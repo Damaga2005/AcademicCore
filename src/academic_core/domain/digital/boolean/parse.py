@@ -49,6 +49,7 @@ from academic_core.domain.digital.boolean.expr import (
     Nand,
     Nor,
     Not,
+    Notacion,
     Or,
     Var,
     Xnor,
@@ -200,6 +201,7 @@ class _Parser:
         self.i = 0
         self.text = text
         self.depth = 0
+        self.juxt_pos: int | None = None  # primera yuxtaposición (para la notación)
 
     # utilidades -----------------------------------------------------------------
     def peek(self, off: int = 0) -> _Tok | None:
@@ -321,6 +323,8 @@ class _Parser:
                 self.need_operand(op)
                 items.append(self.unary())
             elif self._starts_operand():  # yuxtaposición
+                if self.juxt_pos is None:
+                    self.juxt_pos = self.peek().pos
                 items.append(self.unary())
             else:
                 break
@@ -409,13 +413,53 @@ def op_kind(tok: _Tok) -> str:
 
 def parse_expr(text: str, *, letras_constantes: bool = False) -> BoolExpr:
     """Lee una expresión booleana. Errores: ``BoolParseError`` (posición 1-based)."""
+    return _parse(text, letras_constantes)[0]
+
+
+def parse_con_notacion(text: str, *, letras_constantes: bool = False
+                       ) -> tuple[BoolExpr, Notacion]:
+    """Como :func:`parse_expr`, y además la :class:`Notacion` del usuario: para cada
+    operador, el **primer** símbolo que aparece en el texto (la yuxtaposición
+    cuenta como AND ``""``). Los operadores que no aparecen toman el valor por
+    defecto de ``Notacion()``. Con ``to_text(e, notacion=n)`` los pasos se
+    escriben con esos símbolos (§4.1)."""
+    expr, toks, parser = _parse(text, letras_constantes)
+    first: dict[str, tuple[int, str]] = {}
+
+    def see(kind: str, pos: int, sym: str) -> None:
+        if kind not in first or pos < first[kind][0]:
+            first[kind] = (pos, sym)
+
+    kinds = {"NOTPRE": "not", "NOTPOST": "not", "AND": "and", "OR": "or", "XOR": "xor",
+             "XNOR": "xnor", "IMP": "imp", "IFF": "iff"}
+    for t in toks:
+        kind = _KW_KIND.get(t.value) if t.kind == "KW" else t.kind
+        if kind not in kinds:
+            continue
+        sym = t.text
+        if t.kind == "KW":
+            sym = t.value.lower() if t.text.islower() else t.value
+        elif t.kind == "NOTPOST" and sym not in ("'", "’", "′"):
+            sym = "\u0305"  # barra combinada (o letra precompuesta con macrón)
+        see(kinds[kind], t.pos, sym)
+    if parser.juxt_pos is not None:
+        see("and", parser.juxt_pos, "")
+    args = {k: v[1] for k, v in first.items()}
+    return expr, Notacion(not_=args.get("not", "'"), and_=args.get("and", ""),
+                          or_=args.get("or", "+"), xor=args.get("xor", "⊕"),
+                          xnor=args.get("xnor", "⊙"), imp=args.get("imp", "→"),
+                          iff=args.get("iff", "↔"))
+
+
+def _parse(text: str, letras_constantes: bool):
     if not isinstance(text, str):
         raise BoolParseError(f"se esperaba texto, no {type(text).__name__}")
     if len(text) > MAX_TEXT:
         raise BoolParseError(f"la expresión es demasiado larga (máximo {MAX_TEXT} caracteres)")
     toks = _tokenize(text, letras_constantes)
+    parser = _Parser(toks, text)
     try:
-        return _Parser(toks, text).parse()
+        return parser.parse(), toks, parser
     except RecursionError:  # red de seguridad: nunca una excepción cruda
         raise BoolParseError("la expresión anida demasiado para leerla") from None
     except BoolParseError:

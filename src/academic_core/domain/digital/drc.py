@@ -28,8 +28,10 @@ DRC-07    Nombre no válido / referencia inexistente     error       hecha
 DRC-08    Bus con anchuras incompatibles                error       **no aplicable**:
                                                                     no hay buses (DL-3)
 DRC-09    Puerta con entradas repetidas                 info        hecha
-DRC-10    Lógica redundante evidente (``x`` y ``x'``)   info        hecha (solo el patrón
-                                                                    estructural NOT directo)
+DRC-10    Lógica redundante                             info        hecha: patrón ``x``/``x'``
+                                                                    y, por tabla, puertas
+                                                                    constantes o iguales a
+                                                                    una entrada
 DRC-11    Pin fuera del rango de la puerta / tipo       error       hecha (extra)
           desconocido
 ========  ============================================  ==========  ==================
@@ -194,7 +196,51 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                          "bucle combinacional entre " + ", ".join(comp),
                          "rompe la realimentación (no hay biestables hasta DL-8)"))
 
+    # DRC-10 (semántico): con el diseño sin errores, cada puerta se traduce a expresión
+    # y se mira su tabla: salida constante, o igual a una entrada (o a su negación).
+    if not any(h.gravedad == "error" for h in out) and gates:
+        out.extend(_redundancias(elements, src_of, gates,
+                                 {h.elemento for h in out if h.regla in ("DRC-09", "DRC-10")}))
+
     return tuple(sorted(out, key=_sort_key))
+
+
+def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
+    from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
+    from academic_core.domain.digital.circuit_expr import exprs_sin_comprobar
+
+    f = exprs_sin_comprobar(elements, [(s, d, p) for (d, p), s in src_of.items()])
+    if len(f.orden) > MAX_VARIABLES:
+        return []
+    tt = truth_table(dict(f.exprs), f.orden)
+    nombre = {v: i for i, v in f.variables}
+    full = tt.full
+    cols = {v: truth_table(_var(v), f.orden).ones[0] for v in f.orden}
+    out = []
+    for g in sorted(gates):
+        if g in ya:
+            continue
+        m = tt.ones[tt.outputs.index(g)]
+        if m in (0, full):
+            out.append(Hallazgo("info", "DRC-10", g,
+                                f"{gates[g][0]} vale siempre {1 if m else 0} para cualquier entrada",
+                                "sustitúyela por la constante o revisa el cableado"))
+            continue
+        if gates[g] == ("NOT", 1) and src_of.get((g, 0)) in nombre:
+            continue  # un inversor de una entrada es su negación por diseño
+        for v, c in cols.items():
+            if m in (c, full ^ c) and not (len(f.orden) == 1 and gates[g][0] == "NOT"):
+                neg = "" if m == c else " negada"
+                out.append(Hallazgo("info", "DRC-10", g,
+                                    f"{gates[g][0]} equivale a la entrada {nombre[v]}{neg}",
+                                    "la puerta es redundante: simplifica la lógica"))
+                break
+    return out
+
+
+def _var(name: str):
+    from academic_core.domain.digital.boolean.expr import Var
+    return Var(name)
 
 
 def _sccs(succ: Mapping[str, list[str]]) -> list[list[str]]:

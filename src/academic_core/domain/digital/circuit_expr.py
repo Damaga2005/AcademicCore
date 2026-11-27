@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: MIT
+"""Del circuito dibujado (``digital-design/1``) a expresiones booleanas (DL-0, §5.1).
+
+«La tabla de verdad se genera desde una expresión **y** desde un circuito
+dibujado, y ambas coinciden» (§18.2, criterio 4). Este módulo es el puente:
+cada puerta se convierte en una :class:`BoolExpr` sobre las entradas, en orden
+topológico (sin recursión), y la tabla sale de ``truth_table``.
+
+Reglas:
+
+- Solo se traduce un diseño **sin errores de DRC** (falla cerrado: un pin
+  suelto o un bucle no tienen función booleana).
+- Toda entrada (INPUT) es una variable, sea cual sea su estímulo.
+- Nombre de variable: el id de la entrada si ya es un nombre válido (``A``,
+  ``x1``); si no (``in1``), la primera letra libre ``A…Z``, ``a…z``. La
+  correspondencia se devuelve para mostrarla.
+- Salidas: las puertas cuya salida no alimenta nada (``digital-design/1`` no
+  tiene bloques de salida). ``todas=True`` devuelve también las intermedias.
+"""
+
+from __future__ import annotations
+
+import string
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from academic_core.domain.digital.boolean.expr import (
+    VAR_RE,
+    And,
+    BoolExpr,
+    Nand,
+    Nor,
+    Not,
+    Or,
+    Var,
+    Xnor,
+    Xor,
+    _natural,
+)
+from academic_core.errors import ValidationError
+
+INPUT = "INPUT"
+_GATE = {"AND": And, "OR": Or, "XOR": Xor, "XNOR": Xnor, "NAND": Nand, "NOR": Nor}
+_LETTERS = string.ascii_uppercase + string.ascii_lowercase
+
+
+def _bad(msg: str) -> ValidationError:
+    return ValidationError(f"INVALID_DESIGN: {msg}")
+
+
+@dataclass(frozen=True)
+class FuncionCircuito:
+    """Resultado de traducir un diseño: expresión por salida y nombres de variables."""
+
+    salidas: tuple[str, ...]                  # ids de puerta, en orden natural
+    exprs: Mapping[str, BoolExpr]             # id de puerta → expresión
+    variables: tuple[tuple[str, str], ...]    # (id de entrada, variable)
+
+    @property
+    def orden(self) -> tuple[str, ...]:
+        return tuple(v for _, v in self.variables)
+
+    def tabla(self):
+        from academic_core.domain.digital.boolean.truth import truth_table
+        return truth_table({s: self.exprs[s] for s in self.salidas}, self.orden)
+
+
+def nombres_de_variables(input_ids: Iterable[str]) -> tuple[tuple[str, str], ...]:
+    ids = sorted(input_ids, key=lambda s: (_natural(s), s))
+    used = {i for i in ids if VAR_RE.fullmatch(i)}
+    free = (c for c in _LETTERS if c not in used)
+    out = []
+    for i in ids:
+        if VAR_RE.fullmatch(i):
+            out.append((i, i))
+        else:
+            try:
+                out.append((i, next(free)))
+            except StopIteration:
+                raise _bad("demasiadas entradas para nombrarlas con una letra") from None
+    return tuple(out)
+
+
+def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> FuncionCircuito:
+    """Traducción sin pasar el DRC (lo usa el propio DRC). Supone un diseño válido."""
+    names = nombres_de_variables(e for e, d in elements.items() if d.get("type") == INPUT)
+    var_of = dict(names)
+    src: dict[tuple[str, int], str] = {}
+    fanout: dict[str, int] = {}
+    for s, d, p in wires:
+        src[(d, p)] = s
+        fanout[s] = fanout.get(s, 0) + 1
+    gates = {g: e for g, e in elements.items() if e.get("type") != INPUT}
+    deps = {g: {src[(g, p)] for p in range(int(e["n"]))} & set(gates) for g, e in gates.items()}
+    exprs: dict[str, BoolExpr] = {}
+    ready = sorted((g for g, d in deps.items() if not d), key=lambda s: (_natural(s), s))
+    pending = {g: set(d) for g, d in deps.items()}
+    users: dict[str, list[str]] = {g: [] for g in gates}
+    for g, d in deps.items():
+        for x in d:
+            users[x].append(g)
+    while ready:
+        g = ready.pop()
+        e = gates[g]
+        ins = [exprs[s] if s in gates else Var(var_of[s]) for s in
+               (src[(g, p)] for p in range(int(e["n"])))]
+        exprs[g] = Not(ins[0]) if e["type"] == "NOT" else _GATE[e["type"]](*ins)
+        for u in users[g]:
+            pending[u].discard(g)
+            if not pending[u]:
+                ready.append(u)
+    if len(exprs) != len(gates):
+        raise _bad("el diseño tiene un bucle combinacional")
+    outs = tuple(sorted((g for g in gates if fanout.get(g, 0) == 0),
+                        key=lambda s: (_natural(s), s)))
+    return FuncionCircuito(outs, exprs, names)
+
+
+def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
+                    todas: bool = False) -> FuncionCircuito:
+    """Expresiones del circuito. Lanza ``ValidationError`` si el DRC da algún error."""
+    from academic_core.domain.digital.drc import check_design
+
+    wires = list(wires)
+    errores = [h for h in check_design(elements, wires) if h.gravedad == "error"]
+    if errores:
+        raise _bad("el circuito tiene errores de diseño y no define una función: "
+                   + "; ".join(f"{h.elemento}: {h.mensaje}" for h in errores[:4]))
+    if not any(e.get("type") != INPUT for e in elements.values()):
+        raise _bad("añade al menos una puerta")
+    f = exprs_sin_comprobar(elements, wires)
+    if todas:
+        allg = tuple(sorted(f.exprs, key=lambda s: (_natural(s), s)))
+        return FuncionCircuito(allg, f.exprs, f.variables)
+    return f
+

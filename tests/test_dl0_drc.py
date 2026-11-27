@@ -119,9 +119,13 @@ def test_drc10_x_y_su_negacion(kind, val):
     assert rules(found) == ["DRC-10"] and f"vale siempre {val}" in found[0].mensaje
 
 
-def test_drc10_no_salta_en_xor_ni_sin_patron():
+def test_drc10_xor_de_x_y_su_negacion_por_tabla_y_sin_patron():
+    # XOR(a, a') no entra en el patrón estructural (solo AND/NAND/OR/NOR), pero la
+    # comprobación por tabla ve que vale siempre 1.
     els = {"a": IN, "b": IN, "n": g("NOT", 1), "x": g("XOR")}
-    assert "DRC-10" not in rules(check_design(els, [("a", "n", 0), ("a", "x", 0), ("n", "x", 1)]))
+    found = [h for h in check_design(els, [("a", "n", 0), ("a", "x", 0), ("n", "x", 1)])
+             if h.regla == "DRC-10"]
+    assert len(found) == 1 and "vale siempre 1" in found[0].mensaje
     els["x"] = g("AND")
     w = [("b", "n", 0), ("a", "x", 0), ("n", "x", 1)]
     assert "DRC-10" not in rules(check_design(els, w))

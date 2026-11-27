@@ -3,14 +3,17 @@
 Fecha: 2026-11-27. Rama: `claude/determined-goldberg-40feca` (sale de `main` en `ea5d761`).
 Alcance de DL-0 según `DIGITAL_DESIGN_LAB.md` §19: «Estructura de módulos, `BoolExpr`, lector de
 expresiones con errores en español, tabla de verdad, minitérminos/maxitérminos, canónicas, DRC
-básico». **DL-0 no está cerrada**: quedan los huecos DL0-04 y DL0-13, las filas parciales y la CI
-remota. La regla 11 tiene ya 20 casos que coinciden y 6 sin soporte (§4).
+básico». **Estado (2026-11-27): DL-0 hecha en su alcance, no certificada.** Todas las filas de §2
+están hechas o declaradas no aplicables con motivo; la CI de GitHub no se ha ejecutado (solo corre
+en `push` a `main` o en un PR contra `main`) y la suite completa del repositorio tampoco. La regla
+11 tiene 20 casos que coinciden y 6 «sin soporte» que pertenecen a DL-2 (§4).
 
 ## 1. Comprobaciones ejecutadas (local, Linux, Python 3.13, sin CI)
 
 | Comando | Resultado |
 |---|---|
-| `PYTHONPATH=src python -m pytest tests/test_dl0_boolean.py tests/test_dl0_drc.py -q -p no:cacheprovider` | 154 passed |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_boolean.py tests/test_dl0_drc.py -q -p no:cacheprovider` | 154 passed (primera entrega) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_*.py -q -p no:cacheprovider` (con `test_dl0_cierre.py` y la validación oficial) | 207 passed (cierre de huecos, 2026-11-27) |
 | `ruff check src/academic_core/domain/digital tests/test_dl0_*.py` | sin hallazgos |
 | Regresión: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_*f8q*.py tests/test_digital*.py tests/test_architecture.py tests/test_mathlab_arch.py tests/test_dl0_*.py tests/test_e0*.py -q -p no:cacheprovider` | 1124 passed, 3 skipped (los 3 guardianes «F8-Q intacto» frente a `0cf3554`, omitidos por clon superficial) |
 | Mutación manual (no versionada): `→` cambiado por OR en `truth._mask`; XNOR sin invertir | ambas mutaciones hacen fallar pruebas (oráculo F8-Q y digest); código restaurado → 154 passed |
@@ -27,8 +30,8 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 | DL0-01 | Estructura de módulos en `domain/digital/` (D17, §23.5), sin tocar F8-Q | `domain/digital/{__init__,drc}.py`, `domain/digital/boolean/{expr,parse,truth,canonical}.py` | `test_paquete_digital_puro_y_sin_float`, `test_architecture.py` | AST: sin float, sin `application`/`ui`/Qt | hecho |
 | DL0-02 | `BoolExpr` inmutable y *hashable*, And/Or/Xor n-arios aplanados y ordenados (§4.1) | `boolean/expr.py` | §1 de `test_dl0_boolean.py` (7 pruebas) | — | hecho |
 | DL0-03 | Operadores Not, And, Or, Xor, Xnor, Nand, Nor, Implies, Iff (§4.1) | `boolean/expr.py` | tablas frente a oráculos (DL0-09) | F8-Q, `eval` | hecho |
-| DL0-04 | Conservar la notación de origen del usuario para mostrarla igual (§4.1) | — | — | — | **hueco**: el árbol es canónico; `to_text` reimprime con estilo `unicode`/`ascii`, no con los símbolos que escribió el usuario |
-| DL0-05 | Lector: todas las notaciones de la tabla de §4.2 | `boolean/parse.py` | `test_notaciones_*`, `test_otras_notaciones`, `test_constantes_y_agrupacion`, `test_yuxtaposicion_y_subindices` | — | **parcial**: `V/F/H/L` como constantes solo con `letras_constantes=True` (decisión de DL-0: chocan con `F(A,B)=` y con variables de esas letras). Barra combinada solo por letra (no hay barra larga en texto plano) |
+| DL0-04 | Conservar la notación de origen del usuario para mostrarla igual (§4.1) | `parse_con_notacion`, `Notacion`, `to_text(notacion=…)` | `test_notacion_*` de `test_dl0_cierre.py` (8 + propiedad 150 × 4) | ida y vuelta por el lector | hecho para los **símbolos** de cada operador (primer símbolo usado; la yuxtaposición cuenta). Límite declarado: el orden de los operandos es el canónico del árbol, no el que tecleó el usuario; la barra sobre una subexpresión se escribe `(…)'` |
+| DL0-05 | Lector: todas las notaciones de la tabla de §4.2 | `boolean/parse.py` | `test_notaciones_*`, `test_otras_notaciones`, `test_constantes_y_agrupacion`, `test_yuxtaposicion_y_subindices` | — | hecho, con una decisión documentada: `V/F/H/L` como constantes solo con `letras_constantes=True` (chocan con `F(A,B)=` y con variables de esas letras). Barra combinada por letra (no hay barra larga en texto plano) |
 | DL0-06 | Precedencia NOT > AND > XOR > OR (§4.2); → y ↔ por debajo | `boolean/parse.py` | `test_precedencia` (11 casos) | — | hecho |
 | DL0-07 | Errores con posición y mensaje en español, nunca excepción cruda (§4.2) | `BoolParseError` (`AC-VAL-001`) | `test_errores_con_posicion` (21), `test_mensajes_sin_ingles`, `test_fuzz_solo_lanza_boolparseerror` (3000 textos, semilla fija) | fuzz | hecho en lo probado |
 | DL0-08 | Entradas hostiles (§18 «Seguridad») | topes `MAX_TEXT=4096`, `MAX_DEPTH=100` (lector), `MAX_EXPR_DEPTH=400`, `MAX_EXPR_NODES` (árbol), 20 variables | `test_entradas_hostiles_fallan_con_error_seguro`, `test_profundidad_maxima_al_construir_no_desborda_la_pila` | — | hecho en lo probado. Defecto encontrado y corregido: 200 paréntesis desbordaban la pila (`RecursionError`); tope bajado a 100 y red de seguridad |
@@ -36,21 +39,21 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 | DL0-10 | Orden binario (MSB a la izquierda) y Gray (§5.1) | `TruthTable.rows`, `gray_order` | `test_convenio_de_filas_msb_a_la_izquierda`, `test_column_mask_por_definicion`, `test_orden_gray` | definición | hecho |
 | DL0-11 | Salidas múltiples, `X` (indiferentes), tabla incompleta (§5.1) | `truth_table({…})`, `truth_table_from_indices` | `test_salidas_multiples_y_columnas_intermedias`, `test_indiferentes_y_tabla_desde_indices` | — | hecho |
 | DL0-12 | Columnas intermedias (§5.1) | `intermediate_columns` | `test_salidas_multiples_y_columnas_intermedias` | — | hecho |
-| DL0-13 | Tabla desde circuito dibujado (§5.1) | — | — | — | **hueco** (necesita el puente diseño→expresión; previsto con DL-4) |
-| DL0-14 | Exportar tabla CSV/LaTeX/imagen (§5.1) | `to_markdown` solo | `test_indiferentes_y_tabla_desde_indices` | — | **parcial**: solo Markdown; resto en DL-10 |
+| DL0-13 | Tabla desde circuito dibujado (§5.1; criterio 4 de §18.2) | `domain/digital/circuit_expr.py`, `DigitalDesign.funcion()` / `.tabla_de_verdad()` | `test_tabla_desde_circuito_*`, `test_criterio_4_*`, `test_todas_las_puertas_y_salidas` | **motor F8-Q** simulando 80 diseños aleatorios fila a fila | hecho en los diseños generados y el sumador completo. Falla cerrada si el DRC da errores |
+| DL0-14 | Exportar tabla (§5.1) | `to_markdown`, `to_csv`, `to_latex` | `test_exportacion_csv_y_latex`, `test_indiferentes_y_tabla_desde_indices` | — | hecho para texto (Markdown, CSV, LaTeX). La exportación a **imagen** es de DL-10 según §19 («PNG/SVG/PDF») y no se cuenta en DL-0 |
 | DL0-15 | Tope 20 variables con aviso (§4.10) | `MAX_VARIABLES` | `test_tope_de_20_variables` (paridad de 20 variables: 2¹⁹ unos) | definición de paridad | hecho |
 | DL0-16 | Minitérminos, maxitérminos, `mᵢ = Mᵢ'` (§5.2) | `minterm`, `maxterm` | `test_minterm_y_maxterm_por_definicion_e_identidad_m_igual_M_negado` (n = 1..4, todos los índices) | evaluación recursiva | hecho (exhaustivo para n ≤ 4) |
 | DL0-17 | SOP y POS canónicas (§5.2) | `sop_canonica`, `pos_canonica` | `test_canonicas_equivalen_a_la_expresion` (200), `test_canonicas_casos_limite` | evaluación recursiva | hecho en lo probado |
 | DL0-18 | Notación Σm/ΠM y conversión entre ellas (§5.1, §5.2) | `sigma_texto`, `pi_texto`, `sigma_a_pi`, `parse_function` | `test_textos_sigma_pi_y_complemento`, `test_parse_function_*` | — | hecho |
 | DL0-19 | Lectura de `Σm(…)`, `ΠM(…)`, `+d(…)`, cabecera `F(A,B,C)=` (§4.2) | `parse_function` | `test_parse_function_sigma_pi_y_cabecera`, `test_parse_function_errores` (9), ajuste de posición | — | hecho |
 | DL0-20 | Pasos «tabla → función» (§5.2) | `tabla_a_funcion_pasos` | `test_tabla_a_funcion_pasos` | cada paso verificado al construirse | hecho |
-| DL0-21 | Expansión a canónica con `(X + X')` y pasos (§5.2) | `expandir_a_canonica` | `test_expandir_a_canonica_pasos_dorados`, `…_casos_especiales`, `…_propiedad` (150) | cada paso verificado | **parcial**: solo desde suma de productos; otra forma → canónica por tabla, declarado en el paso. Sin expansión POS con `X·X'` |
+| DL0-21 | Expansión a canónica con pasos (§5.2) | `expandir_a_canonica` (SOP, `X + X'`), `expandir_a_canonica_pos` (POS, `X·X'`) | `test_expandir_a_canonica_*` (150), `test_expandir_pos_*` (150) | cada paso verificado | hecho desde suma de productos y desde producto de sumas; cualquier otra forma → canónica por tabla, declarado en el paso (la reescritura general es DL-1) |
 | DL0-22 | Ninguna demostración sin verificar (§18.2 criterio 2) | `_verified` → `StepVerificationError` (`AC-INT-001`) | `test_la_verificacion_de_pasos_falla_cerrada` | — | hecho. La verificación detectó un defecto real durante el desarrollo (un minitérmino suelto se comparaba con F) |
 | DL0-23 | Digest reproducible (§18.2 criterio 6) | `TruthTable.digest` (`dl-truth-table/1`) | `test_digest_determinista_y_sensible` | — | hecho para tablas; no para pasos |
 | DL0-24 | Ida y vuelta texto ↔ árbol (§18.1) | `to_text` | `test_parse_de_to_text_es_identidad` (400 × 4 variantes), fuzz | — | hecho en lo probado. Defecto encontrado y corregido: `O·R`, `N·O·T` yuxtapuestos se imprimían como palabra clave |
 | DL0-25 | Doradas de libro: semisumador, sumador completo, mux 2:1, decodificador 2:4 (§18.1) | — | `test_semisumador_y_sumador_completo`, `test_multiplexor_2_a_1_y_decodificador_2_a_4` | definición aritmética con enteros | hecho (no son regla 11: no hay fuente oficial citada) |
-| DL0-26 | DRC básico (§6.4) | `domain/digital/drc.py`, `DigitalDesign.drc()` | `test_dl0_drc.py` (22) | — | **parcial**: 8 de las 10 reglas de §6.4 más DRC-11; ver §3 |
-| DL0-27 | Validación contra soluciones oficiales (AGENTS.md regla 11) | entradas públicas de `boolean` | `tests/test_dl0_validacion_oficial_mit6004.py` (30) | respuesta oficial evaluada por el lector y por un oráculo de Python | **parcial**: 20 coinciden, 0 discrepan, 6 sin soporte (piden SOP mínima, DL-2); solo tutoriales resueltos, ningún examen. Ver §4 |
+| DL0-26 | DRC básico (§6.4) | `domain/digital/drc.py`, `DigitalDesign.drc()` | `test_dl0_drc.py` (22), DRC-10 en `test_dl0_cierre.py` | tabla de verdad por puerta (DRC-10) | hecho: las 8 reglas aplicables de §6.4 y DRC-11; DRC-02 y DRC-08 no aplicables al formato (ver §3) |
+| DL0-27 | Validación contra soluciones oficiales (AGENTS.md regla 11) | entradas públicas de `boolean` | `tests/test_dl0_validacion_oficial_mit6004.py` (30) | respuesta oficial evaluada por el lector y por un oráculo de Python | hecho en el alcance de DL-0: los 20 casos con soporte coinciden, 0 discrepan. 6 casos piden SOP mínima (DL-2) y siguen «sin soporte». Solo tutoriales resueltos, ningún examen. Ver §4 |
 | DL0-28 | Ninguna prueba F8-Q cambia (§18.2 criterio 8) | F8-Q sin tocar | `tests/test_f8q*.py`, guardianes `0cf3554` (`tests/f8q_intacto.py`) | — | hecho en local (§5) |
 
 ## 3. DRC (DL0-26)
@@ -66,7 +69,7 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 | DRC-07 nombre no válido | hecha, y referencias a elementos inexistentes |
 | DRC-08 buses | **n/a**: no hay buses (DL-3) |
 | DRC-09 entradas repetidas | hecha |
-| DRC-10 lógica redundante | **parcial**: solo el patrón estructural «x y NOT(x) en la misma AND/NAND/OR/NOR»; constantes y redundancias profundas, no |
+| DRC-10 lógica redundante | hecha: patrón estructural «x y NOT(x)» y, por tabla de verdad de cada puerta, salidas constantes y puertas que equivalen a una entrada (o su negación) |
 | DRC-11 (extra) pin fuera de rango, tipo desconocido, aridad > 8 | hecha. Defecto encontrado: el DRC aceptaba AND de 99 entradas (las admite F8-Q, no `digital-design/1`) |
 
 «En vivo» con posición en el lienzo y botón de arreglo es de DL-3 (editor); aquí solo el dominio.

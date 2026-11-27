@@ -208,6 +208,26 @@ class TruthTable:
     def digest(self) -> str:
         return hashlib.sha256(SCHEMA.encode() + b"\x00" + self.canonical_json().encode()).hexdigest()
 
+    def to_csv(self, order: str = "binario") -> str:
+        """CSV (coma, ``\n``) con cabecera ``fila,<variables>,<salidas>``; X para indiferentes."""
+        lines = [",".join(["fila", *self.variables, *self.outputs])]
+        for i, bits, vals in self.rows(order):
+            lines.append(",".join([str(i), *map(str, bits),
+                                   *("X" if v is None else str(v) for v in vals)]))
+        return "\n".join(lines) + "\n"
+
+    def to_latex(self, order: str = "binario") -> str:
+        """Entorno ``tabular`` de LaTeX (sin paquetes extra); ``\times`` para indiferentes."""
+        cols = "r|" + "c" * self.n + "|" + "c" * len(self.outputs)
+        esc = [x.replace("_", "\\_") for x in (*self.variables, *self.outputs)]
+        head = " & ".join(["\\#", *esc]) + " \\\\ \\hline"
+        lines = [f"\\begin{{tabular}}{{{cols}}}", head]
+        for i, bits, vals in self.rows(order):
+            cells = [str(i), *map(str, bits), *("$\\times$" if v is None else str(v) for v in vals)]
+            lines.append(" & ".join(cells) + " \\\\")
+        lines.append("\\end{tabular}")
+        return "\n".join(lines)
+
     def to_markdown(self, order: str = "binario") -> str:
         head = ["#", *self.variables, *self.outputs]
         lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
