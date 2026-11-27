@@ -3,7 +3,7 @@
 **Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y queda una fila «parcial», la 2.10 (ver §5 y la matriz; la 2.2, SPICE, y la 2.7, exportación «por paso», pasaron a «hecho» el 2026-11-23, §6 y §7).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 61, parcial 1, no hecho 0, previo 0, n/a 2; actualizado el 2026-11-23).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 62, parcial 1, no hecho 0, previo 0, n/a 1; actualizado el 2026-11-27: la 5.5 se reauditó, no se guardaba nada y se implementó (migración 032)).
 
 Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
 verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;

@@ -246,7 +246,7 @@ def _con_esquema(esquema):
     ("t\nZ1 a b c d e f g", "esquema"),
     ("{", "esquema"),
     ('{"format": "circuits/1", "schema": 1}', "sin componentes"),
-])
+], ids=["vacio", "no-texto", "demasiado-largo", "netlist-roto", "json-roto", "sin-componentes"])
 def test_esquema_adjunto_invalido(svc, esquema, motivo):
     with pytest.raises(ValidationError, match=motivo):
         svc.carga(_con_esquema(esquema))

@@ -26,6 +26,7 @@ from decimal import Decimal
 
 from academic_core.application.correction import AttemptEvidence, ItemEvidence
 from academic_core.domain.circuits.exercises import EjercicioInvalido, carga, corrige
+from academic_core.domain.circuits.exercises.ejercicio import canonico
 from academic_core.domain.circuits.exercises import templates as TP
 from academic_core.domain.circuits.exercises import adaptativo as AD
 from academic_core.domain.circuits.exercises import conceptos as CO
@@ -153,6 +154,39 @@ class CircuitExercisesService:
             return EN.construye(EN.analiza(texto), id, objetivos, datos=datos, bloque=bloque)
         except EN.EnunciadoInvalido as e:
             raise ValidationError(str(e)) from None
+
+    # -- ejercicios propios del alumno (§18.3, migración 032) -------------------
+    ORIGENES = ("importado", "enunciado")
+    MAX_PROPIO = 4 * 1024 * 1024          # bytes del JSON canónico de un ejercicio
+
+    def _repo_o_error(self):
+        if self.repo is None:
+            raise ValidationError("guardar ejercicios propios necesita el repositorio")
+        return self.repo
+
+    def guarda_propio(self, student_id: str, crudo: dict, origen: str = "importado") -> dict:
+        """Guarda un ejercicio creado o importado por el alumno (datos de usuario). Se valida
+        antes con el mismo cargador que al abrirlo: lo que se guarda siempre se puede reabrir.
+        Devuelve ``{digest, nuevo}``; guardar dos veces el mismo no duplica."""
+        repo = self._repo_o_error()
+        if origen not in self.ORIGENES:
+            raise ValidationError(f"origen desconocido: {str(origen)[:20]!r}")
+        ej = self.carga(crudo)
+        texto = canonico(crudo)
+        if len(texto.encode("utf-8")) > self.MAX_PROPIO:
+            raise ValidationError("el ejercicio es demasiado grande para guardarlo (más de 4 MiB)")
+        return {"digest": ej.digest,
+                "nuevo": repo.guarda_propio(student_id, ej.digest, ej.id, origen, texto)}
+
+    def propios(self, student_id: str) -> list:
+        """``[{digest, id, origen, creado, ejercicio}]`` en orden de guardado."""
+        import json
+        return [{"digest": r["digest"], "id": r["ident"], "origen": r["origen"],
+                 "creado": r["creado"], "ejercicio": json.loads(r["crudo"])}
+                for r in self._repo_o_error().propios(student_id)]
+
+    def borra_propio(self, student_id: str, digest: str) -> bool:
+        return self._repo_o_error().borra_propio(student_id, digest)
 
     # -- generación ----------------------------------------------------------
     def plantillas(self) -> list:

@@ -85,6 +85,15 @@ class EjerciciosPanel(QWidget):
             botones.addWidget(b)
         root.addLayout(botones)
 
+        mios = QHBoxLayout()                     # §18.3: lo importado se guarda y se reabre
+        self.mios = QComboBox()
+        self.mios.setAccessibleName("Mis ejercicios")
+        self.btn_abrir_mio = QPushButton("Abrir")
+        self.btn_quitar_mio = QPushButton("Quitar de mis ejercicios")
+        for w in (QLabel("Mis ejercicios"), self.mios, self.btn_abrir_mio, self.btn_quitar_mio):
+            mios.addWidget(w)
+        root.addLayout(mios)
+
         self.enunciado = QTextEdit()
         self.enunciado.setReadOnly(True)
         self.enunciado.setPlaceholderText("Genera o importa un ejercicio.")
@@ -118,6 +127,9 @@ class EjerciciosPanel(QWidget):
         self.btn_siguiente.clicked.connect(self.siguiente)
         self.btn_adaptado.clicked.connect(self.siguiente_adaptado)
         self.btn_importar.clicked.connect(self.importar_fichero)
+        self.btn_abrir_mio.clicked.connect(self.abre_mio)
+        self.btn_quitar_mio.clicked.connect(self.quita_mio)
+        self._pinta_mios()
         self.btn_corregir.clicked.connect(self.corregir)
         self.btn_lab.clicked.connect(self.abre_laboratorio)
         self.btn_resp.clicked.connect(self.carga_respuesta)
@@ -195,10 +207,41 @@ class EjerciciosPanel(QWidget):
         except AcademicCoreError as e:
             return self._error(e)
         n = len(r)
-        self.estado.setText(
-            f"Importado {n} ejercicio; se muestra el primero." if n == 1
-            else f"Importados {n} ejercicios; se muestra el primero.")
+        msg = (f"Importado {n} ejercicio; se muestra el primero." if n == 1
+               else f"Importados {n} ejercicios; se muestra el primero.")
+        if self.svc.repo is not None:
+            try:
+                nuevos = sum(self.svc.guarda_propio(ALUMNO, x["ejercicio"])["nuevo"] for x in r)
+            except AcademicCoreError as e:
+                msg += f" No se ha guardado en «Mis ejercicios»: {e}"
+            else:
+                msg += (f" Guardado en «Mis ejercicios» ({nuevos} nuevo{'s' if nuevos != 1 else ''})."
+                        if nuevos else " Ya estaba en «Mis ejercicios».")
+            self._pinta_mios()
+        self.estado.setText(msg)
         self.carga(r[0]["ejercicio"])
+
+    # -- mis ejercicios (§18.3) --------------------------------------------------------
+    def _pinta_mios(self) -> None:
+        self.mios.clear()
+        if self.svc.repo is not None:
+            for m in self.svc.propios(ALUMNO):
+                self.mios.addItem(f"{m['id']} ({m['origen']}, {m['creado'][:10]})", m)
+        hay = self.mios.count() > 0
+        for w in (self.mios, self.btn_abrir_mio, self.btn_quitar_mio):
+            w.setEnabled(hay)
+
+    def abre_mio(self) -> None:
+        m = self.mios.currentData()
+        if m is not None:
+            self.carga(m["ejercicio"])
+            self.estado.setText(f"Abierto de «Mis ejercicios»: {m['id']}.")
+
+    def quita_mio(self) -> None:
+        m = self.mios.currentData()
+        if m is not None and self.svc.borra_propio(ALUMNO, m["digest"]):
+            self.estado.setText(f"Quitado de «Mis ejercicios»: {m['id']}.")
+            self._pinta_mios()
 
     def carga(self, crudo: dict) -> None:
         try:

@@ -210,13 +210,14 @@ def test_una_migracion_que_falla_no_deja_la_base_a_medias(tmp_path, monkeypatch)
 
 
 def test_ninguna_migracion_de_circuitos_borra_datos():
-    """§18.4: «ninguna migración elimina datos»: las de 010 y 022–031 no traen DROP/DELETE."""
+    """§18.4: «ninguna migración elimina datos»: las de 010 y 022–032 no traen DROP/DELETE."""
     carpeta = Path(DB.__file__).parent / "migrations"
     for nombre in ("010_engineering.sql", "022_engineering_bloques.sql", "023_circuit_versions.sql",
                    "024_project_bloques.sql", "025_project_componentes.sql",
                    "026_simulation_links.sql", "027_circuit_exercises_delivered.sql",
                    "028_circuit_exercise_attempts.sql", "029_circuit_tutor.sql",
-                   "030_circuit_results.sql", "031_circuit_project_lab.sql"):
+                   "030_circuit_results.sql", "031_circuit_project_lab.sql",
+                   "032_circuit_exercises_own.sql"):
         sql = "\n".join(l for l in (carpeta / nombre).read_text(encoding="utf-8").splitlines()
                         if not l.strip().startswith("--")).upper()
         for peligro in ("DROP ", "DELETE ", "TRUNCATE", "RENAME", "UPDATE "):

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 fila 5.5: los ejercicios del alumno se guardan
+
+- La fila 5.5 de la matriz estaba mal escrita y contaba como n/a. Al reauditarla: un ejercicio
+  importado en «Ejercicios…» se perdía al cerrar la ventana; solo se guardaban entregas e intentos.
+- Migración 032 `circuit_exercises_own`; `guarda_propio`/`propios`/`borra_propio` en el servicio
+  (valida al guardar, tope de 4 MiB, sin duplicar por digest); la página guarda al importar y
+  tiene «Mis ejercicios» para abrir y quitar.
+- `tests/test_circuits_ci15_ejercicios_propios.py` (5); con el código anterior fallan las 5.
+- Sin hacer: editor para crear un ejercicio en la UI; no viajan en el proyecto ni en la
+  sincronización. Matriz CI-15: hecho 62, parcial 1, no hecho 0, previo 0, n/a 1.
+- Hallazgo aparte, previo: en Windows, `test_circuits_ci13_servicio.py::test_esquema_adjunto_invalido`
+  daba 2 errores (el id del parámetro supera el límite de 32 767 caracteres de una variable de
+  entorno); corregido con ids cortos, la prueba no cambia.
+
 ## 2026-11-24 - Circuitos, CI-16 B2: términos dobles en la búsqueda
 
 - «ripple» no encontraba las calculadoras de «rizado», ni «slew rate» la de «slew», y la paleta
