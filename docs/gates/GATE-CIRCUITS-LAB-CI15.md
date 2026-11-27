@@ -405,3 +405,15 @@ pruebas que lo veían quedan adaptadas, y las 44 `external` de ngspice pasan en 
 - Los modelos con nombre de CircuitJS que no trae de serie (`1N5711`…, con ruptura y Rs propias): se importan con aviso.
 - Diodos y zéner en transitorio.
 - La CI de GitHub: no corre por la facturación de la cuenta (§11).
+
+## 13. Quinta pasada del 2026-11-27: modelos con nombre y diodos en transitorio de CircuitJS
+
+| Lo que §12 no demostraba | Ahora | Prueba |
+|---|---|---|
+| Modelos con nombre de CircuitJS fuera de los de serie | El importador conoce **los 15** que CircuitJS trae de serie (`1N5711`, `1N4148`, `BAT85`, `1N4004`…, con Rs y ruptura), copiados del commit del corpus. También lee las líneas `34 nombre flags Is Rs N BV` con que un texto define los suyos; antes las rehusaba. Una `34` mal formada falla cerrado. 30 circuitos con 2–4 diodos, zéner o LED de esos modelos: a 1e-8 | `…circuitjs_modelos.py`; `…ola49_falstad.py::test_modelo_de_diodo_del_texto_34` |
+| Diodos y zéner en transitorio | 30 transitorios (BE, 60 pasos) con diodos, zéner o LED, contra `integra` (BE, mismo h). Tolerancia: 2e-3, peor 7,8e-4. Se mide así porque CircuitJS para el Newton de cada diodo cuando cambia < 0,01 V (`Diode.doStep`), y eso deja ~1e-3 V por paso. Con el diodo del editor fallan ≥ 15. En continua, los mismos modelos coinciden a 1e-8 | ídem |
+
+**Lo que no se puede demostrar en este entorno**, y lo que hace falta para hacerlo:
+- **La CI de GitHub del PR #63:** no arranca por la facturación de la cuenta de GitHub. Hace falta que el titular la revise en *Settings → Billing & plans* y relance la ejecución.
+- **Otras versiones de LTspice:** solo está instalada la 26.1.1, la que distribuye winget. Hace falta instalar otra versión, y no hay de dónde obtenerla de forma verificable.
+- **Lo que el importador rehúsa a propósito:** más de 8 niveles de hojas de KiCad, otros elementos con modelo en CircuitJS (`32`, transistores) y el paso adaptativo. Falla cerrado, y así está documentado.

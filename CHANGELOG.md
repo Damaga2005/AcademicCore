@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 2.10, quinta pasada: modelos de diodo de CircuitJS y diodos en transitorio
+
+- **Falstad:** se importan los 15 modelos de diodo que CircuitJS trae de serie y las líneas `34` (modelo de
+  diodo del propio texto); antes esas líneas se rehusaban. Contra CircuitJS ejecutado coinciden a 1e-8.
+- **Diodos, zéner y LED en transitorio** contra CircuitJS: a 2e-3, el error que deja el criterio de parada
+  del Newton de CircuitJS (0,01 V); el peor medido es 7,8e-4.
+
 ## 2026-11-27 - Circuitos, CI-15 2.10, cuarta pasada: buses globales, LTspice transitorio y modelos, zéner y trapecio de CircuitJS
 
 - **KiCad, buses por etiqueta global (defecto):** una etiqueta global de bus en dos hojas une sus

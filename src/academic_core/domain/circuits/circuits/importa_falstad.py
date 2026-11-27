@@ -88,8 +88,18 @@ IS_DEFAULT_CJS = 1.7143528192808883e-7
 #: LED sin modelo: la caída a 1 A con la que CircuitJS crea su modelo (``LEDElm.ts``)
 FWDROP_LED_CJS = 2.1024259
 #: modelos con nombre que CircuitJS trae de serie (``DiodeModel.createModelMap``): (Is, Rs, N, BV)
-MODELOS_CJS = {"default": (IS_DEFAULT_CJS, 0.0, 2.0, 0.0), "default-zener": (IS_DEFAULT_CJS, 0.0, 2.0, 5.6),
-               "default-led": (93.2e-12, 0.042, 3.73, 0.0), "spice-default": (1e-14, 0.0, 1.0, 0.0)}
+#: (todos, también los internos, copiados del commit 8ac55f22 del corpus); un texto puede redefinirlos
+#: o añadir otros con líneas ``34 nombre flags Is Rs N BV [If]`` (``DiodeModel.undump``)
+MODELOS_CJS = {
+    "spice-default": (1e-14, 0.0, 1.0, 0.0), "default": (IS_DEFAULT_CJS, 0.0, 2.0, 0.0),
+    "default-zener": (IS_DEFAULT_CJS, 0.0, 2.0, 5.6), "old-default-led": (2.2349907006671927e-18, 0.0, 2.0, 0.0),
+    "default-led": (93.2e-12, 0.042, 3.73, 0.0), "default-optocoupler-led": (1.714e-7, 0.0, 4.077, 0.0),
+    "1N5711": (315e-9, 2.8, 2.03, 70.0), "1N5712": (680e-12, 12.0, 1.003, 20.0),
+    "BAT85": (2.076e-7, 2.326, 1.023, 33.0), "1N34": (200e-12, 84e-3, 2.19, 60.0),
+    "1N4004": (18.8e-9, 28.6e-3, 2.0, 400.0), "1N4148": (4.352e-9, 0.6458, 1.906, 75.0),
+    "x2n2646-emitter": (2.13e-11, 0.0, 1.8, 0.0), "~tl431ed-d_ed": (1e-14, 5.0, 1.0, 0.0),
+    "~lm317-dz": (1e-14, 0.0, 1.0, 6.3),
+}
 
 
 def _diodo_circuitjs(i_s: float, n_e: float = 2.0, bv: float = 0.0, rs: float = 0.0) -> dict:
@@ -184,6 +194,16 @@ def importa_falstad(texto, nombre: str = "falstad", *,
     problemas, avisos, formato = [], [], []
     cables, tierras, etiquetas, piezas, raices = [], [], [], [], []
     medidores, ignorados = [], []
+    modelos_texto = {}           # «34 nombre flags Is Rs N BV [If]»: modelos de diodo del propio texto
+    for n, linea in enumerate(texto.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
+        t = _tokens(linea)
+        if t and t[0] == "34":
+            try:
+                modelos_texto[_unescape(t[1])] = tuple(float(_numero(x, f"línea {n}")) for x in t[3:7])
+                if len(t) < 7:
+                    raise IndexError
+            except (IndexError, ValueError, EntradaInvalida):
+                formato.append(f"línea {n}: modelo de diodo (34) mal formado")
     for n, linea in enumerate(texto.replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         t = _tokens(linea)
         if not t:
@@ -194,7 +214,9 @@ def importa_falstad(texto, nombre: str = "falstad", *,
         if tipo == "38":
             problemas.append(f"línea {n}: ajuste deslizante (38): cambia valores al simular")
             continue
-        if tipo[:1] in (".", "!") or tipo in ("32", "34"):
+        if tipo == "34":                          # modelo de diodo: ya leído en la primera pasada
+            continue
+        if tipo[:1] in (".", "!") or tipo == "32":
             problemas.append(f"línea {n}: modelo o subcircuito («{tipo}») no se importa")
             continue
         try:
@@ -244,7 +266,7 @@ def importa_falstad(texto, nombre: str = "falstad", *,
                     if flags & 2:                 # modelo con nombre
                         nombre_m = _unescape(resto[0]) if resto else ""
                         k = 1
-                        modelo = MODELOS_CJS.get(nombre_m)
+                        modelo = modelos_texto.get(nombre_m, MODELOS_CJS.get(nombre_m))
                         if modelo is None:
                             ignorados.append(f"diodo de la línea {n} (modelo de CircuitJS «{nombre_m}»)")
                     else:                 # modelo de «fwdrop» (caída a 1 A), N = 2, como CircuitJS
