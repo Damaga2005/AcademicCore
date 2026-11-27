@@ -17,7 +17,6 @@ from academic_core.domain.circuits.circuits.metodo_comun import (
     SolucionDC, a_fraccion, fmt_frac,
 )
 from academic_core.domain.circuits.circuits.pasos import Traza
-from academic_core.domain.circuits.mna.solver import solve_linear_dc
 
 
 def aplicable(circuito: Circuit, perfil) -> tuple[bool, str]:
@@ -54,25 +53,46 @@ def _anulado(circuito: Circuit, activa: str) -> Circuit:
     return copia
 
 
+_DEPENDIENTES = ("E", "F", "G", "H")
+
+
+def que_se_anula(circuito: Circuit, activa: str) -> str:
+    """CI-14 (§16.1): qué fuentes se anulan en el subcircuito de `activa`, en qué se convierten
+    y por qué; las dependientes se nombran como activas."""
+    partes = []
+    for c in circuito.components:
+        t = c.type.upper()
+        if c.ref.upper() == activa.upper():
+            continue
+        if t == "V":
+            partes.append(f"{c.ref} se anula: 0 V es un cortocircuito (fija tensión nula entre sus bornes)")
+        elif t == "I":
+            partes.append(f"{c.ref} se anula: 0 A es un circuito abierto (no deja pasar corriente)")
+    dep = [c.ref for c in circuito.components if c.type.upper() in _DEPENDIENTES]
+    if dep:
+        partes.append(f"{', '.join(dep)} siguen activas: una dependiente no es una excitación, "
+                      "responde a la red")
+    return "; ".join(partes) if partes else "no hay otras fuentes que anular"
+
+
 def ejecuta(circuito: Circuit, perfil, traza: Traza,
              metodo: str = "SUPERPOSICION") -> SolucionDC:
+    from academic_core.domain.circuits.circuits import metodo_mna
     fuentes = sorted(perfil.refs_v + perfil.refs_i)
     parciales: list[SolucionDC] = []
     for f in fuentes:
         sub = _anulado(circuito, f)
-        res = solve_linear_dc(sub)
+        # 2026-11-27 (CI-14): antes cada aporte salía del Decimal de 28 cifras del motor y la
+        # suma no era exacta (V(C) = 6818…819/10²⁷ en vez de 75/11); el MNA exacto de
+        # `metodo_mna` devuelve las fracciones que el motor ya calcula
+        res = metodo_mna.ejecuta(sub, perfil, Traza(), metodo=f"{metodo}+{f}")
         traza.anade("SOLVE", metodo, f"subcircuito solo con {f}",
-                    antes=f"solo {f} activa, resto a cero",
+                    antes=f"solo {f} activa; {que_se_anula(circuito, f)}",
                     despues="; ".join(
-                        f"V({v.node})={v.voltage.format()}"
-                        for v in res.node_voltages if v.node != perfil.ref),
+                        f"V({k})={fmt_frac(v, 'V')}"
+                        for k, v in sorted(res.tensiones.items()) if k != perfil.ref),
                     motivo="linealidad: cada fuente aporta lo suyo")
-        parciales.append(SolucionDC(
-            tensiones={v.node: a_fraccion(v.voltage)
-                       for v in res.node_voltages},
-            corrientes={b.ref.upper(): a_fraccion(b.current)
-                        for b in res.branch_currents},
-            metodo=f"{metodo}+{f}"))
+        parciales.append(res)
     total_t: dict[str, Fraction] = {}
     total_c: dict[str, Fraction] = {}
     for p in parciales:

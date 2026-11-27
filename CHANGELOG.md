@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-14: lo que faltaba en las trazas de los solvers
+
+- Los 23 contenidos de §16.1 que no aparecían (gate CI-14 §3) están ahora en la traza del solver:
+  matriz del sistema (nodos, mallas) y ecuaciones del MNA; qué se anula en la superposición;
+  transitorio por el solver de §4.7 con estado inicial, valor final y solución particular +
+  homogénea; H(jω), asíntotas y quiebro del filtro de primer orden; hipótesis, comprobación y
+  re-hipótesis del BJT; pasos de la pequeña señal; normalización, λ/4 o stub y giro en la línea.
+- Defectos corregidos: la KCL de nodos sin «+» ni «= 0»; la superposición sumaba Decimal de 28
+  cifras (V = 6818…819/10²⁷ en vez de 75/11); `e^(−t/1/1000)` sin paréntesis; `calc_bjt_q` en
+  saturación devolvía la VCE de activa (−16,55 V) y su sello DIFIERE; el tutor perdía la etiqueta
+  de cada paso de calculadora.
+- `tests/test_circuits_ci14_trazas_contenidos.py` (18), con oráculos escritos aparte; con el
+  código anterior el módulo no se importa. `test_circuits_ci14_cobertura`: 58 de 58 (por palabras).
+- CI-14 sigue sin cerrar: §5 puntos 2–7 del gate y la CI.
+
 ## 2026-11-27 - Circuitos, CI-15 fila 5.5: los ejercicios del alumno se guardan
 
 - La fila 5.5 de la matriz estaba mal escrita y contaba como n/a. Al reauditarla: un ejercicio

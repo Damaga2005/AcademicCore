@@ -12,7 +12,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits.metodo_comun import (
-    SolucionDC, a_fraccion,
+    SolucionDC, a_fraccion, paso_sistema,
 )
 from academic_core.domain.circuits.circuits.pasos import Traza
 from academic_core.domain.circuits.mna.problem import build_mna_problem
@@ -47,13 +47,18 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         """Toma la solución **exacta** (fracciones) que el motor ya calcula: el
         resultado público la redondea a Decimal de 28 cifras."""
 
-        def mna_system(self, *a, **k):
-            pass
+        def mna_system(self, unknowns, matrix, rhs):
+            exacta["sistema"] = (list(unknowns), [list(f) for f in matrix], list(rhs))
 
         def linear_outcome(self, status, rank, solution):
             exacta["x"] = solution
 
     res = solve_linear_dc(circuito, observer=_Captura())
+    if "sistema" in exacta:                  # CI-14: las ecuaciones que se resuelven, no solo el tamaño
+        inc, mat, z = exacta["sistema"]
+        paso_sistema(traza, metodo, "ecuaciones del sistema MNA (A·x = z)", inc,
+                     [[Fraction(v) for v in f] for f in mat], [Fraction(v) for v in z],
+                     "una fila por KCL de nodo y una por restricción de fuente ideal")
     traza.anade("SOLVE", metodo, f"MNA exacto ({res.status.name})",
                 motivo="eliminación exacta sobre racionales")
     if "x" not in exacta or exacta["x"] is None:

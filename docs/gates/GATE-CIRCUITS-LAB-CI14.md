@@ -10,7 +10,7 @@ se ha ejecutado. Spec: `CIRCUITS_LAB.md` §16. Acompaña a `GATE-CIRCUITS-LAB-CI
 |---|---|---|---|
 | §16.1 traza → explicación (fuente de verdad) | `tutor/explicable.py`: adaptadores de `InformeDC` (§4) y `Resultado` de calculadoras a una forma común; el de `ExecutionTrace` E0 está en `application/circuits_tutor_e0.py` (el dominio de circuitos no importa la capa E0); no recalcula | `test_circuits_ci14_niveles.py`, `_extra.py`, `_cobertura.py` | **hecho** para los 3 orígenes; ver §3 para los **contenidos** que la traza no trae |
 | §16.1 verificador «cada número del texto aparece en la traza» | `tutor/cifras.py` (cifras con redondeo y prefijo SI, signo, fracciones del motor, nombres de componente, unidades); `niveles.explica` lo aplica a cada texto y, si falla, devuelve la traza cruda | `test_circuits_ci14_cifras.py` (46) | **hecho**; verificador de **forma**, no de afirmaciones |
-| §16.1 tabla de operaciones explicables (10 filas) | `application/circuits_tutor_cobertura.py` (15 operaciones con productor real) | `test_circuits_ci14_cobertura.py` (5) | **10/10 filas con productor**, los 5 niveles verificados en las 15; **23 de 58 contenidos no aparecen** (§3) |
+| §16.1 tabla de operaciones explicables (10 filas) | `application/circuits_tutor_cobertura.py` (15 operaciones con productor real) | `test_circuits_ci14_cobertura.py` (5) | **10/10 filas con productor**, los 5 niveles verificados en las 15; **23 de 58 contenidos no aparecían** el 2026-11-15; **el 2026-11-27, 58 de 58** (§3.4) |
 | §16.2 cinco niveles | `tutor/niveles.py` | `test_circuits_ci14_niveles.py` (20) | **hecho**; el nivel «Demostración» usa un catálogo de 10 deducciones (§3.3) |
 | §16.2 «el nivel se elige por pregunta y se recuerda por usuario» | migración 029 `circuit_tutor_levels`, `CircuitTutorService.nivel_de/fija_nivel` | `test_circuits_ci14_servicio_cuaderno.py` | **hecho** |
 | §16.3 explicación sobre el esquema, anterior/siguiente y teclado | `ui/circuits_tutor.py` + botón «Explicar…»: ventana no modal, ←/→, selecciona los componentes y resalta el nudo del paso (`elementos_citados`) | `test_circuits_ci14_ui.py` (11, Qt sin pantalla) | **en parte**: resalta y selecciona, **no** dibuja las sustituciones como capas (§5) |
@@ -73,6 +73,26 @@ lleva. Resultado observado (`test_inventario_de_huecos_congelado` lo congela): *
 ese paso (puede hacerlo y no registrarlo, o registrarlo con otras palabras). Arreglarlo es cambiar la traza de cada solver, no el tutor
 (que no inventa lo que la traza no dice). Cada productor se ha probado con **un** caso; no hay barrido de entradas por solver.
 
+### 3.4 Actualización 2026-11-27: los 23 huecos cerrados en las trazas
+
+Se cambió la traza de cada solver (no el tutor, que sigue sin inventar). `test_inventario_de_huecos_congelado` da ahora **58 de 58**.
+Cada contenido nuevo tiene su prueba con oráculo escrito aparte en `tests/test_circuits_ci14_trazas_contenidos.py` (18).
+
+| Operación | Qué se añadió | Defecto hallado y corregido |
+|---|---|---|
+| DC nodal / mallas / MNA | paso «matriz del sistema» (G·v = i, R·i = v) y «ecuaciones del sistema MNA (A·x = z)» fila a fila hasta 12 incógnitas; el MNA las toma del observador `mna_system`, que las descartaba; las KVL de mallas se llaman «ecuación KVL de la malla k» | la KCL de nodos unía los términos con un espacio y sin «= 0» |
+| Superposición | qué se anula, en qué se convierte (0 V cortocircuito, 0 A abierto) y que las dependientes siguen activas | la suma de aportes salía del Decimal de 28 cifras: V(C) = 6818…819/10²⁷ en vez de 75/11; ahora MNA exacto |
+| Transitorio | el productor es el solver de §4.7 (`solve_transitorio`, adaptador `desde_transitorio`, sello numérico), no la calculadora de τ; estado inicial, valor final y solución particular + homogénea | la fórmula escribía `/1/1000` sin paréntesis (se lee t/10⁶) |
+| AC | el productor es el filtro RC de primer orden; impedancias, H(jω), asíntotas y quiebro | el «porqué» de la respuesta hablaba de la asíntota |
+| BJT (punto Q) | hipótesis de región, su comprobación y la re-hipótesis; el productor es un divisor que satura | en saturación daba la VCE de activa (−16,55 V) y su sello DIFIERE; ahora VCE = VCE,sat con las dos mallas y β·IB ≥ IC comprobado |
+| Pequeña señal | qué se sustituye, modelo y porqué, parámetros y ganancia, cada uno en su paso | — |
+| Línea | normalización, elección λ/4 (carga real) o stub en paralelo (compleja) con su porqué y el giro 720°·d/λ (`rf/matching.py`); Z0 compleja se declara | — |
+| GUM | nada: el paso «Varianza combinada» ya estaba; la palabra del detector solo buscaba «combinaci» | detector demasiado estrecho |
+| Todas las calculadoras | — | `desde_resultado` usaba la regla («bjt-q») como título y perdía la etiqueta del paso |
+
+Sigue siendo una comprobación **por palabras**: 58 de 58 significa que las palabras aparecen, no que cada explicación sea buena.
+Cada productor sigue con **un** caso por operación (más los de la prueba nueva); no hay barrido de entradas por solver.
+
 ### 3.3 El nivel «Demostración»
 
 Catálogo cerrado de **10** deducciones (g_m, divisor, carga RC, f_c, R_th, A_v no inversor, r_π, buck, λ/4, Γ), pertinentes por
@@ -97,7 +117,7 @@ correcta, no una demostración formal del paso algebraico** (el texto lo dice). 
 
 ## 5. Lo que sigue sin hacer o bloqueado (CI-14 **no** se cierra)
 
-1. **Traza→explicación «en todos los solvers»**: 23 de 58 contenidos de §16.1 no aparecen (§3); faltan además solvers sin adaptador probado (convertidores
+1. **Traza→explicación «en todos los solvers»**: los 23 contenidos de §16.1 que no aparecían, cerrados el 2026-11-27 (§3.4); faltan solvers sin adaptador probado (convertidores
    aislados, filtros, osciladores, PLL, ADC/DAC, RF más allá de la reflexión, magnéticos, térmico).
 2. **Sustituciones pintadas sobre el esquema** («C₁ → cortocircuito en media banda…») como capas de dibujo (§16.3): solo se resalta el nudo y se seleccionan los componentes.
 3. **PDF** del cuaderno (se escribe desde el HTML con `ui/informe_pdf`, no cableado desde el panel).

@@ -181,9 +181,29 @@ def calc_filtro_rc(tipo: str, r: str, c: str | None = None,
             fc = 1 / (2 * decimal_pi() * R * X)
         else:
             fc = R / (2 * decimal_pi() * X)
+    # 2026-11-27 (CI-14, §16.1 «AC / fasores / Bode»): impedancias, H(jω), asíntotas y quiebro
+    # en la traza; antes solo fc y |H|, y el «porqué» de la respuesta hablaba de la asíntota
+    pb = tp.startswith("pb")
+    if "rc" in tp:
+        zs = f"Z_R = R = {r}; Z_C = 1/(jωC), C = {c}"
+        h = "1/(1 + jωRC)" if pb else "jωRC/(1 + jωRC)"
+    else:
+        zs = f"Z_R = R = {r}; Z_L = jωL, L = {l}"
+        h = "R/(R + jωL) = 1/(1 + jωL/R)" if pb else "jωL/(R + jωL)"
+    tr.anade("impedancias", "elementos en el dominio de la frecuencia", despues=zs,
+             motivo="R no depende de ω; C y L sí (±90°)")
+    tr.anade("H(jω)", "divisor de impedancias", despues=f"H(jω) = {h} = "
+             + ("1/(1 + j·f/fc)" if pb else "(j·f/fc)/(1 + j·f/fc)"),
+             motivo="la salida es el divisor entre las dos impedancias")
     tr.anade("filtro", f"fc con R={r}",
              despues=f"fc = {fc} Hz",
              motivo="|H| cae 3 dB donde R = X")
+    tr.anade("asíntotas", "Bode asintótico",
+             despues=(f"0 dB para f ≪ fc y −20 dB/década para f ≫ fc; quiebro en fc = {fc} Hz"
+                      " (real −3 dB, fase −45°)" if pb else
+                      f"+20 dB/década para f ≪ fc y 0 dB para f ≫ fc; quiebro en fc = {fc} Hz"
+                      " (real −3 dB, fase +45°)"),
+             motivo="las dos rectas se cortan donde j·f/fc tiene módulo 1")
     out = {"fc": fc}
     if f is not None:
         F = _q(f, "Hz", "f")
@@ -201,8 +221,8 @@ def calc_filtro_rc(tipo: str, r: str, c: str | None = None,
                 hfase = _rad_a_deg(decimal_atan(1 / n)) if n > 0 else \
                     Decimal(90)
         tr.anade("respuesta", f"|H| a {f}",
-                 despues=f"|H| = {hmag}, ∠H = {hfase}°",
-                 motivo="la asíntota cruza donde n = 1")
+                 despues=f"|H| = {hmag}, ∠H = {hfase}° (fase)",
+                 motivo=f"H(jω) evaluada en f/fc = {n}")
         out.update({"Hmag": hmag, "Hfase_deg": hfase})
     # segundo camino: en fc la magnitud es 1/√2 por construcción
     with con_precision():

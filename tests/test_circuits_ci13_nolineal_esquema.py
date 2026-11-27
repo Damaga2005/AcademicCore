@@ -146,7 +146,7 @@ def test_esquema_con_transitorio():
     ('{"format": "otro"}', "ilegible"),
     ("{" + '"x":' * 3 + "}", "ilegible"),
     ("{" + " " * 200001 + "}", "larga"),
-])
+], ids=["llave-sola", "otro-formato", "json-roto", "demasiado-largo"])   # en Windows un id largo no cabe en el entorno
 def test_esquema_ilegible(texto, motivo):
     r = _paso(_rc(), texto)
     assert r.estado == "ilegible" and motivo in " ".join(r.notas), r.notas

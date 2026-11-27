@@ -27,7 +27,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits.metodo_comun import (
-    SolucionDC, a_fraccion, fmt_frac, halla_ref, resuelve_sistema,
+    SolucionDC, a_fraccion, fmt_frac, halla_ref, paso_sistema, resuelve_sistema,
 )
 from academic_core.domain.circuits.circuits.pasos import Traza
 
@@ -194,7 +194,7 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
                 # recorrido +→−: caída +Vs; al revés: −Vs
                 b[k] -= d * vs
                 partes.append(f"{d:+}·{c.ref}({fmt_frac(vs, 'V')})")
-        traza.anade("FORMULATE", metodo, f"KVL malla {k + 1}",
+        traza.anade("FORMULATE", metodo, f"ecuación KVL de la malla {k + 1}",
                     antes="Σ caídas = 0",
                     despues=" + ".join(partes) + " = 0",
                     motivo="malla fundamental del árbol")
@@ -217,6 +217,9 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
             motivo=("la fuente fija la corriente de su malla: con ventanas "
                     "planas es la supermalla de las que la comparten"
                     if en else "la fuente no está en ninguna malla"))
+    paso_sistema(traza, metodo, "matriz del sistema de mallas (R·i = v)",
+                 [f"I{k + 1}" for k in range(m)] + [f"w{por_ref[r].ref}" for r in fuentes_i],
+                 a, b, "los KVL y las restricciones anteriores en forma matricial")
     x = resuelve_sistema(a, b, "mallas")
     w = {r: x[col_i[r]] for r in fuentes_i}
     x = x[:m]

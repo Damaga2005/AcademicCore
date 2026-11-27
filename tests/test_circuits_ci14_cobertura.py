@@ -16,24 +16,13 @@ import pytest
 from academic_core.application import circuits_tutor_cobertura as CB
 
 #: lo que NO aparece en la explicación detallada, por operación (observado)
-HUECOS = {
-    "dc-nodal": {"matriz"},
-    "dc-mallas": {"ecuaciones", "matriz"},
-    "dc-mna": {"ecuaciones"},
-    "thevenin": set(),
-    "superposicion": {"qué se anula y por qué"},
-    "millman": set(),
-    "transitorio": {"estado inicial", "solución homogénea + particular", "condiciones en t=0⁺", "valor final"},
-    "ac": {"H(jω)", "asíntotas", "quiebros"},
-    "dispositivo": {"V_BE/V_ov", "comprobación de la hipótesis", "re-hipótesis si falla"},
-    "pequena-senal": {"qué se sustituye (fuentes DC a tierra AC, C en cortocircuito…)",
-                      "modelo elegido y por qué", "parámetros", "ganancia"},
-    "linea": {"giro en la carta con el ángulo", "normalización", "elección λ/4 o stub y por qué"},
-    "convertidor": set(),
-    "routh": set(),
-    "margenes": set(),
-    "gum": {"combinación"},
-}
+# 2026-11-27: los 23 huecos del 2026-11-15 cerrados en las trazas de los solvers (pasos nuevos,
+# defectos corregidos y productores que son el solver de la fila, no una calculadora de un paso);
+# solo la palabra de «combinación» de GUM se amplió («combinada»: el paso ya estaba).
+# Ver tests/test_circuits_ci14_trazas_contenidos.py.
+HUECOS = {o: set() for o in (
+    "dc-nodal", "dc-mallas", "dc-mna", "thevenin", "superposicion", "millman", "transitorio", "ac",
+    "dispositivo", "pequena-senal", "linea", "convertidor", "routh", "margenes", "gum")}
 
 
 @pytest.fixture(scope="module")
@@ -61,7 +50,7 @@ def test_recuento_global(res):
     total = sum(len(r.presentes) + len(r.faltan) for r in res.values())
     presentes = sum(len(r.presentes) for r in res.values())
     faltan = sum(len(r.faltan) for r in res.values())
-    assert (total, presentes, faltan) == (58, 35, 23)
+    assert (total, presentes, faltan) == (58, 58, 0)
     assert sum(len(v) for v in HUECOS.values()) == faltan
 
 

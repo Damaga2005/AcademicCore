@@ -544,28 +544,65 @@ def calc_bjt_q(vcc: str, r1: str, r2: str, rc: str, re: str,
     with con_precision():
         vth = Vcc * R2 / (R1 + R2)
         rth = R1 * R2 / (R1 + R2)
-        if vth <= VBE:
-            region = "corte"
-            vb, ve, ie, ic, vc, vce = vth, Decimal(0), Decimal(0), \
-                Decimal(0), Vcc, Vcc
-        else:
+        VCE_SAT = Decimal("0.2")
+        # 2026-11-27 (CI-14 §16.1 y defecto): la hipótesis, su comprobación y la re-hipótesis
+        # van a la traza; antes, con VCE ≤ 0,2 V se decía «saturación» pero IC y VCE seguían
+        # siendo los de la activa (12 V, 10k/10k, 4,7k, 1k: VCE = −16,55 V y el sello DIFIERE)
+        tr.anade("bjt-q", "hipótesis de región: activa",
+                 antes=f"VBE = {VBE} V, IC = β·IB con β = {B}",
+                 despues=f"Thevenin de la base: Vth = {vth} V, Rth = {rth} Ω",
+                 motivo="se supone la región más probable y se comprueba después")
+        ic = None
+        if vth > VBE:
             # Thevenin en la base: Vth = IB·Rth + VBE + IE·RE (con carga)
             ic = (vth - VBE) / (
                 rth / B + (B + 1) * RE / B) if RE > 0 or rth > 0 else None
-            if ic is None or ic <= 0:
-                region = "corte"
-                vb, ve, ie, ic, vc, vce = vth, Decimal(0), Decimal(0), \
-                    Decimal(0), Vcc, Vcc
+        if ic is None or ic <= 0:
+            region = "corte"
+            vb, ve, ie, ic, vc, vce = vth, Decimal(0), Decimal(0), \
+                Decimal(0), Vcc, Vcc
+            tr.anade("bjt-q", "comprobación de la hipótesis",
+                     despues=f"Vth = {vth} V ≤ VBE = {VBE} V: la unión BE no conduce, no se cumple",
+                     motivo="re-hipótesis: corte (IB = IC = 0)")
+        else:
+            ie = ic * (B + 1) / B
+            vb = vth - (ic / B) * rth
+            ve = vb - VBE
+            vc = Vcc - ic * RC
+            vce = vc - ve
+            region = "activa" if vce > VCE_SAT else "saturación"
+            tr.anade("bjt-q", "Thevenin en base → IC → VCE",
+                     despues=f"IC = {ic} A, VCE = {vce} V",
+                     motivo="malla de base con IE = (β+1)·IB y malla de colector")
+            if region == "activa":
+                tr.anade("bjt-q", "comprobación de la hipótesis",
+                         despues=f"VCE = {vce} V > VCE,sat = {VCE_SAT} V: se cumple, activa",
+                         motivo="la región se lee en VCE, no se supone")
             else:
-                ie = ic * (B + 1) / B
-                vb = vth - (ic / B) * rth
-                ve = vb - VBE
-                vc = Vcc - ic * RC
-                vce = vc - ve
-                region = "activa" if vce > Decimal("0.2") else "saturación"
-        tr.anade("bjt-q", "Thevenin en base → IC → VCE",
-                 despues=f"VCE = {vce} V: {region}",
-                 motivo="la región se lee en VCE, no se supone")
+                tr.anade("bjt-q", "comprobación de la hipótesis",
+                         despues=f"VCE = {vce} V ≤ VCE,sat = {VCE_SAT} V: no se cumple",
+                         motivo="re-hipótesis: saturación")
+                # VCE = VCE,sat; base: Vth − VBE = IB·Rth + (IB+IC)·RE;
+                # colector: Vcc − VCEsat = IC·RC + (IB+IC)·RE  (Cramer 2×2)
+                a11, a12, a21, a22 = rth + RE, RE, RE, RC + RE
+                b1, b2 = vth - VBE, Vcc - VCE_SAT
+                det = a11 * a22 - a12 * a21
+                ib = (b1 * a22 - a12 * b2) / det
+                ic = (a11 * b2 - a21 * b1) / det
+                ie = ib + ic
+                ve = ie * RE
+                vb = ve + VBE
+                vce = VCE_SAT
+                vc = ve + vce
+                tr.anade("bjt-q", "re-hipótesis: saturación",
+                         antes=f"VCE = VCE,sat = {VCE_SAT} V, VBE = {VBE} V",
+                         despues=f"IB = {ib} A, IC = {ic} A",
+                         motivo="mallas de base y de colector con VCE fija")
+                cumple = ib > 0 and B * ib >= ic
+                tr.anade("bjt-q", "comprobación de la re-hipótesis",
+                         despues=(f"β·IB = {B * ib} A ≥ IC = {ic} A: se cumple, saturación"
+                                  if cumple else f"β·IB = {B * ib} A < IC = {ic} A: no se cumple"),
+                         motivo="en saturación la β forzada IC/IB es menor que β")
     ok, det = _bjt_q_por_mna(Vcc, R1, R2, RC, RE, B, vce, region, VBE, ic)
     salida = {"VB": vb, "VE": ve if ve > 0 else Decimal(0),
               "IE": ie if ie is not None else Decimal(0), "IC": ic,
@@ -671,9 +708,23 @@ def calc_bjt_ps(ic: str, beta: str = "100", va: str = "100 V",
         rin = R1 * R2 / (R1 + R2)
         rin = rin * rpi / (rin + rpi)
         rout = RC * ro / (RC + ro)
-    tr.anade("bjt-ps", "gm = IC/VT; Av = −gm·(RC‖RL‖ro)",
+    # 2026-11-27 (CI-14 §16.1 «Pequeña señal»): qué se sustituye, el modelo y por qué, los
+    # parámetros y la ganancia, cada uno en su paso (antes, uno solo con el resultado)
+    tr.anade("bjt-ps", "circuito de pequeña señal",
+             despues=("Vcc y las fuentes DC a tierra AC; condensadores de acoplo y de "
+                      "desacoplo en cortocircuito a la frecuencia de señal; el BJT por su modelo"),
+             motivo="en señal solo cuentan las variaciones: una fuente DC no varía")
+    tr.anade("bjt-ps", "modelo elegido: híbrido-π (rπ, gm·vπ, ro)",
+             despues=f"en activa con IC = {IC} A",
+             motivo="el híbrido-π es la tangente del Ebers-Moll: vale si |vbe| ≪ VT")
+    tr.anade("bjt-ps", "parámetros del modelo",
+             despues=f"gm = IC/VT = {gm} S; rπ = β/gm = {rpi} Ω; ro = VA/IC = {ro} Ω",
+             motivo="se leen en el punto Q")
+    tr.anade("bjt-ps", "ganancia y resistencias",
+             antes=("Av = −gm·(RC‖RL‖ro)" if RL is not None else "Av = −gm·(RC‖ro)")
+             + "; Rin = R1‖R2‖rπ; Rout = RC‖ro",
              despues=f"Av = {av}, Rin = {rin} Ω, Rout = {rout} Ω",
-             motivo="el híbrido-π es la tangente del Ebers-Moll")
+             motivo="emisor común con RE = 0")
     ok, det = _bjt_ps_por_motor(IC, B, gm, rpi)
     return _res(calc, "híbrido-π",
                 {"gm": gm, "rpi": rpi, "ro": ro, "Av": av, "Rin": rin,
