@@ -20,7 +20,7 @@ factorización multinivel (§5.6, segunda mitad), mapas de salida múltiple dibu
 | `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider -rx` | 63 passed, **1 xfailed** (W17-P10-C, discrepancia con la solución oficial; ver §3) |
 | `ruff check` sobre los ficheros nuevos y tocados de DL-2 | sin hallazgos |
 | Mutaciones manuales (no versionadas) | 6 de 6 detectadas (§4) |
-| Regresión dirigida, 37 ficheros (los 35 de DL-1 más `test_dl2_*`; `-n 4`, offscreen) | ver §4 |
+| Regresión dirigida, 37 ficheros (los 35 de DL-1 más `test_dl2_*`; `-n 4`, offscreen) | **1666 passed**, 0 failed, 0 skipped, 1 xfailed (W17-P10-C) (4 min). Una primera pasada había dado 1 fallo, `test_ux_shell.py::test_theme_pairs_meet_contrast_and_no_stray_hex` (colores hexadecimales en la vista nueva), corregido usando los colores del tema |
 | Suite completa | no ejecutada en esta fase (la de DL-1 no terminó en 7000 s en esta máquina) |
 
 ## 2. Matriz

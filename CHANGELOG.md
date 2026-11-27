@@ -22,6 +22,9 @@
   NAND(A,C) donde el enunciado da NOR(A,C)). Catálogo: 56 en el alcance, 55 coinciden.
 - Pruebas ajustadas: `test_dl1_algebra.py` y `test_dl1_ui_algebra.py` (el mínimo ya se
   certifica), `test_single_primary.py` (nueva pestaña).
+- Comprobaciones: regresión dirigida de 37 ficheros → **1666 passed**, 0 failed, 0 skipped,
+  1 xfailed (la discrepancia oficial); 6 de 6 mutaciones manuales detectadas. Suite completa:
+  no ejecutada en esta fase. CI de GitHub: no ejecutada. Matriz: `docs/labs/DIGITAL_DL2_MATRIX.md`.
 
 ## 2026-11-27 - Diseño Digital: DL-0 cerrada en su alcance y DL-1 (álgebra con pasos)
 
