@@ -1,4 +1,4 @@
-"""DL-0 y DL-1, regla 11 de AGENTS.md: el motor resuelve ejercicios con solución oficial.
+"""DL-0, DL-1 y DL-2, regla 11 de AGENTS.md: el motor resuelve ejercicios con solución oficial.
 
 Fuente: MIT OpenCourseWare 6.004 *Computation Structures*, primavera 2009,
 soluciones de los tutoriales 3 (CMOS), 4 (puertas y lógica de Boole) y 5
@@ -15,7 +15,8 @@ Cómo se transcribe:
   acierto falso, porque la respuesta oficial no se usa para construirla.
 
 Qué hace el motor (entradas públicas): ``parse_expr``, ``truth_table``,
-``truth_table_from_indices``, ``sop_canonica`` y, en DL-1, ``simplify.simplificar``. La respuesta oficial se lee
+``truth_table_from_indices``, ``sop_canonica``, en DL-1 ``simplify.simplificar`` y en
+DL-2 ``qm.quine_mccluskey``, ``qm.primos_de`` y ``synth.sintetizar``. La respuesta oficial se lee
 con ``parse_expr`` y además se evalúa con un oráculo de Python escrito aquí,
 para que un fallo del lector no pueda dar por buena una discrepancia.
 
@@ -264,6 +265,173 @@ def test_dl1_simplificacion_coincide_con_la_respuesta_oficial(cid, src, names, e
 
 
 # =====================================================================================
+# DL-2: Quine-McCluskey + Petrick, Karnaugh y síntesis (``qm``, ``synth``)
+# =====================================================================================
+# Segunda fuente: MIT 6.004 primavera 2017, *Combinational Logic Worksheet* (L04) con
+# sus respuestas manuscritas, y la transcripción del vídeo 04-02-08-04. Las barras de
+# las respuestas se leyeron sobre la página renderizada.
+#
+# Comparación: el motor calcula **todas** las soluciones mínimas certificadas; la
+# respuesta oficial debe ser una de ellas (mismo árbol) y tener el coste mínimo. Si la
+# fuente da todas las soluciones (vídeo), el conjunto debe coincidir exactamente.
+
+W17 = "MIT 6.004 S17, Combinational Logic Worksheet (L04), respuestas"
+V17 = "MIT 6.004 S17, vídeo 04-02-08-04 (Karnaugh maps), transcripción"
+
+
+def _qm(names, ones, forma="sop"):
+    from academic_core.domain.digital.boolean.qm import quine_mccluskey
+    return quine_mccluskey(len(names), ones, nombres=tuple(names), forma=forma)
+
+
+def _ones_de(names, entrada: str) -> tuple[int, ...]:
+    if entrada.startswith("T:"):           # columna de la tabla del enunciado
+        return table_rows(entrada[2:])
+    return truth_table(parse_expr(entrada), tuple(names)).minterms()
+
+
+# (id, fuente, variables, entrada al motor, forma, respuesta oficial)
+MINIMAS = [
+    ("W17-P1", f"{W17} P1 (tabla de 16 filas)", "ABCD", "T:1111111111101010", "sop",
+     "A' + D' + B'*C'"),
+    ("W17-P3-F", f"{W17} P3 (F)", "ABC", "T:11011001", "sop", "A'*B' + B*C + B'*C'"),
+    ("W17-P3-G", f"{W17} P3 (G)", "ABC", "T:11101010", "sop", "A'*B' + C'"),
+    ("W17-P5-C", f"{W17} P5.C (forma simplificada)", "ABC", "(A + B*C)'", "pos",
+     "A'*(B' + C')"),
+    ("W17-P5-E", f"{W17} P5.E (forma simplificada)", "ABC", "(A + B)' + (B + C)' + (A + C)'",
+     "sop", "A'*B' + B'*C' + A'*C'"),
+    ("W17-P5-F", f"{W17} P5.F (forma simplificada)", "ABC", "((A + C)*B)'", "sop", "A'*C' + B'"),
+    ("W17-P6-A", f"{W17} P6.A", "ABC", "A' + B'*C' + A*B*C'", "sop", "A' + C'"),
+    ("W17-P7-A", f"{W17} P7.A (puerta de minoría)", "ABC", "T:11101000", "sop",
+     "A'*B' + A'*C' + B'*C'"),
+    ("W17-P8-B", f"{W17} P8.B", "ABC", "T:00100110", "sop", "A*B'*C + B*C'"),
+    ("W17-P9-A", f"{W17} P9.A (B = B_IN)", "XYB", "T:01110001", "sop",
+     "X'*B + Y*B + X'*Y"),
+    ("W17-P10-B", f"{W17} P10.B", "ABC", "A'*C' + A*B' + B'*C'", "sop", "A'*C' + A*B'"),
+]
+
+
+@pytest.mark.parametrize("cid,src,names,entrada,forma,official", MINIMAS,
+                         ids=[c[0] for c in MINIMAS])
+def test_dl2_minima_oficial_es_una_solucion_minima_certificada(cid, src, names, entrada, forma,
+                                                              official):
+    ones = _ones_de(names, entrada)
+    r = _qm(names, ones, forma)
+    oficial = parse_expr(official)
+    assert r.certificado
+    assert oficial in [s.expr for s in r.soluciones], \
+        f"{cid}: oficial «{official}» no está entre {[s.texto() for s in r.soluciones]}"
+    # la respuesta oficial es la función del enunciado (en POS también: se comparan sus unos)
+    assert official_minterms(official, tuple(names)) == ones
+
+
+def test_dl2_v17_las_dos_soluciones_minimas_del_video():
+    """Vídeo 04-02-08-04: F = A'B'C' + A'BC + AB'C' + AB'C + ABC; «either combination of
+    terms is a valid minimal sum of products»: BC + AB' + B'C' y BC + AC + B'C'."""
+    ones = truth_table(parse_expr("A'*B'*C' + A'*B*C + A*B'*C' + A*B'*C + A*B*C"),
+                       ("A", "B", "C")).minterms()
+    r = _qm("ABC", ones)
+    assert {s.expr for s in r.soluciones} == {parse_expr("B*C + A*B' + B'*C'"),
+                                              parse_expr("B*C + A*C + B'*C'")}
+
+
+def test_dl2_w17_p3_lenient_es_la_suma_de_todos_los_primos():
+    """P3: lenient de F = A'B' + BC + B'C' + A'C («extra implicant»); G: «SAME»."""
+    from academic_core.domain.digital.boolean import Or
+    from academic_core.domain.digital.boolean.qm import primos_de
+    ps = primos_de(3, table_rows("11011001"))
+    assert Or(*(p.expr("ABC") for p in ps)) == parse_expr("A'*B' + B*C + B'*C' + A'*C")
+    pg = primos_de(3, table_rows("11101010"))
+    assert Or(*(p.expr("ABC") for p in pg)) == parse_expr("A'*B' + C'")
+
+
+def test_dl2_w17_p6_b_y_t05_p2c_maximo_de_terminos_con_3_variables_es_4():
+    """W17 P6.B y T05 P2.C: el mayor número de términos de una SOP mínima de 3 variables
+    es 4. El motor lo obtiene minimizando las 256 funciones."""
+    assert max(_qm("ABC", [r for r in range(8) if (f >> r) & 1]).minima.coste.terminos
+               for f in range(256)) == 4
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+def test_dl2_t05_p2d_mas_de_2_elevado_n_menos_1_terminos_siempre_se_reduce(n):
+    """T05 P2.D y W17 P10.D: con N variables, más de 2^(N-1) términos siempre se puede
+    reducir, es decir, ninguna SOP mínima tiene más de 2^(N-1) términos. Exhaustivo
+    hasta N = 4 (65 536 funciones, ~25 s)."""
+    names = "ABCD"[:n]
+    peor = max(_qm(names, [r for r in range(1 << n) if (f >> r) & 1]).minima.coste.terminos
+               for f in range(1 << (1 << n)))
+    assert peor == 2 ** (n - 1)
+
+
+def test_dl2_t05_p2e_cinco_nand_bastan_para_cualquier_funcion_de_2_entradas():
+    """T05 P2.E: «Yes»: con cinco NAND se construye cualquier función de 2 entradas."""
+    from academic_core.domain.digital.boolean.synth import sintetizar
+    peor = 0
+    for f in range(16):
+        s = sintetizar("AB", [r for r in range(4) if (f >> r) & 1], objetivo="nand")
+        assert {p.tipo for p in s.red.puertas} <= {"NAND"}
+        peor = max(peor, len(s.red.puertas))
+    assert peor == 5
+
+
+def test_dl2_w17_p8_a_tabla_del_circuito():
+    """P8.A: MUX con selección A, entrada 0 = B·C', entrada 1 = B ⊕ C (lectura nuestra; la
+    primera lectura, OR, discrepaba de la tabla oficial: el dibujo es una XOR)."""
+    tabla = truth_table(parse_expr("A'*(B*C') + A*XOR(B, C)"), ("A", "B", "C")).minterms()
+    assert tabla == table_rows("00100110")
+
+
+def test_dl2_w17_p10_a_numero_de_unos():
+    """P10.A: la columna de G tiene 4 unos."""
+    assert len(truth_table(parse_expr("A'*C' + A*B' + B'*C'"), ("A", "B", "C")).minterms()) == 4
+
+
+# Universalidad (P7.B, P8.C, P9.B, P10.C): el testigo oficial es un cofactor.
+COFACTORES = [
+    ("W17-P7-B", "T:11101000", "ABC", {"C": 1}, "(A + B)'"),
+    ("W17-P8-C-1", "A'*(B*C') + A*XOR(B, C)", "ABC", {"A": 1, "B": 1}, "C'"),
+    ("W17-P8-C-2", "A'*(B*C') + A*XOR(B, C)", "ABC", {"B": 0}, "A*C"),
+    ("W17-P9-B-OR", "T:01110001", "XYB", {"X": 0}, "Y + B"),
+    ("W17-P9-B-AND", "T:01110001", "XYB", {"X": 1}, "Y*B"),
+    ("W17-P9-B-NOT", "T:01101001", "XYB", {"X": 0, "Y": 1}, "B'"),
+    pytest.param("W17-P10-C", "A'*C' + A*B' + B'*C'", "ABC", {"B": 1}, "(A*C)'",
+                 marks=pytest.mark.xfail(strict=True, reason=(
+                     "discrepa: la respuesta manuscrita dice G(A,1,C) = NAND(A,C), pero con B=1 "
+                     "el enunciado da G = A'·C' = NOR(A,C) (también lo dice el oráculo de "
+                     "Python); la conclusión «G es universal» sigue siendo cierta"))),
+]
+#: Casos en los que el motor no coincide con la respuesta oficial (catálogo: «discrepa»).
+DISCREPAN = {"W17-P10-C"}
+
+
+@pytest.mark.parametrize("cid,entrada,names,fijas,official", COFACTORES,
+                         ids=[c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES])
+def test_dl2_testigo_de_universalidad_es_el_cofactor(cid, entrada, names, fijas, official):
+    from academic_core.domain.digital.boolean.rewrite import cofactor
+    if entrada.startswith("T:"):
+        e = sop_canonica(truth_table_from_indices(tuple(names), table_rows(entrada[2:])))
+    else:
+        e = parse_expr(entrada)
+    for v, val in fijas.items():
+        e = cofactor(e, v, val)
+    libres = tuple(v for v in names if v not in fijas)
+    assert truth_table(e, libres).minterms() == official_minterms(official, libres), cid
+
+
+def test_dl2_w17_p10_c_el_oraculo_de_python_confirma_la_discrepancia():
+    """El oráculo independiente da el mismo cofactor que el motor: G(A,1,C) = NOR(A,C)."""
+    g = py_minterms("A'*C' + A*B' + B'*C'", ("A", "B", "C"))
+    cof = tuple(r for r in range(4) if ((r >> 1) << 2 | 2 | (r & 1)) in g)   # B = 1
+    assert cof == py_minterms("(A + C)'", ("A", "C")) != py_minterms("(A*C)'", ("A", "C"))
+
+
+DL2_IDS = ({c[0] for c in MINIMAS}
+           | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
+           | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
+              "W17-P10-A"})
+
+
+# =====================================================================================
 # Catálogo sincronizado con los casos
 # =====================================================================================
 
@@ -273,10 +441,12 @@ def test_catalogo_sincronizado():
                            text, re.MULTILINE))
     soportados = ({c[0] for c in CANONICAS} | {c[0] for c in TABLAS}
                   | {c[0] for c in EQUIVALENTES} | {"T04-P6A", "T04-P6A-EXPR"}
-                  | {c[0] for c in SIMPLIFICACION})
-    assert {k for k, v in rows.items() if v == "coincide"} == soportados
-    assert not [k for k, v in rows.items() if v in ("discrepa", "sin soporte")]
-    assert f"| Con soporte y coinciden | {len(soportados)} |" in text
+                  | {c[0] for c in SIMPLIFICACION} | DL2_IDS)
+    assert {k for k, v in rows.items() if v == "coincide"} == soportados - DISCREPAN
+    assert {k for k, v in rows.items() if v == "discrepa"} == DISCREPAN
+    assert not [k for k, v in rows.items() if v == "sin soporte"]
+    assert f"| Con soporte y coinciden | {len(soportados - DISCREPAN)} |" in text
+    assert f"| Con soporte y discrepan | {len(DISCREPAN)} |" in text
     assert "| Sin soporte | 0 |" in text
 
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-11-27 - Diseño Digital, DL-2: Karnaugh, Quine-McCluskey + Petrick y síntesis
+
+- `boolean/qm.py`: Quine-McCluskey con tabulación explicada, tabla de cobertura, esenciales,
+  dominancia (solo reducciones que no pierden soluciones mínimas), Petrick y **todas** las
+  soluciones mínimas; coste configurable (literales, términos, puertas, entradas, ponderado,
+  NOT gratis o no); indiferentes (se dice cuáles se toman como 1); POS; multisalida con
+  términos compartidos y coste con y sin compartir. Tope de Petrick → «no certificada».
+- `boolean/kmap.py`: mapas de 2 a 6 variables (5 y 6 apilados, con aviso), explicación por
+  grupo («Grupo 1: celdas 3, 7, 11, 15 → CD …») y revisión de los grupos del alumno
+  (maximales, que sobran, celdas sin cubrir, mínima o no).
+- `boolean/synth.py`: síntesis AND-OR, OR-AND, solo NAND y solo NOR con los pasos (doble
+  negación + De Morgan) verificados, fan-in máximo, informe (puertas, entradas, niveles,
+  fan-out) y volcado al editor (`digital_lab.diseno_de_red`), simulado con el motor F8-Q.
+- `simplify.py`: el resultado algebraico se compara con el mínimo certificado («Mínima» o
+  «Reducida, no mínima: el mínimo es …»). DRC-09/10 dejan de avisar de `NAND(x,x)`/`NOR(x,x)`.
+- Pestaña «Karnaugh y síntesis» en Lógica digital (`ui/digital_karnaugh_view.py`), con «Abrir
+  en el editor».
+- Regla 11: 25 casos nuevos (MIT 6.004 2017, hoja de lógica combinacional y vídeo; tutorial 5
+  de 2009, P2.C–E): 24 coinciden y **1 discrepa** (W17-P10-C: la solución manuscrita da
+  NAND(A,C) donde el enunciado da NOR(A,C)). Catálogo: 56 en el alcance, 55 coinciden.
+- Pruebas ajustadas: `test_dl1_algebra.py` y `test_dl1_ui_algebra.py` (el mínimo ya se
+  certifica), `test_single_primary.py` (nueva pestaña).
+
 ## 2026-11-27 - Diseño Digital: DL-0 cerrada en su alcance y DL-1 (álgebra con pasos)
 
 - **DL-0, huecos cerrados**: notación de origen (`parse_con_notacion`, `Notacion`,

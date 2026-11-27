@@ -1038,7 +1038,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 # 6. DIGITAL_DESIGN_LAB
 
 ## D-01 Álgebra de Boole
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0 + DL-1): variables y operadores, leyes (De Morgan, absorción, consenso, dualidad comprobada) y reescritura con traza implementadas y probadas en casos nombrados, propiedades con semilla y 31 ejercicios oficiales; sin CI. El mínimo no se certifica (DL-2). Ver `DIGITAL_DL0_MATRIX.md` y `DIGITAL_DL1_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0 + DL-1): variables y operadores, leyes (De Morgan, absorción, consenso, dualidad comprobada) y reescritura con traza implementadas y probadas en casos nombrados, propiedades con semilla y ejercicios oficiales; sin CI. Desde DL-2 el resultado de la reducción se compara con el mínimo certificado por Quine-McCluskey. Ver `DIGITAL_DL0_MATRIX.md`, `DIGITAL_DL1_MATRIX.md` y `DIGITAL_DL2_MATRIX.md`.**
 
 - variables;
 - AND/OR/NOT;
@@ -1064,7 +1064,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - don't-care.
 
 ## D-03 Karnaugh
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-2): mapas de 2 a 6 variables (5 y 6 apilados), bordes que se tocan, don't-care, grupos de la solución, revisión de los grupos del alumno y solución mínima certificada por QM; probado exhaustivamente en 2 y 3 variables y con muestras en 4, y con ejercicios oficiales; sin CI. Mapas multisalida en paralelo y dibujo de grupos con el ratón: pendientes. La equivalencia general (BDD/SAT) es D-05. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - 2–6 variables;
 - agrupaciones;
@@ -1075,7 +1075,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - equivalencia.
 
 ## D-04 Minimización algorítmica
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (2026-11-27, DL-2): Quine-McCluskey + Petrick con todas las soluciones mínimas, coste configurable y multisalida, comparados con fuerza bruta; sin CI. Espresso: pendiente. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - Quine-McCluskey;
 - Petrick;
@@ -1093,7 +1093,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - escalabilidad.
 
 ## D-06 Síntesis
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (2026-11-27, DL-2): expresión/tabla → circuito de dos niveles, solo NAND y solo NOR paso a paso, fan-in y volcado al editor, simulado con el motor F8-Q; sin CI. AOI, MUX, ROM, PLA y tecnología objetivo: pendientes. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - expresión→circuito;
 - tabla→circuito;

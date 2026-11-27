@@ -237,7 +237,9 @@ def test_aceptacion_4_7():
     assert all(same_function(p.antes, p.despues) for p in r.pasos)
     assert r.pasos[0].ley.id == "idempotencia_or" and r.pasos[0].sentido == "←"
     assert {p.ley.id for p in r.pasos} >= {"adyacencia_or", "absorcion_or"}
-    assert r.minima is None and AVISO_MINIMO in r.avisos
+    # DL-2: el resultado se compara con el mínimo certificado de Quine-McCluskey
+    assert r.minima is True and AVISO_MINIMO not in r.avisos
+    assert any("mínimo certificado" in a for a in r.avisos)
     assert all(r.pasos[i].despues == r.pasos[i + 1].antes for i in range(len(r.pasos) - 1))
 
 
@@ -268,7 +270,7 @@ def test_determinista():
 
 
 def test_limites_y_objetivos():
-    with pytest.raises(ValidationError, match="DL-2"):
+    with pytest.raises(ValidationError, match="síntesis"):
         simplificar(A, "nand")
     with pytest.raises(ValidationError, match="desconocido"):
         simplificar(A, "xyz")

@@ -2,7 +2,7 @@
 
 Estado: **especificación aprobada en lo esencial; implementación integral del laboratorio no acreditada por esta revisión documental**. Las decisiones abiertas siguen enumeradas en §20.3, §22.12 y §22.13; la existencia de una ruta de UI (`engineering/digital-logic`) no demuestra por sí sola que el motor, simulador, importación y verificadores descritos estén implementados. Fecha de diseño base: 2026-09-30 · Revisión documental: 2026-10-18 · Ruta de UI documentada: `engineering/digital-logic`.
 
-> **Actualización 2026-11-27: DL-0 y DL-1 hechas en su alcance, no certificadas (sin CI de GitHub).** Código en `src/academic_core/domain/digital/`: expresiones, lector con notación de origen, tabla de verdad (también desde el circuito dibujado), canónicas SOP/POS con pasos, DRC; catálogo de 37 leyes autovalidado, reescritura con traza verificada, estrategia SOP/POS, modo asistido y pestaña «Álgebra». El motor F8-Q no se toca. Matrices: [`DIGITAL_DL0_MATRIX.md`](DIGITAL_DL0_MATRIX.md), [`DIGITAL_DL1_MATRIX.md`](DIGITAL_DL1_MATRIX.md). Regla 11: 31 ejercicios oficiales (MIT OCW 6.004) coinciden, 0 discrepan (`DIGITAL_VALIDACION_OFICIAL.md`). El mínimo no se certifica hasta DL-2.
+> **Actualización 2026-11-27: DL-0, DL-1 y DL-2 hechas en su alcance, no certificadas (sin CI de GitHub).** Código en `src/academic_core/domain/digital/`: expresiones, lector con notación de origen, tabla de verdad (también desde el circuito dibujado), canónicas SOP/POS con pasos, DRC; catálogo de 37 leyes autovalidado, reescritura con traza verificada, estrategia SOP/POS, modo asistido y pestaña «Álgebra»; mapas de Karnaugh de 2 a 6 variables, Quine-McCluskey + Petrick con mínimo certificado y todas las soluciones, multisalida, síntesis AND-OR/OR-AND/NAND/NOR con fan-in y pestaña «Karnaugh y síntesis». El motor F8-Q no se toca. Matrices: [`DIGITAL_DL0_MATRIX.md`](DIGITAL_DL0_MATRIX.md), [`DIGITAL_DL1_MATRIX.md`](DIGITAL_DL1_MATRIX.md), [`DIGITAL_DL2_MATRIX.md`](DIGITAL_DL2_MATRIX.md). Regla 11: 56 ejercicios oficiales (MIT OCW 6.004, 2009 y 2017), 55 coinciden y 1 discrepa por un error de la solución oficial (`DIGITAL_VALIDACION_OFICIAL.md`).
 Ámbito: convertir la página «Lógica digital» en un laboratorio completo de diseño digital: dibujar, simular, comprobar, explicar paso a paso, reducir con álgebra de Boole, calcular, importar por imagen y exportar.
 
 ---
@@ -868,7 +868,7 @@ Cada fase es **entregable y demostrable por sí sola**, con pruebas y documentac
 |---|---|---|---|
 | **DL-0** Cimientos | Estructura de módulos, `BoolExpr`, lector de expresiones con errores en español, tabla de verdad, minitérminos/maxitérminos, canónicas, DRC básico. **Hecha en su alcance el 2026-11-27, sin CI** (`DIGITAL_DL0_MATRIX.md`). | — | M |
 | **DL-1** Álgebra con pasos | Catálogo de leyes, motor de reescritura con traza, estrategias, verificación de cada paso, modo asistido, vista de pasos en UI. **Cubre R6 y R7.** **Hecha en su alcance el 2026-11-27, sin CI** (`DIGITAL_DL1_MATRIX.md`; NAND/NOR y mínimo certificado → DL-2). | DL-0 | L |
-| **DL-2** Karnaugh, QM y síntesis | Mapas 2–6 variables, Quine-McCluskey + Petrick, multisalida, `X`, síntesis a puertas, NAND/NOR, comparación con álgebra. | DL-1 | L |
+| **DL-2** Karnaugh, QM y síntesis | Mapas 2–6 variables, Quine-McCluskey + Petrick, multisalida, `X`, síntesis a puertas, NAND/NOR, comparación con álgebra. **Hecha en su alcance el 2026-11-27, sin CI** (`DIGITAL_DL2_MATRIX.md`; Espresso, AOI/MUX/ROM y multinivel quedan fuera). | DL-1 | L |
 | **DL-3** Editor avanzado | Deshacer/rehacer, zoom, selección múltiple, copiar/pegar, buses, etiquetas, salidas, símbolos ANSI/IEC, DRC en vivo, galería. **Cubre R1.** | DL-0 | L |
 | **DL-4** Comprobación | Equivalencia circuito↔expresión/circuito↔circuito (tabla + BDD + SAT), contraejemplos, banco de pruebas, aserciones, sellos. **Cubre R3.** | DL-0 | M |
 | **DL-5** Motor ampliado | Modo con retardos, valores `X/Z/U`, buffers de tres estados, `digital-trace/2`, equivalencia con el motor certificado, glitches y riesgos. **Cubre R2 avanzado.** | DL-0 | XL |
@@ -1449,7 +1449,7 @@ Este documento ya asume: `MATH_LAB` §4.0 y §16.1 sin complemento a 2 duplicado
 
 ---
 
-*Fin del documento. Estado: decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; **DL-0 y DL-1 hechas en su alcance el 2026-11-27, sin CI** (`DIGITAL_DL0_MATRIX.md`, `DIGITAL_DL1_MATRIX.md`). Siguiente paso según el orden de §19: DL-2 (Karnaugh, Quine-McCluskey + Petrick, certificado de mínimo, síntesis NAND/NOR). Nuevas fases DL-14 a DL-23 en §22.10. Pendiente del usuario: decidir D5, D6 (con recomendación), D7 y D15, instalar Ollama y pegar la salida de `nvidia-smi` y `ollama list` para cerrar D10.*
+*Fin del documento. Estado: decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; **DL-0, DL-1 y DL-2 hechas en su alcance el 2026-11-27, sin CI** (`DIGITAL_DL0_MATRIX.md`, `DIGITAL_DL1_MATRIX.md`, `DIGITAL_DL2_MATRIX.md`). Siguiente paso según el orden de §19: DL-4 (equivalencia con BDD/SAT y contraejemplos). Nuevas fases DL-14 a DL-23 en §22.10. Pendiente del usuario: decidir D5, D6 (con recomendación), D7 y D15, instalar Ollama y pegar la salida de `nvidia-smi` y `ollama list` para cerrar D10.*
 
 ---
 

@@ -27,7 +27,8 @@ DRC-06    Fan-out mayor que N                           aviso       hecha (N = 8
 DRC-07    Nombre no válido / referencia inexistente     error       hecha
 DRC-08    Bus con anchuras incompatibles                error       **no aplicable**:
                                                                     no hay buses (DL-3)
-DRC-09    Puerta con entradas repetidas                 info        hecha
+DRC-09    Puerta con entradas repetidas                 info        hecha (NAND(x,x) y NOR(x,x)
+                                                                    son inversores: no se avisan)
 DRC-10    Lógica redundante                             info        hecha: patrón ``x``/``x'``
                                                                     y, por tabla, puertas
                                                                     constantes o iguales a
@@ -161,6 +162,8 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                              "conecta una entrada u otra puerta"))
         conn = [s for s in ins if s is not None]
         reps = sorted({s for s in conn if conn.count(s) > 1})
+        if kind in ("NAND", "NOR") and len(conn) == n and len(set(conn)) == 1:
+            reps = []  # NAND(x, x) / NOR(x, x): inversor por diseño (síntesis solo NAND/NOR)
         if reps:
             add(Hallazgo("info", "DRC-09", gid,
                          f"{kind} recibe varias veces {', '.join(reps)}",
@@ -228,6 +231,9 @@ def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
             continue
         if gates[g] == ("NOT", 1) and src_of.get((g, 0)) in nombre:
             continue  # un inversor de una entrada es su negación por diseño
+        if gates[g][0] in ("NAND", "NOR") and src_of.get((g, 0)) in nombre and \
+                {src_of.get((g, p)) for p in range(gates[g][1])} == {src_of.get((g, 0))}:
+            continue  # NAND(x, x) / NOR(x, x) de una entrada: inversor por diseño
         for v, c in cols.items():
             if m in (c, full ^ c) and not (len(f.orden) == 1 and gates[g][0] == "NOT"):
                 neg = "" if m == c else " negada"

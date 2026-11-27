@@ -1,6 +1,6 @@
 # Diseño Digital: validación del motor contra soluciones oficiales (AGENTS.md, regla 11)
 
-Catálogo creado el 2026-11-27 en la fase DL-0. Cada fila con «coincide» significa: **el motor
+Catálogo creado el 2026-11-27 en la fase DL-0; ampliado con DL-1 y DL-2 el mismo día. Cada fila con «coincide» significa: **el motor
 resuelve el ejercicio** por una entrada pública de `domain/digital/boolean` y su salida se compara
 con la respuesta impresa en la solución oficial. Una coincidencia valida **solo ese ejercicio**,
 no la corrección general del motor.
@@ -23,6 +23,19 @@ PDF no se versionan en este repositorio MIT, igual que en `CIRCUITS_OCW_FUENTES_
 | `af678b59dc2296e4bd7b4302bd286922_MIT6_004s09_tutor04_sol.pdf` | Tutorial 4, Gates and Boolean logic (sol.) | `83dc3306f6552af860ad62b81fddb91bfb377ee82dd6ed7f61430a91f050986b` |
 | `7ea55998597fbe0100a23f64355be589_MIT6_004s09_tutor05_sol.pdf` | Tutorial 5, Synthesis of combinational logic (sol.) | `7037ba21e0982779c5d2aba35f0917d7bcd74cf3bd77d1ef990f6e6f8d65c798` |
 
+Segunda fuente (DL-2): MIT OpenCourseWare, **6.004 Computation Structures, primavera 2017**
+(CC BY-NC-SA; no se versiona).
+
+- Curso: https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/
+- Zip oficial: https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/6.004-spring-2017.zip
+  — SHA-256 `f18647b1758bb01dd1330b449c501252ca75d20f5f4feb1e2fdda2494f4dd561` (descargado el 2026-11-27).
+
+| PDF dentro del zip (`static_resources/`) | Contenido | SHA-256 |
+|---|---|---|
+| `a6ebd5243315913900601c535cdb7a52_combinational_worksheet.pdf` | *Combinational Logic Worksheet* (L04), enunciados | `3ba8b9188537114d508bd85e2d964578563e240439df11a688ae91e22de5f901` |
+| `fab2a7e9e7c19e93ea73d7c7241ade7f_combinational_answers.pdf` | la misma hoja con las respuestas manuscritas | `a1c6e63e9d32f4b0b9c0d3fa175856c2f8ae5d7d6323bde3a3543edcb4e21326` |
+| `5a0badac5e9b7a23d3ea8141e9d8379c_tjIFsdM-hBA.pdf` | transcripción del vídeo 04-02-08-04 (Karnaugh) | `fc4ae4c05125276246820649c99f932593a46729bd0da221d2f641a88cc3f81d` |
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -36,6 +49,13 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
 - *equivalente*: mismos minitérminos que la respuesta oficial.
 - *DL-1 exacta*: el resultado de `simplificar` (objetivo SOP) es el mismo árbol que la respuesta
   oficial, y tiene sus minitérminos.
+- *DL-2 mínima*: `quine_mccluskey` calcula **todas** las soluciones mínimas certificadas; la
+  respuesta oficial debe ser una de ellas (mismo árbol), con sus minitérminos. Si la fuente da
+  todas las soluciones (vídeo), el conjunto debe coincidir exactamente.
+- *DL-2 enumeración*: una afirmación oficial sobre todas las funciones (p. ej. «como mucho 4
+  términos con 3 variables») se comprueba minimizando con el motor **todas** las funciones.
+- *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
+  calcula el motor.
 
 En los tres, la respuesta oficial se evalúa dos veces: con el lector del motor y con un oráculo de
 Python escrito en la prueba (si discrepan, la prueba falla).
@@ -46,16 +66,19 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 31 |
-| Con soporte y coinciden | 31 |
-| Con soporte y discrepan | 0 |
+| En el alcance | 56 |
+| Con soporte y coinciden | 55 |
+| Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 8 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
-oficial. El motor no certifica que su resultado sea mínimo (eso es DL-2): coincide con la
-respuesta mínima oficial en estos ejercicios.
+oficial. Con DL-2 se añaden 25 casos de la hoja de 2017, del vídeo y de los apartados
+teóricos del tutorial 5 (P2.C–E, que ahora el motor puede comprobar por enumeración). Uno
+**discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
+W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
+de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato oficial).
 
 ## 3. Casos
 
@@ -93,8 +116,42 @@ respuesta mínima oficial en estos ejercicios.
 | `T03-P3A-SOP` | Tut. 3, P3.A | red de desconexión `NOT(OR(AND(A,B),C))` → `simplificar` | A'C' + B'C' | A'C' + B'C' | DL-1 exacta | coincide |
 | `T05-P4B` | Tut. 5, P4.B | red de desconexión leída del dibujo `NOT(OR(AND(A,OR(B,C)),AND(C,D)))` → `simplificar` | A'C' + A'D' + B'C' | A'C' + A'D' + B'C' | DL-1 exacta | coincide |
 
+| `W17-P1` | Hoja 2017, P1 | tabla de 16 filas → `quine_mccluskey` | A' + D' + B'C' | A' + D' + B'C' (única) | DL-2 mínima | coincide |
+| `W17-P3-F` | Hoja 2017, P3 (F) | tabla → QM | A'B' + BC + B'C' | 2 soluciones; la oficial es una | DL-2 mínima | coincide |
+| `W17-P3-G` | Hoja 2017, P3 (G) | tabla → QM | A'B' + C' | A'B' + C' | DL-2 mínima | coincide |
+| `W17-P3-LENIENT` | Hoja 2017, P3 (lenient) | `primos_de` (suma de todos los primos) | F: A'B' + BC + B'C' + A'C; G: «SAME» | ídem | DL-2 mínima | coincide |
+| `W17-P5-C` | Hoja 2017, P5.C (forma simplificada) | `(A + B*C)'` → QM, POS | A'·(B' + C') | A'(B' + C') | DL-2 mínima | coincide |
+| `W17-P5-E` | Hoja 2017, P5.E (forma simplificada) | `(A+B)' + (B+C)' + (A+C)'` → QM | A'B' + B'C' + A'C' | ídem | DL-2 mínima | coincide |
+| `W17-P5-F` | Hoja 2017, P5.F (forma simplificada) | `((A + C)*B)'` → QM | A'C' + B' | ídem | DL-2 mínima | coincide |
+| `W17-P6-A` | Hoja 2017, P6.A | `A' + B'C' + ABC'` → QM | A' + C' | ídem | DL-2 mínima | coincide |
+| `W17-P6-B` | Hoja 2017, P6.B y Tut. 5 P2.C | QM sobre las 256 funciones de 3 variables | 4 términos | máximo 4 | DL-2 enumeración | coincide |
+| `W17-P7-A` | Hoja 2017, P7.A (minoría) | tabla de la definición → QM | A'B' + A'C' + B'C' | ídem | DL-2 mínima | coincide |
+| `W17-P7-B` | Hoja 2017, P7.B | cofactor C = 1 de la minoría | NOR(A, B) | (A + B)' | cofactor | coincide |
+| `W17-P8-A` | Hoja 2017, P8.A | esquema (MUX; B·C' y B ⊕ C) → tabla | 0,0,1,0,0,1,1,0 | Σm(2,5,6) | tabla | coincide |
+| `W17-P8-B` | Hoja 2017, P8.B | tabla oficial → QM | AB'C + BC' | ídem | DL-2 mínima | coincide |
+| `W17-P8-C-1` | Hoja 2017, P8.C | cofactor A = 1, B = 1 | C' | C' | cofactor | coincide |
+| `W17-P8-C-2` | Hoja 2017, P8.C | cofactor B = 0 | A·C | AC | cofactor | coincide |
+| `W17-P9-A` | Hoja 2017, P9.A (B_OUT) | tabla → QM | X'·B_IN + Y·B_IN + X'·Y | ídem | DL-2 mínima | coincide |
+| `W17-P9-B-OR` | Hoja 2017, P9.B | cofactor X = 0 de B_OUT | OR(Y, B_IN) | Y + B_IN | cofactor | coincide |
+| `W17-P9-B-AND` | Hoja 2017, P9.B | cofactor X = 1 de B_OUT | AND(Y, B_IN) | Y·B_IN | cofactor | coincide |
+| `W17-P9-B-NOT` | Hoja 2017, P9.B | cofactor X = 0, Y = 1 de D | NOT(B_IN) | B_IN' | cofactor | coincide |
+| `W17-P10-A` | Hoja 2017, P10.A | `A'C' + AB' + B'C'` → tabla | 4 unos | 4 | tabla | coincide |
+| `W17-P10-B` | Hoja 2017, P10.B | ídem → QM | A'C' + AB' | ídem | DL-2 mínima | coincide |
+| `W17-P10-C` | Hoja 2017, P10.C | cofactor B = 1 de G | G(A,1,C) = NAND(A, C) | A'C' = NOR(A, C) | cofactor | discrepa |
+| `V17-KMAP` | Vídeo 04-02-08-04 | SOP del enunciado → QM | BC + AB' + B'C' y BC + AC + B'C' | exactamente esas dos | DL-2 mínima | coincide |
+| `T05-P2D` | Tut. 5, P2.D (y hoja 2017 P10.D) | QM sobre todas las funciones de 1 a 4 variables | «True»: nunca más de 2^(N-1) términos | máximo 1, 2, 4, 8 | DL-2 enumeración | coincide |
+| `T05-P2E` | Tut. 5, P2.E | `sintetizar(objetivo="nand")` de las 16 funciones de 2 entradas | «Yes»: 5 NAND bastan | máximo 5 NAND | DL-2 enumeración | coincide |
+
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
-tabla de P3.A con otra tarea (canónica frente a simplificada).
+tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
+escribe `B` en la prueba (el lector no admite nombres de varias letras).
+
+**Discrepancia W17-P10-C.** El enunciado define G = A'·C' + A·B' + B'·C'. Con B = 1 los dos
+últimos términos valen 0 y queda G(A,1,C) = A'·C' = NOR(A, C); la respuesta manuscrita dice
+`G(A,1,C) == NAND(A,C)`. El oráculo de Python de la prueba da lo mismo que el motor. Parece un
+desliz de la solución (la conclusión, «G es universal», sigue siendo cierta porque NOR también
+lo es), pero se cuenta como discrepancia y la prueba queda como `xfail` estricto: si algún día
+coincidiera, la prueba fallaría y habría que revisarla.
 
 ## 4. Excluidos (con motivo)
 
@@ -105,7 +162,10 @@ tabla de P3.A con otra tarea (canónica frente a simplificada).
 | Tut. 4 P2.B–C, P7 | configuración de MUX/FPGA: respuesta en texto, no la produce el motor |
 | Tut. 3 P1.A, P2.A, P4–P5, P7 | esquemas de transistores y cuestiones eléctricas: fuera del laboratorio lógico |
 | Tut. 3 P1.B | la respuesta es la propia red de entrada negada; tautológico |
-| Tut. 5 P3 | mapas de Karnaugh **manuscritos** con indiferentes: lectura ambigua de las etiquetas; los indiferentes son DL-2 |
+| Tut. 5 P3 | mapas de Karnaugh con indiferentes: la solución publicada **no imprime la respuesta** (revisado en las dos copias del PDF en el zip); sin respuesta oficial no hay caso |
+| Hoja 2017 P2 | la función sale de una red de transistores (lectura eléctrica, fuera del laboratorio lógico) |
+| Hoja 2017 P4, P5 (elección de PU/PD) | la respuesta es qué red de transistores comprar; solo las formas simplificadas de P5.C, E y F entran como casos |
+| Hoja 2017 P9.C | conexión de un MUX: respuesta en un dibujo, no la produce el motor |
 | Tut. 5 P5–P6 | PLA y ROM dibujadas: pendientes de transcribir |
 | Tut. 5 P2.B–E | preguntas teóricas de respuesta en texto |
 
@@ -113,4 +173,6 @@ tabla de P3.A con otra tarea (canónica frente a simplificada).
 
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.
-- Tut. 5 P3 (mapas con indiferentes) cuando exista DL-2.
+- Ejercicios oficiales **con indiferentes** y respuesta impresa (la de Tut. 5 P3 no la trae).
+- Multisalida y síntesis NAND/NOR con un circuito oficial de referencia (solo T05-P2E cuenta
+  puertas, y como cota).

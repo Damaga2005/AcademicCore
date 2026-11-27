@@ -224,6 +224,10 @@ class LogicAnalyzerPanel(QWidget):
         from academic_core.ui.digital_boolean_view import DigitalBooleanView
         self.algebra = DigitalBooleanView()
         self.tabs.addTab(self.algebra, "Álgebra")
+        from academic_core.ui.digital_karnaugh_view import DigitalKarnaughView
+        self.karnaugh = DigitalKarnaughView()
+        self.karnaugh.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.karnaugh, "Karnaugh y síntesis")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture
@@ -245,6 +249,11 @@ class LogicAnalyzerPanel(QWidget):
             self.demo.addItem(info.title, info.key)
             self.demo.setItemData(self.demo.count() - 1, info.description, Qt.ItemDataRole.ToolTipRole)
         self.demo.blockSignals(False)
+
+    def _abrir_sintesis(self, design) -> None:
+        """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""
+        self.editor.canvas.set_design(design)
+        self.tabs.setCurrentWidget(self.editor)
 
     def _design_applied(self, key: str) -> None:
         self._fill_demos()

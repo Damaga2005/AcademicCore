@@ -14,8 +14,11 @@ Fases, cada una con pasos verificados (``rewrite.paso``):
    idempotencia si hace falta para usarlo dos veces, como en §4.7); absorción
    generalizada; consenso (quitar el término redundante); y «añadir el consenso
    y absorber» cuando eso **reduce** literales (salir de un mínimo local, §4.4.5).
-5. **Mínimo**: no se certifica. La comparación con Quine-McCluskey/Petrick es de
-   DL-2; hasta entonces el resultado se declara «reducido», nunca «mínimo».
+5. **Mínimo** (DL-2): se compara con el mínimo **certificado** por
+   Quine-McCluskey + Petrick (``qm``, mínimo de literales y luego de términos).
+   Si coincide en literales y términos, ``minima=True``; si no, ``minima=False`` y
+   el aviso da el mínimo. Con más de ``qm.MAX_VARIABLES_QM`` variables, o si el
+   certificado no se obtiene, ``minima=None`` («reducida, no certificada»).
 6. **Verificación** final original ≡ resultado por tabla; si fallara, error interno.
 
 Límites: ``max_pasos`` (500 por defecto) y ``max_terminos`` de la forma expandida;
@@ -58,10 +61,11 @@ from academic_core.errors import ValidationError
 
 OBJETIVOS = ("sop", "pos")
 #: Objetivos de §4.4 que DL-1 no implementa (se rechazan con explicación).
-OBJETIVOS_DL2 = {"nand": "síntesis solo NAND (DL-2)", "nor": "síntesis solo NOR (DL-2)",
-                 "min_puertas": "mínimo de puertas (DL-2)", "fan_in": "límite de fan-in (DL-2)"}
-AVISO_MINIMO = ("Reducida, no certificada como mínima: la comparación con Quine-McCluskey "
-                "llega en DL-2")
+#: Objetivos que no son reescritura algebraica: van por la síntesis (``synth``, DL-2).
+OBJETIVOS_DL2 = {"nand": "solo NAND", "nor": "solo NOR", "min_puertas": "mínimo de puertas",
+                 "fan_in": "límite de fan-in"}
+AVISO_MINIMO = ("Reducida, no certificada como mínima (sin certificado de Quine-McCluskey "
+                "para esta expresión)")
 
 _NORMALIZA = ("implicacion", "equivalencia", "xnor_def", "nand_def", "nor_def", "xor_def")
 _NEGACION = ("involucion", "negacion_0", "negacion_1", "demorgan_and", "demorgan_or")
@@ -75,7 +79,8 @@ class Simplificacion:
     pasos: list[PasoAlgebra] = field(default_factory=list)
     parcial: bool = False
     avisos: list[str] = field(default_factory=list)
-    minima: bool | None = None   # None: no certificada (DL-2)
+    minima: bool | None = None   # None: sin certificado; True/False frente a QM
+    minimo: object | None = None  # qm.Solucion de referencia cuando hay certificado
 
     def resultado_contrato(self):
         return resultado_contrato(self.original, self.final, self.pasos, self.avisos)
@@ -278,7 +283,8 @@ def simplificar(e: BoolExpr, objetivo: str = "sop", *, max_pasos: int = 500,
                 max_terminos: int = 256) -> Simplificacion:
     """Reduce ``e`` con pasos verificados hacia una suma (``sop``) o producto (``pos``)."""
     if objetivo in OBJETIVOS_DL2:
-        raise ValidationError(f"INVALID_STRATEGY: {OBJETIVOS_DL2[objetivo]} todavía no existe")
+        raise ValidationError(f"INVALID_STRATEGY: {OBJETIVOS_DL2[objetivo]} no es una reducción "
+                              "algebraica: usa la síntesis a puertas (Karnaugh y síntesis)")
     if objetivo not in OBJETIVOS:
         raise ValidationError(f"INVALID_STRATEGY: objetivo desconocido {objetivo!r} (sop o pos)")
     if len(variables(e)) > MAX_VARIABLES:
@@ -295,8 +301,49 @@ def simplificar(e: BoolExpr, objetivo: str = "sop", *, max_pasos: int = 500,
     ok, _, cx = comparar(e, res.final)
     if not ok:  # pragma: no cover - cada paso ya está verificado
         raise StepVerificationError(f"INTERNAL: el resultado no equivale al original ({cx})")
-    res.avisos.append(AVISO_MINIMO)
+    _certificar(res)
     if coste(res.final).literales > coste(e).literales:
         res.avisos.append("La forma objetivo tiene más literales que la expresión de partida "
                           "(la expansión a suma de productos o producto de sumas puede crecer)")
     return res
+
+
+def _n_terminos(e: BoolExpr, objetivo: str) -> int:
+    from academic_core.domain.digital.boolean.expr import Const
+    if isinstance(e, Const):
+        return 0
+    top = Or if objetivo == "sop" else And
+    return len(e.args) if isinstance(e, top) else 1
+
+
+def _certificar(res: Simplificacion) -> None:
+    """Compara con el mínimo certificado de Quine-McCluskey (DL-2)."""
+    from academic_core.domain.digital.boolean.qm import (
+        MAX_VARIABLES_QM,
+        quine_mccluskey,
+    )
+    from academic_core.domain.digital.boolean.truth import truth_table
+
+    names = tuple(sorted(variables(res.original)))
+    if not names or len(names) > MAX_VARIABLES_QM or res.parcial:
+        res.avisos.append(AVISO_MINIMO)
+        return
+    ones = truth_table(res.original, names).minterms()
+    q = quine_mccluskey(len(names), ones, nombres=names, forma=res.objetivo)
+    if not q.certificado:
+        res.avisos.append(AVISO_MINIMO)
+        return
+    best = q.minima
+    lits, terms = coste(res.final).literales, _n_terminos(res.final, res.objetivo)
+    res.minimo = best
+    if (lits, terms) == (best.coste.literales, best.coste.terminos):
+        res.minima = True
+        res.avisos.append(f"Mínima: coincide con el mínimo certificado por Quine-McCluskey + "
+                          f"Petrick ({lits} literales, {terms} términos).")
+    else:
+        res.minima = False
+        res.avisos.append(f"Reducida, no mínima: el mínimo certificado por Quine-McCluskey "
+                          f"tiene {best.coste.literales} literales y {best.coste.terminos} "
+                          f"términos: F = {best.texto()} (el álgebra se quedó en {lits} "
+                          f"literales, {terms} términos).")
+

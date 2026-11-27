@@ -40,7 +40,7 @@ def test_vista_simplifica_y_navega(qtbot):
     for _ in range(n):
         v.btn_next.click()
     assert v.lista.currentRow() == n - 1 and not v.btn_next.isEnabled()
-    assert "no certificada como mínima" in v.estado.text()
+    assert "mínimo certificado" in v.estado.text()
 
 
 def test_vista_pos_y_error_de_lectura(qtbot):
