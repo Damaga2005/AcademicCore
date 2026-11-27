@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 2.10, cuarta pasada: buses globales, LTspice transitorio y modelos, zéner y trapecio de CircuitJS
+
+- **KiCad, buses por etiqueta global (defecto):** una etiqueta global de bus en dos hojas une sus
+  miembros entre ellas, como en `kicad-cli`. Además: alias dentro de alias (KiCad no lo expande, el
+  importador tampoco) y jerarquías de hasta 8 niveles, contra `kicad-cli`.
+- **LTspice, diodos con nombre de modelo:** `importa_ltspice(…, bibliotecas=)` y las directivas `.model`
+  del `.asc` dan el modelo, con `Rs` como resistencia en serie y la Vt de LTspice. Con `BV`, `IKF`…, se
+  avisa de que es aproximado. Contra los 926 diodos de `standard.dio`, ningún diodo sin marca difiere de
+  LTspice.
+- **LTspice, transitorio:** 30 `.asc` ejecutados (`.tran uic`) contra `integra`, peor error 2,0e-6. Se
+  registra una anomalía de LTspice (picos en pasos de menos de 2e-12 s).
+- **CircuitJS, zéner y LED:** `z` y `162` se importan con el modelo de CircuitJS (zéner → ZENER del motor,
+  peor error 3,3e-13).
+- **CircuitJS, trapecio:** CircuitJS arranca la historia del trapecio con corriente 0, que equivale a un
+  primer paso de BE de h/2. Reproducido así con `integra`, 60 pasos a 3,9e-12.
+
 ## 2026-11-27 - Circuitos, ngspice 47: ruido flicker del MOS1 y cabecera del `.raw`
 
 - **Ruido del MOS (diferencia de versión):** ngspice 47 cambia el flicker por defecto del MOS1. Tiene un

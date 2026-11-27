@@ -50,7 +50,7 @@ REL_TRAN, REL_DIODO, ABS = 1e-9, 1e-8, 1e-9
 DIODOS = ["0", "1 0.6", "1 0.7", "2 default"]
 
 
-def genera_falstad_transitorio(semilla: int):
+def genera_falstad_transitorio(semilla: int, bandera: int = 2):
     """La red de ``planea`` y, a cada resistencia, al azar: nada, un condensador **en serie** por una
     red intermedia «xk» (C = 1e-4/R) o una bobina **en paralelo** (L = R·1e-4). Así el reposo es un
     estado inicial coherente: un C no queda en paralelo con una fuente de tensión ni una L en serie
@@ -81,11 +81,11 @@ def genera_falstad_transitorio(semilla: int):
                 xk = f"x{k}"
                 todas.append(xk)
                 pieza(lambda *c, v=txt: _linea_falstad("R", *c, v), p, xk)
-                pieza(lambda x1, y1, x2, y2, rv=valor_r: f"c {x1} {y1} {x2} {y2} 2 {1e-4 / rv!r} 0", xk, q)
+                pieza(lambda x1, y1, x2, y2, rv=valor_r: f"c {x1} {y1} {x2} {y2} {bandera} {1e-4 / rv!r} 0", xk, q)
             else:
                 pieza(lambda *c, v=txt: _linea_falstad("R", *c, v), p, q)
                 if que == "L":
-                    pieza(lambda x1, y1, x2, y2, rv=valor_r: f"l {x1} {y1} {x2} {y2} 2 {rv * 1e-4!r} 0", p, q)
+                    pieza(lambda x1, y1, x2, y2, rv=valor_r: f"l {x1} {y1} {x2} {y2} {bandera} {rv * 1e-4!r} 0", p, q)
         else:                                       # V: + en el 2.º punto; I: entrega por el 2.º
             pieza(lambda *c, t=tipo, v=txt: _linea_falstad(t, *c, v), q, p)
     r.shuffle(lineas)

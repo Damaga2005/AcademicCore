@@ -468,6 +468,7 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
             etiquetas.append((ruta, p))
 
     buses_por_pin = []           # (ruta madre, ruta hija, nombre del pin)
+    buses_globales = []          # (ruta, nombre) de cada etiqueta global (las que son bus unen miembros)
     alias_bus: dict = {}         # bus_alias de cualquier hoja: valen en todo el proyecto
 
     def procesa(hoja, ruta, prefijo, pila):
@@ -491,6 +492,8 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
                                     ("label", 3, ruta)):
             for lb in _hijos(hoja, clase):
                 t = str(lb[1])
+                if clase == "global_label":        # un bus global: sus miembros, entre hojas (al final)
+                    buses_globales.append((ruta, t))
                 nombra(ruta, _xy(_hijo(lb, "at")), prio, t, ambito,
                        t if ambito == "" else f"{prefijo}{t}")
         for s in _hijos(hoja, "symbol"):
@@ -560,6 +563,16 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
     for ruta, ruta_h, nombre_pin in buses_por_pin:        # un bus por el pin: miembro a miembro
         for m in miembros_bus(nombre_pin, alias_bus):
             puntos.une(("t", ruta, m), ("t", ruta_h, m))
+    # Una etiqueta global que es bus une, miembro a miembro, las redes de igual nombre de cada hoja
+    # donde está (kicad-cli 7.0.11, medido el 2026-11-27: con la global en una sola hoja, nada)
+    primera_ruta: dict = {}
+    for ruta, nombre_g in buses_globales:
+        miembros = miembros_bus(nombre_g, alias_bus)
+        if not miembros:
+            continue
+        otra = primera_ruta.setdefault(nombre_g, ruta)
+        for m in miembros:
+            puntos.une(("t", otra, m), ("t", ruta, m))
     for sim in simbolos:
         for num, (_nom, p) in sim.pines.items():
             puntos.busca(P(sim.ruta, p))

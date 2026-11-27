@@ -68,6 +68,8 @@ DOS_TERMINALES = {
     "v": ("V", "V", ("-", "+")),
     "i": ("I", "A", ("-", "+")),
     "d": ("D", None, ("A", "K")),
+    "z": ("D", None, ("A", "K")),          # zéner
+    "162": ("D", None, ("A", "K")),        # LED
 }
 NO_CIRCUITO = {"$", "o", "h", "x", "b", "%", "?", "B"}
 MEDIDORES = {"O": "salida", "p": "sonda"}
@@ -83,10 +85,29 @@ FWDROP_CJS = 0.805904783
 IS_DEFAULT_CJS = 1.7143528192808883e-7
 
 
-def _diodo_circuitjs(i_s: float) -> dict:
+#: LED sin modelo: la caída a 1 A con la que CircuitJS crea su modelo (``LEDElm.ts``)
+FWDROP_LED_CJS = 2.1024259
+#: modelos con nombre que CircuitJS trae de serie (``DiodeModel.createModelMap``): (Is, Rs, N, BV)
+MODELOS_CJS = {"default": (IS_DEFAULT_CJS, 0.0, 2.0, 0.0), "default-zener": (IS_DEFAULT_CJS, 0.0, 2.0, 5.6),
+               "default-led": (93.2e-12, 0.042, 3.73, 0.0), "spice-default": (1e-14, 0.0, 1.0, 0.0)}
+
+
+def _diodo_circuitjs(i_s: float, n_e: float = 2.0, bv: float = 0.0, rs: float = 0.0) -> dict:
+    """Los parámetros del diodo del motor que hacen lo que ``Diode.ts`` de CircuitJS. Con ``bv`` > 0,
+    el zéner: CircuitJS resta ``Is·exp((−Vd − zoffset)/Vt)`` en inversa, con ``zoffset`` tal que a
+    −BV pasan 5 mA; el ZENER del motor, con Iz = Is, Vz = zoffset y nz = 1, es lo mismo salvo un
+    término de ``Is·exp(−zoffset/Vt)`` (< 1e-90 A). ``rs`` > 0 va como resistencia propia (``_rs``)."""
     from academic_core.domain.circuits.units import Quantity, parse_unit
-    return {"Is": Quantity(Decimal(repr(i_s)), parse_unit("A")), "n": Quantity(Decimal(2), parse_unit("1")),
-            "Vt": Quantity(Decimal(repr(VT_CJS)), parse_unit("V"))}
+
+    def q(x, u):
+        return Quantity(Decimal(repr(x)), parse_unit(u))
+    out = {"Is": q(i_s, "A"), "n": q(n_e, "1"), "Vt": q(VT_CJS, "V")}
+    if bv > 0:
+        zoffset = bv - VT_CJS * math.log(0.005 / i_s - 1)
+        out.update({"kind": "ZENER", "Vz": q(zoffset, "V"), "nz": q(1.0, "1"), "Iz": q(i_s, "A")})
+    if rs > 0:
+        out["_rs"] = q(rs, "ohm")
+    return out
 
 
 def _tokens(linea: str) -> list:
@@ -218,17 +239,24 @@ def importa_falstad(texto, nombre: str = "falstad", *,
                                          "(solo continua, 0)")
                         continue
                     valor = _numero(resto[2], f"línea {n}") + _numero(resto[3], f"línea {n}")
-                elif tipo == "d":
-                    valor = None
-                    if flags & 2:
+                elif tipo in ("d", "z", "162"):
+                    valor, k = None, 0
+                    if flags & 2:                 # modelo con nombre
                         nombre_m = _unescape(resto[0]) if resto else ""
-                        if nombre_m == "default":
-                            valor = _diodo_circuitjs(IS_DEFAULT_CJS)
-                        else:
+                        k = 1
+                        modelo = MODELOS_CJS.get(nombre_m)
+                        if modelo is None:
                             ignorados.append(f"diodo de la línea {n} (modelo de CircuitJS «{nombre_m}»)")
                     else:                 # modelo de «fwdrop» (caída a 1 A), N = 2, como CircuitJS
-                        fwdrop = float(_numero(resto[0], f"línea {n}")) if flags & 1 and resto else FWDROP_CJS
-                        valor = _diodo_circuitjs(1 / (math.exp(fwdrop / (2 * VT_CJS)) - 1))
+                        fwdrop = FWDROP_LED_CJS if tipo == "162" else FWDROP_CJS
+                        if flags & 1 and resto:
+                            fwdrop, k = float(_numero(resto[0], f"línea {n}")), 1
+                        modelo = (1 / (math.exp(fwdrop / (2 * VT_CJS)) - 1), 0.0, 2.0, 0.0)
+                    if modelo is not None:
+                        i_s, rs, n_e, bv = modelo
+                        if tipo == "z" and not flags & 2:         # la tensión de zéner, tras el modelo
+                            bv = float(_numero(resto[k], f"línea {n}"))
+                        valor = _diodo_circuitjs(i_s, n_e, bv, rs)
                 else:
                     valor = _numero(resto[0], f"línea {n}")
                     if tipo == "c":
@@ -338,7 +366,13 @@ def importa_falstad(texto, nombre: str = "falstad", *,
         for k, p in enumerate(ps):
             redes[(n, k)] = nets[pines[k]]
         q = Quantity(valor, parse_unit(unidad)) if unidad else None
-        params = (valor or _parametros("D", "")) if motor == "D" else {}
+        params = dict(valor or _parametros("D", "")) if motor == "D" else {}
+        rs = params.pop("_rs", None)
+        if rs is not None:              # Rs del modelo: el diodo a una red interna y Rs al cátodo
+            interna = f"{nets['K']}:rs{n}"
+            circuito.add(Component(ref_nueva("R"), "R", rs, {"1": interna, "2": nets["K"]}, {},
+                                   {"falstad_linea": n, "falstad_rs": True}))
+            nets = {"A": nets["A"], "K": interna}
         circuito.add(Component(ref_nueva(motor), motor, q, nets, params,
                                {"x": ps[0][0] // 16, "y": ps[0][1] // 16, "falstad_linea": n}))
     for n, p, v in raices:

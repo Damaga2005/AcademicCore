@@ -380,3 +380,28 @@ h = τ/20 no da 1e-3. La prueba compara la recurrencia discreta, que es lo que i
 - CircuitJS: zéner/LED, diodos en transitorio, su trapezoidal y su paso adaptativo.
 - La CI de GitHub: en el PR #63 (commit `d275c6a1`, ejecución 295) **no llegó a correr**. GitHub no arrancó el trabajo por la facturación de la cuenta («recent account payments have failed or your spending limit needs to be increased»), y los demás trabajos se cancelaron. Visto el 2026-11-27; no es un fallo de las pruebas.
 - ngspice 47: el `.raw` cambia de cabecera y de penúltimo paso; `test_circuits_ci15_raw.py` ya lo admite, ver CHANGELOG.
+
+## 12. Cuarta pasada del 2026-11-27: lo que §11 dejaba sin demostrar
+
+Mismo entorno que §11. Cada regla se midió antes en la herramienta, y cada prueba nueva tiene una mutación
+que falla.
+
+| Lo que §11 no demostraba | Ahora | Prueba |
+|---|---|---|
+| KiCad: más de 5 niveles | 6, 7 y 8 niveles (8 = `MAX_PROFUNDIDAD`), con el mismo fichero en tres ramas, contra `kicad-cli`. Con 9 falla cerrado | `…kicad_profundo.py` |
+| KiCad: alias dentro de alias | **Medido**: `kicad-cli` **no** lo expande, ni con llaves ni sin ellas; el importador tampoco | ídem, 2 casos × 2 semillas contra `kicad-cli` |
+| KiCad: buses por etiquetas globales | **Defecto corregido**: una etiqueta global de bus presente en dos hojas une, miembro a miembro, sus redes locales; el importador no lo hacía. Con la global en una sola hoja no se une nada, y en eso ya coincidía | ídem, 12 casos contra lo esperado y contra `kicad-cli`; sin la unión fallan 5 |
+| LTspice: transitorio | **Ejecutado** (`.tran … uic`, trapecio): 30 `.asc` con C en serie y L en paralelo (sin lazos de fuentes y bobinas, que LTspice rechaza), contra `integra` (TR, h = τ/1000). Peor error, 2,0e-6 (tolerancia 1e-5); con BE fallan 18. **Anomalía de LTspice registrada**: en un circuito degenerado (todo a 9 V), LTspice hunde el paso por debajo de 2e-12 s y escribe picos de 0,15 V. Esos puntos se excluyen (333 de 15 338) y una prueba comprueba que solo pasa en esa semilla | `…ltspice_transitorio.py` (63) |
+| LTspice: diodos con nombre de modelo | **Ahora se importan** desde las directivas `.model` del `.asc` y desde `bibliotecas=` (p. ej. `standard.dio`), con el lector de CI-4. Se añaden `Rs` (resistencia en serie) y la Vt de LTspice. Con `BV`, `IKF`, `ISR`… se importa con aviso de aproximado. 30 `.model` aleatorios a 1e-8. Contra **todo** `standard.dio` (926 diodos): 78 sin marca, todos iguales a LTspice a 1e-8; ningún diodo sin marca difiere | `…ltspice_diodos.py` (34; 1 `external`) |
+| CircuitJS: zéner y LED | **Ahora se importan** (`z`, `162`) con el modelo de `Diode.ts`: zéner → ZENER del motor (Iz = Is, Vz = `zoffset`, nz = 1), LED con `fwdrop` 2,1024259, y `default-zener`, `default-led` (con Rs en serie) y `spice-default`. 30 circuitos, a 1e-8 (peor, 3,3e-13) | `…circuitjs_zener_trap.py` |
+| CircuitJS: trapezoidal | Hallado: CircuitJS arranca la historia del trapecio con i_C = 0, no con la de t = 0⁺, y su primer paso es un BE de h/2. Con el TR del motor desde reposo, el error es de hasta 2e-2 V y decae con τ. Reproduciendo ese arranque con `integra`, 60 pasos a 1e-9 (peor, 3,9e-12) | ídem (63 en el fichero) |
+
+Además, ngspice 47 (CHANGELOG): cambia el ruido flicker del MOS1 (`NLEV`) y la cabecera del `.raw`; las dos
+pruebas que lo veían quedan adaptadas, y las 44 `external` de ngspice pasan en serie.
+
+**Lo que queda sin demostrar, y por qué no se puede aquí**:
+- Otras versiones de LTspice: solo está instalada la 26.1.1.
+- KiCad por encima de 8 niveles: el importador falla cerrado a propósito.
+- Los modelos con nombre de CircuitJS que no trae de serie (`1N5711`…, con ruptura y Rs propias): se importan con aviso.
+- Diodos y zéner en transitorio.
+- La CI de GitHub: no corre por la facturación de la cuenta (§11).

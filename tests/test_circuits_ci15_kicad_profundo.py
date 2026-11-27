@@ -102,7 +102,24 @@ def genera_alias(caso, semilla):
         if alias and (donde == "ambas" or (donde == "raiz") == (f == "raiz.kicad_sch")):
             t[f] = t[f].replace('(paper "A4")', f'(paper "A4") {alias}', 1)
     solas = {frozenset({p}) for g in part_base for p in g}
+    if isinstance(une, str):              # solo une ese miembro: la red del base que lo contiene
+        miembro = {g for g in part_base if any(r.startswith("R") for r, _n in g) and len(g) > 1}
+        clk = _refs_de(textos, une)
+        return t, {g for g in miembro if {r for r, _n in g} == clk} | {frozenset({p}) for g in part_base
+                                                                         for p in g if p[0] not in clk}
     return t, (part_base if une else solas)
+
+
+def _refs_de(textos, etiqueta):
+    """Las R cuya etiqueta (local) es ``etiqueta`` en el esquema de genera_bus."""
+    import re
+    refs = set()
+    for t in textos.values():
+        for m in re.finditer(r'property "Reference" "(R\d+)" \(at ([\d.]+) ([\d.]+)', t):
+            x, y = float(m.group(2)), float(m.group(3))
+            if f'(label "{etiqueta}" (at {x} {round(y - 3.81, 2)} 0)' in t:
+                refs.add(m.group(1))
+    return refs
 
 
 def test_miembros_con_alias_escritos_a_mano():
@@ -114,6 +131,12 @@ def test_miembros_con_alias_escritos_a_mano():
     assert miembros_bus("D[0..1]", a) == ["D0", "D1"]
 
 
+ALIAS += [   # alias dentro de alias: kicad-cli 7.0.11 **no** lo expande (con y sin llaves); solo CLK une
+    ("{BB}", "{CLK B[0..1]}", '(bus_alias "BB" (members "CLK" "CC")) (bus_alias "CC" (members "B0" "B1"))',
+     "raiz", "CLK"),
+    ("{BB}", "{CLK B[0..1]}", '(bus_alias "BB" (members "CLK" "{CC}")) (bus_alias "CC" (members "B0" "B1"))',
+     "raiz", "CLK"),
+]
 CASOS_ALIAS = [(i, s) for i in range(len(ALIAS)) for s in range(2)]
 _ID = [f"{ALIAS[i][0]}-{ALIAS[i][3]}-{'def' if ALIAS[i][2] else 'nodef'}-{s}" for i, s in CASOS_ALIAS]
 
@@ -224,7 +247,8 @@ def genera_profundo(profundidad: int, inicios: tuple, semilla: int = 0):
     return textos, {frozenset((x, "1") for x in g) for g in grupos.values()}
 
 
-PROFUNDOS = [(3, (1,)), (3, (1, 1)), (4, (1, 1)), (4, (1, 2)), (5, (1, 3)), (5, (1, 1, 4))]
+PROFUNDOS = [(3, (1,)), (3, (1, 1)), (4, (1, 1)), (4, (1, 2)), (5, (1, 3)), (5, (1, 1, 4)),
+             (6, (1, 2)), (7, (1, 5)), (8, (1,)), (8, (1, 1, 8))]   # 8 = MAX_PROFUNDIDAD
 _IDP = [f"D{d}-ramas{'_'.join(map(str, i))}" for d, i in PROFUNDOS]
 
 
@@ -252,3 +276,38 @@ def test_mas_de_max_profundidad_falla_cerrado():
         importa_kicad(textos["raiz.kicad_sch"], "p", hojas=textos)
     imp = importa_kicad(textos["raiz.kicad_sch"], "p", hojas=textos, parcial=True)
     assert any("niveles" in x for x in imp.avisos)
+
+
+# -- bus por etiqueta global -----------------------------------------------------------------
+GLOBALES = [(bus, donde, s) for bus in ("D[0..1]", "{SDA SCL}", "USB{DP DM}") for donde in ("ambas", "raiz")
+            for s in range(2)]
+
+
+def genera_bus_global(bus, donde, semilla):
+    """genera_bus sin el pin de hoja: la etiqueta del bus es **global** en la raíz y, con «ambas»,
+    también en la hija. Medido con kicad-cli 7.0.11: con la global en las dos hojas, cada miembro
+    se une entre ellas; en una sola, nada."""
+    import re
+    textos, part_base = genera_bus(bus, semilla)
+    t = dict(textos)
+    t["raiz.kicad_sch"] = re.sub(r'\(pin "[^"]*" passive \(at [^)]*\) \(effects \(font \(size 1.27 1.27\)\)\) '
+                                 r'\(uuid [^)]*\)\) ', "", t["raiz.kicad_sch"])
+    t["raiz.kicad_sch"] = t["raiz.kicad_sch"].replace(f'(label "{bus}"', f'(global_label "{bus}" (shape input)')
+    if donde == "ambas":
+        t["s.kicad_sch"] = t["s.kicad_sch"].replace(f'(hierarchical_label "{bus}"', f'(global_label "{bus}"')
+        return t, part_base
+    t["s.kicad_sch"] = t["s.kicad_sch"].replace(f'(hierarchical_label "{bus}" (shape input)', f'(label "{bus}"')
+    return t, {frozenset({p}) for g in part_base for p in g}
+
+
+@pytest.mark.parametrize("bus, donde, semilla", GLOBALES)
+def test_bus_por_etiqueta_global(bus, donde, semilla):
+    textos, esperado = genera_bus_global(bus, donde, semilla)
+    assert _particion(importa_kicad(textos["raiz.kicad_sch"], "g", hojas=textos)) == esperado
+
+
+@pytest.mark.skipif(KICAD is None, reason="kicad-cli no está instalado")
+@pytest.mark.parametrize("bus, donde, semilla", GLOBALES)
+def test_bus_por_etiqueta_global_como_kicad_cli(bus, donde, semilla, tmp_path):
+    textos, esperado = genera_bus_global(bus, donde, semilla)
+    assert _kicad(textos, tmp_path) == esperado
