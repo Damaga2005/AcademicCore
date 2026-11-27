@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 2.10, tercera pasada: alias de bus, hojas profundas, LTspice con C/L/D y transitorio de CircuitJS
+
+Lo que la segunda pasada dejaba sin demostrar (gate CI-15 §11). Cada regla se midió antes en la
+herramienta (`kicad-cli` 7.0.11, LTspice 26.1.1 y CircuitJS del commit `8ac55f22`).
+
+- **KiCad, alias de bus (defecto):** `bus_alias` no se leía. Ahora, dentro de un grupo, un alias se expande
+  (`{I2C}`, `X{I2C}`), venga de la hoja que venga, como en `kicad-cli`. Un alias sin definir, con otras
+  mayúsculas o a secas no se expande, también como en `kicad-cli`. Las uniones de bus por pin de hoja se
+  hacen al final.
+- **KiCad, jerarquía:** de 3 a 5 niveles y el mismo fichero en varias ramas, contra `kicad-cli`
+  (`test_circuits_ci15_kicad_profundo.py`, 54 pruebas).
+- **LTspice, bobinas (defecto):** LTspice pone 1 mΩ en serie a toda bobina sin `Rser`. El importador la
+  tomaba ideal e ignoraba `Rser`. Ahora la importa como resistencia propia, con aviso.
+- **LTspice, diodo `D` (defecto):** ahora lleva el modelo por defecto de LTspice, a 27 °C con las
+  constantes de CODATA 1998 que deja ver su `.raw`. Antes la tensión del diodo difería 6e-4.
+- **LTspice:** C, L y D ejecutados en LTspice en 30 `.asc` (`test_circuits_ci15_ltspice_reactivo.py`, 62).
+- **CircuitJS, diodos:** sin nombre de modelo y con el modelo `default`, ahora se importa el de CircuitJS
+  (Is de `fwdrop`, N = 2, Vt = 0,025865). Antes se ponían los del editor, con aviso. Contra CircuitJS
+  ejecutado, el peor error es 1,9e-13.
+- **CircuitJS, transitorio:** 60 pasos de BE contra el integrador del motor, peor error 5,1e-13
+  (`test_circuits_ci15_circuitjs_transitorio.py`, 63).
+
 ## 2026-11-27 - Circuitos, CI-15 2.10, segunda pasada: LTspice ejecutado, buses y alimentación de KiCad
 
 - KiCad: dos defectos corregidos contra `kicad-cli` 7.0.11. Los miembros de un bus no se unían a

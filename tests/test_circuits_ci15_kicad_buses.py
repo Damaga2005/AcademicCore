@@ -16,7 +16,7 @@ Bus en una sola hoja: un cable que sale de un ``bus_entry`` sin etiqueta no se u
 con la etiqueta del miembro, sí (contra ``kicad-cli``). Aquí ``bus``/``bus_entry`` se ignoran y solo une
 la etiqueta: lo mismo.
 
-Qué **no** demuestra: alias de bus (``bus_alias``) ni buses por pines de hoja en más de un nivel.
+Alias de bus (``bus_alias``) y buses por pines de hoja en varios niveles: ``test_circuits_ci15_kicad_profundo``.
 """
 
 from __future__ import annotations

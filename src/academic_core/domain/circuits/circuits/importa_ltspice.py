@@ -69,6 +69,10 @@ _UNIDAD = {"R": "ohm", "C": "F", "L": "H", "V": "V"}
 _SUFIJOS = {"f": "1e-15", "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "μ": "1e-6",
             "m": "1e-3", "k": "1e3", "meg": "1e6", "g": "1e9", "t": "1e12"}
 _TIERRAS = {"0", "GND"}
+#: kT/q a 27 °C (300,15 K): la Vt del diodo «D» de LTspice. k y q son los de CODATA 1998, no los del
+#: SI de 2019: la Vt que se deduce del .raw de LTspice 26.1.1 da k/q = 8,617342e-5 (medido el
+#: 2026-11-27; con el SI de 2019 la tensión del diodo difería 1e-6 relativo)
+VT_27C = Decimal("1.3806503e-23") * Decimal("300.15") / Decimal("1.60217646e-19")
 _DIBUJO = ("WINDOW", "LINE", "RECTANGLE", "CIRCLE", "ARC", "DATAFLAG", "IOPIN", "SHEET")
 
 
@@ -298,6 +302,7 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
     por_defecto, ignorados = [], []
     sin_dc, renombres = [], []
     refs_libres = {s.attrs.get("InstName", "").upper() for s, _t, _p in piezas}
+    serie = []
     for s, tipo, pos in sorted(piezas, key=lambda t: (t[0].en, t[0].linea)):
         inst = s.attrs.get("InstName", "")
         if not re.fullmatch(r"[A-Za-z]+\w*", inst) or inst[0].upper() != tipo:
@@ -328,6 +333,22 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
             except EntradaInvalida as exc:
                 problemas.append(f"{inst}: {exc}")
                 continue
+        rser = None
+        if tipo == "L":                # LTspice: Rser = 1 mΩ si no se dice (medido, 26.1.1)
+            linea = s.attrs.get("SpiceLine", "")
+            m_rser = re.search(r"(?i)\bRser\s*=\s*(\S+)", linea)
+            try:
+                if m_rser is None:
+                    rser = Decimal("0.001")
+                elif re.fullmatch(r"0*\.?0*", m_rser.group(1)):
+                    rser = Decimal(0)                # bobina ideal
+                else:
+                    rser = valor_spice(m_rser.group(1), "R")
+            except EntradaInvalida as exc:
+                problemas.append(f"{inst}: Rser {exc}")
+                continue
+            if m_rser:
+                s.attrs["SpiceLine"] = (linea[:m_rser.start()] + linea[m_rser.end():]).strip()
         for k in ("Value2", "SpiceLine", "SpiceLine2"):
             if s.attrs.get(k, "").strip():
                 ignorados.append(f"{inst}.{k} = «{s.attrs[k].strip()}»")
@@ -335,7 +356,22 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
         params = {}
         if tipo == "D":
             params = _parametros("D", "")
-            por_defecto.append(f"{inst} (modelo «{s.attrs.get('Value', 'D')}»)")
+            if s.attrs.get("Value", "D").strip() in ("D", ""):
+                # «D» es el modelo por defecto de LTspice: Is = 1e-14, N = 1, a 27 °C (TEMP y TNOM)
+                params["Vt"] = Quantity(VT_27C, parse_unit("V"))
+                por_defecto.append(f"{inst} (modelo «D» de LTspice: Is=1e-14, N=1, 27 °C)")
+            else:
+                por_defecto.append(f"{inst} (modelo «{s.attrs.get('Value', 'D')}»)")
+        if rser:                        # la bobina, a una red interna; Rser, de ahí al pin 2
+            interna = f"{inst}:rser"
+            n = 1
+            while f"R{n}" in refs_libres:
+                n += 1
+            refs_libres.add(f"R{n}")
+            circuito.add(Component(f"R{n}", "R", Quantity(rser, parse_unit("ohm")),
+                                   {"1": interna, "2": pines["2"]}))
+            serie.append(f"{inst} → R{n} = {rser} Ω")
+            pines = {"1": pines["1"], "2": interna}
         try:
             circuito.add(Component(propia, tipo, valor, pines, params,
                                    {"x": s.en[0] // 16, "y": s.en[1] // 16,
@@ -345,6 +381,9 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
                                     "ltspice_orientacion": s.orientacion}))
         except Exception as exc:  # noqa: BLE001 - referencia repetida
             problemas.append(f"{inst}: {exc}")
+    if serie:
+        avisos.append("Rser de LTspice en serie con la bobina (1 mΩ si el .asc no la da), "
+                      "como resistencia propia: " + ", ".join(serie))
     if renombres:
         avisos.append("referencias cambiadas (el motor pide la letra del tipo y un número): "
                       + ", ".join(renombres))

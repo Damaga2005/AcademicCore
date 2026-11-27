@@ -104,11 +104,17 @@ def test_diodo_anodo_en_el_primer_punto():
     imp, v = _op(t)
     vd = v[_red(imp, 5, 0)]
     assert D("0.5") < vd < D("0.9") and _red(imp, 5, 1) == "0"
-    assert any("modelo de CircuitJS «default»" in a for a in imp.avisos)
+    # 2026-11-27 (CI-15): el modelo «default» es el de CircuitJS, sin aviso de modelo por defecto
+    d1 = next(c for c in imp.circuito.components if c.type == "D")
+    assert float(d1.parameters["Is"].value) == 1.7143528192808883e-7 and d1.parameters["n"].value == 2
+    assert not any("por defecto del editor" in a for a in imp.avisos)
     t2 = DIVISOR.replace("r 96 96 96 192 0 3000.0", "d 96 192 96 96 1 0.6")
     imp2, v2 = _op(t2)
     assert v2[_red(imp2, 5, 1)] > D("11.9")             # en inversa: casi toda la tensión
-    assert any("fwdrop 0.6" in a for a in imp2.avisos)
+    d2 = next(c for c in imp2.circuito.components if c.type == "D")   # Is de fwdrop = 0,6 V a 1 A
+    assert abs(float(d2.parameters["Is"].value) - 1 / (__import__("math").exp(0.6 / (2 * 0.025865)) - 1)) < 1e-20
+    t3 = DIVISOR.replace("r 96 96 96 192 0 3000.0", "d 96 96 96 192 2 1N4148")
+    assert any("modelo de CircuitJS «1N4148»" in a for a in _op(t3)[0].avisos)
 
 
 def test_sin_tierra_toma_el_menos_de_la_primera_fuente():

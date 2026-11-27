@@ -296,11 +296,17 @@ def _pines_globales(simbolo_lib) -> dict:
     return out
 
 
-def miembros_bus(nombre: str) -> list:
+def miembros_bus(nombre: str, alias=None) -> list:
     """Las redes de un bus de KiCad: vector ``D[0..3]`` → D0…D3 (también descendente); grupo
     ``{A B}`` → A, B y ``USB{DP DM}`` → USB.DP, USB.DM (un miembro puede ser un vector). Un nombre
     que no es bus → ``[]``. Con un pin de hoja que es bus, kicad-cli 7.0.11 une cada miembro de la
-    hoja madre con el de igual nombre de la hija (medido el 2026-11-27)."""
+    hoja madre con el de igual nombre de la hija (medido el 2026-11-27).
+
+    ``alias`` (``bus_alias`` de cualquier hoja del proyecto: nombre → miembros): dentro de un grupo,
+    un miembro que es alias se cambia por sus miembros (``{I2C}``, ``X{I2C}`` → X.SDA…). Medido con
+    kicad-cli: distingue mayúsculas, un alias no definido queda como miembro literal y el alias a
+    secas (``I2C``, sin llaves) no es un bus."""
+    alias = alias or {}
     m = re.fullmatch(r"(.*?)\[(\d+)\.\.(\d+)\]", nombre)
     if m:
         a, b = int(m.group(2)), int(m.group(3))
@@ -310,8 +316,9 @@ def miembros_bus(nombre: str) -> list:
     if m:
         out = []
         for x in m.group(2).split():
-            nombre_x = f"{m.group(1)}.{x}" if m.group(1) else x
-            out += miembros_bus(nombre_x) or [nombre_x]
+            for y in alias.get(x, [x]):
+                nombre_y = f"{m.group(1)}.{y}" if m.group(1) else y
+                out += miembros_bus(nombre_y) or [nombre_y]
         return out
     return []
 
@@ -460,8 +467,14 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
         if es_etiqueta:
             etiquetas.append((ruta, p))
 
+    buses_por_pin = []           # (ruta madre, ruta hija, nombre del pin)
+    alias_bus: dict = {}         # bus_alias de cualquier hoja: valen en todo el proyecto
+
     def procesa(hoja, ruta, prefijo, pila):
         libs, de_potencia, globales = {}, set(), {}
+        for a in _hijos(hoja, "bus_alias"):
+            miembros = _hijo(a, "members")
+            alias_bus[str(a[1])] = [str(x) for x in miembros[1:]] if miembros else []
         bloque = _hijo(hoja, "lib_symbols")
         for s in (_hijos(bloque, "symbol") if bloque else []):
             libs[str(s[1])] = _pines_lib(s)
@@ -540,11 +553,13 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
             ruta_h = f"{ruta}/{u[1]}"
             for pin in _hijos(hs, "pin"):                 # pin de hoja ↔ etiqueta jerárquica
                 puntos.une(P(ruta, _xy(_hijo(pin, "at"))), ("t", ("h", ruta_h), str(pin[1])))
-                for m in miembros_bus(str(pin[1])):         # un bus por el pin: miembro a miembro
-                    puntos.une(("t", ruta, m), ("t", ruta_h, m))
+                buses_por_pin.append((ruta, ruta_h, str(pin[1])))   # se unen al final (alias)
             procesa(sub, ruta_h, f"{prefijo}{nombre_h}/", pila + (fichero,))
 
     procesa(raiz, "", "/", ())
+    for ruta, ruta_h, nombre_pin in buses_por_pin:        # un bus por el pin: miembro a miembro
+        for m in miembros_bus(nombre_pin, alias_bus):
+            puntos.une(("t", ruta, m), ("t", ruta_h, m))
     for sim in simbolos:
         for num, (_nom, p) in sim.pines.items():
             puntos.busca(P(sim.ruta, p))

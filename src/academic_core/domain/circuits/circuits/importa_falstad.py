@@ -42,13 +42,17 @@ fuentes no continuas, ``172`` (raíl variable), etiquetas de bus, y el formato X
 de las versiones nuevas. Los ajustes deslizantes (``38``) cambian valores en la
 simulación: con uno, se rehúsa.
 
-Los diodos de CircuitJS tienen su modelo (caída a 1 A, ``fwdrop``, o un nombre);
-aquí se les ponen los **parámetros por defecto del editor** y se dice: el punto de
-trabajo no coincide con el de CircuitJS.
+Los diodos de CircuitJS tienen su modelo (caída a 1 A, ``fwdrop``, o un nombre). Sin
+nombre (``fwdrop`` dado o el de por defecto) y con el nombre ``default``, se importa el
+modelo de CircuitJS: Is de ``fwdrop``, N = 2 y su Vt = 0,025865 V (contrastado con
+CircuitJS ejecutado, CI-15). Con otro nombre (``1N4148``…) el modelo no viene en el
+texto: se ponen los **parámetros por defecto del editor** y se dice; ese punto de
+trabajo no es el de CircuitJS.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -70,6 +74,19 @@ MEDIDORES = {"O": "salida", "p": "sonda"}
 FLAG_RESISTENCIA_C = 4
 FLAG_ESCAPE_ETIQUETA = 4
 WF_DC = 0
+
+#: el diodo de CircuitJS (``DiodeModel.ts``, commit 8ac55f22 del corpus): Vt fija, la caída a 1 A
+#: por defecto y el Is del modelo «default» (N = 2, Rs = 0); su gmin se compensa en la fuente de
+#: Norton (``Diode.doStep``): no cambia el punto de trabajo
+VT_CJS = 0.025865
+FWDROP_CJS = 0.805904783
+IS_DEFAULT_CJS = 1.7143528192808883e-7
+
+
+def _diodo_circuitjs(i_s: float) -> dict:
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    return {"Is": Quantity(Decimal(repr(i_s)), parse_unit("A")), "n": Quantity(Decimal(2), parse_unit("1")),
+            "Vt": Quantity(Decimal(repr(VT_CJS)), parse_unit("V"))}
 
 
 def _tokens(linea: str) -> list:
@@ -203,9 +220,15 @@ def importa_falstad(texto, nombre: str = "falstad", *,
                     valor = _numero(resto[2], f"línea {n}") + _numero(resto[3], f"línea {n}")
                 elif tipo == "d":
                     valor = None
-                    modelo = (_unescape(resto[0]) if flags & 2 and resto else
-                              f"fwdrop {resto[0]}" if flags & 1 and resto else "por defecto")
-                    ignorados.append(f"diodo de la línea {n} (modelo de CircuitJS «{modelo}»)")
+                    if flags & 2:
+                        nombre_m = _unescape(resto[0]) if resto else ""
+                        if nombre_m == "default":
+                            valor = _diodo_circuitjs(IS_DEFAULT_CJS)
+                        else:
+                            ignorados.append(f"diodo de la línea {n} (modelo de CircuitJS «{nombre_m}»)")
+                    else:                 # modelo de «fwdrop» (caída a 1 A), N = 2, como CircuitJS
+                        fwdrop = float(_numero(resto[0], f"línea {n}")) if flags & 1 and resto else FWDROP_CJS
+                        valor = _diodo_circuitjs(1 / (math.exp(fwdrop / (2 * VT_CJS)) - 1))
                 else:
                     valor = _numero(resto[0], f"línea {n}")
                     if tipo == "c":
@@ -315,7 +338,7 @@ def importa_falstad(texto, nombre: str = "falstad", *,
         for k, p in enumerate(ps):
             redes[(n, k)] = nets[pines[k]]
         q = Quantity(valor, parse_unit(unidad)) if unidad else None
-        params = _parametros("D", "") if motor == "D" else {}
+        params = (valor or _parametros("D", "")) if motor == "D" else {}
         circuito.add(Component(ref_nueva(motor), motor, q, nets, params,
                                {"x": ps[0][0] // 16, "y": ps[0][1] // 16, "falstad_linea": n}))
     for n, p, v in raices:

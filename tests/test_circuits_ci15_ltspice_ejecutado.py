@@ -13,8 +13,8 @@ SHA-256 de cada ``.asc``; así la comparación corre también donde no hay LTspi
 * Con ``ACORE_LTSPICE`` apuntando a ``LTspice.exe``, la prueba ``external`` vuelve a ejecutar LTspice
   y compara con el fixture: si LTspice cambiase, se vería.
 
-Qué **no** demuestra: piezas distintas de ``res``/``voltage`` (``cap``/``ind``/``diode`` solo contra
-los ``.net`` del corpus en la ola 48), versiones de LTspice anteriores a 26.1.1, ni macOS.
+``cap``/``ind``/``diode`` ejecutados en LTspice: ``test_circuits_ci15_ltspice_reactivo``. Qué **no**
+demuestra: versiones de LTspice anteriores a 26.1.1, ni macOS.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def ejecuta_ltspice(exe: str, texto: str) -> dict:
     raw = raw.decode("utf-16-le" if b"\0" in raw[:20] else "utf-8")
     red = {}
     for linea in net.splitlines():
-        m = re.match(r"^([RV]\d+)\s+(\S+)\s+(\S+)\s", linea)
+        m = re.match(r"^([RVCLD]\d+)\s+(\S+)\s+(\S+)\s", linea)
         if m:
             red[f"{m.group(1)}:1"], red[f"{m.group(1)}:2"] = m.group(2), m.group(3)
     cab, valores = raw.split("Values:", 1)

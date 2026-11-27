@@ -21,8 +21,8 @@ del corpus** (``8ac55f22``, ``npm run build``), con los 30 resistivos (iguales a
 con **condensadores y bobinas** (``genera_falstad_reactivo``, Euler hacia atrás, leídos a t ≥ 5 ms ≥ 50 τ):
 motor = CircuitJS a 1e-8 (peor medido, 3,4e-10, lo que queda del transitorio).
 
-Qué **no** demuestra: diodos (el importador les pone el modelo por defecto del editor, no el de
-CircuitJS: el punto de trabajo **no** coincide, y se dice), ni el transitorio en sí (solo su final).
+El transitorio paso a paso y los diodos (con el modelo de CircuitJS, importado desde el 2026-11-27)
+están en ``test_circuits_ci15_circuitjs_transitorio``.
 """
 
 from __future__ import annotations
