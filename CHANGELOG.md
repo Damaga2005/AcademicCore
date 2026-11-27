@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 2.10, segunda pasada: LTspice ejecutado, buses y alimentación de KiCad
+
+- KiCad: dos defectos corregidos contra `kicad-cli` 7.0.11. Los miembros de un bus no se unían a
+  través de un pin de hoja (`D[0..3]`, `{A B}`, `USB{DP DM}`). Y cualquier símbolo de alimentación
+  era red global con el nombre de su valor; la regla medida (24 combinaciones) es: pin `power_in`
+  de un símbolo `(power)` u oculto, con el nombre del pin.
+- KiCad 6 (`symbol_instances`) y hojas anidadas, contra `kicad-cli` y un nodal exacto.
+- LTspice 26.1.1 ejecutado sobre 30 `.asc`; CircuitJS compilado del commit del corpus, con
+  condensadores y bobinas. Lo medido, en `tests/fixtures/`.
+- CI-4: las pruebas contra LTspice pasan en Windows nativo (15/15); quitado el `Z:` de wine.
+
 ## 2026-11-27 - Circuitos, CI-15 fila 2.10: LTspice, KiCad y Falstad pasan a «hecho»
 
 - KiCad **jerárquico**: `importa_kicad(texto, hojas=…)` recorre las hojas (pines de hoja, etiquetas

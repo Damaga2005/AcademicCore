@@ -10,9 +10,13 @@ Importar **nunca ejecuta nada**: se lee el texto (§19). Lo que se lee:
   las globales y la alimentación, en todo el esquema; la referencia de cada símbolo es
   la de la ruta de su instancia (un fichero usado en dos hojas da dos juegos de piezas).
   Contrastado con ``kicad-cli`` 7.0.11 (``tests/test_circuits_ci15_kicad_jerarquico.py``).
-  Sin ``hojas=``, un esquema con hojas falla cerrado. Diferencia conocida: un símbolo
-  ``(power)`` cuyo pin no es ``power_in`` aquí es red global y en KiCad no (las
-  bibliotecas de KiCad siempre usan ``power_in``).
+  Sin ``hojas=``, un esquema con hojas falla cerrado. Un pin de hoja que es **bus**
+  (``D[0..3]``, ``{A B}``, ``USB{DP DM}``) une miembro a miembro (``miembros_bus``); los
+  ``bus``/``bus_entry`` de una hoja no unen nada por sí mismos (solo las etiquetas),
+  como en KiCad. KiCad 6 (``symbol_instances``) y hojas anidadas, también.
+* **Alimentación** (regla medida con ``kicad-cli`` 7.0.11): red global solo un pin
+  ``power_in`` de un símbolo ``(power)`` o un pin ``power_in`` oculto de cualquier
+  símbolo, con el **nombre del pin** (no el valor); ver ``_pines_globales``.
 * **Símbolos** (``symbol`` con ``lib_id``) de cada hoja: resistencias,
   condensadores, bobinas, diodos (también LED), BJT, MOSFET y fuentes de tensión
   y corriente. El tipo sale de la referencia (``R``, ``C``, ``L``, ``D``, ``Q``,
@@ -30,14 +34,14 @@ Importar **nunca ejecuta nada**: se lee el texto (§19). Lo que se lee:
   fichero (comprobadas con él, ``tests/test_circuits_ci7_ola46_kicad.py``): se
   unen los puntos que **coinciden** (a 10⁻⁴ mm): extremos de cable (``wire``),
   pines de las piezas y de los símbolos de alimentación (``power:…``, una
-  patilla; su valor es el nombre de la red). Una **etiqueta** (local, global o
+  patilla; el nombre de su pin es el de la red, ver «Alimentación»). Una **etiqueta** (local, global o
   jerárquica) se une al cable sobre el que esté, en cualquier punto. Un pin o un
   extremo de cable en el **interior** de otro cable **no** se unen a él, y una
   ``junction`` sola no une dos cables que no estén partidos en ella (el editor
   de KiCad parte los cables al guardar, así que en un fichero suyo coinciden).
   Etiquetas con el mismo texto (exacto) son la misma red. Un símbolo de
-  alimentación es el de ``power:…`` o cualquiera marcado ``(power)`` en
-  ``lib_symbols`` (p. ej. ``interf_u:GND`` con referencia ``#019``).
+  ``power:…``, marcado ``(power)`` en ``lib_symbols`` (p. ej. ``interf_u:GND``
+  con referencia ``#019``) o con referencia ``#PWR``/``#FLG`` no es una pieza.
 * **Referencia**: la de ``instances`` para la ruta de la hoja raíz
   (``/<uuid del fichero>``; KiCad 6: ``symbol_instances``); si no hay, la
   ``property "Reference"``. Un fichero usado en varios proyectos trae una por
@@ -266,6 +270,52 @@ def _pines_lib(simbolo_lib) -> dict:
     return out
 
 
+def _pines_globales(simbolo_lib) -> dict:
+    """``{número: nombre}`` de los pines que hacen **red global** con su nombre. Regla medida con
+    ``kicad-cli`` 7.0.11 el 2026-11-27 (las 24 combinaciones de ``(power)`` sí/no, tipo
+    ``power_in``/``passive``/``power_out`` y pin oculto o no): solo un pin ``power_in`` de un
+    símbolo ``(power)``, o un pin ``power_in`` **oculto** de cualquier símbolo; la red se llama
+    como el **pin**, no como el valor del símbolo."""
+    es_power = _hijo(simbolo_lib, "power") is not None
+    out = {}
+    pila = [simbolo_lib]
+    while pila:
+        nodo = pila.pop()
+        for h in nodo[1:]:
+            if not isinstance(h, list) or not h:
+                continue
+            if h[0] == "symbol":
+                pila.append(h)
+            elif h[0] == "pin" and len(h) > 1 and str(h[1]) == "power_in":
+                oculto = "hide" in h[1:] or any(
+                    isinstance(x, list) and x and x[0] == "hide" and (len(x) < 2 or str(x[1]) == "yes")
+                    for x in h[1:])
+                numero, nombre = _hijo(h, "number"), _hijo(h, "name")
+                if (es_power or oculto) and numero is not None and nombre is not None:
+                    out[str(numero[1])] = str(nombre[1])
+    return out
+
+
+def miembros_bus(nombre: str) -> list:
+    """Las redes de un bus de KiCad: vector ``D[0..3]`` → D0…D3 (también descendente); grupo
+    ``{A B}`` → A, B y ``USB{DP DM}`` → USB.DP, USB.DM (un miembro puede ser un vector). Un nombre
+    que no es bus → ``[]``. Con un pin de hoja que es bus, kicad-cli 7.0.11 une cada miembro de la
+    hoja madre con el de igual nombre de la hija (medido el 2026-11-27)."""
+    m = re.fullmatch(r"(.*?)\[(\d+)\.\.(\d+)\]", nombre)
+    if m:
+        a, b = int(m.group(2)), int(m.group(3))
+        paso = 1 if b >= a else -1
+        return [f"{m.group(1)}{i}" for i in range(a, b + paso, paso)]
+    m = re.fullmatch(r"(.*?)\{(.+)\}", nombre)
+    if m:
+        out = []
+        for x in m.group(2).split():
+            nombre_x = f"{m.group(1)}.{x}" if m.group(1) else x
+            out += miembros_bus(nombre_x) or [nombre_x]
+        return out
+    return []
+
+
 def _propiedad(nodo, nombre: str) -> str:
     for p in _hijos(nodo, "property"):
         if len(p) > 2 and p[1] == nombre:
@@ -411,10 +461,11 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
             etiquetas.append((ruta, p))
 
     def procesa(hoja, ruta, prefijo, pila):
-        libs, de_potencia = {}, set()
+        libs, de_potencia, globales = {}, set(), {}
         bloque = _hijo(hoja, "lib_symbols")
         for s in (_hijos(bloque, "symbol") if bloque else []):
             libs[str(s[1])] = _pines_lib(s)
+            globales[str(s[1])] = _pines_globales(s)
             if _hijo(s, "power") is not None:      # «(power)» o «(power local/global)»
                 de_potencia.add(str(s[1]))
         for w in _hijos(hoja, "wire"):
@@ -453,13 +504,14 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
                 continue
             sim.pines = {num: (nom, posicion_pin(p, sim.en, sim.angulo, sim.espejo))
                          for num, (nom, p, _u) in pines.items()}
+            for num, nom_red in globales.get(lib_id, {}).items():   # red global por el nombre del pin
+                if num in sim.pines:
+                    nombra(ruta, sim.pines[num][1], 0 if nom_red.upper() in TIERRAS else 1, nom_red, "",
+                           nom_red, es_etiqueta=False)
             if (lib_id in de_potencia or lib_id.lower().startswith("power:")
                     or sim.ref.startswith("#PWR") or sim.ref.startswith("#FLG")):
-                if sim.ref.startswith("#FLG") or "PWR_FLAG" in lib_id.upper():
-                    continue                                # bandera de ERC: no es una red
-                for _num_, (_nom, p) in sim.pines.items():
-                    nombra(ruta, p, 0 if sim.valor.upper() in TIERRAS else 1, sim.valor, "",
-                           sim.valor, es_etiqueta=False)
+                for _num_, (_nom, p) in sim.pines.items():  # no es una pieza: su pin, un punto más
+                    puntos.busca(P(ruta, p))
                 continue
             simbolos.append(sim)
         for hs in _hijos(hoja, "sheet"):
@@ -488,6 +540,8 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
             ruta_h = f"{ruta}/{u[1]}"
             for pin in _hijos(hs, "pin"):                 # pin de hoja ↔ etiqueta jerárquica
                 puntos.une(P(ruta, _xy(_hijo(pin, "at"))), ("t", ("h", ruta_h), str(pin[1])))
+                for m in miembros_bus(str(pin[1])):         # un bus por el pin: miembro a miembro
+                    puntos.une(("t", ruta, m), ("t", ruta_h, m))
             procesa(sub, ruta_h, f"{prefijo}{nombre_h}/", pila + (fichero,))
 
     procesa(raiz, "", "/", ())

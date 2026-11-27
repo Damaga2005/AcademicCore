@@ -207,3 +207,62 @@ def test_el_oraculo_no_es_trivial():
     assert len(tensiones) == 30
     assert sum("I" in {p[0] for p in genera_falstad(s)[2]} for s in range(30)) >= 10
     assert len({g for s in range(30) for g in genera_asc(s)[0].split() if g in GIROS_ASC}) == 6
+
+
+# -- Falstad con reactivos (2026-11-27) ---------------------------------------------------------
+def genera_falstad_reactivo(semilla: int):
+    """Como ``genera_falstad``, y a cada resistencia, al azar: un condensador en paralelo
+    (C = 1e-4/R) o una bobina en serie por una red intermedia «xk» (L = R·1e-4); τ = 0,1 ms en
+    cada rama, y **Euler hacia atrás** en CircuitJS (bandera 2): con la trapezoidal, una bobina en
+    serie con una fuente de corriente sin resistencia que la amortigüe alterna de signo paso a paso y
+    no se asienta (medido el 2026-11-27: 88 V de error en la semilla 19). En continua C es abierto y L un corto: el MNA exacto es el del circuito sin ellos
+    y «xk» vale lo que su extremo. → (texto, redes, plan, intermedias {xk: red})."""
+    r = random.Random(5900 + semilla)
+    redes, plan = planea(r, R_FALSTAD, V_FALSTAD, I_FALSTAD)
+    celdas = r.sample([(x, y) for x in range(10) for y in range(8)], 2 * len(plan))
+    lineas, intermedias = [], {}
+    ocupadas = iter(celdas)
+
+    def etiqueta(px, py, red):
+        return f"g {px} {py} {px} {py + 32} 0" if red == "0" else f"207 {px} {py} {px + 32} {py} 0 {red}"
+
+    def pieza(letra, p, q, valor, extra="", flags=0):
+        cx, cy = next(ocupadas)
+        x, y = 160 * cx, 160 * cy
+        fin = r.choice([(x + 64, y), (x, y + 64), (x - 64, y), (x, y - 64)])
+        lineas.append(f"{letra} {x} {y} {fin[0]} {fin[1]} {flags} {valor}{extra}")
+        lineas.append(etiqueta(x, y, p))
+        lineas.append(etiqueta(fin[0], fin[1], q))
+
+    for k, (tipo, p, q, txt) in enumerate(plan):
+        if tipo == "R":
+            valor_r = R_FALSTAD[txt]
+            que = r.choice(["nada", "C", "L"])
+            if que == "L":
+                xk = f"x{k}"
+                intermedias[xk] = p
+                pieza("l", p, xk, repr(float(valor_r) * 1e-4), " 0", flags=2)
+                pieza("r", xk, q, txt)
+            else:
+                pieza("r", p, q, txt)
+                if que == "C":
+                    pieza("c", p, q, repr(1e-4 / float(valor_r)), " 0", flags=2)
+        elif tipo == "V":
+            pieza("v", q, p, "0 40.0 " + txt + " 0.0 0.0 0.5")
+        else:
+            pieza("i", q, p, txt)
+    r.shuffle(lineas)
+    return "$ 1 5.0E-6 10 63 10.0 62\n" + "\n".join(lineas) + "\n", redes, plan, intermedias
+
+
+@pytest.mark.parametrize("semilla", range(30))
+def test_falstad_reactivo_da_las_tensiones_del_mna_exacto(semilla):
+    texto, redes, plan, inter = genera_falstad_reactivo(semilla)
+    imp = importa_falstad(texto, f"fr{semilla}")
+    assert any(c.type in ("C", "L") for c in imp.circuito.components)
+    out = dict(corre(imp.circuito, Analisis("OP")).puntos)
+    exacto = mna_exacto(redes, plan, {"R": R_FALSTAD, "V": V_FALSTAD, "I": I_FALSTAD})
+    exacto["0"] = F(0)
+    for red in redes + list(inter):
+        e = exacto[inter.get(red, red)]
+        assert _cerca(out[red], e), (semilla, red, out[red], e, texto)

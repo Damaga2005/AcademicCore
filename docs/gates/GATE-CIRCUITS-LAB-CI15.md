@@ -332,3 +332,27 @@ Local, **Windows 11, Python 3.12**, `kicad-cli` 7.0.11 (winget), corpus spicelib
 **Lo que no demuestra**: CircuitJS es la versión publicada ese día, no el commit del corpus, y solo DC resistivo; LTspice no se ha ejecutado
 aquí (sus `.net` del corpus y la forma cerrada); jerarquías de KiCad 6 (`symbol_instances`), buses y pines de hoja en más de un nivel sin
 probar; la diferencia del pin no `power_in`. La CI de GitHub de este cambio está pendiente (PR #63).
+
+## 10. Segunda pasada del 2026-11-27: lo que §9 dejaba sin demostrar
+
+Mismo entorno que §9, más **LTspice 26.1.1** (winget `AnalogDevices.LTspice`) y CircuitJS **compilado del corpus**
+(`ts/`, `npm install` + `npm run build`, commit `8ac55f22`, servido en `127.0.0.1:8765`). No es CI.
+
+| Lo que §9 no demostraba | Ahora | Prueba |
+|---|---|---|
+| Símbolo `(power)` con pin no `power_in` | **Regla medida** con `kicad-cli` en 24 combinaciones: red global solo con pin `power_in` y (`(power)` u oculto), **con el nombre del pin**. El importador unía en las 24 y usaba el valor: **corregido** (`_pines_globales`). El generador de la ola 46 escribía `passive` en GND: corregido a `power_in` (como las bibliotecas de KiCad); sus 155 pruebas de KiCad pasan | `…kicad_jerarquico.py`: 24 contra la regla escrita aparte + 24 contra `kicad-cli` |
+| Jerarquías de KiCad 6 | 20 proyectos en formato 6 (`symbol_instances`, `Sheet name`/`Sheet file`) contra `kicad-cli` y nodal exacto | ídem, modos `kicad6` y `kicad6-anidada` |
+| Pines de hoja en más de un nivel | 20 proyectos con `sub_c` dentro de `sub_b` (KiCad 7 y 6); 19 de 20 con un pin de `sub_c` que sube a la raíz | ídem, modos `*-anidada`; 213 pruebas en el fichero, todas pasan |
+| Buses | **Defecto hallado y corregido**: `kicad-cli` une miembro a miembro un bus por pin de hoja; el importador no. Vector ascendente/descendente, grupo con y sin prefijo y miembro vector en grupo; bus en una hoja (solo une la etiqueta, como KiCad) | `…kicad_buses.py` (53): 24 contra miembros escritos a mano, 24 contra `kicad-cli`, 4 de una hoja |
+| LTspice no ejecutado | **Ejecutado**: los 30 `.asc` de `genera_asc` (con `.op`) en `LTspice.exe -netlist` y `-b -ascii`; partición de su netlist = la del importador; tensiones del motor = LTspice a 1e-8 y LTspice = MNA exacto. Lo medido, en `fixtures/ltspice_ejecutado_2026-11-27.json`; con `ACORE_LTSPICE` se reejecuta | `…ltspice_ejecutado.py` (91, 30 `external`) |
+| CircuitJS: versión publicada, solo resistivo | **Compilado del commit del corpus**: los 30 resistivos dan lo mismo que falstad.com; **30 con C y L** (τ = 0,1 ms por rama, leídos a t ≥ 5 ms) contra el motor a 1e-8 (peor, 3,4e-10). Hallado: con la trapezoidal de CircuitJS, una bobina en serie con una fuente de corriente sin amortiguar **no se asienta** (88 V de error en una semilla): se usa Euler hacia atrás (bandera 2) y se dice | `…circuitjs_ejecutado.py` (123); `fixtures/circuitjs_corpus_2026-11-27.json` |
+
+Además, con LTspice instalado, las pruebas `external` de CI-4 contra LTspice (`test_circuits_ci4_ltspice.py`,
+`test_circuits_ci4_lib_ltspice.py`) pasan en Windows nativo, **15 de 15**, tras quitar el prefijo `Z:` de wine
+que la prueba de bibliotecas ponía también en Windows.
+
+**Sigue sin demostrar**: alias de bus; más de dos niveles de hojas; un mismo fichero anidado en dos ramas;
+diodos de CircuitJS (modelo distinto, declarado); el transitorio de CircuitJS (solo su final); LTspice con
+`cap`/`ind`/`diode` ejecutados (solo contra los `.net` del corpus) y versiones distintas de 26.1.1. La CI de
+GitHub de estos cambios, pendiente (PR #63).
+

@@ -16,8 +16,13 @@ importador:
 * **Nodal exacto** (``Fraction``) sobre la red que el generador *quiso* dibujar, ya aplanada a mano:
   las tensiones del circuito importado, a 1e-25.
 
-Qué **no** demuestra: buses, etiquetas jerárquicas sin pin (KiCad avisa; aquí quedan sueltas), hojas
-de más de un nivel con pines, ni el formato de KiCad 6 (``symbol_instances``) en jerarquías.
+Cada proyecto se genera en cuatro modos: formato de KiCad 7 o de **KiCad 6** (``symbol_instances`` en
+la raíz, ``Sheet name``/``Sheet file``) y con o sin una hoja **anidada** (``sub_c`` dentro de ``sub_b``,
+con pines propios: dos niveles de pines de hoja). Más: la regla de la red global de alimentación
+(24 combinaciones, contra ``kicad-cli``) y las demos jerárquicas de KiCad.
+
+Qué **no** demuestra: etiquetas jerárquicas sin pin (KiCad avisa; aquí quedan sueltas), más de dos
+niveles, ni un mismo fichero anidado en dos ramas distintas. Buses: ``test_circuits_ci15_kicad_buses.py``.
 """
 
 from __future__ import annotations
@@ -51,15 +56,25 @@ class _Uid:
         return "%08x-%04x-%04x-%04x-%012x" % tuple(self.r.getrandbits(b) for b in (32, 16, 16, 16, 48))
 
 
+#: formato de KiCad 6: sin «instances» en el símbolo; las referencias van en «symbol_instances»
+#: de la raíz, con rutas sin el uuid de la raíz. Lo rellena ``_simbolo``.
+V6 = {"activo": False, "raiz": "", "registro": []}
+
+
 def _simbolo(lib, valor, x, y, ang, esp, refs_por_ruta, uid):
     m = f" (mirror {esp})" if esp else ""
     ref0 = next(iter(refs_por_ruta.values()))
     caminos = " ".join(f'(path "{ruta}" (reference "{ref}") (unit 1))' for ruta, ref in refs_por_ruta.items())
-    return (f'(symbol (lib_id "{lib}") (at {x} {y} {ang}){m} (unit 1) (in_bom yes) (on_board yes) (dnp no) '
-            f'(uuid {uid()}) (property "Reference" "{ref0}" (at {x} {y} 0) {EF}) '
+    u = uid()
+    if V6["activo"]:
+        for ruta, ref in refs_por_ruta.items():
+            V6["registro"].append((ruta[len(V6["raiz"]):] + f"/{u}", ref, valor))
+    return (f'(symbol (lib_id "{lib}") (at {x} {y} {ang}){m} (unit 1) (in_bom yes) (on_board yes)'
+            + ("" if V6["activo"] else " (dnp no)") +
+            f' (uuid {u}) (property "Reference" "{ref0}" (at {x} {y} 0) {EF}) '
             f'(property "Value" "{valor}" (at {x} {y} 0) {EF}) '
-            + " ".join(f'(pin "{num}" (uuid {uid()}))' for num, *_r in LIBS[lib]) + " "
-            f'(instances (project "p" {caminos})))')
+            + " ".join(f'(pin "{num}" (uuid {uid()}))' for num, *_r in LIBS[lib])
+            + ("" if V6["activo"] else f' (instances (project "p" {caminos}))') + ")")
 
 
 def _coloca(r, uid, partes, libs, celda, lib, valor, refs, redes_pin, clase_de):
@@ -80,24 +95,34 @@ def _coloca(r, uid, partes, libs, celda, lib, valor, refs, redes_pin, clase_de):
             partes.append(f'({clase} "{red}"{extra} (at {px} {py} 0) {EF} (uuid {uid()}))')
 
 
-def _lib_real(nombre):
-    """Como en las bibliotecas de KiCad, el pin de un símbolo de alimentación es ``power_in``
-    (con ``passive``, kicad-cli 7.0.11 no lo hace red global; comprobado el 2026-11-27)."""
-    texto = _lib(nombre)
-    return texto.replace("(pin passive", "(pin power_in") if nombre.startswith("power:") else texto
-
-
 def _fichero(uid, libs, partes, extra=""):
-    return (f'(kicad_sch (version 20230121) (generator eeschema) (uuid {uid()}) (paper "A4")\n'
-            f'(lib_symbols {" ".join(_lib_real(n) for n in sorted(libs))})\n' + "\n".join(partes)
+    version = "20211123" if V6["activo"] else "20230121"
+    return (f'(kicad_sch (version {version}) (generator eeschema) (uuid {uid()}) (paper "A4")\n'
+            f'(lib_symbols {" ".join(_lib(n) for n in sorted(libs))})\n' + "\n".join(partes)
             + f"\n{extra})")
 
 
-def genera(semilla: int):
-    """→ (textos {fichero: texto}, resistencias planas [(ref, red p, red q, valor)], vs, refs)."""
-    r = random.Random(7700 + semilla)
+def _hoja(x, y, n, f, pines, uuid_h, ruta_padre, pagina, uid):
+    """El nodo «sheet» (KiCad 7: con «instances»; KiCad 6: «Sheet name»/«Sheet file»)."""
+    pin_txt = " ".join(f'(pin "{p}" passive (at {x} {y + 5.08 * (j + 1)} 180) {EF} (uuid {uid()}))'
+                       for j, p in enumerate(pines))
+    nombre, fichero = ("Sheet name", "Sheet file") if V6["activo"] else ("Sheetname", "Sheetfile")
+    inst = "" if V6["activo"] else f' (instances (project "p" (path "{ruta_padre}" (page "{pagina}"))))'
+    return (f'(sheet (at {x} {y}) (size 30.48 {5.08 * (len(pines) + 1)}) (stroke (width 0.1524) (type solid)) '
+            f'(fill (color 0 0 0 0.0000)) (uuid {uuid_h}) '
+            f'(property "{nombre}" "{n}" (at {x} {y - 1} 0) {EF}) '
+            f'(property "{fichero}" "{f}.kicad_sch" (at {x} {y + 30} 0) {EF}) {pin_txt}{inst})')
+
+
+def genera(semilla: int, v6: bool = False, anidada: bool = False):
+    """→ (textos {fichero: texto}, resistencias planas [(ref, red p, red q, valor)], vs, refs).
+
+    ``v6``: formato de KiCad 6. ``anidada``: «sub_b» lleva dentro una hoja «sub_c» (S4) con pines
+    propios unidos a redes de «sub_b»: dos niveles de pines de hoja."""
+    r = random.Random(7700 + semilla + (1000 if v6 else 0) + (2000 if anidada else 0))
     uid = _Uid(r)
     raiz_uuid = uid()
+    V6.update(activo=v6, raiz=f"/{raiz_uuid}", registro=[])
     redes_raiz = ["a"] + r.sample(["b", "c", "d"], r.randint(1, 3))
     # subhojas: «sub_a» dos veces, «sub_b» una; cada fichero: pines P1..Pk, locales m/n, global G
     defs = {}
@@ -117,6 +142,17 @@ def genera(semilla: int):
     instancias = [("S1", "sub_a"), ("S2", "sub_a"), ("S3", "sub_b")]
     sheet_uuid = {n: uid() for n, _ in instancias}
     conexion = {n: {p: r.choice(redes_raiz + ["GND"]) for p in defs[f][0]} for n, f in instancias}
+    if anidada:                                       # sub_c dentro de sub_b: Q1..Qk ↔ redes de sub_b
+        k = r.randint(1, 2)
+        qs = [f"Q{i}" for i in range(1, k + 1)]
+        conocidas_c = qs + ["GND"]
+        ramas_c = [("m", r.choice(conocidas_c), r.choice(sorted(VALORES)))]
+        conocidas_c.append("m")
+        ramas_c.append((*r.sample(conocidas_c, 2), r.choice(sorted(VALORES))))
+        defs["sub_c"] = (qs, ramas_c)
+        sheet_uuid["S4"] = uid()
+        redes_b = defs["sub_b"][0] + sorted({x for p, q, _v in defs["sub_b"][1] for x in (p, q)} - {"GND", "G"})
+        conexion["S4"] = {q: r.choice(redes_b + ["GND"]) for q in qs}
 
     # -- raíz -------------------------------------------------------------------------------------
     partes, libs = [], set()
@@ -138,30 +174,26 @@ def genera(semilla: int):
                 {"1": p, "2": q}, lambda red: r.choice(["label", "global_label"]))
         planas.append((f"R{nr}", p, q, val))
         refs.add(f"R{nr}")
-    for i, (n, f) in enumerate(instancias):          # las hojas, con sus pines y una etiqueta en cada uno
+    def pon_hoja(partes, libs, i, n, f, ruta_padre, clase):
         x, y = 190.5, 25.4 + 50.8 * i
-        pines = defs[f][0]
-        pin_txt = []
-        for j, p in enumerate(pines):
+        for j, p in enumerate(defs[f][0]):
             py = y + 5.08 * (j + 1)
-            pin_txt.append(f'(pin "{p}" passive (at {x} {py} 180) {EF} (uuid {uid()}))')
             red = conexion[n][p]
             if red == "GND":
                 libs.add("power:GND")
-                partes.append(_simbolo("power:GND", "GND", x, py, 0, "", {ruta0: f"#PWR{len(partes):03d}"}, uid))
+                partes.append(_simbolo("power:GND", "GND", x, py, 0, "",
+                                       {ruta_padre: f"#PWR{n}{j}"}, uid))
             else:
-                partes.append(f'(label "{red}" (at {x} {py} 0) {EF} (uuid {uid()}))')
-        partes.append(
-            f'(sheet (at {x} {y}) (size 30.48 {5.08 * (len(pines) + 1)}) (stroke (width 0.1524) (type solid)) '
-            f'(fill (color 0 0 0 0.0000)) (uuid {sheet_uuid[n]}) '
-            f'(property "Sheetname" "{n}" (at {x} {y - 1} 0) {EF}) '
-            f'(property "Sheetfile" "{f}.kicad_sch" (at {x} {y + 30} 0) {EF}) '
-            + " ".join(pin_txt) + f' (instances (project "p" (path "{ruta0}" (page "{i + 2}")))))')
-    textos = {"raiz.kicad_sch": _fichero(lambda: raiz_uuid, libs, partes,
-                                         '(sheet_instances (path "/" (page "1")))')}
+                partes.append(f'({clase(red)} "{red}" (at {x} {py} 0) {EF} (uuid {uid()}))')
+        partes.append(_hoja(x, y, n, f, defs[f][0], sheet_uuid[n], ruta_padre, i + 2, uid))
 
+    for i, (n, f) in enumerate(instancias):          # las hojas, con sus pines y una etiqueta en cada uno
+        pon_hoja(partes, libs, i, n, f, ruta0, lambda red: "label")
+    raiz_partes, raiz_libs = partes, libs
+
+    textos = {}
     # -- subhojas (un fichero por definición, con las referencias de cada instancia) --------------
-    for f, (pines, ramas) in defs.items():
+    for f, (pines, ramas) in ((f, d) for f, d in defs.items() if f != "sub_c"):
         insts = [n for n, ff in instancias if ff == f]
         partes, libs = [], set()
         celdas = iter(r.sample([(x, y) for x in range(6) for y in range(5)], 30))
@@ -179,7 +211,41 @@ def genera(semilla: int):
                     return f"{n}/{red}"
                 planas.append((f"R{n[1]}{j:02d}", plana(p), plana(q), val))
                 refs.add(f"R{n[1]}{j:02d}")
+        if f == "sub_b" and anidada:
+            pon_hoja(partes, libs, 0, "S4", "sub_c", f"{ruta0}/{sheet_uuid['S3']}",
+                     lambda red: "hierarchical_label" if red.startswith("P") else "label")
         textos[f"{f}.kicad_sch"] = _fichero(uid, libs, partes)
+    if anidada:                                       # sub_c: piezas con ruta raíz/S3/S4
+        _pines_c, ramas_c = defs["sub_c"]
+        partes, libs = [], set()
+        celdas = iter(r.sample([(x, y) for x in range(6) for y in range(5)], 30))
+        ruta_c = f"{ruta0}/{sheet_uuid['S3']}/{sheet_uuid['S4']}"
+
+        def plana_c(red):
+            if red == "GND":
+                return "GND"
+            if red.startswith("Q"):                    # sube a sub_b (S3) y, si es un P, a la raíz
+                rb = conexion["S4"][red]
+                return rb if rb == "GND" else conexion["S3"][rb] if rb.startswith("P") else f"S3/{rb}"
+            return f"S3/S4/{red}"
+        for j, (p, q, val) in enumerate(ramas_c, 1):
+            _coloca(r, uid, partes, libs, next(celdas), "Device:R", val, {ruta_c: f"R4{j:02d}"},
+                    {"1": p, "2": q}, lambda red: "hierarchical_label" if red.startswith("Q") else "label")
+            planas.append((f"R4{j:02d}", plana_c(p), plana_c(q), val))
+            refs.add(f"R4{j:02d}")
+        textos["sub_c.kicad_sch"] = _fichero(uid, libs, partes)
+    extra = '(sheet_instances (path "/" (page "1")))'
+    if v6:
+        hojas_v6 = [f"/{sheet_uuid[n]}" for n, _f in instancias]
+        if anidada:
+            hojas_v6.append(f"/{sheet_uuid['S3']}/{sheet_uuid['S4']}")
+        extra = ('(sheet_instances (path "/" (page "1")) '
+                 + " ".join(f'(path "{h}" (page "{i + 2}"))' for i, h in enumerate(hojas_v6)) + ")\n"
+                 + "(symbol_instances " + " ".join(
+                     f'(path "{ruta}" (reference "{ref}") (unit 1) (value "{val}") (footprint ""))'
+                     for ruta, ref, val in V6["registro"]) + ")")
+    textos["raiz.kicad_sch"] = _fichero(lambda: raiz_uuid, raiz_libs, raiz_partes, extra)
+    V6["activo"] = False
     return textos, planas, FUENTES[vtxt], refs
 
 
@@ -194,9 +260,14 @@ def _particion(imp):
     return {frozenset(g) for g in grupos.values()}
 
 
+MODOS = [(False, False), (True, False), (False, True), (True, True)]
+IDS = ["kicad7", "kicad6", "kicad7-anidada", "kicad6-anidada"]
+
+
+@pytest.mark.parametrize("modo", MODOS, ids=IDS)
 @pytest.mark.parametrize("semilla", range(20))
-def test_jerarquico_da_las_tensiones_del_nodal_exacto(semilla):
-    textos, planas, vs, refs = genera(semilla)
+def test_jerarquico_da_las_tensiones_del_nodal_exacto(semilla, modo):
+    textos, planas, vs, refs = genera(semilla, *modo)
     imp = _importa(textos)
     assert {c.ref for c in imp.circuito.components} == refs
     redes = sorted({n for _r, p, q, _v in planas for n in (p, q) if n != "GND"} | {"a"})
@@ -216,9 +287,14 @@ def test_jerarquico_da_las_tensiones_del_nodal_exacto(semilla):
 
 
 @pytest.mark.skipif(KICAD is None, reason="kicad-cli no está instalado")
+@pytest.mark.parametrize("modo", MODOS, ids=IDS)
 @pytest.mark.parametrize("semilla", range(20))
-def test_jerarquico_contra_kicad_cli(semilla, tmp_path):
-    textos, _planas, _vs, refs = genera(semilla)
+def test_jerarquico_contra_kicad_cli(semilla, modo, tmp_path):
+    textos, _planas, _vs, refs = genera(semilla, *modo)
+    if modo[0]:
+        assert "symbol_instances" in textos["raiz.kicad_sch"] and "(instances" not in textos["sub_a.kicad_sch"]
+    if modo[1]:
+        assert "sub_c.kicad_sch" in textos and any(r.startswith("R4") for r in refs)
     for f, t in textos.items():
         (tmp_path / f).write_text(t, encoding="utf-8")
     salida = tmp_path / "raiz.net"
@@ -304,3 +380,60 @@ def test_demos_jerarquicas_de_kicad_contra_kicad_cli(proy, piezas, tmp_path):
         if g:
             kicad.add(g)
     assert _particion(imp) == kicad
+
+
+# -- la regla de la red global de alimentación (2026-11-27) ------------------------------------
+#: (``(power)``, tipo de pin, oculto) → ¿une por el nombre del pin?  Medido con kicad-cli 7.0.11.
+REGLA = {(f, t, o): t == "power_in" and (f or o)
+         for f in (True, False) for t in ("power_in", "passive", "power_out") for o in (True, False)}
+
+
+def _dos_resistencias_con_alimentacion(flag, tipo, oculto, lib_id):
+    """R1 y R2 sin cable entre ellas; cada pin 1 con un símbolo «lib_id» de valor «VAL» cuyo
+    pin se llama «VX». Si la alimentación es red global, R1.1 y R2.1 quedan unidos en «VX»."""
+    import test_circuits_ci7_ola46_kicad as M
+    M.LIBS[lib_id] = [("1", "VX", 0, 0)]
+    texto_lib = M._lib(lib_id).replace("(pin power_in", "(pin passive").replace("(pin passive", f"(pin {tipo}")
+    texto_lib = texto_lib.replace("(length 1.27)", "(length 0)" + (" hide" if oculto else ""))
+    texto_lib = texto_lib.replace(" (power)", "")
+    if flag:
+        texto_lib = texto_lib.replace(f'(symbol "{lib_id}"', f'(symbol "{lib_id}" (power)', 1)
+    original = M._lib
+    M._lib = lambda n: texto_lib if n == lib_id else original(n)
+    try:
+        random.seed(1)
+        s = [("Device:R", "R1", "1k", 50.8, 50.8, 0, "", 1), ("Device:R", "R2", "1k", 101.6, 50.8, 0, "", 1),
+             (lib_id, "#PWR01", "VAL", *_pin_xy("Device:R", "1", 50.8, 50.8, 0, ""), 0, "", 1),
+             (lib_id, "#PWR02", "VAL", *_pin_xy("Device:R", "1", 101.6, 50.8, 0, ""), 0, "", 1)]
+        return M._esquema(s)
+    finally:
+        M._lib = original
+        del M.LIBS[lib_id]
+
+
+CASOS_REGLA = [(f, t, o, lib) for (f, t, o) in REGLA for lib in ("power:VX", "mi:VX")]
+
+
+@pytest.mark.parametrize("flag, tipo, oculto, lib_id", CASOS_REGLA)
+def test_red_global_de_alimentacion_sigue_la_regla_de_kicad(flag, tipo, oculto, lib_id):
+    imp = importa_kicad(_dos_resistencias_con_alimentacion(flag, tipo, oculto, lib_id), "p")
+    unida = imp.redes_por_pin[("R1", "1")] == imp.redes_por_pin[("R2", "1")]
+    assert unida == REGLA[(flag, tipo, oculto)]
+    if unida:
+        assert imp.redes_por_pin[("R1", "1")] == "VX"          # el nombre del pin, no «VAL»
+
+
+@pytest.mark.skipif(KICAD is None, reason="kicad-cli no está instalado")
+@pytest.mark.parametrize("flag, tipo, oculto, lib_id", CASOS_REGLA)
+def test_la_regla_es_la_de_kicad_cli(flag, tipo, oculto, lib_id, tmp_path):
+    (tmp_path / "p.kicad_sch").write_text(_dos_resistencias_con_alimentacion(flag, tipo, oculto, lib_id))
+    pr = subprocess.run([KICAD, "sch", "export", "netlist", "-o", str(tmp_path / "p.net"),
+                         str(tmp_path / "p.kicad_sch")], capture_output=True, text=True, timeout=120)
+    assert pr.returncode == 0, pr.stderr
+    nets = next(h for h in lee_sexpr((tmp_path / "p.net").read_text())[1:] if isinstance(h, list) and h[0] == "nets")
+    for n in nets[1:]:
+        pines = {(str(nd[1][1]), str(nd[2][1])) for nd in n[1:] if nd[0] == "node"}
+        if ("R1", "1") in pines:
+            assert (("R2", "1") in pines) == REGLA[(flag, tipo, oculto)]
+            if REGLA[(flag, tipo, oculto)]:
+                assert str(next(h for h in n[1:] if h[0] == "name")[1]) == "VX"

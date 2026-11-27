@@ -16,8 +16,13 @@ la prueba falla en lugar de comparar con otro circuito.
   red mal unida (errores de voltios).
 * Además, lo que dio CircuitJS se compara con el MNA exacto: las dos fuentes independientes coinciden.
 
-Qué **no** demuestra: diodos, reactivos, transitorios, ni la versión de CircuitJS del corpus (commit
-``8ac55f22``); se ejecutó la publicada en la fecha indicada.
+Segunda ejecución (``fixtures/circuitjs_corpus_2026-11-27.json``): CircuitJS **compilado del commit
+del corpus** (``8ac55f22``, ``npm run build``), con los 30 resistivos (iguales a los de falstad.com) y 30
+con **condensadores y bobinas** (``genera_falstad_reactivo``, Euler hacia atrás, leídos a t ≥ 5 ms ≥ 50 τ):
+motor = CircuitJS a 1e-8 (peor medido, 3,4e-10, lo que queda del transitorio).
+
+Qué **no** demuestra: diodos (el importador les pone el modelo por defecto del editor, no el de
+CircuitJS: el punto de trabajo **no** coincide, y se dice), ni el transitorio en sí (solo su final).
 """
 
 from __future__ import annotations
@@ -72,3 +77,38 @@ def test_la_tolerancia_detecta_una_red_mal_unida():
                     if not _igual(a, b))
     assert distintos > 100
     assert not _igual(4.7, 4.7 + 1e-3) and _igual(4.7, 4.700000000000544)
+
+
+# -- CircuitJS compilado del commit del corpus, con reactivos (2026-11-27) -----------------------
+from test_circuits_ci15_asc_falstad_nodal import genera_falstad_reactivo  # noqa: E402
+
+CORPUS = json.loads((pathlib.Path(__file__).parent / "fixtures" / "circuitjs_corpus_2026-11-27.json")
+                    .read_text(encoding="utf-8"))
+#: reactivos: lo que queda del transitorio a t ≥ 5 ms (≥ 50 τ); peor medido, 3,4e-10 (semilla 10)
+REL_REACTIVO = 1e-8
+
+
+def test_el_corpus_es_el_commit_8ac55f22():
+    assert "8ac55f22a03606579b822b3dccd4dc10de1ddc5b" in CORPUS["origen"]
+    assert sorted(CORPUS["casos"]) == sorted([f"r{s}" for s in range(30)] + [f"x{s}" for s in range(30)])
+    assert all(c["t_sim"] >= 0.005 for k, c in CORPUS["casos"].items() if k.startswith("x"))
+
+
+@pytest.mark.parametrize("semilla", range(30))
+def test_el_corpus_da_lo_mismo_que_la_version_publicada(semilla):
+    """Las dos ejecuciones de CircuitJS (falstad.com y el commit del corpus) en los resistivos."""
+    for red, v in CASOS[semilla]["v"].items():
+        assert _igual(CORPUS["casos"][f"r{semilla}"]["v"][red], v)
+
+
+@pytest.mark.parametrize("semilla", range(30))
+def test_el_motor_da_lo_que_dio_circuitjs_con_reactivos(semilla):
+    caso = CORPUS["casos"][f"x{semilla}"]
+    texto, redes, plan, inter = genera_falstad_reactivo(semilla)
+    assert hashlib.sha256(texto.encode()).hexdigest() == caso["sha256_texto"]
+    assert set(caso["v"]) == set(redes) | set(inter)
+    imp = importa_falstad(texto, f"cjx{semilla}")
+    out = dict(corre(imp.circuito, Analisis("OP")).puntos)
+    for red, v_cj in caso["v"].items():
+        m = float(out[red])
+        assert abs(m - v_cj) <= max(ABS, REL_REACTIVO * max(abs(m), abs(v_cj))), (semilla, red, m, v_cj)
