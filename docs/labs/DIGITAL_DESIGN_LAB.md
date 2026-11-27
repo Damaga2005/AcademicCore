@@ -2,7 +2,7 @@
 
 Estado: **especificación aprobada en lo esencial; implementación integral del laboratorio no acreditada por esta revisión documental**. Las decisiones abiertas siguen enumeradas en §20.3, §22.12 y §22.13; la existencia de una ruta de UI (`engineering/digital-logic`) no demuestra por sí sola que el motor, simulador, importación y verificadores descritos estén implementados. Fecha de diseño base: 2026-09-30 · Revisión documental: 2026-10-18 · Ruta de UI documentada: `engineering/digital-logic`.
 
-> **Actualización 2026-11-27: DL-0 empezada, no cerrada.** Código nuevo en `src/academic_core/domain/digital/` (expresiones, lector, tabla de verdad, canónicas, DRC básico) sin tocar el motor F8-Q. Estado fila a fila, pruebas y huecos en [`DIGITAL_DL0_MATRIX.md`](DIGITAL_DL0_MATRIX.md). Pendiente para cerrarla: validación contra soluciones oficiales (AGENTS.md regla 11, 0 casos), notación de origen del usuario, tabla desde circuito y CI remota.
+> **Actualización 2026-11-27: DL-0 empezada, no cerrada.** Código nuevo en `src/academic_core/domain/digital/` (expresiones, lector, tabla de verdad, canónicas, DRC básico) sin tocar el motor F8-Q. Estado fila a fila, pruebas y huecos en [`DIGITAL_DL0_MATRIX.md`](DIGITAL_DL0_MATRIX.md). Regla 11: 20 ejercicios oficiales (MIT OCW 6.004) coinciden, 6 sin soporte hasta DL-2 (`DIGITAL_VALIDACION_OFICIAL.md`). Pendiente para cerrarla: notación de origen del usuario, tabla desde circuito, filas parciales y CI remota.
 Ámbito: convertir la página «Lógica digital» en un laboratorio completo de diseño digital: dibujar, simular, comprobar, explicar paso a paso, reducir con álgebra de Boole, calcular, importar por imagen y exportar.
 
 ---
@@ -1449,7 +1449,7 @@ Este documento ya asume: `MATH_LAB` §4.0 y §16.1 sin complemento a 2 duplicado
 
 ---
 
-*Fin del documento. Estado: decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; **DL-0 empezada el 2026-11-27 y no cerrada** (`DIGITAL_DL0_MATRIX.md`). Siguiente paso: cerrar los huecos de DL-0 (regla 11 en primer lugar) y seguir con DL-1 (leyes y reducción algebraica paso a paso). Nuevas fases DL-14 a DL-23 en §22.10. Pendiente del usuario: decidir D5, D6 (con recomendación), D7 y D15, instalar Ollama y pegar la salida de `nvidia-smi` y `ollama list` para cerrar D10.*
+*Fin del documento. Estado: decididas D1, D2, D3, D4, D8, D9, D11, D12, D13, D14, D16, D17, D18 y D19; **DL-0 empezada el 2026-11-27 y no cerrada** (`DIGITAL_DL0_MATRIX.md`). Siguiente paso: cerrar los huecos de DL-0 y seguir con DL-1 (leyes y reducción algebraica paso a paso). Nuevas fases DL-14 a DL-23 en §22.10. Pendiente del usuario: decidir D5, D6 (con recomendación), D7 y D15, instalar Ollama y pegar la salida de `nvidia-smi` y `ollama list` para cerrar D10.*
 
 ---
 

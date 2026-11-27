@@ -3,8 +3,8 @@
 Fecha: 2026-11-27. Rama: `claude/determined-goldberg-40feca` (sale de `main` en `ea5d761`).
 Alcance de DL-0 según `DIGITAL_DESIGN_LAB.md` §19: «Estructura de módulos, `BoolExpr`, lector de
 expresiones con errores en español, tabla de verdad, minitérminos/maxitérminos, canónicas, DRC
-básico». **DL-0 no está cerrada**: falta la validación contra soluciones oficiales (AGENTS.md
-regla 11, §4) y CI remota.
+básico». **DL-0 no está cerrada**: quedan los huecos DL0-04 y DL0-13, las filas parciales y la CI
+remota. La regla 11 tiene ya 20 casos que coinciden y 6 sin soporte (§4).
 
 ## 1. Comprobaciones ejecutadas (local, Linux, Python 3.13, sin CI)
 
@@ -50,7 +50,7 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 | DL0-24 | Ida y vuelta texto ↔ árbol (§18.1) | `to_text` | `test_parse_de_to_text_es_identidad` (400 × 4 variantes), fuzz | — | hecho en lo probado. Defecto encontrado y corregido: `O·R`, `N·O·T` yuxtapuestos se imprimían como palabra clave |
 | DL0-25 | Doradas de libro: semisumador, sumador completo, mux 2:1, decodificador 2:4 (§18.1) | — | `test_semisumador_y_sumador_completo`, `test_multiplexor_2_a_1_y_decodificador_2_a_4` | definición aritmética con enteros | hecho (no son regla 11: no hay fuente oficial citada) |
 | DL0-26 | DRC básico (§6.4) | `domain/digital/drc.py`, `DigitalDesign.drc()` | `test_dl0_drc.py` (22) | — | **parcial**: 8 de las 10 reglas de §6.4 más DRC-11; ver §3 |
-| DL0-27 | Validación contra soluciones oficiales (AGENTS.md regla 11) | — | — | — | **hueco**: ver §4 |
+| DL0-27 | Validación contra soluciones oficiales (AGENTS.md regla 11) | entradas públicas de `boolean` | `tests/test_dl0_validacion_oficial_mit6004.py` (30) | respuesta oficial evaluada por el lector y por un oráculo de Python | **parcial**: 20 coinciden, 0 discrepan, 6 sin soporte (piden SOP mínima, DL-2); solo tutoriales resueltos, ningún examen. Ver §4 |
 | DL0-28 | Ninguna prueba F8-Q cambia (§18.2 criterio 8) | F8-Q sin tocar | `tests/test_f8q*.py`, guardianes `0cf3554` (`tests/f8q_intacto.py`) | — | hecho en local (§5) |
 
 ## 3. DRC (DL0-26)
@@ -73,13 +73,19 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 
 ## 4. Regla 11: soluciones oficiales
 
-**0 casos** en el alcance hoy: en curso, 0 coinciden, 0 discrepan, 0 sin soporte. El intento de
-descargar MIT OCW 6.004 (*Computation Structures*, que publica problemas de álgebra de Boole con
-solución, misma vía que `CIRCUITS_OCW_FUENTES_MANIFIESTO.md`) fue rechazado por el proxy de red
-del entorno (`ocw.mit.edu`: 403). No se ha inventado ningún enunciado ni respuesta. Para cerrar
-DL0-27 hace falta una fuente oficial accesible (exámenes de la asignatura con solución, OCW u
-otra con clave publicada) y añadir los casos al catálogo `DIGITAL_VALIDACION_OFICIAL.md`
-(por crear) con fuente, respuesta oficial, respuesta del motor y resultado.
+Catálogo: [`DIGITAL_VALIDACION_OFICIAL.md`](DIGITAL_VALIDACION_OFICIAL.md). Fuente: soluciones de
+los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), con huellas SHA-256.
+
+- En el alcance: 26. **Coinciden: 20**. Discrepan: 0. **Sin soporte: 6** (piden la SOP mínima,
+  que es DL-2). Excluidos con motivo: 8 grupos (tiempos, CMOS eléctrico, casos tautológicos…).
+- Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q
+  -p no:cacheprovider` → 30 passed (incluye la sincronía con el catálogo y una prueba del
+  oráculo).
+- Mutación manual (no versionada): invertir la polaridad de los literales de `minterm` hace
+  fallar 13 de las 30 pruebas; restaurado, 30 passed.
+- Límites: los esquemas se transcribieron como expresión leyendo el dibujo (lectura propia); no
+  hay casos de exámenes; las barras de negación se leyeron sobre imagen. Una coincidencia valida
+  solo ese ejercicio.
 
 ## 5. Regresión
 

@@ -1052,7 +1052,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - reescritura con traza.
 
 ## D-02 Representaciones
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla, minitérminos, maxitérminos, SOP/POS canónicas y don't-care implementados y probados en casos nombrados y expresiones generadas (oráculo F8-Q); 0 casos de regla 11; tabla desde circuito pendiente. Ver `DIGITAL_DL0_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla, minitérminos, maxitérminos, SOP/POS canónicas y don't-care implementados y probados en casos nombrados y expresiones generadas (oráculo F8-Q); regla 11: 20 ejercicios oficiales de MIT OCW 6.004 coinciden, 6 sin soporte (minimización, DL-2), `DIGITAL_VALIDACION_OFICIAL.md`; tabla desde circuito pendiente. Ver `DIGITAL_DL0_MATRIX.md`.**
 
 - expresión;
 - tabla;

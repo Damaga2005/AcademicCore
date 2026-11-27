@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-11-27 - Diseño Digital, DL-0: validación contra soluciones oficiales (regla 11)
+
+- Fuente: soluciones de los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), descargadas
+  del zip oficial; huellas SHA-256 en `docs/labs/DIGITAL_VALIDACION_OFICIAL.md`. Los PDF no se
+  versionan.
+- `tests/test_dl0_validacion_oficial_mit6004.py` (30): el motor resuelve 20 ejercicios (tabla →
+  SOP canónica, esquema → tabla, función → equivalencia) y los 20 coinciden con la respuesta
+  oficial; 0 discrepan. 6 casos piden la SOP mínima y quedan «sin soporte» hasta DL-2; la prueba
+  fallará a propósito cuando exista un minimizador. 8 grupos excluidos con motivo.
+- La respuesta oficial se evalúa con el lector del motor y con un oráculo de Python propio de la
+  prueba. Una mutación (polaridad de `minterm`) hace fallar 13 pruebas.
+- No demuestra corrección general; no incluye exámenes; los esquemas son lectura propia del
+  dibujo. DL-0 sigue sin cerrar (notación de origen, tabla desde circuito, CI).
+
 ## 2026-11-27 - Diseño Digital, DL-0 empezada (no cerrada): expresiones, tabla de verdad, canónicas y DRC
 
 - Primer código del laboratorio de Diseño Digital, en el paquete nuevo `domain/digital/` (D17).
