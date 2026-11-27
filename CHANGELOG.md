@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-11-27 - Diseño Digital: DL-0 cerrada en su alcance y DL-1 (álgebra con pasos)
+
+- **DL-0, huecos cerrados**: notación de origen (`parse_con_notacion`, `Notacion`,
+  `to_text(notacion=…)`); tabla de verdad desde el circuito dibujado (`circuit_expr`,
+  `DigitalDesign.tabla_de_verdad()`, cruzada con el motor F8-Q en 80 diseños); DRC-10 por tabla
+  (puertas constantes o iguales a una entrada); CSV y LaTeX; expansión POS con `X·X'`.
+- **DL-1**: `laws.py` (37 leyes como datos, autovalidadas al importar, duales comprobados,
+  emparejamiento asociativo-conmutativo con metavariables); `rewrite.py` (pasos verificados
+  global y localmente, formato de §4.6, modo asistido con contraejemplo, Shannon, traza y
+  `Resultado` del contrato de MATH_LAB §5.9); `simplify.py` (estrategia por fases de §4.4, SOP y
+  POS). El ejemplo de §4.7 llega a `AB + AC + BC`. Pestaña «Álgebra» en Lógica digital
+  (`ui/digital_boolean_view.py` sobre `application/digital_lab.py`).
+- El mínimo **no se certifica** (DL-2). Medido con un oráculo de fuerza bruta propio de la prueba:
+  254/254 funciones de 3 variables y 33/40 de una muestra de 4 variables llegan al mínimo de
+  literales.
+- Regla 11: 31 ejercicios oficiales (MIT OCW 6.004) coinciden, 0 discrepan, 0 sin soporte; los
+  11 de simplificación coinciden **exactamente** con la respuesta oficial.
+- Defectos encontrados por la verificación fail-closed durante la fase: adyacencia no
+  reencontrada tras duplicar un término (límite de coincidencias), tope de términos que solo
+  miraba el subtérmino distribuido. Corregidos con prueba.
+- `tests/test_single_primary.py`: la página de Lógica digital tiene ahora la pestaña «Álgebra».
+- Comprobaciones: pruebas de DL-0/DL-1 y regresión dirigida de 35 ficheros → **1571 passed**,
+  0 failed, 0 skipped. La suite completa sin `slow` no terminó en 7000 s (4 núcleos) y **no hay
+  resultado**; la CI de GitHub no se ha ejecutado (solo corre en `push` a `main` o PR contra
+  `main`). Matrices: `docs/labs/DIGITAL_DL0_MATRIX.md`, `docs/labs/DIGITAL_DL1_MATRIX.md`.
+
 ## 2026-11-27 - Diseño Digital, DL-0: validación contra soluciones oficiales (regla 11)
 
 - Fuente: soluciones de los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), descargadas

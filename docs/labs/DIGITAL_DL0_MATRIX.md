@@ -99,7 +99,9 @@ los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), con huellas SHA-256.
   `0cf3554`; el clon era superficial. Tras `git fetch --unshallow origin main`:
   `pytest tests/test_e0_execution_trace.py tests/test_e01_explainable_expansion.py
   tests/test_e01r_limitations.py` → **233 passed, 0 skipped**. DL0-28: hecho en local.
-- No ejecutado: suite completa del repositorio y CI de GitHub.
+- 2026-11-27, tras el cierre de huecos y DL-1: regresión dirigida de 35 ficheros → 1571 passed,
+  0 skipped. La suite completa sin `slow` no terminó en 7000 s (sin resultado). CI de GitHub: no
+  ejecutada.
 
 ## 6. Lo que no está demostrado
 

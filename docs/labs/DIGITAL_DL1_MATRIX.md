@@ -19,7 +19,8 @@ E0 `digital.boolean-simplify` (DL-7). No se ha ejecutado la CI de GitHub.
 | `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider` | 35 passed (11 casos DL-1) |
 | `ruff check` sobre los ficheros nuevos | sin hallazgos |
 | Mutaciones manuales (no versionadas) | ley falsa en el catálogo (`adyacencia_or` → `B`): la importación falla con `LawCatalogError`. Metavariable ligada aceptada sin comparar: 25 de 72 pruebas fallan. Quitar la poda de grupos en `_emparejar_ac`: 72 passed, **mutante equivalente** (en un nodo aplanado ningún hijo tiene el tipo del padre, así que un grupo nunca casa con un subpatrón que no sea metavariable) |
-| Suite amplia | ver `CHANGELOG.md` de esta entrega |
+| Regresión dirigida, 35 ficheros: `test_dl*`, `test_digital*`, `test_*f8q*`, `test_architecture`, `test_mathlab_arch`, `test_mathlab_contrato_ml12`, `test_e0*`, `test_single_primary`, `test_circuits_ci_r_sin_referencias`, `test_mathlab_docs_contra_motor` y todo fichero que cite `logic_analyzer`, `digital_design`, `domain.digital` o `digital-logic` (`-n 4`, offscreen) | **1571 passed**, 0 failed, 0 skipped (3 min 50 s) |
+| Suite completa (`-m "not slow and not external"`, `-n 4`) | **no concluyó**: cortada por el tope de 7000 s de esta máquina (4 núcleos), sin resumen. No hay resultado de suite completa |
 
 ## 2. Matriz
 
