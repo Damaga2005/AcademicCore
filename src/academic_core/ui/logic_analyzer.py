@@ -221,6 +221,9 @@ class LogicAnalyzerPanel(QWidget):
         self.tabs = Tabs()
         self.tabs.addTab(main, "Captura")
         self.tabs.addTab(self.editor, "Editor de circuito")
+        from academic_core.ui.digital_boolean_view import DigitalBooleanView
+        self.algebra = DigitalBooleanView()
+        self.tabs.addTab(self.algebra, "Álgebra")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture

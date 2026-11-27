@@ -1038,7 +1038,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 # 6. DIGITAL_DESIGN_LAB
 
 ## D-01 Álgebra de Boole
-**Estado: IMPLEMENTADO_PARCIAL (2026-11-27, DL-0): variables y operadores AND/OR/NOT/NAND/NOR/XOR/XNOR/→/↔ con lector y tabla de verdad; leyes, De Morgan, absorción, consenso, dualidad y reescritura con traza siguen pendientes (DL-1). Ver `DIGITAL_DL0_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0 + DL-1): variables y operadores, leyes (De Morgan, absorción, consenso, dualidad comprobada) y reescritura con traza implementadas y probadas en casos nombrados, propiedades con semilla y 31 ejercicios oficiales; sin CI. El mínimo no se certifica (DL-2). Ver `DIGITAL_DL0_MATRIX.md` y `DIGITAL_DL1_MATRIX.md`.**
 
 - variables;
 - AND/OR/NOT;
@@ -1052,7 +1052,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - reescritura con traza.
 
 ## D-02 Representaciones
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla, minitérminos, maxitérminos, SOP/POS canónicas y don't-care implementados y probados en casos nombrados y expresiones generadas (oráculo F8-Q); regla 11: 20 ejercicios oficiales de MIT OCW 6.004 coinciden, 6 sin soporte (minimización, DL-2), `DIGITAL_VALIDACION_OFICIAL.md`; tabla desde circuito pendiente. Ver `DIGITAL_DL0_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-27, DL-0): expresión, tabla (desde expresión y desde circuito dibujado), minitérminos, maxitérminos, SOP/POS canónicas con pasos y don't-care, probados en casos nombrados, propiedades con semilla y el oráculo F8-Q; regla 11 en `DIGITAL_VALIDACION_OFICIAL.md`; sin CI. Ver `DIGITAL_DL0_MATRIX.md`.**
 
 - expresión;
 - tabla;

@@ -34,6 +34,8 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
 - *canónica*: la SOP canónica del motor debe ser **el mismo árbol** que la respuesta oficial leída.
 - *tabla*: la tabla del motor debe coincidir fila a fila con la tabla oficial.
 - *equivalente*: mismos minitérminos que la respuesta oficial.
+- *DL-1 exacta*: el resultado de `simplificar` (objetivo SOP) es el mismo árbol que la respuesta
+  oficial, y tiene sus minitérminos.
 
 En los tres, la respuesta oficial se evalúa dos veces: con el lector del motor y con un oráculo de
 Python escrito en la prueba (si discrepan, la prueba falla).
@@ -44,11 +46,16 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 26 |
-| Con soporte y coinciden | 20 |
+| En el alcance | 31 |
+| Con soporte y coinciden | 31 |
 | Con soporte y discrepan | 0 |
-| Sin soporte (DL-2) | 6 |
-| Excluidos (§4) | 8 |
+| Sin soporte | 0 |
+| Excluidos (§4) | 8 grupos |
+
+Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
+Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
+oficial. El motor no certifica que su resultado sea mínimo (eso es DL-2): coincide con la
+respuesta mínima oficial en estos ejercicios.
 
 ## 3. Casos
 
@@ -74,19 +81,20 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 | `T03-P6B` | Tut. 3, P6.B | tabla oficial Y → canónica | Y = XOR(A,B) | Σm(1,2) | equivalente | coincide |
 | `T05-P1A` | Tut. 5, P1.A | tabla del enunciado → `sop_canonica` | A'B'C' + A'BC + AB'C' + AB'C + ABC | ídem | canónica | coincide |
 | `T05-P1C` | Tut. 5, P1.C | MUX 4:1 (sel. A,B; datos C', C, 1, C) → tabla | tabla de P1 | Σm(0,3,4,5,7) | tabla | coincide |
-| `T05-P1B` | Tut. 5, P1.B | — (pide SOP **mínima**) | B'C' + AB' + BC | no lo produce | — | sin soporte |
-| `T05-P1D` | Tut. 5, P1.D | — (SOP mínima de NOT F) | BC' + A'B'C | no lo produce | — | sin soporte |
-| `T05-P2A-A` | Tut. 5, P2.A (A) | — (SOP mínima de (A+B)') | A'B' | no lo produce | — | sin soporte |
-| `T05-P2A-B` | Tut. 5, P2.A (B) | — (SOP mínima) | B + C | no lo produce | — | sin soporte |
-| `T04-P6A-MIN-P4` | Tut. 4, P6.A (P4 mínima) | — | A2B2B1' + A2A1'B2 | no lo produce | — | sin soporte |
-| `T04-P6A-MIN-P2` | Tut. 4, P6.A (P2 mínima) | — | 4 términos | no lo produce | — | sin soporte |
+| `T05-P1B` | Tut. 5, P1.B | tabla → canónica → `simplificar` | B'C' + AB' + BC | AB' + B'C' + BC | DL-1 exacta | coincide |
+| `T05-P1D` | Tut. 5, P1.D (NOT F) | tabla de NOT F → canónica → `simplificar` | BC' + A'B'C | A'B'C + BC' | DL-1 exacta | coincide |
+| `T05-P2A-A` | Tut. 5, P2.A (A) | `(A + B)'` → `simplificar` | A'B' | A'B' | DL-1 exacta | coincide |
+| `T05-P2A-B` | Tut. 5, P2.A (B) | suma de 6 minitérminos → `simplificar` | B + C | B + C | DL-1 exacta | coincide |
+| `T04-P6A-MIN-P4` | Tut. 4, P6.A (P4 mínima) | tabla oficial de P4 → `simplificar` | A2B2B1' + A2A1'B2 | A1'A2B2 + A2B1'B2 | DL-1 exacta | coincide |
+| `T04-P6A-MIN-P2` | Tut. 4, P6.A (P2 mínima) | tabla oficial de P2 → `simplificar` | 4 términos | los mismos 4 términos | DL-1 exacta | coincide |
+| `T04-P3B-P1-SIMP` | Tut. 4, P3.B (P1) | tabla → `simplificar` | A + B | A + B | DL-1 exacta | coincide |
+| `T04-P3B-P0-SIMP` | Tut. 4, P3.B (P0) | tabla → `simplificar` | A + B'C | A + B'C | DL-1 exacta | coincide |
+| `T03-P2B-SOP` | Tut. 3, P2.B | forma producto oficial `(A'+D')(B'+C')` → `simplificar` | A'B' + A'C' + B'D' + C'D' | ídem | DL-1 exacta | coincide |
+| `T03-P3A-SOP` | Tut. 3, P3.A | red de desconexión `NOT(OR(AND(A,B),C))` → `simplificar` | A'C' + B'C' | A'C' + B'C' | DL-1 exacta | coincide |
+| `T05-P4B` | Tut. 5, P4.B | red de desconexión leída del dibujo `NOT(OR(AND(A,OR(B,C)),AND(C,D)))` → `simplificar` | A'C' + A'D' + B'C' | A'C' + A'D' + B'C' | DL-1 exacta | coincide |
 
-En las filas «sin soporte» la prueba solo comprueba que la respuesta oficial equivale a la
-función del enunciado (dato bien transcrito) y que el paquete **no** tiene minimizador; cuando
-DL-2 lo añada, la prueba falla a propósito para que el caso pase a «con soporte».
-
-Nota: «en el alcance» (26) cuenta los ids de la tabla; T04-P6A-MIN-P4 y -P2 son dos partes del
-mismo apartado.
+Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
+tabla de P3.A con otra tarea (canónica frente a simplificada).
 
 ## 4. Excluidos (con motivo)
 
@@ -97,12 +105,12 @@ mismo apartado.
 | Tut. 4 P2.B–C, P7 | configuración de MUX/FPGA: respuesta en texto, no la produce el motor |
 | Tut. 3 P1.A, P2.A, P4–P5, P7 | esquemas de transistores y cuestiones eléctricas: fuera del laboratorio lógico |
 | Tut. 3 P1.B | la respuesta es la propia red de entrada negada; tautológico |
-| Tut. 5 P3 | mapas de Karnaugh dibujados: DL-2 |
-| Tut. 5 P4–P6 | redes de desconexión, PLA y ROM dibujadas: pendientes de transcribir (no son DL-0 por sí solas) |
+| Tut. 5 P3 | mapas de Karnaugh **manuscritos** con indiferentes: lectura ambigua de las etiquetas; los indiferentes son DL-2 |
+| Tut. 5 P5–P6 | PLA y ROM dibujadas: pendientes de transcribir |
 | Tut. 5 P2.B–E | preguntas teóricas de respuesta en texto |
 
 ## 5. Pendiente
 
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.
-- Los 6 casos «sin soporte» cuando exista DL-2.
+- Tut. 5 P3 (mapas con indiferentes) cuando exista DL-2.

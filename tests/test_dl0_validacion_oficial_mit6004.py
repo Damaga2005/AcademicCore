@@ -1,4 +1,4 @@
-"""DL-0, regla 11 de AGENTS.md: el motor resuelve ejercicios con solución oficial.
+"""DL-0 y DL-1, regla 11 de AGENTS.md: el motor resuelve ejercicios con solución oficial.
 
 Fuente: MIT OpenCourseWare 6.004 *Computation Structures*, primavera 2009,
 soluciones de los tutoriales 3 (CMOS), 4 (puertas y lógica de Boole) y 5
@@ -15,7 +15,7 @@ Cómo se transcribe:
   acierto falso, porque la respuesta oficial no se usa para construirla.
 
 Qué hace el motor (entradas públicas): ``parse_expr``, ``truth_table``,
-``truth_table_from_indices``, ``sop_canonica``. La respuesta oficial se lee
+``truth_table_from_indices``, ``sop_canonica`` y, en DL-1, ``simplify.simplificar``. La respuesta oficial se lee
 con ``parse_expr`` y además se evalúa con un oráculo de Python escrito aquí,
 para que un fallo del lector no pueda dar por buena una discrepancia.
 
@@ -217,11 +217,15 @@ def test_funcion_equivale_a_la_respuesta_oficial(cid, src, names, entrada, offic
 
 
 # =====================================================================================
-# Sin soporte en DL-0: piden la SOP MÍNIMA (Karnaugh / Quine-McCluskey, fase DL-2)
+# DL-1: simplificación algebraica con pasos (``simplify.simplificar``, objetivo SOP)
 # =====================================================================================
+# El motor parte del dato del enunciado (tabla → SOP canónica, o la expresión/red
+# leída) y reduce con leyes verificadas. Se exige que el resultado sea **el mismo
+# árbol** que la respuesta oficial. El motor no certifica que sea mínimo (DL-2):
+# lo que se comprueba es que coincide con la respuesta mínima oficial.
 
-# (id, fuente, variables, función del enunciado (tabla o expresión), respuesta oficial)
-SIN_SOPORTE = [
+# (id, fuente, variables, entrada al motor, respuesta oficial)
+SIMPLIFICACION = [
     ("T05-P1B", f"{T05} P1.B", "ABC", "Σ:10011101", "B'*C' + A*B' + B*C"),
     ("T05-P1D", f"{T05} P1.D (NOT F)", "ABC", "Σ:01100010", "B*C' + A'*B'*C"),
     ("T05-P2A-A", f"{T05} P2.A (A)", "AB", "(A + B)'", "A'*B'"),
@@ -231,20 +235,32 @@ SIN_SOPORTE = [
      "A2*B2*B1' + A2*A1'*B2"),
     ("T04-P6A-MIN-P2", f"{T04} P6.A (SOP mínima de P2)", ORDEN_X, "Σ:0000001101010110",
      "A2*B2'*B1 + A2*A1'*B1 + A1*B2*B1' + A2'*A1*B2"),
+    ("T04-P3B-P1-SIMP", f"{T04} P3.B (P1 = A + B)", "ABC", "Σ:00111111", "A + B"),
+    ("T04-P3B-P0-SIMP", f"{T04} P3.B (P0 = A + B'C)", "ABC", "Σ:01001111", "A + B'*C"),
+    ("T03-P2B-SOP", f"{T03} P2.B (de la forma producto a la SOP)", "ABCD",
+     "(A' + D')*(B' + C')", "A'*B' + A'*C' + B'*D' + C'*D'"),
+    ("T03-P3A-SOP", f"{T03} P3.A", "ABC", "NOT(OR(AND(A, B), C))", "A'*C' + B'*C'"),
+    ("T05-P4B", f"{T05} P4.B (red de desconexión A·(B+C) en paralelo con C·D)", "ABCD",
+     "NOT(OR(AND(A, OR(B, C)), AND(C, D)))", "A'*C' + A'*D' + B'*C'"),
 ]
 
 
-@pytest.mark.parametrize("cid,src,names,entrada,official", SIN_SOPORTE,
-                         ids=[c[0] for c in SIN_SOPORTE])
-def test_sin_soporte_minimizacion_pendiente(cid, src, names, entrada, official):
-    """El motor no produce la forma mínima (no existe aún esa entrada pública). Solo se
-    comprueba que la respuesta oficial equivale a la función: dato bien transcrito, no
-    ejercicio resuelto. Cuenta como «sin soporte» en el catálogo."""
-    import academic_core.domain.digital.boolean as B
-    assert not any(n in dir(B) for n in ("minimize", "minimizar", "quine_mccluskey", "karnaugh")), \
-        "ya hay minimizador: pasar este caso a «con soporte» y comparar la forma mínima"
+def _entrada_expr(entrada: str, names: tuple[str, ...]) -> BoolExpr:
+    if entrada.startswith("Σ:"):
+        return sop_canonica(truth_table_from_indices(names, table_rows(entrada[2:])))
+    return parse_expr(entrada)
+
+
+@pytest.mark.parametrize("cid,src,names,entrada,official", SIMPLIFICACION,
+                         ids=[c[0] for c in SIMPLIFICACION])
+def test_dl1_simplificacion_coincide_con_la_respuesta_oficial(cid, src, names, entrada, official):
+    from academic_core.domain.digital.boolean.simplify import simplificar
+
     names = tuple(names)
-    assert _engine_minterms(entrada, names) == official_minterms(official, names), cid
+    r = simplificar(_entrada_expr(entrada, names))
+    assert r.final == parse_expr(official), f"{cid}: motor {r.final!r} ≠ oficial «{official}»"
+    assert truth_table(r.final, names).minterms() == official_minterms(official, names)
+    assert not r.parcial and r.pasos
 
 
 # =====================================================================================
@@ -256,12 +272,12 @@ def test_catalogo_sincronizado():
     rows = dict(re.findall(r"^\| `([A-Za-z0-9-]+)` \|.*\| (coincide|discrepa|sin soporte) \|$",
                            text, re.MULTILINE))
     soportados = ({c[0] for c in CANONICAS} | {c[0] for c in TABLAS}
-                  | {c[0] for c in EQUIVALENTES} | {"T04-P6A", "T04-P6A-EXPR"})
+                  | {c[0] for c in EQUIVALENTES} | {"T04-P6A", "T04-P6A-EXPR"}
+                  | {c[0] for c in SIMPLIFICACION})
     assert {k for k, v in rows.items() if v == "coincide"} == soportados
-    assert {k for k, v in rows.items() if v == "sin soporte"} == {c[0] for c in SIN_SOPORTE}
-    assert not [k for k, v in rows.items() if v == "discrepa"]
+    assert not [k for k, v in rows.items() if v in ("discrepa", "sin soporte")]
     assert f"| Con soporte y coinciden | {len(soportados)} |" in text
-    assert f"| Sin soporte (DL-2) | {len(SIN_SOPORTE)} |" in text
+    assert "| Sin soporte | 0 |" in text
 
 
 def test_el_oraculo_de_python_distingue_negaciones():

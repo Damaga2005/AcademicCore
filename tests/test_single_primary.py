@@ -109,7 +109,7 @@ def test_digital_logic_circuit_selector_lives_in_configuration(win):
     assert isinstance(panel, Panel) and panel.title_label.text() == "Configuración"
     assert lp.context_label.parent() is panel
     assert isinstance(lp.tabs, Tabs)
-    assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito"]
+    assert [lp.tabs.tabText(i) for i in range(lp.tabs.count())] == ["Captura", "Editor de circuito", "Álgebra"]
 
 
 # -- phase 5d: Aprender, Practicar, Ajustes; the rule on all 20 routes ---------------------------
