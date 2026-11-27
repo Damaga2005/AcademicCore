@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 fila 2.10: LTspice, KiCad y Falstad pasan a «hecho»
+
+- KiCad **jerárquico**: `importa_kicad(texto, hojas=…)` recorre las hojas (pines de hoja, etiquetas
+  jerárquicas y locales por instancia, globales y alimentación, referencias por instancia). Contra
+  `kicad-cli` 7.0.11: 20 proyectos generados y las demos `flat_hierarchy`/`complex_hierarchy`.
+- Forma cerrada aleatoria para `.asc` y Falstad (MNA exacto) y **CircuitJS ejecutado** (falstad.com,
+  30 circuitos; lectura guardada en `tests/fixtures/circuitjs_ejecutado_2026-11-27.json`).
+- Las pruebas contra las herramientas reales, por fin sin saltos: 207/207 (Windows, KiCad 7.0.11 y corpus).
+- Diferencia declarada: un símbolo `(power)` con pin no `power_in` es red global aquí y no en KiCad.
+
 ## 2026-11-27 - Circuitos, CI-14: lo que faltaba en las trazas de los solvers
 
 - Los 23 contenidos de §16.1 que no aparecían (gate CI-14 §3) están ahora en la traza del solver:

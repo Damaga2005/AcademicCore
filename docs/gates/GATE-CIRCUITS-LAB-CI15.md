@@ -1,9 +1,9 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y queda una fila «parcial», la 2.10 (ver §5 y la matriz; la 2.2, SPICE, y la 2.7, exportación «por paso», pasaron a «hecho» el 2026-11-23, §6 y §7).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y ninguna fila «parcial» desde el 2026-11-27 (la 2.10, LTspice/KiCad/Falstad, pasó a «hecho», §9; la 2.2, SPICE, y la 2.7, exportación «por paso», el 2026-11-23, §6 y §7).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 62, parcial 1, no hecho 0, previo 0, n/a 1; actualizado el 2026-11-27: la 5.5 se reauditó, no se guardaba nada y se implementó (migración 032)).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 63, parcial 0, no hecho 0, previo 0, n/a 1; actualizado el 2026-11-27: la 5.5 se reauditó, no se guardaba nada y se implementó (migración 032); la 2.10 pasó a «hecho», §9).
 
 Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
 verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;
@@ -183,14 +183,14 @@ por versión y conversión a S; informe con pasos y resultados reales y el esque
 | Configuración regional `es_ES` sin probar | **hecho** (matriz 3.6), solo `es_ES` |
 | Migración con copia previa | **hecho en su sentido** (matriz 3.3): el origen no se toca; sin `schema` 2 real |
 | Nueve filas «previo» sin reauditar | **reauditadas ocho** (matriz 1.1, 1.11, 1.15, 2.3, 2.6, 2.8, 4.1, 4.3) con cuatro defectos previos hallados y corregidos (14–19 de §1); la novena, **2.7 (PNG/SVG de esquemas), queda «parcial»**: el esquema entero sí, la exportación «por paso» no |
-| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists; el 2026-11-23, prueba diferencial con 24 netlists generados en DC y AC, §6); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
+| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists; el 2026-11-23, prueba diferencial con 24 netlists generados en DC y AC, §6); `.lib` en robustez; KiCad/LTspice/Falstad contra las herramientas reales y forma cerrada aleatoria el 2026-11-27 (matriz 2.10 «hecho», §9) |
 
 ### 5.2 Sigue abierto
 
 1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
 2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
 3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
-4. **Filas «parcial»** (1; la de SPICE y la de la exportación «por paso» se cerraron el 2026-11-23, §6 y §7): LTspice/KiCad/Falstad (solo robustez).
+4. **Filas «parcial»**: ninguna desde el 2026-11-27 (la 2.10, §9; la de SPICE y la de la exportación «por paso», el 2026-11-23, §6 y §7). Lo que la 2.10 deja sin probar está en §9.
 5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
 ## 6. Comandos y resultados (local, no CI)
@@ -304,3 +304,31 @@ Pruebas:
   - `ACORE_LTSPICE_CORPUS`, con una copia local de spicelib y PyLTSpice, en los commits que cita la ola 48;
   - `ACORE_CIRCUITJS_CORPUS`, con una copia de `pfalstad/circuitjs1`.
 
+## 9. Actualización del 2026-11-27: fila 2.10 (LTspice, KiCad y Falstad) de «parcial» a «hecho»
+
+Local, **Windows 11, Python 3.12**, `kicad-cli` 7.0.11 (winget), corpus spicelib `d8f8ecce`, PyLTSpice `d187f88a` y circuitjs1 `8ac55f22`
+(`ACORE_LTSPICE_CORPUS`, `ACORE_CIRCUITJS_CORPUS`). No es CI.
+
+- **Lo que §8 no pudo ejecutar, ejecutado**: `py -3.12 -m pytest tests/test_circuits_ci7_ola46_kicad.py tests/test_circuits_ci7_ola48_ltspice.py
+  tests/test_circuits_ci7_ola49_falstad.py tests/test_circuits_ci15_kicad_nodal.py` → **207 pasan, 0 saltadas, 0 fallos**.
+- **KiCad jerárquico implementado** (`importa_kicad(texto, hojas=…)`): pin de hoja ↔ etiqueta jerárquica de la misma instancia, etiquetas
+  locales por instancia, globales y alimentación en todo el esquema, referencia por la ruta de la instancia; recursión y profundidad > 8
+  fallan cerrado. Sin `hojas=` se comporta como antes (falla cerrado con hojas). Las 83 pruebas de KiCad anteriores pasan sin cambios.
+  `tests/test_circuits_ci15_kicad_jerarquico.py` (45):
+  - 20 proyectos con semilla (raíz + dos ficheros de subhoja, uno en dos hojas) contra **`kicad-cli`**: particiones iguales;
+  - los mismos, contra un **nodal exacto** con `Fraction` de la red aplanada a mano: a 1e-25;
+  - las demos **`flat_hierarchy`** y **`complex_hierarchy`** de KiCad 7.0.11 contra `kicad-cli`, con `parcial=True`: 41 y 46 piezas, particiones iguales;
+  - mutación del ámbito del pin de hoja (global en vez de por instancia): 40 de 43 fallan.
+  - Hallado al generar: con pin `passive` (como escribe el generador de la ola 46), `kicad-cli` no hace red global un símbolo `(power)`; con
+    `power_in` (el de las bibliotecas de KiCad) sí. El importador lo trata como red global en los dos casos: **diferencia declarada**, no corregida.
+- **LTspice `.asc` y Falstad con forma cerrada aleatoria**: `tests/test_circuits_ci15_asc_falstad_nodal.py` (61): 30 `.asc` (las 6
+  orientaciones admitidas) y 30 textos de Falstad (fuentes V e I, cuatro direcciones) contra MNA exacto a 1e-25. Mutaciones: un giro R90
+  cambiado, 23 de 30 fallan; la fuente de Falstad al revés, 30 de 30.
+- **CircuitJS ejecutado** por primera vez: los 30 circuitos de Falstad en `https://www.falstad.com/circuit/circuitjs.html` (bundle
+  `circuitjs117/circuitjs-Be1vqlxU.js`, Last-Modified 22 Nov 2026) con `CircuitJS1.importCircuit` y `getNodeVoltage`; lo leído, con el
+  SHA-256 de cada texto, en `tests/fixtures/circuitjs_ejecutado_2026-11-27.json`. `tests/test_circuits_ci15_circuitjs_ejecutado.py` (62):
+  motor = CircuitJS y CircuitJS = MNA exacto, a 1e-9 relativo (CircuitJS en `double`; peor diferencia vista, ~1e-12).
+
+**Lo que no demuestra**: CircuitJS es la versión publicada ese día, no el commit del corpus, y solo DC resistivo; LTspice no se ha ejecutado
+aquí (sus `.net` del corpus y la forma cerrada); jerarquías de KiCad 6 (`symbol_instances`), buses y pines de hoja en más de un nivel sin
+probar; la diferencia del pin no `power_in`. La CI de GitHub de este cambio está pendiente (PR #63).

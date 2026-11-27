@@ -4,7 +4,16 @@ importar un esquema de KiCad (6/7, formato S-expresión) como ``Circuit``.
 
 Importar **nunca ejecuta nada**: se lee el texto (§19). Lo que se lee:
 
-* **Símbolos** (``symbol`` con ``lib_id``) de una **sola hoja**: resistencias,
+* **Hojas** (2026-11-27): con ``hojas=`` (texto de cada ``Sheetfile``) se recorre la
+  jerarquía: el pin de hoja se une a la etiqueta jerárquica de igual texto de **esa
+  instancia**; las etiquetas locales valen dentro de su instancia (red «/Hoja/texto»);
+  las globales y la alimentación, en todo el esquema; la referencia de cada símbolo es
+  la de la ruta de su instancia (un fichero usado en dos hojas da dos juegos de piezas).
+  Contrastado con ``kicad-cli`` 7.0.11 (``tests/test_circuits_ci15_kicad_jerarquico.py``).
+  Sin ``hojas=``, un esquema con hojas falla cerrado. Diferencia conocida: un símbolo
+  ``(power)`` cuyo pin no es ``power_in`` aquí es red global y en KiCad no (las
+  bibliotecas de KiCad siempre usan ``power_in``).
+* **Símbolos** (``symbol`` con ``lib_id``) de cada hoja: resistencias,
   condensadores, bobinas, diodos (también LED), BJT, MOSFET y fuentes de tensión
   y corriente. El tipo sale de la referencia (``R``, ``C``, ``L``, ``D``, ``Q``,
   ``M``, ``V``, ``I``) y, para ``Q``, del nombre del símbolo (``Q_NPN…``,
@@ -223,6 +232,7 @@ class _Simbolo:
     espejo: str
     unidad: int
     pines: dict = field(default_factory=dict)     # número → (nombre, (x, y))
+    ruta: str = ""                                # instancia de hoja («» = la raíz)
 
 
 @dataclass(frozen=True)
@@ -345,7 +355,14 @@ def _pines_propios(tipo: str, sim: _Simbolo) -> tuple:
     return None, f"{sim.ref}: tipo {tipo}"  # pragma: no cover - _tipo_de lo filtra
 
 
-def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -> ImportacionKicad:
+MAX_PROFUNDIDAD = 8          # hojas dentro de hojas
+
+
+def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False,
+                  hojas=None) -> ImportacionKicad:
+    """``hojas``: para un esquema jerárquico, el texto de cada subhoja por su nombre de fichero
+    (``Sheetfile``): un ``dict`` o una función ``nombre → texto``. Sin ``hojas``, un esquema con
+    hojas falla cerrado (o, con ``parcial``, se importa solo la raíz)."""
     raiz = lee_sexpr(texto)
     if not raiz or raiz[0] != "kicad_sch":
         raise EntradaInvalida("no es un esquema de KiCad (falta «kicad_sch»)")
@@ -353,112 +370,151 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
     if version is not None and _num(version[1]) < 20211014:
         raise EntradaInvalida(f"versión {version[1]}: solo el formato de KiCad 6 o posterior")
     problemas, avisos = [], []
-    if _hijos(raiz, "sheet"):
-        problemas.append("tiene hojas jerárquicas: solo se importa una hoja")
-    libs, de_potencia = {}, set()
-    bloque = _hijo(raiz, "lib_symbols")
-    for s in (_hijos(bloque, "symbol") if bloque else []):
-        libs[str(s[1])] = _pines_lib(s)
-        if _hijo(s, "power") is not None:          # «(power)» o «(power local/global)»
-            de_potencia.add(str(s[1]))
+    lee_hoja = None if hojas is None else (hojas if callable(hojas) else hojas.__getitem__)
     # la referencia de cada símbolo en ESTA hoja raíz (un fichero compartido entre
     # proyectos trae una por proyecto; la «property Reference» puede ser de otro)
     uuid_raiz = _hijo(raiz, "uuid")
     ruta_raiz = f"/{uuid_raiz[1]}" if uuid_raiz is not None and len(uuid_raiz) > 1 else None
     instancias_v6 = {str(p[1]): p for p in _hijos(_hijo(raiz, "symbol_instances"), "path") if len(p) > 1}
 
-    def _instancia(s):
+    def _instancia(s, ruta):
+        """Instancia del símbolo en la hoja ``ruta`` («» la raíz, «/uuid…» una subhoja)."""
+        completa = (ruta_raiz or "") + ruta
         for proyecto in _hijos(_hijo(s, "instances"), "project"):
             for p in _hijos(proyecto, "path"):
-                if len(p) > 1 and str(p[1]) == ruta_raiz:
+                if len(p) > 1 and str(p[1]) == completa:
                     return p
         u = _hijo(s, "uuid")
-        return instancias_v6.get(f"/{u[1]}") if u is not None and len(u) > 1 else None
+        return instancias_v6.get(f"{ruta}/{u[1]}") if u is not None and len(u) > 1 else None
 
+    # Un punto es («p», ruta de la hoja, x, y): las hojas no comparten coordenadas. Las etiquetas
+    # se unen por («t», ámbito, texto): las globales y la alimentación, en todo el esquema
+    # (ámbito «»); las locales y jerárquicas, dentro de su instancia de hoja. En la raíz las
+    # locales también van al ámbito «»: así lo hacía (y lo contrastó con kicad-cli) la
+    # importación de una sola hoja.
     puntos = _Uniones()
-    cables = []
-    for w in _hijos(raiz, "wire"):
-        pts = [_xy(p) for p in _hijos(_hijo(w, "pts"), "xy")]
-        for a, b in zip(pts, pts[1:]):
-            cables.append((a, b))
-            puntos.une(("p",) + _clave(a), ("p",) + _clave(b))
-    etiquetas = []        # anclas de etiqueta: se unen también al interior de un cable
+    cables = []                  # (ruta, a, b)
+    etiquetas = []               # (ruta, p): anclas de etiqueta, se unen también al interior de un cable
     nombres_red: dict = {}       # punto → [(prioridad, nombre)]
-
-    def nombra(p, prioridad, texto_red, es_etiqueta=True):
-        nombres_red.setdefault(_clave(p), []).append((prioridad, texto_red))
-        puntos.busca(("p",) + _clave(p))
-        if es_etiqueta:
-            etiquetas.append(p)
-
-    for clase, prio in (("global_label", 2), ("hierarchical_label", 3), ("label", 3)):
-        for lb in _hijos(raiz, clase):
-            nombra(_xy(_hijo(lb, "at")), prio, str(lb[1]))
-
+    textos: dict = {}            # («t», ámbito, texto) → nombre visible
     simbolos = []
-    for s in _hijos(raiz, "symbol"):
-        lib_id = str(_hijo(s, "lib_id")[1]) if _hijo(s, "lib_id") else ""
-        at = _hijo(s, "at")
-        esp = _hijo(s, "mirror")
-        unidad = int(_num(_hijo(s, "unit")[1])) if _hijo(s, "unit") else 1
-        inst = _instancia(s)
-        ref = _propiedad(s, "Reference")
-        if inst is not None and _hijo(inst, "reference") is not None:
-            ref = str(_hijo(inst, "reference")[1])
-            if _hijo(inst, "unit") is not None:
-                unidad = int(_num(_hijo(inst, "unit")[1]))
-        sim = _Simbolo(ref, lib_id, _propiedad(s, "Value"),
-                       _xy(at), _num(at[3]) if len(at) > 3 else 0.0,
-                       str(esp[1]) if esp else "", unidad)
-        pines = libs.get(lib_id)
-        if pines is None:
-            problemas.append(f"{sim.ref or lib_id}: el símbolo «{lib_id}» no está en lib_symbols")
-            continue
-        unidades = {u for (_n, _p, u) in pines.values() if u}
-        if len(unidades) > 1:
-            problemas.append(f"{sim.ref}: símbolo de varias unidades («{lib_id}»)")
-            continue
-        sim.pines = {num: (nom, posicion_pin(p, sim.en, sim.angulo, sim.espejo))
-                     for num, (nom, p, _u) in pines.items()}
-        if (lib_id in de_potencia or lib_id.lower().startswith("power:")
-                or sim.ref.startswith("#PWR") or sim.ref.startswith("#FLG")):
-            if sim.ref.startswith("#FLG") or "PWR_FLAG" in lib_id.upper():
-                continue                                    # bandera de ERC: no es una red
-            for _num_, (_nom, p) in sim.pines.items():
-                nombra(p, 0 if sim.valor.upper() in TIERRAS else 1, sim.valor, es_etiqueta=False)
-            continue
-        simbolos.append(sim)
+
+    def P(ruta, p):
+        return ("p", ruta) + _clave(p)
+
+    def nombra(ruta, p, prioridad, texto_red, ambito, visible, es_etiqueta=True):
+        nombres_red.setdefault(P(ruta, p), []).append((prioridad, visible))
+        clave_t = ("t", ambito, texto_red)
+        textos[clave_t] = texto_red if ambito == "" else visible
+        puntos.une(P(ruta, p), clave_t)
+        if es_etiqueta:
+            etiquetas.append((ruta, p))
+
+    def procesa(hoja, ruta, prefijo, pila):
+        libs, de_potencia = {}, set()
+        bloque = _hijo(hoja, "lib_symbols")
+        for s in (_hijos(bloque, "symbol") if bloque else []):
+            libs[str(s[1])] = _pines_lib(s)
+            if _hijo(s, "power") is not None:      # «(power)» o «(power local/global)»
+                de_potencia.add(str(s[1]))
+        for w in _hijos(hoja, "wire"):
+            pts = [_xy(p) for p in _hijos(_hijo(w, "pts"), "xy")]
+            for a, b in zip(pts, pts[1:]):
+                cables.append((ruta, a, b))
+                puntos.une(P(ruta, a), P(ruta, b))
+        for clase, prio, ambito in (("global_label", 2, ""),
+                                    ("hierarchical_label", 3, ("h", ruta) if ruta else ""),
+                                    ("label", 3, ruta)):
+            for lb in _hijos(hoja, clase):
+                t = str(lb[1])
+                nombra(ruta, _xy(_hijo(lb, "at")), prio, t, ambito,
+                       t if ambito == "" else f"{prefijo}{t}")
+        for s in _hijos(hoja, "symbol"):
+            lib_id = str(_hijo(s, "lib_id")[1]) if _hijo(s, "lib_id") else ""
+            at = _hijo(s, "at")
+            esp = _hijo(s, "mirror")
+            unidad = int(_num(_hijo(s, "unit")[1])) if _hijo(s, "unit") else 1
+            inst = _instancia(s, ruta)
+            ref = _propiedad(s, "Reference")
+            if inst is not None and _hijo(inst, "reference") is not None:
+                ref = str(_hijo(inst, "reference")[1])
+                if _hijo(inst, "unit") is not None:
+                    unidad = int(_num(_hijo(inst, "unit")[1]))
+            sim = _Simbolo(ref, lib_id, _propiedad(s, "Value"),
+                           _xy(at), _num(at[3]) if len(at) > 3 else 0.0,
+                           str(esp[1]) if esp else "", unidad, ruta=ruta)
+            pines = libs.get(lib_id)
+            if pines is None:
+                problemas.append(f"{sim.ref or lib_id}: el símbolo «{lib_id}» no está en lib_symbols")
+                continue
+            unidades = {u for (_n, _p, u) in pines.values() if u}
+            if len(unidades) > 1:
+                problemas.append(f"{sim.ref}: símbolo de varias unidades («{lib_id}»)")
+                continue
+            sim.pines = {num: (nom, posicion_pin(p, sim.en, sim.angulo, sim.espejo))
+                         for num, (nom, p, _u) in pines.items()}
+            if (lib_id in de_potencia or lib_id.lower().startswith("power:")
+                    or sim.ref.startswith("#PWR") or sim.ref.startswith("#FLG")):
+                if sim.ref.startswith("#FLG") or "PWR_FLAG" in lib_id.upper():
+                    continue                                # bandera de ERC: no es una red
+                for _num_, (_nom, p) in sim.pines.items():
+                    nombra(ruta, p, 0 if sim.valor.upper() in TIERRAS else 1, sim.valor, "",
+                           sim.valor, es_etiqueta=False)
+                continue
+            simbolos.append(sim)
+        for hs in _hijos(hoja, "sheet"):
+            fichero = _propiedad(hs, "Sheetfile") or _propiedad(hs, "Sheet file")
+            nombre_h = _propiedad(hs, "Sheetname") or _propiedad(hs, "Sheet name") or fichero
+            u = _hijo(hs, "uuid")
+            if lee_hoja is None:
+                problemas.append("tiene hojas jerárquicas y no se dieron sus ficheros: solo se importa "
+                                 "la raíz")
+                return
+            if u is None or len(u) < 2 or not fichero:
+                problemas.append(f"hoja «{nombre_h}» sin uuid o sin fichero")
+                continue
+            if fichero in pila or len(pila) >= MAX_PROFUNDIDAD:
+                problemas.append(f"hoja «{nombre_h}»: jerarquía recursiva o de más de "
+                                 f"{MAX_PROFUNDIDAD} niveles")
+                continue
+            try:
+                sub = lee_sexpr(lee_hoja(fichero))
+            except (KeyError, OSError) as exc:
+                problemas.append(f"hoja «{nombre_h}»: no está el fichero «{fichero}» ({exc})")
+                continue
+            if not sub or sub[0] != "kicad_sch":
+                problemas.append(f"hoja «{nombre_h}»: «{fichero}» no es un esquema de KiCad")
+                continue
+            ruta_h = f"{ruta}/{u[1]}"
+            for pin in _hijos(hs, "pin"):                 # pin de hoja ↔ etiqueta jerárquica
+                puntos.une(P(ruta, _xy(_hijo(pin, "at"))), ("t", ("h", ruta_h), str(pin[1])))
+            procesa(sub, ruta_h, f"{prefijo}{nombre_h}/", pila + (fichero,))
+
+    procesa(raiz, "", "/", ())
     for sim in simbolos:
         for num, (_nom, p) in sim.pines.items():
-            puntos.busca(("p",) + _clave(p))
-    for p in etiquetas:
-        for a, b in cables:
-            if _sobre_segmento(p, a, b):
-                puntos.une(("p",) + _clave(p), ("p",) + _clave(a))
-    # etiquetas con el mismo texto (exacto, como KiCad): la misma red. Tierras de
-    # nombre distinto («GND» y «GNDPWR») son redes distintas en KiCad: solo una es el 0.
-    por_texto: dict = {}
-    for p, lista in nombres_red.items():
-        for _prio, t in lista:
-            por_texto.setdefault(t, []).append(p)
-    tierras = {t for t in por_texto if t.upper() in TIERRAS}
+            puntos.busca(P(sim.ruta, p))
+    for ruta, p in etiquetas:
+        for ruta_c, a, b in cables:
+            if ruta_c == ruta and _sobre_segmento(p, a, b):
+                puntos.une(P(ruta, p), P(ruta, a))
+    # Tierras de nombre distinto («GND» y «GNDPWR») son redes distintas en KiCad: solo una es el 0.
+    tierras = {k[2] for k in textos if k[1] == "" and k[2].upper() in TIERRAS}
     tierra = next((t for t in ("GND", "0") if t in tierras), min(tierras) if tierras else None)
     if len(tierras) > 1:
         avisos.append(f"tierras distintas en KiCad: «{tierra}» es el nodo 0; "
                       + ", ".join(f"«{t}»" for t in sorted(tierras - {tierra}))
                       + " quedan como redes propias (KiCad no las une)")
-    for ps in por_texto.values():
-        for p in ps[1:]:
-            puntos.une(("p",) + ps[0], ("p",) + p)
     # nombre de cada red
     candidatos: dict = {}
     for p, lista in nombres_red.items():
-        raiz_p = puntos.busca(("p",) + p)
+        raiz_p = puntos.busca(p)
         candidatos.setdefault(raiz_p, []).extend(lista)
+    raiz_tierra = puntos.busca(("t", "", tierra)) if tierra is not None else None
     nombre_de: dict = {}
     usados = set()
     for r, lista in candidatos.items():
-        if any(t == tierra for _p, t in lista):
+        if r == raiz_tierra:
             nombre_de[r] = "0"
         else:
             prio = min(p for p, _t in lista)
@@ -467,8 +523,8 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
         usados.add(nombre_de[r])
     contador = [0]
 
-    def red_de(p) -> str:
-        r = puntos.busca(("p",) + _clave(p))
+    def red_de(ruta, p) -> str:
+        r = puntos.busca(P(ruta, p))
         if r not in nombre_de:
             contador[0] += 1
             while f"N{contador[0]}" in usados:
@@ -517,13 +573,13 @@ def importa_kicad(texto: str, nombre: str = "kicad", *, parcial: bool = False) -
         for propio, num in mapa.items():
             if num == "":                       # sustrato del MOSFET de 3 patillas
                 continue
-            pines[propio] = red_de(sim.pines[num][1])
+            pines[propio] = red_de(sim.ruta, sim.pines[num][1])
             pines_kicad[(sim.ref, propio)] = num
         if tipo == "M" and "B" not in pines:
             pines["B"] = pines["S"]
             avisos.append(f"{sim.ref}: MOSFET de 3 patillas: el sustrato va al surtidor")
         for num, (_n, p) in sim.pines.items():
-            redes_por_pin[(sim.ref, num)] = red_de(p)
+            redes_por_pin[(sim.ref, num)] = red_de(sim.ruta, p)
         params = _parametros(tipo, pol)
         if params and tipo in _POR_DEFECTO:
             modelos_por_defecto.append(sim.ref)
