@@ -415,5 +415,22 @@ pruebas que lo veían quedan adaptadas, y las 44 `external` de ngspice pasan en 
 
 **Lo que no se puede demostrar en este entorno**, y lo que hace falta para hacerlo:
 - **La CI de GitHub del PR #63:** no arranca por la facturación de la cuenta de GitHub. Hace falta que el titular la revise en *Settings → Billing & plans* y relance la ejecución.
-- **Otras versiones de LTspice:** solo está instalada la 26.1.1, la que distribuye winget. Hace falta instalar otra versión, y no hay de dónde obtenerla de forma verificable.
+- **Otras versiones de LTspice:** hecho después; ver §14.
 - **Lo que el importador rehúsa a propósito:** más de 8 niveles de hojas de KiCad, otros elementos con modelo en CircuitJS (`32`, transistores) y el paso adaptativo. Falla cerrado, y así está documentado.
+
+## 14. LTspice 24.1.10 (2026-11-27)
+
+Instalada con winget (`AnalogDevices.LTspice` 24.1.10.4, MSI de `LTspice.analog.com` con el hash
+verificado). Se instala aparte, en `C:\Program Files\ADI\LTspice`, y no toca la 26.1.1. Con
+`ACORE_LTSPICE` apuntando a ella, las pruebas `external` de LTspice (las de CI-15 y CI-4) comparan con lo que
+se guardó de la 26.1.1: **104 pasan y 2 fallan**.
+
+- **`ltspice_reactivo[11]`:** las redes de dos diodos `D` (el modelo por defecto) dan 0,45899847 V en la
+  24.1 y 0,45899852 V en la 26.1, 1,1e-7 relativo. El motor coincide con la 26.1 exactamente. El k/q que
+  se deduce de la 24.1 es el del SI de 2019; el de la 26.1, el de CODATA 1998 (§11). LTspice cambió entre
+  versiones las constantes del diodo por defecto. El importador sigue a la 26.1, la actual.
+- **`ltspice_transitorio[4]`:** el circuito degenerado (todo a 9 V) en el que la 26.1 colapsa el paso (§12).
+  La 24.1 no termina en 300 s.
+
+Todo lo demás coincide con las dos versiones: particiones de las netlists, tensiones (sin diodos `D`),
+transitorios, los 926 diodos de `standard.dio` (los 78 sin marca, a 1e-8) y las 15 pruebas de CI-4.
