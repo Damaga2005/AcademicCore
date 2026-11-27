@@ -104,11 +104,17 @@ def test_diodo_anodo_en_el_primer_punto():
     imp, v = _op(t)
     vd = v[_red(imp, 5, 0)]
     assert D("0.5") < vd < D("0.9") and _red(imp, 5, 1) == "0"
-    assert any("modelo de CircuitJS «default»" in a for a in imp.avisos)
+    # 2026-11-27 (CI-15): el modelo «default» es el de CircuitJS, sin aviso de modelo por defecto
+    d1 = next(c for c in imp.circuito.components if c.type == "D")
+    assert float(d1.parameters["Is"].value) == 1.7143528192808883e-7 and d1.parameters["n"].value == 2
+    assert not any("por defecto del editor" in a for a in imp.avisos)
     t2 = DIVISOR.replace("r 96 96 96 192 0 3000.0", "d 96 192 96 96 1 0.6")
     imp2, v2 = _op(t2)
     assert v2[_red(imp2, 5, 1)] > D("11.9")             # en inversa: casi toda la tensión
-    assert any("fwdrop 0.6" in a for a in imp2.avisos)
+    d2 = next(c for c in imp2.circuito.components if c.type == "D")   # Is de fwdrop = 0,6 V a 1 A
+    assert abs(float(d2.parameters["Is"].value) - 1 / (__import__("math").exp(0.6 / (2 * 0.025865)) - 1)) < 1e-20
+    t3 = DIVISOR.replace("r 96 96 96 192 0 3000.0", "d 96 96 96 192 2 ZZZ")   # ni de serie ni del texto
+    assert any("modelo de CircuitJS «ZZZ»" in a for a in _op(t3)[0].avisos)
 
 
 def test_sin_tierra_toma_el_menos_de_la_primera_fuente():
@@ -153,7 +159,6 @@ def test_avisos_de_estado_inicial_y_medidores():
     ("38 0 F1 0 1 101 -1 Resistance", "deslizante"),
     (". sub 1 2 3", "subcircuito"),
     ("! model", "modelo"),
-    ("34 fwdrop\\q0.8 0 1e-14 0 1 0 0 0 0 0 0 0 0 0", "modelo"),
     ("c 0 0 32 0 4 1.0E-6 0.0 0.0 10.0", "resistencia serie"),
     ("l 0 0 32 0 0 0.1 0 0 0.3", "saturación"),
     ("r 0 0 32 0 0 0.0", "tiene que ser > 0"),
@@ -356,3 +361,16 @@ def test_etiquetas_que_chocan_al_limpiarlas():
     redes = {_red(imp, 2, 0), _red(imp, 4, 0)}
     assert redes == {"a_b", "a_b_2"} and v["a_b"] != v["a_b_2"]
     assert any("chocaban" in a for a in imp.avisos)
+
+
+
+def test_modelo_de_diodo_del_texto_34():
+    """2026-11-27 (CI-15): una línea «34 nombre flags Is Rs N BV» define un modelo (``DiodeModel.undump``)
+    y el diodo que lo nombra lo usa, aunque la línea venga después; mal formada, falla cerrado."""
+    t = DIVISOR.replace("r 96 96 96 192 0 3000.0", "d 96 96 96 192 2 mio") + "34 mio 0 2e-12 3.5 1.7 0\n"
+    imp = importa_falstad(t)
+    d1 = next(c for c in imp.circuito.components if c.type == "D")
+    assert float(d1.parameters["Is"].value) == 2e-12 and float(d1.parameters["n"].value) == 1.7
+    assert any(c.metadata.get("falstad_rs") and float(c.value.value) == 3.5 for c in imp.circuito.components)
+    with pytest.raises(EntradaInvalida, match="mal formado"):
+        importa_falstad(DIVISOR + "34 mio 0 x\n")

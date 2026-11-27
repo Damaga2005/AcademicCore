@@ -434,7 +434,7 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                     x0 = Decimal(estado.valor.numerator) / Decimal(
                         estado.valor.denominator)
                 traza.anade("ASSUME", "TRES_CONSTANTES",
-                            f"x(0+) = {estado.valor} (dato)",
+                            f"estado inicial: x(0+) = {estado.valor} (dato)",
                             motivo="condición inicial del enunciado")
             else:
                 v0 = _permanente(estado.circuito_previo, tipo, ref, redes,
@@ -442,16 +442,21 @@ def solve_transitorio(tramos: list[Tramo], ref: str,
                 with con_precision():
                     x0 = Decimal(v0.numerator) / Decimal(v0.denominator)
                 traza.anade("ASSUME", "TRES_CONSTANTES",
-                            f"x(0+) = {v0} (permanente previo por "
+                            f"estado inicial: x(0+) = {v0} (permanente previo por "
                             f"continuidad)",
                             motivo="V_C e I_L no saltan en la conmutación")
         xinf = _permanente(tramo.circuito, tipo, ref, redes, traza,
                            f"del tramo {k}")
+        # 2026-11-27 (CI-14): τ racional va entre paréntesis; «(t−0)/1/1000» se lee t/10⁶
+        tau_txt = f"({tau})" if tau.denominator != 1 else f"{tau}"
         with con_precision():
             formula = (f"x(t) = {xinf} + ({x0} − {xinf})·e^"
-                       f"(−(t−{tramo.t_ini})/{tau})")
+                       f"(−(t−{tramo.t_ini})/{tau_txt})")
         traza.anade("SOLVE", "TRES_CONSTANTES",
-                    f"tramo {k}: τ = {tau} s, x(∞) = {xinf}",
+                    f"tramo {k}: τ = {tau} s, valor final x(∞) = {xinf}",
+                    antes=(f"solución particular x_p = x(∞) = {xinf} (régimen permanente con "
+                           f"excitación DC) + homogénea x_h = A·e^(−(t−{tramo.t_ini})/τ), "
+                           f"con A = x({tramo.t_ini}⁺) − x(∞) = {x0} − {xinf}"),
                     despues=formula,
                     motivo="un almacenador + excitación DC a tramos")
         resueltos.append(TramoResuelto(tramo.t_ini, tramo.t_fin, rth, tau,

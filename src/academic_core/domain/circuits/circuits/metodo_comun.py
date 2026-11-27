@@ -125,5 +125,52 @@ def fmt_frac(x: Fraction, unidad: str = "") -> str:
     return f"{s} {unidad}".rstrip()
 
 
+MAX_SISTEMA_ESCRITO = 12
+
+
+def _coef(x: Fraction) -> str:
+    return str(abs(x))
+
+
+def ecuacion_de_fila(fila, incognitas: list, rhs: Fraction) -> str:
+    """Una fila de ``A·x = b`` como la escribiría un alumno: ``11/6000·V(B) − 1/3000·V(C) = 0``.
+
+    `fila`: lista densa o diccionario columna -> coeficiente; los ceros no se escriben."""
+    pares = sorted(fila.items()) if isinstance(fila, dict) else enumerate(fila)
+    partes = []
+    for j, c in pares:
+        if c == 0:
+            continue
+        signo = "−" if c < 0 else "+"
+        termino = incognitas[j] if abs(c) == 1 else f"{_coef(c)}·{incognitas[j]}"
+        partes.append((signo, termino))
+    if not partes:
+        izq = "0"
+    else:
+        izq = ("−" if partes[0][0] == "−" else "") + partes[0][1]
+        izq += "".join(f" {s} {t}" for s, t in partes[1:])
+    return f"{izq} = {'−' if rhs < 0 else ''}{_coef(rhs)}"
+
+
+def paso_sistema(traza, metodo: str, regla: str, incognitas: list, a: list, b: list,
+                 motivo: str, maximo: int = MAX_SISTEMA_ESCRITO):
+    """CI-14 (§16.1): la matriz del sistema que se resuelve, fila a fila, en la traza.
+
+    Hasta `maximo` incógnitas se escribe entera; por encima, solo su tamaño y los no nulos
+    (una matriz de 300×300 en un paso no la lee nadie)."""
+    n = len(incognitas)
+    nnz = sum(sum(1 for v in (f.values() if isinstance(f, dict) else f) if v != 0) for f in a)
+    if n > maximo:
+        despues = (f"matriz {n}×{n} con {nnz} coeficientes no nulos "
+                   f"(se escribe fila a fila hasta {maximo} incógnitas)")
+    else:
+        despues = "; ".join(f"[{i + 1}] {ecuacion_de_fila(a[i], incognitas, b[i])}"
+                            for i in range(n))
+    return traza.anade("FORMULATE", metodo, regla,
+                       antes=f"incógnitas ({n}): {', '.join(incognitas)}",
+                       despues=despues, motivo=motivo)
+
+
 __all__ = ["REFERENCIAS", "DOS_PINES", "LINEALES", "halla_ref", "a_fraccion",
-           "ramas", "SolucionDC", "resuelve_sistema", "fmt_frac"]
+           "ramas", "SolucionDC", "resuelve_sistema", "fmt_frac", "ecuacion_de_fila",
+           "paso_sistema", "MAX_SISTEMA_ESCRITO"]

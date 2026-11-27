@@ -20,6 +20,7 @@ from dataclasses import dataclass
 PUENTE = "br\nV1 A 0 12\nR1 A B 1k\nR2 B 0 2k\nR3 B C 3k\nR4 C 0 1k\nR5 A C 4k\n.end\n"
 DIVISOR = "t\nV1 IN 0 10\nR1 IN OUT 1k\nR2 OUT 0 2k\n.end\n"
 MULTI = "s\nV1 A 0 10\nV2 B 0 5\nR1 A C 1k\nR2 B C 2k\nR3 C 0 3k\n.end\n"
+RC = "rc\nV1 A 0 10\nR1 A B 1k\nC1 B 0 1u\n.end\n"
 
 
 def _dc(metodo):
@@ -49,18 +50,34 @@ def _millman():
 
 
 def _transitorio():
-    from academic_core.domain.circuits.circuits.calc_tiempo import calc_rc_tau
-    return calc_rc_tau(r="1 kohm", c="1 uF")
+    """El solver del transitorio de §4.7 (2026-11-27; antes la calculadora de τ, que no resuelve
+    el transitorio): RC que se carga desde 2 V con 10 V de fuente."""
+    from fractions import Fraction
+    from academic_core.domain.circuits.circuits.pasos import Traza
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    from academic_core.domain.circuits.circuits.transitorio import (
+        EstadoInicial, Tramo, solve_transitorio,
+    )
+    from academic_core.domain.circuits.tutor.explicable import desde_transitorio
+    c = parse_spice(RC)[0]
+    t = Traza()
+    sol = solve_transitorio([Tramo(c, Fraction(0), None)], "C1",
+                            EstadoInicial("valor", Fraction(2)), t)
+    return desde_transitorio(sol, t)
 
 
 def _ac():
-    from academic_core.domain.circuits.circuits.calc_ac import calc_impedancia
-    return calc_impedancia("R=100 ohm;C=1 uF", "serie", "1 kHz")
+    """2026-11-27: el filtro RC de primer orden (impedancias, H(jω), Bode asintótico); antes la
+    calculadora de impedancia, que no tiene H(jω) ni Bode."""
+    from academic_core.domain.circuits.circuits.calc_analogico import calc_filtro_rc
+    return calc_filtro_rc("pb-rc", "1 kohm", "1 uF", f="1 kHz")
 
 
 def _bjt_q():
+    """2026-11-27: un divisor que satura, para que la traza muestre la hipótesis que falla y la
+    re-hipótesis (con el de antes, en activa, no había nada que re-hipotetizar)."""
     from academic_core.domain.circuits.circuits.calc_dispositivos import calc_bjt_q
-    return calc_bjt_q("12 V", "47 kohm", "10 kohm", "2.2 kohm", "470 ohm")
+    return calc_bjt_q("12 V", "10 kohm", "10 kohm", "4.7 kohm", "1 kohm")
 
 
 def _bjt_ps():
@@ -156,7 +173,7 @@ OPERACIONES = (
     Operacion("gum", "GUM", _gum,
               (Contenido("modelo", ("modelo",)), Contenido("fuentes de incertidumbre", ("fuente", "incertidumbre")),
                Contenido("coeficientes de sensibilidad", ("coeficiente", "sensibilidad")),
-               Contenido("combinación", ("combinaci",)), Contenido("factor k", ("factor k", "k ="," k "))))
+               Contenido("combinación", ("combinaci", "combinada")), Contenido("factor k", ("factor k", "k ="," k "))))
 )
 
 FILAS_DEL_SPEC = ("Resolución DC por nodos/mallas/MNA", "Thevenin/Norton/superposición/Millman", "Transitorio",

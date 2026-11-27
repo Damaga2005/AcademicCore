@@ -839,6 +839,52 @@ def _complex(text: str, what: str):
     return DecimalComplex(Decimal(0), ana._decimal(body or "1", what))
 
 
+def _reflection_matching(rec, zl, zo, gamma_smith, mag) -> None:
+    """Pasos de la carta de Smith para adaptar ``zl`` a ``zo``: z normalizada, qué red y por qué,
+    y el giro hacia el generador. Las longitudes van en λ (β = 2π por longitud de onda)."""
+    from academic_core.domain.circuits.math.trig import decimal_pi
+    from academic_core.domain.circuits.rf.matching import quarter_wave_match, single_stub_shunt_match
+    from academic_core.domain.circuits.rf.smith import normalize
+    z = normalize(zl, zo)
+    prev = rec.event(EventKind.STEP, "Normalización", refs=(rec.last,), formula="z = ZL/Z0",
+                     values=(("z", _cxv(z)),))
+    if zo.im != 0:
+        rec.event(EventKind.WARNING, "Elección de la red", refs=(prev,),
+                  values=(("status", TraceValue.of_text("UNSUPPORTED")),
+                          ("reason", TraceValue.of_text("Z0 compleja: la adaptación λ/4 o stub pide Z0 real")),))
+        return
+    z0r = zo.re
+    if mag == 0:
+        rec.event(EventKind.STEP, "Elección de la red", refs=(prev,),
+                  values=(("eleccion", TraceValue.of_text("ninguna: Γ = 0, la carga ya está adaptada")),))
+        return
+    if zl.im == 0:
+        z1 = quarter_wave_match(z0r, zl.re).transformer_z0
+        prev = rec.event(EventKind.STEP, "Elección de la red: λ/4", refs=(prev,),
+                         formula="Z1 = √(Z0·ZL)",
+                         values=(("eleccion", TraceValue.of_text(
+                             "transformador λ/4: la carga es real y un tramo λ/4 la invierte")),
+                                 ("Z1", ana._dec(z1))))
+        rec.event(EventKind.STEP, "Giro en la carta", refs=(prev,), formula="giro = 2βd = 720°·d/λ",
+                  values=(("d_lambda", ana._dec(Decimal("0.25"))), ("giro_deg", ana._dec(Decimal(180)))))
+        return
+    sols = single_stub_shunt_match(zl, z0r, 2 * decimal_pi())
+    if not sols:
+        rec.event(EventKind.WARNING, "Elección de la red", refs=(prev,),
+                  values=(("status", TraceValue.of_text("UNSUPPORTED")),))
+        return
+    s = min(sols, key=lambda x: (x.tap_distance, x.stub_kind != "short"))
+    prev = rec.event(EventKind.STEP, "Elección de la red: stub en paralelo", refs=(prev,),
+                     values=(("eleccion", TraceValue.of_text(
+                         "stub en paralelo: la carga es compleja y un λ/4 solo adapta cargas reales")),
+                             ("stub", TraceValue.of_text(s.stub_kind)),
+                             ("l_stub_lambda", ana._dec(s.stub_length))))
+    rec.event(EventKind.STEP, "Giro en la carta hacia el generador", refs=(prev,),
+              formula="Re(y(d)) = 1; giro = 2βd = 720°·d/λ",
+              values=(("d_lambda", ana._dec(s.tap_distance)),
+                      ("giro_deg", ana._dec(s.tap_distance * 720))))
+
+
 def explain_reflection(z_load: str, z0: str) -> ExecutionTrace:
     from academic_core.domain.circuits.rf.lines import load_impedance, reflection_coefficient
     from academic_core.domain.circuits.rf.margins import mismatch_loss_db, return_loss_db, vswr
@@ -872,6 +918,9 @@ def explain_reflection(z_load: str, z0: str) -> ExecutionTrace:
                   TraceValue.of_number(Decimal(0)), diff <= Decimal("1e-40"), refs=(res,),
                   tolerance=TraceValue.of_number(Decimal("1e-40")),
                   detail=labelled("dos rutas del motor (rf.lines y rf.smith)", NUMERIC), title="Comprobación: Smith")
+        # 2026-11-27 (CI-14 §16.1 «Línea/Smith/adaptación»): normalización, elección λ/4 o
+        # stub con su porqué y giro en la carta; antes la traza acababa en |Γ|
+        _reflection_matching(rec, zl, zo, smith, mag)
     except (ValueError, ArithmeticError) as exc:
         _fail(rec, exc)
     return rec.finish()

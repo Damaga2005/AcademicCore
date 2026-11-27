@@ -197,19 +197,49 @@ def test_servicio_importa_raw_y_lo_enchufa_a_las_curvas(tmp_path, monkeypatch):
         app.engineering.importar_raw(b"x" * 10)
 
 
+def _cola_tolerada(a, b, nombre):
+    """Mismo gráfico salvo el **penúltimo punto** de un transitorio: ngspice 47 elige otro penúltimo
+    paso antes de ``tstop`` que ngspice 42 (medido el 2026-11-27 en ``tran_a``: 1,98711e-3 s →
+    1,97355e-3 s). Ese instante tiene que caer entre el anterior y ``tstop`` (sus valores son de otro
+    instante y no se comparan); el último punto, a 1e-8 (v(out) cambia 4e-12 V); el resto, idéntico."""
+    assert [g.variables for g in a] == [g.variables for g in b], nombre
+    for ga, gb in zip(a, b):
+        assert ga.puntos == gb.puntos, nombre
+        n = ga.puntos - (2 if ga.variables[0][0] == "time" else 0)
+        for ca, cb in zip(ga.columnas, gb.columnas):
+            assert ca[:n] == cb[:n], nombre
+        if n < ga.puntos:
+            t = ga.columnas[0]
+            assert t[n - 1] < t[n] < t[n + 1] and t[n + 1] == gb.columnas[0][n + 1], nombre
+            for ca, cb in zip(ga.columnas[1:], gb.columnas[1:]):
+                x, y = complex(ca[-1]), complex(cb[-1])
+                assert abs(x - y) <= 1e-8 * max(1, abs(y)), (nombre, x, y)
+
+
 @pytest.mark.external
 @pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no instalado")
 def test_los_ficheros_guardados_son_los_que_escribe_ngspice_hoy(tmp_path):
+    """Los ficheros son de ngspice 42 (su cabecera no trae «Command:»). Con la misma versión, línea
+    a línea; con otra, sin la línea «Command:» (versión y compilación, como «Date:») y con la cola
+    del transitorio que admite ``_cola_tolerada``."""
     shutil.copy(FX / "gen.cir", tmp_path / "gen.cir")
     subprocess.run(["ngspice", "-b", "gen.cir"], cwd=tmp_path, check=True, capture_output=True,
                    timeout=60)
-    for nombre in ("op_a.raw", "ac_a.raw", "tran_a.raw"):      # ASCII: sin fecha de cabecera
-        nuevo = [l for l in (tmp_path / nombre).read_text().splitlines() if not l.startswith("Date:")]
-        viejo = [l for l in (FX / nombre).read_text().splitlines() if not l.startswith("Date:")]
-        assert nuevo == viejo, nombre
+    meta = ("Date:", "Command:")
+    otra = any(l.startswith("Command:") for l in (tmp_path / "op_a.raw").read_text().splitlines())
+    for nombre in ("op_a.raw", "ac_a.raw", "tran_a.raw"):      # ASCII: sin fecha ni versión
+        nuevo = [l for l in (tmp_path / nombre).read_text().splitlines() if not l.startswith(meta)]
+        viejo = [l for l in (FX / nombre).read_text().splitlines() if not l.startswith(meta)]
+        if nuevo != viejo and otra:
+            _cola_tolerada(R.lee_raw((tmp_path / nombre).read_bytes()), R.lee_raw((FX / nombre).read_bytes()), nombre)
+        else:
+            assert nuevo == viejo, nombre
     for nombre in ("op_b.raw", "ac_b.raw", "tran_b.raw", "multi_b.raw"):
         a, b = R.lee_raw((tmp_path / nombre).read_bytes()), R.lee_raw((FX / nombre).read_bytes())
-        assert [g.columnas for g in a] == [g.columnas for g in b], nombre
+        if otra:
+            _cola_tolerada(a, b, nombre)
+        else:
+            assert [g.columnas for g in a] == [g.columnas for g in b], nombre
 
 
 def test_raw_con_exponentes_fuera_de_rango_se_rechaza():

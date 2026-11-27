@@ -75,7 +75,9 @@ def _ltspice(netlist: str, fichero: Path) -> dict[str, float]:
     with tempfile.TemporaryDirectory() as d:
         copia = Path(d) / fichero.name
         shutil.copy(fichero, copia)
-        ruta_win = "Z:" + str(copia).replace("/", "\\")
+        # bajo wine la raíz de Linux es «Z:»; en Windows la ruta ya lo es (2026-11-27: con
+        # LTspice nativo el «Z:» daba «File not found»)
+        ruta_win = str(copia) if os.name == "nt" else "Z:" + str(copia).replace("/", "\\")
         datos = corre(f"t\n.lib {ruta_win}\n{netlist}\n.op")
     return {k: v[0] for k, v in datos.items()}
 

@@ -151,6 +151,17 @@ Ejecutada en este contenedor (Linux, Python 3.13, sin pantalla); la CI de GitHub
 
 **Los 4 fallos dependen de la versión de ngspice del entorno, no del código** (con el código anterior a esta tanda, 5dc82c7c, fallan igual): el repositorio fija ngspice **47** y el paquete del sistema es el 42. Tres comprueban la versión 47 (`test_f7a_runtime.py`, 2; `test_f7b1_simulation.py`, 1) y uno es el modo de compatibilidad PSpice de ngspice 42, que da error con un netlist de diodo (`test_circuits_ci5_variantes_ngspice.py::…[diodo-pspice]`). Compilar ngspice 47 aquí fue denegado por el sistema de permisos; **decisión del usuario (2026-11-26)**: cerrar con estos 4 documentados, sin tocar las pruebas. Quedan por ejecutar con ngspice 47.
 
+**Con ngspice 47 (2026-11-27, Windows, binario oficial `ngspice-47_64`, `ngspice_con.exe`):** los 4 pasan
+(`test_f7a_runtime.py`, `test_f7b1_simulation.py` y `test_circuits_ci5_variantes_ngspice.py`: 56 de 56). Las
+pruebas `external` de ngspice, ejecutadas en paralelo, dieron 13 fallos. Reejecutadas en serie las 44 de los
+ficheros afectados, quedan 2, y los dos son diferencias reales de la versión 47, ya corregidas:
+(1) el MOS1 de ngspice 47 cambia el ruido *flicker* por defecto (parámetro nuevo `NLEV`; sin él hace lo de
+`NLEV=2`, `KF·gm²/(f·W·L·Cox)`), y la forma de ngspice 42 ya no existe. `analiza_ruido` gana `"wl_cox"` y
+`"gm2_wl_cox"`, y la prueba (`test_circuits_ci9_ola40_ngspice.py`) compara cada `NLEV` con su forma, a 1e-5.
+(2) El `.raw` de ngspice 47 trae una línea `Command:` y otro penúltimo paso de transitorio:
+`test_circuits_ci15_raw.py` la ignora como `Date:` y tolera solo ese punto. Los otros 11 fallos en paralelo
+eran de carga: pasan en serie, sin cambiar nada (1 h 53 min).
+
 Las 442 saltadas de la última fila son sobre todo LTspice/PSpice no configurados (`ACORE_LTSPICE`, `ACORE_PSPICE`) y casos que la propia prueba declara fuera de alcance.
 
 ## Decisiones del 2026-11-23 sobre los límites de §19.2

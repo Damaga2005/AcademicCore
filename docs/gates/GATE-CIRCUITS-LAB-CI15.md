@@ -1,9 +1,9 @@
 # Gate — Circuitos, CI-15 «Persistencia e informes» (2026-11-15)
 
-**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y queda una fila «parcial», la 2.10 (ver §5 y la matriz; la 2.2, SPICE, y la 2.7, exportación «por paso», pasaron a «hecho» el 2026-11-23, §6 y §7).**
+**Estado: CI-15 hecha en su alcance, con los huecos de las dos primeras versiones de este gate cerrados salvo lo que no se puede probar aquí (§5); no se declara «completa» ni «certificada»: falta la CI de GitHub, Windows y macOS, OneDrive y ficheros reales de otras marcas, y ninguna fila «parcial» desde el 2026-11-27 (la 2.10, LTspice/KiCad/Falstad, pasó a «hecho», §9, con dos pasadas más que corrigen cinco defectos, §10 y §11; la 2.2, SPICE, y la 2.7, exportación «por paso», el 2026-11-23, §6 y §7).**
 Local, Linux, Python 3.13.18, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0), ngspice 42 y scikit-rf 2.2.0 instalados
 solo para las pruebas. **No es CI**: la CI de GitHub no se ha ejecutado. Spec: `CIRCUITS_LAB.md` §18 y §19.1 (lo que toca a ficheros).
-Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 61, parcial 1, no hecho 0, previo 0, n/a 2; actualizado el 2026-11-23).
+Inventario trazable con el estado de cada punto: `docs/labs/CIRCUITS_CI15_MATRIX.md` (64 filas: hecho 63, parcial 0, no hecho 0, previo 0, n/a 1; actualizado el 2026-11-27: la 5.5 se reauditó, no se guardaba nada y se implementó (migración 032); la 2.10 pasó a «hecho», §9).
 
 Esta versión del gate recoge **tres pasadas**: la primera (commit `7fa0316`) dejó abiertos la sincronización de proyectos, la etiqueta de laboratorio, los adjuntos del proyecto, la
 verificación al abrir, «Método» en la interfaz, `engcalc/6.0` y la auditoría de los importadores previos; la segunda (commit `cd36237`) los cierra en el alcance que dice cada fila;
@@ -183,14 +183,14 @@ por versión y conversión a S; informe con pasos y resultados reales y el esque
 | Configuración regional `es_ES` sin probar | **hecho** (matriz 3.6), solo `es_ES` |
 | Migración con copia previa | **hecho en su sentido** (matriz 3.3): el origen no se toca; sin `schema` 2 real |
 | Nueve filas «previo» sin reauditar | **reauditadas ocho** (matriz 1.1, 1.11, 1.15, 2.3, 2.6, 2.8, 4.1, 4.3) con cuatro defectos previos hallados y corregidos (14–19 de §1); la novena, **2.7 (PNG/SVG de esquemas), queda «parcial»**: el esquema entero sí, la exportación «por paso» no |
-| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists; el 2026-11-23, prueba diferencial con 24 netlists generados en DC y AC, §6); `.lib`/KiCad/LTspice/Falstad siguen solo en robustez (matriz 2.2, 2.10 «parcial») |
+| Importadores previos: corrección | **SPICE** contra ngspice (4 netlists; el 2026-11-23, prueba diferencial con 24 netlists generados en DC y AC, §6); `.lib` en robustez; KiCad/LTspice/Falstad contra las herramientas reales y forma cerrada aleatoria el 2026-11-27 (matriz 2.10 «hecho», §9) |
 
 ### 5.2 Sigue abierto
 
 1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
 2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
 3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
-4. **Filas «parcial»** (1; la de SPICE y la de la exportación «por paso» se cerraron el 2026-11-23, §6 y §7): LTspice/KiCad/Falstad (solo robustez).
+4. **Filas «parcial»**: ninguna desde el 2026-11-27 (la 2.10, §9; la de SPICE y la de la exportación «por paso», el 2026-11-23, §6 y §7). Lo que la 2.10 deja sin probar está en §9.
 5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
 ## 6. Comandos y resultados (local, no CI)
@@ -304,3 +304,116 @@ Pruebas:
   - `ACORE_LTSPICE_CORPUS`, con una copia local de spicelib y PyLTSpice, en los commits que cita la ola 48;
   - `ACORE_CIRCUITJS_CORPUS`, con una copia de `pfalstad/circuitjs1`.
 
+## 9. Actualización del 2026-11-27: fila 2.10 (LTspice, KiCad y Falstad) de «parcial» a «hecho»
+
+Local, **Windows 11, Python 3.12**, `kicad-cli` 7.0.11 (winget), corpus spicelib `d8f8ecce`, PyLTSpice `d187f88a` y circuitjs1 `8ac55f22`
+(`ACORE_LTSPICE_CORPUS`, `ACORE_CIRCUITJS_CORPUS`). No es CI.
+
+- **Lo que §8 no pudo ejecutar, ejecutado**: `py -3.12 -m pytest tests/test_circuits_ci7_ola46_kicad.py tests/test_circuits_ci7_ola48_ltspice.py
+  tests/test_circuits_ci7_ola49_falstad.py tests/test_circuits_ci15_kicad_nodal.py` → **207 pasan, 0 saltadas, 0 fallos**.
+- **KiCad jerárquico implementado** (`importa_kicad(texto, hojas=…)`): pin de hoja ↔ etiqueta jerárquica de la misma instancia, etiquetas
+  locales por instancia, globales y alimentación en todo el esquema, referencia por la ruta de la instancia; recursión y profundidad > 8
+  fallan cerrado. Sin `hojas=` se comporta como antes (falla cerrado con hojas). Las 83 pruebas de KiCad anteriores pasan sin cambios.
+  `tests/test_circuits_ci15_kicad_jerarquico.py` (45):
+  - 20 proyectos con semilla (raíz + dos ficheros de subhoja, uno en dos hojas) contra **`kicad-cli`**: particiones iguales;
+  - los mismos, contra un **nodal exacto** con `Fraction` de la red aplanada a mano: a 1e-25;
+  - las demos **`flat_hierarchy`** y **`complex_hierarchy`** de KiCad 7.0.11 contra `kicad-cli`, con `parcial=True`: 41 y 46 piezas, particiones iguales;
+  - mutación del ámbito del pin de hoja (global en vez de por instancia): 40 de 43 fallan.
+  - Hallado al generar: con pin `passive` (como escribe el generador de la ola 46), `kicad-cli` no hace red global un símbolo `(power)`; con
+    `power_in` (el de las bibliotecas de KiCad) sí. El importador lo trata como red global en los dos casos: **diferencia declarada**, no corregida.
+- **LTspice `.asc` y Falstad con forma cerrada aleatoria**: `tests/test_circuits_ci15_asc_falstad_nodal.py` (61): 30 `.asc` (las 6
+  orientaciones admitidas) y 30 textos de Falstad (fuentes V e I, cuatro direcciones) contra MNA exacto a 1e-25. Mutaciones: un giro R90
+  cambiado, 23 de 30 fallan; la fuente de Falstad al revés, 30 de 30.
+- **CircuitJS ejecutado** por primera vez: los 30 circuitos de Falstad en `https://www.falstad.com/circuit/circuitjs.html` (bundle
+  `circuitjs117/circuitjs-Be1vqlxU.js`, Last-Modified 22 Nov 2026) con `CircuitJS1.importCircuit` y `getNodeVoltage`; lo leído, con el
+  SHA-256 de cada texto, en `tests/fixtures/circuitjs_ejecutado_2026-11-27.json`. `tests/test_circuits_ci15_circuitjs_ejecutado.py` (62):
+  motor = CircuitJS y CircuitJS = MNA exacto, a 1e-9 relativo (CircuitJS en `double`; peor diferencia vista, ~1e-12).
+
+**Lo que no demuestra**: CircuitJS es la versión publicada ese día, no el commit del corpus, y solo DC resistivo; LTspice no se ha ejecutado
+aquí (sus `.net` del corpus y la forma cerrada); jerarquías de KiCad 6 (`symbol_instances`), buses y pines de hoja en más de un nivel sin
+probar; la diferencia del pin no `power_in`. La CI de GitHub de este cambio está pendiente (PR #63).
+
+## 10. Segunda pasada del 2026-11-27: lo que §9 dejaba sin demostrar
+
+Mismo entorno que §9, más **LTspice 26.1.1** (winget `AnalogDevices.LTspice`) y CircuitJS **compilado del corpus**
+(`ts/`, `npm install` + `npm run build`, commit `8ac55f22`, servido en `127.0.0.1:8765`). No es CI.
+
+| Lo que §9 no demostraba | Ahora | Prueba |
+|---|---|---|
+| Símbolo `(power)` con pin no `power_in` | **Regla medida** con `kicad-cli` en 24 combinaciones: red global solo con pin `power_in` y (`(power)` u oculto), **con el nombre del pin**. El importador unía en las 24 y usaba el valor: **corregido** (`_pines_globales`). El generador de la ola 46 escribía `passive` en GND: corregido a `power_in` (como las bibliotecas de KiCad); sus 155 pruebas de KiCad pasan | `…kicad_jerarquico.py`: 24 contra la regla escrita aparte + 24 contra `kicad-cli` |
+| Jerarquías de KiCad 6 | 20 proyectos en formato 6 (`symbol_instances`, `Sheet name`/`Sheet file`) contra `kicad-cli` y nodal exacto | ídem, modos `kicad6` y `kicad6-anidada` |
+| Pines de hoja en más de un nivel | 20 proyectos con `sub_c` dentro de `sub_b` (KiCad 7 y 6); 19 de 20 con un pin de `sub_c` que sube a la raíz | ídem, modos `*-anidada`; 213 pruebas en el fichero, todas pasan |
+| Buses | **Defecto hallado y corregido**: `kicad-cli` une miembro a miembro un bus por pin de hoja; el importador no. Vector ascendente/descendente, grupo con y sin prefijo y miembro vector en grupo; bus en una hoja (solo une la etiqueta, como KiCad) | `…kicad_buses.py` (53): 24 contra miembros escritos a mano, 24 contra `kicad-cli`, 4 de una hoja |
+| LTspice no ejecutado | **Ejecutado**: los 30 `.asc` de `genera_asc` (con `.op`) en `LTspice.exe -netlist` y `-b -ascii`; partición de su netlist = la del importador; tensiones del motor = LTspice a 1e-8 y LTspice = MNA exacto. Lo medido, en `fixtures/ltspice_ejecutado_2026-11-27.json`; con `ACORE_LTSPICE` se reejecuta | `…ltspice_ejecutado.py` (91, 30 `external`) |
+| CircuitJS: versión publicada, solo resistivo | **Compilado del commit del corpus**: los 30 resistivos dan lo mismo que falstad.com; **30 con C y L** (τ = 0,1 ms por rama, leídos a t ≥ 5 ms) contra el motor a 1e-8 (peor, 3,4e-10). Hallado: con la trapezoidal de CircuitJS, una bobina en serie con una fuente de corriente sin amortiguar **no se asienta** (88 V de error en una semilla): se usa Euler hacia atrás (bandera 2) y se dice | `…circuitjs_ejecutado.py` (123); `fixtures/circuitjs_corpus_2026-11-27.json` |
+
+Además, con LTspice instalado, las pruebas `external` de CI-4 contra LTspice (`test_circuits_ci4_ltspice.py`,
+`test_circuits_ci4_lib_ltspice.py`) pasan en Windows nativo, **15 de 15**, tras quitar el prefijo `Z:` de wine
+que la prueba de bibliotecas ponía también en Windows.
+
+**Sigue sin demostrar**: alias de bus; más de dos niveles de hojas; un mismo fichero anidado en dos ramas;
+diodos de CircuitJS (modelo distinto, declarado); el transitorio de CircuitJS (solo su final); LTspice con
+`cap`/`ind`/`diode` ejecutados (solo contra los `.net` del corpus) y versiones distintas de 26.1.1. La CI de
+GitHub de estos cambios, pendiente (PR #63).
+
+
+## 11. Tercera pasada del 2026-11-27: lo que §10 dejaba sin demostrar
+
+Mismo entorno que §10 (Windows, `kicad-cli` 7.0.11, LTspice 26.1.1, CircuitJS compilado del commit `8ac55f22`
+del corpus). No es CI. Cada regla de la herramienta se **midió antes** de implementarla, y cada prueba nueva
+tiene su mutación que falla.
+
+| Lo que §10 no demostraba | Ahora | Prueba |
+|---|---|---|
+| Alias de bus | **Defecto corregido**: el importador no leía `bus_alias`, y `{I2C}` quedaba como el miembro literal «I2C». Medido con `kicad-cli`: en un grupo, un miembro que es alias se expande (`{I2C}`, `X{I2C}` → `X.SDA`, `{CLK BB}`, alias con vectores), definido en cualquier hoja. Un alias sin definir o con otras mayúsculas es literal, y el alias a secas no es bus. Implementado: las uniones de bus van al final, con los alias de todas las hojas | `…kicad_profundo.py`: 10 casos × 2 semillas contra la partición escrita a mano y contra `kicad-cli`; sin alias fallan 14 |
+| Más de dos niveles; un fichero en dos ramas | De 3 a 5 niveles de hojas; el mismo fichero en 2 y 3 ramas, a la misma profundidad y a profundidades distintas. Comprobado: la etiqueta jerárquica sube, la local es propia de cada instancia, un bus `B[0..1]` baja por todos los niveles y hay una global en el fondo. Por encima de `MAX_PROFUNDIDAD`, falla cerrado | ídem: 6 configuraciones contra la partición derivada a mano y contra `kicad-cli`; con las locales globales fallan 6 |
+| LTspice: `cap`/`ind`/`diode` ejecutados | **Ejecutados** (30 `.asc`: C en paralelo, L en serie con `Rser` sin poner/0/0,5/2m, diodos `D` en los dos sentidos). **Dos defectos corregidos**: (1) LTspice pone **1 mΩ** en serie a toda bobina sin `Rser`, y el importador la tomaba ideal e ignoraba `Rser`. Ahora entra como resistencia propia, con aviso. (2) El diodo `D` llevaba Vt = 25,85 mV; el de LTspice es Is = 1e-14, N = 1 a 27 °C con las constantes de **CODATA 1998** (k/q = 8,617342e-5, deducido de su `.raw`). Con las constantes del SI de 2019 quedaba 1e-6 relativo | `…ltspice_reactivo.py` (62; 30 `external` reejecutan LTspice): partición de su netlist y tensiones a 1e-8; con todas las L ideales fallan ≥ 5 casos |
+| Diodos de CircuitJS | **Ahora se importa su modelo**: sin nombre (`fwdrop`, el de por defecto 0,805904783) y `default`, con Is de `fwdrop`, N = 2 y Vt = 0,025865 (`DiodeModel.ts`). Su `gmin` se compensa en la fuente de Norton y no cambia el punto de trabajo. Otros nombres (`1N4148`) siguen con aviso | `…circuitjs_transitorio.py`: 30 circuitos con 1–2 diodos (los tres modos) a t = 5 ms, a 1e-8 (peor, 1,9e-13); con el modelo de antes fallan ≥ 20 |
+| Transitorio de CircuitJS (solo su final) | **Paso a paso**: 60 pasos de 5 µs desde reposo, BE. El motor, con su integrador (`sim_transitorio.integra`, BE, mismo h, motor exacto), da la misma recurrencia: a 1e-9, peor 5,1e-13 relativo. Hallado: con C en paralelo con una fuente (o L en serie con una de corriente) **desde reposo**, el motor falla cerrado («inconsistent initial conditions») y CircuitJS integra igual; el generador de esta prueba pone C en serie y L en paralelo para que el reposo sea coherente | ídem (30 + comprobación de que el transitorio no es trivial) |
+
+`corre("TRAN")` no se usa en esa comparación: su segundo camino (BE contra BE/2) avisa con razón de que
+h = τ/20 no da 1e-3. La prueba compara la recurrencia discreta, que es lo que integra CircuitJS.
+
+**Sigue sin demostrar**:
+- KiCad: más de 5 niveles por debajo de `MAX_PROFUNDIDAD` = 8, alias dentro de alias, y buses por etiquetas globales.
+- LTspice: modelos de diodo con nombre (no vienen en el `.asc`), el transitorio de LTspice y versiones distintas de 26.1.1.
+- CircuitJS: zéner/LED, diodos en transitorio, su trapezoidal y su paso adaptativo.
+- La CI de GitHub: en el PR #63 (commit `d275c6a1`, ejecución 295) **no llegó a correr**. GitHub no arrancó el trabajo por la facturación de la cuenta («recent account payments have failed or your spending limit needs to be increased»), y los demás trabajos se cancelaron. Visto el 2026-11-27; no es un fallo de las pruebas.
+- ngspice 47: el `.raw` cambia de cabecera y de penúltimo paso; `test_circuits_ci15_raw.py` ya lo admite, ver CHANGELOG.
+
+## 12. Cuarta pasada del 2026-11-27: lo que §11 dejaba sin demostrar
+
+Mismo entorno que §11. Cada regla se midió antes en la herramienta, y cada prueba nueva tiene una mutación
+que falla.
+
+| Lo que §11 no demostraba | Ahora | Prueba |
+|---|---|---|
+| KiCad: más de 5 niveles | 6, 7 y 8 niveles (8 = `MAX_PROFUNDIDAD`), con el mismo fichero en tres ramas, contra `kicad-cli`. Con 9 falla cerrado | `…kicad_profundo.py` |
+| KiCad: alias dentro de alias | **Medido**: `kicad-cli` **no** lo expande, ni con llaves ni sin ellas; el importador tampoco | ídem, 2 casos × 2 semillas contra `kicad-cli` |
+| KiCad: buses por etiquetas globales | **Defecto corregido**: una etiqueta global de bus presente en dos hojas une, miembro a miembro, sus redes locales; el importador no lo hacía. Con la global en una sola hoja no se une nada, y en eso ya coincidía | ídem, 12 casos contra lo esperado y contra `kicad-cli`; sin la unión fallan 5 |
+| LTspice: transitorio | **Ejecutado** (`.tran … uic`, trapecio): 30 `.asc` con C en serie y L en paralelo (sin lazos de fuentes y bobinas, que LTspice rechaza), contra `integra` (TR, h = τ/1000). Peor error, 2,0e-6 (tolerancia 1e-5); con BE fallan 18. **Anomalía de LTspice registrada**: en un circuito degenerado (todo a 9 V), LTspice hunde el paso por debajo de 2e-12 s y escribe picos de 0,15 V. Esos puntos se excluyen (333 de 15 338) y una prueba comprueba que solo pasa en esa semilla | `…ltspice_transitorio.py` (63) |
+| LTspice: diodos con nombre de modelo | **Ahora se importan** desde las directivas `.model` del `.asc` y desde `bibliotecas=` (p. ej. `standard.dio`), con el lector de CI-4. Se añaden `Rs` (resistencia en serie) y la Vt de LTspice. Con `BV`, `IKF`, `ISR`… se importa con aviso de aproximado. 30 `.model` aleatorios a 1e-8. Contra **todo** `standard.dio` (926 diodos): 78 sin marca, todos iguales a LTspice a 1e-8; ningún diodo sin marca difiere | `…ltspice_diodos.py` (34; 1 `external`) |
+| CircuitJS: zéner y LED | **Ahora se importan** (`z`, `162`) con el modelo de `Diode.ts`: zéner → ZENER del motor (Iz = Is, Vz = `zoffset`, nz = 1), LED con `fwdrop` 2,1024259, y `default-zener`, `default-led` (con Rs en serie) y `spice-default`. 30 circuitos, a 1e-8 (peor, 3,3e-13) | `…circuitjs_zener_trap.py` |
+| CircuitJS: trapezoidal | Hallado: CircuitJS arranca la historia del trapecio con i_C = 0, no con la de t = 0⁺, y su primer paso es un BE de h/2. Con el TR del motor desde reposo, el error es de hasta 2e-2 V y decae con τ. Reproduciendo ese arranque con `integra`, 60 pasos a 1e-9 (peor, 3,9e-12) | ídem (63 en el fichero) |
+
+Además, ngspice 47 (CHANGELOG): cambia el ruido flicker del MOS1 (`NLEV`) y la cabecera del `.raw`; las dos
+pruebas que lo veían quedan adaptadas, y las 44 `external` de ngspice pasan en serie.
+
+**Lo que queda sin demostrar, y por qué no se puede aquí**:
+- Otras versiones de LTspice: solo está instalada la 26.1.1.
+- KiCad por encima de 8 niveles: el importador falla cerrado a propósito.
+- Los modelos con nombre de CircuitJS que no trae de serie (`1N5711`…, con ruptura y Rs propias): se importan con aviso.
+- Diodos y zéner en transitorio.
+- La CI de GitHub: no corre por la facturación de la cuenta (§11).
+
+## 13. Quinta pasada del 2026-11-27: modelos con nombre y diodos en transitorio de CircuitJS
+
+| Lo que §12 no demostraba | Ahora | Prueba |
+|---|---|---|
+| Modelos con nombre de CircuitJS fuera de los de serie | El importador conoce **los 15** que CircuitJS trae de serie (`1N5711`, `1N4148`, `BAT85`, `1N4004`…, con Rs y ruptura), copiados del commit del corpus. También lee las líneas `34 nombre flags Is Rs N BV` con que un texto define los suyos; antes las rehusaba. Una `34` mal formada falla cerrado. 30 circuitos con 2–4 diodos, zéner o LED de esos modelos: a 1e-8 | `…circuitjs_modelos.py`; `…ola49_falstad.py::test_modelo_de_diodo_del_texto_34` |
+| Diodos y zéner en transitorio | 30 transitorios (BE, 60 pasos) con diodos, zéner o LED, contra `integra` (BE, mismo h). Tolerancia: 2e-3, peor 7,8e-4. Se mide así porque CircuitJS para el Newton de cada diodo cuando cambia < 0,01 V (`Diode.doStep`), y eso deja ~1e-3 V por paso. Con el diodo del editor fallan ≥ 15. En continua, los mismos modelos coinciden a 1e-8 | ídem |
+
+**Lo que no se puede demostrar en este entorno**, y lo que hace falta para hacerlo:
+- **La CI de GitHub del PR #63:** no arranca por la facturación de la cuenta de GitHub. Hace falta que el titular la revise en *Settings → Billing & plans* y relance la ejecución.
+- **Otras versiones de LTspice:** solo está instalada la 26.1.1, la que distribuye winget. Hace falta instalar otra versión, y no hay de dónde obtenerla de forma verificable.
+- **Lo que el importador rehúsa a propósito:** más de 8 niveles de hojas de KiCad, otros elementos con modelo en CircuitJS (`32`, transistores) y el paso adaptativo. Falla cerrado, y así está documentado.

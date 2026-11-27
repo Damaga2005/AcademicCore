@@ -92,3 +92,38 @@ class CircuitExercisesRepository:
             return dict(r) if r else None
         finally:
             cx.close()
+
+    # -- ejercicios propios del alumno (032) -------------------------------------
+    def guarda_propio(self, student_id: str, digest: str, ident: str, origen: str,
+                      crudo: str) -> bool:
+        """``False`` si ese alumno ya lo tenía (no duplica ni sobrescribe)."""
+        cx = self.db.connect()
+        try:
+            cur = cx.execute(
+                "INSERT OR IGNORE INTO circuit_exercises_own(student_id, digest, ident, origen,"
+                " crudo, creado) VALUES (?,?,?,?,?,?)",
+                (student_id, digest, ident, origen, crudo, datetime.now(timezone.utc).isoformat()))
+            cx.commit()
+            return cur.rowcount == 1
+        finally:
+            cx.close()
+
+    def propios(self, student_id: str) -> list:
+        """Los más antiguos primero (orden de guardado)."""
+        cx = self.db.connect()
+        try:
+            rows = cx.execute("SELECT * FROM circuit_exercises_own WHERE student_id=?"
+                              " ORDER BY creado, rowid", (student_id,)).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            cx.close()
+
+    def borra_propio(self, student_id: str, digest: str) -> bool:
+        cx = self.db.connect()
+        try:
+            cur = cx.execute("DELETE FROM circuit_exercises_own WHERE student_id=? AND digest=?",
+                             (student_id, digest))
+            cx.commit()
+            return cur.rowcount == 1
+        finally:
+            cx.close()

@@ -53,10 +53,10 @@ def test_arranque_sin_resolucion(panel):
 def test_explicar_muestra_texto_sello_y_recorre_pasos_pintando_el_esquema(panel):
     panel.btn_explica.click()
     assert "Resolución DC" in panel.texto.toPlainText() and "Verificado por segundo camino" in panel.estado.text()
-    assert panel.paso == 1 and panel.etiqueta_paso.text() == "Paso 1 de 9" and not panel.btn_ant.isEnabled()
+    assert panel.paso == 1 and panel.etiqueta_paso.text() == "Paso 1 de 10" and not panel.btn_ant.isEnabled()
     for _ in range(5):
         panel.btn_sig.click()
-    assert panel.paso == 6 and panel.etiqueta_paso.text() == "Paso 6 de 9"
+    assert panel.paso == 6 and panel.etiqueta_paso.text() == "Paso 6 de 10"
     assert panel.pintado[-1] == (("R3", "R4", "R5"), ("A", "B", "C"))
     panel.btn_ant.click()
     assert panel.paso == 5
@@ -65,7 +65,7 @@ def test_explicar_muestra_texto_sello_y_recorre_pasos_pintando_el_esquema(panel)
     assert panel.paso == 5                                   # fuera de rango: no se mueve
     for _ in range(10):
         panel.btn_sig.click()
-    assert panel.paso == 9 and not panel.btn_sig.isEnabled()
+    assert panel.paso == 10 and not panel.btn_sig.isEnabled()   # 10: con la matriz (CI-14, 2026-11-27)
 
 
 def test_el_nivel_se_recuerda_por_usuario_y_reexplica(panel, core):

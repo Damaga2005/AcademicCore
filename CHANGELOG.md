@@ -1,5 +1,112 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, CI-15 2.10, quinta pasada: modelos de diodo de CircuitJS y diodos en transitorio
+
+- **Falstad:** se importan los 15 modelos de diodo que CircuitJS trae de serie y las líneas `34` (modelo de
+  diodo del propio texto); antes esas líneas se rehusaban. Contra CircuitJS ejecutado coinciden a 1e-8.
+- **Diodos, zéner y LED en transitorio** contra CircuitJS: a 2e-3, el error que deja el criterio de parada
+  del Newton de CircuitJS (0,01 V); el peor medido es 7,8e-4.
+
+## 2026-11-27 - Circuitos, CI-15 2.10, cuarta pasada: buses globales, LTspice transitorio y modelos, zéner y trapecio de CircuitJS
+
+- **KiCad, buses por etiqueta global (defecto):** una etiqueta global de bus en dos hojas une sus
+  miembros entre ellas, como en `kicad-cli`. Además: alias dentro de alias (KiCad no lo expande, el
+  importador tampoco) y jerarquías de hasta 8 niveles, contra `kicad-cli`.
+- **LTspice, diodos con nombre de modelo:** `importa_ltspice(…, bibliotecas=)` y las directivas `.model`
+  del `.asc` dan el modelo, con `Rs` como resistencia en serie y la Vt de LTspice. Con `BV`, `IKF`…, se
+  avisa de que es aproximado. Contra los 926 diodos de `standard.dio`, ningún diodo sin marca difiere de
+  LTspice.
+- **LTspice, transitorio:** 30 `.asc` ejecutados (`.tran uic`) contra `integra`, peor error 2,0e-6. Se
+  registra una anomalía de LTspice (picos en pasos de menos de 2e-12 s).
+- **CircuitJS, zéner y LED:** `z` y `162` se importan con el modelo de CircuitJS (zéner → ZENER del motor,
+  peor error 3,3e-13).
+- **CircuitJS, trapecio:** CircuitJS arranca la historia del trapecio con corriente 0, que equivale a un
+  primer paso de BE de h/2. Reproducido así con `integra`, 60 pasos a 3,9e-12.
+
+## 2026-11-27 - Circuitos, ngspice 47: ruido flicker del MOS1 y cabecera del `.raw`
+
+- **Ruido del MOS (diferencia de versión):** ngspice 47 cambia el flicker por defecto del MOS1. Tiene un
+  parámetro nuevo, `NLEV`; sin él aplica `KF·gm²/(f·W·L·Cox)`, y la prueba del ruido de MOS daba 212 veces
+  más que ngspice. `analiza_ruido` admite ahora `"wl_cox"` (`NLEV=1`) y `"gm2_wl_cox"` (`NLEV=2/3`, el valor
+  por defecto en la 47). La prueba compara cada `NLEV` con ngspice 47 a 1e-5 y mantiene la forma de la 42
+  para ngspice 42.
+- **`.raw` de ngspice 47:** trae una línea `Command:` y elige otro penúltimo paso antes de `tstop`. La prueba
+  de los ficheros guardados ignora esa línea y tolera solo ese punto; los demás deben ser idénticos.
+- Con ngspice 47, las 44 pruebas `external` reejecutadas en serie pasan, y también las 4 que CI-16 daba
+  como fallos por versión (56 de 56).
+
+## 2026-11-27 - Circuitos, CI-15 2.10, tercera pasada: alias de bus, hojas profundas, LTspice con C/L/D y transitorio de CircuitJS
+
+Lo que la segunda pasada dejaba sin demostrar (gate CI-15 §11). Cada regla se midió antes en la
+herramienta (`kicad-cli` 7.0.11, LTspice 26.1.1 y CircuitJS del commit `8ac55f22`).
+
+- **KiCad, alias de bus (defecto):** `bus_alias` no se leía. Ahora, dentro de un grupo, un alias se expande
+  (`{I2C}`, `X{I2C}`), venga de la hoja que venga, como en `kicad-cli`. Un alias sin definir, con otras
+  mayúsculas o a secas no se expande, también como en `kicad-cli`. Las uniones de bus por pin de hoja se
+  hacen al final.
+- **KiCad, jerarquía:** de 3 a 5 niveles y el mismo fichero en varias ramas, contra `kicad-cli`
+  (`test_circuits_ci15_kicad_profundo.py`, 54 pruebas).
+- **LTspice, bobinas (defecto):** LTspice pone 1 mΩ en serie a toda bobina sin `Rser`. El importador la
+  tomaba ideal e ignoraba `Rser`. Ahora la importa como resistencia propia, con aviso.
+- **LTspice, diodo `D` (defecto):** ahora lleva el modelo por defecto de LTspice, a 27 °C con las
+  constantes de CODATA 1998 que deja ver su `.raw`. Antes la tensión del diodo difería 6e-4.
+- **LTspice:** C, L y D ejecutados en LTspice en 30 `.asc` (`test_circuits_ci15_ltspice_reactivo.py`, 62).
+- **CircuitJS, diodos:** sin nombre de modelo y con el modelo `default`, ahora se importa el de CircuitJS
+  (Is de `fwdrop`, N = 2, Vt = 0,025865). Antes se ponían los del editor, con aviso. Contra CircuitJS
+  ejecutado, el peor error es 1,9e-13.
+- **CircuitJS, transitorio:** 60 pasos de BE contra el integrador del motor, peor error 5,1e-13
+  (`test_circuits_ci15_circuitjs_transitorio.py`, 63).
+
+## 2026-11-27 - Circuitos, CI-15 2.10, segunda pasada: LTspice ejecutado, buses y alimentación de KiCad
+
+- KiCad: dos defectos corregidos contra `kicad-cli` 7.0.11. Los miembros de un bus no se unían a
+  través de un pin de hoja (`D[0..3]`, `{A B}`, `USB{DP DM}`). Y cualquier símbolo de alimentación
+  era red global con el nombre de su valor; la regla medida (24 combinaciones) es: pin `power_in`
+  de un símbolo `(power)` u oculto, con el nombre del pin.
+- KiCad 6 (`symbol_instances`) y hojas anidadas, contra `kicad-cli` y un nodal exacto.
+- LTspice 26.1.1 ejecutado sobre 30 `.asc`; CircuitJS compilado del commit del corpus, con
+  condensadores y bobinas. Lo medido, en `tests/fixtures/`.
+- CI-4: las pruebas contra LTspice pasan en Windows nativo (15/15); quitado el `Z:` de wine.
+
+## 2026-11-27 - Circuitos, CI-15 fila 2.10: LTspice, KiCad y Falstad pasan a «hecho»
+
+- KiCad **jerárquico**: `importa_kicad(texto, hojas=…)` recorre las hojas (pines de hoja, etiquetas
+  jerárquicas y locales por instancia, globales y alimentación, referencias por instancia). Contra
+  `kicad-cli` 7.0.11: 20 proyectos generados y las demos `flat_hierarchy`/`complex_hierarchy`.
+- Forma cerrada aleatoria para `.asc` y Falstad (MNA exacto) y **CircuitJS ejecutado** (falstad.com,
+  30 circuitos; lectura guardada en `tests/fixtures/circuitjs_ejecutado_2026-11-27.json`).
+- Las pruebas contra las herramientas reales, por fin sin saltos: 207/207 (Windows, KiCad 7.0.11 y corpus).
+- Diferencia declarada: un símbolo `(power)` con pin no `power_in` es red global aquí y no en KiCad.
+
+## 2026-11-27 - Circuitos, CI-14: lo que faltaba en las trazas de los solvers
+
+- Los 23 contenidos de §16.1 que no aparecían (gate CI-14 §3) están ahora en la traza del solver:
+  matriz del sistema (nodos, mallas) y ecuaciones del MNA; qué se anula en la superposición;
+  transitorio por el solver de §4.7 con estado inicial, valor final y solución particular +
+  homogénea; H(jω), asíntotas y quiebro del filtro de primer orden; hipótesis, comprobación y
+  re-hipótesis del BJT; pasos de la pequeña señal; normalización, λ/4 o stub y giro en la línea.
+- Defectos corregidos: la KCL de nodos sin «+» ni «= 0»; la superposición sumaba Decimal de 28
+  cifras (V = 6818…819/10²⁷ en vez de 75/11); `e^(−t/1/1000)` sin paréntesis; `calc_bjt_q` en
+  saturación devolvía la VCE de activa (−16,55 V) y su sello DIFIERE; el tutor perdía la etiqueta
+  de cada paso de calculadora.
+- `tests/test_circuits_ci14_trazas_contenidos.py` (18), con oráculos escritos aparte; con el
+  código anterior el módulo no se importa. `test_circuits_ci14_cobertura`: 58 de 58 (por palabras).
+- CI-14 sigue sin cerrar: §5 puntos 2–7 del gate y la CI.
+
+## 2026-11-27 - Circuitos, CI-15 fila 5.5: los ejercicios del alumno se guardan
+
+- La fila 5.5 de la matriz estaba mal escrita y contaba como n/a. Al reauditarla: un ejercicio
+  importado en «Ejercicios…» se perdía al cerrar la ventana; solo se guardaban entregas e intentos.
+- Migración 032 `circuit_exercises_own`; `guarda_propio`/`propios`/`borra_propio` en el servicio
+  (valida al guardar, tope de 4 MiB, sin duplicar por digest); la página guarda al importar y
+  tiene «Mis ejercicios» para abrir y quitar.
+- `tests/test_circuits_ci15_ejercicios_propios.py` (5); con el código anterior fallan las 5.
+- Sin hacer: editor para crear un ejercicio en la UI; no viajan en el proyecto ni en la
+  sincronización. Matriz CI-15: hecho 62, parcial 1, no hecho 0, previo 0, n/a 1.
+- Hallazgo aparte, previo: en Windows, `test_circuits_ci13_servicio.py::test_esquema_adjunto_invalido`
+  daba 2 errores (el id del parámetro supera el límite de 32 767 caracteres de una variable de
+  entorno); corregido con ids cortos, la prueba no cambia.
+
 ## 2026-11-24 - Circuitos, CI-16 B2: términos dobles en la búsqueda
 
 - «ripple» no encontraba las calculadoras de «rizado», ni «slew rate» la de «slew», y la paleta

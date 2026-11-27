@@ -54,10 +54,13 @@ def _u():
 def _lib(nombre):
     corto = nombre.split(":")[1]
     unidades = {}
+    # el pin de un símbolo de alimentación es «power_in», como en las bibliotecas de KiCad (con
+    # «passive», kicad-cli 7.0.11 no lo hace red global: corregido el 2026-11-27)
+    tipo = "power_in" if nombre.startswith("power:") else "passive"
     for num, pnom, x, y in LIBS[nombre]:
         u = MULTIUNIDAD.get(nombre, {}).get(num, 1)
         unidades.setdefault(u, []).append(
-            f'(pin passive line (at {x} {y} 0) (length 1.27) (name "{pnom}" (effects (font (size 1.27 1.27)))) '
+            f'(pin {tipo} line (at {x} {y} 0) (length 1.27) (name "{pnom}" (effects (font (size 1.27 1.27)))) '
             f'(number "{num}" (effects (font (size 1.27 1.27)))))')
     subs = " ".join(f'(symbol "{corto}_{u}_1" {" ".join(ps)})' for u, ps in sorted(unidades.items()))
     power = " (power)" if nombre.startswith("power:") else ""

@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit
 from academic_core.domain.circuits.circuits.metodo_comun import (
-    SolucionDC, a_fraccion, fmt_frac, halla_ref, resuelve_sistema,
+    SolucionDC, a_fraccion, fmt_frac, halla_ref, paso_sistema, resuelve_sistema,
 )
 from academic_core.domain.circuits.circuits.pasos import Traza
 
@@ -141,6 +141,9 @@ def ejecuta(circuito: Circuit, perfil, traza: Traza,
         if f:
             traza.anade("FORMULATE", metodo, f"ecuación {i + 1}",
                         antes=f, motivo="KCL sale del nodo")
+    paso_sistema(traza, metodo, "matriz del sistema nodal (G·v = i)",
+                 [f"V({nd})" for nd in nodos], a, b,
+                 "las ecuaciones anteriores en forma matricial; cada fila es una de ellas")
     x = resuelve_sistema(a, b, "nodos")
     tensiones = {ref: Fraction(0)}
     for i, nudo in enumerate(nodos):
@@ -225,7 +228,7 @@ def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
                 rhs -= sale
                 # signo explícito sin depender de `f"{Fraction:+}"`, que Python 3.12
                 # rechaza (los formatos de `Fraction` son los de coma flotante).
-                partes.append(f"{'+' if sale >= 0 else ''}{sale}·{c.ref}")
+                partes.append(f"{'−' if sale < 0 else '+'} {abs(sale)} A ({c.ref})")
             elif t == "V":
                 redes = [c.pins["+"], c.pins["-"]]
                 if nudo not in redes:
@@ -240,7 +243,21 @@ def _kcl_grupo(circuito: Circuit, comps: dict, miembros: list,
                         f"debió fijarlo")
                 raise _error_interno(
                     f"{c.ref} cuelga del grupo {miembros} hacia {fuera}")
-    return coef, rhs, " ".join(partes) if partes else "0"
+    return coef, rhs, _suma_texto(partes)
+
+
+def _suma_texto(partes: list) -> str:
+    """Los términos de la KCL como suma que sale del nodo: ``a + b − 1/500 A (I1) = 0``.
+
+    2026-11-27 (CI-14): se unían con un espacio y sin «= 0», así que la ecuación de la traza
+    se leía «(V(B)−V(A))/R1 (V(B)−0)/R2», sin operadores. Los términos de resistencia no
+    llevan signo; los de fuente de corriente lo traen («+ x A» o «− x A»)."""
+    if not partes:
+        return "0 = 0"
+    out = partes[0][2:] if partes[0][:2] in ("+ ", "− ") and partes[0][0] == "+" else partes[0]
+    for p in partes[1:]:
+        out += f" {p}" if p[:2] in ("+ ", "− ") else f" + {p}"
+    return out + " = 0"
 
 
 def _corrientes_rama(circuito: Circuit, tensiones: dict, traza: Traza,

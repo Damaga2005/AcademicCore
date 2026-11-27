@@ -69,6 +69,14 @@ _UNIDAD = {"R": "ohm", "C": "F", "L": "H", "V": "V"}
 _SUFIJOS = {"f": "1e-15", "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "μ": "1e-6",
             "m": "1e-3", "k": "1e3", "meg": "1e6", "g": "1e9", "t": "1e12"}
 _TIERRAS = {"0", "GND"}
+#: parámetros de un .model de diodo que cambian la continua y el diodo del motor (Is, N) no tiene:
+#: con alguno distinto de 0, el diodo se importa **con aviso de aproximado**
+DIODO_DC_SIN_MODELO = {"BV", "IBV", "IKF", "ISR", "NR", "NBV", "IBVL", "NBVL", "IKR", "RON", "ROFF",
+                       "VFWD", "VREV", "ILIMIT", "REVILIMIT", "EPSILON", "REVEPSILON"}
+#: kT/q a 27 °C (300,15 K): la Vt del diodo «D» de LTspice. k y q son los de CODATA 1998, no los del
+#: SI de 2019: la Vt que se deduce del .raw de LTspice 26.1.1 da k/q = 8,617342e-5 (medido el
+#: 2026-11-27; con el SI de 2019 la tensión del diodo difería 1e-6 relativo)
+VT_27C = Decimal("1.3806503e-23") * Decimal("300.15") / Decimal("1.60217646e-19")
 _DIBUJO = ("WINDOW", "LINE", "RECTANGLE", "CIRCLE", "ARC", "DATAFLAG", "IOPIN", "SHEET")
 
 
@@ -289,8 +297,12 @@ def redes_ltspice(texto) -> dict:
 
 
 def importa_ltspice(texto, nombre: str = "ltspice", *,
-                    parcial: bool = False) -> ImportacionLtspice:
+                    parcial: bool = False, bibliotecas=()) -> ImportacionLtspice:
+    """``bibliotecas``: textos de ``.lib``/``.dio`` (p. ej. ``standard.dio`` de LTspice) donde buscar
+    los modelos de diodo con nombre; las directivas ``.model`` del propio ``.asc`` mandan sobre ellas."""
     piezas, problemas, avisos, directivas, red_de = _conecta(texto)
+    modelos = _modelos_de(directivas, bibliotecas, avisos)
+    directivas = [d for d in directivas if not d.lower().startswith(".model")]
     from academic_core.domain.circuits.circuits.importa_kicad import _parametros
     from academic_core.domain.circuits.units import Quantity, parse_unit
     circuito = Circuit(nombre)
@@ -298,6 +310,7 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
     por_defecto, ignorados = [], []
     sin_dc, renombres = [], []
     refs_libres = {s.attrs.get("InstName", "").upper() for s, _t, _p in piezas}
+    serie, por_modelo, aproximados = [], [], []
     for s, tipo, pos in sorted(piezas, key=lambda t: (t[0].en, t[0].linea)):
         inst = s.attrs.get("InstName", "")
         if not re.fullmatch(r"[A-Za-z]+\w*", inst) or inst[0].upper() != tipo:
@@ -328,6 +341,22 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
             except EntradaInvalida as exc:
                 problemas.append(f"{inst}: {exc}")
                 continue
+        rser = None
+        if tipo == "L":                # LTspice: Rser = 1 mΩ si no se dice (medido, 26.1.1)
+            linea = s.attrs.get("SpiceLine", "")
+            m_rser = re.search(r"(?i)\bRser\s*=\s*(\S+)", linea)
+            try:
+                if m_rser is None:
+                    rser = Decimal("0.001")
+                elif re.fullmatch(r"0*\.?0*", m_rser.group(1)):
+                    rser = Decimal(0)                # bobina ideal
+                else:
+                    rser = valor_spice(m_rser.group(1), "R")
+            except EntradaInvalida as exc:
+                problemas.append(f"{inst}: Rser {exc}")
+                continue
+            if m_rser:
+                s.attrs["SpiceLine"] = (linea[:m_rser.start()] + linea[m_rser.end():]).strip()
         for k in ("Value2", "SpiceLine", "SpiceLine2"):
             if s.attrs.get(k, "").strip():
                 ignorados.append(f"{inst}.{k} = «{s.attrs[k].strip()}»")
@@ -335,7 +364,39 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
         params = {}
         if tipo == "D":
             params = _parametros("D", "")
-            por_defecto.append(f"{inst} (modelo «{s.attrs.get('Value', 'D')}»)")
+            nombre_m = s.attrs.get("Value", "D").strip()
+            item, rs_d, otros = modelos.get(nombre_m.upper(), (None, None, []))
+            if item is not None:              # modelo con nombre: el de la directiva o la biblioteca
+                from academic_core.domain.circuits.circuits.biblioteca_componentes import (
+                    componente_de,
+                )
+                params = dict(componente_de(item, inst, {"A": "a", "K": "k"}).parameters)
+                params["Vt"] = Quantity(VT_27C, parse_unit("V"))    # la de LTspice (27 °C, CODATA 1998)
+                if rs_d:
+                    rser = rs_d                       # RS: resistencia propia en serie, como la Rser de L
+                por_modelo.append(f"{inst} («{item.name}»{f', Rs = {rs_d} Ω en serie' if rs_d else ''}; "
+                                  "Cjo, M, tt y lo de temperatura no se importan: solo cambian la dinámica "
+                                  "o fuera de 27 °C)")
+                if otros:
+                    aproximados.append(f"{inst} («{item.name}»: {', '.join(otros)})")
+            elif nombre_m in ("D", ""):
+                # «D» es el modelo por defecto de LTspice: Is = 1e-14, N = 1, a 27 °C (TEMP y TNOM)
+                params["Vt"] = Quantity(VT_27C, parse_unit("V"))
+                por_defecto.append(f"{inst} (modelo «D» de LTspice: Is=1e-14, N=1, 27 °C)")
+            else:
+                por_defecto.append(f"{inst} (modelo «{s.attrs.get('Value', 'D')}»)")
+        if rser:                        # la pieza, a una red interna; Rser/Rs, de ahí al 2.º pin
+            interna = f"{inst}:rser"
+            n = 1
+            while f"R{n}" in refs_libres:
+                n += 1
+            refs_libres.add(f"R{n}")
+            p1, p2 = (pin for pin, _p in pos)
+            circuito.add(Component(f"R{n}", "R", Quantity(rser, parse_unit("ohm")),
+                                   {"1": interna, "2": pines[p2]}))
+            if tipo == "L":
+                serie.append(f"{inst} → R{n} = {rser} Ω")
+            pines = {p1: pines[p1], p2: interna}
         try:
             circuito.add(Component(propia, tipo, valor, pines, params,
                                    {"x": s.en[0] // 16, "y": s.en[1] // 16,
@@ -345,6 +406,14 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
                                     "ltspice_orientacion": s.orientacion}))
         except Exception as exc:  # noqa: BLE001 - referencia repetida
             problemas.append(f"{inst}: {exc}")
+    if por_modelo:
+        avisos.append("diodos con su modelo .model: " + ", ".join(por_modelo))
+    if aproximados:
+        avisos.append("aproximado: parámetros de continua que el diodo del motor no tiene (el punto de "
+                      "trabajo puede no ser el de LTspice): " + ", ".join(aproximados))
+    if serie:
+        avisos.append("Rser de LTspice en serie con la bobina (1 mΩ si el .asc no la da), "
+                      "como resistencia propia: " + ", ".join(serie))
     if renombres:
         avisos.append("referencias cambiadas (el motor pide la letra del tipo y un número): "
                       + ", ".join(renombres))
@@ -369,3 +438,53 @@ def importa_ltspice(texto, nombre: str = "ltspice", *,
 
 __all__ = ["ImportacionLtspice", "ORIENTACIONES", "SIMBOLOS", "decodifica", "importa_ltspice",
            "lee", "redes_ltspice", "valor_spice"]
+
+
+def _modelos_de(directivas, bibliotecas, avisos) -> dict:
+    """Nombre en mayúsculas → ``LibItem`` de diodo, de las bibliotecas y luego de las directivas
+    ``.model`` del ``.asc`` (que mandan). Con ``importa_lib`` (CI-4): lo que no convierte, con aviso."""
+    from academic_core.domain.circuits.circuits.importa_lib import importa_lib
+    out = {}
+    fuentes = [(b, f"biblioteca {k + 1}") for k, b in enumerate(bibliotecas)]
+    propias = "\n".join(d for d in directivas if d.lower().startswith(".model"))
+    if propias:
+        fuentes.append((propias, "directiva del .asc"))
+    for texto, origen in fuentes:
+        try:
+            lib, inf = importa_lib(texto, origen, origen)
+        except EntradaInvalida as exc:
+            avisos.append(f"{origen}: no se lee ({exc})")
+            continue
+        rs = _rs_de(texto)
+        for item in lib.items:
+            if item.kind.upper() == "D":
+                out[item.name.upper()] = (item, *rs.get(item.name.upper(), (Decimal(0), ["?"])))
+        if inf.ignoradas and origen == "directiva del .asc":
+            avisos.append("modelos del .asc no importados: " + ", ".join(str(n) for n, _m in inf.ignoradas))
+    return out
+
+
+def _rs_de(texto) -> dict:
+    """Nombre en mayúsculas → ``RS`` (Decimal) de cada ``.model … D(…)`` del texto, con el lector de
+    tarjetas de SPICE del repositorio. ``importa_lib`` no lleva RS al ``LibItem`` (lo marca aproximado)."""
+    from academic_core.domain.circuits.circuits import spice as SP
+    from academic_core.domain.circuits.circuits.importa_lib import decodifica
+    texto = decodifica(texto) if isinstance(texto, bytes) else texto
+    lector = SP.InformeSpice()
+    for carta in re.findall(r"(?ims)^\s*\.model\s.*?(?=^\s*\.model\s|^\s*\.[a-z]|\Z)", texto):
+        SP._lee_model(" ".join(x.strip().lstrip("+") for x in carta.splitlines() if not x.strip().startswith("*")),
+                      lector)
+    out = {}
+    for nombre, m in lector.modelos.items():
+        if str(m.get("tipo", "")).upper() != "D":
+            continue
+        rs = Decimal(0)
+        if "RS" in m["params"]:
+            try:
+                rs = valor_spice(str(m["params"]["RS"]), "R")
+            except EntradaInvalida:
+                rs = Decimal(0)                         # Rs = 0: sin resistencia
+        otros = sorted(k for k in m["params"] if k.upper() in DIODO_DC_SIN_MODELO
+                       and str(m["params"][k]).strip() not in ("0", "0.0"))
+        out[nombre.upper()] = (rs, otros)
+    return out

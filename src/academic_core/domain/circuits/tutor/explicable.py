@@ -207,11 +207,42 @@ def desde_informe_dc(inf) -> Explicable:
                       "red lineal resistiva en continua", (), inf.digest, comp)
 
 
+def desde_transitorio(sol, traza) -> Explicable:
+    """``SolucionTransitorio`` de ``circuits/transitorio.solve_transitorio`` (§4.7) con la ``Traza``
+    que se le pasó. El sello es **numérico**: el solver contrasta cada tramo con el transitorio
+    numérico y, si se aparta, no devuelve la solución; si no hubo paso VERIFY, no hay sello."""
+    pasos = tuple(PasoE(k, p.fase, p.metodo, p.regla, p.antes, p.despues, p.sustitucion,
+                        p.motivo, p.motivo_no, tuple(_hip(h) for h in p.hipotesis),
+                        p.comprobacion, p.unidades)
+                  for k, p in enumerate(traza.pasos, start=1))
+    u = sol.unidad_x
+    res = []
+    for k, tr in enumerate(sol.tramos):
+        sufijo = f" (tramo {k})" if len(sol.tramos) > 1 else ""
+        for nombre, v, un in ((f"x(0+){sufijo}", tr.x0, u), (f"x(∞){sufijo}", tr.xinf, u),
+                              (f"τ{sufijo}", tr.tau, "s")):
+            d = _dec(v)
+            res.append(ResultadoE(nombre, str(d if d is not None else v), un, muestra(v, un)))
+        f = tr.formula.split("=", 1)[1].strip() if tr.formula.startswith("x(t) =") else tr.formula
+        res.append(ResultadoE(f"x(t){sufijo}", f, "", f))
+    verif = [p for p in traza.pasos if p.fase == "VERIFY"]
+    sello = (SelloE(NUMERICO, "transitorio numérico (TR) del mismo circuito",
+                    "; ".join(f"{p.regla}: {p.despues}" for p in verif))
+             if verif else SelloE(NINGUNO, "", "el solver no dejó paso de verificación"))
+    return Explicable("transitorio", f"transitorio:{sol.elemento}",
+                      f"Transitorio de {sol.elemento}", "TRES_CONSTANTES", pasos, tuple(res), (),
+                      sello, "un almacenador (o grupo reducible) y excitación DC a tramos", (),
+                      traza.digest(), (sol.elemento,))
+
+
 def desde_resultado(r) -> Explicable:
     """``Resultado`` de una calculadora (``circuits/contrato.py``)."""
     pasos = []
     for k, p in enumerate(r.traza.pasos, start=1):
-        pasos.append(PasoE(k, "CALC", r.id, p.regla, p.antes, p.despues,
+        # 2026-11-27: la etiqueta del paso («comprobación de la hipótesis») se perdía y el título
+        # era solo la regla («bjt-q»), igual en todos los pasos de la calculadora
+        titulo = f"{p.regla}: {p.etiqueta}" if getattr(p, "etiqueta", "") else p.regla
+        pasos.append(PasoE(k, "CALC", r.id, titulo, p.antes, p.despues,
                            r.sustitucion if k == 1 else "", p.motivo, "", (), "", r.unidades))
     if not pasos:
         raise ExplicableInvalido("el resultado no trae pasos")

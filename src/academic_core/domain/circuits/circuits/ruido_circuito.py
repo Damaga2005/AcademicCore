@@ -139,10 +139,14 @@ def _fuentes_transistor(circ: Circuit, transistores: dict, T: Decimal) -> list:
       resistencias del circuito, `rπ` **sin ruido térmico** (su ruido es el
       de granalla de la base) y se marcan en `sin_termico`.
     - MOS: `{"tipo": "mos", "gm": S, "gamma": 2/3, "id": A, "kf": .., "af":
-      .., "cox": F/m², "l": m, "w": m, "flicker": "cox_l2" | "wl_cox2"}`:
-      térmico del canal `4kT·γ·gm` y flicker en la salida, con la forma de
-      SPICE2 `KF·ID^AF/(f·Cox·L²)` o la del MOS1 de ngspice
-      `KF·ID^AF/(f·W·L·Cox²)` (las dos existen; se elige explícitamente).
+      .., "cox": F/m², "l": m, "w": m, "flicker": forma}`: térmico del canal
+      `4kT·γ·gm` y flicker en la salida, con la forma elegida explícitamente:
+      `"cox_l2"` (SPICE2 y `NLEV=0` de ngspice 47: `KF·ID^AF/(f·Cox·L²)`),
+      `"wl_cox2"` (MOS1 de ngspice 42: `KF·ID^AF/(f·W·L·Cox²)`), `"wl_cox"`
+      (`NLEV=1` de ngspice 47: `KF·ID^AF/(f·W·L·Cox)`) o `"gm2_wl_cox"`
+      (`NLEV=2`/`3`, **lo que hace por defecto el MOS1 de ngspice 47**:
+      `KF·gm²/(f·W·L·Cox)`, sin AF). Las de ngspice 47 se midieron contra
+      ngspice 47 el 2026-11-27 (CI-9 ola 40).
     """
     refs = {c.ref: c for c in circ.components}
     fuentes = []
@@ -177,12 +181,15 @@ def _fuentes_transistor(circ: Circuit, transistores: dict, T: Decimal) -> list:
                 forma = d.get("flicker", "cox_l2")
                 if forma == "cox_l2":          # SPICE2: KF·ID^AF/(f·Cox·L²)
                     den = cox * ll * ll
-                elif forma == "wl_cox2":       # ngspice MOS1: KF·ID^AF/(f·W·L·Cox²)
+                elif forma == "wl_cox2":       # ngspice 42 MOS1: KF·ID^AF/(f·W·L·Cox²)
                     den = Decimal(str(d["w"])) * ll * cox * cox
+                elif forma in ("wl_cox", "gm2_wl_cox"):   # ngspice 47, NLEV = 1 y 2/3
+                    den = Decimal(str(d["w"])) * ll * cox
                 else:
-                    raise EntradaInvalida(f"{ref}: flicker «cox_l2» o «wl_cox2»")
-                fuentes.append((f"{ref} flicker", "i1f",
-                                (sal[0], sal[1], kf * (af * i_d.ln()).exp() / den, None)))
+                    raise EntradaInvalida(f"{ref}: flicker «cox_l2», «wl_cox2», «wl_cox» o "
+                                          "«gm2_wl_cox»")
+                num = gm * gm if forma == "gm2_wl_cox" else (af * i_d.ln()).exp()
+                fuentes.append((f"{ref} flicker", "i1f", (sal[0], sal[1], kf * num / den, None)))
         else:
             raise EntradaInvalida(f"{ref}: tipo «bjt» o «mos»")
     return fuentes
