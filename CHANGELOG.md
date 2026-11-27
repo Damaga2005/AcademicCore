@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-27 - Circuitos, ngspice 47: ruido flicker del MOS1 y cabecera del `.raw`
+
+- **Ruido del MOS (diferencia de versión):** ngspice 47 cambia el flicker por defecto del MOS1. Tiene un
+  parámetro nuevo, `NLEV`; sin él aplica `KF·gm²/(f·W·L·Cox)`, y la prueba del ruido de MOS daba 212 veces
+  más que ngspice. `analiza_ruido` admite ahora `"wl_cox"` (`NLEV=1`) y `"gm2_wl_cox"` (`NLEV=2/3`, el valor
+  por defecto en la 47). La prueba compara cada `NLEV` con ngspice 47 a 1e-5 y mantiene la forma de la 42
+  para ngspice 42.
+- **`.raw` de ngspice 47:** trae una línea `Command:` y elige otro penúltimo paso antes de `tstop`. La prueba
+  de los ficheros guardados ignora esa línea y tolera solo ese punto; los demás deben ser idénticos.
+- Con ngspice 47, las 44 pruebas `external` reejecutadas en serie pasan, y también las 4 que CI-16 daba
+  como fallos por versión (56 de 56).
+
 ## 2026-11-27 - Circuitos, CI-15 2.10, tercera pasada: alias de bus, hojas profundas, LTspice con C/L/D y transitorio de CircuitJS
 
 Lo que la segunda pasada dejaba sin demostrar (gate CI-15 §11). Cada regla se midió antes en la

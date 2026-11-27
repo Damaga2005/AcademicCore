@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""CI-9 ola 40 contra **ngspice 42** (``external``).
+"""CI-9 ola 40 contra **ngspice 42 y 47** (``external``).
 
 - Ruido de un emisor común con **BJT real** (Gummel-Poon con `KF`, `AF`) y de
   una fuente común con **MOS de nivel 1**: el `.noise` de ngspice frente a
@@ -96,9 +96,29 @@ print onoise_total
     assert abs(float(a.total_rms) / v["onoise_total"] - 1) < 1e-5
 
 
-def test_ruido_mos_real_contra_ngspice():
-    v = _ng("""cs
-.model nm nmos(level=1 VTO=1 KP=50e-6 KF=1e-25 AF=1 TOX=1e-8 LAMBDA=0)
+def _version_ngspice() -> int:
+    out = subprocess.run([_NGSPICE, "-v"], capture_output=True, text=True, timeout=60).stdout
+    import re
+    m = re.search(r"ngspice-(\d+)", out)
+    return int(m.group(1)) if m else 0
+
+
+#: NLEV del MOS1 de ngspice 47 → forma de `analiza_ruido` (medido el 2026-11-27 con ngspice 47:
+#: sin NLEV, ngspice 47 hace lo de NLEV=2; la forma de ngspice 42, «wl_cox2», ya no existe en él)
+NLEV_47 = {"NLEV=0": "cox_l2", "NLEV=1": "wl_cox", "NLEV=2": "gm2_wl_cox", "NLEV=3": "gm2_wl_cox",
+           "": "gm2_wl_cox"}
+
+
+@pytest.mark.parametrize("nlev", ["", "NLEV=0", "NLEV=1", "NLEV=2", "NLEV=3"], ids=lambda x: x or "defecto")
+def test_ruido_mos_real_contra_ngspice(nlev):
+    version = _version_ngspice()
+    if 42 < version < 47:
+        pytest.skip(f"ngspice {version}: solo se midieron la 42 y la 47")
+    if version < 47 and nlev:
+        pytest.skip(f"NLEV es de ngspice 47 (aquí ngspice {version})")
+    forma = NLEV_47[nlev] if version >= 47 else "wl_cox2"
+    v = _ng(f"""cs
+.model nm nmos(level=1 VTO=1 KP=50e-6 KF=1e-25 AF=1 TOX=1e-8 LAMBDA=0 {nlev})
 VDD vdd 0 10
 VS vs 0 dc 0 ac 1
 RS vs m 1000
@@ -132,7 +152,7 @@ print onoise_total
         a = analiza_ruido(c, "d", "10", "1e6", temperatura="300.15", transistores={
             "G1": {"tipo": "mos", "gm": repr(v["@m1[gm]"]), "id": repr(v["@m1[id]"]),
                    "kf": "1e-25", "af": "1", "cox": cox, "l": "2e-6", "w": "20e-6",
-                   "flicker": "wl_cox2"}})
+                   "flicker": forma}})
     assert abs(float(a.total_rms) / v["onoise_total"] - 1) < 1e-5
 
 

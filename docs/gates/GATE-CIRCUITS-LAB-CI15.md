@@ -378,4 +378,5 @@ h = τ/20 no da 1e-3. La prueba compara la recurrencia discreta, que es lo que i
 - KiCad: más de 5 niveles por debajo de `MAX_PROFUNDIDAD` = 8, alias dentro de alias, y buses por etiquetas globales.
 - LTspice: modelos de diodo con nombre (no vienen en el `.asc`), el transitorio de LTspice y versiones distintas de 26.1.1.
 - CircuitJS: zéner/LED, diodos en transitorio, su trapezoidal y su paso adaptativo.
-- La CI de GitHub, pendiente (PR #63).
+- La CI de GitHub: en el PR #63 (commit `d275c6a1`, ejecución 295) **no llegó a correr**. GitHub no arrancó el trabajo por la facturación de la cuenta («recent account payments have failed or your spending limit needs to be increased»), y los demás trabajos se cancelaron. Visto el 2026-11-27; no es un fallo de las pruebas.
+- ngspice 47: el `.raw` cambia de cabecera y de penúltimo paso; `test_circuits_ci15_raw.py` ya lo admite, ver CHANGELOG.
