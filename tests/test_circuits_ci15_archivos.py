@@ -95,7 +95,7 @@ def test_json_canonico_no_depende_del_orden_y_es_ascii():
     ('{"a": NaN}', "no finitos"), ('{"a": Infinity}', "no finitos"),
     ('{"a": -Infinity}', "no finitos"),
     ("[" * 100000, "anidado"), ('{"a":' * 80 + "1" + "}" * 80, "anidado"),
-])
+], ids=lambda v: v if len(v) < 40 else f"{v[:20]}…({len(v)})")  # ids largos rompen PYTEST_CURRENT_TEST en Windows
 def test_lee_json_limitado_rechaza(texto, fragmento):
     with pytest.raises(EntradaInvalida, match=fragmento):
         F.lee_json_limitado(texto)

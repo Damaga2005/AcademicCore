@@ -43,7 +43,7 @@ def test_todo_o_nada_con_indice_del_fallo():
     (json.dumps([_e("X")] * 201), "más de 200"),
     ("{" * 5000, "ilegible"),
     (json.dumps(_e(extra="no")), "desconocidos"),
-])
+], ids=lambda v: v if len(v) < 40 else f"{v[:20]}…({len(v)})")  # ids largos rompen PYTEST_CURRENT_TEST en Windows
 def test_rechazos(texto, motivo):
     with pytest.raises(IM.ImportacionInvalida, match=motivo):
         IM.importa_json(texto)
