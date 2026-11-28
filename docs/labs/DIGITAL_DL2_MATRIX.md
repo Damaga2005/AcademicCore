@@ -5,19 +5,21 @@ Alcance según `DIGITAL_DESIGN_LAB.md` §19: «Mapas 2–6 variables, Quine-McCl
 multisalida, `X`, síntesis a puertas, NAND/NOR, comparación con álgebra». Detalle en §4.8–§4.10,
 §5.3, §5.4 y §5.6.
 
-**Estado: DL-2 hecha en su alcance, no certificada (sin CI de GitHub).** Quedan fuera, con
-motivo: Espresso para más de ~10 variables (§5.5), AOI/OAI, MUX, ROM/LUT, decodificador + OR y
-factorización multinivel (§5.6, segunda mitad), mapas de salida múltiple dibujados en paralelo
-(la multisalida se resuelve con QM, sin mapa), la interacción de dibujar grupos con el ratón
-(los grupos se escriben como listas de celdas) y el oráculo externo ABC/Espresso (§11.3).
+**Estado: DL-2 hecha en su alcance, no certificada (sin CI de GitHub).** El 2026-11-28 se
+cerraron los huecos que no dependen de otras fases (DL2-23 a DL2-30): Espresso, AOI/OAI,
+multiplexor, decodificador + OR, ROM, factorización multinivel, mapas multisalida en paralelo y
+grupos con el ratón. Siguen fuera porque dependen de fases posteriores: **dibujar** el
+multiplexor, el decodificador o la ROM como bloques del editor (componentes MSI, DL-9), el
+mapeo a LUT de k entradas (lógica programable, fase de §22) y el oráculo externo
+ABC/Espresso (DL-10).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, PySide6 offscreen; sin CI)
 
 | Comando | Resultado |
 |---|---|
-| `PYTHONPATH=src python -m pytest tests/test_dl2_karnaugh_qm.py -q -p no:cacheprovider` | 59 passed |
-| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl2_ui_karnaugh.py -q -p no:cacheprovider` | 6 passed |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider -rx` | 63 passed, **1 xfailed** (W17-P10-C, discrepancia con la solución oficial; ver §3) |
+| `PYTHONPATH=src python -m pytest tests/test_dl2_karnaugh_qm.py tests/test_dl2_cierre.py -q -p no:cacheprovider` | 59 + 14 passed |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl2_ui_karnaugh.py -q -p no:cacheprovider` | 8 passed |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider -rx` | 72 passed, **1 xfailed** (W17-P10-C, discrepancia con la solución oficial; ver §3) |
 | `ruff check` sobre los ficheros nuevos y tocados de DL-2 | sin hallazgos |
 | Mutaciones manuales (no versionadas) | 6 de 6 detectadas (§4) |
 | Regresión dirigida, 37 ficheros (los 35 de DL-1 más `test_dl2_*`; `-n 4`, offscreen) | **1666 passed**, 0 failed, 0 skipped, 1 xfailed (W17-P10-C) (4 min). Una primera pasada había dado 1 fallo, `test_ux_shell.py::test_theme_pairs_meet_contrast_and_no_stray_hex` (colores hexadecimales en la vista nueva), corregido usando los colores del tema |
@@ -47,8 +49,16 @@ factorización multinivel (§5.6, segunda mitad), mapas de salida múltiple dibu
 | DL2-18 | Certificado de mínimo en la reducción algebraica y comparación con álgebra (§4.4.5, §4.10) | `simplify._certificar` (`Simplificacion.minima`, `.minimo`) | `test_simplificar_certifica_las_254_funciones_de_3_variables`, `test_simplificar_muestra_de_4_variables_coincide_con_la_metrica_de_dl1` | el oráculo de fuerza bruta de DL-1 midió 33/40; QM dice lo mismo (33 mínimas, 7 no) | hecho: «Mínima» solo con certificado; si no, se da el mínimo de QM |
 | DL2-19 | Objetivos NAND/NOR/puertas/fan-in fuera del álgebra | `simplify.OBJETIVOS_DL2` → mensaje que remite a la síntesis | `test_objetivos_de_sintesis_no_van_por_el_algebra` | — | hecho (no son reescritura algebraica) |
 | DL2-20 | Pestaña «Karnaugh y síntesis» | `ui/digital_karnaugh_view.py`, fachada `application/digital_lab.py` | `tests/test_dl2_ui_karnaugh.py` (6), `test_single_primary.py` | — | hecho: mapa con colores, soluciones, explicación QM, tus grupos, síntesis con fan-in, multisalida, nombres accesibles |
-| DL2-21 | Regla 11 | — | `tests/test_dl0_validacion_oficial_mit6004.py` (sección DL-2) | respuesta oficial leída y evaluada también con un oráculo de Python | 25 casos nuevos: **24 coinciden, 1 discrepa** (W17-P10-C, ver §3). Total del catálogo: 56 en el alcance, 55 coinciden |
-| DL2-22 | Límites (§4.10) | `MAX_VARIABLES_QM = 12`, `MAX_PRIMOS`, `MAX_PETRICK`, `MAX_SALIDAS = 4`, mapas 2–6 | `test_entradas_invalidas`, `test_mapa_rechaza_tamanos_fuera_de_2_a_6`, `test_multisalida_limites` | — | hecho; Espresso (>10 variables) **no** está |
+| DL2-21 | Regla 11 | — | `tests/test_dl0_validacion_oficial_mit6004.py` (sección DL-2) | respuesta oficial leída y evaluada también con un oráculo de Python | 32 casos de DL-2 (25 iniciales y 7 del cierre: multiplexores, PLA y ROM): **31 coinciden, 1 discrepa** (W17-P10-C, ver §3). Total del catálogo: 63 en el alcance, 62 coinciden |
+| DL2-22 | Límites (§4.10) | `MAX_VARIABLES_QM = 12`, `MAX_PRIMOS`, `MAX_PETRICK`, `MAX_SALIDAS = 4`, mapas 2–6 | `test_entradas_invalidas`, `test_mapa_rechaza_tamanos_fuera_de_2_a_6`, `test_multisalida_limites` | — | hecho; más allá de 12 variables, Espresso (DL2-23) |
+| DL2-23 | Espresso para funciones grandes (§5.5): EXPAND–IRREDUNDANT–REDUCE, verificado, «no certificada» | `boolean/espresso.py` | `test_espresso_*` (3) | `evaluate` en cada fila y comparación con el mínimo de QM | hecho hasta 20 variables (tope de la tabla) y 65 536 unos de partida. Medido con semilla fija: 3 de 120 funciones de 5 variables quedan por encima del mínimo; nunca por debajo. Rendimiento medido: 3000 minitérminos aislados de 16 variables ~18 s |
+| DL2-24 | Síntesis AOI/OAI (§5.6) | `sintetizar(objetivo="aoi"/"oai")`: F = (G)' con G la SOP/POS mínima de F' | `test_aoi_oai_todas_las_funciones_de_3_variables` (256 × 2), `test_aoi_simulada_con_el_motor_certificado` | `evaluate` y F8-Q | hecho con puertas AND/OR + NOR/NAND final (la celda AOI como componente no existe en el editor) |
+| DL2-25 | Mapeo a multiplexor por Shannon, con variables de selección elegibles (§5.6, §22) | `boolean/techmap.py` `a_multiplexor` | `test_multiplexor_*` (2) | `evaluate` | hecho: entradas de datos 0, 1, literal o SOP mínima, verificadas. Dibujar el MUX en el editor: DL-9 |
+| DL2-26 | Decodificador + OR (o NOR de los ceros si son menos) | `a_decodificador` | `test_decodificador_or_o_nor_segun_lo_mas_corto` (256) | `evaluate` | hecho; el bloque dibujable es DL-9 |
+| DL2-27 | ROM (tabla → memoria) | `a_rom` | `test_rom_contenido` | — | hecho (contenido por dirección, varias salidas; indiferentes grabados como 0, avisado). LUT de k entradas: fase de lógica programable |
+| DL2-28 | Factorización multinivel: división algebraica, núcleos, subexpresiones comunes, coste dos niveles frente a multinivel (§5.6) | `boolean/multinivel.py` (`dividir`, `kernels`, `factorizar`, `extraer_comunes`) | `test_division_*`, `test_factorizar_*` (80 funciones), `test_extraer_comunes_entre_salidas` | tabla (sustituyendo los nodos) | hecho; heurística, no garantiza la factorización mínima (se dice) |
+| DL2-29 | Mapas de salida múltiple en paralelo con los términos compartidos marcados (§5.3) | `digital_lab._mapas_paralelos`, `MapaK.texto(letras=…)` | `test_sintesis_aoi_y_mapas_paralelos` | — | hecho como mapas de texto en la subpestaña «Multisalida» (misma letra = mismo término; mayúscula = compartido) |
+| DL2-30 | El alumno dibuja sus grupos con el ratón (§5.3) | `DigitalKarnaughView.anadir_seleccion` | `test_grupos_con_el_raton_y_otras_realizaciones` | — | hecho: selecciona celdas del mapa y «Añadir selección como grupo»; la revisión es la de DL2-11 |
 
 ## 3. Discrepancia con la fuente oficial
 
@@ -76,6 +86,18 @@ restaura el fichero):
 | Esenciales: no se quitan todas las columnas que cubren | 60 |
 
 Ningún mutante sobrevivió.
+
+Cierre del 2026-11-28 (mismo método; `test_dl2_cierre.py`, `test_dl_cierre_dl0_dl1.py`,
+`test_dl0_validacion_oficial_mit6004.py`, `test_dl2_karnaugh_qm.py`):
+
+| Mutación | Pruebas que fallan |
+|---|---:|
+| Espresso expande aunque toque el OFF | 4 (la verificación interna falla cerrada) |
+| Shannon con el bit de selección invertido | 7 (incluidos los oficiales de multiplexor) |
+| División algebraica sin resto | 6 |
+| AOI con OR final en vez de NOR | 9 |
+| Indiferentes del álgebra: todos a 1 | 2 |
+| Canónica desde cualquier forma: vuelve a la tabla | 3 |
 
 ## 5. Lo que no está demostrado
 

@@ -221,6 +221,9 @@ class LogicAnalyzerPanel(QWidget):
         self.tabs = Tabs()
         self.tabs.addTab(main, "Captura")
         self.tabs.addTab(self.editor, "Editor de circuito")
+        from academic_core.ui.digital_truth_view import DigitalTruthTableView
+        self.truth = DigitalTruthTableView(diseno=lambda: self.editor.canvas.design)
+        self.tabs.addTab(self.truth, "Tabla de verdad")
         from academic_core.ui.digital_boolean_view import DigitalBooleanView
         self.algebra = DigitalBooleanView()
         self.tabs.addTab(self.algebra, "Álgebra")

@@ -658,7 +658,9 @@ def test_expandir_a_canonica_casos_especiales():
     _, p = expandir_a_canonica(parse_expr("AAB + C"))
     assert "literal repetido" in p[1].descripcion
     _, p = expandir_a_canonica(parse_expr("(A+B)C"))
-    assert len(p) == 1 and "tabla de verdad" in p[0].descripcion
+    # desde el cierre de 2026-11-28 se lleva a suma de productos con las leyes de DL-1
+    assert p[1].descripcion.startswith("Distributiva") and not any(
+        "tabla de verdad" in x.descripcion for x in p)
     _, p = expandir_a_canonica(Const(1), ("A",))
     assert to_text(p[0].expr) == "A' + A"
     final, p = expandir_a_canonica(parse_expr("ABC + A'B'C'"))

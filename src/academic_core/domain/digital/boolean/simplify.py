@@ -82,8 +82,17 @@ class Simplificacion:
     minima: bool | None = None   # None: sin certificado; True/False frente a QM
     minimo: object | None = None  # qm.Solucion de referencia cuando hay certificado
 
+    indiferentes_a_1: tuple[int, ...] = ()   # §4.8: los que se tomaron como 1
+    indiferentes_a_0: tuple[int, ...] = ()
+
     def resultado_contrato(self):
         return resultado_contrato(self.original, self.final, self.pasos, self.avisos)
+
+    @property
+    def digest(self) -> str:
+        """Huella reproducible de la traza (``dl-steps/1``)."""
+        from academic_core.domain.digital.boolean.canonical import digest_pasos
+        return digest_pasos(self.pasos)
 
 
 class _Limite(Exception):
@@ -346,4 +355,47 @@ def _certificar(res: Simplificacion) -> None:
                           f"tiene {best.coste.literales} literales y {best.coste.terminos} "
                           f"términos: F = {best.texto()} (el álgebra se quedó en {lits} "
                           f"literales, {terms} términos).")
+
+
+def simplificar_funcion(nombres, unos, indiferentes=(), objetivo: str = "sop", *,
+                        max_pasos: int = 500) -> Simplificacion:
+    """Reducción con pasos de una función dada por sus unos y sus indiferentes (§4.8).
+
+    Los indiferentes se usan **solo donde reducen**: se toma la asignación de la solución
+    mínima certificada (Quine-McCluskey) y se parte de la canónica de esa función
+    completada. La traza dice qué indiferentes se tomaron como 1 y cuáles como 0, y
+    avisa de que el resultado es válido solo en las combinaciones especificadas.
+    """
+    from academic_core.domain.digital.boolean.canonical import (
+        pos_canonica,
+        sop_canonica,
+    )
+    from academic_core.domain.digital.boolean.qm import quine_mccluskey
+    from academic_core.domain.digital.boolean.truth import (
+        truth_table,
+        truth_table_from_indices,
+    )
+
+    nombres = tuple(nombres)
+    unos, indif = tuple(sorted(set(unos))), tuple(sorted(set(indiferentes)))
+    if not indif:
+        tabla = truth_table_from_indices(nombres, unos)
+        e = sop_canonica(tabla) if objetivo == "sop" else pos_canonica(tabla)
+        return simplificar(e, objetivo, max_pasos=max_pasos)
+    q = quine_mccluskey(len(nombres), unos, indif, nombres=nombres, forma=objetivo)
+    a1 = tuple(sorted(q.minima.indiferentes_a_1))
+    a0 = tuple(x for x in indif if x not in a1)
+    completa = truth_table_from_indices(nombres, unos + a1)
+    e = sop_canonica(completa) if objetivo == "sop" else pos_canonica(completa)
+    r = simplificar(e, objetivo, max_pasos=max_pasos)
+    r.indiferentes_a_1, r.indiferentes_a_0 = a1, a0
+    tt = truth_table(r.final, nombres)
+    cuidado = set(range(1 << len(nombres))) - set(indif)
+    if any(tt.value(m) != (1 if m in unos else 0) for m in cuidado):  # pragma: no cover
+        raise StepVerificationError("INTERNAL: el resultado no respeta las filas especificadas")
+    lista = lambda xs: ", ".join(map(str, xs)) or "ninguno"
+    r.avisos.insert(0, f"Indiferentes tomados como 1: {lista(a1)}; como 0: {lista(a0)} "
+                       "(elegidos donde reducen, según el mínimo de Quine-McCluskey). "
+                       "El resultado es válido solo para las combinaciones especificadas.")
+    return r
 

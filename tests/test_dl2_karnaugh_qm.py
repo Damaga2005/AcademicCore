@@ -436,7 +436,8 @@ def test_revisar_grupos_de_ceros_en_pos():
 @pytest.mark.parametrize("objetivo", sorted(OBJETIVOS_SINTESIS))
 def test_sintesis_todas_las_funciones_de_3_variables(objetivo):
     familia = {"nand": {"NAND"}, "nor": {"NOR"}, "and_or": {"AND", "OR", "NOT"},
-               "or_and": {"AND", "OR", "NOT"}}[objetivo]
+               "or_and": {"AND", "OR", "NOT"}, "aoi": {"AND", "NOR", "NAND", "NOT"},
+               "oai": {"OR", "NAND", "NOR", "NOT"}}[objetivo]
     for f in range(256):
         ones = [r for r in range(8) if (f >> r) & 1]
         s = sintetizar("ABC", ones, objetivo=objetivo)

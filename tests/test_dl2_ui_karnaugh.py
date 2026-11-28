@@ -96,3 +96,44 @@ def test_multisalida_en_la_vista(qtbot):
     v.multi_in.setPlainText("")
     v.btn_multi.click()
     assert v.multi_out.toPlainText().startswith("✘")
+
+
+def test_grupos_con_el_raton_y_otras_realizaciones(qtbot):
+    v = DigitalKarnaughView()
+    qtbot.addWidget(v)
+    v.entrada.setText(F4)
+    v.btn.click()
+    v.btn_anadir.click()
+    assert "Selecciona" in v.veredicto.text()
+    # celdas 4 y 12: fila CD=00, columnas AB=01 y AB=11
+    v.tabla.item(0, 1).setSelected(True)
+    v.tabla.item(0, 2).setSelected(True)
+    v.btn_anadir.click()
+    assert v.grupos.text() == "4,12" and not v.tabla.selectedItems()
+    for f, c in ((0, 3), (1, 3), (2, 3), (3, 3)):       # columna AB=10: 8, 9, 11, 10
+        v.tabla.item(f, c).setSelected(True)
+    v.btn_anadir.click()
+    assert v.grupos.text() == "4,12; 8,9,10,11"
+    v.btn_limpiar.click()
+    assert v.grupos.text() == ""
+    for tipo in ("mux", "decodificador", "rom", "multinivel", "espresso"):
+        v.real_tipo.setCurrentIndex(v.real_tipo.findData(tipo))
+        v.btn_real.click()
+        assert not v.real_txt.toPlainText().startswith("✘"), tipo
+    v.real_tipo.setCurrentIndex(v.real_tipo.findData("mux"))
+    v.real_sel.setText("Z")
+    v.btn_real.click()
+    assert v.real_txt.toPlainText().startswith("✘")
+
+
+def test_sintesis_aoi_y_mapas_paralelos(qtbot):
+    v = DigitalKarnaughView()
+    qtbot.addWidget(v)
+    v.entrada.setText("A xor B")
+    v.objetivo.setCurrentIndex(v.objetivo.findData("aoi"))
+    v.btn_sint.click()
+    assert "AND-OR-INVERT" in v.sint_txt.toPlainText()
+    v.multi_in.setPlainText("F(A,B,C)=Σm(0,3,4,5,7)\nG(A,B,C)=Σm(3,5,7)")
+    v.btn_multi.click()
+    t = v.multi_out.toPlainText()
+    assert "Mapas en paralelo" in t and "1BC" in t and "Multinivel" in t

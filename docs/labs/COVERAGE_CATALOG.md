@@ -1075,7 +1075,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - equivalencia.
 
 ## D-04 Minimización algorítmica
-**Estado: PARCIAL (2026-11-27, DL-2): Quine-McCluskey + Petrick con todas las soluciones mínimas, coste configurable y multisalida, comparados con fuerza bruta; sin CI. Espresso: pendiente. Ver `DIGITAL_DL2_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-2 y su cierre): Quine-McCluskey + Petrick con todas las soluciones mínimas, coste configurable y multisalida, comparados con fuerza bruta; Espresso heurístico verificado hasta 20 variables (declarado «no certificado como mínimo»); sin CI. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - Quine-McCluskey;
 - Petrick;
@@ -1093,7 +1093,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - escalabilidad.
 
 ## D-06 Síntesis
-**Estado: PARCIAL (2026-11-27, DL-2): expresión/tabla → circuito de dos niveles, solo NAND y solo NOR paso a paso, fan-in y volcado al editor, simulado con el motor F8-Q; sin CI. AOI, MUX, ROM, PLA y tecnología objetivo: pendientes. Ver `DIGITAL_DL2_MATRIX.md`.**
+**Estado: PARCIAL (2026-11-28, DL-2 y su cierre): expresión/tabla → circuito de dos niveles, solo NAND, solo NOR, AOI/OAI paso a paso, fan-in, multinivel y volcado al editor, simulado con el motor F8-Q; conexiones a MUX (Shannon), decodificador + OR y contenido de ROM calculados y verificados; sin CI. Pendiente: dibujar MUX/decodificador/ROM/PLA como bloques (DL-9) y tecnología objetivo/LUT. Ver `DIGITAL_DL2_MATRIX.md`.**
 
 - expresión→circuito;
 - tabla→circuito;

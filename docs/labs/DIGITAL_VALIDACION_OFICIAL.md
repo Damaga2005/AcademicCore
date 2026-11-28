@@ -54,6 +54,8 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   todas las soluciones (vídeo), el conjunto debe coincidir exactamente.
 - *DL-2 enumeración*: una afirmación oficial sobre todas las funciones (p. ej. «como mucho 4
   términos con 3 variables») se comprueba minimizando con el motor **todas** las funciones.
+- *DL-2 multiplexor*: las entradas de datos que calcula `techmap.a_multiplexor` (Shannon)
+  frente a las conexiones oficiales, entrada por entrada (mismo árbol).
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
@@ -66,8 +68,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 56 |
-| Con soporte y coinciden | 55 |
+| En el alcance | 63 |
+| Con soporte y coinciden | 62 |
 | Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 8 grupos |
@@ -75,7 +77,9 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
 oficial. Con DL-2 se añaden 25 casos de la hoja de 2017, del vídeo y de los apartados
-teóricos del tutorial 5 (P2.C–E, que ahora el motor puede comprobar por enumeración). Uno
+teóricos del tutorial 5 (P2.C–E, que ahora el motor puede comprobar por enumeración). En el
+cierre de DL-2 (2026-11-28) entran 7 más: multiplexores (T04 P2.B–C, W17 P9.C, T05 P1.C) y la
+PLA y la ROM del tutorial 5 (P5.A, P6.B, P6.D). Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
 de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato oficial).
@@ -142,6 +146,13 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `T05-P2D` | Tut. 5, P2.D (y hoja 2017 P10.D) | QM sobre todas las funciones de 1 a 4 variables | «True»: nunca más de 2^(N-1) términos | máximo 1, 2, 4, 8 | DL-2 enumeración | coincide |
 | `T05-P2E` | Tut. 5, P2.E | `sintetizar(objetivo="nand")` de las 16 funciones de 2 entradas | «Yes»: 5 NAND bastan | máximo 5 NAND | DL-2 enumeración | coincide |
 
+| `T04-P2B` | Tut. 4, P2.B | XOR → `a_multiplexor` (selección A, B) | C0..C3 = 0, 1, 1, 0 | 0, 1, 1, 0 | DL-2 multiplexor | coincide |
+| `T04-P2C` | Tut. 4, P2.C | las 16 funciones de A, B → `a_multiplexor` | «Yes»: cualquiera, con constantes | las 16 con entradas constantes | DL-2 enumeración | coincide |
+| `W17-P9-C` | Hoja 2017, P9.C | tabla de B_OUT → `a_multiplexor` (selección X, Y) | B_IN, 1, 0, B_IN | B, 1, 0, B | DL-2 multiplexor | coincide |
+| `T05-P1C-MUX` | Tut. 5, P1.C | tabla de P1 → `a_multiplexor` (selección A, B) | C', C, 1, C | C', C, 1, C | DL-2 multiplexor | coincide |
+| `T05-P5A` | Tut. 5, P5.A (PLA) | términos oficiales A + A'·B·C → QM | A + B·C | A + BC | DL-2 mínima | coincide |
+| `T05-P6B` | Tut. 5, P6.B (ROM) | ROM leída del dibujo (lectura nuestra) → `sop_canonica` | 5 minitérminos | los mismos | canónica | coincide |
+| `T05-P6D` | Tut. 5, P6.D | Z oficial → QM | B + AC: quedan 2 líneas de palabra | B + AC, 2 términos | DL-2 mínima | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -159,14 +170,14 @@ coincidiera, la prueba fallaría y habría que revisarla.
 |---|---|
 | Tut. 4 P1.C, P4.A–C, P5, P6.B–C | tiempos de propagación y contaminación: fuera de DL-0 (DL-5) |
 | Tut. 4 P2.A | la entrada (esquema) y la respuesta son la misma expresión: sería tautológico |
-| Tut. 4 P2.B–C, P7 | configuración de MUX/FPGA: respuesta en texto, no la produce el motor |
+| Tut. 4 P7 | configuración de una FPGA: respuesta en texto, no la produce el motor (P2.B–C entran desde el cierre de DL-2) |
 | Tut. 3 P1.A, P2.A, P4–P5, P7 | esquemas de transistores y cuestiones eléctricas: fuera del laboratorio lógico |
 | Tut. 3 P1.B | la respuesta es la propia red de entrada negada; tautológico |
 | Tut. 5 P3 | mapas de Karnaugh con indiferentes: la solución publicada **no imprime la respuesta** (revisado en las dos copias del PDF en el zip); sin respuesta oficial no hay caso |
 | Hoja 2017 P2 | la función sale de una red de transistores (lectura eléctrica, fuera del laboratorio lógico) |
 | Hoja 2017 P4, P5 (elección de PU/PD) | la respuesta es qué red de transistores comprar; solo las formas simplificadas de P5.C, E y F entran como casos |
 | Hoja 2017 P9.C | conexión de un MUX: respuesta en un dibujo, no la produce el motor |
-| Tut. 5 P5–P6 | PLA y ROM dibujadas: pendientes de transcribir |
+| Tut. 5 P6.A, C, E y P7 | P6.A y P6.C tratan de la lectura de líneas y de picos (tiempos, DL-5); P6.E compara transistores; P7 pide dibujar transistores |
 | Tut. 5 P2.B–E | preguntas teóricas de respuesta en texto |
 
 ## 5. Pendiente

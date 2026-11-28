@@ -186,9 +186,9 @@ def expandir_a_canonica(expr: BoolExpr, variables_order: Sequence[str] | None = 
                         ) -> tuple[BoolExpr, list[Paso]]:
     """Expande una suma de productos a SOP canónica multiplicando por ``(X + X')`` (§5.2).
 
-    Si ``expr`` no es una suma de productos de literales, la canónica se obtiene
-    desde la tabla de verdad y así se dice en el único paso (la reescritura
-    algebraica general es de DL-1).
+    Si ``expr`` no es una suma de productos de literales, primero se lleva a una con
+    las leyes de DL-1 (definiciones, De Morgan, distributiva; cada paso verificado). Solo
+    si eso supera el tope de pasos, la canónica se obtiene de la tabla y así se dice.
     """
     names = _check_vars(variables_order if variables_order is not None else variables(expr))
     missing_vars = [v for v in variables(expr) if v not in names]
@@ -200,6 +200,10 @@ def expandir_a_canonica(expr: BoolExpr, variables_order: Sequence[str] | None = 
         return final, _verified([Paso("Constante: no hay términos que expandir", final)], ref)
     terms = _sop_terms(expr)
     if terms is None:
+        previos, sop = _a_dos_niveles(expr, "sop")
+        if sop is not None:
+            _, resto = expandir_a_canonica(sop, names)
+            return final, _verified(previos + resto[1:], ref)
         return final, _verified([
             Paso("La expresión no es una suma de productos de literales; la forma canónica se "
                  "obtiene de su tabla de verdad (" + sigma_texto(ref.minterms()) + ")", final)],
@@ -259,6 +263,35 @@ def expandir_a_canonica(expr: BoolExpr, variables_order: Sequence[str] | None = 
     return final, _verified(pasos, ref)
 
 
+def _a_dos_niveles(expr: BoolExpr, objetivo: str, max_pasos: int = 300
+                   ) -> tuple[list[Paso], BoolExpr | None]:
+    """Lleva ``expr`` a suma de productos (o producto de sumas) con las leyes de DL-1:
+    definiciones, De Morgan, doble negación y distributiva, cada paso verificado. Devuelve
+    los pasos (empezando por la expresión de partida) y la forma obtenida, o ``None`` si
+    se supera el tope (entonces la canónica sale de la tabla y se dice)."""
+    from academic_core.domain.digital.boolean.simplify import _Limite, _Motor
+    m = _Motor(expr, objetivo, max_pasos, 256)
+    try:
+        m.normalizar()
+        while True:
+            c = m.primera(m.p1)
+            if c is not None:
+                m.aplica(c)
+                continue
+            if not m.distribuir():
+                break
+    except _Limite:
+        return [], None
+    forma = _sop_terms(m.cur) if objetivo == "sop" else _pos_terms(m.cur)
+    if forma is None and not isinstance(m.cur, Const):
+        return [], None
+    nombre = "una suma de productos" if objetivo == "sop" else "un producto de sumas"
+    pasos = [Paso("Expresión de partida", expr)]
+    pasos += [Paso(f"{p.ley.nombre} (DL-1)", p.despues) for p in m.pasos]
+    pasos.append(Paso(f"Ya es {nombre}", m.cur))
+    return pasos, m.cur
+
+
 # -- expansión de un producto de sumas a canónica ------------------------------------
 
 def _pos_terms(e: BoolExpr) -> list[tuple[BoolExpr, ...]] | None:
@@ -279,8 +312,8 @@ def expandir_a_canonica_pos(expr: BoolExpr, variables_order: Sequence[str] | Non
     """Expande un producto de sumas a POS canónica sumando ``X·X'`` (= 0) por cada
     variable que le falta a cada suma y aplicando ``A + BC = (A + B)(A + C)``.
 
-    Si ``expr`` no es un producto de sumas de literales, la canónica se obtiene de la
-    tabla de verdad y así se dice en el único paso.
+    Si ``expr`` no es un producto de sumas de literales, primero se lleva a uno con las
+    leyes de DL-1; solo si eso supera el tope, la canónica sale de la tabla y se dice.
     """
     names = _check_vars(variables_order if variables_order is not None else variables(expr))
     missing_vars = [v for v in variables(expr) if v not in names]
@@ -292,6 +325,10 @@ def expandir_a_canonica_pos(expr: BoolExpr, variables_order: Sequence[str] | Non
         return final, _verified([Paso("Constante: no hay sumas que expandir", final)], ref)
     terms = _pos_terms(expr)
     if terms is None:
+        previos, pos = _a_dos_niveles(expr, "pos")
+        if pos is not None:
+            _, resto = expandir_a_canonica_pos(pos, names)
+            return final, _verified(previos + resto[1:], ref)
         return final, _verified([
             Paso("La expresión no es un producto de sumas de literales; la forma canónica se "
                  "obtiene de su tabla de verdad (" + pi_texto(ref.maxterms()) + ")", final)], ref)
@@ -346,3 +383,24 @@ def expandir_a_canonica_pos(expr: BoolExpr, variables_order: Sequence[str] | Non
                               + ", ".join(f"M{i}" for i in reps), final))
     pasos.append(Paso(f"Forma canónica {pi_texto(ref.maxterms())}", final))
     return final, _verified(pasos, ref)
+
+
+def digest_pasos(pasos: Iterable) -> str:
+    """Huella reproducible de una lista de pasos (``dl-steps/1``, §18.2 criterio 6).
+
+    Acepta pasos de canónicas (:class:`Paso`) y de álgebra (``rewrite.PasoAlgebra``):
+    se serializa la descripción o la ley y las expresiones con ``repr`` (forma canónica
+    del árbol, independiente de la notación de pantalla)."""
+    import hashlib
+    import json
+    filas = []
+    for p in pasos:
+        if isinstance(p, Paso):
+            filas.append(["paso", p.descripcion, repr(p.expr), p.fila])
+        else:
+            filas.append(["ley", p.ley.id, repr(p.antes), repr(p.despues), repr(p.sub_antes),
+                          repr(p.sub_despues), p.sustitucion, p.sentido])
+    texto = json.dumps({"schema": "dl-steps/1", "pasos": filas}, ensure_ascii=False,
+                       separators=(",", ":"))
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+

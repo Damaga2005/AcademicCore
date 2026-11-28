@@ -88,6 +88,8 @@ class DigitalKarnaughView(QWidget):
         self.tabla = QTableWidget()
         self.tabla.setAccessibleName("Mapa de Karnaugh")
         self.tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.tabla.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
+        self.tabla.setToolTip("Selecciona celdas y pulsa «Añadir selección como grupo»")
         self.solucion = QComboBox()
         self.solucion.setAccessibleName("Solución mínima mostrada")
         self.detalle = QPlainTextEdit()
@@ -106,6 +108,9 @@ class DigitalKarnaughView(QWidget):
         self.grupos.setPlaceholderText("Tus grupos: celdas separadas por comas, grupos por «;»")
         self.grupos.setAccessibleName("Tus grupos")
         self.btn_revisar = QPushButton("Revisar mis grupos")
+        self.btn_anadir = QPushButton("Añadir selección como grupo")
+        self.btn_anadir.setAccessibleName("Añadir las celdas seleccionadas del mapa como grupo")
+        self.btn_limpiar = QPushButton("Borrar grupos")
         self.veredicto = QLabel("")
         self.veredicto.setWordWrap(True)
         self.veredicto.setAccessibleName("Diagnóstico de tus grupos")
@@ -113,6 +118,8 @@ class DigitalKarnaughView(QWidget):
         lg = QVBoxLayout(caja_g)
         fila_g = QHBoxLayout()
         fila_g.addWidget(self.grupos, 1)
+        fila_g.addWidget(self.btn_anadir)
+        fila_g.addWidget(self.btn_limpiar)
         fila_g.addWidget(self.btn_revisar)
         lg.addLayout(fila_g)
         lg.addWidget(self.veredicto)
@@ -159,10 +166,33 @@ class DigitalKarnaughView(QWidget):
         lm.addWidget(self.btn_multi)
         lm.addWidget(self.multi_out, 1)
 
+        # -- otras realizaciones (§5.6) y Espresso (§5.5) ---------------------------------
+        self.real_tipo = QComboBox()
+        for k, label in digital_lab.REALIZACIONES:
+            self.real_tipo.addItem(label, k)
+        self.real_tipo.setAccessibleName("Tipo de realización")
+        self.real_sel = QLineEdit()
+        self.real_sel.setPlaceholderText("Selección del multiplexor, p. ej. A,B (vacío: todas menos la última)")
+        self.real_sel.setAccessibleName("Variables de selección del multiplexor")
+        self.btn_real = QPushButton("Calcular")
+        self.real_txt = QPlainTextEdit()
+        self.real_txt.setReadOnly(True)
+        self.real_txt.setFont(mono)
+        self.real_txt.setAccessibleName("Realización explicada")
+        caja_r = QWidget()
+        lr = QVBoxLayout(caja_r)
+        fila_r = QHBoxLayout()
+        fila_r.addWidget(self.real_tipo)
+        fila_r.addWidget(self.real_sel, 1)
+        fila_r.addWidget(self.btn_real)
+        lr.addLayout(fila_r)
+        lr.addWidget(self.real_txt, 1)
+
         self.abajo = QTabWidget()
         self.abajo.addTab(caja_g, "Tus grupos")
         self.abajo.addTab(caja_s, "Síntesis")
         self.abajo.addTab(caja_m, "Multisalida")
+        self.abajo.addTab(caja_r, "Otras realizaciones")
         caja = QGroupBox()
         QVBoxLayout(caja).addWidget(self.abajo)
 
@@ -180,6 +210,9 @@ class DigitalKarnaughView(QWidget):
         self.btn_sint.clicked.connect(self.sintetizar)
         self.btn_editor.clicked.connect(self._al_editor)
         self.btn_multi.clicked.connect(self.minimizar_juntas)
+        self.btn_anadir.clicked.connect(self.anadir_seleccion)
+        self.btn_limpiar.clicked.connect(self.grupos.clear)
+        self.btn_real.clicked.connect(self.calcular_realizacion)
 
     # -- acciones ------------------------------------------------------------------------
     def resolver(self) -> None:
@@ -280,3 +313,30 @@ class DigitalKarnaughView(QWidget):
             self.multi_out.setPlainText(digital_lab.multisalida(self.multi_in.toPlainText()))
         except AcademicCoreError as exc:
             self.multi_out.setPlainText("✘ " + _msg(exc))
+
+    def celdas_seleccionadas(self) -> list[int]:
+        out = []
+        for it in self.tabla.selectedItems():
+            tip = it.toolTip()
+            if tip.startswith("celda "):
+                out.append(int(tip.split()[1]))
+        return sorted(out)
+
+    def anadir_seleccion(self) -> None:
+        """Las celdas seleccionadas con el ratón pasan a ser un grupo de «Tus grupos»."""
+        cs = self.celdas_seleccionadas()
+        if not cs:
+            self.veredicto.setText("Selecciona antes algunas celdas del mapa.")
+            return
+        actual = self.grupos.text().strip()
+        nuevo = ",".join(map(str, cs))
+        self.grupos.setText(f"{actual}; {nuevo}" if actual else nuevo)
+        self.tabla.clearSelection()
+
+    def calcular_realizacion(self) -> None:
+        try:
+            self.real_txt.setPlainText(digital_lab.realizacion(
+                self.entrada.text(), self.real_tipo.currentData(), self.real_sel.text()))
+        except AcademicCoreError as exc:
+            self.real_txt.setPlainText("✘ " + _msg(exc))
+

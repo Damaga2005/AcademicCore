@@ -132,9 +132,10 @@ class MapaK:
     def celdas_de(self, imp: Implicante) -> tuple[int, ...]:
         return imp.minterminos()
 
-    def texto(self, grupos: Sequence[Implicante] = ()) -> str:
-        """Mapa en texto; con grupos, cada celda lleva las letras de los grupos que la cubren."""
-        letras = "abcdefghijklmnopqrstuvwxyz"
+    def texto(self, grupos: Sequence[Implicante] = (), letras: str | None = None) -> str:
+        """Mapa en texto; con grupos, cada celda lleva las letras de los grupos que la cubren
+        (``letras[i]`` para el grupo ``i``; por defecto a, b, c…)."""
+        letras = letras or "abcdefghijklmnopqrstuvwxyz"
         cab_c, cab_f = "".join(self.vars_col), "".join(self.vars_fil)
         w = max(3, self.k_col + 1, len(grupos) + 2)
         out = []

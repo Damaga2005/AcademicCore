@@ -47,13 +47,14 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 | DL0-18 | Notación Σm/ΠM y conversión entre ellas (§5.1, §5.2) | `sigma_texto`, `pi_texto`, `sigma_a_pi`, `parse_function` | `test_textos_sigma_pi_y_complemento`, `test_parse_function_*` | — | hecho |
 | DL0-19 | Lectura de `Σm(…)`, `ΠM(…)`, `+d(…)`, cabecera `F(A,B,C)=` (§4.2) | `parse_function` | `test_parse_function_sigma_pi_y_cabecera`, `test_parse_function_errores` (9), ajuste de posición | — | hecho |
 | DL0-20 | Pasos «tabla → función» (§5.2) | `tabla_a_funcion_pasos` | `test_tabla_a_funcion_pasos` | cada paso verificado al construirse | hecho |
-| DL0-21 | Expansión a canónica con pasos (§5.2) | `expandir_a_canonica` (SOP, `X + X'`), `expandir_a_canonica_pos` (POS, `X·X'`) | `test_expandir_a_canonica_*` (150), `test_expandir_pos_*` (150) | cada paso verificado | hecho desde suma de productos y desde producto de sumas; cualquier otra forma → canónica por tabla, declarado en el paso (la reescritura general es DL-1) |
+| DL0-21 | Expansión a canónica con pasos (§5.2) | `expandir_a_canonica` (SOP, `X + X'`), `expandir_a_canonica_pos` (POS, `X·X'`) | `test_expandir_a_canonica_*` (150), `test_expandir_pos_*` (150) | cada paso verificado | hecho desde cualquier forma: desde el cierre de 2026-11-28 una expresión que no es SOP/POS se lleva a ella con las leyes de DL-1 (definiciones, De Morgan, distributiva; cada paso verificado) y solo si se supera el tope se recurre a la tabla, y se dice (`test_canonica_desde_cualquier_forma_con_pasos_de_dl1`, 120 expresiones × SOP/POS) |
 | DL0-22 | Ninguna demostración sin verificar (§18.2 criterio 2) | `_verified` → `StepVerificationError` (`AC-INT-001`) | `test_la_verificacion_de_pasos_falla_cerrada` | — | hecho. La verificación detectó un defecto real durante el desarrollo (un minitérmino suelto se comparaba con F) |
-| DL0-23 | Digest reproducible (§18.2 criterio 6) | `TruthTable.digest` (`dl-truth-table/1`) | `test_digest_determinista_y_sensible` | — | hecho para tablas; no para pasos |
+| DL0-23 | Digest reproducible (§18.2 criterio 6) | `TruthTable.digest` (`dl-truth-table/1`), `canonical.digest_pasos` (`dl-steps/1`), `Simplificacion.digest` | `test_digest_determinista_y_sensible`, `test_digest_de_pasos_reproducible_y_sensible` | — | hecho para tablas y, desde el cierre de 2026-11-28, para trazas de pasos |
 | DL0-24 | Ida y vuelta texto ↔ árbol (§18.1) | `to_text` | `test_parse_de_to_text_es_identidad` (400 × 4 variantes), fuzz | — | hecho en lo probado. Defecto encontrado y corregido: `O·R`, `N·O·T` yuxtapuestos se imprimían como palabra clave |
 | DL0-25 | Doradas de libro: semisumador, sumador completo, mux 2:1, decodificador 2:4 (§18.1) | — | `test_semisumador_y_sumador_completo`, `test_multiplexor_2_a_1_y_decodificador_2_a_4` | definición aritmética con enteros | hecho (no son regla 11: no hay fuente oficial citada) |
 | DL0-26 | DRC básico (§6.4) | `domain/digital/drc.py`, `DigitalDesign.drc()` | `test_dl0_drc.py` (22), DRC-10 en `test_dl0_cierre.py` | tabla de verdad por puerta (DRC-10) | hecho: las 8 reglas aplicables de §6.4 y DRC-11; DRC-02 y DRC-08 no aplicables al formato (ver §3) |
-| DL0-27 | Validación contra soluciones oficiales (AGENTS.md regla 11) | entradas públicas de `boolean` | `tests/test_dl0_validacion_oficial_mit6004.py` (30) | respuesta oficial evaluada por el lector y por un oráculo de Python | hecho en el alcance de DL-0: los 20 casos con soporte coinciden, 0 discrepan. 6 casos piden SOP mínima (DL-2) y siguen «sin soporte». Solo tutoriales resueltos, ningún examen. Ver §4 |
+| DL0-27 | Validación contra soluciones oficiales (AGENTS.md regla 11) | entradas públicas de `boolean` | `tests/test_dl0_validacion_oficial_mit6004.py` (30) | respuesta oficial evaluada por el lector y por un oráculo de Python | hecho: los 20 casos de DL-0 coinciden; los 6 que pedían la SOP mínima se resolvieron con DL-1/DL-2 y coinciden (catálogo actual: 63 en el alcance, 62 coinciden, 1 discrepa por un error de la solución oficial). Solo tutoriales resueltos, ningún examen. Ver §4 |
+| DL0-29 | Vista de la tabla de verdad (§5.1): filas numeradas, Σm y ΠM a la vez, orden binario/Gray, columnas intermedias, resaltar unos o ceros, **editar la salida con un clic**, exportar, tabla del circuito del editor | `ui/digital_truth_view.py` (pestaña «Tabla de verdad»), `digital_lab.tabla`, `funcion_desde_valores` | `tests/test_dl0_ui_tabla.py` (4) | — | hecho en el cierre de 2026-11-28; la exportación copia al portapapeles (CSV, Markdown, LaTeX); a imagen es DL-10 |
 | DL0-28 | Ninguna prueba F8-Q cambia (§18.2 criterio 8) | F8-Q sin tocar | `tests/test_f8q*.py`, guardianes `0cf3554` (`tests/f8q_intacto.py`) | — | hecho en local (§5) |
 
 ## 3. DRC (DL0-26)
@@ -79,8 +80,9 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 Catálogo: [`DIGITAL_VALIDACION_OFICIAL.md`](DIGITAL_VALIDACION_OFICIAL.md). Fuente: soluciones de
 los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), con huellas SHA-256.
 
-- En el alcance: 26. **Coinciden: 20**. Discrepan: 0. **Sin soporte: 6** (piden la SOP mínima,
-  que es DL-2). Excluidos con motivo: 8 grupos (tiempos, CMOS eléctrico, casos tautológicos…).
+- En DL-0 (2026-11-27): 26 en el alcance, 20 coincidían y 6 «sin soporte» (pedían la SOP
+  mínima). Esos 6 se resolvieron con DL-1/DL-2; el catálogo actual (2026-11-28) tiene 63 casos:
+  62 coinciden y 1 discrepa (W17-P10-C, error de la solución oficial).
 - Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q
   -p no:cacheprovider` → 30 passed (incluye la sincronía con el catálogo y una prueba del
   oráculo).

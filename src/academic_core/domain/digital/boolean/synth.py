@@ -48,6 +48,8 @@ OBJETIVOS_SINTESIS = {
     "or_and": "dos niveles OR-AND (POS mínima)",
     "nand": "solo NAND (desde la SOP mínima)",
     "nor": "solo NOR (desde la POS mínima)",
+    "aoi": "AND-OR-INVERT (AOI: la SOP mínima de F' y un NOR final)",
+    "oai": "OR-AND-INVERT (OAI: la POS mínima de F' y un NAND final)",
 }
 MAX_PUERTAS_EDITOR = 60   # el editor admite 64 elementos (entradas incluidas)
 
@@ -268,13 +270,22 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
     nombres = tuple(nombres)
     unos, indif = tuple(sorted(set(unos))), tuple(sorted(set(indiferentes)))
     n = len(nombres)
-    forma = "sop" if objetivo in ("and_or", "nand") else "pos"
-    r = quine_mccluskey(n, unos, indif, nombres=nombres, forma=forma, criterio=criterio,
+    inverso = objetivo in ("aoi", "oai")
+    forma = "sop" if objetivo in ("and_or", "nand", "aoi") else "pos"
+    base = unos
+    if inverso:   # AOI/OAI realizan F = (G)' con G la forma mínima de F'
+        base = tuple(i for i in range(1 << n) if i not in set(unos) | set(indif))
+    r = quine_mccluskey(n, base, indif, nombres=nombres, forma=forma, criterio=criterio,
                         not_gratis=not_gratis)
     sol = r.minima
     cuidado = set(range(1 << n)) - set(indif)
-    F = sol.expr
-    pasos = [PasoSintesis(f"{'SOP' if forma == 'sop' else 'POS'} mínima (Quine-McCluskey)", F)]
+    F = Not(sol.expr) if inverso else sol.expr
+    nombre_forma = "SOP" if forma == "sop" else "POS"
+    if inverso:
+        pasos = [PasoSintesis(f"F = (G)', con G = {nombre_forma} mínima de F' (Quine-McCluskey "
+                              "sobre los ceros)", F)]
+    else:
+        pasos = [PasoSintesis(f"{nombre_forma} mínima (Quine-McCluskey)", F)]
     c = _Constructor(nombres, fan_in)
     terms = [p.literales_de(nombres, forma) for p in sol.implicantes]
 
@@ -283,15 +294,30 @@ def sintetizar(nombres: Sequence[str], unos: Iterable[int], indiferentes: Iterab
 
     salida: str | None = None
     constante: int | None = None
-    familia = {"and_or": "NOT", "or_and": "NOT", "nand": "NAND", "nor": "NOR"}[objetivo]
+    familia = {"nand": "NAND", "nor": "NOR"}.get(objetivo, "NOT")
 
     def lit_red(v: str, neg: bool) -> str:
         return c.inversor(v, familia) if neg else v
 
-    if isinstance(F, Const):
-        constante = F.value
+    if isinstance(sol.expr, Const):
+        constante = (1 - sol.expr.value) if inverso else sol.expr.value
     elif any(not t for t in terms):          # término sin literales: función constante
         constante = 1 if forma == "sop" else 0
+        constante = 1 - constante if inverso else constante
+    elif inverso:
+        prim, fin = ("AND", "NOR") if forma == "sop" else ("OR", "NAND")
+        if len(terms) > 1:
+            nets = [c.ancha(prim, [lit_red(v, ng) for v, ng in t]) if len(t) > 1
+                    else lit_red(*t[0]) for t in terms]
+            salida = c.ancha(fin, nets)
+        else:
+            t = terms[0]
+            if len(t) > 1:
+                salida = c.ancha("NAND" if prim == "AND" else "NOR",
+                                 [lit_red(v, ng) for v, ng in t])
+            else:
+                v, ng = t[0]
+                salida = v if ng else c.inversor(v, "NOT")
     elif objetivo in ("and_or", "or_and"):
         prim, seg = ("AND", "OR") if forma == "sop" else ("OR", "AND")
         nets = [c.ancha(prim, [lit_red(v, ng) for v, ng in t]) if len(t) > 1 else lit_red(*t[0])

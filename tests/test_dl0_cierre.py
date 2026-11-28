@@ -265,7 +265,9 @@ def test_expandir_pos_casos_especiales_y_propiedad():
     _, p = expandir_a_canonica_pos(parse_expr("(A + A' + B)(A + C)"))
     assert "vale 1 (X + X' = 1)" in p[1].descripcion
     _, p = expandir_a_canonica_pos(parse_expr("AB + C"))
-    assert len(p) == 1 and "tabla de verdad" in p[0].descripcion
+    # desde el cierre de 2026-11-28 se lleva a producto de sumas con las leyes de DL-1
+    assert p[1].descripcion.startswith("Distributiva") and not any(
+        "tabla de verdad" in x.descripcion for x in p)
     rng = random.Random(43)
     for _ in range(150):
         sums = []

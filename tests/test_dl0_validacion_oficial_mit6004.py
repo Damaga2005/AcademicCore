@@ -425,10 +425,62 @@ def test_dl2_w17_p10_c_el_oraculo_de_python_confirma_la_discrepancia():
     assert cof == py_minterms("(A + C)'", ("A", "C")) != py_minterms("(A*C)'", ("A", "C"))
 
 
+# Cierre de DL-2 (2026-11-28): multiplexor (Shannon), PLA y ROM.
+MUX = [
+    ("T04-P2B", "AB", "T:0110", ("A", "B"), ("0", "1", "1", "0")),
+    ("W17-P9-C", "XYB", "T:01110001", ("X", "Y"), ("B", "1", "0", "B")),
+    ("T05-P1C-MUX", "ABC", "T:10011101", ("A", "B"), ("C'", "C", "1", "C")),
+]
+
+
+@pytest.mark.parametrize("cid,names,entrada,sel,official", MUX, ids=[c[0] for c in MUX])
+def test_dl2_entradas_de_datos_del_multiplexor(cid, names, entrada, sel, official):
+    """T04 P2.B (XOR con C0..C3 constantes; la respuesta no depende del orden A/B, que es
+    simétrica en XOR), W17 P9.C (B_OUT con un MUX 4:1, B = B_IN), T05 P1.C (F con un MUX
+    4:1 y selección A, B). El motor calcula las entradas con la expansión de Shannon."""
+    from academic_core.domain.digital.boolean.techmap import a_multiplexor
+    m = a_multiplexor(tuple(names), _ones_de(names, entrada), seleccion=sel)
+    assert tuple(e.dato for e in m.entradas) == tuple(parse_expr(x) for x in official), cid
+
+
+def test_dl2_t04_p2c_cualquier_funcion_de_2_variables_con_constantes():
+    """T04 P2.C: «Yes»: con la selección en A y B, las 16 funciones se hacen con constantes."""
+    from academic_core.domain.digital.boolean.techmap import a_multiplexor
+    for f in range(16):
+        m = a_multiplexor("AB", [r for r in range(4) if (f >> r) & 1], seleccion=("A", "B"))
+        assert all(e.tipo == "constante" for e in m.entradas)
+
+
+def test_dl2_t05_p5a_pla_minima():
+    """T05 P5.A: términos de la PLA A y A'·B·C (lectura oficial) → mínima oficial A + B·C."""
+    ones = truth_table(parse_expr("A + A'*B*C"), ("A", "B", "C")).minterms()
+    assert parse_expr("A + B*C") in [s.expr for s in _qm("ABC", ones).soluciones]
+
+
+#: lectura nuestra de la ROM de T05 P6: filas con transistor en la columna de Z
+#: (de arriba abajo: ABC, ABC', AB'C, AB'C', A'BC, A'BC', A'B'C, A'B'C')
+ROM_T05_P6 = (1, 1, 1, 0, 1, 1, 0, 0)
+
+
+def test_dl2_t05_p6b_rom_a_funcion():
+    filas = (7, 6, 5, 4, 3, 2, 1, 0)
+    ones = sorted(f for f, b in zip(filas, ROM_T05_P6) if b)
+    engine = sop_canonica(truth_table_from_indices(("A", "B", "C"), ones))
+    assert engine == parse_expr("A*B*C + A*B*C' + A*B'*C + A'*B*C + A'*B*C'")
+
+
+def test_dl2_t05_p6d_quedan_dos_lineas_de_palabra():
+    """T05 P6.D: la función se reduce a B + AC: quedan dos líneas de palabra."""
+    ones = official_minterms("A*B*C + A*B*C' + A*B'*C + A'*B*C + A'*B*C'", ("A", "B", "C"))
+    r = _qm("ABC", ones)
+    assert r.minima.expr == parse_expr("B + A*C") and r.minima.coste.terminos == 2
+
+
 DL2_IDS = ({c[0] for c in MINIMAS}
            | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
-              "W17-P10-A"})
+              "W17-P10-A"}
+           | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"})
 
 
 # =====================================================================================

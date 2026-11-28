@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-11-28 - Diseño Digital: cierre de huecos de DL-0, DL-1 y DL-2
+
+- **DL-0**: la expansión a canónica desde cualquier forma usa las leyes de DL-1 (antes, la
+  tabla); huella reproducible de trazas de pasos (`digest_pasos`, `dl-steps/1`); pestaña
+  «Tabla de verdad» (`ui/digital_truth_view.py`): filas numeradas, Σm y ΠM, binario/Gray,
+  columnas intermedias, resaltar, editar la salida con un clic, copiar en CSV/Markdown/LaTeX y
+  tabla del circuito del editor.
+- **DL-1**: indiferentes en la reducción algebraica (`simplificar_funcion`, §4.8); la pestaña
+  «Álgebra» acepta `Σm(…) + d(…)`.
+- **DL-2**: Espresso (`boolean/espresso.py`, hasta 20 variables, verificado y declarado no
+  certificado); síntesis AOI/OAI; `boolean/techmap.py` (multiplexor por Shannon,
+  decodificador + OR, ROM); `boolean/multinivel.py` (división algebraica, núcleos,
+  subexpresiones comunes, coste dos niveles frente a multinivel); mapas multisalida en
+  paralelo; grupos de Karnaugh con el ratón; subpestaña «Otras realizaciones».
+- Regla 11: 7 casos más (multiplexores T04 P2.B–C, W17 P9.C, T05 P1.C; PLA y ROM de T05 P5–P6):
+  catálogo con 63 casos, 62 coinciden y 1 discrepa (W17-P10-C).
+- Fuera, por depender de otras fases: bloques MUX/decodificador/ROM dibujables (DL-9),
+  exportar a imagen (DL-10), DRC en vivo (DL-3), explicación E0 (DL-7), LUT de k entradas.
+- Pruebas ajustadas: dos de DL-0 que fijaban «la canónica sale de la tabla»; la lista de
+  pestañas de `test_single_primary.py`; la de síntesis de DL-2 que recorre los objetivos.
+- Comprobaciones: 6 de 6 mutaciones nuevas detectadas. Regresión dirigida de 52 ficheros →
+  1701 passed, 2 failed (la prueba de síntesis no conocía AOI/OAI; corregida y repetida:
+  pasa), 1 xfailed. Suite completa y CI de GitHub: no ejecutadas.
+
 ## 2026-11-27 - Diseño Digital, DL-2: Karnaugh, Quine-McCluskey + Petrick y síntesis
 
 - `boolean/qm.py`: Quine-McCluskey con tabulación explicada, tabla de cobertura, esenciales,
