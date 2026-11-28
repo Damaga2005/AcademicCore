@@ -824,7 +824,7 @@ def calc_led_serie(vs: str, vf: str, i_f: str, serie: str = "E24"):
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
-    "CI-CALC-umbral-mos", "dispositivos", "Umbral del MOS: φ_F, C_ox, γ y V_T(V_SB)",
+    "CI-CALC-umbral-mos", "dispositivos", "Umbral del MOS: φ_F, C_ox, γ y V_T(V_SB), V_SB de cualquier signo",
     (("NA", "cm-3|m-3"), ("tox", "nm"), ("VSB", "V"), ("VFB", "V"), ("T", "K")),
     ("phiF", "Cox", "gamma", "Vt0", "Vt"),
     "φ_F = V_T ln(N_A/n_i); γ = √(2qε_sN_A)/C_ox; V_T = V_FB + 2φ_F + γ√(2φ_F+V_SB)",
@@ -841,12 +841,17 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
     VSB = _q(vsb, "V", "VSB")
     T = _temperatura(t, "T")
     NI = _ni(ni)
-    if NA <= 0 or Tox <= 0 or VSB < 0:
-        raise EntradaInvalida("NA > 0, tox > 0 y VSB ≥ 0")
+    if NA <= 0 or Tox <= 0:
+        raise EntradaInvalida("NA > 0 y tox > 0")
     tr = Traza()
     with con_precision():
         vt = K_B * T / Q_C
         phi_f = vt * (NA / NI).ln()
+    # 2026-11-28: V_SB < 0 (sustrato en directa respecto a la fuente) baja el umbral; vale mientras
+    # 2φ_F + V_SB > 0 (antes se rechazaba todo V_SB < 0)
+    if 2 * phi_f + VSB <= 0:
+        raise EntradaInvalida(f"2φ_F + V_SB = {2 * phi_f + VSB} V ≤ 0: fuera del modelo de vaciamiento")
+    with con_precision():
         cox = EPS_OX * EPS0 / Tox
         eps_s = EPS_SI * EPS0
         gamma = decimal_sqrt(2 * Q_C * eps_s * NA) / cox
@@ -861,7 +866,8 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
                  motivo="γ mide cuánto cambia el umbral con la carga de vaciamiento del sustrato")
         tr.anade("umbral", "V_T = V_FB + 2φ_F + γ·√(2φ_F + V_SB)",
                  despues=f"V_T0 = {vt0} V; V_T({VSB} V) = {vt_t} V",
-                 motivo="con V_SB > 0 hace falta más carga de vaciamiento: sube el umbral (efecto cuerpo)")
+                 motivo=("con V_SB > 0 hace falta más carga de vaciamiento: sube el umbral (efecto cuerpo)"
+                         if VSB >= 0 else "con V_SB < 0 (directa) hace falta menos carga: baja el umbral"))
     # segundo camino: la puerta que produce ψ_s = 2φ_F + V_SB, resolviendo ψ_s(V_GB) por bisección
     with con_precision():
         qd = lambda psi: decimal_sqrt(2 * Q_C * eps_s * NA * psi)
@@ -882,6 +888,112 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
                  "dVt": vt_t - vt0},
                 f"NA={na}, tox={tox}, VSB={vsb}", tr, ok, det, "V",
                 hipotesis=("sustrato uniforme", "sin carga de óxido", "puerta n⁺-poli por defecto"))
+
+
+def _cox(txt: str) -> Decimal:
+    """C_ox en F/m² a partir de «2.3e-7 F/cm2», «2.3e-3 F/m2» o un número en F/m²."""
+    import re
+    m = re.fullmatch(r"\s*([+-]?\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?)\s*(F/cm2|F/cm²|F/m2|F/m²)?\s*", str(txt))
+    if not m:
+        raise EntradaInvalida(f"C_ox: «{str(txt)[:30]}»; escribe p. ej. «2.3e-7 F/cm2»")
+    v = Decimal(m.group(1).replace(",", "."))
+    if m.group(2) and "cm" in m.group(2):
+        v = v * Decimal(10000)
+    return _positivo(v, "C_ox")
+
+
+registra(Calculadora(
+    "CI-CALC-mos-vaciamiento", "dispositivos", "Vaciamiento bajo la puerta del MOS: φ_s y x_d(V_GB)",
+    (("Cox", "F/cm2|F/m2"), ("gamma", "V^1/2"), ("V", "V"), ("eps_s", "1")),
+    ("phis", "xd"),
+    "V_GB − V_FB = φ_s + γ√φ_s; x_d = (ε_s/C_ox)·(√(1 + 4(V_GB−V_FB)/γ²) − 1)",
+    "aproximación de vaciamiento, sin inversión (φ_s < 2φ_F), sustrato uniforme",
+    "bisección de φ_s en V = φ_s + γ√φ_s y x_d = 2ε_s√φ_s/(γ·C_ox)", "DE"))
+
+
+def calc_mos_vaciamiento(cox: str, gamma: str, v: str, eps_s: str | None = None):
+    """Profundidad de vaciamiento bajo la puerta con ``v`` = V_GB − V_FB > 0 (vaciamiento), a
+    partir de C_ox y γ (los datos que suele dar un examen). No comprueba la inversión: φ_s < 2φ_F
+    queda como hipótesis (sin N_A no se conoce φ_F)."""
+    calc = CALC["CI-CALC-mos-vaciamiento"]
+    C = _cox(cox)
+    G = _positivo(_num(gamma, "γ"), "γ")
+    V = _q(v, "V", "V_GB − V_FB")
+    E = (_positivo(_num(eps_s, "ε_s"), "ε_s") if eps_s is not None else EPS_SI) * EPS0
+    if V <= 0:
+        raise EntradaInvalida("V_GB − V_FB ≤ 0: no hay vaciamiento (acumulación o banda plana)")
+    tr = Traza()
+    with con_precision():
+        raiz = decimal_sqrt(1 + 4 * V / (G * G))
+        xd = E / C * (raiz - 1)
+        phis = ((raiz - 1) * G / 2) ** 2
+        tr.anade("vaciamiento", "V_GB − V_FB = φ_s + γ√φ_s ⇒ √φ_s = (γ/2)(√(1 + 4V/γ²) − 1)",
+                 despues=f"φ_s = {phis} V", motivo="en vaciamiento la caída en el óxido es γ√φ_s")
+        tr.anade("xd", "x_d = (ε_s/C_ox)(√(1 + 4V/γ²) − 1)", despues=f"x_d = {xd} m",
+                 motivo="x_d = √(2ε_sφ_s/(qN_A)) con qN_A = γ²C_ox²/(2ε_s)")
+        lo, hi = Decimal(0), V
+        for _ in range(200):
+            mid = (lo + hi) / 2
+            if mid + G * decimal_sqrt(mid) < V:
+                lo = mid
+            else:
+                hi = mid
+        phi2 = (lo + hi) / 2
+        xd2 = 2 * E * decimal_sqrt(phi2) / (G * C)
+        ok = _cerca(phi2, phis, Decimal("1e-20")) and _cerca(xd2, xd, Decimal("1e-20"))
+    return _res(calc, "x_d = (ε_s/C_ox)(√(1 + 4(V_GB−V_FB)/γ²) − 1)", {"phis": phis, "xd": xd},
+                f"Cox={cox}, γ={gamma}, V_GB−V_FB={v}", tr, ok,
+                "φ_s por bisección coincide" if ok else "DIFIERE", "V/m",
+                hipotesis=("vaciamiento sin inversión (φ_s < 2φ_F)", "sustrato uniforme"))
+
+
+registra(Calculadora(
+    "CI-CALC-vt-cuerpo", "dispositivos", "Efecto cuerpo: V_T(V_BS) con V_T0, γ y 2φ_F",
+    (("VT0", "V"), ("gamma", "V^1/2"), ("2phiF", "V"), ("VBS", "V")),
+    ("Vt", "dVt"),
+    "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F)) (NMOS; V_BS > 0 en directa baja el umbral)",
+    "aproximación de vaciamiento, 2φ_F − V_BS > 0, sustrato uniforme",
+    "tensión de puerta que da ψ_s = 2φ_F − V_BS con V_FB = V_T0 − 2φ_F − γ√(2φ_F), por bisección", "DE"))
+
+
+def calc_vt_cuerpo(vt0: str, gamma: str, phi2: str, vbs: str):
+    """Umbral con efecto cuerpo para cualquier signo de V_BS (NMOS) a partir de V_T0, γ y 2φ_F."""
+    calc = CALC["CI-CALC-vt-cuerpo"]
+    VT0 = _q(vt0, "V", "V_T0")
+    G = _positivo(_num(gamma, "γ"), "γ")
+    P2 = _positivo(_q(phi2, "V", "2φ_F"), "2φ_F")
+    VBS = _q(vbs, "V", "V_BS")
+    if P2 - VBS <= 0:
+        raise EntradaInvalida(f"2φ_F − V_BS = {P2 - VBS} V ≤ 0: fuera del modelo de vaciamiento")
+    tr = Traza()
+    with con_precision():
+        vt = VT0 + G * (decimal_sqrt(P2 - VBS) - decimal_sqrt(P2))
+        tr.anade("cuerpo", "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F))",
+                 despues=f"V_T = {vt} V (ΔV_T = {vt - VT0} V)",
+                 motivo=("con V_BS > 0 (directa) hace falta menos carga de vaciamiento: baja el umbral"
+                         if VBS > 0 else "con V_BS < 0 (inversa) sube el umbral"))
+        vfb = VT0 - P2 - G * decimal_sqrt(P2)
+        objetivo = P2 - VBS
+        lo, hi = vfb - 10, vfb + 10 + objetivo + G * decimal_sqrt(objetivo)
+        for _ in range(250):          # V_GB que lleva ψ_s a 2φ_F − V_BS
+            mid = (lo + hi) / 2
+            lo_p, hi_p = Decimal(0), objetivo * 2 + 10
+            for _ in range(200):
+                m2 = (lo_p + hi_p) / 2
+                if vfb + m2 + G * decimal_sqrt(m2) < mid:
+                    lo_p = m2
+                else:
+                    hi_p = m2
+            if (lo_p + hi_p) / 2 < objetivo:
+                lo = mid
+            else:
+                hi = mid
+        vt2 = (lo + hi) / 2 + VBS                  # V_GS = V_GB + V_BS
+        ok = _cerca(vt2, vt, Decimal("1e-15"))
+    return _res(calc, "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F))", {"Vt": vt, "dVt": vt - VT0},
+                f"VT0={vt0}, γ={gamma}, 2φF={phi2}, VBS={vbs}", tr, ok,
+                "V_GB por bisección coincide" if ok else "DIFIERE", "V",
+                hipotesis=("NMOS", "aproximación de vaciamiento"))
 
 
 # ---------------------------------------------------------------------------

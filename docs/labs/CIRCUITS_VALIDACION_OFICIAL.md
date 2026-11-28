@@ -306,3 +306,23 @@ corrección general. Es una sola cifra impresa; no se afirma corrección general
   no lineales, fuentes dependientes, jerarquía ni corrección general; la traza
   no se persiste en esta entrega. Otros apartados de 6.003/Anexo B.6 ya
   catalogados arriba siguen con su estado previo (no se han recontado aquí).
+
+## MIT 6.012 final de otoño de 2005, P2(f)(g) (2026-11-28)
+
+Antes NO SOPORTADO («`calc_umbral_mos` rechaza VSB < 0»). La solución (`final_soln.pdf`, OCW, escaneada) se leyó en imagen el 2026-11-28; usa
+datos distintos de los del enunciado del zip (C_ox = 2,3e-7 F/cm², γ = 0,79 V^½, V_T0 = 0,6 V, 2φ_p = 0,8 V), y V_FB = −0,95 V es su respuesta
+de 2(c), que se arrastra como dato. Calculadoras nuevas del motor: `calc_mos_vaciamiento` (x_d bajo la puerta a partir de C_ox, γ y V_GB − V_FB)
+y `calc_vt_cuerpo` (V_T con efecto cuerpo para cualquier signo de V_BS); `calc_umbral_mos` admite V_SB < 0 mientras 2φ_F + V_SB > 0.
+
+| Apartado | Oficial | Motor | Resultado |
+|---|---|---|---|
+| P2(f) x_d | 0,037 µm | 0,0367 µm (`calc_mos_vaciamiento`) | coincide (2 %) |
+| P2(f) A_E = W(x_j − x_d) | 2,1e-8 cm² | 2,13e-8 cm² | coincide (3 %) |
+| P2(f) I_C | 0,13 µA | 0,12 µA (`calc_is_diodo` con A_E de 2f) | **DISCREPANCIA** (`xfail` estricto): la solución escala por 2,1e-8/2,3e-8, pero su A_E(2d) es 2,5e-8 |
+| P2(g) V_GS máx. | 0,25 V | 0,247 V (`calc_vt_cuerpo`, datos impresos) | coincide (±5 mV) |
+
+Con la física (`calc_umbral_mos`, N_A = 1e17, t_ox = 15 nm, V_FB = −0,95 V) P2(g) da 0,266 V: 2φ_F físico es 0,833 V y la solución lo redondea a
+0,8 V. Queda documentado en la prueba, no se ajusta el motor. Ficheros: `test_circuits_mit_ocw_6012_final_fall05_motor2.py` (catálogo 7 OK, 2
+DISCREPANCIA, 1 NO SOPORTADO) y `test_circuits_mit_ocw_6012_q2_finales_motor.py` (34 apartados: 12 OK, 5 DISCREPANCIA, 17 NO SOPORTADO). El catálogo
+de este último sigue marcando P2(d) como NO SOPORTADO aunque `_motor2.py` lo resuelve: los dos catálogos se cuentan por fichero y no se han unificado.
+Pruebas propias de las calculadoras: `test_circuits_ci34_mos_cuerpo_vaciamiento.py` (22; oráculo en coma flotante y coherencia entre calculadoras).

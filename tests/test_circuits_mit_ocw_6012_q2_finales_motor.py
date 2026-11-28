@@ -61,8 +61,8 @@ CATALOGO = {
     ("final_fall05", "P2(c) VFB"): (OK, "calc_mos_estructura con phi_g=0,55 V"),
     ("final_fall05", "P2(d) Ic"): (NS, "corriente de colector del BJT lateral desde la fisica: sin entrada"),
     ("final_fall05", "P2(e) tau"): (OK, "calc_capacidad_difusion"),
-    ("final_fall05", "P2(f) xd, Ic'"): (NS, "vaciamiento bajo puerta con VBS: sin entrada"),
-    ("final_fall05", "P2(g) VT cuerpo"): (NS, "calc_umbral_mos rechaza VSB<0 (polarizacion directa del cuerpo)"),
+    ("final_fall05", "P2(f) xd, Ic'"): (DISC, "2026-11-28: xd = 0,037 um coincide (calc_mos_vaciamiento); Ic' = 0,13 uA impreso frente a 0,12 uA (la solucion divide por 2,3e-8 y no por su AE(2d) = 2,5e-8)"),
+    ("final_fall05", "P2(g) VT cuerpo"): (OK, "2026-11-28: calc_vt_cuerpo con los datos impresos (VT0 = 0,6, gamma = 0,79, 2phi = 0,8) da 0,247 V; antes calc_umbral_mos rechazaba VSB<0"),
     ("final_fall05", "P3 gm6"): (OK, "calc_mos_ps"),
     ("final_fall05", "P3 resto"): (NS, "el circuito de la figura no esta reconstruido"),
     ("final_fall05", "P4 DRAM"): (NS, "escritura/lectura de celda DRAM: sin entrada"),
@@ -204,10 +204,21 @@ def test_final_fall05_p2e_tiempo_de_transito():
     assert float(r.valor["Q"]) / 1e-6 == pytest.approx(5.6e-12, rel=0.01)       # Q = tau*I -> tau impreso 5,6 ps
 
 
-def test_final_fall05_p2g_el_motor_rechaza_cuerpo_en_directa():
-    """Oficial VT'=0,25 V con VBS=+0,6 V (directa). El motor exige VSB>=0: falla cerrado, no inventa un valor."""
-    with pytest.raises(Exception):
-        X.calc_umbral_mos("1e17 cm-3", "15 nm", "-0.6 V", vfb="-0.95 V", ni="1e10 cm-3")
+def test_final_fall05_p2g_umbral_con_el_cuerpo_en_directa():
+    """Oficial VT' = 0,25 V con VBS = +0,6 V (directa). 2026-11-28: el motor ya lo admite (antes fallaba cerrado).
+    Con los datos que imprime la solucion (VT0 = 0,6 V, gamma = 0,79, 2phi = 0,8 V) da 0,247 V. Con la fisica de
+    calc_umbral_mos (Na = 1e17, tox = 15 nm, VFB = -0,95 V) da 0,266 V: 2phi_F fisico es 0,833 V, no 0,8."""
+    r = X.calc_vt_cuerpo("0.6 V", "0.79", "0.8 V", "0.6 V")
+    assert r.sello.veredicto == "verificado" and float(r.valor["Vt"]) == pytest.approx(0.25, abs=0.005)
+    f = X.calc_umbral_mos("1e17 cm-3", "15 nm", "-0.6 V", vfb="-0.95 V", ni="1e10 cm-3")
+    assert f.sello.veredicto == "verificado"
+    assert float(f.valor["gamma"]) == pytest.approx(0.79, abs=0.005) and float(f.valor["Vt"]) == pytest.approx(0.266, abs=0.002)
+
+
+def test_final_fall05_p2f_profundidad_de_vaciamiento():
+    """Oficial xd = 0,037 um con Cox = 2,3e-7 F/cm2, gamma = 0,79, V_GB - V_FB = -0,6 + 0,95 V."""
+    r = X.calc_mos_vaciamiento("2.3e-7 F/cm2", "0.79", "0.35 V", eps_s="11.9")
+    assert r.sello.veredicto == "verificado" and float(r.valor["xd"]) * 1e6 == pytest.approx(0.037, rel=0.02)
 
 
 def test_final_fall05_p3_gm6():
@@ -220,4 +231,4 @@ def test_final_fall05_p3_gm6():
 def test_catalogo_cuenta_honestamente():
     n = {k: sum(1 for v in CATALOGO.values() if v[0] == k) for k in (OK, DISC, NS)}
     assert len(CATALOGO) == sum(n.values()) == 34
-    assert (n[OK], n[DISC], n[NS]) == (11, 4, 19)
+    assert (n[OK], n[DISC], n[NS]) == (12, 5, 17)          # 2026-11-28: P2(f) y P2(g) de otono 2005
