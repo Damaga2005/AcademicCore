@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-28 - Diseño Digital, DL-4: comprobación (equivalencia, banco de pruebas, ATPG)
+
+- `boolean/bdd.py` (ROBDD con tabla única, `ite` iterativo, recuento, menor solución),
+  `boolean/sat.py` (Tseitin + CDCL con literales vigilados, 1UIP y reinicios) y
+  `boolean/equiv.py` (equivalencia por tabla, BDD o SAT, el mismo contraejemplo mínimo por los
+  tres; indiferentes; varias salidas; circuito↔circuito por miter con la primera red que
+  difiere; sellos y contrato de MATH_LAB; «no concluyente» nunca pasa por «equivalente»).
+- `domain/digital/testbench.py`: banco de pruebas simulado con el motor F8-Q (exhaustivo,
+  aleatorio sembrado, CSV, modelo de referencia) y aserciones combinacionales.
+- `domain/digital/testability.py`: entradas que no influyen y fallos stuck-at con ATPG por
+  miter (tabla, BDD o SAT), redundantes y cobertura.
+- Pestaña «Comprobación» (`ui/digital_check_view.py`).
+- Regla 11: los 10 ejercicios oficiales de equivalencia, por `equivalencia` con los tres
+  métodos (filas `-DL4`): coinciden. Catálogo: 73 casos, 72 coinciden y 1 discrepa. No se
+  encontró un ejercicio oficial de ATPG con solución verificable (hueco declarado).
+- Fuera, por depender de otras fases: aserciones temporales y estímulos con tiempo (DL-5,
+  DL-8), resaltado del contraejemplo en el esquema y en la forma de onda (DL-7), ABC/Espresso
+  externos (DL-10).
+
 ## 2026-11-28 - Diseño Digital: cierre de huecos de DL-0, DL-1 y DL-2
 
 - **DL-0**: la expansión a canónica desde cualquier forma usa las leyes de DL-1 (antes, la

@@ -28,7 +28,7 @@ from academic_core.domain.digital.boolean.rewrite import (
     formatear_paso,
 )
 from academic_core.domain.digital.boolean.simplify import simplificar
-from academic_core.errors import AcademicCoreError
+from academic_core.errors import AcademicCoreError, ValidationError
 
 OBJETIVOS = (("sop", "Suma de productos (SOP)"), ("pos", "Producto de sumas (POS)"))
 
@@ -344,4 +344,134 @@ def funcion_desde_valores(nombres, valores, nombre: str = "F") -> str:
     unos = [i for i, v in enumerate(valores) if v == "1"]
     dc = [i for i, v in enumerate(valores) if v == "X"]
     return f"{nombre}({','.join(nombres)}) = {sigma_texto(unos, dc)}"
+
+
+# -- DL-4: comprobación --------------------------------------------------------------------
+
+METODOS_EQUIV = (("auto", "Automático"), ("tabla", "Tabla de verdad"), ("bdd", "BDD"),
+                 ("sat", "SAT"))
+
+
+def _lado(texto: str):
+    """(salidas, nombres, indiferentes) de un texto: expresión o ``F(…) = Σm(…) + d(…)``."""
+    from academic_core.domain.digital.boolean.canonical import sop_canonica
+    spec = _funcion(texto)
+    e = spec.expr if spec.expr is not None else sop_canonica(spec.table())
+    return {spec.nombre or "F": e}, spec.variables, spec.indiferentes
+
+
+def comprobar(texto_a: str, texto_b: str, metodo: str = "auto"):
+    """Equivalencia de dos funciones escritas (expresión o Σm/ΠM con indiferentes)."""
+    from academic_core.domain.digital.boolean.equiv import equivalencia
+    a, va, da = _lado(texto_a)
+    b, vb, db = _lado(texto_b)
+    (ea,), (eb,) = a.values(), b.values()
+    nombres = tuple(dict.fromkeys(va + vb))
+    if da and db and va != vb:
+        raise ValidationError("INVALID_FUNCTION: con indiferentes en las dos, las funciones "
+                              "deben usar las mismas variables en el mismo orden")
+    if da or db:   # los índices de los indiferentes se refieren a las variables de su lado
+        nombres = va if da else vb
+        otras = vb if da else va
+        if not set(otras) <= set(nombres):
+            raise ValidationError("INVALID_FUNCTION: la otra función usa variables que no "
+                                  "están en la de los indiferentes")
+    return equivalencia(ea, eb, metodo, nombres=nombres, indiferentes=set(da) | set(db))
+
+
+def comprobar_circuito(diseno, texto: str, metodo: str = "auto"):
+    """El circuito (una salida, o la que se llame como la función) frente a una función.
+    Las variables de la función son los nombres de las entradas del circuito."""
+    from academic_core.domain.digital.boolean.equiv import equivalencia
+    f = diseno.funcion()
+    b, vb, db = _lado(texto)
+    (nombre_b, eb), = b.items()
+    salida = nombre_b if nombre_b in f.salidas else (f.salidas[0] if len(f.salidas) == 1 else None)
+    if salida is None:
+        raise ValidationError(f"INVALID_DESIGN: el circuito tiene las salidas "
+                              f"{', '.join(f.salidas)}; llama a la función como una de ellas")
+    r = equivalencia(f.exprs[salida], eb, metodo, nombres=f.orden if not db else vb,
+                     indiferentes=db)
+    return r
+
+
+def comprobar_circuitos(json_a: str, json_b: str, metodo: str = "auto"):
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.digital.boolean.equiv import equivalencia_de_circuitos
+    a, b = DigitalDesign.from_json(json_a), DigitalDesign.from_json(json_b)
+    return equivalencia_de_circuitos((a.elements, a.wires), (b.elements, b.wires), metodo)
+
+
+def banco_de_pruebas(diseno, vectores: str = "exhaustivo", referencia: str = "",
+                     semilla: int = 1, cantidad: int = 32):
+    """Banco sobre el circuito del editor (simulado con F8-Q).
+
+    ``vectores``: ``"exhaustivo"``, ``"aleatorio"`` o un CSV con cabecera (entradas y
+    salidas esperadas por id). Sin CSV, las salidas esperadas salen de ``referencia``
+    (una expresión sobre los ids de las entradas, o ``F(…) = Σm(…)``)."""
+    from academic_core.domain.digital.testbench import (
+        aleatorio,
+        con_referencia,
+        ejecutar_diseno,
+        exhaustivo,
+        leer_csv,
+    )
+    f = diseno.funcion()
+    ids = [i for i, _ in f.variables]
+    if vectores not in ("exhaustivo", "aleatorio"):
+        vs = leer_csv(vectores, ids, list(f.salidas))
+        return ejecutar_diseno(diseno.elements, diseno.wires, vs)
+    if not referencia.strip():
+        raise ValidationError("INVALID_TESTBENCH: escribe la función esperada (modelo de "
+                              "referencia) o pega un CSV con las salidas esperadas")
+    ref, vr, _ = _lado(referencia)
+    (e,), = [list(ref.values())]
+    from academic_core.domain.digital.boolean.multinivel import _sustituir
+    falta = [v for v in vr if v not in ids and v not in dict(f.variables).values()]
+    if falta:
+        raise ValidationError(f"INVALID_TESTBENCH: la referencia usa {falta[0]}, que no es una "
+                              "entrada del circuito")
+    var_a_id = {v: i for i, v in f.variables}
+    from academic_core.domain.digital.boolean.expr import Var as _V
+    e = _sustituir(e, {v: _V(i) for v, i in var_a_id.items() if v != i and v in vr})
+    base = exhaustivo(ids) if vectores == "exhaustivo" else aleatorio(ids, cantidad, semilla)
+    salida = f.salidas[0]
+    return ejecutar_diseno(diseno.elements, diseno.wires, con_referencia(base, {salida: e}))
+
+
+def asercion(texto: str, contexto: str = "", metodo: str = "auto"):
+    """``si P entonces Q`` (o ``P -> Q``). En ``contexto`` se pueden definir salidas,
+    una por línea (``Y = A·B``), que la aserción usa por su nombre."""
+    import re as _re
+
+    from academic_core.domain.digital.boolean import parse_expr
+    from academic_core.domain.digital.boolean.multinivel import _sustituir
+    from academic_core.domain.digital.testbench import comprobar_asercion
+    m = _re.fullmatch(r"\s*(?:si\s+)?(.+?)\s*(?:entonces|->|=>|⇒)\s*(.+?)\s*", texto,
+                      _re.IGNORECASE | _re.DOTALL)
+    if not m:
+        raise ValidationError("INVALID_ASSERTION: escribe «si P entonces Q» (o «P -> Q»)")
+    defs = {}
+    for linea in contexto.splitlines():
+        if not linea.strip():
+            continue
+        if "=" not in linea:
+            raise ValidationError(f"INVALID_ASSERTION: definición sin «=»: {linea.strip()}")
+        k, v = linea.split("=", 1)
+        defs[k.strip()] = parse_expr(v)
+    p, q = (_sustituir(parse_expr(x), defs) for x in m.groups())
+    return comprobar_asercion(p, q, metodo)
+
+
+def testabilidad(diseno, metodo: str = "auto") -> str:
+    """Fallos stuck-at con sus vectores (ATPG) y entradas que nunca influyen."""
+    from academic_core.domain.digital.testability import atpg, soporte
+    f = diseno.funcion()
+    lineas = []
+    for s in f.salidas:
+        _, nunca = soporte(f.exprs[s], f.orden)
+        nombre = {v: i for i, v in f.variables}
+        if nunca:
+            lineas.append(f"La salida {s} no depende de: {', '.join(nombre[v] for v in nunca)}")
+    return "\n".join([atpg(diseno.elements, diseno.wires, metodo).explicacion(), *lineas])
 

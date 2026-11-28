@@ -1084,7 +1084,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - multisalida.
 
 ## D-05 Equivalencia
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-28, DL-4): tabla exhaustiva, ROBDD y SAT (Tseitin + CDCL) con el mismo contraejemplo mínimo, circuito↔expresión y circuito↔circuito por miter, banco de pruebas con F8-Q, aserciones combinacionales y ATPG stuck-at; probados frente a fuerza bruta y simulación exhaustiva, y con los ejercicios oficiales de equivalencia; sin CI. Escalabilidad: sin reordenación de BDD (no concluyente si se supera el tope). Ver `DIGITAL_DL4_MATRIX.md`.**
 
 - tabla exhaustiva;
 - BDD;

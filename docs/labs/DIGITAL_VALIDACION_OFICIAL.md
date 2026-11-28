@@ -56,6 +56,10 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   términos con 3 variables») se comprueba minimizando con el motor **todas** las funciones.
 - *DL-2 multiplexor*: las entradas de datos que calcula `techmap.a_multiplexor` (Shannon)
   frente a las conexiones oficiales, entrada por entrada (mismo árbol).
+- *DL-4 equivalencia*: `equiv.equivalencia` decide, por tabla, por BDD y por SAT, que la
+  función del enunciado y la respuesta oficial son la misma función. Son los mismos
+  ejercicios que los de tipo *equivalente* de DL-0, pasados por la entrada pública de DL-4:
+  se cuentan aparte (sufijo `-DL4`) porque el motor que decide es otro.
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
@@ -68,8 +72,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 63 |
-| Con soporte y coinciden | 62 |
+| En el alcance | 73 |
+| Con soporte y coinciden | 72 |
 | Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 8 grupos |
@@ -79,7 +83,9 @@ Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente*
 oficial. Con DL-2 se añaden 25 casos de la hoja de 2017, del vídeo y de los apartados
 teóricos del tutorial 5 (P2.C–E, que ahora el motor puede comprobar por enumeración). En el
 cierre de DL-2 (2026-11-28) entran 7 más: multiplexores (T04 P2.B–C, W17 P9.C, T05 P1.C) y la
-PLA y la ROM del tutorial 5 (P5.A, P6.B, P6.D). Uno
+PLA y la ROM del tutorial 5 (P5.A, P6.B, P6.D). Con DL-4 (2026-11-28) los 10 ejercicios de
+equivalencia se repiten por `equivalencia` con tres métodos (filas `-DL4`); en W17-P10-C los
+tres dan la misma discrepancia y el mismo contraejemplo (A=0, C=1). Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
 de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato oficial).
@@ -153,6 +159,16 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `T05-P5A` | Tut. 5, P5.A (PLA) | términos oficiales A + A'·B·C → QM | A + B·C | A + BC | DL-2 mínima | coincide |
 | `T05-P6B` | Tut. 5, P6.B (ROM) | ROM leída del dibujo (lectura nuestra) → `sop_canonica` | 5 minitérminos | los mismos | canónica | coincide |
 | `T05-P6D` | Tut. 5, P6.D | Z oficial → QM | B + AC: quedan 2 líneas de palabra | B + AC, 2 términos | DL-2 mínima | coincide |
+| `T04-P2D-a-DL4` | Tut. 4, P2.D (a) | `NAND(NAND(A', B), AND(B, C'))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*B + B' + C | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T04-P2D-b-DL4` | Tut. 4, P2.D (b) | `NAND(NAND(A', C), NAND(B', C))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*C + B'*C | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T04-P2D-c-DL4` | Tut. 4, P2.D (c) | `OR(NAND(A', C)', NAND(B, C')')` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*C + B*C' | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T04-P2D-d-DL4` | Tut. 4, P2.D (d) | `OR(AND(A', B), AND(A, C', D), AND(A, B', C))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*B + A*C'*D + A*B'*C | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T04-P2D-e-DL4` | Tut. 4, P2.D (e) | `OR(AND(A', D'), OR(AND(B, C), AND(D', B)))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*D' + B*C + B*D' | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T04-P4D-DL4` | Tut. 4, P4.D (tabla oficial A B | OUT = 1,0,1,0) | tabla oficial 1010 frente a la respuesta oficial → `equivalencia` | equivalentes: B' | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T03-P2B-DL4` | Tut. 3, P2.B (desconexión PARALLEL(SERIES(A,D),SERIES(B,C))) | `NOT(OR(AND(A, D), AND(B, C)))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*B' + A'*C' + B'*D' + C'*D' | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T03-P2B-POS-DL4` | Tut. 3, P2.B (forma producto) | `NOT(OR(AND(A, D), AND(B, C)))` frente a la respuesta oficial → `equivalencia` | equivalentes: (A' + D')*(B' + C') | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T03-P3A-DL4` | Tut. 3, P3.A (desconexión SERIES(A,B) en paralelo con C) | `NOT(OR(AND(A, B), C))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*C' + B'*C' | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T03-P6B-DL4` | Tut. 3, P6.B (tabla oficial Y = 0,1,1,0) | tabla oficial 0110 frente a la respuesta oficial → `equivalencia` | equivalentes: A*B' + A'*B | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -185,5 +201,8 @@ coincidiera, la prueba fallaría y habría que revisarla.
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.
 - Ejercicios oficiales **con indiferentes** y respuesta impresa (la de Tut. 5 P3 no la trae).
+- **Testabilidad (fallos stuck-at, ATPG)**: no se ha encontrado un ejercicio oficial resuelto
+  verificable (búsqueda del 2026-11-28: solo enunciados sin solución o soluciones subidas por
+  usuarios). La ATPG se valida solo con oráculos internos (simulación exhaustiva de fallos).
 - Multisalida y síntesis NAND/NOR con un circuito oficial de referencia (solo T05-P2E cuenta
   puertas, y como cota).

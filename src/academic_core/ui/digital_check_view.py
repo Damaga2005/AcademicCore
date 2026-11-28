@@ -1,0 +1,251 @@
+# SPDX-License-Identifier: MIT
+"""Pestaña «Comprobación» del laboratorio digital (DL-4, §11).
+
+Vista pura sobre ``application.digital_lab``, en cuatro subpestañas:
+
+- **Equivalencia**: dos funciones escritas, o el circuito del editor frente a una
+  función, o el circuito frente a un diseño guardado (JSON). Método automático, tabla,
+  BDD o SAT. Sello y contraejemplo mínimo; para dos circuitos, la primera red común que
+  difiere.
+- **Banco de pruebas**: vectores exhaustivos, aleatorios sembrados o un CSV, con las
+  salidas esperadas de un modelo de referencia o del propio CSV; se simula con el motor
+  certificado y se marca ✔/✘ por vector.
+- **Aserciones**: «si P entonces Q», con definiciones de salidas.
+- **Testabilidad**: fallos *stuck-at*, vectores de prueba (ATPG) y entradas que no
+  influyen.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtGui import QFontDatabase
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from academic_core.application import digital_lab
+from academic_core.errors import AcademicCoreError
+
+ORIGENES = (("texto", "Dos funciones escritas"), ("circuito", "Circuito del editor ↔ función"),
+            ("diseno", "Circuito del editor ↔ diseño guardado"))
+VECTORES = (("exhaustivo", "Exhaustivo"), ("aleatorio", "Aleatorio sembrado"), ("csv", "CSV"))
+
+
+def _msg(exc: AcademicCoreError) -> str:
+    return exc.message.split(": ", 1)[-1]
+
+
+def _texto(mono) -> QPlainTextEdit:
+    t = QPlainTextEdit()
+    t.setReadOnly(True)
+    t.setFont(mono)
+    return t
+
+
+class DigitalCheckView(QWidget):
+    def __init__(self, parent=None, diseno=None):
+        super().__init__(parent)
+        self._diseno = diseno          # callable → DigitalDesign del editor
+        self.json_b: str | None = None
+        mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        self.tabs = QTabWidget()
+
+        # -- equivalencia ----------------------------------------------------------------
+        self.origen = QComboBox()
+        for k, label in ORIGENES:
+            self.origen.addItem(label, k)
+        self.origen.setAccessibleName("Qué se compara")
+        self.metodo = QComboBox()
+        for k, label in digital_lab.METODOS_EQUIV:
+            self.metodo.addItem(label, k)
+        self.metodo.setAccessibleName("Método de comprobación")
+        self.a = QLineEdit()
+        self.a.setPlaceholderText("Primera función, p. ej. (A + B)(A + C)")
+        self.a.setAccessibleName("Primera función")
+        self.b = QLineEdit()
+        self.b.setPlaceholderText("Segunda función, p. ej. A + BC   o   F(A,B,C) = Σm(…) + d(…)")
+        self.b.setAccessibleName("Segunda función")
+        self.btn_cargar = QPushButton("Cargar diseño…")
+        self.btn_eq = QPushButton("Comprobar")
+        self.btn_eq.setAccessibleName("Comprobar la equivalencia")
+        self.eq_sello = QLabel("")
+        self.eq_sello.setWordWrap(True)
+        self.eq_sello.setAccessibleName("Sello de la equivalencia")
+        self.eq_txt = _texto(mono)
+        self.eq_txt.setAccessibleName("Detalle de la equivalencia")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        f1 = QHBoxLayout()
+        f1.addWidget(self.origen)
+        f1.addWidget(self.metodo)
+        f1.addWidget(self.btn_cargar)
+        f1.addStretch(1)
+        f1.addWidget(self.btn_eq)
+        lw.addLayout(f1)
+        lw.addWidget(self.a)
+        lw.addWidget(self.b)
+        lw.addWidget(self.eq_sello)
+        lw.addWidget(self.eq_txt, 1)
+        self.tabs.addTab(w, "Equivalencia")
+
+        # -- banco de pruebas ---------------------------------------------------------------
+        self.vectores = QComboBox()
+        for k, label in VECTORES:
+            self.vectores.addItem(label, k)
+        self.vectores.setAccessibleName("Vectores de prueba")
+        self.semilla = QSpinBox()
+        self.semilla.setRange(0, 1_000_000)
+        self.semilla.setValue(1)
+        self.semilla.setPrefix("semilla ")
+        self.cantidad = QSpinBox()
+        self.cantidad.setRange(1, 4096)
+        self.cantidad.setValue(32)
+        self.cantidad.setPrefix("vectores ")
+        self.referencia = QLineEdit()
+        self.referencia.setPlaceholderText("Función esperada sobre los nombres de las entradas, p. ej. A·B + C")
+        self.referencia.setAccessibleName("Modelo de referencia")
+        self.csv = QPlainTextEdit()
+        self.csv.setPlaceholderText("CSV con cabecera: entradas y salidas esperadas por id\nA,B,C,or1\n0,0,1,1")
+        self.csv.setAccessibleName("Vectores en CSV")
+        self.btn_banco = QPushButton("Ejecutar banco")
+        self.banco_sello = QLabel("")
+        self.banco_sello.setWordWrap(True)
+        self.banco_sello.setAccessibleName("Resultado del banco de pruebas")
+        self.banco_txt = _texto(mono)
+        self.banco_txt.setAccessibleName("Vectores y resultados")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        f2 = QHBoxLayout()
+        for x in (self.vectores, self.semilla, self.cantidad):
+            f2.addWidget(x)
+        f2.addStretch(1)
+        f2.addWidget(self.btn_banco)
+        lw.addLayout(f2)
+        lw.addWidget(self.referencia)
+        lw.addWidget(self.csv)
+        lw.addWidget(self.banco_sello)
+        lw.addWidget(self.banco_txt, 1)
+        self.tabs.addTab(w, "Banco de pruebas")
+
+        # -- aserciones ---------------------------------------------------------------------
+        self.asercion = QLineEdit()
+        self.asercion.setPlaceholderText("si A·B entonces Y")
+        self.asercion.setAccessibleName("Aserción")
+        self.defs = QPlainTextEdit()
+        self.defs.setPlaceholderText("Definiciones, una por línea:\nY = A·B + C")
+        self.defs.setAccessibleName("Definiciones de salidas")
+        self.btn_aser = QPushButton("Comprobar aserción")
+        self.aser_sello = QLabel("")
+        self.aser_sello.setWordWrap(True)
+        self.aser_sello.setAccessibleName("Resultado de la aserción")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        lw.addWidget(self.asercion)
+        lw.addWidget(self.defs)
+        lw.addWidget(self.btn_aser)
+        lw.addWidget(self.aser_sello)
+        lw.addStretch(1)
+        self.tabs.addTab(w, "Aserciones")
+
+        # -- testabilidad -------------------------------------------------------------------
+        self.btn_test = QPushButton("Analizar el circuito del editor")
+        self.test_txt = _texto(mono)
+        self.test_txt.setAccessibleName("Fallos y vectores de prueba")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        lw.addWidget(self.btn_test)
+        lw.addWidget(self.test_txt, 1)
+        self.tabs.addTab(w, "Testabilidad")
+
+        QVBoxLayout(self).addWidget(self.tabs)
+        self.btn_eq.clicked.connect(self.comprobar)
+        self.btn_cargar.clicked.connect(self._cargar)
+        self.btn_banco.clicked.connect(self.ejecutar_banco)
+        self.btn_aser.clicked.connect(self.comprobar_asercion)
+        self.btn_test.clicked.connect(self.analizar)
+        self.origen.currentIndexChanged.connect(self._sync)
+        self._sync()
+
+    def _sync(self) -> None:
+        o = self.origen.currentData()
+        self.a.setEnabled(o == "texto")
+        self.b.setEnabled(o != "diseno")
+        self.btn_cargar.setEnabled(o == "diseno")
+
+    def _editor(self):
+        if self._diseno is None:
+            raise digital_lab.ValidationError("INVALID_DESIGN: no hay editor de circuito conectado")
+        return self._diseno()
+
+    # -- acciones ----------------------------------------------------------------------
+    def comprobar(self) -> None:
+        o, m = self.origen.currentData(), self.metodo.currentData()
+        try:
+            if o == "texto":
+                r = digital_lab.comprobar(self.a.text(), self.b.text(), m)
+            elif o == "circuito":
+                r = digital_lab.comprobar_circuito(self._editor(), self.b.text(), m)
+            else:
+                if not self.json_b:
+                    raise digital_lab.ValidationError("INVALID_DESIGN: carga antes el diseño "
+                                                      "con el que comparar")
+                r = digital_lab.comprobar_circuitos(self._editor().to_json(), self.json_b, m)
+        except AcademicCoreError as exc:
+            self.eq_sello.setText("✘ " + _msg(exc))
+            self.eq_txt.clear()
+            return
+        self.eq_sello.setText(r.sello)
+        txt = r.explicacion()
+        if r.redes_a:
+            txt += "\nRedes del primer circuito: " + ", ".join(f"{k}={v}" for k, v in r.redes_a.items())
+            txt += "\nRedes del segundo circuito: " + ", ".join(f"{k}={v}" for k, v in r.redes_b.items())
+        self.eq_txt.setPlainText(txt)
+
+    def _cargar(self) -> None:  # pragma: no cover - diálogo del sistema
+        path, _ = QFileDialog.getOpenFileName(self, "Diseño con el que comparar", "",
+                                              "JSON (*.json)")
+        if path:
+            with open(path, encoding="utf-8") as fh:
+                self.cargar_json(fh.read())
+
+    def cargar_json(self, texto: str) -> None:
+        self.json_b = texto
+        self.eq_sello.setText("Diseño cargado para comparar.")
+
+    def ejecutar_banco(self) -> None:
+        try:
+            modo = self.vectores.currentData()
+            fuente = self.csv.toPlainText() if modo == "csv" else modo
+            r = digital_lab.banco_de_pruebas(self._editor(), fuente, self.referencia.text(),
+                                             self.semilla.value(), self.cantidad.value())
+        except AcademicCoreError as exc:
+            self.banco_sello.setText("✘ " + _msg(exc))
+            self.banco_txt.clear()
+            return
+        self.banco_sello.setText(r.sello)
+        self.banco_txt.setPlainText(r.tabla())
+
+    def comprobar_asercion(self) -> None:
+        try:
+            r = digital_lab.asercion(self.asercion.text(), self.defs.toPlainText(),
+                                     self.metodo.currentData())
+        except AcademicCoreError as exc:
+            self.aser_sello.setText("✘ " + _msg(exc))
+            return
+        self.aser_sello.setText(r.sello)
+
+    def analizar(self) -> None:
+        try:
+            self.test_txt.setPlainText(digital_lab.testabilidad(self._editor(),
+                                                                 self.metodo.currentData()))
+        except AcademicCoreError as exc:
+            self.test_txt.setPlainText("✘ " + _msg(exc))

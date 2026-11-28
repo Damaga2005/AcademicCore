@@ -231,6 +231,9 @@ class LogicAnalyzerPanel(QWidget):
         self.karnaugh = DigitalKarnaughView()
         self.karnaugh.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.karnaugh, "Karnaugh y síntesis")
+        from academic_core.ui.digital_check_view import DigitalCheckView
+        self.check = DigitalCheckView(diseno=lambda: self.editor.canvas.design)
+        self.tabs.addTab(self.check, "Comprobación")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture

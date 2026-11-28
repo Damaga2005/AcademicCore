@@ -476,11 +476,44 @@ def test_dl2_t05_p6d_quedan_dos_lineas_de_palabra():
     assert r.minima.expr == parse_expr("B + A*C") and r.minima.coste.terminos == 2
 
 
+# =====================================================================================
+# DL-4: los ejercicios oficiales de equivalencia, por la entrada pública de DL-4
+# =====================================================================================
+# El motor decide la equivalencia (``equiv.equivalencia``) entre la función del enunciado
+# (red leída del dibujo o tabla oficial) y la respuesta oficial, por los tres métodos
+# independientes. La respuesta oficial afirma la equivalencia; un «difiere» fallaría.
+
+@pytest.mark.parametrize("metodo", ["tabla", "bdd", "sat"])
+@pytest.mark.parametrize("cid,src,names,entrada,official", EQUIVALENTES,
+                         ids=[c[0] for c in EQUIVALENTES])
+def test_dl4_equivalencia_oficial_por_tabla_bdd_y_sat(cid, src, names, entrada, official, metodo):
+    from academic_core.domain.digital.boolean.equiv import equivalencia
+    names = tuple(names)
+    engine = _entrada_expr(entrada, names)
+    r = equivalencia(engine, parse_expr(official), metodo, nombres=names)
+    assert r.equivalentes is True, f"{cid} ({metodo}): {r.sello}"
+
+
+@pytest.mark.parametrize("metodo", ["tabla", "bdd", "sat"])
+def test_dl4_w17_p10_c_la_discrepancia_se_ve_igual_por_los_tres_metodos(metodo):
+    """Mismo caso que W17-P10-C (no es un caso nuevo): los tres métodos dicen que el
+    cofactor no es NAND(A,C) y dan el mismo contraejemplo mínimo."""
+    from academic_core.domain.digital.boolean.equiv import equivalencia
+    from academic_core.domain.digital.boolean.rewrite import cofactor
+    g = cofactor(parse_expr("A'*C' + A*B' + B'*C'"), "B", 1)
+    r = equivalencia(g, parse_expr("(A*C)'"), metodo, nombres=("A", "C"))
+    assert r.equivalentes is False and r.contraejemplo == {"A": 0, "C": 1}
+
+
+DL4_IDS = {f"{c[0]}-DL4" for c in EQUIVALENTES}
+
+
 DL2_IDS = ({c[0] for c in MINIMAS}
            | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
               "W17-P10-A"}
-           | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"})
+           | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
+           | DL4_IDS)
 
 
 # =====================================================================================
