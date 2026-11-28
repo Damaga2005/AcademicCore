@@ -436,8 +436,10 @@ def con_limites(circuito, a0, gbw=None, *, vsat, vsat_neg=None, slew=None,
         raise EntradaInvalida("A0 > 0 y decimal finito")
     vp = _fr(vsat, "vsat")
     vn = -vp if vsat_neg is None else _fr(vsat_neg, "vsat_neg")
-    if not (vn < 0 < vp):
-        raise EntradaInvalida("Vsat− < 0 < Vsat+")
+    # 2026-11-28: basta Vsat− < Vsat+ (antes Vsat− < 0 < Vsat+): un op-amp de alimentación
+    # única (rieles en 0 y 10 V, MIT 6.01 F10) tiene un riel en 0
+    if not vn < vp:
+        raise EntradaInvalida("Vsat− < Vsat+")
     cap = None
     if gbw is not None:
         gbw = _fr(gbw, "GBW")

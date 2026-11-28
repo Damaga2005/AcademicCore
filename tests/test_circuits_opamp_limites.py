@@ -134,10 +134,13 @@ def test_transitorio_slew_rate_contra_la_forma_cerrada():
 
 def test_entradas_invalidas():
     c = no_inversor("1")
-    with pytest.raises(EntradaInvalida, match="Vsat− < 0 < Vsat\\+"):
-        SO.con_limites(c, F(1000), F(10 ** 6), vsat=12, vsat_neg=1)
-    with pytest.raises(EntradaInvalida, match="Vsat− < 0 < Vsat\\+"):
+    # 2026-11-28: basta Vsat− < Vsat+ (alimentación única); iguales o al revés, no
+    with pytest.raises(EntradaInvalida, match="Vsat− < Vsat\\+"):
+        SO.con_limites(c, F(1000), F(10 ** 6), vsat=12, vsat_neg=12)
+    with pytest.raises(EntradaInvalida, match="Vsat− < Vsat\\+"):
         SO.con_limites(c, F(1000), vsat=0)
+    with pytest.raises(EntradaInvalida, match="Vsat− < Vsat\\+"):
+        SO.con_limites(c, F(1000), vsat=2, vsat_neg=5)
     with pytest.raises(EntradaInvalida, match="slew rate exige GBW"):
         SO.con_limites(c, F(1000), vsat=12, slew=F(10 ** 5))
     with pytest.raises(EntradaInvalida, match="slew > 0"):
@@ -357,3 +360,17 @@ def test_entradas_de_polo2_y_rin():
         SO.con_limites(c, F(1000), vsat=12, rin=F(-1))
     with pytest.raises(EntradaInvalida, match="no es decimal finito"):
         SO.con_limites(c, F(1000), F(10 ** 6), vsat=12, polo2=F(3 * 10 ** 6))   # 1/ω₂
+
+
+@pytest.mark.parametrize("vin,vneg,vpos,esperado", [
+    ("1.5", 0, 10, 10), ("0.5", 0, 10, None), ("-0.5", 0, 10, 0), ("0.05", 0, 10, None), ("0.05", 1, 10, 1), ("2", 1, 10, 10)])
+def test_alimentacion_unica(vin, vneg, vpos, esperado):
+    """2026-11-28: rieles en [0, 10] o [1, 10] (alimentación única). No inversor de ganancia 10 con
+    A0 = 1e5: lineal, V = A0·v/(1 + A0/10) ≈ 10·v; fuera, el riel."""
+    a0 = F(10 ** 5)
+    _m, s = SO.dc_con_limites(no_inversor(vin), a0, vsat=vpos, vsat_neg=vneg)
+    v = F(s.solucion.tensiones["out"])
+    if esperado is None:
+        assert v == a0 * F(vin) / (1 + a0 / 10)
+    else:
+        assert v == esperado

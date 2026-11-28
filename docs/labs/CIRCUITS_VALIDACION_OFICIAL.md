@@ -326,3 +326,33 @@ Con la física (`calc_umbral_mos`, N_A = 1e17, t_ox = 15 nm, V_FB = −0,95 V) P
 DISCREPANCIA, 1 NO SOPORTADO) y `test_circuits_mit_ocw_6012_q2_finales_motor.py` (34 apartados: 12 OK, 5 DISCREPANCIA, 17 NO SOPORTADO). El catálogo
 de este último sigue marcando P2(d) como NO SOPORTADO aunque `_motor2.py` lo resuelve: los dos catálogos se cuentan por fichero y no se han unificado.
 Pruebas propias de las calculadoras: `test_circuits_ci34_mos_cuerpo_vaciamiento.py` (22; oráculo en coma flotante y coherencia entre calculadoras).
+
+Huella del PDF leído (OCW, 2026-11-28): `final_soln.pdf` `9736d273b86bcc4e2f35d0f57bc1f8bc5fa0a1fcd1e65b0690e62659d03f5140`.
+
+## MIT OCW 6.01SC, apartados de circuitos (2026-11-28)
+
+Curso nuevo en el catálogo: *Introduction to EECS I* (primavera 2011), soluciones oficiales con texto. Se leyeron el texto y las figuras
+(a 70 ppp); la topología de cada circuito se transcribe de la figura y se contrasta con las ecuaciones de nudo que escribe la propia
+solución. Fichero: `tests/test_circuits_mit_ocw_601sc_motor.py`. Tolerancia: igualdad exacta de `Fraction` (las cifras impresas son
+exactas), salvo las fronteras del rango sin saturar (1e-4 V, por el A0 = 1e6 finito del modelo con rieles).
+
+| PDF (sha256) | Apartados | Coincide | Discrepa | No soportado | Excluido |
+|---|---|---|---|---|---|
+| `mit6_01scs11_mid02_f10_sol.pdf` («Spring 10», `0e8c1874…76e5f`) | 6 | 5 (1a, 1b, 2a, 2b, 7 Thévenin y Norton) | 0 | 0 | 1 (3a: diseño con respuesta no única) |
+| `mit6_01scs11_final_f10_sol.pdf` (`643adfa6…a01e6`) | 6 | 6 (dos escaleras; V−, V+, Vo y rango del op-amp con rieles 0–10 V) | 0 | 0 | 0 |
+| `mit6_01scs11_final_s10_sol.pdf` (`cf954755…1414f`) | 4 | 4 (cuatro Thévenin, uno con seguidor) | 0 | 0 | 0 |
+| `mit6_01scs11_final_f09_sol.pdf` (`131c9adb…aa87e7`) | 2 | 2 (fuentes con seguidores de Dana y de Flann) | 0 | 0 | 0 |
+| `mit6_01scs11_final_s11_sol.pdf` (`a19f63fe…8969b`) | 1 | 1 (3V1 + 4V2 = 26 a partir de los coeficientes del motor) | 0 | 0 | 0 |
+| **Total** | **19** | **18** | **0** | **0** | **1** |
+
+Defecto del motor hallado: `sintesis_opamp.dc_con_limites` exigía Vsat− < 0 < Vsat+ y no admitía un op-amp de alimentación única
+(rieles en 0 y 10 V). Ahora basta Vsat− < Vsat+; la prueba de entradas inválidas se actualizó y se añadieron 5 casos de alimentación
+única contra la mano (`test_circuits_opamp_limites.py`).
+
+No se usaron (no son de circuitos o no tienen cifra): los parciales 1 de 6.01SC (programación), el resto de problemas de los finales
+(máquinas de estado, probabilidad, control), las preguntas de «sí/no» de los op-amps de F09 B y S11 (potenciómetros, expresiones
+simbólicas en α). Tampoco **6.002** (OCW primavera 2007, nueve exámenes) ni **6.200** (circuits.mit.edu, 14 exámenes de 2024–2026):
+se descargaron y se comprobó que **no traen solución**; sin solución oficial no cuentan para la regla 11.
+
+**Conjunto dorado de §15.8 (CI-13)**: sigue **bloqueado**. Son los exámenes del usuario en OneDrive; el 2026-11-28 no había ningún
+ordenador del usuario conectado a la sesión (`list_computer_folders` vacío). Los exámenes públicos de arriba **no** lo sustituyen.
