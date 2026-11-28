@@ -35,8 +35,34 @@ POLITICA_LLM = (
     "Reformulas una explicación de circuitos a partir de la traza que se te da. No calculas, no "
     "corriges, no eliges método y no das la solución de un ejercicio. Usa SOLO las cifras, las "
     "unidades y los nombres de componente que aparecen en el contexto; si algo no está, no lo "
-    "digas. Responde en español, en texto plano.")
+    "digas. Responde en español con un objeto JSON {\"texto\": \"…\"} y nada más.")
+POLITICA_ENUNCIADO = (
+    "Redactas de otra forma el enunciado de un ejercicio de circuitos. Usa EXACTAMENTE los datos que "
+    "se te dan (mismo número y misma unidad o la misma cantidad con otro prefijo), todos ellos, y "
+    "ningún número más. No resuelvas nada ni des resultados. Responde en español con un objeto JSON "
+    "{\"texto\": \"…\"} y nada más.")
+ESQUEMA_TEXTO = "circuits-tutor-texto/1"
 MAX_CONTEXTO_LLM = 7500
+
+
+def texto_del_modelo(raw: str) -> str | None:
+    """El texto de la respuesta del modelo. ``OllamaProvider`` le pide un objeto JSON: se acepta
+    ``{"texto": "…"}``; un texto plano (otros proveedores) se toma tal cual; cualquier otro JSON
+    (otra clave, una lista, un número) se descarta (``None``)."""
+    t = (raw or "").strip()
+    if t.startswith("```"):
+        t = t.strip("`").removeprefix("json").strip()
+    if not t:
+        return None
+    if t[:1] in "{[\"" or t[:1].isdigit():
+        try:
+            d = json.loads(t)
+        except ValueError:
+            return t if t[:1] not in "{[" else None
+        if isinstance(d, dict) and isinstance(d.get("texto"), str) and d["texto"].strip():
+            return d["texto"].strip()
+        return None
+    return t
 
 
 def _a_dict(ex: NV.Explicacion) -> dict:
@@ -170,20 +196,57 @@ class CircuitTutorService:
                          ensure_ascii=False)
         if len(ctx) > MAX_CONTEXTO_LLM:
             return None
-        raw = self.proveedor.generate(LLMRequest(POLITICA_LLM, ctx, f"Pregunta del alumno: {pregunta}"))
+        raw = self.proveedor.generate(LLMRequest(POLITICA_LLM, ctx, f"Pregunta del alumno: {pregunta}",
+                                                 ESQUEMA_TEXTO))
         if not raw.available or not raw.raw_text.strip():
             return None
+        texto = texto_del_modelo(raw.raw_text)
+        if texto is None:
+            return {"origen": "llm-descartado", "tipo": None, "verificada": False,
+                    "texto": ("⚠ no verificada: la respuesta del modelo no tiene el formato pedido. "
+                              + FQ.SIN_RESPUESTA), "paso": None, "hipotesis": None, "parametros": []}
         c = e.contexto()
         c.anade_texto(pregunta)            # lo que el alumno escribió también es contexto
-        v = CF.verifica(raw.raw_text, c)
-        if not v.ok or HO.afirmaciones_no_certificadas(raw.raw_text, False, c.nombres):
+        v = CF.verifica(texto, c)
+        if not v.ok or HO.afirmaciones_no_certificadas(texto, False, c.nombres):
             return {"origen": "llm-descartado", "tipo": None, "verificada": False,
                     "texto": ("⚠ no verificada: la respuesta del modelo se descartó "
                               f"({v.motivo or 'afirma «óptimo/mínimo» sin certificación'}). "
                               + FQ.SIN_RESPUESTA),
                     "paso": None, "hipotesis": None, "parametros": []}
-        return {"origen": "llm", "tipo": None, "verificada": True, "texto": raw.raw_text.strip(),
+        return {"origen": "llm", "tipo": None, "verificada": True, "texto": texto,
                 "paso": None, "hipotesis": None, "parametros": []}
+
+    # -- variantes de enunciado (§16.5) --------------------------------------------------------
+    def variante_enunciado(self, enunciado: str, datos: dict) -> dict:
+        """Otra redacción del enunciado con **los mismos datos** (los pone el motor, p. ej. el
+        generador de CI-13). El modelo solo redacta; ``enunciados.revisa`` exige que cada número
+        sea un dato exacto y que estén todos. Sin modelo, o si la redacción no pasa, se devuelve
+        la plantilla determinista con ``origen = "plantilla"`` y el motivo."""
+        from academic_core.domain.circuits.tutor import enunciados as EN
+        if not isinstance(enunciado, str) or not enunciado.strip() or len(enunciado) > EN.MAX_TEXTO:
+            raise ValidationError(f"enunciado: texto de 1 a {EN.MAX_TEXTO} caracteres")
+        try:
+            EN.normaliza_datos(datos)
+        except EN.EnunciadoInvalido as e:
+            raise ValidationError(str(e)) from None
+        base = EN.plantilla(enunciado, datos)
+        if not self.proveedor.metadata().available:
+            return {"origen": "plantilla", "texto": base, "motivo": "sin modelo de lenguaje"}
+        ctx = json.dumps({"enunciado": enunciado, "datos": {str(k): str(v) for k, v in datos.items()}},
+                         ensure_ascii=False)
+        if len(ctx) > MAX_CONTEXTO_LLM:
+            return {"origen": "plantilla", "texto": base, "motivo": "el enunciado no cabe en el contexto"}
+        raw = self.proveedor.generate(LLMRequest(POLITICA_ENUNCIADO, ctx, "Redacta una variante.",
+                                                 ESQUEMA_TEXTO))
+        texto = texto_del_modelo(raw.raw_text) if raw.available else None
+        if texto is None:
+            return {"origen": "plantilla", "texto": base,
+                    "motivo": raw.error_code or "respuesta sin el formato pedido"}
+        r = EN.revisa(texto, enunciado, datos)
+        if not r.ok:
+            return {"origen": "plantilla", "texto": base, "motivo": f"variante descartada: {r.motivo}"}
+        return {"origen": "llm", "texto": texto, "motivo": ""}
 
     # -- modos didácticos (§16.4) ------------------------------------------------------------
     def sesion_estudio(self, fuente, limite: int = 8) -> MO.SesionEstudio:
@@ -193,7 +256,17 @@ class CircuitTutorService:
             raise ValidationError(str(e)) from None
 
     def sesion_asistida(self, circuito) -> MO.SesionAsistida:
-        return MO.SesionAsistida(circuito if not isinstance(circuito, str) else self._circuito(circuito))
+        """«Aplica tú el paso» (§16.4): métodos de DC, así que solo redes DC lineales; lo demás
+        (reactivos, no lineales) se rehúsa con el motivo del motor."""
+        c = circuito if not isinstance(circuito, str) else self._circuito(circuito)
+        try:
+            return MO.SesionAsistida(c)
+        except ValidationError:
+            raise
+        except Exception as e:  # noqa: BLE001 - el motor rehúsa el circuito: se dice por qué
+            if type(e).__module__.startswith("academic_core"):
+                raise ValidationError(f"el modo asistido es de DC lineal: {e}") from None
+            raise
 
     def pista(self, fuente, nivel: int) -> dict:
         try:

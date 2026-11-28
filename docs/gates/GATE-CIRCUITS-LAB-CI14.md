@@ -1,6 +1,6 @@
 # Gate — Circuitos, CI-14 «Tutor y explicación» (2026-11-15)
 
-**Estado: CI-14 hecha en su alcance salvo lo listado en §5; no se declara «completa» ni «certificada».**
+**Estado: CI-14 hecha en su alcance salvo lo listado en §5 (el 2026-11-28, seis de los siete puntos abiertos cerrados en su alcance, §7; el LLM real sigue sin probar); no se declara «completa» ni «certificada».**
 Local, Linux, Python 3.13, Qt sin pantalla (`QT_QPA_PLATFORM=offscreen`, PySide6 6.12.0). **No es CI**: la CI de GitHub no
 se ha ejecutado. Spec: `CIRCUITS_LAB.md` §16. Acompaña a `GATE-CIRCUITS-LAB-CI13-CIERRE.md` (lo que quedaba de CI-13).
 
@@ -117,14 +117,26 @@ correcta, no una demostración formal del paso algebraico** (el texto lo dice). 
 
 ## 5. Lo que sigue sin hacer o bloqueado (CI-14 **no** se cierra)
 
-1. **Traza→explicación «en todos los solvers»**: los 23 contenidos de §16.1 que no aparecían, cerrados el 2026-11-27 (§3.4); faltan solvers sin adaptador probado (convertidores
-   aislados, filtros, osciladores, PLL, ADC/DAC, RF más allá de la reflexión, magnéticos, térmico).
-2. **Sustituciones pintadas sobre el esquema** («C₁ → cortocircuito en media banda…») como capas de dibujo (§16.3): solo se resalta el nudo y se seleccionan los componentes.
-3. **PDF** del cuaderno (se escribe desde el HTML con `ui/informe_pdf`, no cableado desde el panel).
-4. **UI del modo asistido** y de la pista graduada del tutor (la de ejercicios de CI-13 sí tiene).
-5. Reejecución de la traza al cambiar un valor para calculadoras y trazas E0 (§16.3): solo DC lineal.
-6. **LLM real** (Ollama): no probado; la redacción de variantes de **enunciado** (§16.5) no está hecha.
-7. Convenciones: el cuaderno muestra las del Anexo C **por defecto** y las declaradas; **no recalcula** al cambiar una convención y mostrar la diferencia (Anexo C).
+Estado de los siete puntos que había el 2026-11-27, revisados el 2026-11-28 (§7):
+
+| # | Punto | Estado el 2026-11-28 |
+|---|---|---|
+| 1 | Traza→explicación en las familias sin adaptador probado | **hecho en su alcance**: 16 productores de las 8 familias (convertidores aislados, filtros, osciladores, PLL, ADC/DAC, RF, magnéticos, térmico) explican en los 5 niveles con el verificador pasando (`EXTRA` de `circuits_tutor_cobertura.py`). Un caso por productor, sin barrido de entradas; §16.1 no fija sus contenidos, así que no se mide qué traen. Defecto hallado: el PLL se descartaba entero (§7) |
+| 2 | Sustituciones como capas sobre el esquema | **hecho**: `tutor/esquema.py`; capa L5 (rol y texto de la sustitución junto a la pieza) y L7 (hipótesis del paso). Reconoce 5 frases de los solvers; lo que un solver diga con otras palabras **no** se dibuja |
+| 3 | PDF del cuaderno | **hecho** (desde el HTML, `ui/informe_pdf`); probado leyendo el texto del PDF con `pypdf` |
+| 4 | UI del modo asistido y de la pista graduada | **hecho**: pestaña «Aplica tú el paso» |
+| 5 | Reejecución al cambiar un valor en calculadoras y trazas E0 | **hecho**: `modos.propaga_productor` reejecuta el productor (calculadora `calc_*`, productor E0 o cualquier función explicable) con el valor nuevo. Solo en el servicio: la UI del tutor del esquema sigue siendo de DC |
+| 6 | LLM real y variantes de enunciado | **variantes hechas** (`tutor/enunciados.py`, `variante_enunciado`). **LLM real: no probado, bloqueado** (ver abajo). Defecto hallado sin modelo: el tutor leía como texto plano lo que `OllamaProvider` pide en JSON (§7) |
+| 7 | Recalcular al cambiar una convención y mostrar la diferencia | **hecho para los productores que declaran la convención** (`modos.cambia_convencion`): amplitud pico/eficaz del régimen sinusoidal (adaptador nuevo `desde_fasorial`) y dB 20·log/10·log; el cuaderno exporta la diferencia. Un productor que no declara convenciones se rehúsa |
+
+Sigue abierto:
+
+1. **LLM real.** Se intentó instalar Ollama en el contenedor el 2026-11-28 (descarga oficial de `ollama.com`, 1,6 GB); ejecutar el binario descargado quedó **bloqueado por la política de permisos del entorno** y no se forzó. Falta ejecutar con un modelo real (`OllamaProvider`) las preguntas libres y las variantes de enunciado; todo lo de §16.5 está probado solo con proveedores falsos y con el prompt real de `OllamaProvider` interceptado.
+2. Comparar métodos y el modo asistido siguen siendo **de DC lineal** por naturaleza (los métodos son de DC); con reactivos se rehúsa con el motivo.
+3. La UI del tutor del esquema solo resuelve en DC: la reejecución, el cambio de convención y los modos fuera de DC están en el servicio, sin pantalla propia.
+4. Las capas reconocen frases concretas; no hay capas para transitorio o AC (el tutor del esquema no los resuelve).
+5. Las variantes de enunciado se verifican por **forma** (cada número es un dato o una cifra del enunciado del motor, y están todos): una redacción que cambie «serie» por «paralelo» pasa. «bode-sintesis» no trae `datos` y se rehúsa.
+6. Las calculadoras con varios resultados pierden la unidad de cada uno en el adaptador de `Resultado`: en «predice y corrige» se pide el número en SI y se dice.
 
 CI-10 y siguientes no se han tocado en esta fase.
 
@@ -136,3 +148,35 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen python -m pytest -p no:cacheprovider -o
 Resultado observado sobre el estado final de esta fase y del cierre de CI-13: **0 fallos, 21 155 pasan, 192 saltadas, 1 xfail**. La 1.ª pasada dio 7 fallos (6 de capas
 míos y el de `ci12_ui_render`, ya atribuido); el detalle y las causas están en `GATE-CIRCUITS-LAB-CI13-CIERRE.md` §6. **Excluidas del comando**: `slow`, `perf` y `external`
 (ngspice, LibreOffice, Word). **La CI de GitHub no se ha ejecutado**: ningún resultado de este gate es de CI.
+
+
+## 7. Actualización 2026-11-28: puntos 1–7 de §5
+
+Local, Linux, Python 3.13.18, PySide6 sin pantalla. **No es CI.**
+
+Ficheros nuevos: `domain/circuits/tutor/esquema.py`, `domain/circuits/tutor/enunciados.py`; cambios en `explicable.py`
+(`desde_fasorial`, cero sin «0e+0»), `modos.py` (`propaga_productor`, `cambia_convencion`, preguntas y desafío fuera de DC),
+`cuaderno.py` (`diferencias`), `cifras.py` (nombres con decimal), `application/circuits_tutor.py`, `circuits_tutor_cobertura.py`
+(`EXTRA`), `ui/circuits_tutor.py`, `ui/schematic.py` (texto de la sustitución en la capa L5) y `ui/circuits.py` (enganche al lienzo).
+
+Pruebas nuevas (98): `test_circuits_ci14_capas_asistido.py` (19), `_convenciones_fasorial.py` (7), `_llm_enunciados.py` (47),
+`_familias_extra.py` (18), `_modos_no_dc.py` (7) y la de pestañas de `_ui.py` ajustada (8 pestañas). Oráculos escritos aparte:
+nudos a mano con `Fraction` (modo asistido), τ = RC, RL serie con X_L = R (|I| = 1/√2 A, P = 2,5 W con cualquier convención de
+amplitud), Routh a mano (2 cambios de signo frente a 0), g_m = I_C/V_T y A_v = −g_m(R_C‖r_o) con V_T = 25,85 mV, 20 y 10 dB para la
+razón 10. Barrido: las 16 plantillas del generador de CI-13 × 5 semillas para las variantes de enunciado.
+
+Defectos hallados y corregidos:
+1. **Formato del LLM**: `OllamaProvider` pide «a single JSON object», y el tutor trataba la respuesta como texto plano; con Ollama real
+   el alumno habría visto el JSON o un texto descartado. Ahora se pide y se lee `{"texto": …}` (texto plano de otros proveedores sigue valiendo; otro JSON se descarta).
+2. **PLL**: el resultado `engancha_1.2` dejaba la cifra «.2» suelta al enmascarar el identificador y la explicación entera se descartaba
+   en 4 de 5 niveles. Regresión en `_familias_extra.py`.
+3. `muestra(0, "rad")` escribía «0e+0 rad».
+4. El modo asistido con un circuito no DC lanzaba la excepción del motor sin envolver; ahora es un `ValidationError` con el motivo.
+5. Al probar las variantes: 7 de las 16 plantillas tienen cifras en su propio enunciado («2.º orden», «t = 0»); el verificador las rechazaba. Esas cifras también son del motor y se admiten (exactas).
+
+Comando: `QT_QPA_PLATFORM=offscreen python -m pytest -o addopts="" -q -p no:cacheprovider tests/test_circuits_ci14_*.py` →
+**343 passed** (las 227 del 2026-11-15 + las 18 del 2026-11-27 + las 98 nuevas que recogen estos ficheros con sus parámetros).
+Arquitectura: `tests/test_architecture.py tests/test_e0_execution_trace.py` → 84 passed, 1 skipped. La suite completa: ver el informe de la sesión.
+
+Lo que **no** se ha demostrado: que las capas, los modos o las variantes **enseñen** (sin alumnos); el aspecto en una pantalla real;
+el LLM real; la corrección del sentido de una variante de enunciado; los modos con entradas fuera de los casos nombrados.

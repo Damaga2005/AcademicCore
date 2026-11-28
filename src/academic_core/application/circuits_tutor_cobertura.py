@@ -176,6 +176,61 @@ OPERACIONES = (
                Contenido("combinación", ("combinaci", "combinada")), Contenido("factor k", ("factor k", "k ="," k "))))
 )
 
+# 2026-11-28 (CI-14 §5.1): familias de solvers que no son filas de §16.1 pero cuya traza se explica
+# con el adaptador de ``Resultado``; cada una con un productor real. Solo se exige que los cinco
+# niveles salgan y pasen el verificador de cifras: §16.1 no fija sus contenidos.
+
+
+def _calc(modulo: str, nombre: str, *args, **kw):
+    def f():
+        import importlib
+        return getattr(importlib.import_module(f"academic_core.domain.circuits.circuits.{modulo}"), nombre)(*args, **kw)
+    return f
+
+
+EXTRA = (
+    ("aislado-forward", "convertidores aislados", _calc("convertidores", "calc_aislado", "forward", "48 V", "2",
+                                                        "1", "0.4", "100 kHz", "100 uF", "1 ohm", l="100 uH", n3="2")),
+    ("aislado-flyback", "convertidores aislados", _calc("convertidores", "calc_aislado", "flyback", "24 V", "1",
+                                                        "0.5", "0.5", "100 kHz", "100 uF", "10 ohm", lm="500 uH")),
+    ("filtro-sallen-key", "filtros", _calc("calc_analogico", "calc_sallen_key", "1 kHz", "10n")),
+    ("filtro-orden", "filtros", _calc("calc_analogico", "calc_orden_filtro", "1", "40", "1000", "2000")),
+    ("oscilador-wien", "osciladores", _calc("calc_analogico", "calc_oscilador", "wien", r="16k", c="10n")),
+    ("pll", "PLL", _calc("sistemas_an", "calc_pll", "0.4", "1e6", "2 us")),
+    ("adc", "ADC/DAC", _calc("calc_analogico", "calc_adc", "12", "5 V", "68")),
+    ("dac-r2r", "ADC/DAC", _calc("sistemas_an", "calc_dac", "r2r", "8", "5 V", "163")),
+    ("rf-amplificador", "RF", _calc("rf_sistemas", "calc_amplificador_rf", "0.5", "0.05", "2", "0.4", "50 ohm",
+                                     "1 GHz")),
+    ("rf-ruido-friis", "RF", _calc("rf_sistemas", "calc_ruido_rf", [("1.5", "20"), ("6", "10")], "1 MHz")),
+    ("rf-doble-stub", "RF", _calc("rf_lineas", "calc_doble_stub", "100+50j", "50 ohm", "0.125")),
+    ("figura-ruido", "RF", _calc("no_lineales_an", "calc_figura_ruido", "5e-9", "1e-12", "1 kohm", "290")),
+    ("inductor", "magnéticos", _calc("magneticos", "calc_inductor", "3 uH", "11 A", "86.6 mm2", "0.3", "40 mm",
+                                     "2000", "1")),
+    ("trafo-nucleo", "magnéticos", _calc("calc_ac", "calc_transformador_nucleo", "50 kHz", "1.25e-4", "0.1", n="18")),
+    ("termica", "térmico", _calc("calc_dispositivos", "calc_termica", p="5 W", rth="10", tjmax="150")),
+    ("red-termica", "térmico", _calc("calc_dispositivos", "calc_red_termica", "6", ta="70",
+                                     etapas=[("jc", "0.27"), ("cs", "1.6"), ("sa", "10")])),
+)
+
+
+def evalua_extra() -> tuple:
+    """(id, familia, explica en 5 niveles, fallo) de cada productor de ``EXTRA``."""
+    from academic_core.application.circuits_tutor import CircuitTutorService
+    from academic_core.domain.circuits.tutor import niveles as NV
+    s = CircuitTutorService()
+    out = []
+    for i, familia, prod in EXTRA:
+        try:
+            e = s.explicable(prod())
+        except Exception as ex:  # noqa: BLE001 - un productor que falla es un hueco
+            out.append((i, familia, False, f"el productor falló: {ex}"))
+            continue
+        fallo = next((f"nivel {n}: {NV.explica(e, n).motivo}" for n in NV.NIVELES
+                      if not NV.explica(e, n).verificado_cifras), "")
+        out.append((i, familia, not fallo, fallo))
+    return tuple(out)
+
+
 FILAS_DEL_SPEC = ("Resolución DC por nodos/mallas/MNA", "Thevenin/Norton/superposición/Millman", "Transitorio",
                   "AC / fasores / Bode", "Diodo/BJT/MOSFET", "Pequeña señal", "Línea/Smith/adaptación",
                   "Convertidores", "Control", "GUM")

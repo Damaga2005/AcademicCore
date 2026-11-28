@@ -51,7 +51,10 @@ _RE_ESTRUCT = re.compile(
     r"\bCI-[A-Z]+-\d+\b|\bCI-CALC-[\w-]+\b|\bsha256:\w+\b|\b[0-9a-f]{16}\b|\b\d+\s+de\s+\d+\b",
     re.I | re.M)
 # cuantificadores acotados: sin ellos, «eeee…» sin dígitos es cuadrático (medido: 79 s con 10⁵ letras)
-_RE_IDENT = re.compile(r"(?<![\w.])(?:[A-Za-zωΩΔμµαβγ][A-Za-z0-9ωΩΔμµαβγ_]{0,30}?\d[A-Za-z0-9_]{0,30}|[VIPZYS]\([^()\s]{1,12}\))")
+# 2026-11-28: un nombre de resultado con «_» y un decimal («engancha_1.2» del PLL) es un nombre
+# entero; antes se enmascaraba «engancha_1» y quedaba la cifra «.2» suelta (falso «no verificado»)
+_RE_IDENT = re.compile(r"(?<![\w.])(?:[A-Za-zωΩΔμµαβγ][A-Za-z0-9ωΩΔμµαβγ]{0,30}_\d{1,6}\.\d{1,6}(?![\w.])|"
+                       r"[A-Za-zωΩΔμµαβγ][A-Za-z0-9ωΩΔμµαβγ_]{0,30}?\d[A-Za-z0-9_]{0,30}|[VIPZYS]\([^()\s]{1,12}\))")
 _RE_COMPONENTE = re.compile(r"\b[RCLVIQDMJXUTEFGHK]\d{1,6}[A-Za-z0-9_]{0,30}\b")
 _RE_UNIDAD_TRAS_NUM = re.compile(
     rf"(?:{_NUM})\s*(?P<u>[A-Za-zΩ°µμ%]{{1,4}})(?![A-Za-z0-9])")

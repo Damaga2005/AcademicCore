@@ -73,9 +73,24 @@ def _paso_de(inf_pasos, texto: str):
     return None
 
 
+#: 2026-11-28: unidades de los resultados sobre los que se pregunta o se planta un error; antes
+#: solo V y A (DC lineal). «» = resultado adimensional de una calculadora (ζ, ganancia…).
+UNIDADES_PREGUNTA = ("V", "A", "W", "var", "Ω", "ohm", "Hz", "s", "F", "H", "S", "rad", "")
+
+
+def _preguntable(r) -> bool:
+    """Un resultado numérico finito, con unidad conocida, que no sea la referencia de tierra."""
+    if r.unidad not in UNIDADES_PREGUNTA or r.nombre.endswith("(0)"):
+        return False
+    d = _dec(r.valor)
+    return d is not None and d.is_finite()
+
+
 def preguntas_de(explicable, limite: int = 8) -> tuple:
-    """Preguntas de predicción de una resolución (``Explicable`` de un ``InformeDC``): el método,
-    las incógnitas y las hipótesis ya decididas. Orden y contenido deterministas."""
+    """Preguntas de predicción de una resolución: el método (si la traza eligió uno de DC), las
+    incógnitas numéricas y las hipótesis ya decididas. Desde el 2026-11-28 vale para cualquier
+    ``Explicable`` (transitorio, fasores, calculadoras), no solo ``InformeDC``. Orden y contenido
+    deterministas."""
     from academic_core.domain.circuits.circuits.selector import METODOS
     if not 1 <= limite <= MAX_PREGUNTAS:
         raise ModoInvalido(f"limite entre 1 y {MAX_PREGUNTAS}")
@@ -92,9 +107,11 @@ def preguntas_de(explicable, limite: int = 8) -> tuple:
                                 ("sí", "no"), "sí" if est == "CONFIRMADA" else "no",
                                 f"La traza la deja {est}.", None))
     for r in explicable.resultados:
-        if r.unidad in ("V", "A") and not r.nombre.endswith("(0)") and _dec(r.valor) not in (None,):
+        if _preguntable(r):
             n = _paso_de(explicable.pasos, r.nombre)
-            out.append(Pregunta(f"num:{r.nombre}", "numero", f"¿Cuánto vale {r.nombre}?", r.unidad, (),
+            sin_u = "" if r.unidad else (" (el motor no declara su unidad: escribe solo el número, "
+                                         "en unidades SI)")
+            out.append(Pregunta(f"num:{r.nombre}", "numero", f"¿Cuánto vale {r.nombre}?{sin_u}", r.unidad, (),
                                 r.valor, f"El motor da {r.nombre} = {r.mostrar}.", n))
     return tuple(out[:limite])
 
@@ -404,8 +421,7 @@ def desafio_error(explicable, semilla) -> Desafio:
     por (traza, semilla). Solo se planta en una incógnita no nula y de modo que el valor cambie
     más allá de la tolerancia: un error indetectable no es un desafío."""
     import hashlib
-    cand = [r for r in explicable.resultados if r.unidad in ("V", "A") and not r.nombre.endswith("(0)")
-            and _dec(r.valor) not in (None, Decimal(0))]
+    cand = [r for r in explicable.resultados if _preguntable(r) and _dec(r.valor) != Decimal(0)]
     if len(cand) < 2:
         raise ModoInvalido("hacen falta al menos dos incógnitas no nulas")
     rng = random.Random(f"{explicable.digest}/{semilla}")
