@@ -356,3 +356,13 @@ se descargaron y se comprobó que **no traen solución**; sin solución oficial 
 
 **Conjunto dorado de §15.8 (CI-13)**: sigue **bloqueado**. Son los exámenes del usuario en OneDrive; el 2026-11-28 no había ningún
 ordenador del usuario conectado a la sesión (`list_computer_folders` vacío). Los exámenes públicos de arriba **no** lo sustituyen.
+
+## Cierre del fallo «preexistente» `ci9_ola37::test_pierce_crece_a_la_tasa_del_polo` (2026-11-28)
+
+Las secciones del 16-11 lo dan como «1 falla, preexistente y sin arreglar». **Ya pasa**, y se ha localizado el arreglo con una
+bisección de dos puntos: con el código de `35d3db8^` **falla** y con `35d3db8` (2026-11-22, «arranque de la trapezoidal coherente con
+KCL/KVL cuando un C sin IC cierra un lazo capacitivo (D12 bis)») **pasa** (worktrees de los dos commits, misma prueba, Python 3.13).
+El Pierce tiene ese lazo (C1–C0–C2, con C0 sin IC): el arranque incoherente de la trapezoidal dejaba una componente de modo
+z = −1 de amplitud constante que sesgaba la pendiente del logaritmo de los picos (de primer orden en h y menguante al descartar más
+ciclos, como se midió). Con el código actual, error relativo −2,05e-6 frente al 1e-5 exigido; la componente alterna residual mide
+≈ 7e-8 V sobre 5,6e-4 V de señal.
