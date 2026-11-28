@@ -21,7 +21,7 @@ ABC/Espresso (DL-10) y bucles de oscilación, estados inalcanzables y puntos mue
 | `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider -rx` | 103 passed, 1 xfailed (W17-P10-C) |
 | `ruff check` sobre los ficheros nuevos | sin hallazgos |
 | Mutaciones manuales | 7 de 7 detectadas (§3) |
-| Regresión dirigida | ver el CHANGELOG (se rellena al terminar) |
+| Regresión dirigida, 42 ficheros (DL-0 a DL-4, F8-Q, E0, arquitectura, UI de Lógica digital; `-n 4`, offscreen) | 1757 passed, **1 failed**, 1 xfailed (5 min). El fallo: `test_paquete_digital_puro_y_sin_float` (la cobertura de la ATPG y la actividad del CDCL usaban `float`); corregido con `Fraction` y enteros, y repetidos ese fichero y los de DL-4: 154 passed |
 
 ## 2. Matriz
 
@@ -61,7 +61,7 @@ Mutaciones manuales (script temporal no versionado; cada una se aplica, se ejecu
 | ATPG: la simulación de fallos da todo por detectado | 4 |
 | Banco: no compara las salidas | 3 |
 
-Ningún mutante sobrevivió. Regresión dirigida: ver el CHANGELOG del 2026-11-28.
+Ningún mutante sobrevivió (medido antes de pasar la actividad del CDCL a enteros; las pruebas de SAT frente a fuerza bruta siguen pasando después).
 
 ## 4. Lo que no está demostrado
 

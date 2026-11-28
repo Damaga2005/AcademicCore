@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from fractions import Fraction
 
 from academic_core.domain.digital.boolean.expr import (
     BoolExpr,
@@ -127,15 +128,22 @@ class InformeATPG:
     metodos: tuple[str, ...]
 
     @property
-    def cobertura(self) -> float:
+    def cobertura(self) -> Fraction:
+        """Fracción exacta detectados / (total − no concluyentes)."""
         base = len(self.fallos) - len(self.no_concluyentes)
-        return len(self.detectados) / base if base else 1.0
+        return Fraction(len(self.detectados), base) if base else Fraction(1)
+
+    @property
+    def cobertura_texto(self) -> str:
+        c = self.cobertura * 1000
+        decimas = (c.numerator * 2 + c.denominator) // (2 * c.denominator)   # redondeo
+        return f"{decimas // 10}.{decimas % 10} %"
 
     def explicacion(self) -> str:
         resumen = (f"Fallos stuck-at: {len(self.fallos)} (2 por red). Detectados: "
                    f"{len(self.detectados)}; redundantes: {len(self.redundantes)}; no "
                    f"concluyentes: {len(self.no_concluyentes)}. Cobertura: "
-                   f"{100 * self.cobertura:.1f} %")
+                   f"{self.cobertura_texto}")
         out = [resumen,
                f"Vectores de prueba ({len(self.vectores)}):"]
         for k, v in enumerate(self.vectores):

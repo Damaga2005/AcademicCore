@@ -18,6 +18,10 @@
 - Fuera, por depender de otras fases: aserciones temporales y estímulos con tiempo (DL-5,
   DL-8), resaltado del contraejemplo en el esquema y en la forma de onda (DL-7), ABC/Espresso
   externos (DL-10).
+- Comprobaciones: 7 de 7 mutaciones detectadas. Regresión dirigida de 42 ficheros → 1757
+  passed, 1 failed (`test_paquete_digital_puro_y_sin_float`: `float` en la ATPG y en el CDCL;
+  corregido con `Fraction` y enteros, repetido: pasa), 1 xfailed. Suite completa y CI de
+  GitHub: no ejecutadas. Matriz: `docs/labs/DIGITAL_DL4_MATRIX.md`.
 
 ## 2026-11-28 - Diseño Digital: cierre de huecos de DL-0, DL-1 y DL-2
 

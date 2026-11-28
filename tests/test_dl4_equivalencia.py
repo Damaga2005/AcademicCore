@@ -31,12 +31,16 @@ from academic_core.domain.digital.boolean import (
 )
 from academic_core.domain.digital.boolean.bdd import BDD, BDDDemasiadoGrande, bdd_de
 from academic_core.domain.digital.boolean.equiv import (
-    METODOS,
     equivalencia,
     equivalencia_de_circuitos,
 )
 from academic_core.domain.digital.boolean.sat import CNF, resolver, tseitin
-from academic_core.domain.digital.testability import _traducir, atpg, fallos_stuck_at, soporte
+from academic_core.domain.digital.testability import (
+    _traducir,
+    atpg,
+    fallos_stuck_at,
+    soporte,
+)
 from academic_core.domain.digital.testbench import (
     aleatorio,
     comprobar_asercion,

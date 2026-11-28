@@ -169,9 +169,9 @@ class CDCL:
         self.valor: list[int] = [0] * (nvars + 1)      # 0 sin asignar, 1 cierto, -1 falso
         self.nivel: list[int] = [0] * (nvars + 1)
         self.razon: list[int | None] = [None] * (nvars + 1)
-        self.actividad = [0.0] * (nvars + 1)
+        self.actividad = [0] * (nvars + 1)        # enteros: el paquete no usa float
         self.fase = [False] * (nvars + 1)
-        self.inc = 1.0
+        self.inc = 1
         self.traza: list[int] = []
         self.limites: list[int] = []
         self.cl: list[list[int]] = []
@@ -276,7 +276,7 @@ class CDCL:
             c = self.cl[self.razon[abs(lit)]]
         aprendida.insert(0, -lit)
         salto = max((self.nivel[abs(q)] for q in aprendida[1:]), default=0)
-        self.inc *= 1.05
+        self.inc += 1                              # las variables recientes pesan más
         return aprendida, salto
 
     def _retroceder(self, nivel: int) -> None:
@@ -362,7 +362,7 @@ class CDCL:
             _ = base
 
     def _elegir(self) -> int | None:
-        mejor, act = None, -1.0
+        mejor, act = None, -1
         for x in range(1, self.n + 1):
             if self.valor[x] == 0 and self.actividad[x] > act:
                 mejor, act = x, self.actividad[x]
