@@ -583,3 +583,96 @@ def test_exhaustivo_todas_las_permutaciones_de_bits_de_buses_de_2_a_4():
             assert ejecutar_diseno(a.elements, a.wires, vs).fallan == 0, perm
             total += 1
     assert total == 32
+
+
+# -- enumeración completa en un alcance finito ----------------------------------------------------
+# Alcance: entradas a (1 bit) y B (2 bits); todas las secuencias de 0 a 3 operaciones, cada una
+# elegida entre separar un bus, NOT de un bit, AND y unión de cualquier par ordenado de bits,
+# etiquetar (fuente + lectora) cualquier señal, y dos operaciones **inválidas** (NOT de un bus,
+# separar un bit). Al final, una salida en cada señal. Toda secuencia se genera (2 712).
+
+def _enumerar(sig, prof, els, wires, invalido, out):
+    out.append(({k: dict(v) for k, v in els.items()}, list(wires), list(sig), invalido))
+    if prof == 0 or invalido:
+        return
+    k = len(els)
+    uno = [r for r, w in sig if w == 1]
+    bus = [(r, w) for r, w in sig if w > 1]
+    opciones = ([("SPLIT", r, w) for r, w in bus] + [("NOT", r) for r in uno]
+                + [(op, a, b) for a in uno for b in uno for op in ("AND", "JOIN")]
+                + [("LABEL", r, w) for r, w in sig]
+                + [("NOT!", r) for r, _w in bus] + [("SPLIT!", r) for r in uno])
+    for o in opciones:
+        e2, w2, s2, bad = dict(els), list(wires), list(sig), False
+        if o[0] in ("SPLIT", "SPLIT!"):
+            e2[f"s{k}"] = {"type": "SPLIT", "width": 2}
+            w2.append((o[1], f"s{k}", 0))
+            s2 += [(f"s{k}.0", 1), (f"s{k}.1", 1)]
+            bad = o[0] == "SPLIT!"
+        elif o[0] in ("NOT", "NOT!"):
+            e2[f"g{k}"] = {"type": "NOT", "n": 1}
+            w2.append((o[1], f"g{k}", 0))
+            s2.append((f"g{k}", 1))
+            bad = o[0] == "NOT!"
+        elif o[0] == "AND":
+            e2[f"g{k}"] = {"type": "AND", "n": 2}
+            w2 += [(o[1], f"g{k}", 0), (o[2], f"g{k}", 1)]
+            s2.append((f"g{k}", 1))
+        elif o[0] == "JOIN":
+            e2[f"j{k}"] = {"type": "JOIN", "width": 2}
+            w2 += [(o[1], f"j{k}", 0), (o[2], f"j{k}", 1)]
+            s2.append((f"j{k}", 2))
+        else:
+            e2[f"ld{k}"] = {"type": "LABEL", "net": f"n{k}"}
+            e2[f"lr{k}"] = {"type": "LABEL", "net": f"n{k}"}
+            w2.append((o[1], f"ld{k}", 0))
+            s2.append((f"lr{k}", o[2]))
+        _enumerar(s2, prof - 1, e2, w2, bad, out)
+
+
+def test_enumeracion_completa_del_aplanado_en_un_alcance_finito():
+    casos = []
+    _enumerar([("a", 1), ("B", 2)], 3, {"a": _inp(), "B": _inp(width=2)}, [], False, casos)
+    assert len(casos) == 2712
+    validos = invalidos = vectores = 0
+    for els, wires, sig, invalido in casos:
+        for i, (r, w) in enumerate(sig):
+            els[f"Y{i}"] = {"type": "OUTPUT", **({"width": w} if w > 1 else {})}
+            wires.append((r, f"Y{i}", 0))
+        a = aplanar(els, wires)
+        if invalido:                     # falla cerrado: el error de anchura se detecta
+            assert any(h.regla == "DRC-08" for h in a.errores), (els, wires)
+            invalidos += 1
+            continue
+        assert a.errores == [], (els, wires, a.errores)
+        d = DigitalDesign()
+        d.elements, d.wires = els, wires
+        vs = []
+        for av in (0, 1):
+            for bv in range(4):
+                esp = _oraculo_esquema(els, wires, {"a": av, "B": bv})
+                got = d.evaluar({"a": av, "B": bv})
+                assert {y: got[y] for y in esp} == esp, (els, wires)
+                vs.append(Vector((("B_0", bv & 1), ("B_1", bv >> 1), ("a", av)),
+                                 tuple(sorted(esp.items()))))
+        assert ejecutar_diseno(a.elements, a.wires, vs).fallan == 0, (els, wires)   # F8-Q
+        vectores += len(vs)
+        validos += 1
+    # recuento del alcance (medido): 2 712 secuencias = 2 321 válidas + 391 inválidas
+    assert (validos, invalidos, vectores) == (2321, 391, 2321 * 8)
+
+
+def test_drc_de_una_cadena_profunda_declara_lo_no_comprobado():
+    """Más de 400 niveles: la parte semántica de DRC-10 no se puede hacer y se dice; el resto
+    de reglas sí se comprueba (antes la excepción se tragaba y el editor decía «sin hallazgos»)."""
+    els = {"A": _inp()}
+    wires = []
+    prev = "A"
+    for k in range(450):
+        els[f"n{k}"] = {"type": "NOT", "n": 1}
+        wires.append((prev, f"n{k}", 0))
+        prev = f"n{k}"
+    hs = check_design(els, wires)
+    assert [(h.regla, h.elemento) for h in hs if "no hecha" in h.mensaje] == [("DRC-10", "*")]
+    roto = dict(els, n3={"type": "NOT", "n": 1, "x": 0})
+    assert any(h.regla == "DRC-01" for h in check_design(roto, wires[:3] + wires[4:]))

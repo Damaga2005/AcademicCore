@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-11-28 - Diseño Digital, DL-3: enrutado, enumeración del aplanado y medidas
+
+- Enrutado automático (`ui/digital_geometria.enrutar`): A* en rejilla de media celda; los
+  cables no atraviesan cajas, dos redes nunca comparten tramo ni se tocan en codos o
+  extremos, cada red es un árbol con sus uniones; sin camino → codo simple declarado. Hasta
+  250 cables (por encima, codo simple). Galería: 0 cables de respaldo; 40 circuitos
+  aleatorios: 0 de 328.
+- Galería: `mux4`, `decodificador` y `comparador` tenían cajas pegadas (sin sitio para los
+  cables); separadas, con prueba.
+- Aplanado: enumeración completa de un alcance finito (2 712 esquemas: 2 321 válidos con
+  18 568 vectores por F8-Q y `evaluar`, 391 inválidos detectados con DRC-08) y argumento de
+  corrección por inducción escrito (no verificado por máquina).
+- Rendimiento: `exprs_sin_comprobar` era cuadrático (DRC de 4 980 elementos 0,41 s → 0,04 s);
+  dibujo simplificado al alejar (pintar 4 980: 0,40 s → 0,05 s); edición con la vista
+  encajada 0,47 s → 0,08 s. **Corrige** la cifra de 0,043 s de la entrega anterior, medida en
+  condiciones favorables. Se probó el DRC en un hilo y se descartó (el GIL frenaba el
+  pintado). Script reproducible: `tools/dl3_mide_editor.py`.
+- **Fallo abierto corregido**: en cadenas de más de 400 niveles la parte semántica de DRC-10
+  lanzaba una excepción y el editor mostraba «✔ Sin hallazgos»; ahora se declara «no hecha» y,
+  si el DRC no puede terminar, el editor muestra un error DRC-00.
+- No hecho: comparar los símbolos con una imagen de referencia (Wikimedia respondió 429 desde
+  esta red y la instalación de `schemdraw` no fue autorizada); medir en el equipo del usuario
+  (ninguno conectado). 11 de 12 mutaciones nuevas detectadas, la restante equivalente.
+  Regresión dirigida: 2240 passed, 1 xfailed; Xvfb: 132 passed. Suite completa y CI: no.
+
 ## 2026-11-28 - Diseño Digital, DL-3: cierre de «lo no demostrado»
 
 - Interfaz probada también en un servidor X real (Xvfb con el plugin `xcb`; en el

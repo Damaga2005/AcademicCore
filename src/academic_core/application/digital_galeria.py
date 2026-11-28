@@ -135,16 +135,16 @@ def mux4() -> DigitalDesign:
     """Multiplexor 4 a 1 con la selección como bus de 2 bits y etiquetas de red."""
     b = _Dib("multiplexor-4a1")
     for k in range(4):
-        b.inp(f"D{k}", 1, 1 + 4 * k)
-    b.inp("S", 1, 19, width=2)
-    sp = b.split("S", 2, 5, 19)
-    b.label("s0", 9, 18, f"{sp}.0")
-    b.label("s1", 9, 21, f"{sp}.1")
-    r0, r1 = b.label("s0", 13, 24), b.label("s1", 13, 27)
-    n0, n1 = b.g("NOT", [r0], 17, 24), b.g("NOT", [r1], 17, 27)
+        b.inp(f"D{k}", 1, 1 + 5 * k)
+    b.inp("S", 1, 23, width=2)
+    sp = b.split("S", 2, 5, 22)
+    b.label("s0", 9, 21, f"{sp}.0")
+    b.label("s1", 9, 24, f"{sp}.1")
+    r0, r1 = b.label("s0", 13, 28), b.label("s1", 13, 31)
+    n0, n1 = b.g("NOT", [r0], 19, 28), b.g("NOT", [r1], 19, 31)
     sel = [[n1, n0], [n1, r0], [r1, n0], [r1, r0]]
-    ands = [b.g("AND", [f"D{k}", *sel[k]], 23, 1 + 4 * k) for k in range(4)]
-    b.out("Y", b.g("OR", ands, 30, 7), 37, 8)
+    ands = [b.g("AND", [f"D{k}", *sel[k]], 27, 1 + 5 * k) for k in range(4)]
+    b.out("Y", b.g("OR", ands, 34, 8), 41, 9)
     return b.d
 
 
@@ -156,7 +156,7 @@ def decodificador() -> DigitalDesign:
     na, nb = b.g("NOT", ["A"], 6, 2), b.g("NOT", ["B"], 6, 6)
     combos = [(na, nb), (na, "B"), ("A", nb), ("A", "B")]
     for k, (x, y) in enumerate(combos):
-        b.out(f"Y{k}", b.g("AND", [x, y, "E"], 13, 1 + 4 * k), 20, 2 + 4 * k)
+        b.out(f"Y{k}", b.g("AND", [x, y, "E"], 14, 1 + 5 * k), 21, 2 + 5 * k)
     return b.d
 
 
@@ -169,15 +169,15 @@ def comparador() -> DigitalDesign:
     a0, a1, b0, b1 = f"{sa}.0", f"{sa}.1", f"{sb}.0", f"{sb}.1"
     na0, na1 = b.g("NOT", [a0], 10, 1), b.g("NOT", [a1], 10, 4)
     nb0, nb1 = b.g("NOT", [b0], 10, 9), b.g("NOT", [b1], 10, 12)
-    e1 = b.g("XNOR", [a1, b1], 16, 6)
-    e0 = b.g("XNOR", [a0, b0], 16, 9)
-    gt1 = b.g("AND", [a1, nb1], 16, 1)
-    gt0 = b.g("AND", [e1, a0, nb0], 22, 2)
-    lt1 = b.g("AND", [na1, b1], 16, 13)
-    lt0 = b.g("AND", [e1, na0, b0], 22, 12)
-    b.out("GT", b.g("OR", [gt1, gt0], 28, 1), 34, 2)
-    b.out("EQ", b.g("AND", [e1, e0], 22, 7), 34, 8)
-    b.out("LT", b.g("OR", [lt1, lt0], 28, 13), 34, 14)
+    e1 = b.g("XNOR", [a1, b1], 17, 6)
+    e0 = b.g("XNOR", [a0, b0], 17, 11)
+    gt1 = b.g("AND", [a1, nb1], 17, 1)
+    gt0 = b.g("AND", [e1, a0, nb0], 24, 1)
+    lt1 = b.g("AND", [na1, b1], 17, 16)
+    lt0 = b.g("AND", [e1, na0, b0], 24, 15)
+    b.out("GT", b.g("OR", [gt1, gt0], 31, 1), 38, 2)
+    b.out("EQ", b.g("AND", [e1, e0], 24, 8), 38, 9)
+    b.out("LT", b.g("OR", [lt1, lt0], 31, 15), 38, 16)
     return b.d
 
 

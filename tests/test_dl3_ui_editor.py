@@ -414,10 +414,15 @@ def test_arrastre_incremental_igual_que_recalcular_todo(page, qtbot):
     b = G.caja(c.design.elements[sel[0]])
     qtbot.mousePress(c, L, pos=c._px(*b.center).toPoint())
     qtbot.mouseMove(c, c._px(b.center[0] + 4, b.center[1] + 3).toPoint())
-    rutas, idx = dict(c._rutas), {k: c._index.box(k) for k in c.design.elements}
-    c._geom()
-    assert rutas == c._rutas and idx == {k: c._index.box(k) for k in c.design.elements}
+    idx = {k: c._index.box(k) for k in c.design.elements}
+    movidos = {w for w in c.design.wires if w[1] in sel or w[0].split(".")[0] in sel}
+    for w in movidos:                       # al arrastrar: codo simple solo en lo que se mueve
+        assert c._rutas[w] == G.ruta(c.design.elements, *w)
+    c2 = DigitalDesign()
+    c2.elements, c2.wires = c.design.elements, c.design.wires
+    assert idx == {k: G.caja(e) for k, e in c.design.elements.items()}
     qtbot.mouseRelease(c, L, pos=c._px(b.center[0] + 4, b.center[1] + 3).toPoint())
+    assert c._rutas == G.enrutar(c.design.elements, c.design.wires).rutas   # al soltar, todo
 
 
 # -- símbolos: la forma ANSI frente a la IEC, comprobada en píxeles ---------------------------
@@ -560,3 +565,166 @@ def test_guardar_y_abrir_con_el_dialogo(page, monkeypatch, tmp_path):
     monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", "")))
     page._load()                                             # cancelado: nada cambia
     assert "Y" in page.canvas.design.elements
+
+
+# -- enrutado que esquiva y no solapa (sin pantalla) -------------------------------------------
+
+def _tramos(poly):
+    """Tramos unitarios de media celda de una polilínea ortogonal."""
+    out = set()
+    for (x0, y0), (x1, y1) in pairwise(poly):
+        a, b = (round(x0 * 2), round(y0 * 2)), (round(x1 * 2), round(y1 * 2))
+        assert a[0] == b[0] or a[1] == b[1]
+        dx = (b[0] > a[0]) - (b[0] < a[0])
+        dy = (b[1] > a[1]) - (b[1] < a[1])
+        p = a
+        while p != b:
+            q = (p[0] + dx, p[1] + dy)
+            out.add((min(p, q), max(p, q)))
+            p = q
+    return out
+
+
+def _comprobar_enrutado(d, r):
+    els = d.elements
+    usado: dict = {}
+    for w, poly in r.rutas.items():
+        if w in r.de_respaldo:
+            continue
+        s, dst, p = w
+        assert poly[-1] == G.pin(els[dst], p)                     # acaba en su pin
+        inicio = poly[0]
+        assert inicio == G.punto_de_origen(els, s) or inicio in r.uniones
+        for t in _tramos(poly):
+            assert usado.setdefault(t, s) == s, f"{w} solapa con la red {usado[t]}"
+            for q in t:                                           # no atraviesa cajas
+                x, y = q[0] / 2, q[1] / 2
+                for eid, e in els.items():
+                    b = G.caja(e)
+                    if b.x0 <= x <= b.x1 and b.y0 <= y <= b.y1:
+                        extremos = {G.pin(els[dst], p), G.punto_de_origen(els, s)}
+                        assert (x, y) in extremos, f"{w} pasa por {eid} en {(x, y)}"
+    for u in r.uniones:                                           # una unión es de una red
+        assert any(u in poly for w, poly in r.rutas.items())
+    # ninguna red toca el codo, el extremo o la unión de otra (parecería una conexión)
+    vertices: dict = {}
+    toca: dict = {}
+    for w, poly in r.rutas.items():
+        if w in r.de_respaldo:
+            continue
+        for v in poly:
+            vertices.setdefault(w[0], set()).add((round(v[0] * 2), round(v[1] * 2)))
+        for t in _tramos(poly):
+            toca.setdefault(w[0], set()).update(t)
+    for red, vs in vertices.items():
+        for otra, pts in toca.items():
+            if otra != red:
+                assert not vs & pts, f"la red {otra} toca un codo o extremo de {red}"
+
+
+@pytest.mark.parametrize("eid", ["semisumador", "sumador_completo", "mux2", "mux4",
+                                 "decodificador", "comparador", "sumador4", "gray4", "paridad"])
+def test_enrutado_de_la_galeria_sin_solapes_ni_cajas_atravesadas(eid):
+    d = ejemplo(eid)
+    r = G.enrutar(d.elements, d.wires)
+    assert r.de_respaldo == []
+    assert set(r.rutas) == set(d.wires)
+    _comprobar_enrutado(d, r)
+    # ninguna caja de la galería toca otra (si no, no habría sitio para los cables)
+    cajas = [G.caja(e) for e in d.elements.values()]
+    for i, a in enumerate(cajas):
+        for b in cajas[i + 1:]:
+            assert not a.intersects(b)
+
+
+def test_enrutado_aleatorio_cumple_las_reglas_o_lo_declara():
+    import random
+    rng = random.Random(5)
+    respaldo = total = 0
+    for _ in range(40):
+        d = DigitalDesign()
+        ids = []
+        for k in range(rng.randint(3, 10)):
+            x, y = 2 + 9 * (k % 4), 2 + 7 * (k // 4)
+            ids.append(d.add_input(x, y) if k < 2 else d.add_gate(rng.choice(["AND", "OR", "XOR"]), x, y))
+        for g in ids[2:]:
+            for p in range(2):
+                d.connect(rng.choice([i for i in ids if i != g]), g, p)
+        r = G.enrutar(d.elements, d.wires)
+        _comprobar_enrutado(d, r)
+        respaldo += len(r.de_respaldo)
+        total += len(d.wires)
+    assert respaldo <= total // 20          # medido: ver la matriz; los de respaldo se listan
+
+
+def test_el_editor_enruta_hasta_el_umbral_y_despues_usa_el_codo(page):
+    c = page.canvas
+    c.set_design(ejemplo("sumador4"))
+    r = G.enrutar(c.design.elements, c.design.wires)
+    assert c._rutas == r.rutas and c._uniones == r.uniones
+    d = DigitalDesign()
+    prev = d.add_input(0, 0)
+    for k in range(G.MAX_CABLES_ENRUTADOR + 1):
+        g = d.add_gate("NOT", 6 * (k % 40), 3 * (k // 40))
+        d.connect(prev, g, 0)
+        prev = g
+    c.set_design(d)
+    assert all(c._rutas[w] == G.ruta(d.elements, *w) for w in d.wires)
+
+
+# -- fallar cerrado y dibujo simplificado -------------------------------------------------------
+
+def test_drc_que_no_puede_terminar_nunca_dice_sin_hallazgos(page, monkeypatch):
+    from academic_core.errors import ValidationError as VE
+    c = page.canvas
+    d = DigitalDesign()
+    prev = d.add_input(0, 0)
+    for k in range(450):                          # más profundo que el tope de las expresiones
+        g = d.add_gate("NOT", 6 * (k % 40), 3 * (k // 40))
+        d.connect(prev, g, 0)
+        prev = g
+    c.set_design(d)
+    assert any(h.regla == "DRC-10" and "no hecha" in h.mensaje for h in c.findings)
+    monkeypatch.setattr(DigitalDesign, "drc", lambda self, **k: (_ for _ in ()).throw(VE("INVALID_X: roto")))
+    c.flush_drc()
+    assert [h.regla for h in c.findings] == ["DRC-00"] and c.findings[0].gravedad == "error"
+    textos = [page.drc_list.item(i).text() for i in range(page.drc_list.count())]
+    assert not any("Sin hallazgos" in t for t in textos)
+
+
+def test_dibujo_simplificado_al_alejar(page):
+    c = page.canvas
+    c.set_design(ejemplo("sumador4"))
+    c.vp.zoom = 1.0
+    c.grab()
+    assert not c.simplificado
+    c.vp.zoom = 0.2                               # 4 px por celda
+    c.grab()
+    assert c.simplificado and c.painted == len(c.design.elements)
+
+
+@pytest.mark.parametrize("marca, hay_camino", [("v", True), ("h", False), ("x", False)])
+def test_buscador_solo_cruza_recto_una_red_recta(marca, hay_camino):
+    """Pasillo de una fila de (0,0) a (6,0) con otra red en (3,0). Solo se puede pasar si esa
+    red va en vertical y recta («v»): ni a lo largo de ella («h») ni por su codo («x»)."""
+    pasillo = {(x, 0) for x in range(7)}
+    bloqueado = {(x, y) for x in range(-14, 21) for y in range(-14, 15)} - pasillo
+    puntos = {(3, 0): {"otra": marca}}
+    aristas = {((3, -1), (3, 0)): "otra", ((3, 0), (3, 1)): "otra"} if marca == "v" else \
+              ({((2, 0), (3, 0)): "otra", ((3, 0), (4, 0)): "otra"} if marca == "h" else {})
+    camino = G._astar({(0, 0)}, (6, 0), "mia", bloqueado, set(), aristas, puntos, {})
+    assert (camino is not None) == hay_camino
+    if camino:
+        assert camino == [(x, 0) for x in range(7)]
+
+
+def test_buscador_no_gira_sobre_otra_red_ni_entra_en_un_pin_ajeno():
+    # en L: hay que girar en (3,0), donde pasa otra red en vertical
+    libre = {(x, 0) for x in range(4)} | {(3, y) for y in range(4)}
+    bloqueado = {(x, y) for x in range(-14, 21) for y in range(-14, 21)} - libre
+    puntos = {(3, 0): {"otra": "v"}}
+    assert G._astar({(0, 0)}, (3, 3), "mia", bloqueado, set(), {}, puntos, {}) is None
+    assert G._astar({(0, 0)}, (3, 3), "mia", bloqueado, set(), {}, {}, {}) is not None
+    # un punto reservado a otra red (delante de su pin) no se puede pisar
+    assert G._astar({(0, 0)}, (3, 3), "mia", bloqueado, set(), {}, {}, {(3, 1): "otra"}) is None
+    assert G._astar({(0, 0)}, (3, 3), "mia", bloqueado, {(3, 1)}, {}, {}, {}) is None

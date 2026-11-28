@@ -246,7 +246,16 @@ def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
     from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, truth_table
     from academic_core.domain.digital.circuit_expr import exprs_sin_comprobar
 
-    f = exprs_sin_comprobar(elements, [(s, d, p) for (d, p), s in src_of.items()])
+    try:
+        f = exprs_sin_comprobar(elements, [(s, d, p) for (d, p), s in src_of.items()])
+    except ValidationError as exc:
+        # p. ej. una cadena más profunda que MAX_EXPR_DEPTH: la parte semántica no se puede
+        # hacer, y se dice (no se da por comprobada); las reglas estructurales sí se hicieron
+        return [Hallazgo("info", "DRC-10", "*",
+                         "comprobación semántica de redundancias no hecha: "
+                         + exc.message.split(": ", 1)[-1],
+                         "las demás reglas sí se comprobaron; la lógica redundante por tabla "
+                         "no se ha revisado en este diseño")]
     if not f.orden or len(f.orden) > MAX_VARIABLES:
         return []
     tt = truth_table(dict(f.exprs), f.orden)

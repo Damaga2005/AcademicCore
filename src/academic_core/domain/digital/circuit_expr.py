@@ -102,7 +102,8 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
     def aridad(e) -> int:
         return 1 if e.get("type") == OUTPUT else int(e["n"])
 
-    deps = {g: {src[(g, p)] for p in range(aridad(e))} & set(gates) for g, e in gates.items()}
+    conjunto = set(gates)                    # una sola vez (antes, una por puerta: cuadrático)
+    deps = {g: {src[(g, p)] for p in range(aridad(e))} & conjunto for g, e in gates.items()}
     exprs: dict[str, BoolExpr] = {}
     ready = sorted((g for g, d in deps.items() if not d), key=lambda s: (_natural(s), s))
     pending = {g: set(d) for g, d in deps.items()}

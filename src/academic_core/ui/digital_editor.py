@@ -115,6 +115,19 @@ def pin_pos(el: dict, pin: int) -> QPointF:
     return QPointF(x * CELL, y * CELL)
 
 
+def _drc_fallido(exc) -> tuple:
+    """Si el DRC no puede terminar, un hallazgo de error que lo dice (no una lista vacía)."""
+    from academic_core.domain.digital.drc import Hallazgo
+    msg = getattr(exc, "message", str(exc)).split(": ", 1)[-1]
+    return (Hallazgo("error", "DRC-00", "*", f"no se pudo comprobar el diseño: {msg}",
+                     "revisa el circuito; mientras tanto no hay garantías de las reglas"),)
+
+
+#: Por debajo de estos píxeles por celda se dibuja en modo simplificado (cajas y cables sin
+#: símbolos, pines ni texto): con miles de elementos a la vista el detalle no se distingue.
+LOD_PX = 7
+
+
 class DigitalEditorView(QWidget):
     changed = Signal()
     hint = Signal(str)
@@ -148,7 +161,9 @@ class DigitalEditorView(QWidget):
         self._timer.setSingleShot(True)
         self._timer.setInterval(self.DRC_DIFERIDO_MS)
         self._timer.timeout.connect(self.flush_drc)
+        self._gen = 0
         self.painted = 0                         # elementos pintados en el último repintado
+        self.simplificado = False                # último repintado en modo simplificado
         self.setMinimumSize(420, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
@@ -187,15 +202,22 @@ class DigitalEditorView(QWidget):
         """Índice espacial y rutas de los cables (se recalculan al cambiar, no al pintar)."""
         self._index = G.DocumentoDigital(self.design).indice()
         els = self.design.elements
-        self._rutas = {w: G.ruta(els, *w) for w in self.design.wires}
+        if len(self.design.wires) <= G.MAX_CABLES_ENRUTADOR:
+            r = G.enrutar(els, self.design.wires)
+            self._rutas, self._uniones_enrutadas = r.rutas, r.uniones
+        else:                                           # diseños grandes: codo simple
+            self._rutas = {w: G.ruta(els, *w) for w in self.design.wires}
+            self._uniones_enrutadas = None
         self._toca: dict[str, list] = {}               # elemento → cables que lo tocan
         for w in self.design.wires:
             self._toca.setdefault(w[0].split(".", 1)[0], []).append(w)
             self._toca.setdefault(w[1], []).append(w)
-        self._uniones = G.uniones(els, self.design.wires)
+        self._uniones = (self._uniones_enrutadas if self._uniones_enrutadas is not None
+                         else G.uniones(els, self.design.wires))
 
     def _geom_parcial(self, ids) -> None:
-        """Al arrastrar: solo las cajas y los cables de lo que se mueve (no todo el diseño)."""
+        """Al arrastrar: solo las cajas y los cables de lo que se mueve (no todo el diseño),
+        con el codo simple; al soltar, ``_refresh`` vuelve a enrutar todo."""
         els = self.design.elements
         for eid in ids:
             self._index.move(eid, G.caja(els[eid]))
@@ -208,6 +230,7 @@ class DigitalEditorView(QWidget):
         self._geom()
         self.selection = Selection(frozenset(i for i in self.selection.ids
                                              if i in self.design.elements))
+        self._gen += 1
         if len(self.design.elements) <= self.drc_inmediato_hasta:
             self.flush_drc()
         else:
@@ -217,6 +240,8 @@ class DigitalEditorView(QWidget):
 
     #: Hasta este tamaño el DRC en vivo corre en cada edición; por encima se aplaza hasta
     #: que el usuario deja de editar (``DRC_DIFERIDO_MS``) para que la edición no espere.
+    #: No se usa un hilo: el DRC es Python puro y, por el GIL, en un hilo frenaba el pintado
+    #: (medido: pintar 54 ms → 145–515 ms mientras corría) sin terminar antes.
     drc_inmediato_hasta = 500
     DRC_DIFERIDO_MS = 250
 
@@ -228,8 +253,8 @@ class DigitalEditorView(QWidget):
         self._bits = plano.bits
         try:
             self._findings = self.design.drc(aplanado=plano)
-        except ValidationError as exc:              # pragma: no cover - el DRC no lanza
-            self._findings = ()
+        except ValidationError as exc:
+            self._findings = _drc_fallido(exc)          # falla cerrado: nunca «sin hallazgos»
             self.hint.emit(str(exc))
         self._update_live()
         self.drc_actualizado.emit()
@@ -791,6 +816,8 @@ class DigitalEditorView(QWidget):
                      "info": QColor(tk.info_ink)}
 
         # cables (con culling por caja)
+        if u < LOD_PX:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         for (s, d, pin), pts in self._rutas.items():
             if not Bounds.of(pts).intersects(view):
                 continue
@@ -816,6 +843,21 @@ class DigitalEditorView(QWidget):
         # elementos visibles (índice espacial)
         visibles = self._index.query(view)
         self.painted = len(visibles)
+        self.simplificado = u < LOD_PX
+        if self.simplificado:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            p.setPen(QPen(ink, 1))
+            p.setBrush(pal.window())
+            for eid in visibles:
+                b = G.caja(els[eid])
+                col = color_sev.get(sev.get(eid)) if sev.get(eid) in ("error", "aviso") else None
+                if col is not None or eid in self.selection.ids:
+                    p.setPen(QPen(accent if eid in self.selection.ids else col, 1))
+                    p.drawRect(QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1)))
+                    p.setPen(QPen(ink, 1))
+                else:
+                    p.drawRect(QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1)))
+            visibles = []
         for eid in visibles:
             el = els[eid]
             selected = eid in self.selection.ids or eid == (self._src or "").split(".")[0]

@@ -21,7 +21,10 @@ sobre la caja local; el volteo va antes que el giro.
 
 from __future__ import annotations
 
+import heapq
 from collections.abc import Iterable
+from dataclasses import dataclass, field
+from itertools import pairwise
 
 from academic_core.domain.digital import esquema as E
 from academic_core.ui.canvas import Bounds, SpatialIndex, orthogonal
@@ -132,6 +135,208 @@ def uniones(elements: dict, wires: Iterable) -> list[Point]:
     return out
 
 
+# -- enrutado que esquiva elementos y no solapa redes distintas ---------------------------------
+#: Por encima de estos cables el editor usa el codo simple del núcleo (búsqueda demasiado cara).
+MAX_CABLES_ENRUTADOR = 250
+_MARGEN = 12          # medias celdas alrededor de origen y destino donde se busca
+_GIRO = 3             # coste de un codo (en medias celdas)
+_CRUCE = 2            # coste de cruzar en perpendicular otra red
+#: Peso de la heurística (A* ponderado): > 1 busca mucho menos a cambio de rutas que pueden
+#: ser algo más largas que las óptimas; las reglas de no solapar y no atravesar no cambian.
+_PESO = 1.5
+
+
+@dataclass
+class Enrutado:
+    rutas: dict = field(default_factory=dict)        # cable → polilínea (celdas)
+    uniones: list = field(default_factory=list)      # puntos donde una red se ramifica
+    de_respaldo: list = field(default_factory=list)  # cables con el codo simple (sin camino)
+
+
+def _h(p: Point) -> tuple[int, int]:
+    return round(p[0] * 2), round(p[1] * 2)
+
+
+def enrutar(elements: dict, wires: Iterable) -> Enrutado:
+    """Cables ortogonales en una rejilla de media celda, por A* con coste por codo:
+
+    - no atraviesan ninguna caja (ni su borde), salvo para entrar en su pin o salir de su
+      salida; el punto justo delante de cada pin y de cada salida queda reservado a su
+      propia red, para que siempre se pueda llegar;
+    - dos redes distintas nunca comparten un tramo (no hay solapes); solo se cruzan en
+      perpendicular y nunca en el codo o el extremo de otra;
+    - los cables de una misma red pueden compartir tramo: la red se dibuja como un árbol
+      y cada ramificación es un punto de unión.
+
+    Determinista. Si una red no encuentra camino, se reintenta poniéndola la primera (hasta
+    3 pasadas); lo que aun así no tenga camino usa el codo simple del núcleo y queda en
+    ``de_respaldo`` (fallar visible, no inventar)."""
+    wires = list(wires)
+    bloqueado: set[tuple[int, int]] = set()
+    libres: set[tuple[int, int]] = set()             # pines y salidas: solo como extremo
+    reservado: dict[tuple[int, int], str | None] = {}
+    fuente = {(d, p): s for s, d, p in wires}
+    for eid, e in elements.items():
+        b = caja(e)
+        hx0, hy0, hx1, hy1 = round(b.x0 * 2), round(b.y0 * 2), round(b.x1 * 2), round(b.y1 * 2)
+        for x in range(hx0, hx1 + 1):
+            for y in range(hy0, hy1 + 1):
+                bloqueado.add((x, y))
+
+        def delante(q, hx0=hx0, hx1=hx1, hy0=hy0):
+            dx = -1 if q[0] == hx0 else 1 if q[0] == hx1 else 0
+            dy = 0 if dx else (-1 if q[1] == hy0 else 1)
+            return (q[0] + dx, q[1] + dy)
+        for k in range(len(pines_locales(e))):
+            q = _h(pin(e, k))
+            libres.add(q)
+            reservado.setdefault(delante(q), fuente.get((eid, k)))
+        for suf, pt in salidas(e):
+            q = _h(pt)
+            libres.add(q)
+            reservado.setdefault(delante(q), eid + (suf or ""))
+    bloqueado -= libres
+    por_red: dict[str, list] = {}
+    for w in wires:
+        por_red.setdefault(w[0], []).append(w)
+    orden = sorted(por_red)
+    out = Enrutado()
+    for _pasada in range(3):
+        out = _enrutar_en_orden(elements, por_red, orden, bloqueado, libres, reservado)
+        malas = []
+        for w in out.de_respaldo:
+            if w[0] not in malas:
+                malas.append(w[0])
+        if not malas:
+            break
+        orden = malas + [r for r in orden if r not in malas]
+    return out
+
+
+def _enrutar_en_orden(elements, por_red, orden, bloqueado, libres, reservado) -> Enrutado:
+    out = Enrutado()
+    aristas: dict[tuple, str] = {}                   # tramo unitario → red que lo usa
+    puntos: dict[tuple[int, int], dict] = {}         # punto → {red: "h" | "v" | "x"}
+
+    def ocupar(red, camino):
+        for a, b in pairwise(camino):
+            aristas[(min(a, b), max(a, b))] = red
+        for i, q in enumerate(camino):
+            ant = camino[i - 1] if i else None
+            sig = camino[i + 1] if i + 1 < len(camino) else None
+            dirs = {("h" if r[1] == q[1] else "v") for r in (ant, sig) if r is not None}
+            marca = dirs.pop() if len(dirs) == 1 and ant is not None and sig is not None else "x"
+            previo = puntos.setdefault(q, {}).get(red)
+            puntos[q][red] = marca if previo in (None, marca) else "x"
+
+    for red in orden:
+        try:
+            origen = _h(punto_de_origen(elements, red))
+        except (KeyError, IndexError, ValueError):
+            continue
+        arbol = {origen}
+        destinos = sorted(por_red[red], key=lambda w: _dist(origen, _h(pin(elements[w[1]], w[2]))))
+        for w in destinos:
+            meta = _h(pin(elements[w[1]], w[2]))
+            camino = _astar(arbol, meta, red, bloqueado, libres, aristas, puntos, reservado)
+            if camino is None:
+                out.rutas[w] = ruta(elements, *w)
+                out.de_respaldo.append(w)
+                continue
+            if camino[0] != origen:
+                out.uniones.append((camino[0][0] / 2, camino[0][1] / 2))
+            ocupar(red, camino)
+            arbol.update(camino)
+            out.rutas[w] = _polilinea(camino)
+    return out
+
+
+def _dist(a, b) -> int:
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+
+def _cota(q, d, meta) -> int:
+    """Distancia Manhattan más un codo si hace falta girar al menos una vez."""
+    dx, dy = meta[0] - q[0], meta[1] - q[1]
+    giro = 0
+    if dx and dy or d != (0, 0) and ((dx and d[1]) or (dy and d[0])):
+        giro = _GIRO
+    return abs(dx) + abs(dy) + giro
+
+
+def _astar(arbol, meta, red, bloqueado, libres, aristas, puntos, reservado):
+    xs = [p[0] for p in arbol] + [meta[0]]
+    ys = [p[1] for p in arbol] + [meta[1]]
+    x0, x1 = min(xs) - _MARGEN, max(xs) + _MARGEN
+    y0, y1 = min(ys) - _MARGEN, max(ys) + _MARGEN
+    # se puede ramificar desde cualquier punto del árbol de la red salvo desde un pin
+    # (el extremo de otro cable de la red): la unión quedaría dentro de una caja
+    inicio = [p for p in arbol if x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+              and (p not in libres or len(arbol) == 1)]
+    heap, mejor, padre = [], {}, {}
+    for p in sorted(inicio):
+        mejor[(p, (0, 0))] = 0
+        heapq.heappush(heap, (_PESO * _cota(p, (0, 0), meta), 0, p, (0, 0)))
+    pasos = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    while heap:
+        _f, g, p, d = heapq.heappop(heap)
+        if p == meta:
+            camino = [p]
+            estado = (p, d)
+            while estado in padre:
+                estado = padre[estado]
+                camino.append(estado[0])
+            return camino[::-1]
+        if g > mejor.get((p, d), 1 << 30):
+            continue
+        for dx, dy in pasos:
+            q = (p[0] + dx, p[1] + dy)
+            if not (x0 <= q[0] <= x1 and y0 <= q[1] <= y1):
+                continue
+            if q in bloqueado or (q in libres and q != meta):
+                continue
+            if q in reservado and reservado[q] != red:
+                continue                              # delante del pin de otra red
+            arista = (min(p, q), max(p, q))
+            dueno = aristas.get(arista)
+            if dueno is not None and dueno != red:
+                continue                              # nunca un tramo de otra red (la regla
+                #                                       de puntos de abajo ya lo impide; se
+                #                                       deja como segunda barrera)
+            eje = "h" if dy == 0 else "v"
+            coste = 0 if dueno == red else 1
+            enq = puntos.get(q)
+            otros = {r: m for r, m in enq.items() if r != red} if enq else None
+            if otros:
+                perp = "v" if eje == "h" else "h"
+                if q == meta or any(m != perp for m in otros.values()):
+                    continue                          # solo cruzar recto una red recta
+                coste += _CRUCE
+            if p in puntos and d != (0, 0) and (dx, dy) != d \
+                    and any(r != red for r in puntos[p]):
+                continue                              # no girar sobre otra red
+            if d != (0, 0) and (dx, dy) != d:
+                coste += _GIRO
+            ng = g + coste
+            estado = (q, (dx, dy))
+            if ng < mejor.get(estado, 1 << 30):
+                mejor[estado] = ng
+                padre[estado] = (p, d)
+                heapq.heappush(heap, (ng + _PESO * _cota(q, (dx, dy), meta), ng, q, (dx, dy)))
+    return None
+
+
+def _polilinea(camino) -> tuple[Point, ...]:
+    pts = [camino[0]]
+    for i in range(1, len(camino) - 1):
+        a, b, c = camino[i - 1], camino[i], camino[i + 1]
+        if (b[0] - a[0], b[1] - a[1]) != (c[0] - b[0], c[1] - b[1]):
+            pts.append(b)
+    if len(camino) > 1:
+        pts.append(camino[-1])
+    return tuple((x / 2, y / 2) for x, y in pts)
+
+
 class DocumentoDigital:
     """El diseño visto por el núcleo de lienzo (protocolo ``CanvasDoc``)."""
 
@@ -152,6 +357,9 @@ class DocumentoDigital:
 
     def wires(self):
         els = self.design.elements
+        if len(self.design.wires) <= MAX_CABLES_ENRUTADOR:
+            r = enrutar(els, self.design.wires)
+            return [r.rutas[w] for w in self.design.wires]
         return [ruta(els, s, d, p) for s, d, p in self.design.wires]
 
     def validate(self) -> list[str]:
