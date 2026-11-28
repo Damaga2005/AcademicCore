@@ -57,7 +57,7 @@ Discrepancias de UPC/ETSETB/CCE frente a la cifra oficial (regla 11): 40 de las 
 | `test_circuits_upc_discrepancias_oficial_ac2.py` | 3 | 2 (A-fase, A-200) | 1 (C-i2: corchete cortado en el escaneo) |
 | **Total** | **46** | **40** | **6** |
 
-Los tests originales de esos cinco ficheros siguen en el repo (acotan la diferencia o reproducen la aproximación de la solución); ya no son la única referencia de las discrepancias. Aún **no existe un catálogo único** (en alcance / coincide / discrepa / no soportado) por examen para UPC; las cifras que sí coinciden están dentro de los tests originales sin recuento por apartado.
+Los tests originales de esos cinco ficheros siguen en el repo (acotan la diferencia o reproducen la aproximación de la solución); ya no son la única referencia de las discrepancias. Aún **no existe un catálogo único** (en alcance / coincide / discrepa / no soportado) por examen para UPC; las cifras que sí coinciden están dentro de los tests originales sin recuento por apartado. **Actualización 2026-11-28:** `docs/labs/CIRCUITS_UPC_CATALOGO.md`, generado por `python tools/catalogo_upc.py --write` desde el resultado real de pytest: 99 grupos (examen o parte de examen; no apartado) de los cinco ficheros con solución, **59 coinciden, 40 con discrepancia declarada, 0 fallos**; el examen CCE 12-01-2024 se lista aparte (sin solución oficial). La asociación de discrepancias por nombre es aproximada y lo que no casa se lista, no se oculta.
 
 Otras desviaciones abiertas:
 * `ac2_upc_garcia`: la autoría de la solución manuscrita no está comprobada (ver su docstring). `examen_cce_20240112`: **no tiene solución oficial** (los esperados son una resolución a mano propia): **no cuenta** como validación contra solución oficial.
