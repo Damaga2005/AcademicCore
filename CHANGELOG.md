@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-11-28 - Diseño Digital, DL-3: editor avanzado
+
+- El editor digital pasa a ser el segundo cliente del núcleo de lienzo de CI-4 (decisión
+  D19; no se duplica): `ui/digital_geometria.py` (`DocumentoDigital`, protocolo
+  `CanvasDoc`; giros y volteos) y `ui/digital_editor.py` reescrito con `Viewport`,
+  `Selection`, `SnapshotStack`, `SpatialIndex`, `orthogonal` y `MiniMap`.
+- Edición: deshacer/rehacer con etiqueta (un fallo a medias restaura el estado), selección
+  por marco y Mayús+clic, copiar/cortar/pegar (`digital-fragment/1`), alinear y distribuir,
+  girar y voltear, reconectar arrastrando el extremo de un cable, uso solo con teclado
+  (§6.5), autocompletado de herramientas, árbol del circuito con búsqueda.
+- Elementos nuevos (`domain/digital/esquema.py`, formato `digital-design/2`; un diseño que
+  no los usa se sigue guardando como `/1`): salidas explícitas, constantes 0/1, buses con
+  separador y unión, etiquetas de red y notas. El aplanado los resuelve a bits antes del DRC,
+  de las expresiones, de DL-4 y del motor F8-Q.
+- DRC en vivo en el lienzo y en una lista con «Arreglar» (solo arreglos que conservan la
+  función, comprobados por equivalencia). DRC-02 y DRC-08 pasan a aplicarse; nuevas
+  DRC-12 (etiquetas) y DRC-10 «recibe una constante».
+- Símbolos IEC 60617 y ANSI/IEEE alternables; modo en vivo 0/1 (clic en una entrada);
+  galería de 9 circuitos (`application/digital_galeria.py`) simulada con F8-Q en todas las
+  combinaciones frente a oráculos aritméticos; 5 000 elementos con culling (medido en
+  offscreen; una edición con DRC en vivo tarda ≈ 0,47 s a ese tamaño).
+- Defectos corregidos: con más de 32 elementos `build()` fallaba con `PROBE_LIMIT` (el
+  editor sondeaba todo); un fichero con dos cables al mismo pin daba un `ValueError` en vez
+  de un error claro.
+- Regla 11: 3 esquemas oficiales (T04-P6A, T04-P1A, T05-P1C) dibujados con buses, etiquetas
+  y constantes y simulados con F8-Q coinciden fila a fila con las tablas oficiales (filas
+  `-DL3`). Catálogo: 76 casos, 75 coinciden y 1 discrepa (W17-P10-C, sin cambios).
+- Fuera, por ser de otras fases: subcircuitos y biblioteca de bloques (DL-9), exportar a
+  PNG/SVG/PDF (DL-10), `X/Z` y animación en vivo (DL-5/DL-7), biestables en la galería (DL-8).
+- Comprobaciones: 11 de 11 mutaciones detectadas (3 tras reforzar pruebas). Regresión
+  dirigida de 59 ficheros → 2206 passed, 1 xfailed, 0 failed. Suite completa y CI de GitHub:
+  no ejecutadas. Matriz: `docs/labs/DIGITAL_DL3_MATRIX.md`.
+
 ## 2026-11-28 - Diseño Digital, DL-4: comprobación (equivalencia, banco de pruebas, ATPG)
 
 - `boolean/bdd.py` (ROBDD con tabla única, `ite` iterativo, recuento, menor solución),

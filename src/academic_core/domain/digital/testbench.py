@@ -177,7 +177,7 @@ def ejecutar_diseno(elements: Mapping[str, Mapping], wires: Iterable,
                     vectores: Sequence[Vector]) -> InformeBanco:
     """Banco sobre un diseño, **simulado con el motor certificado F8-Q** vector a vector.
     Las entradas del vector se nombran por el id del bloque INPUT; las salidas, por el id
-    de la puerta."""
+    de la puerta o de la salida explícita (OUTPUT)."""
     from academic_core.domain.circuits.digital import (
         DigitalCircuit,
         DigitalComponent,
@@ -203,16 +203,22 @@ def ejecutar_diseno(elements: Mapping[str, Mapping], wires: Iterable,
         for i in ins:
             c.add_net(i, LogicState.HIGH if env[i] else LogicState.LOW)
         for g, e in elements.items():
-            if e["type"] != "INPUT":
+            if e["type"] in ("CONST0", "CONST1"):      # DL-3: red fija, sin fuente
+                c.add_net(g, LogicState.HIGH if e["type"] == "CONST1" else LogicState.LOW)
+            elif e["type"] not in ("INPUT", "OUTPUT"):
                 c.add_net(g, LogicState.LOW)
         for g, e in elements.items():
-            if e["type"] != "INPUT":
+            if e["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1"):
                 c.add_component(DigitalComponent(
                     f"c_{g}", GateKind(e["type"]),
                     tuple(src[(g, p)] for p in range(int(e["n"]))), g))
         DigitalSimulator(c).run()
-        return {g: int(c.state(g) == LogicState.HIGH) for g, e in elements.items()
-                if e["type"] != "INPUT"}
+        out = {g: int(c.state(g) == LogicState.HIGH) for g, e in elements.items()
+               if e["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1")}
+        for g, e in elements.items():               # DL-3: una salida lee la red de su fuente
+            if e["type"] == "OUTPUT":
+                out[g] = int(c.state(src[(g, 0)]) == LogicState.HIGH)
+        return out
 
     return _juzgar(vectores, obtener, "F8-Q")
 

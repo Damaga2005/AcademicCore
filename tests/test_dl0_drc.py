@@ -1,8 +1,9 @@
 """DL-0: DRC básico de diseños digital-design/1 (DIGITAL_DESIGN_LAB.md §6.4).
 
-Cada regla implementada tiene un caso que la dispara y otro que no. Las reglas
-DRC-02 y DRC-08 no son aplicables al formato actual y se comprueba que siguen
-declaradas como tales (no se dan por hechas en silencio).
+Cada regla implementada tiene un caso que la dispara y otro que no. DRC-08 no
+es aplicable a los datos planos (los buses de DL-3 se aplanan antes y su anchura
+se comprueba en ``esquema.py``) y se comprueba que sigue declarada como tal.
+DRC-02 pasó a ser aplicable en DL-3, con las salidas explícitas.
 """
 
 from __future__ import annotations
@@ -151,7 +152,8 @@ def test_orden_determinista_errores_primero():
 
 
 def test_reglas_declaradas_y_no_aplicables():
-    assert set(NOT_APPLICABLE) == {"DRC-02", "DRC-08"}
+    assert set(NOT_APPLICABLE) == {"DRC-08"}
+    assert "DRC-02" in RULES
     assert not set(NOT_APPLICABLE) & set(RULES)
     with pytest.raises(ValidationError):
         Hallazgo("grave", "DRC-01", "x", "m", "a")

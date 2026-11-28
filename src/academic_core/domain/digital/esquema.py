@@ -1,0 +1,426 @@
+# SPDX-License-Identifier: MIT
+"""Esquema ampliado ``digital-design/2`` (DL-3, §6.2): buses, etiquetas, salidas y notas.
+
+El editor avanzado dibuja más cosas de las que el motor necesita saber. Este
+módulo las **aplana** a los datos planos que ya entienden el DRC, la traducción a
+expresiones, la comprobación de DL-4 y el motor certificado F8-Q: entradas,
+constantes, puertas y salidas de un bit, unidos por cables ``(origen, destino, pin)``.
+
+Tipos nuevos frente a ``digital-design/1``:
+
+==========  =====================================  ===============================
+Tipo        Qué es                                 Al aplanar
+==========  =====================================  ===============================
+OUTPUT      Salida explícita (sonda/LED), 1 pin;   salida de 1 bit, o una por bit
+            ``width`` > 1 la hace de bus           (``S_0`` … ``S_{w-1}``)
+CONST0/1    Constante 0 o 1, sin pines             se conserva (``Const``)
+INPUT       con ``width`` > 1: entrada de bus      una entrada por bit (``A_k``)
+LABEL       Etiqueta de red ``net``: la que tiene  desaparece: quien lee una
+            cable en su pin es la fuente; las      etiqueta lee la fuente de la
+            demás con el mismo nombre la leen      red con ese nombre
+SPLIT       Separa un bus de ``width`` bits; sus   desaparece: ``split.k`` es el
+            salidas son ``id.k``                   bit k del bus que recibe
+JOIN        Une ``width`` bits (pin k = bit k) en  desaparece
+            un bus
+NOTE        Texto libre                            se ignora
+==========  =====================================  ===============================
+
+Todos admiten ``rot`` (0, 90, 180, 270) y ``flip`` (bool), que solo cambian el
+dibujo. Las puertas siguen siendo de un bit: un bus que llega a un pin de un bit
+es un error DRC-08 (no hay puertas «bit a bit» sobre buses en DL-3).
+
+Falla cerrado: cualquier referencia que no se pueda resolver produce un hallazgo
+de error y no se inventa un cable. Las reglas propias de este nivel:
+
+- DRC-07: nombre de bit que choca con otro elemento, referencia a algo que no existe
+  o que no es una fuente.
+- DRC-08: anchuras incompatibles (bus en un pin de un bit, bus de anchura distinta a
+  la del separador o la salida).
+- DRC-03: dos etiquetas con el mismo nombre que tienen fuente (cortocircuito), o dos
+  cables en el mismo pin.
+- DRC-12: etiqueta leída que no tiene fuente (error) o con fuente que nadie lee (aviso).
+- DRC-04: bucle formado solo por cableado (etiquetas, separadores, uniones).
+- DRC-11: campos no válidos (anchura, giro, pin fuera de rango, tipo desconocido).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+
+from academic_core.domain.digital.drc import CONSTS, GATES, INPUT, OUTPUT, Hallazgo
+
+SCHEMA_V1 = "digital-design/1"
+SCHEMA_V2 = "digital-design/2"
+LABEL, SPLIT, JOIN, NOTE = "LABEL", "SPLIT", "JOIN", "NOTE"
+WIRING = (LABEL, SPLIT, JOIN)
+TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, LABEL, SPLIT, JOIN, NOTE)
+TIPOS_V1 = (INPUT, *GATES)
+ROTS = (0, 90, 180, 270)
+MAX_BUS = 32
+MAX_NOTA = 500
+_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
+_REF = re.compile(r"([A-Za-z_][A-Za-z0-9_]{0,31})(?:\.([0-9]{1,2}))?\Z")
+#: Claves que solo usa el dibujo o el esquema y no pasan a los datos planos.
+_SOLO_DIBUJO = ("rot", "flip", "width", "net", "text")
+
+
+def anchura(e: Mapping) -> int:
+    w = e.get("width", 1)
+    return w if isinstance(w, int) and not isinstance(w, bool) else 0
+
+
+def num_pines(e: Mapping) -> int:
+    """Pines de entrada de un elemento (0 si no tiene)."""
+    t = e.get("type")
+    if t in GATES:
+        n = e.get("n")
+        return n if isinstance(n, int) and not isinstance(n, bool) else 0
+    if t in (OUTPUT, LABEL, SPLIT):
+        return 1
+    if t == JOIN:
+        return anchura(e)
+    return 0
+
+
+def es_fuente(elements: Mapping[str, Mapping], ref: str) -> bool:
+    """¿Puede ``ref`` ser el origen de un cable? (``id`` o ``split.k``)."""
+    m = _REF.fullmatch(str(ref))
+    if not m or m.group(1) not in elements:
+        return False
+    t = elements[m.group(1)].get("type")
+    if m.group(2) is not None:
+        return t == SPLIT and int(m.group(2)) < anchura(elements[m.group(1)])
+    return t in (INPUT, *CONSTS, *GATES, LABEL, JOIN)
+
+
+def usa_v2(elements: Mapping[str, Mapping], wires: Iterable = ()) -> bool:
+    """¿Necesita el diseño ``digital-design/2``? (si no, se guarda como /1, compatible)."""
+    for e in elements.values():
+        if e.get("type") not in TIPOS_V1 or any(k in e for k in _SOLO_DIBUJO):
+            return True
+    return any("." in str(w[0]) for w in wires)
+
+
+def bit(eid: str, k: int) -> str:
+    return f"{eid}_{k}"
+
+
+@dataclass
+class Aplanado:
+    elements: dict[str, dict]
+    wires: list[tuple[str, str, int]]
+    origen: dict[str, str]                       # id plano → id del esquema
+    hallazgos: list[Hallazgo] = field(default_factory=list)
+    #: referencia de origen de cada cable del esquema → bits planos (``None``: sin resolver)
+    bits: dict[str, list[str] | None] = field(default_factory=dict)
+
+    @property
+    def errores(self) -> list[Hallazgo]:
+        return [h for h in self.hallazgos if h.gravedad == "error"]
+
+
+def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
+    """Del esquema ampliado a datos planos de un bit. Nunca lanza por el contenido:
+    lo que no se puede resolver queda en ``hallazgos`` (y el cable no se crea)."""
+    wires = list(wires)
+    hall: list[Hallazgo] = []
+    add = hall.append
+
+    # -- campos -------------------------------------------------------------------------
+    malos: set[str] = set()
+    for eid, e in elements.items():
+        t = e.get("type") if isinstance(e, Mapping) else None
+        if t not in TIPOS:
+            continue                                  # lo informa check_design (DRC-11)
+        if e.get("rot", 0) not in ROTS:
+            add(Hallazgo("error", "DRC-11", eid, f"giro no válido {e.get('rot')!r}",
+                         "usa 0, 90, 180 o 270 grados"))
+        if not isinstance(e.get("flip", False), bool):
+            add(Hallazgo("error", "DRC-11", eid, "volteo no válido", "usa sí o no"))
+        if t in (INPUT, OUTPUT, SPLIT, JOIN) and not 1 <= anchura(e) <= MAX_BUS:
+            add(Hallazgo("error", "DRC-11", eid, f"anchura no válida {e.get('width')!r}",
+                         f"usa de 1 a {MAX_BUS} bits"))
+            malos.add(eid)
+        if t in (SPLIT, JOIN) and anchura(e) < 2 and eid not in malos:
+            add(Hallazgo("error", "DRC-08", eid, "un separador o una unión necesita 2 bits o más",
+                         "pon la anchura del bus"))
+            malos.add(eid)
+        if t == LABEL and not _ID.fullmatch(str(e.get("net", ""))):
+            add(Hallazgo("error", "DRC-07", eid, f"nombre de red no válido {e.get('net')!r}",
+                         "usa letras, dígitos o _ sin empezar por dígito"))
+            malos.add(eid)
+        if t == NOTE and len(str(e.get("text", ""))) > MAX_NOTA:
+            add(Hallazgo("error", "DRC-11", eid, f"nota de más de {MAX_NOTA} caracteres",
+                         "acórtala"))
+
+    # -- cables -------------------------------------------------------------------------
+    src: dict[tuple[str, int], str] = {}
+    for w in wires:
+        try:
+            s, d, p = w
+        except (TypeError, ValueError):
+            add(Hallazgo("error", "DRC-07", "?", f"cable mal formado {w!r}",
+                         "un cable es (origen, destino, pin)"))
+            continue
+        s, d = str(s), str(d)
+        if d not in elements or not isinstance(elements[d], Mapping):
+            add(Hallazgo("error", "DRC-07", s, f"el cable va a {d!r}, que no existe",
+                         "borra el cable o crea el elemento"))
+            continue
+        if elements[d].get("type") not in TIPOS:
+            continue                                  # tipo desconocido: DRC-11 en check_design
+        if not (isinstance(p, int) and not isinstance(p, bool) and 0 <= p < num_pines(elements[d])):
+            if num_pines(elements[d]) == 0:
+                add(Hallazgo("error", "DRC-11", d, f"un cable entra en {d}, que no tiene pines",
+                             "las entradas, constantes y notas no reciben cables"))
+            else:
+                add(Hallazgo("error", "DRC-11", d, f"el pin {p!r} no existe en {d}",
+                             f"usa un pin de 0 a {num_pines(elements[d]) - 1}"))
+            continue
+        if not es_fuente(elements, s):
+            _cable_malo(add, elements, s, d, p)
+            continue
+        if (d, p) in src:
+            add(Hallazgo("error", "DRC-03", d, f"el pin {p} de {d} recibe dos fuentes "
+                         f"({src[(d, p)]} y {s}): cortocircuito", "deja una sola fuente en el pin"))
+            continue
+        src[(d, p)] = s
+
+    # -- etiquetas: una fuente por nombre -----------------------------------------------
+    labels = {eid: str(e.get("net")) for eid, e in elements.items()
+              if isinstance(e, Mapping) and e.get("type") == LABEL and eid not in malos}
+    driver: dict[str, str] = {}
+    for eid in sorted(labels):
+        if (eid, 0) in src:
+            net = labels[eid]
+            if net in driver:
+                add(Hallazgo("error", "DRC-03", eid, f"la red «{net}» tiene dos fuentes "
+                             f"({driver[net]} y {eid}): cortocircuito",
+                             "deja una sola etiqueta con cable de entrada por nombre"))
+            else:
+                driver[net] = eid
+    leidas = {str(s) for (_d, _p), s in src.items()}
+    for eid in sorted(labels):
+        net = labels[eid]
+        if eid in leidas and net not in driver:
+            add(Hallazgo("error", "DRC-12", eid, f"la red «{net}» no tiene fuente",
+                         "conecta una etiqueta con el mismo nombre a una salida"))
+    for net, eid in sorted(driver.items()):
+        if not any(e2 in leidas for e2, n2 in labels.items() if n2 == net):
+            add(Hallazgo("aviso", "DRC-12", eid, f"nadie lee la red «{net}»",
+                         "coloca otra etiqueta con ese nombre donde se use"))
+
+    # -- resolución de referencias a bits -----------------------------------------------
+    memo: dict[str, list[str] | None] = {}
+    en_curso: set[str] = set()
+    bucle: list[str] = []
+
+    def resolver(ref: str) -> list[str] | None:
+        if ref in memo:
+            return memo[ref]
+        if ref in en_curso:
+            bucle.append(ref)
+            return None
+        en_curso.add(ref)
+        out = _resolver(ref)
+        en_curso.discard(ref)
+        memo[ref] = out
+        return out
+
+    def _resolver(ref: str) -> list[str] | None:
+        m = _REF.fullmatch(ref)
+        eid, k = m.group(1), m.group(2)
+        e = elements[eid]
+        t = e.get("type")
+        if eid in malos:
+            return None
+        if k is not None:                                   # bit de un separador
+            s = src.get((eid, 0))
+            if s is None:
+                return None                                 # DRC-01 abajo
+            bits = resolver(s)
+            if bits is None:
+                return None
+            if len(bits) != anchura(e):
+                add(Hallazgo("error", "DRC-08", eid, f"recibe un bus de {len(bits)} bits y "
+                             f"separa {anchura(e)}", "iguala las anchuras"))
+                malos.add(eid)
+                return None
+            return [bits[int(k)]]
+        if t == INPUT:
+            return [eid] if anchura(e) == 1 else [bit(eid, i) for i in range(anchura(e))]
+        if t in CONSTS or t in GATES:
+            return [eid]
+        if t == LABEL:
+            drv = driver.get(labels.get(eid, ""))
+            if drv is None or (drv, 0) not in src:
+                return None
+            return resolver(src[(drv, 0)])
+        if t == JOIN:
+            out: list[str] = []
+            for i in range(anchura(e)):
+                s = src.get((eid, i))
+                bits = resolver(s) if s is not None else None
+                if bits is None:
+                    return None
+                if len(bits) != 1:
+                    add(Hallazgo("error", "DRC-08", eid, f"el pin {i} recibe un bus de "
+                                 f"{len(bits)} bits", "cada pin de una unión es de un bit"))
+                    malos.add(eid)
+                    return None
+                out.extend(bits)
+            return out
+        return None
+
+    # -- elementos planos ---------------------------------------------------------------
+    flat: dict[str, dict] = {}
+    origen: dict[str, str] = {}
+    flat_wires: list[tuple[str, str, int]] = []
+
+    def poner(fid: str, data: dict, de: str) -> None:
+        if fid in flat or (fid != de and fid in elements):
+            add(Hallazgo("error", "DRC-07", de, f"el nombre {fid} (un bit de {de}) ya existe",
+                         "renombra el bus o el elemento que choca"))
+            return
+        flat[fid] = data
+        origen[fid] = de
+
+    def limpio(e: Mapping) -> dict:
+        return {k: v for k, v in e.items() if k not in _SOLO_DIBUJO}
+
+    for eid, e in elements.items():
+        t = e.get("type") if isinstance(e, Mapping) else None
+        if t in WIRING or t == NOTE or eid in malos and t in (INPUT, OUTPUT):
+            continue
+        if t == INPUT and anchura(e) > 1:
+            for i in range(anchura(e)):
+                poner(bit(eid, i), _estimulo_de_bit(limpio(e), i), eid)
+        elif t == OUTPUT and anchura(e) > 1:
+            for i in range(anchura(e)):
+                poner(bit(eid, i), {**limpio(e), "type": OUTPUT}, eid)
+        elif t is None or t not in TIPOS:
+            flat[eid] = dict(e) if isinstance(e, Mapping) else e   # check_design lo informa
+            origen[eid] = eid
+        else:
+            poner(eid, limpio(e), eid)
+
+    for eid, e in elements.items():
+        t = e.get("type") if isinstance(e, Mapping) else None
+        if t in GATES or t == OUTPUT:
+            if eid in malos:
+                continue
+            for p in range(num_pines(e)):
+                s = src.get((eid, p))
+                if s is None:
+                    continue                                # DRC-01 en check_design
+                bits = resolver(s)
+                if bits is None:
+                    if not bucle:
+                        add(Hallazgo("error", "DRC-01", eid, f"el pin {p} recibe {s}, que no "
+                                     "tiene valor (pin, etiqueta o bus sin completar)",
+                                     "completa el cableado de esa red"))
+                    continue
+                w = anchura(e) if t == OUTPUT else 1
+                if len(bits) != w:
+                    add(Hallazgo("error", "DRC-08", eid, f"el pin {p} espera {w} bit(s) y "
+                                 f"recibe {len(bits)}", "iguala las anchuras o usa un separador"))
+                    continue
+                if t == OUTPUT and w > 1:
+                    for i, b in enumerate(bits):
+                        flat_wires.append((b, bit(eid, i), 0))
+                else:
+                    flat_wires.append((bits[0], eid, p))
+        elif t in (SPLIT, JOIN) and eid not in malos:
+            for p in range(num_pines(e)):
+                if (eid, p) not in src:
+                    add(Hallazgo("error", "DRC-01", eid, f"pin {p} sin conectar",
+                                 "conecta el bus o el bit que falta"))
+            if t == SPLIT and (eid, 0) in src:
+                resolver(f"{eid}.0")                        # comprueba la anchura
+    if bucle:
+        add(Hallazgo("error", "DRC-04", bucle[0], "bucle formado solo por cableado "
+                     "(etiquetas, separadores o uniones)", "rompe el bucle"))
+    flat_wires = [w for w in flat_wires if w[0] in flat and w[1] in flat]
+    bits = {r: resolver(r) for r in sorted(set(src.values()))}
+    if bucle and not any(h.regla == "DRC-04" and h.elemento == bucle[0] for h in hall):
+        add(Hallazgo("error", "DRC-04", bucle[0], "bucle formado solo por cableado "
+                     "(etiquetas, separadores o uniones)", "rompe el bucle"))
+    return Aplanado(flat, flat_wires, origen, _unicos(hall), bits)
+
+
+def _cable_malo(add, elements, s, d, p) -> None:
+    m = _REF.fullmatch(str(s))
+    if not m or m.group(1) not in elements:
+        add(Hallazgo("error", "DRC-07", str(d), f"el cable viene de {s!r}, que no existe",
+                     "borra el cable o crea el elemento"))
+    else:
+        add(Hallazgo("error", "DRC-07", str(d), f"{s} no puede ser origen de un cable",
+                     "las salidas, las notas y un separador sin «.bit» no dan valor"))
+
+
+def _estimulo_de_bit(e: dict, i: int) -> dict:
+    """Bit ``i`` de una entrada de bus: mismo estímulo, y si es alternante con periodo
+    ``2^i`` veces el base, para que el bus recorra los valores como un contador."""
+    from decimal import Decimal, InvalidOperation
+    out = {**e, "type": INPUT}
+    if e.get("mode") == "toggle":
+        try:
+            out["period"] = str(Decimal(str(e.get("period"))) * (2 ** i))
+        except InvalidOperation:
+            pass                                            # lo informa set_stimulus
+        c = e.get("count")
+        if isinstance(c, int) and not isinstance(c, bool):
+            out["count"] = max(1, c >> i)
+    return out
+
+
+def _unicos(hs: list[Hallazgo]) -> list[Hallazgo]:
+    vistos, out = set(), []
+    for h in hs:
+        if h not in vistos:
+            vistos.add(h)
+            out.append(h)
+    return out
+
+
+def drc_esquema(elements: Mapping[str, Mapping], wires: Iterable, *,
+                max_fanout: int = 8) -> tuple[Hallazgo, ...]:
+    """DRC completo de un esquema: reglas propias del aplanado + ``check_design`` sobre
+    los datos planos, con cada hallazgo devuelto al elemento del esquema que lo origina."""
+    from academic_core.domain.digital.drc import _sort_key, check_design
+    a = aplanar(elements, wires)
+    out = list(a.hallazgos)
+    con_error = {h.elemento for h in a.hallazgos if h.gravedad == "error"}
+    for h in check_design(a.elements, a.wires, max_fanout=max_fanout):
+        de = a.origen.get(h.elemento, h.elemento)
+        if h.regla == "DRC-01" and de in con_error:
+            continue                      # el pin «suelto» es consecuencia del error ya dado
+        if de != h.elemento:
+            h = Hallazgo(h.gravedad, h.regla, de, f"{h.elemento}: {h.mensaje}", h.arreglo)
+        out.append(h)
+    return tuple(sorted(_unicos(out), key=_sort_key))
+
+
+__all__ = [
+    "JOIN",
+    "LABEL",
+    "MAX_BUS",
+    "NOTE",
+    "ROTS",
+    "SCHEMA_V1",
+    "SCHEMA_V2",
+    "SPLIT",
+    "TIPOS",
+    "TIPOS_V1",
+    "WIRING",
+    "Aplanado",
+    "anchura",
+    "aplanar",
+    "bit",
+    "drc_esquema",
+    "es_fuente",
+    "num_pines",
+    "usa_v2",
+]

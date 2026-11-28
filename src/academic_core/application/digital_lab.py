@@ -399,7 +399,7 @@ def comprobar_circuitos(json_a: str, json_b: str, metodo: str = "auto"):
     from academic_core.application.digital_design import DigitalDesign
     from academic_core.domain.digital.boolean.equiv import equivalencia_de_circuitos
     a, b = DigitalDesign.from_json(json_a), DigitalDesign.from_json(json_b)
-    return equivalencia_de_circuitos((a.elements, a.wires), (b.elements, b.wires), metodo)
+    return equivalencia_de_circuitos(a.datos_planos(), b.datos_planos(), metodo)
 
 
 def banco_de_pruebas(diseno, vectores: str = "exhaustivo", referencia: str = "",
@@ -420,7 +420,7 @@ def banco_de_pruebas(diseno, vectores: str = "exhaustivo", referencia: str = "",
     ids = [i for i, _ in f.variables]
     if vectores not in ("exhaustivo", "aleatorio"):
         vs = leer_csv(vectores, ids, list(f.salidas))
-        return ejecutar_diseno(diseno.elements, diseno.wires, vs)
+        return ejecutar_diseno(*diseno.datos_planos(), vs)
     if not referencia.strip():
         raise ValidationError("INVALID_TESTBENCH: escribe la función esperada (modelo de "
                               "referencia) o pega un CSV con las salidas esperadas")
@@ -436,7 +436,7 @@ def banco_de_pruebas(diseno, vectores: str = "exhaustivo", referencia: str = "",
     e = _sustituir(e, {v: _V(i) for v, i in var_a_id.items() if v != i and v in vr})
     base = exhaustivo(ids) if vectores == "exhaustivo" else aleatorio(ids, cantidad, semilla)
     salida = f.salidas[0]
-    return ejecutar_diseno(diseno.elements, diseno.wires, con_referencia(base, {salida: e}))
+    return ejecutar_diseno(*diseno.datos_planos(), con_referencia(base, {salida: e}))
 
 
 def asercion(texto: str, contexto: str = "", metodo: str = "auto"):
@@ -473,5 +473,5 @@ def testabilidad(diseno, metodo: str = "auto") -> str:
         nombre = {v: i for i, v in f.variables}
         if nunca:
             lineas.append(f"La salida {s} no depende de: {', '.join(nombre[v] for v in nunca)}")
-    return "\n".join([atpg(diseno.elements, diseno.wires, metodo).explicacion(), *lineas])
+    return "\n".join([atpg(*diseno.datos_planos(), metodo).explicacion(), *lineas])
 

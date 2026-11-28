@@ -1,183 +1,682 @@
 # SPDX-License-Identifier: MIT
-"""Visual editor for digital circuits: gates, inputs and wires on a grid.
+"""Editor visual de circuitos digitales (DL-3, §6): segundo cliente del núcleo de lienzo.
 
-Pure view over ``DigitalDesign`` (application layer): every gesture is one
-design operation, errors come back as ``ValidationError`` and are shown in
-the hint line. No solver, no engine call.
+Vista sobre ``DigitalDesign`` (capa de aplicación): cada gesto es una operación del
+diseño; los errores vuelven como ``ValidationError`` y se muestran en la línea de
+ayuda. No hay motor aquí. Lo genérico lo pone ``ui/canvas`` (decisión D19):
+``Viewport`` (zoom y desplazamiento), ``Selection`` (selección múltiple),
+``SnapshotStack`` (deshacer/rehacer con etiqueta), ``SpatialIndex`` (dibujar solo lo
+visible y buscar clics sin recorrer todo), ``orthogonal`` (cables), ``MiniMap`` y
+los estilos IEC/ANSI. La geometría propia de las puertas está en
+``ui/digital_geometria.py``, sin Qt.
+
+Teclado (§6.5): ``V`` mover, ``W`` cable, ``I`` entrada, ``Q`` salida, ``A/O/N/X``
+AND/OR/NOT/XOR, ``L`` etiqueta, ``T`` nota, ``Supr`` borrar, ``Ctrl+Z/Y``,
+``Ctrl+C/X/V``, ``Ctrl+A``, ``F`` encajar, ``+/-`` zoom, flechas mover (con
+``Mayús``, 5 celdas), ``R`` girar, ``M`` voltear, ``Esc`` cancelar. Solo con teclado:
+sin selección, las flechas mueven el cursor de rejilla e ``Intro`` coloca la
+herramienta allí; ``Tab`` recorre los elementos; con la herramienta Cable, ``Intro``
+fija como origen el elemento seleccionado y una cifra ``1``–``9`` lo conecta al pin
+correspondiente del elemento seleccionado después.
 """
 
 from __future__ import annotations
 
+import json
+from itertools import pairwise
+
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QPen, QShortcut
 from PySide6.QtWidgets import (
-    QHBoxLayout, QInputDialog, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QApplication,
+    QComboBox,
+    QCompleter,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QSizePolicy,
+    QSplitter,
+    QTabWidget,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
-from academic_core.application.digital_design import GATES, INPUT, DigitalDesign
+from academic_core.application.digital_design import (
+    CONST0,
+    CONST1,
+    GATES,
+    INPUT,
+    JOIN,
+    LABEL,
+    NOTE,
+    OUTPUT,
+    SPLIT,
+    DigitalDesign,
+)
+from academic_core.application.digital_galeria import EJEMPLOS, ejemplo
 from academic_core.errors import ValidationError
+from academic_core.ui import digital_geometria as G
+from academic_core.ui.canvas import (
+    MiniMap,
+    Selection,
+    SnapshotStack,
+    Viewport,
+    get_style,
+)
+from academic_core.ui.canvas.geometry import Bounds
 from academic_core.ui.theme import current_tokens
 
 CELL = 20
-TOOLS = (("select", "Mover"), (INPUT, "Entrada"), *((g, g) for g in GATES), ("wire", "Cable"), ("delete", "Borrar"))
+TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "Salida"),
+         *((g, g) for g in GATES), (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
+         (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"), ("delete", "Borrar"))
+PLACEABLE = (INPUT, OUTPUT, *GATES, CONST0, CONST1, LABEL, NOTE, SPLIT, JOIN)
 HINTS = {
-    "select": "Arrastra para mover. Doble clic: editar la entrada (estímulo) o el número de pines de una puerta.",
-    INPUT: "Clic en el lienzo para colocar una entrada.",
-    "wire": "Clic en una entrada o puerta (su salida) y luego en un pin de una puerta.",
+    "select": "Clic: elegir (Mayús+clic añade). Arrastra para mover o enmarcar. Arrastra el "
+              "extremo de un cable para reconectarlo. Doble clic: propiedades.",
+    INPUT: "Clic en el lienzo (o Intro en el cursor) para colocar una entrada.",
+    "wire": "Clic en una salida (o en un bit de un separador) y luego en un pin.",
     "delete": "Clic en un elemento o sobre un cable para borrarlo.",
 }
+#: Autocompletado de herramientas (§6.2 «escribe nand y aparece»).
+ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": OUTPUT,
+         "constante 0": CONST0, "constante 1": CONST1, "cero": CONST0, "uno": CONST1,
+         "etiqueta": LABEL, "nota": NOTE, "texto": NOTE, "separador": SPLIT, "unión": JOIN,
+         "union": JOIN, "cable": "wire", "mover": "select", "borrar": "delete",
+         **{g.lower(): g for g in GATES}}
+KEYS = {Qt.Key.Key_V: "select", Qt.Key.Key_W: "wire", Qt.Key.Key_I: INPUT, Qt.Key.Key_Q: OUTPUT,
+        Qt.Key.Key_A: "AND", Qt.Key.Key_O: "OR", Qt.Key.Key_N: "NOT", Qt.Key.Key_X: "XOR",
+        Qt.Key.Key_L: LABEL, Qt.Key.Key_T: NOTE}
 INVERTED = {"NOT", "NAND", "NOR", "XNOR"}
 SYMBOL = {"NOT": "1", "AND": "&", "NAND": "&", "OR": "≥1", "NOR": "≥1", "XOR": "=1", "XNOR": "=1"}
+NOMBRE = {INPUT: "Entradas", OUTPUT: "Salidas", CONST0: "Constantes", CONST1: "Constantes",
+          LABEL: "Etiquetas", NOTE: "Notas", SPLIT: "Buses", JOIN: "Buses"}
 
 
-def size(el: dict) -> tuple[int, int]:
-    if el["type"] == INPUT:
-        return 3 * CELL, 2 * CELL
-    return 4 * CELL, (el["n"] + 1) * CELL
+# -- compatibilidad (zoom 1, sin desplazamiento) ---------------------------------------------
+def size(el: dict) -> tuple[float, float]:
+    w, h = G.tamano(el)
+    return w * CELL, h * CELL
 
 
 def out_pos(el: dict) -> QPointF:
-    w, h = size(el)
-    return QPointF(el["x"] * CELL + w, el["y"] * CELL + h / 2)
+    x, y = G.salida(el)
+    return QPointF(x * CELL, y * CELL)
 
 
 def pin_pos(el: dict, pin: int) -> QPointF:
-    return QPointF(el["x"] * CELL, el["y"] * CELL + (pin + 1) * CELL)
+    x, y = G.pin(el, pin)
+    return QPointF(x * CELL, y * CELL)
 
 
 class DigitalEditorView(QWidget):
     changed = Signal()
     hint = Signal(str)
     tool_changed = Signal(str)
+    selection_changed = Signal()
 
     def __init__(self, design: DigitalDesign | None = None, parent=None):
         super().__init__(parent)
         self.design = design or DigitalDesign()
         self.tool = "select"
-        self._src: str | None = None  # wire in progress
-        self._drag: tuple[str, QPointF] | None = None
+        self.vp = Viewport(grid=CELL, zoom=1.0, pan_x=0.0, pan_y=0.0, min_zoom=0.1, max_zoom=4.0)
+        self.selection = Selection()
+        self.history = SnapshotStack(self.design.snapshot(), limit=200)
+        self.style_id = "iec"
+        self.show_grid = True
+        self.show_minimap = True
+        self.live = False
+        self.live_inputs: dict[str, int] = {}
+        self._live_values: dict[str, int] = {}
+        self._src: str | None = None             # cable en curso (referencia de origen)
+        self._drag: dict | None = None           # mover / enmarcar / desplazar / reconectar
+        self._hover_net: str | None = None
+        self._cursor = (2, 2)                    # cursor de rejilla para el teclado
+        self._kbd_src: str | None = None
+        self._findings: tuple = ()
+        self._index = None
+        self.painted = 0                         # elementos pintados en el último repintado
         self.setMinimumSize(420, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName("Editor de circuito digital")
         self.setToolTip("Lienzo del circuito digital")
+        self._refresh()
 
-    # -- state -------------------------------------------------------------
+    # -- estado ------------------------------------------------------------------------
     def set_design(self, design: DigitalDesign) -> None:
         self.design, self._src, self._drag = design, None, None
+        self.selection = Selection()
+        self.history.reset(design.snapshot())
+        self.live_inputs = {}
+        self._refresh()
         self.changed.emit()
-        self.update()
+        self.selection_changed.emit()
 
     def set_tool(self, tool: str) -> None:
-        self.tool, self._src = tool, None
-        self.hint.emit(HINTS.get(tool, "Clic en el lienzo para colocar la puerta."))
+        self.tool, self._src, self._kbd_src = tool, None, None
+        self.hint.emit(HINTS.get(tool, "Clic en el lienzo (o Intro en el cursor) para colocar "
+                                       "el elemento."))
         self.tool_changed.emit(tool)
         self.update()
 
-    def _do(self, fn, *args, **kw):
+    def set_style(self, style_id: str) -> None:
+        self.style_id = get_style(style_id).id
+        self.update()
+
+    def set_live(self, on: bool) -> None:
+        self.live = bool(on)
+        self._update_live()
+        self.update()
+
+    def _geom(self) -> None:
+        """Índice espacial y rutas de los cables (se recalculan al cambiar, no al pintar)."""
+        self._index = G.DocumentoDigital(self.design).indice()
+        els = self.design.elements
+        self._rutas = {w: G.ruta(els, *w) for w in self.design.wires}
+        self._uniones = G.uniones(els, self.design.wires)
+
+    def _refresh(self) -> None:
+        """Tras cada cambio: geometría, DRC en vivo y valores en vivo."""
+        self._geom()
+        self._bits = self.design.plano().bits
+        try:
+            self._findings = self.design.drc()
+        except ValidationError as exc:              # pragma: no cover - el DRC no lanza
+            self._findings = ()
+            self.hint.emit(str(exc))
+        self.selection = Selection(frozenset(i for i in self.selection.ids
+                                             if i in self.design.elements))
+        self._update_live()
+        self.update()
+
+    def _update_live(self) -> None:
+        self._live_values = {}
+        if not self.live:
+            return
+        try:
+            self._live_values = self.design.evaluar(self.live_inputs)
+        except ValidationError as exc:
+            self.hint.emit("Modo en vivo en pausa: " + str(exc).removeprefix("INVALID_DESIGN: "))
+
+    @property
+    def findings(self) -> tuple:
+        return self._findings
+
+    def _do(self, label: str, fn, *args, **kw):
+        """Una operación del diseño = un paso de deshacer. Si falla, el diseño vuelve
+        exactamente al último estado registrado (nada a medias)."""
         try:
             result = fn(*args, **kw)
         except ValidationError as exc:
+            self.design.restore(self.history.state)
             self.hint.emit(str(exc).removeprefix("INVALID_DESIGN: "))
+            self._refresh()
             return None
+        self.history.push(label, self.design.snapshot())
+        self._refresh()
         self.changed.emit()
-        self.update()
         return result if result is not None else True
 
-    # -- gestures (also callable from tests) ---------------------------------
+    def undo(self) -> bool:
+        label = self.history.undo_label
+        if not self.history.undo():
+            return False
+        self.design.restore(self.history.state)
+        self.hint.emit(f"Deshecho: {label}")
+        self._refresh()
+        self.changed.emit()
+        return True
+
+    def redo(self) -> bool:
+        label = self.history.redo_label
+        if not self.history.redo():
+            return False
+        self.design.restore(self.history.state)
+        self.hint.emit(f"Rehecho: {label}")
+        self._refresh()
+        self.changed.emit()
+        return True
+
+    # -- gestos (también desde las pruebas) -------------------------------------------------
     def place(self, kind: str, gx: int, gy: int):
         gx, gy = max(0, gx), max(0, gy)
-        return self._do(self.design.add_input if kind == INPUT else self.design.add_gate,
-                        *(() if kind == INPUT else (kind,)), gx, gy)
+        eid = self._do(f"Colocar {kind}", self.design.add, kind, gx, gy)
+        if eid:
+            self.select([eid])
+        return eid
 
     def wire(self, src: str, dst: str, pin: int):
-        return self._do(self.design.connect, src, dst, pin)
+        return self._do("Conectar", self.design.connect, src, dst, pin)
 
-    # -- hit testing ---------------------------------------------------------
+    def select(self, ids) -> None:
+        self.selection = Selection(frozenset(i for i in ids if i in self.design.elements))
+        self.selection_changed.emit()
+        self.update()
+
+    def delete_selection(self):
+        if not self.selection:
+            return None
+        return self._do(f"Borrar {len(self.selection)}", self.design.delete_many, list(self.selection))
+
+    def move_selection(self, dx: int, dy: int):
+        if not self.selection:
+            return None
+        return self._do("Mover", self.design.move_many, list(self.selection), dx, dy)
+
+    def rotate_selection(self, steps: int = 1):
+        ids = list(self.selection)
+        return self._do("Girar", lambda: [self.design.rotate(i, steps) for i in ids]) if ids else None
+
+    def flip_selection(self):
+        ids = list(self.selection)
+        return self._do("Voltear", lambda: [self.design.flip(i) for i in ids]) if ids else None
+
+    def align_selection(self, how: str):
+        return self._do("Alinear", self.design.align, list(self.selection), how)
+
+    def distribute_selection(self, axis: str):
+        return self._do("Distribuir", self.design.distribute, list(self.selection), axis)
+
+    def copy_selection(self) -> str | None:
+        if not self.selection:
+            return None
+        text = json.dumps(self.design.fragment(list(self.selection)))
+        QApplication.clipboard().setText(text)
+        self.hint.emit(f"Copiados {len(self.selection)} elementos.")
+        return text
+
+    def cut_selection(self):
+        if self.copy_selection() is not None:
+            return self._do("Cortar", self.design.delete_many, list(self.selection))
+        return None
+
+    def paste(self, text: str | None = None):
+        text = QApplication.clipboard().text() if text is None else text
+        try:
+            frag = json.loads(text)
+        except (ValueError, TypeError):
+            self.hint.emit("El portapapeles no contiene un fragmento de circuito.")
+            return None
+        ids = self._do("Pegar", self.design.paste, frag)
+        if ids:
+            self.select(ids)
+        return ids
+
+    def select_all(self) -> None:
+        self.select(self.design.elements)
+
+    def fit(self) -> None:
+        pts = []
+        for _eid, b in G.DocumentoDigital(self.design).elements():
+            pts += [(b.x0, b.y0), (b.x1, b.y1)]
+        self.vp.fit(pts, max(1, self.width()), max(1, self.height()))
+        self.update()
+
+    def zoom(self, factor: float) -> None:
+        self.vp.zoom_at(factor, self.width() / 2, self.height() / 2)
+        self.update()
+
+    def center_on(self, eid: str) -> None:
+        if eid not in self.design.elements:
+            return
+        cx, cy = G.caja(self.design.elements[eid]).center
+        u = self.vp.unit()
+        self.vp.pan_x = self.width() / 2 - cx * u
+        self.vp.pan_y = self.height() / 2 - cy * u
+        self.update()
+
+    def toggle_input(self, eid: str) -> None:
+        """Modo en vivo: un clic en una entrada cambia su valor (un bus cuenta +1)."""
+        e = self.design.elements.get(eid)
+        if not e or e["type"] != INPUT:
+            return
+        w = e.get("width", 1)
+        self.live_inputs[eid] = (self.live_inputs.get(eid, 0) + 1) % (1 << w)
+        self._update_live()
+        self.update()
+
+    def live_value(self, ref: str) -> int | None:
+        if not self.live or not self._live_values:
+            return None
+        bits = self._bits.get(ref)
+        if not bits or any(b not in self._live_values for b in bits):
+            return None
+        return sum(self._live_values[b] << k for k, b in enumerate(bits))
+
+    def fix(self, finding) -> str | None:
+        msg = self._do(f"Arreglar {finding.regla}", self.design.arreglar, finding)
+        if msg:
+            self.hint.emit(msg)
+        return msg
+
+    # -- coordenadas y búsqueda -----------------------------------------------------------
+    def _g(self, p: QPointF) -> tuple[float, float]:
+        u = self.vp.unit()
+        return (p.x() - self.vp.pan_x) / u, (p.y() - self.vp.pan_y) / u
+
+    def _px(self, gx: float, gy: float) -> QPointF:
+        x, y = self.vp.to_px(gx, gy)
+        return QPointF(x, y)
+
     def element_at(self, p: QPointF) -> str | None:
-        for eid, el in reversed(list(self.design.elements.items())):
-            w, h = size(el)
-            if QRectF(el["x"] * CELL, el["y"] * CELL, w, h).contains(p):
+        gx, gy = self._g(p)
+        hits = self._index.at(gx, gy)
+        return hits[-1] if hits else None
+
+    def _cerca(self) -> float:
+        return max(0.4, 0.75 * CELL / self.vp.unit()) if self.vp.unit() < CELL else 0.75
+
+    def pin_at(self, p: QPointF) -> tuple[str, int] | None:
+        gx, gy = self._g(p)
+        r = self._cerca()
+        for eid in self._index.query(Bounds(gx - 2, gy - 2, gx + 2, gy + 2)):
+            e = self.design.elements[eid]
+            for k in range(len(G.pines_locales(e))):
+                qx, qy = G.pin(e, k)
+                if abs(qx - gx) <= r and abs(qy - gy) <= 0.5:
+                    return eid, k
+        return None
+
+    def source_at(self, p: QPointF) -> str | None:
+        """Referencia de origen bajo el ratón: una salida cercana (``split.k`` en un
+        separador) o, si no, el elemento si tiene una sola salida."""
+        gx, gy = self._g(p)
+        best, dist = None, 0.8
+        for eid in self._index.query(Bounds(gx - 2, gy - 2, gx + 2, gy + 2)):
+            for suf, (qx, qy) in G.salidas(self.design.elements[eid]):
+                d = abs(qx - gx) + abs(qy - gy)
+                if d < dist:
+                    best, dist = eid + (suf or ""), d
+        if best:
+            return best
+        eid = self.element_at(p)
+        if eid:
+            outs = G.salidas(self.design.elements[eid])
+            if len(outs) == 1:
                 return eid
         return None
 
-    def pin_at(self, p: QPointF) -> tuple[str, int] | None:
-        for eid, el in self.design.elements.items():
-            if el["type"] == INPUT:
-                continue
-            for pin in range(el["n"]):
-                q = pin_pos(el, pin)
-                if abs(q.x() - p.x()) <= CELL * 0.75 and abs(q.y() - p.y()) <= CELL / 2:
-                    return eid, pin
-        return None
-
     def wire_at(self, p: QPointF) -> tuple[str, int] | None:
-        for s, d, pin in self.design.wires:
-            a, b = out_pos(self.design.elements[s]), pin_pos(self.design.elements[d], pin)
-            if QRectF(min(a.x(), b.x()) - 4, min(a.y(), b.y()) - 4, abs(a.x() - b.x()) + 8,
-                      abs(a.y() - b.y()) + 8).contains(p) and self._near_path(a, b, p):
-                return d, pin
+        gx, gy = self._g(p)
+        tol = 5 / self.vp.unit()
+        for (s, d, pin), pts in self._rutas.items():
+            for (x1, y1), (x2, y2) in pairwise(pts):
+                if min(x1, x2) - tol <= gx <= max(x1, x2) + tol and \
+                        min(y1, y2) - tol <= gy <= max(y1, y2) + tol:
+                    return d, pin
         return None
 
-    @staticmethod
-    def _near_path(a: QPointF, b: QPointF, p: QPointF) -> bool:
-        mx = (a.x() + b.x()) / 2
-        for (x1, y1), (x2, y2) in (((a.x(), a.y()), (mx, a.y())), ((mx, a.y()), (mx, b.y())), ((mx, b.y()), (b.x(), b.y()))):
-            if min(x1, x2) - 5 <= p.x() <= max(x1, x2) + 5 and min(y1, y2) - 5 <= p.y() <= max(y1, y2) + 5:
-                return True
-        return False
-
-    # -- mouse ---------------------------------------------------------------
-    def mousePressEvent(self, e) -> None:  # noqa: N802 — Qt override
+    # -- ratón -------------------------------------------------------------------------
+    def mousePressEvent(self, e) -> None:
+        self.setFocus()
         p = e.position()
-        gx, gy = round(p.x() / CELL), round(p.y() / CELL)
-        if self.tool in (INPUT, *GATES):
-            self.place(self.tool, gx - 2, gy - 1)
+        gx, gy = self._g(p)
+        if e.button() == Qt.MouseButton.MiddleButton or (
+                e.button() == Qt.MouseButton.LeftButton and self._space):
+            self._drag = {"kind": "pan", "last": p}
+            return
+        if self.show_minimap and (mm := self._minimap()) and self._in_rect(p, mm.rect):
+            cx, cy = mm.grid_at(p.x(), p.y())
+            u = self.vp.unit()
+            self.vp.pan_x, self.vp.pan_y = self.width() / 2 - cx * u, self.height() / 2 - cy * u
+            self.update()
+            return
+        shift = bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if self.tool in PLACEABLE:
+            w, h = G.tamano_local({"type": self.tool, "n": 2, "width": 4, "text": "nota"})
+            self.place(self.tool, round(gx - w / 2), round(gy - h / 2))
         elif self.tool == "select":
             eid = self.element_at(p)
+            if self.live and eid and self.design.elements[eid]["type"] == INPUT:
+                self.toggle_input(eid)
+                return
+            pin = self.pin_at(p)
+            dentro = eid and G.caja(self.design.elements[eid]).padded(-0.15).contains(gx, gy)
+            if pin and self.design.source_of(*pin) is not None and not dentro:
+                self._drag = {"kind": "rewire", "from": pin, "at": p}
+                self.hint.emit("Suelta sobre otro pin para reconectar el cable.")
+                return
             if eid:
-                el = self.design.elements[eid]
-                self._drag = (eid, QPointF(p.x() - el["x"] * CELL, p.y() - el["y"] * CELL))
+                if shift:
+                    self.select(self.selection.toggle(eid).ids)
+                elif eid not in self.selection.ids:
+                    self.select([eid])
+                self._drag = {"kind": "move", "start": (round(gx), round(gy)), "moved": (0, 0)}
+            else:
+                if not shift:
+                    self.select([])
+                self._drag = {"kind": "marquee", "a": p, "b": p, "keep": self.selection if shift else Selection()}
         elif self.tool == "wire":
             pin = self.pin_at(p)
             if self._src and pin:
                 self.wire(self._src, *pin)
                 self._src = None
                 self.hint.emit(HINTS["wire"])
-            elif (eid := self.element_at(p)) and not pin:
-                self._src = eid
-                self.hint.emit(f"Origen: {eid}. Ahora clic en un pin de una puerta.")
+            elif not pin and (ref := self.source_at(p)):
+                self._src = ref
+                self.hint.emit(f"Origen: {ref}. Ahora clic en un pin.")
             self.update()
         elif self.tool == "delete":
             if (eid := self.element_at(p)):
-                self._do(self.design.delete, eid)
+                self._do(f"Borrar {eid}", self.design.delete, eid)
             elif (w := self.wire_at(p)):
-                self._do(self.design.disconnect, *w)
+                self._do("Borrar cable", self.design.disconnect, *w)
 
-    def mouseMoveEvent(self, e) -> None:  # noqa: N802
-        if self._drag:
-            eid, off = self._drag
-            p = e.position()
-            self.design.move(eid, max(0, round((p.x() - off.x()) / CELL)), max(0, round((p.y() - off.y()) / CELL)))
-            self.update()
+    _space = False
 
-    def mouseReleaseEvent(self, e) -> None:  # noqa: N802
-        if self._drag:
-            self._drag = None
+    def mouseMoveEvent(self, e) -> None:
+        p = e.position()
+        d = self._drag
+        if d is None:
+            ref = None
+            if (w := self.wire_at(p)):
+                ref = self.design.source_of(*w)
+            elif (eid := self.element_at(p)) and len(G.salidas(self.design.elements[eid])) == 1:
+                ref = eid
+            if ref != self._hover_net:
+                self._hover_net = ref
+                self.update()
+            return
+        if d["kind"] == "pan":
+            self.vp.pan_by(p.x() - d["last"].x(), p.y() - d["last"].y())
+            d["last"] = p
+        elif d["kind"] == "move":
+            gx, gy = self._g(p)
+            dx, dy = round(gx) - d["start"][0], round(gy) - d["start"][1]
+            mx, my = d["moved"]
+            if (dx, dy) != (mx, my):
+                try:
+                    self.design.move_many(list(self.selection), dx - mx, dy - my)
+                    d["moved"] = (dx, dy)
+                    self._geom()
+                except ValidationError:
+                    pass
+        elif d["kind"] == "marquee":
+            d["b"] = p
+        self.update()
+
+    def mouseReleaseEvent(self, e) -> None:
+        d, self._drag = self._drag, None
+        if not d:
+            return
+        if d["kind"] == "move" and d["moved"] != (0, 0):
+            self.history.push("Mover", self.design.snapshot())
+            self._refresh()
             self.changed.emit()
+        elif d["kind"] == "marquee":
+            (x0, y0), (x1, y1) = self._g(d["a"]), self._g(d["b"])
+            box = Bounds(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+            if box.width > 0.2 or box.height > 0.2:
+                picked = self.selection.marquee(self._index, box, mode="inside")
+                self.select(d["keep"].ids | picked.ids)
+        elif d["kind"] == "rewire":
+            target = self.pin_at(e.position())
+            old = d["from"]
+            if target and target != old:
+                src = self.design.source_of(*old)
 
-    def mouseDoubleClickEvent(self, e) -> None:  # noqa: N802
+                def mover():
+                    self.design.disconnect(*old)
+                    self.design.connect(src, *target)
+                self._do("Reconectar", mover)
+        self.update()
+
+    def mouseDoubleClickEvent(self, e) -> None:
         if self.tool != "select" or not (eid := self.element_at(e.position())):
             return
-        el = self.design.elements[eid]
-        if el["type"] == INPUT:
-            self.edit_input(eid)
-        else:
-            n, ok = QInputDialog.getInt(self, "Pines de entrada", f"Entradas de {eid}", el["n"], 1, 8)
-            if ok:
-                self._do(self.design.set_arity, eid, n)
+        self.edit_properties(eid)
 
-    def edit_input(self, eid: str) -> None:
+    def wheelEvent(self, e) -> None:
+        steps = e.angleDelta().y() / 120
+        if steps:
+            p = e.position()
+            self.vp.zoom_at(1.15 ** steps, p.x(), p.y())
+            self.update()
+
+    # -- teclado -----------------------------------------------------------------------
+    def keyPressEvent(self, e) -> None:
+        k, mods = e.key(), e.modifiers()
+        ctrl = bool(mods & Qt.KeyboardModifier.ControlModifier)
+        shift = bool(mods & Qt.KeyboardModifier.ShiftModifier)
+        if ctrl:
+            acts = {Qt.Key.Key_Z: self.undo, Qt.Key.Key_Y: self.redo, Qt.Key.Key_C: self.copy_selection,
+                    Qt.Key.Key_X: self.cut_selection, Qt.Key.Key_V: self.paste,
+                    Qt.Key.Key_A: self.select_all}
+            if k in acts:
+                if k == Qt.Key.Key_Z and shift:
+                    self.redo()
+                else:
+                    acts[k]()
+                return
+            return super().keyPressEvent(e)
+        arrows = {Qt.Key.Key_Left: (-1, 0), Qt.Key.Key_Right: (1, 0), Qt.Key.Key_Up: (0, -1),
+                  Qt.Key.Key_Down: (0, 1)}
+        if k in arrows:
+            dx, dy = arrows[k]
+            step = 5 if shift else 1
+            if self.selection:
+                self.move_selection(dx * step, dy * step)
+            else:
+                self._cursor = (max(0, self._cursor[0] + dx * step), max(0, self._cursor[1] + dy * step))
+                self.update()
+            return
+        if k == Qt.Key.Key_Space:
+            self._space = True
+            return
+        if k in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            self.delete_selection()
+        elif k == Qt.Key.Key_Escape:
+            if self._src or self._kbd_src:
+                self._src = self._kbd_src = None
+                self.hint.emit("Cable cancelado.")
+            elif self.selection:
+                self.select([])
+            else:
+                self.set_tool("select")
+            self.update()
+        elif k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.zoom(1.2)
+        elif k == Qt.Key.Key_Minus:
+            self.zoom(1 / 1.2)
+        elif k == Qt.Key.Key_F:
+            self.fit()
+        elif k == Qt.Key.Key_R:
+            self.rotate_selection(-1 if shift else 1)
+        elif k == Qt.Key.Key_M:
+            self.flip_selection()
+        elif k == Qt.Key.Key_Tab:
+            self._cycle(-1 if shift else 1)
+        elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self._enter()
+        elif Qt.Key.Key_1 <= k <= Qt.Key.Key_9 and self.tool == "wire":
+            self._kbd_connect(k - Qt.Key.Key_1)
+        elif k in KEYS:
+            self.set_tool(KEYS[k])
+        else:
+            super().keyPressEvent(e)
+
+    def keyReleaseEvent(self, e) -> None:
+        if e.key() == Qt.Key.Key_Space:
+            self._space = False
+        super().keyReleaseEvent(e)
+
+    def focusNextPrevChild(self, nxt: bool) -> bool:
+        return False
+
+    def _cycle(self, step: int) -> None:
+        ids = list(self.design.elements)
+        if not ids:
+            return
+        cur = next(iter(self.selection), None)
+        i = (ids.index(cur) + step) % len(ids) if cur in ids else 0
+        self.select([ids[i]])
+        self.center_on(ids[i])
+        self.hint.emit(f"Elegido {ids[i]}")
+
+    def _enter(self) -> None:
+        if self.tool in PLACEABLE:
+            self.place(self.tool, *self._cursor)
+        elif self.tool == "wire" and len(self.selection) == 1:
+            eid = next(iter(self.selection))
+            outs = G.salidas(self.design.elements[eid])
+            if outs:
+                self._kbd_src = eid + (outs[0][0] or "")
+                self.hint.emit(f"Origen: {self._kbd_src}. Tab hasta el destino y pulsa el "
+                               "número de pin (1 = primero).")
+        elif self.tool == "select" and len(self.selection) == 1:
+            self.edit_properties(next(iter(self.selection)))
+
+    def _kbd_connect(self, pin: int) -> None:
+        if not self._kbd_src or len(self.selection) != 1:
+            self.hint.emit("Primero Intro sobre el origen y Tab hasta el destino.")
+            return
+        dst = next(iter(self.selection))
+        if self.wire(self._kbd_src, dst, pin):
+            self.hint.emit(f"Conectado {self._kbd_src} → {dst}, pin {pin + 1}.")
+            self._kbd_src = None
+
+    # -- propiedades ---------------------------------------------------------------------
+    def edit_properties(self, eid: str) -> None:  # pragma: no cover - diálogos del sistema
+        el = self.design.elements[eid]
+        t = el["type"]
+        if t == INPUT:
+            self.edit_input(eid)
+        elif t in GATES and t != "NOT":
+            n, ok = QInputDialog.getInt(self, "Pines de entrada", f"Entradas de {eid}", el["n"], 2, 8)
+            if ok:
+                self._do("Cambiar entradas", self.design.set_arity, eid, n)
+        elif t == LABEL:
+            net, ok = QInputDialog.getText(self, "Etiqueta de red", "Nombre de la red", text=el["net"])
+            if ok:
+                self._do("Renombrar red", self.design.set_net, eid, net)
+        elif t == NOTE:
+            txt, ok = QInputDialog.getMultiLineText(self, "Nota", "Texto", el.get("text", ""))
+            if ok:
+                self._do("Editar nota", self.design.set_text, eid, txt)
+        elif t in (OUTPUT, SPLIT, JOIN):
+            lo = 2 if t in (SPLIT, JOIN) else 1
+            w, ok = QInputDialog.getInt(self, "Anchura del bus", f"Bits de {eid}",
+                                        el.get("width", 1), lo, 32)
+            if ok:
+                self._do("Cambiar anchura", self.design.set_width, eid, w)
+
+    def rename_selected(self) -> None:  # pragma: no cover - diálogo del sistema
+        if len(self.selection) != 1:
+            return
+        eid = next(iter(self.selection))
+        new, ok = QInputDialog.getText(self, "Renombrar", f"Nuevo nombre de {eid}", text=eid)
+        if ok and self._do("Renombrar", self.design.rename, eid, new):
+            self.select([new])
+
+    def edit_input(self, eid: str) -> None:  # pragma: no cover - diálogo del sistema
         from academic_core.ui.dialogs import prompt_form
         el = self.design.elements[eid]
         modes = [("Constante", "const"), ("Alternante (toggle)", "toggle"), ("Patrón", "pattern")]
@@ -191,64 +690,277 @@ class DigitalEditorView(QWidget):
             ("count", "Nº de flancos (alternante)", el["count"], "int"),
             ("step", "Paso (s, patrón)", el["step"], "text"),
             ("states", "Patrón H/L", el["states"], "text"),
+            ("width", "Anchura (bits; > 1 es un bus)", el.get("width", 1), "int"),
         ], context="Cómo cambia esta entrada durante la simulación.", primary="Aplicar")
         if got:
-            self._do(self.design.set_stimulus, eid, **got)
+            width = int(got.pop("width", 1))
 
-    # -- painting --------------------------------------------------------------
-    def paintEvent(self, _e) -> None:  # noqa: N802
+            def aplicar():
+                self.design.set_stimulus(eid, **got)
+                self.design.set_width(eid, width)
+            self._do("Editar entrada", aplicar)
+
+    # -- pintura -----------------------------------------------------------------------
+    def _in_rect(self, p: QPointF, r) -> bool:
+        return r[0] <= p.x() <= r[0] + r[2] and r[1] <= p.y() <= r[1] + r[3]
+
+    def _minimap(self) -> MiniMap | None:
+        content = self._index.extent() if len(self._index) else None
+        if content is None:
+            return None
+        view = self.vp.visible_grid_box(self.width(), self.height())
+        if view.x0 <= content.x0 and view.y0 <= content.y0 and \
+                content.x1 <= view.x1 and content.y1 <= view.y1:
+            return None                              # todo a la vista: sin minimapa
+        w, h = 160.0, 100.0
+        return MiniMap(content.padded(2).union(view), view,
+                       (self.width() - w - 8, self.height() - h - 8, w, h))
+
+    def paintEvent(self, _e) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         pal = self.palette()
+        tk = current_tokens()
         p.fillRect(self.rect(), pal.base())
-        p.setPen(QPen(pal.mid().color(), 1))
-        for x in range(0, self.width(), CELL * 2):
-            for y in range(0, self.height(), CELL * 2):
-                p.drawPoint(x, y)
-        ink, accent = pal.text().color(), pal.highlight().color()
+        ink, accent, muted = pal.text().color(), pal.highlight().color(), pal.mid().color()
+        u = self.vp.unit()
+        view = self.vp.visible_grid_box(self.width(), self.height()).padded(2)
+        if self.show_grid and u >= 6:
+            p.setPen(QPen(muted, 1))
+            step = 2 if u >= 10 else 6
+            gx0, gy0 = int(view.x0) // step * step, int(view.y0) // step * step
+            for gx in range(gx0, int(view.x1) + 1, step):
+                for gy in range(gy0, int(view.y1) + 1, step):
+                    p.drawPoint(self._px(gx, gy))
         els = self.design.elements
-        p.setPen(QPen(ink, 1.6))
-        for s, d, pin in self.design.wires:
-            a, b = out_pos(els[s]), pin_pos(els[d], pin)
-            mx = (a.x() + b.x()) / 2
-            path = QPainterPath(a)
-            path.lineTo(mx, a.y())
-            path.lineTo(mx, b.y())
-            path.lineTo(b)
+        sev = {}
+        for f in self._findings:
+            if f.elemento in els and f.elemento not in sev:
+                sev[f.elemento] = f.gravedad
+        color_sev = {"error": QColor(tk.error_ink), "aviso": QColor(tk.warning_ink),
+                     "info": QColor(tk.info_ink)}
+
+        # cables (con culling por caja)
+        for (s, d, pin), pts in self._rutas.items():
+            if not Bounds.of(pts).intersects(view):
+                continue
+            hot = s == self._hover_net
+            val = self.live_value(s)
+            width = 1.6 if self._width_of(s) == 1 else 3.2
+            col = accent if hot or (val is not None and val and self._width_of(s) == 1) else ink
+            if val is not None and not val and self._width_of(s) == 1:
+                col = muted
+            p.setPen(QPen(col, width + (1.0 if hot else 0.0)))
+            path = QPainterPath(self._px(*pts[0]))
+            for q in pts[1:]:
+                path.lineTo(self._px(*q))
             p.drawPath(path)
-        for eid, el in els.items():
-            w, h = size(el)
-            r = QRectF(el["x"] * CELL, el["y"] * CELL, w, h)
-            selected = eid == self._src
-            p.setPen(QPen(accent if selected else ink, 2 if selected else 1.4))
+            if val is not None and self._width_of(s) > 1:
+                p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2), f"{val:X}h")
+        p.setBrush(ink)
+        p.setPen(Qt.PenStyle.NoPen)
+        for (x, y) in self._uniones:
+            if view.contains(x, y):
+                p.drawEllipse(self._px(x, y), 3, 3)
+
+        # elementos visibles (índice espacial)
+        visibles = self._index.query(view)
+        self.painted = len(visibles)
+        for eid in visibles:
+            el = els[eid]
+            selected = eid in self.selection.ids or eid == (self._src or "").split(".")[0]
+            col = color_sev.get(sev.get(eid)) if sev.get(eid) in ("error", "aviso") else None
+            p.setPen(QPen(accent if selected else (col or ink), 2.4 if selected or col else 1.4))
             p.setBrush(pal.window())
-            if el["type"] == INPUT:
-                p.drawRoundedRect(r, 4, 4)
-                label = {"const": "cte " + ("1" if el["initial"] == "HIGH" else "0"),
-                         "toggle": "∿", "pattern": el["states"][:6]}[el["mode"]]
-                p.drawText(r, Qt.AlignmentFlag.AlignCenter, f"{eid}\n{label}")
-            else:
-                p.drawRect(r)
-                p.drawText(r, Qt.AlignmentFlag.AlignCenter, f"{SYMBOL[el['type']]}\n{eid}")
-                for pin in range(el["n"]):
-                    q = pin_pos(el, pin)
-                    p.drawLine(QPointF(q.x() - 6, q.y()), q)
-                    if self.design.source_of(eid, pin) is None:
-                        p.setPen(QPen(QColor(current_tokens().error_ink), 1.6))
-                        p.drawEllipse(QPointF(q.x() - 8, q.y()), 3, 3)
-                        p.setPen(QPen(ink, 1.4))
-            o = out_pos(el)
-            if el["type"] in INVERTED:
-                p.drawEllipse(QPointF(o.x() + 4, o.y()), 4, 4)
-                o = QPointF(o.x() + 8, o.y())
-            p.drawLine(QPointF(o.x() - (8 if el["type"] in INVERTED else 0), o.y()), QPointF(o.x() + 6, o.y()))
+            self._paint_element(p, eid, el, ink)
+            if sev.get(eid) == "info":
+                p.setBrush(color_sev["info"])
+                p.setPen(Qt.PenStyle.NoPen)
+                b = G.caja(el)
+                p.drawEllipse(self._px(b.x1, b.y0), 3, 3)
+
+        # cable en curso, marco de selección, cursor de teclado
+        d = self._drag
+        if d and d["kind"] == "marquee":
+            p.setPen(QPen(accent, 1, Qt.PenStyle.DashLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(d["a"], d["b"]).normalized())
+        if self.hasFocus() and not self.selection and self.tool != "select":
+            p.setPen(QPen(accent, 1.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRect(QRectF(self._px(*self._cursor), self._px(self._cursor[0] + 1, self._cursor[1] + 1)))
+        if self.show_minimap and (mm := self._minimap()):
+            self._paint_minimap(p, mm, ink, accent, pal)
         p.end()
+
+    def _width_of(self, ref: str) -> int:
+        bits = self._bits.get(ref)
+        if bits:
+            return len(bits)
+        base, _, k = ref.partition(".")
+        e = self.design.elements.get(base, {})
+        if k or e.get("type") not in (INPUT, JOIN):
+            return 1
+        return e.get("width", 1) if e.get("type") == INPUT else e.get("width", 2)
+
+    def _paint_element(self, p: QPainter, eid: str, el: dict, ink: QColor) -> None:
+        u = self.vp.unit()
+        t = el["type"]
+        w, h = G.tamano_local(el)
+        b = G.caja(el)
+        rect = QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1))
+        p.save()
+        o = self._px(el["x"], el["y"])
+        p.translate(o)
+        rot = el.get("rot", 0)
+        if rot == 90:
+            p.translate(h * u, 0)
+        elif rot == 180:
+            p.translate(w * u, h * u)
+        elif rot == 270:
+            p.translate(0, w * u)
+        p.rotate(rot)
+        if el.get("flip"):
+            p.translate(w * u, 0)
+            p.scale(-1, 1)
+        local = QRectF(0, 0, w * u, h * u)
+        if t in GATES:
+            self._paint_gate(p, t, el["n"], local, u)
+        elif t == INPUT:
+            p.drawRoundedRect(local, 4, 4)
+            p.drawLine(QPointF(local.right(), local.center().y()),
+                       QPointF(local.right() + 0.3 * u, local.center().y()))
+        elif t == OUTPUT:
+            path = QPainterPath(QPointF(0, local.center().y()))
+            path.lineTo(0.6 * u, 0)
+            path.lineTo(local.right(), 0)
+            path.lineTo(local.right(), local.bottom())
+            path.lineTo(0.6 * u, local.bottom())
+            path.closeSubpath()
+            p.drawPath(path)
+        elif t in (CONST0, CONST1):
+            p.drawRect(local.adjusted(0.3 * u, 0.3 * u, -0.3 * u, -0.3 * u))
+        elif t == LABEL:
+            path = QPainterPath(QPointF(0, local.center().y()))
+            path.lineTo(0.8 * u, 0.3 * u)
+            path.lineTo(local.right(), 0.3 * u)
+            path.lineTo(local.right(), local.bottom() - 0.3 * u)
+            path.lineTo(0.8 * u, local.bottom() - 0.3 * u)
+            path.closeSubpath()
+            p.drawPath(path)
+        elif t in (SPLIT, JOIN):
+            p.drawRect(QRectF(0.35 * u, 0.2 * u, 0.3 * u, local.height() - 0.4 * u))
+        elif t == NOTE:
+            p.setPen(QPen(ink, 1, Qt.PenStyle.DotLine))
+            p.drawRect(local)
+        for k, (lx, ly) in enumerate(G.pines_locales(el)):
+            q = QPointF(lx * u, ly * u)
+            p.drawLine(QPointF(q.x() - 0.3 * u, q.y()), q)
+            if t in GATES and self.design.source_of(eid, k) is None:
+                p.save()
+                p.setPen(QPen(QColor(current_tokens().error_ink), 1.6))
+                p.drawEllipse(QPointF(q.x() - 0.4 * u, q.y()), 3, 3)
+                p.restore()
+        p.restore()
+        # texto sin girar, centrado en la caja
+        if u >= 8:
+            label = self._label(eid, el)
+            p.save()
+            p.setPen(QPen(ink, 1))
+            p.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
+            p.restore()
+
+    def _label(self, eid: str, el: dict) -> str:
+        t = el["type"]
+        val = self._live_values.get(eid) if self.live else None
+        if t in GATES:
+            sym = SYMBOL[t] if self.style_id == "iec" else ""
+            return f"{sym}\n{eid}" if sym else eid
+        if t == INPUT:
+            w = el.get("width", 1)
+            if self.live:
+                v = self.live_inputs.get(eid, 0)
+                return f"{eid}\n= {v:X}h" if w > 1 else f"{eid}\n= {v}"
+            mode = {"const": "cte " + ("1" if el["initial"] == "HIGH" else "0"),
+                    "toggle": "∿", "pattern": el["states"][:6]}[el["mode"]]
+            return f"{eid}[{w - 1}:0]\n{mode}" if w > 1 else f"{eid}\n{mode}"
+        if t == OUTPUT:
+            w = el.get("width", 1)
+            src = self.design.source_of(eid, 0)
+            v = self.live_value(src) if src else None
+            name = f"{eid}[{w - 1}:0]" if w > 1 else eid
+            if v is not None:
+                return f"{name}\n= {v:X}h" if w > 1 else f"{name}\n= {v}"
+            return name
+        if t in (CONST0, CONST1):
+            return t[-1]
+        if t == LABEL:
+            return el["net"]
+        if t == NOTE:
+            return el.get("text", "")
+        if t == SPLIT:
+            return ""
+        if t == JOIN:
+            return ""
+        return eid if val is None else f"{eid}={val}"
+
+    def _paint_gate(self, p: QPainter, t: str, n: int, r: QRectF, u: float) -> None:
+        inv = t in INVERTED
+        if self.style_id == "iec":
+            p.drawRect(r)
+        else:                                          # ANSI/IEEE: forma distintiva
+            x0, y0, x1, y1 = r.left(), r.top(), r.right() - (0.4 * u if inv else 0), r.bottom()
+            path = QPainterPath()
+            if t in ("AND", "NAND"):
+                mx = x0 + (x1 - x0) * 0.45
+                path.moveTo(x0, y0)
+                path.lineTo(mx, y0)
+                path.arcTo(QRectF(mx - (x1 - mx), y0, 2 * (x1 - mx), y1 - y0), 90, -180)
+                path.lineTo(x0, y1)
+                path.closeSubpath()
+            elif t == "NOT":
+                path.moveTo(x0, y0 + 0.2 * u)
+                path.lineTo(x1, (y0 + y1) / 2)
+                path.lineTo(x0, y1 - 0.2 * u)
+                path.closeSubpath()
+            else:                                      # OR, NOR, XOR, XNOR
+                path.moveTo(x0, y0)
+                path.quadTo(x0 + (x1 - x0) * 0.6, y0, x1, (y0 + y1) / 2)
+                path.quadTo(x0 + (x1 - x0) * 0.6, y1, x0, y1)
+                path.quadTo(x0 + (x1 - x0) * 0.3, (y0 + y1) / 2, x0, y0)
+                if t in ("XOR", "XNOR"):
+                    back = QPainterPath()
+                    back.moveTo(x0 - 0.25 * u, y0)
+                    back.quadTo(x0 + (x1 - x0) * 0.3 - 0.25 * u, (y0 + y1) / 2, x0 - 0.25 * u, y1)
+                    p.drawPath(back)
+            p.drawPath(path)
+        cy = r.center().y()
+        if inv:
+            p.drawEllipse(QPointF(r.right() + (0.2 * u if self.style_id == "iec" else -0.2 * u), cy),
+                          0.2 * u, 0.2 * u)
+        p.drawLine(QPointF(r.right() + (0.4 * u if inv and self.style_id == "iec" else 0), cy),
+                   QPointF(r.right() + 0.3 * u + (0.4 * u if inv and self.style_id == "iec" else 0), cy))
+
+    def _paint_minimap(self, p: QPainter, mm: MiniMap, ink, accent, pal) -> None:
+        x, y, w, h = mm.rect
+        p.setPen(QPen(ink, 1))
+        p.setBrush(pal.window())
+        p.drawRect(QRectF(x, y, w, h))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(ink)
+        for eid in list(self.design.elements)[:2000]:
+            bx, by, bw, bh = mm.device_box(G.caja(self.design.elements[eid]))
+            p.drawRect(QRectF(bx, by, max(1.0, bw), max(1.0, bh)))
+        p.setPen(QPen(accent, 1.4))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        vx, vy, vw, vh = mm.view_rect()
+        p.drawRect(QRectF(vx, vy, vw, vh))
 
 
 class DigitalEditorPage(QWidget):
-    """Tool palette + canvas + hint line."""
+    """Paleta y acciones + lienzo + panel lateral (DRC en vivo, árbol del circuito) + ayuda."""
 
-    applied = Signal(str)  # design registered in the service; payload = channel-source key
+    applied = Signal(str)  # diseño registrado en el servicio; carga = clave de la fuente
 
     def __init__(self, service, parent=None):
         super().__init__(parent)
@@ -256,10 +968,10 @@ class DigitalEditorPage(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(6)
+        self.canvas = DigitalEditorView()
         bar = QHBoxLayout()
         bar.setSpacing(4)
         self.buttons: dict[str, QPushButton] = {}
-        self.canvas = DigitalEditorView()
         for tool, label in TOOLS:
             b = QPushButton(label)
             b.setCheckable(True)
@@ -268,29 +980,229 @@ class DigitalEditorPage(QWidget):
             bar.addWidget(b)
             self.buttons[tool] = b
         bar.addStretch(1)
+
+        acts = QHBoxLayout()
+        acts.setSpacing(4)
+
+        def boton(texto, nombre, fn, tip=""):
+            b = QPushButton(texto)
+            b.setAccessibleName(nombre)
+            b.setToolTip(tip or nombre)
+            b.clicked.connect(lambda _=False: fn())
+            acts.addWidget(b)
+            return b
+        self.btn_undo = boton("↶", "Deshacer", self.canvas.undo, "Deshacer (Ctrl+Z)")
+        self.btn_redo = boton("↷", "Rehacer", self.canvas.redo, "Rehacer (Ctrl+Y)")
+        boton("Copiar", "Copiar", self.canvas.copy_selection, "Ctrl+C")
+        boton("Cortar", "Cortar", self.canvas.cut_selection, "Ctrl+X")
+        boton("Pegar", "Pegar", self.canvas.paste, "Ctrl+V")
+        boton("⟳", "Girar", self.canvas.rotate_selection, "Girar 90° (R)")
+        boton("⇋", "Voltear", self.canvas.flip_selection, "Voltear (M)")
+        self.align = QComboBox()
+        self.align.setAccessibleName("Alinear o distribuir la selección")
+        for label, data in (("Alinear…", ""), ("Izquierda", "left"), ("Derecha", "right"),
+                            ("Arriba", "top"), ("Abajo", "bottom"), ("Centro horizontal", "hcenter"),
+                            ("Centro vertical", "vcenter"), ("Distribuir en horizontal", "dx"),
+                            ("Distribuir en vertical", "dy")):
+            self.align.addItem(label, data)
+        self.align.activated.connect(self._align)
+        acts.addWidget(self.align)
+        boton("−", "Alejar", lambda: self.canvas.zoom(1 / 1.2), "Alejar (-)")
+        boton("+", "Acercar", lambda: self.canvas.zoom(1.2), "Acercar (+)")
+        boton("Encajar", "Encajar a la ventana", self.canvas.fit, "Encajar (F)")
+        self.btn_grid = QPushButton("Rejilla")
+        self.btn_grid.setCheckable(True)
+        self.btn_grid.setChecked(True)
+        self.btn_grid.toggled.connect(self._grid)
+        acts.addWidget(self.btn_grid)
+        self.style = QComboBox()
+        self.style.setAccessibleName("Estilo de símbolos")
+        self.style.addItem("IEC 60617", "iec")
+        self.style.addItem("ANSI/IEEE", "ansi")
+        self.style.currentIndexChanged.connect(lambda _i: self.canvas.set_style(self.style.currentData()))
+        acts.addWidget(self.style)
+        self.btn_live = QPushButton("En vivo")
+        self.btn_live.setCheckable(True)
+        self.btn_live.setAccessibleName("Modo en vivo: clic en una entrada cambia su valor")
+        self.btn_live.toggled.connect(self.canvas.set_live)
+        acts.addWidget(self.btn_live)
+        self.galeria = QComboBox()
+        self.galeria.setAccessibleName("Galería de ejemplos")
+        self.galeria.addItem("Galería…", "")
+        for ej in EJEMPLOS:
+            self.galeria.addItem(ej.titulo, ej.id)
+        self.galeria.activated.connect(self._galeria)
+        acts.addWidget(self.galeria)
+        self.buscar_tool = QLineEdit()
+        self.buscar_tool.setPlaceholderText("Escribe una puerta: nand, salida…")
+        self.buscar_tool.setAccessibleName("Elegir herramienta escribiendo")
+        comp = QCompleter(sorted(ALIAS))
+        comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.buscar_tool.setCompleter(comp)
+        self.buscar_tool.returnPressed.connect(self._tool_por_texto)
+        acts.addWidget(self.buscar_tool, 1)
         self.btn_use = QPushButton("&Usar en el analizador")
         self.btn_use.setProperty("class", "primary")
         self.btn_use.setToolTip("Valida el circuito y lo añade a la lista de circuitos del analizador")
         self.btn_save = QPushButton("Guardar…")
         self.btn_load = QPushButton("Abrir…")
         for b in (self.btn_save, self.btn_load, self.btn_use):
-            bar.addWidget(b)
+            acts.addWidget(b)
+
+        # panel lateral
+        self.side = QTabWidget()
+        self.drc_list = QListWidget()
+        self.drc_list.setAccessibleName("Comprobación de reglas en vivo")
+        self.btn_fix = QPushButton("Arreglar")
+        self.btn_fix.setAccessibleName("Aplicar el arreglo sugerido")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        lw.setContentsMargins(0, 0, 0, 0)
+        lw.addWidget(self.drc_list, 1)
+        lw.addWidget(self.btn_fix)
+        self.side.addTab(w, "Reglas")
+        self.filtro = QLineEdit()
+        self.filtro.setPlaceholderText("Buscar por nombre…")
+        self.filtro.setAccessibleName("Buscar elemento por nombre")
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setAccessibleName("Elementos del circuito")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        lw.setContentsMargins(0, 0, 0, 0)
+        lw.addWidget(self.filtro)
+        lw.addWidget(self.tree, 1)
+        self.side.addTab(w, "Circuito")
+        split = QSplitter()
+        split.addWidget(self.canvas)
+        split.addWidget(self.side)
+        split.setStretchFactor(0, 4)
+        split.setStretchFactor(1, 1)
+
         self.hint = QLabel("")
         self.hint.setObjectName("CardStatus")
         self.hint.setWordWrap(True)
         root.addLayout(bar)
-        root.addWidget(self.canvas, 1)
+        root.addLayout(acts)
+        root.addWidget(split, 1)
         root.addWidget(self.hint)
         self.canvas.hint.connect(self.hint.setText)
         self.canvas.tool_changed.connect(self._sync)
+        self.canvas.changed.connect(self._refresh_side)
+        self.canvas.selection_changed.connect(self._sync_buttons)
         self.btn_use.clicked.connect(self.apply)
         self.btn_save.clicked.connect(self._save)
         self.btn_load.clicked.connect(self._load)
+        self.btn_fix.clicked.connect(self.fix_selected)
+        self.drc_list.itemActivated.connect(self._goto_finding)
+        self.drc_list.currentRowChanged.connect(lambda _r: self._sync_buttons())
+        self.tree.itemClicked.connect(self._goto_item)
+        self.filtro.textChanged.connect(lambda _t: self._refresh_tree())
+        QShortcut(QKeySequence("F2"), self, activated=self.canvas.rename_selected)
+        QShortcut(QKeySequence("/"), self, activated=self.buscar_tool.setFocus)
         self.canvas.set_tool("select")
+        self._refresh_side()
 
+    # -- acciones ----------------------------------------------------------------------
     def _sync(self, tool: str) -> None:
         for t, b in self.buttons.items():
             b.setChecked(t == tool)
+
+    def _sync_buttons(self) -> None:
+        self.btn_undo.setEnabled(self.canvas.history.can_undo)
+        self.btn_redo.setEnabled(self.canvas.history.can_redo)
+        self.btn_undo.setToolTip(f"Deshacer {self.canvas.history.undo_label} (Ctrl+Z)")
+        self.btn_redo.setToolTip(f"Rehacer {self.canvas.history.redo_label} (Ctrl+Y)")
+        f = self._selected_finding()
+        self.btn_fix.setEnabled(bool(f) and self.canvas.design.arreglable(f))
+
+    def _grid(self, on: bool) -> None:
+        self.canvas.show_grid = on
+        self.canvas.update()
+
+    def _align(self, _i: int) -> None:
+        how = self.align.currentData()
+        self.align.setCurrentIndex(0)
+        if how in ("dx", "dy"):
+            self.canvas.distribute_selection(how[1])
+        elif how:
+            self.canvas.align_selection(how)
+
+    def _galeria(self, _i: int) -> None:
+        eid = self.galeria.currentData()
+        self.galeria.setCurrentIndex(0)
+        if eid:
+            self.load_example(eid)
+
+    def load_example(self, eid: str) -> None:
+        self.canvas.set_design(ejemplo(eid))
+        self.canvas.fit()
+        self.hint.setText("Ejemplo cargado: modifícalo, compruébalo o úsalo en el analizador.")
+
+    def _tool_por_texto(self) -> None:
+        self.select_tool_by_text(self.buscar_tool.text())
+
+    def select_tool_by_text(self, text: str) -> bool:
+        t = ALIAS.get(text.strip().lower())
+        if t is None:
+            cands = [k for k in ALIAS if k.startswith(text.strip().lower())] if text.strip() else []
+            t = ALIAS[cands[0]] if len(cands) == 1 else None
+        if t is None:
+            self.hint.setText(f"No conozco «{text}». Prueba: nand, salida, etiqueta, separador…")
+            return False
+        self.canvas.set_tool(t)
+        self.buscar_tool.clear()
+        self.canvas.setFocus()
+        return True
+
+    def _refresh_side(self) -> None:
+        self.drc_list.clear()
+        for f in self.canvas.findings:
+            item = QListWidgetItem(f"{ {'error': '✘', 'aviso': '!', 'info': '·'}[f.gravedad]} "
+                                   f"{f.regla} {f.elemento}: {f.mensaje} — {f.arreglo}")
+            item.setData(Qt.ItemDataRole.UserRole, f)
+            self.drc_list.addItem(item)
+        if not self.canvas.findings:
+            self.drc_list.addItem("✔ Sin hallazgos")
+        self._refresh_tree()
+        self._sync_buttons()
+
+    def _refresh_tree(self) -> None:
+        self.tree.clear()
+        filtro = self.filtro.text().strip().lower()
+        grupos: dict[str, QTreeWidgetItem] = {}
+        for eid, e in self.canvas.design.elements.items():
+            extra = e.get("net") or e.get("text") or ""
+            if filtro and filtro not in eid.lower() and filtro not in str(extra).lower():
+                continue
+            g = NOMBRE.get(e["type"], "Puertas")
+            if g not in grupos:
+                grupos[g] = QTreeWidgetItem([g])
+                self.tree.addTopLevelItem(grupos[g])
+            it = QTreeWidgetItem([f"{eid} ({e['type']}{' ' + str(extra)[:20] if extra else ''})"])
+            it.setData(0, Qt.ItemDataRole.UserRole, eid)
+            grupos[g].addChild(it)
+        self.tree.expandAll()
+
+    def _goto_item(self, item, _col=0) -> None:
+        eid = item.data(0, Qt.ItemDataRole.UserRole)
+        if eid:
+            self.canvas.select([eid])
+            self.canvas.center_on(eid)
+
+    def _selected_finding(self):
+        it = self.drc_list.currentItem()
+        return it.data(Qt.ItemDataRole.UserRole) if it else None
+
+    def _goto_finding(self, item) -> None:
+        f = item.data(Qt.ItemDataRole.UserRole)
+        if f and f.elemento in self.canvas.design.elements:
+            self.canvas.select([f.elemento])
+            self.canvas.center_on(f.elemento)
+
+    def fix_selected(self) -> str | None:
+        f = self._selected_finding()
+        return self.canvas.fix(f) if f else None
 
     def apply(self) -> str | None:
         try:
@@ -302,19 +1214,19 @@ class DigitalEditorPage(QWidget):
         self.applied.emit(key)
         return key
 
-    def _save(self) -> None:
+    def _save(self) -> None:  # pragma: no cover - diálogo del sistema
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getSaveFileName(self, "Guardar diseño", f"{self.canvas.design.name}.json", "JSON (*.json)")
         if path:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(self.canvas.design.to_json())
 
-    def _load(self) -> None:
+    def _load(self) -> None:  # pragma: no cover - diálogo del sistema
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(self, "Abrir diseño", "", "JSON (*.json)")
         if path:
             try:
                 with open(path, "rb") as fh:
-                    self.canvas.set_design(DigitalDesign.from_json(fh.read(2_000_000)))
+                    self.canvas.set_design(DigitalDesign.from_json(fh.read(4_000_000)))
             except (ValidationError, OSError) as exc:
                 self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))

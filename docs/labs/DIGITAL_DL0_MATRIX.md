@@ -62,18 +62,18 @@ declarada; **hueco** = no hecho; **n/a** = no aplicable, con motivo.
 | Regla §6.4 | Estado |
 |---|---|
 | DRC-01 pin sin conectar | hecha |
-| DRC-02 salida de puerta sin uso | **n/a**: `digital-design/1` no tiene bloques de salida, toda puerta final es salida. Sustituta: DRC-02b «entrada sin uso» |
+| DRC-02 salida de puerta sin uso | **n/a** en DL-0: `digital-design/1` no tiene bloques de salida, toda puerta final es salida. Sustituta: DRC-02b «entrada sin uso». **Aplicable desde DL-3** cuando el diseño tiene salidas explícitas (`DIGITAL_DL3_MATRIX.md`) |
 | DRC-03 dos salidas en una red | hecha como «dos fuentes en el mismo pin» (solo posible en un JSON editado a mano) |
 | DRC-04 bucle combinacional | hecha (Tarjan iterativo; prueba con 5000 puertas) |
 | DRC-05 entrada sin estímulo | hecha |
 | DRC-06 fan-out > N | hecha (N = 8 configurable) |
 | DRC-07 nombre no válido | hecha, y referencias a elementos inexistentes |
-| DRC-08 buses | **n/a**: no hay buses (DL-3) |
+| DRC-08 buses | **n/a** en DL-0: no hay buses. **Hecha en DL-3** (`domain/digital/esquema.py`: anchuras de buses, separadores y uniones) |
 | DRC-09 entradas repetidas | hecha |
 | DRC-10 lógica redundante | hecha: patrón estructural «x y NOT(x)» y, por tabla de verdad de cada puerta, salidas constantes y puertas que equivalen a una entrada (o su negación) |
 | DRC-11 (extra) pin fuera de rango, tipo desconocido, aridad > 8 | hecha. Defecto encontrado: el DRC aceptaba AND de 99 entradas (las admite F8-Q, no `digital-design/1`) |
 
-«En vivo» con posición en el lienzo y botón de arreglo es de DL-3 (editor); aquí solo el dominio.
+«En vivo» con posición en el lienzo y botón de arreglo: hecho en DL-3 (`DIGITAL_DL3_MATRIX.md`, DL3-14).
 
 ## 4. Regla 11: soluciones oficiales
 

@@ -508,12 +508,132 @@ def test_dl4_w17_p10_c_la_discrepancia_se_ve_igual_por_los_tres_metodos(metodo):
 DL4_IDS = {f"{c[0]}-DL4" for c in EQUIVALENTES}
 
 
+# =====================================================================================
+# DL-3: esquemas oficiales dibujados en el editor con buses, etiquetas y constantes
+# =====================================================================================
+# El esquema del enunciado se dibuja con la API del editor (``DigitalDesign``) usando lo
+# nuevo de DL-3; el editor lo aplana (``esquema.aplanar``) y el motor certificado F8-Q lo
+# simula fila a fila. Lo esperado es la tabla oficial impresa, no la salida de otro motor.
+
+def _dl3_t04_p6a():
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign("circuito-x")
+    a, b = d.add_input(0, 0, width=2), d.add_input(0, 6, width=2)   # bit 1 = A2/B2, bit 0 = A1/B1
+    d.rename(a, "A")
+    d.rename(b, "B")
+    sa, sb = d.add_split(2, 4, 0), d.add_split(2, 4, 6)
+    d.connect("A", sa, 0)
+    d.connect("B", sb, 0)
+
+    def g(kind, *ins):
+        gid = d.add_gate(kind, 10, len(d.elements))
+        for p, x in enumerate(ins):
+            d.connect(x, gid, p)
+        return gid
+    p1 = g("AND", f"{sa}.0", f"{sb}.0")
+    x1, x2 = g("AND", f"{sb}.0", f"{sa}.1"), g("AND", f"{sb}.1", f"{sa}.0")
+    p2 = g("XOR", x1, x2)
+    y = g("AND", x1, x2)
+    p4 = g("XOR", g("AND", f"{sa}.1", f"{sb}.1"), y)
+    lbl = d.add_label("p8", 20, 0)
+    d.connect(y, lbl, 0)
+    j = d.add_join(4, 24, 0)
+    for k, s in enumerate((p1, p2, p4, d.add_label("p8", 22, 4))):
+        d.connect(s, j, k)
+    o = d.add_output(28, 0, width=4)
+    d.rename(o, "P")
+    d.connect(j, "P", 0)
+    filas = []
+    for r, fila in enumerate(TABLA_X):                     # entradas A2 A1 B2 B1
+        a2, a1, b2, b1 = (r >> 3) & 1, (r >> 2) & 1, (r >> 1) & 1, r & 1
+        ent = {"A_1": a2, "A_0": a1, "B_1": b2, "B_0": b1}
+        esp = {"P_3": int(fila[0]), "P_2": int(fila[1]), "P_1": int(fila[2]), "P_0": int(fila[3])}
+        filas.append((ent, esp))
+    return d, filas
+
+
+def _dl3_t04_p1a():
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign("t04-p1a")
+    for n, y in (("A", 0), ("B", 6)):
+        i = d.add_input(0, y)
+        d.rename(i, n)
+        d.connect(n, d.add_label(n.lower(), 4, y), 0)
+
+    def red(n):
+        return d.add_label(n, 8, len(d.elements))
+
+    def g(kind, *ins):
+        gid = d.add_gate(kind, 12, len(d.elements))
+        if kind != "NOT" and len(ins) != d.elements[gid]["n"]:
+            d.set_arity(gid, len(ins))
+        for p, x in enumerate(ins):
+            d.connect(x, gid, p)
+        return gid
+    nb = g("NOT", red("b"))
+    f = g("NAND", g("NOR", g("NOR", red("a"), nb), g("AND", red("a"), red("b"))),
+          g("OR", red("a"), red("b")))
+    o = d.add_output(30, 0)
+    d.rename(o, "F")
+    d.connect(f, "F", 0)
+    filas = [({"A": r >> 1, "B": r & 1}, {"F": int(c)}) for r, c in enumerate("1101")]
+    return d, filas
+
+
+def _dl3_t05_p1c():
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign("t05-p1c")
+    for n, y in (("A", 0), ("B", 4), ("C", 8)):
+        i = d.add_input(0, y)
+        d.rename(i, n)
+    uno = d.add_const(1, 0, 12)
+    nc = d.add_gate("NOT", 4, 8)
+    d.connect("C", nc, 0)
+    na, nb = d.add_gate("NOT", 4, 0), d.add_gate("NOT", 4, 4)
+    d.connect("A", na, 0)
+    d.connect("B", nb, 0)
+    datos = [nc, "C", uno, "C"]                            # entradas 0..3 del MUX (oficial)
+    sel = [(na, nb), (na, "B"), ("A", nb), ("A", "B")]
+    ands = []
+    for k in range(4):
+        gid = d.add_gate("AND", 10, 4 * k)
+        d.set_arity(gid, 3)
+        for p, x in enumerate((*sel[k], datos[k])):
+            d.connect(x, gid, p)
+        ands.append(gid)
+    o = d.add_gate("OR", 16, 6)
+    d.set_arity(o, 4)
+    for p, x in enumerate(ands):
+        d.connect(x, o, p)
+    y = d.add_output(22, 6)
+    d.rename(y, "Y")
+    d.connect(o, "Y", 0)
+    filas = [({"A": r >> 2, "B": (r >> 1) & 1, "C": r & 1}, {"Y": int(c)})
+             for r, c in enumerate("10011101")]
+    return d, filas
+
+
+DL3_CASOS = [("T04-P6A-DL3", _dl3_t04_p6a), ("T04-P1A-DL3", _dl3_t04_p1a),
+             ("T05-P1C-DL3", _dl3_t05_p1c)]
+DL3_IDS = {c[0] for c in DL3_CASOS}
+
+
+@pytest.mark.parametrize("cid,construir", DL3_CASOS, ids=[c[0] for c in DL3_CASOS])
+def test_dl3_esquema_oficial_dibujado_con_buses_etiquetas_y_constantes(cid, construir):
+    from academic_core.domain.digital.testbench import Vector, ejecutar_diseno
+    d, filas = construir()
+    assert not [h for h in d.drc() if h.gravedad == "error"], cid
+    vs = [Vector(tuple(sorted(e.items())), tuple(sorted(x.items()))) for e, x in filas]
+    r = ejecutar_diseno(*d.datos_planos(), vs)
+    assert r.fallan == 0 and r.pasan == len(filas), f"{cid}: {r.sello}"
+
+
 DL2_IDS = ({c[0] for c in MINIMAS}
            | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
               "W17-P10-A"}
            | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
-           | DL4_IDS)
+           | DL4_IDS | DL3_IDS)
 
 
 # =====================================================================================

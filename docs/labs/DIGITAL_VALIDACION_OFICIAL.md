@@ -60,20 +60,26 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   función del enunciado y la respuesta oficial son la misma función. Son los mismos
   ejercicios que los de tipo *equivalente* de DL-0, pasados por la entrada pública de DL-4:
   se cuentan aparte (sufijo `-DL4`) porque el motor que decide es otro.
+- *DL-3 esquema dibujado*: el esquema del enunciado se dibuja con la API del editor usando
+  buses, separadores, uniones, etiquetas de red, constantes y salidas explícitas; el editor
+  lo aplana (`esquema.aplanar`) y el motor certificado F8-Q lo simula fila a fila frente a
+  la tabla oficial impresa. Son ejercicios ya presentes en DL-0, contados aparte (sufijo
+  `-DL3`) porque el camino que produce la respuesta (aplanado + F8-Q) es otro. La lectura del
+  dibujo es nuestra, como en el resto de casos de esquema.
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
 En los tres, la respuesta oficial se evalúa dos veces: con el lector del motor y con un oráculo de
 Python escrito en la prueba (si discrepan, la prueba falla).
 
-## 2. Recuento (medido el 2026-11-27)
+## 2. Recuento (medido el 2026-11-28)
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 73 |
-| Con soporte y coinciden | 72 |
+| En el alcance | 76 |
+| Con soporte y coinciden | 75 |
 | Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 8 grupos |
@@ -85,7 +91,9 @@ teóricos del tutorial 5 (P2.C–E, que ahora el motor puede comprobar por enume
 cierre de DL-2 (2026-11-28) entran 7 más: multiplexores (T04 P2.B–C, W17 P9.C, T05 P1.C) y la
 PLA y la ROM del tutorial 5 (P5.A, P6.B, P6.D). Con DL-4 (2026-11-28) los 10 ejercicios de
 equivalencia se repiten por `equivalencia` con tres métodos (filas `-DL4`); en W17-P10-C los
-tres dan la misma discrepancia y el mismo contraejemplo (A=0, C=1). Uno
+tres dan la misma discrepancia y el mismo contraejemplo (A=0, C=1). Con DL-3 (2026-11-28)
+entran 3 esquemas oficiales dibujados con buses, etiquetas y constantes y simulados con F8-Q
+(filas `-DL3`). Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
 de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato oficial).
@@ -169,6 +177,9 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `T03-P2B-POS-DL4` | Tut. 3, P2.B (forma producto) | `NOT(OR(AND(A, D), AND(B, C)))` frente a la respuesta oficial → `equivalencia` | equivalentes: (A' + D')*(B' + C') | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
 | `T03-P3A-DL4` | Tut. 3, P3.A (desconexión SERIES(A,B) en paralelo con C) | `NOT(OR(AND(A, B), C))` frente a la respuesta oficial → `equivalencia` | equivalentes: A'*C' + B'*C' | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
 | `T03-P6B-DL4` | Tut. 3, P6.B (tabla oficial Y = 0,1,1,0) | tabla oficial 0110 frente a la respuesta oficial → `equivalencia` | equivalentes: A*B' + A'*B | equivalentes por tabla, BDD y SAT | DL-4 equivalencia | coincide |
+| `T04-P6A-DL3` | Tut. 4, P6.A, circuito X | esquema dibujado con entradas de bus A[2:1], B[2:1], separadores, etiqueta `p8`, unión y salida de bus P[8:1] → aplanado + F8-Q | tabla oficial de 16 filas (P8 P4 P2 P1) | 16/16 filas iguales | DL-3 esquema dibujado | coincide |
+| `T04-P1A-DL3` | Tut. 4, P1.A | `NAND(NOR(NOR(A,B'),AND(A,B)),OR(A,B))` dibujado con etiquetas de red `a`, `b` y salida explícita → aplanado + F8-Q | tabla oficial F = 1,1,0,1 | 4/4 filas iguales | DL-3 esquema dibujado | coincide |
+| `T05-P1C-DL3` | Tut. 5, P1.C (MUX 4:1, selección A,B; datos C', C, 1, C) | MUX en puertas con una constante 1 y salida explícita → aplanado + F8-Q | tabla oficial 1,0,0,1,1,1,0,1 | 8/8 filas iguales | DL-3 esquema dibujado | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

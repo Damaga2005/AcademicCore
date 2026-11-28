@@ -71,7 +71,12 @@ class Fallo:
 def _traducir(elements: Mapping[str, Mapping], wires: Iterable, fallo: Fallo | None
               ) -> tuple[dict[str, BoolExpr], tuple[tuple[str, str], ...], tuple[str, ...]]:
     """Expresión de cada puerta con un fallo opcional (red forzada a una constante)."""
-    from academic_core.domain.digital.circuit_expr import _GATE, nombres_de_variables
+    from academic_core.domain.digital.circuit_expr import (
+        _GATE,
+        CONSTS,
+        OUTPUT,
+        nombres_de_variables,
+    )
     wires = list(wires)
     names = nombres_de_variables(e for e, d in elements.items() if d.get("type") == "INPUT")
     var_of = dict(names)
@@ -79,29 +84,36 @@ def _traducir(elements: Mapping[str, Mapping], wires: Iterable, fallo: Fallo | N
     fanout: dict[str, int] = {}
     for s, _, _ in wires:
         fanout[s] = fanout.get(s, 0) + 1
-    gates = {g: e for g, e in elements.items() if e.get("type") != "INPUT"}
+    consts = {e: CONSTS[d["type"]] for e, d in elements.items() if d.get("type") in CONSTS}
+    gates = {g: e for g, e in elements.items() if e.get("type") != "INPUT" and g not in consts}
     exprs: dict[str, BoolExpr] = {}
 
     def valor_de(s: str) -> BoolExpr:
         if fallo is not None and s == fallo.red:
             return Const(fallo.valor)
+        if s in consts:
+            return Const(consts[s])
         return exprs[s] if s in gates else Var(var_of[s])
 
     pendientes = dict(gates)
     while pendientes:
         avance = False
         for g, e in list(pendientes.items()):
-            ins = [src[(g, p)] for p in range(int(e["n"]))]
+            ins = [src[(g, p)] for p in range(1 if e["type"] == OUTPUT else int(e["n"]))]
             if any(s in gates and s not in exprs for s in ins):
                 continue
             args = [valor_de(s) for s in ins]
-            ex = Not(args[0]) if e["type"] == "NOT" else _GATE[e["type"]](*args)
+            if e["type"] == OUTPUT:
+                ex = args[0]
+            else:
+                ex = Not(args[0]) if e["type"] == "NOT" else _GATE[e["type"]](*args)
             exprs[g] = ex
             del pendientes[g]
             avance = True
         if not avance:
             raise _bad("el diseño tiene un bucle combinacional")
-    salidas = tuple(sorted((g for g in gates if fanout.get(g, 0) == 0),
+    explicitas = [g for g, e in gates.items() if e["type"] == OUTPUT]
+    salidas = tuple(sorted(explicitas or (g for g in gates if fanout.get(g, 0) == 0),
                            key=lambda s: (_natural(s), s)))
     out = {}
     for s in salidas:
@@ -110,7 +122,11 @@ def _traducir(elements: Mapping[str, Mapping], wires: Iterable, fallo: Fallo | N
 
 
 def fallos_stuck_at(elements: Mapping[str, Mapping]) -> list[Fallo]:
-    redes = sorted(elements, key=lambda s: (elements[s]["type"] != "INPUT", _natural(s), s))
+    """Un fallo por red y valor. Las salidas explícitas (OUTPUT) no son redes propias
+    (muestran la red de su fuente) y las constantes ya están fijas: no se cuentan."""
+    redes = sorted((e for e, d in elements.items()
+                    if d["type"] not in ("OUTPUT", "CONST0", "CONST1")),
+                   key=lambda s: (elements[s]["type"] != "INPUT", _natural(s), s))
     out = [Fallo(r, v) for r in redes for v in (0, 1)]
     if len(out) > MAX_FALLOS:
         raise _bad(f"más de {MAX_FALLOS} fallos: circuito demasiado grande para el ATPG")

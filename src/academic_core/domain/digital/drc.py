@@ -13,20 +13,22 @@ Reglas de §6.4 y estado en DL-0:
 Id        Regla                                         Gravedad    Estado
 ========  ============================================  ==========  ==================
 DRC-01    Pin de entrada sin conectar                   error       hecha
-DRC-02    Salida de puerta sin uso                      aviso       **no aplicable**:
-                                                                    digital-design/1 no
-                                                                    tiene bloques de
-                                                                    salida, toda puerta
-                                                                    final es salida
-DRC-02b   Entrada (INPUT) que no alimenta nada          aviso       hecha (sustituta)
+DRC-02    Salida de puerta sin uso                      aviso       hecha (DL-3) cuando el
+                                                                    diseño tiene salidas
+                                                                    explícitas (OUTPUT); sin
+                                                                    ellas, toda puerta final
+                                                                    es salida
+DRC-02b   Entrada (INPUT) o constante que no alimenta   aviso       hecha (sustituta)
+          nada
 DRC-03    Dos fuentes en el mismo pin (cortocircuito)   error       hecha
 DRC-04    Bucle combinacional                           error       hecha (no hay
                                                                     elementos de memoria)
 DRC-05    Entrada sin estímulo válido                   aviso       hecha
 DRC-06    Fan-out mayor que N                           aviso       hecha (N = 8)
 DRC-07    Nombre no válido / referencia inexistente     error       hecha
-DRC-08    Bus con anchuras incompatibles                error       **no aplicable**:
-                                                                    no hay buses (DL-3)
+DRC-08    Bus con anchuras incompatibles                error       en ``esquema.py`` (DL-3):
+                                                                    aquí ya no hay buses,
+                                                                    se aplanan antes
 DRC-09    Puerta con entradas repetidas                 info        hecha (NAND(x,x) y NOR(x,x)
                                                                     son inversores: no se avisan)
 DRC-10    Lógica redundante                             info        hecha: patrón ``x``/``x'``
@@ -48,6 +50,8 @@ from academic_core.domain.circuits.digital.components import ARITY_RANGE, GateKi
 from academic_core.errors import ValidationError
 
 INPUT = "INPUT"
+OUTPUT = "OUTPUT"                      # DL-3: salida explícita (sonda/LED), un pin
+CONSTS = {"CONST0": 0, "CONST1": 1}    # DL-3: constantes, sin pines
 GATES = tuple(k.value for k in GateKind)
 MODES = ("const", "toggle", "pattern")
 DEFAULT_MAX_FANOUT = 8
@@ -57,10 +61,10 @@ DESIGN_MAX_ARITY = 8
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
 _ORDER = {"error": 0, "aviso": 1, "info": 2}
 #: Reglas que DL-0 sabe comprobar (las no aplicables están documentadas arriba).
-RULES = ("DRC-01", "DRC-02b", "DRC-03", "DRC-04", "DRC-05", "DRC-06", "DRC-07",
+RULES = ("DRC-01", "DRC-02", "DRC-02b", "DRC-03", "DRC-04", "DRC-05", "DRC-06", "DRC-07",
          "DRC-09", "DRC-10", "DRC-11")
-NOT_APPLICABLE = {"DRC-02": "digital-design/1 no tiene bloques de salida",
-                  "DRC-08": "digital-design/1 no tiene buses"}
+NOT_APPLICABLE = {"DRC-08": "los buses se aplanan bit a bit antes del DRC; la anchura "
+                              "se comprueba en domain/digital/esquema.py"}
 
 
 @dataclass(frozen=True, order=True)
@@ -94,6 +98,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
 
     # DRC-07 / DRC-11: nombres y tipos
     gates: dict[str, tuple[str, int]] = {}
+    pins: dict[str, int] = {}          # elementos con pines de entrada: puertas y salidas
     for eid, e in elements.items():
         if not isinstance(eid, str) or not _ID.fullmatch(eid):
             add(Hallazgo("error", "DRC-07", str(eid), f"nombre no válido {eid!r}",
@@ -113,6 +118,11 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                              "corrige el número de entradas"))
                 continue
             gates[eid] = (kind, n)
+            pins[eid] = n
+        elif kind == OUTPUT:
+            pins[eid] = 1
+        elif kind in CONSTS:
+            pass
         else:
             add(Hallazgo("error", "DRC-11", str(eid), f"tipo de elemento desconocido {kind!r}",
                          "bórralo o cámbialo por una entrada o una puerta"))
@@ -135,14 +145,19 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
             add(Hallazgo("error", "DRC-07", str(s), f"el cable va a {d!r}, que no existe",
                          "borra el cable o crea el elemento"))
             continue
-        if d not in gates:
-            if elements[d].get("type") == INPUT:
-                add(Hallazgo("error", "DRC-11", str(d), "un cable entra en una entrada (INPUT)",
-                             "las entradas no tienen pines de entrada"))
+        if isinstance(elements[s], Mapping) and elements[s].get("type") == OUTPUT:
+            add(Hallazgo("error", "DRC-11", str(s), "un cable sale de una salida (OUTPUT)",
+                         "una salida solo muestra su valor; conecta la puerta que la alimenta"))
             continue
-        if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p < gates[d][1]:
+        if d not in pins:
+            if isinstance(elements[d], Mapping) and elements[d].get("type") in (INPUT, *CONSTS):
+                add(Hallazgo("error", "DRC-11", str(d),
+                             f"un cable entra en {'una entrada (INPUT)' if elements[d].get('type') == INPUT else 'una constante'}",
+                             "las entradas y las constantes no tienen pines de entrada"))
+            continue
+        if isinstance(p, bool) or not isinstance(p, int) or not 0 <= p < pins[d]:
             add(Hallazgo("error", "DRC-11", str(d), f"el pin {p!r} no existe en {d}",
-                         f"usa un pin de 0 a {gates[d][1] - 1}"))
+                         f"usa un pin de 0 a {pins[d] - 1}"))
             continue
         prev = src_of.get((d, p))
         if prev is not None:
@@ -152,6 +167,12 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
             continue
         src_of[(d, p)] = s
         fanout[s] = fanout.get(s, 0) + 1
+
+    # DRC-01 en las salidas explícitas
+    for oid in sorted(set(pins) - set(gates)):
+        if src_of.get((oid, 0)) is None:
+            add(Hallazgo("error", "DRC-01", oid, "salida sin conectar",
+                         "conecta la puerta (o la entrada) que debe mostrar"))
 
     # DRC-01, DRC-09, DRC-10
     for gid, (kind, n) in sorted(gates.items()):
@@ -168,6 +189,11 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
             add(Hallazgo("info", "DRC-09", gid,
                          f"{kind} recibe varias veces {', '.join(reps)}",
                          "es simplificable (idempotencia o, en XOR, cancelación)"))
+        ks = sorted({s for s in conn if isinstance(elements.get(s), Mapping)
+                     and elements[s].get("type") in CONSTS})
+        if ks:
+            add(Hallazgo("info", "DRC-10", gid, f"{kind} recibe la constante {', '.join(ks)}",
+                         "simplifica: x·1 = x, x·0 = 0, x + 0 = x, x + 1 = 1, x ⊕ 1 = x'"))
         if kind in ("AND", "NAND", "OR", "NOR"):
             for s in set(conn):
                 if s in gates and gates[s] == ("NOT", 1):
@@ -178,11 +204,19 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                                      f"{kind} recibe {x} y su negación ({s}): vale siempre {val}",
                                      "simplifica: x·x' = 0, x + x' = 1"))
 
-    # DRC-02b y DRC-06
+    # DRC-02, DRC-02b y DRC-06
+    con_salidas = len(pins) > len(gates)
     for eid, e in sorted(elements.items(), key=lambda kv: str(kv[0])):
-        if isinstance(e, Mapping) and e.get("type") == INPUT and fanout.get(eid, 0) == 0:
+        tipo = e.get("type") if isinstance(e, Mapping) else None
+        if tipo == INPUT and fanout.get(eid, 0) == 0:
             add(Hallazgo("aviso", "DRC-02b", str(eid), "la entrada no alimenta ninguna puerta",
                          "conéctala o bórrala"))
+        elif tipo in CONSTS and fanout.get(eid, 0) == 0:
+            add(Hallazgo("aviso", "DRC-02b", str(eid), "la constante no alimenta nada",
+                         "conéctala o bórrala"))
+        elif con_salidas and eid in gates and fanout.get(eid, 0) == 0:
+            add(Hallazgo("aviso", "DRC-02", str(eid), "la salida de la puerta no se usa",
+                         "llévala a una salida (OUTPUT) u otra puerta, o bórrala"))
         if fanout.get(eid, 0) > max_fanout:
             add(Hallazgo("aviso", "DRC-06", str(eid),
                          f"fan-out {fanout[eid]} mayor que {max_fanout}",
@@ -191,7 +225,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     # DRC-04: bucle combinacional (Tarjan iterativo sobre puertas)
     succ: dict[str, list[str]] = {g: [] for g in gates}
     for (d, _p), s in src_of.items():
-        if s in gates:
+        if s in gates and d in gates:
             succ[s].append(d)
     for comp in _sccs(succ):
         if len(comp) > 1 or comp[0] in succ[comp[0]]:
@@ -213,7 +247,7 @@ def _redundancias(elements, src_of, gates, ya: set[str]) -> list[Hallazgo]:
     from academic_core.domain.digital.circuit_expr import exprs_sin_comprobar
 
     f = exprs_sin_comprobar(elements, [(s, d, p) for (d, p), s in src_of.items()])
-    if len(f.orden) > MAX_VARIABLES:
+    if not f.orden or len(f.orden) > MAX_VARIABLES:
         return []
     tt = truth_table(dict(f.exprs), f.orden)
     nombre = {v: i for i, v in f.variables}

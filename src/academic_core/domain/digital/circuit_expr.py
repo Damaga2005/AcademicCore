@@ -14,8 +14,11 @@ Reglas:
 - Nombre de variable: el id de la entrada si ya es un nombre válido (``A``,
   ``x1``); si no (``in1``), la primera letra libre ``A…Z``, ``a…z``. La
   correspondencia se devuelve para mostrarla.
-- Salidas: las puertas cuya salida no alimenta nada (``digital-design/1`` no
-  tiene bloques de salida). ``todas=True`` devuelve también las intermedias.
+- Salidas: si el diseño tiene salidas explícitas (``OUTPUT``, DL-3), esas y solo
+  esas; si no, las puertas cuya salida no alimenta nada. ``todas=True`` devuelve
+  también las intermedias.
+- Las constantes (``CONST0``/``CONST1``, DL-3) son ``Const``, no variables. Los
+  buses y las etiquetas de red no llegan aquí: ``esquema.aplanar`` los resuelve antes.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from academic_core.domain.digital.boolean.expr import (
     VAR_RE,
     And,
     BoolExpr,
+    Const,
     Nand,
     Nor,
     Not,
@@ -40,6 +44,8 @@ from academic_core.domain.digital.boolean.expr import (
 from academic_core.errors import ValidationError
 
 INPUT = "INPUT"
+OUTPUT = "OUTPUT"
+CONSTS = {"CONST0": 0, "CONST1": 1}
 _GATE = {"AND": And, "OR": Or, "XOR": Xor, "XNOR": Xnor, "NAND": Nand, "NOR": Nor}
 _LETTERS = string.ascii_uppercase + string.ascii_lowercase
 
@@ -90,8 +96,13 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
     for s, d, p in wires:
         src[(d, p)] = s
         fanout[s] = fanout.get(s, 0) + 1
-    gates = {g: e for g, e in elements.items() if e.get("type") != INPUT}
-    deps = {g: {src[(g, p)] for p in range(int(e["n"]))} & set(gates) for g, e in gates.items()}
+    hojas = {e for e, d in elements.items() if d.get("type") == INPUT or d.get("type") in CONSTS}
+    gates = {g: e for g, e in elements.items() if g not in hojas}
+
+    def aridad(e) -> int:
+        return 1 if e.get("type") == OUTPUT else int(e["n"])
+
+    deps = {g: {src[(g, p)] for p in range(aridad(e))} & set(gates) for g, e in gates.items()}
     exprs: dict[str, BoolExpr] = {}
     ready = sorted((g for g, d in deps.items() if not d), key=lambda s: (_natural(s), s))
     pending = {g: set(d) for g, d in deps.items()}
@@ -99,19 +110,28 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
     for g, d in deps.items():
         for x in d:
             users[x].append(g)
+
+    def hoja(s: str) -> BoolExpr:
+        t = elements[s].get("type")
+        return Const(CONSTS[t]) if t in CONSTS else Var(var_of[s])
+
     while ready:
         g = ready.pop()
         e = gates[g]
-        ins = [exprs[s] if s in gates else Var(var_of[s]) for s in
-               (src[(g, p)] for p in range(int(e["n"])))]
-        exprs[g] = Not(ins[0]) if e["type"] == "NOT" else _GATE[e["type"]](*ins)
+        ins = [exprs[s] if s in gates else hoja(s) for s in
+               (src[(g, p)] for p in range(aridad(e)))]
+        if e["type"] == OUTPUT:
+            exprs[g] = ins[0]
+        else:
+            exprs[g] = Not(ins[0]) if e["type"] == "NOT" else _GATE[e["type"]](*ins)
         for u in users[g]:
             pending[u].discard(g)
             if not pending[u]:
                 ready.append(u)
     if len(exprs) != len(gates):
         raise _bad("el diseño tiene un bucle combinacional")
-    outs = tuple(sorted((g for g in gates if fanout.get(g, 0) == 0),
+    explicitas = [g for g, e in gates.items() if e.get("type") == OUTPUT]
+    outs = tuple(sorted(explicitas or (g for g in gates if fanout.get(g, 0) == 0),
                         key=lambda s: (_natural(s), s)))
     return FuncionCircuito(outs, exprs, names)
 
@@ -126,7 +146,8 @@ def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
     if errores:
         raise _bad("el circuito tiene errores de diseño y no define una función: "
                    + "; ".join(f"{h.elemento}: {h.mensaje}" for h in errores[:4]))
-    if not any(e.get("type") != INPUT for e in elements.values()):
+    if not any(e.get("type") in _GATE or e.get("type") == "NOT" or e.get("type") == OUTPUT
+               for e in elements.values()):
         raise _bad("añade al menos una puerta")
     f = exprs_sin_comprobar(elements, wires)
     if todas:
