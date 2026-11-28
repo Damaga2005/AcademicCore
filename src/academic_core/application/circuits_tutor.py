@@ -50,14 +50,15 @@ def _cuaderno_a_dict(c: CU.Cuaderno) -> dict:
     return {"titulo": c.titulo, "enunciado": c.enunciado, "esquema": c.esquema, "nivel": c.nivel,
             "explicacion": c.explicacion, "sello": c.sello, "resultados": [list(x) for x in c.resultados],
             "hipotesis": [list(x) for x in c.hipotesis], "convenciones": [list(x) for x in c.convenciones],
-            "notas": c.notas, "digest_traza": c.digest_traza, "verificado_cifras": c.verificado_cifras}
+            "notas": c.notas, "digest_traza": c.digest_traza, "verificado_cifras": c.verificado_cifras,
+            "diferencias": list(c.diferencias)}
 
 
 def _cuaderno_de_dict(d: dict) -> CU.Cuaderno:
     return CU.Cuaderno(d["titulo"], d["enunciado"], d["esquema"], d["nivel"], d["explicacion"], d["sello"],
                        tuple(tuple(x) for x in d["resultados"]), tuple(tuple(x) for x in d["hipotesis"]),
                        tuple((k, v, bool(g)) for k, v, g in d["convenciones"]), d["notas"],
-                       d["digest_traza"], bool(d["verificado_cifras"]))
+                       d["digest_traza"], bool(d["verificado_cifras"]), tuple(d.get("diferencias", ())))
 
 
 class CircuitTutorService:
@@ -78,10 +79,12 @@ class CircuitTutorService:
                 return XP.desde_resultado(fuente)
             if nombre == "ExecutionTrace":
                 return desde_e0(fuente)
+            if nombre == "InformeFasorial":
+                return XP.desde_fasorial(fuente)
         except XP.ExplicableInvalido as e:
             raise ValidationError(str(e)) from None
         raise ValidationError(f"no sé explicar un {type(fuente).__name__}: se espera InformeDC, "
-                              "Resultado o ExecutionTrace")
+                              "InformeFasorial, Resultado o ExecutionTrace")
 
     def resuelve_dc(self, circuito, objetivo: str = "DC_OP", metodo: str | None = None):
         """La resolución DC del laboratorio (§4.2) de un ``Circuit`` o de un netlist en texto."""
@@ -225,6 +228,27 @@ class CircuitTutorService:
         return {"texto": p.texto, "cambios": [list(c) for c in p.cambios],
                 "digest": p.explicable.digest}
 
+    def propaga_calculo(self, productor, entradas: dict, cambios: dict) -> dict:
+        """§16.3 para calculadoras y trazas E0: reejecuta ``productor(**entradas)`` con los
+        ``cambios`` y dice qué resultados cambian (``modos.propaga_productor``)."""
+        try:
+            p = MO.propaga_productor(productor, entradas, cambios, self.explicable)
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"texto": p.texto, "cambios": [list(c) for c in p.cambios],
+                "digest": p.explicable.digest, "verificada": p.explicable.verificada}
+
+    def cambia_convencion(self, productor, entradas: dict, parametro: str, valor) -> dict:
+        """Anexo C: «al cambiar una convención, el sistema recalcula y muestra la diferencia».
+        Reejecuta el productor con ``parametro = valor`` (``modos.cambia_convencion``)."""
+        try:
+            p = MO.cambia_convencion(productor, entradas, parametro, valor, self.explicable)
+        except MO.ModoInvalido as e:
+            raise ValidationError(str(e)) from None
+        return {"texto": p.texto, "cambios": [list(c) for c in p.cambios],
+                "digest": p.explicable.digest, "verificada": p.explicable.verificada,
+                "convenciones": [list(c) for c in p.explicable.convenciones]}
+
     def elementos_citados(self, fuente, paso: int, referencias, nudos) -> dict:
         """Componentes y nodos que cita el paso ``paso`` (1-based), para pintarlos en el esquema."""
         e = self.explicable(fuente)
@@ -232,6 +256,15 @@ class CircuitTutorService:
             raise ValidationError(f"paso entre 1 y {len(e.pasos)}")
         refs, nets = XP.elementos_citados(e.pasos[paso - 1], referencias, nudos)
         return {"componentes": list(refs), "nudos": list(nets)}
+
+    def capas_del_paso(self, fuente, paso: int, referencias, nudos, tipos=None) -> dict:
+        """Capas del paso ``paso`` (1-based) sobre el esquema (§16.3): roles de la capa L5
+        (citado / anulado), texto de cada sustitución, nodos e hipótesis (capa L7)."""
+        from academic_core.domain.circuits.tutor.esquema import capas_de_paso
+        e = self.explicable(fuente)
+        if isinstance(paso, bool) or not isinstance(paso, int) or not 1 <= paso <= len(e.pasos):
+            raise ValidationError(f"paso entre 1 y {len(e.pasos)}")
+        return capas_de_paso(e.pasos[paso - 1], referencias, nudos, tipos).como_dict()
 
     def desafio_error(self, fuente, semilla) -> MO.Desafio:
         try:

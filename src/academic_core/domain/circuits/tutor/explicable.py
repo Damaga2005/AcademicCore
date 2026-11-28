@@ -149,6 +149,8 @@ def muestra(valor, unidad: str = "", cifras: int = 4) -> str:
             return t.replace(",", ".").replace("−", "-").replace("≈", "").strip()
         except Exception:  # noqa: BLE001 - cae al formato simple
             pass
+    if d == 0:
+        return f"0 {u}".strip() if u and u != "1" else "0"
     with localcontext() as ctx:
         ctx.prec = cifras
         r = +d
@@ -233,6 +235,39 @@ def desde_transitorio(sol, traza) -> Explicable:
                       f"Transitorio de {sol.elemento}", "TRES_CONSTANTES", pasos, tuple(res), (),
                       sello, "un almacenador (o grupo reducible) y excitación DC a tramos", (),
                       traza.digest(), (sol.elemento,))
+
+
+def desde_fasorial(inf) -> Explicable:
+    """``InformeFasorial`` de ``circuits/fasores.solve_fasorial`` (régimen permanente sinusoidal):
+    tensiones y corrientes como módulo y fase (rad, como las da el motor) y potencias P y Q por
+    rama, con las **convenciones que el solver declaró** (amplitud y exponencial)."""
+    pasos = tuple(PasoE(k, p.fase, p.metodo, p.regla, p.antes, p.despues, p.sustitucion,
+                        p.motivo, p.motivo_no, tuple(_hip(h) for h in p.hipotesis),
+                        p.comprobacion, p.unidades)
+                  for k, p in enumerate(inf.traza.pasos, start=1))
+    if not pasos:
+        raise ExplicableInvalido("el informe fasorial no trae pasos")
+    res = []
+    for n in sorted(inf.tensiones):
+        if n == "0":
+            continue
+        m, f = inf.tensiones[n]
+        res.append(ResultadoE(f"|V({n})|", str(_dec(m)), "V", muestra(m, "V")))
+        res.append(ResultadoE(f"arg V({n})", str(_dec(f)), "rad", muestra(f, "rad")))
+    for ref in sorted(inf.corrientes):
+        m, f = inf.corrientes[ref]
+        res.append(ResultadoE(f"|I({ref})|", str(_dec(m)), "A", muestra(m, "A")))
+        res.append(ResultadoE(f"arg I({ref})", str(_dec(f)), "rad", muestra(f, "rad")))
+    for ref in sorted(inf.potencias):
+        pp, qq = inf.potencias[ref]
+        res.append(ResultadoE(f"P({ref})", str(_dec(pp)), "W", muestra(pp, "W")))
+        res.append(ResultadoE(f"Q({ref})", str(_dec(qq)), "var", muestra(qq, "var")))
+    comp = tuple(sorted({*inf.corrientes, *(n for n in inf.tensiones if n != "0")}))
+    return Explicable("fasorial", f"fasorial:{inf.frecuencia}", f"Régimen sinusoidal a {inf.frecuencia}",
+                      "FASORES", pasos, tuple(res), (), _sello_pasos(inf.sello),
+                      "circuito lineal en régimen permanente sinusoidal",
+                      tuple(sorted((str(k), str(v)) for k, v in inf.convenciones.items())),
+                      inf.digest or inf.traza.digest(), comp)
 
 
 def desde_resultado(r) -> Explicable:

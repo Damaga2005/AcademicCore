@@ -1630,6 +1630,17 @@ class SchematicView(QWidget):
                     at = self.to_px(x, y) + QPointF(-self.u * 1.4, -self.u * 1.8)
                     p.setPen(QColor(tk.warning_ink))
                     p.drawText(at, cap["region"][ref])
+        if self.layers["sustituciones"] and cap.get("sustitucion"):
+            # CI-14 (§16.3): la sustitución que el paso del tutor hace en cada pieza
+            p.setFont(label_font)
+            for c in self.circuit.components:
+                ref = c.ref.upper()
+                txt = cap["sustitucion"].get(ref) or cap["sustitucion"].get(c.ref)
+                if txt and ref in self.layout:
+                    x, y, _rot = self.layout[ref]
+                    at = self.to_px(x, y) + QPointF(self.u * 1.1, -self.u * 1.2)
+                    p.setPen(QColor(tk.warning_ink))
+                    p.drawText(at, f"{c.ref} {txt}")
         if self.layers["potencia"] and cap.get("potencia"):
             p.setFont(label_font)
             for c in self.circuit.components:

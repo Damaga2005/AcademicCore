@@ -521,8 +521,8 @@ class Propagacion:
 def propaga(circuito, cambios: dict) -> Propagacion:
     """§16.3: «retroceder a un paso y cambiar un valor para ver qué se propaga» = **reejecutar** la
     resolución DC con el valor nuevo y comparar resultado a resultado. ``cambios``: ``{ref: valor}``
-    (texto con unidad, p. ej. ``"2.2k"``). Solo circuitos DC lineales; no reejecuta calculadoras ni
-    trazas E0 (declarado)."""
+    (texto con unidad, p. ej. ``"2.2k"``). Solo circuitos DC lineales; las calculadoras y las trazas E0
+    se reejecutan con ``propaga_productor``."""
     import copy
     import dataclasses
     from academic_core.domain.circuits.circuits.solver import resolver_dc
@@ -561,3 +561,61 @@ def propaga(circuito, cambios: dict) -> Propagacion:
     cab = ", ".join(f"{k} = {v}" for k, v in cambios.items())
     cuerpo = "; ".join(f"{n}: {x} → {y}" for n, x, y in cambia) or "ningún resultado cambia"
     return Propagacion(cambia, despues, f"Con {cab}: {cuerpo}.")
+
+
+def propaga_productor(productor, entradas: dict, cambios: dict, a_explicable) -> Propagacion:
+    """§16.3 fuera de DC lineal: **reejecuta el productor de la traza** (una calculadora
+    ``calc_*``, un productor de traza E0 o cualquier función que devuelva algo explicable) con las
+    ``entradas`` de la resolución mostrada y con ``cambios`` encima, y compara resultado a
+    resultado. ``a_explicable`` lleva lo que devuelve el productor a ``Explicable`` (el servicio le
+    pasa el suyo). Solo se pueden cambiar entradas que la resolución declaró (una clave nueva se
+    rehúsa: no se adivina qué parámetro es). El tutor no calcula: todo valor nuevo sale del
+    productor."""
+    if not callable(productor):
+        raise ModoInvalido("el productor de la traza debe ser una función")
+    if not isinstance(entradas, dict) or not isinstance(cambios, dict) or not cambios:
+        raise ModoInvalido("da las entradas de la resolución y al menos un cambio {entrada: valor}")
+    nuevas = sorted(set(cambios) - set(entradas))
+    if nuevas:
+        raise ModoInvalido(f"{', '.join(map(str, nuevas))}: no es una entrada de esta resolución "
+                           f"(las entradas son {', '.join(map(str, entradas))})")
+    try:
+        antes = a_explicable(productor(**entradas))
+    except Exception as e:  # noqa: BLE001 - el productor falla cerrado; se dice por qué
+        raise ModoInvalido(f"la resolución original no se reproduce: {e}") from None
+    try:
+        despues = a_explicable(productor(**{**entradas, **cambios}))
+    except Exception as e:  # noqa: BLE001
+        raise ModoInvalido(f"con {', '.join(f'{k} = {v}' for k, v in cambios.items())} el motor no "
+                           f"resuelve: {e}") from None
+    a = {r.nombre: r for r in antes.resultados}
+    d = {r.nombre: r for r in despues.resultados}
+    cambia = [(n, a[n].mostrar, r.mostrar) for n, r in d.items() if n in a and a[n].valor != r.valor]
+    cambia += [(n, "—", r.mostrar) for n, r in d.items() if n not in a]
+    cambia += [(n, r.mostrar, "—") for n, r in a.items() if n not in d]
+    cab = ", ".join(f"{k} = {v}" for k, v in cambios.items())
+    cuerpo = "; ".join(f"{n}: {x} → {y}" for n, x, y in cambia) or "ningún resultado cambia"
+    sello = "" if despues.verificada else " ⚠ la resolución nueva no está verificada por el motor."
+    return Propagacion(tuple(cambia), despues, f"Con {cab}: {cuerpo}.{sello}")
+
+
+def cambia_convencion(productor, entradas: dict, parametro: str, valor, a_explicable) -> Propagacion:
+    """Anexo C: «al cambiar una convención, el sistema **recalcula** y muestra la **diferencia**
+    (con valor eficaz, …)». Se reejecuta el productor con su parámetro de convención cambiado
+    (``propaga_productor``) y se exige que las **convenciones declaradas** de la resolución nueva
+    sean otras: si el productor no declara la convención o la deja igual, se rehúsa (no se
+    convierte nada a mano ni en silencio)."""
+    if not isinstance(parametro, str) or not parametro:
+        raise ModoInvalido("nombra el parámetro de convención del productor")
+    p = propaga_productor(productor, entradas, {parametro: valor}, a_explicable)
+    antes = dict(a_explicable(productor(**entradas)).convenciones)
+    despues = dict(p.explicable.convenciones)
+    distintas = {k: (antes.get(k, "—"), v) for k, v in despues.items() if antes.get(k) != v}
+    if not despues:
+        raise ModoInvalido("esta resolución no declara convenciones: no hay qué cambiar")
+    if not distintas:
+        raise ModoInvalido(f"con {parametro} = {valor} las convenciones declaradas no cambian "
+                           f"({', '.join(f'{k} = {v}' for k, v in despues.items())})")
+    cab = "; ".join(f"{k}: {a} → {b}" for k, (a, b) in sorted(distintas.items()))
+    cuerpo = p.texto.split(": ", 1)[1] if ": " in p.texto else p.texto
+    return Propagacion(p.cambios, p.explicable, f"Convención {cab}. Recalculado: {cuerpo}")

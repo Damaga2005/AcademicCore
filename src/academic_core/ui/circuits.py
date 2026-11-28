@@ -2533,7 +2533,18 @@ class EngineeringPanel(QWidget):
             c = self._view_circuit() if (self.project and self.circuit_name) else None
             return sorted(c.nets) if c is not None else []
 
-        self._dialogo_tutor = abre_dialogo(self, self.app, netlist, pinta, referencias, nudos)
+        def capas(d):
+            if lienzo.circuit is None:
+                return
+            lienzo.set_highlight({r.upper(): rol for r, rol in d.get("roles", {}).items()})
+            lienzo.set_capas({"sustitucion": {r.upper(): t for r, t in d.get("sustituciones", {}).items()},
+                              "hipotesis": list(d.get("hipotesis", ()))})
+
+        def tipos():
+            c = self._view_circuit() if (self.project and self.circuit_name) else None
+            return {x.ref: x.type for x in c.components} if c is not None else {}
+
+        self._dialogo_tutor = abre_dialogo(self, self.app, netlist, pinta, referencias, nudos, capas, tipos)
 
     # -- ejercicio abierto en el laboratorio: restricciones, cronómetro y nodo (CI-13, §15.5) ----
     #: acción del ejercicio → botones del laboratorio que bloquea (nombres de atributo). El

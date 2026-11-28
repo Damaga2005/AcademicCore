@@ -8,8 +8,9 @@ los componentes y nodos del paso, preguntas frecuentes, los modos (predice y cor
 error», «qué pasaría si», comparación de métodos, cambiar un valor y ver qué se propaga) y el
 cuaderno (guardar y exportar). Sin LLM por defecto.
 
-No hace: pintar las sustituciones sobre el esquema como capas de dibujo (solo resalta nodo y
-selecciona componentes), el modo «asistido» (solo existe en el servicio) ni el PDF del cuaderno.
+Desde el 2026-11-28 también: cada paso le pasa al lienzo sus **capas** (roles de la capa L5,
+texto de cada sustitución y las hipótesis de la capa L7), el modo **asistido** («aplica tú el
+paso») con la **pista graduada** y el **PDF** del cuaderno (del HTML, con ``ui/informe_pdf``).
 """
 
 from __future__ import annotations
@@ -30,15 +31,21 @@ NOMBRE_NIVEL = {"frase": "Una frase", "resumen": "Resumen", "pasos": "Pasos", "d
 
 
 class TutorPanel(QWidget):
-    def __init__(self, servicio, netlist, parent=None, pinta=None, referencias=None, nudos=None):
+    def __init__(self, servicio, netlist, parent=None, pinta=None, referencias=None, nudos=None,
+                 capas=None, tipos=None):
         """``netlist``: callable → texto del circuito abierto (o ``None``). ``pinta(refs, nodos)``:
-        el lienzo marca esos componentes y nodos (``None`` = no hay lienzo)."""
+        el lienzo marca esos componentes y nodos (``None`` = no hay lienzo). ``capas(dict)``: el
+        lienzo dibuja las capas del paso (roles L5, sustituciones, hipótesis L7); ``tipos``:
+        callable → ``ref → letra SPICE``."""
         super().__init__(parent)
         self.svc = servicio
         self._netlist = netlist
         self._pinta = pinta or (lambda refs, nudos: None)
         self._referencias = referencias or (lambda: ())
         self._nudos = nudos or (lambda: ())
+        self._capas = capas or (lambda d: None)
+        self._tipos = tipos or (lambda: {})
+        self.ultimas_capas: dict = {}
         self.informe = None
         self.paso = 0
         self.cuaderno = None
@@ -94,6 +101,27 @@ class TutorPanel(QWidget):
         self.tabs.addTab(self._contenedor(self.btn_estudio, self.estudio_q, self.estudio_a, self.btn_responde,
                                           self.estudio_out), "Predice y corrige")
 
+        # -- aplica tú el paso (modo asistido) y pista graduada --
+        self.btn_asistido = QPushButton("Empezar")
+        self.asistido_metodo = QComboBox()
+        from academic_core.domain.circuits.circuits.selector import METODOS
+        for m in METODOS:
+            self.asistido_metodo.addItem(m, m)
+        self.btn_asistido_metodo = QPushButton("Elegir este método")
+        self.asistido_q = QLabel("")
+        self.asistido_q.setWordWrap(True)
+        self.asistido_valor = QLineEdit()
+        self.asistido_valor.setPlaceholderText("valor de la incógnita, p. ej. 5.5 o 2,75 V")
+        self.btn_asistido_ok = QPushButton("Comprobar el paso")
+        self.btn_pista = QPushButton("Pista (1 de 3)")
+        self.asistido_out = QPlainTextEdit()
+        self.asistido_out.setReadOnly(True)
+        self.tabs.addTab(self._contenedor(self.btn_asistido, self.asistido_metodo, self.btn_asistido_metodo,
+                                          self.asistido_q, self.asistido_valor, self.btn_asistido_ok,
+                                          self.btn_pista, self.asistido_out), "Aplica tú el paso")
+        self.asistida = None
+        self.pistas_usadas: list = []
+
         # -- encuentra el error --
         self.btn_error = QPushButton("Plantar un error")
         self.error_lineas = QPlainTextEdit()
@@ -128,7 +156,7 @@ class TutorPanel(QWidget):
         self.notas = QPlainTextEdit()
         self.notas.setPlaceholderText("Tus notas")
         self.formato = QComboBox()
-        for f in ("md", "html", "latex", "docx"):
+        for f in ("md", "html", "latex", "docx", "pdf"):
             self.formato.addItem(f, f)
         self.btn_guarda = QPushButton("Guardar cuaderno")
         self.btn_exporta = QPushButton("Exportar…")
@@ -152,6 +180,10 @@ class TutorPanel(QWidget):
         self.btn_pregunta.clicked.connect(self.pregunta_libre)
         self.btn_estudio.clicked.connect(self.empieza_estudio)
         self.btn_responde.clicked.connect(self.responde_estudio)
+        self.btn_asistido.clicked.connect(self.empieza_asistido)
+        self.btn_asistido_metodo.clicked.connect(self.elige_metodo)
+        self.btn_asistido_ok.clicked.connect(self.paso_asistido)
+        self.btn_pista.clicked.connect(self.pide_pista)
         self.btn_error.clicked.connect(self.planta_error)
         self.btn_error_ok.clicked.connect(self.comprueba_error)
         self.btn_si.clicked.connect(self.que_si)
@@ -179,8 +211,12 @@ class TutorPanel(QWidget):
     def _habilita(self) -> None:
         hay = self.informe is not None
         for b in (self.btn_pregunta, self.btn_estudio, self.btn_error, self.btn_si, self.btn_propaga,
-                  self.btn_metodos, self.btn_guarda, self.btn_exporta):
+                  self.btn_metodos, self.btn_guarda, self.btn_exporta, self.btn_asistido, self.btn_pista):
             b.setEnabled(hay)
+        en_sesion = hay and self.asistida is not None
+        self.btn_asistido_metodo.setEnabled(en_sesion)
+        self.btn_asistido_ok.setEnabled(en_sesion and self.asistida.siguiente is not None)
+        self.btn_pista.setEnabled(hay and len(self.pistas_usadas) < 3)
         self.btn_ant.setEnabled(hay and self.paso > 1)
         self.btn_sig.setEnabled(hay and self.paso < self._n_pasos())
 
@@ -212,6 +248,9 @@ class TutorPanel(QWidget):
             return self._error(e)
         self.texto.setMarkdown(r["texto"])
         self.paso = 0
+        self.asistida = None
+        self.pistas_usadas = []
+        self.btn_pista.setText("Pista (1 de 3)")
         self.estado.setText(r["sello"] + (" " + r["limite_de_modelo"]["texto"]
                                           if r["limite_de_modelo"]["depende"] else ""))
         self.ve_paso(1)
@@ -227,6 +266,9 @@ class TutorPanel(QWidget):
         try:
             c = self.svc.elementos_citados(self.informe, k, self._referencias(), self._nudos())
             self._pinta(c["componentes"], c["nudos"])
+            self.ultimas_capas = self.svc.capas_del_paso(self.informe, k, self._referencias(),
+                                                         self._nudos(), self._tipos())
+            self._capas(self.ultimas_capas)
         except AcademicCoreError as e:
             self._error(e)
         self._habilita()
@@ -270,6 +312,63 @@ class TutorPanel(QWidget):
             return self._error(e)
         self.estudio_out.appendPlainText(f"{'✔' if ev.ok else '✘'} {ev.explicacion}")
         self._muestra_pregunta()
+
+    # -- aplica tú el paso ----------------------------------------------------------------
+    def empieza_asistido(self) -> None:
+        txt = self._netlist()
+        if not txt:
+            return self._error(ValueError("abre antes un circuito"))
+        try:
+            self.asistida = self.svc.sesion_asistida(txt)
+        except (AcademicCoreError, ValueError) as e:
+            self.asistida = None
+            self._habilita()
+            return self._error(e)
+        self.asistido_out.clear()
+        self.asistido_out.appendPlainText("Elige el método con el que vas a resolverlo.")
+        self._muestra_incognita()
+
+    def elige_metodo(self) -> None:
+        if self.asistida is None:
+            return
+        ev = self.asistida.elige_metodo(self.asistido_metodo.currentData())
+        self.asistido_out.appendPlainText(f"{'✔' if ev.ok else '✘'} {ev.explicacion}")
+
+    def _muestra_incognita(self) -> None:
+        k = self.asistida.siguiente if self.asistida else None
+        if k is None and self.asistida is not None:
+            r = self.asistida.resumen()
+            self.asistido_q.setText(f"Terminado: {r['hechas']} de {r['incognitas']} incógnitas, "
+                                    f"{r['desvios']} desvíos.")
+        elif k is not None:
+            self.asistido_q.setText(f"Siguiente incógnita: {k} ({'A' if k.startswith('I(') else 'V'})")
+        self.asistido_valor.clear()
+        self._habilita()
+
+    def paso_asistido(self) -> None:
+        if self.asistida is None or self.asistida.siguiente is None:
+            return
+        try:
+            ev = self.asistida.paso(self.asistido_valor.text())
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.asistido_out.appendPlainText(f"{'✔' if ev.ok else '✘'} {ev.explicacion}")
+        if ev.ok:
+            self._muestra_incognita()
+
+    def pide_pista(self) -> None:
+        nivel = len(self.pistas_usadas) + 1
+        if self.informe is None or nivel > 3:
+            return
+        try:
+            p = self.svc.pista(self.informe, nivel)
+            self.pistas_usadas.append(nivel)
+            f = self.svc.factor_maestria(self.pistas_usadas)
+        except AcademicCoreError as e:
+            return self._error(e)
+        self.asistido_out.appendPlainText(f"Pista {nivel}: {p['texto']} (la maestría cuenta × {f})")
+        self.btn_pista.setText(f"Pista ({min(nivel + 1, 3)} de 3)" if nivel < 3 else "Sin más pistas")
+        self._habilita()
 
     # -- encuentra el error ---------------------------------------------------------------
     def planta_error(self) -> None:
@@ -350,15 +449,21 @@ class TutorPanel(QWidget):
 
     def exporta_a(self, ruta: str, formato: str) -> None:
         try:
+            if formato == "pdf":
+                from academic_core.ui.informe_pdf import html_a_pdf
+                c = self._crea_cuaderno()
+                html_a_pdf(self.svc.exporta_cuaderno(c, "html"), ruta, c.titulo)
+                self.cuaderno_out.setText(f"Exportado a {ruta}.")
+                return
             datos = self.svc.exporta_cuaderno(self._crea_cuaderno(), formato)
             with open(ruta, "wb" if isinstance(datos, bytes) else "w", **({} if isinstance(datos, bytes) else {"encoding": "utf-8", "newline": "\n"})) as fh:
                 fh.write(datos)
-        except (AcademicCoreError, OSError) as e:
+        except (AcademicCoreError, OSError, RuntimeError) as e:
             return self._error(e)
         self.cuaderno_out.setText(f"Exportado a {ruta}.")
 
 
-def abre_dialogo(parent, app, netlist, pinta=None, referencias=None, nudos=None):
+def abre_dialogo(parent, app, netlist, pinta=None, referencias=None, nudos=None, capas=None, tipos=None):
     """Ventana **no modal** (el alumno sigue viendo el lienzo mientras recorre los pasos)."""
     from PySide6.QtWidgets import QDialog
     d = QDialog(parent)
@@ -366,7 +471,7 @@ def abre_dialogo(parent, app, netlist, pinta=None, referencias=None, nudos=None)
     d.setModal(False)
     d.resize(760, 640)
     lay = QVBoxLayout(d)
-    d.panel = TutorPanel(app.circuit_tutor, netlist, d, pinta, referencias, nudos)
+    d.panel = TutorPanel(app.circuit_tutor, netlist, d, pinta, referencias, nudos, capas, tipos)
     lay.addWidget(d.panel)
     d.show()
     return d
