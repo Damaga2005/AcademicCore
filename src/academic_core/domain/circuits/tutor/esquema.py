@@ -9,7 +9,7 @@ devuelve:
   son los roles que ya pinta la capa L5 del lienzo;
 - ``sustituciones``: ``ref → texto`` («→ cortocircuito (0 V)»), que la capa L5 escribe junto a la
   pieza;
-- ``nudos``: los nodos que el paso nombra;
+- los nodos que el paso nombra (en el campo de nombre heredado del modelo de datos);
 - ``hipotesis``: las hipótesis del paso, para la capa L7.
 
 Qué reconoce (frases que escriben los solvers del laboratorio; si un solver lo dice con otras
@@ -56,7 +56,7 @@ def _tipo(ref: str, tipos) -> str:
 
 
 def capas_de_paso(paso, referencias, nudos, tipos=None) -> CapasPaso:
-    """Capas del paso ``paso`` (``PasoE``) sobre un esquema con esas ``referencias`` y ``nudos``.
+    """Capas del paso ``paso`` (``PasoE``) sobre un esquema con esas ``referencias`` y esos nodos.
     ``tipos``: ``ref → letra SPICE`` (``V``, ``I``, ``C``…); sin él se usa la primera letra de la
     referencia. Solo coincidencias de palabra exactas (``R1`` no encaja con ``R10``)."""
     from academic_core.domain.circuits.tutor.explicable import elementos_citados
