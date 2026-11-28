@@ -519,10 +519,11 @@ class DigitalDesign:
         m = tt.ones[0]
         return 0 if m == 0 else 1 if m == tt.full else None
 
-    def drc(self, max_fanout: int = 8) -> tuple:
+    def drc(self, max_fanout: int = 8, aplanado: E.Aplanado | None = None) -> tuple:
         """DRC (``domain.digital.drc`` y, para buses y etiquetas, ``esquema``): hallazgos
         ordenados, errores primero, cada uno sobre el elemento del esquema."""
-        return E.drc_esquema(self.elements, self.wires, max_fanout=max_fanout)
+        return E.drc_esquema(self.elements, self.wires, max_fanout=max_fanout,
+                             aplanado=aplanado)
 
     def funcion(self):
         """Expresión booleana de cada salida (DL-0): ``domain.digital.circuit_expr``."""

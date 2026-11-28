@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 from itertools import pairwise
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -120,6 +120,7 @@ class DigitalEditorView(QWidget):
     hint = Signal(str)
     tool_changed = Signal(str)
     selection_changed = Signal()
+    drc_actualizado = Signal()
 
     def __init__(self, design: DigitalDesign | None = None, parent=None):
         super().__init__(parent)
@@ -140,7 +141,13 @@ class DigitalEditorView(QWidget):
         self._cursor = (2, 2)                    # cursor de rejilla para el teclado
         self._kbd_src: str | None = None
         self._findings: tuple = ()
+        self._bits: dict = {}
         self._index = None
+        self._drc_pendiente = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(self.DRC_DIFERIDO_MS)
+        self._timer.timeout.connect(self.flush_drc)
         self.painted = 0                         # elementos pintados en el último repintado
         self.setMinimumSize(420, 260)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -181,21 +188,61 @@ class DigitalEditorView(QWidget):
         self._index = G.DocumentoDigital(self.design).indice()
         els = self.design.elements
         self._rutas = {w: G.ruta(els, *w) for w in self.design.wires}
+        self._toca: dict[str, list] = {}               # elemento → cables que lo tocan
+        for w in self.design.wires:
+            self._toca.setdefault(w[0].split(".", 1)[0], []).append(w)
+            self._toca.setdefault(w[1], []).append(w)
+        self._uniones = G.uniones(els, self.design.wires)
+
+    def _geom_parcial(self, ids) -> None:
+        """Al arrastrar: solo las cajas y los cables de lo que se mueve (no todo el diseño)."""
+        els = self.design.elements
+        for eid in ids:
+            self._index.move(eid, G.caja(els[eid]))
+            for w in self._toca.get(eid, ()):
+                self._rutas[w] = G.ruta(els, *w)
         self._uniones = G.uniones(els, self.design.wires)
 
     def _refresh(self) -> None:
-        """Tras cada cambio: geometría, DRC en vivo y valores en vivo."""
+        """Tras cada cambio: geometría y, enseguida o diferido, DRC y valores en vivo."""
         self._geom()
-        self._bits = self.design.plano().bits
+        self.selection = Selection(frozenset(i for i in self.selection.ids
+                                             if i in self.design.elements))
+        if len(self.design.elements) <= self.drc_inmediato_hasta:
+            self.flush_drc()
+        else:
+            self._drc_pendiente = True
+            self._timer.start()
+        self.update()
+
+    #: Hasta este tamaño el DRC en vivo corre en cada edición; por encima se aplaza hasta
+    #: que el usuario deja de editar (``DRC_DIFERIDO_MS``) para que la edición no espere.
+    drc_inmediato_hasta = 500
+    DRC_DIFERIDO_MS = 250
+
+    def flush_drc(self) -> None:
+        """Aplanado (una sola vez), DRC y valores en vivo del estado actual."""
+        self._timer.stop()
+        self._drc_pendiente = False
+        plano = self.design.plano()
+        self._bits = plano.bits
         try:
-            self._findings = self.design.drc()
+            self._findings = self.design.drc(aplanado=plano)
         except ValidationError as exc:              # pragma: no cover - el DRC no lanza
             self._findings = ()
             self.hint.emit(str(exc))
-        self.selection = Selection(frozenset(i for i in self.selection.ids
-                                             if i in self.design.elements))
         self._update_live()
+        self.drc_actualizado.emit()
         self.update()
+
+    @property
+    def ultimos_hallazgos(self) -> tuple:
+        """Los últimos hallazgos calculados, sin forzar un DRC aplazado (para pintar)."""
+        return self._findings
+
+    @property
+    def drc_pendiente(self) -> bool:
+        return self._drc_pendiente
 
     def _update_live(self) -> None:
         self._live_values = {}
@@ -208,6 +255,9 @@ class DigitalEditorView(QWidget):
 
     @property
     def findings(self) -> tuple:
+        """Hallazgos del estado actual (si había un DRC aplazado, se calcula ya)."""
+        if self._drc_pendiente:
+            self.flush_drc()
         return self._findings
 
     def _do(self, label: str, fn, *args, **kw):
@@ -496,7 +546,7 @@ class DigitalEditorView(QWidget):
                 try:
                     self.design.move_many(list(self.selection), dx - mx, dy - my)
                     d["moved"] = (dx, dy)
-                    self._geom()
+                    self._geom_parcial(list(self.selection))
                 except ValidationError:
                     pass
         elif d["kind"] == "marquee":
@@ -644,7 +694,7 @@ class DigitalEditorView(QWidget):
             self._kbd_src = None
 
     # -- propiedades ---------------------------------------------------------------------
-    def edit_properties(self, eid: str) -> None:  # pragma: no cover - diálogos del sistema
+    def edit_properties(self, eid: str) -> None:
         el = self.design.elements[eid]
         t = el["type"]
         if t == INPUT:
@@ -668,7 +718,7 @@ class DigitalEditorView(QWidget):
             if ok:
                 self._do("Cambiar anchura", self.design.set_width, eid, w)
 
-    def rename_selected(self) -> None:  # pragma: no cover - diálogo del sistema
+    def rename_selected(self) -> None:
         if len(self.selection) != 1:
             return
         eid = next(iter(self.selection))
@@ -676,7 +726,7 @@ class DigitalEditorView(QWidget):
         if ok and self._do("Renombrar", self.design.rename, eid, new):
             self.select([new])
 
-    def edit_input(self, eid: str) -> None:  # pragma: no cover - diálogo del sistema
+    def edit_input(self, eid: str) -> None:
         from academic_core.ui.dialogs import prompt_form
         el = self.design.elements[eid]
         modes = [("Constante", "const"), ("Alternante (toggle)", "toggle"), ("Patrón", "pattern")]
@@ -855,7 +905,7 @@ class DigitalEditorView(QWidget):
             p.drawRect(local)
         for k, (lx, ly) in enumerate(G.pines_locales(el)):
             q = QPointF(lx * u, ly * u)
-            p.drawLine(QPointF(q.x() - 0.3 * u, q.y()), q)
+            p.drawLine(QPointF(q.x() - 0.3 * u, q.y()), QPointF(q.x() + self._entrante(t, ly, h) * u, q.y()))
             if t in GATES and self.design.source_of(eid, k) is None:
                 p.save()
                 p.setPen(QPen(QColor(current_tokens().error_ink), 1.6))
@@ -903,6 +953,16 @@ class DigitalEditorView(QWidget):
         if t == JOIN:
             return ""
         return eid if val is None else f"{eid}={val}"
+
+    def _entrante(self, t: str, ly: float, h: float) -> float:
+        """Cuánto se mete la curva cóncava del fondo de OR/NOR/XOR/XNOR en ANSI a la altura
+        ``ly`` (en celdas): el pin se prolonga hasta tocarla. La curva es la cuadrática de
+        ``_paint_gate`` con control en (0,3·w, h/2): x(t) = 0,6·w·t·(1 − t), y lineal en t."""
+        if self.style_id != "ansi" or t not in ("OR", "NOR", "XOR", "XNOR"):
+            return 0.0
+        w = 4.0 - (0.4 if t in INVERTED else 0.0)
+        f = ly / h
+        return 0.6 * w * f * (1 - f)
 
     def _paint_gate(self, p: QPainter, t: str, n: int, r: QRectF, u: float) -> None:
         inv = t in INVERTED
@@ -1036,6 +1096,7 @@ class DigitalEditorPage(QWidget):
         self.buscar_tool = QLineEdit()
         self.buscar_tool.setPlaceholderText("Escribe una puerta: nand, salida…")
         self.buscar_tool.setAccessibleName("Elegir herramienta escribiendo")
+        self.buscar_tool.setMinimumWidth(200)
         comp = QCompleter(sorted(ALIAS))
         comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.buscar_tool.setCompleter(comp)
@@ -1088,7 +1149,9 @@ class DigitalEditorPage(QWidget):
         root.addWidget(self.hint)
         self.canvas.hint.connect(self.hint.setText)
         self.canvas.tool_changed.connect(self._sync)
-        self.canvas.changed.connect(self._refresh_side)
+        self.canvas.changed.connect(self._on_changed)
+        self.canvas.drc_actualizado.connect(self._refresh_drc)
+        self.side.currentChanged.connect(lambda _i: self._refresh_tree_si_visible())
         self.canvas.selection_changed.connect(self._sync_buttons)
         self.btn_use.clicked.connect(self.apply)
         self.btn_save.clicked.connect(self._save)
@@ -1156,18 +1219,41 @@ class DigitalEditorPage(QWidget):
         return True
 
     def _refresh_side(self) -> None:
+        self._refresh_drc()
+        self._tree_sucio = True
+        self._refresh_tree_si_visible()
+
+    def _on_changed(self) -> None:
+        self._tree_sucio = True
+        self._refresh_tree_si_visible()
+        if self.canvas.drc_pendiente:
+            self.drc_list.clear()
+            self.drc_list.addItem("… comprobando reglas")
+        self._sync_buttons()
+
+    def _refresh_drc(self) -> None:
         self.drc_list.clear()
-        for f in self.canvas.findings:
+        hallazgos = self.canvas.ultimos_hallazgos
+        for f in hallazgos[:500]:
             item = QListWidgetItem(f"{ {'error': '✘', 'aviso': '!', 'info': '·'}[f.gravedad]} "
                                    f"{f.regla} {f.elemento}: {f.mensaje} — {f.arreglo}")
             item.setData(Qt.ItemDataRole.UserRole, f)
             self.drc_list.addItem(item)
-        if not self.canvas.findings:
+        if len(hallazgos) > 500:
+            self.drc_list.addItem(f"… y {len(hallazgos) - 500} hallazgos más")
+        if not hallazgos:
             self.drc_list.addItem("✔ Sin hallazgos")
-        self._refresh_tree()
         self._sync_buttons()
 
+    _tree_sucio = True
+
+    def _refresh_tree_si_visible(self) -> None:
+        """El árbol solo se rehace si se está viendo (con miles de elementos cuesta)."""
+        if self._tree_sucio and self.side.currentIndex() == 1:
+            self._refresh_tree()
+
     def _refresh_tree(self) -> None:
+        self._tree_sucio = False
         self.tree.clear()
         filtro = self.filtro.text().strip().lower()
         grupos: dict[str, QTreeWidgetItem] = {}
@@ -1214,14 +1300,14 @@ class DigitalEditorPage(QWidget):
         self.applied.emit(key)
         return key
 
-    def _save(self) -> None:  # pragma: no cover - diálogo del sistema
+    def _save(self) -> None:
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getSaveFileName(self, "Guardar diseño", f"{self.canvas.design.name}.json", "JSON (*.json)")
         if path:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(self.canvas.design.to_json())
 
-    def _load(self) -> None:  # pragma: no cover - diálogo del sistema
+    def _load(self) -> None:
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(self, "Abrir diseño", "", "JSON (*.json)")
         if path:

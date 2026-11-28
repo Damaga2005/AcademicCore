@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-28 - Diseño Digital, DL-3: cierre de «lo no demostrado»
+
+- Interfaz probada también en un servidor X real (Xvfb con el plugin `xcb`; en el
+  contenedor hubo que instalar `libxkbcommon-x11-0` y las `libxcb-*`): 115 pruebas de
+  interfaz pasan. Capturas a 1× y 2× revisadas a mano.
+- Símbolos ANSI/IEC comprobados por píxeles (esquina curva y fondo recto de la AND, fondo
+  cóncavo de las OR, segunda curva de la XOR, triángulo de la NOT, burbujas). Defecto de la
+  revisión visual corregido: en ANSI los pines de OR/NOR/XOR/XNOR no llegaban a la curva.
+- Rendimiento a 5 000 elementos: edición 0,52 s → 0,043 s (aplanado una sola vez, geometría
+  incremental al arrastrar, DRC en vivo aplazado 250 ms por encima de 500 elementos; leer los
+  hallazgos nunca devuelve un resultado atrasado). Campo de autocompletado con ancho mínimo.
+- Aplanado frente a un oráculo independiente que evalúa el esquema sin aplanarlo (250
+  esquemas aleatorios, 14 712 vectores, F8-Q) y enumeración completa de las permutaciones de
+  bits de buses de 2 a 4 bits.
+- Diálogos de propiedades, renombrar, guardar y abrir probados con respuestas fijas.
+- 9 de 9 mutaciones nuevas detectadas (1 tras reforzar una prueba). Regresión dirigida de 59
+  ficheros: 2221 passed, 1 xfailed. Sin probar: Windows, macOS, pantalla física; suite
+  completa y CI de GitHub no ejecutadas.
+
 ## 2026-11-28 - Diseño Digital, DL-3: editor avanzado
 
 - El editor digital pasa a ser el segundo cliente del núcleo de lienzo de CI-4 (decisión

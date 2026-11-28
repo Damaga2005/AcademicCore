@@ -430,3 +430,156 @@ def test_arreglos_conservan_la_funcion():
     assert not x.arreglable(h)                    # en XOR se cancelarían: no se toca
     with pytest.raises(ValidationError):
         x.arreglar(h)
+
+
+# -- oráculo independiente: evaluar el esquema sin aplanarlo ------------------------------------
+# Interpreta buses, separadores, uniones y etiquetas directamente, con tuplas de bits, sin
+# usar ``esquema.py``. Se compara con aplanado + F8-Q y con ``DigitalDesign.evaluar``.
+
+_OPS = {"AND": lambda b: int(all(b)), "OR": lambda b: int(any(b)),
+        "NAND": lambda b: 1 - int(all(b)), "NOR": lambda b: 1 - int(any(b)),
+        "XOR": lambda b: sum(b) % 2, "XNOR": lambda b: 1 - sum(b) % 2,
+        "NOT": lambda b: 1 - b[0]}
+
+
+def _oraculo_esquema(els, wires, valores):
+    src = {(d, p): s for s, d, p in wires}
+    memo = {}
+
+    def ev(ref):
+        if ref in memo:
+            return memo[ref]
+        base, _, k = ref.partition(".")
+        e = els[base]
+        t = e["type"]
+        if k:
+            r = (ev(src[(base, 0)])[int(k)],)
+        elif t == "INPUT":
+            w = e.get("width", 1)
+            r = tuple((valores[base] >> i) & 1 for i in range(w))
+        elif t in ("CONST0", "CONST1"):
+            r = (int(t == "CONST1"),)
+        elif t == "JOIN":
+            r = tuple(ev(src[(base, i)])[0] for i in range(e["width"]))
+        elif t == "LABEL":
+            drv = next(x for x, v in els.items() if v["type"] == "LABEL"
+                       and v["net"] == e["net"] and (x, 0) in src)
+            r = ev(src[(drv, 0)])
+        else:
+            r = (_OPS[t]([ev(src[(base, p)])[0] for p in range(e["n"])]),)
+        memo[ref] = r
+        return r
+
+    out = {}
+    for y, e in els.items():
+        if e["type"] == "OUTPUT":
+            bits = ev(src[(y, 0)])
+            if e.get("width", 1) == 1:
+                out[y] = bits[0]
+            else:
+                out.update({f"{y}_{i}": b for i, b in enumerate(bits)})
+    return out
+
+
+def _esquema_aleatorio(rng: random.Random):
+    els, wires, sig = {}, [], []          # sig: (ref, anchura)
+    for k in range(rng.randint(1, 2)):
+        els[f"a{k}"] = _inp()
+        sig.append((f"a{k}", 1))
+    for k in range(rng.randint(1, 2)):
+        w = rng.randint(2, 3)
+        els[f"B{k}"] = _inp(width=w)
+        sig.append((f"B{k}", w))
+    if rng.random() < 0.5:
+        els["k"] = {"type": rng.choice(["CONST0", "CONST1"])}
+        sig.append(("k", 1))
+    for n in range(1, rng.randint(3, 9) + 1):
+        uno = [r for r, w in sig if w == 1]
+        bus = [(r, w) for r, w in sig if w > 1]
+        op = rng.choice(["gate", "gate", "split", "join", "label"])
+        rot = {"rot": rng.choice([0, 90, 180, 270])} if rng.random() < 0.3 else {}
+        if op == "split" and bus:
+            r, w = rng.choice(bus)
+            els[f"s{n}"] = {"type": "SPLIT", "width": w, **rot}
+            wires.append((r, f"s{n}", 0))
+            sig += [(f"s{n}.{i}", 1) for i in range(w)]
+        elif op == "join" and len(uno) >= 2:
+            w = rng.randint(2, min(3, len(uno)))
+            els[f"j{n}"] = {"type": "JOIN", "width": w, **rot}
+            for i in range(w):
+                wires.append((rng.choice(uno), f"j{n}", i))
+            sig.append((f"j{n}", w))
+        elif op == "label":
+            r, w = rng.choice(sig)
+            els[f"ld{n}"] = {"type": "LABEL", "net": f"r{n}"}
+            els[f"lr{n}"] = {"type": "LABEL", "net": f"r{n}", **rot}
+            wires.append((r, f"ld{n}", 0))
+            sig.append((f"lr{n}", w))
+        elif uno:
+            kind = rng.choice(list(_OPS))
+            m = 1 if kind == "NOT" else rng.randint(2, 3)
+            els[f"g{n}"] = {"type": kind, "n": m, **rot}
+            for p in range(m):
+                wires.append((rng.choice(uno), f"g{n}", p))
+            sig.append((f"g{n}", 1))
+    if rng.random() < 0.3:
+        els["nota"] = {"type": "NOTE", "text": "comentario"}
+    for k, (r, w) in enumerate(rng.sample(sig, min(3, len(sig)))):
+        els[f"Y{k}"] = {"type": "OUTPUT", **({"width": w} if w > 1 else {})}
+        wires.append((r, f"Y{k}", 0))
+    return els, wires
+
+
+def test_aplanado_frente_al_oraculo_independiente_del_esquema():
+    import itertools
+    rng = random.Random(28112026)
+    probados = vectores = 0
+    for _ in range(250):
+        els, wires = _esquema_aleatorio(rng)
+        a = aplanar(els, wires)
+        assert a.errores == [], (els, wires, a.errores)
+        entradas = {k: v.get("width", 1) for k, v in els.items() if v["type"] == "INPUT"}
+        d = DigitalDesign()
+        d.elements, d.wires = {k: dict(v) for k, v in els.items()}, list(wires)
+        vs, esperados = [], []
+        for combo in itertools.product(*(range(1 << w) for w in entradas.values())):
+            valores = dict(zip(entradas, combo))
+            esp = _oraculo_esquema(els, wires, valores)
+            planos = {}
+            for k, w in entradas.items():
+                if w == 1:
+                    planos[k] = valores[k]
+                else:
+                    planos.update({f"{k}_{i}": (valores[k] >> i) & 1 for i in range(w)})
+            vs.append(Vector(tuple(sorted(planos.items())), tuple(sorted(esp.items()))))
+            got = d.evaluar(valores)
+            assert {y: got[y] for y in esp} == esp
+            esperados.append(esp)
+        r = ejecutar_diseno(a.elements, a.wires, vs)       # motor certificado F8-Q
+        assert r.fallan == 0, (els, wires, r.primer_fallo)
+        probados += 1
+        vectores += len(vs)
+    assert probados == 250 and vectores > 5000
+
+
+def test_exhaustivo_todas_las_permutaciones_de_bits_de_buses_de_2_a_4():
+    """Alcance finito enumerado entero: para w = 2, 3, 4 y **cada** permutación π de los
+    bits, A[w] → separador → unión con el pin i desde el bit π(i) → salida Y[w] debe dar
+    Y_i = A_π(i) en las 2^w entradas (simulado con F8-Q). 2 + 6 + 24 = 32 esquemas."""
+    import itertools
+    total = 0
+    for w in (2, 3, 4):
+        for perm in itertools.permutations(range(w)):
+            els = {"A": _inp(width=w), "sp": {"type": "SPLIT", "width": w},
+                   "j": {"type": "JOIN", "width": w}, "Y": {"type": "OUTPUT", "width": w}}
+            wires = [("A", "sp", 0), ("j", "Y", 0)] + [(f"sp.{perm[i]}", "j", i) for i in range(w)]
+            a = aplanar(els, wires)
+            assert a.errores == []
+            vs = []
+            for v in range(1 << w):
+                ent = tuple((f"A_{i}", (v >> i) & 1) for i in range(w))
+                esp = tuple((f"Y_{i}", (v >> perm[i]) & 1) for i in range(w))
+                vs.append(Vector(ent, esp))
+            assert ejecutar_diseno(a.elements, a.wires, vs).fallan == 0, perm
+            total += 1
+    assert total == 32

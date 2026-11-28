@@ -28,7 +28,7 @@ from PySide6.QtWidgets import QApplication
 from academic_core.application.digital_service import (
     DigitalAnalysisService,
 )
-from academic_core.ui.digital_editor import DigitalEditorPage
+from academic_core.ui.digital_editor import CELL, DigitalEditorPage
 
 L = Qt.MouseButton.LeftButton
 
@@ -385,3 +385,178 @@ def test_el_lienzo_no_cambia_el_diseno_al_pintar():
     G.DocumentoDigital(d).wires()
     assert d.snapshot() == antes
     assert Bounds(0, 0, 1, 1).contains(0.5, 0.5)
+
+
+# -- rendimiento: DRC diferido y geometría incremental ------------------------------------------
+
+def test_drc_diferido_en_disenos_grandes_y_findings_nunca_atrasado(page, qtbot):
+    c = page.canvas
+    c.drc_inmediato_hasta = 5
+    for k in range(6):
+        c.place("AND", 6 * k, 2)
+    assert c.drc_pendiente
+    assert any(i.text().startswith("…") for i in
+               (page.drc_list.item(r) for r in range(page.drc_list.count())))
+    qtbot.waitUntil(lambda: not c.drc_pendiente, timeout=3000)   # el temporizador lo calcula
+    assert c.ultimos_hallazgos == c.design.drc()
+    c.place("OR", 60, 2)
+    assert c.drc_pendiente
+    assert c.findings == c.design.drc() and not c.drc_pendiente  # leer fuerza el cálculo
+
+
+def test_arrastre_incremental_igual_que_recalcular_todo(page, qtbot):
+    c = page.canvas
+    c.set_design(ejemplo("sumador4"))
+    c.vp.zoom, c.vp.pan_x, c.vp.pan_y = 0.5, 0.0, 0.0
+    c.set_tool("select")
+    sel = [k for k, v in c.design.elements.items() if v["type"] == "XOR"][:3]
+    c.select(sel)
+    b = G.caja(c.design.elements[sel[0]])
+    qtbot.mousePress(c, L, pos=c._px(*b.center).toPoint())
+    qtbot.mouseMove(c, c._px(b.center[0] + 4, b.center[1] + 3).toPoint())
+    rutas, idx = dict(c._rutas), {k: c._index.box(k) for k in c.design.elements}
+    c._geom()
+    assert rutas == c._rutas and idx == {k: c._index.box(k) for k in c.design.elements}
+    qtbot.mouseRelease(c, L, pos=c._px(b.center[0] + 4, b.center[1] + 3).toPoint())
+
+
+# -- símbolos: la forma ANSI frente a la IEC, comprobada en píxeles ---------------------------
+
+def _tinta(gate: str, estilo: str, zona) -> int:
+    """Píxeles distintos del fondo en ``zona`` (x0, y0, x1, y1 en celdas, relativas a la
+    caja de la puerta) al pintar una sola puerta con los pines conectados."""
+    from academic_core.ui.digital_editor import DigitalEditorView
+    d = DigitalDesign()
+    n = 1 if gate == "NOT" else 2
+    g = d.add_gate(gate, 6, 2)
+    for p in range(n):
+        i = d.add_input(0, 2 + 3 * p)
+        d.connect(i, g, p)
+    d.wires = [w for w in d.wires]
+    v = DigitalEditorView(d)
+    v.resize(400, 200)
+    v.set_style(estilo)
+    v.show_grid = v.show_minimap = False
+    v.design.wires = [w for w in d.wires if w[1] == g]   # sin cables que crucen la zona
+    v.vp.zoom, v.vp.pan_x, v.vp.pan_y = 1.0, 0.0, 0.0
+    v._refresh()
+    img = v.grab().toImage()
+    fondo = v.palette().base().color().rgb()
+    e = d.elements[g]
+    zx0, zy0, zx1, zy1 = zona
+    total = 0
+    for x in range(int((e["x"] + zx0) * CELL), int((e["x"] + zx1) * CELL)):
+        for y in range(int((e["y"] + zy0) * CELL), int((e["y"] + zy1) * CELL)):
+            c = img.pixel(x, y)
+            if c != fondo and img.pixelColor(x, y) != v.palette().window().color():
+                total += 1
+    return total
+
+
+def test_and_ansi_tiene_la_esquina_curva_y_la_iec_el_rectangulo():
+    esquina = (3.55, -0.1, 3.95, 0.45)          # esquina superior derecha de la caja 4×3
+    assert _tinta("AND", "ansi", esquina) == 0
+    assert _tinta("AND", "iec", esquina) > 0
+    fondo = (-0.05, 1.3, 0.12, 1.7)             # la AND tiene el fondo recto (la OR, cóncavo)
+    assert _tinta("AND", "ansi", fondo) > 0 and _tinta("NAND", "ansi", fondo) > 0
+
+
+@pytest.mark.parametrize("gate", ["OR", "NOR", "XOR", "XNOR"])
+def test_or_ansi_tiene_el_fondo_concavo(gate):
+    pin = (0.15, 0.9, 0.45, 1.1)                # dentro de la caja, a la altura del pin 0
+    assert _tinta(gate, "ansi", pin) > 0          # el pin llega hasta la curva cóncava
+    assert _tinta(gate, "iec", pin) == 0          # en IEC el pin acaba en el rectángulo
+    linea_izq = (-0.05, 1.3, 0.12, 1.7)           # borde izquierdo, entre los dos pines
+    assert _tinta(gate, "iec", linea_izq) > 0
+    assert _tinta(gate, "ansi", linea_izq) == 0   # la curva está más adentro
+
+
+def test_xor_ansi_tiene_la_segunda_curva():
+    franja = (-0.35, 0.05, -0.05, 0.6)          # a la izquierda de la caja, sobre el pin 0
+    assert _tinta("XOR", "ansi", franja) > 0
+    assert _tinta("OR", "ansi", franja) == 0
+
+
+@pytest.mark.parametrize("estilo", ["iec", "ansi"])
+def test_burbuja_solo_en_las_puertas_negadas(estilo):
+    # alrededor de la burbuja (IEC: fuera del rectángulo; ANSI: al final del cuerpo)
+    zona = (4.0, 1.25, 4.45, 1.75) if estilo == "iec" else (3.55, 1.25, 4.05, 1.75)
+    for neg, pos in (("NAND", "AND"), ("NOR", "OR"), ("XNOR", "XOR")):
+        assert _tinta(neg, estilo, zona) > _tinta(pos, estilo, zona) + 10, (neg, pos)
+
+
+def test_not_ansi_es_un_triangulo():
+    arriba_der = (3.0, -0.1, 3.5, 0.4)
+    assert _tinta("NOT", "ansi", arriba_der) == 0
+    assert _tinta("NOT", "iec", arriba_der) > 0
+
+
+# -- diálogos del sistema (sustituidos por respuestas fijas) -----------------------------------
+
+def test_dialogos_de_propiedades(page, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    from academic_core.ui import dialogs
+    c = page.canvas
+    d = DigitalDesign()
+    i = d.add_input(0, 0)
+    g = d.add_gate("AND", 5, 0)
+    lbl = d.add_label("x", 10, 0)
+    nota = d.add_note("hola", 10, 5)
+    sp = d.add_split(4, 15, 0)
+    c.set_design(d)
+    monkeypatch.setattr(QInputDialog, "getInt", staticmethod(lambda *a, **k: (3, True)))
+    c.edit_properties(g)
+    assert c.design.elements[g]["n"] == 3
+    c.edit_properties(sp)
+    assert c.design.elements[sp]["width"] == 3
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("datos", True)))
+    c.edit_properties(lbl)
+    assert c.design.elements[lbl]["net"] == "datos"
+    monkeypatch.setattr(QInputDialog, "getMultiLineText",
+                        staticmethod(lambda *a, **k: ("otra nota", True)))
+    c.edit_properties(nota)
+    assert c.design.elements[nota]["text"] == "otra nota"
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("1malo", True)))
+    c.edit_properties(lbl)                                   # nombre no válido: no cambia
+    assert c.design.elements[lbl]["net"] == "datos" and "red" in page.hint.text()
+    monkeypatch.setattr(QInputDialog, "getInt", staticmethod(lambda *a, **k: (5, False)))
+    c.edit_properties(g)                                     # cancelado
+    assert c.design.elements[g]["n"] == 3
+    # entrada: estímulo y anchura en un solo paso de deshacer
+    respuesta = {"mode": "const", "initial": "HIGH", "first": "HIGH", "start": "0",
+                 "period": "1", "count": 2, "step": "1", "states": "HL", "width": 4}
+    monkeypatch.setattr(dialogs, "prompt_form", lambda *a, **k: dict(respuesta))
+    c.edit_properties(i)
+    e = c.design.elements[i]
+    assert e["mode"] == "const" and e["width"] == 4 and c.history.undo_label == "Editar entrada"
+    respuesta["width"] = 99                                  # falla: nada a medias
+    monkeypatch.setattr(dialogs, "prompt_form", lambda *a, **k: {**respuesta, "mode": "toggle"})
+    c.edit_properties(i)
+    assert c.design.elements[i]["mode"] == "const"
+    # renombrar (F2)
+    c.select([g])
+    monkeypatch.setattr(QInputDialog, "getText", staticmethod(lambda *a, **k: ("Y", True)))
+    c.rename_selected()
+    assert "Y" in c.design.elements and list(c.selection) == ["Y"]
+
+
+def test_guardar_y_abrir_con_el_dialogo(page, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+    page.load_example("mux4")
+    ruta = tmp_path / "mux.json"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(ruta), "")))
+    page._save()
+    assert json.loads(ruta.read_text())["schema"] == "digital-design/2"
+    page.canvas.set_design(DigitalDesign())
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(ruta), "")))
+    page._load()
+    assert "Y" in page.canvas.design.elements
+    malo = tmp_path / "malo.json"
+    malo.write_text('{"schema": "otro"}')
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(malo), "")))
+    page._load()
+    assert "formato" in page.hint.text() and "Y" in page.canvas.design.elements
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", "")))
+    page._load()                                             # cancelado: nada cambia
+    assert "Y" in page.canvas.design.elements

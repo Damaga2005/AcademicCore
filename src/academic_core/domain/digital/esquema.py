@@ -386,11 +386,13 @@ def _unicos(hs: list[Hallazgo]) -> list[Hallazgo]:
 
 
 def drc_esquema(elements: Mapping[str, Mapping], wires: Iterable, *,
-                max_fanout: int = 8) -> tuple[Hallazgo, ...]:
+                max_fanout: int = 8, aplanado: Aplanado | None = None) -> tuple[Hallazgo, ...]:
     """DRC completo de un esquema: reglas propias del aplanado + ``check_design`` sobre
-    los datos planos, con cada hallazgo devuelto al elemento del esquema que lo origina."""
+    los datos planos, con cada hallazgo devuelto al elemento del esquema que lo origina.
+    ``aplanado`` evita repetir ``aplanar`` si quien llama ya lo tiene (el editor en vivo);
+    debe ser el de estos mismos ``elements`` y ``wires``."""
     from academic_core.domain.digital.drc import _sort_key, check_design
-    a = aplanar(elements, wires)
+    a = aplanado if aplanado is not None else aplanar(elements, wires)
     out = list(a.hallazgos)
     con_error = {h.elemento for h in a.hallazgos if h.gravedad == "error"}
     for h in check_design(a.elements, a.wires, max_fanout=max_fanout):
