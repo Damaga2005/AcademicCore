@@ -108,3 +108,19 @@ def test_un_cuaderno_antiguo_sin_diferencias_sigue_cargando():
     d = _cuaderno_a_dict(c)
     del d["diferencias"]
     assert _cuaderno_de_dict(d) == c and isinstance(c, CU.Cuaderno)
+
+
+def test_el_cuaderno_con_diferencias_se_adjunta_al_proyecto():
+    """Regresión (2026-11-28): el campo nuevo rompía la validación del adjunto de CI-15."""
+    import json
+    from academic_core.application.circuits_tutor import _cuaderno_a_dict
+    from academic_core.domain.circuits.circuits import proyecto_items as PI
+    svc = CircuitTutorService()
+    r = svc.cambia_convencion(solve_fasorial, ENTRADAS, "amplitud", "eficaz")
+    d = _cuaderno_a_dict(svc.crea_cuaderno(solve_fasorial(RL, F), diferencias=(r["texto"],)))
+    PI._valida_cuaderno(json.dumps(d))
+    del d["diferencias"]
+    PI._valida_cuaderno(json.dumps(d))                        # el formato anterior sigue valiendo
+    d["diferencias"] = [1]
+    with pytest.raises(Exception, match="diferencias"):
+        PI._valida_cuaderno(json.dumps(d))

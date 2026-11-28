@@ -254,6 +254,17 @@ def lee_touchstone(texto: str, puertos: int | None = None) -> RedTouchstone:
     """Lee un fichero Touchstone; ``puertos`` sale de la extensión `.sNp` en la v1."""
     lineas, comentarios = _lineas(texto)
     avisos: list = []
+    # 2026-11-28 (contraste con ficheros de HFSS/Ansys): HFSS escribe en comentarios una impedancia
+    # de puerto **por frecuencia** («! Port Impedance …») y, con «Data is not renormalized», los S
+    # están referidos a ella y no a la R de la línea de opciones. Este lector no lee esos
+    # comentarios (no son de la especificación): se avisa en vez de callarlo.
+    import re as _re
+    if _re.search(r"^\s*!\s*Port Impedance", texto[:MAX_CIRCUIT_FILE_BYTES], _re.M | _re.I):
+        renorm = ("no están renormalizados" if _re.search(r"not renormalized", texto, _re.I)
+                  else "puede que no estén renormalizados")
+        avisos.append("el fichero trae impedancias de puerto por frecuencia en comentarios (HFSS): los datos "
+                      f"{renorm} y van referidos a ellas, no a la R de la línea de opciones, que es la que "
+                      "usa este lector")
     opciones = None
     v2: dict = {}
     clave = None
