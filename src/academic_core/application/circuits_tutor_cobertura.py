@@ -181,10 +181,18 @@ OPERACIONES = (
 # niveles salgan y pasen el verificador de cifras: §16.1 no fija sus contenidos.
 
 
+def _modulos() -> dict:
+    from academic_core.domain.circuits.circuits import (calc_ac, calc_analogico, calc_dispositivos, convertidores,
+                                                         magneticos, no_lineales_an, rf_lineas, rf_sistemas,
+                                                         sistemas_an)
+    return {"calc_ac": calc_ac, "calc_analogico": calc_analogico, "calc_dispositivos": calc_dispositivos,
+            "convertidores": convertidores, "magneticos": magneticos, "no_lineales_an": no_lineales_an,
+            "rf_lineas": rf_lineas, "rf_sistemas": rf_sistemas, "sistemas_an": sistemas_an}
+
+
 def _calc(modulo: str, nombre: str, *args, **kw):
     def f():
-        import importlib
-        return getattr(importlib.import_module(f"academic_core.domain.circuits.circuits.{modulo}"), nombre)(*args, **kw)
+        return getattr(_modulos()[modulo], nombre)(*args, **kw)
     return f
 
 
