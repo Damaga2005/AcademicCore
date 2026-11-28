@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Regla 11 (2026-11-28): MIT OCW 6.01SC *Introduction to EECS I* (primavera 2011), soluciones
 oficiales de los exámenes, apartados de circuitos, resueltos por el MOTOR (`resolver_dc`, Thévenin
 y Norton del laboratorio, op-amp ideal `O` y `sintesis_opamp.dc_con_limites` para la saturación).
