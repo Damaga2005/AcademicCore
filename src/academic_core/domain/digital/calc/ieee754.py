@@ -77,6 +77,14 @@ class Formato:
         return 1 - self.bias
 
     @property
+    def minimo_normal(self) -> Fraction:
+        return Fraction(2) ** self.emin
+
+    @property
+    def significando_max(self) -> Fraction:
+        return 2 - Fraction(1, 1 << self.m)
+
+    @property
     def maximo(self) -> Fraction:
         return (2 - Fraction(1, 1 << self.m)) * Fraction(2) ** self.emax
 

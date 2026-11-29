@@ -14,6 +14,10 @@ por medio bit (``+1``, ``0``, ``−1``) que la interfaz dibuja como forma de ond
   del bit, un 1 no (nivel inicial bajo).
 - AMI: 0 → 0; los 1 alternan + y −.
 
+Relleno de bits (``relleno=k``): tras k ceros seguidos se inserta un 1 (que vuelve a contar
+desde cero), para que NRZ-I no pase más de k bits sin transición (USB usa el relleno tras 6
+unos con NRZI invertido; aquí se cuentan ceros porque NRZ-I cambia con los 1).
+
 Cada código se **decodifica** de vuelta como verificación.
 
 Texto: UTF-8 con la plantilla de bits de cada carácter (0xxxxxxx, 110xxxxx 10xxxxxx, …); la
@@ -28,10 +32,25 @@ from academic_core.domain.digital.calc.comun import Resultado, bits_de, error, v
 CODIGOS_LINEA = ("nrz", "nrz_l", "nrz_i", "rz", "manchester", "manchester_dif", "ami")
 
 
-def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee") -> Resultado:
-    b = bits_de(bits)
+def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee",
+                    relleno: int | None = None) -> Resultado:
+    datos = bits_de(bits)
     if codigo not in CODIGOS_LINEA:
         raise error(f"código de línea desconocido «{codigo}» ({', '.join(CODIGOS_LINEA)})")
+    rellenos: list[int] = []
+    if relleno is None:
+        b = list(datos)
+    else:
+        if not isinstance(relleno, int) or isinstance(relleno, bool) or not 1 <= relleno <= 64:
+            raise error("relleno: un entero de 1 a 64 (ceros seguidos antes del 1 insertado)")
+        b, ceros = [], 0
+        for x in datos:
+            b.append(x)
+            ceros = ceros + 1 if x == 0 else 0
+            if ceros == relleno:
+                rellenos.append(len(b))
+                b.append(1)
+                ceros = 0
     niveles: list[int] = []
     nivel = -1 if codigo in ("nrz_i", "manchester_dif") else 0
     signo_ami = 1
@@ -61,11 +80,16 @@ def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee
                 signo_ami = -signo_ami
             else:
                 niveles += [0, 0]
-    res = Resultado(f"{''.join(map(str, b))} en {codigo}", " ".join(_s(v) for v in niveles))
-    res.datos.update(niveles=niveles, codigo=codigo, bits_linea=b)
+    res = Resultado(f"{''.join(map(str, datos))} en {codigo}", " ".join(_s(v) for v in niveles))
+    res.datos.update(niveles=niveles, codigo=codigo, bits_linea=b, rellenos=rellenos)
+    if relleno is not None:
+        res.pasos.append(f"relleno tras {relleno} ceros: se insertan 1 en las posiciones "
+                         f"{rellenos or 'ninguna'} → {''.join(map(str, b))}")
     res.pasos.append("niveles por medio bit (+, 0, −): " + res.valor)
-    return verificar(res, decodificar_linea(niveles, codigo, convenio) == b,
-                     "decodificar los niveles devuelve los bits")
+    vuelta = decodificar_linea(niveles, codigo, convenio)
+    sin_relleno = [x for i, x in enumerate(vuelta) if i not in set(rellenos)]
+    return verificar(res, vuelta == b and sin_relleno == datos,
+                     "decodificar los niveles (y quitar el relleno) devuelve los bits")
 
 
 def _s(v: int) -> str:

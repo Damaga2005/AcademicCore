@@ -445,6 +445,9 @@ def crc(mensaje: str, formato: str = "bits", width=8, poly=0x07, init=0, refin=F
                      + (f", XOR 0x{xorout:X}" if xorout else "") + f" → 0x{out:0{(w + 3) // 4}X}")
     res.valor = f"0x{out:0{(w + 3) // 4}X} ({a_bits(out, w)})"
     res.datos.update(crc=out, bits=a_bits(out, w))
+    if formato == "bits" and not refout and not xorout:
+        res.datos["trama"] = "".join(map(str, bits)) + a_bits(out, w)
+        res.pasos.append(f"trama transmitida (mensaje y CRC): {res.datos['trama']}")
     # segundo camino: división larga mod 2 del mensaje aumentado con el inicial aplicado
     aum = bits + [0] * w
     for j in range(w):
@@ -462,6 +465,49 @@ def crc(mensaje: str, formato: str = "bits", width=8, poly=0x07, init=0, refin=F
         ref = crc_mathlab(bits, gen)["crc"]
         ok = ok and int("".join(map(str, ref)), 2) ^ xorout == out
     return verificar(res, ok, "división larga mod 2 (y mathlab.codigos.crc sin valor inicial)")
+
+
+def division_mod2(dividendo: str, divisor: str) -> Resultado:
+    """División larga de polinomios sobre GF(2) (bits, de mayor a menor grado), sin añadir
+    ceros: es la comprobación de una trama recibida (resto 0 ⇔ múltiplo del generador) y,
+    con los ceros añadidos a mano, el cálculo del CRC tal como se hace en papel."""
+    a = bits_de(dividendo, "el dividendo")
+    g = bits_de(divisor, "el divisor")
+    while g and g[0] == 0:
+        g = g[1:]
+    if not g:
+        raise error("el divisor no puede ser 0")
+    gr = len(g) - 1
+    if len(a) < len(g):
+        raise error("el dividendo debe tener al menos tantos bits como el divisor")
+    res = Resultado(f"{''.join(map(str, a))} ÷ {''.join(map(str, g))} (mod 2)", "")
+    r = list(a)
+    cociente = []
+    for i in range(len(a) - gr):
+        q = r[i]
+        cociente.append(q)
+        if q:
+            for j in range(gr + 1):
+                r[i + j] ^= g[j]
+            res.pasos.append(f"bit {i}: 1 → XOR con el divisor → {''.join(map(str, r[i:i + gr + 1]))}")
+        else:
+            res.pasos.append(f"bit {i}: 0 → se baja el siguiente bit")
+    resto = "".join(map(str, r[len(a) - gr:])) if gr else ""
+    coc = "".join(map(str, cociente))
+    res.valor = f"cociente {coc}, resto {resto or '0'}"
+    res.datos.update(cociente=coc, resto=resto, multiplo=not any(r))
+    # segundo camino: cociente · divisor ⊕ resto = dividendo (producto sin acarreo)
+    def num(bs):
+        return int(bs, 2) if bs else 0
+    prod = 0
+    q, gv = num(coc), num("".join(map(str, g)))
+    k = 0
+    while q >> k:
+        if (q >> k) & 1:
+            prod ^= gv << k
+        k += 1
+    return verificar(res, prod ^ num(resto) == num("".join(map(str, a))) and len(resto) == gr,
+                     "cociente · divisor ⊕ resto = dividendo (producto sin acarreo)")
 
 
 def checksum(palabras_hex: str) -> Resultado:
@@ -496,6 +542,7 @@ __all__ = [
     "codigo",
     "crc",
     "distancia",
+    "division_mod2",
     "gray_a_bin",
     "hamming_codificar",
     "hamming_decodificar",

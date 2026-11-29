@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-6: tercera vuelta (coma fija, CRC, líneas, tiempos, subnormales)
+
+- Regla 11: **37 casos oficiales nuevos** (TU München INHN0012, KFUPM COE-540, Oakland
+  ECE-5736, UBC ELEX 3525, UCSD CSE 123, CSUN COMP 222, 6.004 2009 tutorial 4 y quiz 1):
+  CRC, coma fija, formatos de coma flotante, decodificación de subnormales, double y NaN,
+  Manchester diferencial, NRZI con relleno y temporización. Coinciden 36; **discrepa**
+  OAK5736-HW1-P5-S6 (la solución pasa mal su mantisa a decimal; el motor y `struct`
+  coinciden). Catálogo: 197 en el alcance, 195 coinciden, 2 discrepan.
+- Motor: `codigos.division_mod2` (comprobación de tramas), trama en `crc`; relleno de bits en
+  `codificar_linea`; `varias.formato_minimo` y rango en `coma_fija`; `retardo` con t_cd,
+  tiempo de subida y periodo de entradas; `minimo_normal` y `significando_max` en los formatos
+  IEEE. En la pestaña: «División de polinomios mod 2», «Coma fija: formato mínimo», relleno
+  en «Códigos de línea» y t_cd/subida/estable en «Camino crítico».
+- `tests/test_dl6_tercera.py`: cada función nueva contra un oráculo propio (aritmética
+  entera, búsqueda exhaustiva, todos los caminos, `numpy.finfo`); 6 de 6 mutaciones
+  detectadas.
+- Siguen sin caso oficial: suma BCD, 2-de-5, UTF-8, división IEEE, modos de redondeo
+  distintos del par, codificación de subnormales y propagación de la carga de un NaN.
+
 ## 2026-11-29 - Diseño Digital, DL-6: segunda vuelta de lo no demostrado
 
 - Regla 11: **23 casos oficiales nuevos** de códigos y aritmética de hardware (CSUN COMP 222,

@@ -91,11 +91,60 @@ def coma_fija(valor, m, n, con_signo: bool = True, redondeo: str = "par",
     res.valor = f"{agrupa(bits)} = {q}"
     res.pasos.append(f"patrón {bits} (0x{patron:0{(total + 3) // 4}X}) = {k} · 2^-{n} = {q}")
     res.pasos.append(f"error de cuantización x − q = {err}")
-    res.datos.update(bits=bits, entero=k, valor=q, error=err, satura=satura, lsb=lsb)
+    res.datos.update(bits=bits, entero=k, valor=q, error=err, satura=satura, lsb=lsb,
+                     rango=(lo * lsb, hi * lsb))
     cota = {"truncar": lsb, "cero": lsb, "cercano": lsb / 2, "par": lsb / 2}[redondeo]
     back = Fraction(int(bits, 2) - ((1 << total) if con_signo and bits[0] == "1" else 0), 1 << n)
     ok = back == q and (desborda or abs(err) <= cota)
     return verificar(res, ok, "decodificar el patrón y |error| ≤ cota del redondeo")
+
+
+def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Resultado:
+    """El formato de coma fija con menos bits que representa [minimo, maximo] con un LSB
+    2^-p ≤ resolucion. Devuelve el total de bits n y los fraccionarios p (notación [n p]; en
+    Qm.p, m = n − p − 1 con signo)."""
+    lo_x, hi_x, r = racional(minimo), racional(maximo), racional(resolucion)
+    if r <= 0:
+        raise error("la resolución debe ser positiva")
+    if lo_x > hi_x:
+        raise error("el mínimo no puede ser mayor que el máximo")
+    if not con_signo and lo_x < 0:
+        raise error("sin signo no se representan negativos")
+    p = 0
+    while Fraction(1, 1 << p) > r:
+        p += 1
+    lsb = Fraction(1, 1 << p)
+
+    def cabe(k: int) -> bool:          # k bits enteros (incluido el de signo si lo hay)
+        if con_signo:
+            return k >= 1 and -(1 << (k - 1)) <= lo_x and (1 << (k - 1)) - lsb >= hi_x
+        return (1 << k) - lsb >= hi_x
+    k = 1 if con_signo else 0
+    while not cabe(k):
+        k += 1
+    n = k + p
+    res = Resultado(f"formato mínimo para [{minimo}, {maximo}] con resolución ≤ {resolucion}",
+                    f"[{n} {p}]: {n} bits, {p} fraccionarios")
+    res.pasos.append(f"resolución: 2^-p ≤ {r} → p = {p} (2^-{p} = {lsb})")
+    if con_signo:
+        res.pasos.append(f"rango con {k} bits enteros (con signo): [−2^{k - 1}, 2^{k - 1} − 2^-{p}] = "
+                         f"[{-(1 << (k - 1))}, {(1 << (k - 1)) - lsb}]; con {k - 1} no cabe")
+    else:
+        res.pasos.append(f"rango con {k} bits enteros: [0, {(1 << k) - lsb}]")
+    res.datos.update(n=n, p=p, enteros=k, m=k - 1 if con_signo else k, lsb=lsb)
+    # segundo camino: ningún formato de n − 1 bits (con cualquier reparto) sirve
+    def sirve(tot, fr):
+        e = tot - fr
+        if fr < 0 or e < (1 if con_signo else 0):
+            return False
+        q = Fraction(1, 1 << fr)
+        if q > r:
+            return False
+        if con_signo:
+            return -(1 << (e - 1)) <= lo_x and (1 << (e - 1)) - q >= hi_x
+        return (1 << e) - q >= hi_x
+    ok = sirve(n, p) and not any(sirve(n - 1, f) for f in range(n))
+    return verificar(res, ok, "el formato sirve y ninguno de un bit menos sirve")
 
 
 # -- lógica proposicional ----------------------------------------------------------------------
@@ -335,8 +384,17 @@ def costes(elements: dict, wires: list) -> Resultado:
                      "entradas de puerta = cables que llegan a puertas")
 
 
-def retardo(elements: dict, wires: list, tiempos: dict | None = None) -> Resultado:
-    """Camino crítico (el más lento de entrada a salida) con un retardo por tipo de puerta."""
+def retardo(elements: dict, wires: list, tiempos: dict | None = None,
+            contaminacion: dict | None = None, subida: dict | None = None,
+            t_estable=None) -> Resultado:
+    """Camino crítico (el más lento de entrada a salida) con un retardo por tipo de puerta.
+
+    Con ``contaminacion`` (t_cd por tipo) da también el retardo de contaminación del circuito:
+    el camino **más rápido** de una entrada a una salida. Con ``subida`` (t_r por tipo), el
+    tiempo de subida de cada salida: el de la puerta que la gobierna. Con ``t_estable`` (y
+    t_cd), el periodo mínimo entre cambios de las entradas para que las salidas estén estables
+    al menos ese tiempo: t_pd − t_cd + t_estable (la salida deja de ser válida t_cd después
+    de un cambio y vuelve a serlo t_pd después)."""
     tiempos = {k: racional(v) for k, v in (tiempos or {}).items()}
     puertas = {g: e for g, e in elements.items() if e["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1")}
     src: dict[str, list[str]] = {}
@@ -392,7 +450,71 @@ def retardo(elements: dict, wires: list, tiempos: dict | None = None) -> Resulta
                 (peor(s, visit + (g,)) for s in src.get(g, [])), default=Fraction(0))
         return t(g) + max((peor(s, visit + (g,)) for s in src.get(g, [])), default=Fraction(0))
     ok = len(elements) > 200 or max(peor(o) for o in salidas) == total
-    return verificar(res, ok, "el máximo sobre todos los caminos (búsqueda exhaustiva)")
+    metodo = "el máximo sobre todos los caminos (búsqueda exhaustiva)"
+    if contaminacion is not None:
+        tcd = {k: racional(v) for k, v in contaminacion.items()}
+
+        def cd(g):
+            if elements[g]["type"] not in tcd:
+                raise error(f"falta t_cd de «{elements[g]['type']}»")
+            return tcd[elements[g]["type"]]
+        corto: dict[str, Fraction] = {}
+        prev_c: dict[str, str | None] = {}
+
+        def minimo(g):                 # camino más corto desde alguna entrada hasta g
+            if g in corto:
+                return corto[g]
+            ins = src.get(g, [])
+            if g not in puertas:
+                if elements[g]["type"] == "OUTPUT" and ins:
+                    corto[g] = minimo(ins[0])
+                    prev_c[g] = ins[0]
+                else:
+                    corto[g], prev_c[g] = Fraction(0), None
+                return corto[g]
+            mejor = min(ins, key=minimo, default=None)
+            corto[g] = (minimo(mejor) if mejor else Fraction(0)) + cd(g)
+            prev_c[g] = mejor
+            return corto[g]
+        rapida = min(salidas, key=minimo)
+        t_cd = corto[rapida]
+        cam, x = [], rapida
+        while x is not None:
+            cam.append(x)
+            x = prev_c.get(x)
+        cam.reverse()
+        res.pasos.append("t_cd por tipo: " + ", ".join(f"{k} = {v}" for k, v in tcd.items()))
+        res.pasos.append(f"contaminación: camino más rápido {' → '.join(cam)} = {t_cd}")
+        res.datos.update(t_cd=t_cd, camino_corto=cam)
+        res.valor += f"; t_cd = {t_cd}"
+
+        def mejor_caso(g, visit=()):   # segundo camino: mínimo sobre todos los caminos
+            if g in visit:
+                raise error("bucle")
+            ins = src.get(g, [])
+            if g not in puertas:
+                return Fraction(0) if elements[g]["type"] != "OUTPUT" else min(
+                    (mejor_caso(s, visit + (g,)) for s in ins), default=Fraction(0))
+            return cd(g) + min((mejor_caso(s, visit + (g,)) for s in ins), default=Fraction(0))
+        ok = ok and (len(elements) > 200 or min(mejor_caso(o) for o in salidas) == t_cd)
+        metodo = "el máximo y el mínimo sobre todos los caminos (búsqueda exhaustiva)"
+        if t_estable is not None:
+            te = racional(t_estable)
+            periodo = total - t_cd + te
+            res.pasos.append(f"entradas cada ≥ t_pd − t_cd + t_estable = {total} − {t_cd} + {te}"
+                             f" = {periodo}")
+            res.datos["periodo_entradas"] = periodo
+    if subida is not None:
+        tr = {k: racional(v) for k, v in subida.items()}
+        sub = {}
+        for o in salidas:
+            g = src.get(o, [None])[0] if elements[o]["type"] == "OUTPUT" else o
+            if g in puertas:
+                sub[o] = tr.get(elements[g]["type"])
+        res.pasos.append("tiempo de subida = t_r de la puerta que gobierna cada salida: "
+                         + ", ".join(f"{o}: {v}" for o, v in sub.items()))
+        res.datos["subida"] = sub
+    return verificar(res, ok, metodo)
 
 
 # -- convertidor de expresión --------------------------------------------------------------------
@@ -450,6 +572,7 @@ __all__ = [
     "convertir_expresion",
     "costes",
     "dimensionado",
+    "formato_minimo",
     "frecuencia_maxima",
     "logica",
     "magnitud",

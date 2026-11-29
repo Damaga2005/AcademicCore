@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+from fractions import Fraction
 
 import pytest
 
@@ -401,7 +402,7 @@ COFACTORES = [
                      "Python); la conclusión «G es universal» sigue siendo cierta"))),
 ]
 #: Casos en los que el motor no coincide con la respuesta oficial (catálogo: «discrepa»).
-DISCREPAN = {"W17-P10-C"}
+DISCREPAN = {"W17-P10-C", "OAK5736-HW1-P5-S6"}
 
 
 @pytest.mark.parametrize("cid,entrada,names,fijas,official", COFACTORES,
@@ -701,6 +702,7 @@ def _dl6(cid):
     }
     casos.update(_uw351())
     casos.update(_otras())
+    casos.update(_tercera())
     return casos[cid]
 
 
@@ -859,6 +861,186 @@ def _otras():
     }
 
 
+def _cerca(valor, oficial: str) -> bool:
+    """El valor exacto del motor frente a un decimal impreso en la solución: tolerancia de
+    **una unidad de la última cifra impresa** (las soluciones de Oakland truncan unas veces y
+    redondean otras; media unidad no bastaría con el truncado)."""
+    from decimal import Decimal
+    d = Decimal(oficial)
+    unidad = Fraction(1) * Fraction(Decimal(1).scaleb(d.as_tuple().exponent))
+    return abs(Fraction(valor) - Fraction(d)) <= unidad
+
+
+def _tercera():
+    """Tercera vuelta de DL-6 (2026-11-29): CRC (TUM INHN0012 tutorial 5, KFUPM COE-540
+    quiz 3), coma fija e IEEE 754 con subnormales, double y NaN (Oakland ECE-5736 HW1, otoño
+    de 2018), códigos de línea (UBC ELEX 3525 quiz 2, 2022), temporización (6.004 2009
+    tutorial 4), distancia (UCSD CSE 123 HW1, 2014) y bases (CSUN COMP 222 quiz 1). Los
+    circuitos del tutorial 4 se dibujan con la API del editor (lectura nuestra del esquema)."""
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.digital.calc import bases as B
+    from academic_core.domain.digital.calc import codigos as C
+    from academic_core.domain.digital.calc import enteros as E
+    from academic_core.domain.digital.calc import ieee754 as I
+    from academic_core.domain.digital.calc import lineas as L
+    from academic_core.domain.digital.calc import varias as V
+
+    div = lambda a, g: C.division_mod2(a, g).datos
+    cf = lambda v, m, n: V.coma_fija(v, m, n).datos
+
+    def rango_ok(m, n, lo, hi, lsb):
+        d = cf("0", m, n)
+        return d["rango"][0] == Fraction(lo) and _cerca(d["rango"][1], hi) and d["lsb"] == Fraction(lsb)
+
+    def dec(hexa, nombre, oficial):
+        d = I.decodificar(hexa, nombre).datos
+        if oficial == "NaN":
+            return "nan" in d["clase"]
+        return d["clase"] in ("normal", "subnormal") and _cerca(d["valor"], oficial)
+
+    def fmt(nombre, mn, mx, e, sig):
+        f = I.formato(nombre)
+        return (_cerca(f.minimo_normal, mn) and _cerca(f.maximo, mx)
+                and (f.emin, f.emax) == e and _cerca(f.significando_max, sig))
+
+    def nrzi(datos, esperados):
+        r = L.codificar_linea(datos, "nrz_i", relleno=6)
+        niveles = ["H" if v > 0 else "L" for v in r.datos["niveles"][::2]]
+        return r.verificado is True and "".join(niveles) == esperados and r.datos["rellenos"] == [10]
+
+    def t04_p1():
+        d = DigitalDesign()
+        a, b = d.add_input(), d.add_input()
+        inv, n1, an, n2, o, nd = (d.add_gate(t) for t in ("NOT", "NOR", "AND", "NOR", "OR", "NAND"))
+        out = d.add_output()
+        for s_, g, p in ((b, inv, 0), (a, n1, 0), (inv, n1, 1), (a, an, 0), (b, an, 1), (n1, n2, 0),
+                         (an, n2, 1), (a, o, 0), (b, o, 1), (n2, nd, 0), (o, nd, 1), (nd, out, 0)):
+            d.connect(s_, g, p)
+        return d.datos_planos()
+
+    def t04_p4():
+        d = DigitalDesign()
+        a, b = d.add_input(), d.add_input()
+        g1, g2, g3, g4 = (d.add_gate("NAND") for _ in range(4))
+        inv, out = d.add_gate("NOT"), d.add_output()
+        for s_, g, p in ((a, g1, 0), (b, g1, 1), (a, g2, 0), (g1, g2, 1), (b, inv, 0), (g1, g3, 0),
+                         (inv, g3, 1), (g2, g4, 0), (g3, g4, 1), (g4, out, 0)):
+            d.connect(s_, g, p)
+        return d.datos_planos()
+
+    def circuito_x(extra=False):
+        d = DigitalDesign()
+        a1, b1, a2, b2 = (d.add_input() for _ in range(4))
+        g1, g2, g3, g4, g5 = (d.add_gate("AND") for _ in range(5))
+        x1, x2 = d.add_gate("XOR"), d.add_gate("XOR")
+        p1, p2, p4, p8 = (d.add_output() for _ in range(4))
+        for s_, g, p in ((a1, g1, 0), (b1, g1, 1), (a2, g2, 0), (b1, g2, 1), (a1, g3, 0), (b2, g3, 1),
+                         (a2, g4, 0), (b2, g4, 1), (g2, x1, 0), (g3, x1, 1), (g2, g5, 0), (g3, g5, 1),
+                         (g4, x2, 0), (g5, x2, 1), (x1, p2, 0), (x2, p4, 0)):
+            d.connect(s_, g, p)
+        if extra:                       # P1 → AND → AND → P1' y P8 → AND → P8' (entradas unidas)
+            h1, h2, h3 = (d.add_gate("AND") for _ in range(3))
+            for s_, g in ((g1, h1), (h1, h2), (g5, h3)):
+                d.connect(s_, g, 0)
+                d.connect(s_, g, 1)
+            d.connect(h2, p1, 0)
+            d.connect(h3, p8, 0)
+        else:
+            d.connect(g1, p1, 0)
+            d.connect(g5, p8, 0)
+        return d.datos_planos()
+
+    tp1 = {"NOT": 15, "NAND": 30, "AND": 50, "NOR": 30, "OR": 50}
+    tc1 = {"NOT": 3, "NAND": 5, "AND": 12, "NOR": 5, "OR": 12}
+    tr1 = {"NOT": 8, "NAND": 11, "AND": 13, "NOR": 7, "OR": 9}
+    tp4 = {"NOT": 1, "NAND": 2, "NOR": 2}
+    tc4 = {"NOT": Fraction(1, 2), "NAND": Fraction(1, 2), "NOR": Fraction(1, 2)}
+    tr4 = {"NOT": Fraction(7, 10), "NAND": Fraction(6, 5), "NOR": Fraction(6, 5)}
+    txp, txc = {"AND": 2, "XOR": 3}, {"AND": 1, "XOR": 2}
+
+    def _t(r, *claves):
+        return tuple(list(r.datos[k].values()) if k == "subida" else r.datos[k] for k in claves)
+
+    def tiempos(circ, tp, tc, tr=None, est=None):
+        return V.retardo(*circ, tp, tc, tr, est)
+
+    def t04_p4d():
+        from academic_core.domain.digital.boolean.simplify import simplificar
+        mini = simplificar(parse_expr("NAND(NAND(A,NAND(A,B)),NAND(NAND(A,B),B'))"))
+        d = DigitalDesign()
+        b_, inv, out = d.add_input(), d.add_gate("NOT"), d.add_output()
+        d.connect(b_, inv, 0)
+        d.connect(inv, out, 0)
+        return mini.final == parse_expr("B'") and V.retardo(*d.datos_planos(), tp4).datos["total"] == 1
+
+    return {
+        "TUM-T5-1B": lambda: (C.crc("10101100", width=3, poly=0b001).datos["bits"] == "011"
+                              and div("10101100000", "1001") == {"cociente": "10111011", "resto": "011",
+                                                                 "multiplo": False}),
+        "TUM-T5-1C": lambda: C.crc("10101100", width=3, poly=0b001).datos["trama"] == "10101100011",
+        "TUM-T5-1E": lambda: div("10001100011", "1001")["resto"] == "100",
+        "TUM-T5-1F": lambda: div("10010000000", "1001")["multiplo"] is True,
+        "TUM-T5-1G": lambda: div("00001000000", "1001")["resto"] == div("00000001000", "1001")["resto"] == "001",
+        "KFUPM540-Q3-B": lambda: div("11010111110010", "10011") == {
+            "cociente": "1100001110", "resto": "0000", "multiplo": True},
+        "KFUPM540-Q3-D": lambda: div("11110111110110", "10011") == {
+            "cociente": "1110010100", "resto": "1010", "multiplo": False},
+        "OAK5736-HW1-P3A": lambda: (V.formato_minimo("-128.87", "127.12", "0.0015").datos["n"],
+                                    V.formato_minimo("-128.87", "127.12", "0.0015").datos["p"]) == (19, 10),
+        "OAK5736-HW1-P3B": lambda: (V.formato_minimo("-255.12", "256.91", "0.0025").datos["n"],
+                                    V.formato_minimo("-255.12", "256.91", "0.0025").datos["p"]) == (19, 9),
+        "OAK5736-HW1-P3C": lambda: ([cf("-128.1875", 8, 4)["bits"], cf("-78.1255", 7, 3)["bits"],
+                                     cf("-34.625", 6, 3)["bits"], cf("207.3125", 8, 4)["bits"]]
+                                    == ["1011111111101", "10110001111", "1011101011", "0110011110101"]),
+        "OAK5736-HW1-P4A": lambda: (rango_ok(2, 9, -4, "3.998046875", "0.001953125")
+                                    and rango_ok(4, 11, -16, "15.99951171", "0.00048828125")
+                                    and rango_ok(8, 15, -256, "255.999969", "0.000030517578125")),
+        "OAK5736-HW1-P4B": lambda: (fmt("e8m6", "1.1754E-38", "3.37623E38", (-126, 127), "1.984375")
+                                    and fmt("e10m13", "2.9833E-154", "1.34069E154", (-510, 511),
+                                            "1.9998779296875")
+                                    and I.formato("e15m32").minimo_normal == Fraction(1, 2**16382)
+                                    and I.formato("e15m32").maximo == (2 - Fraction(1, 2**32)) * 2**16383
+                                    and (I.formato("e15m32").emin, I.formato("e15m32").emax) == (-16382, 16383)
+                                    and _cerca(I.formato("e15m32").significando_max, "1.9999999997671")),
+        "OAK5736-HW1-P5-S1": lambda: dec("0x90DBD800", "single", "-8.6713E-29"),
+        "OAK5736-HW1-P5-S2": lambda: (dec("0x800BEEF0", "single", "-1.09590508E-39")
+                                      and I.decodificar("0x800BEEF0").datos["clase"] == "subnormal"),
+        "OAK5736-HW1-P5-S3": lambda: dec("0x3CF398C0", "single", "0.029735922"),
+        "OAK5736-HW1-P5-S4": lambda: dec("0x7F85B0AC", "single", "NaN"),
+        "OAK5736-HW1-P5-S5": lambda: dec("0x70DECADE", "single", "5.5160738E29"),
+        "OAK5736-HW1-P5-S6": lambda: dec("0x90BEE950", "single", "-7.53008094E-29"),
+        "OAK5736-HW1-P5-D1": lambda: dec("0xDECAFC0FFEE80000", "double", "-4.3130468E148"),
+        "OAK5736-HW1-P5-D2": lambda: dec("0x49A5DEAF8FAD8000", "double", "6.24274325E46"),
+        "OAK5736-HW1-P5-D3": lambda: dec("0xFFFACADE19801990", "double", "NaN"),
+        "OAK5736-HW1-P5-D4": lambda: dec("0xACCEDE90BEAD5000", "double", "-7.3994507E-93"),
+        "OAK5736-HW1-P5-D5": lambda: (dec("0x8009BEBEFACE8000", "double", "-1.35522317E-308")
+                                      and I.decodificar("0x8009BEBEFACE8000", "double").datos["clase"]
+                                      == "subnormal"),
+        "OAK5736-HW1-P5-D6": lambda: dec("0x70800FEDCAB09000", "double", "7.97980496E233"),
+        "UBC3525-Q2-2": lambda: L.decodificar_linea(
+            [-1, 1, -1, 1, 1, -1, 1, -1, -1, 1, -1, 1, -1, 1, 1, -1], "manchester_dif")[1:]
+        == [0, 1, 0, 1, 0, 0, 1],
+        "UBC3525-Q2-3A": lambda: nrzi("00110000000101", "LLHLLLLLLLHHLLH"),
+        "UBC3525-Q2-3B": lambda: nrzi("01010000000101", "LHHLLLLLLLHHLLH"),
+        "T04-P1C": lambda: _t(tiempos(t04_p1(), tp1, tc1, tr1), "total", "t_cd", "subida")
+        == (110, 15, [11]),
+        "T04-P4ABC": lambda: _t(tiempos(t04_p4(), tp4, tc4, tr4), "total", "t_cd", "subida")
+        == (6, 1, [Fraction(6, 5)]),
+        "T04-P4D-TPD": t04_p4d,
+        "T04-P6B": lambda: _t(tiempos(circuito_x(), txp, txc, est=5), "t_cd", "total", "periodo_entradas")
+        == (1, 7, 11),
+        "T04-P6C": lambda: _t(tiempos(circuito_x(True), txp, txc, est=5), "t_cd", "total",
+                              "periodo_entradas") == (3, 7, 9),
+        "UCSD123-HW1-7": lambda: _cap(C.codigo(["00000", "10101", "11010", "01111"])) == (3, 2, 1),
+        "CSUN222-Q1-1A4": lambda: ([B.convertir("1111000", 2, b).valor for b in (10, 8, 16)]
+                                   == ["120", "170", "78"]),
+        "CSUN222-Q1-5A6": lambda: (B.convertir("FE4A", 16, 2).valor == "1111111001001010"
+                                   and B.convertir("FE4A", 16, 8).valor == "177112"),
+        "Q09-1B": lambda: E.codificar(-6, 4, "c2").datos["bits"] == "1010",
+        "Q09-1C": lambda: sum(C.distancia("10110010", format(w, "08b")).valor == "1" for w in range(256)) == 8,
+    }
+
+
 def _cap(r):
     return r.datos["dmin"], r.datos["detecta"], r.datos["corrige"]
 
@@ -891,10 +1073,26 @@ DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37"
            "CSUN222-BOOTH-3X7", "CSUN222-BOOTH-3XM7", "W552-HW5-P1A", "W552-HW5-P1B",
            "W552-HW5-P2A", "W552-HW5-P2B", "PITT0447-E2-Q2", "PITT0447-E2-Q4", "PITT0447-E2-Q6",
            "PITT0447-E2-Q7", "PITT0447-E2-Q8", "MTSU3080-Q8-1", "MTSU3080-Q8-2", "MTSU3080-Q8-3",
-           "MTSU3080-Q8-4", "MTSU3080-Q8-5", "MTSU3080-Q8-6", "MTSU3080-Q8-7", "MTSU3080-Q8-8"]
+           "MTSU3080-Q8-4", "MTSU3080-Q8-5", "MTSU3080-Q8-6", "MTSU3080-Q8-7", "MTSU3080-Q8-8",
+           "TUM-T5-1B", "TUM-T5-1C", "TUM-T5-1E", "TUM-T5-1F", "TUM-T5-1G", "KFUPM540-Q3-B",
+           "KFUPM540-Q3-D", "OAK5736-HW1-P3A", "OAK5736-HW1-P3B", "OAK5736-HW1-P3C",
+           "OAK5736-HW1-P4A", "OAK5736-HW1-P4B", "OAK5736-HW1-P5-S1", "OAK5736-HW1-P5-S2",
+           "OAK5736-HW1-P5-S3", "OAK5736-HW1-P5-S4", "OAK5736-HW1-P5-S5", "OAK5736-HW1-P5-S6",
+           "OAK5736-HW1-P5-D1", "OAK5736-HW1-P5-D2", "OAK5736-HW1-P5-D3", "OAK5736-HW1-P5-D4",
+           "OAK5736-HW1-P5-D5", "OAK5736-HW1-P5-D6", "UBC3525-Q2-2", "UBC3525-Q2-3A",
+           "UBC3525-Q2-3B", "T04-P1C", "T04-P4ABC", "T04-P4D-TPD", "T04-P6B", "T04-P6C",
+           "UCSD123-HW1-7", "CSUN222-Q1-1A4", "CSUN222-Q1-5A6", "Q09-1B", "Q09-1C"]
 
 
-@pytest.mark.parametrize("cid", DL6_IDS)
+_DL6_DISCREPA = {
+    "OAK5736-HW1-P5-S6": ("discrepa: la solución da −1.491486191 × 2^−94 = −7.53008094e−29, pero su "
+                          "propia mantisa 1.0111110111010010101 vale 1.4914951324…; el motor y la "
+                          "FPU (struct) dan −7.5301260820e−29"),
+}
+
+
+@pytest.mark.parametrize("cid", [pytest.param(c, marks=pytest.mark.xfail(strict=True, reason=_DL6_DISCREPA[c]))
+                                 if c in _DL6_DISCREPA else c for c in DL6_IDS])
 def test_dl6_calculadoras_frente_a_las_respuestas_oficiales(cid):
     assert _dl6(cid)() is True, cid
 
