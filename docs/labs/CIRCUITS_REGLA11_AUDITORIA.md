@@ -4,7 +4,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 
 | Fichero | Revisado a mano (2026-11-29) | Pruebas con señales | Señales |
 |---|---|---|---|
-| `test_circuits_ac2_upc_garcia.py` | no | 23 | 112 |
+| `test_circuits_ac2_upc_garcia.py` | no | 23 | 111 |
 | `test_circuits_ci2_examenes.py` | no | 0 | 0 |
 | `test_circuits_ejercicios_cce_resueltos.py` | no | 24 | 96 |
 | `test_circuits_examen_cce_20240112.py` | no | 5 | 13 |
@@ -42,7 +42,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_mit_ocw_6013_pset03_motor.py` | no | 1 | 1 |
 | `test_circuits_mit_ocw_6013_quizzes_motor.py` | no | 1 | 1 |
 | `test_circuits_mit_ocw_601sc_motor.py` | sí | 0 | 0 |
-| `test_circuits_mit_ocw_6101.py` | no | 12 | 41 |
+| `test_circuits_mit_ocw_6101.py` | no | 11 | 36 |
 | `test_circuits_mit_ocw_6101_ps5.py` | no | 2 | 4 |
 | `test_circuits_mit_ocw_6622.py` | no | 11 | 60 |
 | `test_circuits_mit_ocw_6622_6013_motor.py` | no | 3 | 4 |
@@ -58,9 +58,9 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_mit_ocw_6622_ps02_motor.py` | no | 0 | 0 |
 | `test_circuits_mit_ocw_6622_ps03_ps07_motor.py` | no | 1 | 1 |
 | `test_circuits_mit_ocw_6622_ps04_motor.py` | no | 0 | 0 |
-| `test_circuits_motor_vs_ocw_6012.py` | no | 13 | 43 |
+| `test_circuits_motor_vs_ocw_6012.py` | no | 12 | 39 |
 | `test_circuits_ocw_manifiesto.py` | no | 2 | 3 |
-| `test_circuits_parciales_ac_resueltos.py` | no | 18 | 59 |
+| `test_circuits_parciales_ac_resueltos.py` | sí | 0 | 0 |
 | `test_circuits_tudelft_et4119.py` | no | 2 | 8 |
 | `test_circuits_tudelft_et4252.py` | no | 3 | 7 |
 | `test_circuits_tudelft_et4252_motor.py` | no | 1 | 1 |
@@ -68,7 +68,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_upc_discrepancias_oficial_ac2.py` | no | 2 | 3 |
 | `test_circuits_upc_discrepancias_oficial_cce_resueltos.py` | no | 6 | 8 |
 | `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | no | 9 | 10 |
-| `test_circuits_upc_discrepancias_oficial_parciales.py` | no | 2 | 2 |
+| `test_circuits_upc_discrepancias_oficial_parciales.py` | no | 1 | 1 |
 | `test_circuits_upc_discrepancias_oficial_tc.py` | no | 10 | 12 |
 
-Ficheros: 66; con señales: 56; señales: 958; revisados a mano: 2.
+Ficheros: 66; con señales: 55; señales: 888; revisados a mano: 3.

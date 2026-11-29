@@ -1086,7 +1086,9 @@ def calc_mos_q_rs(vdd: str, rg1: str, rg2: str, rd: str, rs: str, k: str, vt: st
         det = f"FUERA DE RANGO: V_DS < V_GS − V_T ⇒ tríodo; la hipótesis de saturación falla ({det})"
     return _res(calc, "K·R_S²·I_D² − (2K·R_S(V_G−V_T)+1)·I_D + K(V_G−V_T)² = 0",
                 {"VG": vg, "raices": info, "ID": i_d, "VGS": vgs, "VDS": vds, "region": region,
-                 "gm": gm, "descartada": [x for x in info if not x["valida"]]},
+                 "gm": gm, "descartada": [x for x in info if not x["valida"]],
+                 # 2026-11-29: lo que entrega la fuente (divisor de puerta + drenador)
+                 "I_fuente": VDD / (R1 + R2) + i_d},
                 f"VDD={vdd}, RG1={rg1}, RG2={rg2}, RD={rd}, RS={rs}, K={k}, Vt={vt}", tr, ok, det,
                 "A", hipotesis=("saturación", "λ = 0", "corriente de puerta nula"))
 

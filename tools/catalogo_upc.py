@@ -7,9 +7,13 @@ Ejecuta los seis ficheros de exámenes y ejercicios resueltos de la UPC con ``--
 prueba por su **examen** (el prefijo del nombre: ``f1213``, ``r13``, ``p1819``, ``0809p``, ``mos``…) y cruza
 cada grupo con los diccionarios ``DISCREPANCIAS`` y ``FUERA`` del propio fichero.
 
-Estado de un grupo: ``fallo`` si alguna prueba falla; ``discrepa (declarada)`` si una clave de
-``DISCREPANCIAS`` casa con el grupo por nombre normalizado (solo letras y dígitos, minúsculas); si no,
-``coincide``. ``FUERA`` se lista aparte (sin prueba). Las discrepancias que no casan con ningún grupo por
+Estado de un grupo: ``fallo`` si alguna prueba falla; ``parcial`` si una clave de ``PARCIALES`` casa
+con el grupo (2026-11-29, regla 11 revisada: la prueba aún hace parte del trabajo; no cuenta como
+resuelto por el motor; si además casa una discrepancia, ``parcial; discrepa``); ``discrepa
+(declarada)`` si una clave de ``DISCREPANCIAS`` casa con el grupo por nombre normalizado (solo
+letras y dígitos, minúsculas); si no, ``coincide``. Un fichero que todavía **no** se ha revisado con
+la regla 11 de 2026-11-29 (ver ``tools/auditoria_regla11.py``, ``AUDITADOS``) lleva la marca «sin
+revisar»: su ``coincide`` no significa «resuelto por el motor». ``FUERA`` se lista aparte (sin prueba). Las discrepancias que no casan con ningún grupo por
 nombre se listan como «sin grupo» (la asociación por nombre es aproximada: no se ocultan).
 
 Límites: un grupo es un examen o una parte de él, no un apartado (las pruebas agrupan apartados de forma
@@ -81,14 +85,22 @@ def _grupo(nombre: str) -> str:
 
 def _dicts(ruta: Path) -> tuple:
     arbol = ast.parse(ruta.read_text(encoding="utf-8"))
-    out = {"DISCREPANCIAS": {}, "FUERA": {}}
+    out = {"DISCREPANCIAS": {}, "FUERA": {}, "PARCIALES": {}}
     for nodo in arbol.body:
         if isinstance(nodo, ast.Assign) and len(nodo.targets) == 1 and isinstance(nodo.targets[0], ast.Name) \
                 and nodo.targets[0].id in out and isinstance(nodo.value, ast.Dict):
             for k in nodo.value.keys:
                 if isinstance(k, ast.Constant) and isinstance(k.value, str):
                     out[nodo.targets[0].id][k.value] = True
-    return tuple(out["DISCREPANCIAS"]), tuple(out["FUERA"])
+    return tuple(out["DISCREPANCIAS"]), tuple(out["FUERA"]), tuple(out["PARCIALES"])
+
+
+def _auditados() -> tuple:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("auditoria_regla11", RAIZ / "tools" / "auditoria_regla11.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.AUDITADOS
 
 
 def _ejecuta() -> dict:
@@ -119,7 +131,8 @@ def catalogo() -> str:
               "escribe a mano). Ver el docstring de la herramienta para qué significa cada estado y sus límites.", ""]
     total = defaultdict(int)
     for fichero, titulo in FICHEROS.items():
-        disc, fuera = _dicts(RAIZ / "tests" / fichero)
+        disc, fuera, parc = _dicts(RAIZ / "tests" / fichero)
+        revisado = fichero in _auditados()
         grupos: dict = defaultdict(list)
         for nombre, estado in res.get(fichero, []):
             if any(m in nombre for m in _META):
@@ -129,20 +142,26 @@ def catalogo() -> str:
         filas = []
         for g, pruebas in sorted(grupos.items()):
             casan = [k for k in disc if _casa(k, g, pruebas)]
+            parciales = [k for k in parc if _casa(k, g, pruebas)]
             usadas.update(casan)
             if any(e == "falla" for _p, e in pruebas):
                 estado = "fallo"
+            elif parciales:
+                estado = "parcial; discrepa" if casan else "parcial"
             elif casan:
                 estado = "discrepa (declarada)"
             else:
-                estado = "coincide"
+                estado = "coincide" if revisado else "coincide (sin revisar)"
+            casan = casan + [f"PARCIAL {x}" for x in parciales]
             n = len(pruebas)
             filas.append(f"| `{g}` | {n} | {estado} | {'; '.join(casan) or '—'} |")
             if "SIN solución" not in titulo:
                 total[estado] += 1
         sin_grupo = [k for k in disc if k not in usadas]
-        lineas += [f"## {titulo}", "", f"`tests/{fichero}`", "",
-                   "| Examen (grupo) | Pruebas | Estado | Discrepancias que casan |", "|---|---|---|---|", *filas, ""]
+        marca = "revisado con la regla 11 del 2026-11-29" if revisado else \
+            "**sin revisar** con la regla 11 del 2026-11-29: «coincide» no significa «resuelto por el motor»"
+        lineas += [f"## {titulo}", "", f"`tests/{fichero}` ({marca})", "",
+                   "| Examen (grupo) | Pruebas | Estado | Discrepancias y parciales que casan |", "|---|---|---|---|", *filas, ""]
         if fuera:
             lineas += ["Fuera (sin prueba, con su motivo en el fichero): " + "; ".join(f"`{k}`" for k in fuera), ""]
         if sin_grupo:

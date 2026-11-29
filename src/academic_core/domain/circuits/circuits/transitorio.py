@@ -133,6 +133,34 @@ class SolucionTransitorio:
         """False si algún tramo se antitransformó por la vía numérica."""
         return all(tr.exacto for tr in self.tramos)
 
+    def amplitud(self, tramo: int) -> Fraction:
+        """2026-11-29: x∞ − x(t_ini⁺) del tramo ``tramo`` (primer orden)."""
+        tr = self.tramos[tramo]
+        if tr.xinf is None:
+            raise EntradaInvalida("el tramo no tiende a un valor final")
+        return tr.xinf - Fraction(tr.x0)
+
+    def dual(self, tramo: int, en: str = "inicio") -> Fraction:
+        """2026-11-29: la magnitud **dual** del almacenador en un extremo del tramo ``tramo``
+        (0, 1…): i_C = (x∞ − x)/R_th para un condensador, v_L = R_th·(x∞ − x) para una bobina,
+        con ``en`` = ``"inicio"`` (t_ini⁺, x = x0) o ``"fin"`` (t_fin⁻, x = x(t_fin)). Solo tramos
+        de primer orden (con R_th); el resto, ``EntradaInvalida``. Exacta salvo la exponencial
+        de ``"fin"`` (50 cifras)."""
+        tr = self.tramos[tramo]
+        if tr.rth is None or tr.xinf is None:
+            raise EntradaInvalida("la magnitud dual solo está definida en tramos de primer orden")
+        if en == "inicio":
+            x = Fraction(tr.x0)
+        elif en == "fin":
+            if tr.t_fin is None:
+                raise EntradaInvalida("el último tramo no tiene fin")
+            x = Fraction(self.evalua(tr.t_fin))
+        else:
+            raise EntradaInvalida(f"en = {en!r}: «inicio» o «fin»")
+        if self.tipo == "C":
+            return (tr.xinf - x) / tr.rth
+        return tr.rth * (tr.xinf - x)
+
     def evalua(self, t) -> Decimal:
         """x(t) en el tramo que toca (Decimal 50 dígitos si hay subida)."""
         from academic_core.domain.circuits.circuits.contrato import (

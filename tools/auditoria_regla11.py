@@ -5,7 +5,9 @@ Uso (desde la raíz):  python tools/auditoria_regla11.py [--write]
 
 Recorre los ficheros de exámenes oficiales de Circuitos (``tests/test_circuits*`` cuyo nombre o
 contenido es de examen, la misma regla que la marca local-only de CI-16) y, en cada función de
-prueba cuyo nombre **no** contiene ``parcial``, señala:
+prueba cuyo nombre **no** contiene ``parcial`` ni ``oraculo`` (comprobación independiente que no
+es la comparación con la solución oficial: forma cerrada, cadena de redondeos de la resolución…),
+señala:
 
 * ``dato calculado``: una asignación, o un argumento de llamada, con aritmética (``+ - * / **``)
   entre números o nombres; es decir, la prueba deriva un dato en vez de transcribirlo;
@@ -14,8 +16,9 @@ prueba cuyo nombre **no** contiene ``parcial``, señala:
 * ``búsqueda``: un bucle ``for``/``while`` dentro de la prueba (bisecciones, barridos).
 
 No cuentan: multiplicar o dividir por una potencia de 10 (cambio de unidad de presentación), los
-literales negativos, ``Fraction(a, b)``/``F(a, b)`` y la aritmética dentro de ``pytest.approx`` o de
-una ``lambda`` (la respuesta oficial transcrita como función).
+literales negativos, concatenar texto, ``Fraction(a, b)``/``F(a, b)`` y la aritmética dentro de
+``pytest.approx``, de una ``lambda`` o de ``oficial(...)`` (la respuesta oficial transcrita como
+función o como la expresión que imprime la solución).
 
 **Límites.** Es una heurística sintáctica: no ve una cuenta escondida en una función auxiliar sin
 prueba, ni distingue una transcripción legítima de una deducción si las dos son literales. Una
@@ -39,6 +42,7 @@ _SALIDAS = {"valor", "tensiones", "corrientes", "equivalente", "solucion", "exac
 AUDITADOS = (
     "test_circuits_mit_ocw_601sc_motor.py",
     "test_circuits_mit_ocw_6012_final_fall05_motor2.py",
+    "test_circuits_parciales_ac_resueltos.py",
 )
 
 
@@ -60,6 +64,13 @@ def _es_unidad(b: ast.BinOp) -> bool:
     return isinstance(b.op, (ast.Mult, ast.Div)) and (_potencia_de_10(b.right) or _potencia_de_10(b.left))
 
 
+def _es_texto(b: ast.BinOp) -> bool:
+    """Concatenar texto (``"V1 in 0 1\\n" + cuerpo``) no es aritmética."""
+    return isinstance(b.op, ast.Add) and any(
+        (isinstance(x, ast.Constant) and isinstance(x.value, str)) or isinstance(x, ast.JoinedStr)
+        for x in (b.left, b.right))
+
+
 def _toca_salida(n) -> bool:
     for x in ast.walk(n):
         if isinstance(x, ast.Attribute) and x.attr in _SALIDAS:
@@ -77,9 +88,9 @@ def _binops(n, excluye_lambda=True):
         if isinstance(x, ast.Call):
             f = x.func
             nombre = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
-            if nombre in ("approx", "F", "Fraction", "Decimal", "D", "q"):
+            if nombre in ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial"):
                 continue
-        if isinstance(x, ast.BinOp) and not _es_unidad(x):
+        if isinstance(x, ast.BinOp) and not _es_unidad(x) and not _es_texto(x):
             yield x
         pila.extend(ast.iter_child_nodes(x))
 
@@ -88,7 +99,8 @@ def senales(ruta: Path) -> list:
     arbol = ast.parse(ruta.read_text(encoding="utf-8"))
     out = []
     for f in arbol.body:
-        if not isinstance(f, ast.FunctionDef) or not f.name.startswith("test_") or "parcial" in f.name:
+        if (not isinstance(f, ast.FunctionDef) or not f.name.startswith("test_") or "parcial" in f.name
+                or "oraculo" in f.name):
             continue
         if f.name == "test_catalogo_cuenta_honestamente":
             continue
@@ -102,7 +114,7 @@ def senales(ruta: Path) -> list:
                     break
             elif isinstance(x, ast.Call):
                 fn = x.func.attr if isinstance(x.func, ast.Attribute) else getattr(x.func, "id", "")
-                if fn in ("approx", "F", "Fraction", "Decimal", "D", "q"):
+                if fn in ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial"):
                     continue
                 for a in [*x.args, *(k.value for k in x.keywords)]:
                     if isinstance(a, ast.JoinedStr):
