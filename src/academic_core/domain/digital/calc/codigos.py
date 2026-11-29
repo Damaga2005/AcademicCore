@@ -262,12 +262,27 @@ def codigo(palabras: list[str]) -> Resultado:
                 cerca = [p for p in ps if sum(x != y for x, y in zip(w, p)) <= 1]
                 if len(cerca) > 1 and w not in ambiguas:
                     ambiguas.append(w)
-    res.datos.update(dmin=dmin, detecta=detecta, corrige=corrige, ambiguas=sorted(ambiguas))
+    # Lineal (binario) ⇔ cerrado para ⊕: con a ⊕ a = 0 incluye la palabra nula.
+    conjunto = set(ps)
+    testigo = next(((a, b) for i, a in enumerate(ps) for b in ps[i:]
+                    if format(int(a, 2) ^ int(b, 2), f"0{n}b") not in conjunto), None)
+    lineal = testigo is None
+    if lineal:
+        res.pasos.append("lineal: la suma ⊕ de dos palabras cualesquiera es otra palabra")
+    else:
+        a, b = testigo
+        res.pasos.append(f"no lineal: {a} ⊕ {b} = {format(int(a, 2) ^ int(b, 2), f'0{n}b')} "
+                         "no es una palabra del código")
+    res.datos.update(dmin=dmin, detecta=detecta, corrige=corrige, ambiguas=sorted(ambiguas),
+                     lineal=lineal, testigo_no_lineal=testigo)
     if ambiguas:
         res.pasos.append("recibidas con un error que no se pueden corregir: " + ", ".join(sorted(ambiguas)))
     alt = min((int(a, 2) ^ int(b, 2)).bit_count() for i, a in enumerate(ps) for b in ps[i + 1:])
-    return verificar(res, alt == dmin and (corrige >= 1) == (not ambiguas or n > 16),
-                     "unos de a ⊕ b por pares; corrige 1 ⇔ ninguna palabra ambigua")
+    ok_lineal = (all((int(a, 2) ^ int(b, 2)) in {int(p, 2) for p in ps} for a in ps for b in ps)
+                 == lineal)
+    return verificar(res, alt == dmin and (corrige >= 1) == (not ambiguas or n > 16) and ok_lineal,
+                     "unos de a ⊕ b por pares; corrige 1 ⇔ ninguna palabra ambigua; "
+                     "linealidad por enteros")
 
 
 # -- Hamming ----------------------------------------------------------------------------------

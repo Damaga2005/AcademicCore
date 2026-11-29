@@ -33,6 +33,8 @@ verificado sin segundo camino.
 | `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl6_tercera.py -rA -p no:cacheprovider` (cuarta vuelta) | 24 passed |
 | `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` (cuarta vuelta) | 271 passed, 2 xfailed |
 | Todo el laboratorio digital, `tests/test_dl*.py` (21 ficheros, `-n 4`, offscreen; cuarta vuelta) | 876 passed, 2 xfailed, en 2 de 2 ejecuciones |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl6_tercera.py -p no:cacheprovider` (quinta vuelta) | 299 passed, 2 xfailed (274 + 25) |
+| Todo el laboratorio digital, `tests/test_dl*.py` (21 ficheros, `-n 4`, offscreen; quinta vuelta) | 880 passed, 2 xfailed |
 | Workflow `.github/workflows/digital.yml` (Ubuntu x86-64, Windows x86-64, macOS ARM64) | añadido en la segunda vuelta; resultado en §4 |
 | Regresión dirigida, 64 ficheros (DL-0 a DL-6, F8-Q, E0, arquitectura, lienzo, tema, UX/UI; `-n 4`, offscreen) | **2380 passed, 1 xfailed, 0 failed** |
 
@@ -48,10 +50,10 @@ verificado sin segundo camino.
 | DL6-06 | Suma-desplazamiento; Booth radix-2 y radix-4 | `calc/multiplicacion` | producto entero | **todas las parejas** de 2 a 6 bits; recodificación radix-2 = multiplicador | CSUN222-BOOTH-3X7, -3XM7, W552-HW5-P1A/B, PITT0447-E2-Q2, -Q8 (registro a registro) | hecho. **Defecto encontrado por la propia autocomprobación**: Booth radix-2 con M = −2^(n−1) desbordaba el registro A de n bits (−M no cabe); A tiene ahora n + 1 bits |
 | DL6-07 | División restauradora y no restauradora | `multiplicacion.division` | `divmod` | **todas las parejas** de 2 a 6 bits | W552-HW5-P2A/B, PITT0447-E2-Q4 | hecho (sin signo) |
 | DL6-08 | Gray: binario↔Gray, lista reflejada | `calc/codigos` | g = b ⊕ (b >> 1); vecinas a distancia 1 | **todos los valores** hasta 10 bits | MTSU3080-Q8-1/2/3/7 | hecho |
-| DL6-09 | BCD 8421, Aiken, exceso 3, 2-de-5; suma con +6 | `codigos.bcd`, `suma_bcd` | pesos de cada grupo; suma entera | 500 sumas; las 10 cifras en los 4 códigos; Aiken autocomplementario | T01-P5D (2-de-5) + MTSU3080-Q8-7/8 (8421, exceso 3, 2421) | hecho; 2-de-5 con pesos 7-4-2-1-0 (la tabla de 6.004 es el mismo código leído al revés) |
+| DL6-09 | BCD 8421, Aiken, exceso 3, 2-de-5; suma con +6 | `codigos.bcd`, `suma_bcd` | pesos de cada grupo; suma entera | 500 sumas; las 10 cifras en los 4 códigos; Aiken autocomplementario | T01-P5D (2-de-5) + BREMEN-CC1-31A/B (palabras y distancias del 2-de-5) + MTSU3080-Q8-7/8 (8421, exceso 3, 2421) + UTAH1250-PX3-3A (8421) | hecho; 2-de-5 con pesos 7-4-2-1-0 (la tabla de 6.004 es el mismo código leído al revés) |
 | DL6-10 | Paridad par/impar y bidimensional | `codigos.paridad`, `paridad_2d` | `mathlab.codigos.paridad`; el bloque corregido cumple todo | **todo error simple** corregido y **todo doble** detectado con esquina (3 configuraciones × 40 bloques) | T01-P5A, P5B-1..4; W17 4H–K | hecho |
 | DL6-11 | Hamming (n,k) general, (7,4) y SECDED; síndrome | `codigos.hamming_*`, `posicion_por_fallos` | síndrome H·r de `mathlab.codigos.sindrome` | **todo error simple** corregido (k = 1…16) y **todo doble** detectado en SECDED | T01-P6B, CSUN222-Q3-P1..P4 (12,8), MTSU3080-Q8-4/7 (7,4) | hecho |
-| DL6-12 | Distancia de Hamming y capacidad de un código | `codigos.distancia`, `codigo` | unos de a ⊕ b | 300 pares aleatorios | W17 4A–G | hecho; lista las palabras con un error no corregibles |
+| DL6-12 | Distancia de Hamming y capacidad de un código | `codigos.distancia`, `codigo` | unos de a ⊕ b | 300 pares aleatorios | W17 4A–G + BREMEN-CC1-31A/B (no linealidad, matriz de distancias) | hecho; lista las palabras con un error no corregibles; dice si el código es lineal (cerrado para ⊕) y da un par testigo si no lo es (300 subespacios generados + 300 conjuntos al azar) |
 | DL6-13 | CRC: polinomio elegido, LFSR paso a paso, comprobación | `codigos.crc` (+ catálogo CRC-8, CRC-16/ARC, CRC-16/CCITT-FALSE, CRC-32) | división larga mod 2; `mathlab.codigos.crc` sin valor inicial | `binascii.crc32` y `crc_hqx` en 200 mensajes; valores «check» del catálogo; trama con resto 0 | — | hecho **Tercera vuelta**: `division_mod2` (división larga de polinomios mod 2, sin añadir ceros: la comprobación de una trama), contrastada con la aritmética entera en 600 casos y con el CRC del LFSR en 300; trama transmitida en `datos["trama"]`. Casos oficiales TUM-T5-1B..1G y KFUPM540-Q3-B/D: coinciden. |
 | DL6-14 | Checksum | `codigos.checksum` | `mathlab.codigos.checksum16` | cabecera IPv4 de ejemplo (0xB861) | — | hecho (de Internet, 16 bits) |
 | DL6-15 | Coma fija Qm.n, saturación/envoltura, redondeos, error de cuantización | `calc/varias.coma_fija` | decodificar y cota del error | **todos los múltiplos de 1/64** en [−5, 5], 4 redondeos × con/sin signo × 2 desbordamientos | — | hecho; m sin el signo (convenio TI) **Tercera vuelta**: `formato_minimo` (menos bits para un rango y una resolución) frente a la búsqueda exhaustiva en 400 casos, y el rango en `datos["rango"]`. Casos oficiales OAK5736-HW1-P3A..C y P4A: coinciden. La aritmética en coma fija (Oakland 1 y 2) queda fuera de §10. **Cuarta vuelta**: `fx_operacion` (suma, resta, producto y división en coma fija; convenio de anchura deducido de las soluciones de Oakland) contra `Fraction` en 2000 operaciones, y el rango dinámico en dB (`Decimal`, contra `math.log10`). Casos oficiales OAK5736-HW1-P1/P2/P4A-DB y OAK4710-MT-P1/P2: coinciden. |
@@ -119,6 +121,10 @@ Cuarta vuelta (2026-11-29): **5 de 5 detectadas** — la división en coma fija 
 de truncar; el producto con menos bits fraccionarios; la lectura sin complemento a 2; UTF-8
 salta dos bytes en vez de uno; el rango dinámico con el máximo en vez de |mínimo|.
 
+Quinta vuelta (2026-11-29): **4 de 4 detectadas** — `codigo` dice siempre «lineal»; el
+testigo solo mira pares distintos (olvida a ⊕ a = 0); la condición del testigo invertida; una
+palabra del 2-de-5 cambiada (BREMEN-CC1-31A).
+
 ## 4. Lo que no está demostrado
 
 Cerrado el 2026-11-29 (antes figuraba aquí):
@@ -160,7 +166,8 @@ Cerrado en la cuarta vuelta (2026-11-29):
   coinciden.
 
 Sigue sin demostrar:
-- Casos oficiales de suma BCD, 2-de-5 como BCD, división IEEE correctamente redondeada
+- Casos oficiales de suma BCD, la asignación de pesos 7-4-2-1-0 del 2-de-5 (Bremen da
+  las palabras y sus distancias, no qué cifra es cada una), división IEEE correctamente redondeada
   (la única división oficial encontrada usa un convenio que no es IEEE), los modos «hacia
   −∞» y «al más cercano con empates lejos del cero», y la propagación de la carga de un NaN
   en una operación: **no hay** en las fuentes encontradas. Una hoja de UW-Madison (HW5, 3)

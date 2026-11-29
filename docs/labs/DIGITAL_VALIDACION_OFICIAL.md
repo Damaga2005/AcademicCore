@@ -96,6 +96,13 @@ Fuentes de la cuarta vuelta de DL-6 (2026-11-29), descargadas ese día:
 | …/oldexams/exam1-f11-sol.txt (y `exam1-f11.pdf`) | CMU 15-213 2011, problema 3: lo mismo con otros valores | `ae9993eb33bc79c2043fc448cfb076e630b599329e7331bb85cbdcfb7452acc2` (enunciado `72a660b303b301e3da4f3cfbf1ad2ad63dec9bc80363b64459e56f69475889f1`) |
 | …/oldexams/exam1-f12-sol.txt (y `exam1-f12.pdf`) | CMU 15-213 2012, problema 3: dos formatos de 6 bits con signo, redondeo al par | `00bd0e65e4ef22714d1ff6a91082df0bf54f9edc4f7c1acf840231782eb9870a` (enunciado `ca502df71c2d381dbe905080d49a5d72f277d5d81ef7793ecbe211665c65266a`) |
 
+Fuentes de la quinta vuelta de DL-6 (2026-11-29), descargadas ese día:
+
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://www.ant.uni-bremen.de/sixcms/media.php/102/12709/cc1_solutions.pdf | Universität Bremen, *Channel Coding I*, soluciones de los ejercicios (SS 2015), 3.1: las 10 palabras del código 2-de-5, su no linealidad y la matriz de distancias de Hamming | `85db432044e6d1e4eb6cd393ea805dc8d220c4821cd6ceed0f8932c4d89eac79` |
+| https://ctools.ece.utah.edu/ECE1250/ECE1250_PracticeEx3p3asoln.pdf | University of Utah ECE 1250, solución del Practice Exam #3, Prob 3a: A3 + 7F en BCD y en binario | `687c93afb8ab9a139566ba93513ceb9933f32595451eff87f5f5732916acf04e` |
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -188,8 +195,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 242 |
-| Con soporte y coinciden | 240 |
+| En el alcance | 245 |
+| Con soporte y coinciden | 243 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 25 grupos |
@@ -477,6 +484,9 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `CMU213-F10-P2` | CMU 15-213 (2010), 2 | 1, 12, 11, 1/8, 7/32 en 3+2 bits, redondeo al par | 01100, 11010, 11010 (12), 00010 (subnormal), 00100 (1/4) | iguales | DL-6 calculadora | coincide |
 | `CMU213-F11-P3` | CMU 15-213 (2011), 3 | 3, 9, 3/16, 15/2 en 3+2 bits | 10010, 11000 (8), 00011 (subnormal), 11000 (8) | iguales | DL-6 calculadora | coincide |
 | `CMU213-F12-P3` | CMU 15-213 (2012), 3 | 1, 1/2, 11/8 en s+3+2 y s+2+3 bits | A: 0 011 00, 0 010 00, 0 011 10; B: 0 01 000, 0 00 100 (subnormal), 0 01 011 | iguales | DL-6 calculadora | coincide |
+| `BREMEN-CC1-31A` | Bremen *Channel Coding I* (SS 2015), 3.1 a) | código 2-de-5 | 10 palabras (11000 … 00011); no lineal: 11000 ⊕ 00011 = 11011 no es palabra | el conjunto de `bcd(d, "2de5")` para d = 0…9 es el mismo; `codigo` dice «no lineal» | DL-6 calculadora | coincide |
+| `BREMEN-CC1-31B` | Bremen (SS 2015), 3.1 b) | distancias entre las 10 palabras | matriz 10 × 10; cada palabra tiene 6 vecinas a distancia 2 y 3 a distancia 4 | la misma matriz (`distancia`), d_min = 2 | DL-6 calculadora | coincide |
+| `UTAH1250-PX3-3A` | Utah ECE 1250, Practice Exam #3, 3a | A3 + 7F (hex) en BCD y en binario | 290 = 0010 1001 0000 BCD; 1 0010 0010 | 0x122 = 290; 0010 1001 0000; 100100010 | DL-6 calculadora | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -535,7 +545,8 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
   temporización y la decodificación de subnormales, double y NaN; en la cuarta, aritmética en
   coma fija, rango dinámico, UTF-8, la codificación de subnormales, el redondeo hacia arriba,
   el truncado y una operación con un subnormal. **Sin caso oficial** siguen la suma BCD, el
-  código 2-de-5 como BCD, la división IEEE correctamente redondeada, los modos «hacia −∞» y
+  la asignación de pesos 7-4-2-1-0 del código 2-de-5 (en la quinta vuelta entran sus 10
+  palabras, su no linealidad y sus distancias, de Bremen, y una codificación BCD de Utah), la división IEEE correctamente redondeada, los modos «hacia −∞» y
   «al más cercano, empates lejos del cero», y la propagación de la carga de un NaN en una
   operación (búsquedas del 2026-11-29: apuntes sin solución, soluciones de pago o de usuarios;
   las páginas de deberes de Iowa State rechazan la descarga automática); se validan con

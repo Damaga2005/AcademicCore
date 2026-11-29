@@ -704,6 +704,7 @@ def _dl6(cid):
     casos.update(_otras())
     casos.update(_tercera())
     casos.update(_cuarta())
+    casos.update(_quinta())
     return casos[cid]
 
 
@@ -1159,6 +1160,40 @@ def _cuarta():
     }
 
 
+def _quinta():
+    """Quinta vuelta de DL-6 (2026-11-29): código 2-de-5 (Universität Bremen, Channel Coding I,
+    soluciones SS 2015, ejercicio 3.1) y codificación BCD de una suma hexadecimal (University of
+    Utah ECE 1250, Practice Exam #3, Prob 3a)."""
+    from academic_core.domain.digital.calc import bases as B
+    from academic_core.domain.digital.calc import codigos as C
+
+    # Orden de la tabla de la solución (índices 1…10) y su matriz de distancias.
+    palabras = ["11000", "10100", "10010", "10001", "01100",
+                "01010", "01001", "00110", "00101", "00011"]
+    matriz = ["0222222444", "2022244224", "2202424242", "2220442422", "2244022224",
+              "2424202242", "2442220422", "4224224022", "4242242202", "4422422220"]
+
+    def bremen_a():
+        r = C.codigo(palabras)
+        motor = {C.bcd(str(d), "2de5").valor for d in range(10)}
+        return (motor == set(palabras) and r.datos["lineal"] is False
+                and C.codigo(["11000", "00011", "11011"]).datos["lineal"] is False
+                and "11011" not in motor)
+
+    def bremen_b():
+        d = [[int(C.distancia(a, b).valor) for b in palabras] for a in palabras]
+        return (d == [[int(c) for c in fila] for fila in matriz]
+                and all(fila.count(2) == 6 and fila.count(4) == 3 for fila in d)
+                and C.codigo(palabras).datos["dmin"] == 2)
+
+    def utah():
+        suma = B.aritmetica("A3", "7F", "+", 16)
+        return (suma.datos["valor"] == 290 and C.bcd("290").valor == "0010 1001 0000"
+                and B.convertir(suma.valor, 16, 2).valor == "100100010")
+
+    return {"BREMEN-CC1-31A": bremen_a, "BREMEN-CC1-31B": bremen_b, "UTAH1250-PX3-3A": utah}
+
+
 def _cap(r):
     return r.datos["dmin"], r.datos["detecta"], r.datos["corrige"]
 
@@ -1210,7 +1245,8 @@ DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37"
            "OAK4710-MT-P3B", "OAK4710-MT-P3C", "OAK4710-MT-P3D-SIG", "UBC3525-A1-14-Q3",
            "UBC3525-A1-14-Q4", "UBC3525-S1-15-Q3", "UBC3525-S1-15-Q4", "UBC3525-EX-17-1",
            "UBC3525-M1-18-2", "UBC3525-S1-18-3", "UBC3525-Q1-20-3", "UBC3525-M1-22-2",
-           "UBC3525-Q1-22-1", "CMU213-F05-P2", "CMU213-F10-P2", "CMU213-F11-P3", "CMU213-F12-P3"]
+           "UBC3525-Q1-22-1", "CMU213-F05-P2", "CMU213-F10-P2", "CMU213-F11-P3", "CMU213-F12-P3",
+           "BREMEN-CC1-31A", "BREMEN-CC1-31B", "UTAH1250-PX3-3A"]
 
 
 _DL6_DISCREPA = {

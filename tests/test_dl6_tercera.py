@@ -8,6 +8,7 @@ Cada función nueva se contrasta con un oráculo escrito aquí, distinto del cam
 
 from __future__ import annotations
 
+import functools
 import itertools
 import random
 from fractions import Fraction
@@ -321,3 +322,36 @@ def test_rango_dinamico_db():
             u = V.coma_fija("0", m, n, con_signo=False).datos
             assert abs(float(u["rango_dinamico_db"]) - 20 * math.log10(2 ** (m + n) - 1)) < 1e-4 \
                 if 2 ** (m + n) > 1 else u["rango_dinamico_db"] is None
+
+
+def test_linealidad_de_un_codigo_frente_al_subespacio_generado():
+    """Oráculo: un código generado por una matriz (todas las combinaciones ⊕ de sus filas,
+    con enteros) es lineal; quitarle una palabra no nula lo deja de ser; y en conjuntos al azar
+    la respuesta coincide con la definición (cierre para ⊕ comprobado aquí con enteros)."""
+    rnd = random.Random(31)
+    for _ in range(300):
+        n, k = rnd.randrange(3, 9), rnd.randrange(1, 4)
+        filas = [rnd.randrange(1, 2 ** n) for _ in range(k)]
+        span = sorted({0} | {
+            functools.reduce(lambda x, y: x ^ y, comb, 0)
+            for r in range(1, k + 1) for comb in itertools.combinations(filas, r)})
+        if len(span) < 4:
+            continue
+        palabras = [format(v, f"0{n}b") for v in span]
+        r = C.codigo(palabras)
+        assert r.verificado is True and r.datos["lineal"] is True
+        assert r.datos["testigo_no_lineal"] is None
+        quitada = palabras[:]
+        quitada.remove(format(rnd.choice([v for v in span if v]), f"0{n}b"))
+        q = C.codigo(quitada)
+        assert q.datos["lineal"] is False
+        a, b = q.datos["testigo_no_lineal"]
+        assert format(int(a, 2) ^ int(b, 2), f"0{n}b") not in quitada
+    for _ in range(300):
+        n = rnd.randrange(2, 7)
+        palabras = sorted({format(rnd.randrange(2 ** n), f"0{n}b") for _ in range(rnd.randrange(2, 9))})
+        if len(palabras) < 2:
+            continue
+        ints = {int(p, 2) for p in palabras}
+        cerrado = all((x ^ y) in ints for x in ints for y in ints)
+        assert C.codigo(palabras).datos["lineal"] is cerrado

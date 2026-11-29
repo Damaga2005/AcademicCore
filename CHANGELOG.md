@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-6: quinta vuelta (código 2-de-5, linealidad, BCD)
+
+- Motor: `codigos.codigo` dice si el código es lineal (cerrado para ⊕) y, si no, da un par
+  testigo; el sello lo comprueba con enteros.
+- Regla 11: **3 casos oficiales nuevos** (Universität Bremen, *Channel Coding I*, soluciones
+  SS 2015, 3.1; University of Utah ECE 1250, Practice Exam #3, 3a): las 10 palabras del
+  2-de-5, su no linealidad, su matriz de distancias y una codificación BCD. **Coinciden
+  todos**; catálogo 245 en el alcance, 243 coinciden, 2 discrepan.
+- `test_dl6_tercera.py`: linealidad frente a subespacios generados y a la definición;
+  4 de 4 mutaciones detectadas.
+- Siguen sin caso oficial: suma BCD, los pesos del 2-de-5, división IEEE correctamente
+  redondeada, los modos hacia −∞ y empates lejos del cero, y la carga de un NaN.
+
 ## 2026-11-29 - Diseño Digital, DL-6: cuarta vuelta (coma fija aritmética, UTF-8, subnormales, redondeos)
 
 - Motor: `varias.fx_operacion` (suma, resta, producto y división en coma fija en binario con
