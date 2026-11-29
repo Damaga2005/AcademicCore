@@ -23,8 +23,8 @@ from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
 from academic_core.domain.circuits.units import parse_quantity as q
 
 CATALOGO = {
-    "A2 P1(a) VC1 = -V2": ("-V2 = -D/(1-D) V1", "motor: sim_transitorio.estacionario"),
-    "A2 P1(b) V2/V1 = D/(1-D)": ("D/(1-D)", "motor: sim_transitorio.estacionario"),
+    "A2 P1(a) VC1 = -V2": ("-V2 = -D/(1-D) V1", "PARCIAL: respuesta simbolica; L, C, R, f, V1 y D los elige la prueba (motor: sim_transitorio.estacionario)"),
+    "A2 P1(b) V2/V1 = D/(1-D)": ("D/(1-D)", "PARCIAL: respuesta simbolica; L, C, R, f, V1 y D los elige la prueba (motor: sim_transitorio.estacionario)"),
     "A2 P1(c) solo V1 > 0": ("V1 > 0 only (diodo del MOSFET)", "NO SOPORTADO: con V1 < 0 el disparo con diodo parasito falla cerrado; sin confirmacion"),
 }
 
@@ -58,21 +58,21 @@ def _estado(d, **kw):
 
 
 @pytest.mark.parametrize("d", ["0.3", "0.5", "0.6"])
-def test_p1b_relacion_de_conversion(d):
+def test_p1b_relacion_de_conversion_parcial(d):
     e = _estado(d)
     dd = float(d)
     assert float(e["C2"]) / 12.0 == pytest.approx(dd / (1 - dd), rel=1e-2)       # oficial: V2/V1 = D/(1-D)
 
 
 @pytest.mark.parametrize("d", ["0.3", "0.5", "0.6"])
-def test_p1a_tension_de_c1(d):
+def test_p1a_tension_de_c1_parcial(d):
     e = _estado(d)
     assert float(e["C1"]) == pytest.approx(-float(e["C2"]), rel=1e-2)             # oficial: VC1 = -V2
     dd = float(d)
     assert float(e["C1"]) == pytest.approx(-dd / (1 - dd) * 12.0, rel=1e-2)       # o -D/(1-D) V1
 
 
-def test_p1_con_el_diodo_parasito_y_v1_positivo_sigue_valiendo():
+def test_p1_con_el_diodo_parasito_y_v1_positivo_sigue_valiendo_parcial():
     e = _estado("0.5", diodo_parasito=True)
     assert float(e["C2"]) / 12.0 == pytest.approx(1.0, rel=1e-2)
 
@@ -86,4 +86,5 @@ def test_p1c_v1_negativo_no_es_admisible():
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (2, 1) and len(CATALOGO) == 3
+    par = [k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")]
+    assert (len(ok), len(par), len(ns)) == (0, 2, 1) and len(CATALOGO) == 3

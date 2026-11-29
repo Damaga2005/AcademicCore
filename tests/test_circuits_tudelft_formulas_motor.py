@@ -3,6 +3,8 @@
 """TU Delft ET4252 (Q1 VCO, Q2(b) circuitos translineales, Q3 integradores DTL) y ET4119 (P1.3 condensador, THD) resueltos por el MOTOR (Math Lab ``complejo``/``resolver``) y comparados
 con las cifras impresas en las soluciones de los examenes (regla 11; fuentes en docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md, seccion TU Delft).
 
+Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»): TODO el fichero es PARCIAL (y aqui, no en
+``test_circuits_tudelft_et4252.py``, retirado por repetir Q1-Q3, constan los apartados de ET4252 de formula).
 Alcance honesto: no hay calculadora de dominio de VCO, translineales ni DTL; el Math Lab evalua la cadena de formulas impresa o resuelve la ecuacion de lazo/transferencia (despeje de Iout)
 y se compara con lo impreso. Las ecuaciones usan letras sueltas (el Math Lab lee ``CU`` como C·U). Tolerancias: 6 % en el VCO (cifras impresas a 2 cifras), la de la ultima cifra en el resto.
 """
@@ -15,7 +17,7 @@ import pytest
 from _ml_eval import calc, ev, evr, resuelve
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 
-CATALOGO = {k: ("formulas impresas", "motor: Math Lab") for k in (
+CATALOGO = {k: ("formulas impresas", "PARCIAL: la prueba escribe la cadena de formulas o la ecuacion de la solucion; el Math Lab solo la evalua o despeja") for k in (
     "ET4252 Q1 VCO x4", "ET4252 Q1 Q total y tolerancias", "ET4252 Q2(b) x4", "ET4252 Q3 DTL (2 despejes)", "ET4119 P1.3", "ET4119 THD")}
 KT = "1.38e-23*300"
 VT = 0.0259
@@ -39,14 +41,14 @@ EXAMENES = {
 
 
 @pytest.mark.parametrize("examen", sorted(EXAMENES))
-def test_q1_vco_cifras_impresas(examen):
+def test_q1_vco_cifras_impresas_parcial(examen):
     args, impresos = EXAMENES[examen]
     for calculado, impreso in zip(_vco(*args), impresos):
         assert abs(calculado - impreso) / impreso < 0.06, (examen, calculado, impreso)
 
 
 @pytest.mark.parametrize("examen", sorted(EXAMENES))
-def test_q1_vco_ganancia_de_lazo_y_amplitud(examen):
+def test_q1_vco_ganancia_de_lazo_y_amplitud_parcial(examen):
     args, _ = EXAMENES[examen]
     gtk, _, _, itail = _vco(*args)
     assert evr(f"2*{itail!r}/(pi*{gtk!r})") == pytest.approx(0.4, rel=1e-9)                # vs = 2 Itail/(pi GTK) = 0,4 V
@@ -54,14 +56,14 @@ def test_q1_vco_ganancia_de_lazo_y_amplitud(examen):
     assert ganancia >= 1 and abs(ganancia - 6.08) < 0.1                                     # = pi vs/(8 VT) = 6,07: impreso 6,1; 6,0; -; 6
 
 
-def test_q1_vco_el_factor_de_ruido_es_1_mas_A():
+def test_q1_vco_el_factor_de_ruido_es_1_mas_A_parcial():
     args, impresos = EXAMENES["2007-08-30"]
     f0, pn, df, vs, q_tk, a, k_c = args
     mal = _vco(f0, pn, df, vs, q_tk, a - 1, k_c)[0]                                         # usar A en vez de (1 + A)
     assert abs(mal - impresos[0]) / impresos[0] > 0.1
 
 
-def test_q1_q_total_de_la_tanque_y_tolerancias():
+def test_q1_q_total_de_la_tanque_y_tolerancias_parcial():
     assert evr("1/(1/30+3/(4*40))") == pytest.approx(19.2, rel=1e-12)                       # 2007
     q09 = evr("1/(1/15+7/(8*30))")
     assert q09 == pytest.approx(240 / 23, rel=1e-12) and abs(q09 - 10.43) < 0.01 and abs(q09 - 10) / 10 < 0.05
@@ -73,7 +75,7 @@ def test_q1_q_total_de_la_tanque_y_tolerancias():
     assert abs(abs(evr("1/1.21-1")) - 0.20) < 0.03 and abs(abs(evr("1/0.81-1")) - 0.20) < 0.04   # «aprox. 20 %»
 
 
-def test_q2b_translineales():
+def test_q2b_translineales_parcial():
     assert evr("sqrt(5^2-3^2)") == 4.0                                                      # 2007: Io = sqrt(I1^2 - I2^2) con (5, 3)
     iout = evr("sqrt(4*2^2+3^2)")                                                           # 2008-01: Iout = sqrt(4 Io^2 + Iin^2)
     assert iout == 5.0 and evr("(5-3)/2") == 1.0 and evr(f"{VT}/((1+4)*1e-3)") == pytest.approx(5.18, abs=0.01)   # I1 = 1, I2 = 4 mA, RL = 5,18
@@ -83,7 +85,7 @@ def test_q2b_translineales():
 
 
 @pytest.mark.parametrize("zz,pp,cc", [(3, 1, 2), (5, 2, 7)])
-def test_q3_despejes_de_iout(zz, pp, cc):
+def test_q3_despejes_de_iout_parcial(zz, pp, cc):
     # (1) (Iin + (Ip/Iz) Iout) Iz = Ip Iout + C UT s Iout -> Iout/Iin = Iz/(s C UT)   (letras: I = Iin, O = Iout, Z = Iz, P = Ip, C = C·UT, s)
     r = calc("resolver", {"ecuacion": f"(I+({pp}/{zz})*O)*{zz}={pp}*O+s*{cc}*O", "var": "O"}, ("verificado",)).exacto[0]
     e = mx.parse(r.split("=", 1)[1].replace("·", "*"))
@@ -96,7 +98,7 @@ def test_q3_despejes_de_iout(zz, pp, cc):
         assert mx.valor_real(e, {"I": 1.0, "s": s}) == pytest.approx(1 / (1 + s * cc / zz), rel=1e-9)
 
 
-def test_et4119_p1_3_condensador_por_balance_de_carga():
+def test_et4119_p1_3_condensador_por_balance_de_carga_parcial():
     L, io, d1, vin, vo, ts = "78.75e-6", "4", "0.307", "200", "500", "1/20e3"
     t1 = evr(f"{d1}*{ts}")
     assert t1 * 1e6 == pytest.approx(15.37, abs=0.05)                                        # impreso t1 = 15,37 us
@@ -108,10 +110,10 @@ def test_et4119_p1_3_condensador_por_balance_de_carga():
     assert evr(f"{q!r}/(0.02*{vo})") * 1e6 == pytest.approx(16.111, abs=0.1)                 # impreso: 16,111 uF
 
 
-def test_et4119_resultados_aritmeticos():
+def test_et4119_resultados_aritmeticos_parcial():
     assert evr("(120/300+1)/2") == pytest.approx(0.7, rel=1e-12)                             # puente completo D = (Vo/Vd + 1)/2
     assert evr("sqrt(2/3-6/pi^2)*pi/sqrt(6)") == pytest.approx(0.311, abs=5e-4)   # THD del rectificador trifasico
 
 
 def test_catalogo_cuenta_honestamente():
-    assert len(CATALOGO) == 6
+    assert len(CATALOGO) == 6 and all(v[1].startswith("PARCIAL") for v in CATALOGO.values())

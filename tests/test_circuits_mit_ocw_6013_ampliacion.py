@@ -40,13 +40,12 @@ from academic_core.domain.circuits.mna.transient import (
 from academic_core.domain.circuits.rf import lines as L
 from academic_core.domain.circuits.units import parse_quantity as q
 
-INVENTARIO = {
-    "PS2": "no sirve: fasores/ondas planas", "PS3.1(a)(b)": "probado (sympy)", "PS3.1(c)": "probado (aritmetica impresa)",
-    "PS3.2": "probado (aritmetica)", "PS3.3": "probado (no relativista y relativista)", "PS3.4(a)-(c),(e)": "probado (sympy)",
-    "PS4.3(a)(b)": "probado con el motor MNA", "PS4.3(c)": "probado (aritmetica)", "PS4.3(d)": "probado con transitorio MNA",
-    "PS4 resto": "no probado", "PS5/PS9/PS11/PS12": "no sirven: ondas/optica/antenas/laser",
-    "Quiz1 P4": "probado", "Quiz1 P1-P3": "no probado", "Quiz2 P2,P3": "probado", "Quiz2 P1": "no probado: figura",
-}
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»): PS4.3 es un problema de campos (dos laminas con
+# conductividades); el modelo de dos pares RC y sus valores normalizados (1 ohm, 10 ohm, 1 F) los pone la prueba: todo PS4.3 es PARCIAL
+# y su registro esta en ``test_circuits_mit_ocw_6013_6622_motor2.py``. Aqui queda PS4.3(a) (PARCIAL: frecuencia elegida por la prueba
+# para «muy alta frecuencia») y comprobaciones del motor que no son la comparacion oficial (``*_oraculo``).
+CATALOGO = {"PS4.3(a)": "PARCIAL"}
+PARCIALES = set(CATALOGO)
 
 MU0 = 4e-7 * math.pi
 EPS0 = 8.854187817e-12
@@ -77,21 +76,12 @@ def _v(res, nodo):
     return next(n.voltage for n in res.node_voltages if n.node == nodo).to_base()
 
 
-def test_ps4_3_b_tension_en_el_punto_medio_en_continua():
-    """Impreso: Vm = V Rb/(Ra+Rb) = 1000/1,1 = 909 V (en continua los condensadores son circuito abierto).
-    El solver DC del motor NO admite C (falla cerrado: UNSUPPORTED); se resuelve el circuito equivalente sin C."""
-    res = solve_linear_dc(_rc_serie(True, condensadores=False))
-    assert res.status == SolveStatus.SOLVED, res.diagnostics
-    assert abs(_v(res, "m") - D(10000) / D(11)) < D("1e-9")
-    assert abs(float(_v(res, "m")) - 909.09) < 0.01          # impreso: ≈ 909 V
-
-
-def test_ps4_3_b_el_solver_dc_rechaza_condensadores_fail_closed():
+def test_ps4_3_b_el_solver_dc_rechaza_condensadores_fail_closed_oraculo():
     res = solve_linear_dc(_rc_serie(True))
     assert res.status == SolveStatus.UNSUPPORTED
 
 
-def test_ps4_3_b_regimen_permanente_del_transitorio_con_condensadores():
+def test_ps4_3_b_regimen_permanente_del_transitorio_con_condensadores_oraculo():
     """Misma Vm pero con los condensadores en el circuito: transitorio con fuente de 1000 V, tras 20 tau2 = 200 s (condiciones iniciales coherentes con la fuente: vC1 = 1000, vC2 = 0; solo se da el de C1: dar los dos formaria un lazo redundante de fuentes ideales y el motor falla cerrado)."""
     h = D("0.05")
     cfg = TransientConfig(method="TR", tstop=D(200), h_init=h, h_min=h, h_max=h,
@@ -101,13 +91,13 @@ def test_ps4_3_b_regimen_permanente_del_transitorio_con_condensadores():
     assert abs(float(r.final_state()["m"]) - 10000 / 11) < 1e-3
 
 
-def test_ps4_3_b_mutacion_invertir_las_conductividades_cambia_la_respuesta():
+def test_ps4_3_b_mutacion_invertir_las_conductividades_cambia_la_respuesta_oraculo():
     """Contraejemplo: con Ra = 10 Rb (sigma_a y sigma_b intercambiadas) Vm = 1000/11 ≈ 90,9 V, no 909 V."""
     res = solve_linear_dc(_rc_serie(True, ra="10 ohm", rb="1 ohm", condensadores=False))
     assert abs(_v(res, "m") - D(1000) / D(11)) < D("1e-9")
 
 
-def test_ps4_3_a_capacitancia_total_en_alta_frecuencia():
+def test_ps4_3_a_capacitancia_total_en_alta_frecuencia_parcial():
     """Impreso: Ctotal = Ca Cb/(Ca+Cb) = Ca/2 y a muy alta frecuencia el reparto de tension es 1/2. El motor (``solve_ac``) resuelve el divisor RC a 1e9 rad/s."""
     from academic_core.domain.circuits.ac.solver import solve_ac
     c = _rc_serie(False)
@@ -118,21 +108,8 @@ def test_ps4_3_a_capacitancia_total_en_alta_frecuencia():
     assert abs(complex(float(vm.re), float(vm.im)) / complex(float(vt.re), float(vt.im)) - 0.5) < 1e-6   # Ca = Cb: 1/2
 
 
-def test_ps4_3_c_densidades_superficiales_de_carga():
-    """Impreso: rho_fm = (eps/d)(2 Vm - V) = 9000/11 (eps/d) ≈ 818,2 (eps/d) con Vm del divisor en continua (que resuelve el motor)."""
-    vm = float(_v(solve_linear_dc(_rc_serie(True, condensadores=False)), "m"))
-    coef = 2 * vm - 1000.0
-    assert abs(coef - 9000 / 11) < 1e-9 and abs(coef - 818.2) < 0.05
-
-
-def test_ps4_3_d_tension_inicial_y_pico_tras_cortocircuito_momentaneo():
-    """Impreso: Vm0 = 409,1 V (= (2 Vm - V)/2, con Vm del motor) y pico 285,1 V (lo comprueba el motor en el transitorio de abajo)."""
-    vm = float(_v(solve_linear_dc(_rc_serie(True, condensadores=False)), "m"))
-    assert abs((2 * vm - 1000.0) / 2 - 409.1) < 0.05
-
-
 @pytest.mark.parametrize("metodo", ["TR", "BDF2"])
-def test_ps4_3_d_transitorio_con_el_motor_coincide_con_la_forma_cerrada(metodo):
+def test_ps4_3_d_transitorio_con_el_motor_coincide_con_la_forma_cerrada_oraculo(metodo):
     """El motor (MNA transitorio, sin fuente, condensadores con condicion inicial tras el cortocircuito) debe dar
     V1(t) = Vm0 (e^{-t/tau2} - e^{-t/tau1}) con tau1 = 1, tau2 = 10 y pico 0,6968 Vm0 en t* = tau1 ln(10) 10/9."""
     vm0 = D(9000) / D(22)
@@ -162,8 +139,11 @@ def test_ps4_3_d_transitorio_con_el_motor_coincide_con_la_forma_cerrada(metodo):
 # Quiz 1 P4 y Quiz 2 P2, P3
 # --------------------------------------------------------------------------- #
 
-def test_quiz2_p2_el_motor_rechaza_alpha_negativo_falla_cerrado():
+def test_quiz2_p2_el_motor_rechaza_alpha_negativo_falla_cerrado_oraculo():
     """Limite documentado: `PropagationConstant` exige alpha >= 0 (solo lineas pasivas); una linea con ganancia no se modela."""
     with pytest.raises(ControlError):
         L.PropagationConstant(D("-0.314"), D("62.8"))
 
+
+def test_catalogo_cuenta_honestamente():
+    assert len(PARCIALES) == len(CATALOGO) == 1

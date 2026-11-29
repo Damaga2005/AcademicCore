@@ -20,21 +20,21 @@ import pytest
 from academic_core.domain.circuits.physics.calculadoras import calcular
 
 CATALOGO = {
-    "pset02 3(b)(c)(d)": ("lambda = 31,42 m; v = 1,571e8 m/s; eta = 197,4 ohm", "motor: ona_plana_1d_harmonico_medi"),
+    "pset02 3(b)(c)(d)": ("lambda = 31,42 m; v = 1,571e8 m/s; eta = 197,4 ohm", "PARCIAL: f = w/2pi y n = c k/w los calcula la prueba"),
     "pset02 3(a)": ("f = 5 MHz", "NO SOPORTADO: la frecuencia es dato de entrada del motor"),
     "pset02 1, 2, 4, 5": ("fasores, intensidad en funcion de eta, inductancia coaxial", "NO SOPORTADO: 1 y 5 ilegibles en texto; 2 y 4 simbolicos"),
-    "pset05 5.1(c)": ("r = -1/3, Fr = 1/9", "motor: incidencia_normal_dielectric_reflexio_transmissio"),
-    "pset05 5.1(d)": ("Brewster 63,43 deg", "motor: calculadora_polaritzacio_malus_brewster"),
+    "pset05 5.1(c)": ("r = -1/3, Fr = 1/9", "PARCIAL: n2 = 2 lo deduce la prueba (de eps = 4 eps0)"),
+    "pset05 5.1(d)": ("Brewster 63,43 deg", "PARCIAL: n2 = 2 lo deduce la prueba"),
     "pset05 5.1(a)(b), 5.2": ("lamina de retardo electro-optica, profundidad de penetracion en plasma", "NO SOPORTADO: sin calculadora generica de estos casos"),
     "pset09 9.1(a)(b)(c)": ("fc10 = 12,5 MHz, fc01 = 21,4 MHz, fc11 = 24,8 MHz, lambda_g = 36,18 m", "motor: calculadora_guia_ones_rectangular_i_slab"),
-    "pset09 9.1(d)": ("theta_i = 33,6 deg", "motor: calculadora_guia_ones_rectangular_i_slab (beta) + relacion impresa"),
+    "pset09 9.1(d)": ("theta_i = 33,6 deg", "PARCIAL: theta = atan(beta/ky) en la prueba"),
     "pset09 9.1(e), 9.2...": ("campos de TM11 y resto", "NO SOPORTADO: no leido el resto / campos vectoriales"),
     "pset11": ("antenas sobre un plano conductor, dipolos", "NO SOPORTADO: sin calculadora de imagenes de antenas"),
     "pset12": ("angulo critico, laser, cavidades, acustica", "NO SOPORTADO: faltan los enunciados (las soluciones son telegraficas)"),
 }
 
 
-def test_pset02_p3_onda_plana():
+def test_pset02_p3_onda_plana_parcial():
     omega, k = 1e7 * math.pi, 0.2                                   # de H = x sin(1e7 pi t - 0,2 z) + ...: dato impreso
     c = 3e8
     res = calcular({"operacion": "ona_plana_1d_harmonico_medi",
@@ -45,14 +45,14 @@ def test_pset02_p3_onda_plana():
     assert v["impedancia_intrinseca_ohm"] == pytest.approx(197.4, abs=0.05)      # oficial: 197,4 ohm
 
 
-def test_pset05_51c_reflexion_normal():
+def test_pset05_51c_reflexion_normal_parcial():
     v = calcular({"operacion": "incidencia_normal_dielectric_reflexio_transmissio",
                   "entrada": {"n1": 1.0, "n2": 2.0, "E_inc_pic": 1.0, "z_interficie_m": 0.0, "z_sensor_m": -0.15}}).valores                      # eps_t/eps_0 = 4 (de r = (1-2)/(1+2))
     assert v["rho_reflexio"] == pytest.approx(-1 / 3, abs=1e-6)                    # oficial: r = -1/3
     assert v["reflectancia_R"] == pytest.approx(1 / 9, abs=1e-6)                   # oficial: Fr = 1/9
 
 
-def test_pset05_51d_brewster():
+def test_pset05_51d_brewster_parcial():
     v = calcular({"operacion": "calculadora_polaritzacio_malus_brewster",
                   "entrada": {"tipo": "brewster", "n1": 1.0, "n2": 2.0}}).valores
     assert v["angulo_brewster_deg"] == pytest.approx(63.43, abs=0.005)             # oficial: 63,43 grados
@@ -73,7 +73,7 @@ def test_pset09_corte_y_longitud_de_onda_guiada():
     assert v["lambda_g_m"] == pytest.approx(36.18, abs=0.005)                      # oficial: 36,18 m
 
 
-def test_pset09_angulo_de_incidencia():
+def test_pset09_angulo_de_incidencia_parcial():
     v = _guia(15e6)
     ky = math.pi / 12                                                              # TE10 en a = 12 m (impreso: ky = pi/12)
     theta = math.degrees(math.atan(v["beta_rad_m"] / ky))                          # impreso: tan(theta_i) = kz/ky
@@ -82,5 +82,6 @@ def test_pset09_angulo_de_incidencia():
 
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
+    par = [k for k, x in CATALOGO.items() if x[1].startswith("PARCIAL")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (5, 6) and len(CATALOGO) == 11
+    assert (len(ok), len(par), len(ns)) == (1, 4, 6) and len(CATALOGO) == 11

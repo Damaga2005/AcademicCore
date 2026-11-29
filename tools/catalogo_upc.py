@@ -150,6 +150,8 @@ def catalogo() -> str:
                 estado = "parcial; discrepa" if casan else "parcial"
             elif casan:
                 estado = "discrepa (declarada)"
+            elif "SIN solución" in titulo:
+                estado = "cuadra con la resolución propia (oráculo; sin solución oficial)"
             else:
                 estado = "coincide" if revisado else "coincide (sin revisar)"
             casan = casan + [f"PARCIAL {x}" for x in parciales]

@@ -425,8 +425,50 @@ barrido con `--runxfail` de todos los ficheros de exámenes no encontró otro er
 declarados como tales). Otro: `test_circuits_ejercicios_cce_transitorios.py` no llevaba la marca local-only (D17) ni entraba en la
 auditoría: la regla de nombres de CI-16 buscaba «cce_20»; ahora «_cce_».
 
-**Sin revisar con esta regla** (los recuentos «coincide» de su sección arriba **no** significan «resuelto por el motor»): los ficheros de
-MIT 6.003, 6.012 (salvo `_motor2`), 6.013, 6.101, 6.622 y TU Delft. Inventario de señales (heurística sintáctica, pista para la revisión
-a mano, no veredicto; no ve cuentas escondidas en funciones auxiliares, que se revisan a mano): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md`
-(`python tools/auditoria_regla11.py --write`), 470 señales en 42 de 67 ficheros el 2026-11-29. `tests/test_tools_auditoria_regla11.py`
-exige que los revisados sigan sin señales.
+**MIT y TU Delft, revisados a mano el 2026-11-29 (segunda tanda)** — todos los ficheros de exámenes de 6.003, 6.012, 6.013, 6.101, 6.622
+y TU Delft (y 6.01SC). Recuento por apartado catalogado (cada apartado en un solo fichero; los que se repetían se retiraron o constan como
+«EN OTRO FICHERO»):
+
+| Estado | Apartados |
+|---|---|
+| Resuelto por el motor y coincide | **92** (6.01SC 18; 6.012 39; 6.003 22; 6.101 5; 6.013 1; 6.622 3; TU Delft 4) |
+| PARCIAL (la prueba aún hace parte; no cuenta) | **168**, más 4 PARCIAL y además con discrepancia |
+| DISCREPANCIA declarada (`xfail` estricto con `raises=AssertionError`) | **11** |
+| NO SOPORTADO | **102** |
+| Excluido con motivo | 1 (6.01SC) |
+
+Cómo leerlo: el número de «motor» bajó mucho frente a los recuentos anteriores de esta página porque antes contaba como «motor» cualquier
+prueba que llamara al motor aunque la prueba escribiera la fórmula impresa (ficheros `*_formulas_motor`, `*_mathlab*_motor`), eligiera
+valores en lugar de una respuesta simbólica, buscara por bisección o barrido, calculara sobre las salidas o diera al motor la respuesta
+para comprobarla. Esos son ahora PARCIALES. Por curso: 6.013 y 6.622 quedan casi enteros en PARCIAL (problemas de campos y de electrónica
+de potencia con respuesta simbólica o fórmula impresa); 6.012 es donde más resuelve el motor.
+
+Lo que el motor hace ahora y antes hacía la prueba (2026-11-29): inversor MOS con λ y datos de proceso (`calc_inversor_mos`),
+Wp/Wn para una V_M (`calc_inversor_cmos_vm`), anchos para un retardo (`calc_inversor_cmos_tp`), energía y potencia de conmutación
+(`calc_inversor_energia`), escalado de r_d y C_d (`calc_escalado_diodo`), Poisson con dopado lineal a tramos (`calc_poisson_tramos`),
+perfil de base corta y kT/q del enunciado (`calc_capacidad_difusion`), MOSFET desde μC_ox y W/L (`mos_componente`), la entrada de
+continua que da una salida (`barrido_dc.entrada_para_salida`), frecuencia de −3 dB e impedancia de entrada en pequeña señal
+(`respuesta_frecuencia`), pequeña señal desde la polarización (`parametros_de_polarizacion`), H(s) de un circuito para `control`
+(`mna_simbolico.transferencia_tf`), corriente de salida del op-amp en `solucion_mna`, `calc_mos_punto` en banda plana y umbral,
+`calc_mos_canal`/`calc_mos_lineal` con C_ox de t_ox, `calc_semiconductor` con varias impurezas y σ, `calc_dcdc` con P_o, rizado relativo
+y rampa de compensación.
+
+**Defecto del motor hallado al revisar (arreglado):** el MOSFET de nivel 1 de producción no intercambiaba drenador y fuente con
+V_DS < 0. Con λ > 0 la corriente se anulaba en V_DS = −1/λ (raíz espuria: un inversor CMOS daba 15 V a la salida con VDD = 5 V,
+con el certificado de conservación en verde), y con V_GD > V_T > V_GS lo daba en corte. Ahora se evalúa intercambiado, como SPICE
+(`tests/test_circuits_mos_simetria.py`; la prueba antigua que fijaba el síntoma en `test_circuits_motor_vs_ocw_6012.py` pasó a regresión).
+Efecto colateral: `test_circuits_transitorio_transistores.py` daba por cortado un NMOS que en realidad conduce al revés; corregido.
+
+**Discrepancias nuevas al usar los datos literales del enunciado:** 6.012 quiz 1 de 2001 P4, P5(a)(d) y P6 (el enunciado da
+kT/q = 0,025 V y la solución usa la regla de 60 mV/década); 6.012 final de 2001 P5(b) con el circuito completo (−1,82 frente a −1,2; con
+el modelo Gmo/Rout que da el enunciado coincide).
+
+**Fuera de la regla 11 (con motivo):** `test_circuits_examen_cce_20240112.py` (el examen no trae solución: pruebas `*_oraculo`),
+`test_circuits_ci2_examenes.py` (casos del spec, no exámenes oficiales: red de regresión) y `test_circuits_motor_vs_ocw_6012.py` (motor
+frente a oráculos propios, pruebas `*_oraculo`).
+
+Inventario de señales (heurística sintáctica, pista para la revisión a mano, no veredicto; no ve cuentas escondidas en funciones
+auxiliares, que se revisaron a mano): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md` (`python tools/auditoria_regla11.py --write`): **0 señales
+en 60 ficheros, los 60 revisados a mano** el 2026-11-29 (antes 470 en 42 de 67). `tests/test_tools_auditoria_regla11.py` exige que los
+revisados sigan sin señales. Los recuentos «con motor» de las secciones anteriores de esta página son históricos y **no** significan
+«resuelto por el motor».

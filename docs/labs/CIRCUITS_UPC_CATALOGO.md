@@ -150,15 +150,15 @@ Discrepancias declaradas que no casan por nombre con ningún grupo: `02/03 P`; `
 
 ## CCE 12-01-2024 (SIN solución oficial: no cuenta)
 
-`tests/test_circuits_examen_cce_20240112.py` (**sin revisar** con la regla 11 del 2026-11-29: «coincide» no significa «resuelto por el motor»)
+`tests/test_circuits_examen_cce_20240112.py` (revisado con la regla 11 del 2026-11-29)
 
 | Examen (grupo) | Pruebas | Estado | Discrepancias y parciales que casan |
 |---|---|---|---|
-| `p1a` | 5 | coincide (sin revisar) | — |
-| `p1b` | 1 | coincide (sin revisar) | — |
-| `p2` | 13 | coincide (sin revisar) | — |
-| `p3a` | 1 | coincide (sin revisar) | — |
-| `p3b` | 2 | coincide (sin revisar) | — |
+| `p1a` | 5 | cuadra con la resolución propia (oráculo; sin solución oficial) | — |
+| `p1b` | 1 | cuadra con la resolución propia (oráculo; sin solución oficial) | — |
+| `p2` | 13 | cuadra con la resolución propia (oráculo; sin solución oficial) | — |
+| `p3a` | 1 | cuadra con la resolución propia (oráculo; sin solución oficial) | — |
+| `p3b` | 2 | cuadra con la resolución propia (oráculo; sin solución oficial) | — |
 
 ## Total (sin el examen sin solución oficial)
 

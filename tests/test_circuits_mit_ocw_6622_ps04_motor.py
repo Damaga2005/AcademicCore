@@ -15,8 +15,8 @@ import pytest
 from academic_core.domain.circuits.circuits import convertidores as C
 
 CATALOGO = {
-    "PS4.2(c) D = 5/6": ("D = 5/6 (no aislado, 12 V -> 60 V)", "motor: calc_dcdc sepic"),
-    "PS4.2(c) estres 7,2 P": ("P/(D(1-D)) = 7,2 P", "motor: calc_dcdc sepic (D) + formula impresa"),
+    "PS4.2(c) D = 5/6": ("D = 5/6 (no aislado, 12 V -> 60 V)", "PARCIAL: f, L, C y R no estan en el enunciado y los elige la prueba (D no depende de ellos)"),
+    "PS4.2(c) estres 7,2 P": ("P/(D(1-D)) = 7,2 P", "PARCIAL: 1/(D(1-D)) lo calcula la prueba"),
     "PS4.2(c) estres 4 P": ("D = 0,5: 4 P", "NO SOPORTADO: D = 0,5 es una eleccion con transformador 5:1; sin calculadora aislada"),
     "PS4.1": ("Vc >= 12,5 V (11,1 V con V1 = 100 V)", "NO SOPORTADO: forward con devanado de desmagnetizacion"),
     "PS4.3, PS4.4": ("puente completo, convertidor de 200 W", "NO SOPORTADO: formas de onda y esquema"),
@@ -28,11 +28,11 @@ def _d_sepic():
     return float(r.valor["D"])
 
 
-def test_ps4_2_c_ciclo_del_convertidor_no_aislado():
+def test_ps4_2_c_ciclo_del_convertidor_no_aislado_parcial():
     assert _d_sepic() == pytest.approx(5 / 6, abs=1e-9)                          # oficial: D = 5/6
 
 
-def test_ps4_2_c_parametro_de_estres():
+def test_ps4_2_c_parametro_de_estres_parcial():
     d = _d_sepic()
     assert 1 / (d * (1 - d)) == pytest.approx(7.2, abs=1e-9)                     # oficial: 7,2 P (formula impresa P/(D(1-D)))
 
@@ -40,4 +40,4 @@ def test_ps4_2_c_parametro_de_estres():
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (2, 3) and len(CATALOGO) == 5
+    assert (len(ok), len(ns)) == (0, 3) and len(CATALOGO) == 5

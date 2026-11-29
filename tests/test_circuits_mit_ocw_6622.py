@@ -52,7 +52,7 @@ def _c(nombre, *comps):
 L, CC, R = 11e-6, 180e-6, 85e-3
 
 
-def test_ps0_1_raices_instante_de_diodo_corriente_maxima_y_energia():
+def test_ps0_1_raices_instante_de_diodo_corriente_maxima_y_energia_parcial():
     w0 = 1 / math.sqrt(L * CC)
     t1 = math.pi / (2 * w0)
     assert abs(t1 * 1e6 - 69.9) < 0.05                                       # impreso: 69,9 us
@@ -69,7 +69,7 @@ def test_ps0_1_raices_instante_de_diodo_corriente_maxima_y_energia():
     assert abs(0.5 * CC * 900 ** 2 - 72.9) < 0.05                            # impreso: 72,9 J
 
 
-def test_ps0_1_el_motor_da_las_mismas_raices_en_la_etapa_de_diodo_conduciendo():
+def test_ps0_1_el_motor_da_las_mismas_raices_en_la_etapa_de_diodo_conduciendo_parcial():
     """Etapa 2: R||L||C con i_L(t1) = Vx sqrt(C/L), v_C(t1) = 0. Los polos del motor son los de la solucion."""
     imax = 900.0 * math.sqrt(CC / L)
     c = _c("rlc", ("R1", "R", f"{R} ohm", {"1": "n", "2": "0"}), ("L1", "L", f"{L} H", {"1": "n", "2": "0"}),
@@ -94,7 +94,7 @@ def _motor(extra=()):
     return _c("motor", *comps, *extra)
 
 
-def test_ps1_2_impedancia_corriente_y_factor_de_potencia():
+def test_ps1_2_impedancia_corriente_y_factor_de_potencia_parcial():
     zr = RR + RX
     z = RS + 1j * W * LLS + (1j * W * LM) * (1j * W * LLR + zr) / (1j * W * (LM + LLR) + zr)   # oraculo cmath
     assert abs(z - (5.72 + 12.82j)) < 0.01 and abs(abs(z) - 14.04) < 0.01
@@ -109,7 +109,7 @@ def test_ps1_2_impedancia_corriente_y_factor_de_potencia():
     assert inf.sello is not None
 
 
-def test_ps1_2_condensador_de_correccion_a_fp_unidad():
+def test_ps1_2_condensador_de_correccion_a_fp_unidad_parcial():
     z = RS + 1j * W * LLS + (1j * W * LM) * (1j * W * LLR + RR + RX) / (1j * W * (LM + LLR) + RR + RX)
     y = 1 / z
     c_exacta = -y.imag / W                                                   # B_C = -Im(Y): fp = 1 en la linea
@@ -127,7 +127,7 @@ def test_ps1_2_condensador_de_correccion_a_fp_unidad():
 
 
 # ---------------- PS2.1 ----------------
-def test_ps2_1_boost_con_resistencia_de_fuente_dos_duty_ratio():
+def test_ps2_1_boost_con_resistencia_de_fuente_dos_duty_ratio_parcial():
     """5 V, Rin = 0,2 ohm, Rout = 5 ohm, Vout = 12 V: D = 0,733 o 0,85 (impreso). Oraculo: cuadratica exacta."""
     sp = pytest.importorskip("sympy")
     d = sp.symbols("d")
@@ -147,13 +147,13 @@ def test_ps2_1_boost_con_resistencia_de_fuente_dos_duty_ratio():
 
 # ---------------- PS2.3 / PS2.5 ----------------
 @pytest.mark.parametrize("d", ["0.2", "0.5", "0.8"])
-def test_ps2_3e_razon_de_conversion_del_sepic(d):
+def test_ps2_3e_razon_de_conversion_del_sepic_parcial(d):
     """Vo/Vg = -D/(1-D) (solucion, 2.3e): el motor da el modulo D/(1-D)."""
     r = C.calc_dcdc("sepic", "48 V", "500 kHz", "9 uH", "100 uF", "8 ohm", d, l2="9 uH", c1="10 uF")
     assert abs(float(r.valor["M"]) - float(d) / (1 - float(d))) < 1e-9
 
 
-def test_ps2_5_buck_boost_invertido_nunca_entra_en_dcm():
+def test_ps2_5_buck_boost_invertido_nunca_entra_en_dcm_parcial():
     """V1 = 48 V, L = 9 uH, R = 8 ohm, f = 500 kHz: D_crit = 1 - sqrt(2L/(RT)) = -0,0606 < 0 (impreso) -> siempre CCM."""
     dcrit = 1 - math.sqrt(2 * 9e-6 * 500e3 / 8)
     assert abs(dcrit + 0.0606) < 5e-4
@@ -170,7 +170,7 @@ def test_ps2_5_buck_boost_invertido_nunca_entra_en_dcm():
 # ---------------- PS6.4 y PS8.1 (ampliacion) ----------------
 
 
-def test_ps8_1_buck_boost_invertido_relacion_y_gvd_desde_el_modelo_promediado_impreso():
+def test_ps8_1_buck_boost_invertido_relacion_y_gvd_desde_el_modelo_promediado_impreso_parcial():
     """Solucion impresa: diL/dt = [V1 d - Vc (1-d)]/L, dVc/dt = [iL (1-d) - Vc/R]/C; Vc/V1 = D/(1-D).
 
     Oraculo sympy: linealizo ese modelo en D = 0,4 y comparo Gvd(s) con ``calc_gvd`` del motor (misma topologia).
@@ -200,7 +200,7 @@ def test_ps8_1_buck_boost_invertido_relacion_y_gvd_desde_el_modelo_promediado_im
 
 # ---------------- PS4.1, PS4.2, PS9.1 (ampliacion 2) ----------------
 @pytest.mark.parametrize("v1,vc_impreso", [(100.0, 11.1), (50.0, 12.5)])
-def test_ps4_1_forward_relacion_y_tension_de_reposicion(v1, vc_impreso):
+def test_ps4_1_forward_relacion_y_tension_de_reposicion_parcial(v1, vc_impreso):
     """KPVS 7.1: N = 2, V2 = 5 V: D = N V2/V1, Vc = N V2 V1/(V1 - N V2) (impresos 11,1 V y 12,5 V). Motor: relacion del forward."""
     n, v2 = 2.0, 5.0
     d = n * v2 / v1
@@ -213,7 +213,7 @@ def test_ps4_1_forward_relacion_y_tension_de_reposicion(v1, vc_impreso):
     assert abs(float(r.valor["Vo"]) - v2) < 1e-9 and r.sello.veredicto == "verificado"
 
 
-def test_ps4_2_sepic_aislado_parametro_de_esfuerzo_arithmetica():
+def test_ps4_2_sepic_aislado_parametro_de_esfuerzo_arithmetica_parcial():
     """KPVS 7.24(c): esfuerzo = P/(D(1-D)): D = 5/6 -> 7,2 P; D = 1/2 -> 4 P (impresos). Solo aritmetica, sin motor."""
     assert abs(1 / ((5 / 6) * (1 / 6)) - 7.2) < 1e-12
     assert abs(1 / (0.5 * 0.5) - 4) < 1e-12
@@ -223,7 +223,7 @@ def test_ps4_2_sepic_aislado_parametro_de_esfuerzo_arithmetica():
 
 
 # ---------------- PS3 (ferrita y diseño del inductor del boost; KPVS 18.8) ----------------
-def test_ps3_2_a_boost_12_a_36_v_100_w_corrientes_del_inductor_contra_el_motor():
+def test_ps3_2_a_boost_12_a_36_v_100_w_corrientes_del_inductor_contra_el_motor_parcial():
     """D = 2/3, f = 500 kHz, L = 3 uH, 100 W: IL = 8,33 A, iL,pp = 5,33 A, iL,max = 11 A, IL,rms = 8,47 A (impresos)."""
     import math as m
     from academic_core.domain.circuits.circuits import convertidores as CV
@@ -241,3 +241,21 @@ def test_ps3_2_a_boost_12_a_36_v_100_w_corrientes_del_inductor_contra_el_motor()
 
 # ---------------- PS7 (rectificadores trifasico y monofasico; inversor trifasico con tercer armonico) ----------------
 
+
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11):
+# las pruebas de este fichero comparan con oraculos propios (sympy, fracciones, mpmath) y hacen parte de la solucion en la prueba (raices, instantes, factores de potencia, condensador de correccion, relaciones de conversion): son PARCIALES y no cuentan como resueltas por el motor.
+CATALOGO_REGLA11 = {k: "PARCIAL" for k in (
+    'PS0.1',
+    'PS1.2',
+    'PS2.1',
+    'PS2.3e',
+    'PS2.5',
+    'PS8.1',
+    'PS4.1',
+    'PS4.2',
+)}
+PARCIALES = set(CATALOGO_REGLA11)
+
+
+def test_catalogo_regla11_cuenta_honestamente():
+    assert len(PARCIALES) == 8

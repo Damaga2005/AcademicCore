@@ -18,11 +18,11 @@ import pytest
 from academic_core.domain.circuits.physics.calculadoras import calcular
 
 CATALOGO = {
-    "PS3.1(a)": ("f = V^2 eps0 b L / (2 d^2)", "motor: energia_densitat_i_forca_condensador"),
+    "PS3.1(a)": ("f = V^2 eps0 b L / (2 d^2)", "PARCIAL: area y separacion elegidas por la prueba (la respuesta impresa es simbolica)"),
     "PS3.1(b)(c)(d)(e)": ("fuerza lateral, motor electrostatico (55,3 W, R = 159,16 m)", "NO SOPORTADO: sin calculadora"),
-    "PS3.2": ("V = 2,4e6 V; f = 801,6e6 N; P = 5,76e12 W", "motor: fem_moviment_vareta_rails_frenat"),
-    "PS3.3 (B = mu0 H)": ("5,38e8 m", "motor: moviment_carrega_camp_magnetic"),
-    "PS3.3 (B = 1e-5 T)": ("5,38e8 m con el enunciado literal B = 1e-5 T", "DISCREPANCIA: el motor da 674 m"),
+    "PS3.2": ("V = 2,4e6 V; f = 801,6e6 N; P = 5,76e12 W", "PARCIAL: B = mu0 H lo calcula la prueba"),
+    "PS3.3 (B = mu0 H)": ("5,38e8 m", "PARCIAL: v = sqrt(2E/m) y el alcance 2R los calcula la prueba"),
+    "PS3.3 (B = 1e-5 T)": ("5,38e8 m con el enunciado literal B = 1e-5 T", "PARCIAL; DISCREPANCIA: el motor da 674 m (v y 2R los calcula la prueba)"),
     "PS3.3 relativista": ("v = 2,8e8 m/s; 7e8 m", "NO SOPORTADO: el motor no es relativista"),
     "PS3.4": ("L = mu0 N^2 A/d; f; V(t)", "NO SOPORTADO: sin calculadora de inductor con entrehierro"),
 }
@@ -30,7 +30,7 @@ CATALOGO = {
 E, ME, MU0 = 1.6e-19, 9.1e-31, 1.26e-6                      # constantes redondeadas como en el impreso
 
 
-def test_ps3_1_a_fuerza_entre_placas():
+def test_ps3_1_a_fuerza_entre_placas_parcial():
     A, d, V, eps0 = 1e-4, 1e-3, 10.0, 8.854187812800001e-12
     r = calcular({"operacion": "energia_densitat_i_forca_condensador",
                   "entrada": {"area": A, "d0": d, "v0": V, "regimen": "conectat", "d_final": 0.0035}})
@@ -38,7 +38,7 @@ def test_ps3_1_a_fuerza_entre_placas():
     assert r.valores["fuerza_atraccion_N"] == pytest.approx(esperado, rel=1e-9)
 
 
-def test_ps3_2_io_fuerza_y_potencia():
+def test_ps3_2_io_fuerza_y_potencia_parcial():
     B, d, v, R = 1e-4, 3340e3, 7200.0, 1.0                  # mu0 H = 1e-4 T; ancho de Io 3340 km; R = 1 ohm
     r = calcular({"operacion": "fem_moviment_vareta_rails_frenat", "entrada": {"B": B, "l": d, "v": v, "R": R, "m": 1.0}}).valores
     assert r["fem_V"] == pytest.approx(2.4e6, rel=5e-3)               # oficial: 2,4e6 V
@@ -53,17 +53,16 @@ def _rango(B):
     return 2 * r["radi_orbita_m"]
 
 
-def test_ps3_3_alcance_con_mu0_h():
+def test_ps3_3_alcance_con_mu0_h_parcial():
     assert _rango(MU0 * 1e-5) == pytest.approx(5.38e8, rel=1e-2)    # oficial: 5,38e8 m (usa mu0 H = 1,26e-6 * 1e-5)
 
 
-@pytest.mark.xfail(strict=True, reason="DISCREPANCIA: el PDF dice B = 1e-5 T pero calcula con mu0 H = 1,26e-11 T; con B = 1e-5 T el motor da 674 m")
-def test_ps3_3_alcance_con_b_literal_del_enunciado():
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DISCREPANCIA: el PDF dice B = 1e-5 T pero calcula con mu0 H = 1,26e-11 T; con B = 1e-5 T el motor da 674 m")
+def test_ps3_3_alcance_con_b_literal_del_enunciado_parcial():
     assert _rango(1e-5) == pytest.approx(5.38e8, rel=1e-2)
 
 
 def test_catalogo_cuenta_honestamente():
-    ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
-    di = [k for k, x in CATALOGO.items() if x[1].startswith("DISCREPANCIA")]
+    par = [k for k, x in CATALOGO.items() if x[1].startswith("PARCIAL")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(di), len(ns)) == (3, 1, 3) and len(CATALOGO) == 7
+    assert (len(par), len(ns)) == (4, 3) and len(CATALOGO) == 7

@@ -39,7 +39,7 @@ def lcrit(vin, io):
 
 
 @pytest.mark.parametrize("vin,impreso", [(150.0, 78.75e-6), (250.0, 156.25e-6)])
-def test_p1_1_inductancia_critica(vin, impreso):
+def test_p1_1_inductancia_critica_parcial(vin, impreso):
     assert abs(lcrit(vin, 10.0) - impreso) < 1e-9                                # impresos: 78,75 uH y 156,25 uH
     # El motor marca el limite: un 1 % por debajo es DCM, un 1 % por encima es CCM (R = Vo/Io = 50 ohm)
     d = f"{1 - vin / VO:.12f}"
@@ -49,7 +49,7 @@ def test_p1_1_inductancia_critica(vin, impreso):
 
 
 @pytest.mark.parametrize("vin,d_impreso", [(150.0, 0.443), (250.0, 0.224)])
-def test_p1_2_ciclo_de_trabajo_en_dcm_para_500v_y_4A(vin, d_impreso):
+def test_p1_2_ciclo_de_trabajo_en_dcm_para_500v_y_4A_parcial(vin, d_impreso):
     sp = pytest.importorskip("sympy")
     L = 78.75e-6                                                                  # Lo = Lcrit(Vin_min)
     d = sp.symbols("d", positive=True)
@@ -64,3 +64,15 @@ def test_p1_2_ciclo_de_trabajo_en_dcm_para_500v_y_4A(vin, d_impreso):
     assert abs(float(r.valor["Vo"]) - 500) < 1.0                                  # el motor da ~500 V con el D impreso
     assert abs(float(r.valor["Io"]) - 4) < 0.02
 
+
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11):
+# (P1.3 y el THD estan en test_circuits_tudelft_formulas_motor.py, PARCIALES). Las pruebas escriben la formula de la solucion (Lcrit, boost en DCM con SymPy) o dan al motor la respuesta impresa (D) para comprobarla: PARCIAL.
+CATALOGO_REGLA11 = {k: "PARCIAL" for k in (
+    'HW2-P1.1',
+    'HW2-P1.2',
+)}
+PARCIALES = set(CATALOGO_REGLA11)
+
+
+def test_catalogo_regla11_cuenta_honestamente():
+    assert len(PARCIALES) == 2

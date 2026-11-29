@@ -291,17 +291,31 @@ def _kcrit(top, D):
     return {"buck": 1 - D, "boost": D * (1 - D) ** 2, "buckboost": (1 - D) ** 2, "flyback": (1 - D) ** 2}.get(top)
 
 
-def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str, d: str | None = None,
+def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str | None, d: str | None = None,
               vo: str | None = None, rl: str = "0 ohm", ron: str = "0 ohm", vf: str = "0 V",
               l2: str | None = None, c1: str | None = None, delta_il: str | None = None,
-              delta_vc: str | None = None):
-    """Todo lo de un convertidor sin aislamiento a partir de ``D`` (o de ``V_o`` objetivo)."""
+              delta_vc: str | None = None, *, po: str | None = None):
+    """Todo lo de un convertidor sin aislamiento a partir de ``D`` (o de ``V_o`` objetivo).
+
+    La carga se da como ``r`` o, como en muchos enunciados, por la potencia de salida ``po``
+    (con ``vo``): el motor toma ``R = V_o²/P_o`` (2026-11-29). Salidas añadidas: ``rizado_rel``
+    = ΔI_L/(2·⟨I_L⟩), pendientes de la corriente de la bobina ``m1`` (interruptor cerrado) y
+    ``m2`` (abierto), y ``Mc_min`` = (m2 − m1)/2, la rampa de compensación mínima del control
+    por corriente de pico (buck, boost y buckboost en CCM).
+    """
     calc = CALC["CI-CALC-dcdc"]
     top = topologia.strip().lower()
     if top not in _TOPOS:
         raise EntradaInvalida("topología: buck, boost, buckboost, cuk o sepic")
     if (d is None) == (vo is None):
         raise EntradaInvalida("da exactamente uno de D o Vo")
+    if (r is None) == (po is None):
+        raise EntradaInvalida("da exactamente uno de R o Po")
+    if r is None:
+        if vo is None:
+            raise EntradaInvalida("con Po hace falta Vo para la carga R = Vo²/Po")
+        with con_precision():
+            r = f"{_q(vo, 'V', 'Vo') ** 2 / _q(po, 'W', 'Po')} ohm"
     Vg, F, L, C, R = _q(vg, "V", "Vg"), _q(f, "Hz", "f"), _q(l, "H", "L"), _q(c, "F", "C"), _q(r, "ohm", "R")
     RL, Ron, VF = _q(rl, "ohm", "RL"), _q(ron, "ohm", "Ron"), _q(vf, "V", "VF")
     if min(Vg, F, L, C, R) <= 0 or min(RL, Ron, VF) < 0:
@@ -440,9 +454,19 @@ def calc_dcdc(topologia: str, vg: str, f: str, l: str, c: str, r: str, d: str | 
                 {"topologia": top, "D": D, "M": Mdcm if Mdcm else M, "Vo": Vo, "Io": Io, "IL": IL, "dIL": dIL,
                  "dVC": dVC, "K": K, "Kcrit": Kc, "modo": modo_f or ("CCM" if ccm_sim else "DCM"), "D2": D2,
                  "M_sim": Msim, "modo_sim": sim["modo"], "dIL_sim": rizado_il_sim, "dVC_sim": sim["vC_max"] - sim["vC_min"],
-                 "eta_formula": eta_f, "eta_sim": eta_s, "seleccion": sel, **extra},
+                 "eta_formula": eta_f, "eta_sim": eta_s, "seleccion": sel, **_pendientes(top, D, T, dIL, IL),
+                 **extra},
                 f"{top}, Vg={vg}, f={f}, L={l}, C={c}, R={r}", tr, ok, det, "V",
                 hipotesis=("rizado pequeño en el método voltios-segundo", "condensador sin ESR"))
+
+
+def _pendientes(top: str, D, T, dIL, IL) -> dict:
+    """Rizado relativo y pendientes de i_L en cada subintervalo (CCM); Mc mínima del control por pico."""
+    out = {"rizado_rel": dIL / (2 * IL) if IL else None}
+    if top in ("buck", "boost", "buckboost") and 0 < D < 1:
+        m1, m2 = dIL / (D * T), dIL / ((1 - D) * T)
+        out.update({"m1": m1, "m2": m2, "Mc_min": (m2 - m1) / 2})
+    return out
 
 
 # ---------------------------------------------------------------------------

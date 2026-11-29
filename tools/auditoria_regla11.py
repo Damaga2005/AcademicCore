@@ -40,19 +40,67 @@ SALIDA = RAIZ / "docs" / "labs" / "CIRCUITS_REGLA11_AUDITORIA.md"
 _NOMBRE = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|_cce_")
 _SALIDAS = {"valor", "tensiones", "corrientes", "equivalente", "solucion", "exacto", "evalua",
             "expresion", "vth", "rth", "i_norton", "xinf", "minimo", "maximo"}
-#: Ficheros revisados a mano con la regla del 2026-11-29: deben quedar sin señales.
+#: Ficheros revisados a mano con la regla del 2026-11-29 (UPC, MIT y TU Delft, todos): deben quedar sin señales.
 AUDITADOS = (
-    "test_circuits_mit_ocw_601sc_motor.py",
-    "test_circuits_mit_ocw_6012_final_fall05_motor2.py",
-    "test_circuits_parciales_ac_resueltos.py",
-    "test_circuits_examenes_tc_resueltos.py",
-    "test_circuits_ejercicios_cce_resueltos.py",
-    "test_circuits_upc_discrepancias_oficial_cce_resueltos.py",
-    "test_circuits_upc_discrepancias_oficial_parciales.py",
-    "test_circuits_ejercicios_cce_transitorios.py",
-    "test_circuits_upc_discrepancias_oficial_cce_transitorios.py",
     "test_circuits_ac2_upc_garcia.py",
+    "test_circuits_ejercicios_cce_resueltos.py",
+    "test_circuits_ejercicios_cce_transitorios.py",
+    "test_circuits_examen_cce_20240112.py",
+    "test_circuits_examenes_tc_resueltos.py",
+    "test_circuits_mit_ocw_6003_6101_formulas_motor.py",
+    "test_circuits_mit_ocw_6003_ampliacion.py",
+    "test_circuits_mit_ocw_6003_examenes.py",
+    "test_circuits_mit_ocw_6003_mathlab2_motor.py",
+    "test_circuits_mit_ocw_6003_mathlab_motor.py",
+    "test_circuits_mit_ocw_6003_motor.py",
+    "test_circuits_mit_ocw_6003_pdf2_motor.py",
+    "test_circuits_mit_ocw_6003_pdf_motor.py",
+    "test_circuits_mit_ocw_6012_examenes_motor.py",
+    "test_circuits_mit_ocw_6012_final_fall05_motor2.py",
+    "test_circuits_mit_ocw_6012_final_spr01_motor.py",
+    "test_circuits_mit_ocw_6012_formulas_motor.py",
+    "test_circuits_mit_ocw_6012_mathlab_motor.py",
+    "test_circuits_mit_ocw_6012_pdf_motor.py",
+    "test_circuits_mit_ocw_6012_q1_fall05_motor.py",
+    "test_circuits_mit_ocw_6012_q1_spr01_motor.py",
+    "test_circuits_mit_ocw_6012_q2_fall05_motor2.py",
+    "test_circuits_mit_ocw_6012_q2_finales_motor.py",
+    "test_circuits_mit_ocw_6012_q2_spr01_motor.py",
+    "test_circuits_mit_ocw_6013.py",
+    "test_circuits_mit_ocw_6013_6622_motor2.py",
+    "test_circuits_mit_ocw_6013_ampliacion.py",
+    "test_circuits_mit_ocw_6013_examen_motor.py",
+    "test_circuits_mit_ocw_6013_mathlab2_motor.py",
+    "test_circuits_mit_ocw_6013_mathlab_motor.py",
+    "test_circuits_mit_ocw_6013_ondas_pdf_motor.py",
+    "test_circuits_mit_ocw_6013_pset03_motor.py",
+    "test_circuits_mit_ocw_6013_quizzes_motor.py",
+    "test_circuits_mit_ocw_601sc_motor.py",
+    "test_circuits_mit_ocw_6101.py",
+    "test_circuits_mit_ocw_6101_ps5.py",
+    "test_circuits_mit_ocw_6622.py",
+    "test_circuits_mit_ocw_6622_6013_motor.py",
+    "test_circuits_mit_ocw_6622_ampliacion.py",
+    "test_circuits_mit_ocw_6622_assess02_zeta_motor.py",
+    "test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py",
+    "test_circuits_mit_ocw_6622_evaluaciones.py",
+    "test_circuits_mit_ocw_6622_evaluaciones_motor.py",
+    "test_circuits_mit_ocw_6622_formulas_motor.py",
+    "test_circuits_mit_ocw_6622_mathlab2_motor.py",
+    "test_circuits_mit_ocw_6622_mathlab_motor.py",
+    "test_circuits_mit_ocw_6622_pdf_motor.py",
+    "test_circuits_mit_ocw_6622_ps02_motor.py",
+    "test_circuits_mit_ocw_6622_ps03_ps07_motor.py",
+    "test_circuits_mit_ocw_6622_ps04_motor.py",
+    "test_circuits_motor_vs_ocw_6012.py",
+    "test_circuits_parciales_ac_resueltos.py",
+    "test_circuits_tudelft_et4119.py",
+    "test_circuits_tudelft_et4252_motor.py",
+    "test_circuits_tudelft_formulas_motor.py",
     "test_circuits_upc_discrepancias_oficial_ac2.py",
+    "test_circuits_upc_discrepancias_oficial_cce_resueltos.py",
+    "test_circuits_upc_discrepancias_oficial_cce_transitorios.py",
+    "test_circuits_upc_discrepancias_oficial_parciales.py",
     "test_circuits_upc_discrepancias_oficial_tc.py",
 )
 
@@ -67,8 +115,10 @@ def ficheros() -> list:
     ``test_circuits_ejercicios_cce_transitorios.py``)."""
     out = []
     for p in sorted((RAIZ / "tests").glob("test_circuits*.py")):
-        if "auditoria" in p.name or "ci16_distribucion" in p.name:
-            continue
+        if "auditoria" in p.name or "ci16_distribucion" in p.name or "ocw_manifiesto" in p.name:
+            continue                      # meta: coherencia del manifiesto de fuentes, no un examen
+        if p.name == "test_circuits_ci2_examenes.py":
+            continue                      # casos del spec (no soluciones oficiales): regresión, fuera de la regla 11
         t = p.read_text(encoding="utf-8")
         if _NOMBRE.search(p.name) or _MARCA in t or _EXAMEN_CON_ANO.search(t.replace(_MARCA, "")):
             out.append(p)

@@ -2,7 +2,7 @@
 # datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """TU Delft ET4252 (Serdijn), Q2(a): el MOTOR resuelve el puente de diodos y se compara con las corrientes impresas (regla 11).
 
-Esperados: corrientes (mA) impresas en ``Answers_Exam_ET4252_*.pdf`` tal como las transcribio ``test_circuits_tudelft_et4252.py``
+Esperados: corrientes (mA) impresas en ``Answers_Exam_ET4252_*.pdf`` tal como las transcribio ``test_circuits_tudelft_et4252.py`` (retirado el 2026-11-29)
 (PDF no versionado ni disponible en esta sesion: no recontrastado). Entrada del motor: ``solve_nonlinear_dc`` (diodos de Shockley
 identicos, Is = 1e-14 A). TOPOLOGIA VERIFICADA contra la figura de la pagina 8 de cada PDF (2007-08-30, 2008-01-23, 2008-08-28, 2009-01-21; huellas SHA-256 en el manifiesto, descargados 2026-11-15) y coincide con las ecuaciones nodales y del lazo impresos:
 nodo X recibe ``a`` y alimenta D1 y D2; el catodo de D1 recibe ``b`` y alimenta D3; el de D2 recibe ``c`` y alimenta D4;

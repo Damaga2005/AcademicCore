@@ -19,22 +19,22 @@ from academic_core.domain.circuits.physics.calculadoras import calcular
 MU0 = 4e-7 * math.pi
 
 CATALOGO = {
-    "Quiz1 P4(b)": ("L = mu0 N^2 A / (pi D)", "motor: autoinduccio_geometries_canoniques"),
+    "Quiz1 P4(b)": ("L = mu0 N^2 A / (pi D)", "PARCIAL: N, A y D elegidos por la prueba (la respuesta impresa es simbolica)"),
     "Quiz1 P1-P3, P4(c)": ("onda con unidades ficticias, fuerza en conductor, continuidad de H, relleno parcial", "NO SOPORTADO: sin calculadora"),
-    "Quiz2 P4": ("L = 3,33e-7 H/m; F = 1/4; Z = 33,3 ohm", "motor: rf.lines/smith (test_circuits_mit_ocw_6013.py)"),
+    "Quiz2 P4": ("L = 3,33e-7 H/m; F = 1/4; Z = 33,3 ohm", "EN OTRO FICHERO: test_circuits_mit_ocw_6013.py (PARCIAL)"),
     "Quiz2 P2": ("alpha = -pi/10: la linea amplifica", "NO SOPORTADO: el motor rechaza alpha < 0 (solo pasivos)"),
     "Quiz2 P1, P3": ("grafica de reflexiones; TM con omega = 0,8 c", "NO SOPORTADO: figura / sin calculadora"),
 }
 
 
 @pytest.mark.parametrize("n,a,d", [(50.0, 1e-4, 0.2), (200.0, 3e-4, 0.5)])
-def test_quiz1_p4_b_inductancia_del_toroide(n, a, d):
+def test_quiz1_p4_b_inductancia_del_toroide_parcial(n, a, d):
     r = calcular({"operacion": "autoinduccio_geometries_canoniques",
                   "entrada": {"tipo": "solenoide", "N": n, "l": math.pi * d, "area": a, "Km": 1.0}}).valores
     assert r["L_H"] == pytest.approx(MU0 * n ** 2 * a / (math.pi * d), rel=1e-9)     # oficial: L = mu0 N^2 A / (pi D)
 
 
 def test_catalogo_cuenta_honestamente():
-    ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
+    par = [k for k, x in CATALOGO.items() if x[1].startswith("PARCIAL")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (2, 3) and len(CATALOGO) == 5
+    assert (len(par), len(ns)) == (1, 3) and len(CATALOGO) == 5

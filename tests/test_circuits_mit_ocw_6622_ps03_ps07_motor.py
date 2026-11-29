@@ -24,13 +24,13 @@ CATALOGO = {
 
 
 def test_ps3_3_2_a_boost():
-    r = C.calc_dcdc("boost", "12 V", "500 kHz", "3 uH", "100 uF", f"{36.0 ** 2 / 100} ohm", vo="36 V")
+    r = C.calc_dcdc("boost", "12 V", "500 kHz", "3 uH", "100 uF", None, vo="36 V", po="100 W")
     v = r.valor
     assert float(v["D"]) == pytest.approx(2 / 3, abs=1e-9)                         # oficial: D = 2/3
     assert float(v["dIL"]) == pytest.approx(5.33, abs=0.005)                        # oficial: 5,33 A
     assert float(v["IL"]) == pytest.approx(8.33, abs=0.005)                         # oficial: 8,33 A
     assert float(v["seleccion"]["IL_max"]) == pytest.approx(11.0, abs=0.005)        # oficial: iL,max = 11 A
-    assert float(v["dIL"]) / 2 / float(v["IL"]) == pytest.approx(0.32, abs=0.005)   # oficial: 0,32
+    assert float(v["rizado_rel"]) == pytest.approx(0.32, abs=0.005)                # oficial: 0,32
 
 
 def test_catalogo_cuenta_honestamente():

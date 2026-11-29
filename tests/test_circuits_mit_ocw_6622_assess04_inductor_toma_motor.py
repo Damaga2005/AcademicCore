@@ -27,10 +27,10 @@ from academic_core.domain.circuits.units import parse_quantity as q
 
 CATALOGO = {
     "A4 P1(a) modelo equivalente (dibujo)": ("Lm + transformador ideal", "NO SOPORTADO: es un dibujo; el netlist de este fichero lo usa pero no se compara con nada impreso"),
-    "A4 P1(b) V2/V1 = D/((1+N1/N2)D - N1/N2)": ("D/((1+N1/N2)D-N1/N2)", "motor: sim_transitorio.estacionario"),
-    "A4 P1(c) V1 > 0 y V2 < 0 permitidas": ("V1 > 0, V2 < 0", "motor: sim_transitorio.estacionario (caso admisible)"),
+    "A4 P1(b) V2/V1 = D/((1+N1/N2)D - N1/N2)": ("D/((1+N1/N2)D-N1/N2)", "PARCIAL: respuesta simbolica; L, C, R, f, V1 y D los elige la prueba (motor: sim_transitorio.estacionario)"),
+    "A4 P1(c) V1 > 0 y V2 < 0 permitidas": ("V1 > 0, V2 < 0", "PARCIAL: respuesta simbolica; L, C, R, f, V1 y D los elige la prueba (motor: sim_transitorio.estacionario (caso admisible))"),
     "A4 P1(c) V1 < 0 no admisible": ("solo V1 > 0", "NO SOPORTADO: con V1 < 0 el disparo con diodo falla cerrado; sin confirmacion"),
-    "A4 P1(d) 0 < D < 0.5 funciona con N1 = N2": ("V2/V1 = D/(2D-1)", "motor: sim_transitorio.estacionario (D = 0.3 y 0.4)"),
+    "A4 P1(d) 0 < D < 0.5 funciona con N1 = N2": ("V2/V1 = D/(2D-1)", "PARCIAL: respuesta simbolica; L, C, R, f, V1 y D los elige la prueba (motor: sim_transitorio.estacionario (D = 0.3 y 0.4))"),
     "A4 P1(d) D > 0.5 no admisible": ("0 < D < 0.5", "NO SOPORTADO: con D = 0.6 el disparo con diodo falla cerrado; sin confirmacion"),
 }
 
@@ -65,18 +65,18 @@ def _v2(d, n1_n2, **kw):
 
 
 @pytest.mark.parametrize("d,r", [("0.3", "1"), ("0.4", "1"), ("0.5", "2"), ("0.3", "0.5")])
-def test_p1b_relacion_de_conversion(d, r):
+def test_p1b_relacion_de_conversion_parcial(d, r):
     dd, rr = float(d), float(r)
     assert _v2(d, r) / 12.0 == pytest.approx(dd / ((1 + rr) * dd - rr), rel=3e-2)       # oficial (b)
 
 
-def test_p1c_v1_positiva_da_v2_negativa_con_diodo_real():
+def test_p1c_v1_positiva_da_v2_negativa_con_diodo_real_parcial():
     v2 = _v2("0.3", "1", v1="100 V", diodo=True)
     assert v2 < 0                                                                       # oficial (c): V2 < 0 con V1 > 0
     assert v2 / 100.0 == pytest.approx(0.3 / (2 * 0.3 - 1), rel=3e-2)                   # (d) D/(2D-1)
 
 
-def test_p1d_intervalo_permitido_muestra_dentro():
+def test_p1d_intervalo_permitido_muestra_dentro_parcial():
     assert _v2("0.4", "1") / 12.0 == pytest.approx(0.4 / (0.8 - 1), rel=3e-2)
 
 
@@ -95,4 +95,5 @@ def test_p1d_d_mayor_que_un_medio_no_admisible():
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (3, 3) and len(CATALOGO) == 6
+    par = [k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")]
+    assert (len(ok), len(par), len(ns)) == (0, 3, 3) and len(CATALOGO) == 6
