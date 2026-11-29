@@ -23,6 +23,10 @@ SPLIT       Separa un bus de ``width`` bits; sus   desaparece: ``split.k`` es el
 JOIN        Une ``width`` bits (pin k = bit k) en  desaparece
             un bus
 NOTE        Texto libre                            se ignora
+BUFIF1/0    Buffer de tres estados (DL-5): pin 0   se conserva; varias salidas de
+            dato, pin 1 habilitación (activa a 1   tres estados en etiquetas con
+            o a 0); deshabilitado da ``Z``         el mismo nombre se unen en un
+                                                   nodo plano ``BUS``
 ==========  =====================================  ===============================
 
 Todos admiten ``rot`` (0, 90, 180, 270) y ``flip`` (bool), que solo cambian el
@@ -36,8 +40,9 @@ de error y no se inventa un cable. Las reglas propias de este nivel:
   o que no es una fuente.
 - DRC-08: anchuras incompatibles (bus en un pin de un bit, bus de anchura distinta a
   la del separador o la salida).
-- DRC-03: dos etiquetas con el mismo nombre que tienen fuente (cortocircuito), o dos
-  cables en el mismo pin.
+- DRC-03: dos etiquetas con el mismo nombre que tienen fuente (cortocircuito), salvo si
+  todas las fuentes son buffers de tres estados (bus compartido), o dos cables en el
+  mismo pin.
 - DRC-12: etiqueta leída que no tiene fuente (error) o con fuente que nadie lee (aviso).
 - DRC-04: bucle formado solo por cableado (etiquetas, separadores, uniones).
 - DRC-11: campos no válidos (anchura, giro, pin fuera de rango, tipo desconocido).
@@ -49,13 +54,21 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from academic_core.domain.digital.drc import CONSTS, GATES, INPUT, OUTPUT, Hallazgo
+from academic_core.domain.digital.drc import (
+    BUS,
+    CONSTS,
+    GATES,
+    INPUT,
+    OUTPUT,
+    TRISTATE,
+    Hallazgo,
+)
 
 SCHEMA_V1 = "digital-design/1"
 SCHEMA_V2 = "digital-design/2"
 LABEL, SPLIT, JOIN, NOTE = "LABEL", "SPLIT", "JOIN", "NOTE"
 WIRING = (LABEL, SPLIT, JOIN)
-TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, LABEL, SPLIT, JOIN, NOTE)
+TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, *TRISTATE, LABEL, SPLIT, JOIN, NOTE)
 TIPOS_V1 = (INPUT, *GATES)
 ROTS = (0, 90, 180, 270)
 MAX_BUS = 32
@@ -77,6 +90,8 @@ def num_pines(e: Mapping) -> int:
     if t in GATES:
         n = e.get("n")
         return n if isinstance(n, int) and not isinstance(n, bool) else 0
+    if t in TRISTATE:
+        return 2
     if t in (OUTPUT, LABEL, SPLIT):
         return 1
     if t == JOIN:
@@ -92,13 +107,13 @@ def es_fuente(elements: Mapping[str, Mapping], ref: str) -> bool:
     t = elements[m.group(1)].get("type")
     if m.group(2) is not None:
         return t == SPLIT and int(m.group(2)) < anchura(elements[m.group(1)])
-    return t in (INPUT, *CONSTS, *GATES, LABEL, JOIN)
+    return t in (INPUT, *CONSTS, *GATES, *TRISTATE, LABEL, JOIN)
 
 
 def usa_v2(elements: Mapping[str, Mapping], wires: Iterable = ()) -> bool:
     """¿Necesita el diseño ``digital-design/2``? (si no, se guarda como /1, compatible)."""
     for e in elements.values():
-        if e.get("type") not in TIPOS_V1 or any(k in e for k in _SOLO_DIBUJO):
+        if e.get("type") not in TIPOS_V1 or any(k in e for k in (*_SOLO_DIBUJO, "retardo")):
             return True
     return any("." in str(w[0]) for w in wires)
 
@@ -192,22 +207,36 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
     labels = {eid: str(e.get("net")) for eid, e in elements.items()
               if isinstance(e, Mapping) and e.get("type") == LABEL and eid not in malos}
     driver: dict[str, str] = {}
+    #: red → etiquetas con fuente, cuando son varias y todas las fuentes son de tres estados
+    compartidas: dict[str, list[str]] = {}
+
+    def de_tres_estados(lab: str) -> bool:
+        s0 = src.get((lab, 0))
+        return (s0 in elements and isinstance(elements[s0], Mapping)
+                and elements[s0].get("type") in TRISTATE)
+
     for eid in sorted(labels):
         if (eid, 0) in src:
             net = labels[eid]
             if net in driver:
+                if de_tres_estados(eid) and de_tres_estados(driver[net]):
+                    compartidas.setdefault(net, [driver[net]]).append(eid)
+                    continue
                 add(Hallazgo("error", "DRC-03", eid, f"la red «{net}» tiene dos fuentes "
                              f"({driver[net]} y {eid}): cortocircuito",
-                             "deja una sola etiqueta con cable de entrada por nombre"))
+                             "deja una sola etiqueta con cable de entrada por nombre, o "
+                             "usa solo buffers de tres estados como fuentes"))
             else:
                 driver[net] = eid
     leidas = {str(s) for (_d, _p), s in src.items()}
     for eid in sorted(labels):
         net = labels[eid]
-        if eid in leidas and net not in driver:
+        if eid in leidas and net not in driver and net not in compartidas:
             add(Hallazgo("error", "DRC-12", eid, f"la red «{net}» no tiene fuente",
                          "conecta una etiqueta con el mismo nombre a una salida"))
     for net, eid in sorted(driver.items()):
+        if net in compartidas:
+            continue
         if not any(e2 in leidas for e2, n2 in labels.items() if n2 == net):
             add(Hallazgo("aviso", "DRC-12", eid, f"nadie lee la red «{net}»",
                          "coloca otra etiqueta con ese nombre donde se use"))
@@ -251,10 +280,13 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
             return [bits[int(k)]]
         if t == INPUT:
             return [eid] if anchura(e) == 1 else [bit(eid, i) for i in range(anchura(e))]
-        if t in CONSTS or t in GATES:
+        if t in CONSTS or t in GATES or t in TRISTATE:
             return [eid]
         if t == LABEL:
-            drv = driver.get(labels.get(eid, ""))
+            net = labels.get(eid, "")
+            if net in compartidas:
+                return [compartidas[net][0]]                # el nodo BUS de esa red
+            drv = driver.get(net)
             if drv is None or (drv, 0) not in src:
                 return None
             return resolver(src[(drv, 0)])
@@ -306,9 +338,14 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
         else:
             poner(eid, limpio(e), eid)
 
+    for net, labs in sorted(compartidas.items()):
+        poner(labs[0], {"type": BUS, "n": len(labs)}, labs[0])
+        for k, lab in enumerate(labs):
+            flat_wires.append((src[(lab, 0)], labs[0], k))
+
     for eid, e in elements.items():
         t = e.get("type") if isinstance(e, Mapping) else None
-        if t in GATES or t == OUTPUT:
+        if t in GATES or t in TRISTATE or t == OUTPUT:
             if eid in malos:
                 continue
             for p in range(num_pines(e)):
@@ -406,6 +443,7 @@ def drc_esquema(elements: Mapping[str, Mapping], wires: Iterable, *,
 
 
 __all__ = [
+    "BUS",
     "JOIN",
     "LABEL",
     "MAX_BUS",
@@ -416,6 +454,7 @@ __all__ = [
     "SPLIT",
     "TIPOS",
     "TIPOS_V1",
+    "TRISTATE",
     "WIRING",
     "Aplanado",
     "anchura",

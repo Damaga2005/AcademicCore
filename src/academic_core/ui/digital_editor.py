@@ -57,6 +57,7 @@ from academic_core.application.digital_design import (
     NOTE,
     OUTPUT,
     SPLIT,
+    TRISTATE,
     DigitalDesign,
 )
 from academic_core.application.digital_galeria import EJEMPLOS, ejemplo
@@ -74,9 +75,10 @@ from academic_core.ui.theme import current_tokens
 
 CELL = 20
 TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "Salida"),
-         *((g, g) for g in GATES), (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
+         *((g, g) for g in GATES), ("BUFIF1", "Tres estados"), ("BUFIF0", "Tres estados (EN̅)"),
+         (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
          (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"), ("delete", "Borrar"))
-PLACEABLE = (INPUT, OUTPUT, *GATES, CONST0, CONST1, LABEL, NOTE, SPLIT, JOIN)
+PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, CONST0, CONST1, LABEL, NOTE, SPLIT, JOIN)
 HINTS = {
     "select": "Clic: elegir (Mayús+clic añade). Arrastra para mover o enmarcar. Arrastra el "
               "extremo de un cable para reconectarlo. Doble clic: propiedades.",
@@ -89,6 +91,7 @@ ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": OUTPUT,
          "constante 0": CONST0, "constante 1": CONST1, "cero": CONST0, "uno": CONST1,
          "etiqueta": LABEL, "nota": NOTE, "texto": NOTE, "separador": SPLIT, "unión": JOIN,
          "union": JOIN, "cable": "wire", "mover": "select", "borrar": "delete",
+         "tres estados": "BUFIF1", "triestado": "BUFIF1", "bufif1": "BUFIF1", "bufif0": "BUFIF0",
          **{g.lower(): g for g in GATES}}
 KEYS = {Qt.Key.Key_V: "select", Qt.Key.Key_W: "wire", Qt.Key.Key_I: INPUT, Qt.Key.Key_Q: OUTPUT,
         Qt.Key.Key_A: "AND", Qt.Key.Key_O: "OR", Qt.Key.Key_N: "NOT", Qt.Key.Key_X: "XOR",
@@ -147,7 +150,7 @@ class DigitalEditorView(QWidget):
         self.show_minimap = True
         self.live = False
         self.live_inputs: dict[str, int] = {}
-        self._live_values: dict[str, int] = {}
+        self._live_values: dict = {}             # red plana → 0/1 (o "0"/"1"/"X"/"Z"/"U")
         self._src: str | None = None             # cable en curso (referencia de origen)
         self._drag: dict | None = None           # mover / enmarcar / desplazar / reconectar
         self._hover_net: str | None = None
@@ -274,7 +277,10 @@ class DigitalEditorView(QWidget):
         if not self.live:
             return
         try:
-            self._live_values = self.design.evaluar(self.live_inputs)
+            if self.design.tiene_tres_estados():         # cinco valores (motor ampliado)
+                self._live_values = self.design.evaluar5(self.live_inputs)
+            else:
+                self._live_values = self.design.evaluar(self.live_inputs)
         except ValidationError as exc:
             self.hint.emit("Modo en vivo en pausa: " + str(exc).removeprefix("INVALID_DESIGN: "))
 
@@ -418,13 +424,19 @@ class DigitalEditorView(QWidget):
         self._update_live()
         self.update()
 
-    def live_value(self, ref: str) -> int | None:
+    def live_value(self, ref: str) -> int | str | None:
+        """Valor en vivo de un cable: entero (0/1 o el valor del bus), o ``"X"``, ``"Z"`` o
+        ``"U"`` si algún bit no es 0/1 (circuitos con tres estados)."""
         if not self.live or not self._live_values:
             return None
         bits = self._bits.get(ref)
         if not bits or any(b not in self._live_values for b in bits):
             return None
-        return sum(self._live_values[b] << k for k, b in enumerate(bits))
+        vs = [self._live_values[b] for b in bits]
+        if all(isinstance(v, int) or v in ("0", "1") for v in vs):
+            return sum(int(v) << k for k, v in enumerate(vs))
+        raros = [v for v in vs if not (isinstance(v, int) or v in ("0", "1"))]
+        return raros[0] if len(vs) == 1 else "?"
 
     def fix(self, finding) -> str | None:
         msg = self._do(f"Arreglar {finding.regla}", self.design.arreglar, finding)
@@ -709,6 +721,22 @@ class DigitalEditorView(QWidget):
         elif self.tool == "select" and len(self.selection) == 1:
             self.edit_properties(next(iter(self.selection)))
 
+    def edit_delay(self, eid: str) -> None:  # pragma: no cover - diálogo
+        el = self.design.elements[eid]
+        actual = "/".join(el.get("retardo", []))
+        txt, ok = QInputDialog.getText(self, "Retardo de la puerta",
+                                       f"Retardo de {eid} para el motor ampliado (tplh/tphl o uno "
+                                       "común; vacío: el común de «Temporización»)", text=actual)
+        if ok:
+            self.set_delay(eid, txt)
+
+    def set_delay(self, eid: str, texto: str) -> bool:
+        partes = [x.strip() for x in texto.split("/") if x.strip()]
+        if len(partes) > 2:
+            self.hint.emit("Escribe un retardo o tplh/tphl.")
+            return False
+        return self._do("Cambiar retardo", self.design.set_delay, eid, *partes) is not None
+
     def _kbd_connect(self, pin: int) -> None:
         if not self._kbd_src or len(self.selection) != 1:
             self.hint.emit("Primero Intro sobre el origen y Tab hasta el destino.")
@@ -724,6 +752,8 @@ class DigitalEditorView(QWidget):
         t = el["type"]
         if t == INPUT:
             self.edit_input(eid)
+        elif t in TRISTATE:
+            self.edit_delay(eid)
         elif t in GATES and t != "NOT":
             n, ok = QInputDialog.getInt(self, "Pines de entrada", f"Entradas de {eid}", el["n"], 2, 8)
             if ok:
@@ -824,15 +854,23 @@ class DigitalEditorView(QWidget):
             hot = s == self._hover_net
             val = self.live_value(s)
             width = 1.6 if self._width_of(s) == 1 else 3.2
-            col = accent if hot or (val is not None and val and self._width_of(s) == 1) else ink
-            if val is not None and not val and self._width_of(s) == 1:
+            raro = isinstance(val, str)                  # X, Z, U o «?» (tres estados)
+            col = accent if hot or (not raro and val and self._width_of(s) == 1) else ink
+            if val is not None and not raro and not val and self._width_of(s) == 1:
                 col = muted
-            p.setPen(QPen(col, width + (1.0 if hot else 0.0)))
+            estilo = Qt.PenStyle.SolidLine
+            if raro and val == "Z":
+                col, estilo = muted, Qt.PenStyle.DashLine  # flotante: discontinuo
+            elif raro:
+                col = QColor(current_tokens().error_ink)  # desconocido o en conflicto
+            p.setPen(QPen(col, width + (1.0 if hot else 0.0), estilo))
             path = QPainterPath(self._px(*pts[0]))
             for q in pts[1:]:
                 path.lineTo(self._px(*q))
             p.drawPath(path)
-            if val is not None and self._width_of(s) > 1:
+            if raro:
+                p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2), val)
+            elif val is not None and self._width_of(s) > 1:
                 p.drawText(self._px(pts[0][0] + 0.3, pts[0][1] - 0.2), f"{val:X}h")
         p.setBrush(ink)
         p.setPen(Qt.PenStyle.NoPen)
@@ -916,7 +954,9 @@ class DigitalEditorView(QWidget):
             p.translate(w * u, 0)
             p.scale(-1, 1)
         local = QRectF(0, 0, w * u, h * u)
-        if t in GATES:
+        if t in TRISTATE:
+            self._paint_tres_estados(p, t, local, u)
+        elif t in GATES:
             self._paint_gate(p, t, el["n"], local, u)
         elif t == INPUT:
             p.drawRoundedRect(local, 4, 4)
@@ -965,6 +1005,8 @@ class DigitalEditorView(QWidget):
     def _label(self, eid: str, el: dict) -> str:
         t = el["type"]
         val = self._live_values.get(eid) if self.live else None
+        if t in TRISTATE:
+            return f"EN{'' if t == 'BUFIF1' else '̅'}\n{eid}"
         if t in GATES:
             sym = SYMBOL[t] if self.style_id == "iec" else ""
             return f"{sym}\n{eid}" if sym else eid
@@ -981,6 +1023,8 @@ class DigitalEditorView(QWidget):
             src = self.design.source_of(eid, 0)
             v = self.live_value(src) if src else None
             name = f"{eid}[{w - 1}:0]" if w > 1 else eid
+            if isinstance(v, str):
+                return f"{name}\n= {v}"
             if v is not None:
                 return f"{name}\n= {v:X}h" if w > 1 else f"{name}\n= {v}"
             return name
@@ -1005,6 +1049,22 @@ class DigitalEditorView(QWidget):
         w = 4.0 - (0.4 if t in INVERTED else 0.0)
         f = ly / h
         return 0.6 * w * f * (1 - f)
+
+    def _paint_tres_estados(self, p: QPainter, t: str, r: QRectF, u: float) -> None:
+        """Triángulo de buffer con la salida en el centro; el pin 0 (dato) y el pin 1
+        (habilitación, rotulado «EN» y con círculo de negación en BUFIF0) entran por la
+        izquierda."""
+        x0, y0, x1, y1 = r.left(), r.top(), r.right(), r.bottom()
+        cy = r.center().y()
+        path = QPainterPath(QPointF(x0, y0 + 0.3 * u))
+        path.lineTo(x1 - 0.4 * u, cy)
+        path.lineTo(x0, y1 - 0.3 * u)
+        path.closeSubpath()
+        p.drawPath(path)
+        ey = y0 + 2.0 * u
+        if t == "BUFIF0":
+            p.drawEllipse(QPointF(x0 + 0.2 * u, ey), 0.2 * u, 0.2 * u)
+        p.drawLine(QPointF(x1 - 0.4 * u, cy), QPointF(x1 + 0.3 * u, cy))
 
     def _paint_gate(self, p: QPainter, t: str, n: int, r: QRectF, u: float) -> None:
         inv = t in INVERTED

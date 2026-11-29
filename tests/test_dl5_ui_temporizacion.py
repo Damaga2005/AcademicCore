@@ -196,3 +196,16 @@ def test_fachada_y_vista_analizan_una_transicion(qtbot):
     v.tr_hasta.setText("")
     v.btn_transicion.click()
     assert v.tiempo_txt.toPlainText().startswith("✘")
+
+
+def test_vista_guarda_retardos_en_el_diseno(qtbot):
+    d, _ = _riesgo()
+    inv = next(x for x, e in d.elements.items() if e["type"] == "NOT")
+    v = DigitalCheckView(diseno=lambda: d)
+    qtbot.addWidget(v)
+    v.por_puerta.setText(f"{inv}=2/1")
+    v.btn_guardar_ret.click()
+    assert v.tiempo_txt.toPlainText().startswith("✔") and d.elements[inv]["retardo"] == ["2", "1"]
+    v.por_puerta.setText("nada=1")
+    v.btn_guardar_ret.click()
+    assert v.tiempo_txt.toPlainText().startswith("✘") and d.elements[inv]["retardo"] == ["2", "1"]

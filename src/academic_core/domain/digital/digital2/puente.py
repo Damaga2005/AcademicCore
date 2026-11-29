@@ -8,6 +8,10 @@
   puerta (o uno común). Las salidas del esquema son alias de la red que las alimenta. Las
   entradas usan sus estímulos (constante, alternante o patrón) expandidos con las clases
   del motor certificado, así que los instantes son los mismos en los dos motores.
+  Los buffers de tres estados (``BUFIF1``/``BUFIF0``: dato, habilitación) pasan tal cual;
+  un nodo plano ``BUS`` es una red con varios conductores (los buffers que lo alimentan), y
+  quien lea uno de esos buffers lee la red del bus. Un retardo guardado en el diseño
+  (``retardo``: ``[tplh, tphl]``) vale para esa puerta salvo que ``retardos`` diga otro.
 """
 
 from __future__ import annotations
@@ -67,11 +71,17 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
     laxas."""
     # Los mismos rótulos que ``digital-design/1`` (sin importar la capa de aplicación).
     INPUT, OUTPUT, CONST0, CONST1 = "INPUT", "OUTPUT", "CONST0", "CONST1"
-    GATES = ("NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR")
+    GATES = ("NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR", "BUFIF1", "BUFIF0")
+    BUS = "BUS"
     retardos = dict(retardos or {})
     src = {(d, p): s for s, d, p in wires}
     c = Circuito()
     alias: dict[str, str] = {}
+    # Buffers que alimentan un bus: su salida es la red del bus.
+    red_de = {s: d for s, d, _p in wires if elements.get(d, {}).get("type") == BUS}
+    for s, b in red_de.items():
+        if elements.get(s, {}).get("type") not in ("BUFIF1", "BUFIF0"):
+            raise ValidationError(f"{b}: {s} no es de tres estados y comparte la red")
     for eid, e in elements.items():
         t = e["type"]
         if t == OUTPUT:
@@ -83,7 +93,10 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
         elif t in (CONST0, CONST1):
             c.red(eid, "1" if t == CONST1 else "0")
         elif t in GATES:
-            c.red(eid, "U")
+            if eid not in red_de:
+                c.red(eid, "U")
+        elif t == BUS:
+            c.red(eid, "Z")
         else:
             raise ValidationError(f"{eid}: tipo «{t}» no admitido en el motor ampliado")
     for eid, e in elements.items():
@@ -95,15 +108,15 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
             c.estimulo(Estimulo(f"s_{eid}", eid, ((Decimal(0), c.redes[eid]),)))
         elif t in GATES:
             try:
-                ins = tuple(src[(eid, p)] for p in range(e["n"]))
+                ins = tuple(red_de.get(src[(eid, p)], src[(eid, p)]) for p in range(e["n"]))
             except KeyError:
                 raise ValidationError(f"{eid}: hay pines sin conectar") from None
-            r = retardos.get(eid, retardo)
+            r = retardos.get(eid, e.get("retardo", retardo))
             tplh, tphl = (r, r) if not isinstance(r, (tuple, list)) else r
             extra = {"tcd": contaminacion, "laxa": laxa} if modelo == "ventana" else {}
-            c.puerta(Puerta(f"c_{eid}", t, ins, eid, tplh, tphl, modelo, **extra))
+            c.puerta(Puerta(f"c_{eid}", t, ins, red_de.get(eid, eid), tplh, tphl, modelo, **extra))
         elif t == OUTPUT:
             if (eid, 0) not in src:
                 raise ValidationError(f"{eid}: salida sin conectar")
-            alias[eid] = src[(eid, 0)]
+            alias[eid] = red_de.get(src[(eid, 0)], src[(eid, 0)])
     return c, alias

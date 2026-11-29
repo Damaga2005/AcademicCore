@@ -6,8 +6,9 @@ tres estados, `digital-trace/2`, equivalencia con el motor certificado, glitches
 Cubre R2 avanzado.» Diseño en §7.1 (motor nuevo y opcional **al lado** del certificado, otro
 *schema* de traza, certificado contra el motor ideal) y §7.5 (riesgos y glitches).
 
-**Estado: DL-5 hecha en su alcance de dominio, con una vista de texto; no certificada (sin CI
-de GitHub).** El motor certificado F8-Q (`domain/circuits/digital/`) **no se toca**: el
+**Estado: DL-5 hecha en su alcance, con el elemento de tres estados en el editor, `X`/`Z` en
+vivo, exportación VCD y retardos guardados (cuarta vuelta); no certificada (sin CI de
+GitHub).** El motor certificado F8-Q (`domain/circuits/digital/`) **no se toca**: el
 ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 `domain/digital/boolean/hazards.py`; el análisis de transiciones para cualquier retardo, en
 `digital2/carreras.py` (tercera vuelta). Fachada: `application/digital_lab.py` (`riesgos`,
@@ -18,12 +19,13 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_carreras.py tests/test_dl5_motor.py tests/test_dl5_riesgos.py tests/test_dl5_ui_temporizacion.py -p no:cacheprovider` | 186 passed (20 + 148 + 10 + 8; tercera vuelta) |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 290 passed, 2 xfailed (las 2 discrepancias de siempre); 16 casos de DL-5 (4 de Purdue en la tercera vuelta) |
-| Todo el laboratorio digital, `tests/test_dl*.py` (25 ficheros, `-n 4`, offscreen) | 1082 passed, 2 xfailed (tercera vuelta; 1057 en la segunda) |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_*.py -p no:cacheprovider` | 205 passed (carreras 20, motor 148, riesgos 10, tres estados 10, «Temporización» 9, VCD 8; cuarta vuelta) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 298 passed, 2 xfailed (las 2 discrepancias de siempre); 24 casos de DL-5 (12 de Purdue ECE 270) |
+| Todo el laboratorio digital, `tests/test_dl*.py` (27 ficheros, `-n 4`, offscreen) | 1108 passed, 2 xfailed (cuarta vuelta; 1082 en la tercera) |
+| Otras pruebas que usan el editor y el DRC (`test_digital_editor.py`, `test_circuits_ci16_*.py`) | 295 passed |
 | Motor certificado, `tests/test_f8q*.py` (8 ficheros, `-n 4`) | 577 passed; `git diff -- src/academic_core/domain/circuits` vacío |
 | `ruff check` de los ficheros nuevos y tocados | limpio |
-| Mutaciones manuales (§3) | 13 de 13 en la primera vuelta, 7 de 7 en la segunda, 8 de 11 en la tercera (3 equivalentes) |
+| Mutaciones manuales (§3) | 13 de 13, 7 de 7, 8 de 11 (3 equivalentes) y 11 de 11 en la cuarta |
 
 ## 2. Matriz
 
@@ -49,6 +51,10 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 | DL5-17 | Riesgo de **función** frente a riesgo **lógico** | `carreras.cambios_de_funcion` (máximo de cambios de la función a lo largo de los órdenes de llegada, programación dinámica sobre subconjuntos) | solo sin realimentación | `test_funcion_estatica_coincide…` (180 transiciones), `test_abc_un_cambio_y_varios` | caracterización clásica del riesgo estático de función (alguna celda del cubo de la transición tiene el otro valor) | hecho; para el dinámico no hay oráculo independiente (solo paridad y cota) |
 | DL5-18 | Simulación ternaria (Eichelberger, algoritmos A y B) | `carreras.ternario` | valores 0/1/X con las tablas IEEE (que son la extensión ternaria exacta de AND/OR/XOR/NOT y del MUX2) | `test_ternario_coincide_con_carreras_con_cables` (160 circuitos al azar), latch NOR | coincide con las carreras **con cables** en todos los casos probados (A = X ⇔ la red puede moverse; B = el valor final si es único); con cables ideales es conservadora (p. ej. NAND(X', X) al bajar X) | hecho; la equivalencia general es un resultado de la literatura que aquí solo se contrasta |
 | DL5-19 | Análisis de transición del circuito del editor | `digital_lab.analizar_transicion`; botón «Analizar transición» en «Temporización» | `desde`: todas las entradas; `hasta`: solo las que cambian; constantes fijas | `test_fachada_y_vista_analizan_una_transicion` | — | hecho (offscreen) |
+| DL5-20 | Buffer de tres estados en el editor y bus compartido | `esquema.py` (`BUFIF1`/`BUFIF0`, nodo plano `BUS` para etiquetas con varias fuentes de tres estados), `drc.py` (DRC-13 informativo; DRC-03 si una fuente del bus no es de tres estados), `puente.desde_plano`, paleta y dibujo en `ui/digital_editor.py` | pin 0 dato, pin 1 habilitación; solo varias salidas de tres estados comparten red; la tabla de verdad y el motor certificado no lo admiten (mensaje) | `test_dl5_tres_estados_editor.py` (10 pruebas) | bus de 3 buffers frente a `resolved` de IEEE 1164 escrito en la prueba, **todas** las 64 combinaciones; cada capa (aplanado y DRC) detecta sola el cortocircuito | hecho (offscreen) |
+| DL5-21 | `X`/`Z` en vivo en el lienzo | `DigitalDesign.evaluar5` (motor ampliado, retardo 0), `live_value` y pintado del editor | se usa con circuitos de tres estados; `X`/`U` en rojo de error, `Z` discontinuo, rótulo «= X/Z» | `test_lienzo_coloca_dibuja_y_muestra_x_y_z_en_vivo` | píxeles del cable en conflicto (rojo) frente a un 1 limpio (sin rojo) | hecho (offscreen) |
+| DL5-22 | Exportar VCD | `digital2/vcd.py` (`a_vcd`), `digital_lab.exportar_vcd`, botón «Exportar VCD…» | IEEE 1364 §18; `U` → `x`; escala mínima que hace enteros los instantes; lo de t = 0 en `$dumpvars`; determinista | `test_dl5_vcd.py` (8 pruebas: bus con U/X/Z y tiempos fraccionarios, 60 circuitos aleatorios, nombres, errores) | lector escrito en la prueba desde la gramática (que también rechaza VCD mal formados): en cada instante y punto medio, el mismo valor que la traza | hecho; sin visor de terceros |
+| DL5-23 | Retardos guardados en el diseño | `DigitalDesign.set_delay` (`retardo`: `[tplh, tphl]`, `digital-design/2`), `puente.desde_plano`, `digital_lab.guardar_retardos`, botón «Guardar en el diseño» | precedencia: «por puerta» > guardado > común; todo o nada al guardar | `test_retardos_guardados_en_el_diseno…`, `test_json_ida_y_vuelta_y_v2`, `test_vista_guarda_retardos…` | glitch de A'B + AC que aparece y desaparece con el retardo guardado | hecho |
 
 ## 3. Mutaciones
 
@@ -81,6 +87,15 @@ Sobreviven 3 **equivalentes** (se razona por qué, no se prueba): umbral estáti
 par, y con distinto, impar); y el algoritmo A sin la unión con `X` (partiendo de un estado
 estable y con puertas monótonas, f(s) solo puede dar el valor anterior o `X`).
 
+Cuarta vuelta (tres estados, VCD, retardos guardados): **11 de 11 detectadas** tras añadir
+una prueba (en la primera tanda sobrevivían 2: la comprobación de «todas las fuentes son de
+tres estados» del aplanado y la del DRC se tapaban una a otra; ahora se prueba cada capa
+sola): aplanado que acepta cualquier fuente compartida; DRC que no mira las fuentes del bus;
+puente que no une los buffers en la red del bus; `Z` exportado como `x`; sin plegar t = 0;
+escala de tiempo mal calculada; nodo `BUS` con retardo 1 en el camino crítico; cable en
+conflicto sin color de error; retardo negativo aceptado; retardo guardado ignorado; tabla de
+verdad que acepta tres estados.
+
 ## 4. Lo que no está demostrado
 
 - **Sin CI.** El workflow `.github/workflows/digital.yml` (ahora con los ficheros de DL-5) no
@@ -88,7 +103,7 @@ estable y con puertas monótonas, f(s) solo puede dar el valor anterior o `X`).
   Probado solo en Linux x86-64.
 - La equivalencia con el motor certificado es exhaustiva solo en el alcance finito de DL5-09
   (circuitos de 1 y 2 puertas sobre 2 entradas); fuera de él, muestral.
-- Casos oficiales: **16**: 12 de 6.004 y 4 de Purdue ECE 270 (2019); los de 6.004 son T04 P5, T06 P4, T11 A y la hoja de 2017, P3. En
+- Casos oficiales: **24**: 12 de 6.004 y 12 de Purdue ECE 270 (2019); los de 6.004 son T04 P5, T06 P4, T11 A y la hoja de 2017, P3. En
   T04 P5 el esquema y los instantes se leyeron sobre la figura; T06 P4 y T11 A son respuestas
   en texto convertidas en comprobaciones (la conversión es nuestra). En T06 P4.D/E/G las cotas
   oficiales son suficientes y el motor da una frontera exacta algo menor cuando tcd > 0 (ver
@@ -102,11 +117,21 @@ estable y con puertas monótonas, f(s) solo puede dar el valor anterior o `X`).
   concretos solo se ha comprobado en circuitos con nombre. Con retardos de transporte puede
   haber más cambios (impulsos que sobreviven). La relación ternario ↔ carreras con cables se
   contrasta en 160 circuitos, sin demostrarla. El riesgo dinámico de función no tiene oráculo
-  independiente. Los 4 casos oficiales nuevos (Purdue) son de un solo cambio; **ningún caso
-  oficial** de riesgo dinámico ni de varios cambios a la vez. Circuitos grandes: `DomainError`
-  por tope de estados (crecimiento exponencial).
+  independiente. Hay **un** caso oficial de varios cambios a la vez (Purdue, examen B, 16: XOR
+  con NAND, riesgo estático de 1) y **ninguno** cuya respuesta sea un riesgo dinámico (en el
+  examen B, 4, aparece como opción, pero la respuesta es estático). Los cronogramas oficiales
+  (3) se leyeron sobre las imágenes, uno manuscrito. Circuitos grandes: `DomainError` por tope
+  de estados (crecimiento exponencial).
+- Tres estados en el editor (DL5-20): el bus se comprueba frente a `resolved` en las 64
+  combinaciones de tres buffers; el dibujo, solo por píxeles en un caso (sin imagen de norma).
+  Solo varias salidas de **tres estados** pueden compartir red (por etiquetas); no hay
+  resistencias de pull-up ni drenador abierto (los Purdue PQ6/LQ6 1–3 siguen excluidos). La
+  tabla de verdad, la equivalencia, el banco, la ATPG, los costes y el motor certificado
+  rechazan estos circuitos (con mensaje); el análisis de transiciones también.
+- VCD (DL5-22): validado con un lector **escrito en la prueba** a partir de la gramática de
+  IEEE 1364 §18, no con un visor de terceros (instalar `pyvcd` fue denegado en este entorno);
+  no se ha abierto en GTKWave. `U` se exporta como `x` (VCD no tiene `U`).
 - Fuera de esta fase: camino crítico dibujado sobre el esquema, paso a paso y
-  retroceso (DL-7); setup/hold, skew y metaestabilidad (DL-8); consumo dinámico; exportar VCD
-  (DL-10); esquinas mínimo/típico/máximo por puerta (solo hay tcd/tpd en el modelo de
-  ventana); elemento de tres estados y `X/Z` en el lienzo del editor (la forma de onda de la
-  pestaña «Temporización» sí los muestra).
+  retroceso (DL-7); setup/hold, skew y metaestabilidad (DL-8); consumo dinámico; el resto de
+  exportaciones de DL-10 (imagen, informes); esquinas mínimo/típico/máximo por puerta (solo hay
+  tcd/tpd en el modelo de ventana).

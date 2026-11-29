@@ -131,6 +131,21 @@ cronograma se leyeron sobre la imagen (lectura **nuestra**).
 | https://engineering.purdue.edu/~meyer/DDU270/Quizzes/PDF/PQ6_soln.pdf | Practice Quiz 6 (sol.), 4–5: NAND(A, X); respuestas (B) static-one y (E) none | `179276ff855dc72cff027e72fcc0c3788e3f3a94af6f3f6161f87bee3f333c3b` |
 | https://engineering.purdue.edu/~meyer/DDU270/Quizzes/PDF/LQ6_soln.pdf | Lab Quiz 6 (sol.), 4–5: NOR(A, X); respuestas (E) none y (A) static-zero | `535e55f13c27c63bc4a88b68489c8e575d05a08e968b5ec3eff655a87c8acba2` |
 
+Cuarta vuelta de DL-5 (2026-11-29), del mismo curso de Purdue: exámenes de práctica A y B del
+*Learning Outcome 2* con sus hojas de respuestas manuscritas, y dos cronogramas resueltos con
+puertas de 10 ns (deberes de práctica del módulo 2, problema 9, y deberes 5, problema 6). Los
+esquemas y los instantes de los cronogramas se leyeron sobre las imágenes, con rejilla de
+10 ns (lectura **nuestra**; el de los deberes 5 es manuscrito). Como las soluciones suponen el
+estado inicial estable desde antes del cronograma, en la prueba todo se desplaza 100 ns.
+
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://engineering.purdue.edu/~meyer/DDU270/Exams/PDF/LOut2_practice_A_soln.pdf | Examen de práctica A (respuestas), 5: (A) | `bc1ac16582764a4552bccf0e4653069458a0a312aaafa1487a8deff62d1be2d6` |
+| https://engineering.purdue.edu/~meyer/DDU270/Exams/PDF/LOut2_practice_B.pdf | Examen de práctica B (enunciado: esquemas de 4 y de 15–16) | `528c6aa07843db086f7b9e8507518792e1cd6c6ae9e90a554ef128d5ddd3b069` |
+| https://engineering.purdue.edu/~meyer/DDU270/Exams/PDF/LOut2_practice_B_soln.pdf | Examen de práctica B (respuestas y cronograma de 15–16): 4 (A), 15 (B), 16 (B) | `a5bf06de7b399bbed8111537a2a9e82a7ae3903eac48eb38ddd3c260cd798c5a` |
+| https://engineering.purdue.edu/~meyer/DDU270/Homework/PDF/PH2_soln.pdf | Deberes de práctica del módulo 2 (sol.), 9, pág. 8: cronograma y «static 1 hazard» | `4e28efb86737a38757cbccf835e6df2d4a07214bd2a965e4dcdc018aed8926fc` |
+| https://engineering.purdue.edu/~meyer/DDU270/Homework/PDF/LHW5_soln.pdf | Deberes 5 (sol.), 6, pág. 5: cronograma manuscrito y «static 1 hazard» | `8b9dc95c3c49299b0b917751e57a281c801ef28c1fcb512888cf09ab8af53d71` |
+
 **Nota sobre el modelo de retardo.** Las soluciones razonan con el retardo del inversor (el
 cronograma de PQ6 lo dibuja) y cables ideales; con ese modelo («puertas») el motor da las
 cuatro respuestas oficiales. Con retardo también en los cables, el motor encuentra riesgo en
@@ -229,8 +244,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 261 |
-| Con soporte y coinciden | 259 |
+| En el alcance | 269 |
+| Con soporte y coinciden | 267 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 24 grupos |
@@ -537,6 +552,14 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `PURDUE270-PQ6-5` | Purdue ECE 270 (2019), Practice Quiz 6, 5 | lo mismo; X baja | (E) none of the above | sin riesgo | DL-5 riesgos (carreras) | coincide |
 | `PURDUE270-LQ6-4` | Purdue ECE 270 (2019), Lab Quiz 6, 4 | inversor + NOR(A, X); X sube | (E) none of the above | sin riesgo | DL-5 riesgos (carreras) | coincide |
 | `PURDUE270-LQ6-5` | Purdue ECE 270 (2019), Lab Quiz 6, 5 | lo mismo; X baja | (A) a static-zero hazard | riesgo estático (lógico) 0 → 0, hasta 2 cambios | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-EXA-5` | Purdue ECE 270 (2019), examen de práctica A, 5 | inversor + AND(A, X); X sube | (A) a static-zero hazard | riesgo estático (lógico) 0 → 0 | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-EXB-4` | Purdue ECE 270 (2019), examen de práctica B, 4 | NOR(X, A) con A = X'; X baja (entre las opciones hay riesgos dinámicos) | (A) a static-0 hazard | riesgo estático (lógico) 0 → 0 | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-EXB-15` | Purdue ECE 270 (2019), examen de práctica B, 15 | XOR con NAND (A = X', B = Y', C = NAND(A, Y), D = NAND(X, B), F = NAND(C, D)) en el editor; X e Y cambian a la vez con X ≠ Y | (B) always be high | F = 1 al principio y al final de la transición (`analizar_transicion`) | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-EXB-16` | Purdue ECE 270 (2019), examen de práctica B, 16 | lo mismo: X e Y cambian **a la vez**, en las dos direcciones | (B) a static «1» hazard whenever X and Y transition simultaneously | riesgo estático de 1 (de función) en las dos direcciones; sin riesgo si cambia solo una | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-EXB-16-ONDA` | Purdue ECE 270 (2019), examen de práctica B, cronograma de 15–16 | el mismo circuito con puertas de 10 ns; X: 0→1 en 30 y 1→0 en 70; Y al revés → `simular_con_retardos` (inercial) | A: 40, 80; B: 40, 80; C: 40, 90; D: 50, 80; F: baja en 50–60 y en 90–100 | los mismos instantes en las cinco redes | DL-5 motor ampliado | coincide |
+| `PURDUE270-PH2-9-ONDA` | Purdue ECE 270, deberes de práctica del módulo 2, 9 | F = A'B + B'C con dos inversores, dos AND y una OR de 10 ns; A baja, B y C suben en 40; B baja en 70 | W: 50; X: 60–80; Y: 0 en 50–80; Z: 50–60 y desde 90; F: 1 desde 60, baja en 90–100 | los mismos instantes en las cinco redes | DL-5 motor ampliado | coincide |
+| `PURDUE270-PH2-9` | lo mismo, «identify the hazard» | cambio de B (1 → 0) con A = 0 y C = 1 → `carreras` | static 1 hazard | riesgo estático (lógico) 1 → 1 | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-LHW5-6-ONDA` | Purdue ECE 270 (2019), deberes 5, 6 | el mismo circuito; A baja en 20 y sube en 90, B sube en 30 y baja en 60, C sube en 50 y baja en 80 | W: 30–100; X: 40–70; Y: 0 en 40–70; Z: 80–90; F: 50–80 y 90–100 (static 1 hazard) | los mismos instantes en las cinco redes | DL-5 motor ampliado | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

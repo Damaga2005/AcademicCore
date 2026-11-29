@@ -37,6 +37,9 @@ DRC-10    Lógica redundante                             info        hecha: patr
                                                                     una entrada
 DRC-11    Pin fuera del rango de la puerta / tipo       error       hecha (extra)
           desconocido
+DRC-13    Buffer de tres estados (``BUFIF1``/``BUFIF0``) info        DL-5: el circuito solo se
+          o bus resuelto (``BUS``)                                  simula en el motor ampliado
+                                                                    (no define una función 0/1)
 ========  ============================================  ==========  ==================
 """
 
@@ -53,6 +56,10 @@ INPUT = "INPUT"
 OUTPUT = "OUTPUT"                      # DL-3: salida explícita (sonda/LED), un pin
 CONSTS = {"CONST0": 0, "CONST1": 1}    # DL-3: constantes, sin pines
 GATES = tuple(k.value for k in GateKind)
+#: DL-5: buffers de tres estados (pin 0 = dato, pin 1 = habilitación) y el nodo plano ``BUS``
+#: que une varias salidas de tres estados en una red (lo crea el aplanado de etiquetas).
+TRISTATE = ("BUFIF1", "BUFIF0")
+BUS = "BUS"
 MODES = ("const", "toggle", "pattern")
 DEFAULT_MAX_FANOUT = 8
 #: Tope de entradas por puerta de digital-design/1 (``MAX_ARITY`` del editor; el
@@ -62,7 +69,7 @@ _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
 _ORDER = {"error": 0, "aviso": 1, "info": 2}
 #: Reglas que DL-0 sabe comprobar (las no aplicables están documentadas arriba).
 RULES = ("DRC-01", "DRC-02", "DRC-02b", "DRC-03", "DRC-04", "DRC-05", "DRC-06", "DRC-07",
-         "DRC-09", "DRC-10", "DRC-11")
+         "DRC-09", "DRC-10", "DRC-11", "DRC-13")
 NOT_APPLICABLE = {"DRC-08": "los buses se aplanan bit a bit antes del DRC; la anchura "
                               "se comprueba en domain/digital/esquema.py"}
 
@@ -116,6 +123,17 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                 add(Hallazgo("error", "DRC-11", str(eid),
                              f"{kind} con {n!r} entradas (admite {lo} a {hi})",
                              "corrige el número de entradas"))
+                continue
+            gates[eid] = (kind, n)
+            pins[eid] = n
+        elif kind in TRISTATE or kind == BUS:
+            n = e.get("n")
+            ok = (n == 2) if kind in TRISTATE else (isinstance(n, int) and not isinstance(n, bool)
+                                                   and 2 <= n <= 64)
+            if not ok:
+                add(Hallazgo("error", "DRC-11", str(eid), f"{kind} con {n!r} entradas",
+                             "un buffer de tres estados tiene dato y habilitación"
+                             if kind in TRISTATE else "un bus une de 2 a 64 salidas"))
                 continue
             gates[eid] = (kind, n)
             pins[eid] = n
@@ -182,6 +200,15 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                 add(Hallazgo("error", "DRC-01", gid, f"pin {p} sin conectar",
                              "conecta una entrada u otra puerta"))
         conn = [s for s in ins if s is not None]
+        if kind == BUS:
+            for s in conn:
+                if gates.get(s, ("",))[0] not in TRISTATE:
+                    add(Hallazgo("error", "DRC-03", gid, f"la red {gid} une varias fuentes y "
+                                 f"{s} no es de tres estados: cortocircuito",
+                                 "solo varias salidas de tres estados pueden compartir una red"))
+            continue
+        if kind in TRISTATE:
+            continue
         reps = sorted({s for s in conn if conn.count(s) > 1})
         if kind in ("NAND", "NOR") and len(conn) == n and len(set(conn)) == 1:
             reps = []  # NAND(x, x) / NOR(x, x): inversor por diseño (síntesis solo NAND/NOR)
@@ -233,9 +260,16 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                          "bucle combinacional entre " + ", ".join(comp),
                          "rompe la realimentación (no hay biestables hasta DL-8)"))
 
+    tres = sorted(g for g, (k, _) in gates.items() if k in TRISTATE)
+    if tres:
+        add(Hallazgo("info", "DRC-13", tres[0], f"tres estados en {', '.join(tres[:6])}: el "
+                     "circuito puede dejar redes en Z o en conflicto (X)",
+                     "simúlalo en «Temporización» (motor ampliado); la tabla de verdad, la "
+                     "equivalencia y el motor certificado no lo admiten"))
+
     # DRC-10 (semántico): con el diseño sin errores, cada puerta se traduce a expresión
     # y se mira su tabla: salida constante, o igual a una entrada (o a su negación).
-    if not any(h.gravedad == "error" for h in out) and gates:
+    if not any(h.gravedad == "error" for h in out) and gates and not tres:
         out.extend(_redundancias(elements, src_of, gates,
                                  {h.elemento for h in out if h.regla in ("DRC-09", "DRC-10")}))
 

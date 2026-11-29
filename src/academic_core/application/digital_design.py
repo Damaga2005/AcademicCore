@@ -40,6 +40,8 @@ OUTPUT = "OUTPUT"
 CONST0, CONST1 = "CONST0", "CONST1"
 LABEL, SPLIT, JOIN, NOTE = E.LABEL, E.SPLIT, E.JOIN, E.NOTE
 GATES = tuple(k.value for k in GateKind)
+#: DL-5: buffers de tres estados (solo en el motor ampliado; no van a ``build()``).
+TRISTATE = E.TRISTATE
 #: Elementos que el editor admite (DL-3, §6.3: ≥ 5 000 con desplazamiento fluido). El
 #: motor certificado admite ``MAX_NETS`` redes: ``build()`` lo comprueba tras aplanar.
 MAX_ELEMENTS = 5000
@@ -288,11 +290,30 @@ class DigitalDesign:
         self.wires = list(wires)
 
     def add_gate(self, kind: str, x: int = 0, y: int = 0) -> str:
+        if kind in TRISTATE:
+            eid = self._new_id(kind.lower())
+            self.elements[eid] = {"type": kind, "x": x, "y": y, "n": 2}
+            return eid
         if kind not in GATES:
             raise _bad(f"puerta desconocida: {kind}")
         eid = self._new_id(kind.lower())
         self.elements[eid] = {"type": kind, "x": x, "y": y, "n": ARITY_RANGE[GateKind(kind)][0]}
         return eid
+
+    def set_delay(self, gid: str, tplh=None, tphl=None) -> None:
+        """Retardo propio de una puerta para el motor ampliado (DL-5): ``tplh``/``tphl``
+        exactos ≥ 0 (``tphl`` = ``tplh`` si no se da). Sin argumentos lo quita."""
+        g = self._el(gid)
+        if g["type"] not in GATES and g["type"] not in TRISTATE:
+            raise _bad("solo las puertas tienen retardo")
+        if tplh is None and tphl is None:
+            g.pop("retardo", None)
+            return
+        par = [str(tplh).strip(), str(tplh if tphl is None else tphl).strip()]
+        for v, que in zip(par, ("tplh", "tphl")):
+            if isinstance(v, float) or _dec(v, que) < 0:
+                raise _bad(f"{que} debe ser ≥ 0")
+        g["retardo"] = par
 
     def move(self, eid: str, x: int, y: int) -> None:
         self._el(eid).update(x=x, y=y)
@@ -342,6 +363,11 @@ class DigitalDesign:
         g = self._el(gid)
         if g["type"] == INPUT:
             raise _bad("una entrada no tiene número de pines")
+        if g["type"] in TRISTATE:
+            if n != 2:
+                raise _bad("un buffer de tres estados tiene dos pines (dato y habilitación)")
+            g["n"] = 2
+            return
         lo, hi = ARITY_RANGE[GateKind(g["type"])]
         if not lo <= n <= min(hi, MAX_ARITY):
             raise _bad(f"{g['type']} admite de {lo} a {min(hi, MAX_ARITY)} entradas")
@@ -380,8 +406,13 @@ class DigitalDesign:
                 self.set_stimulus(eid)
                 if "width" in e:
                     self.set_width(eid, e["width"])
-            elif t in GATES:
+            elif t in GATES or t in TRISTATE:
                 self.set_arity(eid, int(e["n"]))
+                if "retardo" in e:
+                    r = e["retardo"]
+                    if not (isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r)):
+                        raise _bad(f"retardo no válido en {eid}")
+                    self.set_delay(eid, *r)
             elif t in (OUTPUT, SPLIT, JOIN):
                 if "width" in e or t != OUTPUT:
                     self.set_width(eid, e.get("width"))
@@ -410,10 +441,16 @@ class DigitalDesign:
             raise _bad("; ".join(f"{h.elemento}: {h.mensaje}" for h in a.errores[:4]))
         return a.elements, a.wires
 
+    def tiene_tres_estados(self) -> bool:
+        return any(e.get("type") in TRISTATE for e in self.elements.values())
+
     def problems(self) -> list[str]:
         a = self.plano()
         out = [f"{h.elemento}: {h.mensaje}" for h in a.errores]
         els = a.elements
+        if self.tiene_tres_estados():
+            out.append("tiene buffers de tres estados: el motor certificado no los admite; "
+                       "simúlalo en «Temporización» (motor ampliado)")
         if not any(e["type"] in GATES or e["type"] == OUTPUT for e in els.values()):
             out.append("añade al menos una puerta")
         src = {(d, p) for _s, d, p in a.wires}
@@ -427,6 +464,36 @@ class DigitalDesign:
         if len(els) > MAX_NETS:
             out.append(f"el circuito aplanado tiene {len(els)} redes y el motor certificado "
                        f"admite {MAX_NETS}")
+        return out
+
+    def evaluar5(self, valores: dict[str, int]) -> dict[str, str]:
+        """Modo en vivo con cinco valores (DL-5): cada red plana con las entradas fijas y
+        retardo 0 en el motor ampliado (``0``, ``1``, ``X``, ``Z`` o ``U``). Sirve para
+        circuitos con tres estados, que no definen una función 0/1."""
+        from decimal import Decimal as _D
+
+        from academic_core.domain.digital.digital2.motor import Estimulo, Simulador
+        from academic_core.domain.digital.digital2.puente import desde_plano
+        els, wires = self.datos_planos()
+        origenes = self.plano().origen
+        fijos = {}
+        for eid, e in els.items():
+            if e["type"] == INPUT:
+                origen = origenes.get(eid, eid)
+                v = int(valores.get(origen, 0))
+                if origen != eid:
+                    v = (v >> int(eid.rsplit("_", 1)[1])) & 1
+                fijos[eid] = {**e, "mode": "const", "initial": "HIGH" if v & 1 else "LOW"}
+        c, alias = desde_plano({**els, **fijos}, wires)
+        for eid in fijos:
+            c.estimulos[f"s_{eid}"] = Estimulo(f"s_{eid}", eid, ((_D(0), c.redes[eid]),))
+        tr = Simulador(c).ejecutar()
+        out = {r: tr.valor_en(r, tr.fin) for r in c.redes}
+        for o, r in alias.items():
+            out[o] = out[r]
+        for s_, d, _p in wires:                      # un buffer que alimenta un bus
+            if els[d]["type"] == E.BUS:
+                out[s_] = out[d]
         return out
 
     def evaluar(self, valores: dict[str, int]) -> dict[str, int]:

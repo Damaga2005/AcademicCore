@@ -534,6 +534,26 @@ def _retardos_por_puerta(texto: str, origen: dict, puertas: set) -> dict:
     return out
 
 
+def guardar_retardos(diseno, por_puerta: str) -> int:
+    """Guarda en el diseño los retardos escritos como ``and1=2, not1=3/5`` (DL-5); vuelven
+    con el JSON y valen al simular salvo que «por puerta» diga otro. Devuelve cuántas puertas
+    cambian. Todo o nada: si una entrada no vale, no se guarda ninguna."""
+    els, _ = diseno.datos_planos()
+    origen = diseno.plano().origen
+    puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1", "BUS")}
+    pares = _retardos_por_puerta(por_puerta, origen, puertas)
+    if not pares:
+        raise ValidationError("INVALID_DELAY: escribe puerta=retardo (o =tplh/tphl)")
+    estado = diseno.snapshot()
+    try:
+        for p, (lh, hl) in pares.items():
+            diseno.set_delay(origen.get(p, p), lh, hl)
+    except ValidationError:
+        diseno.restore(estado)
+        raise
+    return len(pares)
+
+
 def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
                          contaminacion: str = "", laxa: bool = False, hasta: str = "",
                          por_puerta: str = "") -> SimulacionVista:
@@ -551,7 +571,7 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
     if modelo == "ventana" and not str(contaminacion).strip():
         raise ValidationError("INVALID_DELAY: el modelo de ventana necesita el tcd")
     origen0 = diseno.plano().origen
-    puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1")}
+    puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1", "BUS")}
     retardos = _retardos_por_puerta(por_puerta, origen0, puertas)
     c, alias = desde_plano(els, wires, retardos=retardos, retardo=retardo.strip() or "0", modelo=modelo,
                            contaminacion=(contaminacion.strip() or None) if modelo == "ventana" else None,
@@ -648,3 +668,10 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
                   "retardo). Valor final por simulación ternaria de Eichelberger (conservadora): "
                   + ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos))
     return "\n".join(lineas)
+
+
+def exportar_vcd(vista: SimulacionVista, unidad: str = "ns") -> str:
+    """La simulación (DL-5) como VCD de IEEE 1364 para un visor de ondas: entradas y salidas
+    con sus nombres del esquema."""
+    from academic_core.domain.digital.digital2.vcd import a_vcd
+    return a_vcd(vista.traza, vista.redes, unidad)

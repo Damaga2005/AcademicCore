@@ -199,6 +199,9 @@ class DigitalCheckView(QWidget):
         self.por_puerta = QLineEdit("")
         self.por_puerta.setPlaceholderText("retardos por puerta: and1=2, not1=3/5 (tplh/tphl)")
         self.por_puerta.setAccessibleName("Retardos de puertas concretas")
+        self.btn_guardar_ret = QPushButton("Guardar en el diseño")
+        self.btn_guardar_ret.setToolTip("Guarda estos retardos en las puertas del circuito: "
+                                        "vuelven con el archivo y se usan al simular")
         self.tr_desde = QLineEdit("")
         self.tr_desde.setPlaceholderText("desde: A=0, B=1")
         self.tr_desde.setAccessibleName("Valores de las entradas antes de la transición")
@@ -212,6 +215,10 @@ class DigitalCheckView(QWidget):
         self.btn_transicion = QPushButton("Analizar transición")
         self.onda = OndaWidget()
         self.btn_sim = QPushButton("Simular con retardos")
+        self.btn_vcd = QPushButton("Exportar VCD…")
+        self.btn_vcd.setToolTip("Guarda la última simulación en formato VCD (IEEE 1364) "
+                                "para abrirla en un visor de ondas")
+        self.btn_vcd.setEnabled(False)
         self.tiempo_txt = _texto(mono)
         self.tiempo_txt.setAccessibleName("Riesgos, cambios y glitches")
         w = QWidget()
@@ -226,8 +233,12 @@ class DigitalCheckView(QWidget):
                   self.hasta):
             f4.addWidget(x)
         f4.addWidget(self.btn_sim)
+        f4.addWidget(self.btn_vcd)
         lw.addLayout(f4)
-        lw.addWidget(self.por_puerta)
+        f6 = QHBoxLayout()
+        f6.addWidget(self.por_puerta, 1)
+        f6.addWidget(self.btn_guardar_ret)
+        lw.addLayout(f6)
         f5 = QHBoxLayout()
         for x in (self.tr_desde, self.tr_hasta, self.tr_modelo, self.btn_transicion):
             f5.addWidget(x)
@@ -240,6 +251,8 @@ class DigitalCheckView(QWidget):
         self.btn_riesgos.clicked.connect(self.buscar_riesgos)
         self.btn_sim.clicked.connect(self.simular)
         self.btn_transicion.clicked.connect(self.analizar_transicion)
+        self.btn_guardar_ret.clicked.connect(self.guardar_retardos)
+        self.btn_vcd.clicked.connect(self.exportar_vcd)
         self.modelo.currentIndexChanged.connect(self._sync_modelo)
         self._sync_modelo()
         self.btn_eq.clicked.connect(self.comprobar)
@@ -330,6 +343,15 @@ class DigitalCheckView(QWidget):
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
 
+    def guardar_retardos(self) -> None:
+        try:
+            n = digital_lab.guardar_retardos(self._editor(), self.por_puerta.text())
+        except AcademicCoreError as exc:
+            self.tiempo_txt.setPlainText("✘ " + _msg(exc))
+            return
+        self.tiempo_txt.setPlainText(f"✔ retardos guardados en {n} puerta{'s' if n != 1 else ''} "
+                                     "del diseño (se guardan con el archivo)")
+
     def analizar_transicion(self) -> None:
         try:
             self.tiempo_txt.setPlainText(digital_lab.analizar_transicion(
@@ -345,8 +367,25 @@ class DigitalCheckView(QWidget):
                 self.laxa.isChecked(), self.hasta.text(), self.por_puerta.text())
             self.tiempo_txt.setPlainText(r.texto)
             self.onda.set_traza(r.traza, list(r.redes))
+            self._simulacion = r
+            self.btn_vcd.setEnabled(True)
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
+
+    def vcd_texto(self) -> str | None:
+        """VCD de la última simulación (``None`` si aún no se ha simulado)."""
+        r = getattr(self, "_simulacion", None)
+        return digital_lab.exportar_vcd(r) if r is not None else None
+
+    def exportar_vcd(self) -> None:  # pragma: no cover - diálogo del sistema
+        texto = self.vcd_texto()
+        if texto is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar VCD", "simulacion.vcd",
+                                              "Value Change Dump (*.vcd)")
+        if path:
+            with open(path, "w", encoding="ascii") as fh:
+                fh.write(texto)
 
     def analizar(self) -> None:
         try:

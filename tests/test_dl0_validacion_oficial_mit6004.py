@@ -1450,6 +1450,108 @@ def _purdue_x_y_no_x(puerta, desde, hasta):
     return "E" if "sin riesgo" in linea else "?"           # (E) none of the above
 
 
+def _purdue_onda(puertas, entradas, esperado, desfase=100):
+    """Cronograma oficial de Purdue ECE 270 con puertas de 10 ns (tPLH = tPHL), dibujado en el
+    editor y simulado con ``digital_lab.simular_con_retardos`` (inercial). Las entradas se dan
+    como (valor inicial, instantes de cambio) del cronograma; como la solución supone el estado
+    inicial estable desde antes del cronograma, todo se desplaza ``desfase`` ns (el tiempo que
+    tarda en asentarse el arranque) y se compara desde ahí. ``puertas``: nombre → (tipo,
+    entradas por nombre). Devuelve True si todas las redes coinciden con el dibujo oficial."""
+    from academic_core.application import digital_lab
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.digital.digital2.analisis import cambios_efectivos
+    d = DigitalDesign()
+    ids = {}
+    paso, n = 10, 26
+    for nombre, (ini, cambios) in entradas.items():
+        e = ids[nombre] = d.add_input()
+        estados, v = [], ini
+        for k in range(n):
+            t = k * paso - desfase
+            if t in cambios:
+                v = 1 - v
+            estados.append("H" if v else "L")
+        d.set_stimulus(e, mode="pattern", start="0", step=str(paso), states="".join(estados))
+    for nombre, (tipo, ins) in puertas.items():
+        ids[nombre] = d.add_gate(tipo)
+    for nombre, (_, ins) in puertas.items():
+        for k, x in enumerate(ins):
+            d.connect(ids[x], ids[nombre], k)
+    r = digital_lab.simular_con_retardos(d, "10", "inercial")
+    ok = True
+    for nombre, (ini, cambios) in esperado.items():
+        red = ids[nombre]
+        cs = [(int(t) - desfase, v) for t, v in cambios_efectivos(r.traza, red) if t > desfase]
+        ok &= r.traza.valor_en(red, desfase) == str(ini)
+        ok &= [t for t, _ in cs] == list(cambios)
+    return ok
+
+
+_PURDUE_AB = {"W": ("NOT", ("A",)), "X": ("AND", ("W", "B")), "Y": ("NOT", ("B",)),
+              "Z": ("AND", ("Y", "C")), "F": ("OR", ("X", "Z"))}
+_PURDUE_XOR = {"A": ("NOT", ("X",)), "B": ("NOT", ("Y",)), "C": ("NAND", ("A", "Y")),
+               "D": ("NAND", ("X", "B")), "F": ("NAND", ("C", "D"))}
+
+
+def _purdue_xor_simultaneo():
+    """Examen de práctica B, 16: X e Y cambian a la vez. El motor ve un riesgo estático de 1
+    en las dos direcciones (y es de función: ninguna realización lo evita)."""
+    from academic_core.domain.digital.digital2.carreras import carreras
+    from academic_core.domain.digital.digital2.motor import Circuito, Puerta
+    c = Circuito()
+    for r in ("X", "Y"):
+        c.red(r, "0")
+    for nombre, (tipo, ins) in _PURDUE_XOR.items():
+        c.red(nombre)
+    for nombre, (tipo, ins) in _PURDUE_XOR.items():
+        c.puerta(Puerta(f"g{nombre}", tipo, ins, nombre))
+    ok = True
+    for a, b in (({"X": "0", "Y": "1"}, {"X": "1", "Y": "0"}),
+                 ({"X": "1", "Y": "0"}, {"X": "0", "Y": "1"})):
+        v = carreras(c, a, b, redes=["F"]).veredictos["F"]
+        ok &= (v.tipo, v.inicial, v.finales) == ("estático", "1", ("1",))
+        # Solo una cambiando: sin riesgo (no es «cualquier cambio», sino el simultáneo).
+    for a, b in (({"X": "0", "Y": "1"}, {"X": "1", "Y": "1"}),
+                 ({"X": "0", "Y": "1"}, {"X": "0", "Y": "0"})):
+        ok &= carreras(c, a, b, redes=["F"]).veredictos["F"].tipo == "ninguno"
+    return ok
+
+
+def _purdue_xor_estatico():
+    """Examen de práctica B, 15: con las entradas del cronograma (X ≠ Y siempre), F vale 1."""
+    from academic_core.application import digital_lab
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    ids = {"X": d.add_input(), "Y": d.add_input()}
+    for nombre, (tipo, _) in _PURDUE_XOR.items():
+        ids[nombre] = d.add_gate(tipo)
+    for nombre, (_, ins) in _PURDUE_XOR.items():
+        for k, x in enumerate(ins):
+            d.connect(ids[x], ids[nombre], k)
+    o = d.add_output()
+    d.connect(ids["F"], o, 0)
+    nx, ny = (d.plano().origen.get(ids[k], ids[k]) for k in "XY")
+    texto = digital_lab.analizar_transicion(d, f"{nx}=0, {ny}=1", f"{nx}=1, {ny}=0")
+    return "(1 → 1" in texto and "riesgo estático (de función)" in texto
+
+
+def _purdue_ph2_9_riesgo():
+    """Deberes de práctica del módulo 2, 9: el riesgo marcado es el del cambio de B (1 → 0)
+    con A = 0 y C = 1: estático de 1 y lógico (F = A'B + B'C, falta el consenso A'C)."""
+    from academic_core.domain.digital.digital2.carreras import carreras
+    from academic_core.domain.digital.digital2.motor import Circuito, Puerta
+    c = Circuito()
+    for r in "ABC":
+        c.red(r, "0")
+    for nombre in _PURDUE_AB:
+        c.red(nombre)
+    for nombre, (tipo, ins) in _PURDUE_AB.items():
+        c.puerta(Puerta(f"g{nombre}", tipo, ins, nombre))
+    v = carreras(c, {"A": "0", "B": "1", "C": "1"}, {"A": "0", "B": "0", "C": "1"},
+                 redes=["F"]).veredictos["F"]
+    return (v.tipo, v.origen, v.inicial) == ("estático", "lógico", "1")
+
+
 _DL5_CASOS = {
     "T06-P4A": _t06_p4a, "T06-P4B": _t06_p4b, "T06-P4C": _t06_p4c, "T06-P4D": _t06_p4d,
     "T06-P4E": _t06_p4e, "T06-P4F": _t06_p4f, "T06-P4G": _t06_p4g, "T11-A": _t11_a,
@@ -1461,6 +1563,25 @@ _DL5_CASOS = {
     "PURDUE270-PQ6-5": lambda: _purdue_x_y_no_x("NAND", "1", "0") == "E",
     "PURDUE270-LQ6-4": lambda: _purdue_x_y_no_x("NOR", "0", "1") == "E",
     "PURDUE270-LQ6-5": lambda: _purdue_x_y_no_x("NOR", "1", "0") == "A",
+    # Purdue ECE 270, Learning Outcome 2, exámenes de práctica A y B (2019).
+    "PURDUE270-EXA-5": lambda: _purdue_x_y_no_x("AND", "0", "1") == "A",
+    "PURDUE270-EXB-4": lambda: _purdue_x_y_no_x("NOR", "1", "0") == "A",
+    "PURDUE270-EXB-15": _purdue_xor_estatico,
+    "PURDUE270-EXB-16": _purdue_xor_simultaneo,
+    "PURDUE270-EXB-16-ONDA": lambda: _purdue_onda(
+        _PURDUE_XOR, {"X": (0, (30, 70)), "Y": (1, (30, 70))},
+        {"A": (1, (40, 80)), "B": (0, (40, 80)), "C": (0, (40, 90)), "D": (1, (50, 80)),
+         "F": (1, (50, 60, 90, 100))}),
+    # Deberes de práctica del módulo 2, 9, y deberes 5, 6 (cronogramas con puertas de 10 ns).
+    "PURDUE270-PH2-9-ONDA": lambda: _purdue_onda(
+        _PURDUE_AB, {"A": (1, (40,)), "B": (0, (40, 70)), "C": (0, (40,))},
+        {"W": (0, (50,)), "X": (0, (60, 80)), "Y": (1, (50, 80)), "Z": (0, (50, 60, 90)),
+         "F": (0, (60, 90, 100))}),
+    "PURDUE270-PH2-9": _purdue_ph2_9_riesgo,
+    "PURDUE270-LHW5-6-ONDA": lambda: _purdue_onda(
+        _PURDUE_AB, {"A": (1, (20, 90)), "B": (0, (30, 60)), "C": (0, (50, 80))},
+        {"W": (0, (30, 100)), "X": (0, (40, 70)), "Y": (1, (40, 70)), "Z": (0, (80, 90)),
+         "F": (0, (50, 80, 90, 100))}),
 }
 DL5_IDS = ["T04-P5-NOLAXA", "T04-P5-LAXA", *_DL5_CASOS]
 

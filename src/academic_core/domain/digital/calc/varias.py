@@ -453,6 +453,8 @@ def transistores(tipo: str, k: int) -> int:
         return 12 * (k - 1)
     if tipo in ("OUTPUT", "INPUT", "CONST0", "CONST1"):
         return 0
+    if tipo in ("BUFIF1", "BUFIF0", "BUS"):
+        raise error(f"{tipo}: la estimación de transistores no cubre los buffers de tres estados")
     raise error(f"tipo de puerta desconocido «{tipo}»")
 
 
@@ -492,6 +494,8 @@ def retardo(elements: dict, wires: list, tiempos: dict | None = None,
         src.setdefault(d, []).append(s)
 
     def t(g):
+        if elements[g]["type"] == "BUS":                # unión de buffers: es una red, no retrasa
+            return Fraction(0)
         return tiempos.get(elements[g]["type"], Fraction(1))
     llegada: dict[str, Fraction] = {}
     previo: dict[str, str | None] = {}

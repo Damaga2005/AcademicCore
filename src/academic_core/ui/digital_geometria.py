@@ -30,7 +30,7 @@ from academic_core.domain.digital import esquema as E
 from academic_core.ui.canvas import Bounds, SpatialIndex, orthogonal
 from academic_core.ui.canvas.geometry import Point
 
-GATES = ("NOT", "AND", "OR", "XOR", "XNOR", "NAND", "NOR")
+GATES = ("NOT", "AND", "OR", "XOR", "XNOR", "NAND", "NOR", *E.TRISTATE)
 
 
 def tamano_local(e: dict) -> tuple[float, float]:

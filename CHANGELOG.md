@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-5: cuarta vuelta (tres estados en el editor, VCD, más casos oficiales)
+
+- Regla 11: **8 casos oficiales nuevos** de Purdue ECE 270 (2019).
+  - Exámenes de práctica A 5 y B 4, 15 y 16; el B 16 es un riesgo con **dos entradas cambiando a la vez**.
+  - Tres cronogramas con puertas de 10 ns, comparados red a red con el motor de eventos.
+  - **Coinciden todos**; catálogo 269 en el alcance, 267 coinciden, 2 discrepan.
+- Editor: buffers de tres estados `BUFIF1`/`BUFIF0` en la paleta.
+  - Varias salidas de tres estados comparten red por etiquetas (nodo plano `BUS`).
+  - DRC-13 informativo; DRC-03 si una fuente del bus no es de tres estados.
+  - Valores `X`/`Z` en vivo en el lienzo (motor ampliado con retardo 0).
+  - La tabla de verdad, la equivalencia, el banco, la ATPG, los costes y el motor certificado rechazan estos circuitos con un mensaje.
+  - El camino crítico no cuenta el nodo `BUS`.
+- Exportar VCD (IEEE 1364) desde «Temporización» (`digital2/vcd.py`).
+- Retardos guardados en el diseño (`retardo` en `digital-design/2`), con botón «Guardar en el diseño».
+- Evidencia:
+  - bus de 3 buffers frente a `resolved` en las 64 combinaciones;
+  - VCD leído con un lector escrito en la prueba (no se pudo instalar un lector de terceros);
+  - 11 de 11 mutaciones detectadas.
+- Sin CI.
+
 ## 2026-11-29 - Diseño Digital, DL-5: tercera vuelta (riesgos de transiciones para cualquier retardo)
 
 - Dominio: `digital2/carreras.py`. Para una transición de una o varias entradas, explora
