@@ -14,7 +14,9 @@
   RISC-V); en la calculadora, campo «NaN que se propaga». Las pruebas contra la máquina usan
   el convenio declarado de su FPU (x86 o ARM) y exigen que el ajeno discrepe.
 - Nuevo workflow `.github/workflows/digital.yml`: pruebas del laboratorio digital en Ubuntu
-  x86-64, Windows x86-64 y macOS ARM64 en cada push que lo toque.
+  x86-64, Windows x86-64 y macOS ARM64 en cada push que lo toque. Primer lanzamiento (run
+  46282289559): los tres trabajos acabaron en ~3 s sin runner asignado ni registro, igual que
+  `ci.yml` en `main` desde el 2026-11-27; **no hay resultado de CI**.
 - **Defecto de pruebas corregido (DL-3)**: las 5 pruebas de símbolos por píxeles creaban un
   widget sin pedir `qapp`; ejecutadas solas, o en un trabajador de xdist sin `QApplication`,
   Qt abortaba el proceso (visto en 4 de 11 ejecuciones en paralelo; después del arreglo, 5 de 5 limpias). Ahora usan el fixture
