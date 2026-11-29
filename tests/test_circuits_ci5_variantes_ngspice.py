@@ -31,6 +31,23 @@ pytestmark = [
 ]
 
 _MODO = {"ngspice": None, "ltspice": "lt", "pspice": "ps"}
+
+
+def _version_ngspice() -> int | None:
+    """Versión mayor del ngspice instalado, leída de su propia salida (``ngspice -v``)."""
+    exe = shutil.which("ngspice_con") or shutil.which("ngspice")
+    if exe is None:
+        return None
+    r = subprocess.run([exe, "-v"], capture_output=True, text=True, timeout=30, check=False)
+    m = re.search(r"ngspice-(\d+)", r.stdout + r.stderr)
+    return int(m.group(1)) if m else None
+
+
+# El exportador ``pspice`` escribe el área del diodo posicional (``D1 2 0 DM 2``), que es la sintaxis
+# de PSpice (rechaza ``AREA=``; GATE-CIRCUITS-LAB-CI4-16.md, medido con ngspice 47 y PSpice 16.6).
+# ngspice 42 rechaza esa forma en todos sus modos (comprobado 2026-11-29: «Error on line 3»), así
+# que con ngspice < 47 el caso no es comparable: fallo esperado, no un error de la traducción.
+_AREA_POSICIONAL_NO_ADMITIDA = (_version_ngspice() or 0) < 47
 _ESTRICTO = ".options reltol=1e-9 vntol=1e-12 abstol=1e-18"
 
 
@@ -77,7 +94,11 @@ CASOS = {
 
 @pytest.mark.parametrize("variante", ["ltspice", "pspice"])
 @pytest.mark.parametrize("caso", sorted(CASOS))
-def test_variante_en_modo_compatible_da_lo_mismo_que_el_original(caso, variante):
+def test_variante_en_modo_compatible_da_lo_mismo_que_el_original(caso, variante, request):
+    if caso == "diodo" and variante == "pspice" and _AREA_POSICIONAL_NO_ADMITIDA:
+        request.applymarker(pytest.mark.xfail(
+            strict=True, raises=AssertionError,
+            reason="ngspice < 47 no admite el área posicional del diodo que escribe PSpice"))
     net, nudos = CASOS[caso]
     c, _ = SP.parse_spice(net)
     texto, _ = SP.genera_spice_informe(c, variante)
