@@ -168,3 +168,31 @@ def test_vista_muestra_la_onda(qtbot):
     v.modelo.setCurrentIndex(v.modelo.findData("transporte"))
     v.btn_sim.click()
     assert v.onda.geometria().carriles and "de 0 a" in v.onda.resumen()
+
+
+def test_fachada_y_vista_analizan_una_transicion(qtbot):
+    d, _ = _riesgo()
+    o = d.plano().origen
+    a, b, c = (o.get(e, e) for e in [x for x, e in d.elements.items() if e["type"] == "INPUT"])
+    t = digital_lab.analizar_transicion(d, f"{a}=1, {b}=1, {c}=1", f"{a}=0")
+    assert "⚠" in t and "riesgo estático (lógico)" in t and "(1 → 1, hasta 2 cambios)" in t
+    assert f"{a}: 1→0" in t and "Eichelberger" in t
+    t2 = digital_lab.analizar_transicion(d, f"{a}=1, {b}=0, {c}=1", f"{a}=0")
+    assert "sin riesgo" in t2 and "⚠" not in t2
+    t3 = digital_lab.analizar_transicion(d, f"{a}=0, {b}=0, {c}=1", f"{a}=1, {b}=1, {c}=0")
+    assert "riesgo estático (de función)" in t3
+    assert "retardo en puertas y cables" in digital_lab.analizar_transicion(
+        d, f"{a}=1, {b}=1, {c}=1", f"{a}=0", "puertas_y_cables")
+    for desde, hasta in ((f"{a}=1", f"{a}=0"), (f"{a}=1, {b}=1, {c}=1", "nada=1"),
+                         (f"{a}=1, {b}=1, {c}=1", f"{a}"), (f"{a}=1, {b}=1, {c}=1", "")):
+        with pytest.raises(ValidationError):
+            digital_lab.analizar_transicion(d, desde, hasta)
+    v = DigitalCheckView(diseno=lambda: d)
+    qtbot.addWidget(v)
+    v.tr_desde.setText(f"{a}=1, {b}=1, {c}=1")
+    v.tr_hasta.setText(f"{a}=0")
+    v.btn_transicion.click()
+    assert "riesgo estático (lógico)" in v.tiempo_txt.toPlainText()
+    v.tr_hasta.setText("")
+    v.btn_transicion.click()
+    assert v.tiempo_txt.toPlainText().startswith("✘")

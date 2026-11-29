@@ -14,9 +14,9 @@ AND-OR u OR-AND, no la función):
   y cubre las dos celdas. Se añaden los consensos que hagan falta (sin repetidos ni
   contenidos en otros).
 
-Fuera de este módulo: riesgos dinámicos y riesgos de varios cambios simultáneos, y los
-riesgos de circuitos multinivel; esos se observan **por simulación con retardos**
-(``digital2.glitches``), sin garantía de encontrarlos todos.
+Fuera de este módulo: riesgos dinámicos, de varios cambios simultáneos y de circuitos
+multinivel, que analiza ``digital2.carreras`` para cualquier retardo (y se observan
+simulando con ``digital2.glitches``).
 """
 
 from __future__ import annotations

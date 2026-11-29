@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-5: tercera vuelta (riesgos de transiciones para cualquier retardo)
+
+- Dominio: `digital2/carreras.py`. Para una transición de una o varias entradas, explora
+  todos los estados del modelo de carreras binario con retardos inerciales (con retardo solo
+  en las puertas o también en los cables). Da, por red:
+  - el máximo de cambios, con un orden de cambios que lo produce;
+  - los valores finales posibles;
+  - el veredicto: sin riesgo, estático, dinámico, carrera u oscilación;
+  - si el riesgo es de función o lógico.
+  Incluye además la simulación ternaria de Eichelberger (A y B). Topes de estados →
+  `DomainError`.
+- Fachada `digital_lab.analizar_transicion`; botón «Analizar transición» en «Temporización».
+- Evidencia:
+  - la simulación con retardos y desfases al azar nunca supera el máximo (150 circuitos × 6);
+  - el máximo se alcanza con retardos concretos en A'B + AC y en un riesgo dinámico;
+  - coincide con `hazards.py` en SOP con un cambio, y con la caracterización clásica del riesgo estático de función;
+  - el ternario coincide con las carreras con cables en 160 circuitos.
+- Regla 11: **4 casos oficiales nuevos** de Purdue ECE 270 (2019), Practice Quiz 6 y Lab Quiz 6,
+  preguntas 4–5 (riesgo estático de 1 / ninguno / ninguno / de 0). **Coinciden**; catálogo 261
+  en el alcance, 259 coinciden, 2 discrepan. Ningún caso oficial de riesgo dinámico ni de
+  varios cambios.
+- Mutaciones: 8 de 11 detectadas; las 3 restantes son equivalentes (razonado). Sin CI.
+
 ## 2026-11-29 - Diseño Digital, DL-5: segunda vuelta (casos oficiales, ventana por historia, onda X/Z)
 
 - Motor: el modelo de ventana tcd/tpd pasa a ser una función de la historia de las entradas

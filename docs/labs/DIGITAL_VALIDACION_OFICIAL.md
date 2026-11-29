@@ -120,6 +120,23 @@ tcd), que coincide con la oficial cuando tcd = 0; las pruebas comprueban la fron
 tcd = 0 y la suficiencia con todo tcd. En la frontera exacta el motor acepta la igualdad
 («estables al menos tpd», como dice la propia definición de laxitud del tutorial).
 
+Fuentes de la tercera vuelta de DL-5 (riesgos por análisis lógico, 2026-11-29): Purdue
+University, **ECE 270 Introduction to Digital System Design** (primavera 2019), soluciones
+manuscritas escaneadas de dos quizzes, preguntas 4 y 5 (circuito X → inversor → A; la puerta
+combina A y X; tipo de riesgo al subir y al bajar X). La respuesta (letra rodeada) y el
+cronograma se leyeron sobre la imagen (lectura **nuestra**).
+
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://engineering.purdue.edu/~meyer/DDU270/Quizzes/PDF/PQ6_soln.pdf | Practice Quiz 6 (sol.), 4–5: NAND(A, X); respuestas (B) static-one y (E) none | `179276ff855dc72cff027e72fcc0c3788e3f3a94af6f3f6161f87bee3f333c3b` |
+| https://engineering.purdue.edu/~meyer/DDU270/Quizzes/PDF/LQ6_soln.pdf | Lab Quiz 6 (sol.), 4–5: NOR(A, X); respuestas (E) none y (A) static-zero | `535e55f13c27c63bc4a88b68489c8e575d05a08e968b5ec3eff655a87c8acba2` |
+
+**Nota sobre el modelo de retardo.** Las soluciones razonan con el retardo del inversor (el
+cronograma de PQ6 lo dibuja) y cables ideales; con ese modelo («puertas») el motor da las
+cuatro respuestas oficiales. Con retardo también en los cables, el motor encuentra riesgo en
+las dos direcciones (si la rama directa de X llega tarde a la puerta): no contradice a la
+solución, que no considera ese modelo, pero muestra que la respuesta depende de él.
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -212,11 +229,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 257 |
-| Con soporte y coinciden | 255 |
+| En el alcance | 261 |
+| Con soporte y coinciden | 259 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 23 grupos |
+| Excluidos (§4) | 24 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -516,6 +533,10 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `T11-A` | Tut. 11, A | bus con tres buffers de tres estados (DRA, DRB, DRALU) | como mucho una habilitación activa a la vez | con ≤ 1 nunca hay contención (X); con ≥ 2 algún dato da X; con ninguna el bus flota (Z) | DL-5 motor ampliado | coincide |
 | `W17-P3-F-DL5` | Hoja 2017, P3 (lenient de F) | SOP mínima oficial A'B' + BC + B'C' → `riesgos_estaticos` | «No»; laxa: A'B' + BC + B'C' + A'C | riesgo al cambiar B (A = 0, C = 1); añade A'C | DL-5 riesgos | coincide |
 | `W17-P3-G-DL5` | Hoja 2017, P3 (lenient de G) | A'B' + C' → `riesgos_estaticos` | «SAME» | sin riesgos | DL-5 riesgos | coincide |
+| `PURDUE270-PQ6-4` | Purdue ECE 270 (2019), Practice Quiz 6, 4 | inversor + NAND(A, X) dibujado en el editor; X sube → `analizar_transicion` (retardo en puertas) | (B) a static-one hazard | riesgo estático (lógico) 1 → 1, hasta 2 cambios | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-PQ6-5` | Purdue ECE 270 (2019), Practice Quiz 6, 5 | lo mismo; X baja | (E) none of the above | sin riesgo | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-LQ6-4` | Purdue ECE 270 (2019), Lab Quiz 6, 4 | inversor + NOR(A, X); X sube | (E) none of the above | sin riesgo | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-LQ6-5` | Purdue ECE 270 (2019), Lab Quiz 6, 5 | lo mismo; X baja | (A) a static-zero hazard | riesgo estático (lógico) 0 → 0, hasta 2 cambios | DL-5 riesgos (carreras) | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -561,6 +582,7 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | UBC quiz 2, 1 | probabilidad de error con ruido gaussiano: no es de este laboratorio |
 | UCSD CSE 123 HW1, 2–6 y 8 | tiempos de red, Shannon, capas y entramado HDLC: fuera del laboratorio (en 6 las formas de onda no vienen dibujadas en la solución) |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
+| Purdue ECE 270 (2019), Practice Quiz 6 y Lab Quiz 6, 1–3 | puertas de drenador abierto con resistencia de pull-up (AND cableado): el editor y el motor no tienen ese elemento |
 
 ## 5. Pendiente
 

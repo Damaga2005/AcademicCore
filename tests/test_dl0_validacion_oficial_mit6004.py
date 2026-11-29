@@ -1426,12 +1426,41 @@ def _w17_p3(texto, lenient):
     return not inf.sin_riesgos and inf.arreglada() == parse_expr(lenient)
 
 
+def _purdue_x_y_no_x(puerta, desde, hasta):
+    """Purdue ECE 270 (primavera 2019), Practice Quiz 6 y Lab Quiz 6, preguntas 4 y 5: X entra
+    a un inversor (A) y la puerta de dos entradas combina A y X. Se dibuja en el editor y se
+    pregunta a la fachada por la transición de X (retardo en las puertas, como el cronograma
+    de la solución). Devuelve la letra de la respuesta que corresponde al veredicto."""
+    from academic_core.application import digital_lab
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    x, n, g = d.add_input(), d.add_gate("NOT"), d.add_gate(puerta)
+    d.connect(x, n, 0)
+    d.connect(n, g, 0)
+    d.connect(x, g, 1)
+    y = d.add_output()
+    d.connect(g, y, 0)
+    nx = d.plano().origen.get(x, x)
+    t = digital_lab.analizar_transicion(d, f"{nx}={desde}", f"{nx}={hasta}")
+    linea = next(ln for ln in t.splitlines() if ln.lstrip("⚠ ").startswith(d.plano().origen.get(y, y)))
+    if "riesgo estático" in linea:
+        return "B" if "(1 → 1" in linea else "A"          # (A) static-zero, (B) static-one
+    if "riesgo dinámico" in linea:
+        return "C"
+    return "E" if "sin riesgo" in linea else "?"           # (E) none of the above
+
+
 _DL5_CASOS = {
     "T06-P4A": _t06_p4a, "T06-P4B": _t06_p4b, "T06-P4C": _t06_p4c, "T06-P4D": _t06_p4d,
     "T06-P4E": _t06_p4e, "T06-P4F": _t06_p4f, "T06-P4G": _t06_p4g, "T11-A": _t11_a,
     # Hoja 2017, P3: la SOP mínima oficial de F no es laxa y la laxa añade A'C; G: «SAME».
     "W17-P3-F-DL5": lambda: _w17_p3("A'*B' + B*C + B'*C'", "A'*B' + B*C + B'*C' + A'*C"),
     "W17-P3-G-DL5": lambda: _w17_p3("A'*B' + C'", "SAME"),
+    # Purdue ECE 270, primavera 2019: respuestas oficiales (B), (E), (E), (A).
+    "PURDUE270-PQ6-4": lambda: _purdue_x_y_no_x("NAND", "0", "1") == "B",
+    "PURDUE270-PQ6-5": lambda: _purdue_x_y_no_x("NAND", "1", "0") == "E",
+    "PURDUE270-LQ6-4": lambda: _purdue_x_y_no_x("NOR", "0", "1") == "E",
+    "PURDUE270-LQ6-5": lambda: _purdue_x_y_no_x("NOR", "1", "0") == "A",
 }
 DL5_IDS = ["T04-P5-NOLAXA", "T04-P5-LAXA", *_DL5_CASOS]
 

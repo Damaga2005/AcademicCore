@@ -1106,7 +1106,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - tecnología objetivo.
 
 ## D-07 Hazards
-**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Casos oficiales: 6.004 hoja de 2017 P3 (SOP laxa = sin riesgos). Riesgos dinámicos solo por simulación (sin garantía); sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
+**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Tercera vuelta: riesgos de una transición de uno o varios cambios en cualquier circuito multinivel **para cualquier retardo** (`digital2/carreras.py`: modelo de carreras binario con retardos inerciales, con o sin retardo en los cables; estáticos, dinámicos, de función o lógicos, carreras y oscilaciones; simulación ternaria de Eichelberger), máximo exacto respecto al modelo y nunca superado por la simulación con retardos al azar. Casos oficiales: 6.004 hoja de 2017 P3 (SOP laxa = sin riesgos) y Purdue ECE 270 (2019), PQ6/LQ6 4–5 (riesgo estático de 1 y de 0 por dirección). La mitigación automática solo existe para SOP/POS (consenso); los riesgos dinámicos no tienen caso oficial; sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - estáticos;
 - dinámicos;

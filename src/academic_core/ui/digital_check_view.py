@@ -15,7 +15,9 @@ Vista pura sobre ``application.digital_lab``, en cuatro subpestañas:
   influyen.
 - **Temporización** (DL-5): riesgos estáticos de una SOP/POS escrita con su término de
   consenso, y el circuito del editor simulado con retardos (inercial, transporte o ventana
-  tcd/tpd con puertas laxas o no) en el motor ampliado, con los glitches que aparecen.
+  tcd/tpd con puertas laxas o no) en el motor ampliado, con los glitches que aparecen; y
+  los riesgos de una transición de entradas del circuito para cualquier retardo (estáticos,
+  dinámicos, de función o lógicos, carreras y oscilaciones).
 """
 
 from __future__ import annotations
@@ -197,6 +199,17 @@ class DigitalCheckView(QWidget):
         self.por_puerta = QLineEdit("")
         self.por_puerta.setPlaceholderText("retardos por puerta: and1=2, not1=3/5 (tplh/tphl)")
         self.por_puerta.setAccessibleName("Retardos de puertas concretas")
+        self.tr_desde = QLineEdit("")
+        self.tr_desde.setPlaceholderText("desde: A=0, B=1")
+        self.tr_desde.setAccessibleName("Valores de las entradas antes de la transición")
+        self.tr_hasta = QLineEdit("")
+        self.tr_hasta.setPlaceholderText("hasta: A=1 (las demás no cambian)")
+        self.tr_hasta.setAccessibleName("Entradas que cambian y su valor final")
+        self.tr_modelo = QComboBox()
+        for k, label in digital_lab.MODELOS_CARRERA:
+            self.tr_modelo.addItem(label, k)
+        self.tr_modelo.setAccessibleName("Dónde hay retardo en el análisis de la transición")
+        self.btn_transicion = QPushButton("Analizar transición")
         self.onda = OndaWidget()
         self.btn_sim = QPushButton("Simular con retardos")
         self.tiempo_txt = _texto(mono)
@@ -215,6 +228,10 @@ class DigitalCheckView(QWidget):
         f4.addWidget(self.btn_sim)
         lw.addLayout(f4)
         lw.addWidget(self.por_puerta)
+        f5 = QHBoxLayout()
+        for x in (self.tr_desde, self.tr_hasta, self.tr_modelo, self.btn_transicion):
+            f5.addWidget(x)
+        lw.addLayout(f5)
         lw.addWidget(self.onda)
         lw.addWidget(self.tiempo_txt, 1)
         self.tabs.addTab(w, "Temporización")
@@ -222,6 +239,7 @@ class DigitalCheckView(QWidget):
         QVBoxLayout(self).addWidget(self.tabs)
         self.btn_riesgos.clicked.connect(self.buscar_riesgos)
         self.btn_sim.clicked.connect(self.simular)
+        self.btn_transicion.clicked.connect(self.analizar_transicion)
         self.modelo.currentIndexChanged.connect(self._sync_modelo)
         self._sync_modelo()
         self.btn_eq.clicked.connect(self.comprobar)
@@ -309,6 +327,14 @@ class DigitalCheckView(QWidget):
         try:
             self.tiempo_txt.setPlainText(digital_lab.riesgos(self.riesgo_expr.text(),
                                                              self.riesgo_forma.currentData()))
+        except AcademicCoreError as exc:
+            self.tiempo_txt.setPlainText("✘ " + _msg(exc))
+
+    def analizar_transicion(self) -> None:
+        try:
+            self.tiempo_txt.setPlainText(digital_lab.analizar_transicion(
+                self._editor(), self.tr_desde.text(), self.tr_hasta.text(),
+                self.tr_modelo.currentData()))
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
 

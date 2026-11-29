@@ -502,8 +502,8 @@ def riesgos(texto: str, forma: str = "sop") -> str:
         lineas.append("Sin riesgos: " + to_text(inf.arreglada(), "unicode"))
     lineas.append(("✔ comprobado: los términos añadidos no cambian la función y la cubierta nueva "
                    "no tiene riesgos") if inf.verificado else "✘ sin verificar")
-    lineas.append("Solo riesgos estáticos de un cambio; los dinámicos y los de circuitos "
-                  "multinivel se buscan simulando con retardos.")
+    lineas.append("Solo riesgos estáticos de un cambio en dos niveles; los dinámicos, los de "
+                  "varios cambios y los de circuitos multinivel, con «Analizar transición».")
     return "\n".join(lineas)
 
 
@@ -576,3 +576,75 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
     entradas = [(origen.get(r, r), r) for r in els if els[r]["type"] == "INPUT"]
     salidas = [(origen.get(n, n), r) for n, r in sorted(vistas.items())]
     return SimulacionVista(traza, alias, "\n".join(lineas), tuple(gl), tuple(entradas + salidas))
+
+
+MODELOS_CARRERA = (("puertas", "Retardo en las puertas (cables ideales)"),
+                   ("puertas_y_cables", "Retardo en puertas y cables"))
+
+
+def _asignacion(texto: str, nombres: dict, que: str) -> dict:
+    """``A=0, B=1`` (nombres visibles de las entradas) → red → valor."""
+    out: dict = {}
+    for trozo in [x.strip() for x in texto.replace(";", ",").split(",") if x.strip()]:
+        if "=" not in trozo:
+            raise ValidationError(f"INVALID_VALUE: {que}: «{trozo}»: escribe entrada=0 o entrada=1")
+        k, v = (x.strip() for x in trozo.split("=", 1))
+        if k not in nombres:
+            raise ValidationError(f"INVALID_VALUE: {que}: «{k}» no es una entrada "
+                                  f"({', '.join(sorted(nombres))})")
+        out[nombres[k]] = v
+    return out
+
+
+def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas") -> str:
+    """Riesgos de una transición de entradas del circuito del editor para **cualquier**
+    retardo (DL-5, ``carreras``): cuántas veces puede cambiar cada salida, si el riesgo es
+    estático o dinámico y si es de función o lógico, con un orden de cambios que lo produce.
+    ``desde``/``hasta``: ``A=0, B=1``; las entradas que no se escriben en ``hasta`` no cambian."""
+    from academic_core.domain.digital.digital2.carreras import carreras, ternario
+    from academic_core.domain.digital.digital2.puente import desde_plano
+    els, wires = diseno.datos_planos()
+    c, alias = desde_plano(els, wires)
+    c.estimulos.clear()                         # la transición la dan desde/hasta
+    origen = diseno.plano().origen
+    entradas = {origen.get(r, r): r for r in els if els[r]["type"] == "INPUT"}
+    if not entradas:
+        raise ValidationError("INVALID_VALUE: el circuito no tiene entradas")
+    a = _asignacion(desde, entradas, "desde")
+    b = {**a, **_asignacion(hasta, entradas, "hasta")}
+    for r in els:                                # las constantes, fijas
+        if els[r]["type"] in ("CONST0", "CONST1"):
+            a[r] = b[r] = "1" if els[r]["type"] == "CONST1" else "0"
+    salidas = alias or {r: r for r in c.redes if r not in a}
+    inf = carreras(c, a, b, modelo, list(dict.fromkeys(salidas.values())))
+    _, fin = ternario(c, a, b)
+    nombre_red: dict = {}
+    for s, r in salidas.items():
+        nombre_red.setdefault(r, origen.get(s, s))
+
+    def nom(x: str) -> str:                   # red, entrada o puerta (``c_<id>``, ``c_<id>.k``)
+        base, _, pin = x.removeprefix("c_").partition(".")
+        n = origen.get(base, base)
+        return f"{n}.{pin}" if pin else n
+
+    cab = ", ".join(f"{nom(e)}: {a[e]}→{b[e]}" for e in inf.cambian)
+    lineas = [(f"Transición {cab} — {dict(MODELOS_CARRERA)[modelo].lower()}; "
+               f"{inf.estados} estados explorados")]
+    for r, v in inf.veredictos.items():
+        n, fin_ = nombre_red[r], "/".join(v.finales)
+        if v.tipo == "ninguno":
+            lineas.append(f"{n}: sin riesgo ({v.inicial} → {fin_}, como mucho {v.max_cambios} "
+                          f"cambio{'s' if v.max_cambios != 1 else ''})")
+        elif v.tipo == "oscilación":
+            lineas.append(f"{n}: puede oscilar (cambios no acotados); finales posibles {fin_ or '—'}")
+        elif v.tipo == "carrera":
+            lineas.append(f"{n}: carrera crítica, puede acabar en {fin_}")
+        else:
+            pasos = " → ".join("{" + ", ".join(nom(x) for x in paso) + "}" for paso in v.testigo)
+            lineas.append(f"⚠ {n}: riesgo {v.tipo} ({'de función' if v.origen == 'función' else 'lógico'})"
+                          f" ({v.inicial} → {fin_}, hasta {v.max_cambios} cambios); se produce si "
+                          f"cambian en este orden: {pasos}")
+    lineas.append("Máximo exacto en el modelo elegido (todos los órdenes de cambio, cualquier "
+                  "retardo). Valor final por simulación ternaria de Eichelberger (conservadora): "
+                  + ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos))
+    return "\n".join(lineas)

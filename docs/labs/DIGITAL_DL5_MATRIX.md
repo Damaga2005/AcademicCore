@@ -9,20 +9,21 @@ Cubre R2 avanzado.» Diseño en §7.1 (motor nuevo y opcional **al lado** del ce
 **Estado: DL-5 hecha en su alcance de dominio, con una vista de texto; no certificada (sin CI
 de GitHub).** El motor certificado F8-Q (`domain/circuits/digital/`) **no se toca**: el
 ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
-`domain/digital/boolean/hazards.py`. Fachada: `application/digital_lab.py` (`riesgos`,
-`simular_con_retardos`); interfaz: subpestaña «Temporización» de la pestaña «Comprobación»
+`domain/digital/boolean/hazards.py`; el análisis de transiciones para cualquier retardo, en
+`digital2/carreras.py` (tercera vuelta). Fachada: `application/digital_lab.py` (`riesgos`,
+`simular_con_retardos`, `analizar_transicion`); interfaz: subpestaña «Temporización» de la pestaña «Comprobación»
 (`ui/digital_check_view.py`).
 
 ## 1. Comprobaciones (local, Linux x86-64, Python 3.13, PySide6 offscreen; sin CI)
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_motor.py tests/test_dl5_riesgos.py tests/test_dl5_ui_temporizacion.py -p no:cacheprovider` | 165 passed (148 + 10 + 7) |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 286 passed, 2 xfailed (las 2 discrepancias de siempre); 12 casos de DL-5 |
-| Todo el laboratorio digital, `tests/test_dl*.py` (24 ficheros, `-n 4`, offscreen) | 1057 passed, 2 xfailed (segunda vuelta; antes 1041 en 2 de 2 ejecuciones) |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_carreras.py tests/test_dl5_motor.py tests/test_dl5_riesgos.py tests/test_dl5_ui_temporizacion.py -p no:cacheprovider` | 186 passed (20 + 148 + 10 + 8; tercera vuelta) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 290 passed, 2 xfailed (las 2 discrepancias de siempre); 16 casos de DL-5 (4 de Purdue en la tercera vuelta) |
+| Todo el laboratorio digital, `tests/test_dl*.py` (25 ficheros, `-n 4`, offscreen) | 1082 passed, 2 xfailed (tercera vuelta; 1057 en la segunda) |
 | Motor certificado, `tests/test_f8q*.py` (8 ficheros, `-n 4`) | 577 passed; `git diff -- src/academic_core/domain/circuits` vacío |
 | `ruff check` de los ficheros nuevos y tocados | limpio |
-| Mutaciones manuales (§3) | 13 de 13 en la primera vuelta y 7 de 7 en la segunda |
+| Mutaciones manuales (§3) | 13 de 13 en la primera vuelta, 7 de 7 en la segunda, 8 de 11 en la tercera (3 equivalentes) |
 
 ## 2. Matriz
 
@@ -44,6 +45,10 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 | DL5-13 | SOP sin riesgos estáticos → sin glitches en cambios de una variable | — | — | `test_sop_sin_riesgos_no_da_glitches…` (> 500 transiciones con retardos al azar) | **muestral**: no es una demostración | observado |
 | DL5-14 | Simulación del circuito del editor | `digital_lab.simular_con_retardos`, `puente.desde_plano` | un retardo común y, opcionalmente, retardos por puerta (`and1=2, not1=3/5`, por id del esquema) | `test_fachada_simulacion…`, `test_retardos_por_puerta`, `test_vista_temporizacion` | — | hecho; los retardos no se guardan en el diseño |
 | DL5-15 | Vista «Temporización» y forma de onda de cinco valores | `ui/digital_check_view.py`, `ui/digital_onda5.py` | texto (cambios, glitches, digest) y ondas: 0/1 líneas, `X`/`U` banda rayada rotulada, `Z` línea a media altura rotulada; resumen accesible en texto | `test_vista_temporizacion`, `test_geometria_de_la_onda…` (geometría exacta), `test_widget_de_onda_pinta…` (píxeles), `test_vista_muestra_la_onda` | — | hecho (offscreen); sin cursores ni zoom (§7.4, núcleo de gráficas compartido) |
+| DL5-16 | Riesgos de una transición (uno o varios cambios a la vez) **para cualquier retardo**: estáticos, dinámicos, carreras y oscilaciones | `digital2/carreras.py` (`carreras`, modelo de carreras binario GMW: cualquier subconjunto de elementos excitados cambia en cada paso; búsqueda exhaustiva del grafo de estados y camino más largo por componentes fuertemente conexas) | dos modelos: retardo solo en las puertas (cables ideales) o también en cada pin; las entradas que cambian llegan en cualquier orden; retardos **inerciales** (un impulso de transporte que sobrevive a una entrada que ya volvió queda fuera del modelo); MUX2 atómico; sin tres estados; topes `MAX_ESTADOS` = 200 000 y `MAX_EXCITADOS` = 12 → `DomainError` | `test_x_y_no_x_por_direcciones`, `test_abc_…`, `test_dinamico_…`, `test_simulacion_nunca_supera_el_analisis` (150 circuitos × 6 retardos aleatorios, con y sin retardos de cable), `test_latch_nor_carrera_y_oscilacion`, `test_entradas_no_validas_y_topes`; **casos oficiales** `PURDUE270-PQ6-4/5`, `PURDUE270-LQ6-4/5` | motor de eventos (inercial) con retardos y desfases al azar: nunca ve más cambios que el máximo ni un final no previsto (cota contrastada, no demostrada); rejilla de retardos que **alcanza** el máximo en A'B + AC y en un riesgo dinámico (3 cambios); análisis por cubiertas de `hazards.py` en SOP con un cambio (coinciden en todas las transiciones probadas) | hecho; el máximo es exacto **respecto al modelo**, alcanzado con retardos reales solo en los circuitos con nombre |
+| DL5-17 | Riesgo de **función** frente a riesgo **lógico** | `carreras.cambios_de_funcion` (máximo de cambios de la función a lo largo de los órdenes de llegada, programación dinámica sobre subconjuntos) | solo sin realimentación | `test_funcion_estatica_coincide…` (180 transiciones), `test_abc_un_cambio_y_varios` | caracterización clásica del riesgo estático de función (alguna celda del cubo de la transición tiene el otro valor) | hecho; para el dinámico no hay oráculo independiente (solo paridad y cota) |
+| DL5-18 | Simulación ternaria (Eichelberger, algoritmos A y B) | `carreras.ternario` | valores 0/1/X con las tablas IEEE (que son la extensión ternaria exacta de AND/OR/XOR/NOT y del MUX2) | `test_ternario_coincide_con_carreras_con_cables` (160 circuitos al azar), latch NOR | coincide con las carreras **con cables** en todos los casos probados (A = X ⇔ la red puede moverse; B = el valor final si es único); con cables ideales es conservadora (p. ej. NAND(X', X) al bajar X) | hecho; la equivalencia general es un resultado de la literatura que aquí solo se contrasta |
+| DL5-19 | Análisis de transición del circuito del editor | `digital_lab.analizar_transicion`; botón «Analizar transición» en «Temporización» | `desde`: todas las entradas; `hasta`: solo las que cambian; constantes fijas | `test_fachada_y_vista_analizan_una_transicion` | — | hecho (offscreen) |
 
 ## 3. Mutaciones
 
@@ -67,6 +72,15 @@ de control en c + tcd; no laxa que no exige entradas fijas; MUX2 sin el caso de 
 iguales con selección desconocida; tplh/tphl intercambiados al leer los retardos por puerta;
 la onda dibuja los tramos de ancho cero.
 
+Tercera vuelta (`carreras.py`, script temporal en el directorio de trabajo): **8 de 11
+detectadas** — un solo ganador por paso (sin oscilación en el latch); sin detectar
+oscilaciones; función sin contar cambios; cables ignorados; umbral de «de función»; entradas
+que cambian todas juntas; algoritmo B con los valores iniciales; camino más largo desactivado.
+Sobreviven 3 **equivalentes** (se razona por qué, no se prueba): umbral estático ≥ 1 en vez de
+≥ 2 y dinámico ≥ 2 en vez de ≥ 3 (con el mismo valor inicial y final el número de cambios es
+par, y con distinto, impar); y el algoritmo A sin la unión con `X` (partiendo de un estado
+estable y con puertas monótonas, f(s) solo puede dar el valor anterior o `X`).
+
 ## 4. Lo que no está demostrado
 
 - **Sin CI.** El workflow `.github/workflows/digital.yml` (ahora con los ficheros de DL-5) no
@@ -74,7 +88,7 @@ la onda dibuja los tramos de ancho cero.
   Probado solo en Linux x86-64.
 - La equivalencia con el motor certificado es exhaustiva solo en el alcance finito de DL5-09
   (circuitos de 1 y 2 puertas sobre 2 entradas); fuera de él, muestral.
-- Casos oficiales: **12**, todos de 6.004 (T04 P5, T06 P4, T11 A y la hoja de 2017, P3). En
+- Casos oficiales: **16**: 12 de 6.004 y 4 de Purdue ECE 270 (2019); los de 6.004 son T04 P5, T06 P4, T11 A y la hoja de 2017, P3. En
   T04 P5 el esquema y los instantes se leyeron sobre la figura; T06 P4 y T11 A son respuestas
   en texto convertidas en comprobaciones (la conversión es nuestra). En T06 P4.D/E/G las cotas
   oficiales son suficientes y el motor da una frontera exacta algo menor cuando tcd > 0 (ver
@@ -82,8 +96,16 @@ la onda dibuja los tramos de ancho cero.
   habilitación el bus flota (`Z`), cosa que la respuesta oficial no trata.
 - El convenio de tres estados con habilitación desconocida y el del MUX2 con datos
   desconocidos son propios (no hay tabla oficial).
-- Fuera de esta fase: riesgos dinámicos por análisis lógico y riesgos de varios cambios a la
-  vez (solo se observan simulando), camino crítico dibujado sobre el esquema, paso a paso y
+- Riesgos de transiciones (`carreras.py`): el máximo es exacto **respecto al modelo de
+  carreras binario con retardos inerciales**; que la simulación nunca lo supere se ha
+  contrastado (150 circuitos × 6 retardos), no demostrado, y que se **alcance** con retardos
+  concretos solo se ha comprobado en circuitos con nombre. Con retardos de transporte puede
+  haber más cambios (impulsos que sobreviven). La relación ternario ↔ carreras con cables se
+  contrasta en 160 circuitos, sin demostrarla. El riesgo dinámico de función no tiene oráculo
+  independiente. Los 4 casos oficiales nuevos (Purdue) son de un solo cambio; **ningún caso
+  oficial** de riesgo dinámico ni de varios cambios a la vez. Circuitos grandes: `DomainError`
+  por tope de estados (crecimiento exponencial).
+- Fuera de esta fase: camino crítico dibujado sobre el esquema, paso a paso y
   retroceso (DL-7); setup/hold, skew y metaestabilidad (DL-8); consumo dinámico; exportar VCD
   (DL-10); esquinas mínimo/típico/máximo por puerta (solo hay tcd/tpd en el modelo de
   ventana); elemento de tres estados y `X/Z` en el lienzo del editor (la forma de onda de la
