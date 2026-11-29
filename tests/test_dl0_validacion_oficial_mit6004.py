@@ -699,7 +699,73 @@ def _dl6(cid):
         "W17-L01-4K": lambda: C.paridad_2d(["0100", "1011", "0111", "0111"], True).datos["posicion"]
         == ("esquina",),
     }
+    casos.update(_uw351())
     return casos[cid]
+
+
+def _uw351():
+    """CSE 351 (U. de Washington), sección 3, soluciones de otoño de 2020 (I1: operandos de
+    la de otoño de 2022, mismo ejercicio). Todo pasa por las calculadoras públicas de DL-6."""
+    from academic_core.domain.digital.calc import enteros as E
+    from academic_core.domain.digital.calc import ieee754 as I
+    s = lambda a, b, n: E.suma_c2(a, b, n).datos
+
+    def suma6(a, b, bits, desb):
+        d = s(a, b, 6)
+        return d["bits"] == bits and d["V"] == desb
+
+    def hx(r):                       # patrón de un resultado, como entrada de la siguiente operación
+        return f"0x{r.datos['patron']:08X}"
+
+    def op(a, b, o):
+        return I.operacion(a, b, o, "single")
+
+    def e_campo(valor, fmt):
+        f = I.formato(fmt)
+        return I.codificar(valor, fmt).datos["bits"][1:1 + f.e]
+
+    def cumulativa():
+        acc = "33554432"                                  # 2^25
+        for _ in range(4):
+            acc = hx(op(acc, "1", "+"))
+        return (I.decodificar(acc).valor == "33554432"
+                and op("33554432", "4", "+").datos["valor"] == 2**25 + 4)
+
+    def distributiva():
+        izq = op("100", hx(op("0.1", "0.2", "+")), "*")
+        der = op(hx(op("100", "0.1", "*")), hx(op("100", "0.2", "*")), "+")
+        return izq.datos["patron"] != der.datos["patron"]
+
+    f34 = I.formato("e3m4")
+    return {
+        "UW351-S3-I1A": lambda: suma6("0b001001", "0b110110", "111111", 0),
+        "UW351-S3-I1B": lambda: suma6("0b110001", "0b111011", "101100", 0),
+        "UW351-S3-I1C": lambda: suma6("0b011001", "0b001100", "100101", 1),
+        "UW351-S3-I1D": lambda: suma6("0b101111", "0b011111", "001110", 0),
+        # búsquedas: el motor decide C y V de cada candidato; la prueba solo recorre los 256
+        "UW351-S3-I2": lambda: max(c for c in range(256)
+                                   if s(c, 0x80, 8)["C"] == 0 and s(c, 0x80, 8)["V"] == 0) == 0x7F,
+        "UW351-S3-I3": lambda: min(c for c in range(256)
+                                   if s(c, 0x71, 8)["C"] == 0 and s(c, 0x71, 8)["V"] == 1) == 0xF,
+        "UW351-S3-F1": lambda: I.formato("e4m3").bias == 7,
+        "UW351-S3-F2": lambda: ([e_campo(v, "e4m3") for v in ("2", "1", "0.5")] == ["1000", "0111", "0110"]
+                                and [e_campo(v, "single") for v in ("2", "1", "0.5")]
+                                == ["10000000", "01111111", "01111110"]),
+        "UW351-S3-F3": lambda: I.codificar("3145728.125", "single").datos["bits"]
+        == "0" + "10010100" + "1" + "0" * 22,
+        "UW351-S3-F4A": lambda: I.decodificar("0x80000000").valor == "-0",
+        "UW351-S3-F4B": lambda: "nan" in I.decodificar("0xFF94BEEF").datos["clase"],
+        "UW351-S3-F4C": lambda: I.decodificar("0x41180000").valor == "9.5",
+        "UW351-S3-F5E": lambda: I.decodificar("0b10101000", "e3m4").valor == "-0.75",
+        "UW351-S3-F5F": lambda: I.codificar(f"-{f34.maximo}", "e3m4").datos["bits"] == "11101111",
+        "UW351-S3-F5G": lambda: I.codificar("-88", "e3m4").datos["banderas"]["overflow"] is True,
+        "UW351-S3-F6-ASOC": lambda: (op(hx(op("2", "1125899906842624", "+")), "1125899906842624", "-")
+                                     .datos["valor"] == 0
+                                     and op("2", hx(op("1125899906842624", "1125899906842624", "-")), "+")
+                                     .datos["valor"] == 2),
+        "UW351-S3-F6-DIST": distributiva,
+        "UW351-S3-F6-CUM": cumulativa,
+    }
 
 
 def _cap(r):
@@ -725,7 +791,11 @@ DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37"
            "T01-P6B", "W17-L01-2A", "W17-L01-2B", "W17-L01-2C", "W17-L01-2D", "W17-L01-2E",
            "W17-L01-2F", "W17-L01-2G", "W17-L01-2H", "W17-L01-2I-1", "W17-L01-2I-2", "W17-L01-2J",
            "W17-L01-2K", "W17-L01-4A", "W17-L01-4B", "W17-L01-4C", "W17-L01-4D", "W17-L01-4E",
-           "W17-L01-4F", "W17-L01-4G", "W17-L01-4H", "W17-L01-4I", "W17-L01-4J", "W17-L01-4K"]
+           "W17-L01-4F", "W17-L01-4G", "W17-L01-4H", "W17-L01-4I", "W17-L01-4J", "W17-L01-4K",
+           "UW351-S3-I1A", "UW351-S3-I1B", "UW351-S3-I1C", "UW351-S3-I1D", "UW351-S3-I2",
+           "UW351-S3-I3", "UW351-S3-F1", "UW351-S3-F2", "UW351-S3-F3", "UW351-S3-F4A",
+           "UW351-S3-F4B", "UW351-S3-F4C", "UW351-S3-F5E", "UW351-S3-F5F", "UW351-S3-F5G",
+           "UW351-S3-F6-ASOC", "UW351-S3-F6-DIST", "UW351-S3-F6-CUM"]
 
 
 @pytest.mark.parametrize("cid", DL6_IDS)

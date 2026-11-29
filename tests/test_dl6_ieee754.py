@@ -15,6 +15,7 @@ from fractions import Fraction
 import pytest
 
 from academic_core.domain.digital.calc import ieee754 as I
+from academic_core.errors import ValidationError
 
 np = pytest.importorskip("numpy")
 
@@ -176,3 +177,152 @@ def test_casos_especiales_y_banderas():
     assert I.decodificar("0x7FC00000", "single").datos["clase"] == "qnan"
     assert I.decodificar("0x7F800001", "single").datos["clase"] == "snan"
     assert I.decimal_exacto(I.valor_exacto(0x3DCCCCCD, I.formato("single"))) == "0.100000001490116119384765625"
+
+
+# -- cierre de lo no demostrado: NaN, pequeñez, formatos eXmY ------------------------------------
+
+import operator
+import platform
+
+X86 = platform.machine().lower() in ("x86_64", "amd64", "i686", "i386")
+solo_x86 = pytest.mark.skipif(not X86, reason="el oráculo es la FPU x86 (SSE) de esta máquina")
+_OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
+
+
+def test_patrones_especiales_se_aceptan_tal_cual_y_sin_sello_falso():
+    # antes: KeyError con un NaN señalizador
+    for p, c in ((0x7F800001, "snan"), (0xFFC00123, "qnan"), (0xFF800000, "-inf"), (0x80000000, "-0")):
+        r = I.codificar(f"0x{p:08X}", "single")
+        assert r.datos["patron"] == p and I.clase(p, I.formato("single")) == c
+        assert r.verificado is (None if c != "-0" else True), (c, r.sello)
+    d = I.decodificar("0x7FA00005", "single")
+    assert d.datos["clase"] == "snan" and d.datos["carga"] == 0x200005 and d.verificado is None
+    assert I.decodificar("0x80000000").verificado is True        # −0: se recodifica
+    assert I.codificar("-nan", "single").datos["patron"] == 0xFFC00000
+
+
+@solo_x86
+def test_propagacion_de_nan_en_double_como_la_maquina():
+    rnd = random.Random(61)
+    n = 0
+    for _ in range(3000):
+        def pat():
+            if rnd.random() < 0.45:      # NaN con carga aleatoria (silencioso o señalizador)
+                return (rnd.getrandbits(1) << 63) | (0x7FF << 52) | rnd.randrange(1, 1 << 52)
+            return _f2pat(rnd.uniform(-1e3, 1e3), "double")
+        pa, pb = pat(), pat()
+        for o, fn in _OPS.items():
+            x, y = _pat2f(pa, "double"), _pat2f(pb, "double")
+            if o == "/" and y == 0:
+                continue
+            hw = _f2pat(fn(x, y), "double")
+            r = I.operacion(f"0x{pa:016X}", f"0x{pb:016X}", o, "double", nan_defecto="-")
+            assert r.datos["patron"] == hw, (o, hex(pa), hex(pb), hex(hw), hex(r.datos["patron"]))
+            n += 1
+    assert n > 10000
+
+
+@solo_x86
+def test_propagacion_de_nan_en_single_como_numpy_float32():
+    rnd = random.Random(62)
+    f32 = np.float32
+    ufs = {"+": np.add, "-": np.subtract, "*": np.multiply, "/": np.divide}
+    for _ in range(1500):
+        def pat():
+            if rnd.random() < 0.5:
+                return (rnd.getrandbits(1) << 31) | (0xFF << 23) | rnd.randrange(1, 1 << 23)
+            return int(np.array([rnd.uniform(-50, 50)], dtype=f32).view(np.uint32)[0])
+        pa, pb = pat(), pat()
+        a, b = (np.array([p], dtype=np.uint32).view(f32) for p in (pa, pb))
+        for o, uf in ufs.items():
+            with np.errstate(all="ignore"):
+                hw = int(uf(a, b).view(np.uint32)[0])
+            r = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", o, "single", nan_defecto="-")
+            assert r.datos["patron"] == hw, (o, hex(pa), hex(pb), hex(hw))
+
+
+@solo_x86
+def test_nan_por_defecto_y_bandera_invalida():
+    inf = float("inf")
+    for a, b, o in ((inf, inf, "-"), (0.0, inf, "*"), (inf, inf, "/"), (-inf, inf, "+")):
+        hw = _f2pat(_OPS[o](a, b), "double")
+        r = I.operacion(str(a), str(b), o, "double", nan_defecto="-")
+        assert r.datos["patron"] == hw == 0xFFF8000000000000
+        assert r.datos["banderas"]["invalida"]
+        assert I.operacion(str(a), str(b), o, "double").datos["patron"] == 0x7FF8000000000000
+    r = I.operacion("0/1", "0", "/", "single")
+    assert r.datos["patron"] == 0x7FC00000 and r.datos["banderas"]["invalida"]
+    # un NaN silencioso no levanta inválida; uno señalizador sí, y sale silenciado
+    q = I.operacion("0x7FC00007", "1", "+", "single")
+    assert q.datos["patron"] == 0x7FC00007 and not q.datos["banderas"]["invalida"]
+    s = I.operacion("1", "0xFF800007", "*", "single")
+    assert s.datos["patron"] == 0xFFC00007 and s.datos["banderas"]["invalida"] and s.datos["nan_de"] == "b"
+    with pytest.raises(ValidationError):
+        I.operacion("1", "2", "+", "single", nan_defecto="?")
+
+
+def _hw_underflow(uf, a, b):
+    with np.errstate(under="raise", over="ignore", invalid="ignore", divide="ignore"):
+        try:
+            r = uf(a, b)
+            return int(r.view(np.uint32)[0]), False
+        except FloatingPointError:
+            pass
+    with np.errstate(all="ignore"):
+        return int(uf(a, b).view(np.uint32)[0]), True
+
+
+@solo_x86
+def test_pequenez_despues_de_redondear_como_x86_y_antes_distinta():
+    """Productos exactos en (2^-126 − 2^-151, 2^-126): pequeños antes de redondear, no después.
+    La bandera de underflow de la FPU (vía ``numpy.errstate``) decide cuál es la de x86."""
+    rnd = random.Random(63)
+    f = I.formato("single")
+    lo, hi = Fraction(1, 2**126) - Fraction(1, 2**151), Fraction(1, 2**126)
+    f32 = np.float32
+    ventana = 0
+    for _ in range(4000):
+        pa = rnd.randrange(0x3F800000, 0x40000000)
+        a = np.array([pa], dtype=np.uint32).view(f32)
+        pb0 = int(np.array([f32(2.0**-126 / float(a[0]))], dtype=f32).view(np.uint32)[0])
+        for pb in (pb0 - 1, pb0, pb0 + 1):
+            if not lo < I.valor_exacto(pa, f) * I.valor_exacto(pb, f) < hi:
+                continue
+            ventana += 1
+            b = np.array([pb], dtype=np.uint32).view(f32)
+            hw, uf = _hw_underflow(np.multiply, a, b)
+            rd = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez="despues")
+            ra = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez="antes")
+            assert rd.datos["patron"] == ra.datos["patron"] == hw == 0x00800000
+            assert rd.datos["banderas"]["underflow"] is uf is False
+            assert ra.datos["banderas"]["underflow"] is True      # el otro convenio de la norma
+    assert ventana > 300
+    # lejos de la frontera los dos convenios y la máquina coinciden
+    for _ in range(1500):
+        a = f32(rnd.uniform(0.5, 2))
+        b = f32(2.0**-126 * rnd.uniform(0.01, 0.9) / float(a))
+        pa, pb = (int(np.array([x], dtype=f32).view(np.uint32)[0]) for x in (a, b))
+        hw, uf = _hw_underflow(np.multiply, np.array([a]), np.array([b]))
+        for peq in I.PEQUENEZ:
+            r = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez=peq)
+            assert r.datos["patron"] == hw and r.datos["banderas"]["underflow"] is uf
+
+
+def test_formatos_exmy():
+    half, e5m10 = I.formato("half"), I.formato("e5m10")
+    for p in range(0, 1 << 16, 7):
+        assert I.valor_exacto(p, e5m10) == I.valor_exacto(p, half) and I.clase(p, e5m10) == I.clase(p, half)
+    rnd = random.Random(64)
+    for _ in range(300):
+        x = rnd.uniform(-1e6, 1e6)
+        assert I.codificar(repr(x), "e8m23").datos["patron"] == I.codificar(repr(x), "single").datos["patron"]
+    # minifloat de 8 bits: los 256 patrones finitos se recodifican igual
+    f = I.formato("e3m4")
+    assert (f.bias, f.total, f.maximo) == (3, 8, Fraction(31, 2))
+    for p in range(256):
+        if I.clase(p, f) in ("normal", "subnormal", "+0", "-0"):
+            r = I.decodificar(f"0x{p:02X}", "e3m4")
+            assert r.verificado is True
+    for malo in ("e1m4", "e3m0", "e21m2", "x", "e3m241"):
+        with pytest.raises(ValidationError):
+            I.formato(malo)

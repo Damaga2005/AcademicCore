@@ -9,16 +9,30 @@ decimal da la expansión decimal **exacta** (siempre termina: es un racional con
 Redondeo (modo): ``rne`` al más cercano con empates al par (el de por defecto), ``rna`` al más
 cercano con empates lejos del cero, ``rtz`` hacia cero, ``rup`` hacia +∞, ``rdn`` hacia −∞.
 
-Banderas: inexacto, desbordamiento (overflow), subdesbordamiento (underflow, con la
-«pequeñez» detectada **antes** de redondear y solo si además es inexacto), división entre
-cero y operación inválida. Las operaciones (suma, resta, producto, división) se calculan
-exactas y se redondean una sola vez: eso es la semántica de IEEE 754 («correctamente
-redondeado»). Los NaN resultantes son NaN silenciosos canónicos (signo 0, primer bit de la
-fracción a 1); la propagación de la carga de un NaN de entrada no se modela.
+Formatos: los cinco con nombre y cualquier formato «tipo IEEE» ``eXmY`` (X bits de exponente,
+Y de fracción; p. ej. ``e3m4`` para los minifloats de 8 bits de los ejercicios), con las
+mismas reglas: sesgo 2^(X−1) − 1, subnormales, ∞ y NaN.
+
+Banderas: inexacto, desbordamiento (overflow), subdesbordamiento (underflow: resultado
+«pequeño» y además inexacto), división entre cero y operación inválida. IEEE 754 (§7.5) deja
+detectar la pequeñez **antes** de redondear o **después** (redondeando con exponente sin
+límite); las dos están (``pequenez="antes"``, la de por defecto, o ``"despues"``, la de x86).
+Las operaciones (suma, resta, producto, división) se calculan exactas y se redondean una sola
+vez: eso es la semántica de IEEE 754 («correctamente redondeado»).
+
+NaN (§6.2.3): una operación con un NaN de entrada lo **propaga** con su carga (el primer
+operando NaN si hay dos; el signo se conserva) y un NaN señalizador sale silenciado (se pone a
+1 el primer bit de la fracción) y levanta «inválida». Una operación inválida sin NaN de
+entrada (∞ − ∞, 0 × ∞, 0 ÷ 0, ∞ ÷ ∞) da el NaN por defecto: silencioso, carga 0 y signo
+``nan_defecto``: «+» (0x7FC00000 en single, el de por defecto) o «−» (0xFFC00000, el «real
+indefinite» de x86, comprobado en las pruebas contra esta máquina). La norma no fija ni ese
+signo ni qué carga gana con dos NaN; aquí queda declarado y elegible. Hay plataformas que no
+propagan cargas (devuelven siempre el NaN canónico): eso no se modela.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -33,6 +47,7 @@ from academic_core.domain.digital.calc.comun import (
 FORMATOS = {"half": (5, 10), "bfloat16": (8, 7), "single": (8, 23), "double": (11, 52),
             "quad": (15, 112)}
 MODOS = ("rne", "rna", "rtz", "rup", "rdn")
+PEQUENEZ = ("antes", "despues")
 
 
 @dataclass(frozen=True)
@@ -62,10 +77,18 @@ class Formato:
         return (2 - Fraction(1, 1 << self.m)) * Fraction(2) ** self.emax
 
 
+_PERSONAL = re.compile(r"e(\d+)m(\d+)")
+
+
 def formato(nombre: str) -> Formato:
-    if nombre not in FORMATOS:
-        raise error(f"formato desconocido «{nombre}» ({', '.join(FORMATOS)})")
-    return Formato(nombre, *FORMATOS[nombre])
+    """Formato con nombre (``single``…) o «tipo IEEE» ``eXmY`` con 2 ≤ X ≤ 20 y 1 ≤ Y ≤ 240."""
+    if nombre in FORMATOS:
+        return Formato(nombre, *FORMATOS[nombre])
+    m = _PERSONAL.fullmatch(str(nombre).strip().lower())
+    if m and 2 <= int(m.group(1)) <= 20 and 1 <= int(m.group(2)) <= 240:
+        return Formato(m.group(0), int(m.group(1)), int(m.group(2)))
+    raise error(f"formato desconocido «{nombre}» ({', '.join(FORMATOS)} o eXmY, "
+                "2 ≤ X ≤ 20, 1 ≤ Y ≤ 240)")
 
 
 def _pot2(k: int) -> Fraction:
@@ -156,15 +179,18 @@ def decodificar(texto: str, nombre: str = "single") -> Resultado:
                  {"+0": "0", "-0": "-0", "+inf": "+inf", "-inf": "-inf", "qnan": "NaN",
                   "snan": "NaN (señalizador)"}[c])
     res.datos.update(signo=s, exponente=e, fraccion=m, clase=c, valor=v, bits=bits,
-                     hex=format(p, f"0{f.total // 4}X"))
+                     hex=format(p, f"0{(f.total + 3) // 4}X"))
     if v is not None:
         res.pasos.append(f"valor exacto = {res.valor}")
-    ok = True
-    if v is not None and v != 0:
-        back = codificar(res.valor, nombre)
-        ok = back.datos["patron"] == p and not back.datos["banderas"]["inexacto"]
-    return verificar(res, ok, "volver a codificar el valor exacto da el mismo patrón sin "
-                     "redondeo" if v not in (None, 0) else "clasificación por campos")
+    if "nan" in c:
+        res.datos["carga"] = m & ((1 << (f.m - 1)) - 1)
+        res.pasos.append(f"carga (payload) del NaN = 0x{res.datos['carga']:X}")
+    if v is None:                                    # ∞ o NaN: no hay valor que recodificar
+        res.pasos.append("valor especial: sin segundo camino")
+        return res
+    back = codificar(res.valor, nombre)
+    ok = back.datos["patron"] == p and not back.datos["banderas"]["inexacto"]
+    return verificar(res, ok, "volver a codificar el valor exacto da el mismo patrón sin redondeo")
 
 
 # -- codificar (redondeo exacto) -----------------------------------------------------------------
@@ -191,10 +217,13 @@ def _redondea(q: Fraction, modo: str, negativo: bool) -> int:
     return ent if ent % 2 == 0 else ent + 1          # rne
 
 
-def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0) -> tuple[int, dict, list[str]]:
+def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
+              pequenez: str = "antes") -> tuple[int, dict, list[str]]:
     """Patrón y banderas del número real exacto ``x``."""
     if modo not in MODOS:
         raise error(f"modo de redondeo desconocido «{modo}» ({', '.join(MODOS)})")
+    if pequenez not in PEQUENEZ:
+        raise error(f"pequeñez: {', '.join(PEQUENEZ)}")
     ban = {"inexacto": False, "overflow": False, "underflow": False}
     pasos: list[str] = []
     neg = x < 0 or (x == 0 and signo_cero)
@@ -209,7 +238,11 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0) -> tuple[
     elif _pot2(k + 1) <= a:
         k += 1
     pasos.append(f"|x| = {a} = 1.xxx × 2^{k} (2^{k} ≤ |x| < 2^{k + 1})")
-    tiny = k < f.emin
+    if pequenez == "antes":
+        tiny = k < f.emin
+    else:                                              # redondeando con exponente sin límite
+        su = _redondea(a / _pot2(k - f.m), modo, neg)
+        tiny = (k + 1 if su >= 1 << (f.m + 1) else k) < f.emin
     exp = max(k, f.emin)                               # subnormal: exponente fijo emin
     escala = a / _pot2(exp - f.m)                      # significando × 2^m
     sig = _redondea(escala, modo, neg)
@@ -224,6 +257,8 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0) -> tuple[
         pasos.append("el redondeo desborda el significando: se desplaza y el exponente sube 1")
     if tiny and ban["inexacto"]:
         ban["underflow"] = True
+        pasos.append(f"pequeño (|x| < 2^{f.emin}, detectado {pequenez} de redondear) e inexacto: "
+                     "underflow")
     if sig < (1 << f.m):                               # subnormal (o cero)
         e_campo = 0
         frac = sig
@@ -245,41 +280,58 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0) -> tuple[
     return (s << (f.total - 1)) | (e_campo << f.m) | frac, ban, pasos
 
 
-def _entrada(texto: str, f: Formato) -> tuple[Fraction | None, str]:
-    """Valor de una entrada: decimal, «inf», «-inf», «nan», «-0» o patrón 0x/0b."""
+def _entrada(texto: str, f: Formato) -> tuple[Fraction | None, str, int | None]:
+    """Valor de una entrada: decimal, «inf», «-inf», «nan», «-0» o patrón 0x/0b.
+
+    Devuelve (valor exacto o None, clase, patrón si se escribió un patrón)."""
     s = str(texto).strip().lower().replace(" ", "")
     if s in ("inf", "+inf", "infinito", "∞", "+∞"):
-        return None, "+inf"
+        return None, "+inf", None
     if s in ("-inf", "-infinito", "-∞"):
-        return None, "-inf"
-    if s in ("nan", "+nan", "-nan"):
-        return None, "qnan"
+        return None, "-inf", None
+    if s in ("nan", "+nan"):
+        return None, "qnan", None
+    if s == "-nan":
+        return None, "-qnan", None
     if s.startswith(("0x", "0b")):
         p = _patron(s, f)
-        c = clase(p, f)
-        return valor_exacto(p, f), c
+        return valor_exacto(p, f), clase(p, f), p
     if s in ("-0", "-0.0"):
-        return Fraction(0), "-0"
-    return racional(texto), "finito"
+        return Fraction(0), "-0", None
+    return racional(texto), "finito", None
 
 
-def codificar(texto: str, nombre: str = "single", modo: str = "rne") -> Resultado:
+def _nan(f: Formato, signo: int = 0) -> int:
+    """NaN silencioso con carga 0."""
+    return (signo << (f.total - 1)) | (((1 << f.e) - 1) << f.m) | (1 << (f.m - 1))
+
+
+def _silenciar(p: int, f: Formato) -> int:
+    return p | (1 << (f.m - 1))
+
+
+def codificar(texto: str, nombre: str = "single", modo: str = "rne",
+              pequenez: str = "antes") -> Resultado:
     f = formato(nombre)
-    v, c = _entrada(texto, f)
+    v, c, patron = _entrada(texto, f)
     res = Resultado(f"{texto} en {nombre} ({modo})", "")
-    if v is None:
+    ban = {"inexacto": False, "overflow": False, "underflow": False}
+    err = None
+    if patron is not None:                           # un patrón ya es del formato: identidad
+        p = patron
+        res.pasos.append(f"patrón dado: {clase(p, f)}; se guarda tal cual")
+    elif v is None:
         p = {"+inf": ((1 << f.e) - 1) << f.m, "-inf": (1 << (f.total - 1)) | (((1 << f.e) - 1) << f.m),
-             "qnan": (((1 << f.e) - 1) << f.m) | (1 << (f.m - 1))}[c]
-        ban = {"inexacto": False, "overflow": False, "underflow": False}
+             "qnan": _nan(f), "-qnan": _nan(f, 1)}[c]
+        c = "qnan" if c == "-qnan" else c
         res.pasos.append(f"valor especial {c}")
-        err = None
     else:
-        p, ban, pasos = _codifica(v, f, modo, 1 if c == "-0" else 0)
+        p, ban, pasos = _codifica(v, f, modo, 1 if c == "-0" else 0, pequenez)
         res.pasos += pasos
         q = valor_exacto(p, f)
         err = None if q is None or v == 0 else abs(q - v) / abs(v)
     bits = format(p, f"0{f.total}b")
-    res.valor = f"0x{p:0{f.total // 4}X} ({bits[0]} {bits[1:1 + f.e]} {bits[1 + f.e:]})"
+    res.valor = f"0x{p:0{(f.total + 3) // 4}X} ({bits[0]} {bits[1:1 + f.e]} {bits[1 + f.e:]})"
     res.datos.update(patron=p, bits=bits, banderas=ban, valor=v,
                      redondeado=valor_exacto(p, f), error_relativo=err)
     if err is not None:
@@ -289,6 +341,12 @@ def codificar(texto: str, nombre: str = "single", modo: str = "rne") -> Resultad
     activas = [k for k, x in ban.items() if x]
     if activas:
         res.avisos.append("banderas: " + ", ".join(activas))
+    if patron is not None:
+        if v is None:                                # ∞ o NaN: no hay valor que recodificar
+            res.pasos.append("valor especial: sin segundo camino")
+            return res
+        p2, _, _ = _codifica(v, f, modo, campos(p, f)[0])
+        return verificar(res, p2 == p, "codificar el valor exacto del patrón da el mismo patrón")
     return verificar(res, _comprueba_redondeo(v, p, f, modo, c),
                      "el resultado está a un lado u otro del valor exacto según el modo y no "
                      "hay ningún representable más cercano en ese sentido")
@@ -334,10 +392,13 @@ def _comprueba_redondeo(v, p, f, modo, c) -> bool:
 
 # -- operaciones ---------------------------------------------------------------------------------
 
-def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str = "rne") -> Resultado:
+def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str = "rne",
+              pequenez: str = "antes", nan_defecto: str = "+") -> Resultado:
     """``a op b`` con ``op`` en + − × ÷: valores exactos de los operandos ya redondeados al
-    formato, operación exacta y un solo redondeo."""
+    formato, operación exacta y un solo redondeo. NaN y pequeñez: ver la cabecera."""
     f = formato(nombre)
+    if nan_defecto not in ("+", "-", "−"):
+        raise error("NaN por defecto: «+» o «−»")
     if op in ("*", "x", "×"):
         op = "×"
     elif op in ("/", "÷"):
@@ -345,7 +406,7 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     elif op not in ("+", "-", "−"):
         raise error("operación: + − × ÷")
     op = "−" if op == "-" else op
-    ca, cb = codificar(a, nombre, modo), codificar(b, nombre, modo)
+    ca, cb = codificar(a, nombre, modo, pequenez), codificar(b, nombre, modo, pequenez)
     pa, pb = ca.datos["patron"], cb.datos["patron"]
     va, vb = valor_exacto(pa, f), valor_exacto(pb, f)
     kla, klb = clase(pa, f), clase(pb, f)
@@ -354,13 +415,18 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     res.pasos.append(f"b = {cb.valor} = {decimal_exacto(vb) if vb is not None else klb}")
     ban = {"inexacto": False, "overflow": False, "underflow": False, "invalida": False,
            "div_cero": False}
-    nan = (((1 << f.e) - 1) << f.m) | (1 << (f.m - 1))
+    nan = _nan(f, 0 if nan_defecto == "+" else 1)    # NaN por defecto (operación inválida)
     sa, sb = campos(pa, f)[0], campos(pb, f)[0]
     resultado = None
     if "nan" in kla or "nan" in klb:
-        resultado = nan
+        origen, cual = (pa, "a") if "nan" in kla else (pb, "b")
+        resultado = _silenciar(origen, f)
         ban["invalida"] = "snan" in (kla, klb)
-        res.pasos.append("un operando es NaN: el resultado es NaN")
+        carga = origen & ((1 << (f.m - 1)) - 1)
+        res.pasos.append(f"un operando es NaN: se propaga el de {cual} (carga 0x{carga:X}"
+                         + (", silenciado" if resultado != origen else "") + ")"
+                         + ("; hay un NaN señalizador: inválida" if ban["invalida"] else ""))
+        res.datos["nan_de"] = cual
     elif va is None or vb is None:                     # algún infinito
         ia, ib = va is None, vb is None
         if op in ("+", "−"):
@@ -422,13 +488,13 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
                 else:
                     sb_eff = sb ^ (1 if op == "−" else 0)
                     signo_cero = 1 if (sa and sb_eff) or (sa != sb_eff and modo == "rdn") else 0
-            resultado, b2, pasos = _codifica(exacto, f, modo, signo_cero)
+            resultado, b2, pasos = _codifica(exacto, f, modo, signo_cero, pequenez)
             ban.update(b2)
             res.pasos += pasos
             res.datos["exacto"] = exacto
     q = valor_exacto(resultado, f)
     bits = format(resultado, f"0{f.total}b")
-    res.valor = (f"0x{resultado:0{f.total // 4}X} = "
+    res.valor = (f"0x{resultado:0{(f.total + 3) // 4}X} = "
                  + (decimal_exacto(q) if q is not None and q != 0 else clase(resultado, f)))
     res.datos.update(patron=resultado, bits=bits, banderas=ban, valor=q)
     if res.datos.get("exacto") not in (None, 0) and q is not None:
@@ -446,6 +512,7 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
 __all__ = [
     "FORMATOS",
     "MODOS",
+    "PEQUENEZ",
     "Formato",
     "campos",
     "clase",

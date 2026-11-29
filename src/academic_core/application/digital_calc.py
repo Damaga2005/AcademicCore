@@ -40,7 +40,10 @@ class Calc:
 
 
 _REP = tuple((k, enteros.NOMBRE[k]) for k in enteros.REPRESENTACIONES)
-_FMT = tuple((k, k) for k in ieee754.FORMATOS)
+_FMT = tuple((k, k) for k in ieee754.FORMATOS) + (("e3m4", "e3m4"), ("e4m3", "e4m3"), ("e5m2", "e5m2"))
+_FMT_AYUDA = "Formato: half, single, double, bfloat16, quad o cualquier eXmY (X bits de exponente, Y de fracción)."
+_PEQ = (("antes", "antes de redondear"), ("despues", "después de redondear (x86)"))
+_NAN = (("+", "+ (0x7FC00000 en single)"), ("-", "− (0xFFC00000, x86)"))
 _MOD = (("rne", "al más cercano, empates al par"), ("rna", "al más cercano, empates lejos de 0"),
         ("rtz", "hacia cero"), ("rup", "hacia +∞"), ("rdn", "hacia −∞"))
 
@@ -153,16 +156,22 @@ CALCULADORAS: tuple[Calc, ...] = (
          lambda valor, m, n, signo, redondeo, desb: varias.coma_fija(valor, m, n, signo, redondeo, desb)),
     Calc("ieee_cod", "IEEE 754: decimal → bits", "Coma fija y flotante",
          (("valor", "Valor (decimal exacto, inf, nan, -0)", "texto", "0.1"),
-          ("formato", "Formato", "opcion", "single", _FMT), ("modo", "Redondeo", "opcion", "rne", _MOD)),
-         lambda valor, formato, modo: ieee754.codificar(valor, formato, modo)),
+          ("formato", "Formato", "opcion_libre", "single", _FMT), ("modo", "Redondeo", "opcion", "rne", _MOD),
+          ("pequenez", "Pequeñez (underflow)", "opcion", "antes", _PEQ)),
+         lambda valor, formato, modo, pequenez: ieee754.codificar(valor, formato, modo, pequenez),
+         _FMT_AYUDA),
     Calc("ieee_dec", "IEEE 754: bits → decimal exacto", "Coma fija y flotante",
-         (("bits", "Patrón (0x… o binario)", "texto", "0x3DCCCCCD"), ("formato", "Formato", "opcion", "single", _FMT)),
-         lambda bits, formato: ieee754.decodificar(bits, formato)),
+         (("bits", "Patrón (0x… o binario)", "texto", "0x3DCCCCCD"), ("formato", "Formato", "opcion_libre", "single", _FMT)),
+         lambda bits, formato: ieee754.decodificar(bits, formato), _FMT_AYUDA),
     Calc("ieee_op", "IEEE 754: operación", "Coma fija y flotante",
          (("a", "a", "texto", "0.1"), ("op", "Operación", "opcion", "+", (("+", "+"), ("-", "−"), ("*", "×"), ("/", "÷"))),
-          ("b", "b", "texto", "0.2"), ("formato", "Formato", "opcion", "double", _FMT),
-          ("modo", "Redondeo", "opcion", "rne", _MOD)),
-         lambda a, op, b, formato, modo: ieee754.operacion(a, b, op, formato, modo)),
+          ("b", "b", "texto", "0.2"), ("formato", "Formato", "opcion_libre", "double", _FMT),
+          ("modo", "Redondeo", "opcion", "rne", _MOD),
+          ("pequenez", "Pequeñez (underflow)", "opcion", "antes", _PEQ),
+          ("nan_defecto", "Signo del NaN por defecto", "opcion", "+", _NAN)),
+         lambda a, op, b, formato, modo, pequenez, nan_defecto: ieee754.operacion(
+             a, b, op, formato, modo, pequenez, nan_defecto),
+         _FMT_AYUDA + " Un NaN de entrada se propaga con su carga (el de a si hay dos)."),
     Calc("linea", "Códigos de línea", "Transmisión y texto",
          (("bits", "Bits", "texto", "1011001"), ("codigo", "Código", "opcion", "manchester",
           tuple((k, k) for k in lineas.CODIGOS_LINEA)), ("convenio", "Manchester", "opcion", "ieee",

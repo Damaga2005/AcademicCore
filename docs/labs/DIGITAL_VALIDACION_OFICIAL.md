@@ -44,6 +44,16 @@ Fuentes de DL-6 (dentro de los mismos zips):
 | 2017 `79ff7fa28d6aec43d3b75fb24f278463_information_worksheet.pdf` | *Basics of Information Worksheet* (L01), enunciados | `3b6f2746c3c4a9573884f9daf542d2d33779b94d9d6259c40f6ae3bb4cc86764` |
 | 2017 `2ad8dd9c7ad17f3801fcba36bf2bd57b_information_answers.pdf` | la misma hoja con las respuestas manuscritas (escaneo) | `8f20a2162d5d1657cbacf63743ab2258e5ae823fdd6331f9c49b05a21f02105a` |
 
+Fuente añadida en el cierre de DL-6 (2026-11-29): CSE 351 *Hardware/Software Interface*,
+Universidad de Washington, sección 3 «Integers and Floating Point», soluciones publicadas en
+la web del curso (descargadas el 2026-11-29). Las de Berkeley CS61C se buscaron primero, pero
+piden iniciar sesión (CalNet) y no se usan.
+
+| PDF | Contenido | SHA-256 |
+|---|---|---|
+| https://courses.cs.washington.edu/courses/cse351/20au/sections/03/cse351_sec3_soln_20au.pdf | soluciones, otoño de 2020 (fuente de los casos) | `5c9d3be2657a62a6e2081292db8ffa20db68a87bd39491c55dbd37864a69e4c9` |
+| https://courses.cs.washington.edu/courses/cse351/22au/sections/03/cse351_sec3_au22_solutions.pdf | soluciones, otoño de 2022: el mismo ejercicio 1 con los operandos visibles (en la de 2020 el texto extraído los pierde) | `05085e2bc4ca0b453a94c5998df534cd52849d474cb782c265f38a27726b48ae` |
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -79,20 +89,27 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   posición del error, distancia mínima). Las respuestas de 2017 son manuscritas y se leyeron
   sobre las páginas renderizadas. Excluidos de este grupo: la teoría de la información y
   Huffman (P1–P3 de 2009, secciones 1 y 3 de 2017), que son de `MATH_LAB` (ML-17).
+  En CSE 351 (filas `UW351-…`): el sesgo y los campos de exponente salen del formato
+  `eXmY` del motor; las «propiedades» (no asociativa, no distributiva, no acumulativa) se
+  comprueban encadenando operaciones single del motor (cada resultado entra como patrón en la
+  siguiente). I2 e I3 piden el mayor o menor valor que cumple una condición: la prueba recorre
+  los 256 candidatos y **el motor** decide el acarreo y el desbordamiento de cada uno.
+  Excluidos de esa hoja: las preguntas de respuesta en texto (3.b, 6.b y 7: «qué limitación
+  muestra», «dos razones por las que…»).
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
 En los tres, la respuesta oficial se evalúa dos veces: con el lector del motor y con un oráculo de
 Python escrito en la prueba (si discrepan, la prueba falla).
 
-## 2. Recuento (medido el 2026-11-28)
+## 2. Recuento (medido el 2026-11-29)
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 119 |
-| Con soporte y coinciden | 118 |
+| En el alcance | 137 |
+| Con soporte y coinciden | 136 |
 | Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 8 grupos |
@@ -110,6 +127,9 @@ entran 3 esquemas oficiales dibujados con buses, etiquetas y constantes y simula
 2009 (complemento a 2 de 32 y 6 bits, hexadecimal, paridad, paridad por filas y columnas,
 código 2-de-5, síndrome de Hamming) y 23 de la hoja L01 de 2017 (complemento a 2 y
 desbordamiento, distancia de Hamming y capacidad de corrección, paridad impar con bit global).
+En el cierre de DL-6 (2026-11-29) entran 18 de CSE 351 (U. de Washington): IEEE 754 single y
+un minifloat de 8 bits (codificar, decodificar, −0, NaN, sesgo, desbordamiento, el valor más
+negativo) y sumas en complemento a 2 con desbordamiento. **Coinciden todos.**
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -240,6 +260,24 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `W17-L01-4I` | Hoja L01 2017, 4.I | bloque recibido 1011/1101/0111/1011 (impar) | P_x1 mal | paridad de la columna 1 | DL-6 calculadora | coincide |
 | `W17-L01-4J` | Hoja L01 2017, 4.J | bloque recibido 0101/0010/1101/1100 (impar) | D00 mal | dato (0, 0) | DL-6 calculadora | coincide |
 | `W17-L01-4K` | Hoja L01 2017, 4.K | bloque recibido 0100/1011/0111/0111 (impar) | P_xx mal | esquina | DL-6 calculadora | coincide |
+| `UW351-S3-I1A` | CSE 351 sec. 3 (20au/22au), 1 | 001001 + 110110 en 6 bits C2 | 111111, sin desbordamiento | 111111, V = 0 | DL-6 calculadora | coincide |
+| `UW351-S3-I1B` | CSE 351 sec. 3, 1 | 110001 + 111011 | (1)101100, sin desbordamiento | 101100, V = 0 | DL-6 calculadora | coincide |
+| `UW351-S3-I1C` | CSE 351 sec. 3, 1 | 011001 + 001100 | 100101, desbordamiento | 100101, V = 1 | DL-6 calculadora | coincide |
+| `UW351-S3-I1D` | CSE 351 sec. 3, 1 | 101111 + 011111 | (1)001110, sin desbordamiento | 001110, V = 0 | DL-6 calculadora | coincide |
+| `UW351-S3-I2` | CSE 351 sec. 3, 2 | mayor c de 8 bits con c + 0x80 sin desbordamiento con ni sin signo | 0x7F | 0x7F | DL-6 calculadora (búsqueda) | coincide |
+| `UW351-S3-I3` | CSE 351 sec. 3, 3 | menor c con c + 0x71 que desborda con signo y no sin signo | 0xF | 0xF | DL-6 calculadora (búsqueda) | coincide |
+| `UW351-S3-F1` | CSE 351 sec. 3, FP 1 | sesgo con 4 bits de exponente | 7 | 7 (`e4m3`) | DL-6 calculadora | coincide |
+| `UW351-S3-F2` | CSE 351 sec. 3, FP 2 | campo E de los exponentes 1, 0, −1 con 4 y 8 bits | 1000/0111/0110 y 10000000/01111111/01111110 | iguales | DL-6 calculadora | coincide |
+| `UW351-S3-F3` | CSE 351 sec. 3, FP 3.a | 3145728.125 en single | 0 10010100 100…0 | 0x4A400000 (redondea el 2^−3) | DL-6 calculadora | coincide |
+| `UW351-S3-F4A` | CSE 351 sec. 3, FP 4 | 0x80000000 | −0 | −0 | DL-6 calculadora | coincide |
+| `UW351-S3-F4B` | CSE 351 sec. 3, FP 4 | 0xFF94BEEF | NaN | NaN (señalizador) | DL-6 calculadora | coincide |
+| `UW351-S3-F4C` | CSE 351 sec. 3, FP 4 | 0x41180000 | +9.5 | 9.5 | DL-6 calculadora | coincide |
+| `UW351-S3-F5E` | CSE 351 sec. 3, FP 5.E (Summer 2018 MT) | 0b10101000 en el formato 1/3/4 | −0.75 | −0.75 (`e3m4`) | DL-6 calculadora | coincide |
+| `UW351-S3-F5F` | CSE 351 sec. 3, FP 5.F | real más negativo en 1/3/4 | 0b11101111 | 11101111 (−15.5) | DL-6 calculadora | coincide |
+| `UW351-S3-F5G` | CSE 351 sec. 3, FP 5.G | −88 en 1/3/4 | desbordamiento | bandera overflow (→ −∞) | DL-6 calculadora | coincide |
+| `UW351-S3-F6-ASOC` | CSE 351 sec. 3, FP 6 | (2 + 2^50) − 2^50 frente a 2 + (2^50 − 2^50) en single | 0 y 2 | 0 y 2 | DL-6 calculadora | coincide |
+| `UW351-S3-F6-DIST` | CSE 351 sec. 3, FP 6 | 100 × (0.1 + 0.2) frente a 100 × 0.1 + 100 × 0.2 | distintos | 30.0000019… y 30 | DL-6 calculadora | coincide |
+| `UW351-S3-F6-CUM` | CSE 351 sec. 3, FP 6 | 2^25 + 1 + 1 + 1 + 1 frente a 2^25 + 4 | distintos (el primero se queda en 2^25) | 33554432 y 33554436 | DL-6 calculadora | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -269,9 +307,11 @@ coincidiera, la prueba fallaría y habría que revisarla.
 
 ## 5. Pendiente
 
-- DL-6: ejercicios oficiales de IEEE 754, coma fija, BCD, Gray, CRC, Booth y temporización
-  de reloj con solución verificable (no están en las fuentes usadas); esas calculadoras se
-  validan con oráculos internos (``struct``, ``numpy``, ``binascii``, aritmética entera).
+- DL-6: IEEE 754 tiene ya 12 casos oficiales (CSE 351), pero solo de codificar, decodificar
+  y suma/resta/producto en single y en un minifloat con redondeo al par: ninguno de división,
+  de otros modos de redondeo, de subnormales ni de NaN con carga. Sin caso oficial siguen coma
+  fija, BCD, Gray, CRC, Booth, división entera, códigos de línea y temporización; se validan
+  con oráculos internos (``struct``, ``numpy``, ``binascii``, aritmética entera).
 
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.

@@ -19,7 +19,9 @@ verificado sin segundo camino.
 |---|---|
 | `PYTHONPATH=src python -m pytest tests/test_dl6_numeros.py tests/test_dl6_codigos.py tests/test_dl6_ieee754.py tests/test_dl6_varias.py -q -p no:cacheprovider` | 93 passed |
 | `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl6_ui_calculadoras.py -q -p no:cacheprovider` | 4 passed |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider -rx` | 149 passed, 1 xfailed (W17-P10-C) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider -rx` | 167 passed, 1 xfailed (W17-P10-C) (cierre) |
+| `PYTHONPATH=src python -m pytest tests/test_dl6_ieee754.py -q -p no:cacheprovider` (cierre) | 18 passed |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl6_ui_calculadoras.py -q -p no:cacheprovider` (cierre) | 5 passed |
 | `ruff check` sobre los ficheros nuevos | sin hallazgos (quedan 5 avisos antiguos de `logic_analyzer.py`) |
 | Mutaciones manuales | 17 de 18 detectadas; la restante es equivalente (§3) |
 | Regresión dirigida, 64 ficheros (DL-0 a DL-6, F8-Q, E0, arquitectura, lienzo, tema, UX/UI; `-n 4`, offscreen) | **2380 passed, 1 xfailed, 0 failed** |
@@ -43,8 +45,8 @@ verificado sin segundo camino.
 | DL6-13 | CRC: polinomio elegido, LFSR paso a paso, comprobación | `codigos.crc` (+ catálogo CRC-8, CRC-16/ARC, CRC-16/CCITT-FALSE, CRC-32) | división larga mod 2; `mathlab.codigos.crc` sin valor inicial | `binascii.crc32` y `crc_hqx` en 200 mensajes; valores «check» del catálogo; trama con resto 0 | — | hecho |
 | DL6-14 | Checksum | `codigos.checksum` | `mathlab.codigos.checksum16` | cabecera IPv4 de ejemplo (0xB861) | — | hecho (de Internet, 16 bits) |
 | DL6-15 | Coma fija Qm.n, saturación/envoltura, redondeos, error de cuantización | `calc/varias.coma_fija` | decodificar y cota del error | **todos los múltiplos de 1/64** en [−5, 5], 4 redondeos × con/sin signo × 2 desbordamientos | — | hecho; m sin el signo (convenio TI) |
-| DL6-16 | IEEE 754 half/single/double/bfloat16 (y quad): descomposición, especiales, conversión exacta con `Fraction`, suma/producto con redondeo y error relativo | `calc/ieee754` | propiedad del redondeo mirando los representables vecinos; volver a codificar | **los 65 536 patrones** half y bfloat16 frente a `numpy`/`struct`; 3000 patrones single y double; 1500 decimales por formato frente a `struct`; 2500 × 4 operaciones double frente a Python y 2500 × 3 single frente a `numpy.float32`; los 5 modos | — | hecho. El motor no usa `float`; `struct`/`numpy` solo en las pruebas. Codificar half/single desde un decimal se compara con la máquina solo cuando el decimal es un double exacto (evitar el doble redondeo del oráculo); el resto, por la propiedad del redondeo |
-| DL6-17 | Códigos de línea NRZ, NRZ-L, NRZ-I, RZ, Manchester, Manchester diferencial, AMI | `calc/lineas.codificar_linea` | decodificar los niveles | 50 secuencias × 7 códigos × 2 convenios; transición a mitad de bit; alternancia AMI | — | hecho; la forma de onda se da como niveles por medio bit (la vista la muestra como texto, no dibujada) |
+| DL6-16 | IEEE 754 half/single/double/bfloat16 (y quad, y cualquier `eXmY`): descomposición, especiales, conversión exacta con `Fraction`, suma/producto con redondeo y error relativo; NaN con carga; pequeñez antes o después | `calc/ieee754` | propiedad del redondeo mirando los representables vecinos; volver a codificar (∞ y NaN: sin segundo camino, se dice) | **los 65 536 patrones** half y bfloat16 frente a `numpy`/`struct`; 3000 patrones single y double; 1500 decimales por formato frente a `struct`; 2500 × 4 operaciones double frente a Python y 2500 × 3 single frente a `numpy.float32`; los 5 modos. **Cierre**: propagación de NaN frente a la FPU x86 de esta máquina (12 000+ operaciones double con Python y 6000 single con `numpy`, NaN con carga silenciosos y señalizadores: coinciden todas); NaN por defecto «−» igual que x86; pequeñez **después** de redondear: coincide con la bandera de underflow de la FPU en los 300+ productos de la frontera (2^−126 − 2^−151, 2^−126), donde «antes» da la otra respuesta en todos; `e5m10` ≡ half, `e8m23` ≡ single | 12 casos CSE 351 (UW351-S3-F*) | hecho. El motor no usa `float`; `struct`/`numpy` solo en las pruebas. Codificar half/single desde un decimal se compara con la máquina solo cuando el decimal es un double exacto (evitar el doble redondeo del oráculo); el resto, por la propiedad del redondeo |
+| DL6-17 | Códigos de línea NRZ, NRZ-L, NRZ-I, RZ, Manchester, Manchester diferencial, AMI | `calc/lineas.codificar_linea`; dibujo `ui/digital_calc_view.FormaDeOnda` | decodificar los niveles | 50 secuencias × 7 códigos × 2 convenios; transición a mitad de bit; alternancia AMI; el dibujo: polilínea con una transición vertical a mitad de cada bit Manchester, 3 alturas en AMI y píxeles del trazo en la imagen | — | hecho; forma de onda **dibujada** bajo el resultado (y en texto en los pasos) |
 | DL6-18 | ASCII/Unicode ↔ binario/hex/decimal con bytes UTF-8 | `lineas.texto_a_bytes`, `bytes_a_texto` | códec UTF-8 de Python | 7 textos (1 a 4 bytes) y 7 secuencias mal formadas rechazadas | — | hecho |
 | DL6-19 | Tamaños y rangos; memoria; dimensionado | `varias.tamanos`, `memoria`, `dimensionado` | 2^n valores; 2^(l−1) < palabras ≤ 2^l | 1…2000 palabras; 1…300 estados | T01-P4A | hecho; kB y KiB |
 | DL6-20 | Lógica proposicional | `varias.logica` | tabla de `mathlab.discreta.tabla_verdad` (otro lector y otro evaluador) | 60 fórmulas aleatorias | — | hecho; si la fórmula usa XOR o la comilla, sin segundo camino (se dice) |
@@ -52,7 +54,7 @@ verificado sin segundo camino.
 | DL6-22 | Temporización de reloj y bus | `varias.reloj`, `frecuencia_maxima`, `ancho_de_banda` | f·T = 1 | casos con unidades y holgura de hold negativa | — | hecho; **sin caso oficial** |
 | DL6-23 | Convertidor de expresión SOP↔POS, Σm↔ΠM, NAND/NOR | `varias.convertir_expresion` (DL-0/DL-2) | tabla de verdad del resultado | 6 destinos | (DL-0/DL-2) | hecho |
 | DL6-24 | Pestaña común con historial, copiar y enviar al circuito o al álgebra | `application/digital_calc` (34 calculadoras declarativas), `ui/digital_calc_view` | — | `tests/test_dl6_ui_calculadoras.py` (todas con sus valores por defecto quedan verificadas; integración en Lógica digital) | — | hecho; enviar bits crea una entrada con ese patrón en el editor |
-| DL6-25 | Regla 11 | calculadoras públicas | — | `test_dl6_calculadoras_frente_a_las_respuestas_oficiales` (43) | 20 del tutorial 1 de 2009 + 23 de la hoja L01 de 2017: **coinciden todos** | catálogo: 119 en el alcance, 118 coinciden, 1 discrepa (W17-P10-C, sin cambios) |
+| DL6-25 | Regla 11 | calculadoras públicas | — | `test_dl6_calculadoras_frente_a_las_respuestas_oficiales` (61) | 20 del tutorial 1 de 2009 + 23 de la hoja L01 de 2017 + 18 de CSE 351 (UW): **coinciden todos** | catálogo: 137 en el alcance, 136 coinciden, 1 discrepa (W17-P10-C, sin cambios) |
 
 **Reparto con `MATH_LAB`.** Se reutilizan sin duplicar `mathlab.bases` (parte entera),
 `mathlab.codigos` (paridad, síndrome, CRC, checksum) y `mathlab.discreta` (lógica), como
@@ -87,13 +89,30 @@ y se restaura.
 | Memoria: una línea de más en potencias de 2 | sí |
 | Camino crítico: el más rápido | sí |
 
+Cierre (2026-11-29), sobre `ieee754.py`, con `test_dl6_ieee754`, `test_dl6_ui_calculadoras` y
+la validación oficial: **7 de 7 detectadas** — con dos NaN gana b; el NaN señalizador no se
+silencia; «después» calculado como «antes»; se ignora el signo del NaN por defecto; sesgo + 1;
+un NaN silencioso levanta «inválida»; un patrón NaN dado se altera.
+
 ## 4. Lo que no está demostrado
 
-- Casos oficiales de IEEE 754, coma fija, BCD, Gray, CRC, Booth, división, códigos de línea y
-  temporización: **no hay** en las fuentes usadas; esas calculadoras se validan solo con
-  oráculos internos (`struct`, `numpy`, `binascii`, códec UTF-8, aritmética entera).
-- IEEE 754: no se modela la propagación de la carga de un NaN de entrada (el resultado es el
-  NaN canónico); la «pequeñez» del underflow se detecta antes de redondear (convenio elegido).
-- Los códigos de línea se muestran como niveles en texto, no dibujados como forma de onda.
-- La pestaña solo se ha probado offscreen; los diálogos no aplican (no hay).
-- Sin CI ni suite completa.
+Cerrado el 2026-11-29 (antes figuraba aquí):
+- **Fallo encontrado y corregido**: codificar un patrón NaN señalizador (`0x7F800001`)
+  lanzaba `KeyError` en vez de un resultado; un patrón dado ahora se guarda tal cual. Y
+  `decodificar` ponía «✔ Verificado (clasificación por campos)» a ∞ y NaN sin segundo camino
+  real: ahora dice «sin verificación independiente».
+- Propagación de la carga del NaN y pequeñez del underflow: modeladas y elegibles (ver DL6-16),
+  comparadas con la FPU de esta máquina.
+- Forma de onda de los códigos de línea: dibujada.
+- Casos oficiales de IEEE 754: 12 (CSE 351), más 6 de complemento a 2.
+
+Sigue sin demostrar:
+- Casos oficiales de coma fija, BCD, Gray, CRC, Booth, división entera, códigos de línea y
+  temporización: **no hay** en las fuentes usadas. IEEE 754 solo tiene casos oficiales de
+  single y de un minifloat con redondeo al par (ninguno de división, subnormales, otros
+  modos ni NaN con carga).
+- La comparación con hardware es con **una** FPU (x86-64 de este contenedor). ARM u otras
+  plataformas no se han probado; en el otro convenio («antes», «+») el motor sigue la norma,
+  pero sin máquina que lo confirme. Plataformas que no propagan cargas no se modelan.
+- La pestaña solo se ha probado offscreen (Linux); no en Windows ni macOS.
+- Sin CI de GitHub.

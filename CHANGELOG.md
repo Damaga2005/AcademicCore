@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, cierre de DL-6
+
+- IEEE 754: **fallo corregido** — codificar un patrón NaN señalizador lanzaba `KeyError`; un
+  patrón dado se guarda tal cual. ∞ y NaN ya no llevan un «✔ Verificado» sin segundo camino.
+- NaN con carga: se propaga (el primer NaN; el señalizador sale silenciado y levanta
+  «inválida»); signo del NaN por defecto elegible. Pequeñez del underflow antes o después de
+  redondear. Formatos `eXmY`. Comparado con la FPU x86 de esta máquina: coinciden todas las
+  operaciones probadas, y «después» es el convenio de x86.
+- La pestaña dibuja la forma de onda de los códigos de línea; el formato IEEE se puede escribir.
+- Regla 11: 18 casos de CSE 351 (U. de Washington; 12 de IEEE 754): coinciden todos.
+  Catálogo: 137 casos, 136 coinciden, 1 discrepa (W17-P10-C). 7 de 7 mutaciones detectadas.
+
 ## 2026-11-29 - Diseño Digital, DL-6: calculadoras
 
 - `domain/digital/calc/` (exacto, sin `float`): conversor de bases 2–36 con parte

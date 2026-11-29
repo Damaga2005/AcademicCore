@@ -1147,7 +1147,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - sincronización.
 
 ## D-11 Calculadoras digitales
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-6): las calculadoras de `DIGITAL_DESIGN_LAB.md` §10 en `domain/digital/calc` (exactas, sin `float`), cada una con pasos y verificación por un segundo camino, en la pestaña «Calculadoras» con historial; probadas exhaustivamente en anchuras pequeñas y frente a `struct`, `numpy`, `binascii` y el códec UTF-8; 43 casos oficiales (6.004 2009 T01 y 2017 L01) coinciden; sin CI. Sin caso oficial: IEEE 754, coma fija, BCD, Gray, CRC, Booth, temporización. Ver `DIGITAL_DL6_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-6): las calculadoras de `DIGITAL_DESIGN_LAB.md` §10 en `domain/digital/calc` (exactas, sin `float`), cada una con pasos y verificación por un segundo camino, en la pestaña «Calculadoras» con historial; probadas exhaustivamente en anchuras pequeñas y frente a `struct`, `numpy`, `binascii` y el códec UTF-8; 61 casos oficiales (6.004 2009 T01, 2017 L01 y CSE 351 de la U. de Washington, 12 de ellos de IEEE 754) coinciden; IEEE 754 con NaN con carga y pequeñez antes/después comparado con la FPU x86 de esta máquina; forma de onda de los códigos de línea dibujada; sin CI. Sin caso oficial: coma fija, BCD, Gray, CRC, Booth, temporización (e IEEE 754 fuera de single/minifloat con redondeo al par). Ver `DIGITAL_DL6_MATRIX.md`.**
 
 - bases;
 - complemento a 2;

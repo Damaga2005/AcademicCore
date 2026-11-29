@@ -9,6 +9,8 @@ from academic_core.application.digital_galeria import ejemplo
 from academic_core.errors import ValidationError
 
 pytest.importorskip("PySide6")
+import itertools
+
 from PySide6.QtWidgets import QApplication
 
 from academic_core.ui.digital_calc_view import DigitalCalcView
@@ -96,3 +98,40 @@ def test_integracion_en_logica_digital(qtbot, tmp_path, monkeypatch):
     panel.calc.calcular()
     panel.calc._al_algebra()
     assert panel.tabs.currentWidget() is panel.algebra and panel.algebra.entrada.text()
+
+
+def test_forma_de_onda_dibujada_y_formato_libre(qtbot):
+    from PySide6.QtGui import QColor
+    v = DigitalCalcView()
+    qtbot.addWidget(v)
+    v.resize(900, 600)
+    v.show()
+    v.elegir("linea")
+    v.poner({"bits": "1011", "codigo": "manchester"})
+    v.calcular()
+    assert v.onda.isVisible() and v.onda.bits == [1, 0, 1, 1]
+    assert v.onda.niveles == v.ultimo.datos["niveles"] == [-1, 1, 1, -1, -1, 1, -1, 1]
+    pts = v.onda.puntos()
+    ys = sorted({round(p.y()) for p in pts})
+    assert len(ys) == 2                                   # dos niveles, Manchester
+    # cada transición es un segmento vertical; Manchester tiene una a mitad de cada bit
+    xs_v = [a.x() for a, b in itertools.pairwise(pts) if a.x() == b.x() and a.y() != b.y()]
+    w = (v.onda.width() - 2 * v.onda.MARGEN) / 8
+    mitades = [v.onda.MARGEN + (2 * k + 1) * w for k in range(4)]
+    assert all(any(abs(x - m) < 1e-6 for x in xs_v) for m in mitades)
+    assert len(xs_v) == 5          # 4 a mitad de bit + la frontera entre el 3.º y el 4.º (1→1)
+    img = v.onda.grab().toImage()
+    trazo = v.onda.palette().highlight().color()
+    hay = sum(1 for x in range(0, img.width(), 2) for y in range(img.height())
+              if QColor(img.pixel(x, y)) == trazo)
+    assert hay > 50                                       # la línea se pinta de verdad
+    v.poner({"codigo": "ami", "bits": "1101"})
+    v.calcular()
+    assert len({round(p.y()) for p in v.onda.puntos()}) == 3   # +, 0, −
+    v.elegir("bases")
+    assert not v.onda.isVisible()
+    v.elegir("ieee_dec")
+    v.poner({"bits": "0xA8", "formato": "e3m4"})
+    assert v.valores()["formato"] == "e3m4"
+    v.calcular()
+    assert v.valor.text() == "-0.75" and v.sello.text().startswith("✔")

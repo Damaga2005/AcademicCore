@@ -62,7 +62,7 @@ def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee
             else:
                 niveles += [0, 0]
     res = Resultado(f"{''.join(map(str, b))} en {codigo}", " ".join(_s(v) for v in niveles))
-    res.datos.update(niveles=niveles, codigo=codigo)
+    res.datos.update(niveles=niveles, codigo=codigo, bits_linea=b)
     res.pasos.append("niveles por medio bit (+, 0, −): " + res.valor)
     return verificar(res, decodificar_linea(niveles, codigo, convenio) == b,
                      "decodificar los niveles devuelve los bits")

@@ -9,8 +9,10 @@ o al álgebra (expresión).
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFontDatabase
+import itertools
+
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QFontDatabase, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -35,6 +37,73 @@ from academic_core.errors import AcademicCoreError
 
 def _msg(exc: AcademicCoreError) -> str:
     return exc.message.split(": ", 1)[-1]
+
+
+class FormaDeOnda(QWidget):
+    """Dibujo de un código de línea: un escalón por medio bit (niveles +1, 0, −1), separadores
+    de bit y el bit encima. Solo pinta lo que le da el dominio (``datos["niveles"]``)."""
+
+    MARGEN = 18
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.niveles: list[int] = []
+        self.bits: list[int] = []
+        self.setMinimumHeight(110)
+        self.setAccessibleName("Forma de onda del código de línea")
+
+    def poner(self, niveles: list[int] | None, bits: list[int] | None = None) -> None:
+        self.niveles = list(niveles or [])
+        self.bits = list(bits or [])
+        self.setVisible(bool(self.niveles))
+        self.setAccessibleDescription(" ".join("+" if v > 0 else "−" if v < 0 else "0"
+                                               for v in self.niveles))
+        self.update()
+
+    def puntos(self) -> list[QPointF]:
+        """Polilínea en coordenadas del widget (se usa al pintar y en las pruebas)."""
+        if not self.niveles:
+            return []
+        m = self.MARGEN
+        w = max(1.0, (self.width() - 2 * m) / len(self.niveles))
+        alto = self.height() - 2 * m - 12
+        y0 = m + 12
+
+        def y(v: int) -> float:
+            return y0 + alto * (1 - v) / 2              # +1 arriba, 0 en medio, −1 abajo
+
+        pts = [QPointF(m, y(self.niveles[0]))]
+        for i, v in enumerate(self.niveles):
+            x = m + i * w
+            if i and v != self.niveles[i - 1]:
+                pts.append(QPointF(x, y(self.niveles[i - 1])))
+                pts.append(QPointF(x, y(v)))
+            pts.append(QPointF(x + w, y(v)))
+        return pts
+
+    def paintEvent(self, _ev) -> None:
+        if not self.niveles:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette()
+        m = self.MARGEN
+        w = max(1.0, (self.width() - 2 * m) / len(self.niveles))
+        guia = QPen(pal.mid().color(), 1, Qt.PenStyle.DotLine)
+        p.setPen(guia)
+        alto = self.height() - 2 * m - 12
+        y0 = m + 12
+        p.drawLine(QPointF(m, y0 + alto / 2), QPointF(self.width() - m, y0 + alto / 2))
+        for k in range(0, len(self.niveles) + 1, 2):    # separadores de bit
+            p.drawLine(QPointF(m + k * w, y0 - 4), QPointF(m + k * w, y0 + alto + 4))
+        p.setPen(pal.text().color())
+        for k, b in enumerate(self.bits):
+            p.drawText(QPointF(m + (2 * k + 1) * w - 4, m + 4), str(b))
+        p.setPen(QPen(pal.highlight().color(), 2))
+        pts = self.puntos()
+        for a, b in itertools.pairwise(pts):
+            p.drawLine(a, b)
+        p.end()
 
 
 class DigitalCalcView(QWidget):
@@ -77,6 +146,8 @@ class DigitalCalcView(QWidget):
         self.sello = QLabel("")
         self.sello.setWordWrap(True)
         self.sello.setAccessibleName("Verificación del resultado")
+        self.onda = FormaDeOnda()
+        self.onda.setVisible(False)
         self.pasos = QPlainTextEdit()
         self.pasos.setReadOnly(True)
         self.pasos.setFont(mono)
@@ -102,6 +173,7 @@ class DigitalCalcView(QWidget):
         lc.addLayout(fila)
         lc.addWidget(self.valor)
         lc.addWidget(self.sello)
+        lc.addWidget(self.onda)
         lc.addWidget(self.pasos, 1)
         der = QWidget()
         ld = QVBoxLayout(der)
@@ -150,8 +222,9 @@ class DigitalCalcView(QWidget):
                 w = QSpinBox()
                 w.setRange(-10**6, 10**9)
                 w.setValue(int(defecto))
-            elif tipo == "opcion":
+            elif tipo in ("opcion", "opcion_libre"):
                 w = QComboBox()
+                w.setEditable(tipo == "opcion_libre")
                 for k, txt in campo[4]:
                     w.addItem(txt, k)
                 w.setCurrentIndex(max(0, w.findData(defecto)))
@@ -172,7 +245,7 @@ class DigitalCalcView(QWidget):
             if isinstance(w, QSpinBox):
                 out[k] = w.value()
             elif isinstance(w, QComboBox):
-                out[k] = w.currentData()
+                out[k] = w.currentText().strip() if w.isEditable() else w.currentData()
             elif isinstance(w, QCheckBox):
                 out[k] = w.isChecked()
             else:
@@ -185,7 +258,11 @@ class DigitalCalcView(QWidget):
             if isinstance(w, QSpinBox):
                 w.setValue(int(v))
             elif isinstance(w, QComboBox):
-                w.setCurrentIndex(max(0, w.findData(v)))
+                i = w.findData(v)
+                if i < 0 and w.isEditable():
+                    w.setEditText(str(v))
+                else:
+                    w.setCurrentIndex(max(0, i))
             elif isinstance(w, QCheckBox):
                 w.setChecked(bool(v))
             elif w is not None:
@@ -195,6 +272,7 @@ class DigitalCalcView(QWidget):
         self.valor.clear()
         self.sello.clear()
         self.pasos.clear()
+        self.onda.poner(None)
         self.ultimo = None
         self.btn_circuito.setEnabled(False)
         self.btn_algebra.setEnabled(False)
@@ -222,6 +300,7 @@ class DigitalCalcView(QWidget):
         self.valor.setText(r.valor)
         self.sello.setText(r.sello + ("".join(f"\n⚠ {a}" for a in r.avisos)))
         self.pasos.setPlainText("\n".join(r.pasos))
+        self.onda.poner(r.datos.get("niveles"), r.datos.get("bits_linea"))
         self.btn_circuito.setEnabled(D.bits_para_circuito(r) is not None)
         self.btn_algebra.setEnabled(D.expresion_para_algebra(self.cid, r) is not None)
 
