@@ -228,3 +228,96 @@ def test_minimo_normal_y_significando_frente_a_numpy():
         assert f.maximo == f.significando_max * Fraction(2) ** f.emax
     f = I.formato("e3m4")
     assert f.minimo_normal == Fraction(1, 4) and f.significando_max == Fraction(31, 16)
+
+
+# -- cuarta vuelta: aritmética en coma fija, UTF-8 con saltos, rango dinámico ---------------------
+
+import math
+
+
+def _cadena(rnd, con_signo):
+    e = rnd.randrange(1, 5)
+    f = rnd.randrange(0, 6)
+    b = "".join(rnd.choice("01") for _ in range(e + f))
+    return b[:e] + ("." + b[e:] if f else ""), e, f
+
+
+def _valor(t, con_signo):
+    ent, _, fr = t.partition(".")
+    u = int(ent + fr, 2)
+    if con_signo and (ent + fr)[0] == "1":
+        u -= 1 << len(ent + fr)
+    return Fraction(u, 1 << len(fr))
+
+
+def test_fx_operacion_frente_a_fraction():
+    rnd = random.Random(74)
+    for _ in range(2000):
+        con_signo = rnd.random() < 0.7
+        (a, _ea, fa), (b, _eb, fb) = _cadena(rnd, con_signo), _cadena(rnd, con_signo)
+        va, vb = _valor(a, con_signo), _valor(b, con_signo)
+        op = rnd.choice("+-*/")
+        if op == "/" and vb == 0:
+            with pytest.raises(ValidationError):
+                V.fx_operacion(a, b, op, con_signo, 3)
+            continue
+        if not con_signo and op == "-" and va < vb:
+            with pytest.raises(ValidationError):
+                V.fx_operacion(a, b, op, con_signo)
+            continue
+        x = rnd.randrange(0, 7)
+        r = V.fx_operacion(a, b, op, con_signo, x if op == "/" else None)
+        d = r.datos
+        assert r.verificado is True
+        if op == "+":
+            assert d["valor"] == va + vb and d["fraccionarios"] == max(fa, fb)
+        elif op == "-":
+            assert d["valor"] == va - vb and d["fraccionarios"] == max(fa, fb)
+        elif op == "*":
+            assert d["valor"] == va * vb and d["fraccionarios"] == fa + fb
+        else:
+            q = va / vb
+            assert d["fraccionarios"] == x
+            assert abs(q - d["valor"]) < Fraction(1, 1 << x) and abs(d["valor"]) <= abs(q)
+        # el patrón devuelto se lee como el valor y no le sobra ningún bit entero
+        assert _valor(d["bits"], con_signo) == d["valor"]
+        ent = d["bits"].partition(".")[0]
+        if len(ent) > 1:
+            menos = d["bits"][1:]
+            assert _valor(menos, con_signo) != d["valor"]
+
+
+@pytest.mark.parametrize("a,b,op,x", [("1.2", "1", "+", None), ("", "1", "+", None), ("1..0", "1", "+", None),
+                                      (".1", "1", "+", None), ("1", "1", "%", None), ("1", "1", "/", None)])
+def test_fx_operacion_invalida(a, b, op, x):
+    with pytest.raises(ValidationError):
+        V.fx_operacion(a, b, op, True, x)
+
+
+def test_utf8_saltar_frente_al_codec_con_ignore():
+    rnd = random.Random(75)
+    trozos = [b"A", "é".encode(), "€".encode(), "😀".encode(), b"\x80", b"\xbf", b"\xc3", b"\xe2\x82",
+              b"\xf0\x9f", b"\xff", b"\xc0\xaf", b"\xed\xa0\x80"]
+    for _ in range(2000):
+        data = b"".join(rnd.choice(trozos) for _ in range(rnd.randrange(1, 8)))
+        r = L.bytes_a_texto(data.hex(), "saltar")
+        assert r.verificado is True
+        assert r.valor == data.decode("utf-8", errors="ignore")
+        if not r.datos["saltados"]:
+            assert r.valor == data.decode("utf-8")
+    with pytest.raises(ValidationError):
+        L.bytes_a_texto("C3", "parar")
+    with pytest.raises(ValidationError):
+        L.bytes_a_texto("41", "otro")
+
+
+def test_rango_dinamico_db():
+    for m in range(10):
+        for n in range(10):
+            if m + n == 0:
+                continue
+            d = V.coma_fija("0", m, n).datos
+            assert abs(float(d["rango_dinamico_db"]) - 20 * math.log10(2 ** (m + n))) < 1e-4
+            u = V.coma_fija("0", m, n, con_signo=False).datos
+            assert abs(float(u["rango_dinamico_db"]) - 20 * math.log10(2 ** (m + n) - 1)) < 1e-4 \
+                if 2 ** (m + n) > 1 else u["rango_dinamico_db"] is None

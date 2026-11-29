@@ -703,6 +703,7 @@ def _dl6(cid):
     casos.update(_uw351())
     casos.update(_otras())
     casos.update(_tercera())
+    casos.update(_cuarta())
     return casos[cid]
 
 
@@ -1041,6 +1042,123 @@ def _tercera():
     }
 
 
+def _cuarta():
+    """Cuarta vuelta de DL-6 (2026-11-29): aritmética en coma fija y rango dinámico (Oakland
+    ECE-5736 HW1 2018 y ECE-4710 parcial 2024), operaciones single con truncado y con un
+    subnormal (ECE-4710), UTF-8 (UBC ELEX 3525, 2014–2022) y codificación en formatos
+    pequeños con subnormales, redondeo al par y hacia arriba (CMU 15-213, 2005–2012)."""
+    from academic_core.domain.digital.calc import ieee754 as I
+    from academic_core.domain.digital.calc import lineas as L
+    from academic_core.domain.digital.calc import varias as V
+
+    def fx(a, b, op, bits, signo=True, x=None):
+        return V.fx_operacion(a, b, op, signo, x).datos["bits"] == bits
+
+    def fx_valor(a, b, op, valor, x):
+        return V.fx_operacion(a, b, op, True, x).datos["valor"] == Fraction(valor)
+
+    def utf8(cp, hexa):
+        return L.texto_a_bytes(chr(cp)).valor == hexa
+
+    def dec_utf8(hexa, puntos, saltados):
+        d = L.bytes_a_texto(hexa, "saltar").datos
+        return d["puntos"] == puntos and d["saltados"] == saltados
+
+    def op32(a, b, o, esperado):
+        return I.operacion(a, b, o, "single", "rtz").datos["patron"] == esperado
+
+    def sin_signo(valor, fmt, modo, bits):
+        """Formato sin bit de signo (CMU): se codifica el valor no negativo en el formato con
+        signo del motor y se quita el bit de signo, que vale 0."""
+        b = I.codificar(valor, fmt, modo).datos["bits"]
+        return b[0] == "0" and b[1:] == bits
+
+    def valor_de(bits_sin_signo, fmt):
+        return I.decodificar("0b0" + bits_sin_signo, fmt).datos["valor"]
+
+    def cmu_f05():
+        filas = (("1011110", "15/2", "1001111", "15/2"), ("0101001", "25/32", "0110101", "13/16"),
+                 ("1101111", "31/2", "1011000", "16"), ("0000001", "1/64", "0001000", "1/64"))
+        for a, va, b, vb in filas:
+            v = valor_de(a, "e3m4")
+            if v != Fraction(va) or not sin_signo(str(v), "e4m3", "rup", b):
+                return False
+            if valor_de(b, "e4m3") != Fraction(vb):
+                return False
+        return True
+
+    def tabla_rne(fmt, filas):
+        for valor, bits, redondeado in filas:
+            if not sin_signo(valor, fmt, "rne", bits) or valor_de(bits, fmt) != Fraction(redondeado):
+                return False
+        return True
+
+    def cmu_f12():
+        filas = (("1", "001100", "001000"), ("1/2", "001000", "000100"), ("11/8", "001110", "001011"))
+        return all(I.codificar(v, "e3m2").datos["bits"] == a and I.codificar(v, "e2m3").datos["bits"] == b
+                   for v, a, b in filas)
+
+    def mt_p2d():
+        d = I.decodificar("0xECE4710A").datos
+        return d["bits"] == "1" + "11011001" + "11001000111000100001010"
+
+    return {
+        "OAK5736-HW1-P1-U1": lambda: fx("1.10010", "0.101001", "+", "10.001101", False),
+        "OAK5736-HW1-P1-U2": lambda: fx("1.10101", "0.0100111", "-", "1.0101101", False),
+        "OAK5736-HW1-P1-U3": lambda: fx("10.1011", "1.1101", "+", "100.1000", False),
+        "OAK5736-HW1-P1-U4": lambda: fx("100.1", "0.0100101", "+", "100.1100101", False),
+        "OAK5736-HW1-P1-S1": lambda: fx("10.101", "1.10101", "+", "10.01001"),
+        "OAK5736-HW1-P1-S2": lambda: fx("0.0011", "1.101101", "-", "0.011111"),
+        "OAK5736-HW1-P1-S3": lambda: fx("1001.0111", "111.01001", "-", "1010.00101"),
+        "OAK5736-HW1-P1-S4": lambda: fx("101.1101", "1.1010011", "+", "101.0111011"),
+        "OAK5736-HW1-P2-M1": lambda: fx("01.101", "1.101001", "*", "1.011010101"),
+        "OAK5736-HW1-P2-M2": lambda: fx("100.001", "01.10001", "*", "1010.00010001"),
+        "OAK5736-HW1-P2-M3": lambda: fx("110.000", "10.10101", "*", "010.10110000"),
+        "OAK5736-HW1-P2-M4": lambda: fx("0.11001", "11.11011", "*", "1.1110000011"),
+        "OAK5736-HW1-P2-D1": lambda: fx("101.0101", "1.101", "/", "0111.0010", x=4),
+        "OAK5736-HW1-P2-D2": lambda: fx("1.1011", "1.01101", "/", "0.1000", x=4),
+        "OAK5736-HW1-P2-D3": lambda: fx("10.0101", "01.11", "/", "1.0001", x=4),
+        "OAK5736-HW1-P2-D4": lambda: fx("0.10100", "110.101", "/", "1.1001", x=4),
+        "OAK5736-HW1-P4A-DB": lambda: all(_cerca(V.coma_fija("0", m, n).datos["rango_dinamico_db"], db)
+                                          for m, n, db in ((2, 9, "66.2266"), (4, 11, "90.3089"),
+                                                           (8, 15, "138.4738"))),
+        "OAK4710-MT-P1A": lambda: fx("1.0111", "1.101010", "+", "1.000110"),
+        "OAK4710-MT-P1B": lambda: fx("1.010110", "1000.0101", "-", "0111.000010"),
+        "OAK4710-MT-P1C": lambda: fx("01.11111", "0.10011", "+", "010.10010"),
+        "OAK4710-MT-P1D": lambda: fx("10.101", "1.01101", "*", "0.11010001"),
+        "OAK4710-MT-P1E": lambda: fx("0.111", "1.0101", "*", "1.0110011"),
+        "OAK4710-MT-P1F": lambda: fx_valor("01.011", "1.011", "/", "-2.1875", 5),
+        "OAK4710-MT-P2A": lambda: V.coma_fija("-33.375", 3, 4, True, "truncar").datos["bits"] == "10000000",
+        "OAK4710-MT-P2B": lambda: V.coma_fija("17.875", 3, 4, True, "truncar").datos["bits"] == "01111111",
+        "OAK4710-MT-P2C": lambda: (V.coma_fija("0", 5, 4).datos["rango"] == (-32, 32 - Fraction(1, 16))
+                                   and V.coma_fija("0", 5, 4).datos["lsb"] == Fraction(1, 16)),
+        "OAK4710-MT-P2D": mt_p2d,
+        "OAK4710-MT-P3A": lambda: op32("0x4F480000", "0xD0A90000", "+", 0xD0900000),
+        "OAK4710-MT-P3B": lambda: op32("0xC1500000", "0xC36A0000", "-", 0x435D0000),
+        "OAK4710-MT-P3C": lambda: (op32("0xFABC0000", "0x80400000", "*", 0x3B3C0000)
+                                   and I.decodificar("0x80400000").datos["clase"] == "subnormal"),
+        "OAK4710-MT-P3D-SIG": lambda: fx("1.0111", "1.1", "/", "0.1111", False, x=4),
+        "UBC3525-A1-14-Q3": lambda: utf8(0x7334, "E7 8C B4"),
+        "UBC3525-A1-14-Q4": lambda: dec_utf8("95 94 D3 82 81", [0x04C2], [0, 1, 4]),
+        "UBC3525-S1-15-Q3": lambda: utf8(0x1234, "E1 88 B4"),
+        "UBC3525-S1-15-Q4": lambda: dec_utf8("E5 93 B2", [0x54F2], []),
+        "UBC3525-EX-17-1": lambda: utf8(0x00B5, "C2 B5") and utf8(0x00C6, "C3 86"),
+        "UBC3525-M1-18-2": lambda: utf8(0x263A, "E2 98 BA") and utf8(0x23F0, "E2 8F B0"),
+        "UBC3525-S1-18-3": lambda: dec_utf8("E1 A2 84 BE E3 81 AE 45 8A D0 B7",
+                                            [0x1884, 0x306E, 0x45, 0x437], [3, 8]),
+        "UBC3525-Q1-20-3": lambda: utf8(0x0416, "D0 96"),
+        "UBC3525-M1-22-2": lambda: utf8(0x5353, "E5 8D 93") and utf8(0x96FB, "E9 9B BB"),
+        "UBC3525-Q1-22-1": lambda: utf8(0x16B4, "E1 9A B4") and utf8(0x16E0, "E1 9B A0"),
+        "CMU213-F05-P2": cmu_f05,
+        "CMU213-F10-P2": lambda: tabla_rne("e3m2", (("1", "01100", "1"), ("12", "11010", "12"),
+                                                    ("11", "11010", "12"), ("1/8", "00010", "1/8"),
+                                                    ("7/32", "00100", "1/4"))),
+        "CMU213-F11-P3": lambda: tabla_rne("e3m2", (("3", "10010", "3"), ("9", "11000", "8"),
+                                                    ("3/16", "00011", "3/16"), ("15/2", "11000", "8"))),
+        "CMU213-F12-P3": cmu_f12,
+    }
+
+
 def _cap(r):
     return r.datos["dmin"], r.datos["detecta"], r.datos["corrige"]
 
@@ -1081,7 +1199,18 @@ DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37"
            "OAK5736-HW1-P5-D1", "OAK5736-HW1-P5-D2", "OAK5736-HW1-P5-D3", "OAK5736-HW1-P5-D4",
            "OAK5736-HW1-P5-D5", "OAK5736-HW1-P5-D6", "UBC3525-Q2-2", "UBC3525-Q2-3A",
            "UBC3525-Q2-3B", "T04-P1C", "T04-P4ABC", "T04-P4D-TPD", "T04-P6B", "T04-P6C",
-           "UCSD123-HW1-7", "CSUN222-Q1-1A4", "CSUN222-Q1-5A6", "Q09-1B", "Q09-1C"]
+           "UCSD123-HW1-7", "CSUN222-Q1-1A4", "CSUN222-Q1-5A6", "Q09-1B", "Q09-1C",
+           "OAK5736-HW1-P1-U1", "OAK5736-HW1-P1-U2", "OAK5736-HW1-P1-U3", "OAK5736-HW1-P1-U4",
+           "OAK5736-HW1-P1-S1", "OAK5736-HW1-P1-S2", "OAK5736-HW1-P1-S3", "OAK5736-HW1-P1-S4",
+           "OAK5736-HW1-P2-M1", "OAK5736-HW1-P2-M2", "OAK5736-HW1-P2-M3", "OAK5736-HW1-P2-M4",
+           "OAK5736-HW1-P2-D1", "OAK5736-HW1-P2-D2", "OAK5736-HW1-P2-D3", "OAK5736-HW1-P2-D4",
+           "OAK5736-HW1-P4A-DB", "OAK4710-MT-P1A", "OAK4710-MT-P1B", "OAK4710-MT-P1C",
+           "OAK4710-MT-P1D", "OAK4710-MT-P1E", "OAK4710-MT-P1F", "OAK4710-MT-P2A",
+           "OAK4710-MT-P2B", "OAK4710-MT-P2C", "OAK4710-MT-P2D", "OAK4710-MT-P3A",
+           "OAK4710-MT-P3B", "OAK4710-MT-P3C", "OAK4710-MT-P3D-SIG", "UBC3525-A1-14-Q3",
+           "UBC3525-A1-14-Q4", "UBC3525-S1-15-Q3", "UBC3525-S1-15-Q4", "UBC3525-EX-17-1",
+           "UBC3525-M1-18-2", "UBC3525-S1-18-3", "UBC3525-Q1-20-3", "UBC3525-M1-22-2",
+           "UBC3525-Q1-22-1", "CMU213-F05-P2", "CMU213-F10-P2", "CMU213-F11-P3", "CMU213-F12-P3"]
 
 
 _DL6_DISCREPA = {

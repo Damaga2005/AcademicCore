@@ -78,6 +78,24 @@ descargadas ese día:
 | https://cseweb.ucsd.edu/classes/fa14/cse123-a/hw/cs123-fa14-hw1-solns.pdf | UCSD CSE 123 (otoño de 2014), solución del HW1: distancia del código 2B/5B | `bb1ec4c69069653ed5302643e8d0ca5485bae6f1d75c7fe2f40b53441331559d` |
 | https://www.ecs.csun.edu/~cov/comp222s16/quizzes/q1sol.pdf | CSUN COMP 222 (primavera de 2016), quiz 1 resuelto: cambios de base | `2de03abd636d9c9f07997e3f71eb8ab9031047a928f7c2eea4c06b526f9b271a` |
 
+Fuentes de la cuarta vuelta de DL-6 (2026-11-29), descargadas ese día:
+
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://www.secs.oakland.edu/~llamocca/Courses/ECE4710/W24/Solutions%20-%20Midterm%20Exam.pdf | Oakland ECE-4710 (invierno de 2024), solución del parcial: aritmética en coma fija, truncado y saturación en [8 4], campos de 0xECE4710A, operaciones single (una con subnormal) | `a3d30d3f695e3a609a6969a28ae9ba99f5c5ba621a55b434e2a196acbf014118` |
+| https://people.ece.ubc.ca/~edc/3525.fall2014/assignments/asg1sol.pdf | UBC ELEX 3525, solución de la tarea 1 (2014): UTF-8 de U+7334 y decodificación de un flujo con bytes inválidos | `d19725fab3e67554b6f37c41ff55f5ed4fd633416171f67d146623ececb3fd44` |
+| https://people.ece.ubc.ca/~edc/3525.jan2015/assignments/sol1.pdf | UBC, solución de la tarea 1 (2015): U+1234 y E5 93 B2 | `767662f73f09c3d2cfb7618b7da5e51bc3c297c2cf1f71160205a740224f78b8` |
+| https://people.ece.ubc.ca/~edc/3525.fall2017/examsol.pdf | UBC, solución del examen (2017): U+00B5 y U+00C6 | `979ba371c064cb5ddab849a70788f741f526fb02c0c720afd0467515d40aa9ba` |
+| https://people.ece.ubc.ca/~edc/3525.fall2018/midtermsol1.pdf | UBC, solución del parcial (2018): U+263A y U+23F0 | `7fd94ca215e63389647fae3f90e79edbb46a079e589e65738666c9f73929aa54` |
+| https://people.ece.ubc.ca/~edc/3525.fall2018/sol1.pdf | UBC, solución de la tarea 1 (2018): validación de E1 A2 84 BE E3 81 AE 45 8A D0 B7 | `d82320e7eec270170167ff0aa2d557221ecd228400bb0691d966f520ecfa26bf` |
+| https://people.ece.ubc.ca/~edc/3525.fall2020/q1sol.pdf | UBC, solución del quiz 1 (2020): U+0416 | `42efb8218a0232f21be47e92c2af06898f7699a7785255cd6b221e59bb34efd2` |
+| https://people.ece.ubc.ca/~edc/3525.fall2022/midterm1sol.pdf | UBC, solución del parcial 1 (2022): U+5353 y U+96FB | `35f8e1440721a8ef16f0ed3ed8d8ed94c0c5ad85cd56eced93e2833722437906` |
+| https://people.ece.ubc.ca/~edc/3525.fall2022/quiz1sol.pdf | UBC, solución del quiz 1 (2022): U+16B4 y U+16E0 | `c42dadea9086c89d6a1158d570a50edd590ee73e8bb578b3c12a572ba5143968` |
+| https://www.cs.cmu.edu/afs/cs.cmu.edu/academic/class/15213-f15/www/oldexams/exam1-f05-sol.txt (y `exam1-f05.pdf`, el enunciado) | CMU 15-213, examen 1 de otoño de 2005, problema 2: de un formato de 7 bits a otro **redondeando hacia arriba** | `23195ac3059aa6413c699c7cfee836d4444850a2abbd29afdf6ac5f90682d6d0` (enunciado `8783b54813cebd24e445d0a0b33b843ae32f2bc603c484547a0b564bc62065ff`) |
+| …/oldexams/exam1-f10-sol.txt (y `exam1-f10-a.pdf`) | CMU 15-213 2010, problema 2: codificar en 5 bits con redondeo al par (con subnormales) | `062c99f6c23903f3e22ef4003cc47978a46787844e22b9d431796170673c1f87` (enunciado `d92e178f5545270cbe4b64260f9c74e16fe7d764acbecd4fd54f4d97a78fa591`) |
+| …/oldexams/exam1-f11-sol.txt (y `exam1-f11.pdf`) | CMU 15-213 2011, problema 3: lo mismo con otros valores | `ae9993eb33bc79c2043fc448cfb076e630b599329e7331bb85cbdcfb7452acc2` (enunciado `72a660b303b301e3da4f3cfbf1ad2ad63dec9bc80363b64459e56f69475889f1`) |
+| …/oldexams/exam1-f12-sol.txt (y `exam1-f12.pdf`) | CMU 15-213 2012, problema 3: dos formatos de 6 bits con signo, redondeo al par | `00bd0e65e4ef22714d1ff6a91082df0bf54f9edc4f7c1acf840231782eb9870a` (enunciado `ca502df71c2d381dbe905080d49a5d72f277d5d81ef7793ecbe211665c65266a`) |
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -142,6 +160,22 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   periodo mínimo entre cambios de entrada para salidas estables 5 ns (t_pd − t_cd + 5). En
   T04-P4 el enunciado dice «cuatro NOR», pero el dibujo y la solución son NAND: se usa NAND.
   UBC Q2.2: el primer bit lo da el enunciado (0); se comparan los 7 siguientes.
+  Cuarta vuelta: la aritmética en coma fija se compara por el patrón de `fx_operacion`. Su
+  convenio de anchura (fraccionarios: el mayor en ±, la suma en ×, x en ÷ truncando hacia
+  cero; enteros: los mínimos para el resultado exacto) **se dedujo de estas mismas
+  soluciones**, así que la anchura no es evidencia independiente; el **valor** sí lo es (y en
+  `test_dl6_tercera.py` se contrasta con `Fraction` en 2000 operaciones). En ECE-4710 P1.F la
+  solución escribe 101.1101 sin el último 0: se compara el valor (−2.1875). Las operaciones
+  single de ECE-4710 P3 se hacen con `operacion(..., "rtz")` (el enunciado pide truncar; los
+  resultados son exactos). P3.D (división) usa un convenio que no es IEEE (cociente del
+  significando truncado a 4 bits fraccionarios): entra solo esa división de significandos, en
+  coma fija; la palabra de 32 bits queda excluida. UTF-8: `texto_a_bytes` y
+  `bytes_a_texto(..., "saltar")`, que descarta los bytes que no empiezan un carácter válido
+  como hacen las soluciones; en la tarea de 2014 la solución escribe los bytes binarios
+  2.º y 3.º mal (1011 0001, 1011 0011) pero el hexadecimal bien (E7 8C B4): se compara el
+  hexadecimal. CMU: los formatos sin bit de signo se codifican con el formato con signo del
+  motor y se quita el bit de signo (que vale 0); en 2011 la solución pone «1» en la primera
+  fila donde el enunciado da el valor 3 (la fila coincide con 3): se usa el enunciado.
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
@@ -154,11 +188,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 197 |
-| Con soporte y coinciden | 195 |
+| En el alcance | 242 |
+| Con soporte y coinciden | 240 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 12 grupos |
+| Excluidos (§4) | 25 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -185,7 +219,11 @@ entran 37 más (TUM, KFUPM, Oakland, UBC, UCSD, CSUN y 6.004 2009 tutorial 4 y q
 rango y resolución), formatos de coma flotante, **decodificación de subnormales, double y
 NaN**, Manchester diferencial, NRZI con relleno y **temporización** (t_pd, t_cd, subida,
 periodo de entradas). Coinciden 36; **discrepa** OAK5736-HW1-P5-S6 (ver la nota bajo la
-tabla).
+tabla). En la cuarta vuelta entran 45 (Oakland ECE-5736 y ECE-4710, UBC ELEX 3525, CMU
+15-213): aritmética en coma fija, rango dinámico en dB, truncado y saturación, operaciones
+single con truncado y con un **subnormal**, **UTF-8** (codificar, decodificar y validar con
+bytes inválidos) y **codificación de subnormales** con redondeo al par y **hacia arriba**.
+**Coinciden todos.**
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -394,6 +432,51 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `CSUN222-Q1-5A6` | CSUN quiz 1, 5–6 | FE4A en binario y octal | 1111111001001010, 177112 | iguales | DL-6 calculadora | coincide |
 | `Q09-1B` | 6.004 2009 quiz 1, 1.B | −6 en C2 de 4 bits | 1010 | 1010 | DL-6 calculadora | coincide |
 | `Q09-1C` | 6.004 2009 quiz 1, 1.C | palabras de 8 bits a distancia 1 de w | 8 | 8 (el motor mide las 256) | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-U1` | Oakland ECE-5736 HW1, 1 (sin signo) | 1.10010 + 0.101001 | 10.001101 | 10.001101 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-U2` | Oakland HW1, 1 | 1.10101 − 0.0100111 | 1.0101101 | 1.0101101 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-U3` | Oakland HW1, 1 | 10.1011 + 1.1101 | 100.1000 | 100.1000 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-U4` | Oakland HW1, 1 | 100.1 + 0.0100101 | 100.1100101 | 100.1100101 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-S1` | Oakland HW1, 1 (con signo) | 10.101 + 1.10101 | 10.01001 | 10.01001 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-S2` | Oakland HW1, 1 | 0.0011 − 1.101101 | 0.011111 | 0.011111 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-S3` | Oakland HW1, 1 | 1001.0111 − 111.01001 | 1010.00101 | 1010.00101 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P1-S4` | Oakland HW1, 1 | 101.1101 + 1.1010011 | 101.0111011 | 101.0111011 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-M1` | Oakland HW1, 2 | 01.101 × 1.101001 | 1.011010101 | 1.011010101 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-M2` | Oakland HW1, 2 | 100.001 × 01.10001 | 1010.00010001 | 1010.00010001 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-M3` | Oakland HW1, 2 | 110.000 × 10.10101 | 010.10110000 | 010.10110000 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-M4` | Oakland HW1, 2 | 0.11001 × 11.11011 | 1.1110000011 | 1.1110000011 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-D1` | Oakland HW1, 2 (x = 4) | 101.0101 ÷ 1.101 | 0111.0010 | 0111.0010 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-D2` | Oakland HW1, 2 | 1.1011 ÷ 1.01101 | 0.1000 | 0.1000 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-D3` | Oakland HW1, 2 | 10.0101 ÷ 01.11 | 1.0001 | 1.0001 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P2-D4` | Oakland HW1, 2 | 0.10100 ÷ 110.101 | 1.1001 | 1.1001 | DL-6 calculadora | coincide |
+| `OAK5736-HW1-P4A-DB` | Oakland HW1, 4.a | rango dinámico de [12 9], [16 11], [24 15] | 66.2266, 90.3089, 138.4738 dB | 66.2266, 90.3090, 138.4738 (última cifra impresa) | DL-6 calculadora | coincide |
+| `OAK4710-MT-P1A` | Oakland ECE-4710 parcial 2024, 1 | 1.0111 + 1.101010 | 1.000110 | 1.000110 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P1B` | ECE-4710 parcial, 1 | 1.010110 − 1000.0101 | 0111.000010 | 0111.000010 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P1C` | ECE-4710 parcial, 1 | 01.11111 + 0.10011 | 010.10010 | 010.10010 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P1D` | ECE-4710 parcial, 1 | 10.101 × 1.01101 | 0.11010001 | 0.11010001 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P1E` | ECE-4710 parcial, 1 | 0.111 × 1.0101 | 1.0110011 | 1.0110011 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P1F` | ECE-4710 parcial, 1 (x = 5) | 01.011 ÷ 1.011 | 101.1101 (−2.1875) | 101.11010 = −2.1875 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P2A` | ECE-4710 parcial, 2 | −33.375 en [8 4], truncar y saturar | 1000.0000 | 10000000 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P2B` | ECE-4710 parcial, 2 | 17.875 en [8 4] | 0111.1111 | 01111111 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P2C` | ECE-4710 parcial, 2 | [10 4]: rango y resolución | [−2^5, 2^5 − 2^−4], 2^−4 | iguales | DL-6 calculadora | coincide |
+| `OAK4710-MT-P2D` | ECE-4710 parcial, 2 | campos de 0xECE4710A | 1 · 11011001 · 1.11001000111000100001010 | iguales | DL-6 calculadora | coincide |
+| `OAK4710-MT-P3A` | ECE-4710 parcial, 3 | 0x4F480000 + 0xD0A90000 (truncar) | 0xD0900000 | 0xD0900000 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P3B` | ECE-4710 parcial, 3 | 0xC1500000 − 0xC36A0000 | 0x435D0000 | 0x435D0000 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P3C` | ECE-4710 parcial, 3 | 0xFABC0000 × 0x80400000 (subnormal) | 0x3B3C0000 | 0x3B3C0000 | DL-6 calculadora | coincide |
+| `OAK4710-MT-P3D-SIG` | ECE-4710 parcial, 3 (división) | significandos 1.0111 ÷ 1.1 con 4 bits fraccionarios | 0.1111 | 0.1111 | DL-6 calculadora | coincide |
+| `UBC3525-A1-14-Q3` | UBC ELEX 3525 tarea 1 (2014), 3 | U+7334 en UTF-8 | E7 8C B4 | E7 8C B4 | DL-6 calculadora | coincide |
+| `UBC3525-A1-14-Q4` | UBC tarea 1 (2014), 4 | flujo 95 94 D3 82 81 | solo D3 82 = U+04C2 (95, 94 y 81 no valen) | U+04C2; saltados 95, 94, 81 | DL-6 calculadora | coincide |
+| `UBC3525-S1-15-Q3` | UBC tarea 1 (2015), 3 | U+1234 | E1 88 B4 | E1 88 B4 | DL-6 calculadora | coincide |
+| `UBC3525-S1-15-Q4` | UBC tarea 1 (2015), 4 | E5 93 B2 | U+54F2 | U+54F2 | DL-6 calculadora | coincide |
+| `UBC3525-EX-17-1` | UBC examen (2017), 1 | U+00B5 y U+00C6 | C2 B5; C3 86 | iguales | DL-6 calculadora | coincide |
+| `UBC3525-M1-18-2` | UBC parcial (2018), 2 | U+263A y U+23F0 | E2 98 BA; E2 8F B0 | iguales | DL-6 calculadora | coincide |
+| `UBC3525-S1-18-3` | UBC tarea 1 (2018), 3 | E1 A2 84 BE E3 81 AE 45 8A D0 B7 | U+1884, U+306E, U+0045, U+0437; BE y 8A se saltan | iguales | DL-6 calculadora | coincide |
+| `UBC3525-Q1-20-3` | UBC quiz 1 (2020), 3 | U+0416 | D0 96 | D0 96 | DL-6 calculadora | coincide |
+| `UBC3525-M1-22-2` | UBC parcial 1 (2022), 2 | U+5353 y U+96FB | E5 8D 93; E9 9B BB | iguales | DL-6 calculadora | coincide |
+| `UBC3525-Q1-22-1` | UBC quiz 1 (2022), 1 | U+16B4 y U+16E0 | E1 9A B4; E1 9B A0 | iguales | DL-6 calculadora | coincide |
+| `CMU213-F05-P2` | CMU 15-213 examen 1 (2005), 2 | 4 patrones del formato A (3+4 bits) al B (4+3), **redondeando hacia arriba** | 1001111 = 15/2, 0110101 = 13/16, 1011000 = 16, 0001000 = 1/64 | iguales (`rup`) | DL-6 calculadora | coincide |
+| `CMU213-F10-P2` | CMU 15-213 (2010), 2 | 1, 12, 11, 1/8, 7/32 en 3+2 bits, redondeo al par | 01100, 11010, 11010 (12), 00010 (subnormal), 00100 (1/4) | iguales | DL-6 calculadora | coincide |
+| `CMU213-F11-P3` | CMU 15-213 (2011), 3 | 3, 9, 3/16, 15/2 en 3+2 bits | 10010, 11000 (8), 00011 (subnormal), 11000 (8) | iguales | DL-6 calculadora | coincide |
+| `CMU213-F12-P3` | CMU 15-213 (2012), 3 | 1, 1/2, 11/8 en s+3+2 y s+2+3 bits | A: 0 011 00, 0 010 00, 0 011 10; B: 0 01 000, 0 00 100 (subnormal), 0 01 011 | iguales | DL-6 calculadora | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -432,8 +515,10 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | Pitt CS 0447 examen 2, 1, 3, 5, 9 y siguientes | respuestas en texto o sobre hardware de la ALU (no las produce el motor) |
 | MTSU Quiz 8, 4.1 y 8.4 | «rodea los bits de paridad» y una condición en texto |
 | TUM tut. 5, 1.a y 1.g (argumento) y problema 2 | la longitud del CRC es la definición (grado del generador); el argumento de 1.g y el problema 2 (conmutadores) son texto |
-| Oakland HW1, 1 y 2 (suma, resta, producto y división en coma fija) | la calculadora de coma fija de §10 convierte y cuantiza; no opera. Sin soporte, fuera del alcance declarado |
-| Oakland HW1, 4.a (rango dinámico en dB) | la columna usa 20·log10(2^(n−1)), un convenio que el motor no calcula |
+| Oakland ECE-4710 parcial, 3.D (palabra de 32 bits) | divide los significandos truncando a 4 bits fraccionarios: no es IEEE 754 (la división IEEE de 0x7BB80000 entre 0xC9400000 no da 0xF1F00000); entra solo la división de significandos (P3D-SIG) |
+| Oakland ECE-4710 parcial, 4 | máquina de estados y cronograma (otros laboratorios) |
+| UBC parcial 1 (2022), 4 y quiz 1 (2022), 3 | orden de transmisión lsb-first de bytes: la calculadora no serializa |
+| CMU 15-213, resto de problemas de esos exámenes | enteros en C, ensamblador, pila, cachés (otros cursos) |
 | UBC lec5 (ejercicios rellenados a mano) | formas de onda dibujadas a mano: no se transcriben con seguridad |
 | UBC quiz 2, 1 | probabilidad de error con ruido gaussiano: no es de este laboratorio |
 | Tut. 4, P5 | formas de onda con puertas laxas y no laxas (simulación temporal, DL-5) |
@@ -447,12 +532,14 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
   de otros modos de redondeo, de subnormales ni de NaN con carga. Gray, BCD (8421, 2421,
   exceso 3), Hamming, Booth y la división entera ya tienen casos oficiales; en la tercera
   vuelta entran coma fija, CRC, códigos de línea (Manchester diferencial, NRZI con relleno),
-  temporización y la decodificación de subnormales, double y NaN. **Sin caso oficial** siguen
-  la suma BCD, el código 2-de-5 como BCD, UTF-8, la división IEEE, los modos de redondeo
-  distintos del par, la codificación de subnormales y la propagación de la carga de un NaN
-  en una operación (búsquedas del 2026-11-29: solo apuntes sin solución, soluciones de pago o
-  de usuarios); se validan con oráculos internos (``struct``, ``numpy``, ``binascii``,
-  aritmética entera).
+  temporización y la decodificación de subnormales, double y NaN; en la cuarta, aritmética en
+  coma fija, rango dinámico, UTF-8, la codificación de subnormales, el redondeo hacia arriba,
+  el truncado y una operación con un subnormal. **Sin caso oficial** siguen la suma BCD, el
+  código 2-de-5 como BCD, la división IEEE correctamente redondeada, los modos «hacia −∞» y
+  «al más cercano, empates lejos del cero», y la propagación de la carga de un NaN en una
+  operación (búsquedas del 2026-11-29: apuntes sin solución, soluciones de pago o de usuarios;
+  las páginas de deberes de Iowa State rechazan la descarga automática); se validan con
+  oráculos internos (``struct``, ``numpy``, ``binascii``, aritmética entera).
 
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.

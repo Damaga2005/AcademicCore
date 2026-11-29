@@ -91,12 +91,102 @@ def coma_fija(valor, m, n, con_signo: bool = True, redondeo: str = "par",
     res.valor = f"{agrupa(bits)} = {q}"
     res.pasos.append(f"patrón {bits} (0x{patron:0{(total + 3) // 4}X}) = {k} · 2^-{n} = {q}")
     res.pasos.append(f"error de cuantización x − q = {err}")
+    # rango dinámico: el mayor módulo representable entre la resolución, en dB
+    # (con signo |mín|/LSB = 2^(m+n); sin signo máx/LSB = 2^(m+n) − 1)
+    from decimal import Decimal, localcontext
+    with localcontext() as ctx:
+        ctx.prec = 40
+        razon = Decimal(-lo if con_signo else hi)
+        db = (20 * razon.log10()).quantize(Decimal("0.0001")) if razon > 0 else None
     res.datos.update(bits=bits, entero=k, valor=q, error=err, satura=satura, lsb=lsb,
-                     rango=(lo * lsb, hi * lsb))
+                     rango=(lo * lsb, hi * lsb), rango_dinamico_db=db)
+    if db is not None:
+        res.pasos.append(f"rango dinámico = 20·log10({'|mín|' if con_signo else 'máx'}/LSB) = "
+                         f"20·log10({razon}) = {db} dB")
     cota = {"truncar": lsb, "cero": lsb, "cercano": lsb / 2, "par": lsb / 2}[redondeo]
     back = Fraction(int(bits, 2) - ((1 << total) if con_signo and bits[0] == "1" else 0), 1 << n)
     ok = back == q and (desborda or abs(err) <= cota)
     return verificar(res, ok, "decodificar el patrón y |error| ≤ cota del redondeo")
+
+
+def _fx_valor(texto: str, con_signo: bool) -> tuple[Fraction, int, int]:
+    """«101.0101» → (valor, bits enteros, bits fraccionarios); con signo, el bit de más peso
+    pesa negativo (complemento a 2)."""
+    t = str(texto).strip().replace(" ", "").replace("_", "")
+    if t.count(".") > 1 or not t.replace(".", "") or set(t.replace(".", "")) - {"0", "1"}:
+        raise error(f"«{texto}»: escribe un número binario con punto (p. ej. 101.0101)")
+    ent, _, fr = t.partition(".")
+    if not ent:
+        raise error(f"«{texto}»: falta la parte entera (al menos un bit antes del punto)")
+    bits = ent + fr
+    u = int(bits, 2)
+    if con_signo and bits[0] == "1":
+        u -= 1 << len(bits)
+    return Fraction(u, 1 << len(fr)), len(ent), len(fr)
+
+
+def _fx_texto(v: Fraction, fr: int, con_signo: bool) -> str:
+    """El valor exacto v (múltiplo de 2^-fr) con los bits enteros mínimos (al menos uno)."""
+    k = int(v * (1 << fr))
+    assert Fraction(k, 1 << fr) == v
+    e = 1
+    if con_signo:
+        while not -(1 << (e - 1 + fr)) <= k < (1 << (e - 1 + fr)):
+            e += 1
+    else:
+        if k < 0:
+            raise error("el resultado es negativo: no cabe sin signo")
+        while k >= (1 << (e + fr)):
+            e += 1
+    b = format(k % (1 << (e + fr)), f"0{e + fr}b")
+    return b[:e] + ("." + b[e:] if fr else "")
+
+
+def fx_operacion(a: str, b: str, op: str = "+", con_signo: bool = True, x=None) -> Resultado:
+    """Suma, resta, producto y división de números en coma fija escritos en binario con punto.
+
+    Convenio (el de los ejercicios de coma fija con formato [n p]): el resultado tiene, en la
+    suma y la resta, tantos bits fraccionarios como el operando que más tiene; en el producto,
+    la suma de los de los dos; en la división, ``x`` (se trunca hacia cero, como en la división
+    entera de las magnitudes). Los bits enteros son los mínimos que representan el resultado
+    exacto (al menos uno), así que nunca hay desbordamiento."""
+    va, ea, fa = _fx_valor(a, con_signo)
+    vb, eb, fb = _fx_valor(b, con_signo)
+    ops = {"+": "+", "-": "−", "−": "−", "*": "×", "x": "×", "×": "×", "/": "÷", "÷": "÷"}
+    if op not in ops:
+        raise error("operación: + − × ÷")
+    op = ops[op]
+    res = Resultado(f"{a} {op} {b} ({'con signo, C2' if con_signo else 'sin signo'})", "")
+    res.pasos.append(f"a = {a} = {va} ([{ea + fa} {fa}]); b = {b} = {vb} ([{eb + fb} {fb}])")
+    if op in ("+", "−"):
+        fr = max(fa, fb)
+        exacto = va + vb if op == "+" else va - vb
+        res.pasos.append(f"se alinean a {fr} bits fraccionarios y se {'suma' if op == '+' else 'resta'}")
+        q = exacto
+    elif op == "×":
+        fr = fa + fb
+        exacto = q = va * vb
+        res.pasos.append(f"producto exacto con {fa} + {fb} = {fr} bits fraccionarios")
+    else:
+        if x is None:
+            raise error("la división necesita x, el número de bits fraccionarios del cociente")
+        fr = entero(x, "x (bits fraccionarios del cociente)", 0, 64)
+        if vb == 0:
+            raise error("división entre cero")
+        exacto = va / vb
+        mag = abs(exacto) * (1 << fr)
+        k = mag.numerator // mag.denominator
+        q = Fraction(k if exacto >= 0 else -k, 1 << fr)
+        res.pasos.append(f"cociente exacto {exacto}; con x = {fr} bits fraccionarios, truncado hacia "
+                         f"cero: {q}")
+    bits = _fx_texto(q, fr, con_signo)
+    res.valor = f"{bits} = {q}"
+    res.pasos.append(f"resultado con los bits enteros mínimos: {bits}")
+    res.datos.update(bits=bits, valor=q, exacto=exacto, fraccionarios=fr)
+    vuelta = _fx_valor(bits, con_signo)[0]
+    ok = vuelta == q and (q == exacto if op != "÷" else
+                          abs(exacto - q) < Fraction(1, 1 << fr) and abs(q) <= abs(exacto))
+    return verificar(res, ok, "leer el patrón da el resultado; división: |error| < 2^-x hacia cero")
 
 
 def formato_minimo(minimo, maximo, resolucion, con_signo: bool = True) -> Resultado:
@@ -574,6 +664,7 @@ __all__ = [
     "dimensionado",
     "formato_minimo",
     "frecuencia_maxima",
+    "fx_operacion",
     "logica",
     "magnitud",
     "memoria",

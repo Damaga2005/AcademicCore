@@ -166,7 +166,13 @@ def texto_a_bytes(texto: str) -> Resultado:
     return verificar(res, bytes(todos) == texto.encode("utf-8"), "códec UTF-8 de Python")
 
 
-def bytes_a_texto(hexa: str) -> Resultado:
+def bytes_a_texto(hexa: str, errores: str = "parar") -> Resultado:
+    """Bytes UTF-8 (hex) → texto. ``errores="parar"`` rechaza la secuencia al primer byte
+    mal formado; ``"saltar"`` descarta cada byte que no puede empezar un carácter o cuyo
+    carácter está mal formado y sigue con el siguiente (la resincronización de UTF-8: un byte
+    10xxxxxx nunca empieza un carácter), y anota qué bytes se saltaron."""
+    if errores not in ("parar", "saltar"):
+        raise error("errores: «parar» o «saltar»")
     s = str(hexa).replace(" ", "")
     try:
         data = list(bytes.fromhex(s))
@@ -174,7 +180,16 @@ def bytes_a_texto(hexa: str) -> Resultado:
         raise error("escribe bytes en hexadecimal (pares de cifras 0-9A-F)") from None
     res = Resultado("UTF-8 a texto", "")
     i, chars = 0, []
+    saltados: list[int] = []
+    puntos: list[int] = []
     while i < len(data):
+        if errores == "saltar":
+            n = _utf8_valido(data, i)
+            if n == 0:
+                saltados.append(i)
+                res.pasos.append(f"byte {i}: {data[i]:02X} no empieza un carácter válido: se salta")
+                i += 1
+                continue
         b0 = data[i]
         if b0 < 0x80:
             n, cp = 1, b0
@@ -200,14 +215,39 @@ def bytes_a_texto(hexa: str) -> Resultado:
         if 0xD800 <= cp <= 0xDFFF or cp > 0x10FFFF:
             raise error(f"byte {i}: U+{cp:04X} no es un carácter válido")
         chars.append(chr(cp))
+        puntos.append(cp)
         res.pasos.append(" ".join(f"{b:02X}" for b in data[i:i + n]) + f" → U+{cp:04X} «{chr(cp)}»")
         i += n
     res.valor = "".join(chars)
+    res.datos.update(puntos=puntos, saltados=saltados)
+    if saltados:
+        validos = bytes(b for k, b in enumerate(data) if k not in set(saltados))
+        try:
+            ok = validos.decode("utf-8") == res.valor
+        except UnicodeDecodeError:
+            ok = False
+        return verificar(res, ok, "códec UTF-8 de Python sobre los bytes no saltados")
     try:
         ok = bytes(data).decode("utf-8") == res.valor
     except UnicodeDecodeError:
         ok = False
     return verificar(res, ok, "códec UTF-8 de Python")
+
+
+def _utf8_valido(data: list[int], i: int) -> int:
+    """Longitud del carácter UTF-8 bien formado que empieza en i, o 0 si no lo hay."""
+    b0 = data[i]
+    if b0 < 0x80:
+        return 1
+    n = 2 if 0xC0 <= b0 < 0xE0 else 3 if 0xE0 <= b0 < 0xF0 else 4 if 0xF0 <= b0 < 0xF8 else 0
+    if not n or i + n > len(data) or any(data[i + k] & 0xC0 != 0x80 for k in range(1, n)):
+        return 0
+    cp = b0 & (0x7F >> n)
+    for k in range(1, n):
+        cp = (cp << 6) | (data[i + k] & 0x3F)
+    if cp < (0, 0, 0x80, 0x800, 0x10000)[n] or 0xD800 <= cp <= 0xDFFF or cp > 0x10FFFF:
+        return 0
+    return n
 
 
 __all__ = ["CODIGOS_LINEA", "bytes_a_texto", "codificar_linea", "decodificar_linea", "texto_a_bytes"]

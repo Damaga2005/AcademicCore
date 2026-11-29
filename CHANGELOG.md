@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-6: cuarta vuelta (coma fija aritmética, UTF-8, subnormales, redondeos)
+
+- Motor: `varias.fx_operacion` (suma, resta, producto y división en coma fija en binario con
+  punto), rango dinámico en dB en `coma_fija`, `bytes_a_texto(..., "saltar")`. En la
+  pestaña: «Coma fija: operar» y el sentido «bytes → texto, saltando los inválidos».
+- Regla 11: **45 casos oficiales nuevos** (Oakland ECE-5736 HW1 y ECE-4710 parcial 2024, UBC
+  ELEX 3525 2014–2022, CMU 15-213 2005 y 2010–2012): aritmética en coma fija, rango dinámico,
+  truncado y saturación, operaciones single con truncado y con un subnormal, UTF-8,
+  codificación de subnormales y redondeo hacia arriba. **Coinciden todos**; catálogo 242 en el
+  alcance, 240 coinciden, 2 discrepan (sin cambios).
+- `test_dl6_tercera.py`: 9 pruebas más (contra `Fraction`, `decode(errors="ignore")` y
+  `math.log10`); 5 de 5 mutaciones detectadas.
+- Siguen sin caso oficial: suma BCD, 2-de-5, división IEEE correctamente redondeada, los
+  modos hacia −∞ y empates lejos del cero, y la propagación de la carga de un NaN.
+
 ## 2026-11-29 - Diseño Digital, DL-6: tercera vuelta (coma fija, CRC, líneas, tiempos, subnormales)
 
 - Regla 11: **37 casos oficiales nuevos** (TU München INHN0012, KFUPM COE-540, Oakland
