@@ -61,7 +61,7 @@ def test_p3_vbias_parcial():
     assert 2.5 - float(r.valor["Vgs"]) == pytest.approx(1.22, abs=0.005)                 # impreso: VBIAS = 1,22 V
 
 
-@pytest.mark.xfail(strict=True, reason="DISCREPANCIA: la solucion imprime gm8 = 40 uS pero el motor da 400 uS")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DISCREPANCIA: la solucion imprime gm8 = 40 uS pero el motor da 400 uS")
 def test_p3_gm8_impreso_frente_al_motor():
     r = D.calc_mos_ps("100 uA", None, "1 V", mu_cox="100u", w_l="8")    # M8: W/L = 8, mu_n Cox = 100 uA/V2
     assert float(r.valor["gm"]) == pytest.approx(40e-6, rel=0.05)
@@ -98,7 +98,7 @@ def _reparto_de_carga():
     return float(sol.tramos[-1].xinf)
 
 
-@pytest.mark.xfail(strict=True, reason="DISCREPANCIA: el motor da Vb = 0,209 V; la solucion imprime 0,22 V (5 %)")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DISCREPANCIA: el motor da Vb = 0,209 V; la solucion imprime 0,22 V (5 %)")
 def test_p4_dram_lectura_de_un_1():
     assert _reparto_de_carga() == pytest.approx(0.22, rel=0.03)                        # impreso: 0,22 V
 
@@ -138,7 +138,7 @@ def test_p2f_area_de_emisor_parcial():
     assert ae == pytest.approx(2.1e-8, rel=0.03)                                         # impreso: 2,1e-8 cm2
 
 
-@pytest.mark.xfail(strict=True, reason="PARCIAL y DISCREPANCIA: con AE(2f) el motor da 0,12 uA, no 0,13 uA")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="PARCIAL y DISCREPANCIA: con AE(2f) el motor da 0,12 uA, no 0,13 uA")
 def test_p2f_corriente_de_colector_con_el_emisor_recortado_parcial():
     ae = 10e-4 * (0.25e-4 - _xd_2f() * 1e2)
     r = X.calc_is_diodo(*BJT, f"{ae} cm2", **BJT_KW)

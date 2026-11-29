@@ -998,7 +998,7 @@ def solucion_mna(circuito: Circuit, simbolos: dict | None = None,
     ``simbolos``: ``ref → "Nombre"`` o ``"k*Nombre"`` (también para fuentes V e I: ``"Vi"``).
     Lineal: R, L, C (en `s`), fuentes V/I, dependientes E/G/H/F, op-amp ideal O y
     transformador T. Corrientes: R/L/C del pin 1 al 2; V/E/H y fuentes I de «+» a «−» por
-    dentro del elemento (como ``resolver_dc``). El segundo camino (el motor numérico con valores
+    dentro del elemento (como ``resolver_dc``); op-amp O, la que entra por su salida. El segundo camino (el motor numérico con valores
     sembrados) decide: si no coincide, ``UNSUPPORTED``. ``None`` si el caso no es del módulo.
     """
     simbolos = {k: v for k, v in dict(simbolos or {}).items() if v}
@@ -1028,6 +1028,11 @@ def solucion_mna(circuito: Circuit, simbolos: dict | None = None,
             corr[c.ref] = Razon(nums[kidx[c.ref]], den)
         elif t == "I":
             corr[c.ref] = Razon(_neg(_ganancia(c, simbolos)), _UNO)
+        elif t == "O" and c.ref in kidx:
+            # 2026-11-29: corriente que ENTRA en el op-amp por su salida «o», el convenio de
+            # resolver_dc (la incógnita de rama del MNA es la que sale: de ahí el signo); el
+            # segundo camino de abajo la contrasta con el motor numérico
+            corr[c.ref] = Razon(_neg(nums[kidx[c.ref]]), den)
     sol = {"tensiones": v, "corrientes": corr}
     comp = _comprueba_solucion(circuito, simbolos, sol, referencia)
     estado = "SOLVED" if comp.startswith("coincide") else "UNSUPPORTED"
@@ -1137,3 +1142,23 @@ __all__ = [
     "EquivalenteMNA", "Razon", "RelacionLineal", "SolucionMNA", "TOPE_DP", "equivalente_literal",
     "equivalente_mna", "relacion_lineal", "solucion_mna", "transferencia_mna",
 ]
+
+
+def transferencia_tf(circuito: Circuit, entrada: str, salida: str, comun: str):
+    """2026-11-29: ``H(s)`` del circuito (todos los valores numéricos) como ``TransferFunctionTF``
+    de :mod:`control.tf`, para pasarla a Routh, polos, lazo cerrado…
+
+    Usa :func:`transferencia_mna` (que ya contrasta con el MNA exacto) y lee los coeficientes del
+    numerador y el denominador en ``s``. Falla cerrado si queda algún símbolo o no es racional en ``s``.
+    """
+    from academic_core.domain.circuits.control.tf import make_tf
+    from academic_core.domain.circuits.mathlab import mvexpr as mx
+    inf = transferencia_mna(circuito, entrada, salida, comun, {})
+    if inf is None or inf.estado != "SOLVED":
+        raise ValueError(f"H(s) fuera de alcance o sin verificar: {getattr(inf, 'comprobacion', '')}")
+    e = mx.parse(inf.texto)
+    num, den = (e.left, e.right) if type(e).__name__ == "Div" else (e, mx.parse("1"))
+    cn, cd = mx._coeficientes(num, "s"), mx._coeficientes(den, "s")
+    if cn is None or cd is None:
+        raise ValueError(f"H(s) = {inf.texto} no es un cociente de polinomios numéricos en s")
+    return make_tf(list(reversed(cn)), list(reversed(cd)))

@@ -15,6 +15,12 @@ Inventario (AGENTS.md):
 - E5 inversor con ``calc_inversor_mos`` (sin modulacion de canal) -> probado frente a la formula cerrada de VM.
 - No probado: el motor no modela cargas de transitorio de MOS ni capacidades de union sin tarjeta .MODEL: las capacidades de los
   amplificadores se anaden como condensadores explicitos.
+
+Revision 2026-11-29 (regla 11, «el motor resuelve el examen, la prueba solo comprueba»): este fichero NO es la validacion contra la
+solucion oficial (la hacen ``test_circuits_mit_ocw_6012_q2_spr01_motor.py``, ``..._q2_finales_motor.py``, ``..._q1_spr01_motor.py`` y
+``..._final_fall05_motor2.py``): es la comparacion del motor con oraculos propios (regla 5) y sus defectos. Por eso sus pruebas se llaman
+``*_oraculo``; las cifras impresas que aparecen aqui son contexto y no cuentan en ningun catalogo. Las construcciones (Kp = muCox W/L, sumas
+de capacidades) son de la prueba a proposito: es el oraculo.
 """
 
 from __future__ import annotations
@@ -126,30 +132,18 @@ def test_e1_inversor_cmos_dc_del_motor_contra_el_oraculo_propio(vin):
     assert v_nodo(sol, "o") == pytest.approx(_vout_oraculo(vin), abs=5e-5)
 
 
-def test_e1_defecto_del_motor_solucion_no_fisica_con_entrada_baja():
-    """DEFECTO DEL MOTOR (descubierto aqui): con lambda = 0,1 y Vin <= 0,45 V el motor devuelve CONVERGED con Vout = 15 V = VDD + 1/lambda,
-    por encima de la alimentacion de 5 V, y ``conservation_checks.passed`` es True. Causa: en conduccion inversa del PMOS el factor
-    (1 + lambda VDS) se anula en VDS = -1/lambda = -10 V y la corriente es 0: raiz espuria que el certificado de conservacion no detecta.
-    Este test fija el SINTOMA actual; el test xfail de abajo recoge el comportamiento correcto y avisara cuando se arregle."""
-    for vin in (0.0, 0.3, 0.45):
-        sol = solve_nonlinear_dc(_inversor(vin))
-        assert sol.status == NonlinearStatus.CONVERGED
-        assert v_nodo(sol, "o") == pytest.approx(5.0 + 1 / LAMB, abs=1e-6)         # 15 V
-        assert sol.conservation_checks.passed                                      # el certificado no lo detecta
-        assert v_nodo(sol, "o") > 5.0                                              # fisicamente imposible sin otra fuente
-
-
-@pytest.mark.xfail(strict=True, reason="defecto del motor: devuelve la raiz espuria Vout = VDD + 1/lambda (15 V) en vez de ≈ 5 V")
 @pytest.mark.parametrize("vin", [0.0, 0.3, 0.45])
-def test_e1_comportamiento_correcto_esperado_vout_igual_vdd_con_entrada_baja(vin):
-    """Lo correcto (confirmado por el oraculo propio): NMOS al corte, PMOS en triodo profundo -> Vout = 5 V."""
+def test_e1_comportamiento_correcto_esperado_vout_igual_vdd_con_entrada_baja_oraculo(vin):
+    """Lo correcto (confirmado por el oraculo propio): NMOS al corte, PMOS en triodo profundo -> Vout = 5 V.
+    ARREGLADO el 2026-11-29: el motor devolvia la raiz espuria Vout = VDD + 1/lambda = 15 V porque el MOSFET no intercambiaba drenador y
+    fuente con VDS < 0 (en VDS = -1/lambda el factor 1 + lambda VDS anulaba la corriente). Regresion: tests/test_circuits_mos_simetria.py."""
     assert _vout_oraculo(vin) == pytest.approx(5.0, abs=1e-6)                      # el oraculo si da 5 V
     sol = solve_nonlinear_dc(_inversor(vin))
     assert v_nodo(sol, "o") == pytest.approx(5.0, abs=1e-3)
 
 
-@pytest.mark.xfail(strict=True, reason="defecto/limite del motor: con lambda = 0 y Vin bajo el DC diverge (el PMOS en triodo profundo deberia dar Vout = 5 V)")
-def test_e1_lambda_cero_tambien_deberia_converger_a_5_v(monkeypatch):
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defecto/limite del motor: con lambda = 0 y Vin bajo el DC diverge (el PMOS en triodo profundo deberia dar Vout = 5 V)")
+def test_e1_lambda_cero_tambien_deberia_converger_a_5_v_oraculo(monkeypatch):
     """Segundo sintoma del mismo circuito: con lambda = 0 no aparece la raiz espuria, pero el DC por defecto DIVERGE para Vin = 0,3 V."""
     monkeypatch.setattr(__import__(__name__, fromlist=["LAMB"]), "LAMB", 0.0)
     sol = solve_nonlinear_dc(_inversor(0.3))
@@ -166,7 +160,7 @@ def test_e1_limite_del_motor_inversor_sin_ancla_falla_cerrado():
     assert sol.node_voltages == ()                                         # no hay resultado numerico que pueda confundirse con una solucion
 
 
-def test_e1_tension_de_conmutacion_vm_del_motor():
+def test_e1_tension_de_conmutacion_vm_del_motor_oraculo():
     """Impreso: Wp/Wn = 3,6 -> VM = 2,5 V. El motor, con Wp/Wn = 3,556 exacto, cruza Vout = Vin en 2,5 V."""
     lo, hi = 2.0, 3.0
     for _ in range(25):
@@ -179,7 +173,7 @@ def test_e1_tension_de_conmutacion_vm_del_motor():
     assert (lo + hi) / 2 == pytest.approx(2.5, abs=2e-3)
 
 
-def test_e1_ganancia_en_vm_del_motor_vs_derivada_numerica_y_vs_impreso():
+def test_e1_ganancia_en_vm_del_motor_vs_derivada_numerica_y_vs_impreso_oraculo():
     """HALLAZGO del PDF: la ganancia impresa (11,7) omite el factor (1 + lambda Vds). El motor (modelo completo) debe dar ≈ 14,6, igual que la derivada numerica del oraculo."""
     vm = 2.5
     sol = solve_small_signal_ac(_inversor(vm, ac=True), "1 kHz")
@@ -209,7 +203,7 @@ def _complementario(rs=1e3, rl=1e3, con_c=False, ac=True):
     return c
 
 
-def test_e2_polarizacion_vgg_cero_da_vout_cero():
+def test_e2_polarizacion_vgg_cero_da_vout_cero_oraculo():
     """Impreso: VGG = 0 V da VOUT = 0 V (circuito simetrico). El motor debe converger a ese punto con RL conectada."""
     sol = solve_nonlinear_dc(_complementario(ac=False))
     assert sol.status == NonlinearStatus.CONVERGED, sol.diagnostics
@@ -218,7 +212,7 @@ def test_e2_polarizacion_vgg_cero_da_vout_cero():
     assert 0.5 * 200e-6 * 16 * (1 + 0.1 * 5) == pytest.approx(2.4e-3)
 
 
-def test_e2_ganancia_cargada_del_motor_modelo_completo_frente_al_impreso():
+def test_e2_ganancia_cargada_del_motor_modelo_completo_frente_al_impreso_oraculo():
     """HALLAZGO del PDF (el motor tiene razon): el examen da Gmo = 1,6 mS y Av = -1,2, que toman gm = Kp Vov = 0,8 mS por transistor. En el modelo
     completo gm = dI/dVgs = Kp Vov (1 + lambda VDS) = 1,2 mS (VDS = 5 V), asi que Gmo = 2,4 mS y Av = -2,4/(0,32 + 1) = -1,82. El motor debe dar -1,82."""
     sol = solve_small_signal_ac(_complementario(), "1 kHz")
@@ -234,7 +228,7 @@ def test_e2_ganancia_cargada_del_motor_modelo_completo_frente_al_impreso():
     assert -(2 * 200e-6 * 4) / (1 / 1e3) == pytest.approx(-1.6)
 
 
-def test_e2_ancho_de_banda_del_motor_con_capacidades_explicitas():
+def test_e2_ancho_de_banda_del_motor_con_capacidades_explicitas_oraculo():
     """Impreso (circuito abierto de constantes de tiempo): fH = 4,4 GHz. Se anaden Cgs = 6+12 fF, Cgd = 1+2 fF, Cdb = 5+10 fF como
     condensadores; el motor da la frecuencia a -3 dB exacta, contrastada con un nodal propio (numpy) del mismo circuito."""
     def h_motor(f):
@@ -264,7 +258,7 @@ def test_e2_ancho_de_banda_del_motor_con_capacidades_explicitas():
 
 
 # ============================ E3: NMOS con carga resistiva mal conectado (Quiz 2 2001) y Quiz 2 (2005) ======================
-def test_e3_nmos_mal_conectado_con_carga_resistiva():
+def test_e3_nmos_mal_conectado_con_carga_resistiva_oraculo():
     """VIN = 5 V: Id = (K/2)(VIN - VOUT - VT)^2 = VOUT/R con K = 250 uA/V^2, VT = 1 V, R = 1 k -> VOUT = 8 - sqrt(48) = 1,07 V (impreso 1,1 V)."""
     c = Circuit("miswired")
     c.add(vs("V1", "dd", "0", 5.0))
@@ -283,7 +277,7 @@ def test_e3_nmos_mal_conectado_con_carga_resistiva():
     assert v_nodo(solve_nonlinear_dc(c2), "o") == pytest.approx(0.0, abs=1e-9)
 
 
-def test_e3_mosfet_del_quiz_2_2005_vt_para_1_ma():
+def test_e3_mosfet_del_quiz_2_2005_vt_para_1_ma_oraculo():
     """Impreso: VT = 0,27 V; con W/L = 10, mu Cox = 1,725e-4, VGS = 1,35 V, VDS = 1,8 V el drenador consume 1 mA. El motor debe dar ≈ 1,0 mA."""
     kp = 250 * 6.9e-7 * 10
     c = Circuit("mos")
@@ -324,7 +318,7 @@ def test_e4_calc_pn_contra_el_oraculo_con_sus_propias_constantes():
         assert float(r.valor["Emax"]) == pytest.approx(2 * (vbi - v) / w, rel=1e-9)
 
 
-def test_e4_calc_pn_frente_a_las_cifras_impresas_del_quiz_1_2001():
+def test_e4_calc_pn_frente_a_las_cifras_impresas_del_quiz_1_2001_oraculo():
     """El examen imprime phi_B = 0,78 V (regla de 60 mV/decada), x_no = 3,05e-5 cm y Q_p(-5 V) = -1,3e-7 C/cm^2 con eps_s = 1,05e-12 y kT/q = 0,025 V.
     El motor usa eps_s = 1,036e-12 y kT/q = 0,02585 V: se mide la separacion, que debe ser pequena y de signo conocido."""
     r0 = DISP.calc_pn("1e23", "1e22", "0 V", "1e-6", "1e16")
@@ -339,7 +333,7 @@ def test_e4_calc_pn_frente_a_las_cifras_impresas_del_quiz_1_2001():
     assert q_p == pytest.approx(-1.3e-7, rel=0.03)
 
 
-def test_e4_calc_semiconductor_usa_ni_distinto_del_examen_y_se_mide():
+def test_e4_calc_semiconductor_usa_ni_distinto_del_examen_y_se_mide_oraculo():
     """Quiz 1 (2001) P1(a): p = 1e17 cm^-3, n = ni^2/p = 1e3 cm^-3 con ni = 1e10. ``calc_semiconductor`` fija ni = 1,5e10 cm^-3 (1,5e16 m^-3): n sale
     2,25 veces mayor. El motor es coherente (n p = ni^2); la diferencia es la constante, no un error."""
     r = DISP.calc_semiconductor("300 K", "0", "1e23")
@@ -370,7 +364,7 @@ def _vo0(vin, kn, kp):
     return (lo + hi) / 2
 
 
-def test_e5_calc_inversor_mos_cmos_vm_y_margenes_contra_formula_cerrada():
+def test_e5_calc_inversor_mos_cmos_vm_y_margenes_contra_formula_cerrada_oraculo():
     """Con kp/kn = (16/9) (el examen: Wp/Wn = 3,556) el motor debe dar VM = 2,5 V (formula cerrada VM = (Vtn + r (VDD - Vtp))/(1 + r), r = sqrt(kp/kn)).
     VIL, VIH (pendiente -1) se contrastan con una busqueda independiente sobre un modelo sin modulacion de canal escrito aqui (lambda = 0, como el motor)."""
     kn = 100e-6
@@ -447,7 +441,7 @@ def _dc_sin_acoplos(c):
     return c2
 
 
-def test_e6_defecto_del_motor_dc_por_defecto_diverge_con_fuentes_de_corriente_ideales_en_el_emisor():
+def test_e6_defecto_del_motor_dc_por_defecto_diverge_con_fuentes_de_corriente_ideales_en_el_emisor_oraculo():
     """HALLAZGO sobre el MOTOR: la polarizacion mas habitual de los textos (BJT con fuente de corriente ideal en el emisor, ver el mini-circuito
     base a masa, emisor a -5 V con 0,5 mA, colector a +5 V con 5 k) NO converge con el arranque por defecto: DIVERGED en la iteracion 0
     (backtracking agotado). Con ``limit_junctions=True`` converge al punto correcto (Ve = -0,6158 V = Vt ln(Ic/Is) con Ic = alfa I). El motor falla cerrado,
@@ -467,7 +461,7 @@ def test_e6_defecto_del_motor_dc_por_defecto_diverge_con_fuentes_de_corriente_id
     assert v_nodo(con_limite, "c1") == pytest.approx(5 - 5000 * ic, abs=1e-6)
 
 
-@pytest.mark.xfail(strict=True, reason="defecto/limite del motor: el DC por defecto diverge con fuentes de corriente ideales en el emisor; se espera que converja")
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="defecto/limite del motor: el DC por defecto diverge con fuentes de corriente ideales en el emisor; se espera que converja")
 def test_e6_comportamiento_esperado_dc_por_defecto_converge():
     c = Circuit("mini2")
     c.add(vs("V1", "vcc", "0", 5.0))
@@ -487,7 +481,7 @@ def _ganancia_motor():
     return c, dc, sol
 
 
-def test_e6_amplificador_de_50_ohm_polarizacion_y_ganancia_del_motor():
+def test_e6_amplificador_de_50_ohm_polarizacion_y_ganancia_del_motor_oraculo():
     """Impreso: R = 5 k, I1 = 0,5 mA, I2 = 1 mA, betaF = 200, Vth = 25 mV -> Rin = Rout = 50 ohm y ganancia vout/vin = R/200 = 25 con Rs = RL = 50.
     El motor (Ebers-Moll + pequena senal AC con dc_result, acoplos de 1 F a 1 MHz) debe coincidir con el nodal exacto propio y con el impreso."""
     c, dc, sol = _ganancia_motor()
@@ -503,7 +497,7 @@ def test_e6_amplificador_de_50_ohm_polarizacion_y_ganancia_del_motor():
     assert vout_por_vs == pytest.approx(25.0, rel=0.02)                                               # y ≈ 25 impreso
 
 
-def test_e6_resistencia_de_entrada_del_motor():
+def test_e6_resistencia_de_entrada_del_motor_oraculo():
     """Rin = 1/gm1 ≈ 50 ohm: se mide por el divisor Rs - Rin: v(e1)/vs = Rin/(Rs + Rin) ≈ 1/2."""
     _, _, sol = _ganancia_motor()
     div = float(magnitude(sol.voltage_of("e1"))) / 1e-3
@@ -512,7 +506,7 @@ def test_e6_resistencia_de_entrada_del_motor():
     assert abs(rin - 50) / 50 < 0.03
 
 
-def test_e6_ancho_de_banda_del_motor_con_capacidades_explicitas():
+def test_e6_ancho_de_banda_del_motor_con_capacidades_explicitas_oraculo():
     """Impreso: f ≈ 79 MHz (suma de constantes de tiempo 2 ns). Con Cpi1 = 1 pF, Cmu = 0,2 pF, Cpi2 = 1 pF el motor da la frecuencia a -3 dB exacta."""
     c = _amp50(con_c=True)
     dc2 = solve_nonlinear_dc(_dc_sin_acoplos(c), limit_junctions=True)

@@ -22,6 +22,16 @@ CATALOGO = {
     "HW1 P2 diferencias con c.i.": ("y[n] = (1/6)(1/4)^n + (1/2)(1/2)^n + 1/3", "NO SOPORTADO: el motor resuelve diferencias de estado nulo, no con condiciones iniciales"),
 }
 
+def oficial(x):
+    """Marca la expresion que imprime la solucion oficial (comparacion, no solucion; regla 11)."""
+    return x
+
+
+def enunciado(x):
+    """Marca un dato literal del enunciado (regla 11)."""
+    return x
+
+
 
 def _expr(op, entrada):
     r = ML.calcular(ML.Peticion(op, entrada))
@@ -35,8 +45,7 @@ def test_hw1_p1_edo_con_condiciones_iniciales():
     rhs = r.exacto.split("=", 1)[1].split("(t")[0].replace("·", "*")          # 'y(t) = 4·exp(-1/2·t) - ... + 1 (t ≥ 0)' -> la expresion del motor (el motor no da exacto_expr en edo)
     e = mx.parse(rhs)
     for t in (0.25, 0.5, 1.0, 3.0):
-        oficial = -4 * pow(2.718281828459045, -t) + 4 * pow(2.718281828459045, -t / 2) + 1
-        assert mx.valor_real(e, {"t": t}) == pytest.approx(oficial, rel=1e-9, abs=1e-12)
+        assert mx.valor_real(e, {"t": t}) == pytest.approx(oficial(-4 * pow(2.718281828459045, -t) + 4 * pow(2.718281828459045, -t / 2) + 1), rel=1e-9, abs=1e-12)
 
 
 @pytest.mark.parametrize("z", [2.0, 3.5, -2.0, 1.2])

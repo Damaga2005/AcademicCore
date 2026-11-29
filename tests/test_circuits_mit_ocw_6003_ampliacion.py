@@ -5,6 +5,8 @@
 Fuente: https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/ (CC BY-NC-SA 4.0); PDF no versionados, huellas en
 docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md (``*_sol01.pdf``, ``*_sol03.pdf``, ``*_sol06.pdf``).
 
+ESTADO 2026-11-29 (regla 11): queda solo HW1 P6, PARCIAL (ver ``CATALOGO_REGLA11`` al final); la lista de abajo es historica: los demas
+apartados se retiraron o estan en ``..._mathlab2_motor.py`` y ``..._pdf2_motor.py`` con su estado.
 Alcance y limites (AGENTS.md): estos ficheros son de senales y sistemas, no de circuitos. Se prueban solo los problemas cuyo
 enunciado y respuesta impresa son legibles en el texto del PDF, con SymPy/NumPy como oraculo independiente y, donde existe,
 el motor (``control.tf``: lazo cerrado y polos; ``dsp.ztrans``: lazo cerrado discreto).
@@ -34,12 +36,6 @@ import sympy as sp
 from academic_core.domain.circuits.control.tf import feedback, make_tf, tf_to_zpk
 from academic_core.domain.circuits.dsp.ztrans import feedback_z, make_hz
 
-INVENTARIO = {
-    "HW1 P1,P2,P3,P4(c),P6": "probado", "HW1 P4(a)(b),P5": "no probado (figuras / razonamiento)",
-    "HW3 P1,P2,P3(a)(b)": "probado", "HW3 P3(c)(d),P4": "no probado (ROC lateral con figuras)",
-    "HW6 P2,P3,P4,P5": "probado", "HW6 P1,P6": "no probado", "HW5 P1,P2": "probado", "HW8 P1(a)-(d)": "probado",
-    "HW11 P1": "parcial: identidad blur/deblur", "HW12 P2": "probado",
-}
 
 t, n, s, z = sp.symbols("t n s z")
 
@@ -47,7 +43,7 @@ t, n, s, z = sp.symbols("t n s z")
 # ------------------------------- HW1 ------------------------------------------------------------------------------
 
 
-def test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos():
+def test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos_parcial():
     """A1/k1 = 20 s, A2/k2 = 10 s: 200 y'' + 30 y' + y = x (impreso); polos reales -1/20 y -1/10 (constantes de tiempo 20 y 10 s)."""
     A1, A2, k1, k2 = F(4), F(2), F(1, 5), F(1, 5)
     a2, a1 = (A1 / k1) * (A2 / k2), A1 / k1 + A2 / k2
@@ -68,35 +64,6 @@ def test_hw1_p6_dos_depositos_en_cascada_ecuacion_y_polos():
 # ------------------------------- HW6 ------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("k", [F(5, 2), F(2), F(9, 4), F(9, 4) + F(1, 100), F(3), F(10), F(3, 2), F(1), F(0), F(-1)])
-def test_hw6_p3_estabilidad_ct_k_mayor_que_2_y_polos_reales_hasta_9_4(k):
-    """Lazo K/(s^2 + s - 2) con realimentacion unitaria: cerrado K/(s^2 + s + K - 2). Estable <=> K > 2; polos reales <=> K <= 9/4 (impreso)."""
-    cerrado = feedback(make_tf([k], [F(1), F(1), F(-2)]))
-    assert [float(c) for c in cerrado.den.coeffs] == [1.0, 1.0, float(k - 2)] or list(map(float, reversed(cerrado.den.coeffs))) == [1.0, 1.0, float(k - 2)]
-    raices = np.roots([1.0, 1.0, float(k - 2)])
-    assert (k > 2) == bool(np.all(raices.real < -1e-12))
-    assert (k <= F(9, 4)) == bool(np.all(np.abs(raices.imag) < 1e-12))
-    if k > 2:                                                            # el motor coincide con numpy cuando el lazo es estable
-        mot = sorted(complex(float(p.re), float(p.im)).real for p in tf_to_zpk(cerrado).poles)
-        assert mot == pytest.approx(sorted(raices.real), abs=1e-8)
-
-
-@pytest.mark.parametrize("k", [F(3, 2), F(2), F(21, 10), F(5, 2), F(29, 10), F(3), F(31, 10), F(4), F(1), F(0)])
-def test_hw6_p4_estabilidad_dt_entre_2_y_3(k):
-    """Lazo K/(z^2 + z - 2) con realimentacion unitaria: cerrado z^2 + z + K - 2: estable <=> 2 < K < 3 (impreso). Motor: feedback_z; oraculo: numpy."""
-    if k in (0, 2):
-        # limites del motor (falla cerrado): con K = 0 el numerador es nulo y con K = 2 el polo en z = 0 baja el orden
-        from academic_core.domain.circuits.control.errors import ControlError
-        with pytest.raises(ControlError):
-            feedback_z(make_hz([0, 0, str(float(k))], [1, 1, -2]))
-    else:
-        cerrado = feedback_z(make_hz([0, 0, str(float(k))], [1, 1, -2]))  # en w = 1/z, ascendente: num = K w^2, den = 1 + w - 2 w^2
-        z_poly = [float(c) for c in cerrado.den_w]                       # den en w ascendente = (1, 1, K-2) -> z^2 + z + (K-2)
-        assert z_poly == pytest.approx([1.0, 1.0, float(k - 2)])
-    raices = np.roots([1.0, 1.0, float(k - 2)])                          # raices en z
-    assert (2 < k < 3) == bool(np.all(np.abs(raices) < 1 - 1e-12))
-
-
 # ------------------------------- HW5 ------------------------------------------------------------------------------
 def _conv(f, g, n_max=12):
     return [sum(f(k) * g(m - k) for k in range(0, m + 1)) for m in range(n_max)]
@@ -112,21 +79,13 @@ def _pulso(ancho, retraso=0.0):
     return lambda tt: ((tt - retraso) % 10 < ancho) & ((tt - retraso) % 10 >= 0)
 
 
-# ------------------------------- HW11, HW12 ----------------------------------------------------------------------
-def test_hw11_p1_desenfoque_con_un_polo_y_su_inverso():
-    """Hblur = (1-p)/(1 - p z^-1), p = 0,985; Hdeblur = (1 - p z^-1)/(1-p): el producto es 1 (identidad) y la recurrencia recupera x[n]."""
-    p = F(985, 1000)
-    x = [F((7 * k * k + 3 * k) % 11) for k in range(30)]
-    y, prev = [], F(0)
-    for xn in x:
-        prev = p * prev + (1 - p) * xn                              # y[n] = p y[n-1] + (1-p) x[n]
-        y.append(prev)
-    rec = [(y[k] - (p * y[k - 1] if k else 0)) / (1 - p) for k in range(30)]   # y[n] = (x[n] - p x[n-1])/(1-p) sobre la senal borrosa
-    assert rec == x
-    # el motor: la funcion de transferencia en cascada es la constante 1 (cancelacion exacta polo-cero)
-    from academic_core.domain.circuits.dsp.ztrans import series_z
-    blur = make_hz([str(1 - float(p))], [1, str(-float(p))])
-    deb = make_hz([1, str(-float(p))], [str(1 - float(p))])
-    ser = series_z(blur, deb)
-    assert all(abs(float(a) - float(b)) < 1e-12 for a, b in zip(ser.num_w, ser.den_w))   # num = den: H(z) = 1
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11):
+# HW6 P3/P4 y HW11 P1 estan en ..._pdf2_motor.py (PARCIALES, sin repetir aqui). Todas las pruebas de este fichero hacen la solucion en la prueba (A1/k1 y productos de datos, barridos de K para hallar el umbral de estabilidad, SymPy para la EDO, la recurrencia del desenfoque): son PARCIALES y no cuentan como resueltas por el motor.
+CATALOGO_REGLA11 = {k: "PARCIAL" for k in (
+    'HW1 P6',
+)}
+PARCIALES = set(CATALOGO_REGLA11)
 
+
+def test_catalogo_regla11_cuenta_honestamente():
+    assert len(PARCIALES) == 1

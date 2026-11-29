@@ -597,12 +597,17 @@ registra(Calculadora(
 
 def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = "300 K",
                             ancho_neutro: str | None = None, d: str | None = None,
-                            l_difusion: str | None = None):
+                            l_difusion: str | None = None, *, vt: str | None = None,
+                            area: str | None = None):
     """Carga almacenada, resistencia dinámica y capacidad de difusión.
 
     Con ``ancho_neutro`` (W′) y ``d`` (D de los minoritarios) se decide diodo
     corto o largo comparando W′ con ``l_difusion`` (L): en el corto, τF es el
     tiempo de tránsito ``τt = W′²/(2D)`` (§9.2.2); en el largo, la vida media.
+
+    ``vt``: kT/q del enunciado (si no, el de ``t``). ``area`` (diodo corto): perfil lineal de
+    minoritarios ``I = qAD·Δp(0)/W′``: exceso en el borde ``p_borde``, velocidad de inyección
+    ``v_borde = I/(qAΔp(0))`` y flujo que llega al contacto ``flujo_contacto = I/(qA)``.
     """
     calc = CALC["CI-CALC-capacidad-difusion"]
     regimen = "largo"
@@ -631,8 +636,24 @@ def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = 
     if min(tau, If, N) <= 0:
         raise EntradaInvalida("τF, IF y n deben ser > 0")
     tr = Traza()
+    VT_dato = _q(vt, "V", "kT/q") if vt is not None else None
+    if VT_dato is not None and VT_dato <= 0:
+        raise EntradaInvalida("kT/q > 0")
+    perfil = {}
+    if area is not None:
+        if regimen != "corto":
+            raise EntradaInvalida("el perfil por el área solo se calcula en el diodo corto (W′ y D)")
+        A = _leer(area, "area", "A")
+        if A <= 0:
+            raise EntradaInvalida("A > 0")
+        with con_precision():
+            p0 = If * wn / (Q_C * A * dd)
+            perfil = {"p_borde": p0, "v_borde": If / (Q_C * A * p0), "flujo_contacto": If / (Q_C * A)}
+            # segundo camino: la carga del triángulo q·A·p0·W′/2 es I·τt
+            if not _cerca(Q_C * A * p0 * wn / 2, If * wn * wn / (2 * dd), Decimal("1e-20")):
+                raise EntradaInvalida("perfil incoherente con τt (no debería ocurrir)")
     with con_precision():
-        vt = K_B * T / Q_C
+        vt = VT_dato if VT_dato is not None else K_B * T / Q_C
         q = If * tau
         rd = N * vt / If
         cd = tau / rd
@@ -651,7 +672,7 @@ def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = 
         ok = _cerca(dq, cd, Decimal("1e-12")) and _cerca(cd * rd, tau, Decimal("1e-24"))
     det = "C_d = dQ/dV numérica y C_d·r_d = τ_F cuadran" if ok else "DIFIERE"
     return _res(calc, "C_d = τ_F/r_d", {"Q": q, "rd": rd, "Cd": cd, "VT": vt,
-                                         "tauF": tau, "regimen": regimen},
+                                         "tauF": tau, "regimen": regimen, **perfil},
                 f"τF={tau_f}, IF={i_f}", tr, ok, det, "F",
                 hipotesis=("inyección baja",
                            "diodo corto: τF = τt = W′²/(2D)" if regimen == "corto"
@@ -1468,3 +1489,69 @@ __all__ = [
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
     "calc_mos_q_rs", "calc_mos_ron", "calc_mos_subumbral", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]
+
+
+# ---------------------------------------------------------------------------
+# 2026-11-29: escalado de r_d y C_d de un diodo ideal muy asimétrico (base corta)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-escalado-diodo", "dispositivos", "Escalado de r_d y C_d al cambiar área, dopado o espesor",
+    (("rd", "ohm"), ("Cd", "F"), ("cambio", "txt"), ("factor", "1"), ("a_igual", "txt")),
+    ("rd", "Cd", "I_relativa", "tau_relativa"),
+    "diodo ideal dominado por el lado poco dopado y de base corta: I_S ∝ A·n_i²·D/(N·W′), τ_t = W′²/(2D); "
+    "r_d = V_T/I, C_d = τ_t·I/V_T",
+    "C_d de difusión dominante (la de vaciamiento despreciable); base corta (W′ ≪ L); inyección baja",
+    "calc_is_diodo + calc_capacidad_difusion con un diodo físico sembrado y escalado", "DE"))
+
+
+def calc_escalado_diodo(rd: str, cd: str, cambio: str, factor: str, a_igual: str):
+    """r_d y C_d del diodo modificado (área, dopado del lado poco dopado o su espesor por ``factor``),
+    polarizado a la misma ``corriente`` o a la misma ``tension`` que el original."""
+    calc = CALC["CI-CALC-escalado-diodo"]
+    RD, CD = _q(rd, "ohm", "r_d"), _q(cd, "F", "C_d")
+    F = _num(factor, "factor")
+    cambio, a_igual = cambio.strip().lower(), a_igual.strip().lower().replace("ó", "o")
+    if cambio not in ("area", "área", "dopado", "espesor") or a_igual not in ("corriente", "tension"):
+        raise EntradaInvalida("cambio: area, dopado o espesor; a_igual: corriente o tension")
+    if min(RD, CD, F) <= 0:
+        raise EntradaInvalida("r_d, C_d y el factor deben ser > 0")
+    cambio = "area" if cambio == "área" else cambio
+    tr = Traza()
+    with con_precision():
+        # I_S ∝ A/(N·W′); τ_t ∝ W′²
+        k_is = {"area": F, "dopado": 1 / F, "espesor": 1 / F}[cambio]
+        k_tau = F * F if cambio == "espesor" else Decimal(1)
+        k_i = k_is if a_igual == "tension" else Decimal(1)
+        rd_n = RD / k_i
+        cd_n = CD * k_tau * k_i
+        tr.anade("escalado", "I_S ∝ A·n_i²·D/(N·W′); τ_t = W′²/(2D); r_d = V_T/I; C_d = τ_t/r_d",
+                 despues=f"I × {k_i}, τ_t × {k_tau}: r_d = {rd_n} Ω, C_d = {cd_n} F",
+                 motivo="a igual tensión la corriente sigue a I_S; a igual corriente r_d no cambia")
+    # segundo camino: un diodo físico sembrado (sus valores no importan: solo los cocientes)
+    # muy asimétrico de verdad: el término del lado n+ queda en ~1e-11 del total
+    base = dict(dn="10 cm2/s", dp="10 cm2/s", ln="100 um", lp="1 cm", na="1e17 cm^-3", nd="1e24 cm^-3",
+                area="1e-8 cm2", wp="1 um", wn="1 cm")
+    mod = dict(base)
+    if cambio == "area":
+        mod["area"] = f"{Decimal('1e-8') * F} cm2"
+    elif cambio == "dopado":
+        mod["na"] = f"{Decimal('1e17') * F} cm^-3"
+    else:
+        mod["wp"] = f"{F} um"
+    def corriente(d):
+        return calc_is_diodo(d["dn"], d["dp"], d["ln"], d["lp"], d["na"], d["nd"], d["area"],
+                             ni="1e10 cm^-3", wp=d["wp"], wn=d["wn"], v="0.6 V").valor["I"]
+    i0, i1 = corriente(base), corriente(mod)
+    i_rel = i1 / i0 if a_igual == "tension" else Decimal(1)
+    c0 = calc_capacidad_difusion(None, f"{i0} A", ancho_neutro=base["wp"], d=base["dn"])
+    c1 = calc_capacidad_difusion(None, f"{i0 * i_rel} A", ancho_neutro=mod["wp"], d=mod["dn"])
+    rd2 = RD * c1.valor["rd"] / c0.valor["rd"]
+    cd2 = CD * c1.valor["Cd"] / c0.valor["Cd"]
+    tol = Decimal("1e-8")
+    ok = abs(rd2 - rd_n) <= tol * rd_n and abs(cd2 - cd_n) <= tol * cd_n
+    det = f"diodo sembrado: r_d = {rd2} Ω, C_d = {cd2} F"
+    return _res(calc, "r_d = V_T/I, C_d = τ_t·I/V_T", {"rd": rd_n, "Cd": cd_n, "I_relativa": k_i, "tau_relativa": k_tau},
+                f"rd={rd}, Cd={cd}, {cambio} × {factor} a igual {a_igual}", tr, ok,
+                det if ok else "DIFIERE: " + det, "Ω/F",
+                hipotesis=("diodo ideal muy asimétrico", "base corta", "C_d de difusión dominante"))

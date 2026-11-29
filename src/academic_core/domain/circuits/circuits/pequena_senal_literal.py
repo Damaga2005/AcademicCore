@@ -95,6 +95,9 @@ def modelo_pequena_senal(circuito: Circuit, senal, parametros: dict | None = Non
             sust.append(f"{c.ref} → circuito abierto (fuente de continua anulada)")
         elif t in ("M", "Q"):
             p = parametros.get(c.ref.upper())
+            if p and "gm" not in p and ("ic" in p or "id" in p):
+                p = parametros_de_polarizacion(c.ref, t, p)
+                sust.append(f"{c.ref}: {p['_cuenta']}")
             if not p or "gm" not in p:
                 raise EntradaInvalida(f"{c.ref}: falta gm (y rpi si es un BJT) para la pequeña señal")
             if t == "M":
@@ -132,4 +135,57 @@ def modelo_pequena_senal(circuito: Circuit, senal, parametros: dict | None = Non
     return CircuitoPS(nuevo, simb, tuple(sust), nombres)
 
 
-__all__ = ["CircuitoPS", "modelo_pequena_senal"]
+def parametros_de_polarizacion(ref: str, tipo: str, p: dict) -> dict:
+    """``gm``, ``rπ`` y ``ro`` a partir del punto de trabajo que da el enunciado.
+
+    BJT: ``{"ic", "vt", "beta"[, "va"]}`` → ``gm = I_C/V_T``, ``rπ = β/gm``, ``ro = V_A/I_C``.
+    MOSFET (nivel 1, ``I_D = ½·μC_ox·(W/L)·V_ov²``): ``{"id", "mu_cox", "w_l"[, "lam"]}`` o
+    ``{"id", "k"}`` con ``k = μC_ox·W/L`` → ``gm = √(2·k·I_D)``, ``ro = 1/(λ·I_D)``.
+    Las cifras son texto con unidad («1 mA», «0.025 V», «50 V», «50 uA/V2»).
+    """
+    from fractions import Fraction
+    from decimal import Decimal
+    from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    from academic_core.domain.circuits.math.trig import decimal_sqrt
+    out: dict = {}
+    with con_precision():
+        if tipo == "Q":
+            falta = {"ic", "vt", "beta"} - set(p)
+            if falta:
+                raise EntradaInvalida(f"{ref}: para la pequeña señal desde la polarización faltan {sorted(falta)}")
+            ic, vt, beta = _q(p["ic"], "A", "I_C"), _q(p["vt"], "V", "kT/q"), _num(p["beta"], "β")
+            if min(ic, vt, beta) <= 0:
+                raise EntradaInvalida(f"{ref}: I_C, kT/q y β deben ser > 0")
+            gm = ic / vt
+            out = {"gm": Fraction(gm), "rpi": Fraction(beta / gm)}
+            cuenta = f"gm = I_C/V_T = {gm} S, rπ = β/gm = {beta / gm} Ω"
+            if "va" in p:
+                ro = _q(p["va"], "V", "V_A") / ic
+                out["ro"] = Fraction(ro)
+                cuenta += f", ro = V_A/I_C = {ro} Ω"
+        else:
+            if "id" not in p:
+                raise EntradaInvalida(f"{ref}: falta id")
+            i_d = _q(p["id"], "A", "I_D")
+            if "k" in p:
+                k = _leer(p["k"], "transconductancia", "μC_ox·W/L")
+            elif "mu_cox" in p and "w_l" in p:
+                k = _leer(p["mu_cox"], "transconductancia", "μC_ox") * _num(p["w_l"], "W/L")
+            else:
+                raise EntradaInvalida(f"{ref}: falta k (o mu_cox y w_l)")
+            if i_d <= 0 or k <= 0:
+                raise EntradaInvalida(f"{ref}: I_D y k deben ser > 0")
+            gm = decimal_sqrt(2 * k * i_d)
+            out = {"gm": Fraction(gm)}
+            cuenta = f"gm = √(2·k·I_D) = {gm} S"
+            if "lam" in p and _num(p["lam"], "λ") > 0:
+                ro = 1 / (_num(p["lam"], "λ") * i_d)
+                out["ro"] = Fraction(ro)
+                cuenta += f", ro = 1/(λ·I_D) = {ro} Ω"
+    out["_cuenta"] = cuenta
+    return out
+
+
+__all__ = ["CircuitoPS", "modelo_pequena_senal", "parametros_de_polarizacion"]

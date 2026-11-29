@@ -58,7 +58,7 @@ def _num(txt: str, que: str) -> Decimal:
 registra(Calculadora(
     "CI-CALC-semiconductor", "dispositivos", "Si intrínseco y dopado",
     (("T", "K"), ("Nd", "1"), ("Na", "1")),
-    ("ni", "n", "p", "rho"),
+    ("ni", "n", "p", "rho", "sigma"),
     "Si no degenerado, movilidades de libro",
     "equilibrio térmico, sin inyección", "bisección del nivel de Fermi + neutralidad",
     "DE"))
@@ -72,10 +72,13 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
     ``ni`` (m⁻³ a la temperatura dada), ``mu_n`` y ``mu_p`` (m²/V·s) son
     opcionales y sustituyen a las constantes de libro (1,5e16 m⁻³ a 300 K,
     0,135 y 0,048): los enunciados de otros textos usan 1e10 cm⁻³ o μp = 600.
+    ``nd``/``na`` pueden ser listas (varias impurezas del mismo tipo).
     """
     calc = CALC["CI-CALC-semiconductor"]
     T = _q(t, "K", "T")
-    Nd, Na = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)")
+    # varias impurezas del mismo tipo (p. ej. P y Sb): una lista, que suma el motor
+    Nd = sum((_num(x, "Nd (m⁻³)") for x in nd), Decimal(0)) if isinstance(nd, (list, tuple)) else _num(nd, "Nd (m⁻³)")
+    Na = sum((_num(x, "Na (m⁻³)") for x in na), Decimal(0)) if isinstance(na, (list, tuple)) else _num(na, "Na (m⁻³)")
     if T <= 0 or Nd < 0 or Na < 0:
         raise EntradaInvalida("T > 0, Nd y Na ≥ 0 (en m⁻³)")
     ni_dado = _num(ni, "ni (m⁻³)") if ni is not None else None
@@ -117,7 +120,7 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
         ok = ok and abs((n - p) - dif) <= max(abs(dif), Decimal(1)) * Decimal(
             "1e-24")
     return _res(calc, "n·p = ni²",
-                {"ni": ni, "n": n, "p": p, "rho": rho},
+                {"ni": ni, "n": n, "p": p, "rho": rho, "sigma": 1 / rho},
                 f"T={t}, Nd={nd}, Na={na}", tr, ok,
                 "bisección del nivel de Fermi y neutralidad cuadran" if ok else "DIFIERE",
                 "m⁻³/Ω·m")
