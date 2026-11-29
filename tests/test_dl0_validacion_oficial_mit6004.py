@@ -628,12 +628,117 @@ def test_dl3_esquema_oficial_dibujado_con_buses_etiquetas_y_constantes(cid, cons
     assert r.fallan == 0 and r.pasan == len(filas), f"{cid}: {r.sello}"
 
 
+# =====================================================================================
+# DL-6: calculadoras (tutorial 1 de 2009 y hoja L01 de 2017)
+# =====================================================================================
+# Cada caso llama a la calculadora pública con el enunciado y compara con la respuesta
+# impresa (2009) o manuscrita (2017). Las respuestas de 2017 se leyeron sobre las páginas
+# renderizadas (son escaneos). Tolerancia: ninguna (enteros y bits exactos).
+
+def _dl6(cid):
+    from academic_core.domain.digital.calc import bases as B
+    from academic_core.domain.digital.calc import codigos as C
+    from academic_core.domain.digital.calc import enteros as E
+    from academic_core.domain.digital.calc import varias as V
+    c2 = lambda v, n: E.codificar(v, n, "c2").datos
+    s = lambda a, b, n, r=False: E.suma_c2(a, b, n, r).datos
+    casos = {
+        "T01-P4A": lambda: "2^32 = 4294967296" in V.tamanos(32).valor,
+        "T01-P4B-CERO": lambda: c2(0, 32)["bits"] == "0" * 32,
+        "T01-P4B-MAX": lambda: c2(2**31 - 1, 32)["bits"] == "0" + "1" * 31 and E.rango(32)[1] == 2**31 - 1,
+        "T01-P4B-MIN": lambda: c2(-2**31, 32)["bits"] == "1" + "0" * 31 and E.rango(32)[0] == -2**31,
+        "T01-P4C-37": lambda: c2(37, 32)["hex"] == "00000025",
+        "T01-P4C-32768": lambda: c2(-32768, 32)["hex"] == "FFFF8000",
+        "T01-P4C-BIN": lambda: B.convertir("11011110101011011011111011101111", 2, 16).valor == "DEADBEEF",
+        "T01-P4D-1": lambda: s("13", "10", 6)["bits"] == "010111" and s("13", "10", 6)["valor"] == 23,
+        "T01-P4D-2": lambda: s("15", "18", 6, True)["bits"] == "111101" and c2(-18, 6)["bits"] == "101110",
+        "T01-P4D-3": lambda: s("27", "6", 6, True)["bits"] == "010101" and c2(-6, 6)["bits"] == "111010",
+        "T01-P4D-4": lambda: s("-6", "15", 6, True)["bits"] == "101011" and c2(-15, 6)["bits"] == "110001",
+        "T01-P4D-5": lambda: s("21", "-21", 6)["bits"] == "000000" and c2(-21, 6)["bits"] == "101011",
+        "T01-P4D-6": lambda: s("31", "12", 6)["bits"] == "101011" and s("31", "12", 6)["V"] == 1,
+        "T01-P5A": lambda: [C.paridad(b).datos["comprueba"] for b in (
+            "11101101111011011", "11011110101011110", "10111110111011110",
+            "00000000000000000")] == [False, True, False, True],
+        "T01-P5B-1": lambda: C.paridad_2d(["1011", "0110", "0011", "011"]).datos["corregido"]
+        == ["0011", "0110", "0011", "011"],
+        "T01-P5B-2": lambda: C.paridad_2d(["1100", "0000", "0101", "100"]).datos["estado"] == "sin errores",
+        "T01-P5B-3": lambda: C.paridad_2d(["000", "111", "10"]).datos["corregido"] == ["000", "101", "10"],
+        "T01-P5B-4": lambda: (C.paridad_2d(["0111", "1001", "0110", "100"]).datos["corregido"]
+                              == ["0110", "1001", "0110", "100"]
+                              and C.paridad_2d(["0111", "1001", "0110", "100"]).datos["posicion"][0] == "fila"),
+        "T01-P5D": lambda: C.codigo(["11000", "10100", "01100", "10010", "01010", "00110",
+                                     "10001", "01001", "00101", "00011"]).datos["dmin"] == 2,
+        "T01-P6B": lambda: C.posicion_por_fallos([0, 2, 3], 5).valor == "13",
+        "W17-L01-2A": lambda: c2(-21, 6)["bits"] == "101011",
+        "W17-L01-2B": lambda: c2(-51, 8)["hex"] == "CD",
+        "W17-L01-2C": lambda: E.decodificar(format(0xD6, "08b"), "c2").valor == "-42",
+        "W17-L01-2D": lambda: E.bits_necesarios(172).valor == "9",
+        "W17-L01-2E": lambda: s("0xB3", "0x47", 8)["hex"] == "FA" and s("0xB3", "0x47", 8)["V"] == 0,
+        "W17-L01-2F": lambda: s("0xB3", "0xB1", 8)["V"] == 1,
+        "W17-L01-2G": lambda: s("0xBB", "8", 8, True)["valor"] == -77,
+        "W17-L01-2H": lambda: E.rango(8)[0] == -128,
+        "W17-L01-2I-1": lambda: s("0xF0", "0x34", 8)["hex"] == "24",
+        "W17-L01-2I-2": lambda: s("0xF0", "0x80", 8)["hex"] == "70",
+        "W17-L01-2J": lambda: E.rango(5) == (-16, 15),
+        "W17-L01-2K": lambda: s("0b10101", "0b00011", 5, True)["valor"] == -14,
+        "W17-L01-4A": lambda: _cap(C.codigo(["000", "011", "101", "110"])) == (2, 1, 0),
+        "W17-L01-4B": lambda: {"11011", "01001"} <= set(
+            C.codigo(["00000", "11001", "10111", "01011"]).datos["ambiguas"]),
+        "W17-L01-4C": lambda: _cap(C.codigo(["11111", "01101", "00000"])) == (2, 1, 0),
+        "W17-L01-4D": lambda: _cap(C.codigo(["0101010", "1001100", "0110001", "1010010"])) == (4, 3, 1),
+        "W17-L01-4E": lambda: C.codigo(["00000", "11100", "11011", "10111"]).datos["corrige"] == 0,
+        "W17-L01-4F": lambda: (C.distancia("010010", "110101").valor == "4"
+                               and _cap(C.codigo(["010010", "110101"]))[1:] == (3, 1)),
+        "W17-L01-4G": lambda: C.codigo(_sudoku_todas()).datos["dmin"] == 4,
+        "W17-L01-4H": lambda: C.paridad_2d(["1011", "0111", "1101", "1111"], True).datos["estado"]
+        == "sin errores",
+        "W17-L01-4I": lambda: C.paridad_2d(["1011", "1101", "0111", "1011"], True).datos["posicion"]
+        == ("columna", 1),
+        "W17-L01-4J": lambda: C.paridad_2d(["0101", "0010", "1101", "1100"], True).datos["posicion"]
+        == ("dato", 0, 0),
+        "W17-L01-4K": lambda: C.paridad_2d(["0100", "1011", "0111", "0111"], True).datos["posicion"]
+        == ("esquina",),
+    }
+    return casos[cid]
+
+
+def _cap(r):
+    return r.datos["dmin"], r.datos["detecta"], r.datos["corrige"]
+
+
+def _sudoku_todas():
+    """Las 512 palabras válidas del código de la hoja L01 (3×3 datos, paridad impar por
+    filas, columnas y global), construidas por la definición del enunciado."""
+    out = []
+    for u in range(512):
+        d = [[(u >> (3 * i + j)) & 1 for j in range(3)] for i in range(3)]
+        filas = [r + [(sum(r) + 1) % 2] for r in d]
+        col = [(sum(d[i][j] for i in range(3)) + 1) % 2 for j in range(3)]
+        tot = (sum(sum(f) for f in filas) + sum(col) + 1) % 2
+        out.append("".join("".join(map(str, f)) for f in filas) + "".join(map(str, col)) + str(tot))
+    return out
+
+
+DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37", "T01-P4C-32768",
+           "T01-P4C-BIN", "T01-P4D-1", "T01-P4D-2", "T01-P4D-3", "T01-P4D-4", "T01-P4D-5",
+           "T01-P4D-6", "T01-P5A", "T01-P5B-1", "T01-P5B-2", "T01-P5B-3", "T01-P5B-4", "T01-P5D",
+           "T01-P6B", "W17-L01-2A", "W17-L01-2B", "W17-L01-2C", "W17-L01-2D", "W17-L01-2E",
+           "W17-L01-2F", "W17-L01-2G", "W17-L01-2H", "W17-L01-2I-1", "W17-L01-2I-2", "W17-L01-2J",
+           "W17-L01-2K", "W17-L01-4A", "W17-L01-4B", "W17-L01-4C", "W17-L01-4D", "W17-L01-4E",
+           "W17-L01-4F", "W17-L01-4G", "W17-L01-4H", "W17-L01-4I", "W17-L01-4J", "W17-L01-4K"]
+
+
+@pytest.mark.parametrize("cid", DL6_IDS)
+def test_dl6_calculadoras_frente_a_las_respuestas_oficiales(cid):
+    assert _dl6(cid)() is True, cid
+
+
 DL2_IDS = ({c[0] for c in MINIMAS}
            | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
               "W17-P10-A"}
            | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
-           | DL4_IDS | DL3_IDS)
+           | DL4_IDS | DL3_IDS | set(DL6_IDS))
 
 
 # =====================================================================================

@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: MIT
+"""Códigos de línea y texto ↔ bytes (§10).
+
+Códigos de línea: cada bit ocupa dos medios periodos; el resultado es la lista de niveles
+por medio bit (``+1``, ``0``, ``−1``) que la interfaz dibuja como forma de onda. Convenios
+(declarados, porque la literatura no es unánime):
+
+- NRZ unipolar: 1 → alto, 0 → bajo. NRZ-L polar: 1 → +, 0 → −. NRZ-I: un 1 cambia el
+  nivel al empezar el bit; un 0 lo mantiene (nivel inicial bajo).
+- RZ unipolar: 1 → alto la primera mitad y 0 la segunda; 0 → 0.
+- Manchester (IEEE 802.3): 0 = alto→bajo, 1 = bajo→alto a mitad de bit. Con
+  ``convenio="thomas"`` (G. E. Thomas), al revés.
+- Manchester diferencial: siempre hay transición a mitad de bit; un 0 añade otra al principio
+  del bit, un 1 no (nivel inicial bajo).
+- AMI: 0 → 0; los 1 alternan + y −.
+
+Cada código se **decodifica** de vuelta como verificación.
+
+Texto: UTF-8 con la plantilla de bits de cada carácter (0xxxxxxx, 110xxxxx 10xxxxxx, …); la
+decodificación rechaza secuencias mal formadas (continuaciones sueltas, formas largas,
+sustitutos U+D800–DFFF, fuera de U+10FFFF). Verificación: el códec UTF-8 de Python.
+"""
+
+from __future__ import annotations
+
+from academic_core.domain.digital.calc.comun import Resultado, bits_de, error, verificar
+
+CODIGOS_LINEA = ("nrz", "nrz_l", "nrz_i", "rz", "manchester", "manchester_dif", "ami")
+
+
+def codificar_linea(bits: str, codigo: str = "manchester", convenio: str = "ieee") -> Resultado:
+    b = bits_de(bits)
+    if codigo not in CODIGOS_LINEA:
+        raise error(f"código de línea desconocido «{codigo}» ({', '.join(CODIGOS_LINEA)})")
+    niveles: list[int] = []
+    nivel = -1 if codigo in ("nrz_i", "manchester_dif") else 0
+    signo_ami = 1
+    for x in b:
+        if codigo == "nrz":
+            niveles += [x, x]
+        elif codigo == "nrz_l":
+            v = 1 if x else -1
+            niveles += [v, v]
+        elif codigo == "nrz_i":
+            if x:
+                nivel = -nivel
+            niveles += [nivel, nivel]
+        elif codigo == "rz":
+            niveles += [x, 0]
+        elif codigo == "manchester":
+            alto_primero = (x == 0) if convenio == "ieee" else (x == 1)
+            niveles += [1, -1] if alto_primero else [-1, 1]
+        elif codigo == "manchester_dif":
+            if x == 0:
+                nivel = -nivel                      # transición al principio del bit
+            niveles += [nivel, -nivel]
+            nivel = -nivel                          # transición a mitad de bit
+        else:  # ami
+            if x:
+                niveles += [signo_ami, signo_ami]
+                signo_ami = -signo_ami
+            else:
+                niveles += [0, 0]
+    res = Resultado(f"{''.join(map(str, b))} en {codigo}", " ".join(_s(v) for v in niveles))
+    res.datos.update(niveles=niveles, codigo=codigo)
+    res.pasos.append("niveles por medio bit (+, 0, −): " + res.valor)
+    return verificar(res, decodificar_linea(niveles, codigo, convenio) == b,
+                     "decodificar los niveles devuelve los bits")
+
+
+def _s(v: int) -> str:
+    return "+" if v > 0 else "−" if v < 0 else "0"
+
+
+def decodificar_linea(niveles: list[int], codigo: str, convenio: str = "ieee") -> list[int]:
+    if len(niveles) % 2:
+        raise error("hacen falta dos niveles por bit")
+    pares = [(niveles[i], niveles[i + 1]) for i in range(0, len(niveles), 2)]
+    out: list[int] = []
+    if codigo == "nrz":
+        out = [a for a, _ in pares]
+    elif codigo == "nrz_l":
+        out = [1 if a > 0 else 0 for a, _ in pares]
+    elif codigo == "nrz_i":
+        prev = -1
+        for a, _ in pares:
+            out.append(int(a != prev))
+            prev = a
+    elif codigo == "rz":
+        out = [int(a > 0) for a, _ in pares]
+    elif codigo == "manchester":
+        for a, b in pares:
+            if a == b:
+                raise error("Manchester sin transición a mitad de bit")
+            bajo_alto = a < b
+            out.append(int(bajo_alto) if convenio == "ieee" else int(not bajo_alto))
+    elif codigo == "manchester_dif":
+        prev = -1
+        for a, b in pares:
+            if a == b:
+                raise error("Manchester diferencial sin transición a mitad de bit")
+            out.append(0 if a != prev else 1)
+            prev = b
+    elif codigo == "ami":
+        out = [int(a != 0) for a, _ in pares]
+    else:
+        raise error(f"código de línea desconocido «{codigo}»")
+    return out
+
+
+def _plantilla(cp: int) -> tuple[str, list[int]]:
+    if cp < 0x80:
+        return "0xxxxxxx", [cp]
+    if cp < 0x800:
+        return "110xxxxx 10xxxxxx", [0xC0 | cp >> 6, 0x80 | cp & 0x3F]
+    if cp < 0x10000:
+        return "1110xxxx 10xxxxxx 10xxxxxx", [0xE0 | cp >> 12, 0x80 | (cp >> 6) & 0x3F,
+                                              0x80 | cp & 0x3F]
+    return "11110xxx 10xxxxxx 10xxxxxx 10xxxxxx", [0xF0 | cp >> 18, 0x80 | (cp >> 12) & 0x3F,
+                                                   0x80 | (cp >> 6) & 0x3F, 0x80 | cp & 0x3F]
+
+
+def texto_a_bytes(texto: str) -> Resultado:
+    if not isinstance(texto, str) or not texto:
+        raise error("escribe un texto")
+    if len(texto) > 4096:
+        raise error("como mucho 4096 caracteres")
+    res = Resultado(f"«{texto}» en UTF-8", "")
+    todos: list[int] = []
+    for ch in texto:
+        cp = ord(ch)
+        if 0xD800 <= cp <= 0xDFFF:
+            raise error(f"U+{cp:04X} es un sustituto: no es un carácter")
+        plant, bs = _plantilla(cp)
+        todos += bs
+        ascii_ = " (ASCII)" if cp < 0x80 else ""
+        res.pasos.append(f"«{ch}» U+{cp:04X} = {cp}{ascii_}: plantilla {plant} → "
+                         + " ".join(f"{b:08b}" for b in bs) + " = " + " ".join(f"{b:02X}" for b in bs))
+    res.valor = " ".join(f"{b:02X}" for b in todos)
+    res.datos.update(bytes=todos, binario=" ".join(f"{b:08b}" for b in todos),
+                     decimal=" ".join(str(b) for b in todos))
+    return verificar(res, bytes(todos) == texto.encode("utf-8"), "códec UTF-8 de Python")
+
+
+def bytes_a_texto(hexa: str) -> Resultado:
+    s = str(hexa).replace(" ", "")
+    try:
+        data = list(bytes.fromhex(s))
+    except ValueError:
+        raise error("escribe bytes en hexadecimal (pares de cifras 0-9A-F)") from None
+    res = Resultado("UTF-8 a texto", "")
+    i, chars = 0, []
+    while i < len(data):
+        b0 = data[i]
+        if b0 < 0x80:
+            n, cp = 1, b0
+        elif 0xC0 <= b0 < 0xE0:
+            n, cp = 2, b0 & 0x1F
+        elif 0xE0 <= b0 < 0xF0:
+            n, cp = 3, b0 & 0x0F
+        elif 0xF0 <= b0 < 0xF8:
+            n, cp = 4, b0 & 0x07
+        else:
+            raise error(f"byte {i}: {b0:02X} no puede empezar un carácter (continuación suelta "
+                        "o byte inválido)")
+        if i + n > len(data):
+            raise error(f"byte {i}: el carácter está incompleto")
+        for k in range(1, n):
+            c = data[i + k]
+            if c & 0xC0 != 0x80:
+                raise error(f"byte {i + k}: {c:02X} debería ser 10xxxxxx")
+            cp = (cp << 6) | (c & 0x3F)
+        minimo = (0, 0, 0x80, 0x800, 0x10000)[n]
+        if cp < minimo:
+            raise error(f"byte {i}: forma larga (overlong) de U+{cp:04X}")
+        if 0xD800 <= cp <= 0xDFFF or cp > 0x10FFFF:
+            raise error(f"byte {i}: U+{cp:04X} no es un carácter válido")
+        chars.append(chr(cp))
+        res.pasos.append(" ".join(f"{b:02X}" for b in data[i:i + n]) + f" → U+{cp:04X} «{chr(cp)}»")
+        i += n
+    res.valor = "".join(chars)
+    try:
+        ok = bytes(data).decode("utf-8") == res.valor
+    except UnicodeDecodeError:
+        ok = False
+    return verificar(res, ok, "códec UTF-8 de Python")
+
+
+__all__ = ["CODIGOS_LINEA", "bytes_a_texto", "codificar_linea", "decodificar_linea", "texto_a_bytes"]

@@ -30,13 +30,29 @@ shown for it.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QThreadPool, Qt
+from PySide6.QtCore import Qt, QThreadPool
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
+    QAbstractItemView,
+    QComboBox,
+    QFileDialog,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
 
-from academic_core.application.digital_service import EDGES, MAX_TRACE_FILE_BYTES, AnalyzerRequest
+from academic_core.application.digital_service import (
+    EDGES,
+    MAX_TRACE_FILE_BYTES,
+    AnalyzerRequest,
+)
 from academic_core.application.explain_service import transition_explanation
 from academic_core.ui.errors import show_ui_error, show_value
 from academic_core.ui.state import UiState
@@ -66,6 +82,7 @@ class LogicAnalyzerPanel(QWidget):
         self.state = UiState.IDLE
         self.pool = QThreadPool(self)
         from PySide6.QtWidgets import QSplitter
+
         from academic_core.ui.workspace import PageHeader, Panel
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -234,6 +251,11 @@ class LogicAnalyzerPanel(QWidget):
         from academic_core.ui.digital_check_view import DigitalCheckView
         self.check = DigitalCheckView(diseno=lambda: self.editor.canvas.design)
         self.tabs.addTab(self.check, "Comprobación")
+        from academic_core.ui.digital_calc_view import DigitalCalcView
+        self.calc = DigitalCalcView(diseno=lambda: self.editor.canvas.design)
+        self.calc.enviar_bits.connect(self._bits_al_circuito)
+        self.calc.enviar_expr.connect(self._expr_al_algebra)
+        self.tabs.addTab(self.calc, "Calculadoras")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture
@@ -260,6 +282,20 @@ class LogicAnalyzerPanel(QWidget):
         """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""
         self.editor.canvas.set_design(design)
         self.tabs.setCurrentWidget(self.editor)
+
+    def _bits_al_circuito(self, bits: str) -> None:
+        """DL-6: un resultado en bits pasa al editor como entrada con ese patrón de estímulo."""
+        c = self.editor.canvas
+        x = 1 + 4 * sum(1 for e in c.design.elements.values() if e["type"] == "INPUT")
+        eid = c.place("INPUT", 1, x)
+        if eid:
+            c._do("Patrón desde la calculadora", c.design.set_stimulus, eid, mode="pattern",
+                  states=bits.replace("0", "L").replace("1", "H"))
+        self.tabs.setCurrentWidget(self.editor)
+
+    def _expr_al_algebra(self, expr: str) -> None:
+        self.algebra.entrada.setText(expr)
+        self.tabs.setCurrentWidget(self.algebra)
 
     def _design_applied(self, key: str) -> None:
         self._fill_demos()

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-6: calculadoras
+
+- `domain/digital/calc/` (exacto, sin `float`): conversor de bases 2–36 con parte
+  fraccionaria y periodo exacto; aritmética en cualquier base con acarreos; signo-magnitud,
+  C1, C2 y exceso K con extensión de signo; suma/resta en C2 bit a bit con banderas C/V/N/Z;
+  suma-desplazamiento, Booth radix-2 y radix-4, división restauradora y no restauradora;
+  Gray; BCD (8421, Aiken, exceso 3, 2-de-5) y suma con +6; paridad simple y por filas y
+  columnas; Hamming general, (7,4) y SECDED; distancia y capacidad de un código; CRC
+  paramétrico por LFSR (catálogo CRC-8/16/32); checksum; coma fija Qm.n; IEEE 754
+  half/single/double/bfloat16/quad con `Fraction`, 5 modos de redondeo, banderas y
+  operaciones; códigos de línea; UTF-8; tamaños, memoria, dimensionado, reloj, f_max con hold,
+  bus; lógica proposicional; costes y camino crítico del circuito; convertidor de expresión.
+- Cada resultado trae pasos y un sello de verificación por un segundo camino (en parte
+  `mathlab.bases`, `mathlab.codigos` y `mathlab.discreta`, reutilizados sin duplicar).
+- Pestaña «Calculadoras» (34) con historial, copiar y enviar el resultado al circuito (patrón
+  de estímulo) o al álgebra.
+- Defecto encontrado por la propia autocomprobación: Booth radix-2 desbordaba con el
+  multiplicando más negativo; el registro A tiene ahora n + 1 bits.
+- Regla 11: 43 casos nuevos (6.004 2009 tutorial 1, 2017 hoja L01): coinciden todos. Catálogo:
+  119 casos, 118 coinciden, 1 discrepa (W17-P10-C).
+- Solape declarado con `mathlab/ieee754.py` (no se toca). 17 de 18 mutaciones detectadas (la
+  otra, equivalente). Regresión dirigida de 64 ficheros: 2380 passed, 1 xfailed. Suite
+  completa y CI: no ejecutadas. Matriz: `docs/labs/DIGITAL_DL6_MATRIX.md`.
+
 ## 2026-11-28 - Diseño Digital, DL-3: enrutado, enumeración del aplanado y medidas
 
 - Enrutado automático (`ui/digital_geometria.enrutar`): A* en rejilla de media celda; los

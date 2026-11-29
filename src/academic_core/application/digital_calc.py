@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: MIT
+"""Fachada de las calculadoras de DL-6 (§10): registro, formularios declarativos e historial.
+
+Cada calculadora se describe con un :class:`Calc` (id, título, grupo, campos y función); la
+pestaña «Calculadoras» construye el formulario a partir de los campos, llama a
+:func:`calcular` y guarda cada resultado en un :class:`Historial`. Los resultados que son
+bits se pueden **enviar al circuito** (como patrón de estímulo de una entrada nueva) y los
+que son expresiones, **al álgebra**.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from academic_core.domain.digital.calc import (
+    bases,
+    codigos,
+    enteros,
+    ieee754,
+    lineas,
+    varias,
+)
+from academic_core.domain.digital.calc import multiplicacion as mult
+from academic_core.domain.digital.calc.comun import Resultado, error
+
+#: (clave, etiqueta, tipo, valor por defecto[, opciones]) — tipo: texto, entero, opcion, si_no
+Campo = tuple
+
+
+@dataclass(frozen=True)
+class Calc:
+    id: str
+    titulo: str
+    grupo: str
+    campos: tuple[Campo, ...]
+    fn: Callable[..., Resultado]
+    ayuda: str = ""
+    circuito: bool = False           # recibe el diseño del editor como ``diseno``
+
+
+_REP = tuple((k, enteros.NOMBRE[k]) for k in enteros.REPRESENTACIONES)
+_FMT = tuple((k, k) for k in ieee754.FORMATOS)
+_MOD = (("rne", "al más cercano, empates al par"), ("rna", "al más cercano, empates lejos de 0"),
+        ("rtz", "hacia cero"), ("rup", "hacia +∞"), ("rdn", "hacia −∞"))
+
+
+def _lista(texto: str) -> list[str]:
+    return [x for x in str(texto).replace(",", " ").replace(";", " ").split() if x]
+
+
+def _tiempos(texto: str) -> dict:
+    out = {}
+    for par in _lista(texto):
+        if "=" not in par:
+            raise error(f"retardo «{par}»: escribe TIPO=valor")
+        k, v = par.split("=", 1)
+        out[k.strip().upper()] = v.strip()
+    return out
+
+
+def _filas(texto: str) -> list[str]:
+    return [x.strip() for x in str(texto).replace(";", "\n").replace("/", "\n").splitlines() if x.strip()]
+
+
+CALCULADORAS: tuple[Calc, ...] = (
+    Calc("bases", "Conversor de bases", "Números",
+         (("numero", "Número", "texto", "0.1"), ("origen", "Base de origen", "entero", 10),
+          ("destino", "Base de destino", "entero", 2), ("cifras", "Máx. cifras fraccionarias", "entero", 32)),
+         lambda numero, origen, destino, cifras: bases.convertir(numero, origen, destino, cifras),
+         "Partes fraccionarias con periodo exacto: 0.1 → 0.0(0011)"),
+    Calc("aritmetica", "Aritmética en cualquier base", "Números",
+         (("a", "Primer número", "texto", "1011"), ("op", "Operación", "opcion", "+",
+          (("+", "+"), ("-", "−"), ("*", "×"), ("/", "÷"))), ("b", "Segundo número", "texto", "0110"),
+          ("base", "Base", "entero", 2)),
+         lambda a, op, b, base: bases.aritmetica(a, b, op, base)),
+    Calc("codificar", "Representar un entero", "Enteros con signo",
+         (("valor", "Valor", "texto", "-21"), ("bits", "Bits", "entero", 6),
+          ("rep", "Representación", "opcion", "c2", _REP), ("k", "Exceso K (vacío: 2^(n−1))", "texto", "")),
+         lambda valor, bits, rep, k: enteros.codificar(valor, bits, rep, k or None)),
+    Calc("decodificar", "Leer un patrón", "Enteros con signo",
+         (("bits", "Patrón de bits", "texto", "11010110"), ("rep", "Representación", "opcion", "c2", _REP),
+          ("k", "Exceso K (vacío: 2^(n−1))", "texto", "")),
+         lambda bits, rep, k: enteros.decodificar(bits, rep, k or None)),
+    Calc("tabla_rep", "Todas las representaciones", "Enteros con signo",
+         (("valor", "Valor", "texto", "-5"), ("bits", "Bits", "entero", 4)),
+         lambda valor, bits: enteros.tabla(valor, bits)),
+    Calc("extension", "Extensión de signo", "Enteros con signo",
+         (("bits", "Patrón", "texto", "1011"), ("m", "Bits nuevos", "entero", 8),
+          ("rep", "Representación", "opcion", "c2", _REP[:4])),
+         lambda bits, m, rep: enteros.extender(bits, m, rep)),
+    Calc("suma_c2", "Suma/resta en C2 con banderas", "Enteros con signo",
+         (("a", "a (decimal, 0x… o 0b…)", "texto", "0xB3"), ("op", "Operación", "opcion", "+",
+          (("+", "+"), ("-", "−"))), ("b", "b", "texto", "0x47"), ("bits", "Bits", "entero", 8)),
+         lambda a, op, b, bits: enteros.suma_c2(a, b, bits, op == "-")),
+    Calc("bits_necesarios", "Bits necesarios", "Enteros con signo",
+         (("valor", "Valor", "texto", "172"), ("signo", "Con signo (C2)", "si_no", True)),
+         lambda valor, signo: enteros.bits_necesarios(valor, signo)),
+    Calc("multiplicar", "Multiplicación (Booth / suma-desplazamiento)", "Multiplicación y división",
+         (("a", "Multiplicando", "texto", "-3"), ("b", "Multiplicador", "texto", "5"),
+          ("bits", "Bits", "entero", 4), ("metodo", "Método", "opcion", "booth2",
+          (("booth2", "Booth radix-2"), ("booth4", "Booth radix-4"), ("suma", "suma-desplazamiento (sin signo)")))),
+         lambda a, b, bits, metodo: (mult.suma_desplazamiento(a, b, bits) if metodo == "suma"
+                                     else mult.booth(a, b, bits, 4 if metodo == "booth4" else 2))),
+    Calc("dividir", "División (restauradora / no restauradora)", "Multiplicación y división",
+         (("a", "Dividendo", "texto", "13"), ("b", "Divisor", "texto", "3"), ("bits", "Bits", "entero", 4),
+          ("metodo", "Método", "opcion", "rest", (("rest", "restauradora"), ("norest", "no restauradora")))),
+         lambda a, b, bits, metodo: mult.division(a, b, bits, metodo == "rest")),
+    Calc("gray", "Código Gray", "Códigos",
+         (("bits", "Bits (o n para la lista)", "texto", "1011"), ("dir", "Sentido", "opcion", "a_gray",
+          (("a_gray", "binario → Gray"), ("a_bin", "Gray → binario"), ("lista", "lista reflejada de n bits")))),
+         lambda bits, dir: (codigos.bin_a_gray(bits) if dir == "a_gray" else
+                            codigos.gray_a_bin(bits) if dir == "a_bin" else codigos.lista_gray(bits))),
+    Calc("bcd", "BCD", "Códigos",
+         (("numero", "Número decimal", "texto", "1995"), ("codigo", "Código", "opcion", "8421",
+          (("8421", "8421 natural"), ("aiken", "Aiken (2421)"), ("exceso3", "exceso 3"), ("2de5", "2-de-5 (7-4-2-1-0)")))),
+         lambda numero, codigo: codigos.bcd(numero, codigo)),
+    Calc("suma_bcd", "Suma BCD (corrección +6)", "Códigos",
+         (("a", "a", "texto", "58"), ("b", "b", "texto", "67")),
+         lambda a, b: codigos.suma_bcd(a, b)),
+    Calc("paridad", "Paridad", "Detección y corrección",
+         (("bits", "Bits", "texto", "1011001"), ("tipo", "Paridad", "opcion", "par", (("par", "par"), ("impar", "impar")))),
+         lambda bits, tipo: codigos.paridad(bits, tipo == "impar")),
+    Calc("paridad_2d", "Paridad por filas y columnas", "Detección y corrección",
+         (("filas", "Filas (separadas por / o ;), la última es la de paridad", "texto", "1011 / 0110 / 0011 / 011"),
+          ("tipo", "Paridad", "opcion", "par", (("par", "par"), ("impar", "impar")))),
+         lambda filas, tipo: codigos.paridad_2d(_filas(filas), tipo == "impar")),
+    Calc("hamming", "Hamming (codificar / decodificar)", "Detección y corrección",
+         (("bits", "Bits", "texto", "1011"), ("accion", "Acción", "opcion", "codificar",
+          (("codificar", "codificar datos"), ("decodificar", "decodificar palabra"))),
+          ("secded", "Extendido (SECDED)", "si_no", False)),
+         lambda bits, accion, secded: (codigos.hamming_codificar(bits, secded) if accion == "codificar"
+                                       else codigos.hamming_decodificar(bits, secded))),
+    Calc("distancia", "Distancia y capacidad de un código", "Detección y corrección",
+         (("palabras", "Palabras (2 = distancia; más = código)", "texto", "010010 110101"),),
+         lambda palabras: (codigos.distancia(*_lista(palabras)) if len(_lista(palabras)) == 2
+                           else codigos.codigo(_lista(palabras)))),
+    Calc("crc", "CRC", "Detección y corrección",
+         (("mensaje", "Mensaje", "texto", "123456789"), ("formato", "Formato", "opcion", "texto",
+          (("texto", "texto (UTF-8)"), ("hex", "bytes en hex"), ("bits", "bits"))),
+          ("preset", "CRC", "opcion", "CRC-32", tuple((k, k) for k in codigos.CRC_PRESETS) + (("", "a medida"),)),
+          ("ancho", "Anchura (a medida)", "entero", 8), ("poli", "Polinomio sin el bit alto (a medida, hex)", "texto", "0x07")),
+         lambda mensaje, formato, preset, ancho, poli: (codigos.crc(mensaje, formato, preset=preset) if preset
+                                                         else codigos.crc(mensaje, formato, ancho, int(str(poli), 0)))),
+    Calc("checksum", "Checksum de Internet (16 bits)", "Detección y corrección",
+         (("palabras", "Palabras en hex", "texto", "4500 0073 0000 4000 4011 0000 C0A8 0001 C0A8 00C7"),),
+         lambda palabras: codigos.checksum(palabras)),
+    Calc("coma_fija", "Coma fija Qm.n", "Coma fija y flotante",
+         (("valor", "Valor", "texto", "0.1"), ("m", "m (bits enteros, sin el signo)", "entero", 0),
+          ("n", "n (bits fraccionarios)", "entero", 7), ("signo", "Con signo", "si_no", True),
+          ("redondeo", "Redondeo", "opcion", "par", tuple((k, k) for k in varias.REDONDEOS)),
+          ("desb", "Desbordamiento", "opcion", "saturar", (("saturar", "saturar"), ("envolver", "envolver")))),
+         lambda valor, m, n, signo, redondeo, desb: varias.coma_fija(valor, m, n, signo, redondeo, desb)),
+    Calc("ieee_cod", "IEEE 754: decimal → bits", "Coma fija y flotante",
+         (("valor", "Valor (decimal exacto, inf, nan, -0)", "texto", "0.1"),
+          ("formato", "Formato", "opcion", "single", _FMT), ("modo", "Redondeo", "opcion", "rne", _MOD)),
+         lambda valor, formato, modo: ieee754.codificar(valor, formato, modo)),
+    Calc("ieee_dec", "IEEE 754: bits → decimal exacto", "Coma fija y flotante",
+         (("bits", "Patrón (0x… o binario)", "texto", "0x3DCCCCCD"), ("formato", "Formato", "opcion", "single", _FMT)),
+         lambda bits, formato: ieee754.decodificar(bits, formato)),
+    Calc("ieee_op", "IEEE 754: operación", "Coma fija y flotante",
+         (("a", "a", "texto", "0.1"), ("op", "Operación", "opcion", "+", (("+", "+"), ("-", "−"), ("*", "×"), ("/", "÷"))),
+          ("b", "b", "texto", "0.2"), ("formato", "Formato", "opcion", "double", _FMT),
+          ("modo", "Redondeo", "opcion", "rne", _MOD)),
+         lambda a, op, b, formato, modo: ieee754.operacion(a, b, op, formato, modo)),
+    Calc("linea", "Códigos de línea", "Transmisión y texto",
+         (("bits", "Bits", "texto", "1011001"), ("codigo", "Código", "opcion", "manchester",
+          tuple((k, k) for k in lineas.CODIGOS_LINEA)), ("convenio", "Manchester", "opcion", "ieee",
+          (("ieee", "IEEE 802.3 (0 = alto→bajo)"), ("thomas", "G. E. Thomas")))),
+         lambda bits, codigo, convenio: lineas.codificar_linea(bits, codigo, convenio)),
+    Calc("utf8", "Texto ↔ UTF-8", "Transmisión y texto",
+         (("texto", "Texto (o bytes en hex)", "texto", "Año €"), ("dir", "Sentido", "opcion", "a_bytes",
+          (("a_bytes", "texto → bytes"), ("a_texto", "bytes (hex) → texto")))),
+         lambda texto, dir: lineas.texto_a_bytes(texto) if dir == "a_bytes" else lineas.bytes_a_texto(texto)),
+    Calc("tamanos", "Tamaños y rangos", "Tamaños y tiempos",
+         (("bits", "Bits", "entero", 8),), lambda bits: varias.tamanos(bits)),
+    Calc("memoria", "Memoria: líneas de dirección y capacidad", "Tamaños y tiempos",
+         (("palabras", "Palabras", "entero", 65536), ("ancho", "Bits por palabra", "entero", 8)),
+         lambda palabras, ancho: varias.memoria(palabras, ancho)),
+    Calc("dimensionado", "Biestables y contadores", "Tamaños y tiempos",
+         (("estados", "Estados (o módulo)", "entero", 10),), lambda estados: varias.dimensionado(estados)),
+    Calc("reloj", "Frecuencia ↔ periodo", "Tamaños y tiempos",
+         (("valor", "Frecuencia (MHz…) o periodo (ns…)", "texto", "250MHz"),
+          ("t_alto", "Tiempo en alto (opcional)", "texto", "")),
+         lambda valor, t_alto: (varias.reloj(frecuencia=valor, t_alto=t_alto or None)
+                                if str(valor).strip().endswith("Hz")
+                                else varias.reloj(periodo=valor, t_alto=t_alto or None))),
+    Calc("fmax", "Frecuencia máxima (setup y hold)", "Tamaños y tiempos",
+         (("pd_reg", "t_pd del registro", "texto", "1ns"), ("logica", "t_pd de la lógica", "texto", "3ns"),
+          ("setup", "t_setup", "texto", "1ns"), ("cd_reg", "t_cd del registro (opcional)", "texto", ""),
+          ("cd_log", "t_cd de la lógica (opcional)", "texto", ""), ("hold", "t_hold (opcional)", "texto", "")),
+         lambda pd_reg, logica, setup, cd_reg, cd_log, hold: varias.frecuencia_maxima(
+             pd_reg, logica, setup, cd_reg or None, cd_log or None, hold or None)),
+    Calc("bus", "Ancho de banda de un bus", "Tamaños y tiempos",
+         (("ancho", "Bits", "entero", 64), ("f", "Frecuencia", "texto", "100MHz"),
+          ("t", "Transferencias por ciclo", "entero", 1)),
+         lambda ancho, f, t: varias.ancho_de_banda(ancho, f, t)),
+    Calc("costes", "Costes del circuito del editor", "Circuito del editor", (),
+         lambda diseno: varias.costes(*diseno.datos_planos()),
+         "Puertas, entradas de puerta y transistores CMOS estimados", circuito=True),
+    Calc("retardo", "Camino crítico del circuito del editor", "Circuito del editor",
+         (("tiempos", "Retardos por tipo (p. ej. AND=2 OR=2 XOR=3; vacío: 1)", "texto", ""),),
+         lambda tiempos, diseno: varias.retardo(*diseno.datos_planos(), _tiempos(tiempos)),
+         circuito=True),
+    Calc("logica", "Lógica proposicional", "Lógica y expresiones",
+         (("formula", "Fórmula (→ ↔ ¬ ∧ ∨ o -> <-> ~ & |)", "texto", "(A -> B) <-> (~B -> ~A)"),),
+         lambda formula: varias.logica(formula)),
+    Calc("convertir", "Convertidor de expresión", "Lógica y expresiones",
+         (("expr", "Expresión", "texto", "A·B + C'"), ("destino", "A", "opcion", "sop",
+          (("sop", "SOP canónica"), ("pos", "POS canónica"), ("suma", "Σm"), ("producto", "ΠM"),
+           ("nand", "solo NAND"), ("nor", "solo NOR")))),
+         lambda expr, destino: varias.convertir_expresion(expr, destino)),
+)
+
+_POR_ID = {c.id: c for c in CALCULADORAS}
+GRUPOS = tuple(dict.fromkeys(c.grupo for c in CALCULADORAS))
+
+
+def calculadora(cid: str) -> Calc:
+    if cid not in _POR_ID:
+        raise error(f"calculadora desconocida «{cid}»")
+    return _POR_ID[cid]
+
+
+def calcular(cid: str, valores: dict, diseno=None) -> Resultado:
+    c = calculadora(cid)
+    kw = {}
+    if c.circuito:
+        if diseno is None:
+            raise error("esta calculadora trabaja sobre el circuito del editor")
+        kw["diseno"] = diseno
+    for campo in c.campos:
+        clave, _et, tipo, defecto = campo[:4]
+        v = valores.get(clave, defecto)
+        if tipo == "entero" and not isinstance(v, int):
+            from academic_core.domain.digital.calc.comun import entero
+            v = entero(v, _et)
+        kw[clave] = v
+    return c.fn(**kw)
+
+
+def bits_para_circuito(res: Resultado) -> str | None:
+    """Bits de un resultado que se pueden usar como patrón de estímulo (o None)."""
+    b = res.datos.get("bits") or res.datos.get("palabra")
+    if isinstance(b, str) and b and set(b) <= {"0", "1"} and len(b) <= 64:
+        return b
+    return None
+
+
+def expresion_para_algebra(cid: str, res: Resultado) -> str | None:
+    if cid == "convertir" and res.verificado and not res.valor.startswith(("Σ", "Π")):
+        return res.valor
+    return None
+
+
+@dataclass
+class Historial:
+    entradas: list[tuple[str, dict, Resultado]] = field(default_factory=list)
+    limite: int = 200
+
+    def anota(self, cid: str, valores: dict, res: Resultado) -> None:
+        self.entradas.append((cid, dict(valores), res))
+        if len(self.entradas) > self.limite:
+            self.entradas.pop(0)
+
+    def texto(self) -> str:
+        return "\n\n".join(f"[{calculadora(c).titulo}]\n{r.texto()}" for c, _v, r in self.entradas)
+
+
+__all__ = [
+    "CALCULADORAS",
+    "GRUPOS",
+    "Calc",
+    "Historial",
+    "bits_para_circuito",
+    "calculadora",
+    "calcular",
+    "expresion_para_algebra",
+]

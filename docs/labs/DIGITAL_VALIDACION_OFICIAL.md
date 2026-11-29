@@ -36,6 +36,14 @@ Segunda fuente (DL-2): MIT OpenCourseWare, **6.004 Computation Structures, prima
 | `fab2a7e9e7c19e93ea73d7c7241ade7f_combinational_answers.pdf` | la misma hoja con las respuestas manuscritas | `a1c6e63e9d32f4b0b9c0d3fa175856c2f8ae5d7d6323bde3a3543edcb4e21326` |
 | `5a0badac5e9b7a23d3ea8141e9d8379c_tjIFsdM-hBA.pdf` | transcripción del vídeo 04-02-08-04 (Karnaugh) | `fc4ae4c05125276246820649c99f932593a46729bd0da221d2f641a88cc3f81d` |
 
+Fuentes de DL-6 (dentro de los mismos zips):
+
+| PDF | Contenido | SHA-256 |
+|---|---|---|
+| 2009 `4d87494dc64eccf18d9e767059f32cc4_MIT6_004s09_tutor01_sol.pdf` | Tutorial 1, *Basics of information* (sol.) | `3c07d5e38f644bff8670971281a1906829e1465b38b8eb798ecbf023fb2ed4a8` |
+| 2017 `79ff7fa28d6aec43d3b75fb24f278463_information_worksheet.pdf` | *Basics of Information Worksheet* (L01), enunciados | `3b6f2746c3c4a9573884f9daf542d2d33779b94d9d6259c40f6ae3bb4cc86764` |
+| 2017 `2ad8dd9c7ad17f3801fcba36bf2bd57b_information_answers.pdf` | la misma hoja con las respuestas manuscritas (escaneo) | `8f20a2162d5d1657cbacf63743ab2258e5ae823fdd6331f9c49b05a21f02105a` |
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -66,6 +74,11 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   la tabla oficial impresa. Son ejercicios ya presentes en DL-0, contados aparte (sufijo
   `-DL3`) porque el camino que produce la respuesta (aplanado + F8-Q) es otro. La lectura del
   dibujo es nuestra, como en el resto de casos de esquema.
+- *DL-6 calculadora*: la calculadora pública (`domain/digital/calc`) recibe el enunciado y su
+  resultado se compara con la respuesta oficial (bits, hexadecimal, decimal, banderas,
+  posición del error, distancia mínima). Las respuestas de 2017 son manuscritas y se leyeron
+  sobre las páginas renderizadas. Excluidos de este grupo: la teoría de la información y
+  Huffman (P1–P3 de 2009, secciones 1 y 3 de 2017), que son de `MATH_LAB` (ML-17).
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
@@ -78,8 +91,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 76 |
-| Con soporte y coinciden | 75 |
+| En el alcance | 119 |
+| Con soporte y coinciden | 118 |
 | Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 8 grupos |
@@ -93,7 +106,11 @@ PLA y la ROM del tutorial 5 (P5.A, P6.B, P6.D). Con DL-4 (2026-11-28) los 10 eje
 equivalencia se repiten por `equivalencia` con tres métodos (filas `-DL4`); en W17-P10-C los
 tres dan la misma discrepancia y el mismo contraejemplo (A=0, C=1). Con DL-3 (2026-11-28)
 entran 3 esquemas oficiales dibujados con buses, etiquetas y constantes y simulados con F8-Q
-(filas `-DL3`). Uno
+(filas `-DL3`). Con DL-6 (2026-11-29) entran 43 casos de calculadoras: 20 del tutorial 1 de
+2009 (complemento a 2 de 32 y 6 bits, hexadecimal, paridad, paridad por filas y columnas,
+código 2-de-5, síndrome de Hamming) y 23 de la hoja L01 de 2017 (complemento a 2 y
+desbordamiento, distancia de Hamming y capacidad de corrección, paridad impar con bit global).
+Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
 de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato oficial).
@@ -180,6 +197,49 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `T04-P6A-DL3` | Tut. 4, P6.A, circuito X | esquema dibujado con entradas de bus A[2:1], B[2:1], separadores, etiqueta `p8`, unión y salida de bus P[8:1] → aplanado + F8-Q | tabla oficial de 16 filas (P8 P4 P2 P1) | 16/16 filas iguales | DL-3 esquema dibujado | coincide |
 | `T04-P1A-DL3` | Tut. 4, P1.A | `NAND(NOR(NOR(A,B'),AND(A,B)),OR(A,B))` dibujado con etiquetas de red `a`, `b` y salida explícita → aplanado + F8-Q | tabla oficial F = 1,1,0,1 | 4/4 filas iguales | DL-3 esquema dibujado | coincide |
 | `T05-P1C-DL3` | Tut. 5, P1.C (MUX 4:1, selección A,B; datos C', C, 1, C) | MUX en puertas con una constante 1 y salida explícita → aplanado + F8-Q | tabla oficial 1,0,0,1,1,1,0,1 | 8/8 filas iguales | DL-3 esquema dibujado | coincide |
+| `T01-P4A` | Tut. 1, P4.A | valores distintos en 32 bits | 2^32 | 2^32 = 4294967296 | DL-6 calculadora | coincide |
+| `T01-P4B-CERO` | Tut. 1, P4.B (cero) | 0 en C2 de 32 bits | 0000…0000 | 32 ceros | DL-6 calculadora | coincide |
+| `T01-P4B-MAX` | Tut. 1, P4.B (máximo) | 2^31 − 1 en C2 de 32 bits y rango | 0111…1111 = 2^31 − 1 | igual | DL-6 calculadora | coincide |
+| `T01-P4B-MIN` | Tut. 1, P4.B (mínimo) | −2^31 en C2 de 32 bits y rango | 1000…0000 = −2^31 | igual | DL-6 calculadora | coincide |
+| `T01-P4C-37` | Tut. 1, P4.C | 37 en C2 de 32 bits, hex | 00000025 | 00000025 | DL-6 calculadora | coincide |
+| `T01-P4C-32768` | Tut. 1, P4.C | −32768 en C2 de 32 bits, hex | FFFF8000 | FFFF8000 | DL-6 calculadora | coincide |
+| `T01-P4C-BIN` | Tut. 1, P4.C | 1101 1110 … 1111₂ a base 16 | DEADBEEF | DEADBEEF | DL-6 calculadora | coincide |
+| `T01-P4D-1` | Tut. 1, P4.D | 13 + 10 en C2 de 6 bits | 010111 = 23 | 010111 = 23 | DL-6 calculadora | coincide |
+| `T01-P4D-2` | Tut. 1, P4.D | 15 − 18 en C2 de 6 bits | −18 = 101110; 111101 = −3 | igual | DL-6 calculadora | coincide |
+| `T01-P4D-3` | Tut. 1, P4.D | 27 − 6 en C2 de 6 bits | −6 = 111010; 010101 = 21 | igual | DL-6 calculadora | coincide |
+| `T01-P4D-4` | Tut. 1, P4.D | −6 − 15 en C2 de 6 bits | −15 = 110001; 101011 = −21 | igual | DL-6 calculadora | coincide |
+| `T01-P4D-5` | Tut. 1, P4.D | 21 + (−21) en C2 de 6 bits | −21 = 101011; 000000 | igual | DL-6 calculadora | coincide |
+| `T01-P4D-6` | Tut. 1, P4.D | 31 + 12 en C2 de 6 bits | 101011, desbordamiento | 101011, V = 1 | DL-6 calculadora | coincide |
+| `T01-P5A` | Tut. 1, P5.A | paridad par de 4 cadenas | errores en 1 y 3 | errores en 1 y 3 | DL-6 calculadora | coincide |
+| `T01-P5B-1` | Tut. 1, P5.B (1) | bloque 1011/0110/0011/011 | error simple: 0011/0110/0011/011 | igual | DL-6 calculadora | coincide |
+| `T01-P5B-2` | Tut. 1, P5.B (2) | bloque 1100/0000/0101/100 | sin errores | sin errores | DL-6 calculadora | coincide |
+| `T01-P5B-3` | Tut. 1, P5.B (3) | bloque 000/111/10 | error simple: 000/101/10 | igual | DL-6 calculadora | coincide |
+| `T01-P5B-4` | Tut. 1, P5.B (4) | bloque 0111/1001/0110/100 | error en un bit de paridad: 0110/1001/0110/100 | error en la paridad de la fila 0, igual | DL-6 calculadora | coincide |
+| `T01-P5D` | Tut. 1, P5.D | distancia mínima del código 2-de-5 (tabla del enunciado) | 2 | 2 | DL-6 calculadora | coincide |
+| `T01-P6B` | Tut. 1, P6.B | fallan p0, p2, p3 (Hamming de 16 datos) | índice 13 | 13 | DL-6 calculadora | coincide |
+| `W17-L01-2A` | Hoja L01 2017, 2.A | −21 en C2 de 6 bits | 101011 | 101011 | DL-6 calculadora | coincide |
+| `W17-L01-2B` | Hoja L01 2017, 2.B | −51 en C2 de 8 bits, hex | 0xCD | CD | DL-6 calculadora | coincide |
+| `W17-L01-2C` | Hoja L01 2017, 2.C | 0xD6 en C2 de 8 bits | −42 | −42 | DL-6 calculadora | coincide |
+| `W17-L01-2D` | Hoja L01 2017, 2.D | bits en C2 para 172 | 9 | 9 | DL-6 calculadora | coincide |
+| `W17-L01-2E` | Hoja L01 2017, 2.E | 0xB3 + 0x47 en 8 bits | 0xFA (cabe) | FA, V = 0 | DL-6 calculadora | coincide |
+| `W17-L01-2F` | Hoja L01 2017, 2.F | 0xB3 + 0xB1 en 8 bits | NO (desbordamiento) | V = 1 | DL-6 calculadora | coincide |
+| `W17-L01-2G` | Hoja L01 2017, 2.G | 0xBB − 8 en C2 de 8 bits | −77 | −77 | DL-6 calculadora | coincide |
+| `W17-L01-2H` | Hoja L01 2017, 2.H | mínimo de C2 de 8 bits | −128 | −128 | DL-6 calculadora | coincide |
+| `W17-L01-2I-1` | Hoja L01 2017, 2.I | 0xF0 + 0x34 en un sumador de 8 bits | 0x24 | 24 | DL-6 calculadora | coincide |
+| `W17-L01-2I-2` | Hoja L01 2017, 2.I | 0xF0 + 0x80 en un sumador de 8 bits | 0x70 | 70 | DL-6 calculadora | coincide |
+| `W17-L01-2J` | Hoja L01 2017, 2.J | rango de C2 de 5 bits | −16 a 15 | (−16, 15) | DL-6 calculadora | coincide |
+| `W17-L01-2K` | Hoja L01 2017, 2.K | 10101 − 00011 en C2 de 5 bits | −14 | −14 | DL-6 calculadora | coincide |
+| `W17-L01-4A` | Hoja L01 2017, 4.A | código {000, 011, 101, 110} | HD 2: detecta 1, corrige 0 | (2, 1, 0) | DL-6 calculadora | coincide |
+| `W17-L01-4B` | Hoja L01 2017, 4.B | código {00000, 11001, 10111, 01011}: error simple no corregible | 11011 o 01001 | ambas en la lista de ambiguas | DL-6 calculadora | coincide |
+| `W17-L01-4C` | Hoja L01 2017, 4.C | código {11111, 01101, 00000} | detecta 1, corrige 0 | (2, 1, 0) | DL-6 calculadora | coincide |
+| `W17-L01-4D` | Hoja L01 2017, 4.D | código de 4 palabras de 7 bits | HD 4: corrige 1 | (4, 3, 1) | DL-6 calculadora | coincide |
+| `W17-L01-4E` | Hoja L01 2017, 4.E | código {00000, 11100, 11011, 10111} | no corrige (NO) | corrige 0 | DL-6 calculadora | coincide |
+| `W17-L01-4F` | Hoja L01 2017, 4.F | HD(010010, 110101) y capacidad | HD 4, detecta 3, corrige 1 | igual | DL-6 calculadora | coincide |
+| `W17-L01-4G` | Hoja L01 2017, 4.G | distancia mínima del código 3×3 con paridad impar y global (512 palabras) | 4 | 4 | DL-6 calculadora | coincide |
+| `W17-L01-4H` | Hoja L01 2017, 4.H | bloque recibido 1011/0111/1101/1111 (impar) | sin errores | sin errores | DL-6 calculadora | coincide |
+| `W17-L01-4I` | Hoja L01 2017, 4.I | bloque recibido 1011/1101/0111/1011 (impar) | P_x1 mal | paridad de la columna 1 | DL-6 calculadora | coincide |
+| `W17-L01-4J` | Hoja L01 2017, 4.J | bloque recibido 0101/0010/1101/1100 (impar) | D00 mal | dato (0, 0) | DL-6 calculadora | coincide |
+| `W17-L01-4K` | Hoja L01 2017, 4.K | bloque recibido 0100/1011/0111/0111 (impar) | P_xx mal | esquina | DL-6 calculadora | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -208,6 +268,10 @@ coincidiera, la prueba fallaría y habría que revisarla.
 | Tut. 5 P2.B–E | preguntas teóricas de respuesta en texto |
 
 ## 5. Pendiente
+
+- DL-6: ejercicios oficiales de IEEE 754, coma fija, BCD, Gray, CRC, Booth y temporización
+  de reloj con solución verificable (no están en las fuentes usadas); esas calculadoras se
+  validan con oráculos internos (``struct``, ``numpy``, ``binascii``, aritmética entera).
 
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.
