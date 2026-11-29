@@ -134,4 +134,11 @@ Sigue sin demostrar:
   IEEE: excluida con motivo.
 - El convenio «canonico» (RISC-V) no se ha comparado con ninguna máquina. El de AArch64 solo
   se compara si el workflow corre en macOS ARM64 (ver el resultado del CI abajo).
-- Resultado del CI: **pendiente** (se rellena cuando se observe).
+- **CI sin ejecutar.** El workflow `digital.yml` se lanzó con el push de `b53b8313`
+  (run 46282289559), pero sus tres trabajos terminaron en unos 3 s **sin runner asignado**
+  (`runner_id` 0, ningún paso, sin registro: la descarga del log da 404): Ubuntu y Windows
+  «failure», macOS «cancelled». El CI canónico (`ci.yml`) termina igual en `main` desde al
+  menos el 2026-11-27 (runs 299–301). La causa no es visible desde la API (sin anotaciones);
+  parece un bloqueo de la cuenta o de Actions, no de las pruebas, pero **no está
+  comprobado**. Por tanto: sin evidencia en Windows ni en macOS, y el convenio de AArch64
+  sigue **sin comparar con una máquina ARM**.
