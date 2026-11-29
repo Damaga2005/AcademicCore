@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-5: motor ampliado (U/X/0/1/Z, retardos, tres estados, riesgos)
+
+- Dominio, al lado del motor certificado F8-Q (que no se toca): `domain/digital/digital2/`
+  con valores U, X, 0, 1, Z (IEEE 1164 reducido), varios conductores con resolución,
+  buffers de tres estados, retardos inercial, de transporte y de ventana tcd/tpd (6.004, con
+  puertas laxas y no laxas), tplh/tphl, traza `digital-trace/2` con digest, y análisis de
+  glitches; `boolean/hazards.py`: riesgos estáticos de SOP/POS y término de consenso.
+- Fachada `digital_lab.riesgos` y `simular_con_retardos`; subpestaña «Temporización» en
+  «Comprobación».
+- Evidencia: tablas frente al cuerpo oficial de `std_logic_1164`; con retardo 0, igual que
+  F8-Q en 120 circuitos aleatorios y un esquema; riesgos frente a fuerza bruta en 800
+  expresiones; cada riesgo predicho se ve al simular; ventana frente a caminos tcd/tpd.
+  `test_dl5_motor` (146), `test_dl5_riesgos` (10), `test_dl5_ui_temporizacion` (3);
+  13 de 13 mutaciones detectadas.
+- Regla 11: **2 casos oficiales** (6.004 2009, tutorial 4, P5: formas de onda con puertas no
+  laxas y laxas), que antes estaban excluidos por ser de DL-5. **Coinciden**; catálogo 247 en
+  el alcance, 245 coinciden, 2 discrepan; 23 grupos excluidos.
+- Sin CI. Pendiente: elemento de tres estados y `X/Z` en el editor y en la forma de onda,
+  retardos por puerta en la interfaz, VCD, paso a paso (DL-7), caso oficial de riesgos.
+
 ## 2026-11-29 - Diseño Digital, DL-6: quinta vuelta (código 2-de-5, linealidad, BCD)
 
 - Motor: `codigos.codigo` dice si el código es lineal (cerrado para ⊕) y, si no, da un par

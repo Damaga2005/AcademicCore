@@ -475,3 +475,78 @@ def testabilidad(diseno, metodo: str = "auto") -> str:
             lineas.append(f"La salida {s} no depende de: {', '.join(nombre[v] for v in nunca)}")
     return "\n".join([atpg(*diseno.datos_planos(), metodo).explicacion(), *lineas])
 
+
+
+# -- DL-5: riesgos y simulación con retardos ------------------------------------------------------
+
+MODELOS_RETARDO = (("inercial", "Inercial (filtra impulsos cortos)"),
+                   ("transporte", "Transporte (pasa todo)"),
+                   ("ventana", "Ventana tcd/tpd (6.004)"))
+
+
+def riesgos(texto: str, forma: str = "sop") -> str:
+    """Riesgos estáticos de la SOP (o POS) escrita, tal como se construiría, y la cubierta
+    con los términos de consenso que los quitan."""
+    from academic_core.domain.digital.boolean import parse_expr
+    from academic_core.domain.digital.boolean.expr import to_text
+    from academic_core.domain.digital.boolean.hazards import riesgos_estaticos
+    if not texto.strip():
+        raise ValidationError("INVALID_EXPR: escribe una suma de productos (o un producto de sumas)")
+    inf = riesgos_estaticos(parse_expr(texto), None, forma)
+    lineas = [f"Variables: {', '.join(inf.nombres)}"]
+    if inf.sin_riesgos:
+        lineas.append(f"Sin riesgos estáticos de {'1' if forma == 'sop' else '0'} para cambios de "
+                      "una sola variable.")
+    else:
+        lineas += [r.texto(inf.nombres, forma) for r in inf.riesgos]
+        lineas.append("Sin riesgos: " + to_text(inf.arreglada(), "unicode"))
+    lineas.append(("✔ comprobado: los términos añadidos no cambian la función y la cubierta nueva "
+                   "no tiene riesgos") if inf.verificado else "✘ sin verificar")
+    lineas.append("Solo riesgos estáticos de un cambio; los dinámicos y los de circuitos "
+                  "multinivel se buscan simulando con retardos.")
+    return "\n".join(lineas)
+
+
+@dataclass(frozen=True)
+class SimulacionVista:
+    traza: object
+    alias: dict
+    texto: str
+    glitches: tuple
+
+
+def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
+                         contaminacion: str = "", laxa: bool = False, hasta: str = "") -> SimulacionVista:
+    """El circuito del editor en el motor ampliado (DL-5): un retardo común por puerta
+    (``tplh = tphl``), modelo inercial, de transporte o de ventana tcd/tpd (con puertas laxas o
+    no), estímulos de las entradas. Lista los cambios de cada salida y los glitches."""
+    from academic_core.domain.digital.digital2.analisis import (
+        cambios_efectivos,
+        glitches,
+    )
+    from academic_core.domain.digital.digital2.motor import Simulador
+    from academic_core.domain.digital.digital2.puente import desde_plano
+    els, wires = diseno.datos_planos()
+    if modelo == "ventana" and not str(contaminacion).strip():
+        raise ValidationError("INVALID_DELAY: el modelo de ventana necesita el tcd")
+    c, alias = desde_plano(els, wires, retardo=retardo.strip() or "0", modelo=modelo,
+                           contaminacion=(contaminacion.strip() or None) if modelo == "ventana" else None,
+                           laxa=laxa and modelo == "ventana")
+    traza = Simulador(c).ejecutar(hasta=hasta.strip() or None)
+    instantes = sorted({t for e in c.estimulos.values() for t, _ in e.cambios})
+    origen = diseno.plano().origen
+    vistas = alias or {r: r for r in c.redes if els.get(r, {}).get("type") not in ("INPUT",)}
+    gl: list = []
+    lineas = [f"Modelo {modelo}; retardo {retardo or 0}"
+              + (f", tcd {contaminacion}" + (", puertas laxas" if laxa else "")
+                 if modelo == "ventana" else ""), f"digital-trace/2 · {traza.digest[:16]}…"]
+    for nombre, red in sorted(vistas.items()):
+        cs = cambios_efectivos(traza, red)
+        txt = ", ".join(f"{v}@{t}" for t, v in cs) or "sin cambios"
+        lineas.append(f"{origen.get(nombre, nombre)} (inicial {traza.iniciales[red]}): {txt}")
+        for g in glitches(traza, red, instantes):
+            gl.append(g)
+            lineas.append("  ⚠ " + g.texto(origen.get(nombre, nombre)))
+    if not gl:
+        lineas.append("Sin glitches con estos retardos (no demuestra que no haya riesgos).")
+    return SimulacionVista(traza, alias, "\n".join(lineas), tuple(gl))

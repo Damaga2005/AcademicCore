@@ -13,12 +13,16 @@ Vista pura sobre ``application.digital_lab``, en cuatro subpestañas:
 - **Aserciones**: «si P entonces Q», con definiciones de salidas.
 - **Testabilidad**: fallos *stuck-at*, vectores de prueba (ATPG) y entradas que no
   influyen.
+- **Temporización** (DL-5): riesgos estáticos de una SOP/POS escrita con su término de
+  consenso, y el circuito del editor simulado con retardos (inercial, transporte o ventana
+  tcd/tpd con puertas laxas o no) en el motor ampliado, con los glitches que aparecen.
 """
 
 from __future__ import annotations
 
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
@@ -166,7 +170,53 @@ class DigitalCheckView(QWidget):
         lw.addWidget(self.test_txt, 1)
         self.tabs.addTab(w, "Testabilidad")
 
+        # -- temporización (DL-5) -----------------------------------------------------------
+        self.riesgo_expr = QLineEdit()
+        self.riesgo_expr.setPlaceholderText("SOP o POS tal como se construye, p. ej. A'B + AC")
+        self.riesgo_expr.setAccessibleName("Expresión para buscar riesgos")
+        self.riesgo_forma = QComboBox()
+        self.riesgo_forma.addItem("SOP (riesgos de 1)", "sop")
+        self.riesgo_forma.addItem("POS (riesgos de 0)", "pos")
+        self.riesgo_forma.setAccessibleName("Forma de la expresión")
+        self.btn_riesgos = QPushButton("Buscar riesgos")
+        self.retardo = QLineEdit("1")
+        self.retardo.setAccessibleName("Retardo de propagación por puerta")
+        self.retardo.setPlaceholderText("tpd")
+        self.tcd = QLineEdit("")
+        self.tcd.setAccessibleName("Retardo de contaminación (modelo de ventana)")
+        self.tcd.setPlaceholderText("tcd")
+        self.modelo = QComboBox()
+        for k, label in digital_lab.MODELOS_RETARDO:
+            self.modelo.addItem(label, k)
+        self.modelo.setAccessibleName("Modelo de retardo")
+        self.laxa = QCheckBox("puertas laxas")
+        self.hasta = QLineEdit("")
+        self.hasta.setPlaceholderText("hasta t (vacío: hasta que se asiente)")
+        self.hasta.setAccessibleName("Instante final de la simulación")
+        self.btn_sim = QPushButton("Simular con retardos")
+        self.tiempo_txt = _texto(mono)
+        self.tiempo_txt.setAccessibleName("Riesgos, cambios y glitches")
+        w = QWidget()
+        lw = QVBoxLayout(w)
+        f3 = QHBoxLayout()
+        f3.addWidget(self.riesgo_expr, 1)
+        f3.addWidget(self.riesgo_forma)
+        f3.addWidget(self.btn_riesgos)
+        lw.addLayout(f3)
+        f4 = QHBoxLayout()
+        for x in (QLabel("tpd"), self.retardo, QLabel("tcd"), self.tcd, self.modelo, self.laxa,
+                  self.hasta):
+            f4.addWidget(x)
+        f4.addWidget(self.btn_sim)
+        lw.addLayout(f4)
+        lw.addWidget(self.tiempo_txt, 1)
+        self.tabs.addTab(w, "Temporización")
+
         QVBoxLayout(self).addWidget(self.tabs)
+        self.btn_riesgos.clicked.connect(self.buscar_riesgos)
+        self.btn_sim.clicked.connect(self.simular)
+        self.modelo.currentIndexChanged.connect(self._sync_modelo)
+        self._sync_modelo()
         self.btn_eq.clicked.connect(self.comprobar)
         self.btn_cargar.clicked.connect(self._cargar)
         self.btn_banco.clicked.connect(self.ejecutar_banco)
@@ -242,6 +292,27 @@ class DigitalCheckView(QWidget):
             self.aser_sello.setText("✘ " + _msg(exc))
             return
         self.aser_sello.setText(r.sello)
+
+    def _sync_modelo(self) -> None:
+        ventana = self.modelo.currentData() == "ventana"
+        self.tcd.setEnabled(ventana)
+        self.laxa.setEnabled(ventana)
+
+    def buscar_riesgos(self) -> None:
+        try:
+            self.tiempo_txt.setPlainText(digital_lab.riesgos(self.riesgo_expr.text(),
+                                                             self.riesgo_forma.currentData()))
+        except AcademicCoreError as exc:
+            self.tiempo_txt.setPlainText("✘ " + _msg(exc))
+
+    def simular(self) -> None:
+        try:
+            r = digital_lab.simular_con_retardos(
+                self._editor(), self.retardo.text(), self.modelo.currentData(), self.tcd.text(),
+                self.laxa.isChecked(), self.hasta.text())
+            self.tiempo_txt.setPlainText(r.texto)
+        except AcademicCoreError as exc:
+            self.tiempo_txt.setPlainText("✘ " + _msg(exc))
 
     def analizar(self) -> None:
         try:

@@ -1262,12 +1262,63 @@ def test_dl6_calculadoras_frente_a_las_respuestas_oficiales(cid):
     assert _dl6(cid)() is True, cid
 
 
+# =====================================================================================
+# DL-5: motor ampliado con retardos (tutorial 4, P5: formas de onda con puertas no laxas y laxas)
+# =====================================================================================
+
+def _dl5_t04_p5(laxa: bool):
+    """Circuito de la figura de P5 (lectura nuestra del esquema): X = ¬A·¬D, Y = D·B,
+    Z = ¬D·C, W = Y + Z, Q = X + W; tpd = 10 ns y tcd = 1 ns en cada componente; A, B, C y D
+    a 1 mucho tiempo y D baja (aquí en t = 100). Devuelve, por señal, el valor justo antes y
+    los cambios efectivos desde t = 100, desplazados a t = 0."""
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.digital.digital2.analisis import cambios_efectivos
+    from academic_core.domain.digital.digital2.motor import Simulador
+    from academic_core.domain.digital.digital2.puente import desde_plano
+    d = DigitalDesign("t04-p5")
+    ent = {}
+    for k in "ABCD":
+        ent[k] = d.add_input()
+        if k == "D":
+            d.set_stimulus(ent[k], mode="pattern", start="0", step="100", states="HL")
+        else:
+            d.set_stimulus(ent[k], mode="const", initial="HIGH")
+    na, nd = d.add_gate("NOT"), d.add_gate("NOT")
+    d.connect(ent["A"], na, 0)
+    d.connect(ent["D"], nd, 0)
+    g = {k: d.add_gate(t) for k, t in (("X", "AND"), ("Y", "AND"), ("Z", "AND"), ("W", "OR"), ("Q", "OR"))}
+    for (k, pin), src in {("X", 0): na, ("X", 1): nd, ("Y", 0): ent["D"], ("Y", 1): ent["B"],
+                          ("Z", 0): nd, ("Z", 1): ent["C"], ("W", 0): g["Y"], ("W", 1): g["Z"],
+                          ("Q", 0): g["X"], ("Q", 1): g["W"]}.items():
+        d.connect(src, g[k], pin)
+    els, wires = d.datos_planos()
+    c, _ = desde_plano(els, wires, retardo=10, modelo="ventana", contaminacion=1, laxa=laxa)
+    tr = Simulador(c).ejecutar()
+    return {k: (tr.valor_en(g[k], 99),
+                [(int(t) - 100, v) for t, v in cambios_efectivos(tr, g[k]) if t >= 100]) for k in g}
+
+
+# Respuesta oficial leída de las dos figuras (rejilla de 2 ns/div; lectura nuestra en píxeles):
+# zona sombreada = salida no válida (X); valores antes y después de la transición.
+T04_P5_NO_LAXA = {"X": ("0", [(2, "X"), (20, "0")]), "Y": ("1", [(1, "X"), (10, "0")]),
+                  "Z": ("0", [(2, "X"), (20, "1")]), "W": ("1", [(2, "X"), (30, "1")]),
+                  "Q": ("1", [(3, "X"), (40, "1")])}
+T04_P5_LAXA = dict(T04_P5_NO_LAXA, X=("0", []))
+DL5_IDS = ["T04-P5-NOLAXA", "T04-P5-LAXA"]
+
+
+@pytest.mark.parametrize("cid", DL5_IDS)
+def test_dl5_formas_de_onda_oficiales_con_retardos(cid):
+    laxa = cid.endswith("-LAXA")
+    assert _dl5_t04_p5(laxa) == (T04_P5_LAXA if laxa else T04_P5_NO_LAXA)
+
+
 DL2_IDS = ({c[0] for c in MINIMAS}
            | {c.values[0] if hasattr(c, "marks") else c[0] for c in COFACTORES}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
               "W17-P10-A"}
            | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
-           | DL4_IDS | DL3_IDS | set(DL6_IDS))
+           | DL4_IDS | DL3_IDS | set(DL6_IDS) | set(DL5_IDS))
 
 
 # =====================================================================================

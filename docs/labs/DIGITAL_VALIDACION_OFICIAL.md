@@ -103,6 +103,12 @@ Fuentes de la quinta vuelta de DL-6 (2026-11-29), descargadas ese día:
 | https://www.ant.uni-bremen.de/sixcms/media.php/102/12709/cc1_solutions.pdf | Universität Bremen, *Channel Coding I*, soluciones de los ejercicios (SS 2015), 3.1: las 10 palabras del código 2-de-5, su no linealidad y la matriz de distancias de Hamming | `85db432044e6d1e4eb6cd393ea805dc8d220c4821cd6ceed0f8932c4d89eac79` |
 | https://ctools.ece.utah.edu/ECE1250/ECE1250_PracticeEx3p3asoln.pdf | University of Utah ECE 1250, solución del Practice Exam #3, Prob 3a: A3 + 7F en BCD y en binario | `687c93afb8ab9a139566ba93513ceb9933f32595451eff87f5f5732916acf04e` |
 
+Fuente de DL-5: la misma solución del tutorial 4 de 6.004 (2009), P5, págs. 8–9: el esquema
+y las dos figuras de formas de onda (rejilla de 2 ns por división). El esquema y los
+instantes se leyeron sobre las páginas renderizadas (lectura **nuestra**, en píxeles: cada
+borde cae en una línea de la rejilla). La zona sombreada es «salida no válida», que el motor
+representa con `X`.
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -195,11 +201,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 245 |
-| Con soporte y coinciden | 243 |
+| En el alcance | 247 |
+| Con soporte y coinciden | 245 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 25 grupos |
+| Excluidos (§4) | 23 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -487,6 +493,8 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `BREMEN-CC1-31A` | Bremen *Channel Coding I* (SS 2015), 3.1 a) | código 2-de-5 | 10 palabras (11000 … 00011); no lineal: 11000 ⊕ 00011 = 11011 no es palabra | el conjunto de `bcd(d, "2de5")` para d = 0…9 es el mismo; `codigo` dice «no lineal» | DL-6 calculadora | coincide |
 | `BREMEN-CC1-31B` | Bremen (SS 2015), 3.1 b) | distancias entre las 10 palabras | matriz 10 × 10; cada palabra tiene 6 vecinas a distancia 2 y 3 a distancia 4 | la misma matriz (`distancia`), d_min = 2 | DL-6 calculadora | coincide |
 | `UTAH1250-PX3-3A` | Utah ECE 1250, Practice Exam #3, 3a | A3 + 7F (hex) en BCD y en binario | 290 = 0010 1001 0000 BCD; 1 0010 0010 | 0x122 = 290; 0010 1001 0000; 100100010 | DL-6 calculadora | coincide |
+| `T04-P5-NOLAXA` | Tut. 4, P5.A (puertas no laxas) | circuito de la figura dibujado con el editor; tpd 10 ns, tcd 1 ns; D baja con A = B = C = 1 → motor ampliado, modelo de ventana | X: no válida de 2 a 20 ns, luego 0; Y: 1–10, luego 0; Z: 2–20, luego 1; W: 2–30, luego 1; Q: 3–40, luego 1 | los mismos intervalos y valores | DL-5 motor ampliado | coincide |
+| `T04-P5-LAXA` | Tut. 4, P5.A (puertas laxas) | lo mismo con puertas laxas | igual, salvo que X no cambia (A basta para fijarla) | igual; X sin cambios | DL-5 motor ampliado | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -509,7 +517,6 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 
 | Ejercicio | Motivo |
 |---|---|
-| Tut. 4 P1.C, P4.A–C, P5, P6.B–C | tiempos de propagación y contaminación: fuera de DL-0 (DL-5) |
 | Tut. 4 P2.A | la entrada (esquema) y la respuesta son la misma expresión: sería tautológico |
 | Tut. 4 P7 | configuración de una FPGA: respuesta en texto, no la produce el motor (P2.B–C entran desde el cierre de DL-2) |
 | Tut. 3 P1.A, P2.A, P4–P5, P7 | esquemas de transistores y cuestiones eléctricas: fuera del laboratorio lógico |
@@ -531,7 +538,6 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | CMU 15-213, resto de problemas de esos exámenes | enteros en C, ensamblador, pila, cachés (otros cursos) |
 | UBC lec5 (ejercicios rellenados a mano) | formas de onda dibujadas a mano: no se transcriben con seguridad |
 | UBC quiz 2, 1 | probabilidad de error con ruido gaussiano: no es de este laboratorio |
-| Tut. 4, P5 | formas de onda con puertas laxas y no laxas (simulación temporal, DL-5) |
 | UCSD CSE 123 HW1, 2–6 y 8 | tiempos de red, Shannon, capas y entramado HDLC: fuera del laboratorio (en 6 las formas de onda no vienen dibujadas en la solución) |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
 

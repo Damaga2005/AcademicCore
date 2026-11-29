@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MIT
+"""DL-5: del motor certificado y del esquema plano al motor ampliado.
+
+- ``desde_certificado``: el mismo circuito F8-Q (redes, puertas, estímulos) con retardo 0;
+  sirve para la prueba de equivalencia de §7.1 (con retardo 0 y sin ``X``/``Z`` el motor
+  ampliado tiene que dar lo mismo que el certificado).
+- ``desde_plano``: los datos planos de un ``DigitalDesign`` (DL-3) con un retardo por
+  puerta (o uno común). Las salidas del esquema son alias de la red que las alimenta. Las
+  entradas usan sus estímulos (constante, alternante o patrón) expandidos con las clases
+  del motor certificado, así que los instantes son los mismos en los dos motores.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from decimal import Decimal
+
+from academic_core.domain.digital.digital2.motor import (
+    Circuito,
+    Estimulo,
+    Puerta,
+    tiempo,
+)
+from academic_core.errors import ValidationError
+
+
+def _v(state) -> str:
+    return "1" if int(state) else "0"
+
+
+def desde_certificado(circuito) -> Circuito:
+    c = Circuito()
+    for n in circuito.nets():
+        c.red(n.net_id, _v(n.state))
+    for comp in circuito.components():
+        c.puerta(Puerta(comp.component_id, comp.kind.value, tuple(comp.inputs), comp.output))
+    for s in circuito.stimuli():
+        c.estimulo(Estimulo(s.stimulus_id, s.net_id, tuple((t, _v(v)) for t, v in s.edges())))
+    return c
+
+
+def _edges_de_entrada(eid: str, e: Mapping):
+    from academic_core.domain.circuits.digital.core import LogicState
+    from academic_core.domain.circuits.digital.stimuli import (
+        PatternStimulus,
+        ToggleStimulus,
+    )
+    H, L = LogicState.HIGH, LogicState.LOW
+    if e.get("mode") == "toggle":
+        s = ToggleStimulus(f"s_{eid}", eid, H if e["first"] == "HIGH" else L,
+                           tiempo(e["start"]), tiempo(e["period"]), int(e["count"]))
+    elif e.get("mode") == "pattern":
+        s = PatternStimulus(f"s_{eid}", eid, tiempo(e["start"]), tiempo(e["step"]),
+                            tuple(H if ch in "Hh1" else L for ch in e["states"]))
+    else:
+        return ()
+    return tuple((t, _v(v)) for t, v in s.edges())
+
+
+def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, object] | None = None,
+                retardo: object = 0, modelo: str = "inercial", contaminacion: object = None,
+                laxa: bool = False) -> tuple[Circuito, dict[str, str]]:
+    """Circuito ampliado y el mapa salida-del-esquema → red que la alimenta.
+
+    ``retardos[gid]`` puede ser un número (tplh = tphl) o un par ``(tplh, tphl)``. Con el
+    modelo «ventana», ``contaminacion`` es el tcd de todas las puertas y ``laxa`` dice si son
+    laxas."""
+    # Los mismos rótulos que ``digital-design/1`` (sin importar la capa de aplicación).
+    INPUT, OUTPUT, CONST0, CONST1 = "INPUT", "OUTPUT", "CONST0", "CONST1"
+    GATES = ("NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR")
+    retardos = dict(retardos or {})
+    src = {(d, p): s for s, d, p in wires}
+    c = Circuito()
+    alias: dict[str, str] = {}
+    for eid, e in elements.items():
+        t = e["type"]
+        if t == OUTPUT:
+            continue
+        if t == INPUT:
+            # Igual que ``DigitalDesign.build``: ALTO solo si es constante a ALTO.
+            ini = "1" if (e.get("mode") == "const" and e.get("initial") == "HIGH") else "0"
+            c.red(eid, ini)
+        elif t in (CONST0, CONST1):
+            c.red(eid, "1" if t == CONST1 else "0")
+        elif t in GATES:
+            c.red(eid, "U")
+        else:
+            raise ValidationError(f"{eid}: tipo «{t}» no admitido en el motor ampliado")
+    for eid, e in elements.items():
+        t = e["type"]
+        if t == INPUT:
+            cambios = _edges_de_entrada(eid, e)
+            c.estimulo(Estimulo(f"s_{eid}", eid, cambios if cambios else ((Decimal(0), c.redes[eid]),)))
+        elif t in (CONST0, CONST1):
+            c.estimulo(Estimulo(f"s_{eid}", eid, ((Decimal(0), c.redes[eid]),)))
+        elif t in GATES:
+            try:
+                ins = tuple(src[(eid, p)] for p in range(e["n"]))
+            except KeyError:
+                raise ValidationError(f"{eid}: hay pines sin conectar") from None
+            r = retardos.get(eid, retardo)
+            tplh, tphl = (r, r) if not isinstance(r, (tuple, list)) else r
+            extra = {"tcd": contaminacion, "laxa": laxa} if modelo == "ventana" else {}
+            c.puerta(Puerta(f"c_{eid}", t, ins, eid, tplh, tphl, modelo, **extra))
+        elif t == OUTPUT:
+            if (eid, 0) not in src:
+                raise ValidationError(f"{eid}: salida sin conectar")
+            alias[eid] = src[(eid, 0)]
+    return c, alias

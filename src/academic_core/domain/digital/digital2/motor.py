@@ -1,0 +1,395 @@
+# SPDX-License-Identifier: MIT
+"""DL-5: motor ampliado, al lado del certificado (F8-Q no se toca).
+
+Simulación dirigida por eventos con cinco valores (``valores.py``), retardos por puerta y
+varios conductores por red (resolución IEEE 1164). Tiempo en ``Decimal`` exacto (sin float).
+
+Modelo (declarado):
+
+- **Conductores.** Cada puerta, buffer de tres estados, constante o estímulo es un
+  conductor de una red; una red puede tener varios y su valor es ``resolver`` de todos.
+  Una red sin conductores vale ``Z``.
+- **Retardos.** Cada puerta tiene ``tplh`` (hacia ``1``) y ``tphl`` (hacia ``0``); hacia
+  ``X``, ``U`` o ``Z`` usa el menor de los dos (el cambio a desconocido se ve cuanto antes).
+  Retardo 0 = ciclos delta en el mismo instante.
+- **Inercial** (por defecto): cada conductor guarda como mucho un cambio pendiente. Al
+  reevaluar, si el valor nuevo es el pendiente, se mantiene (no se retrasa); si es otro, se
+  anula el pendiente y, si difiere del valor actual del conductor, se programa. Un impulso
+  de entrada más corto que el retardo no llega a la salida.
+- **Transporte**: cada reevaluación programa su cambio; se anulan los pendientes del mismo
+  conductor programados en ese instante o después (semántica ``transport`` de VHDL). Pasan
+  todos los impulsos.
+- **Arranque**: en t = 0 se aplican los valores iniciales de las redes (``U`` si no se dan),
+  se evalúan todas las puertas en orden de id y se programan los estímulos.
+- **Orden canónico**: ``(tiempo, secuencia)``; la secuencia la asigna solo ``_programar``.
+- **Topes**: ``MAX_EVENTOS`` en total y ``MAX_DELTA`` en un mismo instante (bucle de
+  retardo cero → ``DomainError`` ``INVALID_CYCLE``), así que ``ejecutar`` siempre termina.
+
+La traza ``digital-trace/2`` guarda, por red, el valor inicial y los cambios (instante,
+valor), incluidos los de ancho cero en ciclos delta; ``digest`` es el SHA-256 de su JSON
+canónico.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import heapq
+import json
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal
+from itertools import pairwise
+
+from academic_core.domain.digital.digital2 import valores as V
+from academic_core.domain.entities import DomainError
+from academic_core.errors import ValidationError
+
+SCHEMA_TRAZA = "digital-trace/2"
+MAX_REDES = 4096
+MAX_EVENTOS = 1_000_000
+MAX_DELTA = 100_000
+MODELOS = ("inercial", "transporte", "ventana")
+
+_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}\Z")
+
+
+def _bad(msg: str) -> ValidationError:
+    return ValidationError(msg)
+
+
+def _dom(razon: str, msg: str) -> DomainError:
+    return DomainError(f"{razon}: {msg}", code="AC-DOM-001")
+
+
+def tiempo(t, que: str = "el tiempo") -> Decimal:
+    """Tiempo exacto ≥ 0: ``Decimal``, entero o texto decimal (nunca float)."""
+    if isinstance(t, bool) or not isinstance(t, (Decimal, int, str)):
+        raise _bad(f"{que} tiene que ser exacto (Decimal, entero o texto), no {t!r}")
+    try:
+        d = Decimal(str(t).strip()) if isinstance(t, str) else Decimal(t)
+    except ArithmeticError:
+        raise _bad(f"{que} «{t}» no es un número") from None
+    if not d.is_finite() or d < 0:
+        raise _bad(f"{que} tiene que ser finito y ≥ 0 (es {d})")
+    return d
+
+
+def _id(x, que: str) -> str:
+    if not isinstance(x, str) or not _ID.fullmatch(x):
+        raise _bad(f"{que} «{x}» no es un identificador válido")
+    return x
+
+
+@dataclass(frozen=True)
+class Puerta:
+    id: str
+    tipo: str                    # V.PUERTAS o V.TRIESTADO (entradas = (d, en))
+    entradas: tuple[str, ...]
+    salida: str
+    tplh: Decimal = Decimal(0)
+    tphl: Decimal = Decimal(0)
+    modelo: str = "inercial"
+    tcd: Decimal | None = None   # solo «ventana»: retardo de contaminación
+    laxa: bool = False           # solo «ventana»: puerta laxa (lenient)
+
+    def __post_init__(self):
+        _id(self.id, "la puerta")
+        if self.tipo not in V.PUERTAS + V.TRIESTADO:
+            raise _bad(f"tipo «{self.tipo}» desconocido")
+        if self.tipo in V.TRIESTADO and len(self.entradas) != 2:
+            raise _bad(f"{self.id}: un buffer de tres estados lleva (dato, habilitación)")
+        object.__setattr__(self, "entradas", tuple(_id(e, "la red") for e in self.entradas))
+        _id(self.salida, "la red")
+        object.__setattr__(self, "tplh", tiempo(self.tplh, "tplh"))
+        object.__setattr__(self, "tphl", tiempo(self.tphl, "tphl"))
+        if self.modelo not in MODELOS:
+            raise _bad(f"modelo de retardo «{self.modelo}» ({', '.join(MODELOS)})")
+        if self.modelo == "ventana":
+            if self.tcd is None:
+                raise _bad(f"{self.id}: el modelo «ventana» necesita tcd")
+            object.__setattr__(self, "tcd", tiempo(self.tcd, "tcd"))
+            if self.tcd > self.tpd:
+                raise _bad(f"{self.id}: tcd ({self.tcd}) no puede superar tpd ({self.tpd})")
+        elif self.tcd is not None or self.laxa:
+            raise _bad(f"{self.id}: tcd y laxa solo valen con el modelo «ventana»")
+        if self.tipo in V.PUERTAS:
+            V.puerta(self.tipo, ["0"] * len(self.entradas))     # valida la aridad
+
+    def evaluar(self, ins) -> str:
+        if self.tipo in V.TRIESTADO:
+            return V.triestado(self.tipo, *ins)
+        return V.puerta(self.tipo, ins)
+
+    @property
+    def tpd(self) -> Decimal:
+        return max(self.tplh, self.tphl)
+
+    def retardo(self, nuevo: str) -> Decimal:
+        if nuevo == "1":
+            return self.tplh
+        if nuevo == "0":
+            return self.tphl
+        return min(self.tplh, self.tphl)
+
+
+@dataclass(frozen=True)
+class Estimulo:
+    """Conductor de una red con cambios fijos ``(instante, valor)`` estrictamente crecientes."""
+    id: str
+    red: str
+    cambios: tuple[tuple[Decimal, str], ...]
+
+    def __post_init__(self):
+        _id(self.id, "el estímulo")
+        _id(self.red, "la red")
+        cs = tuple((tiempo(t), V.valor(v)) for t, v in self.cambios)
+        if any(b[0] <= a[0] for a, b in pairwise(cs)):
+            raise _bad(f"{self.id}: los instantes tienen que ser estrictamente crecientes")
+        object.__setattr__(self, "cambios", cs)
+
+
+@dataclass
+class Circuito:
+    redes: dict[str, str] = field(default_factory=dict)          # red → valor inicial
+    puertas: dict[str, Puerta] = field(default_factory=dict)
+    estimulos: dict[str, Estimulo] = field(default_factory=dict)
+
+    def red(self, rid: str, inicial="U") -> str:
+        _id(rid, "la red")
+        if rid in self.redes:
+            raise _bad(f"la red {rid} ya existe")
+        if len(self.redes) >= MAX_REDES:
+            raise _dom("NET_LIMIT", f"el circuito admite {MAX_REDES} redes")
+        self.redes[rid] = V.valor(inicial)
+        return rid
+
+    def _conductor(self, cid: str) -> None:
+        if cid in self.puertas or cid in self.estimulos:
+            raise _bad(f"el id {cid} ya existe")
+
+    def puerta(self, p: Puerta) -> Puerta:
+        self._conductor(p.id)
+        for r in p.entradas + (p.salida,):
+            if r not in self.redes:
+                raise _bad(f"{p.id}: la red {r} no existe")
+        self.puertas[p.id] = p
+        return p
+
+    def estimulo(self, e: Estimulo) -> Estimulo:
+        self._conductor(e.id)
+        if e.red not in self.redes:
+            raise _bad(f"{e.id}: la red {e.red} no existe")
+        self.estimulos[e.id] = e
+        return e
+
+    def conductores(self, rid: str) -> list[str]:
+        return sorted([p.id for p in self.puertas.values() if p.salida == rid]
+                      + [e.id for e in self.estimulos.values() if e.red == rid])
+
+
+@dataclass(frozen=True)
+class Traza:
+    inicio: Decimal
+    fin: Decimal
+    iniciales: dict[str, str]
+    cambios: dict[str, tuple[tuple[Decimal, str], ...]]
+
+    def valor_en(self, red: str, t) -> str:
+        """Valor de la red tras procesar todos los eventos del instante ``t``."""
+        t = tiempo(t)
+        v = self.iniciales[red]
+        for ti, vi in self.cambios[red]:
+            if ti > t:
+                break
+            v = vi
+        return v
+
+    def instantes(self) -> list[Decimal]:
+        return sorted({t for cs in self.cambios.values() for t, _ in cs})
+
+    def a_dict(self) -> dict:
+        return {"schema": SCHEMA_TRAZA, "inicio": str(self.inicio), "fin": str(self.fin),
+                "canales": [{"red": r, "inicial": self.iniciales[r],
+                             "cambios": [[str(t), v] for t, v in self.cambios[r]]}
+                            for r in sorted(self.iniciales)]}
+
+    def a_json(self) -> str:
+        return json.dumps(self.a_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+    @property
+    def digest(self) -> str:
+        return hashlib.sha256(self.a_json().encode("utf-8")).hexdigest()
+
+    @classmethod
+    def desde_json(cls, texto: str) -> Traza:
+        try:
+            d = json.loads(texto)
+            if d.get("schema") != SCHEMA_TRAZA:
+                raise _bad(f"se esperaba {SCHEMA_TRAZA}")
+            ini = {c["red"]: V.valor(c["inicial"]) for c in d["canales"]}
+            cam = {c["red"]: tuple((tiempo(t), V.valor(v)) for t, v in c["cambios"])
+                   for c in d["canales"]}
+            return cls(tiempo(d["inicio"]), tiempo(d["fin"]), ini, cam)
+        except ValidationError:
+            raise
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise _bad(f"traza no válida: {exc}") from None
+
+
+class Simulador:
+    def __init__(self, circuito: Circuito, max_eventos: int = MAX_EVENTOS,
+                 max_delta: int = MAX_DELTA):
+        self.c = circuito
+        self.max_eventos, self.max_delta = max_eventos, max_delta
+        self.ahora = Decimal(0)
+        self._cola: list[tuple[Decimal, int, str, str]] = []   # (t, seq, conductor, valor)
+        self._anulados: set[int] = set()
+        self._pendientes: dict[str, list[tuple[Decimal, int, str]]] = {}
+        self._seq = 0
+        self._procesados = 0
+        self._delta = (None, 0)
+        self.valor = dict(circuito.redes)
+        self._aporte: dict[str, str] = {}                        # conductor → valor actual
+        self._por_red = {r: circuito.conductores(r) for r in circuito.redes}
+        self._lectores: dict[str, list[Puerta]] = {r: [] for r in circuito.redes}
+        for p in sorted(circuito.puertas.values(), key=lambda p: p.id):
+            for r in dict.fromkeys(p.entradas):
+                self._lectores[r].append(p)
+        self._cambios: dict[str, list[tuple[Decimal, str]]] = {r: [] for r in circuito.redes}
+        self._iniciado = False
+
+    # -- cola --------------------------------------------------------------------------------
+    def _programar(self, t: Decimal, conductor: str, v: str) -> None:
+        if self._seq >= self.max_eventos:
+            raise _dom("EVENT_LIMIT", f"más de {self.max_eventos} eventos")
+        heapq.heappush(self._cola, (t, self._seq, conductor, v))
+        self._pendientes.setdefault(conductor, []).append((t, self._seq, v))
+        self._seq += 1
+
+    def _anular(self, conductor: str, desde: Decimal | None = None,
+                despues_de: Decimal | None = None) -> None:
+        """Anula los pendientes del conductor con instante ≥ ``desde`` o > ``despues_de``."""
+        quedan = []
+        for t, s, v in self._pendientes.get(conductor, []):
+            if (desde is not None and t >= desde) or (despues_de is not None and t > despues_de):
+                self._anulados.add(s)
+            else:
+                quedan.append((t, s, v))
+        self._pendientes[conductor] = quedan
+
+    def _proyectado(self, conductor: str) -> str:
+        pend = self._pendientes.get(conductor)
+        return pend[-1][2] if pend else self._aporte.get(conductor, "Z")
+
+    def _ventana(self, p: Puerta, red: str) -> None:
+        """Modelo de 6.004: la salida deja de ser válida (``X``) a tcd del cambio de una
+        entrada y vuelve a serlo a tpd. Laxa: en la ventana la entrada que cambia cuenta como
+        ``X`` y la salida solo se invalida si las demás no la fijan."""
+        ins = [self.valor[r] for r in p.entradas]
+        if p.laxa:
+            v1 = p.evaluar(["X" if r == red else v for r, v in zip(p.entradas, ins)])
+            v2 = p.evaluar(ins)
+        else:
+            v1 = "X"
+            v2 = p.evaluar(ins) if all(v in "01" for v in ins) else "X"
+        t1, t2 = self.ahora + p.tcd, self.ahora + p.tpd
+        self._anular(p.id, desde=t1)
+        if v1 != self._proyectado(p.id):
+            self._programar(t1, p.id, v1)
+        if v2 != self._proyectado(p.id):
+            self._programar(t2, p.id, v2)
+
+    def _reevaluar(self, p: Puerta, red: str | None = None) -> None:
+        if p.modelo == "ventana" and red is not None:
+            self._ventana(p, red)
+            return
+        nuevo = p.evaluar([self.valor[r] for r in p.entradas])
+        t = self.ahora + (p.tpd if p.modelo == "ventana" else p.retardo(nuevo))
+        if p.modelo in ("transporte", "ventana"):
+            self._anular(p.id, desde=t)
+            if nuevo != self._proyectado(p.id):
+                self._programar(t, p.id, nuevo)
+            return
+        pend = self._pendientes.get(p.id)
+        if pend and pend[-1][2] == nuevo:
+            return
+        # Lo que madura en este mismo instante ya no se puede rechazar (como en VHDL, un
+        # impulso de ancho igual al retardo pasa); se anula solo lo posterior.
+        self._anular(p.id, despues_de=self.ahora)
+        base = self._proyectado(p.id)
+        if nuevo != base:
+            self._programar(t, p.id, nuevo)
+
+    def _resolver(self, red: str) -> str:
+        return V.resolver([self._aporte[c] for c in self._por_red[red] if c in self._aporte])
+
+    # -- arranque y pasos ------------------------------------------------------------------------
+    def _arrancar(self) -> None:
+        if self._iniciado:
+            return
+        self._iniciado = True
+        for r, cs in self._por_red.items():
+            for c in cs:                       # el aporte inicial de cada conductor es el de su red
+                self._aporte[c] = self.c.redes[r]
+        for r in self.c.redes:
+            if self._por_red[r]:
+                self.valor[r] = self._resolver(r)
+        for p in sorted(self.c.puertas.values(), key=lambda p: p.id):
+            self._reevaluar(p)
+        for e in sorted(self.c.estimulos.values(), key=lambda e: e.id):
+            for t, v in e.cambios:
+                self._programar(t, e.id, v)
+
+    def _red_de(self, conductor: str) -> str:
+        if conductor in self.c.puertas:
+            return self.c.puertas[conductor].salida
+        return self.c.estimulos[conductor].red
+
+    def paso(self) -> bool:
+        """Procesa el siguiente evento vigente; ``False`` si la cola está vacía."""
+        self._arrancar()
+        while self._cola and self._cola[0][1] in self._anulados:
+            self._anulados.discard(heapq.heappop(self._cola)[1])
+        if not self._cola:
+            return False
+        t, s, cond, v = heapq.heappop(self._cola)
+        ultimo, n = self._delta
+        n = n + 1 if t == ultimo else 1
+        if n > self.max_delta:
+            raise _dom("INVALID_CYCLE", f"más de {self.max_delta} eventos en t = {t} "
+                       f"(bucle de retardo cero por {cond})")
+        self._delta = (t, n)
+        self._procesados += 1
+        self.ahora = t
+        self._pendientes[cond] = [x for x in self._pendientes.get(cond, []) if x[1] != s]
+        self._aporte[cond] = v
+        red = self._red_de(cond)
+        nuevo = self._resolver(red)
+        if nuevo != self.valor[red]:
+            self.valor[red] = nuevo
+            self._cambios[red].append((t, nuevo))
+            for p in self._lectores[red]:
+                self._reevaluar(p, red)
+        return True
+
+    def ejecutar(self, hasta=None) -> Traza:
+        """Procesa los eventos (los de instante ≤ ``hasta``, si se da) y devuelve la traza."""
+        self._arrancar()
+        lim = None if hasta is None else tiempo(hasta, "hasta")
+        while True:
+            while self._cola and self._cola[0][1] in self._anulados:
+                self._anulados.discard(heapq.heappop(self._cola)[1])
+            if not self._cola or (lim is not None and self._cola[0][0] > lim):
+                break
+            self.paso()
+        if lim is not None and lim > self.ahora:
+            self.ahora = lim
+        return self.traza()
+
+    def traza(self) -> Traza:
+        return Traza(Decimal(0), self.ahora, dict(self.c.redes),
+                     {r: tuple(cs) for r, cs in self._cambios.items()})
+
+    @property
+    def eventos_procesados(self) -> int:
+        return self._procesados

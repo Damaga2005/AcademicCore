@@ -1106,7 +1106,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - tecnología objetivo.
 
 ## D-07 Hazards
-**Estado: ESPECIFICADO/PENDIENTE.**
+**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Sin caso oficial de riesgos; riesgos dinámicos solo por simulación (sin garantía); sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - estáticos;
 - dinámicos;
@@ -1147,7 +1147,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - sincronización.
 
 ## D-11 Calculadoras digitales
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-6): las calculadoras de `DIGITAL_DESIGN_LAB.md` §10 en `domain/digital/calc` (exactas, sin `float`), cada una con pasos y verificación por un segundo camino, en la pestaña «Calculadoras» con historial; probadas exhaustivamente en anchuras pequeñas y frente a `struct`, `numpy`, `binascii` y el códec UTF-8; 166 casos oficiales (6.004 2009 T01, T04 y quiz 1, 2017 L01, CSE 351 de la U. de Washington, CSUN COMP 222, UW-Madison 552, Pitt CS 0447, MTSU CSCI 3080, TUM, KFUPM, Oakland ECE-5736 y ECE-4710, UBC ELEX 3525, UCSD CSE 123 y CMU 15-213: Hamming, Gray, BCD, Booth registro a registro, división, CRC, coma fija y su aritmética, códigos de línea, UTF-8, temporización e IEEE 754 con subnormales, double, NaN, truncado y redondeo hacia arriba); coinciden 165 y 1 discrepa por un error de la solución (OAK5736-HW1-P5-S6); IEEE 754 con NaN con carga (prioridad x86, AArch64 o canónica) y pequeñez antes/después comparado con la FPU x86 de esta máquina; forma de onda de los códigos de línea dibujada; workflow del laboratorio digital en Linux, Windows y macOS ARM64 añadido, pero sus trabajos no llegaron a ejecutarse (sin runner asignado; ver `DIGITAL_DL6_MATRIX.md` §4): sin CI efectivo. Sin caso oficial: suma BCD, 2-de-5, división IEEE correctamente redondeada, redondeo hacia −∞ y con empates lejos del cero, y propagación de la carga de un NaN. Ver `DIGITAL_DL6_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-6): las calculadoras de `DIGITAL_DESIGN_LAB.md` §10 en `domain/digital/calc` (exactas, sin `float`), cada una con pasos y verificación por un segundo camino, en la pestaña «Calculadoras» con historial; probadas exhaustivamente en anchuras pequeñas y frente a `struct`, `numpy`, `binascii` y el códec UTF-8; 169 casos oficiales (6.004 2009 T01, T04 y quiz 1, 2017 L01, CSE 351 de la U. de Washington, CSUN COMP 222, UW-Madison 552, Pitt CS 0447, MTSU CSCI 3080, TUM, KFUPM, Oakland ECE-5736 y ECE-4710, UBC ELEX 3525, UCSD CSE 123 y CMU 15-213: Hamming, Gray, BCD, Booth registro a registro, división, CRC, coma fija y su aritmética, códigos de línea, UTF-8, temporización e IEEE 754 con subnormales, double, NaN, truncado y redondeo hacia arriba); coinciden 168 y 1 discrepa por un error de la solución (OAK5736-HW1-P5-S6); IEEE 754 con NaN con carga (prioridad x86, AArch64 o canónica) y pequeñez antes/después comparado con la FPU x86 de esta máquina; forma de onda de los códigos de línea dibujada; workflow del laboratorio digital en Linux, Windows y macOS ARM64 añadido, pero sus trabajos no llegaron a ejecutarse (sin runner asignado; ver `DIGITAL_DL6_MATRIX.md` §4): sin CI efectivo. Sin caso oficial: suma BCD, los pesos del 2-de-5 (sus palabras y distancias sí, de Bremen), división IEEE correctamente redondeada, redondeo hacia −∞ y con empates lejos del cero, y propagación de la carga de un NaN. Ver `DIGITAL_DL6_MATRIX.md`.**
 
 - bases;
 - complemento a 2;
@@ -1175,7 +1175,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - escala.
 
 ## D-12 Simulación ampliada
-**Estado: PARCIAL/PENDIENTE.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-5): motor al lado del certificado con valores U/X/0/1/Z (tablas comparadas con el cuerpo oficial de IEEE `std_logic_1164`), varios conductores con resolución, buffers de tres estados (convenio propio para habilitación desconocida), retardos inercial, de transporte y ventana tcd/tpd de 6.004 (laxa y no laxa), traza `digital-trace/2` con digest; con retardo 0 coincide con F8-Q en 120 circuitos aleatorios; 2 casos oficiales (6.004 2009 T04 P5) coinciden; sin CI. Pendiente: VCD, repetición paso a paso (DL-7), X/Z en el editor y en la forma de onda. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - 2/4 estados;
 - X/Z;
