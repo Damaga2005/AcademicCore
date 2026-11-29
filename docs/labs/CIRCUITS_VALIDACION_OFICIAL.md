@@ -316,16 +316,31 @@ y `calc_vt_cuerpo` (V_T con efecto cuerpo para cualquier signo de V_BS); `calc_u
 
 | Apartado | Oficial | Motor | Resultado |
 |---|---|---|---|
-| P2(f) x_d | 0,037 µm | 0,0367 µm (`calc_mos_vaciamiento`) | coincide (2 %) |
-| P2(f) A_E = W(x_j − x_d) | 2,1e-8 cm² | 2,13e-8 cm² | coincide (3 %) |
-| P2(f) I_C | 0,13 µA | 0,12 µA (`calc_is_diodo` con A_E de 2f) | **DISCREPANCIA** (`xfail` estricto): la solución escala por 2,1e-8/2,3e-8, pero su A_E(2d) es 2,5e-8 |
+| P2(f) x_d | 0,037 µm | 0,0367 µm (`calc_mos_vaciamiento`, V_GB y V_FB como datos: resta el motor) | coincide (2 %) |
+| P2(f) A_E = W(x_j − x_d) | 2,1e-8 cm² | 2,13e-8 cm² | **PARCIAL** (2026-11-29): la cuenta W(x_j − x_d) la hace la prueba |
+| P2(f) I_C | 0,13 µA | 0,12 µA (`calc_is_diodo` con A_E de 2f) | **PARCIAL** (su A_E lo calcula la prueba) y **DISCREPANCIA** (`xfail` estricto): la solución escala por 2,1e-8/2,3e-8, pero su A_E(2d) es 2,5e-8 |
 | P2(g) V_GS máx. | 0,25 V | 0,247 V (`calc_vt_cuerpo`, datos impresos) | coincide (±5 mV) |
 
 Con la física (`calc_umbral_mos`, N_A = 1e17, t_ox = 15 nm, V_FB = −0,95 V) P2(g) da 0,266 V: 2φ_F físico es 0,833 V y la solución lo redondea a
-0,8 V. Queda documentado en la prueba, no se ajusta el motor. Ficheros: `test_circuits_mit_ocw_6012_final_fall05_motor2.py` (catálogo 7 OK, 2
-DISCREPANCIA, 1 NO SOPORTADO) y `test_circuits_mit_ocw_6012_q2_finales_motor.py` (34 apartados: 12 OK, 5 DISCREPANCIA, 17 NO SOPORTADO). El catálogo
+0,8 V. Queda documentado en la prueba, no se ajusta el motor. Ficheros: `test_circuits_mit_ocw_6012_final_fall05_motor2.py` (catálogo
+2026-11-29, tras aplicar la regla «el motor resuelve, la prueba comprueba»: **5 motor, 4 PARCIAL, 2 DISCREPANCIA, 1 NO SOPORTADO**, de 12;
+antes 7 OK, 2 DISCREPANCIA, 1 NO SOPORTADO, con cuentas hechas en la prueba) y `test_circuits_mit_ocw_6012_q2_finales_motor.py` (34 apartados: 12 OK, 5 DISCREPANCIA, 17 NO SOPORTADO). El catálogo
 de este último sigue marcando P2(d) como NO SOPORTADO aunque `_motor2.py` lo resuelve: los dos catálogos se cuentan por fichero y no se han unificado.
 Pruebas propias de las calculadoras: `test_circuits_ci34_mos_cuerpo_vaciamiento.py` (22; oráculo en coma flotante y coherencia entre calculadoras).
+
+**Revisión 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11).** El fichero hacía cuentas
+fuera del motor; se corrigió así:
+
+| Apartado | Antes (lo hacía la prueba) | Ahora | Estado |
+|---|---|---|---|
+| P2(d) I_C | T = 290,1 K deducida de kT/q = 25 mV; A_E = x_j·W multiplicada a mano | `calc_is_diodo(..., "0.25 um * 10 um", vt="25 mV")`: kT/q es dato, el motor multiplica las cotas | motor |
+| P3 V_SG6, g_m6 | K = ½·μCox·W/L y V_SG = V_ov + \|V_T\| a mano | `calc_mos_ps(..., None, mu_cox=, w_l=)` da K, `Vgs` y `gm` | motor |
+| P3 V_BIAS | V_DD − V_SG6 | igual (el circuito del espejo no está transcrito) | **PARCIAL** |
+| P3 g_m8 | K a mano | `mu_cox`/`w_l` | DISCREPANCIA (sin cambio) |
+| P3(f) R_out | 1/g_m a mano | `Rout_seguidor` del motor | motor |
+| P4 escritura | la prueba planteaba la EDO y su constante | igual: falta transcribir el circuito (V_DD, V_T) para simularlo | **PARCIAL** |
+| P4 lectura | la prueba escribía `x·(50+500) = 50·2,3` y aceptaba \|0,209 − 0,22\| < 0,015 | el transitorio del motor resuelve el reparto de carga (C_s = 50 fF a 2,3 V con C_B = 500 fF): 0,209 V; a 2 cifras la impresa (0,22 V) difiere un 5 % | **DISCREPANCIA** (`xfail` estricto) |
+| P2(f) x_d | V_GB − V_FB = 0,35 V a mano | `vfb=` y el motor resta | motor |
 
 Huella del PDF leído (OCW, 2026-11-28): `final_soln.pdf` `9736d273b86bcc4e2f35d0f57bc1f8bc5fa0a1fcd1e65b0690e62659d03f5140`.
 
@@ -334,7 +349,7 @@ Huella del PDF leído (OCW, 2026-11-28): `final_soln.pdf` `9736d273b86bcc4e2f35d
 Curso nuevo en el catálogo: *Introduction to EECS I* (primavera 2011), soluciones oficiales con texto. Se leyeron el texto y las figuras
 (a 70 ppp); la topología de cada circuito se transcribe de la figura y se contrasta con las ecuaciones de nudo que escribe la propia
 solución. Fichero: `tests/test_circuits_mit_ocw_601sc_motor.py`. Tolerancia: igualdad exacta de `Fraction` (las cifras impresas son
-exactas), salvo las fronteras del rango sin saturar (1e-4 V, por el A0 = 1e6 finito del modelo con rieles).
+exactas), también en las fronteras del rango sin saturar desde el 2026-11-29 (antes 1e-4 V, por la bisección con A0 = 1e6 de la prueba).
 
 | PDF (sha256) | Apartados | Coincide | Discrepa | No soportado | Excluido |
 |---|---|---|---|---|---|
@@ -344,6 +359,21 @@ exactas), salvo las fronteras del rango sin saturar (1e-4 V, por el A0 = 1e6 fin
 | `mit6_01scs11_final_f09_sol.pdf` (`131c9adb…aa87e7`) | 2 | 2 (fuentes con seguidores de Dana y de Flann) | 0 | 0 | 0 |
 | `mit6_01scs11_final_s11_sol.pdf` (`a19f63fe…8969b`) | 1 | 1 (3V1 + 4V2 = 26 a partir de los coeficientes del motor) | 0 | 0 | 0 |
 | **Total** | **19** | **18** | **0** | **0** | **1** |
+
+**Revisión 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»).** Los recuentos de arriba se mantienen, pero cinco
+apartados **no** los resolvía el motor solo; se amplió el motor y se reescribieron:
+
+| Apartado | Antes (lo hacía la prueba) | Ahora (lo hace el motor) |
+|---|---|---|
+| mid2 2a, 2b (V_o/V_i) | fijaba V_i = 1 V y leía V_o | `mna_simbolico.transferencia_mna` da H = V_o/V_i |
+| mid2 7 (V_T, R_T, I_N, R_N literales) | sustituía V_x = 4 V y R_x = 4 Ω | `mna_simbolico.equivalente_literal` con V_x y R_x simbólicos (R1 = 2·R_x) |
+| final F10, escaleras (2R, 5R/3) | R = 1 Ω | `equivalente_mna` con todas las R = R simbólica |
+| final F10, V−, V+, V_o en función de V_i | cuatro valores de V_i | `mna_simbolico.solucion_mna` con V_i simbólica (fuentes activas, nuevo) |
+| final F10, rango sin saturar | bisección escrita en la prueba | `sintesis_opamp.rango_lineal` (nuevo): MNA simbólico lineal en la fuente y comprobación con `dc_con_limites` dentro y justo fuera de cada extremo; exacto: −5 V < V_i < 0 |
+| final S11 (3V1 + 4V2 = 26) | deducía la recta por linealidad con dos resoluciones | `solucion_mna` + `mna_simbolico.relacion_lineal` (nuevo) da los coeficientes enteros |
+
+La respuesta literal impresa se compara **evaluando** la del motor y la impresa (transcrita como función) en tres juegos de valores exactos.
+Pruebas propias de lo nuevo: `tests/test_circuits_mna_simbolico_fuentes.py` (oráculo: `resolver_dc` en otros puntos y circuitos de libro).
 
 Defecto del motor hallado: `sintesis_opamp.dc_con_limites` exigía Vsat− < 0 < Vsat+ y no admitía un op-amp de alimentación única
 (rieles en 0 y 10 V). Ahora basta Vsat− < Vsat+; la prueba de entradas inválidas se actualizó y se añadieron 5 casos de alimentación
@@ -366,3 +396,14 @@ El Pierce tiene ese lazo (C1–C0–C2, con C0 sin IC): el arranque incoherente 
 z = −1 de amplitud constante que sesgaba la pendiente del logaritmo de los picos (de primer orden en h y menguante al descartar más
 ciclos, como se midió). Con el código actual, error relativo −2,05e-6 frente al 1e-5 exigido; la componente alterna residual mide
 ≈ 7e-8 V sobre 5,6e-4 V de señal.
+
+## Regla «el motor resuelve el examen, la prueba solo comprueba»: estado de la auditoría (2026-11-29)
+
+Regla escrita en AGENTS.md (regla 11). Revisados a mano y corregidos: `test_circuits_mit_ocw_601sc_motor.py` y
+`test_circuits_mit_ocw_6012_final_fall05_motor2.py` (arriba). **El resto de ficheros de exámenes de Circuitos no se ha revisado con esta
+regla**: sus recuentos «coincide» de este documento y de `CIRCUITS_UPC_CATALOGO.md` pueden incluir apartados en los que la prueba hace parte
+del cálculo, y **no** deben leerse como «resuelto por el motor» hasta revisarlos. Inventario de señales (heurística sintáctica, pista para la
+revisión a mano, no veredicto): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md`, generado por `python tools/auditoria_regla11.py --write`; el
+2026-11-29 marca 958 señales en 56 de 66 ficheros (764 «dato calculado», 90 «cuenta sobre la salida», 104 «búsqueda»), con falsos positivos
+(pruebas de mutación, bucles sobre esperados, simplificación con sympy). `tests/test_tools_auditoria_regla11.py` exige que los ficheros ya
+revisados sigan sin señales.

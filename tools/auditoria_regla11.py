@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: MIT
+"""Auditoría estática de la regla 11 de AGENTS.md: «el motor resuelve el examen; la prueba solo comprueba».
+
+Uso (desde la raíz):  python tools/auditoria_regla11.py [--write]
+
+Recorre los ficheros de exámenes oficiales de Circuitos (``tests/test_circuits*`` cuyo nombre o
+contenido es de examen, la misma regla que la marca local-only de CI-16) y, en cada función de
+prueba cuyo nombre **no** contiene ``parcial``, señala:
+
+* ``dato calculado``: una asignación, o un argumento de llamada, con aritmética (``+ - * / **``)
+  entre números o nombres; es decir, la prueba deriva un dato en vez de transcribirlo;
+* ``cuenta sobre la salida``: aritmética sobre lo que devuelve el motor (``x.valor[...]``,
+  ``.tensiones``, ``.corrientes``, ``.equivalente``, ``.solucion``, ``.exacto``, ``.evalua(...)``…);
+* ``búsqueda``: un bucle ``for``/``while`` dentro de la prueba (bisecciones, barridos).
+
+No cuentan: multiplicar o dividir por una potencia de 10 (cambio de unidad de presentación), los
+literales negativos, ``Fraction(a, b)``/``F(a, b)`` y la aritmética dentro de ``pytest.approx`` o de
+una ``lambda`` (la respuesta oficial transcrita como función).
+
+**Límites.** Es una heurística sintáctica: no ve una cuenta escondida en una función auxiliar sin
+prueba, ni distingue una transcripción legítima de una deducción si las dos son literales. Una
+señal es una pista para revisar a mano, no una condena; la ausencia de señales no prueba que el
+fichero cumpla la regla. La revisión a mano manda y se anota en ``AUDITADOS``.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+SALIDA = RAIZ / "docs" / "labs" / "CIRCUITS_REGLA11_AUDITORIA.md"
+_NOMBRE = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|cce_20")
+_SALIDAS = {"valor", "tensiones", "corrientes", "equivalente", "solucion", "exacto", "evalua",
+            "expresion", "vth", "rth", "i_norton", "xinf", "minimo", "maximo"}
+#: Ficheros revisados a mano con la regla del 2026-11-29: deben quedar sin señales.
+AUDITADOS = (
+    "test_circuits_mit_ocw_601sc_motor.py",
+    "test_circuits_mit_ocw_6012_final_fall05_motor2.py",
+)
+
+
+def ficheros() -> list:
+    return sorted(p for p in (RAIZ / "tests").glob("test_circuits*.py")
+                  if _NOMBRE.search(p.name) and "auditoria" not in p.name)
+
+
+def _potencia_de_10(n) -> bool:
+    if not isinstance(n, ast.Constant) or not isinstance(n.value, (int, float)) or n.value == 0:
+        return False
+    v = abs(float(n.value))
+    import math
+    e = math.log10(v)
+    return abs(e - round(e)) < 1e-12
+
+
+def _es_unidad(b: ast.BinOp) -> bool:
+    return isinstance(b.op, (ast.Mult, ast.Div)) and (_potencia_de_10(b.right) or _potencia_de_10(b.left))
+
+
+def _toca_salida(n) -> bool:
+    for x in ast.walk(n):
+        if isinstance(x, ast.Attribute) and x.attr in _SALIDAS:
+            return True
+    return False
+
+
+def _binops(n, excluye_lambda=True):
+    """BinOps de ``n`` que no son cambio de unidad, saltando approx(), F()/Fraction() y lambdas."""
+    pila = [n]
+    while pila:
+        x = pila.pop()
+        if isinstance(x, ast.Lambda) and excluye_lambda:
+            continue
+        if isinstance(x, ast.Call):
+            f = x.func
+            nombre = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+            if nombre in ("approx", "F", "Fraction", "Decimal", "D", "q"):
+                continue
+        if isinstance(x, ast.BinOp) and not _es_unidad(x):
+            yield x
+        pila.extend(ast.iter_child_nodes(x))
+
+
+def senales(ruta: Path) -> list:
+    arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+    out = []
+    for f in arbol.body:
+        if not isinstance(f, ast.FunctionDef) or not f.name.startswith("test_") or "parcial" in f.name:
+            continue
+        if f.name == "test_catalogo_cuenta_honestamente":
+            continue
+        for x in ast.walk(f):
+            if isinstance(x, (ast.For, ast.While)):
+                out.append((f.name, x.lineno, "búsqueda"))
+            elif isinstance(x, ast.Assign):
+                for b in _binops(x.value):
+                    out.append((f.name, x.lineno,
+                                "cuenta sobre la salida" if _toca_salida(b) else "dato calculado"))
+                    break
+            elif isinstance(x, ast.Call):
+                fn = x.func.attr if isinstance(x.func, ast.Attribute) else getattr(x.func, "id", "")
+                if fn in ("approx", "F", "Fraction", "Decimal", "D", "q"):
+                    continue
+                for a in [*x.args, *(k.value for k in x.keywords)]:
+                    if isinstance(a, ast.JoinedStr):
+                        a = ast.Tuple([v.value for v in a.values if isinstance(v, ast.FormattedValue)], ast.Load())
+                    for b in _binops(a):
+                        out.append((f.name, x.lineno,
+                                    "cuenta sobre la salida" if _toca_salida(b) else "dato calculado"))
+                        break
+            elif isinstance(x, ast.Assert):
+                for b in _binops(x.test):
+                    if _toca_salida(b):
+                        out.append((f.name, x.lineno, "cuenta sobre la salida"))
+                        break
+    vistos, unicos = set(), []
+    for s in out:
+        if s not in vistos:
+            vistos.add(s)
+            unicos.append(s)
+    return unicos
+
+
+def informe() -> str:
+    lineas = ["# Circuitos: auditoría estática de la regla 11 («el motor resuelve, la prueba comprueba»)", "",
+              "Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctica: ver el docstring de la "
+              "herramienta para qué señala y sus límites. Una señal es una pista para revisar a mano.", "",
+              "| Fichero | Revisado a mano (2026-11-29) | Pruebas con señales | Señales |", "|---|---|---|---|"]
+    total_f = total_s = 0
+    for p in ficheros():
+        s = senales(p)
+        n_pruebas = len({x[0] for x in s})
+        total_f += bool(s)
+        total_s += len(s)
+        lineas.append(f"| `{p.name}` | {'sí' if p.name in AUDITADOS else 'no'} | {n_pruebas} | {len(s)} |")
+    lineas += ["", f"Ficheros: {len(ficheros())}; con señales: {total_f}; señales: {total_s}; "
+               f"revisados a mano: {len(AUDITADOS)}.", ""]
+    return "\n".join(lineas)
+
+
+if __name__ == "__main__":
+    if "--detalle" in sys.argv:
+        for p in ficheros():
+            for nombre, linea, tipo in senales(p):
+                print(f"{p.name}:{linea}: {tipo} ({nombre})")
+    elif "--write" in sys.argv:
+        SALIDA.write_text(informe(), encoding="utf-8")
+        print(f"escrito {SALIDA.relative_to(RAIZ)}")
+    else:
+        print(informe())

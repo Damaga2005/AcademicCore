@@ -513,15 +513,33 @@ registra(Calculadora(
     "dI/dV = I/(nV_T) ⇒ r_d por derivada numérica y reconstrucción de I_S desde I(V)", "DE"))
 
 
+def _area(txt: str) -> Decimal:
+    """Un área, o el **producto de dos longitudes** («0.25 um * 10 um», «0.25 um × 10 um»): así
+    el motor, no quien escribe el enunciado, multiplica las cotas de la figura (2026-11-29)."""
+    import re
+    trozos = [x for x in re.split(r"\s*[*×]\s*", str(txt).strip()) if x]
+    if len(trozos) == 1:
+        return _leer(trozos[0], "area", "A")
+    if len(trozos) != 2:
+        raise EntradaInvalida(f"área: da un área o el producto de dos longitudes, no {txt!r}")
+    with con_precision():
+        return _leer(trozos[0], "longitud", "A (cota 1)") * _leer(trozos[1], "longitud", "A (cota 2)")
+
+
 def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: str,
                   ni: str | None = None, wp: str | None = None, wn: str | None = None,
-                  v: str = "0.6 V", t: str = "300 K"):
-    """``I_S`` con la decisión largo/corto justificada, ``I(V)`` y ``r_d``."""
+                  v: str = "0.6 V", t: str = "300 K", *, vt: str | None = None):
+    """``I_S`` con la decisión largo/corto justificada, ``I(V)`` y ``r_d``.
+
+    ``vt``: kT/q como **dato** del enunciado («25 mV»); si se da, manda sobre ``t``."""
     calc = CALC["CI-CALC-is-diodo"]
     Dn_, Dp_ = _leer(dn, "difusividad", "Dn"), _leer(dp, "difusividad", "Dp")
     Ln_, Lp_ = _leer(ln, "longitud", "Ln"), _leer(lp, "longitud", "Lp")
     NA, ND = _leer(na, "concentracion", "Na"), _leer(nd, "concentracion", "Nd")
-    A = _leer(area, "area", "A")
+    A = _area(area)
+    VT_dato = _q(vt, "V", "kT/q") if vt is not None else None
+    if VT_dato is not None and VT_dato <= 0:
+        raise EntradaInvalida("kT/q debe ser > 0")
     NI = _ni(ni)
     V = _q(v, "V", "V")
     T = _temperatura(t, "T")
@@ -538,7 +556,10 @@ def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: st
         l_n, reg_n = lado(Ln_, Wp)          # electrones inyectados en la zona p
         l_p, reg_p = lado(Lp_, Wn)          # huecos inyectados en la zona n
         i_s = Q_C * A * NI * NI * (Dn_ / (l_n * NA) + Dp_ / (l_p * ND))
-        vt = K_B * T / Q_C
+        vt = VT_dato if VT_dato is not None else K_B * T / Q_C
+        if VT_dato is not None:
+            tr.anade("vt", "kT/q dado por el enunciado", despues=f"V_T = {vt} V",
+                     motivo="el enunciado fija kT/q; no se deduce de T")
         i_v = i_s * (V / vt).exp() - i_s
         rd = vt / (i_v + i_s)
         tr.anade("regimen", "largo si W ≥ 3L; corto si W < 3L (por cada lado)",
@@ -911,14 +932,19 @@ registra(Calculadora(
     "bisección de φ_s en V = φ_s + γ√φ_s y x_d = 2ε_s√φ_s/(γ·C_ox)", "DE"))
 
 
-def calc_mos_vaciamiento(cox: str, gamma: str, v: str, eps_s: str | None = None):
+def calc_mos_vaciamiento(cox: str, gamma: str, v: str, eps_s: str | None = None, *,
+                         vfb: str | None = None):
     """Profundidad de vaciamiento bajo la puerta con ``v`` = V_GB − V_FB > 0 (vaciamiento), a
     partir de C_ox y γ (los datos que suele dar un examen). No comprueba la inversión: φ_s < 2φ_F
-    queda como hipótesis (sin N_A no se conoce φ_F)."""
+    queda como hipótesis (sin N_A no se conoce φ_F).
+
+    Con ``vfb`` (2026-11-29), ``v`` es V_GB y el motor resta V_FB."""
     calc = CALC["CI-CALC-mos-vaciamiento"]
     C = _cox(cox)
     G = _positivo(_num(gamma, "γ"), "γ")
-    V = _q(v, "V", "V_GB − V_FB")
+    V = _q(v, "V", "V_GB" if vfb is not None else "V_GB − V_FB")
+    if vfb is not None:
+        V = V - _q(vfb, "V", "V_FB")
     E = (_positivo(_num(eps_s, "ε_s"), "ε_s") if eps_s is not None else EPS_SI) * EPS0
     if V <= 0:
         raise EntradaInvalida("V_GB − V_FB ≤ 0: no hay vaciamiento (acumulación o banda plana)")

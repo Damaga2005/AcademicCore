@@ -893,13 +893,28 @@ registra(Calculadora(
     "saturación (ID > 0)", "gm del motor linealizado", "DE"))
 
 
-def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
-                rd: str = "1k", rl: str | None = None):
-    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av del surtidor común."""
+def calc_mos_ps(id_: str, k: str | None, vth: str, lam: str = "0",
+                rd: str = "1k", rl: str | None = None, *, mu_cox: str | None = None,
+                w_l: str | None = None):
+    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av del surtidor común; además |V_GS| = Vov + |Vth| y la
+    resistencia de salida del seguidor de fuente, 1/gm ‖ ro.
+
+    2026-11-29: si el enunciado da μCox y W/L en vez de K, ``k=None`` con ``mu_cox`` y ``w_l``:
+    el motor calcula K = ½·μCox·W/L (no la prueba)."""
     calc = CALC["CI-CALC-mos-ps"]
     ID = _q(id_, "A", "ID")
     from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac
-    K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
+    if k is None:
+        if mu_cox is None or w_l is None:
+            raise EntradaInvalida("sin K hacen falta μCox y W/L")
+        MU, WL = _kfac(mu_cox, "μCox (A/V²)"), _num(w_l, "W/L")
+        if MU <= 0 or WL <= 0:
+            raise EntradaInvalida("μCox y W/L positivos")
+        K = MU * WL / 2
+    elif mu_cox is not None or w_l is not None:
+        raise EntradaInvalida("da K o μCox y W/L, no los dos")
+    else:
+        K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
     Vth = _q(vth, "V", "Vth")
     LAM = _num(lam, "lambda (1/V)")
     RD = _q(rd, "ohm", "RD")
@@ -916,13 +931,21 @@ def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
             av = -gm * rdd
         else:
             av = -gm * (rdd * ro / (rdd + ro))
+    with con_precision():
+        vgs = vov + Vth
+        rsf = 1 / gm if ro is None else (1 / gm) * ro / (1 / gm + ro)
+    if k is None:
+        tr.anade("k", "K = ½·μCox·W/L", despues=f"K = {K} A/V²", motivo="datos de la tecnología")
     tr.anade("mos-ps", "gm = 2·ID/Vov; Av = −gm·(RD‖RL‖ro)",
              despues=f"gm = {gm} S, Av = {av}",
              motivo="la tangente de la cuadrática")
+    tr.anade("vgs", "|V_GS| = Vov + |Vth|; R_out(seguidor) = 1/gm ‖ ro",
+             despues=f"|V_GS| = {vgs} V, R_out = {rsf} Ω",
+             motivo="en saturación ID = K·Vov²; la fuente vista desde la salida es 1/gm")
     ok, det = _mos_ps_por_motor(ID, K, Vth, gm)
     return _res(calc, "tangente cuadrática",
-                {"gm": gm, "ro": ro, "Av": av, "Vov": vov},
-                f"ID={id_}, K={k}", tr, ok, det, "S/ohm/V")
+                {"gm": gm, "ro": ro, "Av": av, "Vov": vov, "Vgs": vgs, "K": K, "Rout_seguidor": rsf},
+                f"ID={id_}, K={k if k is not None else f'½·{mu_cox}·{w_l}'}", tr, ok, det, "S/ohm/V")
 
 
 def _mos_ps_por_motor(ID, K, Vth, gm) -> tuple:

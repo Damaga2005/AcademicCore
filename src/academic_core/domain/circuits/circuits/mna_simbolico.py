@@ -25,6 +25,7 @@ Bareiss sin fracciones (coste polinómico; ver `_det_bareiss`). Sin Qt.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from academic_core.domain.circuits.circuit import Circuit, Component
@@ -32,7 +33,7 @@ from academic_core.domain.circuits.mna.dependent import VOLTAGE_BRANCH_TYPES
 from academic_core.domain.circuits.circuits.simbolico import (
     Cociente, InformeSimbolico, Neg, Paso, Producto, Serie, Valor,
     _comprueba_h, _comprueba_z, _dec, _ohm_unit, _ref_libre, _valores_reales,
-    evalua, simbolos_de, texto,
+    evalua, simbolo, simbolos_de, texto,
 )
 from academic_core.domain.circuits.units import Quantity, parse_quantity
 
@@ -527,28 +528,42 @@ def _ohm(c: Component) -> Fraction:
 
 
 def _adm(c: Component, simbolos: dict):
-    """Admitancia en `s` del elemento: ``R → 1/R1``, ``L → 1/(s*L1)``, ``C → s*C1``."""
+    """Admitancia en `s` del elemento: ``R → 1/R1``, ``L → 1/(s*L1)``, ``C → s*C1``.
+
+    El símbolo puede ser un múltiplo racional (``"2*Rx"``: ``R → 1/(2·Rx)``)."""
     t, sym = c.type.upper(), simbolos.get(c.ref)
+    if sym:
+        k, nombre = simbolo(sym)
+        if t == "R":
+            return {_mono([(nombre, -1)]): _F(1) / k}
+        if t == "L":
+            return {_mono([("s", -1), (nombre, -1)]): _F(1) / k}
+        return {_mono([("s", 1), (nombre, 1)]): k}
     if t == "R":
-        return {_mono([(str(sym), -1)]): _F(1)} if sym else {(): _F(1) / _ohm(c)}
+        return {(): _F(1) / _ohm(c)}
     if t == "L":
-        return ({_mono([("s", -1), (str(sym), -1)]): _F(1)} if sym
-                else {_mono([("s", -1)]): _F(1) / _ohm(c)})
-    return ({_mono([("s", 1), (str(sym), 1)]): _F(1)} if sym
-            else {_mono([("s", 1)]): _ohm(c)})
+        return {_mono([("s", -1)]): _F(1) / _ohm(c)}
+    return {_mono([("s", 1)]): _ohm(c)}
 
 
 def _ganancia(c: Component, simbolos: dict):
-    """La ganancia de una fuente dependiente: su símbolo o su número (una constante)."""
+    """La ganancia de una fuente dependiente (o el valor de una independiente): ``k·símbolo`` o
+    su número (una constante)."""
     sym = simbolos.get(c.ref)
-    return {_mono([(str(sym), 1)]): _F(1)} if sym else {(): _ohm(c)}
+    if sym:
+        k, nombre = simbolo(sym)
+        return {_mono([(nombre, 1)]): k}
+    if c.value is None:
+        raise _Fuera(f"{c.ref}: sin valor ni símbolo")
+    return {(): _ohm(c)}
 
 
 class _Fuera(Exception):
     """Un caso que este módulo no cubre: se declara, no se aproxima."""
 
 
-def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None):
+def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None,
+         fuentes: bool = False):
     """Arma el MNA simbólico: nodos (menos la referencia) y una incógnita por rama.
 
     Una «rama» es cada elemento de ``VOLTAGE_BRANCH_TYPES`` (V, E, H, O): la
@@ -561,6 +576,10 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
     Las fuentes **independientes** se anulan (tensión a corto, rama a 0 V;
     corriente a abierto), salvo ``activa`` —la de entrada de `H(s)`—, que impone
     1 V. El control (``cp``/``cn`` o ``control_ref``) se copia del motor.
+
+    Con ``fuentes=True`` (2026-11-29, :func:`solucion_mna`) **ninguna** se anula: cada fuente
+    independiente aporta su valor (su símbolo o su número); la de corriente entra por «+», como
+    en el motor numérico.
 
     Devuelve ``(A, z, idx, kidx, nodos, ramas)``, o lanza :class:`_Fuera` si el
     caso (p. ej. un control por L, C, diodo o transformador) no entra.
@@ -661,7 +680,9 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
             st(j, k, _neg(_UNO))
             st(k, j, _neg(_UNO))
             if t == "V":
-                if activa is not None and c.ref == activa:
+                if fuentes:
+                    z[k] = _suma(z[k], _ganancia(c, simbolos))
+                elif activa is not None and c.ref == activa:
                     z[k] = _suma(z[k], _UNO)
             elif t == "E":                    # V(+) - V(-) - μ·(Vcp - Vcn) = 0
                 mu = _ganancia(c, simbolos)
@@ -711,7 +732,14 @@ def _mna(circuito: Circuit, simbolos: dict, ref: str, activa: str | None = None)
             st(k2, k1, _UNO)
             st(k2, k2, n_ratio)
         elif t == "I":
-            continue                          # anulada: abierta
+            if fuentes:                       # la corriente entra al circuito por «+»
+                val = _ganancia(c, simbolos)
+                i, j = idx.get(c.pins["+"]), idx.get(c.pins["-"])
+                if i is not None:
+                    z[i] = _suma(z[i], val)
+                if j is not None:
+                    z[j] = _suma(z[j], _neg(val))
+            continue                          # sin ``fuentes``: anulada, abierta
         else:
             raise _Fuera(f"{c.ref}: tipo {t} fuera del MNA simbólico")
     return A, z, idx, kidx, len(nodos), len(ramas)
@@ -871,6 +899,241 @@ def transferencia_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
     return InformeSimbolico("SOLVED", ast, texto(ast), pasos, comprobacion)
 
 
+# --------------------------------------------------------------------------- #
+# 2026-11-29: la solución completa con las fuentes ACTIVAS (simbólicas o numéricas)
+# --------------------------------------------------------------------------- #
+# Para que el motor responda lo que pregunta un examen en forma literal («VT = Vx/4»,
+# «Vo = 2·Vi + 10», «3·V1 + 4·V2 = 26») sin que nadie fuera del motor haga cuentas.
+
+@dataclass(frozen=True)
+class Razon:
+    """Una magnitud del circuito como razón exacta de polinomios (de Laurent) en los símbolos."""
+
+    num: dict
+    den: dict
+
+    @property
+    def expresion(self):
+        return _ast_ratio(*_normaliza(self.num, self.den))
+
+    @property
+    def texto(self) -> str:
+        return texto(self.expresion)
+
+    def evalua(self, valores: dict) -> Fraction:
+        return evalua(self.expresion, valores)
+
+
+@dataclass(frozen=True)
+class SolucionMNA:
+    """Tensiones de nodo y corrientes de elemento (del primer pin al segundo, por dentro)."""
+
+    estado: str                 # SOLVED | UNSUPPORTED
+    tensiones: dict             # nodo -> Razon
+    corrientes: dict            # ref -> Razon
+    comprobacion: str = ""
+
+
+def _resta(p, q):
+    return _suma(p, _neg(q))
+
+
+def _sobre(a: Razon, b: Razon) -> Razon:
+    return Razon(_prod(a.num, b.den), _prod(a.den, b.num))
+
+
+def _menos(a: Razon, b: Razon) -> Razon:
+    if a.den == b.den:
+        return Razon(_resta(a.num, b.num), a.den)
+    return Razon(_resta(_prod(a.num, b.den), _prod(b.num, a.den)), _prod(a.den, b.den))
+
+
+def _unidad(c: Component):
+    from academic_core.domain.circuits.units import parse_unit
+    base = {"R": "ohm", "L": "H", "C": "F", "V": "V", "I": "A"}.get(c.type.upper())
+    return parse_unit(base if base else c.value.unit.base)
+
+
+def _comprueba_solucion(circuito: Circuit, simbolos: dict, sol: dict, ref: str) -> str:
+    """Segundo camino: con valores sembrados (potencias de 10, tres juegos) el motor numérico
+    exacto (``resolver_dc``) debe dar **todas** las tensiones y corrientes simbólicas."""
+    from random import Random
+
+    from academic_core.domain.circuits.circuits.simbolico import VALORES_SEMILLA, _coincide
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+
+    nombres = sorted({simbolo(v)[1] for v in simbolos.values() if v})
+    rng = Random(20261129)
+    juegos = [{n: _F(rng.choice(VALORES_SEMILLA)) for n in nombres} for _ in range(3 if nombres else 1)]
+    for valores in juegos:
+        chk = Circuit(f"{circuito.name}·comprobación")
+        for c in circuito.components:
+            if simbolos.get(c.ref):
+                k, n = simbolo(simbolos[c.ref])
+                chk.add(Component(c.ref, c.type, Quantity(_dec(k * valores[n]), _unidad(c)),
+                                  dict(c.pins), dict(c.parameters)))
+            else:
+                chk.add(c)
+        try:
+            num = resolver_dc(chk).solucion
+        except Exception as exc:  # noqa: BLE001 - el motor no cubre el caso: se declara
+            return f"no comprobable: {exc}"
+        for tipo, mag, motor in (("V", sol["tensiones"], num.tensiones), ("I", sol["corrientes"], num.corrientes)):
+            for clave, r in mag.items():
+                if clave not in motor:
+                    continue
+                try:
+                    a = r.evalua(valores)
+                except ZeroDivisionError:
+                    return f"{tipo}({clave}) no finito con {valores}"
+                if not _coincide(a, _F(motor[clave])):
+                    return f"NO COINCIDE {tipo}({clave}) con {valores}: {a} frente a {motor[clave]}"
+    return f"coincide con el motor exacto en {len(juegos)} juego(s) de valores"
+
+
+def solucion_mna(circuito: Circuit, simbolos: dict | None = None,
+                 referencia: str = "0") -> SolucionMNA | None:
+    """Todas las tensiones de nodo y corrientes de elemento, con las fuentes **activas**.
+
+    ``simbolos``: ``ref → "Nombre"`` o ``"k*Nombre"`` (también para fuentes V e I: ``"Vi"``).
+    Lineal: R, L, C (en `s`), fuentes V/I, dependientes E/G/H/F, op-amp ideal O y
+    transformador T. Corrientes: R/L/C del pin 1 al 2; V/E/H y fuentes I de «+» a «−» por
+    dentro del elemento (como ``resolver_dc``). El segundo camino (el motor numérico con valores
+    sembrados) decide: si no coincide, ``UNSUPPORTED``. ``None`` si el caso no es del módulo.
+    """
+    simbolos = {k: v for k, v in dict(simbolos or {}).items() if v}
+    if referencia not in circuito.nets or not _en_alcance(circuito, simbolos):
+        return None
+    try:
+        for v in simbolos.values():
+            simbolo(v)
+        A, z, idx, kidx, _n, _r = _mna(circuito, simbolos, referencia, fuentes=True)
+    except (_Fuera, ValueError):
+        return None
+    if not A:
+        return None
+    nums, den = _cramer(A, z)
+    if not den:
+        return None
+    cero = Razon({}, den)
+    v = {referencia: cero, **{nn: Razon(nums[i], den) for nn, i in idx.items()}}
+    corr: dict = {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t in ("R", "L", "C"):
+            y = _adm(c, simbolos)
+            d = _menos(v[c.pins["1"]], v[c.pins["2"]])
+            corr[c.ref] = Razon(_prod(d.num, y), d.den)
+        elif t in ("V", "E", "H"):
+            corr[c.ref] = Razon(nums[kidx[c.ref]], den)
+        elif t == "I":
+            corr[c.ref] = Razon(_neg(_ganancia(c, simbolos)), _UNO)
+    sol = {"tensiones": v, "corrientes": corr}
+    comp = _comprueba_solucion(circuito, simbolos, sol, referencia)
+    estado = "SOLVED" if comp.startswith("coincide") else "UNSUPPORTED"
+    return SolucionMNA(estado, v, corr, comp)
+
+
+@dataclass(frozen=True)
+class EquivalenteMNA:
+    """Thévenin y Norton de un puerto, literales."""
+
+    estado: str
+    vth: Razon | None
+    rth: object | None          # expresión (árbol) de Z, de :func:`equivalente_mna`
+    i_norton: Razon | None
+    comprobacion: str = ""
+
+
+def equivalente_literal(circuito: Circuit, positivo: str, negativo: str,
+                        simbolos: dict | None = None) -> EquivalenteMNA | None:
+    """``VTh`` (tensión en vacío ``V(+) − V(−)``), ``RTh`` (MNA simbólico con las fuentes
+    anuladas) e ``IN = VTh/RTh`` (corriente de cortocircuito de ``+`` a ``−`` por fuera).
+
+    Cada pieza lleva su propio segundo camino (motor numérico); el ``IN`` se contrasta además
+    resolviendo el circuito con el puerto en cortocircuito.
+    """
+    simbolos = dict(simbolos or {})
+    s = solucion_mna(circuito, simbolos, "0" if "0" in circuito.nets else negativo)
+    if s is None or s.estado != "SOLVED":
+        return None if s is None else EquivalenteMNA("UNSUPPORTED", None, None, None, s.comprobacion)
+    vth = _menos(s.tensiones[positivo], s.tensiones[negativo])
+    # RTh con las fuentes anuladas: sus símbolos no intervienen
+    z = equivalente_mna(circuito, positivo, negativo,
+                        {k: v for k, v in simbolos.items() if not _es_fuente(circuito, k)})
+    if z is None or z.estado != "SOLVED":
+        return EquivalenteMNA("UNSUPPORTED", vth, None, None, getattr(z, "comprobacion", "sin Z"))
+    # IN por el segundo camino: puerto en cortocircuito con una fuente de 0 V (corriente de + a −
+    # por la fuente = la que sale del puerto por + hacia −).
+    corto = Circuit(f"{circuito.name}·corto")
+    for c in circuito.components:
+        corto.add(c)
+    ref = _ref_libre(corto, "V")
+    corto.add(Component(ref, "V", parse_quantity("0 V"), {"+": positivo, "-": negativo}))
+    sc = solucion_mna(corto, simbolos, "0" if "0" in corto.nets else negativo)
+    if sc is None or sc.estado != "SOLVED":
+        return EquivalenteMNA("UNSUPPORTED", vth, z.expresion, None, "sin cortocircuito")
+    i_n = sc.corrientes[ref]
+    return EquivalenteMNA("SOLVED", vth, z.expresion, i_n,
+                          f"VTh: {s.comprobacion}; RTh: {z.comprobacion}; IN: {sc.comprobacion}")
+
+
+def _es_fuente(circuito: Circuit, ref: str) -> bool:
+    return any(c.ref == ref and c.type.upper() in ("V", "I") for c in circuito.components)
+
+
+@dataclass(frozen=True)
+class RelacionLineal:
+    """``Σ aᵢ·xᵢ = b`` con coeficientes enteros primos entre sí y el primero positivo."""
+
+    coeficientes: dict          # símbolo -> int
+    termino: int
+    texto: str
+
+
+def relacion_lineal(magnitud: Razon, objetivo) -> RelacionLineal:
+    """La condición sobre los símbolos para que ``magnitud`` valga ``objetivo``.
+
+    Solo si la magnitud es **lineal** en los símbolos (denominador constante, grado ≤ 1, sin
+    `s`); si no, ``ValueError`` (no se aproxima).
+    """
+    num, den = _normaliza(magnitud.num, magnitud.den)
+    if not den or any(m for m in den):
+        raise ValueError("la magnitud no es lineal en los símbolos (denominador con símbolos)")
+    d = den[()]
+    coef: dict = {}
+    const = -_F(objetivo)
+    for m, a in num.items():
+        if not m:
+            const += a / d
+        elif len(m) == 1 and m[0][1] == 1 and m[0][0] != "s":
+            coef[m[0][0]] = a / d
+        else:
+            raise ValueError(f"término no lineal: {m}")
+    if not coef:
+        raise ValueError("la magnitud no depende de ningún símbolo")
+    import math
+    lcm = 1
+    for x in (*coef.values(), const):
+        lcm = lcm * x.denominator // math.gcd(lcm, x.denominator)
+    ent = {k: int(x * lcm) for k, x in coef.items()}
+    b = int(-const * lcm)
+    g = 0
+    for x in (*ent.values(), b):
+        g = math.gcd(g, abs(x))
+    ent = {k: x // g for k, x in sorted(ent.items())}
+    b //= g
+    if next(iter(ent.values())) < 0:
+        ent = {k: -x for k, x in ent.items()}
+        b = -b
+    partes = []
+    for k, x in ent.items():
+        t = (k if abs(x) == 1 else f"{abs(x)}·{k}")
+        partes.append(("− " if x < 0 else ("+ " if partes else "")) + t)
+    return RelacionLineal(ent, b, f"{' '.join(partes)} = {b}")
+
+
 __all__ = [
-    "TOPE_DP", "equivalente_mna", "transferencia_mna",
+    "EquivalenteMNA", "Razon", "RelacionLineal", "SolucionMNA", "TOPE_DP", "equivalente_literal",
+    "equivalente_mna", "relacion_lineal", "solucion_mna", "transferencia_mna",
 ]

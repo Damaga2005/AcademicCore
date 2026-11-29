@@ -15,6 +15,14 @@ ecuaciones de nudo que la propia solución escribe. Los valores esperados son la
 (exactas: fracciones de 1 Ω, 10 V…), así que la tolerancia es **igualdad exacta** de `Fraction`, salvo
 el rango sin saturar, que el motor halla con un op-amp de A0 = 1e6 (tolerancia 1e-4 V, del A0 finito).
 Valida estos apartados, no la corrección general del motor.
+
+Regla (2026-11-29, AGENTS.md regla 11): la prueba **solo transcribe** el enunciado (topología de
+la figura, datos, qué se pregunta) y compara con la cifra o la expresión impresa. Todo cálculo lo
+hace el motor: las respuestas literales («VT = Vx/4», «2R», «3V1 + 4V2 = 26») las da el MNA
+simbólico (`mna_simbolico.solucion_mna`, `equivalente_literal`, `equivalente_mna`,
+`transferencia_mna`, `relacion_lineal`) y el rango sin saturar, `sintesis_opamp.rango_lineal`.
+La comparación de una expresión literal con la impresa se hace **evaluando las dos** en tres
+juegos de valores exactos (la impresa transcrita tal cual, como función).
 """
 
 from __future__ import annotations
@@ -24,6 +32,9 @@ from fractions import Fraction as F
 import pytest
 
 from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import mna_simbolico as M
+from academic_core.domain.circuits.circuits import sintesis_opamp as SO
+from academic_core.domain.circuits.circuits.simbolico import evalua
 from academic_core.domain.circuits.circuits.solver import resolver_dc
 from academic_core.domain.circuits.units import parse_quantity as q
 
@@ -94,12 +105,26 @@ def _thevenin(c, mas, menos):
     return F(eq["vth"]), F(eq["rth"])
 
 
+JUEGOS = ({"Vx": F(4), "Rx": F(4), "R": F(1), "Vi": F(-3), "V1": F(2), "V2": F(5)},
+          {"Vx": F(7), "Rx": F(10), "R": F(3), "Vi": F(1, 2), "V1": F(-1), "V2": F(3)},
+          {"Vx": F(-2), "Rx": F(1, 3), "R": F(100), "Vi": F(0), "V1": F(9), "V2": F(-4)})
+
+
+def _igual(motor, impresa) -> bool:
+    """``motor``: Razon o árbol del motor; ``impresa``: la respuesta oficial transcrita como función."""
+    for j in JUEGOS:
+        a = motor.evalua(j) if isinstance(motor, M.Razon) else evalua(motor, j)
+        if a != impresa(j):
+            return False
+    return True
+
+
 # -- Midterm 2 (Spring 10) ------------------------------------------------------------------
 
 def test_mid2_1a_corriente_de_la_fuente():
     c = _c("1a", V("V1", "a", "0", 2), R("R1", "a", "0", 1), I("I1", "0", "a", 1))
-    io = -F(resolver_dc(c).solucion.corrientes["V1"])       # Io sale por el + de la fuente
-    assert io == 1
+    # Io: la flecha de la figura sale por el + de la fuente; el motor da la corriente de + a − por dentro
+    assert -F(resolver_dc(c).solucion.corrientes["V1"]) == 1
 
 
 def test_mid2_1b_tension_de_salida():
@@ -108,74 +133,73 @@ def test_mid2_1b_tension_de_salida():
     assert _v(c, "t") == 8
 
 
+def _h(c):
+    inf = M.transferencia_mna(c, "vi", "vo", "0")
+    assert inf is not None and inf.estado == "SOLVED", inf
+    return inf.expresion
+
+
 def test_mid2_2a_inversor_con_red_en_t():
     c = _c("2a", V("V1", "vi", "0", 1), R("R1", "vi", "x", 1), R("R2", "x", "m", 1),
            R("R3", "m", "vo", 1), R("R4", "x", "vo", 1), O("O1", "0", "m", "vo"))
-    assert _v(c) == F(-1, 4)
+    assert _igual(_h(c), lambda j: F(-1, 4))                     # impreso: Vo/Vi = −1/4
 
 
 def test_mid2_2b_no_inversor_con_red_en_t():
     c = _c("2b", V("V1", "vi", "0", 1), O("O1", "vi", "m", "vo"), R("R1", "m", "vo", 1),
            R("R2", "m", "x", 1), R("R3", "x", "vo", 1), R("R4", "x", "0", 1))
-    assert _v(c) == F(5, 4)
+    assert _igual(_h(c), lambda j: F(5, 4))                      # impreso: Vo/Vi = 5/4
 
 
-def test_mid2_7_thevenin_y_norton():
-    """Vx = 4 V y Rx = 4 Ω: VT = 1 V, RT = 3 Ω, IN = 1/3 A, RN = 3 Ω."""
+def test_mid2_7_thevenin_y_norton_literales():
+    """Figura: Vx, 2Rx en serie y el puerto sobre Rx, con otra Rx a tierra. Impreso: VT = Vx/4,
+    RT = 3Rx/4, IN = Vx/(3Rx), RN = 3Rx/4."""
     c = _c("7", V("V1", "top", "0", 4), R("R1", "top", "np", 8), R("R2", "np", "nm", 4),
            R("R3", "nm", "0", 4))
-    vt, rt = _thevenin(c, "np", "nm")
-    assert (vt, rt) == (1, 3)
-    inf = resolver_dc(c, "NORTON", ("np", "nm"))
-    eq = {k.lower(): F(v) for k, v in inf.equivalente.items()}
-    assert eq["in"] == F(1, 3) and eq["rn"] == 3
+    e = M.equivalente_literal(c, "np", "nm", {"V1": "Vx", "R1": "2*Rx", "R2": "Rx", "R3": "Rx"})
+    assert e is not None and e.estado == "SOLVED", e
+    assert _igual(e.vth, lambda j: j["Vx"] / 4)
+    assert _igual(e.rth, lambda j: 3 * j["Rx"] / 4)
+    assert _igual(e.i_norton, lambda j: j["Vx"] / (3 * j["Rx"]))
 
 
 # -- Final Fall 10 -------------------------------------------------------------------------
 
-def test_final_f10_escaleras():
-    """R = 1 Ω; la resistencia vista desde el puerto es la Rth de una red sin fuentes."""
+def _z(c, simbolos):
+    inf = M.equivalente_mna(c, "a", "0", simbolos)
+    assert inf is not None and inf.estado == "SOLVED", inf
+    return inf.expresion
+
+
+def test_final_f10_escaleras_literales():
+    """Todas las resistencias valen R; se pregunta la resistencia vista desde el puerto."""
     e1 = _c("e1", R("R1", "a", "b", 1), R("R2", "b", "0", 1))
     e2 = _c("e2", R("R1", "a", "b", 1), R("R2", "b", "0", 1), R("R3", "b", "c", 1), R("R4", "c", "0", 1))
-    assert _thevenin(e1, "a", "0") == (0, 2)
-    assert _thevenin(e2, "a", "0") == (0, F(5, 3))
+    assert _igual(_z(e1, {r: "R" for r in ("R1", "R2")}), lambda j: 2 * j["R"])          # impreso: 2R
+    assert _igual(_z(e2, {r: "R" for r in ("R1", "R2", "R3", "R4")}),
+                  lambda j: 5 * j["R"] / 3)                                               # impreso: 5R/3
 
 
-def _f10(vi):
-    return _c("f10", V("V1", "vi", "0", vi), R("R1", "vi", "p", 10), R("R2", "p", "0", 15),
+def _f10():
+    return _c("f10", V("V1", "vi", "0", 1), R("R1", "vi", "p", 10), R("R2", "p", "0", 15),
               R("R3", "p", "s", 30), V("V2", "s", "0", 15), R("R4", "m", "0", 10), R("R5", "m", "vo", 30),
               O("O1", "p", "m", "vo"))
 
 
-@pytest.mark.parametrize("vi", [F(-3), F(-1, 2), F(0), F(2)])
-def test_final_f10_opamp_lineal(vi):
-    t = resolver_dc(_f10(vi)).solucion.tensiones
-    vo, vm, vp = F(t["vo"]), F(t["m"]), F(t["p"])
-    assert vm == vo / 4
-    assert vp == vi / 2 + F(5, 2)
-    assert vo == 2 * vi + 10
+def test_final_f10_opamp_lineal_literal():
+    s = M.solucion_mna(_f10(), {"V1": "Vi"})
+    assert s is not None and s.estado == "SOLVED", s
+    t = s.tensiones
+    assert _igual(t["m"], lambda j: t["vo"].evalua(j) / 4)                    # impreso: V− = Vo/4
+    assert _igual(t["p"], lambda j: j["Vi"] / 2 + F(5, 2))                    # impreso: V+ = Vi/2 + 2,5 V
+    assert _igual(t["vo"], lambda j: 2 * j["Vi"] + 10)                        # impreso: Vo = 2Vi + 10 V
 
 
 def test_final_f10_rango_sin_saturar():
-    """0 < Vo < 10 V: el motor con A0 = 1e6 y rieles en 0 y 10 V; se busca por bisección dónde
-    deja de estar en la zona lineal (todos los límites «OFF»)."""
-    from academic_core.domain.circuits.circuits import sintesis_opamp as SO
-
-    def lineal(vi) -> bool:
-        _m, s = SO.dc_con_limites(_f10(vi), F(10 ** 6), vsat=10, vsat_neg=0)
-        return all(e == "OFF" for e in s.estados.values())
-
-    assert lineal(F(-5, 2)) and not lineal(F(-6)) and not lineal(F(1))
-    for vi, riel in ((F(-6), 0), (F(1), 10)):                 # saturada, la salida queda en el riel
-        _m, s = SO.dc_con_limites(_f10(vi), F(10 ** 6), vsat=10, vsat_neg=0)
-        assert abs(F(s.solucion.tensiones["vo"]) - riel) < F(1, 10 ** 4)
-    def frontera(dentro, fuera):
-        for _ in range(40):
-            mid = (dentro + fuera) / 2
-            dentro, fuera = (mid, fuera) if lineal(mid) else (dentro, mid)
-        return dentro
-    assert abs(frontera(F(-5, 2), F(-6)) - (-5)) < F(1, 10 ** 4)
-    assert abs(frontera(F(-5, 2), F(1)) - 0) < F(1, 10 ** 4)
+    """Enunciado: salida del op-amp entre 0 y 10 V (sus alimentaciones). Impreso: −5 V < Vi < 0."""
+    r = SO.rango_lineal(_f10(), "V1", vsat=10, vsat_neg=0)
+    assert (r.minimo, r.maximo) == (-5, 0)
+    assert r.comprobacion.startswith("coincide")
 
 
 # -- Final Spring 10: equivalencias -----------------------------------------------------------
@@ -222,15 +246,15 @@ def test_final_f09_flann():
 # -- Final Spring 11: relación entre excitaciones ------------------------------------------------
 
 def test_final_s11_relacion_entre_v1_y_v2():
-    """I (por los 2 Ω) es lineal en V1 y V2: I = a·V1 + b·V2. El motor da a y b resolviendo con
-    cada fuente sola; I = 1 A ⇔ (a/1)·V1 + (b/1)·V2 = 1, que debe ser 3V1 + 4V2 = 26."""
-    def corriente(v1, v2):
-        c = _c("s11", V("V1", "a", "0", v1), R("R1", "a", "e", 4), R("R2", "e", "b", 3),
-               V("V2", "b", "0", v2), R("R3", "e", "0", 2))
-        return F(resolver_dc(c).solucion.tensiones["e"]) / 2
-    a, b = corriente(1, 0), corriente(0, 1)
-    assert (a, b) == (F(3, 26), F(4, 26))
-    assert corriente(2, 5) == 1 and corriente(6, 2) == 1         # dos puntos de la recta oficial
+    """Se pregunta qué relación entre V1 y V2 hace que la corriente por la resistencia de 2 Ω
+    valga 1 A. Impreso: 3V1 + 4V2 = 26."""
+    c = _c("s11", V("V1", "a", "0", 1), R("R1", "a", "e", 4), R("R2", "e", "b", 3),
+           V("V2", "b", "0", 1), R("R3", "e", "0", 2))
+    s = M.solucion_mna(c, {"V1": "V1", "V2": "V2"})
+    assert s is not None and s.estado == "SOLVED", s
+    rel = M.relacion_lineal(s.corrientes["R3"], 1)
+    assert (rel.coeficientes, rel.termino) == ({"V1": 3, "V2": 4}, 26)
+    assert rel.texto == "3·V1 + 4·V2 = 26"
 
 
 def test_catalogo_cuenta_honestamente():

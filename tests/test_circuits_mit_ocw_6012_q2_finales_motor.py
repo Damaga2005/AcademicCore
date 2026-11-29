@@ -61,7 +61,7 @@ CATALOGO = {
     ("final_fall05", "P2(c) VFB"): (OK, "calc_mos_estructura con phi_g=0,55 V"),
     ("final_fall05", "P2(d) Ic"): (NS, "corriente de colector del BJT lateral desde la fisica: sin entrada"),
     ("final_fall05", "P2(e) tau"): (OK, "calc_capacidad_difusion"),
-    ("final_fall05", "P2(f) xd, Ic'"): (DISC, "2026-11-28: xd = 0,037 um coincide (calc_mos_vaciamiento); Ic' = 0,13 uA impreso frente a 0,12 uA (la solucion divide por 2,3e-8 y no por su AE(2d) = 2,5e-8)"),
+    ("final_fall05", "P2(f) xd, Ic'"): (DISC, "2026-11-28: xd = 0,037 um coincide (calc_mos_vaciamiento); Ic' = 0,13 uA impreso frente a 0,12 uA (la solucion divide por 2,3e-8 y no por su AE(2d) = 2,5e-8). 2026-11-29: el AE recortado lo calcula la prueba: PARCIAL en test_circuits_mit_ocw_6012_final_fall05_motor2.py"),
     ("final_fall05", "P2(g) VT cuerpo"): (OK, "2026-11-28: calc_vt_cuerpo con los datos impresos (VT0 = 0,6, gamma = 0,79, 2phi = 0,8) da 0,247 V; antes calc_umbral_mos rechazaba VSB<0"),
     ("final_fall05", "P3 gm6"): (OK, "calc_mos_ps"),
     ("final_fall05", "P3 resto"): (NS, "el circuito de la figura no esta reconstruido"),
@@ -216,8 +216,8 @@ def test_final_fall05_p2g_umbral_con_el_cuerpo_en_directa():
 
 
 def test_final_fall05_p2f_profundidad_de_vaciamiento():
-    """Oficial xd = 0,037 um con Cox = 2,3e-7 F/cm2, gamma = 0,79, V_GB - V_FB = -0,6 + 0,95 V."""
-    r = X.calc_mos_vaciamiento("2.3e-7 F/cm2", "0.79", "0.35 V", eps_s="11.9")
+    """Oficial xd = 0,037 um con Cox = 2,3e-7 F/cm2, gamma = 0,79, V_GB = -0,6 V y V_FB = -0,95 V (resta el motor)."""
+    r = X.calc_mos_vaciamiento("2.3e-7 F/cm2", "0.79", "-0.6 V", eps_s="11.9", vfb="-0.95 V")
     assert r.sello.veredicto == "verificado" and float(r.valor["xd"]) * 1e6 == pytest.approx(0.037, rel=0.02)
 
 

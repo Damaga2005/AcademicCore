@@ -52,7 +52,7 @@ from fractions import Fraction
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 
-__all__ = ["ConLimites", "EfectoOpamp", "OffsetOpamp", "aplica_opamp", "con_limites",
+__all__ = ["RangoLineal", "rango_lineal", "ConLimites", "EfectoOpamp", "OffsetOpamp", "aplica_opamp", "con_limites",
            "con_opamp_real", "dc_con_limites", "efecto_opamp", "offset_opamp",
            "transitorio_con_limites", "ConRecuperacion", "transitorio_con_recuperacion"]
 
@@ -801,3 +801,93 @@ def transitorio_con_recuperacion(circuito, opamp: str, t_fin, a0, gbw, *, vsat, 
     notas = [f"recuperación de la saturación: t_rec = {t_rec} s, {len(eventos)} salida(s) de "
              f"la saturación, {fases} fase(s); el estado pasa entre fases a 50 cifras"]
     return ConRecuperacion(m, refs[0], piezas, tuple(eventos), t_rec, m.comprobaciones + notas)
+
+
+@dataclass(frozen=True)
+class RangoLineal:
+    """Valores de la fuente ``fuente`` con **todos** los op-amp en zona lineal."""
+
+    minimo: Fraction | None     # None: sin cota por abajo
+    maximo: Fraction | None     # None: sin cota por arriba
+    salidas: dict               # O -> texto de V(salida) en función de la fuente
+    comprobacion: str
+
+
+def rango_lineal(circuito, fuente: str, *, vsat, vsat_neg) -> RangoLineal:
+    """2026-11-29: el rango de la fuente independiente ``fuente`` (V o I) en el que ningún
+    op-amp ideal (``O``) satura con salidas entre ``vsat_neg`` y ``vsat``.
+
+    Camino 1: con op-amps ideales el circuito es lineal en la fuente; el MNA simbólico
+    (:func:`mna_simbolico.solucion_mna`) da cada salida como ``a·x + b`` exacto y el rango es la
+    intersección de ``vsat_neg ≤ a·x + b ≤ vsat``. Camino 2: ``dc_con_limites`` (A0 = 1e6) dentro
+    del rango debe tener todos los límites «OFF» y justo fuera de cada extremo, alguno «ON»; si
+    no, ``EntradaInvalida`` (no se da un rango sin comprobar).
+    """
+    from academic_core.domain.circuits.circuits import mna_simbolico as M
+    vp, vn = _fr(vsat, "vsat"), _fr(vsat_neg, "vsat_neg")
+    if not vn < vp:
+        raise EntradaInvalida("Vsat− < Vsat+")
+    objetivo = next((c for c in circuito.components if c.ref == fuente), None)
+    if objetivo is None or objetivo.type.upper() not in ("V", "I"):
+        raise EntradaInvalida(f"{fuente} no es una fuente independiente del circuito")
+    opamps = [c for c in circuito.components if c.type.upper() == "O"]
+    if not opamps:
+        raise EntradaInvalida("el circuito no tiene op-amps ideales (O)")
+    x = "x_" + fuente
+    sol = M.solucion_mna(circuito, {fuente: x})
+    if sol is None or sol.estado != "SOLVED":
+        raise EntradaInvalida("el MNA simbólico no resuelve el circuito: "
+                              + (sol.comprobacion if sol else "fuera de alcance"))
+    lo, hi = None, None
+    salidas = {}
+    for o in opamps:
+        r = sol.tensiones[o.pins["o"]]
+        salidas[o.ref] = r.texto
+        b = r.evalua({x: Fraction(0)})
+        a = r.evalua({x: Fraction(1)}) - b
+        if r.evalua({x: Fraction(7)}) != 7 * a + b:
+            raise EntradaInvalida(f"V({o.pins['o']}) no es lineal en {fuente}")
+        if a == 0:
+            if not vn <= b <= vp:
+                raise EntradaInvalida(f"{o.ref} satura para todo valor de {fuente}")
+            continue
+        c1, c2 = sorted(((vn - b) / a, (vp - b) / a))
+        lo = c1 if lo is None else max(lo, c1)
+        hi = c2 if hi is None else min(hi, c2)
+    if lo is not None and hi is not None and lo > hi:
+        raise EntradaInvalida("no hay ningún valor sin saturar")
+    comp = _comprueba_rango(circuito, fuente, lo, hi, vp, vn)
+    return RangoLineal(lo, hi, salidas, comp)
+
+
+def _con_fuente(circuito, fuente: str, valor: Fraction):
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    c2 = Circuit(f"{circuito.name}·{fuente}")
+    for c in circuito.components:
+        if c.ref == fuente:
+            unidad = parse_unit("V" if c.type.upper() == "V" else "A")
+            c2.add(Component(c.ref, c.type, Quantity(_dec(valor)[0], unidad), dict(c.pins), dict(c.parameters)))
+        else:
+            c2.add(c)
+    return c2
+
+
+def _comprueba_rango(circuito, fuente, lo, hi, vp, vn) -> str:
+    def lineal(v) -> bool:
+        _m, s = dc_con_limites(_con_fuente(circuito, fuente, v), Fraction(10 ** 6), vsat=vp, vsat_neg=vn)
+        return all(e == "OFF" for e in s.estados.values())
+    ancho = (hi - lo) if (lo is not None and hi is not None) else Fraction(1)
+    paso = max(ancho / 100, Fraction(1, 1000)) if ancho else Fraction(1, 1000)
+    dentro = ((lo + hi) / 2 if lo is not None and hi is not None
+              else (lo + 1 if lo is not None else (hi - 1 if hi is not None else Fraction(0))))
+    if not lineal(dentro):
+        raise EntradaInvalida(f"comprobación: con {fuente} = {dentro} algún op-amp satura")
+    for borde, signo in ((lo, -1), (hi, 1)):
+        if borde is None:
+            continue
+        if not lineal(borde - signo * paso):
+            raise EntradaInvalida(f"comprobación: justo dentro de {borde} algún op-amp satura")
+        if lineal(borde + signo * paso):
+            raise EntradaInvalida(f"comprobación: justo fuera de {borde} ningún op-amp satura")
+    return "coincide con dc_con_limites (A0 = 1e6) dentro del rango y justo fuera de cada extremo"
