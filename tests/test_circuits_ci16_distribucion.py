@@ -77,7 +77,7 @@ def test_ningun_modulo_de_src_importa_de_tests():
 
 
 MARCA = "# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye"
-_NOMBRE_TRANSCRIPCION = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|cce_20")
+_NOMBRE_TRANSCRIPCION = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|_cce_")  # 2026-11-29: «_cce_» (antes «cce_20»: se escapaba ejercicios_cce_transitorios)
 _EXAMEN_CON_ANO = re.compile(
     r"(?i)\b(examen|exam|parcial|final|convocatoria|quiz)\b[^\n]{0,40}\b(19|20)[0-9]{2}\b")
 

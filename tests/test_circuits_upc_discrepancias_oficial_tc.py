@@ -56,16 +56,18 @@ def test_r13_p1():
 @disc("R13-P2", "V_C(s) con i_L(0)*C", "motor i_L(0)/C")
 def test_r13_p2():
     VF, R1, R2, L, C = 4, 1, 1, F(1, 2), F(1, 4)
-    vc0, il0 = T._previo(f"V1 f 0 DC {VF}\nR1 f t {R1}\nV8 t a DC 0\nR2 a 0 {R2}\n", "a")
+    from academic_core.domain.circuits.circuits.transitorio_orden_n import permanente_de_todos
+    ini = permanente_de_todos(red(f"V1 f 0 DC {VF}\nR1 f t {R1}\nL1 t a 0.5\nR2 a 0 {R2}\nC1 a 0 0.25\n"), T.Traza())
+    vc0, il0 = ini["C1"], ini["L1"]
     vs = T.tension_en_s(red(f"L1 0 a 0.5\nC1 a 0 {_dec(C)}\nR2 a 0 {R2}\n"), "a", {"C1": vc0, "L1": il0})
-    assert vs == _rac([vc0, il0 * C], [1, 1 / (R2 * C), 1 / (L * C)])
+    assert vs == T.oficial(_rac([vc0, il0 * C], [1, 1 / (R2 * C), 1 / (L * C)]))
 
 
 @disc("F1314-P2", "v_C(t1) = 3,1 V", "motor 3,16 V")
 def test_f1314_p2():
     R, C = 1000, F(1, 10 ** 6)
     antes = red("R4 b c 1k\nR3 b 0 2k\nC1 c 0 1u\n")
-    t1 = 3 * R * C / 2
+    t1 = T.enunciado(3 * R * C / 2)
     s = solve_transitorio([Tramo(T._f1314(False), F(0), t1), Tramo(T._f1314(True), t1, None)], "C1",
                           EstadoInicial("permanente", circuito_previo=antes))
     _redondeo(F(s.tramos[1].x0), "3.1")
@@ -75,20 +77,21 @@ def test_f1314_p2():
 def test_f1314_p3():
     beta, vg, vz, va = 50, F(7, 10), 5, 2
     vin = F(20)
-    vth = F(1 + beta, 2 + beta) * vin / 2
-    g = F(2 + beta, 6 + beta)
+    vth, g = T.oficial(F(1 + beta, 2 + beta) * vin / 2), T.oficial(F(2 + beta, 6 + beta))
     est, vo = T._zener(vin, beta, vg, vz, va)
     assert est == "directo"
-    _cerca(vo, g * (vth - vg - va), rel=F(1, 1000))
+    _cerca(vo, T.oficial(g * (vth - vg - va)), rel=F(1, 1000))
 
 
 @disc("F1617-P3", "K = 1,25e6", "motor 1,2566e6")
-def test_f1617_p3():
+def test_f1617_p3_parcial():
+    """PARCIAL: K lo calcula la prueba (ver PARCIALES del fichero original)."""
     _redondeo(F(4 * 10 ** 5 * PI) / 10 ** 6, "1.25")
 
 
 @disc("F1617-P5 omega0(1 pF)", "31,4e6 rad/s", "motor 31,62e6 rad/s")
-def test_f1617_p5_w0():
+def test_f1617_p5_w0_parcial():
+    """PARCIAL: ω0 = 1/√(LC) lo calcula la prueba."""
     _redondeo(F(1 / (Decimal("1e-3") * Decimal("1e-12")).sqrt()) / 10 ** 6, "31.4")
 
 
@@ -101,12 +104,14 @@ def _armonicos(r_):
 
 
 @disc("F1617-P5 fase 5.o armonico", "+pi/2", "motor -pi/2")
-def test_f1617_p5_fase():
+def test_f1617_p5_fase_parcial():
+    """PARCIAL: los coeficientes de H y la sintonía de ``_armonicos`` los calcula la prueba."""
     _redondeo(F(_armonicos(100)[5]["fase_out"]), "1.57")
 
 
 @disc("F1617-P5 R del enunciado", "8,06e-4 con R = 100 ohm", "motor 8,06e-5 con R = 10 ohm del enunciado")
-def test_f1617_p5_r():
+def test_f1617_p5_r_parcial():
+    """PARCIAL: los coeficientes de H de ``_armonicos`` los calcula la prueba."""
     _redondeo(F(_armonicos(10)[1]["c_out"]) * 10 ** 4, "8.06")
 
 
@@ -129,12 +134,13 @@ def test_r17_p4_vout():
 def test_f1718_p5():
     from academic_core.domain.circuits.circuits import simbolico as SB
     h = T._h(T._sk_hp(), {"C1": "C1", "C2": "C2", "R1": "R1", "R2": "R2", "E1": "K"})
-    a1 = SB.evalua(h, {"C1": 1, "C2": 1, "R1": 1, "R2": 1, "K": F(1), "s": F(1)})
-    assert F(1) / a1 - 2 == 3                      # a1 = K/H(1) - 2 con K = 1 (oficial: 3)
+    c = red("V1 in 0 DC 1\nC1 in x 1u\nC2 x p 1u\nR1 p 0 1k\nR2 x out 1k\nE1 out 0 p 0 1\n")
+    assert T.tension_en_s(c, "out", None, escalon=False).den == T.oficial((1, 3000, 10 ** 6))   # oficial: s² + 3s/RC + 1/RC²
 
 
 @disc("R18-P3 armonicos", "2/(3 pi) en w0 (corrido un indice)", "motor 2/pi")
-def test_r18_p3_armonicos():
+def test_r18_p3_armonicos_parcial():
+    """PARCIAL: la H(s) sale de la lectura del Bode (PARCIAL en el fichero original)."""
     from academic_core.domain.circuits.circuits.respuesta_general import calc_fourier_filtro
     res = calc_fourier_filtro("cuadrada", "1/2", "1/500", ["1112", "0"], ["1", "113", "39478418"])
     a = {x["n"]: x for x in res.valor["armonicos"]}
@@ -142,7 +148,8 @@ def test_r18_p3_armonicos():
 
 
 @disc("R19-P7", "x(s) = F/d - (ms+b)x0/d - m v0/d", "motor con signos +")
-def test_r19_p7():
+def test_r19_p7_parcial():
+    """PARCIAL: la analogía masa–muelle la elige la prueba."""
     mm, b, kk, x0, v0, f0 = 2, 3, 5, 7, 11, 13
     vc = T._masa_muelle(mm, b, kk, x0, v0, f0)
     s = F(2)
@@ -151,7 +158,8 @@ def test_r19_p7():
 
 
 @disc("R20-P6", "B = -(0, 1/m)^T", "motor B = +(0, 1/m)^T")
-def test_r20_p6():
+def test_r20_p6_parcial():
+    """PARCIAL: la analogía y las matrices las escribe la prueba."""
     mm, b, kk = F(2), F(3), F(5)
     vc = T._masa_muelle(2, 3, 5, 0, 0, 1)
     A, C, D = [[F(0), F(1)], [-kk / mm, -b / mm]], [F(0), F(1)], F(0)

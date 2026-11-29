@@ -111,41 +111,41 @@ Discrepancias declaradas que no casan por nombre con ningún grupo: `Diodos P2 (
 
 ## CCE, transitorios resueltos
 
-`tests/test_circuits_ejercicios_cce_transitorios.py` (**sin revisar** con la regla 11 del 2026-11-29: «coincide» no significa «resuelto por el motor»)
+`tests/test_circuits_ejercicios_cce_transitorios.py` (revisado con la regla 11 del 2026-11-29)
 
 | Examen (grupo) | Pruebas | Estado | Discrepancias y parciales que casan |
 |---|---|---|---|
-| `0203` | 1 | coincide (sin revisar) | — |
-| `0405` | 1 | coincide (sin revisar) | — |
-| `0809` | 1 | coincide (sin revisar) | — |
-| `0809t` | 1 | coincide (sin revisar) | — |
-| `1011p` | 2 | coincide (sin revisar) | — |
-| `1112p` | 1 | discrepa (declarada) | 11/12 P |
-| `1112t` | 1 | coincide (sin revisar) | — |
+| `0203` | 3 | parcial | PARCIAL 0203 vo |
+| `0405` | 2 | coincide | — |
+| `0809` | 1 | coincide | — |
+| `0809t` | 1 | coincide | — |
+| `1011p` | 2 | coincide | — |
+| `1112p` | 2 | parcial; discrepa | 11/12 P; PARCIAL 11/12 P E_C |
+| `1112t` | 1 | coincide | — |
 | `1213p` | 1 | discrepa (declarada) | 12/13 P |
-| `1213t` | 1 | coincide (sin revisar) | — |
+| `1213t` | 1 | coincide | — |
 | `1314t` | 1 | discrepa (declarada) | 13/14 T |
-| `1415t` | 1 | coincide (sin revisar) | — |
-| `cil_p7` | 1 | discrepa (declarada) | C i L P7 |
+| `1415t` | 1 | coincide | — |
+| `cil_p7` | 2 | discrepa (declarada) | C i L P7 |
 | `condensadores` | 2 | discrepa (declarada) | D+C P4 |
-| `dc_p1` | 1 | coincide (sin revisar) | — |
+| `dc_p1` | 1 | coincide | — |
 | `dc_p2` | 2 | discrepa (declarada) | D+C P2 |
-| `dc_p3` | 1 | coincide (sin revisar) | — |
-| `dc_p4` | 1 | discrepa (declarada) | D+C P4 |
+| `dc_p3` | 1 | coincide | — |
+| `dc_p4` | 2 | discrepa (declarada) | D+C P4 |
 
 Discrepancias declaradas que no casan por nombre con ningún grupo: `02/03 P`; `C i L P2 (= 04/05 P)`; `14-15 T (C i L P3)`
 
 ## AC2 (García), resolución manuscrita de autoría no comprobada
 
-`tests/test_circuits_ac2_upc_garcia.py` (**sin revisar** con la regla 11 del 2026-11-29: «coincide» no significa «resuelto por el motor»)
+`tests/test_circuits_ac2_upc_garcia.py` (revisado con la regla 11 del 2026-11-29)
 
 | Examen (grupo) | Pruebas | Estado | Discrepancias y parciales que casan |
 |---|---|---|---|
-| `a1` | 23 | coincide (sin revisar) | — |
-| `a2` | 5 | discrepa (declarada) | A-fase; A-200 |
-| `b` | 22 | coincide (sin revisar) | — |
-| `c` | 3 | coincide (sin revisar) | — |
-| `c1` | 6 | coincide (sin revisar) | — |
+| `a1` | 23 | coincide | — |
+| `a2` | 8 | discrepa (declarada) | A-fase; A-200 |
+| `b` | 28 | coincide | — |
+| `c` | 3 | coincide | — |
+| `c1` | 6 | coincide | — |
 | `c2` | 21 | discrepa (declarada) | C-i2 |
 
 ## CCE 12-01-2024 (SIN solución oficial: no cuenta)
@@ -164,8 +164,7 @@ Discrepancias declaradas que no casan por nombre con ningún grupo: `02/03 P`; `
 
 | Estado | Grupos |
 |---|---|
-| coincide | 38 |
-| coincide (sin revisar) | 14 |
-| discrepa (declarada) | 31 |
-| parcial | 8 |
-| parcial; discrepa | 10 |
+| coincide | 51 |
+| discrepa (declarada) | 30 |
+| parcial | 9 |
+| parcial; discrepa | 11 |

@@ -58,13 +58,23 @@ class FormaBode:
             raise EntradaInvalida("ganancia K nula: H(s) ≡ 0 no dibuja Bode")
 
 
-def forma_de_raices(ganancia, ceros=(), polos=()) -> FormaBode:
+def _raiz_exacta(x: Fraction) -> Fraction:
+    import math
+    n, d = math.isqrt(x.numerator), math.isqrt(x.denominator)
+    if n * n != x.numerator or d * d != x.denominator:
+        raise EntradaInvalida(f"√{x} no es racional: ω₀ de la forma de Bode tiene que ser exacta")
+    return Fraction(n, d)
+
+
+def forma_de_raices(ganancia, ceros=(), polos=(), pares_ceros=(), pares_polos=()) -> FormaBode:
     """2026-11-29: la forma de Bode de ``H(s) = ganancia·Π(s − z)/Π(s − p)`` con raíces **reales**
     en el semiplano izquierdo o en el origen (lo que da un enunciado: «10⁴(s+10)/(s(s+10³))» son
     ``ganancia = 10⁴``, ``ceros = (−10,)``, ``polos = (0, −1000)``). El motor normaliza:
     ``s + a = a·(1 + s/a)``, así que ``K = ganancia·Π a_cero/Π a_polo``; cada raíz en 0 es un
     derivador (cero) o un integrador (polo). Raíces repetidas suben el orden. Raíces en el
-    semiplano derecho o complejas: ``EntradaInvalida`` (su fase no es la de estas esquinas)."""
+    semiplano derecho o complejas sueltas: ``EntradaInvalida``. Un par complejo se da como factor
+    ``s² + a1·s + a0`` en ``pares_ceros``/``pares_polos`` (``(a1, a0)``): ``ω0 = √a0`` (tiene que
+    ser racional) y ``Q = ω0/a1``."""
     k = Fraction(ganancia)
     if k == 0:
         raise EntradaInvalida("ganancia nula")
@@ -83,8 +93,17 @@ def forma_de_raices(ganancia, ceros=(), polos=()) -> FormaBode:
             a = -r
             k = k * a if es_cero else k / a
             cuentas[(a, es_cero)] = cuentas.get((a, es_cero), 0) + 1
-    esquinas = tuple(Esquina(a, n, cero=c) for (a, c), n in sorted(cuentas.items()))
-    return FormaBode(k, esquinas, integ)
+    esquinas = list(Esquina(a, n, cero=c) for (a, c), n in sorted(cuentas.items()))
+    # factores de segundo orden s² + a1·s + a0 = a0·(1 + s/(Q·ω0) + s²/ω0²), ω0 = √a0, Q = ω0/a1
+    for lista, es_cero in ((pares_ceros, True), (pares_polos, False)):
+        for a1, a0 in lista:
+            a1, a0 = Fraction(a1), Fraction(a0)
+            if a0 <= 0 or a1 <= 0:
+                raise EntradaInvalida("par de segundo orden con a0 > 0 y a1 > 0 (semiplano izquierdo)")
+            w0 = _raiz_exacta(a0)
+            k = k * a0 if es_cero else k / a0
+            esquinas.append(Esquina(w0, 2, cero=es_cero, q=w0 / a1))
+    return FormaBode(k, tuple(sorted(esquinas, key=lambda e: (e.w, e.cero))), integ)
 
 
 def _ctx():

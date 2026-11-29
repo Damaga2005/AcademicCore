@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye
 """Transitorios resueltos de CCE (condensadores, bobinas y diodos) como oráculos.
 
 Material aportado por el usuario el 2026-10-31 (no está en el repositorio; se
@@ -63,13 +64,27 @@ def _trunca(valor, oficial: str) -> None:
         f"motor {float(valor)} truncado no da {oficial}"
 
 
+def oficial(x):
+    """Marca la expresión que **imprime la solución** (no es una cuenta de la prueba)."""
+    return x
+
+
+def enunciado(x):
+    """Marca un dato que el enunciado da en forma literal (se evalúa, no se deduce)."""
+    return x
+
+
 def _x0(tr) -> F:
     return F(tr.x0)
 
 
 def _salto(tr, cap) -> F:
-    """i_C(t0+) = C·(x∞ − x0)/τ (o v_L(t0+) = L·(…)/τ)."""
-    return F(cap) * (F(tr.xinf) - _x0(tr)) / F(tr.tau)
+    """i_C(t0+) o v_L(t0+) **del motor** (``transitorio.dual_de_tramo``). ``cap`` es el valor del
+    almacenador del enunciado y solo sirve para saber si es un C (τ = R_th·C) o una L (τ = L/R_th)."""
+    from academic_core.domain.circuits.circuits.transitorio import dual_de_tramo
+    tipo = "C" if F(tr.tau) == F(cap) * F(tr.rth) else "L" if F(tr.tau) == F(cap) / F(tr.rth) else None
+    assert tipo, "el valor no casa con la τ del tramo"
+    return dual_de_tramo(tr, tipo)
 
 
 def _cerca(a, b, rel=F(1, 10 ** 20)):
@@ -104,12 +119,22 @@ def test_0203_rl_pulso():
     _redondeo(_x0(b) / m, "2.05")                            # i_L(2 µs)
     assert b.xinf == 0
     _redondeo(_salto(b, 6 * m), "-6.16")                     # oficial −6,15 (i_L redondeada)
-    _redondeo(-3000 * F("2.05") * m, "-6.15")
-    # v_o = v_L + 1 kΩ·i_L: 1 V antes, 3,33·e + 2,67 V y −4,1·e V
+
+
+def test_0203_rl_pulso_vo_parcial():
+    """PARCIAL: v_o = v_L + 1 kΩ·i_L lo suma la prueba con lo que da el motor."""
+    s = solve_transitorio([Tramo(_p0203(5), F(0), 2 * u), Tramo(_p0203(-3), 2 * u, None)],
+                          "L1", EstadoInicial("permanente", circuito_previo=_p0203(0)))
+    a, b = s.tramos
     _redondeo(1000 * _x0(a), "1")
     _redondeo(_salto(a, 6 * m) + 1000 * _x0(a), "6")         # 3,33 + 2,67
     _redondeo(1000 * F(a.xinf), "2.67")
     _redondeo(_salto(b, 6 * m) + 1000 * _x0(b), "-4.1")
+
+
+def test_0203_cadena_de_la_resolucion_oraculo():
+    """No es del motor: −3 kΩ·2,05 mA = −6,15 V (la i_L redondeada de la resolución)."""
+    _redondeo(-3000 * F("2.05") * m, "-6.15")
 
 
 # ---------------------------------------------------------------------------
@@ -143,6 +168,10 @@ def test_0405_rc_con_diodo():
     # resolución de clase (C i L, P2): umbral 3,7 V (0,6 + 3 mal sumado) y t1 − t0 = 1,24 ms;
     # el motor da el umbral V_γ + V_2 = 3,6 V (como el examen) y t1 − t0 = 1,39 ms
     _redondeo(F(a.t_fin) / m, "1.39")
+
+
+def test_0405_cadena_de_la_resolucion_oraculo():
+    """No es del motor: con el umbral mal sumado (3,7 V) la resolución da t1 − t0 = 1,24 ms."""
     _redondeo(F("2.73") * F(math.log(2.74 / (3.7 - 1.96))), "1.24")
 
 
@@ -174,6 +203,7 @@ def test_0809_tres_posiciones():
 # ---------------------------------------------------------------------------
 
 def test_0809t_rl_se_abre():
+    from academic_core.domain.circuits.circuits.transitorio_orden_n import solucion_permanente
     antes = red("V1 s 0 DC 8\nR1 s n 1k\nL1 n x 4m\nRL x 0 2k\nRO n 0 2k\n")
     despues = red("L1 n x 4m\nRL x 0 2k\nRO n 0 2k\n")
     s = solve_transitorio([Tramo(despues, F(0), None)], "L1",
@@ -182,8 +212,8 @@ def test_0809t_rl_se_abre():
     _redondeo(_x0(a) / m, "2")
     assert a.xinf == 0 and a.tau == u
     _redondeo(_salto(a, 4 * m), "-8")                        # v_L = −8·e^(−t/1µs)
-    _redondeo(-2000 * _x0(a), "-4")                          # v_o = −2 kΩ·i_L
-    _redondeo(2000 * _x0(a), "4")                            # v_o(0−) = 4 V
+    _redondeo(s.tension(despues, 0, "n"), "-4")              # v_o(0+) = −2 kΩ·i_L (en R_O)
+    _redondeo(F(solucion_permanente(antes).tensiones["n"]), "4")   # v_o(0−) = 4 V (régimen previo)
 
 
 # ---------------------------------------------------------------------------
@@ -197,14 +227,20 @@ def _uno(antes, despues, ref="C1"):
 
 
 def test_1011p_a_r2_se_conecta():
-    t = _uno("VG s 0 DC 6\nR1 s n 6k\nC1 n 0 100u\n", "VG s 0 DC 6\nR1 s n 6k\nC1 n 0 100u\nR2 n 0 3k\n")
+    despues = "VG s 0 DC 6\nR1 s n 6k\nC1 n 0 100u\nR2 n 0 3k\n"
+    t = _uno("VG s 0 DC 6\nR1 s n 6k\nC1 n 0 100u\n", despues)
     _redondeo(_x0(t), "6")
     _redondeo(F(t.xinf), "2")
     _redondeo(F(t.tau), "0.2")
     _redondeo(_salto(t, 100 * u) / m, "-2")
-    # i1 = (6 − v_C)/6k = 2/3 − 2/3·e ; i2 = v_C/3k = 2/3 + 4/3·e (mA)
-    assert (6 - F(t.xinf)) / 6000 / m == F(2, 3) and -(_x0(t) - F(t.xinf)) / 6000 / m == F(-2, 3)
-    assert F(t.xinf) / 3000 / m == F(2, 3) and (_x0(t) - F(t.xinf)) / 3000 / m == F(4, 3)
+    # oficial: i1 = 2/3 − 2/3·e ; i2 = 2/3 + 4/3·e (mA): en t = 0⁺ y en régimen
+    s = solve_transitorio([Tramo(red(despues), F(0), None)], "C1",
+                          EstadoInicial("permanente", circuito_previo=red("VG s 0 DC 6\nR1 s n 6k\nC1 n 0 100u\n")))
+    r1, r2 = "R1", "R2"                                       # R1 de V_G al nodo, R2 a masa
+    for en, i1, i2 in (("inicio", oficial(F(2, 3) - F(2, 3)), oficial(F(2, 3) + F(4, 3))),
+                       ("inf", oficial(F(2, 3)), oficial(F(2, 3)))):
+        assert s.corriente(red(despues), 0, r1, en) / m == i1
+        assert s.corriente(red(despues), 0, r2, en) / m == i2
 
 
 def test_1011p_b_fuente_de_corriente():
@@ -224,11 +260,17 @@ def test_1112p_enunciado_4_ma_resolucion_5_ma():
     # enunciado (I_G = 4 mA): v_C(∞) = −4/3 V, i_C(0+) = −5 mA, E_C(∞) = 133 µJ
     assert t.xinf == F(-4, 3)
     _redondeo(_salto(t, 150 * u) / m, "-5")
-    _redondeo(F(1, 2) * 150 * u * F(t.xinf) ** 2 / u, "133")
-    # la resolución usa 5 mA: −2 V, −6 mA y 300 µJ (reproducido con 5 mA)
+    # la resolución usa 5 mA: −2 V y −6 mA (reproducido con 5 mA)
     t5 = _uno(antes, antes + "R2 n 0 2k\nIG n 0 5m\n")
     assert t5.xinf == -2
     _redondeo(_salto(t5, 150 * u) / m, "-6")
+
+
+def test_1112p_energia_parcial():
+    """PARCIAL: E_C(∞) = ½·C·v_C(∞)² lo calcula la prueba (133 µJ con 4 mA; 300 µJ con los 5 mA de la resolución)."""
+    antes = "VG s 0 DC 2\nR1 s n 1k\nC1 n 0 150u\n"
+    t = _uno(antes, antes + "R2 n 0 2k\nIG n 0 4m\n")
+    _redondeo(F(1, 2) * 150 * u * F(t.xinf) ** 2 / u, "133")
     _redondeo(F(1, 2) * 150 * u * 4 / u, "300")
 
 
@@ -288,9 +330,9 @@ def test_1415t_pixel_carga_y_descarga():
     assert off.xinf == 10 and off.tau == 10 * u
     _redondeo(F(off.t_fin) / u, "9.94")                      # −10 µs·ln(3,7/10)
     _redondeo(F(on.xinf), "6.304")                           # 10 − 3,7·10k/10010 = 6,3037
-    _redondeo(F(on.tau) / F(1, 10 ** 9), "9.99")             # (10 Ω ∥ 10 kΩ)·1 nF ≈ 10 ns
-    # amplitud del 2.º transitorio: 6,3 − 6,3037 = −3,7 mV; la resolución escribe 3·10⁻³ (trunca)
-    _trunca(-(F(6.3) - F(on.xinf)) * 1000, "3")
+    _redondeo(F(on.tau) * 10 ** 9, "9.99")                   # (10 Ω ∥ 10 kΩ)·1 nF ≈ 10 ns
+    # amplitud del 2.º transitorio: 6,3037 − 6,3 = 3,7 mV; la resolución escribe 3·10⁻³ (trunca)
+    _trunca(s.amplitud(1) * 1000, "3")
     # descarga por el diodo: tiende a V_γ = 0,7 V con τ = R_s·C = 10 ns y ahí se queda
     assert desc.estados == {"D1": "ON"} and desc.xinf == F(7, 10) and desc.tau == F(1, 10 ** 8)
     assert F(s.evalua(F(2))) == F(7, 10)
@@ -312,7 +354,7 @@ def test_dc_p1():
     _redondeo(F(off.t_fin) / u, "1.45")
     assert on.estados == {"D1": "ON"} and on.xinf == F("2.58")
     _redondeo(F(on.tau) / u, "1.2")
-    _redondeo(_x0(on) - F(on.xinf), "1.72")
+    _redondeo(-s.amplitud(1), "1.72")
 
 
 def _dc_p2(modelo):
@@ -321,22 +363,29 @@ def _dc_p2(modelo):
                             EstadoInicial("valor", F(0)), Traza())
 
 
+_MOD_P2 = {"VGAMMA": {"D1": ModeloDiodo("D1", "VGAMMA", F(7, 10))}, "IDEAL": {"D1": ModeloDiodo("D1", "IDEAL", F(0))}}
+_DESPUES_P2 = "C1 o k 1u\nVK k 0 DC 10\nRO o 0 2k\nD1 o d DF\nR1 d e 2k\nV1 e 0 DC 4\n"
+
+
 def test_dc_p2_resolucion_con_vgamma():
-    on, off = _dc_p2(ModeloDiodo("D1", "VGAMMA", F(7, 10))).tramos
+    s = _dc_p2(ModeloDiodo("D1", "VGAMMA", F(7, 10)))
+    on, off = s.tramos
     assert on.estados == {"D1": "ON"} and off.estados == {"D1": "OFF"}
-    assert on.tau == m and F(on.xinf) + 10 == F("2.35")      # v_o = v_C + 10
-    _redondeo(_x0(on) + 10 - (F(on.xinf) + 10), "7.65")
+    assert on.tau == m and s.tension(red(_DESPUES_P2), 0, "o", "inf", _MOD_P2["VGAMMA"]) == F("2.35")   # v_o del motor
+    _redondeo(-s.amplitud(0), "7.65")
     _redondeo(F(on.t_fin) / m, "1.2")                        # 1,18 ms
-    assert off.tau == 2 * m and F(off.xinf) + 10 == 0
-    _redondeo(_x0(off) + 10, "4.7")
+    assert off.tau == 2 * m and s.tension(red(_DESPUES_P2), 1, "o", "inf", _MOD_P2["VGAMMA"]) == 0
+    _redondeo(s.tension(red(_DESPUES_P2), 1, "o", modelos=_MOD_P2["VGAMMA"]), "4.7")
 
 
 def test_dc_p2_el_enunciado_dice_diodo_ideal():
     # «el diodo se supone ideal»: v_o = 2 + 8·e^(−t/1ms), t1 = ln 4 ms = 1,39 ms, luego 4·e
-    on, off = _dc_p2(ModeloDiodo("D1", "IDEAL", F(0))).tramos
-    assert F(on.xinf) + 10 == 2 and _x0(on) + 10 == 10
+    s = _dc_p2(ModeloDiodo("D1", "IDEAL", F(0)))
+    on, off = s.tramos
+    md = _MOD_P2["IDEAL"]
+    assert s.tension(red(_DESPUES_P2), 0, "o", "inf", md) == 2 and s.tension(red(_DESPUES_P2), 0, "o", modelos=md) == 10
     _redondeo(F(on.t_fin) / m, "1.386")
-    _redondeo(_x0(off) + 10, "4")
+    _redondeo(s.tension(red(_DESPUES_P2), 1, "o", modelos=md), "4")
 
 
 def test_dc_p3():
@@ -346,7 +395,7 @@ def test_dc_p3():
     assert a.estados == {"D1": "ON", "D2": "OFF"} and b.estados == {"D1": "ON", "D2": "ON"}
     assert a.xinf == F("4.65") and a.tau == m
     _redondeo(F(a.t_fin) / m, "0.87")
-    assert _x0(b) == F("2.7") or abs(_x0(b) - F("2.7")) < F(1, 10 ** 30)
+    assert _x0(b) == pytest.approx(F("2.7"), abs=F(1, 10 ** 30))
     assert b.xinf == F("3.675") and b.tau == F(1, 2000)
 
 
@@ -361,7 +410,11 @@ def test_dc_p4_norton_mal_paralelo():
     _redondeo(F(a.t_fin) / m, "0.43")
     # zener en conducción: R_th = 0,5 kΩ ∥ 1 kΩ = 1/3 kΩ (la resolución pone 0,4 kΩ)
     assert b.xinf == F("8.3") and b.tau == F(1, 3000)
-    _redondeo((F("9.65") / 500 + F("5.6") / 1000) * 400, "9.96")   # la cadena oficial
+
+
+def test_dc_p4_cadena_de_la_resolucion_oraculo():
+    """No es del motor: la resolución calcula el Norton con 0,4 kΩ y da 9,96 V."""
+    _redondeo((F("9.65") / 500 + F("5.6") / 1000) * 400, "9.96")
 
 
 # ---------------------------------------------------------------------------
@@ -379,10 +432,14 @@ def test_cil_p7():
     assert all(t.tau == u / 2 for t in s.tramos)
     assert a.xinf == -m and _salto(a, m) == -2
     _redondeo(_x0(b) / m, "-0.63")
-    _redondeo((_x0(b) - F(b.xinf)) / m, "-1.13")
+    _redondeo(-s.amplitud(1) / m, "-1.13")
     _redondeo(_salto(b, m), "2.26")
     _redondeo(_x0(c) / m, "0.08")
     _redondeo(_salto(c, m), "-2.17")                         # oficial −2,16 con i_L(1 µs) = 0,08
+
+
+def test_cil_p7_cadena_de_la_resolucion_oraculo():
+    """No es del motor: −2 − 0,08·2 = −2,16 V (la i_L redondeada de la resolución)."""
     _redondeo(-2 - F("0.08") * 2, "-2.16")
 
 
@@ -394,47 +451,52 @@ def test_condensadores_p4_simbolico():
     R1, R2, R3, R4, C, V1, I2 = 3000, 1200, 3000, 6000, u, 10, 2 * m
     par = lambda a, b: F(a * b, a + b)
     assert par(R1, R4) == par(R3, R4) == 2 * par(R2, R4) and I2 * par(R2, R4) < F(V1 * R4, R1 + R4)
-    t0, t1 = 10 * C * par(R2, R4), 10 * C * par(R2, R4) + C * par(R3, R4)
+    t0, t1 = enunciado(10 * C * par(R2, R4)), enunciado(10 * C * par(R2, R4) + C * par(R3, R4))   # instantes del enunciado
     pos = {"a": f"V1 s 0 DC {V1}\nR1 s n {R1}\n", "b": f"I2 0 n {dec(I2)}\nR2 n 0 {R2}\n",
            "c": f"R3 n 0 {R3}\n"}
     c = lambda p: red(pos[p] + f"C1 n 0 1u\nR4 n 0 {R4}\n")
     s = solve_transitorio([Tramo(c("b"), F(0), t0), Tramo(c("c"), t0, t1), Tramo(c("a"), t1, None)],
                           "C1", EstadoInicial("permanente", circuito_previo=c("a")))
-    vi, vb = F(V1 * R4, R1 + R4), I2 * par(R2, R4)
-    oficial = [
+    vi, vb = oficial(F(V1 * R4, R1 + R4)), oficial(I2 * par(R2, R4))
+    impresas = oficial([
         (t0 / 3, (vi - vb) * _exp(F(1, 3) * 10) + vb),
         (t0 + (t1 - t0) / 2, vb * _exp(F(1, 2))),
         (t1 + 2 * m, (vb * _exp(1) - vi) * _exp(F(2, 2)) + vi),
-    ]
-    for t, v in oficial:
+    ])
+    for t, v in impresas:
         # la resolución toma e^(−10) ≈ 0 en t0: el error relativo queda bajo e^(−10)
-        assert abs(F(s.evalua(t)) - v) <= abs(vi) * F(5, 10 ** 5), (float(t), float(s.evalua(t)), float(v))
+        assert F(s.evalua(t)) == pytest.approx(v, abs=abs(vi) * F(5, 10 ** 5)), (float(t), float(s.evalua(t)), float(v))
     # i_C en t1+: V1/R1 − (I2/2)·e^(−1) (resultado simplificado de la resolución)
-    _cerca(_salto(s.tramos[2], C), F(V1, R1) - I2 / 2 * _exp(1), F(5, 10 ** 5))
+    _cerca(_salto(s.tramos[2], C), oficial(F(V1, R1) - I2 / 2 * _exp(1)), F(5, 10 ** 5))
 
 
 def test_condensadores_p5_simbolico():
     R1, R2, R3, C, V1, I1, I2 = 2000, 1000, 1000, u, 5, m, 2 * m
     assert V1 + I1 * R1 > R2 * (I1 + I2) > I1 * R3
-    t0, t1 = 7 * C * R2, 7 * C * R2 + 2 * C * R1
+    t0, t1 = enunciado(7 * C * R2), enunciado(7 * C * R2 + 2 * C * R1)            # instantes del enunciado
     base = f"C1 n 0 1u\nI1 0 n {dec(I1)}\n"
     pos = {"A": f"R3 n 0 {R3}\n", "B": f"I2 0 n {dec(I2)}\nR2 n 0 {R2}\n", "C": f"V1 s 0 DC {V1}\nR1 s n {R1}\n"}
     c = lambda p: red(base + pos[p])
     s = solve_transitorio([Tramo(c("B"), F(0), t0), Tramo(c("C"), t0, t1), Tramo(c("A"), t1, None)],
                           "C1", EstadoInicial("permanente", circuito_previo=c("A")))
     a, b, d = s.tramos
-    assert _x0(a) == I1 * R3 and a.xinf == (I1 + I2) * R2 and a.tau == R2 * C
-    assert b.xinf == V1 + I1 * R1 and b.tau == R1 * C
-    _cerca(_x0(b), (I1 + I2) * R2, F(1, 1000))               # «e^(−7) ≈ 0»
-    vt1 = ((I1 + I2) * R2 - (V1 + I1 * R1)) * _exp(2) + V1 + I1 * R1
-    _cerca(_x0(d), vt1, F(1, 1000))
-    assert d.xinf == R3 * I1 and d.tau == R3 * C
+    assert _x0(a) == oficial(I1 * R3) and a.xinf == oficial((I1 + I2) * R2) and a.tau == oficial(R2 * C)
+    assert b.xinf == oficial(V1 + I1 * R1) and b.tau == oficial(R1 * C)
+    _cerca(_x0(b), oficial((I1 + I2) * R2), F(1, 1000))      # «e^(−7) ≈ 0»
+    _cerca(_x0(d), oficial(((I1 + I2) * R2 - (V1 + I1 * R1)) * _exp(2) + V1 + I1 * R1), F(1, 1000))
+    assert d.xinf == oficial(R3 * I1) and d.tau == oficial(R3 * C)
     assert _salto(a, C) > 0 and _salto(b, C) > 0 and _salto(d, C) < 0   # signos de la gráfica
 
 
 def dec(x) -> str:
     return str(Decimal(F(x).numerator) / Decimal(F(x).denominator))
 
+
+#: 2026-11-29 (regla 11 revisada): lo que la prueba aún hace por su cuenta.
+PARCIALES = {
+    "0203 vo": "02/03 P: v_o = v_L + 1 kΩ·i_L lo suma la prueba con lo que da el motor",
+    "11/12 P E_C": "E_C(∞) = ½·C·v_C(∞)² lo calcula la prueba",
+}
 
 DISCREPANCIAS = {
     "02/03 P": "v_L(2 µs+) −6,15 V oficial con i_L redondeada a 2,05 mA; motor −6,16 V",

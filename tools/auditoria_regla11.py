@@ -37,7 +37,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 SALIDA = RAIZ / "docs" / "labs" / "CIRCUITS_REGLA11_AUDITORIA.md"
-_NOMBRE = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|cce_20")
+_NOMBRE = re.compile(r"upc|examen|parcial|ocw|tudelft|resuelt|oficial|garcia|_cce_")
 _SALIDAS = {"valor", "tensiones", "corrientes", "equivalente", "solucion", "exacto", "evalua",
             "expresion", "vth", "rth", "i_norton", "xinf", "minimo", "maximo"}
 #: Ficheros revisados a mano con la regla del 2026-11-29: deben quedar sin señales.
@@ -49,12 +49,30 @@ AUDITADOS = (
     "test_circuits_ejercicios_cce_resueltos.py",
     "test_circuits_upc_discrepancias_oficial_cce_resueltos.py",
     "test_circuits_upc_discrepancias_oficial_parciales.py",
+    "test_circuits_ejercicios_cce_transitorios.py",
+    "test_circuits_upc_discrepancias_oficial_cce_transitorios.py",
+    "test_circuits_ac2_upc_garcia.py",
+    "test_circuits_upc_discrepancias_oficial_ac2.py",
+    "test_circuits_upc_discrepancias_oficial_tc.py",
 )
 
 
+_MARCA = "# datos: local-only (§19.1, D17): transcripción de examen; no se distribuye"
+_EXAMEN_CON_ANO = re.compile(r"(?i)\b(examen|exam|parcial|final|convocatoria|quiz)\b[^\n]{0,40}\b(19|20)[0-9]{2}\b")
+
+
 def ficheros() -> list:
-    return sorted(p for p in (RAIZ / "tests").glob("test_circuits*.py")
-                  if _NOMBRE.search(p.name) and "auditoria" not in p.name)
+    """Los ficheros de exámenes: la misma regla que la marca local-only de CI-16 (nombre o un examen
+    con año en el texto) **o** la propia marca (2026-11-29: antes solo el nombre, y se escapaba
+    ``test_circuits_ejercicios_cce_transitorios.py``)."""
+    out = []
+    for p in sorted((RAIZ / "tests").glob("test_circuits*.py")):
+        if "auditoria" in p.name or "ci16_distribucion" in p.name:
+            continue
+        t = p.read_text(encoding="utf-8")
+        if _NOMBRE.search(p.name) or _MARCA in t or _EXAMEN_CON_ANO.search(t.replace(_MARCA, "")):
+            out.append(p)
+    return out
 
 
 def _potencia_de_10(n) -> bool:

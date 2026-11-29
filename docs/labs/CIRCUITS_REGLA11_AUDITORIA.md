@@ -4,9 +4,10 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 
 | Fichero | Revisado a mano (2026-11-29) | Pruebas con señales | Señales |
 |---|---|---|---|
-| `test_circuits_ac2_upc_garcia.py` | no | 23 | 104 |
+| `test_circuits_ac2_upc_garcia.py` | sí | 0 | 0 |
 | `test_circuits_ci2_examenes.py` | no | 0 | 0 |
 | `test_circuits_ejercicios_cce_resueltos.py` | sí | 0 | 0 |
+| `test_circuits_ejercicios_cce_transitorios.py` | sí | 0 | 0 |
 | `test_circuits_examen_cce_20240112.py` | no | 4 | 11 |
 | `test_circuits_examenes_tc_resueltos.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6003.py` | no | 4 | 16 |
@@ -65,10 +66,10 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_tudelft_et4252.py` | no | 3 | 7 |
 | `test_circuits_tudelft_et4252_motor.py` | no | 0 | 0 |
 | `test_circuits_tudelft_formulas_motor.py` | no | 5 | 8 |
-| `test_circuits_upc_discrepancias_oficial_ac2.py` | no | 2 | 3 |
+| `test_circuits_upc_discrepancias_oficial_ac2.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_cce_resueltos.py` | sí | 0 | 0 |
-| `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | no | 2 | 2 |
+| `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_parciales.py` | sí | 0 | 0 |
-| `test_circuits_upc_discrepancias_oficial_tc.py` | no | 6 | 8 |
+| `test_circuits_upc_discrepancias_oficial_tc.py` | sí | 0 | 0 |
 
-Ficheros: 66; con señales: 46; señales: 587; revisados a mano: 7.
+Ficheros: 67; con señales: 42; señales: 470; revisados a mano: 12.

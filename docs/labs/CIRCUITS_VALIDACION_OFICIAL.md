@@ -399,11 +399,34 @@ ciclos, como se midió). Con el código actual, error relativo −2,05e-6 frente
 
 ## Regla «el motor resuelve el examen, la prueba solo comprueba»: estado de la auditoría (2026-11-29)
 
-Regla escrita en AGENTS.md (regla 11). Revisados a mano y corregidos: `test_circuits_mit_ocw_601sc_motor.py` y
-`test_circuits_mit_ocw_6012_final_fall05_motor2.py` (arriba). **El resto de ficheros de exámenes de Circuitos no se ha revisado con esta
-regla**: sus recuentos «coincide» de este documento y de `CIRCUITS_UPC_CATALOGO.md` pueden incluir apartados en los que la prueba hace parte
-del cálculo, y **no** deben leerse como «resuelto por el motor» hasta revisarlos. Inventario de señales (heurística sintáctica, pista para la
-revisión a mano, no veredicto): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md`, generado por `python tools/auditoria_regla11.py --write`; el
-2026-11-29 marca 958 señales en 56 de 66 ficheros (764 «dato calculado», 90 «cuenta sobre la salida», 104 «búsqueda»), con falsos positivos
-(pruebas de mutación, bucles sobre esperados, simplificación con sympy). `tests/test_tools_auditoria_regla11.py` exige que los ficheros ya
-revisados sigan sin señales.
+Regla escrita en AGENTS.md (regla 11). **Revisados a mano y corregidos** (12 ficheros): 6.01SC, 6.012 final 2005 (`_motor2`) y los
+**diez de la UPC**: `test_circuits_parciales_ac_resueltos.py`, `test_circuits_examenes_tc_resueltos.py`,
+`test_circuits_ejercicios_cce_resueltos.py`, `test_circuits_ejercicios_cce_transitorios.py`, `test_circuits_ac2_upc_garcia.py` y los cinco
+`test_circuits_upc_discrepancias_oficial_*.py`. Catálogo UPC por examen tras la revisión (`CIRCUITS_UPC_CATALOGO.md`, desde pytest): **51**
+grupos resueltos por el motor y coincidentes, **30** con discrepancia declarada, **20** PARCIALES (9 solo parciales y 11 parciales con
+discrepancia). Antes de la revisión: 59 «coincide» y 40 «discrepa» sin distinguir lo que hacía la prueba.
+
+Lo que el motor hace ahora y antes hacía la prueba: el circuito de pequeña señal (`pequena_senal_literal`), los modelos de la
+asignatura de CCE (`bjt_asignatura`, antes `tests/_cce_red.py`), R_in/R_out/ganancias/márgenes, las ecuaciones de estado
+(`ecuaciones_estado`), la forma de Bode desde las raíces del enunciado (`bode.forma_de_raices`, también pares de segundo orden),
+i_C/v_L, la amplitud y las tensiones de nodo de un tramo de transitorio (`SolucionTransitorio.dual`, `amplitud`, `sonda`/`tension`,
+también con diodos), el régimen previo con varios almacenadores (`permanente_de_todos`, `solucion_permanente`), la corriente de la fuente
+del punto Q del MOS y los cortes de la recta ac.
+
+PARCIALES (la prueba aún hace parte del trabajo; no cuentan como resueltos): circuitos que la prueba heredada transcribió **ya
+reducidos** (pequeña señal, un Thévenin de la resolución) porque los enunciados originales no están en el repositorio; diseños que
+despeja la prueba (R_S, R_S1, R_G2, K de F16-17); lecturas de Bode y fórmulas sobre la expresión oficial (R17-P3, R18-P3); la analogía
+masa–muelle (R19-P7, R20-P6); potencias, energías y combinaciones de salidas (F14-15 P5, R17-P4 R_eq, CCE 02/03 P v_o, 11/12 P E_C); el
+problema 1 del examen C de AC2 (solo sympy: no hay circuito).
+
+Defecto hallado al revisar: dos `xfail` estrictos de `test_circuits_upc_discrepancias_oficial_parciales.py` «pasaban» porque llamaban a
+una función que se había retirado (`AttributeError`). Todos los `xfail` de discrepancias exigen ahora `raises=AssertionError`, y un
+barrido con `--runxfail` de todos los ficheros de exámenes no encontró otro error escondido (los tres `InvarianteRota` que aparecen están
+declarados como tales). Otro: `test_circuits_ejercicios_cce_transitorios.py` no llevaba la marca local-only (D17) ni entraba en la
+auditoría: la regla de nombres de CI-16 buscaba «cce_20»; ahora «_cce_».
+
+**Sin revisar con esta regla** (los recuentos «coincide» de su sección arriba **no** significan «resuelto por el motor»): los ficheros de
+MIT 6.003, 6.012 (salvo `_motor2`), 6.013, 6.101, 6.622 y TU Delft. Inventario de señales (heurística sintáctica, pista para la revisión
+a mano, no veredicto; no ve cuentas escondidas en funciones auxiliares, que se revisan a mano): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md`
+(`python tools/auditoria_regla11.py --write`), 470 señales en 42 de 67 ficheros el 2026-11-29. `tests/test_tools_auditoria_regla11.py`
+exige que los revisados sigan sin señales.

@@ -30,14 +30,12 @@ def disc(clave, oficial, motor):
 
 @disc("A-fase", "C = -90 grados en w = 2000 rad/s", "motor B.fase_asintotica = -54,2 grados (reparte -90/polo, ignora Q)")
 def test_a_fase():
-    assert abs(float(B.fase_asintotica(FORMA, F(2000))) - (-90)) < 5
+    assert float(B.fase_asintotica(FORMA, F(2000))) == pytest.approx(-90, abs=5)
 
 
 @disc("A-200", "marca -59 dB en w = 200", "motor: asintota + error de esquina = -57,4 dB")
 def test_a_200():
-    errs = B.errores(FORMA)
-    exacto_motor = float(B.magnitud_asintotica(FORMA, F(200))) + float(errs[(F(200), 1, True)][0])
-    assert abs(exacto_motor - (-59)) < 0.5
+    assert float(B.magnitud_real(FORMA, F(200))[0]) == pytest.approx(-59, abs=0.5)   # |T(j200)| exacta del motor
 
 
 def test_catalogo_cuenta():
