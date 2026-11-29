@@ -1304,13 +1304,145 @@ T04_P5_NO_LAXA = {"X": ("0", [(2, "X"), (20, "0")]), "Y": ("1", [(1, "X"), (10, 
                   "Z": ("0", [(2, "X"), (20, "1")]), "W": ("1", [(2, "X"), (30, "1")]),
                   "Q": ("1", [(3, "X"), (40, "1")])}
 T04_P5_LAXA = dict(T04_P5_NO_LAXA, X=("0", []))
-DL5_IDS = ["T04-P5-NOLAXA", "T04-P5-LAXA"]
+T06 = "MIT 6.004 S09, tutorial 6 sol., P4 (latch con un MUX laxo)"
+T11 = "MIT 6.004 S09, tutorial 11 sol., A (buffers de tres estados en un bus)"
+
+
+def _mux_laxo(d0, d1, s, tpd=10, tcd=1, laxa=True, red_q=None):
+    """MUX2 de modelo ventana. ``d0``/``d1``/``s``: listas de cambios (instante, valor) con el
+    valor inicial en t = 0. Si ``red_q`` es ``"d0"`` la salida se realimenta a d0 (el latch
+    de P4: Q por d0, D por d1, G por s). Devuelve la traza."""
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    c = Circuito()
+    entradas = {"d1": d1, "s": s} if red_q == "d0" else {"d0": d0, "d1": d1, "s": s}
+    for r, cs in entradas.items():
+        c.red(r, cs[0][1])
+        c.estimulo(Estimulo(f"e_{r}", r, tuple(cs[1:]) or ((0, cs[0][1]),)))
+    salida = "d0" if red_q == "d0" else "q"
+    c.red(salida, d0[0][1] if red_q == "d0" else "U")
+    c.puerta(Puerta("m", "MUX2", ("d0", "d1", "s"), salida, tpd, tpd, "ventana", tcd=tcd, laxa=laxa))
+    return Simulador(c).ejecutar(hasta=1000), salida
+
+
+def _q_estable_desde(tr, red, t0):
+    from academic_core.domain.digital.digital2.analisis import cambios_efectivos
+    return not [x for x in cambios_efectivos(tr, red) if x[0] >= t0]
+
+
+def _latch(ts=None, th=None, tpd=10, tcd=0, laxa=True):
+    """Latch de P4: G baja en t = 100. Preparación: D pasa de 0 a 1 en 100 − ts. Mantenimiento:
+    D (a 1 desde siempre) pasa a 0 en 100 + th. ¿Q queda estable (y a 1) desde t = 100?"""
+    if ts is not None:
+        tr, q = _mux_laxo([(0, "0")], [(0, "0"), (100 - ts, "1")], [(0, "1"), (100, "0")],
+                          tpd, tcd, laxa, red_q="d0")
+    else:
+        tr, q = _mux_laxo([(0, "1")], [(0, "1"), (100 + th, "0")], [(0, "1"), (100, "0")],
+                          tpd, tcd, laxa, red_q="d0")
+    return _q_estable_desde(tr, q, 100) and tr.valor_en(q, 1000) == "1"
+
+
+def _t06_p4a():
+    # d0 = d1 = 1 estables mucho tiempo: s cambia y la salida no se mueve.
+    tr, q = _mux_laxo([(0, "1")], [(0, "1")], [(0, "0"), (100, "1"), (103, "0"), (150, "1")])
+    ok = _q_estable_desde(tr, q, 50) and tr.valor_en(q, 1000) == "1"
+    # Necesidad: si d1 acaba de hacerse igual a d0 (menos de tpd antes), sí se invalida.
+    tr2, q2 = _mux_laxo([(0, "1")], [(0, "0"), (95, "1")], [(0, "0"), (100, "1")])
+    return ok and not _q_estable_desde(tr2, q2, 100)
+
+
+def _t06_p4b():
+    a, qa = _mux_laxo([(0, "1")], [(0, "0"), (100, "1"), (104, "0")], [(0, "0")])   # s = 0, d0 fijo
+    b, qb = _mux_laxo([(0, "0"), (100, "1"), (104, "0")], [(0, "1")], [(0, "1")])   # s = 1, d1 fijo
+    return _q_estable_desde(a, qa, 50) and _q_estable_desde(b, qb, 50)
+
+
+def _t06_p4c():
+    from academic_core.domain.digital.digital2.analisis import cambios_efectivos
+    tr, q = _mux_laxo([(0, "0")], [(0, "0"), (100, "1")], [(0, "1")], tpd=10, tcd=2, red_q="d0")
+    cs = [x for x in cambios_efectivos(tr, q) if x[0] >= 100]
+    return tr.valor_en(q, 110) == "1" and all(102 <= t <= 110 for t, _ in cs)
+
+
+def _t06_p4d():
+    exacto = _latch(ts=21) and not _latch(ts=19)                    # tcd = 0: frontera en 2·tpd
+    suficiente = all(_latch(ts=21, tcd=k) for k in range(11))      # ts > 2·tpd vale con cualquier tcd
+    return exacto and suficiente and not _latch(ts=11)              # tpd < ts < 2·tpd no basta
+
+
+def _t06_p4e():
+    return (_latch(th=11) and not _latch(th=9)
+            and all(_latch(th=11, tcd=k) for k in range(11)))
+
+
+def _t06_p4f():
+    return not _latch(ts=100, laxa=False) and not _latch(th=100, laxa=False)
+
+
+def _t06_p4g():
+    return all(_latch(ts=21, tcd=k) and _latch(th=11, tcd=k) for k in (0, 1, 3, 5, 10))
+
+
+def _t11_a():
+    """Tres buffers de tres estados (A, B y ALU) sobre un bus: con como mucho una habilitación
+    no hay contención (nunca X); con dos o más, algún dato da X. Sin ninguna, el bus flota (Z)."""
+    import itertools as it
+
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    sin_conflicto, siempre_conflicto_posible = True, True
+    for ens in it.product("01", repeat=3):
+        xs = set()
+        for ds in it.product("01", repeat=3):
+            c = Circuito()
+            c.red("bus", "Z")
+            for k, (d, e) in enumerate(zip(ds, ens)):
+                for r, v in ((f"d{k}", d), (f"e{k}", e)):
+                    c.red(r, v)
+                    c.estimulo(Estimulo(f"s_{r}", r, ((0, v),)))
+                c.puerta(Puerta(f"b{k}", "BUFIF1", (f"d{k}", f"e{k}"), "bus", 1, 1))
+            xs.add(Simulador(c).ejecutar().valor_en("bus", 10))
+        n = ens.count("1")
+        if n <= 1:
+            sin_conflicto &= "X" not in xs and (xs == {"Z"} if n == 0 else xs == {"0", "1"})
+        else:
+            siempre_conflicto_posible &= "X" in xs
+    return sin_conflicto and siempre_conflicto_posible
+
+
+def _w17_p3(texto, lenient):
+    from academic_core.domain.digital.boolean.hazards import riesgos_estaticos
+    inf = riesgos_estaticos(parse_expr(texto), "ABC")
+    if lenient == "SAME":
+        return inf.sin_riesgos
+    return not inf.sin_riesgos and inf.arreglada() == parse_expr(lenient)
+
+
+_DL5_CASOS = {
+    "T06-P4A": _t06_p4a, "T06-P4B": _t06_p4b, "T06-P4C": _t06_p4c, "T06-P4D": _t06_p4d,
+    "T06-P4E": _t06_p4e, "T06-P4F": _t06_p4f, "T06-P4G": _t06_p4g, "T11-A": _t11_a,
+    # Hoja 2017, P3: la SOP mínima oficial de F no es laxa y la laxa añade A'C; G: «SAME».
+    "W17-P3-F-DL5": lambda: _w17_p3("A'*B' + B*C + B'*C'", "A'*B' + B*C + B'*C' + A'*C"),
+    "W17-P3-G-DL5": lambda: _w17_p3("A'*B' + C'", "SAME"),
+}
+DL5_IDS = ["T04-P5-NOLAXA", "T04-P5-LAXA", *_DL5_CASOS]
 
 
 @pytest.mark.parametrize("cid", DL5_IDS)
-def test_dl5_formas_de_onda_oficiales_con_retardos(cid):
-    laxa = cid.endswith("-LAXA")
-    assert _dl5_t04_p5(laxa) == (T04_P5_LAXA if laxa else T04_P5_NO_LAXA)
+def test_dl5_casos_oficiales_con_retardos_riesgos_y_tres_estados(cid):
+    if cid.startswith("T04-P5"):
+        laxa = cid.endswith("-LAXA")
+        assert _dl5_t04_p5(laxa) == (T04_P5_LAXA if laxa else T04_P5_NO_LAXA)
+    else:
+        assert _DL5_CASOS[cid]() is True, cid
 
 
 DL2_IDS = ({c[0] for c in MINIMAS}

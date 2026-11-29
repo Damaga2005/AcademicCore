@@ -85,3 +85,86 @@ def test_vista_temporizacion(qtbot):
     qtbot.addWidget(sin)
     sin.btn_sim.click()
     assert sin.tiempo_txt.toPlainText().startswith("✘")
+
+
+def test_retardos_por_puerta():
+    d, _ = _riesgo()
+    puertas = {x: e["type"] for x, e in d.elements.items()}
+    inv = next(x for x, t in puertas.items() if t == "NOT")
+    assert digital_lab.simular_con_retardos(d, "0", "inercial").glitches == ()
+    r = digital_lab.simular_con_retardos(d, "0", "inercial", por_puerta=f"{inv}=2")
+    assert len(r.glitches) == 1                       # el inversor lento abre el hueco
+    r2 = digital_lab.simular_con_retardos(d, "0", "transporte", por_puerta=f"{inv}=2/0")
+    assert len(r2.glitches) == 1                      # solo importa la subida del inversor (A baja)
+    r3 = digital_lab.simular_con_retardos(d, "0", "transporte", por_puerta=f"{inv}=0/2")
+    assert r3.glitches == ()
+    for malo in ("nada=1", f"{inv}", f"{inv}=1/2/3", f"{inv}=x"):
+        with pytest.raises(ValidationError):
+            digital_lab.simular_con_retardos(d, "0", "inercial", por_puerta=malo)
+
+
+def test_geometria_de_la_onda_de_cinco_valores():
+    from decimal import Decimal as D
+
+    from academic_core.ui.digital_onda5 import (
+        MARGEN_DER,
+        MARGEN_IZQ,
+        layout_onda,
+        tramos_de,
+    )
+    assert tramos_de("U", [(D(0), "0"), (D(2), "X"), (D(2), "1"), (D(5), "Z")], D(10)) == [
+        (D(0), D(2), "0"), (D(2), D(5), "1"), (D(5), D(10), "Z")]       # el X de ancho cero no
+    g = layout_onda([("a", "0", [(D(5), "1")]), ("b", "U", [(D(2), "X"), (D(8), "Z")])], D(10),
+                    MARGEN_IZQ + MARGEN_DER + 100)
+    a, b = g.carriles
+    assert [(t.x0, t.x1, t.estilo) for t in a.tramos] == [
+        (MARGEN_IZQ, MARGEN_IZQ + 50, "bajo"), (MARGEN_IZQ + 50, MARGEN_IZQ + 100, "alto")]
+    assert [(t.valor, t.estilo) for t in b.tramos] == [("U", "banda"), ("X", "banda"), ("Z", "medio")]
+    assert b.y > a.y and g.alto > b.y
+
+
+def test_widget_de_onda_pinta_bandas_y_lineas(qtbot):
+    from PySide6.QtGui import QColor, QImage
+
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    from academic_core.ui.digital_onda5 import ALTO_CARRIL, MARGEN_IZQ, OndaWidget
+    c = Circuito()
+    c.red("a", "0")
+    c.red("y", "U")
+    c.estimulo(Estimulo("s", "a", ((50, "1"),)))
+    c.puerta(Puerta("g", "BUF", ("a",), "y", 20, 20))
+    tr = Simulador(c).ejecutar(hasta=100)
+    w = OndaWidget()
+    qtbot.addWidget(w)
+    w.resize(MARGEN_IZQ + 212, 120)
+    w.set_traza(tr, [("a", "a"), ("y", "y")])
+    assert "y: U de 0 a 20" in w.resumen() and "1 de 70 a 100" in w.resumen()
+    img = QImage(w.size(), QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    w.render(img)
+    g = w.geometria()
+    cy = g.carriles[1]
+    banda = cy.tramos[0]
+    rojos = sum(1 for x in range(int(banda.x0) + 2, int(banda.x1) - 2)
+                for y in range(int(cy.y) + 6, int(cy.y + ALTO_CARRIL) - 6)
+                if img.pixelColor(x, y).red() > 150 and img.pixelColor(x, y).green() < 100)
+    assert rojos > 20                                     # la banda U se ve rayada en rojo
+    alto = cy.tramos[-1]
+    verdes = sum(1 for x in range(int(alto.x0) + 2, int(alto.x1) - 2)
+                 if img.pixelColor(x, int(cy.y) + 4).green() > 100
+                 and img.pixelColor(x, int(cy.y) + 4).red() < 100)
+    assert verdes > 0.8 * (alto.x1 - alto.x0 - 4)         # el 1 es una línea arriba
+
+
+def test_vista_muestra_la_onda(qtbot):
+    d, _ = _riesgo()
+    v = DigitalCheckView(diseno=lambda: d)
+    qtbot.addWidget(v)
+    v.modelo.setCurrentIndex(v.modelo.findData("transporte"))
+    v.btn_sim.click()
+    assert v.onda.geometria().carriles and "de 0 a" in v.onda.resumen()

@@ -18,6 +18,12 @@ las pruebas comparan con las tablas del cuerpo oficial del paquete, no con estas
   ``BUFIF1(d, en)``: ``en = 1`` → buffer de ``d`` (``Z``→``X``); ``en = 0`` → ``Z``;
   ``en = U`` → ``U``; ``en`` en ``X``/``Z`` → ``X``. ``BUFIF0`` igual con ``en`` negado.
   (Verilog daría ``L``/``H`` débiles con ``en = x``; aquí, más conservador, ``X``.)
+- Multiplexor ``MUX2(d0, d1, s)``: ``s = 0`` → ``d0``, ``s = 1`` → ``d1`` (como un buffer);
+  con ``s`` desconocido, si ``d0`` y ``d1`` valen lo mismo (0 o 1) sale ese valor; si no,
+  ``U`` si hay alguna ``U`` y ``X`` en otro caso. Con datos 0/1 coincide con la SOP sin
+  riesgos ``d0·s' + d1·s + d0·d1`` evaluada con las tablas de IEEE 1164 (lo comprueban las
+  pruebas); con un dato desconocido y ``s`` conocido es un buffer del dato elegido
+  (convenio propio: la SOP dejaría que el dato no elegido influyera).
 """
 
 from __future__ import annotations
@@ -27,7 +33,7 @@ from functools import reduce
 from academic_core.errors import ValidationError
 
 VALORES = ("U", "X", "0", "1", "Z")
-PUERTAS = ("NOT", "BUF", "AND", "OR", "XOR", "NAND", "NOR", "XNOR")
+PUERTAS = ("NOT", "BUF", "AND", "OR", "XOR", "NAND", "NOR", "XNOR", "MUX2")
 TRIESTADO = ("BUFIF1", "BUFIF0")
 
 
@@ -79,6 +85,15 @@ _PLIEGUE = {"AND": y2, "OR": o2, "XOR": ox2}
 def puerta(tipo: str, entradas) -> str:
     """Salida de una puerta de cualquier aridad (NOT y BUF: exactamente una entrada)."""
     ins = [valor(v) for v in entradas]
+    if tipo == "MUX2":
+        if len(ins) != 3:
+            raise ValidationError("MUX2 lleva exactamente tres entradas (d0, d1, s)")
+        d0, d1, s = buf(ins[0]), buf(ins[1]), ins[2]
+        if s in "01":
+            return d0 if s == "0" else d1
+        if d0 == d1 and d0 in "01":
+            return d0
+        return "U" if "U" in (d0, d1, s) else "X"
     if tipo in ("NOT", "BUF"):
         if len(ins) != 1:
             raise ValidationError(f"{tipo} lleva exactamente una entrada")

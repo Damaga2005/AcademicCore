@@ -17,12 +17,12 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_motor.py tests/test_dl5_riesgos.py tests/test_dl5_ui_temporizacion.py -p no:cacheprovider` | 159 passed (146 + 10 + 3) |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 276 passed, 2 xfailed (las 2 discrepancias de siempre) |
-| Todo el laboratorio digital, `tests/test_dl*.py` (24 ficheros, `-n 4`, offscreen) | 1041 passed, 2 xfailed, en 2 de 2 ejecuciones |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_motor.py tests/test_dl5_riesgos.py tests/test_dl5_ui_temporizacion.py -p no:cacheprovider` | 165 passed (148 + 10 + 7) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 286 passed, 2 xfailed (las 2 discrepancias de siempre); 12 casos de DL-5 |
+| Todo el laboratorio digital, `tests/test_dl*.py` (24 ficheros, `-n 4`, offscreen) | 1057 passed, 2 xfailed (segunda vuelta; antes 1041 en 2 de 2 ejecuciones) |
 | Motor certificado, `tests/test_f8q*.py` (8 ficheros, `-n 4`) | 577 passed; `git diff -- src/academic_core/domain/circuits` vacío |
 | `ruff check` de los ficheros nuevos y tocados | limpio |
-| Mutaciones manuales (§3) | 13 de 13 detectadas |
+| Mutaciones manuales (§3) | 13 de 13 en la primera vuelta y 7 de 7 en la segunda |
 
 ## 2. Matriz
 
@@ -30,25 +30,26 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 |---|---|---|---|---|---|---|
 | DL5-01 | Valores `U X 0 1 Z` y puertas de N entradas | `digital2/valores.py` | IEEE 1164 restringido a 5 valores; `Z` en una entrada se lee `X`; N entradas = pliegue de la tabla de 2 | `test_tablas_de_dos_entradas…`, `…n_entradas…` (todas las combinaciones hasta 4 entradas) | tablas del **cuerpo oficial** de `std_logic_1164` (IEEE P1076 WG, copia de GHDL, SHA-256 en la prueba), transcritas | hecho |
 | DL5-02 | Varios conductores por red (resolución) | `valores.resolver`, `motor.Simulador._resolver` | `resolved` de IEEE 1164 (sin valores débiles) | `test_resolucion_igual…` (hasta 4 conductores), `test_bus_con_dos_buffers…` | función `resolved` oficial reproducida en la prueba | hecho |
-| DL5-03 | Buffers de tres estados | `valores.triestado` (`BUFIF1`, `BUFIF0`), `Puerta` | **convenio propio**: `en` = `X`/`Z` → `X`, `en` = `U` → `U` (Verilog daría `L`/`H` débiles) | `test_buffer_de_tres_estados…`, bus de dos buffers (16 casos) | resolución oficial | hecho en el dominio; **no hay elemento de tres estados en el editor** |
+| DL5-03 | Buffers de tres estados | `valores.triestado` (`BUFIF1`, `BUFIF0`), `Puerta` | **convenio propio**: `en` = `X`/`Z` → `X`, `en` = `U` → `U` (Verilog daría `L`/`H` débiles) | `test_buffer_de_tres_estados…`, bus de dos buffers (16 casos), `T11-A` | resolución oficial; **caso oficial** 6.004 T11 A (regla de una sola habilitación) | hecho en el dominio; **no hay elemento de tres estados en el editor** |
+| DL5-03b | Multiplexor `MUX2(d0, d1, s)` | `valores.puerta` | con datos 0/1 = SOP sin riesgos con tablas IEEE; con `s` desconocido y datos iguales, ese valor; con dato desconocido y `s` conocido, buffer del elegido (convenio) | `test_mux2_igual_que_la_sop…` | tablas oficiales compuestas | hecho |
 | DL5-04 | Retardo inercial | `motor._reevaluar` | un pendiente por conductor; impulso de ancho < retardo se filtra, = retardo pasa (como VHDL) | `test_inercial_filtra…` (anchos 1–8 × retardos 0–5) | enumeración del criterio de ancho | hecho |
 | DL5-05 | Retardo de transporte | `motor._reevaluar` | borra los pendientes del conductor en su instante o después (`transport` de VHDL) | `test_transporte_deja_pasar…`, `test_transporte_anula_lo_programado…` | enumeración | hecho |
 | DL5-06 | tplh / tphl distintos; hacia `X/U/Z` el menor | `Puerta.retardo` | declarado | `test_retardos_de_subida_y_bajada…`, `test_el_cambio_a_desconocido…` | — | hecho |
-| DL5-07 | Modelo de ventana tcd/tpd (6.004), puertas laxas y no laxas | `motor._ventana` | no laxa: `X` a tcd de cualquier cambio de entrada y valor a tpd si todas las entradas son válidas; laxa: en la ventana la entrada que cambia cuenta como `X` | `test_ventana_cambia_solo_entre…` (200 DAG), `test_laxa_es_valida_al_menos…` (150), `T04-P5-NOLAXA/LAXA` | caminos tcd/tpd por programación dinámica en la prueba; **figura oficial** de 6.004 | hecho |
+| DL5-07 | Modelo de ventana tcd/tpd (6.004), puertas laxas y no laxas | `motor._ventana`, `_salida_ventana` | la salida es función de la historia: una entrada está fija si lleva estable ≥ tpd; no laxa: todas fijas y válidas → función, si no `X`; laxa: la función con las no fijas como `X`; se recalcula en c + tcd y c + tpd de cada cambio c (antes de c + tcd conserva su valor). Aproximación conservadora declarada: con un cambio irrelevante menos de tcd antes de uno relevante, la `X` puede empezar antes | `test_ventana_cambia_solo_entre…` (200 DAG), `test_laxa_es_valida_al_menos…` (150), `T04-P5-*`, `T06-P4A…G` | caminos tcd/tpd por programación dinámica; **figura oficial** de 6.004 T04 P5 y **respuestas oficiales** de T06 P4 (latch con MUX laxo: tS > 2·tpd, tH > tpd, independencia de tcd) | hecho; la frontera exacta del motor es 2·tpd − tcd y tpd − tcd (la oficial es la suficiente con tcd = 0) |
 | DL5-08 | `digital-trace/2` (JSON canónico, digest, ida y vuelta) | `motor.Traza` | guarda también los cambios de ancho cero (ciclos delta) | `test_traza_json_ida_y_vuelta…` | — | hecho; **sin repetición paso a paso ni retroceso** (DL-7) |
-| DL5-09 | Equivalencia con el motor certificado (§7.1) | `puente.desde_certificado`, `desde_plano` | retardo 0 y solo 0/1 → mismos valores asentados en cada instante de estímulo | 120 circuitos aleatorios (1–4 entradas, 1–11 puertas de las 7 clases, aridad 1–3, estímulos alternante y patrón) + un esquema del editor | el motor F8-Q, sin tocarlo | hecho en esa muestra; no es una demostración |
+| DL5-09 | Equivalencia con el motor certificado (§7.1) | `puente.desde_certificado`, `desde_plano` | retardo 0 y solo 0/1 → mismos valores asentados en cada instante de estímulo | **exhaustivo** en un alcance finito: los 1 508 circuitos de 1 y 2 puertas sobre 2 entradas (7 clases, cualquier conexión) × 4 estados iniciales con una secuencia de Gray (6 032 casos); más 120 circuitos aleatorios mayores (hasta 4 entradas y 11 puertas, aridad 3) y un esquema del editor | el motor F8-Q, sin tocarlo | hecho: exhaustivo en ese alcance, muestral fuera de él |
 | DL5-10 | Bucles y topes | `MAX_DELTA`, `MAX_EVENTOS` | bucle de retardo 0 → `INVALID_CYCLE`; `ejecutar(hasta=…)` para osciladores | `test_bucle_de_retardo_cero_y_oscilador…` (periodo 6 con 3 etapas de retardo 1) | periodo = 2 × suma de retardos | hecho |
-| DL5-11 | Riesgos estáticos en SOP/POS y término de consenso | `boolean/hazards.py` | un solo cambio de entrada; sobre la cubierta tal como se escribe | `test_riesgos_iguales_que_la_fuerza_bruta…` (400 SOP y 400 POS al azar), clásicos, entradas inválidas | fuerza bruta término a término con `evaluate`; tabla de verdad del arreglo | hecho |
+| DL5-11 | Riesgos estáticos en SOP/POS y término de consenso | `boolean/hazards.py` | un solo cambio de entrada; sobre la cubierta tal como se escribe | `test_riesgos_iguales_que_la_fuerza_bruta…` (400 SOP y 400 POS al azar), clásicos, entradas inválidas, `W17-P3-F/G-DL5` | fuerza bruta término a término con `evaluate`; tabla de verdad del arreglo; **respuesta oficial** de la hoja de 2017, P3 (SOP laxa) | hecho |
 | DL5-12 | Glitches por simulación (estáticos y dinámicos) | `digital2/analisis.py` | cambios efectivos (sin los de ancho cero); estático = vuelve al valor con ≥ 2 cambios, dinámico = ≥ 3 cambios | `test_cada_riesgo_predicho_se_ve…`, `test_glitch_dinamico…`, `test_los_cambios_de_ancho_cero…` | cada riesgo predicho por el análisis lógico se ve al simular; la cubierta arreglada no da glitches con retardos al azar | hecho; **no encontrar glitches no demuestra que no haya riesgos** |
 | DL5-13 | SOP sin riesgos estáticos → sin glitches en cambios de una variable | — | — | `test_sop_sin_riesgos_no_da_glitches…` (> 500 transiciones con retardos al azar) | **muestral**: no es una demostración | observado |
-| DL5-14 | Simulación del circuito del editor | `digital_lab.simular_con_retardos`, `puente.desde_plano` | un retardo común (`tplh = tphl`) para todas las puertas desde la interfaz; por puerta solo desde el dominio (`retardos`) | `test_fachada_simulacion…`, `test_vista_temporizacion` | — | hecho; **sin retardos por puerta en la interfaz** |
-| DL5-15 | Vista «Temporización» | `ui/digital_check_view.py` | salida en texto (cambios, glitches, digest) | `test_vista_temporizacion` (offscreen) | — | hecho; **sin forma de onda con `X/Z`** (§7.4) |
+| DL5-14 | Simulación del circuito del editor | `digital_lab.simular_con_retardos`, `puente.desde_plano` | un retardo común y, opcionalmente, retardos por puerta (`and1=2, not1=3/5`, por id del esquema) | `test_fachada_simulacion…`, `test_retardos_por_puerta`, `test_vista_temporizacion` | — | hecho; los retardos no se guardan en el diseño |
+| DL5-15 | Vista «Temporización» y forma de onda de cinco valores | `ui/digital_check_view.py`, `ui/digital_onda5.py` | texto (cambios, glitches, digest) y ondas: 0/1 líneas, `X`/`U` banda rayada rotulada, `Z` línea a media altura rotulada; resumen accesible en texto | `test_vista_temporizacion`, `test_geometria_de_la_onda…` (geometría exacta), `test_widget_de_onda_pinta…` (píxeles), `test_vista_muestra_la_onda` | — | hecho (offscreen); sin cursores ni zoom (§7.4, núcleo de gráficas compartido) |
 
 ## 3. Mutaciones
 
 Script temporal no versionado (`run.sh` en el directorio de trabajo): cada mutación se aplica,
 se ejecutan `test_dl5_motor`, `test_dl5_riesgos`, `test_dl5_ui_temporizacion` y la validación
-oficial, y se restaura el fichero. **13 de 13 detectadas** (3 sobrevivían a la primera tanda
+oficial, y se restaura el fichero. Primera vuelta: **13 de 13 detectadas** (3 sobrevivían a la primera tanda
 y obligaron a añadir pruebas: transporte con tplh ≠ tphl, retardo hacia `X`, cambios de ancho
 cero):
 
@@ -57,21 +58,33 @@ inercial que anula lo que madura en el mismo instante; transporte sin anular lo 
 hacia `X` el retardo mayor; ventana no laxa que no invalida; ventana laxa sin tratar como `X`
 la entrada que cambia; consenso que conserva el literal de la variable; cobertura con «o» en
 vez de «y»; glitch estático que exige 3 cambios; cambios efectivos con el primer valor del
-instante; entradas del esquema siempre a 0.
+instante; entradas del esquema siempre a 0. (Las dos mutaciones de la ventana corresponden al
+modelo por eventos de la primera vuelta, que se sustituyó.)
+
+Segunda vuelta (modelo de ventana por historia, MUX2, retardos por puerta, onda): **7 de 7
+detectadas** — «fija» sin exigir tpd de estabilidad; «fija» con < en vez de ≤; sin el punto
+de control en c + tcd; no laxa que no exige entradas fijas; MUX2 sin el caso de datos
+iguales con selección desconocida; tplh/tphl intercambiados al leer los retardos por puerta;
+la onda dibuja los tramos de ancho cero.
 
 ## 4. Lo que no está demostrado
 
 - **Sin CI.** El workflow `.github/workflows/digital.yml` (ahora con los ficheros de DL-5) no
   ha llegado a ejecutarse en ningún sistema (los runs se cancelan sin máquina asignada).
   Probado solo en Linux x86-64.
-- La equivalencia con el motor certificado se comprobó en 120 circuitos aleatorios y un
-  esquema, no para todos los circuitos.
-- Casos oficiales: solo **dos** (tutorial 4 de 6.004, P5, puertas no laxas y laxas), y el
-  esquema y los instantes se leyeron sobre la figura (lectura nuestra). No hay caso oficial de
-  riesgos estáticos con consenso ni de tres estados (las soluciones encontradas de la U. de
-  Washington exigen inicio de sesión; el resto eran apuntes sin solución).
+- La equivalencia con el motor certificado es exhaustiva solo en el alcance finito de DL5-09
+  (circuitos de 1 y 2 puertas sobre 2 entradas); fuera de él, muestral.
+- Casos oficiales: **12**, todos de 6.004 (T04 P5, T06 P4, T11 A y la hoja de 2017, P3). En
+  T04 P5 el esquema y los instantes se leyeron sobre la figura; T06 P4 y T11 A son respuestas
+  en texto convertidas en comprobaciones (la conversión es nuestra). En T06 P4.D/E/G las cotas
+  oficiales son suficientes y el motor da una frontera exacta algo menor cuando tcd > 0 (ver
+  `DIGITAL_VALIDACION_OFICIAL.md`). La regla de T11 A habla de contención; con ninguna
+  habilitación el bus flota (`Z`), cosa que la respuesta oficial no trata.
+- El convenio de tres estados con habilitación desconocida y el del MUX2 con datos
+  desconocidos son propios (no hay tabla oficial).
 - Fuera de esta fase: riesgos dinámicos por análisis lógico y riesgos de varios cambios a la
   vez (solo se observan simulando), camino crítico dibujado sobre el esquema, paso a paso y
   retroceso (DL-7); setup/hold, skew y metaestabilidad (DL-8); consumo dinámico; exportar VCD
   (DL-10); esquinas mínimo/típico/máximo por puerta (solo hay tcd/tpd en el modelo de
-  ventana); elemento de tres estados y `X/Z` en el editor y en la forma de onda.
+  ventana); elemento de tres estados y `X/Z` en el lienzo del editor (la forma de onda de la
+  pestaña «Temporización» sí los muestra).

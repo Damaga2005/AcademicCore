@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_lab
 from academic_core.errors import AcademicCoreError
+from academic_core.ui.digital_onda5 import OndaWidget
 
 ORIGENES = (("texto", "Dos funciones escritas"), ("circuito", "Circuito del editor ↔ función"),
             ("diseno", "Circuito del editor ↔ diseño guardado"))
@@ -193,6 +194,10 @@ class DigitalCheckView(QWidget):
         self.hasta = QLineEdit("")
         self.hasta.setPlaceholderText("hasta t (vacío: hasta que se asiente)")
         self.hasta.setAccessibleName("Instante final de la simulación")
+        self.por_puerta = QLineEdit("")
+        self.por_puerta.setPlaceholderText("retardos por puerta: and1=2, not1=3/5 (tplh/tphl)")
+        self.por_puerta.setAccessibleName("Retardos de puertas concretas")
+        self.onda = OndaWidget()
         self.btn_sim = QPushButton("Simular con retardos")
         self.tiempo_txt = _texto(mono)
         self.tiempo_txt.setAccessibleName("Riesgos, cambios y glitches")
@@ -209,6 +214,8 @@ class DigitalCheckView(QWidget):
             f4.addWidget(x)
         f4.addWidget(self.btn_sim)
         lw.addLayout(f4)
+        lw.addWidget(self.por_puerta)
+        lw.addWidget(self.onda)
         lw.addWidget(self.tiempo_txt, 1)
         self.tabs.addTab(w, "Temporización")
 
@@ -309,8 +316,9 @@ class DigitalCheckView(QWidget):
         try:
             r = digital_lab.simular_con_retardos(
                 self._editor(), self.retardo.text(), self.modelo.currentData(), self.tcd.text(),
-                self.laxa.isChecked(), self.hasta.text())
+                self.laxa.isChecked(), self.hasta.text(), self.por_puerta.text())
             self.tiempo_txt.setPlainText(r.texto)
+            self.onda.set_traza(r.traza, list(r.redes))
         except AcademicCoreError as exc:
             self.tiempo_txt.setPlainText("✘ " + _msg(exc))
 

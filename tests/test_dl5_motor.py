@@ -393,3 +393,58 @@ def test_el_cambio_a_desconocido_usa_el_retardo_menor():
     c.estimulo(Estimulo("s", "a", ((10, "X"),)))
     c.puerta(Puerta("g", "NOT", ("a",), "y", tplh=3, tphl=7))
     assert Simulador(c).ejecutar().cambios["y"] == ((Decimal(13), "X"),)
+
+
+def test_mux2_igual_que_la_sop_sin_riesgos_con_las_tablas_oficiales():
+    """Con datos 0/1 y cualquier s, MUX2(d0, d1, s) = d0·s' + d1·s + d0·d1 evaluada con las
+    tablas IEEE 1164 transcritas; con s conocido y dato desconocido, buffer del elegido."""
+    for d0, d1, s in itertools.product("01", "01", _ORDEN):
+        t1 = _t("and", d0, _not(s))
+        t2 = _t("and", d1, s)
+        t3 = _t("and", d0, d1)
+        esperado = _t("or", _t("or", t1, t2), t3)
+        assert V.puerta("MUX2", [d0, d1, s]) == esperado, (d0, d1, s)
+    for d0, d1 in itertools.product(_ORDEN, repeat=2):
+        assert V.puerta("MUX2", [d0, d1, "0"]) == V.buf(d0)
+        assert V.puerta("MUX2", [d0, d1, "1"]) == V.buf(d1)
+    with pytest.raises(ValidationError):
+        V.puerta("MUX2", ["0", "1"])
+
+
+def test_equivalencia_exhaustiva_con_el_certificado_en_un_alcance_finito():
+    """Todos los circuitos de 1 y 2 puertas sobre 2 entradas (las 7 clases de F8-Q, aridad
+    1 en NOT y 2 en las demás, cualquier conexión, pines repetidos incluidos), con los 4
+    estados iniciales de las entradas y una secuencia de Gray: mismos valores asentados que
+    el motor certificado en cada instante (retardo 0)."""
+    L, H = LogicState.LOW, LogicState.HIGH
+
+    def opciones(redes):
+        for k in GateKind:
+            if k is GateKind.NOT:
+                for a in redes:
+                    yield k, (a,)
+            else:
+                for a, b in itertools.product(redes, repeat=2):
+                    yield k, (a, b)
+
+    circuitos = [[g] for g in opciones(["i0", "i1"])]
+    circuitos += [[g1, g2] for g1 in opciones(["i0", "i1"]) for g2 in opciones(["i0", "i1", "g0"])]
+    gray = {"i0": (L, H, H, L, L), "i1": (L, L, H, H, L)}
+    n = 0
+    for puertas in circuitos:
+        for ini in itertools.product((L, H), repeat=2):
+            cert = DigitalCircuit()
+            for k, nid in enumerate(("i0", "i1")):
+                cert.add_net(nid, ini[k])
+                cert.add_stimulus(PatternStimulus(f"s{k}", nid, Decimal(1), Decimal(1), gray[nid]))
+            for j, (kind, ins) in enumerate(puertas):
+                cert.add_net(f"g{j}", L)
+                cert.add_component(DigitalComponent(f"c{j}", kind, ins, f"g{j}"))
+            traza = Simulador(desde_certificado(cert)).ejecutar()
+            sim = DigitalSimulator(cert)
+            for t in _instantes(cert):
+                sim.run_until(t)
+                for net in cert.nets():
+                    assert traza.valor_en(net.net_id, t) == str(int(net.state)), (puertas, ini, t)
+            n += 1
+    assert n == 4 * (26 + 26 * 57)

@@ -109,6 +109,17 @@ instantes se leyeron sobre las páginas renderizadas (lectura **nuestra**, en p�
 borde cae en una línea de la rejilla). La zona sombreada es «salida no válida», que el motor
 representa con `X`.
 
+Fuentes de la segunda vuelta de DL-5 (en los mismos zips de OCW): solución del tutorial 6 de
+6.004 (2009), P4 (`6dc66eea5a3c8e8a2787a6726fb6410e_MIT6_004s09_tutor06_sol.pdf`), y del
+tutorial 11, A (`d15c03bc8c78e5a0d730179558f3a00a_MIT6_004s09_tutor11_sol.pdf`), con
+respuestas en texto que se convierten en comprobaciones sobre el motor; y la hoja de 2017,
+P3 (respuesta manuscrita ya transcrita para `W17-P3-LENIENT`). **Nota sobre P4.D/E/G**: las
+cotas oficiales (tS > 2·tpd, tH > tpd) son condiciones suficientes que no usan el tcd; el
+motor da como frontera exacta 2·tpd − tcd y tpd − tcd (la salida conserva su valor durante
+tcd), que coincide con la oficial cuando tcd = 0; las pruebas comprueban la frontera con
+tcd = 0 y la suficiencia con todo tcd. En la frontera exacta el motor acepta la igualdad
+(«estables al menos tpd», como dice la propia definición de laxitud del tutorial).
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -201,8 +212,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 247 |
-| Con soporte y coinciden | 245 |
+| En el alcance | 257 |
+| Con soporte y coinciden | 255 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 23 grupos |
@@ -495,6 +506,16 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `UTAH1250-PX3-3A` | Utah ECE 1250, Practice Exam #3, 3a | A3 + 7F (hex) en BCD y en binario | 290 = 0010 1001 0000 BCD; 1 0010 0010 | 0x122 = 290; 0010 1001 0000; 100100010 | DL-6 calculadora | coincide |
 | `T04-P5-NOLAXA` | Tut. 4, P5.A (puertas no laxas) | circuito de la figura dibujado con el editor; tpd 10 ns, tcd 1 ns; D baja con A = B = C = 1 → motor ampliado, modelo de ventana | X: no válida de 2 a 20 ns, luego 0; Y: 1–10, luego 0; Z: 2–20, luego 1; W: 2–30, luego 1; Q: 3–40, luego 1 | los mismos intervalos y valores | DL-5 motor ampliado | coincide |
 | `T04-P5-LAXA` | Tut. 4, P5.A (puertas laxas) | lo mismo con puertas laxas | igual, salvo que X no cambia (A basta para fijarla) | igual; X sin cambios | DL-5 motor ampliado | coincide |
+| `T06-P4A` | Tut. 6, P4.A | MUX laxo (modelo ventana): d0 = d1 estables, s cambia | salida válida y estable si d0 y d1 son iguales, válidos y estables tpd | sin cambios; y si una lleva menos de tpd, se invalida | DL-5 motor ampliado | coincide |
+| `T06-P4B` | Tut. 6, P4.B | s = 0 con d0 fijo y d1 cambiando; s = 1 con d1 fijo y d0 cambiando | salida estable sin depender de la otra entrada | sin cambios en los dos | DL-5 motor ampliado | coincide |
+| `T06-P4C` | Tut. 6, P4.C | latch con G = 1; D cambia | Q = D tras tpd con G y D estables | Q = D en c + tpd; cambios solo en [c + tcd, c + tpd] | DL-5 motor ampliado | coincide |
+| `T06-P4D` | Tut. 6, P4.D | latch: D cambia ts antes de que baje G | tS > 2·tpd | con tcd = 0, frontera en 2·tpd (2·tpd + 1 vale, 2·tpd − 1 no); 2·tpd + 1 vale con todo tcd de 0 a tpd | DL-5 motor ampliado | coincide |
+| `T06-P4E` | Tut. 6, P4.E | latch: D cambia th después de que baje G | tH > tpd | con tcd = 0, frontera en tpd; tpd + 1 vale con todo tcd | DL-5 motor ampliado | coincide |
+| `T06-P4F` | Tut. 6, P4.F | latch con MUX **no** laxo | todo depende de la laxitud | Q se invalida al bajar G aunque ts = th = 10·tpd | DL-5 motor ampliado | coincide |
+| `T06-P4G` | Tut. 6, P4.G | ¿depende del tcd? | no: basta con la laxitud y tS, tH | tS > 2·tpd y tH > tpd valen con tcd = 0, 1, 3, 5 y 10 | DL-5 motor ampliado | coincide |
+| `T11-A` | Tut. 11, A | bus con tres buffers de tres estados (DRA, DRB, DRALU) | como mucho una habilitación activa a la vez | con ≤ 1 nunca hay contención (X); con ≥ 2 algún dato da X; con ninguna el bus flota (Z) | DL-5 motor ampliado | coincide |
+| `W17-P3-F-DL5` | Hoja 2017, P3 (lenient de F) | SOP mínima oficial A'B' + BC + B'C' → `riesgos_estaticos` | «No»; laxa: A'B' + BC + B'C' + A'C | riesgo al cambiar B (A = 0, C = 1); añade A'C | DL-5 riesgos | coincide |
+| `W17-P3-G-DL5` | Hoja 2017, P3 (lenient de G) | A'B' + C' → `riesgos_estaticos` | «SAME» | sin riesgos | DL-5 riesgos | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

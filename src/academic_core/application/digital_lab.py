@@ -513,13 +513,34 @@ class SimulacionVista:
     alias: dict
     texto: str
     glitches: tuple
+    redes: tuple = ()          # (nombre visible, red de la traza) para la forma de onda
+
+
+def _retardos_por_puerta(texto: str, origen: dict, puertas: set) -> dict:
+    """``and1=2, not1=3/5`` → retardo por puerta del esquema (``tplh/tphl`` o uno común)."""
+    out: dict = {}
+    for trozo in [x.strip() for x in texto.replace(";", ",").split(",") if x.strip()]:
+        if "=" not in trozo:
+            raise ValidationError(f"INVALID_DELAY: «{trozo}»: escribe puerta=retardo (o =tplh/tphl)")
+        k, v = (x.strip() for x in trozo.split("=", 1))
+        planas = [p for p in puertas if origen.get(p, p) == k]
+        if not planas:
+            raise ValidationError(f"INVALID_DELAY: «{k}» no es una puerta del circuito")
+        par = tuple(x.strip() for x in v.split("/")) if "/" in v else (v, v)
+        if len(par) != 2 or not all(par):
+            raise ValidationError(f"INVALID_DELAY: «{trozo}»: retardo o tplh/tphl")
+        for p in planas:
+            out[p] = par
+    return out
 
 
 def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
-                         contaminacion: str = "", laxa: bool = False, hasta: str = "") -> SimulacionVista:
+                         contaminacion: str = "", laxa: bool = False, hasta: str = "",
+                         por_puerta: str = "") -> SimulacionVista:
     """El circuito del editor en el motor ampliado (DL-5): un retardo común por puerta
     (``tplh = tphl``), modelo inercial, de transporte o de ventana tcd/tpd (con puertas laxas o
-    no), estímulos de las entradas. Lista los cambios de cada salida y los glitches."""
+    no), estímulos de las entradas. ``por_puerta`` (``and1=2, not1=3/5``) cambia el retardo
+    de puertas concretas. Lista los cambios de cada salida y los glitches."""
     from academic_core.domain.digital.digital2.analisis import (
         cambios_efectivos,
         glitches,
@@ -529,7 +550,10 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
     els, wires = diseno.datos_planos()
     if modelo == "ventana" and not str(contaminacion).strip():
         raise ValidationError("INVALID_DELAY: el modelo de ventana necesita el tcd")
-    c, alias = desde_plano(els, wires, retardo=retardo.strip() or "0", modelo=modelo,
+    origen0 = diseno.plano().origen
+    puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1")}
+    retardos = _retardos_por_puerta(por_puerta, origen0, puertas)
+    c, alias = desde_plano(els, wires, retardos=retardos, retardo=retardo.strip() or "0", modelo=modelo,
                            contaminacion=(contaminacion.strip() or None) if modelo == "ventana" else None,
                            laxa=laxa and modelo == "ventana")
     traza = Simulador(c).ejecutar(hasta=hasta.strip() or None)
@@ -549,4 +573,6 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
             lineas.append("  ⚠ " + g.texto(origen.get(nombre, nombre)))
     if not gl:
         lineas.append("Sin glitches con estos retardos (no demuestra que no haya riesgos).")
-    return SimulacionVista(traza, alias, "\n".join(lineas), tuple(gl))
+    entradas = [(origen.get(r, r), r) for r in els if els[r]["type"] == "INPUT"]
+    salidas = [(origen.get(n, n), r) for n, r in sorted(vistas.items())]
+    return SimulacionVista(traza, alias, "\n".join(lineas), tuple(gl), tuple(entradas + salidas))

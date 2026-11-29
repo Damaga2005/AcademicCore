@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-5: segunda vuelta (casos oficiales, ventana por historia, onda X/Z)
+
+- Motor: el modelo de ventana tcd/tpd pasa a ser una función de la historia de las entradas
+  (una entrada está fija si lleva estable ≥ tpd), recalculada en c + tcd y c + tpd; el modelo
+  por eventos anterior hacía que la realimentación del latch retrasara la salida. Nuevo
+  `MUX2`.
+- Interfaz: retardos por puerta (`and1=2, not1=3/5`) y forma de onda de cinco valores
+  (`ui/digital_onda5.py`: X/U rayado, Z a media altura) en «Temporización».
+- Equivalencia con F8-Q **exhaustiva** en los 1 508 circuitos de 1–2 puertas sobre 2 entradas
+  × 4 estados iniciales (además de los 120 aleatorios).
+- Regla 11: **10 casos oficiales nuevos** de 6.004 (T06 P4 A–G: latch con MUX laxo,
+  tS > 2·tpd, tH > tpd; T11 A: tres estados; hoja 2017 P3: SOP laxa = sin riesgos).
+  **Coinciden**; catálogo 257 en el alcance, 255 coinciden, 2 discrepan. En T06 P4 la cota
+  oficial es suficiente; la frontera exacta del motor es 2·tpd − tcd (documentado).
+- 7 de 7 mutaciones nuevas detectadas. Sin CI.
+
 ## 2026-11-29 - Diseño Digital, DL-5: motor ampliado (U/X/0/1/Z, retardos, tres estados, riesgos)
 
 - Dominio, al lado del motor certificado F8-Q (que no se toca): `domain/digital/digital2/`

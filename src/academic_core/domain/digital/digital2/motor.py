@@ -19,6 +19,9 @@ Modelo (declarado):
 - **Transporte**: cada reevaluación programa su cambio; se anulan los pendientes del mismo
   conductor programados en ese instante o después (semántica ``transport`` de VHDL). Pasan
   todos los impulsos.
+- **Ventana tcd/tpd** (6.004): la salida es una función de la historia de las entradas
+  (``_salida_ventana``): válida cuando las entradas que la fijan (todas, si no es laxa) llevan
+  estables y válidas al menos tpd; si no, ``X`` desde tcd después del cambio.
 - **Arranque**: en t = 0 se aplican los valores iniciales de las redes (``U`` si no se dan),
   se evalúan todas las puertas en orden de id y se programan los estímulos.
 - **Orden canónico**: ``(tiempo, secuencia)``; la secuencia la asigna solo ``_programar``.
@@ -242,7 +245,7 @@ class Simulador:
         self.c = circuito
         self.max_eventos, self.max_delta = max_eventos, max_delta
         self.ahora = Decimal(0)
-        self._cola: list[tuple[Decimal, int, str, str]] = []   # (t, seq, conductor, valor)
+        self._cola: list[tuple[Decimal, int, str, str | None]] = []  # None: punto de control
         self._anulados: set[int] = set()
         self._pendientes: dict[str, list[tuple[Decimal, int, str]]] = {}
         self._seq = 0
@@ -256,6 +259,7 @@ class Simulador:
             for r in dict.fromkeys(p.entradas):
                 self._lectores[r].append(p)
         self._cambios: dict[str, list[tuple[Decimal, str]]] = {r: [] for r in circuito.redes}
+        self._ultimo: dict[str, Decimal] = {}                    # red → instante de su último cambio
         self._iniciado = False
 
     # -- cola --------------------------------------------------------------------------------
@@ -278,26 +282,36 @@ class Simulador:
         self._pendientes[conductor] = quedan
 
     def _proyectado(self, conductor: str) -> str:
-        pend = self._pendientes.get(conductor)
+        pend = [x for x in self._pendientes.get(conductor, []) if x[2] is not None]
         return pend[-1][2] if pend else self._aporte.get(conductor, "Z")
 
     def _ventana(self, p: Puerta, red: str) -> None:
-        """Modelo de 6.004: la salida deja de ser válida (``X``) a tcd del cambio de una
-        entrada y vuelve a serlo a tpd. Laxa: en la ventana la entrada que cambia cuenta como
-        ``X`` y la salida solo se invalida si las demás no la fijan."""
+        """Modelo de 6.004 (ver ``_salida_ventana``): tras un cambio de entrada en ``c`` la
+        salida solo puede cambiar en ``c + tcd`` (deja de ser válida) o en ``c + tpd`` (vuelve
+        a serlo); se programan dos puntos de control que la recalculan desde la historia."""
+        for t in (self.ahora + p.tcd, self.ahora + p.tpd):
+            self._programar(t, p.id, None)
+
+    def _salida_ventana(self, p: Puerta) -> str:
+        """Salida en ``ahora`` como función de la historia de las entradas: una entrada está
+        fija si su último cambio fue hace al menos tpd. No laxa: si todas están fijas y son
+        válidas, la función; si no, ``X``. Laxa: la función con las no fijas como ``X`` (sale
+        válida si las fijas bastan). Solo se llama en ``c + tcd`` y ``c + tpd`` de un cambio
+        ``c``, así que antes de ``c + tcd`` la salida conserva su valor. Aproximación
+        declarada (conservadora): si un cambio irrelevante precede en menos de tcd a uno
+        relevante, la ``X`` puede empezar antes (nunca después) de tcd tras el relevante."""
         ins = [self.valor[r] for r in p.entradas]
+        lim = self.ahora - p.tpd
+
+        def fija(r: str) -> bool:
+            u = self._ultimo.get(r)
+            return u is None or u <= lim
+
         if p.laxa:
-            v1 = p.evaluar(["X" if r == red else v for r, v in zip(p.entradas, ins)])
-            v2 = p.evaluar(ins)
-        else:
-            v1 = "X"
-            v2 = p.evaluar(ins) if all(v in "01" for v in ins) else "X"
-        t1, t2 = self.ahora + p.tcd, self.ahora + p.tpd
-        self._anular(p.id, desde=t1)
-        if v1 != self._proyectado(p.id):
-            self._programar(t1, p.id, v1)
-        if v2 != self._proyectado(p.id):
-            self._programar(t2, p.id, v2)
+            return p.evaluar([v if fija(r) else "X" for r, v in zip(p.entradas, ins)])
+        if all(fija(r) for r in p.entradas):
+            return p.evaluar(ins)
+        return "X"
 
     def _reevaluar(self, p: Puerta, red: str | None = None) -> None:
         if p.modelo == "ventana" and red is not None:
@@ -362,12 +376,17 @@ class Simulador:
         self._procesados += 1
         self.ahora = t
         self._pendientes[cond] = [x for x in self._pendientes.get(cond, []) if x[1] != s]
+        if v is None:                                # punto de control de una puerta «ventana»
+            v = self._salida_ventana(self.c.puertas[cond])
+            if v == self._aporte.get(cond):
+                return True
         self._aporte[cond] = v
         red = self._red_de(cond)
         nuevo = self._resolver(red)
         if nuevo != self.valor[red]:
             self.valor[red] = nuevo
             self._cambios[red].append((t, nuevo))
+            self._ultimo[red] = t
             for p in self._lectores[red]:
                 self._reevaluar(p, red)
         return True

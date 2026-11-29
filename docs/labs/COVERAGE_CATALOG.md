@@ -1106,7 +1106,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - tecnología objetivo.
 
 ## D-07 Hazards
-**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Sin caso oficial de riesgos; riesgos dinámicos solo por simulación (sin garantía); sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
+**Estado: PARCIAL (2026-11-29, DL-5): riesgos estáticos de un cambio en SOP (de 1) y POS (de 0) con el término de consenso que los quita (`boolean/hazards.py`, contrastado con fuerza bruta en 800 expresiones al azar), y glitches estáticos y dinámicos observados por simulación con retardos (`digital2/analisis.py`); cada riesgo predicho se ve al simular. Casos oficiales: 6.004 hoja de 2017 P3 (SOP laxa = sin riesgos). Riesgos dinámicos solo por simulación (sin garantía); sin CI. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - estáticos;
 - dinámicos;
@@ -1175,7 +1175,7 @@ Filtros activos (`CIRCUITS_LAB.md` §10.11, 2026-10-23): paso bajo (CI-9 ola 13)
 - escala.
 
 ## D-12 Simulación ampliada
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-5): motor al lado del certificado con valores U/X/0/1/Z (tablas comparadas con el cuerpo oficial de IEEE `std_logic_1164`), varios conductores con resolución, buffers de tres estados (convenio propio para habilitación desconocida), retardos inercial, de transporte y ventana tcd/tpd de 6.004 (laxa y no laxa), traza `digital-trace/2` con digest; con retardo 0 coincide con F8-Q en 120 circuitos aleatorios; 2 casos oficiales (6.004 2009 T04 P5) coinciden; sin CI. Pendiente: VCD, repetición paso a paso (DL-7), X/Z en el editor y en la forma de onda. Ver `DIGITAL_DL5_MATRIX.md`.**
+**Estado: IMPLEMENTADO_SIN_CERTIFICAR (2026-11-29, DL-5): motor al lado del certificado con valores U/X/0/1/Z (tablas comparadas con el cuerpo oficial de IEEE `std_logic_1164`), varios conductores con resolución, buffers de tres estados (convenio propio para habilitación desconocida), retardos inercial, de transporte y ventana tcd/tpd de 6.004 (laxa y no laxa), traza `digital-trace/2` con digest; MUX2; con retardo 0 coincide con F8-Q exhaustivamente en los circuitos de 1–2 puertas sobre 2 entradas y en 120 aleatorios mayores; forma de onda de cinco valores y retardos por puerta en la pestaña «Temporización»; 12 casos oficiales de 6.004 (T04 P5, T06 P4 latch con MUX laxo, T11 A tres estados, hoja 2017 P3) coinciden; sin CI. Pendiente: VCD, repetición paso a paso (DL-7), elemento de tres estados y X/Z en el lienzo del editor. Ver `DIGITAL_DL5_MATRIX.md`.**
 
 - 2/4 estados;
 - X/Z;
