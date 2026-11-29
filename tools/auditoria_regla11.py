@@ -16,7 +16,8 @@ señala:
 * ``búsqueda``: un ``while`` o un ``for`` sobre ``range(...)`` dentro de la prueba (bisecciones,
   iteraciones); un ``for`` sobre una tupla de puntos de muestra no cuenta.
 
-No cuentan: multiplicar o dividir por una potencia de 10 (cambio de unidad de presentación), los
+No cuentan: multiplicar o dividir por una potencia de 10 o por una constante de prefijo SI con nombre
+(``k``, ``m``, ``u``…: cambio de unidad de presentación), los
 literales negativos, concatenar texto, ``Fraction(a, b)``/``F(a, b)`` y la aritmética dentro de
 ``pytest.approx``, de una ``lambda``, de una función interna ``oficial*`` o de ``oficial(...)``/``enunciado(...)`` (la respuesta oficial transcrita como
 función o como la expresión que imprime la solución).
@@ -45,6 +46,9 @@ AUDITADOS = (
     "test_circuits_mit_ocw_6012_final_fall05_motor2.py",
     "test_circuits_parciales_ac_resueltos.py",
     "test_circuits_examenes_tc_resueltos.py",
+    "test_circuits_ejercicios_cce_resueltos.py",
+    "test_circuits_upc_discrepancias_oficial_cce_resueltos.py",
+    "test_circuits_upc_discrepancias_oficial_parciales.py",
 )
 
 
@@ -65,15 +69,30 @@ def _potencia_de_10(n) -> bool:
     return abs(e - round(e)) < 1e-12
 
 
+_PREFIJOS = {"k", "m", "u", "n", "p", "M", "G", "kilo", "mili", "micro"}
+
+
+def _es_prefijo(n) -> bool:
+    """Una constante de prefijo SI con nombre (``k = 1000``, ``m = F(1, 1000)``, ``u``…)."""
+    return isinstance(n, ast.Name) and n.id in _PREFIJOS
+
+
 def _es_unidad(b: ast.BinOp) -> bool:
-    return isinstance(b.op, (ast.Mult, ast.Div)) and (_potencia_de_10(b.right) or _potencia_de_10(b.left))
+    return isinstance(b.op, (ast.Mult, ast.Div)) and any(
+        _potencia_de_10(x) or _es_prefijo(x) for x in (b.right, b.left))
 
 
 def _es_texto(b: ast.BinOp) -> bool:
     """Concatenar texto (``"V1 in 0 1\\n" + cuerpo``) no es aritmética."""
     return isinstance(b.op, ast.Add) and any(
         (isinstance(x, ast.Constant) and isinstance(x.value, str)) or isinstance(x, ast.JoinedStr)
+        or isinstance(x, (ast.List, ast.Tuple, ast.ListComp)) or _es_texto_o_lista(x)
         for x in (b.left, b.right))
+
+
+def _es_texto_o_lista(x) -> bool:
+    """``[...] + el[:-1] + [...]``: concatenar listas de elementos de la transcripción."""
+    return isinstance(x, ast.BinOp) and _es_texto(x)
 
 
 def _toca_salida(n) -> bool:

@@ -21,7 +21,10 @@ CATALOGO = []
 def disc(clave, oficial, motor):
     def deco(fn):
         CATALOGO.append((clave, oficial, motor))
-        return pytest.mark.xfail(strict=True, reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
+        # raises=AssertionError (2026-11-29): un error de otro tipo (un nombre que ya no existe, una
+        # entrada rechazada) NO cuenta como «la discrepancia sigue»: falla la prueba
+        return pytest.mark.xfail(strict=True, raises=AssertionError,
+                                 reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
     return deco
 
 

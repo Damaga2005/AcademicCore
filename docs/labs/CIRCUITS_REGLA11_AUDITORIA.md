@@ -6,7 +6,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 |---|---|---|---|
 | `test_circuits_ac2_upc_garcia.py` | no | 23 | 104 |
 | `test_circuits_ci2_examenes.py` | no | 0 | 0 |
-| `test_circuits_ejercicios_cce_resueltos.py` | no | 24 | 94 |
+| `test_circuits_ejercicios_cce_resueltos.py` | sí | 0 | 0 |
 | `test_circuits_examen_cce_20240112.py` | no | 4 | 11 |
 | `test_circuits_examenes_tc_resueltos.py` | sí | 0 | 0 |
 | `test_circuits_mit_ocw_6003.py` | no | 4 | 16 |
@@ -16,7 +16,7 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_mit_ocw_6003_mathlab2_motor.py` | no | 5 | 10 |
 | `test_circuits_mit_ocw_6003_mathlab_motor.py` | no | 1 | 1 |
 | `test_circuits_mit_ocw_6003_motor.py` | no | 2 | 3 |
-| `test_circuits_mit_ocw_6003_pdf2_motor.py` | no | 17 | 33 |
+| `test_circuits_mit_ocw_6003_pdf2_motor.py` | no | 14 | 28 |
 | `test_circuits_mit_ocw_6003_pdf_motor.py` | no | 3 | 6 |
 | `test_circuits_mit_ocw_6012.py` | no | 4 | 11 |
 | `test_circuits_mit_ocw_6012_examenes.py` | no | 4 | 14 |
@@ -66,9 +66,9 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_tudelft_et4252_motor.py` | no | 0 | 0 |
 | `test_circuits_tudelft_formulas_motor.py` | no | 5 | 8 |
 | `test_circuits_upc_discrepancias_oficial_ac2.py` | no | 2 | 3 |
-| `test_circuits_upc_discrepancias_oficial_cce_resueltos.py` | no | 6 | 8 |
-| `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | no | 9 | 10 |
-| `test_circuits_upc_discrepancias_oficial_parciales.py` | no | 1 | 1 |
+| `test_circuits_upc_discrepancias_oficial_cce_resueltos.py` | sí | 0 | 0 |
+| `test_circuits_upc_discrepancias_oficial_cce_transitorios.py` | no | 2 | 2 |
+| `test_circuits_upc_discrepancias_oficial_parciales.py` | sí | 0 | 0 |
 | `test_circuits_upc_discrepancias_oficial_tc.py` | no | 6 | 8 |
 
-Ficheros: 66; con señales: 49; señales: 703; revisados a mano: 4.
+Ficheros: 66; con señales: 46; señales: 587; revisados a mano: 7.

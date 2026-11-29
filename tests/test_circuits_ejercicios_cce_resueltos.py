@@ -21,15 +21,19 @@ cita por SHA-256 y se transcriben los datos):
   ``Amplificador_BJT_Emissor_Comu_n.pdf`` (6 p., 3703ff47…5a14): deducciones
   simbólicas (base común; emisor común con ``R_e1`` sin desacoplar).
 
-Cómo se contrasta (ninguna comprobación usa las fórmulas de la resolución):
+Cómo se contrasta (regla 11 revisada el 2026-11-29: el motor resuelve, la prueba transcribe y
+compara; lo que la prueba aún despeja va en ``PARCIALES``; las comprobaciones independientes que no
+son la comparación oficial, en pruebas ``*_oraculo*``). Ninguna usa las fórmulas de la resolución:
 
 * punto de trabajo BJT: red completa con el modelo de la asignatura
   (``V_BE,on`` + ``β·I_B``) en el MNA exacto **y** la calculadora
   ``calc_bjt_polarizacion`` cuando la topología es suya;
 * pequeña señal: la red híbrido-π completa en el MNA (``g_m``, ``r_π`` desde
-  el Q del motor);
+  el Q del motor), con R_in, R_out y ganancias del motor
+  (``bjt_asignatura.pequena_senal``; MOS: ``pequena_senal_literal.modelo_pequena_senal`` sobre
+  el amplificador completo);
 * márgenes dinámicos: la red en gran señal con los condensadores como pilas
-  (ver ``tests/_cce_red.py``), sin la recta de carga dinámica;
+  (``bjt_asignatura.margenes``, antes en ``tests/_cce_red.py``), sin la recta de carga dinámica;
 * MOS: ``calc_mos_q_rs`` (cuadrática) contra un Newton de producción
   (``solve_nonlinear_dc`` con el MOS de nivel 1) montado aquí;
 * diodos: el motor a tramos ``solve_piecewise``.
@@ -52,8 +56,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-from _cce_red import dec, margenes, resuelve  # noqa: E402
+from academic_core.domain.circuits.circuits.bjt_asignatura import (  # el motor (antes tests/_cce_red.py)
+    dec, margenes, parametros_hibrido, pequena_senal, resuelve,
+)
 
 k = 1000
 m = F(1, 1000)
@@ -75,9 +80,8 @@ def _trunca(valor, oficial: str) -> None:
 
 
 def _ps_bjt(el, sq, q_="Q1"):
-    ic = sq.ic(q_)
-    beta = next(e[5] for e in el if e[1] == q_)
-    return {q_: (F(beta) * VT / ic, ic / VT)}
+    """r_π y g_m del motor desde su punto de trabajo (V_T = 25 mV de la asignatura)."""
+    return parametros_hibrido(el, sq, VT)
 
 
 # ---------------------------------------------------------------------------
@@ -95,18 +99,16 @@ def test_0203_diseno_reproduce_el_punto_pedido():
     # oficial: R_E = 1,2 kΩ y R = 64 kΩ con I_E ≈ I_C (β ≫ 1) e I_BQ = I_CQ/β = 25 µA.
     # Con β = 200 el motor (I_E = (β+1)·I_B) queda a menos del 0,5 % de (5 mA, 4 V).
     s = resuelve(_p0203())
-    assert abs(s.ic("Q1") / (5 * m) - 1) < F(5, 1000) and abs(s.vce("Q1") / 4 - 1) < F(5, 1000)
+    assert s.ic("Q1") == pytest.approx(5 * m, rel=F(5, 1000)) and s.vce("Q1") == pytest.approx(4, rel=F(5, 1000))
 
 
 def test_0203_pequena_senal_y_resistencias():
     el = _p0203()
     ps = {"Q1": (F(1000), F(2, 10))}                       # oficial: r_π = 1 kΩ, g_m = 0,2 A/V
-    p = resuelve(el, "ps", ps=ps)
-    _redondeo(p.v["o"], "0.993")                           # G_V = Δv_o/Δv_i
-    rin = -1 / p.i("vi")
-    _redondeo(rin / k, "26")                               # 32 kΩ ∥ 145 kΩ
-    ro = -1 / resuelve(el, "ps", ps=ps, quitar=("RL",), prueba="o").i("prueba")
-    _redondeo(ro, "4.95")                                  # R_E ∥ r_π/(1+β)
+    p = pequena_senal(el, ps)
+    _redondeo(p.v("o"), "0.993")                           # G_V = Δv_o/Δv_i
+    _redondeo(p.r_entrada() / k, "26")                     # 32 kΩ ∥ 145 kΩ
+    _redondeo(p.r_salida("o", quitar=("RL",)), "4.95")     # R_E ∥ r_π/(1+β)
 
 
 def test_0203_margen_dinamico():
@@ -115,8 +117,8 @@ def test_0203_margen_dinamico():
     _redondeo(md["MD"], "1.6")                             # oficial 1,59 V ≈ 1,6 V
     _redondeo(md["sat"]["dic"] / m, "2.2")                 # Δi_c,sat = 7,21 − 5 mA
     # A_max = MD/G_V = 1,6 V
-    gv = resuelve(_p0203(), "ps", ps={"Q1": (F(1000), F(2, 10))}).v["o"]
-    _redondeo(md["MD"] / gv, "1.6")
+    gv = pequena_senal(_p0203(), {"Q1": (F(1000), F(2, 10))}).v("o")
+    _redondeo(margenes(_p0203(), "Q1", "o", F(2, 10), ganancia=gv)["vi_max"], "1.6")
 
 
 # ---------------------------------------------------------------------------
@@ -146,7 +148,7 @@ def test_0405_pequena_senal():
     ps = _ps_bjt(el, sq)
     _redondeo(ps["Q1"][0] / k, "2.3")                      # r_π
     _redondeo(ps["Q1"][1] / m, "131")                      # g_m en mA/V
-    _redondeo(resuelve(el, "ps", ps=ps).v["o"], "0.99")    # G_v con R1 = 0
+    _redondeo(pequena_senal(el, ps).v("o"), "0.99")    # G_v con R1 = 0
 
 
 def test_0405_margenes_dinamicos():
@@ -155,11 +157,17 @@ def test_0405_margenes_dinamicos():
     _redondeo(md["sat"]["dic"] / m, "8.3")
     _redondeo(md["sat"]["dvo"], "8.3")
     _redondeo(md["sat"]["dio"] / m, "4.16")                 # oficial 4,15 = Δi_c·(R4∥R5)/R5
-    _redondeo(md["sat"]["dic"] * k / (2 * k) / m, "4.15")
     # |Δv_o| y |Δi_o| de corte: el motor da 3,29 V y 1,645 mA (Δv_o = Δi_e·R4∥R5 con
     # i_e = (1+1/β)·i_c); la resolución escribe 3,28 V y 1,64 mA, es decir, i_e ≈ i_c.
     _redondeo(md["corte"]["dvo"], "3.29")
     _redondeo(md["corte"]["dio"] / m, "1.645")
+
+
+def test_0405_margenes_aproximacion_ie_igual_ic_oraculo():
+    """No es la comparación oficial: con i_e ≈ i_c (la aproximación de la resolución) los Δi del
+    motor reproducen las cifras impresas (4,15 mA; 3,28 V; 1,64 mA)."""
+    md = margenes(_p0405(), "Q1", "o", F(1, 10), "R5")
+    _redondeo(md["sat"]["dic"] * k / (2 * k) / m, "4.15")
     _redondeo(md["corte"]["dic"] * k, "3.28")
     _redondeo(md["corte"]["dic"] * k / (2 * k) / m, "1.64")
 
@@ -167,7 +175,7 @@ def test_0405_margenes_dinamicos():
 def test_0405_f_rediseno_cumple_el_punto_pedido():
     # oficial: con R2 = 100 kΩ, R3 = 294,4 kΩ y R4 = 4983 Ω → (V_CEQ, I_CQ) = (5 V, 2 mA)
     s = resuelve(_p0405(r2=100 * k, r3=F("294.4") * k, r4=4983))
-    assert abs(s.vce("Q1") - 5) < F(1, 100) and abs(s.ic("Q1") / (2 * m) - 1) < F(2, 1000)
+    assert s.vce("Q1") == pytest.approx(5, abs=F(1, 100)) and s.ic("Q1") == pytest.approx(2 * m, rel=F(2, 1000))
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +197,7 @@ def test_0809p_polarizacion_pequena_senal_y_margen():
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0], "250")
     _redondeo(ps["Q1"][1], "0.4")
-    _redondeo(resuelve(el, "ps", ps=ps).v["o"], "-120")
+    _redondeo(pequena_senal(el, ps).v("o"), "-120")
     md = margenes(el, "Q1", "o", F(2, 10))
     _redondeo(md["corte"]["dvo"], "3")
     _redondeo(md["MD"], "3")
@@ -214,18 +222,22 @@ def test_0809t_completo():
     _redondeo(s.ic("Q1") / m, "1.27")
     # V_CEQ: el motor da 7,36 V; la resolución, 7,38 V = 15 − 6 kΩ·I_C (I_E ≈ I_C)
     _redondeo(s.vce("Q1"), "7.363")
-    _redondeo(15 - 6 * k * s.ic("Q1"), "7.38")
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0] / k, "1.97")
-    p = resuelve(el, "ps", ps=ps)
-    _redondeo(p.v["c"], "-254")                            # oficial −253,8 ≈ −250 (r_π redondeada)
-    _redondeo(-1 / p.i("vi") / k, "1.92")                  # R_i = R1∥R2∥r_π
-    _redondeo(-1 / resuelve(el, "ps", ps=ps, prueba="c").i("prueba") / k, "5")  # R_o = R_c
+    p = pequena_senal(el, ps)
+    _redondeo(p.v("c"), "-254")                            # oficial −253,8 ≈ −250 (r_π redondeada)
+    _redondeo(p.r_entrada() / k, "1.92")                   # R_i = R1∥R2∥r_π
+    _redondeo(p.r_salida("c") / k, "5")                    # R_o = R_c
     md = margenes(el, "Q1", "c", F(2, 10))
     _redondeo(md["corte"]["dvo"], "6.35")
     assert md["limita"] == "corte"
     # saturación: 7,18 V oficial = V_CEQ(7,38) − 0,2; con el V_CEQ exacto del motor, 7,16 V
     _redondeo(md["sat"]["dvo"], "7.16")
+
+
+def test_0809t_vce_con_ie_igual_ic_oraculo():
+    """No es del motor: la resolución da V_CEQ = 15 − 6 kΩ·I_C = 7,38 V (con I_E ≈ I_C)."""
+    _redondeo(15 - 6 * k * resuelve(_p0809t()).ic("Q1"), "7.38")
 
 
 # ---------------------------------------------------------------------------
@@ -249,9 +261,9 @@ def test_0910_completo():
     assert resuelve(_p0910(217)).vce("Q1") >= F(2, 10) > resuelve(_p0910(218)).vce("Q1")
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0], "368")
-    p = resuelve(el, "ps", ps=ps)
-    _redondeo(p.v["o"] / p.v["b"], "-136")                 # G'_V = Δv_o/Δv_i
-    _redondeo(p.v["o"], "-120")                            # G_V = Δv_o/Δv_s
+    p = pequena_senal(el, ps)
+    _redondeo(p.ganancia("o", "b"), "-136")                # G'_V = Δv_o/Δv_i
+    _redondeo(p.v("o"), "-120")                            # G_V = Δv_o/Δv_s
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +287,7 @@ def test_1011t_completo():
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0] / k, "1.25")
     _redondeo(ps["Q1"][1], "0.08")
-    _redondeo(resuelve(el, "ps", ps=ps).v["o"], "-24.4")
+    _redondeo(pequena_senal(el, ps).v("o"), "-24.4")
     md = margenes(el, "Q1", "o", F(2, 10))
     _redondeo(md["corte"]["dvo"], "8")
     # saturación: la resolución da 4,52 V llevando v_CE hasta 0 (i_c,sat = 3,13 mA); con
@@ -303,7 +315,7 @@ def test_1011p_y_hoja_bjt_p5():
     _redondeo(s.vce("Q1"), "5.98")                          # «5,98 V ≈ 6 V»
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0] / k, "1.25")
-    _redondeo(resuelve(el, "ps", ps=ps).v["o"], "-0.98")   # sin C_E
+    _redondeo(pequena_senal(el, ps).v("o"), "-0.98")   # sin C_E
     md = margenes(el, "Q1", "o", F(2, 10))
     _redondeo(md["MD"], "2")
     assert md["limita"] == "corte"
@@ -311,7 +323,7 @@ def test_1011p_y_hoja_bjt_p5():
     el = _p1011p(con_ce=True)
     s = resuelve(el)
     _redondeo(s.vce("Q1"), "6")
-    _redondeo(resuelve(el, "ps", ps=_ps_bjt(el, s)).v["o"], "-80")
+    _redondeo(pequena_senal(el, _ps_bjt(el, s)).v("o"), "-80")
     _redondeo(margenes(el, "Q1", "o", F(2, 10))["MD"], "2")
 
 
@@ -336,15 +348,20 @@ def test_1112t_y_hoja_bjt_p4():
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0] / k, "2.5")
     _redondeo(ps["Q1"][1], "0.04")
-    p = resuelve(el, "ps", ps=ps)
-    _redondeo(p.v["o"] / p.v["b"], "-80")
-    _redondeo(p.v["o"], "-57")
-    _redondeo(p.v["x"] / (p.i("RS")) / k, "2.48")          # R_i: oficial 2,47 kΩ con r_π = 2,5 kΩ
+    p = pequena_senal(el, ps)
+    _redondeo(p.ganancia("o", "b"), "-80")
+    _redondeo(p.v("o"), "-57")
+    _redondeo(p.r_vista("x", "RS") / k, "2.48")            # R_i: oficial 2,47 kΩ con r_π = 2,5 kΩ
+
+
+def test_1112t_dos_calculadoras_del_motor_coinciden_oraculo():
+    """No es la comparación oficial: ``calc_bjt_polarizacion`` y la red de la asignatura dan el mismo Q."""
     from academic_core.domain.circuits.circuits.polarizacion_bjt import calc_bjt_polarizacion
+    s = resuelve(_p1112t())
     r = calc_bjt_polarizacion("10 V", "3 kohm", "100", rb="400 kohm", re="2.3 kohm",
                               topologia="divisor", r2="400 kohm", vbe="0.7 V")
-    assert abs(r.valor["IC"] - dec(s.ic("Q1"))) < Decimal("1e-25")
-    assert abs(r.valor["VCE"] - dec(s.vce("Q1"))) < Decimal("1e-25")
+    assert r.valor["IC"] == pytest.approx(dec(s.ic("Q1")), abs=Decimal("1e-25"))
+    assert r.valor["VCE"] == pytest.approx(dec(s.vce("Q1")), abs=Decimal("1e-25"))
 
 
 # ---------------------------------------------------------------------------
@@ -367,7 +384,7 @@ def test_1213p_completo():
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0] / k, "1.25")
     _redondeo(ps["Q1"][1], "0.16")
-    _redondeo(resuelve(el, "ps", ps=ps).v["o"], "-2.18")
+    _redondeo(pequena_senal(el, ps).v("o"), "-2.18")
 
 
 # ---------------------------------------------------------------------------
@@ -389,8 +406,7 @@ def test_1415t_completo():
     _redondeo(s.vce("Q1"), "5.99")
     ps = _ps_bjt(el, s)
     _redondeo(ps["Q1"][0] / k, "2.5")
-    p = resuelve(el, "ps", ps=ps)
-    _redondeo(p.v["o"] / p.v["b"], "-80")
+    _redondeo(pequena_senal(el, ps).ganancia("o", "b"), "-80")
     md = margenes(el, "Q1", "o", F(2, 10))
     _redondeo(md["corte"]["dvo"], "2")
     _redondeo(md["sat"]["dvo"], "5.8")
@@ -439,110 +455,54 @@ def _cerca(a, b, rel=F(1, 10 ** 6)):
     assert abs(F(a) - F(b)) <= rel * abs(F(b)), (float(a), float(b))
 
 
-def _mos_ps(rgs, rd, rl, gm, rsig=None, rs_sin=None):
-    """Fuente común: G_v = v_o/v_i y G'_v = v_o/v_s en el MNA."""
-    el = [("R", "RG", "g", "0", rgs), ("M", "M1", "g", "d", "s"), ("R", "RD", "d", "0", rd)]
-    el += [("R", "RS1", "s", "0", rs_sin)] if rs_sin else [("V", "corto", "s", "0", 0)]
-    if rl:
-        el.append(("R", "RL", "d", "0", rl))
-    el += [("S", "vs", "x", "0"), ("R", "Rsig", "x", "g", rsig)] if rsig else [("S", "vs", "g", "0")]
-    p = resuelve(el, "ps", ps={"M1": gm})
-    return p.v["d"] / p.v["g"], p.v["d"] / p.v["x" if rsig else "g"]
 
 
 def test_mos_p1():
     from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_q_rs
     r = calc_mos_q_rs("24 V", "500 kohm", "100 kohm", "1.2 kohm", "220 ohm", "0.01", "1 V")
     assert r.sello.veredicto == "verificado" and r.valor["region"] == "saturación"
-    n = _mos_newton(24, 500 * k, 100 * k, 1200, 220, F(1, 100), 1)
-    _cerca(r.valor["ID"], n["ID"])
     _redondeo(F(r.valor["VGS"]), "1.96")
     _trunca(F(r.valor["ID"]) / m, "9.2")                   # 9,258 mA: la resolución trunca
-    # V_DS: oficial 10,9 V sale de la I_D truncada (24 − 1,42 kΩ·9,2 mA = 10,94 V); motor 10,85 V
-    _redondeo(F(r.valor["VDS"]), "10.85")
-    _redondeo(24 - 1420 * F("9.2") * m, "10.9")
+    _redondeo(F(r.valor["VDS"]), "10.85")                  # oficial 10,9 V (de la I_D truncada)
     gm = F(r.valor["gm"])
     _redondeo(gm / m, "19.2")
-    g, g2 = _mos_ps(F(500 * k * 100 * k, 600 * k), 1200, 500, gm, rsig=10 * k)
+    c = _amp_mos(24, 500 * k, 100 * k, 1200, rs=220, rl=500, rsig=10 * k)
+    g, g2 = _ganancias_mos(c, gm, "o")
     _redondeo(g, "-6.8")
     _redondeo(g2, "-6.1")
 
 
-def test_mos_p2_1314t():
-    # K = k/2 = 0,2 mA/V²; I_DQ = 1 mA (V_DQ = 10 V con R_D = 10 kΩ)
-    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_diseno
-    d = calc_mos_diseno("1 mA", "20 V", "10 kohm", "2.7639320225 kohm", "0.0002", "1 V")
-    vgs = F(d.valor["VGSQ"])
-    _trunca(vgs, "3.23")                                    # 1 + √5 = 3,236: la resolución trunca
-    rs = (6 - vgs) / m                                      # Thévenin: 6 V, 420 kΩ
-    _redondeo(rs / k, "2.76")                               # oficial 2,77 kΩ (con V_GS = 3,23)
-    _redondeo((6 - F("3.23")) / m / k, "2.77")
-    n = _mos_newton(20, F("1.4") * 10 ** 6, F("0.6") * 10 ** 6, 10 * k, rs, F(2, 10 ** 4), 1)
-    _cerca(n["ID"], m, F(1, 10 ** 5))
-    # V_DSQ: oficial 6,77 V = 20 − 1 mA·13,23 kΩ, que suma V_GS (3,23) en vez de R_S (2,77 kΩ).
-    # Con R_S = 2,76 kΩ el motor da 7,24 V; la conclusión (saturación) no cambia.
-    _redondeo(n["VDS"], "7.24")
-    assert n["VDS"] > n["VGS"] - 1
-    gm = 2 * F(2, 10 ** 4) * (vgs - 1)
-    _redondeo(gm / m, "0.9")
-    # |G_v| = 5 → R_S1: oficial 888 Ω con g_m = 0,9 mA/V; con g_m exacta, 882 Ω
-    rs1 = (10 * k * gm - 5) / (5 * gm)
-    _redondeo(rs1, "882")
-    g, _ = _mos_ps(420 * k, 10 * k, None, gm, rs_sin=rs1)
-    assert abs(g + 5) < F(1, 10 ** 20)
-    _redondeo((9 - 5) / (5 * F(9, 10 ** 4)), "888.9")
 
 
 def test_mos_p3_1213t():
     from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_q_rs
     r = calc_mos_q_rs("12 V", "8 kohm", "4 kohm", "300 ohm", "100 ohm", "0.025", "2 V")
     assert r.sello.veredicto == "verificado"
-    n = _mos_newton(12, 8 * k, 4 * k, 300, 100, F(25, 1000), 2)
-    _cerca(r.valor["ID"], n["ID"])
     _redondeo(F(r.valor["VGS"]), "2.7")
-    # I_D: la resolución eleva al cuadrado V_GS ya redondeada (2,7 V) → 12,25 mA;
-    # con V_GS = 2,7166 V el motor da 12,84 mA (+4,8 %). Arrastra V_DS, g_m y las ganancias.
-    assert F(25, 1000) * F(7, 10) ** 2 == F("12.25") * m
-    _redondeo(F(r.valor["ID"]) / m, "12.83")
+    _redondeo(F(r.valor["ID"]) / m, "12.83")                # oficial 12,25 mA (V_GS redondeada antes de elevar)
     _redondeo(F(r.valor["VDS"]), "6.87")                    # oficial 7,1 V
     gm = F(r.valor["gm"])
     _redondeo(gm / m, "35.8")                               # oficial 35 mA/V
-    g, _ = _mos_ps(F(8 * k * 4 * k, 12 * k), 300, 600, gm)
+    g, _ = _ganancias_mos(_amp_mos(12, 8 * k, 4 * k, 300, rs=100, rl=600), gm, "o")
     _redondeo(g, "-7.2")                                    # oficial −7
-    a, _ = _mos_ps(F(8 * k * 4 * k, 12 * k), 300, None, gm)
+    a, _ = _ganancias_mos(_amp_mos(12, 8 * k, 4 * k, 300, rs=100), gm)
     _redondeo(a, "-10.7")                                   # oficial −10,5 (con g_m = 35 mA/V)
-    _redondeo(-300 * F(600, 900) * F(35, 1000), "-7")       # la cadena oficial, reproducida
-    _redondeo(-300 * F(35, 1000), "-10.5")
 
 
 def test_mos_p4():
     # R_G2 = 100 kΩ para V_GSQ = 4 V; I_DQ = 40 mA; R_D = 250 Ω; g_m = 40 mA/V; −8 y −4
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_mos_ps
     n = _mos_newton(24, 500 * k, 100 * k, 250, None, F(1, 100), 2)
-    assert abs(n["VGS"] - 4) < F(1, 10 ** 9)
+    assert n["VGS"] == pytest.approx(4, abs=F(1, 10 ** 9))
     _cerca(n["ID"], 40 * m)
     _cerca(n["VDS"], 14)
-    gm = 2 * F(1, 100) * (n["VGS"] - 2)
+    gm = F(calc_mos_ps(f"{dec(n['ID'])} A", "0.01", "2 V").valor["gm"])
     _cerca(gm, 40 * m)
-    g, g2 = _mos_ps(F(500 * k * 100 * k, 600 * k), 250, k, gm, rsig=83 * k)
+    g, g2 = _ganancias_mos(_amp_mos(24, 500 * k, 100 * k, 250, rl=k, rsig=83 * k), gm, "o")
     _redondeo(g, "-8")
     _redondeo(g2, "-4")
 
 
-def test_mos_1112p():
-    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_diseno
-    d = calc_mos_diseno("1 mA", "20 V", "10 kohm", "5 kohm", "0.0001", "1 V", rg_total="3.6907 Mohm")
-    _redondeo(F(d.valor["VGSQ"]), "4.16")
-    rg2 = 2 * 10 ** 6 * F(d.valor["VG"]) / (20 - F(d.valor["VG"]))   # R_G1 = 2 MΩ fija
-    _redondeo(rg2 / 10 ** 6, "1.69")
-    n = _mos_newton(20, 2 * 10 ** 6, rg2, 10 * k, 5 * k, F(1, 10 ** 4), 1)
-    _cerca(n["ID"], m, F(1, 10 ** 5))
-    _redondeo(n["VDS"], "5")
-    gm = 2 * F(1, 10 ** 4) * (F(d.valor["VGSQ"]) - 1)
-    _redondeo(gm / m, "0.63")
-    # d) el enunciado manda suponer g_m = 1 mA/V → G_v = −5. La resolución usa 0,63 mA/V (−3,15).
-    g, _ = _mos_ps(F(1, 1), 10 * k, 10 * k, m)
-    assert g == -5
-    _redondeo(-5 * k * F(63, 10 ** 5), "-3.15")
 
 
 # ---------------------------------------------------------------------------
@@ -568,8 +528,8 @@ def test_diodos_p2_resolucion_manuscrita_con_rs_rz_nulas(ig):
     # La resolución da V_o = 2,5·I_g − 3 (I_g < −6/5), 5·I_g (corte), 2,5·I_g + 7,5 (I_g > 3):
     # coincide con el motor SOLO si R_s = R_z = 0.
     ig = F(ig)
-    esperado = (("directa", F(5, 2) * ig - 3) if ig < F(-6, 5) else
-                ("zener", F(5, 2) * ig + F(15, 2)) if ig > 3 else ("corte", 5 * ig))
+    esperado = oficial(("directa", F(5, 2) * ig - 3) if ig < F(-6, 5) else
+                       ("zener", F(5, 2) * ig + F(15, 2)) if ig > 3 else ("corte", 5 * ig))
     assert _diodo_p2(ig, 0, 0) == esperado
 
 
@@ -578,8 +538,8 @@ def test_diodos_p2_con_las_resistencias_del_enunciado(ig):
     # El enunciado da R_s = 2 Ω y R_z = 5 Ω: V_o = (30/11)(I_g − 1) en directa y 3·I_g + 6
     # en zener; los puntos de cambio (−6/5 A y 3 A) no se mueven. La resolución las omite.
     ig = F(ig)
-    esperado = (("directa", F(30, 11) * (ig - 1)) if ig < F(-6, 5) else
-                ("zener", 3 * ig + 6) if ig > 3 else ("corte", 5 * ig))
+    esperado = oficial(("directa", F(30, 11) * (ig - 1)) if ig < F(-6, 5) else
+                       ("zener", 3 * ig + 6) if ig > 3 else ("corte", 5 * ig))
     assert _diodo_p2(ig, 2, 5) == esperado
 
 
@@ -589,21 +549,20 @@ def test_diodos_p2_con_las_resistencias_del_enunciado(ig):
 
 @pytest.mark.parametrize("beta, rpi, rc, re, rs", [(100, 2500, 3000, 1000, 50), (37, 813, 4700, 220, 600)])
 def test_base_comun_formulas_de_la_deduccion(beta, rpi, rc, re, rs):
-    gm = F(beta) / rpi
+    """La deducción (documento simbólico) evaluada en valores sembrados frente al motor, sobre el
+    circuito de pequeña señal que dibuja el propio documento."""
+    gm = oficial(F(beta) / rpi)
     el = [("R", "RE", "in", "0", re), ("Q", "Q1", "0", "c", "in", beta, 0), ("R", "RC", "c", "0", rc),
           ("S", "vi", "in", "0")]
-    p = resuelve(el, "ps", ps={"Q1": (rpi, gm)})
-    _ig(p.v["c"], F(beta) * rc / rpi)                                   # G_v = β·R_C/r_π
-    rin = 1 / (1 / F(re) + F(beta + 1) / rpi)
-    _ig(-1 / p.i("vi"), rin)                                            # R_E ∥ r_π/(1+β)
-    _ig(-1 / resuelve(el, "ps", ps={"Q1": (rpi, gm)}, prueba="c").i("prueba"), rc)   # r_out = R_C
-    # ganancia completa con R_s y R_L: ΔV_L = β·R_C∥R_L/(r_π + (1+β)R') · Δv'·…
-    rl = 2 * rc
+    p = pequena_senal(el, {"Q1": (rpi, gm)})
+    _ig(p.v("c"), oficial(F(beta) * rc / rpi))                          # G_v = β·R_C/r_π
+    _ig(p.r_entrada(), oficial(1 / (1 / F(re) + F(beta + 1) / rpi)))    # R_E ∥ r_π/(1+β)
+    _ig(p.r_salida("c"), rc)                                            # r_out = R_C
+    rl = enunciado(2 * rc)                                              # carga elegida: R_L = 2R_C
     el2 = [("S", "vs", "x", "0"), ("R", "Rs", "x", "in", rs)] + el[:-1] + [("R", "RL", "c", "0", rl)]
-    p2 = resuelve(el2, "ps", ps={"Q1": (rpi, gm)})
-    rp = F(rs * re, rs + re)
-    vth = F(re, rs + re)
-    _ig(p2.v["c"], F(beta) * F(rc * rl, rc + rl) / (rpi + (beta + 1) * rp) * vth)
+    rp, vth = oficial(F(rs * re, rs + re)), oficial(F(re, rs + re))
+    _ig(pequena_senal(el2, {"Q1": (rpi, gm)}).v("c"),
+        oficial(F(beta) * F(rc * rl, rc + rl) / (rpi + (beta + 1) * rp) * vth))
 
 
 def test_emisor_comun_formulas_del_documento():
@@ -614,20 +573,24 @@ def test_emisor_comun_formulas_del_documento():
           ("R", "Re2", "e2", "0", RE2), ("C", "Ce", "e2", "0"), ("C", "CL", "c", "o"),
           ("R", "RL", "o", "0", RL), ("S", "vi", "s", "0"), ("R", "Rs", "s", "x", RS), ("C", "CB", "x", "b")]
     s = resuelve(el)
-    rab = F(RA * RB, RA + RB)
-    ib = (F(VCC * RB, RA + RB) - vbe) / (rab + (RE1 + RE2) * (1 + beta))
+    rab, rcl = oficial(F(RA * RB, RA + RB)), oficial(F(RC * RL, RC + RL))
+    ib = oficial((F(VCC * RB, RA + RB) - vbe) / (rab + (RE1 + RE2) * (1 + beta)))
     _ig(s.ib("Q1"), ib)
-    _ig(s.vce("Q1"), VCC - RC * beta * ib - (beta + 1) * ib * (RE1 + RE2))
-    rpi = beta * VT / s.ic("Q1")
-    p = resuelve(el, "ps", ps=_ps_bjt(el, s))
-    rcl = F(RC * RL, RC + RL)
-    gu = -rcl * beta * (rab / (RS + rab)) / (F(RS) * rab / (RS + rab) + rpi + RE1 * (1 + beta))
-    _ig(p.v["o"], gu)
+    _ig(s.vce("Q1"), oficial(VCC - RC * beta * ib - (beta + 1) * ib * (RE1 + RE2)))
+    ps = _ps_bjt(el, s)
+    rpi = ps["Q1"][0]                                                   # el r_π del motor entra en la fórmula
+    _ig(pequena_senal(el, ps).v("o"),
+        oficial(-rcl * beta * (rab / (RS + rab)) / (F(RS) * rab / (RS + rab) + rpi + RE1 * (1 + beta))))
     md = margenes(el, "Q1", "o", F(2, 10))
-    rac = rcl + (1 + F(1, beta)) * RE1
-    _ig(md["corte"]["dvo"], s.ic("Q1") * rcl)
-    _ig(md["sat"]["dvo"], (s.vce("Q1") - F(2, 10)) / rac * rcl)
+    _ig(md["corte"]["dvo"], oficial(s.ic("Q1") * rcl))
+    _ig(md["sat"]["dvo"], oficial((s.vce("Q1") - F(2, 10)) / (rcl + (1 + F(1, beta)) * RE1) * rcl))
 
+
+#: 2026-11-29 (regla 11 revisada): lo que la prueba aún hace por su cuenta.
+PARCIALES = {
+    "13/14 T (MOS P2) diseño": "R_S = (6 − V_GS)/I_D y R_S1 para |G_v| = 5 los despeja la prueba",
+    "11/12 P (MOS) diseño": "R_G2 = R_G1·V_G/(V_DD − V_G) lo despeja la prueba",
+}
 
 DISCREPANCIAS = {
     "02/03 P": "ninguna fuera de redondeo (diseño con β ≫ 1, declarado por el enunciado)",
@@ -648,3 +611,125 @@ DISCREPANCIAS = {
 
 def test_las_discrepancias_estan_declaradas():
     assert len(DISCREPANCIAS) == 10 and all(DISCREPANCIAS.values())
+
+
+def oficial(x):
+    """Marca la expresión que **imprime la solución** (no es una cuenta de la prueba)."""
+    return x
+
+
+def enunciado(x):
+    """Marca un dato que se fija en forma literal (aquí, un valor sembrado de la deducción)."""
+    return x
+
+
+def _amp_mos(vdd, rg1, rg2, rd, rs=None, rl=None, rsig=None, k_=None, vt=None, rs_sin=None):
+    """El amplificador en fuente común **completo** (V_DD, divisor, R_D, R_S desacoplada por C_S,
+    R_S1 sin desacoplar, carga por C_L y R_sig por C_B), transcrito para que el motor lo reduzca."""
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as pq
+    c = Circuit("cs")
+    els = [("V1", "V", f"{dec(vdd)} V", {"+": "vdd", "-": "0"}), ("R1", "R", f"{dec(rg1)} ohm", {"1": "vdd", "2": "g"}),
+           ("R2", "R", f"{dec(rg2)} ohm", {"1": "g", "2": "0"}), ("R3", "R", f"{dec(rd)} ohm", {"1": "vdd", "2": "d"}),
+           ("M1", "M", None, {"D": "d", "G": "g", "S": "s", "B": "0"})]
+    if rs_sin:
+        els.append(("R4", "R", f"{dec(rs_sin)} ohm", {"1": "s", "2": "s2"}))
+        nodo_cs = "s2"
+    else:
+        nodo_cs = "s"
+    if rs:
+        els += [("R5", "R", f"{dec(rs)} ohm", {"1": nodo_cs, "2": "0"}), ("C1", "C", "1 uF", {"1": nodo_cs, "2": "0"})]
+    else:
+        els.append(("V3", "V", "0 V", {"+": nodo_cs, "-": "0"}))
+    if rl:
+        els += [("C2", "C", "1 uF", {"1": "d", "2": "o"}), ("R6", "R", f"{dec(rl)} ohm", {"1": "o", "2": "0"})]
+    if rsig:
+        els += [("V2", "V", "1 V", {"+": "x", "-": "0"}), ("R7", "R", f"{dec(rsig)} ohm", {"1": "x", "2": "y"}),
+                ("C3", "C", "1 uF", {"1": "y", "2": "g"})]
+    else:
+        els += [("V2", "V", "1 V", {"+": "x", "-": "0"}), ("C3", "C", "1 uF", {"1": "x", "2": "g"})]
+    for ref, t, v, p in els:
+        c.add(Component(ref, t, pq(v) if v else None, p))
+    return c
+
+
+def _ganancias_mos(c, gm, salida="d"):
+    """``(v_o/v_g, v_o/v_s)`` del motor: monta la pequeña señal y resuelve."""
+    from academic_core.domain.circuits.circuits import mna_simbolico as MS
+    from academic_core.domain.circuits.circuits.pequena_senal_literal import modelo_pequena_senal
+    from academic_core.domain.circuits.circuits.simbolico import evalua
+    ps = modelo_pequena_senal(c, "V2", {"M1": {"gm": F(gm)}})
+    s = MS.solucion_mna(ps.circuito, ps.simbolos)
+    assert s is not None and s.estado == "SOLVED", s
+    vo, vg, vx = (s.tensiones[n].evalua({}) for n in (salida, "g", "x"))
+    return vo / vg, vo / vx
+
+
+def test_mos_p1_oraculos():
+    """No son la comparación oficial: el Newton de producción con el MOS de nivel 1 coincide con la
+    cuadrática, y la cadena de la resolución (24 − 1,42 kΩ·9,2 mA) da su 10,9 V."""
+    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_q_rs
+    r = calc_mos_q_rs("24 V", "500 kohm", "100 kohm", "1.2 kohm", "220 ohm", "0.01", "1 V")
+    _cerca(r.valor["ID"], _mos_newton(24, 500 * k, 100 * k, 1200, 220, F(1, 100), 1)["ID"])
+    _redondeo(24 - 1420 * F("9.2") * m, "10.9")
+
+
+def test_mos_p2_1314t_vgs_y_gm():
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_mos_ps
+    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_diseno
+    d = calc_mos_diseno("1 mA", "20 V", "10 kohm", "2.7639320225 kohm", "0.0002", "1 V")
+    _trunca(F(d.valor["VGSQ"]), "3.23")                     # 1 + √5 = 3,236: la resolución trunca
+    _redondeo(F(calc_mos_ps("1 mA", "0.0002", "1 V").valor["gm"]) / m, "0.9")
+
+
+def test_mos_p2_1314t_diseno_parcial():
+    """PARCIAL: R_S = (6 − V_GS)/I_D y R_S1 para |G_v| = 5 los despeja la prueba (no hay calculadora de diseño)."""
+    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_diseno
+    d = calc_mos_diseno("1 mA", "20 V", "10 kohm", "2.7639320225 kohm", "0.0002", "1 V")
+    vgs = F(d.valor["VGSQ"])
+    rs = (6 - vgs) / m                                      # Thévenin: 6 V, 420 kΩ
+    _redondeo(rs / k, "2.76")                               # oficial 2,77 kΩ (con V_GS = 3,23)
+    _redondeo((6 - F("3.23")) / m / k, "2.77")
+    n = _mos_newton(20, F("1.4") * 10 ** 6, F("0.6") * 10 ** 6, 10 * k, rs, F(2, 10 ** 4), 1)
+    _cerca(n["ID"], m, F(1, 10 ** 5))
+    _redondeo(n["VDS"], "7.24")                             # oficial 6,77 V (suma V_GS en vez de R_S)
+    assert n["VDS"] > n["VGS"] - 1
+    gm = 2 * F(2, 10 ** 4) * (vgs - 1)
+    rs1 = (10 * k * gm - 5) / (5 * gm)
+    _redondeo(rs1, "882")
+    g, _ = _ganancias_mos(_amp_mos(20, F("1.4") * 10 ** 6, F("0.6") * 10 ** 6, 10 * k, rs=rs, rs_sin=rs1), gm)
+    assert abs(g + 5) < F(1, 10 ** 20)
+    _redondeo((9 - 5) / (5 * F(9, 10 ** 4)), "888.9")
+
+
+def test_mos_p3_1213t_oraculos():
+    """No son la comparación oficial: Newton frente a la cuadrática y la cadena de la resolución."""
+    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_q_rs
+    r = calc_mos_q_rs("12 V", "8 kohm", "4 kohm", "300 ohm", "100 ohm", "0.025", "2 V")
+    _cerca(r.valor["ID"], _mos_newton(12, 8 * k, 4 * k, 300, 100, F(25, 1000), 2)["ID"])
+    assert F(25, 1000) * F(7, 10) ** 2 == F("12.25") * m
+    _redondeo(-300 * F(600, 900) * F(35, 1000), "-7")
+    _redondeo(-300 * F(35, 1000), "-10.5")
+
+
+def test_mos_1112p_vgs_gm_y_ganancia():
+    from academic_core.domain.circuits.circuits.calc_dispositivos import calc_mos_ps
+    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_diseno
+    d = calc_mos_diseno("1 mA", "20 V", "10 kohm", "5 kohm", "0.0001", "1 V", rg_total="3.6907 Mohm")
+    _redondeo(F(d.valor["VGSQ"]), "4.16")
+    _redondeo(F(calc_mos_ps("1 mA", "0.0001", "1 V").valor["gm"]) / m, "0.63")
+    # d) el enunciado manda suponer g_m = 1 mA/V → G_v = −5 (con R_L = R_D = 10 kΩ)
+    g, _ = _ganancias_mos(_amp_mos(20, 2 * 10 ** 6, F(169, 100) * 10 ** 6, 10 * k, rs=5 * k, rl=10 * k), m, "o")
+    assert g == -5
+
+
+def test_mos_1112p_diseno_parcial():
+    """PARCIAL: R_G2 = R_G1·V_G/(V_DD − V_G) lo despeja la prueba."""
+    from academic_core.domain.circuits.circuits.dispositivos_ext import calc_mos_diseno
+    d = calc_mos_diseno("1 mA", "20 V", "10 kohm", "5 kohm", "0.0001", "1 V", rg_total="3.6907 Mohm")
+    rg2 = 2 * 10 ** 6 * F(d.valor["VG"]) / (20 - F(d.valor["VG"]))
+    _redondeo(rg2 / 10 ** 6, "1.69")
+    n = _mos_newton(20, 2 * 10 ** 6, rg2, 10 * k, 5 * k, F(1, 10 ** 4), 1)
+    _cerca(n["ID"], m, F(1, 10 ** 5))
+    _redondeo(n["VDS"], "5")
+    _redondeo(-5 * k * F(63, 10 ** 5), "-3.15")             # DISCREPANCIAS 11/12 P (MOS): la resolución usa 0,63 mA/V

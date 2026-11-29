@@ -25,7 +25,10 @@ CATALOGO = []
 def disc(clave, oficial, motor):
     def deco(fn):
         CATALOGO.append((clave, oficial, motor))
-        return pytest.mark.xfail(strict=True, reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
+        # raises=AssertionError (2026-11-29): un error de otro tipo (un nombre que ya no existe, una
+        # entrada rechazada) NO cuenta como «la discrepancia sigue»: falla la prueba
+        return pytest.mark.xfail(strict=True, raises=AssertionError,
+                                 reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
     return deco
 
 
@@ -38,7 +41,7 @@ def test_p2122_p1i():
 @disc("P2223-P2f", "13,88 V", "motor 13,83 V")
 def test_p2223_p2f():
     r = T.calc_margen_dinamico_mos("10 mA", "5 V", "2 V", "1 V", "1000 ohm", "5000 ohm", "50 ohm")
-    _redondeo(5 + F(r.valor["R_ac"]) / 100, "13.88")                 # V_DSQ + I_DQ R_ac con el R_ac del motor
+    _redondeo(F(r.valor["puntos"]["corte"][0]), "13.88")             # corte de la recta ac con el eje v_DS (motor)
 
 
 @disc("P2324-P2e dID", "4,4 mA", "motor 4,31 mA")
@@ -56,18 +59,17 @@ def test_p2324_p2e_margen():
 def _p2324_p1():
     base = "VA va 0 DC 9\nRA va a 2k\nD1 a c DF\nRB c 0 2k\nC1 c 0 10u\n"
     return solve_con_diodos([Tramo(red(base + "RC c e 2k\nVE e 0 DC 24\n"), F(0), None)], "C1", T._modelo(F(6, 10)),
-                            EstadoInicial("permanente", circuito_previo=red(base)), T.Traza()).tramos
+                            EstadoInicial("permanente", circuito_previo=red(base)), T.Traza())
 
 
 @disc("P2324-P1 i_C(t0+)", "9,85 mA", "motor 9,9 mA")
 def test_p2324_p1_ic():
-    a, _ = _p2324_p1()
-    _redondeo(T._ic0(a) * 1000, "9.85")
+    _redondeo(_p2324_p1().dual(0) * 1000, "9.85")
 
 
 @disc("P2324-P1 v_C(t1)", "9 V", "motor 8,4 V (continuidad)")
 def test_p2324_p1_vc():
-    _, b = _p2324_p1()
+    _, b = _p2324_p1().tramos
     _redondeo(F(b.x0), "9")
 
 
@@ -82,17 +84,17 @@ def test_p2021_p3():
 def _f2324v_p1():
     base = "R4 c 0 4k\nC1 c 0 10u\nD1 d c DF\nR5 d 0 4k\nI3 0 d DC 1m\n"
     return solve_con_diodos([Tramo(red("VT t 0 DC 10\nRT t c 2k\n" + base), F(0), None)], "C1", T._modelo(F(6, 10)),
-                            EstadoInicial("permanente", circuito_previo=red(base)), T.Traza()).tramos
+                            EstadoInicial("permanente", circuito_previo=red(base)), T.Traza())
 
 
 @disc("F2324v-P1 t1 - t0", "5,4 ms", "motor 5,27 ms")
 def test_f2324v_p1_t1():
-    _redondeo(F(_f2324v_p1()[1].t_ini) * 1000, "5.4")
+    _redondeo(F(_f2324v_p1().tramos[1].t_ini) * 1000, "5.4")
 
 
 @disc("F2324v-P1 i_C(t1)", "2,2 mA", "motor 2,45 mA")
 def test_f2324v_p1_ic():
-    _redondeo(T._ic0(_f2324v_p1()[1]) * 1000, "2.2")
+    _redondeo(_f2324v_p1().dual(1) * 1000, "2.2")
 
 
 @disc("F2324v-P2", "Q = (7 V, 1 mA)", "motor V_DSQ = 7,74 V (circuito del enunciado, otra variante)")

@@ -23,7 +23,10 @@ CATALOGO = []
 def disc(clave, oficial, motor):
     def deco(fn):
         CATALOGO.append((clave, oficial, motor))
-        return pytest.mark.xfail(strict=True, reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
+        # raises=AssertionError (2026-11-29): un error de otro tipo (un nombre que ya no existe, una
+        # entrada rechazada) NO cuenta como «la discrepancia sigue»: falla la prueba
+        return pytest.mark.xfail(strict=True, raises=AssertionError,
+                                 reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
     return deco
 
 
@@ -84,14 +87,14 @@ def test_mos3_gm():
 @disc("12/13 T (MOS P3) G", "-7", "motor -7,2")
 def test_mos3_g():
     gm = F(_mos3().valor["gm"])
-    g, _ = R._mos_ps(F(8 * k * 4 * k, 12 * k), 300, 600, gm)
+    g, _ = R._ganancias_mos(R._amp_mos(12, 8 * k, 4 * k, 300, rs=100, rl=600), gm, "o")
     _redondeo(g, "-7.0")
 
 
 @disc("12/13 T (MOS P3) A", "-10,5", "motor -10,7")
 def test_mos3_a():
     gm = F(_mos3().valor["gm"])
-    a, _ = R._mos_ps(F(8 * k * 4 * k, 12 * k), 300, None, gm)
+    a, _ = R._ganancias_mos(R._amp_mos(12, 8 * k, 4 * k, 300, rs=100), gm)
     _redondeo(a, "-10.5")
 
 
@@ -104,12 +107,14 @@ def _mos2():
 
 
 @disc("13/14 T (MOS P2) V_DSQ", "6,77 V", "motor 7,24 V")
-def test_mos2_vds():
+def test_mos2_vds_parcial():
+    """PARCIAL: la R_S de entrada la despeja la prueba (``_mos2``)."""
     _redondeo(_mos2()[2]["VDS"], "6.77")
 
 
 @disc("13/14 T (MOS P2) R_S1", "888 ohm", "motor 882 ohm con g_m exacta")
-def test_mos2_rs1():
+def test_mos2_rs1_parcial():
+    """PARCIAL: R_S1 para |G_v| = 5 la despeja la prueba."""
     vgs = _mos2()[0]
     gm = 2 * F(2, 10 ** 4) * (vgs - 1)
     _redondeo((10 * k * gm - 5) / (5 * gm), "888")
@@ -117,7 +122,7 @@ def test_mos2_rs1():
 
 @disc("11/12 P (MOS) d) G_v", "-3,15 (g_m = 0,63 mA/V)", "motor -5 con g_m = 1 mA/V del enunciado")
 def test_mos1112_gv():
-    g, _ = R._mos_ps(F(1, 1), 10 * k, 10 * k, m)
+    g, _ = R._ganancias_mos(R._amp_mos(20, 2 * 10 ** 6, F(169, 100) * 10 ** 6, 10 * k, rs=5 * k, rl=10 * k), m, "o")
     _redondeo(g, "-3.15")
 
 
@@ -140,9 +145,9 @@ def test_mos1_vds():
 @disc("Diodos P2 (v2)", "V_o = 2,5 I_g - 3 (directa) / 2,5 I_g + 7,5 (zener), sin R_s ni R_z", "motor con R_s = 2, R_z = 5 del enunciado")
 def test_diodos_p2_oficial_omite_rs_rz(ig):
     ig = F(ig)
-    oficial = F(5, 2) * ig - 3 if ig < F(-6, 5) else F(5, 2) * ig + F(15, 2)
+    impresa = R.oficial(F(5, 2) * ig - 3 if ig < F(-6, 5) else F(5, 2) * ig + F(15, 2))
     _, vo = R._diodo_p2(ig, 2, 5)
-    assert abs(vo - oficial) <= F(1, 20), (float(vo), float(oficial))
+    assert vo == pytest.approx(impresa, abs=F(1, 20)), (float(vo), float(impresa))
 
 
 def test_catalogo_cuenta():

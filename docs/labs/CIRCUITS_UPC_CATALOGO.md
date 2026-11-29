@@ -84,28 +84,28 @@ Discrepancias declaradas que no casan por nombre con ningún grupo: `P2223-P2a`;
 
 ## CCE, transistores y diodos resueltos
 
-`tests/test_circuits_ejercicios_cce_resueltos.py` (**sin revisar** con la regla 11 del 2026-11-29: «coincide» no significa «resuelto por el motor»)
+`tests/test_circuits_ejercicios_cce_resueltos.py` (revisado con la regla 11 del 2026-11-29)
 
 | Examen (grupo) | Pruebas | Estado | Discrepancias y parciales que casan |
 |---|---|---|---|
 | `0203` | 3 | discrepa (declarada) | 02/03 P |
-| `0405` | 4 | discrepa (declarada) | 04/05 P |
+| `0405` | 5 | discrepa (declarada) | 04/05 P |
 | `0809p` | 1 | discrepa (declarada) | 08/09 P |
-| `0809t` | 1 | discrepa (declarada) | 08/09 T |
-| `0910` | 1 | coincide (sin revisar) | — |
-| `1011p` | 1 | coincide (sin revisar) | — |
+| `0809t` | 2 | discrepa (declarada) | 08/09 T |
+| `0910` | 1 | coincide | — |
+| `1011p` | 1 | coincide | — |
 | `1011t` | 1 | discrepa (declarada) | 10/11 T |
-| `1112t` | 1 | coincide (sin revisar) | — |
-| `1213p` | 1 | coincide (sin revisar) | — |
-| `1415t` | 1 | coincide (sin revisar) | — |
-| `base` | 2 | coincide (sin revisar) | — |
-| `diodos` | 15 | coincide (sin revisar) | — |
-| `emisor` | 1 | coincide (sin revisar) | — |
-| `mos_1112p` | 1 | discrepa (declarada) | 11/12 P (MOS) |
-| `mos_p1` | 1 | discrepa (declarada) | MOS P1 |
-| `mos_p2_1314t` | 1 | discrepa (declarada) | 13/14 T (MOS P2) |
-| `mos_p3_1213t` | 1 | discrepa (declarada) | 12/13 T (MOS P3) |
-| `mos_p4` | 1 | coincide (sin revisar) | — |
+| `1112t` | 2 | coincide | — |
+| `1213p` | 1 | coincide | — |
+| `1415t` | 1 | coincide | — |
+| `base` | 2 | coincide | — |
+| `diodos` | 15 | coincide | — |
+| `emisor` | 1 | coincide | — |
+| `mos_1112p` | 2 | parcial; discrepa | 11/12 P (MOS); PARCIAL 11/12 P (MOS) diseño |
+| `mos_p1` | 2 | discrepa (declarada) | MOS P1 |
+| `mos_p2_1314t` | 2 | parcial; discrepa | 13/14 T (MOS P2); PARCIAL 13/14 T (MOS P2) diseño |
+| `mos_p3_1213t` | 2 | discrepa (declarada) | 12/13 T (MOS P3) |
+| `mos_p4` | 1 | coincide | — |
 
 Discrepancias declaradas que no casan por nombre con ningún grupo: `Diodos P2 (v2)`
 
@@ -164,8 +164,8 @@ Discrepancias declaradas que no casan por nombre con ningún grupo: `02/03 P`; `
 
 | Estado | Grupos |
 |---|---|
-| coincide | 29 |
-| coincide (sin revisar) | 23 |
-| discrepa (declarada) | 33 |
+| coincide | 38 |
+| coincide (sin revisar) | 14 |
+| discrepa (declarada) | 31 |
 | parcial | 8 |
-| parcial; discrepa | 8 |
+| parcial; discrepa | 10 |
