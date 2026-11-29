@@ -13,11 +13,12 @@ señala:
   entre números o nombres; es decir, la prueba deriva un dato en vez de transcribirlo;
 * ``cuenta sobre la salida``: aritmética sobre lo que devuelve el motor (``x.valor[...]``,
   ``.tensiones``, ``.corrientes``, ``.equivalente``, ``.solucion``, ``.exacto``, ``.evalua(...)``…);
-* ``búsqueda``: un bucle ``for``/``while`` dentro de la prueba (bisecciones, barridos).
+* ``búsqueda``: un ``while`` o un ``for`` sobre ``range(...)`` dentro de la prueba (bisecciones,
+  iteraciones); un ``for`` sobre una tupla de puntos de muestra no cuenta.
 
 No cuentan: multiplicar o dividir por una potencia de 10 (cambio de unidad de presentación), los
 literales negativos, concatenar texto, ``Fraction(a, b)``/``F(a, b)`` y la aritmética dentro de
-``pytest.approx``, de una ``lambda`` o de ``oficial(...)`` (la respuesta oficial transcrita como
+``pytest.approx``, de una ``lambda``, de una función interna ``oficial*`` o de ``oficial(...)``/``enunciado(...)`` (la respuesta oficial transcrita como
 función o como la expresión que imprime la solución).
 
 **Límites.** Es una heurística sintáctica: no ve una cuenta escondida en una función auxiliar sin
@@ -43,6 +44,7 @@ AUDITADOS = (
     "test_circuits_mit_ocw_601sc_motor.py",
     "test_circuits_mit_ocw_6012_final_fall05_motor2.py",
     "test_circuits_parciales_ac_resueltos.py",
+    "test_circuits_examenes_tc_resueltos.py",
 )
 
 
@@ -52,6 +54,9 @@ def ficheros() -> list:
 
 
 def _potencia_de_10(n) -> bool:
+    if (isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) and isinstance(n.left, ast.Constant)
+            and n.left.value == 10 and isinstance(n.right, ast.Constant) and isinstance(n.right.value, int)):
+        return True                     # 10 ** 4: se escribe así, no se calcula
     if not isinstance(n, ast.Constant) or not isinstance(n.value, (int, float)) or n.value == 0:
         return False
     v = abs(float(n.value))
@@ -88,10 +93,36 @@ def _binops(n, excluye_lambda=True):
         if isinstance(x, ast.Call):
             f = x.func
             nombre = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
-            if nombre in ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial"):
+            if nombre in ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial", "enunciado"):
                 continue
-        if isinstance(x, ast.BinOp) and not _es_unidad(x) and not _es_texto(x):
+        if isinstance(x, ast.BinOp) and not _es_unidad(x) and not _es_texto(x) and not _potencia_de_10(x):
             yield x
+        pila.extend(ast.iter_child_nodes(x))
+
+
+_EXENTAS = ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial", "enunciado")
+
+
+def _nombre(call) -> str:
+    f = call.func
+    return f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+
+
+def _es_range(it) -> bool:
+    """Un bucle de iteraciones (``range(40)``: bisección, punto fijo) y no uno sobre puntos de muestra."""
+    return isinstance(it, ast.Call) and getattr(it.func, "id", "") == "range"
+
+
+def _recorre(f):
+    """``ast.walk`` sin entrar en funciones internas ``oficial*`` ni lambdas (la respuesta oficial)."""
+    pila = list(ast.iter_child_nodes(f))
+    while pila:
+        x = pila.pop()
+        if isinstance(x, ast.Lambda) or (isinstance(x, ast.FunctionDef) and x.name.startswith("oficial")):
+            continue
+        if isinstance(x, ast.Call) and _nombre(x) in _EXENTAS:
+            continue
+        yield x
         pila.extend(ast.iter_child_nodes(x))
 
 
@@ -104,8 +135,8 @@ def senales(ruta: Path) -> list:
             continue
         if f.name == "test_catalogo_cuenta_honestamente":
             continue
-        for x in ast.walk(f):
-            if isinstance(x, (ast.For, ast.While)):
+        for x in _recorre(f):
+            if isinstance(x, ast.While) or (isinstance(x, ast.For) and _es_range(x.iter)):
                 out.append((f.name, x.lineno, "búsqueda"))
             elif isinstance(x, ast.Assign):
                 for b in _binops(x.value):
@@ -114,7 +145,7 @@ def senales(ruta: Path) -> list:
                     break
             elif isinstance(x, ast.Call):
                 fn = x.func.attr if isinstance(x.func, ast.Attribute) else getattr(x.func, "id", "")
-                if fn in ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial"):
+                if fn in ("approx", "F", "Fraction", "Decimal", "D", "q", "oficial", "enunciado"):
                     continue
                 for a in [*x.args, *(k.value for k in x.keywords)]:
                     if isinstance(a, ast.JoinedStr):

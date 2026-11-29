@@ -58,6 +58,35 @@ class FormaBode:
             raise EntradaInvalida("ganancia K nula: H(s) ≡ 0 no dibuja Bode")
 
 
+def forma_de_raices(ganancia, ceros=(), polos=()) -> FormaBode:
+    """2026-11-29: la forma de Bode de ``H(s) = ganancia·Π(s − z)/Π(s − p)`` con raíces **reales**
+    en el semiplano izquierdo o en el origen (lo que da un enunciado: «10⁴(s+10)/(s(s+10³))» son
+    ``ganancia = 10⁴``, ``ceros = (−10,)``, ``polos = (0, −1000)``). El motor normaliza:
+    ``s + a = a·(1 + s/a)``, así que ``K = ganancia·Π a_cero/Π a_polo``; cada raíz en 0 es un
+    derivador (cero) o un integrador (polo). Raíces repetidas suben el orden. Raíces en el
+    semiplano derecho o complejas: ``EntradaInvalida`` (su fase no es la de estas esquinas)."""
+    k = Fraction(ganancia)
+    if k == 0:
+        raise EntradaInvalida("ganancia nula")
+    cuentas: dict = {}
+    integ = 0
+    for lista, es_cero in ((ceros, True), (polos, False)):
+        for r in lista:
+            if isinstance(r, complex):
+                raise EntradaInvalida("raíces complejas: da el par con su Q en Esquina")
+            r = Fraction(r)
+            if r > 0:
+                raise EntradaInvalida(f"raíz {r} en el semiplano derecho")
+            if r == 0:
+                integ += 1 if es_cero else -1
+                continue
+            a = -r
+            k = k * a if es_cero else k / a
+            cuentas[(a, es_cero)] = cuentas.get((a, es_cero), 0) + 1
+    esquinas = tuple(Esquina(a, n, cero=c) for (a, c), n in sorted(cuentas.items()))
+    return FormaBode(k, esquinas, integ)
+
+
 def _ctx():
     return make_context()
 

@@ -4,49 +4,50 @@ Generado por `python tools/catalogo_upc.py --write` a partir del resultado **rea
 
 ## Teoría de Circuitos (finales F y reevaluaciones R)
 
-`tests/test_circuits_examenes_tc_resueltos.py` (**sin revisar** con la regla 11 del 2026-11-29: «coincide» no significa «resuelto por el motor»)
+`tests/test_circuits_examenes_tc_resueltos.py` (revisado con la regla 11 del 2026-11-29)
 
 | Examen (grupo) | Pruebas | Estado | Discrepancias y parciales que casan |
 |---|---|---|---|
-| `f1213_p1` | 1 | discrepa (declarada) | F1213-P1 |
-| `f1213_p2` | 1 | coincide (sin revisar) | — |
-| `f1213_p3` | 1 | coincide (sin revisar) | — |
-| `f1213_p4` | 1 | coincide (sin revisar) | — |
-| `f1213_p5_y_f1819_p6` | 2 | coincide (sin revisar) | — |
-| `f1314_p1` | 1 | coincide (sin revisar) | — |
+| `f1213_p1` | 2 | discrepa (declarada) | F1213-P1 |
+| `f1213_p2` | 1 | coincide | — |
+| `f1213_p3` | 2 | coincide | — |
+| `f1213_p4` | 1 | coincide | — |
+| `f1213_p5_y_f1819_p6` | 2 | coincide | — |
+| `f1314_p1` | 1 | coincide | — |
 | `f1314_p2` | 1 | discrepa (declarada) | F1314-P2 |
 | `f1314_p3` | 8 | discrepa (declarada) | F1314-P3 |
-| `f1314_p4` | 1 | coincide (sin revisar) | — |
-| `f1314_p5` | 1 | coincide (sin revisar) | — |
-| `f1415_p3` | 1 | coincide (sin revisar) | — |
-| `f1415_p4` | 1 | coincide (sin revisar) | — |
-| `f1415_p5_f1617_p4_r18_p4` | 1 | discrepa (declarada) | F1617-P5 |
-| `f1617_p3` | 1 | discrepa (declarada) | F1617-P3 |
-| `f1617_p5` | 1 | discrepa (declarada) | F1617-P5 |
-| `f1718_p5` | 1 | discrepa (declarada) | F1718-P5 |
+| `f1314_p4` | 1 | coincide | — |
+| `f1314_p5` | 1 | coincide | — |
+| `f1415_p3` | 1 | coincide | — |
+| `f1415_p4` | 1 | coincide | — |
+| `f1415_p5_f1617_p4_r18_p4` | 1 | parcial; discrepa | F1617-P5; PARCIAL F1415-P5; PARCIAL F1617-P5 |
+| `f1617_p3` | 2 | parcial; discrepa | F1617-P3; PARCIAL F1617-P3 |
+| `f1617_p5` | 2 | parcial; discrepa | F1617-P5; PARCIAL F1617-P5 |
+| `f1718_p5` | 5 | discrepa (declarada) | F1718-P5 |
 | `f1819_p4` | 1 | discrepa (declarada) | F1819-P4 |
-| `f1819_p5_y_r19_p6` | 1 | coincide (sin revisar) | — |
+| `f1819_p5_y_r19_p6` | 1 | coincide | — |
 | `f1920_p4` | 1 | discrepa (declarada) | F1920-P4 |
-| `f1920_p5` | 1 | coincide (sin revisar) | — |
-| `f1920_p6` | 1 | coincide (sin revisar) | — |
+| `f1920_p5` | 1 | coincide | — |
+| `f1920_p6` | 1 | coincide | — |
 | `r13_p1` | 1 | discrepa (declarada) | R13-P1 |
 | `r13_p2` | 1 | discrepa (declarada) | R13-P2 |
-| `r13_p3` | 1 | coincide (sin revisar) | — |
-| `r13_p4` | 1 | coincide (sin revisar) | — |
-| `r13_p5` | 1 | coincide (sin revisar) | — |
-| `r17_p3_y_r19_p5` | 1 | coincide (sin revisar) | — |
-| `r17_p4` | 1 | discrepa (declarada) | R17-P4 |
-| `r18_p3` | 2 | discrepa (declarada) | R18-P3 |
-| `r18_p5` | 1 | coincide (sin revisar) | — |
-| `r19_p5` | 1 | coincide (sin revisar) | — |
-| `r19_p7` | 1 | discrepa (declarada) | R19-P7 |
+| `r13_p3` | 1 | coincide | — |
+| `r13_p4` | 1 | coincide | — |
+| `r13_p5` | 1 | coincide | — |
+| `r17_p3` | 1 | parcial | PARCIAL R17-P3 |
+| `r17_p3_y_r19_p5` | 1 | parcial | PARCIAL R17-P3 |
+| `r17_p4` | 3 | parcial; discrepa | R17-P4; PARCIAL R17-P4 |
+| `r18_p3` | 2 | parcial; discrepa | R18-P3; PARCIAL R18-P3 |
+| `r18_p5` | 1 | coincide | — |
+| `r19_p5` | 1 | coincide | — |
+| `r19_p7` | 1 | parcial; discrepa | R19-P7; PARCIAL R19-P7 |
 | `r20_p5` | 1 | discrepa (declarada) | R20-P5 |
-| `r20_p6` | 1 | discrepa (declarada) | R20-P6 |
-| `r24_p1` | 1 | discrepa (declarada) | R24-P1 |
-| `r24_p2` | 1 | coincide (sin revisar) | — |
-| `r24_p3` | 1 | coincide (sin revisar) | — |
-| `r24_p4` | 1 | coincide (sin revisar) | — |
-| `r24_p5` | 1 | coincide (sin revisar) | — |
+| `r20_p6` | 1 | parcial; discrepa | R20-P6; PARCIAL R20-P6 |
+| `r24_p1` | 2 | discrepa (declarada) | R24-P1 |
+| `r24_p2` | 2 | parcial | PARCIAL R24-P2 |
+| `r24_p3` | 1 | coincide | — |
+| `r24_p4` | 1 | coincide | — |
+| `r24_p5` | 1 | coincide | — |
 
 Fuera (sin prueba, con su motivo en el fichero): `F1415-P1/P2`; `F1617-P1/P2`; `F1718-P6`; `F1819-P4b, F1920-P4b, R20-P4b`; `F1819-EXTRA`; `F1920-P3`; `R20-P4a`; `R24-P2c/d`
 
@@ -163,8 +164,8 @@ Discrepancias declaradas que no casan por nombre con ningún grupo: `02/03 P`; `
 
 | Estado | Grupos |
 |---|---|
-| coincide | 9 |
-| coincide (sin revisar) | 45 |
-| discrepa (declarada) | 40 |
-| parcial | 5 |
-| parcial; discrepa | 1 |
+| coincide | 29 |
+| coincide (sin revisar) | 23 |
+| discrepa (declarada) | 33 |
+| parcial | 8 |
+| parcial; discrepa | 8 |
