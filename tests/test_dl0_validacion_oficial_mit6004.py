@@ -1552,6 +1552,163 @@ def _purdue_ph2_9_riesgo():
     return (v.tipo, v.origen, v.inicial) == ("estático", "lógico", "1")
 
 
+def _purdue_od(cual):
+    """Purdue ECE 270 (2019), Practice Quiz 6 y Lab Quiz 6, 1–3: puertas NAND de drenador
+    abierto (OD) con resistencias de pull-up, salidas unidas en F (AND cableado). Se dibuja en
+    el editor (NAND_OD, PULLUP, etiquetas «F»), el motor ampliado da F para las 8 entradas
+    (``evaluar5``) y Quine-McCluskey da las mínimas; se elige la opción que coincide."""
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    X, Y, Z = (d.add_input() for _ in range(3))
+
+    def od(a, b):
+        g = d.add("NAND_OD")
+        d.connect(a, g, 0)
+        d.connect(b, g, 1)
+        return g
+
+    def con_pullup(g):
+        pu = d.add("PULLUP")
+        d.connect(g, pu, 0)
+        return g
+
+    if cual == "PQ6":                       # X' (OD + pull-up); F = AND cableado de 3 NAND
+        xn = con_pullup(od(X, X))
+        fuentes = [od(xn, Z), od(X, Y), od(X, Z)]
+    else:                                   # LQ6: Z' y X' (OD + pull-up)
+        zn, xn = con_pullup(od(Z, Z)), con_pullup(od(X, X))
+        fuentes = [od(zn, xn), od(xn, Y), od(X, Z)]
+    for g in fuentes:
+        lab = d.add_label("F")
+        d.connect(g, lab, 0)
+    con_pullup(d.add_label("F"))
+    o = d.add_output()
+    lf = d.add_label("F")
+    d.connect(lf, o, 0)
+    assert not [h for h in d.drc() if h.gravedad == "error"]
+    vals = [d.evaluar5({X: m >> 2 & 1, Y: m >> 1 & 1, Z: m & 1})[o] for m in range(8)]
+    assert set(vals) <= {"0", "1"}, vals
+    unos = tuple(m for m in range(8) if vals[m] == "1")
+    sop = [s.expr for s in _qm("XYZ", unos, "sop").soluciones]
+    pos = [s.expr for s in _qm("XYZ", unos, "pos").soluciones]
+    return unos, sop, pos
+
+
+def _letra(motor, opciones):
+    hits = [k for k, v in opciones.items() if v == motor or (isinstance(motor, list) and v in motor)]
+    return hits[0] if len(hits) == 1 else "?"
+
+
+_OD_OPCIONES = {
+    # Opciones del enunciado (leídas de la imagen de la solución), en el formato del motor.
+    "PQ6-1": {"A": (0, 2, 4), "B": (3, 5, 7), "C": (1, 3, 5, 6, 7), "D": (0, 1, 2, 4, 6)},
+    "PQ6-2": {"A": "X*Y + X*Z + X'*Z", "B": "X'*Z' + Y'*Z'", "C": "Y*Z' + Y'*Z' + X'*Y'",
+              "D": "Z + X*Y"},
+    "PQ6-3": {"A": "(X + Z)*(Y + Z)", "B": "(X' + Y')*(X + Y)*(Y + Z')", "C": "Z'*(X' + Y')",
+              "D": "(X' + Z')*(Y' + Z')"},
+    # LQ6 1 da el conjunto OFF (ΠM): se compara con los ceros del motor.
+    "LQ6-1": {"A": (0, 2, 4), "B": (1, 4, 6), "C": (0, 2, 3, 5, 7), "D": (1, 3, 5, 6, 7)},
+    "LQ6-2": {"A": "X*Z' + X'*Y'*Z", "B": "X'*Z' + Y'*Z'", "C": "X'*Y + X'*Z' + X*Z",
+              "D": "Z + X*Y"},
+    "LQ6-3": {"A": "(X + Z)*(Y + Z)", "B": "(X + Y')*(X + Z)*(X' + Z')", "C": "Z'*(X' + Y')",
+              "D": "(X' + Z')*(Y' + Z')"},
+}
+
+
+def _purdue_od_respuesta(cid):
+    quiz, q = cid.split("-")
+    unos, sop, pos = _purdue_od(quiz)
+    ops = _OD_OPCIONES[cid]
+    if q == "1":
+        conjunto = unos if quiz == "PQ6" else tuple(m for m in range(8) if m not in unos)
+        return _letra(conjunto, ops)
+    exprs = {k: parse_expr(v) for k, v in ops.items()}
+    return _letra(sop if q == "2" else pos, exprs)
+
+
+def _maine_circuito(cubos, forma="sop"):
+    """Realización en dos niveles (inversores para los literales negados, AND-OR u OR-AND)
+    de una cubierta sobre A, B, C, en el motor ampliado."""
+    from academic_core.domain.digital.digital2.motor import Circuito, Puerta
+    c = Circuito()
+    for x in "ABC":
+        c.red(x, "0")
+        c.red(f"n{x}")
+        c.puerta(Puerta(f"inv{x}", "NOT", (x,), f"n{x}"))
+    terms = []
+    for k, cubo in enumerate(cubos):
+        lits = [x if v == "1" else f"n{x}" for x, v in zip("ABC", cubo) if v != "-"]
+        if forma == "pos":                       # suma: literal negado donde el cubo dice 1
+            lits = [f"n{x}" if v == "1" else x for x, v in zip("ABC", cubo) if v != "-"]
+        t = c.red(f"t{k}")
+        tipo = ("AND" if forma == "sop" else "OR") if len(lits) > 1 else "BUF"
+        c.puerta(Puerta(f"g{k}", tipo, tuple(lits), t))
+        terms.append(t)
+    c.red("f")
+    tipo = ("OR" if forma == "sop" else "AND") if len(terms) > 1 else "BUF"
+    c.puerta(Puerta("salida", tipo, tuple(terms), "f"))
+    return c
+
+
+def _maine_transicion(cubos, desde, hasta):
+    from academic_core.domain.digital.digital2.carreras import carreras
+    a = dict(zip("ABC", desde))
+    b = dict(zip("ABC", hasta))
+    return carreras(_maine_circuito(cubos), a, b, redes=["f"]).veredictos["f"]
+
+
+def _maine_dos_niveles(forma):
+    """«SOP can only have static-1 hazards / POS can only have static-0 hazards» y «only
+    circuits with more than two levels can have dynamic hazards»: comprobado para **todas**
+    las cubiertas de 1, 2 y 3 términos sobre A, B, C (2 951) y todos los cambios de una
+    variable."""
+    import itertools as it
+
+    from academic_core.domain.digital.digital2.carreras import carreras
+    cubos = ["".join(t) for t in it.product("01-", repeat=3) if "".join(t) != "---"]
+    tipos = set()
+    for n in (1, 2, 3):
+        for cub in it.combinations(cubos, n):
+            c = _maine_circuito(cub, forma)
+            for m in range(8):
+                for j in range(3):
+                    m2 = m ^ (1 << (2 - j))
+                    a = {x: str(m >> (2 - i) & 1) for i, x in enumerate("ABC")}
+                    b = {x: str(m2 >> (2 - i) & 1) for i, x in enumerate("ABC")}
+                    v = carreras(c, a, b, redes=["f"]).veredictos["f"]
+                    tipos.add((v.tipo, v.inicial if v.tipo == "estático" else None))
+    return tipos
+
+
+def _maine_a():
+    """Ejemplo: f = AC' + BC, ABC de 111 a 110: «momentary 0»."""
+    v = _maine_transicion(("1-0", "-11"), "111", "110")
+    return (v.tipo, v.inicial, v.origen) == ("estático", "1", "lógico")
+
+
+def _maine_b():
+    """Arreglo: añadir AB («hazard-free»); `riesgos_estaticos` propone ese término."""
+    from academic_core.domain.digital.boolean.hazards import riesgos_estaticos
+    sin = _maine_transicion(("1-0", "-11", "11-"), "111", "110").tipo == "ninguno"
+    arreglo = riesgos_estaticos(parse_expr("A*C' + B*C"), "ABC").arreglada()
+    return sin and arreglo == parse_expr("A*C' + B*C + A*B")
+
+
+def _maine_hay_dinamico_con_mas_niveles():
+    """La otra mitad: con más de dos niveles sí puede haberlo (f = x·(x' + x''), 3 niveles)."""
+    from academic_core.domain.digital.digital2.carreras import carreras
+    from academic_core.domain.digital.digital2.motor import Circuito, Puerta
+    c = Circuito()
+    c.red("x", "0")
+    for n in ("n1", "n2", "o", "f"):
+        c.red(n)
+    c.puerta(Puerta("inv1", "NOT", ("x",), "n1"))
+    c.puerta(Puerta("inv2", "NOT", ("n1",), "n2"))
+    c.puerta(Puerta("or", "OR", ("n1", "n2"), "o"))
+    c.puerta(Puerta("and", "AND", ("x", "o"), "f"))
+    return carreras(c, {"x": "0"}, {"x": "1"}).veredictos["f"].tipo == "dinámico"
+
+
 _DL5_CASOS = {
     "T06-P4A": _t06_p4a, "T06-P4B": _t06_p4b, "T06-P4C": _t06_p4c, "T06-P4D": _t06_p4d,
     "T06-P4E": _t06_p4e, "T06-P4F": _t06_p4f, "T06-P4G": _t06_p4g, "T11-A": _t11_a,
@@ -1578,6 +1735,19 @@ _DL5_CASOS = {
         {"W": (0, (50,)), "X": (0, (60, 80)), "Y": (1, (50, 80)), "Z": (0, (50, 60, 90)),
          "F": (0, (60, 90, 100))}),
     "PURDUE270-PH2-9": _purdue_ph2_9_riesgo,
+    # Quizzes 6 (práctica y laboratorio), 1–3: drenador abierto con pull-up (AND cableado).
+    "PURDUE270-PQ6-1": lambda: _purdue_od_respuesta("PQ6-1") == "A",
+    "PURDUE270-PQ6-2": lambda: _purdue_od_respuesta("PQ6-2") == "B",
+    "PURDUE270-PQ6-3": lambda: _purdue_od_respuesta("PQ6-3") == "C",
+    "PURDUE270-LQ6-1": lambda: _purdue_od_respuesta("LQ6-1") == "C",
+    "PURDUE270-LQ6-2": lambda: _purdue_od_respuesta("LQ6-2") == "A",
+    "PURDUE270-LQ6-3": lambda: _purdue_od_respuesta("LQ6-3") == "B",
+    # U. de Maine, ECE 275, notas de clase «Hazards» (ejemplo resuelto y afirmaciones).
+    "MAINE275-A": lambda: _maine_a(),
+    "MAINE275-B": lambda: _maine_b(),
+    "MAINE275-C-SOP": lambda: _maine_dos_niveles("sop") == {("ninguno", None), ("estático", "1")},
+    "MAINE275-C-POS": lambda: _maine_dos_niveles("pos") == {("ninguno", None), ("estático", "0")},
+    "MAINE275-D": _maine_hay_dinamico_con_mas_niveles,
     "PURDUE270-LHW5-6-ONDA": lambda: _purdue_onda(
         _PURDUE_AB, {"A": (1, (20, 90)), "B": (0, (30, 60)), "C": (0, (50, 80))},
         {"W": (0, (30, 100)), "X": (0, (40, 70)), "Y": (1, (40, 70)), "Z": (0, (80, 90)),

@@ -396,3 +396,89 @@ def test_entradas_no_validas_y_topes():
     with pytest.raises(DomainError):
         carreras(g, {"x": "0"}, {"x": "1"})
     assert MAX_ESTADOS >= 100_000
+
+
+# --------------------------------------------------------- retardos de transporte
+
+def _con_transporte(puertas_lista):
+    import functools
+
+    from academic_core.domain.digital.digital2 import motor as M
+    return functools.partial(M.Puerta, modelo="transporte")
+
+
+def _mux_or():
+    """n0 = MUX2(i1, i0, i1), n1 = OR(i1, n0): con transporte n1 puede cambiar 3 veces; con
+    retardos inerciales, como mucho 1 (contraejemplo encontrado al buscarlo)."""
+    c = Circuito()
+    for r in ("i0", "i1"):
+        c.red(r, "0")
+    c.red("n0")
+    c.red("n1")
+    c.puerta(Puerta("g0", "MUX2", ("i1", "i0", "i1"), "n0"))
+    c.puerta(Puerta("g1", "OR", ("i1", "n0"), "n1"))
+    return c
+
+
+def test_transporte_supera_al_inercial_y_la_cota_lo_cubre(monkeypatch):
+    import test_dl5_carreras as T
+
+    from academic_core.domain.digital.digital2.carreras import cambios_transporte
+    c = _mux_or()
+    a, b = {"i0": "0", "i1": "1"}, {"i0": "1", "i1": "0"}
+    assert carreras(c, a, b).veredictos["n1"].max_cambios == 1
+    assert cambios_transporte(c, a, b)["n1"] == 3
+    puertas = [(p.id, p.tipo, p.entradas, p.salida) for p in c.puertas.values()]
+    monkeypatch.setattr(T, "Puerta", _con_transporte(None))
+    tr = _simular(c, puertas, a, b, {"g0": (3, 3), "g1": (1, 1)}, {"i0": 0, "i1": 2})
+    assert len(cambios_efectivos(tr, "n1")) == 3                # se alcanza: la cota es justa aquí
+    monkeypatch.undo()
+    tr2 = _simular(c, puertas, a, b, {"g0": (3, 3), "g1": (1, 1)}, {"i0": 0, "i1": 2})
+    assert len(cambios_efectivos(tr2, "n1")) <= 1               # inercial: se filtra
+
+
+@pytest.mark.parametrize("semilla", range(4))
+def test_ninguna_simulacion_de_transporte_supera_la_cota(semilla, monkeypatch):
+    import test_dl5_carreras as T
+
+    from academic_core.domain.digital.digital2.carreras import cambios_transporte
+    monkeypatch.setattr(T, "Puerta", _con_transporte(None))
+    rng = random.Random(300 + semilla)
+    for _ in range(20):
+        n_in = rng.choice((2, 3))
+        c, puertas = _aleatorio(rng, n_in, rng.choice((2, 3, 4, 5)))
+        a, b = _transicion(rng, n_in)
+        g, w = cambios_transporte(c, a, b), cambios_transporte(c, a, b, "puertas_y_cables")
+        inercial = carreras(c, a, b)
+        for r, v in inercial.veredictos.items():
+            assert g[r] >= v.max_cambios and w[r] >= g[r]       # transporte ⊇ inercial
+        for _ in range(5):
+            ret = {x[0]: (d := rng.randint(0, 6), d) for x in puertas}
+            des = {e: rng.randint(0, 4) for e in a}
+            cab = {(x[0], k): rng.randint(0, 5) for x in puertas for k in range(len(x[2]))}
+            tr = _simular(c, puertas, a, b, ret, des)
+            tr2 = _simular(c, puertas, a, b, ret, des, cab)
+            for r in g:
+                if r.startswith("n"):
+                    assert len(cambios_efectivos(tr, r)) <= g[r]
+                    assert len(cambios_efectivos(tr2, r)) <= w[r]
+
+
+def test_cota_de_transporte_errores():
+    from academic_core.domain.digital.digital2.carreras import cambios_transporte
+    with pytest.raises(ValidationError):
+        cambios_transporte(_latch_nor(), {"s": "0", "r": "0"}, {"s": "1", "r": "0"})
+    with pytest.raises(ValidationError):
+        cambios_transporte(_mux_or(), {"i0": "0", "i1": "1"}, {"i0": "1", "i1": "0"}, "otro")
+
+
+def test_cota_de_transporte_distingue_cables_ideales():
+    """XOR(x, x) = 0: con cables ideales los dos pines cambian a la vez (0 cambios); con
+    retardo en cada pin pueden llegar separados y la salida da un impulso (2 cambios)."""
+    from academic_core.domain.digital.digital2.carreras import cambios_transporte
+    c = Circuito()
+    c.red("x", "0")
+    c.red("y")
+    c.puerta(Puerta("g", "XOR", ("x", "x"), "y"))
+    assert cambios_transporte(c, {"x": "0"}, {"x": "1"})["y"] == 0
+    assert cambios_transporte(c, {"x": "0"}, {"x": "1"}, "puertas_y_cables")["y"] == 2

@@ -72,7 +72,7 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
     # Los mismos rótulos que ``digital-design/1`` (sin importar la capa de aplicación).
     INPUT, OUTPUT, CONST0, CONST1 = "INPUT", "OUTPUT", "CONST0", "CONST1"
     GATES = ("NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR", "BUFIF1", "BUFIF0")
-    BUS = "BUS"
+    BUS, PULLUP = "BUS", "PULLUP"
     retardos = dict(retardos or {})
     src = {(d, p): s for s, d, p in wires}
     c = Circuito()
@@ -80,11 +80,13 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
     # Buffers que alimentan un bus: su salida es la red del bus.
     red_de = {s: d for s, d, _p in wires if elements.get(d, {}).get("type") == BUS}
     for s, b in red_de.items():
-        if elements.get(s, {}).get("type") not in ("BUFIF1", "BUFIF0"):
-            raise ValidationError(f"{b}: {s} no es de tres estados y comparte la red")
+        e = elements.get(s, {})
+        if e.get("type") not in ("BUFIF1", "BUFIF0") and e.get("od") is not True:
+            raise ValidationError(f"{b}: {s} no es de tres estados ni de drenador abierto y "
+                                  "comparte la red")
     for eid, e in elements.items():
         t = e["type"]
-        if t == OUTPUT:
+        if t in (OUTPUT, PULLUP):
             continue
         if t == INPUT:
             # Igual que ``DigitalDesign.build``: ALTO solo si es constante a ALTO.
@@ -114,7 +116,12 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
             r = retardos.get(eid, e.get("retardo", retardo))
             tplh, tphl = (r, r) if not isinstance(r, (tuple, list)) else r
             extra = {"tcd": contaminacion, "laxa": laxa} if modelo == "ventana" else {}
-            c.puerta(Puerta(f"c_{eid}", t, ins, red_de.get(eid, eid), tplh, tphl, modelo, **extra))
+            c.puerta(Puerta(f"c_{eid}", t, ins, red_de.get(eid, eid), tplh, tphl, modelo,
+                            od=e.get("od") is True, **extra))
+        elif t == PULLUP:
+            if (eid, 0) not in src:
+                raise ValidationError(f"{eid}: resistencia de pull-up sin conectar")
+            c.pullup(red_de.get(src[(eid, 0)], src[(eid, 0)]))
         elif t == OUTPUT:
             if (eid, 0) not in src:
                 raise ValidationError(f"{eid}: salida sin conectar")

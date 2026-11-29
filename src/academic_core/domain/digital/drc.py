@@ -37,8 +37,8 @@ DRC-10    Lógica redundante                             info        hecha: patr
                                                                     una entrada
 DRC-11    Pin fuera del rango de la puerta / tipo       error       hecha (extra)
           desconocido
-DRC-13    Buffer de tres estados (``BUFIF1``/``BUFIF0``) info        DL-5: el circuito solo se
-          o bus resuelto (``BUS``)                                  simula en el motor ampliado
+DRC-13    Tres estados (``BUFIF1``/``BUFIF0``), bus     info        DL-5: el circuito solo se
+          (``BUS``), drenador abierto o pull-up                     simula en el motor ampliado
                                                                     (no define una función 0/1)
 ========  ============================================  ==========  ==================
 """
@@ -60,6 +60,21 @@ GATES = tuple(k.value for k in GateKind)
 #: que une varias salidas de tres estados en una red (lo crea el aplanado de etiquetas).
 TRISTATE = ("BUFIF1", "BUFIF0")
 BUS = "BUS"
+#: DL-5: resistencia de pull-up (un pin, el de la red que sube a 1 cuando nadie la fija).
+PULLUP = "PULLUP"
+
+
+def comparte_red(e) -> bool:
+    """¿Puede esta fuente compartir red con otras? Tres estados o drenador abierto."""
+    return isinstance(e, Mapping) and (e.get("type") in TRISTATE
+                                       or (e.get("type") in GATES and e.get("od") is True))
+
+
+def cinco_valores(elements: Mapping[str, Mapping]) -> list[str]:
+    """Elementos que hacen que el circuito no defina una función 0/1 por sí mismo (tres
+    estados, drenador abierto, pull-up, bus compartido): solo el motor ampliado los simula."""
+    return sorted(k for k, e in elements.items() if isinstance(e, Mapping) and (
+        e.get("type") in (*TRISTATE, BUS, PULLUP) or e.get("od") is True))
 MODES = ("const", "toggle", "pattern")
 DEFAULT_MAX_FANOUT = 8
 #: Tope de entradas por puerta de digital-design/1 (``MAX_ARITY`` del editor; el
@@ -116,6 +131,9 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                 add(Hallazgo("aviso", "DRC-05", str(eid), "entrada sin estímulo válido",
                              "elige un modo: const, toggle o pattern"))
         elif kind in GATES:
+            if "od" in e and not isinstance(e["od"], bool):
+                add(Hallazgo("error", "DRC-11", str(eid), f"drenador abierto no válido {e['od']!r}",
+                             "usa sí o no"))
             n = e.get("n")
             lo, hi = ARITY_RANGE[GateKind(kind)]
             hi = min(hi, DESIGN_MAX_ARITY)
@@ -137,7 +155,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                 continue
             gates[eid] = (kind, n)
             pins[eid] = n
-        elif kind == OUTPUT:
+        elif kind in (OUTPUT, PULLUP):
             pins[eid] = 1
         elif kind in CONSTS:
             pass
@@ -186,11 +204,14 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
         src_of[(d, p)] = s
         fanout[s] = fanout.get(s, 0) + 1
 
-    # DRC-01 en las salidas explícitas
+    # DRC-01 en las salidas explícitas (y en las resistencias de pull-up)
     for oid in sorted(set(pins) - set(gates)):
         if src_of.get((oid, 0)) is None:
-            add(Hallazgo("error", "DRC-01", oid, "salida sin conectar",
-                         "conecta la puerta (o la entrada) que debe mostrar"))
+            es_pu = isinstance(elements.get(oid), Mapping) and elements[oid].get("type") == PULLUP
+            add(Hallazgo("error", "DRC-01", oid,
+                         "resistencia de pull-up sin conectar" if es_pu else "salida sin conectar",
+                         "conéctala a la red que debe subir a 1" if es_pu
+                         else "conecta la puerta (o la entrada) que debe mostrar"))
 
     # DRC-01, DRC-09, DRC-10
     for gid, (kind, n) in sorted(gates.items()):
@@ -202,10 +223,11 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
         conn = [s for s in ins if s is not None]
         if kind == BUS:
             for s in conn:
-                if gates.get(s, ("",))[0] not in TRISTATE:
+                if not comparte_red(elements.get(s)):
                     add(Hallazgo("error", "DRC-03", gid, f"la red {gid} une varias fuentes y "
-                                 f"{s} no es de tres estados: cortocircuito",
-                                 "solo varias salidas de tres estados pueden compartir una red"))
+                                 f"{s} no es de tres estados ni de drenador abierto: cortocircuito",
+                                 "solo salidas de tres estados o de drenador abierto pueden "
+                                 "compartir una red"))
             continue
         if kind in TRISTATE:
             continue
@@ -232,7 +254,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                                      "simplifica: x·x' = 0, x + x' = 1"))
 
     # DRC-02, DRC-02b y DRC-06
-    con_salidas = len(pins) > len(gates)
+    con_salidas = any(isinstance(e, Mapping) and e.get("type") == OUTPUT for e in elements.values())
     for eid, e in sorted(elements.items(), key=lambda kv: str(kv[0])):
         tipo = e.get("type") if isinstance(e, Mapping) else None
         if tipo == INPUT and fanout.get(eid, 0) == 0:
@@ -260,10 +282,10 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                          "bucle combinacional entre " + ", ".join(comp),
                          "rompe la realimentación (no hay biestables hasta DL-8)"))
 
-    tres = sorted(g for g, (k, _) in gates.items() if k in TRISTATE)
+    tres = cinco_valores(elements)
     if tres:
-        add(Hallazgo("info", "DRC-13", tres[0], f"tres estados en {', '.join(tres[:6])}: el "
-                     "circuito puede dejar redes en Z o en conflicto (X)",
+        add(Hallazgo("info", "DRC-13", tres[0], f"tres estados, drenador abierto o pull-up en "
+                     f"{', '.join(tres[:6])}: el circuito puede dejar redes en Z o en conflicto (X)",
                      "simúlalo en «Temporización» (motor ampliado); la tabla de verdad, la "
                      "equivalencia y el motor certificado no lo admiten"))
 

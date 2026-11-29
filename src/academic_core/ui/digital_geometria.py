@@ -77,7 +77,7 @@ def pines_locales(e: dict) -> list[Point]:
     _w, h = tamano_local(e)
     if t in GATES or t == E.JOIN:
         return [(0.0, p + 1.0) for p in range(E.num_pines(e))]
-    if t in ("OUTPUT", E.LABEL, E.SPLIT):
+    if t in ("OUTPUT", E.LABEL, E.SPLIT, E.PULLUP):
         return [(0.0, h / 2)]
     return []
 
@@ -100,7 +100,7 @@ def salidas(e: dict) -> list[tuple[str | None, Point]]:
     t = e["type"]
     if t == E.SPLIT:
         return [(f".{k}", salida(e, k)) for k in range(E.anchura(e))]
-    if t in ("OUTPUT", E.NOTE):
+    if t in ("OUTPUT", E.NOTE, E.PULLUP):
         return []
     return [(None, salida(e))]
 

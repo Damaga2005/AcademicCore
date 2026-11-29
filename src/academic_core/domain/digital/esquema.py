@@ -24,9 +24,15 @@ JOIN        Une ``width`` bits (pin k = bit k) en  desaparece
             un bus
 NOTE        Texto libre                            se ignora
 BUFIF1/0    Buffer de tres estados (DL-5): pin 0   se conserva; varias salidas de
-            dato, pin 1 habilitación (activa a 1   tres estados en etiquetas con
-            o a 0); deshabilitado da ``Z``         el mismo nombre se unen en un
+            dato, pin 1 habilitación (activa a 1   tres estados (o de drenador
+            o a 0); deshabilitado da ``Z``         abierto) en etiquetas con el
+                                                   mismo nombre se unen en un
                                                    nodo plano ``BUS``
+PULLUP      Resistencia a 1 (DL-5), un pin: la     se conserva (un pin)
+            red que recibe sube a 1 si nadie la
+            fija
+``od``      En una puerta: drenador abierto (solo  se conserva
+            tira a 0; donde daría 1, ``Z``)
 ==========  =====================================  ===============================
 
 Todos admiten ``rot`` (0, 90, 180, 270) y ``flip`` (bool), que solo cambian el
@@ -60,15 +66,17 @@ from academic_core.domain.digital.drc import (
     GATES,
     INPUT,
     OUTPUT,
+    PULLUP,
     TRISTATE,
     Hallazgo,
+    comparte_red,
 )
 
 SCHEMA_V1 = "digital-design/1"
 SCHEMA_V2 = "digital-design/2"
 LABEL, SPLIT, JOIN, NOTE = "LABEL", "SPLIT", "JOIN", "NOTE"
 WIRING = (LABEL, SPLIT, JOIN)
-TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, *TRISTATE, LABEL, SPLIT, JOIN, NOTE)
+TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, *TRISTATE, PULLUP, LABEL, SPLIT, JOIN, NOTE)
 TIPOS_V1 = (INPUT, *GATES)
 ROTS = (0, 90, 180, 270)
 MAX_BUS = 32
@@ -92,7 +100,7 @@ def num_pines(e: Mapping) -> int:
         return n if isinstance(n, int) and not isinstance(n, bool) else 0
     if t in TRISTATE:
         return 2
-    if t in (OUTPUT, LABEL, SPLIT):
+    if t in (OUTPUT, LABEL, SPLIT, PULLUP):
         return 1
     if t == JOIN:
         return anchura(e)
@@ -211,9 +219,9 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
     compartidas: dict[str, list[str]] = {}
 
     def de_tres_estados(lab: str) -> bool:
+        """¿La fuente de la etiqueta puede compartir red (tres estados o drenador abierto)?"""
         s0 = src.get((lab, 0))
-        return (s0 in elements and isinstance(elements[s0], Mapping)
-                and elements[s0].get("type") in TRISTATE)
+        return s0 in elements and comparte_red(elements[s0])
 
     for eid in sorted(labels):
         if (eid, 0) in src:
@@ -225,7 +233,8 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
                 add(Hallazgo("error", "DRC-03", eid, f"la red «{net}» tiene dos fuentes "
                              f"({driver[net]} y {eid}): cortocircuito",
                              "deja una sola etiqueta con cable de entrada por nombre, o "
-                             "usa solo buffers de tres estados como fuentes"))
+                             "usa solo buffers de tres estados o puertas de drenador abierto "
+                             "como fuentes"))
             else:
                 driver[net] = eid
     leidas = {str(s) for (_d, _p), s in src.items()}
@@ -345,7 +354,7 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
 
     for eid, e in elements.items():
         t = e.get("type") if isinstance(e, Mapping) else None
-        if t in GATES or t in TRISTATE or t == OUTPUT:
+        if t in GATES or t in TRISTATE or t in (OUTPUT, PULLUP):
             if eid in malos:
                 continue
             for p in range(num_pines(e)):

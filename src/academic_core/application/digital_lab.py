@@ -621,7 +621,11 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
     retardo (DL-5, ``carreras``): cuántas veces puede cambiar cada salida, si el riesgo es
     estático o dinámico y si es de función o lógico, con un orden de cambios que lo produce.
     ``desde``/``hasta``: ``A=0, B=1``; las entradas que no se escriben en ``hasta`` no cambian."""
-    from academic_core.domain.digital.digital2.carreras import carreras, ternario
+    from academic_core.domain.digital.digital2.carreras import (
+        cambios_transporte,
+        carreras,
+        ternario,
+    )
     from academic_core.domain.digital.digital2.puente import desde_plano
     els, wires = diseno.datos_planos()
     c, alias = desde_plano(els, wires)
@@ -664,8 +668,16 @@ def analizar_transicion(diseno, desde: str, hasta: str, modelo: str = "puertas")
             lineas.append(f"⚠ {n}: riesgo {v.tipo} ({'de función' if v.origen == 'función' else 'lógico'})"
                           f" ({v.inicial} → {fin_}, hasta {v.max_cambios} cambios); se produce si "
                           f"cambian en este orden: {pasos}")
-    lineas.append("Máximo exacto en el modelo elegido (todos los órdenes de cambio, cualquier "
-                  "retardo). Valor final por simulación ternaria de Eichelberger (conservadora): "
+    try:
+        tr = cambios_transporte(c, a, b, modelo)
+    except ValidationError:                     # con realimentación no se calcula
+        tr = None
+    if tr is not None:
+        lineas.append("Con retardos de transporte (no filtran impulsos), cota de cambios: "
+                      + ", ".join(f"{nombre_red[r]} ≤ {tr[r]}" for r in inf.veredictos))
+    lineas.append("Máximo exacto en el modelo elegido con retardos inerciales (todos los "
+                  "órdenes de cambio, cualquier retardo). Valor final por simulación ternaria "
+                  "de Eichelberger (conservadora): "
                   + ", ".join(f"{nombre_red[r]} = {fin[r]}" for r in inf.veredictos))
     return "\n".join(lineas)
 

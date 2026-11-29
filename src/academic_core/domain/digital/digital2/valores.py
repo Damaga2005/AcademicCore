@@ -107,6 +107,13 @@ def puerta(tipo: str, entradas) -> str:
     return no(r) if tipo in ("NAND", "NOR", "XNOR") else r
 
 
+def drenador_abierto(v: str) -> str:
+    """Salida de drenador abierto: el transistor solo tira a ``0``; donde la lógica daría
+    ``1`` la salida queda flotando (``Z``). ``X`` y ``U`` se conservan."""
+    v = valor(v)
+    return "Z" if v == "1" else v
+
+
 def triestado(tipo: str, d, en) -> str:
     d, en = valor(d), valor(en)
     if tipo == "BUFIF0":

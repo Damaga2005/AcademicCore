@@ -146,6 +146,20 @@ estado inicial estable desde antes del cronograma, en la prueba todo se desplaza
 | https://engineering.purdue.edu/~meyer/DDU270/Homework/PDF/PH2_soln.pdf | Deberes de práctica del módulo 2 (sol.), 9, pág. 8: cronograma y «static 1 hazard» | `4e28efb86737a38757cbccf835e6df2d4a07214bd2a965e4dcdc018aed8926fc` |
 | https://engineering.purdue.edu/~meyer/DDU270/Homework/PDF/LHW5_soln.pdf | Deberes 5 (sol.), 6, pág. 5: cronograma manuscrito y «static 1 hazard» | `8b9dc95c3c49299b0b917751e57a281c801ef28c1fcb512888cf09ab8af53d71` |
 
+Quinta vuelta de DL-5 (2026-11-29): del mismo curso de Purdue, las preguntas 1–3 de los dos
+quizzes 6 (puertas NAND de **drenador abierto** con resistencias de pull-up y salidas unidas:
+AND cableado), que antes estaban excluidas, y de la Universidad de Maine, **ECE 275**, notas
+de clase «Hazards» (un ejemplo resuelto y tres afirmaciones generales). En el Lab Quiz 6 las
+puertas no llevan el rótulo «OD», pero sus salidas están unidas con pull-up: que sean de
+drenador abierto es lectura **nuestra** (en el Practice Quiz 6 sí van rotuladas). El pin 2 de
+la puerta superior del Lab Quiz 6 viene del nodo X' (salida 11), leído en la imagen ampliada.
+Las afirmaciones de Maine se comprueban en un alcance finito declarado (todas las cubiertas de
+1–3 términos sobre 3 variables), no en general.
+
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://web.eece.maine.edu/eason/ece275/classnotes200925-hazards.pdf | Maine ECE 275, notas «Hazards»: f = AC' + BC al pasar ABC de 111 a 110 («momentary 0»), arreglo con AB («hazard-free»), «SOP can only have static-1 hazards», «POS can only have static-0 hazards», «only circuits with more than two levels can have dynamic hazards» | `688e25175799256c1cd61ba8c1934a2475a43b0eb0de262ab4a8024dcd5aa668` |
+
 **Nota sobre el modelo de retardo.** Las soluciones razonan con el retardo del inversor (el
 cronograma de PQ6 lo dibuja) y cables ideales; con ese modelo («puertas») el motor da las
 cuatro respuestas oficiales. Con retardo también en los cables, el motor encuentra riesgo en
@@ -244,11 +258,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 269 |
-| Con soporte y coinciden | 267 |
+| En el alcance | 280 |
+| Con soporte y coinciden | 278 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 24 grupos |
+| Excluidos (§4) | 23 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -560,6 +574,17 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `PURDUE270-PH2-9-ONDA` | Purdue ECE 270, deberes de práctica del módulo 2, 9 | F = A'B + B'C con dos inversores, dos AND y una OR de 10 ns; A baja, B y C suben en 40; B baja en 70 | W: 50; X: 60–80; Y: 0 en 50–80; Z: 50–60 y desde 90; F: 1 desde 60, baja en 90–100 | los mismos instantes en las cinco redes | DL-5 motor ampliado | coincide |
 | `PURDUE270-PH2-9` | lo mismo, «identify the hazard» | cambio de B (1 → 0) con A = 0 y C = 1 → `carreras` | static 1 hazard | riesgo estático (lógico) 1 → 1 | DL-5 riesgos (carreras) | coincide |
 | `PURDUE270-LHW5-6-ONDA` | Purdue ECE 270 (2019), deberes 5, 6 | el mismo circuito; A baja en 20 y sube en 90, B sube en 30 y baja en 60, C sube en 50 y baja en 80 | W: 30–100; X: 40–70; Y: 0 en 40–70; Z: 80–90; F: 50–80 y 90–100 (static 1 hazard) | los mismos instantes en las cinco redes | DL-5 motor ampliado | coincide |
+| `PURDUE270-PQ6-1` | Purdue ECE 270 (2019), Practice Quiz 6, 1 | X' con NAND OD y pull-up; F = AND cableado de NAND(X', Z), NAND(X, Y), NAND(X, Z) con pull-up, dibujado en el editor → `evaluar5` en las 8 entradas | (A) Σ(0,2,4) | ON = {0, 2, 4} | DL-5 motor ampliado (drenador abierto) | coincide |
+| `PURDUE270-PQ6-2` | lo mismo, 2 | SOP mínima de la tabla del motor (Quine-McCluskey) | (B) X'·Z' + Y'·Z' | (B) entre las mínimas | DL-5 motor ampliado (drenador abierto) | coincide |
+| `PURDUE270-PQ6-3` | lo mismo, 3 | POS mínima | (C) Z'·(X'+Y') | (C) entre las mínimas | DL-5 motor ampliado (drenador abierto) | coincide |
+| `PURDUE270-LQ6-1` | Purdue ECE 270 (2019), Lab Quiz 6, 1 | Z' y X' con NAND OD y pull-up; F = AND cableado de NAND(Z', X'), NAND(X', Y), NAND(X, Z) | (C) Π(0,2,3,5,7) | OFF = {0, 2, 3, 5, 7} | DL-5 motor ampliado (drenador abierto) | coincide |
+| `PURDUE270-LQ6-2` | lo mismo, 2 | SOP mínima | (A) X·Z' + X'·Y'·Z | (A) entre las mínimas | DL-5 motor ampliado (drenador abierto) | coincide |
+| `PURDUE270-LQ6-3` | lo mismo, 3 | POS mínima | (B) (X+Y')·(X+Z)·(X'+Z') | (B) entre las mínimas | DL-5 motor ampliado (drenador abierto) | coincide |
+| `MAINE275-A` | Maine ECE 275, notas «Hazards», ejemplo | f = AC' + BC en dos niveles; ABC de 111 a 110 → `carreras` | «momentary 0» (riesgo estático de 1) | riesgo estático (lógico) 1 → 1 | DL-5 riesgos (carreras) | coincide |
+| `MAINE275-B` | lo mismo, arreglo | f = AC' + BC + AB; misma transición; y `riesgos_estaticos` de AC' + BC | «solid 1», «hazard-free»; añadir AB | sin riesgo; arreglo AC' + BC + AB | DL-5 riesgos | coincide |
+| `MAINE275-C-SOP` | lo mismo, afirmación | todas las SOP de 1–3 términos sobre A, B, C, todos los cambios de una variable | «SOP can only have static-1 hazards» | solo «ninguno» o «estático de 1» | DL-5 riesgos (carreras) | coincide |
+| `MAINE275-C-POS` | lo mismo, afirmación | lo mismo en POS | «POS can only have static-0 hazards» | solo «ninguno» o «estático de 0» | DL-5 riesgos (carreras) | coincide |
+| `MAINE275-D` | lo mismo, afirmación | dos niveles (lo anterior, sin dinámicos) y f = x·(x' + x'') en tres niveles | «only circuits with more than two levels can have dynamic hazards» | ningún dinámico en dos niveles; dinámico en el de tres | DL-5 riesgos (carreras) | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -605,7 +630,6 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | UBC quiz 2, 1 | probabilidad de error con ruido gaussiano: no es de este laboratorio |
 | UCSD CSE 123 HW1, 2–6 y 8 | tiempos de red, Shannon, capas y entramado HDLC: fuera del laboratorio (en 6 las formas de onda no vienen dibujadas en la solución) |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
-| Purdue ECE 270 (2019), Practice Quiz 6 y Lab Quiz 6, 1–3 | puertas de drenador abierto con resistencia de pull-up (AND cableado): el editor y el motor no tienen ese elemento |
 
 ## 5. Pendiente
 

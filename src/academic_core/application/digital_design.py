@@ -42,6 +42,7 @@ LABEL, SPLIT, JOIN, NOTE = E.LABEL, E.SPLIT, E.JOIN, E.NOTE
 GATES = tuple(k.value for k in GateKind)
 #: DL-5: buffers de tres estados (solo en el motor ampliado; no van a ``build()``).
 TRISTATE = E.TRISTATE
+PULLUP = E.PULLUP
 #: Elementos que el editor admite (DL-3, §6.3: ≥ 5 000 con desplazamiento fluido). El
 #: motor certificado admite ``MAX_NETS`` redes: ``build()`` lo comprueba tras aplanar.
 MAX_ELEMENTS = 5000
@@ -151,7 +152,32 @@ class DigitalDesign:
             return self.add_split(4, x, y)
         if kind == JOIN:
             return self.add_join(4, x, y)
+        if kind == PULLUP:
+            return self.add_pullup(x, y)
+        if kind.endswith("_OD") and kind[:-3] in GATES:     # puerta de drenador abierto
+            eid = self.add_gate(kind[:-3], x, y)
+            self.set_od(eid)
+            return eid
         return self.add_gate(kind, x, y)
+
+    def add_pullup(self, x: int = 0, y: int = 0) -> str:
+        """Resistencia de pull-up (DL-5): su pin se conecta a la red que sube a 1."""
+        eid = self._new_id("pullup")
+        self.elements[eid] = {"type": PULLUP, "x": x, "y": y}
+        return eid
+
+    def set_od(self, gid: str, on: bool = True) -> None:
+        """Drenador abierto en una puerta (DL-5): solo tira a 0; donde daría 1 deja la red
+        flotando. Varias puertas así pueden compartir red (AND cableado con un pull-up)."""
+        g = self._el(gid)
+        if g["type"] not in GATES:
+            raise _bad("solo las puertas lógicas pueden ser de drenador abierto")
+        if not isinstance(on, bool):
+            raise _bad("drenador abierto: sí o no")
+        if on:
+            g["od"] = True
+        else:
+            g.pop("od", None)
 
     def set_width(self, eid: str, width: int) -> None:
         e = self._el(eid)
@@ -408,6 +434,8 @@ class DigitalDesign:
                     self.set_width(eid, e["width"])
             elif t in GATES or t in TRISTATE:
                 self.set_arity(eid, int(e["n"]))
+                if "od" in e and (e["od"] is not True or t in TRISTATE):
+                    raise _bad(f"drenador abierto no válido en {eid}")
                 if "retardo" in e:
                     r = e["retardo"]
                     if not (isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r)):
@@ -420,7 +448,7 @@ class DigitalDesign:
                 self.set_net(eid, e.get("net"))
             elif t == NOTE:
                 self.set_text(eid, e.get("text", ""))
-            elif t not in (CONST0, CONST1):
+            elif t not in (CONST0, CONST1, PULLUP):
                 raise _bad(f"tipo desconocido en {eid}")
             if e.get("rot", 0) not in E.ROTS or not isinstance(e.get("flip", False), bool):
                 raise _bad(f"giro o volteo no válido en {eid}")
@@ -442,15 +470,17 @@ class DigitalDesign:
         return a.elements, a.wires
 
     def tiene_tres_estados(self) -> bool:
-        return any(e.get("type") in TRISTATE for e in self.elements.values())
+        """¿Usa tres estados, drenador abierto o pull-up? (solo el motor ampliado lo simula)."""
+        from academic_core.domain.digital.drc import cinco_valores
+        return bool(cinco_valores(self.elements))
 
     def problems(self) -> list[str]:
         a = self.plano()
         out = [f"{h.elemento}: {h.mensaje}" for h in a.errores]
         els = a.elements
         if self.tiene_tres_estados():
-            out.append("tiene buffers de tres estados: el motor certificado no los admite; "
-                       "simúlalo en «Temporización» (motor ampliado)")
+            out.append("tiene tres estados, drenador abierto o pull-up: el motor certificado no "
+                       "los admite; simúlalo en «Temporización» (motor ampliado)")
         if not any(e["type"] in GATES or e["type"] == OUTPUT for e in els.values()):
             out.append("añade al menos una puerta")
         src = {(d, p) for _s, d, p in a.wires}

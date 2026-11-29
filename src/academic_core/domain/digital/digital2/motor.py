@@ -8,7 +8,10 @@ Modelo (declarado):
 
 - **Conductores.** Cada puerta, buffer de tres estados, constante o estímulo es un
   conductor de una red; una red puede tener varios y su valor es ``resolver`` de todos.
-  Una red sin conductores vale ``Z``.
+  Una red sin conductores vale ``Z``. Una puerta de **drenador abierto** (``od``) solo tira
+  a ``0``: donde daría ``1`` deja ``Z``. Una red con **pull-up** vale ``1`` cuando nadie la
+  fija (IEEE 1164: ``resolved`` con ``H`` débil y lectura ``to_X01``; aquí sin valores
+  débiles, solo esa regla).
 - **Retardos.** Cada puerta tiene ``tplh`` (hacia ``1``) y ``tphl`` (hacia ``0``); hacia
   ``X``, ``U`` o ``Z`` usa el menor de los dos (el cambio a desconocido se ve cuanto antes).
   Retardo 0 = ciclos delta en el mismo instante.
@@ -94,6 +97,7 @@ class Puerta:
     modelo: str = "inercial"
     tcd: Decimal | None = None   # solo «ventana»: retardo de contaminación
     laxa: bool = False           # solo «ventana»: puerta laxa (lenient)
+    od: bool = False             # drenador abierto: donde daría 1 deja la red en Z
 
     def __post_init__(self):
         _id(self.id, "la puerta")
@@ -117,11 +121,14 @@ class Puerta:
             raise _bad(f"{self.id}: tcd y laxa solo valen con el modelo «ventana»")
         if self.tipo in V.PUERTAS:
             V.puerta(self.tipo, ["0"] * len(self.entradas))     # valida la aridad
+        if self.od and self.tipo not in V.PUERTAS:
+            raise _bad(f"{self.id}: el drenador abierto es para puertas, no para {self.tipo}")
 
     def evaluar(self, ins) -> str:
         if self.tipo in V.TRIESTADO:
             return V.triestado(self.tipo, *ins)
-        return V.puerta(self.tipo, ins)
+        v = V.puerta(self.tipo, ins)
+        return V.drenador_abierto(v) if self.od else v
 
     @property
     def tpd(self) -> Decimal:
@@ -156,6 +163,15 @@ class Circuito:
     redes: dict[str, str] = field(default_factory=dict)          # red → valor inicial
     puertas: dict[str, Puerta] = field(default_factory=dict)
     estimulos: dict[str, Estimulo] = field(default_factory=dict)
+    pullups: set[str] = field(default_factory=set)               # redes con resistencia a 1
+
+    def pullup(self, rid: str) -> str:
+        """Resistencia de pull-up en la red: si ningún conductor la fija (todos en ``Z``, o
+        ninguno), vale ``1`` (el ``H`` débil de IEEE 1164 leído con ``to_X01``)."""
+        if rid not in self.redes:
+            raise _bad(f"la red {rid} no existe")
+        self.pullups.add(rid)
+        return rid
 
     def red(self, rid: str, inicial="U") -> str:
         _id(rid, "la red")
@@ -335,7 +351,8 @@ class Simulador:
             self._programar(t, p.id, nuevo)
 
     def _resolver(self, red: str) -> str:
-        return V.resolver([self._aporte[c] for c in self._por_red[red] if c in self._aporte])
+        v = V.resolver([self._aporte[c] for c in self._por_red[red] if c in self._aporte])
+        return "1" if v == "Z" and red in self.c.pullups else v
 
     # -- arranque y pasos ------------------------------------------------------------------------
     def _arrancar(self) -> None:
@@ -346,8 +363,11 @@ class Simulador:
             for c in cs:                       # el aporte inicial de cada conductor es el de su red
                 self._aporte[c] = self.c.redes[r]
         for r in self.c.redes:
-            if self._por_red[r]:
+            if self._por_red[r] or r in self.c.pullups:
                 self.valor[r] = self._resolver(r)
+                if self.valor[r] != self.c.redes[r]:   # p. ej. el pull-up sube una red en Z
+                    self._cambios[r].append((Decimal(0), self.valor[r]))
+                    self._ultimo[r] = Decimal(0)
         for p in sorted(self.c.puertas.values(), key=lambda p: p.id):
             self._reevaluar(p)
         for e in sorted(self.c.estimulos.values(), key=lambda e: e.id):

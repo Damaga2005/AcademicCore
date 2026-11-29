@@ -19,13 +19,13 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 
 | Comando | Resultado |
 |---|---|
-| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_*.py -p no:cacheprovider` | 205 passed (carreras 20, motor 148, riesgos 10, tres estados 10, «Temporización» 9, VCD 8; cuarta vuelta) |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 298 passed, 2 xfailed (las 2 discrepancias de siempre); 24 casos de DL-5 (12 de Purdue ECE 270) |
-| Todo el laboratorio digital, `tests/test_dl*.py` (27 ficheros, `-n 4`, offscreen) | 1108 passed, 2 xfailed (cuarta vuelta; 1082 en la tercera) |
-| Otras pruebas que usan el editor y el DRC (`test_digital_editor.py`, `test_circuits_ci16_*.py`) | 295 passed |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl5_*.py -p no:cacheprovider` | 215 passed (quinta vuelta; 205 en la cuarta) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 309 passed, 2 xfailed (las 2 discrepancias de siempre); 35 casos de DL-5 (12 de 6.004, 18 de Purdue, 5 de Maine) |
+| Todo el laboratorio digital, `tests/test_dl*.py` (27 ficheros, `-n 4`, offscreen) | 1130 passed, 2 xfailed (quinta vuelta; 1108 en la cuarta) |
+| Motor certificado y otras pruebas del editor y del DRC (`test_f8q*.py`, `test_digital_editor.py`, `test_circuits_ci16_*.py`) | 872 passed |
 | Motor certificado, `tests/test_f8q*.py` (8 ficheros, `-n 4`) | 577 passed; `git diff -- src/academic_core/domain/circuits` vacío |
 | `ruff check` de los ficheros nuevos y tocados | limpio |
-| Mutaciones manuales (§3) | 13 de 13, 7 de 7, 8 de 11 (3 equivalentes) y 11 de 11 en la cuarta |
+| Mutaciones manuales (§3) | 13 de 13, 7 de 7, 8 de 11 (3 equivalentes), 11 de 11 y 8 de 9 en la quinta (1 equivalente) |
 
 ## 2. Matriz
 
@@ -55,6 +55,8 @@ ampliado está en `src/academic_core/domain/digital/digital2/` y los riesgos en
 | DL5-21 | `X`/`Z` en vivo en el lienzo | `DigitalDesign.evaluar5` (motor ampliado, retardo 0), `live_value` y pintado del editor | se usa con circuitos de tres estados; `X`/`U` en rojo de error, `Z` discontinuo, rótulo «= X/Z» | `test_lienzo_coloca_dibuja_y_muestra_x_y_z_en_vivo` | píxeles del cable en conflicto (rojo) frente a un 1 limpio (sin rojo) | hecho (offscreen) |
 | DL5-22 | Exportar VCD | `digital2/vcd.py` (`a_vcd`), `digital_lab.exportar_vcd`, botón «Exportar VCD…» | IEEE 1364 §18; `U` → `x`; escala mínima que hace enteros los instantes; lo de t = 0 en `$dumpvars`; determinista | `test_dl5_vcd.py` (8 pruebas: bus con U/X/Z y tiempos fraccionarios, 60 circuitos aleatorios, nombres, errores) | lector escrito en la prueba desde la gramática (que también rechaza VCD mal formados): en cada instante y punto medio, el mismo valor que la traza | hecho; sin visor de terceros |
 | DL5-23 | Retardos guardados en el diseño | `DigitalDesign.set_delay` (`retardo`: `[tplh, tphl]`, `digital-design/2`), `puente.desde_plano`, `digital_lab.guardar_retardos`, botón «Guardar en el diseño» | precedencia: «por puerta» > guardado > común; todo o nada al guardar | `test_retardos_guardados_en_el_diseno…`, `test_json_ida_y_vuelta_y_v2`, `test_vista_guarda_retardos…` | glitch de A'B + AC que aparece y desaparece con el retardo guardado | hecho |
+| DL5-24 | Cota de cambios con retardos de **transporte** | `carreras.cambios_transporte` (máximo de cambios de la función sobre todas las intercalaciones de los cambios de sus entradas; con cables ideales, los pines de una misma red avanzan juntos) | sin realimentación; es una **cota**, no el máximo exacto | `test_transporte_supera_al_inercial…`, `test_ninguna_simulacion_de_transporte_supera_la_cota` (80 circuitos × 5 retardos, con y sin cables), `test_cota_de_transporte_distingue_cables_ideales` | contraejemplo real (MUX2 + OR) donde el transporte da 3 cambios y el inercial 1, alcanzado con retardos concretos; búsqueda previa: ninguna de ~58 000 observaciones supera la cota | hecho |
+| DL5-25 | **Drenador abierto** y resistencia de **pull-up** (AND cableado) | `valores.drenador_abierto`, `Puerta.od`, `Circuito.pullup` (red en `Z` → `1`, el `H` débil leído con `to_X01`), `PULLUP` y `NAND_OD`/`NOT_OD` en el editor, salidas compartidas por etiquetas | sin valores débiles: solo la regla «nadie la fija → 1»; `X` sigue siendo `X` | `test_drenador_abierto_y_pullup_en_el_motor` (16 entradas × con/sin pull-up), `test_and_cableado_en_el_editor_y_drc`, `test_lienzo_coloca_pullup…` | AND cableado frente al oráculo de la prueba (AND de las NAND); **casos oficiales** Purdue PQ6/LQ6 1–3 | hecho |
 
 ## 3. Mutaciones
 
@@ -96,6 +98,14 @@ escala de tiempo mal calculada; nodo `BUS` con retardo 1 en el camino crítico; 
 conflicto sin color de error; retardo negativo aceptado; retardo guardado ignorado; tabla de
 verdad que acepta tres estados.
 
+Quinta vuelta (transporte, drenador abierto, pull-up): **8 de 9 detectadas** — red con
+pull-up que no sube; drenador abierto que conduce el 1; drenador abierto que no puede
+compartir red; sin registrar el pull-up en t = 0; cota de transporte que no cuenta los
+cambios; puente que olvida el pull-up o el drenador abierto; tabla de verdad que acepta el
+drenador abierto. Sobrevive 1 **equivalente** (razonado): con cables ideales, contar los
+pines de una misma red por separado no cambia la cota, porque el valor se calcula con la
+posición de la red y el pin repetido no añade cambios.
+
 ## 4. Lo que no está demostrado
 
 - **Sin CI.** El workflow `.github/workflows/digital.yml` (ahora con los ficheros de DL-5) no
@@ -103,34 +113,45 @@ verdad que acepta tres estados.
   Probado solo en Linux x86-64.
 - La equivalencia con el motor certificado es exhaustiva solo en el alcance finito de DL5-09
   (circuitos de 1 y 2 puertas sobre 2 entradas); fuera de él, muestral.
-- Casos oficiales: **24**: 12 de 6.004 y 12 de Purdue ECE 270 (2019); los de 6.004 son T04 P5, T06 P4, T11 A y la hoja de 2017, P3. En
+- Casos oficiales: **35**: 12 de 6.004, 18 de Purdue ECE 270 (2019) y 5 de Maine ECE 275 (notas de clase); los de 6.004 son T04 P5, T06 P4, T11 A y la hoja de 2017, P3. En
   T04 P5 el esquema y los instantes se leyeron sobre la figura; T06 P4 y T11 A son respuestas
   en texto convertidas en comprobaciones (la conversión es nuestra). En T06 P4.D/E/G las cotas
   oficiales son suficientes y el motor da una frontera exacta algo menor cuando tcd > 0 (ver
   `DIGITAL_VALIDACION_OFICIAL.md`). La regla de T11 A habla de contención; con ninguna
   habilitación el bus flota (`Z`), cosa que la respuesta oficial no trata.
-- El convenio de tres estados con habilitación desconocida y el del MUX2 con datos
-  desconocidos son propios (no hay tabla oficial).
 - Riesgos de transiciones (`carreras.py`): el máximo es exacto **respecto al modelo de
   carreras binario con retardos inerciales**; que la simulación nunca lo supere se ha
   contrastado (150 circuitos × 6 retardos), no demostrado, y que se **alcance** con retardos
-  concretos solo se ha comprobado en circuitos con nombre. Con retardos de transporte puede
-  haber más cambios (impulsos que sobreviven). La relación ternario ↔ carreras con cables se
+  concretos solo se ha comprobado en circuitos con nombre. Con retardos de **transporte** sí
+  puede haber más cambios (contraejemplo real en DL5-24); para ellos hay una **cota**
+  (`cambios_transporte`) que ninguna simulación ha superado, sin demostración, y que no
+  siempre se alcanza. La relación ternario ↔ carreras con cables se
   contrasta en 160 circuitos, sin demostrarla. El riesgo dinámico de función no tiene oráculo
   independiente. Hay **un** caso oficial de varios cambios a la vez (Purdue, examen B, 16: XOR
-  con NAND, riesgo estático de 1) y **ninguno** cuya respuesta sea un riesgo dinámico (en el
-  examen B, 4, aparece como opción, pero la respuesta es estático). Los cronogramas oficiales
+  con NAND, riesgo estático de 1). **Ningún** caso oficial tiene como respuesta un riesgo
+  dinámico concreto: lo más cerca es la afirmación de Maine («solo los circuitos de más de
+  dos niveles pueden tener riesgos dinámicos»), comprobada en un alcance finito (sin
+  dinámicos en todas las SOP/POS de 1–3 términos sobre 3 variables) y con un circuito propio
+  de tres niveles que sí lo tiene; ese circuito no es oficial. Búsquedas del 2026-11-29 sin
+  más resultado: apuntes sin solución, preguntas de pago o de usuarios. Los cronogramas oficiales
   (3) se leyeron sobre las imágenes, uno manuscrito. Circuitos grandes: `DomainError` por tope
   de estados (crecimiento exponencial).
 - Tres estados en el editor (DL5-20): el bus se comprueba frente a `resolved` en las 64
   combinaciones de tres buffers; el dibujo, solo por píxeles en un caso (sin imagen de norma).
-  Solo varias salidas de **tres estados** pueden compartir red (por etiquetas); no hay
-  resistencias de pull-up ni drenador abierto (los Purdue PQ6/LQ6 1–3 siguen excluidos). La
+  Solo salidas de **tres estados** o de **drenador abierto** pueden compartir red (por
+  etiquetas). El pull-up se modela sin valores débiles (red sin conductor que la fije → `1`);
+  la mezcla de una salida tótem con un pull-up da el valor de la tótem. El drenador abierto
+  se coloca desde la paleta (NAND y NOT) o con `set_od`; no hay diálogo de propiedades para
+  cambiarlo en una puerta ya colocada. La
   tabla de verdad, la equivalencia, el banco, la ATPG, los costes y el motor certificado
   rechazan estos circuitos (con mensaje); el análisis de transiciones también.
 - VCD (DL5-22): validado con un lector **escrito en la prueba** a partir de la gramática de
   IEEE 1364 §18, no con un visor de terceros (instalar `pyvcd` fue denegado en este entorno);
-  no se ha abierto en GTKWave. `U` se exporta como `x` (VCD no tiene `U`).
+  no se ha abierto en GTKWave. `U` se exporta como `x` (VCD no tiene `U`). En este entorno
+  no hay ningún lector VCD instalado (ni iverilog, ni GTKWave, ni bibliotecas de Python).
+- Convenios propios sin tabla oficial: buffer de tres estados con habilitación desconocida
+  (`X`, el conservador: IEEE 1164 no define buffers; Verilog daría valores débiles `L`/`H`,
+  que este motor no tiene) y MUX2 con datos desconocidos.
 - Fuera de esta fase: camino crítico dibujado sobre el esquema, paso a paso y
   retroceso (DL-7); setup/hold, skew y metaestabilidad (DL-8); consumo dinámico; el resto de
   exportaciones de DL-10 (imagen, informes); esquinas mínimo/típico/máximo por puerta (solo hay

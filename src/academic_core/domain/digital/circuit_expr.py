@@ -140,12 +140,13 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
 def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
                     todas: bool = False) -> FuncionCircuito:
     """Expresiones del circuito. Lanza ``ValidationError`` si el DRC da algún error."""
-    from academic_core.domain.digital.drc import BUS, TRISTATE, check_design
+    from academic_core.domain.digital.drc import check_design, cinco_valores
 
     wires = list(wires)
-    if any(e.get("type") in (*TRISTATE, BUS) for e in elements.values()):
-        raise _bad("el circuito tiene buffers de tres estados: sus redes pueden valer Z o X, "
-                   "así que no define una función 0/1; simúlalo en «Temporización»")
+    if cinco_valores(elements):
+        raise _bad("el circuito tiene tres estados, drenador abierto o pull-up: sus redes "
+                   "pueden valer Z o X, así que no define una función 0/1 por sí solo; "
+                   "simúlalo en «Temporización» o en el modo en vivo")
     errores = [h for h in check_design(elements, wires) if h.gravedad == "error"]
     if errores:
         raise _bad("el circuito tiene errores de diseño y no define una función: "

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-5: quinta vuelta (transporte, drenador abierto, pull-up)
+
+- Retardos de transporte:
+  - contraejemplo real (MUX2 + OR) de que dan más cambios que el máximo inercial;
+  - nueva cota `cambios_transporte`, que ninguna simulación ha superado (sin demostración);
+  - la fachada la muestra junto al máximo inercial.
+- Drenador abierto y pull-up en el motor y en el editor:
+  - nuevos `od`, `Circuito.pullup`, `PULLUP`, `NAND_OD` y `NOT_OD`;
+  - salidas compartidas por etiquetas (AND cableado);
+  - `X`/`Z` en vivo.
+- Regla 11: **11 casos oficiales nuevos**, todos coinciden; catálogo 280 en el alcance, 278 coinciden, 2 discrepan.
+  - Purdue ECE 270, quizzes 6, preguntas 1–3: AND cableado, antes excluidas.
+  - Maine ECE 275, notas «Hazards»: un ejemplo resuelto y tres afirmaciones, comprobadas en todas las SOP/POS de 1–3 términos sobre 3 variables.
+- Sigue sin haber un caso oficial cuya respuesta sea un riesgo dinámico.
+- El VCD sigue sin validarse con un lector de terceros: no hay ninguno instalado y no se pudo instalar.
+- Mutaciones: 8 de 9 detectadas, 1 equivalente. Sin CI.
+
 ## 2026-11-29 - Diseño Digital, DL-5: cuarta vuelta (tres estados en el editor, VCD, más casos oficiales)
 
 - Regla 11: **8 casos oficiales nuevos** de Purdue ECE 270 (2019).

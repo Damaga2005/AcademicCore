@@ -56,6 +56,7 @@ from academic_core.application.digital_design import (
     LABEL,
     NOTE,
     OUTPUT,
+    PULLUP,
     SPLIT,
     TRISTATE,
     DigitalDesign,
@@ -76,9 +77,12 @@ from academic_core.ui.theme import current_tokens
 CELL = 20
 TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "Salida"),
          *((g, g) for g in GATES), ("BUFIF1", "Tres estados"), ("BUFIF0", "Tres estados (EN̅)"),
+         ("NAND_OD", "NAND drenador abierto"), ("NOT_OD", "NOT drenador abierto"),
+         (PULLUP, "Pull-up"),
          (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
          (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"), ("delete", "Borrar"))
-PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, CONST0, CONST1, LABEL, NOTE, SPLIT, JOIN)
+PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, "NAND_OD", "NOT_OD", PULLUP, CONST0, CONST1,
+             LABEL, NOTE, SPLIT, JOIN)
 HINTS = {
     "select": "Clic: elegir (Mayús+clic añade). Arrastra para mover o enmarcar. Arrastra el "
               "extremo de un cable para reconectarlo. Doble clic: propiedades.",
@@ -92,6 +96,8 @@ ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": OUTPUT,
          "etiqueta": LABEL, "nota": NOTE, "texto": NOTE, "separador": SPLIT, "unión": JOIN,
          "union": JOIN, "cable": "wire", "mover": "select", "borrar": "delete",
          "tres estados": "BUFIF1", "triestado": "BUFIF1", "bufif1": "BUFIF1", "bufif0": "BUFIF0",
+         "pull-up": PULLUP, "pullup": PULLUP, "resistencia": PULLUP,
+         "drenador abierto": "NAND_OD", "nand od": "NAND_OD", "not od": "NOT_OD",
          **{g.lower(): g for g in GATES}}
 KEYS = {Qt.Key.Key_V: "select", Qt.Key.Key_W: "wire", Qt.Key.Key_I: INPUT, Qt.Key.Key_Q: OUTPUT,
         Qt.Key.Key_A: "AND", Qt.Key.Key_O: "OR", Qt.Key.Key_N: "NOT", Qt.Key.Key_X: "XOR",
@@ -730,6 +736,9 @@ class DigitalEditorView(QWidget):
         if ok:
             self.set_delay(eid, txt)
 
+    def set_od(self, eid: str, on: bool) -> bool:
+        return self._do("Drenador abierto", self.design.set_od, eid, on) is not None
+
     def set_delay(self, eid: str, texto: str) -> bool:
         partes = [x.strip() for x in texto.split("/") if x.strip()]
         if len(partes) > 2:
@@ -956,6 +965,8 @@ class DigitalEditorView(QWidget):
         local = QRectF(0, 0, w * u, h * u)
         if t in TRISTATE:
             self._paint_tres_estados(p, t, local, u)
+        elif t == PULLUP:
+            self._paint_pullup(p, local, u)
         elif t in GATES:
             self._paint_gate(p, t, el["n"], local, u)
         elif t == INPUT:
@@ -1007,9 +1018,12 @@ class DigitalEditorView(QWidget):
         val = self._live_values.get(eid) if self.live else None
         if t in TRISTATE:
             return f"EN{'' if t == 'BUFIF1' else '̅'}\n{eid}"
+        if t == PULLUP:
+            return f"VCC\n{eid}"
         if t in GATES:
             sym = SYMBOL[t] if self.style_id == "iec" else ""
-            return f"{sym}\n{eid}" if sym else eid
+            od = " OD" if el.get("od") else ""                  # drenador abierto
+            return f"{sym}{od}\n{eid}" if sym or od else eid
         if t == INPUT:
             w = el.get("width", 1)
             if self.live:
@@ -1049,6 +1063,20 @@ class DigitalEditorView(QWidget):
         w = 4.0 - (0.4 if t in INVERTED else 0.0)
         f = ly / h
         return 0.6 * w * f * (1 - f)
+
+    def _paint_pullup(self, p: QPainter, r: QRectF, u: float) -> None:
+        """Resistencia en zigzag del pin (izquierda) a la línea de alimentación (arriba)."""
+        cy = r.center().y()
+        x0, x1 = r.left() + 0.3 * u, r.right() - 0.5 * u
+        path = QPainterPath(QPointF(r.left(), cy))
+        path.lineTo(x0, cy)
+        n = 6
+        for k in range(1, n + 1):
+            path.lineTo(x0 + (x1 - x0) * k / n, cy + (0.3 * u if k % 2 else -0.3 * u))
+        path.lineTo(x1, cy)
+        p.drawPath(path)
+        p.drawLine(QPointF(x1, cy), QPointF(x1, r.top() + 0.2 * u))
+        p.drawLine(QPointF(x1 - 0.3 * u, r.top() + 0.2 * u), QPointF(x1 + 0.3 * u, r.top() + 0.2 * u))
 
     def _paint_tres_estados(self, p: QPainter, t: str, r: QRectF, u: float) -> None:
         """Triángulo de buffer con la salida en el centro; el pin 0 (dato) y el pin 1

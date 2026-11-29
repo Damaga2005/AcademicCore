@@ -279,3 +279,118 @@ def test_cada_capa_detecta_por_si_sola_el_cortocircuito():
                       [("a", "n", 0), ("a", "n", 1), ("a", "t", 0), ("a", "t", 1), ("n", "b", 0),
                        ("t", "b", 1)])
     assert not [h for h in ok if h.gravedad == "error"]
+
+
+# ------------------------------------------------------- drenador abierto y pull-up
+
+def test_drenador_abierto_y_pullup_en_el_motor():
+    from academic_core.domain.digital.digital2 import valores as V
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    assert [V.drenador_abierto(v) for v in "01XU"] == ["0", "Z", "X", "U"]   # salidas lógicas
+    for vals in it.product("01", repeat=4):
+        for con_pu in (True, False):
+            c = Circuito()
+            for k, v in enumerate(vals):
+                c.red(f"i{k}", v)
+                c.estimulo(Estimulo(f"s{k}", f"i{k}", ((0, v),)))
+            c.red("F", "Z")
+            c.puerta(Puerta("g0", "NAND", ("i0", "i1"), "F", 1, 1, od=True))
+            c.puerta(Puerta("g1", "NAND", ("i2", "i3"), "F", 1, 1, od=True))
+            if con_pu:
+                c.pullup("F")
+            f = Simulador(c).ejecutar().valor_en("F", 100)
+            a, b, cc, dd = (int(x) for x in vals)
+            nand0, nand1 = 1 - (a & b), 1 - (cc & dd)
+            esperado = str(nand0 & nand1)                       # AND cableado
+            if not con_pu and esperado == "1":
+                esperado = "Z"                                   # nadie tira y no hay pull-up
+            assert f == esperado, (vals, con_pu)
+    with pytest.raises(ValidationError):
+        Puerta("t", "BUFIF1", ("a", "b"), "c", od=True)
+    c = Circuito()
+    c.red("a", "X")
+    c.red("F", "U")
+    c.puerta(Puerta("g", "BUF", ("a",), "F", 1, 1, od=True))
+    c.pullup("F")
+    assert Simulador(c).ejecutar().valor_en("F", 10) == "X"     # X no se arregla con pull-up
+    with pytest.raises(ValidationError):
+        c.pullup("nada")
+
+
+def _and_cableado(pullup=True, mezcla=False):
+    d = DigitalDesign()
+    a, b, x, y = (d.add_input() for _ in range(4))
+    g1, g2 = d.add("NAND_OD"), d.add("NAND" if mezcla else "NAND_OD")
+    for g, (p, q) in ((g1, (a, b)), (g2, (x, y))):
+        d.connect(p, g, 0)
+        d.connect(q, g, 1)
+        lab = d.add_label("F")
+        d.connect(g, lab, 0)
+    if pullup:
+        pu = d.add("PULLUP")
+        lab = d.add_label("F")
+        d.connect(lab, pu, 0)
+    o = d.add_output()
+    lf = d.add_label("F")
+    d.connect(lf, o, 0)
+    return d, (a, b, x, y), o
+
+
+def test_and_cableado_en_el_editor_y_drc():
+    d, ins, o = _and_cableado()
+    assert not [h for h in d.drc() if h.gravedad == "error"]
+    assert any(h.regla == "DRC-13" for h in d.drc())
+    for vals in it.product((0, 1), repeat=4):
+        a, b, x, y = vals
+        esperado = str((1 - (a & b)) & (1 - (x & y)))
+        assert d.evaluar5(dict(zip(ins, vals)))[o] == esperado
+    sin, ins2, o2 = _and_cableado(pullup=False)
+    assert sin.evaluar5(dict(zip(ins2, (0, 0, 0, 0))))[o2] == "Z"
+    mal, _, _ = _and_cableado(mezcla=True)                       # una NAND normal en la red
+    assert any(h.regla == "DRC-03" and h.gravedad == "error" for h in mal.drc())
+    for f in (d.funcion, d.build, lambda: d.evaluar({})):
+        with pytest.raises(ValidationError):
+            f()
+    pu = d.add("PULLUP")                                         # sin conectar
+    assert any(h.regla == "DRC-01" and h.elemento == pu for h in d.drc())
+    d.delete(pu)
+    t = d.to_json()
+    assert DigitalDesign.from_json(t).to_json() == t and '"od": true' in t
+    doc = json.loads(t)
+    g = next(k for k, e in doc["elements"].items() if e.get("od"))
+    doc["elements"][g]["od"] = "si"
+    with pytest.raises(ValidationError):
+        DigitalDesign.from_json(json.dumps(doc))
+    b = d.add_gate("BUFIF1")
+    with pytest.raises(ValidationError):
+        d.set_od(b)
+    d.set_od(g, False)
+    assert "od" not in d.elements[g]
+
+
+def test_lienzo_coloca_pullup_y_drenador_abierto(page):
+    c = page.canvas
+    d, ins, o = _and_cableado()
+    for k, eid in enumerate(d.elements):
+        d.elements[eid]["x"], d.elements[eid]["y"] = 2 + 6 * (k % 4), 2 + 4 * (k // 4)
+    c.set_design(d)
+    od = next(k for k, e in d.elements.items() if e.get("od"))
+    pu = next(k for k, e in d.elements.items() if e["type"] == "PULLUP")
+    assert "OD" in c._label(od, d.elements[od]) and "VCC" in c._label(pu, d.elements[pu])
+    page.btn_live.setChecked(True)
+    assert c._label(o, d.elements[o]).endswith("= 1")             # todo a 0: ninguna tira
+    c.live_inputs.update(dict.fromkeys(ins[:2], 1))
+    c._update_live()
+    assert c._label(o, d.elements[o]).endswith("= 0")
+    nuevo = c.place("NAND_OD", 30, 2)
+    assert nuevo and c.design.elements[nuevo].get("od") is True
+    assert c.place("PULLUP", 30, 8)
+    assert c.set_od(nuevo, False) and "od" not in c.design.elements[nuevo]
+    for estilo in ("iec", "ansi"):
+        c.set_style(estilo)
+        c.grab()

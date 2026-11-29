@@ -415,3 +415,73 @@ def carreras(c: Circuito, desde, hasta, modelo: str = "puertas",
             origen = "función" if fc >= (2 if tipo == "estático" else 3) else "lógico"
         veredictos[r] = Veredicto(r, ini, finales, maxc, tipo, origen, testigo)
     return InformeTransicion(modelo, a, b, cambian, n, veredictos)
+
+
+# ------------------------------------------------------- cota con retardos de transporte
+
+def cambios_transporte(c: Circuito, desde, hasta, modelo: str = "puertas") -> dict[str, int]:
+    """Cota superior del número de cambios de cada red con retardos de **transporte**
+    (cada puerta, y con ``"puertas_y_cables"`` cada pin, retrasa su onda entera sin filtrar
+    impulsos), para cualquier valor de los retardos. Solo sin realimentación.
+
+    Por red se guarda el número máximo de cambios; como la onda de una red alterna entre 0
+    y 1 desde su valor inicial, ese número la describe. La salida de una puerta es su función
+    sobre una intercalación de los cambios de sus entradas; la cota es el máximo de cambios de
+    la función sobre **todas** las intercalaciones (programación dinámica sobre las posiciones
+    alcanzadas en cada entrada). Con cables ideales, dos pines de la misma red ven la misma
+    onda y avanzan juntos. Es una cota (ninguna simulación de transporte la supera, contrastado
+    en las pruebas); que se alcance no está garantizado, porque los retardos de una red fijan
+    la separación de sus cambios para todas las puertas que la leen."""
+    if modelo not in MODELOS_CARRERA:
+        raise _bad(f"modelo «{modelo}» ({', '.join(MODELOS_CARRERA)})")
+    red, a, b, _cambian = _preparar(c, desde, hasta)
+    if not red.aciclico:
+        raise _bad("la cota de transporte solo se calcula sin realimentación")
+    v0 = _evaluar(red, a)
+    n = {e: int(a[e] != b[e]) for e in red.entradas}
+    estados = 0
+    for p in red.puertas:
+        fuentes = list(dict.fromkeys(p.entradas)) if modelo == "puertas" else list(p.entradas)
+        lim = [n[f] for f in fuentes]
+        ini = [v0[f] for f in fuentes]
+
+        def valor(pos, fuentes=fuentes, ini=ini, p=p):
+            vals = {}
+            for f, k, i0 in zip(fuentes, pos, ini):
+                vals[f] = i0 if k % 2 == 0 else ("1" if i0 == "0" else "0")
+            if modelo == "puertas":
+                return V.puerta(p.tipo, [vals[e] for e in p.entradas])
+            return V.puerta(p.tipo, [i0 if k % 2 == 0 else ("1" if i0 == "0" else "0")
+                                     for k, i0 in zip(pos, ini)])
+
+        total = 1
+        for x in lim:
+            total *= x + 1
+        estados += total
+        if estados > MAX_ESTADOS:
+            raise DomainError(f"STATE_LIMIT: más de {MAX_ESTADOS} estados en la cota de "
+                              "transporte", code="AC-DOM-001")
+        mejor: dict[tuple, int] = {}
+        orden = sorted(_productos(lim), key=sum)
+        for pos in orden:
+            if not any(pos):
+                mejor[pos] = 0
+                continue
+            v = valor(pos)
+            m = 0
+            for i, k in enumerate(pos):          # el último cambio fue en la entrada i
+                if k:
+                    prev = pos[:i] + (k - 1,) + pos[i + 1:]
+                    m = max(m, mejor[prev] + (valor(prev) != v))
+            mejor[pos] = m
+        n[p.salida] = mejor[tuple(lim)]
+    return n
+
+
+def _productos(lim):
+    if not lim:
+        yield ()
+        return
+    for resto in _productos(lim[1:]):
+        for k in range(lim[0] + 1):
+            yield (k, *resto)
