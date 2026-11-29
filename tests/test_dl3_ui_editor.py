@@ -458,6 +458,7 @@ def _tinta(gate: str, estilo: str, zona) -> int:
     return total
 
 
+@pytest.mark.usefixtures("qapp")    # _tinta crea un widget: sin QApplication, Qt aborta
 def test_and_ansi_tiene_la_esquina_curva_y_la_iec_el_rectangulo():
     esquina = (3.55, -0.1, 3.95, 0.45)          # esquina superior derecha de la caja 4×3
     assert _tinta("AND", "ansi", esquina) == 0
@@ -466,6 +467,7 @@ def test_and_ansi_tiene_la_esquina_curva_y_la_iec_el_rectangulo():
     assert _tinta("AND", "ansi", fondo) > 0 and _tinta("NAND", "ansi", fondo) > 0
 
 
+@pytest.mark.usefixtures("qapp")    # _tinta crea un widget: sin QApplication, Qt aborta
 @pytest.mark.parametrize("gate", ["OR", "NOR", "XOR", "XNOR"])
 def test_or_ansi_tiene_el_fondo_concavo(gate):
     pin = (0.15, 0.9, 0.45, 1.1)                # dentro de la caja, a la altura del pin 0
@@ -476,12 +478,14 @@ def test_or_ansi_tiene_el_fondo_concavo(gate):
     assert _tinta(gate, "ansi", linea_izq) == 0   # la curva está más adentro
 
 
+@pytest.mark.usefixtures("qapp")    # _tinta crea un widget: sin QApplication, Qt aborta
 def test_xor_ansi_tiene_la_segunda_curva():
     franja = (-0.35, 0.05, -0.05, 0.6)          # a la izquierda de la caja, sobre el pin 0
     assert _tinta("XOR", "ansi", franja) > 0
     assert _tinta("OR", "ansi", franja) == 0
 
 
+@pytest.mark.usefixtures("qapp")    # _tinta crea un widget: sin QApplication, Qt aborta
 @pytest.mark.parametrize("estilo", ["iec", "ansi"])
 def test_burbuja_solo_en_las_puertas_negadas(estilo):
     # alrededor de la burbuja (IEC: fuera del rectángulo; ANSI: al final del cuerpo)
@@ -490,6 +494,7 @@ def test_burbuja_solo_en_las_puertas_negadas(estilo):
         assert _tinta(neg, estilo, zona) > _tinta(pos, estilo, zona) + 10, (neg, pos)
 
 
+@pytest.mark.usefixtures("qapp")    # _tinta crea un widget: sin QApplication, Qt aborta
 def test_not_ansi_es_un_triangulo():
     arriba_der = (3.0, -0.1, 3.5, 0.4)
     assert _tinta("NOT", "ansi", arriba_der) == 0

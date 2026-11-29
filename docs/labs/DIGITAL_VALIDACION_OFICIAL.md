@@ -54,6 +54,17 @@ piden iniciar sesión (CalNet) y no se usan.
 | https://courses.cs.washington.edu/courses/cse351/20au/sections/03/cse351_sec3_soln_20au.pdf | soluciones, otoño de 2020 (fuente de los casos) | `5c9d3be2657a62a6e2081292db8ffa20db68a87bd39491c55dbd37864a69e4c9` |
 | https://courses.cs.washington.edu/courses/cse351/22au/sections/03/cse351_sec3_au22_solutions.pdf | soluciones, otoño de 2022: el mismo ejercicio 1 con los operandos visibles (en la de 2020 el texto extraído los pierde) | `05085e2bc4ca0b453a94c5998df534cd52849d474cb782c265f38a27726b48ae` |
 
+Fuentes añadidas el 2026-11-29 (segunda vuelta de DL-6: códigos, Booth y división),
+publicadas en las webs de los cursos y descargadas ese día:
+
+| Documento | Contenido | SHA-256 |
+|---|---|---|
+| https://www.ecs.csun.edu/~cov/comp222s16/quizzes/q3sol.pdf | CSUN COMP 222 (primavera de 2016), Quick Quiz 3 «Hamming Codes Solutions»: Hamming (12,8) | `092f3545b2be4796c18092ffd420105bb877f409a6498ef6a0bc4cf369e92ef1` |
+| https://www.ecs.csun.edu/~cov/comp222s16/notes/exercise_booth.pdf | CSUN COMP 222, hoja de Booth: dos ejemplos resueltos (3 × 7 y 3 × −7, registros paso a paso); los dos ejercicios finales no traen solución | `6b465f254315e8833408627127c3971d87afa741ae964a6eae8aada2731c0671` |
+| https://pages.cs.wisc.edu/~sohi/cs552/Homework/hw5/hw5_sol.html | UW-Madison ECE/CS 552, solución del HW5: Booth radix-2 y modificado (radix-4) de 41 × −101 y división restauradora y no restauradora de 181 ÷ 10 | `2d5bb75c3f5e05d2b2a595b2bc9d80120ba50ae63098ef4a8e0e2e773bc3171a` |
+| https://people.cs.pitt.edu/~childers/CS0447/exam2/example-solutions-exam2-spring2011.pdf | Pitt CS 0447, examen 2 de ejemplo resuelto (primavera de 2011): Booth 17 × 3 en 6 bits, división 17 ÷ 3, negación en C1 y C2, recodificación de Booth | `049e330f09adfca55c13435d417f2fc7c1b4bb80cd6bb7037d15909751d3aa0f` |
+| https://xinyangmtsu.github.io/3080/Quiz/Quiz8_Solution.pdf | MTSU CSCI 3080, solución del Quiz 8: Gray, Hamming (7,4), C2, BCD, exceso 3, código 2421 (las respuestas van en rojo; el Gray de 4 bits es una figura y se leyó sobre la página renderizada) | `9b8bb1953280774dc0af592bf856a6505610117d121d1a929755abd8e7cae9eb` |
+
 **Transcripción.** Las barras de negación del PDF se pierden al extraer el texto (van en una línea
 aparte), así que se leyeron sobre las páginas renderizadas y se escriben como `'`; el AND oficial
 `*` se conserva. Los esquemas de puertas se escriben como expresión con funciones (`NAND(…)`):
@@ -96,6 +107,16 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
   los 256 candidatos y **el motor** decide el acarreo y el desbordamiento de cada uno.
   Excluidos de esa hoja: las preguntas de respuesta en texto (3.b, 6.b y 7: «qué limitación
   muestra», «dos razones por las que…»).
+  Filas `CSUN222-…`, `W552-…`, `PITT0447-…` y `MTSU3080-…`: Booth se compara **registro a
+  registro** (A, Q y Q₋₁ tras cada desplazamiento, de `booth(...).datos["registros"]`) y por
+  el producto; el motor lleva A con un bit más (para que −M quepa siempre) y se comparan sus n
+  bits bajos. La recodificación de Booth (Pitt 8, Wisconsin 1.b) es la de `datos["cifras"]`,
+  que sale de las decisiones del propio algoritmo. En la división solo se comparan cociente y
+  resto: los registros de las soluciones son de otro diseño de hardware (resto de 2n bits).
+  Orden de bits en Hamming (convenio, no cálculo): el motor numera las posiciones de izquierda
+  a derecha desde la 1 y recibe los datos D1, D2, …; CSUN escribe la palabra de la posición 12
+  a la 1 y los datos de D8 a D1, así que la prueba invierte la cadena; MTSU numera como el
+  motor.
 - *cofactor*: el testigo oficial de universalidad (`G(A,1,C) = …`) frente al cofactor que
   calcula el motor.
 
@@ -108,11 +129,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 137 |
-| Con soporte y coinciden | 136 |
+| En el alcance | 160 |
+| Con soporte y coinciden | 159 |
 | Con soporte y discrepan | 1 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 8 grupos |
+| Excluidos (§4) | 12 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -129,7 +150,11 @@ código 2-de-5, síndrome de Hamming) y 23 de la hoja L01 de 2017 (complemento a
 desbordamiento, distancia de Hamming y capacidad de corrección, paridad impar con bit global).
 En el cierre de DL-6 (2026-11-29) entran 18 de CSE 351 (U. de Washington): IEEE 754 single y
 un minifloat de 8 bits (codificar, decodificar, −0, NaN, sesgo, desbordamiento, el valor más
-negativo) y sumas en complemento a 2 con desbordamiento. **Coinciden todos.**
+negativo) y sumas en complemento a 2 con desbordamiento. **Coinciden todos.** En la segunda
+vuelta del mismo día entran 23 de códigos y aritmética de hardware (CSUN COMP 222, UW-Madison
+ECE/CS 552, Pitt CS 0447, MTSU CSCI 3080): Hamming (12,8) y (7,4), Gray, BCD, exceso 3,
+2421, complemento a 1 y a 2, Booth radix-2 (registro a registro) y radix-4, recodificación de
+Booth y división restauradora y no restauradora. **Coinciden todos.**
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -278,6 +303,29 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `UW351-S3-F6-ASOC` | CSE 351 sec. 3, FP 6 | (2 + 2^50) − 2^50 frente a 2 + (2^50 − 2^50) en single | 0 y 2 | 0 y 2 | DL-6 calculadora | coincide |
 | `UW351-S3-F6-DIST` | CSE 351 sec. 3, FP 6 | 100 × (0.1 + 0.2) frente a 100 × 0.1 + 100 × 0.2 | distintos | 30.0000019… y 30 | DL-6 calculadora | coincide |
 | `UW351-S3-F6-CUM` | CSE 351 sec. 3, FP 6 | 2^25 + 1 + 1 + 1 + 1 frente a 2^25 + 4 | distintos (el primero se queda en 2^25) | 33554432 y 33554436 | DL-6 calculadora | coincide |
+| `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
+| `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
+| `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
+| `CSUN222-Q3-P4` | CSUN COMP 222 Quiz 3, 4 | palabra 0x9DD | error en el bit 9; dato corregido 0x8B | síndrome 9; 0x8B | DL-6 calculadora | coincide |
+| `CSUN222-BOOTH-3X7` | CSUN COMP 222, hoja de Booth, ej. 1 | 3 × 7 en 4 bits | 4 filas A/Q/Q₋₁; 00010101 = 21 | mismas filas; 21 | DL-6 calculadora | coincide |
+| `CSUN222-BOOTH-3XM7` | CSUN COMP 222, hoja de Booth, ej. 2 | 3 × −7 en 4 bits | 4 filas; 11101011 = −21 | mismas filas; −21 | DL-6 calculadora | coincide |
+| `W552-HW5-P1A` | UW-Madison 552 HW5, 1.a | 41 × −101 Booth en 8 bits | 8 filas; 1110111111010011 = −4141 | mismas filas; −4141 | DL-6 calculadora | coincide |
+| `W552-HW5-P1B` | UW-Madison 552 HW5, 1.b | el mismo con Booth modificado | ternas 110, 101, 011, 100 (−M, −M, +2M, −2M); −4141 | cifras −1, −1, +2, −2; mismos bits | DL-6 calculadora | coincide |
+| `W552-HW5-P2A` | UW-Madison 552 HW5, 2.a | 181 ÷ 10 restauradora | cociente 18, resto 1 | 18, 1 | DL-6 calculadora | coincide |
+| `W552-HW5-P2B` | UW-Madison 552 HW5, 2.b | 181 ÷ 10 no restauradora | cociente 18, resto 1 | 18, 1 | DL-6 calculadora | coincide |
+| `PITT0447-E2-Q2` | Pitt CS 0447 examen 2 (2011), 2 | 17 × 3 Booth en 6 bits | 6 filas; 000000110011 | mismas filas; 51 | DL-6 calculadora | coincide |
+| `PITT0447-E2-Q4` | Pitt CS 0447 examen 2, 4 | 17 ÷ 3 restauradora en 5 bits | 5, resto 2 | 5, 2 | DL-6 calculadora | coincide |
+| `PITT0447-E2-Q6` | Pitt CS 0447 examen 2, 6 | negar 5, 10, −15 en C1 de 5 bits | 11010, 10101, 01111 | iguales | DL-6 calculadora | coincide |
+| `PITT0447-E2-Q7` | Pitt CS 0447 examen 2, 7 | negar 11, 15, −13 en C2 de 5 bits | 10101, 10001, 01101 | iguales | DL-6 calculadora | coincide |
+| `PITT0447-E2-Q8` | Pitt CS 0447 examen 2, 8 | recodificación de Booth de −19, 27, 62 (8 bits) | 00-110-11-1, 0010-110-1, 010000-10 | iguales | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-1` | MTSU CSCI 3080 Quiz 8, 1 | Gray reflejado de 4 bits | 0000 … 1000 (16 palabras) | igual | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-2` | MTSU Quiz 8, 2 | Gray 10011010 a binario | 11101100 | 11101100 | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-3` | MTSU Quiz 8, 3 | binario 10011010 a Gray | 11010111 | 11010111 | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-4` | MTSU Quiz 8, 4.2–4.6 | recibido 0101101 (Hamming 7,4) | posición 4; 0100101; mensaje 0101 = 5 | síndrome 4; 0100101; 0101 | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-5` | MTSU Quiz 8, 5 | −15 en C2 de 8 bits | 11110001 | 11110001 | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-6` | MTSU Quiz 8, 6 | 11110001 (C2) a decimal | −15 | −15 | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-7` | MTSU Quiz 8, 7 | 4 en binario, BCD, Gray, exceso 3 y Hamming (7 bits) | 0100, 0100, 0110, 0111, 1001100 | iguales | DL-6 calculadora | coincide |
+| `MTSU3080-Q8-8` | MTSU Quiz 8, 8.1–8.3 | 7 en código 2421 y su complemento | 1101; 0010 = 2 | 1101; el 2 es 0010 | DL-6 calculadora | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -304,14 +352,20 @@ coincidiera, la prueba fallaría y habría que revisarla.
 | Hoja 2017 P9.C | conexión de un MUX: respuesta en un dibujo, no la produce el motor |
 | Tut. 5 P6.A, C, E y P7 | P6.A y P6.C tratan de la lectura de líneas y de picos (tiempos, DL-5); P6.E compara transistores; P7 pide dibujar transistores |
 | Tut. 5 P2.B–E | preguntas teóricas de respuesta en texto |
+| UW-Madison 552 HW5, 3 | coma flotante de 12 bits con exponente en exceso 16 y el exponente 00000 tratado como normal: no es un formato tipo IEEE (el motor usa sesgo 2^(X−1) − 1 y subnormales), así que el motor no puede plantearlo sin cambiar de semántica |
+| CSUN COMP 222 hoja de Booth, ejercicios 6 × 4 y 6 × −4 | la hoja no trae la solución |
+| Pitt CS 0447 examen 2, 1, 3, 5, 9 y siguientes | respuestas en texto o sobre hardware de la ALU (no las produce el motor) |
+| MTSU Quiz 8, 4.1 y 8.4 | «rodea los bits de paridad» y una condición en texto |
 
 ## 5. Pendiente
 
-- DL-6: IEEE 754 tiene ya 12 casos oficiales (CSE 351), pero solo de codificar, decodificar
+- DL-6: IEEE 754 tiene 12 casos oficiales (CSE 351), pero solo de codificar, decodificar
   y suma/resta/producto en single y en un minifloat con redondeo al par: ninguno de división,
-  de otros modos de redondeo, de subnormales ni de NaN con carga. Sin caso oficial siguen coma
-  fija, BCD, Gray, CRC, Booth, división entera, códigos de línea y temporización; se validan
-  con oráculos internos (``struct``, ``numpy``, ``binascii``, aritmética entera).
+  de otros modos de redondeo, de subnormales ni de NaN con carga. Gray, BCD (8421, 2421,
+  exceso 3), Hamming, Booth y la división entera ya tienen casos oficiales; **sin caso
+  oficial** siguen coma fija, CRC, el código 2-de-5 como BCD, la suma BCD, los códigos de
+  línea, UTF-8 y la temporización; se validan con oráculos internos (``struct``, ``numpy``,
+  ``binascii``, aritmética entera).
 
 - Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
   usuario): este catálogo solo usa tutoriales resueltos.

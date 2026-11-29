@@ -22,12 +22,15 @@ vez: eso es la semántica de IEEE 754 («correctamente redondeado»).
 
 NaN (§6.2.3): una operación con un NaN de entrada lo **propaga** con su carga (el primer
 operando NaN si hay dos; el signo se conserva) y un NaN señalizador sale silenciado (se pone a
-1 el primer bit de la fracción) y levanta «inválida». Una operación inválida sin NaN de
+1 el primer bit de la fracción) y levanta «inválida». Qué NaN gana con dos de entrada lo elige
+``nan_prioridad``: «primero» (el primer operando NaN: x86 SSE, la de por defecto),
+«senalizador» (un NaN señalizador gana a uno silencioso y, entre iguales, el primero: AArch64
+con FPCR.DN = 0) o «canonico» (no se propaga carga: siempre el NaN por defecto, como RISC-V o
+AArch64 con FPCR.DN = 1). Una operación inválida sin NaN de
 entrada (∞ − ∞, 0 × ∞, 0 ÷ 0, ∞ ÷ ∞) da el NaN por defecto: silencioso, carga 0 y signo
 ``nan_defecto``: «+» (0x7FC00000 en single, el de por defecto) o «−» (0xFFC00000, el «real
 indefinite» de x86, comprobado en las pruebas contra esta máquina). La norma no fija ni ese
-signo ni qué carga gana con dos NaN; aquí queda declarado y elegible. Hay plataformas que no
-propagan cargas (devuelven siempre el NaN canónico): eso no se modela.
+signo ni qué carga gana con dos NaN; aquí queda declarado y elegible.
 """
 
 from __future__ import annotations
@@ -48,6 +51,7 @@ FORMATOS = {"half": (5, 10), "bfloat16": (8, 7), "single": (8, 23), "double": (1
             "quad": (15, 112)}
 MODOS = ("rne", "rna", "rtz", "rup", "rdn")
 PEQUENEZ = ("antes", "despues")
+PRIORIDAD_NAN = ("primero", "senalizador", "canonico")
 
 
 @dataclass(frozen=True)
@@ -393,12 +397,15 @@ def _comprueba_redondeo(v, p, f, modo, c) -> bool:
 # -- operaciones ---------------------------------------------------------------------------------
 
 def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str = "rne",
-              pequenez: str = "antes", nan_defecto: str = "+") -> Resultado:
+              pequenez: str = "antes", nan_defecto: str = "+",
+              nan_prioridad: str = "primero") -> Resultado:
     """``a op b`` con ``op`` en + − × ÷: valores exactos de los operandos ya redondeados al
     formato, operación exacta y un solo redondeo. NaN y pequeñez: ver la cabecera."""
     f = formato(nombre)
     if nan_defecto not in ("+", "-", "−"):
         raise error("NaN por defecto: «+» o «−»")
+    if nan_prioridad not in PRIORIDAD_NAN:
+        raise error(f"prioridad de NaN: {', '.join(PRIORIDAD_NAN)}")
     if op in ("*", "x", "×"):
         op = "×"
     elif op in ("/", "÷"):
@@ -419,14 +426,23 @@ def operacion(a: str, b: str, op: str = "+", nombre: str = "single", modo: str =
     sa, sb = campos(pa, f)[0], campos(pb, f)[0]
     resultado = None
     if "nan" in kla or "nan" in klb:
-        origen, cual = (pa, "a") if "nan" in kla else (pb, "b")
-        resultado = _silenciar(origen, f)
         ban["invalida"] = "snan" in (kla, klb)
-        carga = origen & ((1 << (f.m - 1)) - 1)
-        res.pasos.append(f"un operando es NaN: se propaga el de {cual} (carga 0x{carga:X}"
-                         + (", silenciado" if resultado != origen else "") + ")"
-                         + ("; hay un NaN señalizador: inválida" if ban["invalida"] else ""))
-        res.datos["nan_de"] = cual
+        aviso = "; hay un NaN señalizador: inválida" if ban["invalida"] else ""
+        if nan_prioridad == "canonico":
+            resultado = nan
+            res.pasos.append("un operando es NaN: sin propagación de carga, NaN por defecto"
+                             + aviso)
+            res.datos["nan_de"] = "defecto"
+        else:
+            if nan_prioridad == "senalizador" and kla != "snan" and klb == "snan":
+                origen, cual = pb, "b"
+            else:
+                origen, cual = (pa, "a") if "nan" in kla else (pb, "b")
+            resultado = _silenciar(origen, f)
+            carga = origen & ((1 << (f.m - 1)) - 1)
+            res.pasos.append(f"un operando es NaN: se propaga el de {cual} (carga 0x{carga:X}"
+                             + (", silenciado" if resultado != origen else "") + ")" + aviso)
+            res.datos["nan_de"] = cual
     elif va is None or vb is None:                     # algún infinito
         ia, ib = va is None, vb is None
         if op in ("+", "−"):
@@ -513,6 +529,7 @@ __all__ = [
     "FORMATOS",
     "MODOS",
     "PEQUENEZ",
+    "PRIORIDAD_NAN",
     "Formato",
     "campos",
     "clase",

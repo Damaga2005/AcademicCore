@@ -44,6 +44,8 @@ _FMT = tuple((k, k) for k in ieee754.FORMATOS) + (("e3m4", "e3m4"), ("e4m3", "e4
 _FMT_AYUDA = "Formato: half, single, double, bfloat16, quad o cualquier eXmY (X bits de exponente, Y de fracción)."
 _PEQ = (("antes", "antes de redondear"), ("despues", "después de redondear (x86)"))
 _NAN = (("+", "+ (0x7FC00000 en single)"), ("-", "− (0xFFC00000, x86)"))
+_PRIO = (("primero", "el primer NaN (x86)"), ("senalizador", "el señalizador primero (ARM)"),
+         ("canonico", "sin carga: NaN por defecto (RISC-V)"))
 _MOD = (("rne", "al más cercano, empates al par"), ("rna", "al más cercano, empates lejos de 0"),
         ("rtz", "hacia cero"), ("rup", "hacia +∞"), ("rdn", "hacia −∞"))
 
@@ -168,9 +170,10 @@ CALCULADORAS: tuple[Calc, ...] = (
           ("b", "b", "texto", "0.2"), ("formato", "Formato", "opcion_libre", "double", _FMT),
           ("modo", "Redondeo", "opcion", "rne", _MOD),
           ("pequenez", "Pequeñez (underflow)", "opcion", "antes", _PEQ),
-          ("nan_defecto", "Signo del NaN por defecto", "opcion", "+", _NAN)),
-         lambda a, op, b, formato, modo, pequenez, nan_defecto: ieee754.operacion(
-             a, b, op, formato, modo, pequenez, nan_defecto),
+          ("nan_defecto", "Signo del NaN por defecto", "opcion", "+", _NAN),
+          ("nan_prioridad", "NaN que se propaga", "opcion", "primero", _PRIO)),
+         lambda a, op, b, formato, modo, pequenez, nan_defecto, nan_prioridad: ieee754.operacion(
+             a, b, op, formato, modo, pequenez, nan_defecto, nan_prioridad),
          _FMT_AYUDA + " Un NaN de entrada se propaga con su carga (el de a si hay dos)."),
     Calc("linea", "Códigos de línea", "Transmisión y texto",
          (("bits", "Bits", "texto", "1011001"), ("codigo", "Código", "opcion", "manchester",

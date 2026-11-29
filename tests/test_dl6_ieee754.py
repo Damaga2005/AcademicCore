@@ -184,8 +184,16 @@ def test_casos_especiales_y_banderas():
 import operator
 import platform
 
-X86 = platform.machine().lower() in ("x86_64", "amd64", "i686", "i386")
-solo_x86 = pytest.mark.skipif(not X86, reason="el oráculo es la FPU x86 (SSE) de esta máquina")
+_MAQ = platform.machine().lower()
+X86 = _MAQ in ("x86_64", "amd64", "i686", "i386")
+ARM = _MAQ in ("arm64", "aarch64")
+#: convenio declarado de cada FPU: (nan_prioridad, nan_defecto, pequenez). x86 SSE: el primer
+#: NaN, «real indefinite» negativo, pequeñez tras redondear. AArch64 (FPCR.DN = 0): el NaN
+#: señalizador primero, NaN por defecto positivo, pequeñez antes de redondear. Si la máquina no
+#: hace lo declarado, la prueba falla (es la máquina la que decide, no el motor).
+PERFIL = (("primero", "-", "despues") if X86 else ("senalizador", "+", "antes") if ARM else None)
+con_fpu = pytest.mark.skipif(PERFIL is None,
+                              reason=f"sin convenio declarado para la FPU «{_MAQ}»")
 _OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 
 
@@ -201,7 +209,7 @@ def test_patrones_especiales_se_aceptan_tal_cual_y_sin_sello_falso():
     assert I.codificar("-nan", "single").datos["patron"] == 0xFFC00000
 
 
-@solo_x86
+@con_fpu
 def test_propagacion_de_nan_en_double_como_la_maquina():
     rnd = random.Random(61)
     n = 0
@@ -216,13 +224,14 @@ def test_propagacion_de_nan_en_double_como_la_maquina():
             if o == "/" and y == 0:
                 continue
             hw = _f2pat(fn(x, y), "double")
-            r = I.operacion(f"0x{pa:016X}", f"0x{pb:016X}", o, "double", nan_defecto="-")
-            assert r.datos["patron"] == hw, (o, hex(pa), hex(pb), hex(hw), hex(r.datos["patron"]))
+            r = I.operacion(f"0x{pa:016X}", f"0x{pb:016X}", o, "double", nan_defecto=PERFIL[1],
+                            nan_prioridad=PERFIL[0])
+            assert r.datos["patron"] == hw, (_MAQ, o, hex(pa), hex(pb), hex(hw), hex(r.datos["patron"]))
             n += 1
     assert n > 10000
 
 
-@solo_x86
+@con_fpu
 def test_propagacion_de_nan_en_single_como_numpy_float32():
     rnd = random.Random(62)
     f32 = np.float32
@@ -237,17 +246,18 @@ def test_propagacion_de_nan_en_single_como_numpy_float32():
         for o, uf in ufs.items():
             with np.errstate(all="ignore"):
                 hw = int(uf(a, b).view(np.uint32)[0])
-            r = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", o, "single", nan_defecto="-")
-            assert r.datos["patron"] == hw, (o, hex(pa), hex(pb), hex(hw))
+            r = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", o, "single", nan_defecto=PERFIL[1],
+                            nan_prioridad=PERFIL[0])
+            assert r.datos["patron"] == hw, (_MAQ, o, hex(pa), hex(pb), hex(hw))
 
 
-@solo_x86
+@con_fpu
 def test_nan_por_defecto_y_bandera_invalida():
     inf = float("inf")
     for a, b, o in ((inf, inf, "-"), (0.0, inf, "*"), (inf, inf, "/"), (-inf, inf, "+")):
         hw = _f2pat(_OPS[o](a, b), "double")
-        r = I.operacion(str(a), str(b), o, "double", nan_defecto="-")
-        assert r.datos["patron"] == hw == 0xFFF8000000000000
+        r = I.operacion(str(a), str(b), o, "double", nan_defecto=PERFIL[1])
+        assert r.datos["patron"] == hw == (0xFFF8000000000000 if X86 else 0x7FF8000000000000)
         assert r.datos["banderas"]["invalida"]
         assert I.operacion(str(a), str(b), o, "double").datos["patron"] == 0x7FF8000000000000
     r = I.operacion("0/1", "0", "/", "single")
@@ -272,10 +282,13 @@ def _hw_underflow(uf, a, b):
         return int(uf(a, b).view(np.uint32)[0]), True
 
 
-@solo_x86
-def test_pequenez_despues_de_redondear_como_x86_y_antes_distinta():
+@con_fpu
+def test_pequenez_como_la_maquina_y_el_otro_convenio_distinto():
     """Productos exactos en (2^-126 − 2^-151, 2^-126): pequeños antes de redondear, no después.
-    La bandera de underflow de la FPU (vía ``numpy.errstate``) decide cuál es la de x86."""
+    La bandera de underflow de la FPU (vía ``numpy.errstate``) decide cuál usa la máquina; el
+    convenio declarado en ``PERFIL`` debe coincidir y el otro discrepar."""
+    suyo = PERFIL[2]
+    otro = "antes" if suyo == "despues" else "despues"
     rnd = random.Random(63)
     f = I.formato("single")
     lo, hi = Fraction(1, 2**126) - Fraction(1, 2**151), Fraction(1, 2**126)
@@ -291,11 +304,12 @@ def test_pequenez_despues_de_redondear_como_x86_y_antes_distinta():
             ventana += 1
             b = np.array([pb], dtype=np.uint32).view(f32)
             hw, uf = _hw_underflow(np.multiply, a, b)
-            rd = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez="despues")
-            ra = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez="antes")
-            assert rd.datos["patron"] == ra.datos["patron"] == hw == 0x00800000
-            assert rd.datos["banderas"]["underflow"] is uf is False
-            assert ra.datos["banderas"]["underflow"] is True      # el otro convenio de la norma
+            rs = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez=suyo)
+            ro = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", "*", "single", pequenez=otro)
+            assert rs.datos["patron"] == ro.datos["patron"] == hw == 0x00800000
+            assert rs.datos["banderas"]["underflow"] is uf, (_MAQ, hex(pa), hex(pb), uf)
+            assert ro.datos["banderas"]["underflow"] is not uf    # el otro convenio de la norma
+            assert (suyo == "antes") is uf
     assert ventana > 300
     # lejos de la frontera los dos convenios y la máquina coinciden
     for _ in range(1500):
@@ -326,3 +340,42 @@ def test_formatos_exmy():
     for malo in ("e1m4", "e3m0", "e21m2", "x", "e3m241"):
         with pytest.raises(ValidationError):
             I.formato(malo)
+
+
+# -- prioridad del NaN: x86, AArch64 y canónico (RISC-V) -----------------------------------------
+
+def test_prioridad_de_nan_reglas_declaradas():
+    q, s = "0x7FC00011", "0x7F800022"          # silencioso con carga 0x11; señalizador 0x22
+    prim = I.operacion(q, s, "+", "single")
+    assert prim.datos["patron"] == 0x7FC00011 and prim.datos["nan_de"] == "a"
+    senal = I.operacion(q, s, "+", "single", nan_prioridad="senalizador")
+    assert senal.datos["patron"] == 0x7FC00022 and senal.datos["nan_de"] == "b"
+    # dos señalizadores o dos silenciosos: el primero en ambos convenios
+    for a, b in (("0x7F800033", "0x7F800044"), ("0x7FC00033", "0xFFC00044")):
+        for pr in ("primero", "senalizador"):
+            assert I.operacion(a, b, "*", "single", nan_prioridad=pr).datos["patron"] == \
+                int(a, 16) | 0x00400000
+    # canónico: nunca se propaga carga; inválida solo con señalizador
+    for a, b, inv in ((q, "1", False), ("2", s, True), (q, s, True)):
+        for nd, pat in (("+", 0x7FC00000), ("-", 0xFFC00000)):
+            r = I.operacion(a, b, "-", "single", nan_defecto=nd, nan_prioridad="canonico")
+            assert r.datos["patron"] == pat and r.datos["banderas"]["invalida"] is inv
+            assert r.datos["nan_de"] == "defecto"
+    with pytest.raises(ValidationError):
+        I.operacion("1", "2", "+", "single", nan_prioridad="?")
+
+
+@con_fpu
+def test_el_convenio_ajeno_discrepa_de_la_maquina():
+    """Con un NaN silencioso primero y uno señalizador después, x86 y AArch64 se separan: la
+    máquina debe coincidir con su convenio y discrepar del otro (si no, el test no distingue)."""
+    ajeno = "senalizador" if PERFIL[0] == "primero" else "primero"
+    rnd = random.Random(65)
+    for _ in range(500):
+        pa = (rnd.getrandbits(1) << 63) | (0xFFF << 51) | rnd.randrange(1, 1 << 51)
+        pb = (rnd.getrandbits(1) << 63) | (0x7FF << 52) | rnd.randrange(1, 1 << 51)
+        for o, fn in _OPS.items():
+            hw = _f2pat(fn(_pat2f(pa, "double"), _pat2f(pb, "double")), "double")
+            arg = (f"0x{pa:016X}", f"0x{pb:016X}", o, "double")
+            assert I.operacion(*arg, nan_prioridad=PERFIL[0]).datos["patron"] == hw
+            assert I.operacion(*arg, nan_prioridad=ajeno).datos["patron"] != hw

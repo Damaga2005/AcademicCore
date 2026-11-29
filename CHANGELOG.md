@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-29 - Diseño Digital, DL-6: segunda vuelta de lo no demostrado
+
+- Regla 11: **23 casos oficiales nuevos** de códigos y aritmética de hardware (CSUN COMP 222,
+  UW-Madison ECE/CS 552, Pitt CS 0447, MTSU CSCI 3080): Hamming (12,8) y (7,4), Gray, BCD,
+  exceso 3, 2421, complemento a 1 y a 2, Booth radix-2 comparado registro a registro, Booth
+  radix-4, recodificación de Booth y división restauradora y no restauradora. Coinciden todos;
+  catálogo 160 en el alcance, 159 coinciden, 1 discrepa (W17-P10-C, sin cambios).
+- Booth radix-2 expone la recodificación (`datos["cifras"]`) y los registros de cada paso
+  (`datos["registros"]`); la verificación comprueba también que la recodificación vale el
+  multiplicador.
+- IEEE 754: `nan_prioridad` («primero» x86, «senalizador» AArch64, «canonico» sin carga, como
+  RISC-V); en la calculadora, campo «NaN que se propaga». Las pruebas contra la máquina usan
+  el convenio declarado de su FPU (x86 o ARM) y exigen que el ajeno discrepe.
+- Nuevo workflow `.github/workflows/digital.yml`: pruebas del laboratorio digital en Ubuntu
+  x86-64, Windows x86-64 y macOS ARM64 en cada push que lo toque.
+- **Defecto de pruebas corregido (DL-3)**: las 5 pruebas de símbolos por píxeles creaban un
+  widget sin pedir `qapp`; ejecutadas solas, o en un trabajador de xdist sin `QApplication`,
+  Qt abortaba el proceso (visto en 4 de 11 ejecuciones en paralelo; después del arreglo, 5 de 5 limpias). Ahora usan el fixture
+  `qapp`; las 235 pruebas de interfaz del laboratorio pasan cada una en su propio proceso.
+
 ## 2026-11-29 - Diseño Digital, cierre de DL-6
 
 - IEEE 754: **fallo corregido** — codificar un patrón NaN señalizador lanzaba `KeyError`; un

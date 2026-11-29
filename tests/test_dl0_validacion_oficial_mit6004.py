@@ -700,6 +700,7 @@ def _dl6(cid):
         == ("esquina",),
     }
     casos.update(_uw351())
+    casos.update(_otras())
     return casos[cid]
 
 
@@ -768,6 +769,96 @@ def _uw351():
     }
 
 
+def _otras():
+    """Códigos, Booth y división: CSUN COMP 222 (Quiz 3 y hoja de Booth, primavera de 2016),
+    UW-Madison ECE/CS 552 (HW5), Pitt CS 0447 (examen 2 de ejemplo, primavera de 2011) y MTSU
+    CSCI 3080 (Quiz 8). Convenios de orden de bits (no cálculo): el motor numera las
+    posiciones de Hamming de izquierda a derecha empezando por la 1 y recibe los datos en
+    orden D1, D2, …; CSUN escribe la palabra de la posición 12 a la 1 y los datos de D8 a D1,
+    así que la prueba invierte la cadena. Los registros de Booth del motor llevan A con un bit
+    más (para que −M quepa siempre); la prueba compara los n bits bajos, que son el A de
+    n bits de las soluciones."""
+    from academic_core.domain.digital.calc import codigos as C
+    from academic_core.domain.digital.calc import enteros as E
+    from academic_core.domain.digital.calc import multiplicacion as M
+
+    def ham12(dato_hex, palabra_hex):
+        datos = format(dato_hex, "08b")[::-1]                   # D1…D8
+        r = C.hamming_codificar(datos)
+        return r.verificado is True and int(r.valor[::-1], 2) == palabra_hex
+
+    def ham12_dec(palabra_hex, posicion, dato_hex):
+        d = C.hamming_decodificar(format(palabra_hex, "012b")[::-1]).datos
+        return d["sindrome"] == posicion and int(d["datos"][::-1], 2) == dato_hex
+
+    def filas(r, esperadas):
+        regs = [(a[1:], q, q1) for a, q, q1 in r.datos["registros"]]
+        return regs == [(a.replace(" ", ""), q.replace(" ", ""), q1) for a, q, q1 in esperadas]
+
+    def booth_ok(m, q, n, producto, esperadas):
+        r = M.booth(m, q, n)
+        return r.datos["producto"] == producto and filas(r, esperadas)
+
+    def recod(v):                                   # cifras de Booth de b7 a b0
+        return list(reversed(M.booth(1, v, 8).datos["cifras"]))
+
+    c1 = lambda v: E.codificar(v, 5, "c1").datos["bits"]
+    c2 = lambda v, n=5: E.codificar(v, n, "c2").datos["bits"]
+    gray4 = ["0000", "0001", "0011", "0010", "0110", "0111", "0101", "0100",
+             "1100", "1101", "1111", "1110", "1010", "1011", "1001", "1000"]
+
+    def div(a, b, n, restauradora=True):
+        d = M.division(a, b, n, restauradora).datos
+        return d["cociente"], d["resto"]
+
+    def ham7(recibida):
+        d = C.hamming_decodificar(recibida).datos
+        return d["sindrome"], d["corregida"], d["datos"]
+    return {
+        "CSUN222-Q3-P1": lambda: ham12(0x57, 0x536),
+        "CSUN222-Q3-P2": lambda: ham12(0xAB, 0xA5F),
+        "CSUN222-Q3-P3": lambda: ham12_dec(0x7C1, 6, 0x7C),
+        "CSUN222-Q3-P4": lambda: ham12_dec(0x9DD, 9, 0x8B),
+        "CSUN222-BOOTH-3X7": lambda: booth_ok(7, 3, 4, 21, [
+            ("1100", "1001", 1), ("1110", "0100", 1), ("0010", "1010", 0), ("0001", "0101", 0)]),
+        "CSUN222-BOOTH-3XM7": lambda: booth_ok(-7, 3, 4, -21, [
+            ("0011", "1001", 1), ("0001", "1100", 1), ("1101", "0110", 0), ("1110", "1011", 0)]),
+        "W552-HW5-P1A": lambda: booth_ok("0b00101001", "0b10011011", 8, -4141, [
+            ("1110 1011", "1100 1101", 1), ("1111 0101", "1110 0110", 1),
+            ("0000 1111", "0111 0011", 0), ("1111 0011", "0011 1001", 1),
+            ("1111 1001", "1001 1100", 1), ("0001 0001", "0100 1110", 0),
+            ("0000 1000", "1010 0111", 0), ("1110 1111", "1101 0011", 1)]),
+        "W552-HW5-P1B": lambda: (M.booth("0b00101001", "0b10011011", 8, radix=4).datos["cifras"]
+                                 == [-1, -1, 2, -2]
+                                 and M.booth("0b00101001", "0b10011011", 8, radix=4)
+                                 .datos["bits"] == "1110111111010011"),
+        "W552-HW5-P2A": lambda: div(0b10110101, 0b1010, 8) == (18, 1),
+        "W552-HW5-P2B": lambda: div(0b10110101, 0b1010, 8, False) == (18, 1),
+        "PITT0447-E2-Q2": lambda: booth_ok(17, 3, 6, 51, [
+            ("110111", "100001", 1), ("111011", "110000", 1), ("000110", "011000", 0),
+            ("000011", "001100", 0), ("000001", "100110", 0), ("000000", "110011", 0)])
+        and M.booth(17, 3, 6).datos["bits"] == "000000110011",
+        "PITT0447-E2-Q4": lambda: div(17, 3, 5) == (5, 2),
+        "PITT0447-E2-Q6": lambda: [c1(-5), c1(-10), c1(15)] == ["11010", "10101", "01111"],
+        "PITT0447-E2-Q7": lambda: [c2(-11), c2(-15), c2(13)] == ["10101", "10001", "01101"],
+        "PITT0447-E2-Q8": lambda: (recod(-19) == [0, 0, -1, 1, 0, -1, 1, -1]
+                                   and recod(27) == [0, 0, 1, 0, -1, 1, 0, -1]
+                                   and recod(62) == [0, 1, 0, 0, 0, 0, -1, 0]),
+        "MTSU3080-Q8-1": lambda: C.lista_gray(4).datos["lista"] == gray4,
+        "MTSU3080-Q8-2": lambda: C.gray_a_bin("10011010").valor == "11101100",
+        "MTSU3080-Q8-3": lambda: C.bin_a_gray("10011010").valor == "11010111",
+        "MTSU3080-Q8-4": lambda: (ham7("0101101") == (4, "0100101", "0101")
+                                  and int(ham7("0101101")[2], 2) == 5),
+        "MTSU3080-Q8-5": lambda: c2(-15, 8) == "11110001",
+        "MTSU3080-Q8-6": lambda: E.decodificar("11110001", "c2").valor == "-15",
+        "MTSU3080-Q8-7": lambda: (c2(4, 4) == "0100" and C.bcd("4").valor == "0100"
+                                  and C.bin_a_gray("0100").valor == "0110"
+                                  and C.bcd("4", "exceso3").valor == "0111"
+                                  and C.hamming_codificar("0100").valor == "1001100"),
+        "MTSU3080-Q8-8": lambda: C.bcd("7", "aiken").valor == "1101" and C.bcd("2", "aiken").valor == "0010",
+    }
+
+
 def _cap(r):
     return r.datos["dmin"], r.datos["detecta"], r.datos["corrige"]
 
@@ -795,7 +886,12 @@ DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37"
            "UW351-S3-I1A", "UW351-S3-I1B", "UW351-S3-I1C", "UW351-S3-I1D", "UW351-S3-I2",
            "UW351-S3-I3", "UW351-S3-F1", "UW351-S3-F2", "UW351-S3-F3", "UW351-S3-F4A",
            "UW351-S3-F4B", "UW351-S3-F4C", "UW351-S3-F5E", "UW351-S3-F5F", "UW351-S3-F5G",
-           "UW351-S3-F6-ASOC", "UW351-S3-F6-DIST", "UW351-S3-F6-CUM"]
+           "UW351-S3-F6-ASOC", "UW351-S3-F6-DIST", "UW351-S3-F6-CUM",
+           "CSUN222-Q3-P1", "CSUN222-Q3-P2", "CSUN222-Q3-P3", "CSUN222-Q3-P4",
+           "CSUN222-BOOTH-3X7", "CSUN222-BOOTH-3XM7", "W552-HW5-P1A", "W552-HW5-P1B",
+           "W552-HW5-P2A", "W552-HW5-P2B", "PITT0447-E2-Q2", "PITT0447-E2-Q4", "PITT0447-E2-Q6",
+           "PITT0447-E2-Q7", "PITT0447-E2-Q8", "MTSU3080-Q8-1", "MTSU3080-Q8-2", "MTSU3080-Q8-3",
+           "MTSU3080-Q8-4", "MTSU3080-Q8-5", "MTSU3080-Q8-6", "MTSU3080-Q8-7", "MTSU3080-Q8-8"]
 
 
 @pytest.mark.parametrize("cid", DL6_IDS)

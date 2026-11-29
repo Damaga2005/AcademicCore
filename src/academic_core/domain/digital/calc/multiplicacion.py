@@ -64,6 +64,8 @@ def booth(a, b, n, radix: int = 2) -> Resultado:
     mask_a, mask_q = (1 << na) - 1, (1 << n) - 1
     M_a = vm & mask_a
     A, Q, Q1 = 0, pq, 0
+    cifras: list[int] = []                 # recodificación de Booth: Q₋₁ − Q₀ en cada paso
+    registros: list[tuple[str, str, int]] = []
     res = Resultado(f"{vm} × {vq} (Booth radix-2, {n} bits)", "")
     res.pasos.append(f"M = {a_bits(M_a, na)}, −M = {a_bits(-vm, na)} (A con {na} bits para que "
                      f"−M siempre quepa), A = {a_bits(0, na)}, Q = {a_bits(pq, n)}, Q₋₁ = 0")
@@ -77,16 +79,22 @@ def booth(a, b, n, radix: int = 2) -> Resultado:
             op = "01 → A = A + M"
         else:
             op = f"{par[0]}{par[1]} → sin operación"
+        cifras.append(par[1] - par[0])
         # desplazamiento aritmético a la derecha de (A, Q, Q₋₁)
         Q1 = Q & 1
         Q = ((Q >> 1) | ((A & 1) << (n - 1))) & mask_q
         A = ((A >> 1) | (A & (1 << (na - 1)))) & mask_a
         res.pasos.append(f"paso {paso}: (Q₀,Q₋₁) = {op}; desplazamiento aritmético → "
                          f"A = {a_bits(A, na)}, Q = {a_bits(Q, n)}, Q₋₁ = {Q1}")
+        registros.append((a_bits(A, na), a_bits(Q, n), Q1))
     prod = _con_signo((A << n) | Q, na + n)
     res.valor = f"{a_bits(prod, 2 * n)} = {prod}"
-    res.datos.update(producto=prod, bits=a_bits(prod, 2 * n))
-    return verificar(res, prod == vm * vq, "producto entero con signo")
+    res.pasos.append("recodificación de Booth (de b" + str(n - 1) + " a b0): "
+                     + " ".join(f"{d:+d}" if d else "0" for d in reversed(cifras)))
+    res.datos.update(producto=prod, bits=a_bits(prod, 2 * n), cifras=cifras, registros=registros)
+    recod = sum(d << i for i, d in enumerate(cifras))
+    return verificar(res, prod == vm * vq and recod == vq,
+                     "producto entero con signo y la recodificación vale el multiplicador")
 
 
 def _booth4(vm, vq, pm, pq, n) -> Resultado:

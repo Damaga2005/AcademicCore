@@ -24,6 +24,10 @@ verificado sin segundo camino.
 | `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl6_ui_calculadoras.py -q -p no:cacheprovider` (cierre) | 5 passed |
 | `ruff check` sobre los ficheros nuevos | sin hallazgos (quedan 5 avisos antiguos de `logic_analyzer.py`) |
 | Mutaciones manuales | 17 de 18 detectadas; la restante es equivalente (§3) |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl6_ieee754.py tests/test_dl6_ui_calculadoras.py -rA -p no:cacheprovider` (segunda vuelta, 2026-11-29) | 25 passed (20 + 5) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` (segunda vuelta) | 190 passed, 1 xfailed (W17-P10-C) |
+| Todo el laboratorio digital, `tests/test_dl*.py` (20 ficheros, `-n 4`, offscreen; segunda vuelta) | antes del arreglo: en 4 de 11 ejecuciones **un trabajador de xdist abortaba** en `test_dl3_ui_editor.py::test_burbuja_solo_en_las_puertas_negadas`. Causa: las 5 pruebas de símbolos por píxeles (`_tinta`) crean un widget sin pedir `qapp`; si xdist las manda a un trabajador sin `QApplication`, Qt aborta (se reproduce siempre ejecutando la prueba sola). Arreglo: `usefixtures("qapp")`. Después: las 235 pruebas de interfaz del laboratorio, **cada una en su propio proceso**, pasan; y la suite completa del laboratorio pasa en **5 de 5** ejecuciones seguidas: 771 passed, 1 xfailed (W17-P10-C) |
+| Workflow `.github/workflows/digital.yml` (Ubuntu x86-64, Windows x86-64, macOS ARM64) | añadido en la segunda vuelta; resultado en §4 |
 | Regresión dirigida, 64 ficheros (DL-0 a DL-6, F8-Q, E0, arquitectura, lienzo, tema, UX/UI; `-n 4`, offscreen) | **2380 passed, 1 xfailed, 0 failed** |
 
 ## 2. Matriz (una fila por calculadora de §10)
@@ -35,17 +39,17 @@ verificado sin segundo camino.
 | DL6-03 | SM, C1, C2, exceso K; rango; ida y vuelta; extensión de signo | `calc/enteros` | decodificar el patrón; pesos posicionales | **todos los patrones** de 2 a 8 bits en las 5 representaciones | T01-P4B, P4C; W17 2A–C, H, J | hecho; avisa de −0 en SM y C1 |
 | DL6-04 | Suma/resta en C2 bit a bit con C/V/N/Z y regla del desbordamiento | `enteros.suma_c2` | aritmética módulo 2^n y rango | **todas las parejas** de 2 a 6 bits, suma y resta | T01-P4D-1..6; W17 2E–G, I, K | hecho; convenio de C en la resta declarado (ARM/MIPS) |
 | DL6-05 | Bits necesarios | `enteros.bits_necesarios` | `int.bit_length` | −300…300 | W17 2D | hecho |
-| DL6-06 | Suma-desplazamiento; Booth radix-2 y radix-4 | `calc/multiplicacion` | producto entero | **todas las parejas** de 2 a 6 bits | — | hecho. **Defecto encontrado por la propia autocomprobación**: Booth radix-2 con M = −2^(n−1) desbordaba el registro A de n bits (−M no cabe); A tiene ahora n + 1 bits |
-| DL6-07 | División restauradora y no restauradora | `multiplicacion.division` | `divmod` | **todas las parejas** de 2 a 6 bits | — | hecho (sin signo) |
-| DL6-08 | Gray: binario↔Gray, lista reflejada | `calc/codigos` | g = b ⊕ (b >> 1); vecinas a distancia 1 | **todos los valores** hasta 10 bits | — | hecho |
-| DL6-09 | BCD 8421, Aiken, exceso 3, 2-de-5; suma con +6 | `codigos.bcd`, `suma_bcd` | pesos de cada grupo; suma entera | 500 sumas; las 10 cifras en los 4 códigos; Aiken autocomplementario | T01-P5D (2-de-5) | hecho; 2-de-5 con pesos 7-4-2-1-0 (la tabla de 6.004 es el mismo código leído al revés) |
+| DL6-06 | Suma-desplazamiento; Booth radix-2 y radix-4 | `calc/multiplicacion` | producto entero | **todas las parejas** de 2 a 6 bits; recodificación radix-2 = multiplicador | CSUN222-BOOTH-3X7, -3XM7, W552-HW5-P1A/B, PITT0447-E2-Q2, -Q8 (registro a registro) | hecho. **Defecto encontrado por la propia autocomprobación**: Booth radix-2 con M = −2^(n−1) desbordaba el registro A de n bits (−M no cabe); A tiene ahora n + 1 bits |
+| DL6-07 | División restauradora y no restauradora | `multiplicacion.division` | `divmod` | **todas las parejas** de 2 a 6 bits | W552-HW5-P2A/B, PITT0447-E2-Q4 | hecho (sin signo) |
+| DL6-08 | Gray: binario↔Gray, lista reflejada | `calc/codigos` | g = b ⊕ (b >> 1); vecinas a distancia 1 | **todos los valores** hasta 10 bits | MTSU3080-Q8-1/2/3/7 | hecho |
+| DL6-09 | BCD 8421, Aiken, exceso 3, 2-de-5; suma con +6 | `codigos.bcd`, `suma_bcd` | pesos de cada grupo; suma entera | 500 sumas; las 10 cifras en los 4 códigos; Aiken autocomplementario | T01-P5D (2-de-5) + MTSU3080-Q8-7/8 (8421, exceso 3, 2421) | hecho; 2-de-5 con pesos 7-4-2-1-0 (la tabla de 6.004 es el mismo código leído al revés) |
 | DL6-10 | Paridad par/impar y bidimensional | `codigos.paridad`, `paridad_2d` | `mathlab.codigos.paridad`; el bloque corregido cumple todo | **todo error simple** corregido y **todo doble** detectado con esquina (3 configuraciones × 40 bloques) | T01-P5A, P5B-1..4; W17 4H–K | hecho |
-| DL6-11 | Hamming (n,k) general, (7,4) y SECDED; síndrome | `codigos.hamming_*`, `posicion_por_fallos` | síndrome H·r de `mathlab.codigos.sindrome` | **todo error simple** corregido (k = 1…16) y **todo doble** detectado en SECDED | T01-P6B | hecho |
+| DL6-11 | Hamming (n,k) general, (7,4) y SECDED; síndrome | `codigos.hamming_*`, `posicion_por_fallos` | síndrome H·r de `mathlab.codigos.sindrome` | **todo error simple** corregido (k = 1…16) y **todo doble** detectado en SECDED | T01-P6B, CSUN222-Q3-P1..P4 (12,8), MTSU3080-Q8-4/7 (7,4) | hecho |
 | DL6-12 | Distancia de Hamming y capacidad de un código | `codigos.distancia`, `codigo` | unos de a ⊕ b | 300 pares aleatorios | W17 4A–G | hecho; lista las palabras con un error no corregibles |
 | DL6-13 | CRC: polinomio elegido, LFSR paso a paso, comprobación | `codigos.crc` (+ catálogo CRC-8, CRC-16/ARC, CRC-16/CCITT-FALSE, CRC-32) | división larga mod 2; `mathlab.codigos.crc` sin valor inicial | `binascii.crc32` y `crc_hqx` en 200 mensajes; valores «check» del catálogo; trama con resto 0 | — | hecho |
 | DL6-14 | Checksum | `codigos.checksum` | `mathlab.codigos.checksum16` | cabecera IPv4 de ejemplo (0xB861) | — | hecho (de Internet, 16 bits) |
 | DL6-15 | Coma fija Qm.n, saturación/envoltura, redondeos, error de cuantización | `calc/varias.coma_fija` | decodificar y cota del error | **todos los múltiplos de 1/64** en [−5, 5], 4 redondeos × con/sin signo × 2 desbordamientos | — | hecho; m sin el signo (convenio TI) |
-| DL6-16 | IEEE 754 half/single/double/bfloat16 (y quad, y cualquier `eXmY`): descomposición, especiales, conversión exacta con `Fraction`, suma/producto con redondeo y error relativo; NaN con carga; pequeñez antes o después | `calc/ieee754` | propiedad del redondeo mirando los representables vecinos; volver a codificar (∞ y NaN: sin segundo camino, se dice) | **los 65 536 patrones** half y bfloat16 frente a `numpy`/`struct`; 3000 patrones single y double; 1500 decimales por formato frente a `struct`; 2500 × 4 operaciones double frente a Python y 2500 × 3 single frente a `numpy.float32`; los 5 modos. **Cierre**: propagación de NaN frente a la FPU x86 de esta máquina (12 000+ operaciones double con Python y 6000 single con `numpy`, NaN con carga silenciosos y señalizadores: coinciden todas); NaN por defecto «−» igual que x86; pequeñez **después** de redondear: coincide con la bandera de underflow de la FPU en los 300+ productos de la frontera (2^−126 − 2^−151, 2^−126), donde «antes» da la otra respuesta en todos; `e5m10` ≡ half, `e8m23` ≡ single | 12 casos CSE 351 (UW351-S3-F*) | hecho. El motor no usa `float`; `struct`/`numpy` solo en las pruebas. Codificar half/single desde un decimal se compara con la máquina solo cuando el decimal es un double exacto (evitar el doble redondeo del oráculo); el resto, por la propiedad del redondeo |
+| DL6-16 | IEEE 754 half/single/double/bfloat16 (y quad, y cualquier `eXmY`): descomposición, especiales, conversión exacta con `Fraction`, suma/producto con redondeo y error relativo; NaN con carga; pequeñez antes o después | `calc/ieee754` | propiedad del redondeo mirando los representables vecinos; volver a codificar (∞ y NaN: sin segundo camino, se dice) | **los 65 536 patrones** half y bfloat16 frente a `numpy`/`struct`; 3000 patrones single y double; 1500 decimales por formato frente a `struct`; 2500 × 4 operaciones double frente a Python y 2500 × 3 single frente a `numpy.float32`; los 5 modos. **Cierre**: propagación de NaN frente a la FPU x86 de esta máquina (12 000+ operaciones double con Python y 6000 single con `numpy`, NaN con carga silenciosos y señalizadores: coinciden todas); NaN por defecto «−» igual que x86; pequeñez **después** de redondear: coincide con la bandera de underflow de la FPU en los 300+ productos de la frontera (2^−126 − 2^−151, 2^−126), donde «antes» da la otra respuesta en todos; `e5m10` ≡ half, `e8m23` ≡ single. **Segunda vuelta**: `nan_prioridad` elige qué NaN se propaga — «primero» (x86 SSE), «senalizador» (AArch64 con FPCR.DN = 0) o «canonico» (sin carga: RISC-V, AArch64 con DN = 1); las pruebas contra la máquina usan el convenio declarado de su FPU (x86 o ARM) y comprueban además que el convenio **ajeno** discrepa (500 × 4 operaciones con NaN silencioso + señalizador) | 12 casos CSE 351 (UW351-S3-F*) | hecho. El motor no usa `float`; `struct`/`numpy` solo en las pruebas. Codificar half/single desde un decimal se compara con la máquina solo cuando el decimal es un double exacto (evitar el doble redondeo del oráculo); el resto, por la propiedad del redondeo |
 | DL6-17 | Códigos de línea NRZ, NRZ-L, NRZ-I, RZ, Manchester, Manchester diferencial, AMI | `calc/lineas.codificar_linea`; dibujo `ui/digital_calc_view.FormaDeOnda` | decodificar los niveles | 50 secuencias × 7 códigos × 2 convenios; transición a mitad de bit; alternancia AMI; el dibujo: polilínea con una transición vertical a mitad de cada bit Manchester, 3 alturas en AMI y píxeles del trazo en la imagen | — | hecho; forma de onda **dibujada** bajo el resultado (y en texto en los pasos) |
 | DL6-18 | ASCII/Unicode ↔ binario/hex/decimal con bytes UTF-8 | `lineas.texto_a_bytes`, `bytes_a_texto` | códec UTF-8 de Python | 7 textos (1 a 4 bytes) y 7 secuencias mal formadas rechazadas | — | hecho |
 | DL6-19 | Tamaños y rangos; memoria; dimensionado | `varias.tamanos`, `memoria`, `dimensionado` | 2^n valores; 2^(l−1) < palabras ≤ 2^l | 1…2000 palabras; 1…300 estados | T01-P4A | hecho; kB y KiB |
@@ -54,7 +58,7 @@ verificado sin segundo camino.
 | DL6-22 | Temporización de reloj y bus | `varias.reloj`, `frecuencia_maxima`, `ancho_de_banda` | f·T = 1 | casos con unidades y holgura de hold negativa | — | hecho; **sin caso oficial** |
 | DL6-23 | Convertidor de expresión SOP↔POS, Σm↔ΠM, NAND/NOR | `varias.convertir_expresion` (DL-0/DL-2) | tabla de verdad del resultado | 6 destinos | (DL-0/DL-2) | hecho |
 | DL6-24 | Pestaña común con historial, copiar y enviar al circuito o al álgebra | `application/digital_calc` (34 calculadoras declarativas), `ui/digital_calc_view` | — | `tests/test_dl6_ui_calculadoras.py` (todas con sus valores por defecto quedan verificadas; integración en Lógica digital) | — | hecho; enviar bits crea una entrada con ese patrón en el editor |
-| DL6-25 | Regla 11 | calculadoras públicas | — | `test_dl6_calculadoras_frente_a_las_respuestas_oficiales` (61) | 20 del tutorial 1 de 2009 + 23 de la hoja L01 de 2017 + 18 de CSE 351 (UW): **coinciden todos** | catálogo: 137 en el alcance, 136 coinciden, 1 discrepa (W17-P10-C, sin cambios) |
+| DL6-25 | Regla 11 | calculadoras públicas | — | `test_dl6_calculadoras_frente_a_las_respuestas_oficiales` (84) | 20 del tutorial 1 de 2009 + 23 de la hoja L01 de 2017 + 18 de CSE 351 (UW) + 23 de CSUN COMP 222, UW-Madison 552, Pitt CS 0447 y MTSU CSCI 3080: **coinciden todos** | catálogo: 160 en el alcance, 159 coinciden, 1 discrepa (W17-P10-C, sin cambios) |
 
 **Reparto con `MATH_LAB`.** Se reutilizan sin duplicar `mathlab.bases` (parte entera),
 `mathlab.codigos` (paridad, síndrome, CRC, checksum) y `mathlab.discreta` (lógica), como
@@ -94,6 +98,12 @@ la validación oficial: **7 de 7 detectadas** — con dos NaN gana b; el NaN se�
 silencia; «después» calculado como «antes»; se ignora el signo del NaN por defecto; sesgo + 1;
 un NaN silencioso levanta «inválida»; un patrón NaN dado se altera.
 
+Segunda vuelta (2026-11-29), con la validación oficial: **4 de 4 detectadas** — Booth con
+desplazamiento lógico en vez de aritmético (PITT0447-E2-Q2 y otros); Booth radix-4 con la
+terna 011 → +1 (W552-HW5-P1B); división no restauradora sin corrección final (W552-HW5-P2B);
+Hamming con paridad impar (CSUN y MTSU). Antes de esta vuelta, las tres primeras solo las
+detectaban los oráculos internos.
+
 ## 4. Lo que no está demostrado
 
 Cerrado el 2026-11-29 (antes figuraba aquí):
@@ -106,13 +116,22 @@ Cerrado el 2026-11-29 (antes figuraba aquí):
 - Forma de onda de los códigos de línea: dibujada.
 - Casos oficiales de IEEE 754: 12 (CSE 351), más 6 de complemento a 2.
 
+Cerrado en la segunda vuelta (2026-11-29):
+- Casos oficiales de Gray, BCD (8421, exceso 3, 2421), Hamming (12,8) y (7,4), Booth
+  (radix-2 registro a registro, radix-4 y recodificación) y división entera: 23 casos de cuatro
+  cursos (CSUN, UW-Madison, Pitt, MTSU), todos coinciden (DL6-25).
+- Plataformas que no propagan cargas: modeladas (`nan_prioridad="canonico"`), igual que la
+  regla de AArch64 («senalizador»).
+- Pipeline `.github/workflows/digital.yml` con Linux, Windows y macOS ARM64: ver abajo.
+- **Defecto de las pruebas de DL-3 encontrado y corregido**: 5 pruebas de símbolos creaban un
+  widget sin `QApplication` y abortaban según el reparto de xdist (ver §1).
+
 Sigue sin demostrar:
-- Casos oficiales de coma fija, BCD, Gray, CRC, Booth, división entera, códigos de línea y
+- Casos oficiales de coma fija, CRC, suma BCD, 2-de-5, códigos de línea, UTF-8 y
   temporización: **no hay** en las fuentes usadas. IEEE 754 solo tiene casos oficiales de
-  single y de un minifloat con redondeo al par (ninguno de división, subnormales, otros
-  modos ni NaN con carga).
-- La comparación con hardware es con **una** FPU (x86-64 de este contenedor). ARM u otras
-  plataformas no se han probado; en el otro convenio («antes», «+») el motor sigue la norma,
-  pero sin máquina que lo confirme. Plataformas que no propagan cargas no se modelan.
-- La pestaña solo se ha probado offscreen (Linux); no en Windows ni macOS.
-- Sin CI de GitHub.
+  single y de un minifloat con redondeo al par (ninguno de división, subnormales, otros modos
+  ni NaN con carga). Una hoja de UW-Madison (HW5, 3) usa un formato de 12 bits que no es tipo
+  IEEE: excluida con motivo.
+- El convenio «canonico» (RISC-V) no se ha comparado con ninguna máquina. El de AArch64 solo
+  se compara si el workflow corre en macOS ARM64 (ver el resultado del CI abajo).
+- Resultado del CI: **pendiente** (se rellena cuando se observe).
