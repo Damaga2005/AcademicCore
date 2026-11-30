@@ -1162,3 +1162,83 @@ def transferencia_tf(circuito: Circuit, entrada: str, salida: str, comun: str):
     if cn is None or cd is None:
         raise ValueError(f"H(s) = {inf.texto} no es un cociente de polinomios numéricos en s")
     return make_tf(list(reversed(cn)), list(reversed(cd)))
+
+
+# --------------------------------------------------------------------------- #
+# 2026-11-30: la ecuación diferencial entrada-salida del circuito
+# --------------------------------------------------------------------------- #
+
+@dataclass(frozen=True)
+class EcuacionDiferencial:
+    """``Σ_k b_k·dᵏy/dtᵏ = Σ_k a_k·dᵏx/dtᵏ`` (y = salida, x = entrada), normalizada para que el
+    coeficiente de menor orden de la entrada valga 1."""
+
+    estado: str
+    salida: dict                # orden k -> Razon (b_k)
+    entrada: dict               # orden k -> Razon (a_k)
+    texto: str
+    comprobacion: str = ""
+
+
+def _por_orden(p: dict) -> dict:
+    """Agrupa un polinomio en s por la potencia de s: {k: polinomio sin s}."""
+    out: dict = {}
+    for m, c in p.items():
+        k = dict(m).get("s", 0)
+        resto = _mono([(v, e) for v, e in m if v != "s"])
+        out.setdefault(k, {})
+        out[k][resto] = out[k].get(resto, _F(0)) + c
+    return {k: {m: c for m, c in q.items() if c != 0} for k, q in out.items() if any(c != 0 for c in q.values())}
+
+
+def ecuacion_diferencial_mna(circuito: Circuit, entrada: str, salida: str, comun: str,
+                             simbolos: dict | None = None, nombres: tuple = ("x", "y")) -> EcuacionDiferencial | None:
+    """La ecuación diferencial que liga ``V(salida)`` con ``V(entrada)``: H(s) = N(s)/D(s) del MNA simbólico
+    (el mismo de `transferencia_mna`, con su contraste numérico contra el motor) se lee como
+    D(d/dt)·y = N(d/dt)·x. ``None`` si queda fuera del alcance del MNA simbólico.
+
+    Segundo camino: con valores racionales de los símbolos y de s, Σ a_k sᵏ / Σ b_k sᵏ debe dar el
+    H(s) de `transferencia_mna` (que ya se contrastó con el MNA exacto del motor)."""
+    from fractions import Fraction
+    h = transferencia_mna(circuito, entrada, salida, comun, simbolos)
+    if h is None or h.estado != "SOLVED":
+        return None
+    simbolos = dict(simbolos or {})
+    chk, puerto = _preparada(circuito, entrada, comun)
+    A, z, idx, _k, _n, _r = _mna(chk, simbolos, comun, activa=puerto)
+    nums, den = _cramer(A, z, solo=idx[salida])
+    num, den = _normaliza(nums[idx[salida]], den)
+    gn, gd = _por_orden(num), _por_orden(den)
+    if not gn:
+        return EcuacionDiferencial("UNSUPPORTED", {}, {}, "", "H(s) = 0: la salida no depende de la entrada")
+    k0 = min(gn)
+    norma = gn[k0]
+    sal = {k: Razon(q, norma) for k, q in sorted(gd.items())}
+    ent = {k: Razon(q, norma) for k, q in sorted(gn.items())}
+    x, y = nombres
+
+    def lado(coef: dict, v: str) -> str:
+        partes = []
+        for k, r in coef.items():
+            d = v + "'" * k if k <= 3 else f"d^{k}{v}/dt^{k}"
+            t = r.texto
+            partes.append(d if t == "1" else f"({t})·{d}")
+        return " + ".join(partes)
+
+    texto_ = f"{lado(ent, x)} = {lado(sal, y)}"
+    # segundo camino: H reconstruida desde los coeficientes frente a la de transferencia_mna
+    libres = sorted({v for p in (num, den) for m in p for v, _e in m if v != "s"})
+    ok = True
+    for semilla in (3, 7, 11):
+        vals = {v: Fraction(semilla + i, 5 + 2 * i) for i, v in enumerate(libres)}
+        s_ = Fraction(semilla, 13)
+        vals_s = dict(vals, s=s_)
+        hn = sum((r.evalua(vals) * s_ ** k for k, r in ent.items()), Fraction(0))
+        hd = sum((r.evalua(vals) * s_ ** k for k, r in sal.items()), Fraction(0))
+        ok = ok and hd != 0 and hn / hd == evalua(h.expresion, vals_s)
+    comp = ("Σ a_k sᵏ / Σ b_k sᵏ = H(s) de transferencia_mna en 3 puntos racionales (exacto); " + h.comprobacion
+            if ok else "DIFIERE de H(s) de transferencia_mna")
+    return EcuacionDiferencial("SOLVED" if ok else "UNSUPPORTED", sal, ent, texto_, comp)
+
+
+__all__ += ["EcuacionDiferencial", "ecuacion_diferencial_mna"]

@@ -33,7 +33,7 @@ CATALOGO = {
     "HW7 P3(b)": ("polos a lazo cerrado en el eje jw con K = 8, w = sqrt(3)/RC", "motor: transferencia_tf + feedback + tf_to_zpk"),
     "HW4 P6(a)(b)": ("vo = vi/2; vo/vi = R2R3/(R1R2+R1R3+R2R3)", "motor: solucion_mna simbolico"),
     "HW4 P6(d)(e)": ("H(s) = 1/(1 + sL/R + s^2 LC)", "motor: transferencia_mna simbolico"),
-    "HW4 P6(c)": ("ecuacion diferencial vi = vo + (L/R) vo' + LC vo''", "NO SOPORTADO: el motor no escribe la EDO del circuito"),
+    "HW4 P6(c)": ("ecuacion diferencial vi = vo + (L/R) vo' + LC vo''", "motor: ecuacion_diferencial_mna simbolico"),
     "HW9 P5": ("filtrado RC de onda cuadrada: asimetria, sobreimpulso", "NO SOPORTADO: respuestas graficas/cualitativas sobre series de Fourier"),
     "HW4 P4": ("teoremas de valor inicial/final", "NO SOPORTADO: Laplace puro, sin circuito"),
     "resto de HW, quizzes, finales": ("senales y sistemas abstractos", "NO SOPORTADO: fuera del motor de circuitos"),
@@ -116,7 +116,22 @@ def test_hw4_p6de_rlc_literal():
     _igual(h.texto, lambda s, L, R, C: 1 / (1 + s * L / R + s ** 2 * L * C), ("s", "L", "R", "C"))   # oficial: H(s)
 
 
+def test_hw4_p6c_ecuacion_diferencial_literal():
+    c = Circuit("rlc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
+    c.add(Component("L1", "L", q("1 H"), {"1": "a", "2": "n"}))
+    c.add(Component("R1", "R", q("1 ohm"), {"1": "n", "2": "0"}))
+    c.add(Component("C1", "C", q("1 F"), {"1": "n", "2": "0"}))
+    e = MS.ecuacion_diferencial_mna(c, "a", "n", "0", {"L1": "L", "R1": "R", "C1": "C"}, nombres=("vi", "vo"))
+    assert e.estado == "SOLVED"
+    assert list(e.entrada) == [0] and e.entrada[0].texto == "1"                    # oficial: vi (coeficiente 1) =
+    assert sorted(e.salida) == [0, 1, 2]
+    _igual(e.salida[0].texto, lambda L, R, C: 1, ("L", "R", "C"))                   # oficial: vo
+    _igual(e.salida[1].texto, lambda L, R, C: L / R, ("L", "R", "C"))               # oficial: + (L/R) vo'
+    _igual(e.salida[2].texto, lambda L, R, C: L * C, ("L", "R", "C"))               # oficial: + LC vo''
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert len(CATALOGO) == len(ok) + len(ns) and (len(ok), len(ns)) == (4, 4)
+    assert len(CATALOGO) == len(ok) + len(ns) and (len(ok), len(ns)) == (5, 3)

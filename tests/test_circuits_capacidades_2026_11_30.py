@@ -417,3 +417,29 @@ def test_estres_indirecto_contra_ondas(v1, v2, n):
     vq = V1 + V2 / N
     iq_por_p = 1 / V1 + N / V2
     assert float(r.valor["estres_P"]) == pytest.approx(vq * iq_por_p, rel=1e-12)
+
+
+# ------------------------------------------------------------------ ecuación diferencial del circuito
+from academic_core.domain.circuits.circuits import mna_simbolico as MSB  # noqa: E402
+
+
+def test_edo_paso_alto_tiene_derivada_de_la_entrada():
+    c = Circuit("cr")
+    c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
+    c.add(Component("C1", "C", q("1 F"), {"1": "a", "2": "o"}))
+    c.add(Component("R1", "R", q("1 ohm"), {"1": "o", "2": "0"}))
+    e = MSB.ecuacion_diferencial_mna(c, "a", "o", "0", {"C1": "C", "R1": "R"})
+    assert e.estado == "SOLVED" and list(e.entrada) == [1]           # x' = y/(RC) + y'
+    v = {"C": Fr(2), "R": Fr(3)}
+    assert e.entrada[1].evalua(v) == 1
+    assert e.salida[0].evalua(v) == Fr(1, 6) and e.salida[1].evalua(v) == 1
+
+
+def test_edo_numerica_rc_y_fuera_de_alcance():
+    c = Circuit("rc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "a", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "o"}))
+    c.add(Component("C1", "C", q("1 uF"), {"1": "o", "2": "0"}))
+    e = MSB.ecuacion_diferencial_mna(c, "a", "o", "0")
+    assert e.salida[1].evalua({}) == Fr(1, 1000) and e.salida[0].evalua({}) == 1
+    assert MSB.ecuacion_diferencial_mna(c, "a", "nada", "0") is None
