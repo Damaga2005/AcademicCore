@@ -63,6 +63,11 @@ METODOS = {
             "Si H(s) = N(s)/D(s), la salida y la entrada cumplen D(d/dt)·y = N(d/dt)·x: cada potencia de s es una "
             "derivada. Es la ecuación que se escribe a mano con KCL/KVL y las leyes de C (i = C dv/dt) y L "
             "(v = L di/dt)."),
+    "TRANSITORIO": ("Régimen transitorio",
+                    "Tras una conmutación en t = 0 la tensión de cada condensador y la corriente de cada bobina son "
+                    "continuas (x(0⁺) = x(0⁻)). Con un almacenador, x(t) = x(∞) + [x(0⁺) − x(∞)]·e^(−t/τ) con τ = R_Th·C o "
+                    "L/R_Th; con varios, la respuesta es una suma de modos e^(st) con s las raíces de la ecuación "
+                    "característica (reales: sobreamortiguado; complejas: oscila amortiguado)."),
     "NO_LINEAL": ("Punto de trabajo con dispositivos no lineales",
                   "Con diodos o transistores las ecuaciones dejan de ser lineales (Shockley, Ebers-Moll, ley "
                   "cuadrática del MOS). Se resuelven por Newton-Raphson: se linealiza cada dispositivo alrededor de "
@@ -190,11 +195,16 @@ def _pedidos(pide) -> list:
     return [p.strip() for p in pide]
 
 
-def resolver(circuito, pide, simbolos: dict | None = None) -> Resolucion:
+def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, iniciales: dict | None = None) -> Resolucion:
     """Resuelve lo que se pide del circuito (netlist SPICE o ``Circuit``); ver el docstring del módulo.
 
     ``simbolos`` (opcional) deja valores literales: ``{"R1": "R", "V1": "Vs"}`` da respuestas en función de
-    R y Vs (por MNA simbólico)."""
+    R y Vs (por MNA simbólico).
+
+    Transitorios: ``x(C1)`` (la tensión del C o la corriente de la L para t ≥ 0) o ``x(C1, 1m)`` (su valor en
+    t = 1 ms). El circuito es el de después de la conmutación en t = 0; el estado inicial sale de ``previo``
+    (circuito de antes: su régimen permanente), de ``iniciales`` ({"C1": 2, "L1": 0}) o de los ``IC=`` de la
+    netlist."""
     c, avisos = _circuito(circuito)
     res = Resolucion(avisos=avisos)
     usados = []
@@ -291,6 +301,8 @@ def resolver(circuito, pide, simbolos: dict | None = None) -> Resolucion:
                 raise EntradaInvalida("la ecuación diferencial queda fuera del MNA simbólico")
             usados += ["MNA_SIMBOLICO", "EDO"]
             res.valores[p], res.respuestas[p] = e, e.texto
+        elif que == "X":
+            res.valores[p], res.respuestas[p] = _transitorio(c, args, previo, iniciales, res, usados)
         elif que == "Q":
             q = _punto_trabajo(c, res, usados)
             res.valores[p] = q
@@ -298,13 +310,85 @@ def resolver(circuito, pide, simbolos: dict | None = None) -> Resolucion:
             if q["regiones"]:
                 res.respuestas[p] += " | regiones: " + ", ".join(f"{r}: {g}" for r, g in q["regiones"])
         else:
-            raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO o Q")
+            raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO, Q o x")
     vistos = []
     for u in usados:
         if u in METODOS and u not in vistos:
             vistos.append(u)
             res.teoria.append(METODOS[u])
     return res
+
+
+_PREFIJOS = {"": 1, "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "m": "1e-3", "k": "1e3"}
+
+
+def _tiempo(txt: str):
+    """«1m», «1 ms», «2.5u», «0.001» → segundos (Fraction)."""
+    from fractions import Fraction
+    m = re.fullmatch(r"\s*([0-9]*\.?[0-9]+(?:[eE][+-]?\d+)?)\s*([pnuµmk]?)\s*s?\s*", str(txt))
+    if not m:
+        raise EntradaInvalida(f"instante {txt!r}: escribe por ejemplo 1m, 1 ms o 0.001")
+    return Fraction(m.group(1)) * Fraction(str(_PREFIJOS[m.group(2)]))
+
+
+def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usados: list):
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.circuits.transitorio import (
+        EstadoInicial, Tramo, solve_con_diodos, solve_transitorio,
+    )
+    from academic_core.domain.circuits.units import parse_quantity
+    if not args:
+        raise EntradaInvalida("x(C1) o x(L1): di de qué condensador o bobina")
+    ref = args[0]
+    alm = [x for x in c.components if x.type.upper() in ("C", "L")]
+    if not any(x.ref == ref for x in alm):
+        raise EntradaInvalida(f"{ref} no es un condensador ni una bobina del circuito")
+    if previo is not None:
+        prev, avisos = _circuito(previo)
+        res.avisos += avisos
+        estado = EstadoInicial("permanente", circuito_previo=prev)
+        origen = "régimen permanente del circuito de antes de la conmutación"
+    else:
+        vals = {}
+        for x in alm:
+            if iniciales and x.ref in iniciales:
+                vals[x.ref] = Fraction(str(iniciales[x.ref]))
+                continue
+            m = re.search(r"(?i)\bIC\s*=\s*([^\s]+)", str((x.parameters or {}).get("spice_extra", "")))
+            if m:
+                vals[x.ref] = Fraction(str(parse_quantity(m.group(1)).to_base())) if any(
+                    ch.isalpha() for ch in m.group(1)) else Fraction(m.group(1))
+        faltan = [x.ref for x in alm if x.ref not in vals]
+        if faltan:
+            raise EntradaInvalida(f"faltan las condiciones iniciales de {', '.join(faltan)}: da previo, iniciales o IC=")
+        estado = EstadoInicial("valores", valores=vals)
+        origen = "condiciones iniciales dadas"
+    tramos = [Tramo(c, Fraction(0), None)]
+    if _no_lineal(c):
+        from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+        modelos = {x.ref: ModeloDiodo(x.ref, "IDEAL", Fraction(0), Fraction(0)) for x in c.components
+                   if x.type.upper() == "D"}
+        if len(modelos) != sum(1 for x in c.components if x.type.upper() in ("D", "Q", "M", "J")):
+            raise EntradaInvalida("transitorios con transistores: fuera de esta entrada (solo diodos, ideales)")
+        sol = solve_con_diodos(tramos, ref, modelos, estado)
+        res.avisos.append("diodos tratados como ideales en el transitorio")
+    else:
+        sol = solve_transitorio(tramos, ref, estado)
+    usados.append("TRANSITORIO")
+    unidad = "V" if sol.tipo == "C" else "A"
+    res.pasos.append(f"Transitorio de {ref} ({origen}); {len(sol.tramos)} tramo(s):")
+    for i, tr in enumerate(sol.tramos):
+        linea = f"  tramo {i + 1} desde t = {float(tr.t_ini):.6g} s: {tr.formula}"
+        if tr.tau is not None:
+            linea += f"   [x(0⁺) = {float(tr.x0):.6g} {unidad}, x(∞) = {float(tr.xinf):.6g} {unidad}, τ = {float(tr.tau):.6g} s]"
+        res.pasos.append(linea)
+    if len(args) > 1:
+        t = _tiempo(args[1])
+        v = sol.evalua(t)
+        return v, f"{float(v):.6g} {unidad} en t = {float(t):.6g} s"
+    primero = sol.tramos[0]
+    return sol, primero.formula if len(sol.tramos) == 1 else " | ".join(tr.formula for tr in sol.tramos)
 
 
 def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
