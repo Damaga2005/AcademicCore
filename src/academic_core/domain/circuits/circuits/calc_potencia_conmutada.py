@@ -334,3 +334,77 @@ def calc_carga_potencia_constante(p: str, v: str, r: str | None = None):
 
 __all__ = ["calc_rlc", "calc_rectificador_linea", "calc_armonico_pulsos",
            "calc_buck_entrada_armonico", "calc_carga_potencia_constante"]
+
+# ---------------------------------------------------------------------------
+# Forward con fijación de reset y estrés de los convertidores indirectos (2026-11-30)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-forward-reset", "potencia",
+    "Forward: tensión de reset (fijación V_c) mínima para desmagnetizar en un rango de V₁",
+    (("V1_min", "V"), ("V1_max", "V"), ("V2", "V"), ("N", "N1/N2")),
+    ("D_max", "D_min", "Vc_min_en_V1min", "Vc_min_en_V1max", "Vc_min"),
+    "V₂ = V₁·D/N; voltios-segundo en el primario: V₁·D·T ≤ V_c·(1 − D)·T ⇒ V_c ≥ N·V₂·V₁/(V₁ − N·V₂)",
+    "inductancias de dispersión despreciables; conducción continua; la fijación absorbe la energía magnetizante",
+    "V_c como el que anula el flujo neto en un periodo (balance de voltios-segundo con D del convertidor)", "PW"))
+
+
+def calc_forward_reset(v1_min: str, v1_max: str, v2: str, n: str):
+    """V_c mínimo de un forward con fijación (KPVS cap. 7) para que el núcleo se desmagnetice en todo el rango de V₁."""
+    calc = CALC["CI-CALC-forward-reset"]
+    a, b, V2, N = _q(v1_min, "V", "V1_min"), _q(v1_max, "V", "V1_max"), _q(v2, "V", "V2"), _num(n, "N")
+    if not (0 < a <= b) or V2 <= 0 or N <= 0:
+        raise EntradaInvalida("0 < V1_min ≤ V1_max, V2 > 0, N > 0")
+    if N * V2 >= a:
+        raise EntradaInvalida("N·V₂ ≥ V₁: haría falta D ≥ 1")
+    tr = Traza()
+    with con_precision():
+        vc = lambda v1: N * V2 * v1 / (v1 - N * V2)     # noqa: E731
+        va, vb = vc(a), vc(b)
+        tr.anade("D", "D = N·V₂/V₁", despues=f"D ∈ [{N * V2 / b}, {N * V2 / a}]",
+                 motivo="el forward es un buck con el transformador delante")
+        tr.anade("Vc", "V_c ≥ N·V₂·V₁/(V₁ − N·V₂)", despues=f"V₁ = {a} V: {va} V; V₁ = {b} V: {vb} V",
+                 motivo="decrece con V₁: el peor caso es la V₁ mínima (D máximo, poco tiempo para desmagnetizar)")
+        # segundo camino: flujo neto nulo con V_c = el hallado en cada extremo
+        ok = all(abs(v1 * (N * V2 / v1) - vcx * (1 - N * V2 / v1)) <= v1 * Decimal("1e-40")
+                 for v1, vcx in ((a, va), (b, vb)))
+    return _res(calc, "V_c ≥ N·V₂·V₁/(V₁ − N·V₂)",
+                {"D_max": N * V2 / a, "D_min": N * V2 / b, "Vc_min_en_V1min": va, "Vc_min_en_V1max": vb,
+                 "Vc_min": max(va, vb)},
+                f"V1∈[{v1_min}, {v1_max}], V2={v2}, N={n}", tr, ok, "flujo neto nulo en cada extremo", "V",
+                hipotesis=("sin dispersión", "CCM"))
+
+
+registra(Calculadora(
+    "CI-CALC-estres-indirecto", "potencia",
+    "Convertidor indirecto (buck-boost, SEPIC, Ćuk, flyback): D y parámetro de estrés del conmutador",
+    (("V1", "V"), ("V2", "V"), ("n", "N2/N1")),
+    ("D", "Vq_pico_V1", "Iq_pico_I1", "estres_P"),
+    "|V₂/V₁| = n·D/(1 − D); V_q,pico = V₁/(1 − D); I_q,pico = I₁/D (rizados pequeños); "
+    "estrés = V_q,pico·I_q,pico = P/(D(1 − D))",
+    "conducción continua con rizados de corriente y tensión pequeños; convertidor ideal (P₁ = P₂ = P)",
+    "producto de las formas de onda del conmutador: tensión al abrir y corriente al cerrar", "PW"))
+
+
+def calc_estres_indirecto(v1: str, v2: str, n: str = "1"):
+    """D y estrés V_pico·I_pico del conmutador de un convertidor indirecto, en múltiplos de la potencia P."""
+    calc = CALC["CI-CALC-estres-indirecto"]
+    V1, V2, Nn = _q(v1, "V", "V1"), abs(_q(v2, "V", "V2")), _num(n, "n")
+    if V1 <= 0 or V2 <= 0 or Nn <= 0:
+        raise EntradaInvalida("V1, |V2| y n > 0")
+    tr = Traza()
+    with con_precision():
+        m = V2 / (V1 * Nn)
+        D = m / (1 + m)
+        vq, iq = 1 / (1 - D), 1 / D
+        est = vq * iq
+        tr.anade("D", "|V₂/V₁| = n·D/(1 − D)", despues=f"D = {D}", motivo="balance de voltios-segundo en la inductancia")
+        tr.anade("estres", "V₁/(1 − D) · I₁/D = P/(D(1 − D))", despues=f"{est}·P",
+                 motivo="el conmutador bloquea V₁ + V₂/n y conduce I₁ + I₂·n")
+        ok = _cerca(est, 1 / (D * (1 - D)), Decimal("1e-40")) and _cerca(Nn * D / (1 - D), m * Nn, Decimal("1e-40"))
+    return _res(calc, "estrés = P/(D(1 − D))", {"D": D, "Vq_pico_V1": vq, "Iq_pico_I1": iq, "estres_P": est},
+                f"V1={v1}, V2={v2}, n={n}", tr, ok, "V_q·I_q de las formas de onda", "P",
+                hipotesis=("CCM", "rizados pequeños"))
+
+
+__all__ += ["calc_forward_reset", "calc_estres_indirecto"]

@@ -396,3 +396,24 @@ def test_onda_plana_evanescente_y_te():
     assert r.valor["tipo"].startswith("ni TE")
     with pytest.raises(EntradaInvalida, match="real positivo"):
         RFL.calc_onda_plana({"z": "-0.5"})                       # solo decae: k₀² < 0
+
+
+# ------------------------------------------------------------------ forward y estrés
+def test_forward_reset_es_monotono_y_rechaza_d_mayor_que_uno():
+    r = PC.calc_forward_reset("40 V", "400 V", "12 V", "1")
+    assert float(r.valor["Vc_min"]) == pytest.approx(12 * 40 / (40 - 12), rel=1e-12)
+    assert float(r.valor["Vc_min_en_V1max"]) < float(r.valor["Vc_min_en_V1min"])
+    with pytest.raises(EntradaInvalida):
+        PC.calc_forward_reset("10 V", "20 V", "6 V", "2")       # N·V2 = 12 > 10
+
+
+@pytest.mark.parametrize(("v1", "v2", "n"), [("12 V", "60 V", "1"), ("12 V", "60 V", "5"), ("48 V", "-5 V", "0.1")])
+def test_estres_indirecto_contra_ondas(v1, v2, n):
+    r = PC.calc_estres_indirecto(v1, v2, n)
+    V1, V2, N = float(v1.split()[0]), abs(float(v2.split()[0])), float(n)
+    D = float(r.valor["D"])
+    assert N * D / (1 - D) == pytest.approx(V2 / V1, rel=1e-12)
+    # ondas: el conmutador bloquea V1 + V2/n y conduce I1 + n·I2, con I1·V1 = I2·V2 = P
+    vq = V1 + V2 / N
+    iq_por_p = 1 / V1 + N / V2
+    assert float(r.valor["estres_P"]) == pytest.approx(vq * iq_por_p, rel=1e-12)
