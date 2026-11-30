@@ -252,7 +252,19 @@ def _no_lineal(c: Circuit) -> bool:
 
 def _pedidos(pide) -> list:
     if isinstance(pide, str):
-        pide = [p for p in re.split(r"[;\n]|,(?![^(]*\))", pide) if p.strip()]
+        partes, nivel, actual = [], 0, ""
+        for ch in pide:                      # separa por comas/«;» fuera de paréntesis (admite anidados)
+            if ch == "(":
+                nivel += 1
+            elif ch == ")":
+                nivel -= 1
+            if ch in ",;\n" and nivel == 0:
+                partes.append(actual)
+                actual = ""
+            else:
+                actual += ch
+        partes.append(actual)
+        pide = [p for p in partes if p.strip()]
     return [p.strip() for p in pide]
 
 
@@ -297,6 +309,9 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             continue
         if f_ac and re.match(r"(?i)\s*[VIP]\s*\(", fm.group(1) if fm else p):
             res.valores[p], res.respuestas[p] = _alterna(c, fm.group(1) if fm else p, f_ac, res, usados)
+            continue
+        if re.match(r"(?i)\s*superposici[oó]n\s*\(", p):
+            res.valores[p], res.respuestas[p] = _superposicion(c, p, res, usados)
             continue
         m = re.fullmatch(r"(?i)\s*(\w+)\s*(?:\(\s*([^)]*)\))?\s*", p)
         if not m:
@@ -381,6 +396,8 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             res.valores[p], res.respuestas[p] = e, e.texto
         elif que == "X":
             res.valores[p], res.respuestas[p] = _transitorio(c, args, previo, iniciales, res, usados)
+        elif que == "SUPERPOSICION":
+            res.valores[p], res.respuestas[p] = _superposicion(c, p, res, usados)
         elif que in ("FC", "BODE"):
             res.valores[p], res.respuestas[p] = _frecuencia(c, que, args, res, usados)
         elif que == "Q":
@@ -855,6 +872,48 @@ def _amplificador(c: Circuit, que: str, args: list, f: str, res: Resolucion, usa
     res.pasos.append(f"{que}({a},{b}) a {f}: 1 A de alterna inyectado entre {a} y {b}, demás fuentes de alterna anuladas; "
                      f"Z = V/I.")
     return z, f"{abs(z):.6g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}° Ω  (= {z.real:.6g} {'+' if z.imag >= 0 else '−'} j{abs(z.imag):.6g} Ω) a {f}"
+
+
+def _superposicion(c: Circuit, pedido: str, res: Resolucion, usados: list):
+    """``Superposicion(V(b))`` / ``Superposicion(I(R1))``: la aportación de cada fuente independiente con las demás
+    anuladas (V en corto, I abiertas) y la suma, que se compara con la solución completa."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    m = re.fullmatch(r"(?i)\s*superposici[oó]n\s*\(\s*([VI])\s*\(\s*([^)]*)\)\s*\)\s*", pedido)
+    if not m:
+        raise EntradaInvalida("escribe Superposicion(V(b)), Superposicion(V(a,b)) o Superposicion(I(R1))")
+    if _no_lineal(c):
+        raise EntradaInvalida("la superposición solo vale en circuitos lineales")
+    que, args = m.group(1).upper(), [a.strip() for a in m.group(2).split(",")]
+    fuentes = [x for x in c.components if x.type.upper() in ("V", "I")]
+
+    def lee(sol):
+        if que == "V":
+            t = sol.tensiones
+            return t.get(args[0], Fraction(0)) - (t.get(args[1], Fraction(0)) if len(args) > 1 else 0)
+        return sol.corrientes[args[0]]
+    aportes = []
+    for f in fuentes:
+        sub = Circuit(f"{c.name}·{f.ref}")
+        for x in c.components:
+            if x.type.upper() in ("V", "I") and x.ref != f.ref:
+                if x.type.upper() == "V":     # fuente de tensión anulada: cortocircuito
+                    sub.add(Component(x.ref, "V", Quantity(Decimal(0), parse_unit("V")), dict(x.pins)))
+                continue                      # fuente de corriente anulada: abierta
+            sub.add(x)
+        sub.nets.update(c.nets)
+        aportes.append((f.ref, lee(resolver_dc(sub).solucion)))
+    total = lee(resolver_dc(c).solucion)
+    suma = sum((a for _r, a in aportes), Fraction(0))
+    unidad = "V" if que == "V" else "A"
+    usados.append("SUPERPOSICION")
+    res.pasos.append("Superposición: " + "; ".join(f"solo {r}: {_fmt(a, unidad)}" for r, a in aportes)
+                     + f"; suma = {_fmt(suma, unidad)}"
+                     + (" (= solución completa)" if suma == total else f" ≠ solución completa {_fmt(total, unidad)}"))
+    return dict(aportes), " + ".join(f"{_fmt(a, unidad)} ({r})" for r, a in aportes) + f" = {_fmt(suma, unidad)}"
 
 
 def _frecuencia(c: Circuit, que: str, args: list, res: Resolucion, usados: list):
