@@ -675,3 +675,71 @@ def calc_bjt_base_corta(nde: str, nab: str, ndc: str, we: str, wb: str, de: str,
 
 
 __all__ += ["calc_bjt_base_corta"]
+
+
+# -------------------------------------------------- diodo con dopado a tramos polarizado (2026-11-30)
+registra(Calculadora(
+    "CI-CALC-diodo-tramos-polarizado", "dispositivos",
+    "Diodo con dopado lineal a tramos y zona de vaciamiento dada: saltos de potencial y tensión aplicada",
+    (("dopado", "x:N;…"), ("xp", "m"), ("xn", "m"), ("ni", "m-3"), ("eps_s", "F/m")),
+    ("phi_b", "dphi_qn_p", "dphi_qn_n", "dphi_vaciamiento", "VAB"),
+    "cuasineutro: φ = ±(kT/q)·ln(|N|/n_i) (o 60 mV/década) ⇒ el salto en una zona neutra de dopado variable es "
+    "(kT/q)·ln(|N₂|/|N₁|); vaciamiento: Poisson (calc_poisson_tramos); φ_b entre los extremos; "
+    "V_AB = φ_b − (Δφ_qn,p + Δφ_vac + Δφ_qn,n)",
+    "aproximación de vaciamiento en [xp, xn]; regiones exteriores cuasineutras (ρ ≈ 0, n = N_d o p = N_a); "
+    "contactos óhmicos en los extremos del perfil",
+    "φ por Boltzmann con el n(x) = N(x) local en cada punto de la zona neutra (integral de E = −(kT/q)·N′/N)", "DE"))
+
+
+def calc_diodo_tramos_polarizado(dopado: str, xp: str, xn: str, ni: str | None = None, eps_s: str | None = None,
+                                 vt: str | None = None, regla_60mv: bool = False):
+    """Saltos de potencial de un diodo de dopado lineal a tramos con la zona de vaciamiento en ``[xp, xn]`` y la
+    tensión aplicada que la produce. Perfil en SI como en `calc_poisson_tramos` (N = N_d − N_a, m⁻³)."""
+    calc = CALC["CI-CALC-diodo-tramos-polarizado"]
+    VT, NI, _ES, _ = _cte(vt, ni, eps_s, None)
+    if vt is None:
+        VT = Decimal("0.025")
+    pts = [tuple(Decimal(t.strip()) for t in p.split(":")) for p in dopado.split(";") if p.strip()]
+    vac = calc_poisson_tramos(dopado, xp, xn, eps_s=eps_s)
+    XP, XN = _q(xp, "m", "xp"), _q(xn, "m", "xn")
+    x0, x1 = pts[0][0], pts[-1][0]
+    n0, n1 = _n_en(pts, x0), _n_en(pts, x1)
+    nxp, nxn = _n_en(pts, XP), _n_en(pts, XN)
+    if n0 >= 0 or n1 <= 0 or nxp >= 0 or nxn <= 0:
+        raise EntradaInvalida("el perfil debe ser p (N < 0) a la izquierda hasta xp y n (N > 0) desde xn a la derecha")
+    tr = Traza()
+    with con_precision():
+        def salto(a: Decimal, b: Decimal) -> Decimal:       # (kT/q)·ln(|b|/|a|) o 0,06·log10
+            r = abs(b) / abs(a)
+            return Decimal("0.06") * r.log10() if regla_60mv else VT * r.ln()
+        phi_b = salto(NI, n1) + salto(NI, n0)                # φ(n) − φ(p) = (kT/q)[ln(N_d/n_i) + ln(N_a/n_i)]
+        # de izquierda a derecha: en p, φ = −(kT/q)ln(N_a/n_i) sube si N_a baja hacia xp;
+        # en n, φ = +(kT/q)ln(N_d/n_i) sube si N_d crece desde xn hacia el contacto
+        dqp = salto(nxp, n0)
+        dqn = salto(nxn, n1)
+        dvac = Decimal(vac.valor["delta_phi"])
+        total = dqp + dvac + dqn
+        vab = phi_b - total
+        tr.anade("phi_b", "φ_b = (kT/q)·ln(N_d N_a/n_i²)", despues=f"φ_b = {phi_b} V", motivo="equilibrio entre los contactos")
+        tr.anade("neutras", "Δφ = (kT/q)·ln(|N(borde)|/|N(contacto)|)", despues=f"p: {dqp} V; n: {dqn} V",
+                 motivo="en una zona neutra con dopado variable el potencial sigue a ln N (Boltzmann)")
+        tr.anade("VAB", "V_AB = φ_b − (Δφ_qn,p + Δφ_vac + Δφ_qn,n)", despues=f"Δφ_vac = {dvac} V, V_AB = {vab} V",
+                 motivo="la tensión aplicada reparte φ_b − V_AB entre las tres zonas")
+        # segundo camino: integral de E = −(kT/q)·N′/N en la zona neutra p (trapecios finos de d ln|N|)
+        m = 4000
+        acc = Decimal(0)
+        for i in range(m):
+            a = x0 + (XP - x0) * i / m
+            b = x0 + (XP - x0) * (i + 1) / m
+            acc += (abs(_n_en(pts, b)).ln() - abs(_n_en(pts, a)).ln())
+        # φ(xp) − φ(x0) = −(kT/q)·[ln|N(xp)| − ln|N(x0)|] en la zona p
+        ref = -(acc / Decimal(10).ln() * Decimal("0.06") if regla_60mv else acc * VT)
+        ok = abs(ref - dqp) <= max(abs(dqp), Decimal("1e-30")) * Decimal("1e-20") and vac.sello.veredicto == "verificado"
+    return _res(calc, "V_AB = φ_b − Σ Δφ",
+                {"phi_b": phi_b, "dphi_qn_p": dqp, "dphi_qn_n": dqn, "dphi_vaciamiento": dvac, "VAB": vab},
+                f"{len(pts)} puntos, [{xp}, {xn}]", tr, ok,
+                "Δφ de la zona neutra por la integral de d ln|N| y Poisson verificado", "V",
+                hipotesis=("aproximación de vaciamiento", "zonas neutras con n = N_d, p = N_a"))
+
+
+__all__ += ["calc_diodo_tramos_polarizado"]

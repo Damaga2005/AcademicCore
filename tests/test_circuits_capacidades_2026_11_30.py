@@ -550,3 +550,17 @@ def test_nucleo_ideal_suma_de_voltios_por_espira_nula_y_rechazo():
     assert r["amplitud_corriente"].evalua(v) == Fr(5)                      # |v|/R = 10/2
     with pytest.raises(EntradaInvalida):
         MAG.devanados_nucleo_ideal({"a": "Na", "b": "Nb"}, {"a": "Va", "b": "Vb"}, ("b", "R"))
+
+
+# ------------------------------------------------------------------ diodo a tramos polarizado
+def test_diodo_tramos_en_equilibrio_vab_cero_y_boltzmann():
+    perfil = "-2e-6:-1e23;-1e-6:-1e23;1e-6:1e23;2e-6:1e23"
+    # con kT/q: el salto en la zona neutra es (kT/q)·ln 2 exacto
+    r = FIS.calc_diodo_tramos_polarizado(perfil, "-0.5 um", "0.5 um", ni="1e16", eps_s="1e-10", vt="0.025 V")
+    assert float(r.valor["dphi_qn_p"]) == pytest.approx(0.025 * math.log(2), rel=1e-15)
+    # perfil abrupto simétrico: sin zona neutra variable, el salto neutro es 0
+    r2 = FIS.calc_diodo_tramos_polarizado("-1e-6:-1e22;0:-1e22;0.000000001:1e22;1e-6:1e22", "-0.1 um", "0.1 um",
+                                          ni="1e16", eps_s="1e-10")
+    assert float(r2.valor["dphi_qn_p"]) == 0 and float(r2.valor["dphi_qn_n"]) == 0
+    with pytest.raises(EntradaInvalida):
+        FIS.calc_diodo_tramos_polarizado("-1e-6:1e22;1e-6:1e22", "-0.1 um", "0.1 um", ni="1e16")

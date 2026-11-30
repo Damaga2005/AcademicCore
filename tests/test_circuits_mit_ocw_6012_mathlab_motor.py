@@ -20,7 +20,7 @@ CATALOGO = {
     "F09 e1 P2(a)": ("phi(-1,5 um) = -0,42 V, phi(1,5 um) = 0,42 V, Dphi_b = 0,84 V", "motor: calc_pn_potenciales (regla de 60 mV del enunciado)"),
     "F09 e1 P2(c)": ("E(0) = -2e5 V/cm (pico), E = 0 en los bordes", "motor: calc_poisson_tramos"),
     "F09 e1 P2(d)": ("Dphi en la zona de vaciamiento = 13,34 V", "motor: calc_poisson_tramos"),
-    "F09 e1 P2(e)(g)": ("0,018 V en la zona gradual neutra; VAB = -12,54 V", "NO SOPORTADO: potencial en una zona neutra de dopado variable sin entrada del motor"),
+    "F09 e1 P2(e)(g)": ("0,018 V en la zona gradual neutra; VAB = -12,54 V", "motor: calc_diodo_tramos_polarizado (regla de 60 mV del enunciado)"),
     "F09 e1 P2(b)(f)": ("croquis de rho y phi", "NO SOPORTADO: respuesta grafica"),
 }
 
@@ -51,7 +51,16 @@ def test_f09_e1_p2d_salto_de_potencial_en_el_vaciamiento():
     assert float(_p2().valor["delta_phi"]) == pytest.approx(13.34, abs=0.02)   # oficial: 13,34 V
 
 
+def test_f09_e1_p2eg_zonas_neutras_y_tension_aplicada():
+    r = F.calc_diodo_tramos_polarizado(PERFIL, "-0.5 um", "0.5 um", ni="1e16", eps_s="1e-10", regla_60mv=True)
+    assert r.sello.veredicto == "verificado"
+    assert float(r.valor["dphi_qn_n"]) == pytest.approx(0.018, abs=0.0005)        # oficial: 0,06 x 0,3 = 0,018 V
+    assert float(r.valor["dphi_qn_p"]) == pytest.approx(0.018, abs=0.0005)        # oficial: 0,018 V tambien en el lado p
+    # oficial: VAB = 0,84 - 13,38 = -12,54 V; la tolerancia es la de P2(d) (el motor usa q = 1,602e-19, la solucion 1,6e-19)
+    assert float(r.valor["VAB"]) == pytest.approx(-12.54, abs=0.02)
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (3, 2) and len(CATALOGO) == 5
+    assert (len(ok), len(ns)) == (4, 1) and len(CATALOGO) == 5
