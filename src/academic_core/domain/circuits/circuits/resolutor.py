@@ -195,7 +195,8 @@ def _pedidos(pide) -> list:
     return [p.strip() for p in pide]
 
 
-def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, iniciales: dict | None = None) -> Resolucion:
+def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, iniciales: dict | None = None,
+             frecuencia: str | None = None) -> Resolucion:
     """Resuelve lo que se pide del circuito (netlist SPICE o ``Circuit``); ver el docstring del módulo.
 
     ``simbolos`` (opcional) deja valores literales: ``{"R1": "R", "V1": "Vs"}`` da respuestas en función de
@@ -204,7 +205,11 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
     Transitorios: ``x(C1)`` (la tensión del C o la corriente de la L para t ≥ 0) o ``x(C1, 1m)`` (su valor en
     t = 1 ms). El circuito es el de después de la conmutación en t = 0; el estado inicial sale de ``previo``
     (circuito de antes: su régimen permanente), de ``iniciales`` ({"C1": 2, "L1": 0}) o de los ``IC=`` de la
-    netlist."""
+    netlist.
+
+    Alterna: ``V(b)@50Hz``, ``I(R1)@1kHz``, ``P(R1)@50Hz`` (o ``frecuencia="50 Hz"`` para todos los V, I, P):
+    régimen senoidal permanente con las fuentes ``AC amplitud fase`` de la netlist; fasores en módulo∠fase y
+    potencia media ½·Re(V·I*) (amplitudes de pico, el convenio de SPICE)."""
     c, avisos = _circuito(circuito)
     res = Resolucion(avisos=avisos)
     usados = []
@@ -220,6 +225,11 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
         return dc
 
     for p in _pedidos(pide):
+        fm = re.fullmatch(r"(?i)\s*(.+?)\s*@\s*([0-9.eE+-]+\s*[kKmMG]?Hz)\s*", p)
+        f_ac = fm.group(2) if fm else frecuencia
+        if f_ac and re.match(r"(?i)\s*[VIP]\s*\(", fm.group(1) if fm else p):
+            res.valores[p], res.respuestas[p] = _alterna(c, fm.group(1) if fm else p, f_ac, res, usados)
+            continue
         m = re.fullmatch(r"(?i)\s*(\w+)\s*(?:\(\s*([^)]*)\))?\s*", p)
         if not m:
             raise EntradaInvalida(f"no entiendo el pedido {p!r}")
@@ -313,9 +323,10 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO, Q o x")
     vistos = []
     for u in usados:
-        if u in METODOS and u not in vistos:
+        fuente = METODOS.get(u) or TEMAS.get(u)
+        if fuente and u not in vistos:
             vistos.append(u)
-            res.teoria.append(METODOS[u])
+            res.teoria.append(fuente)
     return res
 
 
@@ -376,6 +387,46 @@ def resolver_enunciado(texto: str, conexiones: str, **kw) -> Resolucion:
     res.pasos.insert(0, "INTERPRETACIÓN DEL ENUNCIADO (revísala)\n" + "\n".join(interpretacion))
     res.avisos += list(b.avisos)
     return res
+
+
+def _polar(z) -> str:
+    import cmath
+    w = complex(float(z.re), float(z.im))
+    return f"{abs(w):.6g} ∠ {cmath.phase(w) * 180 / cmath.pi:.4g}°"
+
+
+def _alterna(c: Circuit, pedido: str, f: str, res: Resolucion, usados: list):
+    from academic_core.domain.circuits.ac import solve_ac
+    m = re.fullmatch(r"(?i)\s*([VIP])\s*\(\s*([^)]*)\)\s*", pedido)
+    if not m:
+        raise EntradaInvalida(f"no entiendo el pedido en alterna {pedido!r}")
+    que, args = m.group(1).upper(), [a.strip() for a in m.group(2).split(",") if a.strip()]
+    if not any((x.parameters or {}).get("ac_mag") is not None for x in c.components):
+        raise EntradaInvalida("ninguna fuente tiene amplitud de alterna: escribe V1 a 0 AC 10 0 (amplitud, fase)")
+    r = solve_ac(c, f.replace("hz", "Hz").replace("HZ", "Hz"))
+    if r.status.name != "SOLVED":
+        raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
+    if "FASORES" not in usados:
+        usados.append("FASORES")
+        res.pasos.append(f"Régimen senoidal a {f}: cada elemento a su impedancia (R, jωL, 1/(jωC)) y MNA complejo.")
+
+    def v(n):
+        x = r.voltage_of(n) if n != "0" else None
+        from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
+        return x if x is not None else DecimalComplex(0, 0)
+    if que == "V":
+        z = v(args[0]) if len(args) == 1 else v(args[0]) - v(args[1])
+        return z, f"{_polar(z)} V (fasor, a {f})"
+    i = next((b.current for b in r.branch_currents if b.ref == args[0]), None)
+    if i is None:
+        raise EntradaInvalida(f"el análisis no da la corriente de {args[0]}")
+    if que == "I":
+        return i, f"{_polar(i)} A (fasor, a {f})"
+    comp = next(x for x in c.components if x.ref == args[0])
+    pines = list(comp.pins.values())
+    vab = v(pines[0]) - v(pines[1])
+    pmed = (vab.re * i.re + vab.im * i.im) / 2
+    return pmed, f"{float(pmed):.6g} W (media; {'absorbida' if pmed >= 0 else 'entregada'})"
 
 
 _PREFIJOS = {"": 1, "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "m": "1e-3", "k": "1e3"}
