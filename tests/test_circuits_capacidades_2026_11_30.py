@@ -615,3 +615,14 @@ def test_despeja_bloque_rechazos():
     h2 = transferencia_sfg([("X", "Y", "k")], "X", "Y")
     with pytest.raises(EntradaInvalida, match="ningún"):
         despeja_bloque(h2, "G", {}, razon("3"))
+
+
+def test_vco_tanque_serie_q_efectivo():
+    from academic_core.domain.circuits.circuits.rf_sistemas import calc_vco_lc
+    base = dict(f0="2 GHz", ruido_dbc="-100", offset="1 MHz", vs="0.5 V", ql="10", qc="30", a="3")
+    r = calc_vco_lc(**base, q_fijo="60", c_fijo_sobre_cv="3")
+    # Q_ef = (1 + m)/(1/Q_C + m/Q_CV) con m = 3, Q_C = 60, Q_CV = 30
+    assert float(r.valor["Q_cap"]) == pytest.approx(4 / (1 / 60 + 3 / 30), rel=1e-12)
+    assert float(r.valor["C_min"]) == pytest.approx(float(r.valor["C_serie"]) * 4 / 3, rel=1e-12)
+    with pytest.raises(EntradaInvalida):
+        calc_vco_lc(**base, q_fijo="60")

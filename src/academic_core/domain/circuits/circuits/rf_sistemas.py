@@ -425,13 +425,30 @@ registra(Calculadora(
 
 
 def calc_vco_lc(f0: str, ruido_dbc: str, offset: str, vs: str, ql: str, qc: str, a: str,
-                k: str = "1.380649e-23", t: str = "300 K", vt: str = "25.85 mV"):
+                k: str = "1.380649e-23", t: str = "300 K", vt: str = "25.85 mV", *,
+                q_fijo: str | None = None, c_fijo_sobre_cv: str | None = None):
     """Diseño límite del VCO LC de par cruzado (apuntes de ET4252): el G_TK mínimo que cumple el ruido de fase,
-    y con él la L máxima, la C mínima, la I_tail para la amplitud pedida y la ganancia de lazo de arranque."""
+    y con él la L máxima, la C mínima, la I_tail para la amplitud pedida y la ganancia de lazo de arranque.
+
+    2026-11-30: con ``c_fijo_sobre_cv`` = m y ``q_fijo`` = Q_C, el tanque lleva un condensador fijo C = m·C_V en
+    serie con el varactor (``qc`` es entonces Q_CV). La pareja en serie tiene Q_ef = (1 + m)/(1/Q_C + m/Q_CV)
+    (de R_C + R_CV con R = 1/(ωCQ)); ``C_min`` es entonces la del varactor, C_V = C_serie·(1 + m)/m."""
     calc = CALC["CI-CALC-vco-lc"]
     F0, Off, Vs = _q(f0, "Hz", "f0"), _q(offset, "Hz", "offset"), _q(vs, "V", "vs")
     Ldb = _num(ruido_dbc.replace("dBc/Hz", "").strip(), "ruido")
     QL, QC, A = _num(ql, "QL"), _num(qc, "QC"), _num(a, "A")
+    if (q_fijo is None) != (c_fijo_sobre_cv is None):
+        raise EntradaInvalida("da q_fijo y c_fijo_sobre_cv juntos (o ninguno)")
+    M = _num(c_fijo_sobre_cv, "C/C_V") if c_fijo_sobre_cv is not None else None
+    QF = None
+    if q_fijo is not None:
+        t_ = str(q_fijo).replace(" ", "")
+        if t_.upper().endswith("*QCV"):               # «2*QCV»: el enunciado la da relativa a la del varactor
+            QF = _num(t_[:-4], "factor de Q_C") * QC
+        else:
+            QF = _num(t_, "Q_C fijo")
+    if (M is not None and M <= 0) or (QF is not None and QF <= 0):
+        raise EntradaInvalida("C/C_V y Q del condensador fijo > 0")
     K, T, VT = _num(k, "k"), _q(t, "K", "T"), _q(vt, "V", "VT")
     if min(F0, Off, Vs, QL, QC, K, T, VT) <= 0 or A < 0:
         raise EntradaInvalida("f0, offset, v_s, Q_L, Q_C, k, T, V_T > 0 y A ≥ 0")
@@ -439,11 +456,13 @@ def calc_vco_lc(f0: str, ruido_dbc: str, offset: str, vs: str, ql: str, qc: str,
     with con_precision():
         pi = decimal_pi()
         w0 = 2 * pi * F0
-        Q = 1 / (1 / QL + 1 / QC)
+        Qcap = QC if M is None else (1 + M) / (1 / QF + M / QC)
+        Q = 1 / (1 / QL + 1 / Qcap)
         Lmax = Decimal(10) ** (Ldb / 10)
         gtk = (1 + A) * K * T / (Q * Q * Vs * Vs) * (F0 / Off) ** 2 / Lmax
         L = 1 / (2 * w0 * Q * gtk)
-        C = 2 * Q * gtk / w0
+        C_serie = 2 * Q * gtk / w0
+        C = C_serie if M is None else C_serie * (1 + M) / M
         it = pi * gtk * Vs / 2
         lazo = it / (4 * VT * gtk)
         tr.anade("Q", "1/Q = 1/Q_L + 1/Q_C", despues=f"Q = {Q}", motivo="las pérdidas de L y C se suman en el tanque")
@@ -455,10 +474,11 @@ def calc_vco_lc(f0: str, ruido_dbc: str, offset: str, vs: str, ql: str, qc: str,
                  motivo="la corriente de cola conmutada fija la amplitud; el lazo debe superar 1 para arrancar")
         # segundo camino: el ruido de fase del diseño y su frecuencia
         L_dis = (1 + A) * K * T / (gtk * Q * Q * Vs * Vs) * (F0 / Off) ** 2
-        f_dis = 1 / (2 * pi * decimal_sqrt(L * C))
+        f_dis = 1 / (2 * pi * decimal_sqrt(L * C_serie))
         ok = _cerca(L_dis, Lmax, Decimal("1e-30")) and _cerca(f_dis, F0, Decimal("1e-30"))
     return _res(calc, "G_TK ≥ (1 + A)kT/(Q²v_s²)·(ω₀/Δω)²/L(Δω)",
-                {"Q": Q, "GTK_min": gtk, "L_max": L, "C_min": C, "Itail": it, "ganancia_lazo": lazo},
+                {"Q": Q, "Q_cap": Qcap, "GTK_min": gtk, "L_max": L, "C_min": C, "C_serie": C_serie, "Itail": it,
+                 "ganancia_lazo": lazo},
                 f"f0={f0}, L={ruido_dbc} a {offset}, vs={vs}, QL={ql}, QC={qc}, A={a}", tr, ok,
                 "el ruido de fase del diseño vuelve a ser el pedido y f₀ = 1/(2π√(LC))", "",
                 hipotesis=("tanque diferencial L_eq = 2L, C_eq = C/2", "cola conmutada por completo"))

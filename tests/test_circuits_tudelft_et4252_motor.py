@@ -31,8 +31,12 @@ CATALOGO = {
     "ET4252 Q1(e) 2008-01-23": ("Q = 12; GTK >= 5,6e-4; L <= 1,6 nH; C >= 0,30 pF; Itail = 0,35 mA", "motor: rf_sistemas.calc_vco_lc"),
     "ET4252 Q1(e) lazo 2008-01-23": ("gm/2GTK = 6,0", "DISCREPANCIA: con GTK e Itail sin redondear el motor da 6,06 (6,1)"),
     "ET4252 Q1(e) 2008-08-28": ("Q = 10; GTK >= 1,1e-3; L <= 1,0 nH; C >= 0,47 pF; Itail = 0,67 mA", "motor: rf_sistemas.calc_vco_lc"),
-    "ET4252 Q1 2007-08-30, 2009-01-21": ("GTK, L, C, Itail con C fija en serie con el varactor",
-                                         "NO SOPORTADO: otra topologia de tanque (C = 4 Ceq) que solo se ve en la figura"),
+    "ET4252 Q1(e) 2007-08-30": ("Q = 19,2; GTK >= 1,14e-6; L <= 0,64 uH; CV >= 2,4 fF; Itail = 0,72 uA; lazo 6,1",
+                                "motor: calc_vco_lc con C fija en serie (C = CV, QC = 2 QCV del enunciado)"),
+    "ET4252 Q1(e) 2009-01-21 lazo": ("gm/2GTK = 6", "motor: calc_vco_lc con C fija en serie (C = CV; QC = 40, QCV = 30)"),
+    "ET4252 Q1(e) 2009-01-21": ("QTK ~ 10; GTK = 5,0e-5; L <= 88 nH; C >= 0,18 pF; Itail = 31 uA",
+                                "DISCREPANCIA: la solucion redondea 1/QTK = 23/240 a 1/10; con QTK = 10,43 el motor da "
+                                "4,6e-5, 92 nH, 0,17 pF y 29 uA"),
     "ET4252 Q2(b) x4": ("Iout y RL", "NO SOPORTADO: circuitos translineales sin figura; solo aritmetica"),
     "ET4252 Q3 x4": ("polo/cero de integradores DTL", "NO SOPORTADO: la FT sale de la ecuacion impresa, no de un circuito"),
 }
@@ -115,8 +119,42 @@ def test_q1_e_ganancia_de_lazo_2008_01_23():
     assert float(r.valor["ganancia_lazo"]) == pytest.approx(6.0, abs=0.05)          # oficial: 6,0 >= 1
 
 
+def test_q1_e_2007_tanque_con_c_en_serie():
+    """2007-08-30: C fija en serie con el varactor, C = CV en f0 y QC = 2 QCV (enunciado); 5,7 GHz, -80 dBc/Hz a 1 MHz,
+    vs = 0,4 V, QL = 30, QCV = 40, A = 4."""
+    from academic_core.domain.circuits.circuits.rf_sistemas import calc_vco_lc
+    r = calc_vco_lc("5.7 GHz", "-80", "1 MHz", "0.4 V", "30", "40", "4", k="1.38e-23", t="300 K", vt="25.9 mV",
+                    q_fijo="2*QCV", c_fijo_sobre_cv="1")
+    v = {k: float(x) for k, x in r.valor.items()}
+    assert r.sello.veredicto == "verificado"
+    assert v["Q"] == pytest.approx(19.2, abs=0.05)                                  # oficial: 1/Q = 1/19,2
+    assert v["GTK_min"] == pytest.approx(1.14e-6, abs=0.005e-6)                     # oficial: 1,14e-6
+    assert v["L_max"] == pytest.approx(0.64e-6, abs=0.005e-6)                       # oficial: L <= 0,64 uH
+    assert v["C_min"] == pytest.approx(2.4e-15, abs=0.05e-15)                       # oficial: CV >= 2,4 fF
+    assert v["Itail"] == pytest.approx(0.72e-6, abs=0.005e-6)                       # oficial: 0,72 uA
+    assert v["ganancia_lazo"] == pytest.approx(6.1, abs=0.05)                       # oficial: 6,1
+
+
+def _vco_2009():
+    from academic_core.domain.circuits.circuits.rf_sistemas import calc_vco_lc
+    return calc_vco_lc("1.8 GHz", "-120", "10 MHz", "0.4 V", "15", "30", "5", k="1.38e-23", t="300 K", vt="25.9 mV",
+                       q_fijo="40", c_fijo_sobre_cv="1")
+
+
+def test_q1_e_2009_ganancia_de_lazo():
+    assert float(_vco_2009().valor["ganancia_lazo"]) == pytest.approx(6, abs=0.5)  # oficial: 6 (una cifra)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="DISCREPANCIA: la solucion redondea QTK = 240/23 = 10,43 a 10 y arrastra el redondeo")
+def test_q1_e_2009_diseno():
+    v = {k: float(x) for k, x in _vco_2009().valor.items()}
+    assert v["GTK_min"] == pytest.approx(5.0e-5, abs=0.05e-5)                       # oficial: 5,0e-5
+    assert v["L_max"] == pytest.approx(88e-9, abs=0.5e-9)                           # oficial: 88 nH
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
     dis = [k for k, v in CATALOGO.items() if v[1].startswith("DISCREPANCIA")]
-    assert (len(ok), len(ns), len(dis)) == (6, 3, 1) and len(CATALOGO) == 10
+    assert (len(ok), len(ns), len(dis)) == (8, 2, 2) and len(CATALOGO) == 12
