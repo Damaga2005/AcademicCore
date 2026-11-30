@@ -93,9 +93,43 @@ def _cuaderno_de_dict(d: dict) -> CU.Cuaderno:
 
 
 class CircuitTutorService:
-    def __init__(self, repo=None, proveedor=None):
+    def __init__(self, repo=None, proveedor=None, proveedor_vision=None):
         self.repo = repo
         self.proveedor = proveedor or NullProvider()
+        #: modelo con visión para leer el circuito de una figura (``AIConfig.vision_model``); None = sin visión
+        self.proveedor_vision = proveedor_vision
+
+    # -- el circuito a partir de la figura del ejercicio (2026-11-30) ------------------------------
+    def detectar_circuito(self, imagen: bytes, enunciado: str = "") -> dict:
+        """Figura del ejercicio (PNG/JPEG) → netlist SPICE **borrador** para revisar.
+
+        El modelo con visión solo transcribe el dibujo; no resuelve. La netlist se comprueba con el
+        importador SPICE del laboratorio y se compara con los datos del enunciado (``revisa_netlist``).
+        Devuelve ``{"disponible", "netlist", "dudas", "avisos", "componentes", "nodos", "valida"}``.
+        ``valida`` solo significa que la netlist es sintácticamente importable y coherente con el
+        enunciado, **no** que sea el circuito del dibujo: eso lo confirma el alumno."""
+        from academic_core.domain.circuits.circuits.figura import POLITICA_FIGURA, lee_respuesta, revisa_netlist
+        if not isinstance(imagen, (bytes, bytearray)) or not imagen:
+            raise ValidationError("imagen: se esperan los bytes de una imagen PNG o JPEG")
+        if self.proveedor_vision is None or not self.proveedor_vision.metadata().available:
+            return {"disponible": False, "netlist": "", "dudas": [], "componentes": [], "nodos": [],
+                    "valida": False,
+                    "avisos": ["No hay un modelo con visión configurado (ajuste ai.vision_model o la variable "
+                               "ACORE_VISION_MODEL, p. ej. «qwen2.5vl» en Ollama). Escribe la netlist a mano."]}
+        try:
+            req = LLMRequest(POLITICA_FIGURA, (enunciado or "")[:MAX_CONTEXTO_LLM],
+                             "Transcribe el circuito de la figura a netlist SPICE.", "circuits-figura-netlist/1",
+                             max_tokens=1500, timeout_s=180.0, images=(bytes(imagen),))
+        except ValueError as e:
+            raise ValidationError(f"imagen: {e}") from None
+        raw = self.proveedor_vision.generate(req)
+        if not raw.available:
+            return {"disponible": False, "netlist": "", "dudas": [], "componentes": [], "nodos": [],
+                    "valida": False, "avisos": [f"El modelo con visión no respondió ({raw.error_code})."]}
+        netlist, dudas = lee_respuesta(raw.raw_text)
+        r = revisa_netlist(netlist, enunciado)
+        r.update({"disponible": True, "netlist": netlist, "dudas": dudas})
+        return r
 
     # -- de la traza a lo explicable ---------------------------------------------------------
     def explicable(self, fuente) -> XP.Explicable:

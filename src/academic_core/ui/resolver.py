@@ -14,7 +14,8 @@ El diálogo no calcula nada: llama a ``CircuitsService`` y enseña el texto que 
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout,
+    QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QVBoxLayout,
 )
 
 from academic_core.ui.errors import show_ui_error
@@ -39,8 +40,14 @@ class ResolverDialog(QDialog):
         self.enunciado.setMaximumHeight(90)
         lay.addWidget(self.enunciado)
 
-        lay.addWidget(QLabel("Circuito: netlist SPICE, solo conexiones, o vacío si el enunciado describe la red "
-                             "(en serie/paralelo, o «R1 entre A y B», «V1 entre A y masa»…)"))
+        fila0 = QHBoxLayout()
+        fila0.addWidget(QLabel("Circuito: netlist SPICE, solo conexiones, o vacío si el enunciado describe la red "
+                               "(en serie/paralelo, o «R1 entre A y B», «V1 entre A y masa»…)"), 1)
+        self.btn_figura = QPushButton("Leer figura…")
+        self.btn_figura.setToolTip("Imagen (PNG/JPEG) o página de un PDF con el circuito dibujado: un modelo con "
+                                   "visión la transcribe a netlist y el motor la revisa. Revísala antes de resolver.")
+        fila0.addWidget(self.btn_figura)
+        lay.addLayout(fila0)
         self.circuito = QPlainTextEdit(netlist)
         self.circuito.setPlaceholderText("V1 a 0 12\nR1 a b 2k\nR2 b 0 4k")
         lay.addWidget(self.circuito)
@@ -74,6 +81,7 @@ class ResolverDialog(QDialog):
         lay.addWidget(self.salida, 2)
 
         self.btn_resolver.clicked.connect(self.resolver)
+        self.btn_figura.clicked.connect(self.leer_figura)
         self.btn_teoria.clicked.connect(self.explicar)
         self.pregunta.returnPressed.connect(self.explicar)
         self.resize(820, 680)
@@ -108,3 +116,70 @@ class ResolverDialog(QDialog):
                 self.salida.setPlainText(self.servicio.teoria_texto(tema))
         except Exception as e:  # noqa: BLE001
             show_ui_error(self, e, "Teoría")
+
+    # -- el circuito desde la figura -----------------------------------------------------------
+    def leer_figura(self, ruta: str = "", pagina: int | None = None) -> None:
+        if self.tutor is None or not hasattr(self.tutor, "detectar_circuito"):
+            self.salida.setPlainText("No hay servicio de lectura de figuras en esta ventana.")
+            return
+        if not ruta:
+            ruta, _ = QFileDialog.getOpenFileName(self, "Figura del circuito", "",
+                                                  "Imágenes o PDF (*.png *.jpg *.jpeg *.pdf)")
+            if not ruta:
+                return
+        try:
+            imagen = imagen_de(ruta, pagina, self)
+            if imagen is None:
+                return
+            r = self.tutor.detectar_circuito(imagen, self.enunciado.toPlainText().strip())
+        except Exception as e:  # noqa: BLE001
+            show_ui_error(self, e, "Leer figura")
+            return
+        if r.get("netlist"):
+            self.circuito.setPlainText(r["netlist"])
+        self.salida.setPlainText(texto_deteccion(r))
+
+
+def texto_deteccion(r: dict) -> str:
+    """El informe de ``detectar_circuito`` para el alumno."""
+    if not r.get("disponible"):
+        return "\n".join(r.get("avisos", []))
+    partes = ["CIRCUITO LEÍDO DE LA FIGURA — borrador: compáralo con el dibujo antes de resolver.",
+              "Nodos: " + ", ".join(r.get("nodos", []))]
+    partes += ["  " + c for c in r.get("componentes", [])]
+    if r.get("dudas"):
+        partes += ["Dudas del modelo:"] + ["  • " + d for d in r["dudas"]]
+    if r.get("avisos"):
+        partes += ["Revisión del motor:"] + ["  ⚠ " + a for a in r["avisos"]]
+    else:
+        partes.append("Revisión del motor: se importa sin avisos y los valores coinciden con el enunciado "
+                      "(no comprueba que las conexiones sean las del dibujo).")
+    return "\n".join(partes)
+
+
+def imagen_de(ruta: str, pagina: int | None = None, parent=None) -> bytes | None:
+    """Bytes PNG/JPEG de una imagen, o de una página de un PDF renderizada con QtPdf (200 ppp)."""
+    from pathlib import Path
+    p = Path(ruta)
+    if p.suffix.lower() != ".pdf":
+        return p.read_bytes()
+    from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QSize
+    from PySide6.QtPdf import QPdfDocument
+    doc = QPdfDocument(parent)
+    doc.load(str(p))
+    n = doc.pageCount()
+    if n <= 0:
+        raise ValueError(f"no se puede abrir el PDF {p.name}")
+    if pagina is None:
+        pagina, ok = QInputDialog.getInt(parent, "Página", f"Página con la figura (1–{n}):", 1, 1, n)
+        if not ok:
+            return None
+    if not 1 <= pagina <= n:
+        raise ValueError(f"página {pagina} fuera de 1–{n}")
+    tam = doc.pagePointSize(pagina - 1)
+    img = doc.render(pagina - 1, QSize(int(tam.width() * 200 / 72), int(tam.height() * 200 / 72)))
+    datos = QByteArray()
+    buf = QBuffer(datos)
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(datos)
