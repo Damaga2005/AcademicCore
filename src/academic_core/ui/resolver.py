@@ -38,7 +38,8 @@ class ResolverDialog(QDialog):
         self.enunciado.setMaximumHeight(90)
         lay.addWidget(self.enunciado)
 
-        lay.addWidget(QLabel("Circuito: netlist SPICE (o solo conexiones si hay enunciado)"))
+        lay.addWidget(QLabel("Circuito: netlist SPICE, solo conexiones, o vacío si el enunciado describe la red "
+                             "en serie/paralelo"))
         self.circuito = QPlainTextEdit(netlist)
         self.circuito.setPlaceholderText("V1 a 0 12\nR1 a b 2k\nR2 b 0 4k")
         lay.addWidget(self.circuito)
@@ -78,8 +79,8 @@ class ResolverDialog(QDialog):
 
     def resolver(self) -> None:
         circuito = self.circuito.toPlainText().strip()
-        if not circuito:
-            self.salida.setPlainText("Escribe el circuito (netlist o conexiones).")
+        if not circuito and not self.enunciado.toPlainText().strip():
+            self.salida.setPlainText("Escribe el circuito (netlist o conexiones) o pega el enunciado.")
             return
         kw = {}
         if self.previo.text().strip():

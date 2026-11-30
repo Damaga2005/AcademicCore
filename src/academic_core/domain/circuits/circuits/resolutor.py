@@ -330,7 +330,7 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
     return res
 
 
-def resolver_enunciado(texto: str, conexiones: str, **kw) -> Resolucion:
+def resolver_enunciado(texto: str, conexiones: str = "", **kw) -> Resolucion:
     """Resuelve un ejercicio a partir de su **enunciado en texto** y de las **conexiones** del esquema.
 
     ``conexiones``: una línea por elemento con sus nodos y, si el enunciado no lo da, su valor
@@ -341,6 +341,9 @@ def resolver_enunciado(texto: str, conexiones: str, **kw) -> Resolucion:
     from academic_core.domain.circuits.exercises.enunciado import analiza
     from academic_core.domain.circuits.units import parse_quantity
     b = analiza(texto)
+    if not conexiones.strip():
+        fuentes = [d.nombre for d in b.datos if d.nombre[:1].upper() in "VI"]
+        conexiones = conexiones_desde_texto(texto, fuentes[0] if fuentes else "V1")
     if b.conflictos:
         raise EntradaInvalida("el enunciado da dos valores para: " + ", ".join(n for n, _v in b.conflictos))
     valores = {}
@@ -384,7 +387,8 @@ def resolver_enunciado(texto: str, conexiones: str, **kw) -> Resolucion:
     if not pedidos:
         raise EntradaInvalida("el enunciado no dice qué se pide (usa «calcula…», «halla…», «determina…»)")
     res = resolver("\n".join(lineas), pedidos, **kw)
-    res.pasos.insert(0, "INTERPRETACIÓN DEL ENUNCIADO (revísala)\n" + "\n".join(interpretacion))
+    res.pasos.insert(0, "INTERPRETACIÓN DEL ENUNCIADO (revísala)\n" + "\n".join(interpretacion)
+                     + "\n  conexiones usadas:\n" + "\n".join("    " + l for l in lineas))
     res.avisos += list(b.avisos)
     return res
 
@@ -427,6 +431,111 @@ def _alterna(c: Circuit, pedido: str, f: str, res: Resolucion, usados: list):
     vab = v(pines[0]) - v(pines[1])
     pmed = (vab.re * i.re + vab.im * i.im) / 2
     return pmed, f"{float(pmed):.6g} W (media; {'absorbida' if pmed >= 0 else 'entregada'})"
+
+
+# --------------------------------------------------------------------------- conexiones desde el texto
+
+def _arbol_serie_paralelo(texto: str):
+    """Lee una red serie-paralelo escrita en el enunciado y devuelve un árbol ("S"|"P", [hijos]) o un nombre.
+
+    Admite: «R1 en serie con R2», «R2 en paralelo con R3», «el paralelo de R2 y R3», «la serie de R1 y R2»,
+    paréntesis, y la notación compacta «R1 + (R2 // R3)» o «R1 + R2 || R3» (// y || ligan más que +)."""
+    t = _norm(texto)
+    t = re.sub(r"\bel paralelo de\b", " PAR( ", t)
+    t = re.sub(r"\bla serie de\b", " SER( ", t)
+    t = re.sub(r"\ben paralelo con\b|\|\||//", " | ", t)
+    t = re.sub(r"\ben serie con\b|\+", " + ", t)
+    t = re.sub(r"\b(?:y ambas|y ambos|y todo ello|y el conjunto|y esto|ambas|ambos)\b", " ", t)
+    tokens = re.findall(r"PAR\(|SER\(|[()+|,]|\by\b|[a-z][a-z0-9_]*\d+[a-z0-9_]*|[rclRCL]\w*", t)
+    pos = 0
+
+    def ver():
+        return tokens[pos] if pos < len(tokens) else None
+
+    def toma():
+        nonlocal pos
+        pos += 1
+        return tokens[pos - 1]
+
+    def atomo():
+        tok = ver()
+        if tok in ("PAR(", "SER("):
+            toma()
+            hijos = [expr()]
+            while ver() in (",", "y"):
+                toma()
+                hijos.append(expr())
+            if ver() == ")":
+                toma()
+            return ("P" if tok == "PAR(" else "S", hijos)
+        if tok == "(":
+            toma()
+            e = expr()
+            if ver() == ")":
+                toma()
+            return e
+        if tok and re.fullmatch(r"[rcl]\w*\d\w*", tok):
+            return toma().upper()
+        raise EntradaInvalida(f"no entiendo la red descrita cerca de «{tok}»")
+
+    def paralelo():
+        hijos = [atomo()]
+        while ver() == "|":
+            toma()
+            hijos.append(atomo())
+        return hijos[0] if len(hijos) == 1 else ("P", hijos)
+
+    def expr():
+        hijos = [paralelo()]
+        while ver() == "+":
+            toma()
+            hijos.append(paralelo())
+        return hijos[0] if len(hijos) == 1 else ("S", hijos)
+
+    e = expr()
+    # «…, y ambas en serie con R1»: tras una coma, el operador se aplica a todo lo anterior
+    while ver() == "," and pos + 1 < len(tokens) and tokens[pos + 1] in ("+", "|"):
+        toma()
+        op = toma()
+        derecha = paralelo() if op == "+" else atomo()
+        e = ("S" if op == "+" else "P", [e, derecha])
+    if pos != len(tokens):
+        raise EntradaInvalida("la descripción de la red tiene partes que no sé leer: " + " ".join(tokens[pos:]))
+    return e
+
+
+def conexiones_desde_texto(texto: str, fuente: str = "V1") -> str:
+    """Conexiones (``R1 a b``…) de una fuente que alimenta una red serie-paralelo descrita en ``texto``.
+
+    Busca en el enunciado la frase con «en serie», «en paralelo», «//», «||» o «+» entre componentes y monta la
+    red entre el nodo ``n1`` (borne + de la fuente) y masa ``0``."""
+    frases = [f for f in re.split(r"(?<=[.;:])\s+|\n", texto)
+              if re.search(r"(?i)en serie|en paralelo|//|\|\||[RCL]\d+\s*\+\s*[RCL(]", f)]
+    if not frases:
+        raise EntradaInvalida("el enunciado no describe la red (en serie / en paralelo); escribe las conexiones")
+    frase = max(frases, key=len)
+    m = re.search(r"(?i)((?:el paralelo de|la serie de|\(|[RCL]\d+).*)", frase)
+    arbol = _arbol_serie_paralelo(m.group(1).rstrip(". ") if m else frase)
+    lineas, contador = [], [1]
+
+    def nuevo():
+        contador[0] += 1
+        return f"n{contador[0]}"
+
+    def coloca(nodo, a, b):
+        if isinstance(nodo, str):
+            lineas.append(f"{nodo} {a} {b}")
+            return
+        tipo, hijos = nodo
+        if tipo == "P":
+            for h in hijos:
+                coloca(h, a, b)
+        else:
+            nodos = [a] + [nuevo() for _ in hijos[:-1]] + [b]
+            for h, x, y in zip(hijos, nodos, nodos[1:]):
+                coloca(h, x, y)
+    coloca(arbol, "n1", "0")
+    return "\n".join([f"{fuente} n1 0"] + lineas)
 
 
 _PREFIJOS = {"": 1, "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "m": "1e-3", "k": "1e3"}
@@ -653,4 +762,4 @@ def teoria_texto(tema: str, maximo: int = 6) -> str:
     return "\n".join(out) if out else f"No encuentro teoría sobre «{tema}» en el laboratorio."
 
 
-__all__ = ["Resolucion", "resolver", "resolver_enunciado", "calcular", "calculadoras", "teoria", "teoria_texto", "EntradaTeoria", "METODOS", "TEMAS"]
+__all__ = ["Resolucion", "resolver", "resolver_enunciado", "conexiones_desde_texto", "calcular", "calculadoras", "teoria", "teoria_texto", "EntradaTeoria", "METODOS", "TEMAS"]
