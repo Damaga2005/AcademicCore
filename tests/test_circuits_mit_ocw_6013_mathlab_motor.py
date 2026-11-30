@@ -20,7 +20,8 @@ CATALOGO = {
     "PS3.1(b) f_par": ("V^2 eps L/(2 d)", "PARCIAL: la prueba escribe w(Q, b) y elige valores"),
     "PS3.4 fuerza a flujo fijo": ("mu N^2 A i^2/(2 d^2)", "PARCIAL: la prueba escribe w(lambda, d) y elige valores"),
     "PS3.4 tension con entrehierro creciente": ("-i mu N^2 A/(d tau (1+t/tau)^2)", "PARCIAL: la prueba escribe el flujo y elige valores"),
-    "PS3.1(c), PS3.2, PS3.3, PS3.4(c), PS4.3(a)(c), Quiz1 P4, Quiz2 P2/P3": ("aritmetica de datos", "NO SOPORTADO: sin calculadora con esas constantes (PS3.3 ya esta en pset03_motor)"),
+    "PS3.1(c), PS3.2, PS3.3, PS3.4(c), PS4.3(a)(c), Quiz1 P4": ("aritmetica de datos", "NO SOPORTADO: sin calculadora con esas constantes (PS3.3 ya esta en pset03_motor)"),
+    "Quiz2 P2/P3": ("alpha = -pi/10; TM, omega = 2,4e8", "EN OTRO FICHERO: test_circuits_mit_ocw_6013_quizzes_motor.py (motor, 2026-11-30)"),
 }
 
 

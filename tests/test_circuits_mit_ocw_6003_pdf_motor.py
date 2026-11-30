@@ -26,7 +26,7 @@ CATALOGO = {
     "F09 final P1(b)": ("11 y' - 9 y = 10 w' - 10 w: polo en 9/11", "motor: feedback + tf_to_zpk"),
     "F09 final P1(c)": ("estable para -1 < K < 1", "PARCIAL: barrido y biseccion de K en la prueba"),
     "F11 final P4(b)": ("H = 81 s/((s+1)(s+100)) con K = 81, G = s/(s+10)^2", "motor: feedback + tf_to_zpk"),
-    "F11 final P2": ("sistema DT estable si K > 4,5", "NO SOPORTADO en este fichero: estabilidad DT sin test con el motor"),
+    "F11 final P2": ("sistema DT estable si K > 4,5", "motor: sfg_discreto.transferencia_sfg + rango_estabilidad_dt"),
     "S10 final P1, P3, P5-P7": ("Z, respuestas en frecuencia, etc.", "NO SOPORTADO: senales y sistemas con figuras o transformada Z de expresiones"),
 }
 
@@ -106,8 +106,20 @@ def test_f11_final_p4b_lazo_cerrado_con_k_81():
     assert [float(c.re) for c in z.zeros] == pytest.approx([0.0], abs=1e-9)                    # oficial: cero en el origen
 
 
+def test_f11_final_p2_rango_de_k_para_estabilidad():
+    """Diagrama de la figura transcrito rama a rama (R = retardo): X -> suma(+) ; Y -> suma(-) ; K ; W1 -> W2 ; W2 se
+    realimenta por el retardo y la ganancia 10 ; Y = W2 + (retardo de W2)."""
+    from academic_core.domain.circuits.circuits.sfg_discreto import rango_estabilidad_dt, transferencia_sfg
+    ramas = [("X", "E", "1"), ("Y", "E", "-1"), ("E", "W1", "K"), ("W1", "W2", "1"), ("W2", "W2", "10*R"),
+             ("W2", "Y", "1"), ("W2", "Y", "R")]
+    r = rango_estabilidad_dt(transferencia_sfg(ramas, "X", "Y"))
+    assert len(r.intervalos) == 1
+    desde, hasta, incluye, _ = r.intervalos[0]
+    assert (float(desde), hasta, incluye) == (4.5, None, False)                    # oficial: K > 4,5
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
     par = [k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")]
-    assert (len(ok), len(ns), len(par)) == (2, 2, 3)
+    assert (len(ok), len(ns), len(par)) == (3, 1, 3)

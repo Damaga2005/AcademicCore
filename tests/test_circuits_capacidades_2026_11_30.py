@@ -484,3 +484,31 @@ def test_vco_lc_escalado_y_rechazo():
     assert float(a.valor["Q"]) == pytest.approx(8.0, rel=1e-12)
     with pytest.raises(EntradaInvalida):
         calc_vco_lc(ruido_dbc="-100", **dict(base, vs="0 V"))
+
+
+# ------------------------------------------------------------------ diagramas DT y rango de estabilidad
+from academic_core.domain.circuits.circuits.sfg_discreto import rango_estabilidad_dt, transferencia_sfg  # noqa: E402
+
+
+def test_sfg_acumulador_y_rango_de_primer_orden():
+    # y[n] = a·y[n−1] + x[n]: H = 1/(1 − aR); estable si |a| < 1
+    h = transferencia_sfg([("X", "Y", "1"), ("Y", "Y", "a*R")], "X", "Y")
+    assert h.evalua({"a": Fr(1, 2), "R": Fr(1, 3)}) == 1 / (1 - Fr(1, 6))
+    r = rango_estabilidad_dt(h, parametro="a")
+    assert r.texto == "-1 < a < 1"
+
+
+def test_sfg_segundo_orden_par_complejo():
+    # D(z) = z² − z + K: polos complejos con |z|² = K ⇒ estable si 0 < K < 1
+    h = transferencia_sfg([("X", "Y", "1"), ("Y", "Y", "R - K*R*R")], "X", "Y")
+    r = rango_estabilidad_dt(h)
+    assert r.texto == "0 < K < 1"
+
+
+def test_sfg_rechaza_fuera_de_alcance():
+    with pytest.raises(EntradaInvalida, match="orden 3"):
+        rango_estabilidad_dt(transferencia_sfg([("X", "Y", "1"), ("Y", "Y", "K*R*R*R")], "X", "Y"))
+    with pytest.raises(EntradaInvalida, match="más símbolos"):
+        rango_estabilidad_dt(transferencia_sfg([("X", "Y", "1"), ("Y", "Y", "K*a*R")], "X", "Y"))
+    with pytest.raises(EntradaInvalida, match="no polinómica"):
+        transferencia_sfg([("X", "Y", "1/R")], "X", "Y")
