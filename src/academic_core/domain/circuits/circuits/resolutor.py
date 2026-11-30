@@ -300,6 +300,23 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
     for p in _pedidos(pide):
         fm = re.fullmatch(r"(?i)\s*(.+?)\s*@\s*([0-9.eE+-]+\s*[kKmMG]?Hz)\s*", p)
         f_ac = fm.group(2) if fm else frecuencia
+        mt = re.fullmatch(r"(?i)\s*(Thevenin|Norton)\s*\(\s*([^)]*)\)\s*", fm.group(1)) if fm else None
+        if mt:
+            a_, b_ = [x.strip() for x in mt.group(2).split(",")]
+            vth, _t = _alterna(c, f"V({a_},{b_})", f_ac, res, usados)
+            zth, _t = _amplificador(c, "ZOUT", [a_, b_], f_ac, res, usados)
+            vz = complex(float(vth.re), float(vth.im))
+            if mt.group(1).lower() == "thevenin":
+                res.valores[p] = {"Vth": vz, "Zth": zth}
+                res.respuestas[p] = f"Vth = {_polar_c(vz)} V, Zth = {_polar_c(zth)} Ω a {f_ac}"
+            else:
+                if zth == 0:
+                    raise EntradaInvalida("Zth = 0: no hay equivalente Norton")
+                res.valores[p] = {"In": vz / zth, "Zn": zth}
+                res.respuestas[p] = f"In = {_polar_c(vz / zth)} A, Zn = {_polar_c(zth)} Ω a {f_ac}"
+            if "THEVENIN" not in usados:
+                usados.append("THEVENIN")
+            continue
         ma = re.fullmatch(r"(?i)\s*(Av|Zin|Zout)\s*\(\s*([^)]*)\)\s*", fm.group(1) if fm else p)
         if ma:
             if not f_ac:
@@ -502,6 +519,11 @@ def _circuito_ac(c: Circuit, excita: str | None = None, valor: str = "1") -> Cir
             nuevo.add(x)
     nuevo.nets.update(c.nets)
     return nuevo
+
+
+def _polar_c(w: complex) -> str:
+    import cmath
+    return f"{abs(w):.6g} ∠ {cmath.phase(w) * 180 / cmath.pi:.4g}°"
 
 
 def _polar(z) -> str:
