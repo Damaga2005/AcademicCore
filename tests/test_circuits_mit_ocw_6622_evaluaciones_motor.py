@@ -23,7 +23,7 @@ CATALOGO = {
     "A10(b) R||rE = 1,02": ("1,02 ohm", "PARCIAL: la R = 1 ohm es la respuesta del apartado (a) (Zo,max = 1 ohm), que la prueba da al motor"),
     "A2 zeta V2/V1 = D/(1-D)": ("D/(1-D)", "NO SOPORTADO en calc_dcdc (sin zeta); resuelto por el disparo periodico en test_circuits_mit_ocw_6622_assess02_zeta_motor.py"),
     "A4 inductor con toma": ("D/((1+N1/N2)D - N1/N2)", "NO SOPORTADO en calculadoras de dominio; (b) resuelto por el disparo periodico con transformador ideal en test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py"),
-    "A3 transformador 3 devanados": ("I3 = (N3/R)(V1/N1+V2/N2)", "NO SOPORTADO: sin modelo de nucleo magnetico"),
+    "A3 transformador 3 devanados": ("I3 = (N3/R)(V1/N1+V2/N2)", "motor: magnetico_literal.devanados_nucleo_ideal (literal)"),
     "A5 (a)(b)": ("Tj = 70 + 6 (0,27 + 1,6 + 10) = 141,22 C", "EN OTRO FICHERO: test_circuits_mit_ocw_6622_mathlab_motor.py (PARCIAL)"),
     "A1/A6/A7/A8": ("rectificador parcial, inversores, promediado", "NO SOPORTADO: armonicos/PWM/promediado sin calculadora"),
 }
@@ -63,7 +63,19 @@ def test_a10_b_paralelo_con_r_parcial():
     assert float(r.valor["R_par_rE"]) == pytest.approx(1.02, abs=0.01)
 
 
+def test_a3_transformador_de_tres_devanados():
+    """Enunciado (assess03, leido como imagen el 2026-11-30): nucleo de tres patas de seccion uniforme, devanados N1, N2, N3,
+    N3 cargado con R, tensiones en fase de amplitudes V1 y V2 en N1 y N2, sin dispersion. Respuesta literal: se evalua."""
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.circuits.circuits import magnetico_literal as ML
+    r = ML.devanados_nucleo_ideal({"1": "N1", "2": "N2", "3": "N3"}, {"1": "V1", "2": "V2"}, ("3", "R"))
+    v = {"N1": Fr(10), "N2": Fr(25), "N3": Fr(4), "V1": Fr(120), "V2": Fr(48), "R": Fr(8)}
+    oficial = v["N3"] / (v["R"] * v["N1"]) * v["V1"] + v["N3"] / (v["R"] * v["N2"]) * v["V2"]
+    assert r["amplitud_corriente"].evalua(v) == oficial                              # oficial: I3 = (1/R)(N3/N1)V1 + (1/R)(N3/N2)V2
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (1, 4) and len(CATALOGO) == 9
+    assert (len(ok), len(ns)) == (2, 3) and len(CATALOGO) == 9

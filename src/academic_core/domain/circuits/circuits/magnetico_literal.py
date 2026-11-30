@@ -126,4 +126,24 @@ def tension_literal(L: MS.Razon, x: str, x_de_t: MS.Razon, t: str = "t", i: str 
     return MS.Razon(MS._prod(_monomio(i), dLt.num), dLt.den)
 
 
-__all__ = ["inductancia_literal", "deriva", "sustituye", "razon", "fuerza_literal", "tension_literal"]
+def devanados_nucleo_ideal(espiras: dict, tensiones: dict, carga: tuple) -> dict:
+    """Núcleo de patas en paralelo entre dos yugos, una bobina por pata, reluctancias nulas (sin dispersión).
+
+    Los flujos de las patas, orientados todos hacia el mismo yugo, suman cero; con Faraday v_k = N_k·dΦ_k/dt y
+    los puntos en el mismo sentido: Σ v_k/N_k = 0. ``espiras`` = {devanado: N}, ``tensiones`` = {devanado: V}
+    (amplitudes en fase) de todos menos el cargado, ``carga`` = (devanado, R). Devuelve la tensión del devanado
+    cargado y la amplitud de su corriente |I| = |v|/R (con amplitudes positivas, v = −N·Σ V_k/N_k < 0)."""
+    nombre, r = carga
+    if set(tensiones) | {nombre} != set(espiras) or nombre in tensiones:
+        raise EntradaInvalida("da la tensión de todos los devanados menos el cargado")
+    suma = MS.Razon({}, MS._UNO)
+    for k, v in tensiones.items():
+        t = MS.Razon(_monomio(v), _monomio(espiras[k]))
+        suma = MS.Razon(MS._suma(MS._prod(suma.num, t.den), MS._prod(t.num, suma.den)), MS._prod(suma.den, t.den))
+    Nj = _monomio(espiras[nombre])
+    v = MS.Razon(MS._neg(MS._prod(Nj, suma.num)), suma.den)
+    i = MS.Razon(MS._prod(Nj, suma.num), MS._prod(_monomio(r), suma.den))
+    return {"tension": v, "amplitud_corriente": i}
+
+
+__all__ = ["inductancia_literal", "deriva", "sustituye", "razon", "fuerza_literal", "tension_literal", "devanados_nucleo_ideal"]

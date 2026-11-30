@@ -541,3 +541,12 @@ def test_magnetico_sustitucion_y_rechazos():
         MAG.inductancia_literal([], "N")
     with pytest.raises(EntradaInvalida, match="nula"):
         MAG.inductancia_literal([("l", "A", "mu")], "N", limites={"mu": "inf"})
+
+
+def test_nucleo_ideal_suma_de_voltios_por_espira_nula_y_rechazo():
+    r = MAG.devanados_nucleo_ideal({"a": "Na", "b": "Nb"}, {"a": "Va"}, ("b", "R"))
+    v = {"Na": Fr(10), "Nb": Fr(5), "Va": Fr(20), "R": Fr(2)}
+    assert v["Va"] / v["Na"] + r["tension"].evalua(v) / v["Nb"] == 0       # Σ v_k/N_k = 0
+    assert r["amplitud_corriente"].evalua(v) == Fr(5)                      # |v|/R = 10/2
+    with pytest.raises(EntradaInvalida):
+        MAG.devanados_nucleo_ideal({"a": "Na", "b": "Nb"}, {"a": "Va", "b": "Vb"}, ("b", "R"))

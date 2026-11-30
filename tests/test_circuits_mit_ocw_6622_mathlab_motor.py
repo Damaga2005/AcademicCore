@@ -26,7 +26,8 @@ CATALOGO = {
     "A5 modelo termico": ("dT = 71,22 C; Tj = 141,22 C", "PARCIAL: resolver_dc (analogia termoelectrica) sobre la ecuacion/formula que escribe la prueba (o con valores elegidos)"),
     "A6 inversor de fuente de corriente": ("b_h = 4 Idc cos(h pi/6)/(pi h)", "PARCIAL: mathlab fourier serie sobre la ecuacion/formula que escribe la prueba (o con valores elegidos)"),
     "A10(b) carga de potencia constante": ("rE = -V^2/P = -40 ohm", "PARCIAL: mathlab derivar sobre la ecuacion/formula que escribe la prueba (o con valores elegidos)"),
-    "A3, A7, A8, A10 (analitica)": ("tres devanados, PWM trifasico, promediado, pico del filtro", "NO SOPORTADO: sin entrada que resuelva estas ecuaciones con estos oraculos"),
+    "A3": ("tres devanados", "EN OTRO FICHERO: test_circuits_mit_ocw_6622_evaluaciones_motor.py (motor, 2026-11-30)"),
+    "A7, A8, A10 (analitica)": ("PWM trifasico, promediado, pico del filtro", "NO SOPORTADO: sin entrada que resuelva estas ecuaciones con estos oraculos"),
 }
 
 
