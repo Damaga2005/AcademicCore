@@ -159,6 +159,9 @@ class EngineeringPanel(QWidget):
         self.btn_ejercicios = QPushButton("Ejercicios…")
         self.btn_ejercicios.setToolTip("Generar, importar y corregir ejercicios de circuitos, "
                                        "con pistas graduadas (§15)")
+        self.btn_resolver = QPushButton("Resolver / Teoría…")
+        self.btn_resolver.setToolTip("Resuelve un ejercicio (netlist o enunciado + lo que se pide) con pasos y "
+                                     "teoría, o explica un tema")
         self.btn_tutor = QPushButton("Explicar…")
         self.btn_tutor.setToolTip("La resolución paso a paso, en cinco niveles, con preguntas, modos "
                                   "didácticos y cuaderno (§16)")
@@ -486,6 +489,7 @@ class EngineeringPanel(QWidget):
         self.btn_smith.clicked.connect(self._carta_smith)
         self.btn_ejercicios.clicked.connect(self._ejercicios)
         self.btn_tutor.clicked.connect(self._tutor)
+        self.btn_resolver.clicked.connect(self._resolver)
         self.btn_mason.clicked.connect(self._mason)
         self.btn_hipotesis.clicked.connect(self._panel_hipotesis)
         self.btn_punto_q.clicked.connect(self._punto_de_trabajo)
@@ -563,7 +567,7 @@ class EngineeringPanel(QWidget):
         """Page header of spec §8.3: one primary, five secondaries (three of them menus)."""
         moved = (self.btn_new_proj, self.btn_equiv, self.btn_laplace, self.btn_hs, self.btn_jw,
                  self.btn_barrido, self.btn_outputs, self.btn_gum, self.btn_oracle, self.btn_mason,
-                 self.btn_hipotesis, self.btn_tutor, self.btn_iv, self.btn_smith, self.btn_punto_q,
+                 self.btn_hipotesis, self.btn_tutor, self.btn_resolver, self.btn_iv, self.btn_smith, self.btn_punto_q,
                  self.btn_etapa, self.btn_sparams, self.btn_conmutacion, self.btn_conmutacion_bjt,
                  self.btn_trazador, self.btn_heterounion, self.btn_realimentacion,
                  self.btn_estabilidad, self.btn_compensacion, self.btn_filtros,
@@ -583,7 +587,7 @@ class EngineeringPanel(QWidget):
         self.menu_analisis = menu_button("Análisis", (
             self.btn_equiv, self.btn_laplace, self.btn_hs, self.btn_jw, self.btn_barrido,
             self.btn_outputs, self.btn_gum, self.btn_oracle, self.btn_mason, self.btn_hipotesis,
-            self.btn_tutor))
+            self.btn_tutor, self.btn_resolver))
         self.menu_dispositivos = menu_button("Dispositivos", (
             self.btn_iv, self.btn_smith, self.btn_punto_q, self.btn_etapa, self.btn_sparams,
             self.btn_conmutacion, self.btn_conmutacion_bjt, self.btn_trazador,
@@ -2463,6 +2467,17 @@ class EngineeringPanel(QWidget):
         vista = self._calcula_panel("Panel de hipótesis", self.eng.panel_hipotesis, proyecto, circuito)
         if vista is not _FALLO:
             _Panel(self, vista, self.eng, proyecto, circuito).exec()
+
+    def _resolver(self) -> None:
+        """Resolver un ejercicio o consultar teoría; precarga la netlist del circuito abierto."""
+        from academic_core.ui.resolver import ResolverDialog
+        netlist = ""
+        if self.project and self.circuit_name:
+            try:
+                netlist = self.eng.spice_netlist(self.project, self.circuit_name)
+            except Exception:  # noqa: BLE001 — sin netlist, el diálogo empieza vacío
+                netlist = ""
+        ResolverDialog(self, self.eng, netlist).exec()
 
     def _mason(self) -> None:
         """Los terminos de la regla de Mason del circuito (CI-CT-15)."""
