@@ -315,3 +315,64 @@ __all__ = [
     "calcular",
     "expresion_para_algebra",
 ]
+
+
+# -- DL-7: «Muéstrame por qué» (traza E0 ``digital.calc.<id>``) -------------------------------------
+@dataclass(frozen=True)
+class PorQueCalculo:
+    traza: object            # ExecutionTrace
+    texto: str
+    reproduccion: str        # EQUIVALENT / RESULT_DIFFERS
+
+
+def _digest_diseno(diseno) -> str:
+    import hashlib
+    return "" if diseno is None else hashlib.sha256(diseno.to_json().encode()).hexdigest()
+
+
+def reproducir(traza, diseno=None):
+    """Vuelve a calcular desde las entradas de la traza (los valores, como JSON); para las
+    calculadoras del circuito exige el mismo diseño (mismo digest)."""
+    import json
+
+    from academic_core.domain.execution.digital_calc import reproducir_calculo
+
+    def por_id(cid, vals, ctx):
+        if dict(ctx).get("diseno_digest", "") != (_digest_diseno(diseno) if calculadora(cid).circuito
+                                                  else ""):
+            raise error("el diseño no es el de la traza")
+        return calcular(cid, {k: json.loads(v) for k, v in vals.items()}, diseno)
+
+    return reproducir_calculo(traza, por_id)
+
+
+def por_que(cid: str, valores: dict, diseno=None) -> PorQueCalculo:
+    """Traza E0 del cálculo: pasos, avisos, valor y verificación por otro método, más la
+    reproducción desde las entradas (los valores viajan como JSON, así no cambian de tipo;
+    para las calculadoras del circuito, el diseño se identifica por el digest de su JSON)."""
+    import json
+
+    from academic_core.domain.execution import replay
+    from academic_core.domain.execution.digital_calc import explicar_calculo
+    c = calculadora(cid)
+    texto = {k: json.dumps(v, ensure_ascii=False) for k, v in valores.items()}
+    contexto = ()
+    if c.circuito:
+        if diseno is None:
+            raise error("esta calculadora trabaja sobre el circuito del editor")
+        contexto = (("diseno_digest", _digest_diseno(diseno)),)
+    tr = explicar_calculo(cid, texto, lambda: calcular(cid, valores, diseno), contexto)
+    rep = replay(tr, lambda t: reproducir(t, diseno)).status
+    eventos = [e for e in tr.events if e.kind.value in ("STEP", "WARNING")]
+    lineas = [("⚠ " if e.kind.value == "WARNING" else "") + e.title for e in eventos]
+    for e in tr.events:
+        if e.kind.value == "RESULT":
+            lineas.append("Resultado: " + e.title)
+        elif e.kind.value == "ERROR":
+            lineas.append(f"✘ {e.error.message}")
+    for e in tr.checks():
+        marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
+        lineas.append(f"{marca} {e.check.what}")
+    lineas.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
+                  f"{tr.verification.status.value} · reproducción {rep}")
+    return PorQueCalculo(tr, "\n".join(lineas), rep)

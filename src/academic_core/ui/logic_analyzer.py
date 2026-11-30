@@ -253,8 +253,9 @@ class LogicAnalyzerPanel(QWidget):
         self.tabs.addTab(self.check, "Comprobación")
         from academic_core.ui.digital_step_view import DigitalStepView
         self.pasos = DigitalStepView(diseno=lambda: self.editor.canvas.design,
-                                     resaltar=lambda ids: self.editor.canvas.select(ids))
+                                     resaltar=lambda ids: self.editor.canvas.resaltar(ids))
         self.tabs.addTab(self.pasos, "Paso a paso")
+        self.check.por_que_simulacion.connect(self._por_que_simulacion)
         from academic_core.ui.digital_calc_view import DigitalCalcView
         self.calc = DigitalCalcView(diseno=lambda: self.editor.canvas.design)
         self.calc.enviar_bits.connect(self._bits_al_circuito)
@@ -281,6 +282,11 @@ class LogicAnalyzerPanel(QWidget):
             self.demo.addItem(info.title, info.key)
             self.demo.setItemData(self.demo.count() - 1, info.description, Qt.ItemDataRole.ToolTipRole)
         self.demo.blockSignals(False)
+
+    def _por_que_simulacion(self, retardo: str, modelo: str, tcd: str, hasta: str) -> None:
+        """DL-7: «Muéstrame por qué» de la simulación con retardos → pestaña «Paso a paso»."""
+        self.pasos.desde_simulacion(retardo, modelo, tcd, hasta)
+        self.tabs.setCurrentWidget(self.pasos)
 
     def _abrir_sintesis(self, design) -> None:
         """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""

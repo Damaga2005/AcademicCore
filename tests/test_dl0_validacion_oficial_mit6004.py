@@ -125,6 +125,23 @@ def test_tabla_del_enunciado_a_sop_canonica(cid, src, names, rows, official):
     assert official_minterms(official, tuple(names)) == table.minterms()
 
 
+# DL-7: los mismos ejercicios por las trazas E0 («Muéstrame por qué», ``digital_lab.por_que``).
+# Entrada: la tabla del enunciado (Σm de las filas a 1) o el circuito; se compara lo que
+# registra la traza (la SOP canónica del RESULT, o su Σm) con la respuesta oficial.
+E0_CANONICAS = [(c[0] + "-E0", *c[1:]) for c in CANONICAS]
+
+
+@pytest.mark.parametrize("cid,src,names,rows,official", E0_CANONICAS, ids=[c[0] for c in E0_CANONICAS])
+def test_dl7_canonica_por_la_traza_e0(cid, src, names, rows, official):
+    from academic_core.application import digital_lab
+    texto = f"F({','.join(names)}) = Σm({','.join(map(str, table_rows(rows)))})"
+    v = digital_lab.por_que("canonica", texto)
+    assert v.traza.verification.status.value == "PASS" and v.reproduccion == "EQUIVALENT"
+    res = next(e for e in v.traza.events if e.kind.value == "RESULT")
+    sop = dict(res.values)["sop"].text
+    assert parse_expr(sop) == parse_expr(official), f"{cid}: traza «{sop}» ≠ oficial «{official}»"
+
+
 # Simplificaciones oficiales que acompañan a P3.B: se comprueba la equivalencia con la
 # canónica del motor (producir la forma simplificada es DL-2 y no se reclama).
 EQUIV_P3B = [("T04-P3B-P1", "A + B"), ("T04-P3B-P0", "A + B'*C")]
@@ -149,6 +166,19 @@ TABLAS = [
 @pytest.mark.parametrize("cid,src,names,circuit,rows", TABLAS, ids=[c[0] for c in TABLAS])
 def test_esquema_a_tabla_de_verdad(cid, src, names, circuit, rows):
     assert truth_table(parse_expr(circuit), tuple(names)).minterms() == table_rows(rows), cid
+
+
+E0_TABLAS = [(c[0] + "-E0", *c[1:]) for c in TABLAS]
+
+
+@pytest.mark.parametrize("cid,src,names,circuit,rows", E0_TABLAS, ids=[c[0] for c in E0_TABLAS])
+def test_dl7_tabla_por_la_traza_e0(cid, src, names, circuit, rows):
+    from academic_core.application import digital_lab
+    v = digital_lab.por_que("tabla", f"F({','.join(names)}) = {circuit}")
+    assert v.traza.verification.status.value == "PASS" and v.reproduccion == "EQUIVALENT"
+    filas = "".join(e.result.text for e in v.traza.events
+                    if e.kind.value == "STEP" and e.title.startswith("Fila "))
+    assert filas == rows, f"{cid}: traza {filas} ≠ oficial {rows}"
 
 
 # Circuito X (multiplicador 2×2): tabla oficial de 16 filas, columnas P8 P4 P2 P1,
@@ -1802,7 +1832,8 @@ DL2_IDS = ({c[0] for c in MINIMAS}
            | {"V17-KMAP", "W17-P3-LENIENT", "W17-P6-B", "T05-P2D", "T05-P2E", "W17-P8-A",
               "W17-P10-A"}
            | {c[0] for c in MUX} | {"T04-P2C", "T05-P5A", "T05-P6B", "T05-P6D"}
-           | DL4_IDS | DL3_IDS | set(DL6_IDS) | set(DL5_IDS))
+           | DL4_IDS | DL3_IDS | set(DL6_IDS) | set(DL5_IDS)
+           | {c[0] for c in E0_CANONICAS} | {c[0] for c in E0_TABLAS})
 
 
 # =====================================================================================

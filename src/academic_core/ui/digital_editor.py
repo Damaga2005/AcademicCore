@@ -150,6 +150,7 @@ class DigitalEditorView(QWidget):
         self.tool = "select"
         self.vp = Viewport(grid=CELL, zoom=1.0, pan_x=0.0, pan_y=0.0, min_zoom=0.1, max_zoom=4.0)
         self.selection = Selection()
+        self.resaltados: frozenset[str] = frozenset()   # DL-7: camino causal (color propio)
         self.history = SnapshotStack(self.design.snapshot(), limit=200)
         self.style_id = "iec"
         self.show_grid = True
@@ -342,6 +343,12 @@ class DigitalEditorView(QWidget):
 
     def wire(self, src: str, dst: str, pin: int):
         return self._do("Conectar", self.design.connect, src, dst, pin)
+
+    def resaltar(self, ids) -> None:
+        """DL-7: marca elementos (y los cables que salen de ellos) con el color de aviso del
+        tema, aparte de la selección; ``[]`` lo quita."""
+        self.resaltados = frozenset(i for i in ids if i in self.design.elements)
+        self.update()
 
     def select(self, ids) -> None:
         self.selection = Selection(frozenset(i for i in ids if i in self.design.elements))
@@ -872,6 +879,8 @@ class DigitalEditorView(QWidget):
                 col, estilo = muted, Qt.PenStyle.DashLine  # flotante: discontinuo
             elif raro:
                 col = QColor(current_tokens().error_ink)  # desconocido o en conflicto
+            if s.split(".")[0] in self.resaltados and d in self.resaltados:
+                col, width = QColor(tk.warning_ink), width + 1.4   # camino causal (DL-7)
             p.setPen(QPen(col, width + (1.0 if hot else 0.0), estilo))
             path = QPainterPath(self._px(*pts[0]))
             for q in pts[1:]:
@@ -905,6 +914,16 @@ class DigitalEditorView(QWidget):
                 else:
                     p.drawRect(QRectF(self._px(b.x0, b.y0), self._px(b.x1, b.y1)))
             visibles = []
+        if self.resaltados:
+            halo = QColor(tk.warning_ink)
+            fondo = QColor(tk.warning_bg)
+            for eid in visibles:
+                if eid in self.resaltados:
+                    b = G.caja(els[eid])
+                    p.setPen(QPen(halo, 3))
+                    p.setBrush(fondo)
+                    p.drawRoundedRect(QRectF(self._px(b.x0 - 0.3, b.y0 - 0.3),
+                                             self._px(b.x1 + 0.3, b.y1 + 0.3)), 4, 4)
         for eid in visibles:
             el = els[eid]
             selected = eid in self.selection.ids or eid == (self._src or "").split(".")[0]

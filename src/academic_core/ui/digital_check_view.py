@@ -22,6 +22,7 @@ Vista pura sobre ``application.digital_lab``, en cuatro subpestañas:
 
 from __future__ import annotations
 
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -59,6 +60,9 @@ def _texto(mono) -> QPlainTextEdit:
 
 
 class DigitalCheckView(QWidget):
+    #: DL-7 «Muéstrame por qué» de la simulación: (tpd, modelo, tcd, hasta)
+    por_que_simulacion = Signal(str, str, str, str)
+
     def __init__(self, parent=None, diseno=None):
         super().__init__(parent)
         self._diseno = diseno          # callable → DigitalDesign del editor
@@ -219,6 +223,8 @@ class DigitalCheckView(QWidget):
         self.btn_vcd.setToolTip("Guarda la última simulación en formato VCD (IEEE 1364) "
                                 "para abrirla en un visor de ondas")
         self.btn_vcd.setEnabled(False)
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Abre la simulación en «Paso a paso», con la causa de cada cambio")
         self.tiempo_txt = _texto(mono)
         self.tiempo_txt.setAccessibleName("Riesgos, cambios y glitches")
         w = QWidget()
@@ -234,6 +240,7 @@ class DigitalCheckView(QWidget):
             f4.addWidget(x)
         f4.addWidget(self.btn_sim)
         f4.addWidget(self.btn_vcd)
+        f4.addWidget(self.btn_por_que)
         lw.addLayout(f4)
         f6 = QHBoxLayout()
         f6.addWidget(self.por_puerta, 1)
@@ -253,6 +260,8 @@ class DigitalCheckView(QWidget):
         self.btn_transicion.clicked.connect(self.analizar_transicion)
         self.btn_guardar_ret.clicked.connect(self.guardar_retardos)
         self.btn_vcd.clicked.connect(self.exportar_vcd)
+        self.btn_por_que.clicked.connect(lambda: self.por_que_simulacion.emit(
+            self.retardo.text(), self.modelo.currentData(), self.tcd.text(), self.hasta.text()))
         self.modelo.currentIndexChanged.connect(self._sync_modelo)
         self._sync_modelo()
         self.btn_eq.clicked.connect(self.comprobar)

@@ -24,6 +24,7 @@ from academic_core.domain.digital.boolean.laws import LEYES
 from academic_core.domain.digital.boolean.rewrite import (
     NO_OFRECIDAS,
     PasoAlgebra,
+    _buscar_termino,
     comprobar_paso,
     formatear_paso,
 )
@@ -42,6 +43,7 @@ class PasoVista:
     antes: str
     despues: str
     subtermino: str
+    pos_sub: int = -1    # DL-7: dónde está el subtérmino en ``antes`` (-1: no se localiza)
 
 
 @dataclass(frozen=True)
@@ -61,9 +63,11 @@ def _pasos(pasos: list[PasoAlgebra], notacion: Notacion) -> tuple[PasoVista, ...
     for i, p in enumerate(pasos, 1):
         def T(e):
             return to_text(e, notacion=notacion)
+        antes, sub = T(p.antes), T(p.sub_antes)
+        pos = _buscar_termino(antes, sub) if sub != antes else -1
         out.append(PasoVista(i, p.ley.nombre, f"{i}. {p.ley.nombre}: {T(p.despues)}",
-                             formatear_paso(p, i, n, notacion=notacion), T(p.antes),
-                             T(p.despues), T(p.sub_antes)))
+                             formatear_paso(p, i, n, notacion=notacion), antes,
+                             T(p.despues), sub, pos))
     return tuple(out)
 
 
@@ -777,3 +781,53 @@ def comprobar_paso_a_paso(vista: PasoAPasoVista) -> str:
         lineas.append(f"  {marca} {e.check.what}")
     lineas.append(f"Reproducción desde las entradas: {rep.status}")
     return "\n".join(lineas)
+
+
+# -- DL-7: «Muéstrame por qué» (trazas E0 de la lógica combinacional) ----------------------------
+POR_QUE = (("tabla", "digital.truth-table"), ("canonica", "digital.canonical"),
+           ("karnaugh", "digital.kmap"), ("qm", "digital.quine-mccluskey"))
+
+
+@dataclass(frozen=True)
+class PorQueVista:
+    traza: object            # ExecutionTrace
+    texto: str
+    reproduccion: str        # EQUIVALENT / RESULT_DIFFERS
+
+
+def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
+            criterio: str = "literales") -> PorQueVista:
+    """Explicación de un resultado concreto desde su traza E0 (§12.2, «Muéstrame por qué»):
+    ``que`` es ``tabla``, ``canonica``, ``karnaugh`` o ``qm``; con ``fila`` (tabla), solo esa
+    fila. Lleva las comprobaciones de la traza y la reproducción desde sus entradas."""
+    from academic_core.domain.execution import digital_logica as L
+    from academic_core.domain.execution import replay
+    fns = {"tabla": lambda: L.explicar_tabla(texto), "canonica": lambda: L.explicar_canonica(texto),
+           "karnaugh": lambda: L.explicar_karnaugh(texto, forma, criterio),
+           "qm": lambda: L.explicar_qm(texto, forma, criterio)}
+    if que not in fns:
+        raise ValidationError(f"INVALID_INPUT: «{que}» ({', '.join(fns)})")
+    tr = fns[que]()
+    rep = replay(tr, L.reproducir).status
+    lineas = []
+    pasos = [e for e in tr.events if e.kind.value in ("STEP", "WARNING")]
+    if fila is not None:
+        pasos = [e for e in pasos if any(n == "fila" and v.is_number and int(v.number) == fila
+                                         for n, v in e.values)]
+        if not pasos:
+            raise ValidationError(f"INVALID_INPUT: no hay explicación de la fila {fila}")
+    for e in pasos:
+        lineas.append(("⚠ " if e.kind.value == "WARNING" else "") + e.title)
+        if e.why:
+            lineas.append("    " + e.why)
+    for e in tr.events:
+        if e.kind.value == "RESULT":
+            lineas.append("Resultado: " + e.title)
+        elif e.kind.value == "ERROR":
+            lineas.append(f"✘ {e.error.message}")
+    for e in tr.checks():
+        marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
+        lineas.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
+    lineas.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
+                  f"{tr.verification.status.value} · reproducción {rep}")
+    return PorQueVista(tr, "\n".join(lineas), rep)

@@ -156,6 +156,8 @@ class DigitalCalcView(QWidget):
         self.btn_circuito = QPushButton("Enviar al circuito")
         self.btn_circuito.setToolTip("Crea una entrada con estos bits como patrón de estímulo")
         self.btn_algebra = QPushButton("Enviar al álgebra")
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Traza E0 del cálculo: pasos, verificación y reproducción")
         self.hist = QListWidget()
         self.hist.setAccessibleName("Historial de operaciones")
         self.btn_copiar_hist = QPushButton("Copiar historial")
@@ -168,7 +170,7 @@ class DigitalCalcView(QWidget):
         fila = QHBoxLayout()
         fila.addWidget(self.btn)
         fila.addStretch(1)
-        for b in (self.btn_copiar, self.btn_circuito, self.btn_algebra):
+        for b in (self.btn_copiar, self.btn_circuito, self.btn_algebra, self.btn_por_que):
             fila.addWidget(b)
         lc.addLayout(fila)
         lc.addWidget(self.valor)
@@ -194,6 +196,7 @@ class DigitalCalcView(QWidget):
         self.btn_copiar.clicked.connect(self.copiar)
         self.btn_circuito.clicked.connect(self._al_circuito)
         self.btn_algebra.clicked.connect(self._al_algebra)
+        self.btn_por_que.clicked.connect(self.por_que)
         self.hist.itemActivated.connect(self._recupera)
         self.btn_copiar_hist.clicked.connect(
             lambda: QApplication.clipboard().setText(self.historial.texto()))
@@ -303,6 +306,18 @@ class DigitalCalcView(QWidget):
         self.onda.poner(r.datos.get("niveles"), r.datos.get("bits_linea"))
         self.btn_circuito.setEnabled(D.bits_para_circuito(r) is not None)
         self.btn_algebra.setEnabled(D.expresion_para_algebra(self.cid, r) is not None)
+
+    def por_que(self) -> str | None:
+        """«Muéstrame por qué» (DL-7): la traza E0 del cálculo con los valores del formulario."""
+        if not self.cid:
+            return None
+        try:
+            dis = self._diseno() if (self._diseno and D.calculadora(self.cid).circuito) else None
+            texto = D.por_que(self.cid, self.valores(), dis).texto
+        except AcademicCoreError as exc:
+            texto = "✘ " + _msg(exc)
+        self.pasos.setPlainText(texto)
+        return texto
 
     def copiar(self) -> None:
         if self.ultimo is not None:

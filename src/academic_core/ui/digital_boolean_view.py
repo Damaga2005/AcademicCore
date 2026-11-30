@@ -11,6 +11,7 @@ español, sin ventanas emergentes.
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QComboBox,
@@ -28,6 +29,17 @@ from PySide6.QtWidgets import (
 
 from academic_core.application import digital_lab
 from academic_core.errors import AcademicCoreError
+from academic_core.ui.theme import current_tokens
+
+
+def _resaltar(texto: str, pos: int, largo: int) -> str:
+    """DL-7 §12.3: la expresión con el subtérmino afectado en el color de aviso del tema."""
+    from html import escape
+    if pos < 0:
+        return escape(texto)
+    tk = current_tokens()
+    return (escape(texto[:pos]) + f'<span style="background:{tk.warning_bg};color:{tk.warning_ink};'
+            f'font-weight:600">{escape(texto[pos:pos + largo])}</span>' + escape(texto[pos + largo:]))
 
 
 class DigitalBooleanView(QWidget):
@@ -59,6 +71,10 @@ class DigitalBooleanView(QWidget):
 
         self.lista = QListWidget()
         self.lista.setAccessibleName("Lista de pasos")
+        self.expr_paso = QLabel("")
+        self.expr_paso.setTextFormat(Qt.TextFormat.RichText)
+        self.expr_paso.setWordWrap(True)
+        self.expr_paso.setAccessibleName("Expresión del paso con el subtérmino resaltado")
         self.detalle = QPlainTextEdit()
         self.detalle.setReadOnly(True)
         self.detalle.setFont(mono)
@@ -72,6 +88,7 @@ class DigitalBooleanView(QWidget):
         pasos = QHBoxLayout()
         pasos.addWidget(self.lista, 2)
         right = QVBoxLayout()
+        right.addWidget(self.expr_paso)
         right.addWidget(self.detalle, 1)
         right.addLayout(nav)
         pasos.addLayout(right, 3)
@@ -149,7 +166,9 @@ class DigitalBooleanView(QWidget):
     def _mostrar(self, row: int) -> None:
         if self.reduccion is None or not 0 <= row < len(self.reduccion.pasos):
             return
-        self.detalle.setPlainText(self.reduccion.pasos[row].detalle)
+        p = self.reduccion.pasos[row]
+        self.detalle.setPlainText(p.detalle)
+        self.expr_paso.setText(_resaltar(p.antes, p.pos_sub, len(p.subtermino)))
         self._nav()
 
     def _mover(self, delta: int) -> None:

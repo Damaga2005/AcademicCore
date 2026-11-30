@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-30 - Diseño Digital, DL-7: cierre (lo pendiente del primer corte)
+
+- Trazas E0 nuevas, con comprobaciones por otro camino y reproducción desde sus entradas:
+  `digital.truth-table` (lo que vale cada subexpresión en cada fila), `digital.canonical`,
+  `digital.kmap`, `digital.quine-mccluskey` (primos frente a la fuerza bruta de los 3ⁿ cubos) y
+  `digital.calc.<id>` para las 38 calculadoras.
+- «Muéstrame por qué» en «Tabla de verdad» (fila seleccionada, toda la tabla, Σm/ΠM),
+  «Karnaugh y síntesis», «Calculadoras» y «Temporización» (abre «Paso a paso» en el último cambio
+  de una salida).
+- «Paso a paso»: reproducción animada con velocidad y exportación a PDF; el camino causal se
+  resalta en el esquema con el color de aviso del tema, sin tocar la selección.
+- Álgebra: el subtérmino de cada paso se resalta en color en la expresión.
+- Regla 11: 8 ejercicios oficiales (6 de canónicas, 2 de tabla) también por las trazas E0;
+  coinciden. Catálogo 291 en el alcance, 289 coinciden, 2 discrepan.
+- Mutaciones del cierre: 21 de 21 detectadas tras añadir pruebas. Sin CI.
+- Arreglo de una prueba anterior (DL-6): `tests/test_dl6_numeros.py` cambiaba la precisión
+  global de `Decimal` y hacía fallar una prueba de E0.1 que corría después; ahora usa
+  `localcontext`. Suite amplia: 2253 passed, 2 xfailed, 0 failed.
+- Fuera: `digital.fsm-synthesis` (DL-8) y «por qué» en las pestañas de DL-4.
+
 ## 2026-11-30 - Diseño Digital, DL-7: paso a paso con causas (primer corte)
 
 - Motor ampliado: registro opcional de causas (`Simulador(registrar=True)`): por cada evento, el

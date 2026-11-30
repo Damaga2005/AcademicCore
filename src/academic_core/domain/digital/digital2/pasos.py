@@ -17,7 +17,7 @@ valor. Nada se vuelve a simular para explicar; el texto se compone con plantilla
   y los elementos del esquema que hay que resaltar (§12.3).
 - ``explicar(i, nivel)``: «resumen», «paso» o «detallado» (§12.2).
 - ``Estudio``: oculta el siguiente cambio; el alumno predice el valor y se corrige (§12.4).
-- ``exportar(historia, formato)``: la demostración en Markdown o LaTeX.
+- ``exportar(historia, formato)``: la demostración en Markdown, LaTeX o HTML (para el PDF).
 
 Límites declarados: con varios conductores en una red, la causa es la del conductor que
 cambió (la resolución se explica con los aportes de todos); los cambios anulados (impulsos
@@ -39,7 +39,7 @@ from academic_core.domain.digital.digital2.motor import (
 from academic_core.errors import ValidationError
 
 NIVELES = ("resumen", "paso", "detallado")
-FORMATOS = ("markdown", "latex")
+FORMATOS = ("markdown", "latex", "html")
 MAX_PASOS = 20_000                 # historia explicable (más eventos → ValidationError)
 _CADA = 256                        # estados guardados para reponer rápido al retroceder
 
@@ -402,6 +402,17 @@ def exportar(h: Historia, formato: str = "markdown", nivel: str = "paso",
     pasos = [p for p in h.pasos if p.cambia or not solo_cambios]
     ini = ", ".join(f"{_nombre(r, nombres)}={v}" for r, v in sorted(h.inicio.items()))
     bloques = [explicar(h, p.i, nivel, nombres) for p in pasos]
+    if formato == "html":
+        from html import escape
+        out = ["<html><body>", "<h1>Simulación paso a paso</h1>",
+               f"<p>Traza <code>digital-trace/2</code> · <code>{h.traza.digest}</code></p>",
+               f"<p>Arranque (t = 0): {escape(ini)}</p>"]
+        for b in bloques:
+            cab, *resto = b.split("\n")
+            out.append(f"<h2>{escape(cab)}</h2>")
+            out += [f"<p>{escape(x)}</p>" for x in resto]
+        out.append("</body></html>")
+        return "\n".join(out) + "\n"
     if formato == "markdown":
         out = ["# Simulación paso a paso", "", f"Traza `digital-trace/2` · `{h.traza.digest}`",
                "", f"Arranque (t = 0): {ini}", ""]

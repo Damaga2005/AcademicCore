@@ -258,8 +258,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 283 |
-| Con soporte y coinciden | 281 |
+| En el alcance | 291 |
+| Con soporte y coinciden | 289 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 23 grupos |
@@ -295,8 +295,10 @@ single con truncado y con un **subnormal**, **UTF-8** (codificar, decodificar y 
 bytes inválidos) y **codificación de subnormales** con redondeo al par y **hacia arriba**.
 **Coinciden todos.** Con DL-7 (2026-11-30) los tres cronogramas oficiales de Purdue se
 recorren otra vez por el paso a paso (`preparar_paso_a_paso`, filas `-PASOS`): los cambios
-salen del estado que repone la historia causal al final de cada instante. **Coinciden.** Son
-los mismos ejercicios por otra entrada pública, no ejercicios nuevos.
+salen del estado que repone la historia causal al final de cada instante. **Coinciden.** En el
+cierre de DL-7, 6 ejercicios de canónicas y 2 de tabla de verdad pasan por las trazas E0 de
+«Muéstrame por qué» (filas `-E0`). **Coinciden.** Son los mismos ejercicios por otra entrada
+pública, no ejercicios nuevos.
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -591,6 +593,14 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `PURDUE270-EXB-16-PASOS` | el mismo cronograma que `PURDUE270-EXB-16-ONDA` | el mismo circuito y estímulos → `preparar_paso_a_paso` (DL-7); los cambios salen del estado de todas las redes al final de cada instante (`Historia.tabla`), no de la traza | A: 40, 80; B: 40, 80; C: 40, 90; D: 50, 80; F: 50, 60, 90, 100 | los mismos instantes en las cinco redes | DL-7 paso a paso | coincide |
 | `PURDUE270-PH2-9-PASOS` | el mismo cronograma que `PURDUE270-PH2-9-ONDA` | lo mismo por el paso a paso | W: 50; X: 60, 80; Y: 50, 80; Z: 50, 60, 90; F: 60, 90, 100 | los mismos instantes en las cinco redes | DL-7 paso a paso | coincide |
 | `PURDUE270-LHW5-6-PASOS` | el mismo cronograma que `PURDUE270-LHW5-6-ONDA` | lo mismo por el paso a paso | W: 30, 100; X: 40, 70; Y: 40, 70; Z: 80, 90; F: 50, 80, 90, 100 | los mismos instantes en las cinco redes | DL-7 paso a paso | coincide |
+| `T04-P1B-E0` | el mismo ejercicio que `T04-P1B` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
+| `T04-P2E-F-E0` | el mismo ejercicio que `T04-P2E-F` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
+| `T04-P2E-G-E0` | el mismo ejercicio que `T04-P2E-G` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
+| `T04-P3B-P1-E0` | el mismo ejercicio que `T04-P3B-P1` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
+| `T04-P3B-P0-E0` | el mismo ejercicio que `T04-P3B-P0` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
+| `T05-P1A-E0` | el mismo ejercicio que `T05-P1A` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
+| `T04-P1A-E0` | el mismo ejercicio que `T04-P1A` | el circuito → `digital_lab.por_que("tabla")` (traza E0 `digital.truth-table`); se leen los valores de las filas | 1,1,0,1 | los mismos | DL-7 traza E0 | coincide |
+| `T05-P1C-E0` | el mismo ejercicio que `T05-P1C` | el circuito → `digital_lab.por_que("tabla")` (traza E0 `digital.truth-table`); se leen los valores de las filas | tabla de P1 | los mismos | DL-7 traza E0 | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

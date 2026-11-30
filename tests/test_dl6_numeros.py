@@ -59,9 +59,10 @@ def _dec(v: Fraction) -> str | None:
             d //= p
     if d != 1:
         return None
-    from decimal import Decimal, getcontext
-    getcontext().prec = 80
-    return format(Decimal(v.numerator) / Decimal(v.denominator), "f")
+    from decimal import Decimal, localcontext
+    with localcontext() as ctx:            # sin tocar la precisión global (contaminaba E0.1)
+        ctx.prec = 80
+        return format(Decimal(v.numerator) / Decimal(v.denominator), "f")
 
 
 def test_conversion_truncada_lo_dice_y_acota_el_error():

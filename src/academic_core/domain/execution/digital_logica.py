@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: MIT
+"""E0 de la lógica combinacional del laboratorio (DL-7, §12.1).
+
+Cuatro operaciones, cada una ejecuta **una vez** el motor del laboratorio y anota solo lo que
+ese motor produjo; las comprobaciones usan caminos distintos:
+
+- ``digital.truth-table`` (``explicar_tabla``): la tabla de ``truth_table`` (máscaras de bits
+  sobre todas las filas a la vez) y las columnas intermedias; un STEP por fila con lo que vale
+  cada subexpresión. CHECK: evaluación recursiva fila a fila (``evaluate``) de la expresión y
+  de cada subexpresión.
+- ``digital.canonical`` (``explicar_canonica``): los pasos de ``tabla_a_funcion_pasos`` (filas
+  a 1, minitérmino de cada una, suma) y la POS por maxitérminos. CHECK: Σ, Π y d parten las
+  filas; la SOP y la POS canónicas, evaluadas fila a fila, dan la función.
+- ``digital.kmap`` (``explicar_karnaugh``): mapa, grupos de la solución mínima con la variable
+  que se elimina. CHECK: cada grupo es un rectángulo válido (potencia de 2 celdas = minitérminos
+  de un cubo) sin ceros (o sin unos en POS); la expresión, evaluada fila a fila, da la función.
+- ``digital.quine-mccluskey`` (``explicar_qm``): tabulación, primos, esenciales, Petrick y
+  soluciones. CHECK: los primos coinciden con los de la **fuerza bruta** sobre los 3ⁿ cubos
+  (cubos máximos dentro de unos ∪ indiferentes; n ≤ 8, si no ``NOT_APPLICABLE``); la solución
+  da la función.
+
+``reproducir(traza)`` vuelve a ejecutar desde las entradas registradas (texto de la función y
+opciones); con ``replay`` de E0 se comparan.
+"""
+
+from __future__ import annotations
+
+from itertools import product
+
+from academic_core.domain.digital.boolean import evaluate, parse_function, to_text
+from academic_core.domain.digital.boolean.canonical import (
+    pi_texto,
+    pos_canonica,
+    sigma_texto,
+    sop_canonica,
+    tabla_a_funcion_pasos,
+)
+from academic_core.domain.digital.boolean.kmap import explicar_grupo, mapa
+from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.boolean.qm import quine_mccluskey
+from academic_core.domain.digital.boolean.truth import intermediate_columns
+from academic_core.domain.execution.model import (
+    EventKind,
+    ExecutionTrace,
+    TraceRecorder,
+    TraceValue,
+    _invalid,
+)
+from academic_core.errors import AcademicCoreError
+
+TABLA, CANONICA, KMAP, QM = ("digital.truth-table", "digital.canonical", "digital.kmap",
+                             "digital.quine-mccluskey")
+OPERACIONES = (TABLA, CANONICA, KMAP, QM)
+MAX_FILAS = 64            # filas detalladas en la traza (más, con aviso)
+MAX_TEXTO = 400
+MAX_FUERZA_BRUTA = 8      # variables para enumerar los 3ⁿ cubos
+
+
+def _txt(x: object) -> TraceValue:
+    return TraceValue.of_text(str(x)[:512])
+
+
+def _n(x: int) -> TraceValue:
+    return TraceValue.of_number(x)
+
+
+def _corta(t: str) -> str:
+    return t if len(t) <= 500 else t[:497] + "…"
+
+
+def _entrada(rec: TraceRecorder, texto: str, opciones: dict) -> list[str]:
+    if not isinstance(texto, str) or not texto.strip() or len(texto) > MAX_TEXTO:
+        raise _invalid("INVALID_INPUT", f"la función es un texto de 1 a {MAX_TEXTO} caracteres")
+    ids = [rec.input("funcion", _txt(texto), "Función (texto del alumno)")]
+    for k, v in opciones.items():
+        ids.append(rec.input(k, _txt(v), f"Opción {k}"))
+    return ids
+
+
+def _leer(rec, texto, ids):
+    try:
+        return parse_function(texto)
+    except AcademicCoreError as exc:
+        rec.fail(exc, "No se pudo leer la función", refs=tuple(ids))
+        return None
+
+
+def _env(nombres, i):
+    n = len(nombres)
+    return {v: (i >> (n - 1 - k)) & 1 for k, v in enumerate(nombres)}
+
+
+def _bits(i: int, n: int) -> str:
+    return format(i, f"0{n}b") if n else ""
+
+
+def _funcion_ok(rec, e, spec, refs, que: str, forma: str = "sop") -> None:
+    """La expresión ``e``, evaluada fila a fila, da la función en todas las filas
+    especificadas (los indiferentes no cuentan)."""
+    dc, unos = set(spec.indiferentes), set(spec.unos)
+    malas = [i for i in range(1 << len(spec.variables)) if i not in dc
+             and evaluate(e, _env(spec.variables, i)) != (i in unos)]
+    rec.check(que, _txt(len(malas)), _txt(0), not malas, refs=refs,
+              detail=f"filas {malas[:8]}" if malas else "")
+
+
+# -- tabla de verdad ----------------------------------------------------------------------------
+def explicar_tabla(texto: str) -> ExecutionTrace:
+    rec = TraceRecorder(TABLA)
+    ids = _entrada(rec, texto, {})
+    spec = _leer(rec, texto, ids)
+    if spec is None:
+        return rec.finish()
+    nombres, n = spec.variables, len(spec.variables)
+    t = spec.table()
+    inter = intermediate_columns(spec.expr, nombres) if spec.expr is not None else ()
+    sets = [(c, set(rows)) for c, rows in inter]
+    base = rec.event(EventKind.STEP, f"Tabla de {2 ** n} filas sobre {', '.join(nombres)}", refs=tuple(ids),
+                     why="Convenio: la primera variable es el bit de más peso; cada subexpresión "
+                         "se calcula sobre todas las filas a la vez (máscaras de bits).",
+                     values=(("variables", _txt(" ".join(nombres))), ("filas", _n(2 ** n))))
+    for i in range(min(2 ** n, MAX_FILAS)):
+        v = t.value(i)
+        val = "X" if v is None else str(v)
+        partes = [f"{c} = {int(i in s)}" for c, s in sets]
+        rec.event(EventKind.STEP, _corta(f"Fila {i} = {_bits(i, n)}: {t.outputs[0]} = {val}"),
+                  refs=(base,), why=_corta("; ".join(partes)) or None,
+                  values=(("fila", _n(i)), ("valor", _txt(val))), result=_txt(val))
+    if 2 ** n > MAX_FILAS:
+        rec.event(EventKind.WARNING, "Filas no detalladas", refs=(base,),
+                  why=f"Se detallan {MAX_FILAS} de {2 ** n} filas; Σm y ΠM las resumen todas.")
+    res = rec.event(EventKind.RESULT, f"{t.outputs[0]} = {sigma_texto(t.minterms(), t.dont_cares())}",
+                    refs=(base,), values=(("sigma", _txt(sigma_texto(t.minterms(), t.dont_cares()))),
+                                          ("pi", _txt(pi_texto(t.maxterms(), t.dont_cares())))),
+                    result=_txt(sigma_texto(t.minterms(), t.dont_cares())))
+    if spec.expr is None:
+        rec.check("evaluación fila a fila", _txt("sin expresión"), _txt("sin expresión"), None,
+                  refs=(res,), detail="la función se dio por índices: no hay expresión que evaluar")
+    else:
+        malas = [i for i in range(2 ** n) if evaluate(spec.expr, _env(nombres, i)) != t.value(i)]
+        rec.check("evaluación recursiva fila a fila = tabla por máscaras", _txt(len(malas)), _txt(0),
+                  not malas, refs=(res,), detail=f"filas {malas[:8]}" if malas else "")
+        malas = [(c, i) for c, s in sets for i in range(2 ** n)
+                 if evaluate(parse_expr(c), _env(nombres, i)) != (i in s)]
+        rec.check("columnas intermedias evaluadas fila a fila", _txt(len(malas)), _txt(0), not malas,
+                  refs=(res,), detail=_corta(str(malas[:4])) if malas else "")
+    return rec.finish()
+
+
+# -- formas canónicas ---------------------------------------------------------------------------
+def explicar_canonica(texto: str) -> ExecutionTrace:
+    rec = TraceRecorder(CANONICA)
+    ids = _entrada(rec, texto, {})
+    spec = _leer(rec, texto, ids)
+    if spec is None:
+        return rec.finish()
+    t = spec.table()
+    n = len(spec.variables)
+    prev = ids[0]
+    for p in tabla_a_funcion_pasos(t):
+        prev = rec.event(EventKind.STEP, _corta(p.texto), refs=(prev,),
+                         values=(("fila", _n(p.fila)),) if p.fila is not None else ())
+    ceros = t.maxterms()
+    prev = rec.event(EventKind.STEP, _corta("Filas con " + t.outputs[0] + " = 0: "
+                                            + (", ".join(map(str, ceros)) or "ninguna")), refs=(prev,))
+    for i in ceros[:MAX_FILAS]:
+        prev = rec.event(EventKind.STEP, f"Fila {i} = {_bits(i, n)} → M{i} (1 = variable negada, "
+                                         "0 = sin negar)", refs=(prev,), values=(("fila", _n(i)),))
+    sop, pos = sop_canonica(t), pos_canonica(t)
+    res = rec.event(EventKind.RESULT, _corta(f"{sigma_texto(t.minterms(), t.dont_cares())} = "
+                                             f"{pi_texto(ceros, t.dont_cares())}"), refs=(prev,),
+                    values=(("sop", _txt(_corta(to_text(sop)))), ("pos", _txt(_corta(to_text(pos))))),
+                    result=_txt(sigma_texto(t.minterms(), t.dont_cares())))
+    todas = set(t.minterms()) | set(ceros) | set(t.dont_cares())
+    disj = len(t.minterms()) + len(ceros) + len(t.dont_cares()) == len(todas) == 2 ** n
+    rec.check("Σm, ΠM y d parten las filas", _txt(disj), _txt(True), disj, refs=(res,))
+    _funcion_ok(rec, sop, spec, (res,), "SOP canónica evaluada fila a fila = función")
+    _funcion_ok(rec, pos, spec, (res,), "POS canónica evaluada fila a fila = función")
+    return rec.finish()
+
+
+# -- Karnaugh y Quine-McCluskey -----------------------------------------------------------------
+def _resolver(rec, texto, forma, criterio, ids, con_mapa=True):
+    spec = _leer(rec, texto, ids)
+    if spec is None:
+        return None, None, None
+    try:
+        m = mapa(spec.variables, spec.unos, spec.indiferentes) if con_mapa else None
+        r = (m.resolver(forma, criterio) if con_mapa else
+             quine_mccluskey(len(spec.variables), spec.unos, spec.indiferentes,
+                             nombres=spec.variables, forma=forma, criterio=criterio))
+    except AcademicCoreError as exc:
+        rec.fail(exc, "No se pudo resolver", refs=tuple(ids))
+        return None, None, None
+    return spec, m, r
+
+
+def explicar_karnaugh(texto: str, forma: str = "sop", criterio: str = "literales") -> ExecutionTrace:
+    rec = TraceRecorder(KMAP)
+    ids = _entrada(rec, texto, {"forma": forma, "criterio": criterio})
+    spec, m, r = _resolver(rec, texto, forma, criterio, ids)
+    if r is None:
+        return rec.finish()
+    base = rec.event(EventKind.STEP, f"Mapa de {m.n} variables ({', '.join(m.nombres)})", refs=tuple(ids),
+                     why="Filas y columnas en código Gray: celdas vecinas difieren en una variable.",
+                     values=(("unos", _txt(",".join(map(str, spec.unos)) or "-")),
+                             ("indiferentes", _txt(",".join(map(str, spec.indiferentes)) or "-"))))
+    sol = r.soluciones[0]
+    grupos = []
+    for k, imp in enumerate(sol.implicantes, 1):
+        grupos.append(rec.event(EventKind.STEP, _corta(explicar_grupo(m, imp, k, forma)), refs=(base,),
+                                values=(("celdas", _txt(",".join(map(str, imp.minterminos())))),)))
+    res = rec.event(EventKind.RESULT, _corta(f"F = {sol.texto()}"), refs=tuple(grupos) or (base,),
+                    values=(("soluciones", _n(len(r.soluciones))), ("sello", _txt(_corta(r.sello)))),
+                    result=_txt(_corta(sol.texto())))
+    objetivo = set(spec.unos) if forma == "sop" else set(spec.ceros)
+    dc = set(spec.indiferentes)
+    malos = []
+    for imp in sol.implicantes:
+        cs = imp.minterminos()
+        k = len(cs)
+        if k & (k - 1) or not set(cs) <= objetivo | dc:
+            malos.append(cs)
+    rec.check("cada grupo: 2^k celdas de un cubo, sin celdas prohibidas", _txt(len(malos)), _txt(0),
+              not malos, refs=(res,), detail=_corta(str(malos[:3])) if malos else "")
+    _funcion_ok(rec, sol.expr, spec, (res,), "la expresión del mapa, evaluada fila a fila, da la función")
+    return rec.finish()
+
+
+def _primos_fuerza_bruta(n, objetivo, dc):
+    """Cubos de los 3ⁿ contenidos en objetivo ∪ d que no caben en otro mayor. Convenio de la
+    tabulación clásica (el del motor): también cuenta un primo hecho solo de indiferentes; la
+    tabla de cobertura ya no lo elige porque no cubre ningún objetivo."""
+    permitidas = objetivo | dc
+    imps = []
+    for trits in product((0, 1, 2), repeat=n):
+        cs = [0]
+        for t in trits:
+            cs = [c * 2 + b for c in cs for b in ((0, 1) if t == 2 else (t,))]
+        s = frozenset(cs)
+        if s <= permitidas:
+            imps.append(s)
+    return {s for s in imps if not any(s < o for o in imps)}
+
+
+def explicar_qm(texto: str, forma: str = "sop", criterio: str = "literales") -> ExecutionTrace:
+    rec = TraceRecorder(QM)
+    ids = _entrada(rec, texto, {"forma": forma, "criterio": criterio})
+    spec, _m, r = _resolver(rec, texto, forma, criterio, ids, con_mapa=False)
+    if r is None:
+        return rec.finish()
+    letra = "m" if forma == "sop" else "M"
+    prev = rec.event(EventKind.STEP, _corta(f"Tabulación desde {letra}({','.join(map(str, r.unos))})"
+                                            + (f" + d({','.join(map(str, r.indiferentes))})"
+                                               if r.indiferentes else "")), refs=tuple(ids))
+    for col in r.columnas:
+        filas = sum(len(g) for _, g in col.grupos)
+        comb = sum(f.combinado for _, g in col.grupos for f in g)
+        prev = rec.event(EventKind.STEP, f"Columna {col.numero}: {filas} implicantes, {comb} se combinan",
+                         refs=(prev,), values=(("filas", _n(filas)), ("combinados", _n(comb))))
+    nombres = r.nombres
+    primos = rec.event(EventKind.STEP, _corta("Primos: " + ", ".join(
+        f"{r.etiquetas[p]} = {to_text(p.expr(nombres, forma))}" for p in r.primos)), refs=(prev,),
+        values=(("primos", _n(len(r.primos))),))
+    prev = rec.event(EventKind.STEP, _corta("Esenciales: " + (", ".join(r.etiquetas[p] for p in r.esenciales)
+                                                              or "ninguno")), refs=(primos,))
+    for linea in (*r.pasos, *r.petrick)[:MAX_FILAS]:
+        prev = rec.event(EventKind.STEP, _corta(linea), refs=(prev,))
+    sol = r.soluciones[0]
+    res = rec.event(EventKind.RESULT, _corta(f"F = {sol.texto()}"), refs=(prev,),
+                    values=(("soluciones", _n(len(r.soluciones))), ("certificado", _txt(r.certificado))),
+                    result=_txt(_corta(sol.texto())))
+    n = len(nombres)
+    if n <= MAX_FUERZA_BRUTA:
+        objetivo = set(r.unos)
+        bruta = _primos_fuerza_bruta(n, objetivo, set(r.indiferentes))
+        motor = {frozenset(p.minterminos()) for p in r.primos}
+        rec.check("primos = fuerza bruta sobre los 3^n cubos", _txt(len(motor ^ bruta)), _txt(0),
+                  motor == bruta, refs=(primos,),
+                  detail=f"motor {len(motor)}, fuerza bruta {len(bruta)}" if motor != bruta else "")
+    else:
+        rec.check("primos = fuerza bruta sobre los 3^n cubos", _txt(f"n = {n}"), _txt(f"n ≤ {MAX_FUERZA_BRUTA}"),
+                  None, refs=(primos,), detail=f"más de {MAX_FUERZA_BRUTA} variables: no se enumera")
+    _funcion_ok(rec, sol.expr, spec, (res,), "la solución, evaluada fila a fila, da la función")
+    return rec.finish()
+
+
+# -- reproducción -------------------------------------------------------------------------------
+def reproducir(traza: ExecutionTrace) -> ExecutionTrace:
+    if not isinstance(traza, ExecutionTrace) or traza.operation not in OPERACIONES:
+        raise _invalid("INVALID_TRACE", "no es una traza de lógica combinacional del laboratorio")
+    e = {k: v.text for k, v in traza.inputs}
+    if traza.operation == TABLA:
+        return explicar_tabla(e["funcion"])
+    if traza.operation == CANONICA:
+        return explicar_canonica(e["funcion"])
+    f = explicar_karnaugh if traza.operation == KMAP else explicar_qm
+    return f(e["funcion"], e.get("forma", "sop"), e.get("criterio", "literales"))
+
+
+__all__ = ["CANONICA", "KMAP", "OPERACIONES", "QM", "TABLA", "explicar_canonica", "explicar_karnaugh",
+           "explicar_qm", "explicar_tabla", "reproducir"]

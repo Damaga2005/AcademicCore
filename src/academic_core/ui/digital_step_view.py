@@ -10,6 +10,7 @@ oculta el siguiente cambio y corrige la predicción. Toda la lógica está en
 
 from __future__ import annotations
 
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -75,6 +77,16 @@ class DigitalStepView(QWidget):
                      (self.btn_ant, "Evento anterior"), (self.btn_sig, "Siguiente evento"),
                      (self.btn_inst_sig, "Siguiente instante"), (self.btn_fin, "Ir al final")):
             b.setAccessibleName(n)
+        self.btn_reproducir = QPushButton("Reproducir")
+        self.btn_reproducir.setCheckable(True)
+        self.btn_reproducir.setAccessibleName("Reproducir la simulación evento a evento")
+        self.velocidad = QSpinBox()
+        self.velocidad.setRange(50, 5000)
+        self.velocidad.setSingleStep(50)
+        self.velocidad.setValue(600)
+        self.velocidad.setSuffix(" ms/evento")
+        self.velocidad.setAccessibleName("Velocidad de reproducción")
+        self._timer = QTimer(self)
         self.red = QComboBox()
         self.red.setAccessibleName("Red para buscar cambios y flancos")
         self.btn_cambio = QPushButton("Hasta que cambie")
@@ -108,6 +120,7 @@ class DigitalStepView(QWidget):
         self.marcador = QLabel("")
         self.btn_md = QPushButton("Exportar Markdown…")
         self.btn_tex = QPushButton("Exportar LaTeX…")
+        self.btn_pdf = QPushButton("Exportar PDF…")
         self.btn_e0 = QPushButton("Comprobar (E0)")
         self.btn_e0.setToolTip("Traza explicable digital.simulate: comprobaciones y reproducción")
 
@@ -119,7 +132,7 @@ class DigitalStepView(QWidget):
         lw.addLayout(f1)
         f2 = QHBoxLayout()
         for x in (self.btn_inicio, self.btn_inst_ant, self.btn_ant, self.btn_sig, self.btn_inst_sig,
-                  self.btn_fin, self.posicion):
+                  self.btn_fin, self.btn_reproducir, self.velocidad, self.posicion):
             f2.addWidget(x)
         f2.addStretch(1)
         f2.addWidget(QLabel("Detalle"))
@@ -139,7 +152,7 @@ class DigitalStepView(QWidget):
             f5.addWidget(x)
         lw.addLayout(f5)
         f6 = QHBoxLayout()
-        for x in (self.btn_md, self.btn_tex, self.btn_e0):
+        for x in (self.btn_md, self.btn_tex, self.btn_pdf, self.btn_e0):
             f6.addWidget(x)
         f6.addStretch(1)
         lw.addLayout(f6)
@@ -160,6 +173,10 @@ class DigitalStepView(QWidget):
         self.btn_responder.clicked.connect(self.responder)
         self.btn_md.clicked.connect(lambda: self._exportar("markdown"))
         self.btn_tex.clicked.connect(lambda: self._exportar("latex"))
+        self.btn_pdf.clicked.connect(self._exportar_pdf)
+        self.btn_reproducir.toggled.connect(self._reproducir)
+        self._timer.timeout.connect(self._tic)
+        self.velocidad.valueChanged.connect(self._timer.setInterval)
         self.btn_e0.clicked.connect(self.comprobar_e0)
         self._sync_estudio()
         self._habilitar(False)
@@ -168,10 +185,30 @@ class DigitalStepView(QWidget):
     def _habilitar(self, on: bool) -> None:
         for b in (self.btn_inicio, self.btn_inst_ant, self.btn_ant, self.btn_sig, self.btn_inst_sig,
                   self.btn_fin, self.btn_cambio, self.btn_subida, self.btn_bajada, self.btn_continuar,
-                  self.btn_md, self.btn_tex, self.btn_e0, self.modo_estudio):
+                  self.btn_md, self.btn_tex, self.btn_pdf, self.btn_e0, self.modo_estudio,
+                  self.btn_reproducir):
             b.setEnabled(on)
+        if not on:
+            self.btn_reproducir.setChecked(False)
+
+    def desde_simulacion(self, retardo: str, modelo: str, tcd: str = "", hasta: str = "") -> None:
+        """«Muéstrame por qué» desde la pestaña «Temporización»: mismos parámetros, se simula
+        aquí y se queda en el último cambio de una salida (o al final)."""
+        self.retardo.setText(retardo)
+        i = self.modelo.findData(modelo)
+        if i >= 0:
+            self.modelo.setCurrentIndex(i)
+        self.tcd.setText(tcd)
+        self.hasta.setText(hasta)
+        self.preparar()
+        if self.rep is not None:
+            salidas = {r for n, r in self.vista.redes if "→" in n}
+            ult = [p.i for p in self.vista.historia.pasos if p.cambia and p.red in salidas]
+            self.rep.ir(ult[-1] + 1 if ult else len(self.rep.h))
+            self._mostrar()
 
     def preparar(self) -> None:
+        self.btn_reproducir.setChecked(False)
         if self._diseno is None:
             self.texto.setPlainText("✘ no hay editor de circuito conectado")
             return
@@ -238,9 +275,32 @@ class DigitalStepView(QWidget):
         if self._resaltar is not None:
             self._resaltar(ids)
 
+    # -- reproducción animada ---------------------------------------------------------------
+    def _reproducir(self, on: bool) -> None:
+        if on and (self.rep is None or self.estudio is not None):
+            self.btn_reproducir.setChecked(False)
+            return
+        self.btn_reproducir.setText("Pausa" if on else "Reproducir")
+        if on:
+            if self.rep.pos >= len(self.rep.h):
+                self.rep.ir(0)
+            self._timer.start(self.velocidad.value())
+        else:
+            self._timer.stop()
+
+    def _tic(self) -> None:
+        if self.rep is None or not self.rep.siguiente():
+            self.btn_reproducir.setChecked(False)
+            return
+        self._mostrar()
+        if self.rep.pos >= len(self.rep.h):
+            self.btn_reproducir.setChecked(False)
+
     # -- modo estudio ---------------------------------------------------------------------
     def _sync_estudio(self) -> None:
         on = self.modo_estudio.isChecked() and self.vista is not None
+        if on:
+            self.btn_reproducir.setChecked(False)
         for x in (self.pregunta, self.respuesta, self.btn_responder, self.marcador):
             x.setVisible(on)
         if on:
@@ -287,6 +347,21 @@ class DigitalStepView(QWidget):
         if path:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(texto)
+
+    def demostracion_pdf(self, ruta) -> str | None:
+        """Escribe la demostración en PDF (Qt, A4) y devuelve la ruta (``None`` sin simular)."""
+        texto = self.demostracion("html")
+        if texto is None:
+            return None
+        from academic_core.ui.informe_pdf import html_a_pdf
+        return str(html_a_pdf(texto, ruta, "Simulación paso a paso"))
+
+    def _exportar_pdf(self) -> None:  # pragma: no cover - diálogo del sistema
+        if self.vista is None:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar la demostración", "simulacion.pdf", "*.pdf")
+        if path:
+            self.demostracion_pdf(path)
 
     def comprobar_e0(self) -> None:
         if self.vista is None:

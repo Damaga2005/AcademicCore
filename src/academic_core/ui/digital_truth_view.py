@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -77,7 +78,18 @@ class DigitalTruthTableView(QWidget):
         self.formato.setAccessibleName("Formato de exportación")
         self.btn_exportar = QPushButton("Copiar tabla")
         self.btn_exportar.setAccessibleName("Copiar la tabla al portapapeles")
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Explica la fila seleccionada (o toda la tabla) con lo que vale "
+                                    "cada subexpresión, desde la traza E0 de la tabla")
+        self.btn_por_que_canon = QPushButton("Por qué Σm y ΠM")
+        self.btn_por_que_canon.setToolTip("De la tabla a las formas canónicas, paso a paso")
+        self.por_que_txt = QPlainTextEdit()
+        self.por_que_txt.setReadOnly(True)
+        self.por_que_txt.setAccessibleName("Explicación del resultado")
+        self.por_que_txt.setVisible(False)
         abajo = QHBoxLayout()
+        abajo.addWidget(self.btn_por_que)
+        abajo.addWidget(self.btn_por_que_canon)
         abajo.addStretch(1)
         abajo.addWidget(self.formato)
         abajo.addWidget(self.btn_exportar)
@@ -87,6 +99,7 @@ class DigitalTruthTableView(QWidget):
         layout.addWidget(self.formas)
         layout.addWidget(self.estado)
         layout.addWidget(self.tabla, 1)
+        layout.addWidget(self.por_que_txt)
         layout.addLayout(abajo)
 
         self.btn.clicked.connect(self.generar)
@@ -96,6 +109,8 @@ class DigitalTruthTableView(QWidget):
         self.orden.currentIndexChanged.connect(lambda _=0: self.generar() if self.vista else None)
         self.tabla.cellClicked.connect(self._clic)
         self.btn_exportar.clicked.connect(self.exportar)
+        self.btn_por_que.clicked.connect(self.por_que)
+        self.btn_por_que_canon.clicked.connect(lambda: self.por_que("canonica"))
 
     # -- acciones ------------------------------------------------------------------------
     def generar(self) -> None:
@@ -168,6 +183,23 @@ class DigitalTruthTableView(QWidget):
         self.intermedias.setChecked(False)   # al editar la salida ya no hay expresión
         self.generar()
         self.intermedias.setChecked(inter)
+
+    def por_que(self, que: str = "tabla") -> str | None:
+        """«Muéstrame por qué» (DL-7): la fila seleccionada, toda la tabla o las canónicas."""
+        if self.vista is None:
+            self.estado.setText("Genera antes la tabla.")
+            return None
+        fila = None
+        r = self.tabla.currentRow()
+        if que == "tabla" and 0 <= r < len(self.vista.filas) and self.tabla.selectedItems():
+            fila = self.vista.filas[r][0]
+        try:
+            texto = digital_lab.por_que(que, self.entrada.text(), fila=fila).texto
+        except AcademicCoreError as exc:
+            texto = "✘ " + exc.message.split(": ", 1)[-1]
+        self.por_que_txt.setPlainText(texto)
+        self.por_que_txt.setVisible(True)
+        return texto
 
     def exportar(self) -> str | None:
         if self.vista is None:

@@ -75,7 +75,10 @@ class DigitalKarnaughView(QWidget):
         self.btn.setAccessibleName("Resolver con Karnaugh y Quine-McCluskey")
         top = QHBoxLayout()
         top.addWidget(self.entrada, 1)
-        for w in (self.forma, self.criterio, self.not_gratis, self.btn):
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Grupos del mapa y tabulación de Quine-McCluskey desde sus "
+                                    "trazas E0, con sus comprobaciones")
+        for w in (self.forma, self.criterio, self.not_gratis, self.btn, self.btn_por_que):
             top.addWidget(w)
 
         self.sello = QLabel("")
@@ -204,6 +207,7 @@ class DigitalKarnaughView(QWidget):
         layout.addWidget(caja, 1)
 
         self.btn.clicked.connect(self.resolver)
+        self.btn_por_que.clicked.connect(self.por_que)
         self.entrada.returnPressed.connect(self.resolver)
         self.solucion.currentIndexChanged.connect(self._mostrar)
         self.btn_revisar.clicked.connect(self.revisar)
@@ -238,6 +242,18 @@ class DigitalKarnaughView(QWidget):
             self.solucion.addItem(f"Solución {i}: F = {s}")
         self.solucion.blockSignals(False)
         self._mostrar(0)
+
+    def por_que(self) -> str:
+        """«Muéstrame por qué» (DL-7): trazas E0 del mapa y de Quine-McCluskey."""
+        try:
+            partes = [digital_lab.por_que(q, self.entrada.text(), self.forma.currentData(),
+                                          criterio=self.criterio.currentData()).texto
+                      for q in ("karnaugh", "qm")]
+            texto = "— Mapa de Karnaugh —\n" + partes[0] + "\n\n— Quine-McCluskey —\n" + partes[1]
+        except AcademicCoreError as exc:
+            texto = "✘ " + _msg(exc)
+        self.detalle.setPlainText(texto)
+        return texto
 
     def _mostrar(self, idx: int) -> None:
         v = self.vista
