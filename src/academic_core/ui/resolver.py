@@ -39,7 +39,7 @@ class ResolverDialog(QDialog):
         lay.addWidget(self.enunciado)
 
         lay.addWidget(QLabel("Circuito: netlist SPICE, solo conexiones, o vacío si el enunciado describe la red "
-                             "en serie/paralelo"))
+                             "(en serie/paralelo, o «R1 entre A y B», «V1 entre A y masa»…)"))
         self.circuito = QPlainTextEdit(netlist)
         self.circuito.setPlaceholderText("V1 a 0 12\nR1 a b 2k\nR2 b 0 4k")
         lay.addWidget(self.circuito)

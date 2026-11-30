@@ -564,11 +564,56 @@ def _arbol_serie_paralelo(texto: str):
     return e
 
 
+_NODO = r"(masa|tierra|gnd|el nodo [A-Za-z0-9_]+|el nudo [A-Za-z0-9_]+|el punto [A-Za-z0-9_]+|[A-Za-z][A-Za-z0-9_]*|\d+)"
+
+
+def _nodo(txt: str) -> str:
+    t = re.sub(r"(?i)^(el nodo|el nudo|el punto)\s+", "", txt.strip())
+    return "0" if t.lower() in ("masa", "tierra", "gnd", "0") else t
+
+
+def conexiones_por_nodos(texto: str) -> str:
+    """Conexiones de un enunciado que describe cada elemento por sus nodos: «R1 entre A y B», «R2 conectada de B a
+    masa», «V1 (+ en A) entre A y tierra», «M1 con drenador en D, puerta en G y fuente en masa». Devuelve la netlist
+    sin valores, o "" si el texto no describe así al menos dos elementos. Una fuente se orienta con el primer nodo
+    como borne +."""
+    pat = re.compile(r"(?<![A-Za-z0-9_])([RCLVIDE]\d+\w*)\b[^.;\n]{0,40}?\b(?:entre|de)\s+" + _NODO
+                     + r"\s+(?:y|a)\s+" + _NODO, re.I)
+    lineas, vistos = [], set()
+    for m in pat.finditer(texto):
+        ref = m.group(1).upper()
+        if ref in vistos:
+            continue
+        a, b = _nodo(m.group(2)), _nodo(m.group(3))
+        if a == b:
+            continue
+        vistos.add(ref)
+        lineas.append(f"{ref} {a} {b}")
+    for m in re.finditer(r"(?<![A-Za-z0-9_])([MQ]\d+\w*)\b[^.;\n]{0,80}", texto, re.I):
+        trozo = m.group(0)
+        def borne(nombres):
+            mm = re.search(r"(?i)(?:" + nombres + r")\s+(?:en|a)\s+" + _NODO, trozo)
+            return _nodo(mm.group(1)) if mm else None
+        ref = m.group(1).upper()
+        if ref[0] == "M":
+            d, g, s_ = borne("drenador|drain"), borne("puerta|gate"), borne("fuente|surtidor|source")
+            if d and g and s_:
+                lineas.append(f"{ref} {d} {g} {s_} {s_}")
+        else:
+            c_, b_, e_ = borne("colector"), borne("base"), borne("emisor")
+            if c_ and b_ and e_:
+                lineas.append(f"{ref} {c_} {b_} {e_}")
+    return "\n".join(lineas) if len(lineas) >= 2 else ""
+
+
 def conexiones_desde_texto(texto: str, fuente: str = "V1") -> str:
     """Conexiones (``R1 a b``…) de una fuente que alimenta una red serie-paralelo descrita en ``texto``.
 
     Busca en el enunciado la frase con «en serie», «en paralelo», «//», «||» o «+» entre componentes y monta la
     red entre el nodo ``n1`` (borne + de la fuente) y masa ``0``."""
+    nodal = conexiones_por_nodos(texto)
+    if nodal:
+        return nodal
     frases = [f for f in re.split(r"(?<=[.;:])\s+|\n", texto)
               if re.search(r"(?i)en serie|en paralelo|//|\|\||[RCL]\d+\s*\+\s*[RCL(]", f)]
     if not frases:
