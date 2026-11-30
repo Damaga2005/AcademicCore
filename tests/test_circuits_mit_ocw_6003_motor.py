@@ -35,7 +35,7 @@ CATALOGO = {
     "HW4 P6(d)(e)": ("H(s) = 1/(1 + sL/R + s^2 LC)", "motor: transferencia_mna simbolico"),
     "HW4 P6(c)": ("ecuacion diferencial vi = vo + (L/R) vo' + LC vo''", "motor: ecuacion_diferencial_mna simbolico"),
     "HW9 P5": ("filtrado RC de onda cuadrada: asimetria, sobreimpulso", "NO SOPORTADO: respuestas graficas/cualitativas sobre series de Fourier"),
-    "HW4 P4": ("teoremas de valor inicial/final", "NO SOPORTADO: Laplace puro, sin circuito"),
+    "HW4 P4": ("teoremas de valor inicial/final (tabla de 6 transformadas)", "motor: laplace_valores.valores_inicial_final"),
     "resto de HW, quizzes, finales": ("senales y sistemas abstractos", "NO SOPORTADO: fuera del motor de circuitos"),
 }
 
@@ -131,7 +131,26 @@ def test_hw4_p6c_ecuacion_diferencial_literal():
     _igual(e.salida[2].texto, lambda L, R, C: L * C, ("L", "R", "C"))               # oficial: + LC vo''
 
 
+# HW4 P4 (sol04, p. 11): las 6 transformadas del enunciado tal como se escriben (polinomios sin desarrollar; e^{-sT}
+# como retardo T > 0). Tabla oficial: (x(0), x(inf)); None = «X» (el teorema no se aplica).
+_HW4_P4 = [
+    ([("1", "s", "0"), ("-1", "s", "T")], (1, 0)),
+    ([("1", "s", "T")], (0, 1)),
+    ([("1", "s*(s+1)**2", "0")], (0, 1)),
+    ([("1", "s**2*(s+1)", "0")], (0, None)),
+    ([("1", "s**2+1", "0")], (0, None)),
+    ([("(s+1)**2-1", "((s+1)**2+1)**2", "0")], (0, 0)),
+]
+
+
+@pytest.mark.parametrize(("terminos", "oficial"), _HW4_P4, ids=[f"X{i + 1}" for i in range(6)])
+def test_hw4_p4_valores_inicial_y_final(terminos, oficial):
+    from academic_core.domain.circuits.circuits.laplace_valores import valores_inicial_final
+    r = valores_inicial_final(terminos)
+    assert (r.inicial, r.final) == oficial                                          # oficial: tabla de HW4 P4
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert len(CATALOGO) == len(ok) + len(ns) and (len(ok), len(ns)) == (5, 3)
+    assert len(CATALOGO) == len(ok) + len(ns) and (len(ok), len(ns)) == (6, 2)

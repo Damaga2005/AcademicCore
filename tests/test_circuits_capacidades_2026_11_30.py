@@ -586,3 +586,21 @@ def test_recurrencia_rechazos():
         recurrencia_cerrada(["1", "-1"], "0", {0: "1", 1: "2"})
     with pytest.raises(EntradaInvalida, match="r = 1"):
         recurrencia_cerrada(["1", "-1"], "1", {0: "1"})
+
+
+# ------------------------------------------------------------------ valores inicial y final
+def test_valores_inicial_final_casos_limite():
+    from academic_core.domain.circuits.circuits.laplace_valores import valores_inicial_final as V
+    r = V([("s+2", "s+1", "0")])                     # impropia: impulso en t = 0
+    assert r.inicial is None and r.final == 0
+    r = V([("1", "s-1", "0")])                       # polo en Re s > 0
+    assert r.final is None and "crece" in r.motivo_final
+    r = V([("3", "s*(s+2)", "0")])                   # escalón 3/2 en el límite
+    assert (r.inicial, r.final) == (0, Fraction(3, 2))
+    with pytest.raises(EntradaInvalida):
+        V([("1", "s", "-1")])
+    with pytest.raises(EntradaInvalida):
+        V([("1", "x+1", "0")])
+
+
+from fractions import Fraction  # noqa: E402
