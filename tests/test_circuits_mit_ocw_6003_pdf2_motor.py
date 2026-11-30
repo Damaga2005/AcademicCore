@@ -35,7 +35,7 @@ CATALOGO = {
     "HW1 (sol01) Q1-Q5": ("EDO/diferencias con cond. iniciales, series, transformaciones", "NO SOPORTADO: el motor no resuelve EDO/diferencias con condiciones iniciales ni series"),
     "HW2 Q1 h[2], h[119]": ("3/4, (3/4)^118; 1/4, 0; 7/16, 2(1/2)^119-(1/4)^119; 3, 120", "motor: TransferFunctionZ.impulse_response"),
     "HW2 Q2 alpha, beta": ("alpha = 1/2, beta = 2", "PARCIAL: biseccion de alfa y beta = 1/y1 en la prueba"),
-    "HW2 Q3 mystery feedback": ("(2+2R)/(3+2R)", "NO SOPORTADO: hay que despejar un bloque F del lazo; sin punto de entrada"),
+    "HW2 Q3 mystery feedback": ("(2+2R)/(3+2R)", "motor: sfg_discreto.transferencia_sfg + despeja_bloque (2026-11-30)"),
     "HW2 Q4": ("H(R) = (1+2R+3R^2)/(1-R^3), polos 1, e^{+-j2pi/3}", "PARCIAL: la H que imprime la solucion (sacada del diagrama) se da al motor"),
     "HW2 Q5": ("2 polos: -1 y 3", "PARCIAL: arx_fit es del motor, pero los polos salen de un polinomio que monta la prueba con los coeficientes ajustados"),
     "HW2 Q6": ("polos +-sqrt(2)/2, h[n] = (1/2)^(n/2)", "PARCIAL: la H del diagrama la deduce la solucion y se da al motor"),
@@ -445,10 +445,25 @@ def test_s10q2_q3_k1_k2_parcial():
     assert abs(modulo(F(3), F(30), 1e-6) - 1.0) > 1e-3 or abs(modulo(F(3), F(30), 100.0) - 1e-2) > 1e-4
 
 
+def test_hw2_q3_realimentacion_con_bloque_desconocido():
+    """Enunciado: lazo X -> (+, -) -> alfa -> F -> Y con realimentacion unitaria; con alfa = 10, Y/X = (1+R)/(2+R).
+    Se pide Y/X con alfa = 20. El motor despeja F del dato y la vuelve a montar (no lo hace la prueba)."""
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.circuits.circuits import mna_simbolico as MS
+    from academic_core.domain.circuits.circuits.magnetico_literal import razon, sustituye
+    from academic_core.domain.circuits.circuits.sfg_discreto import despeja_bloque, transferencia_sfg
+    h = transferencia_sfg([("X", "E", "1"), ("Y", "E", "-1"), ("E", "A", "alfa"), ("A", "Y", "Fb")], "X", "Y")
+    fb = despeja_bloque(h, "Fb", {"alfa": 10}, razon("1+R", "2+R"))
+    h20 = sustituye(sustituye(h, "alfa", MS.Razon(MS._const(Fr(20)), MS._UNO)), "Fb", fb)
+    for r_ in (Fr(1, 3), Fr(2), Fr(-5, 7)):
+        assert h20.evalua({"R": r_}) == (2 + 2 * r_) / (3 + 2 * r_)                # oficial: (2 + 2R)/(3 + 2R)
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
     par = [k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")]
     otro = [k for k, v in CATALOGO.items() if v[1].startswith("EN OTRO FICHERO")]
     assert len(ok) + len(ns) + len(par) + len(otro) == len(CATALOGO)
-    assert (len(ok), len(ns), len(par), len(otro)) == (7, 19, 21, 5)
+    assert (len(ok), len(ns), len(par), len(otro)) == (8, 18, 21, 5)

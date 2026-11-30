@@ -604,3 +604,14 @@ def test_valores_inicial_final_casos_limite():
 
 
 from fractions import Fraction  # noqa: E402
+
+
+def test_despeja_bloque_rechazos():
+    from academic_core.domain.circuits.circuits.magnetico_literal import razon
+    from academic_core.domain.circuits.circuits.sfg_discreto import despeja_bloque, transferencia_sfg
+    h = transferencia_sfg([("X", "Y", "G*G")], "X", "Y")                    # G² no es lineal-fraccional
+    with pytest.raises(EntradaInvalida, match="grado"):
+        despeja_bloque(h, "G", {}, razon("4"))
+    h2 = transferencia_sfg([("X", "Y", "k")], "X", "Y")
+    with pytest.raises(EntradaInvalida, match="ningún"):
+        despeja_bloque(h2, "G", {}, razon("3"))

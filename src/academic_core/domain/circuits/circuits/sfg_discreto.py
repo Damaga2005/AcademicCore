@@ -327,4 +327,35 @@ def recurrencia_cerrada(a: list, segundo_miembro: str, iniciales: dict) -> Soluc
     return SolucionRecurrencia(sol.modos, yp, texto, comp)
 
 
-__all__ = ["RangoEstabilidad", "SolucionRecurrencia", "rango_estabilidad_dt", "recurrencia_cerrada", "transferencia_sfg"]
+def despeja_bloque(h: MS.Razon, incognita: str, fijos: dict, dato: MS.Razon) -> MS.Razon:
+    """El bloque ``incognita`` que hace que H, con los símbolos ``fijos`` = {símbolo: valor}, valga ``dato``.
+
+    H es lineal-fraccional en el bloque (H = (a + b·F)/(c + d·F), como sale de un grafo con F en una rama):
+    F = (dato·c − a)/(b − dato·d), exacto. Si F aparece con grado > 1, ``EntradaInvalida``. Segundo camino: con el
+    F hallado, H vuelve a dar ``dato`` en 3 puntos racionales del retardo."""
+    from academic_core.domain.circuits.circuits.magnetico_literal import sustituye
+    hf = h
+    for k, v in fijos.items():
+        hf = sustituye(hf, k, MS.Razon(MS._const(Fraction(str(v))), MS._UNO))
+    pn, pd = _coef_en(hf.num, incognita), _coef_en(hf.den, incognita)
+    if max(pn, default=0) > 1 or max(pd, default=0) > 1:
+        raise EntradaInvalida(f"{incognita} aparece con grado > 1: no es lineal-fraccional")
+    a, b = pn.get(0, {}), pn.get(1, {})
+    c, d = pd.get(0, {}), pd.get(1, {})
+    # F = (dato·c − a)/(b − dato·d) con dato = p/q ⇒ F = (p·c − q·a)/(q·b − p·d)
+    p_, q_ = dato.num, dato.den
+    num = MS._suma(MS._prod(p_, c), MS._neg(MS._prod(q_, a)))
+    den = MS._suma(MS._prod(q_, b), MS._neg(MS._prod(p_, d)))
+    if not den:
+        raise EntradaInvalida(f"ningún {incognita} da ese valor (la H no depende de él)")
+    F = MS.Razon(num, den)
+    comprobado = sustituye(hf, incognita, F)
+    libres = sorted({v for pol in (comprobado.num, comprobado.den, dato.num, dato.den) for m in pol for v, _e in m})
+    for semilla in (2, 5, 9):
+        vals = {v: Fraction(semilla + i, 7 + i) for i, v in enumerate(libres)}
+        if comprobado.evalua(vals) != dato.evalua(vals):
+            raise EntradaInvalida(f"el {incognita} despejado no reproduce el dato")
+    return F
+
+
+__all__ = ["RangoEstabilidad", "SolucionRecurrencia", "despeja_bloque", "rango_estabilidad_dt", "recurrencia_cerrada", "transferencia_sfg"]
