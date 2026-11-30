@@ -512,3 +512,32 @@ def test_sfg_rechaza_fuera_de_alcance():
         rango_estabilidad_dt(transferencia_sfg([("X", "Y", "1"), ("Y", "Y", "K*a*R")], "X", "Y"))
     with pytest.raises(EntradaInvalida, match="no polinómica"):
         transferencia_sfg([("X", "Y", "1/R")], "X", "Y")
+
+
+# ------------------------------------------------------------------ circuito magnético literal
+from academic_core.domain.circuits.circuits import magnetico_literal as MAG  # noqa: E402
+
+
+def test_magnetico_inductancia_contra_suma_de_reluctancias():
+    L = MAG.inductancia_literal([("l1", "A", "mu"), ("g", "A", "mu0"), ("l2", "B", "mu")], "N")
+    v = {"l1": Fr(3), "l2": Fr(2), "g": Fr(1, 100), "A": Fr(1, 10), "B": Fr(1, 20), "mu": Fr(500), "mu0": Fr(1), "N": Fr(10)}
+    R = v["l1"] / (v["mu"] * v["A"]) + v["g"] / (v["mu0"] * v["A"]) + v["l2"] / (v["mu"] * v["B"])
+    assert L.evalua(v) == v["N"] ** 2 / R
+
+
+def test_magnetico_derivada_contra_diferencias_centradas():
+    L = MAG.inductancia_literal([("l", "A", "mu"), ("g", "A", "mu0")], "N")
+    dL = MAG.deriva(L, "g")
+    v = {"l": Fr(1, 5), "A": Fr(1, 1000), "mu": Fr(2000), "mu0": Fr(1), "N": Fr(50), "g": Fr(1, 1000)}
+    h = Fr(1, 10 ** 12)
+    dif = (L.evalua({**v, "g": v["g"] + h}) - L.evalua({**v, "g": v["g"] - h})) / (2 * h)
+    assert float(dL.evalua(v)) == pytest.approx(float(dif), rel=1e-9)
+
+
+def test_magnetico_sustitucion_y_rechazos():
+    r = MAG.sustituye(MAG.razon("x*x"), "x", MAG.razon("a + 1", "b"))
+    assert r.evalua({"a": Fr(2), "b": Fr(5)}) == Fr(9, 25)
+    with pytest.raises(EntradaInvalida):
+        MAG.inductancia_literal([], "N")
+    with pytest.raises(EntradaInvalida, match="nula"):
+        MAG.inductancia_literal([("l", "A", "mu")], "N", limites={"mu": "inf"})
