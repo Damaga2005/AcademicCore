@@ -798,7 +798,7 @@ class AcademicMainWindow(QMainWindow):
         self.menuBar().addMenu(self.go_menu)
         groups: tuple = (
             ("Inicio", (("Inicio", "home"),)),
-            ("Aprender", (("Resumen", "overview"), ("Biblioteca", "resources"))),
+            ("Asignaturas", (("Asignaturas", "learn/subjects"), ("Resumen", "overview"))),
             ("Practicar", (("Ejercicios", "exercises"),)),
             ("Circuitos electrónicos", (("Circuitos electrónicos", "engineering"), ("Simulación", "simulation"),
                              ("Laboratorio virtual", "lab"), ("Analizador lógico", "logic"))),
