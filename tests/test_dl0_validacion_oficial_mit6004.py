@@ -1450,13 +1450,17 @@ def _purdue_x_y_no_x(puerta, desde, hasta):
     return "E" if "sin riesgo" in linea else "?"           # (E) none of the above
 
 
-def _purdue_onda(puertas, entradas, esperado, desfase=100):
+def _purdue_onda(puertas, entradas, esperado, desfase=100, via="simular"):
     """Cronograma oficial de Purdue ECE 270 con puertas de 10 ns (tPLH = tPHL), dibujado en el
     editor y simulado con ``digital_lab.simular_con_retardos`` (inercial). Las entradas se dan
     como (valor inicial, instantes de cambio) del cronograma; como la solución supone el estado
     inicial estable desde antes del cronograma, todo se desplaza ``desfase`` ns (el tiempo que
     tarda en asentarse el arranque) y se compara desde ahí. ``puertas``: nombre → (tipo,
-    entradas por nombre). Devuelve True si todas las redes coinciden con el dibujo oficial."""
+    entradas por nombre). Devuelve True si todas las redes coinciden con el dibujo oficial.
+
+    ``via="pasos"`` (DL-7): en lugar de la traza, usa la historia del paso a paso
+    (``digital_lab.preparar_paso_a_paso``) y el estado de todas las redes al final de cada
+    instante que repone ``Historia.tabla``; los cambios salen de comparar instantes seguidos."""
     from academic_core.application import digital_lab
     from academic_core.application.digital_design import DigitalDesign
     from academic_core.domain.digital.digital2.analisis import cambios_efectivos
@@ -1477,6 +1481,20 @@ def _purdue_onda(puertas, entradas, esperado, desfase=100):
     for nombre, (_, ins) in puertas.items():
         for k, x in enumerate(ins):
             d.connect(ids[x], ids[nombre], k)
+    if via == "pasos":
+        h = digital_lab.preparar_paso_a_paso(d, "10", "inercial").historia
+        tabla = h.tabla()
+        ok = True
+        for nombre, (ini, cambios) in esperado.items():
+            red = ids[nombre]
+            antes = [est[red] for t, est in tabla if t <= desfase][-1]
+            cs, prev = [], antes
+            for t, est in tabla:
+                if t > desfase and est[red] != prev:
+                    cs.append(int(t) - desfase)
+                    prev = est[red]
+            ok &= antes == str(ini) and cs == list(cambios)
+        return ok
     r = digital_lab.simular_con_retardos(d, "10", "inercial")
     ok = True
     for nombre, (ini, cambios) in esperado.items():
@@ -1753,6 +1771,20 @@ _DL5_CASOS = {
         {"W": (0, (30, 100)), "X": (0, (40, 70)), "Y": (1, (40, 70)), "Z": (0, (80, 90)),
          "F": (0, (50, 80, 90, 100))}),
 }
+# DL-7: los mismos cronogramas oficiales, recorridos con el paso a paso (otra entrada pública).
+_DL7_ONDAS = {
+    "PURDUE270-EXB-16-PASOS": (_PURDUE_XOR, {"X": (0, (30, 70)), "Y": (1, (30, 70))},
+                               {"A": (1, (40, 80)), "B": (0, (40, 80)), "C": (0, (40, 90)),
+                                "D": (1, (50, 80)), "F": (1, (50, 60, 90, 100))}),
+    "PURDUE270-PH2-9-PASOS": (_PURDUE_AB, {"A": (1, (40,)), "B": (0, (40, 70)), "C": (0, (40,))},
+                              {"W": (0, (50,)), "X": (0, (60, 80)), "Y": (1, (50, 80)),
+                               "Z": (0, (50, 60, 90)), "F": (0, (60, 90, 100))}),
+    "PURDUE270-LHW5-6-PASOS": (_PURDUE_AB, {"A": (1, (20, 90)), "B": (0, (30, 60)),
+                                            "C": (0, (50, 80))},
+                               {"W": (0, (30, 100)), "X": (0, (40, 70)), "Y": (1, (40, 70)),
+                                "Z": (0, (80, 90)), "F": (0, (50, 80, 90, 100))}),
+}
+_DL5_CASOS.update({k: (lambda a=a: _purdue_onda(*a, via="pasos")) for k, a in _DL7_ONDAS.items()})
 DL5_IDS = ["T04-P5-NOLAXA", "T04-P5-LAXA", *_DL5_CASOS]
 
 

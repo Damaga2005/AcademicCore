@@ -252,14 +252,14 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
 En los tres, la respuesta oficial se evalúa dos veces: con el lector del motor y con un oráculo de
 Python escrito en la prueba (si discrepan, la prueba falla).
 
-## 2. Recuento (medido el 2026-11-29)
+## 2. Recuento (medido el 2026-11-30)
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 280 |
-| Con soporte y coinciden | 278 |
+| En el alcance | 283 |
+| Con soporte y coinciden | 281 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 23 grupos |
@@ -293,7 +293,10 @@ tabla). En la cuarta vuelta entran 45 (Oakland ECE-5736 y ECE-4710, UBC ELEX 352
 15-213): aritmética en coma fija, rango dinámico en dB, truncado y saturación, operaciones
 single con truncado y con un **subnormal**, **UTF-8** (codificar, decodificar y validar con
 bytes inválidos) y **codificación de subnormales** con redondeo al par y **hacia arriba**.
-**Coinciden todos.**
+**Coinciden todos.** Con DL-7 (2026-11-30) los tres cronogramas oficiales de Purdue se
+recorren otra vez por el paso a paso (`preparar_paso_a_paso`, filas `-PASOS`): los cambios
+salen del estado que repone la historia causal al final de cada instante. **Coinciden.** Son
+los mismos ejercicios por otra entrada pública, no ejercicios nuevos.
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -585,6 +588,9 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `MAINE275-C-SOP` | lo mismo, afirmación | todas las SOP de 1–3 términos sobre A, B, C, todos los cambios de una variable | «SOP can only have static-1 hazards» | solo «ninguno» o «estático de 1» | DL-5 riesgos (carreras) | coincide |
 | `MAINE275-C-POS` | lo mismo, afirmación | lo mismo en POS | «POS can only have static-0 hazards» | solo «ninguno» o «estático de 0» | DL-5 riesgos (carreras) | coincide |
 | `MAINE275-D` | lo mismo, afirmación | dos niveles (lo anterior, sin dinámicos) y f = x·(x' + x'') en tres niveles | «only circuits with more than two levels can have dynamic hazards» | ningún dinámico en dos niveles; dinámico en el de tres | DL-5 riesgos (carreras) | coincide |
+| `PURDUE270-EXB-16-PASOS` | el mismo cronograma que `PURDUE270-EXB-16-ONDA` | el mismo circuito y estímulos → `preparar_paso_a_paso` (DL-7); los cambios salen del estado de todas las redes al final de cada instante (`Historia.tabla`), no de la traza | A: 40, 80; B: 40, 80; C: 40, 90; D: 50, 80; F: 50, 60, 90, 100 | los mismos instantes en las cinco redes | DL-7 paso a paso | coincide |
+| `PURDUE270-PH2-9-PASOS` | el mismo cronograma que `PURDUE270-PH2-9-ONDA` | lo mismo por el paso a paso | W: 50; X: 60, 80; Y: 50, 80; Z: 50, 60, 90; F: 60, 90, 100 | los mismos instantes en las cinco redes | DL-7 paso a paso | coincide |
+| `PURDUE270-LHW5-6-PASOS` | el mismo cronograma que `PURDUE270-LHW5-6-ONDA` | lo mismo por el paso a paso | W: 30, 100; X: 40, 70; Y: 40, 70; Z: 80, 90; F: 50, 80, 90, 100 | los mismos instantes en las cinco redes | DL-7 paso a paso | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).

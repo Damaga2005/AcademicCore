@@ -20,6 +20,8 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from academic_core.ui.theme import current_tokens
+
 MARGEN_IZQ = 90
 MARGEN_DER = 12
 ALTO_CARRIL = 34
@@ -120,8 +122,9 @@ class OndaWidget(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         pal = self.palette()
         texto = pal.color(pal.ColorRole.WindowText)
-        linea = QPen(QColor("#2e7d32"), 2)
-        banda = QBrush(QColor("#c62828"), Qt.BrushStyle.BDiagPattern)
+        tk = current_tokens()
+        linea = QPen(QColor(tk.success_ink), 2)
+        banda = QBrush(QColor(tk.error_ink), Qt.BrushStyle.BDiagPattern)
         f = QFont(p.font())
         f.setPointSize(max(7, f.pointSize() - 1))
         p.setFont(f)
@@ -134,7 +137,7 @@ class OndaWidget(QWidget):
             previo = None
             for t in c.tramos:
                 if t.estilo == "banda":
-                    p.setPen(QPen(QColor("#c62828"), 1))
+                    p.setPen(QPen(QColor(tk.error_ink), 1))
                     p.setBrush(banda)
                     p.drawRect(QRectF(t.x0, arriba, max(1.0, t.x1 - t.x0), abajo - arriba))
                     p.setBrush(Qt.BrushStyle.NoBrush)
@@ -145,7 +148,7 @@ class OndaWidget(QWidget):
                     y = None
                 else:
                     y = {"bajo": abajo, "alto": arriba, "medio": medio}[t.estilo]
-                    p.setPen(linea if t.estilo != "medio" else QPen(QColor("#1565c0"), 2,
+                    p.setPen(linea if t.estilo != "medio" else QPen(QColor(tk.accent), 2,
                                                                      Qt.PenStyle.DashLine))
                     p.drawLine(int(t.x0), int(y), int(t.x1), int(y))
                     if t.estilo == "medio" and t.x1 - t.x0 > 14:

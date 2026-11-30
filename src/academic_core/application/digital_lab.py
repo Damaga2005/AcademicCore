@@ -554,6 +554,22 @@ def guardar_retardos(diseno, por_puerta: str) -> int:
     return len(pares)
 
 
+def _circuito_ampliado(diseno, retardo: str, modelo: str, contaminacion: str, laxa: bool,
+                       por_puerta: str):
+    """El circuito del editor en el motor ampliado: ``(circuito, alias de salidas, elementos)``."""
+    from academic_core.domain.digital.digital2.puente import desde_plano
+    els, wires = diseno.datos_planos()
+    if modelo == "ventana" and not str(contaminacion).strip():
+        raise ValidationError("INVALID_DELAY: el modelo de ventana necesita el tcd")
+    origen0 = diseno.plano().origen
+    puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1", "BUS")}
+    retardos = _retardos_por_puerta(por_puerta, origen0, puertas)
+    c, alias = desde_plano(els, wires, retardos=retardos, retardo=retardo.strip() or "0", modelo=modelo,
+                           contaminacion=(contaminacion.strip() or None) if modelo == "ventana" else None,
+                           laxa=laxa and modelo == "ventana")
+    return c, alias, els
+
+
 def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
                          contaminacion: str = "", laxa: bool = False, hasta: str = "",
                          por_puerta: str = "") -> SimulacionVista:
@@ -566,16 +582,7 @@ def simular_con_retardos(diseno, retardo: str = "1", modelo: str = "inercial",
         glitches,
     )
     from academic_core.domain.digital.digital2.motor import Simulador
-    from academic_core.domain.digital.digital2.puente import desde_plano
-    els, wires = diseno.datos_planos()
-    if modelo == "ventana" and not str(contaminacion).strip():
-        raise ValidationError("INVALID_DELAY: el modelo de ventana necesita el tcd")
-    origen0 = diseno.plano().origen
-    puertas = {e for e, x in els.items() if x["type"] not in ("INPUT", "OUTPUT", "CONST0", "CONST1", "BUS")}
-    retardos = _retardos_por_puerta(por_puerta, origen0, puertas)
-    c, alias = desde_plano(els, wires, retardos=retardos, retardo=retardo.strip() or "0", modelo=modelo,
-                           contaminacion=(contaminacion.strip() or None) if modelo == "ventana" else None,
-                           laxa=laxa and modelo == "ventana")
+    c, alias, els = _circuito_ampliado(diseno, retardo, modelo, contaminacion, laxa, por_puerta)
     traza = Simulador(c).ejecutar(hasta=hasta.strip() or None)
     instantes = sorted({t for e in c.estimulos.values() for t, _ in e.cambios})
     origen = diseno.plano().origen
@@ -687,3 +694,86 @@ def exportar_vcd(vista: SimulacionVista, unidad: str = "ns") -> str:
     con sus nombres del esquema."""
     from academic_core.domain.digital.digital2.vcd import a_vcd
     return a_vcd(vista.traza, vista.redes, unidad)
+
+
+# -- DL-7: paso a paso con causas ----------------------------------------------------------------
+NIVELES_PASO = (("resumen", "Resumen"), ("paso", "Paso a paso"), ("detallado", "Detallado"))
+
+
+@dataclass
+class PasoAPasoVista:
+    historia: object
+    nombres: dict           # id del motor (red, puerta c_*, estímulo s_*) → rótulo del esquema
+    elementos: dict         # id del motor → id del elemento del esquema (para resaltar)
+    redes: tuple            # (rótulo, red), para elegir
+    hasta: str | None = None
+
+    @property
+    def total(self) -> int:
+        return len(self.historia)
+
+
+def preparar_paso_a_paso(diseno, retardo: str = "1", modelo: str = "inercial",
+                         contaminacion: str = "", laxa: bool = False, hasta: str = "",
+                         por_puerta: str = "") -> PasoAPasoVista:
+    """Simula **una vez** el circuito del editor con el registro de causas (DL-7)."""
+    from academic_core.domain.digital.digital2.pasos import historia
+    c, alias, els = _circuito_ampliado(diseno, retardo, modelo, contaminacion, laxa, por_puerta)
+    h = historia(c, hasta=hasta.strip() or None)
+    origen = diseno.plano().origen
+    elementos: dict = {}
+    for r in c.redes:
+        elementos[r] = origen.get(r, r)
+    for g in c.puertas:
+        elementos[g] = origen.get(g[2:], g[2:])
+    for e in c.estimulos:
+        elementos[e] = origen.get(e[2:], e[2:])
+    nombres = dict(elementos)
+    salidas = {}
+    for o, r in alias.items():
+        salidas.setdefault(r, origen.get(o, o))
+    for r, o in salidas.items():
+        nombres[r] = f"{nombres[r]}→{o}" if nombres[r] != o else o
+    redes = tuple(sorted((nombres[r], r) for r in c.redes if els.get(r, {}).get("type") != "CONST0"
+                         and els.get(r, {}).get("type") != "CONST1"))
+    return PasoAPasoVista(h, nombres, elementos, redes, hasta.strip() or None)
+
+
+def explicar_paso(vista: PasoAPasoVista, i: int, nivel: str = "paso") -> str:
+    from academic_core.domain.digital.digital2.pasos import explicar
+    return explicar(vista.historia, i, nivel, vista.nombres)
+
+
+def resaltado(vista: PasoAPasoVista, i: int) -> list[str]:
+    """Elementos del esquema del camino causal del paso ``i`` (de la causa raíz al paso)."""
+    from academic_core.domain.digital.digital2.pasos import camino_causal
+    cam = camino_causal(vista.historia, i)
+    ids = [vista.elementos.get(x) for x in (*cam.conductores, *cam.redes)]
+    return list(dict.fromkeys(x for x in ids if x))
+
+
+def exportar_demostracion(vista: PasoAPasoVista, formato: str = "markdown", nivel: str = "paso") -> str:
+    from academic_core.domain.digital.digital2.pasos import exportar
+    return exportar(vista.historia, formato, nivel, vista.nombres)
+
+
+def comprobar_paso_a_paso(vista: PasoAPasoVista) -> str:
+    """Traza E0 ``digital.simulate`` de esa simulación, sus comprobaciones y su reproducción."""
+    from academic_core.domain.digital.digital2.motor import (
+        circuito_a_json,
+        circuito_desde_json,
+    )
+    from academic_core.domain.execution import replay
+    from academic_core.domain.execution.digital2 import explicar_simulacion, reproducir
+    h = vista.historia
+    tr = explicar_simulacion(h.circuito, vista.hasta, vista.nombres)
+    copia = circuito_desde_json(circuito_a_json(h.circuito))
+    rep = replay(tr, lambda t: reproducir(t, copia, vista.nombres))
+    lineas = [f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · {tr.outcome.value}",
+              (f"Verificación: {tr.verification.status.value} "
+               f"({tr.verification.checks} comprobaciones, {tr.verification.failed} fallidas)")]
+    for e in tr.checks():
+        marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
+        lineas.append(f"  {marca} {e.check.what}")
+    lineas.append(f"Reproducción desde las entradas: {rep.status}")
+    return "\n".join(lineas)

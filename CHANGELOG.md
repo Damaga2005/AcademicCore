@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-30 - Diseño Digital, DL-7: paso a paso con causas (primer corte)
+
+- Motor ampliado: registro opcional de causas (`Simulador(registrar=True)`): por cada evento, el
+  evento durante cuyo proceso se programó, las entradas con que se calculó y los cambios
+  anulados. Desactivado por defecto; con o sin él, el mismo digest.
+- `digital2/pasos.py`: historia de la simulación, estado de todas las redes en cada posición,
+  avanzar y **retroceder** (evento, instante, cambio de una red, flanco, puntos de parada),
+  explicación con plantillas en tres niveles, camino causal, modo estudio y exportación a
+  Markdown y LaTeX.
+- Traza E0 `digital.simulate` (`execution/digital2.py`) con 4 comprobaciones y reproducción
+  desde las entradas; circuito ampliado serializable (`digital-circuit/2`).
+- Pestaña «Paso a paso» en el laboratorio; el camino causal se selecciona en el esquema.
+- Regla 11: los tres cronogramas oficiales de Purdue se recorren también por el paso a paso
+  (filas `-PASOS`); coinciden. Catálogo 283 en el alcance, 281 coinciden, 2 discrepan.
+- Mutaciones: 16 de 17 detectadas, 1 equivalente. Sin CI.
+- Arreglo de una regresión anterior: `ui/digital_onda5.py` usaba colores hex fijos (lo prohíbe
+  `test_ux_shell`); ahora usa los tokens del tema.
+- Pendiente de DL-7: tabla de verdad y canónicas explicadas como E0, animación, «Muéstrame por
+  qué», PDF (`DIGITAL_DL7_MATRIX.md` §4).
+
 ## 2026-11-29 - Diseño Digital, DL-5: quinta vuelta (transporte, drenador abierto, pull-up)
 
 - Retardos de transporte:

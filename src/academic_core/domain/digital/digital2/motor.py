@@ -255,10 +255,48 @@ class Traza:
             raise _bad(f"traza no válida: {exc}") from None
 
 
+@dataclass(frozen=True)
+class EventoMotor:
+    """Un evento procesado, con su causa (DL-7; solo con ``registrar=True``).
+
+    ``seq`` es la secuencia del evento; ``causa`` la del evento durante cuyo proceso se
+    programó (``None``: arranque, o estímulo declarado); ``entradas`` los valores de las
+    entradas de la puerta con los que se calculó ``valor`` (al programarlo o, en una puerta
+    «ventana», al resolver el punto de control); ``antes``/``despues`` el valor de la red."""
+    n: int
+    t: Decimal
+    seq: int
+    conductor: str
+    valor: str
+    red: str
+    antes: str
+    despues: str
+    causa: int | None
+    entradas: tuple[str, ...] | None
+    programado: Decimal | None = None      # instante en que se programó (None: arranque)
+
+
+@dataclass(frozen=True)
+class Anulacion:
+    """Un cambio pendiente que se anuló (impulso filtrado por el modelo inercial, o
+    sustituido en transporte): lo anuló el proceso del evento ``por``."""
+    t: Decimal
+    seq: int
+    conductor: str
+    valor: str | None
+    previsto: Decimal
+    por: int | None
+
+
 class Simulador:
     def __init__(self, circuito: Circuito, max_eventos: int = MAX_EVENTOS,
-                 max_delta: int = MAX_DELTA):
+                 max_delta: int = MAX_DELTA, registrar: bool = False):
         self.c = circuito
+        self.registrar = registrar
+        self.registro: list[EventoMotor] = []
+        self.anulaciones: list[Anulacion] = []
+        self._origen: dict[int, tuple[int | None, tuple[str, ...] | None, Decimal | None]] = {}
+        self._causa: int | None = None                           # evento en proceso
         self.max_eventos, self.max_delta = max_eventos, max_delta
         self.ahora = Decimal(0)
         self._cola: list[tuple[Decimal, int, str, str | None]] = []  # None: punto de control
@@ -279,9 +317,13 @@ class Simulador:
         self._iniciado = False
 
     # -- cola --------------------------------------------------------------------------------
-    def _programar(self, t: Decimal, conductor: str, v: str) -> None:
+    def _programar(self, t: Decimal, conductor: str, v: str,
+                   entradas: tuple[str, ...] | None = None) -> None:
         if self._seq >= self.max_eventos:
             raise _dom("EVENT_LIMIT", f"más de {self.max_eventos} eventos")
+        if self.registrar:
+            self._origen[self._seq] = (self._causa, entradas,
+                                       self.ahora if self._causa is not None else None)
         heapq.heappush(self._cola, (t, self._seq, conductor, v))
         self._pendientes.setdefault(conductor, []).append((t, self._seq, v))
         self._seq += 1
@@ -293,6 +335,9 @@ class Simulador:
         for t, s, v in self._pendientes.get(conductor, []):
             if (desde is not None and t >= desde) or (despues_de is not None and t > despues_de):
                 self._anulados.add(s)
+                if self.registrar:
+                    self.anulaciones.append(Anulacion(self.ahora, s, conductor, v, t, self._causa))
+                    self._origen.pop(s, None)
             else:
                 quedan.append((t, s, v))
         self._pendientes[conductor] = quedan
@@ -333,12 +378,13 @@ class Simulador:
         if p.modelo == "ventana" and red is not None:
             self._ventana(p, red)
             return
-        nuevo = p.evaluar([self.valor[r] for r in p.entradas])
+        ins = tuple(self.valor[r] for r in p.entradas)
+        nuevo = p.evaluar(ins)
         t = self.ahora + (p.tpd if p.modelo == "ventana" else p.retardo(nuevo))
         if p.modelo in ("transporte", "ventana"):
             self._anular(p.id, desde=t)
             if nuevo != self._proyectado(p.id):
-                self._programar(t, p.id, nuevo)
+                self._programar(t, p.id, nuevo, ins)
             return
         pend = self._pendientes.get(p.id)
         if pend and pend[-1][2] == nuevo:
@@ -348,7 +394,7 @@ class Simulador:
         self._anular(p.id, despues_de=self.ahora)
         base = self._proyectado(p.id)
         if nuevo != base:
-            self._programar(t, p.id, nuevo)
+            self._programar(t, p.id, nuevo, ins)
 
     def _resolver(self, red: str) -> str:
         v = V.resolver([self._aporte[c] for c in self._por_red[red] if c in self._aporte])
@@ -374,6 +420,11 @@ class Simulador:
             for t, v in e.cambios:
                 self._programar(t, e.id, v)
 
+    def arrancar(self) -> dict[str, str]:
+        """Aplica el arranque (t = 0, sin procesar eventos) y devuelve el valor de cada red."""
+        self._arrancar()
+        return dict(self.valor)
+
     def _red_de(self, conductor: str) -> str:
         if conductor in self.c.puertas:
             return self.c.puertas[conductor].salida
@@ -396,19 +447,32 @@ class Simulador:
         self._procesados += 1
         self.ahora = t
         self._pendientes[cond] = [x for x in self._pendientes.get(cond, []) if x[1] != s]
+        causa, ins, prog = self._origen.pop(s, (None, None, None))
+        red = self._red_de(cond)
+        antes = self.valor[red]
         if v is None:                                # punto de control de una puerta «ventana»
             v = self._salida_ventana(self.c.puertas[cond])
+            ins = tuple(self.valor[r] for r in self.c.puertas[cond].entradas)
             if v == self._aporte.get(cond):
+                if self.registrar:
+                    self.registro.append(EventoMotor(self._procesados, t, s, cond, v, red, antes,
+                                                     antes, causa, ins, prog))
                 return True
         self._aporte[cond] = v
-        red = self._red_de(cond)
         nuevo = self._resolver(red)
+        if self.registrar:
+            self.registro.append(EventoMotor(self._procesados, t, s, cond, v, red, antes, nuevo,
+                                             causa, ins, prog))
         if nuevo != self.valor[red]:
             self.valor[red] = nuevo
             self._cambios[red].append((t, nuevo))
             self._ultimo[red] = t
-            for p in self._lectores[red]:
-                self._reevaluar(p, red)
+            self._causa = s
+            try:
+                for p in self._lectores[red]:
+                    self._reevaluar(p, red)
+            finally:
+                self._causa = None
         return True
 
     def ejecutar(self, hasta=None) -> Traza:
@@ -432,3 +496,53 @@ class Simulador:
     @property
     def eventos_procesados(self) -> int:
         return self._procesados
+
+
+SCHEMA_CIRCUITO = "digital-circuit/2"
+
+
+def circuito_a_dict(c: Circuito) -> dict:
+    """Forma canónica del circuito ampliado (tiempos como texto exacto, orden por id)."""
+    def T(x):
+        return None if x is None else format(x.normalize(), "f")
+    return {
+        "schema": SCHEMA_CIRCUITO,
+        "redes": dict(sorted(c.redes.items())),
+        "pullups": sorted(c.pullups),
+        "puertas": [{"id": p.id, "tipo": p.tipo, "entradas": list(p.entradas), "salida": p.salida,
+                     "tplh": T(p.tplh), "tphl": T(p.tphl), "modelo": p.modelo, "tcd": T(p.tcd),
+                     "laxa": p.laxa, "od": p.od} for p in sorted(c.puertas.values(), key=lambda p: p.id)],
+        "estimulos": [{"id": e.id, "red": e.red, "cambios": [[T(t), v] for t, v in e.cambios]}
+                      for e in sorted(c.estimulos.values(), key=lambda e: e.id)],
+    }
+
+
+def circuito_a_json(c: Circuito) -> str:
+    return json.dumps(circuito_a_dict(c), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def circuito_digest(c: Circuito) -> str:
+    return hashlib.sha256(circuito_a_json(c).encode()).hexdigest()
+
+
+def circuito_desde_json(texto: str) -> Circuito:
+    try:
+        d = json.loads(texto)
+    except (TypeError, ValueError) as exc:
+        raise _bad(f"JSON de circuito no válido: {exc}") from None
+    if not isinstance(d, dict) or d.get("schema") != SCHEMA_CIRCUITO:
+        raise _bad(f"se esperaba {SCHEMA_CIRCUITO}")
+    try:
+        c = Circuito()
+        for r, v in d["redes"].items():
+            c.red(r, v)
+        for r in d["pullups"]:
+            c.pullup(r)
+        for p in d["puertas"]:
+            c.puerta(Puerta(p["id"], p["tipo"], tuple(p["entradas"]), p["salida"], p["tplh"],
+                            p["tphl"], p["modelo"], p["tcd"], bool(p["laxa"]), bool(p["od"])))
+        for e in d["estimulos"]:
+            c.estimulo(Estimulo(e["id"], e["red"], tuple((t, v) for t, v in e["cambios"])))
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise _bad(f"circuito {SCHEMA_CIRCUITO} incompleto: {exc}") from None
+    return c

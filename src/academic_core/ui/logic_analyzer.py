@@ -251,6 +251,10 @@ class LogicAnalyzerPanel(QWidget):
         from academic_core.ui.digital_check_view import DigitalCheckView
         self.check = DigitalCheckView(diseno=lambda: self.editor.canvas.design)
         self.tabs.addTab(self.check, "Comprobación")
+        from academic_core.ui.digital_step_view import DigitalStepView
+        self.pasos = DigitalStepView(diseno=lambda: self.editor.canvas.design,
+                                     resaltar=lambda ids: self.editor.canvas.select(ids))
+        self.tabs.addTab(self.pasos, "Paso a paso")
         from academic_core.ui.digital_calc_view import DigitalCalcView
         self.calc = DigitalCalcView(diseno=lambda: self.editor.canvas.design)
         self.calc.enviar_bits.connect(self._bits_al_circuito)
