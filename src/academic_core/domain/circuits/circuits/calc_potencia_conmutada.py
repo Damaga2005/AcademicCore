@@ -1,0 +1,336 @@
+# SPDX-License-Identifier: MIT
+"""Calculadoras de electrónica de potencia y RLC que faltaban (2026-11-30).
+
+* ``calc_rlc``                      RLC serie o paralelo: ω₀, α, ζ, Q, régimen y raíces.
+* ``calc_rectificador_linea``       corriente de línea de un puente de diodos/tiristores
+                                    (1 o 3 fases) con I_d constante: I_rms, I₁, THD, DPF, PF.
+* ``calc_armonico_pulsos``          armónico n de un tren de pulsos rectangulares.
+* ``calc_buck_entrada_armonico``    caso peor del armónico n de la corriente de entrada
+                                    de un buck en un rango de V₁ y P_o.
+* ``calc_carga_potencia_constante`` resistencia incremental r_E = −V²/P de una carga que
+                                    mantiene P constante, y su paralelo con una R.
+
+Cada una lleva un segundo camino independiente de la fórmula cerrada:
+
+- RLC: Q = ω₀/Δω, con las frecuencias de media potencia halladas por bisección sobre
+  |Z| (paralelo) o |Y| (serie).
+- Rectificador: integración numérica (Gauss) de la onda de corriente de línea en un
+  periodo.
+- Armónicos: la integral de Fourier de la onda, por Gauss.
+- Carga de potencia constante: la derivada numérica de V(I) = P/I.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from academic_core.domain.circuits.circuits.calc_dispositivos import _num, _q
+from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, _res, registra
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida, Traza, con_precision
+from academic_core.domain.circuits.circuits.etapas import _cerca
+from academic_core.domain.circuits.circuits.semiconductores import _gauss5
+from academic_core.domain.circuits.math.trig import decimal_cos, decimal_pi, decimal_sin, decimal_sqrt
+
+D0 = Decimal(0)
+
+
+# ---------------------------------------------------------------------------
+# RLC serie / paralelo
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-rlc", "circuitos", "RLC serie o paralelo: ω₀, α, ζ, Q, régimen y raíces",
+    (("R", "Ω"), ("L", "H"), ("C", "F"), ("conexion", "serie|paralelo")),
+    ("w0", "alfa", "zeta", "Q", "regimen", "s1", "s2"),
+    "ω₀ = 1/√(LC); serie: α = R/(2L), Q = (1/R)√(L/C); paralelo: α = 1/(2RC), Q = R√(C/L); "
+    "ζ = α/ω₀ = 1/(2Q); s = −α ± √(α² − ω₀²)",
+    "R, L, C ideales y constantes; la red es solo el RLC (sin fuentes dependientes)",
+    "Q = ω₀/Δω con las frecuencias de media potencia por bisección sobre |Z| o |Y|", "CA"))
+
+
+def _media_potencia(r: Decimal, l: Decimal, c: Decimal, serie: bool, w0: Decimal) -> Decimal:
+    """Δω entre las dos frecuencias de media potencia, por bisección."""
+    def g(w: Decimal) -> Decimal:
+        x = w * l - 1 / (w * c) if serie else w * c - 1 / (w * l)
+        # serie: |Y| = 1/|R + jX|; paralelo: |Z| = 1/|G + jB|; media potencia: |·|² = ½ máx
+        den = r * r + x * x if serie else (1 / r) ** 2 + x * x
+        ref = r * r if serie else (1 / r) ** 2
+        return ref / den - Decimal("0.5")
+
+    def raiz(a: Decimal, b: Decimal) -> Decimal:
+        ga = g(a)
+        for _ in range(400):
+            m = (a + b) / 2
+            gm = g(m)
+            if (gm > 0) == (ga > 0):
+                a, ga = m, gm
+            else:
+                b = m
+        return (a + b) / 2
+
+    lo = w0
+    while g(lo) > 0:
+        lo /= 2
+    hi = w0
+    while g(hi) > 0:
+        hi *= 2
+    return raiz(w0, hi) - raiz(lo, w0)
+
+
+def calc_rlc(r: str, l: str, c: str, conexion: str = "serie"):
+    """ω₀, α, ζ, Q, régimen y raíces de la ecuación característica de un RLC."""
+    calc = CALC["CI-CALC-rlc"]
+    if conexion not in ("serie", "paralelo"):
+        raise EntradaInvalida("conexion: «serie» o «paralelo»")
+    R, L, C = _q(r, "ohm", "R"), _q(l, "H", "L"), _q(c, "F", "C")
+    if R <= 0 or L <= 0 or C <= 0:
+        raise EntradaInvalida("R, L, C > 0")
+    serie = conexion == "serie"
+    tr = Traza()
+    with con_precision():
+        w0 = 1 / decimal_sqrt(L * C)
+        alfa = R / (2 * L) if serie else 1 / (2 * R * C)
+        Q = decimal_sqrt(L / C) / R if serie else R * decimal_sqrt(C / L)
+        zeta = alfa / w0
+        disc = alfa * alfa - w0 * w0
+        if disc > 0:
+            regimen = "sobreamortiguado"
+            raiz = decimal_sqrt(disc)
+            s1, s2 = -alfa + raiz, -alfa - raiz
+        elif disc == 0:
+            regimen = "crítico"
+            s1 = s2 = -alfa
+        else:
+            regimen = "subamortiguado"
+            wd = decimal_sqrt(-disc)
+            s1, s2 = (-alfa, wd), (-alfa, -wd)
+        tr.anade("w0", "ω₀ = 1/√(LC)", despues=f"{w0} rad/s", motivo="frecuencia de resonancia sin pérdidas")
+        tr.anade("Q", "Q = (1/R)√(L/C)" if serie else "Q = R√(C/L)", despues=f"Q = {Q}, ζ = {zeta}",
+                 motivo=("en serie la R frena la corriente común" if serie
+                         else "en paralelo la R descarga la tensión común"))
+        tr.anade("regimen", "α² − ω₀² " + (">" if disc > 0 else "=" if disc == 0 else "<") + " 0",
+                 despues=regimen, motivo="signo del discriminante de s² + 2αs + ω₀² = 0")
+        dw = _media_potencia(R, L, C, serie, w0)
+        q_bw = w0 / dw
+        ok = _cerca(q_bw, Q, Decimal("1e-30"))
+    return _res(calc, "Q = R√(C/L)" if not serie else "Q = (1/R)√(L/C)",
+                {"w0": w0, "alfa": alfa, "zeta": zeta, "Q": Q, "regimen": regimen, "s1": s1, "s2": s2,
+                 "Q_ancho_banda": q_bw},
+                f"R={r}, L={l}, C={c} ({conexion})", tr, ok,
+                "Q = ω₀/Δω con las frecuencias de media potencia por bisección", "1",
+                hipotesis=("elementos ideales", conexion))
+
+
+# ---------------------------------------------------------------------------
+# Corriente de línea de un rectificador con I_d constante
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-rectificador-linea", "potencia",
+    "Puente rectificador (1 o 3 fases) con I_d constante: I_rms, I₁, THD, DPF y PF de la línea",
+    (("fases", "1|3"), ("Id", "A"), ("alfa", "°"), ("V", "V rms de fase (1f) o de línea (3f)")),
+    ("I_rms", "I1_rms", "THD", "DPF", "PF", "P"),
+    "1f: onda cuadrada ±I_d, I_rms = I_d, I₁ = (2√2/π)I_d, PF = (2√2/π)cos α; "
+    "3f: bloques de 120°, I_rms = √(2/3)I_d, I₁ = (√6/π)I_d, PF = (3/π)cos α",
+    "conducción continua con I_d constante (L de carga grande), sin solape (L de red nula), red senoidal",
+    "integración numérica (Gauss) de la onda de línea: RMS y fundamental", "PW"))
+
+
+def _onda_linea(fases: int, Id: Decimal, a: Decimal):
+    """i_línea(θ) de la fase a, θ en radianes, desplazada α respecto de su tensión."""
+    pi = decimal_pi()
+
+    def i(th: Decimal) -> Decimal:
+        x = (th - a) % (2 * pi)
+        if fases == 1:
+            return Id if x < pi else -Id
+        if pi / 6 <= x < 5 * pi / 6:
+            return Id
+        if 7 * pi / 6 <= x < 11 * pi / 6:
+            return -Id
+        return D0
+    return i
+
+
+def calc_rectificador_linea(fases: str, id_: str | None = None, alfa: str = "0", v: str | None = None):
+    """Factor de potencia y armónicos de la corriente de línea de un puente con I_d constante.
+
+    Sin ``id_`` (el enunciado solo dice «I_d constante») se dan las magnitudes relativas:
+    PF, DPF, THD e I_rms/I_d, I₁/I_d (``I_rms_pu``, ``I1_pu``); las absolutas quedan en None."""
+    calc = CALC["CI-CALC-rectificador-linea"]
+    if str(fases) not in ("1", "3"):
+        raise EntradaInvalida("fases: 1 o 3")
+    nf = int(fases)
+    Id, Al = (_q(id_, "A", "Id") if id_ is not None else Decimal(1)), _num(alfa, "alfa")
+    if Id <= 0 or not (0 <= Al < 180):
+        raise EntradaInvalida("I_d > 0 y 0 ≤ α < 180°")
+    tr = Traza()
+    with con_precision():
+        pi = decimal_pi()
+        a = Al * pi / 180
+        r2 = decimal_sqrt(Decimal(2))
+        if nf == 1:
+            irms, i1 = Id, 2 * r2 / pi * Id
+        else:
+            irms, i1 = decimal_sqrt(Decimal(2) / 3) * Id, decimal_sqrt(Decimal(6)) / pi * Id
+        dpf = decimal_cos(a)
+        thd = decimal_sqrt(irms * irms - i1 * i1) / i1
+        pf = i1 / irms * dpf
+        P = None
+        if v is not None and id_ is not None:
+            V = _q(v, "V", "V")
+            # potencia media por fase: V_fase·I₁·cos α; 3f: V es de línea, V_fase = V/√3
+            P = V * i1 * dpf if nf == 1 else 3 * (V / decimal_sqrt(Decimal(3))) * i1 * dpf
+        tr.anade("onda", "1f: ±I_d en semiperiodos" if nf == 1 else "3f: +I_d 120°, 0 60°, −I_d 120°, 0 60°",
+                 despues=f"I_rms = {irms} A", motivo="cada diodo conduce mientras su tensión es la mayor")
+        tr.anade("fundamental", "I₁ = (2√2/π)I_d" if nf == 1 else "I₁ = (√6/π)I_d",
+                 despues=f"I₁ = {i1} A (rms)", motivo="primer coeficiente de Fourier de la onda")
+        tr.anade("pf", "PF = (I₁/I_rms)·cos α", despues=f"PF = {pf}, THD = {thd}",
+                 motivo="solo la fundamental en fase con la tensión entrega potencia media")
+        # segundo camino: la onda integrada numéricamente en un periodo
+        f = _onda_linea(nf, Id, a)
+        cortes = [k * pi / 6 + a for k in range(13)]
+        rms2 = sum(_gauss5(lambda t: f(t) ** 2, cortes[k], cortes[k + 1], 2) for k in range(12)) / (2 * pi)
+        b1 = sum(_gauss5(lambda t: f(t) * decimal_sin(t), cortes[k], cortes[k + 1], 16) for k in range(12)) / pi
+        a1 = sum(_gauss5(lambda t: f(t) * decimal_cos(t), cortes[k], cortes[k + 1], 16) for k in range(12)) / pi
+        i1_num = decimal_sqrt((a1 * a1 + b1 * b1) / 2)
+        dpf_num = b1 / decimal_sqrt(a1 * a1 + b1 * b1)
+        # Gauss de 5 puntos con 16 paneles por tramo de 30°: error ~1e-20 en funciones suaves
+        ok = (_cerca(decimal_sqrt(rms2), irms, Decimal("1e-15")) and _cerca(i1_num, i1, Decimal("1e-15"))
+              and _cerca(dpf_num, dpf, Decimal("1e-15")))
+    return _res(calc, "PF = (I₁/I_rms)·cos α",
+                {"I_rms": irms if id_ is not None else None, "I1_rms": i1 if id_ is not None else None,
+                 "I_rms_pu": irms / Id, "I1_pu": i1 / Id, "THD": thd, "DPF": dpf, "PF": pf, "P": P},
+                f"{nf} fases, I_d={id_ or 'constante'}, α={alfa}°", tr, ok,
+                "RMS y fundamental de la onda de línea por integración de Gauss en un periodo", "1",
+                hipotesis=("I_d constante", "sin solape", "red senoidal ideal"))
+
+
+# ---------------------------------------------------------------------------
+# Armónicos de un tren de pulsos
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-armonico-pulsos", "potencia", "Armónico n de un tren de pulsos rectangulares (amplitud A, ciclo D)",
+    (("A", "A o V"), ("D", "1"), ("n", "1")),
+    ("media", "amplitud_n", "rms_n"),
+    "x(t) = A en [0, DT), 0 en el resto: media = A·D; |c_n| = (2A/(nπ))·|sen(nπD)| (amplitud de pico)",
+    "pulsos ideales (flancos instantáneos), A y D constantes",
+    "integral de Fourier del pulso por Gauss", "PW"))
+
+
+def _armonico(A: Decimal, D: Decimal, n: int) -> Decimal:
+    return 2 * A / (n * decimal_pi()) * abs(decimal_sin(n * decimal_pi() * D))
+
+
+def calc_armonico_pulsos(a: str, d: str, n: str = "1"):
+    """Amplitud de pico (y rms) del armónico ``n`` de un tren de pulsos de amplitud ``a`` y ciclo ``d``."""
+    calc = CALC["CI-CALC-armonico-pulsos"]
+    A, Dd = _num(a, "A"), _num(d, "D")
+    k = int(_num(n, "n"))
+    if not (0 <= Dd <= 1) or k < 1:
+        raise EntradaInvalida("0 ≤ D ≤ 1 y n ≥ 1 entero")
+    tr = Traza()
+    with con_precision():
+        pi = decimal_pi()
+        amp = _armonico(A, Dd, k)
+        tr.anade("cn", "|c_n| = (2A/(nπ))·|sen(nπD)|", despues=f"|c_{k}| = {amp}",
+                 motivo="coeficiente de Fourier de un pulso de anchura D·T")
+        # segundo camino: a_n, b_n por Gauss sobre el pulso (fase θ = 2π t/T)
+        paneles = 32 * k
+        an = _gauss5(lambda t: A * decimal_cos(k * t), D0, 2 * pi * Dd, paneles) / pi
+        bn = _gauss5(lambda t: A * decimal_sin(k * t), D0, 2 * pi * Dd, paneles) / pi
+        ok = _cerca(decimal_sqrt(an * an + bn * bn), amp, Decimal("1e-15"))
+    return _res(calc, "|c_n| = (2A/(nπ))·|sen(nπD)|",
+                {"media": A * Dd, "amplitud_n": amp, "rms_n": amp / decimal_sqrt(Decimal(2))},
+                f"A={a}, D={d}, n={k}", tr, ok, "integral de Fourier por Gauss", "",
+                hipotesis=("flancos ideales",))
+
+
+registra(Calculadora(
+    "CI-CALC-buck-entrada-armonico", "potencia",
+    "Buck: rango de D e I_L y caso peor del armónico n de la corriente de entrada",
+    (("V1_min", "V"), ("V1_max", "V"), ("V2", "V"), ("Po_min", "W"), ("Po_max", "W"), ("n", "1")),
+    ("D_min", "D_max", "IL_min", "IL_max", "D_peor", "IL_peor", "Ix_n_peor"),
+    "D = V₂/V₁; I_L = P_o/V₂; i_x = I_L en DT (rizado nulo): |I_x,n| = (2I_L/(nπ))·|sen(nπD)|",
+    "conducción continua, rizado de I_L despreciable, convertidor ideal",
+    "malla de 201×201 puntos del rango (D, I_L) con la fórmula del armónico", "PW"))
+
+
+def calc_buck_entrada_armonico(v1_min: str, v1_max: str, v2: str, po_min: str, po_max: str, n: str = "1"):
+    """Rango de D e I_L de un buck y el armónico ``n`` de su corriente de entrada en el caso peor."""
+    calc = CALC["CI-CALC-buck-entrada-armonico"]
+    a, b = _q(v1_min, "V", "V1_min"), _q(v1_max, "V", "V1_max")
+    V2 = _q(v2, "V", "V2")
+    pa, pb = _q(po_min, "W", "Po_min"), _q(po_max, "W", "Po_max")
+    k = int(_num(n, "n"))
+    if not (0 < V2 <= a <= b) or not (0 < pa <= pb) or k < 1:
+        raise EntradaInvalida("0 < V₂ ≤ V₁_min ≤ V₁_max, 0 < P_o,min ≤ P_o,max y n ≥ 1")
+    tr = Traza()
+    with con_precision():
+        dmin, dmax = V2 / b, V2 / a
+        ilmin, ilmax = pa / V2, pb / V2
+        # |sen(nπD)| es máximo donde nπD = π/2 + mπ; si ningún máximo cae en [dmin, dmax], en un extremo
+        cand = [dmin, dmax] + [Decimal(2 * m + 1) / (2 * k) for m in range(k)
+                               if dmin <= Decimal(2 * m + 1) / (2 * k) <= dmax]
+        dpeor = max(cand, key=lambda x: abs(decimal_sin(k * decimal_pi() * x)))
+        peor = _armonico(ilmax, dpeor, k)
+        tr.anade("rango", "D = V₂/V₁, I_L = P_o/V₂", despues=f"D ∈ [{dmin}, {dmax}], I_L ∈ [{ilmin}, {ilmax}] A",
+                 motivo="balance de voltios-segundo en L y de potencia en la salida")
+        tr.anade("peor", "|I_x,n| = (2I_L/(nπ))|sen(nπD)|", despues=f"D = {dpeor}, I_L = {ilmax} A: {peor} A",
+                 motivo="crece con I_L y con |sen(nπD)|: I_L máxima y D lo más cerca de un máximo del seno")
+        malla = max(_armonico(ilmin + (ilmax - ilmin) * i / 200, dmin + (dmax - dmin) * j / 200, k)
+                    for i in range(0, 201, 20) for j in range(201))
+        ok = malla <= peor * (1 + Decimal("1e-30"))
+    return _res(calc, "|I_x,n| = (2I_L/(nπ))|sen(nπD)|",
+                {"D_min": dmin, "D_max": dmax, "IL_min": ilmin, "IL_max": ilmax, "D_peor": dpeor,
+                 "IL_peor": ilmax, "Ix_n_peor": peor},
+                f"V1∈[{v1_min}, {v1_max}], V2={v2}, Po∈[{po_min}, {po_max}], n={k}", tr, ok,
+                "ningún punto de la malla del rango supera el caso peor", "A",
+                hipotesis=("rizado de I_L nulo", "conducción continua"))
+
+
+# ---------------------------------------------------------------------------
+# Carga de potencia constante
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-carga-potencia-constante", "potencia",
+    "Carga de potencia constante: resistencia incremental r_E = −V²/P y su paralelo con R",
+    (("P", "W"), ("V", "V"), ("R", "Ω")),
+    ("I", "rE", "R_par_rE"),
+    "⟨i⟩ = P/⟨v⟩ ⇒ r_E = ∂⟨v⟩/∂⟨i⟩ = −P/I² = −V²/P; R ∥ r_E = R·r_E/(R + r_E)",
+    "baja frecuencia (la carga ajusta ⟨i⟩ lentamente); P > 0",
+    "derivada numérica centrada de V(I) = P/I en I = P/V", "PW"))
+
+
+def calc_carga_potencia_constante(p: str, v: str, r: str | None = None):
+    """Resistencia incremental de una carga de potencia constante en el punto (P, V)."""
+    calc = CALC["CI-CALC-carga-potencia-constante"]
+    P, V = _q(p, "W", "P"), _q(v, "V", "V")
+    if P <= 0 or V <= 0:
+        raise EntradaInvalida("P > 0 y V > 0")
+    tr = Traza()
+    with con_precision():
+        I = P / V
+        rE = -V * V / P
+        tr.anade("rE", "r_E = −P/I² = −V²/P", despues=f"I = {I} A, r_E = {rE} Ω",
+                 motivo="si V sube, la carga baja I para mantener P: pendiente negativa")
+        par = None
+        if r is not None:
+            R = _q(r, "ohm", "R")
+            if R <= 0 or R + rE == 0:
+                raise EntradaInvalida("R > 0 y R ≠ −r_E")
+            par = R * rE / (R + rE)
+            tr.anade("paralelo", "R ∥ r_E = R·r_E/(R + r_E)", despues=f"{par} Ω",
+                     motivo="la carga queda en paralelo con la R de amortiguamiento del filtro")
+        h = I * Decimal("1e-20")
+        deriv = (P / (I + h) - P / (I - h)) / (2 * h)
+        ok = _cerca(deriv, rE, Decimal("1e-30"))
+    return _res(calc, "r_E = −V²/P", {"I": I, "rE": rE, "R_par_rE": par},
+                f"P={p}, V={v}" + (f", R={r}" if r else ""), tr, ok,
+                "derivada numérica de V(I) = P/I", "Ω", hipotesis=("baja frecuencia",))
+
+
+__all__ = ["calc_rlc", "calc_rectificador_linea", "calc_armonico_pulsos",
+           "calc_buck_entrada_armonico", "calc_carga_potencia_constante"]

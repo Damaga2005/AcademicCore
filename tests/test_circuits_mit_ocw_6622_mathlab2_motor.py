@@ -30,7 +30,8 @@ CATALOGO = {
     "PS9.1 rampa de compensacion": ("Mc > 368 kA/s", "PARCIAL: mathlab resolver sobre la formula o la ecuacion que escribe la prueba"),
     "PS10.1 fundamental de la corriente": ("Ix1 = 6,36 A, maximo en D = 0,5", "PARCIAL: mathlab fourier/extremos_absolutos sobre la formula o la ecuacion que escribe la prueba"),
     "PS10.3(c) resonancia": ("w = 1/sqrt(Lc Cf); inductivo por encima", "PARCIAL: mathlab resolver sobre la formula o la ecuacion que escribe la prueba"),
-    "PS3.1(e), PS3.2(c) cobre/ventana, PS6.4 aritmetica": ("entrehierro por AL, perdidas, J, N minimo por nucleo", "NO SOPORTADO: sin entrada con estos datos"),
+    "PS3.1(e)": ("entrehierro por AL", "EN OTRO FICHERO: test_circuits_mit_ocw_6622_ps03_ps07_motor.py (motor: calc_nucleo)"),
+    "PS3.2(c) cobre/ventana, PS6.4 aritmetica": ("perdidas, J, N minimo por nucleo", "NO SOPORTADO: sin entrada con estos datos"),
 }
 
 

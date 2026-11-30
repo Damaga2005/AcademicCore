@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: MIT
+"""Pruebas de dominio de las capacidades añadidas el 2026-11-30.
+
+Módulos: ``calc_potencia_conmutada`` (RLC, rectificador, armónicos, buck, carga de P constante),
+``magneticos.calc_nucleo`` y ``transitorio_metricas`` (extremo y balance de energía).
+
+Oráculos independientes de las fórmulas del motor:
+- numpy: raíces del polinomio característico y FFT de la onda muestreada;
+- formas cerradas de un RC de primer orden;
+- energía integrada numéricamente con scipy sobre la solución exacta de un RLC.
+Cubren casos normales, fronteras (régimen crítico, D en un máximo del seno, entrehierro nulo), entradas
+inválidas y los rechazos declarados (fuentes en el balance, último tramo que no decae).
+No prueban: otros tipos de rectificador (con solape, 12 pulsos), núcleos con varios caminos ni extremos
+más estrechos que la rejilla de muestreo.
+"""
+from __future__ import annotations
+
+import math
+from fractions import Fraction as Fr
+
+import numpy as np
+import pytest
+
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import calc_potencia_conmutada as PC
+from academic_core.domain.circuits.circuits import magneticos as MG
+from academic_core.domain.circuits.circuits import transitorio_metricas as TM
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
+from academic_core.domain.circuits.circuits.transitorio import EstadoInicial, Tramo, solve_con_diodos, solve_transitorio
+from academic_core.domain.circuits.units import parse_quantity as q
+
+
+# ------------------------------------------------------------------ RLC
+@pytest.mark.parametrize(("r", "R", "con"), [("10 ohm", 10.0, "serie"), ("200 ohm", 200.0, "serie"),
+                                             ("2 kohm", 2000.0, "paralelo"), ("20 ohm", 20.0, "paralelo")])
+def test_rlc_raices_contra_numpy(r, R, con):
+    L, C = 1e-3, 1e-6
+    res = PC.calc_rlc(r, "1 mH", "1 uF", con)
+    assert res.sello.veredicto == "verificado"
+    coef = [1, R / L, 1 / (L * C)] if con == "serie" else [1, 1 / (R * C), 1 / (L * C)]
+    raices = sorted(np.roots(coef), key=lambda z: (z.real, z.imag))
+    s1, s2 = res.valor["s1"], res.valor["s2"]
+    motor = [complex(float(x[0]), float(x[1])) if isinstance(x, tuple) else complex(float(x)) for x in (s1, s2)]
+    motor = sorted(motor, key=lambda z: (z.real, z.imag))
+    for a, b in zip(motor, raices):
+        assert a == pytest.approx(b, rel=1e-9)
+
+
+def test_rlc_critico_y_q_un_medio():
+    # serie: crítico si R = 2·√(L/C) = 2·√(1e-3/1e-6) = 63,245… Ω; con L/C = 4 queda R = 4 exacto
+    res = PC.calc_rlc("4 ohm", "4 H", "1 F", "serie")
+    assert res.valor["regimen"] == "crítico"
+    assert float(res.valor["Q"]) == pytest.approx(0.5, abs=1e-30)
+    assert float(res.valor["zeta"]) == pytest.approx(1.0, abs=1e-30)
+
+
+@pytest.mark.parametrize("malo", [("0 ohm", "1 H", "1 F", "serie"), ("1 ohm", "-1 H", "1 F", "serie"),
+                                  ("1 ohm", "1 H", "1 F", "mixto")])
+def test_rlc_rechaza(malo):
+    with pytest.raises(EntradaInvalida):
+        PC.calc_rlc(*malo)
+
+
+# ------------------------------------------------------------------ rectificador
+def _onda(fases, alfa_g, n=36000):
+    th = np.arange(n) * 2 * np.pi / n
+    x = (th - np.radians(alfa_g)) % (2 * np.pi)
+    if fases == 1:
+        return np.where(x < np.pi, 1.0, -1.0), th
+    i = np.zeros(n)
+    i[(x >= np.pi / 6) & (x < 5 * np.pi / 6)] = 1.0
+    i[(x >= 7 * np.pi / 6) & (x < 11 * np.pi / 6)] = -1.0
+    return i, th
+
+
+@pytest.mark.parametrize(("fases", "alfa"), [(1, 0), (3, 0), (3, 30), (1, 75)])
+def test_rectificador_contra_fft(fases, alfa):
+    res = PC.calc_rectificador_linea(str(fases), "1 A", str(alfa), v="230 V")
+    i, th = _onda(fases, alfa)
+    c1 = 2 * np.mean(i * np.exp(-1j * th))              # fasor de pico de la fundamental
+    i1 = abs(c1) / math.sqrt(2)
+    irms = math.sqrt(np.mean(i ** 2))
+    dpf = math.cos(np.angle(c1 * 1j))                   # referencia: tensión sen(θ) = Im(e^{jθ})
+    assert float(res.valor["I1_rms"]) == pytest.approx(i1, rel=1e-4)
+    assert float(res.valor["I_rms"]) == pytest.approx(irms, rel=1e-4)
+    assert float(res.valor["DPF"]) == pytest.approx(dpf, abs=1e-4)
+    assert float(res.valor["PF"]) == pytest.approx(i1 / irms * dpf, abs=1e-4)
+    assert res.valor["P"] is not None
+
+
+def test_rectificador_sin_id_no_da_absolutos():
+    res = PC.calc_rectificador_linea("3")
+    assert res.valor["I_rms"] is None and res.valor["P"] is None
+    assert float(res.valor["PF"]) == pytest.approx(3 / math.pi, abs=1e-30)
+
+
+@pytest.mark.parametrize("malo", [("2", "1 A"), ("3", "0 A"), ("3", "1 A", "180")])
+def test_rectificador_rechaza(malo):
+    with pytest.raises(EntradaInvalida):
+        PC.calc_rectificador_linea(*malo)
+
+
+# ------------------------------------------------------------------ armónicos y buck
+@pytest.mark.parametrize(("d", "n"), [("0.5", 1), ("0.25", 1), ("0.3", 3), ("0.5", 2), ("1", 1), ("0", 1)])
+def test_armonico_contra_fft(d, n):
+    N = 100000
+    x = np.zeros(N)
+    x[: int(round(float(d) * N))] = 7.0
+    c = 2 * abs(np.fft.rfft(x)[n]) / N
+    res = PC.calc_armonico_pulsos("7", d, str(n))
+    assert float(res.valor["amplitud_n"]) == pytest.approx(c, abs=1e-3)
+    assert float(res.valor["media"]) == pytest.approx(7 * float(d), abs=1e-30)
+
+
+def test_buck_caso_peor_dentro_del_rango_y_en_extremo():
+    # n = 2: |sen(2πD)| es máximo en D = 0,25 (dentro de [0,2; 0,4]) y en D = 0,75
+    r = PC.calc_buck_entrada_armonico("25 V", "50 V", "10 V", "10 W", "20 W", "2")
+    assert float(r.valor["D_peor"]) == pytest.approx(0.25, abs=1e-30)
+    assert r.sello.veredicto == "verificado"
+    # n = 1 con D ∈ [0,2; 0,25]: el máximo de sen(πD) está fuera; gana el extremo D = 0,25
+    r = PC.calc_buck_entrada_armonico("40 V", "50 V", "10 V", "10 W", "20 W", "1")
+    assert float(r.valor["D_peor"]) == pytest.approx(0.25, abs=1e-30)
+
+
+def test_buck_rechaza_v2_mayor_que_v1():
+    with pytest.raises(EntradaInvalida):
+        PC.calc_buck_entrada_armonico("5 V", "6 V", "10 V", "1 W", "2 W")
+
+
+# ------------------------------------------------------------------ carga de potencia constante
+def test_carga_potencia_constante_pendiente_por_diferencias():
+    r = PC.calc_carga_potencia_constante("50 W", "12 V")
+    I = 50 / 12
+    h = 1e-6
+    assert float(r.valor["rE"]) == pytest.approx((50 / (I + h) - 50 / (I - h)) / (2 * h), rel=1e-6)
+    with pytest.raises(EntradaInvalida):
+        PC.calc_carga_potencia_constante("50 W", "10 V", "2 ohm")      # R = −r_E: paralelo infinito
+    with pytest.raises(EntradaInvalida):
+        PC.calc_carga_potencia_constante("-1 W", "10 V")
+
+
+# ------------------------------------------------------------------ núcleo
+def test_nucleo_sin_entrehierro_y_entrehierro_nulo_coinciden():
+    a = MG.calc_nucleo("100 mm", "100 mm2", "2000", "0.3 T", "5")
+    b = MG.calc_nucleo("100 mm", "100 mm2", "2000", "0.3 T", "5", lg="0 m")
+    assert a.valor["L"] == b.valor["L"] and a.valor["ganancia_energia"] == 1
+    mu = 4e-7 * math.pi * 2000
+    assert float(a.valor["AL"]) == pytest.approx(mu * 100e-6 / 0.1, rel=1e-12)
+
+
+def test_nucleo_entrehierro_domina():
+    # con μr enorme la reluctancia es la del entrehierro: L → μ₀N²A/lg
+    r = MG.calc_nucleo("50 mm", "1 cm2", "1e9", "0.4 T", "100", lg="1 mm")
+    assert float(r.valor["L"]) == pytest.approx(4e-7 * math.pi * 100 ** 2 * 1e-4 / 1e-3, rel=1e-6)
+
+
+@pytest.mark.parametrize("extra", [dict(ag="10 mm2", dg="3 mm"), dict(lg="-1 mm"), dict(n="0")])
+def test_nucleo_rechaza(extra):
+    base = dict(le="10 mm", ae="10 mm2", mur="100", bsat="0.3 T")
+    base.update(extra)
+    with pytest.raises(EntradaInvalida):
+        MG.calc_nucleo(**base)
+
+
+# ------------------------------------------------------------------ métricas de transitorio
+def _rc(con_fuente: bool):
+    c = Circuit("rc")
+    c.add(Component("C1", "C", q("1 uF"), {"1": "a", "2": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}))
+    if con_fuente:
+        c.add(Component("V1", "V", q("5 V"), {"+": "b", "-": "0"}))
+    else:
+        c.add(Component("R2", "R", q("1 kohm"), {"1": "b", "2": "0"}))
+    return c
+
+
+def test_balance_rc_descarga_es_la_energia_inicial():
+    c = _rc(False)
+    sol = solve_transitorio([Tramo(c, Fr(0), None)], "C1", EstadoInicial("valor", Fr(10)))
+    b = TM.balance_energia(c, sol)
+    assert b.disipada == Fr(1, 2) * Fr(1, 10 ** 6) * 100                    # ½·C·V0²
+    e = TM.extremo(sol, "max")
+    assert float(e.valor) == pytest.approx(10.0) and e.en_frontera and float(e.t) == 0
+
+
+def test_balance_rechaza_fuentes():
+    c = _rc(True)
+    sol = solve_transitorio([Tramo(c, Fr(0), None)], "C1", EstadoInicial("valor", Fr(0)))
+    with pytest.raises(EntradaInvalida, match="fuentes"):
+        TM.balance_energia(c, sol)
+
+
+def test_lc_sin_perdidas_no_tiene_extremo_ni_balance():
+    c = Circuit("lc")
+    c.add(Component("C1", "C", q("1 uF"), {"1": "n", "2": "0"}))
+    c.add(Component("L1", "L", q("1 mH"), {"1": "n", "2": "0"}))
+    sol = solve_con_diodos([Tramo(c, Fr(0), None)], "L1", {}, EstadoInicial("valores", valores={"C1": Fr(1), "L1": Fr(0)}))
+    with pytest.raises(EntradaInvalida, match="no decae"):
+        TM.extremo(sol)
+    with pytest.raises(EntradaInvalida, match="no decae"):
+        TM.balance_energia(c, sol)
+
+
+def test_rlc_con_diodo_energia_contra_integral_numerica():
+    """Oráculo: ∫ v²/R dt con la solución cerrada de cada etapa (LC y luego RLC paralelo), por scipy."""
+    from scipy.integrate import quad
+    L, C, R, V0 = 1e-3, 1e-6, 5.0, 10.0
+    c = Circuit("rlcd")
+    c.add(Component("C1", "C", q("1 uF"), {"1": "n", "2": "0"}))
+    c.add(Component("L1", "L", q("1 mH"), {"1": "n", "2": "0"}))
+    c.add(Component("D1", "D", None, {"A": "0", "K": "m"}))
+    c.add(Component("R1", "R", q("5 ohm"), {"1": "m", "2": "n"}))
+    mod = {"D1": ModeloDiodo("D1", "IDEAL", Fr(0), Fr(0))}
+    sol = solve_con_diodos([Tramo(c, Fr(0), None)], "L1", mod, EstadoInicial("valores", valores={"C1": Fr(10), "L1": Fr(0)}))
+    b = TM.balance_energia(c, sol, mod)
+    # etapa 2 (desde v = 0, i_L = V0·√(C/L)): RLC paralelo; v(t) por la EDO lineal resuelta con matrices
+    i0 = V0 * math.sqrt(C / L)
+    A = np.array([[-1 / (R * C), -1 / C], [1 / L, 0.0]])
+    w, P = np.linalg.eig(A)
+    k = np.linalg.solve(P, np.array([0.0, i0]))
+    v = lambda t: float(np.real(P[0] @ (k * np.exp(w * t))))
+    e_num, _ = quad(lambda t: v(t) ** 2 / R, 0, 0.05, limit=400)
+    assert float(b.disipada) == pytest.approx(e_num, rel=1e-6)
+    assert float(b.disipada) == pytest.approx(0.5 * C * V0 ** 2, rel=1e-12)
+    pico = TM.extremo(sol, "abs")
+    assert float(pico.valor) == pytest.approx(i0, rel=1e-9)

@@ -13,12 +13,14 @@ import math
 import pytest
 
 from academic_core.domain.circuits.circuits import calc_dispositivos as Dsp
+from academic_core.domain.circuits.circuits import calc_potencia_conmutada as PC
 from tests.test_circuits_mit_ocw_6622_evaluaciones import _filtro
 
 CATALOGO = {
     "A10 |Hi(jw0)| = sqrt(1+Q0^2)": ("sqrt(1+Q0^2)", "PARCIAL: respuesta simbolica; la prueba elige Q0 y deduce L y C"),
     "A10 umbral Q0 < 0,92": ("pico < sqrt(2) si Q0 < 0,92", "PARCIAL: barrido de frecuencia y de Q0 en la prueba"),
-    "A10(b) rE = -40 ohm, R||rE = 1,02": ("1,02 ohm", "NO SOPORTADO: resistencia incremental negativa de carga de potencia constante (sin calculadora)"),
+    "A10(b) rE = -40 ohm": ("-40 ohm (Po = 10 W, Vx = 20 V)", "motor: calc_carga_potencia_constante"),
+    "A10(b) R||rE = 1,02": ("1,02 ohm", "PARCIAL: la R = 1 ohm es la respuesta del apartado (a) (Zo,max = 1 ohm), que la prueba da al motor"),
     "A2 zeta V2/V1 = D/(1-D)": ("D/(1-D)", "NO SOPORTADO en calc_dcdc (sin zeta); resuelto por el disparo periodico en test_circuits_mit_ocw_6622_assess02_zeta_motor.py"),
     "A4 inductor con toma": ("D/((1+N1/N2)D - N1/N2)", "NO SOPORTADO en calculadoras de dominio; (b) resuelto por el disparo periodico con transformador ideal en test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py"),
     "A3 transformador 3 devanados": ("I3 = (N3/R)(V1/N1+V2/N2)", "NO SOPORTADO: sin modelo de nucleo magnetico"),
@@ -48,7 +50,20 @@ def test_a10_umbral_de_q0_para_pico_menor_que_raiz_de_2_parcial():
     assert _pico(0.92) < math.sqrt(2) < _pico(0.93)                                   # oficial: Q0 < 0,92
 
 
+def test_a10_b_resistencia_incremental_de_la_carga():
+    r = PC.calc_carga_potencia_constante("10 W", "20 V")
+    assert r.sello.veredicto == "verificado"
+    assert float(r.valor["rE"]) == pytest.approx(-40.0, abs=0.5)                     # oficial: rE = -40 ohm
+
+
+def test_a10_b_paralelo_con_r_parcial():
+    r = PC.calc_carga_potencia_constante("10 W", "20 V", "1 ohm")                    # R = 1 ohm: respuesta de (a)
+    # oficial: R||rE = 1(-40)/(1-40) = 1,02 ohm; la cuenta impresa es esa y vale 1,0256: el 1,02 esta truncado,
+    # asi que la tolerancia es una unidad de la ultima cifra (no media)
+    assert float(r.valor["R_par_rE"]) == pytest.approx(1.02, abs=0.01)
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (0, 5) and len(CATALOGO) == 8
+    assert (len(ok), len(ns)) == (1, 4) and len(CATALOGO) == 9

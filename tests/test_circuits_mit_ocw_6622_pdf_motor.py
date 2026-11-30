@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import pytest
 
+from academic_core.domain.circuits.circuits import calc_potencia_conmutada as PC
 from academic_core.domain.circuits.circuits import convertidores as C
 
 CATALOGO = {
     "PS10.1 D y IL": ("D in [0,4; 0,5], IL in [5; 10] A", "motor: calc_dcdc (con Po: R = Vo^2/Po la calcula el motor)"),
     "PS9.1 Mc": ("Mc > 368 kA/s (Vin 15 V, Vo 10 V, L 6,8 uH)", "PARCIAL: f, C y R no los da el enunciado y los elige la prueba (Mc no depende de ellos)"),
-    "PS10.1 Ix,1 = 6,36 A, Iy,1 = 5 mA": ("armonico fundamental", "NO SOPORTADO: sin calculadora de armonicos"),
+    "PS10.1 Ix,1 = 6,36 A": ("caso peor del armonico fundamental de la corriente de entrada", "motor: calc_buck_entrada_armonico"),
+    "PS10.1 Iy,1 = 5 mA": ("requisito de rizado con un factor 3 de margen", "NO SOPORTADO: el requisito viene del ejemplo 26.1 de KPVS, no impreso"),
     "PS10.2 / PS10.3": ("separador EMI, asintotas de un filtro con parasitos", "NO SOPORTADO en este fichero: valores de Lf/Lc no impresos (KPVS)"),
 }
 
@@ -25,6 +27,14 @@ def test_ps10_1_ciclo_y_corriente_de_inductor(vin, po, d_of, il_of):
     r = C.calc_dcdc("buck", f"{vin} V", "500 kHz", "10 uH", "10 uF", None, vo="10 V", po=f"{po} W")
     assert float(r.valor["D"]) == pytest.approx(d_of, abs=1e-9)
     assert float(r.valor["IL"]) == pytest.approx(il_of, abs=1e-9)
+
+
+def test_ps10_1_armonico_fundamental_caso_peor():
+    r = PC.calc_buck_entrada_armonico("20 V", "25 V", "10 V", "50 W", "100 W", "1")
+    assert r.sello.veredicto == "verificado"
+    assert float(r.valor["D_peor"]) == pytest.approx(0.5, abs=1e-9)                # oficial: caso peor en D = 0,5
+    assert float(r.valor["IL_peor"]) == pytest.approx(10.0, abs=1e-9)              # oficial: e IL = 10 A
+    assert float(r.valor["Ix_n_peor"]) == pytest.approx(6.36, abs=0.01)            # oficial: Ix,1 = 6,36 A (2*10/pi = 6,366)
 
 
 def test_ps9_1_rampa_de_compensacion_minima_parcial():
@@ -37,4 +47,4 @@ def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
     par = [k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")]
-    assert (len(ok), len(par), len(ns)) == (1, 1, 2)
+    assert (len(ok), len(par), len(ns)) == (2, 1, 2)
