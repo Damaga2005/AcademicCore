@@ -41,6 +41,11 @@ POLITICA_ENUNCIADO = (
     "se te dan (mismo número y misma unidad o la misma cantidad con otro prefijo), todos ellos, y "
     "ningún número más. No resuelvas nada ni des resultados. Responde en español con un objeto JSON "
     "{\"texto\": \"…\"} y nada más.")
+POLITICA_TEORIA = (
+    "Explicas un concepto de teoría de circuitos o electrónica a un estudiante universitario, de forma breve y "
+    "correcta: definición, la fórmula principal con el significado de cada símbolo y cuándo vale. No resuelvas "
+    "ejercicios con números concretos ni inventes datos. Si no sabes la respuesta, dilo. Responde en español con un "
+    "objeto JSON {\"texto\": \"…\"} y nada más.")
 ESQUEMA_TEXTO = "circuits-tutor-texto/1"
 MAX_CONTEXTO_LLM = 7500
 
@@ -216,6 +221,31 @@ class CircuitTutorService:
                     "paso": None, "hipotesis": None, "parametros": []}
         return {"origen": "llm", "tipo": None, "verificada": True, "texto": texto,
                 "paso": None, "hipotesis": None, "parametros": []}
+
+    # -- teoría: primero el laboratorio; fuera de él, el modelo marcado como no verificado (2026-11-30) --
+    def teoria(self, tema: str, maximo: int = 6) -> dict:
+        """``{"origen": "laboratorio"|"llm"|"ninguno", "verificada": bool, "texto": …}``.
+
+        Busca en la teoría del laboratorio (``circuits.resolutor.teoria``: métodos, temas, catálogo de ecuaciones,
+        fichas de calculadoras). Si no encuentra nada y hay un modelo de lenguaje configurado, responde el modelo
+        con una política de solo-teoría y la respuesta va marcada como **no verificada por el motor**."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        if not isinstance(tema, str) or not tema.strip() or len(tema) > 500:
+            raise ValidationError("tema: texto de 1 a 500 caracteres")
+        try:
+            entradas = R.teoria(tema, maximo)
+        except Exception:  # noqa: BLE001 — una consulta sin palabras clave no es un error del alumno
+            entradas = []
+        if entradas:
+            return {"origen": "laboratorio", "verificada": True, "texto": R.teoria_texto(tema, maximo)}
+        if self.proveedor.metadata().available:
+            raw = self.proveedor.generate(LLMRequest(POLITICA_TEORIA, "", f"Pregunta del alumno: {tema}", ESQUEMA_TEXTO))
+            texto = texto_del_modelo(raw.raw_text) if raw.available else None
+            if texto:
+                return {"origen": "llm", "verificada": False,
+                        "texto": "⚠ Respuesta del modelo de lenguaje, NO verificada por el motor del laboratorio:\n" + texto}
+        return {"origen": "ninguno", "verificada": True,
+                "texto": f"El laboratorio no tiene teoría sobre «{tema}» y no hay un modelo de lenguaje configurado."}
 
     # -- variantes de enunciado (§16.5) --------------------------------------------------------
     def variante_enunciado(self, enunciado: str, datos: dict) -> dict:

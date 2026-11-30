@@ -2477,7 +2477,7 @@ class EngineeringPanel(QWidget):
                 netlist = self.eng.spice_netlist(self.project, self.circuit_name)
             except Exception:  # noqa: BLE001 — sin netlist, el diálogo empieza vacío
                 netlist = ""
-        ResolverDialog(self, self.eng, netlist).exec()
+        ResolverDialog(self, self.eng, netlist, getattr(self.app, "circuit_tutor", None)).exec()
 
     def _mason(self) -> None:
         """Los terminos de la regla de Mason del circuito (CI-CT-15)."""

@@ -26,8 +26,9 @@ _AYUDA_PIDE = ("Lo que se pide, separado por comas: V(n), V(a,b), I(R1), P(R1), 
 
 
 class ResolverDialog(QDialog):
-    def __init__(self, parent, servicio, netlist: str = ""):
+    def __init__(self, parent, servicio, netlist: str = "", tutor=None):
         super().__init__(parent)
+        self.tutor = tutor
         self.setWindowTitle("Resolver ejercicio / Teoría")
         self.servicio = servicio
         lay = QVBoxLayout(self)
@@ -101,6 +102,9 @@ class ResolverDialog(QDialog):
         if not tema:
             return
         try:
-            self.salida.setPlainText(self.servicio.teoria_texto(tema))
+            if self.tutor is not None:
+                self.salida.setPlainText(self.tutor.teoria(tema)["texto"])
+            else:
+                self.salida.setPlainText(self.servicio.teoria_texto(tema))
         except Exception as e:  # noqa: BLE001
             show_ui_error(self, e, "Teoría")

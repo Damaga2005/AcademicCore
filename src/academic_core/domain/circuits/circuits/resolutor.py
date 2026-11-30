@@ -914,7 +914,7 @@ def teoria(tema: str, maximo: int = 8) -> list:
     cand = []
     for t, peso, e in docs:
         hits = [w for w in palabras if esta(w, t)]
-        if hits:
+        if hits and len(hits) * 2 >= len(palabras):        # al menos la mitad de las palabras clave
             en_titulo = sum(1 for w in hits if esta(w, _norm(e.titulo)))
             s_ = sum(idf[w] for w in hits) * peso * (1.5 if len(hits) == len(palabras) else 1) * (1 + en_titulo)
             cand.append((s_, e))
