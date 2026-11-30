@@ -288,6 +288,13 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
     for p in _pedidos(pide):
         fm = re.fullmatch(r"(?i)\s*(.+?)\s*@\s*([0-9.eE+-]+\s*[kKmMG]?Hz)\s*", p)
         f_ac = fm.group(2) if fm else frecuencia
+        ma = re.fullmatch(r"(?i)\s*(Av|Zin|Zout)\s*\(\s*([^)]*)\)\s*", fm.group(1) if fm else p)
+        if ma:
+            if not f_ac:
+                raise EntradaInvalida(f"{ma.group(1)} necesita la frecuencia: {ma.group(1)}(…)@1kHz")
+            res.valores[p], res.respuestas[p] = _amplificador(c, ma.group(1).upper(),
+                                                             [a.strip() for a in ma.group(2).split(",")], f_ac, res, usados)
+            continue
         if f_ac and re.match(r"(?i)\s*[VIP]\s*\(", fm.group(1) if fm else p):
             res.valores[p], res.respuestas[p] = _alterna(c, fm.group(1) if fm else p, f_ac, res, usados)
             continue
@@ -456,6 +463,30 @@ def resolver_enunciado(texto: str, conexiones: str = "", **kw) -> Resolucion:
     return res
 
 
+def _circuito_ac(c: Circuit, excita: str | None = None, valor: str = "1") -> Circuit:
+    """Copia para el análisis en alterna: cada fuente vale su amplitud de alterna (``ac_mag``) o 0 si es solo de
+    continua; con ``excita``, solo esa fuente vale ``valor`` y todas las demás se anulan (superposición)."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    nuevo = Circuit(c.name)
+    for x in c.components:
+        if x.type.upper() in ("V", "I"):
+            unidad = "V" if x.type.upper() == "V" else "A"
+            params = {k: v for k, v in (x.parameters or {}).items() if k not in ("ac_mag",)}
+            if excita is not None:
+                mag = Decimal(valor) if x.ref == excita else Decimal(0)
+                params.pop("ac_phase", None)
+                params.pop("phase", None)
+            else:
+                am = (x.parameters or {}).get("ac_mag")
+                mag = Decimal(am.to_base()) if am is not None else Decimal(0)
+            nuevo.add(Component(x.ref, x.type, Quantity(mag, parse_unit(unidad)), dict(x.pins), params))
+        else:
+            nuevo.add(x)
+    nuevo.nets.update(c.nets)
+    return nuevo
+
+
 def _polar(z) -> str:
     import cmath
     w = complex(float(z.re), float(z.im))
@@ -470,7 +501,7 @@ def _alterna(c: Circuit, pedido: str, f: str, res: Resolucion, usados: list):
     que, args = m.group(1).upper(), [a.strip() for a in m.group(2).split(",") if a.strip()]
     if not any((x.parameters or {}).get("ac_mag") is not None for x in c.components):
         raise EntradaInvalida("ninguna fuente tiene amplitud de alterna: escribe V1 a 0 AC 10 0 (amplitud, fase)")
-    r = solve_ac(c, f.replace("hz", "Hz").replace("HZ", "Hz"))
+    r = solve_ac(_circuito_ac(c), f.replace("hz", "Hz").replace("HZ", "Hz"))
     if r.status.name != "SOLVED":
         raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
     if "FASORES" not in usados:
@@ -776,16 +807,7 @@ def _respuesta(c: Circuit, entrada: str, salida: str):
     fuente = next((x for x in c.components if x.type.upper() == "V" and entrada in x.pins.values()), None)
     if fuente is None:
         raise EntradaInvalida(f"no hay una fuente de tensión en el nodo {entrada}")
-    nuevo = Circuit(c.name)
-    for x in c.components:
-        if x.type.upper() in ("V", "I"):
-            params = {k: v for k, v in (x.parameters or {}).items() if k not in ("ac_mag", "ac_phase", "phase")}
-            if x.ref == fuente.ref:
-                params["ac_mag"] = Quantity(Decimal(1), parse_unit("V"))
-            nuevo.add(Component(x.ref, x.type, x.value, dict(x.pins), params))
-        else:
-            nuevo.add(x)
-    nuevo.nets.update(c.nets)
+    nuevo = _circuito_ac(c, excita=fuente.ref)
 
     def h(f: float) -> complex:
         r = solve_ac(nuevo, f"{f:.12e} Hz")
@@ -797,6 +819,42 @@ def _respuesta(c: Circuit, entrada: str, salida: str):
         zi = complex(float(vi.re), float(vi.im)) if vi is not None else 1 + 0j
         return zo / zi
     return h
+
+
+def _hz(f: str) -> float:
+    m = re.fullmatch(r"\s*([0-9.eE+-]+)\s*([kKmMG]?)Hz\s*", f)
+    return float(m.group(1)) * {"": 1, "k": 1e3, "K": 1e3, "m": 1e-3, "M": 1e6, "G": 1e9}[m.group(2)]
+
+
+def _amplificador(c: Circuit, que: str, args: list, f: str, res: Resolucion, usados: list):
+    import cmath
+    import math
+    usados.append("FASORES")
+    if que == "AV":
+        z = _respuesta(c, args[0], args[1])(_hz(f))
+        return z, (f"{abs(z):.6g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}° "
+                   f"({20 * math.log10(abs(z)) if abs(z) else float('-inf'):.4g} dB) a {f}")
+    from academic_core.domain.circuits.ac import solve_ac
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    a, b = args[0], (args[1] if len(args) > 1 else "0")
+    base = Circuit(c.name)
+    k = 9800
+    while any(x.ref == f"I{k}" for x in c.components):
+        k += 1
+    for x in c.components:
+        base.add(x)
+    base.add(Component(f"I{k}", "I", Quantity(Decimal(0), parse_unit("A")), {"+": a, "-": b}))
+    base.nets.update(c.nets)
+    nuevo = _circuito_ac(base, excita=f"I{k}")
+    r = solve_ac(nuevo, f.replace("hz", "Hz"))
+    if r.status.name != "SOLVED":
+        raise EntradaInvalida(f"el análisis en alterna no se resolvió: {r.status.name}")
+    va, vb = r.voltage_of(a), (r.voltage_of(b) if b != "0" else None)
+    z = complex(float(va.re), float(va.im)) - (complex(float(vb.re), float(vb.im)) if vb is not None else 0)
+    res.pasos.append(f"{que}({a},{b}) a {f}: 1 A de alterna inyectado entre {a} y {b}, demás fuentes de alterna anuladas; "
+                     f"Z = V/I.")
+    return z, f"{abs(z):.6g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}° Ω  (= {z.real:.6g} {'+' if z.imag >= 0 else '−'} j{abs(z.imag):.6g} Ω) a {f}"
 
 
 def _frecuencia(c: Circuit, que: str, args: list, res: Resolucion, usados: list):
