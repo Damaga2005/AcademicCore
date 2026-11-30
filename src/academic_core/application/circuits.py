@@ -748,12 +748,19 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         self._ngspice = None  # se descubre la primera vez que se contrasta (§B.6, CI-5)
 
     # -- 2026-11-30: entrada única para resolver ejercicios y consultar teoría -------------
-    def resolver_ejercicio(self, circuito, pide, simbolos: dict | None = None) -> dict:
+    def resolver_ejercicio(self, circuito, pide, simbolos: dict | None = None, **kw) -> dict:
         """Resuelve lo pedido de un circuito (netlist SPICE o ``Circuit``): ``{"respuestas", "pasos", "teoria",
         "avisos", "texto"}``. Pedidos: ``V(n)``, ``V(a,b)``, ``I(R1)``, ``P(R1)``, ``Thevenin(a,b)``,
         ``Norton(a,b)``, ``H(in,out)``, ``Z(a,b)``, ``EDO(in,out)``, ``Q`` (ver ``circuits.resolutor``)."""
         from academic_core.domain.circuits.circuits import resolutor as R
-        r = R.resolver(circuito, pide, simbolos)
+        r = R.resolver(circuito, pide, simbolos, **kw)
+        return {"respuestas": dict(r.respuestas), "pasos": list(r.pasos), "teoria": list(r.teoria),
+                "avisos": list(r.avisos), "texto": r.texto()}
+
+    def resolver_enunciado(self, texto: str, conexiones: str, **kw) -> dict:
+        """El enunciado en texto (valores y lo que se pide) más las conexiones del esquema (``R1 a b``…)."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        r = R.resolver_enunciado(texto, conexiones, **kw)
         return {"respuestas": dict(r.respuestas), "pasos": list(r.pasos), "teoria": list(r.teoria),
                 "avisos": list(r.avisos), "texto": r.texto()}
 

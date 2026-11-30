@@ -319,6 +319,65 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
     return res
 
 
+def resolver_enunciado(texto: str, conexiones: str, **kw) -> Resolucion:
+    """Resuelve un ejercicio a partir de su **enunciado en texto** y de las **conexiones** del esquema.
+
+    ``conexiones``: una línea por elemento con sus nodos y, si el enunciado no lo da, su valor
+    (``R1 a b``, ``R2 b 0``, ``V1 a 0``…). Del texto se leen los valores con nombre («R1 = 2 kΩ», «V1 vale
+    12 V») y lo que se pide («la potencia en R3» → ``P(R3)``, «la corriente por R1» → ``I(R1)``, «la tensión en
+    R2» → ``V`` entre sus nodos, «V_o» → ``V(o)``). La interpretación va al principio de ``pasos`` para que se
+    revise; un valor que falta, un conflicto o una petición que no se sabe traducir se rehúsan diciendo cuál."""
+    from academic_core.domain.circuits.exercises.enunciado import analiza
+    from academic_core.domain.circuits.units import parse_quantity
+    b = analiza(texto)
+    if b.conflictos:
+        raise EntradaInvalida("el enunciado da dos valores para: " + ", ".join(n for n, _v in b.conflictos))
+    valores = {}
+    for d in b.datos:
+        try:
+            valores[d.nombre.upper()] = str(parse_quantity(d.texto).to_base())
+        except Exception:   # noqa: BLE001
+            pass
+    lineas, nodos_de, interpretacion = [], {}, []
+    for linea in conexiones.strip().splitlines():
+        t = linea.split()
+        if not t or t[0].startswith(("*", ".")):
+            lineas.append(linea)
+            continue
+        ref = t[0].upper()
+        n_pines = 4 if ref[0] in "EGM" else 3 if ref[0] in "Q" else 2
+        pines = t[1:1 + n_pines]
+        resto = t[1 + n_pines:]
+        nodos_de[ref] = pines
+        if not resto and ref[0] in "RCLVI":
+            if ref not in valores:
+                raise EntradaInvalida(f"el enunciado no da el valor de {t[0]} y las conexiones tampoco")
+            resto = [valores[ref]]
+            interpretacion.append(f"  {t[0]} = {valores[ref]} (del enunciado)")
+        lineas.append(" ".join([t[0], *pines, *resto]))
+    nodos = {n for ps in nodos_de.values() for n in ps}
+    pedidos = []
+    for pet in b.pide:
+        m = re.fullmatch(r"([PIV])_(.+)", pet.magnitud)
+        if m and m.group(2).upper() in nodos_de:
+            ref = m.group(2).upper()
+            q = m.group(1)
+            ped = f"V({nodos_de[ref][0]},{nodos_de[ref][1]})" if q == "V" else f"{q}({ref})"
+        elif m and m.group(1) == "V" and m.group(2).lower() in {n.lower() for n in nodos}:
+            nodo = next(n for n in nodos if n.lower() == m.group(2).lower())
+            ped = f"V({nodo})"
+        else:
+            raise EntradaInvalida(f"no sé traducir «{pet.fragmento}» a un pedido: escríbelo como V(n), I(R1)…")
+        pedidos.append(ped)
+        interpretacion.append(f"  se pide «{pet.fragmento}» → {ped}")
+    if not pedidos:
+        raise EntradaInvalida("el enunciado no dice qué se pide (usa «calcula…», «halla…», «determina…»)")
+    res = resolver("\n".join(lineas), pedidos, **kw)
+    res.pasos.insert(0, "INTERPRETACIÓN DEL ENUNCIADO (revísala)\n" + "\n".join(interpretacion))
+    res.avisos += list(b.avisos)
+    return res
+
+
 _PREFIJOS = {"": 1, "p": "1e-12", "n": "1e-9", "u": "1e-6", "µ": "1e-6", "m": "1e-3", "k": "1e3"}
 
 
@@ -543,4 +602,4 @@ def teoria_texto(tema: str, maximo: int = 6) -> str:
     return "\n".join(out) if out else f"No encuentro teoría sobre «{tema}» en el laboratorio."
 
 
-__all__ = ["Resolucion", "resolver", "calcular", "calculadoras", "teoria", "teoria_texto", "EntradaTeoria", "METODOS", "TEMAS"]
+__all__ = ["Resolucion", "resolver", "resolver_enunciado", "calcular", "calculadoras", "teoria", "teoria_texto", "EntradaTeoria", "METODOS", "TEMAS"]
