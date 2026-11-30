@@ -131,4 +131,112 @@ def impedancia_entrada(circuito: Circuit, nodo: str, elemento: str, f) -> comple
     return vz / iz
 
 
-__all__ = ["Corte", "frecuencia_corte", "impedancia_entrada"]
+@dataclass(frozen=True)
+class ConstantesCA:
+    """Constantes de tiempo en circuito abierto (2026-11-30)."""
+
+    resistencias: dict      # ref del C → R que ve con los demás C abiertos (Ω, Decimal)
+    tau: dict               # ref del C → R·C (s)
+    suma: Decimal           # Σ τ
+    w_h: Decimal            # 1/Σ τ (rad/s): estimación de la frecuencia de corte superior
+    f_h: Decimal            # w_h/2π (Hz)
+    sello: str
+
+
+def _sin_condensadores(circuito: Circuit) -> Circuit:
+    """El circuito con los C abiertos, las fuentes V a 0 V y las fuentes I quitadas (abiertas)."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    c2 = Circuit(f"{circuito.name}·tca")
+    for x in circuito.components:
+        t = x.type.upper()
+        if t == "C" or t == "I":
+            continue
+        if t in _NO_LINEALES:
+            raise EntradaInvalida(f"{x.ref}: el método se aplica al circuito lineal de pequeña señal; "
+                                  f"sustituye los dispositivos por su modelo (g_m, r_o, …)")
+        if t == "L":
+            raise EntradaInvalida(f"{x.ref}: con bobinas el método de constantes en circuito abierto no aplica")
+        if t == "V":
+            c2.add(Component(x.ref, "V", Quantity(Decimal(0), parse_unit("V")), dict(x.pins)))
+            continue
+        c2.add(x)
+    c2.nets.update(circuito.nets)
+    return c2
+
+
+def _r_vista(base: Circuit, a: str, b: str, ref: str, con_tension: bool) -> Decimal:
+    """R entre ``a`` y ``b`` en ``base``: inyectando 1 A (o aplicando 1 V y leyendo la corriente)."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    c = Circuit(base.name)
+    for x in base.components:
+        c.add(x)
+    c.nets.update(base.nets)
+    letra, k = ("V" if con_tension else "I"), 9300
+    usados = {x.ref.upper() for x in base.components}
+    while f"{letra}{k}" in usados:
+        k += 1
+    prueba = f"{letra}{k}"
+    if con_tension:
+        c.add(Component(prueba, "V", Quantity(Decimal(1), parse_unit("V")), {"+": a, "-": b}))
+    else:
+        c.add(Component(prueba, "I", Quantity(Decimal(1), parse_unit("A")), {"+": a, "-": b}))
+    try:
+        sol = resolver_dc(c).solucion
+    except Exception as exc:
+        raise EntradaInvalida(f"{ref}: con los demás condensadores abiertos el circuito no tiene solución "
+                              f"({exc}); algún nudo solo se une al resto por condensadores") from exc
+    if con_tension:
+        i = Fraction(sol.corrientes[prueba])
+        if i == 0:
+            raise EntradaInvalida(f"{ref}: no circula corriente con 1 V: resistencia infinita")
+        r = -1 / i                       # la corriente +→− por la fuente sale del circuito por a
+        return Decimal(r.numerator) / Decimal(r.denominator)
+    v = sol.tensiones
+    r = Fraction(v.get(a, 0)) - Fraction(v.get(b, 0))
+    return Decimal(r.numerator) / Decimal(r.denominator)
+
+
+def constantes_tiempo_circuito_abierto(circuito: Circuit) -> ConstantesCA:
+    """Método de las constantes de tiempo en circuito abierto sobre un circuito lineal de pequeña señal.
+
+    Para cada condensador C_k: R_k es la resistencia entre sus bornes con los demás condensadores
+    abiertos, las fuentes independientes anuladas (V en corto, I abiertas) y las dependientes activas;
+    τ_k = R_k·C_k y ω_H ≈ 1/Σ τ_k. Es una **estimación** de la frecuencia de corte superior, no el −3 dB
+    exacto; `frecuencia_corte` da el exacto.
+
+    Segundo camino: cada R_k se calcula también aplicando 1 V y leyendo la corriente (V/I), y debe
+    coincidir con la de inyectar 1 A (exactas, en fracciones). Rehúsa dispositivos no lineales (pasa su
+    modelo de pequeña señal), bobinas y nudos unidos al resto solo por condensadores."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.circuits.contrato import con_precision
+    from academic_core.domain.circuits.circuits.transitorio_orden_n import almacenadores
+    from academic_core.domain.circuits.math.trig import decimal_pi
+    caps = {r: v for r, v in almacenadores(circuito).items() if v[0] == "C"}
+    if not caps:
+        raise EntradaInvalida("el circuito no tiene condensadores")
+    base = _sin_condensadores(circuito)
+    rs, taus, ok = {}, {}, True
+    with con_precision():
+        for ref, (_t, valor, (a, b)) in sorted(caps.items()):
+            r = _r_vista(base, a, b, ref, con_tension=False)
+            r2 = _r_vista(base, a, b, ref, con_tension=True)
+            ok = ok and abs(r - r2) <= abs(r) * Decimal("1e-40")
+            if r <= 0:
+                raise EntradaInvalida(f"{ref}: resistencia vista {r} Ω ≤ 0 (realimentación positiva): el método no aplica")
+            rs[ref] = r
+            taus[ref] = r * Decimal(valor.numerator) / Decimal(valor.denominator)
+        suma = sum(taus.values(), Decimal(0))
+        w = 1 / suma
+        f = w / (2 * decimal_pi())
+    sello = ("R por 1 A inyectado y por 1 V aplicado coinciden" if ok
+             else "DIFIERE: las R por 1 A y por 1 V no coinciden")
+    return ConstantesCA(rs, taus, suma, w, f, sello)
+
+
+__all__ = ["Corte", "ConstantesCA", "frecuencia_corte", "impedancia_entrada", "constantes_tiempo_circuito_abierto"]

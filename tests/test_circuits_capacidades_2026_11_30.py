@@ -225,3 +225,117 @@ def test_rlc_con_diodo_energia_contra_integral_numerica():
     assert float(b.disipada) == pytest.approx(0.5 * C * V0 ** 2, rel=1e-12)
     pico = TM.extremo(sol, "abs")
     assert float(pico.valor) == pytest.approx(i0, rel=1e-9)
+
+
+# ------------------------------------------------------------------ tanda 2 (6.012)
+from academic_core.domain.circuits.circuits import calc_dispositivos_fisica as FIS  # noqa: E402
+from academic_core.domain.circuits.circuits import dispositivos_ext as DX  # noqa: E402
+from academic_core.domain.circuits.circuits.barrido_dc import excursion_salida  # noqa: E402
+from academic_core.domain.circuits.circuits.respuesta_frecuencia import constantes_tiempo_circuito_abierto  # noqa: E402
+
+
+def _fuente_comun(gm="2 mS", ro="10 kohm"):
+    c = Circuit("fc")
+    c.add(Component("V1", "V", q("1 V"), {"+": "s", "-": "0"}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "s", "2": "g"}))
+    c.add(Component("C1", "C", q("1 pF"), {"1": "g", "2": "0"}))          # Cgs
+    c.add(Component("C2", "C", q("0.5 pF"), {"1": "g", "2": "d"}))        # Cgd
+    c.add(Component("G1", "G", q(gm), {"+": "0", "-": "d"}, {"cp": "g", "cn": "0"}))     # inversora: gm·vgs sale de d
+    c.add(Component("R2", "R", q(ro), {"1": "d", "2": "0"}))
+    c.add(Component("C3", "C", q("2 pF"), {"1": "d", "2": "0"}))          # carga
+    return c
+
+
+def test_tca_fuente_comun_contra_formulas_de_libro():
+    """R_gs = Rs; R_gd = Rs + R_L′ + gm·Rs·R_L′; R_L = R_L′ (forma cerrada del método, Sedra–Smith)."""
+    r = constantes_tiempo_circuito_abierto(_fuente_comun())
+    rs, rl, gm = 1e3, 1e4, 2e-3
+    assert float(r.resistencias["C1"]) == pytest.approx(rs, rel=1e-12)
+    assert float(r.resistencias["C2"]) == pytest.approx(rs + rl + gm * rs * rl, rel=1e-12)
+    assert float(r.resistencias["C3"]) == pytest.approx(rl, rel=1e-12)
+    assert r.sello.startswith("R por 1 A")
+
+
+def test_tca_es_cota_del_corte_exacto_en_un_polo_dominante():
+    """Con un único C la estimación es exacta: f_H = 1/(2πRC) coincide con el −3 dB de solve_ac."""
+    c = Circuit("rc")
+    c.add(Component("V1", "V", q("0 V"), {"+": "a", "-": "0"}, {"ac_mag": q("1 V")}))
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "b"}))
+    c.add(Component("C1", "C", q("1 nF"), {"1": "b", "2": "0"}))
+    r = constantes_tiempo_circuito_abierto(c)
+    assert float(r.f_h) == pytest.approx(1 / (2 * math.pi * 1e3 * 1e-9), rel=1e-12)
+
+
+def test_tca_rechaza_no_lineales_bobinas_y_nudos_flotantes():
+    c = _fuente_comun()
+    c.add(Component("L1", "L", q("1 uH"), {"1": "d", "2": "0"}))
+    with pytest.raises(EntradaInvalida, match="bobinas"):
+        constantes_tiempo_circuito_abierto(c)
+    c = Circuit("flota")
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "a", "2": "0"}))
+    c.add(Component("C1", "C", q("1 pF"), {"1": "a", "2": "x"}))
+    c.add(Component("C2", "C", q("1 pF"), {"1": "x", "2": "0"}))
+    with pytest.raises(EntradaInvalida):
+        constantes_tiempo_circuito_abierto(c)
+
+
+def _inversor_cmos():
+    from academic_core.domain.circuits.circuits.mos_componente import componente_mos
+    c = Circuit("inv")
+    c.add(Component("V1", "V", q("5 V"), {"+": "dd", "-": "0"}))
+    c.add(Component("V2", "V", q("2.5 V"), {"+": "i", "-": "0"}))
+    c.add(componente_mos("M1", "o", "i", "0", vt="1 V", mu_cox="100 uA/V2", w="2 um", l="1 um", lam="0.05"))
+    c.add(componente_mos("M2", "o", "i", "dd", polaridad="PMOS", vt="-1 V", mu_cox="100 uA/V2", w="2 um", l="1 um",
+                         lam="0.05"))
+    # carga simétrica (Thevenin de 2,5 V): fija la salida sin romper la simetría del inversor equilibrado
+    c.add(Component("R1", "R", q("100 kohm"), {"1": "o", "2": "dd"}))
+    c.add(Component("R2", "R", q("100 kohm"), {"1": "o", "2": "0"}))
+    return c
+
+
+def test_excursion_inversor_simetrico_contra_condicion_de_triodo():
+    """Bordes: el nMOS entra en triodo cuando V_out = V_in − V_T (con V_DS = V_out); se comprueba esa igualdad
+    en el borde inferior y la simetría del inversor equilibrado."""
+    r = excursion_salida(_inversor_cmos(), "V2", "o", ["M1", "M2"], desde="1.5", hasta="3.5")
+    assert (r.limita_min, r.limita_max) == ("M1", "M2")
+    vin_bajo = r.entrada_min if r.limita_min == "M1" else r.entrada_max
+    assert float(r.v_min) == pytest.approx(float(vin_bajo) - 1.0, abs=1e-6)
+    assert float(r.v_min + r.v_max) == pytest.approx(5.0, abs=1e-6)
+
+
+def test_excursion_rechaza_reposo_fuera_y_sin_salida_de_saturacion():
+    with pytest.raises(EntradaInvalida, match="reposo"):
+        excursion_salida(_inversor_cmos(), "V2", "o", ["M1"], desde="3", hasta="4")
+    with pytest.raises(EntradaInvalida, match="amplía"):
+        excursion_salida(_inversor_cmos(), "V2", "o", ["M1", "M2"], desde="2.499", hasta="2.501")
+
+
+def test_subumbral_geometria_igual_a_i0_dado():
+    a = DX.calc_mos_subumbral(None, "0.2 V", "0.5 V", "1.4", "0.026 V", w="5 um", l="0.5 um", mu="400 cm2/Vs",
+                              cox="8e-7 F/cm2", vdd="1.8 V")
+    i0 = 5 / 0.5 * 400e-4 * 8e-3 * 0.4 * 0.026 ** 2
+    assert float(a.valor["I0"]) == pytest.approx(i0, rel=1e-12)
+    b = DX.calc_mos_subumbral(f"{i0!r} A", "0.2 V", "0.5 V", "1.4", "0.026 V")
+    assert float(a.valor["ID"]) == pytest.approx(float(b.valor["ID"]), rel=1e-12)
+    assert float(a.valor["P"]) == pytest.approx(float(a.valor["ID"]) * 1.8, rel=1e-12)
+    with pytest.raises(EntradaInvalida):
+        DX.calc_mos_subumbral("1e-9 A", "0 V", "0.5 V", w="1 um", l="1 um", mu="1 cm2/Vs", cox="1e-7 F/cm2")
+    with pytest.raises(EntradaInvalida):
+        DX.calc_mos_subumbral(None, "0 V", "0.5 V", "1", w="1 um", l="1 um", mu="1 cm2/Vs", cox="1e-7 F/cm2")
+
+
+def test_bjt_base_corta_kT_frente_a_60mv_y_rediseno():
+    kw = dict(vbe="0.6 V", vbc="0 V", ni="1e10 cm-3")
+    a = FIS.calc_bjt_base_corta("1e18 cm-3", "1e17 cm-3", "1e16 cm-3", "0.5 um", "0.2 um", "20 cm2/s", "5 cm2/s", **kw)
+    b = FIS.calc_bjt_base_corta("1e18 cm-3", "1e17 cm-3", "1e16 cm-3", "0.5 um", "0.2 um", "20 cm2/s", "5 cm2/s",
+                                regla_60mv=True, **kw)
+    assert float(a.valor["n_B0"]) / float(b.valor["n_B0"]) == pytest.approx(math.exp(24) / 1e10, rel=1e-9)
+    assert float(a.valor["n_BW"]) == 0.0                                   # v_BC = 0: sin exceso en el colector
+    assert float(a.valor["beta_F"]) == pytest.approx((20 * 1e18 * 0.5) / (5 * 1e17 * 0.2), rel=1e-12)
+    c = FIS.calc_bjt_base_corta("1e18 cm-3", "1e17 cm-3", "1e16 cm-3", "0.5 um", "0.2 um", "20 cm2/s", "5 cm2/s",
+                                beta_objetivo="200", **kw)
+    nuevo = FIS.calc_bjt_base_corta(f"{float(c.valor['NDE_para_beta']) / 1e6!r} cm-3", "1e17 cm-3", "1e16 cm-3",
+                                    "0.5 um", "0.2 um", "20 cm2/s", "5 cm2/s", **kw)
+    assert float(nuevo.valor["beta_F"]) == pytest.approx(200, rel=1e-9)
+    with pytest.raises(EntradaInvalida):
+        FIS.calc_bjt_base_corta("0 cm-3", "1e17 cm-3", "1e16 cm-3", "1 um", "1 um", "1 cm2/s", "1 cm2/s")

@@ -604,3 +604,74 @@ def calc_poisson_tramos(dopado: str, xp: str, xn: str, eps_s: str | None = None,
                 f"{len(pts)} puntos, [{xp}, {xn}]", tr, ok,
                 "trapecios finos coinciden" if ok else "DIFIERE", "V/m/V",
                 hipotesis=("aproximación de vaciamiento",))
+
+
+# -------------------------------------------------- BJT de base corta desde los dopados (2026-11-30)
+registra(Calculadora(
+    "CI-CALC-bjt-base-corta", "dispositivos",
+    "BJT npn de regiones cortas: minoritarias en los bordes, δ_E, β_F ≈ 1/δ_E y dopado para un β",
+    (("NDE", "cm-3"), ("NAB", "cm-3"), ("NDC", "cm-3"), ("WE", "µm"), ("WB", "µm"), ("De", "cm2/s"), ("Dh", "cm2/s"),
+     ("vBE", "V"), ("vBC", "V"), ("beta_objetivo", "1")),
+    ("p_oE", "n_oB", "p_oC", "p_E", "n_B0", "n_BW", "p_C", "delta_E", "beta_F", "NDE_para_beta", "NAB_para_beta"),
+    "p_o = n_i²/N_D, n_o = n_i²/N_A; exceso en el borde = n_o·(e^{qV/kT} − 1) (o ×10^{V/60 mV}); "
+    "δ_E = (D_h·N_AB·W_B)/(D_e·N_DE·W_E); β_F ≈ 1/δ_E (sin recombinación en la base)",
+    "regiones cuasineutras cortas (W ≪ L: perfiles lineales, recombinación solo en los contactos óhmicos); "
+    "inyección baja; W_E y W_B son las anchuras cuasineutras",
+    "corrientes de difusión J_e = qD_e·n′(0⁺)/W_B y J_h = qD_h·p′(0⁻)/W_E en activa directa: β = J_e/J_h", "DE"))
+
+
+def calc_bjt_base_corta(nde: str, nab: str, ndc: str, we: str, wb: str, de: str, dh: str, *,
+                        vbe: str = "0 V", vbc: str = "0 V", ni: str | None = None, vt: str | None = None,
+                        regla_60mv: bool = False, beta_objetivo: str | None = None):
+    """Transistor npn de base y emisor cortos a partir de los dopados y las anchuras.
+
+    Concentraciones en cm⁻³ o m⁻³, anchuras con unidad (µm…), difusividades en cm²/s o m²/s; ``ni`` con
+    unidad (por defecto 1e10 cm⁻³) y ``vt`` (kT/q, por defecto 0,025 V). Con ``regla_60mv`` el factor de
+    los bordes es 10^{V/0,06 V} (la regla de 60 mV/década de 6.012) en vez de e^{V/V_T}."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-bjt-base-corta"]
+    NDE, NAB, NDC = (_leer(x, "concentracion", n) for x, n in ((nde, "NDE"), (nab, "NAB"), (ndc, "NDC")))
+    WE, WB = _leer(we, "longitud", "WE"), _leer(wb, "longitud", "WB")
+    De, Dh = _leer(de, "difusividad", "De"), _leer(dh, "difusividad", "Dh")
+    NI = _leer(ni, "concentracion", "ni") if ni is not None else _leer("1e10 cm-3", "concentracion", "ni")
+    VT = _q(vt, "V", "kT/q") if vt is not None else Decimal("0.025")
+    Vbe, Vbc = _q(vbe, "V", "vBE"), _q(vbc, "V", "vBC")
+    if min(NDE, NAB, NDC, WE, WB, De, Dh, NI, VT) <= 0:
+        raise EntradaInvalida("dopados, anchuras, difusividades, n_i y kT/q > 0")
+    tr = Traza()
+    with con_precision():
+        def factor(v: Decimal) -> Decimal:
+            return Decimal(10) ** (v / Decimal("0.06")) if regla_60mv else (v / VT).exp()
+        pE, nB, pC = NI * NI / NDE, NI * NI / NAB, NI * NI / NDC
+        fe, fc = factor(Vbe), factor(Vbc)
+        exE, exB0, exBW, exC = pE * (fe - 1), nB * (fe - 1), nB * (fc - 1), pC * (fc - 1)
+        delta = (Dh * NAB * WB) / (De * NDE * WE)
+        beta = 1 / delta
+        out = {"p_oE": pE, "n_oB": nB, "p_oC": pC, "p_E": exE, "n_B0": exB0, "n_BW": exBW, "p_C": exC,
+               "delta_E": delta, "beta_F": beta, "NDE_para_beta": None, "NAB_para_beta": None}
+        tr.anade("equilibrio", "p_o = n_i²/N_D, n_o = n_i²/N_A", despues=f"p_oE = {pE}, n_oB = {nB}, p_oC = {pC} m⁻³",
+                 motivo="acción de masas en cada región cuasineutra")
+        tr.anade("bordes", "n′ = n_o·(" + ("10^{V/60 mV}" if regla_60mv else "e^{V/V_T}") + " − 1)",
+                 despues=f"p′(0⁻) = {exE}, n′(0⁺) = {exB0}, n′(W_B) = {exBW}, p′(C) = {exC} m⁻³",
+                 motivo="ley de la unión en el borde de cada zona de carga espacial")
+        tr.anade("beta", "β_F ≈ 1/δ_E = (D_e·N_DE·W_E)/(D_h·N_AB·W_B)", despues=f"δ_E = {delta}, β_F = {beta}",
+                 motivo="la base corta no recombina: β lo fija la eficiencia de inyección del emisor")
+        if beta_objetivo is not None:
+            B = _num(beta_objetivo, "β objetivo")
+            if B <= 0:
+                raise EntradaInvalida("β objetivo > 0")
+            out["NDE_para_beta"] = NDE * B / beta
+            out["NAB_para_beta"] = NAB * beta / B
+            tr.anade("rediseño", "β ∝ N_DE/N_AB", despues=f"N_DE = {out['NDE_para_beta']} o N_AB = {out['NAB_para_beta']} m⁻³",
+                     motivo="subir el dopado del emisor (o bajar el de la base) sube β en la misma proporción")
+        # segundo camino: corrientes de difusión en activa directa (v_BC = 0: n′(W_B) = 0) con el mismo v_BE
+        f1 = factor(Vbe if Vbe > 0 else Decimal("0.6"))
+        je = Q_C * De * nB * (f1 - 1) / WB
+        jh = Q_C * Dh * pE * (f1 - 1) / WE
+        ok = abs(je / jh - beta) <= beta * _TOL
+    return _res(calc, "β_F ≈ 1/δ_E", out, f"NDE={nde}, NAB={nab}, WE={we}, WB={wb}", tr, ok,
+                "J_e/J_h de las corrientes de difusión en activa directa da el mismo β" if ok else "DIFIERE", "",
+                hipotesis=("regiones cortas", "inyección baja", "sin recombinación en la base"))
+
+
+__all__ += ["calc_bjt_base_corta"]

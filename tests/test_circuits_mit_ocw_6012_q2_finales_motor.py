@@ -41,8 +41,11 @@ CATALOGO = {
     ("final_spr01", "P5(a) VGG"): (OK, "entrada_para_salida sobre el amplificador complementario (componente_mos con muCox y W/L)"),
     ("final_spr01", "P5(b) Av"): (OK, "el modelo Gmo = 1,6 mS, Rout = 3,1 k que da el enunciado, con RS y RL, resuelto por resolver_dc"),
     ("final_spr01", "P5(b) Av con el modelo completo"): (DISC, "el circuito completo da -1,82 (gm con 1 + lambda VDS) frente a -1,2"),
-    ("final_spr01", "P5(c) fH"): (NS, "el enunciado pide constantes de tiempo en circuito abierto (4,4 GHz); el motor no tiene ese metodo (su -3 dB exacto es 4,77 GHz)"),
-    ("final_spr01", "P5(d) excursion"): (NS, "excursion del nodo de salida con triodo: sin entrada"),
+    ("final_spr01", "P5(c) tau Cgs, Cdb"): (OK, "constantes_tiempo_circuito_abierto sobre el modelo Gmo/Rout del enunciado con las C de los dispositivos"),
+    ("final_spr01", "P5(c) tau Cgd y fH"): (DISC, "la solucion usa tau_gd = Rs Cgd (1 + |Av|) (2,2 y 4,4 ps; fH 4,4 GHz); la R exacta del metodo es "
+                                                 "Rs + R'out + Gm Rs R'out (2,97 y 5,93 ps; fH 4,16 GHz)"),
+    ("final_spr01", "P5(d) quien limita y simetria"): (OK, "excursion_salida (gran senal): el nMOS limita la bajada y el pMOS la subida, simetricas"),
+    ("final_spr01", "P5(d) excursion"): (DISC, "la solucion linealiza (dVin = VT/(1+|Av|), |Av| = 1,2): 1,1 V; el punto de trabajo completo da 1,29 V"),
     # ---- Final otono 2005
     ("final_fall05", "P1 Av, Rin, fH"): (PAR, "I1 = 0,5 mA, R = 5 k e I2 = 1 mA son las respuestas de 1d y 1g que la prueba da al motor; Cmu1 + Cmu2 los suma la prueba"),
     ("final_fall05", "P2(c) VFB"): (OK, "calc_mos_estructura con phi_g=0,55 V"),
@@ -127,6 +130,63 @@ def test_final_spr01_p5b_ganancia_con_el_circuito_completo():
     assert -float(magnitude(sol.voltage_of("o"))) == pytest.approx(-1.2, abs=0.05)
 
 
+# P5(c): modelo de pequena senal del enunciado (Gmo = 1,6 mS, Rout = 3,1 k, sin corriente de puerta) con RS y RL y las
+# capacidades de los dos transistores: Cgs entre puerta y fuente (las fuentes estan en VDD y VSS: masa de senal), Cgd entre
+# puerta y salida (drenadores) y Cdb entre salida y masa.
+def _p5c():
+    from academic_core.domain.circuits.circuit import Circuit, Component
+    from academic_core.domain.circuits.units import parse_quantity as q
+    c = Circuit("p5c")
+    c.add(Component("V1", "V", q("1 V"), {"+": "s", "-": "0"}))                 # vs
+    c.add(Component("R1", "R", q("1 kohm"), {"1": "s", "2": "i"}))             # RS
+    c.add(Component("C1", "C", q("6 fF"), {"1": "i", "2": "0"}))               # Cgsn
+    c.add(Component("C2", "C", q("12 fF"), {"1": "i", "2": "0"}))              # Cgsp
+    c.add(Component("C3", "C", q("1 fF"), {"1": "i", "2": "o"}))               # Cgdn
+    c.add(Component("C4", "C", q("2 fF"), {"1": "i", "2": "o"}))               # Cgdp
+    c.add(Component("G1", "G", q("1.6 mS"), {"+": "0", "-": "o"}, {"cp": "i", "cn": "0"}))   # Gmo·vin
+    c.add(Component("R2", "R", q("3.1 kohm"), {"1": "o", "2": "0"}))           # Rout
+    c.add(Component("C5", "C", q("5 fF"), {"1": "o", "2": "0"}))               # Cdbn
+    c.add(Component("C6", "C", q("10 fF"), {"1": "o", "2": "0"}))              # Cdbp
+    c.add(Component("R3", "R", q("1 kohm"), {"1": "o", "2": "0"}))             # RL
+    return c
+
+
+def test_final_spr01_p5c_constantes_cgs_y_cdb():
+    from academic_core.domain.circuits.circuits.respuesta_frecuencia import constantes_tiempo_circuito_abierto
+    r = constantes_tiempo_circuito_abierto(_p5c())
+    assert r.sello.startswith("R por 1 A")
+    t = {k: float(v) * 1e12 for k, v in r.tau.items()}
+    assert t["C1"] == pytest.approx(6.0, abs=0.05)                              # oficial: tau_gsn = 6e-12 s
+    assert t["C2"] == pytest.approx(12.0, abs=0.05)                             # oficial: tau_gsp = 12e-12 s
+    assert t["C5"] == pytest.approx(3.8, abs=0.05)                              # oficial: tau_dbn = 3,8e-12 s
+    assert t["C6"] == pytest.approx(7.6, abs=0.05)                              # oficial: tau_dbp = 7,6e-12 s
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="DISCREPANCIA: la solucion aproxima tau_gd = Rs Cgd (1+|Av|); el metodo exacto da Rs + R'out + Gm Rs R'out")
+def test_final_spr01_p5c_constantes_cgd_y_fh():
+    from academic_core.domain.circuits.circuits.respuesta_frecuencia import constantes_tiempo_circuito_abierto
+    r = constantes_tiempo_circuito_abierto(_p5c())
+    assert float(r.tau["C3"]) * 1e12 == pytest.approx(2.2, abs=0.05)            # oficial: tau_gdn = 2,2e-12 s
+    assert float(r.tau["C4"]) * 1e12 == pytest.approx(4.4, abs=0.05)            # oficial: tau_gdp = 4,4e-12 s
+    assert float(r.f_h) / 1e9 == pytest.approx(4.4, abs=0.05)                   # oficial: fH = 4,4 GHz
+
+
+def test_final_spr01_p5d_quien_limita_la_excursion():
+    from academic_core.domain.circuits.circuits.barrido_dc import excursion_salida
+    r = excursion_salida(_complementario(), "V3", "o", ["M1", "M2"], desde="-3", hasta="3")
+    assert (r.limita_min, r.limita_max) == ("M1", "M2")                         # oficial: el nMOS limita la bajada, el pMOS la subida
+    assert float(r.v_max) == pytest.approx(-float(r.v_min), abs=1e-9)          # oficial: «complete symmetry»
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="DISCREPANCIA: la solucion linealiza con |Av| = 1,2 (1,1 V); en gran senal el motor da 1,29 V")
+def test_final_spr01_p5d_excursion():
+    from academic_core.domain.circuits.circuits.barrido_dc import excursion_salida
+    r = excursion_salida(_complementario(), "V3", "o", ["M1", "M2"], desde="-3", hasta="3")
+    assert float(r.excursion) == pytest.approx(1.1, abs=0.05)                   # oficial: Vswing = 2 x 0,55 = 1,1 V
+
+
 # ============================== Final otono 2005 ==============================
 def test_final_fall05_p1_ganancia_rin_y_ancho_de_banda_parcial():
     """PARCIAL (ver CATALOGO): el diseño (I1, R, I2) son las respuestas de 1d y 1g y se dan al motor."""
@@ -154,5 +214,5 @@ def test_final_fall05_p2e_tiempo_de_transito():
 
 def test_catalogo_cuenta_honestamente():
     n = {k: sum(1 for v in CATALOGO.values() if v[0] == k) for k in (OK, DISC, NS, PAR)}
-    assert len(CATALOGO) == sum(n.values()) == 13
-    assert (n[OK], n[DISC], n[NS], n[PAR]) == (6, 2, 4, 1)
+    assert len(CATALOGO) == sum(n.values()) == 15
+    assert (n[OK], n[DISC], n[NS], n[PAR]) == (8, 4, 2, 1)

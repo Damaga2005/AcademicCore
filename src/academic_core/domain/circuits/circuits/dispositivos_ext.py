@@ -1206,16 +1206,36 @@ registra(Calculadora(
     "profunda con N = n y U_T = V_T", "DE"))
 
 
-def calc_mos_subumbral(i0: str, vgs: str, vt: str, n: str = "1.5", vt_termica: str = "0.025852 V"):
-    """§9.5.2: la rama exponencial de corte, ``I_D = I0·e^{(V_GS−V_t)/(n·V_T)}``."""
+def calc_mos_subumbral(i0: str | None, vgs: str, vt: str, n: str = "1.5", vt_termica: str = "0.025852 V", *,
+                       w: str | None = None, l: str | None = None, mu: str | None = None, cox: str | None = None,
+                       vdd: str | None = None):
+    """§9.5.2: la rama exponencial de corte, ``I_D = I0·e^{(V_GS−V_t)/(n·V_T)}``.
+
+    2026-11-30: ``I0`` puede salir de la geometría y el proceso, como en los apuntes de 6.012:
+    I0 = (W/L)·μ·C*ox·(n − 1)·V_T² (``w``, ``l``, ``mu`` en cm²/V·s o m²/V·s, ``cox`` en F/cm² o F/m²;
+    ``i0=None``). Con ``vdd``, también la potencia estática P = I_D·V_DD."""
     from decimal import localcontext
 
     from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_operating_point
     calc = CALC["CI-CALC-mos-subumbral"]
-    I0 = _q(i0, "A", "I0")
     Vgs, Vt = _q(vgs, "V", "VGS"), _q(vt, "V", "Vt")
     N = _num(n, "n")
     VT = _q(vt_termica, "V", "V_T")
+    geometria = (w, l, mu, cox)
+    if i0 is None:
+        if any(x is None for x in geometria):
+            raise EntradaInvalida("sin I0 hay que dar W, L, μ y C*ox")
+        from academic_core.domain.circuits.circuits.semiconductores import _leer
+        W, Lc = _leer(w, "longitud", "W"), _leer(l, "longitud", "L")
+        Mu, Cx = _leer(mu, "movilidad", "μ"), _leer(cox, "capacidad_area", "C*ox")
+        if min(W, Lc, Mu, Cx) <= 0 or N <= 1:
+            raise EntradaInvalida("W, L, μ, C*ox > 0 y n > 1 (con n = 1 el prefactor (n − 1) se anula)")
+        with con_precision():
+            I0 = W / Lc * Mu * Cx * (N - 1) * VT * VT
+    else:
+        if any(x is not None for x in geometria):
+            raise EntradaInvalida("da I0 o la geometría (W, L, μ, C*ox), no las dos cosas")
+        I0 = _q(i0, "A", "I0")
     if I0 <= 0 or VT <= 0 or Vt <= 0:
         raise EntradaInvalida("I0 > 0, V_t > 0 y V_T > 0")
     if N < 1:
@@ -1257,9 +1277,17 @@ def calc_mos_subumbral(i0: str, vgs: str, vt: str, n: str = "1.5", vt_termica: s
     if (Vt - Vgs) < 4 * N * VT:
         avisos = ("V_GS a menos de 4·n·V_T del umbral: es inversión moderada, donde ni la "
                   "exponencial ni el modelo cuadrático valen (el EKV sí)",)
+    P = None
+    if vdd is not None:
+        Vdd = _q(vdd, "V", "VDD")
+        if Vdd <= 0:
+            raise EntradaInvalida("VDD > 0")
+        with con_precision():
+            P = i_d * Vdd
     return _res(calc, "I_D = I0·e^{(V_GS−V_t)/(n·V_T)}",
-                {"ID": i_d, "S": S, "gm": gm, "gm_ID": gm_id, "decadas_bajo_Vt": decadas},
-                f"I0={i0}, VGS={vgs}, Vt={vt}, n={n}, VT={vt_termica}", tr, ok, det, "A",
+                {"ID": i_d, "S": S, "gm": gm, "gm_ID": gm_id, "decadas_bajo_Vt": decadas, "I0": I0, "P": P},
+                f"I0={i0 if i0 is not None else 'de W/L, μ, C*ox'}, VGS={vgs}, Vt={vt}, n={n}, VT={vt_termica}",
+                tr, ok, det, "A",
                 hipotesis=("V_GS < V_t", "V_DS ≫ V_T (el factor 1 − e^{−V_DS/V_T} ≈ 1)",
                            "I0 dado: no se ajusta a la rama cuadrática") + avisos)
 

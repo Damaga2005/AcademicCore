@@ -27,7 +27,7 @@ CATALOGO = {
     "P3(b) Rin2 = 2,5 k, Gm2 = 40 mS, Rout2 = 50 k": ("rpi, gm, ro", "motor: parametros_de_polarizacion + equivalente_literal"),
     "P3(c) Ai = 100": ("Ai = Gmo2 Rin2 = 100", "DISCREPANCIA: el circuito completo da 93,3 (la aproximacion impresa sobreestima un 7 %; xfail estricto)"),
     "P2": ("BiCMOS: potencia, RD, excursion", "NO SOPORTADO: margen de modo comun y excursion del diferencial sin entrada del motor"),
-    "P5": ("CMOS: VGG, ganancia, ancho de banda por constantes de tiempo, excursion", "NO SOPORTADO: no revisado en esta tanda"),
+    "P5": ("CMOS: VGG, ganancia, ancho de banda por constantes de tiempo, excursion", "EN OTRO FICHERO: test_circuits_mit_ocw_6012_q2_finales_motor.py (final_spr01 P5(a)-(d))"),
     "P1, P4": ("graficas y tabla cualitativa", "NO SOPORTADO"),
 }
 
@@ -103,4 +103,4 @@ def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     di = [k for k, v in CATALOGO.items() if v[1].startswith("DISCREPANCIA")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(di), len(ns)) == (3, 1, 3) and len(CATALOGO) == 7
+    assert (len(ok), len(di), len(ns)) == (3, 1, 2) and len(CATALOGO) == 7
