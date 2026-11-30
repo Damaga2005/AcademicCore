@@ -621,6 +621,13 @@ QScrollArea[objectName="PageScroll"], QScrollArea[objectName="PageScroll"] > QWi
 QFrame[objectName="Panel"] {{
     background: {t.card}; border: 1px solid {t.hairline}; border-radius: {t.radius_md}px;
 }}
+QFrame[objectName="SubjectCard"] {{
+    background: {t.card}; border: 1px solid {t.hairline}; border-radius: {t.radius_lg}px;
+}}
+QFrame[objectName="SubjectCard"]:hover {{ border-color: {t.accent}; }}
+QFrame[objectName="SubjectCard"]:focus {{ border: 2px solid {t.accent}; }}
+QLabel[role="card-title"] {{ color: {t.ink}; font-size: {t.font_body}px; font-weight: 600; }}
+QLabel[role="card-meta"] {{ color: {t.secondary}; font-size: {t.font_caption}px; }}
 QFrame[objectName="PanelHeader"] {{
     background: {t.card_header}; border-bottom: 1px solid {t.hairline};
     border-top-left-radius: {t.radius_md}px; border-top-right-radius: {t.radius_md}px;
