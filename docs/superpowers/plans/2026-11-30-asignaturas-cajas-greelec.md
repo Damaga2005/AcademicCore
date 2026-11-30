@@ -27,6 +27,7 @@
 - Modify: `src/academic_core/ui/main_window.py` (menú *Ir*)
 - Modify: `src/academic_core/ui/shell.py` (tooltip)
 - Modify: `src/academic_core/ui/dashboard.py` (texto del botón)
+- Modify: `tests/test_product_dashboard.py:91`, `tests/test_product_navigation.py:31`, `tests/test_ux_routes.py:48`, `tests/test_ux_shell.py:126`
 - Test: `tests/test_subjects_routes.py` (nuevo)
 
 **Interfaces:**
@@ -113,6 +114,18 @@ En `src/academic_core/ui/dashboard.py`:
 self.continue_button.setText("Abrir Asignaturas")
 ```
 (su acción `("route", "learn/subject/summary")` se deja como está: ese botón abre el resumen de la asignatura contextual.)
+
+Actualizar también los tests que fijan las etiquetas antiguas (mismo commit):
+```python
+# tests/test_product_dashboard.py:91
+    assert dash.continue_button.text() == "Abrir Asignaturas"
+# tests/test_product_navigation.py:31
+    for expected in ("Inicio", "Asignaturas", "Practicar", "Circuitos electrónicos", "Ajustes"):
+# tests/test_ux_routes.py:48
+    assert [t for t, _ in subject] == ["Asignaturas", "Circuitos I", "Notas"]
+# tests/test_ux_shell.py:126
+    assert win.subject_header.crumb_texts == ["Asignaturas", item.text(0), "Notas"]
+```
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -603,6 +616,7 @@ git commit -m "feat(ux): rejilla de Asignaturas con filtros por curso y estado v
 - Modify: `src/academic_core/ui/main_window.py`
 - Modify: `tests/test_one_page_per_route.py`
 - Modify: `tests/test_shell_navtree.py`
+- Modify: `tests/test_no_horizontal_overflow.py:46`, `tests/test_product_navigation.py:40`
 
 **Interfaces:**
 - Consumes: `SubjectsView(queries)`, `routes.resolve`, `AcademicMainWindow._select_subject`, `navigate_to`.
@@ -619,7 +633,14 @@ def test_twentyone_routes_resolve_to_twentyone_distinct_pages(qtbot, tmp_path):
     pages = [win._pages[r.target] for r in routes.ROUTES]
     assert len({id(p) for p in pages}) == 21
 ```
-Cambiar el test existente `test_twenty_routes_resolve_to_twenty_distinct_pages` para que compruebe 21 (o eliminarlo y dejar solo el nuevo).
+Cambiar el test existente `test_twenty_routes_resolve_to_twenty_distinct_pages` para que compruebe 21 (o eliminarlo y dejar solo el nuevo). Actualizar también:
+```python
+# tests/test_no_horizontal_overflow.py:45-46
+def test_the_inventory_is_the_21_routes():
+    assert len(routes.ROUTES) == 21
+# tests/test_product_navigation.py:40
+    assert win.tabs.count() == before == 21  # one page per route (§8.0)
+```
 
 Añadir a `tests/test_shell_navtree.py`:
 ```python
@@ -659,7 +680,7 @@ Expected: todos pasan.
 
 Run:
 ```bash
-pytest -q tests/test_theme_no_hex.py tests/test_theme_contrast.py tests/test_ux_certification.py tests/test_layout_defects.py tests/test_ui_components.py
+pytest -q tests/test_theme_no_hex.py tests/test_theme_contrast.py tests/test_ux_certification.py tests/test_layout_defects.py tests/test_ui_components.py tests/test_no_horizontal_overflow.py tests/test_product_navigation.py tests/test_product_dashboard.py tests/test_ux_routes.py tests/test_ux_shell.py
 ```
 Expected: todos pasan. Si `test_ux_certification` falla por la página nueva, ajustar solo lo que comprueba la cuenta de páginas; no relajar aserciones de comportamiento.
 
