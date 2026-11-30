@@ -78,6 +78,66 @@ METODOS = {
 
 #: Temas de teoría conceptual (explicación de aula) que no son un método de resolución.
 TEMAS = {
+    "KIRCHHOFF": ("Leyes de Kirchhoff",
+                  "KCL (corrientes): la suma de corrientes que entran en un nodo es cero, porque la carga no se "
+                  "acumula en un nodo. KVL (tensiones): la suma de tensiones a lo largo de cualquier lazo cerrado es "
+                  "cero, porque la tensión es una diferencia de potencial. Con la ley de cada elemento (Ohm, "
+                  "i = C dv/dt, v = L di/dt) bastan para plantear cualquier circuito."),
+    "DIVISORES": ("Divisores de tensión y de corriente",
+                  "En serie la tensión se reparte en proporción a las resistencias: V_k = V·R_k/ΣR. En paralelo la "
+                  "corriente se reparte en proporción a las conductancias: I_k = I·G_k/ΣG (con dos ramas, "
+                  "I_1 = I·R_2/(R_1 + R_2)). Solo valen si no hay otra carga conectada en el punto intermedio."),
+    "POTENCIA_AC": ("Potencia en alterna",
+                    "Con fasores eficaces V e I: potencia compleja S = V·I* = P + jQ. P = V·I·cos φ (activa, W) es la "
+                    "que se consume de verdad; Q = V·I·sen φ (reactiva, var) va y viene entre fuente y L/C; |S| = V·I "
+                    "(aparente, VA). El factor de potencia es cos φ = P/|S|; se corrige añadiendo condensadores en "
+                    "paralelo con una carga inductiva."),
+    "TRIFASICA": ("Sistemas trifásicos",
+                  "Tres tensiones iguales desfasadas 120°. En estrella, V_línea = √3·V_fase e I_línea = I_fase; en "
+                  "triángulo, V_línea = V_fase e I_línea = √3·I_fase. La potencia de una carga equilibrada es "
+                  "P = √3·V_L·I_L·cos φ, y la potencia instantánea total es constante."),
+    "TRANSFORMADOR": ("Transformador ideal",
+                      "Sin pérdidas ni dispersión: v_2/v_1 = N_2/N_1 e i_2/i_1 = −N_1/N_2 (potencia que entra = potencia "
+                      "que sale). Una impedancia en el secundario se ve en el primario multiplicada por (N_1/N_2)². "
+                      "El transformador real añade la inductancia magnetizante, la dispersión y las pérdidas."),
+    "DIODO": ("Diodo y rectificadores",
+              "El diodo conduce en directa (I = I_S·(e^{V/(nV_T)} − 1), unos 0,7 V en silicio) y bloquea en inversa. "
+              "Modelos de examen: ideal (corto/abierto), con V_γ y con V_γ + R_s. Se resuelve suponiendo un estado, "
+              "calculando y comprobando (I > 0 si conduce, V < V_γ si no). Un rectificador de media onda da V_dc = "
+              "V_p/π; uno de onda completa, 2V_p/π; con un condensador de filtro, rizado ≈ I/(f·C)."),
+    "BJT": ("Transistor bipolar (BJT): regiones",
+            "Corte: las dos uniones en inversa, I_C ≈ 0. Activa directa: B-E en directa (V_BE ≈ 0,7 V) y B-C en "
+            "inversa, I_C = β·I_B (amplifica). Saturación: las dos uniones en directa, V_CE ≈ 0,2 V (interruptor "
+            "cerrado). Para polarizar se fija el punto Q en activa y se comprueba V_CE > V_CE,sat."),
+    "MOSFET": ("Transistor MOS: regiones",
+               "Corte: V_GS < V_T, I_D = 0. Óhmica (triodo): V_DS < V_GS − V_T, I_D = K[(V_GS − V_T)V_DS − V_DS²/2], "
+               "se comporta como resistencia. Saturación: V_DS ≥ V_GS − V_T, I_D = (K/2)(V_GS − V_T)²(1 + λV_DS), es "
+               "la región de amplificación. Se supone una región, se calcula y se comprueba la desigualdad."),
+    "PEQUENA_SENAL": ("Modelo en pequeña señal",
+                      "Alrededor del punto Q, cada dispositivo se sustituye por su modelo lineal: BJT con g_m = I_C/V_T, "
+                      "r_π = β/g_m y r_o = V_A/I_C; MOS con g_m = √(2K·I_D) y r_o = 1/(λI_D). Las fuentes de continua se "
+                      "anulan y los condensadores grandes son cortos; así se calculan ganancia, R_in y R_out."),
+    "REALIMENTACION": ("Realimentación negativa",
+                       "Con ganancia en lazo abierto A y factor de realimentación β, la ganancia en lazo cerrado es "
+                       "A_f = A/(1 + Aβ) ≈ 1/β si Aβ ≫ 1: depende solo de la red de realimentación. A cambio de ganancia "
+                       "se gana ancho de banda (×(1 + Aβ)), linealidad y estabilidad frente a A, y se modifican R_in y R_out."),
+    "FILTROS": ("Filtros pasivos",
+                "Un RC paso bajo tiene H = 1/(1 + jωRC) y corte f_c = 1/(2πRC): −3 dB y −20 dB/década por encima. "
+                "El paso alto es el dual (H = jωRC/(1 + jωRC)). Con RLC salen filtros de segundo orden (−40 dB/década) "
+                "con resonancia y factor de calidad; el paso banda tiene ancho de banda f_0/Q."),
+    "OSCILADORES": ("Osciladores: criterio de Barkhausen",
+                    "Un amplificador con realimentación positiva oscila a la frecuencia en que la ganancia de lazo vale "
+                    "A·β = 1: módulo 1 y fase 0° (o 360°). Para que arranque se diseña |Aβ| algo mayor que 1, y una no "
+                    "linealidad (saturación, limitador) fija la amplitud. Ejemplos: Wien (f = 1/(2πRC), A = 3), "
+                    "desplazamiento de fase, Colpitts, Hartley, cristal."),
+    "SEGUNDO_ORDEN": ("Respuesta de segundo orden",
+                      "s² + 2ζω₀s + ω₀² = 0. Con ζ > 1 (sobreamortiguado) dos exponenciales; con ζ = 1 (crítico) la "
+                      "más rápida sin sobreimpulso; con ζ < 1 (subamortiguado) oscila a ω_d = ω₀√(1 − ζ²) con "
+                      "sobreimpulso e^(−πζ/√(1−ζ²)). En un RLC serie ζ = (R/2)√(C/L)."),
+    "TELLEGEN": ("Teorema de Tellegen y conservación de la potencia",
+                 "En cualquier circuito que cumpla KCL y KVL, Σ v_k·i_k = 0 sobre todas las ramas (con el mismo convenio "
+                 "de signos): la potencia que entregan las fuentes es la que absorben los demás elementos. Es la "
+                 "comprobación de balance que el motor hace en cada punto de trabajo."),
     "BUCK": ("Convertidor reductor (buck)",
              "El interruptor conecta la bobina a la entrada durante D·T y la deja en rueda libre por el diodo el resto "
              "del periodo. En régimen permanente la tensión media en la bobina es cero (balance de voltios-segundo): "
