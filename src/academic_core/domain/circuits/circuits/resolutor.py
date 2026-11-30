@@ -1,0 +1,462 @@
+# SPDX-License-Identifier: MIT
+"""Entrada única del motor de Circuitos: resolver un ejercicio y explicar la teoría (2026-11-30).
+
+Tres funciones, pensadas para quien usa el laboratorio y no sabe qué módulo llamar:
+
+* :func:`resolver` — un circuito (netlist SPICE o ``Circuit``) y lo que se pide (``"V(b)"``, ``"I(R1)"``,
+  ``"P(R1)"``, ``"Thevenin(a,b)"``, ``"Norton(a,b)"``, ``"H(in,out)"``, ``"Z(a,b)"``, ``"EDO(in,out)"``, ``"Q"``).
+  El motor elige el método (serie-paralelo, nodos, mallas, MNA, Thévenin; MNA simbólico para H, Z y EDO;
+  punto de trabajo no lineal con diodos o transistores) y devuelve las respuestas, los pasos y la teoría
+  del método usado.
+* :func:`teoria` — una pregunta o un tema («Thévenin», «qué es el factor de calidad»): las leyes del
+  catálogo de ecuaciones, las fichas de las calculadoras y los métodos que encajan, con su fórmula, su
+  validez y cómo se comprueba.
+* :func:`calcular` — una calculadora por su id o por un tema, con sus datos (``calcular("rlc", r="10 ohm", …)``).
+
+No añade física nueva: encamina hacia lo que ya resuelve el motor y junta su explicación.
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import pkgutil
+import re
+from dataclasses import dataclass, field
+
+from academic_core.domain.circuits.circuit import Circuit
+from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+
+# --------------------------------------------------------------------------- teoría de los métodos
+
+METODOS = {
+    "SERIE_PARALELO": ("Reducción serie-paralelo",
+                       "Resistencias en serie se suman (R = R1 + R2); en paralelo se suman las conductancias "
+                       "(1/R = 1/R1 + 1/R2). Con una sola fuente y una red que se reduce así, no hace falta plantear "
+                       "ecuaciones: se reduce, se calcula la corriente total y se reparte con divisores de tensión "
+                       "(V_k = V·R_k/ΣR) y de corriente (I_k = I·G_k/ΣG)."),
+    "NODAL": ("Método de nodos",
+              "Se toma un nodo de referencia y se escribe la ley de Kirchhoff de corrientes (KCL) en cada uno de los "
+              "demás: Σ (V_i − V_j)/R_ij = corriente de las fuentes que entran. Salen N−1 ecuaciones lineales en las "
+              "tensiones de nodo. Conviene cuando hay pocos nodos y fuentes de corriente."),
+    "MALLAS": ("Método de mallas",
+               "Se asigna una corriente a cada malla y se escribe la ley de Kirchhoff de tensiones (KVL): la suma de "
+               "caídas R·I en la malla iguala a las fuentes de tensión. Salen tantas ecuaciones como mallas. Conviene "
+               "cuando hay pocas mallas y fuentes de tensión."),
+    "MNA": ("Análisis nodal modificado (MNA)",
+            "Nodos más una incógnita de corriente por cada fuente de tensión (y por cada elemento que la necesite: "
+            "op-amp ideal, fuentes controladas por corriente). Es el método general: vale para cualquier red lineal "
+            "y es el que usan los simuladores tipo SPICE."),
+    "THEVENIN": ("Teorema de Thévenin",
+                 "Cualquier red lineal vista desde dos terminales equivale a una fuente V_Th en serie con R_Th. "
+                 "V_Th es la tensión en vacío entre los terminales; R_Th es la resistencia vista con las fuentes "
+                 "independientes anuladas (V en corto, I abiertas), o V_Th/I_cc. Norton es el dual: I_N = V_Th/R_Th "
+                 "en paralelo con R_Th."),
+    "NORTON": ("Teorema de Norton",
+               "La red lineal vista desde dos terminales equivale a una fuente de corriente I_N (la de cortocircuito) "
+               "en paralelo con R_N = R_Th. Se pasa de Thévenin a Norton con I_N = V_Th/R_Th."),
+    "MNA_SIMBOLICO": ("MNA simbólico y función de transferencia",
+                      "Cada elemento pasa a su impedancia en s (R, sL, 1/(sC)) y se resuelve el MNA con polinomios: "
+                      "H(s) = V_salida/V_entrada es un cociente de polinomios en s. Sus raíces son ceros y polos; "
+                      "con s = jω da la respuesta en frecuencia."),
+    "EDO": ("Ecuación diferencial del circuito",
+            "Si H(s) = N(s)/D(s), la salida y la entrada cumplen D(d/dt)·y = N(d/dt)·x: cada potencia de s es una "
+            "derivada. Es la ecuación que se escribe a mano con KCL/KVL y las leyes de C (i = C dv/dt) y L "
+            "(v = L di/dt)."),
+    "NO_LINEAL": ("Punto de trabajo con dispositivos no lineales",
+                  "Con diodos o transistores las ecuaciones dejan de ser lineales (Shockley, Ebers-Moll, ley "
+                  "cuadrática del MOS). Se resuelven por Newton-Raphson: se linealiza cada dispositivo alrededor de "
+                  "una estimación y se itera hasta que KCL se cumple. Después se comprueba la región de cada "
+                  "dispositivo (corte, activa/saturación, óhmica)."),
+}
+
+
+#: Temas de teoría conceptual (explicación de aula) que no son un método de resolución.
+TEMAS = {
+    "BUCK": ("Convertidor reductor (buck)",
+             "El interruptor conecta la bobina a la entrada durante D·T y la deja en rueda libre por el diodo el resto "
+             "del periodo. En régimen permanente la tensión media en la bobina es cero (balance de voltios-segundo): "
+             "(V_in − V_o)·D·T = V_o·(1 − D)·T, así que V_o = D·V_in. Como 0 ≤ D ≤ 1, la salida es siempre menor que la "
+             "entrada: el buck reduce la tensión y, sin pérdidas, multiplica la corriente por 1/D (P_in = P_out)."),
+    "BOOST": ("Convertidor elevador (boost)",
+              "Con el interruptor cerrado la bobina se carga desde la entrada; al abrirlo, su tensión se suma a la de "
+              "entrada y descarga hacia la salida por el diodo. Voltios-segundo: V_in·D·T = (V_o − V_in)(1 − D)·T, de "
+              "donde V_o = V_in/(1 − D) ≥ V_in."),
+    "BUCK_BOOST": ("Convertidor reductor-elevador (buck-boost)",
+                   "La bobina se carga desde la entrada (D·T) y se descarga sola en la salida ((1 − D)·T): "
+                   "V_o = −V_in·D/(1 − D). Invierte la polaridad y puede subir o bajar la tensión según D > 0,5 o < 0,5."),
+    "RESONANCIA": ("Resonancia y factor de calidad",
+                   "Un RLC resuena a ω₀ = 1/√(LC), donde las reactancias de L y C se cancelan. El factor de calidad Q mide "
+                   "lo selectivo que es: Q = ω₀/Δω (ancho de banda a −3 dB). En serie Q = (1/R)√(L/C); en paralelo "
+                   "Q = R√(C/L). Con Q > 1/2 la respuesta libre oscila (subamortiguada); con Q < 1/2 no (sobreamortiguada)."),
+    "SUPERPOSICION": ("Principio de superposición",
+                      "En un circuito lineal, la respuesta a varias fuentes independientes es la suma de las respuestas "
+                      "a cada una con las demás anuladas (fuentes de tensión en corto, de corriente abiertas). Las "
+                      "fuentes dependientes no se anulan. No vale para potencias (no son lineales)."),
+    "MAXIMA_POTENCIA": ("Máxima transferencia de potencia",
+                        "Una carga R_L recibe la máxima potencia de un equivalente Thévenin (V_Th, R_Th) cuando "
+                        "R_L = R_Th; esa potencia es V_Th²/(4R_Th) y el rendimiento es del 50 %. En alterna, la carga "
+                        "óptima es la conjugada: Z_L = Z_Th*."),
+    "TRANSITORIO_1": ("Transitorio de primer orden (RC, RL)",
+                      "Con un solo almacenador, cualquier magnitud evoluciona como x(t) = x(∞) + [x(0⁺) − x(∞)]·e^(−t/τ), "
+                      "con τ = R_Th·C o L/R_Th (R_Th vista desde el almacenador). La tensión de un C y la corriente de "
+                      "una L son continuas: x(0⁺) = x(0⁻)."),
+    "FASORES": ("Fasores e impedancia",
+                "En régimen senoidal permanente cada magnitud se representa por un número complejo (amplitud y fase). "
+                "Los elementos pasan a impedancias: Z_R = R, Z_L = jωL, Z_C = 1/(jωC), y se usan las mismas leyes "
+                "(Kirchhoff, Thévenin, divisores) que en continua, con aritmética compleja."),
+    "BODE": ("Diagrama de Bode",
+             "Representa |H(jω)| en dB y la fase frente a log ω. Cada polo real resta 20 dB/década a partir de su "
+             "frecuencia y −90° de fase; cada cero suma 20 dB/década y +90°. Las asíntotas permiten dibujarlo a mano."),
+    "OPAMP_IDEAL": ("Amplificador operacional ideal",
+                    "Con realimentación negativa, las entradas están a la misma tensión (cortocircuito virtual) y no "
+                    "absorben corriente. Inversor: G = −R_f/R_1; no inversor: G = 1 + R_f/R_1. Fuera de la zona lineal "
+                    "(saturación, slew rate) el modelo ideal deja de valer."),
+    "ROUTH": ("Criterio de Routh-Hurwitz",
+              "Un sistema continuo es estable si todas las raíces de su polinomio característico tienen parte real "
+              "negativa. La tabla de Routh lo decide sin calcular raíces: el número de cambios de signo en la primera "
+              "columna es el número de raíces en el semiplano derecho."),
+    "MILLER": ("Efecto Miller",
+               "Un condensador C entre la entrada y la salida de una etapa de ganancia −A se ve desde la entrada como "
+               "C·(1 + A): la ganancia lo multiplica y baja la frecuencia de corte de la etapa. Es la razón de que el "
+               "emisor común tenga poco ancho de banda y de que el cascodo lo mejore."),
+}
+
+
+def _norm(t: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(t).lower())
+    return "".join(ch for ch in t if unicodedata.category(ch) != "Mn")
+
+
+# --------------------------------------------------------------------------- resolver
+
+@dataclass
+class Resolucion:
+    respuestas: dict = field(default_factory=dict)      # pedido -> texto con el valor y la unidad
+    valores: dict = field(default_factory=dict)         # pedido -> valor (Fraction, Razon, dict…)
+    pasos: list = field(default_factory=list)           # textos de los pasos del motor
+    teoria: list = field(default_factory=list)          # (título, explicación) de los métodos usados
+    avisos: list = field(default_factory=list)
+
+    def texto(self) -> str:
+        out = ["RESULTADOS"]
+        out += [f"  {k} = {v}" for k, v in self.respuestas.items()]
+        if self.pasos:
+            out.append("\nPASOS")
+            out += self.pasos
+        if self.teoria:
+            out.append("\nTEORÍA")
+            for t, e in self.teoria:
+                out.append(f"  {t}: {e}")
+        if self.avisos:
+            out.append("\nAVISOS")
+            out += [f"  {a}" for a in self.avisos]
+        return "\n".join(out)
+
+
+def _circuito(c) -> tuple:
+    if isinstance(c, Circuit):
+        return c, []
+    from academic_core.domain.circuits.circuits.spice import parse_spice
+    texto = str(c)
+    if not texto.lstrip().lower().startswith(("*", "title")) and "\n" in texto:
+        primera = texto.lstrip().splitlines()[0]
+        if re.match(r"^[A-Za-z]+\d*\s+\S+\s+\S+", primera):     # sin línea de título: se añade
+            texto = "ejercicio\n" + texto
+    circ, inf = parse_spice(texto)
+    avisos = [f"línea ignorada: {l} ({m})" for l, m in inf.ignoradas] + list(inf.avisos)
+    return circ, avisos
+
+
+def _fmt(x, unidad: str = "") -> str:
+    from fractions import Fraction
+    if isinstance(x, Fraction):
+        d = float(x)
+        txt = f"{d:.6g}"
+        if x.denominator != 1 and abs(x.denominator) < 1000:
+            txt += f" (= {x})"
+        return f"{txt} {unidad}".strip()
+    return f"{x} {unidad}".strip()
+
+
+def _no_lineal(c: Circuit) -> bool:
+    return any(x.type.upper() in ("D", "Q", "M", "J") for x in c.components)
+
+
+def _pedidos(pide) -> list:
+    if isinstance(pide, str):
+        pide = [p for p in re.split(r"[;\n]|,(?![^(]*\))", pide) if p.strip()]
+    return [p.strip() for p in pide]
+
+
+def resolver(circuito, pide, simbolos: dict | None = None) -> Resolucion:
+    """Resuelve lo que se pide del circuito (netlist SPICE o ``Circuit``); ver el docstring del módulo.
+
+    ``simbolos`` (opcional) deja valores literales: ``{"R1": "R", "V1": "Vs"}`` da respuestas en función de
+    R y Vs (por MNA simbólico)."""
+    c, avisos = _circuito(circuito)
+    res = Resolucion(avisos=avisos)
+    usados = []
+    dc = None
+
+    def dc_lineal():
+        nonlocal dc
+        if dc is None:
+            from academic_core.domain.circuits.circuits.solver import resolver_dc
+            dc = resolver_dc(c)
+            res.pasos.append(dc.traza.texto())
+            usados.append(dc.metodo)
+        return dc
+
+    for p in _pedidos(pide):
+        m = re.fullmatch(r"(?i)\s*(\w+)\s*(?:\(\s*([^)]*)\))?\s*", p)
+        if not m:
+            raise EntradaInvalida(f"no entiendo el pedido {p!r}")
+        que, args = m.group(1).upper(), [a.strip() for a in (m.group(2) or "").split(",") if a.strip()]
+        if que in ("V", "I", "P") and simbolos:
+            from academic_core.domain.circuits.circuits import mna_simbolico as MS
+            sol = MS.solucion_mna(c, simbolos)
+            if sol is None or sol.estado != "SOLVED":
+                raise EntradaInvalida("el MNA simbólico no resuelve este circuito")
+            usados.append("MNA_SIMBOLICO")
+            if que == "V":
+                v = sol.tensiones[args[0]] if len(args) == 1 else None
+                if v is None:
+                    a, b = sol.tensiones[args[0]], sol.tensiones[args[1]]
+                    v = MS.Razon(MS._suma(MS._prod(a.num, b.den), MS._neg(MS._prod(b.num, a.den))), MS._prod(a.den, b.den))
+                res.valores[p], res.respuestas[p] = v, v.texto
+            elif que == "I":
+                v = sol.corrientes[args[0]]
+                res.valores[p], res.respuestas[p] = v, v.texto + "  (del primer pin al segundo, por dentro)"
+            else:
+                raise EntradaInvalida("P con símbolos: pide V e I y multiplica (el MNA simbólico no da potencias)")
+        elif que in ("V", "I", "P"):
+            if _no_lineal(c):
+                q = _punto_trabajo(c, res, usados)
+                tens = q["tensiones"]
+                if que == "V":
+                    v = tens.get(args[0], 0) - (tens.get(args[1], 0) if len(args) > 1 else 0)
+                    res.valores[p], res.respuestas[p] = v, f"{float(v):.6g} V"
+                else:
+                    corr = q["corrientes"]
+                    if args[0] not in corr:
+                        raise EntradaInvalida(f"el punto de trabajo no da la corriente de {args[0]}")
+                    res.valores[p], res.respuestas[p] = corr[args[0]], f"{float(corr[args[0]]):.6g} A"
+                continue
+            d = dc_lineal()
+            t, i = d.solucion.tensiones, d.solucion.corrientes
+            if que == "V":
+                v = t[args[0]] - (t[args[1]] if len(args) > 1 else 0)
+                res.valores[p], res.respuestas[p] = v, _fmt(v, "V")
+            elif que == "I":
+                res.valores[p], res.respuestas[p] = i[args[0]], _fmt(i[args[0]], "A") + "  (del primer pin al segundo)"
+            else:
+                comp = next((x for x in c.components if x.ref == args[0]), None)
+                if comp is None:
+                    raise EntradaInvalida(f"no hay {args[0]}")
+                pines = list(comp.pins.values())
+                vab = t.get(pines[0], 0) - t.get(pines[1], 0)
+                pot = vab * i[args[0]]
+                res.valores[p] = pot
+                res.respuestas[p] = _fmt(pot, "W") + ("  (absorbida)" if pot >= 0 else "  (entregada)")
+        elif que in ("THEVENIN", "NORTON"):
+            from academic_core.domain.circuits.circuits.solver import resolver_dc
+            r = resolver_dc(c, que, (args[0], args[1]))
+            res.pasos.append(r.traza.texto())
+            usados += [r.metodo, que]
+            res.valores[p] = r.equivalente
+            res.respuestas[p] = ", ".join(f"{k} = {_fmt(v, 'V' if k.startswith('V') else 'A' if k.startswith('I') else 'Ω')}"
+                                          for k, v in r.equivalente.items())
+        elif que == "H":
+            from academic_core.domain.circuits.circuits import mna_simbolico as MS
+            h = MS.transferencia_mna(c, args[0], args[1], args[2] if len(args) > 2 else "0", simbolos)
+            if h is None or h.estado != "SOLVED":
+                raise EntradaInvalida("la función de transferencia queda fuera del MNA simbólico")
+            usados.append("MNA_SIMBOLICO")
+            res.valores[p], res.respuestas[p] = h, f"H(s) = {h.texto}"
+            res.pasos.append(f"H(s): {h.comprobacion}")
+        elif que == "Z":
+            from academic_core.domain.circuits.circuits import mna_simbolico as MS
+            z = MS.equivalente_mna(c, args[0], args[1], simbolos)
+            if z is None or z.estado != "SOLVED":
+                raise EntradaInvalida("la impedancia queda fuera del MNA simbólico")
+            usados.append("MNA_SIMBOLICO")
+            res.valores[p], res.respuestas[p] = z, f"Z(s) = {z.texto}"
+        elif que == "EDO":
+            from academic_core.domain.circuits.circuits import mna_simbolico as MS
+            e = MS.ecuacion_diferencial_mna(c, args[0], args[1], args[2] if len(args) > 2 else "0", simbolos,
+                                            nombres=(f"v_{args[0]}", f"v_{args[1]}"))
+            if e is None or e.estado != "SOLVED":
+                raise EntradaInvalida("la ecuación diferencial queda fuera del MNA simbólico")
+            usados += ["MNA_SIMBOLICO", "EDO"]
+            res.valores[p], res.respuestas[p] = e, e.texto
+        elif que == "Q":
+            q = _punto_trabajo(c, res, usados)
+            res.valores[p] = q
+            res.respuestas[p] = "; ".join(f"V({n}) = {float(v):.6g} V" for n, v in sorted(q["tensiones"].items()) if n != "0")
+            if q["regiones"]:
+                res.respuestas[p] += " | regiones: " + ", ".join(f"{r}: {g}" for r, g in q["regiones"])
+        else:
+            raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO o Q")
+    vistos = []
+    for u in usados:
+        if u in METODOS and u not in vistos:
+            vistos.append(u)
+            res.teoria.append(METODOS[u])
+    return res
+
+
+def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
+    from decimal import Decimal
+
+    from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+    r = solve_nonlinear_dc(c, limit_junctions=True)
+    if r.status.name != "CONVERGED":
+        raise EntradaInvalida(f"el punto de trabajo no converge ({r.status.name}): {'; '.join(r.diagnostics)}")
+    tens = {nv.node: Decimal(nv.voltage.value) for nv in r.node_voltages}
+    tens.setdefault("0", Decimal(0))
+    corr = {bc.ref: Decimal(bc.current.value) for bc in r.branch_currents}
+    regiones = []
+    try:
+        from academic_core.domain.circuits.circuits.sim_op import hipotesis_region, dispositivos
+        disp = dispositivos(c, tens) if callable(dispositivos) else {}
+        regiones = [(ref, reg) for ref, reg, _d in hipotesis_region(c, tens, disp)]
+    except Exception:   # noqa: BLE001 — la región es informativa; si no se puede, se dice
+        res.avisos.append("no se pudo clasificar la región de cada dispositivo")
+    usados.append("NO_LINEAL")
+    res.pasos.append(f"Newton-Raphson: {r.status.name}; comprobaciones de conservación: "
+                     f"{'superadas' if r.conservation_checks and r.conservation_checks.passed else 'no superadas'}")
+    return {"tensiones": tens, "corrientes": corr, "regiones": regiones}
+
+
+# --------------------------------------------------------------------------- calculadoras y teoría
+
+_FUNCIONES: dict | None = None
+
+
+def _carga() -> dict:
+    """{id de calculadora: función}; importa todos los módulos del laboratorio la primera vez."""
+    global _FUNCIONES
+    if _FUNCIONES is not None:
+        return _FUNCIONES
+    import academic_core.domain.circuits.circuits as paquete
+    from academic_core.domain.circuits.circuits.calculadoras import CALC
+    funcs = {}
+    for m in pkgutil.iter_modules(paquete.__path__):
+        mod = importlib.import_module(f"{paquete.__name__}.{m.name}")
+        for n, f in inspect.getmembers(mod, inspect.isfunction):
+            if n.startswith("calc_") and f.__module__ == mod.__name__:
+                funcs[n] = f
+    out = {}
+    for cid in CALC:
+        nombre = "calc_" + cid.replace("CI-CALC-", "").replace("-", "_")
+        if nombre in funcs:
+            out[cid] = funcs[nombre]
+            continue
+        for f in funcs.values():                      # la que lee CALC["<id>"] en su código
+            try:
+                if f'CALC["{cid}"]' in inspect.getsource(f):
+                    out[cid] = f
+                    break
+            except OSError:
+                pass
+    _FUNCIONES = out
+    return out
+
+
+def calculadoras(consulta: str = "") -> list:
+    """Las calculadoras cuyo id, título o área contienen la consulta: [(id, título, entradas)]."""
+    from academic_core.domain.circuits.circuits.calculadoras import CALC, busca
+    _carga()
+    lista = busca(consulta) if consulta else list(CALC.values())
+    return [(c.id, c.titulo, ", ".join(n for n, _u in c.entradas)) for c in lista]
+
+
+def calcular(consulta: str, **datos):
+    """Ejecuta la calculadora ``consulta`` (id completo, id corto o tema con una sola coincidencia)."""
+    from academic_core.domain.circuits.circuits.calculadoras import CALC, busca
+    funcs = _carga()
+    cid = consulta if consulta in CALC else f"CI-CALC-{consulta}" if f"CI-CALC-{consulta}" in CALC else None
+    if cid is None:
+        opciones = busca(consulta)
+        if len(opciones) != 1:
+            raise EntradaInvalida(f"«{consulta}» encaja con {len(opciones)} calculadoras: "
+                                  + "; ".join(f"{c.id} ({c.titulo})" for c in opciones[:12]))
+        cid = opciones[0].id
+    f = funcs.get(cid)
+    if f is None:
+        raise EntradaInvalida(f"{cid} no tiene función ejecutable localizada")
+    return f(**datos)
+
+
+@dataclass(frozen=True)
+class EntradaTeoria:
+    titulo: str
+    explicacion: str
+    formula: str = ""
+    validez: str = ""
+    comprobacion: str = ""
+    origen: str = ""          # "método", "ecuación ec:…", "calculadora CI-CALC-…"
+
+
+def teoria(tema: str, maximo: int = 8) -> list:
+    """Teoría del tema: métodos, leyes del catálogo de ecuaciones y fichas de calculadoras que encajan."""
+    from academic_core.domain.circuits.circuits import ecuaciones as EC
+    from academic_core.domain.circuits.circuits.calculadoras import CALC
+    from academic_core.domain.circuits.circuits.glosario import variantes
+    _carga()
+    vacias = {"que", "es", "el", "la", "los", "las", "de", "del", "un", "una", "por", "como", "cual", "para", "en",
+              "y", "o", "se", "a", "al", "lo", "su", "sus", "con", "qué", "cómo"}
+    palabras = [w for w in re.findall(r"\w+", _norm(tema)) if w not in vacias and len(w) > 1]
+    if not palabras:
+        raise EntradaInvalida("di un tema o una pregunta con alguna palabra clave")
+    claves = set()
+    for w in palabras:
+        claves |= {_norm(v) for v in variantes(w)} | {w}
+
+    import math
+    docs = []
+    for cod, (tit, exp) in METODOS.items():
+        docs.append((_norm(tit + " " + exp), 1.0, EntradaTeoria(tit, exp, origen=f"método {cod}")))
+    for cod, (tit, exp) in TEMAS.items():
+        docs.append((_norm(tit + " " + cod.replace("_", " ") + " " + exp), 1.3, EntradaTeoria(tit, exp, origen=f"tema {cod}")))
+    for e in EC.todas().values():
+        docs.append((_norm(" ".join((e.nombre, e.id, e.validez, e.expresion))), 1.0,
+                     EntradaTeoria(e.nombre, f"{e.nombre}: {e.expresion}", e.expresion, e.validez, e.metodo_alt,
+                                   f"ecuación {e.id}")))
+    for c in CALC.values():
+        docs.append((_norm(" ".join((c.titulo, c.id, c.area, " ".join(str(x) for x in c.salidas),
+                                     " ".join(str(u) for _n, u in c.entradas), c.convencion))), 1.0,
+                     EntradaTeoria(c.titulo, c.convencion, c.convencion, c.validez, c.metodo_alt, f"calculadora {c.id}")))
+    formas = {w: {w} | {_norm(v) for v in variantes(w)} for w in palabras}
+
+    def esta(w, t):
+        # palabra entera; con 5 letras o más también como prefijo (plurales y derivadas: fasor → fasores)
+        return any(re.search(r"(?<!\w)" + re.escape(k) + (r"" if len(k) >= 5 else r"(?!\w)"), t) for k in formas[w])
+    idf = {w: math.log((len(docs) + 1) / (1 + sum(1 for t, _p, _e in docs if esta(w, t)))) for w in palabras}
+    cand = []
+    for t, peso, e in docs:
+        hits = [w for w in palabras if esta(w, t)]
+        if hits:
+            en_titulo = sum(1 for w in hits if esta(w, _norm(e.titulo)))
+            s_ = sum(idf[w] for w in hits) * peso * (1.5 if len(hits) == len(palabras) else 1) * (1 + en_titulo)
+            cand.append((s_, e))
+    cand.sort(key=lambda t: -t[0])
+    return [e for _s, e in cand[:maximo]]
+
+
+def teoria_texto(tema: str, maximo: int = 6) -> str:
+    """:func:`teoria` en texto legible."""
+    out = []
+    for e in teoria(tema, maximo):
+        out.append(f"■ {e.titulo}  [{e.origen}]")
+        out.append(f"  {e.explicacion}")
+        if e.validez:
+            out.append(f"  Vale si: {e.validez}")
+        if e.comprobacion:
+            out.append(f"  Cómo se comprueba: {e.comprobacion}")
+    return "\n".join(out) if out else f"No encuentro teoría sobre «{tema}» en el laboratorio."
+
+
+__all__ = ["Resolucion", "resolver", "calcular", "calculadoras", "teoria", "teoria_texto", "EntradaTeoria", "METODOS", "TEMAS"]

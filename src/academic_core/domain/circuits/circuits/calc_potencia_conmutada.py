@@ -39,7 +39,7 @@ D0 = Decimal(0)
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
-    "CI-CALC-rlc", "circuitos", "RLC serie o paralelo: ω₀, α, ζ, Q, régimen y raíces",
+    "CI-CALC-rlc", "circuitos", "RLC serie o paralelo: frecuencia de resonancia ω₀, amortiguamiento α y ζ, factor de calidad Q, régimen y raíces",
     (("R", "Ω"), ("L", "H"), ("C", "F"), ("conexion", "serie|paralelo")),
     ("w0", "alfa", "zeta", "Q", "regimen", "s1", "s2"),
     "ω₀ = 1/√(LC); serie: α = R/(2L), Q = (1/R)√(L/C); paralelo: α = 1/(2RC), Q = R√(C/L); "
