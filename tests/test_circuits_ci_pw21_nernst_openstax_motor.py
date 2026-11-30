@@ -17,7 +17,9 @@ Tolerancia (fijada antes de comparar): el resultado del motor, **redondeado a la
 imprime la solución** (ROUND_HALF_UP), debe ser igual a la cifra impresa. Una diferencia en la última
 cifra cuenta como DISCREPANCIA (``xfail`` estricto: si el motor pasara a coincidir, la prueba falla).
 
-Recuento: 13 cifras en alcance; 6 coinciden; 5 discrepan; 2 no soportadas. No prueba la corrección
+Recuento: 13 cifras en alcance; 8 coinciden; 5 discrepan; 0 no soportadas (CYL 17.8, el equilibrio de la pila de
+concentración, lo resuelve ``calc_pila_concentracion`` desde el 2026-11-30; en LibreTexts es el «Exercise 1» tras el
+«Example 3»; respuesta impresa leída de nuevo ese día: «E_cell = 0.000 V; [Zn2+]cathode = [Zn2+]anode = 0.30 M»). No prueba la corrección
 general de ``calc_nernst``: valida estas cifras.
 """
 
@@ -27,7 +29,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
 
-from academic_core.domain.circuits.circuits.tecnologia import calc_nernst
+from academic_core.domain.circuits.circuits.tecnologia import calc_nernst, calc_pila_concentracion
 
 T = "298.15 K"
 
@@ -49,10 +51,9 @@ CATALOGO = {
     ("CYL 17.7", "Q"): ("1440", "motor", ""),
     ("CYL 17.7", "E"): ("1.97", "motor", ""),
     ("Ej. 17.8", "E"): ("0.021", "motor", ""),
-    ("CYL 17.8", "E en equilibrio"): ("0.000", "NO SOPORTADO",
-                                      "pide el equilibrio de la pila de concentración: balance de materia que "
-                                      "calc_nernst no hace (pasarle Q = 1 sería copiar la conclusión)"),
-    ("CYL 17.8", "[Zn²⁺] en equilibrio"): ("0.30", "NO SOPORTADO", "balance de materia entre semiceldas"),
+    ("CYL 17.8", "E en equilibrio"): ("0.000", "motor", "calc_pila_concentracion (balance de materia, 2026-11-30)"),
+    ("CYL 17.8", "[Zn²⁺] en equilibrio"): ("0.30", "motor", "calc_pila_concentracion; volúmenes iguales (el enunciado no "
+                                                            "los da: hipótesis declarada del motor)"),
 }
 
 
@@ -71,6 +72,9 @@ def _motor(fuente: str, magnitud: str) -> Decimal:
     elif fuente == "Ej. 17.8":                  # Zn | Zn²⁺(0,10) || Zn²⁺(0,50) | Zn
         r = calc_nernst(e0_catodo="-0.7618 V", e0_anodo="-0.7618 V", n="2", t=T,
                         productos=[("0.10", "1")], reactivos=[("0.50", "1")])
+    elif fuente == "CYL 17.8":                  # la pila de Ej. 17.8 funciona hasta el equilibrio
+        r = calc_pila_concentracion(c_anodo="0.10", c_catodo="0.50", n="2", t=T)
+        return r.valor["E_equilibrio" if magnitud == "E en equilibrio" else "c_equilibrio"]
     else:
         raise AssertionError(fuente)
     clave = {"E°celda": "E0_celda", "ΔG°": "dG0", "K": "K", "Q": "Q", "E": "E"}[magnitud]
@@ -114,4 +118,4 @@ def test_las_discrepancias_quedan_cerca_y_se_explican():
 
 def test_catalogo_cuenta_honestamente():
     ns = [k for k, v in CATALOGO.items() if v[1] == "NO SOPORTADO"]
-    assert (len(CATALOGO), len(COINCIDEN), len(DISCREPAN), len(ns)) == (13, 6, 5, 2)
+    assert (len(CATALOGO), len(COINCIDEN), len(DISCREPAN), len(ns)) == (13, 8, 5, 0)

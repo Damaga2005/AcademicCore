@@ -339,3 +339,29 @@ def test_bjt_base_corta_kT_frente_a_60mv_y_rediseno():
     assert float(nuevo.valor["beta_F"]) == pytest.approx(200, rel=1e-9)
     with pytest.raises(EntradaInvalida):
         FIS.calc_bjt_base_corta("0 cm-3", "1e17 cm-3", "1e16 cm-3", "1 um", "1 um", "1 cm2/s", "1 cm2/s")
+
+
+# ------------------------------------------------------------------ pila de concentración
+from academic_core.domain.circuits.circuits.tecnologia import calc_nernst, calc_pila_concentracion  # noqa: E402
+
+
+@pytest.mark.parametrize(("ca", "cc", "va", "vc"), [("0.1", "0.5", None, None), ("0.1", "0.5", "1 L", "3 L"),
+                                                   ("0.8", "0.2", "2 L", "0.5 L")])
+def test_pila_concentracion_conserva_masa_y_anula_e(ca, cc, va, vc):
+    r = calc_pila_concentracion(ca, cc, "2", v_anodo=va, v_catodo=vc)
+    assert r.sello.veredicto == "verificado"
+    Va = float(va.split()[0]) if va else 1.0
+    Vc = float(vc.split()[0]) if vc else 1.0
+    ceq, xi = float(r.valor["c_equilibrio"]), float(r.valor["avance_mol"])
+    assert ceq * (Va + Vc) == pytest.approx(float(ca) * Va + float(cc) * Vc, rel=1e-12)   # moles de M^{n+} totales
+    assert ceq == pytest.approx(float(cc) - xi / Vc, rel=1e-12)
+    # el potencial inicial es el de calc_nernst con E° = 0 y Q = c_a/c_c
+    e = calc_nernst(e0="0 V", n="2", q=str(float(ca) / float(cc)))
+    assert float(r.valor["E_inicial"]) == pytest.approx(float(e.valor["E"]), rel=1e-12)
+
+
+def test_pila_concentracion_rechaza():
+    with pytest.raises(EntradaInvalida):
+        calc_pila_concentracion("0", "0.5")
+    with pytest.raises(EntradaInvalida):
+        calc_pila_concentracion("0.1", "0.5", v_anodo="1 L")
