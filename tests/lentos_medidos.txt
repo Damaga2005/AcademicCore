@@ -1,0 +1,118 @@
+# Pruebas lentas medidas: conftest.py les añade @pytest.mark.slow.
+# Medido el 2026-11-30 en Linux (contenedor), pytest -n 4 --durations=0, QT_QPA_PLATFORM=offscreen.
+# Criterio: fase call >= 20 s (línea de prueba), o fichero que sin esas pruebas
+# sigue sumando > 150 s (línea de fichero). Los tiempos dependen de la máquina.
+# Formato: <segundos>\t<nodeid o fichero>\t<nota>. Un nodeid que ya no exista se ignora.
+225.3	tests/test_circuits_ci7_ola37_carriles.py	resto 225 s sin las pruebas >= 20 s
+	tests/test_circuits_ci9_53_ngspice.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci9_54_cotas_gp.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci9_cierre_grado32.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci9_floquet_ngspice.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci9_floquet_rbb_ngspice.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci_an36_ciclo_limite_real.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci_an36_macromodelo_ext.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci_an36_ruido_deriva.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+	tests/test_circuits_ci_an36_saturacion.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
+46.5	tests/test_circuits_acoplos_mosfet.py::test_mosfet_con_acoplo_en_transitorio_contra_odefun	call
+22.4	tests/test_circuits_acoplos_mosfet.py::test_transitorio_con_acoplo_y_lambda_contra_radau[J]	call
+46.5	tests/test_circuits_acoplos_mosfet.py::test_transitorio_con_acoplo_y_lambda_contra_radau[M]	call
+35.1	tests/test_circuits_ci2_diodos_lcp.py::test_estados_del_lcp_iguales_que_la_enumeracion_directa	call
+81.9	tests/test_circuits_ci2_diodos_sin_limites.py::test_ciclo_limite_de_un_oscilador_con_resistencia_negativa_contra_rk4	call
+53.1	tests/test_circuits_ci2_diodos_sin_limites.py::test_dos_tanques_sin_perdidas_cruzan_tarde_y_se_sigue_bajo_demanda	call
+126.0	tests/test_circuits_ci2_diodos_sin_limites.py::test_lc_sin_perdidas_forzado_sigue_bajo_demanda_contra_la_forma_cerrada	call
+29.4	tests/test_circuits_ci2_laplace_bareiss.py::test_resolver_laplace_numerico_grande_contra_mpmath[22]	call
+203.9	tests/test_circuits_ci2_laplace_bareiss.py::test_resolver_laplace_numerico_grande_contra_mpmath[30]	call
+28.4	tests/test_circuits_ci2_transitorio_ondas.py::test_am_con_diodo_contra_rk4	call
+65.7	tests/test_circuits_ci2_transitorio_ondas.py::test_diodo_con_pulsos_con_flancos_cierra_y_coincide_con_rk4	call
+23.4	tests/test_circuits_ci2_transitorio_ondas.py::test_diodo_con_tren_de_pulsos_sin_final_contra_el_permanente_a_mano	call
+21.8	tests/test_circuits_ci2_transitorio_ondas.py::test_rectificador_con_senoide_sin_final_se_repite_como_el_rk4	call
+31.6	tests/test_circuits_ci9_53_cotas.py::test_integrado_en_estabilidad_amplitud[3.6e-8-0]	call
+30.0	tests/test_circuits_ci9_53_cotas.py::test_integrado_en_estabilidad_amplitud[4.3e-8-2]	call
+67.0	tests/test_circuits_ci9_53_gp.py::test_balance_gp_completo_y_ngspice	call
+31.8	tests/test_circuits_ci9_53_gp.py::test_mutaciones_gp_las_ve_ngspice[R(ic) en vez de R(ib)]	call
+38.6	tests/test_circuits_ci9_53_gp.py::test_mutaciones_gp_las_ve_ngspice[exponente de la uni\xf3n con el signo cambiado]	call
+25.8	tests/test_circuits_ci9_53_gp.py::test_mutaciones_gp_las_ve_ngspice[sin TF\xb7ic en la carga]	call
+28.0	tests/test_circuits_ci9_53_rbb.py::test_balance_con_rbb_pequena_es_lineal_hasta_1e_12	call
+181.0	tests/test_circuits_ci9_54_ngspice.py::test_el_sesgo_del_protocolo_antiguo_es_dependencia_de_la_amplitud	call
+95.4	tests/test_circuits_ci9_54_ngspice.py::test_protocolo_limpio_coincide_con_el_shooting[0.99]	call
+92.9	tests/test_circuits_ci9_54_ngspice.py::test_protocolo_limpio_coincide_con_el_shooting[1.01]	call
+91.7	tests/test_circuits_ci9_54_ngspice.py::test_protocolo_limpio_coincide_con_el_shooting[1.0]	call
+43.4	tests/test_circuits_ci9_balance_armonico.py::test_contra_ngspice[0.0003-10e-6-3e-7]	call
+44.3	tests/test_circuits_ci9_balance_armonico.py::test_contra_ngspice[0.0003-None-None]	call
+42.6	tests/test_circuits_ci9_balance_armonico.py::test_contra_ngspice[0.00055-100e-9-3e-7]	call
+46.9	tests/test_circuits_ci9_balance_armonico.py::test_contra_ngspice[0.00055-None-None]	call
+28.6	tests/test_circuits_ci9_balance_armonico.py::test_cristal_contra_ngspice	call
+40.5	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_causa_del_desfase_de_amplitud_groszkowski	call
+85.7	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_re_400_pliegue_estatico_contra_ngspice	call
+303.7	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_re_400_silla_contra_ngspice	call
+209.0	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_re_desplaza_el_umbral	call
+37.7	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_re_pequena_sin_regimen_estable	call
+50.3	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_umbral_con_re_en_paralelo_con_ce	call
+47.6	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_umbral_de_squegging_contra_ngspice	call
+393.5	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_umbral_en_otros_puntos_de_diseno[1e-3-1e-6-1000-30000]	call
+50.8	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_umbral_en_otros_puntos_de_diseno[2e-3-100e-9-1000-9000]	call
+379.0	tests/test_circuits_ci9_cierre_squegging_ngspice.py::test_umbral_en_otros_puntos_de_diseno[5e-4-100e-9-2200-30000]	call
+113.7	tests/test_circuits_ci9_floquet.py::test_hartley_floquet_y_la_causa_del_desfase	call
+57.1	tests/test_circuits_ci9_floquet.py::test_pierce_floquet_se_comprueba	call
+56.5	tests/test_circuits_ci9_floquet_espectro.py::test_un_exponente_inestable_no_seguido_se_encuentra	call
+37.5	tests/test_circuits_ci9_floquet_rbb.py::test_pierce_floquet_con_rbb_se_comprueba	call
+37.4	tests/test_circuits_ci9_mutaciones_floquet.py::test_floquet_mutado[gt = [ie * ek / (media * nb.vt) for ek in e]-gt = [ie * ek / nb.vt for ek in e]]	call
+20.5	tests/test_circuits_ci9_mutaciones_floquet.py::test_floquet_mutado[return [self.nb.h(DC(lam.re, lam.im + Decimal(k) * self.w), self.w)-return [self.nb.h(DC(-lam.re, lam.im + Decimal(k) * self.w), self.w)]	call
+22.0	tests/test_circuits_ci9_mutaciones_floquet.py::test_floquet_mutado[self.g[n], self.g[-n] = DC(re_, im_), DC(re_, -im_)-f2 = _DOS if n else _UNO\n            self.g[n], self.g[-n] = DC(f2 * re_, f2 * im_), DC(f2 * re_, -f2 * im_)]	call
+67.4	tests/test_circuits_ci9_ola31_oraculos.py::test_la_especificacion_con_ro_se_juzga_en_la_cascada	call
+25.9	tests/test_circuits_ci9_ola38_semiconductores.py::test_neutralidad_fd_contra_mpmath[GaAs-1e18-0]	call
+22.1	tests/test_circuits_ci9_ola38_semiconductores.py::test_neutralidad_fd_contra_mpmath[GaAs-5e17-0]	call
+20.6	tests/test_circuits_ci9_ola38_semiconductores.py::test_neutralidad_fd_contra_mpmath[Ge-1e19-0]	call
+20.1	tests/test_circuits_ci9_ola38_semiconductores.py::test_sigma_n_esta_calibrada_monte_carlo	call
+24.7	tests/test_circuits_ci9_squegging_balance.py::test_el_umbral_no_depende_del_ce_de_la_llamada	call
+257.4	tests/test_circuits_ci9_squegging_balance.py::test_pliegue_re_400_contra_ngspice	call
+212.3	tests/test_circuits_ci9_squegging_balance.py::test_umbral_re_600_dentro_de_la_horquilla_de_ngspice	call
+131.8	tests/test_circuits_ci9_squegging_hartley.py::test_balance_se_comprueba_y_da_el_umbral	call
+187.2	tests/test_circuits_ci9_squegging_hartley.py::test_contra_el_umbral_lineal_de_ngspice	call
+134.6	tests/test_circuits_ci9_umbral_lineal_ngspice.py::test_el_multiplicador_de_capacidad_es_un_condensador	call
+185.0	tests/test_circuits_ci9_umbral_lineal_ngspice.py::test_umbral_lineal_con_fuente_de_corriente	call
+317.1	tests/test_circuits_ci9_umbral_lineal_ngspice.py::test_umbral_lineal_con_re_y_coexistencia	call
+77.0	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_desfase_contra_transitorio_scipy[alta_impedancia-args0]	call
+73.5	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_desfase_contra_transitorio_scipy[rg_ultima_r-args1]	call
+28.1	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_el_gbw_mayor_se_acerca_al_ideal	call
+64.5	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy[a0]	call
+68.2	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy[gbw]	call
+60.4	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy[slew]	call
+100.3	tests/test_circuits_ci_an36_wien_amplitud.py::test_amplitud_contra_simulacion_del_oscilador[args0]	call
+88.2	tests/test_circuits_ci_an36_wien_amplitud.py::test_amplitud_contra_simulacion_del_oscilador[args1]	call
+20.1	tests/test_circuits_ci_an36_wien_amplitud.py::test_escalar_r_y_c_solo_cambia_f0	call
+30.5	tests/test_circuits_ci_an36_wien_amplitud.py::test_vsat_falla_cerrado_si_la_salida_la_alcanza	call
+34.7	tests/test_circuits_ci_an37_cuadratura_error_balance.py::test_ciclo_exacto_contra_transitorio_scipy[200000.0-50000.0]	call
+53.5	tests/test_circuits_ci_an37_cuadratura_limitador.py::test_contra_simulacion[0]	call
+68.6	tests/test_circuits_ci_an37_cuadratura_limitador.py::test_contra_simulacion[50000]	call
+105.1	tests/test_circuits_ci_an37_desfase_amplitud.py::test_amplitud_cargada_contra_simulacion	call
+118.3	tests/test_circuits_ci_an37_desfase_amplitud.py::test_amplitud_contra_simulacion_de_la_escalera	call
+22.0	tests/test_circuits_ci_an37_desfase_amplitud.py::test_rg_como_ultima_r_igual_a_r_coincide_con_alta_impedancia	call
+42.9	tests/test_circuits_ci_an37_desfase_amplitud.py::test_vsat_falla_cerrado_y_no_interfiere_si_sobra	call
+26.7	tests/test_circuits_ci_an49_ruido_ldo.py::test_ruido_ldo_contra_nodal_a_mano_y_mp_quad[p0-50e-9-0-20e-9-0.6667-300-10-100e3]	call
+24.8	tests/test_circuits_ci_an49_ruido_ldo.py::test_ruido_ldo_contra_nodal_a_mano_y_mp_quad[p1-30e-9-100-15e-9-1-330-10-1e5]	call
+27.2	tests/test_circuits_ci_an49_ruido_ldo.py::test_ruido_ldo_contra_nodal_a_mano_y_mp_quad[p2-80e-9-1000-0-0.6667-300-1-1e6]	call
+22.6	tests/test_circuits_fasores_gran_senal_general.py::test_dos_senos_sobre_un_diodo_ideal_contra_quad	call
+25.9	tests/test_circuits_fasores_gran_senal_mixto.py::test_con_almacenadores_el_diodo_a_tramos_importa	call
+23.3	tests/test_circuits_fasores_gran_senal_mixto.py::test_el_estado_a_tramos_importa	call
+30.5	tests/test_circuits_integrador_derivador_por_tramos.py::test_slew_parcial_contra_simulacion_de_paso_fijo	call
+33.0	tests/test_circuits_laplace_tramos.py::test_pulso_unico_sobre_el_clamp_a_mano	call
+31.5	tests/test_circuits_laplace_tramos.py::test_rectificador_con_filtro_regimen_periodico_contra_scipy	call
+46.1	tests/test_circuits_laplace_tramos_ondas.py::test_bloque_de_dos_periodos_da_la_misma_transformada	call
+23.3	tests/test_circuits_laplace_tramos_ondas.py::test_refinado_sin_residuo_aceptable_no_se_refina_y_se_dice	call
+25.7	tests/test_circuits_mit_ocw_6622_formulas_motor.py::test_a7_inversor_trifasico_pwm_seno_triangulo_parcial	call
+21.2	tests/test_circuits_ola53_optimizador.py::test_fc_objetivo_con_dos_parametros_queda_en_la_curva	call
+22.4	tests/test_circuits_sintesis_opamp.py::test_monte_carlo_tolerancia_de_a0_y_gbw_en_el_seguidor	call
+30.7	tests/test_circuits_sintesis_series_e.py::test_valor_e_es_el_mas_cercano_en_cociente_contra_exhaustivo[E192]	call
+37.0	tests/test_f8d8_ac_resonance.py::test_generality_ladder_scales	call
+32.4	tests/test_f8j_small_signal_ac.py::TestASTSecurityAndInvariants::test_scalability_benchmark	call
+31.0	tests/test_f8k_additional_semiconductors.py::TestBenchmarksDiagnostic::test_mosfet_ladder_timings	call
+43.1	tests/test_f8l_transient.py::TestAnalyticRLC::test_critically_damped_no_overshoot	call
+23.9	tests/test_f8p1_control.py::TestBenchmarks::test_p036_degree_32	call
+23.9	tests/test_mathlab_auditoria_2026_10_12.py::test_limites_auditoria[(a^x-1)/x-0--None]	call
+21.9	tests/test_mathlab_auditoria_2026_10_12.py::test_un_limite_parametrico_no_inventa_casos[(a^x-1)/x-casos0]	call
+26.3	tests/test_mathlab_limite.py::test_limite_con_parametro[(1-cos(x))/x^a-0-+-a < 2: 0; a = 2: 1/2; a > 2: +\u221e]	call
+22.1	tests/test_mathlab_ml6.py::test_cambio_de_orden	call
+29.3	tests/test_mathlab_ml8.py::test_laplace_inversa_exacta_con_cubica_irreducible	call
+22.8	tests/test_mathlab_s4_abel_edo.py::test_inversa_quintica_calculadora_forma	call
+23.3	tests/test_ux_shell.py::test_route_and_rail_state_persist	call
