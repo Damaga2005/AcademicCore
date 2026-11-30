@@ -61,6 +61,9 @@ class DigitalBooleanView(QWidget):
         top.addWidget(self.entrada, 1)
         top.addWidget(self.objetivo)
         top.addWidget(self.btn)
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Traza E0 de la reducción: cada ley, comprobada fila a fila")
+        top.addWidget(self.btn_por_que)
 
         self.resultado = QLabel("")
         self.resultado.setWordWrap(True)
@@ -127,6 +130,7 @@ class DigitalBooleanView(QWidget):
         self.btn_prev.clicked.connect(lambda: self._mover(-1))
         self.btn_next.clicked.connect(lambda: self._mover(1))
         self.btn_check.clicked.connect(self.comprobar)
+        self.btn_por_que.clicked.connect(self.por_que)
         self._nav()
 
     # -- acciones ----------------------------------------------------------------------
@@ -153,6 +157,15 @@ class DigitalBooleanView(QWidget):
             self.detalle.setPlainText("No hay ninguna ley que reduzca más esta expresión.")
             self.paso_antes.setText(r.final)
         self._nav()
+
+    def por_que(self) -> None:
+        """«Muéstrame por qué» (DL-7): la traza E0 de la reducción en el detalle."""
+        try:
+            v = digital_lab.por_que("algebra", self.entrada.text(), self.objetivo.currentData())
+        except AcademicCoreError as exc:
+            self.detalle.setPlainText("✘ " + exc.message.split(": ", 1)[-1])
+            return
+        self.detalle.setPlainText(v.texto)
 
     def comprobar(self) -> None:
         try:

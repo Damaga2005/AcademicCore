@@ -62,6 +62,8 @@ def _texto(mono) -> QPlainTextEdit:
 class DigitalCheckView(QWidget):
     #: DL-7 «Muéstrame por qué» de la simulación: (tpd, modelo, tcd, hasta)
     por_que_simulacion = Signal(str, str, str, str)
+    #: DL-7: contraejemplo al esquema: (entradas por id, ids que resaltar)
+    contraejemplo = Signal(dict, list)
 
     def __init__(self, parent=None, diseno=None):
         super().__init__(parent)
@@ -101,6 +103,15 @@ class DigitalCheckView(QWidget):
         f1.addWidget(self.btn_cargar)
         f1.addStretch(1)
         f1.addWidget(self.btn_eq)
+        self.btn_contraejemplo = QPushButton("Ver en el esquema")
+        self.btn_contraejemplo.setToolTip("Pone las entradas del contraejemplo en el modo en vivo "
+                                          "del editor y resalta dónde difiere")
+        self.btn_contraejemplo.setEnabled(False)
+        f1.addWidget(self.btn_contraejemplo)
+        self._contraejemplo = None
+        self.btn_por_que_eq = QPushButton("Muéstrame por qué")
+        self.btn_por_que_eq.setToolTip("Traza E0 de la equivalencia, contrastada fila a fila")
+        f1.addWidget(self.btn_por_que_eq)
         lw.addLayout(f1)
         lw.addWidget(self.a)
         lw.addWidget(self.b)
@@ -140,6 +151,10 @@ class DigitalCheckView(QWidget):
             f2.addWidget(x)
         f2.addStretch(1)
         f2.addWidget(self.btn_banco)
+        self.btn_por_que_banco = QPushButton("Muéstrame por qué")
+        self.btn_por_que_banco.setToolTip("Traza E0 del banco, con F8-Q contrastado con un "
+                                          "evaluador de puertas propio")
+        f2.addWidget(self.btn_por_que_banco)
         lw.addLayout(f2)
         lw.addWidget(self.referencia)
         lw.addWidget(self.csv)
@@ -162,9 +177,17 @@ class DigitalCheckView(QWidget):
         lw = QVBoxLayout(w)
         lw.addWidget(self.asercion)
         lw.addWidget(self.defs)
-        lw.addWidget(self.btn_aser)
+        fa = QHBoxLayout()
+        fa.addWidget(self.btn_aser)
+        self.btn_por_que_aser = QPushButton("Muéstrame por qué")
+        self.btn_por_que_aser.setToolTip("Traza E0 de la aserción, contrastada fila a fila")
+        fa.addWidget(self.btn_por_que_aser)
+        fa.addStretch(1)
+        lw.addLayout(fa)
         lw.addWidget(self.aser_sello)
-        lw.addStretch(1)
+        self.aser_txt = _texto(mono)
+        self.aser_txt.setAccessibleName("Explicación de la aserción")
+        lw.addWidget(self.aser_txt, 1)
         self.tabs.addTab(w, "Aserciones")
 
         # -- testabilidad -------------------------------------------------------------------
@@ -173,7 +196,14 @@ class DigitalCheckView(QWidget):
         self.test_txt.setAccessibleName("Fallos y vectores de prueba")
         w = QWidget()
         lw = QVBoxLayout(w)
-        lw.addWidget(self.btn_test)
+        ft = QHBoxLayout()
+        ft.addWidget(self.btn_test)
+        self.btn_por_que_test = QPushButton("Muéstrame por qué")
+        self.btn_por_que_test.setToolTip("Traza E0 del ATPG, con cada fallo inyectado en un "
+                                         "evaluador de puertas propio")
+        ft.addWidget(self.btn_por_que_test)
+        ft.addStretch(1)
+        lw.addLayout(ft)
         lw.addWidget(self.test_txt, 1)
         self.tabs.addTab(w, "Testabilidad")
 
@@ -269,6 +299,11 @@ class DigitalCheckView(QWidget):
         self.btn_banco.clicked.connect(self.ejecutar_banco)
         self.btn_aser.clicked.connect(self.comprobar_asercion)
         self.btn_test.clicked.connect(self.analizar)
+        self.btn_por_que_eq.clicked.connect(lambda: self.por_que("equivalencia"))
+        self.btn_contraejemplo.clicked.connect(self.ver_contraejemplo)
+        self.btn_por_que_banco.clicked.connect(lambda: self.por_que("banco"))
+        self.btn_por_que_aser.clicked.connect(lambda: self.por_que("asercion"))
+        self.btn_por_que_test.clicked.connect(lambda: self.por_que("atpg"))
         self.origen.currentIndexChanged.connect(self._sync)
         self._sync()
 
@@ -286,6 +321,8 @@ class DigitalCheckView(QWidget):
     # -- acciones ----------------------------------------------------------------------
     def comprobar(self) -> None:
         o, m = self.origen.currentData(), self.metodo.currentData()
+        self._contraejemplo = None
+        self.btn_contraejemplo.setEnabled(False)
         try:
             if o == "texto":
                 r = digital_lab.comprobar(self.a.text(), self.b.text(), m)
@@ -301,11 +338,23 @@ class DigitalCheckView(QWidget):
             self.eq_txt.clear()
             return
         self.eq_sello.setText(r.sello)
+        if o != "texto":
+            try:
+                self._contraejemplo = digital_lab.contraejemplo_en_esquema(
+                    r, self._editor(), o, self.b.text())
+            except AcademicCoreError:
+                self._contraejemplo = None
+        self.btn_contraejemplo.setEnabled(self._contraejemplo is not None)
         txt = r.explicacion()
         if r.redes_a:
             txt += "\nRedes del primer circuito: " + ", ".join(f"{k}={v}" for k, v in r.redes_a.items())
             txt += "\nRedes del segundo circuito: " + ", ".join(f"{k}={v}" for k, v in r.redes_b.items())
         self.eq_txt.setPlainText(txt)
+
+    def ver_contraejemplo(self) -> None:
+        if self._contraejemplo is not None:
+            entradas, ids = self._contraejemplo
+            self.contraejemplo.emit(dict(entradas), list(ids))
 
     def _cargar(self) -> None:  # pragma: no cover - diálogo del sistema
         path, _ = QFileDialog.getOpenFileName(self, "Diseño con el que comparar", "",
@@ -339,6 +388,27 @@ class DigitalCheckView(QWidget):
             self.aser_sello.setText("✘ " + _msg(exc))
             return
         self.aser_sello.setText(r.sello)
+
+    def por_que(self, que: str) -> None:
+        """«Muéstrame por qué» (DL-7) de una pestaña de comprobación: la traza E0 en su detalle."""
+        destino = {"equivalencia": self.eq_txt, "banco": self.banco_txt,
+                   "asercion": self.aser_txt, "atpg": self.test_txt}[que]
+        try:
+            o = self.origen.currentData()
+            diseno = self._editor() if (que in ("banco", "atpg") or
+                                        (que == "equivalencia" and o != "texto")) else None
+            modo = self.vectores.currentData()
+            v = digital_lab.por_que_comprobacion(
+                que, diseno, origen=o, a=self.a.text(), b=self.b.text(), diseno_b=self.json_b,
+                metodo=self.metodo.currentData(),
+                vectores=self.csv.toPlainText() if modo == "csv" else modo,
+                referencia=self.referencia.text(), semilla=self.semilla.value(),
+                cantidad=self.cantidad.value(), texto_asercion=self.asercion.text(),
+                definiciones=self.defs.toPlainText())
+        except AcademicCoreError as exc:
+            destino.setPlainText("✘ " + _msg(exc))
+            return
+        destino.setPlainText(v.texto)
 
     def _sync_modelo(self) -> None:
         ventana = self.modelo.currentData() == "ventana"

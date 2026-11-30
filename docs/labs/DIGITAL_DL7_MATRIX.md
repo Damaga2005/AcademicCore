@@ -11,7 +11,11 @@ tres niveles, explicación sobre el esquema, modos didácticos, honestidad).
 del motor ampliado) y cierre del mismo día: trazas E0 de la tabla de verdad, las canónicas,
 Karnaugh, Quine-McCluskey y las 38 calculadoras; «Muéstrame por qué» en cada pestaña con
 resultados; reproducción animada; PDF; resaltado con color propio en el esquema y del subtérmino
-en el álgebra. Lo que sigue fuera está en §4. El motor F8-Q no se toca (`git diff` de `src/academic_core/domain/circuits/`
+en el álgebra. Tercera vuelta (mismo día): trazas E0 de la comprobación de DL-4 (equivalencia,
+banco de pruebas, aserciones, ATPG) con «Muéstrame por qué» en esas pestañas, traza E0 de la
+simplificación algebraica de DL-1 (`digital.boolean-simplify`) y contraejemplo de la
+equivalencia cargado en el esquema, las tres cosas que DL-1 y DL-4 dejaron para DL-7. Lo que
+sigue fuera está en §4. El motor F8-Q no se toca (`git diff` de `src/academic_core/domain/circuits/`
 vacío).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, PySide6 offscreen; sin CI)
@@ -24,6 +28,8 @@ vacío).
 | Mutaciones del cierre (`digital_logica.py`, `digital_calc.py`, fachadas, pestañas, editor) | 21 de 21 detectadas tras añadir pruebas (§3) |
 | `ruff check` sobre los ficheros nuevos y tocados | sin hallazgos (quedan los avisos antiguos de `logic_analyzer.py`) |
 | Mutaciones manuales (`pasos.py`, registro del motor, E0, fachada) | 16 de 17 detectadas; la restante es equivalente (§3) |
+| `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl7_comprobacion.py -p no:cacheprovider` (tercera vuelta) | 24 passed |
+| Mutaciones de la tercera vuelta (`digital_verif.py`, `digital_logica.py` álgebra, fachada, pestañas, analizador, editor) | 31 de 31 detectadas tras añadir pruebas (§3) |
 | Suite amplia (laboratorio digital, E0, F8-Q, interfaz) | ver §5 |
 
 ## 2. Matriz
@@ -46,7 +52,11 @@ vacío).
 | DL7-15 | E0 `digital.truth-table` y `digital.canonical` (§12.1) | `execution/digital_logica.py`: un STEP por fila con lo que vale cada subexpresión; pasos filas → minitérminos → suma y maxitérminos; reproducción | `test_tabla_y_canonicas_frente_a_eval_de_python` (25 SOP al azar), `test_traza_falla_cerrado_si_el_motor_mintiera`, `test_errores_y_casos_limite` | `eval` de Python en la prueba; dentro de la traza, evaluación recursiva fila a fila frente a la tabla por máscaras | hecho (dada por índices, la verificación queda en `NONE`: no hay expresión que comprobar) |
 | DL7-16 | E0 `digital.kmap` y `digital.quine-mccluskey` (§12.1) | grupos de la solución 1 con la variable que se elimina; tabulación, primos, esenciales, Petrick | `test_karnaugh_y_qm_frente_a_fuerza_bruta` (20 funciones × SOP/POS), `test_comprobaciones_de_mapa_qm_y_canonica_fallan_cerrado`, `test_la_traza_del_mapa_da_la_solucion_1_de_la_pestana` | fuerza bruta de los 3ⁿ cubos (en la traza hasta n = 8 y otra en la prueba); `eval` de la solución | hecho (convenio clásico: también cuentan los primos hechos solo de indiferentes) |
 | DL7-17 | E0 `digital.calc.*` (§12.1) | `execution/digital_calc.py`: pasos, avisos, valor y la verificación por otro método de cada calculadora; valores como JSON (no cambian de tipo); diseño por digest | `test_todas_las_calculadoras_tienen_traza_e0_reproducible` (las 38), `test_calculo_tipos_errores_y_diseno`, `test_calculo_sello_discrepa_sin_segundo_camino_y_otro_diseno` | el segundo camino de DL-6, registrado tal cual | hecho |
-| DL7-18 | «Muéstrame por qué» en cualquier resultado (§12.2) | `digital_lab.por_que` y `digital_calc.por_que`; botones en «Tabla de verdad» (fila seleccionada o toda, y Σm/ΠM), «Karnaugh y síntesis», «Calculadoras» y «Temporización» (abre «Paso a paso» en el último cambio de una salida) | `test_por_que_de_la_fachada`, `test_muestrame_por_que_en_las_pestanas`, `test_muestrame_por_que_en_calculadoras`, `test_por_que_desde_temporizacion_abre_el_paso_a_paso`, `test_por_que_va_al_ultimo_cambio_de_una_salida_no_al_final` | — | hecho en esas pestañas (§4: no en equivalencia, banco, aserciones ni ATPG) |
+| DL7-18 | «Muéstrame por qué» en cualquier resultado (§12.2) | `digital_lab.por_que` y `digital_calc.por_que`; botones en «Tabla de verdad» (fila seleccionada o toda, y Σm/ΠM), «Karnaugh y síntesis», «Calculadoras» y «Temporización» (abre «Paso a paso» en el último cambio de una salida) | `test_por_que_de_la_fachada`, `test_muestrame_por_que_en_las_pestanas`, `test_muestrame_por_que_en_calculadoras`, `test_por_que_desde_temporizacion_abre_el_paso_a_paso`, `test_por_que_va_al_ultimo_cambio_de_una_salida_no_al_final` | — | hecho en esas pestañas; en las de DL-4 y en «Álgebra», DL7-20 a DL7-22 |
+| DL7-20 | E0 de la comprobación de DL-4 (`digital.equivalence`, `digital.testbench`, `digital.assertion`, `digital.atpg`) y «Muéstrame por qué» en «Equivalencia», «Banco de pruebas», «Aserciones» y «Testabilidad» | `execution/digital_verif.py` anota lo que dijo el motor (método, contraejemplo, primera red distinta; cada vector con esperado y obtenido; P·Q'; vectores de ATPG con sus fallos, redundantes, no concluyentes); `digital_lab.por_que_comprobacion`; reproducción desde las entradas (diseños y textos de más de 200 caracteres por digest) | `test_equivalencia_texto_en_los_tres_metodos_y_reproduccion`, `test_el_contraejemplo_es_el_de_menor_indice_en_expresiones_aleatorias` (30 pares × tabla/BDD/SAT), `test_equivalencia_con_indiferentes_y_circuitos`, `test_banco_exhaustivo_csv_y_aleatorio`, `test_asercion_y_atpg`, `test_atpg_con_redundante_y_disenos_aleatorios`, cuatro `test_*_falseado_falla`, `test_mas_variables_…`, `test_no_concluyente_…`, `test_motor_que_rechaza_…`, `test_textos_largos_van_por_digest`, `test_botones_de_la_ui` | evaluador de puertas propio (`evaluar_plano`, sin expresiones ni F8-Q; comprobado contra las dos en 40 diseños aleatorios) para circuitos, banco e inyección de fallos; evaluación recursiva fila a fila (n ≤ 12) para el veredicto, el contraejemplo **de menor índice** y los redundantes | hecho (más de 12 variables o un bloque sin evaluador propio: `NOT_APPLICABLE`, nunca PASS) |
+| DL7-21 | E0 `digital.boolean-simplify` (lo que DL-1 dejó para DL-7) y «Muéstrame por qué» en «Álgebra» | `digital_logica.explicar_simplificacion`: un STEP por ley (antes → después, enunciado, sustitución, subtérmino), avisos de mínimo e indiferentes; `resolver_simplificacion` es ahora la única entrada de la reducción (la pestaña la usa también) | `test_simplificacion_e0_en_expresiones_y_funciones` (21 casos × SOP/POS, la misma reducción que la pestaña), `test_simplificacion_falseada_falla`, `test_simplificacion_con_muchas_variables_…`, `test_boton_por_que_del_algebra` | cadena de pasos de la partida al resultado; cada paso **y su subtérmino** equivalentes por evaluación recursiva (el motor construye cada paso comparando tablas); el resultado da la función en las filas especificadas | hecho (n > 12: `NOT_APPLICABLE`); la minimalidad sigue siendo el certificado de Quine-McCluskey de DL-2, registrado como aviso, no como CHECK |
+| DL7-22 | Contraejemplo de la equivalencia en el esquema (lo que DL-4 dejó para DL-7, §11.2) | `digital_lab.contraejemplo_en_esquema`; botón «Ver en el esquema» (solo si difiere y se compara el circuito del editor): pone las entradas del contraejemplo en el modo en vivo y resalta la salida comparada o, con dos diseños, las redes comunes que valen distinto | `test_contraejemplo_en_esquema_de_la_fachada`, `test_ver_contraejemplo_en_el_editor` | las redes resaltadas se comprueban con el evaluador de puertas propio en los dos diseños (difieren las resaltadas y solo ellas) | hecho (el segundo diseño no se dibuja: solo se resalta el del editor) |
+| DL7-23 | Pulsador temporizado en el modo en vivo (lo que DL-3 dejó para DL-7) | `DigitalEditorView.pulsar`: Mayús + clic en una entrada la cambia y vuelve sola a su valor anterior tras `PULSO_MS` (400 ms); un segundo pulso mientras dura no se acumula | `test_pulsador_temporizado` (llamada directa y clic de ratón con Mayús frente a clic normal) | los valores en vivo los da `DigitalDesign.evaluar` de DL-3 | hecho (duración fija en el código, no configurable desde la interfaz) |
 | DL7-19 | Subtérmino resaltado en el álgebra (§12.3) | `PasoVista.pos_sub` (búsqueda de término completo de DL-1) y etiqueta con el subtérmino en el color de aviso | `test_subtermino_resaltado_en_el_algebra` | la posición recorta exactamente el subtérmino | hecho (sin circuito asociado en el álgebra: §4) |
 | DL7-13 | Regla 11 | los tres cronogramas oficiales de Purdue ECE 270, recorridos con `preparar_paso_a_paso` y el estado de `Historia.tabla` (filas `-PASOS`) | `test_dl5_casos_oficiales_con_retardos_riesgos_y_tres_estados` | respuestas oficiales (cronogramas dibujados) | 3 coinciden (mismos ejercicios que las filas `-ONDA`, por otra entrada pública); en el cierre, 6 de canónicas y 2 de tabla por las trazas E0 (filas `-E0`): coinciden |
 
@@ -72,11 +82,27 @@ del subtérmino y recorte del resaltado). En la primera pasada sobrevivieron 8; 
 con pruebas nuevas (comprobaciones falseadas a propósito, varias soluciones mínimas, un circuito
 cuyo último evento no es de salida, otro diseño). **21 de 21.**
 
+Tercera vuelta (`-x` sobre `tests/test_dl7_comprobacion.py`): 28 mutantes (puertas NAND y XOR
+del evaluador, fallo sin inyectar, salida sin leer su fuente, filas indiferentes contadas, primera
+fila sin comparar, contraejemplo sin evaluar, F8-Q sin contrastar, veredicto sin recontar,
+aserción sin Q, detección y redundancia de ATPG anuladas, enumeración sin límite, clases sin
+comprobar, digest del diseño sin mirar, indiferentes perdidos, textos largos sin digest, cadena de
+pasos, equivalencia de pasos y de subtérminos, función del resultado, límite del álgebra,
+objetivo en la reproducción, redes distintas, entradas del contraejemplo, botón y resaltado). En
+la primera pasada sobrevivieron 2 (una aserción que se cumple sin mirar sus comprobaciones; un
+diseño movido con la misma función); se mataron con pruebas nuevas. Con el pulsador (Mayús +
+clic anulado, no volver al valor anterior, pulsos acumulados), **31 de 31.**
+
 ## 4. Lo que no cubre (huecos declarados)
 
 - **`digital.fsm-synthesis`**: es de DL-8 (secuencial), que no existe todavía.
-- **«Muéstrame por qué»** no está en equivalencia, banco de pruebas, aserciones ni ATPG (DL-4):
-  esas pestañas ya muestran su contraejemplo o su tabla, pero sin traza E0.
+- **Oráculos de DL-4**: comparten con el motor el diseño plano (`datos_planos`) y el analizador
+  de expresiones; un error en esas dos piezas afectaría a los dos. La enumeración llega a 12
+  variables; más allá, la traza da `NOT_APPLICABLE` (verificación `NONE` si no queda otra
+  comprobación). La «primera red distinta» de dos diseños se registra, no se recomprueba.
+- **Contraejemplo en el esquema**: solo se dibuja el circuito del editor; con dos diseños, el
+  segundo no se abre.
+- **Pulsador**: su duración (400 ms) no se elige desde la interfaz.
 - **Resaltado en el circuito desde el álgebra**: el álgebra no tiene circuito asociado; el
   subtérmino se resalta solo en la expresión.
 - **Causas con varios conductores**: la causa es la del conductor que cambió; la resolución se
@@ -91,6 +117,15 @@ cuyo último evento no es de salida, otro diseño). **21 de 21.**
 - **Sin CI**: nada de esto está certificado.
 
 ## 5. Suite amplia
+
+Tercera vuelta (2026-11-30): `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest
+tests/test_dl*.py tests/test_e0*.py tests/test_e01*.py tests/test_f8q*.py tests/test_ui.py
+tests/test_ux_shell.py tests/test_ux_engineering.py tests/test_product_navigation.py -p
+no:cacheprovider`: **2311 passed, 2 xfailed (las 2 discrepancias de siempre), 0 failed**. Incluye
+la validación oficial (sin casos nuevos en esta vuelta) y, respecto al cierre, también
+`test_ux_engineering.py`.
+
+Cierre:
 
 `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl*.py tests/test_e0*.py
 tests/test_e01*.py tests/test_f8q*.py tests/test_ui.py tests/test_ux_shell.py

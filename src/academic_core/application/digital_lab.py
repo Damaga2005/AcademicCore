@@ -14,11 +14,8 @@ from dataclasses import dataclass
 
 from academic_core.domain.digital.boolean import (
     Notacion,
-    parse_con_notacion,
     sigma_texto,
     to_text,
-    truth_table,
-    variables,
 )
 from academic_core.domain.digital.boolean.laws import LEYES
 from academic_core.domain.digital.boolean.rewrite import (
@@ -28,7 +25,6 @@ from academic_core.domain.digital.boolean.rewrite import (
     comprobar_paso,
     formatear_paso,
 )
-from academic_core.domain.digital.boolean.simplify import simplificar
 from academic_core.errors import AcademicCoreError, ValidationError
 
 OBJETIVOS = (("sop", "Suma de productos (SOP)"), ("pos", "Producto de sumas (POS)"))
@@ -76,21 +72,9 @@ def reducir(texto: str, objetivo: str = "sop") -> ReduccionVista:
 
     También admite una función con indiferentes (``F(A,B,C) = Σm(…) + d(…)``): entonces
     se parte de la canónica con los indiferentes elegidos donde reducen (§4.8)."""
-    from academic_core.domain.digital.boolean import parse_function
-    from academic_core.domain.digital.boolean.simplify import simplificar_funcion
-    spec = None
-    if any(t in texto for t in ("Σ", "∑", "Π", "∏", "d(", "=")) and "<=>" not in texto:
-        spec = parse_function(texto)
-    if spec is not None and (spec.indiferentes or spec.forma != "expresion"):
-        nota = Notacion()
-        r = simplificar_funcion(spec.variables, spec.unos, spec.indiferentes, objetivo)
-        names = spec.variables
-        mts = sigma_texto(spec.unos, spec.indiferentes)
-    else:
-        expr, nota = parse_con_notacion(spec.expr and texto.split("=", 1)[1] if spec else texto)
-        r = simplificar(expr, objetivo)
-        names = spec.variables if spec else variables(expr)
-        mts = sigma_texto(truth_table(expr, names).minterms()) if names else ""
+    from academic_core.domain.execution.digital_logica import resolver_simplificacion
+    r, nota, names, unos, dc = resolver_simplificacion(texto, objetivo)
+    mts = sigma_texto(unos, dc) if names else ""
     res = r.resultado_contrato()
     return ReduccionVista(texto, to_text(r.final, notacion=nota), res.sello.as_text(),
                           _pasos(r.pasos, nota), tuple(r.avisos), mts, r.parcial)
@@ -785,7 +769,8 @@ def comprobar_paso_a_paso(vista: PasoAPasoVista) -> str:
 
 # -- DL-7: «Muéstrame por qué» (trazas E0 de la lógica combinacional) ----------------------------
 POR_QUE = (("tabla", "digital.truth-table"), ("canonica", "digital.canonical"),
-           ("karnaugh", "digital.kmap"), ("qm", "digital.quine-mccluskey"))
+           ("karnaugh", "digital.kmap"), ("qm", "digital.quine-mccluskey"),
+           ("algebra", "digital.boolean-simplify"))
 
 
 @dataclass(frozen=True)
@@ -804,7 +789,8 @@ def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
     from academic_core.domain.execution import replay
     fns = {"tabla": lambda: L.explicar_tabla(texto), "canonica": lambda: L.explicar_canonica(texto),
            "karnaugh": lambda: L.explicar_karnaugh(texto, forma, criterio),
-           "qm": lambda: L.explicar_qm(texto, forma, criterio)}
+           "qm": lambda: L.explicar_qm(texto, forma, criterio),
+           "algebra": lambda: L.explicar_simplificacion(texto, forma)}
     if que not in fns:
         raise ValidationError(f"INVALID_INPUT: «{que}» ({', '.join(fns)})")
     tr = fns[que]()
@@ -831,3 +817,197 @@ def por_que(que: str, texto: str, forma: str = "sop", fila: int | None = None,
     lineas.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
                   f"{tr.verification.status.value} · reproducción {rep}")
     return PorQueVista(tr, "\n".join(lineas), rep)
+
+
+# -- DL-7: «Muéstrame por qué» en la comprobación de diseños (DL-4) ------------------------------
+POR_QUE_COMPROBACION = (("equivalencia", "digital.equivalence"), ("banco", "digital.testbench"),
+                        ("asercion", "digital.assertion"), ("atpg", "digital.atpg"))
+
+
+def _sha(texto: str) -> str:
+    import hashlib
+    return hashlib.sha256(texto.encode()).hexdigest()
+
+
+def _plano_y_oraculo(plano, var_a_id, salidas):
+    from academic_core.domain.execution.digital_verif import (
+        OraculoNoAplicable,
+        oraculo_plano,
+    )
+    f = oraculo_plano(*plano, var_a_id, salidas)
+
+    def g(env):
+        try:
+            return f(env)
+        except KeyError as exc:
+            raise OraculoNoAplicable(f"falta el valor de {exc.args[0]}") from None
+    return g
+
+
+def _ejecutar_comprobacion(op: str, e: dict, diseno, textos: dict):
+    """Ejecuta el motor de DL-4 de ``op`` con las entradas ``e`` (las largas, por digest en
+    ``textos``) y prepara los oráculos de ``digital_verif``. Exige el mismo diseño que la
+    traza (digest)."""
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.execution.digital_verif import evaluar_plano, oraculo_expr
+
+    def val(k):
+        if k + ".sha256" in e:
+            d = e[k + ".sha256"]
+            if d not in textos:
+                raise ValidationError(f"INVALID_TRACE: falta el texto de {k} (digest {d[:12]}…)")
+            return textos[d]
+        return e.get(k, "")
+
+    def editor():
+        if diseno is None:
+            raise ValidationError("INVALID_DESIGN: no hay circuito en el editor")
+        if e.get("diseno.sha256") != _sha(diseno.to_json()):
+            raise ValidationError("INVALID_TRACE: el diseño no es el de la traza")
+        return diseno
+
+    metodo = e.get("metodo", "auto")
+    if op == "digital.equivalence":
+        origen = e.get("origen", "texto")
+        if origen == "texto":
+            r = comprobar(val("a"), val("b"), metodo)
+            ea, _, da = _lado(val("a"))
+            eb, _, db = _lado(val("b"))
+            return r, oraculo_expr(ea.values()), oraculo_expr(eb.values()), set(da) | set(db)
+        if origen == "circuito":
+            d = editor()
+            r = comprobar_circuito(d, val("b"), metodo)
+            f = d.funcion()
+            b, _, db = _lado(val("b"))
+            (nombre_b, eb), = b.items()
+            salida = nombre_b if nombre_b in f.salidas else f.salidas[0]
+            fa = _plano_y_oraculo(d.datos_planos(), {v: i for i, v in f.variables}, [salida])
+            return r, fa, oraculo_expr([eb]), set(db)
+        if origen == "diseno":
+            d = editor()
+            json_b = val("diseno_b")
+            r = comprobar_circuitos(d.to_json(), json_b, metodo)
+            pa, pb = d.datos_planos(), DigitalDesign.from_json(json_b).datos_planos()
+            from academic_core.domain.digital.circuit_expr import design_to_exprs
+            fa_, fb_ = design_to_exprs(*pa), design_to_exprs(*pb)
+            comun = {i: i for i, _ in fa_.variables}    # el veredicto nombra las entradas por id
+            pares = ([(x, x) for x in fa_.salidas] if set(fa_.salidas) == set(fb_.salidas)
+                     else list(zip(fa_.salidas, fb_.salidas)))
+            return (r, _plano_y_oraculo(pa, comun, [x for x, _ in pares]),
+                    _plano_y_oraculo(pb, comun, [y for _, y in pares]), set())
+        raise ValidationError(f"INVALID_INPUT: origen «{origen}»")
+    if op == "digital.testbench":
+        d = editor()
+        inf = banco_de_pruebas(d, val("vectores"), val("referencia"), int(e.get("semilla", 1)),
+                               int(e.get("cantidad", 32)))
+        plano = d.datos_planos()
+        return inf, lambda env: evaluar_plano(*plano, env)
+    if op == "digital.assertion":
+        return asercion(val("asercion"), val("definiciones"), metodo)
+    if op == "digital.atpg":
+        from academic_core.domain.digital.testability import atpg
+        d = editor()
+        plano = d.datos_planos()
+        return atpg(*plano, metodo), plano[0], plano[1], d.funcion().salidas
+    raise ValidationError(f"INVALID_INPUT: operación «{op}»")
+
+
+def _texto_por_que(tr, rep: str) -> str:
+    lineas = []
+    for e in tr.events:
+        if e.kind.value in ("STEP", "WARNING"):
+            lineas.append(("⚠ " if e.kind.value == "WARNING" else "") + e.title)
+            if e.why:
+                lineas.append("    " + e.why)
+        elif e.kind.value == "RESULT":
+            lineas.append("Resultado: " + e.title)
+        elif e.kind.value == "ERROR":
+            lineas.append(f"✘ {e.error.message}")
+    for e in tr.checks():
+        marca = {"PASS": "✔", "FAIL": "✘"}.get(e.check.status.value, "·")
+        lineas.append(f"{marca} {e.check.what}" + (f" ({e.check.detail})" if e.check.detail else ""))
+    lineas.append(f"Traza E0 {tr.operation} · {tr.digest()[:16]}… · verificación "
+                  f"{tr.verification.status.value} · reproducción {rep}")
+    return "\n".join(lineas)
+
+
+def por_que_comprobacion(que: str, diseno=None, *, origen: str = "texto", a: str = "",
+                         b: str = "", diseno_b: str | None = None, metodo: str = "auto",
+                         vectores: str = "exhaustivo", referencia: str = "", semilla: int = 1,
+                         cantidad: int = 32, texto_asercion: str = "",
+                         definiciones: str = "") -> PorQueVista:
+    """«Muéstrame por qué» de las pestañas de DL-4: ``que`` es ``equivalencia``, ``banco``,
+    ``asercion`` o ``atpg``. La traza E0 anota lo que dijo el motor y lo contrasta con oráculos
+    propios (evaluador de puertas, enumeración de filas); se reproduce desde sus entradas."""
+    from academic_core.domain.execution import digital_verif as V
+    from academic_core.domain.execution import replay
+    ops = dict(POR_QUE_COMPROBACION)
+    if que not in ops:
+        raise ValidationError(f"INVALID_INPUT: «{que}» ({', '.join(ops)})")
+    op = ops[que]
+    textos: dict[str, str] = {}
+    entradas: list[tuple[str, str]] = []
+
+    def pon(k, v):
+        v = str(v)
+        if len(v) > 200:
+            textos[_sha(v)] = v
+            entradas.append((k + ".sha256", _sha(v)))
+        else:
+            entradas.append((k, v))
+
+    usa_diseno = (que in ("banco", "atpg")) or (que == "equivalencia" and origen != "texto")
+    if que == "equivalencia":
+        pon("origen", origen)
+        pon("metodo", metodo)
+        if origen == "texto":
+            pon("a", a)
+        if origen in ("texto", "circuito"):
+            pon("b", b)
+        if origen == "diseno":
+            if not diseno_b:
+                raise ValidationError("INVALID_DESIGN: carga antes el diseño con el que comparar")
+            pon("diseno_b", diseno_b)
+    elif que == "banco":
+        for k, v in (("vectores", vectores), ("referencia", referencia), ("semilla", semilla),
+                     ("cantidad", cantidad)):
+            pon(k, v)
+    elif que == "asercion":
+        pon("metodo", metodo)
+        pon("asercion", texto_asercion)
+        pon("definiciones", definiciones)
+    else:
+        pon("metodo", metodo)
+    if usa_diseno:
+        if diseno is None:
+            raise ValidationError("INVALID_DESIGN: no hay circuito en el editor")
+        entradas.append(("diseno.sha256", _sha(diseno.to_json())))
+    explicar = {"equivalencia": V.explicar_equivalencia, "banco": V.explicar_banco,
+                "asercion": V.explicar_asercion, "atpg": V.explicar_atpg}[que]
+
+    def por_entradas(o, ent):
+        return _ejecutar_comprobacion(o, dict(ent), diseno, textos)
+
+    tr = explicar(tuple(entradas), lambda: por_entradas(op, entradas))
+    rep = replay(tr, lambda t: V.reproducir(t, por_entradas)).status
+    return PorQueVista(tr, _texto_por_que(tr, rep), rep)
+
+
+def contraejemplo_en_esquema(r, diseno, origen: str, texto_b: str = ""):
+    """DL-7 (§11.2 resaltado en el esquema): ``(entradas por id, ids a resaltar)`` para cargar el
+    contraejemplo de una equivalencia que **difiere** en el circuito del editor; ``None`` si no
+    difiere o si la comparación no usa el circuito. Con dos diseños se resaltan las redes comunes
+    (mismo id) que valen distinto y las salidas que difieren; con circuito ↔ función, la salida
+    comparada."""
+    if r is None or r.equivalentes is not False or origen not in ("circuito", "diseno"):
+        return None
+    f = diseno.funcion()
+    if origen == "circuito":
+        entradas = {i: r.contraejemplo[v] for i, v in f.variables}
+        nombre_b = next(iter(_lado(texto_b)[0])) if texto_b.strip() else ""
+        salida = nombre_b if nombre_b in f.salidas else f.salidas[0]
+        return entradas, [salida]
+    entradas = dict(r.contraejemplo)
+    distintas = [g for g in r.redes_a if g in r.redes_b and r.redes_a[g] != r.redes_b[g]]
+    ids = list(dict.fromkeys(distintas + list(r.salidas_que_difieren)))
+    return entradas, ids

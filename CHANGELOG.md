@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-30 - Diseño Digital, DL-7: tercera vuelta (lo que DL-1, DL-3 y DL-4 dejaron para DL-7)
+
+- Trazas E0 de la comprobación de DL-4 (`domain/execution/digital_verif.py`):
+  `digital.equivalence`, `digital.testbench`, `digital.assertion` y `digital.atpg`, con
+  «Muéstrame por qué» en «Equivalencia», «Banco de pruebas», «Aserciones» y «Testabilidad».
+  Oráculos propios: un evaluador de puertas que no usa las expresiones ni F8-Q (circuitos,
+  banco, inyección de fallos) y la enumeración de filas hasta 12 variables (veredicto,
+  contraejemplo de menor índice, redundantes); más allá, `NOT_APPLICABLE`.
+- Traza E0 `digital.boolean-simplify` de la pestaña «Álgebra», con botón «Muéstrame por qué»:
+  cada ley y su subtérmino, comprobados fila a fila.
+- «Ver en el esquema»: el contraejemplo de una equivalencia que difiere se carga en el modo en
+  vivo del editor y se resaltan la salida comparada o las redes que valen distinto.
+- Pulsador temporizado en el modo en vivo (Mayús + clic en una entrada).
+- Mutaciones: 31 de 31 detectadas (2 sobrevivían; se añadieron pruebas). Suite amplia (laboratorio
+  digital, E0, F8-Q, interfaz): 2311 passed, 2 xfailed, 0 failed. Sin CI.
+
 ## 2026-11-30 - Diseño Digital, DL-7: cierre (lo pendiente del primer corte)
 
 - Trazas E0 nuevas, con comprobaciones por otro camino y reproducción desde sus entradas:
@@ -18,7 +34,8 @@
 - Arreglo de una prueba anterior (DL-6): `tests/test_dl6_numeros.py` cambiaba la precisión
   global de `Decimal` y hacía fallar una prueba de E0.1 que corría después; ahora usa
   `localcontext`. Suite amplia: 2253 passed, 2 xfailed, 0 failed.
-- Fuera: `digital.fsm-synthesis` (DL-8) y «por qué» en las pestañas de DL-4.
+- Fuera: `digital.fsm-synthesis` (DL-8) y «por qué» en las pestañas de DL-4 (hecho en la
+  tercera vuelta, entrada de arriba).
 
 ## 2026-11-30 - Diseño Digital, DL-7: paso a paso con causas (primer corte)
 

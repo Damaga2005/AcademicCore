@@ -7,7 +7,7 @@ Detalle en §4.3–§4.7, §4.10 y el Anexo A.
 
 **Estado: DL-1 hecha en su alcance, no certificada.** El certificado de mínimo, los objetivos
 NAND/NOR/puertas/fan-in, los indiferentes y la multisalida llegaron con DL-2
-(`DIGITAL_DL2_MATRIX.md`). Sigue fuera la explicación E0 `digital.boolean-simplify` (DL-7). No
+(`DIGITAL_DL2_MATRIX.md`). La explicación E0 `digital.boolean-simplify` se hizo en DL-7 (`DIGITAL_DL7_MATRIX.md`, DL7-21). No
 se ha ejecutado la CI de GitHub.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13, PySide6 6.12 offscreen; sin CI)

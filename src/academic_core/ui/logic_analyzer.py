@@ -256,6 +256,7 @@ class LogicAnalyzerPanel(QWidget):
                                      resaltar=lambda ids: self.editor.canvas.resaltar(ids))
         self.tabs.addTab(self.pasos, "Paso a paso")
         self.check.por_que_simulacion.connect(self._por_que_simulacion)
+        self.check.contraejemplo.connect(self._ver_contraejemplo)
         from academic_core.ui.digital_calc_view import DigitalCalcView
         self.calc = DigitalCalcView(diseno=lambda: self.editor.canvas.design)
         self.calc.enviar_bits.connect(self._bits_al_circuito)
@@ -287,6 +288,18 @@ class LogicAnalyzerPanel(QWidget):
         """DL-7: «Muéstrame por qué» de la simulación con retardos → pestaña «Paso a paso»."""
         self.pasos.desde_simulacion(retardo, modelo, tcd, hasta)
         self.tabs.setCurrentWidget(self.pasos)
+
+    def _ver_contraejemplo(self, entradas: dict, ids: list) -> None:
+        """DL-7: el contraejemplo de la equivalencia, en el modo en vivo del editor y resaltado."""
+        c = self.editor.canvas
+        c.live_inputs.update(entradas)
+        if self.editor.btn_live.isChecked():
+            c.set_live(True)
+        else:
+            self.editor.btn_live.setChecked(True)
+        c.flush_drc()                     # valores en vivo ya, sin esperar al DRC aplazado
+        c.resaltar(ids)
+        self.tabs.setCurrentWidget(self.editor)
 
     def _abrir_sintesis(self, design) -> None:
         """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""

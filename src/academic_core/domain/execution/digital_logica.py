@@ -50,7 +50,9 @@ from academic_core.errors import AcademicCoreError
 
 TABLA, CANONICA, KMAP, QM = ("digital.truth-table", "digital.canonical", "digital.kmap",
                              "digital.quine-mccluskey")
-OPERACIONES = (TABLA, CANONICA, KMAP, QM)
+ALGEBRA = "digital.boolean-simplify"
+OPERACIONES = (TABLA, CANONICA, KMAP, QM, ALGEBRA)
+MAX_ENUMERAR = 12         # variables para comprobar cada paso del álgebra fila a fila
 MAX_FILAS = 64            # filas detalladas en la traza (más, con aviso)
 MAX_TEXTO = 400
 MAX_FUERZA_BRUTA = 8      # variables para enumerar los 3ⁿ cubos
@@ -286,6 +288,98 @@ def explicar_qm(texto: str, forma: str = "sop", criterio: str = "literales") -> 
 
 
 # -- reproducción -------------------------------------------------------------------------------
+# -- simplificación algebraica (DL-1) -----------------------------------------------------------
+def resolver_simplificacion(texto: str, objetivo: str = "sop"):
+    """La reducción de la pestaña «Álgebra» (DL-1): ``(Simplificacion, notación, variables,
+    filas a 1, indiferentes)``. Una función dada por índices o con indiferentes parte de su
+    canónica (§4.8); una expresión, de sí misma con la notación del alumno."""
+    from academic_core.domain.digital.boolean import (
+        parse_con_notacion,
+        truth_table,
+        variables,
+    )
+    from academic_core.domain.digital.boolean.expr import Notacion
+    from academic_core.domain.digital.boolean.simplify import (
+        simplificar,
+        simplificar_funcion,
+    )
+    spec = None
+    if any(t in texto for t in ("Σ", "∑", "Π", "∏", "d(", "=")) and "<=>" not in texto:
+        spec = parse_function(texto)
+    if spec is not None and (spec.indiferentes or spec.forma != "expresion"):
+        r = simplificar_funcion(spec.variables, spec.unos, spec.indiferentes, objetivo)
+        return r, Notacion(), tuple(spec.variables), tuple(spec.unos), tuple(spec.indiferentes)
+    expr, nota = parse_con_notacion(spec.expr and texto.split("=", 1)[1] if spec else texto)
+    r = simplificar(expr, objetivo)
+    names = tuple(spec.variables if spec else variables(expr))
+    unos = tuple(truth_table(expr, names).minterms()) if names else ((0,) if evaluate(expr, {}) else ())
+    return r, nota, names, unos, ()
+
+
+def explicar_simplificacion(texto: str, objetivo: str = "sop") -> ExecutionTrace:
+    """``digital.boolean-simplify``: un STEP por ley aplicada (antes → después, subtérmino y
+    sustitución). CHECK, por evaluación recursiva fila a fila (no por la comparación de tablas
+    con la que el motor construye cada paso): los pasos se encadenan desde la expresión de
+    partida hasta el resultado; cada paso y su subtérmino son equivalentes (n ≤
+    ``MAX_ENUMERAR``, si no ``NOT_APPLICABLE``); el resultado da la función en las filas
+    especificadas."""
+    from academic_core.domain.digital.boolean.expr import variables as _vars
+    rec = TraceRecorder(ALGEBRA)
+    if objetivo not in ("sop", "pos"):
+        raise _invalid("INVALID_INPUT", "objetivo «sop» o «pos»")
+    ids = _entrada(rec, texto, {"objetivo": objetivo})
+    try:
+        r, nota, names, unos, dc = resolver_simplificacion(texto, objetivo)
+    except AcademicCoreError as exc:
+        rec.fail(exc, "No se pudo reducir", refs=tuple(ids))
+        return rec.finish()
+
+    def T(e):
+        return to_text(e, notacion=nota)
+    prev = rec.event(EventKind.STEP, _corta(f"Se parte de {T(r.original)}"), refs=tuple(ids),
+                     why="Una función por índices o con indiferentes parte de su canónica; los "
+                         "indiferentes se fijan donde reducen."
+                     if dc or any(c in texto for c in "Σ∑Π∏") else None)
+    for i, p in enumerate(r.pasos, 1):
+        prev = rec.event(EventKind.STEP, _corta(f"{i}. {p.ley.nombre}: {T(p.antes)} → {T(p.despues)}"),
+                         refs=(prev,), formula=_corta(p.enunciado), why=_corta(p.justificacion),
+                         values=(("paso", _n(i)), ("ley", _txt(p.ley.id)),
+                                 ("subtermino", _txt(T(p.sub_antes)))))
+    for a in r.avisos:
+        prev = rec.event(EventKind.WARNING, _corta(a), refs=(prev,))
+    res = rec.event(EventKind.RESULT, _corta(f"F = {T(r.final)}"), refs=(prev,),
+                    values=(("pasos", _n(len(r.pasos))),), result=_txt(T(r.final)))
+    cadena = [r.original] + [x for p in r.pasos for x in (p.antes, p.despues)] + [r.final]
+    rotos = [k for k in range(0, len(cadena), 2) if cadena[k] != cadena[k + 1]]
+    rec.check("los pasos se encadenan desde la expresión de partida hasta el resultado",
+              _txt(len(rotos)), _txt(0), not rotos, refs=(res,),
+              detail=f"eslabones {rotos[:8]}" if rotos else "")
+    todas = tuple(sorted(set(names) | {v for p in r.pasos
+                                       for e in (p.antes, p.despues, p.sub_antes, p.sub_despues)
+                                       for v in _vars(e)}))
+    if len(todas) > MAX_ENUMERAR:
+        rec.check("cada paso es equivalente (fila a fila)", _txt("sin enumerar"), _txt(0), None,
+                  refs=(res,), detail=f"{len(todas)} variables > {MAX_ENUMERAR}")
+    else:
+        filas = [_env(todas, i) for i in range(1 << len(todas))]
+        malos = [i for i, p in enumerate(r.pasos, 1)
+                 if any(evaluate(p.antes, f) != evaluate(p.despues, f) or
+                        evaluate(p.sub_antes, f) != evaluate(p.sub_despues, f) for f in filas)]
+        rec.check(f"cada paso y su subtérmino son equivalentes en las {len(filas)} filas",
+                  _txt(len(malos)), _txt(0), not malos, refs=(res,),
+                  detail=f"pasos {malos[:8]}" if malos else "")
+    if len(names) > MAX_ENUMERAR:
+        rec.check("el resultado da la función", _txt("sin enumerar"), _txt(0), None, refs=(res,),
+                  detail=f"{len(names)} variables > {MAX_ENUMERAR}")
+    else:
+        dcs, unos_s = set(dc), set(unos)
+        malas = [i for i in range(1 << len(names)) if i not in dcs
+                 and evaluate(r.final, _env(names, i)) != (i in unos_s)]
+        rec.check("el resultado da la función en las filas especificadas", _txt(len(malas)),
+                  _txt(0), not malas, refs=(res,), detail=f"filas {malas[:8]}" if malas else "")
+    return rec.finish()
+
+
 def reproducir(traza: ExecutionTrace) -> ExecutionTrace:
     if not isinstance(traza, ExecutionTrace) or traza.operation not in OPERACIONES:
         raise _invalid("INVALID_TRACE", "no es una traza de lógica combinacional del laboratorio")
@@ -294,9 +388,12 @@ def reproducir(traza: ExecutionTrace) -> ExecutionTrace:
         return explicar_tabla(e["funcion"])
     if traza.operation == CANONICA:
         return explicar_canonica(e["funcion"])
+    if traza.operation == ALGEBRA:
+        return explicar_simplificacion(e["funcion"], e.get("objetivo", "sop"))
     f = explicar_karnaugh if traza.operation == KMAP else explicar_qm
     return f(e["funcion"], e.get("forma", "sop"), e.get("criterio", "literales"))
 
 
-__all__ = ["CANONICA", "KMAP", "OPERACIONES", "QM", "TABLA", "explicar_canonica", "explicar_karnaugh",
-           "explicar_qm", "explicar_tabla", "reproducir"]
+__all__ = ["ALGEBRA", "CANONICA", "KMAP", "OPERACIONES", "QM", "TABLA", "explicar_canonica", "explicar_karnaugh",
+           "explicar_qm", "explicar_simplificacion", "explicar_tabla", "reproducir",
+           "resolver_simplificacion"]

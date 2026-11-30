@@ -157,6 +157,7 @@ class DigitalEditorView(QWidget):
         self.show_minimap = True
         self.live = False
         self.live_inputs: dict[str, int] = {}
+        self._pulsando: set[str] = set()         # DL-7: pulsadores aún pulsados
         self._live_values: dict = {}             # red plana → 0/1 (o "0"/"1"/"X"/"Z"/"U")
         self._src: str | None = None             # cable en curso (referencia de origen)
         self._drag: dict | None = None           # mover / enmarcar / desplazar / reconectar
@@ -437,6 +438,29 @@ class DigitalEditorView(QWidget):
         self._update_live()
         self.update()
 
+    #: DL-7: duración del pulsador del modo en vivo (Mayús + clic en una entrada)
+    PULSO_MS = 400
+
+    def pulsar(self, eid: str, ms: int | None = None) -> None:
+        """Modo en vivo: pulsador temporizado. La entrada cambia como con un clic y vuelve sola
+        a su valor anterior al cabo de ``ms`` (``PULSO_MS``); un segundo pulso mientras dura
+        no se acumula."""
+        from PySide6.QtCore import QTimer
+        e = self.design.elements.get(eid)
+        if not e or e["type"] != INPUT or eid in self._pulsando:
+            return
+        antes = self.live_inputs.get(eid, 0)
+        self._pulsando.add(eid)
+        self.toggle_input(eid)
+
+        def soltar():
+            self._pulsando.discard(eid)
+            if eid in self.design.elements:
+                self.live_inputs[eid] = antes
+                self._update_live()
+                self.update()
+        QTimer.singleShot(self.PULSO_MS if ms is None else int(ms), soltar)
+
     def live_value(self, ref: str) -> int | str | None:
         """Valor en vivo de un cable: entero (0/1 o el valor del bus), o ``"X"``, ``"Z"`` o
         ``"U"`` si algún bit no es 0/1 (circuitos con tres estados)."""
@@ -536,7 +560,10 @@ class DigitalEditorView(QWidget):
         elif self.tool == "select":
             eid = self.element_at(p)
             if self.live and eid and self.design.elements[eid]["type"] == INPUT:
-                self.toggle_input(eid)
+                if shift:
+                    self.pulsar(eid)          # DL-7: pulsador que vuelve solo
+                else:
+                    self.toggle_input(eid)
                 return
             pin = self.pin_at(p)
             dentro = eid and G.caja(self.design.elements[eid]).padded(-0.15).contains(gx, gy)
@@ -1233,6 +1260,8 @@ class DigitalEditorPage(QWidget):
         self.btn_live = QPushButton("En vivo")
         self.btn_live.setCheckable(True)
         self.btn_live.setAccessibleName("Modo en vivo: clic en una entrada cambia su valor")
+        self.btn_live.setToolTip("Clic en una entrada: cambia su valor. Mayús + clic: pulsador "
+                                 "(cambia y vuelve solo)")
         self.btn_live.toggled.connect(self.canvas.set_live)
         acts.addWidget(self.btn_live)
         self.galeria = QComboBox()
