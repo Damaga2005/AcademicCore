@@ -232,7 +232,19 @@ def _circuito(c) -> tuple:
             texto = "ejercicio\n" + texto
     circ, inf = parse_spice(texto)
     avisos = [f"línea ignorada: {l} ({m})" for l, m in inf.ignoradas] + list(inf.avisos)
-    return circ, avisos
+    return circ, avisos, dict(inf.renombrados)
+
+
+def _traduce(pedido: str, ren: dict) -> str:
+    """Los nombres SPICE libres (RC, VCC, RL…) que el importador renombra (R9201…) → el nombre interno, solo donde
+    el pedido nombra un componente: I(…), P(…), x(…)."""
+    if not ren:
+        return pedido
+    mayus = {k.upper(): v for k, v in ren.items()}
+
+    def cambia(m):
+        return m.group(1) + mayus.get(m.group(2).upper(), m.group(2))
+    return re.sub(r"(?i)(\b[IPx]\s*\(\s*)(\w+)", cambia, pedido)
 
 
 def _fmt(x, unidad: str = "") -> str:
@@ -283,23 +295,42 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
     Alterna: ``V(b)@50Hz``, ``I(R1)@1kHz``, ``P(R1)@50Hz`` (o ``frecuencia="50 Hz"`` para todos los V, I, P):
     régimen senoidal permanente con las fuentes ``AC amplitud fase`` de la netlist; fasores en módulo∠fase y
     potencia media ½·Re(V·I*) (amplitudes de pico, el convenio de SPICE)."""
-    c, avisos = _circuito(circuito)
+    c, avisos, ren = _circuito(circuito)
     res = Resolucion(avisos=avisos)
     usados = []
     dc = None
+
+    c_dc, bobinas = _equivalente_continua(c)
+    if c_dc is not c:
+        res.avisos.append("hay condensadores o bobinas: V, I, P, Thévenin y Norton sin @frecuencia son del régimen "
+                          "permanente en continua (C abierto, L en cortocircuito)")
 
     def dc_lineal():
         nonlocal dc
         if dc is None:
             from academic_core.domain.circuits.circuits.solver import resolver_dc
-            dc = resolver_dc(c)
+            dc = resolver_dc(c_dc)
             res.pasos.append(dc.traza.texto())
             usados.append(dc.metodo)
+            for l_ref, v_ref in bobinas.items():          # I(L1) = corriente de su cortocircuito
+                if v_ref in dc.solucion.corrientes:
+                    dc.solucion.corrientes[l_ref] = dc.solucion.corrientes[v_ref]
+            for x in c.components:
+                if x.type.upper() == "C":
+                    dc.solucion.corrientes.setdefault(x.ref, 0)
         return dc
 
-    for p in _pedidos(pide):
+    for p_original in _pedidos(pide):
+        p = _traduce(p_original, ren)
         fm = re.fullmatch(r"(?i)\s*(.+?)\s*@\s*([0-9.eE+-]+\s*[kKmMG]?Hz)\s*", p)
         f_ac = fm.group(2) if fm else frecuencia
+        mp = re.fullmatch(r"(?i)\s*(PequenaSenal|Peque[nñ]aSe[nñ]al|PS)\s*(?:\(\s*([^)]*)\))?\s*",
+                          fm.group(1) if fm else p)
+        if mp:
+            args_ps = [a.strip() for a in (mp.group(2) or "").split(",") if a.strip()]
+            res.valores[p_original], res.respuestas[p_original] = _pequena_senal(c, args_ps, fm.group(2) if fm else None,
+                                                                                 res, usados)
+            continue
         mt = re.fullmatch(r"(?i)\s*(Thevenin|Norton)\s*\(\s*([^)]*)\)\s*", fm.group(1)) if fm else None
         if mt:
             a_, b_ = [x.strip() for x in mt.group(2).split(",")]
@@ -307,13 +338,13 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             zth, _t = _amplificador(c, "ZOUT", [a_, b_], f_ac, res, usados)
             vz = complex(float(vth.re), float(vth.im))
             if mt.group(1).lower() == "thevenin":
-                res.valores[p] = {"Vth": vz, "Zth": zth}
-                res.respuestas[p] = f"Vth = {_polar_c(vz)} V, Zth = {_polar_c(zth)} Ω a {f_ac}"
+                res.valores[p_original] = {"Vth": vz, "Zth": zth}
+                res.respuestas[p_original] = f"Vth = {_polar_c(vz)} V, Zth = {_polar_c(zth)} Ω a {f_ac}"
             else:
                 if zth == 0:
                     raise EntradaInvalida("Zth = 0: no hay equivalente Norton")
-                res.valores[p] = {"In": vz / zth, "Zn": zth}
-                res.respuestas[p] = f"In = {_polar_c(vz / zth)} A, Zn = {_polar_c(zth)} Ω a {f_ac}"
+                res.valores[p_original] = {"In": vz / zth, "Zn": zth}
+                res.respuestas[p_original] = f"In = {_polar_c(vz / zth)} A, Zn = {_polar_c(zth)} Ω a {f_ac}"
             if "THEVENIN" not in usados:
                 usados.append("THEVENIN")
             continue
@@ -321,14 +352,23 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
         if ma:
             if not f_ac:
                 raise EntradaInvalida(f"{ma.group(1)} necesita la frecuencia: {ma.group(1)}(…)@1kHz")
-            res.valores[p], res.respuestas[p] = _amplificador(c, ma.group(1).upper(),
-                                                             [a.strip() for a in ma.group(2).split(",")], f_ac, res, usados)
+            args_a = [a.strip() for a in ma.group(2).split(",")]
+            if _no_lineal(c):
+                med = _medidas_ps(c, args_a[0], args_a[-1] if ma.group(1).upper() != "ZOUT" else args_a[0], _hz(f_ac))
+                clave = {"AV": "Av", "ZIN": "Zin", "ZOUT": "Zout"}[ma.group(1).upper()]
+                z = med[clave] if med[clave] is not None else med["Zin_fuente"]
+                res.valores[p_original] = z
+                res.respuestas[p_original] = f"{_polar_c(z)}{' Ω' if clave != 'Av' else ''} a {f_ac} (pequeña señal)"
+                usados.append("PEQUENA_SENAL")
+                continue
+            res.valores[p_original], res.respuestas[p_original] = _amplificador(c, ma.group(1).upper(), args_a, f_ac,
+                                                                                res, usados)
             continue
         if f_ac and re.match(r"(?i)\s*[VIP]\s*\(", fm.group(1) if fm else p):
-            res.valores[p], res.respuestas[p] = _alterna(c, fm.group(1) if fm else p, f_ac, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _alterna(c, fm.group(1) if fm else p, f_ac, res, usados)
             continue
         if re.match(r"(?i)\s*superposici[oó]n\s*\(", p):
-            res.valores[p], res.respuestas[p] = _superposicion(c, p, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _superposicion(c, p, res, usados)
             continue
         m = re.fullmatch(r"(?i)\s*(\w+)\s*(?:\(\s*([^)]*)\))?\s*", p)
         if not m:
@@ -345,48 +385,55 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
                 if v is None:
                     a, b = sol.tensiones[args[0]], sol.tensiones[args[1]]
                     v = MS.Razon(MS._suma(MS._prod(a.num, b.den), MS._neg(MS._prod(b.num, a.den))), MS._prod(a.den, b.den))
-                res.valores[p], res.respuestas[p] = v, v.texto
+                res.valores[p_original], res.respuestas[p_original] = v, v.texto
             elif que == "I":
                 v = sol.corrientes[args[0]]
-                res.valores[p], res.respuestas[p] = v, v.texto + "  (del primer pin al segundo, por dentro)"
+                res.valores[p_original], res.respuestas[p_original] = v, v.texto + "  (del primer pin al segundo, por dentro)"
             else:
                 raise EntradaInvalida("P con símbolos: pide V e I y multiplica (el MNA simbólico no da potencias)")
         elif que in ("V", "I", "P"):
+            if que in ("I", "P") and args and not any(x.ref.upper() == args[0].upper() for x in c.components):
+                raise EntradaInvalida(f"no hay ningún componente {args[0]}: los del circuito son "
+                                      + ", ".join(sorted(x.ref for x in c.components)))
             if _no_lineal(c):
                 q = _punto_trabajo(c, res, usados)
                 tens = q["tensiones"]
                 if que == "V":
                     v = tens.get(args[0], 0) - (tens.get(args[1], 0) if len(args) > 1 else 0)
-                    res.valores[p], res.respuestas[p] = v, f"{float(v):.6g} V"
+                    res.valores[p_original], res.respuestas[p_original] = v, f"{float(v):.6g} V"
                 else:
                     corr = q["corrientes"]
                     if args[0] not in corr:
                         raise EntradaInvalida(f"el punto de trabajo no da la corriente de {args[0]}")
-                    res.valores[p], res.respuestas[p] = corr[args[0]], f"{float(corr[args[0]]):.6g} A"
+                    res.valores[p_original], res.respuestas[p_original] = corr[args[0]], f"{float(corr[args[0]]):.6g} A"
                 continue
             d = dc_lineal()
             t, i = d.solucion.tensiones, d.solucion.corrientes
             if que == "V":
                 v = t[args[0]] - (t[args[1]] if len(args) > 1 else 0)
-                res.valores[p], res.respuestas[p] = v, _fmt(v, "V")
+                res.valores[p_original], res.respuestas[p_original] = v, _fmt(v, "V")
             elif que == "I":
-                res.valores[p], res.respuestas[p] = i[args[0]], _fmt(i[args[0]], "A") + "  (del primer pin al segundo)"
+                res.valores[p_original], res.respuestas[p_original] = i[args[0]], _fmt(i[args[0]], "A") + "  (del primer pin al segundo)"
             else:
-                comp = next((x for x in c.components if x.ref == args[0]), None)
+                comp = next((x for x in c_dc.components if x.ref == args[0]), None)
+                if comp is None and args[0] in bobinas or any(x.ref == args[0] and x.type.upper() == "C"
+                                                               for x in c.components):
+                    res.valores[p_original], res.respuestas[p_original] = 0, "0 W (en régimen permanente de continua)"
+                    continue
                 if comp is None:
                     raise EntradaInvalida(f"no hay {args[0]}")
                 pines = list(comp.pins.values())
                 vab = t.get(pines[0], 0) - t.get(pines[1], 0)
                 pot = vab * i[args[0]]
-                res.valores[p] = pot
-                res.respuestas[p] = _fmt(pot, "W") + ("  (absorbida)" if pot >= 0 else "  (entregada)")
+                res.valores[p_original] = pot
+                res.respuestas[p_original] = _fmt(pot, "W") + ("  (absorbida)" if pot >= 0 else "  (entregada)")
         elif que in ("THEVENIN", "NORTON"):
             from academic_core.domain.circuits.circuits.solver import resolver_dc
-            r = resolver_dc(c, que, (args[0], args[1]))
+            r = resolver_dc(c_dc, que, (args[0], args[1]))
             res.pasos.append(r.traza.texto())
             usados += [r.metodo, que]
-            res.valores[p] = r.equivalente
-            res.respuestas[p] = ", ".join(f"{k} = {_fmt(v, 'V' if k.startswith('V') else 'A' if k.startswith('I') else 'Ω')}"
+            res.valores[p_original] = r.equivalente
+            res.respuestas[p_original] = ", ".join(f"{k} = {_fmt(v, 'V' if k.startswith('V') else 'A' if k.startswith('I') else 'Ω')}"
                                           for k, v in r.equivalente.items())
         elif que == "H":
             from academic_core.domain.circuits.circuits import mna_simbolico as MS
@@ -394,7 +441,7 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             if h is None or h.estado != "SOLVED":
                 raise EntradaInvalida("la función de transferencia queda fuera del MNA simbólico")
             usados.append("MNA_SIMBOLICO")
-            res.valores[p], res.respuestas[p] = h, f"H(s) = {h.texto}"
+            res.valores[p_original], res.respuestas[p_original] = h, f"H(s) = {h.texto}"
             res.pasos.append(f"H(s): {h.comprobacion}")
         elif que == "Z":
             from academic_core.domain.circuits.circuits import mna_simbolico as MS
@@ -402,7 +449,7 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             if z is None or z.estado != "SOLVED":
                 raise EntradaInvalida("la impedancia queda fuera del MNA simbólico")
             usados.append("MNA_SIMBOLICO")
-            res.valores[p], res.respuestas[p] = z, f"Z(s) = {z.texto}"
+            res.valores[p_original], res.respuestas[p_original] = z, f"Z(s) = {z.texto}"
         elif que == "EDO":
             from academic_core.domain.circuits.circuits import mna_simbolico as MS
             e = MS.ecuacion_diferencial_mna(c, args[0], args[1], args[2] if len(args) > 2 else "0", simbolos,
@@ -410,21 +457,28 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             if e is None or e.estado != "SOLVED":
                 raise EntradaInvalida("la ecuación diferencial queda fuera del MNA simbólico")
             usados += ["MNA_SIMBOLICO", "EDO"]
-            res.valores[p], res.respuestas[p] = e, e.texto
+            res.valores[p_original], res.respuestas[p_original] = e, e.texto
         elif que == "X":
-            res.valores[p], res.respuestas[p] = _transitorio(c, args, previo, iniciales, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _transitorio(c, args, previo, iniciales, res, usados)
         elif que == "SUPERPOSICION":
-            res.valores[p], res.respuestas[p] = _superposicion(c, p, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _superposicion(c, p, res, usados)
         elif que in ("FC", "BODE"):
-            res.valores[p], res.respuestas[p] = _frecuencia(c, que, args, res, usados)
+            res.valores[p_original], res.respuestas[p_original] = _frecuencia(c, que, args, res, usados)
         elif que == "Q":
             q = _punto_trabajo(c, res, usados)
-            res.valores[p] = q
-            res.respuestas[p] = "; ".join(f"V({n}) = {float(v):.6g} V" for n, v in sorted(q["tensiones"].items()) if n != "0")
+            res.valores[p_original] = q
+            res.respuestas[p_original] = "; ".join(f"V({n}) = {float(v):.6g} V" for n, v in sorted(q["tensiones"].items()) if n != "0")
             if q["regiones"]:
-                res.respuestas[p] += " | regiones: " + ", ".join(f"{r}: {g}" for r, g in q["regiones"])
+                res.respuestas[p_original] += " | regiones: " + ", ".join(f"{r}: {g}" for r, g in q["regiones"])
         else:
             raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO, Q, x, fc o Bode")
+    if ren:                                   # en lo que se enseña, los nombres que puso el alumno (RC, VCC…)
+        def originales(t):
+            for orig, canon in ren.items():
+                t = re.sub(rf"(?<![A-Za-z0-9]){re.escape(canon)}(?![A-Za-z0-9])", orig, t)
+            return t
+        res.respuestas = {k: originales(v) if isinstance(v, str) else v for k, v in res.respuestas.items()}
+        res.pasos = [originales(t) if isinstance(t, str) else t for t in res.pasos]
     vistos = []
     for u in usados:
         fuente = METODOS.get(u) or TEMAS.get(u)
@@ -757,10 +811,17 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
                 vals[x.ref] = Fraction(str(parse_quantity(m.group(1)).to_base())) if any(
                     ch.isalpha() for ch in m.group(1)) else Fraction(m.group(1))
         faltan = [x.ref for x in alm if x.ref not in vals]
-        if faltan:
-            raise EntradaInvalida(f"faltan las condiciones iniciales de {', '.join(faltan)}: da previo, iniciales o IC=")
-        estado = EstadoInicial("valores", valores=vals)
         origen = "condiciones iniciales dadas"
+        if faltan:                     # sin dato: el circuito arranca en reposo (lo habitual al conectar en t = 0)
+            for r_ in faltan:
+                vals[r_] = Fraction(0)
+            aviso = (f"sin condición inicial para {', '.join(faltan)}: se supone en reposo en t = 0 "
+                     "(condensador descargado, bobina sin corriente); si no es así, da IC=, iniciales o el "
+                     "circuito de antes de t = 0")
+            if aviso not in res.avisos:
+                res.avisos.append(aviso)
+            origen = "reposo en t = 0 (supuesto) y condiciones dadas"
+        estado = EstadoInicial("valores", valores=vals)
     tramos = [Tramo(c, Fraction(0), None)]
     if any(x.type.upper() in ("Q", "M", "J") for x in c.components):
         return _transitorio_numerico(c, ref, args, estado, res, usados)
@@ -981,6 +1042,30 @@ def _frecuencia(c: Circuit, que: str, args: list, res: Resolucion, usados: list)
     return cortes, texto
 
 
+def _equivalente_continua(c: Circuit):
+    """(circuito de continua, {bobina: fuente de 0 V que la sustituye}). Sin C ni L devuelve el mismo circuito."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if not any(x.type.upper() in ("C", "L") for x in c.components):
+        return c, {}
+    dc = Circuit(c.name)
+    bobinas = {}
+    k = 9700
+    for x in c.components:
+        if x.type.upper() == "C":
+            continue
+        if x.type.upper() == "L":
+            while any(y.ref == f"V{k}" for y in c.components):
+                k += 1
+            dc.add(Component(f"V{k}", "V", Quantity(Decimal(0), parse_unit("V")), {"+": x.pins["1"], "-": x.pins["2"]}))
+            bobinas[x.ref] = f"V{k}"
+            k += 1
+            continue
+        dc.add(x)
+    dc.nets.update(c.nets)
+    return dc, bobinas
+
+
 def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
     from decimal import Decimal
 
@@ -1020,6 +1105,309 @@ def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
     res.pasos.append(f"Newton-Raphson: {r.status.name}; comprobaciones de conservación: "
                      f"{'superadas' if r.conservation_checks and r.conservation_checks.passed else 'no superadas'}")
     return {"tensiones": tens, "corrientes": corr, "regiones": regiones}
+
+
+# --------------------------------------------------------------------------- pequeña señal completa
+
+def _fuente_senal(c: Circuit):
+    """La fuente de señal: la que tiene ``AC`` en la netlist (si hay varias, error)."""
+    con_ac = [x for x in c.components if x.type.upper() in ("V", "I") and (x.parameters or {}).get("ac_mag") is not None]
+    if len(con_ac) != 1:
+        raise EntradaInvalida("marca una sola fuente de señal con «AC 1» en la netlist (p. ej. «VS s 0 DC 0 AC 1»); "
+                              f"hay {len(con_ac)}")
+    return con_ac[0]
+
+
+def _c(z) -> complex:
+    return complex(float(z.re), float(z.im))
+
+
+def _ss(c: Circuit, f: float, dc=None):
+    from academic_core.domain.circuits.ac.small_signal import solve_small_signal_ac
+    r = solve_small_signal_ac(c, f"{f:.12e} Hz", dc_result=dc)
+    if r.status.name != "SOLVED":
+        raise EntradaInvalida(f"pequeña señal a {f:.4g} Hz: {r.status.name} ({'; '.join(r.diagnostics)})")
+    return r
+
+
+def _v(r, nodo: str) -> complex:
+    if nodo == "0":
+        return 0j
+    for nv in r.node_voltages:
+        if nv.node == nodo:
+            return _c(nv.phasor)
+    raise EntradaInvalida(f"no hay nodo {nodo!r}")
+
+
+def _sin_ac(c: Circuit, extra=None) -> Circuit:
+    """Copia con todas las excitaciones de alterna a 0 (la polarización se queda) y, si se da, un componente más."""
+    from academic_core.domain.circuits.circuit import Component
+    nuevo = Circuit(c.name)
+    for x in c.components:
+        if x.type.upper() in ("V", "I") and (x.parameters or {}).get("ac_mag") is not None:
+            params = {k: v for k, v in x.parameters.items() if k not in ("ac_mag", "ac_phase", "phase", "ac")}
+            x = Component(x.ref, x.type, x.value, dict(x.pins), params)
+        nuevo.add(x)
+    if extra is not None:
+        nuevo.add(extra)
+    nuevo.nets.update(c.nets)
+    return nuevo
+
+
+def _medidas_ps(c: Circuit, entrada: str, salida: str, f: float, dc=None) -> dict:
+    """Ganancias e impedancias de pequeña señal a la frecuencia ``f`` (Hz), linealizando en el punto Q.
+
+    ``Av = v(salida)/v(entrada)``, ``Avs = v(salida)/v_fuente``; ``Zin_fuente = v_fuente/i_fuente`` (lo que ve la
+    fuente de señal, con su resistencia serie si la hay); ``Zin = v(entrada)/i_fuente`` solo si entre la fuente y la
+    entrada hay una cadena serie (cada nodo intermedio con dos terminales), si no ``None``; ``Zout`` = tensión en la
+    salida al inyectar 1 A de alterna con la señal anulada (incluye lo conectado en la salida, también la carga)."""
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    fu = _fuente_senal(c)
+    if fu.type.upper() != "V":
+        raise EntradaInvalida("la fuente de señal tiene que ser de tensión para Av y Zin")
+    nmas, nmenos = fu.pins["+"], fu.pins["-"]
+    r = _ss(c, f, dc)
+    vf = _v(r, nmas) - _v(r, nmenos)
+    i_f = next((_c(b.current) for b in r.branch_currents if b.ref == fu.ref), None)
+    vin, vout = _v(r, entrada), _v(r, salida)
+    med = {"f": f, "Av": vout / vin if vin != 0 else None, "Avs": vout / vf if vf != 0 else None,
+           "Zin_fuente": None, "Zin": None, "Zout": None, "resultado": r}
+    if i_f is not None and i_f != 0:
+        med["Zin_fuente"] = vf / -i_f            # la corriente de la fuente en MNA va de + a − por dentro
+        grado = {}
+        for x in c.components:
+            for n in x.pins.values():
+                grado[n] = grado.get(n, 0) + 1
+        if entrada == nmas:
+            med["Zin"] = med["Zin_fuente"]
+        else:
+            # cadena serie fuente → entrada: nodos intermedios de grado 2
+            actual, previo, ok = nmas, fu.ref, True
+            for _ in range(len(c.components)):
+                sig = [x for x in c.components if x.ref != previo and actual in x.pins.values()]
+                if len(sig) != 1 or len(sig[0].pins) != 2:
+                    ok = False
+                    break
+                otro = [n for n in sig[0].pins.values() if n != actual][0]
+                previo, actual = sig[0].ref, otro
+                if actual == entrada:
+                    break
+                if grado.get(actual, 0) != 2:
+                    ok = False
+                    break
+            if ok and actual == entrada:
+                med["Zin"] = vin / -i_f
+    k = 9900
+    while any(x.ref == f"I{k}" for x in c.components):
+        k += 1
+    prueba = Component(f"I{k}", "I", Quantity(Decimal(0), parse_unit("A")), {"+": salida, "-": "0"},
+                       {"ac_mag": Quantity(Decimal(1), parse_unit("A"))})
+    r2 = _ss(_sin_ac(c, prueba), f)
+    med["Zout"] = _v(r2, salida)
+    return med
+
+
+def _pequena_senal(c: Circuit, args: list, f_txt, res: Resolucion, usados: list):
+    """``PequenaSenal(entrada, salida)`` [``@f``]: el análisis de un amplificador entero.
+
+    1. Punto de trabajo (Newton) y región de cada dispositivo. 2. Parámetros de pequeña señal (g_m, r_π, r_o) del
+    jacobiano en Q. 3. Frecuencia media: la de |Av| máxima en un barrido de 1 Hz a 1 GHz (o la ``@f`` dada).
+    4. Av, Avs, Zin, Zout a esa frecuencia. 5. Cortes a −3 dB inferior y superior (si caen en el barrido).
+    Numérico: el punto Q sale de un Newton, no de una fórmula cerrada."""
+    import cmath
+    import math
+    disp = [x for x in c.components if x.type.upper() in ("Q", "M", "J", "D")]
+    if not disp:
+        raise EntradaInvalida("no hay diodos ni transistores: para un circuito lineal pide Av(…)@f, H(…), fc(…) o Bode(…)")
+    fu = _fuente_senal(c)
+    if not args:
+        args = [fu.pins["+"]]
+    if len(args) < 2:
+        raise EntradaInvalida("PequenaSenal(entrada, salida): falta el nodo de salida")
+    entrada, salida = args[0], args[1]
+    q = _punto_trabajo(c, res, usados)
+    r0 = _ss(c, 1e3)
+    dc = r0.dc_operating_point
+    lineas = []
+    for b in r0.bjt_parameters:
+        j = b.jacobian
+        go = float(j[0][0]) if j and j[0] else 0.0
+        ro = f"{1 / go:.4g} Ω" if go > 1e-15 else "∞ (sin efecto Early en el modelo)"
+        lineas.append(f"{b.ref} ({b.polarity}): I_C = {float(b.i_c0):.4g} A, V_CE = {float(b.v_ce0):.4g} V, "
+                      f"V_BE = {float(b.v_be0):.4g} V; g_m = {float(b.g_m):.4g} S, r_π = {float(b.r_pi):.4g} Ω, r_o = {ro}")
+    for m in list(r0.mosfet_parameters) + list(r0.jfet_parameters):
+        ro = f"{1 / float(m.g_ds):.4g} Ω" if float(m.g_ds) > 1e-15 else "∞ (λ = 0)"
+        lineas.append(f"{m.ref} ({m.polarity}, {m.region}): I_D = {float(m.i_d0):.4g} A, V_GS = {float(m.v_gs0):.4g} V, "
+                      f"V_DS = {float(m.v_ds0):.4g} V; g_m = {float(m.g_m):.4g} S, r_o = {ro}")
+    for d in r0.diode_parameters:
+        lineas.append(f"{d.ref}: r_d = {float(d.r_d):.4g} Ω")
+    res.pasos.append("Parámetros de pequeña señal en el punto Q (jacobiano de terminales):\n  " + "\n  ".join(lineas))
+    hay_reactivos = any(x.type.upper() in ("C", "L") for x in c.components)
+
+    def av(f):
+        rr = _ss(c, f, dc)
+        vi = _v(rr, entrada)
+        return abs(_v(rr, salida) / vi) if vi != 0 else 0.0
+    cortes = []
+    if f_txt:
+        fm = _hz(f_txt)
+    elif not hay_reactivos:
+        fm = 1e3
+    else:
+        rejilla = [10 ** (k / 4) for k in range(0, 37)]          # 1 Hz … 1 GHz
+        mods = [av(f) for f in rejilla]
+        k_ref = max(range(len(mods)), key=mods.__getitem__)
+        objetivo = mods[k_ref] / math.sqrt(2)
+        meseta = [k for k, m in enumerate(mods) if m >= 0.99 * mods[k_ref]]
+        if meseta[-1] == len(rejilla) - 1:      # sin corte superior en el modelo: una década por encima del inicio
+            fm = min(rejilla[meseta[0]] * 10, rejilla[-1])
+        else:
+            fm = math.sqrt(rejilla[meseta[0]] * rejilla[meseta[-1]])
+        for lado, rango in (("inferior", range(k_ref, 0, -1)), ("superior", range(k_ref, len(rejilla) - 1))):
+            for k in rango:
+                j = k - 1 if lado == "inferior" else k + 1
+                if (mods[k] - objetivo) * (mods[j] - objetivo) <= 0 and mods[k] != mods[j]:
+                    a, b = sorted((rejilla[k], rejilla[j]))
+                    for _ in range(40):
+                        m = math.sqrt(a * b)
+                        if (av(m) - objetivo) * (av(a) - objetivo) > 0:
+                            a = m
+                        else:
+                            b = m
+                    cortes.append((lado, math.sqrt(a * b)))
+                    break
+        res.pasos.append(f"Frecuencia media: centro de la meseta (|Av| ≥ 99 % del máximo) del barrido 1 Hz–1 GHz, "
+                         f"4 puntos por década: {fm:.4g} Hz; cortes donde |Av| cae a |Av|máx/√2.")
+    med = _medidas_ps(c, entrada, salida, fm, dc)
+
+    def pol(z, unidad=""):
+        if z is None:
+            return "—"
+        return f"{abs(z):.5g} ∠ {cmath.phase(z) * 180 / math.pi:.4g}°{unidad}"
+    filas = [f"Q: " + "; ".join(f"V({n}) = {float(v):.4g} V" for n, v in sorted(q["tensiones"].items()) if n != "0")]
+    if q["regiones"]:
+        filas.append("regiones: " + ", ".join(f"{r_}: {g}" for r_, g in q["regiones"]))
+    filas += lineas
+    db = f" ({20 * math.log10(abs(med['Av'])):.4g} dB)" if med["Av"] else ""
+    filas.append(f"a {fm:.4g} Hz: Av = v({salida})/v({entrada}) = {pol(med['Av'])}{db}")
+    if fu.pins["+"] != entrada:
+        filas.append(f"Avs = v({salida})/v_{fu.ref} = {pol(med['Avs'])}")
+    filas.append(f"Zin vista por {fu.ref} = {pol(med['Zin_fuente'], ' Ω')}")
+    if fu.pins["+"] != entrada:
+        filas.append(f"Zin en {entrada} = {pol(med['Zin'], ' Ω')}" if med["Zin"] is not None
+                     else f"Zin en {entrada}: entre la fuente y la entrada no hay una cadena serie; mira «Zin vista por la fuente»")
+    filas.append(f"Zout en {salida} = {pol(med['Zout'], ' Ω')} (con todo lo conectado a {salida}, carga incluida)")
+    for lado, f in cortes:
+        filas.append(f"f_c {lado} = {f:.5g} Hz")
+    if hay_reactivos and not f_txt and len(cortes) < 2:
+        faltan = {"inferior", "superior"} - {l for l, _ in cortes}
+        filas.append("sin corte " + " ni ".join(sorted(faltan)) + " entre 1 Hz y 1 GHz")
+    for t in ("PEQUENA_SENAL", "BJT" if any(x.type.upper() == "Q" for x in disp) else "MOSFET"):
+        usados.append(t)
+    valores = {"Q": q, "f_media": fm, "Av": med["Av"], "Avs": med["Avs"], "Zin_fuente": med["Zin_fuente"],
+               "Zin": med["Zin"], "Zout": med["Zout"], "cortes": dict(cortes)}
+    return valores, "\n  " + "\n  ".join(filas)
+
+
+# --------------------------------------------------------------------------- qué se puede calcular de este circuito
+
+def analisis_posibles(circuito) -> dict:
+    """Reconoce el circuito y propone lo que tiene sentido pedir, de lo más simple a lo más completo.
+
+    Devuelve ``{"resumen": str, "tipo": str, "opciones": [(grupo, descripción, pedido), …]}``. ``pedido`` es el texto
+    que entiende :func:`resolver`. Es una propuesta: no comprueba que cada opción tenga solución (p. ej. un corte a
+    −3 dB fuera del barrido); eso lo dice ``resolver`` al calcularla."""
+    c, _av, ren = _circuito(circuito)
+    inverso = {v: k for k, v in ren.items()}
+    nombre = lambda ref: inverso.get(ref, ref)          # noqa: E731
+    comps = list(c.components)
+    tipos = {}
+    for x in comps:
+        tipos.setdefault(x.type.upper(), []).append(x)
+    nodos = sorted(n for n in c.nets if n != "0")
+    fuentes = tipos.get("V", []) + tipos.get("I", [])
+    con_ac = [x for x in fuentes if (x.parameters or {}).get("ac_mag") is not None]
+    reactivos = tipos.get("C", []) + tipos.get("L", [])
+    transistores = tipos.get("Q", []) + tipos.get("M", []) + tipos.get("J", [])
+    diodos = tipos.get("D", [])
+    no_lineal = bool(transistores or diodos)
+    pasivos = [x for x in comps if x.type.upper() in ("R", "C", "L")]
+    ops: list = []
+    # salida probable: el nodo con la carga (RL…) o el último nodo
+    carga = next((x for x in comps if nombre(x.ref).upper().startswith(("RL", "RCARGA"))), None)
+    salida = None
+    if carga is not None:
+        salida = next((n for n in carga.pins.values() if n != "0"), None)
+    if salida is None:
+        salida = next((n for n in ("out", "vo", "o", "salida") if n in c.nets), nodos[-1] if nodos else "0")
+    entrada = None
+    if con_ac:
+        entrada = con_ac[0].pins.get("+")
+    elif fuentes:
+        entrada = next((n for n in fuentes[0].pins.values() if n != "0"), None)
+
+    if transistores:
+        tipo = ("amplificador" if con_ac else "circuito con transistores") + " (" + \
+            ", ".join(sorted({"BJT" if x.type.upper() == "Q" else "MOSFET" if x.type.upper() == "M" else "JFET"
+                              for x in transistores})) + ")"
+    elif diodos:
+        tipo = "circuito con diodos"
+    elif reactivos and con_ac:
+        tipo = "circuito en alterna / filtro"
+    elif reactivos:
+        tipo = "circuito con condensadores o bobinas (transitorio o régimen permanente)"
+    else:
+        tipo = "red resistiva lineal"
+
+    for n in nodos:
+        ops.append(("Tensiones", f"Tensión en el nodo {n}", f"V({n})"))
+    for x in pasivos + fuentes:
+        if x.type.upper() in ("R", "V", "I"):
+            ops.append(("Corrientes", f"Corriente por {nombre(x.ref)}", f"I({nombre(x.ref)})"))
+    for x in comps:
+        if x.type.upper() == "R" or (x.type.upper() in ("V", "I") and not no_lineal):
+            ops.append(("Potencias", f"Potencia en {nombre(x.ref)}", f"P({nombre(x.ref)})"))
+    if not no_lineal:
+        for n in nodos:
+            ops.append(("Equivalentes", f"Thévenin entre {n} y masa", f"Thevenin({n},0)"))
+            ops.append(("Equivalentes", f"Norton entre {n} y masa", f"Norton({n},0)"))
+        if len([x for x in fuentes]) > 1:
+            for n in nodos:
+                ops.append(("Superposición", f"Aporte de cada fuente a V({n})", f"Superposicion(V({n}))"))
+    if no_lineal:
+        ops.insert(0, ("Punto de trabajo", "Punto de trabajo (Q) y región de cada dispositivo", "Q"))
+    if reactivos and not no_lineal and entrada:
+        for x in reactivos:
+            ops.append(("Transitorio", f"{'Tensión' if x.type.upper() == 'C' else 'Corriente'} de {nombre(x.ref)} "
+                        "para t ≥ 0", f"x({nombre(x.ref)})"))
+        ops.append(("Dominio s", f"Función de transferencia V({salida})/V({entrada})", f"H({entrada},{salida})"))
+        ops.append(("Dominio s", f"Ecuación diferencial de V({salida})", f"EDO({entrada},{salida})"))
+        ops.append(("Frecuencia", f"Frecuencias de corte de V({salida})/V({entrada})", f"fc({entrada},{salida})"))
+        ops.append(("Frecuencia", "Diagrama de Bode", f"Bode({entrada},{salida})"))
+    elif reactivos and no_lineal:
+        for x in reactivos:
+            ops.append(("Transitorio", f"{'Tensión' if x.type.upper() == 'C' else 'Corriente'} de {nombre(x.ref)} "
+                        "para t ≥ 0 (numérico)", f"x({nombre(x.ref)}, 1m)"))
+    if con_ac and not no_lineal and entrada:
+        ops.append(("Alterna", f"Ganancia V({salida})/V({entrada}) a 1 kHz", f"Av({entrada},{salida})@1kHz"))
+        ops.append(("Alterna", f"Impedancia de entrada en {entrada} a 1 kHz", f"Zin({entrada},0)@1kHz"))
+        ops.append(("Alterna", f"Impedancia de salida en {salida} a 1 kHz", f"Zout({salida},0)@1kHz"))
+        for n in nodos:
+            ops.append(("Alterna", f"Fasor de V({n}) a 1 kHz", f"V({n})@1kHz"))
+    if transistores and entrada:
+        ent_amp = entrada
+        ops.append(("Pequeña señal", f"Análisis completo en pequeña señal ({ent_amp} → {salida}): Q, g_m, r_π, r_o, "
+                    "Av, Zin, Zout y cortes", f"PequenaSenal({ent_amp},{salida})"))
+        ops.append(("Pequeña señal", f"Ganancia v({salida})/v({ent_amp}) a 1 kHz", f"Av({ent_amp},{salida})@1kHz"))
+        ops.append(("Pequeña señal", f"Impedancia de salida en {salida} a 1 kHz", f"Zout({salida},0)@1kHz"))
+        if not con_ac:
+            ops.append(("Pequeña señal", "⚠ marca la fuente de señal con «AC 1» para la pequeña señal", ""))
+    cuenta = ", ".join(f"{len(v)} {k}" for k, v in sorted(tipos.items()))
+    resumen = (f"{tipo}: {len(nodos)} nodos además de masa ({', '.join(nodos)}); componentes: {cuenta}"
+               + (f"; fuente de señal {nombre(con_ac[0].ref)}" if con_ac else "")
+               + (f"; salida probable {salida}" if salida and salida != "0" else ""))
+    return {"resumen": resumen, "tipo": tipo, "opciones": ops, "entrada": entrada, "salida": salida}
 
 
 # --------------------------------------------------------------------------- calculadoras y teoría

@@ -757,6 +757,12 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         return {"respuestas": dict(r.respuestas), "pasos": list(r.pasos), "teoria": list(r.teoria),
                 "avisos": list(r.avisos), "texto": r.texto()}
 
+    def analisis_posibles(self, circuito) -> dict:
+        """Reconoce el circuito (netlist o ``Circuit``) y propone qué calcular: ``{"resumen", "tipo", "opciones":
+        [(grupo, descripción, pedido)…]}``, desde V(n) hasta ``PequenaSenal(entrada,salida)``."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        return R.analisis_posibles(circuito)
+
     def resolver_enunciado(self, texto: str, conexiones: str, **kw) -> dict:
         """El enunciado en texto (valores y lo que se pide) más las conexiones del esquema (``R1 a b``…)."""
         from academic_core.domain.circuits.circuits import resolutor as R

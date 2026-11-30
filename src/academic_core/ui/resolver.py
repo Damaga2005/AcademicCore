@@ -15,8 +15,9 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import (
     QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
-    QVBoxLayout,
+    QTreeWidget, QTreeWidgetItem, QVBoxLayout,
 )
+from PySide6.QtCore import Qt
 
 from academic_core.ui.errors import show_ui_error
 
@@ -47,10 +48,25 @@ class ResolverDialog(QDialog):
         self.btn_figura.setToolTip("Imagen (PNG/JPEG) o página de un PDF con el circuito dibujado: un modelo con "
                                    "visión la transcribe a netlist y el motor la revisa. Revísala antes de resolver.")
         fila0.addWidget(self.btn_figura)
+        self.btn_detectar = QPushButton("Detectar circuito")
+        self.btn_detectar.setToolTip("Reconoce el circuito y lista lo que se puede calcular; marca lo que quieras.")
+        fila0.addWidget(self.btn_detectar)
         lay.addLayout(fila0)
+        filac = QHBoxLayout()
         self.circuito = QPlainTextEdit(netlist)
         self.circuito.setPlaceholderText("V1 a 0 12\nR1 a b 2k\nR2 b 0 4k")
-        lay.addWidget(self.circuito)
+        filac.addWidget(self.circuito, 1)
+        colo = QVBoxLayout()
+        self.detectado = QLabel("")
+        self.detectado.setWordWrap(True)
+        colo.addWidget(self.detectado)
+        self.opciones = QTreeWidget()
+        self.opciones.setHeaderLabels(["Qué calcular", "Pedido"])
+        self.opciones.setToolTip("Marca lo que quieras calcular; puedes editar el pedido (doble clic en la columna "
+                                 "«Pedido», p. ej. para cambiar la frecuencia o el instante).")
+        colo.addWidget(self.opciones, 1)
+        filac.addLayout(colo, 1)
+        lay.addLayout(filac)
 
         fila = QHBoxLayout()
         fila.addWidget(QLabel("Se pide:"))
@@ -82,6 +98,10 @@ class ResolverDialog(QDialog):
 
         self.btn_resolver.clicked.connect(self.resolver)
         self.btn_figura.clicked.connect(self.leer_figura)
+        self.btn_detectar.clicked.connect(self.detectar)
+        self.opciones.itemChanged.connect(self._marcados_a_pide)
+        if netlist.strip():
+            self.detectar(silencioso=True)
         self.btn_teoria.clicked.connect(self.explicar)
         self.pregunta.returnPressed.connect(self.explicar)
         self.resize(820, 680)
@@ -137,7 +157,66 @@ class ResolverDialog(QDialog):
             return
         if r.get("netlist"):
             self.circuito.setPlainText(r["netlist"])
+            self.detectar(silencioso=True)
         self.salida.setPlainText(texto_deteccion(r))
+
+    # -- reconocer el circuito y elegir qué calcular -------------------------------------------------
+    def detectar(self, silencioso: bool = False) -> None:
+        self.opciones.blockSignals(True)
+        self.opciones.clear()
+        self.opciones.blockSignals(False)
+        circuito = self.circuito.toPlainText().strip()
+        if not circuito:
+            if not silencioso:
+                self.salida.setPlainText("No hay circuito: dibújalo en el editor, pega la netlist o lee la figura.")
+            return
+        try:
+            a = self.servicio.analisis_posibles(circuito)
+        except Exception as e:  # noqa: BLE001
+            if silencioso:
+                self.detectado.setText(f"No se pudo reconocer el circuito: {e}")
+            else:
+                show_ui_error(self, e, "Detectar circuito")
+            return
+        self.detectado.setText("Detectado: " + a["resumen"])
+        self.opciones.blockSignals(True)
+        grupos: dict = {}
+        for grupo, desc, pedido in a["opciones"]:
+            padre = grupos.get(grupo)
+            if padre is None:
+                padre = grupos[grupo] = QTreeWidgetItem(self.opciones, [grupo])
+                padre.setFlags(padre.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            it = QTreeWidgetItem(padre, [desc, pedido])
+            if pedido:
+                it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEditable)
+                it.setCheckState(0, Qt.CheckState.Unchecked)
+        for padre in grupos.values():
+            padre.setExpanded(padre.text(0) in ("Tensiones", "Punto de trabajo", "Pequeña señal"))
+        self.opciones.resizeColumnToContents(0)
+        self.opciones.blockSignals(False)
+
+    def marcados(self) -> list:
+        out = []
+        for i in range(self.opciones.topLevelItemCount()):
+            g = self.opciones.topLevelItem(i)
+            for j in range(g.childCount()):
+                it = g.child(j)
+                if it.text(1).strip() and it.checkState(0) == Qt.CheckState.Checked:
+                    out.append(it.text(1).strip())
+        return out
+
+    def marca(self, pedido: str) -> bool:
+        """Marca la opción con ese pedido (para atajos y pruebas)."""
+        for i in range(self.opciones.topLevelItemCount()):
+            g = self.opciones.topLevelItem(i)
+            for j in range(g.childCount()):
+                if g.child(j).text(1) == pedido:
+                    g.child(j).setCheckState(0, Qt.CheckState.Checked)
+                    return True
+        return False
+
+    def _marcados_a_pide(self, *_a) -> None:
+        self.pide.setText(", ".join(self.marcados()))
 
 
 def texto_deteccion(r: dict) -> str:
