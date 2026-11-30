@@ -408,3 +408,75 @@ def calc_estres_indirecto(v1: str, v2: str, n: str = "1"):
 
 
 __all__ += ["calc_forward_reset", "calc_estres_indirecto"]
+
+
+# ---------------------------------------------------------------------------
+# Vías térmicas a través de una placa (2026-11-30)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-vias-termicas", "potencia",
+    "Placa con vías térmicas: resistencia vertical del sustrato, de un vía chapado y número de vías para un objetivo",
+    (("espesor", "m"), ("area", "m2"), ("rho_placa", "°C·m/W"), ("d_via", "m"), ("chapado", "m"), ("rho_cobre", "°C·m/W"),
+     ("R_objetivo", "°C/W")),
+    ("R_placa", "R_via", "n_sin_placa", "n_con_placa", "n_sin_placa_exacto", "n_con_placa_exacto"),
+    "R = ρ·t/A; vía chapado: corona A = π(d/2)² − π(d/2 − e)²; n vías en paralelo: R_via/n ≤ R_obj (sin la placa) "
+    "o 1/R_obj − 1/R_placa ≤ n/R_via (con la placa en paralelo)",
+    "conducción unidimensional vertical; vías huecos (sin relleno); sin resistencias de contacto ni de extensión",
+    "R de la corona por integración radial de anillos finos (conductancias en paralelo)", "PW"))
+
+
+def calc_vias_termicas(espesor: str, area: str, rho_placa: str, d_via: str, chapado: str, rho_cobre: str,
+                       r_objetivo: str):
+    """Granja de vías térmicas (TI AN-2020): ρ en °C·cm/W o °C·m/W."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-vias-termicas"]
+
+    def rho(txt: str, que: str) -> Decimal:
+        t = str(txt).replace(" ", "")
+        for suf, f in (("°C·cm/W", Decimal("0.01")), ("C·cm/W", Decimal("0.01")), ("Ccm/W", Decimal("0.01")),
+                       ("°C·m/W", Decimal(1)), ("C·m/W", Decimal(1)), ("Cm/W", Decimal(1))):
+            if t.endswith(suf.replace(" ", "")):
+                return _num(t[: -len(suf)], que) * f
+        raise EntradaInvalida(f"{que}: unidad °C·cm/W o °C·m/W")
+
+    def largo(txt: str, que: str) -> Decimal:
+        t = str(txt).strip()
+        if t.endswith("mil"):
+            return _num(t[:-3].strip(), que) * Decimal("25.4e-6")
+        return _leer(t, "longitud", que)
+
+    T_, A_ = largo(espesor, "espesor"), _leer(area, "area", "área")
+    Rp, Rc = rho(rho_placa, "ρ placa"), rho(rho_cobre, "ρ cobre")
+    Dv, E = largo(d_via, "d_via"), largo(chapado, "chapado")
+    Ro = _num(r_objetivo.replace("°C/W", "").replace("C/W", "").strip(), "R objetivo")
+    if min(T_, A_, Rp, Rc, Dv, E, Ro) <= 0 or E >= Dv / 2:
+        raise EntradaInvalida("magnitudes > 0 y chapado < radio del vía")
+    tr = Traza()
+    with con_precision():
+        pi = decimal_pi()
+        r_ext, r_int = Dv / 2, Dv / 2 - E
+        corona = pi * (r_ext * r_ext - r_int * r_int)
+        R_placa = Rp * T_ / A_
+        R_via = Rc * T_ / corona
+        n1 = R_via / Ro
+        falta = 1 / Ro - 1 / R_placa
+        n2 = R_via * falta if falta > 0 else Decimal(0)
+        techo = lambda x: int(x.to_integral_value(rounding="ROUND_CEILING"))   # noqa: E731
+        tr.anade("placa", "R = ρ·t/A", despues=f"R_placa = {R_placa} °C/W", motivo="conducción vertical por el FR4")
+        tr.anade("via", "R_via = ρ_cu·t/[π(r² − (r − e)²)]", despues=f"R_via = {R_via} °C/W",
+                 motivo="solo conduce la corona de cobre del chapado")
+        tr.anade("n", "n ≥ R_via/R_obj; con la placa: n ≥ R_via(1/R_obj − 1/R_placa)",
+                 despues=f"{n1} → {techo(n1)}; {n2} → {techo(n2)}", motivo="vías en paralelo entre sí y con la placa")
+        # segundo camino: conductancia de la corona por anillos finos
+        m = 2000
+        g = sum((2 * pi * (r_int + (r_ext - r_int) * (i + Decimal("0.5")) / m) * (r_ext - r_int) / m
+                 for i in range(m)), Decimal(0)) / (Rc * T_)
+        ok = abs(1 / g - R_via) <= R_via * Decimal("1e-12")
+    return _res(calc, "R = ρ·t/A", {"R_placa": R_placa, "R_via": R_via, "n_sin_placa_exacto": n1, "n_sin_placa": techo(n1),
+                                    "n_con_placa_exacto": n2, "n_con_placa": techo(n2)},
+                f"t={espesor}, A={area}, d={d_via}, e={chapado}", tr, ok, "corona integrada por anillos", "°C/W",
+                hipotesis=("conducción 1D", "vías huecos"))
+
+
+__all__ += ["calc_vias_termicas"]

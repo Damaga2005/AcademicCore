@@ -665,3 +665,11 @@ def test_fuerza_electrostatica_contra_diferencias_de_coenergia():
     h = Fr(1, 10 ** 10)
     co = lambda xx: C.evalua({**v, "x": xx}) * v["V"] ** 2 / 2          # noqa: E731
     assert float(f.evalua(v)) == pytest.approx(float((co(v["x"] + h) - co(v["x"] - h)) / (2 * h)), rel=1e-9)
+
+
+def test_vias_termicas_unidades_y_rechazo():
+    a = PC.calc_vias_termicas("1.6 mm", "1 cm2", "435 °C·cm/W", "0.3 mm", "35 um", "0.25 °C·cm/W", "25")
+    b = PC.calc_vias_termicas("1.6 mm", "1 cm2", "4.35 °C·m/W", "300 um", "35 um", "0.0025 °C·m/W", "25")
+    assert float(a.valor["R_via"]) == pytest.approx(float(b.valor["R_via"]), rel=1e-12)
+    with pytest.raises(EntradaInvalida):
+        PC.calc_vias_termicas("1.6 mm", "1 cm2", "435 °C·cm/W", "0.05 mm", "35 um", "0.25 °C·cm/W", "25")

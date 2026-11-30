@@ -24,7 +24,8 @@ from academic_core.domain.circuits.units import parse_quantity as q
 CATALOGO = {
     "6.622 PS5.1 (2 disp.)": ("36,67 W con TA que el PDF no imprime", "NO SOPORTADO: TA no impresa (solo se puede deducir TA = 10,7 C de este resultado)"),
     "6.622 PS5.1 (1 disp.)": ("50 W", "PARCIAL; DISCREPANCIA: TA buscada por biseccion en la prueba; con los datos impresos y la TA de 36,67 W el motor da 53,6 W (xfail estricto)"),
-    "6.622 PS5.2": ("R_via = 134,83; n.o de vias 3,43", "NO SOPORTADO: resistencia de conduccion de un via (geometria): sin calculadora"),
+    "6.622 PS5.2(a)": ("R_FR4 = 69,6; R_via = 134,83; 5,39 -> 6 vias; con FR4 -> 4 vias", "motor: calc_vias_termicas (rho de TI AN-2020, que cita el enunciado)"),
+    "6.622 PS5.2(a) 3,43": ("n con FR4 = 3,43", "DISCREPANCIA: (1/25 - 1/69,6) x 134,83 = 3,456; el 3,43 impreso es un error de cuenta"),
     "6.622 PS5.3 I_pk": ("I_pk = 14,89 A", "PARCIAL; DISCREPANCIA: sqrt(P/R) en la prueba; motor 14,91 A (xfail estricto)"),
     "6.622 PS5.3 R_SA": ("R_SA = 5,84 K/W", "PARCIAL; DISCREPANCIA: R_SA por biseccion en la prueba; motor 5,64 K/W (xfail estricto)"),
     "6.013 PS4.3(a)": ("C_total = C_a/2 a alta frecuencia", "EN OTRO FICHERO: test_circuits_mit_ocw_6013_ampliacion.py (PARCIAL)"),
@@ -69,7 +70,29 @@ def test_ps5_3_ipk_oficial_vs_motor_parcial():
     assert math.sqrt(pmax / 1.8) == pytest.approx(14.89, abs=0.005)
 
 
+# PS5.2(a): FR4 de 1,6 mm, 1 cm^2, vias de 12 mil con chapado de 1 oz (35 um, como la solucion), objetivo 25 C/W;
+# resistividades termicas de TI AN-2020 Tabla 1 (la nota que cita el enunciado): FR4 435 C.cm/W, cobre 0,25 C.cm/W.
+def _vias():
+    from academic_core.domain.circuits.circuits.calc_potencia_conmutada import calc_vias_termicas
+    return calc_vias_termicas("1.6 mm", "1 cm2", "435 °C·cm/W", "12 mil", "35 um", "0.25 °C·cm/W", "25")
+
+
+def test_6622_ps5_2_a_granja_de_vias():
+    r = _vias()
+    v = {k: float(x) for k, x in r.valor.items()}
+    assert r.sello.veredicto == "verificado"
+    assert v["R_placa"] == pytest.approx(69.6, abs=0.05)                             # oficial: 69,6 C/W
+    assert v["R_via"] == pytest.approx(134.83, abs=0.005)                            # oficial: 134,83 C/W
+    assert v["n_sin_placa_exacto"] == pytest.approx(5.39, abs=0.005)                 # oficial: 5,39
+    assert (v["n_sin_placa"], v["n_con_placa"]) == (6, 4)                            # oficial: 6 vias; 4 con el FR4
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="DISCREPANCIA: el motor da 3,456; la solucion imprime 3,43")
+def test_6622_ps5_2_a_vias_con_fr4_exacto():
+    assert float(_vias().valor["n_con_placa_exacto"]) == pytest.approx(3.43, abs=0.005)   # oficial: 3,43
+
+
 def test_catalogo_cuenta_honestamente():
     par = [k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(par), len(ns)) == (3, 2) and len(CATALOGO) == 6
+    assert (len(par), len(ns)) == (3, 1) and len(CATALOGO) == 7
