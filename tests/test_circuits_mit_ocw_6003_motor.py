@@ -143,7 +143,7 @@ _HW4_P4 = [
 ]
 
 
-@pytest.mark.parametrize(("terminos", "oficial"), _HW4_P4, ids=[f"X{i + 1}" for i in range(6)])
+@pytest.mark.parametrize(("terminos", "oficial"), _HW4_P4, ids=["X1", "X2", "X3", "X4", "X5", "X6"])
 def test_hw4_p4_valores_inicial_y_final(terminos, oficial):
     from academic_core.domain.circuits.circuits.laplace_valores import valores_inicial_final
     r = valores_inicial_final(terminos)

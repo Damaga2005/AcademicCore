@@ -71,8 +71,8 @@ def test_a3_transformador_de_tres_devanados():
     from academic_core.domain.circuits.circuits import magnetico_literal as ML
     r = ML.devanados_nucleo_ideal({"1": "N1", "2": "N2", "3": "N3"}, {"1": "V1", "2": "V2"}, ("3", "R"))
     v = {"N1": Fr(10), "N2": Fr(25), "N3": Fr(4), "V1": Fr(120), "V2": Fr(48), "R": Fr(8)}
-    oficial = v["N3"] / (v["R"] * v["N1"]) * v["V1"] + v["N3"] / (v["R"] * v["N2"]) * v["V2"]
-    assert r["amplitud_corriente"].evalua(v) == oficial                              # oficial: I3 = (1/R)(N3/N1)V1 + (1/R)(N3/N2)V2
+    oficial = lambda N1, N2, N3, V1, V2, R: N3 / (R * N1) * V1 + N3 / (R * N2) * V2  # noqa: E731
+    assert r["amplitud_corriente"].evalua(v) == oficial(**v)                             # oficial: I3 = (1/R)(N3/N1)V1 + (1/R)(N3/N2)V2
 
 
 def test_catalogo_cuenta_honestamente():

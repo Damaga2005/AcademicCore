@@ -100,8 +100,8 @@ def test_ps3_4_c_sin_entrehierro():
 def test_ps3_4_e_tension_al_abrir_el_entrehierro():
     v = _V
     tension = ML.tension_literal(_toro(), "d", ML.razon("d*tau + d*t", "tau"))
-    oficial = -v["i"] * v["mu0"] * v["N"] ** 2 * v["A"] / (v["d"] * v["tau"] * (1 + v["t"] / v["tau"]) ** 2)
-    assert tension.evalua(v) == oficial                                                         # oficial: ec. (8)
+    oficial = lambda i, mu0, N, A, d, tau, t, **_: -i * mu0 * N ** 2 * A / (d * tau * (1 + t / tau) ** 2)  # noqa: E731
+    assert tension.evalua(v) == oficial(**v)                                                    # oficial: ec. (8)
 
 
 def test_catalogo_cuenta_honestamente():
