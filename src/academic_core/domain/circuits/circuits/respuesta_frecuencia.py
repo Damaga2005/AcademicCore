@@ -189,7 +189,7 @@ def _r_vista(base: Circuit, a: str, b: str, ref: str, con_tension: bool) -> Deci
         sol = resolver_dc(c).solucion
     except Exception as exc:
         raise EntradaInvalida(f"{ref}: con los demás condensadores abiertos el circuito no tiene solución "
-                              f"({exc}); algún nudo solo se une al resto por condensadores") from exc
+                              f"({exc}); algún nodo solo se une al resto por condensadores") from exc
     if con_tension:
         i = Fraction(sol.corrientes[prueba])
         if i == 0:
@@ -211,7 +211,7 @@ def constantes_tiempo_circuito_abierto(circuito: Circuit) -> ConstantesCA:
 
     Segundo camino: cada R_k se calcula también aplicando 1 V y leyendo la corriente (V/I), y debe
     coincidir con la de inyectar 1 A (exactas, en fracciones). Rehúsa dispositivos no lineales (pasa su
-    modelo de pequeña señal), bobinas y nudos unidos al resto solo por condensadores."""
+    modelo de pequeña señal), bobinas y nodos unidos al resto solo por condensadores."""
     from fractions import Fraction
 
     from academic_core.domain.circuits.circuits.contrato import con_precision
