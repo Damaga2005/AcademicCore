@@ -443,3 +443,29 @@ def test_edo_numerica_rc_y_fuera_de_alcance():
     e = MSB.ecuacion_diferencial_mna(c, "a", "o", "0")
     assert e.salida[1].evalua({}) == Fr(1, 1000) and e.salida[0].evalua({}) == 1
     assert MSB.ecuacion_diferencial_mna(c, "a", "nada", "0") is None
+
+
+# ------------------------------------------------------------------ plasma, profundidad y frontera
+def test_plasma_por_encima_de_fp_se_propaga_y_por_debajo_decae():
+    r = RFL.calc_plasma("1e12", "1 MHz")                   # f_p ≈ 8,98 MHz
+    assert float(r.valor["fp"]) == pytest.approx(8.978e6, rel=1e-3) and r.valor["delta"] is not None
+    r2 = RFL.calc_plasma("1e12", "20 MHz")
+    assert r2.valor["delta"] is None and float(r2.valor["k"]) > 0
+    # oráculo: k² = (ω² − ω_p²)/c² con numpy
+    w, wp = 2 * math.pi * 20e6, float(r2.valor["wp"])
+    assert float(r2.valor["k"]) == pytest.approx(math.sqrt(w * w - wp * wp) / 299792458, rel=1e-6)
+
+
+def test_frecuencia_profundidad_buen_conductor_coincide_y_limite():
+    r = RFL.calc_frecuencia_profundidad("5.8e7", "1e-5")      # cobre, δ = 10 µm: buen conductor de sobra
+    assert float(r.valor["w"]) == pytest.approx(float(r.valor["w_buen_conductor"]), rel=1e-9)
+    with pytest.raises(EntradaInvalida, match="δ_min"):
+        RFL.calc_frecuencia_profundidad("1e-3", "1e-3")       # δ demasiado pequeño para σ tan baja
+
+
+def test_frontera_dielectrica_simetrias():
+    a = RFL.calc_frontera_dielectrica("2.25", "1")
+    b = RFL.calc_frontera_dielectrica("1", "2.25")
+    assert float(a.valor["r"]) == pytest.approx(-float(b.valor["r"]), rel=1e-12)
+    assert float(a.valor["brewster_grados"]) + float(b.valor["brewster_grados"]) == pytest.approx(90, rel=1e-12)
+    assert RFL.calc_frontera_dielectrica("1", "4", mu2_r="2").valor["brewster_grados"] is None

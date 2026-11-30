@@ -1004,5 +1004,147 @@ def calc_onda_plana(exponente: dict, eps_r: str = "1", mu_r: str = "1", campo: s
                 hipotesis=("medio sin pérdidas", "TE/TM respecto de z"))
 
 
+# ---------------------------------------------------------------------------
+# Plasma, profundidad de penetración en conductores y frontera dieléctrica (2026-11-30)
+# ---------------------------------------------------------------------------
+
+_ME = Decimal("9.1093837015e-31")
+_QE = Decimal("1.602176634e-19")
+_EPS0 = Decimal("8.8541878128e-12")
+
+
+def _ctes(me, qe, eps0, mu0):
+    return (_num(me, "m_e") if me else _ME, _num(qe, "q") if qe else _QE,
+            _num(eps0, "ε₀") if eps0 else _EPS0, _num(mu0, "μ₀") if mu0 else MU0)
+
+
+registra(Calculadora(
+    "CI-CALC-plasma", "rf", "Plasma: frecuencia de plasma y profundidad de penetración por debajo de ella",
+    (("ne", "m-3"), ("f", "Hz"), ("me", "kg"), ("q", "C"), ("eps0", "F/m"), ("mu0", "H/m")),
+    ("wp", "fp", "delta", "k"),
+    "ω_p = √(n_e q²/(m_e ε₀)); k = √(μ₀ε₀)·√(ω² − ω_p²); con ω < ω_p, k = −j/δ y δ = 1/(√(μ₀ε₀)·√(ω_p² − ω²)); "
+    "con ω → 0, δ = √(m_e/(μ₀ n_e q²))",
+    "plasma frío sin colisiones; μ = μ₀ y ε = ε₀ fuera de los electrones libres",
+    "δ por la forma de ω → 0 y por la general en ω = 0, y ω_p que vuelve a dar n_e", "RF"))
+
+
+def calc_plasma(ne: str, f: str = "0 Hz", me: str | None = None, q: str | None = None,
+                eps0: str | None = None, mu0: str | None = None):
+    """Frecuencia de plasma y profundidad de penetración (constantes sustituibles por las del curso)."""
+    calc = CALC["CI-CALC-plasma"]
+    Ne = _leer(ne, "concentracion", "n_e") if " " in str(ne).strip() else _num(ne, "n_e")
+    F_ = _q(f, "Hz", "f")
+    Me, Qe, E0, M0 = _ctes(me, q, eps0, mu0)
+    if Ne <= 0 or F_ < 0 or min(Me, Qe, E0, M0) <= 0:
+        raise EntradaInvalida("n_e > 0, f ≥ 0 y constantes > 0")
+    tr = Traza()
+    with con_precision():
+        wp = decimal_sqrt(Ne * Qe * Qe / (Me * E0))
+        w = 2 * decimal_pi() * F_
+        v = 1 / decimal_sqrt(M0 * E0)
+        delta = k = None
+        if w < wp:
+            delta = v / decimal_sqrt(wp * wp - w * w)
+            tr.anade("delta", "δ = 1/(√(μ₀ε₀)·√(ω_p² − ω²))", despues=f"ω_p = {wp} rad/s, δ = {delta} m",
+                     motivo="por debajo de ω_p la onda no se propaga: decae como e^{−z/δ}")
+        else:
+            k = decimal_sqrt(w * w - wp * wp) / v
+            tr.anade("k", "k = √(μ₀ε₀)·√(ω² − ω_p²)", despues=f"k = {k} rad/m", motivo="por encima de ω_p se propaga")
+        ok = True
+        if delta is not None and w == 0:
+            ok = _cerca(decimal_sqrt(Me / (M0 * Ne * Qe * Qe)), delta, Decimal("1e-40"))
+        ok = ok and _cerca(wp * wp * Me * E0 / (Qe * Qe), Ne, Decimal("1e-40"))
+    return _res(calc, "ω_p = √(n_e q²/(m_e ε₀))",
+                {"wp": wp, "fp": wp / (2 * decimal_pi()), "delta": delta, "k": k},
+                f"n_e={ne}, f={f}", tr, ok, "δ de ω → 0 y ω_p que devuelve n_e", "m",
+                hipotesis=("plasma frío sin colisiones",))
+
+
+registra(Calculadora(
+    "CI-CALC-frecuencia-profundidad", "rf",
+    "Conductor: frecuencia a la que la profundidad de penetración vale δ (exacta y de buen conductor)",
+    (("sigma", "S/m"), ("delta", "m"), ("eps_r", "1"), ("mu_r", "1"), ("eps0", "F/m"), ("mu0", "H/m")),
+    ("w", "f", "w_buen_conductor", "f_buen_conductor", "delta_min"),
+    "k′² − k″² = ω²με, 2k′k″ = ωμσ con k″ = 1/δ ⇒ ω = (2/δ²)·(μ²σ² − 4με/δ²)^{−1/2}; "
+    "buen conductor: ω = 2/(μσδ²); exige δ > δ_min = (2/σ)·√(ε/μ)",
+    "medio homogéneo con σ, ε y μ constantes (sin dispersión)",
+    "k complejo de ε_c = ε − jσ/ω en la ω hallada: su parte imaginaria vale 1/δ", "RF"))
+
+
+def calc_frecuencia_profundidad(sigma: str, delta: str, eps_r: str = "1", mu_r: str = "1",
+                                eps0: str | None = None, mu0: str | None = None):
+    """La ω (y f) a la que un medio de conductividad σ tiene profundidad de penetración δ."""
+    calc = CALC["CI-CALC-frecuencia-profundidad"]
+    S = _num(sigma.replace("S/m", "").strip(), "σ")
+    Dl = _leer(delta, "longitud", "δ") if " " in str(delta).strip() else _num(delta, "δ")
+    Er, Mr = _num(eps_r, "ε_r"), _num(mu_r, "μ_r")
+    _, _, E0, M0 = _ctes(None, None, eps0, mu0)
+    if min(S, Dl, Er, Mr) <= 0:
+        raise EntradaInvalida("σ, δ, ε_r y μ_r > 0")
+    tr = Traza()
+    with con_precision():
+        mu, eps = M0 * Mr, E0 * Er
+        dmin = 2 / S * decimal_sqrt(eps / mu)
+        if Dl <= dmin:
+            raise EntradaInvalida(f"δ = {Dl} m ≤ δ_min = {dmin} m: ninguna frecuencia da esa profundidad")
+        w = 2 / (Dl * Dl) / decimal_sqrt(mu * mu * S * S - 4 * mu * eps / (Dl * Dl))
+        wb = 2 / (mu * S * Dl * Dl)
+        pi = decimal_pi()
+        tr.anade("exacta", "ω = (2/δ²)(μ²σ² − 4με/δ²)^{−1/2}", despues=f"ω = {w} rad/s, f = {w / (2 * pi)} Hz",
+                 motivo="de las partes real e imaginaria de k² = ω²μ(ε − jσ/ω)")
+        tr.anade("aprox", "ω ≈ 2/(μσδ²)", despues=f"ω = {wb} rad/s (σ/(ωε) = {S / (wb * eps)})",
+                 motivo="aproximación de buen conductor, σ ≫ ωε")
+        # segundo camino: k de ε_c en la ω hallada
+        kc = (Z(eps, -S / w) * (mu * w * w)).sqrt()     # k = ω√(μ ε_c), rama Re k > 0
+        ok = _cerca(-kc.i, 1 / Dl, Decimal("1e-30"))
+    return _res(calc, "ω = (2/δ²)(μ²σ² − 4με/δ²)^{−1/2}",
+                {"w": w, "f": w / (2 * pi), "w_buen_conductor": wb, "f_buen_conductor": wb / (2 * pi),
+                 "delta_min": dmin}, f"σ={sigma}, δ={delta}", tr, ok, "Im k de ε − jσ/ω = −1/δ", "rad/s",
+                hipotesis=("σ, ε, μ constantes",))
+
+
+registra(Calculadora(
+    "CI-CALC-frontera-dielectrica", "rf",
+    "Frontera entre dieléctricos: reflexión a incidencia normal y ángulo de Brewster desde las ε_r",
+    (("eps1_r", "1"), ("eps2_r", "1"), ("mu1_r", "1"), ("mu2_r", "1")),
+    ("n1", "n2", "r", "R", "T", "brewster_grados"),
+    "η = η₀√(μ_r/ε_r); r = (η₂ − η₁)/(η₂ + η₁); R = r²; θ_B = atan(n₂/n₁) (μ₁ = μ₂)",
+    "medios sin pérdidas, isótropos; Brewster solo con μ₁ = μ₂ (polarización TM)",
+    "R + T = 1 con T = (η₁/η₂)·|1 + r|² y Brewster por r_TM(θ_B) = 0", "RF"))
+
+
+def calc_frontera_dielectrica(eps1_r: str, eps2_r: str, mu1_r: str = "1", mu2_r: str = "1"):
+    """Reflexión normal y ángulo de Brewster entre dos dieléctricos dados por su permitividad relativa."""
+    calc = CALC["CI-CALC-frontera-dielectrica"]
+    e1, e2, m1, m2 = (_num(x, n) for x, n in ((eps1_r, "ε₁"), (eps2_r, "ε₂"), (mu1_r, "μ₁"), (mu2_r, "μ₂")))
+    if min(e1, e2, m1, m2) <= 0:
+        raise EntradaInvalida("permitividades y permeabilidades relativas > 0")
+    tr = Traza()
+    with con_precision():
+        n1, n2 = decimal_sqrt(e1 * m1), decimal_sqrt(e2 * m2)
+        h1, h2 = decimal_sqrt(m1 / e1), decimal_sqrt(m2 / e2)
+        r = (h2 - h1) / (h2 + h1)
+        R = r * r
+        T = h1 / h2 * (1 + r) ** 2
+        tb = None
+        if m1 == m2:
+            tb = decimal_atan2(n2, n1) * 180 / decimal_pi()
+        tr.anade("r", "r = (η₂ − η₁)/(η₂ + η₁)", despues=f"n₁ = {n1}, n₂ = {n2}, r = {r}, R = {R}",
+                 motivo="continuidad de E y H tangenciales en la frontera")
+        if tb is not None:
+            tr.anade("brewster", "θ_B = atan(n₂/n₁)", despues=f"θ_B = {tb}°", motivo="la onda TM no se refleja")
+        ok = _cerca(R + T, Decimal(1), Decimal("1e-40"))
+        if tb is not None:
+            t = tb * decimal_pi() / 180
+            st = n1 / n2 * decimal_sin(t)
+            ct2 = decimal_sqrt(1 - st * st)
+            rtm = (n1 * ct2 - n2 * decimal_cos(t)) / (n1 * ct2 + n2 * decimal_cos(t))
+            ok = ok and abs(rtm) <= Decimal("1e-40")
+    return _res(calc, "r = (η₂ − η₁)/(η₂ + η₁)", {"n1": n1, "n2": n2, "r": r, "R": R, "T": T, "brewster_grados": tb},
+                f"ε₁={eps1_r}, ε₂={eps2_r}", tr, ok, "R + T = 1 y r_TM(θ_B) = 0", "",
+                hipotesis=("sin pérdidas", "incidencia normal para r"))
+
+
 __all__ = ["calc_linea_inversa", "calc_rebotes", "calc_pulso_linea", "calc_doble_stub", "calc_multiseccion",
-           "calc_microstrip", "calc_guia_onda", "calc_propagacion_medio", "calc_onda_plana"]
+           "calc_microstrip", "calc_guia_onda", "calc_propagacion_medio", "calc_onda_plana",
+           "calc_plasma", "calc_frecuencia_profundidad", "calc_frontera_dielectrica"]
