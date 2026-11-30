@@ -99,6 +99,83 @@ def calc_inductor(l: str, ipk: str, ae: str, bsat: str, le: str, mur: str, marge
 
 
 # ---------------------------------------------------------------------------
+# Núcleo dado (hoja de características) con o sin entrehierro: análisis (2026-11-30)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-nucleo", "potencia", "Núcleo con o sin entrehierro: reluctancias, A_L, L, NI máximo, I_sat y energía",
+    (("le", "mm"), ("Ae", "mm2"), ("mur", "1"), ("Bsat", "T"), ("N", "1"), ("Amin", "mm2"), ("lg", "m"),
+     ("Ag", "mm2"), ("dg", "mm")),
+    ("R_nucleo", "R_gap", "R_total", "AL", "L", "NI_max", "I_sat", "energia", "L_sin_gap", "I_sat_sin_gap",
+     "energia_sin_gap", "ganancia_energia"),
+    "ℜ_n = l_e/(μ₀μ_rA_e); ℜ_g = l_g/(μ₀A_g); A_L = 1/ℜ; L = N²/ℜ; Φ_max = B_sat·A_min; (NI)_max = ℜ·Φ_max; "
+    "I_sat = (NI)_max/N; W = ½·L·I_sat²",
+    "reluctancia de un solo camino (l_e, A_e de la hoja); entrehierro concentrado de sección A_g (la de la pierna "
+    "central si se da su diámetro d_g), sin dispersión de bordes; satura primero la sección mínima A_min",
+    "energía de campo Φ²ℜ/2 en núcleo y entrehierro por separado, y L·I = N·Φ en saturación", "PW"))
+
+
+def calc_nucleo(le: str, ae: str, mur: str, bsat: str, n: str = "1", amin: str | None = None,
+                lg: str | None = None, ag: str | None = None, dg: str | None = None):
+    """Análisis de un núcleo dado: A_L, inductancia, corriente de saturación y energía, con y sin entrehierro.
+
+    ``dg`` es el diámetro de una pierna central redonda (A_g = π·d_g²/4); ``ag`` la sección del entrehierro
+    directamente. Sin ninguno de los dos, A_g = A_e. Sin ``amin``, A_min = A_e."""
+    calc = CALC["CI-CALC-nucleo"]
+    Le, Ae = _leer(le, "longitud", "le"), _area(ae, "Ae")
+    Mur, Bs = _num(mur, "mur"), _num(bsat.replace("T", "").strip(), "Bsat")
+    N = _num(n, "N")
+    Amin = _area(amin, "Amin") if amin is not None else Ae
+    if min(Le, Ae, Mur, Bs, N, Amin) <= 0:
+        raise EntradaInvalida("le, Ae, μr, Bsat, N y Amin > 0")
+    if ag is not None and dg is not None:
+        raise EntradaInvalida("da la sección del entrehierro (Ag) o el diámetro de la pierna (dg), no los dos")
+    tr = Traza()
+    with con_precision():
+        Lg = _leer(lg, "longitud", "lg") if lg is not None else D0
+        if Lg < 0:
+            raise EntradaInvalida("lg ≥ 0")
+        if dg is not None:
+            Dg = _leer(dg, "longitud", "dg")
+            Ag = decimal_pi() * Dg * Dg / 4
+        else:
+            Ag = _area(ag, "Ag") if ag is not None else Ae
+        if Ag <= 0:
+            raise EntradaInvalida("la sección del entrehierro debe ser > 0")
+        Rn = Le / (MU0 * Mur * Ae)
+        Rg = Lg / (MU0 * Ag)
+        Rt = Rn + Rg
+        phi = Bs * Amin
+        def caso(R):
+            L_ = N * N / R
+            ni = R * phi
+            i_ = ni / N
+            return L_, ni, i_, L_ * i_ * i_ / 2
+        L, NI, Is, W = caso(Rt)
+        L0, NI0, Is0, W0 = caso(Rn)
+        tr.anade("reluctancias", "ℜ_n = l_e/(μ₀μ_rA_e), ℜ_g = l_g/(μ₀A_g)", despues=f"ℜ_n = {Rn} A/Wb, ℜ_g = {Rg} A/Wb",
+                 motivo="núcleo y entrehierro en serie en el mismo camino del flujo")
+        tr.anade("inductancia", "A_L = 1/ℜ; L = N²·A_L", despues=f"A_L = {1 / Rt} H, L = {L} H",
+                 motivo="una espira enlaza Φ = 1/ℜ por amperio")
+        tr.anade("saturacion", "(NI)_max = ℜ·B_sat·A_min; I_sat = (NI)_max/N", despues=f"(NI)_max = {NI} A·vuelta, I_sat = {Is} A",
+                 motivo="la sección más estrecha llega antes a B_sat")
+        tr.anade("energia", "W = ½·L·I_sat²", despues=f"W = {W} J (sin entrehierro {W0} J)",
+                 motivo="el entrehierro baja L pero sube I_sat más deprisa: almacena más energía")
+        # segundo camino: energía de campo por partes y L·I = N·Φ en saturación
+        Wc = phi * phi * Rn / 2
+        Wgap = phi * phi * Rg / 2
+        ok = _cerca(Wc + Wgap, W, Decimal("1e-30")) and _cerca(L * Is, N * phi, Decimal("1e-30"))
+    return _res(calc, "L = N²/ℜ; I_sat = ℜ·B_sat·A_min/N",
+                {"R_nucleo": Rn, "R_gap": Rg, "R_total": Rt, "AL": 1 / Rt, "AL_sin_gap": 1 / Rn, "A_gap": Ag,
+                 "L": L, "NI_max": NI, "I_sat": Is, "energia": W,
+                 "L_sin_gap": L0, "NI_max_sin_gap": NI0, "I_sat_sin_gap": Is0, "energia_sin_gap": W0,
+                 "ganancia_energia": W / W0},
+                f"le={le}, Ae={ae}, μr={mur}, Bsat={bsat}, N={n}" + (f", lg={lg}" if lg else ""), tr, ok,
+                "energía de campo en núcleo y entrehierro por separado y L·I = N·Φ en saturación", "",
+                hipotesis=("un solo camino magnético", "sin dispersión de bordes"))
+
+
+# ---------------------------------------------------------------------------
 # PW-17: pérdidas del magnético
 # ---------------------------------------------------------------------------
 

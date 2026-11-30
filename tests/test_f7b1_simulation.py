@@ -365,7 +365,7 @@ R2 out 0 1k
     assert res.status == "COMPLETED"
     assert res.exit_code == 0
     assert res.backend == "ngspice"
-    assert res.provenance["backend_version"] == "47"
+    assert res.provenance["backend_version"] == info.version   # la del ngspice detectado
     assert not res.errors
 
     v_in = res.voltage("in")

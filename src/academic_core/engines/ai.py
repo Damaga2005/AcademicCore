@@ -49,13 +49,18 @@ class OllamaBackend(ModelBackend):
             data = json.loads(r.read().decode("utf-8"))
         return [m["name"] for m in data.get("models", [])]
 
-    def generate(self, context: str, prompt: str, timeout: float = 120.0) -> str:
+    def generate(self, context: str, prompt: str, timeout: float = 120.0, images: tuple = ()) -> str:
+        """``images``: bytes de imágenes (PNG/JPEG) para modelos con visión (campo ``images`` de Ollama)."""
+        import base64
         import json
         import urllib.request
-        payload = json.dumps({
+        cuerpo = {
             "model": self.model, "stream": False,
             "prompt": f"Context (do not invent beyond it):\n{context}\n\nQ: {prompt}",
-        }).encode()
+        }
+        if images:
+            cuerpo["images"] = [base64.b64encode(b).decode("ascii") for b in images]
+        payload = json.dumps(cuerpo).encode()
         req = urllib.request.Request(self.host + "/api/generate", data=payload,
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r:

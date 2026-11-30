@@ -57,7 +57,7 @@ Discrepancias de UPC/ETSETB/CCE frente a la cifra oficial (regla 11): 40 de las 
 | `test_circuits_upc_discrepancias_oficial_ac2.py` | 3 | 2 (A-fase, A-200) | 1 (C-i2: corchete cortado en el escaneo) |
 | **Total** | **46** | **40** | **6** |
 
-Los tests originales de esos cinco ficheros siguen en el repo (acotan la diferencia o reproducen la aproximación de la solución); ya no son la única referencia de las discrepancias. Aún **no existe un catálogo único** (en alcance / coincide / discrepa / no soportado) por examen para UPC; las cifras que sí coinciden están dentro de los tests originales sin recuento por apartado.
+Los tests originales de esos cinco ficheros siguen en el repo (acotan la diferencia o reproducen la aproximación de la solución); ya no son la única referencia de las discrepancias. Aún **no existe un catálogo único** (en alcance / coincide / discrepa / no soportado) por examen para UPC; las cifras que sí coinciden están dentro de los tests originales sin recuento por apartado. **Actualización 2026-11-28:** `docs/labs/CIRCUITS_UPC_CATALOGO.md`, generado por `python tools/catalogo_upc.py --write` desde el resultado real de pytest: 99 grupos (examen o parte de examen; no apartado) de los cinco ficheros con solución, **59 coinciden, 40 con discrepancia declarada, 0 fallos**; el examen CCE 12-01-2024 se lista aparte (sin solución oficial). La asociación de discrepancias por nombre es aproximada y lo que no casa se lista, no se oculta.
 
 Otras desviaciones abiertas:
 * `ac2_upc_garcia`: la autoría de la solución manuscrita no está comprobada (ver su docstring). `examen_cce_20240112`: **no tiene solución oficial** (los esperados son una resolución a mano propia): **no cuenta** como validación contra solución oficial.
@@ -306,3 +306,219 @@ corrección general. Es una sola cifra impresa; no se afirma corrección general
   no lineales, fuentes dependientes, jerarquía ni corrección general; la traza
   no se persiste en esta entrega. Otros apartados de 6.003/Anexo B.6 ya
   catalogados arriba siguen con su estado previo (no se han recontado aquí).
+
+## MIT 6.012 final de otoño de 2005, P2(f)(g) (2026-11-28)
+
+Antes NO SOPORTADO («`calc_umbral_mos` rechaza VSB < 0»). La solución (`final_soln.pdf`, OCW, escaneada) se leyó en imagen el 2026-11-28; usa
+datos distintos de los del enunciado del zip (C_ox = 2,3e-7 F/cm², γ = 0,79 V^½, V_T0 = 0,6 V, 2φ_p = 0,8 V), y V_FB = −0,95 V es su respuesta
+de 2(c), que se arrastra como dato. Calculadoras nuevas del motor: `calc_mos_vaciamiento` (x_d bajo la puerta a partir de C_ox, γ y V_GB − V_FB)
+y `calc_vt_cuerpo` (V_T con efecto cuerpo para cualquier signo de V_BS); `calc_umbral_mos` admite V_SB < 0 mientras 2φ_F + V_SB > 0.
+
+| Apartado | Oficial | Motor | Resultado |
+|---|---|---|---|
+| P2(f) x_d | 0,037 µm | 0,0367 µm (`calc_mos_vaciamiento`, V_GB y V_FB como datos: resta el motor) | coincide (2 %) |
+| P2(f) A_E = W(x_j − x_d) | 2,1e-8 cm² | 2,13e-8 cm² | **PARCIAL** (2026-11-29): la cuenta W(x_j − x_d) la hace la prueba |
+| P2(f) I_C | 0,13 µA | 0,12 µA (`calc_is_diodo` con A_E de 2f) | **PARCIAL** (su A_E lo calcula la prueba) y **DISCREPANCIA** (`xfail` estricto): la solución escala por 2,1e-8/2,3e-8, pero su A_E(2d) es 2,5e-8 |
+| P2(g) V_GS máx. | 0,25 V | 0,247 V (`calc_vt_cuerpo`, datos impresos) | coincide (±5 mV) |
+
+Con la física (`calc_umbral_mos`, N_A = 1e17, t_ox = 15 nm, V_FB = −0,95 V) P2(g) da 0,266 V: 2φ_F físico es 0,833 V y la solución lo redondea a
+0,8 V. Queda documentado en la prueba, no se ajusta el motor. Ficheros: `test_circuits_mit_ocw_6012_final_fall05_motor2.py` (catálogo
+2026-11-29, tras aplicar la regla «el motor resuelve, la prueba comprueba»: **5 motor, 4 PARCIAL, 2 DISCREPANCIA, 1 NO SOPORTADO**, de 12;
+antes 7 OK, 2 DISCREPANCIA, 1 NO SOPORTADO, con cuentas hechas en la prueba) y `test_circuits_mit_ocw_6012_q2_finales_motor.py` (34 apartados: 12 OK, 5 DISCREPANCIA, 17 NO SOPORTADO). El catálogo
+de este último sigue marcando P2(d) como NO SOPORTADO aunque `_motor2.py` lo resuelve: los dos catálogos se cuentan por fichero y no se han unificado.
+Pruebas propias de las calculadoras: `test_circuits_ci34_mos_cuerpo_vaciamiento.py` (22; oráculo en coma flotante y coherencia entre calculadoras).
+
+**Revisión 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11).** El fichero hacía cuentas
+fuera del motor; se corrigió así:
+
+| Apartado | Antes (lo hacía la prueba) | Ahora | Estado |
+|---|---|---|---|
+| P2(d) I_C | T = 290,1 K deducida de kT/q = 25 mV; A_E = x_j·W multiplicada a mano | `calc_is_diodo(..., "0.25 um * 10 um", vt="25 mV")`: kT/q es dato, el motor multiplica las cotas | motor |
+| P3 V_SG6, g_m6 | K = ½·μCox·W/L y V_SG = V_ov + \|V_T\| a mano | `calc_mos_ps(..., None, mu_cox=, w_l=)` da K, `Vgs` y `gm` | motor |
+| P3 V_BIAS | V_DD − V_SG6 | igual (el circuito del espejo no está transcrito) | **PARCIAL** |
+| P3 g_m8 | K a mano | `mu_cox`/`w_l` | DISCREPANCIA (sin cambio) |
+| P3(f) R_out | 1/g_m a mano | `Rout_seguidor` del motor | motor |
+| P4 escritura | la prueba planteaba la EDO y su constante | igual: falta transcribir el circuito (V_DD, V_T) para simularlo | **PARCIAL** |
+| P4 lectura | la prueba escribía `x·(50+500) = 50·2,3` y aceptaba \|0,209 − 0,22\| < 0,015 | el transitorio del motor resuelve el reparto de carga (C_s = 50 fF a 2,3 V con C_B = 500 fF): 0,209 V; a 2 cifras la impresa (0,22 V) difiere un 5 % | **DISCREPANCIA** (`xfail` estricto) |
+| P2(f) x_d | V_GB − V_FB = 0,35 V a mano | `vfb=` y el motor resta | motor |
+
+Huella del PDF leído (OCW, 2026-11-28): `final_soln.pdf` `9736d273b86bcc4e2f35d0f57bc1f8bc5fa0a1fcd1e65b0690e62659d03f5140`.
+
+## MIT OCW 6.01SC, apartados de circuitos (2026-11-28)
+
+Curso nuevo en el catálogo: *Introduction to EECS I* (primavera 2011), soluciones oficiales con texto. Se leyeron el texto y las figuras
+(a 70 ppp); la topología de cada circuito se transcribe de la figura y se contrasta con las ecuaciones de nudo que escribe la propia
+solución. Fichero: `tests/test_circuits_mit_ocw_601sc_motor.py`. Tolerancia: igualdad exacta de `Fraction` (las cifras impresas son
+exactas), también en las fronteras del rango sin saturar desde el 2026-11-29 (antes 1e-4 V, por la bisección con A0 = 1e6 de la prueba).
+
+| PDF (sha256) | Apartados | Coincide | Discrepa | No soportado | Excluido |
+|---|---|---|---|---|---|
+| `mit6_01scs11_mid02_f10_sol.pdf` («Spring 10», `0e8c1874…76e5f`) | 6 | 5 (1a, 1b, 2a, 2b, 7 Thévenin y Norton) | 0 | 0 | 1 (3a: diseño con respuesta no única) |
+| `mit6_01scs11_final_f10_sol.pdf` (`643adfa6…a01e6`) | 6 | 6 (dos escaleras; V−, V+, Vo y rango del op-amp con rieles 0–10 V) | 0 | 0 | 0 |
+| `mit6_01scs11_final_s10_sol.pdf` (`cf954755…1414f`) | 4 | 4 (cuatro Thévenin, uno con seguidor) | 0 | 0 | 0 |
+| `mit6_01scs11_final_f09_sol.pdf` (`131c9adb…aa87e7`) | 2 | 2 (fuentes con seguidores de Dana y de Flann) | 0 | 0 | 0 |
+| `mit6_01scs11_final_s11_sol.pdf` (`a19f63fe…8969b`) | 1 | 1 (3V1 + 4V2 = 26 a partir de los coeficientes del motor) | 0 | 0 | 0 |
+| **Total** | **19** | **18** | **0** | **0** | **1** |
+
+**Revisión 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»).** Los recuentos de arriba se mantienen, pero cinco
+apartados **no** los resolvía el motor solo; se amplió el motor y se reescribieron:
+
+| Apartado | Antes (lo hacía la prueba) | Ahora (lo hace el motor) |
+|---|---|---|
+| mid2 2a, 2b (V_o/V_i) | fijaba V_i = 1 V y leía V_o | `mna_simbolico.transferencia_mna` da H = V_o/V_i |
+| mid2 7 (V_T, R_T, I_N, R_N literales) | sustituía V_x = 4 V y R_x = 4 Ω | `mna_simbolico.equivalente_literal` con V_x y R_x simbólicos (R1 = 2·R_x) |
+| final F10, escaleras (2R, 5R/3) | R = 1 Ω | `equivalente_mna` con todas las R = R simbólica |
+| final F10, V−, V+, V_o en función de V_i | cuatro valores de V_i | `mna_simbolico.solucion_mna` con V_i simbólica (fuentes activas, nuevo) |
+| final F10, rango sin saturar | bisección escrita en la prueba | `sintesis_opamp.rango_lineal` (nuevo): MNA simbólico lineal en la fuente y comprobación con `dc_con_limites` dentro y justo fuera de cada extremo; exacto: −5 V < V_i < 0 |
+| final S11 (3V1 + 4V2 = 26) | deducía la recta por linealidad con dos resoluciones | `solucion_mna` + `mna_simbolico.relacion_lineal` (nuevo) da los coeficientes enteros |
+
+La respuesta literal impresa se compara **evaluando** la del motor y la impresa (transcrita como función) en tres juegos de valores exactos.
+Pruebas propias de lo nuevo: `tests/test_circuits_mna_simbolico_fuentes.py` (oráculo: `resolver_dc` en otros puntos y circuitos de libro).
+
+Defecto del motor hallado: `sintesis_opamp.dc_con_limites` exigía Vsat− < 0 < Vsat+ y no admitía un op-amp de alimentación única
+(rieles en 0 y 10 V). Ahora basta Vsat− < Vsat+; la prueba de entradas inválidas se actualizó y se añadieron 5 casos de alimentación
+única contra la mano (`test_circuits_opamp_limites.py`).
+
+No se usaron (no son de circuitos o no tienen cifra): los parciales 1 de 6.01SC (programación), el resto de problemas de los finales
+(máquinas de estado, probabilidad, control), las preguntas de «sí/no» de los op-amps de F09 B y S11 (potenciómetros, expresiones
+simbólicas en α). Tampoco **6.002** (OCW primavera 2007, nueve exámenes) ni **6.200** (circuits.mit.edu, 14 exámenes de 2024–2026):
+se descargaron y se comprobó que **no traen solución**; sin solución oficial no cuentan para la regla 11.
+
+**Conjunto dorado de §15.8 (CI-13)**: sigue **bloqueado**. Son los exámenes del usuario en OneDrive; el 2026-11-28 no había ningún
+ordenador del usuario conectado a la sesión (`list_computer_folders` vacío). Los exámenes públicos de arriba **no** lo sustituyen.
+
+## Cierre del fallo «preexistente» `ci9_ola37::test_pierce_crece_a_la_tasa_del_polo` (2026-11-28)
+
+Las secciones del 16-11 lo dan como «1 falla, preexistente y sin arreglar». **Ya pasa**, y se ha localizado el arreglo con una
+bisección de dos puntos: con el código de `35d3db8^` **falla** y con `35d3db8` (2026-11-22, «arranque de la trapezoidal coherente con
+KCL/KVL cuando un C sin IC cierra un lazo capacitivo (D12 bis)») **pasa** (worktrees de los dos commits, misma prueba, Python 3.13).
+El Pierce tiene ese lazo (C1–C0–C2, con C0 sin IC): el arranque incoherente de la trapezoidal dejaba una componente de modo
+z = −1 de amplitud constante que sesgaba la pendiente del logaritmo de los picos (de primer orden en h y menguante al descartar más
+ciclos, como se midió). Con el código actual, error relativo −2,05e-6 frente al 1e-5 exigido; la componente alterna residual mide
+≈ 7e-8 V sobre 5,6e-4 V de señal.
+
+## Regla «el motor resuelve el examen, la prueba solo comprueba»: estado de la auditoría (2026-11-29)
+
+Regla escrita en AGENTS.md (regla 11). **Revisados a mano y corregidos** (12 ficheros): 6.01SC, 6.012 final 2005 (`_motor2`) y los
+**diez de la UPC**: `test_circuits_parciales_ac_resueltos.py`, `test_circuits_examenes_tc_resueltos.py`,
+`test_circuits_ejercicios_cce_resueltos.py`, `test_circuits_ejercicios_cce_transitorios.py`, `test_circuits_ac2_upc_garcia.py` y los cinco
+`test_circuits_upc_discrepancias_oficial_*.py`. Catálogo UPC por examen tras la revisión (`CIRCUITS_UPC_CATALOGO.md`, desde pytest): **51**
+grupos resueltos por el motor y coincidentes, **30** con discrepancia declarada, **20** PARCIALES (9 solo parciales y 11 parciales con
+discrepancia). Antes de la revisión: 59 «coincide» y 40 «discrepa» sin distinguir lo que hacía la prueba.
+
+Lo que el motor hace ahora y antes hacía la prueba: el circuito de pequeña señal (`pequena_senal_literal`), los modelos de la
+asignatura de CCE (`bjt_asignatura`, antes `tests/_cce_red.py`), R_in/R_out/ganancias/márgenes, las ecuaciones de estado
+(`ecuaciones_estado`), la forma de Bode desde las raíces del enunciado (`bode.forma_de_raices`, también pares de segundo orden),
+i_C/v_L, la amplitud y las tensiones de nodo de un tramo de transitorio (`SolucionTransitorio.dual`, `amplitud`, `sonda`/`tension`,
+también con diodos), el régimen previo con varios almacenadores (`permanente_de_todos`, `solucion_permanente`), la corriente de la fuente
+del punto Q del MOS y los cortes de la recta ac.
+
+PARCIALES (la prueba aún hace parte del trabajo; no cuentan como resueltos): circuitos que la prueba heredada transcribió **ya
+reducidos** (pequeña señal, un Thévenin de la resolución) porque los enunciados originales no están en el repositorio; diseños que
+despeja la prueba (R_S, R_S1, R_G2, K de F16-17); lecturas de Bode y fórmulas sobre la expresión oficial (R17-P3, R18-P3); la analogía
+masa–muelle (R19-P7, R20-P6); potencias, energías y combinaciones de salidas (F14-15 P5, R17-P4 R_eq, CCE 02/03 P v_o, 11/12 P E_C); el
+problema 1 del examen C de AC2 (solo sympy: no hay circuito).
+
+Defecto hallado al revisar: dos `xfail` estrictos de `test_circuits_upc_discrepancias_oficial_parciales.py` «pasaban» porque llamaban a
+una función que se había retirado (`AttributeError`). Todos los `xfail` de discrepancias exigen ahora `raises=AssertionError`, y un
+barrido con `--runxfail` de todos los ficheros de exámenes no encontró otro error escondido (los tres `InvarianteRota` que aparecen están
+declarados como tales). Otro: `test_circuits_ejercicios_cce_transitorios.py` no llevaba la marca local-only (D17) ni entraba en la
+auditoría: la regla de nombres de CI-16 buscaba «cce_20»; ahora «_cce_».
+
+**MIT y TU Delft, revisados a mano el 2026-11-29 (segunda tanda)** — todos los ficheros de exámenes de 6.003, 6.012, 6.013, 6.101, 6.622
+y TU Delft (y 6.01SC). Recuento por apartado catalogado (cada apartado en un solo fichero; los que se repetían se retiraron o constan como
+«EN OTRO FICHERO»):
+
+| Estado | Apartados |
+|---|---|
+| Resuelto por el motor y coincide | **92** (6.01SC 18; 6.012 39; 6.003 22; 6.101 5; 6.013 1; 6.622 3; TU Delft 4) |
+| PARCIAL (la prueba aún hace parte; no cuenta) | **168**, más 4 PARCIAL y además con discrepancia |
+| DISCREPANCIA declarada (`xfail` estricto con `raises=AssertionError`) | **11** |
+| NO SOPORTADO | **102** |
+| Excluido con motivo | 1 (6.01SC) |
+
+Cómo leerlo: el número de «motor» bajó mucho frente a los recuentos anteriores de esta página porque antes contaba como «motor» cualquier
+prueba que llamara al motor aunque la prueba escribiera la fórmula impresa (ficheros `*_formulas_motor`, `*_mathlab*_motor`), eligiera
+valores en lugar de una respuesta simbólica, buscara por bisección o barrido, calculara sobre las salidas o diera al motor la respuesta
+para comprobarla. Esos son ahora PARCIALES. Por curso: 6.013 y 6.622 quedan casi enteros en PARCIAL (problemas de campos y de electrónica
+de potencia con respuesta simbólica o fórmula impresa); 6.012 es donde más resuelve el motor.
+
+Lo que el motor hace ahora y antes hacía la prueba (2026-11-29): inversor MOS con λ y datos de proceso (`calc_inversor_mos`),
+Wp/Wn para una V_M (`calc_inversor_cmos_vm`), anchos para un retardo (`calc_inversor_cmos_tp`), energía y potencia de conmutación
+(`calc_inversor_energia`), escalado de r_d y C_d (`calc_escalado_diodo`), Poisson con dopado lineal a tramos (`calc_poisson_tramos`),
+perfil de base corta y kT/q del enunciado (`calc_capacidad_difusion`), MOSFET desde μC_ox y W/L (`mos_componente`), la entrada de
+continua que da una salida (`barrido_dc.entrada_para_salida`), frecuencia de −3 dB e impedancia de entrada en pequeña señal
+(`respuesta_frecuencia`), pequeña señal desde la polarización (`parametros_de_polarizacion`), H(s) de un circuito para `control`
+(`mna_simbolico.transferencia_tf`), corriente de salida del op-amp en `solucion_mna`, `calc_mos_punto` en banda plana y umbral,
+`calc_mos_canal`/`calc_mos_lineal` con C_ox de t_ox, `calc_semiconductor` con varias impurezas y σ, `calc_dcdc` con P_o, rizado relativo
+y rampa de compensación.
+
+**Defecto del motor hallado al revisar (arreglado):** el MOSFET de nivel 1 de producción no intercambiaba drenador y fuente con
+V_DS < 0. Con λ > 0 la corriente se anulaba en V_DS = −1/λ (raíz espuria: un inversor CMOS daba 15 V a la salida con VDD = 5 V,
+con el certificado de conservación en verde), y con V_GD > V_T > V_GS lo daba en corte. Ahora se evalúa intercambiado, como SPICE
+(`tests/test_circuits_mos_simetria.py`; la prueba antigua que fijaba el síntoma en `test_circuits_motor_vs_ocw_6012.py` pasó a regresión).
+Efecto colateral: `test_circuits_transitorio_transistores.py` daba por cortado un NMOS que en realidad conduce al revés; corregido.
+
+**Discrepancias nuevas al usar los datos literales del enunciado:** 6.012 quiz 1 de 2001 P4, P5(a)(d) y P6 (el enunciado da
+kT/q = 0,025 V y la solución usa la regla de 60 mV/década); 6.012 final de 2001 P5(b) con el circuito completo (−1,82 frente a −1,2; con
+el modelo Gmo/Rout que da el enunciado coincide).
+
+**Fuera de la regla 11 (con motivo):** `test_circuits_examen_cce_20240112.py` (el examen no trae solución: pruebas `*_oraculo`),
+`test_circuits_ci2_examenes.py` (casos del spec, no exámenes oficiales: red de regresión) y `test_circuits_motor_vs_ocw_6012.py` (motor
+frente a oráculos propios, pruebas `*_oraculo`).
+
+Inventario de señales (heurística sintáctica, pista para la revisión a mano, no veredicto; no ve cuentas escondidas en funciones
+auxiliares, que se revisaron a mano): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md` (`python tools/auditoria_regla11.py --write`): **0 señales
+en 60 ficheros, los 60 revisados a mano** el 2026-11-29 (antes 470 en 42 de 67). `tests/test_tools_auditoria_regla11.py` exige que los
+revisados sigan sin señales. Los recuentos «con motor» de las secciones anteriores de esta página son históricos y **no** significan
+«resuelto por el motor».
+
+## Capacidades añadidas al motor para los «no soportado» con cifra oficial (2026-11-30)
+
+Objetivo: dar al motor lo que le faltaba para resolver apartados catalogados como NO SOPORTADO (o PARCIAL porque la prueba hacía
+parte del trabajo) que tienen enunciado en texto y cifra oficial. Cada capacidad lleva un segundo camino independiente y pruebas de
+dominio en `tests/test_circuits_capacidades_2026_11_30.py` (casos normales, fronteras, entradas inválidas, rechazos declarados;
+oráculos numpy/scipy y formas cerradas).
+
+| Capacidad nueva | Dónde | Segundo camino | Ejercicios oficiales que pasan a resolverse |
+|---|---|---|---|
+| Extremo global de x(t) y balance de energía de un transitorio (red sin fuentes; rehúsa si el último tramo no decae) | `transitorio_metricas.py` | energía de una red RLC con diodo contra ∫v²/R por scipy (prueba de dominio) | 6.622 PS0.1 Imax (900 y 450 V), E = 72,9 J, y t1 con `solve_con_diodos` sobre la figura |
+| RLC serie/paralelo: ω₀, α, ζ, Q, régimen, raíces | `calc_potencia_conmutada.calc_rlc` | Q = ω₀/Δω por bisección de media potencia | 6.622 PS0.1 Q = 0,34 y polos −8954/−56406 |
+| Corriente de línea de un puente con I_d constante (FP, THD, DPF) | `calc_rectificador_linea` | Gauss de la onda de línea | 6.622 PS7.1 (0,955 y 0,900) |
+| Armónico n de un tren de pulsos; caso peor de la entrada de un buck | `calc_armonico_pulsos`, `calc_buck_entrada_armonico` | Fourier por Gauss; malla del rango | 6.622 PS10.1 Ix,1 = 6,36 A |
+| Carga de potencia constante r_E = −V²/P | `calc_carga_potencia_constante` | derivada numérica | 6.622 A10(b) r_E = −40 Ω (R‖r_E: PARCIAL, R viene de (a)) |
+| Núcleo de hoja con/sin entrehierro (A_L, L, NI máx, I_sat, energía) | `magneticos.calc_nucleo` | energía de campo por partes y L·I = N·Φ | 6.622 PS3.1(b)-(e) |
+| Reset del forward; estrés de convertidores indirectos | `calc_forward_reset`, `calc_estres_indirecto` | flujo neto nulo; V·I de las ondas | 6.622 PS4.1 (12,5 y 11,1 V); PS4.2(c) D = 5/6 y 7,2 P (antes PARCIAL) |
+| Constantes de tiempo en circuito abierto | `respuesta_frecuencia.constantes_tiempo_circuito_abierto` | R por 1 A y por 1 V | 6.012 final spr01 P5(c) τgs, τdb |
+| Excursión de salida en gran señal hasta que un MOS sale de saturación | `barrido_dc.excursion_salida` | holgura V_DS − V_ov ≈ 0 en cada borde | 6.012 final spr01 P5(d): quién limita y simetría |
+| Subumbral con W/L, μ, C*ox y potencia con V_DD | `dispositivos_ext.calc_mos_subumbral` | EKV del motor | 6.012 S08 e2 P3f (~1e-17 W) |
+| BJT de regiones cortas: minoritarias en los bordes, δ_E, β_F, dopado para un β | `calc_dispositivos_fisica.calc_bjt_base_corta` | J_e/J_h de difusión | 6.012 F09 e1 P1(d)(i)-(iii) |
+| Medio con ε complejo, también activo (α < 0); onda plana por su exponente (ω, TE/TM) | `rf_lineas.calc_propagacion_medio`, `calc_onda_plana` | fórmulas reales de α, β; k₀ por otro orden | 6.013 Quiz 2 P2(a)(b), P3 |
+| Plasma (ω_p, δ), frecuencia para una δ en un conductor, frontera dieléctrica desde ε_r | `rf_lineas.calc_plasma`, `calc_frecuencia_profundidad`, `calc_frontera_dielectrica` | δ de ω → 0; Im k de ε − jσ/ω; R + T = 1 y r_TM(θ_B) = 0 | 6.013 pset05 5.2(a), 5.2(b) ω; 5.1(c)(d) (antes PARCIAL) |
+| Ecuación diferencial entrada-salida del circuito (literal) | `mna_simbolico.ecuacion_diferencial_mna` | H reconstruida contra `transferencia_mna` | 6.003 HW4 P6(c) |
+| Diagrama de bloques DT y rango de estabilidad en un parámetro (orden ≤ 2) | `sfg_discreto.py` | test de Jury del motor de control | 6.003 F11 final P2 (K > 4,5) |
+| Ecuación en diferencias con condiciones iniciales (raíces racionales, segundo miembro constante) | `sfg_discreto.recurrencia_cerrada` | recurrencia iterada 30 pasos (exacto) | 6.003 HW1 P2 |
+| Teoremas del valor inicial y final de una X(s) racional con retardos (aplicabilidad por Routh–Hurwitz exacto) | `laplace_valores.valores_inicial_final` | raíces numéricas (numpy) | 6.003 HW4 P4 (las 6 transformadas) |
+| Despeje de un bloque desconocido de un lazo (H lineal-fraccional en él) | `sfg_discreto.despeja_bloque` | H recompuesta reproduce el dato en 3 puntos | 6.003 HW2 Q3 ((2+2R)/(3+2R)) |
+| Régimen permanente promediado de un convertidor (balances de voltios-segundo y carga, literal en D) | `promediado_literal.regimen_promediado` | el estado hallado anula los balances en puntos racionales; el disparo periódico numérico queda como contraste | 6.622 A2 (zeta: V2/V1 = D/(1−D), VC1 = −V2) y A4(b)(d) (bobina con toma) |
+| Granja de vías térmicas (R del sustrato, de un vía chapado, número de vías) | `calc_potencia_conmutada.calc_vias_termicas` | corona integrada por anillos | 6.622 PS5.2(a) (69,6; 134,83; 6 y 4 vías; el 3,43 impreso es DISCREPANCIA: vale 3,456) |
+| Diseño de VCO LC de par cruzado (también con C fija en serie con el varactor) | `rf_sistemas.calc_vco_lc` | ruido de fase y f₀ del diseño | TU Delft ET4252 Q1(e) 2007-08-30, 2008-01-23, 2008-08-28 y el lazo de 2009-01-21 (el resto de 2009: DISCREPANCIA, la solución redondea Q_TK a 10) |
+| Equilibrio de una pila de concentración | `tecnologia.calc_pila_concentracion` | bisección de Nernst sobre el avance | OpenStax CYL 17.8 (0,000 V y 0,30 M) |
+| Circuito magnético literal: L = N²/Σℜ (límite μ → ∞), fuerza por coenergía magnética y eléctrica, V(t) con geometría variable; núcleo ideal de varias patas | `magnetico_literal.py` | derivada contra diferencias centradas y L contra la suma de reluctancias (pruebas de dominio) | 6.013 PS3.1(a)(b), PS3.4(a)(b)(c)(e); 6.622 A3 (I3 = (N3/R)(V1/N1 + V2/N2)) |
+| Diodo de dopado a tramos polarizado: saltos en las zonas neutras, φ_b y V_AB | `calc_dispositivos_fisica.calc_diodo_tramos_polarizado` | integral de d ln|N| en la zona neutra | 6.012 F09 e1 P2(e)(g) (0,018 V; −12,54 V) |
+
+**Discrepancias nuevas declaradas** (`xfail` estricto con `raises=AssertionError`), todas porque la solución aproxima o redondea
+antes de seguir: 6.012 final spr01 P5(c) τgd y fH (Miller Rs·Cgd·(1+|Av|) frente a la R exacta del método; 4,16 frente a 4,4 GHz),
+P5(d) excursión (linealizada 1,1 V frente a 1,29 V en gran señal); 6.013 pset05 5.2(b) f (8,99e14 con δ redondeado frente a 9,00e14);
+ET4252 Q1(e) 2008-01-23 ganancia de lazo (6,0 con valores redondeados frente a 6,06).
+
+**Siguen fuera, con motivo** (81 entradas del inventario de NO SOPORTADO al cierre del 2026-11-30, sacado de los `CATALOGO` de los ficheros de
+exámenes): respuestas en figura, croquis o cualitativas; respuestas simbólicas que el motor aún no da en forma literal (6.013
+5.1(a)(b), con raíces de ε); diseños con elecciones del autor (6.013 PS3.1(c)-(e), 6.622 PS3.2.B, PS4.2(c) 4 P); topologías que solo
+están en una figura no transcrita (6.012 final 2005 P3); señales y sistemas abstractos de 6.003 que
+corresponden al Math Lab (otro Lab: no se ha tocado); datos que el PDF no imprime (6.622 PS5.1 T_A, PS10.1 I_y,1, PS10.2/10.3).
+
+Comprobaciones (locales, Linux, 2026-11-30): las pruebas de dominio nuevas (`tests/test_circuits_capacidades_2026_11_30.py`) y
+cada fichero de exámenes tocado pasan; `python tools/auditoria_regla11.py`: 0 señales en 60 ficheros. La CI de GitHub no se ha
+ejecutado. Lo que esto **no** prueba: la corrección general de cada calculadora fuera de los casos ejercitados (reglas 1 y 2 de AGENTS.md), ni que la
+lista de capacidades que faltan sea exhaustiva (solo cubre lo que pedían los apartados catalogados).

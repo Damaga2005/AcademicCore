@@ -177,6 +177,8 @@ def calc_mos_punto(na: str, tox: str, qs: str | None = None, c: str | None = Non
                    eps_s: str | None = None, eps_ox: str | None = None):
     """Punto de vaciamiento por |Q_s|, por la capacidad total C (F/m²) o por φ_s (V).
 
+    ``phi_s`` admite también ``"banda plana"`` (φ_s = 0) y ``"umbral"`` (φ_s = 2φ_F).
+
     Segundo camino: φ_s = E_s·x_d/2 (área del triángulo de campo), distinto de
     q·Na·x_d²/(2ε); y C = 1/(1/Cox + x_d/ε_s) reconstruida desde x_d.
     """
@@ -187,6 +189,25 @@ def calc_mos_punto(na: str, tox: str, qs: str | None = None, c: str | None = Non
     VT, NI, ES, EO = _cte(vt, ni, eps_s, eps_ox)
     if Na <= NI or tx <= 0:
         raise EntradaInvalida("Na > ni (sustrato p) y t_ox > 0")
+    estado = str(phi_s).strip().lower().replace("_", " ") if phi_s is not None else ""
+    if estado in ("banda plana", "umbral"):
+        # los dos extremos del vaciamiento, como los nombra un enunciado: φ_s = 0 y φ_s = 2φ_F
+        tr = Traza()
+        with con_precision():
+            phif = VT * _ln(Na / NI)
+            phis = Decimal(0) if estado == "banda plana" else 2 * phif
+            p0 = Na * (-phis / VT).exp()
+            # segundo camino: en el umbral n(0) = Na, así que p(0) = ni²/Na (acción de masas)
+            p0_alt = Na if estado == "banda plana" else NI * NI / Na
+            ok = abs(p0 - p0_alt) <= p0_alt * Decimal("1e-20")
+            xd = (2 * ES * phis / (Q_C * Na)).sqrt() if phis > 0 else Decimal(0)
+        tr.anade("mos-punto", f"{estado}: φ_s = {'0' if phis == 0 else '2φ_F'}",
+                 despues=f"φ_s = {phis} V, p(0) = {p0} m⁻³",
+                 motivo="en banda plana no hay carga en el semiconductor; el umbral es φ_s = 2φ_F")
+        return _res(calc, "p(0) = Na·e^(−φ_s/V_T)",
+                    {"phi_s": phis, "p_0": p0, "n_0": NI * NI / p0, "xd": xd, "region": estado},
+                    f"Na={na}, tox={tox}, {estado}", tr, ok,
+                    "p(0) por acción de masas cuadra" if ok else "DIFIERE", "V/m⁻³")
     tr = Traza()
     with con_precision():
         cox = EO / tx
@@ -318,11 +339,21 @@ registra(Calculadora(
     "VGS > Vt y VDS ≤ VGS − Vt (lineal)", "I_D = W·μ·∫Qn dV por Simpson", "DE"))
 
 
-def calc_mos_lineal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str, vt: str):
+def calc_mos_lineal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str, vt: str, *,
+                    tox: str | None = None, eps_ox: str | None = None):
     """Entradas SI: Cox en F/m², μ en m²/V·s. Segundo camino: ID = (W/L)μ∫₀^{VDS} Cox(VGS−V−Vt)dV
-    por Simpson con 200 subintervalos (exacto en polinomio de grado 1)."""
+    por Simpson con 200 subintervalos (exacto en polinomio de grado 1).
+
+    Con ``cox=None`` el motor calcula ``Cox = ε_ox/t_ox`` de ``tox`` (m) y ``eps_ox`` (F/m)."""
     calc = CALC["CI-CALC-mos-lineal"]
-    Cox, W, L = _num(cox, "Cox (F/m²)"), _q(w, "m", "W"), _q(l, "m", "L")
+    if cox is None:
+        if tox is None or eps_ox is None:
+            raise EntradaInvalida("falta Cox (o t_ox y ε_ox)")
+        with con_precision():
+            Cox = _num(eps_ox, "ε_ox (F/m)") / _q(tox, "m", "t_ox")
+    else:
+        Cox = _num(cox, "Cox (F/m²)")
+    W, L = _q(w, "m", "W"), _q(l, "m", "L")
     Mu = _num(mu, "μ (m²/V·s)")
     Vgs, Vds, Vth = _q(vgs, "V", "VGS"), _q(vds, "V", "VDS"), _q(vt, "V", "Vt")
     if min(Cox, W, L, Mu) <= 0 or Vds <= 0:
@@ -355,8 +386,9 @@ registra(Calculadora(
     "ID por Simpson sobre Qn(V) hasta min(VDS, VGS−Vt)", "DE"))
 
 
-def calc_mos_canal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str,
-                   vt: str | None = None, id_: str | None = None):
+def calc_mos_canal(cox: str | None, w: str, l: str, mu: str, vgs: str, vds: str,
+                   vt: str | None = None, id_: str | None = None, *, tox: str | None = None,
+                   eps_ox: str | None = None):
     """Región (lineal o saturación) y cargas/velocidad en los extremos del canal.
 
     Con ``id_`` (A) y sin ``vt``: V_T = VGS − √(2·L·I_D/(W·μ·Cox)) (se exige saturación).
@@ -365,7 +397,15 @@ def calc_mos_canal(cox: str, w: str, l: str, mu: str, vgs: str, vds: str,
     calc = CALC["CI-CALC-mos-canal"]
     if (vt is None) == (id_ is None):
         raise EntradaInvalida("dar exactamente uno de Vt o ID")
-    Cox, W, L = _num(cox, "Cox (F/m²)"), _q(w, "m", "W"), _q(l, "m", "L")
+    if cox is None:                       # Cox = ε_ox/t_ox (ε_ox en F/m; por defecto 3,9·ε0)
+        if tox is None:
+            raise EntradaInvalida("falta Cox (o t_ox)")
+        _, _, _, EO = _cte(None, None, None, eps_ox)
+        with con_precision():
+            Cox = EO / _q(tox, "m", "t_ox")
+    else:
+        Cox = _num(cox, "Cox (F/m²)")
+    W, L = _q(w, "m", "W"), _q(l, "m", "L")
     Mu = _num(mu, "μ (m²/V·s)")
     Vgs, Vds = _q(vgs, "V", "VGS"), _q(vds, "V", "VDS")
     if min(Cox, W, L, Mu) <= 0 or Vds <= 0:
@@ -480,3 +520,226 @@ def calc_transporte(mu: str, p: str | None = None, dpdx: str | None = None, v: s
 
 __all__ = ["calc_pn_potenciales", "calc_mos_estructura", "calc_mos_punto", "calc_campo_lineal",
            "calc_mos_lineal", "calc_mos_canal", "calc_vfb", "calc_barra", "calc_transporte"]
+
+
+# -------------------------------------------------- Poisson con dopado lineal a tramos (2026-11-29)
+registra(Calculadora(
+    "CI-CALC-poisson-tramos", "dispositivos", "Poisson en la zona de vaciamiento con dopado lineal a tramos",
+    (("dopado", "x:N"), ("xp", "m"), ("xn", "m")),
+    ("E", "E_extremo", "x_extremo", "delta_phi", "E_borde_n"),
+    "N = Nd − Na neto lineal entre puntos «x:N;…» (m, m⁻³); ρ = q·N dentro de [xp, xn], 0 fuera; E(xp) = 0",
+    "aproximación de vaciamiento; neutralidad: E(xn) ≈ 0 (se devuelve para comprobarlo)",
+    "integración numérica fina (2000 trapecios por tramo) frente a la exacta por tramos", "DE"))
+
+
+def _n_en(pts, x: Decimal) -> Decimal:
+    for a, b in zip(pts, pts[1:]):
+        if a[0] <= x <= b[0]:
+            return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
+    raise EntradaInvalida(f"x = {x} m fuera del perfil de dopado dado")
+
+
+def calc_poisson_tramos(dopado: str, xp: str, xn: str, eps_s: str | None = None,
+                        puntos: tuple = ()):
+    """Campo y potencial en la zona de vaciamiento ``[xp, xn]`` de un dopado neto lineal a tramos.
+
+    ``dopado``: «x:N;x:N;…» en SI (N = Nd − Na neto, m⁻³), x creciente; ``xp``/``xn``: bordes de la
+    zona de vaciamiento (m, con unidad). Devuelve ``E`` en los puntos pedidos (V/m), el campo de
+    mayor módulo y dónde, ``delta_phi = φ(xn) − φ(xp)`` y ``E_borde_n`` (≈ 0 si hay neutralidad).
+    """
+    calc = CALC["CI-CALC-poisson-tramos"]
+    _, _, ES, _ = _cte(None, None, eps_s, None)
+    try:
+        pts = [tuple(Decimal(t.strip().replace(" ", "")) for t in p.split(":")) for p in dopado.split(";") if p.strip()]
+    except Exception as exc:  # noqa: BLE001
+        raise EntradaInvalida("dopado «x:N;x:N» numérico en SI") from exc
+    if len(pts) < 2 or any(len(p) != 2 for p in pts) or any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
+        raise EntradaInvalida("al menos 2 puntos x:N con x estrictamente creciente")
+    XP, XN = _q(xp, "m", "xp"), _q(xn, "m", "xn")
+    if not XP < XN:
+        raise EntradaInvalida("xp < xn")
+    pedidos = [_q(p, "m", "x") for p in puntos]
+    if any(not XP <= p <= XN for p in pedidos):
+        raise EntradaInvalida("los puntos pedidos deben estar en la zona de vaciamiento")
+    tr = Traza()
+    with con_precision():
+        nodos = sorted({XP, XN, *[p[0] for p in pts if XP < p[0] < XN], *pedidos})
+        k = Q_C / ES
+        E = {XP: Decimal(0)}
+        phi = Decimal(0)
+        for a, b in zip(nodos, nodos[1:]):
+            na, nb = _n_en(pts, a), _n_en(pts, b)
+            h = b - a
+            E[b] = E[a] + k * (na + nb) / 2 * h                    # N lineal: trapecio exacto
+            nm = (na + nb) / 2
+            em = E[a] + k * (na + nm) / 2 * (h / 2)
+            phi -= h / 6 * (E[a] + 4 * em + E[b])                   # E cuadrático: Simpson exacto
+        x_ext = max(nodos, key=lambda x: abs(E[x]))
+        # el extremo puede estar dentro de un tramo, donde N cambia de signo
+        for a, b in zip(nodos, nodos[1:]):
+            na, nb = _n_en(pts, a), _n_en(pts, b)
+            if na * nb < 0:
+                x0 = a + (b - a) * na / (na - nb)
+                e0 = E[a] + k * (na + Decimal(0)) / 2 * (x0 - a)
+                if abs(e0) > abs(E[x_ext]):
+                    x_ext, E[x0] = x0, e0
+        # segundo camino: trapecios finos
+        m = 2000
+        e2, phi2 = Decimal(0), Decimal(0)
+        for a, b in zip(nodos, nodos[1:]):
+            h = (b - a) / m
+            for i in range(m):
+                x0 = a + h * i
+                e_ant = e2
+                e2 = e2 + k * (_n_en(pts, x0) + _n_en(pts, x0 + h)) / 2 * h
+                phi2 -= (e_ant + e2) / 2 * h
+        escala = max(abs(phi), Decimal("1e-30"))
+        ok = abs(phi2 - phi) <= escala * Decimal("1e-5") and abs(e2 - E[XN]) <= max(abs(E[x_ext]), Decimal(1)) * Decimal("1e-12")
+    tr.anade("poisson", "dE/dx = qN/ε con E(xp) = 0; Δφ = −∫E dx",
+             despues=f"E extremo = {E[x_ext]} V/m en x = {x_ext} m; Δφ = {phi} V",
+             motivo="en la zona de vaciamiento la carga es la de las impurezas ionizadas")
+    return _res(calc, "E(x) = (q/ε)∫N dx, Δφ = −∫E dx",
+                {"E": [E[p] for p in pedidos], "E_extremo": E[x_ext], "x_extremo": x_ext,
+                 "delta_phi": phi, "E_borde_n": E[XN]},
+                f"{len(pts)} puntos, [{xp}, {xn}]", tr, ok,
+                "trapecios finos coinciden" if ok else "DIFIERE", "V/m/V",
+                hipotesis=("aproximación de vaciamiento",))
+
+
+# -------------------------------------------------- BJT de base corta desde los dopados (2026-11-30)
+registra(Calculadora(
+    "CI-CALC-bjt-base-corta", "dispositivos",
+    "BJT npn de regiones cortas: minoritarias en los bordes, δ_E, β_F ≈ 1/δ_E y dopado para un β",
+    (("NDE", "cm-3"), ("NAB", "cm-3"), ("NDC", "cm-3"), ("WE", "µm"), ("WB", "µm"), ("De", "cm2/s"), ("Dh", "cm2/s"),
+     ("vBE", "V"), ("vBC", "V"), ("beta_objetivo", "1")),
+    ("p_oE", "n_oB", "p_oC", "p_E", "n_B0", "n_BW", "p_C", "delta_E", "beta_F", "NDE_para_beta", "NAB_para_beta"),
+    "p_o = n_i²/N_D, n_o = n_i²/N_A; exceso en el borde = n_o·(e^{qV/kT} − 1) (o ×10^{V/60 mV}); "
+    "δ_E = (D_h·N_AB·W_B)/(D_e·N_DE·W_E); β_F ≈ 1/δ_E (sin recombinación en la base)",
+    "regiones cuasineutras cortas (W ≪ L: perfiles lineales, recombinación solo en los contactos óhmicos); "
+    "inyección baja; W_E y W_B son las anchuras cuasineutras",
+    "corrientes de difusión J_e = qD_e·n′(0⁺)/W_B y J_h = qD_h·p′(0⁻)/W_E en activa directa: β = J_e/J_h", "DE"))
+
+
+def calc_bjt_base_corta(nde: str, nab: str, ndc: str, we: str, wb: str, de: str, dh: str, *,
+                        vbe: str = "0 V", vbc: str = "0 V", ni: str | None = None, vt: str | None = None,
+                        regla_60mv: bool = False, beta_objetivo: str | None = None):
+    """Transistor npn de base y emisor cortos a partir de los dopados y las anchuras.
+
+    Concentraciones en cm⁻³ o m⁻³, anchuras con unidad (µm…), difusividades en cm²/s o m²/s; ``ni`` con
+    unidad (por defecto 1e10 cm⁻³) y ``vt`` (kT/q, por defecto 0,025 V). Con ``regla_60mv`` el factor de
+    los bordes es 10^{V/0,06 V} (la regla de 60 mV/década de 6.012) en vez de e^{V/V_T}."""
+    from academic_core.domain.circuits.circuits.semiconductores import _leer
+    calc = CALC["CI-CALC-bjt-base-corta"]
+    NDE, NAB, NDC = (_leer(x, "concentracion", n) for x, n in ((nde, "NDE"), (nab, "NAB"), (ndc, "NDC")))
+    WE, WB = _leer(we, "longitud", "WE"), _leer(wb, "longitud", "WB")
+    De, Dh = _leer(de, "difusividad", "De"), _leer(dh, "difusividad", "Dh")
+    NI = _leer(ni, "concentracion", "ni") if ni is not None else _leer("1e10 cm-3", "concentracion", "ni")
+    VT = _q(vt, "V", "kT/q") if vt is not None else Decimal("0.025")
+    Vbe, Vbc = _q(vbe, "V", "vBE"), _q(vbc, "V", "vBC")
+    if min(NDE, NAB, NDC, WE, WB, De, Dh, NI, VT) <= 0:
+        raise EntradaInvalida("dopados, anchuras, difusividades, n_i y kT/q > 0")
+    tr = Traza()
+    with con_precision():
+        def factor(v: Decimal) -> Decimal:
+            return Decimal(10) ** (v / Decimal("0.06")) if regla_60mv else (v / VT).exp()
+        pE, nB, pC = NI * NI / NDE, NI * NI / NAB, NI * NI / NDC
+        fe, fc = factor(Vbe), factor(Vbc)
+        exE, exB0, exBW, exC = pE * (fe - 1), nB * (fe - 1), nB * (fc - 1), pC * (fc - 1)
+        delta = (Dh * NAB * WB) / (De * NDE * WE)
+        beta = 1 / delta
+        out = {"p_oE": pE, "n_oB": nB, "p_oC": pC, "p_E": exE, "n_B0": exB0, "n_BW": exBW, "p_C": exC,
+               "delta_E": delta, "beta_F": beta, "NDE_para_beta": None, "NAB_para_beta": None}
+        tr.anade("equilibrio", "p_o = n_i²/N_D, n_o = n_i²/N_A", despues=f"p_oE = {pE}, n_oB = {nB}, p_oC = {pC} m⁻³",
+                 motivo="acción de masas en cada región cuasineutra")
+        tr.anade("bordes", "n′ = n_o·(" + ("10^{V/60 mV}" if regla_60mv else "e^{V/V_T}") + " − 1)",
+                 despues=f"p′(0⁻) = {exE}, n′(0⁺) = {exB0}, n′(W_B) = {exBW}, p′(C) = {exC} m⁻³",
+                 motivo="ley de la unión en el borde de cada zona de carga espacial")
+        tr.anade("beta", "β_F ≈ 1/δ_E = (D_e·N_DE·W_E)/(D_h·N_AB·W_B)", despues=f"δ_E = {delta}, β_F = {beta}",
+                 motivo="la base corta no recombina: β lo fija la eficiencia de inyección del emisor")
+        if beta_objetivo is not None:
+            B = _num(beta_objetivo, "β objetivo")
+            if B <= 0:
+                raise EntradaInvalida("β objetivo > 0")
+            out["NDE_para_beta"] = NDE * B / beta
+            out["NAB_para_beta"] = NAB * beta / B
+            tr.anade("rediseño", "β ∝ N_DE/N_AB", despues=f"N_DE = {out['NDE_para_beta']} o N_AB = {out['NAB_para_beta']} m⁻³",
+                     motivo="subir el dopado del emisor (o bajar el de la base) sube β en la misma proporción")
+        # segundo camino: corrientes de difusión en activa directa (v_BC = 0: n′(W_B) = 0) con el mismo v_BE
+        f1 = factor(Vbe if Vbe > 0 else Decimal("0.6"))
+        je = Q_C * De * nB * (f1 - 1) / WB
+        jh = Q_C * Dh * pE * (f1 - 1) / WE
+        ok = abs(je / jh - beta) <= beta * _TOL
+    return _res(calc, "β_F ≈ 1/δ_E", out, f"NDE={nde}, NAB={nab}, WE={we}, WB={wb}", tr, ok,
+                "J_e/J_h de las corrientes de difusión en activa directa da el mismo β" if ok else "DIFIERE", "",
+                hipotesis=("regiones cortas", "inyección baja", "sin recombinación en la base"))
+
+
+__all__ += ["calc_bjt_base_corta"]
+
+
+# -------------------------------------------------- diodo con dopado a tramos polarizado (2026-11-30)
+registra(Calculadora(
+    "CI-CALC-diodo-tramos-polarizado", "dispositivos",
+    "Diodo con dopado lineal a tramos y zona de vaciamiento dada: saltos de potencial y tensión aplicada",
+    (("dopado", "x:N;…"), ("xp", "m"), ("xn", "m"), ("ni", "m-3"), ("eps_s", "F/m")),
+    ("phi_b", "dphi_qn_p", "dphi_qn_n", "dphi_vaciamiento", "VAB"),
+    "cuasineutro: φ = ±(kT/q)·ln(|N|/n_i) (o 60 mV/década) ⇒ el salto en una zona neutra de dopado variable es "
+    "(kT/q)·ln(|N₂|/|N₁|); vaciamiento: Poisson (calc_poisson_tramos); φ_b entre los extremos; "
+    "V_AB = φ_b − (Δφ_qn,p + Δφ_vac + Δφ_qn,n)",
+    "aproximación de vaciamiento en [xp, xn]; regiones exteriores cuasineutras (ρ ≈ 0, n = N_d o p = N_a); "
+    "contactos óhmicos en los extremos del perfil",
+    "φ por Boltzmann con el n(x) = N(x) local en cada punto de la zona neutra (integral de E = −(kT/q)·N′/N)", "DE"))
+
+
+def calc_diodo_tramos_polarizado(dopado: str, xp: str, xn: str, ni: str | None = None, eps_s: str | None = None,
+                                 vt: str | None = None, regla_60mv: bool = False):
+    """Saltos de potencial de un diodo de dopado lineal a tramos con la zona de vaciamiento en ``[xp, xn]`` y la
+    tensión aplicada que la produce. Perfil en SI como en `calc_poisson_tramos` (N = N_d − N_a, m⁻³)."""
+    calc = CALC["CI-CALC-diodo-tramos-polarizado"]
+    VT, NI, _ES, _ = _cte(vt, ni, eps_s, None)
+    if vt is None:
+        VT = Decimal("0.025")
+    pts = [tuple(Decimal(t.strip()) for t in p.split(":")) for p in dopado.split(";") if p.strip()]
+    vac = calc_poisson_tramos(dopado, xp, xn, eps_s=eps_s)
+    XP, XN = _q(xp, "m", "xp"), _q(xn, "m", "xn")
+    x0, x1 = pts[0][0], pts[-1][0]
+    n0, n1 = _n_en(pts, x0), _n_en(pts, x1)
+    nxp, nxn = _n_en(pts, XP), _n_en(pts, XN)
+    if n0 >= 0 or n1 <= 0 or nxp >= 0 or nxn <= 0:
+        raise EntradaInvalida("el perfil debe ser p (N < 0) a la izquierda hasta xp y n (N > 0) desde xn a la derecha")
+    tr = Traza()
+    with con_precision():
+        def salto(a: Decimal, b: Decimal) -> Decimal:       # (kT/q)·ln(|b|/|a|) o 0,06·log10
+            r = abs(b) / abs(a)
+            return Decimal("0.06") * r.log10() if regla_60mv else VT * r.ln()
+        phi_b = salto(NI, n1) + salto(NI, n0)                # φ(n) − φ(p) = (kT/q)[ln(N_d/n_i) + ln(N_a/n_i)]
+        # de izquierda a derecha: en p, φ = −(kT/q)ln(N_a/n_i) sube si N_a baja hacia xp;
+        # en n, φ = +(kT/q)ln(N_d/n_i) sube si N_d crece desde xn hacia el contacto
+        dqp = salto(nxp, n0)
+        dqn = salto(nxn, n1)
+        dvac = Decimal(vac.valor["delta_phi"])
+        total = dqp + dvac + dqn
+        vab = phi_b - total
+        tr.anade("phi_b", "φ_b = (kT/q)·ln(N_d N_a/n_i²)", despues=f"φ_b = {phi_b} V", motivo="equilibrio entre los contactos")
+        tr.anade("neutras", "Δφ = (kT/q)·ln(|N(borde)|/|N(contacto)|)", despues=f"p: {dqp} V; n: {dqn} V",
+                 motivo="en una zona neutra con dopado variable el potencial sigue a ln N (Boltzmann)")
+        tr.anade("VAB", "V_AB = φ_b − (Δφ_qn,p + Δφ_vac + Δφ_qn,n)", despues=f"Δφ_vac = {dvac} V, V_AB = {vab} V",
+                 motivo="la tensión aplicada reparte φ_b − V_AB entre las tres zonas")
+        # segundo camino: integral de E = −(kT/q)·N′/N en la zona neutra p (trapecios finos de d ln|N|)
+        m = 4000
+        acc = Decimal(0)
+        for i in range(m):
+            a = x0 + (XP - x0) * i / m
+            b = x0 + (XP - x0) * (i + 1) / m
+            acc += (abs(_n_en(pts, b)).ln() - abs(_n_en(pts, a)).ln())
+        # φ(xp) − φ(x0) = −(kT/q)·[ln|N(xp)| − ln|N(x0)|] en la zona p
+        ref = -(acc / Decimal(10).ln() * Decimal("0.06") if regla_60mv else acc * VT)
+        ok = abs(ref - dqp) <= max(abs(dqp), Decimal("1e-30")) * Decimal("1e-20") and vac.sello.veredicto == "verificado"
+    return _res(calc, "V_AB = φ_b − Σ Δφ",
+                {"phi_b": phi_b, "dphi_qn_p": dqp, "dphi_qn_n": dqn, "dphi_vaciamiento": dvac, "VAB": vab},
+                f"{len(pts)} puntos, [{xp}, {xn}]", tr, ok,
+                "Δφ de la zona neutra por la integral de d ln|N| y Poisson verificado", "V",
+                hipotesis=("aproximación de vaciamiento", "zonas neutras con n = N_d, p = N_a"))
+
+
+__all__ += ["calc_diodo_tramos_polarizado"]

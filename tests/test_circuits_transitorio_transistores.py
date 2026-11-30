@@ -162,7 +162,10 @@ def _previo_l():
     (T.EstadoInicial("permanente", circuito_previo=_previo_l()), 1),
 ])
 def test_bobina_con_el_nmos_cortado_y_el_estado_inicial(estado, i0):
-    s = T.solve_transitorio([T.Tramo(red_l(), F(0), F(1, 5))], "L1", estado)
+    # Puerta a -20 V (antes 0 V): con i_L > 0 el drenador baja a -10·i_L y, con la puerta a 0 V, VGD > VT: el
+    # NMOS conduce al revés y NO está cortado. El modelo antiguo no intercambiaba drenador y fuente y lo daba
+    # por cortado; el arreglo del 2026-11-29 (tests/test_circuits_mos_simetria.py) lo hizo ver.
+    s = T.solve_transitorio([T.Tramo(red_l("-20"), F(0), F(1, 5))], "L1", estado)
     assert s.unidad_x == "A"
     _cerca(s, lambda t: i0 * mp.exp(-10 * t), ("0.01", "0.1", "0.2"), "1e-7")
 

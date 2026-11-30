@@ -56,23 +56,30 @@ class Cuaderno:
     notas: str
     digest_traza: str
     verificado_cifras: bool
+    diferencias: tuple = ()      # Anexo C: texto de cada «convención cambiada → qué cambia»
 
     @property
     def digest(self) -> str:
         partes = [self.titulo, self.enunciado, self.esquema, self.nivel, self.explicacion, self.sello,
                   self.notas, self.digest_traza] + [f"{n}={v}" for n, v in self.resultados]
         partes += [f"{k}={v}/{d}" for k, v, d in self.convenciones]
+        partes += [f"dif={t}" for t in self.diferencias]
         return hashlib.sha256("\n".join(partes).encode()).hexdigest()[:16]
 
 
 def crea(e: Explicable, *, titulo: str = "", enunciado: str = "", esquema: str = "",
-         nivel: str = "pasos", notas: str = "", convenciones=()) -> Cuaderno:
+         nivel: str = "pasos", notas: str = "", convenciones=(), diferencias=()) -> Cuaderno:
     """Un cuaderno de la resolución ``e``. Las ``convenciones`` declaradas (par clave-valor)
-    prevalecen sobre las del motor y sobre las de por defecto; las que falten van como supuestas."""
+    prevalecen sobre las del motor y sobre las de por defecto; las que falten van como supuestas.
+    ``diferencias``: los textos de ``modos.cambia_convencion`` (qué cambia al cambiar una
+    convención, recalculado por el motor), que se exportan en su sección."""
     for nombre, t, lim in (("titulo", titulo, 200), ("enunciado", enunciado, MAX_ENUNCIADO),
                            ("notas", notas, MAX_NOTAS), ("esquema", esquema, 200_000)):
         if not isinstance(t, str) or len(t) > lim:
             raise CuadernoInvalido(f"{nombre}: texto de hasta {lim} caracteres")
+    if isinstance(diferencias, str) or not all(isinstance(t, str) and len(t) <= MAX_NOTAS for t in diferencias) \
+            or len(tuple(diferencias)) > 50:
+        raise CuadernoInvalido("diferencias: hasta 50 textos")
     ex = NV.explica(e, nivel)
     declaradas = {str(k).lower(): str(v) for k, v in tuple(e.convenciones) + tuple(convenciones)}
     conv = [(k, v, True) for k, v in declaradas.items()]
@@ -81,7 +88,8 @@ def crea(e: Explicable, *, titulo: str = "", enunciado: str = "", esquema: str =
             conv.append((k, v, False))
     res = tuple((r.nombre, r.mostrar) for r in e.resultados if r.mostrar)
     return Cuaderno(titulo.strip() or e.titulo, enunciado.strip(), esquema, nivel, ex.texto, ex.sello,
-                    res, HO.hipotesis_visibles(e), tuple(conv), notas.strip(), e.digest, ex.verificado_cifras)
+                    res, HO.hipotesis_visibles(e), tuple(conv), notas.strip(), e.digest, ex.verificado_cifras,
+                    tuple(diferencias))
 
 
 # -- documento -----------------------------------------------------------------------------
@@ -123,6 +131,9 @@ def a_documento(c: Cuaderno) -> A.Document:
             A.table_row([A.table_cell([A.text("Magnitud")], header=True),
                          A.table_cell([A.text("Valor")], header=True)]),
             [A.table_row([A.table_cell([A.text(n)]), A.table_cell([A.text(v)])]) for n, v in c.resultados])))
+    if c.diferencias:
+        hijos.append(_seccion("Cambio de convención (recalculado por el motor)", A.bullet_list(
+            [A.list_item([A.paragraph([A.text(t)])]) for t in c.diferencias])))
     hijos.append(_seccion("Notas del alumno", *_parrafos(c.notas)))
     doc = A.Document(A.Metadata(title=c.titulo, origin="circuit:cuaderno"),
                      ({"parser": "circuits", "version": "16.7"},), tuple(hijos))

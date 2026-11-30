@@ -58,7 +58,7 @@ def _num(txt: str, que: str) -> Decimal:
 registra(Calculadora(
     "CI-CALC-semiconductor", "dispositivos", "Si intrínseco y dopado",
     (("T", "K"), ("Nd", "1"), ("Na", "1")),
-    ("ni", "n", "p", "rho"),
+    ("ni", "n", "p", "rho", "sigma"),
     "Si no degenerado, movilidades de libro",
     "equilibrio térmico, sin inyección", "bisección del nivel de Fermi + neutralidad",
     "DE"))
@@ -72,10 +72,13 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
     ``ni`` (m⁻³ a la temperatura dada), ``mu_n`` y ``mu_p`` (m²/V·s) son
     opcionales y sustituyen a las constantes de libro (1,5e16 m⁻³ a 300 K,
     0,135 y 0,048): los enunciados de otros textos usan 1e10 cm⁻³ o μp = 600.
+    ``nd``/``na`` pueden ser listas (varias impurezas del mismo tipo).
     """
     calc = CALC["CI-CALC-semiconductor"]
     T = _q(t, "K", "T")
-    Nd, Na = _num(nd, "Nd (m⁻³)"), _num(na, "Na (m⁻³)")
+    # varias impurezas del mismo tipo (p. ej. P y Sb): una lista, que suma el motor
+    Nd = sum((_num(x, "Nd (m⁻³)") for x in nd), Decimal(0)) if isinstance(nd, (list, tuple)) else _num(nd, "Nd (m⁻³)")
+    Na = sum((_num(x, "Na (m⁻³)") for x in na), Decimal(0)) if isinstance(na, (list, tuple)) else _num(na, "Na (m⁻³)")
     if T <= 0 or Nd < 0 or Na < 0:
         raise EntradaInvalida("T > 0, Nd y Na ≥ 0 (en m⁻³)")
     ni_dado = _num(ni, "ni (m⁻³)") if ni is not None else None
@@ -117,7 +120,7 @@ def calc_semiconductor(t: str = "300 K", nd: str = "0", na: str = "0",
         ok = ok and abs((n - p) - dif) <= max(abs(dif), Decimal(1)) * Decimal(
             "1e-24")
     return _res(calc, "n·p = ni²",
-                {"ni": ni, "n": n, "p": p, "rho": rho},
+                {"ni": ni, "n": n, "p": p, "rho": rho, "sigma": 1 / rho},
                 f"T={t}, Nd={nd}, Na={na}", tr, ok,
                 "bisección del nivel de Fermi y neutralidad cuadran" if ok else "DIFIERE",
                 "m⁻³/Ω·m")
@@ -893,13 +896,28 @@ registra(Calculadora(
     "saturación (ID > 0)", "gm del motor linealizado", "DE"))
 
 
-def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
-                rd: str = "1k", rl: str | None = None):
-    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av del surtidor común."""
+def calc_mos_ps(id_: str, k: str | None, vth: str, lam: str = "0",
+                rd: str = "1k", rl: str | None = None, *, mu_cox: str | None = None,
+                w_l: str | None = None):
+    """gm = 2·ID/Vov, ro = 1/(λ·ID), Av del surtidor común; además |V_GS| = Vov + |Vth| y la
+    resistencia de salida del seguidor de fuente, 1/gm ‖ ro.
+
+    2026-11-29: si el enunciado da μCox y W/L en vez de K, ``k=None`` con ``mu_cox`` y ``w_l``:
+    el motor calcula K = ½·μCox·W/L (no la prueba)."""
     calc = CALC["CI-CALC-mos-ps"]
     ID = _q(id_, "A", "ID")
     from academic_core.domain.circuits.circuits.dispositivos_ext import _kfac
-    K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
+    if k is None:
+        if mu_cox is None or w_l is None:
+            raise EntradaInvalida("sin K hacen falta μCox y W/L")
+        MU, WL = _kfac(mu_cox, "μCox (A/V²)"), _num(w_l, "W/L")
+        if MU <= 0 or WL <= 0:
+            raise EntradaInvalida("μCox y W/L positivos")
+        K = MU * WL / 2
+    elif mu_cox is not None or w_l is not None:
+        raise EntradaInvalida("da K o μCox y W/L, no los dos")
+    else:
+        K = _kfac(k, "K (A/V²)")      # prefijo SI opcional («0.5m») como en los enunciados
     Vth = _q(vth, "V", "Vth")
     LAM = _num(lam, "lambda (1/V)")
     RD = _q(rd, "ohm", "RD")
@@ -916,13 +934,21 @@ def calc_mos_ps(id_: str, k: str, vth: str, lam: str = "0",
             av = -gm * rdd
         else:
             av = -gm * (rdd * ro / (rdd + ro))
+    with con_precision():
+        vgs = vov + Vth
+        rsf = 1 / gm if ro is None else (1 / gm) * ro / (1 / gm + ro)
+    if k is None:
+        tr.anade("k", "K = ½·μCox·W/L", despues=f"K = {K} A/V²", motivo="datos de la tecnología")
     tr.anade("mos-ps", "gm = 2·ID/Vov; Av = −gm·(RD‖RL‖ro)",
              despues=f"gm = {gm} S, Av = {av}",
              motivo="la tangente de la cuadrática")
+    tr.anade("vgs", "|V_GS| = Vov + |Vth|; R_out(seguidor) = 1/gm ‖ ro",
+             despues=f"|V_GS| = {vgs} V, R_out = {rsf} Ω",
+             motivo="en saturación ID = K·Vov²; la fuente vista desde la salida es 1/gm")
     ok, det = _mos_ps_por_motor(ID, K, Vth, gm)
     return _res(calc, "tangente cuadrática",
-                {"gm": gm, "ro": ro, "Av": av, "Vov": vov},
-                f"ID={id_}, K={k}", tr, ok, det, "S/ohm/V")
+                {"gm": gm, "ro": ro, "Av": av, "Vov": vov, "Vgs": vgs, "K": K, "Rout_seguidor": rsf},
+                f"ID={id_}, K={k if k is not None else f'½·{mu_cox}·{w_l}'}", tr, ok, det, "S/ohm/V")
 
 
 def _mos_ps_por_motor(ID, K, Vth, gm) -> tuple:

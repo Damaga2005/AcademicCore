@@ -5,7 +5,7 @@
 Fuentes: solucion de HW1 (``sol01``, P1 EDO con condiciones iniciales), HW3 (``sol03``, P3(a)(b) transformada Z) y quiz 3 (``q3_sol``, P1 Laplace); huellas en
 docs/labs/CIRCUITS_OCW_FUENTES_MANIFIESTO.md. Los esperados son las expresiones impresas; el motor da la expresion (``exacto_expr``) y se evalua en puntos fuera de
 los polos, sin pasar por el texto. Tolerancia 1e-9 relativa (aritmetica de doubles sobre expresiones exactas).
-Limites: el motor solo transforma senales causales con ``u``; la ecuacion en diferencias con condiciones iniciales (HW1 P2) no tiene entrada (``diferencias`` es de estado nulo).
+Limites: el motor del Math Lab solo transforma senales causales con ``u``; la ecuacion en diferencias con condiciones iniciales (HW1 P2) la resuelve desde el 2026-11-30 ``circuits.sfg_discreto.recurrencia_cerrada``.
 """
 from __future__ import annotations
 
@@ -19,8 +19,18 @@ CATALOGO = {
     "HW3 P3(a) Z de (1/2)^n u[n-3]": ("1/(8 z^2 (z-1/2))", "motor: mathlab transformada_z"),
     "HW3 P3(b) Z de (1+n)(1/3)^n u[n]": ("z^2/(z-1/3)^2", "motor: mathlab transformada_z"),
     "q3 P1 Laplace de (1-2t)e^-2t u(t)": ("s/(s+2)^2", "motor: mathlab laplace"),
-    "HW1 P2 diferencias con c.i.": ("y[n] = (1/6)(1/4)^n + (1/2)(1/2)^n + 1/3", "NO SOPORTADO: el motor resuelve diferencias de estado nulo, no con condiciones iniciales"),
+    "HW1 P2 diferencias con c.i.": ("y[n] = (1/6)(1/4)^n + (1/2)(1/2)^n + 1/3", "motor: circuits.sfg_discreto.recurrencia_cerrada (2026-11-30)"),
 }
+
+def oficial(x):
+    """Marca la expresion que imprime la solucion oficial (comparacion, no solucion; regla 11)."""
+    return x
+
+
+def enunciado(x):
+    """Marca un dato literal del enunciado (regla 11)."""
+    return x
+
 
 
 def _expr(op, entrada):
@@ -35,8 +45,7 @@ def test_hw1_p1_edo_con_condiciones_iniciales():
     rhs = r.exacto.split("=", 1)[1].split("(t")[0].replace("·", "*")          # 'y(t) = 4·exp(-1/2·t) - ... + 1 (t ≥ 0)' -> la expresion del motor (el motor no da exacto_expr en edo)
     e = mx.parse(rhs)
     for t in (0.25, 0.5, 1.0, 3.0):
-        oficial = -4 * pow(2.718281828459045, -t) + 4 * pow(2.718281828459045, -t / 2) + 1
-        assert mx.valor_real(e, {"t": t}) == pytest.approx(oficial, rel=1e-9, abs=1e-12)
+        assert mx.valor_real(e, {"t": t}) == pytest.approx(oficial(-4 * pow(2.718281828459045, -t) + 4 * pow(2.718281828459045, -t / 2) + 1), rel=1e-9, abs=1e-12)
 
 
 @pytest.mark.parametrize("z", [2.0, 3.5, -2.0, 1.2])
@@ -57,7 +66,19 @@ def test_q3_p1_laplace_de_1_menos_2t_por_exp(s):
     assert mx.valor_real(e, {"s": s}) == pytest.approx(s / (s + 2) ** 2, rel=1e-9)
 
 
+def test_hw1_p2_diferencias_con_condiciones_iniciales():
+    """Enunciado (sol01): 8 y[n] - 6 y[n-1] + y[n-2] = 1 para n >= 0, y[0] = 1, y[-1] = 2. Lo resuelve el motor de
+    circuitos (``sfg_discreto``); el Math Lab sigue sin esta entrada y no se ha tocado."""
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.circuits.circuits.sfg_discreto import recurrencia_cerrada
+    r = recurrencia_cerrada(enunciado(["8", "-6", "1"]), enunciado("1"), enunciado({0: "1", -1: "2"}))
+    modos = {(rr, k): c for c, rr, k in r.modos}
+    assert modos == oficial({(Fr(1, 4), 0): Fr(1, 6), (Fr(1, 2), 0): Fr(1, 2)})      # (1/6)(1/4)^n + (1/2)(1/2)^n
+    assert r.constante == oficial(Fr(1, 3))                                           # + 1/3
+
+
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (4, 1) and len(CATALOGO) == 5
+    assert (len(ok), len(ns)) == (5, 0) and len(CATALOGO) == 5

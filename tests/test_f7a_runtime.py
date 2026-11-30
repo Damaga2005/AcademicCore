@@ -123,6 +123,16 @@ def test_cancel_before_run_is_safe(tmp_path):
     assert NgSpiceBackend(workspace_base=tmp_path).cancel() is False
 
 
+def _version_impresa(exe: str) -> str:
+    """Versión que el ejecutable dice de sí mismo (``ngspice -v``), leída aquí sin el backend."""
+    import re
+    import subprocess
+    r = subprocess.run([exe, "-v"], capture_output=True, text=True, timeout=30, check=False)
+    m = re.search(r"ngspice-(\d+(?:\.\d+)*)", r.stdout + r.stderr)
+    assert m, r.stdout + r.stderr
+    return m.group(1)
+
+
 @pytest.mark.external
 @pytest.mark.integration
 def test_external_ngspice_integration_is_separate():
@@ -143,7 +153,9 @@ def test_real_ngspice_version_and_detection():
         pytest.skip("ngspice not installed: real integration unavailable")
     assert info.available is True
     assert info.verified is True
-    assert info.version == "47"
+    # La versión detectada debe ser la que imprime el propio ejecutable (no un número fijo: el
+    # proyecto no fija una versión mínima de ngspice; en CI no se instala y esto se salta).
+    assert info.version == _version_impresa(info.executable_path)
     assert "ngspice" in Path(info.executable_path).name.lower()
     assert Path(info.executable_path).is_file()
 
@@ -158,7 +170,7 @@ def test_real_ngspice_health_check():
     res = b.health_check(keep_workspace=False)
     assert res.status == "COMPLETED"
     assert res.exit_code == 0
-    assert "ngspice-47" in res.stdout
+    assert f"ngspice-{info.version}" in res.stdout
     assert "circuit: * academiccore f7-a health check" in res.stdout.lower()
     assert not res.stderr.strip()
     assert not Path(res.workspace).exists()

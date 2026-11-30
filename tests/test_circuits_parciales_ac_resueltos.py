@@ -23,17 +23,27 @@ Final 23-24 (5/7/24)    f1606d0d73d15505  págs. 1–11: el mismo examen y resol
                                           ac, P3 BJT, P4–P6 filtros)
 ======================  ================  ==========================================
 
-Oráculos (ninguno usa las fórmulas de la resolución):
+Motor (regla 11 de AGENTS.md, revisada el 2026-11-29: el motor resuelve, la prueba solo
+transcribe y compara; lo que la prueba aún hace se nombra en ``PARCIALES``):
 
 * Punto Q del MOS con ``R_S``: ``calc_mos_q_rs`` (cuadrática en ``I_D`` con la raíz
-  espuria descartada); diseño del divisor: ``calc_mos_diseno``.
+  espuria descartada; también la corriente de la fuente); diseño del divisor: ``calc_mos_diseno``.
 * Recta de carga ac y margen dinámico: ``calc_margen_dinamico_mos`` (intersección
-  exacta recta–parábola, con bisección como segundo camino).
-* Pequeña señal: MNA exacto en fracciones (``tests._cce_red.resuelve``) con ``g_m·v_gs``
-  o ``r_π + g_m·v_be``; valores sembrados, igualdad exacta con la expresión oficial.
+  exacta recta–parábola, con bisección como segundo camino; cortes con los ejes).
+* Pequeña señal: ``pequena_senal_literal.modelo_pequena_senal`` (el motor sustituye el
+  MOS por ``g_m·v_gs`` y el BJT por ``r_π`` + ``g_m·v_be``) y el MNA simbólico
+  (``transferencia_mna``, ``equivalente_mna``) con ``g_m``, ``R_A``… como símbolos; la
+  expresión oficial se compara evaluándola en puntos sembrados. Antes lo hacía un MNA
+  propio de las pruebas (``tests._cce_red``): ya no se usa aquí.
 * Transitorios: ``solve_transitorio`` / ``solve_con_diodos`` (estados de los diodos y
-  el instante de cambio exactos, x(t0+) del permanente previo).
+  el instante de cambio exactos, x(t0+) del permanente previo); ``i_C``/``v_L`` en los
+  extremos de cada tramo y la amplitud, del motor (``SolucionTransitorio.dual``/``amplitud``).
 * Filtros con op-amp: MNA simbólico (``transferencia_mna``) o ``MnaS`` a 50 cifras.
+
+Los enunciados originales no están en el repositorio (son del usuario): donde la prueba
+heredada transcribía un circuito **ya reducido** (pequeña señal con las fuentes de
+continua anuladas, o un Thévenin tomado de la resolución), se mantiene esa transcripción y
+el apartado queda **PARCIAL** hasta volver a transcribir la figura original.
 
 Lo que la resolución redondea, trunca o tiene mal se nombra en ``DISCREPANCIAS`` y el
 test lo acota. Lo que solo es cualitativo o no tiene resolución queda en ``FUERA``.
@@ -60,7 +70,11 @@ from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
 from academic_core.domain.circuits.circuits.transitorio import (
     EstadoInicial, Tramo, solve_con_diodos, solve_transitorio,
 )
-from tests._cce_red import resuelve
+from academic_core.domain.circuits.circuit import Circuit, Component
+from academic_core.domain.circuits.circuits import mna_simbolico as MS
+from academic_core.domain.circuits.circuits.calc_dispositivos import calc_bjt_q, calc_mos_ps
+from academic_core.domain.circuits.circuits.pequena_senal_literal import modelo_pequena_senal
+from academic_core.domain.circuits.units import parse_quantity as _pq
 from tests.test_circuits_examenes_tc_resueltos import (
     _cerca, _dec, _h, _misma, _misma_num, _redondeo, _trunca, red,
 )
@@ -87,6 +101,16 @@ DISCREPANCIAS = {
                  "del enunciado) es (7,74 V, 0,94 mA): es otra variante",
 }
 
+#: 2026-11-29 (regla 11 revisada): apartados en los que la prueba aún hace parte del trabajo.
+PARCIALES = {
+    "P1819-P1 (fuente común)": "circuito transcrito ya en pequeña señal (R_A a masa, sin V_DD): falta la figura original",
+    "P1819-P2 (drenador común)": "circuito transcrito ya en pequeña señal (R_A a masa, sin V_DD): falta la figura original",
+    "P2021-P1 (ganancias)": "ganancias sobre el circuito ya en pequeña señal (C_S en B transcrito como fuente a masa)",
+    "P2223-P2 (R_out)": "R_out sobre el circuito ya en pequeña señal",
+    "F2324v-P1": "variante sin enunciado: la izquierda se transcribe ya reducida a su Thévenin (10 V, 2 kΩ) de la resolución",
+    "F2324v-P3": "variante sin enunciado: circuitos ya en pequeña señal y R_E1 + R_E2 sumadas en la prueba",
+}
+
 FUERA = {
     "P1819-P1a/P2a, P2122-P1e (texto)": "tipo de amplificador: clasificación cualitativa",
     "P1819-P3c, P2021-P2b, P2223-P1d, P2324-P1d, F2324v-P1 (gráfica)": "dibujos de las "
@@ -98,11 +122,6 @@ FUERA = {
 }
 
 
-def _gm_mos(K, vgs, vt):
-    """g_m = 2K(V_GS − V_T) con i_D = K(V_GS − V_T)² (K = K'/2)."""
-    return 2 * K * (vgs - vt)
-
-
 def _vals(semilla, n=3):
     rnd = random.Random(semilla)
     for _ in range(n):
@@ -110,53 +129,86 @@ def _vals(semilla, n=3):
                ("RA", "RB", "RD", "RS1", "RL", "gm", "Rg")}
 
 
-def _ic0(tramo):
-    """i_C(t_ini+) = C·dv/dt = (x∞ − x0)/R_th."""
-    return (tramo.xinf - F(tramo.x0)) / tramo.rth
-
-
 def _modelo(vd):
     return {"D1": ModeloDiodo("D1", "VGAMMA", F(vd))}
+
+
+def oficial(x):
+    """Marca una expresión como **la que imprime la solución** (no es una cuenta de la prueba)."""
+    return x
+
+
+def _circ(*els):
+    """``(ref, tipo, valor, pines)``; valores de texto con unidad (o ``None``)."""
+    c = Circuit("ps")
+    for ref, tipo, valor, pines in els:
+        c.add(Component(ref, tipo, _pq(valor) if valor else None, pines))
+    return c
+
+
+def _comp(expr, oficial, valores):
+    """La expresión literal del motor contra la oficial (función), en puntos sembrados."""
+    for v in valores:
+        assert SB.evalua(expr, {**v, "s": F(1)}) == oficial(v), v
+
+
+def _gv(ps, entrada, salida, simb):
+    r = MS.transferencia_mna(ps.circuito, entrada, salida, "0", {**ps.simbolos, **simb})
+    assert r is not None and r.estado == "SOLVED", r and r.linea()
+    return r.expresion
+
+
+def _zps(ps, a, simb, sin=()):
+    c = Circuit("z")
+    for x in ps.circuito.components:
+        if x.ref not in sin:
+            c.add(x)
+    r = MS.equivalente_mna(c, a, "0", {**ps.simbolos, **simb})
+    assert r is not None and r.estado == "SOLVED", r and r.linea()
+    return r.expresion
 
 
 # ---------------------------------------------------------------------------
 # Parcial 18-19: MOS en pequeña señal (simbólico) y dos transitorios
 # ---------------------------------------------------------------------------
 
-def _cs(v, salida_en_s=False, rl=None):
-    el = [("R", "RA", "g", "0", v["RA"]), ("R", "RB", "g", "0", v["RB"]),
-          ("M", "M1", "g", "d", "s"), ("R", "RD", "d", "0", v["RD"]),
-          ("R", "RS1", "s", "0", v["RS1"]), ("S", "vs", "g", "0")]
-    if rl is not None:
-        el.append(("R", "RL", "s" if salida_en_s else "d", "0", rl))
-    return el
+_SIMB = {"R1": "RA", "R2": "RB", "R3": "RD", "R4": "RS1"}
+
+
+def _cs(rl_en=None, rg=False):
+    """Fuente común tal como la transcribía la prueba heredada (ya en pequeña señal; PARCIALES)."""
+    els = [("R1", "R", "1 ohm", {"1": "g", "2": "0"}), ("R2", "R", "1 ohm", {"1": "g", "2": "0"}),
+           ("M1", "M", None, {"D": "d", "G": "g", "S": "s", "B": "0"}),
+           ("R3", "R", "1 ohm", {"1": "d", "2": "0"}), ("R4", "R", "1 ohm", {"1": "s", "2": "0"})]
+    if rg:
+        els += [("R6", "R", "1 ohm", {"1": "x", "2": "g"}), ("V1", "V", "1 V", {"+": "x", "-": "0"})]
+    else:
+        els += [("V1", "V", "1 V", {"+": "g", "-": "0"})]
+    if rl_en:
+        els.append(("R5", "R", "1 ohm", {"1": rl_en, "2": "0"}))
+    return modelo_pequena_senal(_circ(*els), "V1", {"M1": {"gm": "gm"}})
 
 
 def test_p1819_p1_fuente_comun_ganancia_rin_rout():
-    for v in _vals(1819):
-        ps = {"M1": v["gm"]}
-        p = resuelve(_cs(v), "ps", ps=ps)
-        gv = -v["gm"] * v["RD"] / (1 + v["RS1"] * v["gm"])
-        _cerca(p.v["d"], gv)
-        _cerca(-1 / p.i("vs"), v["RA"] * v["RB"] / (v["RA"] + v["RB"]))       # R_in = RA∥RB
-        ro = -1 / resuelve(_cs(v), "ps", ps=ps, prueba="d").i("prueba")
-        _cerca(ro, v["RD"])                                                  # R_out = RD
-        # e) v_o = R_L/(R_L+R_out)·G_v·R_in/(R_in+R_g)·Δv_s
-        el = _cs(v, rl=v["RL"]) + [("R", "Rg", "x", "g", v["Rg"])]
-        el = [e if e[0] != "S" else ("S", "vs", "x", "0") for e in el]
-        rin = v["RA"] * v["RB"] / (v["RA"] + v["RB"])
-        _cerca(resuelve(el, "ps", ps=ps).v["d"],
-               v["RL"] / (v["RL"] + v["RD"]) * gv * rin / (rin + v["Rg"]))
+    vals = list(_vals(1819))
+    ps = _cs()
+    gv = lambda v: -v["gm"] * v["RD"] / (1 + v["RS1"] * v["gm"])
+    _comp(_gv(ps, "g", "d", _SIMB), gv, vals)
+    _comp(_zps(ps, "g", _SIMB, sin=("V1",)), lambda v: v["RA"] * v["RB"] / (v["RA"] + v["RB"]), vals)   # R_in = RA∥RB
+    _comp(_zps(ps, "d", _SIMB), lambda v: v["RD"], vals)                                                # R_out = RD
+    # e) v_o = R_L/(R_L+R_out)·G_v·R_in/(R_in+R_g)·Δv_s
+    ps = _cs(rl_en="d", rg=True)
+    rin = lambda v: v["RA"] * v["RB"] / (v["RA"] + v["RB"])
+    _comp(_gv(ps, "x", "d", {**_SIMB, "R5": "RL", "R6": "Rg"}),
+          lambda v: v["RL"] / (v["RL"] + v["RD"]) * gv(v) * rin(v) / (rin(v) + v["Rg"]), vals)
 
 
 def test_p1819_p2_drenador_comun():
-    for v in _vals(1920):
-        ps = {"M1": v["gm"]}
-        p = resuelve(_cs(v), "ps", ps=ps)
-        _cerca(p.v["s"], v["gm"] * v["RS1"] / (1 + v["RS1"] * v["gm"]))
-        ro = -1 / resuelve(_cs(v), "ps", ps=ps, prueba="s").i("prueba")
-        _cerca(ro, v["RS1"] / (v["RS1"] * v["gm"] + 1))
-        _cerca(-1 / p.i("vs"), v["RA"] * v["RB"] / (v["RA"] + v["RB"]))
+    vals = list(_vals(1920))
+    ps = _cs()
+    _comp(_gv(ps, "g", "s", _SIMB), lambda v: v["gm"] * v["RS1"] / (1 + v["RS1"] * v["gm"]), vals)
+    _comp(_zps(ps, "s", _SIMB), lambda v: v["RS1"] / (v["RS1"] * v["gm"] + 1), vals)
+    _comp(_zps(ps, "g", _SIMB, sin=("V1",)), lambda v: v["RA"] * v["RB"] / (v["RA"] + v["RB"]), vals)
 
 
 def test_p1819_p3_bobina_y_condensador():
@@ -166,7 +218,7 @@ def test_p1819_p3_bobina_y_condensador():
                           EstadoInicial("permanente", circuito_previo=antes))
     (a,) = s.tramos
     assert F(a.x0) == F(2, 1000) and a.xinf == 0 and a.tau == F(20, 10 ** 6)  # 2 mA, 20 µs
-    assert a.rth * (a.xinf - F(a.x0)) == -2                                     # v_L(t0+) = −2 V
+    assert s.dual(0) == -2                                                    # v_L(t0+) = −2 V
     previo = red("C1 y 0 0.1u\nR5 y 0 1k\nI9 0 y DC 1m\n")
     tras = red("VA va 0 DC 2\nR3 va y 2k\nI8 y 0 DC 4m\nR4 y 0 2k\nC1 y 0 0.1u\nR5 y 0 1k\n"
                "I9 0 y DC 1m\n")
@@ -174,66 +226,86 @@ def test_p1819_p3_bobina_y_condensador():
                           EstadoInicial("permanente", circuito_previo=previo))
     (b,) = s.tramos
     assert F(b.x0) == 1 and b.xinf == -1 and b.tau == F(50, 10 ** 6)          # 1 V → −1 V, 50 µs
-    assert b.rth == 500 and _ic0(b) == F(-4, 1000)                            # −4 mA
+    assert b.rth == 500 and s.dual(0) == F(-4, 1000)                          # −4 mA
 
 
 # ---------------------------------------------------------------------------
 # Parcial 20-21
 # ---------------------------------------------------------------------------
 
-def test_p2021_p1_punto_q_y_ganancias():
+def test_p2021_p1_punto_q():
     r = calc_mos_q_rs("15 V", "100 kohm", "200 kohm", "500 ohm", "800 ohm", "0.01", "1 V")
     assert r.sello.veredicto == "verificado" and r.valor["region"] == "saturación"
     assert F(r.valor["VGS"]) == 2 and F(r.valor["ID"]) == F(1, 100) and F(r.valor["VDS"]) == 2
     _cerca(F(r.valor["gm"]), F(2, 100))                                       # 20 mA/V
-    _cerca(F(15, 300 * k) + F(r.valor["ID"]), F(1005, 100 * k))               # I_font = 10,05 mA
-    gm, rab = F(2, 100), F(100 * k * 200 * k, 300 * k)
-    el = [("R", "RG", "g", "0", rab), ("M", "M1", "g", "d", "0"), ("R", "RD", "d", "0", 500),
-          ("S", "vs", "g", "0")]
-    assert resuelve(el, "ps", ps={"M1": gm}).v["d"] == -10                    # C_S en B
-    _redondeo(rab / k, "66.7")
-    con = [("R", "Rg", "x", "g", 10)] + el[:3] + [("R", "RL", "d", "0", 2000), ("S", "vs", "x", "0")]
-    g = resuelve(con, "ps", ps={"M1": gm}).v["d"]
-    _cerca(g, -gm * F(400) * rab / (rab + 10))
-    _redondeo(g, "-8")
+    _cerca(F(r.valor["I_fuente"]), F(1005, 100 * k))                          # I_font = 10,05 mA
+
+
+def test_p2021_p1_ganancias_parcial():
+    """PARCIAL: circuito ya en pequeña señal (C_S en B: fuente a masa)."""
+    r = calc_mos_q_rs("15 V", "100 kohm", "200 kohm", "500 ohm", "800 ohm", "0.01", "1 V")
+    gm = F(r.valor["gm"])
+    base = [("R1", "R", "100 kohm", {"1": "g", "2": "0"}), ("R2", "R", "200 kohm", {"1": "g", "2": "0"}),
+            ("M1", "M", None, {"D": "d", "G": "g", "S": "0", "B": "0"}), ("R3", "R", "500 ohm", {"1": "d", "2": "0"})]
+    ps = modelo_pequena_senal(_circ(*base, ("V1", "V", "1 V", {"+": "g", "-": "0"})), "V1", {"M1": {"gm": gm}})
+    assert SB.evalua(_gv(ps, "g", "d", {}), {}) == -10                        # C_S en B
+    _redondeo(SB.evalua(_zps(ps, "g", {}, sin=("V1",)), {}) / k, "66.7")      # R_in = R_A∥R_B (kΩ)
+    ps = modelo_pequena_senal(_circ(*base, ("R4", "R", "10 ohm", {"1": "x", "2": "g"}),
+                                    ("R5", "R", "2 kohm", {"1": "d", "2": "0"}),
+                                    ("V1", "V", "1 V", {"+": "x", "-": "0"})), "V1", {"M1": {"gm": gm}})
+    _redondeo(SB.evalua(_gv(ps, "x", "d", {}), {}), "-8")
 
 
 def test_p2021_p1i_margen_dinamico():
     r = calc_margen_dinamico_mos("10 mA", "2 V", "2 V", "1 V", "500 ohm", "2000 ohm", "0 ohm")
     assert r.sello.veredicto == "verificado" and r.valor["limita"] == "tríode"
-    vds_po = 2 - F(r.valor["dID_triodo_exacto"]) * 400
-    _redondeo(vds_po, "1.1")
-    _redondeo(2 - vds_po, "0.9")                                              # MD = 2 − 1,1
+    _redondeo(F(r.valor["puntos"]["triodo"][0]), "1.1")                       # V_DS,po
+    _redondeo(F(r.valor["Vo_pico"]), "0.9")                                   # MD = 2 − 1,1
 
 
-def test_p2021_p2_dos_conmutaciones():
-    R, C = 2 * k, F(15, 10 ** 6)
+def _p2021_p2():
     base = "R2 c 0 2k\nR3 c vb 2k\nVB vb 0 DC 6\nC1 c 0 15u\n"
     abierto, cerrado = red(base), red("VA va 0 DC 15\nR1 va c 2k\n" + base)
     t1 = F(10, 1000)
-    s = solve_transitorio([Tramo(cerrado, F(0), t1), Tramo(abierto, t1, None)], "C1",
-                          EstadoInicial("permanente", circuito_previo=abierto))
+    return solve_transitorio([Tramo(cerrado, F(0), t1), Tramo(abierto, t1, None)], "C1",
+                             EstadoInicial("permanente", circuito_previo=abierto))
+
+
+def test_p2021_p2_dos_conmutaciones():
+    s = _p2021_p2()
     a, b = s.tramos
-    assert F(a.x0) == 3 and a.xinf == 7 and a.tau == R * C / 3                # 10 ms
-    assert _ic0(a) == F(6, 1000)
+    assert F(a.x0) == 3 and a.xinf == 7 and a.tau == F(10, 1000)              # 10 ms
+    assert s.dual(0) == F(6, 1000)
     _redondeo(F(b.x0), "5.5")
-    _cerca(F(b.x0), 7 - 4 / F(Decimal(1).exp()))
-    _redondeo((a.xinf - F(b.x0)) / a.rth * 1000, "2.2")                        # i_C(t1−)
+    _redondeo(s.dual(0, "fin") * 1000, "2.2")                                 # i_C(t1−)
     assert b.xinf == 3 and b.tau == F(15, 1000)
-    _redondeo(_ic0(b) * 1000, "-2.5")
+    _redondeo(s.dual(1) * 1000, "-2.5")
+
+
+def test_p2021_p2_oraculo_forma_cerrada():
+    """No es la comparación oficial: v_C(t1) contra la forma cerrada 7 − 4/e (comprobación independiente)."""
+    _cerca(F(_p2021_p2().tramos[1].x0), 7 - 4 / F(Decimal(1).exp()))
+
+
+def _p2021_p3():
+    base = "R2 c 0 2k\nC1 c 0 15u\nR3 c d 2k\nD1 vb d DF\nVB vb 0 DC 6.7\n"
+    return solve_con_diodos([Tramo(red("VA va 0 DC 15\nR1 va c 2k\n" + base), F(0), None)], "C1",
+                            _modelo(F(7, 10)), EstadoInicial("permanente", circuito_previo=red(base)),
+                            Traza())
 
 
 def test_p2021_p3_diodo_cambia_a_off():
-    base = "R2 c 0 2k\nC1 c 0 15u\nR3 c d 2k\nD1 vb d DF\nVB vb 0 DC 6.7\n"
-    s = solve_con_diodos([Tramo(red("VA va 0 DC 15\nR1 va c 2k\n" + base), F(0), None)], "C1",
-                         _modelo(F(7, 10)), EstadoInicial("permanente", circuito_previo=red(base)),
-                         Traza())
+    s = _p2021_p3()
     a, b = s.tramos
     assert a.estados == {"D1": "ON"} and b.estados == {"D1": "OFF"}
     assert F(a.x0) == 3 and a.xinf == 7 and a.tau == F(10, 1000)
-    _cerca(F(b.t_ini), F(Decimal("0.01") * Decimal(4).ln()))
     _trunca(F(b.t_ini) * 1000, "13.8")                                        # DISCREPANCIAS P2021-P3
     _cerca(F(b.x0), 6, rel=F(1, 10 ** 15))
+
+
+def test_p2021_p3_oraculo_forma_cerrada():
+    """No es la comparación oficial: t = 10 ms·ln 4 (forma cerrada, comprobación independiente)."""
+    _cerca(F(_p2021_p3().tramos[1].t_ini), F(Decimal("0.01") * Decimal(4).ln()))
 
 
 # ---------------------------------------------------------------------------
@@ -245,8 +317,8 @@ def test_p2122_p1_diseno_q_ganancias():
     assert r.sello.veredicto == "verificado"
     assert F(r.valor["VGSQ"]) == 2 and F(r.valor["VDSQ"]) == 5
     _cerca(F(r.valor["RB_RA"]), F(9, 11))                                     # 0,82
-    gm = _gm_mos(F(5, 1000), 2, 1)
-    assert gm == F(1, 100)                                                    # 10 mA/V
+    g = calc_mos_ps("5 mA", "0.005", "1 V")
+    assert F(g.valor["gm"]) == F(1, 100)                                      # 10 mA/V
     d = calc_efecto_desacoplo("0.01", "500 ohm", "50 ohm", "450 ohm")
     _redondeo(F(d.valor["Av0_A"]), "-3.3")
     assert F(d.valor["Av0_B"]) == -5
@@ -258,7 +330,8 @@ def test_p2122_p1ij_margen_dinamico():
     assert r.sello.veredicto == "verificado" and r.valor["limita"] == "corte"
     tri = F(r.valor["dID_triodo_exacto"]) * 1000
     _redondeo(tri, "6.61")
-    assert abs(tri - F("6.5")) > F(1, 20)                                     # DISCREPANCIAS P2122-P1i
+    with pytest.raises(AssertionError):
+        _redondeo(tri, "6.5")                                                 # DISCREPANCIAS P2122-P1i
     assert F(r.valor["dID_corte"]) == F(-5, 1000)
     _redondeo(F(r.valor["Vo_pico"]), "2.4")                                   # R_D∥R_L·5 mA
 
@@ -272,11 +345,11 @@ def test_p2122_p2_diodo_se_corta():
     a, b = s.tramos
     assert a.estados == {"D1": "ON"} and b.estados == {"D1": "OFF"}
     assert F(a.x0) == 7 and a.xinf == F(5, 2) and a.tau == F(5, 1000)
-    assert _ic0(a) == F(-9, 1000)
+    assert s.dual(0) == F(-9, 1000)
     _redondeo(F(b.t_ini) * 1000, "2.94")                                      # 5 ms·ln 1,8
     _cerca(F(b.x0), 5, rel=F(1, 10 ** 15))
     assert b.xinf == 0 and b.tau == F(10, 1000)
-    _cerca(_ic0(b), F(-5, 1000), rel=F(1, 10 ** 15))
+    _cerca(s.dual(1), F(-5, 1000), rel=F(1, 10 ** 15))
 
 
 # ---------------------------------------------------------------------------
@@ -291,12 +364,12 @@ def test_p2223_p1_diodo_entra_en_conduccion():
                          Traza())
     a, b = s.tramos
     assert a.estados == {"D1": "OFF"} and b.estados == {"D1": "ON"}
-    assert F(a.x0) == 8 and a.xinf == 0 and a.tau == F(10, 1000) and _ic0(a) == F(-8, 1000)
+    assert F(a.x0) == 8 and a.xinf == 0 and a.tau == F(10, 1000) and s.dual(0) == F(-8, 1000)
     _redondeo(F(b.t_ini) * 1000, "5.98")
     _redondeo(F(b.t_ini) * 1000, "6")
     _cerca(F(b.x0), F(22, 5), rel=F(1, 10 ** 15))
     assert b.xinf == F(11, 5) and b.tau == F(5, 1000)
-    _cerca(_ic0(b), F(-44, 10 ** 4), rel=F(1, 10 ** 15))                      # −4,4 mA
+    _cerca(s.dual(1), F(-44, 10 ** 4), rel=F(1, 10 ** 15))                    # −4,4 mA
 
 
 def _q2223():
@@ -306,34 +379,43 @@ def _q2223():
 def test_p2223_y_p2324_p2_punto_q_ganancias():
     r = _q2223()
     assert r.sello.veredicto == "verificado" and r.valor["region"] == "saturación"
-    _cerca(F(r.valor["VG"]), F(2000, 286))
+    _cerca(F(r.valor["VG"]), F(2000, 286))                                    # impreso: 20·100/286
     assert F(r.valor["VG"]) != 7                                              # DISCREPANCIAS P2223-P2a
     _redondeo(F(r.valor["ID"]) * 1000, "10")
     _redondeo(F(r.valor["VDS"]), "5")
     _redondeo(F(r.valor["gm"]) * 1000, "20")
     d = calc_efecto_desacoplo("0.02", "1000 ohm", "50 ohm", "450 ohm")
     assert F(d.valor["Av0_A"]) == -10 and F(d.valor["Av0_B"]) == -20
-    el = [("R", "RG", "g", "0", F(186 * 100, 286) * k), ("M", "M1", "g", "d", "s"),
-          ("R", "RD", "d", "0", k), ("R", "RS1", "s", "0", 50), ("S", "vs", "g", "0")]
-    _cerca(-1 / resuelve(el, "ps", ps={"M1": F(2, 100)}, prueba="d").i("prueba"), k)
+
+
+def test_p2223_y_p2324_p2_rout_parcial():
+    """PARCIAL: R_out sobre el circuito ya en pequeña señal."""
+    els = [("R1", "R", "186 kohm", {"1": "g", "2": "0"}), ("R2", "R", "100 kohm", {"1": "g", "2": "0"}),
+           ("M1", "M", None, {"D": "d", "G": "g", "S": "s", "B": "0"}), ("R3", "R", "1 kohm", {"1": "d", "2": "0"}),
+           ("R4", "R", "50 ohm", {"1": "s", "2": "0"}), ("V1", "V", "1 V", {"+": "g", "-": "0"})]
+    ps = modelo_pequena_senal(_circ(*els), "V1", {"M1": {"gm": F(2, 100)}})
+    _cerca(SB.evalua(_zps(ps, "d", {}), {}), k)
 
 
 def test_p2223_y_p2324_p2_recta_ac_y_margen():
     r = calc_margen_dinamico_mos("10 mA", "5 V", "2 V", "1 V", "1000 ohm", "5000 ohm", "50 ohm")
     assert r.sello.veredicto == "verificado" and r.valor["limita"] == "tríode"
-    rac = F(r.valor["R_ac"])
-    _cerca(rac, F(5, 6) * k + 50)
-    _redondeo((F(1, 100) + 5 / rac) * 1000, "15.7")                          # corte con el eje i_D
-    _redondeo(5 + rac / 100, "13.83")                                         # DISCREPANCIAS P2223-P2f
-    u = F(r.valor["puntos"]["triodo"][0])
-    _redondeo(u, "1.2")                                                       # V_DS,po
+    _cerca(F(r.valor["R_ac"]), oficial(F(5, 6) * k + 50))                     # impreso: R_D∥R_L + R_S1
+    _redondeo(F(r.valor["puntos"]["eje_iD"][1]) * 1000, "15.7")               # corte con el eje i_D
+    _redondeo(F(r.valor["puntos"]["corte"][0]), "13.83")                      # DISCREPANCIAS P2223-P2f
+    _redondeo(F(r.valor["puntos"]["triodo"][0]), "1.2")                       # V_DS,po
+    _redondeo(F(r.valor["puntos"]["triodo"][1]) * 1000, "14.3")               # i_D,po
     tri = F(r.valor["dID_triodo_exacto"]) * 1000
-    _redondeo(tri + 10, "14.3")
     _redondeo(tri, "4.3")                                                     # parcial 22-23
-    assert abs(tri - F("4.4")) > F(5, 100)                                    # DISCREPANCIAS P2324-P2e
+    with pytest.raises(AssertionError):
+        _redondeo(tri, "4.4")                                                 # DISCREPANCIAS P2324-P2e
     assert F(r.valor["dID_corte"]) == F(-1, 100)
     _redondeo(F(r.valor["Vo_pico"]), "3.6")
-    _redondeo(F(5, 6) * F("4.4"), "3.7")                                      # su cadena de redondeos
+
+
+def test_p2324_p2e_cadena_de_redondeos_de_la_resolucion_oraculo():
+    """No es del motor: reproduce la cadena de redondeos de la resolución (5/6·4,4 → 3,7)."""
+    _redondeo(F(5, 6) * F("4.4"), "3.7")
 
 
 # ---------------------------------------------------------------------------
@@ -348,21 +430,24 @@ def test_p2324_p1_interruptor_y_diodo():
     a, b = s.tramos
     assert a.estados == {"D1": "ON"} and b.estados == {"D1": "OFF"}
     assert F(a.x0) == F(21, 5) and a.xinf == F(54, 5) and a.tau == F(2, 300)  # 4,2 → 10,8; 6,7 ms
-    ic0 = _ic0(a) * 1000
-    _redondeo(ic0, "9.9")
-    _redondeo(F("6.6") / F("0.67"), "9.85")                                  # DISCREPANCIAS P2324-P1
+    _redondeo(s.dual(0) * 1000, "9.9")
     _redondeo(F(b.t_ini) * 1000, "6.7")
     _cerca(F(b.x0), F(42, 5), rel=F(1, 10 ** 15))                             # 8,4 V, no 9 V
     assert b.xinf == 12 and b.tau == F(10, 1000)
-    _cerca(_ic0(b) * 1000, F(36, 10), rel=F(1, 10 ** 15))
+    _cerca(s.dual(1) * 1000, F(36, 10), rel=F(1, 10 ** 15))
+
+
+def test_p2324_p1_cadena_de_redondeos_de_la_resolucion_oraculo():
+    """No es del motor: 6,6 V / 0,67 kΩ = 9,85 mA (la R∥R∥R redondeada de la resolución)."""
+    _redondeo(F("6.6") / F("0.67"), "9.85")                                  # DISCREPANCIAS P2324-P1
 
 
 # ---------------------------------------------------------------------------
 # Final 23-24, págs. 12–19: otra variante (sin enunciado; datos de la resolución)
 # ---------------------------------------------------------------------------
 
-def test_f2324v_p1_diodo_se_corta():
-    """Izquierda ya reducida a su Thévenin (10 V, 2 kΩ); R4 = R5 = 4 kΩ, I3 = 1 mA."""
+def test_f2324v_p1_diodo_se_corta_parcial():
+    """PARCIAL: izquierda ya reducida a su Thévenin (10 V, 2 kΩ) de la resolución; R4 = R5 = 4 kΩ, I3 = 1 mA."""
     base = "R4 c 0 4k\nC1 c 0 10u\nD1 d c DF\nR5 d 0 4k\nI3 0 d DC 1m\n"
     s = solve_con_diodos([Tramo(red("VT t 0 DC 10\nRT t c 2k\n" + base), F(0), None)], "C1",
                          _modelo(F(6, 10)), EstadoInicial("permanente", circuito_previo=red(base)),
@@ -373,16 +458,17 @@ def test_f2324v_p1_diodo_se_corta():
     _redondeo(F(a.xinf), "5.85")
     t1 = F(b.t_ini) * 1000
     _redondeo(t1, "5.27")
-    assert abs(t1 - F("5.4")) > F(1, 10)                                      # DISCREPANCIAS F2324v-P1
+    with pytest.raises(AssertionError):
+        _redondeo(t1, "5.4")                                                  # DISCREPANCIAS F2324v-P1
     _cerca(F(b.x0), F(17, 5), rel=F(1, 10 ** 15))
     assert b.xinf == F(20, 3) and b.tau == F(40, 3000)                        # 6,67 V; 13,3 ms
-    _redondeo(b.xinf - F(b.x0), "3.27")
-    _redondeo(_ic0(b) * 1000, "2.45")
+    _redondeo(s.amplitud(1), "3.27")
+    _redondeo(s.dual(1) * 1000, "2.45")
 
 
 def test_f2324v_p2_recta_ac():
-    vgs = 1 + Decimal(5).sqrt()                                              # K = 0,2 mA/V², 1 mA
-    r = calc_margen_dinamico_mos("1 mA", "7 V", f"{vgs} V", "1 V", "10000 ohm", "2500 ohm",
+    g = calc_mos_ps("1 mA", "0.0002", "1 V")                                 # K = 0,2 mA/V², 1 mA: V_GS del motor
+    r = calc_margen_dinamico_mos("1 mA", "7 V", f"{g.valor['Vgs']} V", "1 V", "10000 ohm", "2500 ohm",
                                  "1000 ohm")
     assert r.sello.veredicto == "verificado" and r.valor["limita"] == "corte"
     assert F(r.valor["R_ac"]) == 3 * k
@@ -391,28 +477,35 @@ def test_f2324v_p2_recta_ac():
     assert F(r.valor["dID_corte"]) == F(-1, 1000)
     _redondeo(F(r.valor["Vo_pico"]), "2")
     q = calc_mos_q_rs("20 V", "1.4 Mohm", "600 kohm", "10 kohm", "3 kohm", "0.0002", "1 V")
-    assert abs(F(q.valor["VDS"]) - 7) > F(1, 2)                               # DISCREPANCIAS F2324v-P2
+    with pytest.raises(AssertionError):
+        _redondeo(F(q.valor["VDS"]), "7")                                     # DISCREPANCIAS F2324v-P2
 
 
-def test_f2324v_p3_bjt_seguidor_simbolico():
+def test_f2324v_p3_bjt_seguidor_simbolico_parcial():
+    """PARCIAL: variante sin enunciado; R_E1 + R_E2 se suman aquí y los circuitos de señal están ya reducidos."""
     rnd = random.Random(2324)
     for _ in range(3):
         RA, RB, RC, RE1, RE2 = (F(rnd.randint(1, 30)) * k for _ in range(5))
-        VCC, beta, vbe = F(rnd.randint(10, 30)), F(rnd.randint(50, 200)), F(7, 10)
-        el = [("V", "VCC", "vcc", "0", VCC), ("R", "RA", "vcc", "b", RA), ("R", "RB", "b", "0", RB),
-              ("Q", "Q1", "b", "c", "e", beta, vbe), ("R", "RC", "vcc", "c", RC),
-              ("R", "RE1", "e", "x", RE1), ("R", "RE2", "x", "0", RE2)]
-        ib = resuelve(el, "dc").ib("Q1")
+        VCC, beta = F(rnd.randint(10, 30)), F(rnd.randint(50, 200))
+        r = calc_bjt_q(f"{VCC} V", f"{RA} ohm", f"{RB} ohm", f"{RC} ohm", f"{RE1 + RE2} ohm", beta=f"{beta}")
+        ib = (F(r.valor["IE"]) - F(r.valor["IC"]))
         rab = RA * RB / (RA + RB)
-        _cerca(ib, (RB / (RA + RB) * VCC - vbe) / (rab + (1 + beta) * (RE1 + RE2)))
-        rpi, RL = F(rnd.randint(1, 9)) * k, F(rnd.randint(1, 9)) * k
-        ps = {"Q1": (rpi, beta / rpi)}
-        sen = [("R", "RAB", "b", "0", rab), ("Q", "Q1", "b", "c", "e", beta, vbe),
-               ("R", "RC", "c", "0", RC), ("R", "RE1", "e", "0", RE1), ("S", "vs", "b", "0")]
-        _cerca(resuelve(sen, "ps", ps=ps).v["e"], RE1 * (1 + beta) / (rpi + RE1 * (1 + beta)))
-        rel = RE1 * RL / (RE1 + RL)
-        _cerca(resuelve(sen + [("R", "RL", "e", "0", RL)], "ps", ps=ps).v["e"],
-               (1 + beta) * rel / (rpi + rel * (1 + beta)))
+        _cerca(ib, (RB / (RA + RB) * VCC - F(7, 10)) / (rab + (1 + beta) * (RE1 + RE2)), rel=F(1, 10 ** 15))
+    vals = [{"RAB": F(a), "RE1": F(b), "RL": F(c), "rpi": F(d), "gm": F(e, d)}
+            for a, b, c, d, e in ((3, 2, 7, 5, 100), (11, 4, 1, 2, 60), (6, 9, 3, 8, 150))]
+    base = [("R1", "R", "1 ohm", {"1": "b", "2": "0"}), ("Q1", "Q", None, {"B": "b", "C": "c", "E": "e"}),
+            ("R2", "R", "1 ohm", {"1": "c", "2": "0"}), ("R3", "R", "1 ohm", {"1": "e", "2": "0"}),
+            ("V1", "V", "1 V", {"+": "b", "-": "0"})]
+    simb = {"R1": "RAB", "R2": "RC", "R3": "RE1", "R4": "RL"}
+    ps = modelo_pequena_senal(_circ(*base), "V1", {"Q1": {"gm": "gm", "rpi": "rpi"}})
+    beta = lambda v: v["gm"] * v["rpi"]
+    _comp(_gv(ps, "b", "e", simb), lambda v: v["RE1"] * (1 + beta(v)) / (v["rpi"] + v["RE1"] * (1 + beta(v))),
+          [{**v, "RC": F(1)} for v in vals])
+    ps = modelo_pequena_senal(_circ(*base, ("R4", "R", "1 ohm", {"1": "e", "2": "0"})), "V1",
+                              {"Q1": {"gm": "gm", "rpi": "rpi"}})
+    rel = lambda v: v["RE1"] * v["RL"] / (v["RE1"] + v["RL"])
+    _comp(_gv(ps, "b", "e", simb), lambda v: (1 + beta(v)) * rel(v) / (v["rpi"] + rel(v) * (1 + beta(v))),
+          [{**v, "RC": F(1)} for v in vals])
 
 
 def test_f2324v_p4_seguidor_rc_y_sallen_key():
@@ -428,9 +521,6 @@ def test_f2324v_p5_cascada_tres_polos():
     _misma_num("V1 in 0 1\nR1 in p {R1}\nC1 p 0 {C1}\nR2 o1 x {R2}\nR3 x q {R2}\nC2 x out {C2}\n"
                "C3 q 0 {C2}\n", [("O1", "p", "o1", "o1"), ("O2", "q", "out", "out")],
                lambda R1, C1, R2, C2, s: 1 / ((R1 * C1 * s + 1) * (R2 * C2 * s + 1) ** 2))
-    w0, w1 = 2 * math.pi * 10, 2 * math.pi * 1000
-    H = lambda w: w0 * w1 ** 2 / ((1j * w + w0) * (1j * w + w1) ** 2)
-    assert abs(abs(H(0)) - 1) < 1e-12 and abs(H(1e7)) < 1e-9                  # paso bajo, 0 dB
 
 
 @pytest.mark.parametrize("cuerpo, h0, hinf", [
@@ -442,8 +532,8 @@ def test_f2324v_p6_limites_de_los_tres_filtros(cuerpo, h0, hinf):
     h = _h(red("V1 in 0 1\n" + cuerpo), {"R1": "R", "L1": "L", "C1": "C"})
     v = {"R": F(3), "L": F(2), "C": F(1, 5)}
     assert SB.evalua(h, {**v, "s": F(0)}) == h0
-    assert abs(SB.evalua(h, {**v, "s": F(10 ** 12)}) - hinf) < F(1, 10 ** 9)
+    assert SB.evalua(h, {**v, "s": F(10 ** 12)}) == pytest.approx(hinf, abs=1e-9)
 
 
 def test_inventario_de_discrepancias_y_fuera():
-    assert len(DISCREPANCIAS) == 8 and len(FUERA) == 6
+    assert len(DISCREPANCIAS) == 8 and len(FUERA) == 6 and len(PARCIALES) == 6

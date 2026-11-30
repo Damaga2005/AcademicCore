@@ -44,7 +44,7 @@ def _c(z: DC) -> complex:
     return complex(float(z.re), float(z.im))
 
 
-def test_ps7_1_b_carga_desde_roe_2_con_minimo_a_lambda_octavos():
+def test_ps7_1_b_carga_desde_roe_2_con_minimo_a_lambda_octavos_parcial():
     """VSWR = 2; en z = -lambda/8 hay un minimo de tension (z_N = 1/2). Impreso: ZL = Z0 (0,8 - 0,6j)."""
     roe = 2
     gamma_min = -(roe - 1) / (roe + 1)                                         # |G| = 1/3, negativo en el minimo
@@ -59,7 +59,7 @@ def test_ps7_1_b_carga_desde_roe_2_con_minimo_a_lambda_octavos():
     assert abs(zmin - 0.5) < 1e-12
 
 
-def test_ps7_1_c_condensador_en_derivacion_en_la_primera_posicion():
+def test_ps7_1_c_condensador_en_derivacion_en_la_primera_posicion_parcial():
     """ZL = Z0 (0,8 - 0,6j): se adapta en z = -0,22296 lambda con C = 0,7071/(w Z0) (impreso 0,22296 y 0,7071)."""
     z0 = D(50)
     zl = _z(40, -30)
@@ -81,7 +81,7 @@ def test_ps7_1_c_condensador_en_derivacion_en_la_primera_posicion():
 
 
 @pytest.mark.parametrize("roe", [3])
-def test_ps7_2_a_impedancia_de_antena_roe_3_y_maximo_de_corriente_a_un_metro(roe):
+def test_ps7_2_a_impedancia_de_antena_roe_3_y_maximo_de_corriente_a_un_metro_parcial(roe):
     """Z0 = 300 ohm, ROE = 3, lamparas cada 2 m (lambda = 4 m), maximo de corriente a 1 m = lambda/4: ZA = 900 ohm (impreso)."""
     gmod = (roe - 1) / (roe + 1)
     assert abs(gmod - 0.5) < 1e-15
@@ -101,7 +101,7 @@ def test_ps7_2_a_impedancia_de_antena_roe_3_y_maximo_de_corriente_a_un_metro(roe
 # ---------------- PS6 (ampliacion): lineas con escalon, cargas resistiva, capacitiva y diodo ----------------
 
 
-def test_ps6_2_a_carga_de_300_ohm_reflexion_y_tension_estacionaria():
+def test_ps6_2_a_carga_de_300_ohm_reflexion_y_tension_estacionaria_parcial():
     """Z0 = 100, fuente 2 V adaptada, carga 300: GL = 1/2; v+ = 1 V; a t = 3 tau/2 la onda reflejada cubre 15 cm y V = 1,5 V (impreso)."""
     gl = L.reflection_coefficient(L.load_impedance(_z(300)), DC(D(100), D(0))).require_finite()
     assert abs(_c(gl) - 0.5) < 1e-12
@@ -114,7 +114,7 @@ def test_ps6_2_a_carga_de_300_ohm_reflexion_y_tension_estacionaria():
     assert abs((1.5e-9 - tau) * 3e8 - 0.15) < 1e-12
 
 
-def test_ps6_2_b_carga_capacitiva_sigue_vc_igual_2vplus_por_uno_menos_exponencial():
+def test_ps6_2_b_carga_capacitiva_sigue_vc_igual_2vplus_por_uno_menos_exponencial_parcial():
     """C = 2 pF, Z0 = 100: vc(t) = 2 v+ (1 - e^{-t/(Z0 C)}) con tau = 200 ps. Motor: Thevenin 2 V + 100 ohm + 2 pF."""
     from fractions import Fraction as F
     from academic_core.domain.circuits.circuit import Circuit, Component
@@ -131,7 +131,7 @@ def test_ps6_2_b_carga_capacitiva_sigue_vc_igual_2vplus_por_uno_menos_exponencia
         assert abs(float(inf.evalua(t)) - esperado) < 1e-9
 
 
-def test_ps6_2_c_diodo_en_inversa_con_bateria_de_1_v_corriente_y_tension_estacionarias():
+def test_ps6_2_c_diodo_en_inversa_con_bateria_de_1_v_corriente_y_tension_estacionarias_parcial():
     """Se dispara en la primera reflexion (v+ = 1 V): GL = -1 efectiva; estacionario V = 1 V, I = (2 - 1)/100 = 10 mA (impreso)."""
     from academic_core.domain.circuits.circuit import Circuit, Component
     from academic_core.domain.circuits.circuits.solver import resolver_dc
@@ -151,39 +151,7 @@ def _zin_motor(z0, beta, d, zl):
     return _c(L.input_impedance(linea, L.load_impedance(zl)).require_finite())
 
 
-def test_examen_p4_a_b_carga_r_mas_c_en_serie_potencia_reflejada_y_distancia_al_maximo_de_corriente():
-    """Z0 = 100, R = 100, C = 1e-10/(2 pi) F (el '2 pi' se pierde en el texto: Zn = 1 - j es lo impreso), f = 100 MHz, lambda = 3 m.
-    Impreso: Gamma = -j/(2-j), F = |G|^2 = 1/5; Dmin = lambda/8 + phi/720 con phi = 26,57 deg (tg phi = 1/2)."""
-    c0, f, z0 = 3e8, 1e8, 100.0
-    cap = 1e-10 / (2 * math.pi)
-    zl = 100 + 1 / (1j * 2 * math.pi * f * cap)
-    assert abs(zl - (100 - 100j)) < 1e-9 * 100
-    g = (zl - z0) / (zl + z0)
-    assert abs(g - (-1j) / (2 - 1j)) < 1e-12 and abs(abs(g) ** 2 - 1 / 5) < 1e-12
-    lam = c0 / f
-    phi = math.degrees(math.atan(1 / 2))
-    dmin = lam * (1 / 8 + phi / 720)                                               # impreso
-    # oraculo: Gamma(d) = G e^{-2 j beta d} real y negativa (tension minima = corriente maxima)
-    gd = g * cmath.exp(-2j * (2 * math.pi / lam) * dmin)
-    assert abs(gd.imag) < 1e-12 and gd.real < 0 and abs(abs(gd) - 1 / math.sqrt(5)) < 1e-12
-    # motor: Zin en dmin es real y vale Z0 (1-|G|)/(1+|G|)
-    zin = _zin_motor(100, 2 * PI / D(3), dmin, _z(100, -100))
-    assert abs(zin.imag) < 1e-9 and abs(zin.real - z0 * (1 - abs(g)) / (1 + abs(g))) < 1e-9
-
-
-def test_examen_p4_c_adaptacion_con_condensador_serie_a_lambda_cuartos_mas_phi_120():
-    """Impreso: D = lambda/4 + phi/120 (m), Cm = 1e-10/(2 pi): en ese punto Zn = 1 + j y el condensador en serie (-j) adapta."""
-    lam, z0 = 3.0, 100.0
-    phi = math.degrees(math.atan(1 / 2))
-    d = lam / 4 + phi / 120
-    zin = _zin_motor(100, 2 * PI / D(3), d, _z(100, -100))
-    assert abs(zin - (100 + 100j)) < 1e-6                                          # Zn = 1 + j
-    xc = 1 / (2 * math.pi * 1e8 * (1e-10 / (2 * math.pi)))                         # 100 ohm
-    assert abs(xc - 100) < 1e-9
-    assert abs((zin - 1j * xc) - z0) < 1e-6                                        # tras el condensador: 100 ohm = Z0
-
-
-def test_quiz2_p4_inductancia_por_metro_y_minimo_de_tension_con_roe_3():
+def test_quiz2_p4_inductancia_por_metro_y_minimo_de_tension_con_roe_3_parcial():
     """Z0 = 100 ohm, c = 3e8: L' = Z0/c = 3,33e-7 H/m; ROE 3: |G| = 1/2, F = 1/4; en el minimo Z = Z0/3 = 33,3 ohm (impreso)."""
     assert abs(100 / 3e8 - 3.33e-7) < 1e-9
     roe = 3
@@ -193,3 +161,21 @@ def test_quiz2_p4_inductancia_por_metro_y_minimo_de_tension_con_roe_3():
     gam = L.reflection_coefficient(L.load_impedance(_z("33.3333333333333333333333333")), DC(D(100), D(0))).require_finite()
     assert abs(_c(gam) - (-0.5)) < 1e-12
     assert abs(100 * (1 - g) / (1 + g) - 100 / 3) < 1e-12
+
+
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11):
+# (el examen P4 esta en ..._examen_motor.py). Las pruebas de este fichero hacen parte de la solucion (coeficientes de reflexion, rotaciones y divisores con cmath, distancias y ROE calculadas en la prueba) y mezclan oraculo propio con el motor: son PARCIALES y no cuentan como resueltas por el motor.
+CATALOGO_REGLA11 = {k: "PARCIAL" for k in (
+    'PS7.1(b)',
+    'PS7.1(c)',
+    'PS7.2(a)',
+    'PS6.2(a)',
+    'PS6.2(b)',
+    'PS6.2(c)',
+    'quiz2 P4',
+)}
+PARCIALES = set(CATALOGO_REGLA11)
+
+
+def test_catalogo_regla11_cuenta_honestamente():
+    assert len(PARCIALES) == 7

@@ -8,7 +8,9 @@ SHA-256 a625a5dcfd16825b060ccc170908970ea168547b24d8e1748655b21d476325a3).
 El PDF **no** está en el repositorio (material de la asignatura); aquí se
 transcriben los datos de cada figura.
 
-**El examen no trae solución.** Los valores esperados son una resolución a
+**El examen no trae solución** (2026-11-29, regla 11): no hay respuesta oficial con la que comparar, así que este fichero NO
+es validación de la regla 11 ni cuenta en ningún catálogo; sus pruebas se llaman ``*_oraculo`` (motor frente a resolución propia,
+regla 5). Los valores esperados son una resolución a
 mano (escrita en cada prueba, en fracciones) y se contrastan con los motores
 del laboratorio, que no comparten el método: MNA exacto (P1), enumeración de
 estados a tramos (P2) y las calculadoras de polarización, potenciómetro y
@@ -62,13 +64,13 @@ def _p1(amplificador: Component) -> Circuit:
 
 
 @pytest.mark.parametrize("a", [1, 3, 10, 100, 10 ** 5])
-def test_p1a_ganancia_en_funcion_de_a(a):
+def test_p1a_ganancia_en_funcion_de_a_oraculo(a):
     amp = Component("E1", "E", q(str(a)), {"+": "o", "-": "0"}, {"cp": "a", "cn": "b"})
     vs = resolver_dc(_p1(amp)).solucion.tensiones["o"]
     assert abs(_d(F(vs) / 2) - _d(F(5 * a, 10 + a))) < Decimal("1e-25")
 
 
-def test_p1b_amplificador_ideal():
+def test_p1b_amplificador_ideal_oraculo():
     amp = Component("O1", "O", None, {"+": "a", "-": "b", "o": "o"})
     sol = resolver_dc(_p1(amp)).solucion
     assert F(sol.tensiones["o"]) == 10
@@ -108,12 +110,12 @@ def _p2_motor(vg: F) -> tuple[str, F]:
 
 @pytest.mark.parametrize("vg", ["-20", "-10", "-3.5", "-3.001", "-2.999", "0", "4",
                                 "6.999", "7.001", "7.5", "12", "20"])
-def test_p2_caracteristica_vs_vg_en_los_tres_estados(vg):
+def test_p2_caracteristica_vs_vg_en_los_tres_estados_oraculo(vg):
     vg = F(vg)
     assert _p2_motor(vg) == _p2_mano(vg)
 
 
-def test_p2_puntos_de_ruptura_continuos():
+def test_p2_puntos_de_ruptura_continuos_oraculo():
     for vg in (F(-3), F(7)):          # en la ruptura las dos ramas dan Vs = 0
         assert _p2_motor(vg)[1] == 0 == _p2_mano(vg)[1]
 
@@ -134,7 +136,7 @@ IC = 100 * IB
 VCE = 15 - IC * 1000 - 101 * IB * 600
 
 
-def test_p3a_corriente_de_colector():
+def test_p3a_corriente_de_colector_oraculo():
     from academic_core.domain.circuits.circuits.polarizacion_bjt import calc_bjt_polarizacion
     r = calc_bjt_polarizacion("15 V", "1 kohm", "100", rb="60 kohm", re="600 ohm",
                               topologia="divisor", r2="40 kohm", vbe="0.6 V")
@@ -149,7 +151,7 @@ def _x_mano() -> F:
     return (F(100) * 500 / F(65, 10) - rpi) / (101 * 600)
 
 
-def test_p3b_parametro_x():
+def test_p3b_parametro_x_oraculo():
     from academic_core.domain.circuits.circuits.etapas import calc_potenciometro_emisor
     r = calc_potenciometro_emisor("100", f"{_d(IC)} A", "1 kohm", "1 kohm", "600 ohm",
                                   "-6.5", vt="25 mV")
@@ -158,7 +160,7 @@ def test_p3b_parametro_x():
     assert r.valor["alcanzable"] is True
 
 
-def test_p3b_margen_dinamico():
+def test_p3b_margen_dinamico_oraculo():
     from academic_core.domain.circuits.circuits.etapas import calc_margen_dinamico_bjt
     x_re = _x_mano() * 600
     r = calc_margen_dinamico_bjt(f"{_d(IC)} A", f"{_d(VCE)} V", "1 kohm", "1 kohm",

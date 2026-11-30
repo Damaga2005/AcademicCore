@@ -373,7 +373,9 @@ def calc_margen_dinamico_mos(idq: str, vdsq: str, vgsq: str, vt: str, rd: str, r
                  "dID_triodo_exacto": d_triodo_exacto, "dID_triodo_aprox": d_triodo_aprox,
                  "Vo_pico": vo_pico, "Vo_pp": 2 * vo_pico, "limita": limita,
                  "puntos": {"Q": (Vds, Id), "corte": (Vds + Id * rac, Decimal(0)),
-                            "triodo": (u, i_tr)}},
+                            "triodo": (u, i_tr),
+                            # 2026-11-29: corte de la recta ac con el eje i_D (v_DS = 0)
+                            "eje_iD": (Decimal(0), Id + Vds / rac)}},
                 f"IDQ={idq}, VDSQ={vdsq}, VGSQ={vgsq}, VT={vt}", tr, ok, det, "V/A",
                 hipotesis=("modelo cuadrático", "λ = 0", "R_L incluida"))
 

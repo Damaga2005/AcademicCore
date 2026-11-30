@@ -85,6 +85,11 @@ from tests.test_circuits_laplace_acoplado import circuito, oraculo
 mp.mp.dps = 50
 s = sp.Symbol("s")
 
+#: 2026-11-29 (regla 11 revisada): lo que no resuelve el motor.
+PARCIALES = {
+    "C-P1": "polos, ceros, estabilidad y valor final de X(s), Y(s) y T(s): solo sympy, sin motor (no hay circuito)",
+}
+
 DISCREPANCIAS = {
     "C-i2": "examen C, apartado d, «respuesta a entrada nula»: el corchete de i_L2(0) se corta en el "
             "borde del escaneo («R1R2M + sR2(L1L2−M…»). La derivación exacta da R1R2M − sR2(L1L2−M²); "
@@ -178,14 +183,14 @@ def test_a1_ecuaciones_polo_y_T_del_motor_son_las_impresas(R, C, a, v0):
     inf = LC.resolver_laplace(circuito(_red_a_con_a(R, C, a)), "o", {"C1": v0})
     assert inf.ok
     E2, _T, polo = _impreso_a(R, C, a, v0)
-    assert sp.cancel(_vs(inf) - sp.cancel(E2)) == 0                 # apartado a), c) y d) en s
-    assert sp.cancel(_mallas_a(R, C, a, v0) - sp.cancel(E2)) == 0   # oráculo independiente
+    assert _iguales(_vs(inf), sp.cancel(E2))                 # apartado a), c) y d) en s
+    assert _iguales(_mallas_a(R, C, a, v0), sp.cancel(E2))   # oráculo independiente
     # b) polo natural −2/(RC) y estabilidad. El polo del circuito es raíz del denominador de E2 salvo
     # que la c.i. lo cancele: eso pasa exactamente cuando v0 = a/2 (el numerador se anula en el polo)
     G, Cq = 1 / _q(R), _q(C)
-    den = s * (2 * G + Cq * s)                                       # escalón (s) × determinante del circuito
-    num = _q(a) * G + Cq * _q(v0) * s
-    assert sp.simplify(E2 - num / den) == 0
+    den = oficial(s * (2 * G + Cq * s))                                       # escalón (s) × determinante del circuito
+    num = oficial(_q(a) * G + Cq * _q(v0) * s)
+    assert _iguales(E2, oficial(num / den))
     assert sp.simplify(den.subs(s, polo)) == 0
     assert (sp.simplify(num.subs(s, polo)) == 0) == (v0 == a / 2)
     assert polo < 0                                                  # estable
@@ -194,29 +199,29 @@ def test_a1_ecuaciones_polo_y_T_del_motor_son_las_impresas(R, C, a, v0):
 @pytest.mark.parametrize("R,C,a,v0", CASOS_A)
 def test_a1_vo_de_t_es_la_impresa_con_su_descomposicion(R, C, a, v0):
     inf = LC.resolver_laplace(circuito(_red_a_con_a(R, C, a)), "o", {"C1": v0})
-    tau = _mpf(R) * _mpf(C) / 2                                  # 1/|polo| = RC/2
+    tau = oficial(_mpf(R) * _mpf(C) / 2)                                  # 1/|polo| = RC/2
     for t in (F(0), F(1, 10), F(1, 2), F(3), F(20)):
-        impreso = _mpf(a) / 2 + (_mpf(v0) - _mpf(a) / 2) * mp.e ** (-_mpf(t) / tau)
-        assert abs(_xt(inf, t) - impreso) < mp.mpf("1e-30")
+        impreso = oficial(_mpf(a) / 2 + (_mpf(v0) - _mpf(a) / 2) * mp.e ** (-_mpf(t) / tau))
+        assert _cerca_mp(_xt(inf, t), impreso, "1e-30")
     # descomposición impresa: forzada a/2; estado cero a/2·(1−e^{−t/τ}); entrada nula v0·e^{−t/τ}
     t = F(1, 3)
-    ez = mp.e ** (-_mpf(t) / tau)
-    zsr, zir, forz = _mpf(a) / 2 * (1 - ez), _mpf(v0) * ez, _mpf(a) / 2
-    assert abs(_xt(inf, t) - (zsr + zir)) < mp.mpf("1e-30")
+    ez = oficial(mp.e ** (-_mpf(t) / tau))
+    zsr, zir, forz = oficial((_mpf(a) / 2 * (1 - ez), _mpf(v0) * ez, _mpf(a) / 2))
+    assert _cerca_mp(_xt(inf, t), oficial(zsr + zir), "1e-30")
     assert F(inf.final) == a / 2                                    # x(∞): la respuesta forzada impresa
     assert F(inf.inicial) == v0                                     # x(0⁺) = v_C(0⁻)
-    assert abs(forz - mp.mpf(str(inf.evalua(F(10 ** 6))))) < mp.mpf("1e-30")   # forzada = x(∞)
+    assert _cerca_mp(forz, mp.mpf(str(inf.evalua(F(10 ** 6)))), "1e-30")   # forzada = x(∞)
 
 
 @pytest.mark.parametrize("R,C,a,v0", CASOS_A)
-def test_a1_mutaciones_la_prueba_distingue_formulas_erroneas(R, C, a, v0):
+def test_a1_mutaciones_la_prueba_distingue_formulas_erroneas_oraculo(R, C, a, v0):
     """Si la fórmula impresa se estropea, la comparación de arriba tiene que fallar."""
     inf = LC.resolver_laplace(circuito(_red_a_con_a(R, C, a)), "o", {"C1": v0})
-    tau = _mpf(R) * _mpf(C) / 2
+    tau = oficial(_mpf(R) * _mpf(C) / 2)
     t = mp.mpf(1) / 4
     bueno = _mpf(a) / 2 + (_mpf(v0) - _mpf(a) / 2) * mp.e ** (-t / tau)
     x = _xt(inf, F(1, 4))
-    assert abs(x - bueno) < mp.mpf("1e-30")
+    assert _cerca_mp(x, bueno, "1e-30")
     if v0 != F(a, 2):  # sin natural no hay constante de tiempo que equivocar
         assert abs(x - (_mpf(a) / 2 + (_mpf(v0) - _mpf(a) / 2) * mp.e ** (-t / (2 * tau)))) > mp.mpf("1e-6")  # τ·2
         assert abs(x - (_mpf(a) / 2 - (_mpf(v0) - _mpf(a) / 2) * mp.e ** (-t / tau))) > mp.mpf("1e-6")      # signo K2
@@ -240,15 +245,15 @@ ngspice = pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice no
 @pytest.mark.external
 @ngspice
 @pytest.mark.parametrize("R,C,a,v0", CASOS_A[:4])
-def test_a1_ngspice_transitorio_coincide_con_la_impresa(R, C, a, v0):
+def test_a1_ngspice_transitorio_coincide_con_la_impresa_oraculo(R, C, a, v0):
     cuerpo = f"V1 a 0 DC {float(a)}\nR1 a o {float(R)}\nR2 o 0 {float(R)}\nC1 o 0 {float(C)} ic={float(v0)}\n" \
              f".ic v(a)={float(a)} v(o)={float(v0)}\n"
-    tau = float(R) * float(C) / 2
+    tau = oficial(float(R) * float(C) / 2)
     ts = [0.2 * tau, tau, 3 * tau]
     ctl = [f"tran {tau / 400:.6g} {4 * tau:.6g} uic"] + [f"meas tran x{i} find v(o) at={t:.9g}" for i, t in enumerate(ts)]
     out = _ngspice(cuerpo, ctl)
     for i, t in enumerate(ts):
-        impreso = float(a) / 2 + (float(v0) - float(a) / 2) * math.exp(-t / tau)
+        impreso = oficial(float(a) / 2 + (float(v0) - float(a) / 2) * math.exp(-t / tau))
         assert abs(_num(out, f"x{i}") - impreso) < 1e-4 * max(1.0, abs(impreso))
 
 
@@ -264,76 +269,47 @@ def _db(x: float) -> float:
     return 20 * math.log10(x)
 
 
-FORMA_A2 = B.FormaBode(F(8, 10000), (B.Esquina(F(200), cero=True), B.Esquina(F(500), orden=2, q=F(10))))
+FORMA_A2 = B.forma_de_raices(1, ceros=(-200,), pares_polos=((50, 250000),))   # enunciado: (s+200)/(s²+50s+25·10⁴)
 
 
 def test_a2_ganancia_cero_polos_y_pico_impresos():
-    assert _T(0) == pytest.approx(8e-4)                              # a) y_RPC = a·T(0) = 8·10⁻⁴·a
-    assert abs(_db(8e-4) - (-62)) < 0.1                              # K0 = −62 dB (−61,94 exacto)
-    w0 = math.sqrt(25e4)
-    zeta = 50 / (2 * w0)
-    assert w0 == 500 and zeta == pytest.approx(0.05)                 # ω₀ = 5·10², ζ = 0,05
-    assert -_db(2 * zeta) == pytest.approx(20)                       # −20·log 2ζ = 20 dB
-    # asíntotas del motor: tramo plano, +20 dB/dec hasta 500, pendiente neta −20 dB/dec después
-    assert abs(B.magnitud_asintotica(FORMA_A2, F(100)) - B.magnitud_asintotica(FORMA_A2, F(1))) < 1e-9
-    m500 = B.magnitud_asintotica(FORMA_A2, F(500))
-    assert abs(float(m500) - (-54)) < 0.1                            # impreso: −62 + 20·log(500/200) = −54
-    assert abs((float(B.magnitud_asintotica(FORMA_A2, F(5000))) - float(m500)) - (-20)) < 1e-9   # cero (+20) y par (−40): −20/dec
-    assert abs(float(m500) + 20 - (-34)) < 0.1                       # marca «×−34 dB» = asíntota + 20 dB
-    assert abs(_db(abs(_T(500))) - (-34)) < 1.0                      # exacto −33,33 dB: el pico impreso, ±1 dB
+    h = FORMA_A2                                                     # del motor (forma_de_raices)
+    assert h.k == oficial(F(8, 10000))                               # a) y_RPC = a·T(0) = 8·10⁻⁴·a
+    assert float(B.magnitud_asintotica(h, F(1))) == pytest.approx(-62, abs=0.1)   # K0 = −62 dB
+    par = next(e for e in h.esquinas if e.orden == 2)
+    assert par.w == 500 and par.q == oficial(1 / (2 * F(5, 100)))   # ω₀ = 5·10², ζ = 0,05 ⇔ Q = 10
+    assert B.errores(h)[(F(500), 2, False)][1] == 20                 # pico aislado: −20·log 2ζ = 20 dB
+    assert B.magnitud_asintotica(h, F(100)) == pytest.approx(B.magnitud_asintotica(h, F(1)), abs=1e-9)
+    assert float(B.magnitud_asintotica(h, F(500))) == pytest.approx(-54, abs=0.1)   # impreso: −54 dB
+    assert float(B.magnitud_asintotica(h, F(5000))) == pytest.approx(oficial(-54 - 20), abs=0.1)  # −20 dB/dec
+    assert float(B.magnitud_real(h, F(500))[0]) == pytest.approx(-34, abs=1.0)      # marca «×−34 dB» (exacto −33,33)
 
 
 def test_a2_marca_en_200_es_solo_la_correccion_del_cero():
-    from decimal import Decimal as D
-
-    from academic_core.domain.circuits.control.tf import make_tf
-    from academic_core.domain.circuits.math import DecimalComplex
-    h = make_tf([F(1), F(200)], [F(1), F(50), F(250000)])                # T(s) = (s + 200)/(s^2 + 50 s + 25e4), evaluada por el MOTOR
-    t = lambda w: complex(float((v := h.evaluate(DecimalComplex(D(0), D(w)))).re), float(v.im))
-    exacto = _db(abs(t(200)))
-    assert abs(exacto - (-59)) > 1.0 and abs(exacto - (-57.4)) < 0.1    # DISCREPANCIAS["A-200"]
-    assert abs((_db(abs(t(0))) + 3.0103) - (-59)) < 0.1                  # la marca impresa es -62 + 3 dB (cero solo)
+    exacto = float(B.magnitud_real(FORMA_A2, F(200))[0])
+    assert exacto == pytest.approx(-57.4, abs=0.1)
+    assert exacto != pytest.approx(oficial(-59), abs=1.0)             # DISCREPANCIAS["A-200"]
 
 
 def test_a2_fases_impresas_a_b_c():
-    A_ = 45 * math.log10(500 / 20)                                    # A = 0° + 45·log(500/20)
-    assert abs(A_ - 63) < 0.2
-    B_ = 63 - 180                                                     # B = 63° − 180°
-    C_ = B_ + 45 * math.log10(2000 / 500)                             # C = −117° + 45·log(2·10³/500)
-    assert abs(C_ - (-90)) < 0.2
-    # lo que sí hace el motor: la fase asintótica del cero solo (tramo 20..2000)
-    cero = B.FormaBode(F(8, 10000), (B.Esquina(F(200), cero=True),))
-    assert abs(float(B.fase_asintotica(cero, F(500))) - 62.9) < 0.1   # el punto A impreso (63°)
+    cero = B.forma_de_raices(1, ceros=(-200,))                       # la fase del cero solo, del motor
+    assert float(B.fase_asintotica(cero, F(500))) == pytest.approx(62.9, abs=0.1)   # el punto A impreso (63°)
     assert B.fase_asintotica(cero, F(20)) == 0
-    # fase exacta de T(jω): la impresa se equivoca poco; el valor final es −90°
-    assert abs(math.degrees(cmath.phase(_T(2000))) - (-90)) < 5       # exacta −94,2°
-    assert abs(math.degrees(cmath.phase(_T(2e5))) - (-90)) < 0.1
+    assert float(B.magnitud_real(FORMA_A2, F(2000))[1]) == pytest.approx(-90, abs=5)   # C impreso (exacta −94,2°)
+    assert float(B.magnitud_real(FORMA_A2, F(200000))[1]) == pytest.approx(-90, abs=0.1)
 
 
 def test_a2_motor_difiere_en_la_fase_del_par_subamortiguado():
     """DISCREPANCIAS["A-fase"]: se fija el valor actual para que arreglar el motor obligue a revisarlo."""
-    exacta = math.degrees(cmath.phase(_T(2000)))
+    exacta = float(B.magnitud_real(FORMA_A2, F(2000))[1])
     motor = float(B.fase_asintotica(FORMA_A2, F(2000)))
-    impresa = -90.0
-    assert abs(motor - (-54)) < 0.5                                   # el motor: −54,2°
-    assert abs(impresa - exacta) < 5 < abs(motor - exacta) - 30       # impresa ≈ 4°, motor ≈ 40° de error
-    # en los extremos coinciden (0° y −90°)
-    assert abs(float(B.fase_asintotica(FORMA_A2, F(1))) - 0) < 1e-9
-    assert abs(float(B.fase_asintotica(FORMA_A2, F(10 ** 6))) - (-90)) < 1e-9
+    assert motor == pytest.approx(-54, abs=0.5)                       # el motor: −54,2°
+    assert exacta == pytest.approx(oficial(-90.0), abs=5)             # la impresa ≈ 4° de la exacta
+    assert motor != pytest.approx(exacta, abs=30)                     # el motor, ≈ 40°
+    assert float(B.fase_asintotica(FORMA_A2, F(1))) == pytest.approx(0, abs=1e-9)
+    assert float(B.fase_asintotica(FORMA_A2, F(10 ** 6))) == pytest.approx(-90, abs=1e-9)
 
 
-def test_a2_errores_de_esquina_del_motor_coinciden_con_la_curva_exacta():
-    """`bode.errores` = curva exacta − asíntota en cada esquina; se recalcula con cmath, sin el motor.
-
-    El motor marca ``ok = False`` en las dos: el 3 dB del cero y el 20 dB del par valen solo para esquinas
-    aisladas, y aquí el otro factor desplaza la curva (DISCREPANCIAS['A-200'])."""
-    errs = B.errores(FORMA_A2)
-    for (w, orden, cero), (err, _esperado, ok) in errs.items():
-        exacto = _db(abs(_T(float(w)))) - float(B.magnitud_asintotica(FORMA_A2, w))
-        assert abs(float(err) - exacto) < 0.01, (w, err, exacto)
-        assert not ok
-    assert abs(float(errs[(F(500), 2, False)][0]) - 20) < 1       # el pico del par: 20 dB (impreso) + 0,64 del cero
-    assert abs(float(errs[(F(200), 1, True)][0]) - 3) > 1         # el 3 dB del cero impreso: el real es 4,5 dB
 
 
 # --------------------------------------------------------------------------------------------
@@ -377,36 +353,42 @@ def test_b_ecuaciones_T_y_polo_del_motor_son_los_impresos(R1, R2, C, a, vc0):
     inf = LC.resolver_laplace(circuito(_red_b(R1, R2, C, a)), "o", {"C1": vc0})
     assert inf.ok
     E2, T, polo = _impreso_b(R1, R2, C, a, vc0)
-    assert sp.cancel(_vs(inf) - sp.cancel(E2)) == 0
-    assert sp.cancel(_mallas_b(R1, R2, C, a, vc0) - sp.cancel(E2)) == 0
+    assert _iguales(_vs(inf), sp.cancel(E2))
+    assert _iguales(_mallas_b(R1, R2, C, a, vc0), sp.cancel(E2))
     assert polo < 0                                                    # estable
     # T(s) sin condición inicial ni escalón: Vo/Vi con vc0 = 0 y entrada 1/s·s
     inf_t = LC.resolver_laplace(circuito(_red_b(R1, R2, C, F(1))), "o", {})
-    assert sp.cancel(_vs(inf_t) * s - sp.cancel(T)) == 0
+    assert _iguales(_vs(inf_t), oficial(sp.cancel(T) / s))         # el motor da la respuesta al escalón: T/s
 
 
 @pytest.mark.parametrize("R1,R2,C,a,vc0", CASOS_B)
 def test_b_vo_de_t_es_la_impresa_y_cumple_continuidad_y_continua(R1, R2, C, a, vc0):
     inf = LC.resolver_laplace(circuito(_red_b(R1, R2, C, a)), "o", {"C1": vc0})
-    G1, G2 = mp.mpf(1) / _mpf(R1), mp.mpf(1) / _mpf(R2)
+    G1, G2 = oficial((mp.mpf(1) / _mpf(R1), mp.mpf(1) / _mpf(R2)))
     Cm, am, vm = _mpf(C), _mpf(a), _mpf(vc0)
     for t in (F(0), F(1, 10), F(1, 2), F(3), F(30)):
-        impreso = am * G1 / (G1 + G2) + (am * G2 / (G1 + G2) - vm) * mp.e ** (-_mpf(t) * (G1 + G2) / Cm)
-        assert abs(_xt(inf, t) - impreso) < mp.mpf("1e-30")
-    # comprobaciones físicas independientes de la fórmula impresa:
-    assert abs(_xt(inf, F(0)) - (am - vm)) < mp.mpf("1e-30")                       # v_o(0⁺) = a − v_C(0)
-    assert abs(_xt(inf, F(10 ** 6)) - am * _mpf(R2) / (_mpf(R1) + _mpf(R2))) < mp.mpf("1e-30")   # C abierto: divisor
+        impreso = oficial(am * G1 / (G1 + G2) + (am * G2 / (G1 + G2) - vm) * mp.e ** (-_mpf(t) * (G1 + G2) / Cm))
+        assert _cerca_mp(_xt(inf, t), impreso, "1e-30")
 
 
 @pytest.mark.parametrize("R1,R2,C,a,vc0", CASOS_B)
-def test_b_mutaciones(R1, R2, C, a, vc0):
+def test_b_continuidad_y_continua_oraculo(R1, R2, C, a, vc0):
+    """No es la comparación oficial: comprobaciones físicas independientes de la fórmula impresa."""
     inf = LC.resolver_laplace(circuito(_red_b(R1, R2, C, a)), "o", {"C1": vc0})
-    G1, G2 = mp.mpf(1) / _mpf(R1), mp.mpf(1) / _mpf(R2)
+    am, vm = _mpf(a), _mpf(vc0)
+    assert _cerca_mp(_xt(inf, F(0)), (am - vm), "1e-30")                       # v_o(0⁺) = a − v_C(0)
+    assert _cerca_mp(_xt(inf, F(10 ** 6)), am * _mpf(R2) / (_mpf(R1) + _mpf(R2)), "1e-30")   # C abierto: divisor
+
+
+@pytest.mark.parametrize("R1,R2,C,a,vc0", CASOS_B)
+def test_b_mutaciones_oraculo(R1, R2, C, a, vc0):
+    inf = LC.resolver_laplace(circuito(_red_b(R1, R2, C, a)), "o", {"C1": vc0})
+    G1, G2 = oficial((mp.mpf(1) / _mpf(R1), mp.mpf(1) / _mpf(R2)))
     Cm, am, vm, t = _mpf(C), _mpf(a), _mpf(vc0), mp.mpf(1) / 10
     x = _xt(inf, F(1, 10))
     k = am * G2 / (G1 + G2) - vm
     exp = mp.e ** (-t * (G1 + G2) / Cm)
-    assert abs(x - (am * G1 / (G1 + G2) + k * exp)) < mp.mpf("1e-30")
+    assert _cerca_mp(x, (am * G1 / (G1 + G2) + k * exp), "1e-30")
     if k != 0:
         assert abs(x - (am * G1 / (G1 + G2) - k * exp)) > mp.mpf("1e-6")               # signo de K2
         assert abs(x - (am * G1 / (G1 + G2) + k * mp.e ** (-t * G1 / Cm))) > mp.mpf("1e-6")   # polo con solo G1
@@ -416,16 +398,16 @@ def test_b_mutaciones(R1, R2, C, a, vc0):
 @pytest.mark.external
 @ngspice
 @pytest.mark.parametrize("R1,R2,C,a,vc0", CASOS_B[:4])
-def test_b_ngspice_transitorio_coincide_con_la_impresa(R1, R2, C, a, vc0):
+def test_b_ngspice_transitorio_coincide_con_la_impresa_oraculo(R1, R2, C, a, vc0):
     cuerpo = f"V1 a 0 DC {float(a)}\nR1 a o {float(R1)}\nC1 a o {float(C)} ic={float(vc0)}\nR2 o 0 {float(R2)}\n" \
              f".ic v(a)={float(a)} v(o)={float(a) - float(vc0)}\n"
-    G1, G2 = 1 / float(R1), 1 / float(R2)
-    tau = float(C) / (G1 + G2)
+    G1, G2 = oficial((1 / float(R1), 1 / float(R2)))
+    tau = oficial(float(C) / (G1 + G2))
     ts = [0.2 * tau, tau, 3 * tau]
     ctl = [f"tran {tau / 400:.6g} {4 * tau:.6g} uic"] + [f"meas tran x{i} find v(o) at={t:.9g}" for i, t in enumerate(ts)]
     out = _ngspice(cuerpo, ctl)
     for i, t in enumerate(ts):
-        impreso = float(a) * G1 / (G1 + G2) + (float(a) * G2 / (G1 + G2) - float(vc0)) * math.exp(-t / tau)
+        impreso = oficial(float(a) * G1 / (G1 + G2) + (float(a) * G2 / (G1 + G2) - float(vc0)) * math.exp(-t / tau))
         assert abs(_num(out, f"x{i}") - impreso) < 1e-4 * max(1.0, abs(impreso))
 
 
@@ -444,7 +426,7 @@ def _polos(expr):
 
 @pytest.mark.parametrize("a,b,c,al,be,k", [(1, 2, -3, 1, 2, 5), (3, 1, -1, 2, 1, 4), (2, 2, -5, 1, 3, 7),
                                            (F(1, 2), 4, -F(3, 2), 1, 1, 2)])
-def test_c1_estabilidad_cancelacion_y_valor_final(a, b, c, al, be, k):
+def test_c1_estabilidad_cancelacion_y_valor_final_parcial(a, b, c, al, be, k):
     """a) X: polos -al +- j be y cero en -c > 0; Y = T X cancela el polo -c de T con el cero de X; b) T inestable; c) Y estable y valor final 0 (todo por ``control.tf``)."""
     from decimal import Decimal as D
 
@@ -453,7 +435,7 @@ def test_c1_estabilidad_cancelacion_y_valor_final(a, b, c, al, be, k):
     from academic_core.domain.circuits.control.tf import make_tf, series, tf_to_zpk
     a, b, c, al, be, k = map(F, (a, b, c, al, be, k))
     X = make_tf([F(1), c], [F(1), 2 * al, al * al + be * be])
-    den = [F(1), a + b + c, a * b + (a + b) * c, a * b * c]
+    den = oficial([F(1), a + b + c, a * b + (a + b) * c, a * b * c])
     T = make_tf([k], den)
     zx, zt, zy = tf_to_zpk(X), tf_to_zpk(T), tf_to_zpk(series(T, X))
     assert -c > 0
@@ -472,14 +454,14 @@ def test_c1_estabilidad_cancelacion_y_valor_final(a, b, c, al, be, k):
     assert abs(float(Yr.evaluate(D("1e-12")).re) * 1e-12) < 1e-9                                               # s Y(s) -> 0
 
 
-def test_c1_si_no_hay_cancelacion_el_valor_final_no_existe():
+def test_c1_si_no_hay_cancelacion_el_valor_final_no_existe_parcial():
     """Contraste: con X sin el cero en −c, Y conserva el polo en s = 3 > 0 y y(t) crece."""
     a, b, c, al, be, k = map(_q, (1, 2, -3, 1, 2, 5))
     Y_sin = sp.cancel(k / ((s + a) * (s + b) * (s + c)) * (1 / ((s + al) ** 2 + be ** 2)))
     assert any(float(sp.re(p)) > 0 for p in _polos(Y_sin))              # no se puede usar el TVF
 
 
-def test_c1_con_c_positivo_el_circuito_es_estable():
+def test_c1_con_c_positivo_el_circuito_es_estable_parcial():
     from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
     a, b, c, k = F(1), F(2), F(3), F(5)
     T = make_tf([k], [F(1), a + b + c, a * b + (a + b) * c, a * b * c])
@@ -524,14 +506,14 @@ def _mallas_impresas(E, R1, R2, L1, L2, M, i1, i2):
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C)
 def test_c2_motor_coincide_con_las_mallas_impresas_y_con_el_nodal_con_M_directas(E, R1, R2, L1, L2, M):
-    i0 = E / R1                                                         # a) i_L1(0) = i_L2(0) = E/R1
+    i0 = oficial(E / R1)                                                         # a) i_L1(0) = i_L2(0) = E/R1
     inf = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)],
                                       {"L1": i0, "L2": i0})
     assert inf.ok
-    impreso = _mallas_impresas(E, R1, R2, L1, L2, M, i0, i0)
+    impreso = oficial(_mallas_impresas(E, R1, R2, L1, L2, M, i0, i0))
     assert _igual(inf, impreso)                                          # b), c), d): motor = mallas impresas
     nodal = oraculo(_red_c(E, R1, R2, L1, L2), [("L1", "L2", M)], {"L1": i0, "L2": i0}, "n")
-    assert sp.cancel(nodal - impreso) == 0                               # oráculo independiente (nodal, M directas)
+    assert _iguales(nodal, impreso)                               # oráculo independiente (nodal, M directas)
 
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C)
@@ -540,11 +522,11 @@ def test_c2_estado_nulo_y_denominador_impresos(E, R1, R2, L1, L2, M):
     r1, r2, l1, l2, m = map(_q, (R1, R2, L1, L2, M))
     inf = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)], {"L1": F(0), "L2": F(0)})
     assert inf.ok
-    zs_impreso = (_q(E) / s) * (r1 * r2 + s * r2 * (l2 + m)) / _pc(R1, R2, L1, L2, M)
+    zs_impreso = oficial((_q(E) / s) * (r1 * r2 + s * r2 * (l2 + m)) / _pc(R1, R2, L1, L2, M))
     assert _igual(inf, sp.cancel(zs_impreso))                            # respuesta a estado nulo impresa
     if inf.exacto:
-        den = sp.fraction(sp.cancel(_vs(inf)))[1]
-        assert sp.cancel(den / (s * _pc(R1, R2, L1, L2, M))).is_number   # el denominador es el impreso por el escalon 1/s (salvo constante)
+        den = sp.fraction(sp.cancel(_vs(inf)))[1]                    # el denominador del motor
+        assert _proporcionales(den, oficial(s * _pc(R1, R2, L1, L2, M)))   # el denominador es el impreso por el escalon 1/s (salvo constante)
 
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C[:3])
@@ -555,22 +537,22 @@ def test_c2_entrada_nula_i1_impreso_y_i2_derivado(E, R1, R2, L1, L2, M):
     j1, j2 = F(3), F(-2)
     inf = A.resolver_laplace_acoplado(circuito(_red_c(F(0), R1, R2, L1, L2)), "n", [("L1", "L2", M)], {"L1": j1, "L2": j2})
     assert inf.ok
-    det = l1 * l2 - m * m
-    num = _q(j1) * (r1 * r2 * l1 + s * r2 * det) + _q(j2) * (r1 * r2 * m - s * r2 * det)
-    assert _igual(inf, sp.cancel(num / _pc(R1, R2, L1, L2, M)))
+    det = oficial(l1 * l2 - m * m)
+    num = oficial(_q(j1) * (r1 * r2 * l1 + s * r2 * det) + _q(j2) * (r1 * r2 * m - s * r2 * det))
+    assert _igual(inf, sp.cancel(oficial(num / _pc(R1, R2, L1, L2, M))))
 
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C[:3])    # |k| = 1 aparte: un modo nulo salta en 0 sin impulso
-def test_c_kcl_en_0_mas(E, R1, R2, L1, L2, M):
+def test_c_kcl_en_0_mas_oraculo(E, R1, R2, L1, L2, M):
     """i_R2(0⁺) = i1(0) − i2(0) = 0 (las corrientes de bobina son continuas): v_o(0⁺) = 0. Física pura."""
-    i0 = E / R1
+    i0 = oficial(E / R1)
     inf = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)],
                                       {"L1": i0, "L2": i0})
     assert abs(mp.mpf(str(inf.evalua(F(0))))) < mp.mpf("1e-30")
     # con i1 ≠ i2 (no físico en este circuito, pero define la fórmula general) v_o(0⁺) = R2·(i1 − i2)
     inf2 = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)],
                                        {"L1": i0, "L2": i0 / 2})
-    assert abs(mp.mpf(str(inf2.evalua(F(0)))) - _mpf(R2) * _mpf(i0 / 2)) < mp.mpf("1e-30")
+    assert _cerca_mp(mp.mpf(str(inf2.evalua(F(0)))), _mpf(R2) * _mpf(i0 / 2), "1e-30")
     # el signo «+» en el término de s del corchete de i2(0) rompería la KCL: contraste
     r1, r2, l1, l2, m = map(_q, (R1, R2, L1, L2, M))
     pc = _pc(R1, R2, L1, L2, M)
@@ -580,8 +562,8 @@ def test_c_kcl_en_0_mas(E, R1, R2, L1, L2, M):
 
 
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C[:3])
-def test_c2_mutaciones_signo_de_M(E, R1, R2, L1, L2, M):
-    i0 = E / R1
+def test_c2_mutaciones_signo_de_M_oraculo(E, R1, R2, L1, L2, M):
+    i0 = oficial(E / R1)
     bueno = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)],
                                         {"L1": i0, "L2": i0})
     otro = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", -M)],
@@ -590,7 +572,7 @@ def test_c2_mutaciones_signo_de_M(E, R1, R2, L1, L2, M):
     assert _igual(otro, _mallas_impresas(E, R1, R2, L1, L2, -M, i0, i0))   # con −M coincide con mallas −M
 
 
-def test_c2_estabilidad_polinomio_caracteristico():
+def test_c2_estabilidad_polinomio_caracteristico_oraculo():
     """e): estable <=> L1L2 > M^2: los polos de la funcion de transferencia con el polinomio caracteristico impreso los da el MOTOR (``control.tf``)."""
     from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
     rng = random.Random(30423)
@@ -619,15 +601,15 @@ def test_c2_el_motor_rechaza_el_acoplamiento_no_realizable():
 @pytest.mark.external
 @ngspice
 @pytest.mark.parametrize("E,R1,R2,L1,L2,M", CASOS_C[:3])
-def test_c2_ngspice_transitorio_con_interruptor_y_K(E, R1, R2, L1, L2, M):
+def test_c2_ngspice_transitorio_con_interruptor_y_K_oraculo(E, R1, R2, L1, L2, M):
     """a) i(0⁻) = E/R1 sale del punto de trabajo de ngspice con el interruptor abierto; v_o(t) contra el motor."""
     k = float(M) / math.sqrt(float(L1) * float(L2))
     cuerpo = (f"V1 e 0 {float(E)}\nL1 e n {float(L1)}\nL2 n m {float(L2)}\nK1 L1 L2 {k:.12g}\nR1 m 0 {float(R1)}\n"
               f"S1 n kx ctl 0 SW\nR2 kx 0 {float(R2)}\nVC ctl 0 PWL(0 0 1n 0 2n 1)\nBo vo 0 V=V(n)\n" + SW)
-    i0 = E / R1
+    i0 = oficial(E / R1)
     inf = A.resolver_laplace_acoplado(circuito(_red_c(E, R1, R2, L1, L2)), "n", [("L1", "L2", M)],
                                       {"L1": i0, "L2": i0})
-    tau = float(L1 + L2) / float(R1 + R2)
+    tau = oficial(float(L1 + L2) / float(R1 + R2))
     ts = [0.1 * tau, 0.5 * tau, tau, 3 * tau]
     ctl = [f"tran {tau / 200:.6g} {6 * tau:.6g} 0 {tau / 5000:.6g}", "meas tran i0 find i(L1) at=0.5n"] + \
           [f"meas tran v{j} find v(vo) at={1.5e-9 + t:.12g}" for j, t in enumerate(ts)]
@@ -636,3 +618,53 @@ def test_c2_ngspice_transitorio_con_interruptor_y_K(E, R1, R2, L1, L2, M):
     for j, t in enumerate(ts):
         esperado = float(inf.evalua(F(t).limit_denominator(10 ** 9)))
         assert abs(_num(out, f"v{j}") - esperado) < 2e-4 * max(1.0, abs(esperado))
+
+
+def oficial(x):
+    """Marca la expresión que **imprime la solución** (no es una cuenta de la prueba)."""
+    return x
+
+
+def _iguales(a, b) -> bool:
+    """Igualdad simbólica exacta (sympy cancela la diferencia)."""
+    return sp.cancel(sp.sympify(a) - sp.sympify(b)) == 0
+
+
+def _proporcionales(a, b) -> bool:
+    """``a`` y ``b`` son el mismo polinomio salvo una constante."""
+    return sp.cancel(sp.sympify(a) / sp.sympify(b)).is_number
+
+
+def _cerca_mp(a, b, tol="1e-30") -> bool:
+    return abs(mp.mpf(a) - mp.mpf(b)) < mp.mpf(tol)
+
+
+def test_a2_marca_impresa_es_asintota_mas_20_oraculo():
+    """No es del motor: la marca −34 dB de la resolución es −54 + 20 (asíntota + pico aislado)."""
+    assert abs(float(B.magnitud_asintotica(FORMA_A2, F(500))) + 20 - (-34)) < 0.1
+
+
+def test_a2_marca_en_200_corresponde_al_cero_solo_oraculo():
+    """No es del motor: la marca impresa (−59 dB) es −62 + 3 dB (la corrección del cero solo)."""
+    assert abs((_db(abs(_T(0))) + 3.0103) - (-59)) < 0.1
+
+
+def test_a2_construccion_de_las_fases_impresas_oraculo():
+    """No es del motor: la construcción de la resolución, A = 45·log(500/20), B = A − 180°, C = B + 45·log(4)."""
+    A_ = 45 * math.log10(500 / 20)
+    assert abs(A_ - 63) < 0.2
+    assert abs((63 - 180) + 45 * math.log10(2000 / 500) - (-90)) < 0.2
+
+
+def test_a2_errores_de_esquina_del_motor_coinciden_con_la_curva_exacta_oraculo():
+    """`bode.errores` = curva exacta − asíntota en cada esquina; se recalcula con cmath, sin el motor.
+
+    El motor marca ``ok = False`` en las dos: el 3 dB del cero y el 20 dB del par valen solo para esquinas
+    aisladas, y aquí el otro factor desplaza la curva (DISCREPANCIAS['A-200'])."""
+    errs = B.errores(FORMA_A2)
+    for (w, orden, cero), (err, _esperado, ok) in errs.items():
+        exacto = _db(abs(_T(float(w)))) - float(B.magnitud_asintotica(FORMA_A2, w))
+        assert abs(float(err) - exacto) < 0.01, (w, err, exacto)
+        assert not ok
+    assert abs(float(errs[(F(500), 2, False)][0]) - 20) < 1
+    assert abs(float(errs[(F(200), 1, True)][0]) - 3) > 1

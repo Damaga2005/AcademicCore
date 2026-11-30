@@ -11,56 +11,35 @@ CONTRASTADO el 2026-11-15 sobre las imagenes de q1_soln.pdf (P1a-c, P2b, P3a-e, 
 el motor lo calcula del dopado, de ahi -0,173 V), Cj = 1,1e-7, phi_B = 0,75 V, Na = 1,3e17, 182 nF/cm2, 58 nm, 2,6e-2 V, 3,5e15.
 OJO: el enunciado de P1 NO da el perfil Na(x) numerico; el de este test (1e7 a 1e13) es ilustrativo y solo se comprueban propiedades
 cualitativas (maximos en x = L y x = 0), validas para cualquier perfil monotono.
-Las respuestas de P1 son cualitativas (donde esta el maximo, signo): se comprueban sobre los valores que da el motor
-en 41 puntos. No se comprueban derivadas, corrientes ni potencial (el motor no las ofrece).
+Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»): P1 era un perfil inventado recorrido por la prueba
+(valores elegidos en lugar de una respuesta cualitativa): retirado y catalogado NO SOPORTADO. P4(a)(b) los da el motor (``calc_mos_punto``
+con «banda plana» y «umbral»); antes la prueba razonaba n(0) = Na y pasaba ese dato a ``calc_semiconductor``.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from academic_core.domain.circuits.circuits import calc_dispositivos as D
 
 CATALOGO = {
-    "P1(a)": ("hueco maximo en x=L", "motor: calc_semiconductor"),
-    "P1(b)": ("electron maximo en x=0", "motor: calc_semiconductor"),
+    "P1(a)": ("hueco maximo en x=L", "NO SOPORTADO: cualitativo sin perfil numerico (la version anterior inventaba Na(x) y lo recorria: prohibido por la regla 11)"),
+    "P1(b)": ("electron maximo en x=0", "NO SOPORTADO: cualitativo sin perfil numerico"),
     "P1(c)-(h)": ("sentidos de Jdif/Jdrift, E, potencial", "NO SOPORTADO: el motor no da gradientes, corrientes ni potencial de una barra"),
     "P1(i)-(k)": ("croquis", "NO SOPORTADO: respuesta grafica"),
     "P2(a)": ("croquis", "NO SOPORTADO: respuesta grafica"),
-    "P2(b)": ("VFB = -0,15 V", "DISCREPANCIA: calc_vfb da -0,173 V (xfail estricto)"),
+    "P2(b)": ("VFB = -0,15 V", "DISCREPANCIA: calc_vfb da -0,173 V (la solucion fija phi(n+) = 0,55 V por convenio del curso; xfail estricto)"),
     "P3(a)-(c)": ("xd=100 nm, Cj=1,1e-7 F/cm^2, phiB=0,75 V, Na=1,3e17", "motor: calc_campo_lineal"),
     "P3(d)(e)": ("cualitativo", "NO SOPORTADO: respuesta cualitativa"),
-    "P4(a)-(d)": ("p(0), xd=58 nm, Cj=182 nF/cm^2, phis=2,6e-2 V, p(0)=3,5e15", "motor: calc_semiconductor/calc_mos_punto"),
+    "P4(a)-(d)": ("p(0) = 1e16, 1e4, 2,1e7 y 3,5e15 cm^-3 (y xd = 58 nm, Cj = 182 nF/cm^2, phis = 2,6e-2 V)", "motor: calc_mos_punto (banda plana, umbral, phi_s y C)"),
 }
-
-_L = 41
-
-
-def _perfil():
-    out = []
-    for i in range(_L):
-        na_cm3 = 1e10 * 10 ** (6 * (i / (_L - 1) - 0.5))
-        r = D.calc_semiconductor("300 K", "0", f"{na_cm3 * 1e6:.12g}", ni="1e16")
-        assert r.sello.veredicto == "verificado"
-        out.append((float(r.valor["p"]) * 1e-6, float(r.valor["n"]) * 1e-6))
-    return out
-
-
-def test_p1a_p1b_maximos_de_huecos_y_electrones_los_calcula_el_motor():
-    p_n = _perfil()
-    ps, ns = [a for a, _ in p_n], [b for _, b in p_n]
-    assert ps.index(max(ps)) == _L - 1          # oficial (1a): hueco maximo en x = L
-    assert ns.index(max(ns)) == 0               # oficial (1b): electron maximo en x = 0
-    assert all(b >= a for a, b in zip(ps, ps[1:]))      # p crece con x
-    assert all(b <= a for a, b in zip(ns, ns[1:]))      # n decrece con x
-
 
 from academic_core.domain.circuits.circuits import calc_dispositivos_fisica as F  # noqa: E402
 
 _ES, _EOX = "1.05e-10", "3.45e-11"
 
 
-@pytest.mark.xfail(strict=True, reason="DISCREPANCIA: oficial -0,15 V; el motor da -0,173 V con kT/q=0,025 V (ver test antiguo)")
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="DISCREPANCIA: oficial -0,15 V (phi(n+) = 0,55 V por convenio del curso); el motor da -0,173 V con kT/q = 0,025 V")
 def test_p2b_vfb_n_mas_sobre_n_oficial_vs_motor():
     r = F.calc_vfb("1e26", "n", "1e23", "n", vt="0.025 V", ni="1e16")
     assert float(r.valor["VFB"]) == pytest.approx(-0.15, abs=0.01)
@@ -78,25 +57,22 @@ def test_p3_union_con_campo_trapezoidal_la_calcula_el_motor():
 
 
 def test_p4_mos_los_calcula_el_motor():
-    kw = dict(vt="0.025 V", ni="1e16", eps_s=_ES, eps_ox=_EOX)
-    # (4b) umbral: n(0) = Na -> p(0) = ni^2/Na = 1e4 cm^-3
-    r = D.calc_semiconductor("300 K", "1e22", "0", ni="1e16")
-    assert float(r.valor["p"]) * 1e-6 == pytest.approx(1e4, rel=1e-6)
-    # (4d) C = 50 nF/cm^2 = 5e-4 F/m^2, tox = 50 nm
-    pt = F.calc_mos_punto("1e22", "5e-8", c="5e-4", **kw)
+    kw = dict(vt="0.025 V", ni="1e16", eps_s=_ES, eps_ox=_EOX)                # Na = 1e16 cm^-3, tox = 50 nm
+    assert float(F.calc_mos_punto("1e22", "50 nm", phi_s="banda plana", **kw).valor["p_0"]) * 1e-6 == pytest.approx(1e16, rel=1e-9)  # (4a)
+    assert float(F.calc_mos_punto("1e22", "50 nm", phi_s="umbral", **kw).valor["p_0"]) * 1e-6 == pytest.approx(1e4, rel=1e-6)       # (4b)
+    p4c = F.calc_mos_punto("1e22", "50 nm", phi_s="0.5 V", **kw)                                                                 # (4c)
+    assert float(p4c.valor["p_0"]) * 1e-6 == pytest.approx(2.1e7, rel=0.03)
+    pt = F.calc_mos_punto("1e22", "50 nm", c="5e-4", **kw)                     # (4d) C = 50 nF/cm^2 = 5e-4 F/m^2
     assert pt.sello.veredicto == "verificado"
     assert float(pt.valor["Cj"]) * 1e-4 == pytest.approx(182e-9, rel=0.01)       # impreso 182 nF/cm^2
     assert float(pt.valor["xd"]) * 1e9 == pytest.approx(58.0, rel=0.01)          # impreso 58 nm
     assert float(pt.valor["phi_s"]) == pytest.approx(2.6e-2, rel=0.03)
     assert float(pt.valor["p_0"]) * 1e-6 == pytest.approx(3.5e15, rel=0.05)
-    # (4c) caida de 0,5 V en el semiconductor: p(0) = Na e^{-0,5/0,025} = 2,1e7 cm^-3
-    p4c = F.calc_mos_punto("1e22", "5e-8", phi_s="0.5", **kw)
-    assert float(p4c.valor["p_0"]) * 1e-6 == pytest.approx(2.1e7, rel=0.03)
 
 
 def test_catalogo_cuenta_honestamente():
     resueltos = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     no_sop = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
     disc = [k for k, v in CATALOGO.items() if v[1].startswith("DISCREPANCIA")]
-    assert (len(resueltos), len(disc), len(no_sop)) == (4, 1, 4)
+    assert (len(resueltos), len(disc), len(no_sop)) == (2, 1, 6)
     assert len(CATALOGO) == len(resueltos) + len(disc) + len(no_sop)

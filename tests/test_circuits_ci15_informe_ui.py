@@ -827,3 +827,23 @@ def test_la_papelera_de_la_sincronizacion_por_el_menu(qtbot, core, svc, tmp_path
     assert mensajes and mensajes[0][0] == "Proyecto recuperado"
     assert svc.exportar_proyecto("P") == antes and panel.archivos.papelera() == []
     assert "P" in panel._pnames
+
+
+def test_importar_raw_de_ltspice_con_step_dibuja_cada_paso(qtbot, core, svc, tmp_path, monkeypatch):
+    """2026-11-28: el `.raw` de LTspice ya no se rechaza; con `.step` se dibujan todos los pasos."""
+    from tests.test_circuits_ci15_raw_ltspice import TRAN_VARS, escribe
+    panel = _panel(qtbot, core)
+    filas = [(0.0, 0, 0), (1e-3, 1, 0), (0.0, 0, 0), (1e-3, 2, 0)]
+    ruta = tmp_path / "lt.raw"
+    ruta.write_bytes(escribe("Transient Analysis", "real forward stepped", TRAN_VARS, filas,
+                             sobra=struct.pack("<dff", 0.0, 0.0, 0.0)))
+    from academic_core.ui import circuits_archivos as CA
+    monkeypatch.setattr(CA, "QFileDialog", type("F", (), {
+        "getOpenFileName": staticmethod(lambda *a, **k: (str(ruta), ""))}))
+    from academic_core.ui import dialogs
+    vistos = []
+    monkeypatch.setattr(dialogs.DialogFrame, "exec", lambda self: vistos.append(self) or 0)
+    panel.archivos.importar_raw_dialogo()
+    assert len(vistos) == 1 and vistos[0].plot.accessibleName() == "Resultados importados de LTspice"
+    nombres = [c.nombre for c in vistos[0].plot.curvas]
+    assert "V(out) (paso 1)" in nombres and "V(out) (paso 2)" in nombres

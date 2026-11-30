@@ -46,7 +46,7 @@ class ArchivosMenu:
             None,
             ("exp_s", "Exportar parámetros S (Touchstone)…", self.exportar_touchstone_dialogo, True),
             ("imp_s", "Importar Touchstone…", self.importar_touchstone_dialogo, None),
-            ("imp_raw", "Importar resultados de ngspice (.raw)…", self.importar_raw_dialogo, None),
+            ("imp_raw", "Importar resultados de ngspice o LTspice (.raw)…", self.importar_raw_dialogo, None),
             None,
             ("duplicar", "Duplicar circuito…", self.duplicar_dialogo, True),
             ("renombrar", "Renombrar circuito…", self.renombrar_dialogo, True),
@@ -275,13 +275,13 @@ class ArchivosMenu:
                 self.body.addWidget(self.panel)
         _Panel(self.panel, vista).exec()
 
-    # -- ngspice .raw -----------------------------------------------------------------------------------
+    # -- .raw de ngspice o de LTspice -------------------------------------------------------------------
     def importar_raw(self, ruta) -> tuple:
         """Los gráficos de un `.raw` (lectura de datos: no se ejecuta ni se resuelve nada)."""
         return self._en_hilo("Importar .raw", self.eng.importar_raw, self._lee(ruta))
 
     def importar_raw_dialogo(self) -> None:
-        ruta = self._ruta_abrir("Importar resultados de ngspice", "ngspice raw (*.raw)")
+        ruta = self._ruta_abrir("Importar resultados de ngspice o LTspice", "SPICE raw (*.raw)")
         if not ruta:
             return
         graficos = self._protegido("Importar .raw", lambda: self.importar_raw(ruta))
@@ -293,18 +293,25 @@ class ArchivosMenu:
         from academic_core.ui.plot import COLORES, Curva, Ejes, PlotWidget
 
         g = graficos[0]
-        curvas = [Curva(n, tuple(pts), "izq", "continua", COLORES[k % len(COLORES)])
-                  for k, (n, pts) in enumerate(g.curvas().items())]
+        programa = "LTspice" if g.origen == "ltspice" else "ngspice"
+        # con .step de LTspice cada paso es un gráfico: se dibujan todos, con el paso en el nombre
+        pasos = graficos if (g.origen == "ltspice" and len(graficos) > 1
+                             and all(x.variables == g.variables for x in graficos)) else (g,)
+        curvas = [Curva(n if len(pasos) == 1 else f"{n} (paso {j + 1})", tuple(pts), "izq", "continua",
+                        COLORES[(k + j * 7) % len(COLORES)])
+                  for j, gr in enumerate(pasos) for k, (n, pts) in enumerate(gr.curvas().items())]
+        avisos = " ".join(dict.fromkeys(a for x in graficos for a in x.avisos))
 
         class _Panel(DialogFrame):
             def __init__(self, parent):
                 super().__init__(parent, "Resultados importados",
                                  context=f"{g.nombre}: {g.puntos} puntos, {len(g.variables) - 1} "
                                          f"variables ({len(graficos)} {'gráfico' if len(graficos) == 1 else 'gráficos'} en el fichero). "
-                                         "Datos de ngspice: sin segundo camino.",
+                                         f"Datos de {programa}: sin segundo camino."
+                                         + (f" Aviso: {avisos}" if avisos else ""),
                                  primary="Cerrar", secondary=None, min_width=760)
                 self.plot = PlotWidget()
-                self.plot.setAccessibleName("Resultados importados de ngspice")
+                self.plot.setAccessibleName(f"Resultados importados de {programa}")
                 self.plot.fijar(Ejes(etiqueta_x=g.variables[0][0], etiqueta_izq="valor",
                                      x_log=g.variables[0][1] == "frequency"
                                      and all(Decimal(str(getattr(p[0], "re", p[0]))) > 0

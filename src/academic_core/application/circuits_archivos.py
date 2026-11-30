@@ -259,9 +259,9 @@ class CircuitsArchivos:
             reemplazar=existe)
         return {"proyecto": nombre, **resumen}
 
-    # -- ngspice .raw ----------------------------------------------------------------------
+    # -- .raw de ngspice o de LTspice -------------------------------------------------------
     def importar_raw(self, contenido) -> tuple:
-        """Los gráficos de un `.raw` de ngspice (ASCII o binario); lectura de datos."""
+        """Los gráficos de un `.raw` de ngspice o de LTspice (ASCII o binario); lectura de datos."""
         from academic_core.domain.circuits.circuits.importa_raw import lee_raw
         return lee_raw(contenido)
 

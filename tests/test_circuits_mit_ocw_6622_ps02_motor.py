@@ -14,14 +14,14 @@ import pytest
 from academic_core.domain.circuits.circuits import convertidores as C
 
 CATALOGO = {
-    "PS2.3(e) |Vo|/Vg": ("D/(1-D) (con signo -)", "motor: calc_dcdc cuk (solo el modulo)"),
-    "PS2.1": ("D = 0,733 o 0,85", "motor: ver el fichero de PS2.1 ya existente"),
+    "PS2.3(e) |Vo|/Vg": ("D/(1-D) (con signo -)", "PARCIAL: la respuesta es simbolica en D; la prueba elige D, L, C y R"),
+    "PS2.1": ("D = 0,733 o 0,85", "EN OTRO FICHERO: test_circuits_mit_ocw_6622.py (PARCIAL)"),
     "PS2.2, PS2.3(a)-(d)(f), PS2.4": ("interruptores, relaciones cualitativas, diseno de L y C sin datos", "NO SOPORTADO"),
 }
 
 
 @pytest.mark.parametrize("d", ["0.3", "0.5", "0.6"])
-def test_ps2_3_e_relacion_de_conversion(d):
+def test_ps2_3_e_relacion_de_conversion_parcial(d):
     r = C.calc_dcdc("cuk", "12 V", "100 kHz", "100 uH", "100 uF", "10 ohm", d=d, l2="100 uH", c1="10 uF")
     dd = float(d)
     assert float(r.valor["M"]) == pytest.approx(dd / (1 - dd), abs=1e-9)           # oficial: |Vo/Vg| = D/(1-D)
@@ -30,4 +30,4 @@ def test_ps2_3_e_relacion_de_conversion(d):
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (2, 1) and len(CATALOGO) == 3
+    assert (len(ok), len(ns)) == (0, 1) and len(CATALOGO) == 3

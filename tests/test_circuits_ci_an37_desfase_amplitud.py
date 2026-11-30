@@ -15,7 +15,8 @@ Criterio fijado antes de comparar (el mismo que en CI-AN-36): error relativo en 
 debajo de la THD de la salida que informa el módulo. Es un indicador declarado, no una cota.
 
 Cuadratura: con integradores ideales y una no linealidad sin memoria, la amplitud no queda
-determinada; ``amplitud_cuadratura`` debe fallar cerrado.
+determinada; ``amplitud_cuadratura`` debe fallar cerrado (prueba en
+test_circuits_ci_an37_cuadratura_limitador.py).
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from scipy.integrate import solve_ivp
 from scipy.interpolate import PchipInterpolator
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
-from academic_core.domain.circuits.circuits.wien_amplitud import amplitud_cuadratura, amplitud_desfase_diodos
+from academic_core.domain.circuits.circuits.wien_amplitud import amplitud_desfase_diodos
 
 mp.mp.dps = 40
 CASO = ("10000", "10e-9", "10000", "250000", "100000")
@@ -96,9 +97,8 @@ def test_entradas_invalidas(args, msg):
         amplitud_desfase_diodos(*args)
 
 
-def test_cuadratura_falla_cerrado():
-    with pytest.raises(EntradaInvalida, match="no queda determinada"):
-        amplitud_cuadratura("10 kohm", "10 nF", "1.05")
+# El fallo cerrado de amplitud_cuadratura se comprueba en
+# test_circuits_ci_an37_cuadratura_limitador.py::test_sin_control_sigue_fallando_cerrado.
 
 
 # --- topología: la última R de la escalera (k·R) -------------------------------------------------

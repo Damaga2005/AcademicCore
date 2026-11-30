@@ -47,13 +47,13 @@ def _kelvin_por_watio(ramas, n_disp=1, rsa=0.8):
 
 
 @pytest.mark.parametrize("n_disp,pdev,ptotal", [(2, 36.67, 73.34), (1, 50.0, 50.0)])
-def test_ps5_1_potencia_maxima_con_disipador_compartido(n_disp, pdev, ptotal):
+def test_ps5_1_potencia_maxima_con_disipador_compartido_parcial(n_disp, pdev, ptotal):
     """Tj - TA = 110 K; el motor resuelve la red termica (RjC + RCS = 1,4, RSA = 0,8: conjunto coherente con 36,67 W y 50 W impresos)."""
     p = 110.0 / _kelvin_por_watio(1.4, n_disp)
     assert abs(p - pdev) < 0.005 and abs(p * n_disp - ptotal) < 0.01
 
 
-def test_ps5_2_a_resistencia_termica_vertical_del_fr4_y_de_una_via():
+def test_ps5_2_a_resistencia_termica_vertical_del_fr4_y_de_una_via_parcial():
     """Dato impreso 69,6 y 134,83 K/W: la resistencia equivalente de cada capa la da el motor (resistencia de una barra rho*L/A como un resistor)."""
     area_via = math.pi * ((152.4e-4) ** 2 - (152.4e-4 - 35e-4) ** 2)               # cm2 (6 mil = 152,4 um, Cu 35 um)
     for nombre, rho_l_a, impreso, tol in (("fr4", 435 * 0.16 / 1.0, 69.6, 0.05), ("via", 0.25 * 0.16 / area_via, 134.83, 0.2)):
@@ -64,7 +64,7 @@ def test_ps5_2_a_resistencia_termica_vertical_del_fr4_y_de_una_via():
         assert inf.sello.ok and abs(float(inf.solucion.tensiones["a"]) - impreso) < tol
 
 
-def test_ps5_2_a_numero_de_vias_para_25_k_por_w():
+def test_ps5_2_a_numero_de_vias_para_25_k_por_w_parcial():
     """El motor da la resistencia del paralelo FR4 || n vias; el menor n entero con R <= 25 K/W es el impreso (4); sin FR4 serian 6."""
     def r_par(n, con_fr4):
         c = Circuit("vias")
@@ -85,7 +85,7 @@ def test_ps5_2_a_numero_de_vias_para_25_k_por_w():
 
 # ---------------- PS8: modelos promediados ----------------
 @pytest.mark.parametrize("d", [0.25, 0.4, 0.5, 0.7])
-def test_ps8_1_a_buckboost_vc_sobre_v1_igual_d_sobre_uno_menos_d(d):
+def test_ps8_1_a_buckboost_vc_sobre_v1_igual_d_sobre_uno_menos_d_parcial(d):
     r = CV.calc_dcdc("buckboost", "12 V", "100 kHz", "1 mH", "1000 uF", "20 ohm", f"{d}")
     assert r.valor["modo"] == "CCM"
     assert abs(abs(float(r.valor["M"])) - d / (1 - d)) < 1e-9
@@ -93,7 +93,7 @@ def test_ps8_1_a_buckboost_vc_sobre_v1_igual_d_sobre_uno_menos_d(d):
 
 
 @pytest.mark.parametrize("vin,d", [(10.0, 0.3), (12.0, 0.25)])
-def test_ps8_2_boost_dcm_corriente_media_del_diodo(vin, d):
+def test_ps8_2_boost_dcm_corriente_media_del_diodo_parcial(vin, d):
     """Io = Vin^2 D^2 T / (2 L (Vo - Vin)) (impreso), con el Vo del motor; debe coincidir con Io = Vo/R."""
     L, f, R = 20e-6, 100e3, 50.0
     r = CV.calc_dcdc("boost", f"{vin} V", "100 kHz", "20 uH", "100 uF", f"{R} ohm", f"{d}")
@@ -104,7 +104,7 @@ def test_ps8_2_boost_dcm_corriente_media_del_diodo(vin, d):
     assert abs(float(r.valor["Io"]) - vo / R) < 1e-6
 
 
-def test_ps8_3_buck_promediado_conversion_ideal_y_rizado():
+def test_ps8_3_buck_promediado_conversion_ideal_y_rizado_parcial():
     r = CV.calc_dcdc("buck", "24 V", "200 kHz", "47 uH", "100 uF", "5 ohm", "0.5")
     assert r.valor["modo"] == "CCM" and abs(float(r.valor["Vo"]) - 12) < 1e-9
     assert abs(float(r.valor["dIL"]) - 24 * 0.5 * 0.5 / (47e-6 * 200e3)) < 1e-9       # (Vin - Vo) D T / L
@@ -124,7 +124,7 @@ def _red_ps10(lc, rc, cf, lf):
 
 
 @pytest.mark.parametrize("freq,esperado", [("100 Hz", 1.0), ("100 MHz", 1e-3)])
-def test_ps10_3_a_b_asintotas_del_cociente_iy_ix(freq, esperado):
+def test_ps10_3_a_b_asintotas_del_cociente_iy_ix_parcial(freq, esperado):
     """Lf = 10 uH, Lc = 10 nH, Cf = 10 uF, Rc = 10 mohm: ganancia 1 a baja y Lc/(Lc+Lf) = 1e-3 (-60 dB) a alta frecuencia."""
     inf = solve_fasorial(_red_ps10("10 nH", "10 mohm", "10 uF", "10 uH"), freq)
     g = float(inf.corrientes["L1"][0]) / float(inf.corrientes["I1"][0])
@@ -132,7 +132,7 @@ def test_ps10_3_a_b_asintotas_del_cociente_iy_ix(freq, esperado):
     assert abs(20 * math.log10(1e-3) + 60) < 1e-12
 
 
-def test_ps10_3_a_pendiente_de_menos_40_db_por_decada_entre_la_resonancia_y_1_sobre_rc_cf():
+def test_ps10_3_a_pendiente_de_menos_40_db_por_decada_entre_la_resonancia_y_1_sobre_rc_cf_parcial():
     """Lf = 10 uH, Cf = 10 uF, Rc = 1 mohm, Lc = 1 nH: w_res = 1e5, 1/(Rc Cf) = 1e8, Rc/Lc = 1e6 -> tramo LC limpio en [10, 30] w_res."""
     lf, cf, rc, lc = 10e-6, 10e-6, 1e-3, 1e-9
     w_res, w_rc = 1 / math.sqrt(lf * cf), 1 / (rc * cf)
@@ -146,3 +146,19 @@ def test_ps10_3_a_pendiente_de_menos_40_db_por_decada_entre_la_resonancia_y_1_so
     inf = solve_fasorial(_red_ps10("1 nH", "1 mohm", "10 uF", "10 uH"), f"{w / (2 * math.pi):.9f} Hz")
     assert abs(float(inf.corrientes["L1"][0]) / float(inf.corrientes["I1"][0]) - g(w)) / g(w) < 1e-6
 
+
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11):
+# la prueba construye la red termica, busca el numero de vias, aplica la formula impresa o calcula sobre las salidas del motor: todo PARCIAL.
+CATALOGO_REGLA11 = {k: "PARCIAL" for k in (
+    'PS5.1',
+    'PS5.2',
+    'PS8.1',
+    'PS8.2',
+    'PS8.3',
+    'PS10.3',
+)}
+PARCIALES = set(CATALOGO_REGLA11)
+
+
+def test_catalogo_regla11_cuenta_honestamente():
+    assert len(PARCIALES) == 6

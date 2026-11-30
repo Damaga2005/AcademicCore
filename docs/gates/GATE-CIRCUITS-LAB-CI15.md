@@ -189,7 +189,7 @@ por versión y conversión a S; informe con pasos y resultados reales y el esque
 
 1. **La CI de GitHub no se ha ejecutado**; Windows y macOS sin probar.
 2. **Sincronización**: OneDrive y relojes reales sin probar; los falsos conflictos sin base común siguen siendo posibles (diseño); el borrado solo se propaga si el equipo que borra ya había sincronizado el proyecto.
-3. **Touchstone**: sin ficheros de otras marcas ni de instrumentos con Y/Z/H/G; modo mixto sin soportar. **`.raw`**: solo ngspice 42; LTspice se rechaza.
+3. **Touchstone**: desde el 2026-11-28 (§15) contrastado con 13 ficheros reales de otras marcas (Johanson, medidas de un VNA HP 8720C, HFSS/Ansys) contra scikit-rf; siguen **sin** ficheros reales en Y/Z/H/G y sin modo mixto. **`.raw`**: ngspice 42 y, desde el 2026-11-28, **LTspice** binario (contrastado con 9 ficheros reales, §15); el ASCII de LTspice sin fichero real.
 4. **Filas «parcial»**: ninguna desde el 2026-11-27 (la 2.10, §9; la de SPICE y la de la exportación «por paso», el 2026-11-23, §6 y §7). Lo que la 2.10 deja sin probar está en §9.
 5. **Nombres de tabla del spec**: `circuit_version`/`circuit_result`/`exercise_attempt_circuit` son en el código `circuit_versions`/`circuit_results`/`circuit_exercise_attempts`; se documenta y se prueba la estructura, no se renombra.
 
@@ -434,3 +434,39 @@ se guardó de la 26.1.1: **104 pasan y 2 fallan**.
 
 Todo lo demás coincide con las dos versiones: particiones de las netlists, tensiones (sin diodos `D`),
 transitorios, los 926 diodos de `standard.dio` (los 78 sin marca, a 1e-8) y las 15 pruebas de CI-4.
+
+
+## 15. `.raw` de LTspice en el producto y Touchstone reales (2026-11-28)
+
+Local, Linux, Python 3.13.18. **No es CI.**
+
+**`.raw` de LTspice** (`importa_raw.lee_raw_ltspice`, detectado por la cabecera UTF-16; antes se rechazaba): binario `real`
+(primera variable `float64`, las demás `float32`), `double` y `complex`; el signo del tiempo como marca de LTspice (valor absoluto);
+`.step` separado en un gráfico por paso; ASCII leído como el de ngspice tras decodificar. La interfaz («Importar resultados de
+ngspice o LTspice») dibuja todos los pasos y muestra los avisos.
+
+- Evidencia independiente: 9 `.raw` binarios escritos por LTspice real (corpus de pruebas de spicelib, GPL-3.0: **no** se copian; la
+  prueba `external` los descarga fijados por sha256 o los lee de `ACORE_LTSPICE_RAW_DIR`), contra la física (RC en transitorio a 1e-4;
+  RC en AC a 1e-12 —medido 1e-16—; los dos RC con `.step`; proporcionalidad de una escalera resistiva con `.step`; tensión del diodo
+  que baja con la temperatura) y contra las medidas `.meas` de un `.log` de LTspice de **otra** ejecución del mismo esquema (5e-3).
+- Hallazgo en un fichero real: un barrido DC con `.step` declara 5 puntos y trae 6 registros, el último todo ceros, y al primer
+  paso le falta su punto de 10 V. Se leen los 5 declarados, se avisa del registro de más y no se inventa el punto que falta.
+- No probado: el ASCII de LTspice con un fichero real; `fastaccess` (se rehúsa); UTF-16 big-endian (se rehúsa). Se intentó usar
+  el lector de spicelib como segundo oráculo: instalarlo quedó **bloqueado** por la política de permisos del entorno.
+
+**Touchstone reales**: 9 ficheros de Johanson Technology (condensadores serie, condensadores medidos con un VNA HP 8720C en
+*shunt-through* y bobinas; hasta 20 001 frecuencias y 3 MB) y 6 de HFSS 11/14/2018 y Ansys (corpus de scikit-rf). Contra
+scikit-rf 2.2.0: mismas frecuencias y |ΔS| < 1e-12 en los 13 legibles (medido ≤ 6,5e-16); recíprocos y pasivos dentro del ruido de
+medida (cotas fijadas tras ver los datos); a baja frecuencia el condensador bloquea y la bobina deja pasar.
+
+- Hallazgo: HFSS guarda una impedancia de puerto **por frecuencia** en comentarios («Data is not renormalized») y scikit-rf la usa;
+  el lector del laboratorio usa la R de la línea de opciones. Ahora **avisa** (antes lo callaba); no las lee.
+- Dos ficheros con `R (50+50j)` (extensión de scikit-rf, fuera de la especificación) se rehúsan.
+- Siguen sin ficheros reales en Y/Z/H/G y sin modo mixto.
+
+**Regresión propia hallada al pasar las pruebas de CI-15**: el campo nuevo `diferencias` del cuaderno (CI-14) rompía la validación
+del adjunto «cuaderno» del proyecto (4 fallos en `test_circuits_ci15_adjuntos.py`); ahora es opcional y se valida.
+
+Comandos: `python -m pytest -o addopts="" -q tests/test_circuits_ci15_raw_ltspice.py` → 15 passed (con red);
+`ACORE_TOUCHSTONE_DIR=… python -m pytest -o addopts="" -q tests/test_circuits_ci15_touchstone_reales.py` → 30 passed;
+`python -m pytest -o addopts="" -q tests/test_circuits_ci15_*.py -m "not external"` → ver el informe de la sesión.

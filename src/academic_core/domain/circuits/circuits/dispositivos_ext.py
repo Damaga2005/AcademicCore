@@ -513,15 +513,33 @@ registra(Calculadora(
     "dI/dV = I/(nV_T) ⇒ r_d por derivada numérica y reconstrucción de I_S desde I(V)", "DE"))
 
 
+def _area(txt: str) -> Decimal:
+    """Un área, o el **producto de dos longitudes** («0.25 um * 10 um», «0.25 um × 10 um»): así
+    el motor, no quien escribe el enunciado, multiplica las cotas de la figura (2026-11-29)."""
+    import re
+    trozos = [x for x in re.split(r"\s*[*×]\s*", str(txt).strip()) if x]
+    if len(trozos) == 1:
+        return _leer(trozos[0], "area", "A")
+    if len(trozos) != 2:
+        raise EntradaInvalida(f"área: da un área o el producto de dos longitudes, no {txt!r}")
+    with con_precision():
+        return _leer(trozos[0], "longitud", "A (cota 1)") * _leer(trozos[1], "longitud", "A (cota 2)")
+
+
 def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: str,
                   ni: str | None = None, wp: str | None = None, wn: str | None = None,
-                  v: str = "0.6 V", t: str = "300 K"):
-    """``I_S`` con la decisión largo/corto justificada, ``I(V)`` y ``r_d``."""
+                  v: str = "0.6 V", t: str = "300 K", *, vt: str | None = None):
+    """``I_S`` con la decisión largo/corto justificada, ``I(V)`` y ``r_d``.
+
+    ``vt``: kT/q como **dato** del enunciado («25 mV»); si se da, manda sobre ``t``."""
     calc = CALC["CI-CALC-is-diodo"]
     Dn_, Dp_ = _leer(dn, "difusividad", "Dn"), _leer(dp, "difusividad", "Dp")
     Ln_, Lp_ = _leer(ln, "longitud", "Ln"), _leer(lp, "longitud", "Lp")
     NA, ND = _leer(na, "concentracion", "Na"), _leer(nd, "concentracion", "Nd")
-    A = _leer(area, "area", "A")
+    A = _area(area)
+    VT_dato = _q(vt, "V", "kT/q") if vt is not None else None
+    if VT_dato is not None and VT_dato <= 0:
+        raise EntradaInvalida("kT/q debe ser > 0")
     NI = _ni(ni)
     V = _q(v, "V", "V")
     T = _temperatura(t, "T")
@@ -538,7 +556,10 @@ def calc_is_diodo(dn: str, dp: str, ln: str, lp: str, na: str, nd: str, area: st
         l_n, reg_n = lado(Ln_, Wp)          # electrones inyectados en la zona p
         l_p, reg_p = lado(Lp_, Wn)          # huecos inyectados en la zona n
         i_s = Q_C * A * NI * NI * (Dn_ / (l_n * NA) + Dp_ / (l_p * ND))
-        vt = K_B * T / Q_C
+        vt = VT_dato if VT_dato is not None else K_B * T / Q_C
+        if VT_dato is not None:
+            tr.anade("vt", "kT/q dado por el enunciado", despues=f"V_T = {vt} V",
+                     motivo="el enunciado fija kT/q; no se deduce de T")
         i_v = i_s * (V / vt).exp() - i_s
         rd = vt / (i_v + i_s)
         tr.anade("regimen", "largo si W ≥ 3L; corto si W < 3L (por cada lado)",
@@ -576,12 +597,17 @@ registra(Calculadora(
 
 def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = "300 K",
                             ancho_neutro: str | None = None, d: str | None = None,
-                            l_difusion: str | None = None):
+                            l_difusion: str | None = None, *, vt: str | None = None,
+                            area: str | None = None):
     """Carga almacenada, resistencia dinámica y capacidad de difusión.
 
     Con ``ancho_neutro`` (W′) y ``d`` (D de los minoritarios) se decide diodo
     corto o largo comparando W′ con ``l_difusion`` (L): en el corto, τF es el
     tiempo de tránsito ``τt = W′²/(2D)`` (§9.2.2); en el largo, la vida media.
+
+    ``vt``: kT/q del enunciado (si no, el de ``t``). ``area`` (diodo corto): perfil lineal de
+    minoritarios ``I = qAD·Δp(0)/W′``: exceso en el borde ``p_borde``, velocidad de inyección
+    ``v_borde = I/(qAΔp(0))`` y flujo que llega al contacto ``flujo_contacto = I/(qA)``.
     """
     calc = CALC["CI-CALC-capacidad-difusion"]
     regimen = "largo"
@@ -610,8 +636,24 @@ def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = 
     if min(tau, If, N) <= 0:
         raise EntradaInvalida("τF, IF y n deben ser > 0")
     tr = Traza()
+    VT_dato = _q(vt, "V", "kT/q") if vt is not None else None
+    if VT_dato is not None and VT_dato <= 0:
+        raise EntradaInvalida("kT/q > 0")
+    perfil = {}
+    if area is not None:
+        if regimen != "corto":
+            raise EntradaInvalida("el perfil por el área solo se calcula en el diodo corto (W′ y D)")
+        A = _leer(area, "area", "A")
+        if A <= 0:
+            raise EntradaInvalida("A > 0")
+        with con_precision():
+            p0 = If * wn / (Q_C * A * dd)
+            perfil = {"p_borde": p0, "v_borde": If / (Q_C * A * p0), "flujo_contacto": If / (Q_C * A)}
+            # segundo camino: la carga del triángulo q·A·p0·W′/2 es I·τt
+            if not _cerca(Q_C * A * p0 * wn / 2, If * wn * wn / (2 * dd), Decimal("1e-20")):
+                raise EntradaInvalida("perfil incoherente con τt (no debería ocurrir)")
     with con_precision():
-        vt = K_B * T / Q_C
+        vt = VT_dato if VT_dato is not None else K_B * T / Q_C
         q = If * tau
         rd = N * vt / If
         cd = tau / rd
@@ -630,7 +672,7 @@ def calc_capacidad_difusion(tau_f: str | None, i_f: str, n: str = "1", t: str = 
         ok = _cerca(dq, cd, Decimal("1e-12")) and _cerca(cd * rd, tau, Decimal("1e-24"))
     det = "C_d = dQ/dV numérica y C_d·r_d = τ_F cuadran" if ok else "DIFIERE"
     return _res(calc, "C_d = τ_F/r_d", {"Q": q, "rd": rd, "Cd": cd, "VT": vt,
-                                         "tauF": tau, "regimen": regimen},
+                                         "tauF": tau, "regimen": regimen, **perfil},
                 f"τF={tau_f}, IF={i_f}", tr, ok, det, "F",
                 hipotesis=("inyección baja",
                            "diodo corto: τF = τt = W′²/(2D)" if regimen == "corto"
@@ -824,7 +866,7 @@ def calc_led_serie(vs: str, vf: str, i_f: str, serie: str = "E24"):
 # ---------------------------------------------------------------------------
 
 registra(Calculadora(
-    "CI-CALC-umbral-mos", "dispositivos", "Umbral del MOS: φ_F, C_ox, γ y V_T(V_SB)",
+    "CI-CALC-umbral-mos", "dispositivos", "Umbral del MOS: φ_F, C_ox, γ y V_T(V_SB), V_SB de cualquier signo",
     (("NA", "cm-3|m-3"), ("tox", "nm"), ("VSB", "V"), ("VFB", "V"), ("T", "K")),
     ("phiF", "Cox", "gamma", "Vt0", "Vt"),
     "φ_F = V_T ln(N_A/n_i); γ = √(2qε_sN_A)/C_ox; V_T = V_FB + 2φ_F + γ√(2φ_F+V_SB)",
@@ -841,12 +883,17 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
     VSB = _q(vsb, "V", "VSB")
     T = _temperatura(t, "T")
     NI = _ni(ni)
-    if NA <= 0 or Tox <= 0 or VSB < 0:
-        raise EntradaInvalida("NA > 0, tox > 0 y VSB ≥ 0")
+    if NA <= 0 or Tox <= 0:
+        raise EntradaInvalida("NA > 0 y tox > 0")
     tr = Traza()
     with con_precision():
         vt = K_B * T / Q_C
         phi_f = vt * (NA / NI).ln()
+    # 2026-11-28: V_SB < 0 (sustrato en directa respecto a la fuente) baja el umbral; vale mientras
+    # 2φ_F + V_SB > 0 (antes se rechazaba todo V_SB < 0)
+    if 2 * phi_f + VSB <= 0:
+        raise EntradaInvalida(f"2φ_F + V_SB = {2 * phi_f + VSB} V ≤ 0: fuera del modelo de vaciamiento")
+    with con_precision():
         cox = EPS_OX * EPS0 / Tox
         eps_s = EPS_SI * EPS0
         gamma = decimal_sqrt(2 * Q_C * eps_s * NA) / cox
@@ -861,7 +908,8 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
                  motivo="γ mide cuánto cambia el umbral con la carga de vaciamiento del sustrato")
         tr.anade("umbral", "V_T = V_FB + 2φ_F + γ·√(2φ_F + V_SB)",
                  despues=f"V_T0 = {vt0} V; V_T({VSB} V) = {vt_t} V",
-                 motivo="con V_SB > 0 hace falta más carga de vaciamiento: sube el umbral (efecto cuerpo)")
+                 motivo=("con V_SB > 0 hace falta más carga de vaciamiento: sube el umbral (efecto cuerpo)"
+                         if VSB >= 0 else "con V_SB < 0 (directa) hace falta menos carga: baja el umbral"))
     # segundo camino: la puerta que produce ψ_s = 2φ_F + V_SB, resolviendo ψ_s(V_GB) por bisección
     with con_precision():
         qd = lambda psi: decimal_sqrt(2 * Q_C * eps_s * NA * psi)
@@ -882,6 +930,117 @@ def calc_umbral_mos(na: str, tox: str, vsb: str = "0 V", vfb: str | None = None,
                  "dVt": vt_t - vt0},
                 f"NA={na}, tox={tox}, VSB={vsb}", tr, ok, det, "V",
                 hipotesis=("sustrato uniforme", "sin carga de óxido", "puerta n⁺-poli por defecto"))
+
+
+def _cox(txt: str) -> Decimal:
+    """C_ox en F/m² a partir de «2.3e-7 F/cm2», «2.3e-3 F/m2» o un número en F/m²."""
+    import re
+    m = re.fullmatch(r"\s*([+-]?\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?)\s*(F/cm2|F/cm²|F/m2|F/m²)?\s*", str(txt))
+    if not m:
+        raise EntradaInvalida(f"C_ox: «{str(txt)[:30]}»; escribe p. ej. «2.3e-7 F/cm2»")
+    v = Decimal(m.group(1).replace(",", "."))
+    if m.group(2) and "cm" in m.group(2):
+        v = v * Decimal(10000)
+    return _positivo(v, "C_ox")
+
+
+registra(Calculadora(
+    "CI-CALC-mos-vaciamiento", "dispositivos", "Vaciamiento bajo la puerta del MOS: φ_s y x_d(V_GB)",
+    (("Cox", "F/cm2|F/m2"), ("gamma", "V^1/2"), ("V", "V"), ("eps_s", "1")),
+    ("phis", "xd"),
+    "V_GB − V_FB = φ_s + γ√φ_s; x_d = (ε_s/C_ox)·(√(1 + 4(V_GB−V_FB)/γ²) − 1)",
+    "aproximación de vaciamiento, sin inversión (φ_s < 2φ_F), sustrato uniforme",
+    "bisección de φ_s en V = φ_s + γ√φ_s y x_d = 2ε_s√φ_s/(γ·C_ox)", "DE"))
+
+
+def calc_mos_vaciamiento(cox: str, gamma: str, v: str, eps_s: str | None = None, *,
+                         vfb: str | None = None):
+    """Profundidad de vaciamiento bajo la puerta con ``v`` = V_GB − V_FB > 0 (vaciamiento), a
+    partir de C_ox y γ (los datos que suele dar un examen). No comprueba la inversión: φ_s < 2φ_F
+    queda como hipótesis (sin N_A no se conoce φ_F).
+
+    Con ``vfb`` (2026-11-29), ``v`` es V_GB y el motor resta V_FB."""
+    calc = CALC["CI-CALC-mos-vaciamiento"]
+    C = _cox(cox)
+    G = _positivo(_num(gamma, "γ"), "γ")
+    V = _q(v, "V", "V_GB" if vfb is not None else "V_GB − V_FB")
+    if vfb is not None:
+        V = V - _q(vfb, "V", "V_FB")
+    E = (_positivo(_num(eps_s, "ε_s"), "ε_s") if eps_s is not None else EPS_SI) * EPS0
+    if V <= 0:
+        raise EntradaInvalida("V_GB − V_FB ≤ 0: no hay vaciamiento (acumulación o banda plana)")
+    tr = Traza()
+    with con_precision():
+        raiz = decimal_sqrt(1 + 4 * V / (G * G))
+        xd = E / C * (raiz - 1)
+        phis = ((raiz - 1) * G / 2) ** 2
+        tr.anade("vaciamiento", "V_GB − V_FB = φ_s + γ√φ_s ⇒ √φ_s = (γ/2)(√(1 + 4V/γ²) − 1)",
+                 despues=f"φ_s = {phis} V", motivo="en vaciamiento la caída en el óxido es γ√φ_s")
+        tr.anade("xd", "x_d = (ε_s/C_ox)(√(1 + 4V/γ²) − 1)", despues=f"x_d = {xd} m",
+                 motivo="x_d = √(2ε_sφ_s/(qN_A)) con qN_A = γ²C_ox²/(2ε_s)")
+        lo, hi = Decimal(0), V
+        for _ in range(200):
+            mid = (lo + hi) / 2
+            if mid + G * decimal_sqrt(mid) < V:
+                lo = mid
+            else:
+                hi = mid
+        phi2 = (lo + hi) / 2
+        xd2 = 2 * E * decimal_sqrt(phi2) / (G * C)
+        ok = _cerca(phi2, phis, Decimal("1e-20")) and _cerca(xd2, xd, Decimal("1e-20"))
+    return _res(calc, "x_d = (ε_s/C_ox)(√(1 + 4(V_GB−V_FB)/γ²) − 1)", {"phis": phis, "xd": xd},
+                f"Cox={cox}, γ={gamma}, V_GB−V_FB={v}", tr, ok,
+                "φ_s por bisección coincide" if ok else "DIFIERE", "V/m",
+                hipotesis=("vaciamiento sin inversión (φ_s < 2φ_F)", "sustrato uniforme"))
+
+
+registra(Calculadora(
+    "CI-CALC-vt-cuerpo", "dispositivos", "Efecto cuerpo: V_T(V_BS) con V_T0, γ y 2φ_F",
+    (("VT0", "V"), ("gamma", "V^1/2"), ("2phiF", "V"), ("VBS", "V")),
+    ("Vt", "dVt"),
+    "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F)) (NMOS; V_BS > 0 en directa baja el umbral)",
+    "aproximación de vaciamiento, 2φ_F − V_BS > 0, sustrato uniforme",
+    "tensión de puerta que da ψ_s = 2φ_F − V_BS con V_FB = V_T0 − 2φ_F − γ√(2φ_F), por bisección", "DE"))
+
+
+def calc_vt_cuerpo(vt0: str, gamma: str, phi2: str, vbs: str):
+    """Umbral con efecto cuerpo para cualquier signo de V_BS (NMOS) a partir de V_T0, γ y 2φ_F."""
+    calc = CALC["CI-CALC-vt-cuerpo"]
+    VT0 = _q(vt0, "V", "V_T0")
+    G = _positivo(_num(gamma, "γ"), "γ")
+    P2 = _positivo(_q(phi2, "V", "2φ_F"), "2φ_F")
+    VBS = _q(vbs, "V", "V_BS")
+    if P2 - VBS <= 0:
+        raise EntradaInvalida(f"2φ_F − V_BS = {P2 - VBS} V ≤ 0: fuera del modelo de vaciamiento")
+    tr = Traza()
+    with con_precision():
+        vt = VT0 + G * (decimal_sqrt(P2 - VBS) - decimal_sqrt(P2))
+        tr.anade("cuerpo", "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F))",
+                 despues=f"V_T = {vt} V (ΔV_T = {vt - VT0} V)",
+                 motivo=("con V_BS > 0 (directa) hace falta menos carga de vaciamiento: baja el umbral"
+                         if VBS > 0 else "con V_BS < 0 (inversa) sube el umbral"))
+        vfb = VT0 - P2 - G * decimal_sqrt(P2)
+        objetivo = P2 - VBS
+        lo, hi = vfb - 10, vfb + 10 + objetivo + G * decimal_sqrt(objetivo)
+        for _ in range(250):          # V_GB que lleva ψ_s a 2φ_F − V_BS
+            mid = (lo + hi) / 2
+            lo_p, hi_p = Decimal(0), objetivo * 2 + 10
+            for _ in range(200):
+                m2 = (lo_p + hi_p) / 2
+                if vfb + m2 + G * decimal_sqrt(m2) < mid:
+                    lo_p = m2
+                else:
+                    hi_p = m2
+            if (lo_p + hi_p) / 2 < objetivo:
+                lo = mid
+            else:
+                hi = mid
+        vt2 = (lo + hi) / 2 + VBS                  # V_GS = V_GB + V_BS
+        ok = _cerca(vt2, vt, Decimal("1e-15"))
+    return _res(calc, "V_T = V_T0 + γ(√(2φ_F − V_BS) − √(2φ_F))", {"Vt": vt, "dVt": vt - VT0},
+                f"VT0={vt0}, γ={gamma}, 2φF={phi2}, VBS={vbs}", tr, ok,
+                "V_GB por bisección coincide" if ok else "DIFIERE", "V",
+                hipotesis=("NMOS", "aproximación de vaciamiento"))
 
 
 # ---------------------------------------------------------------------------
@@ -948,7 +1107,9 @@ def calc_mos_q_rs(vdd: str, rg1: str, rg2: str, rd: str, rs: str, k: str, vt: st
         det = f"FUERA DE RANGO: V_DS < V_GS − V_T ⇒ tríodo; la hipótesis de saturación falla ({det})"
     return _res(calc, "K·R_S²·I_D² − (2K·R_S(V_G−V_T)+1)·I_D + K(V_G−V_T)² = 0",
                 {"VG": vg, "raices": info, "ID": i_d, "VGS": vgs, "VDS": vds, "region": region,
-                 "gm": gm, "descartada": [x for x in info if not x["valida"]]},
+                 "gm": gm, "descartada": [x for x in info if not x["valida"]],
+                 # 2026-11-29: lo que entrega la fuente (divisor de puerta + drenador)
+                 "I_fuente": VDD / (R1 + R2) + i_d},
                 f"VDD={vdd}, RG1={rg1}, RG2={rg2}, RD={rd}, RS={rs}, K={k}, Vt={vt}", tr, ok, det,
                 "A", hipotesis=("saturación", "λ = 0", "corriente de puerta nula"))
 
@@ -1045,16 +1206,36 @@ registra(Calculadora(
     "profunda con N = n y U_T = V_T", "DE"))
 
 
-def calc_mos_subumbral(i0: str, vgs: str, vt: str, n: str = "1.5", vt_termica: str = "0.025852 V"):
-    """§9.5.2: la rama exponencial de corte, ``I_D = I0·e^{(V_GS−V_t)/(n·V_T)}``."""
+def calc_mos_subumbral(i0: str | None, vgs: str, vt: str, n: str = "1.5", vt_termica: str = "0.025852 V", *,
+                       w: str | None = None, l: str | None = None, mu: str | None = None, cox: str | None = None,
+                       vdd: str | None = None):
+    """§9.5.2: la rama exponencial de corte, ``I_D = I0·e^{(V_GS−V_t)/(n·V_T)}``.
+
+    2026-11-30: ``I0`` puede salir de la geometría y el proceso, como en los apuntes de 6.012:
+    I0 = (W/L)·μ·C*ox·(n − 1)·V_T² (``w``, ``l``, ``mu`` en cm²/V·s o m²/V·s, ``cox`` en F/cm² o F/m²;
+    ``i0=None``). Con ``vdd``, también la potencia estática P = I_D·V_DD."""
     from decimal import localcontext
 
     from academic_core.domain.circuits.mna.mosfet import MOSParams, mos_operating_point
     calc = CALC["CI-CALC-mos-subumbral"]
-    I0 = _q(i0, "A", "I0")
     Vgs, Vt = _q(vgs, "V", "VGS"), _q(vt, "V", "Vt")
     N = _num(n, "n")
     VT = _q(vt_termica, "V", "V_T")
+    geometria = (w, l, mu, cox)
+    if i0 is None:
+        if any(x is None for x in geometria):
+            raise EntradaInvalida("sin I0 hay que dar W, L, μ y C*ox")
+        from academic_core.domain.circuits.circuits.semiconductores import _leer
+        W, Lc = _leer(w, "longitud", "W"), _leer(l, "longitud", "L")
+        Mu, Cx = _leer(mu, "movilidad", "μ"), _leer(cox, "capacidad_area", "C*ox")
+        if min(W, Lc, Mu, Cx) <= 0 or N <= 1:
+            raise EntradaInvalida("W, L, μ, C*ox > 0 y n > 1 (con n = 1 el prefactor (n − 1) se anula)")
+        with con_precision():
+            I0 = W / Lc * Mu * Cx * (N - 1) * VT * VT
+    else:
+        if any(x is not None for x in geometria):
+            raise EntradaInvalida("da I0 o la geometría (W, L, μ, C*ox), no las dos cosas")
+        I0 = _q(i0, "A", "I0")
     if I0 <= 0 or VT <= 0 or Vt <= 0:
         raise EntradaInvalida("I0 > 0, V_t > 0 y V_T > 0")
     if N < 1:
@@ -1096,9 +1277,17 @@ def calc_mos_subumbral(i0: str, vgs: str, vt: str, n: str = "1.5", vt_termica: s
     if (Vt - Vgs) < 4 * N * VT:
         avisos = ("V_GS a menos de 4·n·V_T del umbral: es inversión moderada, donde ni la "
                   "exponencial ni el modelo cuadrático valen (el EKV sí)",)
+    P = None
+    if vdd is not None:
+        Vdd = _q(vdd, "V", "VDD")
+        if Vdd <= 0:
+            raise EntradaInvalida("VDD > 0")
+        with con_precision():
+            P = i_d * Vdd
     return _res(calc, "I_D = I0·e^{(V_GS−V_t)/(n·V_T)}",
-                {"ID": i_d, "S": S, "gm": gm, "gm_ID": gm_id, "decadas_bajo_Vt": decadas},
-                f"I0={i0}, VGS={vgs}, Vt={vt}, n={n}, VT={vt_termica}", tr, ok, det, "A",
+                {"ID": i_d, "S": S, "gm": gm, "gm_ID": gm_id, "decadas_bajo_Vt": decadas, "I0": I0, "P": P},
+                f"I0={i0 if i0 is not None else 'de W/L, μ, C*ox'}, VGS={vgs}, Vt={vt}, n={n}, VT={vt_termica}",
+                tr, ok, det, "A",
                 hipotesis=("V_GS < V_t", "V_DS ≫ V_T (el factor 1 − e^{−V_DS/V_T} ≈ 1)",
                            "I0 dado: no se ajusta a la rama cuadrática") + avisos)
 
@@ -1328,3 +1517,69 @@ __all__ = [
     "calc_capacidad_difusion", "calc_zener_peor_caso", "calc_led_serie", "calc_umbral_mos",
     "calc_mos_q_rs", "calc_mos_ron", "calc_mos_subumbral", "calc_mos_gmb", "calc_mos_diseno", "calc_linealizacion",
 ]
+
+
+# ---------------------------------------------------------------------------
+# 2026-11-29: escalado de r_d y C_d de un diodo ideal muy asimétrico (base corta)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-escalado-diodo", "dispositivos", "Escalado de r_d y C_d al cambiar área, dopado o espesor",
+    (("rd", "ohm"), ("Cd", "F"), ("cambio", "txt"), ("factor", "1"), ("a_igual", "txt")),
+    ("rd", "Cd", "I_relativa", "tau_relativa"),
+    "diodo ideal dominado por el lado poco dopado y de base corta: I_S ∝ A·n_i²·D/(N·W′), τ_t = W′²/(2D); "
+    "r_d = V_T/I, C_d = τ_t·I/V_T",
+    "C_d de difusión dominante (la de vaciamiento despreciable); base corta (W′ ≪ L); inyección baja",
+    "calc_is_diodo + calc_capacidad_difusion con un diodo físico sembrado y escalado", "DE"))
+
+
+def calc_escalado_diodo(rd: str, cd: str, cambio: str, factor: str, a_igual: str):
+    """r_d y C_d del diodo modificado (área, dopado del lado poco dopado o su espesor por ``factor``),
+    polarizado a la misma ``corriente`` o a la misma ``tension`` que el original."""
+    calc = CALC["CI-CALC-escalado-diodo"]
+    RD, CD = _q(rd, "ohm", "r_d"), _q(cd, "F", "C_d")
+    F = _num(factor, "factor")
+    cambio, a_igual = cambio.strip().lower(), a_igual.strip().lower().replace("ó", "o")
+    if cambio not in ("area", "área", "dopado", "espesor") or a_igual not in ("corriente", "tension"):
+        raise EntradaInvalida("cambio: area, dopado o espesor; a_igual: corriente o tension")
+    if min(RD, CD, F) <= 0:
+        raise EntradaInvalida("r_d, C_d y el factor deben ser > 0")
+    cambio = "area" if cambio == "área" else cambio
+    tr = Traza()
+    with con_precision():
+        # I_S ∝ A/(N·W′); τ_t ∝ W′²
+        k_is = {"area": F, "dopado": 1 / F, "espesor": 1 / F}[cambio]
+        k_tau = F * F if cambio == "espesor" else Decimal(1)
+        k_i = k_is if a_igual == "tension" else Decimal(1)
+        rd_n = RD / k_i
+        cd_n = CD * k_tau * k_i
+        tr.anade("escalado", "I_S ∝ A·n_i²·D/(N·W′); τ_t = W′²/(2D); r_d = V_T/I; C_d = τ_t/r_d",
+                 despues=f"I × {k_i}, τ_t × {k_tau}: r_d = {rd_n} Ω, C_d = {cd_n} F",
+                 motivo="a igual tensión la corriente sigue a I_S; a igual corriente r_d no cambia")
+    # segundo camino: un diodo físico sembrado (sus valores no importan: solo los cocientes)
+    # muy asimétrico de verdad: el término del lado n+ queda en ~1e-11 del total
+    base = dict(dn="10 cm2/s", dp="10 cm2/s", ln="100 um", lp="1 cm", na="1e17 cm^-3", nd="1e24 cm^-3",
+                area="1e-8 cm2", wp="1 um", wn="1 cm")
+    mod = dict(base)
+    if cambio == "area":
+        mod["area"] = f"{Decimal('1e-8') * F} cm2"
+    elif cambio == "dopado":
+        mod["na"] = f"{Decimal('1e17') * F} cm^-3"
+    else:
+        mod["wp"] = f"{F} um"
+    def corriente(d):
+        return calc_is_diodo(d["dn"], d["dp"], d["ln"], d["lp"], d["na"], d["nd"], d["area"],
+                             ni="1e10 cm^-3", wp=d["wp"], wn=d["wn"], v="0.6 V").valor["I"]
+    i0, i1 = corriente(base), corriente(mod)
+    i_rel = i1 / i0 if a_igual == "tension" else Decimal(1)
+    c0 = calc_capacidad_difusion(None, f"{i0} A", ancho_neutro=base["wp"], d=base["dn"])
+    c1 = calc_capacidad_difusion(None, f"{i0 * i_rel} A", ancho_neutro=mod["wp"], d=mod["dn"])
+    rd2 = RD * c1.valor["rd"] / c0.valor["rd"]
+    cd2 = CD * c1.valor["Cd"] / c0.valor["Cd"]
+    tol = Decimal("1e-8")
+    ok = abs(rd2 - rd_n) <= tol * rd_n and abs(cd2 - cd_n) <= tol * cd_n
+    det = f"diodo sembrado: r_d = {rd2} Ω, C_d = {cd2} F"
+    return _res(calc, "r_d = V_T/I, C_d = τ_t·I/V_T", {"rd": rd_n, "Cd": cd_n, "I_relativa": k_i, "tau_relativa": k_tau},
+                f"rd={rd}, Cd={cd}, {cambio} × {factor} a igual {a_igual}", tr, ok,
+                det if ok else "DIFIERE: " + det, "Ω/F",
+                hipotesis=("diodo ideal muy asimétrico", "base corta", "C_d de difusión dominante"))

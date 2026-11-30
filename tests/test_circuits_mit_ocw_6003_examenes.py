@@ -24,15 +24,20 @@ import sympy as sp
 
 from academic_core.domain.circuits.control.tf import make_tf, tf_to_zpk
 
-INVENTARIO = {
-    "S10q1 P1,P2a": "probado", "q1 P1": "probado", "q2 P1": "probado", "q3 P1": "probado", "F09q3 P1,P2": "probado",
-    "F09final P1a": "probado", "S10final P2 (polos)": "probado", "resto (figuras)": "no probado",
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»): las tres pruebas que quedan hacen la solucion
+# en la prueba (SymPy resuelve el diagrama de bloques y el diseno de C y D; la alfa = 2 de S10final P2 la deduce la solucion de |H(j5)| = 50
+# y la prueba la da al motor): son PARCIALES y no cuentan como resueltas. q3 P1 esta en ``..._mathlab_motor.py`` y S10final P2 en ``..._pdf_motor.py``.
+CATALOGO = {
+    "S10q1 P1": ("y(3) + 4y(1) = x; h = (1 - cos 2t)/4 u(t)", "PARCIAL: SymPy resuelve el diagrama de bloques en la prueba"),
+    "F09q3 P2": ("C = -1, D = 4", "PARCIAL: SymPy resuelve las condiciones de diseno en la prueba"),
+    "resto (figuras)": ("diagramas, formas de onda", "NO SOPORTADO: no transcrito"),
 }
+PARCIALES = {k for k, v in CATALOGO.items() if v[1].startswith("PARCIAL")}
 
 t, s = sp.symbols("t s")
 
 
-def test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso():
+def test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso_parcial():
     """s W = X - s Y, s^2 Y = W - 3 Y -> y''' + 4 y' = x; h(t) = (1/4)(1 - cos 2t) u(t) (impreso, comprobado en imagen)."""
     x, y = sp.symbols("X Y")
     w = sp.symbols("W")
@@ -48,7 +53,7 @@ def test_s10q1_p1_diagrama_de_bloques_y_respuesta_al_impulso():
     assert all(abs(float(p.re)) < 1e-8 for p in polos)
 
 
-def test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua():
+def test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua_parcial():
     """h = C d(t) + D e^{-2t} u(t): cero en s = 2 -> D = -4C; ganancia DC = 1 -> C = -1, D = 4 (impreso C = -1)."""
     C, Dd = sp.symbols("C D")
     sol = sp.solve([sp.Eq(-(2 * C + Dd) / C, 2), sp.Eq(C + Dd / 2, 1)], [C, Dd], dict=True)[0]
@@ -59,7 +64,5 @@ def test_f09q3_p2_diseno_ct_ceros_y_ganancia_en_continua():
     assert float(h.evaluate(D(0)).re) == pytest.approx(1.0)
 
 
-def test_s10final_p2_polos_menos_1_mas_menos_j_raiz_24():
-    """s^2 + 2 s + 25 = 0 -> s = -1 ± sqrt(1 - 25) = -1 ± j sqrt(24) (impreso); con el motor: polos de 1/(s^2 + 2s + 25)."""
-    polos = sorted((round(float(p.re), 9), round(float(p.im), 9)) for p in tf_to_zpk(make_tf([F(1)], [F(1), F(2), F(25)])).poles)
-    assert polos == [(-1.0, -round(24 ** 0.5, 9)), (-1.0, round(24 ** 0.5, 9))]
+def test_catalogo_cuenta_honestamente():
+    assert len(PARCIALES) == 2 and len(CATALOGO) == 3

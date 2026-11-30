@@ -7,6 +7,8 @@ El PDF se leyo en texto el 2026-11-16 (P1-P7 de las 7 p. visibles; P8-P10 no se 
 D = 3/4 + phi/120 m con Cm = 1e-10/(2 pi) F.
 A diferencia de ``test_circuits_mit_ocw_6013.py`` (que sustituye la formula impresa y comprueba), aqui el motor BARRE la linea (``input_impedance``) y localiza el maximo de
 corriente (Zin real < Z0) y el punto de adaptacion (Re Zin = Z0, Im > 0); phi se calcula del propio Gamma que da el motor.
+Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba»): la impedancia de carga, |Gamma|^2, el barrido, la
+biseccion y Cm los hace la prueba: P4 es PARCIAL (el motor no tiene «distancia al maximo de corriente» ni «adaptacion con elemento serie»).
 Tolerancia: 1e-3 m en distancias (el impreso redondea phi a la decima de grado).
 Limites: P1-P3, P5-P7 no tienen punto de entrada o son esquemas; P8-P10 no leidos.
 """
@@ -21,9 +23,9 @@ from academic_core.domain.circuits.math.decimal_complex import DecimalComplex as
 from academic_core.domain.circuits.rf import lines as L
 
 CATALOGO = {
-    "P4(a) F = 1/5": ("F = |Gamma|^2 = 1/5", "motor: rf.lines.reflection_coefficient"),
-    "P4(b) Dmin": ("3/8 + phi/240 m", "motor: rf.lines.input_impedance (barrido)"),
-    "P4(c) D y Cm": ("D = 3/4 + phi/120 m; Cm = 1e-10/(2 pi) F", "motor: rf.lines.input_impedance (barrido)"),
+    "P4(a) F = 1/5": ("F = |Gamma|^2 = 1/5", "PARCIAL: ZL = R + 1/(jwC) y |Gamma|^2 los calcula la prueba"),
+    "P4(b) Dmin": ("3/8 + phi/240 m", "PARCIAL: barrido y biseccion en la prueba"),
+    "P4(c) D y Cm": ("D = 3/4 + phi/120 m; Cm = 1e-10/(2 pi) F", "PARCIAL: barrido, biseccion y Cm = 1/(wX) en la prueba"),
     "P1-P3, P5-P7": ("capacitor con placa, linea con zeta variable, escalon en linea cortocircuitada", "NO SOPORTADO: figuras o sin calculadora"),
     "P8-P10": ("no leidos", "NO SOPORTADO: no leidos"),
 }
@@ -54,7 +56,7 @@ def _cruce(f, a, b):
     return (a + b) / 2
 
 
-def test_p4_a_potencia_reflejada():
+def test_p4_a_potencia_reflejada_parcial():
     assert abs(_gamma()) ** 2 == pytest.approx(1 / 5, abs=1e-9)                     # oficial: F = 1/5
 
 
@@ -63,7 +65,7 @@ def _barrido():
     return ds, [_zin(d) for d in ds]
 
 
-def test_p4_b_distancia_al_maximo_de_corriente():
+def test_p4_b_distancia_al_maximo_de_corriente_parcial():
     ds, zs = _barrido()
     cand = [i for i in range(len(ds) - 1) if zs[i].imag * zs[i + 1].imag < 0 and zs[i].real < Z0]
     d = _cruce(lambda x: _zin(x).imag, ds[cand[0]], ds[cand[0] + 1])
@@ -71,7 +73,7 @@ def test_p4_b_distancia_al_maximo_de_corriente():
     assert d == pytest.approx(3 / 8 + phi / 240, abs=1e-3)                          # oficial: Dmin = 3/8 + phi/240 m
 
 
-def test_p4_c_punto_de_adaptacion_y_condensador():
+def test_p4_c_punto_de_adaptacion_y_condensador_parcial():
     ds, zs = _barrido()
     cand = [i for i in range(len(ds) - 1) if (zs[i].real - Z0) * (zs[i + 1].real - Z0) < 0 and zs[i].imag > 0]
     d = _cruce(lambda x: _zin(x).real - Z0, ds[cand[0]], ds[cand[0] + 1])
@@ -83,6 +85,6 @@ def test_p4_c_punto_de_adaptacion_y_condensador():
 
 
 def test_catalogo_cuenta_honestamente():
-    ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
+    par = [k for k, x in CATALOGO.items() if x[1].startswith("PARCIAL")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (3, 2) and len(CATALOGO) == 5
+    assert (len(par), len(ns)) == (3, 2) and len(CATALOGO) == 5

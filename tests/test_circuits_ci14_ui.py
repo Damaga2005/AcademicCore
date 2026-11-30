@@ -47,7 +47,7 @@ def panel(qapp, core):
 def test_arranque_sin_resolucion(panel):
     assert not panel.btn_pregunta.isEnabled() and not panel.btn_guarda.isEnabled()
     assert panel.nivel.count() == 5 and panel.nivel.currentData() == "pasos"
-    assert panel.tabs.count() == 7
+    assert panel.tabs.count() == 8          # 2026-11-28: «Aplica tú el paso»
 
 
 def test_explicar_muestra_texto_sello_y_recorre_pasos_pintando_el_esquema(panel):

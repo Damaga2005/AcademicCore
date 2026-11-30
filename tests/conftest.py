@@ -67,8 +67,28 @@ def _symlink_works() -> bool:
         return False
 
 
+_LENTOS_MEDIDOS = os.path.join(os.path.dirname(__file__), "lentos_medidos.txt")
+
+
+def _lentos_medidos() -> frozenset[str]:
+    """Nodeids y ficheros de ``lentos_medidos.txt`` (2.ª columna; '#' comenta)."""
+    try:
+        with open(_LENTOS_MEDIDOS, encoding="utf-8") as fh:
+            return frozenset(
+                partes[1] for linea in fh
+                if not linea.startswith("#") and len(partes := linea.rstrip("\n").split("\t")) >= 2
+            )
+    except FileNotFoundError:
+        return frozenset()
+
+
+# tryfirst: la marca debe existir antes de que ``-m "not slow"`` deseleccione.
+@pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(session, config, items):
+    lentos = _lentos_medidos()
     for item in items:
+        if item.nodeid in lentos or item.nodeid.split("::", 1)[0] in lentos:
+            item.add_marker(pytest.mark.slow)
         if item.nodeid.endswith(CP1252_NODE) and sys.platform.startswith("linux"):
             item.add_marker(pytest.mark.xfail(
                 strict=True, reason=LINUX_LIBXML_REASON))

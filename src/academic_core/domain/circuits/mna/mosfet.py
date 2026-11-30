@@ -29,8 +29,9 @@ Physics (per DESIGN §6.1). With s = +1 (NMOS) / -1 (PMOS):
     saturation: Vov > 0, VDS >= Vov      -> ID = (Kp/2)*Vov^2*(1 + Lambda*VDS)
 
 ``ID`` is the signed channel current (entering the drain, leaving the
-source); gate and bulk draw no DC current. VDS <= 0 with Vov > 0 is routed
-to the triode branch (reverse conduction, symmetric evaluation).
+source); gate and bulk draw no DC current. VDS < 0 is evaluated with drain
+and source swapped (reverse conduction, symmetric evaluation as in SPICE
+level 1): ``ID(VGS, VDS, VSB) = -ID(VGD, -VDS, VDB)``.
 
 **EKV (CI-7/§7.4 «EKV simplificado (opc.)», ola 44).** With the string
 parameter ``Model = "EKV"`` the device uses the simplified long-channel EKV
@@ -335,6 +336,23 @@ def mos_operating_point(
             out = _ekv_operating_point(vgs, vds, vsb, p, ctx)
             if not all(v.is_finite() for v in out[1:]):
                 return None
+            if trace is not None:
+                trace.append((vgs, vds, vsb, out))
+            return out
+        if vds < 0:
+            # Simetría drenador-fuente (como SPICE nivel 1): con VDS < 0 conduce al revés y
+            # la «fuente» efectiva es el drenador. Se evalúa el dispositivo intercambiado y se
+            # pasan las derivadas al marco real: IDM(vgs, vds, vsb) = −IDM'(vgs − vds, −vds,
+            # vsb + vds). Antes se usaba la rama de tríodo con VDS < 0 tal cual: daba lo mismo
+            # con λ = 0 en tríodo inverso, pero con λ > 0 la corriente se anulaba en
+            # VDS = −1/λ (raíz espuria: un PMOS de subida llevaba la salida a 3·VDD) y con
+            # VGD > Vth > VGS lo daba en corte (regresión: tests/test_circuits_mos_simetria.py).
+            inv = mos_operating_point(vs, vg, vd, vb, p, ctx)
+            if inv is None:
+                return None
+            region, idm_i, gm_i, gds_i, gmb_i, vth_i, vov_i = inv
+            out = (region, ctx.minus(idm_i), ctx.minus(gm_i),
+                   ctx.subtract(ctx.add(gm_i, gds_i), gmb_i), ctx.minus(gmb_i), vth_i, vov_i)
             if trace is not None:
                 trace.append((vgs, vds, vsb, out))
             return out

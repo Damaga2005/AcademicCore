@@ -51,8 +51,13 @@ def _json(contenido: str, que: str) -> dict:
 
 def _valida_cuaderno(contenido: str) -> None:
     d = _json(contenido, "cuaderno")
-    if set(d) != _CUADERNO_KEYS:
+    # «diferencias» (CI-14, 2026-11-28: cambio de convención recalculado) es opcional: los
+    # cuadernos guardados antes no la llevan
+    if set(d) - {"diferencias"} != _CUADERNO_KEYS:
         raise EntradaInvalida("cuaderno: campos distintos de los esperados")
+    dif = d.get("diferencias", [])
+    if not isinstance(dif, list) or len(dif) > 50 or any(not isinstance(t, str) for t in dif):
+        raise EntradaInvalida("cuaderno: «diferencias» tiene que ser una lista de textos")
     if any(not isinstance(d[k], str) for k in _CUADERNO_TEXTOS):
         raise EntradaInvalida("cuaderno: los campos de texto tienen que ser texto")
     if not isinstance(d["verificado_cifras"], bool):

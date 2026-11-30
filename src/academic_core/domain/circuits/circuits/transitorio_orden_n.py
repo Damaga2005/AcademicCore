@@ -123,6 +123,35 @@ def permanente_de_todos(circuito: Circuit, traza: Traza) -> dict:
     return out
 
 
+def solucion_permanente(circuito: Circuit):
+    """2026-11-29: el régimen DC de un circuito con C y L (C abiertos, L en cortocircuito), con
+    todas sus tensiones de nodo y corrientes (de las L, por su fuente de 0 V sustituta, que se
+    devuelve con la ref de la bobina)."""
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+    dc = Circuit(f"{circuito.name}-permanente")
+    usados = {c.ref.upper() for c in circuito.components}
+    sust = {}
+    for c in circuito.components:
+        t = c.type.upper()
+        if t == "C":
+            continue
+        if t == "L":
+            k = 9200
+            while f"V{k}" in usados:
+                k += 1
+            usados.add(f"V{k}")
+            sust[f"V{k}"] = c.ref
+            dc.add(Component(f"V{k}", "V", Quantity(Decimal(0), parse_unit("V")),
+                             {"+": c.pins["1"], "-": c.pins["2"]}))
+        else:
+            dc.add(c)
+    dc.nets.update(circuito.nets)
+    sol = resolver_dc(dc).solucion
+    for v, l_ in sust.items():
+        sol.corrientes[l_] = sol.corrientes.pop(v)
+    return sol
+
+
 def _estados_en_s(circuito: Circuit, iniciales: dict, refs) -> tuple:
     """`X(s)` de cada almacenador pedido y las `V(s)` de los nodos usados."""
     _nodos, _f, matriz, rhs, indice, ref = LC._mna_en_s(circuito, iniciales, True)

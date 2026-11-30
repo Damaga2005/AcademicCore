@@ -747,6 +747,51 @@ class CircuitsService(CircuitsPersistence, CircuitsArchivos):
         self.backend: S.SimulationBackend = S.NullSimulationBackend()
         self._ngspice = None  # se descubre la primera vez que se contrasta (§B.6, CI-5)
 
+    # -- 2026-11-30: entrada única para resolver ejercicios y consultar teoría -------------
+    def resolver_ejercicio(self, circuito, pide, simbolos: dict | None = None, **kw) -> dict:
+        """Resuelve lo pedido de un circuito (netlist SPICE o ``Circuit``): ``{"respuestas", "pasos", "teoria",
+        "avisos", "texto"}``. Pedidos: ``V(n)``, ``V(a,b)``, ``I(R1)``, ``P(R1)``, ``Thevenin(a,b)``,
+        ``Norton(a,b)``, ``H(in,out)``, ``Z(a,b)``, ``EDO(in,out)``, ``Q`` (ver ``circuits.resolutor``)."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        r = R.resolver(circuito, pide, simbolos, **kw)
+        return {"respuestas": dict(r.respuestas), "pasos": list(r.pasos), "teoria": list(r.teoria),
+                "avisos": list(r.avisos), "texto": r.texto()}
+
+    def analisis_posibles(self, circuito) -> dict:
+        """Reconoce el circuito (netlist o ``Circuit``) y propone qué calcular: ``{"resumen", "tipo", "opciones":
+        [(grupo, descripción, pedido)…]}``, desde V(n) hasta ``PequenaSenal(entrada,salida)``."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        return R.analisis_posibles(circuito)
+
+    def resolver_enunciado(self, texto: str, conexiones: str, **kw) -> dict:
+        """El enunciado en texto (valores y lo que se pide) más las conexiones del esquema (``R1 a b``…)."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        r = R.resolver_enunciado(texto, conexiones, **kw)
+        return {"respuestas": dict(r.respuestas), "pasos": list(r.pasos), "teoria": list(r.teoria),
+                "avisos": list(r.avisos), "texto": r.texto()}
+
+    def teoria(self, tema: str, maximo: int = 6) -> list[dict]:
+        """Teoría del laboratorio sobre un tema o pregunta: ``[{titulo, explicacion, formula, validez,
+        comprobacion, origen}]``."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        return [vars(e).copy() if hasattr(e, "__dict__") else {
+            "titulo": e.titulo, "explicacion": e.explicacion, "formula": e.formula, "validez": e.validez,
+            "comprobacion": e.comprobacion, "origen": e.origen} for e in R.teoria(tema, maximo)]
+
+    def teoria_texto(self, tema: str, maximo: int = 6) -> str:
+        from academic_core.domain.circuits.circuits import resolutor as R
+        return R.teoria_texto(tema, maximo)
+
+    def calculadoras(self, consulta: str = "") -> list[tuple]:
+        """``[(id, título, entradas)]`` de las calculadoras que encajan con la consulta."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        return R.calculadoras(consulta)
+
+    def calcular(self, consulta: str, **datos):
+        """Ejecuta una calculadora por id o por tema (una sola coincidencia)."""
+        from academic_core.domain.circuits.circuits import resolutor as R
+        return R.calcular(consulta, **datos)
+
     # -- F15 UI helpers: widgets must not import domain.circuit (AI-002) ---
     def new_circuit(self, name: str) -> Circuit:
         return Circuit(name)

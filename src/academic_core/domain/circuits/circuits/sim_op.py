@@ -316,7 +316,8 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
     Desigualdades: diodo directa ⇔ Vd > 0; BJT con la unión «encendida» si
     su tensión ≥ `UMBRAL_UNION_BJT` (B–E y B–C con el signo de la
     polaridad); MOSFET corte ⇔ Vov = Vgs − Vth ≤ 0 (Vth con efecto cuerpo),
-    óhmica ⇔ Vds < Vov, saturación ⇔ Vds ≥ Vov; JFET corte ⇔ Vgs ≤ −Vp,
+    óhmica ⇔ Vds < Vov, saturación ⇔ Vds ≥ Vov, y con Vds < 0 (nivel 1)
+    las mismas desigualdades con D y S intercambiados (dispositivo simétrico); JFET corte ⇔ Vgs ≤ −Vp,
     óhmica ⇔ Vds < Vgs + Vp, saturación en otro caso (tensiones con el signo
     de la polaridad)."""
     from decimal import localcontext
@@ -355,6 +356,11 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                 vgs = s * (V(c.pins["G"]) - V(c.pins["S"]))
                 vds = s * (V(c.pins["D"]) - V(c.pins["S"]))
                 vsb = s * (V(c.pins["S"]) - V(c.pins["B"]))
+                inv = vds < 0 and p.model != "EKV"
+                if inv:       # dispositivo simétrico: con Vds < 0 el drenador hace de fuente
+                    vgs = s * (V(c.pins["G"]) - V(c.pins["D"]))
+                    vsb = s * (V(c.pins["D"]) - V(c.pins["B"]))
+                    vds = -vds
                 if p.model == "EKV":
                     # EKV: Vth = Vto + (N−1)·Vsb; débil ⇔ Vov ≤ 0; triodo ⇔ Vds < Vov/N
                     vth = p.Vto + (p.N - 1) * vsb
@@ -372,7 +378,8 @@ def hipotesis_region(circuito: Circuit, v: dict, disp: dict) -> list:
                     vov = vgs - vth
                     region = ("corte" if vov <= 0 else
                               "óhmica (triodo)" if vds < vov else "saturación")
-                    texto = (f"Vov = Vgs − Vth = {vgs:.6g} − {vth:.6g} = {vov:.6g} V"
+                    texto = (("Vds < 0: D y S intercambian su papel; " if inv else "")
+                             + f"Vov = Vgs − Vth = {vgs:.6g} − {vth:.6g} = {vov:.6g} V"
                              + ("" if vov <= 0 else
                                 f", Vds = {vds:.6g} V {'<' if vds < vov else '≥'} Vov"))
                 motor = _NOMBRE_FET.get(d["region"], d["region"])

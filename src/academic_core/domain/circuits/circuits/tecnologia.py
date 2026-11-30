@@ -219,6 +219,69 @@ def calc_nernst(e0: str | None = None, n: str = "1", t: str = "298.15 K", q: str
 
 
 registra(Calculadora(
+    "CI-CALC-pila-concentracion", "potencia",
+    "Pila de concentración M | M^{n+}(c_a) ‖ M^{n+}(c_c) | M: potencial y equilibrio por balance de materia",
+    (("c_anodo", "M"), ("c_catodo", "M"), ("n", "1"), ("T", "K"), ("V_anodo", "L"), ("V_catodo", "L")),
+    ("E_inicial", "E_equilibrio", "c_equilibrio", "avance_mol", "carga_C"),
+    "E = −(RT/nF)·ln(c_a/c_c); la pila funciona (ξ mol de M pasan a iones en el ánodo y se depositan en el cátodo) "
+    "hasta c_a + ξ/V_a = c_c − ξ/V_c, donde E = 0",
+    "actividades = concentraciones; volúmenes constantes (por defecto iguales); los electrodos no se agotan",
+    "bisección de E(ξ) = 0 sobre el avance ξ con la ecuación de Nernst", "PW"))
+
+
+def calc_pila_concentracion(c_anodo: str, c_catodo: str, n: str = "2", t: str = "298.15 K",
+                            v_anodo: str | None = None, v_catodo: str | None = None):
+    """Potencial inicial y estado de equilibrio de una pila de concentración (mismo par en las dos semiceldas).
+
+    Sin volúmenes se suponen iguales (es lo que hacen los libros cuando no los dan; queda en las hipótesis)."""
+    calc = CALC["CI-CALC-pila-concentracion"]
+    ca, cc = _num(c_anodo, "c_ánodo"), _num(c_catodo, "c_cátodo")
+    N, T = _num(n, "n"), _q(t, "K", "T")
+    if (v_anodo is None) != (v_catodo is None):
+        raise EntradaInvalida("da los dos volúmenes o ninguno")
+    Va = _num(v_anodo.replace("L", "").strip(), "V_ánodo") if v_anodo else Decimal(1)
+    Vc = _num(v_catodo.replace("L", "").strip(), "V_cátodo") if v_catodo else Decimal(1)
+    if min(ca, cc, N, T, Va, Vc) <= 0 or N != N.to_integral_value():
+        raise EntradaInvalida("concentraciones, volúmenes y T > 0; n entero > 0")
+    tr = Traza()
+    with con_precision():
+        kt = R_GAS * T / (N * F_FARADAY)
+        E0 = -kt * (ca / cc).ln()
+        # balance: ca + ξ/Va = cc − ξ/Vc ⇒ ξ = (cc − ca)/(1/Va + 1/Vc)
+        xi = (cc - ca) / (1 / Va + 1 / Vc)
+        ceq = ca + xi / Va
+        carga = N * F_FARADAY * abs(xi)
+        tr.anade("inicial", "E = −(RT/nF)·ln(c_a/c_c)", despues=f"E = {E0} V",
+                 motivo="mismo E° en las dos semiceldas: solo cuenta el cociente de concentraciones")
+        tr.anade("equilibrio", "c_a + ξ/V_a = c_c − ξ/V_c", despues=f"ξ = {xi} mol, c = {ceq} M, E = 0 V",
+                 motivo="la pila deja de dar tensión cuando las dos concentraciones se igualan")
+        # segundo camino: bisección de E(ξ) = 0 con Nernst
+        # se ancla en ξ = 0, donde E tiene el signo de E inicial, y se busca el cambio de signo hacia ξ
+        e = lambda x: -kt * ((ca + x / Va) / (cc - x / Vc)).ln()   # noqa: E731
+        a, b, signo = Decimal(0), xi * 2, E0 > 0
+        if xi == 0:
+            a = b = Decimal(0)
+        for _ in range(200):
+            m = (a + b) / 2
+            if abs(cc - m / Vc) == 0 or (cc - m / Vc) < 0 or (ca + m / Va) <= 0:
+                b = m
+                continue
+            if (e(m) > 0) == signo and e(m) != 0:
+                a = m
+            else:
+                b = m
+        ok = _cerca((a + b) / 2, xi, Decimal("1e-40"))
+    if ca == cc:
+        tr.anade("aviso", "c_a = c_c", despues="ya está en equilibrio", motivo="E = 0 desde el principio")
+    return _res(calc, "E = −(RT/nF)·ln(c_a/c_c)",
+                {"E_inicial": E0, "E_equilibrio": Decimal(0), "c_equilibrio": ceq, "avance_mol": xi,
+                 "carga_C": carga}, f"c_a={c_anodo}, c_c={c_catodo}, n={n}", tr, ok,
+                "bisección de E(ξ) = 0 con Nernst sobre el avance", "V",
+                hipotesis=("actividades = concentraciones",
+                           "volúmenes iguales" if v_anodo is None else "volúmenes dados"))
+
+
+registra(Calculadora(
     "CI-CALC-bateria-thevenin", "potencia", "Batería: modelo de Thévenin R0 + R1‖C1 con V_oc(SOC)",
     (("Q", "Ah"), ("R0", "ohm"), ("R1", "ohm"), ("C1", "F"), ("perfil", "lista (I, Δt en s)"), ("SOC0", "1"),
      ("Voc_lleno", "V"), ("Voc_vacio", "V"), ("E0", "V"), ("n", "1"), ("T", "K"), ("celdas", "1"), ("V_RC0", "V")),

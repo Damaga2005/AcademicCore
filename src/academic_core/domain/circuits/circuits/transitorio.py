@@ -133,6 +133,102 @@ class SolucionTransitorio:
         """False si algún tramo se antitransformó por la vía numérica."""
         return all(tr.exacto for tr in self.tramos)
 
+    def amplitud(self, tramo: int) -> Fraction:
+        """2026-11-29: x∞ − x(t_ini⁺) del tramo ``tramo`` (primer orden)."""
+        tr = self.tramos[tramo]
+        if tr.xinf is None:
+            raise EntradaInvalida("el tramo no tiende a un valor final")
+        return tr.xinf - Fraction(tr.x0)
+
+    def tension(self, circuito: Circuit, tramo: int, nodo: str, en: str = "inicio",
+                modelos: dict | None = None) -> Fraction:
+        """La tensión de ``nodo`` (ver :meth:`sonda`)."""
+        return Fraction(self.sonda(circuito, tramo, en, modelos).tensiones.get(nodo, 0))
+
+    def corriente(self, circuito: Circuit, tramo: int, ref: str, en: str = "inicio") -> Fraction:
+        """La corriente del elemento ``ref`` (del pin 1 al 2; ver :meth:`sonda`)."""
+        return Fraction(self.sonda(circuito, tramo, en).corrientes[ref])
+
+    def sonda(self, circuito: Circuit, tramo: int, en: str = "inicio", modelos: dict | None = None):
+        """2026-11-29: la solución del circuito del tramo ``tramo`` (``circuito``) en ``t_ini⁺``
+        (``en="inicio"``) o en régimen (``"inf"``): el almacenador se sustituye por una fuente con su
+        estado (C → V = v_C, L → I = i_L) y se resuelve el circuito resistivo exacto. Con diodos,
+        ``modelos`` (``ref → ModeloDiodo``) y el estado del tramo (``tramo.estados``): ON → su
+        modelo (V_γ y R_s), OFF → abierto; sin ``modelos`` un diodo se rehúsa."""
+        from academic_core.domain.circuits.circuits.solver import resolver_dc
+        from academic_core.domain.circuits.units import Quantity, parse_unit
+        tr = self.tramos[tramo]
+        if en == "inicio":
+            x = Fraction(tr.x0)
+        elif en == "inf":
+            if tr.xinf is None:
+                raise EntradaInvalida("el tramo no tiende a un valor final")
+            x = tr.xinf
+        else:
+            raise EntradaInvalida(f"en = {en!r}: «inicio» o «inf»")
+        objetivo = next((c for c in circuito.components if c.ref == self.elemento), None)
+        if objetivo is None:
+            raise EntradaInvalida(f"{self.elemento} no está en el circuito del tramo")
+        usados = {c.ref.upper() for c in circuito.components}
+
+        def libre(letra: str) -> str:
+            k_ = 700
+            while f"{letra}{k_}" in usados:
+                k_ += 1
+            usados.add(f"{letra}{k_}")
+            return f"{letra}{k_}"
+        c2 = Circuit(f"{circuito.name}·sonda")
+        for c in circuito.components:
+            if c.ref == self.elemento:
+                continue
+            if c.type.upper() == "D":
+                est = (tr.estados or {}).get(c.ref)
+                md = (modelos or {}).get(c.ref)
+                if est is None or md is None:
+                    raise EntradaInvalida(f"{c.ref}: para sondear un tramo con diodos da sus modelos")
+                if est == "OFF":
+                    continue
+                vg = md.vgamma if md.kind != "IDEAL" else Fraction(0)
+                a, k_ = c.pins["A"], c.pins["K"]
+                if md.kind == "VGAMMA_RS" and md.rs:
+                    mid = f"{c.ref}_rs"
+                    c2.add(Component(libre("R"), "R", Quantity(Decimal(md.rs.numerator) / Decimal(md.rs.denominator),
+                                                            parse_unit("ohm")), {"1": mid, "2": k_}))
+                    k_ = mid
+                c2.add(Component(libre("V"), "V", Quantity(Decimal(vg.numerator) / Decimal(vg.denominator),
+                                                        parse_unit("V")), {"+": a, "-": k_}))
+                continue
+            c2.add(c)
+        d = Decimal(x.numerator) / Decimal(x.denominator)
+        if self.tipo == "C":
+            c2.add(Component(libre("V"), "V", Quantity(d, parse_unit("V")),
+                             {"+": objetivo.pins["1"], "-": objetivo.pins["2"]}))
+        else:                                    # i_L del pin 1 al 2: entra al circuito por el pin 2
+            c2.add(Component(libre("I"), "I", Quantity(d, parse_unit("A")),
+                             {"+": objetivo.pins["2"], "-": objetivo.pins["1"]}))
+        return resolver_dc(c2).solucion
+
+    def dual(self, tramo: int, en: str = "inicio") -> Fraction:
+        """2026-11-29: la magnitud **dual** del almacenador en un extremo del tramo ``tramo``
+        (0, 1…): i_C = (x∞ − x)/R_th para un condensador, v_L = R_th·(x∞ − x) para una bobina,
+        con ``en`` = ``"inicio"`` (t_ini⁺, x = x0) o ``"fin"`` (t_fin⁻, x = x(t_fin)). Solo tramos
+        de primer orden (con R_th); el resto, ``EntradaInvalida``. Exacta salvo la exponencial
+        de ``"fin"`` (50 cifras)."""
+        tr = self.tramos[tramo]
+        if tr.rth is None or tr.xinf is None:
+            raise EntradaInvalida("la magnitud dual solo está definida en tramos de primer orden")
+        if en == "inicio":
+            x = Fraction(tr.x0)
+        elif en == "fin":
+            if tr.t_fin is None:
+                raise EntradaInvalida("el último tramo no tiene fin")
+            x = Fraction(self.evalua(tr.t_fin))
+        else:
+            raise EntradaInvalida(f"en = {en!r}: «inicio» o «fin»")
+        if self.tipo == "C":
+            return (tr.xinf - x) / tr.rth
+        return tr.rth * (tr.xinf - x)
+
     def evalua(self, t) -> Decimal:
         """x(t) en el tramo que toca (Decimal 50 dígitos si hay subida)."""
         from academic_core.domain.circuits.circuits.contrato import (
@@ -351,6 +447,20 @@ def _reduce_tramos(tramos: list[Tramo], ref: str, estado: EstadoInicial,
     if previo is not None:
         est = EstadoInicial(estado.kind, estado.valor, previo.circuito)
     return _Reducidos(nuevos, est, [r.grupo for r in reds], texto, x_ref)
+
+
+def dual_de_tramo(tramo: "TramoResuelto", tipo: str) -> Fraction:
+    """2026-11-29: i_C(t_ini⁺) de un tramo de primer orden de un condensador (``tipo = "C"``) o
+    v_L(t_ini⁺) de una bobina (``"L"``): ``(x∞ − x0)/R_th`` o ``R_th·(x∞ − x0)``. Lo mismo que
+    :meth:`SolucionTransitorio.dual` para quien solo tiene el tramo."""
+    if tramo.rth is None or tramo.xinf is None:
+        raise EntradaInvalida("la magnitud dual solo está definida en tramos de primer orden")
+    d = tramo.xinf - Fraction(tramo.x0)
+    if tipo == "C":
+        return d / tramo.rth
+    if tipo == "L":
+        return tramo.rth * d
+    raise EntradaInvalida(f"tipo {tipo!r}: «C» o «L»")
 
 
 def solve_transitorio(tramos: list[Tramo], ref: str,

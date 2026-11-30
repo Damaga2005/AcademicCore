@@ -76,7 +76,7 @@ def _filtro(r, l, c, frecuencia):
     return abs(complex(float(ir.re), float(ir.im)) + complex(float(il.re), float(il.im)))
 
 
-def test_a10_filtro_de_entrada_valores_impresos_contra_el_solver_ac_del_motor():
+def test_a10_filtro_de_entrada_valores_impresos_contra_el_solver_ac_del_motor_parcial():
     """R = 1 ohm, C = 100/(R wsw) = 15,91 uF, L = 4 R^2 C = 63,7 uH (impresos): |iY/iX| a 1 MHz ≈ 0,01; Q0 = 1/2, wn = 3,14e4 rad/s."""
     wsw = 2 * math.pi * 1e6
     r, c = 1.0, 100 / (1.0 * wsw)
@@ -97,3 +97,14 @@ def _h(q0, w):
     s = 1j * w
     return abs((s + q0) / (q0 * s * s + s + q0))
 
+
+# Revision 2026-11-29 (regla «el motor resuelve el examen, la prueba solo comprueba», AGENTS.md regla 11):
+# valores impresos de la solucion dados al motor y aritmetica en la prueba: PARCIAL.
+CATALOGO_REGLA11 = {k: "PARCIAL" for k in (
+    'A10',
+)}
+PARCIALES = set(CATALOGO_REGLA11)
+
+
+def test_catalogo_regla11_cuenta_honestamente():
+    assert len(PARCIALES) == 1

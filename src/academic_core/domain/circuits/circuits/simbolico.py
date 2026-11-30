@@ -267,6 +267,29 @@ class InformeBarrido:
         return f"{len(self.puntos)} puntos · {self.comprobacion}"
 
 
+_RE_SIMBOLO = None
+
+
+def simbolo(sym) -> tuple:
+    """``"Rx"`` → ``(1, "Rx")``; ``"2*Rx"`` → ``(2, "Rx")``; ``"Rx/3"`` → ``(1/3, "Rx")``.
+
+    2026-11-29: un elemento puede valer un **múltiplo racional** de un símbolo (``2·Rx`` en la
+    figura de un examen). Cualquier otra forma se rehúsa (``ValueError``): no se adivina.
+    """
+    import re
+    global _RE_SIMBOLO
+    if _RE_SIMBOLO is None:
+        _RE_SIMBOLO = re.compile(r"^\s*(?:(\d+(?:\.\d+)?)\s*\*\s*)?([A-Za-z][A-Za-z0-9_]*)"
+                                 r"\s*(?:/\s*(\d+(?:\.\d+)?))?\s*$")
+    m = _RE_SIMBOLO.match(str(sym))
+    if not m:
+        raise ValueError(f"símbolo no reconocido: {sym!r} (se admite k*Nombre o Nombre/k)")
+    k = Fraction(m.group(1) or 1) / Fraction(m.group(3) or 1)
+    if k == 0:
+        raise ValueError(f"coeficiente nulo en {sym!r}")
+    return k, m.group(2)
+
+
 def _ohm(q: Quantity) -> Fraction:
     return Fraction(q.to_base())
 
@@ -710,13 +733,14 @@ def _excitado(circuito: Circuit, entrada: str, comun: str):
 
 def _valores_reales(circuito: Circuit, simbolos: dict | None) -> dict:
     """Símbolo -> valor (``Fraction`` en base) de R/L/C, ganancias E/G/H/F y razón de T."""
-    por_ref = {str(ref): str(sym) for ref, sym in (simbolos or {}).items()}
+    por_ref = {str(ref): simbolo(sym) for ref, sym in (simbolos or {}).items()}
     reales = {}
     for c in circuito.components:
         ref = str(c.ref)
         if (ref in por_ref and c.value is not None
                 and c.type.upper() in ("R", "L", "C", "E", "G", "H", "F", "T")):
-            reales[por_ref[ref]] = _ohm(c.value)
+            k, nombre = por_ref[ref]
+            reales[nombre] = _ohm(c.value) / k
     return reales
 
 
@@ -866,6 +890,15 @@ def _reduce(bordes: list, rp: str, rn: str, pasos: list):
 # El constructor transformado, resuelto por el motor exacto
 # --------------------------------------------------------------------------- #
 
+def _valor_sembrado(c: Component, simbolos: dict, valores: dict) -> Fraction:
+    """El valor de ``c`` en la comprobación: ``k·valor`` de su símbolo, o su número."""
+    if simbolos.get(c.ref):
+        k, nombre = simbolo(simbolos[c.ref])
+        if nombre in valores:
+            return k * valores[nombre]
+    return _ohm(c.value)
+
+
 def _resistivo(circuito: Circuit, simbolos: dict, valores: dict, s: Fraction,
                referencia: str, test=None):
     """El circuito transformado en un `s` real: resistencias, y las fuentes anuladas.
@@ -881,8 +914,7 @@ def _resistivo(circuito: Circuit, simbolos: dict, valores: dict, s: Fraction,
     for c in circuito.components:
         t = c.type.upper()
         if t in ("R", "L", "C"):
-            nombre = simbolos.get(c.ref)
-            v = valores[nombre] if nombre in valores else _ohm(c.value)
+            v = _valor_sembrado(c, simbolos, valores)
             z = s * v if t == "L" else (Fraction(1) / (s * v) if t == "C" else v)
             n += 1
             chk.add(Component(f"R{n}", "R", Quantity(_dec(z), ohm), dict(c.pins)))
@@ -890,8 +922,7 @@ def _resistivo(circuito: Circuit, simbolos: dict, valores: dict, s: Fraction,
             # Fuente dependiente o transformador: se conserva el control y la
             # ganancia (razón de espiras, en T) pasa a ser el número sembrado
             # (o su valor), en su unidad base (1, S u ohm).
-            nombre = simbolos.get(c.ref)
-            g = valores[nombre] if nombre in valores else _ohm(c.value)
+            g = _valor_sembrado(c, simbolos, valores)
             chk.add(Component(c.ref, t, Quantity(_dec(g), parse_unit(c.value.unit.base)),
                               dict(c.pins), dict(c.parameters)))
         elif t == "O":
@@ -1006,5 +1037,5 @@ __all__ = [
     "Paralelo", "Paso", "Producto", "PuntoBarrido", "Serie", "Suma",
     "TOLERANCIA_FASOR", "Valor", "barrido_frecuencia",
     "contraste_frecuencia", "equivalente_simbolico", "evalua",
-    "funcion_transferencia", "simbolos_de", "texto", "texto_de",
+    "funcion_transferencia", "simbolo", "simbolos_de", "texto", "texto_de",
 ]

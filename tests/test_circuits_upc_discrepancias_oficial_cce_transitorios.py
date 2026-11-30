@@ -25,7 +25,10 @@ CATALOGO = []
 def disc(clave, oficial, motor):
     def deco(fn):
         CATALOGO.append((clave, oficial, motor))
-        return pytest.mark.xfail(strict=True, reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
+        # raises=AssertionError (2026-11-29): un error de otro tipo (un nombre que ya no existe, una
+        # entrada rechazada) NO cuenta como «la discrepancia sigue»: falla la prueba
+        return pytest.mark.xfail(strict=True, raises=AssertionError,
+                                 reason=f"DISCREPANCIA {clave}: oficial {oficial}; {motor}")(fn)
     return deco
 
 
@@ -57,7 +60,8 @@ def test_1112_ic():
 
 
 @disc("11/12 P E_C(inf)", "300 uJ", "motor 133 uJ con I_G = 4 mA")
-def test_1112_e():
+def test_1112_e_parcial():
+    """PARCIAL: ½·C·v² lo calcula la prueba con el v_C(∞) del motor."""
     t = _p1112("4m")
     _redondeo(F(1, 2) * 150 * u * F(t.xinf) ** 2 / u, "300")
 
@@ -91,7 +95,7 @@ def test_1415_amplitud():
     md = {"D1": ModeloDiodo("D1", "VGAMMA_RS", F(7, 10), F(10))}
     s = solve_con_diodos([Tramo(carga, F(0), F(1)), Tramo(descarga, F(1), None)], "C1", md,
                          EstadoInicial("valor", F(0)), Traza())
-    _redondeo(-(F(6.3) - F(s.tramos[1].xinf)) * 1000, "3")
+    _redondeo(s.amplitud(1) * 1000, "3")                                         # x∞ − x(0⁺) del 2.º tramo, del motor
 
 
 def _dcp2(modelo):

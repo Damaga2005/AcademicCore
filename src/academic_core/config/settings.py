@@ -31,6 +31,9 @@ class AIConfig:
     ollama_host: str = "http://127.0.0.1:11434"
     model: str = ""  # empty = auto-detect, never hardcode a single model
     gemini_model: str = "gemini-3.5-flash-lite"
+    #: modelo con visión (p. ej. «qwen2.5vl», «llava») para leer el circuito de la figura de un ejercicio;
+    #: vacío = desactivado (no se llama a ningún modelo)
+    vision_model: str = ""
 
 
 @dataclass
@@ -87,6 +90,8 @@ class Settings:
             s.ai.ollama_host = env["OLLAMA_HOST"]
         if env.get("ACORE_MODEL"):
             s.ai.model = env["ACORE_MODEL"]
+        if env.get("ACORE_VISION_MODEL"):
+            s.ai.vision_model = env["ACORE_VISION_MODEL"]
         if env.get("ACORE_ONEDRIVE_FOLDER"):
             s.providers.onedrive_folder = env["ACORE_ONEDRIVE_FOLDER"]
             s.providers.onedrive_enabled = True

@@ -22,6 +22,7 @@ LLM_SCHEMA = "f12-tutor-response/1"
 DEFAULT_TIMEOUT_S = 30.0
 MAX_CONTEXT_CHARS = 8000
 MAX_RESPONSE_CHARS = 4000
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -32,10 +33,13 @@ class LLMRequest:
     schema_version: str = LLM_SCHEMA
     max_tokens: int = 800
     timeout_s: float = DEFAULT_TIMEOUT_S
+    images: tuple = ()          # bytes PNG/JPEG para modelos con visión
 
     def __post_init__(self) -> None:
         if len(self.context) > MAX_CONTEXT_CHARS:
             raise ValueError("context exceeds max size")
+        if sum(len(b) for b in self.images) > MAX_IMAGE_BYTES:
+            raise ValueError("images exceed max size")
 
 
 @dataclass(frozen=True)
@@ -84,8 +88,9 @@ class OllamaProvider:
                   f"{request.schema_version}. No prose outside the JSON.")
         started = time.monotonic()
         try:
+            extra = {"images": tuple(request.images)} if request.images else {}
             text = self._backend.generate(request.context, prompt,
-                                          timeout=request.timeout_s)
+                                          timeout=request.timeout_s, **extra)
         except (socket.timeout, TimeoutError):
             return LLMResponse(raw_text="", provider="ollama",
                                 model=self._backend.model, latency_ms=0,
