@@ -472,3 +472,46 @@ auxiliares, que se revisaron a mano): `docs/labs/CIRCUITS_REGLA11_AUDITORIA.md` 
 en 60 ficheros, los 60 revisados a mano** el 2026-11-29 (antes 470 en 42 de 67). `tests/test_tools_auditoria_regla11.py` exige que los
 revisados sigan sin señales. Los recuentos «con motor» de las secciones anteriores de esta página son históricos y **no** significan
 «resuelto por el motor».
+
+## Capacidades añadidas al motor para los «no soportado» con cifra oficial (2026-11-30)
+
+Objetivo: dar al motor lo que le faltaba para resolver apartados catalogados como NO SOPORTADO (o PARCIAL porque la prueba hacía
+parte del trabajo) que tienen enunciado en texto y cifra oficial. Cada capacidad lleva un segundo camino independiente y pruebas de
+dominio en `tests/test_circuits_capacidades_2026_11_30.py` (casos normales, fronteras, entradas inválidas, rechazos declarados;
+oráculos numpy/scipy y formas cerradas).
+
+| Capacidad nueva | Dónde | Segundo camino | Ejercicios oficiales que pasan a resolverse |
+|---|---|---|---|
+| Extremo global de x(t) y balance de energía de un transitorio (red sin fuentes; rehúsa si el último tramo no decae) | `transitorio_metricas.py` | energía de una red RLC con diodo contra ∫v²/R por scipy (prueba de dominio) | 6.622 PS0.1 Imax (900 y 450 V), E = 72,9 J, y t1 con `solve_con_diodos` sobre la figura |
+| RLC serie/paralelo: ω₀, α, ζ, Q, régimen, raíces | `calc_potencia_conmutada.calc_rlc` | Q = ω₀/Δω por bisección de media potencia | 6.622 PS0.1 Q = 0,34 y polos −8954/−56406 |
+| Corriente de línea de un puente con I_d constante (FP, THD, DPF) | `calc_rectificador_linea` | Gauss de la onda de línea | 6.622 PS7.1 (0,955 y 0,900) |
+| Armónico n de un tren de pulsos; caso peor de la entrada de un buck | `calc_armonico_pulsos`, `calc_buck_entrada_armonico` | Fourier por Gauss; malla del rango | 6.622 PS10.1 Ix,1 = 6,36 A |
+| Carga de potencia constante r_E = −V²/P | `calc_carga_potencia_constante` | derivada numérica | 6.622 A10(b) r_E = −40 Ω (R‖r_E: PARCIAL, R viene de (a)) |
+| Núcleo de hoja con/sin entrehierro (A_L, L, NI máx, I_sat, energía) | `magneticos.calc_nucleo` | energía de campo por partes y L·I = N·Φ | 6.622 PS3.1(b)-(e) |
+| Reset del forward; estrés de convertidores indirectos | `calc_forward_reset`, `calc_estres_indirecto` | flujo neto nulo; V·I de las ondas | 6.622 PS4.1 (12,5 y 11,1 V); PS4.2(c) D = 5/6 y 7,2 P (antes PARCIAL) |
+| Constantes de tiempo en circuito abierto | `respuesta_frecuencia.constantes_tiempo_circuito_abierto` | R por 1 A y por 1 V | 6.012 final spr01 P5(c) τgs, τdb |
+| Excursión de salida en gran señal hasta que un MOS sale de saturación | `barrido_dc.excursion_salida` | holgura V_DS − V_ov ≈ 0 en cada borde | 6.012 final spr01 P5(d): quién limita y simetría |
+| Subumbral con W/L, μ, C*ox y potencia con V_DD | `dispositivos_ext.calc_mos_subumbral` | EKV del motor | 6.012 S08 e2 P3f (~1e-17 W) |
+| BJT de regiones cortas: minoritarias en los bordes, δ_E, β_F, dopado para un β | `calc_dispositivos_fisica.calc_bjt_base_corta` | J_e/J_h de difusión | 6.012 F09 e1 P1(d)(i)-(iii) |
+| Medio con ε complejo, también activo (α < 0); onda plana por su exponente (ω, TE/TM) | `rf_lineas.calc_propagacion_medio`, `calc_onda_plana` | fórmulas reales de α, β; k₀ por otro orden | 6.013 Quiz 2 P2(a)(b), P3 |
+| Plasma (ω_p, δ), frecuencia para una δ en un conductor, frontera dieléctrica desde ε_r | `rf_lineas.calc_plasma`, `calc_frecuencia_profundidad`, `calc_frontera_dielectrica` | δ de ω → 0; Im k de ε − jσ/ω; R + T = 1 y r_TM(θ_B) = 0 | 6.013 pset05 5.2(a), 5.2(b) ω; 5.1(c)(d) (antes PARCIAL) |
+| Ecuación diferencial entrada-salida del circuito (literal) | `mna_simbolico.ecuacion_diferencial_mna` | H reconstruida contra `transferencia_mna` | 6.003 HW4 P6(c) |
+| Diagrama de bloques DT y rango de estabilidad en un parámetro (orden ≤ 2) | `sfg_discreto.py` | test de Jury del motor de control | 6.003 F11 final P2 (K > 4,5) |
+| Diseño de VCO LC de par cruzado | `rf_sistemas.calc_vco_lc` | ruido de fase y f₀ del diseño | TU Delft ET4252 Q1(e) 2008-01-23 y 2008-08-28 |
+| Equilibrio de una pila de concentración | `tecnologia.calc_pila_concentracion` | bisección de Nernst sobre el avance | OpenStax CYL 17.8 (0,000 V y 0,30 M) |
+
+**Discrepancias nuevas declaradas** (`xfail` estricto con `raises=AssertionError`), todas porque la solución aproxima o redondea
+antes de seguir: 6.012 final spr01 P5(c) τgd y fH (Miller Rs·Cgd·(1+|Av|) frente a la R exacta del método; 4,16 frente a 4,4 GHz),
+P5(d) excursión (linealizada 1,1 V frente a 1,29 V en gran señal); 6.013 pset05 5.2(b) f (8,99e14 con δ redondeado frente a 9,00e14);
+ET4252 Q1(e) 2008-01-23 ganancia de lazo (6,0 con valores redondeados frente a 6,06).
+
+**Siguen fuera, con motivo** (91 entradas del inventario de NO SOPORTADO el 2026-11-30, sacado de los `CATALOGO` de los ficheros de
+exámenes): respuestas en figura, croquis o cualitativas; respuestas simbólicas que la regla 11 no deja sustituir por números (6.013
+PS3.4, 5.1(a)(b), 6.622 A3); diseños con elecciones del autor (6.013 PS3.1(c), 6.622 PS3.2.B, PS4.2(c) 4 P); topologías que solo
+están en una figura no transcrita (ET4252 Q1 de 2007 y 2009, 6.012 final 2005 P3); señales y sistemas abstractos de 6.003 que
+corresponden al Math Lab (otro Lab: no se ha tocado); datos que el PDF no imprime (6.622 PS5.1 T_A, PS10.1 I_y,1, PS10.2/10.3).
+
+Comprobaciones (locales, Linux, 2026-11-30): las pruebas de dominio nuevas (`tests/test_circuits_capacidades_2026_11_30.py`) y
+cada fichero de exámenes tocado pasan; `python tools/auditoria_regla11.py`: 0 señales en 60 ficheros. La CI de GitHub no se ha
+ejecutado. Lo que esto **no** prueba: la corrección general de cada calculadora fuera de los casos ejercitados (reglas 1 y 2 de AGENTS.md), ni que la
+lista de capacidades que faltan sea exhaustiva (solo cubre lo que pedían los apartados catalogados).
