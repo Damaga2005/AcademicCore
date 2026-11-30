@@ -21,7 +21,7 @@ from academic_core.ui.errors import show_ui_error
 
 _AYUDA_PIDE = ("Lo que se pide, separado por comas: V(n), V(a,b), I(R1), P(R1), Thevenin(a,b), Norton(a,b), "
                "H(entrada,salida), Z(a,b), EDO(entrada,salida), Q (punto de trabajo), x(C1) o x(C1, 1m) "
-               "(transitorio); en alterna añade @frecuencia: V(b)@50Hz, I(R1)@1kHz, P(R1)@50Hz (fuentes «V1 a 0 AC 10 0»). "
+               "(transitorio), fc(entrada,salida) y Bode(entrada,salida) (respuesta en frecuencia); en alterna añade @frecuencia: V(b)@50Hz, I(R1)@1kHz, P(R1)@50Hz (fuentes «V1 a 0 AC 10 0»). "
                "Si pegas el enunciado, puedes dejarlo vacío: se lee del texto.")
 
 

@@ -19,6 +19,7 @@ No añade física nueva: encamina hacia lo que ya resuelve el motor y junta su e
 from __future__ import annotations
 
 import importlib
+from decimal import Decimal
 import inspect
 import pkgutil
 import re
@@ -373,6 +374,8 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             res.valores[p], res.respuestas[p] = e, e.texto
         elif que == "X":
             res.valores[p], res.respuestas[p] = _transitorio(c, args, previo, iniciales, res, usados)
+        elif que in ("FC", "BODE"):
+            res.valores[p], res.respuestas[p] = _frecuencia(c, que, args, res, usados)
         elif que == "Q":
             q = _punto_trabajo(c, res, usados)
             res.valores[p] = q
@@ -380,7 +383,7 @@ def resolver(circuito, pide, simbolos: dict | None = None, *, previo=None, inici
             if q["regiones"]:
                 res.respuestas[p] += " | regiones: " + ", ".join(f"{r}: {g}" for r, g in q["regiones"])
         else:
-            raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO, Q o x")
+            raise EntradaInvalida(f"pedido {que!r} desconocido: V, I, P, Thevenin, Norton, H, Z, EDO, Q, x, fc o Bode")
     vistos = []
     for u in usados:
         fuente = METODOS.get(u) or TEMAS.get(u)
@@ -763,6 +766,80 @@ def _transitorio_numerico(c: Circuit, ref: str, args: list, estado, res: Resoluc
                                        for k, v in enumerate(muestras)))
     res.avisos.append("transitorio numérico: el error depende del paso (se usan 4000 pasos hasta el instante pedido)")
     return serie[-1], f"{float(serie[-1]):.6g} {unidad} en t = {float(t_fin):.6g} s (numérico)"
+
+
+def _respuesta(c: Circuit, entrada: str, salida: str):
+    """f → H(j2πf) = V(salida)/V(entrada) con la fuente que impone ``entrada`` excitada con AC 1."""
+    from academic_core.domain.circuits.ac import solve_ac
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    fuente = next((x for x in c.components if x.type.upper() == "V" and entrada in x.pins.values()), None)
+    if fuente is None:
+        raise EntradaInvalida(f"no hay una fuente de tensión en el nodo {entrada}")
+    nuevo = Circuit(c.name)
+    for x in c.components:
+        if x.type.upper() in ("V", "I"):
+            params = {k: v for k, v in (x.parameters or {}).items() if k not in ("ac_mag", "ac_phase", "phase")}
+            if x.ref == fuente.ref:
+                params["ac_mag"] = Quantity(Decimal(1), parse_unit("V"))
+            nuevo.add(Component(x.ref, x.type, x.value, dict(x.pins), params))
+        else:
+            nuevo.add(x)
+    nuevo.nets.update(c.nets)
+
+    def h(f: float) -> complex:
+        r = solve_ac(nuevo, f"{f:.12e} Hz")
+        if r.status.name != "SOLVED":
+            raise EntradaInvalida(f"el análisis en alterna no se resolvió a {f} Hz")
+        vo = r.voltage_of(salida)
+        vi = r.voltage_of(entrada)
+        zo = complex(float(vo.re), float(vo.im)) if vo is not None else 0j
+        zi = complex(float(vi.re), float(vi.im)) if vi is not None else 1 + 0j
+        return zo / zi
+    return h
+
+
+def _frecuencia(c: Circuit, que: str, args: list, res: Resolucion, usados: list):
+    import cmath
+    import math
+    if len(args) < 2:
+        raise EntradaInvalida(f"{que.lower()}(entrada,salida)")
+    h = _respuesta(c, args[0], args[1])
+    usados.append("BODE")
+    rejilla = [10 ** (k / 4) for k in range(-4, 41)]            # 0,1 Hz … 10 GHz, 4 puntos por década
+    mods = [abs(h(f)) for f in rejilla]
+    if que == "BODE":
+        filas = []
+        for f in rejilla[::4]:
+            z = h(f)
+            db = 20 * math.log10(abs(z)) if abs(z) > 0 else float("-inf")
+            filas.append(f"  f = {f:.3g} Hz: {db:.2f} dB, {cmath.phase(z) * 180 / math.pi:.1f}°")
+        res.pasos.append(f"Bode de V({args[1]})/V({args[0]}):\n" + "\n".join(filas))
+        return filas, "tabla en los pasos (una fila por década)"
+    ref = max(mods)
+    if ref == 0:
+        raise EntradaInvalida("la salida es nula a todas las frecuencias")
+    objetivo = ref / math.sqrt(2)
+    k_ref = mods.index(ref)
+    cortes = []
+    for lado, rango in (("superior", range(k_ref, len(rejilla) - 1)), ("inferior", range(k_ref, 0, -1))):
+        for k in rango:
+            j = k + 1 if lado == "superior" else k - 1
+            if (mods[k] - objetivo) * (mods[j] - objetivo) <= 0 and mods[k] != mods[j]:
+                a, b = (rejilla[k], rejilla[j]) if rejilla[k] < rejilla[j] else (rejilla[j], rejilla[k])
+                for _ in range(60):
+                    m = math.sqrt(a * b)
+                    if (abs(h(m)) - objetivo) * (abs(h(a)) - objetivo) > 0:
+                        a = m
+                    else:
+                        b = m
+                cortes.append((lado, math.sqrt(a * b)))
+                break
+    if not cortes:
+        raise EntradaInvalida("no hay caída de −3 dB entre 0,1 Hz y 10 GHz")
+    res.pasos.append(f"Corte a −3 dB: |H| = |H|máx/√2 = {objetivo:.6g} (|H|máx = {ref:.6g} a {rejilla[k_ref]:.3g} Hz)")
+    texto = "; ".join(f"f_c {lado} = {f:.6g} Hz" for lado, f in cortes)
+    return cortes, texto
 
 
 def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
