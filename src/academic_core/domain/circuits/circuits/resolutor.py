@@ -584,12 +584,12 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
         estado = EstadoInicial("valores", valores=vals)
         origen = "condiciones iniciales dadas"
     tramos = [Tramo(c, Fraction(0), None)]
+    if any(x.type.upper() in ("Q", "M", "J") for x in c.components):
+        return _transitorio_numerico(c, ref, args, estado, res, usados)
     if _no_lineal(c):
         from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
         modelos = {x.ref: ModeloDiodo(x.ref, "IDEAL", Fraction(0), Fraction(0)) for x in c.components
                    if x.type.upper() == "D"}
-        if len(modelos) != sum(1 for x in c.components if x.type.upper() in ("D", "Q", "M", "J")):
-            raise EntradaInvalida("transitorios con transistores: fuera de esta entrada (solo diodos, ideales)")
         sol = solve_con_diodos(tramos, ref, modelos, estado)
         res.avisos.append("diodos tratados como ideales en el transitorio")
     else:
@@ -610,10 +610,78 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
     return sol, primero.formula if len(sol.tramos) == 1 else " | ".join(tr.formula for tr in sol.tramos)
 
 
+def _transitorio_numerico(c: Circuit, ref: str, args: list, estado, res: Resolucion, usados: list):
+    """Transitorio con transistores: integración numérica (trapecio, paso fijo) del simulador del motor."""
+    from decimal import Decimal
+
+    from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.mna.transient import TransientConfig, solve_transient
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if estado.kind != "valores":
+        raise EntradaInvalida("con transistores da las condiciones iniciales (iniciales={…} o IC=), no el circuito previo")
+    t_pedido = _tiempo(args[1]) if len(args) > 1 else None
+    t_fin = t_pedido if t_pedido is not None else None
+    if t_fin is None:
+        raise EntradaInvalida("con transistores el transitorio es numérico: pide x(C1, t) con el instante")
+    nuevo = Circuit(c.name)
+    for x in c.components:
+        if x.type.upper() in ("C", "L") and x.ref in estado.valores:
+            v = estado.valores[x.ref]
+            params = dict(x.parameters or {})
+            params["ic"] = Quantity(Decimal(v.numerator) / Decimal(v.denominator),
+                                    parse_unit("V" if x.type.upper() == "C" else "A"))
+            nuevo.add(Component(x.ref, x.type, x.value, dict(x.pins), params))
+        else:
+            nuevo.add(x)
+    nuevo.nets.update(c.nets)
+    pasos = 4000
+    h = Decimal(t_fin.numerator) / Decimal(t_fin.denominator) / pasos
+    r = solve_transient(nuevo, TransientConfig(method="TR", tstop=h * pasos, h_init=h, h_min=h, h_max=h,
+                                               reltol=Decimal("1e-6"), abstol=Decimal("1e-12"), adaptive=False))
+    if r.status.name != "COMPLETED":
+        raise EntradaInvalida(f"la simulación transitoria no terminó: {r.status.name}")
+    comp = next(x for x in c.components if x.ref == ref)
+    if comp.type.upper() == "C":
+        a, b = comp.pins["1"], comp.pins["2"]
+        va = r.node_trajectory(a) if a != "0" else None
+        vb = r.node_trajectory(b) if b != "0" else None
+        serie = [(Decimal(va[i]) if va else Decimal(0)) - (Decimal(vb[i]) if vb else Decimal(0)) for i in range(len(r.times))]
+        unidad = "V"
+    else:
+        serie = [Decimal(x) for x in r.inductor_current(ref)]
+        unidad = "A"
+    usados += ["TRANSITORIO", "NO_LINEAL"]
+    res.pasos.append(f"Transitorio de {ref} con transistores: integración numérica (trapecio, {pasos} pasos de "
+                     f"{float(h):.3g} s); sin forma cerrada.")
+    muestras = [serie[int(pasos * k / 5)] for k in range(6)]
+    res.pasos.append("  " + ", ".join(f"t = {float(h * int(pasos * k / 5)):.3g} s: {float(v):.5g} {unidad}"
+                                       for k, v in enumerate(muestras)))
+    res.avisos.append("transitorio numérico: el error depende del paso (se usan 4000 pasos hasta el instante pedido)")
+    return serie[-1], f"{float(serie[-1]):.6g} {unidad} en t = {float(t_fin):.6g} s (numérico)"
+
+
 def _punto_trabajo(c: Circuit, res: Resolucion, usados: list) -> dict:
     from decimal import Decimal
 
+    from academic_core.domain.circuits.circuit import Component
     from academic_core.domain.circuits.mna.nonlinear import solve_nonlinear_dc
+    from academic_core.domain.circuits.units import Quantity, parse_unit
+    if any(x.type.upper() in ("C", "L") for x in c.components):    # en continua: C abierto, L en corto
+        dc = Circuit(c.name)
+        k = 9700
+        for x in c.components:
+            if x.type.upper() == "C":
+                continue
+            if x.type.upper() == "L":
+                while any(y.ref == f"V{k}" for y in c.components):
+                    k += 1
+                dc.add(Component(f"V{k}", "V", Quantity(Decimal(0), parse_unit("V")), {"+": x.pins["1"], "-": x.pins["2"]}))
+                k += 1
+                continue
+            dc.add(x)
+        dc.nets.update(c.nets)
+        res.pasos.append("Punto de trabajo en continua: condensadores abiertos y bobinas en cortocircuito.")
+        c = dc
     r = solve_nonlinear_dc(c, limit_junctions=True)
     if r.status.name != "CONVERGED":
         raise EntradaInvalida(f"el punto de trabajo no converge ({r.status.name}): {'; '.join(r.diagnostics)}")
