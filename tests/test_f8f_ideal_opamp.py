@@ -17,7 +17,6 @@ Expected values are hand derivations (nodal/KCL, closed forms) —
 never implementation outputs. Classical configurations are TESTS,
 never domain limits: no formula dispatch exists in the engines.
 """
-import ast
 import time
 from decimal import Decimal
 from fractions import Fraction
@@ -989,30 +988,7 @@ def test_provenance_ac_opamp_identity():
     assert solve_ac(c, "1 kHz").digest == r.digest
 
 
-def test_security_ast_gates():
-    import pathlib
-    roots = [pathlib.Path(__file__).parent.parent / "src" / "academic_core" /
-             "domain" / "circuits" / p
-             for p in ("mna/problem.py", "mna/solver.py", "mna/dependent.py",
-                       "mna/errors.py", "ac/problem.py", "ac/solution.py",
-                       "circuit.py", "thevenin/analysis.py",
-                       "thevenin/verification.py", "thevenin/port.py")]
-    forbidden = {"eval", "exec", "compile", "__import__", "open", "input",
-                 "subprocess", "os", "sys", "socket", "http", "urllib",
-                 "numpy", "scipy", "pickle", "marshal", "importlib"}
-    for src in roots:
-        tree = ast.parse(src.read_text(encoding="utf-8"))
-        found_calls, found_imports = set(), set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                found_calls.add(node.func.id)
-            if isinstance(node, ast.Import):
-                for a in node.names:
-                    found_imports.add(a.name.split(".")[0])
-            if isinstance(node, ast.ImportFrom) and node.module:
-                found_imports.add(node.module.split(".")[0])
-        assert not (found_calls & forbidden), (src.name, found_calls & forbidden)
-        assert not (found_imports & forbidden), (src.name, found_imports & forbidden)
+# La puerta AST de seguridad (mismos ficheros) está en test_f8e_dependent_sources.py::test_security_ast_gates.
 
 
 def test_immutability_snapshot():

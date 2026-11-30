@@ -8,10 +8,10 @@ todos los problemas canónicos y exámenes de la ETSETB-UPC sobre propagación d
 3. Problema 3: Semiespacio dieléctrico con disipación (eps_r=2.25, tan(delta)=0.3, ROE=1.564, Pt=0.126 W/m2).
 4. Problema 4: Conductor real no perfecto a 900 MHz y 10 GHz (skin depth delta, resistencia Rs y tau).
 5. Problema 5: Sensor enterrado en muro con pérdidas (eps_r=8.75, sigma=1.67 mS/cm, n=3-j0.5, alpha=10.47 Np/m).
-6. Problema 6: Helicóptero y sonda submarina en agua de mar a 1.5 GHz (n=9.36-j2.56, penetración L2=17.76 cm).
+6. Problema 6: Helicóptero y sonda submarina en agua de mar a 1.5 GHz (n=9.36-j2.56, penetración L2=17.76 cm). [prueba en test_physics_examenes_finales_eafo.py]
 7. Problema 7: Radar pulsado en la Antártida (hielo/nieve y roca basal, U_PR=21.7 pJ, EPR=4.21 V/m).
-8. Problema 8: Radar pulsado en agua dulce y roca a 150 MHz (alcance LR=20.17 m, frecuencia fM=1.86 MHz).
-9. Problema 9: Rescate en avalanchas e interferometría nodal (n_nieve=2.5, tan(delta)=0.16, g_roca=3.9 S/m).
+8. Problema 8: Radar pulsado en agua dulce y roca a 150 MHz (alcance LR=20.17 m, frecuencia fM=1.86 MHz). [prueba en test_physics_examenes_finales_eafo.py]
+9. Problema 9: Rescate en avalanchas e interferometría nodal (n_nieve=2.5, tan(delta)=0.16, g_roca=3.9 S/m). [prueba en test_physics_examenes_finales_eafo.py]
 10. Problema 10: Banco de caracterización y atenuación diferencial en dB (delta=70.05 µm, g=5.17e4 S/m, R=1.1 Ω).
 """
 
@@ -182,33 +182,8 @@ def test_problema_5_sensor_muro_perdues():
     assert v["potencia_densidad_sensor_W_m2"] > 0
 
 
-def test_problema_6_helicoptero_y_mar():
-    """Problema 6: Onda en mar a 1.5 GHz con eps_rs=81 y gs=4 S/m."""
-    res = calcular({
-        "operacion": "calculadora_medis_amb_perdues_general",
-        "entrada": {
-            "modo": "general_semiespacio",
-            "frecuencia_hz": 1.5e9,
-            "epsilon_r": 81.0,
-            "conductividad_S_m": 4.0,
-            "E0_incidente_V_m": 79.0,
-            "c": 300000000.0,
-            "tan_delta": 0.0,
-            "mu_r": 1.0,
-            "n1": 1.0,
-            "distancia_evaluacion_m": 0.01,
-            "distancia_sensor_m": 0.05,
-        },
-    })
-    assert res.ok
-    v = res.valores
-    # n_tilde ~ 9.36 - j2.56
-    assert math.isclose(v["n_r"], 9.36, rel_tol=2e-2)
-    assert math.isclose(v["n_i"], 2.56, rel_tol=2e-2)
-    # alpha ~ 80.4 Np/m
-    assert math.isclose(v["alpha_atenuacion_Np_m"], 80.4, rel_tol=2e-2)
-    # Profundidad de penetración delta_p = 1/alpha ~ 1.24 cm
-    assert math.isclose(v["profunditat_penetracio_cm"], 1.24, rel_tol=3e-2)
+# problema_6_helicoptero_y_mar: misma entrada y comprobaciones que
+# test_physics_examenes_finales_eafo.py::test_final_2020_01_17_p3_helicoptero_mar_submarino_penetracion.
 
 
 def test_problema_7_radar_pulsat_antartida():
@@ -265,57 +240,12 @@ def test_problema_7_radar_pulsat_antartida():
     assert math.isclose(vr["alpha_atenuacion_Np_m"], 198.6, rel_tol=2e-2)
 
 
-def test_problema_8_radar_pulsat_aigua_dolca():
-    """Problema 8: Radar de 150 MHz en agua dulce (n=4, tan(delta)=0.08, Epk=95 V/cm, Umin=1.2 nJ)."""
-    res = calcular({
-        "operacion": "calculadora_medis_amb_perdues_general",
-        "entrada": {
-            "modo": "radar_pulsat",
-            "frecuencia_hz": 150e6,
-            "n": 4.0,
-            "tan_delta": 0.08,
-            "E_pico_V_m": 9500.0,
-            "tau_FWHM_s": 12.0e-9,
-            "area_captacion_m2": 0.056,
-            "energia_minima_pulso_J": 1.2e-9,
-            "c": 300000000.0,
-            "alpha_incluye_k0": False,
-        },
-    })
-    assert res.ok
-    v = res.valores
-    # alpha = n * tan_delta / 2 = 4 * 0.08 / 2 = 0.16 Np/m
-    assert math.isclose(v["alpha_atenuacion_Np_m"], 0.16, rel_tol=2e-2)
-    # Alcance máximo LR ~ 20.17 m (oficial: 20.17 m)
-    assert math.isclose(v["alcance_maximo_L_R_m"], 20.17, rel_tol=2e-2)
-    # Frecuencia máxima de repetición fM ~ 1.86 MHz
-    assert math.isclose(v["frecuencia_repeticion_maxima_MHz"], 1.86, rel_tol=2e-2)
+# problema_8_radar_pulsat_aigua_dolca: misma entrada y comprobaciones que
+# test_physics_examenes_finales_eafo.py::test_final_2021_01_18_p3_radar_agua_dulce_roca_estacionaria.
 
 
-def test_problema_9_inversion_avalancha_deshielo():
-    """Problema 9: Interferencia nodal de deshielo a 1 GHz (d=6 cm, ROE_nieve=2.519, ROE_roca=12)."""
-    res = calcular({
-        "operacion": "calculadora_medis_amb_perdues_general",
-        "entrada": {
-            "modo": "inversion_avalancha_deshielo",
-            "frecuencia_hz": 1.0e9,
-            "distancia_nodos_deshielo_m": 0.06,
-            "roe_nieve": 2.519,
-            "roe_roca": 12.0,
-            "frecuencia_wifi_hz": 2.4e9,
-            "c": 300000000.0,
-        },
-    })
-    assert res.ok
-    v = res.valores
-    # n_nieve = lambda0 / (2*d) = 0.30 / 0.12 = 2.5
-    assert math.isclose(v["n_nieve"], 2.5, rel_tol=1e-3)
-    # tan(delta_nieve) ~ 0.16
-    assert math.isclose(v["tan_delta_nieve"], 0.16, rel_tol=3e-2)
-    # g_roca ~ 3.9 S/m
-    assert math.isclose(v["conductividad_roca_g_S_m"], 3.9, rel_tol=5e-2)
-    # Grosor de pared de roca para 90 dB a 2.4 GHz ~ 5.03 cm
-    assert math.isclose(v["grosor_pared_roca_cm"], 5.03, rel_tol=3e-2)
+# problema_9_inversion_avalancha_deshielo: misma entrada y comprobaciones que
+# test_physics_examenes_finales_eafo.py::test_final_2022_01_25_p2_avalancha_tunel_roca_nieve_wifi.
 
 
 def test_problema_10_inversion_diferencia_atenuacion_db():

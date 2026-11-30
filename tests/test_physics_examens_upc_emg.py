@@ -415,23 +415,8 @@ def test_final_2021_p4_solenoide_bobina_mutua():
     assert math.isclose(res.valores["inductancia_mutua_maxima_H"], m_teor, rel_tol=1e-3)
 
 
-def test_final_2021_p3_lamines_cilindriques_energia():
-    """Final 03-06-2021 P3: Láminas cilíndricas coaxiales con corrientes opuestas."""
-    res = calcular({
-        "operacion": "cable_coaxial_energia_magnetica_densitat",
-        "entrada": {
-            "a": 0.01,
-            "b": 0.03,
-            "I": 10.0,
-            "L": 1.0,
-            "tipus_interior": "lamina_fina",
-        },
-    })
-    assert res.ok
-    v = res.valores
-    # Um / L = mu_0 * I^2 / (4 pi) * ln(b/a) = 1e-7 * 100 * ln(3) ~ 1.0986e-5 J/m
-    u_teor = 1e-7 * 100.0 * math.log(3.0)
-    assert math.isclose(v["energia_magnetica_total_per_L_J_m"], u_teor, rel_tol=1e-5)
+# Final 03-06-2021 P3 (coaxial, a=1 cm, b=3 cm, I=10 A): misma entrada y comprobación que
+# test_physics_problemes_electromagnetisme_net.py::test_m_net_cap3_p31_cable_coaxial_densitat_energia.
 
 
 def test_final_2021_p5_fil_espira_quadrada_forca():
