@@ -656,3 +656,12 @@ def test_promediado_buck_y_boost(tipo, oficial):
 def test_promediado_rechaza_estados_distintos():
     with pytest.raises(EntradaInvalida):
         regimen_promediado(_conv("buck", True), Circuit("vacio"))
+
+
+def test_fuerza_electrostatica_contra_diferencias_de_coenergia():
+    C = MAG.razon("e*A", "x")
+    f = MAG.fuerza_electrostatica_literal(C, "x")
+    v = {"e": Fr(2), "A": Fr(3), "x": Fr(1, 10), "V": Fr(5)}
+    h = Fr(1, 10 ** 10)
+    co = lambda xx: C.evalua({**v, "x": xx}) * v["V"] ** 2 / 2          # noqa: E731
+    assert float(f.evalua(v)) == pytest.approx(float((co(v["x"] + h) - co(v["x"] - h)) / (2 * h)), rel=1e-9)

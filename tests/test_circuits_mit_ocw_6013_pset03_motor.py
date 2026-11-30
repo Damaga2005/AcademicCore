@@ -18,8 +18,9 @@ import pytest
 from academic_core.domain.circuits.physics.calculadoras import calcular
 
 CATALOGO = {
-    "PS3.1(a)": ("f = V^2 eps0 b L / (2 d^2)", "PARCIAL: area y separacion elegidas por la prueba (la respuesta impresa es simbolica)"),
-    "PS3.1(b)(c)(d)(e)": ("fuerza lateral, motor electrostatico (55,3 W, R = 159,16 m)", "NO SOPORTADO: sin calculadora"),
+    "PS3.1(a)": ("f = V^2 eps0 b L / (2 d^2)", "motor: magnetico_literal.fuerza_electrostatica_literal (literal)"),
+    "PS3.1(b)": ("f = V^2 eps0 L / (2 d)", "motor: magnetico_literal.fuerza_electrostatica_literal (literal)"),
+    "PS3.1(c)(d)(e)": ("motor electrostatico (55,3 W, R = 159,16 m)", "NO SOPORTADO: diseno abierto («cleverly designed», a un factor 2)"),
     "PS3.2": ("V = 2,4e6 V; f = 801,6e6 N; P = 5,76e12 W", "PARCIAL: B = mu0 H lo calcula la prueba"),
     "PS3.3 (B = mu0 H)": ("5,38e8 m", "PARCIAL: v = sqrt(2E/m) y el alcance 2R los calcula la prueba"),
     "PS3.3 (B = 1e-5 T)": ("5,38e8 m con el enunciado literal B = 1e-5 T", "PARCIAL; DISCREPANCIA: el motor da 674 m (v y 2R los calcula la prueba)"),
@@ -30,6 +31,25 @@ CATALOGO = {
 }
 
 E, ME, MU0 = 1.6e-19, 9.1e-31, 1.26e-6                      # constantes redondeadas como en el impreso
+
+
+def _placas():
+    """Enunciado: placas de anchura L solapadas una distancia b a separacion d, con tension V: C = eps0 b L / d."""
+    return ML.razon("eps0*b*L", "d")
+
+
+def test_ps3_1_a_fuerza_perpendicular_literal():
+    v = {"eps0": _Fr(3), "b": _Fr(1, 5), "L": _Fr(2, 7), "d": _Fr(1, 100), "V": _Fr(13)}
+    f = ML.fuerza_electrostatica_literal(_placas(), "d")
+    oficial = lambda V, eps0, b, L, d: V ** 2 * eps0 * b * L / (2 * d ** 2)          # noqa: E731
+    assert -f.evalua(v) == oficial(**v)                                               # oficial (f < 0: atrae, reduce d)
+
+
+def test_ps3_1_b_fuerza_paralela_literal():
+    v = {"eps0": _Fr(3), "b": _Fr(1, 5), "L": _Fr(2, 7), "d": _Fr(1, 100), "V": _Fr(13)}
+    f = ML.fuerza_electrostatica_literal(_placas(), "b")
+    oficial = lambda V, eps0, L, d, **_: V ** 2 * eps0 * L / (2 * d)                   # noqa: E731
+    assert f.evalua(v) == oficial(**v)                                                # oficial (f > 0: aumenta el solape)
 
 
 def test_ps3_1_a_fuerza_entre_placas_parcial():
@@ -108,4 +128,4 @@ def test_catalogo_cuenta_honestamente():
     par = [k for k, x in CATALOGO.items() if x[1].startswith("PARCIAL")]
     ns = [k for k, x in CATALOGO.items() if x[1].startswith("NO SOPORTADO")]
     ok = [k for k, x in CATALOGO.items() if x[1].startswith("motor")]
-    assert (len(ok), len(par), len(ns)) == (1, 4, 3) and len(CATALOGO) == 8
+    assert (len(ok), len(par), len(ns)) == (3, 3, 3) and len(CATALOGO) == 9

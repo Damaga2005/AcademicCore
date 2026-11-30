@@ -146,4 +146,11 @@ def devanados_nucleo_ideal(espiras: dict, tensiones: dict, carga: tuple) -> dict
     return {"tension": v, "amplitud_corriente": i}
 
 
-__all__ = ["inductancia_literal", "deriva", "sustituye", "razon", "fuerza_literal", "tension_literal", "devanados_nucleo_ideal"]
+def fuerza_electrostatica_literal(C: MS.Razon, x: str, v: str = "V") -> MS.Razon:
+    """f_x = (V²/2)·∂C/∂x a tensión constante (coenergía eléctrica); f < 0 tiende a reducir x."""
+    dC = deriva(C, x)
+    V = _monomio(v)
+    return MS.Razon(MS._prod(MS._prod(V, V), dC.num), MS._prod(MS._const(Fraction(2)), dC.den))
+
+
+__all__ = ["inductancia_literal", "deriva", "sustituye", "razon", "fuerza_literal", "tension_literal", "devanados_nucleo_ideal", "fuerza_electrostatica_literal"]
