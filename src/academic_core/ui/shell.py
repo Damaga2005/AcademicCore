@@ -449,7 +449,7 @@ class TopBar(QFrame):
         self.context_chip = QPushButton("Sin asignatura")
         self.context_chip.setObjectName("ContextChip")
         self.context_chip.setAccessibleName("Asignatura activa")
-        self.context_chip.setToolTip("Asignatura activa: clic para elegirla en Aprender")
+        self.context_chip.setToolTip("Asignatura activa: clic para elegirla en Asignaturas")
         self.context_chip.setIconSize(QSize(16, 16))
         self.context_chip.clicked.connect(self.context_clicked)
         layout.addWidget(self.context_chip)

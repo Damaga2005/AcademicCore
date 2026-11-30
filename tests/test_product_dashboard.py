@@ -88,7 +88,7 @@ def test_subject_without_activity_says_nothing_to_continue(qtbot, tmp_path):
     _with_subject(core)
     dash = _dash(qtbot, core)
     assert dash.continue_title.text() == "Nada que continuar todavía"
-    assert dash.continue_button.text() == "Abrir Aprender"
+    assert dash.continue_button.text() == "Abrir Asignaturas"
     assert "Nada pendiente" in dash.deadlines_empty.text()
     assert "Sin actividad reciente" in dash.recent_label.text()
 

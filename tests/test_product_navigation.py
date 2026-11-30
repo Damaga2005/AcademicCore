@@ -28,7 +28,7 @@ def test_go_menu_exists_with_groups(qtbot, tmp_path):
     names = [a.text() for a in win.menuBar().actions()]
     assert "Ir" in names
     actions = [a.text() for a in win.go_menu.actions() if not a.isSeparator()]
-    for expected in ("Inicio", "Aprender", "Practicar", "Circuitos electrónicos", "Ajustes"):
+    for expected in ("Inicio", "Asignaturas", "Practicar", "Circuitos electrónicos", "Ajustes"):
         assert any(expected in t for t in actions), actions
 
 
