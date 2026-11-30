@@ -564,3 +564,25 @@ def test_diodo_tramos_en_equilibrio_vab_cero_y_boltzmann():
     assert float(r2.valor["dphi_qn_p"]) == 0 and float(r2.valor["dphi_qn_n"]) == 0
     with pytest.raises(EntradaInvalida):
         FIS.calc_diodo_tramos_polarizado("-1e-6:1e22;1e-6:1e22", "-0.1 um", "0.1 um", ni="1e16")
+
+
+# ------------------------------------------------------------------ recurrencias con condiciones iniciales
+from academic_core.domain.circuits.circuits.sfg_discreto import recurrencia_cerrada  # noqa: E402
+
+
+def test_recurrencia_fibonacci_desplazada_y_raiz_doble():
+    # y[n] − y[n−1] − 2y[n−2] = 0: raíces 2 y −1
+    r = recurrencia_cerrada(["1", "-1", "-2"], "0", {0: "2", 1: "1"})
+    assert [r.valor(n) for n in range(6)] == [2, 1, 5, 7, 17, 31]
+    # raíz doble 1/2 con segundo miembro: 4y[n] − 4y[n−1] + y[n−2] = 3 ⇒ particular 3
+    r2 = recurrencia_cerrada(["4", "-4", "1"], "3", {0: "0", 1: "1"})
+    assert any(k == 1 for _c, _r, k in r2.modos) and r2.constante == 3
+
+
+def test_recurrencia_rechazos():
+    with pytest.raises(EntradaInvalida, match="no racionales"):
+        recurrencia_cerrada(["1", "-1", "-1"], "0", {0: "0", 1: "1"})     # Fibonacci: raíces irracionales
+    with pytest.raises(EntradaInvalida, match="condiciones"):
+        recurrencia_cerrada(["1", "-1"], "0", {0: "1", 1: "2"})
+    with pytest.raises(EntradaInvalida, match="r = 1"):
+        recurrencia_cerrada(["1", "-1"], "1", {0: "1"})

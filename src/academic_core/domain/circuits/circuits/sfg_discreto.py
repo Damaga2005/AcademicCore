@@ -220,4 +220,111 @@ def rango_estabilidad_dt(h: MS.Razon, parametro: str = "K", retardo: str = "R") 
                             texto, comp)
 
 
-__all__ = ["RangoEstabilidad", "rango_estabilidad_dt", "transferencia_sfg"]
+@dataclass(frozen=True)
+class SolucionRecurrencia:
+    modos: tuple            # ((c, r, k), …): término c·n^k·r^n
+    constante: Fraction     # solución particular (segundo miembro constante)
+    texto: str
+    comprobacion: str
+
+    def valor(self, n: int) -> Fraction:
+        return self.constante + sum((c * Fraction(n) ** k * r ** n for c, r, k in self.modos), Fraction(0))
+
+
+def _raices_racionales(coef: list) -> list:
+    """Raíces racionales (con multiplicidad) de Σ coef[i]·r^(N−i) (coeficientes Fraction, descendentes)."""
+    from math import gcd
+    p = list(coef)
+    while p and p[-1] == 0:          # raíz r = 0: no aparece en una recurrencia bien planteada
+        p.pop()
+    def enteros(q: list) -> list:
+        m = 1
+        for c in q:
+            m = m * c.denominator // gcd(m, c.denominator)
+        return [int(c * m) for c in q]
+
+    def divisores(x: int) -> list:
+        x = abs(x)
+        return [d for d in range(1, x + 1) if x % d == 0] if x else [1]
+    raices = []
+    while len(p) > 1:
+        ent = enteros(p)
+        hallada = None
+        for pnum in divisores(ent[-1]):
+            for q in divisores(ent[0]):
+                for sg in (1, -1):
+                    r = Fraction(sg * pnum, q)
+                    if sum(Fraction(c) * r ** (len(ent) - 1 - i) for i, c in enumerate(ent)) == 0:
+                        hallada = r
+                        break
+                if hallada is not None:
+                    break
+            if hallada is not None:
+                break
+        if hallada is None:
+            raise EntradaInvalida("la ecuación característica tiene raíces no racionales: fuera de alcance")
+        raices.append(hallada)
+        nuevo, acc = [], Fraction(0)              # división sintética
+        for c in p[:-1]:
+            acc = acc * hallada + c
+            nuevo.append(acc)
+        p = nuevo
+    return raices
+
+
+def recurrencia_cerrada(a: list, segundo_miembro: str, iniciales: dict) -> SolucionRecurrencia:
+    """Solución cerrada de Σ_k a_k·y[n−k] = c (c constante) con las condiciones ``iniciales`` = {n: y[n]}.
+
+    ``a`` = [a_0, a_1, …, a_N] (texto o número, racionales). Raíces características racionales (múltiples
+    incluidas: n^k·r^n); fuera de eso, ``EntradaInvalida``. Segundo camino: se itera la recurrencia desde las
+    condiciones dadas y se compara con la forma cerrada en 30 pasos (exacto)."""
+    A = [Fraction(str(x)) for x in a]
+    C = Fraction(str(segundo_miembro))
+    N = len(A) - 1
+    if N < 1 or A[0] == 0 or A[-1] == 0:
+        raise EntradaInvalida("a_0 y a_N deben ser no nulos y N ≥ 1")
+    if len(iniciales) != N:
+        raise EntradaInvalida(f"hacen falta {N} condiciones iniciales")
+    suma = sum(A)
+    if suma == 0 and C != 0:
+        raise EntradaInvalida("r = 1 es raíz característica: la particular constante no vale (fuera de alcance)")
+    yp = C / suma if C != 0 else Fraction(0)
+    raices = _raices_racionales(A)                         # Σ a_k r^{N−k}: coeficientes en orden descendente
+    modos, vistos = [], {}
+    for r in raices:
+        k = vistos.get(r, 0)
+        vistos[r] = k + 1
+        modos.append((r, k))
+    # sistema lineal exacto para los coeficientes
+    ns = sorted(iniciales)
+    M = [[Fraction(n) ** k * r ** n for r, k in modos] + [Fraction(str(iniciales[n])) - yp] for n in ns]
+    for i in range(N):                                     # Gauss–Jordan con Fraction
+        piv = next(j for j in range(i, N) if M[j][i] != 0)
+        M[i], M[piv] = M[piv], M[i]
+        M[i] = [x / M[i][i] for x in M[i]]
+        for j in range(N):
+            if j != i and M[j][i] != 0:
+                f = M[j][i]
+                M[j] = [x - f * y for x, y in zip(M[j], M[i])]
+    coefs = [M[i][N] for i in range(N)]
+    sol = SolucionRecurrencia(tuple((c, r, k) for c, (r, k) in zip(coefs, modos)), yp, "", "")
+    partes = [f"({c})·" + (f"n^{k}·" if k else "") + f"({r})^n" for c, (r, k) in zip(coefs, modos) if c] + [f"{yp}"]
+    texto = "y[n] = " + " + ".join(partes)
+    # segundo camino: iterar desde las condiciones (ventana de N valores consecutivos)
+    ok = all(sol.valor(n) == Fraction(str(iniciales[n])) for n in ns)
+    if ok and ns == list(range(ns[0], ns[0] + N)):
+        ventana = [Fraction(str(iniciales[n])) for n in ns]
+        n = ns[-1]
+        for _ in range(30):
+            n += 1
+            y = (C - sum(A[k] * ventana[-k] for k in range(1, N + 1))) / A[0]
+            ok = ok and y == sol.valor(n)
+            ventana = ventana[1:] + [y]
+    comp = ("la forma cerrada cumple las condiciones y coincide con la recurrencia iterada 30 pasos (exacto)" if ok
+            else "DIFIERE de la recurrencia iterada")
+    if not ok:
+        raise EntradaInvalida(comp)
+    return SolucionRecurrencia(sol.modos, yp, texto, comp)
+
+
+__all__ = ["RangoEstabilidad", "SolucionRecurrencia", "rango_estabilidad_dt", "recurrencia_cerrada", "transferencia_sfg"]

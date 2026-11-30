@@ -497,6 +497,7 @@ oráculos numpy/scipy y formas cerradas).
 | Plasma (ω_p, δ), frecuencia para una δ en un conductor, frontera dieléctrica desde ε_r | `rf_lineas.calc_plasma`, `calc_frecuencia_profundidad`, `calc_frontera_dielectrica` | δ de ω → 0; Im k de ε − jσ/ω; R + T = 1 y r_TM(θ_B) = 0 | 6.013 pset05 5.2(a), 5.2(b) ω; 5.1(c)(d) (antes PARCIAL) |
 | Ecuación diferencial entrada-salida del circuito (literal) | `mna_simbolico.ecuacion_diferencial_mna` | H reconstruida contra `transferencia_mna` | 6.003 HW4 P6(c) |
 | Diagrama de bloques DT y rango de estabilidad en un parámetro (orden ≤ 2) | `sfg_discreto.py` | test de Jury del motor de control | 6.003 F11 final P2 (K > 4,5) |
+| Ecuación en diferencias con condiciones iniciales (raíces racionales, segundo miembro constante) | `sfg_discreto.recurrencia_cerrada` | recurrencia iterada 30 pasos (exacto) | 6.003 HW1 P2 |
 | Diseño de VCO LC de par cruzado | `rf_sistemas.calc_vco_lc` | ruido de fase y f₀ del diseño | TU Delft ET4252 Q1(e) 2008-01-23 y 2008-08-28 |
 | Equilibrio de una pila de concentración | `tecnologia.calc_pila_concentracion` | bisección de Nernst sobre el avance | OpenStax CYL 17.8 (0,000 V y 0,30 M) |
 | Circuito magnético literal: L = N²/Σℜ (límite μ → ∞), fuerza por coenergía, V(t) con geometría variable; núcleo ideal de varias patas | `magnetico_literal.py` | derivada contra diferencias centradas y L contra la suma de reluctancias (pruebas de dominio) | 6.013 PS3.4(a)(b)(c)(e); 6.622 A3 (I3 = (N3/R)(V1/N1 + V2/N2)) |
@@ -507,7 +508,7 @@ antes de seguir: 6.012 final spr01 P5(c) τgd y fH (Miller Rs·Cgd·(1+|Av|) fre
 P5(d) excursión (linealizada 1,1 V frente a 1,29 V en gran señal); 6.013 pset05 5.2(b) f (8,99e14 con δ redondeado frente a 9,00e14);
 ET4252 Q1(e) 2008-01-23 ganancia de lazo (6,0 con valores redondeados frente a 6,06).
 
-**Siguen fuera, con motivo** (88 entradas del inventario de NO SOPORTADO al cierre del 2026-11-30, sacado de los `CATALOGO` de los ficheros de
+**Siguen fuera, con motivo** (87 entradas del inventario de NO SOPORTADO al cierre del 2026-11-30, sacado de los `CATALOGO` de los ficheros de
 exámenes): respuestas en figura, croquis o cualitativas; respuestas simbólicas que el motor aún no da en forma literal (6.013
 5.1(a)(b), con raíces de ε); diseños con elecciones del autor (6.013 PS3.1(c), 6.622 PS3.2.B, PS4.2(c) 4 P); topologías que solo
 están en una figura no transcrita (ET4252 Q1 de 2007 y 2009, 6.012 final 2005 P3); señales y sistemas abstractos de 6.003 que
