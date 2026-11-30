@@ -616,7 +616,7 @@ git commit -m "feat(ux): rejilla de Asignaturas con filtros por curso y estado v
 - Modify: `src/academic_core/ui/main_window.py`
 - Modify: `tests/test_one_page_per_route.py`
 - Modify: `tests/test_shell_navtree.py`
-- Modify: `tests/test_no_horizontal_overflow.py:46`, `tests/test_product_navigation.py:40`
+- Modify: `tests/test_no_horizontal_overflow.py:46`, `tests/test_product_navigation.py:40`, `tests/test_ui.py:18`, `tests/test_ui_authoring.py:23`, `tests/test_ui_engineering.py:17`, `tests/test_ux_engineering.py:337`, `tests/test_ux_shell.py:44`
 
 **Interfaces:**
 - Consumes: `SubjectsView(queries)`, `routes.resolve`, `AcademicMainWindow._select_subject`, `navigate_to`.
@@ -638,8 +638,21 @@ Cambiar el test existente `test_twenty_routes_resolve_to_twenty_distinct_pages` 
 # tests/test_no_horizontal_overflow.py:45-46
 def test_the_inventory_is_the_21_routes():
     assert len(routes.ROUTES) == 21
+```python
 # tests/test_product_navigation.py:40
     assert win.tabs.count() == before == 21  # one page per route (§8.0)
+# tests/test_ui.py:18, tests/test_ui_authoring.py:23, tests/test_ui_engineering.py:17,
+# tests/test_ux_engineering.py:337, tests/test_ux_shell.py:44
+#   cambiar 20 -> 21 en el comentario y en el assert de tabs.count()
+```
+Además, tests/test_ui.py:19-22 usa índices relativos a count() para comprobar las
+pestañas Analizador lógico / Matemáticas / Física / Señales; al añadir una pestaña esos
+índices se desplazan. Sustituir esas cuatro aserciones por búsquedas por widget, p. ej.:
+```python
+    assert win.tabs.tabText(win.tabs.indexOf(win.logic_analyzer_panel)) == 'Analizador lógico'
+    assert win.tabs.tabText(win.tabs.indexOf(win.math_panel)) == 'Matemáticas'
+    assert win.tabs.tabText(win.tabs.indexOf(win.physics_panel)) == 'Física'
+    assert win.tabs.tabText(win.tabs.indexOf(win.signals_panel)) == 'Señales'
 ```
 
 Añadir a `tests/test_shell_navtree.py`:
