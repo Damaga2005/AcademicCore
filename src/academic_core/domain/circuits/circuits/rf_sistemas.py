@@ -407,4 +407,61 @@ def calc_nolineal_rf(etapas: list, pin: str | None = None, nf: str | None = None
                 hipotesis=("no linealidad cúbica débil", "peor suma en fase"))
 
 
-__all__ = ["calc_amplificador_rf", "calc_oscilador_rf", "calc_ruido_rf", "calc_nolineal_rf"]
+# ---------------------------------------------------------------------------
+# Diseño de un VCO LC de par cruzado desde el ruido de fase y la amplitud (2026-11-30)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-vco-lc", "rf",
+    "VCO LC de par cruzado: G_TK, L máxima, C mínima e I_tail desde el ruido de fase y la amplitud",
+    (("f0", "Hz"), ("ruido_dBc", "dBc/Hz"), ("offset", "Hz"), ("vs", "V pico"), ("QL", "1"), ("QC", "1"), ("A", "1"),
+     ("k", "J/K"), ("T", "K"), ("VT", "V")),
+    ("Q", "GTK_min", "L_max", "C_min", "Itail", "ganancia_lazo"),
+    "1/Q = 1/Q_L + 1/Q_C; L(Δω) = (1 + A)kT/(G_TK Q² v_s²)·(ω₀/Δω)² ⇒ G_TK ≥ …; G_TK = 1/(2ω₀L Q) ⇒ L ≤ 1/(2ω₀QG_TK); "
+    "C = 2QG_TK/ω₀; v_s = 2I_tail/(πG_TK) ⇒ I_tail = πG_TK v_s/2; lazo: g_m/(2G_TK) = I_tail/(4V_T G_TK) ≥ 1",
+    "tanque L–C diferencial con L_eq = 2L y C_eq = C/2; pérdidas por las Q; ruido del par = A veces el del tanque; "
+    "corriente de cola conmutada por completo (onda cuadrada de ±I_tail/2)",
+    "el ruido de fase que da el diseño hallado (Leeson sin esquina 1/f) vuelve a ser el pedido y f₀ = 1/(2π√(LC))", "RF"))
+
+
+def calc_vco_lc(f0: str, ruido_dbc: str, offset: str, vs: str, ql: str, qc: str, a: str,
+                k: str = "1.380649e-23", t: str = "300 K", vt: str = "25.85 mV"):
+    """Diseño límite del VCO LC de par cruzado (apuntes de ET4252): el G_TK mínimo que cumple el ruido de fase,
+    y con él la L máxima, la C mínima, la I_tail para la amplitud pedida y la ganancia de lazo de arranque."""
+    calc = CALC["CI-CALC-vco-lc"]
+    F0, Off, Vs = _q(f0, "Hz", "f0"), _q(offset, "Hz", "offset"), _q(vs, "V", "vs")
+    Ldb = _num(ruido_dbc.replace("dBc/Hz", "").strip(), "ruido")
+    QL, QC, A = _num(ql, "QL"), _num(qc, "QC"), _num(a, "A")
+    K, T, VT = _num(k, "k"), _q(t, "K", "T"), _q(vt, "V", "VT")
+    if min(F0, Off, Vs, QL, QC, K, T, VT) <= 0 or A < 0:
+        raise EntradaInvalida("f0, offset, v_s, Q_L, Q_C, k, T, V_T > 0 y A ≥ 0")
+    tr = Traza()
+    with con_precision():
+        pi = decimal_pi()
+        w0 = 2 * pi * F0
+        Q = 1 / (1 / QL + 1 / QC)
+        Lmax = Decimal(10) ** (Ldb / 10)
+        gtk = (1 + A) * K * T / (Q * Q * Vs * Vs) * (F0 / Off) ** 2 / Lmax
+        L = 1 / (2 * w0 * Q * gtk)
+        C = 2 * Q * gtk / w0
+        it = pi * gtk * Vs / 2
+        lazo = it / (4 * VT * gtk)
+        tr.anade("Q", "1/Q = 1/Q_L + 1/Q_C", despues=f"Q = {Q}", motivo="las pérdidas de L y C se suman en el tanque")
+        tr.anade("GTK", "G_TK ≥ (1 + A)kT/(Q²v_s²L(Δω))·(ω₀/Δω)²", despues=f"G_TK = {gtk} S",
+                 motivo="más conductancia de tanque baja el ruido para la misma amplitud")
+        tr.anade("LC", "L = 1/(2ω₀QG_TK), C = 2QG_TK/ω₀", despues=f"L = {L} H (máx.), C = {C} F (mín.)",
+                 motivo="G_TK = 1/(2ω₀L·Q): una L menor da más G_TK")
+        tr.anade("Itail", "I_tail = πG_TK v_s/2; lazo = I_tail/(4V_T G_TK)", despues=f"I_tail = {it} A, lazo = {lazo}",
+                 motivo="la corriente de cola conmutada fija la amplitud; el lazo debe superar 1 para arrancar")
+        # segundo camino: el ruido de fase del diseño y su frecuencia
+        L_dis = (1 + A) * K * T / (gtk * Q * Q * Vs * Vs) * (F0 / Off) ** 2
+        f_dis = 1 / (2 * pi * decimal_sqrt(L * C))
+        ok = _cerca(L_dis, Lmax, Decimal("1e-30")) and _cerca(f_dis, F0, Decimal("1e-30"))
+    return _res(calc, "G_TK ≥ (1 + A)kT/(Q²v_s²)·(ω₀/Δω)²/L(Δω)",
+                {"Q": Q, "GTK_min": gtk, "L_max": L, "C_min": C, "Itail": it, "ganancia_lazo": lazo},
+                f"f0={f0}, L={ruido_dbc} a {offset}, vs={vs}, QL={ql}, QC={qc}, A={a}", tr, ok,
+                "el ruido de fase del diseño vuelve a ser el pedido y f₀ = 1/(2π√(LC))", "",
+                hipotesis=("tanque diferencial L_eq = 2L, C_eq = C/2", "cola conmutada por completo"))
+
+
+__all__ = ["calc_amplificador_rf", "calc_oscilador_rf", "calc_ruido_rf", "calc_nolineal_rf", "calc_vco_lc"]

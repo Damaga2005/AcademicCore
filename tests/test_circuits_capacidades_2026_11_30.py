@@ -469,3 +469,18 @@ def test_frontera_dielectrica_simetrias():
     assert float(a.valor["r"]) == pytest.approx(-float(b.valor["r"]), rel=1e-12)
     assert float(a.valor["brewster_grados"]) + float(b.valor["brewster_grados"]) == pytest.approx(90, rel=1e-12)
     assert RFL.calc_frontera_dielectrica("1", "4", mu2_r="2").valor["brewster_grados"] is None
+
+
+# ------------------------------------------------------------------ VCO LC
+def test_vco_lc_escalado_y_rechazo():
+    from academic_core.domain.circuits.circuits.rf_sistemas import calc_vco_lc
+    base = dict(f0="5 GHz", offset="1 MHz", vs="0.5 V", ql="10", qc="40", a="3")
+    a = calc_vco_lc(ruido_dbc="-100", **base)
+    b = calc_vco_lc(ruido_dbc="-110", **base)
+    # 10 dB más exigente ⇒ G_TK ×10, L ÷10, C ×10, I_tail ×10; la ganancia de lazo no cambia
+    for k_, f in (("GTK_min", 10), ("C_min", 10), ("Itail", 10), ("L_max", Fr(1, 10))):
+        assert float(b.valor[k_]) == pytest.approx(float(a.valor[k_]) * float(f), rel=1e-12)
+    assert float(b.valor["ganancia_lazo"]) == pytest.approx(float(a.valor["ganancia_lazo"]), rel=1e-12)
+    assert float(a.valor["Q"]) == pytest.approx(8.0, rel=1e-12)
+    with pytest.raises(EntradaInvalida):
+        calc_vco_lc(ruido_dbc="-100", **dict(base, vs="0 V"))
