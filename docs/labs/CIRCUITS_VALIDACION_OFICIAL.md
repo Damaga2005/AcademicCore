@@ -500,6 +500,7 @@ oráculos numpy/scipy y formas cerradas).
 | Ecuación en diferencias con condiciones iniciales (raíces racionales, segundo miembro constante) | `sfg_discreto.recurrencia_cerrada` | recurrencia iterada 30 pasos (exacto) | 6.003 HW1 P2 |
 | Teoremas del valor inicial y final de una X(s) racional con retardos (aplicabilidad por Routh–Hurwitz exacto) | `laplace_valores.valores_inicial_final` | raíces numéricas (numpy) | 6.003 HW4 P4 (las 6 transformadas) |
 | Despeje de un bloque desconocido de un lazo (H lineal-fraccional en él) | `sfg_discreto.despeja_bloque` | H recompuesta reproduce el dato en 3 puntos | 6.003 HW2 Q3 ((2+2R)/(3+2R)) |
+| Régimen permanente promediado de un convertidor (balances de voltios-segundo y carga, literal en D) | `promediado_literal.regimen_promediado` | el estado hallado anula los balances en puntos racionales; el disparo periódico numérico queda como contraste | 6.622 A2 (zeta: V2/V1 = D/(1−D), VC1 = −V2) y A4(b)(d) (bobina con toma) |
 | Diseño de VCO LC de par cruzado (también con C fija en serie con el varactor) | `rf_sistemas.calc_vco_lc` | ruido de fase y f₀ del diseño | TU Delft ET4252 Q1(e) 2007-08-30, 2008-01-23, 2008-08-28 y el lazo de 2009-01-21 (el resto de 2009: DISCREPANCIA, la solución redondea Q_TK a 10) |
 | Equilibrio de una pila de concentración | `tecnologia.calc_pila_concentracion` | bisección de Nernst sobre el avance | OpenStax CYL 17.8 (0,000 V y 0,30 M) |
 | Circuito magnético literal: L = N²/Σℜ (límite μ → ∞), fuerza por coenergía, V(t) con geometría variable; núcleo ideal de varias patas | `magnetico_literal.py` | derivada contra diferencias centradas y L contra la suma de reluctancias (pruebas de dominio) | 6.013 PS3.4(a)(b)(c)(e); 6.622 A3 (I3 = (N3/R)(V1/N1 + V2/N2)) |
@@ -510,7 +511,7 @@ antes de seguir: 6.012 final spr01 P5(c) τgd y fH (Miller Rs·Cgd·(1+|Av|) fre
 P5(d) excursión (linealizada 1,1 V frente a 1,29 V en gran señal); 6.013 pset05 5.2(b) f (8,99e14 con δ redondeado frente a 9,00e14);
 ET4252 Q1(e) 2008-01-23 ganancia de lazo (6,0 con valores redondeados frente a 6,06).
 
-**Siguen fuera, con motivo** (84 entradas del inventario de NO SOPORTADO al cierre del 2026-11-30, sacado de los `CATALOGO` de los ficheros de
+**Siguen fuera, con motivo** (82 entradas del inventario de NO SOPORTADO al cierre del 2026-11-30, sacado de los `CATALOGO` de los ficheros de
 exámenes): respuestas en figura, croquis o cualitativas; respuestas simbólicas que el motor aún no da en forma literal (6.013
 5.1(a)(b), con raíces de ε); diseños con elecciones del autor (6.013 PS3.1(c), 6.622 PS3.2.B, PS4.2(c) 4 P); topologías que solo
 están en una figura no transcrita (6.012 final 2005 P3); señales y sistemas abstractos de 6.003 que

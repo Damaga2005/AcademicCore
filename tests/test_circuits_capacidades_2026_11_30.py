@@ -626,3 +626,33 @@ def test_vco_tanque_serie_q_efectivo():
     assert float(r.valor["C_min"]) == pytest.approx(float(r.valor["C_serie"]) * 4 / 3, rel=1e-12)
     with pytest.raises(EntradaInvalida):
         calc_vco_lc(**base, q_fijo="60")
+
+
+# ------------------------------------------------------------------ promediado literal
+from academic_core.domain.circuits.circuits.promediado_literal import regimen_promediado  # noqa: E402
+
+
+def _conv(tipo: str, on: bool):
+    c = Circuit(f"{tipo}-{on}")
+    c.add(Component("V1", "V", q("1 V"), {"+": "i", "-": "0"}))
+    if tipo == "buck":            # S de i a x; diodo de 0 a x; L de x a o
+        c.add(Component("V2", "V", q("0 V"), {"+": "i", "-": "x"} if on else {"+": "x", "-": "0"}))
+        c.add(Component("L1", "L", q("1 H"), {"1": "x", "2": "o"}))
+    else:                         # boost: L de i a x; S de x a 0; diodo de x a o
+        c.add(Component("L1", "L", q("1 H"), {"1": "i", "2": "x"}))
+        c.add(Component("V2", "V", q("0 V"), {"+": "x", "-": "0"} if on else {"+": "x", "-": "o"}))
+    c.add(Component("C1", "C", q("1 F"), {"1": "o", "2": "0"}))
+    c.add(Component("R1", "R", q("1 ohm"), {"1": "o", "2": "0"}))
+    return c
+
+
+@pytest.mark.parametrize(("tipo", "oficial"), [("buck", lambda D: D), ("boost", lambda D: 1 / (1 - D))])
+def test_promediado_buck_y_boost(tipo, oficial):
+    r = regimen_promediado(_conv(tipo, True), _conv(tipo, False), {"V1": "V1", "R1": "R"})
+    for D_ in (Fr(1, 4), Fr(3, 5)):
+        assert r["v_C1"].evalua({"D": D_, "V1": Fr(1), "R": Fr(5)}) == oficial(D_)
+
+
+def test_promediado_rechaza_estados_distintos():
+    with pytest.raises(EntradaInvalida):
+        regimen_promediado(_conv("buck", True), Circuit("vacio"))

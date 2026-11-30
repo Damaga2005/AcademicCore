@@ -21,8 +21,8 @@ CATALOGO = {
     "A10 umbral Q0 < 0,92": ("pico < sqrt(2) si Q0 < 0,92", "PARCIAL: barrido de frecuencia y de Q0 en la prueba"),
     "A10(b) rE = -40 ohm": ("-40 ohm (Po = 10 W, Vx = 20 V)", "motor: calc_carga_potencia_constante"),
     "A10(b) R||rE = 1,02": ("1,02 ohm", "PARCIAL: la R = 1 ohm es la respuesta del apartado (a) (Zo,max = 1 ohm), que la prueba da al motor"),
-    "A2 zeta V2/V1 = D/(1-D)": ("D/(1-D)", "NO SOPORTADO en calc_dcdc (sin zeta); resuelto por el disparo periodico en test_circuits_mit_ocw_6622_assess02_zeta_motor.py"),
-    "A4 inductor con toma": ("D/((1+N1/N2)D - N1/N2)", "NO SOPORTADO en calculadoras de dominio; (b) resuelto por el disparo periodico con transformador ideal en test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py"),
+    "A2 zeta V2/V1 = D/(1-D)": ("D/(1-D)", "EN OTRO FICHERO: test_circuits_mit_ocw_6622_assess02_zeta_motor.py (motor literal, 2026-11-30)"),
+    "A4 inductor con toma": ("D/((1+N1/N2)D - N1/N2)", "EN OTRO FICHERO: test_circuits_mit_ocw_6622_assess04_inductor_toma_motor.py (motor literal, 2026-11-30)"),
     "A3 transformador 3 devanados": ("I3 = (N3/R)(V1/N1+V2/N2)", "motor: magnetico_literal.devanados_nucleo_ideal (literal)"),
     "A5 (a)(b)": ("Tj = 70 + 6 (0,27 + 1,6 + 10) = 141,22 C", "EN OTRO FICHERO: test_circuits_mit_ocw_6622_mathlab_motor.py (PARCIAL)"),
     "A1/A6/A7/A8": ("rectificador parcial, inversores, promediado", "NO SOPORTADO: armonicos/PWM/promediado sin calculadora"),
@@ -78,4 +78,4 @@ def test_a3_transformador_de_tres_devanados():
 def test_catalogo_cuenta_honestamente():
     ok = [k for k, v in CATALOGO.items() if v[1].startswith("motor")]
     ns = [k for k, v in CATALOGO.items() if v[1].startswith("NO SOPORTADO")]
-    assert (len(ok), len(ns)) == (2, 3) and len(CATALOGO) == 9
+    assert (len(ok), len(ns)) == (2, 1) and len(CATALOGO) == 9
