@@ -365,3 +365,34 @@ def test_pila_concentracion_rechaza():
         calc_pila_concentracion("0", "0.5")
     with pytest.raises(EntradaInvalida):
         calc_pila_concentracion("0.1", "0.5", v_anodo="1 L")
+
+
+# ------------------------------------------------------------------ RF: medio con ε complejo y onda plana
+from academic_core.domain.circuits.circuits import rf_lineas as RFL  # noqa: E402
+
+
+@pytest.mark.parametrize(("er", "fac"), [("4", "1"), ("9", "1+0.01j"), ("2.25", "1-0.3j"), ("80", "1-5j")])
+def test_propagacion_contra_numpy(er, fac):
+    r = RFL.calc_propagacion_medio("2.4 GHz", er, fac)
+    k = 2 * math.pi * 2.4e9 / 299792458 * np.sqrt(complex(float(er)) * complex(fac.replace(" ", "")))
+    assert float(r.valor["beta"]) == pytest.approx(k.real, rel=1e-12)
+    assert float(r.valor["alfa"]) == pytest.approx(-k.imag, rel=1e-12, abs=1e-15)
+    assert r.valor["activo"] == (k.imag > 0)
+    assert r.sello.veredicto == "verificado"
+
+
+def test_propagacion_rechaza():
+    with pytest.raises(EntradaInvalida):
+        RFL.calc_propagacion_medio("0 Hz", "4")
+    with pytest.raises(EntradaInvalida):
+        RFL.calc_propagacion_medio("1 GHz", "4", "-1+0.1j")
+
+
+def test_onda_plana_evanescente_y_te():
+    r = RFL.calc_onda_plana({"x": "-0.3j", "z": "-0.4j"}, campo="E", componentes="y")
+    assert float(r.valor["k0"]) == pytest.approx(0.5) and r.valor["tipo"] == "TE"
+    r = RFL.calc_onda_plana({"z": "-j"}, eps_r="4", campo="H", componentes="xz")
+    assert float(r.valor["omega"]) == pytest.approx(299792458 / 2, rel=1e-12)
+    assert r.valor["tipo"].startswith("ni TE")
+    with pytest.raises(EntradaInvalida, match="real positivo"):
+        RFL.calc_onda_plana({"z": "-0.5"})                       # solo decae: k₀² < 0

@@ -896,5 +896,113 @@ def calc_guia_onda(a: str, f: str, b: str | None = None, er: str = "1", m: str =
                 hipotesis=("paredes perfectas", "dieléctrico homogéneo"))
 
 
+# ---------------------------------------------------------------------------
+# Propagación en un medio con ε complejo (pasivo o activo) y onda plana por su exponente (2026-11-30)
+# ---------------------------------------------------------------------------
+
+registra(Calculadora(
+    "CI-CALC-propagacion-medio", "rf", "Onda TEM en un medio con ε complejo: k, α, β, λ (también medios activos, α < 0)",
+    (("f", "Hz"), ("eps_r", "1"), ("factor_eps", "complejo"), ("mu_r", "1")),
+    ("beta", "alfa", "lambda", "vp", "activo"),
+    "convenio e^{jωt}: V(z) = V₀·e^{−jkz}, k = ω√(μ₀μ_r·ε₀ε_r·F) con la rama Re k > 0 (onda hacia +z); k = β − jα; "
+    "α < 0 ⇔ Im ε > 0 (medio con ganancia)",
+    "medio homogéneo e isótropo; la onda viaja en +z; sin dispersión de μ",
+    "α y β por las fórmulas reales α, β = ω√(με′/2)·√(√(1+t²) ∓ 1), t = ε″/ε′, con el signo de α el de −ε″", "RF"))
+
+
+def calc_propagacion_medio(f: str, eps_r: str, factor_eps: str = "1", mu_r: str = "1"):
+    """Constante de propagación de una onda TEM en ε = ε₀·ε_r·F (F complejo, p. ej. «1+0.01j»).
+
+    Con el convenio e^{jωt} de 6.013, un ε con parte imaginaria **positiva** da ganancia: α < 0 y
+    ``activo = True`` (antes el motor rehusaba toda α < 0)."""
+    calc = CALC["CI-CALC-propagacion-medio"]
+    F_, Er, Mur = _q(f, "Hz", "f"), _num(eps_r, "ε_r"), _num(mu_r, "μ_r")
+    Fe = _parse_z(factor_eps)
+    if F_ <= 0 or Er <= 0 or Mur <= 0 or Fe.r <= 0:
+        raise EntradaInvalida("f, ε_r, μ_r > 0 y Re(factor) > 0")
+    tr = Traza()
+    with con_precision():
+        pi = decimal_pi()
+        w = 2 * pi * F_
+        k = (Fe * (Er * Mur)).sqrt() * (w / C0)       # rama principal: Re k > 0
+        beta, alfa = k.r, -k.i
+        lam = 2 * pi / beta
+        tr.anade("k", "k = (ω/c)·√(μ_r·ε_r·F)", despues=f"k = {k.r} {'+' if k.i >= 0 else '−'} j{abs(k.i)} m⁻¹",
+                 motivo="rama con Re k > 0: la onda avanza hacia +z")
+        tr.anade("alfa", "k = β − jα", despues=f"β = {beta} rad/m, α = {alfa} m⁻¹, λ = {lam} m",
+                 motivo="e^{−jkz} = e^{−jβz}·e^{−αz}")
+        if alfa < 0:
+            tr.anade("activo", "α < 0", despues="la amplitud crece con z: el medio amplifica",
+                     motivo="Im ε > 0 con e^{jωt} es ganancia, no pérdida")
+        # segundo camino: fórmulas reales
+        ep, epp = Er * Fe.r, Er * Fe.i
+        t = epp / ep
+        raiz = decimal_sqrt(1 + t * t)
+        base = w / C0 * decimal_sqrt(Mur * ep / 2)
+        b2 = base * decimal_sqrt(raiz + 1)
+        a2 = base * decimal_sqrt(raiz - 1) * (-1 if epp > 0 else 1)
+        ok = _cerca(b2, beta, Decimal("1e-30")) and (abs(a2 - alfa) <= abs(beta) * Decimal("1e-30"))
+    return _res(calc, "k = ω√(με) = β − jα",
+                {"beta": beta, "alfa": alfa, "lambda": lam, "vp": w / beta, "activo": alfa < 0},
+                f"f={f}, ε_r={eps_r}·({factor_eps}), μ_r={mu_r}", tr, ok,
+                "α, β por las fórmulas reales con t = ε″/ε′", "",
+                hipotesis=("convenio e^{jωt}", "onda hacia +z"))
+
+
+registra(Calculadora(
+    "CI-CALC-onda-plana", "rf", "Onda plana dada por su exponente: k, ω por la relación de dispersión y TE/TM",
+    (("exponente", "coeficientes de x, y, z"), ("eps_r", "1"), ("mu_r", "1"), ("campo", "E|H"),
+     ("componentes", "ejes del campo")),
+    ("kx", "ky", "kz", "k0", "omega", "tipo"),
+    "campo ∝ e^{a_x·x + a_y·y + a_z·z} = e^{−j(k_x x + k_y y + k_z z)} ⇒ k_i = j·a_i; k₀² = k_x² + k_y² + k_z² = ω²μ_rε_r/c²; "
+    "TM respecto de z si H no tiene componente z, TE si E no la tiene",
+    "medio sin pérdidas (ω real); propagación respecto del eje z para TE/TM",
+    "k₀ por la suma de componentes en otro orden y ω que vuelve a dar ese k₀", "RF"))
+
+
+def calc_onda_plana(exponente: dict, eps_r: str = "1", mu_r: str = "1", campo: str | None = None,
+                    componentes: str | None = None):
+    """``exponente``: los coeficientes de x, y, z en el exponente tal como se escriben (``{"z": "-j", "y": "-0.6"}``
+    para e^{−jz − 0,6y}); ``campo`` y ``componentes`` («x», «xy»…) para clasificar la onda como TE o TM respecto de z."""
+    calc = CALC["CI-CALC-onda-plana"]
+    Er, Mur = _num(eps_r, "ε_r"), _num(mu_r, "μ_r")
+    if not exponente or any(e not in ("x", "y", "z") for e in exponente):
+        raise EntradaInvalida("exponente: coeficientes de x, y o z")
+
+    def coef(txt: str) -> Z:
+        """«-j», «j», «-0.6», «-0.6j», «2-3j»: número real, imaginario puro o complejo."""
+        t = str(txt).replace(" ", "")
+        if t.endswith("j") and not any(ch in "+-" for ch in t[1:-1]):
+            cuerpo = t[:-1]
+            return Z(0, Decimal(cuerpo + "1") if cuerpo in ("", "+", "-") else Decimal(cuerpo))
+        return _parse_z(t)
+
+    tr = Traza()
+    with con_precision():
+        k = {e: J * coef(exponente.get(e, "0")) for e in ("x", "y", "z")}
+        k2 = k["x"] * k["x"] + k["y"] * k["y"] + k["z"] * k["z"]
+        if abs(k2.i) > Decimal("1e-40") * max(Decimal(1), k2.abs()) or k2.r <= 0:
+            raise EntradaInvalida(f"k₀² = {k2.r} + j{k2.i} no es real positivo: no es una onda en un medio sin pérdidas")
+        k0 = decimal_sqrt(k2.r)
+        w = k0 * C0 / decimal_sqrt(Er * Mur)
+        tipo = None
+        if campo is not None:
+            if campo.upper() not in ("E", "H") or not componentes or set(componentes) - set("xyz"):
+                raise EntradaInvalida("campo E o H y sus componentes (x, y, z)")
+            if "z" not in componentes:
+                tipo = "TM" if campo.upper() == "H" else "TE"
+            else:
+                tipo = "ni TE ni TM con solo este campo"
+        tr.anade("k", "k_i = j·a_i; k₀² = Σ k_i²", despues=f"k₀² = {k2.r}, k₀ = {k0} m⁻¹",
+                 motivo="la onda cumple la ecuación de Helmholtz: k₀ es el número de onda del medio")
+        tr.anade("omega", "ω = k₀·c/√(μ_rε_r)", despues=f"ω = {w} rad/s", motivo="relación de dispersión")
+        k2b = k["z"] * k["z"] + k["x"] * k["x"] + k["y"] * k["y"]
+        ok = _cerca(k2b.r, k2.r, Decimal("1e-40")) and _cerca((w * decimal_sqrt(Er * Mur) / C0) ** 2, k2.r, Decimal("1e-30"))
+    return _res(calc, "k₀² = k_x² + k_y² + k_z²",
+                {"kx": k["x"], "ky": k["y"], "kz": k["z"], "k0": k0, "omega": w, "tipo": tipo},
+                f"exponente={exponente}", tr, ok, "k₀ por otro orden y ω que lo devuelve", "",
+                hipotesis=("medio sin pérdidas", "TE/TM respecto de z"))
+
+
 __all__ = ["calc_linea_inversa", "calc_rebotes", "calc_pulso_linea", "calc_doble_stub", "calc_multiseccion",
-           "calc_microstrip", "calc_guia_onda"]
+           "calc_microstrip", "calc_guia_onda", "calc_propagacion_medio", "calc_onda_plana"]
