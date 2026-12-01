@@ -37,10 +37,31 @@ def test_all_21_routes_are_reachable_from_the_rail(win, qtbot):
         assert win.tabs.currentWidget() is win._pages[r.target]
 
 
+def _add_subject(win, name="Circuitos I"):
+    term = next(sid for kind, sid in win._index.values() if kind == "term")
+    return win.app.svc.create_subject(name, term, acronym="C1", credits=6.0)
+
+
+def test_subjects_page_refreshes_on_route_change(win, qtbot):
+    subject = _add_subject(win)
+    win.navigate_to("learn/subjects")
+    assert [c.info.stable_id for c in win.subjects_panel.cards()] == [subject.stable_id]
+
+
 def test_subjects_page_is_reachable_and_opens_the_selected_subject(win, qtbot):
+    subject = _add_subject(win)
+    win._refresh_tree()  # the service writes do not refresh the tree by themselves
     win.navigate_to("learn/subjects")
     assert win._route.id == "learn/subjects"
     assert win.tabs.currentWidget() is win._pages["subjects"]
+    [card] = win.subjects_panel.cards()
+    assert card.info.stable_id == subject.stable_id
+    # Direct, deterministic emission: an offscreen mouse press can land on a child label.
+    # The card -> view relay is pinned by tests/test_subjects_view.py.
+    win.subjects_panel.open_subject.emit(subject.stable_id)
+    assert win._route.id == "learn/subject/summary"
+    assert win._subject_id() == subject.stable_id
+    assert win.tabs.currentWidget() is win._pages["overview"]
 
 
 def test_active_rows_are_208_wide_when_expanded(win, qtbot):
