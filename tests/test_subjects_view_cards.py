@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 from types import SimpleNamespace
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel
 
+from academic_core.ui import theme
 from academic_core.ui.subjects_view import SubjectInfo, SubjectCard, collect_subjects
 
 
@@ -81,3 +83,23 @@ def test_card_shows_the_greelec_fields_and_emits_on_enter(qtbot):
     with qtbot.waitSignal(card.open_subject, timeout=1000) as sig:
         qtbot.keyClick(card, Qt.Key.Key_Return)
     assert sig.args == ["subject:circuitos"]
+
+
+def test_subject_badges_have_no_inline_colours_and_carry_theme_properties(qtbot):
+    info = SubjectInfo("subject:circuitos", "Circuitos", "CIR", 6.0, 1,
+                       "Cuatrimestre 1", "obligatoria", "cursando", None, None, None)
+    card = SubjectCard(info)
+    qtbot.addWidget(card)
+    badges = {b.text(): b for b in card.findChildren(QLabel)
+              if b.property("role") == "subject-badge"}
+    assert badges["cursando"].property("state") == "RUNNING"
+    assert badges["Obligatoria"].property("state") == "IDLE"
+    assert all(not b.styleSheet() for b in badges.values())
+
+
+def test_badge_qss_follows_the_selected_theme(qtbot):
+    selector = 'QLabel[role="subject-badge"][state="RUNNING"]'
+    for variant in (theme.tokens_de("dark"), theme.tokens_de("dark", "high")):
+        bg, fg = theme.status_colors("RUNNING", variant)
+        rule = f"{selector} {{ background: {bg}; color: {fg}; }}"
+        assert rule in theme.stylesheet(variant)

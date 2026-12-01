@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
-from academic_core.ui import theme
 from academic_core.ui.workspace import EmptyState
 
 DONE_STATUS = {"submitted", "graded", "archived", "hecha", "cancelada", "done", "cancelled"}
@@ -119,10 +118,10 @@ class SubjectCard(QFrame):
     def _badge(text: str, state: str) -> QLabel:
         label = QLabel(text)
         label.setProperty("role", "subject-badge")
-        t = theme.current_tokens()
-        bg, fg = theme.status_colors(state, t)
-        label.setStyleSheet(f"background:{bg}; color:{fg}; border-radius:{t.radius_sm}px; "
-                            f"padding:2px 6px;")
+        label.setProperty("state", str(state).upper())
+        # Dynamic properties must be re-polished for the QSS selectors to bind.
+        label.style().unpolish(label)
+        label.style().polish(label)
         return label
 
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
