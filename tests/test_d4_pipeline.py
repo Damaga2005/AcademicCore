@@ -51,6 +51,16 @@ def test_no_silent_bypasses_in_workflow():
     assert "fail-fast: true" in code
 
 
+def test_slow_tests_are_split_not_dropped():
+    """Las `slow` salen del job `test` solo porque las ejecuta el job `slow` (2026-12-01)."""
+    code = "\n".join(ln for ln in _text().splitlines()
+                     if ln.strip() and not ln.lstrip().startswith("#"))
+    gate = re.findall(r'pytest -m "([^"]+)"', code)
+    assert gate.count("not external and not slow") == 1, gate
+    assert gate.count("slow and not external") == 1, gate
+    assert re.search(r"^  slow:\n", code, re.M), "falta el job slow"
+
+
 def test_install_is_reproducible_and_pinned():
     lock = (ROOT / "requirements-lock.txt").read_text(encoding="utf-8")
     rows = [ln.strip() for ln in lock.splitlines()
@@ -102,7 +112,12 @@ def test_static_check_compiles_all_sources(tmp_path):
 def test_env_exceptions_are_explicit_and_minimal():
     src = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
     assert "collect_ignore" not in src
-    assert src.count("add_marker") == 2, "solo 2 excepciones ambientales"
+    # 2 excepciones ambientales (xfail + skip) y la clasificación `slow` de
+    # tests/lentos_medidos.txt (2026-11-30), que no es una excepción ambiental
+    assert src.count("add_marker") == 3, "solo 2 excepciones ambientales + slow"
+    assert src.count("add_marker(pytest.mark.xfail") == 1
+    assert src.count("add_marker(pytest.mark.skip") == 1
+    assert src.count("add_marker(pytest.mark.slow)") == 1
     for node in ("test_f3_golden.py::TestGolden::test_html_corpus",
                  "test_f4_security.py::test_document_symlink_escape_refused"):
         assert node in src, f"excepción sin node id exacto: {node}"
