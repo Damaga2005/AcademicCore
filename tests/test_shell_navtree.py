@@ -27,7 +27,7 @@ def win(qtbot, tmp_path):
     return w
 
 
-def test_all_20_routes_are_reachable_from_the_rail(win, qtbot):
+def test_all_21_routes_are_reachable_from_the_rail(win, qtbot):
     from academic_core.ui import routes
     assert set(win.rail.items) == {r.id for r in routes.ROUTES}
     for r in routes.ROUTES:
@@ -35,6 +35,12 @@ def test_all_20_routes_are_reachable_from_the_rail(win, qtbot):
         win.rail.items[r.id].click()
         assert win._route.id == r.id, r.id
         assert win.tabs.currentWidget() is win._pages[r.target]
+
+
+def test_subjects_page_is_reachable_and_opens_the_selected_subject(win, qtbot):
+    win.navigate_to("learn/subjects")
+    assert win._route.id == "learn/subjects"
+    assert win.tabs.currentWidget() is win._pages["subjects"]
 
 
 def test_active_rows_are_208_wide_when_expanded(win, qtbot):

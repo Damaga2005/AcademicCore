@@ -20,7 +20,7 @@ def _win(qtbot, tmp_path, monkeypatch):
 
 def test_authoring_tab_present_and_empty_state(qtbot, tmp_path, monkeypatch):
     win, _ = _win(qtbot, tmp_path, monkeypatch)
-    assert win.tabs.count() == 20  # 20 pages, one per route (spec visual-shell §8.0): the 13 F15 pages + Aerospace + Sessions/Plan/Mastery + Math + Physics + Signals labs
+    assert win.tabs.count() == 21  # 21 pages, one per route (spec visual-shell §8.0): the 13 F15 pages + Aerospace + Sessions/Plan/Mastery + Math + Physics + Signals labs + Asignaturas
     panel = win.authoring_panel
     assert panel.browser.count() == 0
     assert panel.status.text() == "Ningún documento abierto"

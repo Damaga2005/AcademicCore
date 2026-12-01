@@ -41,7 +41,7 @@ def _pick_subject(win):
 
 def test_pages_stay_pinned_and_tab_strip_is_hidden(qtbot, tmp_path):
     win = _win(qtbot, _core(tmp_path))
-    assert win.tabs.count() == 20  # one page per route (spec visual-shell §8.0)
+    assert win.tabs.count() == 21  # one page per route (spec visual-shell §8.0)
     assert win.tabs.tabBar().isHidden()
     assert win.tabs.currentWidget() is win.dashboard_panel  # starts on Home
 
