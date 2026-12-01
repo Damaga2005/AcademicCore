@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-01 - Pruebas y CI: oráculos de ciclo límite fuera, job `slow` aparte y CI local sin GitHub Actions
+
+- **Motivo:** la CI de GitHub no arranca (facturación de la cuenta) y, además, la suite no cabía en el
+  `timeout-minutes: 60` del job `test`: una sola prueba tardaba ~1 h.
+- **Borrado** `tests/oraculos/ciclo_limite_real.py` y 59 pruebas que comparaban oráculos de pruebas entre
+  sí (`test_circuits_ci_an36_{ciclo_limite_real,macromodelo_ext,ruido_deriva}.py` y parte de
+  `…_ciclo_limite_opamp.py`): ningún módulo de `src` los usa desde CI-16 D10. Se conservan las que miden
+  el error del balance armónico de `src` contra el ciclo exacto y la validación de esa referencia contra
+  scipy. Matriz CI-AN-36/37: el op-amp real (GBW, macromodelo, ruido de fase, deriva térmica) queda como
+  **no implementado en el producto**.
+- **CI:** el job `test` ejecuta `-m "not external and not slow"`; nuevo job `slow`. Seis pruebas `perf`
+  de 160–1600 s pasan a `tests/lentos_medidos.txt`. `tools/ci_local.sh` reproduce los jobs `test`
+  (ubuntu) y `slow` sin GitHub Actions (las `perf` en serie).
+- **Fallos que había en `main`, corregidos:** `resolutor.py` (PR #65) importaba módulos con
+  `import_module` y nombre construido (CI-16 D2) y decía «el nudo» en un regex (glosario); y
+  `test_d4_pipeline` contaba la marca `slow` como excepción ambiental.
+- **CI local (Linux, contenedor; commit `41a2b91` + `489d7e4`, que solo mueve 6 `perf` a `slow`):**
+
+  | Ejecución | Pruebas | Fallos | Saltadas |
+  |---|---|---|---|
+  | gate 3.13, paralelo (`-n 4`) | 27 104 | 0 | 546 |
+  | gate 3.13, `perf` en serie (con las 6 aún dentro) | 49 | 0 | 7 |
+  | gate 3.12, paralelo (`-n 4`) | 27 104 | 0 | 546 |
+  | gate 3.12, `perf` en serie | 43 | **1** | 7 |
+  | `slow` 3.13, paralelo | 218 | 0 | 3 |
+  | `slow` 3.13, `perf` en serie | 11 | 0 | 4 |
+
+  (Los recuentos son los del JUnit, que cuenta como prueba cada módulo saltado entero.)
+- **Abierto:** `test_circuits_ci16_rendimiento_fps.py::test_f10_grafica_de_un_millon_de_puntos_zoom_y_desplazamiento`
+  falla de forma intermitente: el primer fotograma tras el primer zoom llegó a 33,9 y 37,7 ms (tope
+  33,3 ms) dentro de la suite; sola, 12–16 ms en 6 de 6. No se ha relajado el tope.
+- **No comprobado:** Windows (jobs `test` de Windows y `release`), `slow` con 3.12, y que el job `test`
+  quepa en 60 min en un runner de GitHub en serie (por la suma de tiempos medidos aquí, no).
+
 ## 2026-11-27 - Circuitos, CI-15 2.10, quinta pasada: modelos de diodo de CircuitJS y diodos en transitorio
 
 - **Falstad:** se importan los 15 modelos de diodo que CircuitJS trae de serie y las líneas `34` (modelo de
