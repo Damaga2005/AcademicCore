@@ -59,7 +59,8 @@ Bucle rápido (estrategia del proyecto): `pytest -m "not migration"`.
 Sin GitHub Actions (por ejemplo en una sesión en la nube, Linux):
 `tools/ci_local.sh gate 3.13 3.12` reproduce el job `test` de ubuntu y
 `tools/ci_local.sh slow 3.13` el job `slow` (crea los venvs en `.ci-venvs/`,
-reparte con `pytest-xdist` salvo `CI_PROCESOS=1`, y deja log y JUnit). No
+reparte con `pytest-xdist` salvo `CI_PROCESOS=1`, ejecuta las `perf` después y en serie
+porque miden tiempos, y deja log y JUnit). No
 reproduce los jobs de Windows ni el `release`: un resultado local de Linux no
 es evidencia para Windows.
 
