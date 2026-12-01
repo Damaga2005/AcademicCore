@@ -436,6 +436,20 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
 - **No comprobado:** Windows (jobs `test` de Windows y `release`), `slow` con 3.12, y que el job `test`
   quepa en 60 min en un runner de GitHub en serie (por la suma de tiempos medidos aquí, no).
 
+## 2026-12-01 - Academic Core: asignaturas por curso
+
+- El área «Aprender» pasa a llamarse «Asignaturas» y ofrece tarjetas agrupadas
+  por curso, con búsqueda, filtros y orden, usando el tema de Academic Core.
+- Se conserva el árbol académico. Las asignaturas sin curso definido aparecen
+  como tales; no se deduce el curso del año académico. El formulario de creación
+  permite indicar el curso usando el campo existente de la asignatura; también
+  puede modificarse desde la tarjeta de una asignatura ya creada.
+- No se muestra progreso ni próxima entrega en las tarjetas: todavía no se ha
+  verificado una fuente equivalente a la que usa GREELEC. Los datos siguen
+  siendo los de Academic Core; este cambio no conecta ni importa GREELEC.
+- El alcance de las pruebas y las limitaciones se registran en
+  `docs/ux/ASIGNATURAS-CAJAS-COBERTURA.md`.
+
 ## 2026-11-27 - Circuitos, CI-15 2.10, quinta pasada: modelos de diodo de CircuitJS y diodos en transitorio
 
 - **Falstad:** se importan los 15 modelos de diodo que CircuitJS trae de serie y las líneas `34` (modelo de

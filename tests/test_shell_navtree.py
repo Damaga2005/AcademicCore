@@ -56,9 +56,13 @@ def test_subjects_page_is_reachable_and_opens_the_selected_subject(win, qtbot):
     assert win.tabs.currentWidget() is win._pages["subjects"]
     [card] = win.subjects_panel.cards()
     assert card.info.stable_id == subject.stable_id
-    # Direct, deterministic emission: an offscreen mouse press can land on a child label.
-    # The card -> view relay is pinned by tests/test_subjects_view.py.
-    win.subjects_panel.open_subject.emit(subject.stable_id)
+    # Real Qt click on the card itself, at its top-left corner (inside the frame margin,
+    # away from any child label). This exercises the card -> view relay end to end.
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    win.subjects_panel.show()
+    qtbot.wait(10)  # let the scroll area lay out the card before clicking
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
     assert win._route.id == "learn/subject/summary"
     assert win._subject_id() == subject.stable_id
     assert win.tabs.currentWidget() is win._pages["overview"]

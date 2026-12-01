@@ -285,8 +285,10 @@ class DashboardPanel(QWidget):
             self.continue_button.setAccessibleName(f"Continuar: {title}")
             self.greeting_sub.setText("Continúa donde lo dejaste.")
             return
-        self._continue_action = ("route", "learn/subject/summary")
-        if self._subject_count():
+        has_subjects = bool(self._subject_count())
+        self._continue_action = ("route", "learn/subjects" if has_subjects
+                                 else "learn/subject/summary")
+        if has_subjects:
             self.continue_title.setText("Nada que continuar todavía")
             self.continue_caption.setText("Abre una asignatura o una herramienta para empezar.")
             self.continue_button.setText("Abrir Asignaturas")

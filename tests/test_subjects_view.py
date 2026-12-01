@@ -62,10 +62,12 @@ def test_search_and_empty_state(qtbot):
 
 
 def test_click_emits_subject_id(qtbot):
+    from PySide6.QtTest import QTest
     view = SubjectsView(Queries())
     qtbot.addWidget(view)
+    view.show()
     with qtbot.waitSignal(view.open_subject, timeout=1000) as sig:
-        view.cards()[0].mousePressEvent(None)
+        QTest.mouseClick(view.cards()[0], Qt.MouseButton.LeftButton)
     assert sig.args == ["subject:a"]
 
 
@@ -125,6 +127,26 @@ def test_filters_update_groups_without_reloading_data(qtbot):
     assert queries.calls == 2
 
 
+def test_sort_by_name_within_courses(qtbot):
+    view = SubjectsView(GroupedQueries())
+    qtbot.addWidget(view)
+    view.sort_box.setCurrentIndex(view.sort_box.findData("name"))
+    assert [c.info.name for c in view.cards()] == ["Alpha", "Delta", "Gamma", "Beta", "Unknown"]
+
+
+def test_state_filter_supports_failed_and_not_chosen(qtbot):
+    queries = GroupedQueries()
+    subjects = queries.data[0]["degrees"][0]["years"][0]["terms"][0]["subjects"]
+    subjects[0].state = "no_superada"
+    subjects[1].state = "no_elegida"
+    view = SubjectsView(queries)
+    qtbot.addWidget(view)
+    view.state_chips["no_superada"].click()
+    assert [c.info.name for c in view.cards()] == ["Alpha"]
+    view.state_chips["no_elegida"].click()
+    assert [c.info.name for c in view.cards()] == ["Gamma"]
+
+
 def test_resize_reflows_cards_without_reloading_or_recreating_them(qtbot):
     queries = GroupedQueries()
     view = SubjectsView(queries)
@@ -164,3 +186,17 @@ def test_narrow_grouped_view_fits_with_academic_core_theme(qtbot):
     qtbot.wait(50)  # allow the scroll area to settle after the grid reflow
     qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)
     assert view.grid.getItemPosition(view.grid.indexOf(view.cards()[1]))[1] > 0
+
+
+def test_long_subject_title_fits_narrow_themed_view(qtbot):
+    queries = GroupedQueries()
+    queries.data[0]["degrees"][0]["years"][0]["terms"][0]["subjects"][0].name = (
+        "Fundamentos de sistemas electrónicos y circuitos integrados"
+    )
+    view = SubjectsView(queries)
+    qtbot.addWidget(view)
+    view.setStyleSheet(theme.stylesheet(theme.tokens_de("dark")))
+    view.resize(500, 700)
+    view.show()
+    qtbot.waitUntil(lambda: view.isVisible())
+    qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)

@@ -17,6 +17,8 @@ from academic_core.ui.workspace import EmptyState
 
 STATE_BADGE = {"cursando": "RUNNING", "superada": "SUCCESS", "no_superada": "ERROR",
                "pendiente": "IDLE", "no_elegida": "IDLE"}
+STATE_LABEL = {"cursando": "Cursando", "superada": "Superada", "no_superada": "No superada",
+               "pendiente": "Pendiente", "no_elegida": "No elegida"}
 TYPE_LABEL = {"obligatoria": "Obligatoria", "optativa": "Optativa",
               "tfg": "TFG", "tfm": "TFM", "otra": "Otra"}
 
@@ -36,6 +38,7 @@ class SubjectInfo:
     next_deadline: str | None
     university_name: str = ""
     degree_name: str = ""
+    year_label: str = ""
 
 
 def collect_subjects(queries, today: date | None = None) -> list[SubjectInfo]:
@@ -58,7 +61,8 @@ def collect_subjects(queries, today: date | None = None) -> list[SubjectInfo]:
                             # event for each subject and includes non-delivery events.
                             next_deadline=None,
                             university_name=uni["university"].name,
-                            degree_name=deg["degree"].name))
+                            degree_name=deg["degree"].name,
+                            year_label=yr["year"].label))
     return out
 
 
@@ -66,6 +70,7 @@ class SubjectCard(QFrame):
     """Caja de asignatura: cabecera, insignias, meta, nota, progreso y entrega."""
 
     open_subject = Signal(str)
+    change_course = Signal(str)
 
     def __init__(self, info: SubjectInfo, parent=None):
         super().__init__(parent)
@@ -84,10 +89,12 @@ class SubjectCard(QFrame):
         title_label.setProperty("role", "card-title")
         title_label.setWordWrap(True)
         head.addWidget(title_label, 1)
-        head.addWidget(self._badge(info.state, STATE_BADGE.get(info.state, "IDLE")))
+        head.addWidget(self._badge(STATE_LABEL.get(info.state, info.state),
+                                   STATE_BADGE.get(info.state, "IDLE")))
         head.addWidget(self._badge(TYPE_LABEL.get(info.kind, info.kind), "IDLE"))
         lay.addLayout(head)
-        context = " · ".join(part for part in (info.university_name, info.degree_name) if part)
+        context = " · ".join(part for part in
+                             (info.university_name, info.degree_name, info.year_label) if part)
         if context:
             context_label = QLabel(context)
             context_label.setProperty("role", "card-meta")
@@ -115,6 +122,10 @@ class SubjectCard(QFrame):
             due = QLabel(f"Próxima entrega: {info.next_deadline}")
             due.setProperty("role", "card-meta")
             lay.addWidget(due)
+        change_course = QPushButton("Cambiar curso")
+        change_course.setAccessibleName(f"Cambiar curso de {info.name}")
+        change_course.clicked.connect(lambda: self.change_course.emit(info.stable_id))
+        lay.addWidget(change_course, 0, Qt.AlignmentFlag.AlignLeft)
 
     @staticmethod
     def _badge(text: str, state: str) -> QLabel:
@@ -127,9 +138,11 @@ class SubjectCard(QFrame):
         return label
 
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
-        self.open_subject.emit(self.info.stable_id)
-        if event is not None:  # tests may call the handler directly
-            super().mousePressEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.open_subject.emit(self.info.stable_id)
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent):  # noqa: N802 - Qt override
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
@@ -143,6 +156,7 @@ class SubjectsView(QScrollArea):
     """Página «Asignaturas»: rejilla de cajas agrupadas por curso."""
 
     open_subject = Signal(str)
+    change_course = Signal(str)
 
     def __init__(self, queries, parent=None):
         super().__init__(parent)
@@ -169,11 +183,20 @@ class SubjectsView(QScrollArea):
         bar.addWidget(self.course_box)
         outer.addLayout(bar)
 
+        self.sort_box = QComboBox()
+        self.sort_box.setAccessibleName("Ordenar asignaturas")
+        self.sort_box.addItem("Orden original", "original")
+        self.sort_box.addItem("Nombre (A-Z)", "name")
+        self.sort_box.addItem("Créditos (mayor a menor)", "credits")
+        outer.addWidget(self.sort_box, 0, Qt.AlignmentFlag.AlignLeft)
+
         self.state_chips = {
             "todas": QPushButton("Todas", checkable=True),
             "cursando": QPushButton("Cursando", checkable=True),
             "superada": QPushButton("Superadas", checkable=True),
             "pendiente": QPushButton("Pendientes", checkable=True),
+            "no_superada": QPushButton("No superadas", checkable=True),
+            "no_elegida": QPushButton("No elegidas", checkable=True),
         }
         self.type_chips = {
             "todos": QPushButton("Todas", checkable=True),
@@ -204,6 +227,7 @@ class SubjectsView(QScrollArea):
         self._columns = 0
         self.search.textChanged.connect(lambda _t: self._apply_filters())
         self.course_box.currentIndexChanged.connect(lambda _i: self._apply_filters())
+        self.sort_box.currentIndexChanged.connect(lambda _i: self._apply_filters())
         for group in (self.state_chips, self.type_chips):
             for chip in group.values():
                 chip.clicked.connect(lambda _c=False, g=group, b=chip: self._pick(g, b))
@@ -250,7 +274,13 @@ class SubjectsView(QScrollArea):
             widget.deleteLater()
         self._cards = []
         self._headings = {}
-        for info in sorted(shown, key=lambda i: (i.course <= 0, i.course)):
+        order = self.sort_box.currentData()
+        def sort_key(info):
+            secondary = (info.name.casefold(),) if order == "name" else (
+                (-info.credits, info.name.casefold()) if order == "credits" else ())
+            return (info.course <= 0, info.course, *secondary)
+
+        for info in sorted(shown, key=sort_key):
             key = info.course if info.course > 0 else 0
             if key not in self._headings:
                 heading = QLabel(f"{key}.º curso" if key else "Sin curso especificado")
@@ -259,6 +289,7 @@ class SubjectsView(QScrollArea):
                 self._headings[key] = heading
             card = SubjectCard(info)
             card.open_subject.connect(self.open_subject.emit)
+            card.change_course.connect(self.change_course.emit)
             self._cards.append(card)
         self._layout_cards()
         self.empty.setVisible(not shown)
