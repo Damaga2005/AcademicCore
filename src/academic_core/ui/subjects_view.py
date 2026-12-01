@@ -126,7 +126,8 @@ class SubjectCard(QFrame):
 
     def mousePressEvent(self, event):  # noqa: N802 - Qt override
         self.open_subject.emit(self.info.stable_id)
-        super().mousePressEvent(event)
+        if event is not None:  # tests may call the handler directly
+            super().mousePressEvent(event)
 
     def keyPressEvent(self, event: QKeyEvent):  # noqa: N802 - Qt override
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
@@ -134,3 +135,115 @@ class SubjectCard(QFrame):
             event.accept()
             return
         super().keyPressEvent(event)
+
+
+class SubjectsView(QScrollArea):
+    """Página «Asignaturas»: rejilla de cajas agrupadas por curso."""
+
+    open_subject = Signal(str)
+
+    def __init__(self, queries, parent=None):
+        super().__init__(parent)
+        self.setObjectName("SubjectsView")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.queries = queries
+        self._infos: list[SubjectInfo] = []
+        root = QWidget()
+        self.setWidget(root)
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(12, 12, 12, 12)
+        outer.setSpacing(12)
+
+        bar = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Buscar asignaturas…")
+        self.search.setAccessibleName("Buscar asignaturas")
+        self.search.setClearButtonEnabled(True)
+        bar.addWidget(self.search, 1)
+        self.course_box = QComboBox()
+        self.course_box.setAccessibleName("Filtrar por curso")
+        self.course_box.addItem("Todos los cursos", 0)
+        bar.addWidget(self.course_box)
+        outer.addLayout(bar)
+
+        chips = QHBoxLayout()
+        self.state_chips = {
+            "todas": QPushButton("Todas", checkable=True),
+            "cursando": QPushButton("Cursando", checkable=True),
+            "superada": QPushButton("Superadas", checkable=True),
+            "pendiente": QPushButton("Pendientes", checkable=True),
+        }
+        self.type_chips = {
+            "todos": QPushButton("Todas", checkable=True),
+            "obligatoria": QPushButton("Obligatorias", checkable=True),
+            "optativa": QPushButton("Optativas", checkable=True),
+        }
+        for group in (self.state_chips, self.type_chips):
+            for chip in group.values():
+                chip.setProperty("role", "section")
+                chips.addWidget(chip)
+        self.state_chips["todas"].setChecked(True)
+        self.type_chips["todos"].setChecked(True)
+        outer.addLayout(chips)
+
+        self.grid = QGridLayout()
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(12)
+        outer.addLayout(self.grid, 1)
+        self.empty = EmptyState("Sin asignaturas",
+                                "Crea una asignatura o cambia los filtros.", icon="search")
+        outer.addWidget(self.empty, 1)
+        self.empty.hide()
+
+        self.search.textChanged.connect(lambda _t: self.refresh())
+        self.course_box.currentIndexChanged.connect(lambda _i: self.refresh())
+        for group in (self.state_chips, self.type_chips):
+            for chip in group.values():
+                chip.clicked.connect(lambda _c=False, g=group, b=chip: self._pick(g, b))
+        self.refresh()
+
+    def _pick(self, group, button):
+        for chip in group.values():
+            chip.setChecked(chip is button)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self._infos = collect_subjects(self.queries)
+        courses = sorted({i.course for i in self._infos})
+        current = self.course_box.currentData()
+        self.course_box.blockSignals(True)
+        self.course_box.clear()
+        self.course_box.addItem("Todos los cursos", 0)
+        for c in courses:
+            self.course_box.addItem(f"{c}º curso", c)
+        idx = self.course_box.findData(current if current in courses else 0)
+        self.course_box.setCurrentIndex(max(idx, 0))
+        self.course_box.blockSignals(False)
+
+        state = "todas" if self.state_chips["todas"].isChecked() else next(
+            k for k, b in self.state_chips.items() if b.isChecked())
+        kind = "todos" if self.type_chips["todos"].isChecked() else next(
+            k for k, b in self.type_chips.items() if b.isChecked())
+        course = self.course_box.currentData()
+        term = self.search.text().strip().casefold()
+        shown = [i for i in self._infos
+                 if (not course or i.course == course)
+                 and (state == "todas" or i.state == state)
+                 and (kind == "todos" or i.kind == kind)
+                 and (not term or term in i.name.casefold() or term in i.acronym.casefold())]
+
+        while self.grid.count():
+            item = self.grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        width = max(self.viewport().width(), 640)
+        columns = max(1, min(4, width // 320))
+        for n, info in enumerate(shown):
+            card = SubjectCard(info)
+            self.grid.addWidget(card, n // columns, n % columns)
+            card.open_subject.connect(self.open_subject.emit)
+        self.empty.setVisible(not shown)
+
+    def cards(self) -> list[SubjectCard]:
+        return [self.grid.itemAt(i).widget() for i in range(self.grid.count())]
