@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""No horizontal scroll at 1440×900 on any of the 20 routes (visual-shell spec §11.1, D10, D15).
+"""No horizontal scroll at 1440×900 on any of the 21 routes (visual-shell spec §11.1, D10, D15).
 
 Measures ``page.minimumSizeHint().width()`` against the width of the scroll area's viewport,
 with the page as it opens (its default topic, view or practice). Pages with several views
@@ -42,8 +42,8 @@ def _viewport_width(page):
     return w.viewport().width()
 
 
-def test_the_inventory_is_the_20_routes():
-    assert len(routes.ROUTES) == 20
+def test_the_inventory_is_the_21_routes():
+    assert len(routes.ROUTES) == 21
 
 
 @pytest.mark.parametrize("route_id", [r.id for r in routes.ROUTES])

@@ -107,6 +107,10 @@ class AcademicMainWindow(QMainWindow):
         self.tabs = QTabWidget()
         from academic_core.ui.subject_views import ActivitiesView, GradesView, OverviewView, PlanningView
         self.tab_overview = OverviewView()
+        from academic_core.ui.subjects_view import SubjectsView
+        self.subjects_panel = SubjectsView(app.queries)
+        self.subjects_panel.open_subject.connect(self._open_subject)
+        self.tabs.addTab(self.subjects_panel, "Asignaturas")
         self.tab_activities = ActivitiesView()
         self.tab_grades = GradesView()
         self.tab_planning = PlanningView()
@@ -481,6 +485,7 @@ class AcademicMainWindow(QMainWindow):
         self._last_section: dict[str, str] = {}
         self._route: routes.Route = routes.resolve("home")
         self._pages = {
+            "subjects": self.subjects_panel,
             "dashboard": self.dashboard_panel, "overview": self.tab_overview,
             "activities": self.tab_activities, "grades": self.tab_grades,
             "planning": self.tab_planning, "library": self.resources_panel,
@@ -492,7 +497,7 @@ class AcademicMainWindow(QMainWindow):
             "math": self.math_panel, "physics": self.physics_panel, "signals": self.signals_panel,
             "aerospace": self.aerospace_panel, "settings": self.settings_panel,
         }
-        standard = {"dashboard", "overview", "activities", "grades", "planning", "library",
+        standard = {"subjects", "dashboard", "overview", "activities", "grades", "planning", "library",
                     "documents", "settings"}  # spec §4.3; every other page is compact
         for key, page in self._pages.items():
             page.setProperty("density", "standard" if key in standard else "compact")
