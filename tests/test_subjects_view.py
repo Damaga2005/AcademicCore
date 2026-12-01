@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: MIT
 from types import SimpleNamespace
 
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel
+
+from academic_core.ui import theme
 from academic_core.ui.subjects_view import SubjectsView
 
 
@@ -63,3 +67,100 @@ def test_click_emits_subject_id(qtbot):
     with qtbot.waitSignal(view.open_subject, timeout=1000) as sig:
         view.cards()[0].mousePressEvent(None)
     assert sig.args == ["subject:a"]
+
+
+class GroupedQueries(Queries):
+    def __init__(self):
+        self.calls = 0
+        self.data = super().tree()
+        terms = self.data[0]["degrees"][0]["years"][0]["terms"]
+        for sid, course, name in [("c", 1, "Gamma"), ("d", 1, "Delta"),
+                                  ("e", 0, "Unknown")]:
+            terms[0]["subjects"].append(SimpleNamespace(
+                stable_id=f"subject:{sid}", name=name, acronym=sid.upper(),
+                credits=6.0, course=course, kind="obligatoria",
+                state="cursando", final_grade=None))
+
+    def tree(self):
+        self.calls += 1
+        return self.data
+
+
+def headings(view):
+    return [view.grid.itemAt(i).widget().text() for i in range(view.grid.count())
+            if isinstance(view.grid.itemAt(i).widget(), QLabel)
+            and view.grid.itemAt(i).widget().objectName() == "SubjectCourseHeading"]
+
+
+def test_grouped_headings_and_unknown_course_filter(qtbot):
+    view = SubjectsView(GroupedQueries())
+    qtbot.addWidget(view)
+    assert headings(view) == ["1.º curso", "2.º curso", "Sin curso especificado"]
+    assert [card.info.stable_id for card in view.cards()] == [
+        "subject:a", "subject:c", "subject:d", "subject:b", "subject:e"]
+    unknown = next(c for c in view.cards() if c.info.stable_id == "subject:e")
+    assert "Sin curso especificado" in unknown.meta.text()
+    view.course_box.setCurrentIndex(view.course_box.findData(0))
+    assert headings(view) == ["Sin curso especificado"]
+    assert [card.info.stable_id for card in view.cards()] == ["subject:e"]
+    view.refresh()
+    assert view.course_box.currentData() == 0
+    assert [card.info.stable_id for card in view.cards()] == ["subject:e"]
+
+
+def test_filters_update_groups_without_reloading_data(qtbot):
+    queries = GroupedQueries()
+    view = SubjectsView(queries)
+    qtbot.addWidget(view)
+    view.search.setText("beta")
+    assert headings(view) == ["2.º curso"]
+    assert [c.info.stable_id for c in view.cards()] == ["subject:b"]
+    view.type_chips["obligatoria"].click()
+    assert headings(view) == []
+    assert view.cards() == []
+    view.search.clear()
+    assert headings(view) == ["1.º curso", "Sin curso especificado"]
+    assert queries.calls == 1
+    view.refresh()
+    assert queries.calls == 2
+
+
+def test_resize_reflows_cards_without_reloading_or_recreating_them(qtbot):
+    queries = GroupedQueries()
+    view = SubjectsView(queries)
+    qtbot.addWidget(view)
+    view.resize(1200, 700)
+    view.show()
+    qtbot.waitUntil(lambda: view.viewport().width() > 1000)
+    cards = view.cards()
+    def position(card):
+        return view.grid.getItemPosition(view.grid.indexOf(card))[:2]
+    qtbot.waitUntil(lambda: position(cards[0])[1] != position(cards[1])[1])
+    view.resize(500, 700)
+    qtbot.waitUntil(lambda: view.viewport().width() < 600)
+    qtbot.waitUntil(lambda: position(cards[0])[1] == position(cards[1])[1])
+    assert position(cards[0])[0] < position(cards[1])[0]
+    qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)
+    assert cards[0].width() <= view.viewport().width()
+    assert view.cards() == cards
+    view.resize(1200, 700)
+    qtbot.waitUntil(lambda: position(cards[0])[1] != position(cards[1])[1])
+    with qtbot.waitSignal(view.open_subject, timeout=1000) as signal:
+        qtbot.keyClick(cards[1], Qt.Key.Key_Return)
+    assert signal.args == ["subject:c"]
+    assert queries.calls == 1
+
+
+def test_narrow_grouped_view_fits_with_academic_core_theme(qtbot):
+    view = SubjectsView(GroupedQueries())
+    qtbot.addWidget(view)
+    view.setStyleSheet(theme.stylesheet(theme.tokens_de("dark")))
+    view.resize(500, 700)
+    view.show()
+    qtbot.waitUntil(lambda: view.isVisible())
+    qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)
+    view.resize(1200, 700)
+    qtbot.waitUntil(lambda: view.viewport().width() > 1000)
+    qtbot.wait(50)  # allow the scroll area to settle after the grid reflow
+    qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)
+    assert view.grid.getItemPosition(view.grid.indexOf(view.cards()[1]))[1] > 0

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT
 from types import SimpleNamespace
+import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QProgressBar
 
 from academic_core.ui import theme
+from academic_core.domain.entities import SUBJECT_TYPES
 from academic_core.ui.subjects_view import SubjectInfo, SubjectCard, collect_subjects
 
 
@@ -36,30 +38,22 @@ class FakeQueries:
                                 due="2026-12-10T09:00:00")]
 
 
-def test_collect_subjects_reads_the_hierarchy_and_the_deadline():
+def test_collect_subjects_reads_the_hierarchy_without_guessing_progress_or_deadline():
     infos = collect_subjects(FakeQueries(), today=None)
     assert len(infos) == 1
     i = infos[0]
     assert (i.stable_id, i.acronym, i.course, i.term_label) == (
         "subject:circuitos", "CIR", 1, "Cuatrimestre 1")
-    assert i.progress == 0.5
-    assert i.next_deadline == "Examen — 2026-12-10"
+    assert i.progress is None
+    assert i.next_deadline is None
 
 
-def test_collect_subjects_uses_year_position_when_course_is_zero():
-    q = FakeQueries()
-    q.tree()[0]["degrees"][0]["years"][0]["terms"][0]["subjects"][0].course = 0
-    assert collect_subjects(q)[0].course == 1
-
-
-def test_collect_subjects_falls_back_to_year_position():
-    # The brief's version mutates a throwaway tree; keep the tree stable so the
-    # course fallback branch is actually exercised.
+def test_collect_subjects_preserves_unspecified_course():
     q = FakeQueries()
     tree = q.tree()
     tree[0]["degrees"][0]["years"][0]["terms"][0]["subjects"][0].course = 0
     q.tree = lambda: tree
-    assert collect_subjects(q)[0].course == 1
+    assert collect_subjects(q)[0].course == 0
 
 
 def test_collect_subjects_without_activities_has_no_progress():
@@ -67,7 +61,67 @@ def test_collect_subjects_without_activities_has_no_progress():
     q.activities_by_subject = lambda sid: {}
     info = collect_subjects(q)[0]
     assert info.progress is None
-    assert info.next_deadline == "Examen — 2026-12-10"
+    assert info.next_deadline is None
+
+
+def test_collected_card_omits_unverified_activity_completion(qtbot):
+    q = FakeQueries()
+    q.activities_by_subject = lambda sid: {
+        "tasks": [SimpleNamespace(state="cancelada")],
+        "assignments": [SimpleNamespace(status="archived")],
+    }
+    info = collect_subjects(q)[0]
+    card = SubjectCard(info)
+    qtbot.addWidget(card)
+    assert info.progress is None
+    assert card.findChildren(QProgressBar) == []
+
+
+@pytest.mark.parametrize("kind,label", [
+    ("obligatoria", "Obligatoria"), ("optativa", "Optativa"),
+    ("tfg", "TFG"), ("tfm", "TFM"), ("otra", "Otra"),
+])
+def test_card_labels_every_supported_type(qtbot, kind, label):
+    assert kind in SUBJECT_TYPES
+    info = SubjectInfo("subject:x", "X", "X", 6, 1, "C1", kind,
+                       "cursando", None, None, None)
+    card = SubjectCard(info)
+    qtbot.addWidget(card)
+    badges = [b.text() for b in card.findChildren(QLabel)
+              if b.property("role") == "subject-badge"]
+    assert label in badges
+
+
+def test_collected_card_identifies_degree_and_university(qtbot):
+    info = collect_subjects(FakeQueries())[0]
+    card = SubjectCard(info)
+    qtbot.addWidget(card)
+    labels = [label.text() for label in card.findChildren(QLabel)]
+    assert "U · Grado" in labels
+
+
+def test_cards_distinguish_identical_names_in_different_degrees(qtbot):
+    q = FakeQueries()
+    first = q.tree()[0]
+    second = q.tree()[0]
+    second["university"].name = "Otra universidad"
+    second["degrees"][0]["degree"].name = "Otro grado"
+    second["degrees"][0]["years"][0]["terms"][0]["subjects"][0].stable_id = "subject:other"
+    q.tree = lambda: [first, second]
+    cards = [SubjectCard(info) for info in collect_subjects(q)]
+    for card in cards:
+        qtbot.addWidget(card)
+    labels = [[label.text() for label in card.findChildren(QLabel)] for card in cards]
+    assert "U · Grado" in labels[0]
+    assert "Otra universidad · Otro grado" in labels[1]
+
+
+def test_collected_card_omits_capped_deadline(qtbot):
+    info = collect_subjects(FakeQueries())[0]
+    card = SubjectCard(info)
+    qtbot.addWidget(card)
+    assert info.next_deadline is None
+    assert not any("Examen" in label.text() for label in card.findChildren(QLabel))
 
 
 def test_card_shows_the_greelec_fields_and_emits_on_enter(qtbot):
