@@ -1,7 +1,7 @@
 # Asignaturas: cajas tipo GREELEC dentro del shell de Academic Core
 
 - Fecha: 2026-11-30
-- Estado: diseño aprobado por el usuario; pendiente de plan de implementación
+- Estado: diseño aprobado; implementación y evidencia detalladas en `docs/ux/ASIGNATURAS-CAJAS-COBERTURA.md`.
 - Alcance: **solo Academic Core**. GestionAcademicaGREELEC no se modifica.
 
 ## 1. Problema y objetivo
@@ -36,6 +36,12 @@ y Física. Tras el cambio, el área se llama "Asignaturas" y su sección de
 aterrizaje es la rejilla de materias.
 
 ## 3. Arquitectura y cambios previstos
+
+**Ajustes durante la implementación:** «Abrir Asignaturas» abre la rejilla;
+el formulario existente de creación permite guardar el curso en el campo ya
+disponible. No se muestran progreso ni próxima entrega hasta verificar una
+fuente equivalente y fiable. La vista de tarjetas es de lectura; el formulario
+de creación sí persiste la asignatura mediante el servicio existente.
 
 ### 3.1 Rutas y navegación (`src/academic_core/ui/routes.py`)
 
@@ -111,10 +117,10 @@ aterrizaje es la rejilla de materias.
 - No se cambia el árbol universidad/grado/curso/cuatrimestre.
 - No se añaden campos al modelo de dominio ni migraciones SQL.
 - No se cambian rutas existentes `learn/...` ni la página de resumen por asignatura.
-- No se instala el navegador integrado de OpenCode: el error
-  `browser.unsupported` viene de un desajuste de versión de la app de escritorio
-  (v1.0.0 en marcha, actualización pendiente v1.18.31) y aplicarlo exigiría
-  reiniciar la sesión. El análisis se hizo leyendo el código de ambas apps.
+- No se instaló el navegador integrado de OpenCode: devolvió
+  `browser.unsupported` por incompatibilidad de revisiones; no se ha verificado
+  que instalar una actualización lo resuelva. El análisis se hizo leyendo el
+  código de ambas apps.
 
 ## 6. Evidencia y límites (AGENTS.md)
 

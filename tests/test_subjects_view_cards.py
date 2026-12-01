@@ -77,6 +77,21 @@ def test_collected_card_omits_unverified_activity_completion(qtbot):
     assert card.findChildren(QProgressBar) == []
 
 
+def test_only_primary_mouse_button_opens_card(qtbot):
+    from PySide6.QtTest import QTest
+    info = SubjectInfo("subject:x", "X", "", 6, 1, "C1", "obligatoria",
+                       "cursando", None, None, None)
+    card = SubjectCard(info)
+    qtbot.addWidget(card)
+    card.show()
+    opened = []
+    card.open_subject.connect(opened.append)
+    QTest.mouseClick(card, Qt.MouseButton.RightButton)
+    assert opened == []
+    QTest.mouseClick(card, Qt.MouseButton.LeftButton)
+    assert opened == ["subject:x"]
+
+
 @pytest.mark.parametrize("kind,label", [
     ("obligatoria", "Obligatoria"), ("optativa", "Optativa"),
     ("tfg", "TFG"), ("tfm", "TFM"), ("otra", "Otra"),
@@ -97,7 +112,7 @@ def test_collected_card_identifies_degree_and_university(qtbot):
     card = SubjectCard(info)
     qtbot.addWidget(card)
     labels = [label.text() for label in card.findChildren(QLabel)]
-    assert "U · Grado" in labels
+    assert "U · Grado · 2025-26" in labels
 
 
 def test_cards_distinguish_identical_names_in_different_degrees(qtbot):
@@ -112,8 +127,8 @@ def test_cards_distinguish_identical_names_in_different_degrees(qtbot):
     for card in cards:
         qtbot.addWidget(card)
     labels = [[label.text() for label in card.findChildren(QLabel)] for card in cards]
-    assert "U · Grado" in labels[0]
-    assert "Otra universidad · Otro grado" in labels[1]
+    assert "U · Grado · 2025-26" in labels[0]
+    assert "Otra universidad · Otro grado · 2025-26" in labels[1]
 
 
 def test_collected_card_omits_capped_deadline(qtbot):
@@ -146,7 +161,7 @@ def test_subject_badges_have_no_inline_colours_and_carry_theme_properties(qtbot)
     qtbot.addWidget(card)
     badges = {b.text(): b for b in card.findChildren(QLabel)
               if b.property("role") == "subject-badge"}
-    assert badges["cursando"].property("state") == "RUNNING"
+    assert badges["Cursando"].property("state") == "RUNNING"
     assert badges["Obligatoria"].property("state") == "IDLE"
     assert all(not b.styleSheet() for b in badges.values())
 

@@ -93,6 +93,16 @@ def test_subject_without_activity_says_nothing_to_continue(qtbot, tmp_path):
     assert "Sin actividad reciente" in dash.recent_label.text()
 
 
+def test_open_subjects_button_opens_subjects_grid(qtbot, tmp_path):
+    core = _core(tmp_path)
+    _with_subject(core)
+    dash = _dash(qtbot, core)
+    destinations = []
+    dash.navigate.connect(destinations.append)
+    dash.continue_button.click()
+    assert destinations == ["learn/subjects"]
+
+
 # -- continue + recent are real -----------------------------------------------------
 def test_continue_is_the_last_opened_subject(qtbot, tmp_path):
     core = _core(tmp_path)
