@@ -109,3 +109,11 @@
 29.3	tests/test_mathlab_ml8.py::test_laplace_inversa_exacta_con_cubica_irreducible	call
 22.8	tests/test_mathlab_s4_abel_edo.py::test_inversa_quintica_calculadora_forma	call
 23.3	tests/test_ux_shell.py::test_route_and_rail_state_persist	call
+# Añadidas el 2026-12-01: `perf` que no estaban como `slow` y suman 73 min en serie (Linux, contenedor,
+# Python 3.13, tools/ci_local.sh, tanda en serie). Con ellas el job `test` no cabía en 60 min.
+1601.0	tests/test_circuits_laplace_tramos_ondas.py::test_subarmonico_verdadero_de_orden_2_en_laplace_a_tramos	call (perf)
+770.2	tests/test_circuits_ci2_diodos_sin_limites.py::test_oscilador_forzado_sin_regimen_periodico_sigue_bajo_demanda_contra_rk4	call (perf)
+728.0	tests/test_circuits_laplace_tramos_ondas.py::test_ciclo_limite_deriva_del_periodo_hasta_10_s	call (perf)
+626.6	tests/test_circuits_ci2_diodos_sin_limites.py::test_sffm_con_diodo_en_tramo_sin_final_contra_rk4	call (perf)
+476.0	tests/test_circuits_ci2_diodos_sin_limites.py::test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4	call (perf)
+159.7	tests/test_circuits_ci2_diodos_sin_limites.py::test_senoide_mas_exponencial_sin_final_sigue_bajo_demanda_contra_rk4	call (perf)
