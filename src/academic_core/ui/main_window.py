@@ -613,7 +613,7 @@ class AcademicMainWindow(QMainWindow):
         self.tabs.setCurrentWidget(page)
         if changed_page and self.isVisible():
             motion.fade_in(page)  # the context changed: ease in, never snap
-        if route.target in ("sessions", "plan", "mastery"):
+        if route.target in ("subjects", "sessions", "plan", "mastery"):
             page.refresh()
         self._fit_page(page)
         self._route = route
