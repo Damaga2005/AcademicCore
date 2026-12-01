@@ -180,6 +180,9 @@ def test_narrow_grouped_view_fits_with_academic_core_theme(qtbot):
     view.resize(500, 700)
     view.show()
     qtbot.waitUntil(lambda: view.isVisible())
+    qtbot.waitUntil(lambda: view.cards()[0].width() > 0)
+    qtbot.wait(100)  # allow the layout and scrollbar ranges to settle
+    assert view.cards()[0].minimumSizeHint().width() + 24 <= view.viewport().width()
     qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)
     view.resize(1200, 700)
     qtbot.waitUntil(lambda: view.viewport().width() > 1000)
@@ -199,4 +202,7 @@ def test_long_subject_title_fits_narrow_themed_view(qtbot):
     view.resize(500, 700)
     view.show()
     qtbot.waitUntil(lambda: view.isVisible())
+    qtbot.waitUntil(lambda: view.cards()[0].width() > 0)
+    qtbot.wait(100)  # the initial scrollbar range may be zero before layout
+    assert view.cards()[0].minimumSizeHint().width() + 24 <= view.viewport().width()
     qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() == 0)

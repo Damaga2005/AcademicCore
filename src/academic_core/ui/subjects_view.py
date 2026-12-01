@@ -84,14 +84,15 @@ class SubjectCard(QFrame):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(6)
-        head = QHBoxLayout()
         title_label = QLabel(title)
         title_label.setProperty("role", "card-title")
         title_label.setWordWrap(True)
-        head.addWidget(title_label, 1)
+        lay.addWidget(title_label)
+        head = QHBoxLayout()
         head.addWidget(self._badge(STATE_LABEL.get(info.state, info.state),
                                    STATE_BADGE.get(info.state, "IDLE")))
         head.addWidget(self._badge(TYPE_LABEL.get(info.kind, info.kind), "IDLE"))
+        head.addStretch(1)
         lay.addLayout(head)
         context = " · ".join(part for part in
                              (info.university_name, info.degree_name, info.year_label) if part)
