@@ -22,6 +22,7 @@ su cobertura sea exhaustiva.
 En Windows, con `QT_QPA_PLATFORM=offscreen` y `PYTHONUTF8=1`:
 
 - `python -m pytest -o addopts= tests/test_subjects_view.py tests/test_subjects_view_cards.py tests/test_subjects_routes.py tests/test_theme_no_hex.py tests/test_theme_contrast.py -q`: 114 pasadas (antes del último ajuste de guardado de curso, que solo afecta a `main_window.py`).
+- La batería que incluía `tests/test_subject_course_edit.py` terminó con 126 pasadas y un fallo de anchura en tema oscuro a 500 px. Después se separaron el título y las insignias en filas y se reforzó esa prueba; `python -m pytest -o addopts= tests/test_subjects_view.py tests/test_subjects_view_cards.py tests/test_theme_no_hex.py tests/test_theme_contrast.py -q` dio 111 pasadas. La batería combinada completa no se ha repetido tras este ajuste.
 - `python -m pytest -o addopts= tests/test_subject_course_edit.py::test_course_save_preserves_changes_made_while_dialog_is_open tests/test_subject_course_edit.py::test_course_save_keeps_moved_subject_visible_when_old_course_is_filtered -q`: 2 pasadas.
 - Una batería anterior de navegación, Inicio y páginas registradas terminó con 34 pasadas; se ejecutó antes de añadir la edición de curso.
 - Suite completa, CI y revisión visual manual: no ejecutadas.
