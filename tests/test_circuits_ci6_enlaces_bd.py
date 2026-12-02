@@ -8,8 +8,8 @@ mano (SQL directo, otro camino que el repositorio) se rehúsa al leerla y la
 pantalla no la enseña; guardar dos veces no duplica (la clave es la huella);
 la base de datos se crea con las 26 migraciones en orden.
 
-Límites: la pantalla solo **lista** (no crea enlaces: eso lo hace quien
-corre el ejercicio con `simulacion_maestria`); Qt sin pantalla.
+Límites: Qt sin pantalla. Crear el enlace desde la pantalla (2026-12-02):
+`test_circuits_ci6_ui_enlazar.py`.
 """
 
 from __future__ import annotations

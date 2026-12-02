@@ -227,7 +227,8 @@ class SimulationPanel(QWidget):
             QApplication.instance().aboutToQuit.connect(self.cola.cierra)
         # -- CI-6 §8.11: informes enlazados con un ejercicio (los guardados) --------
         from academic_core.ui.simulacion_cola import PanelEnlaces
-        self.enlaces = PanelEnlaces(self.app.engineering.repo)
+        self.enlaces = PanelEnlaces(self.app.engineering.repo, cola=self.cola,
+                                    practica=getattr(self.app, "practice", None))
         caja_e = Panel("Informes enlazados con ejercicios")
         caja_e.body.addWidget(self.enlaces)
         self.kit.setup.body.addWidget(caja_e)
