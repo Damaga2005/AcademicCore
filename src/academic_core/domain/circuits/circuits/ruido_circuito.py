@@ -195,6 +195,23 @@ def _fuentes_transistor(circ: Circuit, transistores: dict, T: Decimal) -> list:
     return fuentes
 
 
+def _ruido_twiss(mna, s, salida, a1, a2, b1, b2, pl, cuatro_kt) -> Decimal:
+    """Densidad a la salida del ruido de una línea con pérdidas (Twiss):
+    corrientes i1, i2 en paralelo con los puertos, ⟨i·iᴴ⟩ = 4kT·Re(Y), con
+    Y11 = D/B, Y12 = Y21 = −1/B, Y22 = A/B (recíproca, AD − BC = 1). Con las
+    transimpedancias t1, t2 de cada puerto a la salida:
+    S = 4kT·(Re Y11·|t1|² + Re Y22·|t2|² + 2·Re Y12·Re(t1·t2*))."""
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.linea import abcd_s
+    a_, b_, _c, d_ = abcd_s(pl, s, make_context())
+    y11, y12, y22 = d_ / b_, DecimalComplex(_CERO - 1, _CERO) / b_, a_ / b_
+    t1 = mna.resuelve(s, {}, ((a1, a2, _UNO),))[salida]
+    t2 = mna.resuelve(s, {}, ((b1, b2, _UNO),))[salida]
+    cruz = t1 * DecimalComplex(t2.re, -t2.im)
+    return cuatro_kt * (y11.re * t1.squared_modulus() + y22.re * t2.squared_modulus()
+                        + 2 * y12.re * cruz.re)
+
+
 def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
                   temperatura="300", opamps: dict | None = None,
                   entrada: str | None = None, f_ref=None,
@@ -228,6 +245,16 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
                 r = comp.value.to_base()
                 fuentes.append((f"{comp.ref} (térmico)", "i",
                                 (comp.pins["1"], comp.pins["2"], 4 * BOLTZMANN * T / r, None)))
+            elif comp.type.upper() == "Z" and comp.ref not in sin_termico:
+                # CI-6 (2026-12-02): una línea con pérdidas a temperatura T es una red
+                # pasiva recíproca: su ruido son dos corrientes en paralelo con los
+                # puertos con covarianza 4kT·Re(Y) (Twiss). Sin pérdidas, Re(Y) = 0
+                from academic_core.domain.circuits.mna.linea import parametros
+                pl = parametros(comp)
+                if pl.con_perdidas:
+                    fuentes.append((f"{comp.ref} (térmico de la línea)", "y2",
+                                    (comp.pins["1"], comp.pins["2"], comp.pins["3"],
+                                     comp.pins["4"], pl, 4 * BOLTZMANN * T)))
         for ref, datos in opamps.items():
             vref, mas, menos = mapa[ref]
             en = Decimal(str(datos.get("en", 0)))
@@ -265,6 +292,10 @@ def analiza_ruido(circuito: Circuit, salida: str, f_lo, f_hi, *,
                         a, b, s2, _fc = d
                         t = mna.resuelve(s, {}, ((a, b, _UNO),))[salida].modulus()
                         cols[j].append(s2 * t * t / (f if tipo == "i1f" else _UNO))
+                    elif tipo == "y2":
+                        a1, a2, b1, b2, pl, cuatro_kt = d
+                        cols[j].append(_ruido_twiss(mna, s, salida, a1, a2, b1, b2, pl,
+                                                    cuatro_kt))
                     elif tipo == "x":
                         vref, nudo, cruz = d
                         tv = mna.resuelve(s, {vref: _UNO})[salida]

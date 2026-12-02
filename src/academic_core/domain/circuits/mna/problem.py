@@ -263,8 +263,9 @@ def _validate_components(circuit: Circuit, *, allow_diodes: bool = False,
         if c.type.upper() == "Z":
             if not allow_lines:
                 raise UnsupportedElementError(
-                    f"{c.ref}: ideal transmission line 'Z' is NOT_SUPPORTED by this "
-                    f"solver (only the fast engine, CI-6 §8.13: TRAN and AC)")
+                    f"{c.ref}: transmission line 'Z' is NOT_SUPPORTED by this solver "
+                    f"directly (CI-6 §8.13: DC analyses use its exact DC equivalent, "
+                    f"circuits.lineas.en_continua; AC, ac.problem; transient, Branin)")
             validate_line(c)
             continue
         if c.type.upper() not in SUPPORTED_TYPES:
@@ -383,27 +384,42 @@ def unknown_labels(problem: "MNAProblem") -> tuple[str, ...]:
 
 
 def validate_line(c) -> tuple:
-    """(Z0, TD) en unidades base de una línea ideal `Z`: sin valor, Z0 en Ω
-    finita y > 0, TD en s finito y > 0; nada más en `parameters`."""
-    from academic_core.domain.circuits.units import TIME
-    if c.value is not None:
-        raise InvalidCircuitError(f"{c.ref}: an ideal line takes no value "
-                                  f"(Z0 and TD go in parameters)")
-    extra = set(c.parameters or {}) - {"Z0", "TD"}
-    if extra:
-        raise InvalidCircuitError(f"{c.ref}: unknown line parameters {sorted(extra)}")
-    out = []
-    for k, dim in (("Z0", RESISTANCE), ("TD", TIME)):
-        q = (c.parameters or {}).get(k)
-        if not isinstance(q, Quantity):
-            raise InvalidCircuitError(f"{c.ref}: missing line parameter {k}")
-        if q.dimension != dim:
-            raise DimensionalityError(f"{c.ref}: {k} = {q.format()} has the wrong dimension")
-        v = q.to_base()
-        if not (v.is_finite() and v > 0):
-            raise InvalidCircuitError(f"{c.ref}: {k} must be finite and > 0, got {q.format()}")
-        out.append(v)
-    return tuple(out)
+    """(Z0, TD) en unidades base de una línea `Z` (`mna.linea.parametros`: TD
+    o NL/F; pérdidas R y G opcionales, que aquí no se devuelven)."""
+    from academic_core.domain.circuits.mna.linea import parametros
+    p = parametros(c)
+    return p.z0, p.td
+
+
+def _sella_linea_con_perdidas(matrix, idx, vsource_index, c, pl) -> None:
+    """DC stamp of a lossy line (CI-6, 2026-12-02): its ABCD at ω = 0,
+    ``v1 − A·v2 + B·i2 = 0`` and ``i1 − C·v2 + D·i2 = 0`` (aux i1 entering pin 1,
+    i2 entering pin 3). With G = 0 it is exactly A = D = 1, B = R, C = 0; with
+    G > 0 the real cosh/sinh of √(RG) enter as 50-digit rationals."""
+    from decimal import Decimal
+
+    from academic_core.domain.circuits.math.trig import make_context
+    from academic_core.domain.circuits.mna.linea import abcd
+    a_, b_, c_, d_ = (Fraction(z.re) for z in abcd(pl, Decimal(0), make_context()))
+    p1, p2 = idx(c.pins["1"]), idx(c.pins["2"])
+    s1, s2 = idx(c.pins["3"]), idx(c.pins["4"])
+    k1, k2 = vsource_index[f"{c.ref}:1"], vsource_index[f"{c.ref}:2"]
+    for fila, signo, col in ((p1, 1, k1), (p2, -1, k1), (s1, 1, k2), (s2, -1, k2)):
+        if fila is not None:
+            matrix[fila][col] += signo
+    if p1 is not None:
+        matrix[k1][p1] += 1
+    if p2 is not None:
+        matrix[k1][p2] -= 1
+    if s1 is not None:
+        matrix[k1][s1] -= a_
+        matrix[k2][s1] -= c_
+    if s2 is not None:
+        matrix[k1][s2] += a_
+        matrix[k2][s2] += c_
+    matrix[k1][k2] += b_
+    matrix[k2][k1] += 1
+    matrix[k2][k2] += d_
 
 
 def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
@@ -663,6 +679,12 @@ def build_mna_problem(circuit: Circuit, *, allow_diodes: bool = False,
             # = 0 on row k1, and I1+n·I2 = 0 on row k2. Both rows/cols
             # keep the matrix square (+2 unknowns, +2 equations).
             n = Fraction(c.value.to_base()) if t == "T" else Fraction(1)
+            if t == "Z":
+                from academic_core.domain.circuits.mna.linea import parametros
+                pl = parametros(c)
+                if pl.con_perdidas:
+                    _sella_linea_con_perdidas(matrix, idx, vsource_index, c, pl)
+                    continue
             p1, p2 = idx(c.pins["1"]), idx(c.pins["2"])
             s1, s2 = idx(c.pins["3"]), idx(c.pins["4"])
             k1 = vsource_index[f"{c.ref}:1"]

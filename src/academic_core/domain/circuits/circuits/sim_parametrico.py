@@ -331,11 +331,15 @@ def busca_objetivo(circuito: Circuit, parametro: str, lo, hi, medida, objetivo,
     if not lo < hi:
         raise EntradaInvalida("búsqueda: lo < hi")
 
-    from academic_core.domain.circuits.circuits.sim_control import punto
+    from academic_core.domain.circuits.circuits.sim_control import memo, punto
 
     def g(p):
-        punto("OBJETIVO: evaluación")
-        return medida(aplica(circuito, parametro, p)) - objetivo
+        # con una memoria activa (`simulacion._objetivo`) reanudar repite la búsqueda
+        # y saca de la memoria las evaluaciones ya hechas: mismas entradas, mismo valor
+        def calcula():
+            punto("OBJETIVO: evaluación")
+            return medida(aplica(circuito, parametro, p))
+        return memo(lambda: ("g", repr(p)), calcula) - objetivo
     a, b = lo, hi
     fa, fb = g(a), g(b)
     evals = 2
@@ -387,15 +391,18 @@ def optimiza(circuito: Circuit, limites: dict, medida, objetivo,
     x = {k: ((a * b).sqrt() if a > 0 else (a + b) / 2) for k, (a, b) in lim.items()}
     evals = [0]
 
-    from academic_core.domain.circuits.circuits.sim_control import punto
+    from academic_core.domain.circuits.circuits.sim_control import memo, punto
 
     def coste(xx):
-        punto("OPTIM: evaluación", evals[0])
-        c = circuito
-        for k, v in xx.items():
-            c = aplica(c, k, v)
+        def calcula():
+            punto("OPTIM: evaluación", evals[0])
+            c = circuito
+            for k, v in xx.items():
+                c = aplica(c, k, v)
+            return medida(c)
         evals[0] += 1
-        return abs(medida(c) - objetivo)
+        # memoria de `simulacion._optim`: reanudar no repite las evaluaciones hechas
+        return abs(memo(lambda: ("coste", repr(sorted(xx.items()))), calcula) - objetivo)
     phi = (Decimal(5).sqrt() - 1) / 2
     for _ in range(barridas):
         for k, (a, b) in lim.items():

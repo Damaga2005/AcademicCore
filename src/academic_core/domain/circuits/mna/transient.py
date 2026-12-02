@@ -178,6 +178,13 @@ class TransientConfig:
     # Instante absoluto del t = 0 del integrador, solo para las ondas (`wave`):
     # la fuente vale s(t + t_origin). Los tiempos del resultado siguen desde 0.
     t_origin: Decimal = Decimal(0)
+    # CI-6 (2026-12-02): la historia del integrador al final de un tramo
+    # anterior (`TransientResult.continuation`). Con ella este tramo sigue la
+    # misma integración en vez de reiniciarla: el estado en t = 0 es el del
+    # final del anterior y BDF2/TR usan sus pasos previos (sin arranque en BE ni
+    # sonda). Lo usa `sim_transitorio.integra` en los cortes de punto de control,
+    # para que el resultado no dependa de dónde caen. None: como siempre.
+    continuation: "TransientContinuation | None" = field(default=None, compare=False)
 
     def __post_init__(self):
         if not isinstance(self.method, str) or \
@@ -213,6 +220,30 @@ class TransientConfig:
         if isinstance(self.t_origin, bool) or not isinstance(self.t_origin, Decimal) \
                 or not self.t_origin.is_finite() or self.t_origin < 0:
             raise InvalidCircuitError("transient t_origin must be a finite Decimal >= 0")
+        if self.continuation is not None:
+            if not isinstance(self.continuation, TransientContinuation):
+                raise InvalidCircuitError("transient continuation must be a "
+                                          "TransientContinuation")
+            if self.continuation.method != self.method:
+                raise InvalidCircuitError(
+                    f"transient continuation of a {self.continuation.method} run "
+                    f"cannot continue a {self.method} run")
+
+
+@dataclass(frozen=True, eq=False)
+class TransientContinuation:
+    """Integrator history at the end of a completed run (CI-6): the unknown
+    vector at the last two committed instants, the last step sizes and the
+    (value, derivative-term) history of each C and L, newest first. Feeding it
+    to the next run (`TransientConfig.continuation`) continues the same
+    integration across an artificial cut."""
+
+    method: str
+    x: tuple
+    x_prev: tuple | None
+    h_hist: tuple
+    dyn_c: dict
+    dyn_l: dict
 
 
 @dataclass(frozen=True)
@@ -226,6 +257,7 @@ class TransientResult:
     stats: dict = field(default_factory=dict)
     provenance: dict = field(default_factory=dict)
     diagnostics: tuple[str, ...] = ()
+    continuation: TransientContinuation | None = None
 
     def node_trajectory(self, net: str) -> tuple[Decimal, ...] | None:
         """Voltage samples of a net across committed times (None if absent)."""
@@ -1526,7 +1558,19 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
     } - _start_not_exact(circuit, subs, problem.ground)
     tr_probe = config.method == "TR" and any(
         c.ref.upper() not in exactos for c in (*system.cap_list, *system.ind_list))
-    if not _probe and (tr_probe or nonunique):
+    cont = config.continuation
+    if cont is not None:
+        # continuation: the state at t=0 and the integrator history are those at
+        # the end of the previous run (no BE probe, no BE start, no new t=0 state)
+        if len(cont.x) != n or set(cont.dyn_c) != set(dyn_c) or set(cont.dyn_l) != set(dyn_l):
+            return _fail(TransientStatus.INVALID, tuple(diagnostics) + (
+                "transient continuation does not match this circuit's unknowns",),
+                _prov(TransientStatus.INVALID, 0), stats)
+        x0 = list(cont.x)
+        dyn_c = {k: list(v) for k, v in cont.dyn_c.items()}
+        dyn_l = {k: list(v) for k, v in cont.dyn_l.items()}
+        diagnostics.append("continues the integrator history of the previous run")
+    elif not _probe and (tr_probe or nonunique):
         delta = ctx.multiply(config.h_init, Decimal("1E-6"))
         probe = solve_transient(circuit, TransientConfig(
             "BE", delta, delta, delta, delta, config.reltol,
@@ -1576,7 +1620,9 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
 
     t_hist: list[Decimal] = [Decimal(0)]
     x_hist: list[tuple[Decimal, ...]] = [tuple(x0)]
-    h_hist: list[Decimal] = []
+    # with a continuation the previous step sizes seed BDF2 and the predictors
+    h_hist: list[Decimal] = list(cont.h_hist) if cont is not None else []
+    x_prev_cont = cont.x_prev if cont is not None else None
     if observer is not None:
         from academic_core.domain.circuits.mna.problem import unknown_labels
         observer.transient_start(
@@ -1693,7 +1739,7 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         if remaining < h:
             h = remaining
         x_n = x_hist[-1]
-        x_nm = x_hist[-2] if len(x_hist) >= 2 else None
+        x_nm = x_hist[-2] if len(x_hist) >= 2 else x_prev_cont
         hpm = h_hist[-1] if h_hist else None
 
         # Companion coefficients for this attempt.
@@ -2092,5 +2138,11 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         stats=dict(stats),
         provenance=_prov(TransientStatus.COMPLETED, len(t_hist) - 1),
         diagnostics=tuple(diagnostics),
+        continuation=TransientContinuation(
+            method=config.method, x=tuple(x_hist[-1]),
+            x_prev=tuple(x_hist[-2]) if len(x_hist) >= 2 else x_prev_cont,
+            h_hist=tuple(h_hist[-2:]),
+            dyn_c={k: tuple(v[:3]) for k, v in dyn_c.items()},
+            dyn_l={k: tuple(v[:3]) for k, v in dyn_l.items()}),
     )
     return result

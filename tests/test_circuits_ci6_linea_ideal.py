@@ -184,12 +184,16 @@ def test_dos_lineas_en_serie_igual_que_una():
 
 @pytest.mark.parametrize("td", ["5e-9", "4.33e-9"])
 def test_mas_trozos_no_cambian_nada(td):
-    # cortes de `checkpoints` fuera de la rejilla y de los quiebros: la historia
-    # pasa de un trozo a otro y el resultado sigue en el oráculo
+    # cortes de `checkpoints` fuera de los quiebros: la historia pasa de un trozo a
+    # otro y el resultado sigue en el oráculo. Desde el 2026-12-02 los cortes de
+    # control caen en la rejilla del paso fijo, así que no añaden instantes nuevos
+    # (con TD = 5 ns la rejilla es la misma; con 4,33 ns los quiebros retrasados sí)
     c = linea(25, 100, td=td)
     t1, y1, r1 = _integra_b(c, "1e-10", checkpoints=1)
     t7, y7, r7 = _integra_b(c, "1e-10", checkpoints=7)
-    assert len(r7["limites"]) > len(r1["limites"]) and t1 != t7
+    assert len(r7["limites"]) > len(r1["limites"])
+    assert all((x / D("1e-10")) == (x / D("1e-10")).to_integral_value()
+               for x in set(r7["limites"]) - set(r1["limites"]))
     for ts, ys in ((t1, y1), (t7, y7)):
         assert max(abs(y - rebotes(t, 25, 100, td=float(td))) for t, y in zip(ts, ys)) < 1e-12
 
@@ -265,7 +269,7 @@ def test_ac_igual_que_la_abcd_y_que_zin(rg, rl, z0):
     f0 = r.puntos[7][0]
     th = 2 * math.pi * float(f0) * TD
     assert abs(float(fases[f0]) - math.degrees(cmath.phase(h_abcd(abcd(z0, th), rg, rl)))) < 1e-7
-    assert "equivalente en π" in r.segundo
+    assert r.segundo == "residuo en el sistema del motor de CA (f media)"
 
 
 def test_ac_cascada_de_dos_lineas_es_el_producto_de_abcd():
@@ -316,16 +320,19 @@ def test_equivalente_pi_rehusa_retornos_distintos_y_theta_degenerado():
         S.equivalente_pi(_ac_circ(25, 100), D(1) / (2 * D(TD)))       # θ = π
 
 
-def test_ac_con_retornos_distintos_falla_cerrado():
-    with pytest.raises(InvarianteRota, match="segundo camino"):
-        corre(_ac_circ(25, 100, ret="r"), Analisis("AC", AC))
+def test_ac_con_retornos_distintos_ya_se_contrasta():
+    """2026-12-02: antes fallaba cerrado (el π es de tres terminales); ahora el
+    segundo camino es el residuo en `ac.problem`, que tiene la línea entera."""
+    r = corre(_ac_circ(25, 100, ret="r"), Analisis("AC", AC))
+    assert r.segundo == "residuo en el sistema del motor de CA (f media)"
+    assert r.medidas["residuo_contraste"] <= S.RESIDUO_AC_RAPIDO
 
 
-def test_ac_sin_frecuencia_comprobable_falla_cerrado():
-    # todas las frecuencias del barrido en θ = kπ: el π degenera en todas
+def test_ac_en_theta_k_pi_ya_se_contrasta():
+    # todas las frecuencias en θ = kπ, donde el π degeneraba (antes fallaba cerrado)
     fs = [D(k) / (2 * D(TD)) for k in (1, 2)]
-    with pytest.raises(InvarianteRota, match="ninguna frecuencia"):
-        corre(_ac_circ(25, 100), Analisis("AC", {**AC, "f1": fs[0], "f2": fs[1], "n": 2}))
+    r = corre(_ac_circ(25, 100), Analisis("AC", {**AC, "f1": fs[0], "f2": fs[1], "n": 2}))
+    assert r.medidas["residuo_contraste"] <= S.RESIDUO_AC_RAPIDO
 
 
 # ------------------------------------------------- validación y rehúsos ----
@@ -336,7 +343,8 @@ def test_ac_sin_frecuencia_comprobable_falla_cerrado():
     ({"Z0": q("-50 ohm"), "TD": q("1 ns")}, "finite and > 0"),
     ({"Z0": q("50 ohm"), "TD": q("0 s")}, "finite and > 0"),
     ({"Z0": q("50 V"), "TD": q("1 ns")}, "wrong dimension"),
-    ({"Z0": q("50 ohm"), "TD": q("1 ns"), "F": q("1 MHz")}, "unknown line parameters"),
+    ({"Z0": q("50 ohm"), "TD": q("1 ns"), "F": q("1 MHz")}, "TD or NL/F"),
+    ({"Z0": q("50 ohm"), "TD": q("1 ns"), "X": q("1 MHz")}, "unknown line parameters"),
 ])
 def test_parametros_de_la_linea(params, error):
     c = Component("Z1", "Z", None, {"1": "a", "2": "0", "3": "b", "4": "0"}, params)
@@ -351,17 +359,23 @@ def test_con_valor_se_rehusa():
         validate_line(c)
 
 
-@pytest.mark.parametrize("tipo", ["OP", "DC", "MC", "WORST", "PARAM"])
-def test_otros_analisis_la_rehusan(tipo):
-    with pytest.raises(EntradaInvalida, match="líneas ideales"):
-        corre(linea(25, 100), Analisis(tipo, {}))
+def test_op_usa_la_linea_en_continua():
+    """2026-12-02: antes OP, DC, MC, WORST y PARAM rehusaban la línea; ahora es su
+    equivalente en continua (las pruebas de cada uno, en
+    `test_circuits_ci6_linea_exacta.py`)."""
+    r = corre(linea(25, 100), Analisis("OP"))
+    assert any("en continua" in p.regla for p in r.traza.pasos)
 
 
-def test_motor_exacto_o_bdf2_la_rehusan():
-    with pytest.raises(EntradaInvalida, match="solo el motor rápido"):
-        _tran(linea(25, 100), motor="exacto")
-    with pytest.raises(EntradaInvalida, match="solo el motor rápido"):
-        _tran(linea(25, 100), metodo="BDF2")
+def test_motor_exacto_y_bdf2_la_simulan():
+    """2026-12-02: antes solo el motor rápido; ahora el exacto por Branin."""
+    rapido = _tran(linea(25, 100))
+    exacto = _tran(linea(25, 100), motor="exacto")
+    assert exacto.medidas["motor"] == "exacto" and rapido.medidas["motor"] == "rapido"
+    assert max(abs(float(a[1]) - float(b[1]))
+               for a, b in zip(exacto.puntos, rapido.puntos)) < 1e-12
+    gear = _tran(linea(25, 100), metodo="BDF2")
+    assert gear.medidas["motor"] == "exacto"
 
 
 def test_el_mna_de_los_motores_exactos_la_rehusa():
@@ -394,8 +408,8 @@ def test_spice_ida_y_vuelta():
     assert any("línea ideal" in a for a in inf.avisos)
 
 
-@pytest.mark.parametrize("linea_t", ["T1 a 0 b 0 Z0=50 F=1MEG", "T1 a 0 b 0 Z0=50 TD=1n NL=0.25",
-                                     "T1 a 0 b 0 TD=1n", "T1 a 0 b"])
+@pytest.mark.parametrize("linea_t", ["T1 a 0 b 0 Z0=50 TD=1n NL=0.25", "T1 a 0 b 0 TD=1n",
+                                     "T1 a 0 b", "T1 a 0 b 0 Z0=50 NL=0.25"])
 def test_spice_rehusa_otras_formas_de_t(linea_t):
     c, inf = spice.parse_spice(f"* t\nV1 a 0 1\n{linea_t}\nR1 b 0 50\n.end\n")
     assert not any(x.type == "Z" for x in c.components)
@@ -419,17 +433,16 @@ def test_simbolo_y_paleta():
     assert not UI.symbol_icon("Z", QColor("black")).isNull()
 
 
-def test_el_contraste_en_pi_detecta_un_motor_que_se_equivoca(monkeypatch):
-    real = S.equivalente_pi
+def test_el_contraste_detecta_un_motor_rapido_que_se_equivoca(monkeypatch):
+    from academic_core.domain.circuits.mna import rapido as R
+    real = R.matriz_ac
 
-    def otra_z0(circuito, f):
-        c = Circuit("mal")
-        for k in circuito.components:
-            c.add(_u(k.ref, *[k.pins[p] for p in ("1", "2", "3", "4")][:1], "0",
-                     k.pins["3"], "0", z0=51) if k.type == "Z" else k)
-        return real(c, f)
-    monkeypatch.setattr(S, "equivalente_pi", otra_z0)
-    with pytest.raises(InvarianteRota, match="el rápido da"):
+    def otra_z0(sis, f):
+        mal = [(*ln[:7], ln[7] * 51 / 50, ln[8]) for ln in sis.lineas]
+        import dataclasses
+        return real(dataclasses.replace(sis, lineas=mal), f)
+    monkeypatch.setattr(R, "matriz_ac", otra_z0)
+    with pytest.raises(InvarianteRota, match="no resuelve el sistema"):
         corre(_ac_circ(25, 100), Analisis("AC", AC))
 
 

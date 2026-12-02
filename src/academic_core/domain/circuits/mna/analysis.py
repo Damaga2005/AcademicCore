@@ -734,7 +734,7 @@ def _make_point(index, label, params, result, state, init_mode, warm_used,
 
 def _drive_points(circuit: Circuit, plan: list[tuple[str, dict]],
                   observables: tuple, warm_start: bool,
-                  observer=None) -> list[SweepPoint]:
+                  observer=None, solve=None) -> list[SweepPoint]:
     """Shared M1/M2/M3 point driver.
 
     ``plan`` is an ordered list of ``(label, {ParamAddress: Decimal})``.
@@ -749,7 +749,16 @@ def _drive_points(circuit: Circuit, plan: list[tuple[str, dict]],
     vector), then receives that attempt's Newton calls, then
     ``sweep_attempt_end(index, attempt, status, iterations, x_final)``.
     ``None`` (default) keeps the driver byte-identical.
+
+    ``solve`` (CI-6, optional): ``solve(variant, x_init, label)`` replaces
+    :func:`solve_point` for every Newton attempt (``label`` names the point
+    and the attempt). The simulation layer uses it to add a checkpoint and to
+    memoise attempts so that a cancelled sweep resumes with the same result;
+    it must return what :func:`solve_point` returns. ``None`` (default) keeps
+    the driver byte-identical.
     """
+    if solve is not None and observer is not None:
+        raise InvalidCircuitError("solve and observer are mutually exclusive")
     points: list[SweepPoint] = []
     prev_x = None
     prev_failed = False
@@ -772,6 +781,9 @@ def _drive_points(circuit: Circuit, plan: list[tuple[str, dict]],
                 observer.sweep_attempt_end(i, kind, r.status.value, _iters(r),
                                            None if s is None else tuple(s.x))
                 return r, s
+        elif solve is not None:
+            def attempt(kind, x0):
+                return solve(variant, x0, f"{i}:{label}:{kind}")
         else:
             def attempt(kind, x0):
                 return solve_point(variant, x_init=x0)
@@ -901,8 +913,8 @@ def _sweep_fail(status: SweepStatus, msg: str) -> SweepResult:
 
 
 def _finish_sweep(method, config_doc, circuit, plan, observables,
-                  warm_start, extra=None, observer=None) -> SweepResult:
-    points = _drive_points(circuit, plan, observables, warm_start, observer)
+                  warm_start, extra=None, observer=None, solve=None) -> SweepResult:
+    points = _drive_points(circuit, plan, observables, warm_start, observer, solve)
     prov = _points_provenance(method, config_doc, circuit, points, extra)
     prov["warm_start_enabled"] = warm_start
     return SweepResult(status=_sweep_status(points), points=tuple(points),
@@ -914,10 +926,11 @@ def _grid_doc(target_key: str, values: tuple) -> dict:
 
 
 def solve_dc_sweep(circuit: Circuit, config: SweepConfig,
-                   observer=None) -> SweepResult:
+                   observer=None, solve=None) -> SweepResult:
     """M1: sweep an independent V/I source over a linear/log/list grid.
 
-    ``observer`` (E0.3, optional): see :func:`_drive_points`."""
+    ``observer`` (E0.3, optional) and ``solve`` (CI-6, optional): see
+    :func:`_drive_points`."""
     try:
         if not isinstance(config, SweepConfig):
             raise InvalidCircuitError("config must be a SweepConfig")
@@ -942,7 +955,7 @@ def solve_dc_sweep(circuit: Circuit, config: SweepConfig,
            "warm_start": config.warm_start}
     return _finish_sweep("dc-sweep", doc, circuit, plan, observables,
                          config.warm_start,
-                         {"grid_digest": _sha(doc["grid"])}, observer)
+                         {"grid_digest": _sha(doc["grid"])}, observer, solve)
 
 
 def _corner_plan(corners: tuple, nominal_of) -> list[tuple[str, dict]]:
@@ -978,10 +991,11 @@ def _norm_corner_entries(circuit, entries) -> tuple:
 
 
 def solve_param_sweep(circuit: Circuit, config: ParamSweepConfig,
-                      observer=None) -> SweepResult:
+                      observer=None, solve=None) -> SweepResult:
     """M2: parameter sweep over the closed :data:`PARAM_REGISTRY`.
 
-    ``observer`` (E0.4, optional): the :func:`_drive_points` contract."""
+    ``observer`` (E0.4, optional) and ``solve`` (CI-6, optional): the
+    :func:`_drive_points` contract."""
     try:
         if not isinstance(config, ParamSweepConfig):
             raise InvalidCircuitError("config must be a ParamSweepConfig")
@@ -1042,7 +1056,7 @@ def solve_param_sweep(circuit: Circuit, config: ParamSweepConfig,
     doc["warm_start"] = config.warm_start
     return _finish_sweep(f"param-sweep/{config.mode}", doc, circuit, plan,
                          observables, config.warm_start,
-                         {"grid_digest": _sha(doc)}, observer)
+                         {"grid_digest": _sha(doc)}, observer, solve)
 
 
 # ---------------------------------------------------------------------------
@@ -1380,8 +1394,13 @@ def _dist_doc(d) -> dict:
             "min": str(d.min), "max": str(d.max)}
 
 
-def run_monte_carlo_native(circuit: Circuit, config: MCConfig) -> MCResult:
-    """M5: native Monte Carlo over the DC operating point (cold solves)."""
+def run_monte_carlo_native(circuit: Circuit, config: MCConfig,
+                           solve=None) -> MCResult:
+    """M5: native Monte Carlo over the DC operating point (cold solves).
+
+    ``solve`` (CI-6, optional): ``solve(variant, None, label)`` replaces the
+    cold :func:`solve_point` of each sample (``label`` = ``"mc<i>"``), as in
+    :func:`_drive_points`. ``None`` (default) keeps the run byte-identical."""
     try:
         if not isinstance(config, MCConfig):
             raise InvalidCircuitError("config must be an MCConfig")
@@ -1452,7 +1471,8 @@ def run_monte_carlo_native(circuit: Circuit, config: MCConfig) -> MCResult:
             iters.append(MCIteration(i, subs, params, "invalid_sample",
                                      "none", None, diagnostic=bad))
             continue
-        res, st = solve_point(variant)  # cold: never reuses prior state
+        res, st = (solve_point(variant) if solve is None  # cold: never reuses prior state
+                   else solve(variant, None, f"mc{i}"))
         if res.status is NonlinearStatus.CONVERGED and st is not None:
             try:
                 obs = {o.key: observable_value(o, st) for o in observables}

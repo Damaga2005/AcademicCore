@@ -303,13 +303,23 @@ COLUMNAS_ENLACES = ("ejercicio", "tema", "análisis", "circuito", "predicción",
 
 class PanelEnlaces(QWidget):
     """CI-6 §8.11: los informes de simulación enlazados con un ejercicio que
-    hay guardados (`simulacion_maestria.enlaces`) para el circuito elegido.
-    Solo lectura. Si una fila no casa con su huella, no se enseña: el
+    hay guardados (`simulacion_maestria.enlaces`) para el circuito elegido, y
+    (2026-12-02; antes solo se listaban) el formulario que los **crea**: un
+    trabajo terminado de la cola, el tipo de ejercicio, el tema y sus conceptos
+    y, si el estudiante predijo una medida, esa medida y su predicción. Al
+    enlazar se guarda el enlace con su huella y la predicción comparada con la
+    simulación sellada; si hay servicio de práctica, esa evidencia F9 se aplica
+    a la maestría del estudiante (idempotente: la sesión es la huella del
+    enlace). Si una fila guardada no casa con su huella, no se enseña: el
     mensaje lo dice (fallo cerrado, como al leerla)."""
 
-    def __init__(self, repo, parent=None):
+    def __init__(self, repo, parent=None, cola=None, practica=None, reloj=None):
         super().__init__(parent)
         self._repo = repo
+        self._cola = cola                       # PanelCola (sus trabajos terminados)
+        self._practica = practica               # PracticeService (maestría), opcional
+        self._reloj = reloj
+        self._donde: tuple = (None, None)       # (proyecto, circuito) de la tabla
         lay = QVBoxLayout(self)
         self.tabla = QTableWidget(0, len(COLUMNAS_ENLACES))
         self.tabla.setTabKeyNavigation(False)  # CI-16 A14: Tab sale; flechas por celdas
@@ -318,11 +328,107 @@ class PanelEnlaces(QWidget):
         self.tabla.setAccessibleName("Informes de simulación enlazados con un ejercicio")  # §17.7
         self.mensaje = QLabel("")
         self.mensaje.setWordWrap(True)
+        self.mensaje.setAccessibleName("Mensaje de los enlaces")
         lay.addWidget(self.tabla)
+        form = QFormLayout()
+        self.trabajo = QComboBox()
+        self.trabajo.setAccessibleName("Trabajo terminado que se enlaza")
+        self.ejercicio = QLineEdit()
+        self.ejercicio.setPlaceholderText("CI-CCE-03")
+        self.ejercicio.setAccessibleName("Tipo de ejercicio del enlace")
+        self.tema = QLineEdit()
+        self.tema.setPlaceholderText("topic:cce:t02")
+        self.tema.setAccessibleName("Tema del enlace")
+        self.conceptos = QLineEdit()
+        self.conceptos.setPlaceholderText("concept:cce:c:00001, …")
+        self.conceptos.setAccessibleName("Conceptos del enlace, separados por comas")
+        self.medida = QLineEdit()
+        self.medida.setPlaceholderText("nodo del OP o medida (opcional)")
+        self.medida.setAccessibleName("Medida que predijo el estudiante (opcional)")
+        self.prediccion = QLineEdit()
+        self.prediccion.setAccessibleName("Predicción del estudiante (opcional)")
+        for etiqueta, w in (("Trabajo", self.trabajo), ("Ejercicio", self.ejercicio),
+                            ("Tema", self.tema), ("Conceptos", self.conceptos),
+                            ("Medida", self.medida), ("Predicción", self.prediccion)):
+            form.addRow(etiqueta, w)
+        lay.addLayout(form)
+        botones = QHBoxLayout()
+        self.btn_actualizar = QPushButton("Actualizar trabajos")
+        self.btn_actualizar.setToolTip("Vuelve a leer los trabajos terminados de la cola")
+        self.btn_enlazar = QPushButton("Enlazar")
+        self.btn_enlazar.setToolTip("Guarda el enlace del informe con el ejercicio (§8.11)")
+        botones.addWidget(self.btn_actualizar)
+        botones.addWidget(self.btn_enlazar)
+        lay.addLayout(botones)
         lay.addWidget(self.mensaje)
+        self.btn_actualizar.clicked.connect(self.actualiza_trabajos)
+        self.btn_enlazar.clicked.connect(self.enlaza)
+        self.actualiza_trabajos()
+
+    def actualiza_trabajos(self) -> int:
+        """Los trabajos terminados (estado «hecho») de la cola, en el desplegable."""
+        self.trabajo.clear()
+        if self._cola is None:
+            self.btn_enlazar.setEnabled(False)
+            return 0
+        hechos = [tid for tid in self._cola._ids
+                  if self._cola.cola.estado(tid).estado == "hecho"]
+        for tid in hechos:
+            t = self._cola.cola.estado(tid)
+            self.trabajo.addItem(f"{tid} · {t.analisis.tipo}", tid)
+        self.btn_enlazar.setEnabled(bool(hechos))
+        return len(hechos)
+
+    def enlaza(self) -> str | None:
+        """Crea el enlace del trabajo elegido. Devuelve su huella, o None (el
+        motivo queda en el mensaje: nada se guarda a medias)."""
+        from datetime import datetime, timezone
+
+        from academic_core.application import simulacion_maestria as SM
+        tid = self.trabajo.currentData()
+        if tid is None or self._cola is None:
+            self.mensaje.setText("No se enlaza: no hay un trabajo terminado elegido")
+            return None
+        t = self._cola.cola.estado(tid)
+        if t.estado != "hecho" or t.resultado is None:
+            self.mensaje.setText(f"No se enlaza: el trabajo {tid} no ha terminado bien")
+            return None
+        try:
+            enlace = SM.EnlaceEjercicio(
+                self.ejercicio.text().strip(), self.tema.text().strip(),
+                tuple(c.strip() for c in self.conceptos.text().split(",") if c.strip()))
+            enlazado = SM.enlaza(t.resultado, enlace)
+            item = None
+            medida = self.medida.text().strip()
+            if medida:
+                item = SM.evidencia(t.resultado, enlace, medida, self.prediccion.text())
+        except ValueError as exc:
+            self.mensaje.setText(f"No se enlaza: {exc}")
+            return None
+        creado = (self._reloj() if self._reloj is not None
+                  else datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        proyecto, circuito = self._donde
+        huella = SM.guarda(self._repo, enlazado, creado=creado, project=proyecto or "",
+                           circuit=circuito or "", item=item)
+        texto = f"Enlace {huella} guardado"
+        if item is not None and self._practica is not None:
+            try:
+                r = SM.aplica(self._practica.mastery, [item],
+                              student_id=self._practica.student_id,
+                              session_id=f"simulacion:{huella}",
+                              assessment_id=f"simulacion:{enlace.ejercicio}")
+                texto += f"; maestría: {r.get('applied', 0)} evidencias aplicadas"
+            except Exception as exc:            # noqa: BLE001 — el enlace ya está guardado
+                texto += f"; la maestría no se actualizó: {exc}"
+        elif item is not None:
+            texto += "; sin servicio de práctica, la maestría no se toca"
+        self.muestra(proyecto, circuito)
+        self.mensaje.setText(texto)
+        return huella
 
     def muestra(self, project: str | None = None, circuit: str | None = None) -> int:
         from academic_core.application.simulacion_maestria import enlaces
+        self._donde = (project, circuit)
         self.tabla.setRowCount(0)
         try:
             filas = enlaces(self._repo, project, circuit)

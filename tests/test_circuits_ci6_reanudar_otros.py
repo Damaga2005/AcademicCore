@@ -14,10 +14,9 @@ y huellas. Además:
 - PARAM con un TRAN dentro: el corte a mitad de una combinación reanuda
   también el transitorio de esa combinación (las dos claves).
 
-Límites: circuitos concretos. Siguen sin reanudar (se repiten enteros) el OP,
-el barrido DC y el paramétrico de rejilla (un solo `solve_*_sweep` con
-arranque en caliente: cortar cambiaría la semilla de Newton), el AC rápido
-(una llamada), el MC nativo y TF/LAZO/SENS/OBJETIVO/OPTIM.
+Límites: circuitos concretos. El resto de análisis (OP no lineal, barrido DC,
+paramétrico de rejilla, AC rápido, MC nativo, TF, LAZO, SENS, OBJETIVO y
+OPTIM) se reanuda desde el 2026-12-02: `test_circuits_ci6_reanudar_todo.py`.
 """
 
 from __future__ import annotations

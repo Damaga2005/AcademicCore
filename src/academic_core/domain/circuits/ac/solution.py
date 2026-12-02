@@ -150,7 +150,7 @@ def reconstruct(
         if br.type in ("R", "L", "C"):
             assert br.admittance is not None
             value = br.admittance * (node_map[br.node_a] - node_map[br.node_b])
-        elif br.type in ("V", "E", "H", "T"):
+        elif br.type in ("V", "E", "H", "T", "Z"):
             # T: a winding leg ("T1:1"/"T1:2"), current = its aux unknown
             assert br.vsource_pos is not None
             value = solution[br.vsource_pos]
@@ -183,6 +183,14 @@ def reconstruct(
             i = br.admittance * v
             currents.append(BranchCurrent(br.ref, i, "pin1->pin2"))
             voltages.append(BranchVoltage(br.ref, v, "V1-V2"))
+        elif br.type == "Z":
+            # CI-6 transmission-line port ("Z1:1" pins 1->2, "Z1:2" pins 3->4):
+            # current entering the "+" pin from the aux unknown, port voltage
+            assert br.vsource_pos is not None
+            v = va - vb
+            i = solution[br.vsource_pos]
+            currents.append(BranchCurrent(br.ref, i, "line port (1->2, 3->4): aux"))
+            voltages.append(BranchVoltage(br.ref, v, "V1-V2 (line port)"))
         elif br.type == "T":
             # Ideal-transformer winding leg ("T1:1" primary 1->2,
             # "T1:2" secondary 3->4): current straight from the aux

@@ -362,16 +362,46 @@ def ganancia_lazo(circuito: Circuit, sonda: str, freqs) -> list:
 
 # --------------------------------------------------------------- .tf ----
 
+def tf_continua(circuito: Circuit, fuente: str, entrada: str, salida: str,
+                comun: str) -> dict:
+    """Ganancia, Rin y Rout en continua por el OP sellado de CI-1 (exacto, en
+    fracciones), sin el MNA simbólico: para circuitos cuya H(s) no es racional
+    (líneas de transmisión, CI-6). Rin: sin la fuente y 1 A de prueba en la
+    entrada; Rout: fuentes anuladas y 1 A de prueba en la salida."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+
+    def v(c, n):
+        sol = resolver_dc(c).solucion.tensiones
+        return Fraction(sol.get(n, 0)) - Fraction(sol.get(comun, 0)) if n != comun \
+            else Fraction(0)
+    ve, vs = v(circuito, entrada), v(circuito, salida)
+    rin = v(_con_prueba(_sin_fuente(circuito, fuente), entrada, comun)[0], entrada)
+    rout = v(_con_prueba(circuito, salida, comun)[0], salida)
+    return {"ganancia_dc": vs / ve if ve != 0 else None, "rin_dc": rin, "rout_dc": rout}
+
+
 def tf(circuito: Circuit, fuente: str, entrada: str, salida: str, comun: str) -> dict:
     """§8.8 `.tf`: ganancia, Rin y Rout en continua (exactas) y H(s) con polos/ceros."""
     from academic_core.domain.circuits.circuits.control_bridge import circuito_a_transferencia
     from academic_core.domain.circuits.circuits.mna_simbolico import (
         equivalente_mna, transferencia_mna,
     )
+    from academic_core.domain.circuits.circuits.sim_control import memo, punto
     from academic_core.domain.circuits.circuits.simbolico import evalua
-    h = transferencia_mna(circuito, entrada, salida, comun, {})
-    zin = equivalente_mna(_sin_fuente(circuito, fuente), entrada, comun, {})
-    zout = equivalente_mna(circuito, salida, comun, {})
+
+    def paso(nombre, fn):
+        # §8.1/§8.2: un punto de control entre las cuatro resoluciones simbólicas y,
+        # con una memoria activa (`simulacion._tf`), reanudar no repite las hechas
+        def calcula():
+            punto(f".tf: {nombre}")
+            return fn()
+        return memo(lambda: (".tf", nombre), calcula)
+    h = paso("H(s)", lambda: transferencia_mna(circuito, entrada, salida, comun, {}))
+    zin = paso("Zin(s)", lambda: equivalente_mna(_sin_fuente(circuito, fuente), entrada,
+                                                 comun, {}))
+    zout = paso("Zout(s)", lambda: equivalente_mna(circuito, salida, comun, {}))
     for nombre, inf in (("H(s)", h), ("Zin(s)", zin), ("Zout(s)", zout)):
         if inf is None or inf.estado != "SOLVED":
             raise EntradaInvalida(f".tf: {nombre} fuera del alcance del MNA simbólico")
@@ -381,7 +411,8 @@ def tf(circuito: Circuit, fuente: str, entrada: str, salida: str, comun: str) ->
             return evalua(expr, {"s": Fraction(0)})
         except ZeroDivisionError:
             return None                      # polo en el origen: infinita en continua
-    puente = circuito_a_transferencia(circuito, entrada, salida, comun)
+    puente = paso("polos y ceros", lambda: circuito_a_transferencia(circuito, entrada, salida,
+                                                                    comun))
     return {"ganancia_dc": en0(h.expresion), "rin_dc": en0(zin.expresion),
             "rout_dc": en0(zout.expresion), "h_s": h.texto, "zin_s": zin.texto,
             "zout_s": zout.texto,

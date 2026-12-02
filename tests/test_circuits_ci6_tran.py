@@ -213,7 +213,7 @@ def test_ic_explicita_uic():
 
 
 def test_entradas_invalidas():
-    with pytest.raises(EntradaInvalida, match="no son C ni L"):
+    with pytest.raises(EntradaInvalida, match="no son C, L ni líneas"):
         corre(rc(), Analisis("TRAN", {"mira": "out", "ic": {"R1": "1"}}))
     with pytest.raises(EntradaInvalida, match="método"):
         corre(rc(), Analisis("TRAN", {"mira": "out", "metodo": "RK4"}))

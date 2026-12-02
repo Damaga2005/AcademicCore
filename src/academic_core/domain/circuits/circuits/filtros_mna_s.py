@@ -19,7 +19,11 @@ resuelve en cualquier `s` complejo:
   la puerta del error hacia atrás componente a componente.
 
 Elementos: `R`, `L`, `C`, `V`, `I` (anuladas salvo que se exciten), `E`,
-`G` y el op-amp ideal `O`. Nada más: otro tipo es `EntradaInvalida`.
+`G`, el op-amp ideal `O` y (CI-6, 2026-12-02) la línea de transmisión `Z`,
+con su ABCD en el `s` de cada resolución (`mna.linea.abcd_s`). Con líneas
+`A(s)` deja de ser polinómica (e^{−s·TD}): `resuelve` sigue valiendo, pero
+la función de red y los polos se rehúsan (hay infinitas frecuencias
+naturales). Otro tipo es `EntradaInvalida`.
 
 Es un segundo camino frente a `ac.response` (escrito aparte, con otra
 eliminación) y las pruebas los contrastan en `jω`; no es independiente de
@@ -46,7 +50,7 @@ __all__ = ["MnaS", "SistemaSingular"]
 
 _CERO = Decimal(0)
 _UNO = Decimal(1)
-_TIPOS = ("R", "L", "C", "V", "I", "E", "G", "O")
+_TIPOS = ("R", "L", "C", "V", "I", "E", "G", "O", "Z")
 
 
 class SistemaSingular(EntradaInvalida):
@@ -79,6 +83,10 @@ class MnaS:
         for comp in componentes:
             if comp.type.upper() in ("L", "V", "E", "O"):
                 self.ramas[comp.ref] = n + len(self.ramas)
+            elif comp.type.upper() == "Z":
+                for pierna in (1, 2):
+                    self.ramas[f"{comp.ref}:{pierna}"] = n + len(self.ramas)
+        self.lineas: list = []
         self.n = n + len(self.ramas)
         self.g = [[_CERO] * self.n for _ in range(self.n)]
         self.cap = [[_CERO] * self.n for _ in range(self.n)]
@@ -157,13 +165,47 @@ class MnaS:
             self._suma(self.g, out, k, _UNO)
             self._suma(self.g, k, self._i(comp.pins["+"]), _UNO)
             self._suma(self.g, k, self._i(comp.pins["-"]), -_UNO)
+        elif tipo == "Z":
+            # aux i1 entra por el pin 1, i2 por el pin 3 (como `ac/problem.py`);
+            # las filas de la línea dependen de s y se ponen en `matriz(s)`
+            from academic_core.domain.circuits.mna.linea import parametros
+            p1, p2 = self._i(comp.pins["1"]), self._i(comp.pins["2"])
+            s1, s2 = self._i(comp.pins["3"]), self._i(comp.pins["4"])
+            k1, k2 = self.ramas[f"{comp.ref}:1"], self.ramas[f"{comp.ref}:2"]
+            self._suma(self.g, p1, k1, _UNO)
+            self._suma(self.g, p2, k1, -_UNO)
+            self._suma(self.g, s1, k2, _UNO)
+            self._suma(self.g, s2, k2, -_UNO)
+            self.lineas.append((parametros(comp), p1, p2, s1, s2, k1, k2))
         # "I": solo como excitación (anulada en la matriz).
 
     # -- resolución --------------------------------------------------------
     def matriz(self, s: DecimalComplex) -> list:
-        return [[_c(self.g[i][j]) + s * _c(self.cap[i][j])
-                 if self.cap[i][j] != 0 else _c(self.g[i][j])
-                 for j in range(self.n)] for i in range(self.n)]
+        m = [[_c(self.g[i][j]) + s * _c(self.cap[i][j])
+              if self.cap[i][j] != 0 else _c(self.g[i][j])
+              for j in range(self.n)] for i in range(self.n)]
+        if self.lineas:
+            from academic_core.domain.circuits.math.trig import make_context
+            from academic_core.domain.circuits.mna.linea import abcd_s
+            ctx = make_context()
+            for p, p1, p2, s1, s2, k1, k2 in self.lineas:
+                a_, b_, c_, d_ = abcd_s(p, s, ctx)
+                # V1 − A·V2 + B·i2 = 0 ; i1 − C·V2 + D·i2 = 0
+                for fila, col, v in ((k1, p1, _c(_UNO)), (k1, p2, _c(-_UNO)), (k1, s1, -a_),
+                                     (k1, s2, a_), (k2, s1, -c_), (k2, s2, c_)):
+                    if col is not None:
+                        m[fila][col] = m[fila][col] + v
+                m[k1][k2] = m[k1][k2] + b_
+                m[k2][k1] = m[k2][k1] + _c(_UNO)
+                m[k2][k2] = m[k2][k2] + d_
+        return m
+
+    def _sin_lineas(self, que: str) -> None:
+        if self.lineas:
+            raise EntradaInvalida(
+                f"{que}: con líneas de transmisión el determinante no es un polinomio en s "
+                "(lleva e^(−s·TD)); hay infinitas frecuencias naturales. La respuesta en "
+                "frecuencia y el ruido sí se calculan")
 
     @staticmethod
     def _elimina(a: list, b: list | None):
@@ -222,6 +264,7 @@ class MnaS:
         se anula en algún punto de la circunferencia, lanza
         `SistemaSingular` (el llamador puede probar otro radio).
         """
+        self._sin_lineas("funcion_de_red")
         if salida not in self.nudos:
             raise EntradaInvalida(f"no hay nodo {salida} en el circuito")
         if fuente not in self.fuentes_v:
@@ -304,6 +347,7 @@ class MnaS:
         50 cifras fijas). Num y den son los polinomios de Cramer sin
         normalizar, así que los coeficientes de radios distintos casan.
         """
+        self._sin_lineas("funciones_de_red")
         if isinstance(escala, tuple):
             radios = escala
             if not radios:
@@ -428,6 +472,7 @@ class MnaS:
         circunferencia de radio `escala` (el grado no pasa del número de
         reactivos). Sin umbral: los ceros de redondeo quedan como están.
         """
+        self._sin_lineas("coeficientes_det")
         m = self.reactivos + 1
         dos_pi = Decimal(2) * decimal_pi()
         valores = []
@@ -453,6 +498,7 @@ class MnaS:
         por cero (es redondeo). Devuelve `()` si el determinante no depende
         de `s` y lanza `SistemaSingular` si es idénticamente nulo.
         """
+        self._sin_lineas("polos")
         coefs = self.coeficientes_det(escala)
         mayor = max(abs(c) for c in coefs)
         if mayor == 0:
