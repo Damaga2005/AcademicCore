@@ -173,12 +173,13 @@ def test_estado_de_otro_circuito_u_otros_ajustes_no_se_usa():
         assert c4.reanudados == [], cambio
 
 
-def test_los_analisis_sin_estado_no_recuperan_nada():
-    for a in (Analisis("OP"), Analisis("DC", {"barre": "V1", "desde": 0, "hasta": 2,
-                                              "paso": 1, "mira": ["n"]})):
-        ctl = Control()
-        corre(divisor(), a, control=ctl)
-        assert ctl.reanudacion == {} and ctl.reanudados == []
+def test_el_op_lineal_no_guarda_estado():
+    """El OP lineal es una sola resolución exacta de CI-1, sin puntos intermedios:
+    no hay nada que guardar. El barrido DC, que antes estaba aquí, se reanuda
+    desde el 2026-12-02 (`test_circuits_ci6_reanudar_todo.py`)."""
+    ctl = Control()
+    corre(divisor(), Analisis("OP"), control=ctl)
+    assert ctl.reanudacion == {} and ctl.reanudados == []
 
 
 def test_parciales_son_prefijos_del_resultado():

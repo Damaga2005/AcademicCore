@@ -151,10 +151,22 @@ def _newton(circuito: Circuit, x_init=None, max_iter=None, limitar: bool = False
     from academic_core.domain.circuits.mna.nonlinear import (
         NonlinearStatus, solve_nonlinear_dc,
     )
+    from academic_core.domain.circuits.circuits.sim_control import memo, punto
     kw = {} if max_iter is None else {"max_iter": max_iter}
     if limitar:
         kw["limit_junctions"] = True       # §8.3 pnjlim (mna.pnjlim)
-    res = solve_nonlinear_dc(circuito, x_init=x_init, **kw)
+
+    def calcula():
+        punto("OP: Newton")
+        return solve_nonlinear_dc(circuito, x_init=x_init, **kw)
+
+    def clave():
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        return ("newton", circuit_digest(circuito),
+                None if x_init is None else tuple(map(repr, x_init)), max_iter, limitar)
+    # §8.1/§8.2: con la memoria de `op_no_lineal`, reanudar repite los rescates y
+    # saca de la memoria cada Newton ya resuelto (mismas entradas, mismo resultado)
+    res = memo(clave, calcula)
     return res if res.status == NonlinearStatus.CONVERGED else None, res
 
 
@@ -490,7 +502,19 @@ def _semillas(circuito: Circuit, nodesets: list) -> list:
 
 
 def op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
-    """Devuelve la lista de soluciones (la primera es la principal)."""
+    """Devuelve la lista de soluciones (la primera es la principal).
+
+    §8.1/§8.2: con control, cada Newton (desde cero, con pnjlim, desde cada
+    `.nodeset`, cada paso de GMIN y de source stepping, cada semilla) tiene un
+    punto de control y queda en una memoria de evaluaciones; una corrida
+    cortada se reanuda repitiendo la secuencia sin recalcular lo hecho."""
+    from academic_core.domain.circuits.circuits.sim_control import memoria
+    from academic_core.domain.circuits.mna.analysis import circuit_digest
+    with memoria("OP", circuit_digest(circuito), repr(sorted(params.items(), key=str))):
+        return _op_no_lineal(circuito, params, traza)
+
+
+def _op_no_lineal(circuito: Circuit, params: dict, traza: Traza) -> list:
     max_iter = params.get("max_iter")
     nodesets = params.get("nodeset", [])
     if isinstance(nodesets, dict):

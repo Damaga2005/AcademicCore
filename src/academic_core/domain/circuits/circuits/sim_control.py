@@ -26,7 +26,19 @@ plazo, progreso) y el `SimulationReport`.
   diccionario (`recupera`) sigue desde el último punto guardado. La clave es
   una huella del circuito (`circuit_digest`) y de todos los argumentos del
   bucle: con otro circuito u otros ajustes no casa y se empieza de cero
-  (fallo cerrado). El resto de análisis no guarda estado: se repiten enteros.
+  (fallo cerrado).
+* **Memoria de evaluaciones** (2026-12-02, `memoria` y `memo`): los bucles
+  **secuenciales** (Newton y rescates del OP no lineal, la búsqueda de objetivo,
+  el optimizador, los puntos del barrido DC y del paramétrico de rejilla con
+  arranque en caliente, las muestras del Monte Carlo nativo, los refinados de las
+  métricas del Bode) no se pueden saltar como los independientes, porque cada
+  paso depende del anterior. Pero son **deterministas**: la reanudación vuelve a
+  ejecutar el algoritmo desde el principio y cada evaluación ya hecha (una
+  llamada al motor con las mismas entradas, identificada por una clave de sus
+  entradas) se devuelve de la memoria en vez de recalcularse. El resultado es el
+  de la corrida entera porque las entradas de cada paso son las mismas; lo que
+  no se repite es el coste del motor. Una evaluación que se cortó a medias no
+  está en la memoria y se rehace.
 """
 
 from __future__ import annotations
@@ -34,6 +46,7 @@ from __future__ import annotations
 import hashlib
 import threading
 import time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
@@ -229,6 +242,68 @@ def recorre(tipo: str, partes: tuple, total: int, calcula, etiqueta: str) -> lis
     return items
 
 
+@dataclass(frozen=True)
+class EstadoMemo:
+    """Memoria de evaluaciones de un bucle secuencial (`memoria`): las `n`
+    primeras entradas de `valores` (clave de las entradas → resultado), en
+    orden de cálculo. El diccionario es el de la corrida, que solo crece."""
+
+    tipo: str
+    n: int
+    valores: dict
+
+    def parcial(self, nudo: str | None = None) -> dict:
+        return {"tipo": self.tipo, "hecho": self.n, "total": None}
+
+
+_MEMO: ContextVar = ContextVar("ci6_memo", default=None)
+
+
+@contextmanager
+def memoria(tipo: str, *partes):
+    """Activa una memoria de evaluaciones con la clave `huella("MEMO", tipo,
+    *partes)` mientras dura el bloque (ver el docstring del módulo). Sin
+    control no hace nada: `memo` llama siempre a la función. Las memorias se
+    anidan (una evaluación que corre otro análisis usa la suya propia)."""
+    if not hay_control():
+        token = _MEMO.set(None)
+        try:
+            yield
+        finally:
+            _MEMO.reset(token)
+        return
+    clave = huella("MEMO", tipo, *partes)
+    previo = recupera(clave)
+    if isinstance(previo, EstadoMemo) and previo.tipo == tipo:
+        valores = dict(list(previo.valores.items())[:previo.n])
+    else:
+        valores = {}
+        guarda(clave, EstadoMemo(tipo, 0, valores))
+    token = _MEMO.set((clave, tipo, valores))
+    try:
+        yield
+    finally:
+        _MEMO.reset(token)
+
+
+def memo(clave_de, calcula):
+    """`calcula()` o, si la memoria activa ya tiene esa evaluación, su
+    resultado. `clave_de` es una función sin argumentos que da las entradas
+    de la evaluación (solo se llama si hay memoria: no cuesta sin control).
+    Un fallo (también cancelar o el plazo) no se guarda."""
+    m = _MEMO.get()
+    if m is None:
+        return calcula()
+    clave, tipo, valores = m
+    k = huella(clave_de())
+    if k in valores:
+        return valores[k]
+    v = calcula()
+    valores[k] = v
+    guarda(clave, EstadoMemo(tipo, len(valores), valores))
+    return v
+
+
 # --------------------------------------------------------- SimulationReport ----
 
 def _versiones() -> dict:
@@ -305,6 +380,6 @@ def informe(circuito, analisis, resultado, iniciado: str, duracion: float,
         reanudado=tuple(control.reanudados) if control is not None else ())
 
 
-__all__ = ["EstadoLista", "EstadoMC", "EstadoTran", "recorre", "guarda", "huella", "recupera", "hay_control",
+__all__ = ["EstadoMemo", "memoria", "memo", "EstadoLista", "EstadoMC", "EstadoTran", "recorre", "guarda", "huella", "recupera", "hay_control",
            "Control", "SimulacionCancelada", "SimulacionTiempoAgotado", "SimulationReport",
            "punto", "activa", "desactiva", "informe"]

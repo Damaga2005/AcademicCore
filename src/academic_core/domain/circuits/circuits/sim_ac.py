@@ -368,10 +368,20 @@ def tf(circuito: Circuit, fuente: str, entrada: str, salida: str, comun: str) ->
     from academic_core.domain.circuits.circuits.mna_simbolico import (
         equivalente_mna, transferencia_mna,
     )
+    from academic_core.domain.circuits.circuits.sim_control import memo, punto
     from academic_core.domain.circuits.circuits.simbolico import evalua
-    h = transferencia_mna(circuito, entrada, salida, comun, {})
-    zin = equivalente_mna(_sin_fuente(circuito, fuente), entrada, comun, {})
-    zout = equivalente_mna(circuito, salida, comun, {})
+
+    def paso(nombre, fn):
+        # §8.1/§8.2: un punto de control entre las cuatro resoluciones simbólicas y,
+        # con una memoria activa (`simulacion._tf`), reanudar no repite las hechas
+        def calcula():
+            punto(f".tf: {nombre}")
+            return fn()
+        return memo(lambda: (".tf", nombre), calcula)
+    h = paso("H(s)", lambda: transferencia_mna(circuito, entrada, salida, comun, {}))
+    zin = paso("Zin(s)", lambda: equivalente_mna(_sin_fuente(circuito, fuente), entrada,
+                                                 comun, {}))
+    zout = paso("Zout(s)", lambda: equivalente_mna(circuito, salida, comun, {}))
     for nombre, inf in (("H(s)", h), ("Zin(s)", zin), ("Zout(s)", zout)):
         if inf is None or inf.estado != "SOLVED":
             raise EntradaInvalida(f".tf: {nombre} fuera del alcance del MNA simbólico")
@@ -381,7 +391,8 @@ def tf(circuito: Circuit, fuente: str, entrada: str, salida: str, comun: str) ->
             return evalua(expr, {"s": Fraction(0)})
         except ZeroDivisionError:
             return None                      # polo en el origen: infinita en continua
-    puente = circuito_a_transferencia(circuito, entrada, salida, comun)
+    puente = paso("polos y ceros", lambda: circuito_a_transferencia(circuito, entrada, salida,
+                                                                    comun))
     return {"ganancia_dc": en0(h.expresion), "rin_dc": en0(zin.expresion),
             "rout_dc": en0(zout.expresion), "h_s": h.texto, "zin_s": zin.texto,
             "zout_s": zout.texto,
