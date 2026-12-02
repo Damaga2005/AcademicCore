@@ -184,12 +184,16 @@ def test_dos_lineas_en_serie_igual_que_una():
 
 @pytest.mark.parametrize("td", ["5e-9", "4.33e-9"])
 def test_mas_trozos_no_cambian_nada(td):
-    # cortes de `checkpoints` fuera de la rejilla y de los quiebros: la historia
-    # pasa de un trozo a otro y el resultado sigue en el oráculo
+    # cortes de `checkpoints` fuera de los quiebros: la historia pasa de un trozo a
+    # otro y el resultado sigue en el oráculo. Desde el 2026-12-02 los cortes de
+    # control caen en la rejilla del paso fijo, así que no añaden instantes nuevos
+    # (con TD = 5 ns la rejilla es la misma; con 4,33 ns los quiebros retrasados sí)
     c = linea(25, 100, td=td)
     t1, y1, r1 = _integra_b(c, "1e-10", checkpoints=1)
     t7, y7, r7 = _integra_b(c, "1e-10", checkpoints=7)
-    assert len(r7["limites"]) > len(r1["limites"]) and t1 != t7
+    assert len(r7["limites"]) > len(r1["limites"])
+    assert all((x / D("1e-10")) == (x / D("1e-10")).to_integral_value()
+               for x in set(r7["limites"]) - set(r1["limites"]))
     for ts, ys in ((t1, y1), (t7, y7)):
         assert max(abs(y - rebotes(t, 25, 100, td=float(td))) for t, y in zip(ts, ys)) < 1e-12
 

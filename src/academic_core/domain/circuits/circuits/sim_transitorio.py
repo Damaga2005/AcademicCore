@@ -300,18 +300,23 @@ def _estado_final(circuito: Circuit, res, i: int = -1) -> dict:
     return out
 
 
-def _config(metodo, dur, h, adaptativo, reltol, abstol, t0):
+def _config(metodo, dur, h, adaptativo, reltol, abstol, t0, continuacion=None):
     from academic_core.domain.circuits.mna.transient import TransientConfig
     if adaptativo:
         hmax = min(h, dur)
         hmin = min(hmax, max(dur * Decimal("1e-9"), Decimal("1e-15")))
-        return TransientConfig(method=metodo, tstop=dur, h_init=min(hmax, dur / 50),
+        h0 = min(hmax, dur / 50)
+        if continuacion is not None and continuacion.h_hist:
+            # sigue con el último paso aceptado, no con el de arranque
+            h0 = max(hmin, min(hmax, continuacion.h_hist[-1]))
+        return TransientConfig(method=metodo, tstop=dur, h_init=h0,
                                h_min=hmin, h_max=hmax, reltol=reltol,
-                               abstol=abstol, adaptive=True, t_origin=t0)
+                               abstol=abstol, adaptive=True, t_origin=t0,
+                               continuation=continuacion)
     hh = min(h, dur)
     return TransientConfig(method=metodo, tstop=dur, h_init=hh, h_min=hh, h_max=hh,
                            reltol=Decimal("1e-9"), abstol=Decimal("1e-12"),
-                           adaptive=False, t_origin=t0)
+                           adaptive=False, t_origin=t0, continuation=continuacion)
 
 
 def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
@@ -350,16 +355,29 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         ics.update(ic)
     else:
         ics = dict(ic)
-    cortes = set(quiebros(circuito, tstop))
+    reales = set(quiebros(circuito, tstop))
+    cortes = set(reales)
     if checkpoints > 1:
-        cortes.update(tstop * k / checkpoints for k in range(1, checkpoints))
+        # cortes de punto de control (§8.1/§8.2). 2026-12-02: el motor exacto los
+        # cruza con la historia del integrador (`TransientContinuation`), sin
+        # reiniciar, y con paso fijo caen en la rejilla de h: así el resultado no
+        # depende de dónde caen (antes cada corte reiniciaba BDF2 con un paso de BE
+        # y TR con i_C/v_L recalculadas, y un periodo integrado solo no daba lo
+        # mismo que dentro de una corrida larga). En los quiebros de las fuentes
+        # se sigue reiniciando, como SPICE en sus breakpoints.
+        if adaptativo:
+            cortes.update(tstop * k / checkpoints for k in range(1, checkpoints))
+        else:
+            pasos = tstop / h
+            cortes.update((pasos * k / checkpoints).to_integral_value() * h
+                          for k in range(1, checkpoints))
     limites = [Decimal(0)] + sorted(t for t in cortes if 0 < t < tstop) + [tstop]
     tiempos: list = []
     nudos: dict = {}
     corrientes: dict = {}
     from academic_core.domain.circuits.circuits import sim_control as SC
     punto = SC.punto
-    clave = desde = None
+    clave = desde = continuacion = None
     if SC.hay_control():
         # §8.1/§8.2: estado tras cada trozo, para parciales y para reanudar
         from academic_core.domain.circuits.mna.analysis import circuit_digest
@@ -370,6 +388,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         if previo is not None:
             desde = previo.k + 1
             ics = dict(previo.ics)
+            continuacion = previo.continuacion
             tiempos = list(previo.tiempos[:previo.n])
             nudos = {k_: list(v[:previo.n]) for k_, v in previo.nudos.items()}
             corrientes = {k_: list(v[:previo.n]) for k_, v in previo.corrientes.items()}
@@ -377,12 +396,13 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         if desde is not None and k < desde:
             continue
         punto("TRAN: trozo", k, len(limites) - 1)
+        sigue = continuacion if (k > 0 and a not in reales) else None
         if motor == "rapido":
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
         else:
             tramo = _con_ic(_fuentes_del_trozo(circuito, a, b), ics, f"{circuito.name}@{a}")
             res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
-                                                 abstol, a))
+                                                 abstol, a, sigue))
         if res.status == TransientStatus.TIMESTEP_TOO_SMALL:
             raise SimulacionPasoMinimo(
                 f"transitorio {metodo} en el trozo [{a}, {b}] s: el paso adaptativo "
@@ -393,6 +413,9 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         if res.status == TransientStatus.MAX_STEPS:
             _limite_del_motor(res, metodo, a, b)
         if res.status != TransientStatus.COMPLETED:
+            if res.status == TransientStatus.DIVERGED and metodo == "TR" and \
+                    not adaptativo and motor != "rapido":
+                _diagnostica_trapecio(tramo, res, a, b, h, adaptativo, reltol, abstol)
             raise InvarianteRota(
                 f"transitorio {metodo} en el trozo [{a}, {b}] s: {res.status.value} "
                 f"({'; '.join(res.diagnostics[-2:])})")
@@ -403,9 +426,10 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         for ref, tray in res.inductor_currents.items():
             corrientes.setdefault(ref, []).extend(tray[salta:])
         ics = res.estado_final if motor == "rapido" else _estado_final(circuito, res)
+        continuacion = getattr(res, "continuation", None)
         if clave is not None:
             SC.guarda(clave, SC.EstadoTran(k, len(limites) - 1, len(tiempos), dict(ics),
-                                           tiempos, nudos, corrientes))
+                                           tiempos, nudos, corrientes, continuacion))
     if motor == "rapido":
         nudos, corrientes = _Perezoso(nudos), _Perezoso(corrientes)
     return {"tiempos": tiempos, "nudos": nudos, "corrientes": corrientes,
@@ -668,6 +692,31 @@ def _resuelve(a: list, b: list) -> list:
 #: de amortiguación como mucho por iteración
 CALIENTA_DISPARO = 3
 MAX_MEDIOS_PASOS = 6
+
+
+def _diagnostica_trapecio(tramo: Circuit, res, a, b, h, adaptativo, reltol, abstol) -> None:
+    """2026-12-02: el Newton del trapecio de paso fijo diverge en un trozo. Con
+    un diodo que se corta (convertidor en conducción discontinua) es la
+    oscilación propia del trapecio, que no amortigua: la tensión de la bobina
+    alterna de signo en cada paso hasta polarizar el diodo con cientos de
+    voltios. Para no adivinarlo, el mismo trozo se integra con Euler hacia
+    atrás (L-estable) y el mismo paso: si converge, el fallo es del método y se
+    da como **AC-SIM-006** con sus arreglos (Gear con un paso 4 veces menor
+    primero, que es lo que pide un convertidor; BE con uno 10 veces menor; el
+    paso 10 veces menor). Si BE tampoco converge, no se dice nada: sigue el
+    error genérico del llamante."""
+    from academic_core.domain.circuits.mna.transient import TransientStatus, solve_transient
+    be = solve_transient(tramo, _config("BE", b - a, h, adaptativo, reltol, abstol, a))
+    if be.status != TransientStatus.COMPLETED:
+        return
+    raise SimulacionOscilacion(
+        f"oscilación numérica del trapecio en el trozo [{a}, {b}] s: el Newton de TR "
+        f"diverge ({'; '.join(res.diagnostics[-1:])}) y el mismo trozo con Euler hacia "
+        "atrás y el mismo paso converge. Es lo que hace el trapecio cuando un diodo se "
+        "corta (conducción discontinua): no amortigua y la bobina alterna de signo. Qué "
+        "hacer: Gear (BDF2) o BE con un paso menor (§8.14)",
+        arreglos=[{"metodo": "BDF2", "h": str(h / 4)}, {"metodo": "BE", "h": str(h / 10)},
+                  {"h": str(h / 10)}])
 
 
 def estacionario(circuito: Circuit, periodo: Decimal, *, metodo: str = "TR",

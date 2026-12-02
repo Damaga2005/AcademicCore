@@ -166,6 +166,7 @@ class EstadoTran:
     tiempos: list
     nudos: dict
     corrientes: dict
+    continuacion: object = None    # historia del integrador al final del trozo k
 
     def parcial(self, nudo: str | None = None) -> dict:
         ts = list(self.tiempos[:self.n])
