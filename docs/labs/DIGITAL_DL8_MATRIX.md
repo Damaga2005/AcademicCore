@@ -5,12 +5,16 @@ Fecha: 2026-12-02. Rama: `claude/determined-goldberg-40feca`.
 Alcance según `DIGITAL_DESIGN_LAB.md` §19: «Latches, flip-flops, registros, contadores, LFSR,
 memorias, FSM (editor, tabla, minimización, síntesis, equivalencia)», con el detalle de §8.1–§8.4.
 
-**Estado: DL-8 primer corte, de dominio. No certificado (sin CI de GitHub).** Lo que hay es
-el motor secuencial en `src/academic_core/domain/digital/seq/` (funciones puras), con oráculos
-independientes y 43 casos oficiales que coinciden. **No hay todavía interfaz** (ni pestaña
-«Secuencial», ni editor de diagramas de estados, ni biestables en el lienzo del editor), ni
-memorias, ni traza E0 `digital.fsm-synthesis`: §4. El motor F8-Q no se toca (`git diff` de
-`src/academic_core/domain/circuits/` vacío).
+**Estado: DL-8 + DL-8b (segundo corte). No certificado: el pipeline «Diseño Digital» de
+GitHub no se ha observado sobre estos commits.** Primer corte: el motor secuencial en
+`src/academic_core/domain/digital/seq/` (funciones puras), con oráculos independientes y 43
+casos oficiales. DL-8b (2026-12-02) añade preset/clear y flanco de bajada, maestro-esclavo D
+de puertas, registros SIPO/PISO/PIPO/universal, contadores asíncronos simulados por eventos,
+ROM/RAM/FIFO, MTBF y cruces de dominio, plantillas, formato de texto de FSM, la traza E0
+`digital.fsm-synthesis`, biestables en el motor ampliado y en el lienzo, y la pestaña
+«Secuencial» (editor de diagramas de estados). 7 casos oficiales más (quiz 2 de 2009). Lo que
+falta está en §4. El motor F8-Q no se toca (`git diff` de `src/academic_core/domain/circuits/`
+vacío).
 
 ## 1. Comprobaciones (local, Linux, Python 3.13; sin CI)
 
@@ -22,6 +26,10 @@ memorias, ni traza E0 `digital.fsm-synthesis`: §4. El motor F8-Q no se toca (`g
 | Mutaciones manuales de los seis módulos (`biestables`, `fsm`, `sintesis`, `circuito`, `bloques`, `temporizacion`) | 39 de 39 detectadas tras añadir pruebas (5 sobrevivían, §3) |
 | `ruff check` sobre los ficheros nuevos y tocados | sin hallazgos |
 | Suite amplia (laboratorio digital, E0, F8-Q, interfaz) | ver §5 |
+| DL-8b: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py -p no:cacheprovider` | 79 passed |
+| DL-8b: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider` | 371 passed, 2 xfailed (50 casos oficiales de DL-8, 7 nuevos) |
+| DL-8b: la lista de pruebas del pipeline `digital.yml`, local | 1497 passed, 2 xfailed (antes de sincronizar el catálogo fallaba `test_catalogo_sincronizado`: es la puerta de la regla 11 y faltaban las 7 filas) |
+| DL-8b: mutaciones manuales (§3 bis) | 34 de 34 detectadas tras añadir 3 pruebas (5 sobrevivían) |
 
 ## 2. Matriz
 
@@ -29,7 +37,7 @@ memorias, ni traza E0 `digital.fsm-synthesis`: §4. El motor F8-Q no se toca (`g
 |---|---|---|---|---|---|---|
 | DL8-01 | Tablas características y de excitación D, T, JK, SR (§8.1) | `seq/biestables.py` | SR con S = R = 1 prohibido (`None`); tabla de excitación escrita a mano | `test_excitacion_es_la_inversa_de_la_caracteristica` (4 tipos × 4 transiciones), `test_caracteristicas_y_latches` | inversión por fuerza bruta de la característica | hecho |
 | DL8-02 | Latch SR (NOR, NAND) y latch D (§8.1) | `latch_sr_nor`, `latch_sr_nand`, `latch_d` | valor estable, sin retardos; la carrera y la oscilación del latch son de DL-5 (`carreras.py`) | `test_caracteristicas_y_latches` | casos escritos a mano | hecho (solo nivel lógico) |
-| DL8-03 | Maestro-esclavo desde puertas, preset/clear asíncronos, flanco de bajada (§8.1) | — | — | — | — | **pendiente** |
+| DL8-03 | Maestro-esclavo desde puertas, preset/clear asíncronos, flanco de bajada (§8.1) | `biestables.paso_asincrono`, `simular_biestable`, `maestro_esclavo_d` (dos latches D de 4 NAND, relajados a punto fijo) | PRE'/CLR' activas a 0; las dos a 0 → Q = Q' = 1 y se marca; en cada instante cambia D antes que CLK | `test_paso_asincrono_exhaustivo` (todas las combinaciones, 4 tipos × 2 flancos), `test_simular_biestable_aleatorio_contra_referencia`, `test_maestro_esclavo_igual_al_d_de_flanco` (200 secuencias) | ecuaciones características escritas en la prueba; el D de comportamiento como oráculo del de puertas | hecho (solo D maestro-esclavo; el JK maestro-esclavo y su «captura de unos» no) |
 | DL8-04 | Modelo FSM Moore/Mealy, completo y determinista (§8.3) | `seq/fsm.py`: `FSM`, `desde_arcos`, `desde_tabla` | combinación = entero con la primera entrada como bit de más peso; ≤ 12 entradas, ≤ 4096 estados | `test_entradas_invalidas_fsm` | — | hecho |
 | DL8-05 | Detección de problemas: arcos que se solapan (no determinismo), no exhaustivos, salidas sin definir, inalcanzables (§8.3) | `diagnosticar`; `desde_arcos` **rechaza** (fail closed) | condiciones con 0/1/- sobre las entradas | `test_diagnostico_de_buena_forma`, `test_diagnostico_contra_fuerza_bruta` (200 diagramas); oficiales W17FSM-P1A-A/B/C | recuento de arcos por combinación escrito en la prueba | hecho |
 | DL8-06 | Simulación de la FSM (§8.3) | `simular` | Moore: salida del estado actual | usada en casi todas | — | hecho |
@@ -40,18 +48,18 @@ memorias, ni traza E0 `digital.fsm-synthesis`: §4. El motor F8-Q no se toca (`g
 | DL8-11 | Síntesis con D/T/JK/SR: ecuaciones de excitación con Quine-McCluskey (§8.3) | `sintesis.sintetizar` (tabla codificada + `qm.quine_mccluskey` de DL-2) | ≤ 10 variables (bits + entradas); Moore: salidas solo con los bits | `test_sintesis_simulada_contra_la_fsm` (4 biestables × 40 FSM × 3 asignaciones × 2 tratamientos), `test_verificar_detecta_*`; oficiales T07-P2B/C, W17FSM-P4B, P6B | el circuito de las **ecuaciones** simulado con secuencias al azar frente a la FSM; `verificar` evalúa las ecuaciones (no la tabla) | hecho; el circuito generado son ecuaciones, **no** un esquema dibujado |
 | DL8-12 | Estados ilegales de la asignación y recuperación (§8.3) | `no_usados` = `indiferente` / `inicial`; `recuperacion` | — | `test_recuperacion_por_el_palomar` (120), `test_codigos_no_usados_son_indiferentes_o_van_al_inicial` | palomar: con L = nº de no usados, alguna secuencia de longitud L se queda fuera ⇔ hay ciclo de no usados | hecho |
 | DL8-13 | Análisis circuito con registros → FSM (§8.3, §22.10 B) | `seq/circuito.py`: `crear`, `paso`, `simular`, `analizar` (todos los códigos o solo los alcanzables) | ecuaciones con el lector de DL-0 (nombres de una letra y subíndice); reloj común, flanco de subida; SR prohibido → `DomainError` | `test_analisis_y_errores_de_circuito`; oficiales W17FSM-P2, T07-P7D/E | siguiente estado JK calculado a mano en la prueba | hecho; los circuitos se describen por ecuaciones, **no** desde el lienzo |
-| DL8-14 | Registros de desplazamiento (§8.2) | `bloques.desplazamiento` (SISO) | — | oficiales T07-P7D/E | — | parcial: solo SISO (faltan SIPO/PISO/PIPO/universal) |
+| DL8-14 | Registros de desplazamiento (§8.2) | `bloques.desplazamiento` (SISO); `registros.paralelo`, `desplazamiento` (SISO/SIPO/PISO/PIPO), `universal` | desplaza hacia Q0; universal: 00 conserva, 01 derecha, 10 izquierda, 11 carga (convenio propio); límite de 8 entradas | `test_desplazamiento_contra_lista` (4 modos), `test_universal_contra_lista` (500 pasos), `test_paralelo_y_limites`; oficiales T07-P7D/E | lista de Python desplazada a mano | hecho |
 | DL8-15 | Contadores síncronos, módulo N asc/desc, BCD, Johnson, anillo (§8.2) | `contador_t`, `fsm_contador`, `johnson`, `anillo`, `periodo` | contador asíncrono (de rizado) **no**: necesita retardos (DL-5) | `test_contador_t_cuenta_en_binario`, `test_johnson_y_anillo`, `test_contador_modulo_sintetizado` (5 módulos × 2 sentidos × 4 biestables); oficial W17SEQ-P5C | k mod 2^n; 2n y n | hecho para síncronos |
 | DL8-16 | LFSR con polinomio elegido (§8.2) | `bloques.lfsr` (Fibonacci) | c0 = 1, semilla no nula | `test_lfsr_periodo_igual_al_orden_de_x` (todo p irreducible de grado 2–7, 3 semillas) | **orden de x módulo p(x)** con aritmética de polinomios en enteros, escrita en la prueba | hecho; el CRC con LFSR y el contraste con `MATH_LAB` son de DL-22 |
 | DL8-17 | Dimensionado: bits para N estados, cota de una composición, ROM (§10) | `bits_estado`, `cota_estados`, `tamano_rom`, `serie` | — | `test_serie_coincide_con_las_dos_simulaciones` (80); oficiales T07-P3A/B, P6A, W17FSM-P1C, P3 | simulación paso a paso de las dos máquinas en la prueba | hecho |
 | DL8-18 | Preguntas de diagrama: estados previos, combinación válida desde cualquier estado | `estados_previos`, `secuencias_desde_cualquier_estado` | Moore | `test_preguntas_de_diagrama`, `test_secuencias_desde_cualquier_estado_contra_fuerza_bruta` (150); oficiales W17FSM-P4A, P5A | enumeración en la prueba | hecho |
 | DL8-19 | Temporización: periodo mínimo, hold, setup/hold de entradas, tpd/tcd de salidas, desfase de reloj, tcd mínimo (§8.4) | `seq/temporizacion.py` | un solo reloj, flanco de subida; parte combinacional acíclica (si no, error); tiempos exactos (`Decimal`, sin `float`); si falla un hold **no hay periodo** | `test_temporizacion_contra_enumeracion_de_caminos` (300 redes), `test_tcd_de_salida_contra_enumeracion` (200), `test_tcd_minimo_es_la_frontera` (300), `test_temporizacion_entradas_invalidas`; 20 oficiales (T07-P6B, P7A–C, W17SEQ-*) | enumeración de **todos** los caminos por DFS frente a la programación dinámica; tcd mínimo: con él se cumple y con 0.5 menos no | hecho |
-| DL8-20 | Metaestabilidad (modelo), cruce de dominios de reloj (§8.4) | — | — | — | — | **pendiente** |
-| DL8-21 | Memorias (ROM, RAM, FIFO), detector de flancos, antirrebote, divisores de frecuencia (§8.2) | — (solo `tamano_rom`) | — | — | — | **pendiente** |
-| DL8-22 | Editor de diagramas de estados, tabla editable, simulación sobre el diagrama, pestaña «Secuencial» (§8.3, §3.1) | — | — | — | — | **pendiente** (siguiente corte) |
-| DL8-23 | Biestables en el lienzo del editor y en el motor de eventos (DL-5) | — | — | — | — | **pendiente** |
-| DL8-24 | Traza E0 `digital.fsm-synthesis` («Muéstrame por qué» de la síntesis) | — (los pasos ya existen: `Minimizacion.pasos`, `TablaImplicacion.pasos`, `SintesisFSM.pasos`) | — | — | — | **pendiente** |
-| DL8-25 | Plantillas (detector de secuencia, semáforo, ascensor, expendedora) | — | — | — | — | **pendiente** |
+| DL8-20 | Metaestabilidad (modelo), cruce de dominios de reloj (§8.4) | `seq/metaestabilidad.py`: `mtbf`, `resolucion_sincronizador`, `mtbf_sincronizador`, `etapas_necesarias`, `cruces` | MTBF = e^(t_r/τ)/(T_w·f_clk·f_dato) en `Decimal`; t_r = (N−1)(T − tpd − ts); sincronizado = conexión directa a un registro del otro dominio que alimenta directamente a otro del mismo | `test_mtbf_formula_contra_math` (200 casos, 1e-12 relativo), `test_mtbf_monotonia_y_sincronizador`, `test_cruces_de_dominio` | fórmula reescrita con `math.exp` | parcial: fórmula y análisis estructural; el simulador de eventos **no** produce metaestabilidad ni modela anchura mínima de pulso; sin caso oficial numérico |
+| DL8-21 | Memorias (ROM, RAM, FIFO), detector de flancos, antirrebote, divisores de frecuencia (§8.2) | `seq/memorias.py` (`ROM`, `RAMAsincrona`, `RAMSincrona` lectura/escritura primero, `FIFO`); `plantillas.detector_flanco`, `antirrebote`, `divisor` | RAM empieza desconocida (`None`); FIFO: desbordes son error; push y pop a la vez: sale primero | `test_ram_asincrona_y_sincrona_contra_dict` (2000 operaciones), `test_fifo_contra_deque`, `test_antirrebote_contra_referencia`, `test_divisor_y_flanco` | `dict`, `deque` y referencias escritas en la prueba | hecho (modelo de comportamiento; sin tiempos de acceso) |
+| DL8-22 | Editor de diagramas de estados, tabla editable, simulación sobre el diagrama, pestaña «Secuencial» (§8.3, §3.1) | `application/digital_seq.py` (servicio), `ui/digital_seq_view.py` (`DiagramaEstados`, `Cronograma`, `DigitalSeqView`), pestaña en `ui/logic_analyzer.py` | el diagrama se convierte en FSM y se diagnostica (solapes, huecos) antes de usarlo | `test_servicio_diagrama_ida_y_vuelta` (9 plantillas), `test_servicio_diagrama_incompleto_diagnostica`, `test_ui_pestana_secuencial_se_construye` (offscreen, solo que se construye) | — | parcial: implementado y probado a mano con capturas; la interacción con ratón no tiene pruebas automáticas |
+| DL8-23 | Biestables en el lienzo del editor y en el motor de eventos (DL-5) | `digital2/valores.biestable` (cinco valores), `digital2/motor` (`Puerta.es_biestable`, flanco, asíncronas), `drc` (DRC-11/14, lazos por biestable permitidos), `esquema`, `puente`, `application/digital_design` (`set_flipflop`, `evaluar_secuencial`), `ui/digital_editor` | inicial 0 por convenio (configurable); con datos o reloj desconocidos se prueban todas las completaciones y si discrepan sale X/U; la tabla de verdad, las expresiones y `build()` rechazan biestables (DRC-14) | `test_valores_biestable_binario_y_conservador`, `test_lienzo_biestable_d_en_vivo`, `test_lienzo_json_y_asincronas`, `test_motor_contador_sincrono_y_clear`, `test_drc_lazo_por_biestable_permitido_y_atributos`, `test_lienzo_refusa_tabla_y_expresiones` | `paso_asincrono` (otro módulo) como oráculo binario; completaciones para X | hecho (sin anchura mínima de pulso ni metaestabilidad) |
+| DL8-24 | Traza E0 `digital.fsm-synthesis` («Muéstrame por qué» de la síntesis) | `domain/execution/digital_fsm.py` (`explicar_sintesis`, `reproducir`) | tabla en trozos de 500 caracteres (límite 512 de E0); un solo RESULT | `test_e0_sintesis_pasa_y_reproduce` (6 plantillas × 4 biestables, todas las comprobaciones PASS, `replay` EQUIVALENT), `test_e0_tabla_larga_en_trozos_y_error` | particiones frente a tabla de implicación; misma clase ⇔ `distinguir`; `verificar`; cada ecuación fila a fila | hecho |
+| DL8-25 | Plantillas (detector de secuencia, semáforo, ascensor, expendedora) | `seq/plantillas.py` (9: detector de secuencia Moore/Mealy con o sin solapamiento, flanco, antirrebote, divisor, semáforo, ascensor, expendedora, protocolo) | semáforo, ascensor, expendedora y protocolo son modelos didácticos con enunciado propio (docstring) | `test_detector_de_secuencia_contra_subcadenas` (150 patrones × 4 variantes), `test_plantillas_validas_y_texto_ida_y_vuelta`; oficial Q09B-P3B | búsqueda de subcadenas | hecho (las de enunciado propio solo se prueban como bien formadas, no contra una especificación independiente) |
 | DL8-26 | Validación oficial (regla 11) | `tests/test_dl8_validacion_oficial.py`, filas `DL-8` de `DIGITAL_VALIDACION_OFICIAL.md` | entradas = nuestra transcripción de las figuras | 43 casos | respuestas de la solución oficial | 43 coinciden, 0 discrepan, 0 sin soporte; excluidos con motivo en su §4 |
 
 ## 3. Mutaciones
@@ -73,19 +81,52 @@ aparecía dos veces), 34 detectados y **5 vivos**:
 
 Segunda pasada sobre esos 5: detectados. Total: **39 de 39** mutantes aplicables.
 
+## 3 bis. Mutaciones de DL-8b
+
+34 mutantes a mano sobre `biestables` (asíncronas, flanco, maestro-esclavo), `registros`,
+`asincrono`, `memorias`, `metaestabilidad`, `plantillas`, `texto`, `digital2/valores`
+(biestable de cinco valores), `application/digital_seq` (`fsm_de_esquema`,
+`distinguir_esquema`) y `execution/digital_fsm`, contra `tests/test_dl8b_secuencial.py` y
+`tests/test_dl8_validacion_oficial.py`. Primera pasada: 29 detectados, 5 vivos:
+
+| Mutante vivo | Por qué vivía | Prueba añadida |
+|---|---|---|
+| `cruces` sin mirar si la conexión al primer registro es directa (dos mutantes) | las pruebas solo tenían cruces con todas las conexiones directas o ninguna | `test_cruces_exige_conexiones_directas_en_las_dos_etapas` |
+| texto: sin rechazar una cabecera repetida | el caso de error daba antes «clave desconocida» | `test_texto_cabecera_y_estado_repetidos` |
+| texto: sin rechazar un estado repetido | `desde_tabla` también lo rechaza; ahora se comprueba el mensaje propio | la misma |
+| `distinguir_esquema` sin permutar las entradas | todas las FSM de prueba tenían las entradas en orden alfabético | `test_servicio_entradas_fuera_de_orden_alfabetico` |
+
+Segunda pasada sobre esos 5: detectados todos. Un mutante detectado dice que la prueba
+distingue ese cambio, no que el código sea correcto (regla 5).
+
 ## 4. Huecos y lo que no está demostrado
 
-- **Interfaz**: no hay pestaña «Secuencial», editor de diagramas, tabla editable ni
-  simulación sobre el diagrama; los biestables no están en el lienzo ni en el motor de eventos
-  de DL-5. Todo lo de esta fase se usa hoy desde el dominio (y las pruebas).
-- **Memorias** (ROM rellenada desde tabla, RAM, FIFO), detector de flancos, antirrebote,
-  divisores de frecuencia, registros SIPO/PISO/PIPO/universal, contadores asíncronos,
-  maestro-esclavo desde puertas, preset/clear asíncronos y flanco de bajada: pendientes.
-- **Metaestabilidad** y cruce de dominios de reloj: no se modelan (el tutorial 8 de 2009 y
-  P7 de la hoja de 2017 quedan excluidos por eso).
+- **Interfaz** (DL-8b): la pestaña «Secuencial» y los biestables del lienzo están
+  implementados y comprobados a mano con capturas; las pruebas automáticas solo construyen la
+  vista (offscreen) y prueban el servicio que hay debajo. Clics, arrastres y diálogos del
+  editor de diagramas no tienen pruebas automáticas.
+- **Biestables en el lienzo**: valor inicial 0 por convenio (se puede cambiar); no hay
+  anchura mínima de pulso ni metaestabilidad en el simulador de eventos; el modo en vivo
+  vuelve a simular toda la historia (hasta 2000 pasos). `fsm_de_esquema` (FSM de un esquema
+  dibujado) solo admite un reloj de flanco de subida llamado como se pida, sin asíncronas y
+  con biestables + entradas ≤ 10, y recorre solo los códigos alcanzables desde el inicial.
+- **Contadores asíncronos**: el estado «asentado» se lee medio periodo después del flanco de
+  bajada; si el rizado (n·tpd) no ha terminado se muestra el estado intermedio sin aviso
+  aparte (es el límite de frecuencia, pero no se señala).
+- **Maestro-esclavo**: solo el D, con retardo nulo y punto fijo; el JK maestro-esclavo (y la
+  captura de unos) no se modela.
+- **Metaestabilidad**: fórmula del MTBF y análisis estructural de cruces; no hay caso
+  oficial numérico (el tutorial 8 de 2009 y P7 de la hoja de 2017 son conceptuales). DL-14
+  (circuitos asíncronos: tabla de flujo, carreras críticas) no forma parte de DL-8b.
+- **Casos oficiales de DL-8b**: solo el detector de secuencia (Q09B-P3B) y el dimensionado y
+  la temporización de la cerradura; contadores asíncronos, memorias, registros universales,
+  preset/clear y MTBF no tienen caso oficial (solo oráculos internos).
 - Asignación de estados: no hay criterios de coste para elegirla (se dan las tres y la
   dada); la síntesis es en dos niveles por función (sin compartir términos entre funciones).
-- La síntesis da **ecuaciones**; dibujar el circuito en el editor es parte de la interfaz.
+- La síntesis da ecuaciones y, desde DL-8b, el **circuito dibujado** (biestables y puertas
+  en el lienzo), que se comprueba simulándolo en el motor ampliado contra la FSM
+  (`distinguir_esquema`); las mutaciones de puertas del circuito se detectan
+  (`test_servicio_circuito_dibujado_mutado_se_detecta`).
 - Temporización: un solo reloj y flanco de subida; el desfase es un número por registro, no
   un árbol de reloj; no hay latches en el análisis temporal.
 - `distinguir`: la prueba exhaustiva de «no distinguibles» recorta en longitud 6 (la cota
@@ -96,7 +137,8 @@ Segunda pasada sobre esos 5: detectados. Total: **39 de 39** mutantes aplicables
   W17FSM-P5A y P6B la entrada es la tabla o la asignación de la propia solución (se valida el
   apartado siguiente, no el que la da). En T07-P3B, P7A, P7B, P7D y W17SEQ-P5C la respuesta
   oficial es una regla y se comprueba sobre una rejilla o sobre todas las secuencias.
-- Traza E0 `digital.fsm-synthesis`: pendiente (los pasos existen en el dominio).
+- Traza E0 `digital.fsm-synthesis`: hecha (DL-8b); con más de 2000 pares de estados la
+  comprobación por pares queda `NOT_APPLICABLE` y con más de 256 filas no se detallan todas.
 
 ## 5. Suite amplia (local)
 

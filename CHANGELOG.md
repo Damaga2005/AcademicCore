@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-02 - Diseño Digital, DL-8b: secuencial completo en el lienzo y pestaña «Secuencial»
+
+- Dominio (`domain/digital/seq/`): PRE'/CLR' activas a 0 y flanco de bajada
+  (`paso_asincrono`, `simular_biestable`), maestro-esclavo D de cuatro NAND por latch,
+  registros SIPO/PISO/PIPO y universal (`registros.py`), contadores asíncronos simulados por
+  eventos con rizado y módulo por borrado asíncrono y su estado transitorio (`asincrono.py`),
+  ROM, RAM asíncrona y síncrona (lectura o escritura primero) y FIFO (`memorias.py`), MTBF de
+  sincronizadores y cruces de dominio de reloj (`metaestabilidad.py`), 9 plantillas de FSM
+  (`plantillas.py`) y texto de FSM legible y reversible (`texto.py`).
+- Traza E0 `digital.fsm-synthesis` (`domain/execution/digital_fsm.py`) con reproducción.
+- Biestables D/T/JK/SR en el motor ampliado de cinco valores (conservador con X/U), en el DRC
+  (DRC-14; lazos por biestable permitidos), en el lienzo (flanco, valor inicial, asíncronas,
+  modo en vivo por historia) y pestaña «Secuencial»: editor de diagramas de estados, tabla,
+  minimización, síntesis con el circuito dibujado comprobado contra la FSM, simulación sobre
+  el diagrama, equivalencia y bloques (contador asíncrono, FIFO, MTBF, maestro-esclavo).
+- Arreglado durante las pruebas: `fsm_de_esquema` recorría también los códigos no usados y,
+  con SR, uno con S = R = 1 daba X y bloqueaba la comprobación; ahora recorre los
+  alcanzables desde el inicial.
+- Regla 11: 7 casos del quiz 2 de 2009 de 6.004 (cerradura P3 y P1.D); coinciden todos.
+  `tests/test_dl8b_secuencial.py` (79 pruebas) entra en el pipeline «Diseño Digital».
+  Mutaciones: 34 de 34 detectadas (5 sobrevivían; se añadieron 3 pruebas).
+- Sin CI observado. No hay: JK maestro-esclavo, anchura mínima de pulso ni metaestabilidad en
+  el simulador de eventos, casos oficiales de contadores asíncronos/memorias/MTBF, pruebas
+  automáticas de la interacción con ratón del editor de diagramas.
+
 ## 2026-12-02 - Diseño Digital, DL-8: primer corte (lógica secuencial, dominio)
 
 - `src/academic_core/domain/digital/seq/`: tablas características y de excitación (D, T, JK,

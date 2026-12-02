@@ -750,3 +750,34 @@ def test_regresion_sr_codigo_no_usado_no_bloquea_el_circuito_dibujado():
     assert v.ok and v.diseno is not None
     with pytest.raises(ValidationError):
         SQ.fsm_de_esquema(v.diseno, solo_alcanzables=False)
+
+
+# --- pruebas añadidas por mutantes que sobrevivían --------------------------------------
+
+
+def test_cruces_exige_conexiones_directas_en_las_dos_etapas():
+    reloj = {"A": "c1", "S1": "c2", "S2": "c2"}
+    cs, _ = MT.cruces(reloj, [("A", "S1", False), ("S1", "S2", True)])   # lógica antes de S1
+    assert not cs[0].sincronizado
+    cs, _ = MT.cruces(reloj, [("A", "S1", True), ("S1", "S2", False)])   # lógica entre etapas
+    assert not cs[0].sincronizado
+
+
+def test_texto_cabecera_y_estado_repetidos():
+    base = "tipo: moore\nentradas: X\nsalidas: Y\ninicial: A\n"
+    with pytest.raises(ValidationError, match="«tipo» repetida"):
+        desde_texto("tipo: moore\n" + base + "A | A A | 0\n")
+    with pytest.raises(ValidationError, match="estado «A» repetido"):
+        desde_texto(base + "A | A A | 0\nA | A A | 1\n")
+
+
+def test_servicio_entradas_fuera_de_orden_alfabetico():
+    """Entradas Z, A (no alfabéticas) y función asimétrica: el esquema ordena las entradas
+    por nombre y ``distinguir_esquema`` tiene que permutarlas bien."""
+    from academic_core.application import digital_seq as SQ
+    m = F.desde_tabla("mealy", ["Z", "A"], ["Y"], ["P", "Q"], "P",
+                      {"P": ["P", "Q", "P", "P"], "Q": ["Q", "P", "P", "Q"]},
+                      {"P": ["0", "1", "0", "0"], "Q": ["1", "0", "0", "1"]})
+    for bies in B.TIPOS:
+        v = SQ.sintesis(a_texto(m), "binario", bies)
+        assert v.ok and SQ.distinguir_esquema(v.diseno, m) is None, bies
