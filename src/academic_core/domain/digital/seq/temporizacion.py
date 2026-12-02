@@ -37,7 +37,7 @@ def _bad(msg: str) -> ValidationError:
 
 
 def _t(x, que: str, negativo: bool = False) -> Decimal:
-    if isinstance(x, (bool, float)) or not isinstance(x, (int, str, Decimal)):
+    if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
         raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
     try:
         d = Decimal(str(x).strip())

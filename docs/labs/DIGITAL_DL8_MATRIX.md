@@ -104,4 +104,10 @@ Comando: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_d
 tests/test_e0*.py tests/test_e01*.py tests/test_f8q*.py tests/test_ui.py tests/test_ux_shell.py
 tests/test_ux_engineering.py tests/test_product_navigation.py -q -p no:cacheprovider`
 
-Resultado: en curso al hacer el commit; se anota en cuanto termine.
+Resultado (sobre el commit 538eb3b1): 2406 pasan, 1 falla, 2 xfail. La que falla es
+`tests/test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`: `seq/temporizacion.py`
+nombraba `float` en un `isinstance` (solo para rechazarlo, pero la regla del paquete prohíbe
+el nombre). Arreglado quitando ese nombre: el rechazo ya lo hacía la lista blanca
+`(int, str, Decimal)`, y se comprobó a mano que `1.5` sigue dando `INVALID_TIMING`. Tras el
+arreglo se repitieron `test_dl0_boolean.py`, `test_dl8_secuencial.py` y
+`test_dl8_validacion_oficial.py` (228 pasan); la suite amplia entera **no** se ha repetido.

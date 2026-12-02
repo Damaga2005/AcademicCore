@@ -18,6 +18,9 @@
   coinciden todos. Mutaciones: 39 de 39 detectadas (5 sobrevivían; se añadieron pruebas).
 - Sin interfaz todavía (pestaña «Secuencial», editor de diagramas, biestables en el lienzo),
   sin memorias ni metaestabilidad. Sin CI.
+- Suite amplia local: 2406 pasan, 1 falla, 2 xfail. El fallo era de este corte
+  (`temporizacion.py` nombraba `float`, prohibido en el paquete); arreglado y repetidas las
+  pruebas afectadas (228 pasan), no la suite entera.
 
 ## 2026-11-30 - Diseño Digital, DL-7: tercera vuelta (lo que DL-1, DL-3 y DL-4 dejaron para DL-7)
 
