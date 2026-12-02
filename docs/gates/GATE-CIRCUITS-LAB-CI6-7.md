@@ -81,7 +81,7 @@ Local, Linux x86-64. **No es CI de GitHub.**
 |---|---|
 | ficheros nuevos y los de CI-6 tocados | 138 pruebas nuevas; pasan |
 | ficheros que importan los módulos cambiados (299 ficheros, `-m "not slow and not perf"`, con las `external` y ngspice 42) | 10 069 pasan, 1 falla: `test_n110_git_clean_certified`, que exige que `mna/` y `ac/` no tengan cambios sin confirmar (pasa tras el commit) |
-| `tools/ci_local.sh gate 3.13 3.12` y `slow 3.13` | ver el CHANGELOG (entrada del 2026-12-02) |
+| `tools/ci_local.sh gate 3.13 3.12` y `slow 3.13` sobre `80fb221` | **no terminó**: el proceso de la sesión se reinició cuando la tanda paralela de 3.13 iba por el 25 %, sin fallos hasta ahí. **No hay resultado de la suite completa** de este trabajo. Se fusiona en `main` sin CI por decisión del usuario (2026-12-02) |
 
 ## 6. Lo que queda abierto
 
@@ -91,6 +91,15 @@ Local, Linux x86-64. **No es CI de GitHub.**
 | 8.15 | objetivos en el equipo de referencia | sin medir fuera de este contenedor |
 | 8.15 | circuitos **no lineales** grandes (50–100 nodos) | ver §6.1 |
 | — | línea **multiconductor**, dispersión de líneas planares y R(f) por efecto pelicular | **fuera del alcance de CI-6**: el spec define la `Z` con Z0, retardo o longitud eléctrica y pérdidas (§5, tabla de tipos); la dispersión de microstrip es de RF (BL-RF-7, CI-10) |
+
+### 6.0 Trabajo empezado y no terminado
+
+| Ítem | Estado |
+|---|---|
+| **Gummel-Poon estático** en `mna/bjt.py` (VAF, VAR, IKF, IKR, ISE/NE, ISC/NC; jacobiano analítico; gm, rπ y ro del jacobiano en `sim_op` y `ac/small_signal`; sensibilidad por diferencias centrales en `mna/sensitivity`) | **Borrador sin aplicar ni probar**: `GATE-CIRCUITS-LAB-CI6-7-gummel-poon-borrador.patch` (se aplica con `git apply`). Falta contrastarlo con ngspice (Ic, Ib frente a VBE y VCE con cada parámetro), probar que sin los parámetros nuevos Ebers-Moll da resultados idénticos (motor certificado), mutaciones, y la tarjeta `.MODEL` de SPICE (importar/exportar VAF…) |
+| Gummel-Poon **completo**: resistencias RB/RE/RC (con IRB/RBM) y cargas (CJE, CJC, TF, TR, XTF…) en el transitorio y en la pequeña señal | **no empezado**: el motor MNA no tiene capacidades del BJT (en transitorio es estático) |
+| MOSFET **nivel 2** (y 3, según la tabla de modelos del spec) en el motor MNA | **no empezado** (hoy nivel 1 y EKV) |
+| CI local completa del trabajo de CI-6 | no terminada (ver §5) |
 
 ### 6.1 Límite que pide una decisión
 

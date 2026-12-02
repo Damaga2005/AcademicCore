@@ -38,7 +38,10 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
 - **Queda abierto**:
   - la CI de GitHub (facturación);
   - §8.15 en el equipo de referencia;
-  - Gummel-Poon y nivel 2 en el motor MNA;
+  - Gummel-Poon y nivel 2 en el motor MNA (el estático, como borrador sin probar:
+    `docs/gates/GATE-CIRCUITS-LAB-CI6-7-gummel-poon-borrador.patch`);
+  - la CI local completa (se cortó al 25 % de 3.13 por un reinicio; sin fallos hasta ahí): se fusiona sin
+    CI por decisión del usuario;
   - la decisión sobre §8.15 con circuitos no lineales grandes (gate §6.1).
 
 ## 2026-12-01 - Pruebas y CI: oráculos de ciclo límite fuera, job `slow` aparte y CI local sin GitHub Actions
