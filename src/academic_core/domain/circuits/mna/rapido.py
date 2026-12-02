@@ -466,6 +466,20 @@ def _sella_branin(filas: list, linea: tuple) -> None:
     filas[k1], filas[k2] = f1, f2
 
 
+def _atenuaciones(sis: SistemaRapido) -> dict:
+    """e^(−αℓ) de cada línea con pérdidas **sin distorsión** (R/L = G/C), con la que
+    Branin sigue siendo exacto; una con distorsión no la integra este motor."""
+    atenua = {}
+    for ref, (r_, g_) in (sis.perdidas or {}).items():
+        z0 = next(ln[7] for ln in sis.lineas if ln[0].upper() == ref)
+        if not math.isclose(r_, g_ * z0 * z0, rel_tol=1e-12):
+            raise NoSoportado(f"línea {ref} con pérdidas y distorsión (R/L ≠ G/C): el "
+                              "transitorio rápido es Branin; `sim_transitorio` la parte en "
+                              "celdas")
+        atenua[ref] = math.exp(-math.sqrt(r_ * g_))
+    return atenua
+
+
 def _fuentes_branin(hist: tuple, t: float, z0: float, td: float, cursor=None) -> tuple:
     """(E1, E2) en `t`: la onda que llega a cada puerto salió del otro TD antes."""
     v1, i1, v2, i2 = _historia_en(hist, t - td, cursor)
@@ -522,7 +536,9 @@ def estado_inicial(sis: SistemaRapido, modo: str = "dc", vc: dict | None = None,
         h = hist.get(linea[0].upper())
         if h is not None:
             _sella_branin(filas, linea)
-            bb[linea[1]], bb[linea[2]] = _fuentes_branin(h, t0, linea[7], linea[8])
+            e1, e2 = _fuentes_branin(h, t0, linea[7], linea[8])
+            k_at = _atenuaciones(sis).get(linea[0].upper(), 1.0)
+            bb[linea[1]], bb[linea[2]] = k_at * e1, k_at * e2
     try:
         x = factoriza(filas).resuelve(bb)
     except SingularRapido as exc:
@@ -560,9 +576,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     from academic_core.domain.circuits.math.trig import make_context
     if metodo not in ("BE", "TR"):
         raise NoSoportado(f"método {metodo!r}: el motor rápido hace BE y TR")
-    if sis.perdidas:
-        raise NoSoportado(f"líneas con pérdidas {sorted(sis.perdidas)}: el transitorio "
-                          "rápido es Branin sin pérdidas (el exacto las integra)")
+    atenua = _atenuaciones(sis)
     if not (h > 0 and pasos >= 1):
         raise ValueError("h > 0 y pasos ≥ 1")
     ctx = make_context()
@@ -631,7 +645,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         for j in rng_l:
             b[lk[j]] -= rls[j] * il[j] + tr * vlv[j]
         for linea, hl, cur in zip(lineas, hists, cursores):
-            b[linea[1]], b[linea[2]] = _fuentes_branin(hl, t, linea[7], linea[8], cur)
+            e1, e2 = _fuentes_branin(hl, t, linea[7], linea[8], cur)
+            k_at = atenua.get(linea[0].upper(), 1.0)
+            b[linea[1]], b[linea[2]] = k_at * e1, k_at * e2
         x = resuelve(b)
         x.append(0.0)
         for linea, hl in zip(lineas, hists):

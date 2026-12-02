@@ -220,14 +220,14 @@ def _con_onda(onda):
 
 
 @pytest.mark.parametrize("onda", [
-    {"type": "pwl", "points": [(D(0), q("0 V")), (D("1e-4"), q("1 V"))]},
-    {"type": "sine", "vo": q("0 V"), "va": q("1 V"), "freq": D(1000), "td": D("1e-4")},
     {"type": "sine", "vo": q("0 V"), "va": q("1 V"), "freq": D(1500), "td": D(0)},
     {"type": "pulse", "v1": q("0 V"), "v2": q("1 V"), "td": D(0), "tr": D("1e-6"),
      "tf": D("1e-6"), "width": D("3e-4"), "period": D("7e-4")},
-], ids=["pwl", "sine-retardo", "sine-otra-f", "pulse-otro-periodo"])
+], ids=["sine-otra-f", "pulse-otro-periodo"])
 def test_ondas_no_periodicas_se_rehusan(onda):
-    with pytest.raises(EntradaInvalida, match="no periódica"):
+    """La PWL y el seno con retardo, que estaban aquí, tienen régimen desde el
+    2026-12-02 (`test_circuits_ci6_estacionario_ondas.py`)."""
+    with pytest.raises(EntradaInvalida, match="no cabe|no divide"):
         ST.estacionario(_con_onda(onda), D("1e-3"))
 
 

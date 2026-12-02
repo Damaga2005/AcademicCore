@@ -58,6 +58,21 @@ class ParametrosLinea:
         return self.r > 0 or self.g > 0
 
     @property
+    def sin_distorsion(self) -> bool:
+        """R/L = G/C (Heaviside): Zc = Z0 real y constante y e^(−γℓ) =
+        e^(−αℓ)·e^(−s·TD), con αℓ = √(R·G) totales. Branin es exacto con la
+        onda atenuada. Sin pérdidas también lo es (αℓ = 0)."""
+        a, b = self.r, self.g * self.z0 * self.z0
+        return a == b or abs(a - b) <= Decimal("1e-12") * max(abs(a), abs(b))
+
+    @property
+    def atenuacion(self) -> Decimal:
+        """e^(−αℓ) de una línea sin distorsión (1 sin pérdidas)."""
+        from decimal import Context
+        ctx = Context(prec=50)
+        return ctx.exp(-ctx.sqrt(self.r * self.g)) if self.r > 0 else Decimal(1)
+
+    @property
     def l_total(self) -> Decimal:
         return self.z0 * self.td
 

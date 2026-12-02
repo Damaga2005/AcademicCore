@@ -95,4 +95,107 @@ def en_continua(circuito: Circuit) -> Circuit:
     return out
 
 
-__all__ = ["en_continua", "tiene_lineas"]
+def con_distorsion(circuito: Circuit) -> list:
+    """Las líneas con pérdidas y distorsión (R/L ≠ G/C): Branin no es exacto."""
+    from academic_core.domain.circuits.mna.linea import parametros
+    return sorted(c.ref for c in circuito.components
+                  if c.type.upper() == "Z" and not parametros(c).sin_distorsion)
+
+
+def celdas_auto(circuito: Circuit, h: Decimal) -> int:
+    """Tramos por línea con distorsión para el transitorio: hasta
+    `TRAMOS_POR_DEFECTO`, sin pasar de TD/(2h) (el doble de tramos, la
+    comprobación, sigue teniendo retardos ≥ h, que Branin exige) y, si TD es
+    múltiplo de h, con TD/(2n) también múltiplo de h: así ni los n tramos ni los
+    2n interpolan su historia (interpolar en cada tramo acumula el error). Al
+    menos 1."""
+    from academic_core.domain.circuits.mna.linea import parametros
+    tds = [parametros(c).td for c in circuito.components
+           if c.type.upper() == "Z" and not parametros(c).sin_distorsion]
+    if not tds:
+        return TRAMOS_POR_DEFECTO
+    tope = max(1, min(TRAMOS_POR_DEFECTO,
+                      int((min(tds) / (2 * h)).to_integral_value(rounding="ROUND_FLOOR"))))
+    pasos = [td / h for td in tds]
+    if all(p == p.to_integral_value() for p in pasos):
+        for n in range(tope, 0, -1):
+            if all(int(p) % (2 * n) == 0 for p in pasos):
+                return n
+    return tope
+
+
+#: tramos por defecto de una línea con distorsión (ver `en_celdas`)
+TRAMOS_POR_DEFECTO = 8
+
+
+def en_celdas(circuito: Circuit, n: int, solo: set | None = None) -> tuple:
+    """El circuito con cada línea con distorsión (o las de `solo`) partida en `n`
+    tramos **sin pérdidas** (retardo TD/n, Z0) con las pérdidas concentradas
+    entre ellos: R/2n en serie a cada lado de cada tramo y la conductancia G/n en
+    cada unión (G/2n en los extremos). Es el modelo «línea sin pérdidas más
+    pérdidas concentradas»: el frente de onda viaja con el retardo exacto (los
+    tramos van por Branin, sin la oscilación de Gibbs de una escalera LC) y el
+    error es el de concentrar las pérdidas, O(1/n²) en (αℓ)². Quien lo use
+    compara con 2n (`sim_transitorio.corre_tran`). Si los retornos de los puertos
+    son redes distintas, un transformador 1:1 aísla el puerto 2. Devuelve
+    (circuito, redes internas)."""
+    from academic_core.domain.circuits.mna.linea import parametros
+    if n < 1:
+        raise ValueError("n ≥ 1")
+    usados = {c.ref.upper() for c in circuito.components}
+    redes = set(circuito.nets)
+    internas: set = set()
+    out = Circuit(f"{circuito.name}+tramos{n}")
+    ohm, uno, segundo = parse_unit("ohm"), parse_unit("1"), parse_unit("s")
+    objetivo = set(con_distorsion(circuito)) if solo is None else set(solo)
+    for c in circuito.components:
+        if c.type.upper() != "Z" or c.ref not in objetivo:
+            out.add(c)
+            continue
+        p = parametros(c)
+        a1, a2, b1, b2 = c.pins["1"], c.pins["2"], c.pins["3"], c.pins["4"]
+        fin = b1
+        if a2 != b2:
+            fin = _red_libre(redes, f"{c.ref}_p2")
+            internas.add(fin)
+            out.add(Component(_libre(usados, "T"), "T", Quantity(Decimal(1), uno),
+                              {"1": fin, "2": a2, "3": b1, "4": b2}, {},
+                              {"linea": c.ref, "modelo": "aislamiento del puerto 2"}))
+        meta = {"linea": c.ref, "modelo": f"{n} tramos sin pérdidas y pérdidas concentradas"}
+
+        def nueva():
+            red = _red_libre(redes, f"{c.ref}_tramo")
+            internas.add(red)
+            return red
+        r_media, g_tramo = p.r / (2 * n), p.g / n
+        izq = a1
+        uniones = [a1]
+        for k in range(n):
+            ultimo = k == n - 1
+            ent = izq
+            if r_media > 0:
+                ent = nueva()
+                out.add(Component(_libre(usados, "R"), "R", Quantity(r_media, ohm),
+                                  {"1": izq, "2": ent}, {}, dict(meta)))
+            sal = nueva() if (r_media > 0 or not ultimo) else fin
+            out.add(Component(_libre(usados, "Z"), "Z", None,
+                              {"1": ent, "2": a2, "3": sal, "4": a2},
+                              {"Z0": Quantity(p.z0, ohm), "TD": Quantity(p.td / n, segundo)},
+                              dict(meta)))
+            der = sal
+            if r_media > 0:
+                der = fin if ultimo else nueva()
+                out.add(Component(_libre(usados, "R"), "R", Quantity(r_media, ohm),
+                                  {"1": sal, "2": der}, {}, dict(meta)))
+            uniones.append(der)
+            izq = der
+        if g_tramo > 0:
+            for k, nodo in enumerate(uniones):
+                frac = Decimal(1) if 0 < k < n else Decimal(1) / 2
+                out.add(Component(_libre(usados, "R"), "R", Quantity(1 / (g_tramo * frac), ohm),
+                                  {"1": nodo, "2": a2}, {}, dict(meta)))
+    return out, internas
+
+
+__all__ = ["TRAMOS_POR_DEFECTO", "con_distorsion", "celdas_auto", "en_celdas", "en_continua",
+           "tiene_lineas"]

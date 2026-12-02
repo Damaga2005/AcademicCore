@@ -17,7 +17,7 @@ from academic_core.domain.circuits.units import Quantity, parse_unit
 
 # Element types this exporter writes faithfully. Others (M, J, O, T) are reported as unsupported
 # rather than approximated, so a "match" always means a like-for-like comparison.
-SUPPORTED = frozenset("RCLVIEGHFDQ")
+SUPPORTED = frozenset("RCLVIEGHFDQZ")
 ABS_TOL = Decimal("1E-4")          # volts
 REL_TOL_LINEAR = Decimal("1E-4")
 REL_TOL_SEMI = Decimal("2E-3")     # ngspice models carry small extras (gmin, temperature rounding)
@@ -105,6 +105,21 @@ def to_spice(circuit: Circuit, dc_overrides: dict | None = None):
             models.append(f".model QM_{ref} {pol}(IS={_num(params['Is'])} BF={_num(params['Bf'])} "
                           f"BR={_num(params['Br'])} NF={_num(params['Nf'])} NR={_num(params['Nr'])})")
             lines.append(f"{ref} {p['C']} {p['B']} {p['E']} QM_{ref}")
+        elif t == "Z":
+            # CI-6 (2026-12-02): la línea sin pérdidas es el elemento T de SPICE y la
+            # con pérdidas el O con su .model LTRA (totales con LEN = 1)
+            from academic_core.domain.circuits.mna.linea import parametros
+            pl = parametros(c)
+            nodos = f"{p['1']} {p['2']} {p['3']} {p['4']}"
+            if pl.g > 0:
+                return None, (f"{ref}: el LTRA de ngspice no admite G > 0 (solo líneas "
+                              "RLC, RC y LC); sin oráculo externo para esta línea")
+            if pl.con_perdidas:
+                models.append(f".model LTRA_{ref} LTRA(R={pl.r} L={pl.l_total} G={pl.g} "
+                              f"C={pl.c_total} LEN=1)")
+                lines.append(f"O{ref} {nodos} LTRA_{ref}")
+            else:
+                lines.append(f"T{ref} {nodos} Z0={pl.z0} TD={pl.td}")
     if len(temps) > 1:
         return None, "los semiconductores usan tensiones térmicas Vt distintas"
     if temps:  # make ngspice's thermal voltage equal the circuit's Vt

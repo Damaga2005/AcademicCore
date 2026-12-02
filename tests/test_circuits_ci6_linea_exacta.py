@@ -324,3 +324,93 @@ def test_linea_con_nl_simula_como_con_td():
     an = Analisis("AC", {"f1": 1e6, "f2": 1e8, "n": 5, "fuente": "V1", "entrada": "s",
                          "salida": "b", "motor": "exacto"})
     assert corre(a, an).puntos == corre(b, an).puntos
+
+
+# ------------------------------------------------- pérdidas en transitorio ----
+
+def rebotes_atenuados(t, rg, rl, k, td=TD, v=1.0):
+    """Rebotes con la onda atenuada k en cada viaje (línea sin distorsión)."""
+    gl, gg = (rl - Z0) / (rl + Z0), (rg - Z0) / (rg + Z0)
+    def vs(x):
+        return 0.0 if x <= 0 else (v * x / 1e-9 if x < 1e-9 else v)
+    return (1 + gl) * Z0 / (Z0 + rg) * sum(k * (gl * gg * k * k) ** n * vs(t - (2 * n + 1) * td)
+                                           for n in range(60))
+
+
+def _escalon_con_perdidas(**perdidas):
+    c = Circuit("esc")
+    c.add(Component("V1", "V", q("0 V"), {"+": "s", "-": "0"},
+                    {"wave": {"type": "pwl", "points": [(D(0), q("0 V")),
+                                                         (D("1e-9"), q("1 V"))]}}, {}))
+    c.add(Component("R1", "R", q("25 ohm"), {"1": "s", "2": "a"}))
+    c.add(_z(**perdidas))
+    c.add(Component("R2", "R", q("100 ohm"), {"1": "b", "2": "0"}))
+    return c
+
+
+@pytest.mark.parametrize("motor", ["exacto", "rapido"])
+def test_sin_distorsion_es_branin_atenuado_exacto(motor):
+    # R = G·Z0²: 10 Ω y 4 mS; e^(−αℓ) = e^(−√(R·G)) = e^(−0,2)
+    c = _escalon_con_perdidas(R="10 ohm", G="4 mS")
+    assert parametros(c.components[2]).sin_distorsion
+    r = ST.integra(c, tstop=D("6e-8"), h=D("1e-10"), motor=motor)
+    k = math.exp(-0.2)
+    peor = max(abs(float(y) - rebotes_atenuados(float(t), 25, 100, k))
+               for t, y in zip(r["tiempos"], r["nudos"]["b"]))
+    assert peor < 1e-12, peor
+    assert r["celdas"] is None
+
+
+F_SENO = D(25_000_000)
+
+
+def _seno_con_perdidas(**perdidas):
+    c = Circuit("seno")
+    c.add(Component("V1", "V", q("0 V"), {"+": "s", "-": "0"},
+                    {"wave": {"type": "sine", "vo": q("2 V"), "va": q("1 V"), "freq": F_SENO,
+                              "td": D(0)}}, {}))
+    c.add(Component("R1", "R", q("25 ohm"), {"1": "s", "2": "a"}))
+    c.add(_z(**perdidas))
+    c.add(Component("R2", "R", q("100 ohm"), {"1": "b", "2": "0"}))
+    return c
+
+
+def _fasor(t, r=0.0, g=0.0):
+    w = 2 * math.pi * float(F_SENO)
+    a, b, cc = abcd(w, r, g)
+    h = 1 / ((a + b / 100) + 25 * (cc + a / 100))
+    a0, b0, c0 = (1.0, r, g) if not (r > 0 and g > 0) else (
+        math.cosh(math.sqrt(r * g)), math.sqrt(r / g) * math.sinh(math.sqrt(r * g)),
+        math.sinh(math.sqrt(r * g)) / math.sqrt(r / g))
+    dc = 2 / ((a0 + b0 / 100) + 25 * (c0 + a0 / 100))
+    return dc + abs(h) * math.sin(w * t + cmath.phase(h))
+
+
+def test_sin_distorsion_regimen_senoidal_contra_la_linea_distribuida():
+    r = corre(_seno_con_perdidas(R="10 ohm", G="4 mS"), Analisis("TRAN", {
+        "mira": "b", "estacionario": str(1 / F_SENO), "h": "1e-10"}))
+    peor = max(abs(float(v) - _fasor(float(t), 10.0, 4e-3)) for t, v in r.puntos)
+    assert peor < 1e-12, peor
+
+
+def test_con_distorsion_tramos_contra_la_linea_distribuida():
+    """R sin G: R/L ≠ G/C. Tramos sin pérdidas con las pérdidas concentradas
+    (h = 0,25 ns, TD = 20 h: 5 tramos de 4 h, y 10 de 2 h para comprobar, sin
+    interpolar la historia) y contra la ABCD exacta de la línea distribuida
+    (régimen senoidal)."""
+    r = corre(_seno_con_perdidas(R="10 ohm"), Analisis("TRAN", {
+        "mira": "b", "estacionario": str(1 / F_SENO), "h": "2.5e-10", "motor": "rapido"}))
+    assert r.medidas["celdas_lineas"] == 5
+    assert any("5 tramos contra 10" in p.regla for p in r.traza.pasos)
+    peor = max(abs(float(v) - _fasor(float(t), 10.0)) for t, v in r.puntos)
+    assert peor < 2e-4, peor                       # error de concentrar pérdidas y del TR
+    assert not any("celda" in n for n in r.medidas.get("nudos", {}))
+
+
+def test_celdas_no_salen_en_el_resultado():
+    c = _escalon_con_perdidas(R="10 ohm")
+    r = ST.integra(c, tstop=D("2e-8"), h=D("2.5e-10"), motor="rapido")
+    assert r["celdas"] == 5                     # TD = 20 h: 5 tramos de 4 h (y 10 de 2 h)
+    assert set(r["nudos"]) == {"0", "s", "a", "b"}
+    assert r["corrientes"] == {}
+    assert sum(1 for k in r["estado_final"] if k.startswith("Z")) == 5   # su estado sí

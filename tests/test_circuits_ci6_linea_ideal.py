@@ -408,8 +408,8 @@ def test_spice_ida_y_vuelta():
     assert any("línea ideal" in a for a in inf.avisos)
 
 
-@pytest.mark.parametrize("linea_t", ["T1 a 0 b 0 Z0=50 F=1MEG", "T1 a 0 b 0 Z0=50 TD=1n NL=0.25",
-                                     "T1 a 0 b 0 TD=1n", "T1 a 0 b"])
+@pytest.mark.parametrize("linea_t", ["T1 a 0 b 0 Z0=50 TD=1n NL=0.25", "T1 a 0 b 0 TD=1n",
+                                     "T1 a 0 b", "T1 a 0 b 0 Z0=50 NL=0.25"])
 def test_spice_rehusa_otras_formas_de_t(linea_t):
     c, inf = spice.parse_spice(f"* t\nV1 a 0 1\n{linea_t}\nR1 b 0 50\n.end\n")
     assert not any(x.type == "Z" for x in c.components)

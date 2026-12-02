@@ -188,8 +188,12 @@ def _contraste_tran(circuito, resultado, analisis, backend) -> Contraste:
         return Contraste("unsupported", info)
     tstop = Decimal(str(p.get("tstop", "0.01")))
     paso = tstop / 200
-    deck = "\n".join(lineas + [f".tran {_num(paso)} {_num(tstop)}", f".print tran v({nudo})",
-                               ".end"]) + "\n"
+    # 2026-12-02: el paso máximo de ngspice no mayor que el del motor (con su valor
+    # por defecto, tstop/50, la línea T de ngspice daba 4 mV de error frente al
+    # diagrama de rebotes exacto; con él, el oráculo es más fino, no más laxo)
+    tmax = min(paso, Decimal(str(p["h"]))) if "h" in p else paso
+    deck = "\n".join(lineas + [f".tran {_num(paso)} {_num(tstop)} 0 {_num(tmax)}",
+                               f".print tran v({nudo})", ".end"]) + "\n"
     e = backend.run(deck)
     if e.status != "COMPLETED":
         return Contraste("error", f"ngspice: {e.status}", e.backend_version)

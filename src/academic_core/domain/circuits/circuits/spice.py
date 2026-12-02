@@ -723,22 +723,68 @@ def _lee_model(s: str, inf: InformeSpice) -> None:
 
 
 def _linea_t(toks: list, c: Circuit, inf: InformeSpice) -> None:
-    """§8.13: `Txxx n1 n2 n3 n4 Z0=… TD=…` (línea ideal sin pérdidas de SPICE)
-    → componente `Z` (aquí la T es el transformador). Solo la forma con TD:
-    la de `F=`/`NL=` (longitud eléctrica) se rechaza, no se convierte."""
+    """§8.13: `Txxx n1 n2 n3 n4 Z0=… TD=…` o `… Z0=… F=… [NL=…]` (línea sin
+    pérdidas de SPICE; desde el 2026-12-02 también con la longitud eléctrica)
+    → componente `Z` (aquí la T es el transformador)."""
     import re
     if len(toks) < 5:
         raise EntradaInvalida(f"{toks[0]}: línea T con menos de 4 nodos")
     resto = " ".join(toks[5:])
     pares = {k.upper(): v for k, v in re.findall(r"(\w+)\s*=\s*(\S+)", resto)}
-    sobra = set(pares) - {"Z0", "TD"}
-    if sobra or not {"Z0", "TD"} <= set(pares) or \
+    sobra = set(pares) - {"Z0", "TD", "F", "NL"}
+    forma_td = {"Z0", "TD"} == set(pares)
+    forma_f = "Z0" in pares and "F" in pares and "TD" not in pares
+    if sobra or not (forma_td or forma_f) or \
             re.sub(r"(\w+)\s*=\s*(\S+)", "", resto).strip():
-        raise EntradaInvalida(f"{toks[0]}: línea T solo con Z0= y TD= (hay {resto!r}; "
-                              "F=/NL= y las líneas con pérdidas no se leen)")
+        raise EntradaInvalida(f"{toks[0]}: línea T con Z0= y TD=, o con Z0=, F= y NL= "
+                              f"(hay {resto!r})")
+    params = {"Z0": _valor_spice(pares["Z0"], "ohm")}
+    if forma_td:
+        params["TD"] = _valor_spice(pares["TD"], "s")
+    else:
+        params["F"] = _valor_spice(pares["F"], "Hz")
+        if "NL" in pares:
+            params["NL"] = _valor_spice(pares["NL"], "1")
+    _anade_linea(toks, c, inf, params, "línea ideal de SPICE")
+
+
+def _linea_ltra(toks: list, c: Circuit, inf: InformeSpice) -> None:
+    """2026-12-02: `Oxxx n1 n2 n3 n4 modelo` con `.MODEL modelo LTRA(R= L= G= C=
+    LEN=)` (línea con pérdidas de SPICE) → `Z` con Z0 = √(L/C), TD = √(LC)·LEN y
+    las pérdidas totales R·LEN y G·LEN. Sin L o sin C (línea RC o LC sin
+    inductancia) no es una `Z`: se rehúsa."""
+    from decimal import localcontext
+    if len(toks) != 6 or toks[5].upper() not in inf.modelos or \
+            inf.modelos[toks[5].upper()]["tipo"] != "LTRA":
+        raise EntradaInvalida(f"{toks[0]}: O es la línea con pérdidas de SPICE (Oxxx n1 n2 "
+                              "n3 n4 modelo, con .MODEL LTRA); el op-amp ideal no se lee así")
+    mp = inf.modelos[toks[5].upper()]["params"]
+    sobra = set(mp) - {"R", "L", "G", "C", "LEN"}
+    if sobra:
+        raise EntradaInvalida(f"{toks[0]}: parámetros LTRA que no se leen: {sorted(sobra)}")
+    val = {k: evalua(mp.get(k, "0"), {}) for k in ("R", "L", "G", "C")}
+    largo = evalua(mp.get("LEN", "1"), {})
+    if val["L"] <= 0 or val["C"] <= 0 or largo <= 0 or val["R"] < 0 or val["G"] < 0:
+        raise EntradaInvalida(f"{toks[0]}: LTRA con L > 0, C > 0, LEN > 0 y R, G ≥ 0 "
+                              "(una línea RC sin L no es una Z)")
+    with localcontext() as ctx:
+        ctx.prec = 50
+        z0 = (val["L"] / val["C"]).sqrt()
+        td = (val["L"] * val["C"]).sqrt() * largo
+        params = {"Z0": _valor_spice(str(z0), "ohm"), "TD": _valor_spice(str(td), "s")}
+        if val["R"] > 0:
+            params["R"] = _valor_spice(str(val["R"] * largo), "ohm")
+        if val["G"] > 0:
+            params["G"] = _valor_spice(str(val["G"] * largo), "S")
+    _anade_linea(toks, c, inf, params, "línea LTRA de SPICE")
+
+
+def _anade_linea(toks: list, c: Circuit, inf: InformeSpice, params: dict, que: str) -> None:
+    import re
     usados = {x.ref.upper() for x in c.components}
     nombre = toks[0].upper()
-    ref = nombre[1:] if re.fullmatch(r"TZ\d+", nombre) and nombre[1:] not in usados else None
+    ref = nombre[1:] if re.fullmatch(r"[TO]Z\d+", nombre) and nombre[1:] not in usados \
+        else None
     if ref is None:
         k = 9200
         while f"Z{k}" in usados:
@@ -746,9 +792,8 @@ def _linea_t(toks: list, c: Circuit, inf: InformeSpice) -> None:
         ref = f"Z{k}"
     if ref != nombre[1:]:
         inf.renombrados[nombre] = ref
-    inf.avisos.append(f"{toks[0]}: línea ideal de SPICE → {ref} (tipo Z)")
-    c.add(Component(ref, "Z", None, dict(zip(("1", "2", "3", "4"), toks[1:5])),
-                    {"Z0": _valor_spice(pares["Z0"], "ohm"), "TD": _valor_spice(pares["TD"], "s")}))
+    inf.avisos.append(f"{toks[0]}: {que} → {ref} (tipo Z)")
+    c.add(Component(ref, "Z", None, dict(zip(("1", "2", "3", "4"), toks[1:5])), params))
 
 
 def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict, original: str = "") -> None:
@@ -762,6 +807,9 @@ def _linea(s: str, c: Circuit, inf: InformeSpice, subs: dict, original: str = ""
         return
     if letra == "T":
         _linea_t(toks, c, inf)
+        return
+    if letra == "O" and len(toks) == 6 and toks[5].upper() in inf.modelos:
+        _linea_ltra(toks, c, inf)
         return
     if not _REF_RE.match(ref) or _REF_RE.match(ref).group(1) != letra:
         # SPICE admite VHELP; el modelo canónico exige LETRA+dígitos
@@ -1281,6 +1329,12 @@ def _linea_sub(s: str, nueva, mapa: dict, c: Circuit,
     _linea(" ".join([ref] + redes + resto), c, inf, {})
 
 
+def _num(v) -> str:
+    """Un número en unidades base para SPICE (sin sufijo: `1e-9`, no `1n`)."""
+    from decimal import Decimal as _D
+    return format(_D(v).normalize(), "E") if v != 0 else "0"
+
+
 def _spice_val(q) -> str:
     """Valor para SPICE: con prefijo (`2kohm`) o pelado (`1`, que en SPICE
     es faradios/henrios/voltios: `1F` sería femto)."""
@@ -1773,13 +1827,29 @@ def genera_spice_informe(circuito: Circuit, variante: str = "ngspice", *,
             avisos.append(f"{comp.ref}: el op-amp ideal no tiene elemento SPICE; sale "
                           "como comentario y el netlist ya no es el mismo circuito")
         elif t == "Z":
-            # §8.13: la línea ideal es el elemento T de SPICE (aquí la T es el
-            # transformador): el nombre lleva la T delante para que lo lea ngspice
-            z0, td = comp.parameters["Z0"], comp.parameters["TD"]
-            lineas.append(f"T{comp.ref.upper()} {p['1']} {p['2']} {p['3']} {p['4']} "
-                          f"Z0={_spice_val(z0)} TD={_spice_val(td)}")
-            avisos.append(f"{comp.ref}: sale como T{comp.ref.upper()} (elemento T de SPICE); "
-                          "la importación la vuelve a leer como Z")
+            # §8.13: la línea sin pérdidas es el elemento T de SPICE (aquí la T es el
+            # transformador): el nombre lleva la T delante para que lo lea ngspice.
+            # Con pérdidas (2026-12-02), el elemento O con su .MODEL LTRA (totales
+            # por unidad de longitud con LEN = 1)
+            from academic_core.domain.circuits.mna.linea import parametros as _pl
+            pl = _pl(comp)
+            nodos = f"{p['1']} {p['2']} {p['3']} {p['4']}"
+            if pl.con_perdidas:
+                mod = f"LTRA_{comp.ref.upper()}"
+                lineas.append(f"O{comp.ref.upper()} {nodos} {mod}")
+                propios[mod] = ("LTRA", f"R={_num(pl.r)} L={_num(pl.l_total)} "
+                                        f"G={_num(pl.g)} C={_num(pl.c_total)} LEN=1")
+                avisos.append(f"{comp.ref}: sale como O{comp.ref.upper()} (línea LTRA de "
+                              "SPICE); la importación la vuelve a leer como Z")
+            else:
+                pz = comp.parameters
+                largo = (f"TD={_spice_val(pz['TD'])}" if "TD" in pz else
+                         f"F={_spice_val(pz['F'])}" + (f" NL={_spice_val(pz['NL'])}"
+                                                      if "NL" in pz else ""))
+                lineas.append(f"T{comp.ref.upper()} {nodos} Z0={_spice_val(pz['Z0'])} "
+                              f"{largo}")
+                avisos.append(f"{comp.ref}: sale como T{comp.ref.upper()} (elemento T de "
+                              "SPICE); la importación la vuelve a leer como Z")
         elif t == "T":
             lineas.append(f"* {comp.ref.upper()} transformador ideal (sin SPICE nativo)")
             avisos.append(f"{comp.ref}: el transformador ideal no tiene elemento SPICE; "
