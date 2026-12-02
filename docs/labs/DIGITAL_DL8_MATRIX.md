@@ -153,3 +153,8 @@ el nombre). Arreglado quitando ese nombre: el rechazo ya lo hacía la lista blan
 `(int, str, Decimal)`, y se comprobó a mano que `1.5` sigue dando `INVALID_TIMING`. Tras el
 arreglo se repitieron `test_dl0_boolean.py`, `test_dl8_secuencial.py` y
 `test_dl8_validacion_oficial.py` (228 pasan); la suite amplia entera **no** se ha repetido.
+
+DL-8b, el mismo comando sobre el commit cdf51c5b (2026-12-02): **2494 pasan, 0 fallan, 2 xfail**
+(las dos discrepancias oficiales de siempre), en 19 min 33 s. El pipeline «Diseño Digital» de
+GitHub no se ha ejecutado sobre los commits de DL-8b (los últimos que aparecen, hasta 538eb3b1,
+salen cancelados), así que no hay evidencia de CI.
