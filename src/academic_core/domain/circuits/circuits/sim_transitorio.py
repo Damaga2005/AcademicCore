@@ -345,11 +345,17 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
     h = tstop / 400 if h is None else h
     if h <= 0:
         raise EntradaInvalida("h debe ser > 0")
-    ic = {k.upper(): Decimal(str(v)) for k, v in (ic or {}).items()}
+    lineas_z = {c.ref.upper() for c in circuito.components if c.type.upper() == "Z"}
+    # §8.13 (2026-12-02): la ic de una línea es su historia (ts, v1, i1, v2, i2),
+    # la que el motor rápido pasa de un trozo a otro; la usa el régimen permanente
+    ic = {k.upper(): (_historia_ic(k, v) if k.upper() in lineas_z else Decimal(str(v)))
+          for k, v in (ic or {}).items()}
+    if ic.keys() & lineas_z and motor != "rapido":
+        raise EntradaInvalida("la historia de una línea como ic solo la usa el motor rápido")
     dinamicos = {c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L")}
-    sobra = set(ic) - dinamicos
+    sobra = set(ic) - dinamicos - lineas_z
     if sobra:
-        raise EntradaInvalida(f"ic de piezas que no son C ni L: {sorted(sobra)}")
+        raise EntradaInvalida(f"ic de piezas que no son C, L ni líneas: {sorted(sobra)}")
     if inicio == "reposo":
         ics = {r: Decimal(0) for r in dinamicos}
         ics.update(ic)
@@ -434,7 +440,22 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         nudos, corrientes = _Perezoso(nudos), _Perezoso(corrientes)
     return {"tiempos": tiempos, "nudos": nudos, "corrientes": corrientes,
             "limites": limites, "metodo": metodo, "h": h, "adaptativo": adaptativo,
-            "motor": motor}
+            "motor": motor, "estado_final": dict(ics)}
+
+
+def _historia_ic(ref: str, v) -> tuple:
+    """La historia de una línea dada como ic: cinco sucesiones de float de la
+    misma longitud (≥ 1), con los tiempos crecientes."""
+    try:
+        cols = tuple(tuple(float(x) for x in col) for col in v)
+    except (TypeError, ValueError):
+        raise EntradaInvalida(f"ic de {ref}: la historia de una línea es (ts, v1, i1, v2, "
+                              "i2)") from None
+    if len(cols) != 5 or not cols[0] or len({len(c) for c in cols}) != 1 or \
+            any(b <= a for a, b in zip(cols[0], cols[0][1:])):
+        raise EntradaInvalida(f"ic de {ref}: la historia de una línea es (ts, v1, i1, v2, i2) "
+                              "con la misma longitud y tiempos crecientes")
+    return cols
 
 
 #: un resto final de a lo sumo esta fracción del paso se absorbe (como `mna.transient`)
@@ -632,10 +653,6 @@ def comprueba_periodico(circuito: Circuit, periodo: Decimal) -> None:
     if periodo <= 0:
         raise EntradaInvalida("periodo > 0")
     for c in circuito.components:
-        t = c.type.upper()
-        if t == "Z":
-            raise EntradaInvalida(f"{c.ref}: régimen permanente con líneas ideales no "
-                                  "está hecho (su estado es toda la historia de TD)")
         sw = interruptor(c)
         if sw is not None and not _es_multiplo(periodo, sw["periodo"]):
             raise EntradaInvalida(f"{c.ref}: el interruptor tiene periodo {sw['periodo']} s, "
@@ -719,6 +736,47 @@ def _diagnostica_trapecio(tramo: Circuit, res, a, b, h, adaptativo, reltol, abst
                   {"h": str(h / 10)}])
 
 
+def _plantillas_lineas(circuito: Circuit, h: Decimal) -> dict:
+    """§8.13: por línea, los instantes **relativos al final del periodo** en que
+    el disparo guarda su historia: de −(TD + h) a 0 cada h (lo que Branin lee
+    en el periodo siguiente: t − TD con t en (0, T], más un punto antes)."""
+    out = {}
+    for c in circuito.components:
+        if c.type.upper() == "Z":
+            td = c.parameters["TD"].to_base()
+            n = int((td / h).to_integral_value(rounding="ROUND_CEILING")) + 1
+            out[c.ref.upper()] = tuple(float(-h * k) for k in range(n, -1, -1))
+    return out
+
+
+def _vector(estado: dict, refs: list, plantillas: dict, t_fin: float) -> list:
+    """El estado del disparo como vector: C/L y, por línea, (v1, i1, v2, i2) en
+    los instantes de su plantilla (interpolando la historia del motor)."""
+    from academic_core.domain.circuits.mna.rapido import _historia_en
+    x = [Decimal(str(estado.get(r, 0))) for r in refs]
+    for ref, rel in plantillas.items():
+        hist = estado.get(ref)
+        for t in rel:
+            vals = _historia_en(hist, t_fin + t) if hist is not None else (0.0,) * 4
+            x.extend(Decimal(repr(float(v))) for v in vals)
+    return x
+
+
+def _desde_vector(x: list, refs: list, plantillas: dict) -> dict:
+    """Inverso de `_vector` con el periodo empezando en t = 0: la historia de
+    cada línea con sus instantes (negativos) y sus cuatro columnas."""
+    est = dict(zip(refs, x[:len(refs)]))
+    k = len(refs)
+    for ref, rel in plantillas.items():
+        cols = [[], [], [], []]
+        for _t in rel:
+            for j in range(4):
+                cols[j].append(float(x[k]))
+                k += 1
+        est[ref] = (tuple(rel), *map(tuple, cols))
+    return est
+
+
 def estacionario(circuito: Circuit, periodo: Decimal, *, metodo: str = "TR",
                  h: Decimal | None = None, motor: str = "exacto",
                  max_iter: int = MAX_ITER_DISPARO, semilla: dict | None = None,
@@ -731,20 +789,38 @@ def estacionario(circuito: Circuit, periodo: Decimal, *, metodo: str = "TR",
     `semilla` o, si no se da, `calienta` periodos desde reposo; el paso de
     Newton se amortigua (medio paso si Φ falla o el residuo no baja, hasta
     `MAX_MEDIOS_PASOS`). Falla cerrado (`InvarianteRota`) si no llega a
-    `TOL_PERIODICO` en `max_iter`."""
+    `TOL_PERIODICO` en `max_iter`.
+
+    **Líneas ideales** (2026-12-02): su estado es la historia de las ondas en
+    el último TD; el disparo la guarda en una rejilla fija de paso h (de
+    −(TD + h) a 0 respecto del final del periodo) y la añade a x, cuatro
+    valores (v1, i1, v2, i2) por instante. Solo con el motor rápido, el único
+    que tiene la línea; como es lineal, Φ es afín y Newton acaba en una o dos
+    iteraciones. Si TD no es múltiplo de h, la historia entre puntos se
+    interpola (como hace el propio motor) y TR contra TR/2 acota ese error."""
     from academic_core.domain.circuits.circuits.sim_control import punto
     comprueba_periodico(circuito, periodo)
     refs = sorted(c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L"))
-    if not refs:
+    hh = periodo / 400 if h is None else h
+    plantillas = _plantillas_lineas(circuito, hh)
+    if plantillas and motor != "rapido":
+        raise EntradaInvalida("régimen permanente con líneas ideales: solo el motor rápido "
+                              "las tiene")
+    if not refs and not plantillas:
         raise EntradaInvalida("régimen permanente: sin C ni L no hay estado (es resistivo)")
     kw = dict(tstop=periodo, metodo=metodo, h=h, inicio="reposo", motor=motor)
     evaluaciones = [0]
+    t_fin = float(periodo)
 
     def phi(x):
         punto("TRAN: disparo", evaluaciones[0])
         evaluaciones[0] += 1
-        return _estado_de(circuito, integra(circuito, ic=dict(zip(refs, x)), **kw), refs)
-    x = [Decimal(str((semilla or {}).get(r, 0))) for r in refs]
+        r = integra(circuito, ic=_desde_vector(x, refs, plantillas), **kw)
+        if not plantillas:
+            return _estado_de(circuito, r, refs)
+        return _vector(r["estado_final"], refs, plantillas, t_fin)
+    n_lineas = sum(4 * len(rel) for rel in plantillas.values())
+    x = [Decimal(str((semilla or {}).get(r, 0))) for r in refs] + [Decimal(0)] * n_lineas
     if semilla is None:
         for _ in range(calienta):
             x = phi(x)
@@ -754,22 +830,26 @@ def estacionario(circuito: Circuit, periodo: Decimal, *, metodo: str = "TR",
         return g, max(abs(gi) / max(Decimal(1), abs(xi)) for gi, xi in zip(g, x))
     historia = []
     fx = phi(x)
+    dim = len(x)
     for it in range(max_iter):
         g, peor = residuo(x, fx)
         historia.append(peor)
         if peor <= TOL_PERIODICO:
-            return {"estado": dict(zip(refs, x)), "iteraciones": it, "residuo": peor,
-                    "historia": historia, "evaluaciones": evaluaciones[0]}
+            est = _desde_vector(x, refs, plantillas)
+            return {"estado": {r: est[r] for r in refs},
+                    "lineas": {r: est[r] for r in plantillas},
+                    "iteraciones": it, "residuo": peor,
+                    "historia": historia, "evaluaciones": evaluaciones[0], "dimension": dim}
         jac = []
-        for j in range(len(refs)):
+        for j in range(dim):
             d = Decimal("1e-6") * max(Decimal(1), abs(x[j]))
             xp = list(x)
             xp[j] += d
             fj = phi(xp)
             jac.append([(a - b) / d for a, b in zip(fj, fx)])
         # (J − I)·Δ = −g, con J[i][j] = ∂Φi/∂xj (jac está por columnas)
-        a = [[jac[j][i] - (1 if i == j else 0) for j in range(len(refs))]
-             for i in range(len(refs))]
+        a = [[jac[j][i] - (1 if i == j else 0) for j in range(dim)]
+             for i in range(dim)]
         dx = _resuelve(a, [-gi for gi in g])
         paso = Decimal(1)
         for _ in range(MAX_MEDIOS_PASOS + 1):
@@ -830,6 +910,7 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
         pss = estacionario(circuito, tstop, metodo=metodo, h=h, motor=motor,
                            max_iter=int(params.get("max_iter_disparo", MAX_ITER_DISPARO)))
         ic = {k: str(v) for k, v in pss["estado"].items()}
+        ic.update(pss["lineas"])
         traza.anade("SOLVE", "TRAN", f"régimen permanente de periodo {tstop} s por disparo",
                     despues=f"{pss['iteraciones']} iteraciones de Newton, "
                             f"{pss['evaluaciones']} periodos integrados; residuo "
@@ -871,8 +952,13 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
     if pss is not None:
         # el periodo sellado vuelve a su estado (otra corrida que las del disparo)
         refs = sorted(pss["estado"])
-        x0 = [pss["estado"][r] for r in refs]
-        x1 = _estado_de(circuito, r1, refs)
+        if pss["lineas"]:
+            plantillas = _plantillas_lineas(circuito, r1["h"])
+            x0 = _vector({**pss["estado"], **pss["lineas"]}, refs, plantillas, 0.0)
+            x1 = _vector(r1["estado_final"], refs, plantillas, float(tstop))
+        else:
+            x0 = [pss["estado"][r] for r in refs]
+            x1 = _estado_de(circuito, r1, refs)
         cierre = max(abs(a - b) / max(Decimal(1), abs(a)) for a, b in zip(x0, x1))
         if cierre > TOL_PERIODICO * 10:
             raise InvarianteRota(f"régimen permanente: el periodo sellado no cierra "
@@ -882,7 +968,8 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
                     motivo="periodicidad comprobada en la corrida que se entrega")
         extra["estacionario"] = {"periodo": tstop, "estado": dict(pss["estado"]),
                                  "iteraciones": pss["iteraciones"], "residuo": pss["residuo"],
-                                 "cierre": cierre}
+                                 "cierre": cierre, "dimension": pss["dimension"],
+                                 "lineas": sorted(pss["lineas"])}
     if racha >= RACHA_OSCILACION:
         extra["avisos"] = [{"codigo": "AC-SIM-006", "racha": racha,
                             "mensaje": f"el trapecio zigzaguea en {nudo} ({racha} "
