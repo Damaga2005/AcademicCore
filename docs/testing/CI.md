@@ -7,7 +7,8 @@
 ```text
 checkout -> setup Python -> pip install -r requirements-lock.txt
   -> pip install -e . --no-deps -> python -m compileall -q src
-  -> pytest -m "not external" -q
+  -> pytest -m "not external and not slow" -q
+  -> (job slow, aparte) pytest -m "slow and not external" -q
   -> (job package, solo si test está verde) pip install build
   -> python -m build -> verifica sdist+wheel -> sube dist/
 ```
@@ -22,11 +23,19 @@ checkout -> setup Python -> pip install -r requirements-lock.txt
   El rango soportado es `>=3.11,<3.15` (`pyproject.toml`, badge README
   3.11–3.14); CI muestrea 3.12/3.13 y el resto sigue siendo instalable.
   D5 podrá ampliar la matriz.
-- `fail-fast: true`, `timeout-minutes: 60` (la suite incluye tests `slow`
-  por diseño), `permissions: contents: read`, sin secretos.
-- Única exclusión: `-m "not external"` (runtimes vivos como Stirling/Java
+- `fail-fast: true`, `timeout-minutes: 60`, `permissions: contents: read`,
+  sin secretos.
+- Exclusión del gate: `-m "not external"` (runtimes vivos como Stirling/Java
   nunca bloquean el gate; ver `docs/testing/STRATEGY.md`). Sin `|| true`,
   sin `continue-on-error`, sin `--deselect`, sin `exit 0`.
+- **Job `slow` aparte (desde el 2026-12-01, decisión del usuario).** Las
+  pruebas `slow` (decoradas o listadas en `tests/lentos_medidos.txt`) suman
+  ~2 h en serie y una sola llegaba a ~1 h: con ellas el job `test` no cabía
+  en 60 min. Salen del job `test` y las ejecuta el job `slow` (ubuntu,
+  Python 3.13, `timeout-minutes: 360`) con su propio resultado; no se
+  descartan. `tests/test_d4_pipeline.py::test_slow_tests_are_split_not_dropped`
+  exige que existan los dos `-m`. Un job `test` verde **no** dice nada de las
+  `slow`: hay que mirar también el job `slow`.
 
 ## Cuándo se ejecuta
 
@@ -46,6 +55,14 @@ python -m build  # en venv limpio con `pip install build`
 ```
 
 Bucle rápido (estrategia del proyecto): `pytest -m "not migration"`.
+
+Sin GitHub Actions (por ejemplo en una sesión en la nube, Linux):
+`tools/ci_local.sh gate 3.13 3.12` reproduce el job `test` de ubuntu y
+`tools/ci_local.sh slow 3.13` el job `slow` (crea los venvs en `.ci-venvs/`,
+reparte con `pytest-xdist` salvo `CI_PROCESOS=1`, ejecuta las `perf` después y en serie
+porque miden tiempos, y deja log y JUnit). No
+reproduce los jobs de Windows ni el `release`: un resultado local de Linux no
+es evidencia para Windows.
 
 ## Qué significa un fallo
 

@@ -113,7 +113,7 @@ marker usado existe y que `perf`/`arch`/`repro` se usan de verdad):
 | `repro` | reproducibilidad netlist/CAS | sí |
 | `external` | necesita runtime VIVO (ngspice, Stirling, Java); nunca bloquea | NO |
 | `integration` | necesita runtime INSTALADO; con sonda `skipif`/skip si falta | sí (skips visibles) |
-| `slow` | stress de aritmética exacta (minutos por diseño; NO excluido del gate) | sí |
+| `slow` | minutos por prueba (aritmética exacta, ngspice/Floquet/disparo; `tests/lentos_medidos.txt`) | NO en el job `test`: job `slow` propio desde el 2026-12-01 (`docs/testing/CI.md`) |
 | `perf` | presupuesto temporal (sensible al runner; umbrales intactos) | sí |
 
 `integration` sin `external` (f8b/f8c) = validación cruzada con ngspice

@@ -6,7 +6,9 @@ los 900 módulos de `academic_core` (`circuits_sin_cientificas.py`). Hallazgos d
 * solo dos módulos no se importaban, `ciclo_limite_opamp` y `ciclo_limite_real` (CI-AN-36), que usan
   numpy en todo su cálculo y que **ningún módulo de `src` importaba**: solo las pruebas. Por decisión
   del usuario (2026-11-25) salen del producto a `tests/oraculos/`: ahora **todos** los módulos de
-  `src` se importan sin las cuatro, y una prueba impide que vuelvan a `src`;
+  `src` se importan sin las cuatro, y una prueba impide que vuelvan a `src`. El 2026-12-01, también
+  por decisión del usuario, `ciclo_limite_real` se borró (solo lo usaban pruebas del propio oráculo);
+  `ciclo_limite_opamp` queda como referencia de las pruebas que miden el error del balance armónico;
 * `laplace._parte_en_cuadraticas` importaba mpmath al llamarse: sin él, «Laplace…» habría fallado
   con `ModuleNotFoundError`. Ahora falla cerrado: el factor queda sin separar y se rehúsa con
   `EntradaInvalida`, el mismo camino que cuando las raíces no salen.
@@ -35,6 +37,10 @@ SOLO_CON_NUMPY: set[str] = set()
 #: los que necesitan numpy y se sacaron del producto (no pueden volver a `src`)
 FUERA_DEL_PRODUCTO = ("ciclo_limite_opamp", "ciclo_limite_real")
 
+#: de esos, los que además se borraron de `tests/oraculos/` (2026-12-01): solo los validaban pruebas
+#: que comprobaban el oráculo contra sí mismo, sin tocar código del producto
+BORRADOS = ("ciclo_limite_real",)
+
 
 def _subproceso(*args, codigo: str | None = None) -> str:
     entorno = {"PYTHONPATH": f"{SRC}:{AYUDANTE.parent}", "QT_QPA_PLATFORM": "offscreen",
@@ -56,7 +62,7 @@ def test_sin_dependencias_cientificas_se_importa_todo_src():
 def test_los_motores_con_numpy_estan_fuera_del_producto():
     for nombre in FUERA_DEL_PRODUCTO:
         assert not list(SRC.rglob(f"{nombre}.py")), f"{nombre} ha vuelto a src"
-        assert (RAIZ / "tests" / "oraculos" / f"{nombre}.py").exists()
+        assert (RAIZ / "tests" / "oraculos" / f"{nombre}.py").exists() is (nombre not in BORRADOS)
 
 
 def test_ningun_modulo_de_src_importa_los_que_necesitan_numpy():

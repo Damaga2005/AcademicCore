@@ -9,9 +9,6 @@
 	tests/test_circuits_ci9_cierre_grado32.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
 	tests/test_circuits_ci9_floquet_ngspice.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
 	tests/test_circuits_ci9_floquet_rbb_ngspice.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
-	tests/test_circuits_ci_an36_ciclo_limite_real.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
-	tests/test_circuits_ci_an36_macromodelo_ext.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
-	tests/test_circuits_ci_an36_ruido_deriva.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
 	tests/test_circuits_ci_an36_saturacion.py	fichero > ~130 s ya conocido (medido antes, 2026-11)
 46.5	tests/test_circuits_acoplos_mosfet.py::test_mosfet_con_acoplo_en_transitorio_contra_odefun	call
 22.4	tests/test_circuits_acoplos_mosfet.py::test_transitorio_con_acoplo_y_lambda_contra_radau[J]	call
@@ -72,12 +69,8 @@
 134.6	tests/test_circuits_ci9_umbral_lineal_ngspice.py::test_el_multiplicador_de_capacidad_es_un_condensador	call
 185.0	tests/test_circuits_ci9_umbral_lineal_ngspice.py::test_umbral_lineal_con_fuente_de_corriente	call
 317.1	tests/test_circuits_ci9_umbral_lineal_ngspice.py::test_umbral_lineal_con_re_y_coexistencia	call
-77.0	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_desfase_contra_transitorio_scipy[alta_impedancia-args0]	call
-73.5	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_desfase_contra_transitorio_scipy[rg_ultima_r-args1]	call
 28.1	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_el_gbw_mayor_se_acerca_al_ideal	call
-64.5	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy[a0]	call
-68.2	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy[gbw]	call
-60.4	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy[slew]	call
+68.2	tests/test_circuits_ci_an36_ciclo_limite_opamp.py::test_wien_contra_transitorio_scipy	call
 100.3	tests/test_circuits_ci_an36_wien_amplitud.py::test_amplitud_contra_simulacion_del_oscilador[args0]	call
 88.2	tests/test_circuits_ci_an36_wien_amplitud.py::test_amplitud_contra_simulacion_del_oscilador[args1]	call
 20.1	tests/test_circuits_ci_an36_wien_amplitud.py::test_escalar_r_y_c_solo_cambia_f0	call
@@ -116,3 +109,11 @@
 29.3	tests/test_mathlab_ml8.py::test_laplace_inversa_exacta_con_cubica_irreducible	call
 22.8	tests/test_mathlab_s4_abel_edo.py::test_inversa_quintica_calculadora_forma	call
 23.3	tests/test_ux_shell.py::test_route_and_rail_state_persist	call
+# Añadidas el 2026-12-01: `perf` que no estaban como `slow` y suman 73 min en serie (Linux, contenedor,
+# Python 3.13, tools/ci_local.sh, tanda en serie). Con ellas el job `test` no cabía en 60 min.
+1601.0	tests/test_circuits_laplace_tramos_ondas.py::test_subarmonico_verdadero_de_orden_2_en_laplace_a_tramos	call (perf)
+770.2	tests/test_circuits_ci2_diodos_sin_limites.py::test_oscilador_forzado_sin_regimen_periodico_sigue_bajo_demanda_contra_rk4	call (perf)
+728.0	tests/test_circuits_laplace_tramos_ondas.py::test_ciclo_limite_deriva_del_periodo_hasta_10_s	call (perf)
+626.6	tests/test_circuits_ci2_diodos_sin_limites.py::test_sffm_con_diodo_en_tramo_sin_final_contra_rk4	call (perf)
+476.0	tests/test_circuits_ci2_diodos_sin_limites.py::test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4	call (perf)
+159.7	tests/test_circuits_ci2_diodos_sin_limites.py::test_senoide_mas_exponencial_sin_final_sigue_bajo_demanda_contra_rk4	call (perf)

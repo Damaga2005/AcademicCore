@@ -18,10 +18,8 @@ No añade física nueva: encamina hacia lo que ya resuelve el motor y junta su e
 
 from __future__ import annotations
 
-import importlib
 from decimal import Decimal
 import inspect
-import pkgutil
 import re
 from dataclasses import dataclass, field
 
@@ -691,11 +689,12 @@ def _arbol_serie_paralelo(texto: str):
     return e
 
 
-_NODO = r"(masa|tierra|gnd|el nodo [A-Za-z0-9_]+|el nudo [A-Za-z0-9_]+|el punto [A-Za-z0-9_]+|[A-Za-z][A-Za-z0-9_]*|\d+)"
+# «el n[ou]do X»: el enunciado puede escribir nodo o su variante con u; se acepta, no se muestra
+_NODO = r"(masa|tierra|gnd|el n[ou]do [A-Za-z0-9_]+|el punto [A-Za-z0-9_]+|[A-Za-z][A-Za-z0-9_]*|\d+)"
 
 
 def _nodo(txt: str) -> str:
-    t = re.sub(r"(?i)^(el nodo|el nudo|el punto)\s+", "", txt.strip())
+    t = re.sub(r"(?i)^(el n[ou]do|el punto)\s+", "", txt.strip())
     return "0" if t.lower() in ("masa", "tierra", "gnd", "0") else t
 
 
@@ -1416,15 +1415,31 @@ _FUNCIONES: dict | None = None
 
 
 def _carga() -> dict:
-    """{id de calculadora: función}; importa todos los módulos del laboratorio la primera vez."""
+    """{id de calculadora: función}; importa los módulos que las definen la primera vez.
+
+    La lista de módulos es fija y literal (CI-16 D2: nada de ``import_module`` con nombres
+    construidos); ``tests/test_circuits_resolutor_calculadoras.py`` comprueba que ningún módulo
+    del paquete con una calculadora de ``CALC`` se queda fuera."""
     global _FUNCIONES
     if _FUNCIONES is not None:
         return _FUNCIONES
-    import academic_core.domain.circuits.circuits as paquete
+    from academic_core.domain.circuits.circuits import (
+        amplificadores_an, analisis_biquad, analisis_filtros, calc_ac, calc_analogico, calc_dc,
+        calc_dispositivos, calc_dispositivos_fisica, calc_integrador, calc_opamp,
+        calc_potencia_conmutada, calc_tiempo, calc_unidades, circuitos_basicos, convertidores,
+        diseno_banda, dispositivos_ext, etapas, fisica_semiconductores, instrumentos, inversor_mos,
+        magneticos, medida, no_lineales_an, polarizacion_bjt, potencia_ac, recortadores,
+        respuesta_general, rf_lineas, rf_sistemas, semiconductores, sistemas_an, tecnologia,
+    )
     from academic_core.domain.circuits.circuits.calculadoras import CALC
     funcs = {}
-    for m in pkgutil.iter_modules(paquete.__path__):
-        mod = importlib.import_module(f"{paquete.__name__}.{m.name}")
+    for mod in (amplificadores_an, analisis_biquad, analisis_filtros, calc_ac, calc_analogico,
+                calc_dc, calc_dispositivos, calc_dispositivos_fisica, calc_integrador, calc_opamp,
+                calc_potencia_conmutada, calc_tiempo, calc_unidades, circuitos_basicos,
+                convertidores, diseno_banda, dispositivos_ext, etapas, fisica_semiconductores,
+                instrumentos, inversor_mos, magneticos, medida, no_lineales_an, polarizacion_bjt,
+                potencia_ac, recortadores, respuesta_general, rf_lineas, rf_sistemas,
+                semiconductores, sistemas_an, tecnologia):
         for n, f in inspect.getmembers(mod, inspect.isfunction):
             if n.startswith("calc_") and f.__module__ == mod.__name__:
                 funcs[n] = f
