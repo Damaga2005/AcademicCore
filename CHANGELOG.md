@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-02 - Diseño Digital, DL-8: primer corte (lógica secuencial, dominio)
+
+- `src/academic_core/domain/digital/seq/`: tablas características y de excitación (D, T, JK,
+  SR) y latches; FSM Moore/Mealy con diagnóstico de buena forma (arcos solapados o no
+  exhaustivos, salidas sin definir, inalcanzables), simulación, minimización por particiones
+  y por tabla de implicación paso a paso, equivalencia con contraejemplo mínimo, composición
+  en serie y dimensionado; síntesis con D/T/JK/SR, asignación binaria/Gray/one-hot/dada y
+  ecuaciones por Quine-McCluskey, con tratamiento y análisis de los códigos no usados;
+  análisis de circuitos con registros → FSM; registro de desplazamiento, contadores,
+  Johnson, anillo y LFSR; temporización síncrona (periodo mínimo, hold, setup/hold de
+  entradas, tpd/tcd de salidas, desfase de reloj, tcd mínimo).
+- Oráculos: fuerza bruta de secuencias (teorema de Moore), tabla de implicación frente a
+  particiones, simulación del circuito de las ecuaciones, palomar para los estados ilegales,
+  orden de x módulo p(x) para el LFSR, enumeración de caminos para la temporización.
+- Regla 11: 43 casos oficiales de MIT 6.004 (tutorial 7 de 2009, hojas L05 y L06 de 2017);
+  coinciden todos. Mutaciones: 39 de 39 detectadas (5 sobrevivían; se añadieron pruebas).
+- Sin interfaz todavía (pestaña «Secuencial», editor de diagramas, biestables en el lienzo),
+  sin memorias ni metaestabilidad. Sin CI.
+
 ## 2026-11-30 - Diseño Digital, DL-7: tercera vuelta (lo que DL-1, DL-3 y DL-4 dejaron para DL-7)
 
 - Trazas E0 de la comprobación de DL-4 (`domain/execution/digital_verif.py`):

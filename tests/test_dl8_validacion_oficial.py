@@ -1,0 +1,425 @@
+# SPDX-License-Identifier: MIT
+"""DL-8 (secuencial): el motor contra soluciones oficiales (AGENTS.md, regla 11).
+
+Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
+``docs/labs/DIGITAL_VALIDACION_OFICIAL.md`` §1):
+
+- 2009, Tutorial 7 «Finite State Machines» (solución): casos ``T07-*``.
+- 2017, *Finite State Machines Worksheet* (L06) con respuestas manuscritas: ``W17FSM-*``.
+- 2017, *Sequential Logic Worksheet* (L05) con respuestas manuscritas: ``W17SEQ-*``.
+
+Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
+esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal as D
+from itertools import product
+
+import pytest
+
+from academic_core.domain.digital.boolean.expr import evaluate
+from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.seq import bloques as BL
+from academic_core.domain.digital.seq import circuito as C
+from academic_core.domain.digital.seq import fsm as F
+from academic_core.domain.digital.seq import sintesis as S
+from academic_core.domain.digital.seq import temporizacion as T
+
+# --- diagramas transcritos ----------------------------------------------------------
+
+
+def _t07_p8():
+    """Tut. 7 P8 (2009): S5 vuelve a S4 con 1."""
+    return F.desde_tabla("moore", ["I"], ["P"], ["S1", "S2", "S3", "S4", "S5"], "S1",
+                         {"S1": ["S2", "S4"], "S2": ["S1", "S3"], "S3": ["S2", "S4"],
+                          "S4": ["S5", "S3"], "S5": ["S5", "S4"]},
+                         {"S1": "0", "S2": "1", "S3": "0", "S4": "1", "S5": "1"})
+
+
+def _w17_p4():
+    """Hoja 2017 P4: el mismo dibujo salvo que S5 va a S1 con 1."""
+    return F.desde_tabla("moore", ["I"], ["P"], ["S1", "S2", "S3", "S4", "S5"], "S1",
+                         {"S1": ["S2", "S4"], "S2": ["S1", "S3"], "S3": ["S2", "S4"],
+                          "S4": ["S5", "S3"], "S5": ["S5", "S1"]},
+                         {"S1": "0", "S2": "1", "S3": "0", "S4": "1", "S5": "1"})
+
+
+def _div3():
+    """Tut. 7 P2.A (solución): estados = N mod 3; N' = 2N + b; luz en N ≡ 0."""
+    return F.desde_tabla("moore", ["b"], ["L"], ["N0", "N1", "N2"], "N0",
+                         {"N0": ["N0", "N1"], "N1": ["N2", "N0"], "N2": ["N1", "N2"]},
+                         {"N0": "1", "N1": "0", "N2": "0"})
+
+
+def _ser_y_reg(nreg=4):
+    return BL.desplazamiento(nreg, "I")
+
+
+# --- casos: id → función que devuelve (oficial, motor) -----------------------------
+
+def c_t07_p2b():
+    s = S.sintetizar(_div3(), "binario", "D", nombres_bits=["S1", "S0"])
+    motor = sorted((f.codigo + str(f.comb), f.siguiente + f.salida) for f in s.filas)
+    oficial = [("000", "001"), ("001", "011"), ("010", "100"), ("011", "000"),
+               ("100", "010"), ("101", "100")]
+    return oficial, motor
+
+
+def c_t07_p2c():
+    s = S.sintetizar(_div3(), "binario", "D", nombres_bits=["S1", "S0"])
+    oficial = {"L": "S1'*S0'", "D_S1": "S1'*S0*b' + S1*S0'*b", "D_S0": "S1'*S0'*b + S1*S0'*b'"}
+    nombres = ("S1", "S0", "b")
+    malas = []
+    for f, txt in oficial.items():
+        e_of = parse_expr(txt)
+        for fila in range(8):
+            env = {n: (fila >> (2 - k)) & 1 for k, n in enumerate(nombres)}
+            if (fila >> 1) == 3:      # código 11 no usado: la solución no lo especifica
+                continue
+            if evaluate(e_of, env) != evaluate(s.ecuaciones[f], env):
+                malas.append((f, fila))
+    return [], malas
+
+
+def c_t07_p3a():
+    return 5, F.bits_estado(F.cota_estados([3, 9]))
+
+
+def c_t07_p3b():
+    malas = [(n, m) for n in range(1, 6) for m in range(1, 5) if F.cota_estados([n] * m) != n ** m]
+    return [], malas
+
+
+def c_t07_p5b():
+    # especificación: U = 1 si y solo si las 4 últimas pulsaciones son 0,1,1,0. Máquina
+    # ingenua que recuerda las 4 últimas (16 estados) → minimizar.
+    est = [format(k, "04b") for k in range(16)]
+    sig = {e: [e[1:] + "0", e[1:] + "1"] for e in est}
+    sal = {e: "1" if e == "0110" else "0" for e in est}
+    m = F.desde_tabla("moore", ["B"], ["U"], est, "1111", sig, sal)
+    return 5, len(F.minimizar(m).clases)
+
+
+def c_t07_p6a():
+    return 256, F.tamano_rom(3, 3, 1)[2]
+
+
+def c_t07_p6b():
+    regs = [T.registro(f"F{k}", 2, 4, 3, 3) for k in range(3)]
+    red = T.crear_red(regs + [T.combinacional("ROM", 3, 11)], ["B"], ["U"],
+                      [("B", "ROM")] + [(f"F{k}", "ROM") for k in range(3)]
+                      + [("ROM", f"F{k}") for k in range(3)] + [("ROM", "U")])
+    return D(14), T.analizar(red).setup_entrada
+
+
+def _p7_red(tcd, tpd, ts, th, desfase_f1=0):
+    regs = [T.registro(f"F{k}", tcd, tpd, ts, th, desfase_f1 if k == 1 else 0) for k in range(4)]
+    return T.crear_red(regs, ["IN"], ["OUT"],
+                       [("IN", "F0"), ("F0", "F1"), ("F1", "F2"), ("F2", "F3"), ("F3", "OUT")])
+
+
+def c_t07_p7a():
+    malas = []
+    for tcd, th in product(range(5), range(5)):
+        ok = T.analizar(_p7_red(tcd, 5, 2, th)).hold_ok
+        if ok != (th <= tcd):
+            malas.append((tcd, th))
+    return [], malas
+
+
+def c_t07_p7b():
+    malas = [(tpd, ts) for tpd, ts in product(range(1, 6), range(4))
+             if T.analizar(_p7_red(0, tpd, ts, 0)).periodo_minimo != tpd + ts]
+    return [], malas
+
+
+def c_t07_p7c():
+    base = T.analizar(_p7_red(2, 5, 2, 0)).periodo_minimo
+    con = T.analizar(_p7_red(2, 5, 2, 0, desfase_f1=-1)).periodo_minimo
+    return D(1), con - base
+
+
+def c_t07_p7d():
+    c = _ser_y_reg(4)
+    malas = []
+    for seq in product((0, 1), repeat=7):
+        pasos = C.simular(c, list(seq))
+        for k in range(4, 7):     # OUT tras el flanco k = IN del ciclo k − 3 (4 flancos antes)
+            if pasos[k][3] & 1 != seq[k - 3]:
+                malas.append(seq)
+    return [], malas
+
+
+def c_t07_p7e():
+    return 16, len(F.minimizar(C.analizar(_ser_y_reg(4))).clases)
+
+
+def c_t07_p8a():
+    oficial = {("S1", "S2"), ("S2", "S3"), ("S1", "S4"), ("S1", "S5"), ("S3", "S4"), ("S3", "S5")}
+    return oficial, set(F.tabla_implicacion(_t07_p8()).x_inicial)
+
+
+def _cond_set(tab):
+    return {p: frozenset(frozenset(par) for par in cs) for p, cs in tab.condiciones.items()}
+
+
+def c_t07_p8b():
+    fs = frozenset
+    oficial = {("S1", "S3"): fs({fs({"S2"}), fs({"S4"})}),
+               ("S2", "S4"): fs({fs({"S1", "S5"}), fs({"S3"})}),
+               ("S2", "S5"): fs({fs({"S1", "S5"}), fs({"S3", "S4"})}),
+               ("S4", "S5"): fs({fs({"S5"}), fs({"S3", "S4"})})}
+    return oficial, _cond_set(F.tabla_implicacion(_t07_p8()))
+
+
+def c_t07_p8c():
+    return (("S1", "S3"),), F.tabla_implicacion(_t07_p8()).equivalentes
+
+
+def c_t07_p8d():
+    red = F.minimizar(_t07_p8()).reducida
+    return ("S1", "S2", "S4", "S5"), red.estados
+
+
+def _w17_p1(cual):
+    if cual == "A":   # estados a (inicial, 1), b (0), c (1, abajo izq.), d (1, abajo der.)
+        arcos = [F.Arco("a", "1", "a"), F.Arco("a", "0", "b"), F.Arco("b", "1", "a"),
+                 F.Arco("b", "0", "d"), F.Arco("c", "1", "c"), F.Arco("c", "0", "a"),
+                 F.Arco("c", "1", "b"), F.Arco("d", "0", "d"), F.Arco("d", "1", "c")]
+        return F.diagnosticar("moore", ["I"], ["O"], "abcd", "a", arcos,
+                              {"a": "1", "b": "0", "c": "1", "d": "1"})
+    if cual == "B":   # Mealy: i (inicial), t (arriba), r (abajo der.)
+        arcos = [F.Arco("i", "1", "t", "1"), F.Arco("i", "0", "r", "0"),
+                 F.Arco("t", "0", "t", "1"), F.Arco("t", "1", "r", "1"),
+                 F.Arco("r", "0", "r", "1"), F.Arco("r", "1", "t", "0")]
+        return F.diagnosticar("mealy", ["I"], ["O"], "itr", "i", arcos)
+    # C: la orientación de los dos arcos entre t y l no se lee con seguridad: se prueban las
+    # cuatro; el veredicto no puede depender de ella (3 arcos para 2 estados).
+    out = []
+    for o1, o2 in product((("l", "t"), ("t", "l")), repeat=2):
+        arcos = [F.Arco(o1[0], "1", o1[1]), F.Arco(o2[0], "0", o2[1]), F.Arco("t", "1", "r"),
+                 F.Arco("r", "0", "r"), F.Arco("r", "1", "l")]
+        out.append(F.diagnosticar("moore", ["I"], ["O"], "tlr", "l", arcos,
+                                  {"t": "0", "l": "1", "r": "0"}).bien_formada)
+    return out
+
+
+def c_w17fsm_p1a_a():
+    return False, _w17_p1("A").bien_formada
+
+
+def c_w17fsm_p1a_b():
+    return True, _w17_p1("B").bien_formada
+
+
+def c_w17fsm_p1a_c():
+    return [False] * 4, _w17_p1("C")
+
+
+def c_w17fsm_p1c():
+    return (8, 3), F.tamano_rom(2, 1, 1)[:2]
+
+
+def c_w17fsm_p2():
+    c = C.crear(["I"], [("S0", "D", {"D": "I"}), ("S1", "D", {"D": "S0"})], {"O": "S0*S1"})
+    m = C.analizar(c)
+    motor = [(e + str(x), m.siguiente[(e, x)] + m.sal(e, x)) for e in m.estados for x in (0, 1)]
+    oficial = [("000", "000"), ("001", "100"), ("010", "000"), ("011", "100"),
+               ("100", "010"), ("101", "110"), ("110", "011"), ("111", "111")]
+    return oficial, motor
+
+
+def c_w17fsm_p3():
+    return 64, F.cota_estados([4, 4, 4])
+
+
+def c_w17fsm_p4a():
+    return ("S2",), F.estados_previos(_w17_p4(), ["0", "0", "0"], "0")
+
+
+def c_w17fsm_p4b():
+    cod = {"S1": "001", "S2": "010", "S3": "011", "S4": "100", "S5": "101"}
+    s = S.sintetizar(_w17_p4(), cod, "D", nombres_bits=["A", "B", "C"])
+    filas = {(f.codigo, f.comb): (f.siguiente, f.salida) for f in s.filas}
+    motor = [filas[("011", 0)], filas[("011", 1)], filas[("100", 0)], filas[("100", 1)]]
+    return [("010", "0"), ("100", "0"), ("101", "1"), ("011", "1")], motor
+
+
+def c_w17fsm_p4c():
+    return (("S1", "S3"), ("S4", "S5")), tuple(c for c in F.minimizar(_w17_p4()).clases if len(c) > 1)
+
+
+def c_w17fsm_p5a():
+    # entrada: la tabla completada de la solución (apartado B); se pide A
+    m = F.desde_tabla("moore", ["B"], ["U"], ["00", "01", "10", "11"], "00",
+                      {"00": ["11", "00"], "01": ["11", "10"], "10": ["01", "00"],
+                       "11": ["11", "10"]},
+                      {"00": "0", "01": "1", "10": "0", "11": "0"})
+    return ["0 1 0"], F.secuencias_desde_cualquier_estado(m, 3, "1")
+
+
+def _w17_p6():
+    return F.desde_tabla("moore", ["B"], ["L"], ["W", "N", "E", "S"], "W",
+                         {"W": ["S", "W"], "N": ["W", "W"], "E": ["E", "N"], "S": ["E", "N"]},
+                         {"W": "0", "N": "0", "E": "1", "S": "1"})
+
+
+def c_w17fsm_p6a():
+    tab = F.tabla_implicacion(_w17_p6())
+    return (("E", "S"),), tab.equivalentes
+
+
+def c_w17fsm_p6b():
+    cod = {"E": "00", "S": "01", "N": "10", "W": "11"}     # asignación de la solución
+    s = S.sintetizar(_w17_p6(), cod, "D", nombres_bits=["S1", "S0"])
+    motor = sorted((f.codigo + str(f.comb), f.siguiente + f.salida) for f in s.filas)
+    oficial = [("000", "001"), ("001", "101"), ("010", "001"), ("011", "101"),
+               ("100", "110"), ("101", "110"), ("110", "010"), ("111", "110")]
+    return oficial, motor
+
+
+def _w17seq_p1(xcd="0.15", xpd="2.1"):
+    return T.crear_red([T.registro("R1", "0.1", "1.6", "0.4", "0.2"),
+                        T.registro("R2", "0.1", "1.6", "0.4", "0.2"),
+                        T.combinacional("X1", xcd, xpd), T.combinacional("X2", xcd, xpd)],
+                       ["IN"], ["Y"],
+                       [("IN", "X1"), ("R2", "X1"), ("X1", "R1"), ("X1", "X2"), ("R1", "X2"),
+                        ("X2", "R2"), ("R2", "Y")])
+
+
+def c_w17seq_p1a():
+    return D("6.2"), T.analizar(_w17seq_p1()).periodo_minimo
+
+
+def c_w17seq_p1b():
+    i = T.analizar(_w17seq_p1())
+    return (D("4.6"), D("0.05")), (i.setup_entrada, i.hold_entrada)
+
+
+def c_w17seq_p1c():
+    return None, T.analizar(_w17seq_p1("0.05", "0.7")).periodo_minimo
+
+
+def _w17seq_p2(tcd_cl2):
+    return T.crear_red([T.registro("R1", 0, 2, 2, 1), T.registro("R2", 0, 2, 2, 1),
+                        T.registro("R3", 0, 2, 2, 2), T.combinacional("CL1", 1, 3),
+                        T.combinacional("CL2", tcd_cl2, 4), T.combinacional("CL3", 1, 5)],
+                       ["IN"], ["OUT"],
+                       [("IN", "CL3"), ("R3", "CL3"), ("CL3", "R1"), ("CL3", "CL1"),
+                        ("R1", "CL1"), ("CL1", "R2"), ("R2", "CL2"), ("CL2", "R3"),
+                        ("R3", "OUT")])
+
+
+def c_w17seq_p2a():
+    return D(2), T.tcd_minimo(_w17seq_p2(0), "CL2")
+
+
+def c_w17seq_p2b():
+    return D(12), T.analizar(_w17seq_p2(2)).periodo_minimo
+
+
+def c_w17seq_p2c():
+    i = T.analizar(_w17seq_p2(2))
+    return (D(10), D(0)), (i.setup_entrada, i.hold_entrada)
+
+
+def c_w17seq_p2d():
+    i = T.analizar(_w17seq_p2(2))
+    return (D(2), D(0)), (i.tpd_salida["OUT"], i.tcd_salida["OUT"])
+
+
+def _w17seq_p4(tcd_r1=2, dos=False):
+    """tcd de R1 viene como «??» en el enunciado: 2 (≥ el mínimo de C) en A, B y D."""
+    comps, cons = [], []
+    for k in (1, 2) if dos else (1,):
+        comps += [T.registro(f"R1_{k}", tcd_r1, 3, 4, 1), T.registro(f"R2_{k}", 3, 8, 4, 3),
+                  T.combinacional(f"N_{k}", D("1.5"), 4)]
+        cons += [(f"R1_{k}", f"N_{k}"), (f"N_{k}", f"R2_{k}"), (f"R2_{k}", f"R1_{k}")]
+    cons += [("IN", "N_1")]
+    if dos:
+        cons += [("R2_1", "N_2"), ("R2_2", "OUT")]
+    else:
+        cons += [("R2_1", "OUT")]
+    return T.crear_red(comps, ["IN"], ["OUT"], cons)
+
+
+def c_w17seq_p4a():
+    i = T.analizar(_w17seq_p4())
+    return (D(8), D("1.5")), (i.setup_entrada, i.hold_entrada)
+
+
+def c_w17seq_p4b():
+    return D(12), T.analizar(_w17seq_p4()).periodo_minimo
+
+
+def c_w17seq_p4c():
+    return D("1.5"), T.tcd_minimo(_w17seq_p4(0), "R1_1")
+
+
+def c_w17seq_p4d():
+    return D(16), T.analizar(_w17seq_p4(dos=True)).periodo_minimo
+
+
+def _tflop_red():
+    return T.crear_red([T.registro("R", 100, 300, 80, 40), T.combinacional("X", 40, 400)],
+                       ["T"], ["Q"], [("T", "X"), ("R", "X"), ("X", "R"), ("R", "Q")])
+
+
+def c_w17seq_p5a():
+    i = T.analizar(_tflop_red())
+    return (D(100), D(300), D(480), D(0)), (i.tcd_salida["Q"], i.tpd_salida["Q"],
+                                            i.setup_entrada, i.hold_entrada)
+
+
+def c_w17seq_p5b():
+    return D(780), T.analizar(_tflop_red()).periodo_minimo
+
+
+def c_w17seq_p5c():
+    c = BL.contador_t(4)
+    t3 = c.registros[0].pines["T"]          # Q3: T = Q0·Q1·Q2
+    out = []
+    for k in (1, 2, 5):
+        n = 8 * k
+        pasos = C.simular(c, [0] * n)
+        veces = sum(evaluate(t3, {f"Q{j}": (cod >> j) & 1 for j in range(4)}) for cod, _, _, _ in pasos)
+        out.append(veces * 8 == n)
+    return [True] * 3, out
+
+
+def c_w17seq_p5d():
+    comps = [T.registro(f"R{k}", 100, 300, 80, 40) for k in range(4)]
+    comps += [T.combinacional(f"X{k}", 40, 400) for k in range(4)]
+    comps += [T.combinacional("A2", 40, 200), T.combinacional("A3", 40, 200)]
+    cons = [(f"X{k}", f"R{k}") for k in range(4)] + [(f"R{k}", f"X{k}") for k in range(4)]
+    cons += [("VDD", "X0"), ("R0", "X1"), ("R0", "A2"), ("R1", "A2"), ("A2", "X2"),
+             ("A2", "A3"), ("R2", "A3"), ("A3", "X3")]
+    red = T.crear_red(comps, ["VDD"], [], cons)
+    return D(1180), T.analizar(red).periodo_minimo
+
+
+CASOS = {
+    "T07-P2B": c_t07_p2b, "T07-P2C": c_t07_p2c, "T07-P3A": c_t07_p3a, "T07-P3B": c_t07_p3b,
+    "T07-P5B": c_t07_p5b, "T07-P6A": c_t07_p6a, "T07-P6B": c_t07_p6b, "T07-P7A": c_t07_p7a,
+    "T07-P7B": c_t07_p7b, "T07-P7C": c_t07_p7c, "T07-P7D": c_t07_p7d, "T07-P7E": c_t07_p7e,
+    "T07-P8A": c_t07_p8a, "T07-P8B": c_t07_p8b, "T07-P8C": c_t07_p8c, "T07-P8D": c_t07_p8d,
+    "W17FSM-P1A-A": c_w17fsm_p1a_a, "W17FSM-P1A-B": c_w17fsm_p1a_b,
+    "W17FSM-P1A-C": c_w17fsm_p1a_c, "W17FSM-P1C": c_w17fsm_p1c, "W17FSM-P2": c_w17fsm_p2,
+    "W17FSM-P3": c_w17fsm_p3, "W17FSM-P4A": c_w17fsm_p4a, "W17FSM-P4B": c_w17fsm_p4b,
+    "W17FSM-P4C": c_w17fsm_p4c, "W17FSM-P5A": c_w17fsm_p5a, "W17FSM-P6A": c_w17fsm_p6a,
+    "W17FSM-P6B": c_w17fsm_p6b,
+    "W17SEQ-P1A": c_w17seq_p1a, "W17SEQ-P1B": c_w17seq_p1b, "W17SEQ-P1C": c_w17seq_p1c,
+    "W17SEQ-P2A": c_w17seq_p2a, "W17SEQ-P2B": c_w17seq_p2b, "W17SEQ-P2C": c_w17seq_p2c,
+    "W17SEQ-P2D": c_w17seq_p2d, "W17SEQ-P4A": c_w17seq_p4a, "W17SEQ-P4B": c_w17seq_p4b,
+    "W17SEQ-P4C": c_w17seq_p4c, "W17SEQ-P4D": c_w17seq_p4d, "W17SEQ-P5A": c_w17seq_p5a,
+    "W17SEQ-P5B": c_w17seq_p5b, "W17SEQ-P5C": c_w17seq_p5c, "W17SEQ-P5D": c_w17seq_p5d,
+}
+DL8_IDS = list(CASOS)
+
+
+@pytest.mark.parametrize("cid", DL8_IDS)
+def test_caso_oficial(cid):
+    oficial, motor = CASOS[cid]()
+    assert motor == oficial, f"{cid}: oficial {oficial!r}, motor {motor!r}"

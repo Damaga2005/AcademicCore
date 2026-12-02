@@ -252,14 +252,34 @@ T05-P2A-B la barra está en la página anterior a los literales: la posición se
 En los tres, la respuesta oficial se evalúa dos veces: con el lector del motor y con un oráculo de
 Python escrito en la prueba (si discrepan, la prueba falla).
 
-## 2. Recuento (medido el 2026-11-30)
+Fuentes de DL-8 (secuencial, 2026-12-02), dentro de los mismos zips de 2009 y 2017 (las
+respuestas de 2017 son manuscritas sobre la hoja escaneada: se leyeron en imagen):
 
-Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -q -p no:cacheprovider`
+| PDF | Contenido | SHA-256 |
+|---|---|---|
+| 2009 `b5e517f7fd3fe8efe85285a6de7515ca_MIT6_004s09_tutor07_sol.pdf` | Tutorial 7, *Finite State Machines* (sol.) | `95e56e3d6bfe26dbf43c472d49582a2fe812eaa89485e07d96c594ed62880e7a` |
+| 2017 `927b51449d7edcb1c7c7319bb22d72a9_fsm_worksheet.pdf` | *Finite State Machines Worksheet* (L06), enunciados | `03ddb555219642e84e760ba4af5f498cb7a8422009dc99e8845700a3910e566b` |
+| 2017 `560b3f7afaf7aab61c31d3763c4b6670_fsm_answers.pdf` | la misma hoja con las respuestas | `796f0e9dfc9c5dfca280a9824381dea21358670d85f63a59f00a5066cd4c8c02` |
+| 2017 `8dee9b4a1d64daa3651f229739dcbf3a_sequential_worksheet.pdf` | *Sequential Logic Worksheet* (L05), enunciados | `d056f1105d39f30f70089071544cf4495aa0ff3f1f07c4880a374a02c1fdaa52` |
+| 2017 `778bc70f7cb2efe51582d90a1228472c_sequential_answers.pdf` | la misma hoja con las respuestas | `e4211d6cc4215cc6fb8aba86a3ea6b4d8f69512a278e3ce89e88414380b9f98e` |
+
+Los diagramas y circuitos de esas figuras los **transcribimos nosotros** para dárselos al
+motor (la transcripción no es un dato oficial); los valores esperados son los de la
+solución. El tutorial 7 de 2009 (P8) y la hoja de 2017 (P4) dibujan casi la misma máquina:
+en 2009 S5 vuelve a S4 con 1 y en 2017 a S1, y las dos soluciones son coherentes con su
+dibujo (en 2009 solo S1 ≡ S3; en 2017 también S4 ≡ S5).
+
+Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
+desde `test_catalogo_sincronizado` de la prueba de DL-0.
+
+## 2. Recuento (medido el 2026-12-02)
+
+Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 291 |
-| Con soporte y coinciden | 289 |
+| En el alcance | 334 |
+| Con soporte y coinciden | 332 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 23 grupos |
@@ -299,6 +319,12 @@ salen del estado que repone la historia causal al final de cada instante. **Coin
 cierre de DL-7, 6 ejercicios de canónicas y 2 de tabla de verdad pasan por las trazas E0 de
 «Muéstrame por qué» (filas `-E0`). **Coinciden.** Son los mismos ejercicios por otra entrada
 pública, no ejercicios nuevos.
+Con DL-8 (2026-12-02) entran 43 casos de lógica secuencial (tutorial 7 de 2009 y las hojas
+L05 y L06 de 2017): síntesis de FSM, tabla de implicación paso a paso, minimización, buena
+forma de diagramas, análisis de circuitos con registros, dimensionado y temporización
+(periodo mínimo, setup/hold de entradas, salidas, tcd mínimo, desfase de reloj). **Coinciden
+todos.** Siete se comprueban como regla sobre una rejilla o sobre todas las secuencias
+(T07-P3B, P7A, P7B, P7D, W17SEQ-P5C) porque la respuesta oficial es simbólica.
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -601,6 +627,49 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `T05-P1A-E0` | el mismo ejercicio que `T05-P1A` | Σm de las filas a 1 de la tabla del enunciado → `digital_lab.por_que("canonica")` (traza E0 `digital.canonical`); se lee la SOP del RESULT | la canónica oficial | la misma (igualdad de árbol) | DL-7 traza E0 | coincide |
 | `T04-P1A-E0` | el mismo ejercicio que `T04-P1A` | el circuito → `digital_lab.por_que("tabla")` (traza E0 `digital.truth-table`); se leen los valores de las filas | 1,1,0,1 | los mismos | DL-7 traza E0 | coincide |
 | `T05-P1C-E0` | el mismo ejercicio que `T05-P1C` | el circuito → `digital_lab.por_que("tabla")` (traza E0 `digital.truth-table`); se leen los valores de las filas | tabla de P1 | los mismos | DL-7 traza E0 | coincide |
+| `T07-P2B` | Tut. 7 (2009), P2.B | diagrama oficial de P2.A (estados = N mod 3, N' = 2N + b) → `sintesis.sintetizar` (binaria, D) | tabla de 6 filas S1 S0 b → S1' S0' luz | las mismas 6 filas | DL-8 síntesis | coincide |
+| `T07-P2C` | Tut. 7 (2009), P2.C | lo mismo; ecuaciones minimizadas del motor | luz = S1'S0', S1' = S1'S0b' + S1S0'b, S0' = S1'S0'b + S1S0'b' | iguales en las 6 filas usadas (el motor usa el código 11 como indiferente: S0b' + S1b, S0'S1'b + S1b') | DL-8 síntesis | coincide |
+| `T07-P3A` | Tut. 7, P3.A | FSM de 3 estados alimenta otra de 9 → `cota_estados`, `bits_estado` | 27 estados, 5 bits | 5 | DL-8 dimensionado | coincide |
+| `T07-P3B` | Tut. 7, P3.B | M máquinas de N estados en serie (N ≤ 5, M ≤ 4) | N^M | N^M en las 20 combinaciones | DL-8 dimensionado | coincide |
+| `T07-P5B` | Tut. 7, P5.A–B | especificación «U = 1 si y solo si las 4 últimas pulsaciones son 0,1,1,0» como máquina ingenua de 16 estados (las 4 últimas) → `minimizar` | 5 estados, no menos | 5 clases | DL-8 minimización | coincide |
+| `T07-P6A` | Tut. 7, P6.A | 3 biestables, 3 entradas, 1 salida → `tamano_rom` | 256 bits (2^6 × 4) | 256 | DL-8 dimensionado | coincide |
+| `T07-P6B` | Tut. 7, P6.B | ROM (tcd 3, tpd 11) + 3 D (tcd 2, tpd 4, ts 3, th 3) → `temporizacion.analizar` | 14 ns | setup de la entrada 14 | DL-8 temporización | coincide |
+| `T07-P7A` | Tut. 7, P7.A | 4 D en cadena; rejilla tcd, th ∈ 0…4 | tH ≤ tCD | hold cumplido ⇔ th ≤ tcd en las 25 | DL-8 temporización | coincide |
+| `T07-P7B` | Tut. 7, P7.B | lo mismo; tpd ∈ 1…5, ts ∈ 0…3 | tCLK = tPD + tS | igual en las 20 | DL-8 temporización | coincide |
+| `T07-P7C` | Tut. 7, P7.C | F1 recibe el flanco 1 ns antes (desfase −1) | el periodo mínimo sube 1 ns | +1 | DL-8 temporización | coincide |
+| `T07-P7D` | Tut. 7, P7.D | el registro como circuito (`bloques.desplazamiento(4)`), las 128 secuencias de 7 bits | OUT = IN de cuatro flancos antes | igual en todas (se comprueba la regla, no el valor 0 de la figura) | DL-8 análisis | coincide |
+| `T07-P7E` | Tut. 7, P7.E | el mismo circuito → `circuito.analizar` → `minimizar` | 16 estados no equivalentes | 16 | DL-8 análisis | coincide |
+| `T07-P8A` | Tut. 7, P8.A | diagrama de 5 estados (S5 vuelve a S4 con 1) → `tabla_implicacion` | X en (S1,S2), (S2,S3), (S1,S4), (S1,S5), (S3,S4), (S3,S5) | los mismos 6 | DL-8 minimización | coincide |
+| `T07-P8B` | Tut. 7, P8.B | lo mismo; condiciones de cada casilla | (S1,S3): S2,S2 S4,S4; (S2,S4): S1,S5 S3,S3; (S2,S5): S1,S5 S3,S4; (S4,S5): S5,S5 S3,S4 | las mismas | DL-8 minimización | coincide |
+| `T07-P8C` | Tut. 7, P8.C | lo mismo; tabla final | solo (S1,S3) sin X | (S1,S3) | DL-8 minimización | coincide |
+| `T07-P8D` | Tut. 7, P8.D | `minimizar(...).reducida` | la máquina sin S3 | estados S1, S2, S4, S5 | DL-8 minimización | coincide |
+| `W17FSM-P1A-A` | Hoja FSM 2017, P1.A (A) | diagrama A → `diagnosticar` | Not Well Formed | mal formada (dos arcos con 1 en un estado) | DL-8 buena forma | coincide |
+| `W17FSM-P1A-B` | Hoja FSM 2017, P1.A (B) | diagrama B (Mealy) | Well Formed | bien formada | DL-8 buena forma | coincide |
+| `W17FSM-P1A-C` | Hoja FSM 2017, P1.A (C) | diagrama C con las 4 orientaciones posibles de los dos arcos que no se leen con seguridad | Not Well Formed | mal formada en las 4 | DL-8 buena forma | coincide |
+| `W17FSM-P1C` | Hoja FSM 2017, P1.C | 2 bits de estado, 1 entrada, 1 salida → `tamano_rom` | 8 posiciones × 3 bits | (8, 3) | DL-8 dimensionado | coincide |
+| `W17FSM-P2` | Hoja FSM 2017, P2 | REG0.D = IN, REG1.D = S0, OUT = S0·S1 → `circuito.analizar` | tabla S0 S1 IN → S0' S1' OUT (8 filas) | las mismas 8 | DL-8 análisis | coincide |
+| `W17FSM-P3` | Hoja FSM 2017, P3 | tres FSM de 4 estados → `cota_estados` | 4·4·4 = 64 | 64 | DL-8 dimensionado | coincide |
+| `W17FSM-P4A` | Hoja FSM 2017, P4.A | diagrama de 5 estados (S5 va a S1 con 1); tras «000» se ve P = 0 → `estados_previos` | S2 | (S2) | DL-8 diagrama | coincide |
+| `W17FSM-P4B` | Hoja FSM 2017, P4.B | codificación del enunciado (S1 = 001 … S5 = 101) → `sintetizar` | 011,0 → 010,0; 011,1 → 100,0; 100,0 → 101,1; 100,1 → 011,1 | las mismas | DL-8 síntesis | coincide |
+| `W17FSM-P4C` | Hoja FSM 2017, P4.C | → `minimizar` | (S1,S3) (S4,S5) | las mismas clases | DL-8 minimización | coincide |
+| `W17FSM-P5A` | Hoja FSM 2017, P5.A | **la tabla completada de la solución** (apartado B) → `secuencias_desde_cualquier_estado(3, "1")` | combinación 010 | solo «0 1 0» | DL-8 diagrama | coincide |
+| `W17FSM-P6A` | Hoja FSM 2017, P6.A | diagrama W, N, E, S → `tabla_implicacion` | S, E | (E,S) | DL-8 minimización | coincide |
+| `W17FSM-P6B` | Hoja FSM 2017, P6.B | la asignación de la solución (E 00, S 01, N 10, W 11) → `sintetizar` | tabla de 8 filas S1 S0 B → S1' S0' light | las mismas 8 | DL-8 síntesis | coincide |
+| `W17SEQ-P1A` | Hoja secuencial 2017, P1.A | dos D (0.1/1.6/0.4/0.2) y dos XOR2 (0.15/2.1) del dibujo → `temporizacion.analizar` | tCLK = 6.2 ns | 6.2 | DL-8 temporización | coincide |
+| `W17SEQ-P1B` | Hoja secuencial 2017, P1.B | lo mismo | setup IN 4.6 ns, hold IN 0.05 ns | 4.6, 0.05 | DL-8 temporización | coincide |
+| `W17SEQ-P1C` | Hoja secuencial 2017, P1.C | XOR2 con tcd 0.05 y tpd 0.7 | NONE (no se cumple el hold) | sin periodo (falla el hold) | DL-8 temporización | coincide |
+| `W17SEQ-P2A` | Hoja secuencial 2017, P2.A | R1, R2, R3 y CL1–CL3 del dibujo → `tcd_minimo("CL2")` | 2 ns | 2 | DL-8 temporización | coincide |
+| `W17SEQ-P2B` | Hoja secuencial 2017, P2.B | lo mismo con tcd(CL2) = 2 | 12 ns | 12 | DL-8 temporización | coincide |
+| `W17SEQ-P2C` | Hoja secuencial 2017, P2.C | lo mismo | setup IN 10 ns, hold IN 0 ns | 10, 0 | DL-8 temporización | coincide |
+| `W17SEQ-P2D` | Hoja secuencial 2017, P2.D | lo mismo | tpd OUT 2 ns, tcd OUT 0 ns | 2, 0 | DL-8 temporización | coincide |
+| `W17SEQ-P4A` | Hoja secuencial 2017, P4.A | R1, NAND, R2 del dibujo (tcd de R1, «??» en el enunciado, = 2) | setup IN 8 ns, hold IN 1.5 ns | 8, 1.5 | DL-8 temporización | coincide |
+| `W17SEQ-P4B` | Hoja secuencial 2017, P4.B | lo mismo | 12 ns | 12 | DL-8 temporización | coincide |
+| `W17SEQ-P4C` | Hoja secuencial 2017, P4.C | lo mismo → `tcd_minimo("R1")` | 1.5 ns | 1.5 | DL-8 temporización | coincide |
+| `W17SEQ-P4D` | Hoja secuencial 2017, P4.D | dos copias en serie (OUT de la primera = IN de la segunda) | 16 ns | 16 | DL-8 temporización | coincide |
+| `W17SEQ-P5A` | Hoja secuencial 2017, P5.A | TFlop = XOR2 (40/400) + DREG (100/300/80/40) | tcd 100, tpd 300, tSETUP 480, tHOLD 0 ps | 100, 300, 480, 0 | DL-8 temporización | coincide |
+| `W17SEQ-P5B` | Hoja secuencial 2017, P5.B | lo mismo con T = 1 | 780 ps | 780 | DL-8 temporización | coincide |
+| `W17SEQ-P5C` | Hoja secuencial 2017, P5.C | contador de 4 bits con T (`bloques.contador_t(4)`), N = 8, 16 y 40 ciclos | el T del último vale 1 en N/8 ciclos | N/8 en los tres | DL-8 bloques | coincide |
+| `W17SEQ-P5D` | Hoja secuencial 2017, P5.D | 4 TFlop y AND2 (40/200) en cadena | 1180 ps | 1180 | DL-8 temporización | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -645,6 +714,10 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | UBC lec5 (ejercicios rellenados a mano) | formas de onda dibujadas a mano: no se transcriben con seguridad |
 | UBC quiz 2, 1 | probabilidad de error con ruido gaussiano: no es de este laboratorio |
 | UCSD CSE 123 HW1, 2–6 y 8 | tiempos de red, Shannon, capas y entramado HDLC: fuera del laboratorio (en 6 las formas de onda no vienen dibujadas en la solución) |
+| Tut. 7 (2009) P1, P4, P5.C–D, P6.C–G | P1 y P6 son rompecabezas sobre dibujos o ROM parciales (respuesta = completar el dibujo); P4 pide longitudes de secuencias sobre un diagrama con arcos omitidos; P5.C–D son decisiones de diseño (qué hacer con los estados no usados) |
+| Hoja FSM 2017, P1.B y P5.B | completar un diagrama y una tabla a partir de pistas: la respuesta es la propia máquina (el motor no adivina el dibujo) |
+| Hoja FSM 2017, P7 (metaestabilidad) y tutorial 8 de 2009 | metaestabilidad y sincronizadores: el motor no la modela (§4 de `DIGITAL_DL8_MATRIX.md`) |
+| Hoja secuencial 2017, P3 | contador descendente con decrementador en cadena: el camino de la solución depende de la estructura interna del decrementador, que no se transcribió con seguridad |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
 
 ## 5. Pendiente
