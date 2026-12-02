@@ -234,6 +234,16 @@ def solve_ac_problem(
         # F8-G provenance (conditional: circuits without T byte-identical).
         # Identity is four nets plus the turns ratio from the digest.
         provenance["ideal_transformers"] = xfmrs
+    lineas = sorted(
+        ({"ref": c.ref, "p1": c.pins["1"], "p2": c.pins["2"], "s1": c.pins["3"],
+          "s2": c.pins["4"],
+          "params": {k: str(v.to_base()) for k, v in sorted((c.parameters or {}).items())}}
+         for c in problem.circuit.components if c.type.upper() == "Z"),
+        key=lambda d: d["ref"],
+    )
+    if lineas:
+        # CI-6 provenance (conditional: circuits without Z byte-identical).
+        provenance["transmission_lines"] = lineas
     return ACSolution(
         status=status,
         operating_point=op,

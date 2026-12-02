@@ -75,7 +75,7 @@ from academic_core.domain.circuits.units import (
     parse_quantity,
 )
 
-SUPPORTED_TYPES = frozenset({"R", "L", "C", "V", "I", "E", "G", "H", "F", "O", "T"})
+SUPPORTED_TYPES = frozenset({"R", "L", "C", "V", "I", "E", "G", "H", "F", "O", "T", "Z"})
 
 _EXPECTED_DIMENSION = {
     "R": RESISTANCE, "L": INDUCTANCE, "C": CAPACITANCE,
@@ -281,6 +281,11 @@ def _validate_components(circuit: Circuit, op: ACOperatingPoint) -> None:
                     f"{c.ref}: ideal op-amp takes no parameters, got "
                     f"{sorted(c.parameters)}")
             continue
+        if t == "Z":
+            # CI-6 §8.13 (2026-12-02): transmission line, exact ABCD stamp
+            from academic_core.domain.circuits.mna.linea import parametros
+            parametros(c)
+            continue
         if t == "T":
             # Ideal transformer: turns ratio n in `value`
             # (dimensionless), no parameters. n = 0/negative allowed;
@@ -338,7 +343,7 @@ def _validate_components(circuit: Circuit, op: ACOperatingPoint) -> None:
 def _exact_eligible(circuit: Circuit) -> tuple[bool, str]:
     for c in circuit.components:
         t = c.type.upper()
-        if t in ("L", "C"):
+        if t in ("L", "C", "Z"):
             return False, f"{c.ref}: {t} brings w=2*pi*f (irrational) into play"
         if t in ("V", "I"):
             unit = str(c.parameters.get("phase_unit", "deg")).strip().lower()
@@ -397,7 +402,7 @@ def build_ac_problem(
     # single-aux refs.
     tx_leg_refs = tuple(sorted(
         f"{c.ref}:{leg}" for c in circuit.components
-        for leg in (1, 2) if c.type.upper() == "T"))
+        for leg in (1, 2) if c.type.upper() in ("T", "Z")))
     n_nodes = len(nodes)
     vsource_index = {ref: n_nodes + j for j, ref in enumerate(vsource_refs)}
     tx_index = {ref: n_nodes + len(vsource_refs) + j
@@ -661,6 +666,40 @@ def build_ac_problem(
                 matrix[k1][p2] = matrix[k1][p2] + n
             matrix[k2][k1] = matrix[k2][k1] + one
             matrix[k2][k2] = matrix[k2][k2] + n
+            branches.append(ACBranch(f"{c.ref}:1", t, c.pins["1"], c.pins["2"],
+                                     None, None, k1))
+            branches.append(ACBranch(f"{c.ref}:2", t, c.pins["3"], c.pins["4"],
+                                     None, None, k2))
+        elif t == "Z":
+            # CI-6 §8.13 (2026-12-02): transmission line by its exact ABCD at ω
+            # (`mna.linea.abcd`; lossless or RLGC). Aux i1 = current entering pin
+            # 1 (1->2), aux i2 = current entering pin 3 (3->4), like the T legs.
+            # Port 2 current in ABCD convention (leaving pin 3) is −i2:
+            #   row k1: V1 − A·V2 + B·i2 = 0 ;  row k2: i1 − C·V2 + D·i2 = 0
+            # with V1 = v(1) − v(2), V2 = v(3) − v(4). Never singular (cos θ = 0
+            # or sin θ = 0 included): each row has its own aux pivot.
+            from academic_core.domain.circuits.mna.linea import abcd, parametros
+            a_, b_, c_, d_ = abcd(parametros(c), omega, ctx)
+            p1, p2 = idx(c.pins["1"]), idx(c.pins["2"])
+            s1, s2 = idx(c.pins["3"]), idx(c.pins["4"])
+            k1 = vsource_index[f"{c.ref}:1"]
+            k2 = vsource_index[f"{c.ref}:2"]
+            for fila, signo, col in ((p1, 1, k1), (p2, -1, k1), (s1, 1, k2), (s2, -1, k2)):
+                if fila is not None:
+                    matrix[fila][col] = matrix[fila][col] + (one if signo > 0 else -one)
+            if p1 is not None:
+                matrix[k1][p1] = matrix[k1][p1] + one
+            if p2 is not None:
+                matrix[k1][p2] = matrix[k1][p2] - one
+            if s1 is not None:
+                matrix[k1][s1] = matrix[k1][s1] - a_
+                matrix[k2][s1] = matrix[k2][s1] - c_
+            if s2 is not None:
+                matrix[k1][s2] = matrix[k1][s2] + a_
+                matrix[k2][s2] = matrix[k2][s2] + c_
+            matrix[k1][k2] = matrix[k1][k2] + b_
+            matrix[k2][k1] = matrix[k2][k1] + one
+            matrix[k2][k2] = matrix[k2][k2] + d_
             branches.append(ACBranch(f"{c.ref}:1", t, c.pins["1"], c.pins["2"],
                                      None, None, k1))
             branches.append(ACBranch(f"{c.ref}:2", t, c.pins["3"], c.pins["4"],

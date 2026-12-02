@@ -413,11 +413,16 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
         if conmutados:
             raise EntradaInvalida(f"{analisis.tipo}: {', '.join(conmutados)} son interruptores "
                                   "controlados por tiempo; solo se simulan en TRAN (§8.13)")
-    if analisis.tipo not in ("TRAN", "AC"):
-        lineas = [c.ref for c in circuito.components if c.type.upper() == "Z"]
-        if lineas:
-            raise EntradaInvalida(f"{analisis.tipo}: {', '.join(lineas)} son líneas ideales; "
-                                  "solo se simulan en TRAN y AC con el motor rápido (§8.13)")
+    from academic_core.domain.circuits.circuits.lineas import en_continua, tiene_lineas
+    lineas = tiene_lineas(circuito)
+    if lineas and _en_continua(analisis):
+        # §8.13 (2026-12-02; antes se rehusaba): en los análisis de continua la línea
+        # es su equivalente exacto en ω = 0 (transformador 1:1 o π de resistencias)
+        circuito = en_continua(circuito)
+        traza.anade("ASSUME", analisis.tipo, f"líneas {', '.join(lineas)} en continua",
+                    despues="sin pérdidas: transformador 1:1; con pérdidas: π de "
+                            "resistencias de su ABCD en ω = 0",
+                    motivo="en continua una línea no tiene retardo ni reactancias (§8.13)")
     fn = {"OP": _op, "DC": _dc, "AC": _ac, "TRAN": _tran, "MC": _mc,
           "WORST": _worst, "SENS": _sens, "PARAM": _param, "TF": _tf,
           "LAZO": _lazo, "OBJETIVO": _objetivo, "OPTIM": _optim,
@@ -441,6 +446,22 @@ def _corre(circuito: Circuit, analisis: Analisis, traza: Traza | None) -> Result
         from academic_core.domain.circuits.circuits.sim_arreglos import para_drc
         error.arreglos = tuple(para_drc(circuito))
         raise error from exc
+
+
+def _en_continua(analisis: Analisis) -> bool:
+    """Los análisis que resuelven en continua (la línea es su equivalente en
+    ω = 0). TRAN, AC, LAZO, NOISE y SENS en alterna la tienen en su motor; PARAM
+    por familias, OBJETIVO y OPTIM corren otro análisis, que decide."""
+    p = analisis.params
+    if analisis.tipo == "MC":
+        return "medida" not in p        # con «medida», el análisis de esa medida
+    if analisis.tipo in ("OP", "DC", "WORST"):
+        return True
+    if analisis.tipo == "SENS":
+        return "f" not in p
+    if analisis.tipo == "PARAM":
+        return "pasos" not in p
+    return False
 
 
 def _op(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
@@ -692,22 +713,46 @@ def _ac(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
                 motivo="una MNA compleja por frecuencia")
     # segundo camino: fasorial con pasos en la frecuencia media
     fmid = puntos[len(puntos) // 2][0]
+    from academic_core.domain.circuits.circuits.lineas import tiene_lineas
     from academic_core.domain.circuits.circuits.sim_control import memo, memoria
     with memoria("AC-comprobacion", circuit_digest(circuito), repr(sorted(params.items()))):
-        ref = memo(lambda: ("fasorial", repr(fmid)),
-                   lambda: solve_fasorial(circuito, f"{fmid} Hz", "pico", T()))
-        mag2 = ref.tensiones[params["salida"]][0] / ref.tensiones[params["entrada"]][0]
-        mag2db = Decimal(20) * decimal_log10(mag2, ctx)
+        if tiene_lineas(circuito):
+            # §8.13 (2026-12-02): el fasorial de CI-2 no tiene la línea; otro camino,
+            # la ABCD del motor rápido (otro código, coma flotante) en f media
+            mag2db = memo(lambda: ("rapido-lineas", repr(fmid)),
+                          lambda: _db_rapido(circuito, params, fmid))
+            segundo = "ABCD del motor rápido en f media"
+        else:
+            ref = memo(lambda: ("fasorial", repr(fmid)),
+                       lambda: solve_fasorial(circuito, f"{fmid} Hz", "pico", T()))
+            mag2 = ref.tensiones[params["salida"]][0] / ref.tensiones[params["entrada"]][0]
+            mag2db = Decimal(20) * decimal_log10(mag2, ctx)
+            segundo = "fasorial"
         if abs(mag2db - puntos[len(puntos) // 2][1]) > Decimal("1e-6") + abs(
                 puntos[len(puntos) // 2][1]) * Decimal("1e-9"):
-            raise InvarianteRota("el fasor discrepa del barrido")
-        traza.anade("VERIFY", "AC", "fasorial con pasos en f media",
+            raise InvarianteRota(f"el segundo camino ({segundo}) discrepa del barrido")
+        traza.anade("VERIFY", "AC", f"{segundo} en f media" if segundo != "fasorial"
+                    else "fasorial con pasos en f media",
                     motivo="dos caminos complejos independientes")
         med = _medidas_ac(circuito, params, [f for f, _m, _p in puntos], traza)
     return ResultadoSim(
         "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
-        "fasorial", _digest(circuito.to_netlist(), "AC", params, puntos),
+        segundo, _digest(circuito.to_netlist(), "AC", params, puntos),
         traza)
+
+
+def _db_rapido(circuito: Circuit, params: dict, f_hz: Decimal) -> Decimal:
+    """|V(salida)/V(entrada)| en dB por el motor rápido a una frecuencia."""
+    import math as _m
+
+    from academic_core.domain.circuits.mna import rapido as R
+    try:
+        sis = R.ensambla(circuito)
+        ((_f, h),) = R.barrido_ac(sis, [float(f_hz)], params["fuente"], params["salida"],
+                                  params["entrada"])
+    except R.NoSoportado as exc:
+        raise InvarianteRota(f"AC con líneas: sin segundo camino ({exc})") from None
+    return Decimal(repr(20 * _m.log10(abs(h))))
 
 
 #: frecuencias por bloque del barrido AC exacto (punto de control y de reanudación)
@@ -769,24 +814,17 @@ def _ac_rapido_comprueba_y_mide(circuito, params, sis, fs, hs, puntos, traza):
     from academic_core.domain.circuits.mna import rapido as R
     src, ent, sal = params["fuente"], params["entrada"], params["salida"]
     fmid = fs[len(fs) // 2]
-    if sis.lineas:
-        # §8.13: `ac.problem` no tiene la línea; otro camino con su equivalente en π
-        fmid, rel = memo(lambda: ("contraste-lineas",),
-                         lambda: _contraste_lineas(circuito, params, sis, fs))
-        traza.anade("VERIFY", "AC", f"equivalente en π de cada línea en {fmid} Hz por el "
-                    "motor de CA exacto",
-                    despues=f"diferencia relativa {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
-                    motivo="a una frecuencia la línea es exactamente un π de reactancias "
-                           "(Z = jZ0·sen θ, Y = j·tan(θ/2)/Z0); otro motor, otro modelo")
-    else:
-        rel = memo(lambda: ("residuo-ca", repr(fmid)),
-                   lambda: _residuo_en_motor_ca(circuito, src, sis, fmid))
-        if not rel <= RESIDUO_AC_RAPIDO:
-            raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
-                                 f"en {fmid} Hz (residuo relativo {rel:.3g})")
-        traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
-                    despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
-                    motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
+    # 2026-12-02: también con líneas (antes, su equivalente en π a una frecuencia,
+    # que fallaba cerrado con retornos distintos o con θ = kπ): `ac.problem` ya
+    # tiene la línea con su ABCD exacta (`mna.linea`), otro código que el rápido
+    rel = memo(lambda: ("residuo-ca", repr(fmid)),
+               lambda: _residuo_en_motor_ca(circuito, src, sis, fmid))
+    if not rel <= RESIDUO_AC_RAPIDO:
+        raise InvarianteRota(f"el barrido rápido no resuelve el sistema del motor de CA "
+                             f"en {fmid} Hz (residuo relativo {rel:.3g})")
+    traza.anade("VERIFY", "AC", "residuo en el sistema del motor de CA (f media)",
+                despues=f"residuo relativo {rel:.3g} ≤ {RESIDUO_AC_RAPIDO:g}",
+                motivo="otro ensamblado (ac.problem) contrasta el del motor rápido")
 
     from academic_core.domain.circuits.math.decimal_complex import DecimalComplex
 
@@ -805,8 +843,7 @@ def _ac_rapido_comprueba_y_mide(circuito, params, sis, fs, hs, puntos, traza):
     med["fase"] = [(f, p) for f, _m2, p in puntos]
     return ResultadoSim(
         "AC", [(f, m) for f, m, _p in puntos], "Hz", "dB", med,
-        f"equivalente en π de las líneas por el motor de CA exacto ({fmid} Hz)"
-        if sis.lineas else "residuo en el sistema del motor de CA (f media)",
+        "residuo en el sistema del motor de CA (f media)",
         _digest(circuito.to_netlist(), "AC", params, puntos), traza)
 
 
@@ -858,46 +895,6 @@ def equivalente_pi(circuito: Circuit, f_hz: Decimal) -> Circuit:
         for p in ("1", "3"):
             out.add(reactancia(c.pins[p], c.pins["2"], -1 / b))
     return out
-
-
-def _contraste_lineas(circuito: Circuit, params: dict, sis, fs: list) -> tuple:
-    """(f, diferencia relativa): H rápida contra H del motor de CA exacto con
-    las líneas en su equivalente en π, en el punto del barrido más cercano al
-    centro donde todas las líneas tienen |sen θ| ≥ `SEN_MIN_PI`. Falla cerrado
-    si no hay ninguno o si discrepan más de `RESIDUO_AC_RAPIDO`."""
-    import math as _m
-
-    from academic_core.domain.circuits.ac.response import (
-        Endpoint, ResponseDefinition, frequency_response,
-    )
-    from academic_core.domain.circuits.circuits.sim_ac import _a_decimal_complex
-    from academic_core.domain.circuits.mna import rapido as R
-    src, ent, sal = params["fuente"], params["entrada"], params["salida"]
-    centro = len(fs) // 2
-    for f in sorted(fs, key=lambda f: (abs(fs.index(f) - centro), fs.index(f))):
-        if all(abs(_m.sin(2 * _m.pi * float(f) * td)) >= SEN_MIN_PI
-               for *_x, td in sis.lineas):
-            break
-    else:
-        raise InvarianteRota("AC con líneas: ninguna frecuencia del barrido deja el "
-                             f"equivalente en π comprobable (|sen θ| < {SEN_MIN_PI})")
-    try:
-        pi = equivalente_pi(circuito, f)
-    except EntradaInvalida as exc:
-        raise InvarianteRota(f"AC con líneas sin segundo camino: {exc}") from None
-    d = ResponseDefinition("transfer", (Endpoint("voltage", ent, "0"),
-                                        Endpoint("voltage", sal, "0"), src))
-    (p,) = frequency_response(pi, d, [_f_hz(f)]).points
-    if p.value is None or not p.value.defined:
-        raise InvarianteRota(f"AC con líneas: el motor exacto no da H en {f} Hz")
-    z = _a_decimal_complex(p.value.value)
-    he = complex(float(z.re), float(z.im))
-    ((_f, hr),) = R.barrido_ac(sis, [float(f)], src, sal, ent)
-    rel = abs(hr - he) / max(1.0, abs(he))
-    if not rel <= RESIDUO_AC_RAPIDO:
-        raise InvarianteRota(f"AC con líneas: el rápido da {hr} y el π por el motor exacto "
-                             f"{he} en {f} Hz (diferencia relativa {rel:.3g})")
-    return f, rel
 
 
 def _residuo_en_motor_ca(circuito: Circuit, fuente: str, sis, f_hz: Decimal) -> float:
@@ -985,7 +982,33 @@ def _medidas_ac(circuito: Circuit, params: dict, freqs: list, traza: Traza,
 
 
 def _tf(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
-    """§8.8 `.tf`: ganancia, Rin, Rout en continua y H(s) con polos/ceros."""
+    """§8.8 `.tf`: ganancia, Rin, Rout en continua y H(s) con polos/ceros.
+
+    Con líneas de transmisión (2026-12-02; antes se rehusaba) H(s) no es
+    racional: lleva e^(−s·TD) y tiene infinitos polos. Se dan exactos la
+    ganancia, Rin y Rout en continua (la línea, por su equivalente en ω = 0) y
+    se dice que H(s) es trascendente; la respuesta en frecuencia es el AC."""
+    from academic_core.domain.circuits.circuits.lineas import en_continua, tiene_lineas
+    lineas = tiene_lineas(circuito)
+    if lineas:
+        from academic_core.domain.circuits.circuits import sim_ac
+        from academic_core.domain.circuits.mna.analysis import dc_equivalent
+        from academic_core.domain.circuits.circuits.sim_control import memoria
+        from academic_core.domain.circuits.mna.analysis import circuit_digest
+        cdc = dc_equivalent(en_continua(circuito))
+        with memoria("TF", circuit_digest(circuito), repr(sorted(params.items()))):
+            t = sim_ac.tf_continua(cdc, params["fuente"], params["entrada"], params["salida"],
+                                   params.get("comun", "0"))
+        t.update({"h_s": None, "zin_s": None, "zout_s": None, "polos": None, "ceros": None,
+                  "aviso": f"líneas {', '.join(lineas)}: H(s) lleva e^(−s·TD) y no es una "
+                           "función racional (infinitos polos); la respuesta en frecuencia "
+                           "exacta es el análisis AC"})
+        traza.anade("SOLVE", "TF", "ganancia, Rin y Rout en continua (líneas por su "
+                    "equivalente en ω = 0)",
+                    despues=f"A = {t['ganancia_dc']}, Rin = {t['rin_dc']}, Rout = {t['rout_dc']}",
+                    motivo="H(s) con retardos no tiene forma racional")
+        return ResultadoSim("TF", [], "", "", t, "OP sellado de CI-1 con la fuente de prueba",
+                            _digest(circuito.to_netlist(), "TF", sorted(params.items())), traza)
     from academic_core.domain.circuits.circuits import sim_ac
     from academic_core.domain.circuits.circuits.sim_control import memoria
     from academic_core.domain.circuits.mna.analysis import circuit_digest

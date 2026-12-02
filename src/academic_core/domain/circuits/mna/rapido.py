@@ -47,6 +47,7 @@ motor (residuo relativo) y lo dice en el informe.
 
 from __future__ import annotations
 
+import cmath
 import heapq
 import math
 from dataclasses import dataclass
@@ -210,6 +211,7 @@ class SistemaRapido:
     fuentes: dict          # ref -> ("V", k) | ("I", ip, im)
     evaluadores: list | None = None   # onda -> función float de t (perezoso)
     lineas: list = ()      # [(ref, k1, k2, p1, p2, s1, s2, Z0, TD)] (None = referencia)
+    perdidas: dict = None  # ref -> (R, G) totales de las líneas con pérdidas (2026-12-02)
 
     def tension(self, x: list, red: str):
         i = self.nudos.get(red)
@@ -250,18 +252,20 @@ def ensambla(circuito: Circuit) -> SistemaRapido:
             spec = _validate_wave(c)
             if spec is not None and spec.get("type") != "dc":
                 ondas.append((c.ref, t, spec, c.value.to_base(), donde))
-    from academic_core.domain.circuits.mna.problem import validate_line
-    lineas = []
+    from academic_core.domain.circuits.mna.linea import parametros
+    lineas, perdidas = [], {}
     for c in sorted(circuito.components, key=lambda c: c.ref.upper()):
         if c.type.upper() == "Z":
-            z0, td = validate_line(c)
+            pl = parametros(c)
             ni = prob.node_index.get
             lineas.append((c.ref, prob.vsource_index[f"{c.ref}:1"],
                            prob.vsource_index[f"{c.ref}:2"], ni(c.pins["1"]), ni(c.pins["2"]),
-                           ni(c.pins["3"]), ni(c.pins["4"]), float(z0), float(td)))
+                           ni(c.pins["3"]), ni(c.pins["4"]), float(pl.z0), float(pl.td)))
+            if pl.con_perdidas:
+                perdidas[c.ref.upper()] = (float(pl.r), float(pl.g))
     aux = dict(prob.vsource_index)
     return SistemaRapido(circuito, n, dict(prob.node_index), aux, g, b, caps, bobs,
-                         ondas, fuentes, None, lineas)
+                         ondas, fuentes, None, lineas, perdidas)
 
 
 def _suma(fila: dict, j, v) -> None:
@@ -307,6 +311,17 @@ def excitacion_unitaria(sis: SistemaRapido, fuente: str) -> list:
     return b
 
 
+def _abcd_con_perdidas(z0: float, td: float, r: float, g: float, w: float) -> tuple:
+    """(A, B, C) de una línea RLGC (A = D) en coma flotante, como `mna.linea.abcd`."""
+    zs, yp = complex(r, w * z0 * td), complex(g, w * td / z0)
+    if yp == 0:
+        return 1.0, complex(r), 0j
+    if zs == 0:
+        return 1.0, 0j, complex(g)
+    gl, zc = cmath.sqrt(zs * yp), cmath.sqrt(zs / yp)
+    return cmath.cosh(gl), zc * cmath.sinh(gl), cmath.sinh(gl) / zc
+
+
 def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
     w = 2 * math.pi * f_hz
     filas = [dict(fila) for fila in sis.g]
@@ -315,8 +330,12 @@ def matriz_ac(sis: SistemaRapido, f_hz: float) -> list:
     for _ref, k, ind in sis.bobs:
         _suma(filas[k], k, -1j * w * ind)
     for _ref, k1, k2, p1, p2, s1, s2, z0, td in sis.lineas:
-        th = w * td
-        a, bb, cc = math.cos(th), 1j * z0 * math.sin(th), 1j * math.sin(th) / z0
+        pr = (sis.perdidas or {}).get(_ref.upper())
+        if pr is None:
+            th = w * td
+            a, bb, cc = math.cos(th), 1j * z0 * math.sin(th), 1j * math.sin(th) / z0
+        else:
+            a, bb, cc = _abcd_con_perdidas(z0, td, pr[0], pr[1], w)
         # v1 − A·v2 + B·i2 = 0 ; i1 − C·v2 + D·i2 = 0 (i2 entra por el puerto 2)
         f1, f2 = {}, {k1: 1.0, k2: a}
         _suma(f1, p1, 1.0)
@@ -541,6 +560,9 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     from academic_core.domain.circuits.math.trig import make_context
     if metodo not in ("BE", "TR"):
         raise NoSoportado(f"método {metodo!r}: el motor rápido hace BE y TR")
+    if sis.perdidas:
+        raise NoSoportado(f"líneas con pérdidas {sorted(sis.perdidas)}: el transitorio "
+                          "rápido es Branin sin pérdidas (el exacto las integra)")
     if not (h > 0 and pasos >= 1):
         raise ValueError("h > 0 y pasos ≥ 1")
     ctx = make_context()

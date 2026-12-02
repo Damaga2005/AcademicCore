@@ -362,6 +362,26 @@ def ganancia_lazo(circuito: Circuit, sonda: str, freqs) -> list:
 
 # --------------------------------------------------------------- .tf ----
 
+def tf_continua(circuito: Circuit, fuente: str, entrada: str, salida: str,
+                comun: str) -> dict:
+    """Ganancia, Rin y Rout en continua por el OP sellado de CI-1 (exacto, en
+    fracciones), sin el MNA simbólico: para circuitos cuya H(s) no es racional
+    (líneas de transmisión, CI-6). Rin: sin la fuente y 1 A de prueba en la
+    entrada; Rout: fuentes anuladas y 1 A de prueba en la salida."""
+    from fractions import Fraction
+
+    from academic_core.domain.circuits.circuits.solver import resolver_dc
+
+    def v(c, n):
+        sol = resolver_dc(c).solucion.tensiones
+        return Fraction(sol.get(n, 0)) - Fraction(sol.get(comun, 0)) if n != comun \
+            else Fraction(0)
+    ve, vs = v(circuito, entrada), v(circuito, salida)
+    rin = v(_con_prueba(_sin_fuente(circuito, fuente), entrada, comun)[0], entrada)
+    rout = v(_con_prueba(circuito, salida, comun)[0], salida)
+    return {"ganancia_dc": vs / ve if ve != 0 else None, "rin_dc": rin, "rout_dc": rout}
+
+
 def tf(circuito: Circuit, fuente: str, entrada: str, salida: str, comun: str) -> dict:
     """§8.8 `.tf`: ganancia, Rin y Rout en continua (exactas) y H(s) con polos/ceros."""
     from academic_core.domain.circuits.circuits.control_bridge import circuito_a_transferencia

@@ -4,8 +4,8 @@ antes se rehusaba: «su estado es toda la historia de TD»).
 
 El disparo añade al estado la historia de cada línea en una rejilla fija de
 paso h que cubre el último TD (cuatro valores por instante: v1, i1, v2, i2).
-Solo el motor rápido tiene la línea; como es lineal, Φ es afín y Newton
-acaba en una iteración.
+Con los dos motores (el exacto por Branin, desde el 2026-12-02); con un
+circuito lineal Φ es afín y Newton acaba en una iteración.
 
 Oráculos (otro camino que el disparo):
 
@@ -97,8 +97,8 @@ def test_pulso_periodico_contra_fuerza_bruta():
     # Γg = −1/3, ΓL = 3/5: (Γg·ΓL)^k = 0,2^k; 200 periodos son 1600 viajes de ida y vuelta
     bruta = ST.integra(c, tstop=T * 200, h=h, motor="rapido")
     plant = ST._plantillas_lineas(c, h)
-    xb = ST._vector(bruta["estado_final"], [], plant, float(T * 200))
-    xp = ST._vector(p["lineas"], [], plant, 0.0)
+    xb = ST._vector(bruta["estado_final"], [], plant, T * 200)
+    xp = ST._vector(p["lineas"], [], plant, D(0))
     assert len(xb) == len(xp) > 0
     assert max(abs(a - b) for a, b in zip(xp, xb)) < D("1e-9")
 
@@ -108,9 +108,11 @@ def test_sin_condensador_el_estado_es_solo_la_linea():
     assert p["estado"] == {} and p["dimension"] == 4 * 52 and p["iteraciones"] <= 1
 
 
-def test_con_el_motor_exacto_se_rehusa():
-    with pytest.raises(EntradaInvalida, match="motor rápido"):
-        ST.estacionario(senoidal(), T, h=D("1e-10"), motor="exacto")
+def test_motor_exacto_igual_que_el_rapido():
+    """2026-12-02: antes se rehusaba con el exacto; ahora la línea va por Branin."""
+    a = ST.estacionario(senoidal(), T, h=D("1e-10"), motor="exacto")
+    b = ST.estacionario(senoidal(), T, h=D("1e-10"), motor="rapido")
+    assert abs(a["estado"]["C1"] - b["estado"]["C1"]) < D("1e-9")
 
 
 def test_historia_de_linea_mal_formada_se_rehusa():

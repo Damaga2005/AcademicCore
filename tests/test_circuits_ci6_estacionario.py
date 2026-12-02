@@ -255,13 +255,17 @@ def test_otros_rehusos():
         ST.estacionario(buck(D("0.4")), D(0))
 
 
-def test_lineas_ideales_se_rehusan():
+def test_lineas_con_paso_mayor_que_td_se_rehusan_con_arreglo():
+    """Desde el 2026-12-02 el régimen permanente admite líneas
+    (`test_circuits_ci6_estacionario_lineas.py`); lo que se rehúsa es un paso
+    mayor que TD (la historia de Branin no llegaría a tiempo), con el arreglo."""
     c = buck(D("0.4"))
     c.add(Component("Z1", "Z", None, {"1": "out", "2": "0", "3": "o2", "4": "0"},
                     {"Z0": q("50 ohm"), "TD": q("1 ns")}))
     c.add(Component("R9", "R", q("50 ohm"), {"1": "o2", "2": "0"}))
-    with pytest.raises(EntradaInvalida, match="líneas ideales"):
+    with pytest.raises(EntradaInvalida, match="paso") as exc:
         ST.estacionario(c, T)
+    assert {"h": "1E-9"} in exc.value.arreglos
 
 
 def test_se_puede_cancelar():

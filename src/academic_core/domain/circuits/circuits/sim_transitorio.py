@@ -319,6 +319,177 @@ def _config(metodo, dur, h, adaptativo, reltol, abstol, t0, continuacion=None):
                            adaptive=False, t_origin=t0, continuation=continuacion)
 
 
+class _Branin:
+    """§8.13 (2026-12-02): las líneas `Z` en el motor exacto (`mna.transient`),
+    que no las tiene, por el método de las características (Branin): en cada
+    puerto, ``v1 − Z0·i1 = E1(t) = v2(t − TD) + Z0·i2(t − TD)`` y simétrico (las
+    corrientes entran en la línea por los pines 1 y 3). En un trozo de duración
+    ≤ TD, E1 y E2 solo dependen de la historia de trozos anteriores: cada puerto
+    se sustituye por Z0 en serie con una fuente V cuya onda es la **PWL** de esa
+    historia retrasada TD (sus instantes y los extremos del trozo), y el motor
+    exacto integra el trozo con sus BE/TR/BDF2 y con no lineales. Tras cada trozo
+    se anota la historia de los dos puertos (tensiones de nodo; la corriente,
+    por la caída en Z0). Es el mismo modelo que el motor rápido; aquí con 50
+    cifras, cualquier método y dispositivos no lineales.
+
+    La historia inicial: la `ic` de la línea (ts, v1, i1, v2, i2), o en reposo
+    ceros, o con `inicio="op"` la del punto de trabajo con la línea en continua
+    (transformador 1:1). Sin pérdidas: la con pérdidas no tiene un Branin
+    exacto (ver `integra`)."""
+
+    def __init__(self, circuito: Circuit, h, adaptativo: bool, inicio: str, ic: dict):
+        from academic_core.domain.circuits.mna.linea import parametros
+        self.lineas = {}
+        for c in sorted(circuito.components, key=lambda x: x.ref.upper()):
+            if c.type.upper() == "Z":
+                p = parametros(c)
+                if p.con_perdidas:
+                    raise EntradaInvalida(
+                        f"{c.ref}: línea con pérdidas en transitorio; el método de Branin "
+                        "es exacto sin pérdidas (ver `lineas_con_perdidas`)")
+                self.lineas[c.ref.upper()] = (c, p)
+        self.td_min = min(p.td for _c, p in self.lineas.values())
+        self.h, self.adaptativo = h, adaptativo
+        if not adaptativo and h > self.td_min:
+            exc = EntradaInvalida(f"paso {h} s > TD = {self.td_min} s de una línea: la "
+                                  "historia de Branin no llegaría a tiempo (paso ≤ TD). "
+                                  f"Qué hacer: un paso h ≤ {self.td_min} s o el paso "
+                                  "adaptativo")
+            exc.arreglos = ({"h": str(self.td_min)}, {"paso": "adaptativo"})
+            raise exc
+        usados = {c.ref.upper() for c in circuito.components}
+        redes = set(circuito.nets)
+        self.piezas, self.internos = {}, set()
+        for ref in self.lineas:
+            nombres = []
+            for lado in (1, 2):
+                n = 0
+                while f"{ref}_branin{lado}_{n}" in redes:
+                    n += 1
+                red = f"{ref}_branin{lado}_{n}"
+                redes.add(red)
+                self.internos.add(red)
+                r = _ref_libre(usados, "R")
+                v = _ref_libre(usados, "V")
+                nombres.append((red, r, v))
+            self.piezas[ref] = nombres
+        self.hist = {}
+        for ref, (c, _p) in self.lineas.items():
+            if ref in ic:
+                self.hist[ref] = [list(col) for col in ic[ref]]
+            elif inicio == "reposo":
+                self.hist[ref] = [[Decimal(0)] for _ in range(5)]
+            else:
+                self.hist[ref] = None
+        if any(v is None for v in self.hist.values()):
+            self._historia_op(circuito)
+
+    def _historia_op(self, circuito: Circuit) -> None:
+        """Historia constante del punto de trabajo: la línea en continua es el
+        transformador 1:1 de `lineas.en_continua`; sus corrientes de pierna son
+        i1 e i2 (entrando por los pines 1 y 3)."""
+        from academic_core.domain.circuits.circuits.lineas import en_continua
+        from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
+        from academic_core.domain.circuits.mna.analysis import dc_equivalent
+        cdc = en_continua(dc_equivalent(circuito))
+        r = corre(cdc, Analisis("OP"))
+        v = dict(r.puntos)
+        corr = {k.upper(): x for k, x in (r.medidas.get("corrientes") or {}).items()}
+        for comp in cdc.components:
+            ref = (comp.metadata or {}).get("linea")
+            if ref is None or self.hist.get(ref.upper()) is not None:
+                continue
+            c = self.lineas[ref.upper()][0]
+
+            def u(a, b):
+                return Decimal(v.get(c.pins[a], 0)) - Decimal(v.get(c.pins[b], 0))
+            i1, i2 = (_a_decimal(corr[f"{comp.ref.upper()}:{k}"]) for k in (1, 2))
+            self.hist[ref.upper()] = [[Decimal(0)], [u("1", "2")], [i1], [u("3", "4")], [i2]]
+
+    def cortes(self, tstop: Decimal) -> set:
+        """Cortes para que cada trozo dure ≤ TD (en la rejilla de h si es fijo)."""
+        paso = self.td_min if self.adaptativo else \
+            (self.td_min / self.h).to_integral_value(rounding="ROUND_FLOOR") * self.h
+        return {paso * k for k in range(1, int(tstop / paso) + 1) if 0 < paso * k < tstop}
+
+    def tramo(self, tramo: Circuit, a: Decimal, b: Decimal) -> Circuit:
+        from academic_core.domain.circuits.mna.rapido import _historia_en
+        from academic_core.domain.circuits.units import Quantity, parse_unit
+        voltio, ohm = parse_unit("V"), parse_unit("ohm")
+        out = Circuit(tramo.name)
+        for c in tramo.components:
+            ref = c.ref.upper()
+            if ref not in self.lineas:
+                out.add(c)
+                continue
+            _c, p = self.lineas[ref]
+            hist = self.hist[ref]
+            ts = hist[0]
+            # instantes de la PWL: los de la historia retrasados TD dentro del trozo,
+            # y los extremos del trozo
+            tt = sorted({a, b} | {t + p.td for t in ts if a < t + p.td < b})
+            for lado, (red, r, v) in zip((1, 2), self.piezas[ref]):
+                mas, menos = (c.pins["1"], c.pins["2"]) if lado == 1 else \
+                    (c.pins["3"], c.pins["4"])
+                puntos = []
+                for t in tt:
+                    v1, i1, v2, i2 = _historia_en(hist, t - p.td)
+                    e = (v2 + p.z0 * i2) if lado == 1 else (v1 + p.z0 * i1)
+                    puntos.append((t, Quantity(Decimal(e), voltio)))
+                out.add(Component(r, "R", Quantity(p.z0, ohm), {"1": mas, "2": red}, {},
+                                  {"linea": c.ref, "branin": lado}))
+                out.add(Component(v, "V", Quantity(Decimal(0), voltio), {"+": red, "-": menos},
+                                  {"wave": {"type": "pwl", "points": tuple(puntos)}},
+                                  {"linea": c.ref, "branin": lado}))
+        return out
+
+    def registra(self, res, a: Decimal, b: Decimal) -> None:
+        nt = res.node_trajectories
+        for ref, (c, p) in self.lineas.items():
+            (n1, _r1, _v1), (n2, _r2, _v2) = self.piezas[ref]
+
+            def tray(red):
+                t = nt.get(red)
+                return t if t is not None else [Decimal(0)] * len(res.times)
+            p1, p2, s1, s2 = (tray(c.pins[k]) for k in ("1", "2", "3", "4"))
+            m1, m2 = tray(n1), tray(n2)
+            hist = self.hist[ref]
+            ultimo = hist[0][-1]
+            for k, t in enumerate(res.times):
+                tt = a + t
+                if tt <= ultimo:
+                    continue
+                for col, val in zip(hist, (tt, p1[k] - p2[k], (p1[k] - m1[k]) / p.z0,
+                                           s1[k] - s2[k], (s1[k] - m2[k]) / p.z0)):
+                    col.append(val)
+            # basta la historia de los últimos TD (y un punto antes)
+            corte = b - p.td
+            j = 0
+            while j + 1 < len(hist[0]) and hist[0][j + 1] <= corte:
+                j += 1
+            if j:
+                for col in hist:
+                    del col[:j]
+
+    def historias(self) -> dict:
+        return {ref: tuple(tuple(col) for col in h) for ref, h in self.hist.items()}
+
+
+def _a_decimal(x) -> Decimal:
+    from fractions import Fraction
+    if isinstance(x, Fraction):
+        return Decimal(x.numerator) / Decimal(x.denominator)
+    return x if isinstance(x, Decimal) else Decimal(repr(x))
+
+
+def _ref_libre(usados: set, letra: str, desde: int = 9500) -> str:
+    k = desde
+    while f"{letra}{k}".upper() in usados:
+        k += 1
+    usados.add(f"{letra}{k}".upper())
+    return f"{letra}{k}"
+
+
 def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             h: Decimal | None = None, adaptativo: bool = False,
             reltol: Decimal = Decimal("1e-3"), abstol: Decimal = Decimal("1e-12"),
@@ -350,8 +521,6 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
     # la que el motor rápido pasa de un trozo a otro; la usa el régimen permanente
     ic = {k.upper(): (_historia_ic(k, v) if k.upper() in lineas_z else Decimal(str(v)))
           for k, v in (ic or {}).items()}
-    if ic.keys() & lineas_z and motor != "rapido":
-        raise EntradaInvalida("la historia de una línea como ic solo la usa el motor rápido")
     dinamicos = {c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L")}
     sobra = set(ic) - dinamicos - lineas_z
     if sobra:
@@ -363,6 +532,12 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
         ics = dict(ic)
     reales = set(quiebros(circuito, tstop))
     cortes = set(reales)
+    branin = None
+    if lineas_z and motor != "rapido":
+        # §8.13 (2026-12-02): la línea en el motor exacto, por Branin con fuentes PWL
+        # hechas de la historia (`_Branin`); trozos de duración ≤ TD
+        branin = _Branin(circuito, h, adaptativo, inicio, ic)
+        cortes.update(branin.cortes(tstop))
     if checkpoints > 1:
         # cortes de punto de control (§8.1/§8.2). 2026-12-02: el motor exacto los
         # cruza con la historia del integrador (`TransientContinuation`), sin
@@ -398,6 +573,9 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             tiempos = list(previo.tiempos[:previo.n])
             nudos = {k_: list(v[:previo.n]) for k_, v in previo.nudos.items()}
             corrientes = {k_: list(v[:previo.n]) for k_, v in previo.corrientes.items()}
+            if branin is not None:
+                for ref in branin.lineas:
+                    branin.hist[ref] = [list(col) for col in ics[ref]]
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
         if desde is not None and k < desde:
             continue
@@ -407,6 +585,8 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             res = _tramo_rapido(_fuentes_del_trozo(circuito, a, b), ics, metodo, h, a, b)
         else:
             tramo = _con_ic(_fuentes_del_trozo(circuito, a, b), ics, f"{circuito.name}@{a}")
+            if branin is not None:
+                tramo = branin.tramo(tramo, a, b)
             res = solve_transient(tramo, _config(metodo, b - a, h, adaptativo, reltol,
                                                  abstol, a, sigue))
         if res.status == TransientStatus.TIMESTEP_TOO_SMALL:
@@ -426,12 +606,18 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
                 f"transitorio {metodo} en el trozo [{a}, {b}] s: {res.status.value} "
                 f"({'; '.join(res.diagnostics[-2:])})")
         salta = 0 if k == 0 else 1          # el primer punto es el último del trozo previo
+        if branin is not None and res.status == TransientStatus.COMPLETED:
+            branin.registra(res, a, b)
         tiempos.extend(a + t for t in res.times[salta:])
         for net, tray in res.node_trajectories.items():
+            if branin is not None and net in branin.internos:
+                continue
             nudos.setdefault(net, []).extend(tray[salta:])
         for ref, tray in res.inductor_currents.items():
             corrientes.setdefault(ref, []).extend(tray[salta:])
         ics = res.estado_final if motor == "rapido" else _estado_final(circuito, res)
+        if branin is not None:
+            ics.update(branin.historias())
         continuacion = getattr(res, "continuation", None)
         if clave is not None:
             SC.guarda(clave, SC.EstadoTran(k, len(limites) - 1, len(tiempos), dict(ics),
@@ -444,11 +630,11 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
 
 
 def _historia_ic(ref: str, v) -> tuple:
-    """La historia de una línea dada como ic: cinco sucesiones de float de la
+    """La historia de una línea dada como ic: cinco sucesiones de números de la
     misma longitud (≥ 1), con los tiempos crecientes."""
     try:
-        cols = tuple(tuple(float(x) for x in col) for col in v)
-    except (TypeError, ValueError):
+        cols = tuple(tuple(_a_decimal(x) for x in col) for col in v)
+    except (TypeError, ValueError, ArithmeticError):
         raise EntradaInvalida(f"ic de {ref}: la historia de una línea es (ts, v1, i1, v2, "
                               "i2)") from None
     if len(cols) != 5 or not cols[0] or len({len(c) for c in cols}) != 1 or \
@@ -482,7 +668,8 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
     vc = {r: v for r, v in ics.items() if tipos.get(r) == "C"}
     il = {r: v for r, v in ics.items() if tipos.get(r) == "L"}
     # líneas ideales (§8.13): su historia de los últimos TD pasa de un trozo al siguiente
-    hist = {r: v for r, v in ics.items() if tipos.get(r) == "Z"}
+    hist = {r: tuple(tuple(float(x) for x in col) for col in v)
+            for r, v in ics.items() if tipos.get(r) == "Z"}
     try:
         inicio = R.estado_inicial(sis, "estado" if ics else "dc", vc, il, float(a), hist)
         inicio = inicio + (hist,)
@@ -745,20 +932,24 @@ def _plantillas_lineas(circuito: Circuit, h: Decimal) -> dict:
         if c.type.upper() == "Z":
             td = c.parameters["TD"].to_base()
             n = int((td / h).to_integral_value(rounding="ROUND_CEILING")) + 1
-            out[c.ref.upper()] = tuple(float(-h * k) for k in range(n, -1, -1))
+            out[c.ref.upper()] = tuple(-h * k for k in range(n, -1, -1))
     return out
 
 
-def _vector(estado: dict, refs: list, plantillas: dict, t_fin: float) -> list:
+def _vector(estado: dict, refs: list, plantillas: dict, t_fin) -> list:
     """El estado del disparo como vector: C/L y, por línea, (v1, i1, v2, i2) en
-    los instantes de su plantilla (interpolando la historia del motor)."""
+    los instantes de su plantilla (interpolando la historia del motor; todo en
+    Decimal: la del motor rápido es de float, exacta al pasar a Decimal)."""
     from academic_core.domain.circuits.mna.rapido import _historia_en
     x = [Decimal(str(estado.get(r, 0))) for r in refs]
+    t_fin = _a_decimal(t_fin)
     for ref, rel in plantillas.items():
         hist = estado.get(ref)
+        if hist is not None:
+            hist = tuple(tuple(_a_decimal(v) for v in col) for col in hist)
         for t in rel:
-            vals = _historia_en(hist, t_fin + t) if hist is not None else (0.0,) * 4
-            x.extend(Decimal(repr(float(v))) for v in vals)
+            vals = _historia_en(hist, t_fin + t) if hist is not None else (Decimal(0),) * 4
+            x.extend(vals)
     return x
 
 
@@ -771,7 +962,7 @@ def _desde_vector(x: list, refs: list, plantillas: dict) -> dict:
         cols = [[], [], [], []]
         for _t in rel:
             for j in range(4):
-                cols[j].append(float(x[k]))
+                cols[j].append(x[k])
                 k += 1
         est[ref] = (tuple(rel), *map(tuple, cols))
     return est
@@ -794,23 +985,21 @@ def estacionario(circuito: Circuit, periodo: Decimal, *, metodo: str = "TR",
     **Líneas ideales** (2026-12-02): su estado es la historia de las ondas en
     el último TD; el disparo la guarda en una rejilla fija de paso h (de
     −(TD + h) a 0 respecto del final del periodo) y la añade a x, cuatro
-    valores (v1, i1, v2, i2) por instante. Solo con el motor rápido, el único
-    que tiene la línea; como es lineal, Φ es afín y Newton acaba en una o dos
-    iteraciones. Si TD no es múltiplo de h, la historia entre puntos se
-    interpola (como hace el propio motor) y TR contra TR/2 acota ese error."""
+    valores (v1, i1, v2, i2) por instante. Con los dos motores (el exacto
+    también con cargas no lineales); con un circuito lineal Φ es afín y Newton
+    acaba en una o dos iteraciones. Si TD no es múltiplo de h, la historia
+    entre puntos se interpola (como hace el propio motor) y TR contra TR/2 acota
+    ese error."""
     from academic_core.domain.circuits.circuits.sim_control import punto
     comprueba_periodico(circuito, periodo)
     refs = sorted(c.ref.upper() for c in circuito.components if c.type.upper() in ("C", "L"))
     hh = periodo / 400 if h is None else h
     plantillas = _plantillas_lineas(circuito, hh)
-    if plantillas and motor != "rapido":
-        raise EntradaInvalida("régimen permanente con líneas ideales: solo el motor rápido "
-                              "las tiene")
     if not refs and not plantillas:
         raise EntradaInvalida("régimen permanente: sin C ni L no hay estado (es resistivo)")
     kw = dict(tstop=periodo, metodo=metodo, h=h, inicio="reposo", motor=motor)
     evaluaciones = [0]
-    t_fin = float(periodo)
+    t_fin = periodo
 
     def phi(x):
         punto("TRAN: disparo", evaluaciones[0])
@@ -896,7 +1085,7 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
         traza.anade("ASSUME", "TRAN", "condición inicial: punto de trabajo previo",
                     motivo="C abiertos y L en corto en t = 0⁻ (§8.5 a)"
                     + (f"; ic pedidas en {sorted(ic)} (UIC)" if ic else ""))
-    motor, motivo = elige_motor(circuito, params.get("motor", "auto"),
+    motor, motivo = elige_motor(circuito, params.get("motor", "auto"), transitorio=True,
                                 rapido_posible=not adapt and metodo in ("BE", "TR"))
     traza.anade("ASSUME", "TRAN", f"motor {motor}", motivo=motivo)
     pss = None
@@ -954,8 +1143,8 @@ def corre_tran(circuito: Circuit, params: dict, traza: Traza) -> tuple:
         refs = sorted(pss["estado"])
         if pss["lineas"]:
             plantillas = _plantillas_lineas(circuito, r1["h"])
-            x0 = _vector({**pss["estado"], **pss["lineas"]}, refs, plantillas, 0.0)
-            x1 = _vector(r1["estado_final"], refs, plantillas, float(tstop))
+            x0 = _vector({**pss["estado"], **pss["lineas"]}, refs, plantillas, Decimal(0))
+            x1 = _vector(r1["estado_final"], refs, plantillas, tstop)
         else:
             x0 = [pss["estado"][r] for r in refs]
             x1 = _estado_de(circuito, r1, refs)
@@ -1040,28 +1229,42 @@ def onda_csv(texto: str, magnitud: str = "V", max_filas: int = MAX_FILAS_CSV) ->
     return {"type": "pwl", "points": tuple(puntos)}
 
 
-def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True) -> tuple:
+def elige_motor(circuito: Circuit, pedido: str, rapido_posible: bool = True, *,
+                transitorio: bool = False) -> tuple:
     """(motor, motivo) para `corre`: "exacto", "rapido" o "auto" (§8.15).
 
     "auto" escoge el rápido si `mna.rapido.conviene` (≥ `UMBRAL_NUDOS` nodos y
     lineal) y el análisis pedido lo admite; si se pide "rapido" y no cabe, se
-    rehúsa (no se cambia de motor en silencio)."""
+    rehúsa (no se cambia de motor en silencio).
+
+    Líneas `Z` (§8.13): desde el 2026-12-02 las tienen los dos motores (el
+    exacto: ABCD en alterna y Branin en transitorio, también con pérdidas y con
+    no lineales). "auto" sigue escogiendo el rápido si puede (lineal, línea sin
+    pérdidas en transitorio, BE/TR de paso fijo) y, si no, el exacto."""
     from academic_core.domain.circuits.mna import rapido as R
     if pedido not in ("auto", "exacto", "rapido"):
         raise EntradaInvalida(f"motor {pedido!r}: auto, exacto o rapido")
     lineas = sorted(c.ref for c in circuito.components if c.type.upper() == "Z")
     if lineas:
-        # §8.13: la línea ideal solo la integra el motor rápido (Branin / ABCD)
-        if pedido == "exacto" or not rapido_posible:
-            raise EntradaInvalida(
-                f"líneas ideales {lineas}: solo el motor rápido las simula (TRAN con BE o "
-                "TR de paso fijo, y AC); el motor exacto no las tiene")
-        try:
-            R.ensambla(circuito)
-        except R.NoSoportado as exc:
-            raise EntradaInvalida(f"líneas ideales {lineas} y {exc}: ningún motor lo "
-                                  "simula") from None
-        return "rapido", f"líneas ideales {lineas}: motor rápido (solo él las tiene)"
+        if pedido == "exacto":
+            return "exacto", f"pedido: motor exacto (líneas {lineas})"
+        no = None
+        if not rapido_posible:
+            no = "el análisis pedido no lo admite (TRAN: BE o TR de paso fijo)"
+        else:
+            try:
+                sis = R.ensambla(circuito)
+                if transitorio and sis.perdidas:
+                    no = f"líneas con pérdidas {sorted(sis.perdidas)} en transitorio"
+            except R.NoSoportado as exc:
+                no = str(exc)
+        if pedido == "rapido":
+            if no is not None:
+                raise EntradaInvalida(f"motor rápido: {no}")
+            return "rapido", f"pedido: motor rápido (líneas {lineas})"
+        if no is None:
+            return "rapido", f"líneas {lineas}: motor rápido (Branin / ABCD en coma flotante)"
+        return "exacto", f"líneas {lineas}: motor exacto ({no} en el rápido)"
     if pedido == "exacto":
         return "exacto", "pedido: motor exacto"
     if pedido == "rapido":
