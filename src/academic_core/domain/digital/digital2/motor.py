@@ -98,11 +98,24 @@ class Puerta:
     tcd: Decimal | None = None   # solo «ventana»: retardo de contaminación
     laxa: bool = False           # solo «ventana»: puerta laxa (lenient)
     od: bool = False             # drenador abierto: donde daría 1 deja la red en Z
+    flanco: str = "asc"          # DL-8, biestables: flanco activo del reloj
+    asincronas: bool = False     # DL-8, biestables: lleva PRE' y CLR' (activas a 0) al final
 
     def __post_init__(self):
         _id(self.id, "la puerta")
-        if self.tipo not in V.PUERTAS + V.TRIESTADO:
+        if self.tipo not in V.PUERTAS + V.TRIESTADO + tuple(V.BIESTABLES):
             raise _bad(f"tipo «{self.tipo}» desconocido")
+        if self.tipo in V.BIESTABLES:
+            n = len(V.BIESTABLES[self.tipo]) + 1 + (2 if self.asincronas else 0)
+            if len(self.entradas) != n:
+                raise _bad(f"{self.id}: un {self.tipo} lleva {n} entradas (datos, CLK"
+                           + (", PRE', CLR')" if self.asincronas else ")"))
+            if self.flanco not in V.FLANCOS:
+                raise _bad(f"{self.id}: flanco «{self.flanco}» (asc o desc)")
+            if self.modelo != "inercial":
+                raise _bad(f"{self.id}: un biestable solo admite el modelo inercial")
+        elif self.flanco != "asc" or self.asincronas:
+            raise _bad(f"{self.id}: flanco y asíncronas son solo de biestables")
         if self.tipo in V.TRIESTADO and len(self.entradas) != 2:
             raise _bad(f"{self.id}: un buffer de tres estados lleva (dato, habilitación)")
         object.__setattr__(self, "entradas", tuple(_id(e, "la red") for e in self.entradas))
@@ -124,7 +137,13 @@ class Puerta:
         if self.od and self.tipo not in V.PUERTAS:
             raise _bad(f"{self.id}: el drenador abierto es para puertas, no para {self.tipo}")
 
+    @property
+    def es_biestable(self) -> bool:
+        return self.tipo in V.BIESTABLES
+
     def evaluar(self, ins) -> str:
+        if self.es_biestable:
+            raise _bad(f"{self.id}: un biestable tiene estado; lo evalúa el simulador")
         if self.tipo in V.TRIESTADO:
             return V.triestado(self.tipo, *ins)
         v = V.puerta(self.tipo, ins)
@@ -315,6 +334,7 @@ class Simulador:
         self._cambios: dict[str, list[tuple[Decimal, str]]] = {r: [] for r in circuito.redes}
         self._ultimo: dict[str, Decimal] = {}                    # red → instante de su último cambio
         self._iniciado = False
+        self._reloj_antes: dict[str, str] = {}                   # biestable → reloj que vio
 
     # -- cola --------------------------------------------------------------------------------
     def _programar(self, t: Decimal, conductor: str, v: str,
@@ -374,7 +394,41 @@ class Simulador:
             return p.evaluar(ins)
         return "X"
 
+    def _biestable(self, p: Puerta) -> None:
+        """DL-8. Un biestable mira su reloj y sus asíncronas en cada cambio de entrada; si
+        no hay flanco ni asíncrona activa, no hace nada (un cambio de dato entre flancos no
+        anula el cambio de Q ya programado). En el flanco, Q⁺ se calcula con los datos y Q
+        de este instante (``valores.biestable``); si un dato cambió **en este mismo
+        instante** antes que el reloj (violación de setup con retardo nulo), Q⁺ es ``X``.
+        El cambio se programa a ``ahora + retardo`` y anula lo pendiente posterior."""
+        nd = len(V.BIESTABLES[p.tipo])
+        datos = tuple(self.valor[r] for r in p.entradas[:nd])
+        rel = p.entradas[nd]
+        clk = self.valor[rel]
+        antes = self._reloj_antes.get(p.id, clk)
+        self._reloj_antes[p.id] = clk
+        pre, clr = ((self.valor[p.entradas[nd + 1]], self.valor[p.entradas[nd + 2]])
+                    if p.asincronas else ("1", "1"))
+        q = self._proyectado(p.id)
+        asinc = pre != "1" or clr != "1"
+        if not asinc and antes == clk:
+            return
+        nuevo = V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
+        if (not asinc and nuevo in "01" and antes != clk
+                and any(self._ultimo.get(r) == self.ahora for r in p.entradas[:nd])
+                and nuevo != V.biestable(p.tipo, q, datos, clk, clk, pre, clr, p.flanco)):
+            nuevo = "X"
+        if nuevo == q:
+            return
+        t = self.ahora + p.retardo(nuevo)
+        self._anular(p.id, desde=t)
+        if nuevo != self._proyectado(p.id):
+            self._programar(t, p.id, nuevo, datos + (clk,))
+
     def _reevaluar(self, p: Puerta, red: str | None = None) -> None:
+        if p.es_biestable:
+            self._biestable(p)
+            return
         if p.modelo == "ventana" and red is not None:
             self._ventana(p, red)
             return
@@ -511,7 +565,8 @@ def circuito_a_dict(c: Circuito) -> dict:
         "pullups": sorted(c.pullups),
         "puertas": [{"id": p.id, "tipo": p.tipo, "entradas": list(p.entradas), "salida": p.salida,
                      "tplh": T(p.tplh), "tphl": T(p.tphl), "modelo": p.modelo, "tcd": T(p.tcd),
-                     "laxa": p.laxa, "od": p.od} for p in sorted(c.puertas.values(), key=lambda p: p.id)],
+                     "laxa": p.laxa, "od": p.od, **({"flanco": p.flanco, "asincronas": p.asincronas}
+                                                    if p.es_biestable else {})} for p in sorted(c.puertas.values(), key=lambda p: p.id)],
         "estimulos": [{"id": e.id, "red": e.red, "cambios": [[T(t), v] for t, v in e.cambios]}
                       for e in sorted(c.estimulos.values(), key=lambda e: e.id)],
     }
@@ -540,7 +595,8 @@ def circuito_desde_json(texto: str) -> Circuito:
             c.pullup(r)
         for p in d["puertas"]:
             c.puerta(Puerta(p["id"], p["tipo"], tuple(p["entradas"]), p["salida"], p["tplh"],
-                            p["tphl"], p["modelo"], p["tcd"], bool(p["laxa"]), bool(p["od"])))
+                            p["tphl"], p["modelo"], p["tcd"], bool(p["laxa"]), bool(p["od"]),
+                            p.get("flanco", "asc"), bool(p.get("asincronas", False))))
         for e in d["estimulos"]:
             c.estimulo(Estimulo(e["id"], e["red"], tuple((t, v) for t, v in e["cambios"])))
     except (KeyError, TypeError, AttributeError) as exc:

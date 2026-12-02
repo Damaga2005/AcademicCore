@@ -7,6 +7,7 @@ Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
 - 2009, Tutorial 7 «Finite State Machines» (solución): casos ``T07-*``.
 - 2017, *Finite State Machines Worksheet* (L06) con respuestas manuscritas: ``W17FSM-*``.
 - 2017, *Sequential Logic Worksheet* (L05) con respuestas manuscritas: ``W17SEQ-*``.
+- 2009, Quiz 2 (solución): casos ``Q09B-*`` (cerradura P3b y P1.D).
 
 Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
 esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
@@ -24,6 +25,7 @@ from academic_core.domain.digital.boolean.parse import parse_expr
 from academic_core.domain.digital.seq import bloques as BL
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq import fsm as F
+from academic_core.domain.digital.seq import plantillas as PL
 from academic_core.domain.digital.seq import sintesis as S
 from academic_core.domain.digital.seq import temporizacion as T
 
@@ -400,6 +402,59 @@ def c_w17seq_p5d():
     return D(1180), T.analizar(red).periodo_minimo
 
 
+# --- 2009 Quiz 2 (solución) ---------------------------------------------------------
+
+
+def _q09b_cerradura():
+    """Quiz 2 P3 (2009): tabla S1 S0 B → S1' S0' U completada en la solución (en rojo)."""
+    return F.desde_tabla("moore", ["B"], ["U"], ["00", "01", "10", "11"], "00",
+                         {"00": ["11", "00"], "01": ["11", "10"], "10": ["01", "00"],
+                          "11": ["11", "10"]},
+                         {"00": "0", "01": "1", "10": "0", "11": "0"})
+
+
+def _q09b_red(tcd_rom="0"):
+    """Figura de P3: registro de 2 bits (tcd 0.5, tpd 3.5, ts 1.0, th 0.6) y ROM tpd 7.5 con
+    tcd «?». Para E y F el enunciado da por cumplida la disciplina (hold incluido), así que
+    se pone el tcd de la ROM en 0.1 (respuesta oficial de D; el periodo y el setup de B no
+    dependen de él); con tcd 0 el hold falla y el motor no da periodo (prueba aparte)."""
+    regs = [T.registro(f"S{k}", "0.5", "3.5", "1.0", "0.6") for k in range(2)]
+    return T.crear_red(regs + [T.combinacional("ROM", tcd_rom, "7.5")], ["B"], ["U"],
+                       [("B", "ROM"), ("S0", "ROM"), ("S1", "ROM"), ("ROM", "S0"),
+                        ("ROM", "S1"), ("ROM", "U")])
+
+
+def c_q09b_p1d():
+    return 64, F.cota_estados([4, 4, 4])
+
+
+def c_q09b_p3a():
+    return ["0 1 0"], F.secuencias_desde_cualquier_estado(_q09b_cerradura(), 3, "1")
+
+
+def c_q09b_p3b():
+    # Especificación: U = 1 si y solo si las 3 últimas pulsaciones son 010 (con solapamiento).
+    # El motor genera la máquina con la plantilla; se compara con la tabla oficial.
+    return None, F.distinguir(PL.detector_secuencia("010", True, "moore"), _q09b_cerradura())
+
+
+def c_q09b_p3c():
+    m = _q09b_cerradura()
+    return 24, F.tamano_rom(F.bits_estado(len(m.estados)), len(m.entradas), len(m.salidas))[2]
+
+
+def c_q09b_p3d():
+    return D("0.1"), T.tcd_minimo(_q09b_red(), "ROM")
+
+
+def c_q09b_p3e():
+    return D(12), T.analizar(_q09b_red("0.1")).periodo_minimo
+
+
+def c_q09b_p3f():
+    return D("8.5"), T.analizar(_q09b_red("0.1")).setup_entrada
+
+
 CASOS = {
     "T07-P2B": c_t07_p2b, "T07-P2C": c_t07_p2c, "T07-P3A": c_t07_p3a, "T07-P3B": c_t07_p3b,
     "T07-P5B": c_t07_p5b, "T07-P6A": c_t07_p6a, "T07-P6B": c_t07_p6b, "T07-P7A": c_t07_p7a,
@@ -415,6 +470,9 @@ CASOS = {
     "W17SEQ-P2D": c_w17seq_p2d, "W17SEQ-P4A": c_w17seq_p4a, "W17SEQ-P4B": c_w17seq_p4b,
     "W17SEQ-P4C": c_w17seq_p4c, "W17SEQ-P4D": c_w17seq_p4d, "W17SEQ-P5A": c_w17seq_p5a,
     "W17SEQ-P5B": c_w17seq_p5b, "W17SEQ-P5C": c_w17seq_p5c, "W17SEQ-P5D": c_w17seq_p5d,
+    "Q09B-P1D": c_q09b_p1d, "Q09B-P3A": c_q09b_p3a, "Q09B-P3B": c_q09b_p3b,
+    "Q09B-P3C": c_q09b_p3c, "Q09B-P3D": c_q09b_p3d, "Q09B-P3E": c_q09b_p3e,
+    "Q09B-P3F": c_q09b_p3f,
 }
 DL8_IDS = list(CASOS)
 
@@ -423,3 +481,9 @@ DL8_IDS = list(CASOS)
 def test_caso_oficial(cid):
     oficial, motor = CASOS[cid]()
     assert motor == oficial, f"{cid}: oficial {oficial!r}, motor {motor!r}"
+
+
+def test_q09b_sin_tcd_de_rom_no_hay_periodo():
+    """Con tcd de la ROM 0 el hold 0.5 + 0 ≥ 0.6 falla: el motor no inventa un periodo."""
+    i = T.analizar(_q09b_red("0"))
+    assert i.periodo_minimo is None and not i.hold_ok

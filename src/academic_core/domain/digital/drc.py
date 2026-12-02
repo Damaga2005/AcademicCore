@@ -21,8 +21,8 @@ DRC-02    Salida de puerta sin uso                      aviso       hecha (DL-3)
 DRC-02b   Entrada (INPUT) o constante que no alimenta   aviso       hecha (sustituta)
           nada
 DRC-03    Dos fuentes en el mismo pin (cortocircuito)   error       hecha
-DRC-04    Bucle combinacional                           error       hecha (no hay
-                                                                    elementos de memoria)
+DRC-04    Bucle combinacional                           error       hecha (un biestable
+                                                                    rompe el bucle, DL-8)
 DRC-05    Entrada sin estímulo válido                   aviso       hecha
 DRC-06    Fan-out mayor que N                           aviso       hecha (N = 8)
 DRC-07    Nombre no válido / referencia inexistente     error       hecha
@@ -40,6 +40,9 @@ DRC-11    Pin fuera del rango de la puerta / tipo       error       hecha (extra
 DRC-13    Tres estados (``BUFIF1``/``BUFIF0``), bus     info        DL-5: el circuito solo se
           (``BUS``), drenador abierto o pull-up                     simula en el motor ampliado
                                                                     (no define una función 0/1)
+DRC-14    Biestables (``DFF``, ``TFF``, ``JKFF``,       info        DL-8: el circuito tiene
+          ``SRFF``)                                                 estado; solo lo simula el
+                                                                    motor ampliado
 ========  ============================================  ==========  ==================
 """
 
@@ -62,6 +65,22 @@ TRISTATE = ("BUFIF1", "BUFIF0")
 BUS = "BUS"
 #: DL-5: resistencia de pull-up (un pin, el de la red que sube a 1 cuando nadie la fija).
 PULLUP = "PULLUP"
+#: DL-8: biestables por flanco → pines de dato. Detrás van CLK y, con ``asincronas``, PRE'
+#: y CLR' (activas a 0). Atributos: ``flanco`` (asc/desc), ``inicial`` (0/1, por defecto 0).
+FLIPFLOPS = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R")}
+FLANCOS = ("asc", "desc")
+
+
+def pines_biestable(e: Mapping) -> tuple[str, ...]:
+    """Nombres de los pines de entrada de un biestable, en orden."""
+    return FLIPFLOPS[e["type"]] + ("CLK",) + (("PRE'", "CLR'") if e.get("asincronas") is True
+                                               else ())
+
+
+def secuenciales(elements: Mapping[str, Mapping]) -> list[str]:
+    """Biestables del diseño (DL-8): con ellos no hay función 0/1 de las entradas."""
+    return sorted(k for k, e in elements.items() if isinstance(e, Mapping)
+                  and e.get("type") in FLIPFLOPS)
 
 
 def comparte_red(e) -> bool:
@@ -84,7 +103,7 @@ _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
 _ORDER = {"error": 0, "aviso": 1, "info": 2}
 #: Reglas que DL-0 sabe comprobar (las no aplicables están documentadas arriba).
 RULES = ("DRC-01", "DRC-02", "DRC-02b", "DRC-03", "DRC-04", "DRC-05", "DRC-06", "DRC-07",
-         "DRC-09", "DRC-10", "DRC-11", "DRC-13")
+         "DRC-09", "DRC-10", "DRC-11", "DRC-13", "DRC-14")
 NOT_APPLICABLE = {"DRC-08": "los buses se aplanan bit a bit antes del DRC; la anchura "
                               "se comprueba en domain/digital/esquema.py"}
 
@@ -153,6 +172,19 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                              "un buffer de tres estados tiene dato y habilitación"
                              if kind in TRISTATE else "un bus une de 2 a 64 salidas"))
                 continue
+            gates[eid] = (kind, n)
+            pins[eid] = n
+        elif kind in FLIPFLOPS:
+            mal = [k for k, ok in (("asincronas", isinstance(e.get("asincronas", False), bool)),
+                                   ("flanco", e.get("flanco", "asc") in FLANCOS),
+                                   ("inicial", e.get("inicial", 0) in (0, 1)
+                                    and not isinstance(e.get("inicial", 0), bool)))
+                   if not ok]
+            if mal:
+                add(Hallazgo("error", "DRC-11", str(eid), f"{kind} con {', '.join(mal)} no válido",
+                             "flanco asc o desc, inicial 0 o 1, asíncronas sí o no"))
+                continue
+            n = len(pines_biestable(e))
             gates[eid] = (kind, n)
             pins[eid] = n
         elif kind in (OUTPUT, PULLUP):
@@ -229,7 +261,7 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                                  "solo salidas de tres estados o de drenador abierto pueden "
                                  "compartir una red"))
             continue
-        if kind in TRISTATE:
+        if kind in TRISTATE or kind in FLIPFLOPS:
             continue
         reps = sorted({s for s in conn if conn.count(s) > 1})
         if kind in ("NAND", "NOR") and len(conn) == n and len(set(conn)) == 1:
@@ -274,13 +306,14 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
     # DRC-04: bucle combinacional (Tarjan iterativo sobre puertas)
     succ: dict[str, list[str]] = {g: [] for g in gates}
     for (d, _p), s in src_of.items():
-        if s in gates and d in gates:
+        if s in gates and d in gates and gates[s][0] not in FLIPFLOPS \
+                and gates[d][0] not in FLIPFLOPS:
             succ[s].append(d)
     for comp in _sccs(succ):
         if len(comp) > 1 or comp[0] in succ[comp[0]]:
             add(Hallazgo("error", "DRC-04", comp[0],
                          "bucle combinacional entre " + ", ".join(comp),
-                         "rompe la realimentación (no hay biestables hasta DL-8)"))
+                         "rompe la realimentación con un biestable (DFF, TFF, JKFF o SRFF)"))
 
     tres = cinco_valores(elements)
     if tres:
@@ -289,9 +322,16 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
                      "simúlalo en «Temporización» (motor ampliado); la tabla de verdad, la "
                      "equivalencia y el motor certificado no lo admiten"))
 
+    seq = secuenciales(elements)
+    if seq:
+        add(Hallazgo("info", "DRC-14", seq[0], f"biestables en {', '.join(seq[:6])}: el "
+                     "circuito tiene estado y no define una función de las entradas",
+                     "simúlalo en «Temporización» o en el modo en vivo (motor ampliado); la tabla "
+                     "de verdad, la equivalencia combinacional y el motor certificado no lo admiten"))
+
     # DRC-10 (semántico): con el diseño sin errores, cada puerta se traduce a expresión
     # y se mira su tabla: salida constante, o igual a una entrada (o a su negación).
-    if not any(h.gravedad == "error" for h in out) and gates and not tres:
+    if not any(h.gravedad == "error" for h in out) and gates and not tres and not seq:
         out.extend(_redundancias(elements, src_of, gates,
                                  {h.elemento for h in out if h.regla in ("DRC-09", "DRC-10")}))
 

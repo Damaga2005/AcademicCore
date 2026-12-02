@@ -31,12 +31,15 @@ from academic_core.ui.canvas import Bounds, SpatialIndex, orthogonal
 from academic_core.ui.canvas.geometry import Point
 
 GATES = ("NOT", "AND", "OR", "XOR", "XNOR", "NAND", "NOR", *E.TRISTATE)
+FLIPFLOPS = tuple(E.FLIPFLOPS)
 
 
 def tamano_local(e: dict) -> tuple[float, float]:
     t = e["type"]
     if t in GATES:
         return 4.0, float(e["n"] + 1)
+    if t in FLIPFLOPS:
+        return 4.0, float(E.num_pines(e) + 1)
     if t in ("CONST0", "CONST1"):
         return 2.0, 2.0
     if t == E.LABEL:
@@ -75,7 +78,7 @@ def caja(e: dict) -> Bounds:
 def pines_locales(e: dict) -> list[Point]:
     t = e["type"]
     _w, h = tamano_local(e)
-    if t in GATES or t == E.JOIN:
+    if t in GATES or t in FLIPFLOPS or t == E.JOIN:
         return [(0.0, p + 1.0) for p in range(E.num_pines(e))]
     if t in ("OUTPUT", E.LABEL, E.SPLIT, E.PULLUP):
         return [(0.0, h / 2)]

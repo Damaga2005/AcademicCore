@@ -23,7 +23,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from academic_core.domain.digital.boolean.expr import VAR_RE, BoolExpr, Const, evaluate
+from academic_core.domain.digital.boolean.expr import VAR_RE, BoolExpr, Const, evaluate, to_text
 from academic_core.domain.digital.boolean.qm import quine_mccluskey
 from academic_core.domain.digital.seq import biestables as B
 from academic_core.domain.digital.seq import circuito as C
@@ -175,7 +175,7 @@ def sintetizar(m: FSM, codificacion="binario", biestable: str = "D",
         ecuaciones[f] = r.minima.expr
         pasos.append(f"{f} = Σm({', '.join(map(str, sorted(unos[f])))})"
                      + (f" + d({', '.join(map(str, sorted(indif[f] - unos[f])))})" if indif[f] - unos[f] else "")
-                     + f" → {r.minima.expr}")
+                     + f" → {ecuacion_texto(r.minima.expr)}")
     return SintesisFSM(m, tipo, cod, bits, no_usados, filas, ecuaciones, minimos,
                        {f: frozenset(v) for f, v in unos.items()},
                        {f: frozenset(v - unos[f]) for f, v in indif.items()}, variables, pasos)
@@ -267,4 +267,4 @@ def recuperacion(s: SintesisFSM) -> list[Recuperacion]:
 
 
 def ecuacion_texto(e: BoolExpr) -> str:
-    return "0" if e == Const(0) else str(e)
+    return "0" if e == Const(0) else to_text(e)

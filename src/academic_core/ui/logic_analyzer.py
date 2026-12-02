@@ -262,6 +262,10 @@ class LogicAnalyzerPanel(QWidget):
         self.calc.enviar_bits.connect(self._bits_al_circuito)
         self.calc.enviar_expr.connect(self._expr_al_algebra)
         self.tabs.addTab(self.calc, "Calculadoras")
+        from academic_core.ui.digital_seq_view import DigitalSeqView
+        self.secuencial = DigitalSeqView()
+        self.secuencial.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.secuencial, "Secuencial")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture

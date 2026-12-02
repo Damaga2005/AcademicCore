@@ -1,0 +1,808 @@
+# SPDX-License-Identifier: MIT
+"""Pestaña «Secuencial» del laboratorio digital (DL-8, §8).
+
+Vista pura sobre ``application.digital_seq``:
+
+- **Editor de diagramas de estados** (:class:`DiagramaEstados`): herramientas Mover,
+  Estado, Arco y Borrar; doble clic en un estado para nombre, salida Moore e inicial;
+  el estado activo de la simulación se resalta con el color de acento del tema.
+- **Tabla** editable (texto de ``seq.texto``) sincronizada con el diagrama en los dos
+  sentidos, y el diagnóstico de buena forma (falla cerrado: un diagrama mal formado no se
+  minimiza, sintetiza ni simula).
+- **Minimización**, **Síntesis** (con «Abrir circuito en el editor» y «Muéstrame por
+  qué»), **Simulación** (paso a paso sobre el diagrama y cronograma), **Equivalencia** y
+  **Bloques** (contador asíncrono con cronograma, biestables y maestro-esclavo, FIFO,
+  metaestabilidad).
+"""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QSplitter,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from academic_core.application import digital_seq as Q
+from academic_core.domain.digital.seq.texto import a_texto, desde_texto
+from academic_core.errors import AcademicCoreError, ValidationError
+from academic_core.ui.theme import current_tokens
+
+RADIO = 26
+
+
+def _msg(exc: AcademicCoreError) -> str:
+    return exc.message.split(": ", 1)[-1]
+
+
+def _mono(w: QWidget) -> QWidget:
+    w.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+    return w
+
+
+def _texto(nombre: str, solo_lectura: bool = True) -> QPlainTextEdit:
+    t = _mono(QPlainTextEdit())
+    t.setReadOnly(solo_lectura)
+    t.setAccessibleName(nombre)
+    return t
+
+
+# -- editor de diagramas ----------------------------------------------------------------------
+class DiagramaEstados(QWidget):
+    """Lienzo del diagrama de estados. Solo dibuja y edita ``self.diagrama`` (los datos y
+    sus reglas son de ``application.digital_seq.Diagrama``)."""
+
+    cambiado = Signal()
+    aviso = Signal(str)
+    HERRAMIENTAS = (("mover", "Mover"), ("estado", "Estado"), ("arco", "Arco"), ("borrar", "Borrar"))
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.diagrama = Q.Diagrama()
+        self.herramienta = "mover"
+        self.activo: str | None = None
+        self.arco_resaltado: tuple | None = None
+        self._origen: str | None = None
+        self._arrastre: str | None = None
+        self.setMinimumSize(360, 300)
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName("Diagrama de estados")
+
+    # geometría
+    def estado_en(self, p: QPointF) -> str | None:
+        for e, v in reversed(list(self.diagrama.estados.items())):
+            if math.hypot(p.x() - v["x"], p.y() - v["y"]) <= RADIO:
+                return e
+        return None
+
+    def _centro(self, e: str) -> QPointF:
+        v = self.diagrama.estados[e]
+        return QPointF(v["x"], v["y"])
+
+    def _grupos(self) -> dict:
+        g: dict = {}
+        for k, a in enumerate(self.diagrama.arcos):
+            g.setdefault((a["origen"], a["destino"]), []).append(k)
+        return g
+
+    def _etiqueta(self, idx: list[int]) -> str:
+        partes = []
+        for k in idx:
+            a = self.diagrama.arcos[k]
+            c = a["condicion"] or "—"
+            partes.append(f"{c}/{a['salida']}" if self.diagrama.tipo == "mealy" else c)
+        return ", ".join(partes)
+
+    def _geometria_arco(self, o: str, d: str):
+        """(camino, punto de la etiqueta, punta, dirección de la punta)."""
+        if o == d:
+            c = self._centro(o)
+            p0 = c + QPointF(-RADIO * 0.6, -RADIO * 0.8)
+            p1 = c + QPointF(RADIO * 0.6, -RADIO * 0.8)
+            path = QPainterPath(p0)
+            path.cubicTo(c + QPointF(-RADIO * 1.6, -RADIO * 3), c + QPointF(RADIO * 1.6, -RADIO * 3), p1)
+            return path, c + QPointF(0, -RADIO * 2.5), p1, QPointF(0.4, 1)
+        a, b = self._centro(o), self._centro(d)
+        dx, dy = b.x() - a.x(), b.y() - a.y()
+        n = math.hypot(dx, dy) or 1.0
+        ux, uy = dx / n, dy / n
+        doble = any(x["origen"] == d and x["destino"] == o for x in self.diagrama.arcos)
+        off = 18.0 if doble else 0.0
+        nx, ny = -uy * off, ux * off
+        p0 = QPointF(a.x() + ux * RADIO + nx * 0.5, a.y() + uy * RADIO + ny * 0.5)
+        p1 = QPointF(b.x() - ux * RADIO + nx * 0.5, b.y() - uy * RADIO + ny * 0.5)
+        ctrl = QPointF((a.x() + b.x()) / 2 + nx, (a.y() + b.y()) / 2 + ny)
+        path = QPainterPath(p0)
+        path.quadTo(ctrl, p1)
+        mid = path.pointAtPercent(0.5)
+        return path, mid + QPointF(nx * 0.4, ny * 0.4), p1, QPointF(p1.x() - ctrl.x(), p1.y() - ctrl.y())
+
+    def paintEvent(self, _e) -> None:
+        tk = current_tokens()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(self.rect(), QColor(tk.card))
+        ink = QColor(tk.ink)
+        acento = QColor(tk.accent)
+        for (o, d), idx in self._grupos().items():
+            if o not in self.diagrama.estados or d not in self.diagrama.estados:
+                continue
+            path, lab, punta, dirv = self._geometria_arco(o, d)
+            res = self.arco_resaltado == (o, d)
+            p.setPen(QPen(acento if res else ink, 2.2 if res else 1.2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+            n = math.hypot(dirv.x(), dirv.y()) or 1.0
+            ux, uy = dirv.x() / n, dirv.y() / n
+            flecha = QPainterPath(punta)
+            flecha.lineTo(punta.x() - 9 * ux - 4 * uy, punta.y() - 9 * uy + 4 * ux)
+            flecha.lineTo(punta.x() - 9 * ux + 4 * uy, punta.y() - 9 * uy - 4 * ux)
+            flecha.closeSubpath()
+            p.setBrush(acento if res else ink)
+            p.drawPath(flecha)
+            p.setPen(QPen(ink, 1))
+            txt = self._etiqueta(idx)
+            ancho = p.fontMetrics().horizontalAdvance(txt) + 6
+            r = QRectF(lab.x() - ancho / 2, lab.y() - 9, ancho, 18)
+            p.fillRect(r, QColor(tk.card))
+            p.drawText(r, Qt.AlignmentFlag.AlignCenter, txt)
+        for e, v in self.diagrama.estados.items():
+            c = QPointF(v["x"], v["y"])
+            act = e == self.activo
+            p.setPen(QPen(acento if act else ink, 3 if act else 1.4))
+            p.setBrush(QColor(tk.accent_soft) if act else QColor(tk.field))
+            p.drawEllipse(c, RADIO, RADIO)
+            if e == self.diagrama.inicial:
+                p.drawEllipse(c, RADIO - 4, RADIO - 4)
+                p.setPen(QPen(ink, 1.4))
+                p.drawLine(c + QPointF(-RADIO - 22, 0), c + QPointF(-RADIO, 0))
+            p.setPen(QPen(ink, 1))
+            txt = e if self.diagrama.tipo == "mealy" else f"{e}\n{v.get('salida', '')}"
+            p.drawText(QRectF(c.x() - RADIO, c.y() - RADIO, 2 * RADIO, 2 * RADIO),
+                       Qt.AlignmentFlag.AlignCenter, txt)
+        if self._origen:
+            p.setPen(QPen(acento, 2, Qt.PenStyle.DashLine))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(self._centro(self._origen), RADIO + 5, RADIO + 5)
+        p.end()
+
+    # ratón
+    def mousePressEvent(self, ev) -> None:
+        pos = ev.position()
+        e = self.estado_en(pos)
+        try:
+            if self.herramienta == "estado" and e is None:
+                self.diagrama.nuevo_estado(int(pos.x()), int(pos.y()))
+                self.cambiado.emit()
+            elif self.herramienta == "arco" and e is not None:
+                if self._origen is None:
+                    self._origen = e
+                    self.aviso.emit(f"Origen {e}: ahora el destino.")
+                else:
+                    self.pedir_arco(self._origen, e)
+                    self._origen = None
+            elif self.herramienta == "borrar":
+                if e is not None:
+                    self.diagrama.borrar_estado(e)
+                    self.cambiado.emit()
+                else:
+                    self._borrar_arco_cerca(pos)
+            elif self.herramienta == "mover" and e is not None:
+                self._arrastre = e
+        except AcademicCoreError as exc:
+            self.aviso.emit(_msg(exc))
+        self.update()
+
+    def mouseMoveEvent(self, ev) -> None:
+        if self._arrastre and self._arrastre in self.diagrama.estados:
+            pos = ev.position()
+            self.diagrama.estados[self._arrastre].update(
+                x=int(max(RADIO, min(self.width() - RADIO, pos.x()))),
+                y=int(max(RADIO, min(self.height() - RADIO, pos.y()))))
+            self.update()
+
+    def mouseReleaseEvent(self, _ev) -> None:
+        if self._arrastre:
+            self._arrastre = None
+            self.cambiado.emit()
+
+    def mouseDoubleClickEvent(self, ev) -> None:
+        e = self.estado_en(ev.position())
+        if e is not None:
+            self.editar_estado(e)
+
+    def _borrar_arco_cerca(self, pos: QPointF) -> None:
+        mejor, dist = None, 14.0
+        for (o, d), idx in self._grupos().items():
+            if o in self.diagrama.estados and d in self.diagrama.estados:
+                _path, lab, _, _ = self._geometria_arco(o, d)
+                dd = math.hypot(lab.x() - pos.x(), lab.y() - pos.y())
+                if dd < dist:
+                    mejor, dist = idx, dd
+        if mejor:
+            self.diagrama.arcos = [a for k, a in enumerate(self.diagrama.arcos) if k not in mejor]
+            self.cambiado.emit()
+
+    def pedir_arco(self, o: str, d: str) -> None:
+        g = self.diagrama
+        if g.entradas:
+            cond, ok = QInputDialog.getText(self, "Arco", f"Condición {o} → {d} sobre "
+                                            f"{' '.join(g.entradas)} (0, 1 o -)",
+                                            text="-" * len(g.entradas))
+            if not ok:
+                return
+        else:
+            cond = ""
+        sal = None
+        if g.tipo == "mealy":
+            sal, ok = QInputDialog.getText(self, "Arco", f"Salida {' '.join(g.salidas)}",
+                                           text="0" * len(g.salidas))
+            if not ok:
+                return
+        g.nuevo_arco(o, d, cond, sal)
+        self.cambiado.emit()
+
+    def editar_estado(self, e: str) -> None:
+        from academic_core.ui.dialogs import prompt_form
+        v = self.diagrama.estados[e]
+        campos = [("nombre", "Nombre", e, "text")]
+        if self.diagrama.tipo == "moore":
+            campos.append(("salida", f"Salida ({' '.join(self.diagrama.salidas)})",
+                           v.get("salida", ""), "text"))
+        campos.append(("inicial", "Estado inicial", [("No", "no"), ("Sí", "si")]
+                       if self.diagrama.inicial != e else [("Sí", "si"), ("No", "no")], "combo"))
+        got = prompt_form(self, f"Estado {e}", campos, primary="Aplicar")
+        if not got:
+            return
+        try:
+            nuevo = str(got["nombre"]).strip()
+            self.diagrama.renombrar(e, nuevo)
+            if "salida" in got:
+                self.diagrama.estados[nuevo]["salida"] = str(got["salida"]).replace(" ", "")
+            if got["inicial"] == "si":
+                self.diagrama.inicial = nuevo
+        except AcademicCoreError as exc:
+            self.aviso.emit(_msg(exc))
+        self.cambiado.emit()
+        self.update()
+
+
+# -- cronograma ----------------------------------------------------------------------------------
+class Cronograma(QWidget):
+    """Señales por ciclo (``poner_ciclos``) o por instantes (``poner_tiempos``): 0/1 como
+    escalones; un texto (el estado) como cajas con el nombre."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.ciclos: list = []
+        self.tiempos: list = []
+        self.fin = 1
+        self.setMinimumHeight(140)
+        self.setAccessibleName("Cronograma")
+
+    def poner_ciclos(self, senales: list) -> None:
+        self.ciclos, self.tiempos = list(senales), []
+        self.setMinimumHeight(28 * len(self.ciclos) + 20)
+        self.update()
+
+    def poner_tiempos(self, senales: list, fin) -> None:
+        self.tiempos, self.ciclos = list(senales), []
+        self.fin = fin or 1
+        self.setMinimumHeight(28 * len(self.tiempos) + 20)
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        tk = current_tokens()
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor(tk.card))
+        ink = QColor(tk.ink)
+        p.setPen(QPen(ink, 1.2))
+        x0, w = 70.0, max(10.0, self.width() - 80.0)
+        filas = self.ciclos or self.tiempos
+        for k, (nombre, vals) in enumerate(filas):
+            y = 12 + 28 * k
+            p.drawText(QRectF(2, y, x0 - 6, 20), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                       str(nombre))
+            if self.ciclos:
+                n = max(1, len(vals))
+                dx = w / n
+                for i, v in enumerate(vals):
+                    xa, xb = x0 + i * dx, x0 + (i + 1) * dx
+                    if isinstance(v, str):
+                        p.drawRect(QRectF(xa, y + 2, dx, 16))
+                        p.drawText(QRectF(xa, y + 2, dx, 16), Qt.AlignmentFlag.AlignCenter, v)
+                    else:
+                        yy = y + (2 if v else 18)
+                        p.drawLine(QPointF(xa, yy), QPointF(xb, yy))
+                        if i and not isinstance(vals[i - 1], str) and vals[i - 1] != v:
+                            p.drawLine(QPointF(xa, y + 2), QPointF(xa, y + 18))
+            else:
+                esc = w / float(self.fin)
+                v, t_prev = 0, 0.0
+                for t, nv in vals:
+                    xt = x0 + float(t) * esc
+                    yy = y + (2 if v else 18)
+                    p.drawLine(QPointF(x0 + t_prev * esc, yy), QPointF(xt, yy))
+                    if nv != v:
+                        p.drawLine(QPointF(xt, y + 2), QPointF(xt, y + 18))
+                    v, t_prev = nv, float(t)
+                yy = y + (2 if v else 18)
+                p.drawLine(QPointF(x0 + t_prev * esc, yy), QPointF(x0 + w, yy))
+        p.end()
+
+
+# -- vista ---------------------------------------------------------------------------------------
+class DigitalSeqView(QWidget):
+    abrir_en_editor = Signal(object)        # DigitalDesign
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._sint: Q.SintesisVista | None = None
+        self._sim: Q.SimulacionVista | None = None
+        raiz = QVBoxLayout(self)
+        barra = QHBoxLayout()
+        self.plantilla = QComboBox()
+        self.plantilla.setAccessibleName("Plantilla de FSM")
+        self.plantilla.addItems(Q.plantillas())
+        b_pl = QPushButton("Cargar plantilla")
+        b_pl.clicked.connect(self.cargar_plantilla)
+        self.tipo = QComboBox()
+        self.tipo.addItem("Moore", "moore")
+        self.tipo.addItem("Mealy", "mealy")
+        self.tipo.setAccessibleName("Tipo de máquina")
+        self.ent = QLineEdit("X")
+        self.ent.setAccessibleName("Entradas")
+        self.sal = QLineEdit("Y")
+        self.sal.setAccessibleName("Salidas")
+        b_nueva = QPushButton("Nueva máquina")
+        b_nueva.clicked.connect(self.nueva)
+        b_guardar = QPushButton("Guardar…")
+        b_guardar.clicked.connect(self._guardar)
+        b_abrir = QPushButton("Abrir…")
+        b_abrir.clicked.connect(self._abrir)
+        for w in (QLabel("Plantilla:"), self.plantilla, b_pl, QLabel("Tipo:"), self.tipo,
+                  QLabel("Entradas:"), self.ent, QLabel("Salidas:"), self.sal, b_nueva,
+                  b_guardar, b_abrir):
+            barra.addWidget(w)
+        barra.addStretch(1)
+        raiz.addLayout(barra)
+        herr = QHBoxLayout()
+        self.diagrama = DiagramaEstados()
+        self.botones_herr = {}
+        for clave, nombre in DiagramaEstados.HERRAMIENTAS:
+            b = QPushButton(nombre)
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, c=clave: self.set_herramienta(c))
+            herr.addWidget(b)
+            self.botones_herr[clave] = b
+        self.botones_herr["mover"].setChecked(True)
+        self.estado_lbl = QLabel("")
+        self.estado_lbl.setWordWrap(True)
+        herr.addWidget(self.estado_lbl, 1)
+        raiz.addLayout(herr)
+        split = QSplitter()
+        split.addWidget(self.diagrama)
+        self.tabs = QTabWidget()
+        split.addWidget(self.tabs)
+        split.setSizes([520, 640])
+        raiz.addWidget(split, 1)
+        self.diagrama.cambiado.connect(self._diagrama_cambiado)
+        self.diagrama.aviso.connect(self.estado_lbl.setText)
+        self._tab_tabla()
+        self._tab_minimizacion()
+        self._tab_sintesis()
+        self._tab_simulacion()
+        self._tab_equivalencia()
+        self._tab_bloques()
+        self.cargar_plantilla()
+
+    # -- pestañas --------------------------------------------------------------------------
+    def _tab_tabla(self) -> None:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.tabla = _texto("Tabla de estados (editable)", solo_lectura=False)
+        fila = QHBoxLayout()
+        b1 = QPushButton("Diagrama → tabla")
+        b1.clicked.connect(self.diagrama_a_tabla)
+        b2 = QPushButton("Tabla → diagrama")
+        b2.clicked.connect(self.tabla_a_diagrama)
+        fila.addWidget(b1)
+        fila.addWidget(b2)
+        fila.addStretch(1)
+        self.diag = QLabel("")
+        self.diag.setWordWrap(True)
+        self.diag.setAccessibleName("Diagnóstico del diagrama")
+        v.addLayout(fila)
+        v.addWidget(self.tabla, 1)
+        v.addWidget(self.diag)
+        self.tabs.addTab(w, "Tabla")
+
+    def _tab_minimizacion(self) -> None:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        fila = QHBoxLayout()
+        b = QPushButton("Minimizar")
+        b.clicked.connect(self.minimizar)
+        self.b_reducida = QPushButton("Usar la reducida")
+        self.b_reducida.setEnabled(False)
+        self.b_reducida.clicked.connect(self._usar_reducida)
+        fila.addWidget(b)
+        fila.addWidget(self.b_reducida)
+        fila.addStretch(1)
+        self.min_txt = _texto("Minimización paso a paso")
+        v.addLayout(fila)
+        v.addWidget(self.min_txt, 1)
+        self.tabs.addTab(w, "Minimización")
+        self._reducida = ""
+
+    def _tab_sintesis(self) -> None:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        f = QFormLayout()
+        self.cod = QComboBox()
+        self.cod.setEditable(True)
+        self.cod.addItems(["binario", "gray", "one-hot"])
+        self.cod.setToolTip("O a mano: S0=00, S1=01, …")
+        self.cod.setAccessibleName("Asignación de estados")
+        self.bies = QComboBox()
+        self.bies.addItems(["D", "T", "JK", "SR"])
+        self.bies.setAccessibleName("Biestable")
+        self.no_usados = QComboBox()
+        self.no_usados.addItem("Indiferentes", "indiferente")
+        self.no_usados.addItem("Van al estado inicial (recuperación)", "inicial")
+        self.no_usados.setAccessibleName("Códigos no usados")
+        self.min_antes = QCheckBox("Minimizar antes")
+        f.addRow("Asignación", self.cod)
+        f.addRow("Biestable", self.bies)
+        f.addRow("Códigos no usados", self.no_usados)
+        f.addRow("", self.min_antes)
+        fila = QHBoxLayout()
+        b = QPushButton("Sintetizar")
+        b.clicked.connect(self.sintetizar)
+        self.b_editor = QPushButton("Abrir circuito en el editor")
+        self.b_editor.setEnabled(False)
+        self.b_editor.clicked.connect(self._abrir_editor)
+        b_pq = QPushButton("Muéstrame por qué")
+        b_pq.clicked.connect(self.por_que)
+        for x in (b, self.b_editor, b_pq):
+            fila.addWidget(x)
+        fila.addStretch(1)
+        self.sint_txt = _texto("Síntesis")
+        v.addLayout(f)
+        v.addLayout(fila)
+        v.addWidget(self.sint_txt, 1)
+        self.tabs.addTab(w, "Síntesis")
+
+    def _tab_simulacion(self) -> None:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        fila = QHBoxLayout()
+        self.secuencia = QLineEdit("1 0 1 1 0 1 1")
+        self.secuencia.setAccessibleName("Secuencia de entradas")
+        self.secuencia.setToolTip("Combinaciones separadas por espacios (p. ej. 01 10 11); sin "
+                                  "entradas, el número de ciclos")
+        b = QPushButton("Simular")
+        b.clicked.connect(self.simular)
+        self.b_ant = QPushButton("◀ Paso")
+        self.b_ant.clicked.connect(lambda: self.ir_a_paso(self._paso - 1))
+        self.b_sig = QPushButton("Paso ▶")
+        self.b_sig.clicked.connect(lambda: self.ir_a_paso(self._paso + 1))
+        for x in (QLabel("Entradas:"), self.secuencia, b, self.b_ant, self.b_sig):
+            fila.addWidget(x)
+        self.paso_lbl = QLabel("")
+        fila.addWidget(self.paso_lbl, 1)
+        self.sim_txt = _texto("Simulación de la FSM")
+        self.crono = Cronograma()
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setWidget(self.crono)
+        v.addLayout(fila)
+        v.addWidget(self.sim_txt, 1)
+        v.addWidget(sc, 1)
+        self.tabs.addTab(w, "Simulación")
+        self._paso = 0
+
+    def _tab_equivalencia(self) -> None:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("Otra tabla (la de la pestaña «Tabla» es la A):"))
+        self.tabla_b = _texto("Tabla B", solo_lectura=False)
+        fila = QHBoxLayout()
+        b = QPushButton("Comparar")
+        b.clicked.connect(self.comparar)
+        b2 = QPushButton("Copiar la A")
+        b2.clicked.connect(lambda: self.tabla_b.setPlainText(self.tabla.toPlainText()))
+        fila.addWidget(b)
+        fila.addWidget(b2)
+        fila.addStretch(1)
+        self.eq_txt = _texto("Resultado de la equivalencia")
+        v.addWidget(self.tabla_b, 1)
+        v.addLayout(fila)
+        v.addWidget(self.eq_txt, 1)
+        self.tabs.addTab(w, "Equivalencia")
+
+    def _tab_bloques(self) -> None:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        f = QFormLayout()
+        self.cnt_n = QSpinBox()
+        self.cnt_n.setRange(1, 8)
+        self.cnt_n.setValue(4)
+        self.cnt_sentido = QComboBox()
+        self.cnt_sentido.addItem("Ascendente", "asc")
+        self.cnt_sentido.addItem("Descendente", "desc")
+        self.cnt_mod = QSpinBox()
+        self.cnt_mod.setRange(0, 255)
+        self.cnt_mod.setSpecialValueText("sin módulo")
+        self.cnt_tpd = QLineEdit("1")
+        self.cnt_pulsos = QSpinBox()
+        self.cnt_pulsos.setRange(1, 64)
+        self.cnt_pulsos.setValue(16)
+        b_cnt = QPushButton("Contador asíncrono")
+        b_cnt.clicked.connect(self.contador)
+        f.addRow("Bits", self.cnt_n)
+        f.addRow("Sentido", self.cnt_sentido)
+        f.addRow("Módulo (puesta a cero asíncrona)", self.cnt_mod)
+        f.addRow("tpd de cada biestable", self.cnt_tpd)
+        f.addRow("Pulsos de reloj (periodo 20)", self.cnt_pulsos)
+        f.addRow("", b_cnt)
+        self.ff_tipo = QComboBox()
+        self.ff_tipo.addItems(["D", "T", "JK", "SR"])
+        b_ff = QPushButton("Tablas del biestable")
+        b_ff.clicked.connect(lambda: self._salida_bloque(
+            lambda: Q.tablas_biestable(self.ff_tipo.currentText())))
+        f.addRow("Biestable", self.ff_tipo)
+        f.addRow("", b_ff)
+        self.ms_d = QLineEdit("0110101")
+        self.ms_clk = QLineEdit("0101010")
+        b_ms = QPushButton("Maestro-esclavo desde puertas")
+        b_ms.clicked.connect(lambda: self._salida_bloque(
+            lambda: Q.maestro_esclavo(self.ms_d.text(), self.ms_clk.text())))
+        f.addRow("D", self.ms_d)
+        f.addRow("CLK", self.ms_clk)
+        f.addRow("", b_ms)
+        self.fifo_ops = QLineEdit("push 1, push 2, pop push 3, pop, pop")
+        self.fifo_prof = QSpinBox()
+        self.fifo_prof.setRange(1, 64)
+        self.fifo_prof.setValue(2)
+        b_fifo = QPushButton("FIFO")
+        b_fifo.clicked.connect(lambda: self._salida_bloque(
+            lambda: Q.fifo(self.fifo_prof.value(), 8, self.fifo_ops.text())))
+        f.addRow("FIFO: profundidad", self.fifo_prof)
+        f.addRow("FIFO: operaciones", self.fifo_ops)
+        f.addRow("", b_fifo)
+        self.meta = {k: QLineEdit(v) for k, v in (("etapas", "2"), ("f_clk", "100e6"), ("f_dato", "10e6"),
+                                                  ("tpd", "1e-10"), ("t_setup", "5e-11"),
+                                                  ("tau", "2e-11"), ("t_w", "1e-10"), ("obj", "10"))}
+        nombres = {"etapas": "Etapas", "f_clk": "f_clk (Hz)", "f_dato": "f_dato (Hz)",
+                   "tpd": "tpd (s)", "t_setup": "t_setup (s)", "tau": "τ (s)", "t_w": "T_w (s)",
+                   "obj": "MTBF objetivo (años)"}
+        for k, e in self.meta.items():
+            e.setAccessibleName(nombres[k])
+            f.addRow(nombres[k], e)
+        b_meta = QPushButton("Metaestabilidad (MTBF)")
+        b_meta.clicked.connect(self._metaestabilidad)
+        f.addRow("", b_meta)
+        caja = QWidget()
+        caja.setLayout(f)
+        sc = QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setWidget(caja)
+        self.bloq_txt = _texto("Resultado del bloque")
+        self.bloq_crono = Cronograma()
+        v.addWidget(sc, 1)
+        v.addWidget(self.bloq_txt, 1)
+        v.addWidget(self.bloq_crono)
+        self.tabs.addTab(w, "Bloques")
+
+    # -- acciones ----------------------------------------------------------------------------
+    def set_herramienta(self, clave: str) -> None:
+        self.diagrama.herramienta = clave
+        self.diagrama._origen = None
+        for k, b in self.botones_herr.items():
+            b.setChecked(k == clave)
+        self.estado_lbl.setText({"mover": "Arrastra un estado; doble clic para editarlo.",
+                                 "estado": "Clic en un hueco para añadir un estado.",
+                                 "arco": "Clic en el origen y luego en el destino.",
+                                 "borrar": "Clic en un estado o en la etiqueta de un arco."}[clave])
+
+    def _poner_fsm(self, m) -> None:
+        self.diagrama.diagrama = Q.diagrama_de_fsm(m)
+        self.tipo.setCurrentIndex(0 if m.tipo == "moore" else 1)
+        self.ent.setText(" ".join(m.entradas))
+        self.sal.setText(" ".join(m.salidas))
+        self.tabla.setPlainText(a_texto(m))
+        self.diagrama.activo = None
+        self.diag.setText(Q.diagnostico_texto(Q.fsm_de_diagrama(self.diagrama.diagrama)[1]))
+        self.diagrama.update()
+
+    def cargar_plantilla(self) -> None:
+        try:
+            self._poner_fsm(Q.plantilla(self.plantilla.currentText()))
+        except AcademicCoreError as exc:
+            self.estado_lbl.setText(_msg(exc))
+
+    def nueva(self) -> None:
+        self.diagrama.diagrama = Q.Diagrama(self.tipo.currentData(), self.ent.text().split(),
+                                            self.sal.text().split())
+        self.diagrama.activo = None
+        self.tabla.setPlainText("")
+        self._diagrama_cambiado()
+
+    def _diagrama_cambiado(self) -> None:
+        m, diag = Q.fsm_de_diagrama(self.diagrama.diagrama)
+        self.diag.setText(Q.diagnostico_texto(diag))
+        if m is not None:
+            self.tabla.setPlainText(a_texto(m))
+        self.diagrama.update()
+
+    def diagrama_a_tabla(self) -> None:
+        self._diagrama_cambiado()
+
+    def tabla_a_diagrama(self) -> None:
+        try:
+            self._poner_fsm(desde_texto(self.tabla.toPlainText()))
+        except AcademicCoreError as exc:
+            self.diag.setText("✘ " + _msg(exc))
+
+    def _tabla_ok(self) -> str | None:
+        texto = self.tabla.toPlainText()
+        try:
+            desde_texto(texto)
+        except AcademicCoreError as exc:
+            self.diag.setText("✘ " + _msg(exc))
+            self.tabs.setCurrentIndex(0)
+            return None
+        return texto
+
+    def minimizar(self) -> None:
+        t = self._tabla_ok()
+        if t is None:
+            return
+        try:
+            txt, self._reducida = Q.minimizacion(t)
+        except AcademicCoreError as exc:
+            txt, self._reducida = "✘ " + _msg(exc), ""
+        self.min_txt.setPlainText(txt)
+        self.b_reducida.setEnabled(bool(self._reducida))
+
+    def _usar_reducida(self) -> None:
+        if self._reducida:
+            self._poner_fsm(desde_texto(self._reducida))
+
+    def sintetizar(self) -> None:
+        t = self._tabla_ok()
+        if t is None:
+            return
+        try:
+            self._sint = Q.sintesis(t, self.cod.currentText().strip(), self.bies.currentText(),
+                                    self.no_usados.currentData(), self.min_antes.isChecked())
+            self.sint_txt.setPlainText(self._sint.texto)
+        except AcademicCoreError as exc:
+            self._sint = None
+            self.sint_txt.setPlainText("✘ " + _msg(exc))
+        self.b_editor.setEnabled(bool(self._sint and self._sint.diseno))
+
+    def _abrir_editor(self) -> None:
+        if self._sint and self._sint.diseno is not None:
+            self.abrir_en_editor.emit(self._sint.diseno)
+
+    def por_que(self) -> None:
+        t = self._tabla_ok()
+        if t is None:
+            return
+        try:
+            cod = self.cod.currentText().strip()
+            if cod not in ("binario", "gray", "one-hot"):
+                raise ValidationError("INVALID_INPUT: «Muéstrame por qué» usa binario, gray u one-hot")
+            v = Q.por_que(t, cod, self.bies.currentText(), self.no_usados.currentData(),
+                          self.min_antes.isChecked())
+            self.sint_txt.setPlainText(v.texto)
+        except AcademicCoreError as exc:
+            self.sint_txt.setPlainText("✘ " + _msg(exc))
+
+    def simular(self) -> None:
+        t = self._tabla_ok()
+        if t is None:
+            return
+        try:
+            self._sim = Q.simulacion(t, self.secuencia.text())
+        except AcademicCoreError as exc:
+            self._sim = None
+            self.sim_txt.setPlainText("✘ " + _msg(exc))
+            return
+        self.sim_txt.setPlainText(self._sim.texto)
+        self.crono.poner_ciclos(self._sim.senales)
+        self.ir_a_paso(0)
+
+    def ir_a_paso(self, k: int) -> None:
+        """Resalta en el diagrama el estado del ciclo ``k`` y el arco que se toma."""
+        if not self._sim:
+            return
+        n = len(self._sim.pasos)
+        self._paso = max(0, min(n, k))
+        if self._paso < n:
+            p = self._sim.pasos[self._paso]
+            self.diagrama.activo = p.estado
+            self.diagrama.arco_resaltado = (p.estado, p.siguiente)
+            self.paso_lbl.setText(f"Ciclo {p.ciclo}: {p.estado} --{p.entrada:b}--> {p.siguiente}"
+                                  f" (salida {p.salida or '—'})")
+        else:
+            self.diagrama.activo = self._sim.final
+            self.diagrama.arco_resaltado = None
+            self.paso_lbl.setText(f"Final: {self._sim.final}")
+        self.diagrama.update()
+
+    def comparar(self) -> None:
+        t = self._tabla_ok()
+        if t is None:
+            return
+        try:
+            self.eq_txt.setPlainText(Q.equivalencia(t, self.tabla_b.toPlainText()))
+        except AcademicCoreError as exc:
+            self.eq_txt.setPlainText("✘ " + _msg(exc))
+
+    def _salida_bloque(self, fn) -> None:
+        try:
+            self.bloq_txt.setPlainText(fn())
+        except AcademicCoreError as exc:
+            self.bloq_txt.setPlainText("✘ " + _msg(exc))
+
+    def contador(self) -> None:
+        try:
+            mod = self.cnt_mod.value() or None
+            txt, senales = Q.contador_asincrono(self.cnt_n.value(), self.cnt_sentido.currentData(),
+                                                mod, self.cnt_tpd.text().strip(), "20",
+                                                self.cnt_pulsos.value())
+            self.bloq_txt.setPlainText(txt)
+            self.bloq_crono.poner_tiempos(senales, 20 * self.cnt_pulsos.value() + 10)
+        except AcademicCoreError as exc:
+            self.bloq_txt.setPlainText("✘ " + _msg(exc))
+
+    def _metaestabilidad(self) -> None:
+        g = {k: e.text().strip() for k, e in self.meta.items()}
+
+        def fn():
+            try:
+                etapas = int(g["etapas"])
+            except ValueError:
+                raise ValidationError("INVALID_INPUT: etapas es un entero") from None
+            return Q.metaestabilidad(etapas, g["f_clk"], g["f_dato"], g["tpd"], g["t_setup"],
+                                     g["tau"], g["t_w"], g["obj"])
+        self._salida_bloque(fn)
+
+    def _guardar(self) -> None:
+        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar diagrama", "fsm.json", "FSM (*.json)")
+        if ruta:
+            with open(ruta, "w", encoding="utf-8") as fh:
+                fh.write(self.diagrama.diagrama.a_json())
+
+    def _abrir(self) -> None:
+        ruta, _ = QFileDialog.getOpenFileName(self, "Abrir diagrama", "", "FSM (*.json)")
+        if not ruta:
+            return
+        try:
+            with open(ruta, encoding="utf-8") as fh:
+                self.diagrama.diagrama = Q.Diagrama.desde_json(fh.read())
+        except (OSError, AcademicCoreError) as exc:
+            self.estado_lbl.setText(_msg(exc) if isinstance(exc, AcademicCoreError) else str(exc))
+            return
+        self._diagrama_cambiado()

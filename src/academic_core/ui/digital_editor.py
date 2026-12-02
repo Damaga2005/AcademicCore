@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 from academic_core.application.digital_design import (
     CONST0,
     CONST1,
+    FLIPFLOPS,
     GATES,
     INPUT,
     JOIN,
@@ -79,10 +80,12 @@ TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "S
          *((g, g) for g in GATES), ("BUFIF1", "Tres estados"), ("BUFIF0", "Tres estados (EN̅)"),
          ("NAND_OD", "NAND drenador abierto"), ("NOT_OD", "NOT drenador abierto"),
          (PULLUP, "Pull-up"),
+         ("DFF", "Biestable D"), ("TFF", "Biestable T"), ("JKFF", "Biestable JK"),
+         ("SRFF", "Biestable SR"),
          (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
          (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"), ("delete", "Borrar"))
-PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, "NAND_OD", "NOT_OD", PULLUP, CONST0, CONST1,
-             LABEL, NOTE, SPLIT, JOIN)
+PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, "NAND_OD", "NOT_OD", PULLUP, *FLIPFLOPS, CONST0,
+             CONST1, LABEL, NOTE, SPLIT, JOIN)
 HINTS = {
     "select": "Clic: elegir (Mayús+clic añade). Arrastra para mover o enmarcar. Arrastra el "
               "extremo de un cable para reconectarlo. Doble clic: propiedades.",
@@ -98,6 +101,9 @@ ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": OUTPUT,
          "tres estados": "BUFIF1", "triestado": "BUFIF1", "bufif1": "BUFIF1", "bufif0": "BUFIF0",
          "pull-up": PULLUP, "pullup": PULLUP, "resistencia": PULLUP,
          "drenador abierto": "NAND_OD", "nand od": "NAND_OD", "not od": "NOT_OD",
+         "biestable": "DFF", "flip-flop": "DFF", "biestable d": "DFF", "biestable t": "TFF",
+         "biestable jk": "JKFF", "biestable sr": "SRFF", "registro": "DFF",
+         **{f.lower(): f for f in FLIPFLOPS},
          **{g.lower(): g for g in GATES}}
 KEYS = {Qt.Key.Key_V: "select", Qt.Key.Key_W: "wire", Qt.Key.Key_I: INPUT, Qt.Key.Key_Q: OUTPUT,
         Qt.Key.Key_A: "AND", Qt.Key.Key_O: "OR", Qt.Key.Key_N: "NOT", Qt.Key.Key_X: "XOR",
@@ -159,6 +165,9 @@ class DigitalEditorView(QWidget):
         self.live_inputs: dict[str, int] = {}
         self._pulsando: set[str] = set()         # DL-7: pulsadores aún pulsados
         self._live_values: dict = {}             # red plana → 0/1 (o "0"/"1"/"X"/"Z"/"U")
+        #: DL-8: valores de las entradas tras cada clic del modo en vivo (circuitos con
+        #: biestables: su estado sale de simular esta historia entera)
+        self._live_historia: list[dict] = []
         self._src: str | None = None             # cable en curso (referencia de origen)
         self._drag: dict | None = None           # mover / enmarcar / desplazar / reconectar
         self._hover_net: str | None = None
@@ -189,6 +198,7 @@ class DigitalEditorView(QWidget):
         self.selection = Selection()
         self.history.reset(design.snapshot())
         self.live_inputs = {}
+        self._live_historia = []
         self._refresh()
         self.changed.emit()
         self.selection_changed.emit()
@@ -206,6 +216,7 @@ class DigitalEditorView(QWidget):
 
     def set_live(self, on: bool) -> None:
         self.live = bool(on)
+        self._live_historia = [dict(self.live_inputs)] if self.live else []
         self._update_live()
         self.update()
 
@@ -285,7 +296,12 @@ class DigitalEditorView(QWidget):
         if not self.live:
             return
         try:
-            if self.design.tiene_tres_estados():         # cinco valores (motor ampliado)
+            if self.design.es_secuencial():              # DL-8: biestables (motor ampliado)
+                h = self._live_historia or [dict(self.live_inputs)]
+                if h[-1] != self.live_inputs:
+                    h = h + [dict(self.live_inputs)]
+                self._live_values = self.design.evaluar_secuencial(h)
+            elif self.design.tiene_tres_estados():       # cinco valores (motor ampliado)
                 self._live_values = self.design.evaluar5(self.live_inputs)
             else:
                 self._live_values = self.design.evaluar(self.live_inputs)
@@ -435,6 +451,18 @@ class DigitalEditorView(QWidget):
             return
         w = e.get("width", 1)
         self.live_inputs[eid] = (self.live_inputs.get(eid, 0) + 1) % (1 << w)
+        self._apuntar_historia()
+        self._update_live()
+        self.update()
+
+    def _apuntar_historia(self) -> None:
+        if not self._live_historia:
+            self._live_historia = [{}]
+        self._live_historia.append(dict(self.live_inputs))
+
+    def reiniciar_vivo(self) -> None:
+        """DL-8: vuelve a arrancar el modo en vivo (biestables a su valor inicial)."""
+        self._live_historia = [dict(self.live_inputs)]
         self._update_live()
         self.update()
 
@@ -457,6 +485,7 @@ class DigitalEditorView(QWidget):
             self._pulsando.discard(eid)
             if eid in self.design.elements:
                 self.live_inputs[eid] = antes
+                self._apuntar_historia()
                 self._update_live()
                 self.update()
         QTimer.singleShot(self.PULSO_MS if ms is None else int(ms), soltar)
@@ -795,6 +824,8 @@ class DigitalEditorView(QWidget):
         t = el["type"]
         if t == INPUT:
             self.edit_input(eid)
+        elif t in FLIPFLOPS:
+            self.edit_flipflop(eid)
         elif t in TRISTATE:
             self.edit_delay(eid)
         elif t in GATES and t != "NOT":
@@ -823,6 +854,28 @@ class DigitalEditorView(QWidget):
         new, ok = QInputDialog.getText(self, "Renombrar", f"Nuevo nombre de {eid}", text=eid)
         if ok and self._do("Renombrar", self.design.rename, eid, new):
             self.select([new])
+
+    def edit_flipflop(self, eid: str) -> None:
+        """DL-8: flanco, valor inicial, asíncronas PRE'/CLR' y retardo de un biestable."""
+        from academic_core.ui.dialogs import prompt_form
+        el = self.design.elements[eid]
+        got = prompt_form(self, f"Biestable {eid}", [
+            ("flanco", "Flanco activo", [("Ascendente ↑", "asc"), ("Descendente ↓", "desc")],
+             "combo"),
+            ("inicial", "Valor inicial de Q", [("0", "0"), ("1", "1")], "combo"),
+            ("asincronas", "Entradas asíncronas PRE' y CLR' (activas a 0)",
+             [("No", "no"), ("Sí", "si")], "combo"),
+            ("retardo", "Retardo reloj → Q (vacío = el común)",
+             (el.get("retardo") or [""])[0], "text"),
+        ], context="El motor ampliado simula el biestable; el certificado no lo admite.",
+            primary="Aplicar")
+        if got:
+            def aplicar():
+                self.design.set_flipflop(eid, got["flanco"], int(got["inicial"]),
+                                         got["asincronas"] == "si")
+                r = str(got.get("retardo", "")).strip()
+                self.design.set_delay(eid, r) if r else self.design.set_delay(eid)
+            self._do("Editar biestable", aplicar)
 
     def edit_input(self, eid: str) -> None:
         from academic_core.ui.dialogs import prompt_form
@@ -1013,6 +1066,8 @@ class DigitalEditorView(QWidget):
             self._paint_tres_estados(p, t, local, u)
         elif t == PULLUP:
             self._paint_pullup(p, local, u)
+        elif t in FLIPFLOPS:
+            self._paint_biestable(p, el, local, u)
         elif t in GATES:
             self._paint_gate(p, t, el["n"], local, u)
         elif t == INPUT:
@@ -1045,7 +1100,7 @@ class DigitalEditorView(QWidget):
         for k, (lx, ly) in enumerate(G.pines_locales(el)):
             q = QPointF(lx * u, ly * u)
             p.drawLine(QPointF(q.x() - 0.3 * u, q.y()), QPointF(q.x() + self._entrante(t, ly, h) * u, q.y()))
-            if t in GATES and self.design.source_of(eid, k) is None:
+            if (t in GATES or t in FLIPFLOPS) and self.design.source_of(eid, k) is None:
                 p.save()
                 p.setPen(QPen(QColor(current_tokens().error_ink), 1.6))
                 p.drawEllipse(QPointF(q.x() - 0.4 * u, q.y()), 3, 3)
@@ -1062,6 +1117,9 @@ class DigitalEditorView(QWidget):
     def _label(self, eid: str, el: dict) -> str:
         t = el["type"]
         val = self._live_values.get(eid) if self.live else None
+        if t in FLIPFLOPS:
+            nombre = {"DFF": "D", "TFF": "T", "JKFF": "JK", "SRFF": "SR"}[t]
+            return f"{nombre}\n{eid}" + (f"\nQ = {val}" if val is not None else "")
         if t in TRISTATE:
             return f"EN{'' if t == 'BUFIF1' else '̅'}\n{eid}"
         if t == PULLUP:
@@ -1109,6 +1167,31 @@ class DigitalEditorView(QWidget):
         w = 4.0 - (0.4 if t in INVERTED else 0.0)
         f = ly / h
         return 0.6 * w * f * (1 - f)
+
+    def _paint_biestable(self, p: QPainter, el: dict, r: QRectF, u: float) -> None:
+        """Caja con el nombre de cada pin, el triángulo de reloj (con círculo de negación si
+        es de flanco descendente) y Q a la derecha."""
+        from academic_core.domain.digital.drc import pines_biestable
+        p.drawRect(r.adjusted(0, 0.2 * u, -0.3 * u, -0.2 * u))
+        f = p.font()
+        f.setPointSizeF(max(5.0, 0.42 * u))
+        p.save()
+        p.setFont(f)
+        for k, nombre in enumerate(pines_biestable(el)):
+            y = (k + 1.0) * u
+            if nombre == "CLK":
+                tri = QPainterPath(QPointF(0, y - 0.3 * u))
+                tri.lineTo(0.35 * u, y)
+                tri.lineTo(0, y + 0.3 * u)
+                p.drawPath(tri)
+                if el.get("flanco") == "desc":
+                    p.drawEllipse(QPointF(-0.15 * u, y), 0.15 * u, 0.15 * u)
+            else:
+                p.drawText(QRectF(0.1 * u, y - 0.4 * u, 1.6 * u, 0.8 * u),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, nombre)
+        p.drawText(QRectF(r.right() - 1.3 * u, r.center().y() - 0.4 * u, 0.9 * u, 0.8 * u),
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "Q")
+        p.restore()
 
     def _paint_pullup(self, p: QPainter, r: QRectF, u: float) -> None:
         """Resistencia en zigzag del pin (izquierda) a la línea de alimentación (arriba)."""
@@ -1264,6 +1347,12 @@ class DigitalEditorPage(QWidget):
                                  "(cambia y vuelve solo)")
         self.btn_live.toggled.connect(self.canvas.set_live)
         acts.addWidget(self.btn_live)
+        self.btn_reiniciar = QPushButton("Reiniciar")
+        self.btn_reiniciar.setAccessibleName("Reiniciar el modo en vivo")
+        self.btn_reiniciar.setToolTip("Vuelve a arrancar el modo en vivo: los biestables vuelven a "
+                                      "su valor inicial")
+        self.btn_reiniciar.clicked.connect(self.canvas.reiniciar_vivo)
+        acts.addWidget(self.btn_reiniciar)
         self.galeria = QComboBox()
         self.galeria.setAccessibleName("Galería de ejemplos")
         self.galeria.addItem("Galería…", "")

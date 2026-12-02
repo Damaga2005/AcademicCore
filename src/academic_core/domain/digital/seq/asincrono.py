@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: MIT
+"""Biestables con relojes propios y entradas asíncronas, simulados por eventos (§8.2).
+
+Sirve para lo que el modelo síncrono de ``circuito`` no ve: **contadores asíncronos** (de
+rizado), donde el reloj de cada biestable es la salida de otro, y **puesta a cero
+asíncrona** (CLR) o a uno (PRE) por una condición sobre los propios bits, con los **estados
+transitorios** que eso produce.
+
+Modelo (exacto, tiempos enteros o ``Decimal``):
+
+- Cada biestable tiene tipo (D, T, JK, SR), reloj (``"CLK"`` o el nombre de otro biestable,
+  con ``'`` final para su complemento), flanco activo (``asc``/``desc``), pines (expresiones
+  sobre los nombres de los biestables; sin entradas externas), ``clr`` y ``pre``
+  (expresiones activas a 1, o ``None``), retardo ``tpd`` reloj→Q y ``tpd_clr`` de la
+  asíncrona→Q.
+- El reloj ``CLK`` es una onda cuadrada que empieza en 0 y sube en ``periodo/2``,
+  ``3·periodo/2``, … (así el primer flanco ascendente está en periodo/2).
+- En un instante se aplican a la vez todos los cambios programados para él; después se miran
+  los flancos que han producido y las asíncronas. Un flanco programa Q⁺ (con los pines
+  evaluados **en ese instante**, antes del cambio) para t + tpd. Mientras una asíncrona está
+  activa, los flancos de ese biestable se ignoran; al activarse programa Q = 0 (o 1) para
+  t + tpd_clr. CLR y PRE activas a la vez: error (``FORBIDDEN_INPUT``).
+- Un cambio programado que ya no cambia nada se descarta.
+
+Lo que **no** modela: anchura mínima de pulso de la asíncrona, setup/hold, metaestabilidad.
+"""
+
+from __future__ import annotations
+
+import heapq
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from academic_core.domain.digital.boolean.expr import BoolExpr, evaluate, variables
+from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.seq import biestables as B
+from academic_core.domain.entities import DomainError
+from academic_core.errors import ValidationError
+
+MAX_BIESTABLES = 12
+MAX_EVENTOS = 200_000
+
+
+def _bad(msg: str) -> ValidationError:
+    return ValidationError(f"INVALID_ASYNC_SEQ: {msg}")
+
+
+def _t(x, que: str) -> Decimal:
+    if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
+        raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
+    try:
+        d = Decimal(str(x).strip())
+    except ArithmeticError:
+        raise _bad(f"{que} «{x}» no es un número") from None
+    if not d.is_finite() or d < 0:
+        raise _bad(f"{que} tiene que ser finito y ≥ 0")
+    return d
+
+
+def _expr(x, que: str) -> BoolExpr | None:
+    if x is None or isinstance(x, BoolExpr):
+        return x
+    try:
+        return parse_expr(str(x))
+    except ValidationError as exc:
+        raise _bad(f"{que}: {exc}") from None
+
+
+@dataclass(frozen=True)
+class BiestableA:
+    nombre: str
+    tipo: str
+    reloj: str
+    flanco: str
+    pines: dict = field(hash=False)
+    clr: BoolExpr | None = None
+    pre: BoolExpr | None = None
+    tpd: Decimal = Decimal(1)
+    tpd_clr: Decimal = Decimal(1)
+    inicial: int = 0
+
+
+def biestable(nombre: str, tipo: str, reloj: str, pines: Mapping[str, object] | None = None,
+              flanco: str = "desc", clr=None, pre=None, tpd=1, tpd_clr=None, inicial: int = 0
+              ) -> BiestableA:
+    t = B.tipo_valido(tipo)
+    if flanco not in B.FLANCOS:
+        raise _bad(f"flanco «{flanco}»: asc o desc")
+    pines = dict(pines or ({"T": "1"} if t == "T" else {}))
+    if set(pines) != set(B.PINES[t]):
+        raise _bad(f"{nombre} ({t}) necesita exactamente los pines {', '.join(B.PINES[t])}")
+    if inicial not in (0, 1) or isinstance(inicial, bool):
+        raise _bad(f"valor inicial de {nombre}: 0 o 1")
+    tpd = _t(tpd, f"tpd de {nombre}")
+    return BiestableA(str(nombre), t, str(reloj), flanco,
+                      {p: _expr(v, f"{nombre}.{p}") for p, v in pines.items()},
+                      _expr(clr, f"CLR de {nombre}"), _expr(pre, f"PRE de {nombre}"), tpd,
+                      tpd if tpd_clr is None else _t(tpd_clr, f"tpd_clr de {nombre}"), inicial)
+
+
+@dataclass(frozen=True)
+class Evento:
+    t: Decimal
+    nombre: str
+    valor: int
+    causa: str          # "flanco de CLK", "flanco de Q0'", "CLR", "PRE", "reloj"
+    estado: str         # bits de los biestables tras aplicar todos los cambios del instante
+
+
+@dataclass
+class Simulacion:
+    nombres: tuple
+    eventos: list           # Evento, en orden de tiempo (incluye los del reloj)
+    estados: list           # (t, código) tras cada instante con cambios en los biestables
+    asentados: list         # código justo antes de cada flanco ascendente de CLK (y al final)
+    transitorios: list      # (t, código, duración) de los estados que duran menos que periodo/2
+
+
+def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacion:
+    bs = list(biestables)
+    if not 1 <= len(bs) <= MAX_BIESTABLES:
+        raise _bad(f"entre 1 y {MAX_BIESTABLES} biestables")
+    nombres = tuple(b.nombre for b in bs)
+    if len(set(nombres)) != len(nombres) or "CLK" in nombres:
+        raise _bad("nombres de biestables repetidos o «CLK»")
+    conocidos = set(nombres)
+    for b in bs:
+        if b.reloj.rstrip("'") not in conocidos | {"CLK"} or b.reloj.count("'") > 1:
+            raise _bad(f"reloj de {b.nombre}: «CLK» o un biestable (con ' para negarlo)")
+        for que, e in list(b.pines.items()) + [("CLR", b.clr), ("PRE", b.pre)]:
+            if e is not None and set(variables(e)) - conocidos:
+                raise _bad(f"{b.nombre}.{que} usa nombres que no son biestables")
+    periodo = _t(periodo, "periodo")
+    if periodo <= 0 or isinstance(pulsos, bool) or not isinstance(pulsos, int) or not 0 <= pulsos <= 4096:
+        raise _bad("periodo > 0 y entre 0 y 4096 pulsos")
+    medio = periodo / 2
+    val = {b.nombre: b.inicial for b in bs}
+    val["CLK"] = 0
+    fin = periodo * pulsos + medio
+    cola: list = []
+    seq = 0
+
+    def programar(t, nombre, v, causa):
+        nonlocal seq
+        heapq.heappush(cola, (t, seq, nombre, v, causa))
+        seq += 1
+
+    for k in range(2 * pulsos):
+        programar(medio + medio * k, "CLK", 1 - (k % 2), "reloj")
+
+    def senal(nombre: str) -> int:
+        return 1 - val[nombre[:-1]] if nombre.endswith("'") else val[nombre]
+
+    def codigo() -> str:
+        return "".join(str(val[n]) for n in nombres)
+
+    eventos, estados, asentados = [], [(Decimal(0), codigo())], []
+    activa = {b.nombre: None for b in bs}
+
+    def mirar_asincronas(t):
+        for b in bs:
+            c = evaluate(b.clr, val) if b.clr is not None else 0
+            p = evaluate(b.pre, val) if b.pre is not None else 0
+            if c and p:
+                raise DomainError(f"FORBIDDEN_INPUT: CLR y PRE de {b.nombre} activas a la vez en "
+                                  f"t = {t}", code="AC-DOM-001")
+            nueva = "CLR" if c else "PRE" if p else None
+            if nueva != activa[b.nombre]:
+                activa[b.nombre] = nueva
+                if nueva:
+                    programar(t + b.tpd_clr, b.nombre, 0 if nueva == "CLR" else 1, nueva)
+
+    mirar_asincronas(Decimal(0))
+    n = 0
+    while cola:
+        t = cola[0][0]
+        if t > fin:
+            break
+        lote = []
+        while cola and cola[0][0] == t:
+            lote.append(heapq.heappop(cola))
+        n += len(lote)
+        if n > MAX_EVENTOS:
+            raise _bad(f"más de {MAX_EVENTOS} eventos (¿oscila?)")
+        if any(x[2] == "CLK" and x[3] == 1 for x in lote):
+            asentados.append(codigo())
+        antes = {s: senal(s) for s in [b.reloj for b in bs]}
+        entradas = {b.nombre: {p: evaluate(e, val) for p, e in b.pines.items()} for b in bs}
+        cambios = []
+        for _, _, nombre, v, causa in lote:
+            if nombre != "CLK" and causa in ("CLR", "PRE") and activa[nombre] != causa:
+                continue    # la asíncrona se soltó antes de actuar
+            if val[nombre] != v:
+                val[nombre] = v
+                cambios.append((nombre, v, causa))
+        if not cambios:
+            continue
+        est = codigo()
+        for nombre, v, causa in cambios:
+            eventos.append(Evento(t, nombre, v, causa, est))
+        if any(nm != "CLK" for nm, _, _ in cambios):
+            estados.append((t, est))
+        for b in bs:
+            a, d = antes[b.reloj], senal(b.reloj)
+            if (a, d) != ((0, 1) if b.flanco == "asc" else (1, 0)) or activa[b.nombre]:
+                continue
+            qn = B.caracteristica(b.tipo, val[b.nombre] if b.nombre not in
+                                  {c[0] for c in cambios} else _previo(b.nombre, cambios, val),
+                                  entradas[b.nombre])
+            if qn is None:
+                raise DomainError(f"FORBIDDEN_INPUT: {b.nombre} (SR) con S = R = 1 en t = {t}",
+                                  code="AC-DOM-001")
+            programar(t + b.tpd, b.nombre, qn, f"flanco de {b.reloj}")
+        mirar_asincronas(t)
+    asentados.append(codigo())
+    trans = []
+    for (t0, c0), (t1, _) in zip(estados, estados[1:]):
+        if t1 - t0 < medio:
+            trans.append((t0, c0, t1 - t0))
+    return Simulacion(nombres, eventos, estados, asentados, trans)
+
+
+def _previo(nombre, cambios, val) -> int:
+    for nm, v, _ in cambios:
+        if nm == nombre:
+            return 1 - v
+    return val[nombre]
+
+
+def contador(n: int, sentido: str = "asc", modulo: int | None = None, tpd=1, tpd_clr=None
+             ) -> list[BiestableA]:
+    """Contador asíncrono de n biestables T (T = 1) por **flanco descendente**: Q0 lo mueve
+    CLK; Qk lo mueve Q(k−1) si cuenta hacia arriba y Q(k−1)' si cuenta hacia abajo.
+
+    Con ``modulo`` N (2 ≤ N < 2^n, solo hacia arriba) se añade la puesta a cero asíncrona
+    al llegar a N: CLR = producto de los bits a 1 de N. El estado N aparece durante
+    ``tpd_clr`` (el transitorio de los libros). Nombres ``Q{n-1} … Q0``.
+
+    Los estados «asentados» de :func:`simular` se toman justo antes de cada flanco de
+    subida de CLK, medio periodo después del de bajada: solo son la cuenta si el rizado
+    (n·tpd) termina antes, es decir, periodo/2 > n·tpd. Si no, se muestra lo que hay en ese
+    instante (un estado intermedio); no se avisa aparte.
+    """
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MAX_BIESTABLES:
+        raise _bad(f"entre 1 y {MAX_BIESTABLES} bits")
+    if sentido not in ("asc", "desc"):
+        raise _bad("sentido: asc o desc")
+    clr = None
+    if modulo is not None:
+        if sentido != "asc" or isinstance(modulo, bool) or not isinstance(modulo, int) \
+                or not 2 <= modulo < (1 << n):
+            raise _bad(f"módulo entre 2 y {(1 << n) - 1}, solo contando hacia arriba")
+        unos = [f"Q{k}" for k in range(n) if modulo >> k & 1]
+        clr = parse_expr(" ".join(unos)) if len(unos) > 1 else parse_expr(unos[0])
+    out = []
+    for k in range(n - 1, -1, -1):
+        reloj = "CLK" if k == 0 else f"Q{k - 1}" + ("" if sentido == "asc" else "'")
+        out.append(biestable(f"Q{k}", "T", reloj, {"T": "1"}, "desc", clr=clr, tpd=tpd,
+                             tpd_clr=tpd_clr))
+    return out

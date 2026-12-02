@@ -262,6 +262,7 @@ respuestas de 2017 son manuscritas sobre la hoja escaneada: se leyeron en imagen
 | 2017 `560b3f7afaf7aab61c31d3763c4b6670_fsm_answers.pdf` | la misma hoja con las respuestas | `796f0e9dfc9c5dfca280a9824381dea21358670d85f63a59f00a5066cd4c8c02` |
 | 2017 `8dee9b4a1d64daa3651f229739dcbf3a_sequential_worksheet.pdf` | *Sequential Logic Worksheet* (L05), enunciados | `d056f1105d39f30f70089071544cf4495aa0ff3f1f07c4880a374a02c1fdaa52` |
 | 2017 `778bc70f7cb2efe51582d90a1228472c_sequential_answers.pdf` | la misma hoja con las respuestas | `e4211d6cc4215cc6fb8aba86a3ea6b4d8f69512a278e3ce89e88414380b9f98e` |
+| 2009 `c9d995f67312634823b472696a250420_MIT6_004s09_quiz02_sol.pdf` | Quiz 2 (sol.); entra en DL-8b (P1.D y P3) | `a3b7d10847e7333bf3e2375bb9daac361ad3a032e2e8b0c36a4577c942248ada` |
 
 Los diagramas y circuitos de esas figuras los **transcribimos nosotros** para dárselos al
 motor (la transcripción no es un dato oficial); los valores esperados son los de la
@@ -278,11 +279,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 334 |
-| Con soporte y coinciden | 332 |
+| En el alcance | 341 |
+| Con soporte y coinciden | 339 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 23 grupos |
+| Excluidos (§4) | 24 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -325,6 +326,13 @@ forma de diagramas, análisis de circuitos con registros, dimensionado y tempori
 (periodo mínimo, setup/hold de entradas, salidas, tcd mínimo, desfase de reloj). **Coinciden
 todos.** Siete se comprueban como regla sobre una rejilla o sobre todas las secuencias
 (T07-P3B, P7A, P7B, P7D, W17SEQ-P5C) porque la respuesta oficial es simbólica.
+Con DL-8b (2026-12-02) entran 7 del **quiz 2 de 2009** (primer examen del catálogo): la cota
+de estados de P1.D y la cerradura de P3 (combinación desde cualquier estado, la máquina que
+genera la plantilla de detector de secuencia comparada con la tabla oficial, tamaño de la
+ROM, tcd mínimo de la ROM, periodo mínimo y setup de B con los tiempos de la figura).
+**Coinciden todos.** Para P3.E y P3.F se fija el tcd de la ROM en 0.1 ns (la respuesta de
+P3.D: el enunciado da la disciplina por cumplida); con tcd 0 el motor no da periodo porque
+falla el hold, y lo comprueba una prueba aparte.
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -670,6 +678,13 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `W17SEQ-P5B` | Hoja secuencial 2017, P5.B | lo mismo con T = 1 | 780 ps | 780 | DL-8 temporización | coincide |
 | `W17SEQ-P5C` | Hoja secuencial 2017, P5.C | contador de 4 bits con T (`bloques.contador_t(4)`), N = 8, 16 y 40 ciclos | el T del último vale 1 en N/8 ciclos | N/8 en los tres | DL-8 bloques | coincide |
 | `W17SEQ-P5D` | Hoja secuencial 2017, P5.D | 4 TFlop y AND2 (40/200) en cadena | 1180 ps | 1180 | DL-8 temporización | coincide |
+| `Q09B-P1D` | 6.004 2009 quiz 2, 1.D | 3 FSM de 4 estados interconectadas → `fsm.cota_estados` | 64 | 64 | DL-8b dimensionado | coincide |
+| `Q09B-P3A` | quiz 2, 3.A | tabla completada de la solución (S1 S0 B → S1' S0' U) → `secuencias_desde_cualquier_estado(·, 3, "1")` | combinación 010 | 0 1 0 (única) | DL-8b | coincide |
+| `Q09B-P3B` | quiz 2, 3.B | especificación «U = 1 si y solo si las 3 últimas pulsaciones son 010» → `plantillas.detector_secuencia("010")`, comparada con `distinguir` | la tabla de la solución | equivalente (ninguna secuencia los distingue) | DL-8b plantillas | coincide |
+| `Q09B-P3C` | quiz 2, 3.C | 4 estados, 1 entrada, 1 salida → `bits_estado` y `tamano_rom` | 24 bits | 24 | DL-8b dimensionado | coincide |
+| `Q09B-P3D` | quiz 2, 3.D | figura: registro tcd 0.5, tpd 3.5, ts 1.0, th 0.6 y ROM tpd 7.5 → `tcd_minimo(·, "ROM")` | 0.1 ns | 0.1 | DL-8b temporización | coincide |
+| `Q09B-P3E` | quiz 2, 3.E | la misma red, tcd de la ROM 0.1 → `analizar().periodo_minimo` | 12 ns | 12 | DL-8b temporización | coincide |
+| `Q09B-P3F` | quiz 2, 3.F | la misma red → `analizar().setup_entrada` | 8.5 ns | 8.5 | DL-8b temporización | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -716,7 +731,8 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | UCSD CSE 123 HW1, 2–6 y 8 | tiempos de red, Shannon, capas y entramado HDLC: fuera del laboratorio (en 6 las formas de onda no vienen dibujadas en la solución) |
 | Tut. 7 (2009) P1, P4, P5.C–D, P6.C–G | P1 y P6 son rompecabezas sobre dibujos o ROM parciales (respuesta = completar el dibujo); P4 pide longitudes de secuencias sobre un diagrama con arcos omitidos; P5.C–D son decisiones de diseño (qué hacer con los estados no usados) |
 | Hoja FSM 2017, P1.B y P5.B | completar un diagrama y una tabla a partir de pistas: la respuesta es la propia máquina (el motor no adivina el dibujo) |
-| Hoja FSM 2017, P7 (metaestabilidad) y tutorial 8 de 2009 | metaestabilidad y sincronizadores: el motor no la modela (§4 de `DIGITAL_DL8_MATRIX.md`) |
+| Hoja FSM 2017, P7 (metaestabilidad) y tutorial 8 de 2009 | preguntas conceptuales de metaestabilidad y sincronizadores con respuesta en texto (fiabilidad sí/no, por qué). DL-8b calcula el MTBF con la fórmula de los libros, pero ninguna de estas fuentes trae un MTBF numérico que comparar |
+| 6.004 2009 quiz 2, 1.A–C, 2, 3.B (como dibujo) y 4 | 1.A setup de un latch de MUX (no hay latch de MUX laxo en el motor); 1.B–C y 4 son de segmentación (pipelines, otro tema); 2 es de fiabilidad con respuesta sí/no en texto. De 3.B entra la comparación de la máquina (Q09B-P3B), no el dibujo |
 | Hoja secuencial 2017, P3 | contador descendente con decrementador en cadena: el camino de la solución depende de la estructura interna del decrementador, que no se transcribió con seguridad |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
 
@@ -737,8 +753,12 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
   las páginas de deberes de Iowa State rechazan la descarga automática); se validan con
   oráculos internos (``struct``, ``numpy``, ``binascii``, aritmética entera).
 
-- Casos de **exámenes** (quizzes de 6.004 2009 y otras fuentes, p. ej. de la universidad del
-  usuario): este catálogo solo usa tutoriales resueltos.
+- Casos de **exámenes**: desde DL-8b entra el quiz 2 de 2009 (7 casos); siguen faltando
+  exámenes de otras fuentes (p. ej. de la universidad del usuario).
+- DL-8b **sin caso oficial**: contadores asíncronos (rizado, módulo con borrado
+  asíncrono), preset/clear, maestro-esclavo de puertas, registros universales, RAM/ROM/FIFO,
+  MTBF numérico y las plantillas salvo el detector de secuencia. Se validan solo con los
+  oráculos internos de `tests/test_dl8b_secuencial.py`.
 - Ejercicios oficiales **con indiferentes** y respuesta impresa (la de Tut. 5 P3 no la trae).
 - **Testabilidad (fallos stuck-at, ATPG)**: no se ha encontrado un ejercicio oficial resuelto
   verificable (búsqueda del 2026-11-28: solo enunciados sin solución o soluciones subidas por

@@ -43,6 +43,9 @@ GATES = tuple(k.value for k in GateKind)
 #: DL-5: buffers de tres estados (solo en el motor ampliado; no van a ``build()``).
 TRISTATE = E.TRISTATE
 PULLUP = E.PULLUP
+#: DL-8: biestables por flanco (solo en el motor ampliado; no van a ``build()``).
+FLIPFLOPS = tuple(E.FLIPFLOPS)
+MAX_HISTORIA = 2000
 #: Elementos que el editor admite (DL-3, §6.3: ≥ 5 000 con desplazamiento fluido). El
 #: motor certificado admite ``MAX_NETS`` redes: ``build()`` lo comprueba tras aplanar.
 MAX_ELEMENTS = 5000
@@ -316,6 +319,10 @@ class DigitalDesign:
         self.wires = list(wires)
 
     def add_gate(self, kind: str, x: int = 0, y: int = 0) -> str:
+        if kind in FLIPFLOPS:
+            eid = self._new_id(kind.lower())
+            self.elements[eid] = {"type": kind, "x": x, "y": y, "flanco": "asc", "inicial": 0}
+            return eid
         if kind in TRISTATE:
             eid = self._new_id(kind.lower())
             self.elements[eid] = {"type": kind, "x": x, "y": y, "n": 2}
@@ -330,8 +337,8 @@ class DigitalDesign:
         """Retardo propio de una puerta para el motor ampliado (DL-5): ``tplh``/``tphl``
         exactos ≥ 0 (``tphl`` = ``tplh`` si no se da). Sin argumentos lo quita."""
         g = self._el(gid)
-        if g["type"] not in GATES and g["type"] not in TRISTATE:
-            raise _bad("solo las puertas tienen retardo")
+        if g["type"] not in GATES and g["type"] not in TRISTATE and g["type"] not in FLIPFLOPS:
+            raise _bad("solo las puertas y los biestables tienen retardo")
         if tplh is None and tphl is None:
             g.pop("retardo", None)
             return
@@ -340,6 +347,31 @@ class DigitalDesign:
             if isinstance(v, float) or _dec(v, que) < 0:
                 raise _bad(f"{que} debe ser ≥ 0")
         g["retardo"] = par
+
+    def set_flipflop(self, eid: str, flanco: str | None = None, inicial: int | None = None,
+                     asincronas: bool | None = None) -> None:
+        """DL-8: flanco activo (asc/desc), valor inicial de Q (0/1) y entradas asíncronas
+        PRE'/CLR'. Quitar las asíncronas borra los cables de esos pines."""
+        e = self._el(eid)
+        if e["type"] not in FLIPFLOPS:
+            raise _bad("solo los biestables tienen flanco, valor inicial y asíncronas")
+        if flanco is not None:
+            if flanco not in ("asc", "desc"):
+                raise _bad("flanco: asc o desc")
+            e["flanco"] = flanco
+        if inicial is not None:
+            if inicial not in (0, 1) or isinstance(inicial, bool):
+                raise _bad("valor inicial: 0 o 1")
+            e["inicial"] = inicial
+        if asincronas is not None:
+            if not isinstance(asincronas, bool):
+                raise _bad("asíncronas: sí o no")
+            if asincronas:
+                e["asincronas"] = True
+            else:
+                e.pop("asincronas", None)
+                n = E.num_pines(e)
+                self.wires = [w for w in self.wires if w[1] != eid or w[2] < n]
 
     def move(self, eid: str, x: int, y: int) -> None:
         self._el(eid).update(x=x, y=y)
@@ -389,6 +421,8 @@ class DigitalDesign:
         g = self._el(gid)
         if g["type"] == INPUT:
             raise _bad("una entrada no tiene número de pines")
+        if g["type"] in FLIPFLOPS:
+            raise _bad("los pines de un biestable los fija su tipo (y las asíncronas)")
         if g["type"] in TRISTATE:
             if n != 2:
                 raise _bad("un buffer de tres estados tiene dos pines (dato y habilitación)")
@@ -441,6 +475,19 @@ class DigitalDesign:
                     if not (isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r)):
                         raise _bad(f"retardo no válido en {eid}")
                     self.set_delay(eid, *r)
+            elif t in FLIPFLOPS:
+                extra = set(e) - {"type", "x", "y", "flanco", "inicial", "asincronas", "retardo",
+                                  "rot", "flip"}
+                if extra:
+                    raise _bad(f"campos desconocidos en {eid}: {', '.join(sorted(extra))}")
+                if e.get("asincronas", True) is not True:
+                    raise _bad(f"asíncronas no válidas en {eid}")
+                self.set_flipflop(eid, e.get("flanco", "asc"), e.get("inicial", 0))
+                if "retardo" in e:
+                    r = e["retardo"]
+                    if not (isinstance(r, list) and len(r) == 2 and all(isinstance(x, str) for x in r)):
+                        raise _bad(f"retardo no válido en {eid}")
+                    self.set_delay(eid, *r)
             elif t in (OUTPUT, SPLIT, JOIN):
                 if "width" in e or t != OUTPUT:
                     self.set_width(eid, e.get("width"))
@@ -474,10 +521,18 @@ class DigitalDesign:
         from academic_core.domain.digital.drc import cinco_valores
         return bool(cinco_valores(self.elements))
 
+    def es_secuencial(self) -> bool:
+        """¿Tiene biestables? (DL-8: solo el motor ampliado lo simula)."""
+        from academic_core.domain.digital.drc import secuenciales
+        return bool(secuenciales(self.elements))
+
     def problems(self) -> list[str]:
         a = self.plano()
         out = [f"{h.elemento}: {h.mensaje}" for h in a.errores]
         els = a.elements
+        if self.es_secuencial():
+            out.append("tiene biestables: el motor certificado no los admite; simúlalo en "
+                       "«Temporización» o en el modo en vivo (motor ampliado)")
         if self.tiene_tres_estados():
             out.append("tiene tres estados, drenador abierto o pull-up: el motor certificado no "
                        "los admite; simúlalo en «Temporización» (motor ampliado)")
@@ -522,6 +577,46 @@ class DigitalDesign:
         for o, r in alias.items():
             out[o] = out[r]
         for s_, d, _p in wires:                      # un buffer que alimenta un bus
+            if els[d]["type"] == E.BUS:
+                out[s_] = out[d]
+        return out
+
+    def evaluar_secuencial(self, historia) -> dict[str, str]:
+        """Modo en vivo de un circuito con biestables (DL-8): ``historia`` es la lista de
+        valores de las entradas (por id del esquema) tras cada clic, la primera la del
+        arranque. Se simula entera en el motor ampliado con retardo 0, un instante por paso,
+        y se devuelve el valor de cada red al final. Así el estado de los biestables sale de
+        la historia, no se guarda aparte (volver a simular da lo mismo)."""
+        from decimal import Decimal as _D
+
+        from academic_core.domain.digital.digital2.motor import Estimulo, Simulador
+        from academic_core.domain.digital.digital2.puente import desde_plano
+        historia = [dict(h) for h in historia] or [{}]
+        if len(historia) > MAX_HISTORIA:
+            raise _bad(f"la historia del modo en vivo admite {MAX_HISTORIA} pasos; reinicia")
+        els, wires = self.datos_planos()
+        origenes = self.plano().origen
+        entradas = [eid for eid, e in els.items() if e["type"] == INPUT]
+        fijos = {eid: {**els[eid], "mode": "const", "initial": "LOW"} for eid in entradas}
+        c, alias = desde_plano({**els, **fijos}, wires)
+        for eid in entradas:
+            origen = origenes.get(eid, eid)
+            cambios, ultimo = [], None
+            for k, h in enumerate(historia):
+                v = int(h.get(origen, 0))
+                if origen != eid:
+                    v = (v >> int(eid.rsplit("_", 1)[1])) & 1
+                v = str(v & 1)
+                if v != ultimo:
+                    cambios.append((_D(k), v))
+                    ultimo = v
+            c.redes[eid] = cambios[0][1]
+            c.estimulos[f"s_{eid}"] = Estimulo(f"s_{eid}", eid, tuple(cambios))
+        tr = Simulador(c).ejecutar()
+        out = {r: tr.valor_en(r, tr.fin) for r in c.redes}
+        for o, r in alias.items():
+            out[o] = out[r]
+        for s_, d, _p in wires:
             if els[d]["type"] == E.BUS:
                 out[s_] = out[d]
         return out

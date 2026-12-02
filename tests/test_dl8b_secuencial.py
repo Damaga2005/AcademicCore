@@ -1,0 +1,752 @@
+# SPDX-License-Identifier: MIT
+"""DL-8b: preset/clear y flanco, maestro-esclavo, registros, contadores asíncronos,
+memorias, metaestabilidad, plantillas, texto de FSM, biestables en el motor ampliado y en el
+lienzo, traza E0 ``digital.fsm-synthesis`` y el servicio de la pestaña «Secuencial».
+
+Oráculos (independientes del código probado; ninguno reutiliza sus ecuaciones):
+
+- biestables: las ecuaciones características de los libros (Q⁺ = D, T ⊕ Q, JQ' + K'Q,
+  S + R'Q) escritas aquí, con PRE'/CLR' activas a 0 por delante;
+- maestro-esclavo de puertas: el D de flanco del comportamiento;
+- registros: una lista de Python desplazada a mano;
+- contador asíncrono: k mod N en los instantes asentados, y la cuenta de los libros del
+  estado transitorio N;
+- memorias: ``dict`` y ``collections.deque`` con operaciones aleatorias;
+- MTBF: la fórmula escrita con ``math.exp`` (comparación relativa 1e-12) y monotonía;
+- detector de secuencia: búsqueda de subcadenas en la secuencia entera;
+- síntesis: ``distinguir`` entre la FSM y el circuito **dibujado** simulado en el motor.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from collections import deque
+from decimal import Decimal as D
+from itertools import product
+
+import pytest
+
+from academic_core.domain.digital.seq import asincrono as A
+from academic_core.domain.digital.seq import biestables as B
+from academic_core.domain.digital.seq import circuito as C
+from academic_core.domain.digital.seq import fsm as F
+from academic_core.domain.digital.seq import memorias as M
+from academic_core.domain.digital.seq import metaestabilidad as MT
+from academic_core.domain.digital.seq import plantillas as PL
+from academic_core.domain.digital.seq import registros as R
+from academic_core.domain.digital.seq.texto import a_texto, desde_texto
+from academic_core.domain.entities import DomainError
+from academic_core.domain.execution.model import EventKind
+from academic_core.errors import AcademicCoreError, ValidationError
+
+# --- referencia de biestables ---------------------------------------------------------
+
+
+def _car(tipo, q, p):
+    if tipo == "D":
+        return p["D"]
+    if tipo == "T":
+        return p["T"] ^ q
+    if tipo == "JK":
+        return (p["J"] & (1 - q)) | ((1 - p["K"]) & q)
+    if p["S"] and p["R"]:
+        return None
+    return p["S"] | ((1 - p["R"]) & q)
+
+
+@pytest.mark.parametrize("tipo", B.TIPOS)
+@pytest.mark.parametrize("flanco", B.FLANCOS)
+def test_paso_asincrono_exhaustivo(tipo, flanco):
+    pines = B.PINES[tipo]
+    for q, ca, c, pre, clr, *vals in product((0, 1), repeat=5 + len(pines)):
+        p = dict(zip(pines, vals, strict=True))
+        qq, qn, mot = B.paso_asincrono(tipo, q, ca, c, p, pre, clr, flanco)
+        if not pre and not clr:
+            assert (qq, qn, mot) == (1, 1, "prohibida")
+        elif not pre:
+            assert (qq, qn, mot) == (1, 0, "preset")
+        elif not clr:
+            assert (qq, qn, mot) == (0, 1, "clear")
+        elif (ca, c) == ((0, 1) if flanco == "asc" else (1, 0)):
+            esperado = _car(tipo, q, p)
+            if esperado is None:
+                assert (qq, mot) == (q, "flanco prohibido")
+            else:
+                assert (qq, qn, mot) == (esperado, 1 - esperado, "flanco")
+        else:
+            assert (qq, qn, mot) == (q, 1 - q, "conserva")
+
+
+def test_simular_biestable_aleatorio_contra_referencia():
+    rnd = random.Random(81)
+    for _ in range(300):
+        tipo = rnd.choice(B.TIPOS)
+        flanco = rnd.choice(B.FLANCOS)
+        ms = []
+        for _ in range(rnd.randint(1, 30)):
+            m = {"CLK": rnd.randint(0, 1), **{p: rnd.randint(0, 1) for p in B.PINES[tipo]}}
+            if tipo == "SR" and m["S"] and m["R"]:
+                m["R"] = 0
+            if rnd.random() < 0.15:
+                m["PRE'"] = 0
+            elif rnd.random() < 0.15:
+                m["CLR'"] = 0
+            ms.append(m)
+        q0 = rnd.randint(0, 1)
+        got = [q for q, _ in B.simular_biestable(tipo, ms, q0, flanco)]
+        q, ant, ref = q0, ms[0]["CLK"], []
+        for m in ms:
+            if m.get("PRE'", 1) == 0:
+                q = 1
+            elif m.get("CLR'", 1) == 0:
+                q = 0
+            elif (ant, m["CLK"]) == ((0, 1) if flanco == "asc" else (1, 0)):
+                q = _car(tipo, q, m)
+            ref.append(q)
+            ant = m["CLK"]
+        assert got == ref
+
+
+def test_simular_biestable_errores():
+    with pytest.raises(ValidationError):
+        B.simular_biestable("D", [{"D": 1}])
+    with pytest.raises(ValidationError):
+        B.simular_biestable("JK", [{"CLK": 0, "J": 1}])
+    with pytest.raises(ValidationError):
+        B.paso_asincrono("D", 0, 0, 1, {"D": 1}, flanco="ambos")
+    with pytest.raises(ValidationError):
+        B.paso_asincrono("D", 2, 0, 1, {"D": 1})
+
+
+def test_maestro_esclavo_igual_al_d_de_flanco():
+    rnd = random.Random(7)
+    for _ in range(200):
+        n = rnd.randint(1, 40)
+        ms = [(rnd.randint(0, 1), rnd.randint(0, 1)) for _ in range(n)]
+        q0 = rnd.randint(0, 1)
+        got = B.maestro_esclavo_d(ms, q0)
+        ref = B.simular_biestable("D", [{"D": d, "CLK": c} for d, c in ms], q0)
+        assert [g["Q"] for g in got] == [q for q, _ in ref]
+        assert all(g["Q'"] == 1 - g["Q"] and g["Qm'"] == 1 - g["Qm"] for g in got)
+
+
+def test_maestro_esclavo_maestro_transparente_con_reloj_bajo():
+    out = B.maestro_esclavo_d([(1, 0), (0, 0), (1, 0)])
+    assert [o["Qm"] for o in out] == [1, 0, 1] and all(o["Q"] == 0 for o in out)
+
+
+# --- registros contra una lista ------------------------------------------------------
+
+
+def _codigo_a_bits(c, n):
+    return [(c >> (n - 1 - i)) & 1 for i in range(n)]   # [Q(n-1), …, Q0]
+
+
+@pytest.mark.parametrize("modo", R.MODOS)
+def test_desplazamiento_contra_lista(modo):
+    rnd = random.Random(hash(modo) & 0xFFFF)
+    n = 4
+    c = R.desplazamiento(n, modo)
+    for _ in range(40):
+        reg = [0] * n
+        cod = 0
+        for _ in range(12):
+            env = {e: rnd.randint(0, 1) for e in c.entradas}
+            comb = 0
+            for e in c.entradas:
+                comb = (comb << 1) | env[e]
+            sig, sal = C.paso(c, cod, comb)
+            esperado_sal = "".join(map(str, reg)) if modo in ("SIPO", "PIPO") else str(reg[-1])
+            assert sal == esperado_sal
+            if env.get("L"):
+                reg = [env[f"I{k}"] for k in range(n - 1, -1, -1)]
+            else:
+                reg = [env["E"]] + reg[:-1]
+            assert _codigo_a_bits(sig, n) == reg
+            cod = sig
+
+
+def test_universal_contra_lista():
+    rnd = random.Random(3)
+    n = 4
+    c = R.universal(n)
+    reg, cod = [0] * n, 0
+    for _ in range(500):
+        env = {e: rnd.randint(0, 1) for e in c.entradas}
+        comb = 0
+        for e in c.entradas:
+            comb = (comb << 1) | env[e]
+        sig, sal = C.paso(c, cod, comb)
+        assert sal == "".join(map(str, reg))
+        s = (env["S1"], env["S0"])
+        if s == (0, 1):
+            reg = [env["R"]] + reg[:-1]
+        elif s == (1, 0):
+            reg = reg[1:] + [env["L"]]
+        elif s == (1, 1):
+            reg = [env[f"I{k}"] for k in range(n - 1, -1, -1)]
+        assert _codigo_a_bits(sig, n) == reg
+        cod = sig
+
+
+def test_paralelo_y_limites():
+    c = R.paralelo(3)
+    assert C.paso(c, 0b101, 0b0110)[0] == 0b101      # L = 0 conserva
+    assert C.paso(c, 0b101, 0b1110)[0] == 0b110      # L = 1 carga
+    assert C.paso(R.paralelo(3, carga=False), 0, 0b011)[0] == 0b011
+    for f in (lambda: R.universal(5), lambda: R.desplazamiento(7, "PISO"),
+              lambda: R.desplazamiento(1, "SISO"), lambda: R.desplazamiento(4, "XX"),
+              lambda: R.paralelo(8)):
+        with pytest.raises(ValidationError):
+            f()
+
+
+# --- contadores asíncronos -----------------------------------------------------------
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4, 5])
+def test_contador_asincrono_asentado(n):
+    # periodo/2 > n·tpd: el rizado termina antes del instante de muestreo (si no, la muestra
+    # cae en mitad de la propagación, que es justo el límite de frecuencia del contador)
+    s = A.simular(A.contador(n), 2 * n + 4, 3 * (1 << n))
+    vals = [int(c, 2) for c in s.asentados]
+    assert vals == [k % (1 << n) for k in range(len(vals))]
+
+
+@pytest.mark.parametrize("n", [2, 3, 4])
+def test_contador_asincrono_descendente(n):
+    s = A.simular(A.contador(n, "desc"), 2 * n + 4, 2 * (1 << n))
+    vals = [int(c, 2) for c in s.asentados]
+    assert vals == [(-k) % (1 << n) for k in range(len(vals))]
+
+
+@pytest.mark.parametrize("n,mod", [(3, 5), (4, 10), (4, 12), (3, 2), (4, 15)])
+def test_contador_modulo_y_transitorio(n, mod):
+    s = A.simular(A.contador(n, modulo=mod, tpd=1, tpd_clr=2), 20, 3 * mod)
+    vals = [int(c, 2) for c in s.asentados]
+    assert vals == [k % mod for k in range(len(vals))]
+    # el estado N aparece (transitorio) y dura tpd_clr
+    trans = [(c, d) for _, c, d in s.transitorios if int(c, 2) == mod]
+    assert trans and all(d == 2 for _, d in trans)
+
+
+def test_contador_rizado_transitorios_de_propagacion():
+    """De 0111 a 1000 pasan por 0110, 0100, 0000 (cada etapa tarda tpd): estados de 1 tpd."""
+    s = A.simular(A.contador(4, tpd=1), 20, 8)
+    t0 = next(t for t, c in s.estados if c == "0111")
+    sig = [c for t, c in s.estados if t0 < t <= t0 + 25][:4]
+    assert sig == ["0110", "0100", "0000", "1000"]
+
+
+def test_asincrono_clr_y_pre_a_la_vez_es_error():
+    bs = [A.biestable("Q0", "T", "CLK", clr="1", pre="1")]
+    with pytest.raises(DomainError):
+        A.simular(bs, 10, 2)
+
+
+def test_asincrono_validacion():
+    with pytest.raises(ValidationError):
+        A.biestable("Q0", "JK", "CLK", {"J": "1"})
+    with pytest.raises(ValidationError):
+        A.simular([A.biestable("Q0", "T", "Q9")], 10, 2)
+    with pytest.raises(ValidationError):
+        A.contador(3, "desc", modulo=5)
+    with pytest.raises(ValidationError):
+        A.contador(3, modulo=8)
+
+
+# --- memorias contra dict / deque ----------------------------------------------------
+
+
+def test_ram_asincrona_y_sincrona_contra_dict():
+    rnd = random.Random(11)
+    ra = M.RAMAsincrona(4, 8)
+    rl = M.RAMSincrona(4, 8, "lectura_primero")
+    re_ = M.RAMSincrona(4, 8, "escritura_primero")
+    ref: dict = {}
+    for _ in range(2000):
+        d, we, x = rnd.randrange(16), rnd.randint(0, 1), rnd.randrange(256)
+        viejo = ref.get(d)
+        if we:
+            ref[d] = x
+        assert ra.acceso(d, we, x if we else None) == ref.get(d)
+        assert rl.flanco(d, we, None, x if we else None) == viejo
+        assert re_.flanco(d, we, None, x if we else None) == ref.get(d)
+
+
+def test_ram_sincrona_escritura_en_otra_direccion():
+    r = M.RAMSincrona(2, 4)
+    r.flanco(0, 1, 3, 9)
+    assert r.flanco(3) == 9 and r.flanco(0) is None
+
+
+def test_rom_y_limites():
+    rom = M.ROM(2, 3, [1, 2, 3, 4])
+    assert [rom.leer(i) for i in range(4)] == [1, 2, 3, 4]
+    assert rom.tabla_verdad()[2] == ("10", "011")
+    assert rom.bits_totales == 12
+    for f in (lambda: M.ROM(2, 3, [1, 2, 3]), lambda: M.ROM(2, 3, [8, 0, 0, 0]),
+              lambda: rom.leer(4), lambda: M.RAMAsincrona(2, 4).acceso(0, 1, None)):
+        with pytest.raises(ValidationError):
+            f()
+
+
+def test_fifo_contra_deque():
+    rnd = random.Random(5)
+    for _ in range(50):
+        prof = rnd.randint(1, 6)
+        f, ref = M.FIFO(prof, 4), deque()
+        for _ in range(200):
+            push, pop, x = rnd.randint(0, 1), rnd.randint(0, 1), rnd.randrange(16)
+            if pop and not ref:
+                with pytest.raises(DomainError):
+                    f.flanco(push, pop, x)
+                continue
+            sale = ref.popleft() if pop else None
+            if push and len(ref) == prof:
+                with pytest.raises(DomainError):
+                    f.flanco(push, pop, x)
+                break
+            if push:
+                ref.append(x)
+            assert f.flanco(push, pop, x) == sale
+            assert f.contenido() == tuple(ref)
+            assert (f.llena, f.vacia, f.cuenta) == (len(ref) == prof, not ref, len(ref))
+
+
+def test_fifo_llena_admite_push_y_pop_a_la_vez():
+    f = M.FIFO(2, 4)
+    f.flanco(1, 0, 1)
+    f.flanco(1, 0, 2)
+    assert f.flanco(1, 1, 3) == 1 and f.contenido() == (2, 3)
+
+
+# --- metaestabilidad -----------------------------------------------------------------
+
+
+def test_mtbf_formula_contra_math():
+    rnd = random.Random(13)
+    for _ in range(200):
+        tr = rnd.uniform(0, 5e-9)
+        tau = rnd.uniform(5e-11, 5e-10)
+        tw = rnd.uniform(1e-11, 1e-10)
+        fc, fd = rnd.uniform(1e6, 1e9), rnd.uniform(1e3, 1e8)
+        m = MT.mtbf(repr(tr), repr(tau), repr(tw), repr(fc), repr(fd))
+        ref = math.exp(tr / tau) / (tw * fc * fd)
+        assert abs(float(m.mtbf_s) - ref) <= 1e-12 * ref
+
+
+def test_mtbf_monotonia_y_sincronizador():
+    base = dict(f_clk="100e6", f_dato="1e6", tpd="1e-9", t_setup="1e-9", tau="2e-10",
+                t_w="1e-10")
+    vals = [MT.mtbf_sincronizador(n, **base).mtbf_s for n in range(1, 5)]
+    assert vals == sorted(vals) and len(set(vals)) == 4
+    # t_r = (N−1)(T − tpd − ts) = 8 ns por etapa añadida
+    assert MT.resolucion_sincronizador(3, "100e6", "1e-9", "1e-9") == D("16e-9")
+    n = MT.etapas_necesarias("3.15e7", **base)
+    assert n is not None and MT.mtbf_sincronizador(n, **base).mtbf_s >= D("3.15e7")
+    assert n == 2 or MT.mtbf_sincronizador(n - 1, **base).mtbf_s < D("3.15e7")
+    with pytest.raises(ValidationError):
+        MT.resolucion_sincronizador(2, "1e9", "1e-9", "1e-9")    # el periodo no llega
+    with pytest.raises(ValidationError):
+        MT.mtbf("1", "1e-6", "1", "1", "1")                       # exponente desmesurado
+
+
+def test_cruces_de_dominio():
+    reloj = {"A": "clk1", "S1": "clk2", "S2": "clk2", "B": "clk2"}
+    cs, av = MT.cruces(reloj, [("A", "S1", True), ("S1", "S2", True)])
+    assert [(c.origen, c.destino, c.sincronizado) for c in cs] == [("A", "S1", True)]
+    assert len(av) == 1                                           # solo el de dos dominios
+    cs, av = MT.cruces(reloj, [("A", "B", False)])
+    assert not cs[0].sincronizado and any("sin sincronizador" in a for a in av)
+    cs, av = MT.cruces({"A": "c", "B": "c"}, [("A", "B", False)])
+    assert cs == [] and av == []
+    with pytest.raises(ValidationError):
+        MT.cruces({"A": "c"}, [("A", "Z", True)])
+
+
+# --- plantillas y texto ----------------------------------------------------------------
+
+
+def _detecciones(patron, bits, solap):
+    out, ult = [], -len(patron)
+    for i in range(len(bits)):
+        ok = i + 1 >= len(patron) and bits[i + 1 - len(patron):i + 1] == patron
+        if ok and (solap or i - ult >= len(patron)):
+            out.append(1)
+            ult = i
+        else:
+            out.append(0)
+    return out
+
+
+@pytest.mark.parametrize("tipo", ["moore", "mealy"])
+@pytest.mark.parametrize("solap", [True, False])
+def test_detector_de_secuencia_contra_subcadenas(tipo, solap):
+    rnd = random.Random(17)
+    for _ in range(150):
+        patron = "".join(rnd.choice("01") for _ in range(rnd.randint(1, 6)))
+        m = PL.detector_secuencia(patron, solap, tipo)
+        bits = "".join(rnd.choice("01") for _ in range(40))
+        pasos, fin = F.simular(m, [int(b) for b in bits])
+        if tipo == "mealy":
+            got = [int(p.salida) for p in pasos]
+        else:
+            estados = [p.estado for p in pasos[1:]] + [fin]
+            got = [int(m.salida[e]) for e in estados]
+        assert got == _detecciones(patron, bits, solap), (patron, bits)
+
+
+def test_antirrebote_contra_referencia():
+    rnd = random.Random(19)
+    for k in (1, 2, 3, 5):
+        m = PL.antirrebote(k)
+        bits = [rnd.choice((0, 0, 1)) if i < 30 else rnd.choice((1, 1, 0)) for i in range(60)]
+        pasos, fin = F.simular(m, bits)
+        estados = [p.estado for p in pasos[1:]] + [fin]
+        y, cuenta, ref = 0, 0, []
+        for a in bits:
+            if a == y:
+                cuenta = 0
+            else:
+                cuenta += 1
+                if cuenta >= k:
+                    y, cuenta = a, 0
+            ref.append(y)
+        assert [int(m.salida[e]) for e in estados] == ref
+
+
+def test_divisor_y_flanco():
+    for n in range(2, 12):
+        m = PL.divisor(n)
+        pasos, _ = F.simular(m, [0] * (3 * n))
+        ys = [int(m.salida[p.estado]) for p in pasos]
+        assert ys == [1 if (i % n) < n // 2 else 0 for i in range(3 * n)]
+    m = PL.detector_flanco("mealy")
+    pasos, _ = F.simular(m, [0, 1, 1, 0, 1])
+    assert [p.salida for p in pasos] == ["0", "1", "0", "0", "1"]
+
+
+def test_plantillas_validas_y_texto_ida_y_vuelta():
+    for nombre, f in PL.PLANTILLAS.items():
+        m = f()
+        m2 = desde_texto(a_texto(m))
+        assert a_texto(m2) == a_texto(m) and F.distinguir(m, m2) is None
+
+
+def test_texto_errores():
+    for t in ("", "tipo: moore\n", "tipo: moore\nentradas: X\nsalidas: Y\ninicial: A\nA | A | 0\n"
+              "A | A | 0\n", "tipo: moore\nentradas: X\nsalidas: Y\ninicial: A\nA | A B | 0\n",
+              "tipo: moore\nclave: 1\n", "tipo: moore\nentradas: X\nsalidas: Y\ninicial: Z\n"
+              "A | A A | 0\n", "x" * 200_001):
+        with pytest.raises(ValidationError):
+            desde_texto(t)
+
+
+def test_plantillas_parametros_invalidos():
+    for f in (lambda: PL.detector_secuencia("012"), lambda: PL.detector_secuencia(""),
+              lambda: PL.antirrebote(0), lambda: PL.divisor(1),
+              lambda: PL.detector_flanco("otro")):
+        with pytest.raises(ValidationError):
+            f()
+
+
+# --- biestable de cinco valores (motor ampliado) --------------------------------------
+
+V5 = ("0", "1", "X", "U", "Z")
+
+
+@pytest.mark.parametrize("tipo,pines", [("DFF", ("D",)), ("TFF", ("T",)), ("JKFF", ("J", "K")),
+                                        ("SRFF", ("S", "R"))])
+def test_valores_biestable_binario_y_conservador(tipo, pines):
+    from academic_core.domain.digital.digital2 import valores as V
+    corto = tipo[:-2]
+    for q, ca, c, pre, clr, *ds in product("01", repeat=5 + len(pines)):
+        got = V.biestable(tipo, q, ds, ca, c, pre, clr)
+        qq, _, mot = B.paso_asincrono(corto, int(q), int(ca), int(c),
+                                      dict(zip(pines, map(int, ds), strict=True)), int(pre), int(clr))
+        assert got == ("X" if mot == "flanco prohibido" else str(qq))
+    # conservador: si hay desconocidos, el resultado es el común o X/U
+    rnd = random.Random(23)
+    for _ in range(3000):
+        vals = [rnd.choice(V5) for _ in range(5 + len(pines))]
+        q, ca, c, pre, clr, *ds = vals
+        got = V.biestable(tipo, q, ds, ca, c, pre, clr)
+        comps = set()
+        for comp in product(*[("0", "1") if v not in "01" else (v,) for v in vals]):
+            cq, cca, cc, cpre, cclr, *cds = comp
+            comps.add(V.biestable(tipo, cq, cds, cca, cc, cpre, cclr))
+        if len(comps) == 1 and "X" not in comps:
+            assert got == comps.pop()
+        else:
+            assert got in ("X", "U")
+
+
+# --- biestables en el lienzo y en el motor ----------------------------------------------
+
+
+def _diseno_d():
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    dd = d.add_input(0, 0)
+    clk = d.add_input(0, 40)
+    ff = d.add_gate("DFF", 60, 0)
+    out = d.add_output(140, 0)
+    d.connect(dd, ff, 0)
+    d.connect(clk, ff, 1)
+    d.connect(ff, out, 0)
+    return d, dd, clk, ff, out
+
+
+def test_lienzo_biestable_d_en_vivo():
+    d, dd, clk, ff, out = _diseno_d()
+    assert d.es_secuencial()
+    h = [{dd: 0, clk: 0}, {dd: 1, clk: 0}]
+    assert d.evaluar_secuencial(h)[ff] == "0"             # sin flanco
+    h.append({dd: 1, clk: 1})
+    assert d.evaluar_secuencial(h)[ff] == "1"             # flanco ascendente
+    h += [{dd: 0, clk: 1}, {dd: 0, clk: 0}]
+    assert d.evaluar_secuencial(h)[ff] == "1"             # D cambia sin flanco
+    d.set_flipflop(ff, flanco="desc")
+    assert d.evaluar_secuencial(h)[ff] == "0"             # el flanco de bajada captura D = 0
+
+
+def test_lienzo_json_y_asincronas():
+    from academic_core.application.digital_design import DigitalDesign
+    d, dd, clk, ff, out = _diseno_d()
+    d.set_flipflop(ff, inicial=1, asincronas=True)
+    with pytest.raises(ValidationError):            # PRE' y CLR' al aire: no se simula
+        d.evaluar_secuencial([{dd: 0, clk: 0}])
+    uno = d.add_const(1, 0, 120)
+    clr = d.add_input(0, 80)
+    d.connect(uno, ff, 2)
+    d.connect(clr, ff, 3)
+    d2 = DigitalDesign.from_json(d.to_json())
+    assert d2.to_json() == d.to_json()
+    assert d2.evaluar_secuencial([{dd: 0, clk: 0, clr: 1}])[ff] == "1"     # inicial 1
+    assert d2.evaluar_secuencial([{dd: 0, clk: 0, clr: 0}])[ff] == "0"     # CLR' activa
+    # quitar las asíncronas borra sus cables
+    d.set_flipflop(ff, asincronas=False)
+    assert all(not (w[1] == ff and w[2] >= 2) for w in d.datos_planos()[1])
+
+
+def test_lienzo_refusa_tabla_y_expresiones():
+    from academic_core.domain.digital.circuit_expr import design_to_exprs
+    from academic_core.domain.digital.drc import check_design
+    d, *_ = _diseno_d()
+    els, wires = d.datos_planos()
+    with pytest.raises(AcademicCoreError):
+        design_to_exprs(els, wires)
+    assert any(h.regla == "DRC-14" for h in check_design(els, wires))
+
+
+def test_drc_lazo_por_biestable_permitido_y_atributos():
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.digital.drc import check_design
+    d = DigitalDesign()
+    clk = d.add_input(0, 0)
+    ff = d.add_gate("TFF", 60, 0)
+    g = d.add_gate("NOT", 120, 0)
+    d.connect(ff, g, 0)
+    d.connect(g, ff, 0)
+    d.connect(clk, ff, 1)
+    assert not any(h.regla == "DRC-04" for h in check_design(*d.datos_planos()))
+    els, wires = d.datos_planos()
+    malo = {**els, ff: {**els[ff], "flanco": "ambos"}}
+    assert any(h.regla == "DRC-11" for h in check_design(malo, wires))
+
+
+def test_motor_contador_sincrono_y_clear():
+    """Contador síncrono de 2 bits con T: T0 = 1, T1 = Q0. Oráculo: k mod 4 tras k flancos.
+    Después CLR' a 0 lo pone a 0 sin flanco."""
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    clk = d.add_input(0, 0)
+    uno = d.add_const(1, 0, 80)
+    t0 = d.add_gate("TFF", 60, 0)
+    t1 = d.add_gate("TFF", 60, 80)
+    d.connect(uno, t0, 0)
+    d.connect(clk, t0, 1)
+    d.connect(t0, t1, 0)
+    d.connect(clk, t1, 1)
+    h = [{clk: 0}]
+    for k in range(1, 9):
+        h += [{clk: 1}, {clk: 0}]
+        r = d.evaluar_secuencial(h)
+        assert int(r[t1] + r[t0], 2) == k % 4
+    d.set_flipflop(t0, asincronas=True)
+    d.set_flipflop(t1, asincronas=True)
+    clr = d.add_input(0, 160)
+    d.connect(uno, t0, 2)       # PRE' inactiva
+    d.connect(uno, t1, 2)
+    d.connect(clr, t0, 3)
+    d.connect(clr, t1, 3)
+    h = [{clk: 0, clr: 1}, {clk: 1, clr: 1}, {clk: 0, clr: 1}, {clk: 1, clr: 1}]
+    r = d.evaluar_secuencial(h)
+    assert (r[t1], r[t0]) == ("1", "0")
+    h.append({clk: 1, clr: 0})
+    r = d.evaluar_secuencial(h)
+    assert (r[t1], r[t0]) == ("0", "0")
+
+
+# --- E0 ---------------------------------------------------------------------------------
+
+
+def _traza_ok(m, cod="binario", bies="D"):
+    from academic_core.domain.execution.digital_fsm import explicar_sintesis
+    return explicar_sintesis(a_texto(m), cod, bies)
+
+
+@pytest.mark.parametrize("bies", B.TIPOS)
+def test_e0_sintesis_pasa_y_reproduce(bies):
+    from academic_core.domain.execution import replay
+    from academic_core.domain.execution.digital_fsm import reproducir
+    for nombre, f in list(PL.PLANTILLAS.items())[:6]:
+        tr = _traza_ok(f(), "binario", bies)
+        assert tr.outcome.value == "SUCCESS", nombre
+        estados = {e.check.status.value for e in tr.events if e.kind is EventKind.CHECK}
+        assert estados == {"PASS"}, (nombre, estados)
+        assert replay(tr, reproducir).status == "EQUIVALENT"
+
+
+def test_e0_tabla_larga_en_trozos_y_error():
+    from academic_core.domain.execution import replay
+    from academic_core.domain.execution.digital_fsm import explicar_sintesis, reproducir
+    m = PL.antirrebote(16)          # 32 estados: el texto supera 500 caracteres
+    t = a_texto(m)
+    assert len(t) > 500
+    tr = explicar_sintesis(t, "binario", "D")
+    assert any(k == "tabla_2" for k, _ in tr.inputs)
+    assert replay(tr, reproducir).status == "EQUIVALENT"
+    tr = explicar_sintesis("tipo: moore\n", "binario", "D")
+    assert tr.outcome.value == "FAILED"
+    with pytest.raises(AcademicCoreError):
+        reproducir("no es una traza")
+
+
+# --- servicio de la pestaña «Secuencial» -------------------------------------------------
+
+
+def _fsm_aleatoria(rnd, tipo):
+    n = rnd.randint(2, 5)
+    ne = rnd.randint(0, 2)
+    ns = rnd.randint(1, 2)
+    est = [f"E{i}" for i in range(n)]
+    sig = {e: [rnd.choice(est) for _ in range(1 << ne)] for e in est}
+    if tipo == "moore":
+        sal = {e: "".join(rnd.choice("01") for _ in range(ns)) for e in est}
+    else:
+        sal = {e: ["".join(rnd.choice("01") for _ in range(ns)) for _ in range(1 << ne)]
+               for e in est}
+    return F.desde_tabla(tipo, [f"X{i}" for i in range(ne)], [f"Y{i}" for i in range(ns)],
+                         est, est[0], sig, sal)
+
+
+@pytest.mark.parametrize("bies", B.TIPOS)
+def test_servicio_sintesis_y_circuito_dibujado(bies):
+    from academic_core.application import digital_seq as SQ
+    rnd = random.Random(29 + len(bies))
+    for _ in range(12):
+        m = _fsm_aleatoria(rnd, rnd.choice(("moore", "mealy")))
+        v = SQ.sintesis(a_texto(m), "binario", bies)
+        assert v.ok, a_texto(m)
+        assert v.diseno is not None
+        assert SQ.distinguir_esquema(v.diseno, m) is None
+
+
+def test_servicio_circuito_dibujado_mutado_se_detecta():
+    from academic_core.application import digital_seq as SQ
+    m = PL.detector_secuencia("101", True, "moore")
+    v = SQ.sintesis(a_texto(m), "binario", "D")
+    assert v.ok
+    d = v.diseno
+    puertas = [k for k, e in d.datos_planos()[0].items() if e["type"] in ("AND", "OR")]
+    assert puertas
+    detectadas = 0
+    for p in puertas:
+        d2 = type(d).from_json(d.to_json())
+        t = d2.datos_planos()[0][p]["type"]
+        d2.elements[p]["type"] = "OR" if t == "AND" else "AND"
+        try:
+            cx = SQ.distinguir_esquema(d2, m)
+        except ValidationError:
+            cx = "rechazado"
+        detectadas += cx is not None
+    assert detectadas == len(puertas)
+
+
+def test_servicio_fsm_de_esquema_falla_cerrado():
+    from academic_core.application import digital_seq as SQ
+    d, dd, clk, ff, out = _diseno_d()
+    with pytest.raises(ValidationError):
+        SQ.fsm_de_esquema(d)            # no hay entrada llamada CLK
+    m = PL.detector_flanco("moore")
+    v = SQ.sintesis(a_texto(m), "binario", "D")
+    d = v.diseno
+    f = next(iter(k for k, e in d.datos_planos()[0].items() if e["type"] == "DFF"))
+    d.set_flipflop(f, flanco="desc")
+    with pytest.raises(ValidationError):
+        SQ.fsm_de_esquema(d)
+
+
+def test_servicio_diagrama_ida_y_vuelta():
+    from academic_core.application import digital_seq as SQ
+    for nombre in SQ.plantillas():
+        m = SQ.plantilla(nombre)
+        dg = SQ.diagrama_de_fsm(m)
+        m2, diag = SQ.fsm_de_diagrama(SQ.Diagrama.desde_json(dg.a_json()))
+        assert diag.bien_formada and F.distinguir(m, m2) is None, nombre
+
+
+def test_servicio_diagrama_incompleto_diagnostica():
+    from academic_core.application import digital_seq as SQ
+    dg = SQ.diagrama_de_fsm(PL.detector_flanco("mealy"))
+    dg.borrar_estado("A1")
+    m2, diag = SQ.fsm_de_diagrama(dg)
+    assert m2 is None and not diag.bien_formada
+    assert SQ.diagnostico_texto(diag)
+
+
+def test_servicio_calculadoras():
+    from academic_core.application import digital_seq as SQ
+    txt, señales = SQ.contador_asincrono(3, "asc", 5)
+    assert "transitorio" in txt.lower() or "101" in txt
+    t = SQ.fifo(2, 4, "push 1, push 2, pop push 3, push 4")
+    assert "✘" in t and "OVERFLOW" in t           # el cuarto push desborda: se dice y se para
+    assert "UNDERFLOW" in SQ.fifo(1, 4, "pop")
+    with pytest.raises(ValidationError):
+        SQ.fifo(1, 4, "push")
+    assert "MTBF" in SQ.metaestabilidad(2, "100e6", "1e6", "1e-9", "1e-9", "2e-10", "1e-10")
+    assert SQ.tablas_biestable("JK")
+    assert SQ.maestro_esclavo("0110", "0101")
+
+
+# --- interfaz (offscreen) ----------------------------------------------------------------
+
+
+def test_ui_pestana_secuencial_se_construye(qtbot=None):
+    pytest.importorskip("PySide6")
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from academic_core.ui.digital_seq_view import DigitalSeqView
+    app = QApplication.instance() or QApplication([])
+    v = DigitalSeqView()
+    v.show()
+    app.processEvents()
+    v.close()
+
+
+def test_regresion_sr_codigo_no_usado_no_bloquea_el_circuito_dibujado():
+    """Encontrado por estas pruebas: con SR, el código no usado 11 recibe S = R = 1 y el
+    motor da X; antes ``fsm_de_esquema`` recorría todos los códigos y se rendía. Ahora solo
+    los alcanzables desde el inicial; recorrerlos todos sigue fallando cerrado."""
+    from academic_core.application import digital_seq as SQ
+    t = ("tipo: moore\nentradas: X0\nsalidas: Y0 Y1\ninicial: E0\nE0 | E0 E1 | 11\n"
+         "E1 | E2 E0 | 11\nE2 | E1 E0 | 11\n")
+    v = SQ.sintesis(t, "binario", "SR")
+    assert v.ok and v.diseno is not None
+    with pytest.raises(ValidationError):
+        SQ.fsm_de_esquema(v.diseno, solo_alcanzables=False)

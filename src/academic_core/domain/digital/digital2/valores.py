@@ -139,3 +139,75 @@ def resolver(conductores) -> str:
     if not activos:
         return "Z"
     return activos.pop() if len(activos) == 1 and "X" not in activos else "X"
+
+
+# --- DL-8: biestables por flanco ------------------------------------------------------------
+#: tipo → pines de dato (en el orden de las entradas); detrás van CLK y, si las tiene,
+#: PRE' y CLR' (activas a 0).
+BIESTABLES = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R")}
+FLANCOS = ("asc", "desc")
+
+
+def _car(tipo: str, q: int, ds: tuple[int, ...]) -> int | None:
+    if tipo == "DFF":
+        return ds[0]
+    if tipo == "TFF":
+        return ds[0] ^ q
+    if tipo == "JKFF":
+        return (ds[0] & (1 - q)) | ((1 - ds[1]) & q)
+    if ds[0] and ds[1]:
+        return None
+    return ds[0] | ((1 - ds[1]) & q)
+
+
+def biestable(tipo: str, q: str, datos, clk_antes: str, clk: str, pre_n: str = "1",
+              clr_n: str = "1", flanco: str = "asc") -> str:
+    """Q tras un cambio en alguna entrada de un biestable por flanco (cinco valores).
+
+    Convenio (declarado; conservador): PRE' y CLR' mandan (activas a 0; las dos a 0 → ``1``,
+    la Q del circuito de NAND). Una asíncrona desconocida (U/X/Z) da ``X`` salvo que las dos
+    posibilidades den lo mismo. Hay flanco si (antes, ahora) del reloj es (0, 1) en ``asc``
+    o (1, 0) en ``desc``; si alguno es desconocido y **podría** serlo, se calcula con y sin
+    flanco. Con datos o Q desconocidos se prueban todas las completaciones 0/1. Si todas las
+    posibilidades coinciden, ese valor; si no, ``X`` (``U`` si interviene alguna ``U``). Un
+    SR con S = R = 1 en el flanco da ``X`` (prohibido)."""
+    if tipo not in BIESTABLES:
+        raise ValidationError(f"biestable «{tipo}» desconocido")
+    if flanco not in FLANCOS:
+        raise ValidationError(f"flanco «{flanco}»: asc o desc")
+    datos = tuple(valor(d) for d in datos)
+    if len(datos) != len(BIESTABLES[tipo]):
+        raise ValidationError(f"{tipo} lleva {len(BIESTABLES[tipo])} datos")
+    todos = (q, clk_antes, clk, pre_n, clr_n, *datos)
+    hay_u = "U" in todos
+
+    def opciones(v: str) -> tuple[int, ...]:
+        return (int(v),) if v in "01" else (0, 1)
+
+    salidas = set()
+    for p in opciones(valor(pre_n)):
+        for c in opciones(valor(clr_n)):
+            if not p and not c:
+                salidas.add(1)
+                continue
+            if not p:
+                salidas.add(1)
+                continue
+            if not c:
+                salidas.add(0)
+                continue
+            for ca in opciones(valor(clk_antes)):
+                for cn in opciones(valor(clk)):
+                    es = (ca, cn) == ((0, 1) if flanco == "asc" else (1, 0))
+                    for qq in opciones(valor(q)):
+                        if not es:
+                            salidas.add(qq)
+                            continue
+                        for k in range(1 << len(datos)):
+                            ds = tuple(int(d) if d in "01" else (k >> j) & 1
+                                       for j, d in enumerate(datos))
+                            r = _car(tipo, qq, ds)
+                            salidas.add(2 if r is None else r)
+    if len(salidas) == 1 and 2 not in salidas:
+        return str(salidas.pop())
+    return "U" if hay_u and 2 not in salidas else "X"

@@ -140,9 +140,13 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
 def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
                     todas: bool = False) -> FuncionCircuito:
     """Expresiones del circuito. Lanza ``ValidationError`` si el DRC da algún error."""
-    from academic_core.domain.digital.drc import check_design, cinco_valores
+    from academic_core.domain.digital.drc import check_design, cinco_valores, secuenciales
 
     wires = list(wires)
+    if secuenciales(elements):
+        raise _bad("el circuito tiene biestables: tiene estado y no define una función de las "
+                   "entradas; simúlalo en «Temporización» o en el modo en vivo, o analízalo en "
+                   "«Secuencial»")
     if cinco_valores(elements):
         raise _bad("el circuito tiene tres estados, drenador abierto o pull-up: sus redes "
                    "pueden valer Z o X, así que no define una función 0/1 por sí solo; "

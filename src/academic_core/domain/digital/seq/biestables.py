@@ -12,6 +12,9 @@ La tabla de excitación dice qué entradas llevan de q a q⁺; ``None`` = indife
 escrita a mano (la de los libros); las pruebas la contrastan invirtiendo la característica
 por fuerza bruta.
 
+Biestables por flanco con PRE' y CLR' activas a 0 (:func:`paso_asincrono`,
+:func:`simular_biestable`) y un D maestro-esclavo de puertas NAND (:func:`maestro_esclavo_d`).
+
 Latches (sensibles a nivel, sin retardos; las carreras y oscilaciones son de DL-5):
 SR con NOR (S = R = 1 → Q = Q' = 0, se marca), SR con NAND (entradas activas a 0) y D con
 habilitación G.
@@ -118,3 +121,111 @@ def latch_d(g: int, d: int, q: int) -> int:
     """Latch D transparente: con G = 1 sigue a D; con G = 0 conserva."""
     g, d, q = _bit(g, "G"), _bit(d, "D"), _bit(q, "Q")
     return d if g else q
+
+
+# --- biestables por flanco con entradas asíncronas (§8.1) -----------------------------
+
+FLANCOS = ("asc", "desc")
+
+
+def _flanco(f: str) -> str:
+    if f not in FLANCOS:
+        raise _bad(f"flanco «{f}»: asc o desc")
+    return f
+
+
+def paso_asincrono(tipo: str, q: int, clk_antes: int, clk: int, entradas: Mapping[str, int],
+                   pre_n: int = 1, clr_n: int = 1, flanco: str = "asc") -> tuple[int, int, str]:
+    """Un instante de un biestable con PRE' y CLR' **activas a 0** (las del 7474/74112).
+
+    Prioridad: las asíncronas mandan sobre el reloj. Devuelve (Q, Q', motivo) con motivo
+    ``"preset"``, ``"clear"``, ``"prohibida"`` (PRE' = CLR' = 0: Q = Q' = 1, como en el
+    circuito de NAND, y se marca), ``"flanco"``, ``"flanco prohibido"`` (SR con S = R = 1 en
+    el flanco: Q no cambia y se marca) o ``"conserva"``.
+    """
+    t = tipo_valido(tipo)
+    _flanco(flanco)
+    q, ca, c = _bit(q, "Q"), _bit(clk_antes, "CLK anterior"), _bit(clk, "CLK")
+    pre_n, clr_n = _bit(pre_n, "PRE'"), _bit(clr_n, "CLR'")
+    if not pre_n and not clr_n:
+        return 1, 1, "prohibida"
+    if not pre_n:
+        return 1, 0, "preset"
+    if not clr_n:
+        return 0, 1, "clear"
+    hay = (ca, c) == ((0, 1) if flanco == "asc" else (1, 0))
+    if not hay:
+        return q, 1 - q, "conserva"
+    qn = caracteristica(t, q, entradas)
+    if qn is None:
+        return q, 1 - q, "flanco prohibido"
+    return qn, 1 - qn, "flanco"
+
+
+def simular_biestable(tipo: str, muestras, q0: int = 0, flanco: str = "asc"
+                      ) -> list[tuple[int, str]]:
+    """``muestras``: diccionarios con ``CLK``, los pines del tipo y, opcionales, ``PRE'`` y
+    ``CLR'`` (1 si faltan). El primer CLK hace de valor anterior del segundo (en la primera
+    muestra no hay flanco). Devuelve (Q, motivo) por muestra."""
+    t = tipo_valido(tipo)
+    q, ca, out = _bit(q0, "Q inicial"), None, []
+    for k, m in enumerate(muestras):
+        if "CLK" not in m:
+            raise _bad(f"muestra {k}: falta CLK")
+        c = _bit(m["CLK"], "CLK")
+        faltan = [p for p in PINES[t] if p not in m]
+        if faltan:
+            raise _bad(f"muestra {k}: faltan {', '.join(faltan)}")
+        q2, _, mot = paso_asincrono(t, q, c if ca is None else ca, c, {p: m[p] for p in PINES[t]},
+                                    m.get("PRE'", 1), m.get("CLR'", 1), flanco)
+        # Con PRE' = CLR' = 0 la salida es Q = Q' = 1; lo que queda al soltar depende de cuál
+        # se suelte antes (carrera): se conserva Q = 1 y se marca, no se predice.
+        q = q2
+        out.append((q2, mot))
+        ca = c
+    return out
+
+
+# --- maestro-esclavo desde puertas (§8.1) ----------------------------------------------
+
+def _nand(*xs: int) -> int:
+    return 0 if all(xs) else 1
+
+
+def _latch_d_puertas(d: int, g: int, q: int, qn: int) -> tuple[int, int, int]:
+    """Latch D de cuatro NAND, relajado hasta un punto fijo (retardo nulo). Devuelve (Q, Q',
+    iteraciones). Si no se estabiliza en 8 rondas lanza (no se da con estas entradas)."""
+    for it in range(1, 9):
+        s_n = _nand(d, g)
+        r_n = _nand(1 - d, g)
+        q2 = _nand(s_n, qn)
+        qn2 = _nand(r_n, q2)
+        if (q2, qn2) == (q, qn):
+            return q, qn, it
+        q, qn = q2, qn2
+    raise ValidationError("UNSTABLE_LATCH: el latch D de puertas no se estabiliza")
+
+
+def maestro_esclavo_d(muestras, q0: int = 0) -> list[dict]:
+    """Biestable D maestro-esclavo de flanco **ascendente** con dos latches D de NAND: el
+    maestro es transparente con CLK = 0 (G = CLK') y el esclavo con CLK = 1 (G = CLK).
+
+    ``muestras``: (D, CLK) por instante. En cada instante cambia primero D y luego CLK (dos
+    subpasos; así un D que cambia a la vez que el flanco se captura con su valor nuevo, como
+    en :func:`simular_biestable`). Devuelve por muestra Qm, Q' del maestro, Q, Q' y las
+    iteraciones de las puertas. El oráculo es el biestable D de :func:`simular_biestable`.
+    """
+    q0 = _bit(q0, "Q inicial")
+    qm, qmn, q, qn = q0, 1 - q0, q0, 1 - q0
+    clk = None
+    out = []
+    for k, (d, c) in enumerate(muestras):
+        d, c = _bit(d, f"D[{k}]"), _bit(c, f"CLK[{k}]")
+        it = 0
+        for cc in ((c if clk is None else clk), c):
+            qm, qmn, i1 = _latch_d_puertas(d, 1 - cc, qm, qmn)
+            q, qn, i2 = _latch_d_puertas(qm, cc, q, qn)
+            it += i1 + i2
+        clk = c
+        out.append({"Qm": qm, "Qm'": qmn, "Q": q, "Q'": qn, "iteraciones": it})
+    return out

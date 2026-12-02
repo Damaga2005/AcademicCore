@@ -12,6 +12,10 @@
   un nodo plano ``BUS`` es una red con varios conductores (los buffers que lo alimentan), y
   quien lea uno de esos buffers lee la red del bus. Un retardo guardado en el diseño
   (``retardo``: ``[tplh, tphl]``) vale para esa puerta salvo que ``retardos`` diga otro.
+  DL-8: los biestables (``DFF``, ``TFF``, ``JKFF``, ``SRFF``) pasan como puertas con estado
+  (``flanco``, ``asincronas``); su red Q empieza en ``inicial`` (0 si no se da: convenio
+  declarado, el hardware real arranca en un valor desconocido) y siempre usan el modelo
+  inercial (con «ventana» o «transporte» se les aplica el retardo, no el modelo).
 """
 
 from __future__ import annotations
@@ -73,6 +77,7 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
     INPUT, OUTPUT, CONST0, CONST1 = "INPUT", "OUTPUT", "CONST0", "CONST1"
     GATES = ("NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR", "BUFIF1", "BUFIF0")
     BUS, PULLUP = "BUS", "PULLUP"
+    FFS = ("DFF", "TFF", "JKFF", "SRFF")
     retardos = dict(retardos or {})
     src = {(d, p): s for s, d, p in wires}
     c = Circuito()
@@ -99,6 +104,8 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
                 c.red(eid, "U")
         elif t == BUS:
             c.red(eid, "Z")
+        elif t in FFS:
+            c.red(eid, str(e.get("inicial", 0)))
         else:
             raise ValidationError(f"{eid}: tipo «{t}» no admitido en el motor ampliado")
     for eid, e in elements.items():
@@ -118,6 +125,17 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
             extra = {"tcd": contaminacion, "laxa": laxa} if modelo == "ventana" else {}
             c.puerta(Puerta(f"c_{eid}", t, ins, red_de.get(eid, eid), tplh, tphl, modelo,
                             od=e.get("od") is True, **extra))
+        elif t in FFS:
+            from academic_core.domain.digital.drc import pines_biestable
+            n = len(pines_biestable(e))
+            try:
+                ins = tuple(red_de.get(src[(eid, p)], src[(eid, p)]) for p in range(n))
+            except KeyError:
+                raise ValidationError(f"{eid}: hay pines sin conectar") from None
+            r = retardos.get(eid, e.get("retardo", retardo))
+            tplh, tphl = (r, r) if not isinstance(r, (tuple, list)) else r
+            c.puerta(Puerta(f"c_{eid}", t, ins, eid, tplh, tphl, "inercial",
+                            flanco=e.get("flanco", "asc"), asincronas=e.get("asincronas") is True))
         elif t == PULLUP:
             if (eid, 0) not in src:
                 raise ValidationError(f"{eid}: resistencia de pull-up sin conectar")

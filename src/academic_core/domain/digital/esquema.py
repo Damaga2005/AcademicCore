@@ -31,6 +31,9 @@ BUFIF1/0    Buffer de tres estados (DL-5): pin 0   se conserva; varias salidas d
 PULLUP      Resistencia a 1 (DL-5), un pin: la     se conserva (un pin)
             red que recibe sube a 1 si nadie la
             fija
+DFF, TFF,   Biestable por flanco (DL-8): pines de  se conserva (``flanco``,
+JKFF, SRFF  dato, CLK y, con ``asincronas``,       ``inicial``, ``asincronas``);
+            PRE' y CLR' (activas a 0); salida Q    la salida es Q
 ``od``      En una puerta: drenador abierto (solo  se conserva
             tira a 0; donde daría 1, ``Z``)
 ==========  =====================================  ===============================
@@ -63,6 +66,7 @@ from dataclasses import dataclass, field
 from academic_core.domain.digital.drc import (
     BUS,
     CONSTS,
+    FLIPFLOPS,
     GATES,
     INPUT,
     OUTPUT,
@@ -70,13 +74,15 @@ from academic_core.domain.digital.drc import (
     TRISTATE,
     Hallazgo,
     comparte_red,
+    pines_biestable,
 )
 
 SCHEMA_V1 = "digital-design/1"
 SCHEMA_V2 = "digital-design/2"
 LABEL, SPLIT, JOIN, NOTE = "LABEL", "SPLIT", "JOIN", "NOTE"
 WIRING = (LABEL, SPLIT, JOIN)
-TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, *TRISTATE, PULLUP, LABEL, SPLIT, JOIN, NOTE)
+TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, *TRISTATE, PULLUP, *FLIPFLOPS, LABEL, SPLIT, JOIN,
+         NOTE)
 TIPOS_V1 = (INPUT, *GATES)
 ROTS = (0, 90, 180, 270)
 MAX_BUS = 32
@@ -100,6 +106,8 @@ def num_pines(e: Mapping) -> int:
         return n if isinstance(n, int) and not isinstance(n, bool) else 0
     if t in TRISTATE:
         return 2
+    if t in FLIPFLOPS:
+        return len(pines_biestable(e))
     if t in (OUTPUT, LABEL, SPLIT, PULLUP):
         return 1
     if t == JOIN:
@@ -115,7 +123,7 @@ def es_fuente(elements: Mapping[str, Mapping], ref: str) -> bool:
     t = elements[m.group(1)].get("type")
     if m.group(2) is not None:
         return t == SPLIT and int(m.group(2)) < anchura(elements[m.group(1)])
-    return t in (INPUT, *CONSTS, *GATES, *TRISTATE, LABEL, JOIN)
+    return t in (INPUT, *CONSTS, *GATES, *TRISTATE, *FLIPFLOPS, LABEL, JOIN)
 
 
 def usa_v2(elements: Mapping[str, Mapping], wires: Iterable = ()) -> bool:
@@ -289,7 +297,7 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
             return [bits[int(k)]]
         if t == INPUT:
             return [eid] if anchura(e) == 1 else [bit(eid, i) for i in range(anchura(e))]
-        if t in CONSTS or t in GATES or t in TRISTATE:
+        if t in CONSTS or t in GATES or t in TRISTATE or t in FLIPFLOPS:
             return [eid]
         if t == LABEL:
             net = labels.get(eid, "")
@@ -354,7 +362,7 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
 
     for eid, e in elements.items():
         t = e.get("type") if isinstance(e, Mapping) else None
-        if t in GATES or t in TRISTATE or t in (OUTPUT, PULLUP):
+        if t in GATES or t in TRISTATE or t in FLIPFLOPS or t in (OUTPUT, PULLUP):
             if eid in malos:
                 continue
             for p in range(num_pines(e)):
