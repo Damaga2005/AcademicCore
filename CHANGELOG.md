@@ -1,5 +1,46 @@
 # Changelog
 
+## 2026-12-02 - CI-6: huecos de la simulación cerrados (reanudación, línea de transmisión, régimen permanente, enlace desde la UI)
+
+Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
+
+- **Reanudación de todos los análisis de `corre`** (antes OP no lineal, DC, paramétrico de rejilla, AC
+  rápido, MC nativo, TF, LAZO, SENS, OBJETIVO y OPTIM se repetían enteros): memoria de evaluaciones en
+  `sim_control` para los bucles secuenciales; bloques independientes para el AC rápido y el lazo.
+  Oráculo: la corrida entera (igual en puntos, medidas y huellas; la reanudada no repite nada).
+- **Defectos corregidos**:
+  - `corre("DC")` y el paramétrico de rejilla rehusaban todo circuito no lineal (el segundo camino era
+    el OP sellado de CI-1); ahora el OP no lineal en frío. Contrastado con Lambert en cada punto.
+  - Los cortes de punto de control reiniciaban el integrador exacto (BDF2 con un paso de BE) y el
+    resultado dependía de dónde caían. `mna.transient` admite una continuación opcional
+    (`TransientConfig.continuation`; None: como antes). Con paso fijo el resultado es idéntico con 1,
+    7 o 10 trozos.
+  - El AC rápido con líneas fallaba cerrado con retornos distintos o con θ = kπ.
+  - El contraste de transitorio con ngspice dejaba a ngspice su paso por defecto.
+  - La Monte Carlo ampliada no tenía tope de muestras: ahora 100 000 y 1 000 con transitorios (§19 E6).
+- **Régimen permanente**:
+  - en conducción discontinua (con TR, AC-SIM-006 con el arreglo);
+  - con líneas (su historia en el estado del disparo);
+  - con ondas que acaban siendo periódicas: seno con retardo, AM, SFFM, pulso, PWL, escalón e
+    interruptores; la exponencial y el seno amortiguado por su límite; el ruido se rehúsa.
+- **Línea de transmisión `Z`**:
+  - parámetros en `mna/linea.py`: Z0; TD o NL/F; pérdidas R y G;
+  - CA exacta con su ABCD;
+  - continua por su equivalente exacto;
+  - transitorio exacto por Branin, también con cargas no lineales;
+  - sin distorsión, Branin atenuado exacto; con distorsión, tramos comprobados con el doble;
+  - TF y ruido (Twiss);
+  - SPICE T con F/NL y O con LTRA;
+  - contraste con ngspice 42: transitorio sin pérdidas a 5·10⁻⁸ V, LTRA a 1,8·10⁻⁴ V, CA 19/19.
+    El LTRA con G > 0 no lo tiene ngspice: se declara sin oráculo externo.
+- **§8.11**: el panel de simulación crea el enlace del informe con el ejercicio y aplica la
+  predicción a la maestría.
+- **Queda abierto**:
+  - la CI de GitHub (facturación);
+  - §8.15 en el equipo de referencia;
+  - Gummel-Poon y nivel 2 en el motor MNA;
+  - la decisión sobre §8.15 con circuitos no lineales grandes (gate §6.1).
+
 ## 2026-12-01 - Pruebas y CI: oráculos de ciclo límite fuera, job `slow` aparte y CI local sin GitHub Actions
 
 - **Motivo:** la CI de GitHub no arranca (facturación de la cuenta) y, además, la suite no cabía en el

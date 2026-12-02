@@ -244,3 +244,25 @@ def test_el_op_lineal_no_guarda_estado():
     ctl = Control()
     corre(divisor(), Analisis("OP"), control=ctl)
     assert ctl.reanudacion == {}
+
+
+# ------------------------------------------ §19 E6: topes de la Monte Carlo ----
+
+def test_monte_carlo_de_transitorio_con_tope_de_mil():
+    """2026-12-02: la Monte Carlo ampliada no tenía tope; con un transitorio por
+    muestra es 1 000 (§19 E6) y si no, 100 000 como la nativa."""
+    from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
+    from academic_core.domain.circuits.circuits import simulacion as S
+    medida = {"analisis": {"tipo": "TRAN", "params": {"mira": "out", "tstop": "0.0005",
+                                                      "h": "0.000005"}}, "clave": "max"}
+    v = {"R1": {"tipo": "uniforme", "min": 900, "max": 1100}}
+    with pytest.raises(EntradaInvalida, match="1000 muestras cuando cada muestra es un "
+                                              "transitorio"):
+        corre(rc(), Analisis("MC", {"vars": v, "n": 1001, "medida": medida}))
+    assert S._usa_transitorio({"analisis": {"tipo": "PARAM", "params": {
+        "analisis": {"tipo": "TRAN", "params": {}}}}})
+    assert not S._usa_transitorio({"analisis": {"tipo": "AC", "params": {}}})
+    with pytest.raises(EntradaInvalida, match="100000"):
+        corre(divisor(), Analisis("MC", {"vars": {"R1": {"tipo": "triangular", "min": 1900,
+                                                         "moda": 2000, "max": 2100}},
+                                         "n": 100_001, "mira": ["n2"]}))

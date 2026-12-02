@@ -1237,6 +1237,27 @@ def _mc(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
         r1.digest, traza)
 
 
+#: §19 E6: tope de muestras de una Monte Carlo cuyas muestras son transitorios
+MAX_MC_TRANSITORIO = 1_000
+
+
+def _usa_transitorio(medida) -> bool:
+    """¿La medida de la Monte Carlo corre un transitorio (también dentro de un
+    paramétrico, una búsqueda o una optimización)?"""
+    if not isinstance(medida, dict):
+        return False
+    base = medida.get("analisis")
+    while base is not None:
+        tipo = base.tipo if isinstance(base, Analisis) else base.get("tipo")
+        if tipo == "TRAN":
+            return True
+        p = base.params if isinstance(base, Analisis) else base.get("params", {})
+        base = p.get("analisis") if isinstance(p, dict) else None
+    return False
+
+
+from academic_core.domain.circuits.mna.analysis import MAX_MC_ITERATIONS  # noqa: E402
+
 def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
     """§8.7.4 con las leyes nuevas, LOT/DEV, LHS y la tabla MC/WCA/GUM (`sim_mc`).
 
@@ -1253,6 +1274,13 @@ def _mc_ampliado(circuito: Circuit, params: dict, traza: Traza) -> ResultadoSim:
                                     params.get("motor", "auto"))
     n, semilla, lhs = int(params.get("n", 100)), int(params.get("semilla", 7)), \
         bool(params.get("lhs"))
+    # §19 E6 (2026-12-02; antes la Monte Carlo ampliada no tenía tope): 100 000
+    # muestras de OP/AC y 1 000 si cada muestra es un transitorio
+    tope = MAX_MC_TRANSITORIO if _usa_transitorio(params.get("medida")) else MAX_MC_ITERATIONS
+    if not 2 <= n <= tope:
+        raise EntradaInvalida(f"Monte Carlo: n = {n}; de 2 a {tope} muestras"
+                              + (" cuando cada muestra es un transitorio (§19)"
+                                 if tope == MAX_MC_TRANSITORIO else " (§19)"))
     if params.get("compara"):
         t = sim_mc.compara(circuito, params["vars"], medida, n, semilla, lhs)
         med = {"tabla": t["tabla"], "gum_u": t["gum_u"], "wca": t["wca"],
