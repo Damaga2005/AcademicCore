@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b cuarta vuelta: Georgia Tech, memorias en la pestaña y sincronizador
+
+- Memorias: chip DRAM con la «organización cuadrada» (columnas, decodificador de columna,
+  MUX de palabras por columna, bits de columna y de desplazamiento) y decodificador n a m
+  de la ampliación. Bloque «Memoria: dimensionar y ampliar» en la pestaña «Secuencial».
+- Metaestabilidad: `sincronizador_posibles` enumera las salidas posibles de una cadena de
+  biestables cuando el dato cambia en la ventana de setup/hold, con el supuesto declarado de
+  que la 1.ª etapa se resuelve antes de la siguiente (solo dominio).
+- JK maestro-esclavo con retardos: la hipótesis anterior era incorrecta; en la rejilla
+  exhaustiva {1, 2, 3}^9 de retardos la condición C basta para que no haya carrera (no es
+  necesaria: 9 de las 477 asignaciones que la incumplen dan carrera)
+  (`tests/herramientas/rejilla_maestro_esclavo.py` y una prueba rápida con una muestra).
+- Regla 11: 29 casos de exámenes de Georgia Tech ECE 2020/2030 (memorias y un problema de
+  temporización; PDF no archivados, SHA-256 en el catálogo). 389 de 391 casos coinciden.
+  Mutaciones: 24 de 25 (el que queda es equivalente). Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b tercera vuelta: más casos oficiales y lectura conservadora
 
 - Memorias: dimensionado («4k × 8»), organización mínima, ampliación con chips más pequeños

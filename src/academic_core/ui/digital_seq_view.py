@@ -604,6 +604,17 @@ class DigitalSeqView(QWidget):
         f.addRow("FIFO: profundidad", self.fifo_prof)
         f.addRow("FIFO: operaciones", self.fifo_ops)
         f.addRow("", b_fifo)
+        self.mem_org = QLineEdit("4k × 8")
+        self.mem_chip = QLineEdit("1k × 4")
+        self.mem_lineas = QLineEdit("")
+        self.mem_lineas.setPlaceholderText("vacío = sin multiplexar")
+        b_mem = QPushButton("Memoria: dimensionar y ampliar")
+        b_mem.clicked.connect(lambda: self._salida_bloque(
+            lambda: Q.memoria(self.mem_org.text(), self.mem_chip.text(), self.mem_lineas.text())))
+        f.addRow("Memoria (palabras × ancho)", self.mem_org)
+        f.addRow("Chip disponible", self.mem_chip)
+        f.addRow("Patillas de dirección", self.mem_lineas)
+        f.addRow("", b_mem)
         self.meta = {k: QLineEdit(v) for k, v in (("etapas", "2"), ("f_clk", "100e6"), ("f_dato", "10e6"),
                                                   ("tpd", "1e-10"), ("t_setup", "5e-11"),
                                                   ("tau", "2e-11"), ("t_w", "1e-10"), ("obj", "10"))}

@@ -639,6 +639,35 @@ def contador_asincrono(n: int, sentido: str = "asc", modulo: int | None = None, 
     return "\n".join(lin), senales
 
 
+def memoria(organizacion: str, chip: str = "", lineas: str = "") -> str:
+    """Dimensionado de una memoria («4k × 8»): palabras, bits, líneas; con ``chip``, cómo se
+    hace con chips más pequeños (bancos y decodificador); el chip DRAM cuadrado si se puede;
+    con ``lineas``, el multiplexado de direcciones."""
+    o = MEM.organizacion(organizacion)
+    lin = [(f"Memoria {o.texto()}: {o.palabras} palabras de {o.ancho} bits = {o.bits_totales} "
+            f"bits; {o.bits_dir} líneas de dirección y {o.ancho} de datos")]
+    try:
+        c = MEM.organizacion_cuadrada(o)
+        lin.append(f"Chip cuadrado: {c.columnas} columnas (decodificador {c.lineas_columna} a "
+                   f"{c.columnas}), {c.palabras_por_columna} palabras por columna "
+                   f"({c.muxes} multiplexores de {c.palabras_por_columna} a 1); dirección = "
+                   f"{c.lineas_columna} bits de columna + {c.lineas_desplazamiento} de desplazamiento")
+    except ValidationError as exc:
+        lin.append(f"Chip cuadrado: no ({str(exc).removeprefix('INVALID_MEMORY: ')})")
+    if chip.strip():
+        a = MEM.ampliacion(chip, o)
+        lin.append(f"Con chips {a.chip.texto()}: {a.en_paralelo} por banco (ancho), {a.bancos} "
+                   f"bancos, {a.chips} chips; líneas comunes {a.lineas_comunes[0]}–"
+                   f"{a.lineas_comunes[-1]}"
+                   + (f"; decodificador {a.decodificador} con {', '.join(a.lineas_decodificador)}"
+                      if a.decodificador else "; sin decodificador"))
+    if lineas.strip():
+        r = MEM.multiplexado_direcciones(o.palabras, int(lineas))
+        lin.append(f"Con {lineas} patillas de dirección: {r['bits_direccion']} bits en "
+                   f"{r['veces']} veces ({' + '.join(map(str, r['bits_por_vez']))})")
+    return "\n".join(lin)
+
+
 def fifo(profundidad: int, ancho: int, operaciones: str) -> str:
     """``operaciones``: «push 5, pop, push 3 pop, …» (push y pop en un mismo flanco: juntos)."""
     ops = []

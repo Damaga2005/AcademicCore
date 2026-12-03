@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 from decimal import Decimal, localcontext
 
 from academic_core.errors import ValidationError
@@ -133,3 +134,90 @@ def cruces(reloj_de: Mapping[str, str], conexiones: Iterable[tuple[str, str, boo
             avisos.append(f"{o} ({c.de}) → {d} ({c.a}) cruza de dominio sin sincronizador de "
                           "dos etapas")
     return out, avisos
+
+
+# --- consecuencias de la metaestabilidad en un sincronizador (modelo discreto) ------------
+
+MAX_FLANCOS = 64
+MAX_TRAYECTORIAS = 4096
+
+
+@dataclass(frozen=True)
+class Sincronizado:
+    flancos: tuple            # instantes de muestreo k·T
+    ideal: str                # lo que capturaría un biestable sin ventana (valor en t⁻)
+    violaciones: tuple        # índices de los flancos con un cambio del dato en la ventana
+    trayectorias: tuple       # salidas posibles de la última etapa, una cadena por flanco
+    metaestable: tuple        # con una etapa: flancos tras los que la salida puede estar
+                              # metaestable cuando la lee la lógica siguiente
+
+
+def sincronizador_posibles(inicial: int, cambios, periodo, flancos: int, etapas: int,
+                           t_setup, t_hold) -> Sincronizado:
+    """Salidas posibles de un sincronizador de ``etapas`` biestables D con un dato asíncrono.
+
+    El dato vale ``inicial`` y cambia en los instantes ``cambios`` (estrictamente crecientes;
+    cada uno invierte el valor). El reloj muestrea en k·``periodo`` (k = 1 … ``flancos``).
+    Si el dato cambia dentro de la ventana (t − t_setup, t + t_hold) de un flanco, la primera
+    etapa queda **metaestable** y se resuelve al valor viejo o al nuevo: no se sabe cuál.
+
+    Supuesto (declarado): se resuelve antes de que la siguiente etapa la muestree; la
+    probabilidad de que no ocurra es la del MTBF (:func:`mtbf_sincronizador`). Con ese
+    supuesto la salida de una cadena de 2 o más etapas siempre es 0 o 1, y lo único incierto
+    es **en qué flanco** aparece cada cambio. Con una sola etapa no hay tiempo de resolución:
+    la lógica que lee la salida puede verla metaestable (``metaestable``).
+
+    Se enumeran todas las resoluciones (hasta ``MAX_TRAYECTORIAS``). Las cadenas de
+    ``trayectorias`` dan la salida de la última etapa justo después de cada flanco.
+    """
+    if inicial not in (0, 1) or isinstance(inicial, bool):
+        raise _bad("valor inicial del dato: 0 o 1")
+    T = _d(periodo, "periodo")
+    ts, th = _d(t_setup, "t_setup", False), _d(t_hold, "t_hold", False)
+    if isinstance(flancos, bool) or not isinstance(flancos, int) or not 1 <= flancos <= MAX_FLANCOS:
+        raise _bad(f"entre 1 y {MAX_FLANCOS} flancos")
+    if isinstance(etapas, bool) or not isinstance(etapas, int) or not 1 <= etapas <= 8:
+        raise _bad("etapas entre 1 y 8")
+    if ts + th >= T:
+        raise _bad("t_setup + t_hold tiene que ser menor que el periodo")
+    cs = [_d(c, "instante de cambio", False) for c in cambios]
+    if any(b <= a for a, b in pairwise(cs)):
+        raise _bad("los instantes de cambio tienen que ser estrictamente crecientes")
+
+    def valor(t: Decimal, incluido: bool) -> int:
+        n = sum(1 for c in cs if c < t or (incluido and c == t))
+        return inicial ^ (n & 1)
+    tiempos = tuple(T * k for k in range(1, flancos + 1))
+    ideal, opciones, viol = [], [], []
+    for k, t in enumerate(tiempos):
+        antes = valor(t, False)
+        ideal.append(antes)
+        en_ventana = any(t - ts < c < t + th or c == t for c in cs)
+        viejo, nuevo = valor(t - ts, True), valor(t + th, False)
+        if en_ventana:
+            viol.append(k)
+            opciones.append(sorted({viejo, nuevo, antes}))
+        else:
+            opciones.append([antes])
+    n_tray = 1
+    for o in opciones:
+        n_tray *= len(o)
+        if n_tray > MAX_TRAYECTORIAS:
+            raise _bad(f"más de {MAX_TRAYECTORIAS} salidas posibles: acorta la simulación")
+    trays = set()
+
+    def recorrer(k: int, elegidos: list) -> None:
+        if k == flancos:
+            reg = [0] * etapas            # todas las etapas empiezan a 0 (convenio)
+            sal = []
+            for v in elegidos:
+                reg = [v] + reg[:-1]
+                sal.append(str(reg[-1]))
+            trays.add("".join(sal))
+            return
+        for v in opciones[k]:
+            recorrer(k + 1, elegidos + [v])
+    recorrer(0, [])
+    meta = tuple(k for k in viol if len(opciones[k]) > 1) if etapas == 1 else ()
+    return Sincronizado(tiempos, "".join(map(str, ideal)), tuple(viol),
+                        tuple(sorted(trays)), meta)

@@ -309,3 +309,21 @@ def test_dialogos_de_arco_reales_con_teclado(lienzo, qtbot):
     assert textos[:2] == ["-", "0"]                     # propuestas: indiferente y salida 0
     m, diag = SQ.fsm_de_diagrama(w.diagrama)
     assert diag.bien_formada and F.distinguir(m, PL.detector_flanco("mealy")) is None
+
+
+def test_bloque_de_memoria_en_la_pestana(qtbot):
+    from PySide6.QtWidgets import QPushButton
+    vista = V.DigitalSeqView()
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    _escribir(qtbot, vista.mem_org, "8M x 128")
+    _escribir(qtbot, vista.mem_chip, "2M x 16")
+    boton = next(b for b in vista.findChildren(QPushButton)
+                 if b.text() == "Memoria: dimensionar y ampliar")
+    qtbot.mouseClick(boton, L)
+    texto = vista.bloq_txt.toPlainText()
+    assert "8 por banco" in texto and "4 bancos" in texto and "32 chips" in texto
+    _escribir(qtbot, vista.mem_chip, "2M x 256")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")

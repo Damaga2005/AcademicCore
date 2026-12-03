@@ -1095,7 +1095,12 @@ def _jk_ms_con_retardos(muestras, T, retardos, q0=0):
     """Las mismas ocho NAND (y el inversor de CLK) de ``maestro_esclavo_jk`` en el motor de
     eventos, cada una con su retardo. J y K cambian al principio de cada muestra, CLK a la
     mitad; Q se lee al final."""
-    from academic_core.domain.digital.digital2.motor import Circuito, Estimulo, Puerta, Simulador
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
     c = Circuito()
     ini = {"j": "U", "k": "U", "clk": "U", "nclk": 1, "a": 1, "b": 1, "qm": q0, "qmn": 1 - q0,
            "c": 1 - q0, "d": q0, "q": q0, "qn": 1 - q0}
@@ -1153,3 +1158,139 @@ def test_incierto_por_reloj_interno_y_por_pines():
     assert all(cx[:2] == c[:2] for c, cx in zip(s.asentados, s.asentados_x, strict=True))
     assert s.asentados_x[-1][2:] == "XX"
     assert A.simular(bs, 20, 6, ancho_minimo=2).inciertos == {}
+
+
+def test_organizacion_cuadrada_invariantes():
+    for bd in range(1, 30):
+        for la in range(8):
+            p, w = 1 << bd, 1 << la
+            if (bd + la) % 2 or (1 << ((bd + la) // 2)) < w:
+                with pytest.raises(ValidationError):
+                    M.organizacion_cuadrada(M.Organizacion(p, w))
+                continue
+            c = M.organizacion_cuadrada(M.Organizacion(p, w))
+            assert c.columnas ** 2 == p * w                       # matriz cuadrada
+            assert c.palabras_por_columna * w == c.columnas          # una columna: palabras enteras
+            assert c.lineas_columna + c.lineas_desplazamiento == c.bits_direccion == bd
+            assert c.decodificador_columnas == (c.lineas_columna, c.columnas)
+            assert c.mux == (c.palabras_por_columna, 1) and c.muxes == w
+    with pytest.raises(ValidationError):
+        M.organizacion_cuadrada("3k x 8")
+
+
+def test_servicio_memoria():
+    from academic_core.application import digital_seq as SQ
+    t = SQ.memoria("4k × 8", "1k × 4", "6")
+    assert "4096 palabras" in t and "12 líneas de dirección" in t
+    assert "2 por banco" in t and "4 bancos" in t and "decodificador 2 a 4 con A10, A11" in t
+    assert "Chip cuadrado: no" in t and "12 bits en 2 veces (6 + 6)" in t
+    t = SQ.memoria("16M x 1", "", "")
+    assert "4096 columnas" in t and "Con chips" not in t and "patillas" not in t
+    with pytest.raises(ValidationError):
+        SQ.memoria("4k × 8", "1k × 16")
+
+
+# -- sincronizador: salidas posibles con metaestabilidad (modelo discreto) ------------------
+
+def _sinc_oraculo(inicial, cambios, T, n, etapas, ts, th):
+    """Formulación aparte: cada cambio dentro de la ventana del flanco k se captura en k o en
+    k + 1; fuera de ventana, en el primer flanco posterior. Solo para cambios separados más
+    de un periodo (si no, dos cambios podrían caer en la misma ventana)."""
+    opciones = []
+    for c in cambios:
+        k = next((j for j in range(1, n + 2) if j * T - ts < c < j * T + th or c == j * T), None)
+        opciones.append((k, k + 1) if k else (next(j for j in range(1, n + 2) if j * T > c),))
+    salidas = set()
+    for elec in product(*opciones):
+        reg, sal = [0] * etapas, []
+        for j in range(1, n + 1):
+            v = inicial ^ (sum(1 for e in elec if e <= j) & 1)
+            reg = [v] + reg[:-1]
+            sal.append(str(reg[-1]))
+        salidas.add("".join(sal))
+    return salidas
+
+
+def test_sincronizador_contra_oraculo():
+    rng = random.Random(23)
+    T, ts, th = D(10), D("0.6"), D("0.3")
+    for _ in range(300):
+        n, etapas = rng.randint(3, 10), rng.randint(1, 3)
+        cambios, t = [], D(rng.randint(5, 25)) / 2
+        while t < n * T and len(cambios) < 5:
+            cambios.append(t)
+            t += T + D(rng.randint(1, 40)) / 4            # separados más de un periodo
+        ini = rng.randint(0, 1)
+        r = MT.sincronizador_posibles(ini, cambios, T, n, etapas, ts, th)
+        assert set(r.trayectorias) == _sinc_oraculo(ini, cambios, T, n, etapas, ts, th)
+        # cada violación duplica las salidas, salvo si su efecto llega después del último flanco
+        assert len(r.trayectorias) == 2 ** sum(1 for k in r.violaciones if k + etapas - 1 < n)
+        if etapas == 1:
+            assert r.metaestable == r.violaciones
+        else:
+            assert r.metaestable == ()
+
+
+def test_sincronizador_sin_violaciones_es_el_ideal_retrasado():
+    r = MT.sincronizador_posibles(1, ["12", "25", "44"], 10, 6, 2, "1", "1")
+    assert r.violaciones == ()
+    assert r.trayectorias == ("0" + r.ideal[:-1],)   # 2 etapas: la 2.ª ve lo capturado un flanco antes
+    assert r.ideal == "".join(str(1 ^ (sum(1 for c in (12, 25, 44) if c < 10 * k) & 1))
+                              for k in range(1, 7))
+
+
+def test_sincronizador_errores():
+    for args in ((2, [], 10, 4, 2, 1, 1), (0, [5, 5], 10, 4, 2, 1, 1), (0, [], 10, 0, 2, 1, 1),
+                 (0, [], 10, 4, 9, 1, 1), (0, [], 10, 4, 2, 6, 4), (0, [], 0, 4, 2, 1, 1)):
+        with pytest.raises(ValidationError):
+            MT.sincronizador_posibles(*args)
+    with pytest.raises(ValidationError):             # demasiadas salidas posibles
+        MT.sincronizador_posibles(0, [10 * k for k in range(1, 15)], 10, 14, 2, 1, 1)
+
+
+def test_condicion_c_del_maestro_esclavo_en_muestra_de_la_rejilla():
+    """Versión rápida de tests/herramientas/rejilla_maestro_esclavo.py: 120 asignaciones de
+    {1,2,3}^9 que cumplen la condición C no muestran carrera; las que la incumplen por el
+    lado del esclavo (inv = 3, caminos y puertas del esclavo de 1) sí."""
+    import itertools
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "herramientas"))
+    from rejilla_maestro_esclavo import PUERTAS, condicion_c
+    rng = random.Random(5)
+    secs = []
+    for _ in range(25):
+        ms = [(0, 0, 0)]
+        for _ in range(10):
+            ms.append((rng.randint(0, 1), rng.randint(0, 1), 1 - ms[-1][2]))
+        secs.append((ms, [str(x["Q"]) for x in B.maestro_esclavo_jk(ms)]))
+    todas = [dict(zip(PUERTAS, k, strict=True))
+             for k in itertools.product((1, 2, 3), repeat=len(PUERTAS))]
+    con_c = [r for r in todas if condicion_c(r)]
+    for r in rng.sample(con_c, 120):
+        assert all(nulo == _jk_ms_con_retardos(ms, 60, r) for ms, nulo in secs), r
+    for ga, gm in ((1, 1), (2, 1), (1, 2)):
+        r = {"inv": 3, "ga": ga, "gb": 1, "gm": gm, "gmn": 1, "gc": 1, "gd": 1, "gq": 1, "gqn": 1}
+        assert not condicion_c(r)
+        assert any(nulo != _jk_ms_con_retardos(ms, 60, r) for ms, nulo in secs), r
+
+
+def test_sincronizador_bordes_de_la_ventana():
+    # ventana abierta (t − ts, t + th): un cambio justo en t − ts o en t + th no la viola
+    r = MT.sincronizador_posibles(0, ["19"], 10, 4, 2, "1", "1")
+    assert r.violaciones == () and r.ideal == "0111"
+    r = MT.sincronizador_posibles(0, ["21"], 10, 4, 2, "1", "1")
+    assert r.violaciones == () and r.ideal == "0011"
+    # un cambio justo en el flanco es violación aunque la ventana sea nula; el ideal (lo que
+    # vale el dato antes del flanco) es el valor viejo
+    r = MT.sincronizador_posibles(0, ["20"], 10, 4, 1, 0, 0)
+    assert r.violaciones == (1,) and r.ideal == "0011"
+    assert set(r.trayectorias) == {"0011", "0111"} and r.metaestable == (1,)
+
+
+def test_ampliacion_sin_decodificador_y_cuadrado_con_ancho_raro():
+    assert M.ampliacion("1k x 8", "1k x 32").decodificador_nm is None
+    assert M.ampliacion("1k x 8", "4k x 8").decodificador_nm == (2, 4)
+    for org in ("8 x 3", "2 x 3", "512 x 6"):        # ancho no potencia de 2 → no
+        with pytest.raises(ValidationError):
+            M.organizacion_cuadrada(org)

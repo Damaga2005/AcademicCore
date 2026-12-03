@@ -14,6 +14,11 @@ Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
   respuesta se pueden fijar con el texto. Los extractos usados están archivados en
   ``docs/labs/fuentes/kuphaldt/`` (ver ``test_kuphaldt_citas_en_el_archivo``).
 
+- Georgia Tech, ECE 2020/2030, soluciones de exámenes publicadas en
+  https://ece2020.ece.gatech.edu/exams/ (sin licencia abierta: no se versionan; SHA-256 en el
+  catálogo): casos ``GT-*`` de memorias (chip DRAM cuadrado y sistemas con bancos) y una
+  práctica de temporización (``12st_03_soln.pdf``).
+
 Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
 esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
 """
@@ -737,6 +742,101 @@ def c_kuph_ff_q22():
     return ((True, False), True, (True, False)), (hold, setup, ancho)
 
 
+# --- Georgia Tech ECE 2020/2030: memorias y temporización (cuarta vuelta) -----------------
+# Los tamaños se transcriben como en el enunciado: «million» = 2^20, «billion» = 2^30
+# (la solución usa log2(1B) = 30 y log2(2 billion) = 31); los anchos en bytes, ×8.
+
+_K = 1024
+# id, palabras, ancho y lo que pregunta cada examen: bits de dirección, columnas, decodificador
+# de columnas (n a m), palabras por columna, multiplexor (m a 1), número de multiplexores,
+# líneas del número de columna y del desplazamiento
+_GT_CUADRADO = [
+    ("GT-FA08SL-E3-2A", "32M", 8, {"columnas": 16 * _K, "ppc": 2 * _K, "dec": (14, 16 * _K),
+                                       "mux": (2 * _K, 1), "lcol": 14, "ldes": 11}),
+    ("GT-FA10LW-E3-1A", "4M", 16, {"bits": 22, "columnas": 8 * _K, "dec": (13, 8 * _K), "ppc": 512,
+                                       "mux": (512, 1), "ldes": 9}),
+    ("GT-FA10SW-E3-2A", "64M", 16, {"columnas": 32 * _K, "dec": (15, 32 * _K), "mux": (2 * _K, 1),
+                                        "muxes": 16, "lcol": 15, "ldes": 11}),
+    ("GT-SP09LW-E3-1A", "4M", 64, {"columnas": 16 * _K, "ppc": 256, "dec": (14, 16 * _K), "bits": 22,
+                                       "mux": (256, 1), "ldes": 8}),
+    ("GT-SP09SW-E3-3A", "512M", 8, {"columnas": 64 * _K, "dec": (16, 64 * _K), "mux": (8 * _K, 1),
+                                        "muxes": 8, "lcol": 16, "ldes": 13}),
+    ("GT-SP10LW-E3-1A", "128M", 8, {"bits": 27, "columnas": 32 * _K, "dec": (15, 32 * _K),
+                                        "ppc": 4 * _K, "mux": (4 * _K, 1), "ldes": 12}),
+    ("GT-SP10SW-E3-1A", "32M", 8, {"columnas": 16 * _K, "dec": (14, 16 * _K), "mux": (2 * _K, 1),
+                                       "muxes": 8, "lcol": 14, "ldes": 11}),
+    ("GT-SP11SW-E3-2A", "512M", 8, {"columnas": 64 * _K, "dec": (16, 64 * _K), "mux": (8 * _K, 1),
+                                        "muxes": 8, "lcol": 16, "ldes": 13}),
+    ("GT-SP11SW-F-3A", "64M", 16, {"columnas": 32 * _K, "dec": (15, 32 * _K), "mux": (2 * _K, 1),
+                                       "muxes": 16, "lcol": 15, "ldes": 11}),
+    ("GT-SP12LW-E3-1A", "32M", 32, {"bits": 25, "columnas": 32 * _K, "dec": (15, 32 * _K), "ppc": _K,
+                                        "mux": (_K, 1), "ldes": 10}),
+    ("GT-SP14LW-E3-1A", "16M", 16, {"bits": 24, "columnas": 16 * _K, "dec": (14, 16 * _K), "ppc": _K,
+                                        "mux": (_K, 1), "ldes": 10}),
+    ("GT-SP19LW-E3-1A", "128M", 32, {"bits": 27, "columnas": 64 * _K, "dec": (16, 64 * _K),
+                                         "ppc": 2 * _K, "mux": (2 * _K, 1), "ldes": 11}),
+    ("GT-FA10LW-F-4A", "8M", 32, {"bits": 23, "columnas": 16 * _K, "dec": (14, 16 * _K), "ppc": 512,
+                                      "mux": (512, 1), "ldes": 9}),
+    ("GT-SP10LW-F-4A", "64M", 64, {"bits": 26, "columnas": 64 * _K, "dec": (16, 64 * _K), "ppc": _K,
+                                       "mux": (_K, 1), "ldes": 10}),
+]
+
+
+def _gt_cuadrado(palabras, ancho, oficial):
+    c = MEM.organizacion_cuadrada(f"{palabras} x {ancho}")
+    motor = {"bits": c.bits_direccion, "columnas": c.columnas, "dec": c.decodificador_columnas,
+             "ppc": c.palabras_por_columna, "mux": c.mux, "muxes": c.muxes,
+             "lcol": c.lineas_columna, "ldes": c.lineas_desplazamiento}
+    return oficial, {k: motor[k] for k in oficial}
+
+
+# id, sistema, chip; oficial: líneas de dirección, chips por banco, bancos, decodificador
+# (n a m) y chips en total
+_GT_SISTEMA = [
+    ('GT-FA08SL-E3-2B', '128M x 64', '32M x 8', (27, 8, 4, (2, 4), 32)),
+    ('GT-FA10LW-E3-1B', '256M x 128', '4M x 16', (28, 8, 64, (6, 64), 512)),
+    ('GT-FA10SW-E3-2B', '512M x 64', '64M x 16', (29, 4, 8, (3, 8), 32)),
+    ('GT-SP09LW-E3-1B', '16M x 32', '2M x 8', (24, 4, 8, (3, 8), 32)),
+    ('GT-SP09SW-E3-3B', '256M x 128', '64M x 16', (28, 8, 4, (2, 4), 32)),
+    ('GT-SP10LW-E3-1B', '128M x 64', '4M x 16', (27, 4, 32, (5, 32), 128)),
+    ('GT-SP10SW-E3-1B', '128M x 64', '16M x 16', (27, 4, 8, (3, 8), 32)),
+    ('GT-SP11SW-E3-2B', '2G x 32', '512M x 8', (31, 4, 4, (2, 4), 16)),
+    ('GT-SP11SW-F-3B', '512M x 32', '64M x 16', (29, 2, 8, (3, 8), 16)),
+    ('GT-SP12LW-E3-1B', '1G x 64', '32M x 32', (30, 2, 32, (5, 32), 64)),
+    ('GT-SP14LW-E3-1B', '256M x 64', '16M x 16', (28, 4, 16, (4, 16), 64)),
+    ('GT-SP19LW-E3-1B', '8M x 128', '2M x 16', (23, 8, 4, (2, 4), 32)),
+    ('GT-FA08SL-F-C', '512M x 64', '64M x 16', (29, 4, 8, (3, 8), 32)),
+]
+
+
+def _gt_sistema(sistema, chip, oficial):
+    a = MEM.ampliacion(chip, sistema)
+    lineas = len(a.lineas_comunes) + len(a.lineas_decodificador)
+    return oficial, (lineas, a.en_paralelo, a.bancos, a.decodificador_nm, a.chips)
+
+
+def c_gt_sp09sw_f_d():
+    # 256M × 8 bytes con chips 16M × 32: líneas, chips por banco, bancos, decodificador y
+    # tamaño total en bytes («2 GBytes» = 2^31)
+    a = MEM.ampliacion("16M x 32", "256M x 64")
+    lineas = len(a.lineas_comunes) + len(a.lineas_decodificador)
+    return ((28, 2, 16, (4, 16), 2 ** 31),
+            (lineas, a.en_paralelo, a.bancos, a.decodificador_nm, a.objetivo.bits_totales // 8))
+
+
+def c_gt_12st_03():
+    # práctica: X → sumador (100 ns) → biestables D (tpd 20, ts 5, th 2), biestables →
+    # sumador (acumulador) y biestables → puerta (10 ns) → Z. Solo se dan retardos de
+    # propagación: tcd = tpd (la solución usa 100 ns también para el hold).
+    red = T.crear_red([T.combinacional("ADD", 100, 100), T.registro("FF", 20, 20, 5, 2),
+                       T.combinacional("AND", 10, 10)], ["X"], ["Z"],
+                      [("X", "ADD"), ("FF", "ADD"), ("ADD", "FF"), ("FF", "AND"), ("AND", "Z")])
+    i = T.analizar(red)
+    # X estable de t = −setup_entrada a t = hold_entrada; Z correcta en tpd_salida; fmax = 1/T
+    return ((D(-105), D(-98), D(30), D(125)),
+            (-i.setup_entrada, i.hold_entrada, i.tpd_salida["Z"], i.periodo_minimo))
+
+
 CASOS = {
     "T07-P2B": c_t07_p2b, "T07-P2C": c_t07_p2c, "T07-P3A": c_t07_p3a, "T07-P3B": c_t07_p3b,
     "T07-P5B": c_t07_p5b, "T07-P6A": c_t07_p6a, "T07-P6B": c_t07_p6b, "T07-P7A": c_t07_p7a,
@@ -764,7 +864,11 @@ CASOS = {
     "KUPH-LAT-Q10": c_kuph_lat_q10, "KUPH-LAT-Q11": c_kuph_lat_q11,
     "KUPH-LAT-Q17": c_kuph_lat_q17, "KUPH-LAT-Q26": c_kuph_lat_q26,
     "KUPH-SR-Q13": c_kuph_sr_q13, "KUPH-SR-Q18": c_kuph_sr_q18, "KUPH-FF-Q22": c_kuph_ff_q22,
+    "GT-SP09SW-F-D": c_gt_sp09sw_f_d, "GT-12ST-03": c_gt_12st_03,
 }
+CASOS.update({cid: (lambda p=p, w=w, o=o: _gt_cuadrado(p, w, o)) for cid, p, w, o in _GT_CUADRADO})
+CASOS.update({cid: (lambda s_=s_, c=c, o=o: _gt_sistema(s_, c, o))
+              for cid, s_, c, o in _GT_SISTEMA})
 DL8_IDS = list(CASOS)
 
 

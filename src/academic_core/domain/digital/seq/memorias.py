@@ -33,6 +33,11 @@ dirección, así que vale para una DRAM de 16M × 1):
   banco). Solo potencias de dos en las palabras (si no, el decodificador no reparte bien).
 - :class:`MemoriaAmpliada` monta ese plan con chips :class:`RAMAsincrona` y un decodificador
   y se usa como una RAM: las pruebas la comparan con una sola RAM del tamaño final.
+- :func:`organizacion_cuadrada`: un chip DRAM con la matriz de celdas **cuadrada** (el
+  modelo de ECE 2020 de Georgia Tech): √(bits totales) columnas; la dirección es el número
+  de columna (al decodificador de columnas) seguido del desplazamiento dentro de la columna
+  (a ``ancho`` multiplexores de palabras_por_columna a 1). Solo si los bits totales son una
+  potencia de cuatro y caben al menos ``ancho`` bits por columna.
 - :func:`multiplexado_direcciones`: cuántas veces hay que usar ``lineas`` patillas para dar
   una dirección completa (fila y columna de una DRAM).
 """
@@ -50,6 +55,7 @@ from academic_core.errors import ValidationError
 MAX_BITS_DIR = 16
 MAX_ANCHO = 64
 MAX_BITS_ORGANIZACION = 40
+MAX_ANCHO_ORGANIZACION = 4096
 _SUFIJO = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
 
 
@@ -221,7 +227,7 @@ class Organizacion:
 
 def _org(palabras, ancho) -> Organizacion:
     palabras = _entero(palabras, 1, 1 << MAX_BITS_ORGANIZACION, "número de palabras")
-    return Organizacion(palabras, _entero(ancho, 1, MAX_ANCHO, "ancho"))
+    return Organizacion(palabras, _entero(ancho, 1, MAX_ANCHO_ORGANIZACION, "ancho"))
 
 
 def organizacion(texto) -> Organizacion:
@@ -263,6 +269,11 @@ class Ampliacion:
     def decodificador(self) -> str | None:
         n = len(self.lineas_decodificador)
         return f"{n} a {1 << n}" if n else None
+
+    @property
+    def decodificador_nm(self) -> tuple[int, int] | None:
+        n = len(self.lineas_decodificador)
+        return (n, 1 << n) if n else None
 
 
 def ampliacion(chip, objetivo) -> Ampliacion:
@@ -321,3 +332,49 @@ def multiplexado_direcciones(palabras: int, lineas: int) -> dict:
     veces = -(-n // lineas)
     reparto = [lineas] * (n // lineas) + ([n % lineas] if n % lineas else [])
     return {"bits_direccion": n, "veces": veces, "bits_por_vez": tuple(reparto)}
+
+
+@dataclass(frozen=True)
+class ChipCuadrado:
+    org: Organizacion
+    columnas: int
+    palabras_por_columna: int
+
+    @property
+    def bits_direccion(self) -> int:
+        return self.org.bits_dir
+
+    @property
+    def lineas_columna(self) -> int:
+        return self.columnas.bit_length() - 1
+
+    @property
+    def lineas_desplazamiento(self) -> int:
+        return self.palabras_por_columna.bit_length() - 1
+
+    @property
+    def decodificador_columnas(self) -> tuple[int, int]:
+        return self.lineas_columna, self.columnas
+
+    @property
+    def mux(self) -> tuple[int, int]:
+        """(entradas, salidas) de cada multiplexor: palabras_por_columna a 1."""
+        return self.palabras_por_columna, 1
+
+    @property
+    def muxes(self) -> int:
+        return self.org.ancho
+
+
+def organizacion_cuadrada(org) -> ChipCuadrado:
+    o = organizacion(org)
+    bits = o.bits_totales
+    if not _potencia_de_dos(o.palabras) or not _potencia_de_dos(o.ancho):
+        raise _bad("palabras y ancho en potencias de dos para una matriz cuadrada")
+    e = bits.bit_length() - 1
+    if e % 2:
+        raise _bad(f"{o.texto()}: 2^{e} bits no forman un cuadrado")
+    columnas = 1 << (e // 2)
+    if columnas < o.ancho:
+        raise _bad(f"{o.texto()}: una columna de {columnas} bits no guarda una palabra")
+    return ChipCuadrado(o, columnas, columnas // o.ancho)

@@ -300,6 +300,36 @@ extractos (las páginas web cambian con la publicidad, así que el de su HTML no
 | `memory-devices.md` | `d5a4d638d639dad4dd631212ecbd1b3c1a8a1d9f30417ec7adf411a8de4afd92` |
 | `shift-registers.md` | `07f63f4e0debc3ece8e88e5186901225861a03533b253a6fbfc16bd75d57b5a3` |
 
+Cuarta vuelta (2026-12-03): soluciones de exámenes de **Georgia Tech, ECE 2020/2030**
+publicadas por el curso en `https://ece2020.ece.gatech.edu/exams/data/<examen>.pdf` (examen 3
+y final de varios semestres, más un problema de práctica con solución). No llevan licencia
+abierta, así que **no se archivan** en el repositorio: se registran el nombre y el SHA-256
+del PDF descargado ese día. Entran las preguntas de memorias cuya respuesta es numérica
+(dimensionado con la «organización cuadrada» que usa el curso: √(bits) columnas, decodificador
+de columna y `ancho` MUX de palabras por columna a 1; y sistemas de memoria con bancos y
+decodificador; «million» = 2^20) y un problema de temporización. Los PDF de verano su13/su14
+son escaneos manuscritos y no se usaron.
+
+| PDF | SHA-256 |
+|---|---|
+| `fa08-sl-s3.pdf` | `64fa5f705d6165551d5960df812dcab666b99f2d14fb0aa079b98ea613dace91` |
+| `fa08-sl-sf.pdf` | `1db491dc2771861cc63c47e3546ef028277ab97157952f6df49ecac45fa27244` |
+| `fa10-lw-s3.pdf` | `494a7709fa63c40d98266fbd2b4950c41eeea8da1f769ee290069e774c03c68c` |
+| `fa10-lw-sf.pdf` | `1624ede0b707e536a498cb3b617d1b200f25bae167e5700694fe3e69f37dcd22` |
+| `fa10-sw-s3.pdf` | `ace747ec79fe9d4020e396d68ef314ddf2375acfa11c9f437f194113f6c0855a` |
+| `sp09-lw-s3.pdf` | `6ca078597785ca4f9bbf7a3ef452f0723f6dee59d0d8ddb94bb6417128c25391` |
+| `sp09-sw-s3.pdf` | `8829bc1ab8a2f89f260c23f52721cebcfc20e1aead007778b321bcea8be1bf77` |
+| `sp09-sw-sf.pdf` | `c2835018eb36c5ed87c910e48167ce4bc2415069ee4b7a3eb583c9706f02850c` |
+| `sp10-lw-s3.pdf` | `053818cd12a1baa3de94849485dccbca5dbc928ce70b3bc37ebdeaa3d249600f` |
+| `sp10-lw-sf.pdf` | `942dbe1e008997bb520fda4abc0c55e1765cca4b2fe68c3b2ade46a8c76bdbd0` |
+| `sp10-sw-s3.pdf` | `2ee5dead43a85d8abb01052aafef8bca7cb5ec4010ff2da3147afae1e2afca93` |
+| `sp11-sw-s3.pdf` | `8346545b918f2d4515e305b4b4ad1dd9a8a051f303f6de7084f6b6dc1189175a` |
+| `sp11-sw-sf.pdf` | `17aa0433d03c93c5843ec9c16ca1bfb539be53bb61534d0cbc686051b992b9b9` |
+| `sp12-lw-s3.pdf` | `0817cd5720e6dab932a1b407552351399011dd5c4c69b5f6067f8b8a23fe05e6` |
+| `sp14-lw-s3.pdf` | `7f96a9f458edb4395150c4a01bf040501d7d3d5a8a3f9cd4e36f435b97547a73` |
+| `sp19-lw-s3.pdf` | `497b29a47992c8ae2e410c23966a363fb63792207888360ea3ad24fcaee7d111` |
+| `12st_03_soln.pdf` | `067aa01a4ba953b8b11755fde66c8296430a079698107b590ff334b844e180c8` |
+
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
@@ -309,14 +339,16 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 362 |
-| Con soporte y coinciden | 360 |
+| En el alcance | 391 |
+| Con soporte y coinciden | 389 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 30 grupos |
+| Excluidos (§4) | 33 grupos |
 
 Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
 tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
+En la cuarta vuelta de DL-8b entran 29 casos de Georgia Tech (14 de organización cuadrada,
+14 de sistemas de memoria, 1 de temporización) y 3 grupos excluidos.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -756,6 +788,35 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `KUPH-SR-Q13` | *Shift Registers* p. 5, Q13 | registro universal de 4 bits → `registros.universal` (carga, desplazamiento, lectura) | entrada serie o paralelo, salida serie o paralelo | las cuatro, comprobadas con los 16 valores | DL-8b registros | coincide |
 | `KUPH-SR-Q18` | *Shift Registers* p. 6, Q18 | contador en anillo de 10 → `bloques.anillo` | uno de diez en secuencia; lo difícil es el 1 inicial al encender | uno de diez; desde 0…0 se queda en 0…0 | DL-8b bloques | coincide |
 | `KUPH-FF-Q22` | *Flip-Flop Circuits* p. 8, Q22 | FF1 → FF2 síncronos → `temporizacion.analizar` y `asincrono.simular(ancho_minimo)` | retardo de FF1 > hold de FF2; reloj lento para el setup; pulso de reloj ancho | hold sí/no a cada lado; periodo mínimo crece con ts; aviso de semiperiodo estrecho | DL-8b temporización | coincide |
+| `GT-FA08SL-E3-2A` | Georgia Tech ECE 2020/2030, fall 2008 (SL), examen 3, problema 2.A | DRAM «32M × 8» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 16384; palabras por columna 2048; decodificador de columnas 14 a 16384; MUX 2048 a 1; líneas de columna 14; líneas de desplazamiento 11 | lo mismo | DL-8b memorias | coincide |
+| `GT-FA10LW-E3-1A` | Georgia Tech ECE 2020/2030, fall 2010 (LW), examen 3, problema 1.A | DRAM «4M × 16» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 22; columnas 8192; decodificador de columnas 13 a 8192; palabras por columna 512; MUX 512 a 1; líneas de desplazamiento 9 | lo mismo | DL-8b memorias | coincide |
+| `GT-FA10SW-E3-2A` | Georgia Tech ECE 2020/2030, fall 2010 (SW), examen 3, problema 2.A | DRAM «64M × 16» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 32768; decodificador de columnas 15 a 32768; MUX 2048 a 1; MUX en paralelo 16; líneas de columna 15; líneas de desplazamiento 11 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP09LW-E3-1A` | Georgia Tech ECE 2020/2030, spring 2009 (LW), examen 3, problema 1.A | DRAM «4M × 64» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 16384; palabras por columna 256; decodificador de columnas 14 a 16384; bits de dirección 22; MUX 256 a 1; líneas de desplazamiento 8 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP09SW-E3-3A` | Georgia Tech ECE 2020/2030, spring 2009 (SW), examen 3, problema 3.A | DRAM «512M × 8» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 65536; decodificador de columnas 16 a 65536; MUX 8192 a 1; MUX en paralelo 8; líneas de columna 16; líneas de desplazamiento 13 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP10LW-E3-1A` | Georgia Tech ECE 2020/2030, spring 2010 (LW), examen 3, problema 1.A | DRAM «128M × 8» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 27; columnas 32768; decodificador de columnas 15 a 32768; palabras por columna 4096; MUX 4096 a 1; líneas de desplazamiento 12 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP10SW-E3-1A` | Georgia Tech ECE 2020/2030, spring 2010 (SW), examen 3, problema 1.A | DRAM «32M × 8» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 16384; decodificador de columnas 14 a 16384; MUX 2048 a 1; MUX en paralelo 8; líneas de columna 14; líneas de desplazamiento 11 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP11SW-E3-2A` | Georgia Tech ECE 2020/2030, spring 2011 (SW), examen 3, problema 2.A | DRAM «512M × 8» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 65536; decodificador de columnas 16 a 65536; MUX 8192 a 1; MUX en paralelo 8; líneas de columna 16; líneas de desplazamiento 13 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP11SW-F-3A` | Georgia Tech ECE 2020/2030, spring 2011 (SW), final, problema 3.A | DRAM «64M × 16» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | columnas 32768; decodificador de columnas 15 a 32768; MUX 2048 a 1; MUX en paralelo 16; líneas de columna 15; líneas de desplazamiento 11 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP12LW-E3-1A` | Georgia Tech ECE 2020/2030, spring 2012 (LW), examen 3, problema 1.A | DRAM «32M × 32» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 25; columnas 32768; decodificador de columnas 15 a 32768; palabras por columna 1024; MUX 1024 a 1; líneas de desplazamiento 10 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP14LW-E3-1A` | Georgia Tech ECE 2020/2030, spring 2014 (LW), examen 3, problema 1.A | DRAM «16M × 16» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 24; columnas 16384; decodificador de columnas 14 a 16384; palabras por columna 1024; MUX 1024 a 1; líneas de desplazamiento 10 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP19LW-E3-1A` | Georgia Tech ECE 2020/2030, spring 2019 (LW), examen 3, problema 1.A | DRAM «128M × 32» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 27; columnas 65536; decodificador de columnas 16 a 65536; palabras por columna 2048; MUX 2048 a 1; líneas de desplazamiento 11 | lo mismo | DL-8b memorias | coincide |
+| `GT-FA10LW-F-4A` | Georgia Tech ECE 2020/2030, fall 2010 (LW), final, problema 4.A | DRAM «8M × 32» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 23; columnas 16384; decodificador de columnas 14 a 16384; palabras por columna 512; MUX 512 a 1; líneas de desplazamiento 9 | lo mismo | DL-8b memorias | coincide |
+| `GT-SP10LW-F-4A` | Georgia Tech ECE 2020/2030, spring 2010 (LW), final, problema 4.A | DRAM «64M × 64» con la organización cuadrada de clase → `memorias.organizacion_cuadrada` | bits de dirección 26; columnas 65536; decodificador de columnas 16 a 65536; palabras por columna 1024; MUX 1024 a 1; líneas de desplazamiento 10 | lo mismo | DL-8b memorias | coincide |
+| `GT-FA08SL-E3-2B` | Georgia Tech ECE 2020/2030, fall 2008 (SL), examen 3, problema 2.B | sistema 128M x 64 con chips 32M x 8 → `memorias.ampliacion` | 27 líneas de dirección, 8 chips por banco, 4 bancos, decodificador 2 a 4, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-FA10LW-E3-1B` | Georgia Tech ECE 2020/2030, fall 2010 (LW), examen 3, problema 1.B | sistema 256M x 128 con chips 4M x 16 → `memorias.ampliacion` | 28 líneas de dirección, 8 chips por banco, 64 bancos, decodificador 6 a 64, 512 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-FA10SW-E3-2B` | Georgia Tech ECE 2020/2030, fall 2010 (SW), examen 3, problema 2.B | sistema 512M x 64 con chips 64M x 16 → `memorias.ampliacion` | 29 líneas de dirección, 4 chips por banco, 8 bancos, decodificador 3 a 8, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP09LW-E3-1B` | Georgia Tech ECE 2020/2030, spring 2009 (LW), examen 3, problema 1.B | sistema 16M x 32 con chips 2M x 8 → `memorias.ampliacion` | 24 líneas de dirección, 4 chips por banco, 8 bancos, decodificador 3 a 8, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP09SW-E3-3B` | Georgia Tech ECE 2020/2030, spring 2009 (SW), examen 3, problema 3.B | sistema 256M x 128 con chips 64M x 16 → `memorias.ampliacion` | 28 líneas de dirección, 8 chips por banco, 4 bancos, decodificador 2 a 4, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP10LW-E3-1B` | Georgia Tech ECE 2020/2030, spring 2010 (LW), examen 3, problema 1.B | sistema 128M x 64 con chips 4M x 16 → `memorias.ampliacion` | 27 líneas de dirección, 4 chips por banco, 32 bancos, decodificador 5 a 32, 128 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP10SW-E3-1B` | Georgia Tech ECE 2020/2030, spring 2010 (SW), examen 3, problema 1.B | sistema 128M x 64 con chips 16M x 16 → `memorias.ampliacion` | 27 líneas de dirección, 4 chips por banco, 8 bancos, decodificador 3 a 8, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP11SW-E3-2B` | Georgia Tech ECE 2020/2030, spring 2011 (SW), examen 3, problema 2.B | sistema 2G x 32 con chips 512M x 8 → `memorias.ampliacion` | 31 líneas de dirección, 4 chips por banco, 4 bancos, decodificador 2 a 4, 16 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP11SW-F-3B` | Georgia Tech ECE 2020/2030, spring 2011 (SW), final, problema 3.B | sistema 512M x 32 con chips 64M x 16 → `memorias.ampliacion` | 29 líneas de dirección, 2 chips por banco, 8 bancos, decodificador 3 a 8, 16 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP12LW-E3-1B` | Georgia Tech ECE 2020/2030, spring 2012 (LW), examen 3, problema 1.B | sistema 1G x 64 con chips 32M x 32 → `memorias.ampliacion` | 30 líneas de dirección, 2 chips por banco, 32 bancos, decodificador 5 a 32, 64 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP14LW-E3-1B` | Georgia Tech ECE 2020/2030, spring 2014 (LW), examen 3, problema 1.B | sistema 256M x 64 con chips 16M x 16 → `memorias.ampliacion` | 28 líneas de dirección, 4 chips por banco, 16 bancos, decodificador 4 a 16, 64 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP19LW-E3-1B` | Georgia Tech ECE 2020/2030, spring 2019 (LW), examen 3, problema 1.B | sistema 8M x 128 con chips 2M x 16 → `memorias.ampliacion` | 23 líneas de dirección, 8 chips por banco, 4 bancos, decodificador 2 a 4, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-FA08SL-F-C` | Georgia Tech ECE 2020/2030, fall 2008 (SL), final, problema .C | sistema 512M x 64 con chips 64M x 16 → `memorias.ampliacion` | 29 líneas de dirección, 4 chips por banco, 8 bancos, decodificador 3 a 8, 32 chips | lo mismo | DL-8b memorias | coincide |
+| `GT-SP09SW-F-D` | Georgia Tech ECE 2020/2030, spring 2009 (SW), final, problema D | 256M × 8 bytes con chips 16M × 32 → `memorias.ampliacion` | 28 líneas, 2 chips por banco, 16 bancos, decodificador 4 a 16, «2 GBytes» | lo mismo (2^31 bytes) | DL-8b memorias | coincide |
+| `GT-12ST-03` | Georgia Tech ECE 2020, problema de práctica `12st_03` (con solución) | acumulador: sumador 100 ns, biestables D (tpd 20, ts 5, th 2), puerta 10 ns → `temporizacion.analizar` | X estable de −105 a −98 ns; Z correcta a 30 ns; periodo mínimo 125 ns | −105, −98, 30, 125 | DL-8b temporización | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -808,6 +869,9 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | 6.004 2009 quiz 2, 1.A–C, 2, 3.B (como dibujo) y 4 | 1.A setup de un latch de MUX (no hay latch de MUX laxo en el motor); 1.B–C y 4 son de segmentación (pipelines, otro tema); 2 es de fiabilidad con respuesta sí/no en texto. De 3.B entra la comparación de la máquina (Q09B-P3B), no el dibujo |
 | Hoja secuencial 2017, P3 | contador descendente con decrementador en cadena: el camino de la solución depende de la estructura interna del decrementador, que no se transcribió con seguridad |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
+| Georgia Tech ECE 2020/2030, partes C de memoria (dibujos) | la respuesta es marcar en un dibujo («place a star») o completar un esquema: no la produce el motor |
+| Georgia Tech, sp19 problema 2.A y otras tablas de latches | la tabla de verdad está en una imagen; no se transcribió con seguridad |
+| Georgia Tech, resto de los exámenes y PDF su13/su14 | otros temas (camino de datos, Karnaugh, ensamblador: otros laboratorios) y escaneos manuscritos |
 
 ## 5. Pendiente
 
@@ -828,10 +892,13 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 
 - Casos de **exámenes**: desde DL-8b entra el quiz 2 de 2009 (7 casos); siguen faltando
   exámenes de otras fuentes (p. ej. de la universidad del usuario).
-- DL-8b **sin caso oficial** tras la tercera vuelta: frecuencia máxima de un contador de
-  rizado con tpd dados, estados transitorios con tiempos, maestro-esclavo de puertas (D y
-  JK), el comportamiento de RAM/ROM/FIFO ciclo a ciclo, MTBF numérico, la lectura
-  conservadora de pulsos estrechos y las plantillas de enunciado propio. Contadores de
+- DL-8b **sin caso oficial** tras la cuarta vuelta: frecuencia máxima de un contador de
+  rizado con tpd dados (solo se encontró en páginas comerciales de preparación de exámenes, no
+  oficiales), estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
+  comportamiento de RAM/ROM/FIFO ciclo a ciclo, MTBF numérico, el modelo de salidas posibles
+  del sincronizador, la lectura conservadora de pulsos estrechos y las plantillas de
+  enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
+  memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech). Contadores de
   rizado, preset/clear, desplazamiento, antirrebote, registro universal (solo sus cuatro
   modos de entrada/salida), anillo, latches y el dimensionado y la ampliación de memorias sí
   tienen casos (Kuphaldt).
