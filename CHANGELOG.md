@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b quinta vuelta: sincronizador en la pestaña y D maestro-esclavo con retardos
+
+- Bloque «Sincronizador: salidas posibles» en la pestaña «Secuencial» (con el supuesto de
+  resolución escrito en la salida).
+- D maestro-esclavo de puertas con retardos (motor de DL-5): rejilla exhaustiva
+  {1, 2, 3}^10 (59 049 asignaciones): con D estable coincide con el modelo de retardo nulo;
+  cotas suficientes de setup y hold comprobadas; violaciones reales por debajo de ellas.
+- Búsqueda de casos oficiales de MTBF, rizado y FIFO: sin resultados utilizables (los de
+  contadores de Georgia Tech se responden con dibujos). Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b cuarta vuelta: Georgia Tech, memorias en la pestaña y sincronizador
 
 - Memorias: chip DRAM con la «organización cuadrada» (columnas, decodificador de columna,

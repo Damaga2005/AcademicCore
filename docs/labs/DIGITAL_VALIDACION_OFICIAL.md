@@ -898,7 +898,11 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
   comportamiento de RAM/ROM/FIFO ciclo a ciclo, MTBF numérico, el modelo de salidas posibles
   del sincronizador, la lectura conservadora de pulsos estrechos y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
-  memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech). Contadores de
+  memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech).
+  Quinta vuelta (2026-12-03): se revisaron los problemas de contadores de los exámenes de
+  Georgia Tech descargados (contadores «divide by N» con celdas de conmutación): la
+  respuesta es un dibujo (el detector de cuenta máxima), así que no entran. Una búsqueda de
+  soluciones oficiales de MTBF solo encontró enunciados sin solución y apuntes. Contadores de
   rizado, preset/clear, desplazamiento, antirrebote, registro universal (solo sus cuatro
   modos de entrada/salida), anillo, latches y el dimensionado y la ampliación de memorias sí
   tienen casos (Kuphaldt).
