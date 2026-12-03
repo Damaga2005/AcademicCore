@@ -235,3 +235,7 @@ salen cancelados), así que no hay evidencia de CI.
 Tercera vuelta de DL-8b (2026-12-03), el mismo comando con `-o addopts="" -x -n 4` sobre los
 cambios de esa vuelta (antes del commit): **2573 pasan, 2 xfail, 0 fallan** (180 s). Es una
 ejecución local; no hay CI.
+
+Cuarta vuelta de DL-8b (2026-12-03), el mismo comando con `-o addopts="" -n 4` sobre los
+cambios de esa vuelta (contenido del commit db8ccb93): **2611 pasan, 2 xfail, 0 fallan**
+(257 s). Es una ejecución local; no hay CI.
