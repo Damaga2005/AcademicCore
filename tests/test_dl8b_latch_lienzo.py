@@ -23,7 +23,12 @@ from fractions import Fraction as Fr
 import pytest
 
 from academic_core.domain.digital.digital2 import valores as V
-from academic_core.domain.digital.digital2.motor import Circuito, Estimulo, Puerta, Simulador
+from academic_core.domain.digital.digital2.motor import (
+    Circuito,
+    Estimulo,
+    Puerta,
+    Simulador,
+)
 from academic_core.errors import ValidationError
 
 
@@ -105,10 +110,19 @@ def test_dato_que_cambia_al_cerrar_da_x_sea_cual_sea_el_orden(ids):
     c = _latch_motor([(0, "0"), (10, "1")], [(0, "1"), (10, "0")], 1, ids=ids)
     tr = Simulador(c).ejecutar(Decimal(20))
     assert tr.valor_en("q", Decimal("10.5")) == "0"
-    assert tr.valor_en("q", Decimal("15")) == "X"
+    assert tr.valor_en("q", Decimal(15)) == "X"
     # al abrir con un cambio simultáneo de D no hay ambigüedad: pasa el D nuevo
     c = _latch_motor([(0, "0"), (10, "1")], [(0, "0"), (10, "1")], 1, ids=ids)
     assert Simulador(c).ejecutar(Decimal(20)).valor_en("q", Decimal(15)) == "1"
+
+
+@pytest.mark.parametrize("ids", [("ed", "een"), ("zd", "aen")])
+def test_cierre_desde_en_desconocido_con_cambio_de_d_da_x(ids):
+    # EN pasa a X (con D = Q, Q no cambia) y en 10 baja a 0 a la vez que cambia D: X
+    c = _latch_motor([(0, "0"), (10, "1")], [(0, "0"), (5, "X"), (10, "0")], 1, ids=ids)
+    tr = Simulador(c).ejecutar(Decimal(20))
+    assert tr.valor_en("q", Decimal(8)) == "0"
+    assert tr.valor_en("q", Decimal(15)) == "X"
 
 
 def test_cinco_valores_en_desconocido():
@@ -129,7 +143,10 @@ def test_cinco_valores_en_desconocido():
 
 def test_latch_en_el_lienzo_y_json():
     from academic_core.application.digital_design import DigitalDesign
-    from academic_core.domain.digital.digital2.motor import circuito_a_json, circuito_desde_json
+    from academic_core.domain.digital.digital2.motor import (
+        circuito_a_json,
+        circuito_desde_json,
+    )
     from academic_core.domain.digital.digital2.puente import desde_plano
     from academic_core.domain.digital.drc import pines_biestable
     d = DigitalDesign()

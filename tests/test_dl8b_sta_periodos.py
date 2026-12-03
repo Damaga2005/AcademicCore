@@ -119,7 +119,7 @@ def _desenrollado(red, K):
 
 def test_periodos_distintos_contra_desenrollado():
     rng = random.Random(1010)
-    convergen = divergen = varias = prestan = 0
+    convergen = divergen = varias = prestan = varias_ventanas = 0
     for _ in range(200):
         red = _red(rng)
         inf = S.analizar(red)
@@ -155,12 +155,21 @@ def test_periodos_distintos_contra_desenrollado():
                 hh = win[i][mi][0] + temprano + S_ - (c0 + els_j.th)
                 peor_s[(i, j)] = min(peor_s.get((i, j), hs), hs)
                 peor_h[(i, j)] = min(peor_h.get((i, j), hh), hh)
+        # préstamo de cada latch: el mayor de sus ventanas del hiperperiodo del medio
+        for j, v in inf.prestamo.items():
+            N = len(win[j]) // K
+            pres = [max(Fr(0), max(Q[(i, mi)] + L for i, mi, L, _s in entra[(j, m)])
+                        - win[j][m][0])
+                    for m in range(mid * N, (mid + 1) * N) if entra[(j, m)]]
+            assert v == max(pres, default=Fr(0))
+            varias_ventanas += N > 1 and len(set(pres)) > 1
         assert {(p.origen, p.destino): p.holgura for p in inf.setup} == peor_s
         assert {(p.origen, p.destino): p.holgura for p in inf.hold} == peor_h
         for p in inf.setup + inf.hold:
             # la ventana señalada es real: el lanzamiento es una apertura de i
             assert any((p.lanzamiento - o) % H == 0 for o, _c in win[p.origen])
     assert convergen > 120 and divergen > 3 and varias > 100 and prestan > 10
+    assert varias_ventanas > 5        # préstamo distinto según la ventana
 
 
 def test_reloj_dividido_por_dos_a_mano():

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b décima vuelta: relojes de periodos distintos y latch D en el lienzo
+
+- `seq/sta.py`: relojes de periodos distintos sobre el hiperperiodo (mcm racional), con
+  todas las ventanas de cada elemento; se da la peor holgura por par (con su ventana) y el
+  mayor préstamo por latch. Tope: 64 ventanas por reloj (si no, falla cerrado). El periodo
+  que se escala e informa es el de un reloj de referencia.
+- Lienzo: `NOMBRE=subida/bajada@periodo` en las fases; latch D por nivel (`DLATCH`,
+  transparente con EN = 1 o EN = 0) en el editor, el motor ampliado y la temporización.
+  La FSM del lienzo lo rechaza.
+- Oráculos: recorrido desenrollado con lista explícita de ventanas, caso a mano del reloj
+  dividido por dos, motor de eventos con relojes T y 2T, latch ideal sobre ondas escalonadas
+  y temporización del lienzo con latches contra el motor. Mutaciones 18 de 18. Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b novena vuelta: fases de reloj, latches, lienzo y ventana exacta
 
 - `seq/sta.py`: temporización con varias fases de un mismo periodo, biestables de bajada y

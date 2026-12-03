@@ -938,7 +938,9 @@ cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba
   del sincronizador, las lecturas conservadora y enumerada de pulsos estrechos (la
   séptima vuelta volvió a buscar la frecuencia máxima de rizado sin encontrar fuente
   oficial), la temporización con latches y fases (novena vuelta: el único problema
-  resuelto encontrado, Berkeley EE251B 2024, pide inicio de sesión y no se usó), la red
+  resuelto encontrado, Berkeley EE251B 2024, pide inicio de sesión y no se usó), los
+  relojes de periodos distintos y el latch D del lienzo (décima vuelta: no se buscó caso
+  nuevo; solo oráculos internos), la red
   leída del lienzo, la ventana exacta del maestro-esclavo y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
   memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech).

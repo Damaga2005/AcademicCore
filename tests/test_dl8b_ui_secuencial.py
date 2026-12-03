@@ -372,6 +372,7 @@ def test_bloque_de_temporizacion_en_la_pestana(qtbot):
 
 def test_temporizacion_con_fases_tcd_y_lienzo_en_la_pestana(qtbot):
     from PySide6.QtWidgets import QPushButton
+
     from academic_core.application.digital_design import DigitalDesign
     d = DigitalDesign()
     clk = d.add_input(0, 0)

@@ -283,7 +283,7 @@ def captura(red: RedSTA, i: str, m: int, j: str, escala: Fraction = Fraction(1))
     (lanzamiento, n, k, cierre, cierre_anterior): ventana n de j desplazada k hiperperiodos."""
     oi = ventana(red, i, escala)[0] + m * periodo_de(red, i, escala)
     cj = ventana(red, j, escala)[1]
-    Tj, H = periodo_de(red, j, escala), red.hiper * escala
+    Tj = periodo_de(red, j, escala)
     ell = floor((oi - cj) / Tj) + 1
     N = instancias(red, j)
     return oi, ell % N, ell // N, cj + ell * Tj, cj + (ell - 1) * Tj
