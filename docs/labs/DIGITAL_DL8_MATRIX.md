@@ -38,7 +38,7 @@ vacío).
 | DL-8b tercera vuelta: mutaciones manuales (§3 quater) | 16 de 16 detectadas tras añadir 1 prueba (2 sobrevivían) |
 | DL-8b cuarta vuelta (2026-12-03): `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py tests/test_dl8b_ui_secuencial.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider -o addopts=""` | 133 + 12 + 102 passed (247) |
 | DL-8b cuarta vuelta: `tests/test_dl0_validacion_oficial_mit6004.py` + `tests/test_dl8_validacion_oficial.py` (puerta del catálogo) | 422 passed, 2 xfailed (391 en el alcance, 389 coinciden; 101 casos de DL-8, 29 nuevos de Georgia Tech) |
-| DL-8b cuarta vuelta: rejilla exhaustiva del JK maestro-esclavo, `PYTHONPATH=src python tests/herramientas/rejilla_maestro_esclavo.py N` | 12 secuencias por asignación: 19 683 asignaciones; las 19 206 que cumplen C, sin carrera; 9 de las 477 que la incumplen, con carrera (100 secuencias: en curso) |
+| DL-8b cuarta vuelta: rejilla exhaustiva del JK maestro-esclavo, `PYTHONPATH=src python tests/herramientas/rejilla_maestro_esclavo.py N` | 12 secuencias por asignación: 19 683 asignaciones; las 19 206 que cumplen C, sin carrera; 9 de las 477 que la incumplen, con carrera. Con 100 secuencias, lo mismo (las mismas 9) |
 | DL-8b cuarta vuelta: mutaciones manuales (§3 quinquies) | 24 de 25 detectadas tras añadir 2 pruebas (6 sobrevivían; el que queda es equivalente) |
 
 ## 2. Matriz
@@ -175,7 +175,7 @@ Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
   condición C (DL8-03) es suficiente para que no haya carrera: 19 206 de 19 683
   asignaciones la cumplen y ninguna dio carrera; de las 477 restantes, 9 la dieron (todas
   con inv = 3 y las puertas del esclavo y gb, gmn a 1), con 12 secuencias aleatorias por
-  asignación (`rej9`, 114 s). Una pasada con 100 secuencias por asignación estaba en curso al hacer este commit. Es una rejilla de retardos enteros y unas
+  asignación (`rej9`, 114 s). Con 100 secuencias por asignación el resultado es el mismo: 0 carreras con C y las mismas 9 sin C (entre 77 y 95 de las 100 secuencias difieren). Es una rejilla de retardos enteros y unas
   secuencias concretas, no una demostración para retardos reales; tampoco se modela la
   anchura mínima de pulso aparte del retardo inercial. El D maestro-esclavo no se ha
   montado con retardos.
