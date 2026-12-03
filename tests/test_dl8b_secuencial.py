@@ -19,6 +19,7 @@ Oráculos (independientes del código probado; ninguno reutiliza sus ecuaciones)
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 from collections import deque
@@ -1442,3 +1443,132 @@ def test_bordes_de_desfase_y_de_resolucion():
     assert d.setup is None and d.hold is None and d.tolerable is None
     # un MTBF que ya se cumple sin esperar: tiempo de resolución 0, no negativo
     assert MT.resolucion_para_mtbf("1e-9", "1e-10", "1e-10", "1e6", "1") == 0
+
+
+def test_servicio_metaestabilidad_da_la_resolucion_necesaria():
+    from academic_core.application import digital_seq as Q
+    args = (2, "100e6", "1e6", "1e-9", "1e-9", "2e-10", "1e-10")
+    t = Q.metaestabilidad(*args, objetivo_anios="10")
+    linea = next(x for x in t.splitlines() if x.startswith("Tiempo de resolución necesario"))
+    tr = D(linea.rsplit("= ", 1)[1].split()[0])
+    obj = D(10) * D(365 * 24 * 3600)
+    esperado = MT.resolucion_para_mtbf(obj, "2e-10", "1e-10", "100e6", "1e6")
+    assert abs(tr - esperado) <= abs(esperado) * D("1e-6")
+    # con ese t_r la fórmula directa da el objetivo
+    assert abs(MT.mtbf(tr, "2e-10", "1e-10", "100e6", "1e6").mtbf_s / obj - 1) < D("1e-5")
+    assert "necesario" not in Q.metaestabilidad(*args)
+
+
+# -- lectura enumerada de los pulsos estrechos -------------------------------------------------
+
+def _circuito_asincrono(rng):
+    n = rng.randint(2, 4)
+    bs = []
+    for k in range(n):
+        reloj = "CLK" if k == 0 or rng.random() < 0.3 else f"Q{rng.randrange(k)}" + rng.choice(["", "'"])
+        clr = None
+        if rng.random() < 0.6:
+            otros = rng.sample([f"Q{j}" for j in range(n)], rng.randint(1, min(3, n)))
+            clr = " ".join(otros)
+        tipo, pines = rng.choice([("T", {"T": "1"}), ("D", {"D": f"Q{rng.randrange(n)}'"})])
+        bs.append(A.biestable(f"Q{k}", tipo, reloj, pines, rng.choice(["asc", "desc"]), clr=clr,
+                              tpd=rng.randint(1, 2), tpd_clr=rng.randint(1, 2)))
+    return bs
+
+
+def _lecturas_por_subconjuntos(bs, periodo, pulsos, tw):
+    """Otra forma de enumerar: el universo de pulsos estrechos se cierra probando todos los
+    subconjuntos; luego se simulan todos los subconjuntos y se quedan los coherentes."""
+    universo, visto = set(), None
+    while universo != visto:
+        visto = set(universo)
+        for r in range(len(visto) + 1):
+            for sub in itertools.combinations(sorted(visto), r):
+                sim = A.simular(bs, periodo, pulsos, tw, _suprimir=frozenset(sub))
+                universo |= {c for _, c in sim.estrechos}
+        if len(universo) > 7:
+            return None
+    salidas = set()
+    for r in range(len(universo) + 1):
+        for sub in itertools.combinations(sorted(universo), r):
+            sim = A.simular(bs, periodo, pulsos, tw, _suprimir=frozenset(sub))
+            if sim.coherente:
+                salidas.add(tuple(sim.asentados))
+    return salidas
+
+
+def test_lecturas_enumeradas_contra_subconjuntos_y_conservadora():
+    rng = random.Random(29)
+    hechos = con_estrechos = mas_ajustada = 0
+    while hechos < 120:
+        bs = _circuito_asincrono(rng)
+        periodo, pulsos, tw = 20, rng.randint(3, 6), rng.randint(2, 3)
+        try:
+            sim = A.simular(bs, periodo, pulsos, tw)
+            lec = A.lecturas_posibles(bs, periodo, pulsos, tw)
+        except (AcademicCoreError, DomainError):
+            continue
+        oraculo = _lecturas_por_subconjuntos(bs, periodo, pulsos, tw)
+        if oraculo is None:
+            continue
+        hechos += 1
+        assert set(lec.caminos) == oraculo
+        assert tuple(sim.asentados) in lec.caminos          # sin suprimir nada es un camino
+        con_estrechos += bool(sim.estrechos)
+        for cons, enum in zip(sim.asentados_x, lec.asentados_x, strict=True):
+            for c, e in zip(cons, enum, strict=True):
+                assert c == "X" or e == c                   # lo garantizado sigue garantizado
+        mas_ajustada += sum(c == "X" and e != "X" for cs, es in zip(sim.asentados_x, lec.asentados_x)
+                            for c, e in zip(cs, es))
+    assert con_estrechos >= 30 and mas_ajustada > 0
+
+
+def test_lectura_enumerada_del_modulo_10():
+    bs = A.contador(4, modulo=10, tpd=1, tpd_clr=1)
+    sim = A.simular(bs, 20, 12, 3)
+    lec = A.lecturas_posibles(bs, 20, 12, 3)
+    assert sim.asentados_x[10:] == ["XXXX"] * 3
+    # Q0 lo mueve CLK y ningún pulso estrecho lo toca: su valor está garantizado
+    assert [x[-1] for x in lec.asentados_x[10:]] == ["0", "1", "0"]
+    assert lec.asentados_x[:10] == tuple(sim.asentados[:10])
+    assert ("1001", "0000", "0001", "0010") in {c[9:] for c in lec.caminos}   # el ideal
+
+
+def test_lectura_enumerada_sin_estrechos_y_errores():
+    bs = A.contador(3, tpd=1)
+    lec = A.lecturas_posibles(bs, 20, 9, 2)
+    assert lec.caminos == (tuple(A.simular(bs, 20, 9, 2).asentados),) and lec.simulaciones == 1
+    with pytest.raises(ValidationError):              # semiperiodo menor que el ancho mínimo
+        A.lecturas_posibles(bs, 4, 3, 3)
+    with pytest.raises(ValidationError):              # demasiadas simulaciones
+        A.lecturas_posibles(A.contador(4, modulo=10, tpd=1, tpd_clr=1), 20, 30, 3, max_caminos=50)
+
+
+def test_servicio_contador_lectura_enumerada():
+    from academic_core.application import digital_seq as SQ
+    texto, _ = SQ.contador_asincrono(4, "asc", 10, "1", "20", 12, "3")
+    linea = next(x for x in texto.splitlines() if x.startswith("Lectura enumerada"))
+    lec = A.lecturas_posibles(A.contador(4, "asc", 10, "1"), "20", 12, "3")
+    assert f"{len(lec.caminos)} secuencias posibles" in linea and "XXX0" in linea
+    texto, _ = SQ.contador_asincrono(4, "asc", 10, "1", "20", 40, "3")     # demasiados caminos
+    assert "Lectura enumerada: no (" in texto
+    texto, _ = SQ.contador_asincrono(3, "asc", 6, "1", "4", 6, "3")       # semiperiodo estrecho
+    assert "Lectura enumerada: no (" in texto and "Lectura conservadora" in texto
+
+
+def test_lectura_enumerada_flanco_estrecho_y_asincrona_suprimida():
+    # Q0 se borra a sí mismo: un pulso de 2 (< 3) que es reloj de Q1
+    q0 = A.biestable("Q0", "T", "CLK", {"T": "1"}, "desc", clr="Q0", tpd=1, tpd_clr=2)
+    # Q1 cuenta los pulsos de Q0 por su flanco de subida: si el flanco estrecho no actúa,
+    # Q1 no cambia (camino que solo sale suprimiendo el flanco «C»)
+    q1 = A.biestable("Q1", "T", "Q0", {"T": "1"}, "asc", tpd=1)
+    lec = A.lecturas_posibles([q0, q1], 20, 3, 3)
+    assert ("00", "01", "00", "01") in lec.caminos and ("00", "00", "00", "00") in lec.caminos
+    assert lec.asentados_x == ("00", "0X", "0X", "0X")
+    # Q1 con CLR = Q0 (pulso estrecho): mientras la asíncrona actúa, el flanco de Q0' se
+    # ignora; si no actúa, el flanco sí cuenta y Q1 llega a 1
+    q1b = A.biestable("Q1", "T", "Q0'", {"T": "1"}, "asc", clr="Q0", tpd=1, tpd_clr=1)
+    base = A.simular([q0, q1b], 20, 3, 3)
+    lec = A.lecturas_posibles([q0, q1b], 20, 3, 3)
+    assert set(base.asentados) == {"00"}
+    assert any(c[-1] == "1" for cam in lec.caminos for c in cam)

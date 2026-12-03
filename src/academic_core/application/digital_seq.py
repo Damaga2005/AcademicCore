@@ -631,6 +631,13 @@ def contador_asincrono(n: int, sentido: str = "asc", modulo: int | None = None, 
         lin += [f"  {v}" for v in sim.violaciones[:20]]
         lin.append("Lectura conservadora (X = no garantizado tras un pulso estrecho): "
                    + " ".join(c if "X" in c else str(int(c, 2)) for c in sim.asentados_x))
+        try:
+            lec = A.lecturas_posibles(bs, periodo, pulsos, ancho_minimo)
+            lin.append(f"Lectura enumerada (cada pulso estrecho actúa del todo o no actúa; "
+                       f"{len(lec.caminos)} secuencias posibles): "
+                       + " ".join(c if "X" in c else str(int(c, 2)) for c in lec.asentados_x))
+        except ValidationError as exc:
+            lin.append(f"Lectura enumerada: no ({str(exc).split(': ', 1)[-1]})")
     lin.append("Cambios: " + "; ".join(f"t={e.t} {e.nombre}={e.valor}" for e in sim.eventos[:60]
                                         if e.nombre != "CLK"))
     senales = [("CLK", [(e.t, e.valor) for e in sim.eventos if e.nombre == "CLK"])]
@@ -718,6 +725,9 @@ def metaestabilidad(etapas: int, f_clk: str, f_dato: str, tpd: str, t_setup: str
         n = META.etapas_necesarias(obj, f_clk, f_dato, tpd, t_setup, tau, t_w)
         lin.append(f"Etapas para un MTBF ≥ {objetivo_anios} años: "
                    + (str(n) if n else "más de 8 (o el periodo no deja tiempo de resolución)"))
+        tr = META.resolucion_para_mtbf(obj, tau, t_w, f_clk, f_dato)
+        lin.append(f"Tiempo de resolución necesario para ese MTBF: t_r = τ·ln(MTBF·T_w·f_clk·f_dato)"
+                   f" = {tr:.6E} s")
     return "\n".join(lin)
 
 

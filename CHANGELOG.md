@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b séptima vuelta: lectura enumerada de los pulsos estrechos
+
+- `asincrono.lecturas_posibles`: con el supuesto de que un pulso estrecho actúa del todo o no
+  actúa, simula todas las combinaciones coherentes y marca X solo lo que cambia entre ellas.
+  Comprobada contra un enumerador por subconjuntos (120 circuitos) y contra la lectura
+  conservadora (nunca contradice lo que esta garantiza; 61 bits X frente a 374). Se muestra
+  en el servicio del contador asíncrono.
+- Servicio de MTBF: tiempo de resolución necesario para el objetivo.
+- Mutaciones: 11 de 12 (1 equivalente). Búsqueda de casos oficiales de frecuencia máxima de
+  rizado: nada oficial. Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b sexta vuelta: MTBF y desfase de reloj con soluciones oficiales
 
 - `temporizacion.desfase_tolerable` (desfase de reloj de peor caso por setup y por hold) y

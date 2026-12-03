@@ -45,9 +45,13 @@ CLK menor que el mínimo, los biestables de CLK son inciertos desde el primer fl
 ``X`` en los bits inciertos en ese instante. Lo que queda sin ``X`` sí está garantizado
 (bajo el modelo); lo que tiene ``X`` puede salir de cualquier manera.
 
-Lo que **no** modela: setup/hold de los pines respecto al reloj, la metaestabilidad como
-fenómeno (tiempo de resolución; se trata aparte con el MTBF de ``metaestabilidad``) y cuál
-de los resultados posibles daría un pulso estrecho (solo se marca como incierto).
+Lectura **enumerada** (:func:`lecturas_posibles`): con el supuesto de que un pulso estrecho
+actúa del todo o no actúa, simula todas las combinaciones coherentes y marca ``X`` solo lo
+que de verdad cambia entre ellas. Es más ajustada que la conservadora y, bajo ese supuesto,
+exacta; sin él (estados intermedios, metaestabilidad), la conservadora sigue siendo la cota.
+
+Lo que **no** modela: setup/hold de los pines respecto al reloj y la metaestabilidad como
+fenómeno (tiempo de resolución; se trata aparte con el MTBF de ``metaestabilidad``).
 """
 
 from __future__ import annotations
@@ -145,10 +149,16 @@ class Simulacion:
     t_asentados: list = field(default_factory=list)   # instante de cada muestra de ``asentados``
     inciertos: dict = field(default_factory=dict)     # biestable → desde cuándo es incierto
     asentados_x: list = field(default_factory=list)   # ``asentados`` con X en los inciertos
+    estrechos: list = field(default_factory=list)     # (t, clave) de cada pulso estrecho
+    coherente: bool = True      # False si un pulso suprimido no resultó estrecho (ver abajo)
 
 
-def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo=None
-            ) -> Simulacion:
+def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo=None,
+            *, _suprimir: frozenset = frozenset()) -> Simulacion:
+    """``_suprimir`` (lo usa :func:`lecturas_posibles`): claves de pulsos estrechos que en
+    esta simulación **no actúan**. Clave ``("A", biestable, k)``: la k-ésima activación de
+    una asíncrona del biestable; ``("C", biestable, k)``: su k-ésimo flanco activo de un
+    reloj interno. Si un pulso suprimido no resulta estrecho, ``coherente`` es False."""
     bs = list(biestables)
     if not 1 <= len(bs) <= MAX_BIESTABLES:
         raise _bad(f"entre 1 y {MAX_BIESTABLES} biestables")
@@ -174,6 +184,12 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
     desde_asinc: dict = {}
     sin_asentar, violaciones = [], []
     golpes: list = []           # (t, biestable) que recibe un pulso estrecho
+    estrechos: list = []        # (t, clave) de los pulsos estrechos (para la lectura enumerada)
+    n_activacion = {b.nombre: 0 for b in bs}
+    n_flanco = {b.nombre: 0 for b in bs}
+    suprimida: dict = {b.nombre: None for b in bs}     # clave de la asíncrona suprimida activa
+    flancos_internos: list = []                         # (t, clave, señal) flancos de relojes internos
+    cambios_senal: dict = {}                            # señal interna → instantes de cambio
     val = {b.nombre: b.inicial for b in bs}
     val["CLK"] = 0
     fin = periodo * pulsos + medio
@@ -207,14 +223,23 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             nueva = "CLR" if c else "PRE" if p else None
             if nueva != activa[b.nombre]:
                 vieja = activa[b.nombre]
-                if vieja and tw is not None and t - desde_asinc[b.nombre] < tw:
+                estrecho = bool(vieja and tw is not None and t - desde_asinc[b.nombre] < tw)
+                if estrecho:
                     golpes.append((t, b.nombre))
                     violaciones.append(f"{vieja} de {b.nombre} activa solo {t - desde_asinc[b.nombre]}"
                                        f" (desde t = {desde_asinc[b.nombre]}; mínimo {tw})")
+                    estrechos.append((desde_asinc[b.nombre],
+                                      ("A", b.nombre, n_activacion[b.nombre])))
+                suprimida[b.nombre] = None
                 desde_asinc[b.nombre] = t
                 activa[b.nombre] = nueva
                 if nueva:
-                    programar(t + b.tpd_clr, b.nombre, 0 if nueva == "CLR" else 1, nueva)
+                    n_activacion[b.nombre] += 1
+                    clave = ("A", b.nombre, n_activacion[b.nombre])
+                    if clave in _suprimir:
+                        suprimida[b.nombre] = clave     # el pulso no actúa (si es estrecho)
+                    else:
+                        programar(t + b.tpd_clr, b.nombre, 0 if nueva == "CLR" else 1, nueva)
 
     mirar_asincronas(Decimal(0))
     n = 0
@@ -248,6 +273,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
                                            f"reloj; mínimo {tw}")
                 if nombre != "CLK":
                     ultimo_cambio[nombre] = t
+                    cambios_senal.setdefault(nombre, []).append(t)
                 val[nombre] = v
                 cambios.append((nombre, v, causa))
         if not cambios:
@@ -259,7 +285,16 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             estados.append((t, est))
         for b in bs:
             a, d = antes[b.reloj], senal(b.reloj)
-            if (a, d) != ((0, 1) if b.flanco == "asc" else (1, 0)) or activa[b.nombre]:
+            if (a, d) != ((0, 1) if b.flanco == "asc" else (1, 0)):
+                continue
+            if b.reloj != "CLK":
+                n_flanco[b.nombre] += 1
+                clave = ("C", b.nombre, n_flanco[b.nombre])
+                if not (activa[b.nombre] and suprimida[b.nombre] is None):
+                    flancos_internos.append((t, clave, b.reloj.rstrip("'")))
+                if clave in _suprimir:
+                    continue
+            if activa[b.nombre] and suprimida[b.nombre] is None:
                 continue
             qn = B.caracteristica(b.tipo, val[b.nombre] if b.nombre not in
                                   {c[0] for c in cambios} else _previo(b.nombre, cambios, val),
@@ -278,13 +313,88 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
     if tw is not None and medio < tw:
         violaciones.insert(0, f"semiperiodo de CLK {medio} menor que el ancho mínimo {tw}")
         golpes += [(medio, b.nombre) for b in bs if b.reloj == "CLK" and pulsos]
+    if tw is not None:
+        for t, clave, sen in flancos_internos:
+            if any(c != t and abs(c - t) < tw for c in cambios_senal.get(sen, ())):
+                estrechos.append((t, clave))
+    # coherente: todo pulso suprimido ha resultado estrecho en esta simulación (si no llegó a
+    # ocurrir, o fue ancho, no está entre los estrechos)
+    coherente = set(_suprimir) <= {c for _, c in estrechos}
     inciertos = _inciertos(bs, golpes)
     con_x = []
     for ts, c in zip(t_asentados, asentados, strict=True):
         con_x.append("".join("X" if nm in inciertos and inciertos[nm] < ts else ch
                              for nm, ch in zip(nombres, c, strict=True)))
     return Simulacion(nombres, eventos, estados, asentados, trans, sin_asentar, violaciones,
-                      t_asentados, inciertos, con_x)
+                      t_asentados, inciertos, con_x, sorted(estrechos), coherente)
+
+
+MAX_CAMINOS = 512
+
+
+@dataclass(frozen=True)
+class Lecturas:
+    """Resultado de :func:`lecturas_posibles`.
+
+    - ``caminos``: secuencias de muestras («asentados») distintas que pueden salir.
+    - ``asentados_x``: por muestra, el bit si vale lo mismo en todos los caminos y ``X`` si no.
+    - ``simulaciones``: cuántas simulaciones hicieron falta.
+    """
+    nombres: tuple
+    t_asentados: tuple
+    caminos: tuple
+    asentados_x: tuple
+    simulaciones: int
+
+
+def lecturas_posibles(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo,
+                      max_caminos: int = MAX_CAMINOS) -> Lecturas:
+    """Lectura **enumerada** de los pulsos estrechos: más ajustada que la conservadora.
+
+    Supuesto (declarado): un pulso más estrecho que ``ancho_minimo`` **actúa del todo o no
+    actúa** (la asíncrona borra o pone ese biestable, o no; el flanco estrecho de un reloj
+    interno lo hace cambiar, o no), sin quedar en un estado intermedio duradero; la
+    metaestabilidad se trata aparte (MTBF). Se simulan todas las combinaciones coherentes
+    (un pulso suprimido tiene que seguir siendo estrecho en esa simulación), ramificando en
+    orden de tiempo; los caminos se juntan por sus muestras.
+
+    No admite un semiperiodo de CLK menor que ``ancho_minimo`` (cada flanco sería estrecho).
+    Con más de ``max_caminos`` simulaciones se rinde (``INVALID_ASYNC``).
+    """
+    bs = list(biestables)
+    tw = _t(ancho_minimo, "ancho mínimo")
+    if tw <= 0:
+        raise _bad("ancho mínimo > 0")
+    if _t(periodo, "periodo") / 2 < tw:
+        raise _bad("con el semiperiodo de CLK menor que el ancho mínimo todos los flancos de CLK "
+                   "son estrechos: usa la lectura conservadora")
+    hojas: dict = {}
+    n_sim = 0
+    base = None
+
+    def explorar(sup: frozenset, decididos: frozenset) -> None:
+        nonlocal n_sim, base
+        n_sim += 1
+        if n_sim > max_caminos:
+            raise _bad(f"más de {max_caminos} simulaciones: demasiados pulsos estrechos")
+        sim = simular(bs, periodo, pulsos, tw, _suprimir=sup)
+        if base is None:
+            base = sim
+        if not sim.coherente:
+            return
+        pendientes = [c for _, c in sim.estrechos if c not in decididos]
+        if not pendientes:
+            hojas.setdefault(tuple(sim.asentados), sup)
+            return
+        c = pendientes[0]
+        explorar(sup, decididos | {c})
+        explorar(sup | {c}, decididos | {c})
+
+    explorar(frozenset(), frozenset())
+    caminos = tuple(sorted(hojas))
+    con_x = tuple("".join(col[0] if len(set(col)) == 1 else "X" for col in zip(*muestras, strict=True))
+                  for muestras in zip(*caminos, strict=True))
+    return Lecturas(base.nombres, tuple(base.t_asentados), caminos, con_x, n_sim)
 
 
 def _inciertos(bs: list, golpes: list) -> dict:

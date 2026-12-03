@@ -935,7 +935,9 @@ cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba
   rizado con tpd dados (solo se encontró en páginas comerciales de preparación de exámenes, no
   oficiales), estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
   comportamiento de RAM/ROM/FIFO ciclo a ciclo, el modelo de salidas posibles
-  del sincronizador, la lectura conservadora de pulsos estrechos y las plantillas de
+  del sincronizador, las lecturas conservadora y enumerada de pulsos estrechos (la
+  séptima vuelta volvió a buscar la frecuencia máxima de rizado sin encontrar fuente
+  oficial) y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
   memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech).
   Quinta vuelta (2026-12-03): se revisaron los problemas de contadores de los exámenes de
