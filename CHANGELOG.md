@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b segunda vuelta: lo no demostrado
+
+- JK maestro-esclavo de puertas (disparo por pulso) con la captura de unos, contra la regla
+  de los libros escrita aparte; también en la pestaña «Secuencial».
+- Simulador de contadores asíncronos: avisa de las muestras tomadas en mitad del rizado y,
+  con un ancho mínimo, de los pulsos más estrechos (borrado de módulo N, relojes internos);
+  periodo y ancho mínimo editables en la pestaña.
+- Biestables del lienzo con valor inicial X (desconocido). `fsm_de_esquema` admite flanco de
+  bajada y asíncronas atadas a 1 constante, y rechaza iniciales X.
+- Pruebas de ratón del editor de diagramas y de un biestable en vivo
+  (`tests/test_dl8b_ui_secuencial.py`, en el pipeline).
+- Regla 11: 10 casos de las hojas de T. R. Kuphaldt (All About Circuits, CC BY 1.0);
+  coinciden todos. Mutaciones: 17 de 17 (2 sobrevivían; se añadieron 2 pruebas). Sin CI.
+
 ## 2026-12-02 - Diseño Digital, DL-8b: secuencial completo en el lienzo y pestaña «Secuencial»
 
 - Dominio (`domain/digital/seq/`): PRE'/CLR' activas a 0 y flanco de bajada

@@ -920,3 +920,25 @@ def test_servicio_jk_maestro_esclavo_y_avisos_del_contador():
     assert "mitad del rizado" in txt
     txt, _ = SQ.contador_asincrono(3, "asc", 6, "1", "20", 14, "3")
     assert "más estrechos que el mínimo" in txt
+
+
+def test_aviso_de_rizado_con_cambios_aun_por_llegar():
+    """Mutante vivo: solo se probaban cambios simultáneos al muestreo. Con periodo/2 < n·tpd
+    hay cambios programados para después del instante de muestreo."""
+    # tpd 2 y medio periodo 5: los cambios del rizado caen en t+2, t+4, t+6… del flanco de
+    # bajada y el muestreo en t+5, sin coincidir con ninguno
+    s = A.simular(A.contador(5, tpd=2), 10, 64)
+    assert s.sin_asentar
+    marcados = {t for t, _ in s.sin_asentar}
+    subidas = [e.t for e in s.eventos if e.nombre == "CLK" and e.valor == 1]
+    pendientes = [t for t in subidas
+                  if not any(e.t == t and e.nombre != "CLK" for e in s.eventos)
+                  and any(t < e.t < t + 3 and e.nombre != "CLK" for e in s.eventos)]
+    assert pendientes and set(pendientes) <= marcados
+
+
+def test_aviso_de_pulso_estrecho_en_un_reloj_interno():
+    """Mutante vivo: en el módulo 6, Q1 sube y el borrado lo baja 1 después; esa bajada es
+    un flanco para Q2 (reloj = Q1) con un pulso de 1."""
+    s = A.simular(A.contador(3, modulo=6, tpd=1, tpd_clr=1), 20, 14, ancho_minimo=2)
+    assert any(v.startswith("pulso de Q1 de 1") for v in s.violaciones)
