@@ -330,6 +330,23 @@ son escaneos manuscritos y no se usaron.
 | `sp19-lw-s3.pdf` | `497b29a47992c8ae2e410c23966a363fb63792207888360ea3ad24fcaee7d111` |
 | `12st_03_soln.pdf` | `067aa01a4ba953b8b11755fde66c8296430a079698107b590ff334b844e180c8` |
 
+Sexta vuelta (2026-12-03): soluciones oficiales de los ejercicios impares de D. M. Harris y
+S. L. Harris, *Digital Design and Computer Architecture*, 2.ª ed. (Morgan Kaufmann/Elsevier,
+2012), publicadas por los autores en
+<https://pages.hmc.edu/harris/ddca/ddca2e/ddca2e_solutions_odd.pdf> («© 2012 by Elsevier
+Inc.»: no se archivan). La edición RISC-V (2021) trae las mismas soluciones de esos ejercicios
+(<https://pages.hmc.edu/harris/ddca/ddcarv/DDCArv_solutions_odd.pdf>); no se cuentan dos
+veces. El enunciado no está en esos PDF: las entradas son los datos que escribe la propia
+solución, y la topología del ej. 3.33 (caminos de 3 y de 1 XOR; 2 XOR en el mejorado) se
+deduce de sus cálculos de tpd y tcd. En 3.35(a) y 5.59 la prueba busca la cadena más larga
+que cabe en el periodo; cada periodo lo calcula el motor. En 3.37 la solución da dos cifras
+significativas y el valor del motor se redondea a dos.
+
+| PDF | SHA-256 |
+|---|---|
+| `ddca2e_solutions_odd.pdf` | `b7786fc4f61969c1156e0d5449e013cff19d66b4160389d07eadc52e6d36f5ef` |
+| `DDCArv_solutions_odd.pdf` | `861d492bac16b89c6f7f84bbf2b714609d15abf51054ea144b8ba15d15319df5` |
+
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
@@ -339,16 +356,17 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 391 |
-| Con soporte y coinciden | 389 |
-| Con soporte y discrepan | 2 |
+| En el alcance | 404 |
+| Con soporte y coinciden | 401 |
+| Con soporte y discrepan | 3 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 33 grupos |
+| Excluidos (§4) | 34 grupos |
 
 Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
 tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
 En la cuarta vuelta de DL-8b entran 29 casos de Georgia Tech (14 de organización cuadrada,
-14 de sistemas de memoria, 1 de temporización) y 3 grupos excluidos.
+14 de sistemas de memoria, 1 de temporización) y 3 grupos excluidos. En la sexta entran 13
+de Harris & Harris (temporización, desfase de reloj y MTBF): 12 coinciden y 1 discrepa; 1 grupo excluido más.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -817,6 +835,19 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `GT-FA08SL-F-C` | Georgia Tech ECE 2020/2030, fall 2008 (SL), final, problema .C | sistema 512M x 64 con chips 64M x 16 → `memorias.ampliacion` | 29 líneas de dirección, 4 chips por banco, 8 bancos, decodificador 3 a 8, 32 chips | lo mismo | DL-8b memorias | coincide |
 | `GT-SP09SW-F-D` | Georgia Tech ECE 2020/2030, spring 2009 (SW), final, problema D | 256M × 8 bytes con chips 16M × 32 → `memorias.ampliacion` | 28 líneas, 2 chips por banco, 16 bancos, decodificador 4 a 16, «2 GBytes» | lo mismo (2^31 bytes) | DL-8b memorias | coincide |
 | `GT-12ST-03` | Georgia Tech ECE 2020, problema de práctica `12st_03` (con solución) | acumulador: sumador 100 ns, biestables D (tpd 20, ts 5, th 2), puerta 10 ns → `temporizacion.analizar` | X estable de −105 a −98 ns; Z correcta a 30 ns; periodo mínimo 125 ns | −105, −98, 30, 125 | DL-8b temporización | coincide |
+| `HH2E-3-33A` | Harris & Harris, *DDCA* 2.ª ed., soluciones impares, ej. 3.33(a) | red de biestables (tpcq 70, tccq 50, ts 60, th 20 ps) con caminos de 3 XOR y de 1 XOR (100/55 ps) → `temporizacion.analizar` | Tc = 430 ps | 430 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-33B` | ídem, ej. 3.33(b) | la misma red a 2 GHz → `temporizacion.desfase_tolerable` (setup) | t_skew ≤ 70 ps | 70 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-33C` | ídem, ej. 3.33(c) | la misma red → `desfase_tolerable` (hold) | t_skew < 85 ps | 85 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-33D` | ídem, ej. 3.33(d) | circuito mejorado, 2 XOR en todos los caminos → `analizar` y `desfase_tolerable` | Tc = 330 ps; t_skew < 140 ps | 330; 140 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-35A` | ídem, ej. 3.35(a) | cadenas de N CLB (0,61 ns) entre biestables (tpcq 0,72, ts 0,53 ns) a 40 MHz → `analizar` de cada cadena | N = 38 | 38 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-35B` | ídem, ej. 3.35(b) | un CLB (tcd 0,3 ns), tccq 0,5, th 0 → `desfase_tolerable` (hold) | t_skew < 0,8 ns | 0,8 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-37` | ídem, ej. 3.37 | 1 GHz, N = 0,5, T0 = 110 ps, ts = 70 ps, τ = 100 ps, MTBF de 50 años → `mtbf_sincronizador`, `etapas_necesarias` | 5,0·10⁻⁶ y 4,6·10⁻¹⁰ fallos/s; 2 ciclos de espera | 5,0·10⁻⁶; 4,6·10⁻¹⁰; 3 etapas = 2 ciclos | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-3-39` | ídem, ej. 3.39 | MTBF × 10 con τ = 30 ps → `resolucion_para_mtbf` (diferencia) | el ciclo crece 69 ps | 69,08 → 69 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-5-57B` | ídem, ej. 5.57(b) | LE + cable (381 + 246 ps) entre biestables (tpcq 199, ts 76 ps) → `analizar` | Tc = 902 ps | 902 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-5-57C-SKEW` | ídem, ej. 5.57(c) | el mismo camino (tccq 199, tcd 627, th 0) → `desfase_tolerable` (hold) | t_skew < 826 ps | 826 | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-5-57C-HOLD` | ídem, ej. 5.57(c) | el mismo camino con 3 ns de desfase → `analizar(...).hold_ok` | «3 ns is less than 826 ps, so there is no hold time violation» | hold incumplido (3000 > 826) | DL-8b temporización y metaestabilidad | discrepa |
+| `HH2E-5-57C-TC` | ídem, ej. 5.57(c) | el mismo camino con 3 ns de desfase por el lado del setup → restricción de setup de `analizar` | Tc = 3,902 ns | 3902 ps | DL-8b temporización y metaestabilidad | coincide |
+| `HH2E-5-59` | ídem, ej. 5.59 | cadenas de N LE + cable a 100 MHz → `analizar` de cada cadena | N = 15 | 15 | DL-8b temporización y metaestabilidad | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -834,6 +865,13 @@ coincidiera, la prueba fallaría y habría que revisarla.
 −7.5301260820 × 10^−29: lo da el motor y lo da también la FPU (`struct`). Parece un desliz de
 la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la prueba queda como
 `xfail` estricto.
+
+**Discrepancia HH2E-5-57C-HOLD.** La solución calcula bien la cota de hold, t_skew < 826 ps,
+y luego concluye «3 ns is less than 826 ps, so there is no hold time violation». Pero
+3 ns = 3000 ps > 826 ps: con ese desfase el hold falla (lo dice el motor y lo dice la propia
+cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba queda como
+`xfail` estricto. El periodo que da después (3,902 ns, solo por el lado del setup) sí coincide
+(HH2E-5-57C-TC).
 
 ## 4. Excluidos (con motivo)
 
@@ -872,6 +910,7 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | Georgia Tech ECE 2020/2030, partes C de memoria (dibujos) | la respuesta es marcar en un dibujo («place a star») o completar un esquema: no la produce el motor |
 | Georgia Tech, sp19 problema 2.A y otras tablas de latches | la tabla de verdad está en una imagen; no se transcribió con seguridad |
 | Georgia Tech, resto de los exámenes y PDF su13/su14 | otros temas (camino de datos, Karnaugh, ensamblador: otros laboratorios) y escaneos manuscritos |
+| Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | máquinas de estados y circuitos dibujados (DL-8 ya tiene casos de 6.004 para eso), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 
 ## 5. Pendiente
 
@@ -895,14 +934,16 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 - DL-8b **sin caso oficial** tras la cuarta vuelta: frecuencia máxima de un contador de
   rizado con tpd dados (solo se encontró en páginas comerciales de preparación de exámenes, no
   oficiales), estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
-  comportamiento de RAM/ROM/FIFO ciclo a ciclo, MTBF numérico, el modelo de salidas posibles
+  comportamiento de RAM/ROM/FIFO ciclo a ciclo, el modelo de salidas posibles
   del sincronizador, la lectura conservadora de pulsos estrechos y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
   memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech).
   Quinta vuelta (2026-12-03): se revisaron los problemas de contadores de los exámenes de
   Georgia Tech descargados (contadores «divide by N» con celdas de conmutación): la
   respuesta es un dibujo (el detector de cuenta máxima), así que no entran. Una búsqueda de
-  soluciones oficiales de MTBF solo encontró enunciados sin solución y apuntes. Contadores de
+  soluciones oficiales de MTBF solo encontró enunciados sin solución y apuntes.
+  Sexta vuelta: el **MTBF numérico** y el desfase de reloj tolerable ya tienen casos
+  oficiales (Harris & Harris, ej. 3.37, 3.39, 3.33, 3.35 y 5.57). Contadores de
   rizado, preset/clear, desplazamiento, antirrebote, registro universal (solo sus cuatro
   modos de entrada/salida), anillo, latches y el dimensionado y la ampliación de memorias sí
   tienen casos (Kuphaldt).

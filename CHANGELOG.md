@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b sexta vuelta: MTBF y desfase de reloj con soluciones oficiales
+
+- `temporizacion.desfase_tolerable` (desfase de reloj de peor caso por setup y por hold) y
+  `metaestabilidad.resolucion_para_mtbf` (inversa de la fórmula del MTBF).
+- Regla 11: 13 casos de las soluciones oficiales impares de Harris & Harris, *DDCA* 2.ª ed.
+  (MTBF numérico, tiempo de resolución, periodo y desfase tolerable): 12 coinciden y 1
+  discrepa (5.57(c): la solución dice que 3 ns es menos que 826 ps). Catálogo: 401 de 404.
+  Mutaciones: 8 de 8. Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b quinta vuelta: sincronizador en la pestaña y D maestro-esclavo con retardos
 
 - Bloque «Sincronizador: salidas posibles» en la pestaña «Secuencial» (con el supuesto de

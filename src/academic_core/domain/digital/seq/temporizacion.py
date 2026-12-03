@@ -19,6 +19,8 @@ de tpd) y el **más corto** (suma de tcd) por programación dinámica en orden t
 - **Salidas**: tpd = máx(reloj_o + tpd_o + L), tcd = mín(reloj_o + tcd_o + S) desde
   registros; los caminos entrada → salida se dan aparte (combinacionales).
 - :func:`tcd_minimo`: el menor tcd de un componente con el que se cumplen todos los hold.
+- :func:`desfase_tolerable`: el desfase de reloj de peor caso que admiten el setup (con un
+  periodo dado) y el hold.
 """
 
 from __future__ import annotations
@@ -268,3 +270,34 @@ def tcd_minimo(red: Red, nombre: str) -> Decimal | None:
         if con_c < 0:
             necesario = max(necesario, -con_c)
     return necesario
+
+
+@dataclass(frozen=True)
+class Desfase:
+    """Desfase de reloj (*skew*) tolerable en el peor caso, con el convenio de los libros
+    (p. ej. Harris & Harris): el flanco de cualquier registro puede llegar hasta ``t_skew``
+    antes o después que el de cualquier otro.
+
+    - ``setup``: Tc − máx(tpcq + tpd + ts) (``None`` si no se da periodo o no hay caminos
+      registro → registro); negativo si ni sin desfase se llega.
+    - ``hold``: mín(tccq + tcd − th); negativo si ni sin desfase se cumple.
+    - ``tolerable``: el menor de los dos (el que manda).
+    """
+    setup: Decimal | None
+    hold: Decimal | None
+    tolerable: Decimal | None
+
+
+def desfase_tolerable(red: Red, periodo=None) -> Desfase:
+    """Desfase de reloj máximo que admite la red (todos los registros con ``reloj`` = 0:
+    aquí el desfase es la incógnita, no un dato). Con ``periodo``, también el límite de
+    setup; sin él, solo el de hold."""
+    if any(c.tipo == "reg" and c.reloj != 0 for c in red.componentes.values()):
+        raise _bad("para calcular el desfase tolerable los registros tienen que tener reloj 0")
+    inf = analizar(red)
+    hold = min((h.valor for h in inf.hold), default=None)
+    setup = None
+    if periodo is not None and inf.setup:
+        setup = _t(periodo, "periodo") - max(s.valor for s in inf.setup)
+    vals = [v for v in (setup, hold) if v is not None]
+    return Desfase(setup, hold, min(vals) if vals else None)

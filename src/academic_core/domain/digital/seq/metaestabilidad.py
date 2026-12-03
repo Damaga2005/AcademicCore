@@ -24,8 +24,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from itertools import pairwise
 from decimal import Decimal, localcontext
+from itertools import pairwise
 
 from academic_core.errors import ValidationError
 
@@ -69,6 +69,18 @@ def mtbf(t_resolucion, tau, t_w, f_clk, f_dato) -> MTBF:
             raise _bad("t_r/τ > 10 000: el MTBF no cabe en ningún número útil")
         tasa = t_w * f_clk * f_dato
         return MTBF(tr, x.exp() / tasa, x, tasa)
+
+
+def resolucion_para_mtbf(objetivo_s, tau, t_w, f_clk, f_dato) -> Decimal:
+    """Inversa de :func:`mtbf`: el tiempo de resolución t_r con el que el MTBF vale
+    ``objetivo_s``: t_r = τ·ln(MTBF·T_w·f_clk·f_dato). Si el objetivo se cumple sin tiempo de
+    resolución, 0."""
+    obj, tau, t_w = _d(objetivo_s, "objetivo"), _d(tau, "τ"), _d(t_w, "T_w")
+    f_clk, f_dato = _d(f_clk, "f_clk"), _d(f_dato, "f_dato")
+    with localcontext() as ctx:
+        ctx.prec = 28
+        x = obj * t_w * f_clk * f_dato
+        return max(Decimal(0), tau * x.ln())
 
 
 def resolucion_sincronizador(etapas: int, f_clk, tpd, t_setup) -> Decimal:

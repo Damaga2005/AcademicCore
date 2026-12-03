@@ -1371,3 +1371,74 @@ def test_d_maestro_esclavo_con_retardos():
     lento = {"inv": 1, "invd": 3, "g1": 3, "g2": 3, "g3": 3, "g4": 3}
     assert any(_d_ms_con_retardos(ms, 60, lento, desfase_d=29) != RD.referencia(ms, False)
                for ms in secs)
+
+
+def test_resolucion_para_mtbf_inversa_y_contra_math():
+    rng = random.Random(41)
+    for _ in range(200):
+        tau = D(rng.randint(5, 300)) * D("1e-12")
+        tw = D(rng.randint(5, 300)) * D("1e-12")
+        fc, fd = D(rng.randint(1, 3000)) * D("1e6"), D(rng.randint(1, 10 ** 6))
+        obj = D(rng.randint(1, 10 ** 9)) * D(10) ** rng.randint(0, 6)
+        tr = MT.resolucion_para_mtbf(obj, tau, tw, fc, fd)
+        esperado = max(0.0, float(tau) * math.log(float(obj * tw * fc * fd)))
+        assert math.isclose(float(tr), esperado, rel_tol=1e-12, abs_tol=1e-30)
+        if tr > 0:      # ida y vuelta por la fórmula directa
+            assert abs(MT.mtbf(tr, tau, tw, fc, fd).mtbf_s / obj - 1) < D("1e-20")
+        else:           # ya se cumple sin tiempo de resolución
+            assert MT.mtbf(0, tau, tw, fc, fd).mtbf_s >= obj
+    with pytest.raises(ValidationError):
+        MT.resolucion_para_mtbf(0, 1, 1, 1, 1)
+
+
+def test_desfase_tolerable_contra_el_desfase_del_analisis():
+    """El límite se comprueba con el desfase que ya modela ``analizar`` (otro camino de
+    cálculo): con el reloj del destino adelantado en el límite de setup el periodo cabe
+    justo, y con un poco más no; con el destino retrasado en el límite de hold, el hold se
+    cumple justo, y con un poco más no."""
+    from academic_core.domain.digital.seq import temporizacion as T
+    rng = random.Random(77)
+    eps = D("0.001")
+    for _ in range(150):
+        ff = [rng.randint(0, 20), None, rng.randint(1, 30), rng.randint(0, 25)]
+        ff[1] = ff[0] + rng.randint(0, 30)
+        n = rng.randint(1, 5)
+        combs = []
+        for i in range(n):
+            tcd = rng.randint(0, 40)
+            combs.append(T.combinacional(f"C{i}", tcd, tcd + rng.randint(0, 60)))
+        con = [("E", "R0")]
+        for i in range(n):          # DAG: cada bloque toma del registro o de bloques previos
+            fuentes = ["R0"] + [f"C{j}" for j in range(i)]
+            for f in rng.sample(fuentes, rng.randint(1, len(fuentes))):
+                con.append((f, f"C{i}"))
+        con += [(f"C{i}", "R1") for i in range(n)]
+
+        def red(reloj_destino=0, con=con, ff=ff, combs=combs):
+            return T.crear_red([T.registro("R0", *ff), T.registro("R1", *ff, reloj=reloj_destino),
+                                *combs], ["E"], [], con)
+        base = T.analizar(red())
+        periodo = max(r.valor for r in base.setup) + rng.randint(0, 50)
+        d = T.desfase_tolerable(red(), periodo)
+        assert d.tolerable == min(d.setup, d.hold)
+        if d.setup >= 0:
+            assert max(r.valor for r in T.analizar(red(-d.setup)).setup) == periodo
+            assert max(r.valor for r in T.analizar(red(-d.setup - eps)).setup) > periodo
+        if d.hold >= 0:
+            assert T.analizar(red(d.hold)).hold_ok
+            assert not T.analizar(red(d.hold + eps)).hold_ok
+        else:
+            assert not base.hold_ok
+    with pytest.raises(ValidationError):
+        T.desfase_tolerable(red(5))
+    assert T.desfase_tolerable(red()).setup is None
+
+
+def test_bordes_de_desfase_y_de_resolucion():
+    from academic_core.domain.digital.seq import temporizacion as T
+    # sin caminos registro → registro: no hay límite de setup aunque se dé el periodo
+    red = T.crear_red([T.registro("R", 1, 2, 3, 1)], ["E"], ["S"], [("E", "R"), ("R", "S")])
+    d = T.desfase_tolerable(red, 100)
+    assert d.setup is None and d.hold is None and d.tolerable is None
+    # un MTBF que ya se cumple sin esperar: tiempo de resolución 0, no negativo
+    assert MT.resolucion_para_mtbf("1e-9", "1e-10", "1e-10", "1e6", "1") == 0

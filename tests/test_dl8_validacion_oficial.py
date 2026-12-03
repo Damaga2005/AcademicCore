@@ -19,6 +19,13 @@ Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
   catálogo): casos ``GT-*`` de memorias (chip DRAM cuadrado y sistemas con bancos) y una
   práctica de temporización (``12st_03_soln.pdf``).
 
+- D. M. Harris y S. L. Harris, *Digital Design and Computer Architecture*, 2.ª ed. (2012),
+  soluciones oficiales de los ejercicios impares publicadas por los autores en
+  https://pages.hmc.edu/harris/ddca/ddca2e/ddca2e_solutions_odd.pdf (© Elsevier: no se
+  versionan; SHA-256 en el catálogo): casos ``HH2E-*`` de temporización, desfase de reloj y
+  MTBF. El enunciado no está en ese PDF: los datos de entrada son los que la propia
+  solución escribe (tiempos de los biestables y de las puertas, número de XOR por camino).
+
 Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
 esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
 """
@@ -26,7 +33,7 @@ esperados son los impresos o escritos en la solución. Ninguno se calcula con el
 from __future__ import annotations
 
 from decimal import Decimal as D
-from itertools import product
+from itertools import pairwise, product
 from pathlib import Path
 
 import pytest
@@ -39,6 +46,7 @@ from academic_core.domain.digital.seq import bloques as BL
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq import fsm as F
 from academic_core.domain.digital.seq import memorias as MEM
+from academic_core.domain.digital.seq import metaestabilidad as MT
 from academic_core.domain.digital.seq import plantillas as PL
 from academic_core.domain.digital.seq import registros as RG
 from academic_core.domain.digital.seq import sintesis as S
@@ -837,6 +845,127 @@ def c_gt_12st_03():
             (-i.setup_entrada, i.hold_entrada, i.tpd_salida["Z"], i.periodo_minimo))
 
 
+# -- Harris & Harris, 2.ª ed., soluciones impares (tiempos en ps) ---------------------------
+
+def _hh_xor(mejorado=False):
+    """Ej. 3.33: biestables tpcq 70, tccq 50, ts 60, th 20; XOR tpd 100, tcd 55. El original
+    tiene caminos de 3 XOR (el más largo) y de 1 XOR (el más corto); el mejorado de Alyssa,
+    2 XOR en todos."""
+    regs = [T.registro(f"R{i}", 50, 70, 60, 20) for i in range(1, 6)]
+    xs = [T.combinacional(f"X{i}", 55, 100) for i in range(1, 4)]
+    if mejorado:
+        con = [("R1", "X1"), ("R2", "X1"), ("R3", "X2"), ("R4", "X2"), ("X1", "X3"),
+               ("X2", "X3"), ("X3", "R5")]
+    else:
+        con = [("R1", "X1"), ("R2", "X1"), ("X1", "X2"), ("R3", "X2"), ("X2", "X3"),
+               ("R4", "X3"), ("X3", "R5")]
+    # los registros de origen se cargan desde una entrada (no cuenta en registro → registro)
+    return T.crear_red(regs + xs, ["E"], [], con + [("E", f"R{i}") for i in range(1, 5)])
+
+
+def c_hh2e_3_33a():
+    return D(430), T.analizar(_hh_xor()).periodo_minimo
+
+
+def c_hh2e_3_33b():
+    return D(70), T.desfase_tolerable(_hh_xor(), 500).setup        # a 2 GHz
+
+
+def c_hh2e_3_33c():
+    return D(85), T.desfase_tolerable(_hh_xor()).hold
+
+
+def c_hh2e_3_33d():
+    red = _hh_xor(mejorado=True)
+    return (D(330), D(140)), (T.analizar(red).periodo_minimo, T.desfase_tolerable(red).hold)
+
+
+def _hh_cadena(n, ff, comb):
+    """R0 → n bloques combinacionales en cadena → R1."""
+    regs = [T.registro("R0", *ff), T.registro("R1", *ff)]
+    cs = [T.combinacional(f"C{i}", *comb) for i in range(n)]
+    nodos = ["R0"] + [c.nombre for c in cs] + ["R1"]
+    return T.crear_red(regs + cs, ["E"], [], [("E", "R0"), *pairwise(nodos)])
+
+
+def _hh_niveles_maximos(periodo, ff, comb):
+    # el motor da el periodo mínimo de cada cadena; aquí solo se busca la más larga que cabe
+    n = 1
+    while T.analizar(_hh_cadena(n + 1, ff, comb)).periodo_minimo <= periodo:
+        n += 1
+    return n
+
+
+_HH_CLB = (("0.5", "0.72", "0.53", 0), ("0.3", "0.61"))          # ns (ej. 3.35)
+_HH_LE = ((199, 199, 76, 0), (627, 627))                         # ps (ej. 5.57/5.59)
+
+
+def c_hh2e_3_35a():
+    return 38, _hh_niveles_maximos(25, *_HH_CLB)                    # 40 MHz
+
+
+def c_hh2e_3_35b():
+    return D("0.8"), T.desfase_tolerable(_hh_cadena(1, *_HH_CLB)).hold
+
+
+def c_hh2e_3_37():
+    # 1 GHz, cambios del dato N = 0,5 /s, T0 = 110 ps, ts = 70 ps, τ = 100 ps; MTBF de 50 años
+    # de 3,15·10^7 s. Harris usa t_r = Tc − ts (sin tpcq: tpd = 0 aquí). «Esperar k ciclos» =
+    # k + 1 etapas en el convenio t_r = (etapas − 1)(Tc − tpd − ts) del motor.
+    ps = D("1e-12")
+    args = (D("1e9"), D("0.5"), 0, 70 * ps, 100 * ps, 110 * ps)
+    p1 = 1 / MT.mtbf_sincronizador(2, *args).mtbf_s
+    p2 = 1 / MT.mtbf_sincronizador(3, *args).mtbf_s
+    ciclos = MT.etapas_necesarias(50 * D("3.15e7"), *args) - 1
+    # la solución da dos cifras significativas: se redondea el valor del motor a dos
+    return (D("5.0e-6"), D("4.6e-10"), 2), (D(f"{p1:.1e}"), D(f"{p2:.1e}"), ciclos)
+
+
+def c_hh2e_3_39():
+    # MTBF × 10 con τ = 30 ps (despreciando el cambio de T0/Tc): cuánto más largo el ciclo.
+    # El MTBF de partida y la tasa no importan (se cancelan); se toman dos cualesquiera.
+    ps = D("1e-12")
+    base = (30 * ps, 20 * ps, D("1e9"), D("1e3"))
+    dif = MT.resolucion_para_mtbf(D("1e4"), *base) - MT.resolucion_para_mtbf(D("1e3"), *base)
+    return 69, int((dif / ps).quantize(D(1)))
+
+
+def c_hh2e_5_57b():
+    return D(902), T.analizar(_hh_cadena(1, *_HH_LE)).periodo_minimo
+
+
+def c_hh2e_5_57c_skew():
+    return D(826), T.desfase_tolerable(_hh_cadena(1, *_HH_LE)).hold
+
+
+def _hh_le_con_desfase(destino):
+    regs = [T.registro("R0", *_HH_LE[0]), T.registro("R1", *_HH_LE[0], reloj=destino)]
+    return T.crear_red(regs + [T.combinacional("LE", *_HH_LE[1])], ["E"], [],
+                       [("E", "R0"), ("R0", "LE"), ("LE", "R1")])
+
+
+def c_hh2e_5_57c_hold():
+    # con 3 ns de desfase, la solución dice «3 ns is less than 826 ps, so there is no hold
+    # time violation»; el motor ve el hold incumplido (3000 > 826)
+    return True, T.analizar(_hh_le_con_desfase(3000)).hold_ok
+
+
+def c_hh2e_5_57c_tc():
+    # periodo con 3 ns de desfase por el lado del setup (reloj del destino adelantado)
+    return D(3902), max(r.valor for r in T.analizar(_hh_le_con_desfase(-3000)).setup)
+
+
+def c_hh2e_5_59():
+    return 15, _hh_niveles_maximos(D(10000), *_HH_LE)            # 100 MHz
+
+
+#: Casos de DL-8 en los que el motor no coincide con la respuesta oficial.
+DL8_DISCREPAN = {"HH2E-5-57C-HOLD": (
+    "discrepa: la solución dice que 3 ns de desfase no violan el hold porque «3 ns is less "
+    "than 826 ps»; 3 ns = 3000 ps > 826 ps y el motor (y la propia cota de la solución) dan "
+    "hold incumplido")}
+
+
 CASOS = {
     "T07-P2B": c_t07_p2b, "T07-P2C": c_t07_p2c, "T07-P3A": c_t07_p3a, "T07-P3B": c_t07_p3b,
     "T07-P5B": c_t07_p5b, "T07-P6A": c_t07_p6a, "T07-P6B": c_t07_p6b, "T07-P7A": c_t07_p7a,
@@ -865,6 +994,11 @@ CASOS = {
     "KUPH-LAT-Q17": c_kuph_lat_q17, "KUPH-LAT-Q26": c_kuph_lat_q26,
     "KUPH-SR-Q13": c_kuph_sr_q13, "KUPH-SR-Q18": c_kuph_sr_q18, "KUPH-FF-Q22": c_kuph_ff_q22,
     "GT-SP09SW-F-D": c_gt_sp09sw_f_d, "GT-12ST-03": c_gt_12st_03,
+    "HH2E-3-33A": c_hh2e_3_33a, "HH2E-3-33B": c_hh2e_3_33b, "HH2E-3-33C": c_hh2e_3_33c,
+    "HH2E-3-33D": c_hh2e_3_33d, "HH2E-3-35A": c_hh2e_3_35a, "HH2E-3-35B": c_hh2e_3_35b,
+    "HH2E-3-37": c_hh2e_3_37, "HH2E-3-39": c_hh2e_3_39, "HH2E-5-57B": c_hh2e_5_57b,
+    "HH2E-5-57C-SKEW": c_hh2e_5_57c_skew, "HH2E-5-57C-HOLD": c_hh2e_5_57c_hold,
+    "HH2E-5-57C-TC": c_hh2e_5_57c_tc, "HH2E-5-59": c_hh2e_5_59,
 }
 CASOS.update({cid: (lambda p=p, w=w, o=o: _gt_cuadrado(p, w, o)) for cid, p, w, o in _GT_CUADRADO})
 CASOS.update({cid: (lambda s_=s_, c=c, o=o: _gt_sistema(s_, c, o))
@@ -872,7 +1006,9 @@ CASOS.update({cid: (lambda s_=s_, c=c, o=o: _gt_sistema(s_, c, o))
 DL8_IDS = list(CASOS)
 
 
-@pytest.mark.parametrize("cid", DL8_IDS)
+@pytest.mark.parametrize("cid", [
+    pytest.param(c, marks=pytest.mark.xfail(strict=True, reason=DL8_DISCREPAN[c]))
+    if c in DL8_DISCREPAN else c for c in DL8_IDS])
 def test_caso_oficial(cid):
     oficial, motor = CASOS[cid]()
     assert motor == oficial, f"{cid}: oficial {oficial!r}, motor {motor!r}"
