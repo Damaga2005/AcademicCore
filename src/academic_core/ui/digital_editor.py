@@ -862,7 +862,8 @@ class DigitalEditorView(QWidget):
         got = prompt_form(self, f"Biestable {eid}", [
             ("flanco", "Flanco activo", [("Ascendente ↑", "asc"), ("Descendente ↓", "desc")],
              "combo"),
-            ("inicial", "Valor inicial de Q", [("0", "0"), ("1", "1")], "combo"),
+            ("inicial", "Valor inicial de Q", [("0", "0"), ("1", "1"),
+                                                ("X (desconocido, sin reset)", "X")], "combo"),
             ("asincronas", "Entradas asíncronas PRE' y CLR' (activas a 0)",
              [("No", "no"), ("Sí", "si")], "combo"),
             ("retardo", "Retardo reloj → Q (vacío = el común)",
@@ -871,7 +872,8 @@ class DigitalEditorView(QWidget):
             primary="Aplicar")
         if got:
             def aplicar():
-                self.design.set_flipflop(eid, got["flanco"], int(got["inicial"]),
+                self.design.set_flipflop(eid, got["flanco"],
+                                         "X" if got["inicial"] == "X" else int(got["inicial"]),
                                          got["asincronas"] == "si")
                 r = str(got.get("retardo", "")).strip()
                 self.design.set_delay(eid, r) if r else self.design.set_delay(eid)

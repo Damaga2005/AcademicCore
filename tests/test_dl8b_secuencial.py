@@ -781,3 +781,142 @@ def test_servicio_entradas_fuera_de_orden_alfabetico():
     for bies in B.TIPOS:
         v = SQ.sintesis(a_texto(m), "binario", bies)
         assert v.ok and SQ.distinguir_esquema(v.diseno, m) is None, bies
+
+
+# --- lo no demostrado en el segundo corte (2026-12-03) ----------------------------------
+
+
+def _jk_captura_de_unos(muestras, q=0):
+    """Regla de los libros para el JK maestro-esclavo disparado por pulso, escrita aparte:
+    durante el nivel alto se recuerda si J (con Q = 0) o K (con Q = 1) valió 1 en algún
+    momento; en el flanco de bajada se aplica."""
+    prev, cj, ck, out = None, False, False, []
+    for j, k, c in muestras:
+        p = c if prev is None else prev
+        if p == 1:
+            cj, ck = cj or bool(j), ck or bool(k)
+        if p == 0 and c == 1:
+            cj, ck = bool(j), bool(k)
+        elif c == 1:
+            cj, ck = cj or bool(j), ck or bool(k)
+        if p == 1 and c == 0:
+            if q == 0 and cj:
+                q = 1
+            elif q == 1 and ck:
+                q = 0
+            cj = ck = False
+        out.append(q)
+        prev = c
+    return out
+
+
+def test_jk_maestro_esclavo_de_puertas_contra_captura_de_unos():
+    import random as _r
+    rnd = _r.Random(41)
+    for _ in range(400):
+        ms = [(rnd.randint(0, 1), rnd.randint(0, 1), rnd.randint(0, 1))
+              for _ in range(rnd.randint(1, 40))]
+        q0 = rnd.randint(0, 1)
+        got = B.maestro_esclavo_jk(ms, q0)
+        assert [g["Q"] for g in got] == _jk_captura_de_unos(ms, q0)
+        assert all(g["Q'"] == 1 - g["Q"] for g in got)
+
+
+def test_jk_maestro_esclavo_difiere_del_de_flanco_solo_por_la_captura():
+    ms = [(0, 0, 0), (0, 0, 1), (1, 0, 1), (0, 0, 1), (0, 0, 0)]
+    assert [g["Q"] for g in B.maestro_esclavo_jk(ms)] == [0, 0, 0, 0, 1]
+    flanco = B.simular_biestable("JK", [{"J": j, "K": k, "CLK": c} for j, k, c in ms], 0, "desc")
+    assert [q for q, _ in flanco] == [0, 0, 0, 0, 0]
+    # con J y K estables durante el nivel alto coinciden
+    import random as _r
+    rnd = _r.Random(43)
+    for _ in range(200):
+        ms = []
+        for _ in range(rnd.randint(1, 12)):
+            j, k = rnd.randint(0, 1), rnd.randint(0, 1)
+            ms += [(j, k, 0), (j, k, 1), (j, k, 1), (j, k, 0)]
+        a = [g["Q"] for g in B.maestro_esclavo_jk(ms)]
+        b = [q for q, _ in B.simular_biestable("JK", [{"J": j, "K": k, "CLK": c}
+                                                      for j, k, c in ms], 0, "desc")]
+        assert a == b
+
+
+@pytest.mark.parametrize("n", [3, 4, 5, 6])
+def test_contador_avisa_si_el_rizado_no_cabe_en_medio_periodo(n):
+    # periodo/2 > n·tpd: ningún aviso; periodo/2 ≤ n·tpd: algún aviso (cuando todos los
+    # bits cambian, p. ej. de 011…1 a 100…0, el rizado dura n·tpd)
+    ok = A.simular(A.contador(n, tpd=1), 2 * n + 2, 2 * (1 << n))
+    assert ok.sin_asentar == []
+    malo = A.simular(A.contador(n, tpd=1), 2 * n, 2 * (1 << n))
+    assert malo.sin_asentar
+
+
+def test_contador_modulo_avisa_del_borrado_estrecho():
+    s = A.simular(A.contador(3, modulo=6, tpd=1, tpd_clr=1), 20, 14, ancho_minimo=2)
+    assert any(v.startswith("CLR de") and "activa solo 1" in v for v in s.violaciones)
+    s = A.simular(A.contador(3, modulo=6, tpd=1, tpd_clr=1), 20, 14, ancho_minimo=1)
+    assert s.violaciones == []
+    s = A.simular(A.contador(3, tpd=1), 2, 4, ancho_minimo=3)
+    assert s.violaciones and s.violaciones[0].startswith("semiperiodo")
+    with pytest.raises(ValidationError):
+        A.simular(A.contador(3), 20, 4, ancho_minimo=0)
+
+
+def test_lienzo_valor_inicial_desconocido():
+    from academic_core.application import digital_seq as SQ
+    from academic_core.application.digital_design import DigitalDesign
+    from academic_core.domain.digital.drc import check_design
+    d, dd, clk, ff, out = _diseno_d()
+    d.set_flipflop(ff, inicial="X")
+    assert d.evaluar_secuencial([{dd: 1, clk: 0}])[ff] == "X"
+    assert d.evaluar_secuencial([{dd: 1, clk: 0}, {dd: 1, clk: 1}])[ff] == "1"
+    assert DigitalDesign.from_json(d.to_json()).elements[ff]["inicial"] == "X"
+    assert not any(h.regla == "DRC-11" for h in check_design(*d.datos_planos()))
+    with pytest.raises(ValidationError):
+        d.set_flipflop(ff, inicial="U")
+    t = DigitalDesign()
+    c = t.add_input(0, 0)
+    u = t.add_const(1, 0, 40)
+    f = t.add_gate("TFF", 60, 0)
+    t.connect(u, f, 0)
+    t.connect(c, f, 1)
+    t.set_flipflop(f, inicial="X")
+    assert t.evaluar_secuencial([{c: 0}, {c: 1}, {c: 0}, {c: 1}])[f] == "X"   # sin reset, X
+    m = PL.detector_flanco("moore")
+    v = SQ.sintesis(a_texto(m), "binario", "D")
+    g = next(k for k, e in v.diseno.datos_planos()[0].items() if e["type"] == "DFF")
+    v.diseno.set_flipflop(g, inicial="X")
+    with pytest.raises(ValidationError):
+        SQ.fsm_de_esquema(v.diseno)
+
+
+def test_fsm_de_esquema_flanco_de_bajada_y_asincronas_atadas():
+    from academic_core.application import digital_seq as SQ
+    m = PL.detector_secuencia("110", True, "mealy")
+    v = SQ.sintesis(a_texto(m), "binario", "JK")
+    d = v.diseno
+    ffs = [k for k, e in d.datos_planos()[0].items() if e["type"] == "JKFF"]
+    for f in ffs:
+        d.set_flipflop(f, flanco="desc")
+    assert SQ.distinguir_esquema(d, m) is None          # todos de bajada: la misma FSM
+    uno = d.add_const(1, 0, 400)
+    for f in ffs:
+        d.set_flipflop(f, asincronas=True)
+        d.connect(uno, f, 3)                             # PRE'
+        d.connect(uno, f, 4)                             # CLR'
+    assert SQ.distinguir_esquema(d, m) is None          # atadas a 1: inactivas
+    x = d.add_input(0, 500)
+    d.connect(x, ffs[0], 4)                              # CLR' desde una entrada: se rechaza
+    with pytest.raises(ValidationError):
+        SQ.fsm_de_esquema(d)
+
+
+def test_servicio_jk_maestro_esclavo_y_avisos_del_contador():
+    from academic_core.application import digital_seq as SQ
+    t = SQ.maestro_esclavo_jk("0010000", "0000000", "0111100")
+    assert "captura de unos" in t
+    assert "coinciden" in SQ.maestro_esclavo_jk("1111", "0000", "0110")
+    txt, _ = SQ.contador_asincrono(5, "asc", None, "1", "10", 40)
+    assert "mitad del rizado" in txt
+    txt, _ = SQ.contador_asincrono(3, "asc", 6, "1", "20", 14, "3")
+    assert "más estrechos que el mínimo" in txt

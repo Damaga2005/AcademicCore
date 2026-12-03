@@ -66,7 +66,7 @@ BUS = "BUS"
 #: DL-5: resistencia de pull-up (un pin, el de la red que sube a 1 cuando nadie la fija).
 PULLUP = "PULLUP"
 #: DL-8: biestables por flanco → pines de dato. Detrás van CLK y, con ``asincronas``, PRE'
-#: y CLR' (activas a 0). Atributos: ``flanco`` (asc/desc), ``inicial`` (0/1, por defecto 0).
+#: y CLR' (activas a 0). Atributos: ``flanco`` (asc/desc), ``inicial`` (0, 1 o ``"X"`` desconocido; por defecto 0).
 FLIPFLOPS = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R")}
 FLANCOS = ("asc", "desc")
 
@@ -177,12 +177,12 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
         elif kind in FLIPFLOPS:
             mal = [k for k, ok in (("asincronas", isinstance(e.get("asincronas", False), bool)),
                                    ("flanco", e.get("flanco", "asc") in FLANCOS),
-                                   ("inicial", e.get("inicial", 0) in (0, 1)
+                                   ("inicial", e.get("inicial", 0) in (0, 1, "X")
                                     and not isinstance(e.get("inicial", 0), bool)))
                    if not ok]
             if mal:
                 add(Hallazgo("error", "DRC-11", str(eid), f"{kind} con {', '.join(mal)} no válido",
-                             "flanco asc o desc, inicial 0 o 1, asíncronas sí o no"))
+                             "flanco asc o desc, inicial 0, 1 o X, asíncronas sí o no"))
                 continue
             n = len(pines_biestable(e))
             gates[eid] = (kind, n)

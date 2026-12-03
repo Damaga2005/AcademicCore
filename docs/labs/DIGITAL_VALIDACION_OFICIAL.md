@@ -270,6 +270,18 @@ solución. El tutorial 7 de 2009 (P8) y la hoja de 2017 (P4) dibujan casi la mis
 en 2009 S5 vuelve a S4 con 1 y en 2017 a S1, y las dos soluciones son coherentes con su
 dibujo (en 2009 solo S1 ≡ S3; en 2017 también S4 ≡ S5).
 
+Fuentes de DL-8b (segunda vuelta, 2026-12-03): las hojas de ejercicios de Tony R. Kuphaldt
+publicadas en All About Circuits bajo **CC BY 1.0** (el pie de página dice también
+«© EETech Group, LLC»): *Counters* (12 páginas, 34 preguntas),
+<https://www.allaboutcircuits.com/worksheets/counters/>; *Shift Registers* (8 páginas, 22),
+<https://www.allaboutcircuits.com/worksheets/shift-registers/>; *Flip-Flop Circuits* (9
+páginas, 26), <https://www.allaboutcircuits.com/worksheets/flip-flop-circuits/>. Son páginas
+web, no PDF: **no hay SHA-256** y se leyeron con una herramienta de lectura web (citas
+cortas y paráfrasis), así que la respuesta registrada es la de esa lectura, no una copia
+archivada. Muchas figuras son imágenes sin texto alternativo; solo entran las preguntas cuyo
+circuito queda fijado por el texto. Un intento de usar «31 Solved Problems» de Iowa State
+(CPRE 281) no fue posible: el servidor rechaza la descarga automática.
+
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
@@ -279,11 +291,11 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 341 |
-| Con soporte y coinciden | 339 |
+| En el alcance | 351 |
+| Con soporte y coinciden | 349 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 24 grupos |
+| Excluidos (§4) | 25 grupos |
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -333,6 +345,13 @@ ROM, tcd mínimo de la ROM, periodo mínimo y setup de B con los tiempos de la f
 **Coinciden todos.** Para P3.E y P3.F se fija el tcd de la ROM en 0.1 ns (la respuesta de
 P3.D: el enunciado da la disciplina por cumplida); con tcd 0 el motor no da periodo porque
 falla el hold, y lo comprueba una prueba aparte.
+En la segunda vuelta de DL-8b (2026-12-03) entran 10 de las hojas de Kuphaldt: módulo de
+contadores de rizado de 4 y 8 bits, truncado a BCD y divisor por 60 con borrado asíncrono,
+preset/clear en paralelo, división de frecuencia de un biestable, D con realimentación de
+Q', condiciones de set/reset/toggle de SR y JK (activas a 1 y a 0), desplazamiento a la
+derecha como mitad y el antirrebote de 4 ciclos. **Coinciden todos.** Tres de ellos (CNT-Q10,
+FF-Q24 y el divisor de CNT-Q20) se montan en el lienzo o en el simulador de eventos
+siguiendo la descripción del texto; el montaje es nuestro y la respuesta, la de la hoja.
 Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
@@ -685,6 +704,16 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `Q09B-P3D` | quiz 2, 3.D | figura: registro tcd 0.5, tpd 3.5, ts 1.0, th 0.6 y ROM tpd 7.5 → `tcd_minimo(·, "ROM")` | 0.1 ns | 0.1 | DL-8b temporización | coincide |
 | `Q09B-P3E` | quiz 2, 3.E | la misma red, tcd de la ROM 0.1 → `analizar().periodo_minimo` | 12 ns | 12 | DL-8b temporización | coincide |
 | `Q09B-P3F` | quiz 2, 3.F | la misma red → `analizar().setup_entrada` | 8.5 ns | 8.5 | DL-8b temporización | coincide |
+| `KUPH-CNT-Q10` | Kuphaldt, *Counters* p. 4, Q10 | 4 JK de rizado con PRE' y CLR' en paralelo, en el lienzo → `evaluar_secuencial` | «force the counter to zero (0000) or full count (1111)» | 1111 con PRE' = 0; 0000 con CLR' = 0 | DL-8b lienzo | coincide |
+| `KUPH-CNT-Q18` | *Counters* p. 6, Q18 | contador de rizado de 4 y de 8 bits → `asincrono.simular`, periodo de los estados asentados | módulo 16 y 256 | 16 y 256 | DL-8b asíncrono | coincide |
+| `KUPH-CNT-Q19` | *Counters* p. 7, Q19 | contador de 4 bits truncado a BCD con NAND al reset asíncrono → `asincrono.contador(4, modulo=10)` | cuenta 0000…1001; la NAND usa Q1 (respuesta de la parte 2: «from output Q1 to Q0») | 0…9 repetido; Q1 en el borrado | DL-8b asíncrono | coincide |
+| `KUPH-CNT-Q20` | *Counters* p. 7, Q20 | dos décadas en cascada con reset asíncrono y NAND que decodifica 60 → `asincrono.simular` | un pulso cada 60 | periodo 60, cuenta 0…59 | DL-8b asíncrono | coincide |
+| `KUPH-FF-Q10` | *Flip-Flop Circuits* p. 4, Q10 | SR de flanco de subida → `paso_asincrono` | S = 1, R = 0 pone a 1; R = 1, S = 0 pone a 0 | lo mismo desde Q = 0 y Q = 1 | DL-8b biestables | coincide |
+| `KUPH-FF-Q13` | *Flip-Flop Circuits* p. 5, Q13 | JK activas a 1 (flanco ↑) y activas a 0 (flanco ↓) → `paso_asincrono` | set, reset y toggle con las entradas dadas | set, reset y toggle | DL-8b biestables | coincide |
+| `KUPH-FF-Q21` | *Flip-Flop Circuits* p. 7, Q21 | reloj de 240 Hz a un biestable que conmuta → `asincrono.simular` | fout = 120 Hz | 120 | DL-8b asíncrono | coincide |
+| `KUPH-FF-Q24` | *Flip-Flop Circuits* p. 8, Q24 | D con D = Q' (inversor), en el lienzo → `evaluar_secuencial` | cambia de estado en cada pulso | 1 0 1 0 1 0 | DL-8b lienzo | coincide |
+| `KUPH-SR-Q16` | *Shift Registers* p. 6, Q16 | carga paralela de 4 bits y un desplazamiento a la derecha → `registros.desplazamiento(4, "PIPO")` | «one-half (or approximately one-half)» | ⌊v/2⌋ para los 16 valores | DL-8b registros | coincide |
+| `KUPH-SR-Q17` | *Shift Registers* p. 6, Q17 | antirrebote → `plantillas.antirrebote(4)` | la salida sube tras ≥ 4 pulsos seguidos con la entrada a 1 | 4 | DL-8b plantillas | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -732,6 +761,7 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | Tut. 7 (2009) P1, P4, P5.C–D, P6.C–G | P1 y P6 son rompecabezas sobre dibujos o ROM parciales (respuesta = completar el dibujo); P4 pide longitudes de secuencias sobre un diagrama con arcos omitidos; P5.C–D son decisiones de diseño (qué hacer con los estados no usados) |
 | Hoja FSM 2017, P1.B y P5.B | completar un diagrama y una tabla a partir de pistas: la respuesta es la propia máquina (el motor no adivina el dibujo) |
 | Hoja FSM 2017, P7 (metaestabilidad) y tutorial 8 de 2009 | preguntas conceptuales de metaestabilidad y sincronizadores con respuesta en texto (fiabilidad sí/no, por qué). DL-8b calcula el MTBF con la fórmula de los libros, pero ninguna de estas fuentes trae un MTBF numérico que comparar |
+| Kuphaldt, el resto de las tres hojas | respuestas solo en imagen (cronogramas, circuitos), preguntas de averías o de texto, y divisores (Counters Q21, Q34) cuyos módulos solo se deducen de la propia respuesta (sería tautológico). Q31–Q33 (sentido y sincronía de contadores de 2 bits) tienen respuesta en texto pero el circuito es una imagen sin describir |
 | 6.004 2009 quiz 2, 1.A–C, 2, 3.B (como dibujo) y 4 | 1.A setup de un latch de MUX (no hay latch de MUX laxo en el motor); 1.B–C y 4 son de segmentación (pipelines, otro tema); 2 es de fiabilidad con respuesta sí/no en texto. De 3.B entra la comparación de la máquina (Q09B-P3B), no el dibujo |
 | Hoja secuencial 2017, P3 | contador descendente con decrementador en cadena: el camino de la solución depende de la estructura interna del decrementador, que no se transcribió con seguridad |
 | CSUN quiz 1, 7–8 y 6.004 2009 quiz 1, resto | preguntas de fórmula o de texto, o teoría de la información y CMOS (otros laboratorios) |
@@ -755,10 +785,11 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 
 - Casos de **exámenes**: desde DL-8b entra el quiz 2 de 2009 (7 casos); siguen faltando
   exámenes de otras fuentes (p. ej. de la universidad del usuario).
-- DL-8b **sin caso oficial**: contadores asíncronos (rizado, módulo con borrado
-  asíncrono), preset/clear, maestro-esclavo de puertas, registros universales, RAM/ROM/FIFO,
-  MTBF numérico y las plantillas salvo el detector de secuencia. Se validan solo con los
-  oráculos internos de `tests/test_dl8b_secuencial.py`.
+- DL-8b **sin caso oficial** tras la segunda vuelta: frecuencia máxima de un contador de
+  rizado con tpd dados, estados transitorios con tiempos, maestro-esclavo de puertas (D y
+  JK), registro universal, RAM/ROM/FIFO, MTBF numérico y las plantillas de enunciado propio.
+  Contadores de rizado, preset/clear, desplazamiento y antirrebote sí tienen casos (Kuphaldt).
+  Lo demás se valida solo con los oráculos internos de `tests/test_dl8b_secuencial.py`.
 - Ejercicios oficiales **con indiferentes** y respuesta impresa (la de Tut. 5 P3 no la trae).
 - **Testabilidad (fallos stuck-at, ATPG)**: no se ha encontrado un ejercicio oficial resuelto
   verificable (búsqueda del 2026-11-28: solo enunciados sin solución o soluciones subidas por

@@ -229,3 +229,56 @@ def maestro_esclavo_d(muestras, q0: int = 0) -> list[dict]:
         clk = c
         out.append({"Qm": qm, "Qm'": qmn, "Q": q, "Q'": qn, "iteraciones": it})
     return out
+
+
+def _relajar(f, estado: dict, rondas: int = 16) -> tuple[dict, int]:
+    """Evalúa ``f(estado) -> estado`` hasta un punto fijo (puertas con retardo nulo)."""
+    for it in range(1, rondas + 1):
+        nuevo = f(estado)
+        if nuevo == estado:
+            return estado, it
+        estado = nuevo
+    raise ValidationError("UNSTABLE_LATCH: el biestable de puertas no se estabiliza")
+
+
+def maestro_esclavo_jk(muestras, q0: int = 0) -> list[dict]:
+    """JK maestro-esclavo **disparado por pulso** (el de los libros, p. ej. el 7473 clásico)
+    hecho con NAND: el maestro es un latch SR con S = J·CLK·Q' y R = K·CLK·Q (la realimentación
+    viene del esclavo) y el esclavo copia al maestro con CLK = 0. La salida cambia en el
+    flanco de **bajada**.
+
+    Consecuencia que se ve aquí y no en el JK de flanco: la **captura de unos**. Con CLK = 1
+    el esclavo no se mueve, así que el maestro solo puede ir en un sentido: si Q = 0, un pulso
+    de J en cualquier momento del nivel alto lo pone a 1 aunque J vuelva a 0 antes de bajar el
+    reloj (y lo mismo con K si Q = 1).
+
+    ``muestras``: (J, K, CLK) por instante; primero cambian J y K y luego CLK. Devuelve por
+    muestra Qm, Q, Q' e iteraciones. Oráculo de las pruebas: la regla de captura de unos
+    escrita aparte (no estas puertas)."""
+    q0 = _bit(q0, "Q inicial")
+    st = {"Qm": q0, "Qmn": 1 - q0, "Q": q0, "Qn": 1 - q0}
+
+    def red(j, k, clk):
+        def f(e):
+            a = _nand(j, clk, e["Qn"])
+            b = _nand(k, clk, e["Q"])
+            qm = _nand(a, e["Qmn"])
+            qmn = _nand(b, qm)
+            c = _nand(qm, 1 - clk)
+            d = _nand(qmn, 1 - clk)
+            q = _nand(c, e["Qn"])
+            qn = _nand(d, q)
+            return {"Qm": qm, "Qmn": qmn, "Q": q, "Qn": qn}
+        return f
+
+    clk_prev = None
+    out = []
+    for n, (j, k, c) in enumerate(muestras):
+        j, k, c = _bit(j, f"J[{n}]"), _bit(k, f"K[{n}]"), _bit(c, f"CLK[{n}]")
+        it = 0
+        for cc in ((c if clk_prev is None else clk_prev), c):
+            st, i = _relajar(red(j, k, cc), st)
+            it += i
+        clk_prev = c
+        out.append({"Qm": st["Qm"], "Q": st["Q"], "Q'": st["Qn"], "iteraciones": it})
+    return out

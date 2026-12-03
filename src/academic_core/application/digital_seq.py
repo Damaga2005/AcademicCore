@@ -477,10 +477,11 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
     ``reloj``. Con ``solo_alcanzables`` (por defecto) solo se recorren los códigos a los que
     se llega desde el inicial (búsqueda en anchura simulando): un código no usado en el que,
     p. ej., un SR recibe S = R = 1 no cuenta, porque no afecta al comportamiento desde el
-    arranque. Falla cerrado si algún biestable no es de flanco ascendente de ``reloj``, si
-    usa asíncronas, si alguna salida o biestable queda en X/U/Z en un código recorrido, o si
-    hay demasiados bits. Los estados se llaman por el código (bits en el orden de los ids de
-    los biestables)."""
+    arranque. Todos los biestables tienen que ser del mismo flanco (de subida o de bajada) de
+    ``reloj``; las asíncronas se admiten solo si PRE' y CLR' están atadas a 1 constante
+    (inactivas). Falla cerrado si no, si algún biestable empieza en X, si alguna salida o
+    biestable queda en X/U/Z en un código recorrido, o si hay demasiados bits. Los estados
+    se llaman por el código (bits en el orden de los ids de los biestables)."""
     import copy
 
     from academic_core.domain.digital.drc import pines_biestable, secuenciales
@@ -491,12 +492,22 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
     if reloj not in els or els[reloj]["type"] != "INPUT":
         raise _bad(f"no hay una entrada «{reloj}» que haga de reloj")
     src = {(dd, p): ss for ss, dd, p in wires}
+    flancos = {els[f].get("flanco", "asc") for f in ffs}
+    if len(flancos) > 1:
+        raise _bad("biestables con flancos distintos: no es una FSM de un solo flanco")
+    activo = flancos.pop()
     for f in ffs:
         e = els[f]
-        if e.get("asincronas") or e.get("flanco", "asc") != "asc":
-            raise _bad(f"{f}: solo biestables de flanco ascendente y sin asíncronas")
-        if src.get((f, pines_biestable(e).index("CLK"))) != reloj:
+        pins = pines_biestable(e)
+        if e.get("asincronas"):
+            for nom in ("PRE'", "CLR'"):
+                s_ = src.get((f, pins.index(nom)))
+                if s_ is None or els[s_]["type"] != "CONST1":
+                    raise _bad(f"{f}: {nom} no está atada a 1 constante (asíncrona usada: el "
+                               "comportamiento no es el de una FSM síncrona)")
+        if src.get((f, pins.index("CLK"))) != reloj:
             raise _bad(f"{f}: su reloj no es «{reloj}» (un solo dominio de reloj)")
+    reposo, pulso = (0, 1) if activo == "asc" else (1, 0)
     entradas = sorted(k for k, e in els.items() if e["type"] == "INPUT" and k != reloj)
     salidas = sorted(k for k, e in els.items() if e["type"] == "OUTPUT")
     if len(ffs) + len(entradas) > MAX_BITS_ESQUEMA:
@@ -512,6 +523,9 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
         return v
 
     ini = "".join(str(els[f].get("inicial", 0)) for f in ffs)
+    if "X" in ini:
+        raise _bad("algún biestable empieza en X (desconocido): sin estado inicial no hay FSM "
+                   "que comparar; ponle un valor inicial o un reset")
     todos = [format(c, f"0{nf}b") for c in range(1 << nf)]
     pendientes = [ini] if solo_alcanzables else list(todos)
     vistos = set(pendientes)
@@ -523,9 +537,9 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
             d2.elements[fid]["inicial"] = int(b)
         for comb in range(1 << ne):
             h0 = {nombres[x]: (comb >> (ne - 1 - k)) & 1 for k, x in enumerate(entradas)}
-            h0[reloj] = 0
+            h0[reloj] = reposo
             v0 = d2.evaluar_secuencial([h0])
-            v1 = d2.evaluar_secuencial([h0, {**h0, reloj: 1}])
+            v1 = d2.evaluar_secuencial([h0, {**h0, reloj: pulso}])
             nuevo = "".join(leer(v1[f], f"{f} (desde {bits})") for f in ffs)
             sig[(bits, comb)] = nuevo
             sal[(bits, comb)] = "".join(leer(v0[o], f"{o} (en {bits})") for o in salidas)
@@ -593,10 +607,12 @@ def distinguir_esquema(diseno, m: F.FSM, reloj: str = "CLK") -> list | None:
 
 # -- bloques ---------------------------------------------------------------------------------
 def contador_asincrono(n: int, sentido: str = "asc", modulo: int | None = None, tpd: str = "1",
-                       periodo: str = "20", pulsos: int = 16) -> tuple[str, list]:
-    """(texto, señales para el cronograma: (nombre, [(t, valor)…]))."""
+                       periodo: str = "20", pulsos: int = 16, ancho_minimo: str | None = None
+                       ) -> tuple[str, list]:
+    """(texto, señales para el cronograma: (nombre, [(t, valor)…])). Avisa de las muestras
+    tomadas en mitad del rizado y, con ``ancho_minimo``, de los pulsos demasiado estrechos."""
     bs = A.contador(n, sentido, modulo, tpd)
-    sim = A.simular(bs, periodo, pulsos)
+    sim = A.simular(bs, periodo, pulsos, ancho_minimo or None)
     lin = [f"Contador asíncrono de {n} bits ({'ascendente' if sentido == 'asc' else 'descendente'}"
            + (f", módulo {modulo} con puesta a cero asíncrona" if modulo else "") + f"), tpd = {tpd}",
            "Estados asentados (antes de cada flanco de subida de CLK): "
@@ -605,6 +621,14 @@ def contador_asincrono(n: int, sentido: str = "asc", modulo: int | None = None, 
         lin.append(f"Estados transitorios (duran menos de medio periodo): {len(sim.transitorios)}")
         for t, c, dur in sim.transitorios[:40]:
             lin.append(f"  t = {t}: {c} ({int(c, 2)}) durante {dur}")
+    if sim.sin_asentar:
+        lin.append(f"⚠ {len(sim.sin_asentar)} muestras tomadas en mitad del rizado (n·tpd ≥ "
+                   "periodo/2): esos «asentados» son estados intermedios. Primeras: "
+                   + ", ".join(f"t = {t}: {c}" for t, c in sim.sin_asentar[:5]))
+    if sim.violaciones:
+        lin.append(f"⚠ {len(sim.violaciones)} pulsos más estrechos que el mínimo (el resultado real "
+                   "no está garantizado):")
+        lin += [f"  {v}" for v in sim.violaciones[:20]]
     lin.append("Cambios: " + "; ".join(f"t={e.t} {e.nombre}={e.valor}" for e in sim.eventos[:60]
                                         if e.nombre != "CLK"))
     senales = [("CLK", [(e.t, e.valor) for e in sim.eventos if e.nombre == "CLK"])]
@@ -691,4 +715,25 @@ def maestro_esclavo(d: str, clk: str) -> str:
     igual = [o["Q"] for o in out] == [q for q, _ in ref]
     lin.append(("✔" if igual else "✘") + " Coincide con el biestable D de flanco ascendente "
                "(modelo de comportamiento)")
+    return "\n".join(lin)
+
+
+def maestro_esclavo_jk(j: str, k: str, clk: str) -> str:
+    """JK maestro-esclavo de puertas (disparo por pulso) y, al lado, el JK de flanco de bajada
+    de comportamiento: donde difieren es por la captura de unos."""
+    j, k, clk = (x.replace(" ", "") for x in (j, k, clk))
+    if not (len(j) == len(k) == len(clk)) or set(j + k + clk) - {"0", "1"} or not j:
+        raise _bad("J, K y CLK son cadenas de bits de la misma longitud")
+    out = B.maestro_esclavo_jk(list(zip(map(int, j), map(int, k), map(int, clk))))
+    ref = B.simular_biestable("JK", [{"CLK": int(c), "J": int(a), "K": int(b)}
+                                     for a, b, c in zip(j, k, clk)], 0, "desc")
+    lin = ["inst  J  K  CLK  Qm  Q   flanco↓   (maestro con CLK = 1, esclavo con CLK = 0)"]
+    for n, (a, b, c, o, (qr, _)) in enumerate(zip(j, k, clk, out, ref)):
+        marca = "  ← captura de unos" if o["Q"] != qr else ""
+        lin.append(f"{n:>4}  {a}  {b}  {c:>3}  {o['Qm']:>2}  {o['Q']}   {qr:>7}{marca}")
+    if any(o["Q"] != qr for o, (qr, _) in zip(out, ref)):
+        lin.append("El de puertas difiere del de flanco: un pulso de J (o K) durante CLK = 1 queda "
+                   "capturado en el maestro aunque desaparezca antes de bajar el reloj.")
+    else:
+        lin.append("Con estas entradas el de puertas y el de flanco de bajada coinciden.")
     return "\n".join(lin)

@@ -22,7 +22,22 @@ Modelo (exacto, tiempos enteros o ``Decimal``):
   t + tpd_clr. CLR y PRE activas a la vez: error (``FORBIDDEN_INPUT``).
 - Un cambio programado que ya no cambia nada se descarta.
 
-Lo que **no** modela: anchura mínima de pulso de la asíncrona, setup/hold, metaestabilidad.
+Avisos (no cambian la simulación, que sigue siendo binaria):
+
+- **Muestra sin asentar**: en un flanco de subida de CLK (el instante de muestreo) queda algún
+  cambio de biestable pendiente o simultáneo; el código «asentado» de ese flanco es entonces
+  un estado intermedio del rizado (``Simulacion.sin_asentar``). Es el límite de frecuencia
+  del contador asíncrono: periodo/2 > n·tpd.
+- **Pulso demasiado estrecho** (con ``ancho_minimo``): una asíncrona activa menos tiempo que
+  ``ancho_minimo`` (el borrado de un contador de módulo N dura lo que tarda en borrar el
+  primer bit, ~``tpd_clr``), o un pulso de un biestable usado como reloj de otro más corto
+  que ``ancho_minimo``. En el circuito real el resultado de esos pulsos **no está
+  garantizado** (puede borrar solo parte de los bits); aquí se aplica como si bastara y se
+  marca en ``Simulacion.violaciones``.
+
+Lo que **no** modela: setup/hold de los pines respecto al reloj, metaestabilidad (que se
+trata aparte con el MTBF de ``metaestabilidad``), y cuál de los resultados posibles daría un
+pulso estrecho.
 """
 
 from __future__ import annotations
@@ -115,9 +130,12 @@ class Simulacion:
     estados: list           # (t, código) tras cada instante con cambios en los biestables
     asentados: list         # código justo antes de cada flanco ascendente de CLK (y al final)
     transitorios: list      # (t, código, duración) de los estados que duran menos que periodo/2
+    sin_asentar: list = field(default_factory=list)   # (t, código) muestras en mitad del rizado
+    violaciones: list = field(default_factory=list)   # textos: pulsos más estrechos que el mínimo
 
 
-def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacion:
+def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo=None
+            ) -> Simulacion:
     bs = list(biestables)
     if not 1 <= len(bs) <= MAX_BIESTABLES:
         raise _bad(f"entre 1 y {MAX_BIESTABLES} biestables")
@@ -135,6 +153,13 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacio
     if periodo <= 0 or isinstance(pulsos, bool) or not isinstance(pulsos, int) or not 0 <= pulsos <= 4096:
         raise _bad("periodo > 0 y entre 0 y 4096 pulsos")
     medio = periodo / 2
+    tw = None if ancho_minimo is None else _t(ancho_minimo, "ancho mínimo")
+    if tw is not None and tw <= 0:
+        raise _bad("ancho mínimo > 0")
+    relojes_internos = {b.reloj.rstrip("'") for b in bs} - {"CLK"}
+    ultimo_cambio = {b.nombre: None for b in bs}
+    desde_asinc: dict = {}
+    sin_asentar, violaciones = [], []
     val = {b.nombre: b.inicial for b in bs}
     val["CLK"] = 0
     fin = periodo * pulsos + medio
@@ -167,6 +192,11 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacio
                                   f"t = {t}", code="AC-DOM-001")
             nueva = "CLR" if c else "PRE" if p else None
             if nueva != activa[b.nombre]:
+                vieja = activa[b.nombre]
+                if vieja and tw is not None and t - desde_asinc[b.nombre] < tw:
+                    violaciones.append(f"{vieja} de {b.nombre} activa solo {t - desde_asinc[b.nombre]}"
+                                       f" (desde t = {desde_asinc[b.nombre]}; mínimo {tw})")
+                desde_asinc[b.nombre] = t
                 activa[b.nombre] = nueva
                 if nueva:
                     programar(t + b.tpd_clr, b.nombre, 0 if nueva == "CLR" else 1, nueva)
@@ -185,6 +215,8 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacio
             raise _bad(f"más de {MAX_EVENTOS} eventos (¿oscila?)")
         if any(x[2] == "CLK" and x[3] == 1 for x in lote):
             asentados.append(codigo())
+            if any(x[2] != "CLK" for x in lote) or any(x[2] != "CLK" for x in cola):
+                sin_asentar.append((t, codigo()))
         antes = {s: senal(s) for s in [b.reloj for b in bs]}
         entradas = {b.nombre: {p: evaluate(e, val) for p, e in b.pines.items()} for b in bs}
         cambios = []
@@ -192,6 +224,13 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacio
             if nombre != "CLK" and causa in ("CLR", "PRE") and activa[nombre] != causa:
                 continue    # la asíncrona se soltó antes de actuar
             if val[nombre] != v:
+                if nombre in relojes_internos and tw is not None:
+                    u = ultimo_cambio[nombre]
+                    if u is not None and t - u < tw:
+                        violaciones.append(f"pulso de {nombre} de {t - u} (desde t = {u}) usado como "
+                                           f"reloj; mínimo {tw}")
+                if nombre != "CLK":
+                    ultimo_cambio[nombre] = t
                 val[nombre] = v
                 cambios.append((nombre, v, causa))
         if not cambios:
@@ -218,7 +257,9 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int) -> Simulacio
     for (t0, c0), (t1, _) in zip(estados, estados[1:]):
         if t1 - t0 < medio:
             trans.append((t0, c0, t1 - t0))
-    return Simulacion(nombres, eventos, estados, asentados, trans)
+    if tw is not None and medio < tw:
+        violaciones.insert(0, f"semiperiodo de CLK {medio} menor que el ancho mínimo {tw}")
+    return Simulacion(nombres, eventos, estados, asentados, trans, sin_asentar, violaciones)
 
 
 def _previo(nombre, cambios, val) -> int:
@@ -240,7 +281,7 @@ def contador(n: int, sentido: str = "asc", modulo: int | None = None, tpd=1, tpd
     Los estados «asentados» de :func:`simular` se toman justo antes de cada flanco de
     subida de CLK, medio periodo después del de bajada: solo son la cuenta si el rizado
     (n·tpd) termina antes, es decir, periodo/2 > n·tpd. Si no, se muestra lo que hay en ese
-    instante (un estado intermedio); no se avisa aparte.
+    instante (un estado intermedio) y se anota en ``Simulacion.sin_asentar``.
     """
     if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MAX_BIESTABLES:
         raise _bad(f"entre 1 y {MAX_BIESTABLES} bits")

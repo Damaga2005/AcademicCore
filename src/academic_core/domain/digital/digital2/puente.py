@@ -14,7 +14,7 @@
   (``retardo``: ``[tplh, tphl]``) vale para esa puerta salvo que ``retardos`` diga otro.
   DL-8: los biestables (``DFF``, ``TFF``, ``JKFF``, ``SRFF``) pasan como puertas con estado
   (``flanco``, ``asincronas``); su red Q empieza en ``inicial`` (0 si no se da: convenio
-  declarado, el hardware real arranca en un valor desconocido) y siempre usan el modelo
+  declarado; ``"X"`` para arrancar desconocido, como el hardware sin reset) y siempre usan el modelo
   inercial (con «ventana» o «transporte» se les aplica el retardo, no el modelo).
 """
 

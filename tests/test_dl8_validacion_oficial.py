@@ -8,6 +8,9 @@ Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
 - 2017, *Finite State Machines Worksheet* (L06) con respuestas manuscritas: ``W17FSM-*``.
 - 2017, *Sequential Logic Worksheet* (L05) con respuestas manuscritas: ``W17SEQ-*``.
 - 2009, Quiz 2 (solución): casos ``Q09B-*`` (cerradura P3b y P1.D).
+- T. R. Kuphaldt, hojas *Counters*, *Shift Registers* y *Flip-Flop Circuits* de All About
+  Circuits (CC BY 1.0, leídas el 2026-12-03): casos ``KUPH-*``. Muchas figuras son imágenes;
+  solo entran las preguntas cuyo circuito y respuesta se pueden fijar con el texto.
 
 Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
 esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
@@ -20,12 +23,15 @@ from itertools import product
 
 import pytest
 
-from academic_core.domain.digital.boolean.expr import evaluate
+from academic_core.domain.digital.boolean.expr import evaluate, variables
 from academic_core.domain.digital.boolean.parse import parse_expr
+from academic_core.domain.digital.seq import asincrono as A
+from academic_core.domain.digital.seq import biestables as BI
 from academic_core.domain.digital.seq import bloques as BL
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq import fsm as F
 from academic_core.domain.digital.seq import plantillas as PL
+from academic_core.domain.digital.seq import registros as RG
 from academic_core.domain.digital.seq import sintesis as S
 from academic_core.domain.digital.seq import temporizacion as T
 
@@ -455,6 +461,141 @@ def c_q09b_p3f():
     return D("8.5"), T.analizar(_q09b_red("0.1")).setup_entrada
 
 
+
+# --- Kuphaldt (All About Circuits, CC BY 1.0) -------------------------------------------
+
+
+def _periodo_lista(xs):
+    """Menor p > 0 con xs[i] = xs[i + p] en toda la lista (tras la primera vuelta)."""
+    for p in range(1, len(xs) // 2 + 1):
+        if all(xs[i] == xs[i + p] for i in range(len(xs) - p)):
+            return p
+    return None
+
+
+def c_kuph_cnt_q18():
+    # módulo de un contador de 4 bits y de dos en cascada (8 bits): contadores de rizado
+    m4 = _periodo_lista([int(c, 2) for c in A.simular(A.contador(4), 20, 64).asentados])
+    m8 = _periodo_lista([int(c, 2) for c in A.simular(A.contador(8), 40, 600).asentados])
+    return (16, 256), (m4, m8)
+
+
+def c_kuph_cnt_q19():
+    # contador de 4 bits truncado a BCD con NAND al reset asíncrono: cuenta 0000…1001 y
+    # (respuesta de la parte 2: «de Q1 a Q0») la NAND de la versión asíncrona lleva Q1
+    bs = A.contador(4, modulo=10)
+    seq = [int(c, 2) for c in A.simular(bs, 20, 30).asentados]
+    usa_q1 = "Q1" in variables(bs[0].clr)
+    return (list(range(10)) * 3, True), (seq[:30], usa_q1)
+
+
+def c_kuph_cnt_q20():
+    # divisor por 60 con dos décadas de reset asíncrono y una NAND que decodifica 60:
+    # unidades Q3…Q0 (borrado en 10), decenas Q7…Q4 (reloj = bajada de Q3, borrado en 6)
+    bs = [A.biestable(f"Q{k}", "T", "CLK" if k == 0 else f"Q{k - 1}", {"T": "1"}, "desc",
+                      clr="Q3 Q1", tpd=1) for k in range(4)]
+    bs += [A.biestable(f"Q{k}", "T", "Q3" if k == 4 else f"Q{k - 1}", {"T": "1"}, "desc",
+                       clr="Q6 Q5", tpd=1) for k in range(4, 8)]
+    sim = A.simular(bs, 40, 200)
+    # nombres en orden Q0…Q7: el código es Q0 Q1 … Q7; valor = Σ Qk·2^k
+    vals = [sum(int(b) << k for k, b in enumerate(c)) for c in sim.asentados]
+    cuenta = [(v >> 4) * 10 + (v & 15) for v in vals]
+    return (60, list(range(60))), (_periodo_lista(cuenta[:180]), cuenta[:60])
+
+
+def c_kuph_ff_q21():
+    # reloj de 240 Hz a un biestable que conmuta: periodo de reloj = 1 unidad (1/240 s)
+    sim = A.simular([A.biestable("Q", "T", "CLK", {"T": "1"}, "asc", tpd=0)], 1, 40)
+    subidas = [e.t for e in sim.eventos if e.nombre == "Q" and e.valor == 1]
+    periodo_q = subidas[2] - subidas[1]
+    return D(120), D(240) / periodo_q
+
+
+def c_kuph_ff_q24():
+    # D con realimentación de Q': cambia de estado en cada pulso de reloj (lienzo + motor)
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    clk = d.add_input(0, 0)
+    ff = d.add_gate("DFF", 60, 0)
+    inv = d.add_gate("NOT", 120, 40)
+    d.connect(ff, inv, 0)
+    d.connect(inv, ff, 0)
+    d.connect(clk, ff, 1)
+    h, qs = [{clk: 0}], []
+    for _ in range(6):
+        h += [{clk: 1}, {clk: 0}]
+        qs.append(int(d.evaluar_secuencial(h)[ff]))
+    return [1, 0, 1, 0, 1, 0], qs
+
+
+def c_kuph_ff_q10():
+    # SR de flanco: S=1,R=0 con flanco de subida pone a 1; R=1,S=0 pone a 0
+    pone = {q: BI.paso_asincrono("SR", q, 0, 1, {"S": 1, "R": 0})[0] for q in (0, 1)}
+    quita = {q: BI.paso_asincrono("SR", q, 0, 1, {"S": 0, "R": 1})[0] for q in (0, 1)}
+    return ({0: 1, 1: 1}, {0: 0, 1: 0}), (pone, quita)
+
+
+def c_kuph_ff_q13():
+    # JK: activas a 1 con flanco de subida; activas a 0 (J', K') con flanco de bajada
+    def efecto(j, k, flanco):
+        r = tuple(BI.paso_asincrono("JK", q, *((0, 1) if flanco == "asc" else (1, 0)),
+                                    {"J": j, "K": k}, flanco=flanco)[0] for q in (0, 1))
+        return {(1, 1): "set", (0, 0): "reset", (1, 0): "toggle", (0, 1): "hold"}[r]
+    alto = {"set": (1, 0), "reset": (0, 1), "toggle": (1, 1)}
+    bajo = {"set": (0, 1), "reset": (1, 0), "toggle": (0, 0)}   # (J', K') del enunciado
+    motor = ({e: efecto(*v, "asc") for e, v in alto.items()},
+             {e: efecto(1 - v[0], 1 - v[1], "desc") for e, v in bajo.items()})
+    return ({"set": "set", "reset": "reset", "toggle": "toggle"},) * 2, motor
+
+
+def c_kuph_cnt_q10():
+    # cuatro JK con PRE' y CLR' en paralelo (lienzo + motor): fuerzan 1111 o 0000
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    clk, pre, clr = d.add_input(0, 0), d.add_input(0, 40), d.add_input(0, 80)
+    uno = d.add_const(1, 0, 120)
+    ffs = []
+    for k in range(4):
+        f = d.add_gate("JKFF", 60 + 60 * k, 0)
+        d.set_flipflop(f, flanco="desc", asincronas=True)
+        d.connect(uno, f, 0)
+        d.connect(uno, f, 1)
+        d.connect(clk if k == 0 else ffs[-1], f, 2)
+        d.connect(pre, f, 3)
+        d.connect(clr, f, 4)
+        ffs.append(f)
+
+    def leer(h):
+        r = d.evaluar_secuencial(h)
+        return "".join(r[f] for f in reversed(ffs))
+    h = [{clk: 0, pre: 1, clr: 1}, {clk: 1, pre: 1, clr: 1}, {clk: 0, pre: 1, clr: 1}]
+    return ("1111", "0000"), (leer(h + [{clk: 0, pre: 0, clr: 1}]),
+                              leer(h + [{clk: 0, pre: 1, clr: 0}]))
+
+
+def c_kuph_sr_q16():
+    # carga en paralelo y un desplazamiento a la derecha (MSB a la izquierda): la mitad
+    c = RG.desplazamiento(4, "PIPO")               # entradas L, E, I3…I0
+    res = []
+    for v in range(16):
+        cod, _ = C.paso(c, 0, (1 << 5) | v)        # L = 1, E = 0: carga v
+        cod, _ = C.paso(c, cod, 0)                 # L = 0, E = 0: desplaza
+        res.append(cod)
+    return [v // 2 for v in range(16)], res
+
+
+def c_kuph_sr_q17():
+    # antirrebote: la salida sube solo tras ≥ 4 ciclos seguidos con la entrada a 1
+    m = PL.antirrebote(4)
+    minimo = None
+    for n in range(1, 10):
+        pasos, fin = F.simular(m, [1] * n)
+        if m.salida[fin] == "1":
+            minimo = n
+            break
+    return 4, minimo
+
+
 CASOS = {
     "T07-P2B": c_t07_p2b, "T07-P2C": c_t07_p2c, "T07-P3A": c_t07_p3a, "T07-P3B": c_t07_p3b,
     "T07-P5B": c_t07_p5b, "T07-P6A": c_t07_p6a, "T07-P6B": c_t07_p6b, "T07-P7A": c_t07_p7a,
@@ -473,6 +614,10 @@ CASOS = {
     "Q09B-P1D": c_q09b_p1d, "Q09B-P3A": c_q09b_p3a, "Q09B-P3B": c_q09b_p3b,
     "Q09B-P3C": c_q09b_p3c, "Q09B-P3D": c_q09b_p3d, "Q09B-P3E": c_q09b_p3e,
     "Q09B-P3F": c_q09b_p3f,
+    "KUPH-CNT-Q10": c_kuph_cnt_q10, "KUPH-CNT-Q18": c_kuph_cnt_q18,
+    "KUPH-CNT-Q19": c_kuph_cnt_q19, "KUPH-CNT-Q20": c_kuph_cnt_q20,
+    "KUPH-FF-Q10": c_kuph_ff_q10, "KUPH-FF-Q13": c_kuph_ff_q13, "KUPH-FF-Q21": c_kuph_ff_q21,
+    "KUPH-FF-Q24": c_kuph_ff_q24, "KUPH-SR-Q16": c_kuph_sr_q16, "KUPH-SR-Q17": c_kuph_sr_q17,
 }
 DL8_IDS = list(CASOS)
 

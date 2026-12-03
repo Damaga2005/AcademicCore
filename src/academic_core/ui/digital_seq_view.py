@@ -562,7 +562,12 @@ class DigitalSeqView(QWidget):
         f.addRow("Sentido", self.cnt_sentido)
         f.addRow("Módulo (puesta a cero asíncrona)", self.cnt_mod)
         f.addRow("tpd de cada biestable", self.cnt_tpd)
-        f.addRow("Pulsos de reloj (periodo 20)", self.cnt_pulsos)
+        self.cnt_periodo = QLineEdit("20")
+        self.cnt_ancho = QLineEdit("")
+        self.cnt_ancho.setPlaceholderText("vacío = no comprobar")
+        f.addRow("Periodo de CLK", self.cnt_periodo)
+        f.addRow("Pulsos de reloj", self.cnt_pulsos)
+        f.addRow("Ancho mínimo de pulso", self.cnt_ancho)
         f.addRow("", b_cnt)
         self.ff_tipo = QComboBox()
         self.ff_tipo.addItems(["D", "T", "JK", "SR"])
@@ -579,6 +584,16 @@ class DigitalSeqView(QWidget):
         f.addRow("D", self.ms_d)
         f.addRow("CLK", self.ms_clk)
         f.addRow("", b_ms)
+        self.jk_j = QLineEdit("0010000")
+        self.jk_k = QLineEdit("0000000")
+        self.jk_clk = QLineEdit("0111100")
+        b_jk = QPushButton("JK maestro-esclavo desde puertas")
+        b_jk.clicked.connect(lambda: self._salida_bloque(
+            lambda: Q.maestro_esclavo_jk(self.jk_j.text(), self.jk_k.text(), self.jk_clk.text())))
+        f.addRow("J", self.jk_j)
+        f.addRow("K", self.jk_k)
+        f.addRow("CLK (JK)", self.jk_clk)
+        f.addRow("", b_jk)
         self.fifo_ops = QLineEdit("push 1, push 2, pop push 3, pop, pop")
         self.fifo_prof = QSpinBox()
         self.fifo_prof.setRange(1, 64)
@@ -770,10 +785,17 @@ class DigitalSeqView(QWidget):
         try:
             mod = self.cnt_mod.value() or None
             txt, senales = Q.contador_asincrono(self.cnt_n.value(), self.cnt_sentido.currentData(),
-                                                mod, self.cnt_tpd.text().strip(), "20",
-                                                self.cnt_pulsos.value())
+                                                mod, self.cnt_tpd.text().strip(),
+                                                self.cnt_periodo.text().strip(),
+                                                self.cnt_pulsos.value(),
+                                                self.cnt_ancho.text().strip() or None)
             self.bloq_txt.setPlainText(txt)
-            self.bloq_crono.poner_tiempos(senales, 20 * self.cnt_pulsos.value() + 10)
+            from decimal import Decimal, InvalidOperation
+            try:
+                per = Decimal(self.cnt_periodo.text().strip())
+            except InvalidOperation:
+                per = Decimal(20)
+            self.bloq_crono.poner_tiempos(senales, per * self.cnt_pulsos.value() + per / 2)
         except AcademicCoreError as exc:
             self.bloq_txt.setPlainText("✘ " + _msg(exc))
 

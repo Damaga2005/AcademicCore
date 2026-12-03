@@ -350,7 +350,7 @@ class DigitalDesign:
 
     def set_flipflop(self, eid: str, flanco: str | None = None, inicial: int | None = None,
                      asincronas: bool | None = None) -> None:
-        """DL-8: flanco activo (asc/desc), valor inicial de Q (0/1) y entradas asíncronas
+        """DL-8: flanco activo (asc/desc), valor inicial de Q (0, 1 o «X») y entradas asíncronas
         PRE'/CLR'. Quitar las asíncronas borra los cables de esos pines."""
         e = self._el(eid)
         if e["type"] not in FLIPFLOPS:
@@ -360,8 +360,8 @@ class DigitalDesign:
                 raise _bad("flanco: asc o desc")
             e["flanco"] = flanco
         if inicial is not None:
-            if inicial not in (0, 1) or isinstance(inicial, bool):
-                raise _bad("valor inicial: 0 o 1")
+            if inicial not in (0, 1, "X") or isinstance(inicial, bool):
+                raise _bad("valor inicial: 0, 1 o «X» (desconocido, como al encender sin reset)")
             e["inicial"] = inicial
         if asincronas is not None:
             if not isinstance(asincronas, bool):
