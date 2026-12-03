@@ -67,7 +67,11 @@ BUS = "BUS"
 PULLUP = "PULLUP"
 #: DL-8: biestables por flanco → pines de dato. Detrás van CLK y, con ``asincronas``, PRE'
 #: y CLR' (activas a 0). Atributos: ``flanco`` (asc/desc), ``inicial`` (0, 1 o ``"X"`` desconocido; por defecto 0).
-FLIPFLOPS = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R")}
+#: DL-8b: ``DLATCH`` es el latch D **por nivel**; su pin CLK es la habilitación EN y
+#: ``flanco`` dice el nivel transparente (asc: EN = 1; desc: EN = 0).
+FLIPFLOPS = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R"),
+             "DLATCH": ("D",)}
+LATCHES = ("DLATCH",)
 FLANCOS = ("asc", "desc")
 
 

@@ -144,12 +144,15 @@ def resolver(conductores) -> str:
 # --- DL-8: biestables por flanco ------------------------------------------------------------
 #: tipo → pines de dato (en el orden de las entradas); detrás van CLK y, si las tiene,
 #: PRE' y CLR' (activas a 0).
-BIESTABLES = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R")}
+BIESTABLES = {"DFF": ("D",), "TFF": ("T",), "JKFF": ("J", "K"), "SRFF": ("S", "R"),
+              "DLATCH": ("D",)}
+#: Por nivel (DL-8b): transparente mientras CLK (= EN) está en el nivel activo.
+LATCHES = ("DLATCH",)
 FLANCOS = ("asc", "desc")
 
 
 def _car(tipo: str, q: int, ds: tuple[int, ...]) -> int | None:
-    if tipo == "DFF":
+    if tipo in ("DFF", "DLATCH"):
         return ds[0]
     if tipo == "TFF":
         return ds[0] ^ q
@@ -170,7 +173,11 @@ def biestable(tipo: str, q: str, datos, clk_antes: str, clk: str, pre_n: str = "
     o (1, 0) en ``desc``; si alguno es desconocido y **podría** serlo, se calcula con y sin
     flanco. Con datos o Q desconocidos se prueban todas las completaciones 0/1. Si todas las
     posibilidades coinciden, ese valor; si no, ``X`` (``U`` si interviene alguna ``U``). Un
-    SR con S = R = 1 en el flanco da ``X`` (prohibido)."""
+    SR con S = R = 1 en el flanco da ``X`` (prohibido).
+
+    ``DLATCH`` (por nivel): en vez de flanco mira solo el reloj de ahora: si está en el nivel
+    activo (1 con ``asc``, 0 con ``desc``) Q⁺ = D; si no, Q se queda. Desconocido: las dos
+    posibilidades."""
     if tipo not in BIESTABLES:
         raise ValidationError(f"biestable «{tipo}» desconocido")
     if flanco not in FLANCOS:
@@ -198,7 +205,8 @@ def biestable(tipo: str, q: str, datos, clk_antes: str, clk: str, pre_n: str = "
                 continue
             for ca in opciones(valor(clk_antes)):
                 for cn in opciones(valor(clk)):
-                    es = (ca, cn) == ((0, 1) if flanco == "asc" else (1, 0))
+                    es = (cn == (1 if flanco == "asc" else 0) if tipo in LATCHES
+                          else (ca, cn) == ((0, 1) if flanco == "asc" else (1, 0)))
                     for qq in opciones(valor(q)):
                         if not es:
                             salidas.add(qq)

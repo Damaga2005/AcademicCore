@@ -46,11 +46,24 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
-from math import ceil, floor
+from math import ceil, floor, gcd
 
 from academic_core.errors import ValidationError
 
 TIPOS = ("ff", "latch", "comb")
+MAX_INSTANCIAS = 64        # ventanas de un mismo reloj en un hiperperiodo
+
+
+def _mcm(vals) -> Fraction:
+    """Mínimo común múltiplo de racionales positivos."""
+    den = 1
+    for v in vals:
+        den = den * v.denominator // gcd(den, v.denominator)
+    m = 1
+    for v in vals:
+        n = int(v * den)
+        m = m * n // gcd(m, n)
+    return Fraction(m, den)
 
 
 def _bad(msg: str) -> ValidationError:
@@ -151,7 +164,8 @@ class RedSTA:
     entradas: tuple
     preds: dict
     orden: tuple
-    periodo: Fraction
+    periodo: Fraction          # el del primer reloj (referencia para escalar)
+    hiper: Fraction            # hiperperiodo: mínimo común múltiplo de los periodos
 
 
 def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas: Iterable[str],
@@ -163,9 +177,11 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
         rel[r.nombre] = r
     if not rel:
         raise _bad("hace falta al menos un reloj")
-    periodos = {r.periodo for r in rel.values()}
-    if len(periodos) > 1:
-        raise _bad("relojes de periodos distintos: solo se admiten fases de un mismo periodo")
+    hiper = _mcm([r.periodo for r in rel.values()])
+    for r in rel.values():
+        if hiper / r.periodo > MAX_INSTANCIAS:
+            raise _bad(f"el hiperperiodo ({texto(hiper)}) contiene más de {MAX_INSTANCIAS} "
+                       f"periodos de {r.nombre}: no se analiza")
     els = {}
     for e in elementos:
         if e.nombre in els:
@@ -207,12 +223,12 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
         raise _bad("bucle combinacional (sin elemento secuencial) entre: "
                    + ", ".join(sorted(set(combs) - set(orden))))
     return RedSTA(rel, els, ent, {k: tuple(v) for k, v in preds.items()}, tuple(orden),
-                  periodos.pop())
+                  next(iter(rel.values())).periodo, hiper)
 
 
 def ventana(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> tuple[Fraction, Fraction]:
-    """(apertura, cierre) del elemento secuencial en el periodo base (cierre ≥ apertura;
-    puede pasar de T). ``escala`` multiplica las fases y el periodo."""
+    """(apertura, cierre) de la primera ventana del elemento secuencial (cierre ≥ apertura;
+    puede pasar del periodo de su reloj). ``escala`` multiplica las fases y los periodos."""
     e = red.elementos[nombre]
     r = red.relojes[e.reloj]
     T, s, b = r.periodo * escala, r.subida * escala, r.bajada * escala
@@ -252,12 +268,35 @@ def caminos(red: RedSTA) -> dict:
     return {d: juntar(red.preds[d], 0, 0) for d, e in els.items() if e.tipo != "comb"}
 
 
+def periodo_de(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> Fraction:
+    return red.relojes[red.elementos[nombre].reloj].periodo * escala
+
+
+def instancias(red: RedSTA, nombre: str) -> int:
+    """Ventanas del elemento en un hiperperiodo."""
+    return int(red.hiper / red.relojes[red.elementos[nombre].reloj].periodo)
+
+
+def captura(red: RedSTA, i: str, m: int, j: str, escala: Fraction = Fraction(1)):
+    """Qué ventana de ``j`` captura el dato lanzado por la ventana ``m`` de ``i``: la del
+    primer cierre de ``j`` estrictamente posterior a la apertura. Devuelve
+    (lanzamiento, n, k, cierre, cierre_anterior): ventana n de j desplazada k hiperperiodos."""
+    oi = ventana(red, i, escala)[0] + m * periodo_de(red, i, escala)
+    cj = ventana(red, j, escala)[1]
+    Tj, H = periodo_de(red, j, escala), red.hiper * escala
+    ell = floor((oi - cj) / Tj) + 1
+    N = instancias(red, j)
+    return oi, ell % N, ell // N, cj + ell * Tj, cj + (ell - 1) * Tj
+
+
 @dataclass
 class Par:
     origen: str
     destino: str
-    k: int
-    holgura: Fraction
+    k: int                     # cierres de j (de su periodo) tras el periodo base de i
+    holgura: Fraction          # la peor de todas las ventanas del hiperperiodo
+    lanzamiento: Fraction = Fraction(0)   # de la ventana con la peor holgura
+    cierre: Fraction = Fraction(0)        # cierre contra el que se mira
 
 
 @dataclass
@@ -266,9 +305,11 @@ class InformeSTA:
     converge: bool
     setup: list = field(default_factory=list)       # Par (holgura de setup)
     hold: list = field(default_factory=list)        # Par (holgura de hold)
-    llegada: dict = field(default_factory=dict)     # latch/ff → llegada tardía (o None)
-    salida: dict = field(default_factory=dict)      # elemento secuencial → Q tardía
-    prestamo: dict = field(default_factory=dict)    # latch → préstamo
+    llegada: dict = field(default_factory=dict)     # elemento → llegada tardía, 1.ª ventana
+    salida: dict = field(default_factory=dict)      # elemento → Q tardía, 1.ª ventana
+    prestamo: dict = field(default_factory=dict)    # latch → préstamo (el mayor)
+    salidas: dict = field(default_factory=dict)     # (elemento, ventana) → Q tardía
+    hiper: Fraction = Fraction(0)
     motivo: str = ""
 
     @property
@@ -278,50 +319,69 @@ class InformeSTA:
 
 
 def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
-    """Setup, hold y préstamo con las fases escaladas por ``escala`` (1 = como se dieron)."""
+    """Setup, hold y préstamo con fases y periodos escalados por ``escala`` (1 = como se
+    dieron), sobre todas las ventanas de un hiperperiodo."""
     els = red.elementos
-    T = red.periodo * escala
+    H = red.hiper * escala
     seq = [n for n, e in els.items() if e.tipo != "comb"]
-    vent = {n: ventana(red, n, escala) for n in seq}
+    nodos = [(j, n) for j in seq for n in range(instancias(red, j))]
+    abre = {(j, n): ventana(red, j, escala)[0] + n * periodo_de(red, j, escala)
+            for j, n in nodos}
     cam = caminos(red)
-
-    def k_de(i, j):
-        return floor((vent[i][0] - vent[j][1]) / T) + 1
-
-    Q = {n: vent[n][0] + els[n].tpd for n in seq}
+    # quién llega a cada ventana: (j, n) → [(i, m, L, S, k, cierre, cierre_anterior)]
+    entra: dict = {nd: [] for nd in nodos}
+    for j in seq:
+        for i, (S, L) in cam[j].items():
+            for m in range(instancias(red, i)):
+                _o, n, k, c, c0 = captura(red, i, m, j, escala)
+                entra[(j, n)].append((i, m, L, S, k, c, c0))
+    Q = {nd: abre[nd] + els[nd[0]].tpd for nd in nodos}
     A: dict = {}
     converge = False
-    for _ in range(len(seq) + 2):
-        A = {}
-        for j in seq:
-            vals = [Q[i] + L - k_de(i, j) * T for i, (_s, L) in cam[j].items()]
-            A[j] = max(vals) if vals else None
+    for _ in range(len(nodos) + 2):
+        A = {nd: (max(Q[(i, m)] + L - k * H for i, m, L, _S, k, _c, _c0 in entra[nd])
+                  if entra[nd] else None) for nd in nodos}
         nuevo = {}
-        for j in seq:
-            e = els[j]
-            q = vent[j][0] + e.tpd
-            if e.tipo == "latch" and A[j] is not None:
-                q = max(q, A[j] + e.tpdq)
-            nuevo[j] = q
+        for nd in nodos:
+            e = els[nd[0]]
+            q = abre[nd] + e.tpd
+            if e.tipo == "latch" and A[nd] is not None:
+                q = max(q, A[nd] + e.tpdq)
+            nuevo[nd] = q
         if nuevo == Q:
             converge = True
             break
         Q = nuevo
-    inf = InformeSTA(T, converge, llegada=A, salida=Q)
+    inf = InformeSTA(red.periodo * escala, converge, llegada={j: A.get((j, 0)) for j in seq},
+                     salida={j: Q[(j, 0)] for j in seq}, salidas=dict(Q), hiper=H)
     if not converge:
         inf.motivo = ("no hay solución: un bucle de latches transparentes es más lento que los "
                       "periodos que recorre (las llegadas crecen sin límite)")
         return inf
-    for j in seq:
+    peor_s: dict = {}
+    peor_h: dict = {}
+    for (j, n), lista in entra.items():
         e = els[j]
-        for i, (S, L) in cam[j].items():
-            k = k_de(i, j)
-            inf.setup.append(Par(i, j, k, vent[j][1] + k * T - e.ts - (Q[i] + L)))
+        for i, m, L, S, k, c, c0 in lista:
             ei = els[i]
-            q = vent[i][0] + (ei.tcd if ei.tipo == "ff" else min(ei.tcd, ei.tcdq))
-            inf.hold.append(Par(i, j, k, q + S - (vent[j][1] + (k - 1) * T + e.th)))
-        if e.tipo == "latch":
-            inf.prestamo[j] = max(Fraction(0), A[j] - vent[j][0]) if A[j] is not None else Fraction(0)
+            hs = c - e.ts - (Q[(i, m)] + L)
+            q = abre[(i, m)] + (ei.tcd if ei.tipo == "ff" else min(ei.tcd, ei.tcdq))
+            hh = q + S - (c0 + e.th)
+            # cierres de j tras su primera ventana (con periodos iguales hay una sola
+            # ventana por hiperperiodo y coincide con la k de siempre)
+            ks = int((c - ventana(red, j, escala)[1]) / periodo_de(red, j, escala))
+            if (i, j) not in peor_s or hs < peor_s[(i, j)].holgura:
+                peor_s[(i, j)] = Par(i, j, ks, hs, abre[(i, m)], c)
+            if (i, j) not in peor_h or hh < peor_h[(i, j)].holgura:
+                peor_h[(i, j)] = Par(i, j, ks, hh, abre[(i, m)], c0)
+    orden = [(i, j) for j in seq for i in cam[j]]
+    inf.setup = [peor_s[p] for p in orden]
+    inf.hold = [peor_h[p] for p in orden]
+    for j in seq:
+        if els[j].tipo == "latch":
+            inf.prestamo[j] = max((max(Fraction(0), A[(j, n)] - abre[(j, n)])
+                                   for n in range(instancias(red, j)) if A[(j, n)] is not None),
+                                  default=Fraction(0))
     malos = [p for p in inf.setup if p.holgura < 0] + [p for p in inf.hold if p.holgura < 0]
     inf.motivo = "se cumple" if not malos else "fallan: " + ", ".join(
         f"{p.origen}→{p.destino}" for p in malos)
@@ -366,13 +426,12 @@ def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] 
     # con el periodo escalado, cada hueco positivo entre flancos (apertura de i → cierre de j
     # en setup; cierre anterior de j → apertura de i en hold) crece en proporción: se elige
     # uno en el que el menor hueco ya supera la suma de todos los retardos
-    seq = [n for n, e in red.elementos.items() if e.tipo != "comb"]
-    vent = {n: ventana(red, n) for n in seq}
     huecos = []
     for j, ps in caminos(red).items():
         for i in ps:
-            k = floor((vent[i][0] - vent[j][1]) / T0) + 1
-            huecos += [vent[j][1] + k * T0 - vent[i][0], vent[i][0] - vent[j][1] - (k - 1) * T0]
+            for m in range(instancias(red, i)):
+                o, _n, _k, c, c0 = captura(red, i, m, j)
+                huecos += [c - o, o - c0]
     positivos = [h for h in huecos if h > 0]
     hi = T0 * (total + 1) / min(positivos) if positivos else T0
     hi = max(hi, T0)

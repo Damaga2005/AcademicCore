@@ -81,7 +81,7 @@ TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "S
          ("NAND_OD", "NAND drenador abierto"), ("NOT_OD", "NOT drenador abierto"),
          (PULLUP, "Pull-up"),
          ("DFF", "Biestable D"), ("TFF", "Biestable T"), ("JKFF", "Biestable JK"),
-         ("SRFF", "Biestable SR"),
+         ("SRFF", "Biestable SR"), ("DLATCH", "Latch D"),
          (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
          (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"), ("delete", "Borrar"))
 PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, "NAND_OD", "NOT_OD", PULLUP, *FLIPFLOPS, CONST0,
@@ -103,6 +103,7 @@ ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": OUTPUT,
          "drenador abierto": "NAND_OD", "nand od": "NAND_OD", "not od": "NOT_OD",
          "biestable": "DFF", "flip-flop": "DFF", "biestable d": "DFF", "biestable t": "TFF",
          "biestable jk": "JKFF", "biestable sr": "SRFF", "registro": "DFF",
+         "latch": "DLATCH", "latch d": "DLATCH", "cerrojo": "DLATCH",
          **{f.lower(): f for f in FLIPFLOPS},
          **{g.lower(): g for g in GATES}}
 KEYS = {Qt.Key.Key_V: "select", Qt.Key.Key_W: "wire", Qt.Key.Key_I: INPUT, Qt.Key.Key_Q: OUTPUT,
@@ -856,17 +857,21 @@ class DigitalEditorView(QWidget):
             self.select([new])
 
     def edit_flipflop(self, eid: str) -> None:
-        """DL-8: flanco, valor inicial, asíncronas PRE'/CLR' y retardo de un biestable."""
+        """DL-8: flanco (o nivel, en un latch), valor inicial, asíncronas PRE'/CLR' y retardo
+        de un biestable."""
         from academic_core.ui.dialogs import prompt_form
         el = self.design.elements[eid]
-        got = prompt_form(self, f"Biestable {eid}", [
-            ("flanco", "Flanco activo", [("Ascendente ↑", "asc"), ("Descendente ↓", "desc")],
-             "combo"),
+        latch = el["type"] == "DLATCH"
+        got = prompt_form(self, f"{'Latch' if latch else 'Biestable'} {eid}", [
+            ("flanco", "Transparente con" if latch else "Flanco activo",
+             [("EN = 1", "asc"), ("EN = 0", "desc")] if latch else
+             [("Ascendente ↑", "asc"), ("Descendente ↓", "desc")], "combo"),
             ("inicial", "Valor inicial de Q", [("0", "0"), ("1", "1"),
                                                 ("X (desconocido, sin reset)", "X")], "combo"),
             ("asincronas", "Entradas asíncronas PRE' y CLR' (activas a 0)",
              [("No", "no"), ("Sí", "si")], "combo"),
-            ("retardo", "Retardo reloj → Q (vacío = el común)",
+            ("retardo", "Retardo EN/D → Q (vacío = el común)" if latch else
+             "Retardo reloj → Q (vacío = el común)",
              (el.get("retardo") or [""])[0], "text"),
         ], context="El motor ampliado simula el biestable; el certificado no lo admite.",
             primary="Aplicar")
@@ -1120,7 +1125,7 @@ class DigitalEditorView(QWidget):
         t = el["type"]
         val = self._live_values.get(eid) if self.live else None
         if t in FLIPFLOPS:
-            nombre = {"DFF": "D", "TFF": "T", "JKFF": "JK", "SRFF": "SR"}[t]
+            nombre = {"DFF": "D", "TFF": "T", "JKFF": "JK", "SRFF": "SR", "DLATCH": "Latch D"}[t]
             return f"{nombre}\n{eid}" + (f"\nQ = {val}" if val is not None else "")
         if t in TRISTATE:
             return f"EN{'' if t == 'BUFIF1' else '̅'}\n{eid}"
@@ -1172,7 +1177,7 @@ class DigitalEditorView(QWidget):
 
     def _paint_biestable(self, p: QPainter, el: dict, r: QRectF, u: float) -> None:
         """Caja con el nombre de cada pin, el triángulo de reloj (con círculo de negación si
-        es de flanco descendente) y Q a la derecha."""
+        es de flanco descendente; en un latch, «EN» o «EN̅») y Q a la derecha."""
         from academic_core.domain.digital.drc import pines_biestable
         p.drawRect(r.adjusted(0, 0.2 * u, -0.3 * u, -0.2 * u))
         f = p.font()
@@ -1181,7 +1186,12 @@ class DigitalEditorView(QWidget):
         p.setFont(f)
         for k, nombre in enumerate(pines_biestable(el)):
             y = (k + 1.0) * u
-            if nombre == "CLK":
+            if nombre == "CLK" and el.get("type") == "DLATCH":
+                # latch por nivel: habilitación EN (EN̅ si es transparente con EN = 0)
+                p.drawText(QRectF(0.1 * u, y - 0.4 * u, 1.6 * u, 0.8 * u),
+                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                           "EN̅" if el.get("flanco") == "desc" else "EN")
+            elif nombre == "CLK":
                 tri = QPainterPath(QPointF(0, y - 0.3 * u))
                 tri.lineTo(0.35 * u, y)
                 tri.lineTo(0, y + 0.3 * u)

@@ -335,6 +335,7 @@ class Simulador:
         self._ultimo: dict[str, Decimal] = {}                    # red → instante de su último cambio
         self._iniciado = False
         self._reloj_antes: dict[str, str] = {}                   # biestable → reloj que vio
+        self._cierre: dict[str, object] = {}                     # latch → instante en que cerró
 
     # -- cola --------------------------------------------------------------------------------
     def _programar(self, t: Decimal, conductor: str, v: str,
@@ -411,13 +412,30 @@ class Simulador:
                     if p.asincronas else ("1", "1"))
         q = self._proyectado(p.id)
         asinc = pre != "1" or clr != "1"
-        if not asinc and antes == clk:
-            return
-        nuevo = V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
-        if (not asinc and nuevo in "01" and antes != clk
-                and any(self._ultimo.get(r) == self.ahora for r in p.entradas[:nd])
-                and nuevo != V.biestable(p.tipo, q, datos, clk, clk, pre, clr, p.flanco)):
-            nuevo = "X"
+        dato_ahora = any(self._ultimo.get(r) == self.ahora for r in p.entradas[:nd])
+        if p.tipo in V.LATCHES:
+            # por nivel: un cambio de D cuenta mientras puede estar transparente (EN activo o
+            # desconocido). Si D cambia en el mismo instante en que se cierra, da igual el
+            # orden de la cola: Q⁺ = X (setup/hold nulos violados).
+            inactivo = "0" if p.flanco == "asc" else "1"
+            cierra = antes != clk and antes != inactivo and clk == inactivo
+            if cierra:
+                self._cierre[p.id] = self.ahora
+            if not asinc and clk == inactivo and (
+                    (cierra and dato_ahora)
+                    or (antes == clk and dato_ahora and self._cierre.get(p.id) == self.ahora)):
+                nuevo = "X"
+            elif not asinc and antes == clk == inactivo:
+                return
+            else:
+                nuevo = V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
+        else:
+            if not asinc and antes == clk:
+                return
+            nuevo = V.biestable(p.tipo, q, datos, antes, clk, pre, clr, p.flanco)
+            if (not asinc and nuevo in "01" and antes != clk and dato_ahora
+                    and nuevo != V.biestable(p.tipo, q, datos, clk, clk, pre, clr, p.flanco)):
+                nuevo = "X"
         if nuevo == q:
             return
         t = self.ahora + p.retardo(nuevo)

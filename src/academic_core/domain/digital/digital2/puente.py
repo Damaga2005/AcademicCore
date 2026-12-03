@@ -77,7 +77,7 @@ def desde_plano(elements: Mapping[str, Mapping], wires, retardos: Mapping[str, o
     INPUT, OUTPUT, CONST0, CONST1 = "INPUT", "OUTPUT", "CONST0", "CONST1"
     GATES = ("NOT", "AND", "OR", "XOR", "NAND", "NOR", "XNOR", "BUFIF1", "BUFIF0")
     BUS, PULLUP = "BUS", "PULLUP"
-    FFS = ("DFF", "TFF", "JKFF", "SRFF")
+    FFS = ("DFF", "TFF", "JKFF", "SRFF", "DLATCH")
     retardos = dict(retardos or {})
     src = {(d, p): s for s, d, p in wires}
     c = Circuito()

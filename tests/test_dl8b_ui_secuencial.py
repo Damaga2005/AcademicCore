@@ -420,3 +420,38 @@ def test_ventana_del_maestro_esclavo_en_la_pestana(qtbot):
     _escribir(qtbot, vista.ms_retardos, "inv=-1")
     qtbot.mouseClick(boton, L)
     assert vista.bloq_txt.toPlainText().startswith("✘")
+
+
+def test_latch_d_en_vivo_con_clics(page, qtbot):
+    """DL-8b décima vuelta: el latch D del lienzo es transparente con EN activo."""
+    from academic_core.ui.digital_editor import ALIAS, TOOLS
+    assert ("DLATCH", "Latch D") in TOOLS and ALIAS["latch"] == "DLATCH"
+    c = page.canvas
+    d = c.place("INPUT", 2, 2)
+    en = c.place("INPUT", 2, 10)
+    lt = c.place("DLATCH", 10, 4)
+    out = c.place("OUTPUT", 20, 4)
+    c.design.connect(d, lt, 0)
+    c.design.connect(en, lt, 1)
+    c.design.connect(lt, out, 0)
+    page.btn_live.setChecked(True)
+
+    def clic_en(eid):
+        qtbot.mouseClick(c, L, pos=c._px(*G.caja(c.design.elements[eid]).center).toPoint())
+
+    def q():
+        return c._label(lt, c.design.elements[lt]).rsplit("= ", 1)[1]
+
+    assert q() == "0"
+    clic_en(d)                 # D = 1, EN = 0: cerrado
+    assert q() == "0"
+    clic_en(en)                # EN = 1: transparente, Q = D
+    assert q() == "1"
+    clic_en(d)                 # D = 0 con EN = 1: Q sigue a D (un biestable no lo haría)
+    assert q() == "0"
+    clic_en(d)
+    assert q() == "1"
+    clic_en(en)                # EN = 0: cierra con 1
+    clic_en(d)                 # D = 0: no cambia
+    assert q() == "1"
+    c.grab()                   # se dibuja (rótulo EN en vez del triángulo de reloj)

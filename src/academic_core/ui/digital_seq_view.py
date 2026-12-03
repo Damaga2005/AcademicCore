@@ -673,8 +673,8 @@ class DigitalSeqView(QWidget):
         self.temp_lienzo = {k: QLineEdit(v) for k, v in (("periodo", "20"), ("ts", "1"),
                                                          ("th", "0"), ("fases", ""),
                                                          ("retardo", "1"))}
-        self.temp_lienzo["fases"].setPlaceholderText("RELOJ=subida/bajada; vacío = sube en 0, "
-                                                     "baja en T/2")
+        self.temp_lienzo["fases"].setPlaceholderText("RELOJ=subida/bajada[@periodo]; vacío = "
+                                                     "sube en 0, baja en T/2")
         nombres_l = {"periodo": "Lienzo: periodo", "ts": "Lienzo: t_setup de los biestables",
                      "th": "Lienzo: t_hold de los biestables", "fases": "Lienzo: fases",
                      "retardo": "Lienzo: retardo sin dato propio"}

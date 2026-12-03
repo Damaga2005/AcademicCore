@@ -496,6 +496,10 @@ def fsm_de_esquema(diseno, reloj: str = "CLK", solo_alcanzables: bool = True) ->
     if reloj not in els or els[reloj]["type"] != "INPUT":
         raise _bad(f"no hay una entrada «{reloj}» que haga de reloj")
     src = {(dd, p): ss for ss, dd, p in wires}
+    latches = [f for f in ffs if els[f]["type"] == "DLATCH"]
+    if latches:
+        raise _bad(f"{', '.join(latches)}: latch por nivel; una FSM por flanco no lo modela "
+                   "(usa la temporización con latches o el motor de eventos)")
     flancos = {els[f].get("flanco", "asc") for f in ffs}
     if len(flancos) > 1:
         raise _bad("biestables con flancos distintos: no es una FSM de un solo flanco")
@@ -922,25 +926,37 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
             raise _bad("periodo: un número positivo")
         escala = nuevo / red.periodo
     inf = STA.analizar(red, escala)
-    lin = [f"Periodo T = {t(inf.periodo)}" + (" (fases escaladas como fracciones del periodo)"
-                                               if escala != 1 else "")]
+    ref = next(iter(red.relojes))
+    varios = len({r.periodo for r in red.relojes.values()}) > 1
+    lin = [f"Periodo T = {t(inf.periodo)}"
+           + (f" (el del reloj {ref}, de referencia; los demás escalan con él)" if varios else "")
+           + (" (fases escaladas como fracciones del periodo)" if escala != 1 else "")]
     for r in red.relojes.values():
-        lin.append(f"  {r.nombre}: sube en {t(r.subida * escala)}, baja en {t(r.bajada * escala)}")
+        lin.append(f"  {r.nombre}: " + (f"periodo {t(r.periodo * escala)}, " if varios else "")
+                   + f"sube en {t(r.subida * escala)}, baja en {t(r.bajada * escala)}")
+    if varios:
+        lin.append(f"Hiperperiodo (mínimo común múltiplo de los periodos) = {t(inf.hiper)}: se "
+                   "miran todas las ventanas de cada elemento dentro de él y se da la peor.")
     if not inf.converge:
         lin.append("✘ " + inf.motivo)
     else:
+        def donde(p, cierre):
+            return (f" (peor ventana: lanza en {t(p.lanzamiento)}, {cierre} en {t(p.cierre)})"
+                    if varios else "")
         lin.append("Setup (holgura = cierre de la ventana que captura − ts − llegada):")
         lin += [f"  {p.origen}→{p.destino}: holgura {t(p.holgura)} "
-                f"{'✔' if p.holgura >= 0 else '✘'}" + (f" (captura {p.k} periodo(s) después)"
-                                                     if p.k > 0 else
-                                                     " (captura en el mismo periodo)" if p.k == 0
-                                                     else f" (captura {-p.k} periodo(s) antes)")
+                f"{'✔' if p.holgura >= 0 else '✘'}"
+                + (donde(p, "captura") if varios else
+                   f" (captura {p.k} periodo(s) después)" if p.k > 0 else
+                   " (captura en el mismo periodo)" if p.k == 0
+                   else f" (captura {-p.k} periodo(s) antes)")
                 for p in inf.setup]
         lin.append("Hold (holgura = salida más temprana − cierre anterior − th):")
         lin += [f"  {p.origen}→{p.destino}: holgura {t(p.holgura)} {'✔' if p.holgura >= 0 else '✘'}"
-                for p in inf.hold]
+                + donde(p, "cierre anterior") for p in inf.hold]
         for j, v in inf.prestamo.items():
-            lin.append(f"Latch {j}: préstamo de tiempo {t(v)}")
+            lin.append(f"Latch {j}: préstamo de tiempo {t(v)}" + (" (el mayor de sus ventanas)"
+                                                                 if varios else ""))
         lin.append("Cumple." if inf.cumple else "No cumple: " + inf.motivo)
     pm = STA.periodo_minimo(red)
     if pm is None:
@@ -949,7 +965,8 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
         lo, hi = pm
         simple = STA.mas_simple(lo, hi)
         ok = STA.analizar(red, simple / red.periodo).cumple
-        lin.append(f"Periodo mínimo (fases como fracciones del periodo, bisección exacta): entre "
+        lin.append(f"Periodo mínimo{' del reloj ' + ref if varios else ''} (fases como "
+                   "fracciones del periodo, bisección exacta): entre "
                    f"{t(lo)} (no cumple) y {t(hi)} (cumple)"
                    + (f"; el valor más sencillo del intervalo, {t(simple)}, cumple" if ok else ""))
         lin.append("  Supuesto: la viabilidad es monótona en T (comprobado en pruebas, no "
@@ -961,12 +978,16 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
                        retardo: str = "1") -> STA.RedSTA:
     """Red de temporización con fases desde el esquema del lienzo.
 
-    - Cada entrada que llega a un pin CLK es un reloj; todos con ``periodo``; ``fases``
-      (``NOMBRE=subida/bajada; ...``) da sus flancos; sin dato, sube en 0 y baja en T/2.
+    - Cada entrada que llega a un pin CLK es un reloj, con ``periodo`` salvo que ``fases``
+      diga otro: ``NOMBRE=subida/bajada[@periodo]; ...`` da sus flancos (y su periodo);
+      sin dato, sube en 0 y baja en T/2. El periodo que se informa y se escala es el de un
+      reloj con el periodo general (si todos llevan el suyo, el del primero).
     - Puertas: bloque combinacional con tcd = mín(tplh, tphl) y tpd = máx (su retardo del
       lienzo; sin retardo propio, ``retardo``).
     - Biestables: tcd = tpd = su retardo (o ``retardo``), ``t_setup`` y ``t_hold`` comunes,
       flanco el suyo; sus entradas de dato (D, T, J/K, S/R) se comprueban todas.
+    - Latches D (``DLATCH``): latch de ``seq.sta`` con EN → Q y D → Q iguales a su retardo,
+      transparente con EN = 1 (``asc``) o EN = 0 (``desc``); EN es el reloj.
     - Falla cerrado si un reloj no sale directamente de una entrada, si hay tres estados,
       drenador abierto, pull-up o bus compartido, o si un PRE'/CLR' no está atado a una
       constante (las asíncronas no se analizan)."""
@@ -1003,17 +1024,23 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
         if not trozo.strip():
             continue
         if "=" not in trozo or "/" not in trozo:
-            raise _bad(f"fases: «{trozo.strip()}» tiene que ser NOMBRE=subida/bajada")
+            raise _bad(f"fases: «{trozo.strip()}» tiene que ser NOMBRE=subida/bajada[@periodo]")
         nom, sb = (x.strip() for x in trozo.split("=", 1))
+        sb, _, per = sb.partition("@")
         sub, baj = (x.strip() for x in sb.split("/", 1))
-        dadas[nom] = (sub, baj)
+        dadas[nom] = (sub, baj, per.strip())
     por_nombre = {nombre[c]: c for c in relojes}
     for nom in dadas:
         if nom not in por_nombre:
             raise _bad(f"fases: «{nom}» no es una entrada de reloj del esquema "
                        f"({', '.join(sorted(por_nombre)) or 'ninguna'})")
-    rel = [STA.reloj(nombre[c], T_, *dadas.get(nombre[c], ("0", str(T_ / 2))))
-           for c in relojes]
+    rel = []
+    for c in relojes:
+        sub, baj, per = dadas.get(nombre[c], ("0", str(T_ / 2), ""))
+        rel.append(STA.reloj(nombre[c], STA._f(per, f"periodo de {nombre[c]}") if per else T_,
+                             sub, baj))
+    # el de referencia (el primero) es uno con el periodo general, si lo hay
+    rel.sort(key=lambda r: r.periodo != T_)
     ent = [nombre[k] for k, e in els.items() if k not in relojes
            and e["type"] in ("INPUT", "CONST0", "CONST1")]
     elementos, cons = [], []
@@ -1035,9 +1062,14 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
                 cons.append((nombre[src[(k, p)]], nombre[k]))
         elif t in FLIPFLOPS:
             cd, pd = par(e)
-            elementos.append(STA.ff(nombre[k], cd, pd, t_setup, t_hold,
-                                    nombre[src[(k, pines_biestable(e).index("CLK"))]],
-                                    e.get("flanco", "asc")))
+            rk = nombre[src[(k, pines_biestable(e).index("CLK"))]]
+            if t == "DLATCH":
+                # latch por nivel: EN → Q y D → Q con el mismo retardo del lienzo
+                elementos.append(STA.latch(nombre[k], cd, pd, cd, pd, t_setup, t_hold, rk,
+                                           "alto" if e.get("flanco", "asc") == "asc" else "bajo"))
+            else:
+                elementos.append(STA.ff(nombre[k], cd, pd, t_setup, t_hold, rk,
+                                        e.get("flanco", "asc")))
             for p, pin in enumerate(pines_biestable(e)):
                 if pin in ("CLK", "PRE'", "CLR'"):
                     continue
