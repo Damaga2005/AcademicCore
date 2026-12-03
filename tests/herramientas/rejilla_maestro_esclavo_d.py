@@ -17,6 +17,12 @@ Para cada asignación comprueba, con las mismas secuencias aleatorias (semilla f
    llegue CLK' = 0), se captura el valor nuevo. Se prueba en s = cota, cota + 1/2, cota + 2
    y 10 (con s >= 1/4).
 
+Con ``--minimos`` (``... rejilla_maestro_esclavo_d.py 3 --minimos``) mide además, en pasos de
+1/2 desde 0 hasta cada cota, el **mínimo empírico**: el menor valor desde el que todos los
+puntos de la rejilla hasta la cota capturan bien. Es una cota inferior del requisito real
+(solo se miran esas secuencias y esos puntos), así que ``cota − mínimo`` mide cuánto margen
+de más puede dar la cota, no cuánto da con certeza.
+
 No es una prueba de pytest (tarda minutos). El resultado está en DIGITAL_DL8_MATRIX.
 """
 
@@ -89,6 +95,42 @@ def comprobar(k: tuple) -> tuple:
     return k, estable, hold, setup
 
 
+def _minimo(r: dict, cota: D, despues: bool) -> D:
+    pasos = [D(i) / 2 for i in range(int(cota * 2) + 1)]
+    if pasos[-1] != cota:
+        pasos.append(cota)
+    minimo = cota
+    for x in reversed(pasos):
+        off = D(T) / 2 + x if despues else D(T) / 2 - x
+        if despues is False and x == 0:
+            break                              # cambio en el mismo flanco: no es setup
+        if all(_d_ms_con_retardos(ms, T, r, desfase_d=off) == referencia(ms, despues)
+               for ms in SECS):
+            minimo = x
+        else:
+            break
+    return minimo
+
+
+def minimos(k: tuple) -> tuple:
+    r = dict(zip(PUERTAS, k, strict=True))
+    ch, cs = cota_hold(r), cota_setup(r)
+    return k, ch, _minimo(r, ch, True), cs, _minimo(r, cs, False)
+
+
+def main_minimos(n_sec: int) -> None:
+    from collections import Counter
+    combos = list(itertools.product((1, 2, 3), repeat=len(PUERTAS)))
+    gh, gs = Counter(), Counter()
+    with Pool(4, initializer=_inicia, initargs=(n_sec,)) as pool:
+        for _k, ch, mh, cs, ms in pool.imap_unordered(minimos, combos, chunksize=64):
+            gh[ch - mh] += 1
+            gs[cs - ms] += 1
+    print(f"asignaciones: {len(combos)}; secuencias: {n_sec}; paso 1/2")
+    print("hold: cota − mínimo empírico →", dict(sorted(gh.items())))
+    print("setup: cota − mínimo empírico →", dict(sorted(gs.items())))
+
+
 def main(n_sec: int = 6) -> None:
     combos = list(itertools.product((1, 2, 3), repeat=len(PUERTAS)))
     malos = {"estable": [], "hold": [], "setup": []}
@@ -105,4 +147,5 @@ def main(n_sec: int = 6) -> None:
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 6)
+    n = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 6
+    (main_minimos if "--minimos" in sys.argv else main)(n)

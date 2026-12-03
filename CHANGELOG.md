@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b octava vuelta: temporización síncrona en la pestaña
+
+- Servicio `digital_seq.temporizacion` y bloque en la pestaña «Secuencial»: red escrita en
+  texto (`reg`, `comb`, `ORIGEN -> DESTINO`), periodo mínimo, setup/hold, entradas y salidas
+  y desfase tolerable. Comprobado contra el dominio (300 redes) y con el circuito de Harris &
+  Harris 3.33 (430, 70, 85, 330 y 140 ps de la solución). Mutaciones 10 de 10.
+- Rejilla del D maestro-esclavo: mínimos empíricos de setup/hold frente a las cotas (sobran
+  de ½ a 3 unidades en hold y de ½ a 6 en setup). Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b séptima vuelta: lectura enumerada de los pulsos estrechos
 
 - `asincrono.lecturas_posibles`: con el supuesto de que un pulso estrecho actúa del todo o no

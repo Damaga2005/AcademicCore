@@ -1572,3 +1572,121 @@ def test_lectura_enumerada_flanco_estrecho_y_asincrona_suprimida():
     lec = A.lecturas_posibles([q0, q1b], 20, 3, 3)
     assert set(base.asentados) == {"00"}
     assert any(c[-1] == "1" for cam in lec.caminos for c in cam)
+
+
+# -- servicio de temporización síncrona (octava vuelta) -------------------------------------
+
+def _texto_hh_xor(mejorado: bool) -> str:
+    # Harris & Harris 2.ª ed., ej. 3.33 (el mismo circuito que el caso oficial HH2E-3-33)
+    lin = ["entradas: E"] + [f"reg R{i} tcd=50 tpd=70 ts=60 th=20" for i in range(1, 6)]
+    lin += [f"comb X{i} tcd=55 tpd=100" for i in range(1, 4)]
+    lin += ["E -> R1, R2, R3, R4"]
+    if mejorado:
+        lin += ["R1 -> X1", "R2 -> X1", "R3 -> X2", "R4 -> X2", "X1 -> X3", "X2 -> X3"]
+    else:
+        lin += ["R1 -> X1", "R2 -> X1", "X1 -> X2", "R3 -> X2", "X2 -> X3", "R4 -> X3"]
+    return "\n".join([*lin, "X3 -> R5  # comentario"])
+
+
+def test_servicio_temporizacion_con_los_valores_oficiales_de_harris():
+    from academic_core.application import digital_seq as Q
+    # valores de la solución oficial (430 ps; 70 ps a 2 GHz; 85 ps; mejorado 330 ps y 140 ps)
+    t = Q.temporizacion(_texto_hh_xor(False), "500")
+    assert "Periodo mínimo: 430 " in t
+    assert "tolerable (peor caso, cualquier registro antes o después que otro): 70 (hold 85, setup 70)" in t
+    t = Q.temporizacion(_texto_hh_xor(False))
+    assert "): 85 (hold 85; sin periodo solo cuenta el hold)" in t
+    t = Q.temporizacion(_texto_hh_xor(True))
+    assert "Periodo mínimo: 330 " in t and "): 140 (hold 140;" in t
+
+
+def _red_aleatoria_texto(rng):
+    from academic_core.domain.digital.seq import temporizacion as T
+    nr, nc = rng.randint(1, 4), rng.randint(0, 4)
+    comps, lin = [], ["entradas: E", "salidas: Y"]
+    for i in range(nr):
+        tcd = rng.randint(0, 5)
+        v = (tcd, tcd + rng.randint(0, 5), rng.randint(0, 5), rng.randint(0, 5))
+        comps.append(T.registro(f"R{i}", *v))
+        lin.append(f"reg R{i} tcd={v[0]} tpd={v[1]} ts={v[2]} th={v[3]}")
+    for i in range(nc):
+        tcd = rng.randint(0, 5)
+        comps.append(T.combinacional(f"C{i}", tcd, tcd + rng.randint(0, 6)))
+        lin.append(f"comb C{i} tcd={tcd} tpd={comps[-1].tpd}")
+    fuentes = ["E"] + [f"R{i}" for i in range(nr)]
+    cons = []
+    for i in range(nc):                       # cada combinacional, de fuentes o de C anteriores
+        for o in rng.sample(fuentes + [f"C{j}" for j in range(i)], rng.randint(1, 2)):
+            cons.append((o, f"C{i}"))
+    todos = fuentes + [f"C{i}" for i in range(nc)]
+    for i in range(nr):
+        cons.append((rng.choice(todos), f"R{i}"))
+    cons.append((rng.choice(todos[1:] or ["E"]), "Y"))
+    lin += [f"{o} -> {d}" for o, d in cons]
+    return T.crear_red(comps, ["E"], ["Y"], cons), "\n".join(lin)
+
+
+def test_red_de_texto_equivale_a_construirla_en_el_dominio():
+    from academic_core.application import digital_seq as Q
+    from academic_core.domain.digital.seq import temporizacion as T
+    rng = random.Random(8)
+    for _ in range(300):
+        red, texto = _red_aleatoria_texto(rng)
+        a, b = T.analizar(red), T.analizar(Q.red_de_texto(texto))
+        assert (a.periodo_minimo, a.motivo, a.setup_entrada, a.hold_entrada, a.tpd_salida,
+                a.tcd_salida, a.combinacional) == (b.periodo_minimo, b.motivo, b.setup_entrada,
+                                                   b.hold_entrada, b.tpd_salida, b.tcd_salida,
+                                                   b.combinacional)
+        assert [(r.origen, r.destino, r.valor) for r in a.hold] == \
+               [(r.origen, r.destino, r.valor) for r in b.hold]
+        d = T.desfase_tolerable(red, 40)
+        t = Q.temporizacion(texto, "40")
+        if d.tolerable is not None:
+            assert f"que otro): {d.tolerable} (" in t
+            assert ("Negativo" in t) == (d.tolerable < 0)
+
+
+@pytest.mark.parametrize(("texto", "periodo", "trozo"), [
+    ("", "", "no tiene componentes"),
+    ("reg R tcd=1 tpd=2 ts=1", "", "necesita tcd, tpd, ts, th"),
+    ("comb C tcd=1 tpd=2 ts=1", "", "necesita tcd, tpd"),
+    ("reg R tcd=1 tpd=2 ts=1 th", "", "clave=valor"),
+    ("hola R", "", "no se entiende"),
+    ("reg", "", "no se entiende"),
+    ("entradas: E\nreg R tcd=1 tpd=2 ts=1 th=1\n -> R", "", "ORIGEN -> DESTINO"),
+    ("entradas: E\nreg R tcd=3 tpd=2 ts=1 th=1\nE -> R", "", "línea 2: R: tcd > tpd"),
+    ("entradas: E\nreg R tcd=1 tpd=2 ts=1 th=1\nE -> R", "x", "periodo: un número"),
+    ("entradas: E\nreg R tcd=1 tpd=2 ts=1 th=1\nE -> R", "-3", "positivo"),
+    ("entradas: E\nreg R tcd=1 tpd=2 ts=1 th=1\nE -> R", "0", "positivo"),
+    ("entradas: E\nreg R tcd=1 tpd=2 ts=1 th=1\nE -> Q", "", "destino desconocido"),
+])
+def test_servicio_temporizacion_errores(texto, periodo, trozo):
+    from academic_core.application import digital_seq as Q
+    with pytest.raises(ValidationError, match=trozo):
+        Q.temporizacion(texto, periodo)
+
+
+def test_servicio_temporizacion_casos_de_borde():
+    from academic_core.application import digital_seq as Q
+    # hold que falla: no hay periodo y el desfase tolerable sale negativo
+    t = Q.temporizacion("entradas: E\nreg A tcd=0 tpd=1 ts=1 th=3\nreg B tcd=0 tpd=1 ts=1 th=3\n"
+                        "E -> A\nA -> B")
+    assert "Periodo mínimo: no hay (ningún periodo vale" in t and "holgura -3 ✘" in t
+    assert "Negativo: ni sin desfase se cumple." in t
+    # registro con desfase dado: no se calcula el tolerable
+    t = Q.temporizacion("entradas: E\nreg A tcd=1 tpd=1 ts=1 th=0 reloj=2\nE -> A\nA -> A", "10")
+    assert "reloj ≠ 0" in t and "Con T = 10: setup se cumple (holgura 8)" in t
+    # setup que falla con el periodo dado; solo caminos combinacionales
+    t = Q.temporizacion("entradas: E\nreg A tcd=1 tpd=5 ts=2 th=0\nE -> A\nA -> A", "4")
+    assert "setup falla (holgura -3)" in t
+    t = Q.temporizacion("entradas: E\nsalidas: Y\ncomb C tcd=1 tpd=2\nE -> C\nC -> Y")
+    assert "no hay caminos entre registros" in t and "Camino combinacional E→Y: tcd 1, tpd 2" in t
+
+
+def test_servicio_temporizacion_bordes_exactos():
+    from academic_core.application import digital_seq as Q
+    # T igual al periodo mínimo: se cumple con holgura 0; hold con holgura 0 también vale
+    t = Q.temporizacion("entradas: E\nreg A tcd=2 tpd=5 ts=2 th=2\nE -> A\nA -> A", "7")
+    assert "Periodo mínimo: 7 " in t and "Con T = 7: setup se cumple (holgura 0)" in t
+    assert "A→A: holgura 0 ✔" in t and "que otro): 0 (hold 0, setup 0)" in t
+    assert "Negativo" not in t

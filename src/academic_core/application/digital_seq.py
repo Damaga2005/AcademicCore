@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -30,6 +31,7 @@ from academic_core.domain.digital.seq import memorias as MEM
 from academic_core.domain.digital.seq import metaestabilidad as META
 from academic_core.domain.digital.seq import plantillas as P
 from academic_core.domain.digital.seq import sintesis as S
+from academic_core.domain.digital.seq import temporizacion as T
 from academic_core.domain.digital.seq.texto import a_texto, desde_texto
 from academic_core.errors import ValidationError
 
@@ -759,6 +761,119 @@ def sincronizador(inicial: str, cambios: str, periodo: str, flancos: str, etapas
     lin.append("Supuesto: la 1.ª etapa se resuelve (al valor viejo o al nuevo) antes de que la "
                "siguiente la muestree; la probabilidad de que no ocurra la da el MTBF. "
                "Todas las etapas empiezan a 0.")
+    return "\n".join(lin)
+
+
+_EJEMPLO_TEMPORIZACION = """entradas: E
+salidas: Y
+reg R1 tcd=30 tpd=50 ts=60 th=20
+reg R2 tcd=30 tpd=50 ts=60 th=20
+comb C tcd=25 tpd=40
+E -> R1
+R1 -> C
+C -> R2
+R2 -> Y"""
+
+
+def red_de_texto(texto: str) -> T.Red:
+    """Red de temporización desde texto: líneas ``entradas: A B``, ``salidas: Y``,
+    ``reg NOMBRE tcd=.. tpd=.. ts=.. th=.. [reloj=..]``, ``comb NOMBRE tcd=.. tpd=..`` y
+    conexiones ``ORIGEN -> DESTINO[, DESTINO...]``. ``#`` empieza un comentario."""
+    entradas: list[str] = []
+    salidas: list[str] = []
+    comps, cons = [], []
+    for n, bruta in enumerate(texto.splitlines(), 1):
+        lin = bruta.split("#", 1)[0].strip()
+        if not lin:
+            continue
+        low = lin.lower()
+        if low.startswith(("entradas:", "salidas:")):
+            nombres = lin.split(":", 1)[1].replace(",", " ").split()
+            (entradas if low.startswith("entradas") else salidas).extend(nombres)
+        elif "->" in lin:
+            o, ds = (x.strip() for x in lin.split("->", 1))
+            destinos = [d for d in ds.replace(",", " ").split() if d]
+            if not o or not destinos:
+                raise _bad(f"línea {n}: la conexión es «ORIGEN -> DESTINO»")
+            cons += [(o, d) for d in destinos]
+        else:
+            pal = lin.split()
+            tipo = pal[0].lower()
+            if tipo not in ("reg", "comb") or len(pal) < 2:
+                raise _bad(f"línea {n}: no se entiende «{lin}» (usa entradas:, salidas:, reg, "
+                           "comb o ORIGEN -> DESTINO)")
+            vals = {}
+            for kv in pal[2:]:
+                if "=" not in kv:
+                    raise _bad(f"línea {n}: «{kv}» tiene que ser clave=valor")
+                k, v = kv.split("=", 1)
+                vals[k.strip().lower()] = v.strip()
+            pedidas = ("tcd", "tpd", "ts", "th") if tipo == "reg" else ("tcd", "tpd")
+            sobra = set(vals) - set(pedidas) - ({"reloj"} if tipo == "reg" else set())
+            falta = [k for k in pedidas if k not in vals]
+            if sobra or falta:
+                raise _bad(f"línea {n}: {pal[1]} necesita {', '.join(pedidas)}"
+                           + (" (y opcionalmente reloj)" if tipo == "reg" else ""))
+            try:
+                if tipo == "reg":
+                    comps.append(T.registro(pal[1], vals["tcd"], vals["tpd"], vals["ts"],
+                                            vals["th"], vals.get("reloj", 0)))
+                else:
+                    comps.append(T.combinacional(pal[1], vals["tcd"], vals["tpd"]))
+            except ValidationError as exc:
+                raise _bad(f"línea {n}: {re.sub(r'^[A-Z_]+: ', '', exc.message)}") from None
+    if not comps:
+        raise _bad("la red no tiene componentes")
+    return T.crear_red(comps, entradas, salidas, cons)
+
+
+def temporizacion(texto: str, periodo: str = "") -> str:
+    """Análisis de temporización (``T.analizar``) y desfase tolerable (``T.desfase_tolerable``)
+    de una red escrita en texto (:func:`red_de_texto`)."""
+    red = red_de_texto(texto)
+    inf = T.analizar(red)
+    per = None
+    if periodo.strip():
+        try:
+            per = Decimal(periodo.strip())
+        except Exception:  # noqa: BLE001 - texto no numérico
+            raise _bad("periodo: un número") from None
+        if not per.is_finite() or per <= 0:
+            raise _bad("periodo: un número positivo")
+    lin = []
+    if inf.periodo_minimo is not None:
+        lin.append(f"Periodo mínimo: {inf.periodo_minimo} ({inf.motivo})")
+    else:
+        lin.append(f"Periodo mínimo: no hay ({inf.motivo})")
+    if inf.setup:
+        lin.append("Setup registro → registro (T ≥ reloj_o + tpd_o + L + ts_d − reloj_d):")
+        lin += [f"  {r.origen}→{r.destino}: T ≥ {r.valor}  [{r.detalle}]" for r in inf.setup]
+        lin.append("Hold registro → registro (holgura = reloj_o + tcd_o + S − th_d − reloj_d):")
+        lin += [f"  {r.origen}→{r.destino}: holgura {r.valor} {'✔' if r.valor >= 0 else '✘'}"
+                for r in inf.hold]
+    if per is not None and inf.setup:
+        peor = max(r.valor for r in inf.setup)
+        lin.append(f"Con T = {per}: setup {'se cumple' if per >= peor else 'falla'} "
+                   f"(holgura {per - peor})")
+    if inf.setup_entrada is not None:
+        lin.append(f"Entradas: setup {inf.setup_entrada}, hold {inf.hold_entrada} "
+                   "(respecto al flanco nominal)")
+    for o in inf.tpd_salida:
+        lin.append(f"Salida {o}: tpd {inf.tpd_salida[o]}, tcd {inf.tcd_salida[o]} desde el flanco")
+    for (e, o), (tc, tp) in inf.combinacional.items():
+        lin.append(f"Camino combinacional {e}→{o}: tcd {tc}, tpd {tp}")
+    if all(c.tipo != "reg" or c.reloj == 0 for c in red.componentes.values()):
+        d = T.desfase_tolerable(red, per)
+        if d.tolerable is not None:
+            partes = [f"hold {d.hold}"] + ([f"setup {d.setup}"] if d.setup is not None else [])
+            lin.append(f"Desfase de reloj tolerable (peor caso, cualquier registro antes o después "
+                       f"que otro): {d.tolerable} ({', '.join(partes)}"
+                       + ("" if per is not None else "; sin periodo solo cuenta el hold") + ")")
+            if d.tolerable < 0:
+                lin.append("  Negativo: ni sin desfase se cumple.")
+    else:
+        lin.append("Desfase tolerable: no se calcula porque algún registro ya tiene desfase "
+                   "(reloj ≠ 0).")
     return "\n".join(lin)
 
 

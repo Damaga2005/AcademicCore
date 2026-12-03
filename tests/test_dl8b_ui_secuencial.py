@@ -347,3 +347,24 @@ def test_bloque_del_sincronizador_en_la_pestana(qtbot):
     _escribir(qtbot, vista.sinc["flancos"], "cinco")
     qtbot.mouseClick(boton, L)
     assert vista.bloq_txt.toPlainText().startswith("✘")
+
+
+def test_bloque_de_temporizacion_en_la_pestana(qtbot):
+    from PySide6.QtWidgets import QPushButton
+    vista = V.DigitalSeqView()
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    boton = next(b for b in vista.findChildren(QPushButton)
+                 if b.text() == "Temporización: periodo mínimo, setup/hold y desfase")
+    _escribir(qtbot, vista.temp_periodo, "120")
+    qtbot.mouseClick(boton, L)
+    texto = vista.bloq_txt.toPlainText()
+    # ejemplo: R1 (tpd 50) → C (tpd 40) → R2 (ts 60): 150; hold 30 + 25 − 20 = 35
+    assert "Periodo mínimo: 150" in texto and "setup falla (holgura -30)" in texto
+    assert "que otro): -30 (hold 35, setup -30)" in texto
+    vista.temp_red.setFocus()
+    qtbot.keyClick(vista.temp_red, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    qtbot.keyClicks(vista.temp_red, "reg R tcd=1")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")
