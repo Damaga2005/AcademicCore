@@ -327,3 +327,23 @@ def test_bloque_de_memoria_en_la_pestana(qtbot):
     _escribir(qtbot, vista.mem_chip, "2M x 256")
     qtbot.mouseClick(boton, L)
     assert vista.bloq_txt.toPlainText().startswith("✘")
+
+
+def test_bloque_del_sincronizador_en_la_pestana(qtbot):
+    from PySide6.QtWidgets import QPushButton
+    vista = V.DigitalSeqView()
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    _escribir(qtbot, vista.sinc["cambios"], "20")
+    _escribir(qtbot, vista.sinc["etapas"], "1")
+    _escribir(qtbot, vista.sinc["ts"], "1")
+    _escribir(qtbot, vista.sinc["th"], "1")
+    boton = next(b for b in vista.findChildren(QPushButton)
+                 if b.text() == "Sincronizador: salidas posibles")
+    qtbot.mouseClick(boton, L)
+    texto = vista.bloq_txt.toPlainText()
+    assert "Salidas posibles de la última etapa (2)" in texto and "metaestable" in texto
+    _escribir(qtbot, vista.sinc["flancos"], "cinco")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")

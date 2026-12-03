@@ -627,6 +627,21 @@ class DigitalSeqView(QWidget):
         b_meta = QPushButton("Metaestabilidad (MTBF)")
         b_meta.clicked.connect(self._metaestabilidad)
         f.addRow("", b_meta)
+        self.sinc = {k: QLineEdit(v) for k, v in (("inicial", "0"), ("cambios", "9.9, 30.5"),
+                                                  ("periodo", "10"), ("flancos", "5"),
+                                                  ("etapas", "2"), ("ts", "0.5"), ("th", "0.2"))}
+        nombres_s = {"inicial": "Sincronizador: dato inicial", "cambios": "Cambios del dato (t)",
+                     "periodo": "Periodo del reloj", "flancos": "Flancos", "etapas": "Etapas",
+                     "ts": "t_setup", "th": "t_hold"}
+        for k, e in self.sinc.items():
+            e.setAccessibleName(nombres_s[k])
+            f.addRow(nombres_s[k], e)
+        b_sinc = QPushButton("Sincronizador: salidas posibles")
+        b_sinc.clicked.connect(lambda: self._salida_bloque(lambda: Q.sincronizador(
+            self.sinc["inicial"].text(), self.sinc["cambios"].text(), self.sinc["periodo"].text(),
+            self.sinc["flancos"].text(), self.sinc["etapas"].text(),
+            self.sinc["ts"].text(), self.sinc["th"].text())))
+        f.addRow("", b_sinc)
         caja = QWidget()
         caja.setLayout(f)
         sc = QScrollArea()

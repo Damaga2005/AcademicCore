@@ -1124,6 +1124,40 @@ def _jk_ms_con_retardos(muestras, T, retardos, q0=0):
     return [tr.valor_en("q", T * (i + 1) - D("0.5")) for i in range(len(muestras))]
 
 
+def _d_ms_con_retardos(muestras, T, retardos, q0=0, desfase_d=0):
+    """Las puertas de ``maestro_esclavo_d`` (inversor de CLK, inversor de D y dos latches D de
+    cuatro NAND) en el motor de eventos, cada una con su retardo. D cambia en
+    ``T·i + desfase_d`` y CLK a la mitad de cada muestra; Q se lee al final."""
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    c = Circuito()
+    ini = {"d": "U", "clk": "U", "nclk": 1, "dn": "U", "sm": 1, "rm": 1, "qm": q0,
+           "qmn": 1 - q0, "ss": 1, "rs": 1, "q": q0, "qn": 1 - q0}
+    for n, v in ini.items():
+        c.red(n, str(v))
+    for nm, idx in (("d", 0), ("clk", 1)):
+        cam = []
+        for i, m in enumerate(muestras):
+            if not cam or cam[-1][1] != str(m[idx]):
+                off = (D(T) / 2 if nm == "clk" else D(desfase_d)) if i else 0
+                cam.append((D(T * i) + off, str(m[idx])))
+        c.estimulo(Estimulo("e" + nm, nm, tuple(cam)))
+    puertas = (("inv", "NOT", ("clk",), "nclk"), ("invd", "NOT", ("d",), "dn"),
+               ("g1", "NAND", ("d", "nclk"), "sm"), ("g2", "NAND", ("dn", "nclk"), "rm"),
+               ("g3", "NAND", ("sm", "qmn"), "qm"), ("g4", "NAND", ("rm", "qm"), "qmn"),
+               ("g5", "NAND", ("qm", "clk"), "ss"), ("g6", "NAND", ("qmn", "clk"), "rs"),
+               ("g7", "NAND", ("ss", "qn"), "q"), ("g8", "NAND", ("rs", "q"), "qn"))
+    for pid, tipo, ent, sal in puertas:
+        r = D(retardos.get(pid, 1))
+        c.puerta(Puerta(pid, tipo, ent, sal, r, r))
+    tr = Simulador(c).ejecutar(T * len(muestras))
+    return [tr.valor_en("q", T * (i + 1) - D("0.5")) for i in range(len(muestras))]
+
+
 @pytest.mark.parametrize(("retardos", "carrera"), [
     ({}, False),                          # todas iguales
     ({"inv": 2}, False),                  # inversor = camino CLK→a→Qm (2 puertas): aún vale
@@ -1294,3 +1328,46 @@ def test_ampliacion_sin_decodificador_y_cuadrado_con_ancho_raro():
     for org in ("8 x 3", "2 x 3", "512 x 6"):        # ancho no potencia de 2 → no
         with pytest.raises(ValidationError):
             M.organizacion_cuadrada(org)
+
+
+def test_servicio_sincronizador():
+    from academic_core.application import digital_seq as Q
+    t = Q.sincronizador("0", "9.9, 30.5", "10", "5", "2", "0.5", "0.2")
+    r = MT.sincronizador_posibles(0, ["9.9", "30.5"], 10, 5, 2, "0.5", "0.2")
+    assert all(f"  {x}" in t.splitlines() for x in r.trayectorias)
+    assert "flancos: 1" in t and f"({len(r.trayectorias)})" in t and "Supuesto" in t
+    t1 = Q.sincronizador("0", "20", "10", "4", "1", "0", "0")
+    assert "metaestable en los flancos 2" in t1
+    assert "Ningún cambio" in Q.sincronizador("1", "", "10", "3", "1", "0.5", "0.2")
+    for mal in (("x", "", "10", "3", "1", "0", "0"), ("0", "", "10", "3", "dos", "0", "0")):
+        with pytest.raises(ValidationError):
+            Q.sincronizador(*mal)
+
+
+def test_d_maestro_esclavo_con_retardos():
+    """Versión rápida de tests/herramientas/rejilla_maestro_esclavo_d.py: el D maestro-esclavo
+    de puertas con retardos en el motor de DL-5. Con D estable lejos del flanco coincide con
+    el modelo de retardo nulo; las cotas de hold (h >= inv) y de setup (s >= asentamiento del
+    maestro − inv) bastan; y por debajo de ellas hay violaciones de verdad."""
+    import itertools
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "herramientas"))
+    import rejilla_maestro_esclavo_d as RD
+    secs = RD.secuencias(4)
+    todas = list(itertools.product((1, 2, 3), repeat=len(RD.PUERTAS)))
+    for k in random.Random(8).sample(todas, 40):
+        r = dict(zip(RD.PUERTAS, k, strict=True))
+        for ms in secs:
+            assert _d_ms_con_retardos(ms, 60, r) == [str(x["Q"]) for x in B.maestro_esclavo_d(ms)]
+            assert _d_ms_con_retardos(ms, 60, r, desfase_d=30 + RD.cota_hold(r)) == \
+                RD.referencia(ms, True)
+            assert _d_ms_con_retardos(ms, 60, r, desfase_d=30 - RD.cota_setup(r)) == \
+                RD.referencia(ms, False)
+    # violación de hold: el inversor de CLK tarda 3 y D cambia 1 después del flanco
+    assert any(_d_ms_con_retardos(ms, 60, {"inv": 3}, desfase_d=31) != RD.referencia(ms, True)
+               for ms in secs)
+    # violación de setup: maestro lento (3 por puerta) y D cambia 1 antes del flanco
+    lento = {"inv": 1, "invd": 3, "g1": 3, "g2": 3, "g3": 3, "g4": 3}
+    assert any(_d_ms_con_retardos(ms, 60, lento, desfase_d=29) != RD.referencia(ms, False)
+               for ms in secs)

@@ -721,6 +721,37 @@ def metaestabilidad(etapas: int, f_clk: str, f_dato: str, tpd: str, t_setup: str
     return "\n".join(lin)
 
 
+def sincronizador(inicial: str, cambios: str, periodo: str, flancos: str, etapas: str,
+                  t_setup: str, t_hold: str) -> str:
+    """Salidas posibles de un sincronizador (``META.sincronizador_posibles``) en texto.
+    ``cambios``: instantes separados por comas o espacios."""
+    def entero(v, que):
+        try:
+            return int(str(v).strip())
+        except ValueError:
+            raise _bad(f"{que}: un número entero") from None
+    cs = [c for c in cambios.replace(",", " ").split() if c]
+    r = META.sincronizador_posibles(entero(inicial, "valor inicial del dato"), cs, periodo,
+                                    entero(flancos, "flancos"), entero(etapas, "etapas"),
+                                    t_setup, t_hold)
+    lin = [f"Flancos en {', '.join(str(t) for t in r.flancos)}",
+           f"Dato justo antes de cada flanco (biestable ideal): {r.ideal}"]
+    if r.violaciones:
+        lin.append("Cambios dentro de la ventana de setup/hold en los flancos: "
+                   + ", ".join(str(k + 1) for k in r.violaciones))
+    else:
+        lin.append("Ningún cambio cae en la ventana de setup/hold.")
+    lin.append(f"Salidas posibles de la última etapa ({len(r.trayectorias)}):")
+    lin += [f"  {t}" for t in r.trayectorias]
+    if r.metaestable:
+        lin.append("Con una sola etapa la salida puede leerse metaestable en los flancos "
+                   + ", ".join(str(k + 1) for k in r.metaestable))
+    lin.append("Supuesto: la 1.ª etapa se resuelve (al valor viejo o al nuevo) antes de que la "
+               "siguiente la muestree; la probabilidad de que no ocurra la da el MTBF. "
+               "Todas las etapas empiezan a 0.")
+    return "\n".join(lin)
+
+
 def tablas_biestable(tipo: str) -> str:
     t = B.tipo_valido(tipo)
     pines = B.PINES[t]
