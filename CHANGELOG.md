@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b tercera vuelta: más casos oficiales y lectura conservadora
+
+- Memorias: dimensionado («4k × 8»), organización mínima, ampliación con chips más pequeños
+  (en ancho y en palabras, con decodificador) simulada con chips reales, y multiplexado de
+  direcciones. Latch SR con habilitación de cuatro NAND.
+- Contadores asíncronos: lectura conservadora (X donde un pulso estrecho deja de garantizar
+  el resultado, y en lo que depende de ello); también en el texto del servicio.
+- JK maestro-esclavo montado con retardos en el motor de DL-5: coincide con el de retardo
+  nulo salvo si el inversor de CLK es más lento que el camino del maestro (carrera).
+- Diálogos reales del editor de diagramas probados con el teclado.
+- Regla 11: 11 casos más de Kuphaldt (memorias, latches, registro universal, anillo, tiempos);
+  extractos de las cinco hojas archivados (CC BY 1.0) con SHA-256 y prueba de citas. 360 de
+  362 casos coinciden. El recuento de excluidos estaba mal (25 en vez de 29); ahora lo
+  comprueba la prueba de sincronía. Mutaciones: 16 de 16. Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b segunda vuelta: lo no demostrado
 
 - JK maestro-esclavo de puertas (disparo por pulso) con la captura de unos, contra la regla

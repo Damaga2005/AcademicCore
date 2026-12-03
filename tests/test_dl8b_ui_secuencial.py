@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 """DL-8b: interacción con ratón del editor de diagramas de estados y de los biestables del
 lienzo (PySide6 offscreen, pytest-qt). Los clics y arrastres pasan por los manejadores de
-eventos reales de los widgets; solo se sustituyen los diálogos modales (``QInputDialog`` y
-``prompt_form``) por respuestas fijas, porque offscreen no hay quien los conteste.
+eventos reales de los widgets. En unas pruebas los diálogos modales (``QInputDialog`` y
+``prompt_form``) se sustituyen por respuestas fijas; en las del final se abren de verdad y
+se rellenan con el teclado (Ctrl+A, texto, flechas, Intro, Escape) desde un temporizador.
 
 El resultado se comprueba convirtiendo el diagrama dibujado en FSM y comparándolo con la
 máquina esperada con ``fsm.distinguir`` (no con el propio widget).
@@ -203,3 +204,108 @@ def test_biestable_d_en_vivo_con_clics(page, qtbot):
     c.reiniciar_vivo()         # la historia vuelve a empezar con las entradas actuales
     assert q() == "0"          # (CLK = 1, sin flanco): Q en su valor inicial
     c.grab()
+
+
+# -- diálogos reales, rellenados con el teclado (sin sustituirlos) ------------------------
+
+def _cuando_haya_dialogo(qtbot, accion, intentos=200):
+    """Ejecuta ``accion(dialogo)`` en cuanto haya un diálogo modal abierto (el exec() de
+    los diálogos bloquea; el temporizador corre dentro de su bucle de eventos)."""
+    from PySide6.QtCore import QTimer
+    hecho = []
+
+    def mirar(n=intentos):
+        dlg = QApplication.activeModalWidget()
+        if dlg is None:
+            if n:
+                QTimer.singleShot(10, lambda: mirar(n - 1))
+            return
+        accion(dlg)
+        hecho.append(dlg)
+    QTimer.singleShot(0, mirar)
+    return hecho
+
+
+def _escribir(qtbot, campo, texto):
+    campo.setFocus()
+    qtbot.keyClick(campo, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    qtbot.keyClicks(campo, texto)
+
+
+def test_dialogo_de_estado_real_con_teclado(lienzo, qtbot):
+    from PySide6.QtWidgets import QComboBox, QLineEdit
+    w = lienzo
+    w.diagrama = SQ.diagrama_de_fsm(PL.detector_flanco("moore"))
+    vistos = {}
+
+    def rellenar(dlg):
+        campos = {c.accessibleName(): c for c in dlg.findChildren(QLineEdit)}
+        vistos["campos"] = sorted(campos)
+        _escribir(qtbot, campos["Nombre"], "ALTO")
+        combo = dlg.findChildren(QComboBox)[0]
+        vistos["opciones"] = [combo.itemText(i) for i in range(combo.count())]
+        combo.setFocus()
+        qtbot.keyClick(combo, Qt.Key.Key_Down)          # «No» → «Sí»
+        qtbot.keyClick(dlg, Qt.Key.Key_Return)         # botón por defecto: Aplicar
+    hecho = _cuando_haya_dialogo(qtbot, rellenar)
+    v = w.diagrama.estados["UNO"]
+    qtbot.mouseDClick(w, L, pos=QPoint(v["x"], v["y"]))
+    assert hecho, "no se abrió el diálogo"
+    assert vistos["opciones"] == ["No", "Sí"] and "Nombre" in vistos["campos"]
+    assert "ALTO" in w.diagrama.estados and w.diagrama.inicial == "ALTO"
+    m, diag = SQ.fsm_de_diagrama(w.diagrama)
+    # renombrar no cambia la máquina; el inicial pasa a ser el antiguo UNO
+    import dataclasses
+    plantilla_desde_uno = dataclasses.replace(PL.detector_flanco("moore"), inicial="UNO")
+    assert diag.bien_formada and F.distinguir(m, plantilla_desde_uno) is None
+    assert F.distinguir(m, PL.detector_flanco("moore")) is not None
+
+
+def test_dialogo_de_estado_cancelado_con_escape(lienzo, qtbot):
+    from PySide6.QtWidgets import QLineEdit
+    w = lienzo
+    w.diagrama = SQ.diagrama_de_fsm(PL.detector_flanco("moore"))
+    def foto():
+        return repr((w.diagrama.estados, w.diagrama.arcos, w.diagrama.inicial))
+    antes = foto()
+
+    def cancelar(dlg):
+        _escribir(qtbot, dlg.findChildren(QLineEdit)[0], "OTRO")
+        qtbot.keyClick(dlg, Qt.Key.Key_Escape)
+    hecho = _cuando_haya_dialogo(qtbot, cancelar)
+    v = w.diagrama.estados["UNO"]
+    qtbot.mouseDClick(w, L, pos=QPoint(v["x"], v["y"]))
+    assert hecho
+    assert foto() == antes and "OTRO" not in w.diagrama.estados
+
+
+def test_dialogos_de_arco_reales_con_teclado(lienzo, qtbot):
+    from PySide6.QtWidgets import QLineEdit
+    w = lienzo
+    w.diagrama = SQ.Diagrama(tipo="mealy", entradas=["A"], salidas=["Y"])
+    w.herramienta = "estado"
+    _clic(qtbot, w, 150, 200)
+    _clic(qtbot, w, 420, 200)
+    s0, s1 = list(w.diagrama.estados)
+    w.herramienta = "arco"
+    textos = []
+
+    def responder(valores):
+        it = iter(valores)
+
+        def una(dlg):
+            campo = dlg.findChildren(QLineEdit)[0]
+            textos.append(campo.text())                 # valor propuesto por el editor
+            _escribir(qtbot, campo, next(it))
+            qtbot.keyClick(campo, Qt.Key.Key_Return)
+        return una
+    for (o, d), (cond, sal) in zip(((s0, s0), (s0, s1), (s1, s0), (s1, s1)),
+                                   (("0", "0"), ("1", "1"), ("0", "0"), ("1", "0")),
+                                   strict=True):
+        r = responder([cond, sal])
+        _cuando_haya_dialogo(qtbot, lambda dlg, r=r: (r(dlg), _cuando_haya_dialogo(qtbot, r)))
+        for e in (o, d):
+            _clic(qtbot, w, w.diagrama.estados[e]["x"], w.diagrama.estados[e]["y"])
+    assert textos[:2] == ["-", "0"]                     # propuestas: indiferente y salida 0
+    m, diag = SQ.fsm_de_diagrama(w.diagrama)
+    assert diag.bien_formada and F.distinguir(m, PL.detector_flanco("mealy")) is None

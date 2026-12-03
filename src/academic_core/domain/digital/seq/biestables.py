@@ -16,8 +16,8 @@ Biestables por flanco con PRE' y CLR' activas a 0 (:func:`paso_asincrono`,
 :func:`simular_biestable`) y un D maestro-esclavo de puertas NAND (:func:`maestro_esclavo_d`).
 
 Latches (sensibles a nivel, sin retardos; las carreras y oscilaciones son de DL-5):
-SR con NOR (S = R = 1 → Q = Q' = 0, se marca), SR con NAND (entradas activas a 0) y D con
-habilitación G.
+SR con NOR (S = R = 1 → Q = Q' = 0, se marca), SR con NAND (entradas activas a 0), SR con
+habilitación E de cuatro NAND (:func:`latch_sr_habilitado`) y D con habilitación G.
 """
 
 from __future__ import annotations
@@ -115,6 +115,21 @@ def latch_sr_nand(s_n: int, r_n: int, q: int) -> tuple[int, int, bool]:
         return 1, 1, True
     nq = 1 if not s_n else 0 if not r_n else q
     return nq, 1 - nq, False
+
+
+def latch_sr_habilitado(e: int, s: int, r: int, q: int) -> tuple[int, int, bool]:
+    """Latch SR con habilitación de cuatro NAND (dos de entrada, S·E y R·E negadas, sobre un
+    latch S'R'), relajado a punto fijo desde Q = ``q``. Devuelve (Q, Q', prohibida): con
+    E = 1 y S = R = 1 las dos salidas quedan a 1 y se marca. Con E = 0 conserva."""
+    e, s, r, q = _bit(e, "E"), _bit(s, "S"), _bit(r, "R"), _bit(q, "Q")
+    sn, rn = _nand(s, e), _nand(r, e)
+
+    def f(st):
+        q2 = _nand(sn, st["Qn"])
+        return {"Q": q2, "Qn": _nand(rn, q2)}
+
+    st, _ = _relajar(f, {"Q": q, "Qn": 1 - q})
+    return st["Q"], st["Qn"], st["Q"] == st["Qn"]
 
 
 def latch_d(g: int, d: int, q: int) -> int:
@@ -254,7 +269,13 @@ def maestro_esclavo_jk(muestras, q0: int = 0) -> list[dict]:
 
     ``muestras``: (J, K, CLK) por instante; primero cambian J y K y luego CLK. Devuelve por
     muestra Qm, Q, Q' e iteraciones. Oráculo de las pruebas: la regla de captura de unos
-    escrita aparte (no estas puertas)."""
+    escrita aparte (no estas puertas).
+
+    Retardo nulo: las pruebas montan las mismas puertas en el motor de eventos de DL-5 y
+    coinciden con retardos iguales (y con el maestro más lento), pero **no** si el inversor
+    de CLK tarda más que el camino CLK → a → Qm (dos puertas): el maestro cambia al subir el
+    reloj y el esclavo, aún abierto, lo deja pasar (carrera por desfase del reloj). Este
+    modelo no ve esa carrera."""
     q0 = _bit(q0, "Q inicial")
     st = {"Qm": q0, "Qmn": 1 - q0, "Q": q0, "Qn": 1 - q0}
 

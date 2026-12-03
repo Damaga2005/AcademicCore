@@ -1864,6 +1864,9 @@ def test_catalogo_sincronizado():
     assert f"| Con soporte y coinciden | {len(soportados - DISCREPAN)} |" in text
     assert f"| Con soporte y discrepan | {len(DISCREPAN)} |" in text
     assert "| Sin soporte | 0 |" in text
+    seccion4 = text.split("\n## 4.", 1)[1].split("\n## 5.", 1)[0]
+    filas = [x for x in seccion4.splitlines() if x.startswith("| ") and not x.startswith("|---")]
+    assert f"| Excluidos (§4) | {len(filas) - 1} grupos |" in text      # sin la cabecera
 
 
 def test_el_oraculo_de_python_distingue_negaciones():

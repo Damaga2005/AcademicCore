@@ -8,9 +8,11 @@ Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
 - 2017, *Finite State Machines Worksheet* (L06) con respuestas manuscritas: ``W17FSM-*``.
 - 2017, *Sequential Logic Worksheet* (L05) con respuestas manuscritas: ``W17SEQ-*``.
 - 2009, Quiz 2 (solución): casos ``Q09B-*`` (cerradura P3b y P1.D).
-- T. R. Kuphaldt, hojas *Counters*, *Shift Registers* y *Flip-Flop Circuits* de All About
-  Circuits (CC BY 1.0, leídas el 2026-12-03): casos ``KUPH-*``. Muchas figuras son imágenes;
-  solo entran las preguntas cuyo circuito y respuesta se pueden fijar con el texto.
+- T. R. Kuphaldt, hojas *Counters*, *Shift Registers*, *Flip-Flop Circuits*, *Latch
+  Circuits* y *Memory Devices* de All About Circuits (CC BY 1.0, leídas el 2026-12-03):
+  casos ``KUPH-*``. Muchas figuras son imágenes; solo entran las preguntas cuyo circuito y
+  respuesta se pueden fijar con el texto. Los extractos usados están archivados en
+  ``docs/labs/fuentes/kuphaldt/`` (ver ``test_kuphaldt_citas_en_el_archivo``).
 
 Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
 esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 from decimal import Decimal as D
 from itertools import product
+from pathlib import Path
 
 import pytest
 
@@ -30,6 +33,7 @@ from academic_core.domain.digital.seq import biestables as BI
 from academic_core.domain.digital.seq import bloques as BL
 from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq import fsm as F
+from academic_core.domain.digital.seq import memorias as MEM
 from academic_core.domain.digital.seq import plantillas as PL
 from academic_core.domain.digital.seq import registros as RG
 from academic_core.domain.digital.seq import sintesis as S
@@ -596,6 +600,143 @@ def c_kuph_sr_q17():
     return 4, minimo
 
 
+# --- tercera vuelta: memorias, latches, registro universal, anillo, tiempos -------------
+
+def c_kuph_mem_q9():
+    # «4k × 8»: direcciones, bits totales, líneas de dirección y de datos
+    o = MEM.organizacion("4k × 8")
+    return (4096, 32768, 12, 8), (o.palabras, o.bits_totales, o.bits_dir, o.ancho)
+
+
+def c_kuph_mem_q10():
+    # 7500 caracteres ASCII, uno por byte (el «× 8» de la respuesta: el ancho es dato nuestro)
+    o = MEM.organizacion_para(7500, 8)
+    return ("8k × 8", 13), (o.texto(), o.bits_dir)
+
+
+def c_kuph_mem_q13():
+    # 4k × 4 con chips 1k × 4: cuatro chips, diez líneas comunes, decodificador 2 a 4 en A10, A11
+    a = MEM.ampliacion("1k × 4", "4k × 4")
+    return ((4, 10, "2 a 4", ("A10", "A11")),
+            (a.chips, len(a.lineas_comunes), a.decodificador, a.lineas_decodificador))
+
+
+def c_kuph_mem_q14():
+    # DRAM 16M × 1 con doce líneas: se usan dos veces, 12 de los 24 bits cada vez
+    r = MEM.multiplexado_direcciones(MEM.organizacion("16M × 1").palabras, 12)
+    return (24, 2, (12, 12)), (r["bits_direccion"], r["veces"], r["bits_por_vez"])
+
+
+def c_kuph_lat_q10():
+    # latch SR de NOR al encender (salidas sin valor dado) con S = R = 0: impredecible;
+    # con S = 1 deja de serlo. Motor de cinco valores (DL-5).
+    from academic_core.domain.digital.digital2.motor import (
+        Circuito,
+        Estimulo,
+        Puerta,
+        Simulador,
+    )
+    c = Circuito()
+    for r in ("s", "r", "q", "qn"):
+        c.red(r)
+    c.estimulo(Estimulo("es", "s", ((0, "0"), (10, "1"), (12, "0"))))
+    c.estimulo(Estimulo("er", "r", ((0, "0"),)))
+    c.puerta(Puerta("g1", "NOR", ("r", "qn"), "q", D(1), D(1)))
+    c.puerta(Puerta("g2", "NOR", ("s", "q"), "qn", D(1), D(1)))
+    tr = Simulador(c).ejecutar(30)
+
+    def leer(t):
+        v = tr.valor_en("q", t)
+        return v if v in ("0", "1") else "impredecible"
+    return ("impredecible", "1"), (leer(9), leer(30))
+
+
+def c_kuph_lat_q11():
+    # SR con habilitación: con E = 0 no hace caso de S ni de R
+    ignora = all(BI.latch_sr_habilitado(0, s_, r_, q)[0] == q
+                 for s_, r_, q in product((0, 1), repeat=3))
+    return True, ignora
+
+
+def c_kuph_lat_q17():
+    # D latches de muestreo: con la habilitación a 0 conservan el último valor válido
+    import random
+    rng = random.Random(17)
+    bien = True
+    for _ in range(200):
+        q, ultimo = 0, None
+        for _ in range(12):
+            g, d = rng.randint(0, 1), rng.randint(0, 1)
+            q = BI.latch_d(g, d, q)
+            if g:
+                ultimo = d
+            elif ultimo is not None and q != ultimo:
+                bien = False
+    return True, bien
+
+
+def c_kuph_lat_q26():
+    # transparente: habilitado, la salida sigue a la entrada en el acto
+    q, sigue = 0, True
+    for d in (1, 0, 0, 1, 1, 0, 1):
+        q = BI.latch_d(1, d, q)
+        sigue = sigue and q == d
+    return True, sigue
+
+
+def c_kuph_sr_q13():
+    # registro universal: entrada serie o paralelo, salida serie o paralelo (4 bits, motor)
+    c = RG.universal(4)                     # entradas S1 S0 R L I3…I0; salidas Y3…Y0
+
+    def comb(s1, s0, r=0, l_=0, v=0):
+        return (s1 << 7) | (s0 << 6) | (r << 5) | (l_ << 4) | v
+
+    def salida(cod):
+        return C.paso(c, cod, comb(0, 0))[1]
+    par_in = all(salida(C.paso(c, 0, comb(1, 1, v=v))[0]) == format(v, "04b") for v in range(16))
+    serie_in = serie_out = True
+    for bits in product((0, 1), repeat=4):
+        cod = 0
+        for b in bits:                       # derecha: entra por Q3 (R)
+            cod = C.paso(c, cod, comb(0, 1, r=b))[0]
+        serie_in &= salida(cod) == "".join(map(str, reversed(bits)))
+        v = int("".join(map(str, bits)), 2)
+        cod, sale = C.paso(c, 0, comb(1, 1, v=v))[0], []
+        for _ in range(4):                   # sale por Q0, primero el bit menos significativo
+            sale.append(int(salida(cod)[-1]))
+            cod = C.paso(c, cod, comb(0, 1))[0]
+        serie_out &= sale == [int(x) for x in reversed(format(v, "04b"))]
+    return ({"entrada serie": True, "entrada paralelo": True, "salida serie": True,
+             "salida paralelo": True},
+            {"entrada serie": serie_in, "entrada paralelo": par_in, "salida serie": serie_out,
+             "salida paralelo": par_in})
+
+
+def c_kuph_sr_q18():
+    # contador en anillo de diez: uno de diez en secuencia; lo difícil es el 1 inicial
+    # (desde todo ceros se queda en ceros)
+    c = BL.anillo(10)
+    estados = []
+    for _, _, _, sig in C.simular(c, [0] * 10):
+        estados.append(sig)
+    uno_de_diez = all(bin(e).count("1") == 1 for e in estados) and len(set(estados)) == 10
+    return (True, 0), (uno_de_diez, C.paso(c, 0, 0)[0])
+
+
+def c_kuph_ff_q22():
+    # FF1 → FF2 síncronos: el retardo de FF1 tiene que superar el hold de FF2, el reloj ser
+    # lo bastante lento para el setup, y el pulso de reloj lo bastante ancho.
+    def red(retardo, th, ts):
+        return T.crear_red([T.registro("FF1", retardo, retardo, ts, th),
+                            T.registro("FF2", retardo, retardo, ts, th)],
+                           ["X"], ["Y"], [("X", "FF1"), ("FF1", "FF2"), ("FF2", "Y")])
+    hold = (T.analizar(red(3, 2, 1)).hold_ok, T.analizar(red(1, 2, 1)).hold_ok)
+    setup = T.analizar(red(3, 0, 4)).periodo_minimo > T.analizar(red(3, 0, 1)).periodo_minimo
+    ancho = (bool(A.simular(A.contador(2), 10, 4, ancho_minimo=6).violaciones),
+             bool(A.simular(A.contador(2), 20, 4, ancho_minimo=6).violaciones))
+    return ((True, False), True, (True, False)), (hold, setup, ancho)
+
+
 CASOS = {
     "T07-P2B": c_t07_p2b, "T07-P2C": c_t07_p2c, "T07-P3A": c_t07_p3a, "T07-P3B": c_t07_p3b,
     "T07-P5B": c_t07_p5b, "T07-P6A": c_t07_p6a, "T07-P6B": c_t07_p6b, "T07-P7A": c_t07_p7a,
@@ -618,6 +759,11 @@ CASOS = {
     "KUPH-CNT-Q19": c_kuph_cnt_q19, "KUPH-CNT-Q20": c_kuph_cnt_q20,
     "KUPH-FF-Q10": c_kuph_ff_q10, "KUPH-FF-Q13": c_kuph_ff_q13, "KUPH-FF-Q21": c_kuph_ff_q21,
     "KUPH-FF-Q24": c_kuph_ff_q24, "KUPH-SR-Q16": c_kuph_sr_q16, "KUPH-SR-Q17": c_kuph_sr_q17,
+    "KUPH-MEM-Q9": c_kuph_mem_q9, "KUPH-MEM-Q10": c_kuph_mem_q10,
+    "KUPH-MEM-Q13": c_kuph_mem_q13, "KUPH-MEM-Q14": c_kuph_mem_q14,
+    "KUPH-LAT-Q10": c_kuph_lat_q10, "KUPH-LAT-Q11": c_kuph_lat_q11,
+    "KUPH-LAT-Q17": c_kuph_lat_q17, "KUPH-LAT-Q26": c_kuph_lat_q26,
+    "KUPH-SR-Q13": c_kuph_sr_q13, "KUPH-SR-Q18": c_kuph_sr_q18, "KUPH-FF-Q22": c_kuph_ff_q22,
 }
 DL8_IDS = list(CASOS)
 
@@ -632,3 +778,64 @@ def test_q09b_sin_tcd_de_rom_no_hay_periodo():
     """Con tcd de la ROM 0 el hold 0.5 + 0 ≥ 0.6 falla: el motor no inventa un periodo."""
     i = T.analizar(_q09b_red("0"))
     assert i.periodo_minimo is None and not i.hold_ok
+
+
+# Cada caso KUPH-* cita la respuesta oficial; la cita tiene que estar, literal, en el extracto
+# archivado (docs/labs/fuentes/kuphaldt/), y la pregunta citada, en el archivo de esa hoja.
+_FUENTES = Path(__file__).resolve().parents[1] / "docs" / "labs" / "fuentes" / "kuphaldt"
+CITAS_KUPH = {
+    "KUPH-CNT-Q10": ("counters", 10, "force the counter to zero (0000) or full count (1111)"),
+    "KUPH-CNT-Q18": ("counters", 18,
+                     "Four bit counter modulus = 16.\nEight bit counter modulus = 256."),
+    "KUPH-CNT-Q19": ("counters", 19, "a simple wire move (from output Q1 to Q0)"),
+    "KUPH-CNT-Q20": ("counters", 20, "Cascade two decade counters together, with a NAND gate to "
+                                     "decode when the output is equal to 60"),
+    "KUPH-FF-Q10": ("flip-flop-circuits", 10, "Set by making S high, R low, and E high."),
+    "KUPH-FF-Q13": ("flip-flop-circuits", 13, "Toggle by activating J and K simultaneously, and "
+                                              "clocking C."),
+    "KUPH-FF-Q21": ("flip-flop-circuits", 21, "fout = 120 Hz"),
+    "KUPH-FF-Q22": ("flip-flop-circuits", 22, "The propagation delay time of FF1 must also be "
+                                              "larger than the hold time of FF2."),
+    "KUPH-FF-Q24": ("flip-flop-circuits", 24, "the flip-flop must switch to the opposite state"),
+    "KUPH-SR-Q13": ("shift-registers", 13, "input data in either serial or parallel form, as well "
+                                           "as output data in either serial or parallel form"),
+    "KUPH-SR-Q16": ("shift-registers", 16, "one-half (or approximately one-half)"),
+    "KUPH-SR-Q17": ("shift-registers", 17, "continuously high for at least four clock pulses"),
+    "KUPH-SR-Q18": ("shift-registers", 18, "achieving the initial “high” state in the first bit"),
+    "KUPH-LAT-Q10": ("latch-circuits", 10, "The normal power-up state of a latch circuit is "
+                                           "unpredictable, so long as both the inputs are "
+                                           "inactive."),
+    "KUPH-LAT-Q11": ("latch-circuits", 11, "When the Enable input is low (0), the circuit ignores "
+                                           "the Set and Reset inputs"),
+    "KUPH-LAT-Q17": ("latch-circuits", 17,
+                     "holding that last valid input states on their Q outputs"),
+    "KUPH-LAT-Q26": ("latch-circuits", 26, "outputs immediately and asynchronously "
+                                           "(transparently) follow the input signal(s) when "
+                                           "enabled"),
+    "KUPH-MEM-Q9": ("memory-devices", 9, "There are 4096 addresses inside this ROM chip, for a "
+                                         "total of 32768 bits of data storage. This chip will have "
+                                         "twelve address bits and eight data bits."),
+    "KUPH-MEM-Q10": ("memory-devices", 10, "Ideal memory organization: 8k × 8, thirteen address "
+                                           "bits required."),
+    "KUPH-MEM-Q13": ("memory-devices", 13, "Use four memory chips: parallel the ten address lines"),
+    "KUPH-MEM-Q14": ("memory-devices", 14, "used twice to select any arbitrary address, bringing "
+                                           "in 12 bits worth of the 24-bit address at a time"),
+}
+
+
+def _pregunta(hoja: str, n: int) -> str:
+    texto = (_FUENTES / f"{hoja}.md").read_text(encoding="utf-8")
+    trozos = texto.split(f"## Question {n} (")
+    assert len(trozos) == 2, f"{hoja}: falta la pregunta {n}"
+    return trozos[1].split("\n## Question ")[0]
+
+
+def test_kuphaldt_citas_en_el_archivo():
+    kuph = {c for c in CASOS if c.startswith("KUPH-")}
+    assert kuph == set(CITAS_KUPH), kuph ^ set(CITAS_KUPH)
+    for cid, (hoja, n, cita) in CITAS_KUPH.items():
+        bloque = _pregunta(hoja, n)
+        respuesta = bloque.split("--- Respuesta (Reveal answer) ---", 1)
+        assert len(respuesta) == 2, cid
+        assert cita in respuesta[1], f"{cid}: la cita no está en la respuesta archivada"
+        assert "CC BY 1.0" in (_FUENTES / f"{hoja}.md").read_text(encoding="utf-8")

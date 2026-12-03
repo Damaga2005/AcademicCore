@@ -942,3 +942,214 @@ def test_aviso_de_pulso_estrecho_en_un_reloj_interno():
     un flanco para Q2 (reloj = Q1) con un pulso de 1."""
     s = A.simular(A.contador(3, modulo=6, tpd=1, tpd_clr=1), 20, 14, ancho_minimo=2)
     assert any(v.startswith("pulso de Q1 de 1") for v in s.violaciones)
+
+
+# -- tercera vuelta: dimensionado y ampliación de memorias, latch SR con habilitación -------
+
+@pytest.mark.parametrize(("texto", "palabras", "ancho"), [
+    ("4k × 8", 4096, 8), ("16M x 1", 1 << 24, 1), ("1024×4", 1024, 4), (" 2K*16 ", 2048, 16),
+    ("1G x 8", 1 << 30, 8), ("7500 x 8", 7500, 8)])
+def test_organizacion_lee_el_texto(texto, palabras, ancho):
+    o = M.organizacion(texto)
+    assert (o.palabras, o.ancho, o.bits_totales) == (palabras, ancho, palabras * ancho)
+    assert 2 ** o.bits_dir >= palabras and (o.bits_dir == 1 or 2 ** (o.bits_dir - 1) < palabras)
+    assert M.organizacion(o.texto()) == o
+
+
+@pytest.mark.parametrize("malo", ["4k", "x 8", "4k × 0", "4q × 8", "", "4k × 8 × 2", "0 x 4"])
+def test_organizacion_rechaza_texto_malo(malo):
+    with pytest.raises(ValidationError):
+        M.organizacion(malo)
+
+
+def test_organizacion_para_es_la_minima_potencia_de_dos():
+    for n in list(range(1, 300)) + [7500, 8192, 8193, (1 << 24) - 3]:
+        o = M.organizacion_para(n, 8)
+        p = o.palabras
+        if n == 1:                    # convenio: al menos una línea de dirección
+            assert p == 2
+            continue
+        assert p >= n and p & (p - 1) == 0 and p // 2 < n
+        assert o.bits_dir == p.bit_length() - 1
+
+
+@pytest.mark.parametrize(("chip", "objetivo"), [
+    ("1k x 4", "1k x 8"), ("1k x 4", "2k x 4"), ("1k x 4", "4k x 4"), ("16 x 2", "64 x 8"),
+    ("8 x 1", "8 x 1"), ("4 x 4", "32 x 12")])
+def test_memoria_ampliada_igual_que_una_ram_del_tamano_final(chip, objetivo):
+    rng = random.Random(hash((chip, objetivo)) & 0xFFFF)
+    mem = M.MemoriaAmpliada(chip, objetivo)
+    plan = mem.plan
+    ref = M.RAMAsincrona(plan.objetivo.bits_dir, plan.objetivo.ancho)
+    assert plan.chips == plan.en_paralelo * plan.bancos
+    assert plan.chips * plan.chip.bits_totales == plan.objetivo.bits_totales
+    for _ in range(400):
+        d = rng.randrange(plan.objetivo.palabras)
+        we = rng.random() < 0.5
+        dato = rng.randrange(1 << plan.objetivo.ancho) if we else None
+        antes = [[dict(c.mem) for c in banco] for banco in mem.chips]
+        assert mem.acceso(d, int(we), dato) == ref.acceso(d, int(we), dato)
+        # solo el banco de las direcciones altas tiene CS: los demás no cambian
+        assert mem.ultimo_cs == d // plan.chip.palabras
+        for b, banco in enumerate(mem.chips):
+            if b != mem.ultimo_cs:
+                assert [dict(c.mem) for c in banco] == antes[b]
+
+
+def test_ampliacion_imposible_o_mal_dada():
+    for chip, obj in (("1k x 4", "512 x 4"), ("1k x 4", "1k x 6"), ("1k x 8", "2k x 4"),
+                      ("1000 x 4", "4000 x 4")):
+        with pytest.raises(ValidationError):
+            M.ampliacion(chip, obj)
+    with pytest.raises(ValidationError):
+        M.MemoriaAmpliada("1M x 1", "2M x 1")          # 20 bits por chip: no se simula
+
+
+def test_multiplexado_de_direcciones():
+    for palabras in (2, 3, 1024, 4096, 1 << 20, 1 << 24, 5000):
+        for lineas in range(1, 26):
+            r = M.multiplexado_direcciones(palabras, lineas)
+            n = r["bits_direccion"]
+            assert 2 ** n >= palabras > 2 ** (n - 1) or (palabras == 2 and n == 1)
+            assert sum(r["bits_por_vez"]) == n and len(r["bits_por_vez"]) == r["veces"]
+            assert all(0 < b <= lineas for b in r["bits_por_vez"])
+            assert lineas * (r["veces"] - 1) < n <= lineas * r["veces"]
+
+
+def _sr_habilitado_regla(e, s, r, q):
+    if not e or (not s and not r):
+        return q, 1 - q, False
+    if s and r:
+        return 1, 1, True
+    return (1, 0, False) if s else (0, 1, False)
+
+
+def test_latch_sr_habilitado_contra_la_tabla():
+    for e, s, r, q in product((0, 1), repeat=4):
+        assert B.latch_sr_habilitado(e, s, r, q) == _sr_habilitado_regla(e, s, r, q)
+    with pytest.raises(ValidationError):
+        B.latch_sr_habilitado(2, 0, 0, 0)
+
+
+# -- lectura conservadora de los pulsos estrechos (X = no garantizado) ---------------------
+
+def test_sin_ancho_minimo_no_hay_inciertos():
+    for n, m in ((3, None), (3, 6), (4, 10)):
+        s = A.simular(A.contador(n, modulo=m), 20, 12)
+        assert s.inciertos == {} and s.asentados_x == s.asentados
+        assert len(s.t_asentados) == len(s.asentados)
+
+
+def test_modulo_con_borrado_estrecho_deja_de_estar_garantizado():
+    s = A.simular(A.contador(3, modulo=6), 20, 10, ancho_minimo=2)
+    t0 = min(s.inciertos.values())
+    assert set(s.inciertos) == {"Q0", "Q1", "Q2"}      # Q0 depende del CLR (Q2·Q1)
+    for ts, c, cx in zip(s.t_asentados, s.asentados, s.asentados_x, strict=True):
+        assert cx == (c if ts <= t0 else "XXX")
+    assert "X" not in "".join(s.asentados_x[:6]) and s.asentados_x[6:] == ["XXX"] * 5
+
+
+def test_incierto_solo_aguas_abajo():
+    # Q0 se borra a sí mismo enseguida (pulso de 1), Q1 lo usa de reloj; Q2 va aparte con CLK
+    bs = [A.biestable("Q0", "T", "CLK", {"T": "1"}, clr="Q0", tpd=1, tpd_clr=1),
+          A.biestable("Q1", "T", "Q0", {"T": "1"}, "desc", tpd=1),
+          A.biestable("Q2", "T", "CLK", {"T": "1"}, tpd=1)]
+    s = A.simular(bs, 20, 8, ancho_minimo=3)
+    assert set(s.inciertos) == {"Q0", "Q1"}
+    assert all(cx[2] == c[2] for c, cx in zip(s.asentados, s.asentados_x, strict=True))
+    assert any(cx[:2] == "XX" for cx in s.asentados_x)
+    # el mismo circuito sin mínimo: todo garantizado
+    assert A.simular(bs, 20, 8).asentados_x == A.simular(bs, 20, 8).asentados
+
+
+def test_inciertos_crecen_con_el_ancho_minimo():
+    for n, m in ((3, 5), (3, 6), (4, 9), (4, 10), (5, 20)):
+        bs = A.contador(n, modulo=m, tpd=1, tpd_clr=2)
+        previo = {}
+        for tw in (1, 2, 3, 5, 8, 11):
+            s = A.simular(bs, 22, 3 * m, ancho_minimo=tw)
+            assert set(previo) <= set(s.inciertos)
+            assert all(s.inciertos[k] <= v for k, v in previo.items())
+            for c, cx in zip(s.asentados, s.asentados_x, strict=True):
+                assert all(x in ("X", y) for x, y in zip(cx, c, strict=True))
+            previo = s.inciertos
+
+
+def test_semiperiodo_estrecho_todo_incierto_tras_el_primer_flanco():
+    s = A.simular(A.contador(3), 4, 6, ancho_minimo=3)
+    assert set(s.inciertos) == {"Q0", "Q1", "Q2"}
+    assert s.asentados_x[0] == s.asentados[0] and set("".join(s.asentados_x[1:])) == {"X"}
+
+
+def test_servicio_contador_lectura_conservadora():
+    from academic_core.application import digital_seq as SQ
+    texto, _ = SQ.contador_asincrono(3, "asc", 6, "1", "20", 10, "2")
+    assert "Lectura conservadora" in texto and "XXX" in texto
+    texto, _ = SQ.contador_asincrono(3, "asc", 6, "1", "20", 10, None)
+    assert "Lectura conservadora" not in texto
+
+
+# -- JK maestro-esclavo con retardos de puerta (motor de DL-5): dónde vale el retardo nulo -----
+
+def _jk_ms_con_retardos(muestras, T, retardos, q0=0):
+    """Las mismas ocho NAND (y el inversor de CLK) de ``maestro_esclavo_jk`` en el motor de
+    eventos, cada una con su retardo. J y K cambian al principio de cada muestra, CLK a la
+    mitad; Q se lee al final."""
+    from academic_core.domain.digital.digital2.motor import Circuito, Estimulo, Puerta, Simulador
+    c = Circuito()
+    ini = {"j": "U", "k": "U", "clk": "U", "nclk": 1, "a": 1, "b": 1, "qm": q0, "qmn": 1 - q0,
+           "c": 1 - q0, "d": q0, "q": q0, "qn": 1 - q0}
+    for n, v in ini.items():
+        c.red(n, str(v))
+    for nm, idx in (("j", 0), ("k", 1), ("clk", 2)):
+        cam = []
+        for i, m in enumerate(muestras):
+            if not cam or cam[-1][1] != str(m[idx]):
+                cam.append((D(T * i) + (D(T) / 2 if nm == "clk" and i else 0), str(m[idx])))
+        c.estimulo(Estimulo("e" + nm, nm, tuple(cam)))
+    puertas = (("inv", "NOT", ("clk",), "nclk"), ("ga", "NAND", ("j", "clk", "qn"), "a"),
+               ("gb", "NAND", ("k", "clk", "q"), "b"), ("gm", "NAND", ("a", "qmn"), "qm"),
+               ("gmn", "NAND", ("b", "qm"), "qmn"), ("gc", "NAND", ("qm", "nclk"), "c"),
+               ("gd", "NAND", ("qmn", "nclk"), "d"), ("gq", "NAND", ("c", "qn"), "q"),
+               ("gqn", "NAND", ("d", "q"), "qn"))
+    for pid, tipo, ent, sal in puertas:
+        r = D(retardos.get(pid, 1))
+        c.puerta(Puerta(pid, tipo, ent, sal, r, r))
+    tr = Simulador(c).ejecutar(T * len(muestras))
+    return [tr.valor_en("q", T * (i + 1) - D("0.5")) for i in range(len(muestras))]
+
+
+@pytest.mark.parametrize(("retardos", "carrera"), [
+    ({}, False),                          # todas iguales
+    ({"inv": 2}, False),                  # inversor = camino CLK→a→Qm (2 puertas): aún vale
+    ({"ga": 3, "gb": 3}, False),          # maestro lento: tampoco
+    ({"inv": 3}, True),                   # inversor más lento que ese camino: carrera
+])
+def test_jk_maestro_esclavo_con_retardos(retardos, carrera):
+    rng = random.Random(len(retardos) * 7 + sum(retardos.values()))
+    distintos = 0
+    for _ in range(80):
+        ms = [(0, 0, 0)]
+        for _ in range(10):
+            ms.append((rng.randint(0, 1), rng.randint(0, 1), 1 - ms[-1][2]))
+        nulo = [str(r["Q"]) for r in B.maestro_esclavo_jk(ms)]
+        distintos += nulo != _jk_ms_con_retardos(ms, 60, retardos)
+    # con el reloj del esclavo retrasado, el maestro cambia (CLK sube) y el cambio pasa al
+    # esclavo antes de que se cierre: el modelo de retardo nulo deja de valer
+    assert (distintos > 0) == carrera, distintos
+
+
+def test_incierto_por_reloj_interno_y_por_pines():
+    # Q1 sube después que Q0 y lo borra (CLR ancho: Q1 se queda a 1): Q0 da un pulso de 2
+    # que es el reloj de Q2 (incierto solo por eso); Q3 copia Q2 (incierto por sus pines).
+    bs = [A.biestable("Q0", "D", "CLK", {"D": "1"}, clr="Q1", tpd=1, tpd_clr=1),
+          A.biestable("Q1", "D", "CLK", {"D": "1"}, tpd=2),
+          A.biestable("Q2", "T", "Q0", {"T": "1"}, "desc", tpd=1),
+          A.biestable("Q3", "D", "CLK", {"D": "Q2"}, tpd=1)]
+    s = A.simular(bs, 20, 6, ancho_minimo=3)
+    assert any("pulso de Q0 de 2" in v for v in s.violaciones)
+    assert not any(v.startswith("CLR") for v in s.violaciones)
+    assert set(s.inciertos) == {"Q2", "Q3"}
+    assert all(cx[:2] == c[:2] for c, cx in zip(s.asentados, s.asentados_x, strict=True))
+    assert s.asentados_x[-1][2:] == "XX"
+    assert A.simular(bs, 20, 6, ancho_minimo=2).inciertos == {}

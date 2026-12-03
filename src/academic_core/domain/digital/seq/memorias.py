@@ -18,18 +18,39 @@ Convenios (declarados; los libros no coinciden en todos):
   (no se pierde ni inventa un dato en silencio). Banderas ``llena``/``vacia`` y ``cuenta``.
   En un mismo flanco con push y pop a la vez, primero sale y después entra (así funciona
   también llena).
+
+Dimensionado (sin simular, solo aritmética; admite hasta ``MAX_BITS_ORGANIZACION`` bits de
+dirección, así que vale para una DRAM de 16M × 1):
+
+- :func:`organizacion` lee «4k × 8» (k = 1024, M = 2²⁰, G = 2³⁰: el uso de las hojas de
+  datos, no el SI) y da palabras, bits totales, líneas de dirección y de datos.
+- :func:`organizacion_para` redondea un número de palabras a la potencia de dos siguiente
+  (no hay memorias de 7500 palabras). Convenio: al menos una línea de dirección, así que
+  una sola palabra da 2.
+- :func:`ampliacion` dice cómo hacer una memoria con chips más pequeños: chips en paralelo
+  para el **ancho** (las líneas de dirección y CS se comparten, los datos no) y bancos para
+  las **palabras** (direcciones bajas comunes, las altas a un decodificador que da un CS por
+  banco). Solo potencias de dos en las palabras (si no, el decodificador no reparte bien).
+- :class:`MemoriaAmpliada` monta ese plan con chips :class:`RAMAsincrona` y un decodificador
+  y se usa como una RAM: las pruebas la comparan con una sola RAM del tamaño final.
+- :func:`multiplexado_direcciones`: cuántas veces hay que usar ``lineas`` patillas para dar
+  una dirección completa (fila y columna de una DRAM).
 """
 
 from __future__ import annotations
 
+import re
 from collections import deque
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 from academic_core.domain.entities import DomainError
 from academic_core.errors import ValidationError
 
 MAX_BITS_DIR = 16
 MAX_ANCHO = 64
+MAX_BITS_ORGANIZACION = 40
+_SUFIJO = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
 
 
 def _bad(msg: str) -> ValidationError:
@@ -172,3 +193,131 @@ def ejecutar_fifo(profundidad: int, ancho: int, operaciones: Iterable[tuple]) ->
         out.append({"sale": s, "cuenta": f.cuenta, "llena": f.llena, "vacia": f.vacia,
                     "contenido": f.contenido()})
     return out
+
+
+# --- dimensionado y ampliación (sin simulación salvo MemoriaAmpliada) -------------------
+
+@dataclass(frozen=True)
+class Organizacion:
+    palabras: int
+    ancho: int
+
+    @property
+    def bits_dir(self) -> int:
+        """Líneas de dirección: las justas para ``palabras`` direcciones distintas."""
+        return max(1, (self.palabras - 1).bit_length())
+
+    @property
+    def bits_totales(self) -> int:
+        return self.palabras * self.ancho
+
+    def texto(self) -> str:
+        for suf in ("G", "M", "K"):
+            m = _SUFIJO[suf]
+            if self.palabras >= m and self.palabras % m == 0:
+                return f"{self.palabras // m}{suf.lower() if suf == 'K' else suf} × {self.ancho}"
+        return f"{self.palabras} × {self.ancho}"
+
+
+def _org(palabras, ancho) -> Organizacion:
+    palabras = _entero(palabras, 1, 1 << MAX_BITS_ORGANIZACION, "número de palabras")
+    return Organizacion(palabras, _entero(ancho, 1, MAX_ANCHO, "ancho"))
+
+
+def organizacion(texto) -> Organizacion:
+    """«4k × 8», «16M x 1», «1024×4» → :class:`Organizacion`."""
+    if isinstance(texto, Organizacion):
+        return texto
+    m = re.fullmatch(r"\s*(\d+)\s*([kKmMgG]?)\s*[x×X*]\s*(\d+)\s*", str(texto))
+    if not m:
+        raise _bad(f"organización «{texto}»: se espera palabras × ancho, p. ej. 4k × 8")
+    return _org(int(m.group(1)) * _SUFIJO[m.group(2).upper()], int(m.group(3)))
+
+
+def organizacion_para(palabras: int, ancho: int) -> Organizacion:
+    """La organización mínima (palabras en potencia de dos) que guarda ``palabras`` datos de
+    ``ancho`` bits."""
+    o = _org(palabras, ancho)
+    return Organizacion(1 << o.bits_dir, o.ancho)
+
+
+def _potencia_de_dos(x: int) -> bool:
+    return x & (x - 1) == 0
+
+
+@dataclass(frozen=True)
+class Ampliacion:
+    chip: Organizacion
+    objetivo: Organizacion
+    en_paralelo: int                 # chips por banco (ancho)
+    bancos: int                      # bancos (palabras)
+    lineas_comunes: tuple            # A0 … A(k−1), a todos los chips
+    lineas_decodificador: tuple      # direcciones altas, a la entrada del decodificador
+    datos_por_chip: tuple            # chip de cada banco → (bit menor, bit mayor) del dato
+
+    @property
+    def chips(self) -> int:
+        return self.en_paralelo * self.bancos
+
+    @property
+    def decodificador(self) -> str | None:
+        n = len(self.lineas_decodificador)
+        return f"{n} a {1 << n}" if n else None
+
+
+def ampliacion(chip, objetivo) -> Ampliacion:
+    ch, ob = organizacion(chip), organizacion(objetivo)
+    if not _potencia_de_dos(ch.palabras) or not _potencia_de_dos(ob.palabras):
+        raise _bad("las palabras del chip y de la memoria tienen que ser potencias de dos")
+    if ob.palabras < ch.palabras or ob.ancho < ch.ancho or ob.ancho % ch.ancho:
+        raise _bad(f"no se puede hacer {ob.texto()} con chips {ch.texto()}: hacen falta más "
+                   "palabras y un ancho múltiplo del del chip")
+    k, K = ch.bits_dir, ob.bits_dir if ob.palabras > 1 else 0
+    par = ob.ancho // ch.ancho
+    return Ampliacion(ch, ob, par, ob.palabras // ch.palabras,
+                      tuple(f"A{i}" for i in range(k)), tuple(f"A{i}" for i in range(k, K)),
+                      tuple((j * ch.ancho, (j + 1) * ch.ancho - 1) for j in range(par)))
+
+
+class MemoriaAmpliada:
+    """El plan de :func:`ampliacion` montado con chips :class:`RAMAsincrona`. Cada acceso pasa
+    por el decodificador (un solo banco con CS activo) y reparte el dato entre los chips del
+    banco. ``ultimo_cs`` dice qué banco se seleccionó en el último acceso."""
+
+    def __init__(self, chip, objetivo):
+        self.plan = ampliacion(chip, objetivo)
+        ch = self.plan.chip
+        if ch.bits_dir > MAX_BITS_DIR:
+            raise _bad(f"para simular, el chip puede tener como mucho {MAX_BITS_DIR} bits de "
+                       "dirección")
+        self.chips = [[RAMAsincrona(ch.bits_dir, ch.ancho) for _ in range(self.plan.en_paralelo)]
+                      for _ in range(self.plan.bancos)]
+        self.ultimo_cs: int | None = None
+
+    def acceso(self, d: int, we: int = 0, dato: int | None = None) -> int | None:
+        ob, ch = self.plan.objetivo, self.plan.chip
+        d = _entero(d, 0, ob.palabras - 1, "dirección")
+        if dato is not None:
+            dato = _entero(dato, 0, (1 << ob.ancho) - 1, "dato")
+        bajas = d & (ch.palabras - 1)
+        cs = d >> ch.bits_dir                     # salida activa del decodificador
+        self.ultimo_cs = cs
+        mascara = (1 << ch.ancho) - 1
+        trozos = []
+        for j, chip in enumerate(self.chips[cs]):
+            parte = None if dato is None else (dato >> (j * ch.ancho)) & mascara
+            trozos.append(chip.acceso(bajas, we, parte))
+        if any(t is None for t in trozos):
+            return None
+        return sum(t << (j * ch.ancho) for j, t in enumerate(trozos))
+
+
+def multiplexado_direcciones(palabras: int, lineas: int) -> dict:
+    """Una dirección de ``palabras`` posiciones dada por ``lineas`` patillas: bits de
+    dirección, veces que se usan las patillas y bits en cada vez (de mayor a menor peso)."""
+    o = _org(palabras, 1)
+    lineas = _entero(lineas, 1, MAX_BITS_ORGANIZACION, "líneas de dirección")
+    n = o.bits_dir
+    veces = -(-n // lineas)
+    reparto = [lineas] * (n // lineas) + ([n % lineas] if n % lineas else [])
+    return {"bits_direccion": n, "veces": veces, "bits_por_vez": tuple(reparto)}

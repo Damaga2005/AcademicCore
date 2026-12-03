@@ -282,20 +282,41 @@ archivada. Muchas figuras son imágenes sin texto alternativo; solo entran las p
 circuito queda fijado por el texto. Un intento de usar «31 Solved Problems» de Iowa State
 (CPRE 281) no fue posible: el servidor rechaza la descarga automática.
 
+Tercera vuelta (2026-12-03): se suman *Latch Circuits* (26 preguntas),
+<https://www.allaboutcircuits.com/worksheets/latch-circuits/>, y *Memory Devices* (18),
+<https://www.allaboutcircuits.com/worksheets/memory-devices/>, de la misma colección y
+licencia. Las cinco hojas se descargaron ese día y el texto de **todas** las preguntas usadas
+(las de la segunda vuelta también) está archivado, literal salvo espacios y sin figuras ni
+notas, en `docs/labs/fuentes/kuphaldt/` (lo permite CC BY 1.0 con atribución, que va en cada
+archivo). La prueba `test_kuphaldt_citas_en_el_archivo` exige que la cita de cada caso
+`KUPH-*` esté, literal, en la respuesta archivada de esa pregunta. Los SHA-256 son de los
+extractos (las páginas web cambian con la publicidad, así que el de su HTML no serviría):
+
+| Extracto | SHA-256 |
+|---|---|
+| `counters.md` | `5903a5ae154e62854dd4e8f0ae0ea08d4da7e382c7cccf79a83850b6e1767c34` |
+| `flip-flop-circuits.md` | `9339a13f73451d433d425acd5bffa20c40b8e8f68686d4326239713d8214947a` |
+| `latch-circuits.md` | `72255dcc5a89a483f230bbbd8fd2880928dfa068652defcfc596936d60e7e1f7` |
+| `memory-devices.md` | `d5a4d638d639dad4dd631212ecbd1b3c1a8a1d9f30417ec7adf411a8de4afd92` |
+| `shift-registers.md` | `07f63f4e0debc3ece8e88e5186901225861a03533b253a6fbfc16bd75d57b5a3` |
+
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
-## 2. Recuento (medido el 2026-12-02)
+## 2. Recuento (medido el 2026-12-03)
 
 Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py -q -p no:cacheprovider`
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 351 |
-| Con soporte y coinciden | 349 |
+| En el alcance | 362 |
+| Con soporte y coinciden | 360 |
 | Con soporte y discrepan | 2 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 25 grupos |
+| Excluidos (§4) | 30 grupos |
+
+Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
+tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -356,6 +377,16 @@ Uno
 **discrepa**: W17-P10-C (ver la nota bajo la tabla). Primera lectura errónea, corregida: en
 W17-P8 leí la puerta inferior del esquema como OR; la tabla oficial no coincidía y, al mirar
 de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato oficial).
+En la tercera vuelta (2026-12-03) entran 11 más de Kuphaldt: dimensionado de memorias (4k × 8;
+7500 caracteres → 8k × 8), ampliación de 1k × 4 a 4k × 4 con decodificador, multiplexado de
+direcciones de una DRAM de 16M × 1, el latch SR de NOR al encender (motor de cinco valores),
+el SR con habilitación, el latch D (muestreo y transparencia), el registro universal, el
+contador en anillo y las condiciones de tiempo de dos biestables síncronos. **Coinciden
+todos.** Matices: en MEM-Q10 el ancho 8 (un carácter por byte) lo ponemos nosotros (la
+pregunta dice «ASCII», que es de 7 bits; el «× 8» es de la respuesta), así que solo se valida
+la parte de direcciones; en FF-Q22 la respuesta habla de «propagation delay» y el motor usa
+el retardo de contaminación (tcd) para el hold; se toma tcd = tpd y se prueban valores a un
+lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «larger»).
 
 ## 3. Casos
 
@@ -714,6 +745,17 @@ de nuevo el dibujo, es una XOR (la lectura del esquema es nuestra, no un dato of
 | `KUPH-FF-Q24` | *Flip-Flop Circuits* p. 8, Q24 | D con D = Q' (inversor), en el lienzo → `evaluar_secuencial` | cambia de estado en cada pulso | 1 0 1 0 1 0 | DL-8b lienzo | coincide |
 | `KUPH-SR-Q16` | *Shift Registers* p. 6, Q16 | carga paralela de 4 bits y un desplazamiento a la derecha → `registros.desplazamiento(4, "PIPO")` | «one-half (or approximately one-half)» | ⌊v/2⌋ para los 16 valores | DL-8b registros | coincide |
 | `KUPH-SR-Q17` | *Shift Registers* p. 6, Q17 | antirrebote → `plantillas.antirrebote(4)` | la salida sube tras ≥ 4 pulsos seguidos con la entrada a 1 | 4 | DL-8b plantillas | coincide |
+| `KUPH-MEM-Q9` | Kuphaldt, *Memory Devices* p. 3, Q9 | «4k × 8» → `memorias.organizacion` | 4096 direcciones, 32768 bits, 12 bits de dirección y 8 de datos | 4096, 32768, 12, 8 | DL-8b memorias | coincide |
+| `KUPH-MEM-Q10` | *Memory Devices* p. 4, Q10 | 7500 caracteres de 8 bits → `memorias.organizacion_para` | «8k × 8, thirteen address bits» | 8k × 8, 13 | DL-8b memorias | coincide |
+| `KUPH-MEM-Q13` | *Memory Devices* p. 5, Q13 | 4k × 4 con chips 1k × 4 → `memorias.ampliacion` | cuatro chips, diez líneas de dirección en paralelo, decodificador 2 a 4 con A10 y A11 | 4, 10, «2 a 4», (A10, A11) | DL-8b memorias | coincide |
+| `KUPH-MEM-Q14` | *Memory Devices* p. 5, Q14 | DRAM 16M × 1 con 12 líneas → `memorias.multiplexado_direcciones` | las líneas se usan dos veces, 12 de los 24 bits cada vez | 24, 2, (12, 12) | DL-8b memorias | coincide |
+| `KUPH-LAT-Q10` | *Latch Circuits* p. 4, Q10 | latch SR de dos NOR sin valor inicial, S = R = 0 y luego S = 1 → motor de DL-5 | al encender, impredecible mientras las entradas estén inactivas | U (desconocido) y, tras S = 1, Q = 1 | DL-5 motor / DL-8b latches | coincide |
+| `KUPH-LAT-Q11` | *Latch Circuits* p. 4, Q11 | SR con habilitación → `biestables.latch_sr_habilitado` | con E = 0 no hace caso de S ni de R | Q conserva su valor en las 8 combinaciones | DL-8b latches | coincide |
+| `KUPH-LAT-Q17` | *Latch Circuits* p. 6, Q17 | latch D de muestreo → `biestables.latch_d` (200 secuencias) | con la habilitación a 0 conserva el último valor válido | conserva | DL-8b latches | coincide |
+| `KUPH-LAT-Q26` | *Latch Circuits* p. 9, Q26 | latch D habilitado → `biestables.latch_d` | la salida sigue a la entrada en el acto | Q = D en cada paso | DL-8b latches | coincide |
+| `KUPH-SR-Q13` | *Shift Registers* p. 5, Q13 | registro universal de 4 bits → `registros.universal` (carga, desplazamiento, lectura) | entrada serie o paralelo, salida serie o paralelo | las cuatro, comprobadas con los 16 valores | DL-8b registros | coincide |
+| `KUPH-SR-Q18` | *Shift Registers* p. 6, Q18 | contador en anillo de 10 → `bloques.anillo` | uno de diez en secuencia; lo difícil es el 1 inicial al encender | uno de diez; desde 0…0 se queda en 0…0 | DL-8b bloques | coincide |
+| `KUPH-FF-Q22` | *Flip-Flop Circuits* p. 8, Q22 | FF1 → FF2 síncronos → `temporizacion.analizar` y `asincrono.simular(ancho_minimo)` | retardo de FF1 > hold de FF2; reloj lento para el setup; pulso de reloj ancho | hold sí/no a cada lado; periodo mínimo crece con ts; aviso de semiperiodo estrecho | DL-8b temporización | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -761,6 +803,7 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 | Tut. 7 (2009) P1, P4, P5.C–D, P6.C–G | P1 y P6 son rompecabezas sobre dibujos o ROM parciales (respuesta = completar el dibujo); P4 pide longitudes de secuencias sobre un diagrama con arcos omitidos; P5.C–D son decisiones de diseño (qué hacer con los estados no usados) |
 | Hoja FSM 2017, P1.B y P5.B | completar un diagrama y una tabla a partir de pistas: la respuesta es la propia máquina (el motor no adivina el dibujo) |
 | Hoja FSM 2017, P7 (metaestabilidad) y tutorial 8 de 2009 | preguntas conceptuales de metaestabilidad y sincronizadores con respuesta en texto (fiabilidad sí/no, por qué). DL-8b calcula el MTBF con la fórmula de los libros, pero ninguna de estas fuentes trae un MTBF numérico que comparar |
+| Kuphaldt, *Latch Circuits* y *Memory Devices*, el resto | respuestas solo en imagen (tablas de verdad, cronogramas, montajes 1k × 8 y 2k × 4), preguntas de definición o de investigación («I’ll let you research»), averías, relés y elección de tecnología (EPROM, Flash) |
 | Kuphaldt, el resto de las tres hojas | respuestas solo en imagen (cronogramas, circuitos), preguntas de averías o de texto, y divisores (Counters Q21, Q34) cuyos módulos solo se deducen de la propia respuesta (sería tautológico). Q31–Q33 (sentido y sincronía de contadores de 2 bits) tienen respuesta en texto pero el circuito es una imagen sin describir |
 | 6.004 2009 quiz 2, 1.A–C, 2, 3.B (como dibujo) y 4 | 1.A setup de un latch de MUX (no hay latch de MUX laxo en el motor); 1.B–C y 4 son de segmentación (pipelines, otro tema); 2 es de fiabilidad con respuesta sí/no en texto. De 3.B entra la comparación de la máquina (Q09B-P3B), no el dibujo |
 | Hoja secuencial 2017, P3 | contador descendente con decrementador en cadena: el camino de la solución depende de la estructura interna del decrementador, que no se transcribió con seguridad |
@@ -785,10 +828,13 @@ la solución al pasar la mantisa a decimal; se cuenta como discrepancia y la pru
 
 - Casos de **exámenes**: desde DL-8b entra el quiz 2 de 2009 (7 casos); siguen faltando
   exámenes de otras fuentes (p. ej. de la universidad del usuario).
-- DL-8b **sin caso oficial** tras la segunda vuelta: frecuencia máxima de un contador de
+- DL-8b **sin caso oficial** tras la tercera vuelta: frecuencia máxima de un contador de
   rizado con tpd dados, estados transitorios con tiempos, maestro-esclavo de puertas (D y
-  JK), registro universal, RAM/ROM/FIFO, MTBF numérico y las plantillas de enunciado propio.
-  Contadores de rizado, preset/clear, desplazamiento y antirrebote sí tienen casos (Kuphaldt).
+  JK), el comportamiento de RAM/ROM/FIFO ciclo a ciclo, MTBF numérico, la lectura
+  conservadora de pulsos estrechos y las plantillas de enunciado propio. Contadores de
+  rizado, preset/clear, desplazamiento, antirrebote, registro universal (solo sus cuatro
+  modos de entrada/salida), anillo, latches y el dimensionado y la ampliación de memorias sí
+  tienen casos (Kuphaldt).
   Lo demás se valida solo con los oráculos internos de `tests/test_dl8b_secuencial.py`.
 - Ejercicios oficiales **con indiferentes** y respuesta impresa (la de Tut. 5 P3 no la trae).
 - **Testabilidad (fallos stuck-at, ATPG)**: no se ha encontrado un ejercicio oficial resuelto

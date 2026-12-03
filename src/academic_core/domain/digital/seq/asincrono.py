@@ -35,9 +35,19 @@ Avisos (no cambian la simulación, que sigue siendo binaria):
   garantizado** (puede borrar solo parte de los bits); aquí se aplica como si bastara y se
   marca en ``Simulacion.violaciones``.
 
-Lo que **no** modela: setup/hold de los pines respecto al reloj, metaestabilidad (que se
-trata aparte con el MTBF de ``metaestabilidad``), y cuál de los resultados posibles daría un
-pulso estrecho.
+Lectura conservadora (con ``ancho_minimo``; tampoco cambia la simulación): como el resultado
+de un pulso estrecho no está garantizado, el biestable que lo recibe (en una asíncrona o en
+su reloj) pasa a **incierto** desde el final del pulso, y también todo biestable que dependa
+de un incierto (por su reloj, sus pines o sus asíncronas), a la vez y para el resto de la
+simulación (no se recupera: es una cota, no un modelo del circuito). Con un semiperiodo de
+CLK menor que el mínimo, los biestables de CLK son inciertos desde el primer flanco.
+``Simulacion.inciertos`` da desde cuándo lo es cada uno y ``asentados_x`` las muestras con
+``X`` en los bits inciertos en ese instante. Lo que queda sin ``X`` sí está garantizado
+(bajo el modelo); lo que tiene ``X`` puede salir de cualquier manera.
+
+Lo que **no** modela: setup/hold de los pines respecto al reloj, la metaestabilidad como
+fenómeno (tiempo de resolución; se trata aparte con el MTBF de ``metaestabilidad``) y cuál
+de los resultados posibles daría un pulso estrecho (solo se marca como incierto).
 """
 
 from __future__ import annotations
@@ -132,6 +142,9 @@ class Simulacion:
     transitorios: list      # (t, código, duración) de los estados que duran menos que periodo/2
     sin_asentar: list = field(default_factory=list)   # (t, código) muestras en mitad del rizado
     violaciones: list = field(default_factory=list)   # textos: pulsos más estrechos que el mínimo
+    t_asentados: list = field(default_factory=list)   # instante de cada muestra de ``asentados``
+    inciertos: dict = field(default_factory=dict)     # biestable → desde cuándo es incierto
+    asentados_x: list = field(default_factory=list)   # ``asentados`` con X en los inciertos
 
 
 def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo=None
@@ -160,6 +173,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
     ultimo_cambio = {b.nombre: None for b in bs}
     desde_asinc: dict = {}
     sin_asentar, violaciones = [], []
+    golpes: list = []           # (t, biestable) que recibe un pulso estrecho
     val = {b.nombre: b.inicial for b in bs}
     val["CLK"] = 0
     fin = periodo * pulsos + medio
@@ -180,7 +194,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
     def codigo() -> str:
         return "".join(str(val[n]) for n in nombres)
 
-    eventos, estados, asentados = [], [(Decimal(0), codigo())], []
+    eventos, estados, asentados, t_asentados = [], [(Decimal(0), codigo())], [], []
     activa = {b.nombre: None for b in bs}
 
     def mirar_asincronas(t):
@@ -194,6 +208,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             if nueva != activa[b.nombre]:
                 vieja = activa[b.nombre]
                 if vieja and tw is not None and t - desde_asinc[b.nombre] < tw:
+                    golpes.append((t, b.nombre))
                     violaciones.append(f"{vieja} de {b.nombre} activa solo {t - desde_asinc[b.nombre]}"
                                        f" (desde t = {desde_asinc[b.nombre]}; mínimo {tw})")
                 desde_asinc[b.nombre] = t
@@ -215,6 +230,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             raise _bad(f"más de {MAX_EVENTOS} eventos (¿oscila?)")
         if any(x[2] == "CLK" and x[3] == 1 for x in lote):
             asentados.append(codigo())
+            t_asentados.append(t)
             if any(x[2] != "CLK" for x in lote) or any(x[2] != "CLK" for x in cola):
                 sin_asentar.append((t, codigo()))
         antes = {s: senal(s) for s in [b.reloj for b in bs]}
@@ -227,6 +243,7 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
                 if nombre in relojes_internos and tw is not None:
                     u = ultimo_cambio[nombre]
                     if u is not None and t - u < tw:
+                        golpes += [(t, b.nombre) for b in bs if b.reloj.rstrip("'") == nombre]
                         violaciones.append(f"pulso de {nombre} de {t - u} (desde t = {u}) usado como "
                                            f"reloj; mínimo {tw}")
                 if nombre != "CLK":
@@ -253,13 +270,45 @@ def simular(biestables: Iterable[BiestableA], periodo, pulsos: int, ancho_minimo
             programar(t + b.tpd, b.nombre, qn, f"flanco de {b.reloj}")
         mirar_asincronas(t)
     asentados.append(codigo())
+    t_asentados.append(fin)
     trans = []
     for (t0, c0), (t1, _) in zip(estados, estados[1:]):
         if t1 - t0 < medio:
             trans.append((t0, c0, t1 - t0))
     if tw is not None and medio < tw:
         violaciones.insert(0, f"semiperiodo de CLK {medio} menor que el ancho mínimo {tw}")
-    return Simulacion(nombres, eventos, estados, asentados, trans, sin_asentar, violaciones)
+        golpes += [(medio, b.nombre) for b in bs if b.reloj == "CLK" and pulsos]
+    inciertos = _inciertos(bs, golpes)
+    con_x = []
+    for ts, c in zip(t_asentados, asentados, strict=True):
+        con_x.append("".join("X" if nm in inciertos and inciertos[nm] < ts else ch
+                             for nm, ch in zip(nombres, c, strict=True)))
+    return Simulacion(nombres, eventos, estados, asentados, trans, sin_asentar, violaciones,
+                      t_asentados, inciertos, con_x)
+
+
+def _inciertos(bs: list, golpes: list) -> dict:
+    """Desde cuándo es incierto cada biestable: el primer pulso estrecho que recibe, o el
+    momento en que lo es algo de lo que depende (reloj, pines, asíncronas). Punto fijo."""
+    dep = {b.nombre: {b.reloj.rstrip("'")} - {"CLK"} for b in bs}
+    for b in bs:
+        for e in list(b.pines.values()) + [b.clr, b.pre]:
+            if e is not None:
+                dep[b.nombre] |= set(variables(e))
+        dep[b.nombre].discard(b.nombre)
+    desde: dict = {}
+    for t, nm in golpes:
+        if nm not in desde or t < desde[nm]:
+            desde[nm] = t
+    cambiado = True
+    while cambiado:
+        cambiado = False
+        for b in bs:
+            ts = [desde[d] for d in dep[b.nombre] if d in desde]
+            if ts and (b.nombre not in desde or min(ts) < desde[b.nombre]):
+                desde[b.nombre] = min(ts)
+                cambiado = True
+    return desde
 
 
 def _previo(nombre, cambios, val) -> int:

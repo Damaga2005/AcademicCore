@@ -629,6 +629,8 @@ def contador_asincrono(n: int, sentido: str = "asc", modulo: int | None = None, 
         lin.append(f"⚠ {len(sim.violaciones)} pulsos más estrechos que el mínimo (el resultado real "
                    "no está garantizado):")
         lin += [f"  {v}" for v in sim.violaciones[:20]]
+        lin.append("Lectura conservadora (X = no garantizado tras un pulso estrecho): "
+                   + " ".join(c if "X" in c else str(int(c, 2)) for c in sim.asentados_x))
     lin.append("Cambios: " + "; ".join(f"t={e.t} {e.nombre}={e.valor}" for e in sim.eventos[:60]
                                         if e.nombre != "CLK"))
     senales = [("CLK", [(e.t, e.valor) for e in sim.eventos if e.nombre == "CLK"])]
