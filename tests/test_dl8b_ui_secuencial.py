@@ -368,3 +368,55 @@ def test_bloque_de_temporizacion_en_la_pestana(qtbot):
     qtbot.keyClicks(vista.temp_red, "reg R tcd=1")
     qtbot.mouseClick(boton, L)
     assert vista.bloq_txt.toPlainText().startswith("✘")
+
+
+def test_temporizacion_con_fases_tcd_y_lienzo_en_la_pestana(qtbot):
+    from PySide6.QtWidgets import QPushButton
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    clk = d.add_input(0, 0)
+    f = d.add_gate("DFF", 60, 0)
+    g = d.add_gate("NOT", 120, 0)
+    d.connect(clk, f, 1)
+    d.connect(f, g, 0)
+    d.connect(g, f, 0)
+    vista = V.DigitalSeqView(diseno=lambda: d)
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+
+    def boton(texto):
+        return next(b for b in vista.findChildren(QPushButton) if b.text() == texto)
+
+    _escribir(qtbot, vista.temp_tcd, "C")
+    qtbot.mouseClick(boton("Temporización: periodo mínimo, setup/hold y desfase"), L)
+    assert "tcd mínimo de C para cumplir todos los hold: 0" in vista.bloq_txt.toPlainText()
+    qtbot.mouseClick(boton("Cargar ejemplo de dos fases con latches"), L)
+    vista.temp_tcd.clear()
+    qtbot.mouseClick(boton("Temporización: periodo mínimo, setup/hold y desfase"), L)
+    texto = vista.bloq_txt.toPlainText()
+    assert "Latch L2: préstamo de tiempo 5" in texto and "18, cumple" in texto
+    qtbot.mouseClick(boton("Temporización del circuito del lienzo"), L)
+    texto = vista.bloq_txt.toPlainText()
+    assert "Red leída del lienzo" in texto and "holgura 17 ✔" in texto     # 20 − (1 + 1 + 1)
+    _escribir(qtbot, vista.temp_lienzo["periodo"], "0")
+    qtbot.mouseClick(boton("Temporización del circuito del lienzo"), L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")
+    sin = V.DigitalSeqView()
+    qtbot.addWidget(sin)
+    assert not sin.b_temp_lienzo.isEnabled()
+
+
+def test_ventana_del_maestro_esclavo_en_la_pestana(qtbot):
+    from PySide6.QtWidgets import QPushButton
+    vista = V.DigitalSeqView()
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    boton = next(b for b in vista.findChildren(QPushButton)
+                 if b.text() == "Maestro-esclavo: setup y hold mínimos exactos")
+    qtbot.mouseClick(boton, L)
+    assert "Hold necesario: h > 1 (cota suficiente: 3)" in vista.bloq_txt.toPlainText()
+    _escribir(qtbot, vista.ms_retardos, "inv=-1")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")

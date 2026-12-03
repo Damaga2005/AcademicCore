@@ -1126,37 +1126,11 @@ def _jk_ms_con_retardos(muestras, T, retardos, q0=0):
 
 
 def _d_ms_con_retardos(muestras, T, retardos, q0=0, desfase_d=0):
-    """Las puertas de ``maestro_esclavo_d`` (inversor de CLK, inversor de D y dos latches D de
-    cuatro NAND) en el motor de eventos, cada una con su retardo. D cambia en
-    ``T·i + desfase_d`` y CLK a la mitad de cada muestra; Q se lee al final."""
-    from academic_core.domain.digital.digital2.motor import (
-        Circuito,
-        Estimulo,
-        Puerta,
-        Simulador,
-    )
-    c = Circuito()
-    ini = {"d": "U", "clk": "U", "nclk": 1, "dn": "U", "sm": 1, "rm": 1, "qm": q0,
-           "qmn": 1 - q0, "ss": 1, "rs": 1, "q": q0, "qn": 1 - q0}
-    for n, v in ini.items():
-        c.red(n, str(v))
-    for nm, idx in (("d", 0), ("clk", 1)):
-        cam = []
-        for i, m in enumerate(muestras):
-            if not cam or cam[-1][1] != str(m[idx]):
-                off = (D(T) / 2 if nm == "clk" else D(desfase_d)) if i else 0
-                cam.append((D(T * i) + off, str(m[idx])))
-        c.estimulo(Estimulo("e" + nm, nm, tuple(cam)))
-    puertas = (("inv", "NOT", ("clk",), "nclk"), ("invd", "NOT", ("d",), "dn"),
-               ("g1", "NAND", ("d", "nclk"), "sm"), ("g2", "NAND", ("dn", "nclk"), "rm"),
-               ("g3", "NAND", ("sm", "qmn"), "qm"), ("g4", "NAND", ("rm", "qm"), "qmn"),
-               ("g5", "NAND", ("qm", "clk"), "ss"), ("g6", "NAND", ("qmn", "clk"), "rs"),
-               ("g7", "NAND", ("ss", "qn"), "q"), ("g8", "NAND", ("rs", "q"), "qn"))
-    for pid, tipo, ent, sal in puertas:
-        r = D(retardos.get(pid, 1))
-        c.puerta(Puerta(pid, tipo, ent, sal, r, r))
-    tr = Simulador(c).ejecutar(T * len(muestras))
-    return [tr.valor_en("q", T * (i + 1) - D("0.5")) for i in range(len(muestras))]
+    """Las puertas de ``maestro_esclavo_d`` en el motor de eventos, cada una con su retardo
+    (``seq.maestro_esclavo.simular``). D cambia en ``T·i + desfase_d`` y CLK a la mitad de cada
+    muestra; Q se lee al final."""
+    from academic_core.domain.digital.seq.maestro_esclavo import simular
+    return simular(muestras, T, retardos, q0, desfase_d)
 
 
 @pytest.mark.parametrize(("retardos", "carrera"), [
@@ -1690,3 +1664,158 @@ def test_servicio_temporizacion_bordes_exactos():
     assert "Periodo mínimo: 7 " in t and "Con T = 7: setup se cumple (holgura 0)" in t
     assert "A→A: holgura 0 ✔" in t and "que otro): 0 (hold 0, setup 0)" in t
     assert "Negativo" not in t
+
+
+def test_servicio_temporizacion_con_fases_y_tcd_minimo():
+    from academic_core.application import digital_seq as Q
+    t = Q.temporizacion(Q._EJEMPLO_DOS_FASES, "40")
+    assert "Periodo T = 40 (fases escaladas" in t and "P1: sube en 0, baja en 18" in t
+    assert "(captura 1 periodo(s) después)" in t and "(captura en el mismo periodo)" in t
+    t = Q.temporizacion(Q._EJEMPLO_DOS_FASES, "17")
+    assert "✘ no hay solución" in t
+    # biestable de bajada y captura «antes»: latch que cierra pasado T
+    t = Q.temporizacion("reloj P periodo=10 subida=6 bajada=2\nentradas: E\n"
+                        "ff A tcd=0 tpd=1 ts=0 th=0 reloj=P flanco=desc\n"
+                        "latch L tcd=0 tpd=1 tcdq=0 tpdq=1 ts=0 th=0 reloj=P nivel=alto\n"
+                        "E -> A\nA -> L")
+    assert "A→L: holgura" in t and "(captura en el mismo periodo)" in t
+    t = Q.temporizacion("reloj P periodo=10 subida=0 bajada=5\nentradas: E\n"
+                        "ff A tcd=0 tpd=1 ts=1 th=9 reloj=P\nff B tcd=0 tpd=1 ts=1 th=9 reloj=P\n"
+                        "E -> A\nA -> B")
+    assert "No cumple: fallan: A→B" in t and "Periodo mínimo: no hay" in t
+    t = Q.temporizacion(Q._EJEMPLO_TEMPORIZACION, "", "R1")
+    assert "tcd mínimo de R1 para cumplir todos los hold: 0" in t
+    t = Q.temporizacion("entradas: E\nreg A tcd=0 tpd=1 ts=1 th=3\nreg B tcd=0 tpd=1 ts=1 th=3\n"
+                        "comb X tcd=1 tpd=1\nE -> A\nA -> X\nX -> B", "", "X")
+    assert "tcd mínimo de X para cumplir todos los hold: 3" in t
+    t = Q.temporizacion("entradas: E\nreg A tcd=0 tpd=1 ts=1 th=3\nreg B tcd=0 tpd=1 ts=1 th=3\n"
+                        "comb X tcd=1 tpd=1\nE -> A, X\nA -> B\nX -> B", "", "X")
+    assert "ninguno basta" in t
+
+
+@pytest.mark.parametrize(("texto", "periodo", "tcd", "trozo"), [
+    ("reloj P periodo=10 subida=0 bajada=5\nreg R tcd=1 tpd=1 ts=1 th=1", "", "", "usa «ff»"),
+    ("reloj P periodo=10 subida=0", "", "", "necesita periodo, subida, bajada"),
+    ("ff F tcd=1 tpd=1 ts=1 th=1 reloj=P color=rojo", "", "", "opcionalmente flanco"),
+    ("latch L tcd=1", "", "", "opcionalmente nivel"),
+    ("reloj P periodo=10 subida=0 bajada=5\nhola", "", "", "no se entiende"),
+    ("reloj P periodo=10 subida=0 bajada=5\nff F tcd", "", "", "clave=valor"),
+    ("reloj P periodo=10 subida=0 bajada=5\n -> F", "", "", "ORIGEN -> DESTINO"),
+    ("reloj P periodo=10 subida=0 bajada=10", "", "", "línea 1: P: subida y bajada"),
+    (_EJEMPLO := "reloj P periodo=10 subida=0 bajada=5\nentradas: E\nsalidas: Y\n"
+     "ff F tcd=0 tpd=1 ts=1 th=0 reloj=P\nE -> F", "x", "", "periodo: un número"),
+    (_EJEMPLO, "-1", "", "positivo"),
+    (_EJEMPLO, "", "F", "solo está para la red de un reloj"),
+    ("entradas: E\nreg R tcd=1 tpd=2 ts=1 th=1\nE -> R", "", "Z", "componente desconocido"),
+])
+def test_servicio_temporizacion_con_fases_errores(texto, periodo, tcd, trozo):
+    from academic_core.application import digital_seq as Q
+    with pytest.raises(ValidationError, match=trozo):
+        Q.temporizacion(texto, periodo, tcd)
+
+
+# -- ventana exacta del D maestro-esclavo de puertas (novena vuelta) ----------------------------
+
+def _captura_en(r, x, despues, semi=None):
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    semi = Fr(200) if semi is None else semi        # 200: otro semiperiodo que el de la función
+    return all(ME._captura(ME._retardos(r), q0, d0, Fr(x), despues, semi)
+               for q0 in (0, 1) for d0 in (0, 1))
+
+
+def test_ventana_exacta_fuera_de_la_rejilla_y_por_debajo():
+    """Puntos que no son de la rejilla (comprueban la constancia por tramos) y el tramo
+    inmediatamente por debajo del mínimo cuando este es incluido."""
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    rng = random.Random(15)
+    for _ in range(25):
+        r = {p: rng.randint(1, 3) for p in ME.PUERTAS}
+        v = ME.ventana_d_maestro_esclavo(r)
+        assert v.paso == 1 and v.setup <= v.cota_setup and v.hold <= v.cota_hold
+        for nombre, despues in (("setup", False), ("hold", True)):
+            m, incl = getattr(v, nombre), getattr(v, nombre + "_incluido")
+            for _ in range(4):                   # por encima: siempre bien
+                x = m + Fr(rng.randint(1, 997), 1000) * (v.maximo - m)
+                assert _captura_en(r, x, despues), (r, nombre, x)
+            if incl and m > 0:                   # (m − G, m): todo mal
+                assert not _captura_en(r, m - Fr(rng.randint(1, 999), 1000), despues)
+            if not incl and (m > 0 or despues):  # en m exacto, mal con el semiperiodo de la función
+                assert not _captura_en(r, m, despues, ME.semiperiodo(r))
+
+
+def test_ventana_exacta_escala_con_los_retardos_y_contra_cotas():
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    rng = random.Random(16)
+    for _ in range(15):
+        r = {p: rng.randint(1, 3) for p in ME.PUERTAS}
+        v = ME.ventana_d_maestro_esclavo(r)
+        for c in (2, Fr(1, 2)):
+            w = ME.ventana_d_maestro_esclavo({p: x * c for p, x in r.items()})
+            assert (w.setup, w.setup_incluido, w.hold, w.hold_incluido) == \
+                   (v.setup * c, v.setup_incluido, v.hold * c, v.hold_incluido)
+            assert w.paso == v.paso * c
+
+
+def test_ventana_exacta_casos_y_errores():
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    v = ME.ventana_d_maestro_esclavo()
+    assert (v.setup, v.setup_incluido, v.hold, v.hold_incluido) == (1, False, 0, False)
+    assert (v.cota_setup, v.cota_hold, v.maximo) == (3, 1, 10)
+    v = ME.ventana_d_maestro_esclavo({"inv": "0.5", "g3": "1.5"})
+    assert v.paso == Fr(1, 2) and (v.setup, v.setup_incluido) == (2, True)
+    for mal, trozo in (({"g9": 1}, "puerta desconocida"), ({"inv": 0}, "positivo"),
+                       ({"inv": 1.5}, "número exacto"), ({"inv": "x"}, "no es un número")):
+        with pytest.raises(ValidationError, match=trozo):
+            ME.ventana_d_maestro_esclavo(mal)
+    with pytest.raises(ValidationError, match="máximo"):
+        ME.ventana_d_maestro_esclavo({}, 0)
+    with pytest.raises(ValidationError, match="sube el máximo"):
+        ME.ventana_d_maestro_esclavo({"invd": 3, "g1": 3, "g2": 3, "g3": 3, "g4": 3}, 2)
+
+
+def test_ventana_exacta_el_empate_depende_del_orden_de_sucesos():
+    """En el punto exacto de la rejilla (sucesos simultáneos) el resultado puede cambiar con el
+    semiperiodo: por eso la función lo declara «> kG» y no lo cuenta como garantizado."""
+    from fractions import Fraction as Fr
+
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    r = {"inv": 3, "invd": 2, "g1": 2, "g2": 2, "g3": 2, "g4": 2, "g5": 1, "g6": 2, "g7": 2,
+         "g8": 1}
+    v = ME.ventana_d_maestro_esclavo(r)
+    assert (v.setup, v.setup_incluido) == (1, False)
+    assert not _captura_en(r, 1, False, ME.semiperiodo(r)) and _captura_en(r, 1, False, Fr(200))
+    assert _captura_en(r, Fr(3, 2), False, ME.semiperiodo(r)) and _captura_en(r, Fr(3, 2), False)
+
+
+def test_servicio_ventana_maestro_esclavo():
+    from academic_core.application import digital_seq as Q
+    t = Q.ventana_maestro_esclavo("inv=3 g1=2")
+    assert "Setup necesario: s > 0 (cota suficiente: 1)" in t
+    assert "Hold necesario: h > 1 (cota suficiente: 3)" in t
+    t = Q.ventana_maestro_esclavo("inv=0.5, g3=1.5")
+    assert "s ≥ 2" in t and "paso 0.25" in t
+    for mal, trozo in (("inv", "PUERTA=retardo"), ("g9=1", "puerta desconocida"),
+                       ("inv=0", "positivo")):
+        with pytest.raises(ValidationError, match=trozo):
+            Q.ventana_maestro_esclavo(mal)
+
+
+def test_ventana_exacta_necesita_los_contextos_con_q_anterior_a_1():
+    # Con estos retardos solo los contextos con Q anterior = 1 fallan en s = 3: el mínimo
+    # exacto es «> 3» (con solo Q = 0 saldría «≥ 3»)
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    r = {"inv": 1, "invd": 2, "g1": 1, "g2": 1, "g3": 2, "g4": 2, "g5": 2, "g6": 1, "g7": 1,
+         "g8": 3}
+    v = ME.ventana_d_maestro_esclavo(r)
+    assert (v.setup, v.setup_incluido) == (3, False)
+    R, semi = ME._retardos(r), ME.semiperiodo(r)
+    assert all(ME._captura(R, 0, d0, 3, False, semi) for d0 in (0, 1))
+    assert not all(ME._captura(R, 1, d0, 3, False, semi) for d0 in (0, 1))

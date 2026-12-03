@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b novena vuelta: fases de reloj, latches, lienzo y ventana exacta
+
+- `seq/sta.py`: temporización con varias fases de un mismo periodo, biestables de bajada y
+  latches con préstamo de tiempo (punto fijo); periodo mínimo por bisección exacta. Contra
+  `temporizacion` (un reloj), un recorrido desenrollado en tiempo absoluto, las fórmulas de
+  dos fases de Harris y, para la red leída del lienzo, el motor de eventos de DL-5.
+- Pestaña: `tcd_minimo`, ejemplo de dos fases, «Temporización del circuito del lienzo» y
+  ventana exacta del D maestro-esclavo (`seq/maestro_esclavo.py`: 4 contextos, rejilla G/2).
+- Rejilla exhaustiva: la ventana exacta nunca supera las cotas; sin fórmula cerrada.
+- Mutaciones 20 de 20. Sin caso oficial de latches (fuente con inicio de sesión). Sin CI.
+
 ## 2026-12-03 - Diseño Digital, DL-8b octava vuelta: temporización síncrona en la pestaña
 
 - Servicio `digital_seq.temporizacion` y bloque en la pestaña «Secuencial»: red escrita en

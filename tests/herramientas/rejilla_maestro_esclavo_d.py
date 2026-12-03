@@ -23,6 +23,10 @@ puntos de la rejilla hasta la cota capturan bien. Es una cota inferior del requi
 (solo se miran esas secuencias y esos puntos), así que ``cota − mínimo`` mide cuánto margen
 de más puede dar la cota, no cuánto da con certeza.
 
+Con ``--exactos [fichero.csv]`` calcula la **ventana exacta** de cada asignación
+(``seq.maestro_esclavo.ventana_d_maestro_esclavo``, barriendo hasta la mayor cota + 1) y
+reparte cota − mínimo exacto; con fichero, guarda una fila por asignación.
+
 No es una prueba de pytest (tarda minutos). El resultado está en DIGITAL_DL8_MATRIX.
 """
 
@@ -131,6 +135,33 @@ def main_minimos(n_sec: int) -> None:
     print("setup: cota − mínimo empírico →", dict(sorted(gs.items())))
 
 
+def exacta(k: tuple) -> tuple:
+    from academic_core.domain.digital.seq import maestro_esclavo as ME
+    r = dict(zip(PUERTAS, k, strict=True))
+    tope = max(cota_hold(r), cota_setup(r)) + 1
+    v = ME.ventana_d_maestro_esclavo(r, tope)
+    return k, v
+
+
+def main_exactos(fichero: str | None) -> None:
+    from collections import Counter
+    combos = list(itertools.product((1, 2, 3), repeat=len(PUERTAS)))
+    gh, gs, filas = Counter(), Counter(), []
+    with Pool(4) as pool:
+        for k, v in pool.imap_unordered(exacta, combos, chunksize=64):
+            assert v.setup <= v.cota_setup and v.hold <= v.cota_hold, (k, v)
+            gh[(v.cota_hold - v.hold, v.hold_incluido)] += 1
+            gs[(v.cota_setup - v.setup, v.setup_incluido)] += 1
+            filas.append((*k, v.setup, int(v.setup_incluido), v.hold, int(v.hold_incluido)))
+    print(f"asignaciones: {len(combos)}; ventana exacta (4 contextos, paso G/2)")
+    print("hold: (cota − mínimo, incluido) →", dict(sorted(gh.items())))
+    print("setup: (cota − mínimo, incluido) →", dict(sorted(gs.items())))
+    if fichero:
+        with open(fichero, "w") as f:
+            f.write(",".join(PUERTAS) + ",setup,setup_incluido,hold,hold_incluido\n")
+            f.writelines(",".join(str(x) for x in fila) + "\n" for fila in sorted(filas))
+
+
 def main(n_sec: int = 6) -> None:
     combos = list(itertools.product((1, 2, 3), repeat=len(PUERTAS)))
     malos = {"estable": [], "hold": [], "setup": []}
@@ -148,4 +179,8 @@ def main(n_sec: int = 6) -> None:
 
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 6
-    (main_minimos if "--minimos" in sys.argv else main)(n)
+    if "--exactos" in sys.argv:
+        i = sys.argv.index("--exactos")
+        main_exactos(sys.argv[i + 1] if len(sys.argv) > i + 1 else None)
+    else:
+        (main_minimos if "--minimos" in sys.argv else main)(n)

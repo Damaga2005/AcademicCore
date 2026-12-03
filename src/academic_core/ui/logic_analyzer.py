@@ -263,7 +263,7 @@ class LogicAnalyzerPanel(QWidget):
         self.calc.enviar_expr.connect(self._expr_al_algebra)
         self.tabs.addTab(self.calc, "Calculadoras")
         from academic_core.ui.digital_seq_view import DigitalSeqView
-        self.secuencial = DigitalSeqView()
+        self.secuencial = DigitalSeqView(diseno=lambda: self.editor.canvas.design)
         self.secuencial.abrir_en_editor.connect(self._abrir_sintesis)
         self.tabs.addTab(self.secuencial, "Secuencial")
         layout.addWidget(self.tabs, 1)

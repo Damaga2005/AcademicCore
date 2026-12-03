@@ -353,8 +353,9 @@ class Cronograma(QWidget):
 class DigitalSeqView(QWidget):
     abrir_en_editor = Signal(object)        # DigitalDesign
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, diseno=None):
         super().__init__(parent)
+        self._diseno = diseno                # callable → DigitalDesign del lienzo (o None)
         self._sint: Q.SintesisVista | None = None
         self._sim: Q.SimulacionVista | None = None
         raiz = QVBoxLayout(self)
@@ -584,6 +585,13 @@ class DigitalSeqView(QWidget):
         f.addRow("D", self.ms_d)
         f.addRow("CLK", self.ms_clk)
         f.addRow("", b_ms)
+        self.ms_retardos = QLineEdit("inv=3 g1=2")
+        self.ms_retardos.setAccessibleName("Retardos del maestro-esclavo")
+        b_ven = QPushButton("Maestro-esclavo: setup y hold mínimos exactos")
+        b_ven.clicked.connect(lambda: self._salida_bloque(
+            lambda: Q.ventana_maestro_esclavo(self.ms_retardos.text())))
+        f.addRow("Retardos (PUERTA=valor)", self.ms_retardos)
+        f.addRow("", b_ven)
         self.jk_j = QLineEdit("0010000")
         self.jk_k = QLineEdit("0000000")
         self.jk_clk = QLineEdit("0111100")
@@ -649,12 +657,34 @@ class DigitalSeqView(QWidget):
         self.temp_periodo = QLineEdit("")
         self.temp_periodo.setPlaceholderText("vacío = solo periodo mínimo y hold")
         self.temp_periodo.setAccessibleName("Temporización: periodo")
+        self.temp_tcd = QLineEdit("")
+        self.temp_tcd.setPlaceholderText("vacío = no; nombre de un componente (red de un reloj)")
+        self.temp_tcd.setAccessibleName("Temporización: tcd mínimo de")
         b_temp = QPushButton("Temporización: periodo mínimo, setup/hold y desfase")
         b_temp.clicked.connect(lambda: self._salida_bloque(lambda: Q.temporizacion(
-            self.temp_red.toPlainText(), self.temp_periodo.text())))
+            self.temp_red.toPlainText(), self.temp_periodo.text(), self.temp_tcd.text())))
+        b_fases = QPushButton("Cargar ejemplo de dos fases con latches")
+        b_fases.clicked.connect(lambda: self.temp_red.setPlainText(Q._EJEMPLO_DOS_FASES))
         f.addRow("Temporización: red", self.temp_red)
         f.addRow("Periodo", self.temp_periodo)
+        f.addRow("tcd mínimo de", self.temp_tcd)
         f.addRow("", b_temp)
+        f.addRow("", b_fases)
+        self.temp_lienzo = {k: QLineEdit(v) for k, v in (("periodo", "20"), ("ts", "1"),
+                                                         ("th", "0"), ("fases", ""),
+                                                         ("retardo", "1"))}
+        self.temp_lienzo["fases"].setPlaceholderText("RELOJ=subida/bajada; vacío = sube en 0, "
+                                                     "baja en T/2")
+        nombres_l = {"periodo": "Lienzo: periodo", "ts": "Lienzo: t_setup de los biestables",
+                     "th": "Lienzo: t_hold de los biestables", "fases": "Lienzo: fases",
+                     "retardo": "Lienzo: retardo sin dato propio"}
+        for k, e in self.temp_lienzo.items():
+            e.setAccessibleName(nombres_l[k])
+            f.addRow(nombres_l[k], e)
+        self.b_temp_lienzo = QPushButton("Temporización del circuito del lienzo")
+        self.b_temp_lienzo.setEnabled(self._diseno is not None)
+        self.b_temp_lienzo.clicked.connect(self._temporizacion_lienzo)
+        f.addRow("", self.b_temp_lienzo)
         caja = QWidget()
         caja.setLayout(f)
         sc = QScrollArea()
@@ -813,6 +843,14 @@ class DigitalSeqView(QWidget):
             self.eq_txt.setPlainText(Q.equivalencia(t, self.tabla_b.toPlainText()))
         except AcademicCoreError as exc:
             self.eq_txt.setPlainText("✘ " + _msg(exc))
+
+    def _temporizacion_lienzo(self) -> None:
+        if self._diseno is None:
+            return
+        c = self.temp_lienzo
+        self._salida_bloque(lambda: Q.temporizacion_lienzo(
+            self._diseno(), c["periodo"].text(), c["ts"].text(), c["th"].text(),
+            c["fases"].text(), c["retardo"].text()))
 
     def _salida_bloque(self, fn) -> None:
         try:

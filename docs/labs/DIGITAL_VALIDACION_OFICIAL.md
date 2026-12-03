@@ -937,7 +937,9 @@ cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba
   comportamiento de RAM/ROM/FIFO ciclo a ciclo, el modelo de salidas posibles
   del sincronizador, las lecturas conservadora y enumerada de pulsos estrechos (la
   séptima vuelta volvió a buscar la frecuencia máxima de rizado sin encontrar fuente
-  oficial) y las plantillas de
+  oficial), la temporización con latches y fases (novena vuelta: el único problema
+  resuelto encontrado, Berkeley EE251B 2024, pide inicio de sesión y no se usó), la red
+  leída del lienzo, la ventana exacta del maestro-esclavo y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
   memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech).
   Quinta vuelta (2026-12-03): se revisaron los problemas de contadores de los exámenes de
