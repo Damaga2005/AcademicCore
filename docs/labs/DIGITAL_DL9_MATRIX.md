@@ -1,107 +1,107 @@
 # Diseño Digital, fase DL-9 (biblioteca MSI y aritmética): matriz de trazabilidad
 
-Fecha: 2026-12-04. Rama: `claude/peaceful-shannon-ge2ab1`.
+Fecha: 2026-12-04 (tercera vuelta). Rama: `claude/peaceful-shannon-ge2ab1`.
 
 Alcance según `DIGITAL_DESIGN_LAB.md` §19: «Mux, decodificadores, comparadores, sumadores
 (ripple, lookahead), ALU, PLA/PAL, 7 segmentos; subcircuitos», con el detalle de §9.2–§9.6.
 
-**Estado: primer corte, solo de dominio. No certificado: sin CI** (el pipeline «Diseño
-Digital» de GitHub sigue sin arrancar por la facturación de la cuenta; ver la matriz de DL-8).
-Hecho: `src/academic_core/domain/digital/msi.py`, 21 tipos de componente **declarativos y
-hechos de puertas** (§9.6) en el formato plano `digital-design/1`, con su simulador puerta a
-puerta. **No hecho**: integración en el lienzo (elemento MSI, «abrir» un componente,
-subcircuitos del usuario), PLA/PAL/ROM, multiplicador de Booth y divisor como circuito,
-conversores BCD ↔ binario de varias cifras, modelo de retardo de componentes (§4).
+**Estado: hecha en su alcance, sin CI** (el pipeline «Diseño Digital» de GitHub sigue sin
+arrancar por la facturación de la cuenta; ver la matriz de DL-8). Todo lo de abajo es local.
+Lo que queda abierto está en §4; lo que no está demostrado, en §3.
 
 ## 1. Comprobaciones (local, Linux, Python 3.13; sin CI)
 
-| Comando | Resultado |
+| Comando (con `QT_QPA_PLATFORM=offscreen PYTHONPATH=src`, `-o addopts="" -p no:cacheprovider`) | Resultado |
 |---|---|
-| `PYTHONPATH=src python -m pytest tests/test_dl9_msi.py -n 3 -p no:cacheprovider` | 500 passed (51,8 s) |
-| `PYTHONPATH=src python -m pytest tests/test_dl9_validacion_oficial.py -p no:cacheprovider` | 6 passed (5 casos oficiales y la prueba de que los oráculos transcritos distinguen variantes) |
-| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 3 -p no:cacheprovider` (puerta del catálogo) | 465 passed, 6 xfailed (437 en el alcance, 431 coinciden, 6 discrepan) |
+| `pytest tests/test_dl9_msi.py -n 4` | 834 passed (61 s) |
+| `pytest tests/test_dl9_formal.py -n 4` | 110 passed (46 s) |
+| `pytest tests/test_dl9_retardos.py` | 46 passed |
+| `pytest tests/test_dl9_bloques.py -n 4` | 85 passed |
+| `pytest tests/test_dl9_visores.py` | 18 passed |
+| `pytest tests/test_dl9_validacion_oficial.py` | 16 passed, 1 xfailed (HH2E-5-19-EXACTO, discrepancia catalogada) |
+| Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 475 passed, 7 xfailed (448 en el alcance, 441 coinciden, 7 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital (lista de `digital.yml`, offscreen) | 2356 passed, 6 xfailed (§5) |
+| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 2959 passed, 7 xfailed (§5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
-Leyenda de las pruebas (`tests/test_dl9_msi.py`):
+Leyenda:
 
-- **E**: comparación con la especificación entera escrita en la prueba (oráculo independiente
-  de las puertas): exhaustiva si las entradas suman ≤ 17 bits; si no, 4000 vectores
-  aleatorios (semilla 9) más el producto de valores frontera por pin.
-- **X**: segundo evaluador independiente (red → expresiones por `circuit_expr`, que pasa el
-  DRC → evaluación en paralelo con `truth._mask`), mismos vectores (500 aleatorios por encima
-  de 17 bits).
-- **D**: DRC sin errores, aridad 2–8, sin lógica muerta (toda puerta alimenta algo), pines
-  completos.
-- **M**: todas las mutaciones de una puerta (invertir AND/OR/XOR, AND ↔ OR, quitar un
-  inversor) detectadas por la prueba E exhaustiva.
-- **O**: caso oficial (`tests/test_dl9_validacion_oficial.py`).
+- **B**: equivalencia demostrada por **BDD** (`tests/test_dl9_formal.py`) contra una
+  especificación por palabras escrita en la prueba (suma, producto, comparación, elección…),
+  en **todas** las instancias que admite el constructor (todo el dominio de parámetros;
+  2522 instancias: 1514 antes de esta vuelta, 992 extensiones y 16 registros de exploración). Los biestables, por su función de siguiente estado y de salida.
+- **T**: simulación **exhaustiva** de todos los vectores (56 instancias con ≤ 16 bits de entrada
+  cuyo BDD no se escribió) contra una especificación entera.
+- **E**: especificación entera de `tests/test_dl9_msi.py` (exhaustiva hasta 17 bits; por
+  encima, 4000 vectores con semilla fija y valores frontera).
+- **X**: segundo evaluador por expresiones con DRC (hasta su tope de nodos; por encima, la
+  prueba comprueba que falla cerrado).
+- **D**: DRC sin errores, aridad 2–8, sin lógica muerta. **M**: mutaciones de una puerta
+  detectadas. **V**: contra el motor de eventos de DL-5. **O**: caso oficial.
+- **L**: en el esquema y el lienzo (`tests/test_dl9_bloques.py`): el bloque cableado en un
+  diseño da lo mismo que el componente (combinacionales: exhaustivo hasta 10 bits, si no 300
+  vectores; secuenciales: 25 ciclos contra `simular_ciclos`).
 
-| Ítem (§) | Función | Tamaños probados | Pruebas | Estado |
-|---|---|---|---|---|
-| Multiplexor 2^k:1 (9.2) | `multiplexor(k)`, k 1–5 | k = 1–4 (exhaustivo) | E X D M(k=2) | hecho |
-| Demultiplexor 1:2^k (9.2) | `demultiplexor(k)` | k = 1–4 | E X D M(k=2) | hecho |
-| Decodificador k→2^k con habilitación (9.2) | `decodificador(k, habilitacion)` | k = 1–4, con y sin E | E X D M(k=2) | hecho |
-| Codificador 2^k→k (9.2) | `codificador(k)` | k = 1–5, dominio one-hot (fuera: O de los índices, probado con k=3) | E X D | hecho (dominio one-hot) |
-| Codificador de prioridad con V (9.2) | `prioridad(k)` | k = 1–4 | E X D M(k=3) O(5.7) | hecho |
-| Comparador de magnitud MAY/IG/MEN (9.2) | `comparador(n)`, n 1–16 | n = 1, 2, 3, 4, 8 (exhaustivo), 16 (muestras) | E X D M(n=4) | hecho (sin signo; con signo **no**) |
-| Generador / detector de paridad par e impar (9.2) | `generador_paridad`, `detector_paridad` | n = 2–32 / 2–16 | E X D | hecho |
-| Binario ↔ Gray (9.2) | `binario_a_gray`, `gray_a_binario` | n = 2, 4, 8, 16 (exhaustivo) | E X D M(n=4) | hecho |
-| BCD → exceso 3 (9.2) | `bcd_a_exceso3(cifras)` | 1–4 cifras | E X D M(1) | hecho (fuera de 0–9: suma módulo 16, documentado) |
-| BCD ↔ binario de varias cifras (9.2) | — | — | — | **pendiente** |
-| Desplazador de barril (9.2) | `desplazador(k, modo, sentido)`: rotar/lógico, izquierda/derecha | 2–16 bits | E X D M(2) O(5.13, 5.15) | hecho (aritmético a la derecha **no**) |
-| Semisumador, sumador completo (9.3) | `semisumador`, `sumador_completo` | — | E X D M(FA) | hecho |
-| Ripple-carry (9.3) | `sumador_rizado(n)`, n 1–32 | 1, 2, 4, 8 (exhaustivo), 16, 32 | E X D M(n=4) | hecho |
-| Carry-lookahead con G/P (9.3) | `sumador_cla(n, bloque)` | n 1–32 × bloque 1, 2, 4, 7 | E X D M(4; 6/4) + profundidad < rizado | hecho (CLA de bloques en cadena; jerárquico de dos niveles **no**; la «explicación» de G/P en la interfaz **no**) |
-| Carry-select (9.3) | `sumador_seleccion(n, bloque)` | n 1–32 × bloque 1, 3, 4, 16 | E X D M(6/3) + profundidad < rizado | hecho (X excluido en n ≥ 16 con bloque 1: la expresión pasa de 200 000 nodos; la prueba comprueba que falla cerrado) |
-| Restador; sumador/restador C2 con V (9.3) | `sumador_restador(n)` | n 2, 4, 8 (exhaustivo), 16, 32 | E X D M(n=4) | hecho |
-| Multiplicador en matriz (9.3) | `multiplicador(n)`, n 1–8 | 1, 2, 3, 4, 6, 8 (exhaustivo) | E D M(n=3); X solo n ≤ 4 (tope de nodos) | hecho (sin signo) |
-| Multiplicador de Booth, divisor restaurador (9.3) | — | — | — | **pendiente** como circuito (existen como calculadoras en DL-6) |
-| ALU N bits con Z/N/C/V (9.3) | `alu(n, slt)`, tabla de F de H&H fig. 5.15, SLT corregido o bit de signo | n 2, 4, 6 (exhaustivo), 8, 16, 32 | E X D M(4, ambas variantes) O(5.9, 5.11) | hecho |
-| Decodificador a 7 segmentos BCD/hex, activo alto/bajo (9.2, 9.5) | `siete_segmentos(modo, activo)` (SOP mínima por QM) | las 4 variantes, 16 entradas | E (tabla habitual 0x3F… escrita en la prueba) X D M | hecho (el display dibujado **no**) |
-| ROM/LUT, PLA, PAL, RAM, banco de registros, LUT4+FF (9.4) | — | — | — | **pendiente** (ROM/RAM de DL-8 son de comportamiento, no componentes del lienzo) |
-| LED, barra, display, sonda, matriz (9.5) | — | — | — | **pendiente** (interfaz) |
-| Declarativo, hecho de puertas (9.6) | `Componente` (tipo, parámetros, pines con anchura, `elements`/`wires`), `CATALOGO` | todas las instancias | D | hecho en el dominio |
-| «Abrir» un componente, subcircuitos, elemento en el lienzo (9.6, DL-3) | — | — | — | **pendiente** |
-| Símbolo y ayuda por componente (9.6) | solo `descripcion` | — | — | **parcial** |
-| Parámetros fuera de rango, entradas que faltan o no son enteros | `_entero`, `evaluar_lote` | 16 combinaciones de parámetros, 4 entradas malas | `test_parametros_invalidos`, `test_entradas_invalidas` | hecho |
+| Ítem (§) | Función | Pruebas | Estado |
+|---|---|---|---|
+| Multiplexor, demultiplexor, decodificador con habilitación (9.2) | `multiplexor`, `demultiplexor`, `decodificador` | B E X D M L | hecho |
+| Codificador, prioridad con V (9.2) | `codificador`, `prioridad` | T/B E X D M O(5.7) L | hecho (codificador: dominio one-hot) |
+| Comparador sin y con signo (9.2) | `comparador(n, signo)` | B E X D M L | hecho |
+| Paridad, Gray, exceso 3, BCD ↔ binario (9.2) | `generador_paridad`, `detector_paridad`, `binario_a_gray`, `gray_a_binario`, `bcd_a_exceso3`, `binario_a_bcd`, `bcd_a_binario` | B/T E X D M L | hecho (BCD → binario fuera de 0–9: documentado) |
+| Desplazador de barril: rotar, lógico, aritmético a la derecha (9.2) | `desplazador` | B E X D M O(5.13, 5.15) L | hecho |
+| Extensión de signo o de ceros (9.2) | `extension(n, m, signo)` | B O(5.21) L | hecho |
+| Semisumador, completo, rizado, CLA de uno y dos niveles, selección de acarreo, prefijos (Sklansky, Kogge-Stone), sumador/restador (9.3) | `semisumador` … `sumador_prefijo` | B E X D M V L | hecho |
+| Multiplicador en matriz, Booth, divisor restaurador (9.3) | `multiplicador`, `multiplicador_booth`, `divisor` | T (n ≤ 8: todo su dominio) E X(n pequeños) D M V L | hecho |
+| ALU con Z/N/C/V, SLT corregido o bit de signo (9.3) | `alu(n, slt)` | B E X D M V O(5.9, 5.11) L | hecho |
+| ROM/LUT, PLA, PAL (9.4) | `rom`, `lut`, `pla`, `pal` | todas las funciones/contenidos en tamaños pequeños (ver §3) E D L | hecho |
+| RAM, banco de registros, LUT4 + biestable, registro de exploración (9.4) | `ram`, `banco_registros`, `celda_logica`, `registro_scan` | B (siguiente estado y salidas) E D L O(5.47) | hecho |
+| Retardos de componentes (H&H 5.1, 5.19, 5.41) | `msi_retardos`: STA simbólica, ec. 5.1/5.6/5.11, camino crítico | contra enumeración de caminos, contra DL-5, O(5.1, 5.19, 5.41c) | hecho; 1 discrepancia catalogada (5.19 exacto) |
+| Redes de prefijos de las figuras (5.5, 5.41a) | `celdas_prefijo` | O | hecho |
+| Decodificador a 7 segmentos (9.2) | `siete_segmentos` | T E X D M L | hecho |
+| LED, barra, 7 segmentos, hex, sonda con base, matriz de LED (9.5) | `visores` + `OUTPUT.vista`; `DigitalEditorView.visor`, `_paint_visor` | `tests/test_dl9_visores.py`: dominio entero de vistas × anchuras, lecturas bit a bit hasta 12 bits, tabla hex contra `msi.SEGMENTOS` y el circuito, desconocidos sin inventar 0, en vivo en el lienzo | hecho |
+| Declarativo, hecho de puertas (9.6) | `Componente`, `CATALOGO` (35 tipos), `PLANTILLAS` | D | hecho |
+| Elemento en el lienzo, «abrir», subcircuitos (9.6, DL-3) | `esquema` MSI/SUB y `aplanar`; `DigitalDesign.add_msi/set_msi/add_sub/set_sub/abrir`; editor: lista de componentes, «Subcircuito…», «Abrir bloque», `VentanaBloque` | L: DRC-01/07/08/11, anidado y su límite (6), JSON, abrir de los 35 tipos sin errores y equivalente (ALU), Aplicar con deshacer, solo lectura | hecho |
+| Símbolo y ayuda (9.6) | caja con pines y anchuras (`_paint_bloque`); `msi.ayuda` en la lista | todos documentados y con sus pines en la ayuda | hecho |
+| Parámetros fuera de rango, mal formados, entradas que faltan | `_entero`, `interior` (falla cerrado con texto), `evaluar_lote` | `test_parametros_invalidos`, `test_errores_de_pines_y_parametros` | hecho |
 
-## 3. Evidencia independiente y sus límites
+## 3. Evidencia independiente y sus límites (qué **no** está demostrado)
 
-- La especificación de cada componente está escrita en la prueba con aritmética entera
-  (`+`, `*`, desplazamientos, `bit_count`, signo por resta de 2^n), sin mirar las puertas.
-  La tabla de 7 segmentos es la habitual en hexadecimal (`0x3F, 0x06, …`), no la del módulo.
-- El simulador (`evaluar_lote`) y el segundo evaluador (DL-0) son caminos distintos; el
-  segundo además pasa el DRC.
-- Mutaciones: en 21 componentes representativos, **todas** las mutaciones de una puerta se
-  detectan. Antes de corregir, sobrevivían 4 en el codificador de prioridad (lógica muerta:
-  ahora se poda) y 1 en el carry-select (mutante equivalente por un acarreo de entrada
-  constante 1: ahora el sumador completo con Cin = 1 se construye como XNOR/OR, y las
-  constantes se propagan al construir).
-- Casos oficiales (regla 11): 5 ejercicios de Harris & Harris, *DDCA* 2.ª ed., cap. 5, cuya
-  respuesta es un diseño; se transcribe el código de la solución y se compara con el
-  componente (catálogo en `DIGITAL_VALIDACION_OFICIAL.md`). **Coinciden los 5.** La ALU de
-  serie del motor (SLT corregido con V) **difiere** de la de la 2.ª ed. cuando la resta
-  desborda: es una elección documentada, y la prueba usa la variante `bit_signo`, que es la
-  de la figura del enunciado. El caso 5.7 no mira la salida V (la solución no la tiene).
-- **Límites**: lo exhaustivo cubre los tamaños listados, no todo n; por encima de 17 bits de
-  entrada solo hay muestras. Ninguna prueba es una demostración para n arbitrario.
+- **BDD**: las especificaciones por palabras están escritas en la prueba, no salen de las
+  puertas; un mutante que se introduce a mano se detecta. El BDD del propio repositorio
+  (`boolean/bdd.py`) es la herramienta: un fallo suyo que diera «iguales» a dos funciones
+  distintas pasaría desapercibido (no hay un segundo demostrador; instalar z3 fue rechazado
+  en esta sesión). Las relaciones (divisor, Gray → binario, sumador/restador) se demuestran
+  como relaciones, no como fórmula cerrada.
+- **PLA/PAL/ROM/LUT**: el contenido es arbitrario, así que no hay «dominio entero»: se prueban
+  todas las funciones (con indiferencias) de 1 a 3 entradas, todos los pares de funciones de
+  2 y 3 entradas en la PLA, todos los contenidos de ROM pequeñas y las 65 536 tablas de la
+  celda. Por encima, solo muestras.
+- **Retardos**: la red del divisor es nuestra reconstrucción de la fig. 5.20 (no está en el
+  PDF). La ecuación 5.6 del libro solo es cota del camino estructural si 4·t_FA ≥ t_puerta
+  (comprobado). 5.41(c) toma 100 ps por puerta del enunciado, que no está en el PDF de
+  soluciones (la solución es coherente con ese dato).
+- **Casos oficiales**: 16 filas de H&H cap. 5 por DL-9 (15 coinciden, 1 discrepa). Validan
+  esos ejercicios, no la biblioteca. El caso 5.7 no mira la salida V (la solución no la
+  tiene). La ALU de serie (SLT corregido) difiere de la de la 2.ª ed. cuando la resta
+  desborda: elección documentada; el caso usa la variante de la figura.
+- **Lienzo**: las pruebas usan los métodos que llaman los diálogos (`insertar_bloque`,
+  `set_msi_params`, `set_vista`, `abrir_bloque`, `aplicar`); los propios diálogos de Qt
+  (`edit_output`, el de parámetros, el de abrir fichero) no se ejercitan. El dibujo de las
+  cajas y los visores se comprueba solo con que pinte sin fallar y con capturas revisadas a
+  mano, no con una prueba de píxeles.
+- **Bloques en el esquema**: se prueban los 35 tipos con sus parámetros de ejemplo más
+  algunos tamaños; no todas las instancias dentro de un esquema (la expansión es la misma
+  para todas, pero no está demostrado).
 
 ## 4. Pendiente (DL-9)
 
-- Integración en el lienzo (elemento MSI que `esquema.aplanar` expande; «abrir»; subcircuitos
-  del usuario con pines y anchura) y su interfaz.
-- §9.4: ROM/LUT, PLA/PAL programadas desde la función (con matriz AND-OR), banco de
-  registros, LUT4 + biestable.
-- §9.3: Booth y divisor restaurador como circuitos; CLA jerárquico; sumador de prefijos;
-  comparador con signo; desplazamiento aritmético.
-- §9.2: BCD ↔ binario de varias cifras.
-- Modelo de retardo de componentes (H&H 5.1 y 5.19 quedan excluidos por eso, ver el catálogo).
-- Más casos oficiales con respuesta numérica o de tabla (p. ej. salidas de una ALU para
-  operandos dados).
+- CI: el pipeline no ha corrido (facturación). Hasta que corra, nada de esto está en CI.
+- Casos oficiales que no entran (catálogo, §4): 5.23 (división en coma fija), 5.41(b) (HDL
+  estructural no transcrito), 5.41(d) (segmentación), 5.43/5.45 (contadores dibujados),
+  5.51/5.53 (el enunciado no está en el PDF).
+- Fuera de este alcance: exportar imagen del interior (DL-10), segmentación (no hay fase).
 
 ## 5. Suite amplia
 
-`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-04): **2356 passed, 6 xfailed** (las 6 discrepancias catalogadas), 23 min 45 s. No es CI.
+`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-04): **2959 passed, 7 xfailed** (las 7 discrepancias catalogadas), 19 min 49 s. Una ejecución anterior dio 1 fallo en DL-8b (`test_probabilidad_sin_resolver_es_la_ley_exponencial`) por una prueba de DL-6 que dejaba la precisión global de `Decimal` en 60 dígitos; corregida con un contexto local (reproducido antes y después). No es CI.

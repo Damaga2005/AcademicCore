@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-9 (tercera vuelta): lienzo, subcircuitos, visores y prueba formal
+
+- Componentes nuevos en `msi.py` (35 tipos): prefijos (Sklansky, Kogge-Stone), CLA de dos
+  niveles, comparador con signo, desplazamiento aritmético, Booth, divisor restaurador,
+  binario ↔ BCD de varias cifras, PLA, PAL, ROM, LUT, celda LUT4 + biestable, RAM, banco de
+  registros, extensión de signo y registro de exploración; `PLANTILLAS` y `ayuda`.
+- `msi_retardos.py`: STA simbólica (máximo de formas lineales), fórmulas del libro (ec. 5.1,
+  5.6, 5.11), camino crítico de un componente contra el motor de eventos de DL-5.
+- Prueba formal (`tests/test_dl9_formal.py`): equivalencia por BDD de las 2522 instancias que
+  admiten los constructores contra especificaciones por palabras; exhaustivo en 56 más.
+- Lienzo: elementos `MSI` y `SUB` en el esquema (`aplanar` los expande; DRC de pines y
+  anchuras; anidado hasta 6), colocar un componente, insertar un diseño como subcircuito,
+  abrir el interior (solo lectura en la biblioteca; «Aplicar» en un subcircuito).
+- Visores (§9.5, `visores.py`): LED, barra, 7 segmentos (con punto), hexadecimal, matriz de
+  LED y sonda en hex, dec, bin o con signo; solo dibujo, en vivo.
+- El modo en vivo ya no repite el análisis semántico de redundancias (solo da avisos): la ALU
+  de 8 bits pasaba 0,45 s por evaluación.
+- Casos oficiales nuevos de H&H cap. 5: 5.1 (a, b, nota, c), 5.19 (dos), 5.5, 5.41 (a, c),
+  5.21 y 5.47. 15 coinciden y **1 discrepa** (HH2E-5-19-EXACTO: el camino exacto del divisor
+  es 13 t_FA + 4 t_MUX con N = 4; la solución da la cota por filas). Catálogo: 448 en el
+  alcance, 441 coinciden, 7 discrepan.
+- No demostrado: ver `DIGITAL_DL9_MATRIX.md` §3 (BDD del propio repositorio sin segundo
+  demostrador, PLA/PAL/ROM solo en tamaños pequeños, diálogos de Qt sin ejercitar). Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-9 (primer corte): biblioteca MSI y aritmética de puertas
 
 - DL-8 queda cerrada parcialmente: solo faltan casos oficiales que no se han encontrado.
