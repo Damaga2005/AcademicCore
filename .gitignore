@@ -61,3 +61,11 @@ coverage.xml
 *.log
 scratch/
 *.egg-info/
+
+# Coq (formal/)
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+.lia.cache

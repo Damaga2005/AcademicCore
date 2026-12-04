@@ -494,7 +494,9 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
 # La comprobación exhaustiva en un alcance finito (todas las máquinas de 1 y 2 estados, 0 y 1
 # bits de entrada, 1 bit de salida, Moore, Mealy y mezcla; todos los conjuntos de pares y
 # todas las secuencias hasta |Qa|·|Qb|) está en ``tests/test_dl8b_distinguir_exhaustivo.py``.
-# Fuera de ese alcance lo que hay es este argumento, no una prueba formal mecanizada.
+# Demostración mecanizada (Coq 8.18, sin cota de tamaño): ``formal/coq/Distinguir.v``, con
+# el comprobador reescrito en Coq; que ese modelo sea este código lo contrasta una prueba
+# diferencial (``tests/test_dl8b_distinguir_coq.py``), no una demostración (formal/README.md).
 
 
 def verificar_distincion(a: FSM, b: FSM, ea: str, eb: str, cx, pares) -> bool:

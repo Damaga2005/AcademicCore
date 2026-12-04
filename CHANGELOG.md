@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b: demostración mecanizada (Coq) del comprobador de `distinguir`
+
+- Con permiso del usuario. Lean no se pudo instalar (el instalador lo bloqueó el control de
+  permisos y las descargas de GitHub dan 403 por el proxy); se usa Coq 8.18 de los
+  repositorios de Ubuntu (`apt-get install coq`; también en `digital.yml`).
+- `formal/coq/Distinguir.v`: el comprobador `verificar_distincion` escrito en Coq y tres
+  teoremas para máquinas de cualquier tamaño, Moore y Mealy/mezcla: aceptar un conjunto de
+  pares implica que ninguna secuencia distingue; si ninguna distingue, el conjunto alcanzable
+  se acepta; se acepta una secuencia ⇔ distingue y es de longitud mínima. Sin axiomas.
+- `tests/test_dl8b_distinguir_coq.py` (`external`): la demostración compila sin axiomas, y el
+  modelo Coq coincide con el código Python en 1600 certificados (prueba diferencial).
+  Mutantes: 6 de 6 en el modelo rompen la demostración; 6 de 6 en Python se detectan.
+- **No demostrado**: que el modelo Coq sea el código Python (contrastado, no demostrado) ni
+  la especificación de «distinguir» (base de confianza). Ver `formal/README.md`.
+- Lista de `digital.yml` (offscreen): 1827 passed, 5 xfailed; suite amplia: 2818 passed,
+  3 skipped, 5 xfailed. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 4.ª parte): el modelo continuo contra latches con modelos de un proceso real (SKY130)
 
 - Subconjunto de los modelos BSIM4 de SKY130 (SkyWater, Apache-2.0, esquina tt) en

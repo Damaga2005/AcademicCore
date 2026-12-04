@@ -22,8 +22,9 @@ Se comprueba: ``acepta(P)`` ⇒ equivalentes; si son equivalentes, se acepta el 
 pares alcanzables; ``acepta(s)`` ⇔ s distingue y su longitud es la mínima; y ``distinguir`` da
 ``None`` exactamente si son equivalentes y, si no, una secuencia de longitud mínima.
 
-Lo que **no** se demuestra: nada fuera de este alcance (más estados, más bits) salvo por el
-argumento escrito en ``seq/fsm.py``, que no es una prueba mecanizada.
+Fuera de este alcance (más estados, más bits): la demostración mecanizada en Coq de
+``formal/coq/Distinguir.v`` (``test_dl8b_distinguir_coq.py``), sobre un modelo del
+comprobador cuya igualdad con el código Python se contrasta, no se demuestra.
 """
 
 from __future__ import annotations
