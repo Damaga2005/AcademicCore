@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import itertools
 import random
+from fractions import Fraction
 
 import pytest
 
 from academic_core.domain.digital import msi as M
+from academic_core.domain.digital import msi_retardos as R
 
 # --- transcripción del código de las soluciones -------------------------------------------
 
@@ -154,17 +156,76 @@ def c_hh2e_5_15():
             if o["Y"] != _oficial_shifter8(v["D"], v["S"])]
 
 
+# --- retardos (5.1 y 5.19): la solución da números y fórmulas -----------------------------
+# Datos del enunciado de 5.1 tal como los usa la solución: N = 64, bloques de k = 4,
+# puerta de 2 entradas 150 ps, sumador completo 450 ps.
+
+def _igual(obtenido, oficial):
+    return [] if obtenido == oficial else [(obtenido, oficial)]
+
+
+def c_hh2e_5_1a():
+    t, _ = R.sta(*R.red_rizado(64))
+    return _igual(t.valor(t_FA=450), Fraction(28800))            # 28.8 ns
+
+
+def c_hh2e_5_1b():
+    f = R.en_puertas(R.formula_cla(64, 4), 4)                    # ec. 5.6 del libro
+    return _igual(f.valor(t_puerta=150, t_FA=450), Fraction(7350))   # 7.35 ns
+
+
+def c_hh2e_5_1b_nota():
+    t, _ = R.sta(*R.red_cla_bloques(64, 4))                      # la red de la fig. 5.6
+    return _igual(t.valor(t_puerta=150, t_FA=450), Fraction(7200))   # «only 7.2 ns»
+
+
+def c_hh2e_5_1c():
+    t, _ = R.sta(*R.red_prefijo(64))
+    return _igual(t.valor(t_puerta=150), Fraction(2100))         # 2.1 ns
+
+
+def c_hh2e_5_19():
+    """tpd_DIV4 = 16 tFA + 4 tMUX y tpd_DIVN = N² tFA + N tMUX (la solución razona fila a
+    fila: N filas de N·tFA + tMUX). El motor: modelo por filas de su red de una fila."""
+    fallos = _igual(R.por_etapas(*R.red_fila_divisor(4), 4).coeficientes,
+                    {"t_FA": 16, "t_MUX": 4})
+    for n in range(1, 17):
+        fallos += _igual(R.por_etapas(*R.red_fila_divisor(n), n).coeficientes,
+                         {"t_FA": n * n, "t_MUX": n})
+    return fallos
+
+
+def c_hh2e_5_19_exacto():
+    """El camino exacto de la red del divisor (no el modelo por filas) contra la misma
+    respuesta: el motor da 13 tFA + 4 tMUX para N = 4 porque la primera celda de cada fila
+    recibe un bit del dividendo que llega en 0. Discrepa (ver el catálogo)."""
+    t, _ = R.sta(*R.red_divisor(4))
+    return _igual(t.coeficientes, {"t_FA": 16, "t_MUX": 4})
+
+
 CASOS = {
     "HH2E-5-7": c_hh2e_5_7,
     "HH2E-5-9": c_hh2e_5_9,
     "HH2E-5-11": c_hh2e_5_11,
     "HH2E-5-13": c_hh2e_5_13,
     "HH2E-5-15": c_hh2e_5_15,
+    "HH2E-5-1A": c_hh2e_5_1a,
+    "HH2E-5-1B": c_hh2e_5_1b,
+    "HH2E-5-1B-NOTA": c_hh2e_5_1b_nota,
+    "HH2E-5-1C": c_hh2e_5_1c,
+    "HH2E-5-19": c_hh2e_5_19,
+    "HH2E-5-19-EXACTO": c_hh2e_5_19_exacto,
 }
 DL9_IDS = list(CASOS)
+DL9_DISCREPAN = {
+    "HH2E-5-19-EXACTO": "el camino exacto de la red del divisor es 13 tFA + 4 tMUX (N = 4): "
+                        "la solución cuenta N·tFA en todas las filas (cota por filas)",
+}
 
 
-@pytest.mark.parametrize("cid", DL9_IDS)
+@pytest.mark.parametrize("cid", [
+    pytest.param(c, marks=pytest.mark.xfail(strict=True, reason=DL9_DISCREPAN[c]))
+    if c in DL9_DISCREPAN else c for c in DL9_IDS])
 def test_caso_oficial(cid):
     fallos = CASOS[cid]()
     assert fallos == [], f"{cid}: {len(fallos)} discrepancias, p.ej. {fallos[:3]}"

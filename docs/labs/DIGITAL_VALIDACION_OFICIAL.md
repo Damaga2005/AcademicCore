@@ -396,9 +396,9 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 437 |
-| Con soporte y coinciden | 431 |
-| Con soporte y discrepan | 6 |
+| En el alcance | 443 |
+| Con soporte y coinciden | 436 |
+| Con soporte y discrepan | 7 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 38 grupos |
 
@@ -434,7 +434,13 @@ ese código como función y lo compara con el componente de puertas del motor (e
 5.7 y 5.15; en la ALU y el desplazador de 32 bits, muestras con semilla fija y valores
 frontera). Validan esos cinco diseños en esos vectores, no la biblioteca entera. El caso 5.7
 no mira la salida V del motor (la solución no la tiene): 2 de los 26 mutantes de puerta del
-codificador, los de V, no los detecta.
+codificador, los de V, no los detecta. En la segunda vuelta de DL-9 entran 6 filas de retardos (5.1 a–c, la nota de 5.1(b) y
+5.19 dos veces): 5 coinciden y **1 discrepa**. HH2E-5-19-EXACTO: el camino exacto de la red
+del divisor es 13 t_FA + 4 t_MUX con N = 4, menor que el 16 t_FA + 4 t_MUX de la solución,
+que suma N·t_FA en todas las filas. La misma cifra sale del modelo por filas (HH2E-5-19),
+que es como razona la solución y es una cota del camino exacto. La red del divisor es
+nuestra reconstrucción de la figura 5.20, que no está en el PDF de soluciones: si la figura
+llevara a la celda del bit 0 algo que llega tarde, el camino exacto sería otro.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -660,6 +666,12 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-11` | ídem, ej. 5.11 | la misma ALU con Zero y Overflow → `msi.alu(32, slt="bit_signo")`, Z y V | `alu32` de la solución (Zero = Y == 0; Overflow con F2:1 = 01 o 11) | iguales en los mismos vectores | DL-9 MSI | coincide |
 | `HH2E-5-13` | ídem, ej. 5.13 | desplazamiento fijo de 2 a la izquierda en 32 bits → `msi.desplazador(5, "logico")` con S = 2 | `assign y = {a[29:0], 2'b0}` | iguales en 5012 palabras (5000 aleatorias con semilla 513 y 12 de frontera) | DL-9 MSI | coincide |
 | `HH2E-5-15` | ídem, ej. 5.15 | desplazador a la izquierda de 8 bits (24 MUX 2:1) → `msi.desplazador(3, "logico", "izquierda")` | fig. 5.4 de la solución, etapa a etapa | iguales en las 2048 combinaciones | DL-9 MSI | coincide |
+| `HH2E-5-1A` | Harris & Harris, *DDCA* 2.ª ed., soluciones impares, ej. 5.1(a) | sumador de rizado de 64 bits, t_FA = 450 ps → `msi_retardos.sta(red_rizado(64))` | 28.8 ns | 28 800 ps | DL-9 retardos | coincide |
+| `HH2E-5-1B` | ídem, 5.1(b) | anticipación de acarreo de 64 bits en bloques de 4, puerta de 2 entradas 150 ps, t_FA 450 ps → ec. 5.6 del libro (`formula_cla`) con sus magnitudes en puertas (`en_puertas`) | 7.35 ns | 7350 ps | DL-9 retardos | coincide |
+| `HH2E-5-1B-NOTA` | ídem, 5.1(b), nota de la solución | la misma red, analizada camino a camino (`sta(red_cla_bloques(64, 4))`) | «the actual delay is only 7.2 ns because the first AND_OR gate only has a 150 ps delay» | 7200 ps | DL-9 retardos | coincide |
+| `HH2E-5-1C` | ídem, 5.1(c) | sumador de prefijos de 64 bits (puertas de 150 ps) → `sta(red_prefijo(64))` | 2.1 ns | 2100 ps | DL-9 retardos | coincide |
+| `HH2E-5-19` | ídem, 5.19 | divisor en matriz de N bits en función de t_FA y t_MUX → `por_etapas(red_fila_divisor(N), N)` (modelo fila a fila, como razona la solución) | tpd_DIV4 = 16 tFA + 4 tMUX; tpd_DIVN = N² tFA + N tMUX | 16 t_FA + 4 t_MUX; N² y N para N = 1 … 16 | DL-9 retardos | coincide |
+| `HH2E-5-19-EXACTO` | ídem, 5.19 | la misma pregunta por el camino exacto de la red completa (`sta(red_divisor(4))`) | 16 tFA + 4 tMUX | 13 t_FA + 4 t_MUX: en cada fila salvo la primera, la celda del bit 0 recibe un bit del dividendo que está desde el principio, así que el préstamo empieza antes; la cifra de la solución es la cota por filas | DL-9 retardos | discrepa |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
@@ -1023,7 +1035,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
-| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.1, 5.3, 5.5, 5.17, 5.19, 5.21 y los de aritmética de 5.23 en adelante | 5.1 y 5.19 son retardos de sumadores y divisores con fórmulas de los libros: DL-9 **aún no** tiene modelo de retardo de componentes ni sumador de prefijos ni divisor como circuito (pendiente, no resuelto); 5.3 y 5.17 son texto; 5.5 es un dibujo (sumador de prefijos); 5.21 es un cableado (extensión de signo); de 5.23 a 5.39 son de números (5.29 y 5.35 entran por DL-6) |
+| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.5, 5.17, 5.21 y los de aritmética de 5.23 en adelante | 5.3 y 5.17 son texto; 5.5 es un dibujo (sumador de prefijos de 16 bits; el motor tiene uno, `msi.sumador_prefijo`, comprobado por su función); 5.21 es un cableado (extensión de signo); de 5.23 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1 y 5.19 entran desde la segunda vuelta de DL-9 |
 
 ## 5. Pendiente
 

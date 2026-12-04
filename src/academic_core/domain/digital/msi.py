@@ -33,6 +33,7 @@ PLA/PAL/ROM (§9.4) y la integración en el lienzo.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -67,6 +68,8 @@ class Componente:
     elements: dict[str, dict]
     wires: list[tuple[str, str, int]]
     descripcion: str = ""
+    #: Programación de los componentes programables (PLA, PAL, ROM): planos y contenido.
+    programa: dict | None = None
     _orden: list = field(default_factory=list, repr=False)
 
     def bits(self, pin: str) -> list[str]:
@@ -80,6 +83,10 @@ class Componente:
     def num_puertas(self) -> int:
         return sum(1 for e in self.elements.values() if e["type"] in GATES)
 
+    @property
+    def biestables(self) -> list[str]:
+        return [i for i, e in self.elements.items() if e["type"] == "DFF"]
+
 
 class _Red:
     """Construye la red plana; las puertas se llaman g0, g1, …"""
@@ -88,6 +95,7 @@ class _Red:
         self.el: dict[str, dict] = {}
         self.wires: list[tuple[str, str, int]] = []
         self._k = 0
+        self._q = 0
         self._consts: dict[int, str] = {}
 
     def entrada(self, nombre: str, anchura: int) -> list[str]:
@@ -109,6 +117,17 @@ class _Red:
         self.el[gid] = {"type": tipo, "n": len(ins)}
         self.wires.extend((s, gid, p) for p, s in enumerate(ins))
         return gid
+
+    def biestable(self, clk: str) -> str:
+        """Biestable D por flanco de subida (inicial 0); el pin D se conecta con :meth:`d`."""
+        fid = f"q{self._q}"
+        self._q += 1
+        self.el[fid] = {"type": "DFF", "flanco": "asc", "inicial": 0}
+        self.wires.append((clk, fid, 1))
+        return fid
+
+    def d(self, fid: str, x: str) -> None:
+        self.wires.append((x, fid, 0))
 
     def _valor(self, x: str) -> int | None:
         t = self.el[x]["type"]
@@ -173,10 +192,12 @@ class _Red:
             del self.el[i]
         self.wires = [w for w in self.wires if w[1] not in muertos]
 
-    def componente(self, tipo, parametros, entradas, salidas, descripcion="") -> Componente:
+    def componente(self, tipo, parametros, entradas, salidas, descripcion="",
+                   programa=None) -> Componente:
         self._podar()
         return Componente(tipo, dict(parametros), tuple(Pin(*p) for p in entradas),
-                          tuple(Pin(*p) for p in salidas), self.el, self.wires, descripcion)
+                          tuple(Pin(*p) for p in salidas), self.el, self.wires, descripcion,
+                          programa)
 
 
 def _minterm(red: _Red, sel: Sequence[str], negs: Sequence[str], i: int) -> list[str]:
@@ -257,12 +278,20 @@ def prioridad(k: int) -> Componente:
                         f"codificador de prioridad {n}→{k}")
 
 
-def comparador(n: int) -> Componente:
-    """Magnitud sin signo de n bits: MAY = A > B, IG = A = B, MEN = A < B."""
+def comparador(n: int, signo: bool = False) -> Componente:
+    """Magnitud de n bits: MAY = A > B, IG = A = B, MEN = A < B. Sin signo, o con signo en
+    complemento a 2 (``signo``): basta invertir el bit de signo de los dos operandos."""
     n = _entero(n, "el número de bits", 1, 16)
+    if not isinstance(signo, bool):
+        raise _bad("signo: sí o no")
+    if signo and n < 2:
+        raise _bad("con signo hacen falta al menos 2 bits")
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
+    if signo:
+        a = a[:-1] + [r.no(a[-1])]
+        b = b[:-1] + [r.no(b[-1])]
     eq = [r.puerta("XNOR", a[i], b[i]) for i in range(n)]
     nb = [r.no(x) for x in b]
     na = [r.no(x) for x in a]
@@ -272,8 +301,9 @@ def comparador(n: int) -> Componente:
     r.salida("MAY", [may])
     r.salida("IG", [r.y(*eq)])
     r.salida("MEN", [men])
-    return r.componente("CMP", {"n": n}, [("A", n), ("B", n)],
-                        [("MAY", 1), ("IG", 1), ("MEN", 1)], f"comparador de {n} bits")
+    return r.componente("CMP", {"n": n, "signo": signo}, [("A", n), ("B", n)],
+                        [("MAY", 1), ("IG", 1), ("MEN", 1)],
+                        f"comparador de {n} bits {'con' if signo else 'sin'} signo")
 
 
 def generador_paridad(n: int, tipo: str = "par") -> Componente:
@@ -325,12 +355,15 @@ def gray_a_binario(n: int) -> Componente:
 
 def desplazador(k: int, modo: str = "rotar", sentido: str = "izquierda") -> Componente:
     """Desplazador de barril de 2^k bits en k etapas de multiplexores 2:1: Y = D desplazado
-    S posiciones. ``rotar``: lo que sale entra por el otro lado; ``logico``: entran ceros."""
+    S posiciones. ``rotar``: lo que sale entra por el otro lado; ``logico``: entran ceros;
+    ``aritmetico`` (solo a la derecha): entra copia del bit de signo."""
     k = _entero(k, "el número de bits de desplazamiento", 1, 5)
-    if modo not in ("rotar", "logico"):
-        raise _bad("modo: rotar o logico")
+    if modo not in ("rotar", "logico", "aritmetico"):
+        raise _bad("modo: rotar, logico o aritmetico")
     if sentido not in ("izquierda", "derecha"):
         raise _bad("sentido: izquierda o derecha")
+    if modo == "aritmetico" and sentido != "derecha":
+        raise _bad("el desplazamiento aritmético es a la derecha (a la izquierda es el lógico)")
     n = 1 << k
     r = _Red()
     v = r.entrada("D", n)
@@ -345,7 +378,8 @@ def desplazador(k: int, modo: str = "rotar", sentido: str = "izquierda") -> Comp
             if 0 <= j < n:
                 otro = v[j]
             else:
-                otro = v[j % n] if modo == "rotar" else cero
+                otro = (v[j % n] if modo == "rotar" else v[n - 1] if modo == "aritmetico"
+                        else cero)
             nuevo.append(r.o(r.y(ns, v[i]), r.y(s[e], otro)))
         v = nuevo
     r.salida("Y", v)
@@ -441,25 +475,35 @@ def _lookahead(r: _Red, g, p, cin) -> list[str]:
     return cs
 
 
-def sumador_cla(n: int, bloque: int = 4) -> Componente:
+def sumador_cla(n: int, bloque: int = 4, niveles: int = 1) -> Componente:
     """Anticipación de acarreo: g_i = a_i·b_i (generar), p_i = a_i ⊕ b_i (propagar),
     s_i = p_i ⊕ c_i. Dentro de cada bloque de ``bloque`` bits los acarreos salen de g, p y
-    el acarreo de entrada del bloque (dos niveles); entre bloques, en cadena."""
+    el acarreo de entrada del bloque (dos niveles de puertas). Entre bloques: con
+    ``niveles`` = 1, en cadena; con ``niveles`` = 2, cada bloque da G y P de bloque y los
+    acarreos de los bloques salen de otra anticipación (CLA jerárquico)."""
     n = _entero(n, "el número de bits", 1, 32)
     bloque = _entero(bloque, "el tamaño de bloque", 1, 7)
+    niveles = _entero(niveles, "el número de niveles", 1, 2)
 
     def f(r, a, b, cin):
         g = [r.y(a[i], b[i]) for i in range(n)]
         p = [r.ox(a[i], b[i]) for i in range(n)]
+        trozos = [(i0, min(i0 + bloque, n)) for i0 in range(0, n, bloque)]
+        if niveles == 2:
+            gb = [_lookahead(r, g[i:j], p[i:j], r.const(0))[-1] for i, j in trozos]
+            pb = [r.y(*p[i:j]) for i, j in trozos]
+            cb = [cin] + _lookahead(r, gb, pb, cin)
         s, c = [], cin
-        for i0 in range(0, n, bloque):
-            cs = _lookahead(r, g[i0:i0 + bloque], p[i0:i0 + bloque], c)
+        for t, (i, j) in enumerate(trozos):
+            c = cb[t] if niveles == 2 else c
+            cs = _lookahead(r, g[i:j], p[i:j], c)
             entra = [c] + cs[:-1]
-            s += [r.ox(p[i0 + j], entra[j]) for j in range(len(cs))]
+            s += [r.ox(p[i + q], entra[q]) for q in range(j - i)]
             c = cs[-1]
-        return s, c
+        return s, (cb[-1] if niveles == 2 else c)
     return _sumador("CLA", n, f, f"sumador con anticipación de acarreo de {n} bits "
-                    f"(bloques de {bloque})", bloque=bloque)
+                    f"(bloques de {bloque}, {niveles} nivel(es))", bloque=bloque,
+                    niveles=niveles)
 
 
 def sumador_seleccion(n: int, bloque: int = 4) -> Componente:
@@ -570,6 +614,375 @@ def alu(n: int, slt: str = "con_signo") -> Componente:
                         [("Y", n), ("Z", 1), ("N", 1), ("C", 1), ("V", 1)], f"ALU de {n} bits")
 
 
+def sumador_prefijo(n: int, estilo: str = "sklansky") -> Componente:
+    """Sumador de prefijos: G_{i:-1} (el acarreo que llega al bit i+1) con celdas
+    (G, P)∘(G', P') = (G + P·G', P·P') en log2(n+1) niveles; G_{-1} = Cin. ``sklansky``
+    (el de Harris & Harris, fig. 5.7) o ``kogge-stone``."""
+    n = _entero(n, "el número de bits", 1, 32)
+    if estilo not in ("sklansky", "kogge-stone"):
+        raise _bad("estilo: sklansky o kogge-stone")
+
+    def f(r, a, b, cin):
+        g = [cin] + [r.y(a[i], b[i]) for i in range(n)]      # índice 0 = posición −1
+        p = [r.const(0)] + [r.ox(a[i], b[i]) for i in range(n)]
+        G, P = list(g), list(p)
+        nivel = 0
+        while (1 << nivel) < n + 1:
+            d = 1 << nivel
+            NG, NP = list(G), list(P)
+            for i in range(n + 1):
+                if estilo == "kogge-stone":
+                    j = i - d if i >= d else None
+                else:
+                    j = ((i >> (nivel + 1)) << (nivel + 1)) + d - 1 if (i >> nivel) & 1 else None
+                if j is not None:
+                    NG[i] = r.o(G[i], r.y(P[i], G[j]))
+                    NP[i] = r.y(P[i], P[j])
+            G, P = NG, NP
+            nivel += 1
+        return [r.ox(p[i + 1], G[i]) for i in range(n)], G[n]
+    return _sumador("PREFIX", n, f, f"sumador de prefijos ({estilo}) de {n} bits",
+                    estilo=estilo)
+
+
+def _suma(r: _Red, x: list[str], y: list[str], cin: str | None = None) -> list[str]:
+    """x + y (+ cin) sin perder el acarreo: max(len) + 1 bits."""
+    w = max(len(x), len(y))
+    cero = r.const(0)
+    x = x + [cero] * (w - len(x))
+    y = y + [cero] * (w - len(y))
+    s, cs = _ripple(r, x, y, cin if cin is not None else cero)
+    return s + [cs[-1]]
+
+
+def multiplicador_booth(n: int) -> Componente:
+    """Producto con signo (complemento a 2) n × n → 2n bits por el algoritmo de Booth de
+    base 2, en matriz: la fila j mira (b_j, b_{j-1}) con b_{-1} = 0; 01 suma A·2^j, 10 la
+    resta (A negado con extensión de signo y +1 como acarreo de entrada), 00 y 11 nada."""
+    n = _entero(n, "el número de bits", 2, 8)
+    r = _Red()
+    a = r.entrada("A", n)
+    b = r.entrada("B", n)
+    w = 2 * n
+    cero = r.const(0)
+    acc = [cero] * w
+    for j in range(n):
+        bj, bp = b[j], (b[j - 1] if j else cero)
+        mas = r.y(r.no(bj), bp)
+        menos = r.y(bj, r.no(bp))
+        fila = []
+        for k in range(w):
+            x = cero if k < j else a[min(k - j, n - 1)]       # A·2^j con extensión de signo
+            fila.append(r.o(r.y(mas, x), r.y(menos, r.no(x))))
+        acc = _suma(r, acc, fila, menos)[:w]
+    r.salida("P", acc)
+    return r.componente("BOOTH", {"n": n}, [("A", n), ("B", n)], [("P", w)],
+                        f"multiplicador de Booth (base 2, con signo) de {n}×{n} bits")
+
+
+def divisor(n: int) -> Componente:
+    """División entera sin signo n / n bits por restauración, en matriz: en cada fila
+    R ← 2R + a_i, se resta B (n+1 bits); si no hay préstamo, q_i = 1 y R toma la resta, si
+    no se restaura. Con B = 0 da Q = 2^n − 1 y R = A (convenio declarado; el hardware no
+    lo detecta)."""
+    n = _entero(n, "el número de bits", 1, 8)
+    r = _Red()
+    a = r.entrada("A", n)
+    b = r.entrada("B", n)
+    cero = r.const(0)
+    nb = [r.no(x) for x in b] + [r.const(1)]                # B negado en n+1 bits
+    rr = [cero] * n
+    q = [None] * n
+    for i in range(n - 1, -1, -1):
+        rs = [a[i]] + rr                                    # 2R + a_i, n+1 bits
+        t, cs = _ripple(r, rs, nb, r.const(1))
+        c = cs[-1]                                          # 1: sin préstamo (rs ≥ B)
+        q[i] = c
+        nc = r.no(c)
+        # tras la fila i el resto es ≤ A >> i < 2^(n-i): los bits de arriba son 0
+        rr = [r.o(r.y(c, t[k]), r.y(nc, rs[k])) if k < n - i else cero for k in range(n)]
+    r.salida("Q", q)
+    r.salida("R", rr)
+    return r.componente("DIV", {"n": n}, [("A", n), ("B", n)], [("Q", n), ("R", n)],
+                        f"divisor restaurador de {n} bits")
+
+
+def binario_a_bcd(n: int) -> Componente:
+    """Binario de n bits → BCD (una cifra de 4 bits por potencia de 10) por «doble
+    rizo» (double dabble): antes de cada desplazamiento, cada cifra ≥ 5 suma 3."""
+    n = _entero(n, "el número de bits", 1, 16)
+    cifras = len(str((1 << n) - 1))
+    r = _Red()
+    x = r.entrada("B", n)
+    cero = r.const(0)
+    bcd = [cero] * (4 * cifras)
+    for i in range(n - 1, -1, -1):
+        nuevo = []
+        for c in range(cifras):
+            d = bcd[4 * c:4 * c + 4]
+            ge5 = r.o(d[3], r.y(d[2], r.o(d[1], d[0])))
+            s, _ = _ripple(r, d, [ge5, ge5, cero, cero], cero)
+            nuevo += s
+        bcd = [x[i]] + nuevo[:-1]
+    r.salida("D", bcd)
+    return r.componente("BIN2BCD", {"n": n}, [("B", n)], [("D", 4 * cifras)],
+                        f"binario de {n} bits → BCD ({cifras} cifras)")
+
+
+def bcd_a_binario(cifras: int) -> Componente:
+    """BCD (cifras de 4 bits, la de menos peso abajo) → binario por Horner:
+    acc ← 10·acc + d = 8·acc + 2·acc + d. Para cifras de 0 a 9; con otras, la salida es
+    Σ d_i·10^i truncada a la anchura de salida."""
+    cifras = _entero(cifras, "el número de cifras", 1, 4)
+    w = (10 ** cifras - 1).bit_length()
+    r = _Red()
+    d = r.entrada("D", 4 * cifras)
+    cero = r.const(0)
+    acc = d[4 * (cifras - 1):]
+    for c in range(cifras - 2, -1, -1):
+        ocho = [cero] * 3 + acc
+        dos = [cero] + acc
+        acc = _suma(r, _suma(r, ocho, dos)[:w], d[4 * c:4 * c + 4])[:w]
+    acc = (acc + [cero] * w)[:w]
+    r.salida("B", acc)
+    return r.componente("BCD2BIN", {"cifras": cifras}, [("D", 4 * cifras)], [("B", w)],
+                        f"BCD de {cifras} cifra(s) → binario de {w} bits")
+
+
+# --- programables (§9.4) ------------------------------------------------------------------
+
+def _funciones(n: int, funciones) -> list[tuple[str, list[int], list[int]]]:
+    out = []
+    if not funciones:
+        raise _bad("hace falta al menos una función")
+    for f in funciones:
+        if len(f) == 2:
+            nombre, unos = f
+            indif = []
+        else:
+            nombre, unos, indif = f
+        if not isinstance(nombre, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,15}", nombre):
+            raise _bad(f"nombre de salida no válido {nombre!r}")
+        unos, indif = list(unos), list(indif)
+        for m in (*unos, *indif):
+            if isinstance(m, bool) or not isinstance(m, int) or not 0 <= m < 1 << n:
+                raise _bad(f"mintérmino fuera de rango en {nombre}: {m!r}")
+        if set(unos) & set(indif):
+            raise _bad(f"{nombre}: un mintérmino no puede ser 1 e indiferente a la vez")
+        out.append((nombre, sorted(set(unos)), sorted(set(indif))))
+    if len({f[0] for f in out}) != len(out) or "X" in {f[0] for f in out}:
+        raise _bad("nombres de salida repetidos o iguales a la entrada X")
+    return out
+
+
+def _producto(r: _Red, x: list[str], nx: list[str], imp, n: int) -> str:
+    """Puerta AND de un implicante (índices de QM: el bit de más peso es X_{n-1})."""
+    lits = []
+    for pos in range(n):
+        bitv = 1 << (n - 1 - pos)
+        if imp.guiones & bitv:
+            continue
+        k = n - 1 - pos
+        lits.append(x[k] if imp.valor & bitv else nx[k])
+    return r.y(*lits) if lits else r.const(1)
+
+
+def pla(n: int, funciones) -> Componente:
+    """PLA de n entradas X (X0 el bit de menos peso): plano AND con los productos y plano
+    OR programable. Se programa desde la función: ``funciones`` = [(nombre, unos[,
+    indiferentes]), …] con los mintérminos de X; los productos salen de Quine-McCluskey
+    multisalida (términos compartidos). ``programa`` guarda los dos planos."""
+    from academic_core.domain.digital.boolean.qm import qm_multisalida
+
+    n = _entero(n, "el número de entradas", 1, 6)
+    fs = _funciones(n, funciones)
+    nombres = tuple(f"X{k}" for k in range(n - 1, -1, -1))
+    res = qm_multisalida(n, fs, nombres=nombres)
+    productos = []
+    plano_or = {}
+    for nombre, terms in res.usados:
+        idx = []
+        for t in terms:
+            if t not in productos:
+                productos.append(t)
+            idx.append(productos.index(t))
+        plano_or[nombre] = sorted(idx)
+    r = _Red()
+    x = r.entrada("X", n)
+    nx = [r.no(v) for v in x]
+    filas = [_producto(r, x, nx, t, n) for t in productos]
+    for nombre, *_ in fs:
+        idx = plano_or.get(nombre, [])
+        r.salida(nombre, [r.o(*[filas[i] for i in idx]) if idx else r.const(0)])
+    programa = {"entradas": list(nombres), "productos": [t.patron for t in productos],
+                "or": plano_or}
+    return r.componente("PLA", {"n": n, "funciones": [list(map(_lista, f)) for f in fs]},
+                        [("X", n)], [(f[0], 1) for f in fs],
+                        f"PLA de {n} entradas, {len(productos)} productos, {len(fs)} salidas",
+                        programa)
+
+
+def _lista(v):
+    return v if isinstance(v, str) else list(v)
+
+
+def pal(n: int, funciones, terminos: int = 4) -> Componente:
+    """PAL: plano AND programable y plano OR **fijo**, ``terminos`` productos por salida
+    sin compartir. Cada salida es su SOP mínima (Quine-McCluskey); si necesita más
+    productos de los que tiene, no cabe (error)."""
+    from academic_core.domain.digital.boolean.qm import quine_mccluskey
+
+    n = _entero(n, "el número de entradas", 1, 8)
+    terminos = _entero(terminos, "los productos por salida", 1, 16)
+    fs = _funciones(n, funciones)
+    nombres = tuple(f"X{k}" for k in range(n - 1, -1, -1))
+    r = _Red()
+    x = r.entrada("X", n)
+    nx = [r.no(v) for v in x]
+    plano = {}
+    for nombre, unos, indif in fs:
+        imps = list(quine_mccluskey(n, unos, indif, nombres=nombres).minima.implicantes) if unos else []
+        if len(imps) > terminos:
+            raise _bad(f"{nombre} necesita {len(imps)} productos y la PAL solo tiene {terminos} "
+                       "por salida")
+        plano[nombre] = [t.patron for t in imps]
+        prods = [_producto(r, x, nx, t, n) for t in imps]
+        r.salida(nombre, [r.o(*prods) if prods else r.const(0)])
+    return r.componente("PAL", {"n": n, "terminos": terminos,
+                                "funciones": [list(map(_lista, f)) for f in fs]},
+                        [("X", n)], [(f[0], 1) for f in fs],
+                        f"PAL de {n} entradas, {terminos} productos por salida",
+                        {"entradas": list(nombres), "productos": plano})
+
+
+def rom(a: int, w: int, contenido) -> Componente:
+    """ROM (o LUT) de 2^a palabras de w bits, combinacional: decodificador de la dirección
+    A y, por cada bit de salida, una O de las líneas de las palabras que lo tienen a 1."""
+    a = _entero(a, "los bits de dirección", 1, 8)
+    w = _entero(w, "la anchura de palabra", 1, 16)
+    contenido = list(contenido)
+    if len(contenido) != 1 << a:
+        raise _bad(f"el contenido tiene que tener {1 << a} palabras")
+    for v in contenido:
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < 1 << w:
+            raise _bad(f"palabra fuera de rango: {v!r} (de 0 a {(1 << w) - 1})")
+    r = _Red()
+    ad = r.entrada("A", a)
+    na = [r.no(x) for x in ad]
+    lineas = {}
+    outs = []
+    for j in range(w):
+        unos = [i for i in range(1 << a) if (contenido[i] >> j) & 1]
+        if not unos:
+            outs.append(r.const(0))
+            continue
+        for i in unos:
+            if i not in lineas:
+                lineas[i] = r.y(*_minterm(r, ad, na, i))
+        outs.append(r.o(*[lineas[i] for i in unos]))
+    r.salida("D", outs)
+    return r.componente("ROM", {"a": a, "w": w, "contenido": contenido}, [("A", a)],
+                        [("D", w)], f"ROM de {1 << a}×{w}", {"contenido": contenido})
+
+
+def lut(k: int, tabla) -> Componente:
+    """LUT de k entradas: una ROM de 2^k × 1 (``tabla[i]`` = salida con la entrada i)."""
+    c = rom(k, 1, tabla)
+    c.tipo = "LUT"
+    c.parametros = {"k": k, "tabla": list(tabla)}
+    c.descripcion = f"LUT de {k} entradas"
+    return c
+
+
+# --- con biestables (§9.4) ----------------------------------------------------------------
+
+def celda_logica(tabla, registrada: bool = True) -> Componente:
+    """Celda «FPGA-lite»: LUT de 4 entradas I y, si ``registrada``, un biestable D a la
+    salida (Y es la salida del biestable; si no, la de la LUT)."""
+    tabla = list(tabla)
+    if len(tabla) != 16 or any(v not in (0, 1) or isinstance(v, bool) for v in tabla):
+        raise _bad("la tabla de la LUT4 son 16 bits (0 o 1)")
+    if not isinstance(registrada, bool):
+        raise _bad("registrada: sí o no")
+    r = _Red()
+    i = r.entrada("I", 4)
+    ni = [r.no(x) for x in i]
+    unos = [m for m in range(16) if tabla[m]]
+    f = r.o(*[r.y(*_minterm(r, i, ni, m)) for m in unos]) if unos else r.const(0)
+    ent = [("I", 4)]
+    if registrada:
+        clk = r.entrada("CLK", 1)[0]
+        q = r.biestable(clk)
+        r.d(q, f)
+        f = q
+        ent.append(("CLK", 1))
+    r.salida("Y", [f])
+    return r.componente("CELL", {"tabla": tabla, "registrada": registrada}, ent, [("Y", 1)],
+                        "celda lógica LUT4" + (" + biestable" if registrada else ""),
+                        {"contenido": tabla})
+
+
+def _palabras(r: _Red, nw: int, w: int, clk: str, escribe: list[str], din: list[str]):
+    """nw palabras de w biestables; la palabra i carga DIN cuando escribe[i] = 1."""
+    mem = []
+    for i in range(nw):
+        fila = [r.biestable(clk) for _ in range(w)]
+        ne = r.no(escribe[i])
+        for j, q in enumerate(fila):
+            r.d(q, r.o(r.y(escribe[i], din[j]), r.y(ne, q)))
+        mem.append(fila)
+    return mem
+
+
+def _lee(r: _Red, mem, sel: list[str], nsel: list[str], w: int) -> list[str]:
+    lineas = [r.y(*_minterm(r, sel, nsel, i)) for i in range(len(mem))]
+    return [r.o(*[r.y(lineas[i], mem[i][j]) for i in range(len(mem))]) for j in range(w)]
+
+
+def ram(a: int, w: int) -> Componente:
+    """RAM síncrona de 2^a × w: en el flanco de subida de CLK, si WE = 1, la palabra A toma
+    DIN. Lectura asíncrona: DOUT = palabra A. Todas empiezan a 0."""
+    a = _entero(a, "los bits de dirección", 1, 4)
+    w = _entero(w, "la anchura de palabra", 1, 8)
+    r = _Red()
+    ad = r.entrada("A", a)
+    din = r.entrada("DIN", w)
+    we = r.entrada("WE", 1)[0]
+    clk = r.entrada("CLK", 1)[0]
+    na = [r.no(x) for x in ad]
+    escribe = [r.y(we, *_minterm(r, ad, na, i)) for i in range(1 << a)]
+    mem = _palabras(r, 1 << a, w, clk, escribe, din)
+    r.salida("DOUT", _lee(r, mem, ad, na, w))
+    return r.componente("RAM", {"a": a, "w": w}, [("A", a), ("DIN", w), ("WE", 1), ("CLK", 1)],
+                        [("DOUT", w)], f"RAM de {1 << a}×{w}")
+
+
+def banco_registros(a: int, w: int, cero: bool = False) -> Componente:
+    """Banco de 2^a registros de w bits con dos puertos de lectura (RA1 → RD1, RA2 → RD2,
+    asíncronos) y uno de escritura (WA, WD, WE, en el flanco de subida de CLK). Con
+    ``cero``, el registro 0 vale siempre 0 (como en MIPS y RISC-V)."""
+    a = _entero(a, "los bits de dirección", 1, 4)
+    w = _entero(w, "la anchura", 1, 8)
+    if not isinstance(cero, bool):
+        raise _bad("cero: sí o no")
+    r = _Red()
+    ra1, ra2, wa = r.entrada("RA1", a), r.entrada("RA2", a), r.entrada("WA", a)
+    wd = r.entrada("WD", w)
+    we = r.entrada("WE", 1)[0]
+    clk = r.entrada("CLK", 1)[0]
+    nwa = [r.no(x) for x in wa]
+    escribe = [r.y(we, *_minterm(r, wa, nwa, i)) for i in range(1 << a)]
+    mem = _palabras(r, 1 << a, w, clk, escribe, wd)
+    if cero:
+        mem[0] = [r.const(0)] * w
+    for nombre, ra in (("RD1", ra1), ("RD2", ra2)):
+        r.salida(nombre, _lee(r, mem, ra, [r.no(x) for x in ra], w))
+    return r.componente("REGFILE", {"a": a, "w": w, "cero": cero},
+                        [("RA1", a), ("RA2", a), ("WA", a), ("WD", w), ("WE", 1), ("CLK", 1)],
+                        [("RD1", w), ("RD2", w)],
+                        f"banco de {1 << a} registros de {w} bits")
+
+
 # --- 7 segmentos (§9.5) --------------------------------------------------------------------
 
 #: Segmentos encendidos por cifra (a arriba, b arriba derecha, c abajo derecha, d abajo,
@@ -650,29 +1063,33 @@ def _orden(c: Componente) -> list[tuple[str, str, list[str]]]:
     return orden
 
 
-def evaluar_lote(c: Componente, vectores: Sequence[Mapping[str, int]]) -> list[dict[str, int]]:
-    """Valor de cada pin de salida (entero sin signo, bit k = bit k del pin) para cada
-    vector de entradas (pin → entero). Simula las puertas, nada más."""
-    m = len(vectores)
-    full = (1 << m) - 1
+def _cargar(c: Componente, vectores: Sequence[Mapping[str, int]], omitir=()) -> dict[str, int]:
     val: dict[str, int] = {}
     for pin in c.entradas:
+        if pin.nombre in omitir:
+            continue
         ids = c.bits(pin.nombre)
-        for k, i in enumerate(ids):
-            mask = 0
-            for j, v in enumerate(vectores):
-                x = v[pin.nombre]
-                if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x < 1 << pin.anchura:
-                    raise _bad(f"{pin.nombre} tiene que ser un entero de 0 a {(1 << pin.anchura) - 1}")
+        masks = [0] * len(ids)
+        for j, v in enumerate(vectores):
+            if pin.nombre not in v:
+                raise _bad(f"falta la entrada {pin.nombre}")
+            x = v[pin.nombre]
+            if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x < 1 << pin.anchura:
+                raise _bad(f"{pin.nombre} tiene que ser un entero de 0 a {(1 << pin.anchura) - 1}")
+            for k in range(len(ids)):
                 if (x >> k) & 1:
-                    mask |= 1 << j
-            val[i] = mask
+                    masks[k] |= 1 << j
+        val.update(zip(ids, masks, strict=True))
+    return val
+
+
+def _propagar(c: Componente, val: dict[str, int], full: int) -> None:
     for eid, e in c.elements.items():
         if e["type"] in ("CONST0", "CONST1"):
             val[eid] = full if e["type"] == "CONST1" else 0
     for eid, t, ins in _orden(c):
         xs = [val[i] for i in ins]
-        if t in ("OUTPUT",):
+        if t == "OUTPUT":
             r = xs[0]
         elif t == "NOT":
             r = full ^ xs[0]
@@ -691,6 +1108,9 @@ def evaluar_lote(c: Componente, vectores: Sequence[Mapping[str, int]]) -> list[d
         if t in ("NAND", "NOR", "XNOR"):
             r ^= full
         val[eid] = r
+
+
+def _salidas(c: Componente, val: dict[str, int], m: int) -> list[dict[str, int]]:
     out = []
     for j in range(m):
         fila = {}
@@ -698,6 +1118,45 @@ def evaluar_lote(c: Componente, vectores: Sequence[Mapping[str, int]]) -> list[d
             fila[pin.nombre] = sum(((val[i] >> j) & 1) << k for k, i in enumerate(c.bits(pin.nombre)))
         out.append(fila)
     return out
+
+
+def evaluar_lote(c: Componente, vectores: Sequence[Mapping[str, int]]) -> list[dict[str, int]]:
+    """Valor de cada pin de salida (entero sin signo, bit k = bit k del pin) para cada
+    vector de entradas (pin → entero). Simula las puertas, nada más. Solo combinacionales
+    (con biestables, :func:`simular_ciclos`)."""
+    if c.biestables:
+        raise _bad("el componente tiene biestables: simúlalo por ciclos (simular_ciclos)")
+    m = len(vectores)
+    val = _cargar(c, vectores)
+    _propagar(c, val, (1 << m) - 1)
+    return _salidas(c, val, m)
+
+
+def simular_ciclos(c: Componente, pasos: Sequence[Mapping[str, int]],
+                   estado: Mapping[str, int] | None = None) -> tuple[list[dict[str, int]], dict[str, int]]:
+    """Simulación síncrona ciclo a ciclo de un componente con biestables D (todos con el
+    mismo reloj CLK, flanco de subida). En cada paso: con las entradas del paso (sin CLK) y
+    el estado actual se calculan las salidas (lo que se ve **antes** del flanco); después,
+    en el flanco, cada biestable toma su D. Devuelve las salidas de cada paso y el estado
+    final (biestable → 0/1). El estado inicial es el ``inicial`` de cada biestable (0)."""
+    ffs = c.biestables
+    est = {q: int(c.elements[q].get("inicial", 0)) for q in ffs}
+    if estado is not None:
+        for q, v in estado.items():
+            if q not in est or v not in (0, 1):
+                raise _bad(f"estado no válido para {q!r}")
+            est[q] = v
+    src = {(d, p): s for s, d, p in c.wires}
+    out = []
+    for paso in pasos:
+        val = _cargar(c, [paso], omitir=("CLK",))
+        if "CLK" in {p.nombre for p in c.entradas}:
+            val["CLK"] = 0
+        val.update(est)
+        _propagar(c, val, 1)
+        out += _salidas(c, val, 1)
+        est = {q: val[src[(q, 0)]] for q in ffs}
+    return out, est
 
 
 def evaluar(c: Componente, **entradas: int) -> dict[str, int]:
@@ -714,4 +1173,7 @@ CATALOGO = {
     "SHIFT": desplazador, "BCD2XS3": bcd_a_exceso3, "HA": semisumador, "FA": sumador_completo,
     "RCA": sumador_rizado, "CLA": sumador_cla, "CSEL": sumador_seleccion,
     "ADDSUB": sumador_restador, "MUL": multiplicador, "ALU": alu, "SEG7": siete_segmentos,
+    "PREFIX": sumador_prefijo, "BOOTH": multiplicador_booth, "DIV": divisor,
+    "BIN2BCD": binario_a_bcd, "BCD2BIN": bcd_a_binario, "PLA": pla, "PAL": pal, "ROM": rom,
+    "LUT": lut, "CELL": celda_logica, "RAM": ram, "REGFILE": banco_registros,
 }
