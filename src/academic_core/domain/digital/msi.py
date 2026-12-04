@@ -954,7 +954,7 @@ def ram(a: int, w: int) -> Componente:
     mem = _palabras(r, 1 << a, w, clk, escribe, din)
     r.salida("DOUT", _lee(r, mem, ad, na, w))
     return r.componente("RAM", {"a": a, "w": w}, [("A", a), ("DIN", w), ("WE", 1), ("CLK", 1)],
-                        [("DOUT", w)], f"RAM de {1 << a}×{w}")
+                        [("DOUT", w)], f"RAM de {1 << a}×{w}", {"memoria": mem})
 
 
 def banco_registros(a: int, w: int, cero: bool = False) -> Componente:
@@ -980,7 +980,8 @@ def banco_registros(a: int, w: int, cero: bool = False) -> Componente:
     return r.componente("REGFILE", {"a": a, "w": w, "cero": cero},
                         [("RA1", a), ("RA2", a), ("WA", a), ("WD", w), ("WE", 1), ("CLK", 1)],
                         [("RD1", w), ("RD2", w)],
-                        f"banco de {1 << a} registros de {w} bits")
+                        f"banco de {1 << a} registros de {w} bits",
+                        {"memoria": [None if cero and i == 0 else fila for i, fila in enumerate(mem)]})
 
 
 # --- 7 segmentos (§9.5) --------------------------------------------------------------------

@@ -132,3 +132,4 @@
 24	tests/test_dl8b_distinguir_coq.py::test_exhaustivo_1_2_estados_contra_el_modelo[moore-mealy-1]	diferencial (medido 2026-12-04 con -n 3)
 508	tests/test_dl8b_distinguir_coq.py::test_el_nucleo_de_coq_confirma_las_respuestas	678 432 teoremas eq_refl en el núcleo de Coq y coqchk, 4 procesos, 2026-12-04
 26	tests/test_dl8b_distinguir_coq.py::test_coqchk_reverifica_la_demostracion	coqchk de Distinguir.vo, 2026-12-04
+41.0	tests/test_dl9_formal.py::test_pla_todos_los_pares_de_funciones_de_tres_entradas	call (2026-12-04, -n 4)
