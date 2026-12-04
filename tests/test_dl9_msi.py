@@ -587,3 +587,41 @@ def test_dividir_fijo_contra_fraction():
                  ("1111111111", "1")):
         with pytest.raises(ValidationError):
             M.dividir_fijo(*malo)
+
+
+def test_rom_de_funciones_contra_python():
+    """Funciones al azar escritas como texto y, aparte, como funciones de Python: la ROM
+    construida da en cada dirección (primera entrada = bit de más peso) lo mismo."""
+    rng = random.Random(551)
+    for _ in range(60):
+        k = rng.randint(1, 5)
+        vs = "ABCDE"[:k]
+        funciones, py = {}, []
+        for j in range(rng.randint(1, 4)):
+            terminos = []
+            lits_py = []
+            for _ in range(rng.randint(1, 4)):
+                sub = rng.sample(vs, rng.randint(1, k))
+                negs = [rng.random() < 0.5 for _ in sub]
+                terminos.append("".join(v + ("'" if n else "") for v, n in zip(sub, negs, strict=True)))
+                lits_py.append(list(zip(sub, negs, strict=True)))
+            funciones[f"F{j}"] = " + ".join(terminos)
+            py.append(lits_py)
+        c = M.rom_de_funciones(funciones, vs)
+        for i in range(1 << k):
+            env = {v: (i >> (k - 1 - p)) & 1 for p, v in enumerate(vs)}
+            esp = sum(int(any(all(env[v] != n for v, n in t) for t in f)) << j
+                      for j, f in enumerate(py))
+            assert M.evaluar(c, A=i)["D"] == esp, (funciones, i)
+
+
+def test_tamano_rom():
+    assert M.tamano_rom(M.sumador_rizado(4)) == (2 ** 9, 5)
+    assert M.tamano_rom(M.multiplexor(2)) == (2 ** 6, 1)
+    assert M.tamano_rom(M.alu(8)) == (2 ** 19, 12)
+    with pytest.raises(ValidationError):
+        M.tamano_rom(M.registro_scan(4))
+    for malo in (({"X": "A+Q"}, "AB"), ({"X": "A+"}, "AB"), ({}, "AB"), ({"X": "A"}, "AA"),
+                 ({"X": "A"}, "")):
+        with pytest.raises(ValidationError):
+            M.rom_de_funciones(*malo)

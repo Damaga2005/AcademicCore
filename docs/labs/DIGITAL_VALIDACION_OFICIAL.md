@@ -396,9 +396,9 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 453 |
-| Con soporte y coinciden | 445 |
-| Con soporte y discrepan | 8 |
+| En el alcance | 458 |
+| Con soporte y coinciden | 448 |
+| Con soporte y discrepan | 10 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 38 grupos |
 
@@ -454,6 +454,14 @@ nuevos `contador` y `contador_carga`): 4 coinciden y **1 discrepa**. HH2E-5-43: 
 5.7 lleva C_in a VDD, así que con UP = 0 suma (2^N − 1) + 1 ≡ 0 y no baja; el motor baja.
 Con UP = 1 coinciden (`test_5_43_discrepa_solo_al_bajar`). Las figuras no dicen si la puesta
 a 0 es síncrona o asíncrona: la transcripción la toma síncrona, como el motor.
+En la quinta vuelta entran 5.51 (X y Z) y 5.53 (a–c), cuyo enunciado **no** está en el PDF
+de soluciones: se transcribe de listados de terceros encontrados por búsqueda (Vaia,
+«problem 51 … implement the following functions using a single 16 × 3 ROM»; Numerade,
+«Specify the size of a ROM that you could use to program each of the following combinational
+circuits»), que no se pudieron descargar (Vaia responde 403) y no tienen huella. Es una fuente
+más débil que las demás filas. 5.51 trae `rom_de_funciones` y 5.53 `tamano_rom`; 3
+coinciden y **2 discrepan** (5.53 a y c: los componentes del motor sacan además la salida V,
+que la solución no cuenta). La Y de 5.51 queda excluida (§4).
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -695,6 +703,11 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-23` | ídem, ej. 5.23 | división en coma fija 111001.000 / 1100 → `msi.dividir_fijo` (divisor de puertas de 9 bits); los operandos salen de la cuenta resuelta, el enunciado no está en el PDF | 100.110, resto 0 | 100.110, resto 0.000 | DL-9 MSI | coincide |
 | `HH2E-5-43` | ídem, ej. 5.43 | contador ascendente/descendente de N bits → `msi.contador(N)`, N = 1 … 8, 400 ciclos cada uno (semillas 544 … 551) | fig. 5.7 de la solución: mux 1 = tierra, 0 = VDD, selección UP; Q + mux con C_in a VDD; registro con puesta a 0 (tomada síncrona) | con UP = 1 iguales; con UP = 0 la figura suma (2^N − 1) + 1 y se queda quieta, el motor baja (Q − 1) | DL-9 MSI | discrepa |
 | `HH2E-5-45` | ídem, ej. 5.45 | contador de 32 bits que suma 4 o carga D → `msi.contador_carga(32, 4)` simulado ciclo a ciclo | fig. 5.8 de la solución: Q + 4, mux con PCSrc (1 = D), registro con puesta a 0 (tomada síncrona) | iguales en 3000 ciclos (semilla 545, con valores de D cerca del desbordamiento) | DL-9 MSI | coincide |
+| `HH2E-5-51X` | ídem, ej. 5.51 (enunciado de listados de terceros, §nota) | X = AB + BC̄D + ĀB̄ en una ROM de 16 × 3 → `msi.rom_de_funciones` (analizador del laboratorio), puntos leídos simulando la ROM | figura de la solución: puntos de X en 0000–0011, 0101, 1100–1111 | los mismos 9 | DL-9 MSI | coincide |
+| `HH2E-5-51Z` | ídem | Z = A + B + C + D | puntos de Z en 0001–1111 | los mismos 15 | DL-9 MSI | coincide |
+| `HH2E-5-53A` | ídem, ej. 5.53(a) (enunciado de listados de terceros) | ROM para un sumador/restador de 16 bits → `msi.tamano_rom(sumador_restador(16))` | 2^33 × 17 | 2^33 × 18: el del motor saca también V | DL-9 MSI | discrepa |
+| `HH2E-5-53B` | ídem, 5.53(b) | multiplicador de 8 × 8 → `tamano_rom(multiplicador(8))` | 2^16 × 16 | 2^16 × 16 | DL-9 MSI | coincide |
+| `HH2E-5-53C` | ídem, 5.53(c) | codificador de prioridad de 16 bits → `tamano_rom(prioridad(4))` | 2^16 × 4 | 2^16 × 5: el del motor saca también V | DL-9 MSI | discrepa |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
@@ -1056,9 +1069,9 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Georgia Tech, resto de los exámenes y PDF su13/su14 | otros temas (camino de datos, Karnaugh, ensamblador: otros laboratorios) y escaneos manuscritos |
 | WUSTL CSE 260M «Timing», ejemplo del comparador secuencial y transparencias «Question» | el comparador es un ejemplo resuelto cuya figura (puertas y conexiones) no se lee con seguridad en el PDF; las preguntas «Question» (tipo test y de razonar) no traen respuesta |
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
-| Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
+| Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
-| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.17 y 5.51 | 5.3 y 5.17 son texto; 5.51 necesita las funciones del enunciado, que no está en el PDF (5.53–5.55, con el cap. 3, en la fila anterior). De 5.25 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1, 5.5, 5.7–5.15, 5.19, 5.21, 5.23, 5.41(a–d), 5.43, 5.45 y 5.47 entran por DL-9 |
+| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.17 y la Y de 5.51 | 5.3 y 5.17 son texto; la función Y de 5.51 aparece en los listados de terceros como «AB + BD» sin que se vea si lleva barra (la figura corresponde a AB + B̄D): sin el libro no se puede transcribir (5.55, con el cap. 3, en la fila anterior). De 5.25 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1, 5.5, 5.7–5.15, 5.19, 5.21, 5.23, 5.41(a–d), 5.43, 5.45, 5.47, 5.51 (X, Z) y 5.53 entran por DL-9 |
 
 ## 5. Pendiente
 

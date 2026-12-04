@@ -916,6 +916,48 @@ def rom(a: int, w: int, contenido) -> Componente:
     return c
 
 
+def rom_de_funciones(funciones: Mapping[str, str], entradas: Sequence[str]) -> Componente:
+    """ROM que implementa varias funciones booleanas de las mismas entradas (H&H 5.51): las
+    expresiones se leen con el analizador del laboratorio (``AB + BC̄D``, ``A'B'``…); la
+    dirección es ``entradas`` leída como binario con la **primera de más peso** (0000 = todas
+    a 0, como el decodificador de las figuras) y el bit j de cada palabra es la función j en
+    el orden dado. Se construye con :func:`rom` (y su autocomprobación)."""
+    from academic_core.domain.digital.boolean.expr import Var, evaluate, walk
+    from academic_core.domain.digital.boolean.parse import parse_expr
+    entradas = list(entradas)
+    if not entradas or len(set(entradas)) != len(entradas):
+        raise _bad("entradas: una lista de nombres distintos")
+    if not funciones:
+        raise _bad("hace falta al menos una función")
+    exprs = []
+    for nombre, texto in funciones.items():
+        try:
+            e = parse_expr(texto)
+        except Exception as err:                 # el analizador da su propio mensaje
+            raise _bad(f"{nombre}: {err}") from err
+        sobran = sorted({v.name for v in walk(e) if isinstance(v, Var)} - set(entradas))
+        if sobran:
+            raise _bad(f"{nombre}: variables que no son entradas: {', '.join(sobran)}")
+        exprs.append(e)
+    a = len(entradas)
+    contenido = []
+    for i in range(1 << a):
+        env = {x: (i >> (a - 1 - k)) & 1 for k, x in enumerate(entradas)}
+        try:
+            contenido.append(sum(evaluate(e, env) << j for j, e in enumerate(exprs)))
+        except Exception as err:
+            raise _bad(f"no se puede evaluar: {err}") from err
+    return rom(a, len(exprs), contenido)
+
+
+def tamano_rom(c: Componente) -> tuple[int, int]:
+    """Tamaño de la ROM que implementaría el componente combinacional ``c`` guardando su tabla
+    de verdad entera (H&H 5.53): (2^bits de entrada palabras, bits de salida)."""
+    if c.biestables:
+        raise _bad("un componente con biestables no es una tabla de verdad")
+    return 1 << sum(p.anchura for p in c.entradas), sum(p.anchura for p in c.salidas)
+
+
 def lut(k: int, tabla) -> Componente:
     """LUT de k entradas: una ROM de 2^k × 1 (``tabla[i]`` = salida con la entrada i)."""
     c = rom(k, 1, tabla)

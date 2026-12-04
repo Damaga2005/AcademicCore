@@ -441,6 +441,42 @@ def c_hh2e_5_45():
             if o["Q"] != e]
 
 
+# --- 5.51 y 5.53: ROM ----------------------------------------------------------------------
+# El enunciado no está en el PDF de soluciones; se transcribe de listados de terceros
+# (Vaia, Numerade; ver el catálogo). 5.51: «Implement the following functions using a single
+# 16 × 3 ROM»: X = AB + BC̄D + ĀB̄, Z = A + B + C + D (Y queda fuera: en los listados la
+# barra no se ve). 5.53: «Specify the size of a ROM that you could use to program each of the
+# following combinational circuits: (a) a 16-bit adder/subtractor with Cin and Cout, (b) an
+# 8 × 8 multiplier, (c) a 16-bit priority encoder».
+
+#: Fig. de la solución de 5.51: las direcciones ABCD con punto en cada columna.
+_FIG_5_51 = {"X": {0b0000, 0b0001, 0b0010, 0b0011, 0b0101, 0b1100, 0b1101, 0b1110, 0b1111},
+             "Z": set(range(1, 16))}
+
+
+def _c_5_51(salida):
+    def caso():
+        c = M.rom_de_funciones({"X": "AB + BC̄D + ĀB̄", "Z": "A + B + C + D"}, "ABCD")
+        j = ["X", "Z"].index(salida)
+        puntos = {i for i in range(16) if M.evaluar(c, A=i)["D"] >> j & 1}
+        return [] if puntos == _FIG_5_51[salida] else [(sorted(puntos), sorted(_FIG_5_51[salida]))]
+    return caso
+
+
+def _c_5_53(componente, oficial):
+    def caso():
+        t = M.tamano_rom(componente())
+        return [] if t == oficial else [(t, oficial)]
+    return caso
+
+
+c_hh2e_5_51x = _c_5_51("X")
+c_hh2e_5_51z = _c_5_51("Z")
+c_hh2e_5_53a = _c_5_53(lambda: M.sumador_restador(16), (2 ** 33, 17))
+c_hh2e_5_53b = _c_5_53(lambda: M.multiplicador(8), (2 ** 16, 16))
+c_hh2e_5_53c = _c_5_53(lambda: M.prioridad(4), (2 ** 16, 4))
+
+
 CASOS = {
     "HH2E-5-7": c_hh2e_5_7,
     "HH2E-5-9": c_hh2e_5_9,
@@ -463,6 +499,11 @@ CASOS = {
     "HH2E-5-23": c_hh2e_5_23,
     "HH2E-5-43": c_hh2e_5_43,
     "HH2E-5-45": c_hh2e_5_45,
+    "HH2E-5-51X": c_hh2e_5_51x,
+    "HH2E-5-51Z": c_hh2e_5_51z,
+    "HH2E-5-53A": c_hh2e_5_53a,
+    "HH2E-5-53B": c_hh2e_5_53b,
+    "HH2E-5-53C": c_hh2e_5_53c,
 }
 DL9_IDS = list(CASOS)
 DL9_DISCREPAN = {
@@ -470,6 +511,10 @@ DL9_DISCREPAN = {
                         "la solución cuenta N·tFA en todas las filas (cota por filas)",
     "HH2E-5-43": "la figura 5.7 lleva C_in a VDD: con UP = 0 suma (2^N − 1) + 1 y Q se "
                  "queda igual; el contador del motor baja (Q − 1). Con UP = 1 coinciden",
+    "HH2E-5-53A": "el sumador/restador del motor (A, B, M) saca S, C y V: 2^33 × 18; la "
+                  "solución cuenta 16 + 1 salidas (sin V)",
+    "HH2E-5-53C": "el codificador de prioridad del motor saca Y (4 bits) y V: 2^16 × 5; la "
+                  "solución cuenta 4 salidas (sin V)",
 }
 
 
