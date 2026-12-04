@@ -396,8 +396,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 426 |
-| Con soporte y coinciden | 420 |
+| En el alcance | 432 |
+| Con soporte y coinciden | 426 |
 | Con soporte y discrepan | 6 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 37 grupos |
@@ -422,6 +422,11 @@ de FSM de Harris & Harris (ej. 3.23, 3.25, 3.27 y 3.29): 3 coinciden y 1 discrep
 (HH2E-3-29: la ecuación impresa de S'1 contradice la tabla de la propia solución). HH2E-3-23 es
 el primer caso oficial con indiferentes **y** respuesta mínima impresa (el código no usado);
 HH2E-3-25 solo se compara en los códigos usados porque la solución no aprovecha los libres.
+En la misma tarde entran 6 de coma flotante de Harris & Harris (5.29 a–c y 5.35 a–c):
+**coinciden**. Para 5.29 la calculadora lee ahora reales en binario con el subíndice del libro
+(«−1101.1001₂»; antes no se podía escribir el dato sin convertirlo a mano). No tocan los
+huecos de DL-6 (división, otros modos de redondeo, subnormales, carga de NaN). 5.25, 5.27 y
+5.31 no entran: su enunciado (el número de partida) no está en el PDF de soluciones.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -636,6 +641,12 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `UW351-S3-F6-ASOC` | CSE 351 sec. 3, FP 6 | (2 + 2^50) − 2^50 frente a 2 + (2^50 − 2^50) en single | 0 y 2 | 0 y 2 | DL-6 calculadora | coincide |
 | `UW351-S3-F6-DIST` | CSE 351 sec. 3, FP 6 | 100 × (0.1 + 0.2) frente a 100 × 0.1 + 100 × 0.2 | distintos | 30.0000019… y 30 | DL-6 calculadora | coincide |
 | `UW351-S3-F6-CUM` | CSE 351 sec. 3, FP 6 | 2^25 + 1 + 1 + 1 + 1 frente a 2^25 + 4 | distintos (el primero se queda en 2^25) | 33554432 y 33554436 | DL-6 calculadora | coincide |
+| `HH2E-5-29A` | Harris & Harris, *DDCA* 2.ª ed., soluciones impares, ej. 5.29(a) | −1101.1001₂ en single → `ieee754.codificar` (real en binario con subíndice, lectura nueva) | 0xC1590000 | 0xC1590000 | DL-6 calculadora | coincide |
+| `HH2E-5-29B` | ídem, 5.29(b) | 101010.0101₂ en single | 0x42294000 | 0x42294000 | DL-6 calculadora | coincide |
+| `HH2E-5-29C` | ídem, 5.29(c) | −10001.00101₂ en single | 0xC1894000 | 0xC1894000 | DL-6 calculadora | coincide |
+| `HH2E-5-35A` | ídem, 5.35(a) | 0xC0D20004 + 0x72407020 en single → `ieee754.operacion` (el primero desaparece al alinear) | 0x72407020 | 0x72407020 | DL-6 calculadora | coincide |
+| `HH2E-5-35B` | ídem, 5.35(b) | 0xC0D20004 + 0x40DC0004 (cancelación) | 0x3EA00000 | 0x3EA00000 | DL-6 calculadora | coincide |
+| `HH2E-5-35C` | ídem, 5.35(c) | (0x5FBE4000 + 0x3FF80000) + 0xDFDE4000, en dos operaciones como en la solución | 0xDE800000 (el segundo sumando no cuenta) | 0xDE800000 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |

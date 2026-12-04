@@ -13,7 +13,12 @@
 - Los casos detectan dos mutantes (códigos libres al estado inicial; salida negada).
 - Búsqueda sin resultado de casos de frecuencia máxima de rizado, maestro-esclavo de puertas
   y RAM/ROM/FIFO ciclo a ciclo (detalle en `DIGITAL_VALIDACION_OFICIAL.md` §5).
-- Recuento: 426 en el alcance, 420 coinciden, 6 discrepan, 0 sin soporte. Sin CI.
+- DL-6: la calculadora IEEE 754 lee reales en binario con subíndice («−1101.1001₂» o
+  «(2)»); un patrón 0x/0b con punto da error de validación (antes, un `ValueError` crudo).
+  Contrastado con `Decimal` + `struct` en 3000 valores. 6 casos oficiales nuevos de Harris &
+  Harris (5.29 a–c y 5.35 a–c): coinciden. No tocan los huecos de DL-6 (división, modos de
+  redondeo, subnormales, carga de NaN).
+- Recuento: 432 en el alcance, 426 coinciden, 6 discrepan, 0 sin soporte. Sin CI.
 
 ## 2026-12-04 - Diseño Digital, DL-8b: el código de `distinguir` es la extracción de la demostración
 

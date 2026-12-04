@@ -736,7 +736,31 @@ def _dl6(cid):
     casos.update(_tercera())
     casos.update(_cuarta())
     casos.update(_quinta())
+    casos.update(_hh2e_cap5())
     return casos[cid]
+
+
+def _hh2e_cap5():
+    """Harris & Harris, *DDCA* 2.ª ed., soluciones impares del cap. 5 (coma flotante). Los
+    datos son los que escribe la solución: en 5.29, el real en binario (con el subíndice 2,
+    como en el libro); en 5.35, los patrones hexadecimales. En 5.35(c) la suma de tres
+    números se hace en dos operaciones de la calculadora, la segunda con el patrón que da la
+    primera (como hace la solución)."""
+    from academic_core.domain.digital.calc import ieee754 as I
+
+    def cod(v):
+        return f"0x{I.codificar(v, 'single').datos['patron']:08X}"
+
+    def suma(a, b):
+        return f"0x{I.operacion(a, b, '+', 'single').datos['patron']:08X}"
+    return {
+        "HH2E-5-29A": lambda: cod("-1101.1001₂") == "0xC1590000",
+        "HH2E-5-29B": lambda: cod("101010.0101₂") == "0x42294000",
+        "HH2E-5-29C": lambda: cod("-10001.00101₂") == "0xC1894000",
+        "HH2E-5-35A": lambda: suma("0xC0D20004", "0x72407020") == "0x72407020",
+        "HH2E-5-35B": lambda: suma("0xC0D20004", "0x40DC0004") == "0x3EA00000",
+        "HH2E-5-35C": lambda: suma(suma("0x5FBE4000", "0x3FF80000"), "0xDFDE4000") == "0xDE800000",
+    }
 
 
 def _uw351():
@@ -1277,7 +1301,8 @@ DL6_IDS = ["T01-P4A", "T01-P4B-CERO", "T01-P4B-MAX", "T01-P4B-MIN", "T01-P4C-37"
            "UBC3525-A1-14-Q4", "UBC3525-S1-15-Q3", "UBC3525-S1-15-Q4", "UBC3525-EX-17-1",
            "UBC3525-M1-18-2", "UBC3525-S1-18-3", "UBC3525-Q1-20-3", "UBC3525-M1-22-2",
            "UBC3525-Q1-22-1", "CMU213-F05-P2", "CMU213-F10-P2", "CMU213-F11-P3", "CMU213-F12-P3",
-           "BREMEN-CC1-31A", "BREMEN-CC1-31B", "UTAH1250-PX3-3A"]
+           "BREMEN-CC1-31A", "BREMEN-CC1-31B", "UTAH1250-PX3-3A",
+           "HH2E-5-29A", "HH2E-5-29B", "HH2E-5-29C", "HH2E-5-35A", "HH2E-5-35B", "HH2E-5-35C"]
 
 
 _DL6_DISCREPA = {

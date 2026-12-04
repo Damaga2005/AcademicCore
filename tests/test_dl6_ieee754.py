@@ -379,3 +379,42 @@ def test_el_convenio_ajeno_discrepa_de_la_maquina():
             arg = (f"0x{pa:016X}", f"0x{pb:016X}", o, "double")
             assert I.operacion(*arg, nan_prioridad=PERFIL[0]).datos["patron"] == hw
             assert I.operacion(*arg, nan_prioridad=ajeno).datos["patron"] != hw
+
+
+# --- reales escritos en binario con subíndice (2026-12-04) ---------------------------------
+# Oráculo independiente: el valor con ``Decimal`` (suma de potencias de 2 cifra a cifra) y el
+# redondeo a single de la FPU (``struct``, doble → simple, al par más cercano). Con ≤ 40 bits
+# significativos el doble es exacto, así que ``struct`` redondea el valor exacto.
+
+def _decimal_binario(signo: str, ent: str, frac: str):
+    from decimal import Decimal, getcontext
+    getcontext().prec = 60
+    v = Decimal(0)
+    for k, c in enumerate(reversed(ent)):
+        v += int(c) * Decimal(2) ** k
+    for k, c in enumerate(frac, start=1):
+        v += int(c) * Decimal(2) ** -k
+    return -v if signo == "-" else v
+
+
+def test_real_en_binario_con_subindice_contra_la_fpu():
+    rng = random.Random(20261204)
+    for _ in range(3000):
+        signo = rng.choice(("", "-", "+"))
+        ent = "".join(rng.choice("01") for _ in range(rng.randint(0, 20))) or "0"
+        frac = "".join(rng.choice("01") for _ in range(rng.randint(0, 20)))
+        suf = rng.choice(("₂", "(2)"))
+        texto = f"{signo}{ent}" + (f".{frac}" if frac else "") + suf
+        v = _decimal_binario(signo, ent, frac)
+        esperado = struct.unpack(">I", struct.pack(">f", float(v)))[0]
+        if v == 0 and signo == "-":
+            esperado = 0x80000000
+        assert I.codificar(texto, "single").datos["patron"] == esperado, texto
+
+
+def test_real_en_binario_errores():
+    for malo in ("1.2₂", "₂", "-₂", "1.0.1₂", "0b101.01", "0x1.8"):
+        with pytest.raises(ValidationError):
+            I.codificar(malo, "single")
+    # y en una operación, la misma lectura
+    assert I.operacion("1.1₂", "0.1(2)", "+", "single").datos["valor"] == 2

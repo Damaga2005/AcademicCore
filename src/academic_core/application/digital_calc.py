@@ -174,7 +174,7 @@ CALCULADORAS: tuple[Calc, ...] = (
           ("resolucion", "Resolución (LSB máximo)", "texto", "0.0015"), ("signo", "Con signo", "si_no", True)),
          lambda minimo, maximo, resolucion, signo: varias.formato_minimo(minimo, maximo, resolucion, signo)),
     Calc("ieee_cod", "IEEE 754: decimal → bits", "Coma fija y flotante",
-         (("valor", "Valor (decimal exacto, inf, nan, -0)", "texto", "0.1"),
+         (("valor", "Valor (decimal exacto, binario con ₂, inf, nan, -0)", "texto", "0.1"),
           ("formato", "Formato", "opcion_libre", "single", _FMT), ("modo", "Redondeo", "opcion", "rne", _MOD),
           ("pequenez", "Pequeñez (underflow)", "opcion", "antes", _PEQ)),
          lambda valor, formato, modo, pequenez: ieee754.codificar(valor, formato, modo, pequenez),

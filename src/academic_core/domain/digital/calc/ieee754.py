@@ -292,11 +292,36 @@ def _codifica(x: Fraction, f: Formato, modo: str, signo_cero: int = 0,
     return (s << (f.total - 1)) | (e_campo << f.m) | frac, ban, pasos
 
 
+_SUFIJOS_BINARIO = ("₂", "(2)")
+
+
+def _binario_real(s: str) -> Fraction:
+    """Real escrito en binario con el subíndice de los libros: «-1101.1001₂» (o «(2)» si no
+    se puede escribir el subíndice). Exacto: cada cifra tras el punto vale 2^-k."""
+    for suf in _SUFIJOS_BINARIO:
+        if s.endswith(suf):
+            s = s[:-len(suf)]
+            break
+    signo = -1 if s.startswith("-") else 1
+    s = s.lstrip("+-")
+    ent, _, frac = s.partition(".")
+    if not ent + frac or any(c not in "01" for c in ent + frac):
+        raise error(f"«{s}» no es un número binario (solo 0, 1 y un punto)")
+    return signo * Fraction(int(ent + frac or "0", 2), 1 << len(frac))
+
+
 def _entrada(texto: str, f: Formato) -> tuple[Fraction | None, str, int | None]:
-    """Valor de una entrada: decimal, «inf», «-inf», «nan», «-0» o patrón 0x/0b.
+    """Valor de una entrada: decimal, real en binario con subíndice («-1101.1001₂» o
+    «-1101.1001(2)»), «inf», «-inf», «nan», «-0» o patrón 0x/0b.
 
     Devuelve (valor exacto o None, clase, patrón si se escribió un patrón)."""
     s = str(texto).strip().lower().replace(" ", "")
+    if s.endswith(_SUFIJOS_BINARIO):
+        v = _binario_real(s)
+        return v, ("-0" if v == 0 and s.startswith("-") else "finito"), None
+    if s.startswith(("0x", "0b")) and "." in s:
+        raise error("un patrón 0x/0b no lleva punto; un real en binario se escribe con el "
+                    "subíndice: «-1101.1001₂» o «-1101.1001(2)»")
     if s in ("inf", "+inf", "infinito", "∞", "+∞"):
         return None, "+inf", None
     if s in ("-inf", "-infinito", "-∞"):
