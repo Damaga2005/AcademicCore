@@ -21,7 +21,7 @@ conversores BCD ↔ binario de varias cifras, modelo de retardo de componentes (
 | `PYTHONPATH=src python -m pytest tests/test_dl9_validacion_oficial.py -p no:cacheprovider` | 6 passed (5 casos oficiales y la prueba de que los oráculos transcritos distinguen variantes) |
 | `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 3 -p no:cacheprovider` (puerta del catálogo) | 465 passed, 6 xfailed (437 en el alcance, 431 coinciden, 6 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital | ver §5 |
+| Suite del laboratorio digital (lista de `digital.yml`, offscreen) | 2356 passed, 6 xfailed (§5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
@@ -104,4 +104,4 @@ Leyenda de las pruebas (`tests/test_dl9_msi.py`):
 
 ## 5. Suite amplia
 
-Ver el informe del commit: `QT_QPA_PLATFORM=offscreen` con la lista de `digital.yml`.
+`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-04): **2356 passed, 6 xfailed** (las 6 discrepancias catalogadas), 23 min 45 s. No es CI.
