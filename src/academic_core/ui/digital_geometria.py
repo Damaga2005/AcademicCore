@@ -13,7 +13,12 @@ Coordenadas locales de cada elemento (sin girar), en celdas de rejilla:
 - entrada, salida, etiqueta: 3 × 2 (la etiqueta, 4 × 2); pin y salida a media altura;
 - constante: 2 × 2; nota: ancho según el texto;
 - separador de w bits: 1 × (w + 1); bus de entrada a media altura, bit k en (1, k + 1);
-- unión de w bits: 1 × (w + 1); bit k en (0, k + 1), bus de salida a media altura.
+- unión de w bits: 1 × (w + 1); bit k en (0, k + 1), bus de salida a media altura;
+- bloque (MSI o subcircuito) con i pines de entrada y o de salida: 6 × (max(i, o) + 1);
+  pin p en (0, p + 1), salida j (``id.j``) en (6, j + 1). Un bloque que no se puede
+  construir se dibuja de 6 × 2, sin pines;
+- salida con vista (§9.5): LED 2 × 2; barra de w bits 2 × (w + 1); 7 segmentos y hex 4 × 6;
+  matriz de f filas y c columnas (c + 1) × (f + 1) (mínimo 3 × 2); pin a media altura.
 
 El giro (0, 90, 180, 270, en sentido horario) y el volteo horizontal se aplican
 sobre la caja local; el volteo va antes que el giro.
@@ -27,6 +32,7 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 
 from academic_core.domain.digital import esquema as E
+from academic_core.domain.digital import visores as V
 from academic_core.ui.canvas import Bounds, SpatialIndex, orthogonal
 from academic_core.ui.canvas.geometry import Point
 
@@ -34,8 +40,23 @@ GATES = ("NOT", "AND", "OR", "XOR", "XNOR", "NAND", "NOR", *E.TRISTATE)
 FLIPFLOPS = tuple(E.FLIPFLOPS)
 
 
+ANCHO_BLOQUE = 6.0
+
+
+def pines_bloque(e: dict) -> tuple[tuple, tuple]:
+    """(entradas, salidas) de un bloque como ``(nombre, anchura)``; vacío si no es válido."""
+    inn = E.interior(e)
+    if not isinstance(inn, E.Interior):
+        return (), ()
+    return (tuple((n, w) for n, w, _b in inn.entradas),
+            tuple((n, w) for n, w, _b in inn.salidas))
+
+
 def tamano_local(e: dict) -> tuple[float, float]:
     t = e["type"]
+    if t in E.BLOQUES:
+        i, o = pines_bloque(e)
+        return ANCHO_BLOQUE, float(max(len(i), len(o), 1) + 1)
     if t in GATES:
         return 4.0, float(e["n"] + 1)
     if t in FLIPFLOPS:
@@ -48,7 +69,26 @@ def tamano_local(e: dict) -> tuple[float, float]:
         return float(max(4, min(30, (len(e.get("text", "")) + 1) // 2 + 1))), 2.0
     if t in (E.SPLIT, E.JOIN):
         return 1.0, float(E.anchura(e) + 1)
+    if t == "OUTPUT" and "vista" in e:
+        return tamano_visor(e)
     return 3.0, 2.0                                   # INPUT, OUTPUT
+
+
+def tamano_visor(e: dict) -> tuple[float, float]:
+    """Caja de una salida con vista (§9.5); si la vista no es válida, la de una sonda."""
+    v, w = V.vista_de(e), V.anchura(e)
+    if V.comprobar(v, w, e.get("filas"), e.get("base")):
+        return 3.0, 2.0
+    if v == "led":
+        return 2.0, 2.0
+    if v == "barra":
+        return 2.0, float(w + 1)
+    if v in ("7seg", "hex"):
+        return 4.0, 6.0
+    if v == "matriz":
+        f = e["filas"]
+        return float(max(3, w // f + 1)), float(max(2, f + 1))
+    return 3.0, 2.0
 
 
 def tamano(e: dict) -> tuple[float, float]:
@@ -78,7 +118,7 @@ def caja(e: dict) -> Bounds:
 def pines_locales(e: dict) -> list[Point]:
     t = e["type"]
     _w, h = tamano_local(e)
-    if t in GATES or t in FLIPFLOPS or t == E.JOIN:
+    if t in GATES or t in FLIPFLOPS or t == E.JOIN or t in E.BLOQUES:
         return [(0.0, p + 1.0) for p in range(E.num_pines(e))]
     if t in ("OUTPUT", E.LABEL, E.SPLIT, E.PULLUP):
         return [(0.0, h / 2)]
@@ -93,7 +133,7 @@ def pin(e: dict, p: int) -> Point:
 def salida(e: dict, bit: int | None = None) -> Point:
     """Punto de salida; ``bit`` para el bit k de un separador."""
     w, h = tamano_local(e)
-    if e["type"] == E.SPLIT and bit is not None:
+    if e["type"] in (E.SPLIT, *E.BLOQUES) and bit is not None:
         return _transformar(e, w, bit + 1.0)
     return _transformar(e, w, h / 2)
 
@@ -103,6 +143,8 @@ def salidas(e: dict) -> list[tuple[str | None, Point]]:
     t = e["type"]
     if t == E.SPLIT:
         return [(f".{k}", salida(e, k)) for k in range(E.anchura(e))]
+    if t in E.BLOQUES:
+        return [(f".{k}", salida(e, k)) for k in range(len(pines_bloque(e)[1]))]
     if t in ("OUTPUT", E.NOTE, E.PULLUP):
         return []
     return [(None, salida(e))]

@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QCompleter,
+    QDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -60,9 +61,14 @@ from academic_core.application.digital_design import (
     PULLUP,
     SPLIT,
     TRISTATE,
+    VISORES,
     DigitalDesign,
 )
 from academic_core.application.digital_galeria import EJEMPLOS, ejemplo
+from academic_core.domain.digital import msi as M
+from academic_core.domain.digital import visores as V
+from academic_core.domain.digital.esquema import BLOQUES, MSI, SUB
+from academic_core.domain.digital.esquema import interior as interior_de
 from academic_core.errors import ValidationError
 from academic_core.ui import digital_geometria as G
 from academic_core.ui.canvas import (
@@ -83,9 +89,11 @@ TOOLS = (("select", "Mover"), ("wire", "Cable"), (INPUT, "Entrada"), (OUTPUT, "S
          ("DFF", "Biestable D"), ("TFF", "Biestable T"), ("JKFF", "Biestable JK"),
          ("SRFF", "Biestable SR"), ("DLATCH", "Latch D"),
          (CONST0, "0"), (CONST1, "1"), (LABEL, "Etiqueta"),
-         (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"), ("delete", "Borrar"))
+         (NOTE, "Nota"), (SPLIT, "Separar bus"), (JOIN, "Unir bus"),
+         ("LED", "LED"), ("BARRA", "Barra LED"), ("SEG7D", "7 segmentos"), ("HEXD", "Hex"),
+         ("MATRIZ", "Matriz LED"), ("delete", "Borrar"))
 PLACEABLE = (INPUT, OUTPUT, *GATES, *TRISTATE, "NAND_OD", "NOT_OD", PULLUP, *FLIPFLOPS, CONST0,
-             CONST1, LABEL, NOTE, SPLIT, JOIN)
+             CONST1, LABEL, NOTE, SPLIT, JOIN, *VISORES)
 HINTS = {
     "select": "Clic: elegir (Mayús+clic añade). Arrastra para mover o enmarcar. Arrastra el "
               "extremo de un cable para reconectarlo. Doble clic: propiedades.",
@@ -94,7 +102,10 @@ HINTS = {
     "delete": "Clic en un elemento o sobre un cable para borrarlo.",
 }
 #: Autocompletado de herramientas (§6.2 «escribe nand y aparece»).
-ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": OUTPUT,
+ALIAS = {"entrada": INPUT, "salida": OUTPUT, "sonda": OUTPUT, "led": "LED",
+         "barra": "BARRA", "barra led": "BARRA", "7 segmentos": "SEG7D", "siete segmentos": "SEG7D",
+         "display": "SEG7D", "visor": "SEG7D", "hex": "HEXD", "hexadecimal": "HEXD",
+         "matriz": "MATRIZ", "matriz led": "MATRIZ",
          "constante 0": CONST0, "constante 1": CONST1, "cero": CONST0, "uno": CONST1,
          "etiqueta": LABEL, "nota": NOTE, "texto": NOTE, "separador": SPLIT, "unión": JOIN,
          "union": JOIN, "cable": "wire", "mover": "select", "borrar": "delete",
@@ -150,6 +161,7 @@ class DigitalEditorView(QWidget):
     tool_changed = Signal(str)
     selection_changed = Signal()
     drc_actualizado = Signal()
+    abrir_pedido = Signal(str)       # DL-9: abrir el interior de un bloque
 
     def __init__(self, design: DigitalDesign | None = None, parent=None):
         super().__init__(parent)
@@ -163,6 +175,8 @@ class DigitalEditorView(QWidget):
         self.show_grid = True
         self.show_minimap = True
         self.live = False
+        #: DL-9: vista del interior de un componente de la biblioteca (no se edita)
+        self.solo_lectura = False
         self.live_inputs: dict[str, int] = {}
         self._pulsando: set[str] = set()         # DL-7: pulsadores aún pulsados
         self._live_values: dict = {}             # red plana → 0/1 (o "0"/"1"/"X"/"Z"/"U")
@@ -319,6 +333,9 @@ class DigitalEditorView(QWidget):
     def _do(self, label: str, fn, *args, **kw):
         """Una operación del diseño = un paso de deshacer. Si falla, el diseño vuelve
         exactamente al último estado registrado (nada a medias)."""
+        if self.solo_lectura:
+            self.hint.emit("Interior de un componente de la biblioteca: solo lectura")
+            return None
         try:
             result = fn(*args, **kw)
         except ValidationError as exc:
@@ -358,6 +375,38 @@ class DigitalEditorView(QWidget):
         if eid:
             self.select([eid])
         return eid
+
+    def place_msi(self, componente: str, params: dict | None = None, gx: int = 2, gy: int = 2):
+        """DL-9: coloca un componente de la biblioteca (``msi.CATALOGO``)."""
+        eid = self._do(f"Colocar {componente}", self.design.add_msi, componente, params,
+                       max(0, gx), max(0, gy))
+        if eid:
+            self.select([eid])
+        return eid
+
+    def place_sub(self, diseno, nombre: str = "sub", gx: int = 2, gy: int = 2):
+        """DL-9: coloca un subcircuito (copia de otro diseño)."""
+        eid = self._do(f"Colocar subcircuito {nombre}", self.design.add_sub, diseno, nombre,
+                       max(0, gx), max(0, gy))
+        if eid:
+            self.select([eid])
+        return eid
+
+    def set_msi_params(self, eid: str, texto: str) -> bool:
+        """Cambia los parámetros de un componente a partir de su texto JSON."""
+        try:
+            params = json.loads(texto)
+        except ValueError as exc:
+            self.hint.emit(f"Parámetros: JSON no válido ({exc.msg})")
+            return False
+        if not isinstance(params, dict):
+            self.hint.emit("Parámetros: hace falta un objeto JSON {…}")
+            return False
+        return bool(self._do("Cambiar parámetros", self.design.set_msi, eid, params))
+
+    def set_sub_design(self, eid: str, diseno) -> bool:
+        """Escribe el interior editado de un subcircuito (un paso de deshacer)."""
+        return bool(self._do("Editar subcircuito", self.design.set_sub, eid, diseno))
 
     def wire(self, src: str, dst: str, pin: int):
         return self._do("Conectar", self.design.connect, src, dst, pin)
@@ -825,6 +874,15 @@ class DigitalEditorView(QWidget):
         t = el["type"]
         if t == INPUT:
             self.edit_input(eid)
+        elif t == MSI:
+            texto, ok = QInputDialog.getMultiLineText(
+                self, f"Parámetros de {el['componente']}",
+                (M.CATALOGO[el["componente"]].__doc__ or "").strip().split("\n")[0] + "\n(JSON)",
+                json.dumps(el.get("params", {}), ensure_ascii=False))
+            if ok:
+                self.set_msi_params(eid, texto)
+        elif t == SUB:
+            self.abrir_pedido.emit(eid)
         elif t in FLIPFLOPS:
             self.edit_flipflop(eid)
         elif t in TRISTATE:
@@ -841,12 +899,49 @@ class DigitalEditorView(QWidget):
             txt, ok = QInputDialog.getMultiLineText(self, "Nota", "Texto", el.get("text", ""))
             if ok:
                 self._do("Editar nota", self.design.set_text, eid, txt)
-        elif t in (OUTPUT, SPLIT, JOIN):
+        elif t == OUTPUT:
+            self.edit_output(eid)
+        elif t in (SPLIT, JOIN):
             lo = 2 if t in (SPLIT, JOIN) else 1
             w, ok = QInputDialog.getInt(self, "Anchura del bus", f"Bits de {eid}",
                                         el.get("width", 1), lo, 32)
             if ok:
                 self._do("Cambiar anchura", self.design.set_width, eid, w)
+
+    def set_vista(self, eid: str, vista: str, filas: int | None = None,
+                  base: str | None = None) -> bool:
+        """Cambia cómo se ve una salida (§9.5); un paso de deshacer."""
+        return bool(self._do("Cambiar vista", self.design.set_vista, eid, vista, filas, base))
+
+    def edit_output(self, eid: str) -> None:  # pragma: no cover - diálogos
+        el = self.design.elements[eid]
+        w, ok = QInputDialog.getInt(self, "Anchura del bus", f"Bits de {eid}",
+                                    el.get("width", 1), 1, 32)
+        if not ok:
+            return
+        if w != el.get("width", 1):
+            self._do("Cambiar anchura", self.design.set_width, eid, w)
+        nombres = {"sonda": "Sonda (valor)", "led": "LED", "barra": "Barra de LED",
+                   "7seg": "7 segmentos (a…g, punto)", "hex": "Visor hexadecimal",
+                   "matriz": "Matriz de LED"}
+        actual = list(nombres).index(el.get("vista", "sonda"))
+        txt, ok = QInputDialog.getItem(self, "Vista", f"Cómo se ve {eid}",
+                                       list(nombres.values()), actual, False)
+        if not ok:
+            return
+        vista = next(k for k, v in nombres.items() if v == txt)
+        filas = base = None
+        if vista == "matriz":
+            filas, ok = QInputDialog.getInt(self, "Matriz", "Filas (divide la anchura)",
+                                            el.get("filas", 1), 1, 32)
+            if not ok:
+                return
+        if vista == "sonda":
+            base, ok = QInputDialog.getItem(self, "Sonda", "Base", list(V.BASES),
+                                            list(V.BASES).index(el.get("base", "hex")), False)
+            if not ok:
+                return
+        self.set_vista(eid, vista, filas, base)
 
     def rename_selected(self) -> None:
         if len(self.selection) != 1:
@@ -1044,6 +1139,9 @@ class DigitalEditorView(QWidget):
             return len(bits)
         base, _, k = ref.partition(".")
         e = self.design.elements.get(base, {})
+        if k and e.get("type") in BLOQUES:
+            outs = G.pines_bloque(e)[1]
+            return outs[int(k)][1] if int(k) < len(outs) else 1
         if k or e.get("type") not in (INPUT, JOIN):
             return 1
         return e.get("width", 1) if e.get("type") == INPUT else e.get("width", 2)
@@ -1081,6 +1179,8 @@ class DigitalEditorView(QWidget):
             p.drawRoundedRect(local, 4, 4)
             p.drawLine(QPointF(local.right(), local.center().y()),
                        QPointF(local.right() + 0.3 * u, local.center().y()))
+        elif t == OUTPUT and self._es_visor(el):
+            self._paint_visor(p, eid, el, local, u, ink)
         elif t == OUTPUT:
             path = QPainterPath(QPointF(0, local.center().y()))
             path.lineTo(0.6 * u, 0)
@@ -1104,10 +1204,13 @@ class DigitalEditorView(QWidget):
         elif t == NOTE:
             p.setPen(QPen(ink, 1, Qt.PenStyle.DotLine))
             p.drawRect(local)
+        elif t in BLOQUES:
+            self._paint_bloque(p, el, local, u)
         for k, (lx, ly) in enumerate(G.pines_locales(el)):
             q = QPointF(lx * u, ly * u)
             p.drawLine(QPointF(q.x() - 0.3 * u, q.y()), QPointF(q.x() + self._entrante(t, ly, h) * u, q.y()))
-            if (t in GATES or t in FLIPFLOPS) and self.design.source_of(eid, k) is None:
+            if (t in GATES or t in FLIPFLOPS or t in BLOQUES) \
+                    and self.design.source_of(eid, k) is None:
                 p.save()
                 p.setPen(QPen(QColor(current_tokens().error_ink), 1.6))
                 p.drawEllipse(QPointF(q.x() - 0.4 * u, q.y()), 3, 3)
@@ -1121,9 +1224,114 @@ class DigitalEditorView(QWidget):
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter, label)
             p.restore()
 
+    @staticmethod
+    def _es_visor(el: dict) -> bool:
+        v = el.get("vista", "sonda")
+        return v != "sonda" and not V.comprobar(v, V.anchura(el), el.get("filas"), el.get("base"))
+
+    def visor(self, eid: str) -> dict:
+        """Lo que muestra ahora la salida ``eid`` (``visores.mostrar``; desconocido si no
+        está en vivo o la red no tiene valor 0/1)."""
+        el = self.design.elements[eid]
+        src = self.design.source_of(eid, 0)
+        val = self.live_value(src) if (src and self.live) else None
+        return V.mostrar(el, val)
+
+    LUZ = QColor(220, 40, 40)
+
+    def _paint_visor(self, p: QPainter, eid: str, el: dict, r: QRectF, u: float,
+                     ink: QColor) -> None:
+        """LED, barra, 7 segmentos, hexadecimal o matriz (§9.5): encendido en rojo, apagado
+        en gris; un valor desconocido se dibuja en discontinuo con «?»."""
+        m = self.visor(eid)
+        off = QColor(ink)
+        off.setAlpha(40)
+        desconocido = m.get("desconocido", False)
+        p.save()
+        p.setPen(QPen(ink, 1, Qt.PenStyle.DashLine if desconocido else Qt.PenStyle.SolidLine))
+        p.drawRoundedRect(r, 3, 3)
+
+        def luz(on: bool):
+            p.setBrush(self.LUZ if on and not desconocido else off)
+
+        v = m["vista"]
+        if v == "led":
+            luz(m.get("luces", (False,))[0])
+            p.drawEllipse(r.center(), 0.6 * u, 0.6 * u)
+        elif v == "barra":
+            luces = m.get("luces") or (False,) * V.anchura(el)
+            for k, on in enumerate(luces):                 # bit 0 abajo
+                y = r.bottom() - (k + 1) * u
+                luz(on)
+                p.drawRect(QRectF(0.5 * u, y + 0.15 * u, r.width() - 1.0 * u, 0.7 * u))
+        elif v in ("7seg", "hex"):
+            segs = m.get("segmentos", frozenset())
+            x0, x1 = 0.9 * u, r.width() - 0.9 * u
+            ya, yg, yd = 0.8 * u, r.height() / 2, r.height() - 0.8 * u
+            lineas = {"a": ((x0, ya), (x1, ya)), "b": ((x1, ya), (x1, yg)),
+                      "c": ((x1, yg), (x1, yd)), "d": ((x0, yd), (x1, yd)),
+                      "e": ((x0, yg), (x0, yd)), "f": ((x0, ya), (x0, yg)),
+                      "g": ((x0, yg), (x1, yg))}
+            for s_, (a, b) in lineas.items():
+                col = self.LUZ if s_ in segs and not desconocido else off
+                p.setPen(QPen(col, max(2.0, 0.3 * u), Qt.PenStyle.SolidLine,
+                              Qt.PenCapStyle.RoundCap))
+                p.drawLine(QPointF(*a), QPointF(*b))
+            if V.anchura(el) == 8:
+                luz("dp" in segs)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.drawEllipse(QPointF(x1 + 0.45 * u, yd), 0.18 * u, 0.18 * u)
+        elif v == "matriz":
+            f = el["filas"]
+            c = V.anchura(el) // f
+            filas = m.get("matriz") or ((False,) * c,) * f
+            for i, fila in enumerate(filas):
+                for j, on in enumerate(fila):
+                    luz(on)
+                    p.drawEllipse(QPointF((j + 1) * u, (i + 1) * u), 0.35 * u, 0.35 * u)
+        p.restore()
+        if u >= 8:
+            f_ = p.font()
+            f_.setPointSizeF(max(5.0, min(8.0, u * 0.3)))
+            p.setFont(f_)
+            p.setPen(QPen(ink, 1))
+            txt = "?" if desconocido else ""
+            p.drawText(QRectF(0, -0.9 * u, r.width() + 2 * u, 0.9 * u),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
+                       f"{eid} {txt}".strip())
+
+    def _paint_bloque(self, p: QPainter, el: dict, r: QRectF, u: float) -> None:
+        """Caja con el nombre (y la anchura) de cada pin: entradas a la izquierda y salidas
+        ``.j`` a la derecha, con una línea corta hacia fuera en cada salida."""
+        p.drawRect(r)
+        if el["type"] == SUB:                                # doble borde: es tuyo y se abre
+            p.drawRect(r.adjusted(0.15 * u, 0.15 * u, -0.15 * u, -0.15 * u))
+        ent, sal = G.pines_bloque(el)
+        if u < 10:
+            return
+        f = p.font()
+        f.setPointSizeF(max(5.0, min(8.0, u * 0.3)))
+        p.setFont(f)
+        for k, (n, w) in enumerate(ent):
+            txt = f"{n}[{w - 1}:0]" if w > 1 else n
+            p.drawText(QRectF(0.25 * u, (k + 0.5) * u, r.width() / 2, u),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, txt)
+        for k, (n, w) in enumerate(sal):
+            txt = f"{n}[{w - 1}:0]" if w > 1 else n
+            y = (k + 1) * u
+            p.drawText(QRectF(r.width() / 2, y - 0.5 * u, r.width() / 2 - 0.25 * u, u),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, txt)
+            p.drawLine(QPointF(r.right(), y), QPointF(r.right() + 0.3 * u, y))
+
     def _label(self, eid: str, el: dict) -> str:
         t = el["type"]
         val = self._live_values.get(eid) if self.live else None
+        if t in BLOQUES:
+            inn = interior_de(el)
+            if isinstance(inn, str):
+                return f"{eid}\n¡no válido!"
+            nombre = el.get("componente") if t == MSI else (el.get("nombre") or "SUB")
+            return f"{nombre}\n{eid}"
         if t in FLIPFLOPS:
             nombre = {"DFF": "D", "TFF": "T", "JKFF": "JK", "SRFF": "SR", "DLATCH": "Latch D"}[t]
             return f"{nombre}\n{eid}" + (f"\nQ = {val}" if val is not None else "")
@@ -1144,12 +1352,16 @@ class DigitalEditorView(QWidget):
                     "toggle": "∿", "pattern": el["states"][:6]}[el["mode"]]
             return f"{eid}[{w - 1}:0]\n{mode}" if w > 1 else f"{eid}\n{mode}"
         if t == OUTPUT:
+            if self._es_visor(el):
+                return ""                                # el visor lleva su nombre dentro
             w = el.get("width", 1)
             src = self.design.source_of(eid, 0)
             v = self.live_value(src) if src else None
             name = f"{eid}[{w - 1}:0]" if w > 1 else eid
             if isinstance(v, str):
                 return f"{name}\n= {v}"
+            if v is not None and "base" in el and not V.comprobar("sonda", w, None, el["base"]):
+                return f"{name}\n= {V.texto(v, w, el['base'])}"
             if v is not None:
                 return f"{name}\n= {v:X}h" if w > 1 else f"{name}\n= {v}"
             return name
@@ -1288,6 +1500,53 @@ class DigitalEditorView(QWidget):
         p.drawRect(QRectF(vx, vy, vw, vh))
 
 
+class VentanaBloque(QDialog):
+    """El interior de un bloque (DL-9) en su propio lienzo."""
+
+    def __init__(self, padre: DigitalEditorView, eid: str, diseno: DigitalDesign, parent=None):
+        super().__init__(parent)
+        self.padre, self.eid = padre, eid
+        el = padre.design.elements[eid]
+        self.es_sub = el["type"] == SUB
+        nombre = el.get("nombre") if self.es_sub else el.get("componente")
+        self.setWindowTitle(f"{eid}: {nombre}" + ("" if self.es_sub else " (solo lectura)"))
+        self.setModal(False)
+        lay = QVBoxLayout(self)
+        self.canvas = DigitalEditorView(diseno)
+        self.canvas.solo_lectura = not self.es_sub
+        lay.addWidget(self.canvas, 1)
+        self.estado = QLabel("" if self.es_sub else
+                             f"{len(diseno.elements)} elementos. Las puertas están colocadas por "
+                             "niveles lógicos; activa «En vivo» para probarlo.")
+        self.estado.setWordWrap(True)
+        lay.addWidget(self.estado)
+        fila = QHBoxLayout()
+        self.btn_vivo = QPushButton("En vivo")
+        self.btn_vivo.setCheckable(True)
+        self.btn_vivo.toggled.connect(self.canvas.set_live)
+        fila.addWidget(self.btn_vivo)
+        fila.addStretch(1)
+        self.btn_aplicar = QPushButton("Aplicar al subcircuito")
+        self.btn_aplicar.setVisible(self.es_sub)
+        self.btn_aplicar.clicked.connect(self.aplicar)
+        fila.addWidget(self.btn_aplicar)
+        lay.addLayout(fila)
+        self.canvas.hint.connect(self.estado.setText)
+        self.resize(900, 600)
+        self.canvas.fit()
+
+    def aplicar(self) -> bool:
+        if not self.es_sub:
+            return False
+        ok = self.padre.set_sub_design(self.eid, self.canvas.design)
+        if not ok:
+            self.estado.setText("No se aplicó: el subcircuito tiene errores (mira «Reglas» "
+                                "en el editor principal o corrige el interior)")
+        else:
+            self.estado.setText("Aplicado al subcircuito")
+        return ok
+
+
 class DigitalEditorPage(QWidget):
     """Paleta y acciones + lienzo + panel lateral (DRC en vivo, árbol del circuito) + ayuda."""
 
@@ -1381,6 +1640,24 @@ class DigitalEditorPage(QWidget):
         self.buscar_tool.setCompleter(comp)
         self.buscar_tool.returnPressed.connect(self._tool_por_texto)
         acts.addWidget(self.buscar_tool, 1)
+        self.bloque = QComboBox()
+        self.bloque.setAccessibleName("Colocar un componente de la biblioteca")
+        self.bloque.addItem("Componente…", "")
+        for tipo in M.CATALOGO:
+            self.bloque.addItem(tipo, tipo)
+            self.bloque.setItemData(self.bloque.count() - 1, M.ayuda(tipo),
+                                    Qt.ItemDataRole.ToolTipRole)
+        self.bloque.setToolTip("Coloca un componente MSI (DL-9) con parámetros de ejemplo; "
+                               "doble clic en él para cambiarlos")
+        self.bloque.activated.connect(self._bloque)
+        acts.addWidget(self.bloque)
+        boton("Subcircuito…", "Insertar un diseño guardado como subcircuito",
+              self._insertar_sub, "Inserta un diseño .json como bloque (sus INPUT y OUTPUT "
+              "son los pines)")
+        self.btn_abrir_bloque = boton("Abrir bloque", "Abrir el interior del bloque elegido",
+                                      self._abrir_seleccion, "Abre el componente o subcircuito "
+                                      "elegido (doble clic en un subcircuito)")
+        self.ventanas: list = []
         self.btn_use = QPushButton("&Usar en el analizador")
         self.btn_use.setProperty("class", "primary")
         self.btn_use.setToolTip("Valida el circuito y lo añade a la lista de circuitos del analizador")
@@ -1432,6 +1709,7 @@ class DigitalEditorPage(QWidget):
         self.canvas.drc_actualizado.connect(self._refresh_drc)
         self.side.currentChanged.connect(lambda _i: self._refresh_tree_si_visible())
         self.canvas.selection_changed.connect(self._sync_buttons)
+        self.canvas.abrir_pedido.connect(self.abrir_bloque)
         self.btn_use.clicked.connect(self.apply)
         self.btn_save.clicked.connect(self._save)
         self.btn_load.clicked.connect(self._load)
@@ -1578,6 +1856,56 @@ class DigitalEditorPage(QWidget):
         self.hint.setText("Circuito listo: elígelo en «Circuito» y pulsa Capturar.")
         self.applied.emit(key)
         return key
+
+    # -- DL-9: bloques ------------------------------------------------------------------
+    def _bloque(self, _i: int) -> None:
+        tipo = self.bloque.currentData()
+        self.bloque.setCurrentIndex(0)
+        if tipo:
+            self.insertar_bloque(tipo)
+
+    def insertar_bloque(self, tipo: str, params: dict | None = None) -> str | None:
+        """Coloca un componente junto al cursor de rejilla (parámetros de ejemplo si no se
+        dan)."""
+        gx, gy = self.canvas._cursor
+        p = M.PLANTILLAS.get(tipo, {}) if params is None else params
+        return self.canvas.place_msi(tipo, json.loads(json.dumps(p)), int(gx), int(gy))
+
+    def insertar_sub_de_archivo(self, path: str) -> str | None:
+        try:
+            with open(path, "rb") as fh:
+                d = DigitalDesign.from_json(fh.read(4_000_000))
+        except (ValidationError, OSError) as exc:
+            self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
+            return None
+        gx, gy = self.canvas._cursor
+        return self.canvas.place_sub(d, d.name or "sub", int(gx), int(gy))
+
+    def _insertar_sub(self) -> None:  # pragma: no cover - diálogo
+        from PySide6.QtWidgets import QFileDialog
+        path, _ = QFileDialog.getOpenFileName(self, "Insertar subcircuito", "", "JSON (*.json)")
+        if path:
+            self.insertar_sub_de_archivo(path)
+
+    def _abrir_seleccion(self) -> None:
+        sel = list(self.canvas.selection)
+        if len(sel) == 1:
+            self.abrir_bloque(sel[0])
+        else:
+            self.hint.setText("Elige un componente o un subcircuito para abrirlo")
+
+    def abrir_bloque(self, eid: str):
+        """Ventana con el interior del bloque: el de un componente, de solo lectura; el de
+        un subcircuito, editable, y «Aplicar» lo escribe de vuelta (un paso de deshacer)."""
+        try:
+            d = self.canvas.design.abrir(eid)
+        except ValidationError as exc:
+            self.hint.setText(str(exc).removeprefix("INVALID_DESIGN: "))
+            return None
+        v = VentanaBloque(self.canvas, eid, d, self)
+        self.ventanas = [x for x in self.ventanas if x.isVisible()] + [v]
+        v.show()
+        return v
 
     def _save(self) -> None:
         from PySide6.QtWidgets import QFileDialog

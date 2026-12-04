@@ -203,6 +203,77 @@ def c_hh2e_5_19_exacto():
     return _igual(t.coeficientes, {"t_FA": 16, "t_MUX": 4})
 
 
+# --- 5.5 y 5.41: las redes de prefijos dibujadas en la solución ------------------------------
+# Transcripción de las figuras fila a fila (celdas «i:j»); el motor las lee de su red.
+
+def _filas(*filas):
+    return tuple(frozenset(f.split()) for f in filas)
+
+
+OFICIAL_5_5 = _filas(
+    "14:13 12:11 10:9 8:7 6:5 4:3 2:1 0:-1",
+    "14:11 13:11 10:7 9:7 6:3 5:3 2:-1 1:-1",
+    "14:7 13:7 12:7 11:7 6:-1 5:-1 4:-1 3:-1",
+    "14:-1 13:-1 12:-1 11:-1 10:-1 9:-1 8:-1 7:-1")
+
+OFICIAL_5_41A = _filas(
+    "30:29 28:27 26:25 24:23 22:21 20:19 18:17 16:15 14:13 12:11 10:9 8:7 6:5 4:3 2:1 0:-1",
+    "30:27 29:27 26:23 25:23 22:19 21:19 18:15 17:15 14:11 13:11 10:7 9:7 6:3 5:3 2:-1 1:-1",
+    "30:23 29:23 28:23 27:23 22:15 21:15 20:15 19:15 14:7 13:7 12:7 11:7 6:-1 5:-1 4:-1 3:-1",
+    "30:15 29:15 28:15 27:15 26:15 25:15 24:15 23:15 14:-1 13:-1 12:-1 11:-1 10:-1 9:-1 8:-1 7:-1",
+    "30:-1 29:-1 28:-1 27:-1 26:-1 25:-1 24:-1 23:-1 22:-1 21:-1 20:-1 19:-1 18:-1 17:-1 "
+    "16:-1 15:-1")
+
+
+def c_hh2e_5_5():
+    return _igual(R.celdas_prefijo(16), OFICIAL_5_5)
+
+
+def c_hh2e_5_41a():
+    return _igual(R.celdas_prefijo(32), OFICIAL_5_41A)
+
+
+def c_hh2e_5_41c():
+    """Puertas de 2 entradas de 100 ps (enunciado) → t_PA = 1.2 ns."""
+    t, _ = R.sta(*R.red_prefijo(32))
+    return _igual(t.valor(t_puerta=100), Fraction(1200))
+
+
+# --- 5.21 y 5.47: módulos de la solución ---------------------------------------------------
+
+def _oficial_signext4_8(a: int) -> int:
+    """Ej. 5.21: ``assign y = { {4{a[3]}}, a};``"""
+    return ((0xF if _bit(a, 3) else 0) << 4) | a
+
+
+def c_hh2e_5_21():
+    c = M.extension(4, 8)                            # de 4 a 8 bits, con signo
+    obt = M.evaluar_lote(c, [{"A": a} for a in range(16)])
+    return [(a, o["Y"]) for a, o in zip(range(16), obt, strict=True)
+            if o["Y"] != _oficial_signext4_8(a)]
+
+
+def _oficial_scanflop4(pasos):
+    """Ej. 5.47, módulo ``scanflop4``: ``if (test) q <= d; else q <= {q[2:0], sin};``
+    ``assign sout = q[3];``. Devuelve (q, sout) antes de cada flanco."""
+    q, out = 0, []
+    for p in pasos:
+        out.append((q, _bit(q, 3)))
+        q = p["D"] if p["TEST"] else ((q << 1) & 0xF) | p["SIN"]
+    return out
+
+
+def c_hh2e_5_47():
+    c = M.registro_scan(4)
+    rng = random.Random(547)
+    pasos = [{"D": rng.randrange(16), "TEST": rng.randrange(2), "SIN": rng.randrange(2)}
+             for _ in range(3000)]
+    obt, _ = M.simular_ciclos(c, pasos)
+    esp = _oficial_scanflop4(pasos)
+    return [(k, o, e) for k, (o, e) in enumerate(zip(obt, esp, strict=True))
+            if (o["Q"], o["SOUT"]) != e]
+
+
 CASOS = {
     "HH2E-5-7": c_hh2e_5_7,
     "HH2E-5-9": c_hh2e_5_9,
@@ -215,6 +286,11 @@ CASOS = {
     "HH2E-5-1C": c_hh2e_5_1c,
     "HH2E-5-19": c_hh2e_5_19,
     "HH2E-5-19-EXACTO": c_hh2e_5_19_exacto,
+    "HH2E-5-5": c_hh2e_5_5,
+    "HH2E-5-41A": c_hh2e_5_41a,
+    "HH2E-5-41C": c_hh2e_5_41c,
+    "HH2E-5-21": c_hh2e_5_21,
+    "HH2E-5-47": c_hh2e_5_47,
 }
 DL9_IDS = list(CASOS)
 DL9_DISCREPAN = {

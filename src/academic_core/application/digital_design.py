@@ -31,6 +31,7 @@ from academic_core.domain.circuits.digital.components import ARITY_RANGE
 from academic_core.domain.circuits.digital.core import MAX_NETS
 from academic_core.domain.circuits.digital.trace import MAX_PROBES
 from academic_core.domain.digital import esquema as E
+from academic_core.domain.digital import visores as V
 from academic_core.errors import ValidationError
 
 SCHEMA = "digital-design/1"
@@ -46,6 +47,9 @@ PULLUP = E.PULLUP
 #: DL-8: biestables por flanco (solo en el motor ampliado; no van a ``build()``).
 FLIPFLOPS = tuple(E.FLIPFLOPS)
 MAX_HISTORIA = 2000
+#: Visores de la paleta (§9.5): tipo de herramienta → (vista, anchura, filas)
+VISORES = {"LED": ("led", 1, None), "BARRA": ("barra", 8, None), "SEG7D": ("7seg", 8, None),
+           "HEXD": ("hex", 4, None), "MATRIZ": ("matriz", 16, 4)}
 #: Elementos que el editor admite (DL-3, §6.3: ≥ 5 000 con desplazamiento fluido). El
 #: motor certificado admite ``MAX_NETS`` redes: ``build()`` lo comprueba tras aplanar.
 MAX_ELEMENTS = 5000
@@ -157,11 +161,93 @@ class DigitalDesign:
             return self.add_join(4, x, y)
         if kind == PULLUP:
             return self.add_pullup(x, y)
+        if kind in VISORES:                                  # DL-9 §9.5: salida con vista
+            vista, w, filas = VISORES[kind]
+            eid = self.add_output(x, y, width=w)
+            self.set_vista(eid, vista, filas)
+            return eid
         if kind.endswith("_OD") and kind[:-3] in GATES:     # puerta de drenador abierto
             eid = self.add_gate(kind[:-3], x, y)
             self.set_od(eid)
             return eid
         return self.add_gate(kind, x, y)
+
+    def add_msi(self, componente: str, params: dict | None = None, x: int = 0, y: int = 0) -> str:
+        """Componente de la biblioteca de DL-9 (``msi.CATALOGO``) con sus parámetros. Falla
+        si el tipo o los parámetros no son válidos (no se coloca nada)."""
+        e = {"type": E.MSI, "x": x, "y": y, "componente": componente, "params": dict(params or {})}
+        inn = E.interior(e)
+        if isinstance(inn, str):
+            raise _bad(inn)
+        eid = self._new_id(re.sub(r"[^a-z0-9]", "", componente.lower()) or "msi")
+        self.elements[eid] = e
+        return eid
+
+    def set_msi(self, eid: str, params: dict) -> None:
+        """Cambia los parámetros de un componente; quita los cables de pines que ya no
+        existen."""
+        e = self._el(eid)
+        if e["type"] != E.MSI:
+            raise _bad(f"{eid} no es un componente de la biblioteca")
+        nuevo = {**e, "params": dict(params)}
+        inn = E.interior(nuevo)
+        if isinstance(inn, str):
+            raise _bad(inn)
+        e["params"] = dict(params)
+        self._recortar_pines(eid, inn)
+
+    def add_sub(self, diseno: DigitalDesign | dict, nombre: str = "sub", x: int = 0, y: int = 0) -> str:
+        """Subcircuito: una copia de otro diseño (sus INPUT son los pines de entrada y sus
+        OUTPUT los de salida, en orden natural de nombre). Falla si ese diseño tiene errores
+        o no tiene salidas."""
+        d = _diseno_de(diseno)
+        e = {"type": E.SUB, "x": x, "y": y, "nombre": str(nombre)[:40], "diseno": d}
+        inn = E.interior(e)
+        if isinstance(inn, str):
+            raise _bad(inn)
+        eid = self._new_id(re.sub(r"[^A-Za-z0-9_]", "", str(nombre))[:20] or "sub")
+        self.elements[eid] = e
+        return eid
+
+    def set_sub(self, eid: str, diseno: DigitalDesign | dict) -> None:
+        """Sustituye el interior de un subcircuito (al editarlo al abrirlo)."""
+        e = self._el(eid)
+        if e["type"] != E.SUB:
+            raise _bad(f"{eid} no es un subcircuito")
+        nuevo = {**e, "diseno": _diseno_de(diseno)}
+        inn = E.interior(nuevo)
+        if isinstance(inn, str):
+            raise _bad(inn)
+        e["diseno"] = nuevo["diseno"]
+        self._recortar_pines(eid, inn)
+
+    def _recortar_pines(self, eid: str, inn) -> None:
+        nin, nout = len(inn.entradas), len(inn.salidas)
+        self.wires = [w for w in self.wires
+                      if not (w[1] == eid and w[2] >= nin)
+                      and not (_base(w[0]) == eid and (_bit_de(w[0], eid) or 0) >= nout)]
+
+    def interior(self, eid: str):
+        """Lo que hay dentro de un componente o subcircuito (``esquema.Interior``)."""
+        e = self._el(eid)
+        if e["type"] not in E.BLOQUES:
+            raise _bad(f"{eid} no es un componente ni un subcircuito")
+        inn = E.interior(e)
+        if isinstance(inn, str):
+            raise _bad(inn)
+        return inn
+
+    def abrir(self, eid: str) -> DigitalDesign:
+        """El interior como diseño que se puede ver (y, en un subcircuito, editar): el de un
+        subcircuito es su diseño tal cual; el de un componente, su red de puertas con sus
+        pines como entradas y salidas de bus y colocada por niveles."""
+        e = self._el(eid)
+        if e["type"] == E.SUB:
+            d = DigitalDesign(str(e.get("nombre") or eid))
+            d.elements = copy.deepcopy(e["diseno"]["elements"])
+            d.wires = [tuple(w) for w in e["diseno"]["wires"]]
+            return d
+        return _diseno_de_componente(self.interior(eid), str(e.get("componente")))
 
     def add_pullup(self, x: int = 0, y: int = 0) -> str:
         """Resistencia de pull-up (DL-5): su pin se conecta a la red que sube a 1."""
@@ -193,10 +279,33 @@ class DigitalDesign:
             e.pop("width", None)
         else:
             e["width"] = width
+        if e["type"] == OUTPUT and "vista" in e and V.comprobar(
+                V.vista_de(e), width, e.get("filas"), e.get("base")):
+            for k in ("vista", "filas", "base"):          # la vista ya no cabe: vuelve a sonda
+                e.pop(k, None)
         if e["type"] == JOIN:
             self.wires = [w for w in self.wires if w[1] != eid or w[2] < width]
         if e["type"] == SPLIT:
             self.wires = [w for w in self.wires if not _bit_de(w[0], eid) or _bit_de(w[0], eid) < width]
+
+    def set_vista(self, eid: str, vista: str = "sonda", filas: int | None = None,
+                  base: str | None = None) -> None:
+        """DL-9 (§9.5): cómo se ve una salida: sonda (con base), LED, barra, 7 segmentos,
+        hexadecimal o matriz de LED (``visores``). Solo dibujo: el circuito no cambia."""
+        e = self._el(eid)
+        if e["type"] != OUTPUT:
+            raise _bad("solo las salidas tienen vista")
+        m = V.comprobar(vista, V.anchura(e), filas, base)
+        if m:
+            raise _bad(m)
+        for k in ("vista", "filas", "base"):
+            e.pop(k, None)
+        if vista != "sonda":
+            e["vista"] = vista
+        if filas is not None:
+            e["filas"] = filas
+        if base is not None and base != "hex":
+            e["base"] = base
 
     def set_net(self, eid: str, net: str) -> None:
         e = self._el(eid)
@@ -404,7 +513,10 @@ class DigitalDesign:
         if not E.es_fuente(self.elements, src):
             t = self.elements[_base(src)]["type"]
             raise _bad({OUTPUT: "una salida no alimenta nada", NOTE: "una nota no es una señal",
-                        SPLIT: "elige un bit del separador (split.k)"}.get(t, f"{src} no es una fuente"))
+                        SPLIT: "elige un bit del separador (split.k)",
+                        E.MSI: "elige un pin de salida del componente (id.k)",
+                        E.SUB: "elige un pin de salida del subcircuito (id.k)",
+                        }.get(t, f"{src} no es una fuente"))
         if E.num_pines(gate) == 0:
             raise _bad("una entrada no tiene pines de entrada" if gate["type"] == INPUT
                        else f"{dst} no tiene pines de entrada")
@@ -490,11 +602,25 @@ class DigitalDesign:
                     self.set_delay(eid, *r)
             elif t in (OUTPUT, SPLIT, JOIN):
                 if "width" in e or t != OUTPUT:
+                    vista = {k: e[k] for k in ("vista", "filas", "base") if k in e}
                     self.set_width(eid, e.get("width"))
+                    e.update(vista)
+                if t == OUTPUT:
+                    m = V.comprobar(V.vista_de(e), V.anchura(e), e.get("filas"), e.get("base"))
+                    if m:
+                        raise _bad(f"{eid}: {m}")
             elif t == LABEL:
                 self.set_net(eid, e.get("net"))
             elif t == NOTE:
                 self.set_text(eid, e.get("text", ""))
+            elif t in E.BLOQUES:
+                extra = set(e) - {"type", "x", "y", "rot", "flip", "componente", "params",
+                                  "nombre", "diseno"}
+                if extra:
+                    raise _bad(f"campos desconocidos en {eid}: {', '.join(sorted(extra))}")
+                inn = E.interior(e)
+                if isinstance(inn, str):
+                    raise _bad(f"{eid}: {inn}")
             elif t not in (CONST0, CONST1, PULLUP):
                 raise _bad(f"tipo desconocido en {eid}")
             if e.get("rot", 0) not in E.ROTS or not isinstance(e.get("flip", False), bool):
@@ -626,25 +752,19 @@ class DigitalDesign:
         las entradas dadas por id (una entrada de bus recibe un entero). Evaluación
         combinacional por las expresiones del circuito, sin tiempo (el motor con
         retardos es DL-5). Falla cerrado si el DRC encuentra errores."""
-        from academic_core.domain.digital.boolean.expr import evaluate
-        from academic_core.domain.digital.circuit_expr import design_to_exprs
+        from academic_core.domain.digital.circuit_expr import evaluar_plano
         els, wires = self.datos_planos()
-        f = design_to_exprs(els, wires, todas=True)
-        env: dict[str, int] = {}
         origenes = self.plano().origen
-        for i, var in f.variables:
+        env: dict[str, int] = {}
+        for i, e in els.items():
+            if e.get("type") != INPUT:
+                continue
             origen = origenes.get(i, i)
             v = int(valores.get(origen, 0))
             if origen != i:                                   # bit k de un bus
                 v = (v >> int(i.rsplit("_", 1)[1])) & 1
-            env[var] = v & 1
-        out = {i: env[var] for i, var in f.variables}
-        for g, e in f.exprs.items():
-            out[g] = evaluate(e, env)
-        for eid, e in els.items():
-            if e["type"] in (CONST0, CONST1):
-                out[eid] = int(e["type"] == CONST1)
-        return out
+            env[i] = v & 1
+        return evaluar_plano(els, wires, env)
 
     def valor_de_ref(self, ref: str, valores_planos: dict[str, int]) -> int | None:
         """Valor (entero si es bus) que lleva un cable del esquema que sale de ``ref``."""
@@ -811,6 +931,96 @@ class DigitalDesign:
             vistos.add((t, p))
             d.connect(s, t, p)
         return d
+
+
+def _diseno_de(diseno) -> dict:
+    if isinstance(diseno, DigitalDesign):
+        return {"elements": copy.deepcopy(diseno.elements),
+                "wires": [list(w) for w in diseno.wires]}
+    if not isinstance(diseno, dict) or not isinstance(diseno.get("elements"), dict) \
+            or not isinstance(diseno.get("wires"), list):
+        raise _bad("un subcircuito necesita un diseño (elements y wires)")
+    return {"elements": copy.deepcopy(diseno["elements"]),
+            "wires": [list(w) for w in diseno["wires"]]}
+
+
+def _diseno_de_componente(inn, nombre: str) -> DigitalDesign:
+    """Red de puertas de un componente como diseño dibujable: cada pin es una entrada o
+    salida de bus (con un separador o una unión), y cada puerta va en la columna de su
+    nivel lógico. Solo para mirar: sus nombres internos son los del componente."""
+    d = DigitalDesign(nombre)
+    fu = inn.fuente
+    nivel: dict[str, int] = {}
+    pend = [i for i, e in inn.elements.items() if e["type"] not in (INPUT, OUTPUT, CONST0, CONST1)]
+    for i, e in inn.elements.items():
+        if e["type"] in (INPUT, CONST0, CONST1) or e["type"] in FLIPFLOPS:
+            nivel[i] = 0
+    while pend:
+        avance = False
+        for g in list(pend):
+            e = inn.elements[g]
+            n = len(E.pines_biestable(e)) if e["type"] in FLIPFLOPS else int(e.get("n", 1))
+            ins = [fu[(g, p)] for p in range(n)]
+            if e["type"] in FLIPFLOPS:
+                pend.remove(g)
+                avance = True
+            elif all(i in nivel for i in ins):
+                nivel[g] = 1 + max(nivel[i] for i in ins)
+                pend.remove(g)
+                avance = True
+        if not avance:
+            break
+    filas: dict[int, int] = {}
+    ref: dict[str, str] = {}
+    y0 = 0
+    for p, (nombre_p, w, bits_) in enumerate(inn.entradas):
+        eid = f"in_{nombre_p}"
+        d.elements[eid] = {"type": INPUT, "x": 0, "y": y0, "mode": "const", "initial": "LOW",
+                           "start": "0", "period": "10", "count": 1, "step": "10", "states": "L",
+                           "first": "LOW"}
+        if w > 1:
+            d.elements[eid]["width"] = w
+            sp = f"sp_{nombre_p}"
+            d.elements[sp] = {"type": SPLIT, "x": 4, "y": y0, "width": w}
+            d.wires.append((eid, sp, 0))
+            for k, b in enumerate(bits_):
+                ref[b] = f"{sp}.{k}"
+        else:
+            ref[bits_[0]] = eid
+        y0 += max(3, w + 1)
+    for i, e in inn.elements.items():
+        if e["type"] in (CONST0, CONST1):
+            d.elements[i] = {"type": e["type"], "x": 6, "y": y0}
+            ref[i] = i
+            y0 += 2
+    for g, e in inn.elements.items():
+        if e["type"] in (INPUT, OUTPUT, CONST0, CONST1):
+            continue
+        col = nivel.get(g, 0)
+        fila = filas.get(col, 0)
+        filas[col] = fila + 1
+        d.elements[g] = {**{k: v for k, v in e.items()}, "x": 10 + 8 * col, "y": 4 * fila}
+        ref[g] = g
+    for s_, d_, p_ in inn.wires:
+        if inn.elements[d_]["type"] == OUTPUT:
+            continue
+        d.wires.append((ref[s_], d_, p_))
+    xmax = 10 + 8 * (max(filas, default=0) + 1)
+    y0 = 0
+    for nombre_p, w, bits_ in inn.salidas:
+        eid = f"out_{nombre_p}"
+        d.elements[eid] = {"type": OUTPUT, "x": xmax + 6, "y": y0}
+        if w > 1:
+            d.elements[eid]["width"] = w
+            jn = f"jn_{nombre_p}"
+            d.elements[jn] = {"type": JOIN, "x": xmax, "y": y0, "width": w}
+            for k, b in enumerate(bits_):
+                d.wires.append((ref[fu[(b, 0)]], jn, k))
+            d.wires.append((jn, eid, 0))
+        else:
+            d.wires.append((ref[fu[(bits_[0], 0)]], eid, 0))
+        y0 += max(3, w + 1)
+    return d
 
 
 def _base(ref: str) -> str:

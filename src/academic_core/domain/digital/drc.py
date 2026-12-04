@@ -132,8 +132,11 @@ def _sort_key(h: Hallazgo):
 
 
 def check_design(elements: Mapping[str, Mapping], wires: Iterable,
-                 *, max_fanout: int = DEFAULT_MAX_FANOUT) -> tuple[Hallazgo, ...]:
-    """Revisa un diseño y devuelve los hallazgos ordenados (errores primero)."""
+                 *, max_fanout: int = DEFAULT_MAX_FANOUT,
+                 semantica: bool = True) -> tuple[Hallazgo, ...]:
+    """Revisa un diseño y devuelve los hallazgos ordenados (errores primero).
+    ``semantica=False`` omite DRC-10 semántico (tablas de verdad de cada puerta), que solo
+    da avisos: lo usa quien solo necesita saber si hay errores (el modo en vivo)."""
     if not isinstance(elements, Mapping):
         raise ValidationError("INVALID_DRC: elements debe ser un diccionario id → elemento")
     if isinstance(max_fanout, bool) or not isinstance(max_fanout, int) or max_fanout < 1:
@@ -335,7 +338,8 @@ def check_design(elements: Mapping[str, Mapping], wires: Iterable,
 
     # DRC-10 (semántico): con el diseño sin errores, cada puerta se traduce a expresión
     # y se mira su tabla: salida constante, o igual a una entrada (o a su negación).
-    if not any(h.gravedad == "error" for h in out) and gates and not tres and not seq:
+    if semantica and not any(h.gravedad == "error" for h in out) and gates and not tres \
+            and not seq:
         out.extend(_redundancias(elements, src_of, gates,
                                  {h.elemento for h in out if h.regla in ("DRC-09", "DRC-10")}))
 

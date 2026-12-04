@@ -396,8 +396,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 443 |
-| Con soporte y coinciden | 436 |
+| En el alcance | 448 |
+| Con soporte y coinciden | 441 |
 | Con soporte y discrepan | 7 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 38 grupos |
@@ -440,7 +440,13 @@ del divisor es 13 t_FA + 4 t_MUX con N = 4, menor que el 16 t_FA + 4 t_MUX de la
 que suma N·t_FA en todas las filas. La misma cifra sale del modelo por filas (HH2E-5-19),
 que es como razona la solución y es una cota del camino exacto. La red del divisor es
 nuestra reconstrucción de la figura 5.20, que no está en el PDF de soluciones: si la figura
-llevara a la celda del bit 0 algo que llega tarde, el camino exacto sería otro.
+llevara a la celda del bit 0 algo que llega tarde, el camino exacto sería otro. En la tercera
+vuelta entran 5 más (5.5, 5.41 a y c, 5.21 y 5.47): **coinciden**. En 5.5 y 5.41(a) la
+respuesta es el dibujo de la red de prefijos; el caso transcribe sus celdas fila a fila y el
+motor las lee de su propia red. 5.41(c) toma del enunciado 100 ps por puerta de 2 entradas
+(la solución usa t_pg = t_XOR = 100 ps y t_pg_prefix = 200 ps, coherentes con ese dato; el
+enunciado no está en el PDF de soluciones). 5.21 y 5.47 trajeron dos componentes nuevos
+(`extension` y `registro_scan`).
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -672,6 +678,11 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-1C` | ídem, 5.1(c) | sumador de prefijos de 64 bits (puertas de 150 ps) → `sta(red_prefijo(64))` | 2.1 ns | 2100 ps | DL-9 retardos | coincide |
 | `HH2E-5-19` | ídem, 5.19 | divisor en matriz de N bits en función de t_FA y t_MUX → `por_etapas(red_fila_divisor(N), N)` (modelo fila a fila, como razona la solución) | tpd_DIV4 = 16 tFA + 4 tMUX; tpd_DIVN = N² tFA + N tMUX | 16 t_FA + 4 t_MUX; N² y N para N = 1 … 16 | DL-9 retardos | coincide |
 | `HH2E-5-19-EXACTO` | ídem, 5.19 | la misma pregunta por el camino exacto de la red completa (`sta(red_divisor(4))`) | 16 tFA + 4 tMUX | 13 t_FA + 4 t_MUX: en cada fila salvo la primera, la celda del bit 0 recibe un bit del dividendo que está desde el principio, así que el préstamo empieza antes; la cifra de la solución es la cota por filas | DL-9 retardos | discrepa |
+| `HH2E-5-5` | ídem, ej. 5.5 | sumador de prefijos de 16 bits → las celdas negras de `msi_retardos.red_prefijo(16)` por filas (`celdas_prefijo`, leídas de la red) | la figura de la solución, fila a fila (14:13 … 0:−1; 14:11 … 1:−1; 14:7 … 3:−1; 14:−1 … 7:−1) | las mismas 32 celdas en las mismas 4 filas | DL-9 retardos | coincide |
+| `HH2E-5-41A` | ídem, ej. 5.41(a) | sumador de prefijos de 32 bits → `celdas_prefijo(32)` | la figura de la solución, filas 1 a 5 (80 celdas) | las mismas | DL-9 retardos | coincide |
+| `HH2E-5-41C` | ídem, ej. 5.41(c) | el mismo sumador con puertas de 2 entradas de 100 ps → `sta(red_prefijo(32))` | t_PA = 1.2 ns | 1200 ps | DL-9 retardos | coincide |
+| `HH2E-5-21` | ídem, ej. 5.21 | extensión de signo de 4 a 8 bits → `msi.extension(4, 8)`, las 16 entradas | `assign y = { {4{a[3]}}, a};` | iguales en las 16 | DL-9 MSI | coincide |
+| `HH2E-5-47` | ídem, ej. 5.47 | registro de exploración de 4 bits → `msi.registro_scan(4)` simulado ciclo a ciclo (`simular_ciclos`) | módulo `scanflop4` de la solución (TEST carga D; si no, desplaza con SIN; SOUT = q[3]) | iguales en 3000 ciclos (semilla 547) | DL-9 MSI | coincide |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
@@ -1035,7 +1046,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
-| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.5, 5.17, 5.21 y los de aritmética de 5.23 en adelante | 5.3 y 5.17 son texto; 5.5 es un dibujo (sumador de prefijos de 16 bits; el motor tiene uno, `msi.sumador_prefijo`, comprobado por su función); 5.21 es un cableado (extensión de signo); de 5.23 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1 y 5.19 entran desde la segunda vuelta de DL-9 |
+| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.17, 5.23, 5.41(b, d), 5.43, 5.45 y 5.51 | 5.3 y 5.17 son texto; 5.23 es una división en coma fija (el divisor del motor es entero: habría que añadir los ceros de la parte fraccionaria a mano, lo que la regla 11 no permite); 5.41(b) es el SystemVerilog estructural del sumador de 32 bits (su función ya la comprueba la prueba formal de `sumador_prefijo`; no se transcribió línea a línea); 5.41(d) pide segmentar el sumador (el motor no tiene segmentación); 5.43 y 5.45 son contadores dibujados (DL-8); 5.51 necesita las funciones del enunciado, que no está en el PDF. De 5.25 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1, 5.5, 5.7–5.15, 5.19, 5.21, 5.41(a, c) y 5.47 entran por DL-9 |
 
 ## 5. Pendiente
 

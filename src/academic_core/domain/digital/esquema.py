@@ -34,6 +34,15 @@ PULLUP      Resistencia a 1 (DL-5), un pin: la     se conserva (un pin)
 DFF, TFF,   Biestable por flanco (DL-8): pines de  se conserva (``flanco``,
 JKFF, SRFF  dato, CLK y, con ``asincronas``,       ``inicial``, ``asincronas``);
             PRE' y CLR' (activas a 0); salida Q    la salida es Q
+MSI         Componente de la biblioteca de DL-9    se expande a sus puertas (y
+            (``componente``: tipo de               biestables) con nombres
+            ``msi.CATALOGO``; ``params``); un pin  ``_<k>_<interno>``; ``id.j``
+            por pin de entrada del componente      es el pin de salida j (bus)
+            (bus de su anchura); salidas ``id.j``
+SUB         Subcircuito del usuario: ``diseno``    se aplana su diseño (hasta
+            = {``elements``, ``wires``} de otro    ``MAX_ANIDADO`` niveles) y se
+            esquema; pines de entrada: sus INPUT   expande igual que un MSI
+            en orden natural; salidas: sus OUTPUT
 ``od``      En una puerta: drenador abierto (solo  se conserva
             tira a 0; donde daría 1, ``Z``)
 ==========  =====================================  ===============================
@@ -59,6 +68,7 @@ de error y no se inventa un cable. Las reglas propias de este nivel:
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -80,9 +90,12 @@ from academic_core.domain.digital.drc import (
 SCHEMA_V1 = "digital-design/1"
 SCHEMA_V2 = "digital-design/2"
 LABEL, SPLIT, JOIN, NOTE = "LABEL", "SPLIT", "JOIN", "NOTE"
+MSI, SUB = "MSI", "SUB"
+BLOQUES = (MSI, SUB)
+MAX_ANIDADO = 6
 WIRING = (LABEL, SPLIT, JOIN)
 TIPOS = (INPUT, OUTPUT, *CONSTS, *GATES, *TRISTATE, PULLUP, *FLIPFLOPS, LABEL, SPLIT, JOIN,
-         NOTE)
+         NOTE, MSI, SUB)
 TIPOS_V1 = (INPUT, *GATES)
 ROTS = (0, 90, 180, 270)
 MAX_BUS = 32
@@ -90,7 +103,7 @@ MAX_NOTA = 500
 _ID = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,31}\Z")
 _REF = re.compile(r"([A-Za-z_][A-Za-z0-9_]{0,31})(?:\.([0-9]{1,2}))?\Z")
 #: Claves que solo usa el dibujo o el esquema y no pasan a los datos planos.
-_SOLO_DIBUJO = ("rot", "flip", "width", "net", "text")
+_SOLO_DIBUJO = ("rot", "flip", "width", "net", "text", "vista", "filas", "base")
 
 
 def anchura(e: Mapping) -> int:
@@ -98,9 +111,102 @@ def anchura(e: Mapping) -> int:
     return w if isinstance(w, int) and not isinstance(w, bool) else 0
 
 
+@dataclass(frozen=True)
+class Interior:
+    """Lo que hay dentro de un MSI o un SUB, ya plano: pines (nombre, anchura, ids de bit
+    internos, del de menos peso al de más) y la red de un bit."""
+
+    entradas: tuple[tuple[str, int, tuple[str, ...]], ...]
+    salidas: tuple[tuple[str, int, tuple[str, ...]], ...]
+    elements: dict
+    wires: tuple
+    titulo: str
+
+    @property
+    def fuente(self) -> dict[tuple[str, int], str]:
+        return {(d, p): s for s, d, p in self.wires}
+
+
+_INTERIORES: dict[str, Interior | str] = {}
+
+
+def interior(e: Mapping, _nivel: int = 0) -> Interior | str:
+    """El interior de un bloque (``MSI`` o ``SUB``), o un texto con el motivo si no se puede
+    construir. Se guarda en caché por su descripción (tipo y parámetros, o diseño)."""
+    t = e.get("type")
+    try:
+        clave = json.dumps([t, e.get("componente"), e.get("params"), e.get("diseno"), _nivel],
+                           sort_keys=True)
+    except (TypeError, ValueError):
+        return "la descripción del bloque no es JSON válido"
+    if clave in _INTERIORES:
+        return _INTERIORES[clave]
+    r = _interior(e, _nivel)
+    if len(_INTERIORES) > 512:
+        _INTERIORES.clear()
+    _INTERIORES[clave] = r
+    return r
+
+
+def _interior(e: Mapping, nivel: int) -> Interior | str:
+    from academic_core.errors import ValidationError
+    if e.get("type") == MSI:
+        from academic_core.domain.digital import msi
+        tipo, params = e.get("componente"), e.get("params", {})
+        if tipo not in msi.CATALOGO:
+            return f"componente desconocido {tipo!r}"
+        if not isinstance(params, Mapping):
+            return "los parámetros del componente tienen que ser un diccionario"
+        try:
+            c = msi.CATALOGO[tipo](**params)
+        except ValidationError as ex:
+            return str(ex)
+        except (TypeError, ValueError, KeyError, IndexError, AttributeError):
+            return f"parámetros no válidos para {tipo}: {sorted(map(str, params))}"
+        def pines(ps):
+            return tuple((p.nombre, p.anchura, tuple(c.bits(p.nombre))) for p in ps)
+        return Interior(pines(c.entradas), pines(c.salidas), c.elements, tuple(c.wires),
+                        c.descripcion or tipo)
+    d = e.get("diseno")
+    if not isinstance(d, Mapping) or not isinstance(d.get("elements"), Mapping) \
+            or not isinstance(d.get("wires"), list):
+        return "el subcircuito necesita un diseño con elements y wires"
+    if nivel >= MAX_ANIDADO:
+        return f"subcircuitos anidados más de {MAX_ANIDADO} niveles"
+    try:
+        ws = [tuple(w) for w in d["wires"]]
+    except TypeError:
+        return "cables mal formados en el subcircuito"
+    a = aplanar(d["elements"], ws, _nivel=nivel + 1)
+    from academic_core.domain.digital.drc import check_design
+    errores = [h for h in a.hallazgos if h.gravedad == "error"]
+    errores += [h for h in check_design(a.elements, a.wires) if h.gravedad == "error"]
+    if errores:
+        h = errores[0]
+        return f"el subcircuito tiene errores ({len(errores)}): {h.elemento}: {h.mensaje}"
+    from academic_core.domain.digital.boolean.expr import _natural
+    orden = sorted(d["elements"], key=lambda i: (_natural(i), i))
+
+    def pines(tipo):
+        out = []
+        for i in orden:
+            x = d["elements"][i]
+            if isinstance(x, Mapping) and x.get("type") == tipo:
+                w = anchura(x)
+                out.append((i, w, (i,) if w == 1 else tuple(bit(i, k) for k in range(w))))
+        return tuple(out)
+    ent, sal = pines(INPUT), pines(OUTPUT)
+    if not sal:
+        return "el subcircuito no tiene salidas (OUTPUT)"
+    return Interior(ent, sal, a.elements, tuple(a.wires), str(e.get("nombre") or "subcircuito"))
+
+
 def num_pines(e: Mapping) -> int:
     """Pines de entrada de un elemento (0 si no tiene)."""
     t = e.get("type")
+    if t in BLOQUES:
+        inn = interior(e)
+        return len(inn.entradas) if isinstance(inn, Interior) else 0
     if t in GATES:
         n = e.get("n")
         return n if isinstance(n, int) and not isinstance(n, bool) else 0
@@ -122,6 +228,9 @@ def es_fuente(elements: Mapping[str, Mapping], ref: str) -> bool:
         return False
     t = elements[m.group(1)].get("type")
     if m.group(2) is not None:
+        if t in BLOQUES:
+            inn = interior(elements[m.group(1)])
+            return isinstance(inn, Interior) and int(m.group(2)) < len(inn.salidas)
         return t == SPLIT and int(m.group(2)) < anchura(elements[m.group(1)])
     return t in (INPUT, *CONSTS, *GATES, *TRISTATE, *FLIPFLOPS, LABEL, JOIN)
 
@@ -152,7 +261,7 @@ class Aplanado:
         return [h for h in self.hallazgos if h.gravedad == "error"]
 
 
-def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
+def aplanar(elements: Mapping[str, Mapping], wires: Iterable, *, _nivel: int = 0) -> Aplanado:
     """Del esquema ampliado a datos planos de un bit. Nunca lanza por el contenido:
     lo que no se puede resolver queda en ``hallazgos`` (y el cable no se crea)."""
     wires = list(wires)
@@ -161,6 +270,7 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
 
     # -- campos -------------------------------------------------------------------------
     malos: set[str] = set()
+    interiores: dict[str, Interior] = {}
     for eid, e in elements.items():
         t = e.get("type") if isinstance(e, Mapping) else None
         if t not in TIPOS:
@@ -185,6 +295,14 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
         if t == NOTE and len(str(e.get("text", ""))) > MAX_NOTA:
             add(Hallazgo("error", "DRC-11", eid, f"nota de más de {MAX_NOTA} caracteres",
                          "acórtala"))
+        if t in BLOQUES:
+            inn = interior(e, _nivel)
+            if isinstance(inn, str):
+                add(Hallazgo("error", "DRC-11", eid, f"bloque no válido: {inn}",
+                             "corrige el componente, sus parámetros o el subcircuito"))
+                malos.add(eid)
+            else:
+                interiores[eid] = inn
 
     # -- cables -------------------------------------------------------------------------
     src: dict[tuple[str, int], str] = {}
@@ -282,6 +400,18 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
         t = e.get("type")
         if eid in malos:
             return None
+        if k is not None and t in BLOQUES:                  # pin de salida de un bloque
+            inn = interiores.get(eid)
+            if inn is None or int(k) >= len(inn.salidas):
+                return None
+            fu = inn.fuente
+            out = []
+            for b in inn.salidas[int(k)][2]:
+                x = interno(eid, fu[(b, 0)])
+                if x is None:
+                    return None
+                out.append(x)
+            return out
         if k is not None:                                   # bit de un separador
             s = src.get((eid, 0))
             if s is None:
@@ -323,6 +453,23 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
             return out
         return None
 
+    prefijo = {eid: f"_{i}_" for i, eid in enumerate(sorted(interiores))}
+
+    def interno(eid: str, iid: str) -> str | None:
+        """Id plano de un elemento interno de un bloque: los bits de entrada son los bits
+        externos que llegan al pin; lo demás lleva el prefijo del bloque."""
+        inn = interiores[eid]
+        for p, (_n, w, bits_) in enumerate(inn.entradas):
+            if iid in bits_:
+                s = src.get((eid, p))
+                if s is None:
+                    return None
+                ext = resolver(s)
+                if ext is None or len(ext) != w:
+                    return None
+                return ext[bits_.index(iid)]
+        return prefijo[eid] + iid
+
     # -- elementos planos ---------------------------------------------------------------
     flat: dict[str, dict] = {}
     origen: dict[str, str] = {}
@@ -341,7 +488,13 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
 
     for eid, e in elements.items():
         t = e.get("type") if isinstance(e, Mapping) else None
-        if t in WIRING or t == NOTE or eid in malos and t in (INPUT, OUTPUT):
+        if t in WIRING or t == NOTE or eid in malos and t in (INPUT, OUTPUT, *BLOQUES):
+            continue
+        if t in BLOQUES:
+            inn = interiores[eid]
+            for iid, ie in inn.elements.items():
+                if ie.get("type") not in (INPUT, OUTPUT):
+                    poner(prefijo[eid] + iid, dict(ie), eid)
             continue
         if t == INPUT and anchura(e) > 1:
             for i in range(anchura(e)):
@@ -386,6 +539,33 @@ def aplanar(elements: Mapping[str, Mapping], wires: Iterable) -> Aplanado:
                         flat_wires.append((b, bit(eid, i), 0))
                 else:
                     flat_wires.append((bits[0], eid, p))
+        elif t in BLOQUES and eid not in malos:
+            inn = interiores[eid]
+            bien = True
+            for p, (nombre, w, _b) in enumerate(inn.entradas):
+                s = src.get((eid, p))
+                if s is None:
+                    add(Hallazgo("error", "DRC-01", eid, f"el pin {p} ({nombre}) está sin conectar",
+                                 f"conecta un bus de {w} bit(s)"))
+                    bien = False
+                    continue
+                bits_ = resolver(s)
+                if bits_ is None:
+                    if not bucle:
+                        add(Hallazgo("error", "DRC-01", eid, f"el pin {p} ({nombre}) recibe {s}, "
+                                     "que no tiene valor", "completa el cableado de esa red"))
+                    bien = False
+                elif len(bits_) != w:
+                    add(Hallazgo("error", "DRC-08", eid, f"el pin {p} ({nombre}) espera {w} bit(s) "
+                                 f"y recibe {len(bits_)}", "iguala las anchuras"))
+                    bien = False
+            if bien:
+                for s_, d_, p_ in inn.wires:
+                    if inn.elements[d_].get("type") == OUTPUT:
+                        continue
+                    x = interno(eid, s_)
+                    if x is not None:
+                        flat_wires.append((x, prefijo[eid] + d_, p_))
         elif t in (SPLIT, JOIN) and eid not in malos:
             for p in range(num_pines(e)):
                 if (eid, p) not in src:
@@ -453,6 +633,9 @@ def drc_esquema(elements: Mapping[str, Mapping], wires: Iterable, *,
         de = a.origen.get(h.elemento, h.elemento)
         if h.regla == "DRC-01" and de in con_error:
             continue                      # el pin «suelto» es consecuencia del error ya dado
+        if de != h.elemento and h.gravedad != "error" \
+                and isinstance(elements.get(de), Mapping) and elements[de].get("type") in BLOQUES:
+            continue                      # avisos del interior de un bloque (salidas sin usar…)
         if de != h.elemento:
             h = Hallazgo(h.gravedad, h.regla, de, f"{h.elemento}: {h.mensaje}", h.arreglo)
         out.append(h)
@@ -460,25 +643,30 @@ def drc_esquema(elements: Mapping[str, Mapping], wires: Iterable, *,
 
 
 __all__ = [
+    "BLOQUES",
     "BUS",
     "JOIN",
     "LABEL",
     "MAX_BUS",
+    "MSI",
     "NOTE",
     "ROTS",
     "SCHEMA_V1",
     "SCHEMA_V2",
     "SPLIT",
+    "SUB",
     "TIPOS",
     "TIPOS_V1",
     "TRISTATE",
     "WIRING",
     "Aplanado",
+    "Interior",
     "anchura",
     "aplanar",
     "bit",
     "drc_esquema",
     "es_fuente",
+    "interior",
     "num_pines",
     "usa_v2",
 ]

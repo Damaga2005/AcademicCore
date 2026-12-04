@@ -137,12 +137,13 @@ def exprs_sin_comprobar(elements: Mapping[str, Mapping], wires: Iterable) -> Fun
     return FuncionCircuito(outs, exprs, names)
 
 
-def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
-                    todas: bool = False) -> FuncionCircuito:
-    """Expresiones del circuito. Lanza ``ValidationError`` si el DRC da algún error."""
-    from academic_core.domain.digital.drc import check_design, cinco_valores, secuenciales
+def _comprobar(elements: Mapping[str, Mapping], wires: list, *, semantica: bool = True) -> None:
+    from academic_core.domain.digital.drc import (
+        check_design,
+        cinco_valores,
+        secuenciales,
+    )
 
-    wires = list(wires)
     if secuenciales(elements):
         raise _bad("el circuito tiene biestables: tiene estado y no define una función de las "
                    "entradas; simúlalo en «Temporización» o en el modo en vivo, o analízalo en "
@@ -151,16 +152,83 @@ def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
         raise _bad("el circuito tiene tres estados, drenador abierto o pull-up: sus redes "
                    "pueden valer Z o X, así que no define una función 0/1 por sí solo; "
                    "simúlalo en «Temporización» o en el modo en vivo")
-    errores = [h for h in check_design(elements, wires) if h.gravedad == "error"]
+    errores = [h for h in check_design(elements, wires, semantica=semantica)
+               if h.gravedad == "error"]
     if errores:
         raise _bad("el circuito tiene errores de diseño y no define una función: "
                    + "; ".join(f"{h.elemento}: {h.mensaje}" for h in errores[:4]))
     if not any(e.get("type") in _GATE or e.get("type") == "NOT" or e.get("type") == OUTPUT
                for e in elements.values()):
         raise _bad("añade al menos una puerta")
+
+
+def design_to_exprs(elements: Mapping[str, Mapping], wires: Iterable, *,
+                    todas: bool = False) -> FuncionCircuito:
+    """Expresiones del circuito. Lanza ``ValidationError`` si el DRC da algún error."""
+    wires = list(wires)
+    _comprobar(elements, wires)
     f = exprs_sin_comprobar(elements, wires)
     if todas:
         allg = tuple(sorted(f.exprs, key=lambda s: (_natural(s), s)))
         return FuncionCircuito(allg, f.exprs, f.variables)
     return f
 
+
+
+def evaluar_plano(elements: Mapping[str, Mapping], wires: Iterable,
+                  entradas: Mapping[str, int]) -> dict[str, int]:
+    """Valor 0/1 de cada elemento de un diseño plano combinacional con las entradas dadas
+    (id → 0/1; las que faltan, 0), puerta a puerta en orden topológico. Mismas
+    comprobaciones que :func:`design_to_exprs` (falla cerrado), pero sin construir
+    expresiones: sirve para redes grandes (los bloques de DL-9) en las que las expresiones
+    en árbol no caben."""
+    wires = list(wires)
+    _comprobar(elements, wires, semantica=False)  # DRC-10 semántico solo avisa
+    src = {(d, p): s for s, d, p in wires}
+    val: dict[str, int] = {}
+    pend = []
+    for eid, e in elements.items():
+        t = e.get("type")
+        if t == INPUT:
+            val[eid] = int(entradas.get(eid, 0)) & 1
+        elif t in CONSTS:
+            val[eid] = CONSTS[t]
+        else:
+            pend.append(eid)
+    usuarios: dict[str, list[str]] = {}
+    faltan: dict[str, int] = {}
+    for g in pend:
+        e = elements[g]
+        n = 1 if e["type"] in (OUTPUT, "NOT") else int(e["n"])
+        ins = [src[(g, p)] for p in range(n)]
+        faltan[g] = sum(1 for i in ins if i not in val)
+        for i in ins:
+            if i not in val:
+                usuarios.setdefault(i, []).append(g)
+    listos = [g for g in pend if faltan[g] == 0]
+    while listos:
+        g = listos.pop()
+        e = elements[g]
+        t = e["type"]
+        n = 1 if t in (OUTPUT, "NOT") else int(e["n"])
+        xs = [val[src[(g, p)]] for p in range(n)]
+        if t == OUTPUT:
+            v = xs[0]
+        elif t == "NOT":
+            v = 1 - xs[0]
+        elif t in ("AND", "NAND"):
+            v = int(all(xs))
+        elif t in ("OR", "NOR"):
+            v = int(any(xs))
+        else:
+            v = sum(xs) & 1
+        if t in ("NAND", "NOR", "XNOR"):
+            v = 1 - v
+        val[g] = v
+        for u in usuarios.get(g, ()):
+            faltan[u] -= 1
+            if faltan[u] == 0:
+                listos.append(u)
+    if len(val) != len(elements):
+        raise _bad("el diseño tiene un bucle combinacional")
+    return val

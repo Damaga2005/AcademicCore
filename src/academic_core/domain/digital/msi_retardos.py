@@ -28,6 +28,7 @@ divisor en matriz como las dibuja el libro, a nivel de puertas de 2 entradas y b
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -262,6 +263,28 @@ def red_prefijo(n: int) -> tuple[list[Nodo], list[str]]:
     for i in range(n):
         nodos.append(Nodo(f"s{i}", "puerta", (f"p{i}", G[i - 1])))
     return nodos, [f"s{i}" for i in range(n)]
+
+
+def celdas_prefijo(n: int) -> tuple[frozenset[str], ...]:
+    """Las celdas negras de :func:`red_prefijo` por niveles, como en las figuras del libro:
+    ``"i:j"`` es la celda que da G_{i:j} (y P_{i:j}). Se leen de la propia red: el tramo
+    de cada G sale de sus entradas (G_i y el G_j que entra por la AND), no se recalcula."""
+    nodos, _ = red_prefijo(n)
+    por_id = {x.id: x for x in nodos}
+    tramo: dict[str, tuple[int, int]] = {"G_-1": (-1, -1)}
+    niveles: dict[int, set[str]] = {}
+    for x in nodos:
+        if re.fullmatch(r"g-?\d+", x.id):
+            i = int(x.id[1:])
+            tramo[x.id] = (i, i)
+        m = re.fullmatch(r"L(\d+)_(-?\d+)G", x.id)
+        if m:
+            alto, y = x.entradas
+            _p, bajo = por_id[y].entradas
+            t = (tramo[alto][0], tramo[bajo][1])
+            tramo[x.id] = t
+            niveles.setdefault(int(m.group(1)), set()).add(f"{t[0]}:{t[1]}")
+    return tuple(frozenset(niveles[k]) for k in sorted(niveles))
 
 
 def red_divisor(n: int) -> tuple[list[Nodo], list[str]]:

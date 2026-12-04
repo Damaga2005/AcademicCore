@@ -141,6 +141,11 @@ def _orden(c):
             datos.append(din[j])
             datos += [fila[j] for fila in c.programa["memoria"] if fila]
         ffs = []
+    if c.tipo == "SCAN":                       # cada biestable junto a su dato
+        top += c.bits("TEST") + c.bits("SIN")
+        datos = [x for k, q in enumerate(sorted(c.biestables, key=lambda i: int(i[1:])))
+                 for x in (c.bits("D")[k], q)]
+        ffs = []
     return top + datos + ffs
 
 
@@ -277,6 +282,16 @@ def _spec(c, m: BDD, v: V, val):
         ok_div = v.todos([v.igual(tot, a + [CERO] * n), m.no(carry), v.menor(r, b)])
         ok_cero = m.y(v.es(q, (1 << n) - 1), v.igual(r, a))
         return [([m.ite(v.es(b, 0), ok_cero, ok_div)], [UNO])]
+    if t == "SEXT":
+        a = E("A")
+        return [(O("Y"), a + [a[-1] if p["signo"] else CERO] * (p["m"] - p["n"]))]
+    if t == "SCAN":
+        src = {(d, q): s_ for s_, d, q in c.wires}
+        qs = [src[(o, 0)] for o in c.bits("Q")]               # biestable que da cada Q_k
+        test, sin, d = E("TEST")[0], E("SIN")[0], E("D")
+        sig = [val[src[(q, 0)]] for q in qs]
+        esp = [m.ite(test, d[k], sin if k == 0 else m.var(qs[k - 1])) for k in range(p["n"])]
+        return [(sig, esp), (O("Q"), [m.var(q) for q in qs]), (O("SOUT"), [m.var(qs[-1])])]
     if t == "RAM":
         return _spec_memoria(c, m, v, val, E("A"), E("DIN"), E("WE")[0], [("DOUT", E("A"))])
     if t == "REGFILE":
@@ -337,6 +352,9 @@ def _dominio():
     yield from (("PREFIX", n, e) for n in range(1, 33) for e in ("sklansky", "kogge-stone"))
     yield from (("ADDSUB", n) for n in range(2, 33))
     yield from (("ALU", n, s) for n in range(2, 33) for s in M.ALU_SLT)
+    yield from (("SEXT", n, mm, sg) for n in range(1, 32) for mm in range(n + 1, 33)
+                for sg in (True, False))
+    yield from (("SCAN", n) for n in range(1, 17))
     yield from (("RAM", a, w) for a in range(1, 5) for w in range(1, 9))
     yield from (("REGFILE", a, w, z) for a in range(1, 5) for w in range(1, 9) for z in (False, True))
 

@@ -424,6 +424,7 @@ def _ripple(r: _Red, a, b, cin) -> tuple[list[str], list[str]]:
 
 
 def semisumador() -> Componente:
+    """Semisumador: S = A ⊕ B, C = A·B (A + B en dos bits)."""
     r = _Red()
     a, b = r.entrada("A", 1)[0], r.entrada("B", 1)[0]
     r.salida("S", [r.ox(a, b)])
@@ -432,6 +433,7 @@ def semisumador() -> Componente:
 
 
 def sumador_completo() -> Componente:
+    """Sumador completo: S = A ⊕ B ⊕ Cin y Cout = mayoría de A, B y Cin."""
     r = _Red()
     a, b, c = r.entrada("A", 1)[0], r.entrada("B", 1)[0], r.entrada("Cin", 1)[0]
     s, co = _completo(r, a, b, c)
@@ -1167,6 +1169,43 @@ def evaluar(c: Componente, **entradas: int) -> dict[str, int]:
     return evaluar_lote(c, [entradas])[0]
 
 
+def extension(n: int, m: int, signo: bool = True) -> Componente:
+    """Extensión de n a m bits (m > n): ``signo`` copia el bit de más peso de A en los bits
+    altos (C2); si no, ceros. Solo cables y, sin signo, la constante 0."""
+    n = _entero(n, "los bits de entrada", 1, 31)
+    m = _entero(m, "los bits de salida", 2, 32)
+    if m <= n:
+        raise _bad("la salida tiene que ser más ancha que la entrada")
+    if not isinstance(signo, bool):
+        raise _bad("signo: sí o no")
+    r = _Red()
+    a = r.entrada("A", n)
+    alto = a[-1] if signo else r.const(0)
+    r.salida("Y", a + [alto] * (m - n))
+    return r.componente("SEXT", {"n": n, "m": m, "signo": signo}, [("A", n)], [("Y", m)],
+                        f"extensión {'con signo' if signo else 'con ceros'} de {n} a {m} bits")
+
+
+def registro_scan(n: int) -> Componente:
+    """Registro de exploración (scan) de n bits: en el flanco de subida de CLK, con TEST = 1
+    carga D; con TEST = 0 desplaza hacia arriba (Q0 ← SIN, Qk ← Qk−1). SOUT = Q_{n−1}."""
+    n = _entero(n, "el número de bits", 1, 16)
+    r = _Red()
+    d = r.entrada("D", n)
+    test = r.entrada("TEST", 1)[0]
+    sin = r.entrada("SIN", 1)[0]
+    clk = r.entrada("CLK", 1)[0]
+    nt = r.no(test)
+    q = [r.biestable(clk) for _ in range(n)]
+    for k in range(n):
+        serie = sin if k == 0 else q[k - 1]
+        r.d(q[k], r.o(r.y(test, d[k]), r.y(nt, serie)))
+    r.salida("Q", q)
+    r.salida("SOUT", [q[-1]])
+    return r.componente("SCAN", {"n": n}, [("D", n), ("TEST", 1), ("SIN", 1), ("CLK", 1)],
+                        [("Q", n), ("SOUT", 1)], f"registro de exploración de {n} bits")
+
+
 CATALOGO = {
     "MUX": multiplexor, "DEMUX": demultiplexor, "DEC": decodificador, "ENC": codificador,
     "PRIO": prioridad, "CMP": comparador, "PARGEN": generador_paridad,
@@ -1177,4 +1216,41 @@ CATALOGO = {
     "PREFIX": sumador_prefijo, "BOOTH": multiplicador_booth, "DIV": divisor,
     "BIN2BCD": binario_a_bcd, "BCD2BIN": bcd_a_binario, "PLA": pla, "PAL": pal, "ROM": rom,
     "LUT": lut, "CELL": celda_logica, "RAM": ram, "REGFILE": banco_registros,
+    "SEXT": extension, "SCAN": registro_scan,
 }
+
+#: Parámetros de ejemplo de cada tipo (JSON): el editor los propone al colocar un componente.
+PLANTILLAS: dict[str, dict] = {
+    "MUX": {"k": 2}, "DEMUX": {"k": 2}, "DEC": {"k": 2, "habilitacion": True},
+    "ENC": {"k": 2}, "PRIO": {"k": 2}, "CMP": {"n": 4, "signo": False},
+    "PARGEN": {"n": 4, "tipo": "par"}, "PARCHK": {"n": 4, "tipo": "par"},
+    "BIN2GRAY": {"n": 4}, "GRAY2BIN": {"n": 4},
+    "SHIFT": {"k": 3, "modo": "rotar", "sentido": "izquierda"}, "BCD2XS3": {"cifras": 1},
+    "HA": {}, "FA": {}, "RCA": {"n": 4}, "CLA": {"n": 8, "bloque": 4, "niveles": 1},
+    "CSEL": {"n": 8, "bloque": 4}, "ADDSUB": {"n": 4}, "MUL": {"n": 4},
+    "ALU": {"n": 4, "slt": "con_signo"}, "SEG7": {"modo": "bcd", "activo": "alto"},
+    "PREFIX": {"n": 8, "estilo": "sklansky"}, "BOOTH": {"n": 4}, "DIV": {"n": 4},
+    "BIN2BCD": {"n": 8}, "BCD2BIN": {"cifras": 2},
+    "PLA": {"n": 3, "funciones": [["F", [1, 2, 4, 7]], ["G", [3, 5, 6, 7]]]},
+    "PAL": {"n": 3, "funciones": [["F", [1, 2, 4, 7]]], "terminos": 4},
+    "ROM": {"a": 2, "w": 4, "contenido": [1, 2, 4, 8]}, "LUT": {"k": 2, "tabla": [0, 1, 1, 0]},
+    "CELL": {"tabla": [0] * 15 + [1], "registrada": True}, "RAM": {"a": 2, "w": 4},
+    "REGFILE": {"a": 2, "w": 4, "cero": False}, "SEXT": {"n": 4, "m": 8, "signo": True},
+    "SCAN": {"n": 4},
+}
+
+
+def ayuda(tipo: str) -> str:
+    """Ayuda de un tipo del catálogo para el editor: qué hace (la documentación del
+    constructor), sus parámetros con los de ejemplo y los pines del ejemplo."""
+    if tipo not in CATALOGO:
+        raise _bad(f"componente desconocido {tipo!r}")
+    import inspect
+    f = CATALOGO[tipo]
+    doc = " ".join((f.__doc__ or "").split())
+    c = f(**PLANTILLAS[tipo])
+    pines = lambda ps: ", ".join(f"{p.nombre}[{p.anchura}]" for p in ps)
+    return (f"{tipo} — {doc}\nParámetros: {inspect.signature(f)}\n"
+            f"Ejemplo {PLANTILLAS[tipo]}: entradas {pines(c.entradas)}; "
+            f"salidas {pines(c.salidas)}; {c.num_puertas} puertas, "
+            f"{len(c.biestables)} biestables.")
