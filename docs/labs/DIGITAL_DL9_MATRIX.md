@@ -17,7 +17,7 @@ Lo que queda abierto está en §4; lo que no está demostrado, en §3.
 | `pytest tests/test_dl9_validacion_oficial.py` | 21 passed, 2 xfailed (HH2E-5-19-EXACTO y HH2E-5-43, discrepancias catalogadas) |
 | Puerta del catálogo: `pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py tests/test_dl9_validacion_oficial.py -n 4` | 480 passed, 8 xfailed (453 en el alcance, 445 coinciden, 8 discrepan) |
 | `ruff check` de los ficheros nuevos y tocados | sin hallazgos |
-| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 2959 passed, 7 xfailed (§5) |
+| Suite del laboratorio digital (lista de `digital.yml`, `-n 4`) | 3115 passed, 8 xfailed, 1 warning (§5) |
 
 ## 2. Inventario de alcance → implementación → pruebas
 
@@ -118,4 +118,4 @@ Leyenda:
 
 ## 5. Suite amplia
 
-`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-04): **2959 passed, 7 xfailed** (las 7 discrepancias catalogadas), 19 min 49 s. Una ejecución anterior dio 1 fallo en DL-8b (`test_probabilidad_sin_resolver_es_la_ley_exponencial`) por una prueba de DL-6 que dejaba la precisión global de `Decimal` en 60 dígitos; corregida con un contexto local (reproducido antes y después). No es CI.
+`QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest <la lista de digital.yml> -q -rs -p no:cacheprovider -n 4 -o addopts=""` (local, 2026-12-04, cuarta vuelta): **3115 passed, 8 xfailed, 1 warning** (las 8 discrepancias catalogadas), 27 min 41 s. No es CI. En la tercera vuelta fueron 2959 passed y 7 xfailed; una ejecución anterior falló en DL-8b por una prueba de DL-6 que dejaba la precisión global de `Decimal` en 60 dígitos (corregido con un contexto local).
