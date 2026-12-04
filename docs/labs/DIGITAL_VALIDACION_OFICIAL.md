@@ -1013,7 +1013,13 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   exámenes de otras fuentes (p. ej. de la universidad del usuario).
 - DL-8b **sin caso oficial** tras la cuarta vuelta: frecuencia máxima de un contador de
   rizado con tpd dados (solo se encontró en páginas comerciales de preparación de exámenes, no
-  oficiales), estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
+  oficiales; 2026-12-04, otra búsqueda: Testbook y Byju's son comerciales; el apunte de
+  contadores de WUSTL JEE 2600 da 403; el parcial 2 de Berkeley CS 150 de 1991 (HKN) solo
+  trae enunciados, y su frecuencia máxima es de una máquina genérica en símbolos; la
+  práctica de Georgia Tech ECE 2020 «12st_03» pide la de un sumador, en símbolos; la hoja 5
+  de UBC ELEC 379 es análisis de tiempos de un bus CPU–RAM–Flash, fuera del motor; las hojas
+  de respuestas de laboratorio de Iowa State CPRE 281 rechazan la descarga automática),
+  estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
   comportamiento de RAM/ROM/FIFO ciclo a ciclo, el modelo de salidas posibles
   del sincronizador, el modelo de resolución en tiempo continuo (`sincronizador_continuo`,
   séptima tanda: modelo propio, solo comprobado contra la ley exponencial y el MTBF; las
