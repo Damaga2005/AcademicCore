@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-9 (cuarta vuelta): segundo demostrador, contadores y 5 casos oficiales más
+
+- Segundo y tercer demostrador para la prueba formal: `test_dl9_formal_bdd2.py` (otro gestor
+  de BDD escrito en la prueba; las 3000 instancias) y `test_dl9_formal_sat.py` (miter
+  Tseitin con el SAT DPLL de sympy; una o más instancias por familia hasta 8 bits).
+- PLA, PAL, ROM y celda lógica se autocomprueban al construir en todas sus entradas.
+- Componentes nuevos: `contador` (ascendente/descendente) y `contador_carga` (paso y carga),
+  con prueba BDD; `dividir_fijo` (coma fija sobre el divisor de puertas, ahora hasta 9 bits);
+  `msi_retardos.ciclo_segmentado`/`etapas_prefijo` (segmentación).
+- Pruebas: aplanado = componente en todas las instancias del dominio; diálogos del lienzo.
+- Casos oficiales H&H 5.23, 5.41(b), 5.41(d), 5.45 (coinciden) y 5.43 (discrepa: la figura
+  5.7 lleva C_in a VDD y no cuenta hacia abajo). Catálogo: 453 en el alcance, 445
+  coinciden, 8 discrepan.
+- Sin CI: el pipeline no arranca por la facturación de la cuenta.
+
 ## 2026-12-04 - Diseño Digital, DL-9 (tercera vuelta): lienzo, subcircuitos, visores y prueba formal
 
 - Componentes nuevos en `msi.py` (35 tipos): prefijos (Sklansky, Kogge-Stone), CLA de dos

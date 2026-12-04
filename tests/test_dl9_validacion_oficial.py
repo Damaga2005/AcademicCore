@@ -239,6 +239,106 @@ def c_hh2e_5_41c():
     return _igual(t.valor(t_puerta=100), Fraction(1200))
 
 
+def c_hh2e_5_41d():
+    """Registros entre cada fila del sumador de 32 bits; t_pq + t_setup = 80 ps y puertas
+    de 100 ps (datos del enunciado tal como los usa la solución): «each cycle is 280 ps and
+    the design can run at 3.57 GHz». La frecuencia se compara con la cifra impresa, que
+    lleva 3 cifras significativas: tolerancia ±0,005 GHz (media unidad de la última)."""
+    nodos, salidas = R.red_prefijo(32)
+    tc, f = R.ciclo_segmentado(nodos, salidas, R.etapas_prefijo(32), 80, t_puerta=100)
+    fallos = _igual(tc, Fraction(280))
+    if abs(f - Fraction("3.57")) > Fraction("0.005"):
+        fallos.append((float(f), 3.57))
+    return fallos
+
+
+# --- 5.41(b): el SystemVerilog estructural del sumador de prefijos de 32 bits ------------------
+# Transcripción línea a línea. Un bus es una lista indexada por el número de bit; ``_cat``
+# es la concatenación {…} de SystemVerilog (el primer trozo es el de más peso).
+
+def _b(bus, i):
+    return [bus[i]]
+
+
+def _r(bus, hi, lo):
+    return [bus[k] for k in range(hi, lo - 1, -1)]
+
+
+def _rep(n, trozo):
+    return trozo * n
+
+
+def _cat(*trozos):
+    msb = [x for t in trozos for x in t]
+    return msb[::-1]                       # índice = número de bit
+
+
+def _blackbox(pleft, pright, gleft, gright):
+    pnext = [pleft[i] & pright[i] for i in range(16)]
+    gnext = [pleft[i] & gright[i] | gleft[i] for i in range(16)]
+    return pnext, gnext
+
+
+def _oficial_prefixadd(a_: int, b_: int, cin: int) -> tuple[int, int]:
+    a = [_bit(a_, i) for i in range(32)]
+    b = [_bit(b_, i) for i in range(32)]
+    p = [a[i] | b[i] for i in range(31)]                     # pandg row0
+    g = [a[i] & b[i] for i in range(31)]
+    p1, g1 = _blackbox(
+        _cat(*[_b(p, i) for i in range(30, -1, -2)]),
+        _cat(*[_b(p, i) for i in range(29, 0, -2)], [0]),
+        _cat(*[_b(g, i) for i in range(30, -1, -2)]),
+        _cat(*[_b(g, i) for i in range(29, 0, -2)], [cin]))
+    p2, g2 = _blackbox(
+        _cat(_b(p1, 15), _b(p, 29), _b(p1, 13), _b(p, 25), _b(p1, 11),
+             _b(p, 21), _b(p1, 9), _b(p, 17), _b(p1, 7), _b(p, 13),
+             _b(p1, 5), _b(p, 9), _b(p1, 3), _b(p, 5), _b(p1, 1), _b(p, 1)),
+        _cat(_rep(2, _b(p1, 14)), _rep(2, _b(p1, 12)), _rep(2, _b(p1, 10)),
+             _rep(2, _b(p1, 8)), _rep(2, _b(p1, 6)), _rep(2, _b(p1, 4)),
+             _rep(2, _b(p1, 2)), _rep(2, _b(p1, 0))),
+        _cat(_b(g1, 15), _b(g, 29), _b(g1, 13), _b(g, 25), _b(g1, 11),
+             _b(g, 21), _b(g1, 9), _b(g, 17), _b(g1, 7), _b(g, 13),
+             _b(g1, 5), _b(g, 9), _b(g1, 3), _b(g, 5), _b(g1, 1), _b(g, 1)),
+        _cat(_rep(2, _b(g1, 14)), _rep(2, _b(g1, 12)), _rep(2, _b(g1, 10)),
+             _rep(2, _b(g1, 8)), _rep(2, _b(g1, 6)), _rep(2, _b(g1, 4)),
+             _rep(2, _b(g1, 2)), _rep(2, _b(g1, 0))))
+    p3, g3 = _blackbox(
+        _cat(_b(p2, 15), _b(p2, 14), _b(p1, 14), _b(p, 27), _b(p2, 11),
+             _b(p2, 10), _b(p1, 10), _b(p, 19), _b(p2, 7), _b(p2, 6),
+             _b(p1, 6), _b(p, 11), _b(p2, 3), _b(p2, 2), _b(p1, 2), _b(p, 3)),
+        _cat(_rep(4, _b(p2, 13)), _rep(4, _b(p2, 9)), _rep(4, _b(p2, 5)), _rep(4, _b(p2, 1))),
+        _cat(_b(g2, 15), _b(g2, 14), _b(g1, 14), _b(g, 27), _b(g2, 11),
+             _b(g2, 10), _b(g1, 10), _b(g, 19), _b(g2, 7), _b(g2, 6),
+             _b(g1, 6), _b(g, 11), _b(g2, 3), _b(g2, 2), _b(g1, 2), _b(g, 3)),
+        _cat(_rep(4, _b(g2, 13)), _rep(4, _b(g2, 9)), _rep(4, _b(g2, 5)), _rep(4, _b(g2, 1))))
+    p4, g4 = _blackbox(
+        _cat(_r(p3, 15, 12), _r(p2, 13, 12), _b(p1, 12), _b(p, 23), _r(p3, 7, 4),
+             _r(p2, 5, 4), _b(p1, 4), _b(p, 7)),
+        _cat(_rep(8, _b(p3, 11)), _rep(8, _b(p3, 3))),
+        _cat(_r(g3, 15, 12), _r(g2, 13, 12), _b(g1, 12), _b(g, 23), _r(g3, 7, 4),
+             _r(g2, 5, 4), _b(g1, 4), _b(g, 7)),
+        _cat(_rep(8, _b(g3, 11)), _rep(8, _b(g3, 3))))
+    _p5, g5 = _blackbox(
+        _cat(_r(p4, 15, 8), _r(p3, 11, 8), _r(p2, 9, 8), _b(p1, 8), _b(p, 15)),
+        _cat(_rep(16, _b(p4, 7))),
+        _cat(_r(g4, 15, 8), _r(g3, 11, 8), _r(g2, 9, 8), _b(g1, 8), _b(g, 15)),
+        _cat(_rep(16, _b(g4, 7))))
+    gs = _cat(_r(g5, 15, 0), _r(g4, 7, 0), _r(g3, 3, 0), _r(g2, 1, 0), _b(g1, 0), [cin])
+    s = sum((a[i] ^ b[i] ^ gs[i]) << i for i in range(32))   # sum row6
+    cout = (a[31] & b[31]) | (g5[15] & (a[31] | b[31]))
+    return s, cout
+
+
+def c_hh2e_5_41b():
+    c = M.sumador_prefijo(32)                        # el sumador de prefijos del motor
+    rng = random.Random(541)
+    vs = [(rng.getrandbits(32), rng.getrandbits(32), rng.randrange(2)) for _ in range(3000)]
+    vs += [(a, b, ci) for a, b in itertools.product(_frontera32(), repeat=2) for ci in (0, 1)]
+    obt = M.evaluar_lote(c, [{"A": a, "B": b, "Cin": ci} for a, b, ci in vs])
+    return [(hex(a), hex(b), ci) for (a, b, ci), o in zip(vs, obt, strict=True)
+            if (o["S"], o["Cout"]) != _oficial_prefixadd(a, b, ci)]
+
+
 # --- 5.21 y 5.47: módulos de la solución ---------------------------------------------------
 
 def _oficial_signext4_8(a: int) -> int:
@@ -274,6 +374,73 @@ def c_hh2e_5_47():
             if (o["Q"], o["SOUT"]) != e]
 
 
+# --- 5.23, 5.43 y 5.45 --------------------------------------------------------------------
+
+def c_hh2e_5_23():
+    """Ej. 5.23: la división en coma fija de la solución (no está el enunciado en el PDF: los
+    operandos se transcriben de la cuenta resuelta, ``1100 ⟌ 111001.000``) da ``100.110``
+    con resto 0."""
+    q, r = M.dividir_fijo("111001.000", "1100")
+    return [] if q == "100.110" and set(r) <= {"0", "."} else [(q, r)]
+
+
+def _oficial_fig5_7(n, pasos):
+    """Ej. 5.43, figura 5.7 tal como está dibujada: multiplexor con la entrada 1 a tierra
+    (N ceros) y la 0 a VDD (N unos), selección UP; sumador Q + mux con C_in a VDD; registro
+    con puesta a 0 ``r`` (la figura no dice si es síncrona: se toma síncrona) y CLK. Devuelve
+    Q antes de cada flanco."""
+    q, out = 0, []
+    for p in pasos:
+        out.append(q)
+        mux = 0 if p["UP"] else (1 << n) - 1
+        q = 0 if p["RESET"] else (q + mux + 1) % (1 << n)
+    return out
+
+
+def _pasos_contador(rng, k, n_ciclos):
+    return [{**{c: rng.randrange(2) for c in k}, "RESET": int(rng.random() < 0.05)}
+            for _ in range(n_ciclos)]
+
+
+def c_hh2e_5_43():
+    """El motor construye el contador ascendente/descendente que pide el ejercicio y se
+    compara con la figura de la solución, N = 1 … 8."""
+    fallos = []
+    for n in range(1, 9):
+        pasos = _pasos_contador(random.Random(543 + n), ("UP",), 400)
+        obt, _ = M.simular_ciclos(M.contador(n), pasos)
+        esp = _oficial_fig5_7(n, pasos)
+        fallos += [(n, k, o["Q"], e) for k, (o, e) in enumerate(zip(obt, esp, strict=True))
+                   if o["Q"] != e]
+    return fallos
+
+
+def _oficial_fig5_8(pasos):
+    """Ej. 5.45, figura 5.8: sumador Q + 4 (32 bits); multiplexor con PCSrc (1 = D,
+    0 = Q + 4); registro de 32 bits con puesta a 0 (tomada síncrona) y CLK."""
+    q, out = 0, []
+    for p in pasos:
+        out.append(q)
+        q = 0 if p["RESET"] else (p["D"] if p["PCSRC"] else (q + 4) % (1 << 32))
+    return out
+
+
+def c_hh2e_5_45():
+    c = M.contador_carga(32, 4)                      # 32 bits, suma 4 o carga D
+    rng = random.Random(545)
+    pasos = []
+    for _ in range(3000):
+        d = rng.choice([rng.randrange(1 << 32), (1 << 32) - 4, (1 << 32) - 1, (1 << 32) - 8,
+                        0, 0x7FFFFFFC])
+        pasos.append({"D": d, "PCSRC": int(rng.random() < 0.3),
+                      "RESET": int(rng.random() < 0.02)})
+    obt, _ = M.simular_ciclos(c, [{"D": p["D"], "CARGA": p["PCSRC"], "RESET": p["RESET"]}
+                                  for p in pasos])
+    esp = _oficial_fig5_8(pasos)
+    return [(k, o["Q"], e) for k, (o, e) in enumerate(zip(obt, esp, strict=True))
+            if o["Q"] != e]
+
+
 CASOS = {
     "HH2E-5-7": c_hh2e_5_7,
     "HH2E-5-9": c_hh2e_5_9,
@@ -288,14 +455,21 @@ CASOS = {
     "HH2E-5-19-EXACTO": c_hh2e_5_19_exacto,
     "HH2E-5-5": c_hh2e_5_5,
     "HH2E-5-41A": c_hh2e_5_41a,
+    "HH2E-5-41B": c_hh2e_5_41b,
     "HH2E-5-41C": c_hh2e_5_41c,
+    "HH2E-5-41D": c_hh2e_5_41d,
     "HH2E-5-21": c_hh2e_5_21,
     "HH2E-5-47": c_hh2e_5_47,
+    "HH2E-5-23": c_hh2e_5_23,
+    "HH2E-5-43": c_hh2e_5_43,
+    "HH2E-5-45": c_hh2e_5_45,
 }
 DL9_IDS = list(CASOS)
 DL9_DISCREPAN = {
     "HH2E-5-19-EXACTO": "el camino exacto de la red del divisor es 13 tFA + 4 tMUX (N = 4): "
                         "la solución cuenta N·tFA en todas las filas (cota por filas)",
+    "HH2E-5-43": "la figura 5.7 lleva C_in a VDD: con UP = 0 suma (2^N − 1) + 1 y Q se "
+                 "queda igual; el contador del motor baja (Q − 1). Con UP = 1 coinciden",
 }
 
 
@@ -305,6 +479,21 @@ DL9_DISCREPAN = {
 def test_caso_oficial(cid):
     fallos = CASOS[cid]()
     assert fallos == [], f"{cid}: {len(fallos)} discrepancias, p.ej. {fallos[:3]}"
+
+
+def test_5_43_discrepa_solo_al_bajar():
+    """La discrepancia de 5.43 está acotada: con UP = 1 siempre (y puestas a 0) el motor y
+    la figura coinciden; con UP = 0 la figura se queda quieta y el motor baja."""
+    for n in range(1, 9):
+        rng = random.Random(n)
+        pasos = [{"UP": 1, "RESET": int(rng.random() < 0.05)} for _ in range(300)]
+        obt, _ = M.simular_ciclos(M.contador(n), pasos)
+        assert [o["Q"] for o in obt] == _oficial_fig5_7(n, pasos)
+        bajar = [{"UP": 1, "RESET": 0}] * 3 + [{"UP": 0, "RESET": 0}] * 3
+        obt, _ = M.simular_ciclos(M.contador(n), bajar)
+        m = (1 << n) - 1
+        assert [o["Q"] for o in obt] == [0, 1 & m, 2 & m, 3 & m, 2 & m, 1 & m]
+        assert _oficial_fig5_7(n, bajar) == [0, 1 & m, 2 & m, 3 & m, 3 & m, 3 & m]
 
 
 def test_las_transcripciones_no_son_un_eco_del_motor():

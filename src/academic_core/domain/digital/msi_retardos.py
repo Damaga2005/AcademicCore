@@ -265,6 +265,73 @@ def red_prefijo(n: int) -> tuple[list[Nodo], list[str]]:
     return nodos, [f"s{i}" for i in range(n)]
 
 
+def etapas(nodos: Sequence[Nodo], salidas: Sequence[str],
+           etapa: Mapping[str, int]) -> list[Retardo]:
+    """Retardo de cada etapa de una red **segmentada**: ``etapa`` da la etapa de cada
+    bloque (las entradas, antes de la 0). Entre etapas hay registros, así que un camino
+    empieza en 0 al entrar en una etapa; dentro de ella se suma como en :func:`sta`. Un
+    bloque que lee de una etapa posterior a la suya es un error."""
+    llega: dict[str, Retardo] = {}
+    et: dict[str, int] = {}
+    for nd in nodos:
+        if nd.tipo == "entrada":
+            llega[nd.id], et[nd.id] = Retardo.cero(), -1
+            continue
+        if nd.tipo not in TIPOS:
+            raise _bad(f"tipo de bloque desconocido {nd.tipo!r}")
+        k = etapa.get(nd.id)
+        if not isinstance(k, int) or isinstance(k, bool) or k < 0:
+            raise _bad(f"{nd.id}: sin etapa (un entero ≥ 0)")
+        t = Retardo.cero()
+        for i in nd.entradas:
+            if i not in llega:
+                raise _bad(f"{nd.id}: la entrada {i} no está antes en la red")
+            if et[i] > k:
+                raise _bad(f"{nd.id} (etapa {k}) lee {i}, de la etapa {et[i]}")
+            if et[i] == k:
+                t = t.max(llega[i])
+        llega[nd.id], et[nd.id] = t.mas(Retardo.de(**{TIPOS[nd.tipo]: 1})), k
+    for x in salidas:
+        if x not in llega:
+            raise _bad(f"salida desconocida {x}")
+    n = max(et.values()) + 1
+    out = [Retardo.cero() for _ in range(n)]
+    for i, k in et.items():
+        if k >= 0:
+            out[k] = out[k].max(llega[i])
+    return out
+
+
+def ciclo_segmentado(nodos: Sequence[Nodo], salidas: Sequence[str], etapa: Mapping[str, int],
+                     t_secuencia, **t) -> tuple[Fraction, Fraction]:
+    """Periodo mínimo y frecuencia máxima de la red segmentada: Tc = la etapa más lenta +
+    t_secuencia (t_pcq + t_setup del registro); f = 1/Tc. Con los retardos en ps, la
+    frecuencia sale en GHz (1000/Tc)."""
+    t_secuencia = Fraction(t_secuencia)
+    if t_secuencia < 0:
+        raise _bad("el tiempo de secuencia no puede ser negativo")
+    lenta = max(e.valor(**t) for e in etapas(nodos, salidas, etapa))
+    tc = lenta + t_secuencia
+    if tc <= 0:
+        raise _bad("periodo nulo")
+    return tc, Fraction(1000) / tc
+
+
+def etapas_prefijo(n: int) -> dict[str, int]:
+    """Registros entre cada fila de :func:`red_prefijo` (H&H 5.41(d)): fila de g/p en la
+    etapa 0, la fila k de celdas negras en la k + 1 y las sumas en la última."""
+    nodos, _ = red_prefijo(n)
+    filas = 1 + max((int(m.group(1)) for x in nodos
+                     if (m := re.fullmatch(r"L(\d+)_-?\d+[yGP]", x.id))), default=-1)
+    out = {}
+    for x in nodos:
+        if x.tipo == "entrada":
+            continue
+        m = re.fullmatch(r"L(\d+)_-?\d+[yGP]", x.id)
+        out[x.id] = int(m.group(1)) + 1 if m else (filas + 1 if x.id.startswith("s") else 0)
+    return out
+
+
 def celdas_prefijo(n: int) -> tuple[frozenset[str], ...]:
     """Las celdas negras de :func:`red_prefijo` por niveles, como en las figuras del libro:
     ``"i:j"`` es la celda que da G_{i:j} (y P_{i:j}). Se leen de la propia red: el tramo

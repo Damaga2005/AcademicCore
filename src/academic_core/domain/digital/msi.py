@@ -687,7 +687,7 @@ def divisor(n: int) -> Componente:
     R ← 2R + a_i, se resta B (n+1 bits); si no hay préstamo, q_i = 1 y R toma la resta, si
     no se restaura. Con B = 0 da Q = 2^n − 1 y R = A (convenio declarado; el hardware no
     lo detecta)."""
-    n = _entero(n, "el número de bits", 1, 8)
+    n = _entero(n, "el número de bits", 1, 9)
     r = _Red()
     a = r.entrada("A", n)
     b = r.entrada("B", n)
@@ -789,6 +789,27 @@ def _producto(r: _Red, x: list[str], nx: list[str], imp, n: int) -> str:
     return r.y(*lits) if lits else r.const(1)
 
 
+def _validar_tabla(c: Componente, pin: str, esperado: dict[str, list[int | None]]) -> Componente:
+    """Validación en la construcción (falla cerrado): simula la red en **todas** las
+    entradas de ``pin`` (2^n, n ≤ 8) y la compara con la tabla pedida (``None`` =
+    indiferente). Si algo no cuadra, la construcción falla en vez de devolver un circuito
+    que no hace lo programado. No usa el algoritmo que construyó la red (QM o el
+    decodificador): solo el simulador puerta a puerta y la tabla de los parámetros."""
+    n = c.bits(pin).__len__()
+    obt = evaluar_lote(c, [{pin: i} for i in range(1 << n)])
+    for nombre, tabla in esperado.items():
+        for i, (o, e) in enumerate(zip(obt, tabla, strict=True)):
+            if e is not None and o[nombre] != e:
+                raise _bad(f"autocomprobación: {c.tipo} da {o[nombre]} en {nombre} con "
+                           f"{pin} = {i} y debería dar {e}; no se construye")
+    return c
+
+
+def _tabla_funcion(n: int, unos, indif) -> list[int | None]:
+    u, x = set(unos), set(indif)
+    return [1 if i in u else None if i in x else 0 for i in range(1 << n)]
+
+
 def pla(n: int, funciones) -> Componente:
     """PLA de n entradas X (X0 el bit de menos peso): plano AND con los productos y plano
     OR programable. Se programa desde la función: ``funciones`` = [(nombre, unos[,
@@ -818,10 +839,11 @@ def pla(n: int, funciones) -> Componente:
         r.salida(nombre, [r.o(*[filas[i] for i in idx]) if idx else r.const(0)])
     programa = {"entradas": list(nombres), "productos": [t.patron for t in productos],
                 "or": plano_or}
-    return r.componente("PLA", {"n": n, "funciones": [list(map(_lista, f)) for f in fs]},
-                        [("X", n)], [(f[0], 1) for f in fs],
-                        f"PLA de {n} entradas, {len(productos)} productos, {len(fs)} salidas",
-                        programa)
+    c = r.componente("PLA", {"n": n, "funciones": [list(map(_lista, f)) for f in fs]},
+                     [("X", n)], [(f[0], 1) for f in fs],
+                     f"PLA de {n} entradas, {len(productos)} productos, {len(fs)} salidas",
+                     programa)
+    return _validar_tabla(c, "X", {f[0]: _tabla_funcion(n, f[1], f[2]) for f in fs})
 
 
 def _lista(v):
@@ -850,11 +872,12 @@ def pal(n: int, funciones, terminos: int = 4) -> Componente:
         plano[nombre] = [t.patron for t in imps]
         prods = [_producto(r, x, nx, t, n) for t in imps]
         r.salida(nombre, [r.o(*prods) if prods else r.const(0)])
-    return r.componente("PAL", {"n": n, "terminos": terminos,
-                                "funciones": [list(map(_lista, f)) for f in fs]},
-                        [("X", n)], [(f[0], 1) for f in fs],
-                        f"PAL de {n} entradas, {terminos} productos por salida",
-                        {"entradas": list(nombres), "productos": plano})
+    c = r.componente("PAL", {"n": n, "terminos": terminos,
+                             "funciones": [list(map(_lista, f)) for f in fs]},
+                     [("X", n)], [(f[0], 1) for f in fs],
+                     f"PAL de {n} entradas, {terminos} productos por salida",
+                     {"entradas": list(nombres), "productos": plano})
+    return _validar_tabla(c, "X", {f[0]: _tabla_funcion(n, f[1], f[2]) for f in fs})
 
 
 def rom(a: int, w: int, contenido) -> Componente:
@@ -883,8 +906,14 @@ def rom(a: int, w: int, contenido) -> Componente:
                 lineas[i] = r.y(*_minterm(r, ad, na, i))
         outs.append(r.o(*[lineas[i] for i in unos]))
     r.salida("D", outs)
-    return r.componente("ROM", {"a": a, "w": w, "contenido": contenido}, [("A", a)],
-                        [("D", w)], f"ROM de {1 << a}×{w}", {"contenido": contenido})
+    c = r.componente("ROM", {"a": a, "w": w, "contenido": contenido}, [("A", a)],
+                     [("D", w)], f"ROM de {1 << a}×{w}", {"contenido": contenido})
+    obt = evaluar_lote(c, [{"A": i} for i in range(1 << a)])
+    malos = [i for i in range(1 << a) if obt[i]["D"] != contenido[i]]
+    if malos:
+        raise _bad(f"autocomprobación: la ROM da {obt[malos[0]]['D']} en la dirección "
+                   f"{malos[0]} y debería dar {contenido[malos[0]]}; no se construye")
+    return c
 
 
 def lut(k: int, tabla) -> Componente:
@@ -919,9 +948,19 @@ def celda_logica(tabla, registrada: bool = True) -> Componente:
         f = q
         ent.append(("CLK", 1))
     r.salida("Y", [f])
-    return r.componente("CELL", {"tabla": tabla, "registrada": registrada}, ent, [("Y", 1)],
-                        "celda lógica LUT4" + (" + biestable" if registrada else ""),
-                        {"contenido": tabla})
+    c = r.componente("CELL", {"tabla": tabla, "registrada": registrada}, ent, [("Y", 1)],
+                     "celda lógica LUT4" + (" + biestable" if registrada else ""),
+                     {"contenido": tabla})
+    # autocomprobación (falla cerrado): con biestable, la salida tras el flanco del paso k
+    # es tabla[I del paso k]; sin él, tabla[I] al momento
+    pasos = [{"I": i} for i in range(16)]
+    if registrada:
+        obt = [o["Y"] for o in simular_ciclos(c, [*pasos, {"I": 0}])[0][1:]]
+    else:
+        obt = [o["Y"] for o in evaluar_lote(c, pasos)]
+    if obt != tabla:
+        raise _bad("autocomprobación: la celda no da su tabla; no se construye")
+    return c
 
 
 def _palabras(r: _Red, nw: int, w: int, clk: str, escribe: list[str], din: list[str]):
@@ -1206,6 +1245,49 @@ def registro_scan(n: int) -> Componente:
                         [("Q", n), ("SOUT", 1)], f"registro de exploración de {n} bits")
 
 
+def contador(n: int) -> Componente:
+    """Contador ascendente/descendente de n bits: en el flanco de subida de CLK, con
+    RESET = 1 pasa a 0 (síncrono); si no, Q ← Q + 1 con UP = 1 y Q ← Q − 1 con UP = 0
+    (módulo 2^n). Hecho con un sumador de rizado que suma 0…01 o 1…11."""
+    n = _entero(n, "el número de bits", 1, 32)
+    r = _Red()
+    up = r.entrada("UP", 1)[0]
+    reset = r.entrada("RESET", 1)[0]
+    clk = r.entrada("CLK", 1)[0]
+    q = [r.biestable(clk) for _ in range(n)]
+    nup = r.no(up)
+    sumando = [r.const(1)] + [nup] * (n - 1)
+    s, _c = _ripple(r, q, sumando, r.const(0))
+    nres = r.no(reset)
+    for k in range(n):
+        r.d(q[k], r.y(nres, s[k]))
+    r.salida("Q", q)
+    return r.componente("COUNT", {"n": n}, [("UP", 1), ("RESET", 1), ("CLK", 1)], [("Q", n)],
+                        f"contador ascendente/descendente de {n} bits")
+
+
+def contador_carga(n: int, paso: int = 1) -> Componente:
+    """Contador de n bits con paso y carga (como un contador de programa): en el flanco de
+    subida de CLK, RESET = 1 lo pone a 0 (síncrono); si no, con CARGA = 1 toma D y con
+    CARGA = 0 suma ``paso`` (módulo 2^n; 1 ≤ paso ≤ min(15, 2^n − 1))."""
+    n = _entero(n, "el número de bits", 1, 32)
+    paso = _entero(paso, "el paso", 1, min(15, (1 << n) - 1))
+    r = _Red()
+    d = r.entrada("D", n)
+    carga = r.entrada("CARGA", 1)[0]
+    reset = r.entrada("RESET", 1)[0]
+    clk = r.entrada("CLK", 1)[0]
+    q = [r.biestable(clk) for _ in range(n)]
+    s, _c = _ripple(r, q, [r.const(paso >> k & 1) for k in range(n)], r.const(0))
+    ncarga, nres = r.no(carga), r.no(reset)
+    for k in range(n):
+        r.d(q[k], r.y(nres, r.o(r.y(carga, d[k]), r.y(ncarga, s[k]))))
+    r.salida("Q", q)
+    return r.componente("COUNTLD", {"n": n, "paso": paso},
+                        [("D", n), ("CARGA", 1), ("RESET", 1), ("CLK", 1)], [("Q", n)],
+                        f"contador de {n} bits con paso {paso} y carga")
+
+
 CATALOGO = {
     "MUX": multiplexor, "DEMUX": demultiplexor, "DEC": decodificador, "ENC": codificador,
     "PRIO": prioridad, "CMP": comparador, "PARGEN": generador_paridad,
@@ -1216,7 +1298,7 @@ CATALOGO = {
     "PREFIX": sumador_prefijo, "BOOTH": multiplicador_booth, "DIV": divisor,
     "BIN2BCD": binario_a_bcd, "BCD2BIN": bcd_a_binario, "PLA": pla, "PAL": pal, "ROM": rom,
     "LUT": lut, "CELL": celda_logica, "RAM": ram, "REGFILE": banco_registros,
-    "SEXT": extension, "SCAN": registro_scan,
+    "SEXT": extension, "SCAN": registro_scan, "COUNT": contador, "COUNTLD": contador_carga,
 }
 
 #: Parámetros de ejemplo de cada tipo (JSON): el editor los propone al colocar un componente.
@@ -1236,8 +1318,39 @@ PLANTILLAS: dict[str, dict] = {
     "ROM": {"a": 2, "w": 4, "contenido": [1, 2, 4, 8]}, "LUT": {"k": 2, "tabla": [0, 1, 1, 0]},
     "CELL": {"tabla": [0] * 15 + [1], "registrada": True}, "RAM": {"a": 2, "w": 4},
     "REGFILE": {"a": 2, "w": 4, "cero": False}, "SEXT": {"n": 4, "m": 8, "signo": True},
-    "SCAN": {"n": 4},
+    "SCAN": {"n": 4}, "COUNT": {"n": 4}, "COUNTLD": {"n": 8, "paso": 4},
 }
+
+
+def dividir_fijo(dividendo: str, divisor_: str) -> tuple[str, str]:
+    """División sin signo en **coma fija** con el divisor de puertas (:func:`divisor`), como
+    se hace a mano: los operandos en binario con punto (``"111001.000"``, ``"1100"``). Si el
+    divisor tiene f_v cifras fraccionarias y el dividendo f_d ≥ f_v, el cociente entero de
+    las dos ristras sin punto lleva f_d − f_v cifras fraccionarias (si f_d < f_v, se añaden
+    ceros al dividendo). Devuelve (cociente, resto) en binario con punto; el resto lleva las
+    cifras fraccionarias del dividendo. Hasta 9 bits por operando."""
+    def leer(x: str, que: str) -> tuple[int, int, int]:
+        if not isinstance(x, str) or not re.fullmatch(r"[01]+(\.[01]*)?", x.strip()):
+            raise _bad(f"{que}: binario con punto opcional, p. ej. 101.01")
+        ent, _, fr = x.strip().partition(".")
+        cifras = ent + fr
+        return int(cifras, 2), len(cifras), len(fr)
+    d, nd, fd = leer(dividendo, "el dividendo")
+    v, nv, fv = leer(divisor_, "el divisor")
+    if fd < fv:
+        d, nd, fd = d << (fv - fd), nd + fv - fd, fv
+    if v == 0:
+        raise _bad("división por cero")
+    n = max(nd, nv)
+    if n > 9:
+        raise _bad("hasta 9 bits por operando")
+    o = evaluar(divisor(n), A=d, B=v)
+    fq = fd - fv
+
+    def texto(x: int, frac: int) -> str:
+        b = format(x, f"0{frac + 1}b")
+        return b[:len(b) - frac] + ("." + b[len(b) - frac:] if frac else "")
+    return texto(o["Q"], fq), texto(o["R"], fd)
 
 
 def ayuda(tipo: str) -> str:

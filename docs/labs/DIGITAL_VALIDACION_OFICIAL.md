@@ -396,9 +396,9 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 448 |
-| Con soporte y coinciden | 441 |
-| Con soporte y discrepan | 7 |
+| En el alcance | 453 |
+| Con soporte y coinciden | 445 |
+| Con soporte y discrepan | 8 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 38 grupos |
 
@@ -446,7 +446,14 @@ respuesta es el dibujo de la red de prefijos; el caso transcribe sus celdas fila
 motor las lee de su propia red. 5.41(c) toma del enunciado 100 ps por puerta de 2 entradas
 (la solución usa t_pg = t_XOR = 100 ps y t_pg_prefix = 200 ps, coherentes con ese dato; el
 enunciado no está en el PDF de soluciones). 5.21 y 5.47 trajeron dos componentes nuevos
-(`extension` y `registro_scan`).
+(`extension` y `registro_scan`). En la cuarta vuelta entran 5 más: 5.41(b) (el SystemVerilog
+estructural, transcrito línea a línea), 5.41(d) (registros entre filas: `ciclo_segmentado`),
+5.23 (`dividir_fijo`, coma fija sobre el divisor de puertas; los operandos salen de la cuenta
+resuelta porque el enunciado no está en el PDF) y los contadores 5.43 y 5.45 (componentes
+nuevos `contador` y `contador_carga`): 4 coinciden y **1 discrepa**. HH2E-5-43: la figura
+5.7 lleva C_in a VDD, así que con UP = 0 suma (2^N − 1) + 1 ≡ 0 y no baja; el motor baja.
+Con UP = 1 coinciden (`test_5_43_discrepa_solo_al_bajar`). Las figuras no dicen si la puesta
+a 0 es síncrona o asíncrona: la transcripción la toma síncrona, como el motor.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -683,6 +690,11 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-41C` | ídem, ej. 5.41(c) | el mismo sumador con puertas de 2 entradas de 100 ps → `sta(red_prefijo(32))` | t_PA = 1.2 ns | 1200 ps | DL-9 retardos | coincide |
 | `HH2E-5-21` | ídem, ej. 5.21 | extensión de signo de 4 a 8 bits → `msi.extension(4, 8)`, las 16 entradas | `assign y = { {4{a[3]}}, a};` | iguales en las 16 | DL-9 MSI | coincide |
 | `HH2E-5-47` | ídem, ej. 5.47 | registro de exploración de 4 bits → `msi.registro_scan(4)` simulado ciclo a ciclo (`simular_ciclos`) | módulo `scanflop4` de la solución (TEST carga D; si no, desplaza con SIN; SOUT = q[3]) | iguales en 3000 ciclos (semilla 547) | DL-9 MSI | coincide |
+| `HH2E-5-41B` | ídem, ej. 5.41(b) | sumador de prefijos de 32 bits → `msi.sumador_prefijo(32)` (puertas, simulado) | el SystemVerilog estructural de la solución (`pandg`, cinco filas de `blackbox`, la suma), transcrito línea a línea | iguales en 3000 vectores (semilla 541) y todas las parejas de valores frontera con C_in 0 y 1 | DL-9 MSI | coincide |
+| `HH2E-5-41D` | ídem, ej. 5.41(d) | el mismo sumador con registros entre cada fila → `msi_retardos.ciclo_segmentado(red_prefijo(32), etapas_prefijo(32), 80, t_puerta=100)` | «each cycle is 280 ps and the design can run at 3.57 GHz» | 280 ps; 3.5714… GHz (tolerancia ±0,005 GHz: media unidad de la última cifra impresa) | DL-9 retardos | coincide |
+| `HH2E-5-23` | ídem, ej. 5.23 | división en coma fija 111001.000 / 1100 → `msi.dividir_fijo` (divisor de puertas de 9 bits); los operandos salen de la cuenta resuelta, el enunciado no está en el PDF | 100.110, resto 0 | 100.110, resto 0.000 | DL-9 MSI | coincide |
+| `HH2E-5-43` | ídem, ej. 5.43 | contador ascendente/descendente de N bits → `msi.contador(N)`, N = 1 … 8, 400 ciclos cada uno (semillas 544 … 551) | fig. 5.7 de la solución: mux 1 = tierra, 0 = VDD, selección UP; Q + mux con C_in a VDD; registro con puesta a 0 (tomada síncrona) | con UP = 1 iguales; con UP = 0 la figura suma (2^N − 1) + 1 y se queda quieta, el motor baja (Q − 1) | DL-9 MSI | discrepa |
+| `HH2E-5-45` | ídem, ej. 5.45 | contador de 32 bits que suma 4 o carga D → `msi.contador_carga(32, 4)` simulado ciclo a ciclo | fig. 5.8 de la solución: Q + 4, mux con PCSrc (1 = D), registro con puesta a 0 (tomada síncrona) | iguales en 3000 ciclos (semilla 545, con valores de D cerca del desbordamiento) | DL-9 MSI | coincide |
 | `CSUN222-Q3-P1` | CSUN COMP 222 Quiz 3, 1 | dato 0x57 en Hamming (12,8) | 0x536 | 0x536 | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P2` | CSUN COMP 222 Quiz 3, 2 | dato 0xAB | 0xA5F | 0xA5F | DL-6 calculadora | coincide |
 | `CSUN222-Q3-P3` | CSUN COMP 222 Quiz 3, 3 | palabra 0x7C1 | error en el bit 6; dato corregido 0x7C | síndrome 6; 0x7C | DL-6 calculadora | coincide |
@@ -1046,7 +1058,7 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
 | Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | diagramas de estados por dibujar (la respuesta es el dibujo; 3.23–3.29 sí entran por sus tablas y ecuaciones), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 | Texas Instruments SDYA006, tabla 1 (las otras nueve familias) y fig. 8 | constantes ajustadas por TI a las rectas de la figura sin cálculo mostrado: la única forma de contrastarlas sería leer la figura a ojo, y eso no es una respuesta oficial; tampoco se transcribe la ec. (12), que repite las constantes de la ec. (11) |
-| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.17, 5.23, 5.41(b, d), 5.43, 5.45 y 5.51 | 5.3 y 5.17 son texto; 5.23 es una división en coma fija (el divisor del motor es entero: habría que añadir los ceros de la parte fraccionaria a mano, lo que la regla 11 no permite); 5.41(b) es el SystemVerilog estructural del sumador de 32 bits (su función ya la comprueba la prueba formal de `sumador_prefijo`; no se transcribió línea a línea); 5.41(d) pide segmentar el sumador (el motor no tiene segmentación); 5.43 y 5.45 son contadores dibujados (DL-8); 5.51 necesita las funciones del enunciado, que no está en el PDF. De 5.25 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1, 5.5, 5.7–5.15, 5.19, 5.21, 5.41(a, c) y 5.47 entran por DL-9 |
+| Harris & Harris, *DDCA* 2.ª ed., cap. 5: 5.3, 5.17 y 5.51 | 5.3 y 5.17 son texto; 5.51 necesita las funciones del enunciado, que no está en el PDF (5.53–5.55, con el cap. 3, en la fila anterior). De 5.25 a 5.39 son de números (5.29 y 5.35 entran por DL-6). 5.1, 5.5, 5.7–5.15, 5.19, 5.21, 5.23, 5.41(a–d), 5.43, 5.45 y 5.47 entran por DL-9 |
 
 ## 5. Pendiente
 

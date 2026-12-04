@@ -553,3 +553,37 @@ def test_secuenciales_iguales_en_el_motor_de_eventos(c):
     nombres = [p for p in c.entradas if p.nombre != "CLK"]
     pasos = [{p.nombre: rng.randrange(1 << p.anchura) for p in nombres} for _ in range(30)]
     assert _por_eventos(c, pasos) == M.simular_ciclos(c, pasos)[0]
+
+
+def _fraccion(x: str):
+    from fractions import Fraction
+    ent, _, fr = x.partition(".")
+    return Fraction(int(ent + fr, 2), 1 << len(fr))
+
+
+def test_dividir_fijo_contra_fraction():
+    """Coma fija: cociente·divisor + resto = dividendo, resto < divisor·2^(−f_q), con
+    racionales exactos (``Fraction``), en operandos al azar y en todos los de ≤ 4 bits."""
+    rng = random.Random(523)
+    casos = [(f"{d:0{nd}b}", f"{v:0{nv}b}", fd, fv)
+             for nd in range(1, 5) for nv in range(1, 5) for d in range(1 << nd)
+             for v in range(1, 1 << nv) for fd in (0, 1) for fv in (0, 1)
+             if fd < nd and fv < nv]
+    for _ in range(400):
+        nd, nv = rng.randint(1, 9), rng.randint(1, 9)
+        casos.append((f"{rng.randrange(1 << nd):0{nd}b}", f"{rng.randrange(1, 1 << nv):0{nv}b}",
+                      rng.randint(0, nd - 1), rng.randint(0, nv - 1)))
+    for d, v, fd, fv in casos:
+        ds = d[:len(d) - fd] + ("." + d[len(d) - fd:] if fd else "")
+        vs = v[:len(v) - fv] + ("." + v[len(v) - fv:] if fv else "")
+        if max(len(d) + max(fv - fd, 0), len(v)) > 9:
+            continue
+        q, r = M.dividir_fijo(ds, vs)
+        qf, rf, dv, vv = _fraccion(q), _fraccion(r), _fraccion(ds), _fraccion(vs)
+        paso = _fraccion("0." + "0" * (max(fd, fv) - fv - 1) + "1") if fd > fv else 1
+        assert qf * vv + rf == dv and 0 <= rf < vv * paso, (ds, vs, q, r)
+        assert qf == (dv / vv // paso) * paso
+    for malo in (("12", "1"), ("1.1.1", "1"), ("", "1"), (5, "1"), ("1", "0.00"),
+                 ("1111111111", "1")):
+        with pytest.raises(ValidationError):
+            M.dividir_fijo(*malo)

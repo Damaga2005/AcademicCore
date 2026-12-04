@@ -197,3 +197,45 @@ def test_camino_critico_por_tipo():
     assert t1 > t2
     with pytest.raises(ValidationError):
         R.camino_critico(c, {"AND": -1})
+
+
+@pytest.mark.parametrize("nombre, n, red", REDES, ids=[f"{a}-{b}" for a, b, _ in REDES])
+def test_segmentado_contra_sta_y_contra_caminos(nombre, n, red):
+    """Con todo en una etapa, el ciclo es el de ``sta``; con etapas al azar (respetando el
+    orden), cada etapa es el camino más largo que no cruza un registro, contado aparte."""
+    nodos, salidas = red
+    bloques = [x for x in nodos if x.tipo != "entrada"]
+    t, _ = R.sta(nodos, salidas)
+    una = R.etapas(nodos, salidas, {x.id: 0 for x in bloques})
+    rng = random.Random(nombre + str(n))
+    vals = {k: Fraction(rng.randint(1, 50)) for k in NOMBRES}
+    assert una[0].valor(**vals) == t.valor(**vals)
+    # etapas al azar: etapa de un bloque ≥ la de sus entradas
+    et = {}
+    for x in bloques:
+        base = max((et.get(i, 0) for i in x.entradas), default=0)
+        et[x.id] = base + rng.randint(0, 1)
+    obt = R.etapas(nodos, salidas, et)
+    por_id = {x.id: x for x in nodos}
+    memo = {}
+
+    def largo(i, k):                        # camino más largo que acaba en i dentro de k
+        if (i, k) not in memo:
+            x = por_id[i]
+            dentro = [largo(j, k) for j in x.entradas if et.get(j) == k]
+            memo[(i, k)] = max(dentro, default=Fraction(0)) + vals[R.TIPOS[x.tipo]]
+        return memo[(i, k)]
+    for k, r in enumerate(obt):
+        esp = max((largo(x.id, k) for x in bloques if et[x.id] == k), default=Fraction(0))
+        assert r.valor(**vals) == esp
+
+
+def test_segmentado_entradas_invalidas():
+    nodos, salidas = R.red_rizado(2)
+    et = {x.id: 0 for x in nodos if x.tipo != "entrada"}
+    with pytest.raises(ValidationError, match="sin etapa"):
+        R.etapas(nodos, salidas, {})
+    with pytest.raises(ValidationError, match="de la etapa"):
+        R.etapas(nodos, salidas, {**et, "s0": 0, "c1": 1, "s1": 0})
+    with pytest.raises(ValidationError, match="negativo"):
+        R.ciclo_segmentado(nodos, salidas, et, -1, t_FA=1)

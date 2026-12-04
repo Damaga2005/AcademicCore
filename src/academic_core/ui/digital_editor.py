@@ -913,7 +913,7 @@ class DigitalEditorView(QWidget):
         """Cambia cómo se ve una salida (§9.5); un paso de deshacer."""
         return bool(self._do("Cambiar vista", self.design.set_vista, eid, vista, filas, base))
 
-    def edit_output(self, eid: str) -> None:  # pragma: no cover - diálogos
+    def edit_output(self, eid: str) -> None:
         el = self.design.elements[eid]
         w, ok = QInputDialog.getInt(self, "Anchura del bus", f"Bits de {eid}",
                                     el.get("width", 1), 1, 32)
@@ -1881,7 +1881,7 @@ class DigitalEditorPage(QWidget):
         gx, gy = self.canvas._cursor
         return self.canvas.place_sub(d, d.name or "sub", int(gx), int(gy))
 
-    def _insertar_sub(self) -> None:  # pragma: no cover - diálogo
+    def _insertar_sub(self) -> None:
         from PySide6.QtWidgets import QFileDialog
         path, _ = QFileDialog.getOpenFileName(self, "Insertar subcircuito", "", "JSON (*.json)")
         if path:

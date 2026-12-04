@@ -141,6 +141,13 @@ def _orden(c):
             datos.append(din[j])
             datos += [fila[j] for fila in c.programa["memoria"] if fila]
         ffs = []
+    if c.tipo in ("COUNT", "COUNTLD"):         # control arriba; cada biestable junto a su D
+        top += [i for n in ("UP", "CARGA", "RESET") if n in {p.nombre for p in c.entradas} for i in c.bits(n)]
+        src = {(d, q): s_ for s_, d, q in c.wires}
+        qs = [src[(o, 0)] for o in c.bits("Q")]
+        datos = [x for k, q in enumerate(qs)
+                 for x in ((c.bits("D")[k], q) if c.tipo == "COUNTLD" else (q,))]
+        ffs = []
     if c.tipo == "SCAN":                       # cada biestable junto a su dato
         top += c.bits("TEST") + c.bits("SIN")
         datos = [x for k, q in enumerate(sorted(c.biestables, key=lambda i: int(i[1:])))
@@ -292,6 +299,23 @@ def _spec(c, m: BDD, v: V, val):
         sig = [val[src[(q, 0)]] for q in qs]
         esp = [m.ite(test, d[k], sin if k == 0 else m.var(qs[k - 1])) for k in range(p["n"])]
         return [(sig, esp), (O("Q"), [m.var(q) for q in qs]), (O("SOUT"), [m.var(qs[-1])])]
+    if t in ("COUNT", "COUNTLD"):            # siguiente estado de cada biestable y salida Q
+        n = p["n"]
+        src = {(d, q): s_ for s_, d, q in c.wires}
+        qs = [src[(o, 0)] for o in c.bits("Q")]
+        q = [m.var(x) for x in qs]
+        sig = [val[src[(x, 0)]] for x in qs]
+        res = E("RESET")[0]
+        if t == "COUNT":
+            up = E("UP")[0]
+            mas, _ = v.suma(q, v.const(1, n))
+            menos, _ = v.suma(q, v.const((1 << n) - 1, n))      # Q − 1 = Q + (2^n − 1)
+            nuevo = [m.ite(up, a, b) for a, b in zip(mas, menos, strict=True)]
+        else:
+            carga = E("CARGA")[0]
+            mas, _ = v.suma(q, v.const(p["paso"], n))
+            nuevo = [m.ite(carga, a, b) for a, b in zip(E("D"), mas, strict=True)]
+        return [(sig, [m.y(m.no(res), x) for x in nuevo]), (O("Q"), q)]
     if t == "RAM":
         return _spec_memoria(c, m, v, val, E("A"), E("DIN"), E("WE")[0], [("DOUT", E("A"))])
     if t == "REGFILE":
@@ -355,6 +379,8 @@ def _dominio():
     yield from (("SEXT", n, mm, sg) for n in range(1, 32) for mm in range(n + 1, 33)
                 for sg in (True, False))
     yield from (("SCAN", n) for n in range(1, 17))
+    yield from (("COUNT", n) for n in range(1, 33))
+    yield from (("COUNTLD", n, k) for n in range(1, 33) for k in range(1, min(15, (1 << n) - 1) + 1))
     yield from (("RAM", a, w) for a in range(1, 5) for w in range(1, 9))
     yield from (("REGFILE", a, w, z) for a in range(1, 5) for w in range(1, 9) for z in (False, True))
 
@@ -365,7 +391,7 @@ def _exhaustivos():
     yield from (("BCD2XS3", c) for c in range(1, 5))
     yield from (("MUL", n) for n in range(1, 9))
     yield from (("BOOTH", n) for n in range(2, 9))
-    yield from (("DIV", n) for n in range(1, 9))
+    yield from (("DIV", n) for n in range(1, 10))
     yield from (("BIN2BCD", n) for n in range(1, 17))
     yield from (("BCD2BIN", c) for c in range(1, 5))
     yield from (("SEG7", mo, ac) for mo in ("bcd", "hex") for ac in ("alto", "bajo"))
@@ -439,7 +465,7 @@ def _spec_entera(c, x):
 def test_exhaustivo_todas_las_instancias_pequenas(inst):
     c = _crea(*inst)
     vs = [{"D": 1 << i} for i in range(1 << inst[1])] if inst[0] == "ENC" else _todos_los_vectores(c)
-    assert inst[0] == "ENC" or sum(p.anchura for p in c.entradas) <= 16
+    assert inst[0] == "ENC" or sum(p.anchura for p in c.entradas) <= 18
     obt = M.evaluar_lote(c, vs)
     malos = [(x, o) for x, o in zip(vs, obt, strict=True) if o != _spec_entera(c, x)]
     assert malos == [], malos[:3]

@@ -355,3 +355,203 @@ def test_bloques_secuenciales_en_el_esquema(tipo, params):
             planos = {x: int(v) for x, v in out.items() if v in ("0", "1")}
             obt = {p.nombre: d.valor_de_ref(f"{b}.{j}", planos) for j, p in enumerate(c.salidas)}
             assert obt == esp, (k, obt, esp)
+
+
+# --- programables: autocomprobación en la construcción --------------------------------------
+
+def test_programables_se_autocomprueban_en_todas_sus_entradas(monkeypatch):
+    """PLA, PAL, ROM, LUT y celda simulan su red en todas las entradas al construirse y la
+    comparan con la función o el contenido pedidos. Si el constructor se equivocara (aquí,
+    estropeado a propósito), la construcción falla en vez de devolver el circuito."""
+    import random as _r
+    rng = _r.Random(3)
+    # sin estropear: tamaños grandes y contenidos al azar se construyen
+    M.rom(8, 16, [rng.randrange(1 << 16) for _ in range(256)])
+    M.pla(5, [("F", rng.sample(range(32), 11), rng.sample(range(32), 0)),
+              ("G", rng.sample(range(32), 14))])
+    M.pal(6, [("F", [0, 63])], terminos=2)
+    # un producto al que le falta un literal
+    real = M._producto
+
+    def producto_roto(r, x, nx, imp, n):
+        g = real(r, x, nx, imp, n)
+        return r.o(g, x[0])
+    monkeypatch.setattr(M, "_producto", producto_roto)
+    for crea in (lambda: M.pla(3, [("F", [6])]), lambda: M.pal(3, [("F", [6])])):
+        with pytest.raises(ValidationError, match="autocomprobación"):
+            crea()
+    monkeypatch.setattr(M, "_producto", real)
+    # un decodificador de direcciones que se equivoca en una línea
+    real_m = M._minterm
+
+    def minterm_roto(r, ad, na, i):
+        lits = real_m(r, ad, na, i)
+        return lits[:-1] if i == 3 else lits
+    monkeypatch.setattr(M, "_minterm", minterm_roto)
+    for crea in (lambda: M.rom(2, 2, [0, 0, 0, 1]), lambda: M.lut(2, [0, 0, 0, 1]),
+                 lambda: M.celda_logica([0, 0, 0, 1] + [0] * 12),
+                 lambda: M.celda_logica([0, 0, 0, 1] + [0] * 12, False)):
+        with pytest.raises(ValidationError, match="autocomprobación"):
+            crea()
+
+
+# --- todas las instancias dentro del esquema: el aplanado es el componente ----------------
+
+def _instancias_todas():
+    import test_dl9_formal as F
+    grupos: dict[str, list] = {}
+    for inst in [*F._dominio(), *F._exhaustivos()]:
+        grupos.setdefault(inst[0], []).append(inst)
+    # programables: su contenido no se puede recorrer; 20 contenidos al azar de cada uno
+    rng = random.Random(77)
+    for _ in range(20):
+        n = rng.randint(1, 4)
+        f = ("F", rng.sample(range(1 << n), rng.randint(0, 1 << n)))
+        grupos.setdefault("PLA", []).append(("PLA", n, [f]))
+        grupos.setdefault("PAL", []).append(("PAL", n, [f], 16))
+        a, w = rng.randint(1, 5), rng.randint(1, 8)
+        grupos.setdefault("ROM", []).append(("ROM", a, w, [rng.randrange(1 << w)
+                                                            for _ in range(1 << a)]))
+        grupos.setdefault("LUT", []).append(("LUT", a, [rng.randrange(2) for _ in range(1 << a)]))
+        grupos.setdefault("CELL", []).append(("CELL", [rng.randrange(2) for _ in range(16)],
+                                              rng.random() < 0.5))
+    return grupos
+
+
+_TODAS = _instancias_todas()
+
+
+def _aplanado_es_el_componente(c) -> list[str]:
+    """Diferencias entre el bloque aplanado en un esquema y la red del componente. Vacío =
+    el aplanado tiene exactamente las mismas puertas, constantes y biestables (con el
+    prefijo del bloque) y los mismos cables, con cada bit de pin de entrada sustituido por el
+    bit externo que le llega y cada bit de salida llevado a la salida del esquema."""
+    d = DigitalDesign("t")
+    b = d.add_msi(c.tipo, json.loads(json.dumps(c.parametros)), 10, 0)
+    ent, sal = {}, {}
+    for p, pin in enumerate(c.entradas):
+        ent[pin.nombre] = d.add_input(0, 3 * p, width=pin.anchura)
+        d.connect(ent[pin.nombre], b, p)
+    for k, pin in enumerate(c.salidas):
+        sal[pin.nombre] = d.add_output(20, 3 * k, width=pin.anchura)
+        d.connect(f"{b}.{k}", sal[pin.nombre], 0)
+    a = E.aplanar(d.elements, d.wires)
+    dif = [f"hallazgo {h.regla}: {h.mensaje}" for h in a.errores]
+    externo = {}
+    for pin in c.entradas:
+        for k, i in enumerate(c.bits(pin.nombre)):
+            externo[i] = ent[pin.nombre] if pin.anchura == 1 else E.bit(ent[pin.nombre], k)
+
+    def f(i):
+        return externo.get(i, "_0_" + i)
+    internos = {i: e for i, e in c.elements.items() if e["type"] not in ("INPUT", "OUTPUT")}
+    flat_bloque = {i: e for i, e in a.elements.items() if i.startswith("_0_")}
+    if set(flat_bloque) != {"_0_" + i for i in internos}:
+        dif.append("elementos distintos")
+    dif += [i for i, e in internos.items() if flat_bloque.get("_0_" + i) != e]
+    esperado = {(f(s), "_0_" + t, p) for s, t, p in c.wires
+                if c.elements[t]["type"] != "OUTPUT"}
+    obtenido = {w for w in a.wires if w[1].startswith("_0_")}
+    if esperado != obtenido:
+        dif.append(f"cables: faltan {len(esperado - obtenido)}, sobran {len(obtenido - esperado)}")
+    fuente = {(t, p): s for s, t, p in c.wires}
+    plano = {(t, p): s for s, t, p in a.wires}
+    for pin in c.salidas:
+        o = sal[pin.nombre]
+        for k, i in enumerate(c.bits(pin.nombre)):
+            ob = o if pin.anchura == 1 else E.bit(o, k)
+            if plano.get((ob, 0)) != f(fuente[(i, 0)]):
+                dif.append(f"salida {pin.nombre}[{k}]")
+    return dif
+
+
+@pytest.mark.parametrize("tipo", sorted(_TODAS))
+def test_todas_las_instancias_aplanadas_son_el_componente(tipo):
+    import test_dl9_formal as F
+    malos = []
+    for inst in _TODAS[tipo]:
+        dif = _aplanado_es_el_componente(F._crea(*inst))
+        if dif:
+            malos.append((inst, dif[:3]))
+    assert malos == [], malos[:3]
+
+
+def test_la_comparacion_estructural_detecta_un_cambio():
+    c = M.sumador_rizado(3)
+    assert _aplanado_es_el_componente(c) == []
+    g = next(i for i, e in c.elements.items() if e["type"] == "AND")
+    otro = M.sumador_rizado(3)
+    otro.elements[g] = {**otro.elements[g], "type": "OR"}      # lo que se compara es c
+    assert _aplanado_es_el_componente(otro) != []
+
+
+# --- los diálogos de Qt, con respuestas preparadas ------------------------------------------
+
+def test_dialogos_del_lienzo(pagina, monkeypatch, tmp_path):
+    """Los manejadores reales de los diálogos (no los métodos de debajo): el diálogo de
+    parámetros de un componente, el de la vista de una salida (anchura, vista, filas,
+    base), el combo de componentes, «Subcircuito…», «Abrir bloque» y el doble clic en un
+    subcircuito. ``QInputDialog``/``QFileDialog`` devuelven respuestas preparadas."""
+    from PySide6 import QtWidgets
+    from PySide6.QtWidgets import QInputDialog
+    respuestas: list = []
+
+    def siguiente(*_a, **_k):
+        return respuestas.pop(0)
+    for nombre in ("getMultiLineText", "getInt", "getItem"):
+        monkeypatch.setattr(QInputDialog, nombre, staticmethod(siguiente))
+    cv = pagina.canvas
+    # combo de componentes → coloca con la plantilla
+    pagina.bloque.setCurrentIndex(pagina.bloque.findData("RCA"))
+    pagina._bloque(0)
+    eid = next(i for i, e in cv.design.elements.items() if e.get("componente") == "RCA")
+    assert pagina.bloque.currentIndex() == 0
+    # diálogo de parámetros: aceptar, JSON malo, cancelar
+    respuestas += [('{"n": 6}', True)]
+    cv.edit_properties(eid)
+    assert cv.design.elements[eid]["params"] == {"n": 6}
+    respuestas += [("{malo", True)]
+    cv.edit_properties(eid)
+    respuestas += [('{"n": 2}', False)]
+    cv.edit_properties(eid)
+    assert cv.design.elements[eid]["params"] == {"n": 6}
+    # diálogo de la salida: anchura 8, matriz de 2 filas; luego sonda en decimal con signo
+    o = cv.place("OUTPUT", 30, 30)
+    respuestas += [(8, True), ("Matriz de LED", True), (2, True)]
+    cv.edit_properties(o)
+    assert cv.design.elements[o] == {**cv.design.elements[o], "width": 8, "vista": "matriz",
+                                     "filas": 2}
+    respuestas += [(8, True), ("Sonda (valor)", True), ("sdec", True)]
+    cv.edit_properties(o)
+    assert cv.design.elements[o].get("base") == "sdec" and "vista" not in cv.design.elements[o]
+    respuestas += [(8, True), ("Matriz de LED", True), (3, True)]   # 3 no divide 8: no cambia
+    cv.edit_properties(o)
+    assert "vista" not in cv.design.elements[o]
+    respuestas += [(4, True), ("Visor hexadecimal", False)]         # cancela tras la anchura
+    cv.edit_properties(o)
+    assert cv.design.elements[o]["width"] == 4 and "vista" not in cv.design.elements[o]
+    assert respuestas == []
+    # «Subcircuito…» con el diálogo de fichero
+    f = tmp_path / "ha.json"
+    f.write_text(_semisumador().to_json(), encoding="utf-8")
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName",
+                        staticmethod(lambda *a, **k: (str(f), "JSON (*.json)")))
+    pagina._insertar_sub()
+    s = next(i for i, e in cv.design.elements.items() if e["type"] == "SUB")
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName",
+                        staticmethod(lambda *a, **k: ("", "")))
+    n = len(cv.design.elements)
+    pagina._insertar_sub()                                          # cancelado
+    assert len(cv.design.elements) == n
+    # doble clic (edit_properties) en un subcircuito abre su ventana; «Abrir bloque» igual
+    antes = len(pagina.ventanas)
+    cv.edit_properties(s)
+    assert len(pagina.ventanas) == antes + 1 and pagina.ventanas[-1].es_sub
+    cv.select([eid])
+    pagina._abrir_seleccion()
+    assert pagina.ventanas[-1].canvas.solo_lectura
+    cv.select([])
+    pagina._abrir_seleccion()
+    assert "Elige" in pagina.hint.text()
+    for v in pagina.ventanas:
+        v.close()
