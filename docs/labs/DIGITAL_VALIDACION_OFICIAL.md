@@ -382,8 +382,8 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 415 |
-| Con soporte y coinciden | 411 |
+| En el alcance | 417 |
+| Con soporte y coinciden | 413 |
 | Con soporte y discrepan | 4 |
 | Sin soporte | 0 |
 | Excluidos (§4) | 36 grupos |
@@ -399,7 +399,8 @@ requisito de una entrada, cambio de una salida y MTBF): 7 coinciden y 1 discrepa
 `-STA`: los ejercicios HH2E-3-33A, HH2E-5-57B y WUSTL-T-EX2B otra vez, por el análisis con
 fases (`sta.periodo_exacto`, el último con incertidumbre de reloj 0,3). **Coinciden.** Son los
 mismos ejercicios por otra entrada del motor, no ejercicios nuevos, y no tienen latches ni
-varias fases.
+varias fases. En la sexta, 2 filas `-STA` más con el periodo solo por el lado del setup
+(`periodo_exacto(..., solo_setup=True)`): WUSTL-T-EX1 y HH2E-5-57C-TC. **Coinciden.**
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -892,6 +893,8 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-3-33A-STA` | ídem HH2E-3-33A, por otra entrada | la misma red con `sta.ff`/`sta.comb` y un reloj P de referencia → `sta.periodo_exacto` | Tc = 430 ps | 430 | DL-8b temporización con fases | coincide |
 | `HH2E-5-57B-STA` | ídem HH2E-5-57B, por otra entrada | el mismo camino con `sta` → `periodo_exacto` | Tc = 902 ps | 902 | DL-8b temporización con fases | coincide |
 | `WUSTL-T-EX2B-STA` | ídem WUSTL-T-EX2B, por otra entrada | la misma figura con `sta` e incertidumbre de reloj 0,3 → `periodo_exacto` | 10,3 ns | 10,3 | DL-8b temporización con fases | coincide |
+| `WUSTL-T-EX1-STA` | ídem WUSTL-T-EX1, por otra entrada | la misma figura con `sta`, incertidumbre 0,5 → `periodo_exacto(..., solo_setup=True)` | 6,5 ns | 6,5 | DL-8b temporización con fases | coincide |
+| `HH2E-5-57C-TC-STA` | ídem HH2E-5-57C-TC, por otra entrada | el mismo camino con `sta`, incertidumbre 3000 ps → `periodo_exacto(..., solo_setup=True)` | Tc = 3,902 ns | 3902 ps | DL-8b temporización con fases | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -1000,7 +1003,10 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   oráculos internos y el motor de eventos; en la duodécima vuelta WUSTL valida el requisito
   de una entrada y el cambio de una salida, pero en `temporizacion`, de un reloj y sin
   restricción externa, no en `sta`; desde la quinta tanda tres ejercicios de biestables
-  pasan también por `sta`, filas `-STA`, sin latches ni varias fases), los **latches** (las únicas soluciones encontradas,
+  pasan también por `sta`, filas `-STA`, sin latches ni varias fases; en la sexta, dos más
+  con el periodo solo por el setup; la búsqueda de la sexta tanda —UBC ELEX 7660, cuya
+  solución son sentencias SDC y no tiempos, y Berkeley EE251B, tras CalNet— no dio casos de
+  `set_input_delay`/`set_output_delay` ni de latches), los **latches** (las únicas soluciones encontradas,
   Weste y Harris 7.5–7.19, no traen enunciado; §4; búsqueda del 2026-12-04 por la tarde:
   la solución de Berkeley EE251B HW3 2024 sigue pidiendo inicio de sesión, la de Purdue
   ECE559 (2009, examen 2) y la de UC Davis EEC118 (2011, hw5) son de latches a nivel de

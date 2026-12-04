@@ -1035,8 +1035,9 @@ def c_wustl_ex3c():
 #
 # No son ejercicios nuevos: la misma figura, transcrita con los constructores de ``sta`` (un
 # reloj P que sube en 0 y baja a mitad de periodo; su periodo es solo la referencia de las
-# fases, y ``periodo_exacto`` da el mínimo). WUSTL-T-EX1 no entra: el enunciado no da hold ni
-# retardos mínimos, y ``sta`` exige el hold para dar periodo (con el desfase, falla).
+# fases, y ``periodo_exacto`` da el mínimo). Donde la pregunta es el periodo **por el lado
+# del setup** (WUSTL-T-EX1, sin hold en el enunciado; HH2E-5-57C-TC, cuyo hold con 3 ns de
+# desfase falla), ``periodo_exacto(..., solo_setup=True)``.
 
 
 def _sta_red(periodo, regs, combs, entradas, con, incertidumbre=0):
@@ -1046,9 +1047,22 @@ def _sta_red(periodo, regs, combs, entradas, con, incertidumbre=0):
                          con, incertidumbre=incertidumbre)
 
 
-def _minimo_sta(red):
+def _minimo_sta(red, solo_setup=False):
     from academic_core.domain.digital.seq import sta as STA
-    return STA.periodo_exacto(red).minimo
+    return STA.periodo_exacto(red, solo_setup=solo_setup).minimo
+
+
+def c_wustl_ex1_sta():
+    regs = [(f"F{i}", (0, "1.5", "1.5", 0)) for i in range(2)]
+    con = [("ENTRADAS", "NS"), ("F0", "NS"), ("F1", "NS"), ("NS", "F0"), ("NS", "F1")]
+    red = _sta_red(10, regs, [("NS", (0, 3))], ["ENTRADAS"], con, incertidumbre="0.5")
+    return Fraction("6.5"), _minimo_sta(red, solo_setup=True)
+
+
+def c_hh2e_5_57c_tc_sta():
+    red = _sta_red(1000, [("R0", _HH_LE[0]), ("R1", _HH_LE[0])], [("LE", _HH_LE[1])], ["E"],
+                   [("E", "R0"), ("R0", "LE"), ("LE", "R1")], incertidumbre=3000)
+    return 3902, _minimo_sta(red, solo_setup=True)
 
 
 def c_hh2e_3_33a_sta():
@@ -1124,7 +1138,8 @@ CASOS = {
     "WUSTL-T-EX2C": c_wustl_ex2c, "WUSTL-T-EX2D": c_wustl_ex2d, "WUSTL-T-EX3A": c_wustl_ex3a,
     "WUSTL-T-EX3B": c_wustl_ex3b, "WUSTL-T-EX3C": c_wustl_ex3c,
     "HH2E-3-33A-STA": c_hh2e_3_33a_sta, "HH2E-5-57B-STA": c_hh2e_5_57b_sta,
-    "WUSTL-T-EX2B-STA": c_wustl_ex2b_sta,
+    "WUSTL-T-EX2B-STA": c_wustl_ex2b_sta, "WUSTL-T-EX1-STA": c_wustl_ex1_sta,
+    "HH2E-5-57C-TC-STA": c_hh2e_5_57c_tc_sta,
 }
 CASOS.update({cid: (lambda p=p, w=w, o=o: _gt_cuadrado(p, w, o)) for cid, p, w, o in _GT_CUADRADO})
 CASOS.update({cid: (lambda s_=s_, c=c, o=o: _gt_sistema(s_, c, o))

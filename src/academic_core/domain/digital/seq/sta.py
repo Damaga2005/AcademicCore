@@ -436,8 +436,12 @@ class InformeSTA:
 
     @property
     def cumple(self) -> bool:
-        return (self.converge and all(p.holgura >= 0 for p in self.setup)
-                and all(p.holgura >= 0 for p in self.hold))
+        return self.cumple_setup and all(p.holgura >= 0 for p in self.hold)
+
+    @property
+    def cumple_setup(self) -> bool:
+        """Solo el lado del setup (y la convergencia de los latches), sin mirar el hold."""
+        return self.converge and all(p.holgura >= 0 for p in self.setup)
 
 
 def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
@@ -631,7 +635,7 @@ def _estructura(red: RedSTA):
     return nodos, abre, entra
 
 
-def _evaluar(red: RedSTA, est, s):
+def _evaluar(red: RedSTA, est, s, solo_setup: bool = False):
     """(cumple, recta): con ``cumple`` False, una recta a·s + b que acota g por encima y es
     negativa en ``s``; con True, la recta que da el mínimo de g en ``s`` (≥ 0)."""
     els = red.elementos
@@ -689,9 +693,11 @@ def _evaluar(red: RedSTA, est, s):
             ei = els[i]
             qa, qb = Q[(i, m)]
             u = red.incertidumbre if i != j else 0
-            for linea in ((c - qa, -e.ts - qb - L - u),
-                          (abre[(i, m)] - c0, (min(ei.tcd, ei.tcdq) if ei.tipo == "latch"
-                                               else ei.tcd) + S - e.th - u)):
+            rectas = [(c - qa, -e.ts - qb - L - u)]
+            if not solo_setup:
+                rectas.append((abre[(i, m)] - c0, (min(ei.tcd, ei.tcdq) if ei.tipo == "latch"
+                                                   else ei.tcd) + S - e.th - u))
+            for linea in rectas:
                 if peor is None or _clave(linea, s) < _clave(peor, s):
                     peor = linea
     if peor is None:
@@ -713,10 +719,14 @@ class Periodos:
 _MAX_NEWTON = 100_000
 
 
-def periodo_exacto(red: RedSTA) -> Periodos:
+def periodo_exacto(red: RedSTA, solo_setup: bool = False) -> Periodos:
     """Intervalo **exacto** [mínimo, máximo] de periodos que cumplen (ver el comentario de la
     sección: la viabilidad es convexa en la escala, no necesariamente monótona). Se comprueba
-    cada extremo con :func:`analizar` antes de devolverlo (falla cerrado si no cuadra)."""
+    cada extremo con :func:`analizar` antes de devolverlo (falla cerrado si no cuadra).
+
+    Con ``solo_setup``, sin las rectas de hold: los periodos que cumplen el setup (y la
+    convergencia de los latches), como preguntan muchos ejercicios con desfase de reloj. Es
+    un subconjunto de las mismas rectas, así que sigue siendo un intervalo exacto."""
     est = _estructura(red)
     it = 0
 
@@ -726,14 +736,14 @@ def periodo_exacto(red: RedSTA) -> Periodos:
             it += 1
             if it > _MAX_NEWTON:
                 raise _bad("periodo exacto: demasiadas iteraciones (no concluye)")
-            ok, (a, b) = _evaluar(red, est, s)
+            ok, (a, b) = _evaluar(red, est, s, solo_setup)
             if ok:
                 return s
             if (a <= 0) if hacia_arriba else (a >= 0):
                 return None
             s = Fraction(-b, 1) / a
 
-    ok0, linea0 = _evaluar(red, est, _EPS)
+    ok0, linea0 = _evaluar(red, est, _EPS, solo_setup)
     if ok0:
         lo = Fraction(0)
     else:
@@ -741,7 +751,7 @@ def periodo_exacto(red: RedSTA) -> Periodos:
         lo = newton(-b / a, True) if a > 0 else None
     if lo is None:
         return Periodos(True, iteraciones=it)
-    okI, lineaI = _evaluar(red, est, _INF_S)
+    okI, lineaI = _evaluar(red, est, _INF_S, solo_setup)
     if okI:
         hi = None
     else:
@@ -754,10 +764,12 @@ def periodo_exacto(red: RedSTA) -> Periodos:
             raise _bad("periodo exacto: incoherencia en el extremo superior (error interno)")
     # comprobación independiente con analizar en los extremos y justo fuera
     T0 = red.periodo
-    if lo > 0 and (not analizar(red, lo).cumple
-                   or analizar(red, lo * (1 - Fraction(1, 10**9))).cumple):
+    def vale(x):
+        inf = analizar(red, x)
+        return inf.cumple_setup if solo_setup else inf.cumple
+
+    if lo > 0 and (not vale(lo) or vale(lo * (1 - Fraction(1, 10**9)))):
         raise _bad("periodo exacto: el mínimo no se confirma con analizar (error interno)")
-    if hi is not None and (not analizar(red, hi).cumple
-                           or analizar(red, hi * (1 + Fraction(1, 10**9))).cumple):
+    if hi is not None and (not vale(hi) or vale(hi * (1 + Fraction(1, 10**9)))):
         raise _bad("periodo exacto: el máximo no se confirma con analizar (error interno)")
     return Periodos(False, lo * T0, None if hi is None else hi * T0, it)

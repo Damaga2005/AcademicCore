@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (sexta tanda): periodo solo por el setup con fases
+
+- `sta.periodo_exacto(..., solo_setup=True)` y `InformeSTA.cumple_setup`: el intervalo exacto
+  de periodos que cumplen el setup sin mirar el hold (lo que preguntan muchos ejercicios con
+  desfase). El informe lo da cuando difiere del completo. Contrastado con la rejilla de
+  `analizar` en 300 redes; mutaciones 7 de 7.
+- Dos ejercicios oficiales más por `sta` (filas `-STA`): WUSTL-T-EX1 (6,5 ns) y HH2E-5-57C-TC
+  (3,902 ns), con incertidumbre de reloj. **Coinciden.** No son ejercicios nuevos.
+- Nueva búsqueda de casos oficiales de latches y de restricciones de entrada/salida: nada
+  usable (UBC ELEX 7660 da sentencias SDC, no tiempos; Berkeley EE251B pide CalNet).
+- Lista de `digital.yml` (local): 1794 passed, 4 xfailed; suite amplia: 2785 passed, 3 skipped,
+  4 xfailed. Sin CI (facturación de GitHub).
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (quinta tanda): retardo por suceso, puntos de metaestabilidad y casos por `sta`
 
 - **Motor de eventos (DL-5)**: parámetro opcional `retardo_de` de `Simulador` (un retardo

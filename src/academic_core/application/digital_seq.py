@@ -1022,6 +1022,14 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
                        "viabilidad no es monótona en esta red)")
         lin.append("  Exacto en el modelo: cumple si y solo si el periodo está en "
                    "[mínimo, máximo]; extremos comprobados con el análisis.")
+    ps = STA.periodo_exacto(red, solo_setup=True)
+    if (ps.vacio, ps.minimo, ps.maximo) != (pe.vacio, pe.minimo, pe.maximo):
+        if ps.vacio:
+            lin.append(f"Solo por el setup{quien}: ningún periodo cumple")
+        else:
+            lin.append(f"Solo por el setup{quien} (sin mirar el hold): periodo mínimo "
+                       f"{t(ps.minimo)}" + (f", máximo {t(ps.maximo)}"
+                                            if ps.maximo is not None else ""))
     return "\n".join(lin)
 
 

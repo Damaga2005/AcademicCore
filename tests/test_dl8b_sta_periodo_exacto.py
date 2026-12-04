@@ -176,3 +176,47 @@ L -> O"""
     assert "Periodo mínimo (fases como fracciones del periodo, exacto): 13.75" in out
     assert "Periodo máximo: 40 (por encima falla" in out
     assert "Periodo máximo" not in SV.temporizacion(texto.replace("max=-10 min=-12", "max=1"))
+
+
+def test_solo_setup_contra_rejilla_de_analizar():
+    """``periodo_exacto(..., solo_setup=True)``: cumple el setup (``cumple_setup``) si y solo
+    si el periodo está en el intervalo; contiene al intervalo completo (quita restricciones)."""
+    rng = random.Random(79)
+    sin_hold = 0
+    gens = (lambda: _red_aleatoria(rng)[0], lambda: _red(rng), lambda: _red_periodos_io(rng),
+            lambda: _acotada(rng))
+    for k in range(300):
+        red = gens[k % 4]()
+        ps = S.periodo_exacto(red, solo_setup=True)
+        p = S.periodo_exacto(red)
+        T0 = red.periodo
+        if ps.vacio:
+            assert p.vacio
+            assert not any(S.analizar(red, Fr(t, 8)).cumple_setup for t in range(1, 400, 3))
+            continue
+        lo, hi = ps.minimo / T0, (None if ps.maximo is None else ps.maximo / T0)
+        for t in range(1, 400, 3):
+            s = Fr(t, 8)
+            assert S.analizar(red, s).cumple_setup == (s >= lo and (hi is None or s <= hi))
+        if not p.vacio:
+            assert ps.minimo <= p.minimo
+            assert ps.maximo is None or (p.maximo is not None and p.maximo <= ps.maximo)
+        else:
+            sin_hold += 1        # solo el hold lo impedía
+    assert sin_hold > 20
+
+
+def test_servicio_da_el_periodo_solo_por_el_setup_si_difiere():
+    from academic_core.application import digital_seq as SV
+    texto = """reloj P periodo=10 subida=0 bajada=5
+entradas: E
+ff A tcd=0 tpd=2 ts=1 th=0 reloj=P
+ff B tcd=0 tpd=2 ts=1 th=0 reloj=P
+E -> A
+A -> B
+incertidumbre 1"""
+    out = SV.temporizacion(texto)
+    # hold A → B: 0 − 0 − 1 < 0, ningún periodo; por el setup, 2 + 1 + 1 = 4
+    assert "Periodo mínimo: no hay" in out
+    assert "Solo por el setup (sin mirar el hold): periodo mínimo 4" in out
+    assert "Solo por el setup" not in SV.temporizacion(texto.replace("incertidumbre 1", ""))
