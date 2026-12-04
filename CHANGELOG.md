@@ -1,5 +1,113 @@
 # Changelog
 
+## 2026-12-03 - Diseño Digital, DL-8b décima vuelta: relojes de periodos distintos y latch D en el lienzo
+
+- `seq/sta.py`: relojes de periodos distintos sobre el hiperperiodo (mcm racional), con
+  todas las ventanas de cada elemento; se da la peor holgura por par (con su ventana) y el
+  mayor préstamo por latch. Tope: 64 ventanas por reloj (si no, falla cerrado). El periodo
+  que se escala e informa es el de un reloj de referencia.
+- Lienzo: `NOMBRE=subida/bajada@periodo` en las fases; latch D por nivel (`DLATCH`,
+  transparente con EN = 1 o EN = 0) en el editor, el motor ampliado y la temporización.
+  La FSM del lienzo lo rechaza.
+- Oráculos: recorrido desenrollado con lista explícita de ventanas, caso a mano del reloj
+  dividido por dos, motor de eventos con relojes T y 2T, latch ideal sobre ondas escalonadas
+  y temporización del lienzo con latches contra el motor. Mutaciones 18 de 18. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b novena vuelta: fases de reloj, latches, lienzo y ventana exacta
+
+- `seq/sta.py`: temporización con varias fases de un mismo periodo, biestables de bajada y
+  latches con préstamo de tiempo (punto fijo); periodo mínimo por bisección exacta. Contra
+  `temporizacion` (un reloj), un recorrido desenrollado en tiempo absoluto, las fórmulas de
+  dos fases de Harris y, para la red leída del lienzo, el motor de eventos de DL-5.
+- Pestaña: `tcd_minimo`, ejemplo de dos fases, «Temporización del circuito del lienzo» y
+  ventana exacta del D maestro-esclavo (`seq/maestro_esclavo.py`: 4 contextos, rejilla G/2).
+- Rejilla exhaustiva: la ventana exacta nunca supera las cotas; sin fórmula cerrada.
+- Mutaciones 20 de 20. Sin caso oficial de latches (fuente con inicio de sesión). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b octava vuelta: temporización síncrona en la pestaña
+
+- Servicio `digital_seq.temporizacion` y bloque en la pestaña «Secuencial»: red escrita en
+  texto (`reg`, `comb`, `ORIGEN -> DESTINO`), periodo mínimo, setup/hold, entradas y salidas
+  y desfase tolerable. Comprobado contra el dominio (300 redes) y con el circuito de Harris &
+  Harris 3.33 (430, 70, 85, 330 y 140 ps de la solución). Mutaciones 10 de 10.
+- Rejilla del D maestro-esclavo: mínimos empíricos de setup/hold frente a las cotas (sobran
+  de ½ a 3 unidades en hold y de ½ a 6 en setup). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b séptima vuelta: lectura enumerada de los pulsos estrechos
+
+- `asincrono.lecturas_posibles`: con el supuesto de que un pulso estrecho actúa del todo o no
+  actúa, simula todas las combinaciones coherentes y marca X solo lo que cambia entre ellas.
+  Comprobada contra un enumerador por subconjuntos (120 circuitos) y contra la lectura
+  conservadora (nunca contradice lo que esta garantiza; 61 bits X frente a 374). Se muestra
+  en el servicio del contador asíncrono.
+- Servicio de MTBF: tiempo de resolución necesario para el objetivo.
+- Mutaciones: 11 de 12 (1 equivalente). Búsqueda de casos oficiales de frecuencia máxima de
+  rizado: nada oficial. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b sexta vuelta: MTBF y desfase de reloj con soluciones oficiales
+
+- `temporizacion.desfase_tolerable` (desfase de reloj de peor caso por setup y por hold) y
+  `metaestabilidad.resolucion_para_mtbf` (inversa de la fórmula del MTBF).
+- Regla 11: 13 casos de las soluciones oficiales impares de Harris & Harris, *DDCA* 2.ª ed.
+  (MTBF numérico, tiempo de resolución, periodo y desfase tolerable): 12 coinciden y 1
+  discrepa (5.57(c): la solución dice que 3 ns es menos que 826 ps). Catálogo: 401 de 404.
+  Mutaciones: 8 de 8. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b quinta vuelta: sincronizador en la pestaña y D maestro-esclavo con retardos
+
+- Bloque «Sincronizador: salidas posibles» en la pestaña «Secuencial» (con el supuesto de
+  resolución escrito en la salida).
+- D maestro-esclavo de puertas con retardos (motor de DL-5): rejilla exhaustiva
+  {1, 2, 3}^10 (59 049 asignaciones): con D estable coincide con el modelo de retardo nulo;
+  cotas suficientes de setup y hold comprobadas; violaciones reales por debajo de ellas.
+- Búsqueda de casos oficiales de MTBF, rizado y FIFO: sin resultados utilizables (los de
+  contadores de Georgia Tech se responden con dibujos). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b cuarta vuelta: Georgia Tech, memorias en la pestaña y sincronizador
+
+- Memorias: chip DRAM con la «organización cuadrada» (columnas, decodificador de columna,
+  MUX de palabras por columna, bits de columna y de desplazamiento) y decodificador n a m
+  de la ampliación. Bloque «Memoria: dimensionar y ampliar» en la pestaña «Secuencial».
+- Metaestabilidad: `sincronizador_posibles` enumera las salidas posibles de una cadena de
+  biestables cuando el dato cambia en la ventana de setup/hold, con el supuesto declarado de
+  que la 1.ª etapa se resuelve antes de la siguiente (solo dominio).
+- JK maestro-esclavo con retardos: la hipótesis anterior era incorrecta; en la rejilla
+  exhaustiva {1, 2, 3}^9 de retardos la condición C basta para que no haya carrera (no es
+  necesaria: 9 de las 477 asignaciones que la incumplen dan carrera)
+  (`tests/herramientas/rejilla_maestro_esclavo.py` y una prueba rápida con una muestra).
+- Regla 11: 29 casos de exámenes de Georgia Tech ECE 2020/2030 (memorias y un problema de
+  temporización; PDF no archivados, SHA-256 en el catálogo). 389 de 391 casos coinciden.
+  Mutaciones: 24 de 25 (el que queda es equivalente). Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b tercera vuelta: más casos oficiales y lectura conservadora
+
+- Memorias: dimensionado («4k × 8»), organización mínima, ampliación con chips más pequeños
+  (en ancho y en palabras, con decodificador) simulada con chips reales, y multiplexado de
+  direcciones. Latch SR con habilitación de cuatro NAND.
+- Contadores asíncronos: lectura conservadora (X donde un pulso estrecho deja de garantizar
+  el resultado, y en lo que depende de ello); también en el texto del servicio.
+- JK maestro-esclavo montado con retardos en el motor de DL-5: coincide con el de retardo
+  nulo salvo si el inversor de CLK es más lento que el camino del maestro (carrera).
+- Diálogos reales del editor de diagramas probados con el teclado.
+- Regla 11: 11 casos más de Kuphaldt (memorias, latches, registro universal, anillo, tiempos);
+  extractos de las cinco hojas archivados (CC BY 1.0) con SHA-256 y prueba de citas. 360 de
+  362 casos coinciden. El recuento de excluidos estaba mal (25 en vez de 29); ahora lo
+  comprueba la prueba de sincronía. Mutaciones: 16 de 16. Sin CI.
+
+## 2026-12-03 - Diseño Digital, DL-8b segunda vuelta: lo no demostrado
+
+- JK maestro-esclavo de puertas (disparo por pulso) con la captura de unos, contra la regla
+  de los libros escrita aparte; también en la pestaña «Secuencial».
+- Simulador de contadores asíncronos: avisa de las muestras tomadas en mitad del rizado y,
+  con un ancho mínimo, de los pulsos más estrechos (borrado de módulo N, relojes internos);
+  periodo y ancho mínimo editables en la pestaña.
+- Biestables del lienzo con valor inicial X (desconocido). `fsm_de_esquema` admite flanco de
+  bajada y asíncronas atadas a 1 constante, y rechaza iniciales X.
+- Pruebas de ratón del editor de diagramas y de un biestable en vivo
+  (`tests/test_dl8b_ui_secuencial.py`, en el pipeline).
+- Regla 11: 10 casos de las hojas de T. R. Kuphaldt (All About Circuits, CC BY 1.0);
+  coinciden todos. Mutaciones: 17 de 17 (2 sobrevivían; se añadieron 2 pruebas). Sin CI.
+
 ## 2026-12-02 - CI-6: huecos de la simulación cerrados (reanudación, línea de transmisión, régimen permanente, enlace desde la UI)
 
 Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
@@ -44,6 +152,53 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
     CI por decisión del usuario;
   - la decisión sobre §8.15 con circuitos no lineales grandes (gate §6.1).
 
+## 2026-12-02 - Diseño Digital, DL-8b: secuencial completo en el lienzo y pestaña «Secuencial»
+
+- Dominio (`domain/digital/seq/`): PRE'/CLR' activas a 0 y flanco de bajada
+  (`paso_asincrono`, `simular_biestable`), maestro-esclavo D de cuatro NAND por latch,
+  registros SIPO/PISO/PIPO y universal (`registros.py`), contadores asíncronos simulados por
+  eventos con rizado y módulo por borrado asíncrono y su estado transitorio (`asincrono.py`),
+  ROM, RAM asíncrona y síncrona (lectura o escritura primero) y FIFO (`memorias.py`), MTBF de
+  sincronizadores y cruces de dominio de reloj (`metaestabilidad.py`), 9 plantillas de FSM
+  (`plantillas.py`) y texto de FSM legible y reversible (`texto.py`).
+- Traza E0 `digital.fsm-synthesis` (`domain/execution/digital_fsm.py`) con reproducción.
+- Biestables D/T/JK/SR en el motor ampliado de cinco valores (conservador con X/U), en el DRC
+  (DRC-14; lazos por biestable permitidos), en el lienzo (flanco, valor inicial, asíncronas,
+  modo en vivo por historia) y pestaña «Secuencial»: editor de diagramas de estados, tabla,
+  minimización, síntesis con el circuito dibujado comprobado contra la FSM, simulación sobre
+  el diagrama, equivalencia y bloques (contador asíncrono, FIFO, MTBF, maestro-esclavo).
+- Arreglado durante las pruebas: `fsm_de_esquema` recorría también los códigos no usados y,
+  con SR, uno con S = R = 1 daba X y bloqueaba la comprobación; ahora recorre los
+  alcanzables desde el inicial.
+- Regla 11: 7 casos del quiz 2 de 2009 de 6.004 (cerradura P3 y P1.D); coinciden todos.
+  `tests/test_dl8b_secuencial.py` (79 pruebas) entra en el pipeline «Diseño Digital».
+  Mutaciones: 34 de 34 detectadas (5 sobrevivían; se añadieron 3 pruebas).
+- Sin CI observado. No hay: JK maestro-esclavo, anchura mínima de pulso ni metaestabilidad en
+  el simulador de eventos, casos oficiales de contadores asíncronos/memorias/MTBF, pruebas
+  automáticas de la interacción con ratón del editor de diagramas.
+
+## 2026-12-02 - Diseño Digital, DL-8: primer corte (lógica secuencial, dominio)
+
+- `src/academic_core/domain/digital/seq/`: tablas características y de excitación (D, T, JK,
+  SR) y latches; FSM Moore/Mealy con diagnóstico de buena forma (arcos solapados o no
+  exhaustivos, salidas sin definir, inalcanzables), simulación, minimización por particiones
+  y por tabla de implicación paso a paso, equivalencia con contraejemplo mínimo, composición
+  en serie y dimensionado; síntesis con D/T/JK/SR, asignación binaria/Gray/one-hot/dada y
+  ecuaciones por Quine-McCluskey, con tratamiento y análisis de los códigos no usados;
+  análisis de circuitos con registros → FSM; registro de desplazamiento, contadores,
+  Johnson, anillo y LFSR; temporización síncrona (periodo mínimo, hold, setup/hold de
+  entradas, tpd/tcd de salidas, desfase de reloj, tcd mínimo).
+- Oráculos: fuerza bruta de secuencias (teorema de Moore), tabla de implicación frente a
+  particiones, simulación del circuito de las ecuaciones, palomar para los estados ilegales,
+  orden de x módulo p(x) para el LFSR, enumeración de caminos para la temporización.
+- Regla 11: 43 casos oficiales de MIT 6.004 (tutorial 7 de 2009, hojas L05 y L06 de 2017);
+  coinciden todos. Mutaciones: 39 de 39 detectadas (5 sobrevivían; se añadieron pruebas).
+- Sin interfaz todavía (pestaña «Secuencial», editor de diagramas, biestables en el lienzo),
+  sin memorias ni metaestabilidad. Sin CI.
+- Suite amplia local: 2406 pasan, 1 falla, 2 xfail. El fallo era de este corte
+  (`temporizacion.py` nombraba `float`, prohibido en el paquete); arreglado y repetidas las
+  pruebas afectadas (228 pasan), no la suite entera.
+
 ## 2026-12-01 - Pruebas y CI: oráculos de ciclo límite fuera, job `slow` aparte y CI local sin GitHub Actions
 
 - **Motivo:** la CI de GitHub no arranca (facturación de la cuenta) y, además, la suite no cabía en el
@@ -77,6 +232,388 @@ Gate: `docs/gates/GATE-CIRCUITS-LAB-CI6-7.md`.
   33,3 ms) dentro de la suite; sola, 12–16 ms en 6 de 6. No se ha relajado el tope.
 - **No comprobado:** Windows (jobs `test` de Windows y `release`), `slow` con 3.12, y que el job `test`
   quepa en 60 min en un runner de GitHub en serie (por la suma de tiempos medidos aquí, no).
+
+## 2026-11-30 - Diseño Digital, DL-7: tercera vuelta (lo que DL-1, DL-3 y DL-4 dejaron para DL-7)
+
+- Trazas E0 de la comprobación de DL-4 (`domain/execution/digital_verif.py`):
+  `digital.equivalence`, `digital.testbench`, `digital.assertion` y `digital.atpg`, con
+  «Muéstrame por qué» en «Equivalencia», «Banco de pruebas», «Aserciones» y «Testabilidad».
+  Oráculos propios: un evaluador de puertas que no usa las expresiones ni F8-Q (circuitos,
+  banco, inyección de fallos) y la enumeración de filas hasta 12 variables (veredicto,
+  contraejemplo de menor índice, redundantes); más allá, `NOT_APPLICABLE`.
+- Traza E0 `digital.boolean-simplify` de la pestaña «Álgebra», con botón «Muéstrame por qué»:
+  cada ley y su subtérmino, comprobados fila a fila.
+- «Ver en el esquema»: el contraejemplo de una equivalencia que difiere se carga en el modo en
+  vivo del editor y se resaltan la salida comparada o las redes que valen distinto.
+- Pulsador temporizado en el modo en vivo (Mayús + clic en una entrada).
+- Mutaciones: 31 de 31 detectadas (2 sobrevivían; se añadieron pruebas). Suite amplia (laboratorio
+  digital, E0, F8-Q, interfaz): 2311 passed, 2 xfailed, 0 failed. Sin CI.
+
+## 2026-11-30 - Diseño Digital, DL-7: cierre (lo pendiente del primer corte)
+
+- Trazas E0 nuevas, con comprobaciones por otro camino y reproducción desde sus entradas:
+  `digital.truth-table` (lo que vale cada subexpresión en cada fila), `digital.canonical`,
+  `digital.kmap`, `digital.quine-mccluskey` (primos frente a la fuerza bruta de los 3ⁿ cubos) y
+  `digital.calc.<id>` para las 38 calculadoras.
+- «Muéstrame por qué» en «Tabla de verdad» (fila seleccionada, toda la tabla, Σm/ΠM),
+  «Karnaugh y síntesis», «Calculadoras» y «Temporización» (abre «Paso a paso» en el último cambio
+  de una salida).
+- «Paso a paso»: reproducción animada con velocidad y exportación a PDF; el camino causal se
+  resalta en el esquema con el color de aviso del tema, sin tocar la selección.
+- Álgebra: el subtérmino de cada paso se resalta en color en la expresión.
+- Regla 11: 8 ejercicios oficiales (6 de canónicas, 2 de tabla) también por las trazas E0;
+  coinciden. Catálogo 291 en el alcance, 289 coinciden, 2 discrepan.
+- Mutaciones del cierre: 21 de 21 detectadas tras añadir pruebas. Sin CI.
+- Arreglo de una prueba anterior (DL-6): `tests/test_dl6_numeros.py` cambiaba la precisión
+  global de `Decimal` y hacía fallar una prueba de E0.1 que corría después; ahora usa
+  `localcontext`. Suite amplia: 2253 passed, 2 xfailed, 0 failed.
+- Fuera: `digital.fsm-synthesis` (DL-8) y «por qué» en las pestañas de DL-4 (hecho en la
+  tercera vuelta, entrada de arriba).
+
+## 2026-11-30 - Diseño Digital, DL-7: paso a paso con causas (primer corte)
+
+- Motor ampliado: registro opcional de causas (`Simulador(registrar=True)`): por cada evento, el
+  evento durante cuyo proceso se programó, las entradas con que se calculó y los cambios
+  anulados. Desactivado por defecto; con o sin él, el mismo digest.
+- `digital2/pasos.py`: historia de la simulación, estado de todas las redes en cada posición,
+  avanzar y **retroceder** (evento, instante, cambio de una red, flanco, puntos de parada),
+  explicación con plantillas en tres niveles, camino causal, modo estudio y exportación a
+  Markdown y LaTeX.
+- Traza E0 `digital.simulate` (`execution/digital2.py`) con 4 comprobaciones y reproducción
+  desde las entradas; circuito ampliado serializable (`digital-circuit/2`).
+- Pestaña «Paso a paso» en el laboratorio; el camino causal se selecciona en el esquema.
+- Regla 11: los tres cronogramas oficiales de Purdue se recorren también por el paso a paso
+  (filas `-PASOS`); coinciden. Catálogo 283 en el alcance, 281 coinciden, 2 discrepan.
+- Mutaciones: 16 de 17 detectadas, 1 equivalente. Sin CI.
+- Arreglo de una regresión anterior: `ui/digital_onda5.py` usaba colores hex fijos (lo prohíbe
+  `test_ux_shell`); ahora usa los tokens del tema.
+- Pendiente de DL-7: tabla de verdad y canónicas explicadas como E0, animación, «Muéstrame por
+  qué», PDF (`DIGITAL_DL7_MATRIX.md` §4).
+
+## 2026-11-29 - Diseño Digital, DL-5: quinta vuelta (transporte, drenador abierto, pull-up)
+
+- Retardos de transporte:
+  - contraejemplo real (MUX2 + OR) de que dan más cambios que el máximo inercial;
+  - nueva cota `cambios_transporte`, que ninguna simulación ha superado (sin demostración);
+  - la fachada la muestra junto al máximo inercial.
+- Drenador abierto y pull-up en el motor y en el editor:
+  - nuevos `od`, `Circuito.pullup`, `PULLUP`, `NAND_OD` y `NOT_OD`;
+  - salidas compartidas por etiquetas (AND cableado);
+  - `X`/`Z` en vivo.
+- Regla 11: **11 casos oficiales nuevos**, todos coinciden; catálogo 280 en el alcance, 278 coinciden, 2 discrepan.
+  - Purdue ECE 270, quizzes 6, preguntas 1–3: AND cableado, antes excluidas.
+  - Maine ECE 275, notas «Hazards»: un ejemplo resuelto y tres afirmaciones, comprobadas en todas las SOP/POS de 1–3 términos sobre 3 variables.
+- Sigue sin haber un caso oficial cuya respuesta sea un riesgo dinámico.
+- El VCD sigue sin validarse con un lector de terceros: no hay ninguno instalado y no se pudo instalar.
+- Mutaciones: 8 de 9 detectadas, 1 equivalente. Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: cuarta vuelta (tres estados en el editor, VCD, más casos oficiales)
+
+- Regla 11: **8 casos oficiales nuevos** de Purdue ECE 270 (2019).
+  - Exámenes de práctica A 5 y B 4, 15 y 16; el B 16 es un riesgo con **dos entradas cambiando a la vez**.
+  - Tres cronogramas con puertas de 10 ns, comparados red a red con el motor de eventos.
+  - **Coinciden todos**; catálogo 269 en el alcance, 267 coinciden, 2 discrepan.
+- Editor: buffers de tres estados `BUFIF1`/`BUFIF0` en la paleta.
+  - Varias salidas de tres estados comparten red por etiquetas (nodo plano `BUS`).
+  - DRC-13 informativo; DRC-03 si una fuente del bus no es de tres estados.
+  - Valores `X`/`Z` en vivo en el lienzo (motor ampliado con retardo 0).
+  - La tabla de verdad, la equivalencia, el banco, la ATPG, los costes y el motor certificado rechazan estos circuitos con un mensaje.
+  - El camino crítico no cuenta el nodo `BUS`.
+- Exportar VCD (IEEE 1364) desde «Temporización» (`digital2/vcd.py`).
+- Retardos guardados en el diseño (`retardo` en `digital-design/2`), con botón «Guardar en el diseño».
+- Evidencia:
+  - bus de 3 buffers frente a `resolved` en las 64 combinaciones;
+  - VCD leído con un lector escrito en la prueba (no se pudo instalar un lector de terceros);
+  - 11 de 11 mutaciones detectadas.
+- Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: tercera vuelta (riesgos de transiciones para cualquier retardo)
+
+- Dominio: `digital2/carreras.py`. Para una transición de una o varias entradas, explora
+  todos los estados del modelo de carreras binario con retardos inerciales (con retardo solo
+  en las puertas o también en los cables). Da, por red:
+  - el máximo de cambios, con un orden de cambios que lo produce;
+  - los valores finales posibles;
+  - el veredicto: sin riesgo, estático, dinámico, carrera u oscilación;
+  - si el riesgo es de función o lógico.
+  Incluye además la simulación ternaria de Eichelberger (A y B). Topes de estados →
+  `DomainError`.
+- Fachada `digital_lab.analizar_transicion`; botón «Analizar transición» en «Temporización».
+- Evidencia:
+  - la simulación con retardos y desfases al azar nunca supera el máximo (150 circuitos × 6);
+  - el máximo se alcanza con retardos concretos en A'B + AC y en un riesgo dinámico;
+  - coincide con `hazards.py` en SOP con un cambio, y con la caracterización clásica del riesgo estático de función;
+  - el ternario coincide con las carreras con cables en 160 circuitos.
+- Regla 11: **4 casos oficiales nuevos** de Purdue ECE 270 (2019), Practice Quiz 6 y Lab Quiz 6,
+  preguntas 4–5 (riesgo estático de 1 / ninguno / ninguno / de 0). **Coinciden**; catálogo 261
+  en el alcance, 259 coinciden, 2 discrepan. Ningún caso oficial de riesgo dinámico ni de
+  varios cambios.
+- Mutaciones: 8 de 11 detectadas; las 3 restantes son equivalentes (razonado). Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: segunda vuelta (casos oficiales, ventana por historia, onda X/Z)
+
+- Motor: el modelo de ventana tcd/tpd pasa a ser una función de la historia de las entradas
+  (una entrada está fija si lleva estable ≥ tpd), recalculada en c + tcd y c + tpd; el modelo
+  por eventos anterior hacía que la realimentación del latch retrasara la salida. Nuevo
+  `MUX2`.
+- Interfaz: retardos por puerta (`and1=2, not1=3/5`) y forma de onda de cinco valores
+  (`ui/digital_onda5.py`: X/U rayado, Z a media altura) en «Temporización».
+- Equivalencia con F8-Q **exhaustiva** en los 1 508 circuitos de 1–2 puertas sobre 2 entradas
+  × 4 estados iniciales (además de los 120 aleatorios).
+- Regla 11: **10 casos oficiales nuevos** de 6.004 (T06 P4 A–G: latch con MUX laxo,
+  tS > 2·tpd, tH > tpd; T11 A: tres estados; hoja 2017 P3: SOP laxa = sin riesgos).
+  **Coinciden**; catálogo 257 en el alcance, 255 coinciden, 2 discrepan. En T06 P4 la cota
+  oficial es suficiente; la frontera exacta del motor es 2·tpd − tcd (documentado).
+- 7 de 7 mutaciones nuevas detectadas. Sin CI.
+
+## 2026-11-29 - Diseño Digital, DL-5: motor ampliado (U/X/0/1/Z, retardos, tres estados, riesgos)
+
+- Dominio, al lado del motor certificado F8-Q (que no se toca): `domain/digital/digital2/`
+  con valores U, X, 0, 1, Z (IEEE 1164 reducido), varios conductores con resolución,
+  buffers de tres estados, retardos inercial, de transporte y de ventana tcd/tpd (6.004, con
+  puertas laxas y no laxas), tplh/tphl, traza `digital-trace/2` con digest, y análisis de
+  glitches; `boolean/hazards.py`: riesgos estáticos de SOP/POS y término de consenso.
+- Fachada `digital_lab.riesgos` y `simular_con_retardos`; subpestaña «Temporización» en
+  «Comprobación».
+- Evidencia: tablas frente al cuerpo oficial de `std_logic_1164`; con retardo 0, igual que
+  F8-Q en 120 circuitos aleatorios y un esquema; riesgos frente a fuerza bruta en 800
+  expresiones; cada riesgo predicho se ve al simular; ventana frente a caminos tcd/tpd.
+  `test_dl5_motor` (146), `test_dl5_riesgos` (10), `test_dl5_ui_temporizacion` (3);
+  13 de 13 mutaciones detectadas.
+- Regla 11: **2 casos oficiales** (6.004 2009, tutorial 4, P5: formas de onda con puertas no
+  laxas y laxas), que antes estaban excluidos por ser de DL-5. **Coinciden**; catálogo 247 en
+  el alcance, 245 coinciden, 2 discrepan; 23 grupos excluidos.
+- Sin CI. Pendiente: elemento de tres estados y `X/Z` en el editor y en la forma de onda,
+  retardos por puerta en la interfaz, VCD, paso a paso (DL-7), caso oficial de riesgos.
+
+## 2026-11-29 - Diseño Digital, DL-6: quinta vuelta (código 2-de-5, linealidad, BCD)
+
+- Motor: `codigos.codigo` dice si el código es lineal (cerrado para ⊕) y, si no, da un par
+  testigo; el sello lo comprueba con enteros.
+- Regla 11: **3 casos oficiales nuevos** (Universität Bremen, *Channel Coding I*, soluciones
+  SS 2015, 3.1; University of Utah ECE 1250, Practice Exam #3, 3a): las 10 palabras del
+  2-de-5, su no linealidad, su matriz de distancias y una codificación BCD. **Coinciden
+  todos**; catálogo 245 en el alcance, 243 coinciden, 2 discrepan.
+- `test_dl6_tercera.py`: linealidad frente a subespacios generados y a la definición;
+  4 de 4 mutaciones detectadas.
+- Siguen sin caso oficial: suma BCD, los pesos del 2-de-5, división IEEE correctamente
+  redondeada, los modos hacia −∞ y empates lejos del cero, y la carga de un NaN.
+
+## 2026-11-29 - Diseño Digital, DL-6: cuarta vuelta (coma fija aritmética, UTF-8, subnormales, redondeos)
+
+- Motor: `varias.fx_operacion` (suma, resta, producto y división en coma fija en binario con
+  punto), rango dinámico en dB en `coma_fija`, `bytes_a_texto(..., "saltar")`. En la
+  pestaña: «Coma fija: operar» y el sentido «bytes → texto, saltando los inválidos».
+- Regla 11: **45 casos oficiales nuevos** (Oakland ECE-5736 HW1 y ECE-4710 parcial 2024, UBC
+  ELEX 3525 2014–2022, CMU 15-213 2005 y 2010–2012): aritmética en coma fija, rango dinámico,
+  truncado y saturación, operaciones single con truncado y con un subnormal, UTF-8,
+  codificación de subnormales y redondeo hacia arriba. **Coinciden todos**; catálogo 242 en el
+  alcance, 240 coinciden, 2 discrepan (sin cambios).
+- `test_dl6_tercera.py`: 9 pruebas más (contra `Fraction`, `decode(errors="ignore")` y
+  `math.log10`); 5 de 5 mutaciones detectadas.
+- Siguen sin caso oficial: suma BCD, 2-de-5, división IEEE correctamente redondeada, los
+  modos hacia −∞ y empates lejos del cero, y la propagación de la carga de un NaN.
+
+## 2026-11-29 - Diseño Digital, DL-6: tercera vuelta (coma fija, CRC, líneas, tiempos, subnormales)
+
+- Regla 11: **37 casos oficiales nuevos** (TU München INHN0012, KFUPM COE-540, Oakland
+  ECE-5736, UBC ELEX 3525, UCSD CSE 123, CSUN COMP 222, 6.004 2009 tutorial 4 y quiz 1):
+  CRC, coma fija, formatos de coma flotante, decodificación de subnormales, double y NaN,
+  Manchester diferencial, NRZI con relleno y temporización. Coinciden 36; **discrepa**
+  OAK5736-HW1-P5-S6 (la solución pasa mal su mantisa a decimal; el motor y `struct`
+  coinciden). Catálogo: 197 en el alcance, 195 coinciden, 2 discrepan.
+- Motor: `codigos.division_mod2` (comprobación de tramas), trama en `crc`; relleno de bits en
+  `codificar_linea`; `varias.formato_minimo` y rango en `coma_fija`; `retardo` con t_cd,
+  tiempo de subida y periodo de entradas; `minimo_normal` y `significando_max` en los formatos
+  IEEE. En la pestaña: «División de polinomios mod 2», «Coma fija: formato mínimo», relleno
+  en «Códigos de línea» y t_cd/subida/estable en «Camino crítico».
+- `tests/test_dl6_tercera.py`: cada función nueva contra un oráculo propio (aritmética
+  entera, búsqueda exhaustiva, todos los caminos, `numpy.finfo`); 6 de 6 mutaciones
+  detectadas.
+- Siguen sin caso oficial: suma BCD, 2-de-5, UTF-8, división IEEE, modos de redondeo
+  distintos del par, codificación de subnormales y propagación de la carga de un NaN.
+
+## 2026-11-29 - Diseño Digital, DL-6: segunda vuelta de lo no demostrado
+
+- Regla 11: **23 casos oficiales nuevos** de códigos y aritmética de hardware (CSUN COMP 222,
+  UW-Madison ECE/CS 552, Pitt CS 0447, MTSU CSCI 3080): Hamming (12,8) y (7,4), Gray, BCD,
+  exceso 3, 2421, complemento a 1 y a 2, Booth radix-2 comparado registro a registro, Booth
+  radix-4, recodificación de Booth y división restauradora y no restauradora. Coinciden todos;
+  catálogo 160 en el alcance, 159 coinciden, 1 discrepa (W17-P10-C, sin cambios).
+- Booth radix-2 expone la recodificación (`datos["cifras"]`) y los registros de cada paso
+  (`datos["registros"]`); la verificación comprueba también que la recodificación vale el
+  multiplicador.
+- IEEE 754: `nan_prioridad` («primero» x86, «senalizador» AArch64, «canonico» sin carga, como
+  RISC-V); en la calculadora, campo «NaN que se propaga». Las pruebas contra la máquina usan
+  el convenio declarado de su FPU (x86 o ARM) y exigen que el ajeno discrepe.
+- Nuevo workflow `.github/workflows/digital.yml`: pruebas del laboratorio digital en Ubuntu
+  x86-64, Windows x86-64 y macOS ARM64 en cada push que lo toque. Primer lanzamiento (run
+  46282289559): los tres trabajos acabaron en ~3 s sin runner asignado ni registro, igual que
+  `ci.yml` en `main` desde el 2026-11-27; **no hay resultado de CI**.
+- **Defecto de pruebas corregido (DL-3)**: las 5 pruebas de símbolos por píxeles creaban un
+  widget sin pedir `qapp`; ejecutadas solas, o en un trabajador de xdist sin `QApplication`,
+  Qt abortaba el proceso (visto en 4 de 11 ejecuciones en paralelo; después del arreglo, 5 de 5 limpias). Ahora usan el fixture
+  `qapp`; las 235 pruebas de interfaz del laboratorio pasan cada una en su propio proceso.
+
+## 2026-11-29 - Diseño Digital, cierre de DL-6
+
+- IEEE 754: **fallo corregido** — codificar un patrón NaN señalizador lanzaba `KeyError`; un
+  patrón dado se guarda tal cual. ∞ y NaN ya no llevan un «✔ Verificado» sin segundo camino.
+- NaN con carga: se propaga (el primer NaN; el señalizador sale silenciado y levanta
+  «inválida»); signo del NaN por defecto elegible. Pequeñez del underflow antes o después de
+  redondear. Formatos `eXmY`. Comparado con la FPU x86 de esta máquina: coinciden todas las
+  operaciones probadas, y «después» es el convenio de x86.
+- La pestaña dibuja la forma de onda de los códigos de línea; el formato IEEE se puede escribir.
+- Regla 11: 18 casos de CSE 351 (U. de Washington; 12 de IEEE 754): coinciden todos.
+  Catálogo: 137 casos, 136 coinciden, 1 discrepa (W17-P10-C). 7 de 7 mutaciones detectadas.
+
+## 2026-11-29 - Diseño Digital, DL-6: calculadoras
+
+- `domain/digital/calc/` (exacto, sin `float`): conversor de bases 2–36 con parte
+  fraccionaria y periodo exacto; aritmética en cualquier base con acarreos; signo-magnitud,
+  C1, C2 y exceso K con extensión de signo; suma/resta en C2 bit a bit con banderas C/V/N/Z;
+  suma-desplazamiento, Booth radix-2 y radix-4, división restauradora y no restauradora;
+  Gray; BCD (8421, Aiken, exceso 3, 2-de-5) y suma con +6; paridad simple y por filas y
+  columnas; Hamming general, (7,4) y SECDED; distancia y capacidad de un código; CRC
+  paramétrico por LFSR (catálogo CRC-8/16/32); checksum; coma fija Qm.n; IEEE 754
+  half/single/double/bfloat16/quad con `Fraction`, 5 modos de redondeo, banderas y
+  operaciones; códigos de línea; UTF-8; tamaños, memoria, dimensionado, reloj, f_max con hold,
+  bus; lógica proposicional; costes y camino crítico del circuito; convertidor de expresión.
+- Cada resultado trae pasos y un sello de verificación por un segundo camino (en parte
+  `mathlab.bases`, `mathlab.codigos` y `mathlab.discreta`, reutilizados sin duplicar).
+- Pestaña «Calculadoras» (34) con historial, copiar y enviar el resultado al circuito (patrón
+  de estímulo) o al álgebra.
+- Defecto encontrado por la propia autocomprobación: Booth radix-2 desbordaba con el
+  multiplicando más negativo; el registro A tiene ahora n + 1 bits.
+- Regla 11: 43 casos nuevos (6.004 2009 tutorial 1, 2017 hoja L01): coinciden todos. Catálogo:
+  119 casos, 118 coinciden, 1 discrepa (W17-P10-C).
+- Solape declarado con `mathlab/ieee754.py` (no se toca). 17 de 18 mutaciones detectadas (la
+  otra, equivalente). Regresión dirigida de 64 ficheros: 2380 passed, 1 xfailed. Suite
+  completa y CI: no ejecutadas. Matriz: `docs/labs/DIGITAL_DL6_MATRIX.md`.
+
+## 2026-11-28 - Diseño Digital, DL-3: enrutado, enumeración del aplanado y medidas
+
+- Enrutado automático (`ui/digital_geometria.enrutar`): A* en rejilla de media celda; los
+  cables no atraviesan cajas, dos redes nunca comparten tramo ni se tocan en codos o
+  extremos, cada red es un árbol con sus uniones; sin camino → codo simple declarado. Hasta
+  250 cables (por encima, codo simple). Galería: 0 cables de respaldo; 40 circuitos
+  aleatorios: 0 de 328.
+- Galería: `mux4`, `decodificador` y `comparador` tenían cajas pegadas (sin sitio para los
+  cables); separadas, con prueba.
+- Aplanado: enumeración completa de un alcance finito (2 712 esquemas: 2 321 válidos con
+  18 568 vectores por F8-Q y `evaluar`, 391 inválidos detectados con DRC-08) y argumento de
+  corrección por inducción escrito (no verificado por máquina).
+- Rendimiento: `exprs_sin_comprobar` era cuadrático (DRC de 4 980 elementos 0,41 s → 0,04 s);
+  dibujo simplificado al alejar (pintar 4 980: 0,40 s → 0,05 s); edición con la vista
+  encajada 0,47 s → 0,08 s. **Corrige** la cifra de 0,043 s de la entrega anterior, medida en
+  condiciones favorables. Se probó el DRC en un hilo y se descartó (el GIL frenaba el
+  pintado). Script reproducible: `tools/dl3_mide_editor.py`.
+- **Fallo abierto corregido**: en cadenas de más de 400 niveles la parte semántica de DRC-10
+  lanzaba una excepción y el editor mostraba «✔ Sin hallazgos»; ahora se declara «no hecha» y,
+  si el DRC no puede terminar, el editor muestra un error DRC-00.
+- No hecho: comparar los símbolos con una imagen de referencia (Wikimedia respondió 429 desde
+  esta red y la instalación de `schemdraw` no fue autorizada); medir en el equipo del usuario
+  (ninguno conectado). 11 de 12 mutaciones nuevas detectadas, la restante equivalente.
+  Regresión dirigida: 2240 passed, 1 xfailed; Xvfb: 132 passed. Suite completa y CI: no.
+
+## 2026-11-28 - Diseño Digital, DL-3: cierre de «lo no demostrado»
+
+- Interfaz probada también en un servidor X real (Xvfb con el plugin `xcb`; en el
+  contenedor hubo que instalar `libxkbcommon-x11-0` y las `libxcb-*`): 115 pruebas de
+  interfaz pasan. Capturas a 1× y 2× revisadas a mano.
+- Símbolos ANSI/IEC comprobados por píxeles (esquina curva y fondo recto de la AND, fondo
+  cóncavo de las OR, segunda curva de la XOR, triángulo de la NOT, burbujas). Defecto de la
+  revisión visual corregido: en ANSI los pines de OR/NOR/XOR/XNOR no llegaban a la curva.
+- Rendimiento a 5 000 elementos: edición 0,52 s → 0,043 s (aplanado una sola vez, geometría
+  incremental al arrastrar, DRC en vivo aplazado 250 ms por encima de 500 elementos; leer los
+  hallazgos nunca devuelve un resultado atrasado). Campo de autocompletado con ancho mínimo.
+- Aplanado frente a un oráculo independiente que evalúa el esquema sin aplanarlo (250
+  esquemas aleatorios, 14 712 vectores, F8-Q) y enumeración completa de las permutaciones de
+  bits de buses de 2 a 4 bits.
+- Diálogos de propiedades, renombrar, guardar y abrir probados con respuestas fijas.
+- 9 de 9 mutaciones nuevas detectadas (1 tras reforzar una prueba). Regresión dirigida de 59
+  ficheros: 2221 passed, 1 xfailed. Sin probar: Windows, macOS, pantalla física; suite
+  completa y CI de GitHub no ejecutadas.
+
+## 2026-11-28 - Diseño Digital, DL-3: editor avanzado
+
+- El editor digital pasa a ser el segundo cliente del núcleo de lienzo de CI-4 (decisión
+  D19; no se duplica): `ui/digital_geometria.py` (`DocumentoDigital`, protocolo
+  `CanvasDoc`; giros y volteos) y `ui/digital_editor.py` reescrito con `Viewport`,
+  `Selection`, `SnapshotStack`, `SpatialIndex`, `orthogonal` y `MiniMap`.
+- Edición: deshacer/rehacer con etiqueta (un fallo a medias restaura el estado), selección
+  por marco y Mayús+clic, copiar/cortar/pegar (`digital-fragment/1`), alinear y distribuir,
+  girar y voltear, reconectar arrastrando el extremo de un cable, uso solo con teclado
+  (§6.5), autocompletado de herramientas, árbol del circuito con búsqueda.
+- Elementos nuevos (`domain/digital/esquema.py`, formato `digital-design/2`; un diseño que
+  no los usa se sigue guardando como `/1`): salidas explícitas, constantes 0/1, buses con
+  separador y unión, etiquetas de red y notas. El aplanado los resuelve a bits antes del DRC,
+  de las expresiones, de DL-4 y del motor F8-Q.
+- DRC en vivo en el lienzo y en una lista con «Arreglar» (solo arreglos que conservan la
+  función, comprobados por equivalencia). DRC-02 y DRC-08 pasan a aplicarse; nuevas
+  DRC-12 (etiquetas) y DRC-10 «recibe una constante».
+- Símbolos IEC 60617 y ANSI/IEEE alternables; modo en vivo 0/1 (clic en una entrada);
+  galería de 9 circuitos (`application/digital_galeria.py`) simulada con F8-Q en todas las
+  combinaciones frente a oráculos aritméticos; 5 000 elementos con culling (medido en
+  offscreen; una edición con DRC en vivo tarda ≈ 0,47 s a ese tamaño).
+- Defectos corregidos: con más de 32 elementos `build()` fallaba con `PROBE_LIMIT` (el
+  editor sondeaba todo); un fichero con dos cables al mismo pin daba un `ValueError` en vez
+  de un error claro.
+- Regla 11: 3 esquemas oficiales (T04-P6A, T04-P1A, T05-P1C) dibujados con buses, etiquetas
+  y constantes y simulados con F8-Q coinciden fila a fila con las tablas oficiales (filas
+  `-DL3`). Catálogo: 76 casos, 75 coinciden y 1 discrepa (W17-P10-C, sin cambios).
+- Fuera, por ser de otras fases: subcircuitos y biblioteca de bloques (DL-9), exportar a
+  PNG/SVG/PDF (DL-10), `X/Z` y animación en vivo (DL-5/DL-7), biestables en la galería (DL-8).
+- Comprobaciones: 11 de 11 mutaciones detectadas (3 tras reforzar pruebas). Regresión
+  dirigida de 59 ficheros → 2206 passed, 1 xfailed, 0 failed. Suite completa y CI de GitHub:
+  no ejecutadas. Matriz: `docs/labs/DIGITAL_DL3_MATRIX.md`.
+
+## 2026-11-28 - Diseño Digital, DL-4: comprobación (equivalencia, banco de pruebas, ATPG)
+
+- `boolean/bdd.py` (ROBDD con tabla única, `ite` iterativo, recuento, menor solución),
+  `boolean/sat.py` (Tseitin + CDCL con literales vigilados, 1UIP y reinicios) y
+  `boolean/equiv.py` (equivalencia por tabla, BDD o SAT, el mismo contraejemplo mínimo por los
+  tres; indiferentes; varias salidas; circuito↔circuito por miter con la primera red que
+  difiere; sellos y contrato de MATH_LAB; «no concluyente» nunca pasa por «equivalente»).
+- `domain/digital/testbench.py`: banco de pruebas simulado con el motor F8-Q (exhaustivo,
+  aleatorio sembrado, CSV, modelo de referencia) y aserciones combinacionales.
+- `domain/digital/testability.py`: entradas que no influyen y fallos stuck-at con ATPG por
+  miter (tabla, BDD o SAT), redundantes y cobertura.
+- Pestaña «Comprobación» (`ui/digital_check_view.py`).
+- Regla 11: los 10 ejercicios oficiales de equivalencia, por `equivalencia` con los tres
+  métodos (filas `-DL4`): coinciden. Catálogo: 73 casos, 72 coinciden y 1 discrepa. No se
+  encontró un ejercicio oficial de ATPG con solución verificable (hueco declarado).
+- Fuera, por depender de otras fases: aserciones temporales y estímulos con tiempo (DL-5,
+  DL-8), resaltado del contraejemplo en el esquema y en la forma de onda (DL-7), ABC/Espresso
+  externos (DL-10).
+- Comprobaciones: 7 de 7 mutaciones detectadas. Regresión dirigida de 42 ficheros → 1757
+  passed, 1 failed (`test_paquete_digital_puro_y_sin_float`: `float` en la ATPG y en el CDCL;
+  corregido con `Fraction` y enteros, repetido: pasa), 1 xfailed. Suite completa y CI de
+  GitHub: no ejecutadas. Matriz: `docs/labs/DIGITAL_DL4_MATRIX.md`.
+
+## 2026-11-28 - Diseño Digital: cierre de huecos de DL-0, DL-1 y DL-2
+
+- **DL-0**: la expansión a canónica desde cualquier forma usa las leyes de DL-1 (antes, la
+  tabla); huella reproducible de trazas de pasos (`digest_pasos`, `dl-steps/1`); pestaña
+  «Tabla de verdad» (`ui/digital_truth_view.py`): filas numeradas, Σm y ΠM, binario/Gray,
+  columnas intermedias, resaltar, editar la salida con un clic, copiar en CSV/Markdown/LaTeX y
+  tabla del circuito del editor.
+- **DL-1**: indiferentes en la reducción algebraica (`simplificar_funcion`, §4.8); la pestaña
+  «Álgebra» acepta `Σm(…) + d(…)`.
+- **DL-2**: Espresso (`boolean/espresso.py`, hasta 20 variables, verificado y declarado no
+  certificado); síntesis AOI/OAI; `boolean/techmap.py` (multiplexor por Shannon,
+  decodificador + OR, ROM); `boolean/multinivel.py` (división algebraica, núcleos,
+  subexpresiones comunes, coste dos niveles frente a multinivel); mapas multisalida en
+  paralelo; grupos de Karnaugh con el ratón; subpestaña «Otras realizaciones».
+- Regla 11: 7 casos más (multiplexores T04 P2.B–C, W17 P9.C, T05 P1.C; PLA y ROM de T05 P5–P6):
+  catálogo con 63 casos, 62 coinciden y 1 discrepa (W17-P10-C).
+- Fuera, por depender de otras fases: bloques MUX/decodificador/ROM dibujables (DL-9),
+  exportar a imagen (DL-10), DRC en vivo (DL-3), explicación E0 (DL-7), LUT de k entradas.
+- Pruebas ajustadas: dos de DL-0 que fijaban «la canónica sale de la tabla»; la lista de
+  pestañas de `test_single_primary.py`; la de síntesis de DL-2 que recorre los objetivos.
+- Comprobaciones: 6 de 6 mutaciones nuevas detectadas. Regresión dirigida de 52 ficheros →
+  1701 passed, 2 failed (la prueba de síntesis no conocía AOI/OAI; corregida y repetida:
+  pasa), 1 xfailed. Suite completa y CI de GitHub: no ejecutadas.
 
 ## 2026-11-27 - Circuitos, CI-15 2.10, quinta pasada: modelos de diodo de CircuitJS y diodos en transitorio
 
@@ -184,6 +721,100 @@ herramienta (`kicad-cli` 7.0.11, LTspice 26.1.1 y CircuitJS del commit `8ac55f22
 - Hallazgo aparte, previo: en Windows, `test_circuits_ci13_servicio.py::test_esquema_adjunto_invalido`
   daba 2 errores (el id del parámetro supera el límite de 32 767 caracteres de una variable de
   entorno); corregido con ids cortos, la prueba no cambia.
+
+## 2026-11-27 - Diseño Digital, DL-2: Karnaugh, Quine-McCluskey + Petrick y síntesis
+
+- `boolean/qm.py`: Quine-McCluskey con tabulación explicada, tabla de cobertura, esenciales,
+  dominancia (solo reducciones que no pierden soluciones mínimas), Petrick y **todas** las
+  soluciones mínimas; coste configurable (literales, términos, puertas, entradas, ponderado,
+  NOT gratis o no); indiferentes (se dice cuáles se toman como 1); POS; multisalida con
+  términos compartidos y coste con y sin compartir. Tope de Petrick → «no certificada».
+- `boolean/kmap.py`: mapas de 2 a 6 variables (5 y 6 apilados, con aviso), explicación por
+  grupo («Grupo 1: celdas 3, 7, 11, 15 → CD …») y revisión de los grupos del alumno
+  (maximales, que sobran, celdas sin cubrir, mínima o no).
+- `boolean/synth.py`: síntesis AND-OR, OR-AND, solo NAND y solo NOR con los pasos (doble
+  negación + De Morgan) verificados, fan-in máximo, informe (puertas, entradas, niveles,
+  fan-out) y volcado al editor (`digital_lab.diseno_de_red`), simulado con el motor F8-Q.
+- `simplify.py`: el resultado algebraico se compara con el mínimo certificado («Mínima» o
+  «Reducida, no mínima: el mínimo es …»). DRC-09/10 dejan de avisar de `NAND(x,x)`/`NOR(x,x)`.
+- Pestaña «Karnaugh y síntesis» en Lógica digital (`ui/digital_karnaugh_view.py`), con «Abrir
+  en el editor».
+- Regla 11: 25 casos nuevos (MIT 6.004 2017, hoja de lógica combinacional y vídeo; tutorial 5
+  de 2009, P2.C–E): 24 coinciden y **1 discrepa** (W17-P10-C: la solución manuscrita da
+  NAND(A,C) donde el enunciado da NOR(A,C)). Catálogo: 56 en el alcance, 55 coinciden.
+- Pruebas ajustadas: `test_dl1_algebra.py` y `test_dl1_ui_algebra.py` (el mínimo ya se
+  certifica), `test_single_primary.py` (nueva pestaña).
+- Comprobaciones: regresión dirigida de 37 ficheros → **1666 passed**, 0 failed, 0 skipped,
+  1 xfailed (la discrepancia oficial); 6 de 6 mutaciones manuales detectadas. Suite completa:
+  no ejecutada en esta fase. CI de GitHub: no ejecutada. Matriz: `docs/labs/DIGITAL_DL2_MATRIX.md`.
+
+## 2026-11-27 - Diseño Digital: DL-0 cerrada en su alcance y DL-1 (álgebra con pasos)
+
+- **DL-0, huecos cerrados**: notación de origen (`parse_con_notacion`, `Notacion`,
+  `to_text(notacion=…)`); tabla de verdad desde el circuito dibujado (`circuit_expr`,
+  `DigitalDesign.tabla_de_verdad()`, cruzada con el motor F8-Q en 80 diseños); DRC-10 por tabla
+  (puertas constantes o iguales a una entrada); CSV y LaTeX; expansión POS con `X·X'`.
+- **DL-1**: `laws.py` (37 leyes como datos, autovalidadas al importar, duales comprobados,
+  emparejamiento asociativo-conmutativo con metavariables); `rewrite.py` (pasos verificados
+  global y localmente, formato de §4.6, modo asistido con contraejemplo, Shannon, traza y
+  `Resultado` del contrato de MATH_LAB §5.9); `simplify.py` (estrategia por fases de §4.4, SOP y
+  POS). El ejemplo de §4.7 llega a `AB + AC + BC`. Pestaña «Álgebra» en Lógica digital
+  (`ui/digital_boolean_view.py` sobre `application/digital_lab.py`).
+- El mínimo **no se certifica** (DL-2). Medido con un oráculo de fuerza bruta propio de la prueba:
+  254/254 funciones de 3 variables y 33/40 de una muestra de 4 variables llegan al mínimo de
+  literales.
+- Regla 11: 31 ejercicios oficiales (MIT OCW 6.004) coinciden, 0 discrepan, 0 sin soporte; los
+  11 de simplificación coinciden **exactamente** con la respuesta oficial.
+- Defectos encontrados por la verificación fail-closed durante la fase: adyacencia no
+  reencontrada tras duplicar un término (límite de coincidencias), tope de términos que solo
+  miraba el subtérmino distribuido. Corregidos con prueba.
+- `tests/test_single_primary.py`: la página de Lógica digital tiene ahora la pestaña «Álgebra».
+- Comprobaciones: pruebas de DL-0/DL-1 y regresión dirigida de 35 ficheros → **1571 passed**,
+  0 failed, 0 skipped. La suite completa sin `slow` no terminó en 7000 s (4 núcleos) y **no hay
+  resultado**; la CI de GitHub no se ha ejecutado (solo corre en `push` a `main` o PR contra
+  `main`). Matrices: `docs/labs/DIGITAL_DL0_MATRIX.md`, `docs/labs/DIGITAL_DL1_MATRIX.md`.
+
+## 2026-11-27 - Diseño Digital, DL-0: validación contra soluciones oficiales (regla 11)
+
+- Fuente: soluciones de los tutoriales 3, 4 y 5 de MIT OCW 6.004 (primavera 2009), descargadas
+  del zip oficial; huellas SHA-256 en `docs/labs/DIGITAL_VALIDACION_OFICIAL.md`. Los PDF no se
+  versionan.
+- `tests/test_dl0_validacion_oficial_mit6004.py` (30): el motor resuelve 20 ejercicios (tabla →
+  SOP canónica, esquema → tabla, función → equivalencia) y los 20 coinciden con la respuesta
+  oficial; 0 discrepan. 6 casos piden la SOP mínima y quedan «sin soporte» hasta DL-2; la prueba
+  fallará a propósito cuando exista un minimizador. 8 grupos excluidos con motivo.
+- La respuesta oficial se evalúa con el lector del motor y con un oráculo de Python propio de la
+  prueba. Una mutación (polaridad de `minterm`) hace fallar 13 pruebas.
+- No demuestra corrección general; no incluye exámenes; los esquemas son lectura propia del
+  dibujo. DL-0 sigue sin cerrar (notación de origen, tabla desde circuito, CI).
+
+## 2026-11-27 - Diseño Digital, DL-0 empezada (no cerrada): expresiones, tabla de verdad, canónicas y DRC
+
+- Primer código del laboratorio de Diseño Digital, en el paquete nuevo `domain/digital/` (D17).
+  El motor certificado F8-Q (`domain/circuits/digital`) no se toca; solo se importa.
+- `boolean/expr.py`: `BoolExpr` inmutable (Not, And, Or, Xor, Xnor, Nand, Nor, Implies, Iff);
+  And/Or/Xor aplanados y ordenados; topes de profundidad y tamaño.
+- `boolean/parse.py`: lector con las notaciones de §4.2 y errores en español con posición
+  (`BoolParseError`, `AC-VAL-001`); `parse_function` para `F(A,B,C)=…`, `Σm`, `ΠM`, `d(…)`.
+  `V/F/H/L` como constantes, solo con `letras_constantes=True`.
+- `boolean/truth.py`: tabla de verdad por máscaras de bits (hasta 20 variables), orden binario
+  y Gray, varias salidas, indiferentes, columnas intermedias, digest `dl-truth-table/1`.
+- `boolean/canonical.py`: minitérminos, maxitérminos, SOP/POS canónicas, Σm↔ΠM, pasos
+  «tabla → función» y expansión con `(X + X')`; cada paso se verifica o se lanza `AC-INT-001`.
+- `drc.py` + `DigitalDesign.drc()`: DRC básico (8 reglas de §6.4 y una extra; DRC-02 y DRC-08
+  no aplicables al formato `digital-design/1`).
+- Pruebas: `tests/test_dl0_boolean.py` (132) y `tests/test_dl0_drc.py` (22), 154 passed en
+  local. Oráculos: motor F8-Q simulando el circuito equivalente, `eval` de Python, evaluación
+  recursiva y definición aritmética. Dos mutaciones manuales detectadas. Regresión local
+  (F8-Q, editor digital con UI offscreen, arquitectura, E0, DL-0): 1124 passed, 3 skipped; las
+  3 omitidas (guardianes F8-Q frente a `0cf3554`) pasan tras traer el historial completo.
+  Suite completa y CI de GitHub: no ejecutadas.
+- Defectos encontrados y corregidos durante la fase: 200 paréntesis desbordaban la pila
+  (tope 100), `O·R` yuxtapuesto se imprimía como la palabra clave OR, y el DRC aceptaba
+  puertas de más de 8 entradas.
+- **Sin hacer**: validación contra soluciones oficiales (regla 11, 0 casos: el proxy bloquea
+  `ocw.mit.edu`), notación de origen del usuario, tabla desde circuito, exportación salvo
+  Markdown, CI remota. Matriz: `docs/labs/DIGITAL_DL0_MATRIX.md`.
 
 ## 2026-11-24 - Circuitos, CI-16 B2: términos dobles en la búsqueda
 

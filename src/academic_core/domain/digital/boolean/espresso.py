@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: MIT
+"""Minimizador heurístico al estilo Espresso (DL-2, §5.5), para funciones grandes.
+
+Bucle ``EXPAND → IRREDUNDANT → REDUCE`` sobre cubos (:class:`qm.Implicante`), con los
+conjuntos ON, DC y OFF como máscaras de bits de la tabla de verdad (hasta 20
+variables, el tope de la tabla):
+
+- **EXPAND**: cada cubo pierde literales mientras no toque el OFF (orden de literales
+  fijo y, en vueltas sucesivas, rotado); se quitan los cubos contenidos en otro.
+- **IRREDUNDANT**: se quita cada cubo cuyos unos ya cubren los demás (los más
+  pequeños primero).
+- **REDUCE**: cada cubo se encoge al menor cubo que contiene los unos que solo él
+  cubre, para que el siguiente EXPAND pueda crecer en otra dirección.
+
+Se repite mientras baje el coste (literales, luego cubos) y como mucho
+``MAX_VUELTAS`` veces. El resultado se **verifica** contra la tabla (cubre todos los
+unos y ningún cero) y se declara siempre «reducida, no certificada como mínima»: es
+una heurística. Para ≤ 12 variables el mínimo certificado está en ``qm``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from academic_core.domain.digital.boolean.expr import BoolExpr, Const, or_, to_text
+from academic_core.domain.digital.boolean.qm import CosteQM, Implicante, coste_de
+from academic_core.domain.digital.boolean.truth import MAX_VARIABLES, column_mask
+from academic_core.errors import ValidationError
+
+MAX_VUELTAS = 12
+MAX_UNOS_INICIALES = 1 << 16   # cubos de partida (un minitérmino cada uno)
+
+
+def _bad(msg: str) -> ValidationError:
+    return ValidationError(f"INVALID_FUNCTION: {msg}")
+
+
+class _Mascaras:
+    def __init__(self, n: int):
+        self.n = n
+        self.full = (1 << (1 << n)) - 1
+        # columna k: filas donde la variable k (MSB primero) vale 1
+        self.col = [column_mask(n, k) for k in range(n)]
+
+    def cubo(self, c: Implicante) -> int:
+        m = self.full
+        for k in range(self.n):
+            bit = 1 << (self.n - 1 - k)
+            if c.guiones & bit:
+                continue
+            m &= self.col[k] if c.valor & bit else self.full ^ self.col[k]
+        return m
+
+
+def _indices(mask: int) -> list[int]:
+    out = []
+    while mask:
+        low = mask & -mask
+        out.append(low.bit_length() - 1)
+        mask ^= low
+    return out
+
+
+def _supercubo(n: int, mask: int) -> Implicante:
+    y, o = (1 << n) - 1, 0
+    for i in _indices(mask):
+        y &= i
+        o |= i
+    return Implicante(n, y, y ^ o)
+
+
+@dataclass(frozen=True)
+class ResultadoEspresso:
+    n: int
+    nombres: tuple[str, ...]
+    implicantes: tuple[Implicante, ...]
+    expr: BoolExpr
+    coste: CosteQM
+    vueltas: int
+    registro: tuple[str, ...]
+
+    @property
+    def sello(self) -> str:
+        return (f"✔ Verificada (tabla {1 << self.n}/{1 << self.n}) · ⚠ Reducida, no "
+                "certificada como mínima (heurística tipo Espresso)")
+
+    def texto(self) -> str:
+        return to_text(self.expr)
+
+
+def espresso(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
+             nombres: Sequence[str] | None = None) -> ResultadoEspresso:
+    """SOP reducida (no certificada) de la función, verificada contra su tabla."""
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_VARIABLES:
+        raise _bad(f"Espresso admite de 1 a {MAX_VARIABLES} variables (el tope de la tabla)")
+    nombres = tuple(nombres) if nombres is not None else tuple(
+        "ABCDEFGHIJKLMNOPQRST"[:n])
+    if len(nombres) != n:
+        raise _bad("hace falta un nombre por variable")
+    u, d = set(unos), set(indiferentes)
+    if any(not isinstance(x, int) or not 0 <= x < 1 << n for x in u | d):
+        raise _bad("índice de fila fuera de rango")
+    if u & d:
+        raise _bad("un índice no puede ser a la vez 1 e indiferente")
+    if len(u) > MAX_UNOS_INICIALES:
+        raise _bad(f"más de {MAX_UNOS_INICIALES} unos: demasiado grande para empezar por "
+                   "minitérminos")
+    M = _Mascaras(n)
+    on = sum(1 << i for i in u)
+    dc = sum(1 << i for i in d)
+    off = M.full & ~(on | dc)
+    registro: list[str] = [f"Partida: {len(u)} minitérminos"]
+    cover = [Implicante(n, i, 0) for i in sorted(u)]
+    if not cover:
+        return _resultado(n, nombres, [], 0, registro, M, on, off)
+
+    def coste(c):
+        return (sum(x.literales for x in c), len(c))
+
+    def expand(cover, rot):
+        """Cada cubo crece quitando, en cada paso, el literal que más unos nuevos cubre
+        (desempate: orden de variables rotado ``rot``)."""
+        out: list[Implicante] = []
+        masks: list[int] = []
+        cubierto = 0
+        orden = list(range(n))
+        orden = orden[rot % n:] + orden[:rot % n]
+        for c in sorted(cover, key=lambda x: (x.literales, x.valor, x.guiones)):
+            cm = M.cubo(c)
+            if cm & on & ~cubierto == 0 and cm & ~(cubierto | dc) == 0:
+                continue        # ya lo cubren los cubos expandidos
+            while True:
+                mejor = None
+                for k in orden:
+                    bit = 1 << (n - 1 - k)
+                    if c.guiones & bit:
+                        continue
+                    sh = 1 << (n - 1 - k)   # cambiar la variable k desplaza filas en sh
+                    gm = cm | ((cm >> sh) if c.valor & bit else (cm << sh))
+                    if gm & off:
+                        continue
+                    gana = (gm & on & ~cubierto).bit_count()
+                    if mejor is None or gana > mejor[0]:
+                        mejor = (gana, k, gm)
+                if mejor is None:
+                    break
+                _, k, cm = mejor
+                bit = 1 << (n - 1 - k)
+                c = Implicante(n, c.valor & ~bit, c.guiones | bit)
+            keep = [(x, xm) for x, xm in zip(out, masks) if xm & ~cm]
+            out = [x for x, _ in keep] + [c]
+            masks = [xm for _, xm in keep] + [cm]
+            cubierto |= cm
+        return out
+
+    def irredundant(cover):
+        cs = sorted(cover, key=lambda x: (x.n - x.literales, x.valor, x.guiones))
+        masks = {c: M.cubo(c) for c in cs}
+        vivos = list(cs)
+        for c in cs:
+            otros = 0
+            for x in vivos:
+                if x is not c:
+                    otros |= masks[x]
+            if masks[c] & on & ~otros == 0:
+                vivos.remove(c)
+        return vivos
+
+    def reduce(cover):
+        out = []
+        masks = [M.cubo(c) for c in cover]
+        for i, c in enumerate(cover):
+            otros = 0
+            for j, xm in enumerate(masks):
+                if j != i:
+                    otros |= xm
+            propio = masks[i] & on & ~otros
+            if propio:
+                r = _supercubo(n, propio)
+                out.append(r)
+                masks[i] = M.cubo(r)
+            else:
+                out.append(c)
+        return out
+
+    inicial = cover
+    rot = min(n, 4) if len(u) <= 1024 else 1   # con muchos unos, una sola rotación
+    best = min((irredundant(expand(inicial, r)) for r in range(rot)), key=coste)
+    registro.append(f"Vuelta 1: EXPAND + IRREDUNDANT → {len(best)} cubos, "
+                    f"{coste(best)[0]} literales")
+    vueltas = 1
+    for v in range(1, MAX_VUELTAS):
+        cand = irredundant(expand(reduce(best), v))
+        vueltas += 1
+        if coste(cand) < coste(best):
+            best = cand
+            registro.append(f"Vuelta {v + 1}: REDUCE + EXPAND + IRREDUNDANT → {len(best)} cubos, "
+                            f"{coste(best)[0]} literales")
+        else:
+            registro.append(f"Vuelta {v + 1}: sin mejora; fin")
+            break
+    return _resultado(n, nombres, best, vueltas, registro, M, on, off)
+
+
+def _resultado(n, nombres, cover, vueltas, registro, M, on, off) -> ResultadoEspresso:
+    from academic_core.domain.digital.boolean.canonical import StepVerificationError
+    total = 0
+    for c in cover:
+        cm = M.cubo(c)
+        if cm & off:
+            raise StepVerificationError("INTERNAL: Espresso cubrió un cero")
+        total |= cm
+    if on & ~total:
+        raise StepVerificationError("INTERNAL: Espresso dejó unos sin cubrir")
+    cover = sorted(cover, key=lambda p: (p.valor, p.guiones))
+    e = or_(*(c.expr(nombres) for c in cover)) if cover else Const(0)
+    if any(c.literales == 0 for c in cover):
+        e = Const(1)
+    registro.append("Verificado contra la tabla: cubre todos los unos y ningún cero.")
+    return ResultadoEspresso(n, tuple(nombres), tuple(cover), e, coste_de(cover), vueltas,
+                             tuple(registro))
+

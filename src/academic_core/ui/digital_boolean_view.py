@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: MIT
+"""Pestaña «Álgebra» del laboratorio digital (DL-1): reducción con pasos y modo asistido.
+
+Vista pura sobre ``application.digital_lab``: escribe la expresión, elige SOP o
+POS y pulsa «Simplificar». La lista de pasos es navegable (anterior/siguiente)
+y cada paso se muestra con el formato de §4.6. En «Comprueba tu paso» el alumno
+propone la siguiente expresión (y, si quiere, la ley) y recibe el veredicto con
+contraejemplo. Los errores de lectura se muestran en la línea de estado, en
+español, sin ventanas emergentes.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFontDatabase
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from academic_core.application import digital_lab
+from academic_core.errors import AcademicCoreError
+from academic_core.ui.theme import current_tokens
+
+
+def _resaltar(texto: str, pos: int, largo: int) -> str:
+    """DL-7 §12.3: la expresión con el subtérmino afectado en el color de aviso del tema."""
+    from html import escape
+    if pos < 0:
+        return escape(texto)
+    tk = current_tokens()
+    return (escape(texto[:pos]) + f'<span style="background:{tk.warning_bg};color:{tk.warning_ink};'
+            f'font-weight:600">{escape(texto[pos:pos + largo])}</span>' + escape(texto[pos + largo:]))
+
+
+class DigitalBooleanView(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.reduccion: digital_lab.ReduccionVista | None = None
+        mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+
+        self.entrada = QLineEdit()
+        self.entrada.setPlaceholderText("Escribe la expresión, p. ej. A'BC + AB'C + ABC' + ABC")
+        self.entrada.setAccessibleName("Expresión booleana")
+        self.objetivo = QComboBox()
+        for key, label in digital_lab.OBJETIVOS:
+            self.objetivo.addItem(label, key)
+        self.objetivo.setAccessibleName("Forma objetivo")
+        self.btn = QPushButton("Simplificar")
+        self.btn.setAccessibleName("Simplificar la expresión")
+        top = QHBoxLayout()
+        top.addWidget(self.entrada, 1)
+        top.addWidget(self.objetivo)
+        top.addWidget(self.btn)
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Traza E0 de la reducción: cada ley, comprobada fila a fila")
+        top.addWidget(self.btn_por_que)
+
+        self.resultado = QLabel("")
+        self.resultado.setWordWrap(True)
+        self.resultado.setAccessibleName("Resultado de la reducción")
+        self.estado = QLabel("")
+        self.estado.setWordWrap(True)
+        self.estado.setAccessibleName("Mensajes")
+
+        self.lista = QListWidget()
+        self.lista.setAccessibleName("Lista de pasos")
+        self.expr_paso = QLabel("")
+        self.expr_paso.setTextFormat(Qt.TextFormat.RichText)
+        self.expr_paso.setWordWrap(True)
+        self.expr_paso.setAccessibleName("Expresión del paso con el subtérmino resaltado")
+        self.detalle = QPlainTextEdit()
+        self.detalle.setReadOnly(True)
+        self.detalle.setFont(mono)
+        self.detalle.setAccessibleName("Detalle del paso")
+        self.btn_prev = QPushButton("Paso anterior")
+        self.btn_next = QPushButton("Paso siguiente")
+        nav = QHBoxLayout()
+        nav.addWidget(self.btn_prev)
+        nav.addWidget(self.btn_next)
+        nav.addStretch(1)
+        pasos = QHBoxLayout()
+        pasos.addWidget(self.lista, 2)
+        right = QVBoxLayout()
+        right.addWidget(self.expr_paso)
+        right.addWidget(self.detalle, 1)
+        right.addLayout(nav)
+        pasos.addLayout(right, 3)
+
+        caja = QGroupBox("Comprueba tu paso")
+        form = QFormLayout(caja)
+        self.paso_antes = QLineEdit()
+        self.paso_antes.setAccessibleName("Expresión de antes")
+        self.paso_despues = QLineEdit()
+        self.paso_despues.setAccessibleName("Tu expresión de después")
+        self.ley = QComboBox()
+        self.ley.addItem("(cualquier ley)", "")
+        for key, label in digital_lab.leyes_para_elegir():
+            self.ley.addItem(label, key)
+        self.ley.setAccessibleName("Ley que aplicas")
+        self.btn_check = QPushButton("Comprobar")
+        self.veredicto = QLabel("")
+        self.veredicto.setWordWrap(True)
+        self.veredicto.setAccessibleName("Veredicto del paso")
+        form.addRow("Antes:", self.paso_antes)
+        form.addRow("Después:", self.paso_despues)
+        form.addRow("Ley:", self.ley)
+        form.addRow(self.btn_check)
+        form.addRow(self.veredicto)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(top)
+        layout.addWidget(self.resultado)
+        layout.addWidget(self.estado)
+        layout.addLayout(pasos, 1)
+        layout.addWidget(caja)
+
+        self.btn.clicked.connect(self.simplificar)
+        self.entrada.returnPressed.connect(self.simplificar)
+        self.lista.currentRowChanged.connect(self._mostrar)
+        self.btn_prev.clicked.connect(lambda: self._mover(-1))
+        self.btn_next.clicked.connect(lambda: self._mover(1))
+        self.btn_check.clicked.connect(self.comprobar)
+        self.btn_por_que.clicked.connect(self.por_que)
+        self._nav()
+
+    # -- acciones ----------------------------------------------------------------------
+    def simplificar(self) -> None:
+        self.lista.clear()
+        self.detalle.clear()
+        try:
+            r = digital_lab.reducir(self.entrada.text(), self.objetivo.currentData())
+        except AcademicCoreError as exc:
+            self.reduccion = None
+            self.resultado.setText("")
+            self.estado.setText(exc.message.split(": ", 1)[-1])
+            self._nav()
+            return
+        self.reduccion = r
+        self.resultado.setText(f"F = {r.final}   ·   {r.sello}   ·   {r.minterminos}")
+        self.estado.setText(" ".join(r.avisos))
+        for p in r.pasos:
+            self.lista.addItem(p.resumen)
+        if r.pasos:
+            self.lista.setCurrentRow(0)
+            self.paso_antes.setText(r.pasos[0].antes)
+        else:
+            self.detalle.setPlainText("No hay ninguna ley que reduzca más esta expresión.")
+            self.paso_antes.setText(r.final)
+        self._nav()
+
+    def por_que(self) -> None:
+        """«Muéstrame por qué» (DL-7): la traza E0 de la reducción en el detalle."""
+        try:
+            v = digital_lab.por_que("algebra", self.entrada.text(), self.objetivo.currentData())
+        except AcademicCoreError as exc:
+            self.detalle.setPlainText("✘ " + exc.message.split(": ", 1)[-1])
+            return
+        self.detalle.setPlainText(v.texto)
+
+    def comprobar(self) -> None:
+        try:
+            ok, msg = digital_lab.corregir_paso(self.paso_antes.text(), self.paso_despues.text(),
+                                                self.ley.currentData())
+        except AcademicCoreError as exc:
+            ok, msg = False, exc.message.split(": ", 1)[-1]
+        self.veredicto.setText(("✔ " if ok else "✘ ") + msg)
+
+    # -- navegación --------------------------------------------------------------------
+    def _mostrar(self, row: int) -> None:
+        if self.reduccion is None or not 0 <= row < len(self.reduccion.pasos):
+            return
+        p = self.reduccion.pasos[row]
+        self.detalle.setPlainText(p.detalle)
+        self.expr_paso.setText(_resaltar(p.antes, p.pos_sub, len(p.subtermino)))
+        self._nav()
+
+    def _mover(self, delta: int) -> None:
+        row = self.lista.currentRow() + delta
+        if 0 <= row < self.lista.count():
+            self.lista.setCurrentRow(row)
+
+    def _nav(self) -> None:
+        row, n = self.lista.currentRow(), self.lista.count()
+        self.btn_prev.setEnabled(n > 0 and row > 0)
+        self.btn_next.setEnabled(n > 0 and row < n - 1)

@@ -1,0 +1,358 @@
+# SPDX-License-Identifier: MIT
+"""Pestaña «Karnaugh y síntesis» del laboratorio digital (DL-2).
+
+Vista pura sobre ``application.digital_lab``:
+
+- escribe la función (expresión, ``F(A,B,C) = …`` o ``Σm(…) + d(…)``), elige agrupar
+  unos (SOP) o ceros (POS) y el criterio de coste, y pulsa «Resolver»: se dibuja el
+  mapa con los grupos de la solución en colores, todas las soluciones mínimas y la
+  explicación de Quine-McCluskey + Petrick;
+- «Tus grupos»: el alumno escribe sus grupos (``0,1,4,5; 3,7``) y recibe el
+  diagnóstico de cada uno;
+- «Síntesis»: AND-OR, OR-AND, solo NAND o solo NOR, con fan-in opcional; la red se
+  puede abrir en el editor de circuito (señal ``abrir_en_editor``);
+- «Multisalida»: varias funciones con términos compartidos.
+
+Los errores de lectura van a la línea de estado, en español, sin ventanas emergentes.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QBrush, QColor, QFontDatabase
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from academic_core.application import digital_lab
+from academic_core.errors import AcademicCoreError
+from academic_core.ui.theme import current_tokens
+
+LETRAS = "abcdefghijklmnopqrstuvwxyz"
+
+
+def _msg(exc: AcademicCoreError) -> str:
+    return exc.message.split(": ", 1)[-1]
+
+
+class DigitalKarnaughView(QWidget):
+    abrir_en_editor = Signal(object)   # DigitalDesign
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.vista: digital_lab.KarnaughVista | None = None
+        self.sint: digital_lab.SintesisVista | None = None
+        mono = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+
+        self.entrada = QLineEdit()
+        self.entrada.setPlaceholderText("F(A,B,C,D) = Σm(4,8,10,11,12,15) + d(9,14)   o una expresión")
+        self.entrada.setAccessibleName("Función para el mapa de Karnaugh")
+        self.forma = QComboBox()
+        for k, label in digital_lab.FORMAS:
+            self.forma.addItem(label, k)
+        self.forma.setAccessibleName("Agrupar unos o ceros")
+        self.criterio = QComboBox()
+        for k, label in digital_lab.CRITERIOS_VISTA:
+            self.criterio.addItem(label, k)
+        self.criterio.setAccessibleName("Criterio de coste")
+        self.not_gratis = QCheckBox("NOT gratis")
+        self.not_gratis.setChecked(True)
+        self.not_gratis.setToolTip("Si se desmarca, cada variable negada cuesta un inversor")
+        self.btn = QPushButton("Resolver")
+        self.btn.setAccessibleName("Resolver con Karnaugh y Quine-McCluskey")
+        top = QHBoxLayout()
+        top.addWidget(self.entrada, 1)
+        self.btn_por_que = QPushButton("Muéstrame por qué")
+        self.btn_por_que.setToolTip("Grupos del mapa y tabulación de Quine-McCluskey desde sus "
+                                    "trazas E0, con sus comprobaciones")
+        for w in (self.forma, self.criterio, self.not_gratis, self.btn, self.btn_por_que):
+            top.addWidget(w)
+
+        self.sello = QLabel("")
+        self.sello.setWordWrap(True)
+        self.sello.setAccessibleName("Sello del resultado")
+        self.estado = QLabel("")
+        self.estado.setWordWrap(True)
+        self.estado.setAccessibleName("Mensajes")
+
+        self.tabla = QTableWidget()
+        self.tabla.setAccessibleName("Mapa de Karnaugh")
+        self.tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.tabla.setSelectionMode(QTableWidget.SelectionMode.MultiSelection)
+        self.tabla.setToolTip("Selecciona celdas y pulsa «Añadir selección como grupo»")
+        self.solucion = QComboBox()
+        self.solucion.setAccessibleName("Solución mínima mostrada")
+        self.detalle = QPlainTextEdit()
+        self.detalle.setReadOnly(True)
+        self.detalle.setFont(mono)
+        self.detalle.setAccessibleName("Explicación paso a paso")
+        izq = QVBoxLayout()
+        izq.addWidget(self.tabla, 1)
+        izq.addWidget(self.solucion)
+        centro = QHBoxLayout()
+        centro.addLayout(izq, 2)
+        centro.addWidget(self.detalle, 3)
+
+        # -- tus grupos -----------------------------------------------------------------
+        self.grupos = QLineEdit()
+        self.grupos.setPlaceholderText("Tus grupos: celdas separadas por comas, grupos por «;»")
+        self.grupos.setAccessibleName("Tus grupos")
+        self.btn_revisar = QPushButton("Revisar mis grupos")
+        self.btn_anadir = QPushButton("Añadir selección como grupo")
+        self.btn_anadir.setAccessibleName("Añadir las celdas seleccionadas del mapa como grupo")
+        self.btn_limpiar = QPushButton("Borrar grupos")
+        self.veredicto = QLabel("")
+        self.veredicto.setWordWrap(True)
+        self.veredicto.setAccessibleName("Diagnóstico de tus grupos")
+        caja_g = QWidget()
+        lg = QVBoxLayout(caja_g)
+        fila_g = QHBoxLayout()
+        fila_g.addWidget(self.grupos, 1)
+        fila_g.addWidget(self.btn_anadir)
+        fila_g.addWidget(self.btn_limpiar)
+        fila_g.addWidget(self.btn_revisar)
+        lg.addLayout(fila_g)
+        lg.addWidget(self.veredicto)
+
+        # -- síntesis -------------------------------------------------------------------
+        self.objetivo = QComboBox()
+        for k, label in digital_lab.SINTESIS:
+            self.objetivo.addItem(label, k)
+        self.objetivo.setAccessibleName("Tipo de síntesis")
+        self.fan_in = QSpinBox()
+        self.fan_in.setRange(0, 8)
+        self.fan_in.setSpecialValueText("sin límite")
+        self.fan_in.setPrefix("fan-in ")
+        self.fan_in.setAccessibleName("Fan-in máximo")
+        self.btn_sint = QPushButton("Sintetizar")
+        self.btn_editor = QPushButton("Abrir en el editor")
+        self.btn_editor.setEnabled(False)
+        self.sint_txt = QPlainTextEdit()
+        self.sint_txt.setReadOnly(True)
+        self.sint_txt.setFont(mono)
+        self.sint_txt.setAccessibleName("Síntesis paso a paso")
+        caja_s = QWidget()
+        ls = QVBoxLayout(caja_s)
+        fila_s = QHBoxLayout()
+        for w in (self.objetivo, self.fan_in, self.btn_sint, self.btn_editor):
+            fila_s.addWidget(w)
+        fila_s.addStretch(1)
+        ls.addLayout(fila_s)
+        ls.addWidget(self.sint_txt, 1)
+
+        # -- multisalida ----------------------------------------------------------------
+        self.multi_in = QPlainTextEdit()
+        self.multi_in.setPlaceholderText("Una función por línea, mismas variables:\n"
+                                         "S(A,B,C) = Σm(1,2,4,7)\nC(A,B,C) = Σm(3,5,6,7)")
+        self.multi_in.setAccessibleName("Funciones de la multisalida")
+        self.btn_multi = QPushButton("Minimizar juntas")
+        self.multi_out = QPlainTextEdit()
+        self.multi_out.setReadOnly(True)
+        self.multi_out.setFont(mono)
+        self.multi_out.setAccessibleName("Resultado multisalida")
+        caja_m = QWidget()
+        lm = QVBoxLayout(caja_m)
+        lm.addWidget(self.multi_in)
+        lm.addWidget(self.btn_multi)
+        lm.addWidget(self.multi_out, 1)
+
+        # -- otras realizaciones (§5.6) y Espresso (§5.5) ---------------------------------
+        self.real_tipo = QComboBox()
+        for k, label in digital_lab.REALIZACIONES:
+            self.real_tipo.addItem(label, k)
+        self.real_tipo.setAccessibleName("Tipo de realización")
+        self.real_sel = QLineEdit()
+        self.real_sel.setPlaceholderText("Selección del multiplexor, p. ej. A,B (vacío: todas menos la última)")
+        self.real_sel.setAccessibleName("Variables de selección del multiplexor")
+        self.btn_real = QPushButton("Calcular")
+        self.real_txt = QPlainTextEdit()
+        self.real_txt.setReadOnly(True)
+        self.real_txt.setFont(mono)
+        self.real_txt.setAccessibleName("Realización explicada")
+        caja_r = QWidget()
+        lr = QVBoxLayout(caja_r)
+        fila_r = QHBoxLayout()
+        fila_r.addWidget(self.real_tipo)
+        fila_r.addWidget(self.real_sel, 1)
+        fila_r.addWidget(self.btn_real)
+        lr.addLayout(fila_r)
+        lr.addWidget(self.real_txt, 1)
+
+        self.abajo = QTabWidget()
+        self.abajo.addTab(caja_g, "Tus grupos")
+        self.abajo.addTab(caja_s, "Síntesis")
+        self.abajo.addTab(caja_m, "Multisalida")
+        self.abajo.addTab(caja_r, "Otras realizaciones")
+        caja = QGroupBox()
+        QVBoxLayout(caja).addWidget(self.abajo)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(top)
+        layout.addWidget(self.sello)
+        layout.addWidget(self.estado)
+        layout.addLayout(centro, 2)
+        layout.addWidget(caja, 1)
+
+        self.btn.clicked.connect(self.resolver)
+        self.btn_por_que.clicked.connect(self.por_que)
+        self.entrada.returnPressed.connect(self.resolver)
+        self.solucion.currentIndexChanged.connect(self._mostrar)
+        self.btn_revisar.clicked.connect(self.revisar)
+        self.btn_sint.clicked.connect(self.sintetizar)
+        self.btn_editor.clicked.connect(self._al_editor)
+        self.btn_multi.clicked.connect(self.minimizar_juntas)
+        self.btn_anadir.clicked.connect(self.anadir_seleccion)
+        self.btn_limpiar.clicked.connect(self.grupos.clear)
+        self.btn_real.clicked.connect(self.calcular_realizacion)
+
+    # -- acciones ------------------------------------------------------------------------
+    def resolver(self) -> None:
+        try:
+            v = digital_lab.karnaugh(self.entrada.text(), self.forma.currentData(),
+                                     self.criterio.currentData(), self.not_gratis.isChecked())
+        except AcademicCoreError as exc:
+            self.vista = None
+            self.sello.setText("")
+            self.estado.setText(_msg(exc))
+            self.tabla.clear()
+            self.tabla.setRowCount(0)
+            self.tabla.setColumnCount(0)
+            self.solucion.clear()
+            self.detalle.clear()
+            return
+        self.vista = v
+        self.sello.setText(v.sello)
+        self.estado.setText(" ".join(v.avisos))
+        self.solucion.blockSignals(True)
+        self.solucion.clear()
+        for i, s in enumerate(v.soluciones, 1):
+            self.solucion.addItem(f"Solución {i}: F = {s}")
+        self.solucion.blockSignals(False)
+        self._mostrar(0)
+
+    def por_que(self) -> str:
+        """«Muéstrame por qué» (DL-7): trazas E0 del mapa y de Quine-McCluskey."""
+        try:
+            partes = [digital_lab.por_que(q, self.entrada.text(), self.forma.currentData(),
+                                          criterio=self.criterio.currentData()).texto
+                      for q in ("karnaugh", "qm")]
+            texto = "— Mapa de Karnaugh —\n" + partes[0] + "\n\n— Quine-McCluskey —\n" + partes[1]
+        except AcademicCoreError as exc:
+            texto = "✘ " + _msg(exc)
+        self.detalle.setPlainText(texto)
+        return texto
+
+    def _mostrar(self, idx: int) -> None:
+        v = self.vista
+        if v is None or not 0 <= idx < len(v.soluciones):
+            return
+        imps = v.resultado.soluciones[idx].implicantes
+        self._pintar(v.mapa, imps)
+        self.detalle.setPlainText("\n".join(v.grupos[idx]) + "\n\n" + v.explicacion)
+
+    def _pintar(self, m, imps) -> None:
+        t = self.tabla
+        t.clear()
+        t.setRowCount(m.submapas * m.filas)
+        t.setColumnCount(m.columnas)
+        t.setHorizontalHeaderLabels([f"{''.join(m.vars_col)}={e}" for e in m.etiquetas_col()])
+        vh = []
+        for s in range(m.submapas):
+            pre = f"{m.etiqueta_sub(s)} · " if m.k_sub else ""
+            vh += [f"{pre}{''.join(m.vars_fil)}={e}" for e in m.etiquetas_fil()]
+        t.setVerticalHeaderLabels(vh)
+        for s in range(m.submapas):
+            for f in range(m.filas):
+                for c in range(m.columnas):
+                    i = m.indice(s, f, c)
+                    gs = [k for k, p in enumerate(imps) if p.cubre(i)]
+                    item = QTableWidgetItem(f"{m.valores[i]} {''.join(LETRAS[k] for k in gs)}".strip())
+                    item.setToolTip(f"celda {i}")
+                    if gs:   # color de serie del tema, translúcido; el texto sigue con tinta
+                        tk = current_tokens()
+                        fondo = QColor(tk.series[gs[0] % len(tk.series)])
+                        fondo.setAlpha(70)
+                        item.setBackground(QBrush(fondo))
+                        item.setForeground(QBrush(QColor(tk.ink)))
+                    t.setItem(s * m.filas + f, c, item)
+        t.resizeColumnsToContents()
+
+    def revisar(self) -> None:
+        try:
+            r = digital_lab.revisar(self.entrada.text(), self.grupos.text(),
+                                    self.forma.currentData(), self.criterio.currentData())
+        except AcademicCoreError as exc:
+            self.veredicto.setText("✘ " + _msg(exc))
+            return
+        lineas = []
+        for d in r.grupos:
+            estado = "✔" if d.valido and not d.mensajes else ("⚠" if d.valido else "✘")
+            detalle = "; ".join(d.mensajes) or "correcto"
+            lineas.append(f"{estado} Grupo {d.numero} ({', '.join(map(str, d.celdas))}): {detalle}")
+        lineas += list(r.mensajes)
+        self.veredicto.setText("\n".join(lineas))
+
+    def sintetizar(self) -> None:
+        fan = self.fan_in.value() or None
+        try:
+            s = digital_lab.sintesis(self.entrada.text(), self.objetivo.currentData(), fan,
+                                     self.criterio.currentData())
+        except AcademicCoreError as exc:
+            self.sint = None
+            self.btn_editor.setEnabled(False)
+            self.sint_txt.setPlainText("✘ " + _msg(exc))
+            return
+        self.sint = s
+        self.sint_txt.setPlainText(s.explicacion + ("\n" + "\n".join(s.avisos) if s.avisos and
+                                                     s.avisos[-1] not in s.explicacion else ""))
+        self.btn_editor.setEnabled(s.diseno is not None)
+
+    def _al_editor(self) -> None:
+        if self.sint is not None and self.sint.diseno is not None:
+            self.abrir_en_editor.emit(self.sint.diseno)
+
+    def minimizar_juntas(self) -> None:
+        try:
+            self.multi_out.setPlainText(digital_lab.multisalida(self.multi_in.toPlainText()))
+        except AcademicCoreError as exc:
+            self.multi_out.setPlainText("✘ " + _msg(exc))
+
+    def celdas_seleccionadas(self) -> list[int]:
+        out = []
+        for it in self.tabla.selectedItems():
+            tip = it.toolTip()
+            if tip.startswith("celda "):
+                out.append(int(tip.split()[1]))
+        return sorted(out)
+
+    def anadir_seleccion(self) -> None:
+        """Las celdas seleccionadas con el ratón pasan a ser un grupo de «Tus grupos»."""
+        cs = self.celdas_seleccionadas()
+        if not cs:
+            self.veredicto.setText("Selecciona antes algunas celdas del mapa.")
+            return
+        actual = self.grupos.text().strip()
+        nuevo = ",".join(map(str, cs))
+        self.grupos.setText(f"{actual}; {nuevo}" if actual else nuevo)
+        self.tabla.clearSelection()
+
+    def calcular_realizacion(self) -> None:
+        try:
+            self.real_txt.setPlainText(digital_lab.realizacion(
+                self.entrada.text(), self.real_tipo.currentData(), self.real_sel.text()))
+        except AcademicCoreError as exc:
+            self.real_txt.setPlainText("✘ " + _msg(exc))
+

@@ -30,13 +30,29 @@ shown for it.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QThreadPool, Qt
+from PySide6.QtCore import Qt, QThreadPool
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QPushButton, QTableWidget, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget,
+    QAbstractItemView,
+    QComboBox,
+    QFileDialog,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
 
-from academic_core.application.digital_service import EDGES, MAX_TRACE_FILE_BYTES, AnalyzerRequest
+from academic_core.application.digital_service import (
+    EDGES,
+    MAX_TRACE_FILE_BYTES,
+    AnalyzerRequest,
+)
 from academic_core.application.explain_service import transition_explanation
 from academic_core.ui.errors import show_ui_error, show_value
 from academic_core.ui.state import UiState
@@ -66,6 +82,7 @@ class LogicAnalyzerPanel(QWidget):
         self.state = UiState.IDLE
         self.pool = QThreadPool(self)
         from PySide6.QtWidgets import QSplitter
+
         from academic_core.ui.workspace import PageHeader, Panel
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -221,6 +238,34 @@ class LogicAnalyzerPanel(QWidget):
         self.tabs = Tabs()
         self.tabs.addTab(main, "Captura")
         self.tabs.addTab(self.editor, "Editor de circuito")
+        from academic_core.ui.digital_truth_view import DigitalTruthTableView
+        self.truth = DigitalTruthTableView(diseno=lambda: self.editor.canvas.design)
+        self.tabs.addTab(self.truth, "Tabla de verdad")
+        from academic_core.ui.digital_boolean_view import DigitalBooleanView
+        self.algebra = DigitalBooleanView()
+        self.tabs.addTab(self.algebra, "Álgebra")
+        from academic_core.ui.digital_karnaugh_view import DigitalKarnaughView
+        self.karnaugh = DigitalKarnaughView()
+        self.karnaugh.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.karnaugh, "Karnaugh y síntesis")
+        from academic_core.ui.digital_check_view import DigitalCheckView
+        self.check = DigitalCheckView(diseno=lambda: self.editor.canvas.design)
+        self.tabs.addTab(self.check, "Comprobación")
+        from academic_core.ui.digital_step_view import DigitalStepView
+        self.pasos = DigitalStepView(diseno=lambda: self.editor.canvas.design,
+                                     resaltar=lambda ids: self.editor.canvas.resaltar(ids))
+        self.tabs.addTab(self.pasos, "Paso a paso")
+        self.check.por_que_simulacion.connect(self._por_que_simulacion)
+        self.check.contraejemplo.connect(self._ver_contraejemplo)
+        from academic_core.ui.digital_calc_view import DigitalCalcView
+        self.calc = DigitalCalcView(diseno=lambda: self.editor.canvas.design)
+        self.calc.enviar_bits.connect(self._bits_al_circuito)
+        self.calc.enviar_expr.connect(self._expr_al_algebra)
+        self.tabs.addTab(self.calc, "Calculadoras")
+        from academic_core.ui.digital_seq_view import DigitalSeqView
+        self.secuencial = DigitalSeqView(diseno=lambda: self.editor.canvas.design)
+        self.secuencial.abrir_en_editor.connect(self._abrir_sintesis)
+        self.tabs.addTab(self.secuencial, "Secuencial")
         layout.addWidget(self.tabs, 1)
         self._request = None  # request of the shown capture (None for a loaded file)
         self._trace = None  # cached pedagogical ExecutionTrace of that capture
@@ -242,6 +287,42 @@ class LogicAnalyzerPanel(QWidget):
             self.demo.addItem(info.title, info.key)
             self.demo.setItemData(self.demo.count() - 1, info.description, Qt.ItemDataRole.ToolTipRole)
         self.demo.blockSignals(False)
+
+    def _por_que_simulacion(self, retardo: str, modelo: str, tcd: str, hasta: str) -> None:
+        """DL-7: «Muéstrame por qué» de la simulación con retardos → pestaña «Paso a paso»."""
+        self.pasos.desde_simulacion(retardo, modelo, tcd, hasta)
+        self.tabs.setCurrentWidget(self.pasos)
+
+    def _ver_contraejemplo(self, entradas: dict, ids: list) -> None:
+        """DL-7: el contraejemplo de la equivalencia, en el modo en vivo del editor y resaltado."""
+        c = self.editor.canvas
+        c.live_inputs.update(entradas)
+        if self.editor.btn_live.isChecked():
+            c.set_live(True)
+        else:
+            self.editor.btn_live.setChecked(True)
+        c.flush_drc()                     # valores en vivo ya, sin esperar al DRC aplazado
+        c.resaltar(ids)
+        self.tabs.setCurrentWidget(self.editor)
+
+    def _abrir_sintesis(self, design) -> None:
+        """La red sintetizada (DL-2) pasa al editor de circuito, que queda visible."""
+        self.editor.canvas.set_design(design)
+        self.tabs.setCurrentWidget(self.editor)
+
+    def _bits_al_circuito(self, bits: str) -> None:
+        """DL-6: un resultado en bits pasa al editor como entrada con ese patrón de estímulo."""
+        c = self.editor.canvas
+        x = 1 + 4 * sum(1 for e in c.design.elements.values() if e["type"] == "INPUT")
+        eid = c.place("INPUT", 1, x)
+        if eid:
+            c._do("Patrón desde la calculadora", c.design.set_stimulus, eid, mode="pattern",
+                  states=bits.replace("0", "L").replace("1", "H"))
+        self.tabs.setCurrentWidget(self.editor)
+
+    def _expr_al_algebra(self, expr: str) -> None:
+        self.algebra.entrada.setText(expr)
+        self.tabs.setCurrentWidget(self.algebra)
 
     def _design_applied(self, key: str) -> None:
         self._fill_demos()

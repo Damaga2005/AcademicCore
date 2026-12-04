@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: MIT
+"""Lo común de las calculadoras de DL-6 (§10): resultado con pasos, sello y entradas.
+
+Toda calculadora devuelve un :class:`Resultado`: el valor (texto listo para copiar), los
+**pasos** (cómo se llega, uno por línea), la **verificación por un método alternativo**
+(§10: «verificación por método alternativo») y datos estructurados para la interfaz y las
+pruebas. Exactitud: enteros y ``Fraction``; nunca ``float`` (el paquete lo prohíbe).
+
+Sellos (mismo lenguaje que §11.4 y ``MATH_LAB`` §5.9): ``✔ Verificado (método)`` si el
+segundo camino da lo mismo, ``✘ Discrepa`` si no. Un resultado sin segundo camino lo dice
+(``sin verificación independiente``): nunca se presenta como verificado.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
+
+from academic_core.errors import ValidationError
+
+DIGITOS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+MAX_BITS = 256            # anchura máxima de palabra en las calculadoras de enteros
+MAX_CIFRAS = 4096
+
+
+def error(msg: str) -> ValidationError:
+    return ValidationError(f"INVALID_CALC: {msg}")
+
+
+@dataclass
+class Resultado:
+    titulo: str
+    valor: str
+    pasos: list[str] = field(default_factory=list)
+    verificado: bool | None = None          # None: sin segundo camino
+    metodo: str = ""                        # cómo se verificó
+    datos: dict = field(default_factory=dict)
+    avisos: list[str] = field(default_factory=list)
+
+    @property
+    def sello(self) -> str:
+        if self.verificado is None:
+            return "· Sin verificación independiente"
+        return f"✔ Verificado ({self.metodo})" if self.verificado else f"✘ Discrepa ({self.metodo})"
+
+    def texto(self) -> str:
+        partes = [f"{self.titulo}: {self.valor}", self.sello]
+        if self.avisos:
+            partes += [f"Aviso: {a}" for a in self.avisos]
+        if self.pasos:
+            partes.append("Pasos:")
+            partes += [f"  {p}" for p in self.pasos]
+        return "\n".join(partes)
+
+
+def verificar(res: Resultado, ok: bool, metodo: str) -> Resultado:
+    res.verificado = bool(ok)
+    res.metodo = metodo
+    return res
+
+
+def entero(x, que: str = "el número", lo: int | None = None, hi: int | None = None) -> int:
+    if isinstance(x, bool):
+        raise error(f"{que} debe ser un entero")
+    if isinstance(x, int):
+        v = x
+    else:
+        s = str(x).strip().replace("_", "")
+        try:
+            v = int(s, 0) if s.lower().startswith(("0x", "0b", "0o", "-0x", "-0b", "-0o")) else int(s)
+        except ValueError:
+            raise error(f"{que}: «{x}» no es un entero") from None
+    if lo is not None and v < lo:
+        raise error(f"{que} debe ser ≥ {lo}")
+    if hi is not None and v > hi:
+        raise error(f"{que} debe ser ≤ {hi}")
+    return v
+
+
+def racional(x, que: str = "el número") -> Fraction:
+    """Decimal exacto («0.1» es 1/10, no el doble más cercano), entero o fracción «a/b»."""
+    if isinstance(x, Fraction):
+        return x
+    if isinstance(x, int) and not isinstance(x, bool):
+        return Fraction(x)
+    s = str(x).strip().replace(",", ".").replace("_", "")
+    try:
+        if "/" in s:
+            a, b = s.split("/", 1)
+            return Fraction(int(a), int(b))
+        d = Decimal(s)
+    except (InvalidOperation, ValueError, ZeroDivisionError):
+        raise error(f"{que}: «{x}» no es un número") from None
+    if not d.is_finite():
+        raise error(f"{que}: «{x}» no es un número finito")
+    return Fraction(d)
+
+
+def bits_de(texto: str, que: str = "los bits", ancho: int | None = None) -> list[int]:
+    s = str(texto).replace(" ", "").replace("_", "")
+    if not s or any(c not in "01" for c in s):
+        raise error(f"{que}: escribe solo 0 y 1")
+    if ancho is not None and len(s) != ancho:
+        raise error(f"{que}: hacen falta {ancho} bits, hay {len(s)}")
+    return [int(c) for c in s]
+
+
+def a_bits(v: int, n: int) -> str:
+    """Los ``n`` bits bajos de ``v`` (módulo 2^n), bit de más peso a la izquierda."""
+    return format(v % (1 << n), f"0{n}b") if n else ""
+
+
+def agrupa(bits: str, g: int = 4) -> str:
+    """Agrupa desde la derecha en bloques de ``g`` (``0001 1010``)."""
+    if g <= 0:
+        return bits
+    cab = len(bits) % g
+    trozos = ([bits[:cab]] if cab else []) + [bits[i:i + g] for i in range(cab, len(bits), g)]
+    return " ".join(trozos)
+
+
+__all__ = [
+    "DIGITOS",
+    "MAX_BITS",
+    "MAX_CIFRAS",
+    "Resultado",
+    "a_bits",
+    "agrupa",
+    "bits_de",
+    "entero",
+    "error",
+    "racional",
+    "verificar",
+]

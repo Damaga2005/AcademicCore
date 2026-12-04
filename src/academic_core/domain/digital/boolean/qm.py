@@ -1,0 +1,678 @@
+# SPDX-License-Identifier: MIT
+"""Quine-McCluskey y método de Petrick (DL-2, §5.4): mínimo **certificado**.
+
+Entrada: número de variables, índices de los unos y de los indiferentes (``X``).
+Salida (:class:`ResultadoQM`):
+
+1. **Tabulación** por número de unos; se combinan pares que difieren en un bit y
+   se marca ``✓`` lo combinado. Lo no combinado son los **implicantes primos**.
+2. **Tabla de cobertura** (primos frente a unos; los indiferentes no son
+   columnas). Reducciones, cada una registrada como paso:
+
+   - **esenciales**: la única fila que cubre una columna;
+   - **dominancia de columnas**: si toda fila que cubre ``b`` cubre también ``a``,
+     ``a`` sobra (exacta: no cambia el conjunto de coberturas);
+   - **dominancia de filas**: solo cuando el coste es aditivo por término
+     (``literales``, ``terminos``) y la fila dominada cuesta **estrictamente**
+     más. Con empate de coste no se quita, para no perder soluciones mínimas.
+
+3. **Petrick** sobre lo que queda (el «núcleo cíclico»): producto de sumas,
+   expandido con absorción. Da todas las coberturas irredundantes.
+4. **Todas las soluciones mínimas** según el criterio de coste (§5.4): todas las
+   coberturas con la clave mínima, ordenadas de forma determinista.
+
+Por qué es exacto: con estos costes una cobertura mínima usa solo primos (un
+implicante no primo tiene más literales y las mismas o más variables negadas) y
+es irredundante (quitar un término nunca sube el coste; cada clave incluye un
+componente que crece con cada término). Petrick enumera **todas** las
+coberturas irredundantes del núcleo, y las reducciones aplicadas no eliminan
+ninguna cobertura de coste mínimo. Si se supera un tope (``MAX_PETRICK``), el
+resultado se marca **no certificado** (falla cerrado) y se da una cobertura
+voraz verificada.
+
+Producto de sumas (``forma="pos"``): se minimizan los **ceros** (la función
+complementada) y cada implicante se lee como suma con las variables negadas
+donde el bit vale 1, igual que un maxitérmino.
+
+Multisalida (§4.9): :func:`qm_multisalida`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from itertools import combinations, product
+
+from academic_core.domain.digital.boolean.expr import (
+    BoolExpr,
+    Const,
+    Not,
+    Var,
+    and_,
+    or_,
+    to_text,
+)
+from academic_core.errors import ValidationError
+
+MAX_VARIABLES_QM = 12
+MAX_PRIMOS = 4000
+MAX_PETRICK = 20000          # productos vivos durante la expansión de Petrick
+MAX_COMBINACIONES = 200000   # multisalida: combinaciones de coberturas por salida
+MAX_SALIDAS = 4
+
+CRITERIOS = {
+    "literales": "mínimo de literales (desempate: términos)",
+    "terminos": "mínimo de términos (desempate: literales)",
+    "puertas": "mínimo de puertas (desempate: entradas)",
+    "entradas": "mínimo de entradas de puerta (desempate: puertas)",
+    "ponderado": "mínimo de puertas + entradas",
+}
+_ADITIVOS = ("literales", "terminos")
+FORMAS = ("sop", "pos")
+
+
+def _bad(msg: str) -> ValidationError:
+    return ValidationError(f"INVALID_FUNCTION: {msg}")
+
+
+def _pop(x: int) -> int:
+    return x.bit_count()
+
+
+# -- implicantes -----------------------------------------------------------------------
+
+@dataclass(frozen=True, order=True)
+class Implicante:
+    """Cubo: ``valor`` son los bits fijos (0 en las posiciones con guion)."""
+
+    n: int
+    valor: int
+    guiones: int
+
+    def cubre(self, m: int) -> bool:
+        return (m & ~self.guiones) == self.valor
+
+    def contiene(self, otro: Implicante) -> bool:
+        return (otro.guiones | self.guiones) == self.guiones and self.cubre(otro.valor)
+
+    def minterminos(self) -> tuple[int, ...]:
+        out, s = [], self.guiones
+        while True:
+            out.append(self.valor | s)
+            if s == 0:
+                break
+            s = (s - 1) & self.guiones
+        return tuple(sorted(out))
+
+    @property
+    def literales(self) -> int:
+        return self.n - _pop(self.guiones)
+
+    @property
+    def patron(self) -> str:
+        """``1-0-``: variable de más peso a la izquierda."""
+        out = []
+        for k in range(self.n):
+            bit = 1 << (self.n - 1 - k)
+            out.append("-" if self.guiones & bit else ("1" if self.valor & bit else "0"))
+        return "".join(out)
+
+    def literales_de(self, nombres: Sequence[str], forma: str = "sop"
+                     ) -> tuple[tuple[str, bool], ...]:
+        """(variable, negada) de cada literal, en el orden de ``nombres``."""
+        out = []
+        for k, v in enumerate(nombres):
+            bit = 1 << (self.n - 1 - k)
+            if self.guiones & bit:
+                continue
+            uno = bool(self.valor & bit)
+            out.append((v, (not uno) if forma == "sop" else uno))
+        return tuple(out)
+
+    def negadas(self, forma: str = "sop") -> int:
+        """Máscara de las variables que aparecen negadas."""
+        fijos = ~self.guiones & ((1 << self.n) - 1)
+        return fijos & ~self.valor if forma == "sop" else fijos & self.valor
+
+    def expr(self, nombres: Sequence[str], forma: str = "sop") -> BoolExpr:
+        lits = [Not(Var(v)) if neg else Var(v) for v, neg in self.literales_de(nombres, forma)]
+        return and_(*lits) if forma == "sop" else or_(*lits)
+
+    def eliminadas(self, nombres: Sequence[str]) -> tuple[str, ...]:
+        return tuple(v for k, v in enumerate(nombres) if self.guiones & (1 << (self.n - 1 - k)))
+
+
+def implicante_de_celdas(n: int, celdas: Iterable[int]) -> Implicante | None:
+    """El cubo que forman exactamente esas celdas, o ``None`` si no forman uno."""
+    cs = set(celdas)
+    if not cs:
+        return None
+    y, o = (1 << n) - 1, 0
+    for c in cs:
+        y &= c
+        o |= c
+    g = y ^ o
+    imp = Implicante(n, y, g)
+    return imp if len(cs) == 1 << _pop(g) and all(imp.cubre(c) for c in cs) else None
+
+
+# -- coste -----------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class CosteQM:
+    terminos: int
+    literales: int
+    puertas: int
+    entradas: int
+    nots: int
+
+    def clave(self, criterio: str) -> tuple[int, ...]:
+        if criterio == "literales":
+            return (self.literales, self.terminos)
+        if criterio == "terminos":
+            return (self.terminos, self.literales)
+        if criterio == "puertas":
+            return (self.puertas, self.entradas, self.literales)
+        if criterio == "entradas":
+            return (self.entradas, self.puertas, self.literales)
+        return (self.puertas + self.entradas, self.literales)
+
+    def texto(self) -> str:
+        s = (f"{self.terminos} términos, {self.literales} literales, {self.puertas} puertas, "
+             f"{self.entradas} entradas")
+        return s + (f" (incluye {self.nots} NOT)" if self.nots else "")
+
+
+def coste_de(imps: Iterable[Implicante], forma: str = "sop", not_gratis: bool = True) -> CosteQM:
+    """Coste de una realización a dos niveles (AND-OR para SOP, OR-AND para POS).
+
+    Puertas del primer nivel: un término de 2 o más literales; los de 1 literal van
+    directos al segundo nivel. Segundo nivel: una puerta si hay 2 o más términos.
+    Con ``not_gratis=False`` se cuenta un NOT por variable que aparezca negada.
+    """
+    imps = list(imps)
+    t = len(imps)
+    lits = sum(i.literales for i in imps)
+    anchos = [i for i in imps if i.literales >= 2]
+    neg = 0
+    for i in imps:
+        neg |= i.negadas(forma)
+    nots = 0 if not_gratis else _pop(neg)
+    puertas = len(anchos) + (1 if t >= 2 else 0) + nots
+    entradas = sum(i.literales for i in anchos) + (t if t >= 2 else 0) + nots
+    return CosteQM(t, lits, puertas, entradas, nots)
+
+
+# -- tabulación ------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class FilaTabulacion:
+    imp: Implicante
+    minterminos: tuple[int, ...]
+    combinado: bool
+
+
+@dataclass(frozen=True)
+class Columna:
+    """Una columna de la tabulación: grupos por número de unos."""
+
+    numero: int
+    grupos: tuple[tuple[int, tuple[FilaTabulacion, ...]], ...]
+
+
+def _tabular(n: int, iniciales: Sequence[int]) -> tuple[list[Columna], list[Implicante]]:
+    actual = {Implicante(n, m, 0) for m in iniciales}
+    columnas: list[Columna] = []
+    primos: list[Implicante] = []
+    k = 0
+    while actual:
+        combinados: set[Implicante] = set()
+        nuevos: set[Implicante] = set()
+        por_clave: dict[tuple[int, int], list[Implicante]] = {}
+        for imp in actual:
+            por_clave.setdefault((imp.guiones, _pop(imp.valor)), []).append(imp)
+        for (g, u), lista in por_clave.items():
+            vecinos = por_clave.get((g, u + 1), ())
+            if not vecinos:
+                continue
+            arriba = {v.valor: v for v in vecinos}
+            for a in lista:
+                for b_bit in range(n):
+                    bit = 1 << b_bit
+                    if a.valor & bit or g & bit:
+                        continue
+                    b = arriba.get(a.valor | bit)
+                    if b is not None:
+                        nuevos.add(Implicante(n, a.valor, g | bit))
+                        combinados.add(a)
+                        combinados.add(b)
+        grupos: dict[int, list[FilaTabulacion]] = {}
+        for imp in sorted(actual, key=lambda i: (i.minterminos(), i.guiones)):
+            grupos.setdefault(_pop(imp.valor), []).append(
+                FilaTabulacion(imp, imp.minterminos(), imp in combinados))
+            if imp not in combinados:
+                primos.append(imp)
+        columnas.append(Columna(k + 1, tuple((u, tuple(f)) for u, f in sorted(grupos.items()))))
+        if len(primos) > MAX_PRIMOS:
+            raise _bad(f"más de {MAX_PRIMOS} implicantes primos: demasiado grande para "
+                       "Quine-McCluskey exacto")
+        actual = nuevos
+        k += 1
+    return columnas, primos
+
+
+# -- resultado -------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Solucion:
+    implicantes: tuple[Implicante, ...]
+    coste: CosteQM
+    expr: BoolExpr
+    indiferentes_a_1: tuple[int, ...]   # indiferentes que la solución toma como 1
+
+    def texto(self) -> str:
+        return to_text(self.expr)
+
+
+@dataclass(frozen=True)
+class ResultadoQM:
+    n: int
+    nombres: tuple[str, ...]
+    forma: str
+    unos: tuple[int, ...]           # en POS: los ceros de la función
+    indiferentes: tuple[int, ...]
+    criterio: str
+    not_gratis: bool
+    columnas: tuple[Columna, ...]
+    primos: tuple[Implicante, ...]
+    etiquetas: dict = field(compare=False)        # Implicante → «P3»
+    esenciales: tuple[Implicante, ...] = ()
+    pasos: tuple[str, ...] = ()
+    petrick: tuple[str, ...] = ()
+    soluciones: tuple[Solucion, ...] = ()
+    certificado: bool = True
+
+    @property
+    def minima(self) -> Solucion:
+        return self.soluciones[0]
+
+    @property
+    def sello(self) -> str:
+        if self.certificado:
+            k = len(self.soluciones)
+            extra = f"; {k} soluciones mínimas" if k > 1 else ""
+            return f"✔ Mínima certificada (Quine-McCluskey + Petrick, {CRITERIOS[self.criterio]}{extra})"
+        return "✔ Verificada · ⚠ no certificada como mínima (se superó el tope de Petrick)"
+
+    def tabulacion_texto(self) -> str:
+        out = []
+        for col in self.columnas:
+            out.append(f"Columna {col.numero}:")
+            for u, filas in col.grupos:
+                out.append(f"  {u} unos:")
+                for f in filas:
+                    ms = ",".join(str(m) for m in f.minterminos)
+                    out.append(f"    m({ms})  {f.imp.patron}  {'✓' if f.combinado else '← primo'}")
+        return "\n".join(out)
+
+    def tabla_cobertura_texto(self) -> str:
+        cols = [m for m in self.unos]
+        if not cols:
+            return "(no hay unos que cubrir)"
+        w = max(len(str(c)) for c in cols)
+        cab = " " * 14 + " ".join(str(c).rjust(w) for c in cols)
+        out = [cab]
+        for p in self.primos:
+            marca = "*" if p in self.esenciales else " "
+            fila = " ".join(("X" if p.cubre(c) else ".").rjust(w) for c in cols)
+            out.append(f"{marca}{self.etiquetas[p]:<4}{p.patron:<9}{fila}")
+        return "\n".join(out)
+
+    def explicacion(self) -> str:
+        """Bloque «como en un libro de texto»: tabulación, cobertura, Petrick, soluciones."""
+        nombre = "unos" if self.forma == "sop" else "ceros (producto de sumas)"
+        partes = [f"Quine-McCluskey sobre los {nombre}: m({','.join(map(str, self.unos))})"
+                  + (f", indiferentes d({','.join(map(str, self.indiferentes))})"
+                     if self.indiferentes else ""),
+                  "", self.tabulacion_texto(), "",
+                  "Implicantes primos: " + ", ".join(
+                      f"{self.etiquetas[p]} = {to_text(p.expr(self.nombres, self.forma))}"
+                      for p in self.primos),
+                  "", "Tabla de cobertura (* = esencial):", self.tabla_cobertura_texto(), ""]
+        partes += list(self.pasos)
+        if self.petrick:
+            partes += ["", *self.petrick]
+        partes.append("")
+        for i, s in enumerate(self.soluciones, 1):
+            d = (f"; indiferentes tomados como 1: {', '.join(map(str, s.indiferentes_a_1))}"
+                 if self.indiferentes else "")
+            partes.append(f"Solución {i}: F = {s.texto()}   ({s.coste.texto()}{d})")
+        partes.append(self.sello)
+        return "\n".join(partes)
+
+
+def _check(n: int, unos: Iterable[int], indif: Iterable[int]) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_VARIABLES_QM:
+        raise _bad(f"Quine-McCluskey admite de 1 a {MAX_VARIABLES_QM} variables")
+    u, d = tuple(sorted(set(unos))), tuple(sorted(set(indif)))
+    for x in u + d:
+        if not isinstance(x, int) or not 0 <= x < (1 << n):
+            raise _bad(f"índice de fila fuera de rango: {x!r}")
+    if set(u) & set(d):
+        raise _bad("un índice no puede ser a la vez 1 e indiferente: "
+                   + ", ".join(map(str, sorted(set(u) & set(d)))))
+    return u, d
+
+
+def _petrick(columnas: dict[int, frozenset], etiqueta) -> tuple[list[frozenset], list[str], bool]:
+    """Expansión de Petrick con absorción. Devuelve (productos, texto, completo)."""
+    clausulas = sorted({c for c in columnas.values()}, key=lambda c: (len(c), sorted(map(etiqueta, c))))
+    texto = ["Método de Petrick sobre el núcleo cíclico:",
+             "P = " + "".join("(" + " + ".join(sorted(map(etiqueta, c))) + ")" for c in clausulas)]
+    productos: set[frozenset] = {frozenset()}
+    for cl in clausulas:
+        nuevo: set[frozenset] = set()
+        for p in productos:
+            if p & cl:
+                nuevo.add(p)
+            else:
+                for r in cl:
+                    nuevo.add(p | {r})
+        # absorción: X + XY = X
+        orden = sorted(nuevo, key=len)
+        vivos: list[frozenset] = []
+        for p in orden:
+            if not any(q <= p for q in vivos):
+                vivos.append(p)
+        productos = set(vivos)
+        if len(productos) > MAX_PETRICK:
+            texto.append(f"Se supera el tope de {MAX_PETRICK} productos: sin certificado.")
+            return [], texto, False
+    lista = sorted(productos, key=lambda p: (len(p), sorted(map(etiqueta, p))))
+    texto.append("P = " + " + ".join("·".join(sorted(map(etiqueta, p))) for p in lista)
+                 + "   (tras multiplicar y absorber)")
+    return lista, texto, True
+
+
+def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
+                    nombres: Sequence[str] | None = None, forma: str = "sop",
+                    criterio: str = "literales", not_gratis: bool = True) -> ResultadoQM:
+    """Mínimo certificado de la función (todas las soluciones mínimas).
+
+    ``unos`` son los índices donde la función vale 1 (también en ``forma="pos"``:
+    los ceros se calculan aquí). Índices con la variable de más peso a la izquierda.
+    """
+    if forma not in FORMAS:
+        raise _bad(f"forma desconocida {forma!r} (sop o pos)")
+    if criterio not in CRITERIOS:
+        raise _bad(f"criterio desconocido {criterio!r}: {', '.join(CRITERIOS)}")
+    u, d = _check(n, unos, indiferentes)
+    nombres = tuple(nombres) if nombres is not None else tuple("ABCDEFGHIJKL"[:n])
+    if len(nombres) != n:
+        raise _bad("hace falta un nombre por variable")
+    if forma == "pos":
+        tom = set(u) | set(d)
+        u = tuple(i for i in range(1 << n) if i not in tom)
+    columnas, primos = _tabular(n, sorted(set(u) | set(d)))
+    primos = sorted(primos, key=lambda p: (p.minterminos(), p.guiones))
+    etiquetas = {p: f"P{i}" for i, p in enumerate(primos, 1)}
+    et = etiquetas.__getitem__
+    pasos: list[str] = []
+    utiles = [p for p in primos if any(p.cubre(m) for m in u)]
+    solo_x = [p for p in primos if p not in utiles]
+    if solo_x:
+        pasos.append("Primos que solo cubren indiferentes (no entran en la tabla): "
+                     + ", ".join(map(et, solo_x)))
+
+    filas: dict[Implicante, set[int]] = {p: {m for m in u if p.cubre(m)} for p in utiles}
+    cols: dict[int, set[Implicante]] = {m: {p for p in utiles if p.cubre(m)} for m in u}
+    elegidos: list[Implicante] = []
+    esenciales: list[Implicante] = []
+    ronda = 0
+
+    def fila_coste(p: Implicante) -> tuple[int, int]:
+        return (p.literales, 1) if criterio == "literales" else (1, p.literales)
+
+    while cols:
+        ronda += 1
+        cambio = False
+        unicos = sorted({next(iter(rs)) for rs in cols.values() if len(rs) == 1},
+                        key=lambda p: et(p))
+        if unicos:
+            cambio = True
+            for p in unicos:
+                cubre = sorted(m for m in cols if p in cols[m])
+                (esenciales if ronda == 1 else elegidos).append(p)
+                tipo = "esencial" if ronda == 1 else "esencial en la tabla reducida"
+                pasos.append(f"{et(p)} = {to_text(p.expr(nombres, forma))} es {tipo}: única fila "
+                             f"de la columna {', '.join(str(m) for m in cubre if len(cols[m]) == 1)}"
+                             f"; cubre {', '.join(map(str, cubre))}")
+                for m in cubre:
+                    for q in cols.pop(m):
+                        filas[q].discard(m)
+                filas.pop(p, None)
+        # dominancia de columnas
+        ms = sorted(cols)
+        quitar = set()
+        for a in ms:
+            for b in ms:
+                if a == b or a in quitar or b in quitar:
+                    continue
+                if cols[b] <= cols[a] and (cols[b] != cols[a] or a > b):
+                    quitar.add(a)
+                    pasos.append(f"Columna {a} dominada por la {b} (toda fila que cubre {b} "
+                                 f"cubre {a}): se quita {a}")
+                    break
+        for a in quitar:
+            for q in cols.pop(a):
+                filas[q].discard(a)
+            cambio = True
+        # filas vacías y dominancia de filas
+        for p in sorted(filas, key=et):
+            if not filas[p]:
+                filas.pop(p)
+                for rs in cols.values():
+                    rs.discard(p)
+        if criterio in _ADITIVOS:
+            ps = sorted(filas, key=et)
+            for j in ps:
+                if j not in filas:
+                    continue
+                for i in ps:
+                    if i == j or i not in filas:
+                        continue
+                    if filas[j] <= filas[i] and fila_coste(j) > fila_coste(i):
+                        pasos.append(f"Fila {et(j)} dominada por {et(i)} (cubre lo mismo o menos "
+                                     f"y cuesta más): se quita {et(j)}")
+                        filas.pop(j)
+                        for rs in cols.values():
+                            rs.discard(j)
+                        cambio = True
+                        break
+        if not cambio:
+            break
+
+    base = esenciales + elegidos
+    petrick_txt: list[str] = []
+    certificado = True
+    if cols:
+        prods, petrick_txt, certificado = _petrick({m: frozenset(rs) for m, rs in cols.items()}, et)
+        if certificado:
+            candidatos = [tuple(base) + tuple(sorted(p, key=et)) for p in prods]
+        else:
+            candidatos = [tuple(base) + tuple(_voraz(cols, filas, fila_coste))]
+    else:
+        candidatos = [tuple(base)]
+
+    def sol(imps: tuple[Implicante, ...]) -> Solucion:
+        imps = tuple(sorted(imps, key=lambda p: (p.minterminos(), p.guiones)))
+        e = or_(*(p.expr(nombres, forma) for p in imps)) if forma == "sop" else \
+            and_(*(p.expr(nombres, forma) for p in imps))
+        if not imps:
+            e = Const(0) if forma == "sop" else Const(1)
+        dset = sorted({x for x in d for p in imps if p.cubre(x)})
+        if forma == "pos":   # en POS un indiferente cubierto por un cero se toma como 0
+            dset = sorted(set(d) - set(dset))
+        return Solucion(imps, coste_de(imps, forma, not_gratis), e, tuple(dset))
+
+    sols = [sol(c) for c in candidatos]
+    best = min(s.coste.clave(criterio) for s in sols)
+    finales = sorted({s.implicantes: s for s in sols if s.coste.clave(criterio) == best}.values(),
+                     key=lambda s: [(p.minterminos(), p.guiones) for p in s.implicantes])
+    for s in finales:   # verificación (falla cerrado si algo no cubre)
+        _verificar(n, u, d, s.implicantes)
+    return ResultadoQM(n, nombres, forma, u, d, criterio, not_gratis, tuple(columnas),
+                       tuple(primos), etiquetas, tuple(esenciales), tuple(pasos),
+                       tuple(petrick_txt), tuple(finales), certificado)
+
+
+def _voraz(cols, filas, fila_coste) -> list[Implicante]:
+    cols = {m: set(rs) for m, rs in cols.items()}
+    out = []
+    while cols:
+        p = max(filas, key=lambda q: (len(filas[q] & set(cols)), [-x for x in fila_coste(q)],
+                                      [-x for x in q.minterminos()]))
+        out.append(p)
+        for m in list(cols):
+            if p in cols[m]:
+                del cols[m]
+    return out
+
+
+def _verificar(n: int, unos: Sequence[int], indif: Sequence[int], imps: Sequence[Implicante]) -> None:
+    """Cada uno cubierto y ningún cero cubierto; si no, error interno (nunca un falso mínimo)."""
+    from academic_core.domain.digital.boolean.canonical import StepVerificationError
+    tom = set(unos) | set(indif)
+    cubiertos = set()
+    for p in imps:
+        ms = p.minterminos()
+        if any(m not in tom for m in ms):
+            raise StepVerificationError("INTERNAL: un implicante cubre un cero")
+        cubiertos.update(ms)
+    if not set(unos) <= cubiertos:
+        raise StepVerificationError("INTERNAL: la cobertura deja unos sin cubrir")
+
+
+def primos_de(n: int, unos: Iterable[int], indiferentes: Iterable[int] = ()) -> tuple[Implicante, ...]:
+    """Todos los implicantes primos (la suma de todos es la forma «lenient»)."""
+    u, d = _check(n, unos, indiferentes)
+    _, ps = _tabular(n, sorted(set(u) | set(d)))
+    return tuple(sorted(ps, key=lambda p: (p.minterminos(), p.guiones)))
+
+
+# -- multisalida (§4.9) ----------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ResultadoMulti:
+    nombres: tuple[str, ...]
+    salidas: tuple[str, ...]
+    filas: tuple[tuple[Implicante, frozenset], ...]       # (cubo, salidas en que es implicante)
+    usados: tuple[tuple[str, tuple[Implicante, ...]], ...]  # salida → términos
+    exprs: tuple[tuple[str, BoolExpr], ...]
+    coste_compartido: tuple[int, int]                     # (puertas, entradas)
+    coste_separado: tuple[int, int]
+    compartidos: tuple[Implicante, ...]
+    certificado: bool
+    not_gratis: bool
+
+    def explicacion(self) -> str:
+        out = ["Quine-McCluskey multisalida: implicantes primos de cada producto de funciones",
+               *(f"  {p.patron}  {to_text(p.expr(self.nombres))}  en {{{', '.join(sorted(t))}}}"
+                 for p, t in self.filas), ""]
+        for s, e in self.exprs:
+            out.append(f"{s} = {to_text(e)}")
+        if self.compartidos:
+            out.append("Términos compartidos: " + ", ".join(
+                to_text(p.expr(self.nombres)) for p in self.compartidos))
+        pc, ec = self.coste_compartido
+        ps, es = self.coste_separado
+        out.append(f"Coste con compartición: {pc} puertas, {ec} entradas; "
+                   f"sin compartir: {ps} puertas, {es} entradas")
+        out.append("✔ Mínimo certificado del modelo (puertas, luego entradas)" if self.certificado
+                   else "⚠ No certificado: se superó el tope de combinaciones")
+        return "\n".join(out)
+
+
+def _coste_multi(asign: Sequence[Sequence[Implicante]], not_gratis: bool) -> tuple[int, int]:
+    distintos = {p for ts in asign for p in ts}
+    anchos = [p for p in distintos if p.literales >= 2]
+    neg = 0
+    for p in distintos:
+        neg |= p.negadas()
+    nots = 0 if not_gratis else _pop(neg)
+    puertas = len(anchos) + sum(1 for ts in asign if len(ts) >= 2) + nots
+    entradas = (sum(p.literales for p in anchos) + sum(len(ts) for ts in asign if len(ts) >= 2)
+                + nots)
+    return puertas, entradas
+
+
+def qm_multisalida(n: int, funciones: Sequence[tuple[str, Iterable[int], Iterable[int]]], *,
+                   nombres: Sequence[str] | None = None,
+                   not_gratis: bool = True) -> ResultadoMulti:
+    """SOP de varias salidas con términos compartidos, mínimo en (puertas, entradas).
+
+    Exacto en este modelo: cada salida usa una cobertura irredundante de sus unos con
+    primos multisalida (primos de los productos de funciones); se enumeran todas las
+    combinaciones y se toma la de menor coste contando una sola vez cada término
+    compartido.
+    """
+    if not 1 <= len(funciones) <= MAX_SALIDAS:
+        raise _bad(f"multisalida: de 1 a {MAX_SALIDAS} funciones")
+    nombres = tuple(nombres) if nombres is not None else tuple("ABCDEFGHIJKL"[:n])
+    salidas = tuple(f[0] for f in funciones)
+    if len(set(salidas)) != len(salidas):
+        raise _bad("nombres de salida repetidos")
+    datos = [_check(n, f[1], f[2]) for f in funciones]
+    k = len(funciones)
+    permitido = [set(u) | set(d) for u, d in datos]
+    cubos: set[Implicante] = set()
+    for r in range(1, k + 1):
+        for S in combinations(range(k), r):
+            allowed = set.intersection(*(permitido[i] for i in S))
+            if not any(m in datos[i][0] for i in S for m in allowed):
+                continue
+            _, ps = _tabular(n, sorted(allowed))
+            cubos.update(ps)
+    filas = []
+    for c in sorted(cubos, key=lambda p: (p.minterminos(), p.guiones)):
+        tag = frozenset(salidas[i] for i in range(k) if set(c.minterminos()) <= permitido[i])
+        filas.append((c, tag))
+    certificado = True
+    opciones: list[list[tuple[Implicante, ...]]] = []
+    for i in range(k):
+        u = datos[i][0]
+        if not u:
+            opciones.append([()])
+            continue
+        cand = [c for c, t in filas if salidas[i] in t and any(c.cubre(m) for m in u)]
+        prods, _, ok = _petrick({m: frozenset(c for c in cand if c.cubre(m)) for m in u}, str)
+        if not ok:
+            certificado = False
+            prods = [frozenset(quine_mccluskey(n, u, datos[i][1]).minima.implicantes)]
+        opciones.append([tuple(sorted(p)) for p in prods])
+    total = 1
+    for o in opciones:
+        total *= len(o)
+    if total > MAX_COMBINACIONES:
+        certificado = False
+        opciones = [sorted(o, key=lambda ts: coste_de(ts).clave("entradas"))[:3] for o in opciones]
+    mejor = min(product(*opciones), key=lambda a: (_coste_multi(a, not_gratis),
+                                                    [[(p.minterminos(), p.guiones) for p in ts]
+                                                     for ts in a]))
+    separados = [quine_mccluskey(n, u, d, criterio="puertas", not_gratis=not_gratis).minima
+                 for u, d in datos]
+    sep = (sum(s.coste.puertas for s in separados), sum(s.coste.entradas for s in separados))
+    usados = tuple((salidas[i], tuple(sorted(mejor[i], key=lambda p: (p.minterminos(), p.guiones))))
+                   for i in range(k))
+    exprs = tuple((s, or_(*(p.expr(nombres) for p in ts)) if ts else Const(0)) for s, ts in usados)
+    for i in range(k):
+        _verificar(n, datos[i][0], datos[i][1], mejor[i])
+    cuenta: dict[Implicante, int] = {}
+    for ts in mejor:
+        for p in ts:
+            cuenta[p] = cuenta.get(p, 0) + 1
+    compartidos = tuple(sorted((p for p, c in cuenta.items() if c > 1 and p.literales >= 2),
+                               key=lambda p: (p.minterminos(), p.guiones)))
+    return ResultadoMulti(nombres, salidas, tuple(filas), usados, exprs,
+                          _coste_multi(mejor, not_gratis), sep, compartidos, certificado,
+                          not_gratis)

@@ -1,0 +1,302 @@
+# Diseño Digital, fase DL-8 (secuencial): matriz de trazabilidad
+
+Fecha: 2026-12-02. Rama: `claude/determined-goldberg-40feca`.
+
+Alcance según `DIGITAL_DESIGN_LAB.md` §19: «Latches, flip-flops, registros, contadores, LFSR,
+memorias, FSM (editor, tabla, minimización, síntesis, equivalencia)», con el detalle de §8.1–§8.4.
+
+**Estado: DL-8 + DL-8b (segundo corte). No certificado: el pipeline «Diseño Digital» de
+GitHub no se ha observado sobre estos commits.** Primer corte: el motor secuencial en
+`src/academic_core/domain/digital/seq/` (funciones puras), con oráculos independientes y 43
+casos oficiales. DL-8b (2026-12-02) añade preset/clear y flanco de bajada, maestro-esclavo D
+de puertas, registros SIPO/PISO/PIPO/universal, contadores asíncronos simulados por eventos,
+ROM/RAM/FIFO, MTBF y cruces de dominio, plantillas, formato de texto de FSM, la traza E0
+`digital.fsm-synthesis`, biestables en el motor ampliado y en el lienzo, y la pestaña
+«Secuencial» (editor de diagramas de estados). 7 casos oficiales más (quiz 2 de 2009). Lo que
+falta está en §4. El motor F8-Q no se toca (`git diff` de `src/academic_core/domain/circuits/`
+vacío).
+
+## 1. Comprobaciones (local, Linux, Python 3.13; sin CI)
+
+| Comando | Resultado |
+|---|---|
+| `PYTHONPATH=src python -m pytest tests/test_dl8_secuencial.py -p no:cacheprovider` | 53 passed |
+| `PYTHONPATH=src python -m pytest tests/test_dl8_validacion_oficial.py -p no:cacheprovider` | 43 passed (43 casos oficiales, §3) |
+| `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py -p no:cacheprovider` | 320 passed, 2 xfailed (las 2 discrepancias de siempre; el catálogo ya incluye los casos de DL-8) |
+| Mutaciones manuales de los seis módulos (`biestables`, `fsm`, `sintesis`, `circuito`, `bloques`, `temporizacion`) | 39 de 39 detectadas tras añadir pruebas (5 sobrevivían, §3) |
+| `ruff check` sobre los ficheros nuevos y tocados | sin hallazgos |
+| Suite amplia (laboratorio digital, E0, F8-Q, interfaz) | ver §5 |
+| DL-8b: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py -p no:cacheprovider` | 79 passed |
+| DL-8b: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6004.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider` | 371 passed, 2 xfailed (50 casos oficiales de DL-8, 7 nuevos) |
+| DL-8b: la lista de pruebas del pipeline `digital.yml`, local | 1497 passed, 2 xfailed (antes de sincronizar el catálogo fallaba `test_catalogo_sincronizado`: es la puerta de la regla 11 y faltaban las 7 filas) |
+| DL-8b: mutaciones manuales (§3 bis) | 34 de 34 detectadas tras añadir 3 pruebas (5 sobrevivían) |
+| DL-8b segunda vuelta (2026-12-03): `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py tests/test_dl8b_ui_secuencial.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider` | 91 + 8 + 61 passed (61 casos oficiales de DL-8, 10 nuevos de Kuphaldt) |
+| DL-8b segunda vuelta: `tests/test_dl0_validacion_oficial_mit6004.py` (puerta del catálogo) | 320 passed, 2 xfailed |
+| DL-8b segunda vuelta: mutaciones manuales (§3 ter) | 17 de 17 detectadas tras añadir 2 pruebas (2 sobrevivían) |
+| DL-8b tercera vuelta (2026-12-03): `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py tests/test_dl8b_ui_secuencial.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider` | 125 + 11 + 73 passed (72 casos oficiales de DL-8, 21 de Kuphaldt, y la prueba de citas archivadas) |
+| DL-8b tercera vuelta: `tests/test_dl0_validacion_oficial_mit6004.py` (puerta del catálogo, ahora también cuenta los excluidos) | 320 passed, 2 xfailed |
+| DL-8b tercera vuelta: mutaciones manuales (§3 quater) | 16 de 16 detectadas tras añadir 1 prueba (2 sobrevivían) |
+| DL-8b cuarta vuelta (2026-12-03): `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py tests/test_dl8b_ui_secuencial.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider -o addopts=""` | 133 + 12 + 102 passed (247) |
+| DL-8b cuarta vuelta: `tests/test_dl0_validacion_oficial_mit6004.py` + `tests/test_dl8_validacion_oficial.py` (puerta del catálogo) | 422 passed, 2 xfailed (391 en el alcance, 389 coinciden; 101 casos de DL-8, 29 nuevos de Georgia Tech) |
+| DL-8b cuarta vuelta: rejilla exhaustiva del JK maestro-esclavo, `PYTHONPATH=src python tests/herramientas/rejilla_maestro_esclavo.py N` | 12 secuencias por asignación: 19 683 asignaciones; las 19 206 que cumplen C, sin carrera; 9 de las 477 que la incumplen, con carrera. Con 100 secuencias, lo mismo (las mismas 9) |
+| DL-8b quinta vuelta (2026-12-03): `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl8b_secuencial.py tests/test_dl8b_ui_secuencial.py tests/test_dl8_validacion_oficial.py -p no:cacheprovider -o addopts=""` | 250 passed |
+| DL-8b quinta vuelta: rejilla exhaustiva del D maestro-esclavo, `PYTHONPATH=src python tests/herramientas/rejilla_maestro_esclavo_d.py 6` | 59 049 asignaciones de {1, 2, 3}^10, 6 secuencias cada una: D estable lejos del flanco → igual al modelo de retardo nulo en las 59 049; cota de hold (h ≥ inv) y cota de setup (s ≥ asentamiento del maestro − inv) bastan en las 59 049 (probadas en cota, cota + ½, cota + 2 y 10) |
+| DL-8b quinta vuelta: mutaciones del servicio `sincronizador` | 6 de 6 detectadas |
+| DL-8b sexta vuelta (2026-12-03): `tests/test_dl0_validacion_oficial_mit6004.py` + `tests/test_dl8_validacion_oficial.py` | 433 passed, 3 xfailed (404 en el alcance, 401 coinciden, 3 discrepan; 13 casos nuevos de Harris & Harris, 1 discrepa) |
+| DL-8b sexta vuelta: mutaciones de `desfase_tolerable` y `resolucion_para_mtbf` | 8 de 8 detectadas tras añadir 1 prueba (2 sobrevivían) |
+| DL-8b sexta vuelta: suite amplia (`-n 4`, antes del commit) | 2629 passed, 3 xfailed, 0 fallan (244 s) |
+| DL-8b novena vuelta (2026-12-03): análisis con fases y latches (`tests/test_dl8b_sta.py`) | con un reloj y biestables de subida, mismas holguras que `temporizacion` en 300 redes y el periodo mínimo dentro del intervalo de la bisección (en todas las que tienen periodo mínimo, el valor más sencillo del intervalo es el exacto; las que fallan el hold dan «no hay» en los dos); punto fijo = recorrido desenrollado en tiempo absoluto en 250 redes aleatorias con varias fases y latches (incluidas las que no convergen); fórmulas de dos fases de Harris (lazo 2·tpdq + tpd1 + tpd2, hold tccq + tcd ≥ th − t_nonoverlap) en 150 casos; viabilidad monótona en T en una rejilla de 400 periodos en 150 redes |
+| DL-8b novena vuelta: red leída del lienzo contra el motor de eventos (`test_red_del_lienzo_contra_el_motor_de_eventos`) | 200 esquemas aleatorios (biestables D de subida y bajada, puertas con retardos de subida y bajada distintos, ts = th = 0): en todos los que el análisis da holguras estrictamente positivas, el motor de DL-5 coincide con la captura ideal ciclo a ciclo; en más de 10 de los que no, la diferencia se ve |
+| DL-8b novena vuelta: ventana exacta del D maestro-esclavo, `PYTHONPATH=src python tests/herramientas/rejilla_maestro_esclavo_d.py --exactos` | 59 049 asignaciones (4 contextos, paso ½): la ventana exacta nunca supera las cotas; en hold sobran 1 (19 933), 2 (22 697) o 3 (16 419); en setup, de 1 (162) a 6 (2 187). Ninguna de las fórmulas cerradas sencillas probadas coincide en todas (la mejor, h = máx(0, inv − g1), en 41 567) |
+| DL-8b novena vuelta: `QT_QPA_PLATFORM=offscreen pytest -q -n 4 tests/test_dl*.py` + pruebas de catálogo/cobertura (antes del commit) | código de salida 0: 1784 pasan, 14 saltadas, 3 xfail (las 3 discrepancias oficiales); la suite completa del repositorio no se ejecutó |
+| DL-8b novena vuelta: mutaciones (análisis con fases, red del lienzo, ventana exacta) | 20 de 20 detectadas tras añadir 2 pruebas (sobrevivían «latch con reloj bajo tratado como alto», porque el oráculo desenrollado comparte la función `ventana`, y «solo contextos con Q anterior = 0») |
+| DL-8b décima vuelta (2026-12-03): relojes de periodos distintos (`tests/test_dl8b_sta_periodos.py`) | 200 redes aleatorias con 2–3 relojes de periodos 4–12 (latches y biestables de los dos flancos): en todas las que convergen (al menos 120), salidas por ventana, peor holgura de setup y de hold de cada par y mayor préstamo de cada latch iguales a los de un recorrido desenrollado con lista explícita de ventanas en tiempo absoluto (las que no convergen no se comparan con el desenrollado); reloj dividido por dos a mano (holguras 0, 1, 7, 0; periodo mínimo 10); con periodos iguales, una sola ventana (las pruebas de la novena vuelta pasan sin cambios); viabilidad monótona en la escala en 120 redes; tope de 64 ventanas |
+| DL-8b décima vuelta: lienzo con relojes T y 2T contra el motor de eventos (`test_lienzo_con_dos_periodos_contra_el_motor_de_eventos`) | 200 esquemas aleatorios: en todos los que el análisis da holguras estrictamente positivas (más de 40), el motor captura como el modelo ideal en cada flanco; en más de 10 sin holgura se ve el fallo |
+| DL-8b décima vuelta: latch D (`DLATCH`) en el motor y en el lienzo (`tests/test_dl8b_latch_lienzo.py`) | 300 ondas escalonadas aleatorias de D y EN (los dos niveles activos, retardo 1–3): Q(t) = L(t − d) del latch ideal en cada punto medio; D cambiando en un cierre da X en los dos órdenes de la cola (también al cerrar desde EN = X); cinco valores (EN = X); ida y vuelta en JSON; la FSM del lienzo lo rechaza; temporización del lienzo con latches contra el motor: 200 esquemas, en los que tienen holgura estricta (más de 60, más de 30 con préstamo) se captura como el modelo ideal en cada cierre; en más de 10 sin holgura se ve el fallo; clics reales en vivo (`test_latch_d_en_vivo_con_clics`) |
+| DL-8b décima vuelta: `QT_QPA_PLATFORM=offscreen pytest -q tests/test_dl*.py` + pruebas de catálogo/cobertura (antes de las 2 pruebas de mutación y de la documentación) | código de salida 0: 1800 pasan, 14 saltadas, 3 xfail (las 3 discrepancias oficiales), contadas en la barra de progreso; la suite completa del repositorio no se ejecutó |
+| DL-8b décima vuelta: mutaciones (hiperperiodo, servicio, latch en el motor) | 18 de 18 detectadas tras añadir 2 pruebas (sobrevivían «préstamo solo de la primera ventana» y «cierre desde EN desconocido no cuenta») |
+| DL-8b octava vuelta (2026-12-03): mínimos empíricos del D maestro-esclavo, `PYTHONPATH=src python tests/herramientas/rejilla_maestro_esclavo_d.py 6 --minimos` | 59 049 asignaciones, 6 secuencias, paso ½: distancia cota − mínimo empírico en hold: ½ (174), 1 (19 759), 1½ (4 428), 2 (18 253), 2½ (11 160), 3 (5 275); en setup: de ½ (162) a 6 (495), la más frecuente 3 (18 145). La cota nunca está por debajo del mínimo empírico y solo en 174 y 162 asignaciones queda a ½ (el paso) de él |
+| DL-8b octava vuelta: `QT_QPA_PLATFORM=offscreen pytest -q -n 4 tests/test_dl*.py` + pruebas de catálogo/cobertura (antes del commit) | código de salida 0: 1730 pasan, 14 saltadas, 3 xfail (las 3 discrepancias oficiales); la suite completa del repositorio no se terminó (se cortó a los 20 min, al 47 %, sin fallos hasta ahí) |
+| DL-8b octava vuelta: mutaciones del servicio de temporización | 10 de 10 detectadas tras añadir 2 pruebas de borde (3 sobrevivían: T igual al periodo mínimo, periodo 0, holgura de hold exactamente 0) |
+| DL-8b séptima vuelta (2026-12-03): suite amplia (`-n 4`, antes del commit) | 2635 passed, 3 xfailed, 0 fallan (205 s) |
+| DL-8b séptima vuelta: lectura enumerada contra un enumerador por subconjuntos (`test_lecturas_enumeradas_contra_subconjuntos_y_conservadora`) | 120 circuitos asíncronos aleatorios (47 con pulsos estrechos, 17 con más de una secuencia posible): mismas secuencias en los 120; ningún bit garantizado por la conservadora cambia; bits con X: 374 (conservadora) frente a 61 (enumerada) |
+| DL-8b séptima vuelta: mutaciones de la lectura enumerada | 11 de 12 detectadas tras añadir 1 prueba; 3 mutantes vivían en código redundante, que se quitó; el que queda es equivalente (solo cambia el número de simulaciones) |
+| DL-8b cuarta vuelta: mutaciones manuales (§3 quinquies) | 24 de 25 detectadas tras añadir 2 pruebas (6 sobrevivían; el que queda es equivalente) |
+
+## 2. Matriz
+
+| Id | Requisito (§) | Implementación | Supuestos / dominio | Pruebas | Evidencia independiente | Estado |
+|---|---|---|---|---|---|---|
+| DL8-01 | Tablas características y de excitación D, T, JK, SR (§8.1) | `seq/biestables.py` | SR con S = R = 1 prohibido (`None`); tabla de excitación escrita a mano | `test_excitacion_es_la_inversa_de_la_caracteristica` (4 tipos × 4 transiciones), `test_caracteristicas_y_latches` | inversión por fuerza bruta de la característica | hecho |
+| DL8-02 | Latch SR (NOR, NAND) y latch D (§8.1) | `latch_sr_nor`, `latch_sr_nand`, `latch_sr_habilitado` (cuatro NAND, punto fijo), `latch_d` | valor estable, sin retardos; la carrera y la oscilación del latch son de DL-5 (`carreras.py`) | `test_caracteristicas_y_latches`, `test_latch_sr_habilitado_contra_la_tabla`; oficiales KUPH-LAT-Q10 (motor de DL-5), Q11, Q17, Q26 | casos y tabla escritos a mano | hecho (solo nivel lógico) |
+| DL8-03 | Maestro-esclavo desde puertas, preset/clear asíncronos, flanco de bajada (§8.1) | `biestables.paso_asincrono`, `simular_biestable`, `maestro_esclavo_d` (dos latches D de 4 NAND, relajados a punto fijo), `maestro_esclavo_jk` (JK disparado por pulso, NAND con realimentación del esclavo) | PRE'/CLR' activas a 0; las dos a 0 → Q = Q' = 1 y se marca; en cada instante cambia D antes que CLK | `test_paso_asincrono_exhaustivo` (todas las combinaciones, 4 tipos × 2 flancos), `test_simular_biestable_aleatorio_contra_referencia`, `test_maestro_esclavo_igual_al_d_de_flanco` (200 secuencias), `test_jk_maestro_esclavo_de_puertas_contra_captura_de_unos` (400), `test_jk_maestro_esclavo_difiere_del_de_flanco_solo_por_la_captura`, `test_jk_maestro_esclavo_con_retardos` (las mismas puertas en el motor de DL-5 con retardos), `test_condicion_c_del_maestro_esclavo_en_muestra_de_la_rejilla` (120 asignaciones de la rejilla con la condición C, sin carrera; 3 que la incumplen, con carrera) y la rejilla exhaustiva `tests/herramientas/rejilla_maestro_esclavo.py` (fuera de pytest); oficiales KUPH-FF-Q10, Q13, KUPH-CNT-Q10 | ecuaciones características escritas en la prueba; el D de comportamiento como oráculo del D de puertas; la regla de «captura de unos» escrita en la prueba para el JK | hecho con retardo nulo; con retardos (DL-5), en la rejilla {1, 2, 3}^9 de retardos enteros, coincide en todas las asignaciones que cumplen la condición C (inv − (ga + gm) < gc y inv − (gb + gmn) < gd: el pulso que el desfase del reloj deja pasar al esclavo es más corto que su retardo inercial) con las secuencias probadas. C es **suficiente**, no necesaria: de las 477 asignaciones que la incumplen solo 9 dieron carrera con 12 secuencias; fuera de la rejilla y de esas secuencias no está demostrado. D maestro-esclavo con retardos (quinta vuelta): `test_d_maestro_esclavo_con_retardos` y la rejilla exhaustiva {1, 2, 3}^10 (ver §1); las cotas de setup/hold son **suficientes**, no los valores mínimos, y la prueba enseña violaciones reales por debajo de ellas |
+| DL8-04 | Modelo FSM Moore/Mealy, completo y determinista (§8.3) | `seq/fsm.py`: `FSM`, `desde_arcos`, `desde_tabla` | combinación = entero con la primera entrada como bit de más peso; ≤ 12 entradas, ≤ 4096 estados | `test_entradas_invalidas_fsm` | — | hecho |
+| DL8-05 | Detección de problemas: arcos que se solapan (no determinismo), no exhaustivos, salidas sin definir, inalcanzables (§8.3) | `diagnosticar`; `desde_arcos` **rechaza** (fail closed) | condiciones con 0/1/- sobre las entradas | `test_diagnostico_de_buena_forma`, `test_diagnostico_contra_fuerza_bruta` (200 diagramas); oficiales W17FSM-P1A-A/B/C | recuento de arcos por combinación escrito en la prueba | hecho |
+| DL8-06 | Simulación de la FSM (§8.3) | `simular` | Moore: salida del estado actual | usada en casi todas | — | hecho |
+| DL8-07 | Minimización por particiones, paso a paso (§8.3) | `minimizar` (P0 por salida, refinamiento) | — | `test_minimizacion_tres_caminos` (250 FSM al azar, Moore y Mealy, 0–2 entradas, 1–7 estados) | tabla de implicación (código aparte) y **fuerza bruta** de todas las secuencias de longitud ≤ n − 1 (teorema de Moore); la reducida es equivalente y ya mínima | hecho |
+| DL8-08 | Tabla de implicación con X inicial, condiciones y rondas (§8.3) | `tabla_implicacion`, `clases_desde_pares` | pares (Si, Sj) con i < j | la misma prueba; oficiales T07-P8A/B/C/D (las tres tablas de la solución), W17FSM-P4C, P6A | las tablas de la solución oficial | hecho |
+| DL8-09 | Equivalencia FSM ↔ FSM con contraejemplo (§8.3) | `distinguir` (anchura sobre la máquina producto), `equivalentes` | mismo número de entradas y salidas | `test_distinguir_es_correcto_y_minimo` (300 pares) | el contraejemplo distingue al simular y ninguna secuencia más corta lo hace (enumeración); si no hay, ninguna de longitud ≤ mín(|a|·|b|, 6) | hecho (la cota 6 de la prueba es un recorte, no la teórica) |
+| DL8-10 | Asignación de estados binaria, Gray, one-hot o dada (§8.3) | `sintesis.codificar` | — | `test_codificaciones_y_errores_de_sintesis` | valores escritos a mano | hecho; **sin** criterios de coste para elegir la asignación |
+| DL8-11 | Síntesis con D/T/JK/SR: ecuaciones de excitación con Quine-McCluskey (§8.3) | `sintesis.sintetizar` (tabla codificada + `qm.quine_mccluskey` de DL-2) | ≤ 10 variables (bits + entradas); Moore: salidas solo con los bits | `test_sintesis_simulada_contra_la_fsm` (4 biestables × 40 FSM × 3 asignaciones × 2 tratamientos), `test_verificar_detecta_*`; oficiales T07-P2B/C, W17FSM-P4B, P6B | el circuito de las **ecuaciones** simulado con secuencias al azar frente a la FSM; `verificar` evalúa las ecuaciones (no la tabla) | hecho; el circuito generado son ecuaciones, **no** un esquema dibujado |
+| DL8-12 | Estados ilegales de la asignación y recuperación (§8.3) | `no_usados` = `indiferente` / `inicial`; `recuperacion` | — | `test_recuperacion_por_el_palomar` (120), `test_codigos_no_usados_son_indiferentes_o_van_al_inicial` | palomar: con L = nº de no usados, alguna secuencia de longitud L se queda fuera ⇔ hay ciclo de no usados | hecho |
+| DL8-13 | Análisis circuito con registros → FSM (§8.3, §22.10 B) | `seq/circuito.py`: `crear`, `paso`, `simular`, `analizar` (todos los códigos o solo los alcanzables) | ecuaciones con el lector de DL-0 (nombres de una letra y subíndice); reloj común, flanco de subida; SR prohibido → `DomainError` | `test_analisis_y_errores_de_circuito`; oficiales W17FSM-P2, T07-P7D/E | siguiente estado JK calculado a mano en la prueba | hecho; los circuitos se describen por ecuaciones, **no** desde el lienzo |
+| DL8-14 | Registros de desplazamiento (§8.2) | `bloques.desplazamiento` (SISO); `registros.paralelo`, `desplazamiento` (SISO/SIPO/PISO/PIPO), `universal` | desplaza hacia Q0; universal: 00 conserva, 01 derecha, 10 izquierda, 11 carga (convenio propio); límite de 8 entradas | `test_desplazamiento_contra_lista` (4 modos), `test_universal_contra_lista` (500 pasos), `test_paralelo_y_limites`; oficiales T07-P7D/E, KUPH-SR-Q16 y KUPH-SR-Q13 (los cuatro modos del universal) | lista de Python desplazada a mano | hecho |
+| DL8-15 | Contadores síncronos, módulo N asc/desc, BCD, Johnson, anillo (§8.2) | `contador_t`, `fsm_contador`, `johnson`, `anillo`, `periodo` | contador asíncrono (de rizado) **no**: necesita retardos (DL-5) | `test_contador_t_cuenta_en_binario`, `test_johnson_y_anillo`, `test_contador_modulo_sintetizado` (5 módulos × 2 sentidos × 4 biestables); oficiales W17SEQ-P5C y KUPH-SR-Q18 (anillo; desde 0…0 no sale) | k mod 2^n; 2n y n | hecho para síncronos |
+| DL8-16 | LFSR con polinomio elegido (§8.2) | `bloques.lfsr` (Fibonacci) | c0 = 1, semilla no nula | `test_lfsr_periodo_igual_al_orden_de_x` (todo p irreducible de grado 2–7, 3 semillas) | **orden de x módulo p(x)** con aritmética de polinomios en enteros, escrita en la prueba | hecho; el CRC con LFSR y el contraste con `MATH_LAB` son de DL-22 |
+| DL8-17 | Dimensionado: bits para N estados, cota de una composición, ROM (§10) | `bits_estado`, `cota_estados`, `tamano_rom`, `serie` | — | `test_serie_coincide_con_las_dos_simulaciones` (80); oficiales T07-P3A/B, P6A, W17FSM-P1C, P3 | simulación paso a paso de las dos máquinas en la prueba | hecho |
+| DL8-18 | Preguntas de diagrama: estados previos, combinación válida desde cualquier estado | `estados_previos`, `secuencias_desde_cualquier_estado` | Moore | `test_preguntas_de_diagrama`, `test_secuencias_desde_cualquier_estado_contra_fuerza_bruta` (150); oficiales W17FSM-P4A, P5A | enumeración en la prueba | hecho |
+| DL8-19 | Temporización: periodo mínimo, hold, setup/hold de entradas, tpd/tcd de salidas, desfase de reloj, tcd mínimo, desfase tolerable (§8.4) | `seq/temporizacion.py` (`desfase_tolerable` desde la sexta vuelta) | un solo reloj, flanco de subida; parte combinacional acíclica (si no, error); tiempos exactos (`Decimal`, sin `float`); si falla un hold **no hay periodo** | `test_temporizacion_contra_enumeracion_de_caminos` (300 redes), `test_tcd_de_salida_contra_enumeracion` (200), `test_tcd_minimo_es_la_frontera` (300), `test_temporizacion_entradas_invalidas`, `test_desfase_tolerable_contra_el_desfase_del_analisis` (150 redes), `test_bordes_de_desfase_y_de_resolucion`; desde la novena vuelta, `seq/sta.py` (varias fases, desde la décima también de periodos distintos sobre el hiperperiodo, biestables de bajada, latches con préstamo de tiempo, periodo mínimo por bisección exacta) con `tests/test_dl8b_sta.py`, la red construida desde el lienzo (`digital_seq.red_sta_de_esquema`) y `tcd_minimo` en la pestaña (`test_servicio_temporizacion_con_fases_y_tcd_minimo`, `test_temporizacion_con_fases_tcd_y_lienzo_en_la_pestana`); servicio y pestaña (octava vuelta): `test_red_de_texto_equivale_a_construirla_en_el_dominio` (300 redes aleatorias), `test_servicio_temporizacion_con_los_valores_oficiales_de_harris` (el circuito de HH2E-3-33 escrito en texto da 430, 70, 85, 330 y 140 ps, los de la solución), `test_servicio_temporizacion_errores` (11 entradas malas), `test_servicio_temporizacion_casos_de_borde`, `test_bloque_de_temporizacion_en_la_pestana`; 20 oficiales (T07-P6B, P7A–C, W17SEQ-*) y 10 de Harris & Harris (HH2E-3-33A–D, 3-35A–B, 5-57B–C, 5-59; 5-57C-HOLD discrepa por un desliz de la solución) | enumeración de **todos** los caminos por DFS frente a la programación dinámica; tcd mínimo: con él se cumple y con 0.5 menos no | hecho |
+| DL8-20 | Metaestabilidad (modelo), cruce de dominios de reloj (§8.4) | `seq/metaestabilidad.py`: `mtbf`, `resolucion_sincronizador`, `mtbf_sincronizador`, `etapas_necesarias`, `cruces` | MTBF = e^(t_r/τ)/(T_w·f_clk·f_dato) en `Decimal`; t_r = (N−1)(T − tpd − ts); sincronizado = conexión directa a un registro del otro dominio que alimenta directamente a otro del mismo | `test_mtbf_formula_contra_math` (200 casos, 1e-12 relativo), `test_mtbf_monotonia_y_sincronizador`, `test_cruces_de_dominio`, `test_resolucion_para_mtbf_inversa_y_contra_math` (200); oficiales HH2E-3-37 (MTBF numérico y etapas) y HH2E-3-39 (tiempo de resolución para MTBF × 10) | fórmula reescrita con `math.exp` | parcial: fórmula y análisis estructural; el simulador de contadores asíncronos avisa de pulsos más estrechos que un mínimo y da una **lectura conservadora** (X en los biestables que reciben un pulso estrecho y en los que dependen de ellos: `test_modulo_con_borrado_estrecho_deja_de_estar_garantizado`, `test_incierto_solo_aguas_abajo`, `test_incierto_por_reloj_interno_y_por_pines`, `test_inciertos_crecen_con_el_ancho_minimo`); desde la séptima vuelta, **lectura enumerada** `asincrono.lecturas_posibles` (supuesto: cada pulso estrecho actúa del todo o no actúa; se simulan todas las combinaciones coherentes): `test_lecturas_enumeradas_contra_subconjuntos_y_conservadora`, `test_lectura_enumerada_del_modulo_10`, `test_lectura_enumerada_flanco_estrecho_y_asincrona_suprimida`, `test_lectura_enumerada_sin_estrechos_y_errores`, `test_servicio_contador_lectura_enumerada`; el servicio del contador la muestra junto a la conservadora; el tiempo de resolución no se modela en tiempo continuo; desde la cuarta vuelta `sincronizador_posibles` enumera las salidas posibles de una cadena de N etapas cuando el dato cambia en la ventana de setup/hold (la 1.ª etapa se resuelve al valor viejo o al nuevo, **supuesto**: antes de que muestree la 2.ª; con 1 etapa marca la salida como posiblemente metaestable): `test_sincronizador_contra_oraculo` (300 casos contra una formulación aparte «cada cambio se captura en su flanco o en el siguiente»), `test_sincronizador_bordes_de_la_ventana`, `test_sincronizador_errores`; desde la quinta vuelta también en la pestaña (bloque «Sincronizador: salidas posibles»; `test_servicio_sincronizador`, `test_bloque_del_sincronizador_en_la_pestana`); MTBF numérico con casos oficiales desde la sexta vuelta (Harris & Harris; su convenio es t_r = Tc − ts, sin tpcq); el modelo de salidas posibles, sin caso oficial |
+| DL8-21 | Memorias (ROM, RAM, FIFO), detector de flancos, antirrebote, divisores de frecuencia (§8.2) | `seq/memorias.py` (`ROM`, `RAMAsincrona`, `RAMSincrona` lectura/escritura primero, `FIFO`; dimensionado `organizacion`, `organizacion_para`, `ampliacion`, `MemoriaAmpliada`, `multiplexado_direcciones`); `plantillas.detector_flanco`, `antirrebote`, `divisor` | RAM empieza desconocida (`None`); FIFO: desbordes son error; push y pop a la vez: sale primero | `test_ram_asincrona_y_sincrona_contra_dict` (2000 operaciones), `test_fifo_contra_deque`, `test_antirrebote_contra_referencia`, `test_divisor_y_flanco`, `test_memoria_ampliada_igual_que_una_ram_del_tamano_final` (6 planes × 400 accesos), `test_organizacion_*`, `test_organizacion_cuadrada_invariantes`, `test_multiplexado_de_direcciones`, `test_servicio_memoria`, `test_bloque_de_memoria_en_la_pestana`; oficiales KUPH-MEM-Q9, Q10, Q13, Q14 y 29 de Georgia Tech (organización cuadrada de DRAM, sistemas con bancos y decodificador) | `dict`, `deque` y referencias escritas en la prueba | hecho (modelo de comportamiento; sin tiempos de acceso). Desde la cuarta vuelta el dimensionado, la ampliación, el chip cuadrado y el multiplexado están en la pestaña (bloque «Memoria: dimensionar y ampliar»); RAM/FIFO ciclo a ciclo sin caso oficial |
+| DL8-22 | Editor de diagramas de estados, tabla editable, simulación sobre el diagrama, pestaña «Secuencial» (§8.3, §3.1) | `application/digital_seq.py` (servicio), `ui/digital_seq_view.py` (`DiagramaEstados`, `Cronograma`, `DigitalSeqView`), pestaña en `ui/logic_analyzer.py` | el diagrama se convierte en FSM y se diagnostica (solapes, huecos) antes de usarlo | `test_servicio_diagrama_ida_y_vuelta` (9 plantillas), `test_servicio_diagrama_incompleto_diagnostica`, `test_ui_pestana_secuencial_se_construye`; `tests/test_dl8b_ui_secuencial.py`: dibujar un detector con clics, arrastrar (con recorte al borde), borrar estado y arco, doble clic para renombrar/salida/inicial, nombre repetido; diálogos reales de estado y de arco rellenados con el teclado (Ctrl+A, texto, flechas, Intro) y cancelados con Escape | la máquina dibujada se compara con `distinguir` contra la plantilla | hecho (el aspecto de los diálogos no se prueba; offscreen) |
+| DL8-23 | Biestables en el lienzo del editor y en el motor de eventos (DL-5) | `digital2/valores.biestable` (cinco valores), `digital2/motor` (`Puerta.es_biestable`, flanco, asíncronas), `drc` (DRC-11/14, lazos por biestable permitidos), `esquema`, `puente`, `application/digital_design` (`set_flipflop`, `evaluar_secuencial`), `ui/digital_editor`; desde la décima vuelta el latch D por nivel `DLATCH` (pin CLK = EN, `flanco` asc/desc = transparente con EN = 1/0) | inicial 0 por defecto, 1 o X (desconocido, como sin reset); con datos o reloj desconocidos se prueban todas las completaciones y si discrepan sale X/U; la tabla de verdad, las expresiones y `build()` rechazan biestables (DRC-14) | `test_valores_biestable_binario_y_conservador`, `test_lienzo_biestable_d_en_vivo`, `test_lienzo_json_y_asincronas`, `test_motor_contador_sincrono_y_clear`, `test_drc_lazo_por_biestable_permitido_y_atributos`, `test_lienzo_refusa_tabla_y_expresiones`, `test_lienzo_valor_inicial_desconocido`, `test_biestable_d_en_vivo_con_clics` (clics reales en modo en vivo), `tests/test_dl8b_latch_lienzo.py` y `test_latch_d_en_vivo_con_clics` (latch); oficiales KUPH-CNT-Q10, KUPH-FF-Q24 | `paso_asincrono` (otro módulo) como oráculo binario; completaciones para X | hecho (en el motor ampliado no hay anchura mínima de pulso ni metaestabilidad; el simulador de contadores asíncronos sí avisa de pulsos estrechos) |
+| DL8-24 | Traza E0 `digital.fsm-synthesis` («Muéstrame por qué» de la síntesis) | `domain/execution/digital_fsm.py` (`explicar_sintesis`, `reproducir`) | tabla en trozos de 500 caracteres (límite 512 de E0); un solo RESULT | `test_e0_sintesis_pasa_y_reproduce` (6 plantillas × 4 biestables, todas las comprobaciones PASS, `replay` EQUIVALENT), `test_e0_tabla_larga_en_trozos_y_error` | particiones frente a tabla de implicación; misma clase ⇔ `distinguir`; `verificar`; cada ecuación fila a fila | hecho |
+| DL8-25 | Plantillas (detector de secuencia, semáforo, ascensor, expendedora) | `seq/plantillas.py` (9: detector de secuencia Moore/Mealy con o sin solapamiento, flanco, antirrebote, divisor, semáforo, ascensor, expendedora, protocolo) | semáforo, ascensor, expendedora y protocolo son modelos didácticos con enunciado propio (docstring) | `test_detector_de_secuencia_contra_subcadenas` (150 patrones × 4 variantes), `test_plantillas_validas_y_texto_ida_y_vuelta`; oficial Q09B-P3B | búsqueda de subcadenas | hecho (las de enunciado propio solo se prueban como bien formadas, no contra una especificación independiente) |
+| DL8-26 | Validación oficial (regla 11) | `tests/test_dl8_validacion_oficial.py`, filas `DL-8` de `DIGITAL_VALIDACION_OFICIAL.md` | entradas = nuestra transcripción de las figuras | 114 casos (2026-12-03) | respuestas de la solución oficial; las de Kuphaldt, contra el extracto archivado (`test_kuphaldt_citas_en_el_archivo`); las de Georgia Tech, contra el PDF del curso (no archivado: sin licencia abierta; SHA-256 en el catálogo) | 113 coinciden, 1 discrepa (HH2E-5-57C-HOLD, desliz de la solución), 0 sin soporte; excluidos con motivo en su §4 |
+
+## 3. Mutaciones
+
+Script en el scratchpad de la sesión (no versionado): cada mutante se aplica a una copia del
+fichero, se ejecutan `tests/test_dl8_secuencial.py` y `tests/test_dl8_validacion_oficial.py`
+con `-x` y se restaura el original (comprobado al final: los seis ficheros, sin restos).
+
+Primera pasada: 41 mutantes, 2 no aplicables (uno idéntico al original y uno cuyo texto
+aparecía dos veces), 34 detectados y **5 vivos**:
+
+| Mutante vivo | Por qué vivía | Prueba añadida |
+|---|---|---|
+| `secuencias_desde_cualquier_estado` con «alguno» en vez de «todos» | en el caso oficial las dos cosas dan lo mismo | `test_secuencias_desde_cualquier_estado_contra_fuerza_bruta` |
+| códigos no usados marcados como 1 en vez de indiferentes | el comportamiento en los códigos usados no cambia | `test_codigos_no_usados_son_indiferentes_o_van_al_inicial` |
+| «recuperación» hacia el código 0 en vez del inicial | en binaria el inicial era siempre el código 0 | la misma, con un inicial que no es 0 |
+| `verificar` sin comparar salidas | solo se falseaba una ecuación de estado | `test_verificar_detecta_salida_falseada` |
+| tcd de salida con máximo en vez de mínimo | no se comparaba con la enumeración | `test_tcd_de_salida_contra_enumeracion` |
+
+Segunda pasada sobre esos 5: detectados. Total: **39 de 39** mutantes aplicables.
+
+## 3 bis. Mutaciones de DL-8b
+
+34 mutantes a mano sobre `biestables` (asíncronas, flanco, maestro-esclavo), `registros`,
+`asincrono`, `memorias`, `metaestabilidad`, `plantillas`, `texto`, `digital2/valores`
+(biestable de cinco valores), `application/digital_seq` (`fsm_de_esquema`,
+`distinguir_esquema`) y `execution/digital_fsm`, contra `tests/test_dl8b_secuencial.py` y
+`tests/test_dl8_validacion_oficial.py`. Primera pasada: 29 detectados, 5 vivos:
+
+| Mutante vivo | Por qué vivía | Prueba añadida |
+|---|---|---|
+| `cruces` sin mirar si la conexión al primer registro es directa (dos mutantes) | las pruebas solo tenían cruces con todas las conexiones directas o ninguna | `test_cruces_exige_conexiones_directas_en_las_dos_etapas` |
+| texto: sin rechazar una cabecera repetida | el caso de error daba antes «clave desconocida» | `test_texto_cabecera_y_estado_repetidos` |
+| texto: sin rechazar un estado repetido | `desde_tabla` también lo rechaza; ahora se comprueba el mensaje propio | la misma |
+| `distinguir_esquema` sin permutar las entradas | todas las FSM de prueba tenían las entradas en orden alfabético | `test_servicio_entradas_fuera_de_orden_alfabetico` |
+
+Segunda pasada sobre esos 5: detectados todos. Un mutante detectado dice que la prueba
+distingue ese cambio, no que el código sea correcto (regla 5).
+
+## 3 ter. Mutaciones de la segunda vuelta de DL-8b
+
+17 mutantes sobre `maestro_esclavo_jk`, los avisos de `asincrono.simular`, el valor inicial
+X (`digital_design`, `drc`, `fsm_de_esquema`), las ampliaciones de `fsm_de_esquema` (flanco
+de bajada, asíncronas atadas) y los textos del servicio. Primera pasada: 15 detectados.
+
+| Mutante vivo | Por qué vivía | Prueba añadida |
+|---|---|---|
+| muestra sin asentar solo con cambios simultáneos (sin mirar los pendientes) | con tpd 1 y medio periodo entero siempre había un cambio en el mismo instante | `test_aviso_de_rizado_con_cambios_aun_por_llegar` (tpd 2, medio periodo 5) |
+| sin aviso de pulso estrecho en un reloj interno | solo se comprobaban los avisos del borrado | `test_aviso_de_pulso_estrecho_en_un_reloj_interno` |
+
+Una repetición intermedia dio «detectado» porque la prueba nueva fallaba también sin
+mutante; se corrigió la prueba y se repitió: los 17 detectados con la base en verde.
+
+## 3 quater. Mutaciones de la tercera vuelta de DL-8b
+
+16 mutantes sobre el dimensionado y la ampliación de memorias, el multiplexado de
+direcciones, `latch_sr_habilitado` y la lectura conservadora de `asincrono.simular`.
+Primera pasada: 14 detectados.
+
+| Mutante vivo | Por qué vivía | Prueba añadida |
+|---|---|---|
+| sin incertidumbre por un pulso estrecho en un reloj interno | en las pruebas, el biestable que daba el pulso ya era incierto y su dependiente lo heredaba | `test_incierto_por_reloj_interno_y_por_pines` (el pulso sale de un borrado ancho) |
+| sin propagación por pines ni asíncronas | los dependientes por CLR también recibían el pulso | la misma prueba (Q3 copia Q2 por su pin D) |
+
+La prueba nueva pasa sin mutantes y detecta los dos; los 16 detectados.
+
+## 3 quinquies. Mutaciones de la cuarta vuelta de DL-8b
+
+25 mutantes sobre `organizacion_cuadrada`, `ChipCuadrado`, `Ampliacion.decodificador_nm`,
+el servicio `memoria` y `sincronizador_posibles`. Primera pasada: 19 detectados.
+
+| Mutante vivo | Por qué vivía | Prueba añadida |
+|---|---|---|
+| `decodificador_nm` sin el caso «sin decodificador» | ningún caso ampliaba solo en ancho | `test_ampliacion_sin_decodificador_y_cuadrado_con_ancho_raro` |
+| sin exigir ancho potencia de 2 en el chip cuadrado | los anchos raros probados daban un exponente impar | la misma prueba (`8 × 3`: 24 bits, exponente 4) |
+| ventana sin «cambio justo en el flanco» | con ts, th > 0 ese caso ya está dentro de la ventana | `test_sincronizador_bordes_de_la_ventana` (ventana nula) |
+| ventana cerrada por el lado del setup | ningún cambio caía justo en t − ts | la misma prueba |
+| valor ideal contando el cambio justo en el flanco | ídem | la misma prueba |
+| columnas = 2^((e + 1) // 2) | **equivalente**: solo difiere con e impar, que se rechaza antes | ninguna |
+
+Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
+
+## 4. Huecos y lo que no está demostrado
+
+- **Interfaz** (DL-8b): hay pruebas con eventos de ratón reales del editor de diagramas y de
+  un biestable en vivo en el lienzo, y desde la tercera vuelta los diálogos de estado y de
+  arco se abren de verdad y se rellenan con el teclado (`test_dl8b_ui_secuencial.py`). Todo
+  offscreen: el aspecto no se prueba, y la simulación paso a paso de la pestaña solo se
+  construye. Desde la cuarta vuelta el dimensionado y la ampliación de memorias sí están en
+  la pestaña, y desde la quinta el sincronizador.
+- **Biestables en el lienzo**: valor inicial 0 por defecto, 1 o X (desconocido); en el motor
+  ampliado no hay anchura mínima de pulso ni metaestabilidad; el modo en vivo vuelve a
+  simular toda la historia (hasta 2000 pasos). `fsm_de_esquema` admite un solo reloj, todos
+  los biestables del mismo flanco (subida o bajada), asíncronas solo atadas a 1 constante,
+  ningún inicial X y biestables + entradas ≤ 10; recorre solo los códigos alcanzables.
+- **Contadores asíncronos**: los avisos no cambian la simulación, que sigue siendo binaria.
+  La lectura conservadora marca X lo que deja de estar garantizado tras un pulso estrecho
+  (sin recuperarse nunca: es una cota que puede marcar de más). Desde la séptima vuelta la
+  lectura enumerada da las secuencias posibles y marca X solo lo que cambia entre ellas (en
+  120 circuitos aleatorios, 61 bits X frente a 374), pero descansa en un **supuesto**: un
+  pulso estrecho actúa del todo o no actúa (no hay estados intermedios duraderos ni
+  metaestabilidad). Crece exponencialmente con el número de pulsos estrechos: se rinde a
+  las 512 simulaciones (un contador de módulo 10 con 30 pulsos ya no cabe) y no admite un
+  semiperiodo de CLK menor que el ancho mínimo; en esos casos queda la conservadora.
+- **Maestro-esclavo**: la hipótesis de la tercera vuelta («coincide salvo si el inversor de
+  CLK tarda más que el camino del maestro») era incorrecta: en la rejilla exhaustiva
+  {1, 2, 3}^9 hay asignaciones con el inversor más lento y sin carrera. En la rejilla, la
+  condición C (DL8-03) es suficiente para que no haya carrera: 19 206 de 19 683
+  asignaciones la cumplen y ninguna dio carrera; de las 477 restantes, 9 la dieron (todas
+  con inv = 3 y las puertas del esclavo y gb, gmn a 1), con 12 secuencias aleatorias por
+  asignación (`rej9`, 114 s). Con 100 secuencias por asignación el resultado es el mismo: 0 carreras con C y las mismas 9 sin C (entre 77 y 95 de las 100 secuencias difieren). Es una rejilla de retardos enteros y unas
+  secuencias concretas, no una demostración para retardos reales; tampoco se modela la
+  anchura mínima de pulso aparte del retardo inercial. El D maestro-esclavo con retardos
+  (quinta vuelta) coincide con el de retardo nulo en toda la rejilla {1, 2, 3}^10 cuando D
+  está estable lejos del flanco; para D cerca del flanco solo se dan cotas suficientes de
+  setup y hold (no los mínimos: estos dependen de la carrera dentro del latch y de los
+  retardos inerciales), comprobadas en cuatro puntos por asignación y 6 secuencias. La
+  octava vuelta midió cuánto sobran con secuencias aleatorias; la novena da el **mínimo
+  exacto en el modelo de eventos** (`seq/maestro_esclavo.ventana_d_maestro_esclavo`, en la
+  pestaña): 4 contextos (Q y D anteriores), un cambio de D, rejilla de paso G/2 con G el mcd
+  de los retardos (el resultado solo cambia en múltiplos de G; en el múltiplo exacto depende
+  del orden de sucesos simultáneos y se declara «>»). Es exacto para ese modelo (retardo
+  inercial fijo, sin anchura mínima aparte ni metaestabilidad), para un único cambio de D y
+  hasta el máximo barrido; por encima se apoya en las cotas suficientes. No hay fórmula
+  cerrada: depende de casi todas las puertas, también de las del esclavo.
+- **Metaestabilidad**: desde la sexta vuelta el MTBF numérico coincide con dos ejercicios
+  oficiales (Harris & Harris 3.37 y 3.39; dos cifras significativas y 69 ps). Fórmula del MTBF, análisis estructural de cruces y (cuarta vuelta)
+  las salidas posibles de un sincronizador con el supuesto de resolución antes de la etapa
+  siguiente; el tiempo de resolución no se simula y la probabilidad de que el supuesto
+  falle solo la da la fórmula del MTBF. El tutorial 8 de 2009 y P7 de la hoja de 2017 son conceptuales; los casos numéricos son los de Harris & Harris. DL-14
+  (circuitos asíncronos: tabla de flujo, carreras críticas) no forma parte de DL-8b.
+- **Casos oficiales de DL-8b**: el quiz 2 de 2009 (7), Georgia Tech ECE 2020/2030 (29:
+  organización cuadrada de DRAM, sistemas de memoria con bancos y un problema de
+  temporización; los PDF no se archivan) y las hojas de Kuphaldt (21:
+  contadores de rizado, preset/clear, desplazamiento, antirrebote, condiciones de SR y JK,
+  registro universal, anillo, latches, dimensionado y ampliación de memorias, condiciones de
+  tiempo). Siguen **sin** caso oficial: frecuencia máxima de un contador de rizado con tpd
+  dados, maestro-esclavo de puertas y el comportamiento ciclo a ciclo de RAM/ROM/FIFO (el MTBF
+  numérico tiene casos desde la sexta vuelta: Harris & Harris). Los extractos de Kuphaldt están archivados con SHA-256 (tercera vuelta); varias
+  respuestas son cualitativas («must be larger», «unpredictable») y el caso comprueba la
+  regla a un lado y otro, no un número; en algunos casos el montaje es nuestro.
+- Asignación de estados: no hay criterios de coste para elegirla (se dan las tres y la
+  dada); la síntesis es en dos niveles por función (sin compartir términos entre funciones).
+- La síntesis da ecuaciones y, desde DL-8b, el **circuito dibujado** (biestables y puertas
+  en el lienzo), que se comprueba simulándolo en el motor ampliado contra la FSM
+  (`distinguir_esquema`); las mutaciones de puertas del circuito se detectan
+  (`test_servicio_circuito_dibujado_mutado_se_detecta`).
+- Temporización: un solo reloj y flanco de subida; el desfase es un número por registro, no
+  un árbol de reloj; no hay latches en el análisis temporal. `desfase_tolerable` usa el
+  convenio de peor caso de los libros (cualquier flanco puede adelantarse o retrasarse
+  t_skew respecto a cualquier otro). Desde la octava vuelta el análisis está en la pestaña
+  «Secuencial» (red en texto); desde la novena, también `tcd_minimo`, el análisis con
+  **varias fases** (`seq/sta.py`: relojes del **mismo periodo** con su subida y bajada,
+  biestables de flanco de bajada, **latches** con préstamo de tiempo) y la red **leída del
+  lienzo** (puertas con su retardo, biestables con ts/th comunes). Desde la décima,
+  relojes de **periodos distintos** (hiperperiodo; en el lienzo, `NOMBRE=s/b@periodo`) y
+  **latches en el lienzo** (`DLATCH`, D → Q y EN → Q con el mismo retardo). Límites que
+  quedan: como mucho 64 ventanas de un reloj por hiperperiodo (si no, falla cerrado); las
+  fases de todos los relojes son fijas (sin relación de fase variable ni relojes
+  asíncronos entre sí: se supone que todos arrancan alineados como se dan); la peor holgura
+  se da por par, no por cada ventana; un reloj que pasa por puertas o se usa como dato,
+  tres estados, drenador abierto y asíncronas usadas fallan cerrado; en el motor, un latch
+  transparente en un bucle sin retardo suficiente oscila (no se avisa aparte); no hay
+  entradas/salidas externas en el análisis con
+  fases; el periodo mínimo con fases es un intervalo de bisección con el supuesto de
+  viabilidad monótona (comprobado en pruebas, no demostrado); el desfase por registro solo
+  en la red de un reloj. Sin caso oficial de latches: el único problema resuelto encontrado
+  (Berkeley EE251B, 2024) pide inicio de sesión.
+- `distinguir`: la prueba exhaustiva de «no distinguibles» recorta en longitud 6 (la cota
+  teórica es |a|·|b|); con las máquinas de la prueba (≤ 7 estados) el recorte casi nunca
+  actúa, pero no es una demostración.
+- Las entradas de los casos oficiales son **nuestra transcripción** de las figuras; en
+  W17FSM-P1A-C dos flechas no se leen con seguridad y se prueban las cuatro orientaciones; en
+  W17FSM-P5A y P6B la entrada es la tabla o la asignación de la propia solución (se valida el
+  apartado siguiente, no el que la da). En T07-P3B, P7A, P7B, P7D y W17SEQ-P5C la respuesta
+  oficial es una regla y se comprueba sobre una rejilla o sobre todas las secuencias.
+- Traza E0 `digital.fsm-synthesis`: hecha (DL-8b); con más de 2000 pares de estados la
+  comprobación por pares queda `NOT_APPLICABLE` y con más de 256 filas no se detallan todas.
+
+## 5. Suite amplia (local)
+
+Comando: `QT_QPA_PLATFORM=offscreen PYTHONPATH=src python -m pytest tests/test_dl*.py
+tests/test_e0*.py tests/test_e01*.py tests/test_f8q*.py tests/test_ui.py tests/test_ux_shell.py
+tests/test_ux_engineering.py tests/test_product_navigation.py -q -p no:cacheprovider`
+
+Resultado (sobre el commit 538eb3b1): 2406 pasan, 1 falla, 2 xfail. La que falla es
+`tests/test_dl0_boolean.py::test_paquete_digital_puro_y_sin_float`: `seq/temporizacion.py`
+nombraba `float` en un `isinstance` (solo para rechazarlo, pero la regla del paquete prohíbe
+el nombre). Arreglado quitando ese nombre: el rechazo ya lo hacía la lista blanca
+`(int, str, Decimal)`, y se comprobó a mano que `1.5` sigue dando `INVALID_TIMING`. Tras el
+arreglo se repitieron `test_dl0_boolean.py`, `test_dl8_secuencial.py` y
+`test_dl8_validacion_oficial.py` (228 pasan); la suite amplia entera **no** se ha repetido.
+
+DL-8b, el mismo comando sobre el commit cdf51c5b (2026-12-02): **2494 pasan, 0 fallan, 2 xfail**
+(las dos discrepancias oficiales de siempre), en 19 min 33 s. El pipeline «Diseño Digital» de
+GitHub no se ha ejecutado sobre los commits de DL-8b (los últimos que aparecen, hasta 538eb3b1,
+salen cancelados), así que no hay evidencia de CI.
+
+Tercera vuelta de DL-8b (2026-12-03), el mismo comando con `-o addopts="" -x -n 4` sobre los
+cambios de esa vuelta (antes del commit): **2573 pasan, 2 xfail, 0 fallan** (180 s). Es una
+ejecución local; no hay CI.
+
+Cuarta vuelta de DL-8b (2026-12-03), el mismo comando con `-o addopts="" -n 4` sobre los
+cambios de esa vuelta (contenido del commit db8ccb93): **2611 pasan, 2 xfail, 0 fallan**
+(257 s). Es una ejecución local; no hay CI.
+
+Quinta vuelta de DL-8b (2026-12-03), el mismo comando con `-o addopts="" -n 4` sobre el
+commit 1004d6c2 más la documentación: **2614 pasan, 2 xfail, 0 fallan** (172 s). Local; sin CI.
