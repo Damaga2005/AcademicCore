@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 3.ª parte): el modelo continuo contra un latch CMOS en ngspice
+
+- Con permiso del usuario se instala ngspice 42. Prueba nueva
+  `test_dl8b_metaestabilidad_ngspice.py` (`external`; en `digital.yml`, con ngspice instalado
+  en Ubuntu; se salta si falta): latch maestro de un biestable D, MOS de nivel 1.
+- Sin ruido: captura el valor nuevo si el dato llega antes del punto de equilibrio y el viejo
+  si llega después; el retardo sigue τ·ln(1/|Δ|) en siete décadas (10⁻¹³ … 10⁻²⁰ s) con la
+  misma τ a los dos lados (13,56 y 13,55 ps); `resolucion` lo predice a 0,5 ps o menos.
+- Con ruido (gaussiano, generado con semilla fija porque la de `trnoise` no se puede fijar):
+  `resolucion_con_ruido` predice la proporción de capturas del valor nuevo y la distribución
+  de t_res en el equilibrio. Mutantes del motor: 5 de 5 detectados.
+- No es un biestable real (nivel 1, una geometría). Lista de `digital.yml`: 1820 passed,
+  5 xfailed; suite amplia: 2811 passed, 3 skipped, 5 xfailed. Sin CI.
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda, 2.ª parte): medidas reales, ruido y metaestabilidad en el análisis
 
 - **Casos oficiales con medidas de biestables reales**: nota de aplicación SDYA006 de Texas

@@ -117,3 +117,5 @@
 626.6	tests/test_circuits_ci2_diodos_sin_limites.py::test_sffm_con_diodo_en_tramo_sin_final_contra_rk4	call (perf)
 476.0	tests/test_circuits_ci2_diodos_sin_limites.py::test_subarmonico_de_orden_3_en_un_oscilador_forzado_contra_rk4	call (perf)
 159.7	tests/test_circuits_ci2_diodos_sin_limites.py::test_senoide_mas_exponencial_sin_final_sigue_bajo_demanda_contra_rk4	call (perf)
+80	tests/test_dl8b_metaestabilidad_ngspice.py::test_ley_logaritmica_y_valor_por_el_lado	ngspice: bisección y 16 simulaciones del latch (el fixture del módulo cae aquí), 2026-12-04
+80	tests/test_dl8b_metaestabilidad_ngspice.py::test_ruido_contra_resolucion_con_ruido	ngspice: 300 simulaciones con ruido, 4 hilos, 2026-12-04
