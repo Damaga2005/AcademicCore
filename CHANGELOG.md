@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (cuarta tanda): incertidumbre de reloj en la pestaña
+
+- La incertidumbre de reloj del análisis con fases se puede dar en el texto
+  (`incertidumbre U`), en la red leída del lienzo (`red_sta_de_esquema(..., incertidumbre)`)
+  y en la pestaña «Secuencial» (campo «Lienzo: incertidumbre de reloj»); el informe la
+  muestra. Pruebas en `test_dl8b_sta_robustez.py` y `test_dl8b_ui_secuencial.py`;
+  mutaciones 5 de 5.
+- Nueva búsqueda de un caso oficial de latches con enunciado y solución: nada usable.
+- Lista de `digital.yml` (local, `-n 4`): 1778 passed, 4 xfailed. Sin CI (facturación).
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (tercera tanda): casos de WUSTL, desfase y variación de retardos, comprobador de `distinguir`
 
 - **Casos oficiales nuevos** (WUSTL CSE 260M, 2013, transparencias «Timing» con soluciones;

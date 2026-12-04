@@ -993,7 +993,10 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   oráculos internos y el motor de eventos; en la duodécima vuelta WUSTL valida el requisito
   de una entrada y el cambio de una salida, pero en `temporizacion`, de un reloj y sin
   restricción externa, no en `sta`), los **latches** (las únicas soluciones encontradas,
-  Weste y Harris 7.5–7.19, no traen enunciado; §4), la incertidumbre de reloj de `sta`
+  Weste y Harris 7.5–7.19, no traen enunciado; §4; búsqueda del 2026-12-04 por la tarde:
+  la solución de Berkeley EE251B HW3 2024 sigue pidiendo inicio de sesión, la de Purdue
+  ECE559 (2009, examen 2) y la de UC Davis EEC118 (2011, hw5) son de latches a nivel de
+  transistor, y la hoja ps9 de Harris (HMC) no trae solución), la incertidumbre de reloj de `sta`
   (WUSTL valida el desfase en `temporizacion.con_desfase`, de un reloj), la red
   leída del lienzo, la ventana exacta del maestro-esclavo y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de

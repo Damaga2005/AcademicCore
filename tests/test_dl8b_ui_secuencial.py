@@ -487,3 +487,39 @@ def test_externas_del_lienzo_en_la_pestana(qtbot):
     _escribir(qtbot, campo, "basura")
     qtbot.mouseClick(boton, L)
     assert vista.bloq_txt.toPlainText().startswith("✘")
+
+
+def test_incertidumbre_del_lienzo_en_la_pestana(qtbot):
+    """El campo «Lienzo: incertidumbre de reloj» llega al análisis (2026-12-04)."""
+    from PySide6.QtWidgets import QPushButton
+
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    clk = d.add_input(0, 0)
+    a = d.add_gate("DFF", 60, 0)
+    b = d.add_gate("DFF", 60, 60)
+    for x in (a, b):
+        d.connect(clk, x, 1)
+    d.connect(a, b, 0)
+    d.connect(b, a, 0)
+    o = d.plano().origen
+    vista = V.DigitalSeqView(diseno=lambda: d)
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    campo = vista.temp_lienzo["incertidumbre"]
+    assert campo.accessibleName() == "Lienzo: incertidumbre de reloj"
+    boton = next(b_ for b_ in vista.findChildren(QPushButton)
+                 if b_.text() == "Temporización del circuito del lienzo")
+    qtbot.mouseClick(boton, L)
+    # periodo 20, ts 1, retardo 1: setup 20 − 1 − 1 = 18; hold 1 − 0 = 1
+    assert f"{o.get(a, a)}→{o.get(b, b)}: holgura 18 ✔" in vista.bloq_txt.toPlainText()
+    _escribir(qtbot, campo, "2")
+    qtbot.mouseClick(boton, L)
+    texto = vista.bloq_txt.toPlainText()
+    assert "Incertidumbre de reloj u = 2" in texto
+    assert f"{o.get(a, a)}→{o.get(b, b)}: holgura 16 ✔" in texto
+    assert f"{o.get(a, a)}→{o.get(b, b)}: holgura -1 ✘" in texto      # hold 1 − 2
+    _escribir(qtbot, campo, "-1")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")

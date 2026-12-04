@@ -79,6 +79,7 @@ vacío).
 | 2026-12-04 (tercera tanda): comprobador de `distinguir`, exhaustivo en un alcance finito (`tests/test_dl8b_distinguir_exhaustivo.py`) | **todas** las máquinas de 1 y 2 estados con 0 o 1 bit de entrada y 1 de salida, Moore y Mealy (66 + 260 con 1 bit, 18 + 18 sin entrada), **todos** los pares con las mismas entradas (107 572, mezclas incluidas), **todos** los conjuntos de pares como certificado y **todas** las secuencias de longitud 0 a 5: acepta(P) ⇒ equivalentes; el conjunto alcanzable se acepta si lo son; acepta(s) ⇔ s distingue y es de longitud mínima; `distinguir` da `None` exactamente si son equivalentes y, si no, una secuencia mínima. Oráculo: la semántica por fuerza bruta con la cota del palomar |Qa|·|Qb|. 17 s |
 | 2026-12-04 (tercera tanda): mutaciones | comprobador de `distinguir`: 8 de 8 detectadas por la prueba exhaustiva; `con_desfase`, requisitos por entrada, incertidumbre de `sta` y MTBF por periodos: 11 de 11 |
 | 2026-12-04 (tercera tanda): lista de `digital.yml` y suite amplia del §5 (`-o addopts="" -n 4`) | 1775 passed, 4 xfailed (95 s); 2766 passed, 3 skipped, 4 xfailed, 0 fallan (237 s). El xfail nuevo es WUSTL-T-EX2C (discrepancia de la solución). Local; la suite completa del repositorio no se ejecutó |
+| 2026-12-04 (cuarta tanda): incertidumbre en el texto, el lienzo y la pestaña (`test_incertidumbre_en_el_texto`, `test_incertidumbre_en_el_lienzo`, `test_incertidumbre_del_lienzo_en_la_pestana`) | el texto con `incertidumbre U` da lo mismo que construir la red en el dominio con u; B → B (autolazo) no pierde holgura y A → B sí; periodo mínimo 3,5 a mano; 5 entradas de error; 40 lienzos con u al azar iguales a la red del dominio; en la pestaña, con clics reales, u = 2 cambia la holgura de setup de 18 a 16 y deja el hold en −1 ✘. Mutaciones: 5 de 5 detectadas. Búsqueda de un caso oficial de latches: nada usable (ver `DIGITAL_VALIDACION_OFICIAL.md` §5) |
 | 2026-12-04: CI de GitHub | **no disponible**: los jobs de `digital.yml` no arrancan («recent account payments have failed or your spending limit needs to be increased»; el de macOS, «The configuration 'macos-14-arm64-us-xl' is not supported»). Las 100 últimas ejecuciones del repositorio: 69 fallidas y 31 canceladas, ninguna con éxito |
 | 2026-12-04: lista de pruebas de `digital.yml` | faltaban `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py` y `test_dl8b_latch_lienzo.py` (el pipeline, aunque arrancase, no las habría ejecutado); añadidas, y `test_dl_pipeline_lista.py` falla si un `tests/test_dl*.py` no está en la lista (comprobado: falla con la lista anterior) |
 
@@ -301,8 +302,9 @@ Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
   ciclo mayor que u; retardos que varíen suceso a suceso de forma distinta a subida/bajada
   (el motor de eventos solo tiene un retardo por tipo de flanco, así que esa variación más
   fina no se ha simulado); y la cota es conservadora (los caminos falsos cuentan). La
-  incertidumbre está en el dominio (`crear_red`), no en el texto de la pestaña ni en el
-  lienzo. Sin caso oficial de latches ni de las E/S externas de `sta`: el único problema
+  incertidumbre está en el dominio (`crear_red`) y, desde la cuarta tanda, también en el
+  texto de la pestaña (`incertidumbre U`) y en el lienzo (campo «Lienzo: incertidumbre de
+  reloj»). Sin caso oficial de latches ni de las E/S externas de `sta`: el único problema
   resuelto de latches encontrado con enunciado (Berkeley EE251B, 2024) pide inicio de
   sesión, y las soluciones de Weste y Harris (7.5–7.19) no traen el enunciado; WUSTL valida
   el desfase, el requisito de una entrada y el cambio de una salida en `temporizacion` (un

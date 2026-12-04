@@ -856,7 +856,9 @@ _OPCIONALES_STA = {"reloj": (), "ff": ("flanco",), "latch": ("nivel",), "entrada
 
 def _es_sta(texto: str) -> bool:
     return any(lin.split("#", 1)[0].strip().lower().split(" ", 1)[0] in ("reloj", "ff", "latch", "entrada", "salida")
-               for lin in texto.splitlines())
+               for lin in texto.splitlines()) or any(
+        lin.split("#", 1)[0].strip().lower().startswith("incertidumbre")
+        for lin in texto.splitlines())
 
 
 def red_sta_de_texto(texto: str) -> STA.RedSTA:
@@ -866,8 +868,10 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
     ``comb C tcd=.. tpd=..``, ``entradas: ..`` (sin restricción) y ``ORIGEN -> DESTINO``.
     Entradas y salidas externas con restricción: ``entrada E reloj=P min=.. max=..
     [flanco=asc|desc]`` (cambia entre min y max tras el flanco) y ``salida O reloj=P max=..
-    [min=..] [flanco=asc|desc]`` (el dato max antes del flanco y estable hasta min antes)."""
+    [min=..] [flanco=asc|desc]`` (el dato max antes del flanco y estable hasta min antes).
+    Incertidumbre de reloj: ``incertidumbre U`` (una vez; ver ``sta.crear_red``)."""
     rel, els, ent, cons = [], [], [], []
+    incert = None
     for n, bruta in enumerate(texto.splitlines(), 1):
         lin = bruta.split("#", 1)[0].strip()
         if not lin:
@@ -878,6 +882,14 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
             continue
         if low.startswith("salidas:"):
             continue                       # las salidas no se analizan con fases
+        if low.replace("=", " ").split()[0] == "incertidumbre":
+            pal = lin.replace("=", " ").split()
+            if len(pal) != 2:
+                raise _bad(f"línea {n}: la incertidumbre es «incertidumbre VALOR»")
+            if incert is not None:
+                raise _bad(f"línea {n}: la incertidumbre aparece dos veces")
+            incert = pal[1]
+            continue
         if "->" in lin:
             o, ds = (x.strip() for x in lin.split("->", 1))
             destinos = [d for d in ds.replace(",", " ").split() if d]
@@ -923,7 +935,7 @@ def red_sta_de_texto(texto: str) -> STA.RedSTA:
                 els.append(STA.comb(pal[1], vals["tcd"], vals["tpd"]))
         except ValidationError as exc:
             raise _bad(f"línea {n}: {re.sub(r'^[A-Z_]+: ', '', exc.message)}") from None
-    return STA.crear_red(rel, els, ent, cons)
+    return STA.crear_red(rel, els, ent, cons, incertidumbre=incert or 0)
 
 
 def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
@@ -946,6 +958,9 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
     for r in red.relojes.values():
         lin.append(f"  {r.nombre}: " + (f"periodo {t(r.periodo * escala)}, " if varios else "")
                    + f"sube en {t(r.subida * escala)}, baja en {t(r.bajada * escala)}")
+    if red.incertidumbre:
+        lin.append(f"Incertidumbre de reloj u = {t(red.incertidumbre)}: cada holgura de setup y "
+                   "de hold entre elementos distintos pierde u (de un elemento a sí mismo, no).")
     if varios:
         lin.append(f"Hiperperiodo (mínimo común múltiplo de los periodos) = {t(inf.hiper)}: se "
                    "miran todas las ventanas de cada elemento dentro de él y se da la peor.")
@@ -1005,7 +1020,8 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
 
 
 def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: str = "",
-                       retardo: str = "1", externas: str = "") -> STA.RedSTA:
+                       retardo: str = "1", externas: str = "",
+                       incertidumbre: str = "") -> STA.RedSTA:
     """Red de temporización con fases desde el esquema del lienzo.
 
     - Cada entrada que llega a un pin CLK es un reloj, con ``periodo`` salvo que ``fases``
@@ -1024,6 +1040,7 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
       necesita el dato 3 antes y estable hasta 1 después; ``min`` es opcional, 0); añade
       ``bajada`` para el flanco de bajada. Las entradas sin restricción alimentan sin
       comprobarse y las salidas sin restricción no se analizan.
+    - ``incertidumbre``: incertidumbre de reloj (vacío = 0), como en ``sta.crear_red``.
     - Falla cerrado si un reloj no sale directamente de una entrada, si hay tres estados,
       drenador abierto, pull-up o bus compartido, o si un PRE'/CLR' no está atado a una
       constante (las asíncronas no se analizan)."""
@@ -1142,7 +1159,8 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
     for o, d in cons:
         if o in por_nombre:
             raise _bad(f"{d}: la entrada de reloj «{o}» también se usa como dato (no se analiza)")
-    return STA.crear_red(rel, elementos, ent, cons)
+    return STA.crear_red(rel, elementos, ent, cons,
+                         incertidumbre=incertidumbre.strip() or 0)
 
 
 def _externas_de_texto(texto: str) -> dict:
@@ -1173,9 +1191,10 @@ def _externas_de_texto(texto: str) -> dict:
 
 
 def temporizacion_lienzo(diseno, periodo: str, t_setup: str, t_hold: str, fases: str = "",
-                         retardo: str = "1", externas: str = "") -> str:
+                         retardo: str = "1", externas: str = "", incertidumbre: str = "") -> str:
     """Análisis con fases (``seq.sta``) del esquema del lienzo (:func:`red_sta_de_esquema`)."""
-    red = red_sta_de_esquema(diseno, periodo, t_setup, t_hold, fases, retardo, externas)
+    red = red_sta_de_esquema(diseno, periodo, t_setup, t_hold, fases, retardo, externas,
+                             incertidumbre)
     return ("Red leída del lienzo: " + ", ".join(
         f"{e.nombre} ({e.tipo})" for e in red.elementos.values()) + "\n"
         + _informe_sta(red))

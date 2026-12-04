@@ -328,3 +328,57 @@ def test_periodo_para_mtbf_es_el_menor_multiplo():
     assert MT.periodo_para_mtbf("1e30", "1e-9", "1e-9", "1", "1e-9", maximo_pasos=10) is None
     with pytest.raises(ValidationError, match="unidad"):
         MT.periodo_para_mtbf(1, 1, 1, 1, 1, unidad="horas")
+
+
+# -- incertidumbre en el texto y en el lienzo ---------------------------------------------------
+
+_TEXTO_DOS = """reloj P periodo=10 subida=0 bajada=5
+ff A tcd=1 tpd=2 ts=1 th=0 reloj=P
+ff B tcd=1 tpd=2 ts=1 th=0 reloj=P
+A -> B
+B -> A
+B -> B"""
+
+
+def test_incertidumbre_en_el_texto():
+    from academic_core.application import digital_seq as Q
+    sin = S.analizar(Q.red_sta_de_texto(_TEXTO_DOS))
+    con = Q.red_sta_de_texto(_TEXTO_DOS + "\nincertidumbre 3/2")
+    assert con.incertidumbre == Fr(3, 2)
+    ref = S.analizar(_con_u(Q.red_sta_de_texto(_TEXTO_DOS), Fr(3, 2)))
+    assert [(p.origen, p.destino, p.holgura) for p in S.analizar(con).setup] == \
+        [(p.origen, p.destino, p.holgura) for p in ref.setup]
+    # B → B no pierde nada; A → B y B → A pierden 3/2
+    d0 = {(p.origen, p.destino): p.holgura for p in sin.hold}
+    d1 = {(p.origen, p.destino): p.holgura for p in S.analizar(con).hold}
+    assert d1 == {k: v - (0 if k[0] == k[1] else Fr(3, 2)) for k, v in d0.items()}
+    out = Q.temporizacion(_TEXTO_DOS + "\nincertidumbre=0.5")
+    assert "Incertidumbre de reloj u = 0.5" in out
+    # periodo mínimo: 2 + 1 + 1/2 entre A y B (el autolazo B → B pide 3)
+    assert "Periodo mínimo (fases como fracciones del periodo, exacto): 3.5" in out
+    assert "Incertidumbre" not in Q.temporizacion(_TEXTO_DOS)
+    for malo, trozo in (("incertidumbre", "incertidumbre VALOR"),
+                        ("incertidumbre 1 2", "incertidumbre VALOR"),
+                        ("incertidumbre 1\nincertidumbre 2", "dos veces"),
+                        ("incertidumbre -1", "negativ"),
+                        ("incertidumbre x", "no es un número")):
+        with pytest.raises(ValidationError, match=trozo):
+            Q.red_sta_de_texto(_TEXTO_DOS + "\n" + malo)
+
+
+def test_incertidumbre_en_el_lienzo():
+    from academic_core.application import digital_seq as Q
+    rng = random.Random(4109)
+    for _ in range(40):
+        dr, _dv, _seq, _desf = _lienzos(rng, 16, 4, Fr(0))
+        u = Fr(rng.randint(1, 6), 2)
+        red = Q.red_sta_de_esquema(dr, "16", "0", "0", "", "1", "", _q(u))
+        assert red.incertidumbre == u
+        ref = _con_u(Q.red_sta_de_esquema(dr, "16", "0", "0"), u)
+        a, b = S.analizar(red), S.analizar(ref)
+        assert a.converge == b.converge
+        if a.converge:
+            assert [p.holgura for p in a.setup_ventanas + a.hold_ventanas] == \
+                [p.holgura for p in b.setup_ventanas + b.hold_ventanas]
+    with pytest.raises(ValidationError, match="incertidumbre"):
+        Q.red_sta_de_esquema(dr, "16", "0", "0", "", "1", "", "-1")
