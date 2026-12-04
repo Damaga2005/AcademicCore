@@ -282,3 +282,135 @@ def sincronizador_posibles(inicial: int, cambios, periodo, flancos: int, etapas:
     meta = tuple(k for k in viol if len(opciones[k]) > 1) if etapas == 1 else ()
     return Sincronizado(tiempos, "".join(map(str, ideal)), tuple(viol),
                         tuple(sorted(trays)), meta)
+
+
+# ---------------------------------------------------------------------------------------
+# Resolución en tiempo continuo (modelo propio, sin caso oficial)
+#
+# Si el dato cambia a una distancia Δ = (instante del cambio − instante del flanco) con
+# |Δ| < T0/2 (T0 = ventana de captura, la T_w de :func:`mtbf`), el biestable queda
+# metaestable y tarda
+#
+#     t_res(Δ) = τ · ln(T0 / (2·|Δ|))
+#
+# en resolverse (además de su tcq); durante ese tiempo su salida vale X. Resuelve al valor
+# **nuevo** si el dato cambió antes del flanco (Δ < 0) y al **viejo** si cambió después
+# (Δ > 0); con Δ = 0 no se resuelve nunca. Fuera de la ventana no hay metaestabilidad.
+#
+# Por qué esta ley: si Δ es uniforme en (−T0/2, T0/2), P(t_res > t) = P(|Δ| < (T0/2)·e^(−t/τ))
+# = e^(−t/τ), la ley exponencial de los libros. Con un cambio del dato uniforme en un periodo
+# Tc, la probabilidad de que un flanco no se haya resuelto en t es (T0/Tc)·e^(−t/τ), y la tasa
+# de fallos que resulta es exactamente 1/MTBF de :func:`mtbf` con T_w = T0. El modelo es, por
+# tanto, una forma determinista de esa ley (cada Δ tiene **un** tiempo de resolución), no
+# una descripción física del biestable: en un circuito real t_res depende además del ruido.
+# ---------------------------------------------------------------------------------------
+
+
+def _ds(x, que: str) -> Decimal:
+    """Como :func:`_d` pero admite negativos (distancias con signo)."""
+    if isinstance(x, bool) or not isinstance(x, (int, str, Decimal)):
+        raise _bad(f"{que} tiene que ser exacto (entero, Decimal o texto), no {x!r}")
+    try:
+        d = Decimal(str(x).strip())
+    except ArithmeticError:
+        raise _bad(f"{que} «{x}» no es un número") from None
+    if not d.is_finite():
+        raise _bad(f"{que} tiene que ser finito")
+    return d
+
+
+@dataclass(frozen=True)
+class Resolucion:
+    delta: Decimal                  # instante del cambio − instante del flanco
+    metaestable: bool               # |Δ| < T0/2
+    t_resolucion: Decimal | None    # tiempo extra hasta resolverse; None: nunca (Δ = 0)
+    valor: int | None               # al que resuelve; None si no resuelve
+
+
+def resolucion(delta, tau, t0, viejo: int, nuevo: int) -> Resolucion:
+    """Tiempo de resolución y valor final de un biestable cuyo dato pasa de ``viejo`` a
+    ``nuevo`` a una distancia ``delta`` del flanco (negativa: antes del flanco)."""
+    if viejo not in (0, 1) or nuevo not in (0, 1) or isinstance(viejo, bool) \
+            or isinstance(nuevo, bool):
+        raise _bad("valores viejo y nuevo: 0 o 1")
+    d, tau, t0 = _ds(delta, "Δ"), _d(tau, "τ"), _d(t0, "T0")
+    with localcontext() as ctx:
+        ctx.prec = 28
+        mitad = t0 / 2
+        if abs(d) >= mitad:
+            return Resolucion(d, False, Decimal(0), nuevo if d < 0 else viejo)
+        if d == 0:
+            return Resolucion(d, True, None, None)
+        return Resolucion(d, True, tau * (mitad / abs(d)).ln(), nuevo if d < 0 else viejo)
+
+
+def probabilidad_sin_resolver(t, tau, t0, periodo) -> Decimal:
+    """P(un flanco sigue sin resolver t después) con el cambio del dato uniforme en un
+    periodo: (T0/Tc)·e^(−t/τ). Requiere T0 ≤ Tc."""
+    t, tau, t0, tc = _d(t, "t", False), _d(tau, "τ"), _d(t0, "T0"), _d(periodo, "periodo")
+    if t0 > tc:
+        raise _bad("la ventana T0 no puede ser mayor que el periodo")
+    with localcontext() as ctx:
+        ctx.prec = 28
+        x = t / tau
+        if x > 10_000:
+            return Decimal(0)
+        return t0 / tc * (-x).exp()
+
+
+@dataclass(frozen=True)
+class SincronizadoContinuo:
+    tiempos: tuple[Decimal, ...]                  # flancos k·T (k = 1 … flancos)
+    resoluciones: tuple[Resolucion | None, ...]   # None: ningún cambio en la ventana
+    primera: str        # valor al que llega la 1.ª etapa tras cada flanco ("X": nunca)
+    salida: str         # 2.ª etapa justo después de cada flanco ("X": muestreó sin resolver)
+    fallos: tuple[int, ...]   # flancos (índice desde 0) cuya resolución no llega a tiempo
+
+
+def sincronizador_continuo(inicial: int, cambios, periodo, flancos: int, tcq, t_setup,
+                           tau, t0) -> SincronizadoContinuo:
+    """Sincronizador de dos biestables D (mismo reloj, sin lógica entre ellos) con el modelo
+    de resolución continuo de :func:`resolucion`.
+
+    El dato vale ``inicial`` y cambia (invirtiéndose) en ``cambios``, estrictamente
+    crecientes; el reloj sube en k·``periodo``. La primera etapa está lista en
+    kT + tcq + t_res; la segunda la muestrea en (k+1)T y necesita el dato estable
+    ``t_setup`` antes: si tcq + t_res > T − t_setup (o no se resuelve nunca) es un **fallo**
+    y la segunda etapa da X (supuesto conservador: no se modela cómo se resuelve ella). Las
+    dos etapas empiezan a 0 (convenio de :func:`sincronizador_posibles`). Como mucho un
+    cambio en cada ventana (|Δ| < T0/2) y T0 < T."""
+    if inicial not in (0, 1) or isinstance(inicial, bool):
+        raise _bad("valor inicial del dato: 0 o 1")
+    T, tcq, ts = _d(periodo, "periodo"), _d(tcq, "tcq", False), _d(t_setup, "t_setup", False)
+    tau, t0 = _d(tau, "τ"), _d(t0, "T0")
+    if isinstance(flancos, bool) or not isinstance(flancos, int) or not 1 <= flancos <= MAX_FLANCOS:
+        raise _bad(f"entre 1 y {MAX_FLANCOS} flancos")
+    if t0 >= T:
+        raise _bad("la ventana T0 tiene que ser menor que el periodo")
+    if tcq + ts >= T:
+        raise _bad("tcq + t_setup tiene que ser menor que el periodo")
+    cs = [_d(c, "instante de cambio", False) for c in cambios]
+    if any(b <= a for a, b in pairwise(cs)):
+        raise _bad("los instantes de cambio tienen que ser estrictamente crecientes")
+    disponible = T - tcq - ts
+    tiempos = tuple(T * k for k in range(1, flancos + 1))
+    res, primera, fallos = [], [], []
+    for k, t in enumerate(tiempos):
+        dentro = [i for i, c in enumerate(cs) if abs(c - t) < t0 / 2]
+        if len(dentro) > 1:
+            raise _bad(f"más de un cambio del dato en la ventana del flanco {k + 1}")
+        if dentro:
+            i = dentro[0]
+            viejo = inicial ^ (i & 1)
+            r = resolucion(cs[i] - t, tau, t0, viejo, viejo ^ 1)
+            res.append(r)
+            primera.append("X" if r.valor is None else str(r.valor))
+            if r.t_resolucion is None or r.t_resolucion > disponible:
+                fallos.append(k)
+        else:
+            res.append(None)
+            n = sum(1 for c in cs if c < t)
+            primera.append(str(inicial ^ (n & 1)))
+    salida = ["0"] + ["X" if k in fallos else primera[k] for k in range(flancos - 1)]
+    return SincronizadoContinuo(tiempos, tuple(res), "".join(primera), "".join(salida),
+                                tuple(fallos))

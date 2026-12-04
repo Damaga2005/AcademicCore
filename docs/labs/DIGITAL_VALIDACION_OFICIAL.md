@@ -992,7 +992,8 @@ existiera, el 5 sería correcto, pero entonces lo sería también su «maximum d
   rizado con tpd dados (solo se encontró en páginas comerciales de preparación de exámenes, no
   oficiales), estados transitorios con tiempos, maestro-esclavo de puertas (D y JK), el
   comportamiento de RAM/ROM/FIFO ciclo a ciclo, el modelo de salidas posibles
-  del sincronizador, las lecturas conservadora y enumerada de pulsos estrechos (la
+  del sincronizador, el modelo de resolución en tiempo continuo (`sincronizador_continuo`,
+  séptima tanda: modelo propio, solo comprobado contra la ley exponencial y el MTBF), las lecturas conservadora y enumerada de pulsos estrechos (la
   séptima vuelta volvió a buscar la frecuencia máxima de rizado sin encontrar fuente
   oficial), la temporización con latches y fases (novena vuelta: el único problema
   resuelto encontrado, Berkeley EE251B 2024, pide inicio de sesión y no se usó), los

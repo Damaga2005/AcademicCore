@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (séptima tanda): resolución de la metaestabilidad en tiempo continuo
+
+- `seq/metaestabilidad.py`: **modelo propio, sin caso oficial**. Si el dato cambia a Δ del
+  flanco con |Δ| < T0/2, el biestable tarda t_res = τ·ln(T0/(2|Δ|)) en resolverse (X mientras
+  tanto). Resuelve al valor nuevo si el cambio fue antes del flanco y al viejo si fue después;
+  con Δ = 0 no se resuelve. Funciones `resolucion`, `probabilidad_sin_resolver` y
+  `sincronizador_continuo` (dos etapas; fallo si tcq + t_res > T − ts).
+- Con Δ uniforme reproduce P(t_res > t) = e^(−t/τ) y el MTBF de `mtbf` con T_w = T0. Eso,
+  y la coherencia con `sincronizador_posibles`, es todo lo que se comprueba: no hay caso
+  oficial ni comparación con un biestable real. No está en el análisis de tiempos ni en la
+  pestaña.
+- Prueba nueva `test_dl8b_metaestabilidad_continua.py` (10 pruebas, en `digital.yml`).
+  Mutaciones: 14 de 16 detectadas; las 2 vivas son equivalentes.
+- Resultados locales: lista de `digital.yml` con `QT_QPA_PLATFORM=offscreen`, 1804 passed,
+  4 xfailed; suite amplia, 2795 passed, 3 skipped, 4 xfailed. Sin CI (facturación de GitHub).
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (sexta tanda): periodo solo por el setup con fases
 
 - `sta.periodo_exacto(..., solo_setup=True)` y `InformeSTA.cumple_setup`: el intervalo exacto
