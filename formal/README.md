@@ -72,21 +72,37 @@ pruebas y la máquina que lo ejecuta). Lo que queda, y cómo se contrasta:
    mezcla (`FSM.sal`). `dist` ya no hay que creérsela: está demostrada igual a ellas. La
    definición de libro es lo que se quiere decir; no hay nada «más arriba» contra lo que
    demostrarla.
-2. **El núcleo de Coq 8.18 y su extracción.** Son software confiable de uso amplio, pero no
-   están verificados aquí.
-3. **El traductor JSON → Python** (~150 líneas, genérico: no sabe nada de máquinas). Se
+2. **El núcleo de Coq 8.18.** Se reduce lo que hay que creerse así: `coqchk`, el
+   verificador independiente de Coq (otro programa, sin elaborador ni tácticas), vuelve a
+   comprobar el `.vo` (`test_coqchk_reverifica_la_demostracion`: sin axiomas, sin
+   type-in-type, sin puntos fijos inseguros, sin positividad supuesta). Si el núcleo y
+   `coqchk` estuvieran mal los dos de la misma manera, no se vería.
+3. **La extracción de Coq, el traductor JSON → Python y el puente de `fsm.py`, juntos,
+   verificados respuesta a respuesta por el núcleo de Coq**
+   (`test_el_nucleo_de_coq_confirma_las_respuestas`): cada respuesta de la API pública
+   (`distinguir` y `verificar_distincion`, con nombres de estados), pasada a tablas por la
+   prueba (no por `fsm`), se escribe como un teorema `… = true := eq_refl` sobre las
+   definiciones demostradas, y el núcleo lo comprueba **calculando** (sin extracción ni
+   traductor), y después otra vez `coqchk`. Así se hace con todas las parejas de 1–2 estados
+   y 0–1 bits (búsqueda y 5 certificados cada una) y con las 3000 aleatorias de 1–6 estados
+   (búsqueda y 10 certificados): 678 432 teoremas, ~8,5 min con 4 procesos. Control: una respuesta falseada de búsqueda y otra de
+   comprobador las rechaza el núcleo. Es verificación **de esas respuestas**, no de todas
+   las posibles: para máquinas fuera de esos conjuntos, la extracción y el traductor siguen
+   siendo lo que hay que creerse.
+4. **El traductor JSON → Python**, además (~150 líneas, genérico: no sabe nada de máquinas). Se
    contrasta con la extracción **a OCaml** (el traductor estándar de Coq, independiente del
    nuestro): búsqueda y comprobador dan lo mismo en **todas** las parejas de máquinas de
    1–2 estados, 0–1 bits de entrada y 1 de salida (107 572 parejas; todos los conjuntos de
    pares y todas las secuencias hasta longitud 3 como certificados) y en 3000 parejas
    aleatorias de 1–6 estados y 0–2 bits (un tercio, copias renombradas).
-4. **El puente de `fsm.py`** (máquinas → tablas, naturales ↔ enteros, respuesta → nombres
+5. **El puente de `fsm.py`**, además (máquinas → tablas, naturales ↔ enteros, respuesta → nombres
    de estados). Se contrasta con el código escrito a mano anterior (comprobador y búsqueda
    con cola, copiados en la prueba) en esas mismas parejas, y con el oráculo independiente
    de `test_dl8b_distinguir_exhaustivo.py`. Python además rechaza antes símbolos que no son
    enteros (`"0"`, `True`), estados desconocidos y máquinas incompatibles: eso no existe en
    el modelo Coq.
-5. **CPython** (y el sistema).
+6. **CPython y el hardware.** Las respuestas comprobadas por el núcleo cubren también lo
+   que hizo CPython en esos casos; en los demás, no.
 
 Diferencias de modelo conocidas: estados y salidas como índices (en el teorema general, de
 cualquier tipo con igualdad decidible); conjuntos como listas sin repetidos; `fuel` en el

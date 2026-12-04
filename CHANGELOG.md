@@ -15,6 +15,12 @@
   pasa a minutos (marcado `slow`).
 - **No demostrado (no se puede reducir a cero)**: núcleo y extracción de Coq, el traductor,
   el puente de tablas, CPython y que la definición de libro sea la que se quiere.
+- `coqchk` vuelve a comprobar la demostración (`test_coqchk_reverifica_la_demostracion`).
+- `test_el_nucleo_de_coq_confirma_las_respuestas`: cada respuesta de `distinguir` y
+  `verificar_distincion` (todas las parejas de 1–2 estados y 0–1 bits con 5 certificados, y
+  3000 aleatorias con 10) se escribe como teorema `… = true := eq_refl` (678 432 en total) sobre las
+  definiciones demostradas: lo comprueban el núcleo de Coq calculando y `coqchk`, sin pasar
+  por la extracción, el traductor ni el puente. Una respuesta falseada se rechaza.
 - Mutantes del traductor: argumentos del patrón al revés y etiqueta comparada al revés, los
   detecta el diferencial (además de la regeneración); cambiar el orden de las ramas es
   equivalente (etiquetas distintas) y pasa, como debe.

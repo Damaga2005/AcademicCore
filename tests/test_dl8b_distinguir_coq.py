@@ -31,9 +31,17 @@ Pruebas (``external``: se saltan sin ``coqc``/``ocamlfind``):
 4. El resultado es el mismo que el del código escrito a mano antes (comprobador y búsqueda
    con cola, copiados aquí como referencia) en todas esas parejas.
 
-Lo que no se demuestra (y no se puede: véase ``formal/README.md``): el núcleo de Coq, su
-extracción, el traductor JSON → Python (pequeño y genérico; lo contrasta 3), el puente de
-tablas de ``fsm`` (lo contrastan 4 y ``test_dl8b_distinguir_exhaustivo.py``) y CPython.
+5. ``coqchk`` (el verificador independiente de Coq) vuelve a comprobar la demostración.
+6. **El núcleo de Coq confirma cada respuesta**: 678 432 respuestas de la API pública
+   (``distinguir`` y ``verificar_distincion``: todas las parejas de 1–2 estados y 0–1 bits con
+   5 certificados y las 3000 aleatorias con 10) se escriben como teoremas ``eq_refl`` sobre las
+   definiciones demostradas, y los comprueban el núcleo (calculando) y ``coqchk``, sin pasar
+   por la extracción, el traductor ni el puente. Control: una respuesta falseada se rechaza.
+
+Lo que queda sin verificar (y no se puede eliminar del todo: ``formal/README.md``): fuera de
+esas respuestas, la extracción, el traductor y el puente (contrastados por 3 y 4); un fallo
+común del núcleo de Coq y de ``coqchk``; CPython y el hardware; y que la definición de libro
+sea la que se quiere.
 """
 
 from __future__ import annotations
@@ -45,6 +53,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from itertools import chain, combinations, product
 from pathlib import Path
 
@@ -150,6 +159,26 @@ def test_la_demostracion_compila_sin_axiomas(compilado):
     for t in _TEOREMAS:
         assert re.search(rf"(Theorem|Corollary) {t}\b", sin_comentarios), t
         assert f"Print Assumptions {t}." in sin_comentarios
+
+
+def _resumen_limpio(chk: subprocess.CompletedProcess) -> None:
+    """``coqchk -o``: sin axiomas, sin type-in-type, sin puntos fijos inseguros y sin
+    positividad supuesta (el resumen sale por stderr)."""
+    salida = chk.stdout + chk.stderr
+    assert chk.returncode == 0, salida[-3000:]
+    for clave in ("Axioms", "relying on type-in-type", "relying on unsafe (co)fixpoints",
+                  "positivity is assumed"):
+        assert re.search(re.escape(clave) + r":\s*<none>", salida), (clave, salida[-3000:])
+
+
+def test_coqchk_reverifica_la_demostracion(compilado):
+    """``coqchk``, el verificador independiente de Coq (otro programa, sin el elaborador ni
+    las tácticas), vuelve a comprobar el ``.vo`` compilado."""
+    d, r = compilado
+    assert r.returncode == 0, r.stdout + r.stderr
+    chk = subprocess.run(["coqchk", "-silent", "-o", "-Q", ".", "AC", "AC.Distinguir"], cwd=d,
+                         capture_output=True, text=True, timeout=1800, check=False)
+    _resumen_limpio(chk)
 
 
 def test_el_codigo_es_la_extraccion_de_la_demostracion():
@@ -398,7 +427,7 @@ def test_exhaustivo_1_2_estados_contra_el_modelo(programa, ta, tb, bits):
     assert c["S"] > 0 and c["E"] > 0 and 0 < c["aceptados"] < c["certificados"], c
 
 
-def test_aleatorio_hasta_6_estados_contra_el_modelo(programa):
+def _parejas_aleatorias():
     rng = random.Random(20261204)
     parejas = []
     for k in range(3000):
@@ -424,5 +453,120 @@ def test_aleatorio_hasta_6_estados_contra_el_modelo(programa):
             certs.append(([rng.randrange(a.n_comb + (rng.random() < 0.05))
                            for _ in range(rng.randint(0, 8))], None))
         parejas.append((a, b, ea, eb, certs))
-    c = _contrasta(programa, parejas)
+    return parejas
+
+
+def test_aleatorio_hasta_6_estados_contra_el_modelo(programa):
+    c = _contrasta(programa, _parejas_aleatorias())
     assert c["S"] > 1500 and c["E"] > 500 and 0 < c["aceptados"] < c["certificados"], c
+
+
+# --- el núcleo de Coq confirma cada respuesta concreta ----------------------------------
+#
+# Independiente de la extracción, del traductor y del puente de ``fsm``: cada respuesta de
+# ``distinguir``/``verificar_distincion`` (la API pública, con nombres de estados) se pasa a
+# tablas con ``_tablas`` (de esta prueba, no de ``fsm``) y se escribe como un teorema
+# ``… = true := eq_refl`` sobre las definiciones demostradas. Lo comprueba el núcleo de Coq
+# por cómputo, y luego otra vez ``coqchk`` (el verificador independiente de Coq).
+
+_CASOS_CAB = """From AC Require Import Distinguir.
+From Coq Require Import List Arith Bool.
+Import ListNotations.
+Definition eqp (p q : nat * nat) : bool := Nat.eqb (fst p) (fst q) && Nat.eqb (snd p) (snd q).
+Definition mismo (l1 l2 : list (nat * nat)) : bool :=
+  forallb (fun p => existsb (eqp p) l2) l1 && forallb (fun p => existsb (eqp p) l1) l2.
+Definition da_seq (r : bres nat nat) (s : list nat) : bool :=
+  match r with BSeq _ _ t => if list_eq_dec Nat.eq_dec t s then true else false | _ => false end.
+Definition da_eq (r : bres nat nat) (l : list (nat * nat)) : bool :=
+  match r with BEq _ _ V => mismo (map fst V) l | _ => false end.
+"""
+
+
+def _coq_lst(xs) -> str:
+    return "[" + "; ".join(map(str, xs)) + "]"
+
+
+def _coq_pares(ps) -> str:
+    return "[" + "; ".join(f"({x}, {y})" for x, y in ps) + "]"
+
+
+def _casos_coq(parejas, falsea: int | None = None) -> tuple[list[str], int]:
+    """Una afirmación booleana por respuesta de la API pública, en bloques de 500 (un teorema
+    ``forallb id [...] = true := eq_refl`` por bloque). ``falsea``: índice de una afirmación
+    que se escribe al revés (control: el núcleo debe rechazar el bloque)."""
+    afirm: list[str] = []
+    for a, b, ea, eb, certs in parejas:
+        n, (dA, mA, sA, pa), (dB, mB, sB, pb) = _tablas(a, b)
+        mo = "true" if a.tipo == b.tipo == "moore" else "false"
+        com = (f"{n} {mo} {_coq_lst(dA)} {_coq_lst(dB)} {_coq_lst(mA)} {_coq_lst(mB)} "
+               f"{_coq_lst(sA)} {_coq_lst(sB)}")
+        p0 = f"({pa[ea]}, {pb[eb]})"
+        bfs = f"(tabla_bfs {com} {len(a.estados)} {len(b.estados)} {p0})"
+        cx = F.distinguir(a, b, ea, eb)
+        if cx is None:
+            _cx, alc = F._distinguir_bfs(a, b, ea, eb)
+            t = f"da_eq {bfs} {_coq_pares(sorted((pa[x], pb[y]) for x, y in alc))}"
+        else:
+            t = f"da_seq {bfs} {_coq_lst(cx)}"
+        afirm.append(f"({t})")
+        for c, pares in certs:
+            ok = F.verificar_distincion(a, b, ea, eb, c, pares)
+            if c is None:
+                t = (f"tabla_check_none {com} {len(a.estados)} {len(b.estados)} {p0} "
+                     f"{_coq_pares(sorted((pa[x], pb[y]) for x, y in pares))}")
+            else:
+                t = f"tabla_check_seq {com} {p0} {_coq_lst(c)}"
+            afirm.append(f"({t})" if ok else f"negb ({t})")
+    if falsea is not None:
+        afirm[falsea] = f"negb {afirm[falsea]}"
+    lineas = [f"Definition b{i} : forallb (fun x => x) [{'; '.join(afirm[i:i + 500])}] = true"
+              " := eq_refl." for i in range(0, len(afirm), 500)]
+    return lineas, len(afirm)
+
+
+def _comprueba_en_coq(d: str, nombre: str, lineas) -> subprocess.CompletedProcess:
+    (Path(d) / f"{nombre}.v").write_text(_CASOS_CAB + "\n".join(lineas) + "\n",
+                                          encoding="utf-8")
+    return subprocess.run([_COQC, "-Q", ".", "AC", f"{nombre}.v"], cwd=d, capture_output=True,
+                          text=True, timeout=3600, check=False)
+
+
+def _parejas_exhaustivas_bfs():
+    """Todas las parejas de 1–2 estados, 0–1 bits; certificados: el de la propia respuesta
+    y una secuencia de cada longitud 0–3 (los 3,4 millones completos ya los contrasta la
+    extracción a OCaml)."""
+    for ta, tb in _TIPOS:
+        for bits in (0, 1):
+            nc = 1 << bits
+            for a in _maquinas_todas(ta, bits):
+                for b in _maquinas_todas(tb, bits):
+                    todos = frozenset((x, y) for x in a.estados for y in b.estados)
+                    certs = [(None, todos), ([], None), ([0], None), ([0, nc - 1], None),
+                             ([nc - 1, 0, 0], None)]
+                    yield a, b, a.inicial, b.inicial, certs
+
+
+def test_el_nucleo_de_coq_confirma_las_respuestas(compilado):
+    d, r = compilado
+    assert r.returncode == 0, r.stdout + r.stderr
+    # control: una respuesta falseada de búsqueda y otra de comprobador se rechazan
+    muestra = _parejas_aleatorias()[:1]
+    for nombre, pos in (("ControlBusqueda", 0), ("ControlComprobador", 1)):
+        bien, k = _casos_coq(muestra)
+        assert k > 2 and _comprueba_en_coq(d, nombre, bien).returncode == 0
+        mal, _ = _casos_coq(muestra, falsea=pos)       # 0: búsqueda; 1: comprobador
+        assert _comprueba_en_coq(d, nombre, mal).returncode != 0, nombre
+    # en trozos de 5000 parejas (un solo archivo enorme agota la memoria), 4 a la vez
+    todas = _parejas_aleatorias() + list(_parejas_exhaustivas_bfs())
+    trozos = [(f"Casos{i // 5000}", _casos_coq(todas[i:i + 5000]))
+              for i in range(0, len(todas), 5000)]
+    total = sum(k for _n, (_l, k) in trozos)
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        res = list(ex.map(lambda t: (t[0], _comprueba_en_coq(d, t[0], t[1][0])), trozos))
+    for nombre, r_ in res:
+        assert r_.returncode == 0, (nombre, r_.stdout[-1000:], r_.stderr[-3000:])
+    chk = subprocess.run(["coqchk", "-silent", "-o", "-Q", ".", "AC",
+                          *(f"AC.{n}" for n, _ in trozos)], cwd=d, capture_output=True,
+                         text=True, timeout=3600, check=False)
+    _resumen_limpio(chk)
+    assert total > 100_000, total
