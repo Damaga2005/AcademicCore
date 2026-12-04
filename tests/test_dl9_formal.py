@@ -185,8 +185,8 @@ def _entrada(c, m, nombre):
 def _spec(c, m: BDD, v: V, val):
     """Devuelve una lista de pares (obtenido, esperado) de nodos que tienen que coincidir."""
     t, p = c.tipo, c.parametros
-    E = lambda nombre: _entrada(c, m, nombre)        # noqa: E731
-    O = lambda nombre: _pin(c, val, nombre)          # noqa: E731
+    E = lambda nombre: _entrada(c, m, nombre)
+    O = lambda nombre: _pin(c, val, nombre)
     if t == "MUX":
         return [(O("Y"), v.elige(E("S"), [[d] for d in E("D")]))]
     if t == "DEMUX":
@@ -267,7 +267,7 @@ def _spec(c, m: BDD, v: V, val):
         return [(O("P"), v.producto(E("A"), E("B"), 2 * n))]
     if t == "BOOTH":
         n = p["n"]
-        ext = lambda x: x + [x[-1]] * n               # noqa: E731
+        ext = lambda x: x + [x[-1]] * n
         return [(O("P"), v.producto(ext(E("A")), ext(E("B")), 2 * n))]
     if t == "DIV":
         n = p["n"]
@@ -482,7 +482,7 @@ def test_celda_registrada_es_la_lut_mas_un_biestable():
         sin = M.celda_logica(tabla, False)
         estado_d = {}
         for i in range(16):
-            out, est = M.simular_ciclos(c, [{"I": i}], {q: 0})
+            _out, est = M.simular_ciclos(c, [{"I": i}], {q: 0})
             estado_d[i] = est[q]
         assert [estado_d[i] for i in range(16)] == [x["Y"] for x in M.evaluar_lote(sin, [{"I": i} for i in range(16)])]
 
@@ -510,7 +510,7 @@ def test_la_biblioteca_de_la_prueba(w):
     s, co = v.suma(x, y)
     d, nb = v.resta(x, y)
     pr = v.producto(x, y, 2 * w)
-    sg = lambda z: z - (1 << w) * (z >> (w - 1))     # noqa: E731
+    sg = lambda z: z - (1 << w) * (z >> (w - 1))
     for a, b in itertools.product(range(1 << w), repeat=2):
         assert val(s, a, b) + (ev(co, a, b) << w) == a + b
         assert val(d, a, b) == (a - b) % (1 << w) and ev(nb, a, b) == int(a >= b)
