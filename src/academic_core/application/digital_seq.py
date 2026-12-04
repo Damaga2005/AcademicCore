@@ -988,24 +988,24 @@ def _informe_sta(red: STA.RedSTA, periodo: str = "") -> str:
             lin.append(f"Latch {j}: préstamo de tiempo {t(v)}" + (" (el mayor de sus ventanas)"
                                                                  if varios else ""))
         lin.append("Cumple." if inf.cumple else "No cumple: " + inf.motivo)
-    pm = STA.periodo_minimo(red)
-    if pm is None:
-        lin.append("Periodo mínimo: no hay (ni con un periodo muy grande se cumple)")
+    pe = STA.periodo_exacto(red)
+    quien = f" del reloj {ref}" if varios else ""
+    if pe.vacio:
+        lin.append(f"Periodo mínimo{quien}: no hay (ningún periodo cumple)")
     else:
-        lo, hi = pm
-        simple = STA.mas_simple(lo, hi)
-        ok = STA.analizar(red, simple / red.periodo).cumple
-        lin.append(f"Periodo mínimo{' del reloj ' + ref if varios else ''} (fases como "
-                   "fracciones del periodo, bisección exacta): entre "
-                   f"{t(lo)} (no cumple) y {t(hi)} (cumple)"
-                   + (f"; el valor más sencillo del intervalo, {t(simple)}, cumple" if ok else ""))
-        lin.append("  Supuesto: la viabilidad es monótona en T (comprobado en pruebas, no "
-                   "demostrado).")
+        lin.append(f"Periodo mínimo{quien} (fases como fracciones del periodo, exacto): "
+                   + (t(pe.minimo) if pe.minimo > 0 else "0 (cualquier periodo positivo vale "
+                                                       "por abajo)"))
+        if pe.maximo is not None:
+            lin.append(f"Periodo máximo{quien}: {t(pe.maximo)} (por encima falla: la "
+                       "viabilidad no es monótona en esta red)")
+        lin.append("  Exacto en el modelo: cumple si y solo si el periodo está en "
+                   "[mínimo, máximo]; extremos comprobados con el análisis.")
     return "\n".join(lin)
 
 
 def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: str = "",
-                       retardo: str = "1") -> STA.RedSTA:
+                       retardo: str = "1", externas: str = "") -> STA.RedSTA:
     """Red de temporización con fases desde el esquema del lienzo.
 
     - Cada entrada que llega a un pin CLK es un reloj, con ``periodo`` salvo que ``fases``
@@ -1018,6 +1018,12 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
       flanco el suyo; sus entradas de dato (D, T, J/K, S/R) se comprueban todas.
     - Latches D (``DLATCH``): latch de ``seq.sta`` con EN → Q y D → Q iguales a su retardo,
       transparente con EN = 1 (``asc``) o EN = 0 (``desc``); EN es el reloj.
+    - ``externas``: restricciones de entradas y salidas del esquema, separadas por «;»:
+      ``A: CLK min=1 max=3`` (la entrada A cambia entre 1 y 3 tras la subida de CLK) y
+      ``Y: CLK max=3 min=-1`` (la salida Y la captura otro circuito en la subida de CLK y
+      necesita el dato 3 antes y estable hasta 1 después; ``min`` es opcional, 0); añade
+      ``bajada`` para el flanco de bajada. Las entradas sin restricción alimentan sin
+      comprobarse y las salidas sin restricción no se analizan.
     - Falla cerrado si un reloj no sale directamente de una entrada, si hay tres estados,
       drenador abierto, pull-up o bus compartido, o si un PRE'/CLR' no está atado a una
       constante (las asíncronas no se analizan)."""
@@ -1071,9 +1077,36 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
                              sub, baj))
     # el de referencia (el primero) es uno con el periodo general, si lo hay
     rel.sort(key=lambda r: r.periodo != T_)
-    ent = [nombre[k] for k, e in els.items() if k not in relojes
-           and e["type"] in ("INPUT", "CONST0", "CONST1")]
+    restr = _externas_de_texto(externas)
+    entradas_l = {nombre[k]: k for k, e in els.items() if k not in relojes and e["type"] == "INPUT"}
+    salidas_l = {nombre[k]: k for k, e in els.items() if e["type"] == "OUTPUT"}
     elementos, cons = [], []
+    for nom, (rk, flanco, vals) in restr.items():
+        if rk not in por_nombre:
+            raise _bad(f"externas: «{rk}» no es una entrada de reloj del esquema "
+                       f"({', '.join(sorted(por_nombre)) or 'ninguna'})")
+        try:
+            if nom in entradas_l:
+                if set(vals) - {"min", "max"} or not {"min", "max"} <= set(vals):
+                    raise _bad(f"externas: la entrada {nom} necesita min= y max=")
+                elementos.append(STA.entrada_ext(nom, rk, vals["min"], vals["max"], flanco))
+            elif nom in salidas_l:
+                if set(vals) - {"min", "max"} or "max" not in vals:
+                    raise _bad(f"externas: la salida {nom} necesita max= (y opcionalmente min=)")
+                k = salidas_l[nom]
+                if (k, 0) not in src:
+                    raise _bad(f"externas: la salida {nom} está sin conectar")
+                elementos.append(STA.salida_ext(nom, rk, vals["max"], vals.get("min", 0), flanco))
+                cons.append((nombre[src[(k, 0)]], nom))
+            else:
+                raise _bad(f"externas: «{nom}» no es una entrada de dato ni una salida del "
+                           "esquema")
+        except ValidationError as exc:
+            if exc.message.startswith("INVALID_TIMING: externas"):
+                raise
+            raise _bad(f"externas: {re.sub(r'^[A-Z_]+: ', '', exc.message)}") from None
+    ent = [nombre[k] for k, e in els.items() if k not in relojes and nombre[k] not in restr
+           and e["type"] in ("INPUT", "CONST0", "CONST1")]
 
     def par(e):
         r = e.get("retardo", retardo)
@@ -1112,10 +1145,37 @@ def red_sta_de_esquema(diseno, periodo: str, t_setup: str, t_hold: str, fases: s
     return STA.crear_red(rel, elementos, ent, cons)
 
 
+def _externas_de_texto(texto: str) -> dict:
+    """``NOMBRE: RELOJ clave=valor ... [bajada]; ...`` → {nombre: (reloj, flanco, valores)}."""
+    out: dict = {}
+    for trozo in texto.split(";"):
+        if not trozo.strip():
+            continue
+        if ":" not in trozo:
+            raise _bad(f"externas: «{trozo.strip()}» tiene que ser NOMBRE: RELOJ min=.. max=..")
+        nom, resto = (x.strip() for x in trozo.split(":", 1))
+        pal = resto.split()
+        if not nom or not pal:
+            raise _bad(f"externas: «{trozo.strip()}» tiene que ser NOMBRE: RELOJ min=.. max=..")
+        flanco, vals = "asc", {}
+        for x in pal[1:]:
+            if x.lower() == "bajada":
+                flanco = "desc"
+            elif "=" in x:
+                k, v = x.split("=", 1)
+                vals[k.strip().lower()] = v.strip()
+            else:
+                raise _bad(f"externas: «{x}» tiene que ser clave=valor o «bajada»")
+        if nom in out:
+            raise _bad(f"externas: «{nom}» aparece dos veces")
+        out[nom] = (pal[0], flanco, vals)
+    return out
+
+
 def temporizacion_lienzo(diseno, periodo: str, t_setup: str, t_hold: str, fases: str = "",
-                         retardo: str = "1") -> str:
+                         retardo: str = "1", externas: str = "") -> str:
     """Análisis con fases (``seq.sta``) del esquema del lienzo (:func:`red_sta_de_esquema`)."""
-    red = red_sta_de_esquema(diseno, periodo, t_setup, t_hold, fases, retardo)
+    red = red_sta_de_esquema(diseno, periodo, t_setup, t_hold, fases, retardo, externas)
     return ("Red leída del lienzo: " + ", ".join(
         f"{e.nombre} ({e.tipo})" for e in red.elementos.values()) + "\n"
         + _informe_sta(red))

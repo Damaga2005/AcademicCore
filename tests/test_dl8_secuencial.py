@@ -740,3 +740,55 @@ def test_tcd_de_salida_contra_enumeracion():
         tc = [comps[f].reloj + comps[f].tcd + sum(comps[c].tcd for c in cam)
               for f in [x.nombre for x in regs] for cam in _caminos(cons, comps, f, "OUT")]
         assert T.analizar(red).tcd_salida.get("OUT") == (min(tc) if tc else None)
+
+
+def test_certificado_de_distinguir():
+    """``distinguir`` comprueba cada respuesta con ``verificar_distincion`` (2026-12-04).
+
+    El comprobador tiene que rechazar respuestas falsas: un conjunto de pares sin cerrar o
+    sin el par de partida, una secuencia que no distingue y una que distingue pero no es la
+    más corta; y aceptar las verdaderas (que da la búsqueda en anchura)."""
+    rng = random.Random(92)
+    rechazos = {"sin_cerrar": 0, "no_distingue": 0, "no_minima": 0}
+    for _ in range(400):
+        tipo = rng.choice(F.TIPOS)
+        n_in = rng.randint(0, 2)
+        a = fsm_azar(rng, tipo, n_in=n_in)
+        b = _copia_con_duplicado(rng, a) if rng.random() < 0.5 else fsm_azar(rng, tipo, n_in=n_in)
+        cx, pares = F._distinguir_bfs(a, b, None, None)
+        ea, eb = a.inicial, b.inicial
+        assert F.verificar_distincion(a, b, ea, eb, cx, pares)
+        if cx is None:
+            # quitar cualquier par rompe el cierre (o quita el de partida)
+            for par in pares:
+                assert not F.verificar_distincion(a, b, ea, eb, None, pares - {par})
+            rechazos["sin_cerrar"] += 1
+            # y ninguna secuencia corta pasa por contraejemplo
+            for k in range(3):
+                for seq in product(range(a.n_comb), repeat=k):
+                    assert not F.verificar_distincion(a, b, ea, eb, list(seq), None)
+        else:
+            assert not F.verificar_distincion(a, b, ea, eb, None, frozenset({(ea, eb)}))
+            # alargarla con una entrada: distingue igual (Moore no siempre) pero no es mínima
+            larga = cx + [0] if a.n_comb else cx
+            if larga != cx:
+                assert not F.verificar_distincion(a, b, ea, eb, larga, None)
+                rechazos["no_minima"] += 1
+            if cx:
+                for k in range(len(cx)):
+                    for seq in product(range(a.n_comb), repeat=k):
+                        assert not F.verificar_distincion(a, b, ea, eb, list(seq), None)
+                rechazos["no_distingue"] += 1
+    assert all(v > 50 for v in rechazos.values()), rechazos
+
+
+def test_distinguir_falla_cerrado_si_la_busqueda_miente(monkeypatch):
+    a = _anillo("moore", 3, 0, False)
+    b = _anillo("moore", 4, 0, False)
+    assert F.distinguir(a, b) == [0, 0, 0]
+    monkeypatch.setattr(F, "_distinguir_bfs", lambda *_: (None, frozenset({("S0", "S0")})))
+    with pytest.raises(ValidationError, match="no se confirma"):
+        F.distinguir(a, b)
+    monkeypatch.setattr(F, "_distinguir_bfs", lambda *_: ([0, 0, 0, 0], None))
+    with pytest.raises(ValidationError, match="no se confirma"):
+        F.distinguir(a, b)

@@ -38,10 +38,10 @@ k = ⌊(o_i − c_j)/T⌋ + 1; el hold se mira contra el cierre anterior, c_j + 
   tcdq); holgura = q_i + S_ij − (c_j + (k − 1)·T + th_j).
 
 Con un solo reloj y todos los biestables de subida coincide con :mod:`temporizacion` (es la
-prueba diferencial). :func:`periodo_minimo` escala T conservando las fases como
-**fracciones** del periodo y busca por bisección exacta (``Fraction``): devuelve un
-intervalo (inviable, viable], con el supuesto, comprobado en pruebas pero no demostrado, de
-que la viabilidad es monótona en T.
+prueba diferencial). :func:`periodo_exacto` escala T conservando las fases como
+**fracciones** del periodo y da el intervalo exacto de periodos que cumplen (mínimo y, si lo
+hay, máximo), sin suponer monotonía: la viabilidad es convexa en la escala (demostración en
+el comentario de esa sección) y los extremos se hallan por Newton en aritmética racional.
 
 Además de la peor holgura de cada par, el informe da la de **cada ventana** (``setup_ventanas``,
 ``hold_ventanas``): con periodos distintos un par puede cumplir en unas ventanas y no en otras.
@@ -460,37 +460,209 @@ def _cerrado_abierto(lo: Fraction, hi: Fraction | None) -> Fraction:   # [lo, hi
 
 
 def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] | None:
-    """Intervalo (lo, hi] del periodo mínimo escalando las fases (fracciones de T fijas):
-    ``hi`` cumple y ``lo`` no (comprobados exactamente), con hi − lo ≤ ``precision``.
-    El valor más sencillo del intervalo (:func:`mas_simple`) suele ser el exacto, pero solo
-    se sabe que cumple si se comprueba (:func:`analizar`).
-    ``None`` si ni con un periodo muy grande se cumple (p. ej. falla un hold que no depende
-    del periodo). Supone viabilidad monótona en T (comprobado en pruebas, no demostrado)."""
+    """Intervalo (lo, hi] con ``hi`` el periodo mínimo **exacto** (:func:`periodo_exacto`) y
+    lo = máx(0, hi − ``precision``), que no cumple. ``None`` si ningún periodo cumple.
+
+    Hasta 2026-12-04 era una bisección con el supuesto de viabilidad monótona en T, que no
+    siempre vale (con una salida externa de máximo negativo puede haber periodo máximo) y que
+    entonces respondía «no hay periodo» aunque lo hubiera. Si hay periodo máximo, consúltalo
+    en :func:`periodo_exacto`."""
     eps = _f(precision, "precisión")
     if eps <= 0:
         raise _bad("precisión: tiene que ser positiva")
-    total = sum((e.tpd + abs(e.ts or 0) + abs(e.th or 0) + (e.tpdq or 0)
-                 for e in red.elementos.values()), Fraction(0))
-    T0 = red.periodo
-    # con el periodo escalado, cada hueco positivo entre flancos (apertura de i → cierre de j
-    # en setup; cierre anterior de j → apertura de i en hold) crece en proporción: se elige
-    # uno en el que el menor hueco ya supera la suma de todos los retardos
-    huecos = []
-    for j, ps in caminos(red).items():
-        for i in ps:
-            for m in range(instancias(red, i)):
-                o, _n, _k, c, c0 = captura(red, i, m, j)
-                huecos += [c - o, o - c0]
-    positivos = [h for h in huecos if h > 0]
-    hi = T0 * (total + 1) / min(positivos) if positivos else T0
-    hi = max(hi, T0)
-    if not analizar(red, hi / T0).cumple:
+    p = periodo_exacto(red)
+    if p.vacio:
         return None
-    lo = Fraction(0)
-    while hi - lo > eps:
-        mid = (lo + hi) / 2
-        if mid > 0 and analizar(red, mid / T0).cumple:
-            hi = mid
-        else:
-            lo = mid
-    return lo, hi
+    if p.minimo == 0:
+        hi = eps if p.maximo is None else min(eps, p.maximo)
+        return Fraction(0), hi
+    return max(Fraction(0), p.minimo - eps), p.minimo
+
+
+# --- periodo exacto (sin supuesto de monotonía) -------------------------------------------------
+#
+# Con la escala s > 0 (fases y periodos multiplicados por s), *qué* ventana captura cada dato
+# solo depende del orden de las fases, que no cambia con s. Fijada esa estructura:
+#
+# - cada apertura y cada cierre es (fase)·s, y la salida tardía de un elemento es el máximo,
+#   sobre los recorridos del grafo de ventanas, de funciones a·s + b (a: fase de la apertura
+#   de partida menos los hiperperiodos que cruza; b: suma de retardos). Las llegadas convergen
+#   si y solo si ningún ciclo tiene peso positivo, y el peso de un ciclo es G·s + D;
+# - cada holgura de setup es mínimo de funciones lineales (cierre − ts − recorrido − L) y
+#   cada holgura de hold es lineal ((apertura − cierre anterior)·s + tcd + S − th).
+#
+# Así que «cumple» es la conjunción de desigualdades a·s + b ≥ 0 (una por recorrido, por
+# holgura y por ciclo). La intersección de semirrectas es un **intervalo**: la viabilidad no
+# es en general monótona (puede haber un periodo máximo), pero sí convexa. La función
+# g(s) = mínimo de todas esas rectas es cóncava a trozos, y g(s) ≥ 0 es «cumple».
+#
+# Corolario: si todo ts ≥ 0 (solo una salida externa con máximo negativo lo rompe), cada
+# recta tiene término independiente b ≤ 0 (setup: −ts − retardos; ciclo: −retardos) o
+# pendiente ≥ 0 (hold: la apertura que lanza nunca es anterior al cierre anterior que mira);
+# una recta a·s + b con b ≤ 0 y a < 0 es negativa en todo s > 0. Entonces cada desigualdad
+# vale en un [x, ∞) o en ninguna parte, y la viabilidad sí es monótona (no hay máximo).
+#
+# :func:`periodo_exacto` busca los extremos con el método de Newton sobre g: en un punto que
+# no cumple toma la recta activa (la que da el mínimo, o la de un ciclo positivo) y salta a su
+# raíz. Como esa recta acota g por encima en todo s, la raíz nunca pasa del extremo; como la
+# recta usada es positiva desde su raíz, no se vuelve a usar; las rectas activas salen de un
+# conjunto finito (recorridos simples, ciclos simples), así que termina, y en el extremo exacto
+# (aritmética racional). Para arrancar se evalúa en s → 0⁺ y en s → ∞ comparando las rectas
+# lexicográficamente ((b, a) y (a, b)).
+
+_EPS, _INF_S = "eps", "inf"
+
+
+def _clave(linea, s):
+    a, b = linea
+    if s == _EPS:
+        return (b, a)
+    if s == _INF_S:
+        return (a, b)
+    return a * s + b
+
+
+def _estructura(red: RedSTA):
+    els = red.elementos
+    seq = [n for n, e in els.items() if e.tipo != "comb"]
+    nodos = [(j, n) for j in seq for n in range(instancias(red, j))]
+    abre = {(j, n): ventana(red, j)[0] + n * periodo_de(red, j) for j, n in nodos}
+    cam = caminos(red)
+    entra: dict = {nd: [] for nd in nodos}
+    for j in seq:
+        for i, (S, L) in cam[j].items():
+            for m in range(instancias(red, i)):
+                _o, n, k, c, c0 = captura(red, i, m, j)
+                entra[(j, n)].append((i, m, L, S, k, c, c0))
+    return nodos, abre, entra
+
+
+def _evaluar(red: RedSTA, est, s):
+    """(cumple, recta): con ``cumple`` False, una recta a·s + b que acota g por encima y es
+    negativa en ``s``; con True, la recta que da el mínimo de g en ``s`` (≥ 0)."""
+    els = red.elementos
+    nodos, abre, entra = est
+    H = red.hiper
+    Q = {nd: (abre[nd], els[nd[0]].tpd) for nd in nodos}
+    pred: dict = dict.fromkeys(nodos)
+    converge = False
+    cambiados: list = []
+    for _ in range(len(nodos) + 2):
+        nuevo, npred = {}, {}
+        for nd in nodos:
+            e = els[nd[0]]
+            mejor, de = (abre[nd], e.tpd), None
+            if e.tipo == "latch":
+                for i, m, L, _S, k, _c, _c0 in entra[nd]:
+                    qa, qb = Q[(i, m)]
+                    cand = (qa - k * H, qb + L + e.tpdq)
+                    if _clave(cand, s) > _clave(mejor, s):
+                        mejor, de = cand, ((i, m), (-k * H, L + e.tpdq))
+            nuevo[nd], npred[nd] = mejor, de
+        cambiados = [nd for nd in nodos if _clave(nuevo[nd], s) != _clave(Q[nd], s)]
+        Q, pred = nuevo, npred
+        if not cambiados:
+            converge = True
+            break
+    if not converge:
+        # ciclo de peso positivo en el grafo de predecesores
+        nd = cambiados[0]
+        for _ in range(len(nodos) + 1):
+            if pred[nd] is None:
+                break
+            nd = pred[nd][0]
+        visto, x = [], nd
+        while pred[x] is not None and x not in visto:
+            visto.append(x)
+            x = pred[x][0]
+        if pred[x] is None:
+            raise _bad("periodo exacto: no se encontró el ciclo que no converge (error interno)")
+        ciclo, y = [], x
+        while True:
+            ciclo.append(pred[y][1])
+            y = pred[y][0]
+            if y == x:
+                break
+        G = sum((p[0] for p in ciclo), Fraction(0))
+        D = sum((p[1] for p in ciclo), Fraction(0))
+        if not _clave((G, D), s) > _clave((Fraction(0), Fraction(0)), s):
+            raise _bad("periodo exacto: ciclo sin peso positivo (error interno)")
+        return False, (-G, -D)
+    peor = None
+    for (j, _n), lista in entra.items():
+        e = els[j]
+        for i, m, L, S, _k, c, c0 in lista:
+            ei = els[i]
+            qa, qb = Q[(i, m)]
+            for linea in ((c - qa, -e.ts - qb - L),
+                          (abre[(i, m)] - c0, (min(ei.tcd, ei.tcdq) if ei.tipo == "latch"
+                                               else ei.tcd) + S - e.th)):
+                if peor is None or _clave(linea, s) < _clave(peor, s):
+                    peor = linea
+    if peor is None:
+        return True, None
+    return _clave(peor, s) >= _clave((Fraction(0), Fraction(0)), s), peor
+
+
+@dataclass
+class Periodos:
+    """Periodos del reloj de referencia con los que se cumple (fases como fracciones del
+    periodo). ``vacio``: ninguno. ``minimo`` = 0: cualquier periodo positivo pequeño vale (no
+    hay mínimo positivo). ``maximo`` None: sin límite superior."""
+    vacio: bool
+    minimo: Fraction | None = None
+    maximo: Fraction | None = None
+    iteraciones: int = 0
+
+
+_MAX_NEWTON = 100_000
+
+
+def periodo_exacto(red: RedSTA) -> Periodos:
+    """Intervalo **exacto** [mínimo, máximo] de periodos que cumplen (ver el comentario de la
+    sección: la viabilidad es convexa en la escala, no necesariamente monótona). Se comprueba
+    cada extremo con :func:`analizar` antes de devolverlo (falla cerrado si no cuadra)."""
+    est = _estructura(red)
+    it = 0
+
+    def newton(s, hacia_arriba):
+        nonlocal it
+        while True:
+            it += 1
+            if it > _MAX_NEWTON:
+                raise _bad("periodo exacto: demasiadas iteraciones (no concluye)")
+            ok, (a, b) = _evaluar(red, est, s)
+            if ok:
+                return s
+            if (a <= 0) if hacia_arriba else (a >= 0):
+                return None
+            s = Fraction(-b, 1) / a
+
+    ok0, linea0 = _evaluar(red, est, _EPS)
+    if ok0:
+        lo = Fraction(0)
+    else:
+        a, b = linea0
+        lo = newton(-b / a, True) if a > 0 else None
+    if lo is None:
+        return Periodos(True, iteraciones=it)
+    okI, lineaI = _evaluar(red, est, _INF_S)
+    if okI:
+        hi = None
+    else:
+        a, b = lineaI
+        if a >= 0:
+            raise _bad("periodo exacto: incoherencia (cumple en un punto y en ningún otro "
+                       "por arriba); error interno")
+        hi = newton(-b / a, False)
+        if hi is None or hi < lo:
+            raise _bad("periodo exacto: incoherencia en el extremo superior (error interno)")
+    # comprobación independiente con analizar en los extremos y justo fuera
+    T0 = red.periodo
+    if lo > 0 and (not analizar(red, lo).cumple
+                   or analizar(red, lo * (1 - Fraction(1, 10**9))).cumple):
+        raise _bad("periodo exacto: el mínimo no se confirma con analizar (error interno)")
+    if hi is not None and (not analizar(red, hi).cumple
+                           or analizar(red, hi * (1 + Fraction(1, 10**9))).cumple):
+        raise _bad("periodo exacto: el máximo no se confirma con analizar (error interno)")
+    return Periodos(False, lo * T0, None if hi is None else hi * T0, it)

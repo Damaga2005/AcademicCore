@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (segunda tanda): periodo exacto, E/S externas en el lienzo y certificado de `distinguir`
+
+- **Periodo mínimo con fases, exacto** (`sta.periodo_exacto`): la viabilidad es convexa en la
+  escala (las holguras son mínimos de rectas en s y la convergencia de los latches son
+  desigualdades lineales), así que los periodos que cumplen forman un intervalo [mínimo,
+  máximo]; los extremos se hallan por Newton en aritmética racional y se comprueban con
+  `analizar`. **Defecto corregido**: el supuesto de monotonía era falso con una salida externa
+  de máximo negativo (caso a mano: cumple en [13,75; 40]); la bisección anterior decía «no hay
+  periodo». Con todo ts ≥ 0 sí es monótona (corolario). `periodo_minimo` pasa a dar el
+  mínimo exacto como extremo superior; el informe da «Periodo máximo» cuando lo hay.
+- **E/S externas en el lienzo**: parámetro `externas` de `red_sta_de_esquema` /
+  `temporizacion_lienzo` (`A: CLK min=1 max=3; Y: CLK max=3 min=-1 [bajada]`) y campo en la
+  pestaña. Entrada contrastada con el motor de eventos (150 cadenas).
+- **`distinguir` con certificado** comprobado en cada llamada (`verificar_distincion`):
+  conjunto cerrado de pares si son equivalentes; capas de pares para la minimalidad si no.
+  Falla cerrado si no cuadra.
+- Pruebas nuevas: `test_dl8b_sta_periodo_exacto.py`, `test_dl8b_sta_lienzo_externas.py`,
+  `test_certificado_de_distinguir`, prueba de la pestaña; añadidas a `digital.yml`.
+  Mutaciones: 20 de 21 (el vivo solo quita una comprobación de seguridad).
+- Sigue sin demostrar: no hay caso oficial de E/S externas ni de latches; la demostración de
+  convexidad es del modelo (sin desfase, variación ni metaestabilidad); el comprobador del
+  certificado se ha probado, no demostrado formalmente; sin CI (facturación de GitHub).
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta: lo no demostrado (CI, `distinguir`, E/S externas y holgura por ventana)
 
 Rama `claude/peaceful-shannon-ge2ab1`: fusión de `claude/determined-goldberg-40feca` (DL-8b hasta

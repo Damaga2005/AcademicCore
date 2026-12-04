@@ -672,12 +672,15 @@ class DigitalSeqView(QWidget):
         f.addRow("", b_fases)
         self.temp_lienzo = {k: QLineEdit(v) for k, v in (("periodo", "20"), ("ts", "1"),
                                                          ("th", "0"), ("fases", ""),
-                                                         ("retardo", "1"))}
+                                                         ("retardo", "1"), ("externas", ""))}
         self.temp_lienzo["fases"].setPlaceholderText("RELOJ=subida/bajada[@periodo]; vacío = "
                                                      "sube en 0, baja en T/2")
+        self.temp_lienzo["externas"].setPlaceholderText(
+            "A: CLK min=1 max=3; Y: CLK max=3 min=-1 [bajada]; vacío = sin restricciones")
         nombres_l = {"periodo": "Lienzo: periodo", "ts": "Lienzo: t_setup de los biestables",
                      "th": "Lienzo: t_hold de los biestables", "fases": "Lienzo: fases",
-                     "retardo": "Lienzo: retardo sin dato propio"}
+                     "retardo": "Lienzo: retardo sin dato propio",
+                     "externas": "Lienzo: entradas y salidas externas"}
         for k, e in self.temp_lienzo.items():
             e.setAccessibleName(nombres_l[k])
             f.addRow(nombres_l[k], e)
@@ -850,7 +853,7 @@ class DigitalSeqView(QWidget):
         c = self.temp_lienzo
         self._salida_bloque(lambda: Q.temporizacion_lienzo(
             self._diseno(), c["periodo"].text(), c["ts"].text(), c["th"].text(),
-            c["fases"].text(), c["retardo"].text()))
+            c["fases"].text(), c["retardo"].text(), c["externas"].text()))
 
     def _salida_bloque(self, fn) -> None:
         try:

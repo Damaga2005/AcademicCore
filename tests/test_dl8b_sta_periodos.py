@@ -206,7 +206,7 @@ def test_reloj_dividido_por_dos_a_mano():
     assert inf.cumple
     # periodo mínimo del reloj de referencia (A; B escala con él): F1→F2 pide 20s ≥ 10s + 10
     lo, hi = S.periodo_minimo(red, "1/64")
-    assert lo < 10 <= hi and S.mas_simple(lo, hi) == 10
+    assert lo < 10 == hi
     assert not S.analizar(red, Fr(99, 100)).cumple and S.analizar(red, Fr(1)).cumple
 
 

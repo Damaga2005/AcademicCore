@@ -69,6 +69,11 @@ vacío).
 | 2026-12-04: `QT_QPA_PLATFORM=offscreen python -m pytest <lista de digital.yml> -o addopts="" -n 4 -q` sobre la fusión (antes de los cambios del día) | 1731 passed, 3 xfailed (88 s; Linux, Python 3.13) |
 | 2026-12-04, tras los cambios: la lista de `digital.yml` (`-o addopts="" -n 4`) | 1738 passed, 3 xfailed (84 s). La primera ejecución dio 1 fallo: la prueba nueva de la lista detectó que faltaba `test_dl8b_sta_externas.py` en `digital.yml`; se añadió y se repitió |
 | 2026-12-04, tras los cambios: suite amplia del §5 (`-o addopts="" -n 4`) | 2729 passed, 3 skipped, 3 xfailed, 0 fallan (261 s). La suite completa del repositorio no se ejecutó |
+| 2026-12-04 (segunda tanda): periodo exacto (`tests/test_dl8b_sta_periodo_exacto.py`) | 400 redes de cuatro generadores (incluido uno con salidas de máximo negativo): `analizar` cumple en una rejilla de 133 periodos si y solo si el periodo está en [mínimo, máximo], y en los extremos exactos y no justo fuera; más de 30 con periodo máximo; las que tienen todo ts ≥ 0, sin máximo (corolario); evaluación por rectas = peor holgura de `analizar` en más de 500 escalas al azar; caso a mano [13,75; 40] (la bisección anterior daba «no hay periodo»); mínimo 0 y vacío; dos fases: mínimo exacto = 2·tpdq + tpd1 + tpd2; servicio con «Periodo máximo» |
+| 2026-12-04 (segunda tanda): E/S externas en el lienzo (`tests/test_dl8b_sta_lienzo_externas.py`, `test_externas_del_lienzo_en_la_pestana`) | caso a mano igual a la misma red en texto; 150 cadenas de puertas con una entrada que cambia d después de cada flanco (estímulo de patrón) en el motor de eventos: en todas las de holguras estrictamente positivas (más de 40) captura como el modelo ideal; en más de 15 sin holgura se ve el fallo; 9 entradas de error; campo de la pestaña con clics reales |
+| 2026-12-04 (segunda tanda): certificado de `distinguir` (`test_certificado_de_distinguir`, `test_distinguir_falla_cerrado_si_la_busqueda_miente`) | 400 pares: el comprobador acepta las respuestas de la búsqueda y rechaza conjuntos sin cerrar (quitando cada par), secuencias que no distinguen (todas las más cortas) y secuencias no mínimas; si la búsqueda devuelve algo falso, `distinguir` da error |
+| 2026-12-04 (segunda tanda): mutaciones | 20 de 21 detectadas tras añadir 1 prueba (vivía «informe sin periodo máximo»); el que queda quita la comprobación en tiempo de ejecución de `periodo_exacto`, que solo actúa si el cálculo está mal (equivalente mientras sea correcto) |
+| 2026-12-04 (segunda tanda): lista de `digital.yml` y suite amplia del §5 (`-o addopts="" -n 4`) | 1750 passed, 3 xfailed; 2741 passed, 3 skipped, 3 xfailed, 0 fallan. Local; la suite completa del repositorio no se ejecutó |
 | 2026-12-04: CI de GitHub | **no disponible**: los jobs de `digital.yml` no arrancan («recent account payments have failed or your spending limit needs to be increased»; el de macOS, «The configuration 'macos-14-arm64-us-xl' is not supported»). Las 100 últimas ejecuciones del repositorio: 69 fallidas y 31 canceladas, ninguna con éxito |
 | 2026-12-04: lista de pruebas de `digital.yml` | faltaban `test_dl8b_sta.py`, `test_dl8b_sta_periodos.py` y `test_dl8b_latch_lienzo.py` (el pipeline, aunque arrancase, no las habría ejecutado); añadidas, y `test_dl_pipeline_lista.py` falla si un `tests/test_dl*.py` no está en la lista (comprobado: falla con la lista anterior) |
 
@@ -84,7 +89,7 @@ vacío).
 | DL8-06 | Simulación de la FSM (§8.3) | `simular` | Moore: salida del estado actual | usada en casi todas | — | hecho |
 | DL8-07 | Minimización por particiones, paso a paso (§8.3) | `minimizar` (P0 por salida, refinamiento) | — | `test_minimizacion_tres_caminos` (250 FSM al azar, Moore y Mealy, 0–2 entradas, 1–7 estados) | tabla de implicación (código aparte) y **fuerza bruta** de todas las secuencias de longitud ≤ n − 1 (teorema de Moore); la reducida es equivalente y ya mínima | hecho |
 | DL8-08 | Tabla de implicación con X inicial, condiciones y rondas (§8.3) | `tabla_implicacion`, `clases_desde_pares` | pares (Si, Sj) con i < j | la misma prueba; oficiales T07-P8A/B/C/D (las tres tablas de la solución), W17FSM-P4C, P6A | las tablas de la solución oficial | hecho |
-| DL8-09 | Equivalencia FSM ↔ FSM con contraejemplo (§8.3) | `distinguir` (anchura sobre la máquina producto), `equivalentes` | mismo número de entradas y salidas | `test_distinguir_es_correcto_y_minimo` (300 pares), `test_distinguir_sin_recorte_de_longitud` (600), `test_distinguir_contraejemplos_largos` (anillos) | el contraejemplo distingue al simular y ninguna secuencia más corta lo hace (enumeración); refinamiento por particiones de la unión disjunta (otro algoritmo, sin longitud máxima); enumeración completa hasta la cota teórica \|a\| + \|b\| − 1 donde cabe | hecho (desde 2026-12-04 sin el recorte en 6; la enumeración completa solo en los pares en que cabe) |
+| DL8-09 | Equivalencia FSM ↔ FSM con contraejemplo (§8.3) | `distinguir` (anchura sobre la máquina producto), `equivalentes` | mismo número de entradas y salidas | `test_distinguir_es_correcto_y_minimo` (300 pares), `test_distinguir_sin_recorte_de_longitud` (600), `test_distinguir_contraejemplos_largos` (anillos), `test_certificado_de_distinguir` (400) | el contraejemplo distingue al simular y ninguna secuencia más corta lo hace (enumeración); refinamiento por particiones de la unión disjunta (otro algoritmo, sin longitud máxima); enumeración completa hasta la cota teórica \|a\| + \|b\| − 1 donde cabe | hecho; desde 2026-12-04 cada respuesta se comprueba con un certificado en tiempo de ejecución (falla cerrado) |
 | DL8-10 | Asignación de estados binaria, Gray, one-hot o dada (§8.3) | `sintesis.codificar` | — | `test_codificaciones_y_errores_de_sintesis` | valores escritos a mano | hecho; **sin** criterios de coste para elegir la asignación |
 | DL8-11 | Síntesis con D/T/JK/SR: ecuaciones de excitación con Quine-McCluskey (§8.3) | `sintesis.sintetizar` (tabla codificada + `qm.quine_mccluskey` de DL-2) | ≤ 10 variables (bits + entradas); Moore: salidas solo con los bits | `test_sintesis_simulada_contra_la_fsm` (4 biestables × 40 FSM × 3 asignaciones × 2 tratamientos), `test_verificar_detecta_*`; oficiales T07-P2B/C, W17FSM-P4B, P6B | el circuito de las **ecuaciones** simulado con secuencias al azar frente a la FSM; `verificar` evalúa las ecuaciones (no la tabla) | hecho; el circuito generado son ecuaciones, **no** un esquema dibujado |
 | DL8-12 | Estados ilegales de la asignación y recuperación (§8.3) | `no_usados` = `indiferente` / `inicial`; `recuperacion` | — | `test_recuperacion_por_el_palomar` (120), `test_codigos_no_usados_son_indiferentes_o_van_al_inicial` | palomar: con L = nº de no usados, alguna secuencia de longitud L se queda fuera ⇔ hay ciclo de no usados | hecho |
@@ -267,17 +272,33 @@ Tras las dos pruebas: 24 de 25 detectados, y el que queda es equivalente.
   pasa por puertas o se usa como dato,
   tres estados, drenador abierto y asíncronas usadas fallan cerrado; en el motor, un latch
   transparente en un bucle sin retardo suficiente oscila (no se avisa aparte). Desde
-  2026-12-04 hay holgura por ventana y entradas/salidas externas con restricción, pero
-  solo en el texto de la pestaña (la red leída del lienzo no las tiene: sus entradas siguen
-  sin comprobarse) y sin caso oficial (los de `temporizacion` cubren entradas y salidas de
-  un reloj como requisitos, no como restricciones externas); el periodo mínimo con fases es un intervalo de bisección con el supuesto de
-  viabilidad monótona (comprobado en pruebas, no demostrado); el desfase por registro solo
+  2026-12-04 hay holgura por ventana y entradas/salidas externas con restricción, en el
+  texto de la pestaña y en la red leída del lienzo (campo «entradas y salidas externas»;
+  la entrada, contrastada con el motor de eventos), **sin caso oficial** (los de
+  `temporizacion` cubren entradas y salidas de un reloj como requisitos, no como
+  restricciones externas; la salida del lienzo solo se contrasta con la misma red en
+  texto, no con un circuito externo simulado). Periodo mínimo con fases: desde 2026-12-04
+  **exacto** (`periodo_exacto`), sin el supuesto de monotonía, que era **falso** en general:
+  la viabilidad es convexa en la escala (intervalo [mínimo, máximo]) y monótona si todo
+  ts ≥ 0; con una salida de máximo negativo hay redes con periodo máximo, en las que la
+  bisección anterior decía «no hay periodo» (defecto corregido). La demostración está en el
+  comentario de la sección de `seq/sta.py`; descansa en que la estructura de captura solo
+  depende del orden de las fases, y es del modelo, no de un circuito real (sin desfase,
+  variación ni metaestabilidad). Cada extremo se comprueba además con `analizar` en tiempo
+  de ejecución (falla cerrado si no cuadra); el desfase por registro solo
   en la red de un reloj. Sin caso oficial de latches: el único problema resuelto encontrado
   (Berkeley EE251B, 2024) pide inicio de sesión.
-- `distinguir`: desde 2026-12-04 el veredicto se contrasta con el refinamiento por
-  particiones (sin longitud máxima) y con la enumeración completa hasta la cota teórica
-  |a| + |b| − 1 donde cabe (≤ 2^16 secuencias). Sigue siendo una muestra (600 pares al azar
-  y una familia de anillos de hasta 7 estados), no una demostración del código.
+- `distinguir`: desde 2026-12-04 cada respuesta lleva un **certificado** que se comprueba
+  antes de devolverla (`verificar_distincion`, código aparte sin la búsqueda): si son
+  equivalentes, un conjunto de pares con el de partida, cerrado por las transiciones y con
+  salidas iguales (por inducción, ninguna secuencia distingue); si no, la secuencia se
+  simula y las capas de pares alcanzables por secuencias más cortas no difieren (es la más
+  corta). Si el certificado no cuadra, error (falla cerrado). Así **cada** respuesta
+  devuelta está demostrada para esa entrada, siempre que el comprobador sea correcto (unas
+  40 líneas; probado contra certificados falsos y con 4 mutantes, todos detectados). No es
+  una demostración del código de la búsqueda: si estuviera mal, `distinguir` fallaría con
+  error en vez de dar una respuesta falsa. Además, el veredicto se contrasta con el
+  refinamiento por particiones y con la enumeración completa hasta |a| + |b| − 1.
 - Las entradas de los casos oficiales son **nuestra transcripción** de las figuras; en
   W17FSM-P1A-C dos flechas no se leen con seguridad y se prueban las cuatro orientaciones; en
   W17FSM-P5A y P6B la entrada es la tabla o la asignación de la propia solución (se valida el

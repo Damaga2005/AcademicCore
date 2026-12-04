@@ -396,7 +396,7 @@ def test_temporizacion_con_fases_tcd_y_lienzo_en_la_pestana(qtbot):
     vista.temp_tcd.clear()
     qtbot.mouseClick(boton("Temporización: periodo mínimo, setup/hold y desfase"), L)
     texto = vista.bloq_txt.toPlainText()
-    assert "Latch L2: préstamo de tiempo 5" in texto and "18, cumple" in texto
+    assert "Latch L2: préstamo de tiempo 5" in texto and "(fases como fracciones del periodo, exacto): 18" in texto
     qtbot.mouseClick(boton("Temporización del circuito del lienzo"), L)
     texto = vista.bloq_txt.toPlainText()
     assert "Red leída del lienzo" in texto and "holgura 17 ✔" in texto     # 20 − (1 + 1 + 1)
@@ -456,3 +456,34 @@ def test_latch_d_en_vivo_con_clics(page, qtbot):
     clic_en(d)                 # D = 0: no cambia
     assert q() == "1"
     c.grab()                   # se dibuja (rótulo EN en vez del triángulo de reloj)
+
+
+def test_externas_del_lienzo_en_la_pestana(qtbot):
+    """El campo «Lienzo: entradas y salidas externas» llega al análisis (2026-12-04)."""
+    from PySide6.QtWidgets import QPushButton
+
+    from academic_core.application.digital_design import DigitalDesign
+    d = DigitalDesign()
+    clk = d.add_input(0, 0)
+    a = d.add_input(0, 40)
+    f = d.add_gate("DFF", 60, 0)
+    d.connect(clk, f, 1)
+    d.connect(a, f, 0)
+    o = d.plano().origen
+    vista = V.DigitalSeqView(diseno=lambda: d)
+    qtbot.addWidget(vista)
+    vista.show()
+    qtbot.waitExposed(vista)
+    campo = vista.temp_lienzo["externas"]
+    assert campo.accessibleName() == "Lienzo: entradas y salidas externas"
+    _escribir(qtbot, campo, f"{o.get(a, a)}: {o.get(clk, clk)} min=2 max=4")
+    boton = next(b for b in vista.findChildren(QPushButton)
+                 if b.text() == "Temporización del circuito del lienzo")
+    qtbot.mouseClick(boton, L)
+    texto = vista.bloq_txt.toPlainText()
+    # periodo 20, ts 1: 20 − 1 − 4 = 15; hold: 2 − 0 = 2
+    assert f"{o.get(a, a)}→{o.get(f, f)}: holgura 15 ✔" in texto
+    assert f"Entrada externa {o.get(a, a)}" in texto
+    _escribir(qtbot, campo, "basura")
+    qtbot.mouseClick(boton, L)
+    assert vista.bloq_txt.toPlainText().startswith("✘")

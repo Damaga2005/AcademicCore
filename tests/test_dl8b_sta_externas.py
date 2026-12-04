@@ -215,8 +215,8 @@ def test_caso_a_mano():
     assert ho == {("E", "R"): 1, ("R", "O"): 0}
     assert inf.cumple
     # periodo mínimo: 9 (E→R: T − 2 − 7 ≥ 0); el hold de R→O no depende del periodo
-    lo, hi = S.periodo_minimo(red, "1/16")
-    assert S.mas_simple(lo, hi) == 9 and S.analizar(red, Fr(9, 10)).cumple
+    _lo, hi = S.periodo_minimo(red, "1/16")
+    assert hi == 9 and S.analizar(red, Fr(9, 10)).cumple
     assert not S.analizar(red, Fr(9, 10) - Fr(1, 1000)).cumple
     # con el mínimo de O a −2 el hold falla y ningún periodo lo arregla
     red2 = S.crear_red([S.reloj("P", 10, 0, 5)],

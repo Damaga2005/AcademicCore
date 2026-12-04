@@ -425,7 +425,23 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
     """Secuencia más corta que distingue (a desde ea) de (b desde eb), o ``None``.
 
     Moore: se comparan las salidas de los estados alcanzados (también el de partida, con
-    la secuencia vacía). Mealy (o mezcla): las salidas de cada paso."""
+    la secuencia vacía). Mealy (o mezcla): las salidas de cada paso.
+
+    Cada respuesta se comprueba antes de devolverla con :func:`verificar_distincion` (otro
+    código, sin la búsqueda): ``None`` con un conjunto de pares cerrado por las transiciones
+    y con salidas iguales (prueba por inducción de que ninguna secuencia distingue); una
+    secuencia, simulándola y con las capas de pares alcanzables por secuencias más cortas
+    (prueba de que es la más corta). Si la comprobación falla, error (falla cerrado)."""
+    cx, pares = _distinguir_bfs(a, b, ea, eb)
+    ea = a.inicial if ea is None else ea
+    eb = b.inicial if eb is None else eb
+    if not verificar_distincion(a, b, ea, eb, cx, pares):
+        raise ValidationError("INTERNAL_FSM: la respuesta de distinguir no se confirma "
+                              "(error interno)")
+    return cx
+
+
+def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
     _compatibles(a, b)
     ea = a.inicial if ea is None else ea
     eb = b.inicial if eb is None else eb
@@ -433,22 +449,74 @@ def distinguir(a: FSM, b: FSM, ea: str | None = None, eb: str | None = None) -> 
         raise _bad("estado de partida desconocido")
     moore = a.tipo == b.tipo == "moore"
     if moore and a.salida[ea] != b.salida[eb]:
-        return []
+        return [], None
     previo = {(ea, eb): None}
     cola = deque([(ea, eb)])
     while cola:
         x, y = cola.popleft()
         for c in range(a.n_comb):
             if not moore and a.sal(x, c) != b.sal(y, c):
-                return _camino(previo, (x, y)) + [c]
+                return _camino(previo, (x, y)) + [c], None
             nx, ny = a.siguiente[(x, c)], b.siguiente[(y, c)]
             if (nx, ny) in previo:
                 continue
             previo[(nx, ny)] = ((x, y), c)
             if moore and a.salida[nx] != b.salida[ny]:
-                return _camino(previo, (nx, ny))
+                return _camino(previo, (nx, ny)), None
             cola.append((nx, ny))
-    return None
+    return None, frozenset(previo)
+
+
+def verificar_distincion(a: FSM, b: FSM, ea: str, eb: str, cx, pares) -> bool:
+    """Comprueba una respuesta de :func:`distinguir` sin repetir la búsqueda.
+
+    - ``cx`` None: ``pares`` contiene (ea, eb), está cerrado por las transiciones y en cada
+      par las salidas coinciden (Moore: la del estado; Mealy: la de cada entrada). Entonces,
+      por inducción sobre la longitud, ninguna secuencia distingue.
+    - ``cx`` secuencia: al simularla, las salidas difieren en el último paso; y en las capas
+      L0 = {(ea, eb)}, L(k+1) = sucesores de Lk (todas las secuencias de longitud k), no
+      difieren antes, así que ninguna secuencia más corta distingue."""
+    moore = a.tipo == b.tipo == "moore"
+
+    def iguales(x, y, c=None):
+        if moore:
+            return a.salida[x] == b.salida[y]
+        return a.sal(x, c) == b.sal(y, c)
+
+    if cx is None:
+        if pares is None or (ea, eb) not in pares:
+            return False
+        for x, y in pares:
+            if moore and not iguales(x, y):
+                return False
+            for c in range(a.n_comb):
+                if not moore and not iguales(x, y, c):
+                    return False
+                if (a.siguiente[(x, c)], b.siguiente[(y, c)]) not in pares:
+                    return False
+        return True
+    if any(not (isinstance(c, int) and 0 <= c < a.n_comb) for c in cx):
+        return False
+    # minimalidad: ninguna secuencia de longitud < len(cx) distingue
+    capa = {(ea, eb)}
+    for k in range(len(cx)):
+        for x, y in capa:
+            if moore and not iguales(x, y):
+                return False
+            if not moore and k < len(cx) - 1 and any(not iguales(x, y, c)
+                                                    for c in range(a.n_comb)):
+                return False
+        capa = {(a.siguiente[(x, c)], b.siguiente[(y, c)]) for x, y in capa
+                for c in range(a.n_comb)}
+    # cx distingue: la última salida difiere
+    x, y = ea, eb
+    for c in cx[:-1]:
+        x, y = a.siguiente[(x, c)], b.siguiente[(y, c)]
+    if moore:
+        if cx:
+            x, y = a.siguiente[(x, cx[-1])], b.siguiente[(y, cx[-1])]
+        return not iguales(x, y)
+    return bool(cx) and not iguales(x, y, cx[-1])
 
 
 def _camino(previo, nodo) -> list[int]:

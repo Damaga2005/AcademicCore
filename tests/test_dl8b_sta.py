@@ -5,14 +5,15 @@ Oráculos:
 
 - **diferencial** contra ``seq.temporizacion`` (un solo reloj, biestables de subida), que
   tiene sus propios casos oficiales (regla 11): mismas holguras de setup y hold y el periodo
-  mínimo dentro del intervalo de la bisección;
+  mínimo exacto igual al suyo;
 - **desenrollado en tiempo absoluto**: las salidas de cada elemento en cada uno de K ciclos
   por relajación sobre el grafo (elemento, ciclo); a mitad del recorrido tienen que valer
   lo mismo que el punto fijo del periodo base desplazado k·T. Comparte la regla de qué
   ventana captura cada dato (la del primer cierre posterior), no el cálculo;
 - **fórmulas cerradas** de dos fases sin solapamiento (Harris & Harris, §3.5): con préstamo,
   Tc ≥ 2·tpdq + tpd1 + tpd2; hold, tccq + tcd ≥ th − t_nonoverlap;
-- monotonía de la viabilidad en T (supuesto de ``periodo_minimo``) en redes aleatorias.
+- monotonía de la viabilidad en T en redes aleatorias sin salidas externas (el caso general,
+  no monótono, en ``test_dl8b_sta_periodo_exacto.py``).
 """
 
 from __future__ import annotations
@@ -89,8 +90,7 @@ def test_un_reloj_coincide_con_temporizacion():
         elif a.periodo_minimo is not None and a.periodo_minimo > 0:
             vistos_periodo += 1
             lo, hi = pm
-            assert lo < Fr(a.periodo_minimo) <= hi and hi - lo <= Fr(1, 64)
-            assert S.mas_simple(lo, hi) == Fr(a.periodo_minimo)
+            assert lo < Fr(a.periodo_minimo) == hi and hi - lo <= Fr(1, 64)
     assert vistos_hold_malo > 10 and vistos_periodo > 100
 
 
@@ -429,7 +429,7 @@ def test_red_del_lienzo_fases_y_errores():
     assert red.elementos[g].tpd == 2 and red.elementos[f].ts == 1
     t = Q.temporizacion_lienzo(d, "10", "1", "0")
     # tpd del biestable 1 + NOT 1 + ts 1: holgura 10 − 3 = 7; periodo mínimo 3
-    assert "Red leída del lienzo" in t and "dff1→dff1: holgura 7" in t and ", 3, cumple" in t
+    assert "Red leída del lienzo" in t and "dff1→dff1: holgura 7" in t and "(fases como fracciones del periodo, exacto): 3" in t
     with pytest.raises(ValidationError, match="NOMBRE=subida/bajada"):
         Q.red_sta_de_esquema(d, "10", "1", "0", "malo")
     with pytest.raises(ValidationError, match="no es una entrada de reloj"):
