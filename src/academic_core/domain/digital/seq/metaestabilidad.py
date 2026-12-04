@@ -83,6 +83,55 @@ def resolucion_para_mtbf(objetivo_s, tau, t_w, f_clk, f_dato) -> Decimal:
         return max(Decimal(0), tau * x.ln())
 
 
+def mtbf_periodos(periodo_reloj, tau, t_w, intervalo_dato, t_resolucion=None) -> MTBF:
+    """:func:`mtbf` con **periodos** en lugar de frecuencias: f_clk = 1/``periodo_reloj`` y
+    f_dato = 1/``intervalo_dato`` (tiempo medio entre cambios de la entrada asíncrona).
+
+    Sin ``t_resolucion`` se toma el periodo entero (modelo de un sincronizador de dos
+    biestables sin lógica entre ellos en el que se desprecian tpd y setup, el de muchas
+    transparencias: MTBF = (α·T/T0)·e^(T/τ) con α el intervalo y T0 la ventana)."""
+    T = _d(periodo_reloj, "periodo del reloj")
+    alfa = _d(intervalo_dato, "intervalo entre cambios del dato")
+    tr = T if t_resolucion is None else t_resolucion
+    with localcontext() as ctx:
+        ctx.prec = 28
+        return mtbf(tr, tau, t_w, 1 / T, 1 / alfa)
+
+
+_SEGUNDOS = {"s": Decimal(1), "años": Decimal(365 * 24 * 3600)}
+
+
+def periodo_para_mtbf(objetivo, tau, t_w, intervalo_dato, paso, unidad: str = "s",
+                      maximo_pasos: int = 10**7) -> Decimal | None:
+    """El menor periodo múltiplo de ``paso`` con MTBF ≥ ``objetivo`` en el modelo de
+    :func:`mtbf_periodos` sin ``t_resolucion`` (todo el periodo resuelve). ``unidad`` del
+    objetivo: «s» o «años» (de 365 días, como :attr:`MTBF.mtbf_anios`). ``None`` si ni con
+    ``maximo_pasos`` pasos.
+
+    MTBF(T) = (α·T/T0)·e^(T/τ) es estrictamente creciente en T > 0, así que basta una
+    búsqueda binaria sobre el número de pasos (exacta en ``Decimal`` de 28 cifras)."""
+    if unidad not in _SEGUNDOS:
+        raise _bad("unidad del objetivo: «s» o «años»")
+    obj = _d(objetivo, "objetivo") * _SEGUNDOS[unidad]
+    h, t = _d(paso, "paso"), _d(tau, "τ")
+
+    def cumple(n: int) -> bool:
+        if n * h / t > 10_000:            # e^(10 000) supera cualquier objetivo útil
+            return True
+        return mtbf_periodos(n * h, t, t_w, intervalo_dato).mtbf_s >= obj
+
+    if not cumple(maximo_pasos):
+        return None
+    lo, hi = 0, maximo_pasos              # cumple(hi); lo = 0 nunca (periodo nulo)
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if cumple(mid):
+            hi = mid
+        else:
+            lo = mid
+    return hi * h
+
+
 def resolucion_sincronizador(etapas: int, f_clk, tpd, t_setup) -> Decimal:
     if isinstance(etapas, bool) or not isinstance(etapas, int) or not 1 <= etapas <= 8:
         raise _bad("etapas entre 1 y 8")

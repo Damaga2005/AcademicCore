@@ -15,12 +15,18 @@ de tpd) y el **más corto** (suma de tcd) por programación dinámica en orden t
 - **Periodo mínimo** = el mayor de los setup; si algún hold falla **no hay periodo** que
   valga (``None`` con el motivo), porque el hold no depende del periodo.
 - **Entradas** (requisito sobre quien las genera, respecto al flanco nominal):
-  setup = máx(L + ts_d − reloj_d), hold = máx(th_d + reloj_d − S).
+  setup = máx(L + ts_d − reloj_d), hold = máx(th_d + reloj_d − S); el máximo de todas
+  (``setup_entrada``, ``hold_entrada``) y el de **cada entrada** (``setup_por_entrada``,
+  ``hold_por_entrada``): la entrada tiene que estar estable desde ``setup`` antes del flanco
+  hasta ``hold`` después de él.
 - **Salidas**: tpd = máx(reloj_o + tpd_o + L), tcd = mín(reloj_o + tcd_o + S) desde
   registros; los caminos entrada → salida se dan aparte (combinacionales).
 - :func:`tcd_minimo`: el menor tcd de un componente con el que se cumplen todos los hold.
 - :func:`desfase_tolerable`: el desfase de reloj de peor caso que admiten el setup (con un
   periodo dado) y el hold.
+- :func:`con_desfase`: el problema inverso, con el desfase como dato: periodo mínimo por el
+  setup y comprobación del hold, con t_skew en cada camino entre registros **distintos** (un
+  registro que se realimenta recibe su propio flanco: ahí no hay desfase).
 """
 
 from __future__ import annotations
@@ -185,6 +191,8 @@ class Informe:
     tcd_salida: dict = field(default_factory=dict)
     combinacional: dict = field(default_factory=dict)   # (entrada, salida) → (tcd, tpd)
     critico: Restriccion | None = None
+    setup_por_entrada: dict = field(default_factory=dict)   # entrada → estable antes del flanco
+    hold_por_entrada: dict = field(default_factory=dict)    # entrada → estable tras el flanco
 
 
 def analizar(red: Red, tcd: dict | None = None) -> Informe:
@@ -229,6 +237,9 @@ def analizar(red: Red, tcd: dict | None = None) -> Informe:
                 cd = comps[d]
                 su.append(l + cd.ts - cd.reloj)
                 ho.append(cd.th + cd.reloj - s)
+                ps, ph = inf.setup_por_entrada, inf.hold_por_entrada
+                ps[f] = max(ps.get(f, -_INF), su[-1])
+                ph[f] = max(ph.get(f, -_INF), ho[-1])
             else:
                 inf.combinacional[(f, d)] = (s, l)
     inf.setup_entrada = max(su) if su else None
@@ -301,3 +312,42 @@ def desfase_tolerable(red: Red, periodo=None) -> Desfase:
         setup = _t(periodo, "periodo") - max(s.valor for s in inf.setup)
     vals = [v for v in (setup, hold) if v is not None]
     return Desfase(setup, hold, min(vals) if vals else None)
+
+
+@dataclass(frozen=True)
+class ConDesfase:
+    """Análisis con un desfase de reloj dado (convenio de los libros: el flanco de cualquier
+    registro puede llegar hasta ``desfase`` antes o después que el de cualquier otro).
+
+    - ``periodo_minimo``: máx(tpd_o + L + ts_d + t_skew) sobre los caminos registro →
+      registro, **solo por el setup** (``None`` si no hay caminos); el hold va aparte.
+    - ``hold``: holguras tcd_o + S − th_d − t_skew (``Restriccion``); ``hold_ok`` si todas
+      son ≥ 0.
+    - En un camino de un registro a sí mismo no se suma t_skew (es el mismo flanco).
+    """
+    desfase: Decimal
+    periodo_minimo: Decimal | None
+    critico: Restriccion | None
+    hold: tuple
+    hold_ok: bool
+
+
+def con_desfase(red: Red, desfase) -> ConDesfase:
+    """Periodo mínimo (setup) y hold con un desfase de reloj ``desfase`` ≥ 0 entre registros
+    distintos. Exige todos los registros con ``reloj`` = 0 (el desfase es el dato)."""
+    if any(c.tipo == "reg" and c.reloj != 0 for c in red.componentes.values()):
+        raise _bad("con desfase de reloj los registros tienen que tener reloj 0")
+    sk = _t(desfase, "desfase")
+    inf = analizar(red)
+
+    def mas(r: Restriccion, signo: int) -> Restriccion:
+        if r.origen == r.destino:
+            return Restriccion(r.origen, r.destino, r.valor, r.detalle + " (mismo registro)")
+        return Restriccion(r.origen, r.destino, r.valor + signo * sk,
+                           f"{r.detalle} {'+' if signo > 0 else '−'} {sk}")
+
+    setup = [mas(r, 1) for r in inf.setup]
+    hold = tuple(mas(r, -1) for r in inf.hold)
+    critico = max(setup, key=lambda r: r.valor) if setup else None
+    return ConDesfase(sk, critico.valor if critico else None, critico, hold,
+                      all(h.valor >= 0 for h in hold))

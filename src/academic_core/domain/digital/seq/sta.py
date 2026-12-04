@@ -46,9 +46,27 @@ el comentario de esa sección) y los extremos se hallan por Newton en aritmétic
 Además de la peor holgura de cada par, el informe da la de **cada ventana** (``setup_ventanas``,
 ``hold_ventanas``): con periodos distintos un par puede cumplir en unas ventanas y no en otras.
 
-Límites: sin desfase de reloj por registro (se modela moviendo las fases), fases fijas entre
-relojes (todos arrancan alineados como se dan), retardos de latch D→Q y C→Q iguales para
-subida y bajada.
+**Incertidumbre de reloj** (``crear_red(..., incertidumbre=u)``, como
+``set_clock_uncertainty``): cada holgura de setup y de hold entre elementos distintos pierde u.
+Un desfase concreto por elemento se modela moviendo las fases.
+
+Alcance de lo que se demuestra (comentarios de las secciones de abajo):
+
+- **Variación de los retardos**: si cada retardo real está en [tcd, tpd] (y, en los latches,
+  en [tcdq, tpdq]) y cada reloj llega dentro de la incertidumbre u respecto a los demás, toda
+  llegada real está entre la temprana y la tardía del modelo, así que holguras ≥ 0 del
+  modelo implican que en el circuito ningún dato cambia dentro de la ventana de setup/hold de
+  ninguna captura. Es una cota **conservadora**, no exacta (los caminos falsos cuentan).
+- **No incluye la metaestabilidad**: el análisis da condiciones *suficientes* para que no la
+  haya entre elementos de la red; cuando una holgura es negativa (o el dato viene de otro
+  dominio sin restricción) no dice qué pasa. La probabilidad de fallo de un sincronizador la
+  estima :mod:`metaestabilidad` (MTBF, un modelo estadístico).
+- Tampoco: fases que se muevan entre sí con el periodo (se escalan juntas), retardos que
+  dependan de la carga, del flanco o de la temperatura más allá del rango dado, y relojes
+  con jitter distinto de ciclo a ciclo más allá de u.
+
+Límites: fases fijas entre relojes (todos arrancan alineados como se dan), retardos de latch
+D→Q y C→Q iguales para subida y bajada.
 """
 
 from __future__ import annotations
@@ -203,10 +221,16 @@ class RedSTA:
     orden: tuple
     periodo: Fraction          # el del primer reloj (referencia para escalar)
     hiper: Fraction            # hiperperiodo: mínimo común múltiplo de los periodos
+    incertidumbre: Fraction = Fraction(0)   # desfase/incertidumbre de reloj (ver crear_red)
 
 
 def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas: Iterable[str],
-              conexiones: Iterable[tuple[str, str]]) -> RedSTA:
+              conexiones: Iterable[tuple[str, str]], incertidumbre=0) -> RedSTA:
+    """``incertidumbre`` ≥ 0 (como ``set_clock_uncertainty``): cada comprobación de setup y
+    de hold entre dos elementos **distintos** pierde esa holgura (sus relojes pueden llegar
+    hasta ese tiempo antes o después uno del otro; de un elemento a sí mismo, no: es el mismo
+    flanco). No cambia la propagación ni el préstamo de los latches."""
+    u = _f(incertidumbre, "incertidumbre")
     rel = {}
     for r in relojes:
         if r.nombre in rel:
@@ -264,7 +288,7 @@ def crear_red(relojes: Iterable[Reloj], elementos: Iterable[Elemento], entradas:
         raise _bad("bucle combinacional (sin elemento secuencial) entre: "
                    + ", ".join(sorted(set(combs) - set(orden))))
     return RedSTA(rel, els, ent, {k: tuple(v) for k, v in preds.items()}, tuple(orden),
-                  next(iter(rel.values())).periodo, hiper)
+                  next(iter(rel.values())).periodo, hiper, u)
 
 
 def ventana(red: RedSTA, nombre: str, escala: Fraction = Fraction(1)) -> tuple[Fraction, Fraction]:
@@ -409,9 +433,10 @@ def analizar(red: RedSTA, escala: Fraction = Fraction(1)) -> InformeSTA:
         e = els[j]
         for i, m, L, S, k, c, c0 in lista:
             ei = els[i]
-            hs = c - e.ts - (Q[(i, m)] + L)
+            u = red.incertidumbre if i != j else 0
+            hs = c - e.ts - (Q[(i, m)] + L) - u
             q = abre[(i, m)] + (min(ei.tcd, ei.tcdq) if ei.tipo == "latch" else ei.tcd)
-            hh = q + S - (c0 + e.th)
+            hh = q + S - (c0 + e.th) - u
             # cierres de j tras su primera ventana (con periodos iguales hay una sola
             # ventana por hiperperiodo y coincide con la k de siempre)
             ks = int((c - ventana(red, j, escala)[1]) / periodo_de(red, j, escala))
@@ -496,8 +521,23 @@ def periodo_minimo(red: RedSTA, precision="0.001") -> tuple[Fraction, Fraction] 
 # es en general monótona (puede haber un periodo máximo), pero sí convexa. La función
 # g(s) = mínimo de todas esas rectas es cóncava a trozos, y g(s) ≥ 0 es «cumple».
 #
+# La incertidumbre de reloj u es una constante: resta u al término independiente de las
+# rectas de setup y de hold entre elementos distintos, así que todo lo anterior sigue valiendo.
+#
+# Variación de los retardos (lo que el modelo garantiza del circuito): por inducción sobre el
+# orden de los sucesos, si cada retardo real de un elemento o bloque está en [tcd, tpd] y las
+# llegadas reales a sus entradas están entre las tempranas y las tardías del modelo, su salida
+# real también lo está, porque la salida es una función monótona (suma, máximo, mínimo) de
+# las llegadas y del retardo. Para un latch la salida tardía es máx(apertura + tpd,
+# llegada + tpdq) y la temprana apertura + mín(tcd, tcdq): las dos cotas son monótonas en sus
+# argumentos. Con la incertidumbre, cada captura real está a ±u de la del modelo respecto al
+# lanzamiento, que es lo que se resta. Así que holgura ≥ 0 en el modelo ⇒ el dato real llega
+# antes del setup y no cambia antes del hold en cada captura. Lo prueba la simulación de
+# eventos con retardos distintos de subida y de bajada dentro del rango
+# (``tests/test_dl8b_sta_robustez.py``): es una muestra, el argumento es este párrafo.
+#
 # Corolario: si todo ts ≥ 0 (solo una salida externa con máximo negativo lo rompe), cada
-# recta tiene término independiente b ≤ 0 (setup: −ts − retardos; ciclo: −retardos) o
+# recta tiene término independiente b ≤ 0 (setup: −ts − u − retardos; ciclo: −retardos) o
 # pendiente ≥ 0 (hold: la apertura que lanza nunca es anterior al cierre anterior que mira);
 # una recta a·s + b con b ≤ 0 y a < 0 es negativa en todo s > 0. Entonces cada desigualdad
 # vale en un [x, ∞) o en ninguna parte, y la viabilidad sí es monótona (no hay máximo).
@@ -594,9 +634,10 @@ def _evaluar(red: RedSTA, est, s):
         for i, m, L, S, _k, c, c0 in lista:
             ei = els[i]
             qa, qb = Q[(i, m)]
-            for linea in ((c - qa, -e.ts - qb - L),
+            u = red.incertidumbre if i != j else 0
+            for linea in ((c - qa, -e.ts - qb - L - u),
                           (abre[(i, m)] - c0, (min(ei.tcd, ei.tcdq) if ei.tipo == "latch"
-                                               else ei.tcd) + S - e.th)):
+                                               else ei.tcd) + S - e.th - u)):
                 if peor is None or _clave(linea, s) < _clave(peor, s):
                     peor = linea
     if peor is None:

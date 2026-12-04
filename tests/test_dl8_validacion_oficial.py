@@ -26,6 +26,12 @@ Fuentes (MIT OCW 6.004, CC BY-NC-SA, no se versionan; detalle y SHA-256 en
   MTBF. El enunciado no está en ese PDF: los datos de entrada son los que la propia
   solución escribe (tiempos de los biestables y de las puertas, número de XOR por camino).
 
+- Washington University in St. Louis, CSE 260M (otoño de 2013; autor en los metadatos del
+  PDF: «Roger»), transparencias «Timing» con ejercicios y soluciones del profesor, en
+  https://www.cse.wustl.edu/~roger/260M.f13/CSE260M-Timing (sin licencia abierta: no se
+  versionan; SHA-256 en el catálogo): casos ``WUSTL-*`` de periodo con desfase de reloj,
+  hold, requisito de una entrada, cambio de una salida y MTBF de un sincronizador.
+
 Las entradas (diagramas y circuitos) son nuestra transcripción de las figuras; los valores
 esperados son los impresos o escritos en la solución. Ninguno se calcula con el motor.
 """
@@ -959,11 +965,80 @@ def c_hh2e_5_59():
     return 15, _hh_niveles_maximos(D(10000), *_HH_LE)            # 100 MHz
 
 
+# --- WUSTL CSE 260M (2013), «Timing», ejercicios 1–3 con solución ------------------------
+
+
+def _wustl_ex1():
+    """Ej. 1: máquina de estados genérica. Lógica de estado siguiente: retardo máximo 3 ns;
+    «Flip-flops» (un banco: varios biestables de estado, aquí dos) con retardo máximo 1,5 ns;
+    setup 1,5 ns. El enunciado no da retardos mínimos ni hold: se ponen a 0 y no intervienen
+    en lo que se pregunta (el periodo por el lado del setup)."""
+    regs = [T.registro(f"F{i}", 0, "1.5", "1.5", 0) for i in range(2)]
+    con = [("ENTRADAS", "NS"), ("F0", "NS"), ("F1", "NS"), ("NS", "F0"), ("NS", "F1")]
+    return T.crear_red(regs + [T.combinacional("NS", 0, 3)], ["ENTRADAS"], [], con)
+
+
+def _wustl_ex2():
+    """Ej. 2 (figura): biestables s0 y s1 (setup 2, hold 0,5, retardo de 1 a 3 ns). Bloque
+    de arriba (1–5 ns): A, B, s0 y s1 → s0. Bloque de abajo (0–3 ns): B, s0 y s1 → s1. Bloque
+    de salida (2–4 ns): s0 y s1 → X. En la figura la línea de A llega al bloque de arriba con
+    un punto de unión también sobre B (y la solución habla de un camino de 5 ns desde B)."""
+    regs = [T.registro(n, 1, 3, 2, "0.5") for n in ("s0", "s1")]
+    combs = [T.combinacional("ARRIBA", 1, 5), T.combinacional("ABAJO", 0, 3),
+             T.combinacional("SALIDA", 2, 4)]
+    con = [("A", "ARRIBA"), ("B", "ARRIBA"), ("s0", "ARRIBA"), ("s1", "ARRIBA"),
+           ("ARRIBA", "s0"), ("B", "ABAJO"), ("s0", "ABAJO"), ("s1", "ABAJO"), ("ABAJO", "s1"),
+           ("s0", "SALIDA"), ("s1", "SALIDA"), ("SALIDA", "X")]
+    return T.crear_red(regs + combs, ["A", "B"], ["X"], con)
+
+
+def c_wustl_ex1():
+    return D("6.5"), T.con_desfase(_wustl_ex1(), "0.5").periodo_minimo
+
+
+def c_wustl_ex2a():
+    return True, T.con_desfase(_wustl_ex2(), "0.3").hold_ok        # «no hold time violations»
+
+
+def c_wustl_ex2b():
+    return D("10.3"), T.con_desfase(_wustl_ex2(), "0.3").periodo_minimo
+
+
+def c_wustl_ex2c():
+    return D(5), T.analizar(_wustl_ex2()).setup_por_entrada["B"]    # ns antes del flanco
+
+
+def c_wustl_ex2d():
+    return D(7), T.analizar(_wustl_ex2()).tpd_salida["X"]
+
+
+#: Ej. 3: α = 50 µs entre cambios, T0 = 3 ns, τ = 2 ns (en segundos).
+_WUSTL_EX3 = ("2e-9", "3e-9", "50e-6")
+
+
+def c_wustl_ex3a():
+    # la solución imprime 24 735×10⁻⁶ s (truncado en la última cifra): tolerancia 1×10⁻⁶ s
+    m = MT.mtbf_periodos("10e-9", *_WUSTL_EX3).mtbf_s
+    return True, abs(m - D("24735e-6")) <= D("1e-6")
+
+
+def c_wustl_ex3b():
+    return D("54e-9"), MT.periodo_para_mtbf(10, *_WUSTL_EX3, paso="1e-9", unidad="años")
+
+
+def c_wustl_ex3c():
+    return D("67e-9"), MT.periodo_para_mtbf(10_000, *_WUSTL_EX3, paso="1e-9", unidad="años")
+
+
 #: Casos de DL-8 en los que el motor no coincide con la respuesta oficial.
 DL8_DISCREPAN = {"HH2E-5-57C-HOLD": (
     "discrepa: la solución dice que 3 ns de desfase no violan el hold porque «3 ns is less "
     "than 826 ps»; 3 ns = 3000 ps > 826 ps y el motor (y la propia cota de la solución) dan "
-    "hold incumplido")}
+    "hold incumplido"),
+    "WUSTL-T-EX2C": (
+    "discrepa: la solución dice «Input B has a maximum delay path of 5 ns, so it must be stable "
+    "by 3+2=5 ns before the clock rises»; con un camino de 5 ns y setup 2 el motor da 7 (5 + 2); "
+    "el 3 + 2 de la solución parece el camino de B por el bloque de abajo (3 ns)")}
 
 
 CASOS = {
@@ -999,6 +1074,9 @@ CASOS = {
     "HH2E-3-37": c_hh2e_3_37, "HH2E-3-39": c_hh2e_3_39, "HH2E-5-57B": c_hh2e_5_57b,
     "HH2E-5-57C-SKEW": c_hh2e_5_57c_skew, "HH2E-5-57C-HOLD": c_hh2e_5_57c_hold,
     "HH2E-5-57C-TC": c_hh2e_5_57c_tc, "HH2E-5-59": c_hh2e_5_59,
+    "WUSTL-T-EX1": c_wustl_ex1, "WUSTL-T-EX2A": c_wustl_ex2a, "WUSTL-T-EX2B": c_wustl_ex2b,
+    "WUSTL-T-EX2C": c_wustl_ex2c, "WUSTL-T-EX2D": c_wustl_ex2d, "WUSTL-T-EX3A": c_wustl_ex3a,
+    "WUSTL-T-EX3B": c_wustl_ex3b, "WUSTL-T-EX3C": c_wustl_ex3c,
 }
 CASOS.update({cid: (lambda p=p, w=w, o=o: _gt_cuadrado(p, w, o)) for cid, p, w, o in _GT_CUADRADO})
 CASOS.update({cid: (lambda s_=s_, c=c, o=o: _gt_sistema(s_, c, o))

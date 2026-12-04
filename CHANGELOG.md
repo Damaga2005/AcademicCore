@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (tercera tanda): casos de WUSTL, desfase y variación de retardos, comprobador de `distinguir`
+
+- **Casos oficiales nuevos** (WUSTL CSE 260M, 2013, transparencias «Timing» con soluciones;
+  SHA-256 en `DIGITAL_VALIDACION_OFICIAL.md`): 8 pasados por el motor, **7 coinciden y 1
+  discrepa** (WUSTL-T-EX2C: la solución escribe «3+2=5 ns» para un camino que ella misma dice
+  de 5 ns; el motor da 7). Para que la prueba solo transcriba y compare, el motor gana
+  `temporizacion.con_desfase` (periodo y hold con el desfase como dato; sin desfase de un
+  registro a sí mismo), requisitos **por entrada** (`setup_por_entrada`, `hold_por_entrada`) y
+  MTBF por periodos (`metaestabilidad.mtbf_periodos`, `periodo_para_mtbf`). Revisadas y no
+  usables: las soluciones de latches de Weste y Harris (sin enunciado). Latches y E/S
+  externas de `sta` siguen **sin caso oficial**.
+- **Alcance de la demostración del periodo**: incertidumbre de reloj en `sta`
+  (`crear_red(..., incertidumbre=u)`; el intervalo exacto sigue valiendo) y argumento escrito
+  de que holguras ≥ 0 del modelo garantizan el circuito con retardos en [tcd, tpd],
+  contrastado con el motor de eventos con retardos de subida y bajada distintos y relojes
+  desplazados (70 circuitos seguros coinciden; 4 que solo el análisis sin u daba por buenos
+  fallan). La metaestabilidad queda fuera por definición (ver el docstring de `sta`).
+- **Comprobador de `distinguir`**: demostración escrita de corrección y completitud en
+  `seq/fsm.py` y verificación **exhaustiva** en un alcance finito (todas las máquinas de 1 y 2
+  estados, 0–1 bits de entrada, 1 de salida, Moore, Mealy y mezcla; todos los certificados
+  candidatos; 107 572 pares). No es una prueba mecanizada.
+- Pruebas nuevas: `test_dl8b_sta_robustez.py`, `test_dl8b_distinguir_exhaustivo.py` (en
+  `digital.yml`) y los casos `WUSTL-*`. Mutaciones: 19 de 19 detectadas.
+- Resultados locales: lista de `digital.yml`, 1775 passed, 4 xfailed; suite amplia del §5 de la
+  matriz, 2766 passed, 3 skipped, 4 xfailed. Sin CI (facturación de GitHub).
+
 ## 2026-12-04 - Diseño Digital, DL-8b undécima vuelta (segunda tanda): periodo exacto, E/S externas en el lienzo y certificado de `distinguir`
 
 - **Periodo mínimo con fases, exacto** (`sta.periodo_exacto`): la viabilidad es convexa en la

@@ -347,6 +347,32 @@ significativas y el valor del motor se redondea a dos.
 | `ddca2e_solutions_odd.pdf` | `b7786fc4f61969c1156e0d5449e013cff19d66b4160389d07eadc52e6d36f5ef` |
 | `DDCArv_solutions_odd.pdf` | `861d492bac16b89c6f7f84bbf2b714609d15abf51054ea144b8ba15d15319df5` |
 
+Duodécima vuelta (2026-12-04): transparencias «Timing» de **Washington University in St.
+Louis, CSE 260M** (otoño de 2013; autor en los metadatos del PDF: «Roger»), en
+<https://www.cse.wustl.edu/~roger/260M.f13/CSE260M-Timing> (sin licencia abierta: no se
+archivan). Traen tres ejercicios con «Solutions» del profesor: periodo mínimo con desfase de
+reloj (ej. 1 y 2), hold con desfase, requisito de una entrada, cambio de una salida (ej. 2) y
+MTBF de un sincronizador (ej. 3). Las figuras de los ej. 1 y 2 se transcriben a mano (ver el
+docstring de `_wustl_ex1` y `_wustl_ex2`); el ej. 1 dibuja un bloque «Flip-flops» (banco de
+biestables de estado), que se transcribe como dos biestables, y no da retardos mínimos ni
+hold, que se ponen a 0 porque no intervienen en el periodo por el lado del setup (con **un**
+solo biestable el motor no sumaría desfase a un camino de un registro a sí mismo y daría 6,0).
+En el ej. 3 la solución también da, «by trial and error», MTBF aproximados de 9,2, 15, 7 600 y
+12 800 años para 53, 54, 66 y 67 ns; el motor da 9,04, 15,2, 7 487 y 12 531 (años de 365 días;
+diferencias del 1 al 2 %). No se cuentan como casos: son aproximaciones intermedias sin
+precisión declarada; lo preguntado son los periodos (54 y 67 ns), que coinciden.
+
+| PDF | SHA-256 |
+|---|---|
+| `CSE260M-Timing` (PDF 1.5) | `51e387d7866d17b63467d9905b120ef01cbaa5ce99dadcd4210ab54cac89e9d4` |
+
+En la misma vuelta se revisaron, sin poder usarlas, las soluciones impares de N. Weste y D.
+Harris, *CMOS VLSI Design*, 3.ª ed.
+(<https://pages.hmc.edu/harris/cmosvlsi/4e/solutions3eodd.pdf>, SHA-256
+`a06467209462a8b39e22c96fc3c56c8d7322f438036f2a185fcbcc4307ae95b0`): traen respuestas de
+latches y préstamo de tiempo (7.5, 7.9, 7.11, 7.19), pero los enunciados y figuras solo están
+en el libro, así que no se pueden transcribir (§4).
+
 Prueba de DL-8: `tests/test_dl8_validacion_oficial.py` (`DL8_IDS`); el catálogo se sincroniza
 desde `test_catalogo_sincronizado` de la prueba de DL-0.
 
@@ -356,17 +382,20 @@ Comando: `PYTHONPATH=src python -m pytest tests/test_dl0_validacion_oficial_mit6
 
 | Categoría | Casos |
 |---|---:|
-| En el alcance | 404 |
-| Con soporte y coinciden | 401 |
-| Con soporte y discrepan | 3 |
+| En el alcance | 412 |
+| Con soporte y coinciden | 408 |
+| Con soporte y discrepan | 4 |
 | Sin soporte | 0 |
-| Excluidos (§4) | 34 grupos |
+| Excluidos (§4) | 36 grupos |
 
 Corrección del 2026-12-03: hasta ahora el recuento decía 25 grupos excluidos y la tabla de §4
 tenía 29 filas (no se contaban); la prueba de sincronía las cuenta desde entonces.
 En la cuarta vuelta de DL-8b entran 29 casos de Georgia Tech (14 de organización cuadrada,
 14 de sistemas de memoria, 1 de temporización) y 3 grupos excluidos. En la sexta entran 13
 de Harris & Harris (temporización, desfase de reloj y MTBF): 12 coinciden y 1 discrepa; 1 grupo excluido más.
+En la duodécima (2026-12-04) entran 8 de WUSTL CSE 260M (periodo y hold con desfase de reloj,
+requisito de una entrada, cambio de una salida y MTBF): 7 coinciden y 1 discrepa
+(WUSTL-T-EX2C); 2 grupos excluidos más.
 
 Historia: el 2026-11-27 (DL-0) eran 20 coincidencias y 6 «sin soporte» (pedían la SOP mínima).
 Con DL-1 (`simplificar`) esos 6 y 5 más se resuelven y coinciden **exactamente** con la respuesta
@@ -848,6 +877,14 @@ lado y otro, no la igualdad (el motor admite holgura 0 y la respuesta pide «lar
 | `HH2E-5-57C-HOLD` | ídem, ej. 5.57(c) | el mismo camino con 3 ns de desfase → `analizar(...).hold_ok` | «3 ns is less than 826 ps, so there is no hold time violation» | hold incumplido (3000 > 826) | DL-8b temporización y metaestabilidad | discrepa |
 | `HH2E-5-57C-TC` | ídem, ej. 5.57(c) | el mismo camino con 3 ns de desfase por el lado del setup → restricción de setup de `analizar` | Tc = 3,902 ns | 3902 ps | DL-8b temporización y metaestabilidad | coincide |
 | `HH2E-5-59` | ídem, ej. 5.59 | cadenas de N LE + cable a 100 MHz → `analizar` de cada cadena | N = 15 | 15 | DL-8b temporización y metaestabilidad | coincide |
+| `WUSTL-T-EX1` | WUSTL CSE 260M (2013), «Timing», ejercicio 1 | máquina de estados: lógica de estado siguiente 3 ns, banco de biestables (1,5 ns, setup 1,5 ns), desfase 0,5 ns → `temporizacion.con_desfase` | 1,5 + 3 + 1,5 + 0,5 = 6,5 ns | 6,5 | DL-8b temporización con desfase | coincide |
+| `WUSTL-T-EX2A` | ídem, ejercicio 2 | figura: s0 y s1 (setup 2, hold 0,5, 1–3 ns), bloques 1–5, 0–3 y 2–4 ns, desfase 0,3 → `con_desfase(...).hold_ok` | «There are no hold time violations» | sin violaciones | DL-8b temporización con desfase | coincide |
+| `WUSTL-T-EX2B` | ídem, ejercicio 2 | la misma red → `con_desfase(...).periodo_minimo` | 3 + 5 + 2 + 0,3 = 10,3 ns | 10,3 | DL-8b temporización con desfase | coincide |
+| `WUSTL-T-EX2C` | ídem, ejercicio 2 | la misma red → `analizar(...).setup_por_entrada["B"]` | «it must be stable by 3+2=5 ns before the clock rises» | 7 ns (camino de 5 ns + setup 2) | DL-8b temporización con desfase | discrepa |
+| `WUSTL-T-EX2D` | ídem, ejercicio 2 | la misma red → `analizar(...).tpd_salida["X"]` | 3 + 4 = 7 ns después del flanco | 7 | DL-8b temporización con desfase | coincide |
+| `WUSTL-T-EX3A` | ídem, ejercicio 3 | α = 50 µs, T0 = 3 ns, τ = 2 ns, T = 10 ns → `metaestabilidad.mtbf_periodos` | 24 735 × 10⁻⁶ s (tolerancia 1 × 10⁻⁶ s: la solución trunca la última cifra) | 0,0247355 s | DL-8b temporización y metaestabilidad | coincide |
+| `WUSTL-T-EX3B` | ídem, ejercicio 3 | los mismos datos, MTBF de 10 años, al ns → `metaestabilidad.periodo_para_mtbf` | unos 54 ns | 54 ns | DL-8b temporización y metaestabilidad | coincide |
+| `WUSTL-T-EX3C` | ídem, ejercicio 3 | ídem con 10 000 años | unos 67 ns | 67 ns | DL-8b temporización y metaestabilidad | coincide |
 Nota: T04-P6A-MIN-P4 y -P2 son dos partes del mismo apartado; T04-P3B-P*-SIMP reutilizan la
 tabla de P3.A con otra tarea (canónica frente a simplificada). En W17-P9 la variable B_IN se
 escribe `B` en la prueba (el lector no admite nombres de varias letras).
@@ -872,6 +909,14 @@ y luego concluye «3 ns is less than 826 ps, so there is no hold time violation�
 cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba queda como
 `xfail` estricto. El periodo que da después (3,902 ns, solo por el lado del setup) sí coincide
 (HH2E-5-57C-TC).
+
+**Discrepancia WUSTL-T-EX2C.** En la figura del ejercicio 2 la línea de B tiene un punto de
+unión con la que entra al bloque de arriba (1–5 ns), y la propia solución dice «Input B has a
+maximum delay path of 5 ns». Con ese camino y setup 2, B tiene que estar estable 5 + 2 = 7 ns
+antes del flanco, que es lo que da el motor; la solución escribe «3+2=5 ns», que es el camino
+de B por el bloque de abajo (3 ns). Parece un desliz de la solución (si el punto de unión no
+existiera, el 5 sería correcto, pero entonces lo sería también su «maximum delay path» de
+3 ns, no de 5). Se cuenta como discrepancia y la prueba queda como `xfail` estricto.
 
 ## 4. Excluidos (con motivo)
 
@@ -910,6 +955,8 @@ cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba
 | Georgia Tech ECE 2020/2030, partes C de memoria (dibujos) | la respuesta es marcar en un dibujo («place a star») o completar un esquema: no la produce el motor |
 | Georgia Tech, sp19 problema 2.A y otras tablas de latches | la tabla de verdad está en una imagen; no se transcribió con seguridad |
 | Georgia Tech, resto de los exámenes y PDF su13/su14 | otros temas (camino de datos, Karnaugh, ensamblador: otros laboratorios) y escaneos manuscritos |
+| WUSTL CSE 260M «Timing», ejemplo del comparador secuencial y transparencias «Question» | el comparador es un ejemplo resuelto cuya figura (puertas y conexiones) no se lee con seguridad en el PDF; las preguntas «Question» (tipo test y de razonar) no traen respuesta |
+| Weste y Harris, *CMOS VLSI Design*, 3.ª ed., soluciones impares 7.5, 7.9, 7.11 y 7.19 (latches y préstamo) | la solución está publicada pero el enunciado y la figura solo están en el libro: no se pueden transcribir los datos, y una respuesta sin enunciado no es un caso |
 | Harris & Harris, *DDCA* 2.ª ed., resto de las soluciones impares del cap. 3 y 5.53–5.55 | máquinas de estados y circuitos dibujados (DL-8 ya tiene casos de 6.004 para eso), tamaños de ROM cuyo número de entradas sale del enunciado (no está en el PDF) y respuestas en texto o en HDL |
 
 ## 5. Pendiente
@@ -940,9 +987,14 @@ cota). Parece un desliz de la solución; se cuenta como discrepancia y la prueba
   oficial), la temporización con latches y fases (novena vuelta: el único problema
   resuelto encontrado, Berkeley EE251B 2024, pide inicio de sesión y no se usó), los
   relojes de periodos distintos y el latch D del lienzo (décima vuelta: no se buscó caso
-  nuevo; solo oráculos internos), las entradas y salidas externas con restricción y el
-  periodo exacto con fases (2026-12-04: en las soluciones impares de Harris & Harris, 2.ª
-  ed., no hay ejercicios de ese tipo; solo oráculos internos y el motor de eventos), la red
+  nuevo; solo oráculos internos), las entradas y salidas externas con restricción **de
+  `sta`** (`entrada_ext`, `salida_ext`) y el periodo exacto con fases (2026-12-04: en las
+  soluciones impares de Harris & Harris, 2.ª ed., no hay ejercicios de ese tipo; solo
+  oráculos internos y el motor de eventos; en la duodécima vuelta WUSTL valida el requisito
+  de una entrada y el cambio de una salida, pero en `temporizacion`, de un reloj y sin
+  restricción externa, no en `sta`), los **latches** (las únicas soluciones encontradas,
+  Weste y Harris 7.5–7.19, no traen enunciado; §4), la incertidumbre de reloj de `sta`
+  (WUSTL valida el desfase en `temporizacion.con_desfase`, de un reloj), la red
   leída del lienzo, la ventana exacta del maestro-esclavo y las plantillas de
   enunciado propio. Desde la cuarta vuelta la organización cuadrada de DRAM, los sistemas de
   memoria con bancos y un problema de temporización sí tienen casos (Georgia Tech).

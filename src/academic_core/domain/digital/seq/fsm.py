@@ -467,6 +467,36 @@ def _distinguir_bfs(a: FSM, b: FSM, ea, eb):
     return None, frozenset(previo)
 
 
+# Demostración de :func:`verificar_distincion` (corrección y completitud).
+#
+# Notación: δ*(e, s) el estado tras la secuencia s; «s distingue» si, en Moore (las dos
+# máquinas), las salidas de δa*(ea, s) y δb*(eb, s) difieren, y en Mealy o mezcla, si s no es
+# vacía y la salida del último paso (desde el estado anterior, con la última entrada) difiere.
+#
+# 1. Rama «equivalentes» (cx None). Si se acepta P: (ea, eb) ∈ P, P es cerrado por las
+#    transiciones y en cada par las salidas coinciden. Por inducción sobre |s|, el par
+#    (δa*(ea, s), δb*(eb, s)) está en P para toda s; en Moore sus salidas coinciden, y en Mealy
+#    el par anterior al último paso está en P y la salida de ese paso coincide. Ninguna s
+#    distingue: **correcta**. Completitud: si ninguna s distingue, el conjunto R de pares
+#    alcanzables desde (ea, eb) contiene el inicial, es cerrado, y en cada par de R las
+#    salidas coinciden (si no, la secuencia que lo alcanza —más una entrada, en Mealy—
+#    distinguiría): R se acepta (es el que da la búsqueda).
+# 2. Rama «secuencia». Las capas L0 = {(ea, eb)}, L(k+1) = sucesores de Lk son exactamente los
+#    pares alcanzados por las secuencias de longitud k (inducción). Si se acepta cx: en Moore,
+#    toda capa Lk con k < |cx| tiene salidas iguales, así que ninguna secuencia de longitud
+#    < |cx| distingue; en Mealy, las capas Lk con k < |cx| − 1 tienen iguales las salidas de
+#    todas las entradas, así que ninguna secuencia de longitud ≤ |cx| − 1 distingue; y la
+#    simulación final ve la diferencia: cx distingue y es de las más cortas. Completitud: si
+#    s distingue y es de longitud mínima m, ninguna capa anterior tiene diferencias (si no,
+#    habría una secuencia más corta), así que s se acepta. Es decir:
+#    acepta(s) ⇔ s distingue ∧ |s| = m.
+#
+# La comprobación exhaustiva en un alcance finito (todas las máquinas de 1 y 2 estados, 0 y 1
+# bits de entrada, 1 bit de salida, Moore, Mealy y mezcla; todos los conjuntos de pares y
+# todas las secuencias hasta |Qa|·|Qb|) está en ``tests/test_dl8b_distinguir_exhaustivo.py``.
+# Fuera de ese alcance lo que hay es este argumento, no una prueba formal mecanizada.
+
+
 def verificar_distincion(a: FSM, b: FSM, ea: str, eb: str, cx, pares) -> bool:
     """Comprueba una respuesta de :func:`distinguir` sin repetir la búsqueda.
 
